@@ -37,25 +37,35 @@ export const OfflineStatusBanner: React.FC<{ liftAboveBottomCard?: boolean }> = 
 interface BottomNavBarProps {
   activeTab: BottomDrawerTab;
   activeWarCount: number;
+  techAdvantagePoints?: number;
   onSetActiveTab: (tab: BottomDrawerTab) => void;
 }
 
 export const BottomNavBar: React.FC<BottomNavBarProps> = ({
   activeTab,
   activeWarCount,
+  techAdvantagePoints = 0,
   onSetActiveTab,
 }) => {
+  const unspentAdvPoints = Math.max(0, Math.floor(techAdvantagePoints));
   const tabs = [
-    { id: 'TERRITORY' as const, label: 'Eyalet', icon: Globe, badge: 0 },
-    { id: 'ECONOMY' as const, label: 'Ekonomi', icon: TrendingUp, badge: 0 },
-    { id: 'CONSTRUCTION' as const, label: 'İnşaat', icon: Hammer, badge: 0 },
+    { id: 'TERRITORY' as const, label: 'Eyalet', icon: Globe, badge: 0, badgeTone: 'war' as const },
+    { id: 'ECONOMY' as const, label: 'Ekonomi', icon: TrendingUp, badge: 0, badgeTone: 'war' as const },
+    { id: 'CONSTRUCTION' as const, label: 'İnşaat', icon: Hammer, badge: 0, badgeTone: 'war' as const },
     {
       id: 'DIPLOMACY' as const,
       label: 'Diplomasi',
       icon: Handshake,
       badge: activeWarCount,
+      badgeTone: 'war' as const,
     },
-    { id: 'GOVERNMENT' as const, label: 'Yönetim', icon: Landmark, badge: 0 },
+    {
+      id: 'GOVERNMENT' as const,
+      label: 'Yönetim',
+      icon: Landmark,
+      badge: unspentAdvPoints,
+      badgeTone: 'advantage' as const,
+    },
   ];
 
   return (
@@ -64,7 +74,11 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
         const Icon = tab.icon;
         const isActive = activeTab === tab.id;
         const ariaText =
-          tab.badge > 0 ? `${tab.label} (${tab.badge} savaş)` : tab.label;
+          tab.badge > 0
+            ? tab.badgeTone === 'advantage'
+              ? `${tab.label} (${tab.badge} harcanmamış teknoloji avantaj puanı)`
+              : `${tab.label} (${tab.badge} savaş)`
+            : tab.label;
         return (
           <button
             key={tab.id}
@@ -85,9 +99,18 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
             {tab.badge > 0 && (
               <span
                 aria-hidden="true"
-                className="absolute top-1 right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-600 text-white text-[9px] font-mono-num font-bold leading-none flex items-center justify-center border border-[#14100c]"
+                data-testid={
+                  tab.badgeTone === 'advantage'
+                    ? 'nav-gov-advantage-badge'
+                    : 'nav-dip-war-badge'
+                }
+                className={`absolute top-1 right-1 min-w-[16px] h-[16px] px-1 rounded-full text-[9px] font-mono-num font-bold leading-none flex items-center justify-center border border-[#14100c] ${
+                  tab.badgeTone === 'advantage'
+                    ? 'bg-amber-400 text-[#14100c] shadow-[0_0_8px_rgba(245,158,11,0.55)]'
+                    : 'bg-rose-600 text-white'
+                }`}
               >
-                {tab.badge}
+                {tab.badgeTone === 'advantage' ? `+${tab.badge}` : tab.badge}
               </span>
             )}
             <span className="text-[10px] font-semibold tracking-tight mt-1 whitespace-nowrap truncate max-w-[92%]">

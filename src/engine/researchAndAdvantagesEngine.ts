@@ -1,0 +1,697 @@
+import {
+  AiPersonality,
+  CampaignDifficulty,
+  GameModeId,
+  Nation,
+  TechAdvantageDefinition,
+  TechAdvantageId,
+  TechDefinition,
+  Territory,
+} from '../types/game';
+import { IDEOLOGIES } from '../data/world2026Data';
+import { getRulerModifiers } from './dynastyAndSuccessionEngine';
+import {
+  computeCompletedRiseEraBonuses,
+  getTerritoryAssimilationEfficiency,
+} from './core/riseAndAssimilationHelpers';
+import {
+  getCampaignDifficultyProfile,
+  getEarlyGameDifficultyMultiplier,
+} from './campaignDifficulty';
+
+export const TECH_ADVANTAGE_MAX_TIER = 5;
+
+export const TECH_ADVANTAGES: TechAdvantageDefinition[] = [
+  {
+    id: 'TAX_PRODUCTION',
+    name: 'Vergi ve Üretim Verimi',
+    shortLabel: 'Vergi & Üretim',
+    category: 'ECONOMY',
+    maxTier: TECH_ADVANTAGE_MAX_TIER,
+    perTierSummary: '+%4 Vergi ve Üretim Geliri',
+    description:
+      'Maliye teşkilatını ve lonca/sanayi üretim hatlarını modernize ederek tüm kalıcı eyaletlerden gelen vergi ve üretim gelirini kalıcı olarak artırır.',
+    iconKey: 'coins',
+  },
+  {
+    id: 'ARMY_DISCIPLINE',
+    name: 'Ordu Disiplini ve Moral',
+    shortLabel: 'Ordu Disiplini',
+    category: 'MILITARY',
+    maxTier: TECH_ADVANTAGE_MAX_TIER,
+    perTierSummary: '+%3.5 Muharebe Gücü ve Disiplin',
+    description:
+      'Sürekli talim ve subay doktrini ile tüm kara ordularının taarruz ve savunma muharebe gücünü kalıcı olarak yükseltir.',
+    iconKey: 'sword',
+  },
+  {
+    id: 'SIEGE_SPEED',
+    name: 'Kuşatma Mühendisliği',
+    shortLabel: 'Kuşatma Hızı',
+    category: 'MILITARY',
+    maxTier: TECH_ADVANTAGE_MAX_TIER,
+    perTierSummary: '+%8 Kuşatma Hızı',
+    description:
+      'Lağımcı ocakları ve topçu batarya lojistiği sayesinde düşman kale ve şehirlerinin kuşatma ilerlemesini hızlandırır.',
+    iconKey: 'castle',
+  },
+  {
+    id: 'CONSTRUCTION_EFFICIENCY',
+    name: 'İmar ve İnşaat Verimi',
+    shortLabel: 'İnşaat İndirimi',
+    category: 'ECONOMY',
+    maxTier: TECH_ADVANTAGE_MAX_TIER,
+    perTierSummary: '-%5 İnşaat Maliyeti ve Süresi',
+    description:
+      'Merkezi mimarlık teşkilatı ve tedarik zinciriyle eyalet binalarının hem altın maliyetini hem de yapım süresini azaltır.',
+    iconKey: 'hammer',
+  },
+  {
+    id: 'MANPOWER_GROWTH',
+    name: 'Seferberlik ve İnsan Gücü',
+    shortLabel: 'İnsan Gücü',
+    category: 'MILITARY',
+    maxTier: TECH_ADVANTAGE_MAX_TIER,
+    perTierSummary: '+%6 İnsan Gücü Artışı ve Tavanı',
+    description:
+      'Nüfus sayımı ve yedek askerlik sistemi ile günlük insan gücü yenilenmesini ve toplam seferberlik tavanını genişletir.',
+    iconKey: 'users',
+  },
+  {
+    id: 'ASSIMILATION_SPEED',
+    name: 'İdari Asimilasyon',
+    shortLabel: 'Asimilasyon Hızı',
+    category: 'ADMINISTRATION',
+    maxTier: TECH_ADVANTAGE_MAX_TIER,
+    perTierSummary: '+%12 Asimilasyon Hızı',
+    description:
+      'Yeni fethedilen eyaletlerin merkez yönetime bağlanma ve tam verimli çekirdek toprağa dönüşme hızını artırır.',
+    iconKey: 'flag',
+  },
+  {
+    id: 'DIPLOMATIC_REPUTATION',
+    name: 'Diplomatik İtibar',
+    shortLabel: 'Diplomatik İtibar',
+    category: 'ADMINISTRATION',
+    maxTier: TECH_ADVANTAGE_MAX_TIER,
+    perTierSummary: '+0.35 Günlük DP · +%12 AE Azalması',
+    description:
+      'Elçilik ağını güçlendirerek günlük diplomasi puanı üretimini, agresif genişleme (AE) sönümlemesini ve diplomatik etkiyi artırır.',
+    iconKey: 'diplomacy',
+  },
+  {
+    id: 'RESEARCH_CAP',
+    name: 'Akademi Kapasitesi',
+    shortLabel: 'Araştırma Tavanı',
+    category: 'SCIENCE',
+    maxTier: TECH_ADVANTAGE_MAX_TIER,
+    perTierSummary: '+18 Maks. Aylık Araştırma Tavanı',
+    description:
+      'Bilim kurulları ve imparatorluk akademileri kurarak ülkenin ulaşabileceği maksimum aylık araştırma tavanını kalıcı olarak yükseltir.',
+    iconKey: 'flask',
+  },
+];
+
+export interface TechAdvantageModifiers {
+  taxProductionMult: number; // e.g., 1.0 .. 1.20
+  combatDisciplineDelta: number; // e.g., 0.0 .. 0.175
+  siegeSpeedMult: number; // e.g., 1.0 .. 1.40
+  buildCostMult: number; // e.g., 1.0 .. 0.75
+  buildDurationMult: number; // e.g., 1.0 .. 0.75
+  manpowerGrowthMult: number; // e.g., 1.0 .. 1.30
+  manpowerCapMult: number; // e.g., 1.0 .. 1.30
+  assimilationSpeedMult: number; // e.g., 1.0 .. 1.60
+  dailyDiplomacyPointsBonus: number; // e.g., 0.0 .. 1.75
+  diplomaticRelationAcceptanceBonus: number; // e.g., 0 .. 20
+  aeDecayMult: number; // e.g., 1.0 .. 1.60
+  researchCapBonus: number; // e.g., 0 .. 90
+  totalSpentTiers: number;
+}
+
+export function getTechAdvantageTier(
+  nation: Pick<Nation, 'techAdvantages'> | null | undefined,
+  id: TechAdvantageId
+): number {
+  const raw = nation?.techAdvantages?.[id] ?? 0;
+  if (!Number.isFinite(raw)) return 0;
+  return Math.max(0, Math.min(TECH_ADVANTAGE_MAX_TIER, Math.floor(raw)));
+}
+
+export function computeTechAdvantageModifiers(
+  nation: Pick<Nation, 'techAdvantages'> | null | undefined
+): TechAdvantageModifiers {
+  const taxTier = getTechAdvantageTier(nation, 'TAX_PRODUCTION');
+  const discTier = getTechAdvantageTier(nation, 'ARMY_DISCIPLINE');
+  const siegeTier = getTechAdvantageTier(nation, 'SIEGE_SPEED');
+  const buildTier = getTechAdvantageTier(nation, 'CONSTRUCTION_EFFICIENCY');
+  const mpTier = getTechAdvantageTier(nation, 'MANPOWER_GROWTH');
+  const assimTier = getTechAdvantageTier(nation, 'ASSIMILATION_SPEED');
+  const dipTier = getTechAdvantageTier(nation, 'DIPLOMATIC_REPUTATION');
+  const capTier = getTechAdvantageTier(nation, 'RESEARCH_CAP');
+
+  return {
+    taxProductionMult: Number((1 + taxTier * 0.04).toFixed(3)),
+    combatDisciplineDelta: Number((discTier * 0.035).toFixed(3)),
+    siegeSpeedMult: Number((1 + siegeTier * 0.08).toFixed(3)),
+    buildCostMult: Number((1 - buildTier * 0.05).toFixed(3)),
+    buildDurationMult: Number((1 - buildTier * 0.05).toFixed(3)),
+    manpowerGrowthMult: Number((1 + mpTier * 0.06).toFixed(3)),
+    manpowerCapMult: Number((1 + mpTier * 0.06).toFixed(3)),
+    assimilationSpeedMult: Number((1 + assimTier * 0.12).toFixed(3)),
+    dailyDiplomacyPointsBonus: Number((dipTier * 0.35).toFixed(2)),
+    diplomaticRelationAcceptanceBonus: dipTier * 4,
+    aeDecayMult: Number((1 + dipTier * 0.12).toFixed(3)),
+    researchCapBonus: capTier * 18,
+    totalSpentTiers:
+      taxTier +
+      discTier +
+      siegeTier +
+      buildTier +
+      mpTier +
+      assimTier +
+      dipTier +
+      capTier,
+  };
+}
+
+export function spendTechAdvantagePoint(
+  nation: Nation,
+  advantageId: TechAdvantageId
+): { ok: true; nation: Nation; nextTier: number } | { ok: false; error: string } {
+  const availablePoints = Math.max(0, Math.floor(nation.techAdvantagePoints ?? 0));
+  if (availablePoints < 1) {
+    return {
+      ok: false,
+      error: 'Harcanabilir Teknoloji Avantaj Puanı bulunmuyor. Yeni bir teknoloji tamamlayın.',
+    };
+  }
+  const currentTier = getTechAdvantageTier(nation, advantageId);
+  if (currentTier >= TECH_ADVANTAGE_MAX_TIER) {
+    return {
+      ok: false,
+      error: 'Bu teknoloji avantajı zaten azami kademeye (5/5) ulaştı.',
+    };
+  }
+  const nextTier = currentTier + 1;
+  return {
+    ok: true,
+    nextTier,
+    nation: {
+      ...nation,
+      techAdvantagePoints: availablePoints - 1,
+      techAdvantages: {
+        ...(nation.techAdvantages || {}),
+        [advantageId]: nextTier,
+      },
+    },
+  };
+}
+
+const AI_PERSONALITY_ADVANTAGE_WEIGHTS: Record<
+  AiPersonality,
+  Record<TechAdvantageId, number>
+> = {
+  CONQUEROR: {
+    ARMY_DISCIPLINE: 100,
+    SIEGE_SPEED: 88,
+    MANPOWER_GROWTH: 82,
+    ASSIMILATION_SPEED: 74,
+    RESEARCH_CAP: 60,
+    TAX_PRODUCTION: 55,
+    CONSTRUCTION_EFFICIENCY: 46,
+    DIPLOMATIC_REPUTATION: 38,
+  },
+  MERCHANT: {
+    TAX_PRODUCTION: 100,
+    CONSTRUCTION_EFFICIENCY: 90,
+    RESEARCH_CAP: 86,
+    DIPLOMATIC_REPUTATION: 78,
+    MANPOWER_GROWTH: 56,
+    ARMY_DISCIPLINE: 52,
+    ASSIMILATION_SPEED: 48,
+    SIEGE_SPEED: 38,
+  },
+  DEFENDER: {
+    ARMY_DISCIPLINE: 92,
+    CONSTRUCTION_EFFICIENCY: 86,
+    MANPOWER_GROWTH: 84,
+    DIPLOMATIC_REPUTATION: 80,
+    TAX_PRODUCTION: 74,
+    RESEARCH_CAP: 70,
+    ASSIMILATION_SPEED: 52,
+    SIEGE_SPEED: 44,
+  },
+  REVANCHIST: {
+    ARMY_DISCIPLINE: 98,
+    MANPOWER_GROWTH: 92,
+    SIEGE_SPEED: 86,
+    ASSIMILATION_SPEED: 76,
+    TAX_PRODUCTION: 64,
+    RESEARCH_CAP: 58,
+    CONSTRUCTION_EFFICIENCY: 48,
+    DIPLOMATIC_REPUTATION: 40,
+  },
+};
+
+export function pickAiTechAdvantageUpgrade(
+  nation: Nation,
+  options?: { isResearchCapped?: boolean }
+): TechAdvantageId | null {
+  if ((nation.techAdvantagePoints ?? 0) < 1) return null;
+  const personality: AiPersonality = nation.aiPersonality || 'DEFENDER';
+  const weights =
+    AI_PERSONALITY_ADVANTAGE_WEIGHTS[personality] ||
+    AI_PERSONALITY_ADVANTAGE_WEIGHTS.DEFENDER;
+
+  let bestId: TechAdvantageId | null = null;
+  let bestScore = -Infinity;
+
+  for (const def of TECH_ADVANTAGES) {
+    const tier = getTechAdvantageTier(nation, def.id);
+    if (tier >= def.maxTier) continue;
+    let score = weights[def.id] ?? 50;
+    // Slight diversification penalty per existing tier so AI builds a balanced doctrine
+    score -= tier * 13;
+    if (def.id === 'RESEARCH_CAP' && options?.isResearchCapped) {
+      score += 38;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestId = def.id;
+    }
+  }
+
+  return bestId;
+}
+
+export function applyAiTechAdvantageSpending(
+  nation: Nation,
+  options?: { isResearchCapped?: boolean }
+): { nation: Nation; spentIds: TechAdvantageId[] } {
+  let current = nation;
+  const spentIds: TechAdvantageId[] = [];
+  let guard = 0;
+  while ((current.techAdvantagePoints ?? 0) >= 1 && guard < 12) {
+    guard++;
+    const pick = pickAiTechAdvantageUpgrade(current, options);
+    if (!pick) break;
+    const res = spendTechAdvantagePoint(current, pick);
+    if (!res.ok) break;
+    current = res.nation;
+    spentIds.push(pick);
+  }
+  return { nation: current, spentIds };
+}
+
+// ============================================================================
+// AHEAD-OF-TIME PENALTY & INVESTMENT-BASED MONTHLY RESEARCH ENGINE
+// ============================================================================
+
+const EXPECTED_TIER_YEARS_1440: Record<number, number> = {
+  1: 1440,
+  2: 1460,
+  3: 1495,
+  4: 1540,
+  5: 1600,
+  6: 1670,
+  7: 1745,
+  8: 1815,
+  9: 1875,
+  10: 1930,
+  11: 1975,
+  12: 2010,
+};
+
+const EXPECTED_TIER_YEARS_2026: Record<number, number> = {
+  1: 2026,
+  2: 2028,
+  3: 2031,
+  4: 2035,
+  5: 2040,
+  6: 2046,
+  7: 2053,
+  8: 2061,
+  9: 2070,
+  10: 2080,
+  11: 2091,
+  12: 2103,
+};
+
+export interface AheadOfTimePenaltyInfo {
+  currentYear: number;
+  expectedYear: number;
+  yearsAhead: number;
+  penaltyPct: number;
+  costMultiplier: number;
+  baseCost: number;
+  effectiveCost: number;
+}
+
+export function calculateAheadOfTimePenalty(params: {
+  tech: Pick<TechDefinition, 'tier' | 'cost'>;
+  tick: number;
+  gameMode: GameModeId;
+}): AheadOfTimePenaltyInfo {
+  const { tech, tick, gameMode } = params;
+  const is1440 = gameMode === 'EMPIRES_1440';
+  const startYear = is1440 ? 1440 : 2026;
+  const currentYear = startYear + Math.max(0, tick) / 365;
+  const yearTable = is1440 ? EXPECTED_TIER_YEARS_1440 : EXPECTED_TIER_YEARS_2026;
+  const expectedYear =
+    yearTable[tech.tier] ??
+    (is1440 ? 1440 + (tech.tier - 1) * 52 : 2026 + (tech.tier - 1) * 7);
+
+  const rawAhead = expectedYear - currentYear;
+  const graceYears = is1440 ? 4 : 1;
+  const effectiveAhead = Math.max(0, rawAhead - graceYears);
+  const perYearRate = is1440 ? 0.011 : 0.065;
+  const maxPenalty = is1440 ? 1.6 : 1.5;
+
+  const penaltyRatio =
+    effectiveAhead > 0 ? Math.min(maxPenalty, effectiveAhead * perYearRate) : 0;
+  const penaltyPct = Math.round(penaltyRatio * 100);
+  const costMultiplier = Number((1 + penaltyRatio).toFixed(3));
+  const effectiveCost = Math.round(tech.cost * costMultiplier);
+
+  return {
+    currentYear: Math.floor(currentYear),
+    expectedYear,
+    yearsAhead: Math.max(0, Math.round(rawAhead)),
+    penaltyPct,
+    costMultiplier,
+    baseCost: tech.cost,
+    effectiveCost,
+  };
+}
+
+export interface NationResearchProfile {
+  budgetContribution: number;
+  buildingsContribution: number;
+  developmentAndStabilityContribution: number;
+  resourceAndReformContribution: number;
+  tallVsWideMultiplier: number;
+  unassimilatedCount: number;
+  ownedProvinceCount: number;
+  avgProvinceDevelopment: number;
+  capitalLevel: number;
+  monthlyResearchGain: number;
+  maxMonthlyResearchCap: number;
+  effectiveMonthlyResearch: number;
+  dailyResearch: number;
+  isCapped: boolean;
+  capBreakdown: {
+    baseCap: number;
+    capitalLevelBonus: number;
+    buildingsAndReformsBonus: number;
+    advantageBonus: number;
+    startingTierBonus: number;
+    difficultyBonus: number;
+  };
+}
+
+export function calculateNationResearchProfile(params: {
+  nation: Nation;
+  territories: Record<string, Territory>;
+  gameMode?: GameModeId;
+  tick?: number;
+  campaignDifficulty?: CampaignDifficulty;
+  isPlayer?: boolean;
+}): NationResearchProfile {
+  const {
+    nation,
+    territories,
+    gameMode = 'EMPIRES_1440',
+    tick = 0,
+    campaignDifficulty = 'NORMAL',
+    isPlayer = true,
+  } = params;
+
+  const ownedTerritories = Object.values(territories).filter(
+    (t) => t && t.ownerId === nation.id && !t.isOccupied
+  );
+  const ownedCount = ownedTerritories.length;
+
+  let rawBuildingOutput = 0;
+  let devScoreSum = 0;
+  let unassimilatedCount = 0;
+  let advancedScienceBuildings = 0;
+  let resourceResearchFlat = 0;
+  const claimedResources = new Set<string>();
+
+  for (const t of ownedTerritories) {
+    const assimEff = getTerritoryAssimilationEfficiency(t, nation.id);
+    if (assimEff < 1.0) {
+      unassimilatedCount++;
+    }
+    const bld = t.buildings || {
+      factory: 0,
+      barracks: 0,
+      fortress: 0,
+      university: 0,
+      tradeHub: 0,
+      supplyDepot: 0,
+    };
+
+    rawBuildingOutput +=
+      ((bld.university || 0) * 26 +
+        (bld.observatory || 0) * 30 +
+        (bld.highSchool || 0) * 16 +
+        (bld.school || 0) * 10 +
+        (bld.capitalPalace || 0) * 8) *
+      assimEff;
+
+    advancedScienceBuildings +=
+      ((bld.university || 0) +
+        (bld.observatory || 0) +
+        (bld.highSchool || 0) * 0.5) *
+      assimEff;
+
+    const totalBldLevels =
+      (bld.factory || 0) +
+      (bld.tradeHub || 0) +
+      (bld.university || 0) +
+      (bld.observatory || 0) +
+      (bld.highSchool || 0) +
+      (bld.school || 0) +
+      (bld.mint || 0) +
+      (bld.granary || 0) +
+      (bld.roadNetwork || 0) +
+      (bld.capitalPalace || 0);
+    devScoreSum += ((t.baseGdp || 20) * 0.42 + totalBldLevels * 8.5) * assimEff;
+
+    if (!claimedResources.has(t.resource)) {
+      claimedResources.add(t.resource);
+      if (t.resource === 'YARI_ILETKEN') resourceResearchFlat += 14;
+      else if (t.resource === 'NADIR_TOPRAK') resourceResearchFlat += 9;
+    }
+  }
+
+  const avgProvinceDevelopment =
+    ownedCount > 0 ? devScoreSum / ownedCount : 0;
+
+  // Capital development level (1..10) drives the research cap naturally
+  const capitalTerr =
+    territories[nation.capitalTerritoryId] ||
+    ownedTerritories.find((t) => t.isCapital) ||
+    ownedTerritories[0];
+  const capBld = capitalTerr?.buildings;
+  const capitalBldSum = capBld
+    ? (capBld.capitalPalace || 0) * 2 +
+      (capBld.university || 0) +
+      (capBld.observatory || 0) +
+      (capBld.factory || 0) +
+      (capBld.tradeHub || 0) +
+      (capBld.school || 0) +
+      (capBld.highSchool || 0)
+    : 0;
+  const capitalLevel = Math.max(
+    1,
+    Math.min(
+      10,
+      1 +
+        Math.floor(capitalBldSum / 2) +
+        Math.floor((capitalTerr?.baseGdp || 0) / 140)
+    )
+  );
+
+  // 1. Research budget investment contribution (scaled with average economic development)
+  const researchBudget = Math.max(
+    0,
+    Math.min(100, nation.budget?.research ?? 15)
+  );
+  const devEconomyFactor =
+    0.85 + Math.min(0.45, avgProvinceDevelopment / 160);
+  const budgetContribution =
+    (16 + (researchBudget / 100) * 86) * devEconomyFactor;
+
+  // 2. Science buildings contribution (compact tall empires keep 100% per-building efficiency)
+  const buildingScale =
+    ownedCount <= 4
+      ? 1.0
+      : Math.max(0.32, 2.05 / Math.pow(ownedCount, 0.52));
+  const buildingsContribution = rawBuildingOutput * buildingScale;
+
+  // 3. Stability & average province development contribution (rewards tall play & domestic order)
+  const stability = Math.max(0, Math.min(100, nation.stability ?? 70));
+  const stabilityContrib = (stability - 50) * 0.32;
+  const developmentContrib = Math.min(34, avgProvinceDevelopment * 0.28);
+  const developmentAndStabilityContribution = Math.max(
+    -12,
+    developmentContrib + stabilityContrib
+  );
+
+  // 4. Resources & national reforms
+  const enactedReforms = nation.enactedReforms || [];
+  const resourceAndReformContribution =
+    resourceResearchFlat +
+    (enactedReforms.includes('ref_welfare_state') ? 22 : 0);
+
+  // 5. Tall vs Wide efficiency multiplier:
+  // Compact, fully assimilated, well-developed states gain a gentle Tall edge (up to 1.08x).
+  // Overextended empires with many unassimilated provinces incur a gentle inefficiency penalty (down to 0.70x).
+  const unassimilatedRatio =
+    ownedCount > 0 ? unassimilatedCount / ownedCount : 0;
+  let tallVsWideMultiplier = 1.0;
+  if (ownedCount > 0 && ownedCount <= 8 && unassimilatedCount === 0) {
+    tallVsWideMultiplier += Math.min(
+      0.08,
+      Math.max(0, (avgProvinceDevelopment - 25) / 450)
+    );
+  }
+  const overextensionPenalty =
+    unassimilatedRatio * 0.22 +
+    Math.min(0.12, Math.max(0, ownedCount - 14) * 0.004);
+  tallVsWideMultiplier = Math.max(
+    0.7,
+    Number((tallVsWideMultiplier - overextensionPenalty).toFixed(3))
+  );
+
+  // 6. Technology, ideology, ruler, rise-era & AI difficulty multipliers
+  const unlockedTechs = nation.unlockedTechs || [];
+  const ideology = IDEOLOGIES[nation.ideology] || IDEOLOGIES.MONARCHY;
+  const rulerMods = getRulerModifiers(nation);
+  const riseBonuses = computeCompletedRiseEraBonuses(nation);
+
+  let researchMult =
+    1 +
+    ideology.researchBonus / 100 +
+    rulerMods.researchMultDelta +
+    riseBonuses.researchPct / 100;
+
+  if (unlockedTechs.includes('sci_1')) researchMult += 0.18;
+  if (unlockedTechs.includes('sci_2b')) researchMult += 0.18;
+  if (unlockedTechs.includes('sci_3')) researchMult += 0.22;
+  if (unlockedTechs.includes('sci_5')) researchMult += 0.26;
+  if (unlockedTechs.includes('sci_5b')) researchMult += 0.32;
+  if (unlockedTechs.includes('sci_6')) researchMult += 0.28;
+  if (unlockedTechs.includes('sci_6b')) researchMult += 0.22;
+  if (unlockedTechs.includes('sci_7')) researchMult += 0.28;
+  if (unlockedTechs.includes('sci_8')) researchMult += 0.3;
+  if (unlockedTechs.includes('sci_9')) researchMult += 0.32;
+  if (unlockedTechs.includes('sci_10')) researchMult += 0.36;
+  if (unlockedTechs.includes('sci_10b')) researchMult += 0.18;
+  if (unlockedTechs.includes('sci_11')) researchMult += 0.25;
+  if (unlockedTechs.includes('sci_12')) researchMult += 0.3;
+  if (unlockedTechs.includes('sci_12b')) researchMult += 0.18;
+
+  const diffProfile = getCampaignDifficultyProfile(campaignDifficulty);
+  const difficultyResearchMult = isPlayer
+    ? 1.0
+    : getEarlyGameDifficultyMultiplier(diffProfile.aiResearchSpeedMult, tick);
+
+  const rawBase = Math.max(
+    18,
+    budgetContribution +
+      buildingsContribution +
+      developmentAndStabilityContribution +
+      resourceAndReformContribution
+  );
+  const monthlyResearchGain = Number(
+    Math.max(
+      18,
+      rawBase * researchMult * tallVsWideMultiplier * difficultyResearchMult
+    ).toFixed(1)
+  );
+
+  // 7. Controlled Maximum Monthly Research Cap (prevents runaway tech snowballing)
+  const advMods = computeTechAdvantageModifiers(nation);
+  const unlockedSciCount = unlockedTechs.filter((id) =>
+    id.startsWith('sci_')
+  ).length;
+
+  const baseCap = gameMode === 'EMPIRES_1440' ? 115 : 145;
+  const capitalLevelBonus = capitalLevel * 14;
+  const buildingsAndReformsBonus = Number(
+    (
+      Math.min(72, advancedScienceBuildings * 9.5) +
+      (enactedReforms.includes('ref_welfare_state') ? 24 : 0) +
+      Math.min(96, unlockedSciCount * 12)
+    ).toFixed(1)
+  );
+  const advantageBonus = advMods.researchCapBonus;
+  const startingTierBonus = nation.startingResearchCapBonus ?? 0;
+  const difficultyBonus = isPlayer
+    ? diffProfile.playerResearchCapDelta
+    : diffProfile.aiResearchCapDelta;
+
+  const maxMonthlyResearchCap = Number(
+    Math.max(
+      75,
+      Math.min(
+        480,
+        baseCap +
+          capitalLevelBonus +
+          buildingsAndReformsBonus +
+          advantageBonus +
+          startingTierBonus +
+          difficultyBonus
+      )
+    ).toFixed(1)
+  );
+
+  const effectiveMonthlyResearch = Number(
+    Math.min(monthlyResearchGain, maxMonthlyResearchCap).toFixed(1)
+  );
+  const dailyResearch = Number((effectiveMonthlyResearch / 30).toFixed(2));
+  const isCapped = monthlyResearchGain > maxMonthlyResearchCap + 0.05;
+
+  return {
+    budgetContribution: Number(budgetContribution.toFixed(1)),
+    buildingsContribution: Number(buildingsContribution.toFixed(1)),
+    developmentAndStabilityContribution: Number(
+      developmentAndStabilityContribution.toFixed(1)
+    ),
+    resourceAndReformContribution: Number(
+      resourceAndReformContribution.toFixed(1)
+    ),
+    tallVsWideMultiplier,
+    unassimilatedCount,
+    ownedProvinceCount: ownedCount,
+    avgProvinceDevelopment: Number(avgProvinceDevelopment.toFixed(1)),
+    capitalLevel,
+    monthlyResearchGain,
+    maxMonthlyResearchCap,
+    effectiveMonthlyResearch,
+    dailyResearch,
+    isCapped,
+    capBreakdown: {
+      baseCap,
+      capitalLevelBonus,
+      buildingsAndReformsBonus,
+      advantageBonus,
+      startingTierBonus,
+      difficultyBonus,
+    },
+  };
+}
+
+export function estimateResearchCompletion(
+  remainingCost: number,
+  effectiveMonthlyResearch: number
+): { months: number; days: number } {
+  const safeRemaining = Math.max(0, remainingCost);
+  const safeMonthly = Math.max(1, effectiveMonthlyResearch);
+  const months = Number((safeRemaining / safeMonthly).toFixed(1));
+  const days = Math.max(1, Math.ceil((safeRemaining / safeMonthly) * 30));
+  return { months, days };
+}

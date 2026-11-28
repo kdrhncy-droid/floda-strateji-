@@ -5,6 +5,7 @@ import {
   ArmyMovement,
   BottomDrawerTab,
   BuildingType,
+  CampaignDifficulty,
   DiplomaticActionType,
   DiplomaticRelation,
   GameModeId,
@@ -12,6 +13,7 @@ import {
   Nation,
   PeaceDealType,
   SeaArmy,
+  TechAdvantageId,
   Territory,
   UnitType,
 } from '../../types/game';
@@ -92,6 +94,7 @@ export interface CommandDrawersProps {
   onToggleAutoResearch?: () => void;
   onOpenAssimilationModal?: () => void;
   onUnlockTech: (techId: string) => void;
+  onUpgradeTechAdvantage?: (advantageId: TechAdvantageId) => void;
   onEnactReform: (reformId: string) => void;
   onDiplomaticAction: (
     targetNationId: string,
@@ -116,6 +119,7 @@ export interface CommandDrawersProps {
   onLaunchNuclearStrike?: (territoryId: string) => void;
   tick?: number;
   gameMode?: GameModeId;
+  campaignDifficulty?: CampaignDifficulty;
   fogOfWarEnabled?: boolean;
   openRankingsSignal?: number;
 }

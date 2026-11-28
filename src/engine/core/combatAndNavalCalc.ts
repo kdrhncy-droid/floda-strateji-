@@ -16,6 +16,7 @@ import { isTerritoryCoastal } from "../worldBuilder";
 import { TERRAIN_INFO } from "../pashaAndFiefEngine";
 import { getProvinceWeather } from "../seasonalWeatherEngine";
 import { getRulerModifiers } from "../dynastyAndSuccessionEngine";
+import { computeTechAdvantageModifiers } from "../researchAndAdvantagesEngine";
 import { isAtWar } from "./diplomacyHelpers";
 import { computeCompletedRiseEraBonuses } from "./riseAndAssimilationHelpers";
 
@@ -103,10 +104,12 @@ export function computeCombatStrength(
   const ideology = IDEOLOGIES[nation?.ideology] || IDEOLOGIES.MONARCHY;
   const rulerMods = getRulerModifiers(nation);
   const riseBonuses = computeCompletedRiseEraBonuses(nation);
+  const advMods = computeTechAdvantageModifiers(nation);
   let mult =
     1 +
     ideology.militaryAttackBonus / 100 +
     riseBonuses.militaryPct / 100 +
+    advMods.combatDisciplineDelta +
     (isDefender ? rulerMods.combatDefenseDelta : rulerMods.combatAttackDelta);
 
   // Budget effect

@@ -149,7 +149,7 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
       />
 
       {/* AoH3 3-Tab Economy Switcher + Live Treasury Strip */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 pb-2 border-b border-[#caa15a]/25">
+      <div className="landscape-left-sticky-tabs flex flex-col lg:flex-row lg:items-center justify-between gap-2 pb-2 border-b border-[#caa15a]/25 bg-[#14100c]/98">
         <div
           role="tablist"
           aria-label="Ekonomi ve Hazine Sekmeleri"
@@ -241,7 +241,7 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
 
       {/* TAB 1: BÜTÇE */}
       {activeTab === 'BUDGET' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 landscape-left-single-col">
           {/* Income & Expense Breakdown */}
           <div className="lg:col-span-6 bg-[#14100c] border border-[#caa15a]/35 rounded-2xl p-4 space-y-2.5">
             <h3 className="text-sm font-display font-bold text-[#f3ead7] flex items-center gap-2">
@@ -460,6 +460,21 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
                   }
                   className="w-full h-6 accent-[#e0b86e] cursor-pointer"
                 />
+                {item.key === 'research' && (
+                  <div className="flex items-center justify-between text-[10.5px] font-mono-num text-[#b8a990] pt-0.5">
+                    <span>Aylık Araştırma:</span>
+                    <span
+                      className={
+                        playerEconomy.researchProfile?.isCapped
+                          ? 'text-amber-300 font-bold'
+                          : 'text-[#e0b86e] font-bold'
+                      }
+                    >
+                      +{playerEconomy.effectiveMonthlyResearch.toFixed(1)} / Maks{' '}
+                      {playerEconomy.maxMonthlyResearchCap.toFixed(1)}
+                    </span>
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -483,7 +498,7 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
           </div>
 
           {hasBatchActions ? (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 landscape-left-single-col">
               {onBatchAssimilate && (
                 <button
                   type="button"
@@ -675,7 +690,7 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
               )}
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 landscape-left-single-col">
               {/* Straits */}
               <div className="space-y-1.5">
                 <div className="text-xs font-bold text-[#d8cbb5] flex items-center justify-between">

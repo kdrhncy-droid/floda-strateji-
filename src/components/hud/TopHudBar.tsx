@@ -146,10 +146,14 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
         Math.ceil(
           (playerNation.activeResearch.totalCost -
             playerNation.activeResearch.progress) /
-            Math.max(0.4, playerEconomy.dailyResearch)
+            Math.max(0.1, playerEconomy.dailyResearch)
         )
       )
     : 0;
+  const unspentAdvPoints = Math.max(
+    0,
+    Math.floor(playerNation.techAdvantagePoints ?? 0)
+  );
 
   const populationLabel =
     playerEconomy.totalPopulation >= 1000
@@ -384,23 +388,43 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
             onSetActiveTab(activeTab === 'GOVERNMENT' ? 'NONE' : 'GOVERNMENT');
           }}
           title={
-            playerNation.activeResearch
-              ? `Araştırma %${researchPct} · ${researchDays} gün kaldı`
-              : 'Bilim boşta · Araştırma başlatmak için dokun'
+            `${
+              playerNation.activeResearch
+                ? `Araştırma %${researchPct} · ${researchDays} gün kaldı`
+                : 'Bilim boşta · Araştırma başlatmak için dokun'
+            } · Aylık +${playerEconomy.effectiveMonthlyResearch.toFixed(
+              1
+            )} / Maks. ${playerEconomy.maxMonthlyResearchCap.toFixed(1)}${
+              unspentAdvPoints > 0
+                ? ` · ${unspentAdvPoints} Harcanmamış Avantaj Puanı!`
+                : ''
+            }`
           }
-          className={cellClass('GOVERNMENT')}
+          className={`${cellClass('GOVERNMENT')} ${
+            unspentAdvPoints > 0 ? 'ring-1 ring-amber-400/60 bg-amber-500/10' : ''
+          }`}
         >
           <FlaskConical className="aoh3-stat-icon" />
           <span className="aoh3-stat-body">
-            <span className="aoh3-stat-value">
-              %{playerNation.activeResearch ? researchPct : 0}
+            <span className="aoh3-stat-value inline-flex items-center gap-1">
+              <span>%{playerNation.activeResearch ? researchPct : 0}</span>
+              {unspentAdvPoints > 0 && (
+                <span
+                  data-testid="hud-research-advantage-badge"
+                  className="px-1 py-0 rounded bg-amber-400 text-[#14100c] text-[9px] font-mono-num font-extrabold leading-tight"
+                >
+                  +{unspentAdvPoints}
+                </span>
+              )}
             </span>
             <span
               className={`aoh3-stat-sub ${
                 playerNation.activeResearch ? 'text-[#d8b471]' : 'is-muted'
               }`}
             >
-              {playerNation.activeResearch ? researchDays : '—'}
+              {playerNation.activeResearch
+                ? `${researchDays}g`
+                : `+${playerEconomy.effectiveMonthlyResearch.toFixed(0)}/ay`}
             </span>
           </span>
         </button>

@@ -446,6 +446,105 @@
   }
 }
 
+/* =========================================================================
+   Mobile Landscape (max-height: 500px): AoH3-Style Left-Vertical Docked Menu
+   Economy & Government/Tech drawers dock cleanly to the left edge while
+   keeping the right side of the world map visible & interactive.
+   ========================================================================= */
+@media (max-height: 500px) and (orientation: landscape) {
+  .hud-drawer-wrapper[data-drawer-tab="ECONOMY"],
+  .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] {
+    position: fixed !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: auto !important;
+    width: clamp(320px, 44vw, 420px) !important;
+    max-width: clamp(320px, 44vw, 420px) !important;
+    height: 100dvh !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    padding-left: env(safe-area-inset-left, 0px) !important;
+    z-index: 45 !important;
+    pointer-events: none !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  .hud-drawer-wrapper[data-drawer-tab="ECONOMY"] .hud-drawer-card,
+  .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] .hud-drawer-card {
+    pointer-events: auto !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-height: 100dvh !important;
+    border-radius: 0 0.9rem 0.9rem 0 !important;
+    border-left: 0 !important;
+    border-top: 0 !important;
+    border-bottom: 0 !important;
+    overflow: hidden !important;
+    box-shadow: 10px 0 32px rgba(0, 0, 0, 0.72) !important;
+  }
+
+  .hud-drawer-wrapper[data-drawer-tab="ECONOMY"] .hud-drawer-header,
+  .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] .hud-drawer-header {
+    padding: 0.42rem 0.7rem !important;
+    min-height: 2.65rem !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+  }
+
+  .hud-drawer-wrapper[data-drawer-tab="ECONOMY"] .hud-drawer-header-title h2,
+  .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] .hud-drawer-header-title h2 {
+    font-size: 0.88rem !important;
+    line-height: 1.15 !important;
+  }
+
+  .hud-drawer-wrapper[data-drawer-tab="ECONOMY"] .hud-drawer-body,
+  .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] .hud-drawer-body {
+    padding: 0.55rem 0.7rem calc(0.75rem + env(safe-area-inset-bottom, 0px)) !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .hud-drawer-wrapper[data-drawer-tab="ECONOMY"] .landscape-left-sticky-tabs,
+  .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] .landscape-left-sticky-tabs {
+    position: sticky !important;
+    top: -0.55rem !important;
+    z-index: 20 !important;
+    background: rgba(15, 13, 10, 0.97) !important;
+    padding-top: 0.3rem !important;
+    padding-bottom: 0.35rem !important;
+    margin-left: -0.15rem !important;
+    margin-right: -0.15rem !important;
+    border-bottom: 1px solid rgba(200, 157, 84, 0.25) !important;
+  }
+
+  .hud-drawer-wrapper[data-drawer-tab="ECONOMY"] .landscape-left-single-col,
+  .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] .landscape-left-single-col {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .hud-drawer-wrapper[data-drawer-tab="ECONOMY"] .landscape-left-single-col > *,
+  .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] .landscape-left-single-col > * {
+    grid-column: span 1 / span 1 !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .hud-drawer-wrapper[data-drawer-tab="ECONOMY"] .hud-drawer-body button,
+  .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] .hud-drawer-body button {
+    min-height: 40px;
+    max-width: 100%;
+  }
+
+  .hud-drawer-wrapper[data-drawer-tab="ECONOMY"] .hud-drawer-body input[type="range"],
+  .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] .hud-drawer-body input[type="range"] {
+    min-height: 36px;
+  }
+}
+
 /* Age of History 3 UI Scale System (0: COMPACT, 1: STANDARD, 2: LARGE) */
 [data-ui-scale="COMPACT"] .hud-header,
 [data-ui-scale="COMPACT"] .hud-bottom-nav,

@@ -268,7 +268,7 @@ export const AI_AGGRESSIVENESS_OPTIONS: {
   },
   {
     value: 'AGGRESSIVE',
-    label: 'Saldırgan (Zor)',
+    label: 'Saldırgan',
     desc: 'Büyük güçler hızla ordularını büyütür ve zayıf komşularını fetheder.',
   },
   {

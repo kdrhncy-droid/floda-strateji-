@@ -5,12 +5,15 @@ import {
   EyeOff,
   Gamepad2,
   Keyboard,
+  Lock,
   Map,
   Sparkles,
   Volume2,
   VolumeX,
   ZoomIn,
 } from 'lucide-react';
+import { CampaignDifficulty } from '../../types/game';
+import { getCampaignDifficultyProfile } from '../../engine/campaignDifficulty';
 import {
   AI_AGGRESSIVENESS_OPTIONS,
   AUTO_SAVE_OPTIONS,
@@ -35,6 +38,7 @@ export type SettingsCategoryId =
 interface CategorizedSettingsPanelProps {
   settings: GameSettings;
   onUpdateSettings: (partial: Partial<GameSettings>) => void;
+  campaignDifficulty?: CampaignDifficulty;
   soundEnabled?: boolean;
   onToggleSound?: () => void;
   audioExtraSlot?: React.ReactNode;
@@ -60,6 +64,7 @@ const SHORTCUT_GROUPS: ReadonlyArray<
 export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> = ({
   settings,
   onUpdateSettings,
+  campaignDifficulty,
   soundEnabled: controlledSoundEnabled,
   onToggleSound,
   audioExtraSlot,
@@ -614,6 +619,48 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
       {/* 4. GAMEPLAY & AI */}
       {activeCategory === 'GAMEPLAY' && (
         <div className="space-y-4">
+          <section
+            data-testid="settings-campaign-difficulty-readonly"
+            className="rounded-xl bg-[#13110e] border border-[#c89d54]/35 p-3.5 sm:p-4 space-y-2"
+          >
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <Lock className="w-4 h-4 text-[#c89d54] shrink-0" />
+                <h3 className="text-xs sm:text-sm font-bold text-[#e0bc78]">
+                  Sefer Zorluğu (Salt Okunur)
+                </h3>
+              </div>
+              {campaignDifficulty ? (
+                <span className="px-2.5 py-0.5 rounded-lg bg-[#c89d54]/20 border border-[#c89d54]/55 text-[11px] font-bold text-[#f0e6d2]">
+                  {getCampaignDifficultyProfile(campaignDifficulty).label}
+                </span>
+              ) : (
+                <span className="px-2.5 py-0.5 rounded-lg bg-[#211d18] border border-[#3a3228] text-[11px] font-semibold text-[#cfc3ae]">
+                  Sefer Başlangıcında Seçilir
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] text-[#b2a58f] leading-relaxed">
+              {campaignDifficulty
+                ? `${getCampaignDifficultyProfile(campaignDifficulty).tagline}. Zorluk seviyesi bu seferin kayıt dosyasına kilitlidir ve oyun başladıktan sonra değiştirilemez.`
+                : 'Oyun zorluğu (Kolay, Normal, Zor, Efsanevi) Yeni Oyun senaryo ve ülke seçim ekranında seferi başlatmadan hemen önce seçilir ve her kayıt yuvasında ayrı saklanır.'}
+            </p>
+            {campaignDifficulty && (
+              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1 text-[11px] text-[#ded3bf]">
+                {getCampaignDifficultyProfile(campaignDifficulty).effectsSummary.map(
+                  (line) => (
+                    <li
+                      key={line}
+                      className="px-2.5 py-1.5 rounded-lg bg-[#1c1814] border border-[#342d24]"
+                    >
+                      {line}
+                    </li>
+                  )
+                )}
+              </ul>
+            )}
+          </section>
+
           <section className="rounded-xl bg-[#13110e] border border-[#342d24] p-3.5 sm:p-4 space-y-3">
             <div>
               <h3 className="text-xs sm:text-sm font-bold text-[#e0bc78]">

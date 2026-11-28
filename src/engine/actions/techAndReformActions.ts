@@ -3,6 +3,7 @@ import {
   GameModeId,
   IdeologyId,
   Nation,
+  TechAdvantageId,
   Territory,
   WorldNewsEvent,
 } from '../../types/game';
@@ -17,6 +18,11 @@ import {
   getOrCreateRelation,
   relationKey,
 } from '../core/diplomacyHelpers';
+import {
+  calculateAheadOfTimePenalty,
+  spendTechAdvantagePoint,
+  TECH_ADVANTAGES,
+} from '../researchAndAdvantagesEngine';
 import { sound } from '../../utils/soundEngine';
 import { EmpireActionPatch } from './empireActionTypes';
 
@@ -166,6 +172,9 @@ export function startResearchDomain(params: {
     return { toastMessage: `${tech.name} zaten aktif olarak araştırılıyor!` };
   }
 
+  const aot = calculateAheadOfTimePenalty({ tech, tick, gameMode });
+  const effectiveTotalCost = aot.effectiveCost;
+
   const researchProgressByTech = { ...(p.researchProgressByTech ?? {}) };
   if (p.activeResearch) {
     researchProgressByTech[p.activeResearch.techId] = Math.max(
@@ -175,11 +184,15 @@ export function startResearchDomain(params: {
   }
   const savedProgress = researchProgressByTech[techId];
   const resumedProgress = Number.isFinite(savedProgress)
-    ? Math.min(tech.cost, Math.max(0, savedProgress))
+    ? Math.min(effectiveTotalCost, Math.max(0, savedProgress))
     : 0;
   researchProgressByTech[techId] = resumedProgress;
 
   sound.playClick();
+  const penaltyNote =
+    aot.penaltyPct > 0
+      ? ` (Çağ Ötesi +%${aot.penaltyPct} maliyet: ${effectiveTotalCost} RP)`
+      : '';
   return {
     nations: {
       ...nations,
@@ -189,15 +202,15 @@ export function startResearchDomain(params: {
         activeResearch: {
           techId,
           progress: resumedProgress,
-          totalCost: tech.cost,
+          totalCost: effectiveTotalCost,
           startedTick: tick,
         },
       },
     },
     toastMessage:
       resumedProgress > 0
-        ? `${tech.name} araştırması kaldığı yerden devam ediyor.`
-        : `${tech.name} araştırması başladı! Bilim üretimine göre gün gün ilerleyecek.`,
+        ? `${tech.name} araştırması kaldığı yerden devam ediyor.${penaltyNote}`
+        : `${tech.name} araştırması başladı! Aylık bilim üretimine göre ilerleyecek.${penaltyNote}`,
   };
 }
 
@@ -244,14 +257,15 @@ export function toggleAutoResearchDomain(params: {
   if (nextEnabled && !nextActive) {
     const nextTech = pickNextAutoResearchTech(p, gameMode);
     if (nextTech) {
+      const aot = calculateAheadOfTimePenalty({ tech: nextTech, tick, gameMode });
       const savedProg = Number.isFinite(researchProgressByTech[nextTech.id])
-        ? Math.min(nextTech.cost, Math.max(0, researchProgressByTech[nextTech.id]))
+        ? Math.min(aot.effectiveCost, Math.max(0, researchProgressByTech[nextTech.id]))
         : 0;
       researchProgressByTech[nextTech.id] = savedProg;
       nextActive = {
         techId: nextTech.id,
         progress: savedProg,
-        totalCost: nextTech.cost,
+        totalCost: aot.effectiveCost,
         startedTick: tick,
       };
       startedName = nextTech.name;
@@ -369,6 +383,32 @@ export function enactReformDomain(params: {
     },
     ...(nextRelations ? { relations: nextRelations } : {}),
     toastMessage: `Ulusal Reform Yürürlüğe Girdi: ${ref.name}`,
+  };
+}
+
+export function upgradeTechAdvantageDomain(params: {
+  advantageId: TechAdvantageId;
+  nations: Record<string, Nation>;
+  playerNationId: string;
+}): EmpireActionPatch {
+  const { advantageId, nations, playerNationId } = params;
+  const p = nations[playerNationId];
+  if (!p) return {};
+  const def = TECH_ADVANTAGES.find((a) => a.id === advantageId);
+  if (!def) return {};
+
+  const spent = spendTechAdvantagePoint(p, advantageId);
+  if (!spent.ok) {
+    return { toastMessage: spent.error };
+  }
+
+  sound.playTreaty();
+  return {
+    nations: {
+      ...nations,
+      [playerNationId]: spent.nation,
+    },
+    toastMessage: `Teknoloji Avantajı Yükseltildi: ${def.name} (Kademe ${spent.nextTier}/${def.maxTier})`,
   };
 }
 
