@@ -100,6 +100,7 @@ function GameAppInner() {
   const {
     screenState,
     gameMode,
+    campaignDifficulty,
     playerNationId,
     features,
     nations,
@@ -405,9 +406,21 @@ function GameAppInner() {
         movements,
         wars,
         gameMode,
-        seaArmies
+        seaArmies,
+        { tick, campaignDifficulty, isPlayer: true }
       ),
-    [playerNation, territories, nations, relations, movements, wars, gameMode, seaArmies]
+    [
+      playerNation,
+      territories,
+      nations,
+      relations,
+      movements,
+      wars,
+      gameMode,
+      seaArmies,
+      tick,
+      campaignDifficulty,
+    ]
   );
 
   const playerManpowerCap = useMemo(
@@ -526,12 +539,14 @@ function GameAppInner() {
           territories={territories}
           selectedMode={gameMode}
           selectedNationId={playerNationId}
+          campaignDifficulty={campaignDifficulty}
           hasSavedGame={hasSavedGame}
           mostRecentSaveMeta={mostRecentSaveMeta}
           settings={settings}
           onUpdateSettings={store.updateSettings}
           onSelectMode={store.selectScenarioMode}
           onSelectNation={store.selectPlayerNation}
+          onSelectDifficulty={store.setCampaignDifficulty}
           onStartNewGame={store.startNewGame}
           onLoadSavedGame={store.loadMostRecentSave}
           onLoadSaveRecord={store.loadRecord}
@@ -592,6 +607,7 @@ function GameAppInner() {
             onClose={() => store.setShowSystemModal(false)}
             settings={settings}
             onUpdateSettings={store.updateSettings}
+            campaignDifficulty={campaignDifficulty}
             soundEnabled={soundEnabled}
             onToggleSound={store.toggleSound}
             onReturnToTitleMenu={() => {
@@ -1183,6 +1199,7 @@ function GameAppInner() {
               onStartResearch={store.startResearch}
               onCancelResearch={store.cancelResearch}
               onToggleAutoResearch={store.toggleAutoResearch}
+              onUpgradeTechAdvantage={store.upgradeTechAdvantage}
               onOpenAssimilationModal={() => store.setShowAssimilationModal(true)}
               onUnlockTech={store.unlockTech}
               onEnactReform={store.enactReform}
@@ -1204,6 +1221,7 @@ function GameAppInner() {
               onLaunchNuclearStrike={store.launchNuclearStrike}
               tick={tick}
               gameMode={gameMode}
+              campaignDifficulty={campaignDifficulty}
             />
           )}
           </Suspense>
@@ -1248,6 +1266,7 @@ function GameAppInner() {
           <BottomNavBar
             activeTab={activeTab}
             activeWarCount={wars.length}
+            techAdvantagePoints={playerNation?.techAdvantagePoints ?? 0}
             onSetActiveTab={store.setActiveTab}
           />
         </>

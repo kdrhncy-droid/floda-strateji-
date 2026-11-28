@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertTriangle,
+  Award,
   Check,
   Coins,
   FlaskConical,
@@ -20,6 +22,10 @@ import {
   TechDefinition,
 } from "../../../types/game";
 import { NationEconomyBreakdown } from "../../../engine/simulationEngine";
+import {
+  calculateAheadOfTimePenalty,
+  estimateResearchCompletion,
+} from "../../../engine/researchAndAdvantagesEngine";
 import { getTechArtwork } from "../techArtwork";
 import { AoH3GlyphSvg } from "../../illustrations/AoH3Illustrations";
 
@@ -177,24 +183,28 @@ export interface TechTreeSectionProps {
   playerNation: Nation;
   playerEconomy: NationEconomyBreakdown;
   gameMode: GameModeId;
+  tick?: number;
   activeTechTree: TechDefinition[];
   onUnlockTech: (techId: string) => void;
   onStartResearch?: (techId: string) => void;
   onCancelResearch?: () => void;
   onToggleAutoResearch?: () => void;
   onUpdateBudget?: (key: keyof Nation["budget"], value: number) => void;
+  onOpenAdvantages?: () => void;
 }
 
 export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
   playerNation,
   playerEconomy,
   gameMode,
+  tick = 0,
   activeTechTree,
   onUnlockTech,
   onStartResearch,
   onCancelResearch,
   onToggleAutoResearch,
   onUpdateBudget,
+  onOpenAdvantages,
 }) => {
   const [branchFilter, setBranchFilter] = useState<"ALL" | TechBranch>("ALL");
   const [selectedTechId, setSelectedTechId] = useState<string | null>(null);
@@ -267,10 +277,21 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
   const activeRemainingRP = activeProj
     ? Math.max(0, activeProj.totalCost - activeProj.progress)
     : 0;
-  const dailyResearchRate = Math.max(0.4, playerEconomy.dailyResearch);
-  const activeEstDays = activeProj
-    ? Math.max(1, Math.ceil(activeRemainingRP / dailyResearchRate))
-    : 0;
+  const dailyResearchRate = Math.max(0.25, playerEconomy.dailyResearch);
+  const researchProfile = playerEconomy.researchProfile;
+  const monthlyGain = playerEconomy.monthlyResearchGain ?? Number((dailyResearchRate * 30).toFixed(1));
+  const monthlyCap = playerEconomy.maxMonthlyResearchCap ?? Math.max(monthlyGain, 120);
+  const effectiveMonthly = playerEconomy.effectiveMonthlyResearch ?? Math.min(monthlyGain, monthlyCap);
+  const activeEst = activeProj
+    ? estimateResearchCompletion(activeRemainingRP, effectiveMonthly)
+    : { days: 0, months: 0 };
+  const activeEstDays = activeEst.days;
+  const activeEstMonths = activeEst.months;
+  const unspentAdvantagePoints = Math.max(
+    0,
+    Math.floor(playerNation.techAdvantagePoints ?? 0)
+  );
+  const capPct = Math.min(100, Math.round((effectiveMonthly / Math.max(1, monthlyCap)) * 100));
 
   const isAutoResearchOn = playerNation.autoResearch === true;
 
@@ -303,17 +324,24 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
     const prereqDef = tech.prerequisite
       ? activeTechTree.find((t) => t.id === tech.prerequisite) ?? null
       : null;
+    const aot = calculateAheadOfTimePenalty({
+      tech,
+      tick,
+      gameMode,
+    });
     const savedProg = Math.max(
       0,
       Number(playerNation.researchProgressByTech?.[tech.id] ?? 0)
     );
     const currProg = isActive ? activeProj?.progress ?? 0 : savedProg;
-    const totalCost = isActive ? activeProj?.totalCost ?? tech.cost : tech.cost;
+    const totalCost = isActive
+      ? activeProj?.totalCost ?? aot.effectiveCost
+      : aot.effectiveCost;
     const pct = isUnlocked
       ? 100
       : Math.min(100, Math.round((currProg / Math.max(1, totalCost)) * 100));
     const remRp = Math.max(0, totalCost - currProg);
-    const estDays = Math.max(1, Math.ceil(remRp / dailyResearchRate));
+    const est = estimateResearchCompletion(remRp, effectiveMonthly);
     const branchCfg =
       BRANCH_CONFIGS.find((b) => b.id === tech.branch) ?? BRANCH_CONFIGS[0];
 
@@ -325,8 +353,10 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
       savedProg,
       currProg,
       totalCost,
+      aot,
       pct,
-      estDays,
+      estDays: est.days,
+      estMonths: est.months,
       branchCfg,
     };
   };
@@ -340,7 +370,9 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
       playerNation.researchProgressByTech,
       activeProj,
       activeTechTree,
-      dailyResearchRate,
+      effectiveMonthly,
+      tick,
+      gameMode,
     ]
   );
 
@@ -353,7 +385,9 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
       playerNation.researchProgressByTech,
       activeProj,
       activeTechTree,
-      dailyResearchRate,
+      effectiveMonthly,
+      tick,
+      gameMode,
     ]
   );
 
@@ -498,10 +532,15 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
             </p>
 
             <div className="pt-2 border-t border-[#caa15a]/25 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-num text-[#b8a990]">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[#e0b86e] font-bold">
-                  {popoverTech.cost} RP
+                  {popoverState.totalCost} RP
                 </span>
+                {popoverState.aot.penaltyPct > 0 && !popoverState.isUnlocked && (
+                  <span className="text-amber-300 font-bold">
+                    (+%{popoverState.aot.penaltyPct} Çağ Ötesi)
+                  </span>
+                )}
                 <span>·</span>
                 {popoverState.isUnlocked ? (
                   <span className="text-[#e0b86e] font-sans font-bold">
@@ -509,10 +548,12 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
                   </span>
                 ) : popoverState.isActive ? (
                   <span className="text-[#f3ead7] font-bold">
-                    %{popoverState.pct} · ~{popoverState.estDays} Gün
+                    %{popoverState.pct} · ~{popoverState.estMonths.toFixed(1)} Ay ({popoverState.estDays}g)
                   </span>
                 ) : (
-                  <span>~{popoverState.estDays} Gün</span>
+                  <span>
+                    ~{popoverState.estMonths.toFixed(1)} Ay ({popoverState.estDays}g)
+                  </span>
                 )}
               </div>
 
@@ -539,6 +580,149 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
           </div>
         </div>
       )}
+
+      {/* Monthly Research Gain, Cap & Tall-vs-Wide Info Card */}
+      <div
+        data-testid="monthly-research-cap-card"
+        className="rounded-xl bg-[#16120e] border border-[#caa15a]/45 p-3 space-y-2.5"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="space-y-0.5 min-w-0">
+            <div className="flex items-center gap-1.5 text-xs font-display font-bold text-[#f3ead7]">
+              <FlaskConical className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+              <span>Aylık Araştırma Kapasitesi &amp; Üst Sınır</span>
+            </div>
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 font-mono-num">
+              <span className="text-sm sm:text-base font-extrabold text-[#e0b86e]">
+                +{effectiveMonthly.toFixed(1)} / Maks. {monthlyCap.toFixed(1)} Aylık Araştırma
+              </span>
+              {activeProj && (
+                <span className="text-[11px] font-semibold text-[#f3ead7]">
+                  · Tahmini Bitiş: ~{activeEstMonths.toFixed(1)} Ay ({activeEstDays} Gün)
+                </span>
+              )}
+            </div>
+          </div>
+
+          {onOpenAdvantages && (
+            <button
+              type="button"
+              data-testid="tech-open-advantages-btn"
+              onClick={onOpenAdvantages}
+              className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-colors shrink-0 cursor-pointer ${
+                unspentAdvantagePoints > 0
+                  ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] border-[#f2d699] text-[#14110e] shadow"
+                  : "bg-[#1c1610] hover:bg-[#261d14] border-[#caa15a]/40 text-[#e0b86e]"
+              }`}
+            >
+              <Award className="w-3.5 h-3.5 shrink-0" />
+              <span>Avantajlar</span>
+              {unspentAdvantagePoints > 0 && (
+                <span className="px-1.5 py-0.5 rounded-md bg-[#14100c] text-[#e0b86e] font-mono-num text-[10px] font-extrabold leading-none">
+                  +{unspentAdvantagePoints}
+                </span>
+              )}
+            </button>
+          )}
+        </div>
+
+        {/* Cap Fill Bar */}
+        <div className="space-y-1">
+          <div className="h-2 rounded-full bg-[#0d0a07] border border-[#caa15a]/25 overflow-hidden">
+            <div
+              className={`h-full transition-all ${
+                researchProfile?.isCapped
+                  ? "bg-gradient-to-r from-amber-500 to-amber-300"
+                  : "bg-gradient-to-r from-[#8f6a34] to-[#e0b86e]"
+              }`}
+              style={{ width: `${Math.max(4, capPct)}%` }}
+            />
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-1 text-[10.5px] font-mono-num text-[#b8a990]">
+            <span>
+              Ham Üretim:{" "}
+              <strong className="text-[#f3ead7]">+{monthlyGain.toFixed(1)}/ay</strong>{" "}
+              (Günlük +{dailyResearchRate.toFixed(2)} RP)
+            </span>
+            {researchProfile?.isCapped ? (
+              <span className="inline-flex items-center gap-1 text-amber-300 font-sans font-bold">
+                <AlertTriangle className="w-3 h-3 shrink-0" />
+                <span>Üst sınıra ulaşıldı (+{(monthlyGain - monthlyCap).toFixed(1)} taşma)</span>
+              </span>
+            ) : (
+              <span>
+                Tavan Kullanımı: <strong className="text-[#e0b86e]">%{capPct}</strong>
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Breakdown: Production & What Raises the Cap */}
+        {researchProfile && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1.5 border-t border-[#caa15a]/20 text-[10.5px] landscape-left-single-col">
+            <div className="rounded-lg bg-[#120e0a] border border-[#caa15a]/20 p-2 space-y-1">
+              <div className="font-bold text-[#e0b86e]">Aylık Üretim Kaynakları</div>
+              <div className="flex justify-between text-[#c5b79e] font-mono-num">
+                <span>Bütçe Yatırımı (%{playerNation.budget.research})</span>
+                <span className="text-[#f3ead7]">+{researchProfile.budgetContribution.toFixed(1)}</span>
+              </div>
+              <div className="flex justify-between text-[#c5b79e] font-mono-num">
+                <span>Bilim Binaları &amp; İl Gelişimi</span>
+                <span className="text-[#f3ead7]">
+                  +{(researchProfile.buildingsContribution + researchProfile.developmentAndStabilityContribution).toFixed(1)}
+                </span>
+              </div>
+              <div className="flex justify-between text-[#c5b79e] font-mono-num">
+                <span>Dikey / Genişleme Dengesi</span>
+                <span
+                  className={
+                    researchProfile.tallVsWideMultiplier < 0.99
+                      ? "text-amber-300 font-bold"
+                      : researchProfile.tallVsWideMultiplier > 1.01
+                      ? "text-emerald-400 font-bold"
+                      : "text-[#f3ead7]"
+                  }
+                >
+                  ×{researchProfile.tallVsWideMultiplier.toFixed(2)}
+                  {researchProfile.unassimilatedCount > 0
+                    ? ` (${researchProfile.unassimilatedCount} asim. dışı)`
+                    : ""}
+                </span>
+              </div>
+            </div>
+
+            <div className="rounded-lg bg-[#120e0a] border border-[#caa15a]/20 p-2 space-y-1">
+              <div className="font-bold text-[#e0b86e]">Üst Sınırı Neler Artırır?</div>
+              <div className="flex justify-between text-[#c5b79e] font-mono-num">
+                <span>Başkent Gelişimi (Sv.{researchProfile.capitalLevel})</span>
+                <span className="text-[#f3ead7]">+{researchProfile.capBreakdown.capitalLevelBonus}</span>
+              </div>
+              <div className="flex justify-between text-[#c5b79e] font-mono-num">
+                <span>Üniversite, Rasathane &amp; Reformlar</span>
+                <span className="text-[#f3ead7]">
+                  +{researchProfile.capBreakdown.buildingsAndReformsBonus.toFixed(0)}
+                </span>
+              </div>
+              <div className="flex justify-between text-[#c5b79e] font-mono-num">
+                <span>Akademi Avantajı &amp; Sefer Kurumu</span>
+                <span className="text-[#f3ead7]">
+                  {researchProfile.capBreakdown.advantageBonus +
+                    researchProfile.capBreakdown.startingTierBonus +
+                    researchProfile.capBreakdown.difficultyBonus >=
+                  0
+                    ? "+"
+                    : ""}
+                  {(
+                    researchProfile.capBreakdown.advantageBonus +
+                    researchProfile.capBreakdown.startingTierBonus +
+                    researchProfile.capBreakdown.difficultyBonus
+                  ).toFixed(0)}
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Active Research Command Strip */}
       <div className="rounded-xl bg-[#16120e] border border-[#caa15a]/40 px-3 py-2 shadow-md space-y-1.5">
@@ -1155,12 +1339,22 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
                 <span>Çağ {inspectedTech.tier}</span>
                 <span>·</span>
                 <span className="text-amber-300 font-bold">
-                  {inspectedTech.cost} RP
+                  {inspectedState.totalCost} RP
                 </span>
+                {!inspectedState.isUnlocked && inspectedState.aot.penaltyPct > 0 && (
+                  <>
+                    <span>·</span>
+                    <span className="text-amber-300 font-bold">
+                      +%{inspectedState.aot.penaltyPct} Çağ Ötesi
+                    </span>
+                  </>
+                )}
                 {!inspectedState.isUnlocked && (
                   <>
                     <span>·</span>
-                    <span>~{inspectedState.estDays} Gün</span>
+                    <span>
+                      ~{inspectedState.estMonths.toFixed(1)} Ay ({inspectedState.estDays}g)
+                    </span>
                   </>
                 )}
                 {inspectedState.prereqDef && (

@@ -1,11 +1,12 @@
 import React, { Suspense, lazy, useMemo, useState } from 'react';
 import {
   ArrowLeft,
+  Award,
   BookOpen,
   Coins,
   Film,
+  FlaskConical,
   FolderOpen,
-  Globe,
   MapPin,
   MessageSquareWarning,
   Play,
@@ -22,7 +23,19 @@ import {
   PRESET_COUNTRIES_2026,
   RESOURCE_INFO,
 } from '../data/world2026Data';
-import { CampaignTimelapse, GameModeId, Nation, Territory } from '../types/game';
+import {
+  CampaignDifficulty,
+  CampaignTimelapse,
+  GameModeId,
+  Nation,
+  Territory,
+} from '../types/game';
+import {
+  applyCampaignDifficultyToWorld,
+  CAMPAIGN_DIFFICULTY_ORDER,
+  getCampaignDifficultyProfile,
+} from '../engine/campaignDifficulty';
+import { computeWorldPowerRankings } from '../engine/worldRankings';
 import { GameSettings } from '../engine/gameSettings';
 import { SaveSlotMetadata, SaveSlotRecord } from '../engine/saveManager';
 import { NationFlagCanvasBadge } from '../map/nationFlagRenderer';
@@ -62,12 +75,14 @@ interface TitleMenuModalProps {
   territories: Record<string, Territory>;
   selectedMode: GameModeId;
   selectedNationId: string;
+  campaignDifficulty?: CampaignDifficulty;
   hasSavedGame: boolean;
   mostRecentSaveMeta?: SaveSlotMetadata | null;
   settings: GameSettings;
   onUpdateSettings: (partial: Partial<GameSettings>) => void;
   onSelectMode: (mode: GameModeId) => void;
   onSelectNation: (nationId: string) => void;
+  onSelectDifficulty?: (difficulty: CampaignDifficulty) => void;
   onStartNewGame: () => void;
   onLoadSavedGame: () => void;
   onLoadSaveRecord?: (record: SaveSlotRecord) => void;
@@ -80,12 +95,14 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
   territories,
   selectedMode,
   selectedNationId,
+  campaignDifficulty = 'NORMAL',
   hasSavedGame,
   mostRecentSaveMeta = null,
   settings,
   onUpdateSettings,
   onSelectMode,
   onSelectNation,
+  onSelectDifficulty,
   onStartNewGame,
   onLoadSavedGame,
   onLoadSaveRecord,
@@ -158,6 +175,41 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
     : null;
   const activeScenarioDef =
     GAME_MODES.find((m) => m.id === selectedMode) || GAME_MODES[0];
+
+  const activeDifficultyProfile = getCampaignDifficultyProfile(campaignDifficulty);
+
+  const difficultyPreview = useMemo(() => {
+    if (!activeNation) {
+      return {
+        treasury: 0,
+        manpower: 0,
+        techCount: 0,
+        worldRank: 1,
+      };
+    }
+    const { nations: scaledNations } = applyCampaignDifficultyToWorld({
+      nations,
+      territories,
+      playerNationId: selectedNationId,
+      gameMode: selectedMode,
+      difficulty: campaignDifficulty,
+    });
+    const previewNation = scaledNations[selectedNationId] || activeNation;
+    const rankings = computeWorldPowerRankings(
+      scaledNations,
+      territories,
+      [],
+      selectedMode,
+      'SCORE'
+    );
+    const rankIdx = rankings.findIndex((r) => r.nation.id === selectedNationId);
+    return {
+      treasury: previewNation.treasury,
+      manpower: previewNation.manpower,
+      techCount: previewNation.unlockedTechs.length,
+      worldRank: rankIdx >= 0 ? rankIdx + 1 : 1,
+    };
+  }, [activeNation, nations, territories, selectedNationId, campaignDifficulty, selectedMode]);
 
   const anySubModalOpen =
     showFeedbackModal ||
@@ -518,11 +570,47 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                 </button>
               </div>
 
+              {/* Compact Pre-Campaign Difficulty Strip inside Map Picker */}
+              {onSelectDifficulty && (
+                <div className="space-y-1.5 pt-1 border-t border-[#3a3228]/80">
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-semibold text-[#e0bc78]">Sefer Zorluğu</span>
+                    <span className="font-mono-num text-[#cfc3ae]">
+                      Başlangıç Sırası: #{difficultyPreview.worldRank} · {difficultyPreview.techCount} Teknoloji
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {CAMPAIGN_DIFFICULTY_ORDER.map((diffId) => {
+                      const prof = getCampaignDifficultyProfile(diffId);
+                      const isSel = campaignDifficulty === diffId;
+                      return (
+                        <button
+                          key={diffId}
+                          type="button"
+                          data-testid={`map-picker-difficulty-${diffId.toLowerCase()}`}
+                          onClick={() => {
+                            sound.playClick();
+                            onSelectDifficulty(diffId);
+                          }}
+                          className={`min-h-[34px] px-2 py-1 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${
+                            isSel
+                              ? 'bg-[#c89d54] text-[#110f0d] border-[#e0bc78]'
+                              : 'bg-[#14110e] text-[#cfc3ae] border-[#3a3228] hover:border-[#7a5e2f]'
+                          }`}
+                        >
+                          {prof.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div className="p-2 rounded-lg bg-[#14110e] border border-[#3a3228]">
                   <div className="text-[10px] text-[#9e927d]">Hazine</div>
                   <div className="font-mono-num tabular-nums text-xs sm:text-sm font-bold text-[#e0bc78]">
-                    {activeNation.treasury.toLocaleString('tr-TR')} Altın
+                    {difficultyPreview.treasury.toLocaleString('tr-TR')} Altın
                   </div>
                 </div>
                 <div className="p-2 rounded-lg bg-[#14110e] border border-[#3a3228]">
@@ -532,9 +620,9 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                   </div>
                 </div>
                 <div className="p-2 rounded-lg bg-[#14110e] border border-[#3a3228]">
-                  <div className="text-[10px] text-[#9e927d]">Ekonomi</div>
+                  <div className="text-[10px] text-[#9e927d]">Güç Sırası</div>
                   <div className="font-mono-num tabular-nums text-xs sm:text-sm font-bold text-[#7ab3cf]">
-                    {activeStats.totalGdp} GSYİH
+                    #{difficultyPreview.worldRank} · {activeStats.totalGdp} GSYİH
                   </div>
                 </div>
               </div>
@@ -693,6 +781,66 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                   </div>
                 </section>
 
+                {/* Pre-Campaign Difficulty Selector (Per-Campaign, Locked on Start) */}
+                <section
+                  data-testid="campaign-difficulty-selector"
+                  className="aoh3-menu-panel rounded-xl p-4 sm:p-5 flex flex-col gap-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h2 className="font-display text-base sm:text-lg font-bold text-[#f0e6d2]">
+                        02. Sefer Zorluğu
+                      </h2>
+                      <p className="text-[11px] text-[#b2a58f] mt-0.5">
+                        Başlangıç hazinesi, teknoloji seviyesi, AI dengesi ve güç sıralamasını belirler.
+                      </p>
+                    </div>
+                    <span className="px-2 py-0.5 rounded bg-[#c89d54]/20 border border-[#c89d54]/45 text-[10px] font-bold text-[#e0bc78] whitespace-nowrap shrink-0">
+                      {activeDifficultyProfile.label}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {CAMPAIGN_DIFFICULTY_ORDER.map((diffId) => {
+                      const prof = getCampaignDifficultyProfile(diffId);
+                      const isSel = campaignDifficulty === diffId;
+                      return (
+                        <button
+                          key={diffId}
+                          type="button"
+                          aria-pressed={isSel}
+                          data-testid={`campaign-difficulty-${diffId.toLowerCase()}`}
+                          onClick={() => {
+                            sound.playClick();
+                            onSelectDifficulty?.(diffId);
+                          }}
+                          className={`min-h-[42px] px-2.5 py-2 rounded-lg border text-center transition-all cursor-pointer ${
+                            isSel
+                              ? 'bg-[#c89d54] text-[#110f0d] border-[#f0d9a6] font-extrabold shadow-md'
+                              : 'bg-[#15120f]/90 border-[#3a3228] text-[#cfc3ae] hover:border-[#7a5e2f] font-semibold'
+                          }`}
+                        >
+                          <div className="text-xs leading-tight">{prof.label}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="rounded-lg bg-[#14110e] border border-[#3a3228] p-2.5 space-y-1.5">
+                    <p className="text-[11px] font-semibold text-[#e0bc78]">
+                      {activeDifficultyProfile.tagline}
+                    </p>
+                    <ul className="space-y-1 text-[11px] text-[#cfc3ae]">
+                      {activeDifficultyProfile.effectsSummary.map((bullet) => (
+                        <li key={bullet} className="flex items-start gap-1.5 leading-snug">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#c89d54] mt-1.5 shrink-0" />
+                          <span>{bullet}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </section>
+
                 {/* Selected Nation Dossier Card */}
                 {activeNation && activeTerritory && (
                   <section className="aoh3-menu-panel rounded-xl overflow-hidden flex-1 flex flex-col justify-between">
@@ -742,7 +890,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                               <span>Başlangıç Hazinesi</span>
                             </div>
                             <div className="font-mono-num tabular-nums text-base font-bold text-[#e0bc78] mt-0.5">
-                              {activeNation.treasury.toLocaleString('tr-TR')} Altın
+                              {difficultyPreview.treasury.toLocaleString('tr-TR')} Altın
                             </div>
                           </div>
 
@@ -763,17 +911,22 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                               <span>İnsan Gücü</span>
                             </div>
                             <div className="font-mono-num tabular-nums text-base font-bold text-[#6eb887] mt-0.5">
-                              {activeNation.manpower.toLocaleString('tr-TR')}
+                              {difficultyPreview.manpower.toLocaleString('tr-TR')}
                             </div>
                           </div>
 
                           <div className="bg-[#14110e] border border-[#3a3228] rounded-lg p-2.5">
                             <div className="flex items-center gap-1.5 text-[11px] text-[#9e927d]">
-                              <Globe className="w-3.5 h-3.5 text-[#6fa3bd]" />
-                              <span>Toplam Ekonomi</span>
+                              <Award className="w-3.5 h-3.5 text-[#6fa3bd]" />
+                              <span>Güç Sırası & Bilim</span>
                             </div>
-                            <div className="font-mono-num tabular-nums text-base font-bold text-[#7ab3cf] mt-0.5">
-                              {activeStats.totalGdp} GSYİH
+                            <div className="font-mono-num tabular-nums text-sm font-bold text-[#7ab3cf] mt-0.5 flex items-center gap-1.5">
+                              <span>#{difficultyPreview.worldRank}</span>
+                              <span className="text-[#5d5243]">·</span>
+                              <span className="inline-flex items-center gap-1 text-[#e0bc78]">
+                                <FlaskConical className="w-3 h-3" />
+                                {difficultyPreview.techCount} Tek.
+                              </span>
                             </div>
                           </div>
                         </div>
@@ -803,7 +956,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h2 className="font-display text-lg sm:text-xl font-bold text-[#f0e6d2]">
-                      02. Medeniyet ve Devlet Seçimi
+                      03. Medeniyet ve Devlet Seçimi
                     </h2>
                     <p className="text-xs text-[#b2a58f] mt-0.5">
                       Listeden seçin veya doğrudan canlı haritadan devletinizi belirleyin.

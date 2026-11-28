@@ -19,6 +19,12 @@ import { computeGameTick } from '../../engine/tickEngine';
 import { getClockSpeedProfile } from '../../engine/gameSettings';
 import { pickNextAutoResearchTech } from '../../engine/empireAndArmyActions';
 import { seededHash } from '../../engine/aiAndRebellionEngine';
+import {
+  applyCampaignDifficultyToWorld,
+  getCampaignDifficultyProfile,
+  normalizeCampaignDifficulty,
+} from '../../engine/campaignDifficulty';
+import { calculateAheadOfTimePenalty } from '../../engine/researchAndAdvantagesEngine';
 import { music } from '../../engine/musicEngine';
 import { ensureAllNationsHaveRulers } from '../../engine/dynastyAndSuccessionEngine';
 import {
@@ -39,6 +45,7 @@ const initialBundle = initializeWorld2026('EMPIRES_1440');
 type CampaignAndTickSliceKeys =
   | 'screenState'
   | 'gameMode'
+  | 'campaignDifficulty'
   | 'playerNationId'
   | 'features'
   | 'nations'
@@ -91,6 +98,7 @@ type CampaignAndTickSliceKeys =
   | 'setActiveBattleOverviewTerritoryId'
   | 'setActiveWarModalId'
   | 'selectScenarioMode'
+  | 'setCampaignDifficulty'
   | 'selectPlayerNation'
   | 'startNewGame'
   | 'getLiveTimelapseSnapshot'
@@ -106,6 +114,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
 > = (set, get) => ({
   screenState: 'TITLE_MENU',
   gameMode: 'EMPIRES_1440',
+  campaignDifficulty: 'NORMAL',
   playerNationId: '792',
   features: initialBundle.features,
   nations: initialBundle.nations,
@@ -255,18 +264,29 @@ export const createCampaignAndTickSlice: GameStoreSlice<
     });
   },
 
+  setCampaignDifficulty: (difficulty) =>
+    set({ campaignDifficulty: normalizeCampaignDifficulty(difficulty) }),
+
   selectPlayerNation: (nationId) =>
     set({ playerNationId: nationId, selectedTerritoryId: nationId }),
 
   startNewGame: () => {
-    const { gameMode, playerNationId, soundEnabled } = get();
+    const { gameMode, playerNationId, soundEnabled, campaignDifficulty } = get();
+    const resolvedDifficulty = normalizeCampaignDifficulty(campaignDifficulty);
     const bundle = initializeWorld2026(gameMode);
     const freshSeed = generateWorldSeed();
     const validPlayerId = bundle.nations[playerNationId] ? playerNationId : '792';
+    const { nations: difficultyAdjustedNations } = applyCampaignDifficultyToWorld({
+      nations: bundle.nations,
+      territories: bundle.territories,
+      playerNationId: validPlayerId,
+      gameMode,
+      difficulty: resolvedDifficulty,
+    });
     const starterCmds = getCommandersForMode(gameMode)
       .slice(0, 2)
       .map((c) => c.id);
-    const currentPlayerNation = bundle.nations[validPlayerId];
+    const currentPlayerNation = difficultyAdjustedNations[validPlayerId];
     const finalGeneralIds =
       currentPlayerNation.recruitedGeneralIds &&
       currentPlayerNation.recruitedGeneralIds.length > 0
@@ -278,17 +298,25 @@ export const createCampaignAndTickSlice: GameStoreSlice<
     });
 
     const starterTech = pickNextAutoResearchTech(currentPlayerNation, gameMode);
-    const starterActiveResearch = starterTech
-      ? {
-          techId: starterTech.id,
-          progress: 0,
-          totalCost: starterTech.cost,
-          startedTick: 0,
-        }
+    const starterAot = starterTech
+      ? calculateAheadOfTimePenalty({
+          tech: starterTech,
+          tick: 0,
+          gameMode,
+        })
       : null;
+    const starterActiveResearch =
+      starterTech && starterAot
+        ? {
+            techId: starterTech.id,
+            progress: 0,
+            totalCost: starterAot.effectiveCost,
+            startedTick: 0,
+          }
+        : null;
 
     const nextNations: Record<string, Nation> = {
-      ...bundle.nations,
+      ...difficultyAdjustedNations,
       [validPlayerId]: {
         ...currentPlayerNation,
         recruitedGeneralIds: finalGeneralIds,
@@ -335,6 +363,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       nations: nextNations,
       territories: bundle.territories,
       relations: seededRelations,
+      campaignDifficulty: resolvedDifficulty,
       playerNationId: validPlayerId,
       worldSeed: freshSeed,
       wars: [],
@@ -379,11 +408,11 @@ export const createCampaignAndTickSlice: GameStoreSlice<
           id: 'init_1',
           tick: 0,
           dateStr: formatGameDate(0, gameMode, 8),
-          title: `${nextNations[validPlayerId]?.name} Yönetimi Başladı`,
+          title: `${nextNations[validPlayerId]?.name} Yönetimi Başladı (${getCampaignDifficultyProfile(resolvedDifficulty).label})`,
           description:
             gameMode === 'EMPIRES_1440'
-              ? '1440 İmparatorluklar Çağı senaryosu aktif (16 Büyük İmparatorluk, Teknolojiye Dayalı Ordu Modernizasyonu ve Tımar Paşaları).'
-              : 'Çoklu eyalet strateji haritası, Teknolojiye Dayalı Ordu Modernizasyonu ve Sancak Komutanları aktif.',
+              ? `1440 İmparatorluklar Çağı senaryosu (${getCampaignDifficultyProfile(resolvedDifficulty).label} zorluk) aktif: Yatırım Tabanlı Araştırma, Teknoloji Avantajları ve Tımar Paşaları.`
+              : `2026 Çoklu Eyalet Strateji Haritası (${getCampaignDifficultyProfile(resolvedDifficulty).label} zorluk) aktif: Yatırım Tabanlı Araştırma, Teknoloji Avantajları ve Sancak Komutanları.`,
           type: 'ECONOMY',
         },
       ],
@@ -427,6 +456,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       tick: s.tick,
       hour: s.hour,
       worldSeed: s.worldSeed,
+      campaignDifficulty: s.campaignDifficulty,
       timelapse: embeddedTimelapse,
     });
   },
@@ -457,6 +487,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
     set({
       features: modeBundle.features,
       gameMode: hydrated.gameMode,
+      campaignDifficulty: normalizeCampaignDifficulty(hydrated.campaignDifficulty),
       playerNationId: hydrated.playerNationId,
       nations: hydratedNationsWithRulers,
       territories: hydrated.territories,
@@ -553,6 +584,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       activeIncomingOffer: s.incomingDiplomaticOffer,
       diplomaticEnvoys: s.diplomaticEnvoys,
       worldSeed: s.worldSeed,
+      campaignDifficulty: s.campaignDifficulty,
     });
 
     sound.playTickCues(out.sounds, s.speed);

@@ -16,6 +16,7 @@ import {
   toggleAutoResearchDomain,
   unlockTechDomain,
   upgradeBuildingDomain,
+  upgradeTechAdvantageDomain,
 } from '../../engine/empireAndArmyActions';
 import { resolveSuccessionChoiceDomain } from '../../engine/dynastyAndSuccessionEngine';
 import { recordTimelapseProgress } from '../../engine/timelapseEngine';
@@ -45,6 +46,7 @@ type EconomyAndGovernanceSliceKeys =
   | 'cancelResearch'
   | 'toggleAutoResearch'
   | 'unlockTech'
+  | 'upgradeTechAdvantage'
   | 'enactReform';
 
 export const createEconomyAndGovernanceSlice: GameStoreSlice<
@@ -312,6 +314,15 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
         playerNationId: s.playerNationId,
         gameMode: s.gameMode,
         tick: s.tick,
+      })
+    ),
+
+  upgradeTechAdvantage: (advantageId) =>
+    set((s) =>
+      upgradeTechAdvantageDomain({
+        advantageId,
+        nations: s.nations,
+        playerNationId: s.playerNationId,
       })
     ),
 

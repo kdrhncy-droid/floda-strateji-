@@ -19,7 +19,8 @@ import {
   Film,
   Archive,
 } from 'lucide-react';
-import { CampaignTimelapse } from '../types/game';
+import { CampaignDifficulty, CampaignTimelapse } from '../types/game';
+import { getCampaignDifficultyProfile } from '../engine/campaignDifficulty';
 import {
   deleteSaveSlot,
   exportSaveRecordToJson,
@@ -48,6 +49,7 @@ interface SystemAndSaveModalProps {
   onClose: () => void;
   settings: GameSettings;
   onUpdateSettings: (partial: Partial<GameSettings>) => void;
+  campaignDifficulty?: CampaignDifficulty;
   soundEnabled: boolean;
   onToggleSound: () => void;
   onReturnToTitleMenu: () => void;
@@ -64,6 +66,7 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
   onClose,
   settings,
   onUpdateSettings,
+  campaignDifficulty,
   soundEnabled,
   onToggleSound,
   onReturnToTitleMenu,
@@ -284,6 +287,7 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
             <CategorizedSettingsPanel
               settings={settings}
               onUpdateSettings={onUpdateSettings}
+              campaignDifficulty={campaignDifficulty}
               soundEnabled={soundEnabled}
               onToggleSound={onToggleSound}
               audioExtraSlot={
@@ -508,6 +512,11 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
                             {meta && (
                               <span className="text-xs font-semibold text-[#f0e6d2] truncate">
                                 · {cleanNationName(meta.nationName)}
+                              </span>
+                            )}
+                            {meta?.campaignDifficulty && (
+                              <span className="px-1.5 py-0.5 rounded bg-[#211d18] border border-[#c89d54]/40 text-[10px] font-bold text-[#e0bc78]">
+                                {getCampaignDifficultyProfile(meta.campaignDifficulty).label}
                               </span>
                             )}
                           </div>

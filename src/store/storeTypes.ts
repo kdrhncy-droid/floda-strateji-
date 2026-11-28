@@ -6,6 +6,7 @@ import {
   ActiveWar,
   BottomDrawerTab,
   BuildingType,
+  CampaignDifficulty,
   CampaignTimelapse,
   CrisisEventDefinition,
   CrisisEventOption,
@@ -27,6 +28,7 @@ import {
   SuccessionChoiceOption,
   SuccessionEvent,
   TacticalBattleState,
+  TechAdvantageId,
   Territory,
   UnitType,
   WarAnnouncement,
@@ -45,6 +47,7 @@ import { PeaceConferenceRequest } from '../engine/diplomacyAndWarActions';
 export interface GameStoreState {
   screenState: GameScreenState;
   gameMode: GameModeId;
+  campaignDifficulty: CampaignDifficulty;
   playerNationId: string;
   features: GeoCountryFeature[];
   nations: Record<string, Nation>;
@@ -125,6 +128,7 @@ export interface GameStoreState {
   ) => void;
 
   selectScenarioMode: (nextMode: GameModeId) => void;
+  setCampaignDifficulty: (difficulty: CampaignDifficulty) => void;
   selectPlayerNation: (nationId: string) => void;
   startNewGame: () => void;
   saveToSlot: (slotId: SaveSlotId) => SaveSlotMetadata | null;
@@ -207,6 +211,7 @@ export interface GameStoreState {
   cancelResearch: () => void;
   toggleAutoResearch: () => void;
   unlockTech: (techId: string) => void;
+  upgradeTechAdvantage: (advantageId: TechAdvantageId) => void;
   enactReform: (reformId: string) => void;
   setShowAssimilationModal: (open: boolean) => void;
   dismissPostPeaceAssimilationPrompt: () => void;

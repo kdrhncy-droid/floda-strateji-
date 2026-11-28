@@ -3,6 +3,7 @@ import {
   ActiveWar,
   AiCommanderStance,
   ArmyMovement,
+  CampaignDifficulty,
   CrisisEventDefinition,
   DiplomaticEnvoy,
   DiplomaticRelation,
@@ -29,6 +30,7 @@ import {
   isAtWar,
 } from '../simulationEngine';
 import { GameSettings } from '../gameSettings';
+import { normalizeCampaignDifficulty } from '../campaignDifficulty';
 
 export type TickSoundCue =
   | 'SELECT_TERRITORY'
@@ -65,6 +67,7 @@ export interface GameTickInput {
   activeIncomingOffer?: IncomingDiplomaticOffer | null;
   diplomaticEnvoys?: DiplomaticEnvoy[];
   worldSeed?: number;
+  campaignDifficulty?: CampaignDifficulty;
 }
 
 export interface GameTickOutput {
@@ -188,6 +191,7 @@ export interface TickContext {
   readonly playerNationId: string;
   readonly relations: Record<string, DiplomaticRelation>;
   readonly settings: GameSettings;
+  readonly campaignDifficulty: CampaignDifficulty;
 
   nationsCloned: boolean;
   territoriesCloned: boolean;
@@ -260,6 +264,7 @@ export function createTickContext(input: GameTickInput): TickContext {
     playerNationId: input.playerNationId,
     relations: input.relations,
     settings: input.settings,
+    campaignDifficulty: normalizeCampaignDifficulty(input.campaignDifficulty),
 
     nationsCloned: false,
     territoriesCloned: false,

@@ -11,6 +11,7 @@ import { evaluatePlayerAiCommander } from '../playerAiCommander';
 import { scaleUnits } from '../core/unitHelpers';
 import { getProvinceWeather } from '../seasonalWeatherEngine';
 import { getRulerModifiers } from '../dynastyAndSuccessionEngine';
+import { computeTechAdvantageModifiers } from '../researchAndAdvantagesEngine';
 import { computeUnitWeightedPower, TickContext } from './tickContext';
 
 /**
@@ -119,12 +120,14 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
         const fortBonus =
           1 + (target.buildings.fortress || 0) * 0.08 * (wallHp / 100);
 
-        // Power calculation with frontline, ranged backline, and winter/monsoon troop efficiency
+        // Power calculation with frontline, ranged backline, tech advantage discipline, and winter/monsoon troop efficiency
+        const attAdvMods = computeTechAdvantageModifiers(attackerNation);
+        const defAdvMods = computeTechAdvantageModifiers(defenderNation);
         const attPower =
           (attEngagedFront * 1.05 +
             attBacklineArtillery * 1.6 * battleWeather.artilleryAirEfficiencyMultiplier) *
           battleWeather.attackerEfficiencyMultiplier *
-          (1 + getNationModernizedTier(attackerNation) * 0.12) *
+          (1 + getNationModernizedTier(attackerNation) * 0.12 + attAdvMods.combatDisciplineDelta) *
           (attMorale / 100) *
           (1 + attTuranPowerBonus / 100);
 
@@ -132,7 +135,7 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
           (defEngagedFront * 1.05 +
             defBacklineArtillery * 1.6 * battleWeather.artilleryAirEfficiencyMultiplier) *
           battleWeather.defenderEfficiencyMultiplier *
-          (1 + getNationModernizedTier(defenderNation) * 0.12) *
+          (1 + getNationModernizedTier(defenderNation) * 0.12 + defAdvMods.combatDisciplineDelta) *
           terrainDefMult *
           fortBonus *
           encirclementDefMult *
@@ -497,11 +500,13 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
 
     const siegeWeather = getProvinceWeather(terr, nextTick, input.gameMode);
     const attackerRulerMods = getRulerModifiers(attackerNation);
+    const attackerAdvMods = computeTechAdvantageModifiers(attackerNation);
     const baseDailyAdvance =
       (((18 + siegePower + artilleryBonus) * wallBreachMult) /
         fortressResistance) *
       siegeWeather.siegeProgressMultiplier *
-      (1 + attackerRulerMods.siegeSpeedBonus);
+      (1 + attackerRulerMods.siegeSpeedBonus) *
+      attackerAdvMods.siegeSpeedMult;
     const stepAdvance = isSubDayMode
       ? Math.max(1.2, (baseDailyAdvance * hoursStep) / 24)
       : Math.max(4.5, baseDailyAdvance);

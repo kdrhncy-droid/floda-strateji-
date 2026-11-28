@@ -14,6 +14,7 @@ import {
   computeNationManpowerCap,
   computeNavalBlockadedTerritoryIds,
   evaluateWorldCoalitionAt100AE,
+  formatGameDate,
   getOrCreateRelation,
   isAtWar,
   relationKey,
@@ -38,6 +39,16 @@ import {
   evaluateMonthlyDynastySuccession,
   getRulerModifiers,
 } from '../dynastyAndSuccessionEngine';
+import {
+  applyAiTechAdvantageSpending,
+  calculateAheadOfTimePenalty,
+  calculateNationResearchProfile,
+  computeTechAdvantageModifiers,
+} from '../researchAndAdvantagesEngine';
+import {
+  getCampaignDifficultyProfile,
+  getEarlyGameDifficultyMultiplier,
+} from '../campaignDifficulty';
 import { pickEligibleCrisisEvent, TickContext } from './tickContext';
 
 /**
@@ -78,7 +89,12 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
       ctx.nextMovements,
       ctx.nextWars,
       gameMode,
-      ctx.nextSeaArmies
+      ctx.nextSeaArmies,
+      {
+        tick: nextTick,
+        campaignDifficulty: ctx.campaignDifficulty,
+        isPlayer: true,
+      }
     );
 
     // Do NOT passively drop inflation when the player takes no monetary action!
@@ -93,6 +109,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
       : null;
     const unlockedTechs = [...pNation.unlockedTechs];
     const researchProgressByTech = { ...(pNation.researchProgressByTech ?? {}) };
+    let nextTechAdvantagePoints = pNation.techAdvantagePoints ?? 0;
 
     // Auto-start next research if autoResearch is enabled and no project is active
     if (!activeProj && pNation.autoResearch === true) {
@@ -105,17 +122,22 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         gameMode
       );
       if (autoNext) {
+        const aot = calculateAheadOfTimePenalty({
+          tech: autoNext,
+          tick: nextTick,
+          gameMode,
+        });
         const saved = Math.max(
           0,
           Math.min(
-            autoNext.cost,
+            aot.effectiveCost,
             Number(researchProgressByTech[autoNext.id] ?? 0)
           )
         );
         activeProj = {
           techId: autoNext.id,
           progress: saved,
-          totalCost: autoNext.cost,
+          totalCost: aot.effectiveCost,
           startedTick: nextTick,
         };
         researchProgressByTech[autoNext.id] = saved;
@@ -123,7 +145,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
     }
 
     if (activeProj) {
-      const dailyInvest = Math.max(0.4, econ.dailyResearch);
+      const dailyInvest = Math.max(0.25, econ.dailyResearch);
       activeProj.progress = Number(
         (activeProj.progress + dailyInvest).toFixed(2)
       );
@@ -136,6 +158,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         unlockedTechs.push(activeProj.techId);
         delete researchProgressByTech[activeProj.techId];
         activeProj = null;
+        nextTechAdvantagePoints += 1;
         ctx.sounds.push('TREATY');
 
         let autoChainedName: string | null = null;
@@ -149,17 +172,22 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
             gameMode
           );
           if (nextTech) {
+            const nextAot = calculateAheadOfTimePenalty({
+              tech: nextTech,
+              tick: nextTick,
+              gameMode,
+            });
             const saved = Math.max(
               0,
               Math.min(
-                nextTech.cost,
+                nextAot.effectiveCost,
                 Number(researchProgressByTech[nextTech.id] ?? 0)
               )
             );
             activeProj = {
               techId: nextTech.id,
               progress: saved,
-              totalCost: nextTech.cost,
+              totalCost: nextAot.effectiveCost,
               startedTick: nextTick,
             };
             researchProgressByTech[nextTech.id] = saved;
@@ -167,15 +195,26 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
           }
         }
 
-        ctx.toasts.push(
+        const completionMsg =
           techDef?.branch === 'MILITARY'
             ? autoChainedName
-              ? `Araştırma Tamamlandı: ${techName}! Sıradaki proje otomatik başladı: ${autoChainedName}.`
-              : `Araştırma Tamamlandı: ${techName}! Yeni askeri birlikler ve ordu güncellemesi açıldı.`
+              ? `Araştırma Tamamlandı: ${techName}! +1 Teknoloji Avantaj Puanı kazandınız. Sıradaki proje otomatik başladı: ${autoChainedName}.`
+              : `Araştırma Tamamlandı: ${techName}! +1 Teknoloji Avantaj Puanı kazandınız ve yeni askeri birlikler açıldı.`
             : autoChainedName
-            ? `Araştırma Tamamlandı: ${techName}! Sıradaki proje otomatik başladı: ${autoChainedName}.`
-            : `Araştırma Tamamlandı: ${techName}!`
-        );
+            ? `Araştırma Tamamlandı: ${techName}! +1 Teknoloji Avantaj Puanı kazandınız. Sıradaki proje otomatik başladı: ${autoChainedName}.`
+            : `Araştırma Tamamlandı: ${techName}! +1 Teknoloji Avantaj Puanı kazandınız.`;
+        ctx.toasts.push(completionMsg);
+        ctx.nextNewsEvents = [
+          {
+            id: `tech-adv-${nextTick}-${techDef?.id || 'done'}`,
+            tick: nextTick,
+            dateStr: formatGameDate(nextTick, gameMode),
+            type: 'REFORM' as const,
+            title: `Bilimsel Atılım: ${techName}`,
+            description: `${pNation.name}, "${techName}" araştırmasını tamamladı ve +1 Teknoloji Avantaj Puanı kazandı.`,
+          },
+          ...ctx.nextNewsEvents,
+        ].slice(0, 60);
       }
     }
 
@@ -215,10 +254,12 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
           );
 
     const playerRulerMods = getRulerModifiers(pNation);
+    const playerAdvMods = computeTechAdvantageModifiers(pNation);
     const extraDipPt =
       (playerRulerMods.extraDiplomacyPoint && nextTick % 2 === 0 ? 1 : 0) +
       (unlockedTechs.includes('adm_10b') ? 1 : 0) +
-      (unlockedTechs.includes('adm_12b') ? 1 : 0);
+      (unlockedTechs.includes('adm_12b') ? 1 : 0) +
+      playerAdvMods.dailyDiplomacyPointsBonus;
     const nextStabilityWithRuler =
       playerRulerMods.stabilityRecoveryBonus > 0 && pNation.stability < 95
         ? Math.min(
@@ -230,7 +271,9 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
             )
           )
         : pNation.stability;
-    const aeDecayTechMult = unlockedTechs.includes('adm_11b') ? 1.25 : 1.0;
+    const aeDecayTechMult =
+      (unlockedTechs.includes('adm_11b') ? 1.25 : 1.0) *
+      playerAdvMods.aeDecayMult;
     const dailyAeDecay =
       Math.max(0.04, 0.08 + playerRulerMods.aeDecayBonus) * aeDecayTechMult;
 
@@ -255,6 +298,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
       activeResearch: activeProj,
       researchProgressByTech,
       unlockedTechs,
+      techAdvantagePoints: nextTechAdvantagePoints,
       inflation: Math.max(
         0.5,
         Math.min(
@@ -434,6 +478,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         const currentVal = t.assimilation ?? 30;
         const baseAssimStep = ownerHasAdm5 ? 1.45 : 1.05;
         const ownerRiseBonuses = computeCompletedRiseEraBonuses(ownerNation);
+        const ownerAdvMods = computeTechAdvantageModifiers(ownerNation);
         let assimMult = 1.0 + ownerRiseBonuses.assimilationPct / 100;
         if (ownerTechs.includes('adm_2b')) assimMult += 0.2;
         if (ownerTechs.includes('adm_4b')) assimMult += 0.2;
@@ -443,6 +488,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         if (ownerTechs.includes('adm_12')) assimMult += 0.3;
         assimMult += (buildings.school || 0) * 0.1;
         assimMult += (buildings.courthouse || 0) * 0.22;
+        assimMult *= ownerAdvMods.assimilationSpeedMult;
         const assimStep = Number((baseAssimStep * assimMult).toFixed(2));
         const updatedAssim = Math.min(
           100,
@@ -549,15 +595,29 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
       }
     }
 
+    const diffProfile = getCampaignDifficultyProfile(ctx.campaignDifficulty);
+    const aiDiffIncomeMult = getEarlyGameDifficultyMultiplier(
+      diffProfile.aiEarlyIncomeMult,
+      nextTick
+    );
+    const aiDiffManpowerMult = getEarlyGameDifficultyMultiplier(
+      diffProfile.aiEarlyManpowerMult,
+      nextTick
+    );
+
     for (const nId of Object.keys(ctx.nextNations)) {
       if (nId === playerNationId) continue;
       const ai = ctx.nextNations[nId];
       if (!ai || ai.isEliminated) continue;
+      const aiAdvMods = computeTechAdvantageModifiers(ai);
       const provCount = aiCountByOwner[nId] || 0;
       const totalAiGdp = aiGdpByOwner[nId] || 0;
       const totalAiGarrison = aiGarrisonByOwner[nId] || 0;
       const weeklyStraitTolls = weeklyStraitTollsByOwner[nId] || 0;
-      const grossWeeklyGain = Math.max(60, totalAiGdp * 0.92) + weeklyStraitTolls;
+      const grossWeeklyGain =
+        (Math.max(60, totalAiGdp * 0.92) + weeklyStraitTolls) *
+        aiAdvMods.taxProductionMult *
+        aiDiffIncomeMult;
       // Realistic military maintenance so large empires pay upkeep instead of hoarding 400k+ gold
       const weeklyAiUpkeep = Math.round(totalAiGarrison * 0.0085);
       let netWeeklyGain = Math.round(grossWeeklyGain - weeklyAiUpkeep);
@@ -567,13 +627,27 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         netWeeklyGain = Math.round(netWeeklyGain * 0.55);
       }
       const nextAiTreasury = Math.max(200, ai.treasury + netWeeklyGain);
-      const weeklyAiResearch = 14 + Math.min(18, provCount * 1.4);
+
+      // Investment-based & capped monthly research parity for every AI nation
+      const aiResearchProfile = calculateNationResearchProfile({
+        nation: ai,
+        territories: ctx.nextTerritories,
+        gameMode,
+        tick: nextTick,
+        campaignDifficulty: ctx.campaignDifficulty,
+        isPlayer: false,
+      });
+      const weeklyAiResearch = Number(
+        (aiResearchProfile.dailyResearch * 7).toFixed(2)
+      );
 
       let aiActiveProj: ActiveResearchProject | null = ai.activeResearch
         ? { ...ai.activeResearch }
         : null;
       const aiUnlocked = [...(ai.unlockedTechs || [])];
       const aiResearchProgressByTech = { ...(ai.researchProgressByTech ?? {}) };
+      let aiTechAdvantagePoints = ai.techAdvantagePoints ?? 0;
+
       if (aiActiveProj) {
         aiActiveProj.progress = Number(
           (aiActiveProj.progress + weeklyAiResearch).toFixed(2)
@@ -583,6 +657,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
           aiUnlocked.push(aiActiveProj.techId);
           delete aiResearchProgressByTech[aiActiveProj.techId];
           aiActiveProj = null;
+          aiTechAdvantagePoints += 1;
         }
       } else {
         const nextAiTech = getTechTreeForMode(gameMode).find(
@@ -591,21 +666,31 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
             (!t.prerequisite || aiUnlocked.includes(t.prerequisite))
         );
         if (nextAiTech) {
+          const aot = calculateAheadOfTimePenalty({
+            tech: nextAiTech,
+            tick: nextTick,
+            gameMode,
+          });
           aiActiveProj = {
             techId: nextAiTech.id,
             progress: 0,
-            totalCost: nextAiTech.cost,
+            totalCost: aot.effectiveCost,
             startedTick: nextTick,
           };
           aiResearchProgressByTech[nextAiTech.id] = 0;
         }
       }
 
-      const aiMpCap = Math.max(40_000, provCount * 11_000 + 25_000);
+      const aiMpCap = Math.round(
+        Math.max(40_000, provCount * 11_000 + 25_000) * aiAdvMods.manpowerCapMult
+      );
+      const aiWeeklyManpowerGain = Math.round(
+        (450 + provCount * 220) * aiAdvMods.manpowerGrowthMult * aiDiffManpowerMult
+      );
       const nextAiManpower =
         ai.manpower >= aiMpCap
           ? ai.manpower
-          : Math.min(aiMpCap, ai.manpower + 450 + provCount * 220);
+          : Math.min(aiMpCap, ai.manpower + aiWeeklyManpowerGain);
 
       const aiWarCount = activeWarCountByOwner[nId] || 0;
       const nextAiWarExhaustion =
@@ -616,22 +701,33 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
             )
           : Math.max(0, Number(((ai.warExhaustion || 0) - 5.5).toFixed(1)));
 
-      ctx.writeNation(nId, {
+      const aiUpdatedBase = {
         ...ai,
         treasury: nextAiTreasury,
         manpower: nextAiManpower,
         researchPoints: Number(
-          ((ai.researchPoints || 0) + weeklyAiResearch).toFixed(1)
+          ((ai.researchPoints || 0) + (aiActiveProj ? 0 : weeklyAiResearch)).toFixed(1)
         ),
         activeResearch: aiActiveProj,
         researchProgressByTech: aiResearchProgressByTech,
         unlockedTechs: aiUnlocked,
+        techAdvantagePoints: aiTechAdvantagePoints,
         warExhaustion: nextAiWarExhaustion,
         aggressiveExpansion: Math.max(
           0,
-          Number((ai.aggressiveExpansion - 0.55).toFixed(2))
+          Number(
+            (ai.aggressiveExpansion - 0.55 * aiAdvMods.aeDecayMult).toFixed(2)
+          )
         ),
-      });
+      };
+      const aiAfterAdvantages =
+        aiTechAdvantagePoints > 0
+          ? applyAiTechAdvantageSpending(aiUpdatedBase, {
+              isResearchCapped: aiResearchProfile.isCapped,
+            }).nation
+          : aiUpdatedBase;
+
+      ctx.writeNation(nId, aiAfterAdvantages);
     }
 
     // 2B. Weekly Unrest Drift, Rebellions & Bannerlord Fief Updates

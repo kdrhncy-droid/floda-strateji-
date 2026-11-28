@@ -72,10 +72,41 @@ export function transformBundleTo1440Scenario(
   const territories: Record<string, Territory> = {};
   const features: GeoCountryFeature[] = [];
 
-  // 1. Create Historical Empires & Kingdoms
+  // 1. Create Historical Empires & Kingdoms (with realistic starting scientific & institutional tiers)
+  const RENAISSANCE_SCIENCE_LEADER_IDS = new Set([
+    '156', // Ming Dynasty
+    '276', // Holy Roman Empire
+    '380', // Italian States / Venice
+    '818', // Mamluk Sultanate
+    '364', // Timurid Empire
+  ]);
+  const MAJOR_EMPIRE_IDS = new Set([
+    '792', // Ottoman Empire
+    '250', // Kingdom of France
+    '724', // Crown of Castile
+    '826', // Kingdom of England
+    '616', // Poland-Lithuania
+    '356', // Delhi / Vijayanagara
+  ]);
+
   EMPIRES_1440_DEFS.forEach((emp) => {
     const baseN = baseBundle.nations[emp.id];
     const isOttoman = emp.id === '792';
+    const isScienceLeader = RENAISSANCE_SCIENCE_LEADER_IDS.has(emp.id);
+    const isMajorEmpire = MAJOR_EMPIRE_IDS.has(emp.id);
+    const isMediumRealm = emp.treasury >= 2500;
+    const startingTechs1440 = isScienceLeader
+      ? ['eco_1', 'sci_1']
+      : isMajorEmpire || isMediumRealm
+      ? ['eco_1']
+      : [];
+    const startingCapBonus1440 = isScienceLeader
+      ? 14
+      : isMajorEmpire
+      ? 8
+      : isMediumRealm
+      ? 0
+      : -6;
     const resolvedCapId =
       emp.capitalTerritoryId && baseBundle.territories[emp.capitalTerritoryId]
         ? emp.capitalTerritoryId
@@ -110,9 +141,12 @@ export function transformBundleTo1440Scenario(
       capitalTerritoryId: resolvedCapId,
       treasury: Math.round(emp.treasury * 0.32),
       manpower: Math.round(emp.manpower * 0.45),
-      researchPoints: isOttoman ? 18 : 12,
+      researchPoints: isOttoman ? 18 : isScienceLeader ? 20 : 12,
       researchProgressByTech: {},
-      unlockedTechs: ['eco_1'],
+      techAdvantagePoints: 0,
+      techAdvantages: {},
+      startingResearchCapBonus: startingCapBonus1440,
+      unlockedTechs: startingTechs1440,
       modernizedArmyTier: 0,
       recruitedGeneralIds: isOttoman ? ['cmd_candarli'] : [],
       activeGeneralId: isOttoman ? 'cmd_candarli' : null,

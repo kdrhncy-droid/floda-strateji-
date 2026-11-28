@@ -28,6 +28,7 @@ import {
   resolveNationAiPersonality,
 } from '../seasonSupplyAndAiProfile';
 import { sound } from '../../utils/soundEngine';
+import { computeTechAdvantageModifiers } from '../researchAndAdvantagesEngine';
 import {
   DomainActionPatch,
   DIPLOMACY_POINT_COSTS,
@@ -82,6 +83,8 @@ export function executeDiplomaticActionDomain(params: {
 
   const key = relationKey(playerNationId, targetNationId);
   const currentRel = getOrCreateRelation(relations, playerNationId, targetNationId);
+  const playerAdvMods = computeTechAdvantageModifiers(playerNation);
+  const effectiveRelScore = currentRel.score + playerAdvMods.diplomaticRelationAcceptanceBonus;
 
   if (action === 'IMPROVE') {
     if (isAtWar(wars, playerNationId, targetNationId)) {
@@ -96,6 +99,7 @@ export function executeDiplomaticActionDomain(params: {
     );
     if ('error' in spent) return { toast: spent.error };
     sound.playTreaty();
+    const dailyImprove = Math.min(5, 3 + Math.floor(playerAdvMods.diplomaticRelationAcceptanceBonus / 8));
     return {
       nations: {
         ...nations,
@@ -104,12 +108,12 @@ export function executeDiplomaticActionDomain(params: {
       startEnvoy: {
         targetNationId,
         mission: 'IMPROVE',
-        dailyDelta: 3,
+        dailyDelta: dailyImprove,
         daysRemaining: 10,
         totalDays: 10,
         startScore: currentRel.score,
       },
-      toast: `${target.name} başkentine Elçi Heyeti gönderildi (10 gün boyunca günde +3 İlişki).`,
+      toast: `${target.name} başkentine Elçi Heyeti gönderildi (10 gün boyunca günde +${dailyImprove} İlişki).`,
     };
   }
 
@@ -302,7 +306,7 @@ export function executeDiplomaticActionDomain(params: {
       };
     }
 
-    if (currentRel.score < 25) {
+    if (effectiveRelScore < 25) {
       return {
         toast: `${target.name} ile Savunma Paktı imzalamak için en az +25 ilişki puanı gerekir (Mevcut: ${currentRel.score}).`,
       };
@@ -367,7 +371,7 @@ export function executeDiplomaticActionDomain(params: {
       };
     }
 
-    if (currentRel.score < 45) {
+    if (effectiveRelScore < 45) {
       return {
         toast: `${target.name} ile Saldırı Paktı için en az +45 ilişki puanı ve yüksek güven gerekir (Mevcut: ${currentRel.score}).`,
       };

@@ -3,18 +3,22 @@ import {
   ActiveBattle,
   ActiveWar,
   ArmyMovement,
+  CampaignDifficulty,
   CampaignTimelapse,
   DiplomaticEnvoy,
   DiplomaticRelation,
   GameModeId,
   Nation,
   SeaArmy,
+  TechAdvantageId,
   Territory,
   WorldNewsEvent,
 } from '../types/game';
 import { formatGameDate } from './simulationEngine';
 import { validateCampaignTimelapse } from './timelapseEngine';
 import { getNationTagForMode } from '../data/nationTagRegistry';
+import { normalizeCampaignDifficulty } from './campaignDifficulty';
+import { TECH_ADVANTAGES } from './researchAndAdvantagesEngine';
 
 export type SaveSlotId = 'AUTOSAVE' | 'SLOT_1' | 'SLOT_2' | 'SLOT_3';
 
@@ -39,6 +43,7 @@ export interface SaveGamePayload {
   tick: number;
   hour?: number;
   worldSeed?: number;
+  campaignDifficulty?: CampaignDifficulty;
   timelapse?: CampaignTimelapse;
 }
 
@@ -54,6 +59,7 @@ export interface SaveSlotMetadata {
   flagCode: string;
   nationColor: string;
   gameMode: GameModeId;
+  campaignDifficulty?: CampaignDifficulty;
   tick: number;
   gameDateStr: string;
   treasury: number;
@@ -184,6 +190,7 @@ export function buildSaveMetadata(
     flagCode: playerNation?.flagCode || 'TR',
     nationColor: playerNation?.color || '#E11D48',
     gameMode: payload.gameMode || 'EMPIRES_1440',
+    campaignDifficulty: normalizeCampaignDifficulty(payload.campaignDifficulty),
     tick: payload.tick || 0,
     gameDateStr: formatGameDate(payload.tick || 0, payload.gameMode),
     treasury: playerNation?.treasury || 0,
@@ -374,6 +381,29 @@ export function hydrateSavedPayload(
     ) {
       researchProgressByTech[activeResearch.techId] = Math.max(0, activeResearch.progress);
     }
+    const validAdvantageIds = new Set<string>(
+      TECH_ADVANTAGES.map((a) => a.id)
+    );
+    const sanitizedAdvantages: Partial<Record<TechAdvantageId, number>> = {};
+    if (
+      merged.techAdvantages &&
+      typeof merged.techAdvantages === 'object' &&
+      !Array.isArray(merged.techAdvantages)
+    ) {
+      Object.entries(merged.techAdvantages).forEach(([advKey, rawTier]) => {
+        if (
+          validAdvantageIds.has(advKey) &&
+          typeof rawTier === 'number' &&
+          Number.isFinite(rawTier)
+        ) {
+          const clampedTier = Math.max(0, Math.min(5, Math.floor(rawTier)));
+          if (clampedTier > 0) {
+            sanitizedAdvantages[advKey as TechAdvantageId] = clampedTier;
+          }
+        }
+      });
+    }
+
     mergedNations[nId] = {
       ...merged,
       tag: merged.tag || getNationTagForMode(nId, rawPayload.gameMode || 'EMPIRES_1440'),
@@ -385,6 +415,17 @@ export function hydrateSavedPayload(
         ? merged.researchPoints
         : 60,
       researchProgressByTech,
+      techAdvantagePoints:
+        typeof merged.techAdvantagePoints === 'number' &&
+        Number.isFinite(merged.techAdvantagePoints)
+          ? Math.max(0, Math.floor(merged.techAdvantagePoints))
+          : 0,
+      techAdvantages: sanitizedAdvantages,
+      startingResearchCapBonus:
+        typeof merged.startingResearchCapBonus === 'number' &&
+        Number.isFinite(merged.startingResearchCapBonus)
+          ? merged.startingResearchCapBonus
+          : baseN?.startingResearchCapBonus ?? 0,
       taxRate: Number.isFinite(merged.taxRate) ? merged.taxRate : 25,
       aggressiveExpansion: Number.isFinite(merged.aggressiveExpansion)
         ? Math.max(0, Math.min(100, merged.aggressiveExpansion))
@@ -537,6 +578,9 @@ export function hydrateSavedPayload(
     worldSeed: Number.isFinite(rawPayload.worldSeed)
       ? rawPayload.worldSeed
       : undefined,
+    campaignDifficulty: normalizeCampaignDifficulty(
+      rawPayload.campaignDifficulty
+    ),
     timelapse: validateCampaignTimelapse(rawPayload.timelapse) ?? undefined,
   };
 }

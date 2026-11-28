@@ -1,6 +1,7 @@
 import { ArmyMovement, GameModeId, Nation, Territory } from '../types/game';
 import { computeNationTechMetrics } from '../data/world2026Data';
 import { computeNationEconomySummary } from './simulationEngine';
+import { computeTechAdvantageModifiers } from './researchAndAdvantagesEngine';
 
 export interface NationPowerRankingEntry {
   nation: Nation;
@@ -77,11 +78,16 @@ export function computeWorldPowerRankings(
       };
       const metrics = computeNationTechMetrics(n, territories, gameMode);
       const econSum = computeNationEconomySummary(n, territories);
+      const advMods = computeTechAdvantageModifiers(n);
       const economyScore = Math.round(
-        econSum.totalEconomy * 1.9 + n.treasury * 0.08
+        econSum.totalEconomy * 1.9 + n.treasury * 0.14
       );
-      const armyScore = Math.round(st.army / 180);
-      const techScore = Math.round(metrics.techLevel * 120);
+      const armyScore = Math.round(st.army / 180 + (n.manpower || 0) / 1400);
+      const techScore = Math.round(
+        metrics.techLevel * 125 +
+          advMods.totalSpentTiers * 45 +
+          Math.max(0, n.startingResearchCapBonus ?? 0) * 3.5
+      );
       const prestigeScore = Math.round(metrics.prestige * 1.15);
       const capitalTerritoryScore = Math.round(
         metrics.capitalLevel * 95 + st.ownedCount * 48

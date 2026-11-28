@@ -4,6 +4,7 @@ import {
 import {
   ActiveWar,
   ArmyMovement,
+  CampaignDifficulty,
   DiplomaticRelation,
   GameModeId,
   Nation,
@@ -12,6 +13,15 @@ import {
   ResourceType,
   UnitComposition,
 } from "../types/game";
+import {
+  calculateNationResearchProfile,
+  computeTechAdvantageModifiers,
+  type NationResearchProfile,
+} from "./researchAndAdvantagesEngine";
+import {
+  getCampaignDifficultyProfile,
+  getEarlyGameDifficultyMultiplier,
+} from "./campaignDifficulty";
 import {
   calculateNationTradeAndStraits,
   NationTradeAndStraitsSummary,
@@ -87,6 +97,10 @@ export interface NationEconomyBreakdown {
   inflationRelief: number;
   netDailyGold: number;
   dailyResearch: number;
+  monthlyResearchGain: number;
+  maxMonthlyResearchCap: number;
+  effectiveMonthlyResearch: number;
+  researchProfile: NationResearchProfile;
   dailyManpower: number;
   activeWarCount?: number;
   warExhaustion?: number;
@@ -270,7 +284,12 @@ export function calculateNationEconomy(
   activeMovements: ArmyMovement[],
   wars: ActiveWar[] = [],
   gameMode: GameModeId = 'EMPIRES_1440',
-  seaArmies: SeaArmy[] = []
+  seaArmies: SeaArmy[] = [],
+  options?: {
+    tick?: number;
+    campaignDifficulty?: CampaignDifficulty;
+    isPlayer?: boolean;
+  }
 ): NationEconomyBreakdown {
   const allHeldTerritories = Object.values(territories).filter(
     (t) => t && t.ownerId === nation.id
@@ -448,6 +467,16 @@ export function calculateNationEconomy(
       : 1.0;
 
   const rulerMods = getRulerModifiers(nation);
+  const advMods = computeTechAdvantageModifiers(nation);
+  const diffProfile = getCampaignDifficultyProfile(options?.campaignDifficulty);
+  const effectiveTick = options?.tick ?? 0;
+  const isPlayerNation = options?.isPlayer ?? true;
+  const difficultyIncomeMult = getEarlyGameDifficultyMultiplier(
+    isPlayerNation
+      ? diffProfile.playerEarlyIncomeMult
+      : diffProfile.aiEarlyIncomeMult,
+    effectiveTick
+  );
   const taxRateFactor = (nation.taxRate || 25) / 25;
   let taxTechMult =
     1 +
@@ -469,7 +498,13 @@ export function calculateNationEconomy(
   if (enactedReforms.includes('ref_free_trade_zones')) taxTechMult += 0.2;
 
   const taxIncome = Math.round(
-    (baseProduction + mintTaxBase) * 0.42 * taxRateFactor * taxTechMult * warEconomyDrag
+    (baseProduction + mintTaxBase) *
+      0.42 *
+      taxRateFactor *
+      taxTechMult *
+      advMods.taxProductionMult *
+      difficultyIncomeMult *
+      warEconomyDrag
   );
 
   let prodMult = 1 + ((budget.economy || 25) - 25) * 0.008;
@@ -493,7 +528,12 @@ export function calculateNationEconomy(
   if (unlockedTechs.includes('sci_12b')) prodMult += 0.15;
 
   const productionIncome = Math.round(
-    baseProduction * 0.37 * prodMult * warEconomyDrag
+    baseProduction *
+      0.37 *
+      prodMult *
+      advMods.taxProductionMult *
+      difficultyIncomeMult *
+      warEconomyDrag
   );
 
   let tradeAgreementCount = 0;
@@ -641,34 +681,15 @@ export function calculateNationEconomy(
 
   const netDailyGold = incomeAfterTribute - militaryUpkeep - inflationPenalty;
 
-  let researchBase =
-    0.7 +
-    Math.min(1.35, ownedTerritories.length * 0.08) +
-    universityOutput +
-    (budget.research || 15) * 0.035 +
-    resourceEffects.researchFlat * 0.28;
-  if (enactedReforms.includes('ref_welfare_state')) researchBase += 1.6;
-  let researchMult =
-    1 +
-    ideology.researchBonus / 100 +
-    rulerMods.researchMultDelta +
-    riseBonuses.researchPct / 100;
-  if (unlockedTechs.includes('sci_1')) researchMult += 0.2;
-  if (unlockedTechs.includes('sci_2b')) researchMult += 0.18;
-  if (unlockedTechs.includes('sci_3')) researchMult += 0.25;
-  if (unlockedTechs.includes('sci_5')) researchMult += 0.3;
-  if (unlockedTechs.includes('sci_5b')) researchMult += 0.35;
-  if (unlockedTechs.includes('sci_6')) researchMult += 0.35;
-  if (unlockedTechs.includes('sci_6b')) researchMult += 0.25;
-  if (unlockedTechs.includes('sci_7')) researchMult += 0.35;
-  if (unlockedTechs.includes('sci_8')) researchMult += 0.35;
-  if (unlockedTechs.includes('sci_9')) researchMult += 0.4;
-  if (unlockedTechs.includes('sci_10')) researchMult += 0.5;
-  if (unlockedTechs.includes('sci_10b')) researchMult += 0.18;
-  if (unlockedTechs.includes('sci_11')) researchMult += 0.28;
-  if (unlockedTechs.includes('sci_12')) researchMult += 0.35;
-  if (unlockedTechs.includes('sci_12b')) researchMult += 0.2;
-  const dailyResearch = Number((researchBase * researchMult).toFixed(1));
+  const researchProfile = calculateNationResearchProfile({
+    nation,
+    territories,
+    gameMode,
+    tick: effectiveTick,
+    campaignDifficulty: options?.campaignDifficulty,
+    isPlayer: isPlayerNation,
+  });
+  const dailyResearch = researchProfile.dailyResearch;
 
   // totalPopulation is stored in thousands (e.g. 86,500 = 86.5M). Use `effectiveManpowerPop` (scaled by assimilation & empireScale!)
   const popDailyManpower = Math.round(
@@ -692,6 +713,12 @@ export function calculateNationEconomy(
   if (unlockedTechs.includes('adm_3')) manpowerMult += 0.35;
   if (unlockedTechs.includes('adm_6')) manpowerMult += 0.2;
   if (unlockedTechs.includes('adm_7')) manpowerMult += 0.25;
+  const difficultyManpowerMult = isPlayerNation
+    ? 1.0
+    : getEarlyGameDifficultyMultiplier(
+        diffProfile.aiEarlyManpowerMult,
+        effectiveTick
+      );
   const warManpowerDrag =
     warExhaustion > 0 || activeWarCount > 1
       ? Math.max(
@@ -699,7 +726,13 @@ export function calculateNationEconomy(
           1 - (warExhaustion / 100) * 0.45 - Math.max(0, activeWarCount - 1) * 0.14
         )
       : 1.0;
-  const dailyManpower = Math.round(manpowerBase * manpowerMult * warManpowerDrag);
+  const dailyManpower = Math.round(
+    manpowerBase *
+      manpowerMult *
+      advMods.manpowerGrowthMult *
+      difficultyManpowerMult *
+      warManpowerDrag
+  );
 
   let techInflationRelief = 0;
   if (unlockedTechs.includes('eco_3b')) techInflationRelief += 0.02;
@@ -735,6 +768,10 @@ export function calculateNationEconomy(
     ),
     netDailyGold,
     dailyResearch,
+    monthlyResearchGain: researchProfile.monthlyResearchGain,
+    maxMonthlyResearchCap: researchProfile.maxMonthlyResearchCap,
+    effectiveMonthlyResearch: researchProfile.effectiveMonthlyResearch,
+    researchProfile,
     dailyManpower,
     activeWarCount,
     warExhaustion,
@@ -774,6 +811,7 @@ export function computeNationManpowerCap(
     totalHearths * 4_500 +
     totalGranaries * 6_000 +
     popCapBonus;
-  return Math.max(50_000, Math.round(rawCap * techBonus));
+  const advMods = computeTechAdvantageModifiers(nation);
+  return Math.max(50_000, Math.round(rawCap * techBonus * advMods.manpowerCapMult));
 }
 

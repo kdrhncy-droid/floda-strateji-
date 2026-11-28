@@ -1,5 +1,36 @@
 export type GameScreenState = 'TITLE_MENU' | 'PLAYING' | 'VICTORY_SUMMARY';
 
+export type CampaignDifficulty = 'EASY' | 'NORMAL' | 'HARD' | 'LEGENDARY';
+
+export type TechAdvantageId =
+  | 'TAX_PRODUCTION'
+  | 'ARMY_DISCIPLINE'
+  | 'SIEGE_SPEED'
+  | 'CONSTRUCTION_EFFICIENCY'
+  | 'MANPOWER_GROWTH'
+  | 'ASSIMILATION_SPEED'
+  | 'DIPLOMATIC_REPUTATION'
+  | 'RESEARCH_CAP';
+
+export interface TechAdvantageDefinition {
+  id: TechAdvantageId;
+  name: string;
+  shortLabel: string;
+  category: 'ECONOMY' | 'MILITARY' | 'ADMINISTRATION' | 'SCIENCE';
+  maxTier: number;
+  perTierSummary: string;
+  description: string;
+  iconKey:
+    | 'coins'
+    | 'sword'
+    | 'castle'
+    | 'hammer'
+    | 'users'
+    | 'flag'
+    | 'diplomacy'
+    | 'flask';
+}
+
 export type GameModeId =
   | 'EMPIRES_1440'
   | 'STANDARD_2026'
@@ -510,6 +541,9 @@ export interface Nation {
   budget: BudgetAllocation;
   aggressiveExpansion: number; // 0-100 (triggers coalitions > 50)
   unlockedTechs: string[];
+  techAdvantagePoints?: number; // Unspent civilization/technology advantage points (+1 per completed tech)
+  techAdvantages?: Partial<Record<TechAdvantageId, number>>; // 0..5 tier per advantage
+  startingResearchCapBonus?: number; // Scenario & power-tier starting research ceiling offset
   enactedReforms: string[];
   recruitedGeneralIds: string[];
   activeGeneralId: string | null;

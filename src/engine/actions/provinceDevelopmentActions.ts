@@ -21,6 +21,7 @@ import {
   formatGameDate,
 } from '../simulationEngine';
 import { isTerritoryCoastal } from '../worldBuilder';
+import { computeTechAdvantageModifiers } from '../researchAndAdvantagesEngine';
 import { sound } from '../../utils/soundEngine';
 import { EmpireActionPatch } from './empireActionTypes';
 
@@ -172,7 +173,8 @@ export function upgradeBuildingDomain(params: {
     return { toastMessage: `Bu binanın inşası zaten devam ediyor (%${pct} tamamlandı).` };
   }
 
-  let buildCostMult = 1.0;
+  const advMods = computeTechAdvantageModifiers(p);
+  let buildCostMult = advMods.buildCostMult;
   if (p.unlockedTechs?.includes('eco_2b')) buildCostMult *= 0.88;
   if (p.unlockedTechs?.includes('adm_1b')) buildCostMult *= 0.9;
   if (p.unlockedTechs?.includes('sci_4b')) buildCostMult *= 0.85;
@@ -188,10 +190,10 @@ export function upgradeBuildingDomain(params: {
 
   // Constructions are major multi-month / multi-hundred-day strategic projects (120–480+ days)
   const baseBuildDays = Math.max(110, (def.baseBuildDays ?? 145) + currentLvl * 65);
-  let durationMult = 1.0;
+  let durationMult = advMods.buildDurationMult;
   if (p.unlockedTechs?.includes('adm_3b')) durationMult *= 0.82;
   if (p.unlockedTechs?.includes('eco_11b')) durationMult *= 0.9;
-  const totalDays = Math.max(90, Math.round(baseBuildDays * durationMult));
+  const totalDays = Math.max(70, Math.round(baseBuildDays * durationMult));
 
   sound.playBuild();
   return {
@@ -869,20 +871,30 @@ export function batchUpgradeBuildingDomain(params: {
   let totalSpent = 0;
   const nextTerritories = { ...territories };
   const ts = Date.now();
-  let durationMult = 1.0;
+  const advMods = computeTechAdvantageModifiers(p);
+  let buildCostMult = advMods.buildCostMult;
+  if (p.unlockedTechs?.includes('eco_2b')) buildCostMult *= 0.88;
+  if (p.unlockedTechs?.includes('adm_1b')) buildCostMult *= 0.9;
+  if (p.unlockedTechs?.includes('sci_4b')) buildCostMult *= 0.85;
+  if (p.unlockedTechs?.includes('sci_6b')) buildCostMult *= 0.9;
+  if (p.unlockedTechs?.includes('sci_11b')) buildCostMult *= 0.88;
+  let durationMult = advMods.buildDurationMult;
   if (p.unlockedTechs?.includes('adm_3b')) durationMult *= 0.82;
   if (p.unlockedTechs?.includes('eco_11b')) durationMult *= 0.9;
 
   for (let idx = 0; idx < eligible.length; idx++) {
     const t = eligible[idx];
     const currentLvl = t.buildings?.[building] || 0;
-    const cost = Math.round(def.baseCost * Math.pow(1.35, currentLvl));
+    const cost = Math.max(
+      80,
+      Math.round(def.baseCost * Math.pow(1.35, currentLvl) * buildCostMult)
+    );
     if (remainingGold < cost) continue;
     remainingGold -= cost;
     totalSpent += cost;
     startedCount++;
     const baseBuildDays = Math.max(110, (def.baseBuildDays ?? 145) + currentLvl * 65);
-    const totalDays = Math.max(90, Math.round(baseBuildDays * durationMult));
+    const totalDays = Math.max(70, Math.round(baseBuildDays * durationMult));
     nextTerritories[t.id] = {
       ...t,
       constructionQueue: [

@@ -649,10 +649,24 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
 
   countryFeatures.forEach((cf, idx) => {
     const seed = buildSeedForFeature(cf.id, cf.properties.name, idx);
+    const isSuperPower = seed.baseGdp >= 500;
     const isMajorPower = seed.baseGdp >= 180;
+    const isRegionalPower = seed.baseGdp >= 75;
     const totalCountryGarrison = Math.round(
       seed.garrison * (modeId === 'SANDBOX_EMPIRE' ? 1.5 : 1)
     );
+    const startingUnlockedTechs = isSuperPower
+      ? ['eco_1', 'sci_1']
+      : isMajorPower || isRegionalPower
+      ? ['eco_1']
+      : [];
+    const startingCapBonus = isSuperPower
+      ? 16
+      : isMajorPower
+      ? 8
+      : isRegionalPower
+      ? 0
+      : -6;
 
     nations[cf.id] = {
       id: cf.id,
@@ -673,8 +687,11 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
       stability: 78,
       inflation: 4.2,
       researchPoints:
-        modeId === 'SANDBOX_EMPIRE' ? 400 : isMajorPower ? 18 : 10,
+        modeId === 'SANDBOX_EMPIRE' ? 400 : isSuperPower ? 24 : isMajorPower ? 18 : 10,
       researchProgressByTech: {},
+      techAdvantagePoints: 0,
+      techAdvantages: {},
+      startingResearchCapBonus: startingCapBonus,
       taxRate: 25,
       budget: {
         military: 30,
@@ -683,7 +700,7 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
         welfare: 20,
       },
       aggressiveExpansion: mode.startingTension,
-      unlockedTechs: isMajorPower ? ['eco_1'] : [],
+      unlockedTechs: startingUnlockedTechs,
       modernizedArmyTier: 0,
       enactedReforms: [],
       recruitedGeneralIds:

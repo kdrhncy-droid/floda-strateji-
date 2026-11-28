@@ -64,7 +64,10 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
   };
 
   return (
-    <div className="hud-drawer-wrapper fixed inset-x-0 bottom-16 z-40 mx-auto max-w-6xl px-2 sm:px-4 pointer-events-none">
+    <div
+      data-drawer-tab={activeTab}
+      className="hud-drawer-wrapper fixed inset-x-0 bottom-16 z-40 mx-auto max-w-6xl px-2 sm:px-4 pointer-events-none"
+    >
       <div
         className={`hud-drawer-card pointer-events-auto bg-[#14100c]/98 border border-[#caa15a]/45 rounded-t-3xl sm:rounded-2xl shadow-2xl ${
           drawerSizeMode === 'MINIMIZED'
@@ -201,7 +204,7 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
 
         {/* Scrollable Body */}
         {drawerSizeMode !== 'MINIMIZED' && (
-          <div className="p-3 sm:p-4 overflow-y-auto flex-1 space-y-4">
+          <div className="hud-drawer-body p-3 sm:p-4 overflow-y-auto overflow-x-hidden flex-1 space-y-4">
             <Suspense fallback={<DrawerChunkFallback />}>
               {activeTab === 'TERRITORY' && <ProvinceDrawer {...props} />}
               {activeTab === 'ECONOMY' && <EconomyDrawer {...props} />}
