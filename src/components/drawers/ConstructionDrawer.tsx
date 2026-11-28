@@ -9,6 +9,7 @@ import {
   getSpecialtyTerritoryEligibility,
 } from '../../engine/empireAndArmyActions';
 import { isTerritoryCoastal } from '../../engine/worldBuilder';
+import { computeTechAdvantageModifiers } from '../../engine/researchAndAdvantagesEngine';
 import { cleanProvinceName } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
 import {
@@ -124,8 +125,13 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
     [territories, playerNation.id]
   );
 
+  const advMods = useMemo(
+    () => computeTechAdvantageModifiers(playerNation),
+    [playerNation.techAdvantages]
+  );
+
   const buildCostMult = useMemo(() => {
-    let m = 1.0;
+    let m = advMods.buildCostMult;
     const techs = playerNation.unlockedTechs || [];
     if (techs.includes('eco_2b')) m *= 0.88;
     if (techs.includes('adm_1b')) m *= 0.9;
@@ -133,7 +139,15 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
     if (techs.includes('sci_6b')) m *= 0.9;
     if (techs.includes('sci_11b')) m *= 0.88;
     return m;
-  }, [playerNation.unlockedTechs]);
+  }, [playerNation.unlockedTechs, advMods.buildCostMult]);
+
+  const buildDurationMult = useMemo(() => {
+    let durMult = advMods.buildDurationMult;
+    const techs = playerNation.unlockedTechs || [];
+    if (techs.includes('adm_3b')) durMult *= 0.82;
+    if (techs.includes('eco_11b')) durMult *= 0.9;
+    return durMult;
+  }, [playerNation.unlockedTechs, advMods.buildDurationMult]);
 
   const getBuildingCostAndDays = (
     defBaseCost: number,
@@ -145,10 +159,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
       Math.round(defBaseCost * Math.pow(1.35, currentLvl) * buildCostMult)
     );
     const baseBuildDays = Math.max(110, (defBaseBuildDays || 145) + currentLvl * 65);
-    let durMult = 1.0;
-    if (playerNation.unlockedTechs?.includes('adm_3b')) durMult *= 0.82;
-    if (playerNation.unlockedTechs?.includes('eco_11b')) durMult *= 0.9;
-    const totalDays = Math.max(90, Math.round(baseBuildDays * durMult));
+    const totalDays = Math.max(70, Math.round(baseBuildDays * buildDurationMult));
     return { cost, totalDays };
   };
 
@@ -532,7 +543,11 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                     <span className="font-mono-num text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-black/70 text-[#e0b86e] leading-none">
                       {hasActiveBuild && liveStat.maxPct > 0
                         ? `%${liveStat.maxPct}`
-                        : `${item.baseCost}A+`}
+                        : `${
+                            item.kind === 'BUILDING'
+                              ? Math.max(80, Math.round(item.baseCost * buildCostMult))
+                              : item.baseCost
+                          }A+`}
                     </span>
                   </div>
 

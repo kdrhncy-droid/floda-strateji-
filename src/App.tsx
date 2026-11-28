@@ -650,6 +650,7 @@ function GameAppInner() {
             movements={movements}
             tick={tick}
             gameMode={gameMode}
+            campaignDifficulty={campaignDifficulty}
             aiCommanderEnabled={store.aiCommanderEnabled}
             aiCommanderStance={store.aiCommanderStance}
             isPlayerAtWar={wars.some(

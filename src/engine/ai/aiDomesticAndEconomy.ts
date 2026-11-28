@@ -248,6 +248,7 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
     const highInflation = (actorNation.inflation || 0) >= 6;
     const hasSci1 = actorNation.unlockedTechs.includes('sci_1');
     const hasSci2 = actorNation.unlockedTechs.includes('sci_2');
+    const hasSci3 = actorNation.unlockedTechs.includes('sci_3');
     const hasAdm1 = actorNation.unlockedTechs.includes('adm_1');
 
     let chosenBuilding: BuildingType | undefined;
@@ -411,13 +412,19 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
                 'barracks',
                 'fortress',
               ];
+        const maxUniLvl =
+          (econTarget.baseGdp || 40) >= 130 || ownedProvinces.length >= 4
+            ? 5
+            : 2;
         chosenBuilding = candidateBuildings.find(
           (bKey) =>
-            (econTarget!.buildings[bKey] || 0) < 5 &&
+            (econTarget!.buildings[bKey] || 0) <
+              (bKey === 'university' ? maxUniLvl : 5) &&
             (bKey !== 'shipyard' || isCoastalProv) &&
             (bKey !== 'capitalPalace' || (isCapProv && hasAdm1)) &&
             (bKey !== 'school' || hasSci1) &&
-            (bKey !== 'highSchool' || hasSci2)
+            (bKey !== 'highSchool' || hasSci2) &&
+            (bKey !== 'university' || hasSci3)
         );
       }
     }
@@ -425,10 +432,23 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
     if (
       econTarget &&
       chosenBuilding &&
+      (!econTarget.constructionQueue || econTarget.constructionQueue.length === 0) &&
       (chosenBuilding !== 'shipyard' || isTerritoryCoastal(econTarget))
     ) {
       const currentLvl = econTarget.buildings[chosenBuilding] || 0;
-      const upgradeCost = 380 + currentLvl * 200;
+      const baseCost =
+        chosenBuilding === 'university'
+          ? 600
+          : chosenBuilding === 'highSchool'
+          ? 480
+          : chosenBuilding === 'capitalPalace'
+          ? 650
+          : 380;
+      const upgradeCost = Math.round(baseCost * Math.pow(1.35, currentLvl));
+      const totalBuiltInTarget = Object.values(econTarget.buildings || {}).reduce(
+        (sum, v) => sum + (v || 0),
+        0
+      );
       if (currentLvl < 5 && actorNation.treasury >= upgradeCost + 220) {
         actorNation = {
           ...actorNation,
@@ -438,22 +458,58 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
           ...(updatedNations || nations),
           [actorId]: actorNation,
         };
-        updatedTerritories = {
-          ...territories,
-          [econTarget.id]: {
-            ...econTarget,
-            baseGdp:
-              chosenBuilding === 'factory' ||
-              chosenBuilding === 'tradeHub' ||
-              chosenBuilding === 'shipyard'
-                ? econTarget.baseGdp + 6
-                : econTarget.baseGdp,
-            buildings: {
-              ...econTarget.buildings,
-              [chosenBuilding]: currentLvl + 1,
+        const isScienceBuilding =
+          chosenBuilding === 'school' ||
+          chosenBuilding === 'highSchool' ||
+          chosenBuilding === 'university' ||
+          chosenBuilding === 'observatory';
+        // Starter economic/defense Level-1 building on an undeveloped province finishes immediately;
+        // all higher tiers and all science buildings enter the multi-month constructionQueue just like the player!
+        if (!isScienceBuilding && currentLvl === 0 && totalBuiltInTarget === 0) {
+          updatedTerritories = {
+            ...territories,
+            [econTarget.id]: {
+              ...econTarget,
+              baseGdp:
+                chosenBuilding === 'factory' ||
+                chosenBuilding === 'tradeHub' ||
+                chosenBuilding === 'shipyard'
+                  ? econTarget.baseGdp + 6
+                  : econTarget.baseGdp,
+              buildings: {
+                ...econTarget.buildings,
+                [chosenBuilding]: currentLvl + 1,
+              },
             },
-          },
-        };
+          };
+        } else {
+          const buildDays = Math.max(
+            120,
+            (chosenBuilding === 'university' ? 205 : 145) + currentLvl * 60
+          );
+          updatedTerritories = {
+            ...territories,
+            [econTarget.id]: {
+              ...econTarget,
+              constructionQueue: [
+                {
+                  id: `ai_bld_${actorId}_${nextTick}_${chosenBuilding}`,
+                  building: chosenBuilding,
+                  targetLevel: currentLvl + 1,
+                  progressDays: 0,
+                  totalDays: buildDays,
+                  goldCost: upgradeCost,
+                  gdpBonus:
+                    chosenBuilding === 'factory' ||
+                    chosenBuilding === 'tradeHub' ||
+                    chosenBuilding === 'shipyard'
+                      ? 4
+                      : undefined,
+                },
+              ],
+            },
+          };
+        }
       }
     }
     return { actorNation, updatedNations, updatedTerritories };

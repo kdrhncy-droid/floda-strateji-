@@ -12,6 +12,7 @@ import {
   AiCommanderStance,
   ArmyMovement,
   BottomDrawerTab,
+  CampaignDifficulty,
   DiplomaticRelation,
   GameModeId,
   Nation,
@@ -62,6 +63,7 @@ interface NationDiplomacyModalProps {
   movements: ArmyMovement[];
   tick: number;
   gameMode: GameModeId;
+  campaignDifficulty?: CampaignDifficulty;
   aiCommanderEnabled?: boolean;
   aiCommanderStance?: AiCommanderStance;
   isPlayerAtWar?: boolean;
@@ -126,6 +128,7 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
   movements,
   tick,
   gameMode,
+  campaignDifficulty = 'NORMAL',
   aiCommanderEnabled = false,
   aiCommanderStance = 'BALANCED',
   isPlayerAtWar = false,
@@ -210,7 +213,12 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
     movements,
     wars,
     gameMode,
-    seaArmies
+    seaArmies,
+    {
+      tick,
+      campaignDifficulty,
+      isPlayer: isPlayerNation,
+    }
   );
   const economySummary = computeNationEconomySummary(summary.nation, territories);
   const techMetrics = computeNationTechMetrics(

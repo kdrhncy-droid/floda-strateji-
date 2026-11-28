@@ -7,6 +7,8 @@ import {
   FlaskConical,
   Info,
   Landmark,
+  LayoutGrid,
+  List,
   Lock,
   Pause,
   Play,
@@ -209,6 +211,34 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
   const [branchFilter, setBranchFilter] = useState<"ALL" | TechBranch>("ALL");
   const [selectedTechId, setSelectedTechId] = useState<string | null>(null);
   const [zoomLevel, setZoomLevel] = useState<TreeZoomLevel>(100);
+  const [userLayoutOverride, setUserLayoutOverride] = useState<
+    "TREE" | "LIST" | null
+  >(null);
+  const [isMobileLandscape, setIsMobileLandscape] = useState<boolean>(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(max-height: 540px) and (orientation: landscape)")
+          .matches
+      : false
+  );
+
+  useEffect(() => {
+    if (
+      typeof window === "undefined" ||
+      typeof window.matchMedia !== "function"
+    ) {
+      return;
+    }
+    const mq = window.matchMedia(
+      "(max-height: 540px) and (orientation: landscape)"
+    );
+    const sync = () => setIsMobileLandscape(mq.matches);
+    sync();
+    mq.addEventListener?.("change", sync);
+    return () => mq.removeEventListener?.("change", sync);
+  }, []);
+
+  const layoutMode: "TREE" | "LIST" =
+    userLayoutOverride ?? (isMobileLandscape ? "LIST" : "TREE");
 
   // Press-and-hold (touch & mouse) + desktop mouse hover rich explanation popover
   const [holdPopoverTechId, setHoldPopoverTechId] = useState<string | null>(null);
@@ -895,34 +925,225 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
           })}
         </div>
 
-        <div className="flex items-center gap-2 ml-auto">
-          <span className="text-[10.5px] text-[#b8a990] whitespace-nowrap">
-            Basılı tut: Açıklama
-          </span>
+        <div className="flex flex-wrap items-center gap-2 ml-auto">
           <div
             className="flex items-center gap-0.5 bg-[#120f0c] p-0.5 rounded-lg border border-[#caa15a]/25"
-            aria-label="Ağaç yakınlaştırma"
+            role="group"
+            aria-label="Teknoloji görünüm düzeni"
           >
-            <ZoomIn className="w-3 h-3 text-[#caa15a] mx-1 shrink-0" />
-            {([75, 100, 115] as TreeZoomLevel[]).map((z) => (
-              <button
-                key={z}
-                type="button"
-                onClick={() => setZoomLevel(z)}
-                className={`px-1.5 py-0.5 rounded text-[10px] font-mono-num font-bold transition-colors cursor-pointer ${
-                  zoomLevel === z
-                    ? "bg-[#caa15a] text-[#14110e]"
-                    : "text-[#b8a990] hover:text-white"
-                }`}
-              >
-                %{z}
-              </button>
-            ))}
+            <button
+              type="button"
+              data-testid="tech-layout-list-btn"
+              onClick={() => setUserLayoutOverride("LIST")}
+              className={`min-h-[26px] px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 transition-colors cursor-pointer ${
+                layoutMode === "LIST"
+                  ? "bg-[#caa15a] text-[#14110e]"
+                  : "text-[#b8a990] hover:text-white"
+              }`}
+            >
+              <List className="w-3 h-3 shrink-0" />
+              <span>Dikey Liste</span>
+            </button>
+            <button
+              type="button"
+              data-testid="tech-layout-tree-btn"
+              onClick={() => setUserLayoutOverride("TREE")}
+              className={`min-h-[26px] px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 transition-colors cursor-pointer ${
+                layoutMode === "TREE"
+                  ? "bg-[#caa15a] text-[#14110e]"
+                  : "text-[#b8a990] hover:text-white"
+              }`}
+            >
+              <LayoutGrid className="w-3 h-3 shrink-0" />
+              <span>Ağaç</span>
+            </button>
           </div>
+
+          {layoutMode === "TREE" && (
+            <>
+              <span className="text-[10.5px] text-[#b8a990] whitespace-nowrap hidden sm:inline">
+                Basılı tut: Açıklama
+              </span>
+              <div
+                className="flex items-center gap-0.5 bg-[#120f0c] p-0.5 rounded-lg border border-[#caa15a]/25"
+                aria-label="Ağaç yakınlaştırma"
+              >
+                <ZoomIn className="w-3 h-3 text-[#caa15a] mx-1 shrink-0" />
+                {([75, 100, 115] as TreeZoomLevel[]).map((z) => (
+                  <button
+                    key={z}
+                    type="button"
+                    onClick={() => setZoomLevel(z)}
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono-num font-bold transition-colors cursor-pointer ${
+                      zoomLevel === z
+                        ? "bg-[#caa15a] text-[#14110e]"
+                        : "text-[#b8a990] hover:text-white"
+                    }`}
+                  >
+                    %{z}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </div>
       </div>
 
-      {/* Grand Illustrated 40-Tech Horizontal Tree Canvas */}
+      {layoutMode === "LIST" ? (
+        /* AoH3-Style Single-Column Vertical Technology List (Default in Mobile Landscape) */
+        <div
+          data-testid="aoh3-tech-vertical-list"
+          className="space-y-2.5"
+        >
+          {eraColumns.map((col) => {
+            const eraTechs = activeTechTree.filter(
+              (t) =>
+                t.tier === col.tier &&
+                (branchFilter === "ALL" || t.branch === branchFilter)
+            );
+            if (eraTechs.length === 0) return null;
+            const unlockedInEra = eraTechs.filter((t) =>
+              playerNation.unlockedTechs.includes(t.id)
+            ).length;
+
+            return (
+              <div
+                key={col.tier}
+                className="rounded-xl bg-[#120e0a] border border-[#caa15a]/30 p-2.5 space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#caa15a]/20">
+                  <div className="min-w-0">
+                    <div className="text-xs font-display font-bold text-[#e0b86e] truncate">
+                      {col.title} · {col.subtitle}
+                    </div>
+                  </div>
+                  <span className="font-mono-num text-[10.5px] font-bold text-[#c5b79e] shrink-0">
+                    {unlockedInEra}/{eraTechs.length} Açık
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2">
+                  {eraTechs.map((tech) => {
+                    const st = computeTechMeta(tech);
+                    const artwork = getTechArtwork(tech.artKey, tech.branch);
+                    const isSelected = inspectedTech?.id === tech.id;
+                    const BranchIcon = st.branchCfg.Icon;
+
+                    return (
+                      <div
+                        key={tech.id}
+                        data-testid={`tech-list-card-${tech.id}`}
+                        onClick={() => setSelectedTechId(tech.id)}
+                        className={`rounded-xl border p-2 flex items-center justify-between gap-2.5 transition-colors cursor-pointer ${
+                          st.isUnlocked
+                            ? "bg-[#1a150f] border-[#e0b86e]/65"
+                            : st.isActive
+                            ? "bg-[#221a11] border-[#f3ead7]/80"
+                            : st.prereqMet
+                            ? "bg-[#16120d] border-[#caa15a]/35 hover:border-[#e0b86e]"
+                            : "bg-[#110e0a] border-[#3d3226]/65 opacity-70"
+                        } ${
+                          isSelected
+                            ? "ring-1 ring-[#f6ecd7]"
+                            : ""
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          <div
+                            className="w-11 h-11 rounded-lg overflow-hidden shrink-0 border border-[#caa15a]/35 relative"
+                            style={{ background: artwork.fallbackGradient }}
+                          >
+                            {!brokenArtworkIds[tech.id] && (
+                              <img
+                                src={artwork.src}
+                                alt={tech.name}
+                                loading="lazy"
+                                draggable={false}
+                                referrerPolicy="no-referrer"
+                                onError={() =>
+                                  setBrokenArtworkIds((prev) => ({
+                                    ...prev,
+                                    [tech.id]: true,
+                                  }))
+                                }
+                                style={{ objectPosition: artwork.objectPosition }}
+                                className="w-full h-full object-cover"
+                              />
+                            )}
+                          </div>
+
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span
+                                className="shrink-0 inline-flex"
+                                style={{ color: st.branchCfg.color }}
+                              >
+                                <BranchIcon className="w-3 h-3" />
+                              </span>
+                              <span className="text-xs font-display font-bold text-[#f3ead7] truncate">
+                                {tech.name}
+                              </span>
+                            </div>
+                            <div className="text-[10.5px] text-[#e0b86e] font-semibold truncate">
+                              {tech.effectLabel}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] font-mono-num text-[#b8a990]">
+                              <span className="text-[#f3ead7] font-bold">
+                                {st.totalCost} RP
+                              </span>
+                              {!st.isUnlocked && st.aot.penaltyPct > 0 && (
+                                <span className="text-amber-300 font-bold">
+                                  (+%{st.aot.penaltyPct})
+                                </span>
+                              )}
+                              {!st.isUnlocked && (
+                                <span>· ~{st.estMonths.toFixed(1)} Ay</span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="shrink-0">
+                          {st.isUnlocked ? (
+                            <span className="min-h-[36px] px-2.5 py-1 rounded-lg bg-[#251d14] border border-[#e0b86e]/50 text-[#e0b86e] text-[10.5px] font-bold inline-flex items-center gap-1">
+                              <Check className="w-3 h-3 shrink-0" />
+                              <span>Açık</span>
+                            </span>
+                          ) : st.isActive ? (
+                            <span className="min-h-[36px] px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-300/60 text-amber-200 font-mono-num text-[10.5px] font-bold inline-flex items-center gap-1">
+                              <Sparkles className="w-3 h-3 shrink-0" />
+                              <span>%{st.pct}</span>
+                            </span>
+                          ) : st.prereqMet ? (
+                            <button
+                              type="button"
+                              data-testid={`tech-list-start-${tech.id}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleStartResearch(tech.id);
+                              }}
+                              className="min-h-[38px] px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] text-[11px] font-extrabold inline-flex items-center gap-1 shadow cursor-pointer"
+                            >
+                              <Play className="w-3 h-3 shrink-0" />
+                              <span>Araştır</span>
+                            </button>
+                          ) : (
+                            <span className="min-h-[36px] px-2 py-1 rounded-lg bg-[#18130e] border border-[#3d3226] text-[#8e806a] text-[10px] font-semibold inline-flex items-center gap-1">
+                              <Lock className="w-3 h-3 shrink-0" />
+                              <span>Kilitli</span>
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+      /* Grand Illustrated 96-Tech Horizontal Tree Canvas */
       <div
         data-testid="aoh3-tech-tree-canvas"
         className="rounded-xl bg-[#0f0c09] border border-[#caa15a]/45 p-2 sm:p-3 overflow-x-auto overflow-y-auto max-h-[25vh] sm:max-h-[37vh] landscape:max-h-[24vh] lg:landscape:max-h-[37vh] shadow-inner"
@@ -1062,6 +1283,14 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
                               playerNation.researchProgressByTech?.[tech.id] ?? 0
                             )
                           );
+                          const cardAot = calculateAheadOfTimePenalty({
+                            tech,
+                            tick,
+                            gameMode,
+                          });
+                          const cardTotalCost = isActive
+                            ? activeProj?.totalCost ?? cardAot.effectiveCost
+                            : cardAot.effectiveCost;
                           const hasSavedProg = !isActive && savedProg > 0;
                           const currProg = isActive
                             ? activeProj?.progress ?? 0
@@ -1071,7 +1300,7 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
                             : Math.min(
                                 100,
                                 Math.round(
-                                  (currProg / Math.max(1, tech.cost)) * 100
+                                  (currProg / Math.max(1, cardTotalCost)) * 100
                                 )
                               );
                           const prereqMet =
@@ -1250,7 +1479,7 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
                                     ) : isActive ? (
                                       `%${pct}`
                                     ) : (
-                                      `${tech.cost}`
+                                      `${cardTotalCost}`
                                     )}
                                   </span>
                                 </div>
@@ -1295,6 +1524,7 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
           </div>
         </div>
       </div>
+      )}
 
       {/* Selected Technology Action Strip */}
       {inspectedTech && inspectedState && (
