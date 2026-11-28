@@ -6,6 +6,7 @@ import { ArmyModernizationCard } from "../ArmyModernizationCard";
 import { getArmyGenerationInfo } from "../../../data/world2026Data";
 import {
   BatchRecruitUnitMode,
+  calculateMercenaryGoldCostForTroops,
   calculateRecruitGoldCost,
   calculateRecruitmentDurationDays,
   MERCENARY_COMPANIES,
@@ -39,7 +40,11 @@ export interface RecruitMercenarySectionProps {
     targetTerritoryId?: string,
     regimentsPerProvince?: number
   ) => void;
-  onHireMercenary?: (territoryId: string, companyId: string) => void;
+  onHireMercenary?: (
+    territoryId: string,
+    companyId: string,
+    customTroops?: number
+  ) => void;
   onModernizeNationalArmy: () => void;
 }
 
@@ -63,6 +68,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
   );
   const [batchUnitMode, setBatchUnitMode] =
     useState<BatchRecruitUnitMode>("MIXED");
+  const [customMercTroops, setCustomMercTroops] = useState<number>(3000);
 
   const unitRows = [
     {
@@ -384,11 +390,84 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                 ))}
               </div>
             ) : (
-              <div className="space-y-2" data-testid="aoh3-mercenary-panel">
+              <div className="space-y-2.5" data-testid="aoh3-mercenary-panel">
+                {/* Custom Mercenary Count Selector (Strictly Gold-Only, 0 Manpower) */}
+                <div className="p-2.5 rounded-xl bg-[#0e0b08] border border-[#caa15a]/35 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-[#f3ead7]">
+                      Kiralanacak Paralı Asker Sayısı (Sadece Altın · 0 İG)
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCustomMercTroops((prev) => Math.max(500, prev - 500))
+                        }
+                        className="w-7 h-7 rounded-lg bg-[#1b1510] hover:bg-[#261d14] border border-[#caa15a]/35 text-[#e0b86e] font-mono-num font-bold text-xs cursor-pointer"
+                      >
+                        -
+                      </button>
+                      <input
+                        type="number"
+                        min={500}
+                        max={100000}
+                        step={500}
+                        data-testid="mercenary-custom-count-input"
+                        value={customMercTroops}
+                        onChange={(e) => {
+                          const parsed = Number(e.target.value);
+                          if (Number.isFinite(parsed)) {
+                            setCustomMercTroops(
+                              Math.max(500, Math.min(100000, Math.round(parsed)))
+                            );
+                          }
+                        }}
+                        className="w-24 h-7 px-2 rounded-lg bg-[#16110d] border border-[#caa15a]/45 text-center font-mono-num text-xs font-extrabold text-[#e0b86e]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCustomMercTroops((prev) =>
+                            Math.min(100000, prev + 500)
+                          )
+                        }
+                        className="w-7 h-7 rounded-lg bg-[#1b1510] hover:bg-[#261d14] border border-[#caa15a]/35 text-[#e0b86e] font-mono-num font-bold text-xs cursor-pointer"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[1000, 2500, 5000, 10000, 20000].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        data-testid={`mercenary-preset-${preset}`}
+                        onClick={() => setCustomMercTroops(preset)}
+                        className={`px-2 py-1 rounded-lg font-mono-num text-[10.5px] font-bold border transition-colors cursor-pointer ${
+                          customMercTroops === preset
+                            ? "bg-[#e0b86e] text-[#14100c] border-[#e0b86e]"
+                            : "bg-[#19130e] text-[#d8cbb5] border-[#caa15a]/30 hover:border-[#caa15a]/60"
+                        }`}
+                      >
+                        {preset.toLocaleString("tr-TR")}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {MERCENARY_COMPANIES.map((merc) => {
+                    const effectiveTroops = Math.max(500, customMercTroops);
+                    const scaleRatio = effectiveTroops / Math.max(1, merc.troops);
+                    const scaledGoldCost = calculateMercenaryGoldCostForTroops(
+                      merc,
+                      effectiveTroops,
+                      playerNation.warExhaustion || 0
+                    );
                     const canAffordMerc =
-                      playerNation.treasury >= merc.costGold;
+                      !activeRecruitCity.isOccupied &&
+                      playerNation.treasury >= scaledGoldCost;
                     const title =
                       gameMode === "EMPIRES_1440"
                         ? merc.historicalName
@@ -419,6 +498,16 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                         merc.composition.airDrone * 4.0) /
                       Math.max(1, merc.troops)
                     ).toFixed(1);
+                    const scaledInf = Math.round(
+                      merc.composition.infantry * scaleRatio
+                    );
+                    const scaledArm = Math.round(
+                      merc.composition.armor * scaleRatio
+                    );
+                    const scaledArt = Math.max(
+                      0,
+                      effectiveTroops - scaledInf - scaledArm
+                    );
 
                     return (
                       <div
@@ -435,7 +524,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                               <span className="truncate">{title}</span>
                             </span>
                             <span className="font-mono-num text-[11px] font-extrabold text-[#e0b86e] shrink-0">
-                              +{(merc.troops / 1000).toFixed(1)}B
+                              +{effectiveTroops.toLocaleString("tr-TR")}
                             </span>
                           </div>
 
@@ -464,21 +553,19 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                           </div>
 
                           <div className="mt-1.5 text-[10px] font-mono-num text-[#b8a990] flex flex-wrap gap-x-2">
-                            {merc.composition.infantry > 0 && (
+                            {scaledInf > 0 && (
                               <span>
-                                Piy{" "}
-                                {(merc.composition.infantry / 1000).toFixed(1)}B
+                                Piy {(scaledInf / 1000).toFixed(1)}B
                               </span>
                             )}
-                            {merc.composition.armor > 0 && (
+                            {scaledArm > 0 && (
                               <span>
-                                Süv {(merc.composition.armor / 1000).toFixed(1)}B
+                                Süv {(scaledArm / 1000).toFixed(1)}B
                               </span>
                             )}
-                            {merc.composition.airDrone > 0 && (
+                            {scaledArt > 0 && (
                               <span>
-                                Top{" "}
-                                {(merc.composition.airDrone / 1000).toFixed(1)}B
+                                Top {(scaledArt / 1000).toFixed(1)}B
                               </span>
                             )}
                           </div>
@@ -490,13 +577,17 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                           data-testid={`hire-mercenary-${merc.id}`}
                           onClick={() => {
                             if (onHireMercenary) {
-                              onHireMercenary(activeRecruitCity.id, merc.id);
+                              onHireMercenary(
+                                activeRecruitCity.id,
+                                merc.id,
+                                effectiveTroops
+                              );
                             } else {
                               onRecruitUnit(
                                 activeRecruitCity.id,
                                 "infantry",
-                                merc.troops,
-                                merc.costGold
+                                effectiveTroops,
+                                scaledGoldCost
                               );
                             }
                           }}
@@ -510,7 +601,9 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                             name="sword"
                             className="w-3.5 h-3.5 shrink-0"
                           />
-                          <span>Kirala · {merc.costGold}A (0 İG)</span>
+                          <span>
+                            Kirala · {scaledGoldCost.toLocaleString("tr-TR")}A (0 İG)
+                          </span>
                         </button>
                       </div>
                     );

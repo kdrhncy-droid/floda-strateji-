@@ -46,12 +46,22 @@
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
   }
+
+  /* Prevent iOS Safari / iPhone WebKit automatic viewport zoom when focusing inputs (<16px) */
+  @media (hover: none) and (pointer: coarse) {
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
 }
 
 .hud-surface {
   background: linear-gradient(155deg, rgba(29, 25, 20, 0.96), rgba(17, 15, 13, 0.97));
   border: 1px solid var(--ui-line);
   box-shadow: 0 16px 38px rgba(0, 0, 0, 0.42);
+  -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
 }
 
@@ -61,6 +71,7 @@
   box-shadow:
     0 24px 60px rgba(0, 0, 0, 0.62),
     inset 0 1px 0 rgba(224, 188, 120, 0.16);
+  -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
 }
 
@@ -271,6 +282,7 @@
     width: 3.7rem !important;
     height: auto !important;
     max-height: calc(100dvh - 3.25rem - env(safe-area-inset-bottom, 0px)) !important;
+    overflow-y: auto !important;
     padding: 0.25rem !important;
     display: flex !important;
     flex-direction: column !important;
@@ -281,7 +293,7 @@
     box-shadow: 0 12px 28px rgba(0, 0, 0, 0.48) !important;
   }
   .hud-bottom-nav-btn {
-    min-height: 2.65rem !important;
+    min-height: 2.15rem !important;
     width: 100% !important;
     flex-direction: column !important;
     gap: 0.12rem !important;
@@ -305,11 +317,11 @@
   }
   .hud-drawer-wrapper {
     bottom: max(0.45rem, env(safe-area-inset-bottom, 0px)) !important;
-    left: auto !important;
+    left: calc(4.55rem + env(safe-area-inset-left, 0px)) !important;
     right: max(0.5rem, env(safe-area-inset-right, 0px)) !important;
     z-index: 40 !important;
-    width: min(56vw, 480px) !important;
-    max-width: calc(100vw - 5.15rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) !important;
+    width: auto !important;
+    max-width: calc(100vw - 5.05rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) !important;
     margin: 0 !important;
     padding: 0 !important;
   }
@@ -401,6 +413,17 @@
     right: max(0.5rem, env(safe-area-inset-right, 0px)) !important;
     max-height: calc(100dvh - 10.5rem) !important;
     width: min(208px, 34vw) !important;
+  }
+  .hud-assimilation-banner {
+    top: 3.05rem !important;
+    left: calc(4.55rem + env(safe-area-inset-left, 0px)) !important;
+    right: max(0.5rem, env(safe-area-inset-right, 0px)) !important;
+    transform: none !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    width: auto !important;
+    max-width: min(420px, calc(100vw - 5.2rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))) !important;
+    padding: 0.55rem 0.7rem !important;
   }
   .hud-production-queue {
     width: min(216px, 36vw) !important;
@@ -500,6 +523,12 @@
 }
 
 @media (max-width: 900px) and (orientation: portrait) {
+  .hud-header {
+    padding-top: max(0.25rem, env(safe-area-inset-top, 0px));
+    padding-left: max(0.35rem, env(safe-area-inset-left, 0px));
+    padding-right: max(0.35rem, env(safe-area-inset-right, 0px));
+  }
+
   .hud-top-overlay {
     left: max(0.5rem, env(safe-area-inset-left, 0px)) !important;
     right: max(0.5rem, env(safe-area-inset-right, 0px)) !important;
@@ -512,8 +541,10 @@
   }
 
   .hud-bottom-nav {
+    height: calc(4rem + env(safe-area-inset-bottom, 0px)) !important;
     padding-left: max(0.25rem, env(safe-area-inset-left, 0px)) !important;
     padding-right: max(0.25rem, env(safe-area-inset-right, 0px)) !important;
+    padding-bottom: env(safe-area-inset-bottom, 0px) !important;
   }
 
   .hud-drawer-wrapper {
@@ -1057,21 +1088,27 @@
 
 /* Keep the army stat cell visible across all screen sizes so the unified military menu is always reachable */
 
-/* Landscape phones: single 44px chrome row, drop secondary lines */
+/* Landscape phones: single 44px chrome row while keeping daily net gold & sub-stats visible! */
 @media (max-height: 540px) and (orientation: landscape) {
   .aoh3-crest-ribbon {
     display: none !important;
   }
   .aoh3-stat {
-    min-height: 1.65rem;
-    padding: 0.05rem 0.3rem;
+    min-height: 1.85rem;
+    padding: 0.05rem 0.34rem;
+  }
+  .aoh3-stat-value {
+    font-size: 0.7rem;
+    line-height: 1.05;
   }
   .aoh3-stat-sub {
-    display: none;
+    display: block;
+    font-size: 0.5rem;
+    line-height: 1.02;
   }
   .aoh3-stat-icon {
-    width: 1.15rem;
-    height: 1.15rem;
+    width: 0.95rem;
+    height: 0.95rem;
   }
 }
 
@@ -1407,14 +1444,16 @@
 
 @media (max-height: 540px) and (orientation: landscape) {
   .aoh3-stat {
-    min-height: 1.7rem;
-    padding: 0 0.4rem;
+    min-height: 1.85rem;
+    padding: 0 0.36rem;
   }
   .aoh3-stat-strip {
-    min-height: 2rem;
+    min-height: 2.05rem;
   }
   .aoh3-stat-strip .aoh3-stat-sub {
-    display: none;
+    display: block;
+    font-size: 0.5rem;
+    line-height: 1.02;
   }
 }
 

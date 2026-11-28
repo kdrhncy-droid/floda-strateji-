@@ -9,4 +9,6 @@ coverage/
 
 dev-dist/
 .playwright-cli/
+playwright-report/
+test-results/
 

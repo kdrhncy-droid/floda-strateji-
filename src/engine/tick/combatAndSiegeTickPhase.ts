@@ -3,6 +3,7 @@ import {
   COMMANDERS,
   getNationModernizedTier,
 } from '../../data/world2026Data';
+import { purgeEliminatedNationDiplomacy } from '../core/diplomacyHelpers';
 import { isAtWar } from '../simulationEngine';
 import { evaluateWartimeAiOperations } from '../aiAndRebellionEngine';
 import { computeEncircledProvinceIds } from '../seasonSupplyAndAiProfile';
@@ -285,15 +286,19 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
           if (btl.attackerId === playerNationId) {
             ctx.sounds.push('COMBAT_CLASH');
             ctx.toasts.push(
-              `⚔️ ${target.name} savunması kırıldı! Kuşatma başladı (${Math.round(breachMomentum)}/100).`
+              `${target.name} savunması kırıldı! Kuşatma başladı (${Math.round(breachMomentum)}/100).`
             );
           } else if (previousOwnerId === playerNationId) {
             ctx.toasts.push(
-              `⚠️ ${target.name} meydan savunması kaybedildi; düşman kuşatmaya başladı!`
+              `${target.name} meydan savunması kaybedildi; düşman kuşatmaya başladı!`
             );
           }
         }
 
+        const battleScoreGain = Math.max(
+          4,
+          Math.min(16, Math.round(4 + (attLosses + defLosses) / 1100))
+        );
         ctx.nextWars = ctx.nextWars.map((w) => {
           const involvesBoth =
             (w.attackers.includes(btl.attackerId) &&
@@ -305,10 +310,11 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
           return {
             ...w,
             attackerWarScore: Math.max(
-              -100,
+              -99,
               Math.min(
-                100,
-                w.attackerWarScore + (isAttackerSide ? 12 : -12)
+                99,
+                w.attackerWarScore +
+                  (isAttackerSide ? battleScoreGain : -battleScoreGain)
               )
             ),
             casualtiesAttacker:
@@ -341,19 +347,23 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
         }
 
         if (btl.defenderId === playerNationId) {
-          ctx.toasts.push(`🛡️ ${target.name} savunması başarılı`);
+          ctx.toasts.push(`${target.name} savunması başarılı`);
         } else if (btl.attackerId === playerNationId) {
           if (retreatProvName) {
             ctx.toasts.push(
-              `⚠️ ${target.name} taarruzu püskürtüldü! Hayatta kalan ${(attTroops / 1000).toFixed(1)}B asker ${retreatProvName} şehrine çekildi.`
+              `${target.name} taarruzu püskürtüldü! Hayatta kalan ${(attTroops / 1000).toFixed(1)}B asker ${retreatProvName} şehrine çekildi.`
             );
           } else {
             ctx.toasts.push(
-              `⚠️ ${target.name} taarruzu püskürtüldü ve saldıran birlik imha oldu.`
+              `${target.name} taarruzu püskürtüldü ve saldıran birlik imha oldu.`
             );
           }
         }
 
+        const defScoreGain = Math.max(
+          4,
+          Math.min(16, Math.round(5 + (attLosses + defLosses) / 1100))
+        );
         ctx.nextWars = ctx.nextWars.map((w) => {
           const involvesBoth =
             (w.attackers.includes(btl.attackerId) &&
@@ -365,10 +375,11 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
           return {
             ...w,
             attackerWarScore: Math.max(
-              -100,
+              -99,
               Math.min(
-                100,
-                w.attackerWarScore + (isAttackerSide ? -15 : 15)
+                99,
+                w.attackerWarScore +
+                  (isAttackerSide ? -defScoreGain : defScoreGain)
               )
             ),
             casualtiesAttacker:
@@ -461,10 +472,22 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
       return;
     }
 
-    const siegePower = Math.min(
-      22,
-      Math.sqrt(Math.max(100, siege.attackerTroops) / 1000) * 3.8
+    const attackerFoundries = Object.values(ctx.nextTerritories).reduce(
+      (sum, ct) =>
+        ct && ct.ownerId === siege.attackerId && !ct.isOccupied
+          ? sum + (ct.buildings?.artilleryFoundry || 0)
+          : sum,
+      0
     );
+    const foundrySiegeMult =
+      1 +
+      Math.min(0.45, attackerFoundries * 0.08) +
+      (attackerNation.unlockedTechs?.includes('mil_11') ? 0.2 : 0);
+    const siegePower =
+      Math.min(
+        22,
+        Math.sqrt(Math.max(100, siege.attackerTroops) / 1000) * 3.6
+      ) * foundrySiegeMult;
     const artilleryRatio =
       (siege.attackerUnits?.airDrone || 0) / Math.max(1, siege.attackerTroops);
     const artilleryBonus = artilleryRatio * 18;
@@ -511,38 +534,80 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
         (t) => t && t.ownerId === previousOwnerId
       );
       const prevNation = ctx.nextNations[previousOwnerId];
+      const wasCapitalOfPrev = Boolean(
+        terr.isCapital || prevNation?.capitalTerritoryId === terr.id
+      );
       if (prevNation) {
         if (remainingPrevProvs.length === 0) {
           // Do NOT auto-annex or eliminate a nation while it is still fighting an active war!
-          // Keep it alive in occupied status at 100% war score so the victor settles terms at the Peace Conference.
-          const activeWarWithPrev = ctx.nextWars.find(
+          // Only set ±100% war score on wars where previousOwnerId is a PRIMARY war leader (attackerId / defenderId),
+          // so occupying a minor 1-province ally never falsely declares 100% war victory over the main war target!
+          const matchingWars = ctx.nextWars.filter(
             (w) =>
               (w.attackers.includes(siege.attackerId) &&
                 w.defenders.includes(previousOwnerId)) ||
               (w.defenders.includes(siege.attackerId) &&
                 w.attackers.includes(previousOwnerId))
           );
-          if (activeWarWithPrev) {
-            const attackerIsAttackerSide =
-              activeWarWithPrev.attackers.includes(siege.attackerId);
-            ctx.nextWars = ctx.nextWars.map((w) =>
-              w.id === activeWarWithPrev.id
-                ? {
-                    ...w,
-                    attackerWarScore: attackerIsAttackerSide ? 100 : -100,
-                  }
-                : w
-            );
+          const hasOccupiedHomelandLeft = Object.values(ctx.nextTerritories).some(
+            (t) =>
+              t &&
+              t.isOccupied &&
+              (t.occupiedFromId ?? t.coreOwnerId) === previousOwnerId
+          );
+          const onlyRebellionWars =
+            matchingWars.length > 0 &&
+            matchingWars.every((w) => Boolean(w.isRebellionWar)) &&
+            !hasOccupiedHomelandLeft;
+
+          if (onlyRebellionWars) {
+            const rebWarIds = new Set(matchingWars.map((w) => w.id));
+            const remainingWars = ctx.nextWars.filter((w) => !rebWarIds.has(w.id));
+            const purged = purgeEliminatedNationDiplomacy({
+              eliminatedNationId: previousOwnerId,
+              nations: ctx.nextNations,
+              relations: ctx.nextRelations,
+              wars: remainingWars,
+              diplomaticEnvoys: ctx.nextEnvoys,
+              incomingOffer: ctx.incomingDiplomaticOffer ?? input.activeIncomingOffer,
+            });
+            ctx.nextNations = purged.nations;
+            ctx.nationsCloned = true;
+            ctx.nextRelations = purged.relations;
+            if (purged.wars) ctx.nextWars = purged.wars;
+            if (purged.diplomaticEnvoys) ctx.nextEnvoys = purged.diplomaticEnvoys;
+            if (purged.clearIncomingOffer) ctx.clearIncomingOffer = true;
             if (siege.attackerId === playerNationId) {
               ctx.toasts.push(
-                `🏳️ ${prevNation.name} tüm şehirleri işgal edildi (%100 Savaş Skoru)! Barış Konferansından antlaşma şartlarını belirleyebilirsiniz.`
+                `İsyan Bastırıldı: ${terr.name} yeniden kalıcı devlet kontrolüne alındı!`
+              );
+            }
+          } else if (matchingWars.length > 0) {
+            const primaryMatchingWar = matchingWars.find(
+              (w) =>
+                w.defenderId === previousOwnerId ||
+                w.attackerId === previousOwnerId
+            );
+            if (primaryMatchingWar && siege.attackerId === playerNationId) {
+              ctx.toasts.push(
+                `${prevNation.name} tüm şehirleri işgal edildi (%100 Savaş Skoru)! Barış Konferansından antlaşma şartlarını belirleyebilirsiniz.`
               );
             }
           } else {
-            ctx.writeNation(previousOwnerId, {
-              ...prevNation,
-              isEliminated: true,
+            const purged = purgeEliminatedNationDiplomacy({
+              eliminatedNationId: previousOwnerId,
+              nations: ctx.nextNations,
+              relations: ctx.nextRelations,
+              wars: ctx.nextWars,
+              diplomaticEnvoys: ctx.nextEnvoys,
+              incomingOffer: ctx.incomingDiplomaticOffer ?? input.activeIncomingOffer,
             });
+            ctx.nextNations = purged.nations;
+            ctx.nationsCloned = true;
+            ctx.nextRelations = purged.relations;
+            if (purged.wars) ctx.nextWars = purged.wars;
+            if (purged.diplomaticEnvoys) ctx.nextEnvoys = purged.diplomaticEnvoys;
+            if (purged.clearIncomingOffer) ctx.clearIncomingOffer = true;
           }
         } else if (prevNation.capitalTerritoryId === terr.id) {
           const newCap = remainingPrevProvs[0];
@@ -562,7 +627,6 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
         if (pNat) {
           ctx.writeNation(playerNationId, {
             ...pNat,
-            researchPoints: Number((pNat.researchPoints + 18).toFixed(1)),
             clanInfluence: (pNat.clanInfluence ?? 120) + 15,
           });
         }
@@ -591,15 +655,16 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
           );
         }
       } else if (previousOwnerId === playerNationId) {
-        ctx.toasts.push(`⚠️ ${terr.name} düştü (${attackerNation.name})`);
+        ctx.toasts.push(`${terr.name} düştü (${attackerNation.name})`);
         ctx.sounds.push('DEFEAT');
         ctx.appendNews(
-          `⚠️ ${terr.name} Teslim Oldu`,
+          `${terr.name} Teslim Oldu`,
           `${attackerNation.name} ordusu ${terr.name} kuşatmasını tamamlayarak şehri ele geçirdi.`,
           'WAR'
         );
       }
 
+      const allTerrsAfterSiege = Object.values(ctx.nextTerritories);
       ctx.nextWars = ctx.nextWars.map((w) => {
         const involvesBoth =
           (w.attackers.includes(siege.attackerId) &&
@@ -608,11 +673,49 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
             w.defenders.includes(siege.attackerId));
         if (!involvesBoth) return w;
         const isAttackerSide = w.attackers.includes(siege.attackerId);
+        const isPrimaryVictim =
+          previousOwnerId === w.defenderId || previousOwnerId === w.attackerId;
+        const isPrimaryConqueror =
+          siege.attackerId === w.defenderId ||
+          siege.attackerId === w.attackerId;
+
+        if (isPrimaryVictim && remainingPrevProvs.length === 0) {
+          return {
+            ...w,
+            attackerWarScore: isAttackerSide ? 100 : -100,
+          };
+        }
+
+        const refNationId = isPrimaryVictim
+          ? previousOwnerId
+          : isPrimaryConqueror
+          ? siege.attackerId
+          : previousOwnerId;
+        const refTotalProvs = Math.max(
+          1,
+          allTerrsAfterSiege.filter(
+            (t) =>
+              Boolean(t) &&
+              (t.ownerId === refNationId ||
+                (t.isOccupied &&
+                  (t.occupiedFromId ?? t.coreOwnerId) === refNationId))
+          ).length
+        );
+
+        const siegeDelta =
+          isPrimaryVictim || isPrimaryConqueror
+            ? Math.max(4, Math.min(35, Math.round(78 / refTotalProvs))) +
+              (wasCapitalOfPrev ? 10 : 0)
+            : Math.max(2, Math.min(6, Math.round(18 / refTotalProvs)));
+
         return {
           ...w,
           attackerWarScore: Math.max(
-            -100,
-            Math.min(100, w.attackerWarScore + (isAttackerSide ? 25 : -25))
+            -99,
+            Math.min(
+              99,
+              w.attackerWarScore + (isAttackerSide ? siegeDelta : -siegeDelta)
+            )
           ),
         };
       });

@@ -76,7 +76,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
   const ownedProvinces = useMemo(
     () =>
       Object.values(territories)
-        .filter((t) => t.ownerId === playerNation.id)
+        .filter((t) => t.ownerId === playerNation.id && !t.isOccupied)
         .sort(
           (a, b) =>
             Number(b.isCapital) - Number(a.isCapital) || b.garrison - a.garrison
@@ -85,9 +85,13 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
   );
 
   const preferredCityId =
-    selectedTerritory && selectedTerritory.ownerId === playerNation.id
+    selectedTerritory &&
+    selectedTerritory.ownerId === playerNation.id &&
+    !selectedTerritory.isOccupied
       ? selectedTerritory.id
-      : territories[playerNation.capitalTerritoryId]?.ownerId === playerNation.id
+      : territories[playerNation.capitalTerritoryId]?.ownerId ===
+          playerNation.id &&
+        !territories[playerNation.capitalTerritoryId]?.isOccupied
       ? playerNation.capitalTerritoryId
       : ownedProvinces[0]?.id || "";
 

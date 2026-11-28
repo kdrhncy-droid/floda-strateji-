@@ -311,7 +311,7 @@ export function getLordArchetype(lordId: string): {
     return {
       archetype: 'ALIM',
       label: 'Alim & Teknokrat',
-      badge: '🔬 Bilim & Ar-Ge',
+      badge: 'Bilim & Ar-Ge',
       description:
         'Tımarında üniversite ve medrese/laboratuvar kurarak bilim üretir.',
     };
@@ -327,7 +327,7 @@ export function getLordArchetype(lordId: string): {
     return {
       archetype: 'MARESAL',
       label: 'Gazi Mareşal',
-      badge: '⚔️ Askeri & Sur',
+      badge: 'Askeri & Sur',
       description:
         'Tımarında kışla ve kale surlarını tahkim eder, düzenli garnizon yetiştirir.',
     };
@@ -336,7 +336,7 @@ export function getLordArchetype(lordId: string): {
   return {
     archetype: 'IKTISATCI',
     label: 'İktisatçı & Tüccar',
-    badge: '💰 Sanayi & Ticaret',
+    badge: 'Sanayi & Ticaret',
     description:
       'Tımarında fabrika ve ticaret limanları inşa ederek devletin altın gelirini büyütür.',
   };
@@ -370,7 +370,7 @@ export function calculateAdministrativeStrain(ownedTerritories: Territory[]): {
 export function processWeeklyBannerlordUpdates(
   nations: Record<string, Nation>,
   territories: Record<string, Territory>,
-  weekTick: number = 0
+  _weekTick: number = 0
 ): {
   updatedNations: Record<string, Nation>;
   updatedTerritories: Record<string, Territory>;
@@ -380,112 +380,20 @@ export function processWeeklyBannerlordUpdates(
   const nextTerritories: Record<string, Territory> = { ...territories };
   const investmentEvents: LordInvestmentEvent[] = [];
 
+  // Fief Lords maintain castle walls and calm local unrest without spawning free buildings or free armies out of thin air!
   Object.values(nextTerritories).forEach((t) => {
     const curWall = t.castleWallHp ?? 100;
     const nextWall = Math.min(100, curWall + 8);
 
-    if (t.fiefLordId) {
-      const lordBonusTroops = 1400;
-      const cmd = COMMANDERS.find((c) => c.id === t.fiefLordId);
-      const lordName = cmd ? `${cmd.name} (${cmd.title})` : 'Tımar Paşası';
-      const lordArchetype = getLordArchetype(t.fiefLordId);
-
-      const updatedBuildings = { ...t.buildings };
-      let investedEvent: LordInvestmentEvent | null = null;
-
-      const shouldInvestThisWeek = (weekTick + t.name.length) % 21 === 0;
-
-      if (shouldInvestThisWeek) {
-        if (lordArchetype.archetype === 'IKTISATCI') {
-          if (updatedBuildings.factory < 5) {
-            updatedBuildings.factory += 1;
-            investedEvent = {
-              lordId: t.fiefLordId,
-              lordName,
-              nationId: t.ownerId,
-              territoryId: t.id,
-              territoryName: t.name,
-              buildingType: 'factory',
-              buildingName: 'Endüstri / İmalat Merkezi',
-              level: updatedBuildings.factory,
-              incomeBoostLabel: `+${Math.round(t.baseGdp * 0.25)} Altın/Gün`,
-            };
-          } else if (updatedBuildings.tradeHub < 3) {
-            updatedBuildings.tradeHub += 1;
-            investedEvent = {
-              lordId: t.fiefLordId,
-              lordName,
-              nationId: t.ownerId,
-              territoryId: t.id,
-              territoryName: t.name,
-              buildingType: 'tradeHub',
-              buildingName: 'Ticaret Merkezi',
-              level: updatedBuildings.tradeHub,
-              incomeBoostLabel: '+%15 Ticaret Geliri',
-            };
-          }
-        } else if (lordArchetype.archetype === 'ALIM') {
-          if (updatedBuildings.university < 4) {
-            updatedBuildings.university += 1;
-            investedEvent = {
-              lordId: t.fiefLordId,
-              lordName,
-              nationId: t.ownerId,
-              territoryId: t.id,
-              territoryName: t.name,
-              buildingType: 'university',
-              buildingName: 'İlim & Araştırma Merkezi',
-              level: updatedBuildings.university,
-              incomeBoostLabel: '+4.5 Bilim/Gün',
-            };
-          }
-        } else if (lordArchetype.archetype === 'MARESAL') {
-          if (updatedBuildings.barracks < 5) {
-            updatedBuildings.barracks += 1;
-            investedEvent = {
-              lordId: t.fiefLordId,
-              lordName,
-              nationId: t.ownerId,
-              territoryId: t.id,
-              territoryName: t.name,
-              buildingType: 'barracks',
-              buildingName: 'Askeri Kışla',
-              level: updatedBuildings.barracks,
-              incomeBoostLabel: '+Garnizon Eğitim Hızı',
-            };
-          } else if (updatedBuildings.fortress < 4) {
-            updatedBuildings.fortress += 1;
-            investedEvent = {
-              lordId: t.fiefLordId,
-              lordName,
-              nationId: t.ownerId,
-              territoryId: t.id,
-              territoryName: t.name,
-              buildingType: 'fortress',
-              buildingName: 'Sınır Tahkimatı & Kale',
-              level: updatedBuildings.fortress,
-              incomeBoostLabel: '+Kuşatma Direnci',
-            };
-          }
-        }
-
-        if (investedEvent) {
-          investmentEvents.push(investedEvent);
-        }
+    if (t.fiefLordId && !t.isOccupied) {
+      const calmedUnrest = Math.max(0, t.unrest - 4);
+      if (nextWall !== curWall || calmedUnrest !== t.unrest) {
+        nextTerritories[t.id] = {
+          ...t,
+          castleWallHp: nextWall,
+          unrest: calmedUnrest,
+        };
       }
-
-      nextTerritories[t.id] = {
-        ...t,
-        buildings: updatedBuildings,
-        castleWallHp: nextWall,
-        garrison: t.garrison + lordBonusTroops,
-        units: {
-          infantry: (t.units?.infantry || t.garrison) + 1000,
-          armor: (t.units?.armor || 0) + 300,
-          airDrone: (t.units?.airDrone || 0) + 100,
-        },
-        unrest: Math.max(0, t.unrest - 5),
-      };
     } else if (nextWall !== curWall) {
       nextTerritories[t.id] = {
         ...t,
@@ -675,7 +583,7 @@ export function bestowFavorOnLordDomain(params: {
         clanInfluence: Math.min(999, (p.clanInfluence ?? 120) + 5),
       },
     },
-    toastMessage: `🎁 ${cmd.name} adına Hil'at ve İhsan takdim edildi (+${BESTOW_FAVOR_LOYALTY_GAIN} Sadakat, +5 ⚜ Nüfuz)!`,
+    toastMessage: `${cmd.name} adına Hil'at ve İhsan takdim edildi (+${BESTOW_FAVOR_LOYALTY_GAIN} Sadakat, +5 ⚜ Nüfuz)!`,
   };
 }
 
@@ -781,6 +689,7 @@ export function evaluateWeeklyLordLoyaltyAndRebellions(params: {
             ownerId: defectorTargetNationId,
             fiefLordId: undefined,
             isOccupied: false,
+            rebelledFromOwnerId: nId,
             unrest: 35,
             garrison: fief.garrison + 3500,
           };

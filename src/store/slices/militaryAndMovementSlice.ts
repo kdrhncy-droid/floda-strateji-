@@ -490,11 +490,12 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
       };
     }),
 
-  hireMercenary: (territoryId, companyId) =>
+  hireMercenary: (territoryId, companyId, customTroops) =>
     set((s) => {
       const patch = hireMercenaryDomain({
         territoryId,
         companyId,
+        customTroops,
         territories: s.territories,
         nations: s.nations,
         playerNationId: s.playerNationId,
@@ -876,6 +877,7 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
       gameMode: s.gameMode,
       nations: s.nations,
       territories: s.territories,
+      relations: s.relations,
       wars: s.wars,
       newsEvents: s.newsEvents,
     });
@@ -891,6 +893,7 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
       activeTacticalBattle: null,
       ...(patch.nations ? { nations: patch.nations } : {}),
       ...(patch.territories ? { territories: patch.territories } : {}),
+      ...(patch.relations ? { relations: patch.relations } : {}),
       ...(patch.wars ? { wars: patch.wars } : {}),
       ...(patch.newsEvents ? { newsEvents: patch.newsEvents } : {}),
       ...(patch.toast ? { toastMessage: patch.toast } : {}),

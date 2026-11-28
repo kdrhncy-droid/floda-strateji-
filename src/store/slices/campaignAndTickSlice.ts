@@ -355,6 +355,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       activeCrisis: null,
       activeSuccession: null,
       incomingDiplomaticOffer: null,
+      postPeaceAssimilationPrompt: null,
+      showAssimilationModal: false,
       activeTacticalBattle: null,
       pendingWarDeclarationTargetId: null,
       diplomaticEnvoys: [],
@@ -486,6 +488,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       aiCommanderEnabled: false,
       activeTab: 'NONE',
       incomingDiplomaticOffer: null,
+      postPeaceAssimilationPrompt: null,
+      showAssimilationModal: false,
       speed: 0,
       campaignOutcome: null,
       dismissedVictoryBanner: false,
@@ -616,6 +620,9 @@ export const createCampaignAndTickSlice: GameStoreSlice<
         ? { incomingDiplomaticOffer: out.incomingDiplomaticOffer }
         : out.clearIncomingOffer
         ? { incomingDiplomaticOffer: null }
+        : {}),
+      ...(out.postPeaceAssimilationPrompt
+        ? { postPeaceAssimilationPrompt: out.postPeaceAssimilationPrompt }
         : {}),
       ...(out.toasts.length > 0
         ? { toastMessage: out.toasts[out.toasts.length - 1] }

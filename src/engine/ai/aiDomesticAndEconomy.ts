@@ -477,7 +477,7 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
     actorNation.manpower >= 3200
   ) {
     const targetProv = [weakestBorder, ...ownedProvinces].find(
-      (p) => p && !p.siege
+      (p) => p && !p.siege && !p.isOccupied
     );
     if (targetProv) {
       const empireScale = Math.min(
@@ -725,9 +725,9 @@ export function evaluateAiBorderOffensiveOrBuildup(params: {
           },
           ...(bordersPlayerHostilely
             ? {
-                playerAlert: `⚠️ SINIR YIĞINAĞI: ${actorNation.name} (${personalityMeta.shortLabel}), ${destFront.name} sınırımıza ${moveTroops.toLocaleString('tr-TR')} asker kaydırıyor!`,
+                playerAlert: `SINIR YIĞINAĞI: ${actorNation.name} (${personalityMeta.shortLabel}), ${destFront.name} sınırımıza ${moveTroops.toLocaleString('tr-TR')} asker kaydırıyor!`,
                 newsItem: {
-                  title: `⚠️ Sınır Yığınağı: ${actorNation.name}`,
+                  title: `Sınır Yığınağı: ${actorNation.name}`,
                   description: `${actorNation.name} orduları sınırımızdaki ${destFront.name} hattına takviye yığıyor. Diplomasi veya sınır savunması hazırlayın.`,
                   type: 'COALITION' as const,
                 },

@@ -20,6 +20,7 @@ import {
   Nation,
   PeaceDealType,
   PendingWarMoveRequest,
+  PostPeaceAssimilationPrompt,
   RecruitFeedbackEvent,
   SeaArmy,
   SpeedLevel,
@@ -76,6 +77,8 @@ export interface GameStoreState {
   activeCrisis: CrisisEventDefinition | null;
   activeSuccession: SuccessionEvent | null;
   incomingDiplomaticOffer: IncomingDiplomaticOffer | null;
+  postPeaceAssimilationPrompt: PostPeaceAssimilationPrompt | null;
+  showAssimilationModal: boolean;
   activeTacticalBattle: TacticalBattleState | null;
   activeBattleOverviewTerritoryId: string | null;
   activeWarModalId: string | null;
@@ -141,7 +144,11 @@ export interface GameStoreState {
     amount: number,
     baseGoldCost: number
   ) => void;
-  hireMercenary: (territoryId: string, companyId: string) => void;
+  hireMercenary: (
+    territoryId: string,
+    companyId: string,
+    customTroops?: number
+  ) => void;
   recruitOrAssignGeneral: (generalId: string) => void;
   upgradeBuilding: (territoryId: string, building: BuildingType) => void;
   investSpecialtyProduction: (
@@ -198,10 +205,12 @@ export interface GameStoreState {
   changeIdeology: (newIdeology: IdeologyId) => void;
   startResearch: (techId: string) => void;
   cancelResearch: () => void;
-  boostResearch: () => void;
   toggleAutoResearch: () => void;
   unlockTech: (techId: string) => void;
   enactReform: (reformId: string) => void;
+  setShowAssimilationModal: (open: boolean) => void;
+  dismissPostPeaceAssimilationPrompt: () => void;
+  openPostPeaceAssimilationScreen: () => void;
   diplomaticAction: (
     targetNationId: string,
     action: DiplomaticActionType

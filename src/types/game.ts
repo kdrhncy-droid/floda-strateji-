@@ -59,7 +59,11 @@ export type BuildingType =
   | 'school'
   | 'highSchool'
   | 'capitalPalace'
-  | 'armyHearth';
+  | 'armyHearth'
+  | 'artilleryFoundry'
+  | 'courthouse'
+  | 'roadNetwork'
+  | 'observatory';
 
 export type UnitType = 'infantry' | 'armor' | 'airDrone';
 
@@ -86,6 +90,7 @@ export interface BuildingDefinition {
   eraName1440?: string;
   description: string;
   baseCost: number;
+  baseBuildDays?: number;
   maxLevel: number;
   effectSummary: string;
   requiresCoastal?: boolean;
@@ -148,12 +153,17 @@ export interface ReformDefinition {
 export interface FormableEmpireDefinition {
   id: string;
   name: string;
+  eraTitle1440?: string;
+  stage?: 1 | 2 | 3;
+  prerequisiteEmpireId?: string;
+  keepIdentity?: boolean;
   newFlagCode: string;
   newColor: string;
   requiredProvinces: number;
   requiredTerritoryIds?: string[];
   requiredTerritoryNames?: string[];
   requiredTechCount?: number;
+  requiredStability?: number;
   goldCost?: number;
   allowedNationIds?: string[];
   description: string;
@@ -161,6 +171,10 @@ export interface FormableEmpireDefinition {
   treasuryReward: number;
   manpowerReward: number;
   stabilityReward: number;
+  permanentTaxBonusPct?: number;
+  permanentMilitaryBonusPct?: number;
+  permanentResearchBonusPct?: number;
+  permanentAssimilationBonusPct?: number;
 }
 
 export type AiCommanderStance = 'BALANCED' | 'AGGRESSIVE' | 'DEFENSIVE';
@@ -193,16 +207,28 @@ export type DiplomaticOfferKind =
   | 'NON_AGGRESSION'
   | 'DEFENSIVE_PACT'
   | 'MILITARY_ACCESS'
-  | 'TRIBUTE_GIFT';
+  | 'TRIBUTE_GIFT'
+  | 'CALL_TO_ARMS_DEFENSIVE'
+  | 'CALL_TO_ARMS_OFFENSIVE';
 
 export interface IncomingDiplomaticOffer {
   id: string;
   fromNationId: string;
   kind: DiplomaticOfferKind;
   goldGift?: number;
+  warId?: string;
+  targetNationId?: string;
   createdTick: number;
   expiresTick: number;
   message: string;
+}
+
+export interface PostPeaceAssimilationPrompt {
+  id: string;
+  enemyName: string;
+  territoryIds: string[];
+  territoryNames: string[];
+  createdTick: number;
 }
 
 export interface PendingWarMoveRequest {
@@ -228,6 +254,10 @@ export interface TerritoryBuildings {
   highSchool?: number;
   capitalPalace?: number;
   armyHearth?: number;
+  artilleryFoundry?: number;
+  courthouse?: number;
+  roadNetwork?: number;
+  observatory?: number;
 }
 
 export interface Territory {
@@ -254,6 +284,10 @@ export interface Territory {
   unrest: number; // 0-100
   isOccupied: boolean;
   occupiedById?: string;
+  /** Pre-war / pre-occupation owner id so co-belligerent ally provinces return to their actual owner at peace */
+  occupiedFromId?: string;
+  /** Nation from which this province seceded in a domestic rebellion so reconquest restores ownership cleanly */
+  rebelledFromOwnerId?: string;
   centroid: [number, number]; // [lon, lat]
   neighbors: string[]; // adjacent territory IDs
   siege?: ActiveSiege | null;
@@ -485,6 +519,7 @@ export interface Nation {
   armyXp?: number; // Legacy field kept optional for old save compatibility
   bannerCalledLordIds?: string[]; // Lords currently summoned to the Ruler's Banner Army
   formedEmpireId?: string | null;
+  completedRiseEraIds?: string[]; // Completed country-specific historical rise eras
   vassalOf?: string | null;
   aiPersonality?: AiPersonality;
   prestige?: number;
@@ -526,6 +561,7 @@ export interface ActiveWar {
   casualtiesAttacker: number;
   casualtiesDefender: number;
   isCoalitionWar?: boolean;
+  isRebellionWar?: boolean;
 }
 
 export interface ActiveBattle {
@@ -744,7 +780,8 @@ export type PeaceDealType =
   | 'ANNEX_OCCUPIED'
   | 'VASSALIZE'
   | 'REPARATIONS'
-  | 'WHITE_PEACE';
+  | 'WHITE_PEACE'
+  | 'SEPARATE_PEACE';
 
 export type TimelapseMilestoneType =
   | 'START'

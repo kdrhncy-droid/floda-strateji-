@@ -42,18 +42,33 @@ export function formEmpireDomain(params: {
   const emp = FORMABLE_EMPIRES.find((e) => e.id === empireId);
   if (!p || !emp) return {};
 
-  if (p.formedEmpireId === emp.id) {
+  const completedEras = p.completedRiseEraIds || [];
+  if (p.formedEmpireId === emp.id || completedEras.includes(emp.id)) {
     return {
-      toastMessage: `${emp.name} zaten resmen ilan edildi!`,
+      toastMessage: `${emp.name} dönemi zaten tamamlandı!`,
     };
   }
 
+  if (
+    emp.prerequisiteEmpireId &&
+    !completedEras.includes(emp.prerequisiteEmpireId) &&
+    p.formedEmpireId !== emp.prerequisiteEmpireId
+  ) {
+    const prevEra = FORMABLE_EMPIRES.find(
+      (e) => e.id === emp.prerequisiteEmpireId
+    );
+    return {
+      toastMessage: `Önce bir önceki yükseliş dönemini tamamlamalısınız: ${prevEra?.name || emp.prerequisiteEmpireId}`,
+    };
+  }
+
+  // Only permanently owned (!t.isOccupied) territories count toward Empire / Rise Era requirements!
   const territoryCount = Object.values(territories).filter(
-    (t) => t.ownerId === playerNationId
+    (t) => t && t.ownerId === playerNationId && !t.isOccupied
   ).length;
   if (territoryCount < emp.requiredProvinces) {
     return {
-      toastMessage: `${emp.name} ilanı için en az ${emp.requiredProvinces} eyalet gerekli! (Mevcut: ${territoryCount})`,
+      toastMessage: `${emp.name} ilanı için en az ${emp.requiredProvinces} kalıcı eyalet gerekli! (Mevcut: ${territoryCount})`,
     };
   }
 
@@ -61,13 +76,13 @@ export function formEmpireDomain(params: {
     const missingNames: string[] = [];
     emp.requiredTerritoryIds.forEach((reqId, idx) => {
       const reqTerr = territories[reqId];
-      if (reqTerr && reqTerr.ownerId !== playerNationId) {
+      if (reqTerr && (reqTerr.ownerId !== playerNationId || reqTerr.isOccupied)) {
         missingNames.push(emp.requiredTerritoryNames?.[idx] || reqTerr.name);
       }
     });
     if (missingNames.length > 0) {
       return {
-        toastMessage: `${emp.name} için şu kilit bölgeleri fethetmelisiniz: ${missingNames.join(', ')}`,
+        toastMessage: `${emp.name} için şu kilit bölgeleri kalıcı olarak kontrol etmelisiniz: ${missingNames.join(', ')}`,
       };
     }
   }
@@ -77,16 +92,25 @@ export function formEmpireDomain(params: {
     (p.unlockedTechs?.length || 0) < emp.requiredTechCount
   ) {
     return {
-      toastMessage: `${emp.name} ilanı için en az ${emp.requiredTechCount} teknoloji araştırmış olmalısınız! (Mevcut: ${p.unlockedTechs?.length || 0})`,
+      toastMessage: `${emp.name} için en az ${emp.requiredTechCount} teknoloji araştırmış olmalısınız! (Mevcut: ${p.unlockedTechs?.length || 0})`,
+    };
+  }
+
+  if (emp.requiredStability && p.stability < emp.requiredStability) {
+    return {
+      toastMessage: `${emp.name} için devlet istikrarı en az %${emp.requiredStability} olmalıdır! (Mevcut: %${Math.round(p.stability)})`,
     };
   }
 
   const goldCost = emp.goldCost || 0;
   if (goldCost > 0 && p.treasury < goldCost) {
     return {
-      toastMessage: `${emp.name} ilanı için hazinede en az ${goldCost} Altın bulunmalıdır!`,
+      toastMessage: `${emp.name} için hazinede en az ${goldCost.toLocaleString('tr-TR')} Altın bulunmalıdır!`,
     };
   }
+
+  const nextCompleted = Array.from(new Set([...completedEras, emp.id]));
+  const shouldAdoptImperialIdentity = !emp.keepIdentity;
 
   sound.playWarHorn();
   return {
@@ -94,10 +118,12 @@ export function formEmpireDomain(params: {
       ...nations,
       [playerNationId]: {
         ...p,
-        name: emp.name,
-        flagCode: emp.newFlagCode,
-        color: emp.newColor,
+        name: shouldAdoptImperialIdentity ? emp.name : p.name,
+        flagCode: shouldAdoptImperialIdentity ? emp.newFlagCode : p.flagCode,
+        color: shouldAdoptImperialIdentity ? emp.newColor : p.color,
         formedEmpireId: emp.id,
+        completedRiseEraIds: nextCompleted,
+        prestige: (p.prestige ?? 0) + (emp.stage ?? 1) * 35,
         treasury: Math.max(0, p.treasury - goldCost) + emp.treasuryReward,
         manpower: p.manpower + emp.manpowerReward,
         stability: Math.min(100, p.stability + emp.stabilityReward),
@@ -108,13 +134,13 @@ export function formEmpireDomain(params: {
         id: `news_${Date.now()}_empire`,
         tick,
         dateStr: formatGameDate(tick, gameMode),
-        title: `TARİHİ İLAN: ${emp.name} Kuruldu!`,
-        description: `${emp.name} resmen ilan edildi (${emp.bonusSummary}).`,
-        type: 'COALITION',
+        title: `YÜKSELİŞ DÖNEMİ: ${emp.name}!`,
+        description: `${p.name}, "${emp.name}" yükseliş reformunu hayata geçirdi (${emp.bonusSummary}).`,
+        type: 'REFORM',
       },
       ...newsEvents.slice(0, 39),
     ],
-    toastMessage: `Tebrikler! ${emp.name} resmen kuruldu!`,
+    toastMessage: `${emp.name} yükseliş dönemi resmen başlatıldı!`,
   };
 }
 
@@ -170,8 +196,8 @@ export function startResearchDomain(params: {
     },
     toastMessage:
       resumedProgress > 0
-        ? `🔬 ${tech.name} araştırması kaldığı yerden devam ediyor.`
-        : `🔬 ${tech.name} araştırması başladı! Bilim üretimine göre gün gün ilerleyecek.`,
+        ? `${tech.name} araştırması kaldığı yerden devam ediyor.`
+        : `${tech.name} araştırması başladı! Bilim üretimine göre gün gün ilerleyecek.`,
   };
 }
 
@@ -273,40 +299,6 @@ export function cancelResearchDomain(params: {
       },
     },
     toastMessage: 'Araştırma duraklatıldı; ilerlemesi kaydedildi.',
-  };
-}
-
-export function boostResearchDomain(params: {
-  nations: Record<string, Nation>;
-  playerNationId: string;
-}): EmpireActionPatch {
-  const { nations, playerNationId } = params;
-  const p = nations[playerNationId];
-  if (!p || !p.activeResearch || p.researchPoints <= 0) {
-    return { toastMessage: 'Hızlandırmak için yeterli birikmiş araştırma puanınız yok.' };
-  }
-  const needed = p.activeResearch.totalCost - p.activeResearch.progress;
-  const spend = Math.min(p.researchPoints, Math.max(5, Math.ceil(needed * 0.4)));
-  const nextProgress = Number((p.activeResearch.progress + spend).toFixed(2));
-  const researchProgressByTech = {
-    ...(p.researchProgressByTech ?? {}),
-    [p.activeResearch.techId]: nextProgress,
-  };
-  sound.playBuild();
-  return {
-    nations: {
-      ...nations,
-      [playerNationId]: {
-        ...p,
-        researchProgressByTech,
-        researchPoints: Number((p.researchPoints - spend).toFixed(1)),
-        activeResearch: {
-          ...p.activeResearch,
-          progress: nextProgress,
-        },
-      },
-    },
-    toastMessage: `⚡ Araştırmaya +${spend.toFixed(0)} Araştırma Puanı aktarıldı!`,
   };
 }
 

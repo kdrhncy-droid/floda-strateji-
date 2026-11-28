@@ -131,7 +131,7 @@ export function evaluateMultiProvinceAiTurn(params: {
   if (!actorNation) return null;
 
   const ownedProvinces = Object.values(territories).filter(
-    (t) => t.ownerId === actorId
+    (t) => t.ownerId === actorId && !t.isOccupied
   );
   if (ownedProvinces.length === 0) return null;
 

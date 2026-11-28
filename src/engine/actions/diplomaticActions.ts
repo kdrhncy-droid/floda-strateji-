@@ -14,6 +14,7 @@ import {
   getEmbargoingNationIds,
   getOrCreateRelation,
   isAtWar,
+  purgeEliminatedNationDiplomacy,
   relationKey,
   WAR_DECLARATION_BASE_AE,
 } from '../core/diplomacyHelpers';
@@ -108,7 +109,7 @@ export function executeDiplomaticActionDomain(params: {
         totalDays: 10,
         startScore: currentRel.score,
       },
-      toast: `🕊️ ${target.name} başkentine Elçi Heyeti gönderildi (10 gün boyunca günde +3 İlişki).`,
+      toast: `${target.name} başkentine Elçi Heyeti gönderildi (10 gün boyunca günde +3 İlişki).`,
     };
   }
 
@@ -135,7 +136,7 @@ export function executeDiplomaticActionDomain(params: {
         totalDays: 10,
         startScore: currentRel.score,
       },
-      toast: `⚡ ${target.name} ile ilişkileri düşürme süreci başlatıldı (10 gün boyunca günde -3 İlişki).`,
+      toast: `${target.name} ile ilişkileri düşürme süreci başlatıldı (10 gün boyunca günde -3 İlişki).`,
     };
   }
 
@@ -144,7 +145,7 @@ export function executeDiplomaticActionDomain(params: {
     if (typeof lastInsultTick === 'number' && tick - lastInsultTick < 5) {
       const remDays = Math.max(1, 5 - (tick - lastInsultTick));
       return {
-        toast: `⏳ ${target.name} devletine tekrar sert nota/hakaret göndermek için ${remDays} gün beklemelisiniz.`,
+        toast: `${target.name} devletine tekrar sert nota/hakaret göndermek için ${remDays} gün beklemelisiniz.`,
       };
     }
     const spent = spendDiplomacyPoints(
@@ -181,7 +182,7 @@ export function executeDiplomaticActionDomain(params: {
         `${playerNation.name} Dışişleri, ${target.name} sarayına ağır hakaret içeren bir nota gönderdi (-30 İlişki).`,
         'WAR'
       ),
-      toast: `💢 ${target.name} hükümetine sert diplomatik hakaret gönderildi (-30 İlişki, +1 Prestij).`,
+      toast: `${target.name} hükümetine sert diplomatik hakaret gönderildi (-30 İlişki, +1 Prestij).`,
     };
   }
 
@@ -330,11 +331,11 @@ export function executeDiplomaticActionDomain(params: {
         newsEvents,
         tick,
         gameMode,
-        `🛡️ ${playerNation.name} - ${target.name} Savunma Paktı`,
+        `${playerNation.name} - ${target.name} Savunma Paktı`,
         `${playerNation.name} ve ${target.name} Karşılıklı Savunma Paktı imzaladı. Üyelerden biri saldırıya uğradığında diğeri otomatik olarak savunma savaşına katılacak.`,
         'PEACE'
       ),
-      toast: `🛡️ ${target.name} ile Karşılıklı Savunma Paktı imzalandı! Sadece savunma savaşlarında tetiklenir.`,
+      toast: `${target.name} ile Karşılıklı Savunma Paktı imzalandı! Sadece savunma savaşlarında tetiklenir.`,
     };
   }
 
@@ -395,11 +396,11 @@ export function executeDiplomaticActionDomain(params: {
         newsEvents,
         tick,
         gameMode,
-        `⚔️ ${playerNation.name} - ${target.name} Saldırı & Koalisyon Paktı`,
+        `${playerNation.name} - ${target.name} Saldırı & Koalisyon Paktı`,
         `${playerNation.name} ve ${target.name} Saldırı ve Tam Askeri İttifak Paktı imzaladı! Ortak hedefe savaş açıldığında ve savunmada birlikte taarruz edilecek.`,
         'PEACE'
       ),
-      toast: `⚔️ ${target.name} ile Saldırı Paktı imzalandı! Ortak savaş ilanlarına katılacaktır.`,
+      toast: `${target.name} ile Saldırı Paktı imzalandı! Ortak savaş ilanlarına katılacaktır.`,
     };
   }
 
@@ -530,20 +531,30 @@ export function executeDiplomaticActionDomain(params: {
       }
     });
 
+    const baseNations: Record<string, Nation> = {
+      ...nations,
+      [playerNationId]: {
+        ...playerNation,
+        treasury: playerNation.treasury - annexCost,
+      },
+      [targetNationId]: {
+        ...target,
+        isEliminated: true,
+        vassalOf: null,
+      },
+    };
+    const purged = purgeEliminatedNationDiplomacy({
+      eliminatedNationId: targetNationId,
+      nations: baseNations,
+      relations,
+      wars,
+    });
+
     return {
       territories: nextTerrs,
-      nations: {
-        ...nations,
-        [playerNationId]: {
-          ...playerNation,
-          treasury: playerNation.treasury - annexCost,
-        },
-        [targetNationId]: {
-          ...target,
-          isEliminated: true,
-          vassalOf: null,
-        },
-      },
+      nations: purged.nations,
+      relations: purged.relations,
+      ...(purged.wars ? { wars: purged.wars } : {}),
       newsEvents: prependNews(
         newsEvents,
         tick,
@@ -560,23 +571,23 @@ export function executeDiplomaticActionDomain(params: {
     if (isAtWar(wars, playerNationId, targetNationId)) return {};
     if (currentRel.isAllied || currentRel.allianceType) {
       return {
-        toast: `🛑 ${target.name} ile aktif müttefiklik/pakt bulunuyor! Savaş ilanı için önce ittifakı feshedin.`,
+        toast: `${target.name} ile aktif müttefiklik/pakt bulunuyor! Savaş ilanı için önce ittifakı feshedin.`,
       };
     }
     if (currentRel.hasNonAggression) {
       return {
-        toast: `🛑 ${target.name} ile Saldırmazlık Paktı aktif! Savaş ilanı için önce paktı iptal edin.`,
+        toast: `${target.name} ile Saldırmazlık Paktı aktif! Savaş ilanı için önce paktı iptal edin.`,
       };
     }
     if (currentRel.truceUntilTick > tick) {
       const remDays = Math.max(1, currentRel.truceUntilTick - tick);
       return {
-        toast: `🛑 ${target.name} ile ateşkes devam ediyor (${remDays} gün kaldı). Ateşkes bitmeden savaş ilan edilemez.`,
+        toast: `${target.name} ile ateşkes devam ediyor (${remDays} gün kaldı). Ateşkes bitmeden savaş ilan edilemez.`,
       };
     }
     if (currentRel.score > -30) {
       return {
-        toast: `🛑 ${target.name} ile ilişkileriniz yüksek (${currentRel.score > 0 ? `+${currentRel.score}` : currentRel.score})! Savaş ilanı için ilişki -30 veya altında olmalı (Önce 'Hakaret Et' kullanın).`,
+        toast: `${target.name} ile ilişkileriniz yüksek (${currentRel.score > 0 ? `+${currentRel.score}` : currentRel.score})! Savaş ilanı için ilişki -30 veya altında olmalı (Önce 'Hakaret Et' kullanın).`,
       };
     }
     const spent = spendDiplomacyPoints(
@@ -691,10 +702,10 @@ export function executeDiplomaticActionDomain(params: {
 
     const baseToast =
       defAllyNames.length > 0
-        ? `⚔️ ${target.name} ile savaş başladı (+${warAeGain} Agresiflik, Savunma İttifakı: ${defAllyNames.join(', ')})`
+        ? `${target.name} ile savaş başladı (+${warAeGain} Agresiflik, Savunma İttifakı: ${defAllyNames.join(', ')})`
         : attAllyNames.length > 0
-        ? `⚔️ ${target.name} ile savaş başladı (+${warAeGain} Agresiflik, Müttefik: ${attAllyNames.join(', ')})`
-        : `⚔️ ${target.name} devletine savaş ilan edildi (+${warAeGain} Agresiflik)!`;
+        ? `${target.name} ile savaş başladı (+${warAeGain} Agresiflik, Müttefik: ${attAllyNames.join(', ')})`
+        : `${target.name} devletine savaş ilan edildi (+${warAeGain} Agresiflik)!`;
     const nextNations = {
       ...(aiCounter?.updatedNations || nations),
       [playerNationId]: playerAfterWarAe,
@@ -753,7 +764,7 @@ export function executeDiplomaticActionDomain(params: {
     const goldCost = 220;
     if (playerNation.treasury < goldCost) {
       return {
-        toast: `🕵️ Kale Sabotajı için ${goldCost} Altın gerekli (Mevcut: ${Math.floor(playerNation.treasury)}).`,
+        toast: `Kale Sabotajı için ${goldCost} Altın gerekli (Mevcut: ${Math.floor(playerNation.treasury)}).`,
       };
     }
     const spent = spendDiplomacyPoints(
@@ -839,11 +850,11 @@ export function executeDiplomaticActionDomain(params: {
         newsEvents,
         tick,
         gameMode,
-        `🕵️ Kale Sabotajı: ${bestFortProv.name}`,
+        `Kale Sabotajı: ${bestFortProv.name}`,
         `Casuslarımız ${target.name} kontrolündeki ${bestFortProv.name} kalesinin barut mahzenlerini havaya uçurdu! Sur sağlamlığı %${nextWallHp} seviyesine indi (-${casualties.toLocaleString('tr-TR')} garnizon).`,
         'WAR'
       ),
-      toast: `🕵️ Kale Sabotajı Başarılı: ${bestFortProv.name} surları %${nextWallHp} seviyesine düşürüldü (-${casualties.toLocaleString('tr-TR')} düşman askeri)!`,
+      toast: `Kale Sabotajı Başarılı: ${bestFortProv.name} surları %${nextWallHp} seviyesine düşürüldü (-${casualties.toLocaleString('tr-TR')} düşman askeri)!`,
     };
   }
 
@@ -851,7 +862,7 @@ export function executeDiplomaticActionDomain(params: {
     const goldCost = 260;
     if (playerNation.treasury < goldCost) {
       return {
-        toast: `🕵️ İsyan Kışkırtma için ${goldCost} Altın gerekli (Mevcut: ${Math.floor(playerNation.treasury)}).`,
+        toast: `İsyan Kışkırtma için ${goldCost} Altın gerekli (Mevcut: ${Math.floor(playerNation.treasury)}).`,
       };
     }
     const spent = spendDiplomacyPoints(
@@ -920,11 +931,11 @@ export function executeDiplomaticActionDomain(params: {
         newsEvents,
         tick,
         gameMode,
-        `🔥 Kışkırtılan Ayaklanma: ${revoltProv.name}`,
+        `Kışkırtılan Ayaklanma: ${revoltProv.name}`,
         `${revoltProv.name} (${target.name}) eyaletinde gizli ajanların kışkırttığı silahlı milisler ayaklandı! Huzursuzluk %${nextUnrest} seviyesine çıktı (-${revoltDamage.toLocaleString('tr-TR')} garnizon kaybı).`,
         'WAR'
       ),
-      toast: `🔥 ${revoltProv.name} (${target.name}) eyaletinde isyan kışkırtıldı! Huzursuzluk %${nextUnrest}, -${revoltDamage.toLocaleString('tr-TR')} düşman askeri.`,
+      toast: `${revoltProv.name} (${target.name}) eyaletinde isyan kışkırtıldı! Huzursuzluk %${nextUnrest}, -${revoltDamage.toLocaleString('tr-TR')} düşman askeri.`,
     };
   }
 
@@ -932,7 +943,7 @@ export function executeDiplomaticActionDomain(params: {
     const goldCost = 150;
     if (playerNation.treasury < goldCost) {
       return {
-        toast: `🕵️ İstihbarat Sızdırma operasyonu için ${goldCost} Altın gerekli.`,
+        toast: `İstihbarat Sızdırma operasyonu için ${goldCost} Altın gerekli.`,
       };
     }
     const spent = spendDiplomacyPoints(
@@ -971,7 +982,7 @@ export function executeDiplomaticActionDomain(params: {
           score: Math.max(-100, currentRel.score - 12),
         },
       },
-      toast: `🕵️ Hazine & Bilim Sızdırıldı (${target.name}): Net +${stolenGold - goldCost} Altın ve +${stolenResearch} Araştırma Puanı ele geçirildi!`,
+      toast: `Hazine & Bilim Sızdırıldı (${target.name}): Net +${stolenGold - goldCost} Altın ve +${stolenResearch} Araştırma Puanı ele geçirildi!`,
     };
   }
 

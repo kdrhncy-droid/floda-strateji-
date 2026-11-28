@@ -9,6 +9,7 @@ const ignoredDirectories = new Set([
   'dist',
   'coverage',
   '.cache',
+  'e2e',
   'playwright-report',
   'test-results',
 ]);

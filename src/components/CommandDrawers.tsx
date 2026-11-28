@@ -1,5 +1,5 @@
-import React, { Suspense, lazy, useState } from 'react';
-import { ChevronDown, ChevronUp, X } from 'lucide-react';
+import React, { Suspense, lazy, useMemo, useState } from 'react';
+import { ChevronDown, ChevronUp, Landmark, X } from 'lucide-react';
 import { CommandDrawersProps } from './drawers/drawerTypes';
 import { AoH3GlyphSvg } from './illustrations/AoH3Illustrations';
 import { sound } from '../utils/soundEngine';
@@ -32,8 +32,27 @@ const DrawerChunkFallback: React.FC = () => (
 export type { CommandDrawersProps } from './drawers/drawerTypes';
 
 export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
-  const { activeTab, onClose, selectedTerritory } = props;
+  const {
+    activeTab,
+    onClose,
+    selectedTerritory,
+    territories,
+    playerNation,
+    onOpenAssimilationModal,
+  } = props;
   const [drawerSizeMode, setDrawerSizeMode] = useState<'FULL' | 'COMPACT' | 'MINIMIZED'>('FULL');
+
+  const unassimilatedCount = useMemo(() => {
+    if (!playerNation) return 0;
+    return Object.values(territories).filter(
+      (t) =>
+        t &&
+        t.ownerId === playerNation.id &&
+        !t.isOccupied &&
+        !(t.coreOwnerId === playerNation.id && (t.assimilation ?? 100) >= 100) &&
+        (t.assimilation ?? 100) < 100
+    ).length;
+  }, [territories, playerNation]);
 
   if (activeTab === 'NONE') return null;
 
@@ -131,6 +150,21 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
           </div>
 
           <div className="hud-drawer-header-controls flex items-center gap-1.5 shrink-0">
+            {onOpenAssimilationModal && unassimilatedCount > 0 && (
+              <button
+                type="button"
+                data-testid="drawer-open-assimilation-btn"
+                onClick={() => {
+                  sound.playClick();
+                  onOpenAssimilationModal();
+                }}
+                className="px-2.5 min-h-[34px] sm:min-h-[36px] rounded-xl text-[11px] font-extrabold bg-amber-950/60 hover:bg-amber-900/70 text-[#e0b86e] border border-[#e0b86e]/55 flex items-center gap-1 transition-colors cursor-pointer"
+                title="Asimile edilmemiş eyaletleri entegre et"
+              >
+                <Landmark className="w-3.5 h-3.5 shrink-0" />
+                <span>Asimilasyon ({unassimilatedCount})</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={cycleSizeMode}

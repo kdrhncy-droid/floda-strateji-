@@ -11,6 +11,7 @@ import { ArmyModernizationCard } from "../ArmyModernizationCard";
 import {
   FORMABLE_EMPIRES,
   getReformsForMode,
+  getRiseErasForNation,
   IDEOLOGIES,
 } from "../../../data/world2026Data";
 import { AoH3GlyphName, AoH3GlyphSvg } from "../../illustrations/AoH3Illustrations";
@@ -190,26 +191,34 @@ export const StateReformsSection: React.FC<StateReformsSectionProps> = ({
           </div>
         </div>
 
-        {/* Formable Empires */}
+        {/* Country-Specific Historical Rise Eras (Yükseliş Dönemleri) */}
         <div className="bg-[#15110d] border border-[#caa15a]/45 rounded-2xl p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-display font-bold text-[#e0b86e] flex items-center gap-2">
               <Crown className="w-4 h-4 text-[#caa15a] shrink-0" />
-              <span>Tarihi İmparatorluk İlanı</span>
+              <span>Tarihî Yükseliş Dönemleri</span>
             </h3>
             <span className="font-mono-num text-xs text-[#b8a990] whitespace-nowrap">
-              {playerEconomy.territoryCount} Eyalet ·{" "}
+              {playerEconomy.territoryCount} Kalıcı Eyalet ·{" "}
               {playerNation.unlockedTechs.length} Tek.
             </span>
           </div>
-          <div className="space-y-2.5 max-h-[260px] overflow-y-auto pr-1">
-            {FORMABLE_EMPIRES.filter(
-              (emp) =>
-                !emp.allowedNationIds ||
-                emp.allowedNationIds.includes(playerNation.id)
-            ).map((emp) => {
-              const alreadyFormed = playerNation.formedEmpireId === emp.id;
+          <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
+            {getRiseErasForNation(playerNation.id).map((emp) => {
+              const completedEras = playerNation.completedRiseEraIds || [];
+              const alreadyFormed =
+                playerNation.formedEmpireId === emp.id ||
+                completedEras.includes(emp.id);
+              const prereqMet =
+                !emp.prerequisiteEmpireId ||
+                completedEras.includes(emp.prerequisiteEmpireId) ||
+                playerNation.formedEmpireId === emp.prerequisiteEmpireId;
+              const prereqEra = emp.prerequisiteEmpireId
+                ? FORMABLE_EMPIRES.find((e) => e.id === emp.prerequisiteEmpireId)
+                : undefined;
+
               const reqTechs = emp.requiredTechCount ?? 0;
+              const reqStability = emp.requiredStability ?? 0;
               const reqGold = emp.goldCost ?? 0;
               const reqIds = emp.requiredTerritoryIds ?? [];
               const reqNames = emp.requiredTerritoryNames ?? [];
@@ -217,30 +226,48 @@ export const StateReformsSection: React.FC<StateReformsSectionProps> = ({
                 playerEconomy.territoryCount >= emp.requiredProvinces;
               const hasTechs =
                 playerNation.unlockedTechs.length >= reqTechs;
+              const hasStability =
+                reqStability <= 0 || playerNation.stability >= reqStability;
               const hasGold = playerNation.treasury >= reqGold;
               const missingCityIndices = reqIds
-                .map((tid, idx) =>
-                  territories[tid]?.ownerId === playerNation.id ? -1 : idx
-                )
+                .map((tid, idx) => {
+                  const t = territories[tid];
+                  return t && t.ownerId === playerNation.id && !t.isOccupied
+                    ? -1
+                    : idx;
+                })
                 .filter((idx) => idx >= 0);
               const hasAllKeyCities = missingCityIndices.length === 0;
 
               const canForm =
                 !alreadyFormed &&
+                prereqMet &&
                 hasProvinces &&
                 hasTechs &&
+                hasStability &&
                 hasGold &&
                 hasAllKeyCities;
 
               return (
                 <div
                   key={emp.id}
-                  className="bg-[#1b1611] border border-[#caa15a]/25 rounded-xl p-3 flex flex-col gap-2"
+                  className={`rounded-xl p-3 flex flex-col gap-2 border ${
+                    alreadyFormed
+                      ? "bg-[#221a11] border-[#e0b86e]/55"
+                      : "bg-[#1b1611] border-[#caa15a]/25"
+                  }`}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-[#faf3e3]">
-                        {emp.name}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {emp.stage && (
+                          <span className="px-1.5 py-0.5 rounded bg-[#2a2015] border border-[#caa15a]/45 font-mono-num text-[10px] font-bold text-[#e0b86e]">
+                            {emp.stage}. Aşama
+                          </span>
+                        )}
+                        <span className="text-xs font-bold text-[#faf3e3]">
+                          {emp.name}
+                        </span>
                       </div>
                       <div className="text-[11px] text-[#e0b86e] font-semibold mt-0.5">
                         {emp.bonusSummary}
@@ -259,15 +286,31 @@ export const StateReformsSection: React.FC<StateReformsSectionProps> = ({
                       }`}
                     >
                       {alreadyFormed
-                        ? "İlan Edildi"
+                        ? "Tamamlandı"
+                        : !prereqMet
+                        ? "Önceki Aşama Gerekli"
                         : canForm
-                        ? "İmparatorluğu İlan Et"
+                        ? "Yükselişi Başlat"
                         : "Şartlar Eksik"}
                     </button>
                   </div>
 
                   {!alreadyFormed && (
                     <div className="pt-2 border-t border-[#caa15a]/15 flex flex-wrap gap-x-2.5 gap-y-1 text-[10px] font-mono-num">
+                      {prereqEra && (
+                        <span
+                          className={`inline-flex items-center gap-1 ${
+                            prereqMet ? "text-[#e0b86e]" : "text-amber-300"
+                          }`}
+                        >
+                          <AoH3GlyphSvg
+                            name={prereqMet ? "check" : "lock"}
+                            className="w-2.5 h-2.5 shrink-0"
+                          />
+                          <span>Ön Şart: {prereqEra.stage}. Aşama</span>
+                        </span>
+                      )}
+
                       <span
                         className={`inline-flex items-center gap-1 ${
                           hasProvinces ? "text-[#e0b86e]" : "text-[#8e806a]"
@@ -300,6 +343,20 @@ export const StateReformsSection: React.FC<StateReformsSectionProps> = ({
                         </span>
                       )}
 
+                      {reqStability > 0 && (
+                        <span
+                          className={`inline-flex items-center gap-1 ${
+                            hasStability ? "text-[#e0b86e]" : "text-[#8e806a]"
+                          }`}
+                        >
+                          <AoH3GlyphSvg
+                            name={hasStability ? "check" : "lock"}
+                            className="w-2.5 h-2.5 shrink-0"
+                          />
+                          <span>%{reqStability} İstikrar</span>
+                        </span>
+                      )}
+
                       {reqGold > 0 && (
                         <span
                           className={`inline-flex items-center gap-1 ${
@@ -310,15 +367,17 @@ export const StateReformsSection: React.FC<StateReformsSectionProps> = ({
                             name={hasGold ? "check" : "lock"}
                             className="w-2.5 h-2.5 shrink-0"
                           />
-                          <span>{reqGold} Altın</span>
+                          <span>{reqGold.toLocaleString("tr-TR")} Altın</span>
                         </span>
                       )}
 
                       {reqIds.map((tid, idx) => {
-                        const isOwned =
-                          territories[tid]?.ownerId === playerNation.id;
+                        const t = territories[tid];
+                        const isOwned = Boolean(
+                          t && t.ownerId === playerNation.id && !t.isOccupied
+                        );
                         const cityName =
-                          reqNames[idx] || territories[tid]?.name || tid;
+                          reqNames[idx] || t?.name || tid;
                         return (
                           <span
                             key={tid}

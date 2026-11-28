@@ -1110,8 +1110,8 @@ export function evaluateMonthlyDynastySuccession(params: {
     if (isMajorOrNeighbor && playerAlerts.length === 0) {
       playerAlerts.push(
         isElectionTransition
-          ? `🏛️ ${nat.name} seçimlerinde ${incDisp} göreve geldi.`
-          : `👑 ${nat.name}: ${prevDisp} vefat etti (${causeMeta.label}) · Yeni hükümdar ${incDisp}.`
+          ? `${nat.name} seçimlerinde ${incDisp} göreve geldi.`
+          : `${nat.name}: ${prevDisp} vefat etti (${causeMeta.label}) · Yeni hükümdar ${incDisp}.`
       );
     }
   }
@@ -1233,7 +1233,7 @@ export function resolveSuccessionChoiceDomain(params: {
       ...newsEvents.slice(0, 39),
     ],
     toastMessage: activeSuccession.isElection
-      ? `🏛️ ${finalRulerDisplay} yeni dönem görevine başladı.`
-      : `👑 ${finalRulerDisplay} tahta çıktı (${option.label}).`,
+      ? `${finalRulerDisplay} yeni dönem görevine başladı.`
+      : `${finalRulerDisplay} tahta çıktı (${option.label}).`,
   };
 }

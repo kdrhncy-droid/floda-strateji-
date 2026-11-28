@@ -12,6 +12,7 @@ import {
   applyConquestDiplomaticPenalty,
   getOrCreateRelation,
   isAtWar,
+  purgeEliminatedNationDiplomacy,
   relationKey,
 } from '../core/diplomacyHelpers';
 import {
@@ -260,11 +261,11 @@ export function evaluateLandPurchaseDomain(params: {
       newsEvents,
       tick,
       gameMode,
-      `🪙 Toprak Satın Alma: ${terr.name}`,
+      `Toprak Satın Alma: ${terr.name}`,
       `${player.name}, ${price.toLocaleString('tr-TR')} Altın karşılığında ${seller.name} devletinden ${terr.name} eyaletini barışçıl yolla satın aldı.`,
       'ECONOMY'
     ),
-    toast: `🪙 ${terr.name} eyaleti ${price.toLocaleString('tr-TR')} Altın karşılığında barışçıl olarak satın alındı (+10 İlişki)!`,
+    toast: `${terr.name} eyaleti ${price.toLocaleString('tr-TR')} Altın karşılığında barışçıl olarak satın alındı (+10 İlişki)!`,
   };
 }
 
@@ -316,13 +317,13 @@ export function issueProvinceUltimatumDomain(params: {
   const rel = getOrCreateRelation(relations, playerNationId, targetId);
   if (rel.isAllied || rel.allianceType || rel.hasNonAggression) {
     return {
-      toast: `🛑 ${target.name} ile ittifak veya saldırmazlık paktı varken toprak ültimatomu verilemez.`,
+      toast: `${target.name} ile ittifak veya saldırmazlık paktı varken toprak ültimatomu verilemez.`,
     };
   }
   if (rel.truceUntilTick > tick) {
     const rem = Math.max(1, rel.truceUntilTick - tick);
     return {
-      toast: `🛑 ${target.name} ile ateşkes sürüyor (${rem} gün kaldı).`,
+      toast: `${target.name} ile ateşkes sürüyor (${rem} gün kaldı).`,
     };
   }
 
@@ -434,7 +435,7 @@ export function issueProvinceUltimatumDomain(params: {
       relations,
     });
 
-    const updatedRelations: Record<string, DiplomaticRelation> = {
+    let updatedRelations: Record<string, DiplomaticRelation> = {
       ...penalty.updatedRelations,
       [relKey]: {
         ...getOrCreateRelation(penalty.updatedRelations, playerNationId, targetId),
@@ -442,20 +443,34 @@ export function issueProvinceUltimatumDomain(params: {
         truceUntilTick: tick + 60,
       },
     };
+    let finalNations = nextNations;
+    let finalWars: ActiveWar[] | undefined;
+    if (fullCollapse) {
+      const purged = purgeEliminatedNationDiplomacy({
+        eliminatedNationId: targetId,
+        nations: nextNations,
+        relations: updatedRelations,
+        wars,
+      });
+      finalNations = purged.nations;
+      updatedRelations = purged.relations;
+      finalWars = purged.wars;
+    }
 
     return {
-      nations: nextNations,
+      nations: finalNations,
       territories: nextTerritories,
       relations: updatedRelations,
+      ...(finalWars ? { wars: finalWars } : {}),
       newsEvents: prependNews(
         newsEvents,
         tick,
         gameMode,
-        `📜 Toprak Ültimatomu Kabul Edildi: ${terr.name}`,
+        `Toprak Ültimatomu Kabul Edildi: ${terr.name}`,
         `${target.name}, ${player.name} ordusunun ezici üstünlüğü karşısında savaşmadan ${terr.name} eyaletini devretti.`,
         'PEACE'
       ),
-      toast: `📜 ${target.name} ültimatomu kabul etti! ${terr.name} savaşmadan sınırlarımıza katıldı.`,
+      toast: `${target.name} ültimatomu kabul etti! ${terr.name} savaşmadan sınırlarımıza katıldı.`,
     };
   }
 
@@ -473,11 +488,11 @@ export function issueProvinceUltimatumDomain(params: {
       newsEvents,
       tick,
       gameMode,
-      `⚠️ Ültimatom Reddedildi: ${target.name}`,
+      `Ültimatom Reddedildi: ${target.name}`,
       `${target.name}, ${player.name} hükümetinin ${terr.name} üzerindeki toprak ültimatomunu reddetti!`,
       'WAR'
     ),
-    toast: `⚠️ ${target.name} (${meta.shortLabel}) ${terr.name} ültimatomunu reddetti (-35 İlişki; en az ${requiredRatio}x güç üstünlüğü gerekir).`,
+    toast: `${target.name} (${meta.shortLabel}) ${terr.name} ültimatomunu reddetti (-35 İlişki; en az ${requiredRatio}x güç üstünlüğü gerekir).`,
   };
 }
 
@@ -512,6 +527,129 @@ export function respondToDiplomaticOfferDomain(params: {
 
   const key = relationKey(playerNationId, offer.fromNationId);
   const rel = getOrCreateRelation(relations, playerNationId, offer.fromNationId);
+
+  if (
+    offer.kind === 'CALL_TO_ARMS_OFFENSIVE' ||
+    offer.kind === 'CALL_TO_ARMS_DEFENSIVE'
+  ) {
+    const isDefensive = offer.kind === 'CALL_TO_ARMS_DEFENSIVE';
+    const targetWar =
+      (offer.warId ? wars.find((w) => w.id === offer.warId) : undefined) ||
+      wars.find(
+        (w) =>
+          (w.attackers.includes(offer.fromNationId) ||
+            w.defenders.includes(offer.fromNationId)) &&
+          (!offer.targetNationId ||
+            w.attackers.includes(offer.targetNationId) ||
+            w.defenders.includes(offer.targetNationId))
+      );
+
+    if (!accept) {
+      sound.playClick();
+      const scorePenalty = isDefensive ? 30 : 14;
+      return {
+        nations: isDefensive
+          ? {
+              ...nations,
+              [playerNationId]: {
+                ...player,
+                prestige: Math.max(0, (player.prestige ?? 0) - 10),
+              },
+            }
+          : undefined,
+        relations: {
+          ...relations,
+          [key]: {
+            ...rel,
+            score: Math.max(-100, rel.score - scorePenalty),
+            ...(isDefensive
+              ? { isAllied: false, allianceType: null }
+              : {}),
+          },
+        },
+        toast: isDefensive
+          ? `${sender.name} savunma çağrısı reddedildi (-30 İlişki, Savunma Paktı sona erdi).`
+          : `${sender.name} taarruz savaşına katılma daveti reddedildi (-14 İlişki).`,
+      };
+    }
+
+    if (!targetWar) {
+      return { toast: 'Bu savaş çağrısının bağlı olduğu savaş zaten sona erdi.' };
+    }
+
+    const allyOnAttackerSide =
+      targetWar.attackerId === offer.fromNationId ||
+      targetWar.attackers.includes(offer.fromNationId);
+    const enemySideIds = allyOnAttackerSide
+      ? targetWar.defenders
+      : targetWar.attackers;
+
+    // Clear truces/NAP/trade with opposing war members when joining ally's war
+    const nextRelations: Record<string, DiplomaticRelation> = {
+      ...relations,
+      [key]: {
+        ...rel,
+        score: Math.min(100, rel.score + 15),
+        hasMilitaryAccess: true,
+      },
+    };
+    for (const enemyId of enemySideIds) {
+      if (!enemyId || enemyId === playerNationId) continue;
+      const eKey = relationKey(playerNationId, enemyId);
+      const eRel = getOrCreateRelation(nextRelations, playerNationId, enemyId);
+      nextRelations[eKey] = {
+        ...eRel,
+        isAllied: false,
+        allianceType: null,
+        hasNonAggression: false,
+        hasTradeAgreement: false,
+        truceUntilTick: 0,
+        score: Math.min(eRel.score, -50),
+      };
+    }
+
+    const nextWars = wars.map((w) => {
+      if (w.id !== targetWar.id) return w;
+      return allyOnAttackerSide
+        ? {
+            ...w,
+            attackers: Array.from(new Set([...w.attackers, playerNationId])),
+          }
+        : {
+            ...w,
+            defenders: Array.from(new Set([...w.defenders, playerNationId])),
+          };
+    });
+
+    sound.playWarHorn();
+    const enemyLeaderName =
+      (offer.targetNationId && nations[offer.targetNationId]?.name) ||
+      nations[allyOnAttackerSide ? targetWar.defenderId : targetWar.attackerId]
+        ?.name ||
+      'Düşman';
+    return {
+      nations: isDefensive
+        ? {
+            ...nations,
+            [playerNationId]: {
+              ...player,
+              prestige: (player.prestige ?? 0) + 10,
+            },
+          }
+        : undefined,
+      relations: nextRelations,
+      wars: nextWars,
+      newsEvents: prependNews(
+        newsEvents,
+        tick,
+        gameMode,
+        `${player.name} Müttefik Savaşına Katıldı!`,
+        `${player.name}, müttefiki ${sender.name} çağrısını kabul ederek ${enemyLeaderName} cephesinde savaşa dahil oldu.`,
+        'WAR'
+      ),
+      toast: `${sender.name} çağrısı kabul edildi — ${enemyLeaderName} karşısında savaşa katıldınız!`,
+    };
+  }
 
   if (!accept) {
     sound.playClick();
@@ -549,11 +687,11 @@ export function respondToDiplomaticOfferDomain(params: {
         newsEvents,
         tick,
         gameMode,
-        `🤝 Ticaret Anlaşması: ${player.name} - ${sender.name}`,
+        `Ticaret Anlaşması: ${player.name} - ${sender.name}`,
         `${player.name}, ${sender.name} tarafından sunulan Serbest Ticaret Anlaşmasını onayladı.`,
         'ECONOMY'
       ),
-      toast: `🤝 ${sender.name} ile Serbest Ticaret Anlaşması yürürlüğe girdi (+10 İlişki)!`,
+      toast: `${sender.name} ile Serbest Ticaret Anlaşması yürürlüğe girdi (+10 İlişki)!`,
     };
   }
 
@@ -571,11 +709,11 @@ export function respondToDiplomaticOfferDomain(params: {
         newsEvents,
         tick,
         gameMode,
-        `🕊️ Saldırmazlık Paktı: ${player.name} - ${sender.name}`,
+        `Saldırmazlık Paktı: ${player.name} - ${sender.name}`,
         `${player.name} ve ${sender.name} karşılıklı Saldırmazlık Paktı imzaladı.`,
         'PEACE'
       ),
-      toast: `🕊️ ${sender.name} ile Saldırmazlık Paktı imzalandı (+10 İlişki)!`,
+      toast: `${sender.name} ile Saldırmazlık Paktı imzalandı (+10 İlişki)!`,
     };
   }
 
@@ -595,11 +733,11 @@ export function respondToDiplomaticOfferDomain(params: {
         newsEvents,
         tick,
         gameMode,
-        `🛡️ Savunma Paktı: ${player.name} - ${sender.name}`,
+        `Savunma Paktı: ${player.name} - ${sender.name}`,
         `${player.name} ve ${sender.name} ortak tehditlere karşı Karşılıklı Savunma Paktı kurdu.`,
         'PEACE'
       ),
-      toast: `🛡️ ${sender.name} ile Savunma Paktı imzalandı (+15 İlişki)!`,
+      toast: `${sender.name} ile Savunma Paktı imzalandı (+15 İlişki)!`,
     };
   }
 
@@ -613,7 +751,7 @@ export function respondToDiplomaticOfferDomain(params: {
           score: Math.min(100, rel.score + 8),
         },
       },
-      toast: `🪖 ${sender.name} ile Askeri Geçiş Anlaşması onaylandı (+8 İlişki).`,
+      toast: `${sender.name} ile Askeri Geçiş Anlaşması onaylandı (+8 İlişki).`,
     };
   }
 
@@ -642,11 +780,11 @@ export function respondToDiplomaticOfferDomain(params: {
       newsEvents,
       tick,
       gameMode,
-      `🪙 Diplomatik Hediye: ${sender.name}`,
+      `Diplomatik Hediye: ${sender.name}`,
       `${sender.name}, iyi niyet göstergesi olarak ${player.name} hazinesine +${gift} Altın gönderdi.`,
       'ECONOMY'
     ),
-    toast: `🪙 ${sender.name} diplomatik hediyesi kabul edildi (+${gift} Altın, +12 İlişki)!`,
+    toast: `${sender.name} diplomatik hediyesi kabul edildi (+${gift} Altın, +12 İlişki)!`,
   };
 }
 

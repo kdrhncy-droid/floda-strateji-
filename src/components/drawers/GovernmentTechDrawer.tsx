@@ -22,7 +22,6 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
   onUnlockTech,
   onStartResearch,
   onCancelResearch,
-  onBoostResearch,
   onToggleAutoResearch,
   onUpdateBudget,
   onModernizeNationalArmy,
@@ -198,7 +197,6 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
           onUnlockTech={onUnlockTech}
           onStartResearch={onStartResearch}
           onCancelResearch={onCancelResearch}
-          onBoostResearch={onBoostResearch}
           onToggleAutoResearch={onToggleAutoResearch}
           onUpdateBudget={onUpdateBudget}
         />

@@ -133,18 +133,23 @@ export function upgradeBuildingDomain(params: {
   const t = territories[territoryId];
   const p = nations[playerNationId];
   if (!t || !p || t.ownerId !== playerNationId) return {};
+  if (t.isOccupied) {
+    return {
+      toastMessage: `${t.name} geçici savaş işgalinde! Barış antlaşmasıyla kalıcı alınmadan bina kurulamaz.`,
+    };
+  }
   const def = BUILDINGS.find((b) => b.id === building);
   if (!def) return {};
 
   if (def.requiresCoastal && !isTerritoryCoastal(t)) {
     return {
-      toastMessage: `⚓ ${def.name} yalnızca denize kıyısı olan şehirlerde kurulabilir!`,
+      toastMessage: `${def.name} yalnızca denize kıyısı olan şehirlerde kurulabilir!`,
     };
   }
 
   if (def.requiresCapital && !t.isCapital && t.id !== p.capitalTerritoryId) {
     return {
-      toastMessage: `👑 ${def.name} yalnızca devletin Başkentinde inşa edilebilir!`,
+      toastMessage: `${def.name} yalnızca devletin Başkentinde inşa edilebilir!`,
     };
   }
 
@@ -153,7 +158,7 @@ export function upgradeBuildingDomain(params: {
       getTechTreeForMode('EMPIRES_1440').find((tc) => tc.id === def.requiredTechId) ||
       getTechTreeForMode('STANDARD_2026').find((tc) => tc.id === def.requiredTechId);
     return {
-      toastMessage: `🔬 ${def.name} inşası için önce "${reqTech?.shortTitle || reqTech?.name || def.requiredTechId}" teknolojisini araştırmalısınız!`,
+      toastMessage: `${def.name} inşası için önce "${reqTech?.shortTitle || reqTech?.name || def.requiredTechId}" teknolojisini araştırmalısınız!`,
     };
   }
 
@@ -172,6 +177,7 @@ export function upgradeBuildingDomain(params: {
   if (p.unlockedTechs?.includes('adm_1b')) buildCostMult *= 0.9;
   if (p.unlockedTechs?.includes('sci_4b')) buildCostMult *= 0.85;
   if (p.unlockedTechs?.includes('sci_6b')) buildCostMult *= 0.9;
+  if (p.unlockedTechs?.includes('sci_11b')) buildCostMult *= 0.88;
   const cost = Math.max(
     80,
     Math.round(def.baseCost * Math.pow(1.35, currentLvl) * buildCostMult)
@@ -180,10 +186,12 @@ export function upgradeBuildingDomain(params: {
     return { toastMessage: `Yetersiz hazine! (${cost} Altın gerekli)` };
   }
 
-  const baseBuildDays = Math.max(14, 18 + currentLvl * 14);
-  const totalDays = p.unlockedTechs?.includes('adm_3b')
-    ? Math.max(10, Math.round(baseBuildDays * 0.8))
-    : baseBuildDays;
+  // Constructions are major multi-month / multi-hundred-day strategic projects (120–480+ days)
+  const baseBuildDays = Math.max(110, (def.baseBuildDays ?? 145) + currentLvl * 65);
+  let durationMult = 1.0;
+  if (p.unlockedTechs?.includes('adm_3b')) durationMult *= 0.82;
+  if (p.unlockedTechs?.includes('eco_11b')) durationMult *= 0.9;
+  const totalDays = Math.max(90, Math.round(baseBuildDays * durationMult));
 
   sound.playBuild();
   return {
@@ -248,10 +256,10 @@ export const SPECIALTY_PRODUCTION_OPTIONS: ReadonlyArray<SpecialtyProductionOpti
     icon: '🐄',
     resource: 'SIGIR',
     buildingBoost: 'supplyDepot',
-    costGold: 350,
+    costGold: 380,
     gdpBonus: 14,
-    buildDays: 10,
-    description: 'Sığır & Hayvancılık kaynağı olan şehirlerde +1 İkmal/Mera seviyesi ve +14 üretim değeri sağlar (10 gün).',
+    buildDays: 115,
+    description: '+1 İkmal/Mera seviyesi ve +14 üretim kazandırır (115 gün).',
   },
   {
     id: 'PAMUK_FIELD',
@@ -262,8 +270,8 @@ export const SPECIALTY_PRODUCTION_OPTIONS: ReadonlyArray<SpecialtyProductionOpti
     buildingBoost: 'factory',
     costGold: 420,
     gdpBonus: 18,
-    buildDays: 13,
-    description: 'Pamuk kaynağı olan şehirlerde +1 Sanayi/Dokuma seviyesi ve +18 üretim değeri sağlar (13 gün).',
+    buildDays: 135,
+    description: '+1 İmalat/Dokuma seviyesi ve +18 üretim kazandırır (135 gün).',
   },
   {
     id: 'KERESTE_MILL',
@@ -274,8 +282,8 @@ export const SPECIALTY_PRODUCTION_OPTIONS: ReadonlyArray<SpecialtyProductionOpti
     buildingBoost: 'factory',
     costGold: 360,
     gdpBonus: 15,
-    buildDays: 12,
-    description: 'Kereste kaynağı olan şehirlerde +1 Sanayi/Atölye seviyesi ve +15 üretim değeri sağlar (12 gün).',
+    buildDays: 120,
+    description: '+1 Atölye seviyesi ve +15 üretim kazandırır (120 gün).',
   },
   {
     id: 'TAHIL_GRANARY',
@@ -286,8 +294,8 @@ export const SPECIALTY_PRODUCTION_OPTIONS: ReadonlyArray<SpecialtyProductionOpti
     buildingBoost: 'supplyDepot',
     costGold: 340,
     gdpBonus: 13,
-    buildDays: 10,
-    description: 'Tahıl kaynağı olan şehirlerde +1 Erzak Ambarı seviyesi ve +13 üretim değeri sağlar (10 gün).',
+    buildDays: 110,
+    description: '+1 Erzak/İkmal seviyesi ve +13 üretim kazandırır (110 gün).',
   },
   {
     id: 'DEMIR_FOUNDRY',
@@ -298,8 +306,8 @@ export const SPECIALTY_PRODUCTION_OPTIONS: ReadonlyArray<SpecialtyProductionOpti
     buildingBoost: 'factory',
     costGold: 450,
     gdpBonus: 20,
-    buildDays: 14,
-    description: 'Demir-Çelik kaynağı olan şehirlerde +1 Sanayi seviyesi ve +20 üretim değeri sağlar (14 gün).',
+    buildDays: 145,
+    description: '+1 Dökümhane/Sanayi seviyesi ve +20 üretim kazandırır (145 gün).',
   },
   {
     id: 'ALTIN_MINT',
@@ -310,8 +318,8 @@ export const SPECIALTY_PRODUCTION_OPTIONS: ReadonlyArray<SpecialtyProductionOpti
     buildingBoost: 'tradeHub',
     costGold: 480,
     gdpBonus: 22,
-    buildDays: 16,
-    description: 'Altın kaynağı olan şehirlerde +1 Ticaret Merkezi seviyesi ve +22 üretim değeri sağlar (16 gün).',
+    buildDays: 160,
+    description: '+1 Ticaret/Darphane seviyesi ve +22 üretim kazandırır (160 gün).',
   },
   {
     id: 'PETROL_REFINERY',
@@ -322,8 +330,8 @@ export const SPECIALTY_PRODUCTION_OPTIONS: ReadonlyArray<SpecialtyProductionOpti
     buildingBoost: 'factory',
     costGold: 520,
     gdpBonus: 25,
-    buildDays: 18,
-    description: 'Petrol kaynağı olan şehirlerde +1 Sanayi seviyesi ve +25 üretim değeri sağlar (18 gün).',
+    buildDays: 175,
+    description: '+1 Sanayi seviyesi ve +25 üretim kazandırır (175 gün).',
   },
   {
     id: 'DOGALGAZ_PLANT',
@@ -334,8 +342,8 @@ export const SPECIALTY_PRODUCTION_OPTIONS: ReadonlyArray<SpecialtyProductionOpti
     buildingBoost: 'factory',
     costGold: 490,
     gdpBonus: 23,
-    buildDays: 16,
-    description: 'Doğalgaz kaynağı olan şehirlerde +1 Sanayi seviyesi ve +23 üretim değeri sağlar (16 gün).',
+    buildDays: 160,
+    description: '+1 Sanayi seviyesi ve +23 üretim kazandırır (160 gün).',
   },
   {
     id: 'TICARET_PORT',
@@ -346,8 +354,8 @@ export const SPECIALTY_PRODUCTION_OPTIONS: ReadonlyArray<SpecialtyProductionOpti
     buildingBoost: 'tradeHub',
     costGold: 460,
     gdpBonus: 21,
-    buildDays: 15,
-    description: 'Ticaret Boğazı/Limanı kaynağı olan şehirlerde +1 Ticaret Merkezi ve +21 üretim değeri sağlar (15 gün).',
+    buildDays: 150,
+    description: '+1 Kervansaray/Liman seviyesi ve +21 üretim kazandırır (150 gün).',
   },
   {
     id: 'FINANS_EXCHANGE',
@@ -358,8 +366,8 @@ export const SPECIALTY_PRODUCTION_OPTIONS: ReadonlyArray<SpecialtyProductionOpti
     buildingBoost: 'tradeHub',
     costGold: 470,
     gdpBonus: 22,
-    buildDays: 15,
-    description: 'Finans/Bedesten kaynağı olan şehirlerde +1 Ticaret Merkezi ve +22 üretim değeri sağlar (15 gün).',
+    buildDays: 150,
+    description: '+1 Bedesten/Finans seviyesi ve +22 üretim kazandırır (150 gün).',
   },
   {
     id: 'YARI_ILETKEN_FAB',
@@ -370,8 +378,8 @@ export const SPECIALTY_PRODUCTION_OPTIONS: ReadonlyArray<SpecialtyProductionOpti
     buildingBoost: 'university',
     costGold: 500,
     gdpBonus: 24,
-    buildDays: 18,
-    description: 'İleri Zanaat/Teknoloji kaynağı olan şehirlerde +1 Akademi/Ar-Ge ve +24 üretim değeri sağlar (18 gün).',
+    buildDays: 175,
+    description: '+1 Akademi/Ar-Ge seviyesi ve +24 üretim kazandırır (175 gün).',
   },
   {
     id: 'NADIR_TOPRAK_MINE',
@@ -382,8 +390,8 @@ export const SPECIALTY_PRODUCTION_OPTIONS: ReadonlyArray<SpecialtyProductionOpti
     buildingBoost: 'factory',
     costGold: 500,
     gdpBonus: 23,
-    buildDays: 17,
-    description: 'Nadir Maden kaynağı olan şehirlerde +1 Sanayi seviyesi ve +23 üretim değeri sağlar (17 gün).',
+    buildDays: 165,
+    description: '+1 Cevher/Sanayi seviyesi ve +23 üretim kazandırır (165 gün).',
   },
 ];
 
@@ -428,7 +436,9 @@ export function investSpecialtyProductionDomain(params: {
 
   const validTerrs = Array.from(new Set(territoryIds))
     .map((id) => territories[id])
-    .filter((t): t is Territory => Boolean(t && t.ownerId === playerNationId));
+    .filter((t): t is Territory =>
+      Boolean(t && t.ownerId === playerNationId && !t.isOccupied)
+    );
 
   if (validTerrs.length === 0) {
     return {
@@ -449,7 +459,7 @@ export function investSpecialtyProductionDomain(params: {
     const matchingTerrs = validTerrs.filter((t) => t.resource === opt.resource);
     if (matchingTerrs.length === 0) {
       return {
-        toastMessage: `🛑 Seçili şehirlerde ${opt.shortName} doğal kaynağı bulunmuyor! Yalnızca şehirde var olan kaynaklara yatırım yapılabilir.`,
+        toastMessage: `Seçili şehirlerde ${opt.shortName} doğal kaynağı bulunmuyor! Yalnızca şehirde var olan kaynaklara yatırım yapılabilir.`,
       };
     }
     candidateEntries = matchingTerrs.map((t) => ({
@@ -482,16 +492,16 @@ export function investSpecialtyProductionDomain(params: {
   if (targetEntries.length === 0) {
     if (maxedSkipCount > 0 && queuedSkipCount === 0) {
       return {
-        toastMessage: '🛑 Seçili şehirlerdeki bu tesis türü azami seviyeye (5/5) ulaştı! Daha fazla inşa edilemez.',
+        toastMessage: 'Seçili şehirlerdeki bu tesis türü azami seviyeye (5/5) ulaştı! Daha fazla inşa edilemez.',
       };
     }
     if (queuedSkipCount > 0 && maxedSkipCount === 0) {
       return {
-        toastMessage: '⏳ Seçili şehirlerde bu tesisin inşaatı zaten devam ediyor!',
+        toastMessage: 'Seçili şehirlerde bu tesisin inşaatı zaten devam ediyor!',
       };
     }
     return {
-      toastMessage: '🛑 Seçili şehirler bu tesis için azami seviyede veya inşaatı sürüyor.',
+      toastMessage: 'Seçili şehirler bu tesis için azami seviyede veya inşaatı sürüyor.',
     };
   }
 
@@ -554,7 +564,7 @@ export function investSpecialtyProductionDomain(params: {
       },
     },
     territories: nextTerritories,
-    toastMessage: `⏳ ${cityNames}: ${label} inşaatı başlatıldı (${daysText} · -${totalCost.toLocaleString('tr-TR')} Altın).${skipSuffix}`,
+    toastMessage: `${cityNames}: ${label} inşaatı başlatıldı (${daysText} · -${totalCost.toLocaleString('tr-TR')} Altın).${skipSuffix}`,
   };
 }
 
@@ -612,7 +622,7 @@ export function assimilateTerritoryDomain(params: {
         unrest: Math.max(0, t.unrest - 12),
       },
     },
-    toastMessage: `🌍 ${t.name}: Asimilasyon başlatıldı (%${Math.round(startingAssimilation)} → %100 Öz Vatan).`,
+    toastMessage: `${t.name}: Asimilasyon başlatıldı (%${Math.round(startingAssimilation)} → %100 Öz Vatan).`,
   };
 }
 
@@ -712,7 +722,7 @@ export function batchAssimilateDomain(params: {
   const costPerCity = 180;
   if (p.treasury < costPerCity) {
     return {
-      toastMessage: `🌍 Toplu Asimilasyon için şehir başına ${costPerCity} Altın gerekli.`,
+      toastMessage: `Toplu Asimilasyon için şehir başına ${costPerCity} Altın gerekli.`,
     };
   }
 
@@ -749,8 +759,8 @@ export function batchAssimilateDomain(params: {
     territories: nextTerritories,
     toastMessage:
       skippedByGold > 0
-        ? `🌍 ${startedCount} şehirde Toplu Asimilasyon başlatıldı (-${spent.toLocaleString('tr-TR')} Altın · ${skippedByGold} şehir bütçe yetersizliğiyle ertelendi).`
-        : `🌍 ${startedCount} şehirde Toplu Asimilasyon başlatıldı (-${spent.toLocaleString('tr-TR')} Altın).`,
+        ? `${startedCount} şehirde Toplu Asimilasyon başlatıldı (-${spent.toLocaleString('tr-TR')} Altın · ${skippedByGold} şehir bütçe yetersizliğiyle ertelendi).`
+        : `${startedCount} şehirde Toplu Asimilasyon başlatıldı (-${spent.toLocaleString('tr-TR')} Altın).`,
   };
 }
 
@@ -769,14 +779,14 @@ export function batchStabilityFestivalDomain(params: {
 
   if (restless.length === 0) {
     return {
-      toastMessage: '🎉 Tüm eyaletlerde asayiş yerinde (Huzursuzluk %10 altında).',
+      toastMessage: 'Tüm eyaletlerde asayiş yerinde (Huzursuzluk %10 altında).',
     };
   }
 
   const costPerCity = 140;
   if (p.treasury < costPerCity) {
     return {
-      toastMessage: `🎉 Toplu Şenlik & İstikrar Yatırımı için şehir başına ${costPerCity} Altın gerekli.`,
+      toastMessage: `Toplu Şenlik & İstikrar Yatırımı için şehir başına ${costPerCity} Altın gerekli.`,
     };
   }
 
@@ -807,7 +817,7 @@ export function batchStabilityFestivalDomain(params: {
       },
     },
     territories: nextTerritories,
-    toastMessage: `🎉 ${calmedCount} eyalette Şenlik & Dirlik fermanı ilan edildi (-15 huzursuzluk, +${stabilityGain} İstikrar, -${spent.toLocaleString('tr-TR')} Altın).`,
+    toastMessage: `${calmedCount} eyalette Şenlik & Dirlik fermanı ilan edildi (-15 huzursuzluk, +${stabilityGain} İstikrar, -${spent.toLocaleString('tr-TR')} Altın).`,
   };
 }
 
@@ -827,8 +837,11 @@ export function batchUpgradeBuildingDomain(params: {
   let blockedByCoastCount = 0;
   const eligible = Object.values(territories)
     .filter((t) => {
-      if (!t || t.ownerId !== playerNationId) return false;
+      if (!t || t.ownerId !== playerNationId || t.isOccupied) return false;
       if (filterSet && !filterSet.has(t.id)) return false;
+      if (def.requiresCapital && !t.isCapital && t.id !== p.capitalTerritoryId) {
+        return false;
+      }
       if (def.requiresCoastal && !isTerritoryCoastal(t)) {
         blockedByCoastCount++;
         return false;
@@ -843,11 +856,11 @@ export function batchUpgradeBuildingDomain(params: {
   if (eligible.length === 0) {
     if (def.requiresCoastal && blockedByCoastCount > 0) {
       return {
-        toastMessage: `⚓ ${def.name} yalnızca denize kıyısı olan şehirlerde kurulabilir!`,
+        toastMessage: `${def.name} yalnızca denize kıyısı olan şehirlerde kurulabilir!`,
       };
     }
     return {
-      toastMessage: `🏗️ ${def.name} için uygun veya müsait şehir bulunmuyor (azami seviye veya inşası sürüyor).`,
+      toastMessage: `${def.name} için uygun şehir bulunmuyor (işgal altındaki şehirlerde barıştan önce inşaat yapılamaz).`,
     };
   }
 
@@ -856,6 +869,9 @@ export function batchUpgradeBuildingDomain(params: {
   let totalSpent = 0;
   const nextTerritories = { ...territories };
   const ts = Date.now();
+  let durationMult = 1.0;
+  if (p.unlockedTechs?.includes('adm_3b')) durationMult *= 0.82;
+  if (p.unlockedTechs?.includes('eco_11b')) durationMult *= 0.9;
 
   for (let idx = 0; idx < eligible.length; idx++) {
     const t = eligible[idx];
@@ -865,7 +881,8 @@ export function batchUpgradeBuildingDomain(params: {
     remainingGold -= cost;
     totalSpent += cost;
     startedCount++;
-    const totalDays = Math.max(14, 18 + currentLvl * 14);
+    const baseBuildDays = Math.max(110, (def.baseBuildDays ?? 145) + currentLvl * 65);
+    const totalDays = Math.max(90, Math.round(baseBuildDays * durationMult));
     nextTerritories[t.id] = {
       ...t,
       constructionQueue: [
@@ -889,7 +906,7 @@ export function batchUpgradeBuildingDomain(params: {
       )
     );
     return {
-      toastMessage: `🏗️ Toplu ${def.name} için yetersiz hazine (en az ${cheapestCost.toLocaleString('tr-TR')} Altın gerekli).`,
+      toastMessage: `Toplu ${def.name} için yetersiz hazine (en az ${cheapestCost.toLocaleString('tr-TR')} Altın gerekli).`,
     };
   }
 
@@ -903,7 +920,7 @@ export function batchUpgradeBuildingDomain(params: {
     territories: nextTerritories,
     toastMessage:
       skipped > 0
-        ? `🏗️ ${startedCount} şehirde ${def.name} inşası başlatıldı (-${totalSpent.toLocaleString('tr-TR')} Altın · ${skipped} şehir bütçe yetersizliğiyle kaldı).`
-        : `🏗️ ${startedCount} şehirde ${def.name} inşası başlatıldı (-${totalSpent.toLocaleString('tr-TR')} Altın).`,
+        ? `${startedCount} şehirde ${def.name} inşası başlatıldı (-${totalSpent.toLocaleString('tr-TR')} Altın · ${skipped} şehir bütçe yetersizliğiyle kaldı).`
+        : `${startedCount} şehirde ${def.name} inşası başlatıldı (-${totalSpent.toLocaleString('tr-TR')} Altın).`,
   };
 }

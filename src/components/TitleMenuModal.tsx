@@ -240,9 +240,9 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
             >
               FLODA
             </h1>
-            <div className="mt-1.5 flex items-center gap-3 text-[11px] font-semibold tracking-[0.26em] text-[#e0bc78] uppercase drop-shadow">
+            <div className="mt-1.5 flex items-center gap-3 text-[11px] font-semibold tracking-[0.22em] text-[#e0bc78] uppercase drop-shadow">
               <span className="w-8 h-px bg-[#c89d54]/70" />
-              <span>Strateji Oyunu</span>
+              <span>Çağların Hükümdarı</span>
               <span className="w-8 h-px bg-[#c89d54]/70" />
             </div>
           </div>
@@ -258,9 +258,9 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                 >
                   FLODA
                 </h1>
-                <div className="mt-1 flex items-center justify-center gap-2.5 text-[10px] sm:text-[11px] font-semibold tracking-[0.22em] text-[#d8b26e] uppercase">
+                <div className="mt-1 flex items-center justify-center gap-2.5 text-[10px] sm:text-[11px] font-semibold tracking-[0.2em] text-[#d8b26e] uppercase">
                   <span className="w-6 h-px bg-[#c89d54]/60" />
-                  <span>Strateji Oyunu</span>
+                  <span>Çağların Hükümdarı</span>
                   <span className="w-6 h-px bg-[#c89d54]/60" />
                 </div>
               </div>

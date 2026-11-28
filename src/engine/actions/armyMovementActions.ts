@@ -33,8 +33,6 @@ export const MIN_MARCH_TROOPS = 300;
 export function computeSendableTroops(garrison: number): number {
   const g = Math.max(0, Math.floor(garrison || 0));
   if (g < MIN_MARCH_TROOPS) return 0;
-  if (g >= 1500) return Math.max(0, g - 500);
-  if (g >= 600) return Math.max(0, g - 200);
   return g;
 }
 
@@ -111,7 +109,7 @@ export function executeArmyMoveDomain(params: {
         targetNationId: toT.ownerId,
       },
       armyOrderSourceId: null,
-      toastMessage: `🛑 ${targetRelOwner?.name || 'Yabancı Devlet'} ile savaşta değilsiniz! Sınır ötesi harekat için Savaş İlanını onaylayın.`,
+      toastMessage: `${targetRelOwner?.name || 'Yabancı Devlet'} ile savaşta değilsiniz! Sınır ötesi harekat için Savaş İlanını onaylayın.`,
     };
   }
 
@@ -239,7 +237,7 @@ export function executeArmyMoveDomain(params: {
   } else {
     sound.playMarch();
     if (route.hops.length > 1) {
-      toast = `🧭 Ordu ${route.hops.length} eyaletlik güzergâh üzerinden ${toT.name} hedefine harekete geçti!`;
+      toast = `Ordu ${route.hops.length} eyaletlik güzergâh üzerinden ${toT.name} hedefine harekete geçti!`;
     }
   }
 
@@ -520,7 +518,7 @@ export function executeBatchArmyMoveDomain(params: {
         targetNationId: toT.ownerId,
       },
       armyOrderSourceId: null,
-      toastMessage: `🛑 ${targetRelOwner?.name || 'Yabancı Devlet'} ile savaşta değilsiniz! ${validIds.length} orduluk toplu harekat için Savaş İlanını onaylayın.`,
+      toastMessage: `${targetRelOwner?.name || 'Yabancı Devlet'} ile savaşta değilsiniz! ${validIds.length} orduluk toplu harekat için Savaş İlanını onaylayın.`,
     };
   }
 
@@ -682,7 +680,7 @@ export function executeBatchArmyMoveDomain(params: {
   let workingMovements = [...movements, ...addedMovements];
 
   const skippedCount = uniqueSourceIds.length - routedSources.length;
-  let toast = `⚔️ ${routedSources.length} şehirden ${(totalTroopsSent / 1000).toFixed(1)}B asker ${toT.name} hedefine sevk edildi!${warNotice}`;
+  let toast = `${routedSources.length} şehirden ${(totalTroopsSent / 1000).toFixed(1)}B asker ${toT.name} hedefine sevk edildi!${warNotice}`;
   if (skippedCount > 0) {
     toast += ` (${skippedCount} şehirde yetersiz garnizon/rota atlandı)`;
   }
@@ -748,7 +746,7 @@ export function siegeBombardmentDomain(params: {
   );
   if (!hasAdjacentFrontline) {
     return {
-      toastMessage: `🛑 Kuşatma bombardımanı için ${t.name} eyaletine komşu bir sınır sancağımız olmalıdır!`,
+      toastMessage: `Kuşatma bombardımanı için ${t.name} eyaletine komşu bir sınır sancağımız olmalıdır!`,
     };
   }
 
@@ -877,9 +875,9 @@ export function mergeNeighborArmiesDomain(params: {
           isAtWar(wars, playerNationId, n2.ownerId)
       );
     });
-    const reserve = bordersActiveEnemy ? 1000 : 500;
+    const reserve = bordersActiveEnemy ? 1000 : 0;
     const sendable = Math.floor(nb.garrison - reserve);
-    if (sendable < 500) continue;
+    if (sendable < MIN_MARCH_TROOPS) continue;
 
     const ratio = sendable / Math.max(1, nb.garrison);
     const srcUnits = nb.units || { infantry: nb.garrison, armor: 0, airDrone: 0 };
@@ -924,7 +922,7 @@ export function mergeNeighborArmiesDomain(params: {
     territories: nextTerritories,
     movements: [...movements, ...addedMovements],
     ...(speed === 0 ? { speed: 1 as SpeedLevel } : {}),
-    toastMessage: `🛡️ ${mergedSourceCount} komşu şehirden ${totalMergedTroops.toLocaleString('tr-TR')} asker ${target.name} merkezinde birleşmek üzere harekete geçti!`,
+    toastMessage: `${mergedSourceCount} komşu şehirden ${totalMergedTroops.toLocaleString('tr-TR')} asker ${target.name} merkezinde birleşmek üzere harekete geçti!`,
   };
 }
 
@@ -948,7 +946,7 @@ export function disbandArmyDomain(params: {
   if (terr.siege || battles.some((b) => b.territoryId === territoryId)) {
     return {
       toastMessage:
-        '⚔️ Aktif muharebe veya kuşatma altındaki bir şehirde asker silinemez (terhis engellendi)!',
+        'Aktif muharebe veya kuşatma altındaki bir şehirde asker silinemez (terhis engellendi)!',
     };
   }
 
@@ -988,6 +986,6 @@ export function disbandArmyDomain(params: {
         units: remainingUnits,
       },
     },
-    toastMessage: `🪖 ${terr.name}: ${disbandedTroops.toLocaleString('tr-TR')} asker silindi/terhis edildi (+${refundedManpower.toLocaleString('tr-TR')} İnsan Gücü rezerve iade edildi).`,
+    toastMessage: `${terr.name}: ${disbandedTroops.toLocaleString('tr-TR')} asker silindi/terhis edildi (+${refundedManpower.toLocaleString('tr-TR')} İnsan Gücü rezerve iade edildi).`,
   };
 }

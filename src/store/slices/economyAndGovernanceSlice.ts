@@ -5,7 +5,6 @@ import {
   batchAssimilateDomain,
   batchStabilityFestivalDomain,
   batchUpgradeBuildingDomain,
-  boostResearchDomain,
   cancelResearchDomain,
   changeIdeologyDomain,
   enactReformDomain,
@@ -44,7 +43,6 @@ type EconomyAndGovernanceSliceKeys =
   | 'changeIdeology'
   | 'startResearch'
   | 'cancelResearch'
-  | 'boostResearch'
   | 'toggleAutoResearch'
   | 'unlockTech'
   | 'enactReform';
@@ -291,14 +289,6 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
   cancelResearch: () =>
     set((s) =>
       cancelResearchDomain({
-        nations: s.nations,
-        playerNationId: s.playerNationId,
-      })
-    ),
-
-  boostResearch: () =>
-    set((s) =>
-      boostResearchDomain({
         nations: s.nations,
         playerNationId: s.playerNationId,
       })

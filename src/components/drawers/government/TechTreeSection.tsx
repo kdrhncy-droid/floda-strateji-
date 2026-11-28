@@ -11,7 +11,6 @@ import {
   RefreshCw,
   Sparkles,
   Swords,
-  Zap,
   ZoomIn,
 } from "lucide-react";
 import {
@@ -182,7 +181,6 @@ export interface TechTreeSectionProps {
   onUnlockTech: (techId: string) => void;
   onStartResearch?: (techId: string) => void;
   onCancelResearch?: () => void;
-  onBoostResearch?: () => void;
   onToggleAutoResearch?: () => void;
   onUpdateBudget?: (key: keyof Nation["budget"], value: number) => void;
 }
@@ -195,7 +193,6 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
   onUnlockTech,
   onStartResearch,
   onCancelResearch,
-  onBoostResearch,
   onToggleAutoResearch,
   onUpdateBudget,
 }) => {
@@ -609,20 +606,6 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
                 <span>Oto: {isAutoResearchOn ? "Açık" : "Kapalı"}</span>
               </button>
             )}
-
-            {activeProj &&
-              onBoostResearch &&
-              playerNation.researchPoints >= 5 && (
-                <button
-                  type="button"
-                  onClick={onBoostResearch}
-                  title="Birikmiş bilim puanını aktif projeye aktararak süreyi kısalt"
-                  className="min-h-[34px] px-2.5 py-1 rounded-lg bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:from-[#d9b26b] hover:to-[#ecc77f] text-[#14110e] text-[11px] font-extrabold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <Zap className="w-3.5 h-3.5 shrink-0" />
-                  <span>Hızlandır</span>
-                </button>
-              )}
 
             {activeProj && onCancelResearch && (
               <button
