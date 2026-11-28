@@ -6,7 +6,11 @@ import {
 import { BUILDINGS, getTechTreeForMode } from '../../data/world2026Data';
 import { RELIGIONS } from '../../data/religionAndCultureData';
 import {
+  ensureRebellionWarAndClearTruce,
+} from '../core/diplomacyHelpers';
+import {
   calculateNationEconomy,
+  computeCompletedRiseEraBonuses,
   computeNationManpowerCap,
   computeNavalBlockadedTerritoryIds,
   evaluateWorldCoalitionAt100AE,
@@ -77,7 +81,9 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
       ctx.nextSeaArmies
     );
 
-    let infDelta = (pNation.taxRate > 38 ? 0.03 : -0.01) - econ.inflationRelief;
+    // Do NOT passively drop inflation when the player takes no monetary action!
+    // Inflation only decreases when Mints, Trade Hubs, Central Bank, or monetary techs actively relieve it.
+    let infDelta = (pNation.taxRate > 38 ? 0.03 : 0) - econ.inflationRelief;
     if (pNation.enactedReforms.includes('ref_central_bank')) {
       infDelta -= 0.025;
     }
@@ -164,11 +170,11 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         ctx.toasts.push(
           techDef?.branch === 'MILITARY'
             ? autoChainedName
-              ? `🔬 Araştırma Tamamlandı: ${techName}! Sıradaki proje otomatik başladı: ${autoChainedName}.`
-              : `🔬 Araştırma Tamamlandı: ${techName}! Yeni askeri birlikler ve ordu güncellemesi açıldı.`
+              ? `Araştırma Tamamlandı: ${techName}! Sıradaki proje otomatik başladı: ${autoChainedName}.`
+              : `Araştırma Tamamlandı: ${techName}! Yeni askeri birlikler ve ordu güncellemesi açıldı.`
             : autoChainedName
-            ? `🔬 Araştırma Tamamlandı: ${techName}! Sıradaki proje otomatik başladı: ${autoChainedName}.`
-            : `🔬 Araştırma Tamamlandı: ${techName}!`
+            ? `Araştırma Tamamlandı: ${techName}! Sıradaki proje otomatik başladı: ${autoChainedName}.`
+            : `Araştırma Tamamlandı: ${techName}!`
         );
       }
     }
@@ -190,7 +196,8 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
     ).length;
     const weTechFactor =
       (unlockedTechs.includes('adm_8') ? 0.8 : 1.0) *
-      (unlockedTechs.includes('adm_9b') ? 0.8 : 1.0);
+      (unlockedTechs.includes('adm_9b') ? 0.8 : 1.0) *
+      (unlockedTechs.includes('adm_12b') ? 0.75 : 1.0);
     const nextPlayerWarExhaustion =
       playerActiveWarCount > 0
         ? Math.min(
@@ -209,7 +216,9 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
 
     const playerRulerMods = getRulerModifiers(pNation);
     const extraDipPt =
-      playerRulerMods.extraDiplomacyPoint && nextTick % 2 === 0 ? 1 : 0;
+      (playerRulerMods.extraDiplomacyPoint && nextTick % 2 === 0 ? 1 : 0) +
+      (unlockedTechs.includes('adm_10b') ? 1 : 0) +
+      (unlockedTechs.includes('adm_12b') ? 1 : 0);
     const nextStabilityWithRuler =
       playerRulerMods.stabilityRecoveryBonus > 0 && pNation.stability < 95
         ? Math.min(
@@ -221,10 +230,12 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
             )
           )
         : pNation.stability;
-    const dailyAeDecay = Math.max(
-      0.04,
-      0.08 + playerRulerMods.aeDecayBonus
-    );
+    const aeDecayTechMult = unlockedTechs.includes('adm_11b') ? 1.25 : 1.0;
+    const dailyAeDecay =
+      Math.max(0.04, 0.08 + playerRulerMods.aeDecayBonus) * aeDecayTechMult;
+
+    // Only bank unallocated research points into `researchPoints` (for State Reforms) when NO tech project is actively consuming daily research!
+    const bankedResearchDelta = activeProj ? 0 : econ.dailyResearch;
 
     ctx.writeNation(playerNationId, {
       ...pNation,
@@ -239,7 +250,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
       ),
       manpower: nextPlayerManpower,
       researchPoints: Number(
-        (pNation.researchPoints + econ.dailyResearch).toFixed(1)
+        (pNation.researchPoints + bankedResearchDelta).toFixed(1)
       ),
       activeResearch: activeProj,
       researchProgressByTech,
@@ -289,18 +300,17 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
 
       const ownerNation = ctx.nextNations[t.ownerId];
       const ownerTechs = ownerNation?.unlockedTechs ?? [];
-      const popTechMult =
-        1 +
-        (ownerTechs.includes('eco_1b') ? 0.25 : 0) +
-        (ownerTechs.includes('sci_1b') ? 0.3 : 0);
+      const activePopGrowthRate =
+        (!t.isOccupied
+          ? (buildings.supplyDepot || 0) * 0.00008 +
+            (buildings.granary || 0) * 0.00018 +
+            (ownerTechs.includes('eco_1b') ? 0.00012 : 0) +
+            (ownerTechs.includes('sci_1b') ? 0.00015 : 0)
+          : 0);
 
       const unrestGrowthFactor = Math.max(0.25, 1 - (t.unrest || 0) / 140);
       const dailyPopulationGrowth =
-        (t.population || 0) *
-        (0.00035 * unrestGrowthFactor +
-          (buildings.supplyDepot || 0) * 0.00008 +
-          (buildings.granary || 0) * 0.00018) *
-        popTechMult;
+        (t.population || 0) * activePopGrowthRate * unrestGrowthFactor;
       const nextPopulation = Number(
         Math.max(0, (t.population || 0) + dailyPopulationGrowth).toFixed(2)
       );
@@ -308,10 +318,16 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         tModified = true;
       }
 
-      if ((buildings.supplyDepot || 0) > 0 || (buildings.capitalPalace || 0) > 0) {
+      if (
+        !t.isOccupied &&
+        ((buildings.supplyDepot || 0) > 0 ||
+          (buildings.capitalPalace || 0) > 0 ||
+          (buildings.courthouse || 0) > 0)
+      ) {
         const bldCalm =
           (buildings.supplyDepot || 0) * 0.12 +
-          (buildings.capitalPalace || 0) * 0.15;
+          (buildings.capitalPalace || 0) * 0.15 +
+          (buildings.courthouse || 0) * 0.2;
         nextUnrest = Math.max(0, Number((nextUnrest - bldCalm).toFixed(2)));
         tModified = true;
       }
@@ -334,7 +350,9 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         (ownerHasAdm5 ? 0.35 : 0) +
         (ownerHasAdm6 ? 0.2 : 0) +
         (ownerHasAdm1b ? 0.2 : 0) +
-        (ownerHasAdm5b ? 0.25 : 0);
+        (ownerHasAdm5b ? 0.25 : 0) +
+        (ownerTechs.includes('adm_10b') ? 0.3 : 0) +
+        (ownerTechs.includes('adm_12') ? 0.35 : 0);
       if (techUnrestCalm > 0 && nextUnrest > 0) {
         nextUnrest = Math.max(
           0,
@@ -369,7 +387,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
               ? `${activeItem.specialtyName} (${bDef?.name || activeItem.building})`
               : bDef?.name || activeItem.building;
             ctx.toasts.push(
-              `🏛️ ${t.name}: ${facilityLabel} (Sv. ${cappedLevel}/${maxLvl}) inşası tamamlandı!`
+              `${t.name}: ${facilityLabel} (Sv. ${cappedLevel}/${maxLvl}) inşası tamamlandı!`
             );
           }
         } else {
@@ -400,7 +418,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
           if (t.ownerId === playerNationId) {
             ctx.sounds.push('RECRUIT');
             ctx.toasts.push(
-              `🪖 ${t.name}: +${activeRecruit.troops.toLocaleString('tr-TR')} ${activeRecruit.label} eğitimini tamamlayıp garnizona katıldı!`
+              `${t.name}: +${activeRecruit.troops.toLocaleString('tr-TR')} ${activeRecruit.label} eğitimini tamamlayıp garnizona katıldı!`
             );
           }
         } else {
@@ -414,12 +432,17 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
 
       if (t.isAssimilating && !t.isOccupied) {
         const currentVal = t.assimilation ?? 30;
-        const baseAssimStep = ownerHasAdm5 ? 1.75 : 1.25;
-        let assimMult = 1.0;
+        const baseAssimStep = ownerHasAdm5 ? 1.45 : 1.05;
+        const ownerRiseBonuses = computeCompletedRiseEraBonuses(ownerNation);
+        let assimMult = 1.0 + ownerRiseBonuses.assimilationPct / 100;
         if (ownerTechs.includes('adm_2b')) assimMult += 0.2;
         if (ownerTechs.includes('adm_4b')) assimMult += 0.2;
         if (ownerHasAdm6) assimMult += 0.3;
-        assimMult += (buildings.school || 0) * 0.08;
+        if (ownerTechs.includes('adm_10')) assimMult += 0.25;
+        if (ownerTechs.includes('adm_11')) assimMult += 0.25;
+        if (ownerTechs.includes('adm_12')) assimMult += 0.3;
+        assimMult += (buildings.school || 0) * 0.1;
+        assimMult += (buildings.courthouse || 0) * 0.22;
         const assimStep = Number((baseAssimStep * assimMult).toFixed(2));
         const updatedAssim = Math.min(
           100,
@@ -435,7 +458,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
           if (t.ownerId === playerNationId) {
             ctx.sounds.push('BUILD');
             ctx.toasts.push(
-              `🌟 ${t.name} eyaleti tamamen asimile edildi ve Öz Vatan (Core) oldu!`
+              `${t.name} eyaleti tamamen asimile edildi ve Öz Vatan (Core) oldu!`
             );
           }
         } else {
@@ -455,7 +478,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
             ctx.sounds.push('BUILD');
             const relDef = RELIGIONS[t.missionary.targetReligion];
             ctx.toasts.push(
-              `☪ ${t.name} ahalisi başarıyla ${relDef?.name || 'Devlet Dini'} inancına geçti!`
+              `${t.name} ahalisi başarıyla ${relDef?.name || 'Devlet Dini'} inancına geçti!`
             );
           }
         } else {
@@ -494,12 +517,15 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
     const aiGarrisonByOwner: Record<string, number> = {};
     for (const t of allTerrsList) {
       if (!t) continue;
-      aiCountByOwner[t.ownerId] = (aiCountByOwner[t.ownerId] || 0) + 1;
       aiGarrisonByOwner[t.ownerId] =
         (aiGarrisonByOwner[t.ownerId] || 0) + (t.garrison || 0);
-      aiGdpByOwner[t.ownerId] =
-        (aiGdpByOwner[t.ownerId] || 0) +
-        t.baseGdp * (1 + t.buildings.factory * 0.25);
+      // Wartime-occupied provinces do NOT grant AI economy, province count, or manpower before peace!
+      if (!t.isOccupied) {
+        aiCountByOwner[t.ownerId] = (aiCountByOwner[t.ownerId] || 0) + 1;
+        aiGdpByOwner[t.ownerId] =
+          (aiGdpByOwner[t.ownerId] || 0) +
+          t.baseGdp * (1 + t.buildings.factory * 0.22);
+      }
     }
 
     const weeklyStraitTollsByOwner: Record<string, number> = {};
@@ -541,7 +567,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         netWeeklyGain = Math.round(netWeeklyGain * 0.55);
       }
       const nextAiTreasury = Math.max(200, ai.treasury + netWeeklyGain);
-      const weeklyAiResearch = 18 + provCount * 3.5;
+      const weeklyAiResearch = 14 + Math.min(18, provCount * 1.4);
 
       let aiActiveProj: ActiveResearchProject | null = ai.activeResearch
         ? { ...ai.activeResearch }
@@ -628,12 +654,12 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
       if (inv.nationId === playerNationId) {
         ctx.sounds.push('BUILD');
         ctx.appendNews(
-          `🔔 ${inv.lordName} Şehir Yatırımı`,
+          `${inv.lordName} Şehir Yatırımı`,
           `${inv.lordName}, ${inv.territoryName} eyaletinde ${inv.buildingName} (Sv.${inv.level}) inşa etti! İmparatorluk Kazancı: ${inv.incomeBoostLabel}.`,
           'ECONOMY'
         );
         ctx.toasts.push(
-          `🔔 ${inv.lordName}, ${inv.territoryName} şehrinde ${inv.buildingName} geliştirdi! (${inv.incomeBoostLabel})`
+          `${inv.lordName}, ${inv.territoryName} şehrinde ${inv.buildingName} geliştirdi! (${inv.incomeBoostLabel})`
         );
       }
     });
@@ -654,16 +680,46 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
           );
         }
       } else {
-        // If rebellion revived a previously eliminated nation, mark it alive again
-        if (ctx.nextNations[ev.restoredOwnerId]?.isEliminated) {
+        // If rebellion revived a previously eliminated nation, mark it alive again and assign its capital
+        const revivedNat = ctx.nextNations[ev.restoredOwnerId];
+        if (revivedNat) {
+          const capValid =
+            revivedNat.capitalTerritoryId &&
+            ctx.nextTerritories[revivedNat.capitalTerritoryId]?.ownerId ===
+              ev.restoredOwnerId;
+          const nextCapId = capValid
+            ? revivedNat.capitalTerritoryId
+            : ev.territoryId || revivedNat.capitalTerritoryId;
           ctx.writeNation(ev.restoredOwnerId, {
-            ...ctx.nextNations[ev.restoredOwnerId],
+            ...revivedNat,
             isEliminated: false,
+            ...(nextCapId ? { capitalTerritoryId: nextCapId } : {}),
           });
+          if (!capValid && nextCapId && ctx.nextTerritories[nextCapId]) {
+            ctx.writeTerritory(nextCapId, {
+              ...ctx.nextTerritories[nextCapId],
+              isCapital: true,
+            });
+          }
         }
+
+        // Immediately clear any peace truce / NAP and open an active Rebellion Suppression War
+        // so both the player and AI Commander can retake the rebelled province without a truce block!
+        const rebWarPatch = ensureRebellionWarAndClearTruce({
+          sovereignNationId: ev.ownerId,
+          rebelNationId: ev.restoredOwnerId,
+          territoryName: ev.territoryName,
+          nations: ctx.nextNations,
+          relations: ctx.nextRelations,
+          wars: ctx.nextWars,
+          tick: nextTick,
+        });
+        ctx.nextRelations = rebWarPatch.relations;
+        ctx.nextWars = rebWarPatch.wars;
+
         ctx.appendNews(
           `İSYAN: ${ev.territoryName} Ayrıldı!`,
-          `Asimile edilmeyen ${ev.territoryName} eyaleti ayaklanarak ${restoredName} kontrolüne geçti!`,
+          `Asimile edilmeyen ${ev.territoryName} eyaleti ayaklanarak ${restoredName} kontrolüne geçti! Derhal bastırma harekâtı başlatıldı.`,
           'WAR'
         );
         if (
@@ -671,7 +727,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
           ev.restoredOwnerId === playerNationId
         ) {
           ctx.toasts.push(
-            `İSYAN! ${ev.territoryName} yüksek huzursuzluk nedeniyle ayaklandı ve ${restoredName} egemenliğine geçti!`
+            `İSYAN! ${ev.territoryName} ayaklanarak ${restoredName} eline geçti — ordularınız doğrudan geri alabilir!`
           );
         }
       }
@@ -693,13 +749,13 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
     loyaltyRes.rebellions.forEach((reb) => {
       const provList = reb.rebelTerritoryNames.join(', ');
       ctx.appendNews(
-        `🔥 PAŞA İSYANI: ${reb.lordName} Sancak Çekti!`,
+        `PAŞA İSYANI: ${reb.lordName} Sancak Çekti!`,
         `Sadakati tükenen ${reb.lordName}, elindeki tımarlarla (${provList}) ayaklanarak ${reb.joinedNationName} safına geçti!`,
         'WAR'
       );
       if (reb.nationId === playerNationId) {
         ctx.toasts.push(
-          `🔥 PAŞA İSYANI! ${reb.lordName} düşük sadakat yüzünden tımarlarıyla (${provList}) ayaklandı!`
+          `PAŞA İSYANI! ${reb.lordName} düşük sadakat yüzünden tımarlarıyla (${provList}) ayaklandı!`
         );
       }
     });
@@ -725,7 +781,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         : '';
       const weatherTag = attritionRes.worstPlayerWeatherLabel || seasonInfo.name;
       ctx.toasts.push(
-        `🌦️ ${weatherTag} Yıpranması: ${provLabel}-${attritionRes.playerTotalLoss.toLocaleString('tr-TR')} asker kaybı (İkmal hattını koruyun veya İkmal Deposu/Ambar kurun).`
+        `${weatherTag} Yıpranması: ${provLabel}-${attritionRes.playerTotalLoss.toLocaleString('tr-TR')} asker kaybı (İkmal hattını koruyun veya İkmal Deposu/Ambar kurun).`
       );
     }
 
@@ -753,13 +809,13 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         for (const coal of coalRes.formedCoalitions) {
           const membersStr = coal.memberNames.join(', ');
           ctx.appendNews(
-            `🛡️ Koalisyon Paktı: ${coal.hegemonName} Karşıtı İttifak`,
+            `Koalisyon Paktı: ${coal.hegemonName} Karşıtı İttifak`,
             `${membersStr} devletleri, ${coal.hegemonName} devletinin yüksek agresif genişlemesine karşı ortak savunma koalisyonu imzaladı!`,
             'COALITION'
           );
           if (coal.isAgainstPlayer) {
             ctx.toasts.push(
-              `⚠️ KOALİSYON PAKTI! Yüksek agresif genişlememiz nedeniyle ${membersStr} bize karşı ortak savunma koalisyonu kurdu!`
+              `KOALİSYON PAKTI! Yüksek agresif genişlememiz nedeniyle ${membersStr} bize karşı ortak savunma koalisyonu kurdu!`
             );
           }
         }
@@ -792,7 +848,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         !livingEnvoyOwners.has(envoy.targetNationId)
       ) {
         ctx.toasts.push(
-          `🕊️ Elçilik görevi sona erdi (${targetNat?.name || envoy.targetNationId} haritadan silindi).`
+          `Elçilik görevi sona erdi (${targetNat?.name || envoy.targetNationId} haritadan silindi).`
         );
         continue;
       }
@@ -801,7 +857,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         isAtWar(ctx.nextWars, playerNationId, envoy.targetNationId)
       ) {
         ctx.toasts.push(
-          `⚔️ ${targetNat.name} ile savaş çıktığı için ilişki geliştirme elçiliği geri çekildi.`
+          `${targetNat.name} ile savaş çıktığı için ilişki geliştirme elçiliği geri çekildi.`
         );
         continue;
       }
@@ -834,11 +890,11 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         const scoreTxt = nextScore > 0 ? `+${nextScore}` : `${nextScore}`;
         if (envoy.mission === 'IMPROVE') {
           ctx.toasts.push(
-            `🕊️ ${targetNat.name} ile ilişki geliştirme görevi tamamlandı (Güncel İlişki: ${scoreTxt}).`
+            `${targetNat.name} ile ilişki geliştirme görevi tamamlandı (Güncel İlişki: ${scoreTxt}).`
           );
         } else {
           ctx.toasts.push(
-            `⚡ ${targetNat.name} ile ilişkileri düşürme görevi tamamlandı (Güncel İlişki: ${scoreTxt}).`
+            `${targetNat.name} ile ilişkileri düşürme görevi tamamlandı (Güncel İlişki: ${scoreTxt}).`
           );
         }
         ctx.sounds.push('TREATY');
@@ -940,6 +996,15 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
           ctx.incomingDiplomaticOffer = aiRes.incomingOffer;
           ctx.clearIncomingOffer = false;
           ctx.sounds.push('TREATY');
+          if (
+            aiRes.incomingOffer.kind === 'CALL_TO_ARMS_OFFENSIVE' ||
+            aiRes.incomingOffer.kind === 'CALL_TO_ARMS_DEFENSIVE'
+          ) {
+            ctx.shouldPause = true;
+          }
+        }
+        if (aiRes.postPeaceAssimilationPrompt) {
+          ctx.postPeaceAssimilationPrompt = aiRes.postPeaceAssimilationPrompt;
         }
       }
     }
@@ -1038,7 +1103,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
       ctx.nextMovements = ctx.nextMovements.filter((m) => isAlive(m.ownerId));
       for (const cw of concludedWars) {
         ctx.appendNews(
-          `🏳️ Savaş Sona Erdi: ${cw.name}`,
+          `Savaş Sona Erdi: ${cw.name}`,
           `${cw.name}, taraflardan birinin tüm topraklarını kaybetmesiyle kesin olarak sonuçlandı.`,
           'PEACE'
         );

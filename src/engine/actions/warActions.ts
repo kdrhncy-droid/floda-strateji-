@@ -9,6 +9,7 @@ import {
 } from '../../types/game';
 import {
   getOrCreateRelation,
+  purgeEliminatedNationDiplomacy,
   relationKey,
 } from '../core/diplomacyHelpers';
 import { adjustAggressiveExpansionGain } from '../simulationEngine';
@@ -27,6 +28,7 @@ export function resolveTacticalBattleOutcomeDomain(params: {
   gameMode: GameModeId;
   nations: Record<string, Nation>;
   territories: Record<string, Territory>;
+  relations?: Record<string, DiplomaticRelation>;
   wars: ActiveWar[];
   newsEvents: WorldNewsEvent[];
 }): DomainActionPatch {
@@ -37,6 +39,7 @@ export function resolveTacticalBattleOutcomeDomain(params: {
     gameMode,
     nations,
     territories,
+    relations,
     wars,
     newsEvents,
   } = params;
@@ -135,7 +138,9 @@ export function resolveTacticalBattleOutcomeDomain(params: {
             : previousOwnerId;
         const isCoreForConqueror = cur.coreOwnerId === finalBattle.attackerNationId;
         const isRightfulOwner =
-          isCoreForConqueror || preOccOwnerId === finalBattle.attackerNationId;
+          isCoreForConqueror ||
+          preOccOwnerId === finalBattle.attackerNationId ||
+          cur.rebelledFromOwnerId === finalBattle.attackerNationId;
         nextTerrs[finalBattle.territoryId] = {
           ...cur,
           ownerId: finalBattle.attackerNationId,
@@ -147,11 +152,12 @@ export function resolveTacticalBattleOutcomeDomain(params: {
             airDrone: Math.round(outcome.attackerSurvivingTroops * 0.1),
           },
           unrest: isRightfulOwner ? Math.max(0, cur.unrest - 10) : Math.min(80, cur.unrest + 25),
-          assimilation: isCoreForConqueror ? 100 : isRightfulOwner ? Math.max(25, cur.assimilation ?? 50) : 25,
+          assimilation: isCoreForConqueror ? 100 : isRightfulOwner ? Math.max(30, cur.assimilation ?? 45) : 25,
           isAssimilating: false,
           isOccupied: !isRightfulOwner,
           occupiedById: isRightfulOwner ? undefined : finalBattle.attackerNationId,
           occupiedFromId: isRightfulOwner ? undefined : preOccOwnerId,
+          rebelledFromOwnerId: isRightfulOwner ? undefined : cur.rebelledFromOwnerId,
           castleWallHp: finalBattle.castleWallHp,
         };
       }
@@ -163,17 +169,29 @@ export function resolveTacticalBattleOutcomeDomain(params: {
       const prevDefNation = nextNations[previousOwnerId];
       if (prevDefNation) {
         if (remainingDefProvs.length === 0) {
-          const stillInActiveWar = wars.some(
+          const matchingWars = wars.filter(
             (w) =>
               (w.attackers.includes(finalBattle.attackerNationId) &&
                 w.defenders.includes(previousOwnerId)) ||
               (w.defenders.includes(finalBattle.attackerNationId) &&
                 w.attackers.includes(previousOwnerId))
           );
-          if (!stillInActiveWar) {
+          const hasOccupiedHomelandLeft = Object.values(nextTerrs).some(
+            (t) =>
+              t &&
+              t.isOccupied &&
+              (t.occupiedFromId ?? t.coreOwnerId) === previousOwnerId
+          );
+          const onlyRebellionWars =
+            matchingWars.length > 0 &&
+            matchingWars.every((w) => Boolean(w.isRebellionWar)) &&
+            !hasOccupiedHomelandLeft;
+
+          if (matchingWars.length === 0 || onlyRebellionWars) {
             nextNations[previousOwnerId] = {
               ...prevDefNation,
               isEliminated: true,
+              vassalOf: null,
             };
           }
         } else if (prevDefNation.capitalTerritoryId === finalBattle.territoryId) {
@@ -311,28 +329,52 @@ export function resolveTacticalBattleOutcomeDomain(params: {
       newsEvents,
       tick,
       gameMode,
-      `🏆 ${finalBattle.territoryName} Muharebesi Zaferi`,
+      `${finalBattle.territoryName} Muharebesi Zaferi`,
       `${winnerNation?.name} orduları ${finalBattle.territoryName} mevkiinde zafer kazandı (+${outcome.earnedResearch} 🔬, +${outcome.earnedInfluence} ⚜).`,
       'WAR'
     );
-    toast = `🏆 ${finalBattle.territoryName} muharebesi kazanıldı (+${outcome.earnedResearch} 🔬)`;
+    toast = `${finalBattle.territoryName} muharebesi kazanıldı (+${outcome.earnedResearch} 🔬)`;
   } else {
     sound.playDefeat();
     nextNews = prependNews(
       newsEvents,
       tick,
       gameMode,
-      `🛑 ${finalBattle.territoryName} Cephesinde Ricat`,
+      `${finalBattle.territoryName} Cephesinde Ricat`,
       `${finalBattle.territoryName} muharebesi kaybedildi, birlikler sınır hattına çekildi.`,
       'WAR'
     );
-    toast = `🛑 ${finalBattle.territoryName} muharebesi kaybedildi`;
+    toast = `${finalBattle.territoryName} muharebesi kaybedildi`;
+  }
+
+  let cleanedWars = nextWars.filter((w) => {
+    if (!w.isRebellionWar) return true;
+    const defElim = Boolean(nextNations[w.defenderId]?.isEliminated);
+    const attElim = Boolean(nextNations[w.attackerId]?.isEliminated);
+    return !defElim && !attElim;
+  });
+  let nextRelations = relations;
+  if (
+    relations &&
+    nextNations[finalBattle.defenderNationId]?.isEliminated &&
+    !nations[finalBattle.defenderNationId]?.isEliminated
+  ) {
+    const purged = purgeEliminatedNationDiplomacy({
+      eliminatedNationId: finalBattle.defenderNationId,
+      nations: nextNations,
+      relations,
+      wars: cleanedWars,
+    });
+    Object.assign(nextNations, purged.nations);
+    nextRelations = purged.relations;
+    if (purged.wars) cleanedWars = purged.wars;
   }
 
   return {
     territories: nextTerrs,
-    wars: nextWars,
+    wars: cleanedWars,
     nations: nextNations,
+    ...(nextRelations ? { relations: nextRelations } : {}),
     newsEvents: nextNews,
     toast,
   };
@@ -384,7 +426,7 @@ export function callAllyToWarDomain(params: {
     ally.vassalOf === playerNationId;
   if (!isAlliedOrVassal) {
     return {
-      toast: `🛑 ${ally.name} ile aktif bir ittifak veya paktınız bulunmuyor.`,
+      toast: `${ally.name} ile aktif bir ittifak veya paktınız bulunmuyor.`,
     };
   }
 
@@ -417,7 +459,7 @@ export function callAllyToWarDomain(params: {
     newsEvents,
     tick,
     gameMode,
-    `📣 ${ally.name} Savaşa Katıldı`,
+    `${ally.name} Savaşa Katıldı`,
     `${ally.name}, müttefiki ${playerNation.name} çağrısına uyarak ${enemyLead?.name || 'karşı koalisyon'} cephesine karşı savaşa girdi.`,
     'WAR'
   );
@@ -426,6 +468,6 @@ export function callAllyToWarDomain(params: {
     wars: nextWars,
     relations: nextRelations,
     newsEvents: nextNews,
-    toast: `📣 Müttefikimiz ${ally.name} savaşa katıldı!`,
+    toast: `Müttefikimiz ${ally.name} savaşa katıldı!`,
   };
 }

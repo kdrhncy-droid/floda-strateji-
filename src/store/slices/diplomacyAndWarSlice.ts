@@ -18,9 +18,14 @@ import {
 
 type DiplomacyAndWarSliceKeys =
   | 'incomingDiplomaticOffer'
+  | 'postPeaceAssimilationPrompt'
+  | 'showAssimilationModal'
   | 'pendingWarDeclarationTargetId'
   | 'diplomaticEnvoys'
   | 'activeWarAnnouncement'
+  | 'setShowAssimilationModal'
+  | 'dismissPostPeaceAssimilationPrompt'
+  | 'openPostPeaceAssimilationScreen'
   | 'openWarDeclarationModal'
   | 'dismissWarAnnouncement'
   | 'cancelDiplomaticEnvoy'
@@ -37,9 +42,27 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
   Pick<GameStoreState, DiplomacyAndWarSliceKeys>
 > = (set, get) => ({
   incomingDiplomaticOffer: null,
+  postPeaceAssimilationPrompt: null,
+  showAssimilationModal: false,
   pendingWarDeclarationTargetId: null,
   diplomaticEnvoys: [],
   activeWarAnnouncement: null,
+
+  setShowAssimilationModal: (open) => set({ showAssimilationModal: open }),
+
+  dismissPostPeaceAssimilationPrompt: () =>
+    set({ postPeaceAssimilationPrompt: null }),
+
+  openPostPeaceAssimilationScreen: () =>
+    set((s) => {
+      const firstId = s.postPeaceAssimilationPrompt?.territoryIds?.[0] || null;
+      sound.playClick();
+      return {
+        postPeaceAssimilationPrompt: null,
+        showAssimilationModal: true,
+        ...(firstId ? { selectedTerritoryId: firstId } : {}),
+      };
+    }),
 
   openWarDeclarationModal: (targetNationId) =>
     set({ pendingWarDeclarationTargetId: targetNationId }),
@@ -150,6 +173,11 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       ];
     }
 
+    const finalNationsForEnvoy = patch.nations || s.nations;
+    const cleanedEnvoys = nextEnvoys.filter(
+      (e) => !finalNationsForEnvoy[e.targetNationId]?.isEliminated
+    );
+
     set({
       ...(patch.nations ? { nations: patch.nations } : {}),
       ...(patch.territories ? { territories: patch.territories } : {}),
@@ -157,7 +185,9 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       ...(patch.wars ? { wars: patch.wars } : {}),
       ...(patch.movements ? { movements: patch.movements } : {}),
       ...(patch.newsEvents ? { newsEvents: patch.newsEvents } : {}),
-      ...(patch.startEnvoy ? { diplomaticEnvoys: nextEnvoys } : {}),
+      ...(patch.startEnvoy || cleanedEnvoys.length !== s.diplomaticEnvoys.length
+        ? { diplomaticEnvoys: cleanedEnvoys }
+        : {}),
       ...(patch.warAnnouncement
         ? { activeWarAnnouncement: patch.warAnnouncement }
         : {}),
@@ -183,6 +213,7 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       incomingDiplomaticOffer: null,
       ...(patch.nations ? { nations: patch.nations } : {}),
       ...(patch.relations ? { relations: patch.relations } : {}),
+      ...(patch.wars ? { wars: patch.wars } : {}),
       ...(patch.newsEvents ? { newsEvents: patch.newsEvents } : {}),
       ...(patch.toast ? { toastMessage: patch.toast } : {}),
     });
@@ -282,6 +313,11 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       s.dismissedVictoryBanner
     );
 
+    const finalNations = patch.nations || s.nations;
+    const filteredEnvoys = s.diplomaticEnvoys.filter(
+      (e) => !finalNations[e.targetNationId]?.isEliminated
+    );
+
     set({
       ...(patch.nations ? { nations: patch.nations } : {}),
       ...(patch.territories ? { territories: patch.territories } : {}),
@@ -290,8 +326,14 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       ...(patch.movements ? { movements: patch.movements } : {}),
       ...(patch.battles ? { battles: patch.battles } : {}),
       ...(patch.newsEvents ? { newsEvents: patch.newsEvents } : {}),
+      ...(filteredEnvoys.length !== s.diplomaticEnvoys.length
+        ? { diplomaticEnvoys: filteredEnvoys }
+        : {}),
       ...(patch.warAnnouncement
         ? { activeWarAnnouncement: patch.warAnnouncement }
+        : {}),
+      ...(patch.postPeaceAssimilationPrompt
+        ? { postPeaceAssimilationPrompt: patch.postPeaceAssimilationPrompt }
         : {}),
       ...(patch.toast ? { toastMessage: patch.toast } : {}),
       ...(patch.wars ? { activeWarModalId: null } : {}),
@@ -357,6 +399,11 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       s.dismissedVictoryBanner
     );
 
+    const finalNations = patch.nations || s.nations;
+    const filteredEnvoys = s.diplomaticEnvoys.filter(
+      (e) => !finalNations[e.targetNationId]?.isEliminated
+    );
+
     set({
       ...(patch.nations ? { nations: patch.nations } : {}),
       ...(patch.territories ? { territories: patch.territories } : {}),
@@ -365,8 +412,14 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       ...(patch.movements ? { movements: patch.movements } : {}),
       ...(patch.battles ? { battles: patch.battles } : {}),
       ...(patch.newsEvents ? { newsEvents: patch.newsEvents } : {}),
+      ...(filteredEnvoys.length !== s.diplomaticEnvoys.length
+        ? { diplomaticEnvoys: filteredEnvoys }
+        : {}),
       ...(patch.warAnnouncement
         ? { activeWarAnnouncement: patch.warAnnouncement }
+        : {}),
+      ...(patch.postPeaceAssimilationPrompt
+        ? { postPeaceAssimilationPrompt: patch.postPeaceAssimilationPrompt }
         : {}),
       ...(patch.toast ? { toastMessage: patch.toast } : {}),
       timelapse: recordTimelapseProgress(s.timelapse, {

@@ -117,6 +117,11 @@ export function recruitUnitDomain(params: {
   const t = territories[territoryId];
   const p = nations[playerNationId];
   if (!t || !p || t.ownerId !== playerNationId) return {};
+  if (t.isOccupied) {
+    return {
+      toastMessage: `${t.name} geçici savaş işgalinde! Barış antlaşması imzalanmadan bu şehirde asker basılamaz.`,
+    };
+  }
 
   const goldCost = calculateRecruitGoldCost(unitType, amount, p, baseGoldCost);
 
@@ -174,7 +179,7 @@ export function recruitUnitDomain(params: {
       label: `${t.name}: +${amount.toLocaleString('tr-TR')} (${totalDays}g eğitim)`,
       timestamp: Date.now(),
     },
-    toastMessage: `🪖 ${t.name}: +${amount.toLocaleString('tr-TR')} ${unitNames[unitType]} eğitime alındı (${totalDays} gün, -${goldCost.toLocaleString('tr-TR')} Altın).`,
+    toastMessage: `${t.name}: +${amount.toLocaleString('tr-TR')} ${unitNames[unitType]} eğitime alındı (${totalDays} gün, -${goldCost.toLocaleString('tr-TR')} Altın).`,
   };
 }
 
@@ -234,9 +239,24 @@ export const MERCENARY_COMPANIES: ReadonlyArray<MercenaryCompanyDef> = [
   },
 ];
 
+export function calculateMercenaryGoldCostForTroops(
+  company: { troops: number; costGold: number },
+  requestedTroops: number,
+  warExhaustion: number = 0
+): number {
+  const safeTroops = Math.max(500, Math.round(requestedTroops));
+  const unitRatio = safeTroops / Math.max(1, company.troops);
+  const warEx = Math.max(0, Math.min(100, warExhaustion));
+  return Math.max(
+    80,
+    Math.round(company.costGold * unitRatio * (1 + warEx * 0.008))
+  );
+}
+
 export function hireMercenaryDomain(params: {
   territoryId: string;
   companyId: string;
+  customTroops?: number;
   territories: Record<string, Territory>;
   nations: Record<string, Nation>;
   playerNationId: string;
@@ -246,6 +266,7 @@ export function hireMercenaryDomain(params: {
   const {
     territoryId,
     companyId,
+    customTroops,
     territories,
     nations,
     playerNationId,
@@ -256,9 +277,22 @@ export function hireMercenaryDomain(params: {
   const p = nations[playerNationId];
   const company = MERCENARY_COMPANIES.find((c) => c.id === companyId);
   if (!t || !p || !company || t.ownerId !== playerNationId) return {};
+  if (t.isOccupied) {
+    return {
+      toastMessage: `${t.name} geçici savaş işgalinde! Barış antlaşması imzalanmadan bu şehirde paralı asker toplanamaz.`,
+    };
+  }
 
-  const warEx = Math.max(0, Math.min(100, p.warExhaustion || 0));
-  const finalCost = Math.round(company.costGold * (1 + warEx * 0.008));
+  const desiredTroops =
+    typeof customTroops === 'number' && Number.isFinite(customTroops) && customTroops > 0
+      ? Math.max(500, Math.min(100_000, Math.round(customTroops / 100) * 100))
+      : company.troops;
+  const scaleRatio = desiredTroops / Math.max(1, company.troops);
+  const finalCost = calculateMercenaryGoldCostForTroops(
+    company,
+    desiredTroops,
+    p.warExhaustion || 0
+  );
 
   if (p.treasury < finalCost) {
     return {
@@ -270,16 +304,25 @@ export function hireMercenaryDomain(params: {
   const displayName =
     gameMode === 'EMPIRES_1440' ? company.historicalName : company.modernName;
   const hearthLvl = t.buildings?.armyHearth || 0;
+  const scaledMusterBase = Math.max(2, Math.round(company.musterDays * Math.pow(scaleRatio, 0.55)));
   const totalDays = Math.max(
     1,
-    Math.round(company.musterDays * (1 - Math.min(0.5, hearthLvl * 0.12)))
+    Math.round(scaledMusterBase * (1 - Math.min(0.5, hearthLvl * 0.12)))
   );
+
+  const rawInf = Math.round(company.composition.infantry * scaleRatio);
+  const rawArm = Math.round(company.composition.armor * scaleRatio);
+  const rawAir = Math.max(0, desiredTroops - rawInf - rawArm);
 
   const queuedItem: QueuedArmyRecruitment = {
     id: `mercq_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     unitMode: 'MIXED',
-    troops: company.troops,
-    units: { ...company.composition },
+    troops: desiredTroops,
+    units: {
+      infantry: rawInf,
+      armor: rawArm,
+      airDrone: rawAir,
+    },
     label: displayName,
     startedTick: tick,
     progressDays: 0,
@@ -303,12 +346,12 @@ export function hireMercenaryDomain(params: {
     },
     recruitFeedback: {
       id: `rec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      troopsAdded: company.troops,
+      troopsAdded: desiredTroops,
       goldSpent: finalCost,
-      label: `${t.name}: +${company.troops.toLocaleString('tr-TR')} (${totalDays}g)`,
+      label: `${t.name}: +${desiredTroops.toLocaleString('tr-TR')} (${totalDays}g)`,
       timestamp: Date.now(),
     },
-    toastMessage: `🪙 ${t.name}: ${displayName} (+${company.troops.toLocaleString('tr-TR')}) kiralandı — ${totalDays} günde toplanacak (-${finalCost.toLocaleString('tr-TR')} Altın).`,
+    toastMessage: `${t.name}: +${desiredTroops.toLocaleString('tr-TR')} ${displayName} kiralandı — ${totalDays} günde toplanacak (-${finalCost.toLocaleString('tr-TR')} Altın, 0 İG).`,
   };
 }
 
@@ -443,13 +486,13 @@ export function modernizeNationalArmyDomain(params: {
         id: `news_${Date.now()}_mod`,
         tick,
         dateStr: formatGameDate(tick, gameMode),
-        title: `⚡ ${playerNation.name} Orduları ${nextGen.generationLabel} Seviyesine Modernize Edildi`,
+        title: `${playerNation.name} Orduları ${nextGen.generationLabel} Seviyesine Modernize Edildi`,
         description: `Tüm tümen ve garnizonlar ${nextGen.eraTitle} teçhizatına (${nextGen.infantryShort}, ${nextGen.armorShort}, ${nextGen.airArtilleryShort}) yükseltildi (+%${nextGen.combatBonusPct} Harp Gücü).`,
         type: 'REFORM',
       },
       ...newsEvents.slice(0, 39),
     ],
-    toastMessage: `⚡ Tüm ordular ${nextGen.generationLabel} (${nextGen.eraTitle}) seviyesine güncellendi! (+%${nextGen.combatBonusPct} Güç)`,
+    toastMessage: `Tüm ordular ${nextGen.generationLabel} (${nextGen.eraTitle}) seviyesine güncellendi! (+%${nextGen.combatBonusPct} Güç)`,
   };
 }
 
@@ -516,12 +559,12 @@ export function batchRecruitUnitsDomain(params: {
 
   if (p.treasury < goldCostPerStep) {
     return {
-      toastMessage: `🛡️ Toplu ${pkg.label} basımı için en az ${goldCostPerStep.toLocaleString('tr-TR')} Altın gerekli.`,
+      toastMessage: `Toplu ${pkg.label} basımı için en az ${goldCostPerStep.toLocaleString('tr-TR')} Altın gerekli.`,
     };
   }
   if (p.manpower < troopStep) {
     return {
-      toastMessage: `🛡️ Toplu ${pkg.label} basımı için en az ${troopStep.toLocaleString('tr-TR')} İnsan Gücü gerekli.`,
+      toastMessage: `Toplu ${pkg.label} basımı için en az ${troopStep.toLocaleString('tr-TR')} İnsan Gücü gerekli.`,
     };
   }
 
@@ -531,6 +574,11 @@ export function batchRecruitUnitsDomain(params: {
     const t = territories[targetId];
     if (!t || t.ownerId !== playerNationId) {
       return { toastMessage: 'Toplu asker basımı için kendi eyaletinizi seçin.' };
+    }
+    if (t.isOccupied) {
+      return {
+        toastMessage: `${t.name} geçici savaş işgalinde! Barış imzalanmadan bu şehirde asker basılamaz.`,
+      };
     }
     const maxByGold = Math.floor(p.treasury / goldCostPerStep);
     const maxByManpower = Math.floor(p.manpower / troopStep);
@@ -583,12 +631,12 @@ export function batchRecruitUnitsDomain(params: {
         label: `${t.name}: +${totalTroops.toLocaleString('tr-TR')} (${totalDays}g)`,
         timestamp: Date.now(),
       },
-      toastMessage: `⚔️ ${t.name}: +${totalTroops.toLocaleString('tr-TR')} ${pkg.label} eğitime alındı (${totalDays} gün, -${totalGold.toLocaleString('tr-TR')} Altın).`,
+      toastMessage: `${t.name}: +${totalTroops.toLocaleString('tr-TR')} ${pkg.label} eğitime alındı (${totalDays} gün, -${totalGold.toLocaleString('tr-TR')} Altın).`,
     };
   }
 
   const ownedCities = Object.values(territories).filter(
-    (t) => t && t.ownerId === playerNationId
+    (t) => t && t.ownerId === playerNationId && !t.isOccupied
   );
   let targetCities: Territory[] = [];
 
@@ -634,7 +682,7 @@ export function batchRecruitUnitsDomain(params: {
   }
 
   if (targetCities.length === 0) {
-    return { toastMessage: '🛡️ Asker toplanacak uygun şehir bulunamadı.' };
+    return { toastMessage: 'Asker toplanacak uygun şehir bulunamadı.' };
   }
 
   let remainingGold = p.treasury;
@@ -717,7 +765,7 @@ export function batchRecruitUnitsDomain(params: {
           },
         }
       : {}),
-    toastMessage: `🛡️ ${scopeLabel}: ${stepsPerCity.size} şehirde +${totalTroops.toLocaleString('tr-TR')} ${pkg.label} eğitime alındı (en fazla ${maxDays} gün, -${totalGold.toLocaleString('tr-TR')} Altın).`,
+    toastMessage: `${scopeLabel}: ${stepsPerCity.size} şehirde +${totalTroops.toLocaleString('tr-TR')} ${pkg.label} eğitime alındı (en fazla ${maxDays} gün, -${totalGold.toLocaleString('tr-TR')} Altın).`,
   };
 }
 
@@ -772,7 +820,7 @@ export function launchNuclearStrikeDomain(params: {
   if (!player.unlockedTechs?.includes('mil_10')) {
     return {
       toastMessage:
-        '☢️ Nükleer Füze fırlatmak için Çağ X "2026 Nükleer Füze Doktrini" teknolojisini açmalısınız!',
+        'Nükleer Füze fırlatmak için Çağ X "2026 Nükleer Füze Doktrini" teknolojisini açmalısınız!',
     };
   }
   if (target.ownerId === playerNationId) {
@@ -780,7 +828,7 @@ export function launchNuclearStrikeDomain(params: {
   }
   if (!isAtWar(wars, playerNationId, target.ownerId)) {
     return {
-      toastMessage: '☢️ Nükleer füze yalnızca aktif savaş halindeki düşman şehirlerine fırlatılabilir.',
+      toastMessage: 'Nükleer füze yalnızca aktif savaş halindeki düşman şehirlerine fırlatılabilir.',
     };
   }
 
@@ -791,13 +839,13 @@ export function launchNuclearStrikeDomain(params: {
   ) {
     const rem = Math.max(1, NUCLEAR_STRIKE_COOLDOWN_DAYS - (tick - lastStrike));
     return {
-      toastMessage: `☢️ Stratejik füze siloları yeniden yükleniyor (${rem} gün kaldı).`,
+      toastMessage: `Stratejik füze siloları yeniden yükleniyor (${rem} gün kaldı).`,
     };
   }
 
   if (player.treasury < NUCLEAR_STRIKE_GOLD_COST) {
     return {
-      toastMessage: `☢️ Nükleer füze ateşlemek için ${NUCLEAR_STRIKE_GOLD_COST.toLocaleString('tr-TR')} Altın gerekli.`,
+      toastMessage: `Nükleer füze ateşlemek için ${NUCLEAR_STRIKE_GOLD_COST.toLocaleString('tr-TR')} Altın gerekli.`,
     };
   }
 
@@ -855,7 +903,7 @@ export function launchNuclearStrikeDomain(params: {
       id: `news_nuke_${Date.now()}`,
       tick,
       dateStr: formatGameDate(tick, gameMode),
-      title: `☢️ NÜKLEER FÜZE SALDIRISI: ${target.name} Vuruldu!`,
+      title: `NÜKLEER FÜZE SALDIRISI: ${target.name} Vuruldu!`,
       description: `${player.name}, ${enemy?.name || 'düşman'} şehri ${target.name} üzerine stratejik nükleer füze fırlattı! ${casualties.toLocaleString('tr-TR')} asker yok edildi, surlar çöktü (+${aeGain} Agresiflik).`,
       type: 'WAR',
     },
@@ -884,7 +932,7 @@ export function launchNuclearStrikeDomain(params: {
       ? { warAnnouncement: coalitionRes.warAnnouncement }
       : {}),
     toastMessage: coalitionRes.triggered
-      ? `☢️ ${target.name} nükleer füzeyle vuruldu (-${casualties.toLocaleString('tr-TR')} düşman)! ${coalitionRes.toast}`
-      : `☢️ ${target.name} stratejik nükleer füzeyle vuruldu! -${casualties.toLocaleString('tr-TR')} düşman askeri, surlar sıfırlandı (+${aeGain} Agresiflik).`,
+      ? `${target.name} nükleer füzeyle vuruldu (-${casualties.toLocaleString('tr-TR')} düşman)! ${coalitionRes.toast}`
+      : `${target.name} stratejik nükleer füzeyle vuruldu! -${casualties.toLocaleString('tr-TR')} düşman askeri, surlar sıfırlandı (+${aeGain} Agresiflik).`,
   };
 }

@@ -23,6 +23,8 @@ const OFFER_KIND_LABEL: Record<IncomingDiplomaticOffer['kind'], string> = {
   DEFENSIVE_PACT: 'Savunma Paktı Teklifi',
   MILITARY_ACCESS: 'Askerî Geçiş Talebi',
   TRIBUTE_GIFT: 'Diplomatik İyi Niyet Hediyesi',
+  CALL_TO_ARMS_DEFENSIVE: 'Müttefik Savunma Savaşı Çağrısı',
+  CALL_TO_ARMS_OFFENSIVE: 'Müttefik Taarruz Savaşı Daveti',
 };
 
 export const DiplomaticOfferBanner: React.FC<DiplomaticOfferBannerProps> = ({

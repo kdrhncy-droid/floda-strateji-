@@ -247,7 +247,7 @@ test('formEmpireDomain prevents instant day-1 Turan formation until province, te
     gameMode: 'EMPIRES_1440',
   });
   assert.equal(earlyAttempt.nations, undefined);
-  assert.ok(earlyAttempt.toastMessage?.includes('25 eyalet gerekli'));
+  assert.ok(earlyAttempt.toastMessage?.includes('55 kalıcı eyalet gerekli'));
 });
 
 test('military access grants the displayed relationship bonus once and cancellation is free', () => {
@@ -4566,3 +4566,217 @@ test('War balance percentage (`warBalanceScore`) starts at 0%, scales proportion
   );
   assert.equal(fullOccInfo.warBalanceScore, 100);
 });
+
+test('rebellion war clears truce & auto-closes on rebel elimination, elimination purges diplomacy, and SEPARATE_PEACE + postPeaceAssimilationPrompt work cleanly', async () => {
+  const { ensureRebellionWarAndClearTruce, purgeEliminatedNationDiplomacy } = await import('./core/diplomacyHelpers');
+  const { resolvePeaceDealDomain } = await import('./actions/peaceActions');
+  const { respondToDiplomaticOfferDomain } = await import('./diplomacyAndWarActions');
+  const { evaluatePlayerAiCommander } = await import('./playerAiCommander');
+
+  // 1. Rebellion outbreak clears any existing truce and opens an active isRebellionWar so counter-attack is never blocked
+  const plr = mkFaz3Nation('PLR', { name: 'Osmanlı', capitalTerritoryId: 'P1' });
+  const reb = mkFaz3Nation('REB', { name: 'Mora Asi Beyliği', capitalTerritoryId: 'R1', isEliminated: false });
+  const initialRels: Record<string, DiplomaticRelation> = {
+    PLR_REB: {
+      nationA: 'PLR',
+      nationB: 'REB',
+      score: -20,
+      isAllied: false,
+      hasNonAggression: true,
+      hasTradeAgreement: true,
+      hasEmbargo: false,
+      hasMilitaryAccess: true,
+      truceUntilTick: 250,
+    },
+  };
+  const rebWarRes = ensureRebellionWarAndClearTruce({
+    sovereignNationId: 'PLR',
+    rebelNationId: 'REB',
+    territoryName: 'Mora',
+    tick: 40,
+    nations: { PLR: plr, REB: reb },
+    relations: initialRels,
+    wars: [],
+  });
+  assert.equal(rebWarRes.relations.PLR_REB.truceUntilTick, 0, 'Rebellion must clear active truce');
+  assert.equal(rebWarRes.wars.length, 1);
+  assert.equal(rebWarRes.wars[0].isRebellionWar, true);
+
+  // Player AI Commander immediately targets rebelledFromOwnerId province
+  const p1 = mkFaz3Territory('P1', {
+    ownerId: 'PLR',
+    garrison: 18000,
+    units: { infantry: 15000, armor: 3000, airDrone: 0 },
+    neighbors: ['R1'],
+  });
+  const r1 = mkFaz3Territory('R1', {
+    ownerId: 'REB',
+    coreOwnerId: 'REB',
+    rebelledFromOwnerId: 'PLR',
+    garrison: 5000,
+    units: { infantry: 4000, armor: 1000, airDrone: 0 },
+    neighbors: ['P1'],
+  });
+  const cmdOut = evaluatePlayerAiCommander({
+    playerNationId: 'PLR',
+    nations: { PLR: plr, REB: reb },
+    territories: { P1: p1, R1: r1 },
+    relations: rebWarRes.relations,
+    wars: rebWarRes.wars,
+    movements: [],
+    battles: [],
+    stance: 'BALANCED',
+    tick: 41,
+  });
+  assert.ok(
+    cmdOut && cmdOut.newMovements.some((m) => m.toTerritoryId === 'R1'),
+    'AI Commander must immediately prioritize crushing rebellion province R1'
+  );
+
+  // 2. Eliminating a state purges 100% of its treaties, truces, vassal links, and secondary war entries
+  const ally = mkFaz3Nation('ALLY', { name: 'Müttefik', vassalOf: 'REB' });
+  const purged = purgeEliminatedNationDiplomacy({
+    eliminatedNationId: 'REB',
+    nations: { PLR: plr, REB: { ...reb, isEliminated: true }, ALLY: ally },
+    relations: {
+      PLR_REB: {
+        nationA: 'PLR',
+        nationB: 'REB',
+        score: 50,
+        isAllied: true,
+        hasNonAggression: true,
+        hasTradeAgreement: true,
+        hasEmbargo: true,
+        hasMilitaryAccess: true,
+        truceUntilTick: 300,
+      },
+    },
+    wars: [
+      {
+        id: 'w_other',
+        name: 'Savaş',
+        attackerId: 'PLR',
+        defenderId: 'ALLY',
+        attackers: ['PLR'],
+        defenders: ['ALLY', 'REB'],
+        startedTick: 10,
+        casualtiesAttacker: 0,
+        casualtiesDefender: 0,
+        attackerWarScore: 0,
+      },
+    ],
+  });
+  assert.equal(purged.relations.PLR_REB.isAllied, false);
+  assert.equal(purged.relations.PLR_REB.truceUntilTick, 0);
+  assert.equal(purged.relations.PLR_REB.hasTradeAgreement, false);
+  assert.equal(purged.nations.ALLY.vassalOf, null);
+  assert.ok(!purged.wars![0].defenders.includes('REB'));
+
+  // 3. Call-to-Arms offer joins player into ally's war, and SEPARATE_PEACE lets secondary player exit cleanly
+  const warAlly = mkFaz3Nation('WAL', { name: 'Kırım' });
+  const enemy = mkFaz3Nation('ENM', { name: 'Altın Orda' });
+  const activeAllyWar = {
+    id: 'war_ally_lead',
+    name: 'Kırım Seferi',
+    attackerId: 'WAL',
+    defenderId: 'ENM',
+    attackers: ['WAL'],
+    defenders: ['ENM'],
+    startedTick: 12,
+    casualtiesAttacker: 0,
+    casualtiesDefender: 0,
+    attackerWarScore: 15,
+  };
+  const ctaRes = respondToDiplomaticOfferDomain({
+    offer: {
+      id: 'cta_1',
+      fromNationId: 'WAL',
+      kind: 'CALL_TO_ARMS_OFFENSIVE',
+      warId: 'war_ally_lead',
+      targetNationId: 'ENM',
+      createdTick: 14,
+      expiresTick: 28,
+      message: 'Savaşa katılın!',
+    },
+    accept: true,
+    playerNationId: 'PLR',
+    tick: 15,
+    gameMode: 'EMPIRES_1440',
+    nations: { PLR: plr, WAL: warAlly, ENM: enemy },
+    relations: {},
+    wars: [activeAllyWar],
+    newsEvents: [],
+  });
+  assert.ok(ctaRes.wars?.[0]?.attackers.includes('PLR'), 'Accepting Call-to-Arms must join player into war');
+
+  const sepPeace = resolvePeaceDealDomain({
+    warId: 'war_ally_lead',
+    dealType: 'SEPARATE_PEACE',
+    playerNationId: 'PLR',
+    tick: 30,
+    gameMode: 'EMPIRES_1440',
+    nations: { PLR: plr, WAL: warAlly, ENM: enemy },
+    territories: {
+      P1: p1,
+      W1: mkFaz3Territory('W1', { ownerId: 'WAL' }),
+      E1: mkFaz3Territory('E1', {
+        ownerId: 'PLR',
+        coreOwnerId: 'ENM',
+        occupiedById: 'PLR',
+        occupiedFromId: 'ENM',
+        isOccupied: true,
+      }),
+    },
+    relations: {},
+    wars: ctaRes.wars!,
+    battles: [],
+    movements: [],
+    newsEvents: [],
+  });
+  assert.equal(sepPeace.wars?.length, 1, 'War between primary leaders continues after player SEPARATE_PEACE');
+  assert.ok(!sepPeace.wars?.[0]?.attackers.includes('PLR'), 'Player must be removed from ally war');
+  assert.equal(sepPeace.territories?.E1?.ownerId, 'ENM', 'Occupied enemy province returns to enemy on separate peace');
+
+  // 4. Annexing non-core provinces in a player-led peace treaty emits postPeaceAssimilationPrompt and purges eliminated nation
+  const playerLedPeace = resolvePeaceDealDomain({
+    warId: 'war_plr_lead',
+    dealType: 'ANNEX_OCCUPIED',
+    playerNationId: 'PLR',
+    tick: 50,
+    gameMode: 'EMPIRES_1440',
+    nations: { PLR: plr, ENM: enemy },
+    territories: {
+      P1: p1,
+      E1: mkFaz3Territory('E1', {
+        ownerId: 'PLR',
+        coreOwnerId: 'ENM',
+        assimilation: 20,
+        occupiedById: 'PLR',
+        occupiedFromId: 'ENM',
+        isOccupied: true,
+      }),
+    },
+    relations: {},
+    wars: [
+      {
+        id: 'war_plr_lead',
+        name: 'Fetih Harbi',
+        attackerId: 'PLR',
+        defenderId: 'ENM',
+        attackers: ['PLR'],
+        defenders: ['ENM'],
+        startedTick: 20,
+        casualtiesAttacker: 0,
+        casualtiesDefender: 0,
+        attackerWarScore: 100,
+      },
+    ],
+    battles: [],
+    movements: [],
+    newsEvents: [],
+  });
+  assert.ok(playerLedPeace.postPeaceAssimilationPrompt, 'Peace annexation must trigger postPeaceAssimilationPrompt');
+  assert.deepEqual(playerLedPeace.postPeaceAssimilationPrompt?.territoryIds, ['E1']);
+  assert.equal(playerLedPeace.nations?.ENM?.isEliminated, true);
+});
+

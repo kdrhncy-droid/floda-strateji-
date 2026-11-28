@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "test": "node scripts/run-tests.mjs",
+    "test:e2e": "playwright test",
     "lint": "tsc --noEmit && node scripts/check-circular-deps.mjs",
     "check:arch": "node scripts/check-circular-deps.mjs",
     "smoke:ui": "node scripts/smoke-ui.mjs"
@@ -32,10 +33,12 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "esbuild": "^0.25.0",
+    "happy-dom": "^21.0.4",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2"

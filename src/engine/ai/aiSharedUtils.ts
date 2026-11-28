@@ -4,6 +4,7 @@ import {
   DiplomaticRelation,
   IncomingDiplomaticOffer,
   Nation,
+  PostPeaceAssimilationPrompt,
   Territory,
   UnitComposition,
   WorldNewsEvent,
@@ -98,6 +99,7 @@ export interface AiTurnResult {
   newMovement?: ArmyMovement;
   newWar?: ActiveWar;
   incomingOffer?: IncomingDiplomaticOffer;
+  postPeaceAssimilationPrompt?: PostPeaceAssimilationPrompt;
   newsItem?: {
     title: string;
     description: string;
@@ -121,6 +123,7 @@ export interface WartimeAiBatchResult {
 export interface RebellionCheckResult {
   updatedTerritories: Record<string, Territory>;
   rebellionEvents: {
+    territoryId?: string;
     territoryName: string;
     ownerId: string;
     restoredOwnerId: string;

@@ -1,0 +1,210 @@
+import { RESOURCE_INFO } from "../../data/world2026Data";
+import { Nation, Territory } from "../../types/game";
+
+export interface ProvinceDevelopmentBreakdown {
+  developmentScore: number;
+  tierLabel:
+    | 'İmparatorluk Metropolü'
+    | 'Kalkınmış Sanayi Şehri'
+    | 'Gelişen Ticaret Sancağı'
+    | 'Orta Ölçekli Eyalet'
+    | 'Kırsal Bölge';
+  baseResourceValue: number;
+  buildingInvestmentMult: number;
+  techInvestmentMult: number;
+  totalInvestmentMult: number;
+  effectiveResourceValue: number;
+  effectiveDailyGdp: number;
+  totalBuildingLevels: number;
+}
+
+/**
+ * Calculates a province's Development Score (Gelişim Puanı) and Investment-Driven Resource Output.
+ * Crucially, where a player invests (buildings + Economy/Science technologies) scales local resource
+ * value up to 3.5x+, allowing a heavily invested Cotton, Timber, or Livestock province to outproduce
+ * an uninvested Gold or Oil province.
+ */
+export function calculateProvinceDevelopment(
+  territory: Territory,
+  ownerNation?: Pick<Nation, 'unlockedTechs' | 'enactedReforms' | 'budget'> | null
+): ProvinceDevelopmentBreakdown {
+  const resMeta = RESOURCE_INFO[territory.resource] || RESOURCE_INFO.TAHIL;
+  const baseResourceValue = resMeta?.baseValue ?? 21;
+  const resGdpMult = resMeta?.gdpMultiplier ?? 1.12;
+
+  const bld = territory.buildings || {
+    factory: 0,
+    barracks: 0,
+    fortress: 0,
+    university: 0,
+    tradeHub: 0,
+    supplyDepot: 0,
+    shipyard: 0,
+    mint: 0,
+    granary: 0,
+  };
+  const totalBuildingLevels =
+    (bld.factory || 0) +
+    (bld.tradeHub || 0) +
+    (bld.university || 0) +
+    (bld.school || 0) +
+    (bld.highSchool || 0) +
+    (bld.observatory || 0) +
+    (bld.capitalPalace || 0) +
+    (bld.supplyDepot || 0) +
+    (bld.barracks || 0) +
+    (bld.armyHearth || 0) +
+    (bld.fortress || 0) +
+    (bld.artilleryFoundry || 0) +
+    (bld.courthouse || 0) +
+    (bld.roadNetwork || 0) +
+    (bld.shipyard || 0) +
+    (bld.mint || 0) +
+    (bld.granary || 0);
+
+  // Local building investment multiplier
+  const buildingInvestmentMult = Number(
+    (
+      1 +
+      (bld.factory || 0) * 0.32 +
+      (bld.artilleryFoundry || 0) * 0.14 +
+      (bld.tradeHub || 0) * 0.22 +
+      (bld.roadNetwork || 0) * 0.1 +
+      (bld.shipyard || 0) * 0.24 +
+      (bld.mint || 0) * 0.16 +
+      (bld.granary || 0) * 0.15 +
+      (bld.supplyDepot || 0) * 0.14 +
+      (bld.courthouse || 0) * 0.08 +
+      (bld.university || 0) * 0.12 +
+      (bld.observatory || 0) * 0.12 +
+      (bld.highSchool || 0) * 0.1 +
+      (bld.school || 0) * 0.06 +
+      (bld.capitalPalace || 0) * 0.18
+    ).toFixed(2)
+  );
+
+  // National technology & reform investment multiplier
+  const unlockedTechs = ownerNation?.unlockedTechs || [];
+  const enactedReforms = ownerNation?.enactedReforms || [];
+  let techMult = 1.0;
+  if (unlockedTechs.includes('eco_1')) techMult += 0.12;
+  if (unlockedTechs.includes('eco_2')) techMult += 0.22;
+  if (unlockedTechs.includes('eco_2b')) techMult += 0.12;
+  if (unlockedTechs.includes('eco_3')) techMult += 0.15;
+  if (unlockedTechs.includes('eco_4')) techMult += 0.18;
+  if (unlockedTechs.includes('eco_5')) techMult += 0.2;
+  if (unlockedTechs.includes('eco_5b')) techMult += 0.18;
+  if (unlockedTechs.includes('eco_6')) techMult += 0.22;
+  if (unlockedTechs.includes('eco_7')) techMult += 0.22;
+  if (unlockedTechs.includes('eco_8')) techMult += 0.22;
+  if (unlockedTechs.includes('eco_9')) techMult += 0.24;
+  if (unlockedTechs.includes('eco_10')) techMult += 0.28;
+  if (unlockedTechs.includes('eco_11')) techMult += 0.25;
+  if (unlockedTechs.includes('eco_12')) techMult += 0.28;
+  if (unlockedTechs.includes('adm_3b')) techMult += 0.12;
+  if (unlockedTechs.includes('sci_1')) techMult += 0.08;
+  if (unlockedTechs.includes('sci_2')) techMult += 0.15;
+  if (unlockedTechs.includes('sci_4')) techMult += 0.25;
+  if (unlockedTechs.includes('sci_4b')) techMult += 0.16;
+  if (unlockedTechs.includes('sci_5')) techMult += 0.2;
+  if (unlockedTechs.includes('sci_6b')) techMult += 0.2;
+  if (unlockedTechs.includes('sci_7')) techMult += 0.18;
+  if (unlockedTechs.includes('sci_8')) techMult += 0.2;
+  if (unlockedTechs.includes('sci_9')) techMult += 0.22;
+  if (unlockedTechs.includes('sci_10')) techMult += 0.25;
+  if (unlockedTechs.includes('sci_12b')) techMult += 0.15;
+  if (enactedReforms.includes('ref_free_trade_zones')) techMult += 0.12;
+  const techInvestmentMult = Number(techMult.toFixed(2));
+
+  const totalInvestmentMult = Number(
+    (buildingInvestmentMult * techInvestmentMult).toFixed(2)
+  );
+  const unrestPenalty = Math.max(0.35, 1 - (territory.unrest || 0) * 0.006);
+
+  const effectiveResourceValue = Math.max(
+    5,
+    Math.round(baseResourceValue * totalInvestmentMult * unrestPenalty)
+  );
+
+  const baseGdp = territory.baseGdp || 40;
+  const effectiveDailyGdp = Math.max(
+    15,
+    Math.round(
+      (baseGdp *
+        resGdpMult *
+        (1 +
+          (bld.factory || 0) * 0.22 +
+          (bld.artilleryFoundry || 0) * 0.1 +
+          (bld.roadNetwork || 0) * 0.08 +
+          (bld.highSchool || 0) * 0.08) +
+        (effectiveResourceValue - baseResourceValue) * 0.85) *
+        unrestPenalty
+    )
+  );
+
+  // Development score (Gelişim Puanı): combines base urbanization, buildings, tech investment, and stability
+  const popTerm = Math.min(
+    18,
+    Math.round(Math.sqrt(Math.max(10_000, territory.population || 200_000) / 120_000) * 3.2)
+  );
+  const gdpTerm = Math.min(34, Math.round(baseGdp * 0.19));
+  const buildingTerm =
+    (bld.factory || 0) * 9 +
+    (bld.artilleryFoundry || 0) * 7 +
+    (bld.tradeHub || 0) * 7 +
+    (bld.roadNetwork || 0) * 6 +
+    (bld.shipyard || 0) * 7 +
+    (bld.university || 0) * 6 +
+    (bld.observatory || 0) * 6 +
+    (bld.highSchool || 0) * 5 +
+    (bld.school || 0) * 4 +
+    (bld.courthouse || 0) * 5 +
+    (bld.capitalPalace || 0) * 8 +
+    (bld.mint || 0) * 5 +
+    (bld.granary || 0) * 5 +
+    (bld.supplyDepot || 0) * 5 +
+    (bld.barracks || 0) * 3 +
+    (bld.armyHearth || 0) * 4 +
+    (bld.fortress || 0) * 3;
+  const techTerm = Math.round((techInvestmentMult - 1) * 28);
+  const capitalBonus = territory.isCapital ? 8 : 0;
+  const coreBonus =
+    territory.coreOwnerId === territory.ownerId || (territory.assimilation ?? 100) >= 100
+      ? 4
+      : 0;
+  const unrestMod =
+    (territory.unrest || 0) <= 10
+      ? 3
+      : (territory.unrest || 0) >= 35
+      ? -6
+      : 0;
+
+  const developmentScore = Math.max(
+    10,
+    popTerm + gdpTerm + buildingTerm + techTerm + capitalBonus + coreBonus + unrestMod
+  );
+
+  const tierLabel: ProvinceDevelopmentBreakdown['tierLabel'] =
+    developmentScore >= 90
+      ? 'İmparatorluk Metropolü'
+      : developmentScore >= 68
+      ? 'Kalkınmış Sanayi Şehri'
+      : developmentScore >= 50
+      ? 'Gelişen Ticaret Sancağı'
+      : developmentScore >= 34
+      ? 'Orta Ölçekli Eyalet'
+      : 'Kırsal Bölge';
+
+  return {
+    developmentScore,
+    tierLabel,
+    baseResourceValue,
+    buildingInvestmentMult,
+    techInvestmentMult,
+    totalInvestmentMult,
+    effectiveResourceValue,
+    effectiveDailyGdp,
+    totalBuildingLevels,
+  };
+}
+

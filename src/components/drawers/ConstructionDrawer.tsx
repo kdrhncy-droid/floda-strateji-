@@ -36,6 +36,7 @@ type ConstructionCatalogItem =
       effectSummary: string;
       categories: Exclude<ConstructionCategory, 'ALL'>[];
       baseCost: number;
+      baseBuildDays: number;
       maxLevel: number;
       requiresCoastal?: boolean;
       requiresCapital?: boolean;
@@ -71,6 +72,10 @@ const BUILDING_CATEGORY_MAP: Record<BuildingType, Exclude<ConstructionCategory, 
   barracks: ['MILITARY'],
   armyHearth: ['MILITARY'],
   fortress: ['MILITARY'],
+  artilleryFoundry: ['MILITARY', 'ECONOMY'],
+  courthouse: ['DIPLOMACY', 'ECONOMY'],
+  roadNetwork: ['ECONOMY', 'MILITARY'],
+  observatory: ['SCIENCE'],
 };
 
 const BUILDING_GLYPH_MAP: Record<BuildingType, AoH3GlyphName> = {
@@ -78,6 +83,10 @@ const BUILDING_GLYPH_MAP: Record<BuildingType, AoH3GlyphName> = {
   barracks: 'sword',
   armyHearth: 'shield',
   fortress: 'fortress',
+  artilleryFoundry: 'artillery',
+  courthouse: 'scale',
+  roadNetwork: 'speed',
+  observatory: 'science',
   school: 'book',
   highSchool: 'crown',
   university: 'science',
@@ -105,7 +114,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
   const ownedTerritories = useMemo(
     () =>
       Object.values(territories)
-        .filter((t) => t && t.ownerId === playerNation.id)
+        .filter((t) => t && t.ownerId === playerNation.id && !t.isOccupied)
         .sort(
           (a, b) =>
             Number(b.isCapital) - Number(a.isCapital) ||
@@ -122,18 +131,24 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
     if (techs.includes('adm_1b')) m *= 0.9;
     if (techs.includes('sci_4b')) m *= 0.85;
     if (techs.includes('sci_6b')) m *= 0.9;
+    if (techs.includes('sci_11b')) m *= 0.88;
     return m;
   }, [playerNation.unlockedTechs]);
 
-  const getBuildingCostAndDays = (defBaseCost: number, currentLvl: number) => {
+  const getBuildingCostAndDays = (
+    defBaseCost: number,
+    defBaseBuildDays: number,
+    currentLvl: number
+  ) => {
     const cost = Math.max(
       80,
       Math.round(defBaseCost * Math.pow(1.35, currentLvl) * buildCostMult)
     );
-    const baseBuildDays = Math.max(14, 18 + currentLvl * 14);
-    const totalDays = playerNation.unlockedTechs?.includes('adm_3b')
-      ? Math.max(10, Math.round(baseBuildDays * 0.8))
-      : baseBuildDays;
+    const baseBuildDays = Math.max(110, (defBaseBuildDays || 145) + currentLvl * 65);
+    let durMult = 1.0;
+    if (playerNation.unlockedTechs?.includes('adm_3b')) durMult *= 0.82;
+    if (playerNation.unlockedTechs?.includes('eco_11b')) durMult *= 0.9;
+    const totalDays = Math.max(90, Math.round(baseBuildDays * durMult));
     return { cost, totalDays };
   };
 
@@ -147,11 +162,12 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
         ? 'Yalnızca Başkent'
         : b.requiresCoastal
         ? 'Kıyı Şehirleri'
-        : 'Tüm Şehirler',
+        : 'Tüm Kalıcı Şehirler',
       description: b.description,
       effectSummary: b.effectSummary,
       categories: BUILDING_CATEGORY_MAP[b.id] || ['ECONOMY'],
       baseCost: b.baseCost,
+      baseBuildDays: b.baseBuildDays ?? 145,
       maxLevel: b.maxLevel,
       requiresCoastal: b.requiresCoastal,
       requiresCapital: b.requiresCapital,
@@ -227,6 +243,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
           const queueItem = queueIdx >= 0 ? queue[queueIdx] : undefined;
           const { cost, totalDays } = getBuildingCostAndDays(
             activeItem.baseCost,
+            activeItem.baseBuildDays,
             currentLvl
           );
           const techLocked = Boolean(

@@ -7,6 +7,7 @@ import {
   DiplomaticRelation,
   GameModeId,
   Nation,
+  PostPeaceAssimilationPrompt,
   Territory,
   WarAnnouncement,
   WorldNewsEvent,
@@ -21,8 +22,10 @@ export interface DomainActionPatch {
   movements?: ArmyMovement[];
   battles?: ActiveBattle[];
   newsEvents?: WorldNewsEvent[];
+  diplomaticEnvoys?: DiplomaticEnvoy[];
   startEnvoy?: Omit<DiplomaticEnvoy, 'id' | 'startedTick'>;
   warAnnouncement?: WarAnnouncement;
+  postPeaceAssimilationPrompt?: PostPeaceAssimilationPrompt;
   toast?: string;
 }
 

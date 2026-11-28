@@ -19,7 +19,7 @@ export const TACTICAL_FORMATION_CARDS: Record<
 > = {
   HILAL_TURAN: {
     id: 'HILAL_TURAN',
-    name: '🏹 Hilal / Turan Taktiği (Kurt Kapanı)',
+    name: 'Hilal / Turan Taktiği (Kurt Kapanı)',
     badge: 'Kuşatma & Kanat Kapanı',
     attackBonusPct: 28,
     defenseBonusPct: -5,
@@ -31,7 +31,7 @@ export const TACTICAL_FORMATION_CARDS: Record<
   },
   FLANK_PENETRATION: {
     id: 'FLANK_PENETRATION',
-    name: '⚡ Kanat Yarma & Yıldırım Hücumu',
+    name: 'Kanat Yarma & Yıldırım Hücumu',
     badge: 'Yarma Taarruzu +%24',
     attackBonusPct: 24,
     defenseBonusPct: 0,
@@ -43,7 +43,7 @@ export const TACTICAL_FORMATION_CARDS: Record<
   },
   ARTILLERY_PREP: {
     id: 'ARTILLERY_PREP',
-    name: '💣 Ağır Topçu & Menzil Baraj Ateşi',
+    name: 'Ağır Topçu & Menzil Baraj Ateşi',
     badge: 'Tahkimat Yıkımı +%35',
     attackBonusPct: 18,
     defenseBonusPct: 10,
@@ -55,7 +55,7 @@ export const TACTICAL_FORMATION_CARDS: Record<
   },
   IRON_PORCUPINE: {
     id: 'IRON_PORCUPINE',
-    name: '🛡️ Tabur Cengi & Tahkimat Savunması',
+    name: 'Tabur Cengi & Tahkimat Savunması',
     badge: 'Savunma Direnci +%35',
     attackBonusPct: -10,
     defenseBonusPct: 35,
@@ -67,7 +67,7 @@ export const TACTICAL_FORMATION_CARDS: Record<
   },
   ALL_OUT_CHARGE: {
     id: 'ALL_OUT_CHARGE',
-    name: '⚔️ Topyekûn Hücum Emri',
+    name: 'Topyekûn Hücum Emri',
     badge: 'Taarruz +%35 · Yüksek Risk',
     attackBonusPct: 35,
     defenseBonusPct: -15,
@@ -79,7 +79,7 @@ export const TACTICAL_FORMATION_CARDS: Record<
   },
   BALANCED_LINE: {
     id: 'BALANCED_LINE',
-    name: '⚖️ Nizami Dengeli Cephe Hattı',
+    name: 'Nizami Dengeli Cephe Hattı',
     badge: 'Dengeli Doktrin',
     attackBonusPct: 10,
     defenseBonusPct: 10,
@@ -143,10 +143,10 @@ export function createTacticalBattle(params: {
 
   const terrain = territory.terrain || 'OVA';
   const initialLog: string[] = [
-    `⚔️ ${territory.name} Meydan Muharebesi başladı!`,
-    `🌍 Arazi: ${TERRAIN_INFO[terrain]?.name || 'Ova'} (Savunma Bonusu: +%${TERRAIN_INFO[terrain]?.defenseBonusPct || 0})`,
-    `🚩 Taarruz Eden: ${attackerNation.name} (${attackerTroops.toLocaleString('tr-TR')} Asker)`,
-    `🛡️ Savunan Garnizon: ${defenderNation.name} (${territory.garrison.toLocaleString('tr-TR')} Asker, Sur: %${territory.castleWallHp ?? 100})`,
+    `${territory.name} Meydan Muharebesi başladı!`,
+    `Arazi: ${TERRAIN_INFO[terrain]?.name || 'Ova'} (Savunma Bonusu: +%${TERRAIN_INFO[terrain]?.defenseBonusPct || 0})`,
+    `Taarruz Eden: ${attackerNation.name} (${attackerTroops.toLocaleString('tr-TR')} Asker)`,
+    `Savunan Garnizon: ${defenderNation.name} (${territory.garrison.toLocaleString('tr-TR')} Asker, Sur: %${territory.castleWallHp ?? 100})`,
   ];
 
   return {
@@ -311,16 +311,16 @@ export function resolveTacticalRound(
 
   // Build narrative combat log
   const newLogs: string[] = [
-    `▶ RAUND ${roundNum}: Taarruz Doktrini: [${attCard.name}] ⚡ Savunma Doktrini: [${defCard.name}]`,
-    `💥 Çarpışma: ${attackerNation.name} -${rawAttLoss.toLocaleString('tr-TR')} asker kaybetti · ${defenderNation.name} -${rawDefLoss.toLocaleString('tr-TR')} asker kaybetti.`,
+    `RAUND ${roundNum}: Taarruz Doktrini: [${attCard.name}] ⚡ Savunma Doktrini: [${defCard.name}]`,
+    `Çarpışma: ${attackerNation.name} -${rawAttLoss.toLocaleString('tr-TR')} asker kaybetti · ${defenderNation.name} -${rawDefLoss.toLocaleString('tr-TR')} asker kaybetti.`,
   ];
 
   if (attTacticId === 'HILAL_TURAN' && defTacticId !== 'IRON_PORCUPINE') {
-    newLogs.push('🏹 Kurt Kapanı Başarılı: Düşman kanatları yarılarak derinlemesine kuşatıldı! Savunan saflarda panik (-Moral).');
+    newLogs.push('Kurt Kapanı Başarılı: Düşman kanatları yarılarak derinlemesine kuşatıldı! Savunan saflarda panik (-Moral).');
   } else if (defTacticId === 'IRON_PORCUPINE' && attTacticId === 'ALL_OUT_CHARGE') {
-    newLogs.push('🛡️ Kirpi Siperleri Direndi: Düşmanın süngü hücumu makineli tüfek ve tanksavar barajına çarptı!');
+    newLogs.push('Kirpi Siperleri Direndi: Düşmanın süngü hücumu makineli tüfek ve tanksavar barajına çarptı!');
   } else if (attTacticId === 'ARTILLERY_PREP') {
-    newLogs.push(`🎯 SİHA & Topçu Barajı: Düşman kale surları dövüldü (-%${wallDamage} Sur Dayanıklılığı).`);
+    newLogs.push(`SİHA & Topçu Barajı: Düşman kale surları dövüldü (-%${wallDamage} Sur Dayanıklılığı).`);
   }
 
   // Check victory / defeat conditions
@@ -332,7 +332,7 @@ export function resolveTacticalRound(
 
   if (defenderBroken && !attackerBroken) {
     nextStatus = isPlayerAttacker ? 'VICTORY' : 'DEFEAT';
-    newLogs.push(`🏆 ZAFER: ${defenderNation.name} safları tamamen yarıldı ve dağıldı! ${currentState.territoryName} fethedildi!`);
+    newLogs.push(`ZAFER: ${defenderNation.name} safları tamamen yarıldı ve dağıldı! ${currentState.territoryName} fethedildi!`);
     outcome = {
       winnerId: currentState.attackerNationId,
       loserId: currentState.defenderNationId,
@@ -346,7 +346,7 @@ export function resolveTacticalRound(
     };
   } else if (attackerBroken && !defenderBroken) {
     nextStatus = isPlayerAttacker ? 'DEFEAT' : 'VICTORY';
-    newLogs.push(`🛑 BOZGUN: ${attackerNation.name} taarruzu püskürtüldü! Kalan birlikler düzensiz geri çekiliyor.`);
+    newLogs.push(`BOZGUN: ${attackerNation.name} taarruzu püskürtüldü! Kalan birlikler düzensiz geri çekiliyor.`);
     outcome = {
       winnerId: currentState.defenderNationId,
       loserId: currentState.attackerNationId,
@@ -365,7 +365,7 @@ export function resolveTacticalRound(
 
     if (attRatio > defRatio) {
       nextStatus = isPlayerAttacker ? 'VICTORY' : 'DEFEAT';
-      newLogs.push(`🏆 Çetin muharebe sonunda ${attackerNation.name} cepheyi yardı ve şehri ele geçirdi!`);
+      newLogs.push(`Çetin muharebe sonunda ${attackerNation.name} cepheyi yardı ve şehri ele geçirdi!`);
       outcome = {
         winnerId: currentState.attackerNationId,
         loserId: currentState.defenderNationId,
@@ -379,7 +379,7 @@ export function resolveTacticalRound(
       };
     } else {
       nextStatus = isPlayerAttacker ? 'DEFEAT' : 'VICTORY';
-      newLogs.push(`🛑 Savunan garnizon 5 çetin raunt boyunca mevzilerini korumayı başardı.`);
+      newLogs.push(`Savunan garnizon 5 çetin raunt boyunca mevzilerini korumayı başardı.`);
       outcome = {
         winnerId: currentState.defenderNationId,
         loserId: currentState.attackerNationId,

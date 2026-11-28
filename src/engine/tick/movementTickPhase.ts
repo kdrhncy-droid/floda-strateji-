@@ -42,13 +42,25 @@ export function runMovementTickPhase(ctx: TickContext): void {
 
     // Land marches scale with terrain + seasonal weather (winter snow, monsoon mud, heatwave).
     // Naval fleets only experience mild open-water drag during severe winter or monsoon storms.
-    const speedMult = mv.isNaval
-      ? weather && (weather.condition === 'SEVERE_WINTER' || weather.condition === 'MONSOON')
-        ? 0.88
-        : 1.0
-      : weather
-      ? weather.movementSpeedMultiplier
-      : 1.0;
+    const mvNation = ctx.nextNations[mv.ownerId];
+    const roadLvls = Math.max(
+      originTerr?.buildings?.roadNetwork || 0,
+      destTerr?.buildings?.roadNetwork || 0
+    );
+    const roadAndTechSpeedMult =
+      !mv.isNaval
+        ? 1 +
+          Math.min(0.48, roadLvls * 0.12) +
+          (mvNation?.unlockedTechs?.includes('mil_11b') ? 0.15 : 0)
+        : 1.0;
+    const speedMult =
+      (mv.isNaval
+        ? weather && (weather.condition === 'SEVERE_WINTER' || weather.condition === 'MONSOON')
+          ? 0.88
+          : 1.0
+        : weather
+        ? weather.movementSpeedMultiplier
+        : 1.0) * roadAndTechSpeedMult;
 
     const effectiveStep = Math.max(2, Math.round(baseProgressStep * speedMult));
 
@@ -280,8 +292,8 @@ export function runMovementTickPhase(ctx: TickContext): void {
       const winNationName = ctx.nextNations[winner.ownerId]?.name || winner.ownerId;
       const loseNationName = ctx.nextNations[loser.ownerId]?.name || loser.ownerId;
       const battleKindLabel = anyNaval
-        ? '⚓ Deniz Muharebesi'
-        : '⚔️ Meydan Muharebesi';
+        ? 'Deniz Muharebesi'
+        : 'Meydan Muharebesi';
 
       if (winner.ownerId === playerNationId) {
         ctx.sounds.push('SELECT_TERRITORY');
@@ -289,16 +301,16 @@ export function runMovementTickPhase(ctx: TickContext): void {
           `${battleKindLabel} (${fieldLabel}): ${anyNaval ? 'Donanmamız' : 'Ordumuz'} yolda karşılaştığı ${loseNationName} ${anyNaval ? 'filosunu' : 'ordusunu'} (${prevLoserTroops.toLocaleString('tr-TR')} asker) ${anyNaval ? 'batırdı' : 'bozguna uğrattı'} ve ilerlemeye devam ediyor!`
         );
         ctx.appendNews(
-          `${anyNaval ? '⚓ Deniz Muharebesi Zaferi' : '⚔️ Meydan Zaferi'}: ${fieldLabel}`,
+          `${anyNaval ? 'Deniz Muharebesi Zaferi' : 'Meydan Zaferi'}: ${fieldLabel}`,
           `${winNationName} ${anyNaval ? 'donanması' : 'ordusu'} seyir halinde karşılaştığı ${loseNationName} kuvvetlerini (${prevLoserTroops.toLocaleString('tr-TR')} asker) imha etti.`,
           'WAR'
         );
       } else if (loser.ownerId === playerNationId) {
         ctx.toasts.push(
-          `⚠️ ${battleKindLabel} (${fieldLabel}): Seyir halindeki ${anyNaval ? 'donanmamız' : 'ordumuz'} (${prevLoserTroops.toLocaleString('tr-TR')} asker) ${winNationName} kuvvetleriyle çarpışarak durduruldu!`
+          `${battleKindLabel} (${fieldLabel}): Seyir halindeki ${anyNaval ? 'donanmamız' : 'ordumuz'} (${prevLoserTroops.toLocaleString('tr-TR')} asker) ${winNationName} kuvvetleriyle çarpışarak durduruldu!`
         );
         ctx.appendNews(
-          `⚠️ ${battleKindLabel} Kaybı: ${fieldLabel}`,
+          `${battleKindLabel} Kaybı: ${fieldLabel}`,
           `Hareket halindeki kuvvetlerimiz ${fieldLabel} üzerinde ${winNationName} ${anyNaval ? 'donanmasıyla' : 'ordusuyla'} çarpışarak durduruldu.`,
           'WAR'
         );
@@ -422,19 +434,19 @@ export function runMovementTickPhase(ctx: TickContext): void {
         if (mv.ownerId === playerNationId) {
           ctx.sounds.push('SELECT_TERRITORY');
           ctx.toasts.push(
-            `⚓ Deniz Muharebesi (${seaZoneName}): Seyir halindeki donanmamız yolunu kesen ${defNationName} filosunu batırdı ve rotasına devam ediyor!`
+            `Deniz Muharebesi (${seaZoneName}): Seyir halindeki donanmamız yolunu kesen ${defNationName} filosunu batırdı ve rotasına devam ediyor!`
           );
           ctx.appendNews(
-            `⚓ Açık Deniz Zaferi: ${seaZoneName}`,
+            `Açık Deniz Zaferi: ${seaZoneName}`,
             `${attNationName} donanması seyir halindeyken karşılaştığı ${defNationName} filosunu (${enemyFleet.troops.toLocaleString('tr-TR')} asker) batırdı.`,
             'WAR'
           );
         } else if (enemyFleet.ownerId === playerNationId) {
           ctx.toasts.push(
-            `⚠️ Deniz Yenilgisi: ${enemyFleet.name} yanından geçen ${attNationName} donanmasıyla girdiği çatışmada batırıldı!`
+            `Deniz Yenilgisi: ${enemyFleet.name} yanından geçen ${attNationName} donanmasıyla girdiği çatışmada batırıldı!`
           );
           ctx.appendNews(
-            `⚠️ Donanma Kaybı: ${enemyFleet.name}`,
+            `Donanma Kaybı: ${enemyFleet.name}`,
             `${attNationName} filosu açık denizde ${enemyFleet.name} donanmamızı imha etti.`,
             'WAR'
           );
@@ -460,20 +472,20 @@ export function runMovementTickPhase(ctx: TickContext): void {
 
         if (mv.ownerId === playerNationId) {
           ctx.toasts.push(
-            `⚠️ Deniz Muharebesi (${seaZoneName}): Donanmamız yol üzerindeki ${defNationName} (${enemyFleet.name}) filosu tarafından durduruldu ve batırıldı!`
+            `Deniz Muharebesi (${seaZoneName}): Donanmamız yol üzerindeki ${defNationName} (${enemyFleet.name}) filosu tarafından durduruldu ve batırıldı!`
           );
           ctx.appendNews(
-            `⚠️ Deniz Harekatı Durduruldu: ${seaZoneName}`,
+            `Deniz Harekatı Durduruldu: ${seaZoneName}`,
             `${defNationName} donanması, seyir halindeki ${attNationName} filosunu açık denizde imha etti.`,
             'WAR'
           );
         } else if (enemyFleet.ownerId === playerNationId) {
           ctx.sounds.push('SELECT_TERRITORY');
           ctx.toasts.push(
-            `⚓ Deniz Savunma Zaferi: ${enemyFleet.name}, yanından geçen ${attNationName} çıkarma filosunu batırdı!`
+            `Deniz Savunma Zaferi: ${enemyFleet.name}, yanından geçen ${attNationName} çıkarma filosunu batırdı!`
           );
           ctx.appendNews(
-            `⚓ Deniz Savunma Zaferi: ${enemyFleet.name}`,
+            `Deniz Savunma Zaferi: ${enemyFleet.name}`,
             `${enemyFleet.name}, yakınından geçen ${attNationName} filosunu (${attLosses.toLocaleString('tr-TR')} asker) açık denizde imha etti.`,
             'WAR'
           );
@@ -771,7 +783,7 @@ export function runMovementTickPhase(ctx: TickContext): void {
           if (mv.ownerId === playerNationId) {
             ctx.toasts.push(
               straitCheck.reason ||
-                `⚓ Boğaz geçişi kapandı; ordunuz ${retName || 'merkez'} garnizonuna döndü.`
+                `Boğaz geçişi kapandı; ordunuz ${retName || 'merkez'} garnizonuna döndü.`
             );
           }
         }
@@ -800,7 +812,7 @@ export function runMovementTickPhase(ctx: TickContext): void {
             });
             if (mv.ownerId === playerNationId) {
               ctx.toasts.push(
-                `🛑 ${nextHopTerr.name} sınırı kapandı; ordunuz ${target.name} garnizonunda durdu.`
+                `${nextHopTerr.name} sınırı kapandı; ordunuz ${target.name} garnizonunda durdu.`
               );
             }
           } else {
@@ -813,7 +825,7 @@ export function runMovementTickPhase(ctx: TickContext): void {
             });
             if (mv.ownerId === playerNationId) {
               ctx.toasts.push(
-                `🛑 ${nextHopTerr.name} geçişi kapandı; ordunuz ${retName || 'merkez'} garnizonuna döndü.`
+                `${nextHopTerr.name} geçişi kapandı; ordunuz ${retName || 'merkez'} garnizonuna döndü.`
               );
             }
           }
@@ -967,7 +979,7 @@ export function runMovementTickPhase(ctx: TickContext): void {
       });
       if (mv.ownerId === playerNationId && retName) {
         ctx.toasts.push(
-          `🤝 ${target.name} müttefik/geçiş kontrolünde; ordunuz (${(mv.troops / 1000).toFixed(1)}B) ${retName} garnizonuna döndü.`
+          `${target.name} müttefik/geçiş kontrolünde; ordunuz (${(mv.troops / 1000).toFixed(1)}B) ${retName} garnizonuna döndü.`
         );
       }
       continue;
@@ -987,7 +999,7 @@ export function runMovementTickPhase(ctx: TickContext): void {
       });
       if (mv.ownerId === playerNationId && retName) {
         ctx.toasts.push(
-          `🏳️ ${target.name} ile aktif savaş bulunmadığından ordunuz (${(mv.troops / 1000).toFixed(1)}B) ${retName} garnizonuna döndü.`
+          `${target.name} ile aktif savaş bulunmadığından ordunuz (${(mv.troops / 1000).toFixed(1)}B) ${retName} garnizonuna döndü.`
         );
       }
       continue;
@@ -1072,7 +1084,7 @@ export function runMovementTickPhase(ctx: TickContext): void {
         });
         if (mv.ownerId === playerNationId && retName) {
           ctx.toasts.push(
-            `⚔️ ${target.name} bölgesinde başka devletler çarpışıyor; ordunuz ${retName} garnizonuna döndü.`
+            `${target.name} bölgesinde başka devletler çarpışıyor; ordunuz ${retName} garnizonuna döndü.`
           );
         }
       }
@@ -1259,7 +1271,7 @@ export function runMovementTickPhase(ctx: TickContext): void {
         ctx.toasts.push(`♜ ${target.name} kuşatması başladı! (0/100)`);
         ctx.sounds.push('MARCH');
       } else if (target.ownerId === playerNationId) {
-        ctx.toasts.push(`⚠️ ${target.name} şehri kuşatma altına alındı!`);
+        ctx.toasts.push(`${target.name} şehri kuşatma altına alındı!`);
       }
     }
   }

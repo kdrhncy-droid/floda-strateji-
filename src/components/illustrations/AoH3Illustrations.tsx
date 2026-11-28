@@ -842,6 +842,42 @@ export const BuildingIllustrationSvg: React.FC<{
           <path d="M28,29 L28,41 M24,33 L32,33" stroke="#f3ead7" strokeWidth="1.8" />
         </svg>
       );
+    case 'artilleryFoundry':
+      return (
+        <svg viewBox="0 0 56 56" className={className}>
+          <rect width="56" height="56" rx="10" fill="#18120c" stroke="#caa15a" strokeWidth="1.5" />
+          <rect x="12" y="28" width="28" height="8" rx="3" fill="#9c7a44" stroke="#f3ead7" strokeWidth="1.2" transform="rotate(-14 26 32)" />
+          <circle cx="24" cy="38" r="6" fill="#463520" stroke="#e8c682" strokeWidth="1.5" />
+          <circle cx="42" cy="24" r="3.5" fill="#e0b86e" />
+        </svg>
+      );
+    case 'courthouse':
+      return (
+        <svg viewBox="0 0 56 56" className={className}>
+          <rect width="56" height="56" rx="10" fill="#18120c" stroke="#caa15a" strokeWidth="1.5" />
+          <polygon points="12,24 28,12 44,24" fill="#b89146" stroke="#f3ead7" strokeWidth="1.2" />
+          <rect x="15" y="24" width="26" height="20" fill="#463520" stroke="#e8c682" strokeWidth="1" />
+          <line x1="28" y1="26" x2="28" y2="40" stroke="#f3ead7" strokeWidth="1.6" />
+          <line x1="21" y1="30" x2="35" y2="30" stroke="#f3ead7" strokeWidth="1.4" />
+        </svg>
+      );
+    case 'roadNetwork':
+      return (
+        <svg viewBox="0 0 56 56" className={className}>
+          <rect width="56" height="56" rx="10" fill="#18120c" stroke="#caa15a" strokeWidth="1.5" />
+          <path d="M10,36 L46,36 L46,42 L10,42 Z" fill="#6b5c47" stroke="#e8c682" strokeWidth="1" />
+          <path d="M12,36 Q20,24 28,36 Q36,24 44,36" fill="none" stroke="#e0b86e" strokeWidth="2.2" />
+        </svg>
+      );
+    case 'observatory':
+      return (
+        <svg viewBox="0 0 56 56" className={className}>
+          <rect width="56" height="56" rx="10" fill="#18120c" stroke="#caa15a" strokeWidth="1.5" />
+          <path d="M16,32 A12,12 0 0,1 40,32 Z" fill="#9c7a44" stroke="#f3ead7" strokeWidth="1.2" />
+          <rect x="16" y="32" width="24" height="12" fill="#3a2f22" stroke="#e8c682" strokeWidth="1" />
+          <line x1="32" y1="24" x2="43" y2="14" stroke="#f3ead7" strokeWidth="2.2" />
+        </svg>
+      );
     case 'supplyDepot':
     default:
       return (

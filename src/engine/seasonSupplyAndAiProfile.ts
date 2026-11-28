@@ -833,14 +833,14 @@ export function evaluateAutomaticCapitulations(params: {
       };
 
       newsItems.push({
-        title: `🏳️ Otomatik Kapitülasyon: ${loserNation.name} Teslim Oldu`,
+        title: `Otomatik Kapitülasyon: ${loserNation.name} Teslim Oldu`,
         description: `Topraklarının %${Math.round(occupiedPct)}'i işgal edilen ${loserNation.name}, ${winnerNation.name} karşısında teslim oldu (${finalizedCount} eyalet ilhak, +${indemnity} Altın tazminat).`,
         type: 'PEACE',
       });
 
       if (winnerId === playerNationId || winnerSideIds.includes(playerNationId)) {
         playerToasts.push(
-          `🏳️ ${loserNation.name} kapitüle oldu! ${finalizedCount} işgal eyaleti kesinleşti (+${indemnity} Altın).`
+          `${loserNation.name} kapitüle oldu! ${finalizedCount} işgal eyaleti kesinleşti (+${indemnity} Altın).`
         );
       }
       capitulatedCount += 1;

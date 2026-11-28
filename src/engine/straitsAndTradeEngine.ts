@@ -145,8 +145,8 @@ export const STRATEGIC_STRAITS: StrategicStraitDef[] = [
 export const TRADE_CORRIDORS: TradeCorridorDef[] = [
   {
     id: 'corridor_silk_road',
-    name1440: '🐪 Büyük İpek Yolu (Semerkant – Kostantiniyye – Venedik)',
-    name2026: '🚄 Avrasya Orta Koridoru (Pekin – İstanbul – Avrupa)',
+    name1440: 'Büyük İpek Yolu (Semerkant – Kostantiniyye – Venedik)',
+    name2026: 'Avrasya Orta Koridoru (Pekin – İstanbul – Avrupa)',
     hubIds: [
       '156',
       '156_URC',
@@ -164,8 +164,8 @@ export const TRADE_CORRIDORS: TradeCorridorDef[] = [
   },
   {
     id: 'corridor_spice_redsea',
-    name1440: '⛵ Baharat & Kızıldeniz Yolu (Hindistan – Cidde – Kahire – İtalya)',
-    name2026: '🚢 Hint – Süveyş – Akdeniz Enerji ve Konteyner Hattı',
+    name1440: 'Baharat & Kızıldeniz Yolu (Hindistan – Cidde – Kahire – İtalya)',
+    name2026: 'Hint – Süveyş – Akdeniz Enerji ve Konteyner Hattı',
     hubIds: [
       '356_CCU',
       '356_BOM',
@@ -187,8 +187,8 @@ export const TRADE_CORRIDORS: TradeCorridorDef[] = [
   },
   {
     id: 'corridor_blacksea_steppe',
-    name1440: '🌾 Karadeniz & Deşt-i Kıpçak Kürk-Tahıl Hattı',
-    name2026: '⚓ Karadeniz Tahıl ve Kuzey Enerji Koridoru',
+    name1440: 'Karadeniz & Deşt-i Kıpçak Kürk-Tahıl Hattı',
+    name2026: 'Karadeniz Tahıl ve Kuzey Enerji Koridoru',
     hubIds: ['643', '643_KRR', '804_ODS', '100_VAR', '792_IST', '300'],
     linkedStraitIds: ['strait_bosporus'],
     baseDailyValue: 120,
@@ -196,8 +196,8 @@ export const TRADE_CORRIDORS: TradeCorridorDef[] = [
   },
   {
     id: 'corridor_western_med',
-    name1440: '🧭 Batı Akdeniz & Sahra Altın Kervanı',
-    name2026: '🌊 Batı Akdeniz – Atlantik Ticaret Hattı',
+    name1440: 'Batı Akdeniz & Sahra Altın Kervanı',
+    name2026: 'Batı Akdeniz – Atlantik Ticaret Hattı',
     hubIds: ['504_RAK', '504', '012', '788', '724_SEV', '724_BCN', '250_MRS'],
     linkedStraitIds: ['strait_gibraltar', 'strait_sicily_otranto'],
     baseDailyValue: 115,
@@ -205,8 +205,8 @@ export const TRADE_CORRIDORS: TradeCorridorDef[] = [
   },
   {
     id: 'corridor_hanseatic_north',
-    name1440: '⚓ Hansa Birliği & Baltık Deniz Ticareti',
-    name2026: '🏦 Kuzey Denizi & Baltık Sanayi-Finans Hattı',
+    name1440: 'Hansa Birliği & Baltık Deniz Ticareti',
+    name2026: 'Kuzey Denizi & Baltık Sanayi-Finans Hattı',
     hubIds: ['643_LED', '616_GDN', '752', '208', '276_HAM', '528', '826'],
     linkedStraitIds: ['strait_danish_sund', 'strait_english_channel'],
     baseDailyValue: 135,
@@ -214,8 +214,8 @@ export const TRADE_CORRIDORS: TradeCorridorDef[] = [
   },
   {
     id: 'corridor_east_asia_sea',
-    name1440: '🏮 Doğu Çin Denizi & Gümüş-İpek Donanma Hattı',
-    name2026: '⚡ Pasifik Yarı İletken & Teknoloji Deniz Hattı',
+    name1440: 'Doğu Çin Denizi & Gümüş-İpek Donanma Hattı',
+    name2026: 'Pasifik Yarı İletken & Teknoloji Deniz Hattı',
     hubIds: ['392', '392_OSA', '410_PUS', '156_SHA', '156_CAN', '360_MES'],
     linkedStraitIds: ['strait_korea_tsushima', 'strait_malacca'],
     baseDailyValue: 145,
@@ -253,8 +253,10 @@ export function evaluateActiveStraits(
     const countsByOwner: Record<string, number> = {};
     let totalPortBonus = 0;
     for (const s of shoreOwners) {
-      countsByOwner[s.ownerId] = (countsByOwner[s.ownerId] || 0) + 1;
       const terr = territories[s.territoryId];
+      if (!terr.isOccupied) {
+        countsByOwner[s.ownerId] = (countsByOwner[s.ownerId] || 0) + 1;
+      }
       totalPortBonus +=
         (terr.buildings?.tradeHub || 0) * 0.14 +
         (terr.buildings?.shipyard || 0) * 0.1;
@@ -412,12 +414,13 @@ export function calculateNationTradeAndStraits(params: {
         12 +
         (t.baseGdp || 25) * 0.35 +
         (t.buildings?.tradeHub || 0) * 16 +
+        (t.buildings?.roadNetwork || 0) * 14 +
         (t.buildings?.shipyard || 0) * 12 +
         (t.resource === 'TICARET_BOGAZI' || t.resource === 'FINANS_MERKEZI'
           ? 14
           : 0);
       totalRouteWeight += hubWeight;
-      if (t.ownerId === nationId) {
+      if (t.ownerId === nationId && !t.isOccupied) {
         myOwnedHubs += 1;
         myRouteWeight += hubWeight;
         guardProtectionBonus +=
@@ -577,7 +580,7 @@ export function checkStraitMilitaryBlockade(params: {
     if (!isDirectShoreAssault) {
       return {
         blocked: true,
-        reason: `⚓ Boğaz Ablukası (${strait.name}): Düşman sahil tahkimatı deniz geçişini kapatıyor!`,
+        reason: `Boğaz Ablukası (${strait.name}): Düşman sahil tahkimatı deniz geçişini kapatıyor!`,
       };
     }
   }

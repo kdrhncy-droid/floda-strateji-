@@ -1,7 +1,9 @@
 import {
   ActiveWar,
+  DiplomaticEnvoy,
   DiplomaticRelation,
   GameModeId,
+  IncomingDiplomaticOffer,
   Nation,
   Territory,
   WarAnnouncement,
@@ -253,7 +255,7 @@ export function evaluateWorldCoalitionAt100AE(params: {
     id: `news_coalition_${targetNationId}_${tick}_${Math.random().toString(36).slice(2, 6)}`,
     tick,
     dateStr,
-    title: `🔥 DÜNYA KOALİSYONU SAVAŞI: ${target.name} Hedef Alındı!`,
+    title: `DÜNYA KOALİSYONU SAVAŞI: ${target.name} Hedef Alındı!`,
     description: `${target.name} agresifliği 100 seviyesine ulaştı! ${leader?.name || 'Büyük Güçler'} öncülüğündeki ${activeCoalitionWar.attackers.length} devlet, dünya düzenini korumak için topluca savaş ilan etti!`,
     type: 'WAR',
   };
@@ -291,8 +293,8 @@ export function evaluateWorldCoalitionAt100AE(params: {
 
   const toast =
     targetNationId === playerNationId
-      ? `🔥 AGRESİFLİK 100! ${activeCoalitionWar.attackers.length} devletten oluşan Dünya Koalisyonu size savaş ilan etti!`
-      : `🔥 ${target.name} agresifliği 100'e ulaştı — ${activeCoalitionWar.attackers.length} devletlik Dünya Koalisyonu savaş açtı!`;
+      ? `AGRESİFLİK 100! ${activeCoalitionWar.attackers.length} devletten oluşan Dünya Koalisyonu size savaş ilan etti!`
+      : `${target.name} agresifliği 100'e ulaştı — ${activeCoalitionWar.attackers.length} devletlik Dünya Koalisyonu savaş açtı!`;
 
   return {
     triggered: true,
@@ -467,3 +469,218 @@ export function applyConquestDiplomaticPenalty(params: {
 
   return { updatedRelations, affectedNames };
 }
+
+/**
+ * Completely purges all diplomatic agreements, alliances, defensive/offensive pacts,
+ * trade agreements, non-aggression pacts, military access, embargoes, truces,
+ * vassalage links, active envoys, secondary war memberships, and pending offers
+ * for an eliminated nation (e.g. Byzantium after full annexation by Ottomans).
+ */
+export function purgeEliminatedNationDiplomacy(params: {
+  eliminatedNationId: string;
+  nations: Record<string, Nation>;
+  relations: Record<string, DiplomaticRelation>;
+  wars?: ActiveWar[];
+  diplomaticEnvoys?: DiplomaticEnvoy[];
+  incomingOffer?: IncomingDiplomaticOffer | null;
+}): {
+  nations: Record<string, Nation>;
+  relations: Record<string, DiplomaticRelation>;
+  wars?: ActiveWar[];
+  diplomaticEnvoys?: DiplomaticEnvoy[];
+  clearIncomingOffer: boolean;
+} {
+  const {
+    eliminatedNationId,
+    nations,
+    relations,
+    wars,
+    diplomaticEnvoys,
+    incomingOffer,
+  } = params;
+
+  const nextNations: Record<string, Nation> = { ...nations };
+  const target = nextNations[eliminatedNationId];
+  if (target) {
+    nextNations[eliminatedNationId] = {
+      ...target,
+      isEliminated: true,
+      manpower: 0,
+      vassalOf: null,
+      activeResearch: null,
+      warExhaustion: 0,
+    };
+  }
+
+  // Release any vassals that belonged to the eliminated nation
+  for (const [id, nat] of Object.entries(nextNations)) {
+    if (!nat || id === eliminatedNationId) continue;
+    if (nat.vassalOf === eliminatedNationId) {
+      nextNations[id] = {
+        ...nat,
+        vassalOf: null,
+      };
+    }
+  }
+
+  // Wipe every diplomatic pact/agreement involving the eliminated nation
+  const nextRelations: Record<string, DiplomaticRelation> = { ...relations };
+  for (const [key, rel] of Object.entries(nextRelations)) {
+    if (!rel) continue;
+    if (
+      rel.nationA === eliminatedNationId ||
+      rel.nationB === eliminatedNationId
+    ) {
+      nextRelations[key] = {
+        ...rel,
+        isAllied: false,
+        allianceType: null,
+        hasNonAggression: false,
+        hasTradeAgreement: false,
+        hasEmbargo: false,
+        embargoingNationIds: [],
+        hasMilitaryAccess: false,
+        truceUntilTick: 0,
+      };
+    } else if (rel.embargoingNationIds?.includes(eliminatedNationId)) {
+      const filteredEmb = rel.embargoingNationIds.filter(
+        (id) => id !== eliminatedNationId
+      );
+      nextRelations[key] = {
+        ...rel,
+        embargoingNationIds: filteredEmb,
+        hasEmbargo: filteredEmb.length > 0,
+      };
+    }
+  }
+
+  // Remove eliminated nation from any ongoing wars (promoting surviving co-belligerent if leader)
+  let nextWars: ActiveWar[] | undefined = wars;
+  if (wars) {
+    const cleanedWars: ActiveWar[] = [];
+    for (const w of wars) {
+      const inAtt =
+        w.attackerId === eliminatedNationId ||
+        w.attackers.includes(eliminatedNationId);
+      const inDef =
+        w.defenderId === eliminatedNationId ||
+        w.defenders.includes(eliminatedNationId);
+      if (!inAtt && !inDef) {
+        cleanedWars.push(w);
+        continue;
+      }
+      const nextAttackers = w.attackers.filter(
+        (id) => id !== eliminatedNationId && !nextNations[id]?.isEliminated
+      );
+      const nextDefenders = w.defenders.filter(
+        (id) => id !== eliminatedNationId && !nextNations[id]?.isEliminated
+      );
+      if (nextAttackers.length === 0 || nextDefenders.length === 0) {
+        continue;
+      }
+      cleanedWars.push({
+        ...w,
+        attackerId:
+          w.attackerId === eliminatedNationId ? nextAttackers[0] : w.attackerId,
+        defenderId:
+          w.defenderId === eliminatedNationId ? nextDefenders[0] : w.defenderId,
+        attackers: nextAttackers,
+        defenders: nextDefenders,
+      });
+    }
+    nextWars = cleanedWars;
+  }
+
+  const nextEnvoys = diplomaticEnvoys
+    ? diplomaticEnvoys.filter((e) => e.targetNationId !== eliminatedNationId)
+    : undefined;
+
+  const clearIncomingOffer = Boolean(
+    incomingOffer &&
+      (incomingOffer.fromNationId === eliminatedNationId ||
+        incomingOffer.targetNationId === eliminatedNationId)
+  );
+
+  return {
+    nations: nextNations,
+    relations: nextRelations,
+    ...(nextWars !== undefined ? { wars: nextWars } : {}),
+    ...(nextEnvoys !== undefined ? { diplomaticEnvoys: nextEnvoys } : {}),
+    clearIncomingOffer,
+  };
+}
+
+/**
+ * Ensures that when a conquered/unassimilated province rebels to `rebelNationId`
+ * from `sovereignNationId`, any existing truce or non-aggression pact is immediately
+ * cleared and an active Rebellion Suppression War (`isRebellionWar: true`) exists so
+ * both the player and AI Commander can immediately march in and retake the rebelled city.
+ */
+export function ensureRebellionWarAndClearTruce(params: {
+  sovereignNationId: string;
+  rebelNationId: string;
+  territoryName: string;
+  nations: Record<string, Nation>;
+  relations: Record<string, DiplomaticRelation>;
+  wars: ActiveWar[];
+  tick: number;
+}): {
+  relations: Record<string, DiplomaticRelation>;
+  wars: ActiveWar[];
+} {
+  const {
+    sovereignNationId,
+    rebelNationId,
+    territoryName,
+    nations,
+    relations,
+    wars,
+    tick,
+  } = params;
+  if (!sovereignNationId || !rebelNationId || sovereignNationId === rebelNationId) {
+    return { relations, wars };
+  }
+
+  const key = relationKey(sovereignNationId, rebelNationId);
+  const existingRel = getOrCreateRelation(relations, sovereignNationId, rebelNationId);
+  const nextRelations: Record<string, DiplomaticRelation> = {
+    ...relations,
+    [key]: {
+      ...existingRel,
+      isAllied: false,
+      allianceType: null,
+      hasNonAggression: false,
+      hasTradeAgreement: false,
+      hasMilitaryAccess: false,
+      truceUntilTick: 0,
+      score: Math.min(existingRel.score, -65),
+    },
+  };
+
+  const existingWar = isAtWar(wars, sovereignNationId, rebelNationId);
+  if (existingWar) {
+    return { relations: nextRelations, wars };
+  }
+
+  const sovName = nations[sovereignNationId]?.name || 'Devlet';
+  const rebName = nations[rebelNationId]?.name || territoryName;
+  const rebellionWar: ActiveWar = {
+    id: `war_rebellion_${tick}_${sovereignNationId}_${rebelNationId}`,
+    name: `${rebName} İsyan Harekâtı (${sovName})`,
+    attackerId: sovereignNationId,
+    defenderId: rebelNationId,
+    attackers: [sovereignNationId],
+    defenders: [rebelNationId],
+    startedTick: tick,
+    attackerWarScore: 0,
+    casualtiesAttacker: 0,
+    casualtiesDefender: 0,
+    isRebellionWar: true,
+  };
+
+  return {
+    relations: nextRelations,
+    wars: [...wars, rebellionWar],
+  };
+}
+

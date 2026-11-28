@@ -61,7 +61,11 @@ export interface CommandDrawersProps {
     territoryId?: string,
     roundsPerCity?: number
   ) => void;
-  onHireMercenary?: (territoryId: string, companyId: string) => void;
+  onHireMercenary?: (
+    territoryId: string,
+    companyId: string,
+    customTroops?: number
+  ) => void;
   onRecruitOrAssignGeneral: (generalId: string) => void;
   onUpgradeBuilding: (territoryId: string, building: BuildingType) => void;
   onInvestSpecialtyProduction?: (
@@ -85,8 +89,8 @@ export interface CommandDrawersProps {
   onChangeIdeology: (newIdeology: IdeologyId) => void;
   onStartResearch?: (techId: string) => void;
   onCancelResearch?: () => void;
-  onBoostResearch?: () => void;
   onToggleAutoResearch?: () => void;
+  onOpenAssimilationModal?: () => void;
   onUnlockTech: (techId: string) => void;
   onEnactReform: (reformId: string) => void;
   onDiplomaticAction: (

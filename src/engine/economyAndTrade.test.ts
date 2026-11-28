@@ -1796,31 +1796,35 @@ test('toggleAutoResearchDomain starts next tech when toggled ON while idle and c
   );
 });
 
-test('both 1440 and 2026 tech trees expose 76 illustrated branching technologies across 10 eras (1444 -> 2026 Nuclear Missile) with valid prerequisites', async () => {
+test('both 1440 and 2026 tech trees expose 96 illustrated branching technologies across 12 eras (1444 -> 2035+) with valid prerequisites', async () => {
   const { TECH_TREE, TECH_TREE_1440 } = await import('../data/techAndArmyTiers');
 
   for (const [label, tree] of [
     ['1440', TECH_TREE_1440],
     ['2026', TECH_TREE],
   ] as const) {
-    assert.equal(tree.length, 76, `${label} tech tree must have 76 technologies`);
+    assert.equal(tree.length, 96, `${label} tech tree must have 96 technologies`);
     const ids = new Set(tree.map((t) => t.id));
-    assert.equal(ids.size, 76, `${label} tech IDs must be unique`);
-    assert.ok(ids.has('mil_10'), `${label} tech tree must culminate in mil_10 (Nükleer Füze)`);
+    assert.equal(ids.size, 96, `${label} tech IDs must be unique`);
+    assert.ok(ids.has('mil_10'), `${label} tech tree must include mil_10 (Nükleer Füze)`);
+    assert.ok(ids.has('mil_12'), `${label} tech tree must culminate in Era 12 mil_12`);
 
     for (const branch of ['MILITARY', 'ECONOMY', 'ADMINISTRATION', 'SCIENCE'] as const) {
       const branchItems = tree.filter((t) => t.branch === branch);
-      assert.ok(
-        branchItems.length >= 18 && branchItems.length <= 20,
-        `${label} ${branch} must have 18-20 techs across 10 eras (got ${branchItems.length})`
+      assert.equal(
+        branchItems.length,
+        24,
+        `${label} ${branch} must have 24 techs across 12 eras (got ${branchItems.length})`
       );
-      assert.ok(
-        branchItems.filter((t) => (t.subRow ?? 0) === 0).length >= 9,
-        `${label} ${branch} main track must span 9-10 tiers`
+      assert.equal(
+        branchItems.filter((t) => (t.subRow ?? 0) === 0).length,
+        12,
+        `${label} ${branch} main track must span 12 tiers`
       );
-      assert.ok(
-        branchItems.filter((t) => t.subRow === 1).length >= 9,
-        `${label} ${branch} specialist track must span 9-10 tiers`
+      assert.equal(
+        branchItems.filter((t) => t.subRow === 1).length,
+        12,
+        `${label} ${branch} specialist track must span 12 tiers`
       );
     }
 
@@ -2457,4 +2461,187 @@ test('1440 campaign starts with slower research speed and tighter treasury/manpo
     `Day-1 Ottoman dailyManpower (${econ.dailyManpower}) should stay tight so barracks/granaries matter`
   );
 });
+
+test('assimilation efficiency, wartime occupation exclusion, custom gold-only mercenaries, hundred-day builds, and multi-stage Rise Eras work end-to-end', async () => {
+  const { formEmpireDomain } = await import('./empireAndArmyActions');
+  const { recruitUnitDomain, MERCENARY_COMPANIES } = await import('./actions/recruitmentActions');
+  const { getRiseErasForNation } = await import('../data/world2026Data');
+
+  const nation = mkFaz3Nation('792', {
+    name: 'Osmanlı Devleti',
+    treasury: 12000,
+    manpower: 25000,
+    stability: 80,
+    unlockedTechs: ['eco_1', 'mil_1', 'mil_2', 'adm_1', 'sci_1'],
+  });
+  const coreCity = mkFaz3Territory('792_EDR', {
+    ownerId: '792',
+    name: 'Edirne',
+    isCapital: true,
+    coreOwnerId: '792',
+    assimilation: 100,
+    baseGdp: 120,
+    population: 8000,
+    garrison: 6000,
+    buildings: {
+      factory: 1,
+      barracks: 1,
+      fortress: 1,
+      university: 1,
+      tradeHub: 1,
+      supplyDepot: 0,
+      artilleryFoundry: 1,
+      courthouse: 1,
+      roadNetwork: 1,
+      observatory: 1,
+    },
+  });
+  const unassimilatedCity = mkFaz3Territory('300_ATH', {
+    ownerId: '792',
+    name: 'Atina',
+    coreOwnerId: '300',
+    assimilation: 20,
+    isOccupied: false,
+    baseGdp: 150,
+    population: 9000,
+    garrison: 2000,
+    buildings: {
+      factory: 2,
+      barracks: 2,
+      fortress: 0,
+      university: 2,
+      tradeHub: 1,
+      supplyDepot: 0,
+    },
+  });
+  const occupiedWartimeCity = mkFaz3Territory('300_IST', {
+    ownerId: '792',
+    name: 'Kostantiniyye',
+    coreOwnerId: '300',
+    assimilation: 15,
+    isOccupied: true,
+    occupiedById: '792',
+    occupiedFromId: '300',
+    baseGdp: 300,
+    population: 25000,
+    garrison: 4000,
+    buildings: {
+      factory: 4,
+      barracks: 4,
+      fortress: 2,
+      university: 3,
+      tradeHub: 3,
+      supplyDepot: 2,
+    },
+  });
+
+  // 1. Wartime-occupied city yields 0 tax/prod/research/manpower while still charging garrison upkeep
+  const econWithOccupied = calculateNationEconomy(
+    nation,
+    { '792_EDR': coreCity, '300_ATH': unassimilatedCity, '300_IST': occupiedWartimeCity },
+    { '792': nation },
+    {},
+    []
+  );
+  const econWithoutOccupied = calculateNationEconomy(
+    nation,
+    { '792_EDR': coreCity, '300_ATH': unassimilatedCity },
+    { '792': nation },
+    {},
+    []
+  );
+  assert.equal(econWithOccupied.taxIncome, econWithoutOccupied.taxIncome);
+  assert.equal(econWithOccupied.productionIncome, econWithoutOccupied.productionIncome);
+  assert.equal(econWithOccupied.dailyResearch, econWithoutOccupied.dailyResearch);
+  assert.ok(econWithOccupied.militaryUpkeep > econWithoutOccupied.militaryUpkeep);
+
+  // 2. Assimilating Atina from 20% -> 100% substantially boosts tax, production, and research
+  const econFullyAssimilated = calculateNationEconomy(
+    nation,
+    {
+      '792_EDR': coreCity,
+      '300_ATH': { ...unassimilatedCity, assimilation: 100 },
+    },
+    { '792': nation },
+    {},
+    []
+  );
+  assert.ok(econFullyAssimilated.taxIncome > econWithoutOccupied.taxIncome);
+  assert.ok(econFullyAssimilated.productionIncome > econWithoutOccupied.productionIncome);
+  assert.ok(econFullyAssimilated.dailyResearch > econWithoutOccupied.dailyResearch);
+
+  // 3. Wartime-occupied city blocks construction & recruitment; permanent city queues >=110-day build
+  const blockedBuild = upgradeBuildingDomain({
+    territoryId: '300_IST',
+    building: 'factory',
+    playerNationId: '792',
+    nations: { '792': nation },
+    territories: { '792_EDR': coreCity, '300_IST': occupiedWartimeCity },
+  });
+  assert.equal(blockedBuild.territories, undefined);
+
+  const blockedRecruit = recruitUnitDomain({
+    territoryId: '300_IST',
+    unitType: 'infantry',
+    amount: 1000,
+    baseGoldCost: 150,
+    playerNationId: '792',
+    nations: { '792': nation },
+    territories: { '792_EDR': coreCity, '300_IST': occupiedWartimeCity },
+  });
+  assert.equal(blockedRecruit.territories, undefined);
+
+  const validBuild = upgradeBuildingDomain({
+    territoryId: '792_EDR',
+    building: 'courthouse',
+    playerNationId: '792',
+    nations: { '792': nation },
+    territories: { '792_EDR': coreCity },
+  });
+  const queuedDays = validBuild.territories?.['792_EDR']?.constructionQueue?.[0]?.totalDays ?? 0;
+  assert.ok(queuedDays >= 110, `Building duration (${queuedDays}) must be >= 110 days`);
+
+  // 4. Custom-count mercenary hiring spends only Gold (0 manpower) and blocks occupied cities
+  const mercCompanyId = MERCENARY_COMPANIES[0].id;
+  const blockedMerc = hireMercenaryDomain({
+    territoryId: '300_IST',
+    companyId: mercCompanyId,
+    customTroops: 3500,
+    playerNationId: '792',
+    nations: { '792': nation },
+    territories: { '792_EDR': coreCity, '300_IST': occupiedWartimeCity },
+  });
+  assert.equal(blockedMerc.territories, undefined);
+
+  const hiredMerc = hireMercenaryDomain({
+    territoryId: '792_EDR',
+    companyId: mercCompanyId,
+    customTroops: 3500,
+    playerNationId: '792',
+    nations: { '792': nation },
+    territories: { '792_EDR': coreCity },
+  });
+  assert.equal(
+    hiredMerc.territories?.['792_EDR']?.recruitmentQueue?.[0]?.troops,
+    3500,
+    'Mercenary contract must queue exact customTroops count (3,500)'
+  );
+  assert.equal(hiredMerc.nations?.['792']?.manpower, nation.manpower, 'Mercenaries must spend 0 manpower');
+  assert.ok((hiredMerc.nations?.['792']?.treasury ?? 0) < nation.treasury);
+
+  // 5. Country-specific multi-stage Rise Eras enforce prerequisite stage ordering
+  const ottEras = getRiseErasForNation('792');
+  assert.ok(ottEras.length >= 3, 'Ottoman/Turkey must have at least 3 historical Rise stages');
+  const stage2Early = formEmpireDomain({
+    empireId: 'rise_ott_2_cihan_imparatorlugu',
+    playerNationId: '792',
+    nations: { '792': nation },
+    territories: { '792_EDR': coreCity },
+    newsEvents: [],
+    tick: 10,
+    gameMode: 'EMPIRES_1440',
+  });
+  assert.equal(stage2Early.nations, undefined, 'Stage II Rise Era must require Stage I completion first');
+});
+
 

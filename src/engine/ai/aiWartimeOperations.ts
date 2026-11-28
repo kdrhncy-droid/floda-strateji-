@@ -343,6 +343,7 @@ export function evaluateWartimeAiOperations(params: {
         const liveTarget = nextTerritories[bolsterTarget.id] || bolsterTarget;
         const maxGarrisonCap = Math.min(54000, 32000 + ownedProvs.length * 2200);
         if (
+          liveTarget.isOccupied ||
           liveTarget.siege ||
           liveTarget.garrison >= maxGarrisonCap ||
           actorNation.treasury < 200 ||
@@ -632,10 +633,10 @@ export function evaluateWartimeAiOperations(params: {
 
         if (viableTarget.ownerId === playerNationId) {
           playerAlerts.push(
-            `⚔️ DÜŞMAN TAARRUZU: ${actorNation.name} ordusu (${dispatchable.toLocaleString('tr-TR')} asker) ${srcProv.name} üzerinden ${viableTarget.name} eyaletimize saldırıya geçti!`
+            `DÜŞMAN TAARRUZU: ${actorNation.name} ordusu (${dispatchable.toLocaleString('tr-TR')} asker) ${srcProv.name} üzerinden ${viableTarget.name} eyaletimize saldırıya geçti!`
           );
           newsItems.push({
-            title: `⚔️ ${actorNation.name} Karşı Taarruzu: ${viableTarget.name}`,
+            title: `${actorNation.name} Karşı Taarruzu: ${viableTarget.name}`,
             description: `${actorNation.name} komutanlığı ${srcProv.name} cephesinden ${viableTarget.name} eyaletimize ${dispatchable.toLocaleString('tr-TR')} kişilik orduyla taarruz başlattı!`,
             type: 'WAR',
           });
@@ -788,7 +789,7 @@ export function evaluateWartimeAiOperations(params: {
 
           if (isFirstHopAttack && firstHopTerr?.ownerId === playerNationId) {
             playerAlerts.push(
-              `⚔️ DÜŞMAN TAARRUZU: ${actorNation.name} ordusu (${moveTroops.toLocaleString('tr-TR')} asker) ${firstHopTerr.name} eyaletimize yürüyor!`
+              `DÜŞMAN TAARRUZU: ${actorNation.name} ordusu (${moveTroops.toLocaleString('tr-TR')} asker) ${firstHopTerr.name} eyaletimize yürüyor!`
             );
           }
 

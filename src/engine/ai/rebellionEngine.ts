@@ -19,7 +19,9 @@ export function evaluateWeeklyUnrestAndRebellions(
 
     const isCore = t.coreOwnerId === t.ownerId;
     const welfareRelief = Math.max(0, ((owner.budget?.welfare ?? 15) - 20) * 0.08);
-    const depotRelief = (t.buildings?.supplyDepot ?? 0) * 1.2;
+    const depotRelief =
+      (t.buildings?.supplyDepot ?? 0) * 1.2 +
+      (t.buildings?.courthouse ?? 0) * 1.5;
     const taxPressure = Math.max(0, ((owner.taxRate ?? 30) - 30) * 0.15);
 
     let nextUnrest = t.unrest;
@@ -35,7 +37,8 @@ export function evaluateWeeklyUnrestAndRebellions(
       nextUnrest = Math.max(0, Math.min(100, Math.round(t.unrest + coreDrift)));
     }
 
-    if (!isCore && nextUnrest >= 85) {
+    // Wartime-occupied provinces (`isOccupied`) accumulate unrest, but NEVER secede into a separate peacetime rebellion before peace!
+    if (!isCore && !t.isOccupied && nextUnrest >= 85) {
       if (t.garrison >= 15000) {
         const loss = 2500;
         const survivingRatio = Math.max(0.5, (t.garrison - loss) / t.garrison);
@@ -46,6 +49,7 @@ export function evaluateWeeklyUnrestAndRebellions(
           unrest: 48,
         };
         rebellionEvents.push({
+          territoryId: t.id,
           territoryName: t.name,
           ownerId: t.ownerId,
           restoredOwnerId: t.coreOwnerId,
@@ -53,16 +57,26 @@ export function evaluateWeeklyUnrestAndRebellions(
         });
       } else {
         const restoredId = nations[t.coreOwnerId] ? t.coreOwnerId : t.ownerId;
+        const rebelGarrison = Math.max(
+          4500,
+          Math.min(10000, Math.round((t.population || 600_000) * 0.008))
+        );
+        const rebelInf = Math.round(rebelGarrison * 0.8);
+        const rebelArm = rebelGarrison - rebelInf;
         nextTerrs[t.id] = {
           ...t,
           ownerId: restoredId,
           isOccupied: false,
           occupiedById: undefined,
-          garrison: 12000,
-          units: { infantry: 9500, armor: 2000, airDrone: 500 },
+          occupiedFromId: undefined,
+          rebelledFromOwnerId: restoredId !== t.ownerId ? t.ownerId : undefined,
+          siege: null,
+          garrison: rebelGarrison,
+          units: { infantry: rebelInf, armor: rebelArm, airDrone: 0 },
           unrest: 12,
         };
         rebellionEvents.push({
+          territoryId: t.id,
           territoryName: t.name,
           ownerId: t.ownerId,
           restoredOwnerId: restoredId,

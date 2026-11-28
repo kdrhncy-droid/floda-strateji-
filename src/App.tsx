@@ -38,6 +38,10 @@ import { WorldMapCanvas } from './components/WorldMapCanvas';
 import { TimelapsePlayerOverlay } from './components/hud/TimelapsePlayerOverlay';
 import { GameErrorBoundary } from './components/GameErrorBoundary';
 import { WarMoveConfirmationModal } from './components/modals/WarMoveConfirmationModal';
+import {
+  AssimilationManagementModal,
+  PostPeaceAssimilationBanner,
+} from './components/modals/PostPeaceAssimilationModal';
 import { getClockSpeedProfile } from './engine/gameSettings';
 import { useTimelapsePlayback } from './hooks/useTimelapsePlayback';
 import { useGameKeyboardShortcuts } from './hooks/useGameKeyboardShortcuts';
@@ -57,7 +61,7 @@ const AoH3BattleOverviewModal = lazy(() =>
   }))
 );
 const UnifiedWarAndPeaceModal = lazy(() =>
-  import('./components/AoH3BattleOverviewModal').then((m) => ({
+  import('./components/modals/UnifiedWarAndPeaceModal').then((m) => ({
     default: m.UnifiedWarAndPeaceModal,
   }))
 );
@@ -123,6 +127,8 @@ function GameAppInner() {
     activeCrisis,
     activeSuccession,
     incomingDiplomaticOffer,
+    postPeaceAssimilationPrompt,
+    showAssimilationModal,
     activeBattleOverviewTerritoryId,
     activeWarModalId,
     pendingWarMove,
@@ -904,12 +910,43 @@ function GameAppInner() {
                   activeCrisis ||
                   activeSuccession ||
                   showSystemModal ||
+                  showAssimilationModal ||
                   activeWarModalId ||
                   inspectedNationId ||
                   pendingWarMove ||
                   pendingWarDeclarationTargetId
               )}
               onRespond={store.respondToDiplomaticOffer}
+            />
+
+            <PostPeaceAssimilationBanner
+              prompt={postPeaceAssimilationPrompt}
+              territories={territories}
+              playerNation={nations[playerNationId]}
+              hidden={Boolean(
+                screenState !== 'PLAYING' ||
+                  showAssimilationModal ||
+                  activeCrisis ||
+                  activeSuccession ||
+                  showSystemModal ||
+                  activeWarModalId ||
+                  pendingWarMove ||
+                  pendingWarDeclarationTargetId
+              )}
+              onOpenAssimilationScreen={store.openPostPeaceAssimilationScreen}
+              onBatchAssimilateNow={store.batchAssimilate}
+              onDismiss={store.dismissPostPeaceAssimilationPrompt}
+            />
+
+            <AssimilationManagementModal
+              open={showAssimilationModal && screenState === 'PLAYING'}
+              playerNation={nations[playerNationId]}
+              territories={territories}
+              highlightedTerritoryIds={postPeaceAssimilationPrompt?.territoryIds}
+              onClose={() => store.setShowAssimilationModal(false)}
+              onAssimilateTerritory={store.assimilateTerritory}
+              onBatchAssimilate={store.batchAssimilate}
+              onSelectTerritory={store.selectTerritory}
             />
 
             <MapModePillBar
@@ -1145,8 +1182,8 @@ function GameAppInner() {
               onChangeIdeology={store.changeIdeology}
               onStartResearch={store.startResearch}
               onCancelResearch={store.cancelResearch}
-              onBoostResearch={store.boostResearch}
               onToggleAutoResearch={store.toggleAutoResearch}
+              onOpenAssimilationModal={() => store.setShowAssimilationModal(true)}
               onUnlockTech={store.unlockTech}
               onEnactReform={store.enactReform}
               onDiplomaticAction={store.diplomaticAction}

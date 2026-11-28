@@ -549,7 +549,9 @@ export function evaluatePlayerAiCommander(
       if (!isAtWar(wars, playerNationId, enemyTerr.ownerId)) continue;
 
       const isPrimaryEnemy = primaryEnemyIds.has(enemyTerr.ownerId);
-      const isLostCore = enemyTerr.coreOwnerId === playerNationId;
+      const isRebelledCity = enemyTerr.rebelledFromOwnerId === playerNationId;
+      const isLostCore =
+        enemyTerr.coreOwnerId === playerNationId || isRebelledCity;
 
       // Do NOT divert armies into undefended (0-garrison) provinces of a secondary war ally
       // while the primary war enemy still holds territories (ally lands cannot be annexed in peace!)
@@ -580,8 +582,11 @@ export function evaluatePlayerAiCommander(
         Math.max(400, enemyTerr.garrison) * computeTerrainDefenseMultiplier(enemyTerr);
       const effectiveOffense = (sendable + alreadyIncoming * 0.85) * playerTierMod;
 
-      // Require realistic advantage per stance
-      if (effectiveOffense < effectiveDefense * stanceProfile.attackRatioThreshold) continue;
+      // Require realistic advantage per stance (slightly lower threshold when crushing internal rebellion!)
+      const reqRatio = isRebelledCity
+        ? Math.min(0.95, stanceProfile.attackRatioThreshold * 0.82)
+        : stanceProfile.attackRatioThreshold;
+      if (effectiveOffense < effectiveDefense * reqRatio) continue;
 
       // Skip target if already besieged cleanly by player with no enemy garrison remaining
       if (
@@ -606,6 +611,7 @@ export function evaluatePlayerAiCommander(
       const distPenalty = sphericalDegDist(src.centroid, enemyTerr.centroid) * 280;
       const strategicScore =
         (isPrimaryEnemy ? 8500 : -3500) +
+        (isRebelledCity ? 12000 : 0) +
         (isLastPocket ? 5500 : 0) +
         (isLostCore ? 5000 : 0) +
         (enemyTerr.isCapital ? 4200 : 0) +
@@ -1012,6 +1018,6 @@ export function evaluatePlayerAiCommander(
     ...(seaArmiesModified ? { updatedSeaArmies: workingSeaArmies } : {}),
     newMovements,
     actionCount: newMovements.length,
-    summaryToast: `🤖 YZ Komutanı ${newMovements.length} birlik sevk etti (${summaryLabels.slice(0, 2).join(', ')})`,
+    summaryToast: `YZ Komutanı ${newMovements.length} birlik sevk etti (${summaryLabels.slice(0, 2).join(', ')})`,
   };
 }

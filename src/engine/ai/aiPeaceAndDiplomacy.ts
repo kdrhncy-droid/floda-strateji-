@@ -340,7 +340,7 @@ export function evaluateAiDiplomacyAndOffers(params: {
         },
       };
       diploNewsItem = {
-        title: `🛡️ Bölgesel Savunma Paktı: ${actorNation.name} & ${peer.name}`,
+        title: `Bölgesel Savunma Paktı: ${actorNation.name} & ${peer.name}`,
         description: compat.sharesCommonWarEnemy
           ? `${actorNation.name} ve ${peer.name}, ortak savaş düşmanlarına karşı savunma paktı kurdu.`
           : compat.sharesCommonThreat
@@ -375,7 +375,7 @@ export function evaluateAiDiplomacyAndOffers(params: {
         },
       };
       diploNewsItem = {
-        title: `⚔️ Saldırı Koalisyonu: ${actorNation.name} & ${peer.name}`,
+        title: `Saldırı Koalisyonu: ${actorNation.name} & ${peer.name}`,
         description: `${actorNation.name} ile ${peer.name}, mevcut savunma paktını ortak taarruz ittifakına yükseltti.`,
         type: 'COALITION',
       };
@@ -555,13 +555,13 @@ export function evaluateAiDiplomacyAndOffers(params: {
       };
       if (embargoTargetId === playerNationId) {
         diploNewsItem = {
-          title: `🚫 Ticaret Ambargosu: ${actorNation.name}`,
+          title: `Ticaret Ambargosu: ${actorNation.name}`,
           description: `${actorNation.name}, yükselen gerilim ve agresif genişleme nedeniyle devletimize ticaret ambargosu başlattı.`,
           type: 'COALITION',
         };
       } else if (targetNat) {
         diploNewsItem = {
-          title: `🚫 Ambargo: ${actorNation.name} → ${targetNat.name}`,
+          title: `Ambargo: ${actorNation.name} → ${targetNat.name}`,
           description: `${actorNation.name}, ${targetNat.name} devletine ekonomik yaptırım ve ticaret ambargosu uyguladı.`,
           type: 'ECONOMY',
         };
@@ -859,10 +859,33 @@ export function evaluateAiOffensiveWarDeclaration(params: {
           nations
         );
 
+        const playerNation = nations[playerNationId];
+        const playerIsSubject =
+          playerNation?.vassalOf === actorId ||
+          playerNation?.vassalOf === targetOwner.id;
+
+        const playerInvitedOffensive =
+          targetOwner.id !== playerNationId &&
+          !playerIsSubject &&
+          resolution.attackers.includes(playerNationId);
+        const playerInvitedDefensive =
+          targetOwner.id !== playerNationId &&
+          !playerIsSubject &&
+          resolution.defenders.includes(playerNationId);
+
+        const initialAttackers = playerInvitedOffensive
+          ? resolution.attackers.filter((id) => id !== playerNationId)
+          : resolution.attackers;
+        const initialDefenders = playerInvitedDefensive
+          ? resolution.defenders.filter((id) => id !== playerNationId)
+          : resolution.defenders;
+
         const defAllyNames = resolution.defensiveAlliesCalled
+          .filter((id) => !playerInvitedDefensive || id !== playerNationId)
           .map((id) => nations[id]?.name)
           .filter(Boolean);
         const attAllyNames = resolution.offensiveAlliesCalled
+          .filter((id) => !playerInvitedOffensive || id !== playerNationId)
           .map((id) => nations[id]?.name)
           .filter(Boolean);
 
@@ -881,21 +904,46 @@ export function evaluateAiOffensiveWarDeclaration(params: {
             : `${actorNation.name} - ${targetOwner.name} Savaşı`,
           attackerId: actorId,
           defenderId: targetOwner.id,
-          attackers: resolution.attackers,
-          defenders: resolution.defenders,
+          attackers: initialAttackers,
+          defenders: initialDefenders,
           startedTick: nextTick,
           attackerWarScore: 0,
           casualtiesAttacker: 0,
           casualtiesDefender: 0,
         };
 
+        let callToArmsOffer: IncomingDiplomaticOffer | undefined;
         let alertMessage: string | undefined;
         if (targetOwner.id === playerNationId) {
           alertMessage = `DİKKAT: ${actorNation.name} devletimize savaş ilan etti!`;
-        } else if (resolution.defenders.includes(playerNationId)) {
-          alertMessage = `🛡️ SAVUNMA PAKTI TETİKLENDİ: Müttefikiniz ${targetOwner.name} saldırıya uğradı! Pakt gereği ${actorNation.name} ile savunma savaşına dahil edildiniz.`;
-        } else if (resolution.attackers.includes(playerNationId)) {
-          alertMessage = `⚔️ SALDIRI PAKTI DEVREDE: Saldırı paktı ortağınız ${actorNation.name}, ${targetOwner.name} hedefine taarruz başlattı.`;
+        } else if (playerInvitedDefensive) {
+          callToArmsOffer = {
+            id: `cta_def_${nextTick}_${targetOwner.id}_${actorId}`,
+            fromNationId: targetOwner.id,
+            kind: 'CALL_TO_ARMS_DEFENSIVE',
+            warId: newWar.id,
+            targetNationId: actorId,
+            createdTick: nextTick,
+            expiresTick: nextTick + 14,
+            message: `Müttefikiniz ${targetOwner.name}, ${actorNation.name} saldırısına uğradı! Savunma paktı gereği savaşa katılmak istiyor musunuz?`,
+          };
+          alertMessage = `SAVAŞ ÇAĞRISI: Müttefikiniz ${targetOwner.name}, ${actorNation.name} karşısında savunma desteği talep ediyor!`;
+        } else if (playerInvitedOffensive) {
+          callToArmsOffer = {
+            id: `cta_off_${nextTick}_${actorId}_${targetOwner.id}`,
+            fromNationId: actorId,
+            kind: 'CALL_TO_ARMS_OFFENSIVE',
+            warId: newWar.id,
+            targetNationId: targetOwner.id,
+            createdTick: nextTick,
+            expiresTick: nextTick + 14,
+            message: `Müttefikiniz ${actorNation.name}, ${targetOwner.name} devletine savaş açtı ve taarruza katılmanızı teklif ediyor.`,
+          };
+          alertMessage = `SAVAŞ DAVETİ: Müttefikiniz ${actorNation.name}, ${targetOwner.name} savaşına katılmanızı istiyor.`;
+        } else if (initialDefenders.includes(playerNationId)) {
+          alertMessage = `HİMAYE SAVAŞI: Metbu devletiniz ${targetOwner.name} yanında savaşa dahil oldunuz.`;
+        } else if (initialAttackers.includes(playerNationId)) {
+          alertMessage = `HİMAYE SAVAŞI: Metbu devletiniz ${actorNation.name} yanında savaşa dahil oldunuz.`;
         }
 
         return {
@@ -903,6 +951,7 @@ export function evaluateAiOffensiveWarDeclaration(params: {
           updatedTerritories,
           updatedRelations,
           newWar,
+          ...(callToArmsOffer ? { incomingOffer: callToArmsOffer } : {}),
           newsItem: {
             title: newWar.name,
             description:

@@ -9,6 +9,7 @@ import {
   GameModeId,
   IncomingDiplomaticOffer,
   Nation,
+  PostPeaceAssimilationPrompt,
   SeaArmy,
   SpeedLevel,
   SuccessionEvent,
@@ -83,6 +84,7 @@ export interface GameTickOutput {
   triggeredSuccession: SuccessionEvent | null;
   incomingDiplomaticOffer?: IncomingDiplomaticOffer | null;
   clearIncomingOffer?: boolean;
+  postPeaceAssimilationPrompt?: PostPeaceAssimilationPrompt;
   diplomaticEnvoys?: DiplomaticEnvoy[];
   warAnnouncements?: WarAnnouncement[];
   shouldPause: boolean;
@@ -207,6 +209,7 @@ export interface TickContext {
   triggeredSuccession: SuccessionEvent | null;
   incomingDiplomaticOffer: IncomingDiplomaticOffer | null | undefined;
   clearIncomingOffer: boolean;
+  postPeaceAssimilationPrompt: PostPeaceAssimilationPrompt | undefined;
   shouldPause: boolean;
 
   writeNation(id: string, nat: Nation): void;
@@ -278,6 +281,7 @@ export function createTickContext(input: GameTickInput): TickContext {
     triggeredSuccession: null,
     incomingDiplomaticOffer: undefined,
     clearIncomingOffer: false,
+    postPeaceAssimilationPrompt: undefined,
     shouldPause: false,
 
     writeNation(id: string, nat: Nation) {
@@ -416,7 +420,9 @@ export function createTickContext(input: GameTickInput): TickContext {
           : previousOwnerId;
       const isCoreForConqueror = target.coreOwnerId === conquerorId;
       const isRightfulOwner =
-        isCoreForConqueror || preOccupationOwnerId === conquerorId;
+        isCoreForConqueror ||
+        preOccupationOwnerId === conquerorId ||
+        target.rebelledFromOwnerId === conquerorId;
       ctx.writeTerritory(target.id, {
         ...target,
         ownerId: conquerorId,
@@ -429,12 +435,15 @@ export function createTickContext(input: GameTickInput): TickContext {
         assimilation: isCoreForConqueror
           ? 100
           : isRightfulOwner
-          ? Math.max(25, target.assimilation ?? 50)
+          ? Math.max(30, target.assimilation ?? 45)
           : 25,
         isAssimilating: false,
         isOccupied: !isRightfulOwner,
         occupiedById: isRightfulOwner ? undefined : conquerorId,
         occupiedFromId: isRightfulOwner ? undefined : preOccupationOwnerId,
+        rebelledFromOwnerId: isRightfulOwner
+          ? undefined
+          : target.rebelledFromOwnerId,
         ...(typeof wallHp === 'number' ? { castleWallHp: wallHp } : {}),
         ...(clearSiege ? { siege: null } : {}),
       });
@@ -513,6 +522,9 @@ export function finalizeTickOutput(ctx: TickContext): GameTickOutput {
       ? { incomingDiplomaticOffer: ctx.incomingDiplomaticOffer }
       : {}),
     ...(ctx.clearIncomingOffer ? { clearIncomingOffer: ctx.clearIncomingOffer } : {}),
+    ...(ctx.postPeaceAssimilationPrompt !== undefined
+      ? { postPeaceAssimilationPrompt: ctx.postPeaceAssimilationPrompt }
+      : {}),
     ...(ctx.nextEnvoys !== undefined ? { diplomaticEnvoys: ctx.nextEnvoys } : {}),
     ...(ctx.warAnnouncements.length > 0
       ? { warAnnouncements: ctx.warAnnouncements }
