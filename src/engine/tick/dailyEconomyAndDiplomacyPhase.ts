@@ -145,15 +145,27 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
     }
 
     if (activeProj) {
+      const activeTechDef = getTechTreeForMode(gameMode).find(
+        (t) => t.id === activeProj!.techId
+      );
+      if (activeTechDef) {
+        const liveAot = calculateAheadOfTimePenalty({
+          tech: activeTechDef,
+          tick: nextTick,
+          gameMode,
+        });
+        activeProj.totalCost = Math.min(
+          activeProj.totalCost,
+          liveAot.effectiveCost
+        );
+      }
       const dailyInvest = Math.max(0.25, econ.dailyResearch);
       activeProj.progress = Number(
         (activeProj.progress + dailyInvest).toFixed(2)
       );
       researchProgressByTech[activeProj.techId] = activeProj.progress;
       if (activeProj.progress >= activeProj.totalCost) {
-        const techDef = getTechTreeForMode(gameMode).find(
-          (t) => t.id === activeProj!.techId
-        );
+        const techDef = activeTechDef;
         const techName = techDef?.name || activeProj.techId;
         unlockedTechs.push(activeProj.techId);
         delete researchProgressByTech[activeProj.techId];
@@ -649,6 +661,20 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
       let aiTechAdvantagePoints = ai.techAdvantagePoints ?? 0;
 
       if (aiActiveProj) {
+        const aiTechDef = getTechTreeForMode(gameMode).find(
+          (t) => t.id === aiActiveProj!.techId
+        );
+        if (aiTechDef) {
+          const liveAiAot = calculateAheadOfTimePenalty({
+            tech: aiTechDef,
+            tick: nextTick,
+            gameMode,
+          });
+          aiActiveProj.totalCost = Math.min(
+            aiActiveProj.totalCost,
+            liveAiAot.effectiveCost
+          );
+        }
         aiActiveProj.progress = Number(
           (aiActiveProj.progress + weeklyAiResearch).toFixed(2)
         );
@@ -660,24 +686,44 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
           aiTechAdvantagePoints += 1;
         }
       } else {
-        const nextAiTech = getTechTreeForMode(gameMode).find(
+        const availableAiTechs = getTechTreeForMode(gameMode).filter(
           (t) =>
             !aiUnlocked.includes(t.id) &&
             (!t.prerequisite || aiUnlocked.includes(t.prerequisite))
         );
+        const branchPriority: Record<string, number> =
+          ai.aiPersonality === 'CONQUEROR' || ai.aiPersonality === 'REVANCHIST'
+            ? { MILITARY: 0, ADMINISTRATION: 1, ECONOMY: 2, SCIENCE: 3 }
+            : ai.aiPersonality === 'MERCHANT'
+            ? { ECONOMY: 0, SCIENCE: 1, ADMINISTRATION: 2, MILITARY: 3 }
+            : { ADMINISTRATION: 0, MILITARY: 1, SCIENCE: 2, ECONOMY: 3 };
+        const nextAiTech = availableAiTechs.sort((a, b) => {
+          if (a.tier !== b.tier) return a.tier - b.tier;
+          const pa = branchPriority[a.branch] ?? 2;
+          const pb = branchPriority[b.branch] ?? 2;
+          if (pa !== pb) return pa - pb;
+          return a.cost - b.cost;
+        })[0];
         if (nextAiTech) {
           const aot = calculateAheadOfTimePenalty({
             tech: nextAiTech,
             tick: nextTick,
             gameMode,
           });
+          const savedAiProg = Math.max(
+            0,
+            Math.min(
+              aot.effectiveCost,
+              Number(aiResearchProgressByTech[nextAiTech.id] ?? 0)
+            )
+          );
           aiActiveProj = {
             techId: nextAiTech.id,
-            progress: 0,
+            progress: savedAiProg,
             totalCost: aot.effectiveCost,
             startedTick: nextTick,
           };
-          aiResearchProgressByTech[nextAiTech.id] = 0;
+          aiResearchProgressByTech[nextAiTech.id] = savedAiProg;
         }
       }
 

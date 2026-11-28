@@ -533,3 +533,78 @@ test('hydrateSavedPayload safely hydrates legacy saves missing difficulty and te
   assert.equal(hydrated.nations['792'].techAdvantagePoints, 0);
   assert.deepEqual(hydrated.nations['792'].techAdvantages, {});
 });
+
+test('AI nations research lowest-tier technologies across branches instead of tunneling ahead-of-time Military, and active Ahead-of-Time totalCost decays as years advance', () => {
+  const player = makeTestNation({
+    id: 'P1',
+    unlockedTechs: ['mil_1', 'mil_1b'],
+    activeResearch: {
+      techId: 'mil_2', // Base cost 760, expected year 1460 -> 894 RP at tick 0, decays to 760 RP by year 1458
+      progress: 10,
+      totalCost: 894,
+      startedTick: 0,
+    },
+  });
+  const aiMerchant = makeTestNation({
+    id: 'AI_MERCH',
+    aiPersonality: 'MERCHANT',
+    // Already finished Tier-1 military (`mil_1` & `mil_1b`), still missing Tier-1 Economy/Science/Admin
+    unlockedTechs: ['mil_1', 'mil_1b'],
+    activeResearch: null,
+  });
+
+  const territories: Record<string, Territory> = {
+    T_P1: makeTestTerritory({
+      id: 'T_P1',
+      ownerId: 'P1',
+      coreOwnerId: 'P1',
+      isCapital: true,
+      baseGdp: 80,
+    }),
+    T_AI: makeTestTerritory({
+      id: 'T_AI',
+      ownerId: 'AI_MERCH',
+      coreOwnerId: 'AI_MERCH',
+      isCapital: true,
+      baseGdp: 80,
+    }),
+  };
+
+  // Run weekly tick at year ~1458 (nextTick = 6573 = 939 * 7, inside 4-year grace window of 1460 -> 0% AoT penalty)
+  const out = computeGameTick({
+    nations: { P1: player, AI_MERCH: aiMerchant },
+    territories,
+    relations: {},
+    wars: [],
+    battles: [],
+    movements: [],
+    seaArmies: [],
+    newsEvents: [],
+    playerNationId: 'P1',
+    tick: 6572,
+    hour: 22,
+    hoursStep: 2,
+    speed: 1,
+    gameMode: 'EMPIRES_1440',
+    settings: DEFAULT_GAME_SETTINGS,
+    campaignDifficulty: 'NORMAL',
+  });
+
+  // 1. Player's active `mil_2` totalCost must decay from 894 down to base cost 760 without penalty
+  const updatedPlayer = out.nations.P1;
+  assert.equal(
+    updatedPlayer.activeResearch?.totalCost,
+    760,
+    `Expected Ahead-of-Time totalCost to decay to base 760 as historical era arrived, got ${updatedPlayer.activeResearch?.totalCost}`
+  );
+
+  // 2. Merchant AI with Tier-1 military already unlocked must pick Tier-1 Economy (`eco_1`) rather than Tier-2 Military (`mil_2`)
+  const updatedAi = out.nations.AI_MERCH;
+  assert.ok(updatedAi.activeResearch, 'AI must start a new research project on weekly tick');
+  assert.equal(
+    updatedAi.activeResearch!.techId,
+    'eco_1',
+    `Expected Merchant AI to pick Tier-1 Economy before Tier-2 Military, got ${updatedAi.activeResearch!.techId}`
+  );
+});
+

@@ -447,61 +447,74 @@
 }
 
 /* =========================================================================
-   Mobile Landscape (max-height: 500px): AoH3-Style Left-Vertical Docked Menu
-   Economy & Government/Tech drawers dock cleanly to the left edge while
-   keeping the right side of the world map visible & interactive.
+   Mobile Landscape (max-height: 540px): AoH3-Style Left-Vertical Docked Menu
+   Economy & Government/Tech drawers dock cleanly right next to the left
+   vertical nav rail and below the top HUD bar, keeping both HUD controls
+   and the right half of the world map 100% visible & interactive.
    ========================================================================= */
-@media (max-height: 500px) and (orientation: landscape) {
+@media (max-height: 540px) and (orientation: landscape) {
   .hud-drawer-wrapper[data-drawer-tab="ECONOMY"],
   .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] {
     position: fixed !important;
-    top: 0 !important;
-    bottom: 0 !important;
-    left: 0 !important;
+    top: 2.85rem !important;
+    bottom: max(0.35rem, env(safe-area-inset-bottom, 0px)) !important;
+    left: calc(4.45rem + env(safe-area-inset-left, 0px)) !important;
     right: auto !important;
-    width: clamp(320px, 44vw, 420px) !important;
-    max-width: clamp(320px, 44vw, 420px) !important;
-    height: 100dvh !important;
+    width: clamp(300px, 46vw, 420px) !important;
+    max-width: calc(100vw - 4.95rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) !important;
+    height: auto !important;
     margin: 0 !important;
     padding: 0 !important;
-    padding-left: env(safe-area-inset-left, 0px) !important;
-    z-index: 45 !important;
+    z-index: 40 !important;
     pointer-events: none !important;
     display: flex !important;
     flex-direction: column !important;
   }
 
-  .hud-drawer-wrapper[data-drawer-tab="ECONOMY"] .hud-drawer-card,
-  .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] .hud-drawer-card {
+  .hud-drawer-wrapper[data-drawer-tab="ECONOMY"][data-drawer-size="MINIMIZED"],
+  .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"][data-drawer-size="MINIMIZED"] {
+    bottom: auto !important;
+  }
+
+  .hud-drawer-wrapper[data-drawer-tab="ECONOMY"]:not([data-drawer-size="MINIMIZED"]) .hud-drawer-card,
+  .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"]:not([data-drawer-size="MINIMIZED"]) .hud-drawer-card {
     pointer-events: auto !important;
     width: 100% !important;
     height: 100% !important;
-    max-height: 100dvh !important;
-    border-radius: 0 0.9rem 0.9rem 0 !important;
-    border-left: 0 !important;
-    border-top: 0 !important;
-    border-bottom: 0 !important;
+    max-height: 100% !important;
+    border-radius: 0.9rem !important;
     overflow: hidden !important;
-    box-shadow: 10px 0 32px rgba(0, 0, 0, 0.72) !important;
+    box-shadow: 10px 8px 32px rgba(0, 0, 0, 0.72) !important;
+  }
+
+  .hud-drawer-wrapper[data-drawer-tab="ECONOMY"][data-drawer-size="MINIMIZED"] .hud-drawer-card,
+  .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"][data-drawer-size="MINIMIZED"] .hud-drawer-card {
+    pointer-events: auto !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: 2.6rem !important;
+    border-radius: 0.9rem !important;
+    overflow: hidden !important;
+    box-shadow: 10px 8px 24px rgba(0, 0, 0, 0.65) !important;
   }
 
   .hud-drawer-wrapper[data-drawer-tab="ECONOMY"] .hud-drawer-header,
   .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] .hud-drawer-header {
-    padding: 0.42rem 0.7rem !important;
-    min-height: 2.65rem !important;
+    padding: 0.38rem 0.65rem !important;
+    min-height: 2.45rem !important;
     flex-wrap: nowrap !important;
     align-items: center !important;
   }
 
   .hud-drawer-wrapper[data-drawer-tab="ECONOMY"] .hud-drawer-header-title h2,
   .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] .hud-drawer-header-title h2 {
-    font-size: 0.88rem !important;
+    font-size: 0.86rem !important;
     line-height: 1.15 !important;
   }
 
   .hud-drawer-wrapper[data-drawer-tab="ECONOMY"] .hud-drawer-body,
   .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] .hud-drawer-body {
-    padding: 0.55rem 0.7rem calc(0.75rem + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 0.5rem 0.65rem 0.75rem !important;
     overflow-y: auto !important;
     overflow-x: hidden !important;
     overscroll-behavior: contain;
@@ -511,13 +524,13 @@
   .hud-drawer-wrapper[data-drawer-tab="ECONOMY"] .landscape-left-sticky-tabs,
   .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] .landscape-left-sticky-tabs {
     position: sticky !important;
-    top: -0.55rem !important;
+    top: -0.5rem !important;
     z-index: 20 !important;
-    background: rgba(15, 13, 10, 0.97) !important;
-    padding-top: 0.3rem !important;
+    background: rgba(15, 13, 10, 0.98) !important;
+    padding-top: 0.25rem !important;
     padding-bottom: 0.35rem !important;
-    margin-left: -0.15rem !important;
-    margin-right: -0.15rem !important;
+    margin-left: -0.1rem !important;
+    margin-right: -0.1rem !important;
     border-bottom: 1px solid rgba(200, 157, 84, 0.25) !important;
   }
 
@@ -531,6 +544,14 @@
     grid-column: span 1 / span 1 !important;
     min-width: 0 !important;
     max-width: 100% !important;
+  }
+
+  .hud-drawer-wrapper[data-drawer-tab="ECONOMY"] .economy-city-table-row {
+    grid-template-columns: minmax(0, 1.35fr) minmax(84px, 1fr) 56px !important;
+  }
+
+  .hud-drawer-wrapper[data-drawer-tab="ECONOMY"] .economy-city-resource-col {
+    display: none !important;
   }
 
   .hud-drawer-wrapper[data-drawer-tab="ECONOMY"] .hud-drawer-body button,

@@ -352,7 +352,7 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
             </div>
 
             {/* Monetary Actions (Unified Obsidian + Antique Gold) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 landscape-left-single-col">
               <button
                 type="button"
                 onClick={onCentralBankIntervention}
@@ -600,9 +600,9 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
             </div>
 
             {/* Table Column Header */}
-            <div className="grid grid-cols-[minmax(0,1.25fr)_76px_minmax(96px,1fr)_64px] items-center gap-2 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[#a79880] bg-[#100d09] border-b border-[#caa15a]/20">
+            <div className="economy-city-table-row grid grid-cols-[minmax(0,1.25fr)_76px_minmax(96px,1fr)_64px] items-center gap-2 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[#a79880] bg-[#100d09] border-b border-[#caa15a]/20">
               <span>Şehir</span>
-              <span>Kaynak</span>
+              <span className="economy-city-resource-col">Kaynak</span>
               <span>Gelişim</span>
               <span className="text-right">Gelir</span>
             </div>
@@ -619,7 +619,7 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
                     key={t.id}
                     type="button"
                     onClick={() => onSelectTerritory(t.id)}
-                    className="w-full min-h-[44px] px-3 py-2 grid grid-cols-[minmax(0,1.25fr)_76px_minmax(96px,1fr)_64px] items-center gap-2 text-left hover:bg-[#1e1812] transition-colors cursor-pointer"
+                    className="economy-city-table-row w-full min-h-[44px] px-3 py-2 grid grid-cols-[minmax(0,1.25fr)_76px_minmax(96px,1fr)_64px] items-center gap-2 text-left hover:bg-[#1e1812] transition-colors cursor-pointer"
                   >
                     <div className="min-w-0 flex items-center gap-1.5">
                       {t.isCapital && (
@@ -633,7 +633,7 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-1.5 text-[11px] text-[#d8cbb5] truncate">
+                    <div className="economy-city-resource-col flex items-center gap-1.5 text-[11px] text-[#d8cbb5] truncate">
                       <ResourceSvg
                         resource={t.resource}
                         className="w-3.5 h-3.5 text-[#e0b86e] shrink-0"

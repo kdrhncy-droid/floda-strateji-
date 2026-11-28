@@ -364,8 +364,8 @@ export function calculateAheadOfTimePenalty(params: {
   const rawAhead = expectedYear - currentYear;
   const graceYears = is1440 ? 4 : 1;
   const effectiveAhead = Math.max(0, rawAhead - graceYears);
-  const perYearRate = is1440 ? 0.011 : 0.065;
-  const maxPenalty = is1440 ? 1.6 : 1.5;
+  const perYearRate = is1440 ? 0.032 : 0.12;
+  const maxPenalty = is1440 ? 3.8 : 3.2;
 
   const penaltyRatio =
     effectiveAhead > 0 ? Math.min(maxPenalty, effectiveAhead * perYearRate) : 0;
@@ -524,12 +524,10 @@ export function calculateNationResearchProfile(params: {
   const budgetContribution =
     (16 + (researchBudget / 100) * 86) * devEconomyFactor;
 
-  // 2. Science buildings contribution (compact tall empires keep 100% per-building efficiency)
-  const buildingScale =
-    ownedCount <= 4
-      ? 1.0
-      : Math.max(0.32, 2.05 / Math.pow(ownedCount, 0.52));
-  const buildingsContribution = rawBuildingOutput * buildingScale;
+  // 2. Science buildings contribution (smooth diminishing returns on total science infrastructure
+  //    so expanding empires never lose output from their existing capital university, while preventing infinite spam)
+  const buildingsContribution =
+    rawBuildingOutput / (1 + rawBuildingOutput / 260);
 
   // 3. Stability & average province development contribution (rewards tall play & domestic order)
   const stability = Math.max(0, Math.min(100, nation.stability ?? 70));
@@ -619,8 +617,8 @@ export function calculateNationResearchProfile(params: {
     id.startsWith('sci_')
   ).length;
 
-  const baseCap = gameMode === 'EMPIRES_1440' ? 115 : 145;
-  const capitalLevelBonus = capitalLevel * 14;
+  const baseCap = gameMode === 'EMPIRES_1440' ? 90 : 115;
+  const capitalLevelBonus = capitalLevel * 12;
   const buildingsAndReformsBonus = Number(
     (
       Math.min(72, advancedScienceBuildings * 9.5) +

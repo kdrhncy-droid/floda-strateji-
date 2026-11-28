@@ -66,6 +66,7 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
   return (
     <div
       data-drawer-tab={activeTab}
+      data-drawer-size={drawerSizeMode}
       className="hud-drawer-wrapper fixed inset-x-0 bottom-16 z-40 mx-auto max-w-6xl px-2 sm:px-4 pointer-events-none"
     >
       <div

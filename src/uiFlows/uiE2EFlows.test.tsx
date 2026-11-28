@@ -507,3 +507,176 @@ test('E2E UI Flow 3: RecruitMercenarySection custom troop count hires exact gold
   assert.equal(resolvedMode, 'SEPARATE_PEACE');
   await warModal.unmount();
 });
+
+test('E2E UI Flow 4: AoH3 vertical tech list, monthly research cap card, and TechAdvantages construction discount sync with ConstructionDrawer', async () => {
+  ensureHappyDomInstalled();
+
+  const { useGameStore } = await import('../store/useGameStore');
+  const { TechTreeSection } = await import(
+    '../components/drawers/government/TechTreeSection'
+  );
+  const { TechAdvantagesSection } = await import(
+    '../components/drawers/government/TechAdvantagesSection'
+  );
+  const { ConstructionDrawer } = await import(
+    '../components/drawers/ConstructionDrawer'
+  );
+  type ConstructionDrawerProps = React.ComponentProps<typeof ConstructionDrawer>;
+  const { calculateNationEconomy } = await import('../engine/simulationEngine');
+  const { getTechTreeForMode } = await import('../data/world2026Data');
+
+  await act(async () => {
+    useGameStore.getState().selectScenarioMode('EMPIRES_1440');
+    useGameStore.getState().setCampaignDifficulty('HARD');
+    useGameStore.getState().selectPlayerNation('792');
+    useGameStore.getState().startNewGame();
+  });
+
+  const s0 = useGameStore.getState();
+  assert.equal(s0.campaignDifficulty, 'HARD');
+
+  // 1. Mount TechTreeSection, verify monthly cap card + switch to AoH3 Vertical List ("Dikey Liste")
+  const tree1440 = getTechTreeForMode('EMPIRES_1440');
+  const econ0 = calculateNationEconomy(
+    s0.nations[s0.playerNationId],
+    s0.territories,
+    s0.nations,
+    s0.relations,
+    s0.movements,
+    s0.wars,
+    s0.gameMode,
+    s0.seaArmies,
+    { tick: s0.tick, campaignDifficulty: s0.campaignDifficulty, isPlayer: true }
+  );
+
+  const techView = await mountComponent(
+    React.createElement(TechTreeSection, {
+      playerNation: s0.nations[s0.playerNationId],
+      playerEconomy: econ0,
+      gameMode: 'EMPIRES_1440',
+      tick: s0.tick,
+      activeTechTree: tree1440,
+      onUnlockTech: (id) => useGameStore.getState().unlockTech(id),
+      onStartResearch: (id) => useGameStore.getState().startResearch(id),
+      onCancelResearch: () => useGameStore.getState().cancelResearch(),
+      onToggleAutoResearch: () => useGameStore.getState().toggleAutoResearch(),
+    })
+  );
+
+  assert.ok(
+    techView.container.querySelector('[data-testid="monthly-research-cap-card"]'),
+    'Monthly research gain & cap card must render'
+  );
+  const listBtn = techView.container.querySelector(
+    '[data-testid="tech-layout-list-btn"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(listBtn, 'Dikey Liste toggle button must exist');
+  await act(async () => {
+    listBtn!.click();
+  });
+  assert.ok(
+    techView.container.querySelector('[data-testid="aoh3-tech-vertical-list"]'),
+    'AoH3 vertical technology list must render cleanly'
+  );
+  await techView.unmount();
+
+  // 2. Grant 2 Tech Advantage Points, spend them on CONSTRUCTION_EFFICIENCY via TechAdvantagesSection,
+  //    and verify ConstructionDrawer displays the discounted building cost!
+  const baseDrawerProps = {
+    activeTab: 'CONSTRUCTION' as const,
+    selectedTerritory: null,
+    territories: s0.territories,
+    nations: s0.nations,
+    relations: s0.relations,
+    wars: s0.wars,
+    movements: s0.movements,
+    battles: [],
+    playerEconomy: econ0,
+    onClose: () => {},
+    onSelectTerritory: () => {},
+    onUpgradeBuilding: (tid: string, b: Parameters<typeof s0.upgradeBuilding>[1]) =>
+      useGameStore.getState().upgradeBuilding(tid, b),
+    onInvestSpecialtyProduction: () => {},
+    onRecruitUnits: () => {},
+    onHireMercenary: () => {},
+    onModernizeArmy: () => {},
+    onSetTaxRate: () => {},
+    onUpdateBudget: () => {},
+    onCentralBankIntervention: () => {},
+    onWarBonds: () => {},
+    onExecuteDiplomacy: () => {},
+    onResolvePeace: () => {},
+    onOpenPeaceConference: () => {},
+    onOpenNationDiplomacy: () => {},
+    onStartResearch: () => {},
+    onUnlockTech: () => {},
+    onEnactReform: () => {},
+    onFormEmpire: () => {},
+    onRecruitGeneral: () => {},
+    onAssignGeneral: () => {},
+    onToggleAiCommander: () => {},
+    onSetAiCommanderStance: () => {},
+    gameMode: 'EMPIRES_1440' as const,
+  };
+
+  const cDrawerBefore = await mountComponent(
+    React.createElement(ConstructionDrawer, {
+      ...baseDrawerProps,
+      playerNation: useGameStore.getState().nations[s0.playerNationId],
+    } as unknown as ConstructionDrawerProps)
+  );
+  const beforeText = cDrawerBefore.container.textContent || '';
+  await cDrawerBefore.unmount();
+
+  await act(async () => {
+    const cur = useGameStore.getState().nations[s0.playerNationId];
+    useGameStore.setState({
+      nations: {
+        ...useGameStore.getState().nations,
+        [s0.playerNationId]: {
+          ...cur,
+          techAdvantagePoints: 2,
+        },
+      },
+    });
+  });
+
+  for (let i = 0; i < 2; i++) {
+    const advView = await mountComponent(
+      React.createElement(TechAdvantagesSection, {
+        playerNation: useGameStore.getState().nations[s0.playerNationId],
+        onUpgradeTechAdvantage: (advId) =>
+          useGameStore.getState().upgradeTechAdvantage(advId),
+      })
+    );
+    const upgradeBuildBtn = advView.container.querySelector(
+      '[data-testid="upgrade-advantage-btn-CONSTRUCTION_EFFICIENCY"]'
+    ) as HTMLButtonElement | null;
+    assert.ok(upgradeBuildBtn, 'CONSTRUCTION_EFFICIENCY upgrade button must exist');
+    await act(async () => {
+      upgradeBuildBtn!.click();
+    });
+    await advView.unmount();
+  }
+
+  assert.equal(
+    useGameStore.getState().nations[s0.playerNationId].techAdvantages
+      ?.CONSTRUCTION_EFFICIENCY,
+    2
+  );
+
+  const cDrawerAfter = await mountComponent(
+    React.createElement(ConstructionDrawer, {
+      ...baseDrawerProps,
+      playerNation: useGameStore.getState().nations[s0.playerNationId],
+    } as unknown as ConstructionDrawerProps)
+  );
+  const afterText = cDrawerAfter.container.textContent || '';
+  assert.notEqual(
+    beforeText,
+    afterText,
+    'ConstructionDrawer must reflect the -%10 CONSTRUCTION_EFFICIENCY cost & duration discount'
+  );
+  await cDrawerAfter.unmount();
+});
+
