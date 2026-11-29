@@ -451,8 +451,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
       );
 
       const rawName = nat.name
-        .replace(/\s*\(1440\)\s*$/, '')
-        .replace(/\s*\(2026\)\s*$/, '')
+        .replace(/\s*\((1440|1934|2026)\)\s*$/, '')
         .trim();
       const shortName =
         rawName

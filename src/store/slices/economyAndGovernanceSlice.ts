@@ -85,6 +85,7 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
         territories: s.territories,
         nations: s.nations,
         playerNationId: s.playerNationId,
+        gameMode: s.gameMode,
       })
     ),
 
@@ -135,6 +136,7 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
         playerNationId: s.playerNationId,
         building,
         territoryIds,
+        gameMode: s.gameMode,
       })
     ),
 

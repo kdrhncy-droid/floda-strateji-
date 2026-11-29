@@ -328,7 +328,7 @@ export function resolveTacticalRound(
   } else if (defTacticId === 'IRON_PORCUPINE' && attTacticId === 'ALL_OUT_CHARGE') {
     newLogs.push('Kirpi Siperleri Direndi: Düşmanın süngü hücumu makineli tüfek ve tanksavar barajına çarptı!');
   } else if (attTacticId === 'ARTILLERY_PREP') {
-    newLogs.push(`SİHA & Topçu Barajı: Düşman kale surları dövüldü (-%${wallDamage} Sur Dayanıklılığı).`);
+    newLogs.push(`Topçu & Ağır Ateş Barajı: Düşman tahkimat ve surları dövüldü (-%${wallDamage} Sur Dayanıklılığı).`);
   }
 
   // Check victory / defeat conditions

@@ -120,6 +120,7 @@ export interface BuildingDefinition {
   id: BuildingType;
   name: string;
   eraName1440?: string;
+  eraName1934?: string;
   description: string;
   baseCost: number;
   baseBuildDays?: number;

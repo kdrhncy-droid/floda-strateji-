@@ -748,7 +748,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                       01. Senaryo ve Dönem Seçimi
                     </h1>
                     <p className="text-xs text-[#b2a58f] mt-0.5">
-                      1440 İmparatorluklar Çağı veya 2026 Modern Dünya senaryosunu seçin.
+                      1440 İmparatorluklar Çağı, 1934 Fırtına Öncesi Sessizlik veya 2026 Modern Dünya senaryosunu seçin.
                     </p>
                   </div>
 
@@ -1020,7 +1020,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                       totalGdp: 70,
                     };
                     const isSelected = nation.id === selectedNationId;
-                    const ideo = IDEOLOGIES[nation.ideology];
+                    const ideo = IDEOLOGIES[nation.ideology] || IDEOLOGIES.MONARCHY;
                     return (
                       <button
                         key={nation.id}

@@ -102,6 +102,7 @@ export function recruitUnitDomain(params: {
   territories: Record<string, Territory>;
   nations: Record<string, Nation>;
   playerNationId: string;
+  gameMode?: GameModeId;
   tick?: number;
 }): EmpireActionPatch {
   const {
@@ -112,6 +113,7 @@ export function recruitUnitDomain(params: {
     territories,
     nations,
     playerNationId,
+    gameMode = 'EMPIRES_1440',
     tick = 0,
   } = params;
   const t = territories[territoryId];
@@ -135,11 +137,24 @@ export function recruitUnitDomain(params: {
   }
 
   sound.playRecruit();
-  const unitNames: Record<UnitType, string> = {
-    infantry: 'Piyade Tümeni',
-    armor: 'Zırhlı Tugay',
-    airDrone: 'SİHA & Hava Filosu',
-  };
+  const unitNames: Record<UnitType, string> =
+    gameMode === 'EMPIRES_1440'
+      ? {
+          infantry: 'Piyade Bölüğü',
+          armor: 'Süvari Alayı',
+          airDrone: 'Topçu Bataryası',
+        }
+      : gameMode === 'WW2_1934'
+        ? {
+            infantry: 'Piyade Tümeni',
+            armor: 'Zırhlı Tugay',
+            airDrone: 'Topçu & Hava Filosu',
+          }
+        : {
+            infantry: 'Piyade Tümeni',
+            armor: 'Zırhlı Tugay',
+            airDrone: 'SİHA & Hava Filosu',
+          };
   const totalDays = calculateRecruitmentDurationDays(amount, unitType, t, p);
   const queuedItem: QueuedArmyRecruitment = {
     id: `recq_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -187,6 +202,7 @@ export interface MercenaryCompanyDef {
   id: string;
   name: string;
   historicalName: string;
+  interwarName: string;
   modernName: string;
   icon: string;
   troops: number;
@@ -205,6 +221,7 @@ export const MERCENARY_COMPANIES: ReadonlyArray<MercenaryCompanyDef> = [
     id: 'merc_vanguard',
     name: 'Sınır Akıncı & Öncü Bölüğü',
     historicalName: 'Rumeli Akıncı & Azeb Bölüğü',
+    interwarName: 'Gönüllü Sınır Müfrezesi',
     modernName: 'Taktik Sınır Güvenlik Grubu',
     icon: '⚔️',
     troops: 2500,
@@ -217,6 +234,7 @@ export const MERCENARY_COMPANIES: ReadonlyArray<MercenaryCompanyDef> = [
     id: 'merc_pikemen',
     name: 'Zırhlı Mızraklı & Tüfekçi Alayı',
     historicalName: 'İsviçre Mızraklı & Ceneviz Arbalet Alayı',
+    interwarName: 'Motorize & Zırhlı Gönüllü Tugayı',
     modernName: 'Zırhlı Mekanize Paralı Tugay',
     icon: '🛡️',
     troops: 5000,
@@ -229,6 +247,7 @@ export const MERCENARY_COMPANIES: ReadonlyArray<MercenaryCompanyDef> = [
     id: 'merc_siege_corps',
     name: 'Büyük Kuşatma & Topçu Ordusu',
     historicalName: 'Macar & Venedik Kuşatma Topçu Kolordusu',
+    interwarName: 'Ağır Obüs & İstihkâm Kolordusu',
     modernName: 'Ağır Topçu & SİHA Destekli Özel Kolordu',
     icon: '💣',
     troops: 9000,
@@ -238,6 +257,15 @@ export const MERCENARY_COMPANIES: ReadonlyArray<MercenaryCompanyDef> = [
     tagline: 'Kaleleri yıkmak için kiralanan ağır paralı kolordu (4 gün toplanma).',
   },
 ];
+
+export function getMercenaryCompanyDisplayName(
+  company: MercenaryCompanyDef,
+  gameMode: GameModeId | string = 'EMPIRES_1440'
+): string {
+  if (gameMode === 'EMPIRES_1440') return company.historicalName;
+  if (gameMode === 'WW2_1934') return company.interwarName;
+  return company.modernName;
+}
 
 export function calculateMercenaryGoldCostForTroops(
   company: { troops: number; costGold: number },
@@ -301,8 +329,7 @@ export function hireMercenaryDomain(params: {
   }
 
   sound.playWarHorn();
-  const displayName =
-    gameMode === 'EMPIRES_1440' ? company.historicalName : company.modernName;
+  const displayName = getMercenaryCompanyDisplayName(company, gameMode);
   const hearthLvl = t.buildings?.armyHearth || 0;
   const scaledMusterBase = Math.max(2, Math.round(company.musterDays * Math.pow(scaleRatio, 0.55)));
   const totalDays = Math.max(
@@ -518,6 +545,7 @@ export function batchRecruitUnitsDomain(params: {
     territories,
     nations,
     playerNationId,
+    gameMode = 'EMPIRES_1440',
     tick = 0,
   } = params;
   const p = nations[playerNationId];
@@ -543,7 +571,12 @@ export function batchRecruitUnitsDomain(params: {
     },
     airDrone: {
       troops: 1000,
-      label: 'Topçu / Hava & SİHA',
+      label:
+        gameMode === 'EMPIRES_1440'
+          ? 'Topçu'
+          : gameMode === 'WW2_1934'
+            ? 'Topçu & Hava'
+            : 'Topçu / Hava & SİHA',
       addUnits: { infantry: 0, armor: 0, airDrone: 1000 },
     },
     MIXED: {

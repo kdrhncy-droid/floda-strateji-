@@ -169,7 +169,12 @@ export const UnitTreeSection: React.FC<UnitTreeSectionProps> = ({
             },
             {
               unitType: "airDrone" as const,
-              rowLabel: "2. Hat · Topçu / SİHA",
+              rowLabel:
+                gameMode === "EMPIRES_1440"
+                  ? "2. Hat · Topçu & Kuşatma"
+                  : gameMode === "WW2_1934"
+                    ? "2. Hat · Topçu & Hava Gücü"
+                    : "2. Hat · Topçu / SİHA",
               goldCost: calculateRecruitGoldCost("airDrone", 1000, playerNation),
               getName: (g: (typeof generationList)[number]) =>
                 g.airArtilleryName,

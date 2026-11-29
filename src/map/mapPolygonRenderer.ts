@@ -485,8 +485,8 @@ export function renderOceanAndPolygons(params: {
     ctx.restore();
   }
 
-  // 2c. Strategic Straits (⚓) & Silk Road / Maritime Trade Corridors
-  if (mapMode === 'ECONOMIC' || transform.k >= 2.15) {
+  // 2c. Strategic Straits & Maritime Harbor Crests + Trade Corridors
+  if (mapMode === 'ECONOMIC' || transform.k >= 2.6) {
     const activeStraits = evaluateActiveStraits(territories, wars);
 
     if (mapMode === 'ECONOMIC') {
@@ -514,9 +514,9 @@ export function renderOceanAndPolygons(params: {
             ctx.lineTo(pts[i][0], pts[i][1]);
           }
         }
-        ctx.lineWidth = 2.1 / transform.k;
+        ctx.lineWidth = 1.9 / transform.k;
         ctx.strokeStyle = corr.color;
-        ctx.globalAlpha = 0.78;
+        ctx.globalAlpha = 0.72;
         ctx.stroke();
         ctx.setLineDash([]);
 
@@ -525,65 +525,121 @@ export function renderOceanAndPolygons(params: {
           const segPhase = (caravanPhase + i * 0.27 + cIdx * 0.13) % 1;
           const cx = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * segPhase;
           const cy = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * segPhase;
-          ctx.globalAlpha = 0.95;
+          ctx.globalAlpha = 0.92;
           ctx.beginPath();
-          ctx.arc(cx, cy, 3.1 / transform.k, 0, Math.PI * 2);
-          ctx.fillStyle = '#FEF08A';
+          ctx.arc(cx, cy, 2.7 / transform.k, 0, Math.PI * 2);
+          ctx.fillStyle = '#F3DFAC';
           ctx.fill();
-          ctx.lineWidth = 1.0 / transform.k;
-          ctx.strokeStyle = '#0F172A';
+          ctx.lineWidth = 0.9 / transform.k;
+          ctx.strokeStyle = '#14100C';
           ctx.stroke();
         }
         ctx.restore();
       });
     }
 
-    // Draw Anchor Medallions on Active Straits
+    // Draw AoH3 Cartographic Brass-and-Obsidian Octagonal Harbor Crests on Active Straits
+    const drawOctagon = (cx: number, cy: number, rad: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const ang = (Math.PI / 8) + (i * Math.PI) / 4;
+        const px = cx + Math.cos(ang) * rad;
+        const py = cy + Math.sin(ang) * rad;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+
     activeStraits.forEach((st) => {
       const anchorPt = projection(st.def.anchorCoord);
       if (!anchorPt) return;
 
       const playerControls = (st.ownerTollShares[playerNationId] || 0) > 0;
-      const radius = (mapMode === 'ECONOMIC' ? 8.5 : 6.8) / transform.k;
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(anchorPt[0], anchorPt[1], radius, 0, Math.PI * 2);
-      ctx.fillStyle = st.isContestedByWar
-        ? 'rgba(127, 29, 29, 0.92)'
-        : playerControls
-        ? 'rgba(6, 78, 59, 0.92)'
-        : 'rgba(15, 23, 42, 0.88)';
-      ctx.fill();
-      ctx.lineWidth = 1.4 / transform.k;
-      ctx.strokeStyle = st.isContestedByWar
-        ? '#F87171'
-        : playerControls
-        ? '#FBBF24'
-        : '#38BDF8';
-      ctx.stroke();
-
-      const s = (mapMode === 'ECONOMIC' ? 4.4 : 3.7) / transform.k;
+      const radius = (mapMode === 'ECONOMIC' ? 6.8 : 5.4) / transform.k;
       const ax = anchorPt[0];
       const ay = anchorPt[1];
-      ctx.strokeStyle = playerControls ? '#FDE68A' : '#E0F2FE';
-      ctx.lineWidth = Math.max(0.7, 1.15 / transform.k);
-      ctx.lineCap = 'round';
-      // Top ring
-      ctx.beginPath();
-      ctx.arc(ax, ay - s * 0.62, s * 0.24, 0, Math.PI * 2);
+
+      ctx.save();
+      // Subtle maritime drop halo so crest rests cleanly over sea tiles
+      drawOctagon(ax, ay + 0.45 / transform.k, radius * 1.18);
+      ctx.fillStyle = 'rgba(4, 8, 14, 0.56)';
+      ctx.fill();
+
+      // Main octagonal seal body
+      drawOctagon(ax, ay, radius);
+      ctx.fillStyle = st.isContestedByWar
+        ? '#2B1114'
+        : playerControls
+        ? '#112820'
+        : '#131820';
+      ctx.fill();
+
+      // Aged brass / antique gold outer rim
+      ctx.lineWidth = (mapMode === 'ECONOMIC' ? 1.15 : 0.95) / transform.k;
+      ctx.strokeStyle = st.isContestedByWar
+        ? '#C25B5B'
+        : playerControls
+        ? '#D9B266'
+        : '#9C8253';
       ctx.stroke();
+
+      // Hairline inner bezel
+      drawOctagon(ax, ay, radius * 0.78);
+      ctx.lineWidth = Math.max(0.35 / transform.k, 0.55 / transform.k);
+      ctx.strokeStyle = st.isContestedByWar
+        ? 'rgba(248, 113, 113, 0.35)'
+        : playerControls
+        ? 'rgba(243, 223, 172, 0.42)'
+        : 'rgba(214, 198, 165, 0.28)';
+      ctx.stroke();
+
+      // Crisp miniature harbor anchor emblem
+      const s = radius * 0.54;
+      const glyphColor = st.isContestedByWar
+        ? '#F5B7B1'
+        : playerControls
+        ? '#F3DFAC'
+        : '#D8CCB4';
+
+      ctx.strokeStyle = glyphColor;
+      ctx.fillStyle = glyphColor;
+      ctx.lineWidth = Math.max(0.55 / transform.k, 0.9 / transform.k);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      // Top shackle ring
+      ctx.beginPath();
+      ctx.arc(ax, ay - s * 0.62, s * 0.2, 0, Math.PI * 2);
+      ctx.stroke();
+
       // Vertical shank & crossbar
       ctx.beginPath();
-      ctx.moveTo(ax, ay - s * 0.38);
-      ctx.lineTo(ax, ay + s * 0.68);
-      ctx.moveTo(ax - s * 0.42, ay - s * 0.14);
-      ctx.lineTo(ax + s * 0.42, ay - s * 0.14);
+      ctx.moveTo(ax, ay - s * 0.42);
+      ctx.lineTo(ax, ay + s * 0.64);
+      ctx.moveTo(ax - s * 0.42, ay - s * 0.16);
+      ctx.lineTo(ax + s * 0.42, ay - s * 0.16);
       ctx.stroke();
-      // Curved bottom flukes
+
+      // Curved anchor arms
       ctx.beginPath();
-      ctx.arc(ax, ay + s * 0.22, s * 0.56, 0.2 * Math.PI, 0.8 * Math.PI);
+      ctx.arc(ax, ay + s * 0.16, s * 0.54, 0.18 * Math.PI, 0.82 * Math.PI);
       ctx.stroke();
+
+      // Small triangular fluke tips on left & right arms
+      const armR = s * 0.54;
+      const leftAngle = 0.82 * Math.PI;
+      const rightAngle = 0.18 * Math.PI;
+      const lx = ax + Math.cos(leftAngle) * armR;
+      const ly = ay + s * 0.16 + Math.sin(leftAngle) * armR;
+      const rx = ax + Math.cos(rightAngle) * armR;
+      const ry = ay + s * 0.16 + Math.sin(rightAngle) * armR;
+
+      ctx.beginPath();
+      ctx.arc(lx, ly, s * 0.11, 0, Math.PI * 2);
+      ctx.arc(rx, ry, s * 0.11, 0, Math.PI * 2);
+      ctx.fill();
+
       ctx.restore();
     });
   }

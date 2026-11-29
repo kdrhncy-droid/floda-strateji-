@@ -958,5 +958,155 @@ test('E2E UI Flow 6: WW2_1934 TitleMenu badge, BottomNavBar Ordu tab, and TechAd
   await advView.unmount();
 });
 
+test('E2E UI Flow 7: WW2_1934 WorldRankingsSection, CampaignOutcomeModal, ArmyModernizationCard, ConstructionDrawer, and Mercenaries avoid 2026 leakage', async () => {
+  ensureHappyDomInstalled();
+  const { useGameStore } = await import('../store/useGameStore');
+  const { WorldRankingsSection } = await import(
+    '../components/drawers/military/WorldRankingsSection'
+  );
+  const { CampaignOutcomeModal } = await import(
+    '../components/modals/CampaignOutcomeModal'
+  );
+  const { ArmyModernizationCard } = await import(
+    '../components/drawers/ArmyModernizationCard'
+  );
+  const { ConstructionDrawer } = await import(
+    '../components/drawers/ConstructionDrawer'
+  );
+  const { RecruitMercenarySection } = await import(
+    '../components/drawers/military/RecruitMercenarySection'
+  );
+  const { computeWorldPowerRankings } = await import('../engine/worldRankings');
+  const { calculateNationEconomy } = await import('../engine/simulationEngine');
+
+  const { getArmyGenerationInfo } = await import('../data/world2026Data');
+
+  useGameStore.getState().selectScenarioMode('WW2_1934');
+  useGameStore.getState().selectPlayerNation('792');
+  useGameStore.getState().startNewGame();
+  const s = useGameStore.getState();
+  const playerNation = s.nations['792'];
+  const econ = calculateNationEconomy(
+    playerNation,
+    s.territories,
+    s.nations,
+    s.relations,
+    s.movements,
+    s.wars,
+    'WW2_1934'
+  );
+  const rankedList = computeWorldPowerRankings(s.nations, s.territories, s.movements, 'WW2_1934', 'SCORE');
+
+  // 1. WorldRankingsSection must show 1934 header and never 2026
+  const rankView = await mountComponent(
+    React.createElement(WorldRankingsSection, {
+      playerNation,
+      territories: s.territories,
+      gameMode: 'WW2_1934',
+      rankedList,
+      playerRankIndex: rankedList.findIndex((r) => r.nation.id === '792'),
+      rankingSortBy: 'SCORE',
+      onChangeRankingSortBy: () => {},
+      onSelectTerritory: () => {},
+    })
+  );
+  const rankText = rankView.container.textContent || '';
+  assert.ok(rankText.includes('1934 Küresel Güç Sıralaması'), '1934 rankings must display 1934 title');
+  assert.ok(!rankText.includes('2026'), '1934 rankings must never mention 2026');
+  await rankView.unmount();
+
+  // 2. CampaignOutcomeModal must show 1934 scenario title
+  const outcomeView = await mountComponent(
+    React.createElement(CampaignOutcomeModal, {
+      outcome: 'VICTORY',
+      playerNation,
+      territories: s.territories,
+      tick: 120,
+      gameMode: 'WW2_1934',
+      onContinueAfterVictory: () => {},
+      onRestartCampaign: () => {},
+      onReturnToTitleMenu: () => {},
+    })
+  );
+  const outcomeText = outcomeView.container.textContent || '';
+  assert.ok(outcomeText.includes('1934: Fırtına Öncesi Sessizlik'));
+  assert.ok(!outcomeText.includes('2026'));
+  await outcomeView.unmount();
+
+  // 3. ArmyModernizationCard at max tier in WW2_1934 avoids 2026 wording
+  const maxedNation = {
+    ...playerNation,
+    unlockedTechs: [...(playerNation.unlockedTechs || []), 'mil_1', 'mil_2', 'mil_4', 'mil_6', 'mil_7', 'mil_9', 'mil_10'],
+    modernizedArmyTier: 7,
+  };
+  const modView = await mountComponent(
+    React.createElement(ArmyModernizationCard, {
+      playerNation: maxedNation,
+      gameMode: 'WW2_1934',
+      totalGarrison: 15000,
+      onModernizeNationalArmy: () => {},
+    })
+  );
+  const modText = modView.container.textContent || '';
+  assert.ok(modText.includes('Atom Çağı'));
+  assert.ok(!modText.includes('2026'));
+  await modView.unmount();
+
+  // 4. ConstructionDrawer uses 1934 building names
+  const conView = await mountComponent(
+    React.createElement(ConstructionDrawer, {
+      activeTab: 'CONSTRUCTION',
+      playerNation,
+      playerEconomy: econ,
+      selectedTerritory: s.territories['792'],
+      territories: s.territories,
+      nations: s.nations,
+      relations: s.relations,
+      wars: s.wars,
+      movements: s.movements,
+      tick: s.tick,
+      gameMode: 'WW2_1934',
+      onSelectTerritory: () => {},
+      onUpgradeBuilding: () => {},
+      onBatchUpgradeBuilding: () => {},
+    } as unknown as Parameters<typeof ConstructionDrawer>[0])
+  );
+  const conText = conView.container.textContent || '';
+  assert.ok(conText.includes('Devlet Demiryolları & Şose Ağı'));
+  assert.ok(!conText.includes('Otoyol & Lojistik Hattı'));
+  await conView.unmount();
+
+  // 5. RecruitMercenarySection uses 1934 interwar mercenary titles (no SİHA)
+  const mercView = await mountComponent(
+    React.createElement(RecruitMercenarySection, {
+      playerNation: { ...playerNation, treasury: 20000 },
+      playerEconomy: econ,
+      territories: s.territories,
+      wars: s.wars,
+      tick: s.tick,
+      gameMode: 'WW2_1934',
+      ownedProvinces: [s.territories['792']],
+      activeRecruitCity: s.territories['792'],
+      setRecruitCityId: () => {},
+      modernizedTier: 0,
+      activeArmyGen: getArmyGenerationInfo('WW2_1934', 0),
+      onSelectTerritory: () => {},
+      onRecruitUnit: () => {},
+      onHireMercenary: () => {},
+      onModernizeNationalArmy: () => {},
+    })
+  );
+  const mercTabBtn = mercView.container.querySelector('[data-testid="recruit-tab-mercenary"]') as HTMLButtonElement | null;
+  assert.ok(mercTabBtn, 'Mercenary tab button should render');
+  await act(async () => {
+    mercTabBtn.click();
+  });
+  const mercText = mercView.container.textContent || '';
+  assert.ok(mercText.includes('Ağır Obüs & İstihkâm Kolordusu'));
+  assert.ok(!/SİHA/i.test(mercText));
+  await mercView.unmount();
+});
+
+
 
 

@@ -49,6 +49,15 @@ const CORE_OVERRIDES_1934 =
 const DIPLOMACY_1934 =
   scenario1934Data.diplomacy as Scenario1934DiplomacyDef[];
 
+const VALID_IDEOLOGIES_1934 = new Set<IdeologyId>([
+  'DEMOCRACY',
+  'AUTHORITARIAN',
+  'MONARCHY',
+  'SOCIALIST',
+  'MILITARY_JUNTA',
+  'TECHNO_CORPORATISM',
+]);
+
 const GREAT_POWERS_1934 = new Set([
   '840',
   '826',
@@ -185,15 +194,17 @@ export function transformBundleTo1934Scenario(
           formedEmpireId: null,
           vassalOf: null,
           isEliminated: false,
-          religion: 'CHRISTIAN_CATHOLIC',
-          primaryCulture: 'EAST_ASIAN',
+          stateReligion: 'BUDDHISM_EAST',
+          primaryCulture: 'SINIC_HAN',
         }),
         id: stDef.id,
         tag: stDef.tag,
         name: stDef.name,
         flagCode: stDef.flagCode,
         color: stDef.color,
-        ideology: stDef.ideology,
+        ideology: VALID_IDEOLOGIES_1934.has(stDef.ideology)
+          ? stDef.ideology
+          : 'AUTHORITARIAN',
         capitalTerritoryId: resolvedCapId,
         vassalOf: stDef.vassalOf ?? null,
         treasury: Math.round(stDef.treasury * 0.45),
@@ -214,7 +225,7 @@ export function transformBundleTo1934Scenario(
     } else if (baseN) {
       nations[ownerId] = {
         ...baseN,
-        tag: baseN.tag || getNationTag(ownerId, '2026'),
+        tag: baseN.tag || getNationTag(ownerId, '1934'),
         vassalOf: null,
         treasury: Math.max(380, Math.round(baseN.treasury * 0.5)),
         manpower: Math.max(22000, Math.round(baseN.manpower * 0.55)),

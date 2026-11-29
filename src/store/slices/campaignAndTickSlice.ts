@@ -424,7 +424,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
             gameMode === 'EMPIRES_1440'
               ? `1440 İmparatorluklar Çağı senaryosu (${getCampaignDifficultyProfile(resolvedDifficulty).label} zorluk) aktif: Yatırım Tabanlı Araştırma, Teknoloji Avantajları ve Tımar Paşaları.`
               : gameMode === 'WW2_1934'
-              ? `1 Ocak 1934 Fırtına Öncesi senaryosu (${getCampaignDifficultyProfile(resolvedDifficulty).label} zorluk) aktif: II. Dünya Savaşı arifesinde küresel sanayileşme, zırhlı doktrinler ve diplomasi.`
+              ? `1 Ocak 1934 Fırtına Öncesi Sessizlik senaryosu (${getCampaignDifficultyProfile(resolvedDifficulty).label} zorluk) aktif: II. Dünya Savaşı arifesinde küresel sanayileşme, zırhlı doktrinler ve diplomasi.`
               : `2026 Çoklu Eyalet Strateji Haritası (${getCampaignDifficultyProfile(resolvedDifficulty).label} zorluk) aktif: Yatırım Tabanlı Araştırma, Teknoloji Avantajları ve Sancak Komutanları.`,
           type: 'ECONOMY',
         },

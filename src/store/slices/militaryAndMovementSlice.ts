@@ -589,6 +589,7 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         territories: s.territories,
         nations: s.nations,
         playerNationId: s.playerNationId,
+        gameMode: s.gameMode,
         tick: s.tick,
       });
       return {

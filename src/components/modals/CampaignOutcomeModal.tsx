@@ -153,7 +153,9 @@ export const CampaignOutcomeModal: React.FC<CampaignOutcomeModalProps> = ({
                 <div className="text-[11px] text-[#b8a990]">
                   {gameMode === 'EMPIRES_1440'
                     ? '1440 İmparatorluklar Çağı'
-                    : '2026 Küresel Strateji'}
+                    : gameMode === 'WW2_1934'
+                      ? '1934: Fırtına Öncesi Sessizlik'
+                      : '2026 Küresel Strateji'}
                 </div>
               </div>
             </div>

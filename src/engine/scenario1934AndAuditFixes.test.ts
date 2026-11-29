@@ -6,7 +6,12 @@ import { getGameYearForTick, validateCampaignTimelapse, createInitialTimelapse }
 import { getGameYearFromTick } from './dynastyAndSuccessionEngine';
 import { calculateAheadOfTimePenalty } from './researchAndAdvantagesEngine';
 import {
+  BUILDINGS,
+  GAME_MODES,
+  IDEOLOGIES,
+  computeNationTechMetrics,
   getArmyGenerationInfo,
+  getBuildingDisplayName,
   getCommandersForMode,
   getNationTagForMode,
   getReformsForMode,
@@ -18,8 +23,51 @@ import { applyEnemyPeaceDictateDomain, buildEnemyPeaceDictateOffer } from './ai/
 import { evaluatePlayerAiCommander } from './playerAiCommander';
 import { relationKey } from './core/diplomacyHelpers';
 import { drawNationFlagOnCanvas } from '../map/nationFlagRenderer';
+import {
+  STRATEGIC_STRAITS,
+  TRADE_CORRIDORS,
+  evaluateActiveStraits,
+  getProvinceCorridorNames,
+  getStraitEraNote,
+  getTradeCorridorName,
+} from './straitsAndTradeEngine';
+import {
+  MERCENARY_COMPANIES,
+  getMercenaryCompanyDisplayName,
+  hireMercenaryDomain,
+  recruitUnitDomain,
+} from './empireAndArmyActions';
+import * as nodeModule from 'node:module';
+import { renderOceanAndPolygons } from '../map/mapPolygonRenderer';
 import { useGameStore } from '../store/useGameStore';
 import { ActiveWar } from '../types/game';
+
+function ensureStaticAssetHook() {
+  const g = globalThis as Record<string, unknown>;
+  if (g.__flodaHappyDomReady || g.__flodaStaticAssetHookReady) return;
+  const regHooks = (
+    nodeModule as unknown as {
+      registerHooks?: (hooks: {
+        load: (url: string, context: unknown, nextLoad: (u: string, c: unknown) => unknown) => unknown;
+      }) => void;
+    }
+  ).registerHooks;
+  if (regHooks) {
+    regHooks({
+      load(url, context, nextLoad) {
+        if (/\.(?:jpg|jpeg|png|webp|gif|svg|mp3|ogg|wav|css)(?:\?.*)?$/i.test(url)) {
+          return {
+            format: 'module',
+            shortCircuit: true,
+            source: `export default ${JSON.stringify(url)};`,
+          };
+        }
+        return nextLoad(url, context);
+      },
+    });
+  }
+  g.__flodaStaticAssetHookReady = true;
+}
 
 test('WW2_1934 scenario builds authentic 1 Jan 1934 world borders, leaders, colonies, and capitals', () => {
   const world2026 = initializeWorld2026('STANDARD_2026');
@@ -115,6 +163,16 @@ test('WW2_1934 scenario builds authentic 1 Jan 1934 world borders, leaders, colo
       assert.ok(t.garrison > 0, `Capital 1934 province ${t.id} must start with standing army`);
     }
   }
+
+  // Every 1934 nation must have a valid IdeologyId in IDEOLOGIES (prevents TitleMenuModal crash)
+  for (const n of Object.values(world1934.nations)) {
+    assert.ok(
+      Boolean(IDEOLOGIES[n.ideology]),
+      `1934 nation ${n.id} (${n.name}) has invalid ideology "${n.ideology}"`
+    );
+  }
+  const ww2Mode = GAME_MODES.find((m) => m.id === 'WW2_1934');
+  assert.equal(ww2Mode?.name, '1934: Fırtına Öncesi Sessizlik');
 });
 
 test('WW2_1934 tech tree, army tiers, reforms, generals, crises, and flags are strictly period-authentic', () => {
@@ -364,4 +422,164 @@ test('Audit Bugfixes: map selection keeps Military/Economy/Territory drawers ope
     aiOut!.newMovements.some((m) => m.fromTerritoryId === '300_AXD' && m.ownerId === '792'),
     'AI Commander must mobilize player stationedArmies from allied territory toward enemy front'
   );
+});
+
+test('WW2_1934 buildings, mercenaries, trade corridors, straits, tech curve, and unit artwork have zero 2026 anachronisms', async () => {
+  ensureStaticAssetHook();
+  const { getUnitVisualEraLabel, resolveUnitVisualEraIndex } = await import(
+    '../components/drawers/buildingArtwork'
+  );
+  const anachronisticRe = /SİHA|Kuantum|Yarı İletken|Veri Enstitüsü|Süper Tanker|Otoyol|2026/i;
+
+  for (const b of BUILDINGS) {
+    const label = getBuildingDisplayName(b, 'WW2_1934');
+    assert.ok(!anachronisticRe.test(label), `1934 building "${b.id}" label "${label}" is anachronistic`);
+  }
+
+  for (const merc of MERCENARY_COMPANIES) {
+    const label = getMercenaryCompanyDisplayName(merc, 'WW2_1934');
+    assert.ok(!anachronisticRe.test(label), `1934 mercenary "${merc.id}" label "${label}" is anachronistic`);
+  }
+
+  for (const corr of TRADE_CORRIDORS) {
+    const label = getTradeCorridorName(corr, 'WW2_1934');
+    assert.ok(!anachronisticRe.test(label), `1934 trade corridor "${corr.id}" label "${label}" is anachronistic`);
+  }
+
+  for (const st of STRATEGIC_STRAITS) {
+    const note = getStraitEraNote(st, 'WW2_1934');
+    assert.ok(!anachronisticRe.test(note), `1934 strait "${st.id}" note "${note}" is anachronistic`);
+  }
+
+  assert.ok(
+    getProvinceCorridorNames('792_IST', 'WW2_1934').some((n) => n.includes('Demiryolu') || n.includes('Boğazlar')),
+    'Istanbul trade corridors in 1934 must use period names'
+  );
+
+  // Unit artwork stays in Era 2 (WW2 industrial/mechanized) for tiers 0..6, only switching to Era 3 at tier 7
+  for (let tier = 0; tier <= 6; tier++) {
+    assert.equal(
+      resolveUnitVisualEraIndex('WW2_1934', tier),
+      2,
+      `WW2_1934 tier ${tier} must use Era 2 industrial/WW2 artwork`
+    );
+  }
+  assert.equal(resolveUnitVisualEraIndex('WW2_1934', 7), 3);
+  assert.equal(getUnitVisualEraLabel('WW2_1934', 2), 'Cihan Harbi Çağı');
+
+  const world1934 = initializeWorld2026('WW2_1934');
+  const metrics1934 = computeNationTechMetrics(world1934.nations['792'], world1934.territories, 'WW2_1934', 10);
+  assert.ok(metrics1934.techLevel >= 5.0 && metrics1934.techLevel < 9.5, '1934 Türkiye starts in interwar tech range');
+  assert.equal(metrics1934.eraLabel, 'İki Savaş Arası Silahlanma (1934)');
+
+  // Recruiting airDrone & hiring heavy siege merc in 1934 queues period-authentic labels
+  const capId = world1934.nations['792'].capitalTerritoryId;
+  const richNations = {
+    ...world1934.nations,
+    '792': { ...world1934.nations['792'], treasury: 20000, manpower: 20000 },
+  };
+  const recPatch = recruitUnitDomain({
+    territoryId: capId,
+    unitType: 'airDrone',
+    amount: 1000,
+    baseGoldCost: 260,
+    territories: world1934.territories,
+    nations: richNations,
+    playerNationId: '792',
+    gameMode: 'WW2_1934',
+    tick: 1,
+  });
+  const recLabel = recPatch.territories?.[capId]?.recruitmentQueue?.[0]?.label || '';
+  assert.ok(recLabel.includes('Topçu') && !/SİHA/i.test(recLabel), `Expected Topçu label, got "${recLabel}"`);
+
+  const mercPatch = hireMercenaryDomain({
+    territoryId: capId,
+    companyId: 'merc_siege_corps',
+    territories: world1934.territories,
+    nations: richNations,
+    playerNationId: '792',
+    gameMode: 'WW2_1934',
+    tick: 1,
+  });
+  const mercLabel = mercPatch.territories?.[capId]?.recruitmentQueue?.[0]?.label || '';
+  assert.equal(mercLabel, 'Ağır Obüs & İstihkâm Kolordusu');
+});
+
+test('Redesigned octagonal brass-and-obsidian harbor crests render cleanly across all scenarios and zoom levels', () => {
+  const modes = ['EMPIRES_1440', 'WW2_1934', 'STANDARD_2026'] as const;
+  const noop = () => {};
+  const stubGrad = { addColorStop: noop };
+  const strokeCalls: string[] = [];
+  const stubCtx = new Proxy(
+    {},
+    {
+      get: (_t, prop) => {
+        if (prop === 'canvas') return { width: 1280, height: 720 };
+        if (prop === 'createLinearGradient' || prop === 'createRadialGradient') return () => stubGrad;
+        if (prop === 'measureText') return () => ({ width: 24 });
+        return noop;
+      },
+      set: (_t, prop, value) => {
+        if (prop === 'strokeStyle' && typeof value === 'string') {
+          strokeCalls.push(value);
+        }
+        return true;
+      },
+    }
+  ) as unknown as CanvasRenderingContext2D;
+
+  const mockProjection = ((coord: [number, number]) => [coord[0] * 3 + 500, 350 - coord[1] * 3]) as unknown as Parameters<
+    typeof renderOceanAndPolygons
+  >[0]['projection'];
+
+  for (const gameMode of modes) {
+    const world = initializeWorld2026(gameMode);
+    const activeStraits = evaluateActiveStraits(world.territories, []);
+    assert.equal(activeStraits.length, STRATEGIC_STRAITS.length, `${gameMode} must expose all strategic straits`);
+
+    for (const [mapMode, k] of [
+      ['POLITICAL', 1.2],
+      ['POLITICAL', 3.0],
+      ['ECONOMIC', 2.2],
+    ] as const) {
+      strokeCalls.length = 0;
+      assert.doesNotThrow(() => {
+        renderOceanAndPolygons({
+          ctx: stubCtx,
+          width: 1280,
+          height: 720,
+          transform: { k, x: 0, y: 0 },
+          cache: {
+            dimsKey: '1280x720',
+            paths: {},
+            spherePath: null,
+            graticulePath: null,
+            spatialTree: { all: () => [] } as unknown as Parameters<
+              typeof renderOceanAndPolygons
+            >[0]['cache']['spatialTree'],
+          },
+          visibleFeatures: [],
+          territories: world.territories,
+          nations: world.nations,
+          relations: world.relations,
+          wars: [],
+          movements: [],
+          projection: mockProjection,
+          mapMode,
+          playerNationId: '792',
+          selectedTerritoryId: null,
+          armyOrderSourceId: null,
+          fogOfWarEnabled: false,
+          visibleTerritoryIds: new Set(Object.keys(world.territories)),
+          tick: 0,
+          gameMode,
+        });
+      });
+
+      assert.ok(
+        !strokeCalls.includes('#38BDF8'),
+        `${gameMode} (${mapMode} @ k=${k}) must not use old neon-cyan #38BDF8 port rim`
+      );
+    }
+  }
 });

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Coins, Hammer, Info, MapPin, Star } from 'lucide-react';
 import { BuildingType, Territory } from '../../types/game';
 import { CommandDrawersProps } from './drawerTypes';
-import { BUILDINGS } from '../../data/world2026Data';
+import { BUILDINGS, getBuildingDisplayName } from '../../data/world2026Data';
 import {
   SPECIALTY_PRODUCTION_OPTIONS,
   SpecialtyProductionOption,
@@ -179,7 +179,6 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
   const [selectedItemId, setSelectedItemId] = useState<string>('bld:factory');
   const [expandedInfoId, setExpandedInfoId] = useState<string | null>(null);
   const [brokenArtworkIds, setBrokenArtworkIds] = useState<Record<string, boolean>>({});
-  const is1440 = gameMode === 'EMPIRES_1440';
 
   const ownedTerritories = useMemo(
     () =>
@@ -241,7 +240,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
       kind: 'BUILDING',
       id: `bld:${b.id}`,
       buildingType: b.id,
-      title: (is1440 ? b.eraName1440 : b.name) || b.name || b.id,
+      title: getBuildingDisplayName(b, gameMode) || b.id,
       description: b.description,
       numericBonuses: BUILDING_NUMERIC_BONUSES[b.id] || [b.effectSummary],
       categories: BUILDING_CATEGORY_MAP[b.id] || ['ECONOMY'],
@@ -275,7 +274,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
     );
 
     return [...bldItems, ...specItems];
-  }, [is1440, playerNation.unlockedTechs]);
+  }, [gameMode, playerNation.unlockedTechs]);
 
   const filteredItems = useMemo(() => {
     if (category === 'ALL') return catalogItems;

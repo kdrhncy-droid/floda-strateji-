@@ -14,6 +14,7 @@ import {
 } from '../../data/religionAndCultureData';
 import {
   BUILDINGS,
+  getBuildingDisplayName,
   getTechTreeForMode,
 } from '../../data/world2026Data';
 import {
@@ -142,9 +143,16 @@ export function upgradeBuildingDomain(params: {
   territories: Record<string, Territory>;
   nations: Record<string, Nation>;
   playerNationId: string;
+  gameMode?: GameModeId;
 }): EmpireActionPatch {
-  const { territoryId, building, territories, nations, playerNationId } =
-    params;
+  const {
+    territoryId,
+    building,
+    territories,
+    nations,
+    playerNationId,
+    gameMode = 'EMPIRES_1440',
+  } = params;
   const t = territories[territoryId];
   const p = nations[playerNationId];
   if (!t || !p || t.ownerId !== playerNationId) return {};
@@ -155,25 +163,27 @@ export function upgradeBuildingDomain(params: {
   }
   const def = BUILDINGS.find((b) => b.id === building);
   if (!def) return {};
+  const buildingTitle = getBuildingDisplayName(def, gameMode);
 
   if (def.requiresCoastal && !isTerritoryCoastal(t)) {
     return {
-      toastMessage: `${def.name} yalnızca denize kıyısı olan şehirlerde kurulabilir!`,
+      toastMessage: `${buildingTitle} yalnızca denize kıyısı olan şehirlerde kurulabilir!`,
     };
   }
 
   if (def.requiresCapital && !t.isCapital && t.id !== p.capitalTerritoryId) {
     return {
-      toastMessage: `${def.name} yalnızca devletin Başkentinde inşa edilebilir!`,
+      toastMessage: `${buildingTitle} yalnızca devletin Başkentinde inşa edilebilir!`,
     };
   }
 
   if (def.requiredTechId && !(p.unlockedTechs || []).includes(def.requiredTechId)) {
     const reqTech =
+      getTechTreeForMode(gameMode).find((tc) => tc.id === def.requiredTechId) ||
       getTechTreeForMode('EMPIRES_1440').find((tc) => tc.id === def.requiredTechId) ||
       getTechTreeForMode('STANDARD_2026').find((tc) => tc.id === def.requiredTechId);
     return {
-      toastMessage: `${def.name} inşası için önce "${reqTech?.shortTitle || reqTech?.name || def.requiredTechId}" teknolojisini araştırmalısınız!`,
+      toastMessage: `${buildingTitle} inşası için önce "${reqTech?.shortTitle || reqTech?.name || def.requiredTechId}" teknolojisini araştırmalısınız!`,
     };
   }
 
@@ -839,18 +849,28 @@ export function batchUpgradeBuildingDomain(params: {
   playerNationId: string;
   building: BuildingType;
   territoryIds?: string[];
+  gameMode?: GameModeId;
 }): EmpireActionPatch {
-  const { territories, nations, playerNationId, building, territoryIds } = params;
+  const {
+    territories,
+    nations,
+    playerNationId,
+    building,
+    territoryIds,
+    gameMode = 'EMPIRES_1440',
+  } = params;
   const p = nations[playerNationId];
   const def = BUILDINGS.find((b) => b.id === building);
   if (!p || !def) return {};
+  const buildingTitle = getBuildingDisplayName(def, gameMode);
 
   if (def.requiredTechId && !(p.unlockedTechs || []).includes(def.requiredTechId)) {
     const reqTech =
+      getTechTreeForMode(gameMode).find((tc) => tc.id === def.requiredTechId) ||
       getTechTreeForMode('EMPIRES_1440').find((tc) => tc.id === def.requiredTechId) ||
       getTechTreeForMode('STANDARD_2026').find((tc) => tc.id === def.requiredTechId);
     return {
-      toastMessage: `${def.name} inşası için önce "${reqTech?.shortTitle || reqTech?.name || def.requiredTechId}" teknolojisini araştırmalısınız!`,
+      toastMessage: `${buildingTitle} inşası için önce "${reqTech?.shortTitle || reqTech?.name || def.requiredTechId}" teknolojisini araştırmalısınız!`,
     };
   }
 
@@ -877,11 +897,11 @@ export function batchUpgradeBuildingDomain(params: {
   if (eligible.length === 0) {
     if (def.requiresCoastal && blockedByCoastCount > 0) {
       return {
-        toastMessage: `${def.name} yalnızca denize kıyısı olan şehirlerde kurulabilir!`,
+        toastMessage: `${buildingTitle} yalnızca denize kıyısı olan şehirlerde kurulabilir!`,
       };
     }
     return {
-      toastMessage: `${def.name} için uygun şehir bulunmuyor (işgal altındaki şehirlerde barıştan önce inşaat yapılamaz).`,
+      toastMessage: `${buildingTitle} için uygun şehir bulunmuyor (işgal altındaki şehirlerde barıştan önce inşaat yapılamaz).`,
     };
   }
 

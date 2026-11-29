@@ -172,7 +172,11 @@ export const ArmyModernizationCard: React.FC<ArmyModernizationCardProps> = ({
           <span>
             {unlockedMilTier < 7
               ? 'Yeni asker sınıfları ve birlik yükseltmeleri için Askeri Teknoloji Ağacında ilerleyin.'
-              : 'Tüm birlik sınıflarınız 2026 zirve teknolojisine yükseltildi!'}
+              : gameMode === 'WW2_1934'
+                ? 'Tüm birlik sınıflarınız Atom Çağı zirve doktrinine yükseltildi!'
+                : gameMode === 'EMPIRES_1440'
+                  ? 'Tüm birlik sınıflarınız çağın zirve teknolojisine yükseltildi!'
+                  : 'Tüm birlik sınıflarınız 2026 zirve teknolojisine yükseltildi!'}
           </span>
           <span className="font-mono-num text-[#e0b86e] font-semibold shrink-0 ml-2">
             Askeri Tek.: {unlockedMilTier}/7

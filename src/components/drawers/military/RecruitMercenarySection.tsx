@@ -13,6 +13,7 @@ import {
   calculateMercenaryGoldCostForTroops,
   calculateRecruitGoldCost,
   calculateRecruitmentDurationDays,
+  getMercenaryCompanyDisplayName,
   MERCENARY_COMPANIES,
 } from "../../../engine/empireAndArmyActions";
 import { cleanProvinceName, formatTroopsShort } from "../../../utils/formatters";
@@ -475,10 +476,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                   const canAffordMerc =
                     !activeRecruitCity.isOccupied &&
                     playerNation.treasury >= scaledGoldCost;
-                  const title =
-                    gameMode === "EMPIRES_1440"
-                      ? merc.historicalName
-                      : merc.modernName;
+                  const title = getMercenaryCompanyDisplayName(merc, gameMode);
 
                   return (
                     <div

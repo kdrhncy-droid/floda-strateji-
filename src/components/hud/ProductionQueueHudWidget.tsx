@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Hammer, Shield } from 'lucide-react';
 import { GameModeId, Territory } from '../../types/game';
-import { BUILDINGS } from '../../data/world2026Data';
+import { BUILDINGS, getBuildingDisplayName } from '../../data/world2026Data';
 import { cleanProvinceName } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
 import {
@@ -44,7 +44,6 @@ export const ProductionQueueHudWidget: React.FC<
 }) => {
   const [expanded, setExpanded] = useState(false);
   const [brokenImgIds, setBrokenImgIds] = useState<Record<string, boolean>>({});
-  const is1440 = gameMode === 'EMPIRES_1440';
 
   const { activeItems, allItems, constructionCount, recruitCount } =
     useMemo(() => {
@@ -63,9 +62,7 @@ export const ProductionQueueHudWidget: React.FC<
             const bDef = BUILDINGS.find((b) => b.id === job.building);
             const buildingTitle =
               job.specialtyName ||
-              (is1440 ? bDef?.eraName1440 : bDef?.name) ||
-              bDef?.name ||
-              job.building;
+              (bDef ? getBuildingDisplayName(bDef, gameMode) : job.building);
             const total = Math.max(1, job.totalDays);
             const prog = Math.max(0, Math.min(total, job.progressDays));
             const pct = Math.min(99, Math.round((prog / total) * 100));
@@ -140,7 +137,7 @@ export const ProductionQueueHudWidget: React.FC<
         constructionCount: cCount,
         recruitCount: rCount,
       };
-    }, [territories, playerNationId, is1440, gameMode, modernizedTier]);
+    }, [territories, playerNationId, gameMode, modernizedTier]);
 
   if (allItems.length === 0) return null;
 

@@ -139,6 +139,9 @@ export function resolveUnitVisualEraIndex(
   tier: number = 0
 ): UnitVisualEraIndex {
   const safeTier = Math.max(0, Math.min(7, Math.floor(tier || 0)));
+  if (gameMode === 'WW2_1934') {
+    return safeTier >= 7 ? 3 : 2;
+  }
   if (gameMode !== 'EMPIRES_1440') {
     return safeTier <= 1 ? 2 : 3;
   }
@@ -155,7 +158,9 @@ export function getUnitVisualEraLabel(
   const eraIdx = resolveUnitVisualEraIndex(gameMode, tier);
   if (eraIdx === 0) return 'Klasik Çağ';
   if (eraIdx === 1) return 'Barut Çağı';
-  if (eraIdx === 2) return 'Sanayi Çağı';
+  if (eraIdx === 2) {
+    return gameMode === 'WW2_1934' ? 'Cihan Harbi Çağı' : 'Sanayi Çağı';
+  }
   return 'Modern Çağ';
 }
 

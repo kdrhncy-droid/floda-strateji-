@@ -212,7 +212,9 @@ export const ProvinceForeignDiplomacyPanel: React.FC<ProvinceForeignDiplomacyPan
               <div className="text-xs font-bold text-[#f3ead7]">
                 {gameMode === "EMPIRES_1440"
                   ? "Şahi Topu & Lağımcı Hücumu"
-                  : "SİHA & Nokta Kuşatma Baskını"}
+                  : gameMode === "WW2_1934"
+                    ? "Ağır Obüs & Hava Bombardımanı"
+                    : "SİHA & Nokta Kuşatma Baskını"}
               </div>
               <div className="font-mono-num text-[10px] text-[#e0b86e] inline-flex items-center gap-1 flex-wrap">
                 <span>220 Altın · 20</span>

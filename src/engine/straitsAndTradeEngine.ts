@@ -15,6 +15,7 @@ export interface StrategicStraitDef {
   id: string;
   name: string;
   eraNote1440: string;
+  eraNote1934: string;
   eraNote2026: string;
   shoreIds: string[];
   crossingEdges: [string, string][];
@@ -25,6 +26,7 @@ export interface StrategicStraitDef {
 export interface TradeCorridorDef {
   id: string;
   name1440: string;
+  name1934: string;
   name2026: string;
   hubIds: string[];
   linkedStraitIds: string[];
@@ -32,11 +34,30 @@ export interface TradeCorridorDef {
   color: string;
 }
 
+export function getStraitEraNote(
+  strait: StrategicStraitDef,
+  gameMode: GameModeId | string = 'EMPIRES_1440'
+): string {
+  if (gameMode === 'EMPIRES_1440') return strait.eraNote1440;
+  if (gameMode === 'WW2_1934') return strait.eraNote1934;
+  return strait.eraNote2026;
+}
+
+export function getTradeCorridorName(
+  corridor: TradeCorridorDef,
+  gameMode: GameModeId | string = 'EMPIRES_1440'
+): string {
+  if (gameMode === 'EMPIRES_1440') return corridor.name1440;
+  if (gameMode === 'WW2_1934') return corridor.name1934;
+  return corridor.name2026;
+}
+
 export const STRATEGIC_STRAITS: StrategicStraitDef[] = [
   {
     id: 'strait_bosporus',
     name: 'İstanbul & Çanakkale Boğazları',
     eraNote1440: 'Karadeniz – Akdeniz İpek & Kürk Kilidi',
+    eraNote1934: 'Türk Boğazları Tahıl & Deniz İkmal Kilidi',
     eraNote2026: 'Karadeniz – Akdeniz Enerji & Tahıl Koridoru',
     shoreIds: ['792_IST', '792_BUR'],
     crossingEdges: [
@@ -46,42 +67,46 @@ export const STRATEGIC_STRAITS: StrategicStraitDef[] = [
       ['792_BUR', '300_SKG'],
     ],
     baseDailyToll: 82,
-    anchorCoord: [29.02, 41.04],
+    anchorCoord: [28.78, 40.76],
   },
   {
     id: 'strait_gibraltar',
     name: 'Cebelitarık Boğazı',
     eraNote1440: 'Endülüs – Mağrip & Atlantik Kapısı',
+    eraNote1934: 'Akdeniz – Atlantik Kraliyet Donanma Kilidi',
     eraNote2026: 'Akdeniz – Atlantik Küresel Deniz Kilidi',
     shoreIds: ['724_SEV', '504'],
     crossingEdges: [['724_SEV', '504']],
     baseDailyToll: 64,
-    anchorCoord: [-5.6, 35.96],
+    anchorCoord: [-5.55, 35.92],
   },
   {
     id: 'strait_suez_redsea',
     name: 'Süveyş & Kızıldeniz Geçidi',
     eraNote1440: 'Memlük Baharat & Hicaz Deniz Yolu',
+    eraNote1934: 'Süveyş Kanalı & İmparatorluk İkmal Hattı',
     eraNote2026: 'Süveyş Kanalı & Kızıldeniz Konteyner Hattı',
     shoreIds: ['818_SUZ', '682_JED'],
     crossingEdges: [['818_SUZ', '682_JED']],
     baseDailyToll: 78,
-    anchorCoord: [34.2, 27.6],
+    anchorCoord: [33.88, 27.9],
   },
   {
     id: 'strait_hormuz',
     name: 'Hürmüz & Basra Boğazı',
     eraNote1440: 'Basra – Hint İpek ve İnci Geçidi',
+    eraNote1934: 'Basra Körfezi Petrol & Buharlı Hat Geçidi',
     eraNote2026: 'Küresel Petrol ve LNG Enerji Boğazı',
     shoreIds: ['364_ISF', '682_DMM'],
     crossingEdges: [['364_ISF', '682_DMM']],
     baseDailyToll: 72,
-    anchorCoord: [56.25, 26.55],
+    anchorCoord: [56.45, 26.4],
   },
   {
     id: 'strait_sicily_otranto',
     name: 'Sicilya & Otranto Boğazı',
     eraNote1440: 'Venedik – Tunus Orta Akdeniz Kilidi',
+    eraNote1934: 'Orta Akdeniz Donanma & Konvoy Geçidi',
     eraNote2026: 'Orta Akdeniz Deniz Ticaret Kavşağı',
     shoreIds: ['380_NAP', '788', '300'],
     crossingEdges: [
@@ -89,12 +114,13 @@ export const STRATEGIC_STRAITS: StrategicStraitDef[] = [
       ['380_NAP', '300'],
     ],
     baseDailyToll: 56,
-    anchorCoord: [12.1, 37.4],
+    anchorCoord: [12.45, 37.35],
   },
   {
     id: 'strait_danish_sund',
     name: 'Danimarka Sund & Baltık Boğazı',
     eraNote1440: 'Kalmar Sund Gümrüğü & Hansa Kilidi',
+    eraNote1934: 'Baltık – Kuzey Denizi Demir Cevheri Geçidi',
     eraNote2026: 'Baltık – Kuzey Denizi Deniz Geçidi',
     shoreIds: ['208', '752_GOT', '276_HAM'],
     crossingEdges: [
@@ -102,22 +128,24 @@ export const STRATEGIC_STRAITS: StrategicStraitDef[] = [
       ['208', '276_HAM'],
     ],
     baseDailyToll: 54,
-    anchorCoord: [12.62, 55.95],
+    anchorCoord: [12.68, 55.82],
   },
   {
     id: 'strait_english_channel',
     name: 'Manş Denizi (Dover Geçidi)',
     eraNote1440: 'İngiltere – Fransa Yün & Donanma Boğazı',
+    eraNote1934: 'Manş Denizi & Kuzey Atlantik Konvoy Kilidi',
     eraNote2026: 'Kuzey Avrupa Finans & Lojistik Koridoru',
     shoreIds: ['826', '250'],
     crossingEdges: [['826', '250']],
     baseDailyToll: 60,
-    anchorCoord: [1.35, 50.95],
+    anchorCoord: [1.45, 50.82],
   },
   {
     id: 'strait_korea_tsushima',
     name: 'Kore & Tsuşima Boğazı',
     eraNote1440: 'Joseon – Ashikaga Doğu Denizi Geçidi',
+    eraNote1934: 'Doğu Asya Kömür & Donanma Deniz Geçidi',
     eraNote2026: 'Kuzeydoğu Asya Yarı İletken Deniz Hattı',
     shoreIds: ['410_PUS', '392_OSA'],
     crossingEdges: [
@@ -125,12 +153,13 @@ export const STRATEGIC_STRAITS: StrategicStraitDef[] = [
       ['410', '392_OSA'],
     ],
     baseDailyToll: 58,
-    anchorCoord: [129.8, 34.4],
+    anchorCoord: [129.68, 34.45],
   },
   {
     id: 'strait_malacca',
     name: 'Malakka Boğazı',
     eraNote1440: 'Güney Deniz Baharat Kapısı',
+    eraNote1934: 'Hint – Pasifik Kauçuk & Kalay Deniz Geçidi',
     eraNote2026: 'Hint – Pasifik Süper Tanker Boğazı',
     shoreIds: ['360_MES', '458', '702'],
     crossingEdges: [
@@ -138,7 +167,7 @@ export const STRATEGIC_STRAITS: StrategicStraitDef[] = [
       ['360_MES', '356_CCU'],
     ],
     baseDailyToll: 80,
-    anchorCoord: [100.8, 2.8],
+    anchorCoord: [100.65, 3.15],
   },
 ];
 
@@ -146,6 +175,7 @@ export const TRADE_CORRIDORS: TradeCorridorDef[] = [
   {
     id: 'corridor_silk_road',
     name1440: 'Büyük İpek Yolu (Semerkant – Kostantiniyye – Venedik)',
+    name1934: 'Avrasya Demiryolu & Kara Ticaret Hattı (Şanghay – Ankara – Milano)',
     name2026: 'Avrasya Orta Koridoru (Pekin – İstanbul – Avrupa)',
     hubIds: [
       '156',
@@ -165,6 +195,7 @@ export const TRADE_CORRIDORS: TradeCorridorDef[] = [
   {
     id: 'corridor_spice_redsea',
     name1440: 'Baharat & Kızıldeniz Yolu (Hindistan – Cidde – Kahire – İtalya)',
+    name1934: 'Hint – Süveyş – Akdeniz Buharlı Ticaret & Petrol Hattı',
     name2026: 'Hint – Süveyş – Akdeniz Enerji ve Konteyner Hattı',
     hubIds: [
       '356_CCU',
@@ -183,11 +214,12 @@ export const TRADE_CORRIDORS: TradeCorridorDef[] = [
       'strait_sicily_otranto',
     ],
     baseDailyValue: 175,
-    color: '#38BDF8',
+    color: '#5EA3B8',
   },
   {
     id: 'corridor_blacksea_steppe',
     name1440: 'Karadeniz & Deşt-i Kıpçak Kürk-Tahıl Hattı',
+    name1934: 'Karadeniz – Boğazlar Tahıl, Maden & Kömür Hattı',
     name2026: 'Karadeniz Tahıl ve Kuzey Enerji Koridoru',
     hubIds: ['643', '643_KRR', '804_ODS', '100_VAR', '792_IST', '300'],
     linkedStraitIds: ['strait_bosporus'],
@@ -197,6 +229,7 @@ export const TRADE_CORRIDORS: TradeCorridorDef[] = [
   {
     id: 'corridor_western_med',
     name1440: 'Batı Akdeniz & Sahra Altın Kervanı',
+    name1934: 'Batı Akdeniz – Cebelitarık Deniz Ticaret Hattı',
     name2026: 'Batı Akdeniz – Atlantik Ticaret Hattı',
     hubIds: ['504_RAK', '504', '012', '788', '724_SEV', '724_BCN', '250_MRS'],
     linkedStraitIds: ['strait_gibraltar', 'strait_sicily_otranto'],
@@ -206,6 +239,7 @@ export const TRADE_CORRIDORS: TradeCorridorDef[] = [
   {
     id: 'corridor_hanseatic_north',
     name1440: 'Hansa Birliği & Baltık Deniz Ticareti',
+    name1934: 'Kuzey Denizi & Baltık Çelik, Kömür ve Sanayi Hattı',
     name2026: 'Kuzey Denizi & Baltık Sanayi-Finans Hattı',
     hubIds: ['643_LED', '616_GDN', '752', '208', '276_HAM', '528', '826'],
     linkedStraitIds: ['strait_danish_sund', 'strait_english_channel'],
@@ -215,6 +249,7 @@ export const TRADE_CORRIDORS: TradeCorridorDef[] = [
   {
     id: 'corridor_east_asia_sea',
     name1440: 'Doğu Çin Denizi & Gümüş-İpek Donanma Hattı',
+    name1934: 'Doğu Asya Deniz Ticareti & Kömür-Kauçuk Konvoy Hattı',
     name2026: 'Pasifik Yarı İletken & Teknoloji Deniz Hattı',
     hubIds: ['392', '392_OSA', '410_PUS', '156_SHA', '156_CAN', '360_MES'],
     linkedStraitIds: ['strait_korea_tsushima', 'strait_malacca'],
@@ -364,7 +399,6 @@ export function calculateNationTradeAndStraits(params: {
     wars,
   } = params;
 
-  const is1440 = gameMode === 'EMPIRES_1440';
   const straits = evaluateActiveStraits(territories, wars);
   const straitMap = new Map(straits.map((s) => [s.def.id, s]));
 
@@ -469,7 +503,7 @@ export function calculateNationTradeAndStraits(params: {
     caravanTradeIncome += finalGold;
     activeCorridors.push({
       corridorId: corr.id,
-      name: is1440 ? corr.name1440 : corr.name2026,
+      name: getTradeCorridorName(corr, gameMode),
       ownedHubCount: myOwnedHubs,
       totalHubCount: existingHubs.length,
       dailyIncome: finalGold,
@@ -517,9 +551,8 @@ export function getProvinceCorridorNames(
   territoryId: string,
   gameMode: string = 'EMPIRES_1440'
 ): string[] {
-  const is1440 = gameMode === 'EMPIRES_1440';
   return TRADE_CORRIDORS.filter((c) => c.hubIds.includes(territoryId)).map(
-    (c) => (is1440 ? c.name1440 : c.name2026)
+    (c) => getTradeCorridorName(c, gameMode)
   );
 }
 
@@ -684,7 +717,7 @@ export function executeWartimeTradeRaidDomain(params: {
       if (t && enemyIds.has(t.ownerId)) {
         if (!targetTerr || t.baseGdp > targetTerr.baseGdp) {
           targetTerr = t;
-          matchedCorridorName = is1440 ? corr.name1440 : corr.name2026;
+          matchedCorridorName = getTradeCorridorName(corr, gameMode);
         }
       }
     }

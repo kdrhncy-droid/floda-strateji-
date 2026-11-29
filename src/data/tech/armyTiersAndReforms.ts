@@ -122,26 +122,29 @@ export function computeNationTechMetrics(
     (unlocked.includes('sci_9') ? 4.5 : 0) +
     (unlocked.includes('sci_10') ? 6.0 : 0);
 
-  const baseMax = is1440 ? 4.4 : 13.5;
+  const baseMax = is1440 ? 4.4 : is1934 ? 9.6 : 13.5;
   const maxTechLevel = Number(
     Math.min(
-      is1440 ? 36.0 : 44.0,
-      baseMax + capitalLevel * (is1440 ? 0.85 : 1.15) + eduCapBonus + sciCapBonus
+      is1440 ? 36.0 : is1934 ? 32.0 : 44.0,
+      baseMax +
+        capitalLevel * (is1440 ? 0.85 : is1934 ? 0.95 : 1.15) +
+        eduCapBonus +
+        sciCapBonus
     ).toFixed(1)
   );
 
-  const baseTech = is1440 ? 1.1 : 6.6;
-  const perTechGain = is1440 ? 0.28 : 0.36;
+  const baseTech = is1440 ? 1.1 : is1934 ? 4.8 : 6.6;
+  const perTechGain = is1440 ? 0.28 : is1934 ? 0.30 : 0.36;
   const rawTechLevel =
     baseTech +
     unlocked.length * perTechGain +
     reforms.length * 0.18 +
-    Math.min(is1440 ? 3.2 : 5.5, eduLevelBonus) +
+    Math.min(is1440 ? 3.2 : is1934 ? 4.4 : 5.5, eduLevelBonus) +
     Math.min(0.45, (nation.researchPoints || 0) / 1800);
 
   const techLevel = Number(Math.min(maxTechLevel, rawTechLevel).toFixed(2));
   const monthlyTechGrowth = Number(
-    Math.max(0.08, dailyResearch * (is1440 ? 0.032 : 0.045)).toFixed(2)
+    Math.max(0.08, dailyResearch * (is1440 ? 0.032 : is1934 ? 0.038 : 0.045)).toFixed(2)
   );
 
   const prestige = Math.round(

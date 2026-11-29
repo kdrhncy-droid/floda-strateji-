@@ -77,7 +77,9 @@ export const WorldRankingsSection: React.FC<WorldRankingsSectionProps> = ({
               <span>
                 {gameMode === "EMPIRES_1440"
                   ? "1440 Devlet Güç Sıralaması"
-                  : "2026 Küresel Güç Sıralaması"}
+                  : gameMode === "WW2_1934"
+                    ? "1934 Küresel Güç Sıralaması"
+                    : "2026 Küresel Güç Sıralaması"}
               </span>
             </h3>
             <p className="text-[11px] text-[#b8a990] mt-0.5">

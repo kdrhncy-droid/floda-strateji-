@@ -31,7 +31,7 @@ export const GAME_MODES: {
   },
   {
     id: 'WW2_1934',
-    name: '1934: Fırtına Öncesi',
+    name: '1934: Fırtına Öncesi Sessizlik',
     subtitle: 'II. Dünya Savaşı\'na 5 Yıl Kala · Silahlanma Çağı',
     description:
       '1 Ocak 1934 dünya haritası: Atatürk Türkiye\'si, III. Reich, SSCB, Britanya ve Fransız İmparatorlukları, İtalya, Japonya, Mançukuo ve ABD.',
@@ -156,6 +156,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     id: 'factory',
     name: 'Sanayi Kompleksi',
     eraName1440: 'İmalathane & Dokuma Tezgâhı',
+    eraName1934: 'Sanayi Kompleksi & Fabrika',
     artKey: 'ENGINEERING',
     description: 'Eyaletin üretim gücünü artırır; vergi ve iç pazar gelirine doğrudan yansır.',
     baseCost: 520,
@@ -167,6 +168,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     id: 'barracks',
     name: 'Modern Kışla & Karargah',
     eraName1440: 'Yeniçeri Kışlası & Ocağı',
+    eraName1934: 'Nizamiye Kışlası & Kolordu',
     artKey: 'INFANTRY',
     description: 'Günlük insan gücü yenilenmesini ve ulusal seferberlik kapasitesini artırır.',
     baseCost: 440,
@@ -178,6 +180,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     id: 'armyHearth',
     name: 'Asker Ocağı & Talimgâh',
     eraName1440: 'Asker Ocağı & Acemi Talimgâhı',
+    eraName1934: 'Talim Alayı & Harbiye Ocağı',
     artKey: 'INFANTRY',
     description: 'Bu şehirdeki birliklerin bakım giderini düşürür ve asker eğitim süresini kısaltır.',
     baseCost: 460,
@@ -189,6 +192,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     id: 'fortress',
     name: 'Hava Savunma & Tahkimat',
     eraName1440: 'Taş Hisar & Kale Burcu',
+    eraName1934: 'Betonarme İstihkâm & Tabya',
     artKey: 'FORTRESS',
     description: 'Şehir savunmasını güçlendirir ve düşman kuşatmalarını yavaşlatır.',
     baseCost: 540,
@@ -200,6 +204,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     id: 'artilleryFoundry',
     name: 'Ağır Topçu & Mühimmat Fabrikası',
     eraName1440: 'Tophane-i Âmire & Baruthane',
+    eraName1934: 'Topçu & Mühimmat Fabrikası',
     artKey: 'ARTILLERY',
     requiredTechId: 'mil_2',
     description: 'Askeri II ile açılır. Kuşatma ilerleme hızını, topçu ateş gücünü ve sanayi üretimini artırır.',
@@ -212,6 +217,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     id: 'courthouse',
     name: 'Adliye Sarayı & İdare Merkezi',
     eraName1440: 'Kadılık Mahkemesi & Divan Konağı',
+    eraName1934: 'Adliye Sarayı & Vilayet Konağı',
     artKey: 'COURT',
     requiredTechId: 'adm_1',
     description: 'İdare I ile açılır. Asimilasyon hızını artırır, huzursuzluğu ve idari bakım giderini düşürür.',
@@ -224,6 +230,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     id: 'roadNetwork',
     name: 'Otoyol & Lojistik Hattı',
     eraName1440: 'Taş Köprü & Menzil Yolu Ağı',
+    eraName1934: 'Devlet Demiryolları & Şose Ağı',
     artKey: 'TRADE',
     description: 'Orduların bu bölgeden geçiş hızını, ticaret koridoru değerini ve ikmal kapasitesini artırır.',
     baseCost: 480,
@@ -235,6 +242,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     id: 'school',
     name: 'İlkokul & Temel Eğitim Kampüsü',
     eraName1440: 'Sıbyan Mektebi & İlkokul',
+    eraName1934: 'İlkokul & Maarif Mektebi',
     artKey: 'COURT',
     requiredTechId: 'sci_1',
     description: 'Bilim I ile açılır. Günlük araştırmayı ve eyalet asimilasyon hızını artırır.',
@@ -247,6 +255,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     id: 'highSchool',
     name: 'Ortaokul, Lise & Teknik Kolej',
     eraName1440: 'Medrese & Rüştiye Mektebi',
+    eraName1934: 'Lise & Sanat Mektebi',
     artKey: 'OBSERVATORY',
     requiredTechId: 'sci_2',
     description: 'Bilim II ile açılır. Hem araştırma puanını hem de yerel üretim verimini yükseltir.',
@@ -259,6 +268,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     id: 'observatory',
     name: 'Ulusal Bilim & Veri Enstitüsü',
     eraName1440: 'Kütüphane & Rasathane Külliyesi',
+    eraName1934: 'Millî Bilim & Rasat Enstitüsü',
     artKey: 'OBSERVATORY',
     requiredTechId: 'sci_3',
     description: 'Bilim III ile açılır. İleri bilimsel araştırmaları ve maksimum teknoloji kapasitesini büyütür.',
@@ -271,6 +281,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     id: 'university',
     name: 'Üniversite & Araştırma Üssü',
     eraName1440: 'Darülfünun & İlim Külliyesi',
+    eraName1934: 'Üniversite & Yüksek Fen Enstitüsü',
     artKey: 'OBSERVATORY',
     description: 'Teknoloji ağacı ve devlet reformları için düzenli araştırma puanı üretir.',
     baseCost: 600,
@@ -282,6 +293,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     id: 'capitalPalace',
     name: 'Başkent Devlet Külliyesi & Saray',
     eraName1440: 'Saray-ı Hümayun & Divan Külliyesi',
+    eraName1934: 'Başkent Devlet Köşkü & Meclis',
     artKey: 'COURT',
     requiredTechId: 'adm_1',
     requiresCapital: true,
@@ -295,6 +307,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     id: 'tradeHub',
     name: 'Uluslararası Lojistik Limanı',
     eraName1440: 'Kervansaray & Bedesten Çarşısı',
+    eraName1934: 'Gümrüklü Ticaret Hanı & Antrepo',
     artKey: 'TRADE',
     description: 'Ulusal ticaret gelirini ve eyaletin ticaret koridoru payını artırır; enflasyonu dengeler.',
     baseCost: 520,
@@ -306,6 +319,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     id: 'supplyDepot',
     name: 'İkmal ve Refah Merkezi',
     eraName1440: 'Menzilhane & İmarethane Vakfı',
+    eraName1934: 'Ordu İkmal & İaşe Merkezi',
     artKey: 'AGRICULTURE',
     description: 'Huzursuzluğu düşürür ve bölgedeki orduların ikmal limitini artırır.',
     baseCost: 390,
@@ -317,6 +331,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     id: 'shipyard',
     name: 'Kıyı Limanı & Tersane',
     eraName1440: 'Tersane-i Âmire & Kadırga İskelesi',
+    eraName1934: 'Büyük Liman & Donanma Tersanesi',
     artKey: 'NAVAL',
     description: 'Yalnızca kıyı şehirlerinde kurulur. Deniz ticaretini ve kıyı savunmasını güçlendirir.',
     baseCost: 520,
@@ -329,6 +344,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     id: 'mint',
     name: 'Darphane & Vergi Dairesi',
     eraName1440: 'Darphane-i Âmire & Defterdarlık',
+    eraName1934: 'Darphane & Maliye Dairesi',
     artKey: 'TREASURY',
     description: 'Eyaletin yerel vergi tahsilatını artırır ve enflasyon baskısını azaltır.',
     baseCost: 470,
@@ -340,6 +356,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     id: 'granary',
     name: 'Çiftlik & Erzak Ambarı',
     eraName1440: 'Hububat Ambarı & Tımar Çiftliği',
+    eraName1934: 'Devlet Ziraat & Zahire Ambarı',
     artKey: 'AGRICULTURE',
     description: 'Tarımsal erzak kapasitesini büyütür; insan gücü yenilenmesi ve havuz tavanını artırır.',
     baseCost: 410,
@@ -348,6 +365,15 @@ export const BUILDINGS: BuildingDefinition[] = [
     effectSummary: '+180 İnsan Gücü/Gün · +5.500 Havuz Tavanı/Sv',
   },
 ];
+
+export function getBuildingDisplayName(
+  def: BuildingDefinition,
+  gameMode: string = 'EMPIRES_1440'
+): string {
+  if (gameMode === 'EMPIRES_1440') return def.eraName1440 || def.name;
+  if (gameMode === 'WW2_1934') return def.eraName1934 || def.name;
+  return def.name;
+}
 
 export interface ResourceMetadata {
   name: string;

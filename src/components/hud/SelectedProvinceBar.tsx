@@ -943,7 +943,13 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
                   onQuickRecruitInfantry(territory.id);
                 }
               }}
-              title="Asker Bas: Piyade, Süvari/Zırhlı, Topçu/SİHA ve Toplu Asker Basma"
+              title={
+                gameMode === 'EMPIRES_1440'
+                  ? 'Asker Bas: Piyade, Süvari, Topçu ve Toplu Asker Basma'
+                  : gameMode === 'WW2_1934'
+                    ? 'Asker Bas: Piyade, Zırhlı, Topçu/Hava ve Toplu Asker Basma'
+                    : 'Asker Bas: Piyade, Süvari/Zırhlı, Topçu/SİHA ve Toplu Asker Basma'
+              }
               className={`min-h-[36px] px-2.5 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
                 recruitOpen
                   ? 'bg-[#caa15a] text-[#14100c] border-[#f3ead7] shadow'
@@ -966,11 +972,17 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
                   sound.playWarHorn();
                   onLaunchNuclearStrike(territory.id);
                 }}
-                title="2026 Nükleer Füze Saldırısı: düşman garnizonunu ve surlarını yok eder (1500 Altın, +18 Agresiflik)"
+                title={
+                  gameMode === 'WW2_1934'
+                    ? 'Atom Bombası Taarruzu: düşman garnizonunu ve tahkimatını yok eder (1500 Altın, +18 Agresiflik)'
+                    : 'Nükleer Füze Saldırısı: düşman garnizonunu ve surlarını yok eder (1500 Altın, +18 Agresiflik)'
+                }
                 className="min-h-[36px] px-2.5 rounded-xl bg-gradient-to-r from-rose-700 to-amber-600 hover:from-rose-600 hover:to-amber-500 border border-amber-300/70 text-[#faf3e3] text-[11px] font-extrabold flex items-center justify-center gap-1 shadow-lg whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <AoH3GlyphSvg name="bolt" className="w-3.5 h-3.5 shrink-0" />
-                <span>Nükleer Füze ({NUCLEAR_STRIKE_GOLD_COST}A)</span>
+                <span>
+                  {gameMode === 'WW2_1934' ? 'Atom Bombası' : 'Nükleer Füze'} ({NUCLEAR_STRIKE_GOLD_COST}A)
+                </span>
               </button>
             )}
 
