@@ -60,26 +60,30 @@ export function calculateProvinceDevelopment(
     (bld.roadNetwork || 0) +
     (bld.shipyard || 0) +
     (bld.mint || 0) +
-    (bld.granary || 0);
+    (bld.granary || 0) +
+    (bld.monument || 0) +
+    (bld.nationalMuseum || 0);
 
-  // Local building investment multiplier
+  // Local building investment multiplier (balanced in v1.4.0 to prevent factory double-dip snowball)
   const buildingInvestmentMult = Number(
     (
       1 +
-      (bld.factory || 0) * 0.32 +
-      (bld.artilleryFoundry || 0) * 0.14 +
-      (bld.tradeHub || 0) * 0.22 +
-      (bld.roadNetwork || 0) * 0.1 +
-      (bld.shipyard || 0) * 0.24 +
-      (bld.mint || 0) * 0.16 +
-      (bld.granary || 0) * 0.15 +
-      (bld.supplyDepot || 0) * 0.14 +
+      (bld.factory || 0) * 0.16 +
+      (bld.artilleryFoundry || 0) * 0.12 +
+      (bld.tradeHub || 0) * 0.16 +
+      (bld.roadNetwork || 0) * 0.09 +
+      (bld.shipyard || 0) * 0.16 +
+      (bld.mint || 0) * 0.14 +
+      (bld.granary || 0) * 0.13 +
+      (bld.supplyDepot || 0) * 0.12 +
       (bld.courthouse || 0) * 0.08 +
       (bld.university || 0) * 0.12 +
       (bld.observatory || 0) * 0.12 +
-      (bld.highSchool || 0) * 0.1 +
+      (bld.highSchool || 0) * 0.09 +
       (bld.school || 0) * 0.06 +
-      (bld.capitalPalace || 0) * 0.18
+      (bld.capitalPalace || 0) * 0.18 +
+      (bld.nationalMuseum || 0) * 0.1 +
+      (bld.monument || 0) * 0.05
     ).toFixed(2)
   );
 
@@ -133,11 +137,12 @@ export function calculateProvinceDevelopment(
       (baseGdp *
         resGdpMult *
         (1 +
-          (bld.factory || 0) * 0.22 +
-          (bld.artilleryFoundry || 0) * 0.1 +
-          (bld.roadNetwork || 0) * 0.08 +
-          (bld.highSchool || 0) * 0.08) +
-        (effectiveResourceValue - baseResourceValue) * 0.85) *
+          (bld.factory || 0) * 0.13 +
+          (bld.artilleryFoundry || 0) * 0.08 +
+          (bld.roadNetwork || 0) * 0.07 +
+          (bld.highSchool || 0) * 0.06 +
+          (bld.nationalMuseum || 0) * 0.05) +
+        (effectiveResourceValue - baseResourceValue) * 0.65) *
         unrestPenalty
     )
   );
@@ -147,7 +152,7 @@ export function calculateProvinceDevelopment(
     18,
     Math.round(Math.sqrt(Math.max(10_000, territory.population || 200_000) / 120_000) * 3.2)
   );
-  const gdpTerm = Math.min(34, Math.round(baseGdp * 0.19));
+  const gdpTerm = Math.min(38, Math.round(baseGdp * 0.21));
   const buildingTerm =
     (bld.factory || 0) * 9 +
     (bld.artilleryFoundry || 0) * 7 +
@@ -160,6 +165,8 @@ export function calculateProvinceDevelopment(
     (bld.school || 0) * 4 +
     (bld.courthouse || 0) * 5 +
     (bld.capitalPalace || 0) * 8 +
+    (bld.nationalMuseum || 0) * 8 +
+    (bld.monument || 0) * 5 +
     (bld.mint || 0) * 5 +
     (bld.granary || 0) * 5 +
     (bld.supplyDepot || 0) * 5 +

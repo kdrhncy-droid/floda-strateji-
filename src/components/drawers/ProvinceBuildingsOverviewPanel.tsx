@@ -3,7 +3,11 @@ import { Hammer, Clock } from 'lucide-react';
 import { BuildingType, GameModeId, Nation, Territory } from '../../types/game';
 import { BUILDINGS, getBuildingDisplayName } from '../../data/world2026Data';
 import { isTerritoryCoastal } from '../../engine/worldBuilder';
-import { computeTechAdvantageModifiers } from '../../engine/researchAndAdvantagesEngine';
+import { computeBuildingUpgradeCost } from '../../engine/actions/provinceDevelopmentActions';
+import {
+  computeBuildingLegacyCost,
+  getNationLegacyPoints,
+} from '../../engine/civilizationLegacyEngine';
 import { getBuildingArtwork } from './buildingArtwork';
 
 interface ProvinceBuildingsOverviewPanelProps {
@@ -17,10 +21,10 @@ export const ProvinceBuildingsOverviewPanel: React.FC<
   ProvinceBuildingsOverviewPanelProps
 > = ({ playerNation, selectedTerritory, gameMode, onUpgradeBuilding }) => {
   const coastal = isTerritoryCoastal(selectedTerritory);
-  const advMods = computeTechAdvantageModifiers(playerNation);
   const unlockedTechs = playerNation.unlockedTechs || [];
   const queue = selectedTerritory.constructionQueue || [];
   const queuedTypes = new Set(queue.map((q) => q.building));
+  const playerLegacy = getNationLegacyPoints(playerNation);
 
   const visibleBuildings = BUILDINGS.filter((b) => {
     if (b.requiresCoastal && !coastal) return false;
@@ -53,13 +57,17 @@ export const ProvinceBuildingsOverviewPanel: React.FC<
           const currentLvl = selectedTerritory.buildings[b.id] || 0;
           const isQueued = queuedTypes.has(b.id);
           const isMaxed = currentLvl >= b.maxLevel;
-          const rawCost = Math.round(b.baseCost * (1 + currentLvl * 0.45));
-          const cost = Math.max(
-            50,
-            Math.round(rawCost * advMods.buildCostMult)
+          const cost = computeBuildingUpgradeCost(
+            b.baseCost,
+            currentLvl,
+            playerNation
           );
+          const legacyCost = computeBuildingLegacyCost(b.id, currentLvl);
           const canAfford =
-            playerNation.treasury >= cost && !isQueued && !isMaxed;
+            playerNation.treasury >= cost &&
+            playerLegacy >= legacyCost &&
+            !isQueued &&
+            !isMaxed;
           const artwork = getBuildingArtwork(b.id);
           const displayName = getBuildingDisplayName(b, gameMode);
 
@@ -112,7 +120,9 @@ export const ProvinceBuildingsOverviewPanel: React.FC<
                     : 'Yükselt'}
                 </span>
                 {!isMaxed && !isQueued && (
-                  <span className="font-mono-num">{cost}A</span>
+                  <span className="font-mono-num">
+                    {cost}A{legacyCost > 0 ? ` · ${legacyCost}M` : ''}
+                  </span>
                 )}
               </button>
             </div>

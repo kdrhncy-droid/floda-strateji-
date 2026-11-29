@@ -2,6 +2,10 @@ import { ArmyMovement, GameModeId, Nation, Territory } from '../types/game';
 import { computeNationTechMetrics } from '../data/world2026Data';
 import { computeNationEconomySummary } from './simulationEngine';
 import { computeTechAdvantageModifiers } from './researchAndAdvantagesEngine';
+import {
+  computeCivilizationLegacyModifiers,
+  computeNationLegacyBreakdown,
+} from './civilizationLegacyEngine';
 
 export interface NationPowerRankingEntry {
   nation: Nation;
@@ -37,23 +41,26 @@ export function computeWorldPowerRankings(
 ): NationPowerRankingEntry[] {
   const statsByNation = new Map<
     string,
-    { ownedCount: number; army: number; gdp: number }
+    { ownedCount: number; effectiveProvs: number; army: number; gdp: number }
   >();
 
   for (const t of Object.values(territories)) {
     if (!t) continue;
     const prev = statsByNation.get(t.ownerId) || {
       ownedCount: 0,
+      effectiveProvs: 0,
       army: 0,
       gdp: 0,
     };
     prev.ownedCount += 1;
+    prev.effectiveProvs += t.isDenseSubDistrict ? 0.15 : 1;
     prev.army += t.garrison || 0;
     prev.gdp +=
       t.baseGdp *
       (1 +
-        (t.buildings.factory || 0) * 0.25 +
-        (t.buildings.capitalPalace || 0) * 0.15);
+        (t.buildings.factory || 0) * 0.16 +
+        (t.buildings.capitalPalace || 0) * 0.15 +
+        (t.buildings.nationalMuseum || 0) * 0.1);
     statsByNation.set(t.ownerId, prev);
   }
 
@@ -61,6 +68,7 @@ export function computeWorldPowerRankings(
     if (!mv) continue;
     const prev = statsByNation.get(mv.ownerId) || {
       ownedCount: 0,
+      effectiveProvs: 0,
       army: 0,
       gdp: 0,
     };
@@ -73,29 +81,42 @@ export function computeWorldPowerRankings(
     .map((n) => {
       const st = statsByNation.get(n.id) || {
         ownedCount: 0,
+        effectiveProvs: 0,
         army: 0,
         gdp: 0,
       };
       const metrics = computeNationTechMetrics(n, territories, gameMode);
       const econSum = computeNationEconomySummary(n, territories);
       const advMods = computeTechAdvantageModifiers(n);
-      const economyScore = Math.round(
-        econSum.totalEconomy * 1.9 + n.treasury * 0.14
-      );
-      const armyScore = Math.round(st.army / 180 + (n.manpower || 0) / 1400);
+      const legMods = computeCivilizationLegacyModifiers(n);
+      const legBreak = computeNationLegacyBreakdown(n, territories);
+      // Pure industrial & trade output (no idle treasury inflation!)
+      const economyScore = Math.round(econSum.totalEconomy * 2.15);
+      const armyScore = Math.round(st.army / 155 + (n.manpower || 0) / 1600);
       const techScore = Math.round(
-        metrics.techLevel * 125 +
-          advMods.totalSpentTiers * 45 +
-          Math.max(0, n.startingResearchCapBonus ?? 0) * 3.5
+        metrics.techLevel * 145 +
+          advMods.totalSpentTiers * 48 +
+          Math.max(0, n.startingResearchCapBonus ?? 0) * 4.5
       );
-      const prestigeScore = Math.round(metrics.prestige * 1.15);
+      const legacyScore = Math.round(
+        legMods.totalUnlockedLegacyTiers * 65 +
+          legBreak.monthlyLegacyGain * 45 +
+          (n.economyInvestmentTier || 0) * 35 +
+          (n.researchInvestmentTier || 0) * 35
+      );
+      const prestigeScore = Math.round(metrics.prestige * 1.1);
+      // Dampen sprawling empty colonial province counts above 24 provinces
+      const dampedTerritoryScore =
+        Math.min(24, st.effectiveProvs) * 34 +
+        Math.sqrt(Math.max(0, st.effectiveProvs - 24)) * 90;
       const capitalTerritoryScore = Math.round(
-        metrics.capitalLevel * 95 + st.ownedCount * 48
+        metrics.capitalLevel * 105 + dampedTerritoryScore
       );
       const score =
         economyScore +
         armyScore +
         techScore +
+        legacyScore +
         prestigeScore +
         capitalTerritoryScore;
       return {

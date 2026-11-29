@@ -5,6 +5,12 @@ import { BUILDINGS, RESOURCE_INFO } from "../../data/world2026Data";
 import { calculateProvinceDevelopment } from "../../engine/simulationEngine";
 import { computeBuildingUpgradeCost } from "../../engine/actions/provinceDevelopmentActions";
 import {
+  computeBuildingLegacyCost,
+  computeInvestInProvinceEconomyCost,
+  computeNationalTaxInfrastructureCost,
+  getNationLegacyPoints,
+} from "../../engine/civilizationLegacyEngine";
+import {
   evaluateActiveStraits,
   TRADE_RAID_INFLUENCE_COST,
   TRADE_RAID_MANPOWER_COST,
@@ -24,6 +30,7 @@ interface CityQuickInvestOption {
   building: BuildingType;
   label: string;
   cost: number;
+  legacyCost: number;
   dailyGain: number;
   isQueued: boolean;
 }
@@ -47,11 +54,13 @@ const getCityQuickInvestOption = (
     );
     if (curLvl < def.maxLevel) {
       const cost = computeBuildingUpgradeCost(def.baseCost, curLvl, playerNation);
+      const legacyCost = computeBuildingLegacyCost(bId, curLvl);
       const dailyGain = bId === "factory" ? 9 : bId === "tradeHub" ? 7 : 5;
       return {
         building: bId,
         label: def.name,
         cost,
+        legacyCost,
         dailyGain,
         isQueued,
       };
@@ -63,6 +72,7 @@ const getCityQuickInvestOption = (
 export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
   playerNation,
   playerEconomy,
+  selectedTerritory,
   territories,
   nations,
   wars,
@@ -75,6 +85,8 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
   onBatchStabilityFestival,
   onBatchBorderMobilization,
   onUpgradeBuilding,
+  onInvestInProvinceEconomy,
+  onUpgradeNationalTaxInfrastructure,
   onSelectTerritory,
   gameMode = "EMPIRES_1440",
 }) => {
@@ -399,6 +411,144 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
             </div>
           </div>
 
+          {/* AoH3 Economy & Tax Efficiency Investment Section */}
+          {(onInvestInProvinceEconomy || onUpgradeNationalTaxInfrastructure) && (() => {
+            const availLegacy = getNationLegacyPoints(playerNation);
+            const focusProvince =
+              selectedTerritory &&
+              selectedTerritory.ownerId === playerNation.id &&
+              !selectedTerritory.isOccupied
+                ? selectedTerritory
+                : ownedTerritories
+                    .filter((t) => !t.isOccupied)
+                    .sort(
+                      (a, b) =>
+                        Number(b.isCapital) - Number(a.isCapital) ||
+                        b.baseGdp - a.baseGdp
+                    )[0];
+            const provInvest = focusProvince
+              ? computeInvestInProvinceEconomyCost(focusProvince, playerNation)
+              : null;
+            const canInvestProv = Boolean(
+              onInvestInProvinceEconomy &&
+                provInvest &&
+                provInvest.currentInvested < provInvest.maxCap &&
+                playerNation.treasury >= provInvest.goldCost &&
+                availLegacy >= provInvest.legacyCost
+            );
+            const taxInfra = computeNationalTaxInfrastructureCost(playerNation);
+            const canInvestTax = Boolean(
+              onUpgradeNationalTaxInfrastructure &&
+                taxInfra.currentTier < taxInfra.maxTier &&
+                playerNation.treasury >= taxInfra.goldCost &&
+                availLegacy >= taxInfra.legacyCost
+            );
+
+            return (
+              <div
+                data-testid="aoh3-economy-investment-section"
+                className="bg-[#14100c] border border-[#caa15a]/40 rounded-xl p-3 space-y-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-display font-bold text-[#f3ead7] flex items-center gap-1.5">
+                    <AoH3GlyphSvg
+                      name="gold"
+                      className="w-3.5 h-3.5 text-[#e0b86e]"
+                    />
+                    <span>Kalkınma &amp; Ekonomi Yatırımı (AoH3)</span>
+                  </h3>
+                  <span className="font-mono-num text-[10.5px] font-bold text-[#e0b86e]">
+                    {availLegacy.toFixed(1)} Miras
+                  </span>
+                </div>
+
+                {focusProvince && provInvest && onInvestInProvinceEconomy && (
+                  <div className="rounded-xl bg-[#1b1510] border border-[#caa15a]/30 p-2.5 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="font-bold text-[#f3ead7] truncate">
+                        Ekonomiye Yatırım: {cleanProvinceName(focusProvince.name)}
+                      </span>
+                      <span className="font-mono-num text-[10px] text-[#e0b86e] shrink-0">
+                        Tavan {provInvest.currentInvested}/{provInvest.maxCap}
+                      </span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-[#0d0a07] border border-[#caa15a]/25 overflow-hidden">
+                      <div
+                        className="h-full bg-gradient-to-r from-[#8f6a34] to-[#e0b86e]"
+                        style={{
+                          width: `${Math.min(
+                            100,
+                            Math.round(
+                              (provInvest.currentInvested /
+                                Math.max(1, provInvest.maxCap)) *
+                                100
+                            )
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <span className="text-[10px] text-[#b8a990]">
+                        Nüfusa bağlı üretim artışı:{" "}
+                        <strong className="text-emerald-400">
+                          +{provInvest.gainGdp} GSYİH
+                        </strong>
+                      </span>
+                      <button
+                        type="button"
+                        data-testid="aoh3-invest-province-economy-btn"
+                        disabled={!canInvestProv}
+                        onClick={() => onInvestInProvinceEconomy(focusProvince.id)}
+                        className={`min-h-[34px] px-2.5 py-1 rounded-lg text-[10.5px] font-bold font-mono-num border transition-colors shrink-0 ${
+                          provInvest.currentInvested >= provInvest.maxCap
+                            ? "bg-[#1a140e] border-[#e0b86e]/35 text-[#e0b86e] cursor-default"
+                            : canInvestProv
+                            ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] border-[#f2d699] text-[#14100c] shadow cursor-pointer hover:brightness-105"
+                            : "bg-[#120e0a] border-[#caa15a]/20 text-[#7c6f5c] cursor-not-allowed"
+                        }`}
+                      >
+                        {provInvest.currentInvested >= provInvest.maxCap
+                          ? "Tavan Doldu"
+                          : `${provInvest.goldCost}A · ${provInvest.legacyCost}M`}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {onUpgradeNationalTaxInfrastructure && (
+                  <div className="rounded-xl bg-[#1b1510] border border-[#caa15a]/30 p-2.5 flex items-center justify-between gap-2">
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="text-[11px] font-bold text-[#f3ead7]">
+                        Vergi Verimini Artır ({taxInfra.currentTier}/{taxInfra.maxTier})
+                      </div>
+                      <div className="text-[10px] text-[#b8a990] font-mono-num">
+                        Kalıcı <span className="text-emerald-400 font-bold">+%2,5 Vergi</span> &amp;{" "}
+                        <span className="text-[#e0b86e] font-bold">+%2 Üretim</span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      data-testid="aoh3-invest-tax-efficiency-btn"
+                      disabled={!canInvestTax}
+                      onClick={onUpgradeNationalTaxInfrastructure}
+                      className={`min-h-[34px] px-2.5 py-1 rounded-lg text-[10.5px] font-bold font-mono-num border transition-colors shrink-0 ${
+                        taxInfra.currentTier >= taxInfra.maxTier
+                          ? "bg-[#1a140e] border-[#e0b86e]/35 text-[#e0b86e] cursor-default"
+                          : canInvestTax
+                          ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] border-[#f2d699] text-[#14100c] shadow cursor-pointer hover:brightness-105"
+                          : "bg-[#120e0a] border-[#caa15a]/20 text-[#7c6f5c] cursor-not-allowed"
+                      }`}
+                    >
+                      {taxInfra.currentTier >= taxInfra.maxTier
+                        ? "Azami (10/10)"
+                        : `${taxInfra.goldCost}A · ${taxInfra.legacyCost}M`}
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
           {/* Tax & Budget Sliders */}
           <div className="bg-[#14100c] border border-[#caa15a]/35 rounded-xl p-3 space-y-2.5">
             <h3 className="text-xs font-display font-bold text-[#f3ead7] flex items-center gap-1.5">
@@ -633,7 +783,8 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
                   const canAffordInvest = Boolean(
                     quickInvest &&
                       !quickInvest.isQueued &&
-                      playerNation.treasury >= quickInvest.cost
+                      playerNation.treasury >= quickInvest.cost &&
+                      getNationLegacyPoints(playerNation) >= quickInvest.legacyCost
                   );
 
                   return (
@@ -706,6 +857,8 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
                           <span className="text-[11px] font-extrabold leading-tight">
                             {quickInvest.isQueued
                               ? "İnşa"
+                              : quickInvest.legacyCost > 0
+                              ? `${quickInvest.cost}A·${quickInvest.legacyCost}M`
                               : `${quickInvest.cost}A`}
                           </span>
                           <span

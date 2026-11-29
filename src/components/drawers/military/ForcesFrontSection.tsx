@@ -30,6 +30,7 @@ export interface ForcesFrontSectionProps {
   onStartArmyOrderMode: (territoryId: string) => void;
   onStartSeaArmyOrder?: (seaArmyId: string) => void;
   onStartBatchMarch?: () => void;
+  onGatherAllArmies?: (territoryId: string, moveRatio?: number) => void;
   onToggleAiCommander?: () => void;
   onSetAiCommanderStance?: (stance: AiCommanderStance) => void;
   onOpenRecruitTab: () => void;
@@ -54,6 +55,7 @@ export const ForcesFrontSection: React.FC<ForcesFrontSectionProps> = ({
   onStartArmyOrderMode,
   onStartSeaArmyOrder,
   onStartBatchMarch,
+  onGatherAllArmies,
   onToggleAiCommander,
   onSetAiCommanderStance,
   onOpenRecruitTab,
@@ -74,7 +76,35 @@ export const ForcesFrontSection: React.FC<ForcesFrontSectionProps> = ({
               {relevantMovements.length} Yürüyüş
             </div>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {onGatherAllArmies && (
+              <button
+                type="button"
+                data-testid="forces-gather-all-btn"
+                onClick={() => {
+                  const rallyTargetId =
+                    selectedTerritory &&
+                    selectedTerritory.ownerId === playerNation.id &&
+                    !selectedTerritory.isOccupied
+                      ? selectedTerritory.id
+                      : playerNation.capitalTerritoryId;
+                  if (!rallyTargetId) return;
+                  sound.playClick();
+                  onGatherAllArmies(rallyTargetId, 1);
+                }}
+                title="Tüm eyaletlerdeki orduları seçili vilayette (veya Başkentte) tek orduda birleştir"
+                className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#241c13] hover:bg-[#31261a] border border-[#e0b86e]/60 text-xs font-extrabold text-[#f3ead7] inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Crosshair className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+                <span>
+                  {selectedTerritory &&
+                  selectedTerritory.ownerId === playerNation.id &&
+                  !selectedTerritory.isOccupied
+                    ? `${cleanProvinceName(selectedTerritory.name)} Merkezinde Topla`
+                    : "Tümünü Başkentte Topla"}
+                </span>
+              </button>
+            )}
             {onStartBatchMarch && (
               <button
                 type="button"

@@ -68,6 +68,35 @@ const GREAT_POWERS_1934 = new Set([
   '380',
 ]);
 
+const OVERSEAS_COLONIAL_EMPIRES_1934 = new Set([
+  '826',
+  '250',
+  '380',
+  '528',
+  '056',
+  '724',
+  '620',
+  '392',
+]);
+
+const INDUSTRIAL_GIANTS_1934: Record<
+  string,
+  {
+    homelandFactories: number;
+    legacyPts: number;
+    econTier: number;
+    resTier: number;
+  }
+> = {
+  '840': { homelandFactories: 14, legacyPts: 68, econTier: 3, resTier: 3 }, // USA
+  '276': { homelandFactories: 11, legacyPts: 62, econTier: 3, resTier: 3 }, // Germany
+  '826': { homelandFactories: 9, legacyPts: 64, econTier: 2, resTier: 2 },  // UK
+  '643': { homelandFactories: 9, legacyPts: 54, econTier: 2, resTier: 2 },  // USSR
+  '250': { homelandFactories: 7, legacyPts: 56, econTier: 2, resTier: 2 },  // France
+  '392': { homelandFactories: 7, legacyPts: 52, econTier: 2, resTier: 2 },  // Japan
+  '380': { homelandFactories: 5, legacyPts: 46, econTier: 1, resTier: 1 },  // Italy
+};
+
 const REGIONAL_POWERS_1934 = new Set([
   '792',
   '156',
@@ -131,6 +160,10 @@ export function transformBundleTo1934Scenario(
       (isCapital ? `★ ${cleanBaseName}` : cleanBaseName);
 
     const coreOwnerId = CORE_OVERRIDES_1934[feat.id] || ownerId;
+    const isOverseasColony =
+      OVERSEAS_COLONIAL_EMPIRES_1934.has(ownerId) &&
+      baseCountryId !== ownerId &&
+      !CORE_OVERRIDES_1934[feat.id];
 
     features.push({
       ...feat,
@@ -140,14 +173,28 @@ export function transformBundleTo1934Scenario(
       },
     });
 
+    const inheritedBuildings = {
+      ...baseT.buildings,
+      ...(isOverseasColony && !isCapital
+        ? {
+            factory: Math.min(baseT.isDistrict ? 0 : 1, baseT.buildings.factory || 0),
+            capitalPalace: 0,
+            nationalMuseum: 0,
+            monument: 0,
+            university: 0,
+          }
+        : {}),
+    };
+
     territories[feat.id] = {
       ...baseT,
       name: customName,
       ownerId,
-      coreOwnerId,
-      assimilation: coreOwnerId === ownerId ? 100 : 72,
+      coreOwnerId: isOverseasColony ? baseCountryId : coreOwnerId,
+      assimilation: isOverseasColony ? 52 : coreOwnerId === ownerId ? 100 : 72,
       isCapital,
-      unrest: coreOwnerId === ownerId ? 3 : 8,
+      buildings: inheritedBuildings,
+      unrest: isOverseasColony ? 7 : coreOwnerId === ownerId ? 3 : 8,
     };
   }
 
@@ -210,6 +257,24 @@ export function transformBundleTo1934Scenario(
         treasury: Math.round(stDef.treasury * 0.45),
         manpower: Math.round(stDef.manpower * 0.55),
         researchPoints: isGreatPower ? 26 : isRegionalPower ? 18 : 12,
+        legacyPoints:
+          INDUSTRIAL_GIANTS_1934[ownerId]?.legacyPts ??
+          (isRegionalPower ? 34 : 22),
+        civilizationLegacies: isGreatPower
+          ? {
+              EFFICIENT_INFRASTRUCTURE: 2,
+              EFFICIENT_TAXATION: 1,
+              INNOVATION_HUBS: 1,
+            }
+          : isRegionalPower
+          ? { EFFICIENT_INFRASTRUCTURE: 1 }
+          : {},
+        economyInvestmentTier:
+          INDUSTRIAL_GIANTS_1934[ownerId]?.econTier ??
+          (isRegionalPower ? 1 : 0),
+        researchInvestmentTier:
+          INDUSTRIAL_GIANTS_1934[ownerId]?.resTier ??
+          (isRegionalPower ? 1 : 0),
         researchProgressByTech: {},
         techAdvantagePoints: 0,
         techAdvantages: {},
@@ -230,6 +295,12 @@ export function transformBundleTo1934Scenario(
         treasury: Math.max(380, Math.round(baseN.treasury * 0.5)),
         manpower: Math.max(22000, Math.round(baseN.manpower * 0.55)),
         researchPoints: 12,
+        legacyPoints: isRegionalPower ? 30 : 20,
+        civilizationLegacies: isRegionalPower
+          ? { EFFICIENT_INFRASTRUCTURE: 1 }
+          : {},
+        economyInvestmentTier: 0,
+        researchInvestmentTier: 0,
         researchProgressByTech: {},
         techAdvantagePoints: 0,
         techAdvantages: {},
@@ -281,9 +352,44 @@ export function transformBundleTo1934Scenario(
       }
 
       p.baseGdp = Math.max(
-        p.isCapital ? 45 : p.isDenseSubDistrict ? 6 : 12,
+        p.isCapital ? 45 : p.isDenseSubDistrict ? 3 : 4,
         Math.round(p.baseGdp * gdpFactor)
       );
+    }
+
+    // Seed authentic 1934 industrial & Civilization Legacy buildings for Great & Regional Powers
+    const isGP = GREAT_POWERS_1934.has(ownerId);
+    const isRP = REGIONAL_POWERS_1934.has(ownerId);
+    if (isGP || isRP) {
+      capitalProv.buildings = {
+        ...capitalProv.buildings,
+        capitalPalace: isGP ? 2 : 1,
+        nationalMuseum: isGP ? 1 : 0,
+        monument: 1,
+        university: Math.max(capitalProv.buildings.university || 0, isGP ? 2 : 1),
+        factory: Math.max(capitalProv.buildings.factory || 0, isGP ? 3 : 2),
+      };
+
+      const homelandUrban = provs
+        .filter(
+          (p) =>
+            !p.isCapital &&
+            !p.isDenseSubDistrict &&
+            p.id.split('_')[0] === ownerId
+        )
+        .sort((a, b) => b.baseGdp - a.baseGdp);
+
+      const extraFactoryBudget =
+        INDUSTRIAL_GIANTS_1934[ownerId]?.homelandFactories ?? (isRP ? 2 : 0);
+      for (let i = 0; i < Math.min(extraFactoryBudget, homelandUrban.length); i++) {
+        const city = homelandUrban[i];
+        city.buildings = {
+          ...city.buildings,
+          factory: Math.min(5, (city.buildings.factory || 0) + (i < 4 && isGP ? 2 : 1)),
+          ...(i < 2 ? { monument: 1 } : {}),
+          ...(i === 0 && isGP ? { university: Math.max(1, city.buildings.university || 0) } : {}),
+        };
+      }
     }
   }
 

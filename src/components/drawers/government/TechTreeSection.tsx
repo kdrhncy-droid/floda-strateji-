@@ -50,6 +50,7 @@ export interface TechTreeSectionProps {
   onCancelResearch?: () => void;
   onToggleAutoResearch?: () => void;
   onUpdateBudget?: (key: keyof Nation["budget"], value: number) => void;
+  onInvestInResearchAcademy?: () => void;
   onOpenAdvantages?: () => void;
 }
 
@@ -64,6 +65,7 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
   onCancelResearch,
   onToggleAutoResearch,
   onUpdateBudget,
+  onInvestInResearchAcademy,
   onOpenAdvantages,
 }) => {
   const [branchFilter, setBranchFilter] = useState<"ALL" | TechBranch>("ALL");
@@ -388,6 +390,7 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
         onToggleAutoResearch={onToggleAutoResearch}
         onCancelResearch={onCancelResearch}
         onUpdateBudget={onUpdateBudget}
+        onInvestInResearchAcademy={onInvestInResearchAcademy}
       />
 
       {/* Branch Filters + Zoom Controls + Press-and-Hold Hint */}

@@ -6,6 +6,7 @@ import {
   BottomDrawerTab,
   BuildingType,
   CampaignDifficulty,
+  CivilizationLegacyId,
   DiplomaticActionType,
   DiplomaticRelation,
   GameModeId,
@@ -54,6 +55,7 @@ export interface CommandDrawersProps {
   onSelectSeaArmy?: (id: string) => void;
   onStartSeaArmyOrder?: (id: string) => void;
   onStartBatchMarch?: () => void;
+  onGatherAllArmies?: (territoryId: string, moveRatio?: number) => void;
   onToggleAiCommander?: () => void;
   onSetAiCommanderStance?: (stance: AiCommanderStance) => void;
   onExecuteArmyMove: (fromId: string, toId: string) => void;
@@ -103,6 +105,10 @@ export interface CommandDrawersProps {
   onOpenAssimilationModal?: () => void;
   onUnlockTech: (techId: string) => void;
   onUpgradeTechAdvantage?: (advantageId: TechAdvantageId) => void;
+  onUnlockCivilizationLegacy?: (legacyId: CivilizationLegacyId) => void;
+  onInvestInProvinceEconomy?: (territoryId?: string) => void;
+  onUpgradeNationalTaxInfrastructure?: () => void;
+  onInvestInResearchAcademy?: () => void;
   onEnactReform: (reformId: string) => void;
   onDiplomaticAction: (
     targetNationId: string,

@@ -327,6 +327,13 @@ export function resolvePeaceConferenceDomain(params: {
     claimableEnemyProvinces.length > 0 &&
     demandedIds.length === claimableEnemyProvinces.length;
 
+  const victorProvinceCount = Object.values(territories).filter(
+    (t) =>
+      t &&
+      ((t.ownerId === playerNationId && !t.isOccupied) ||
+        (t.isOccupied && (t.occupiedFromId ?? t.coreOwnerId) === playerNationId))
+  ).length;
+
   let territoryPointCost = 0;
   for (const id of demandedIds) {
     const terr = claimableMap.get(id)!;
@@ -335,11 +342,13 @@ export function resolvePeaceConferenceDomain(params: {
     territoryPointCost += calculateProvincePeaceScoreCost(
       terr,
       enemy,
-      isOccupiedByUs
+      isOccupiedByUs,
+      {
+        victorNation: nations[playerNationId],
+        victorProvinceCount,
+        defeatedProvinceCount: claimableEnemyProvinces.length,
+      }
     );
-  }
-  if (isFullAnnex && territoryPointCost > 100) {
-    territoryPointCost = 100;
   }
 
   const remainingEnemyCount = Math.max(
@@ -352,7 +361,11 @@ export function resolvePeaceConferenceDomain(params: {
     wantVassal && remainingEnemyCount > 0
       ? remainingEnemyCount <= 3
         ? 35
-        : 45
+        : remainingEnemyCount <= 7
+        ? 50
+        : remainingEnemyCount <= 11
+        ? 78
+        : 115
       : 0;
   const tributeCost = request.demandTribute ? 20 : 0;
   const reparationsCost = request.demandReparations ? 15 : 0;

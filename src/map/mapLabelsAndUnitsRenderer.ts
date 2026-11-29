@@ -72,6 +72,41 @@ export interface MapLabelThresholds {
   districtNameMinZoom: number;
 }
 
+export interface ArmyVisibilityZoomThresholds {
+  /** Minimum zoom to display player & allied armies (hidden in macro Country Overview). */
+  playerArmyMinZoom: number;
+  /** Minimum zoom to display active war enemy border armies within intel range. */
+  enemyBorderArmyMinZoom: number;
+  /** Minimum zoom to display neutral/peaceful foreign armies within intel range. */
+  foreignArmyMinZoom: number;
+}
+
+/**
+ * Pure zoom-LOD thresholds for army/fleet visibility on the map:
+ * - Below `nationNameMaxZoom` (Strategic Country Overview where country names are drawn),
+ *   ALL army/fleet badges are hidden so viewing countries from afar stays completely clean.
+ * - At regional zoom (`>= nationNameMaxZoom`), player/allied armies and visible war-enemy armies appear.
+ * - Neutral foreign armies only appear when zoomed into close province view (`>= provinceNameMinZoom`) AND inside Fog-of-War vision.
+ */
+export function getArmyVisibilityZoomThresholds(
+  labelThresholds: MapLabelThresholds,
+  mapMode: MapMode
+): ArmyVisibilityZoomThresholds {
+  if (mapMode === 'MILITARY') {
+    const milMin = Math.max(1.85, Number((labelThresholds.nationNameMaxZoom - 0.25).toFixed(2)));
+    return {
+      playerArmyMinZoom: milMin,
+      enemyBorderArmyMinZoom: milMin,
+      foreignArmyMinZoom: labelThresholds.nationNameMaxZoom,
+    };
+  }
+  return {
+    playerArmyMinZoom: labelThresholds.nationNameMaxZoom,
+    enemyBorderArmyMinZoom: labelThresholds.nationNameMaxZoom,
+    foreignArmyMinZoom: labelThresholds.provinceNameMinZoom,
+  };
+}
+
 /**
  * Three-stage label LOD:
  *   1. overview  → nation realm names (and capitals as soon as they fit)
@@ -294,6 +329,10 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
     mapLabelDensity,
     isMobileViewport
   );
+  const armyThresholds = getArmyVisibilityZoomThresholds(
+    labelThresholds,
+    mapMode
+  );
   const placedBoxes: PlacedBox[] = [];
   const collides = (box: PlacedBox) =>
     placedBoxes.some(
@@ -314,13 +353,16 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
   const getProjPt = (t: Territory): [number, number] | null =>
     projectedCentroids?.[t.id] ?? projection(t.centroid);
 
-  // Only show battles where the player or a player ally/vassal is involved
-  const visibleBattles = battles.filter(
-    (b) =>
-      isNationPlayerOrAlly(b.attackerId, playerNationId, nations, relations) ||
-      isNationPlayerOrAlly(b.defenderId, playerNationId, nations, relations) ||
-      territories[b.territoryId]?.ownerId === playerNationId
-  );
+  // Only show battles when zoomed into tactical view (never in distant country overview) and involving player/ally
+  const visibleBattles =
+    transform.k < armyThresholds.playerArmyMinZoom
+      ? []
+      : battles.filter(
+          (b) =>
+            isNationPlayerOrAlly(b.attackerId, playerNationId, nations, relations) ||
+            isNationPlayerOrAlly(b.defenderId, playerNationId, nations, relations) ||
+            territories[b.territoryId]?.ownerId === playerNationId
+        );
 
   // Track provinces with visible active battles so stationary shield doesn't overlap the live battle widget
   const battleTerritorySet = new Set(visibleBattles.map((b) => b.territoryId));
@@ -615,6 +657,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
 
     const canSeeSiege =
       !timelapseMode &&
+      transform.k >= armyThresholds.playerArmyMinZoom &&
       Boolean(t.siege) &&
       !inBattle &&
       (hasIntel ||
@@ -634,34 +677,48 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
         transform.k >= (isMobileViewport ? 1.35 : 1.2));
 
     const garrison = t.garrison || 0;
-    const stationedList = (t.stationedArmies || []).filter((st) => st && st.troops > 0);
+    const stationedList = (t.stationedArmies || []).filter(
+      (st) =>
+        st &&
+        st.troops > 0 &&
+        (hasIntel ||
+          st.ownerId === playerNationId ||
+          isAlliedNation(st.ownerId))
+    );
+    const hasFriendlyStationed = stationedList.some(
+      (st) => st.ownerId === playerNationId || isAlliedNation(st.ownerId)
+    );
+    const hasForeignStationed = stationedList.some(
+      (st) => st.ownerId !== playerNationId && !isAlliedNation(st.ownerId)
+    );
     const hasStationedArmies = stationedList.length > 0;
     const hasPlayerQueueBadge =
       !timelapseMode &&
       isPlayerTerritory &&
-      transform.k >= 1.35 &&
+      transform.k >= armyThresholds.playerArmyMinZoom &&
       Boolean(
         (t.constructionQueue && t.constructionQueue.length > 0) ||
           (t.recruitmentQueue && t.recruitmentQueue.length > 0)
       );
 
+    // Hide all armies when zoomed out to Country Overview (`transform.k < playerArmyMinZoom`)
+    // and strictly enforce Fog-of-War (`hasIntel`) + closer tactical zoom for foreign countries!
     const wantsArmyShield =
       !timelapseMode &&
       !isResourceOrEcoLens &&
       !inBattle &&
       !canSeeSiege &&
+      transform.k >= armyThresholds.playerArmyMinZoom &&
       (garrison > 0 || isSelected || hasStationedArmies) &&
-      (isSelected ||
-        hasStationedArmies ||
+      ((isSelected && (isPlayerTerritory || isAlliedOrVassal || hasIntel)) ||
+        hasFriendlyStationed ||
         (hasIntel &&
-          (garrison >= 300 && (isPlayerTerritory || isAlliedOrVassal)
-            ? transform.k >= 1.0
-            : garrison >= 500 &&
-              (mapMode === 'MILITARY' ||
-                (isEnemy && transform.k >= 1.0) ||
-                (isCapital && transform.k >= 1.85) ||
-                (garrison >= 6000 && transform.k >= 2.0) ||
-                transform.k >= (isMobileViewport ? 2.35 : 2.15)))));
+          ((garrison >= 300 && (isPlayerTerritory || isAlliedOrVassal)) ||
+            (isEnemy &&
+              (garrison >= 500 || hasForeignStationed) &&
+              transform.k >= armyThresholds.enemyBorderArmyMinZoom) ||
+            ((garrison >= 500 || hasForeignStationed) &&
+              transform.k >= armyThresholds.foreignArmyMinZoom))));
 
     if (
       !wantsName &&
@@ -988,7 +1045,14 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
 
     // 2. Clean AoH3-Style Army Counter Plates (Local Garrison + Stationed Allied/Player Armies stacked vertically)
     const garrison = t.garrison || 0;
-    const stationedList = (t.stationedArmies || []).filter((st) => st && st.troops > 0);
+    const stationedList = (t.stationedArmies || []).filter(
+      (st) =>
+        st &&
+        st.troops > 0 &&
+        (hasIntel ||
+          st.ownerId === playerNationId ||
+          isAlliedNation(st.ownerId))
+    );
     const hasStationedArmies = stationedList.length > 0;
     const isCompactZoom = transform.k < 1.55 && !isSelected;
     const badgeH = isCompactZoom ? 16 : 18;
@@ -1008,7 +1072,17 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
       }
 
       const platesToDraw: StackPlate[] = [];
-      if (garrison > 0 || (isSelected && !hasStationedArmies)) {
+      const canShowLocalGarrison =
+        isPlayerTerritory ||
+        isAlliedOrVassal ||
+        (hasIntel &&
+          (isSelected ||
+            (isEnemy && transform.k >= armyThresholds.enemyBorderArmyMinZoom) ||
+            transform.k >= armyThresholds.foreignArmyMinZoom));
+      if (
+        canShowLocalGarrison &&
+        (garrison > 0 || (isSelected && !hasStationedArmies))
+      ) {
         platesToDraw.push({
           ownerId: t.ownerId,
           troops: garrison,
@@ -1192,7 +1266,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
     if (
       !timelapseMode &&
       isPlayerTerritory &&
-      transform.k >= 1.35 &&
+      transform.k >= armyThresholds.playerArmyMinZoom &&
       (activeBuild || activeRecruit)
     ) {
       const queueItems: Array<{

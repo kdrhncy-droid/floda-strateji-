@@ -17,6 +17,7 @@ import {
   executeBatchArmyMoveDomain,
   executeDisembarkFromSeaDomain,
   executeEmbarkToSeaDomain,
+  gatherAllArmiesToTerritoryDomain,
   hireMercenaryDomain,
   launchNuclearStrikeDomain,
   mergeNeighborArmiesDomain,
@@ -57,6 +58,7 @@ type MilitaryAndMovementSliceKeys =
   | 'executeDisembarkFromSea'
   | 'disbandSeaArmy'
   | 'mergeNeighborArmies'
+  | 'gatherAllArmies'
   | 'disbandArmy'
   | 'modernizeNationalArmy'
   | 'siegeBombardment'
@@ -785,6 +787,22 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         movements: s.movements,
         playerNationId: s.playerNationId,
         speed: s.speed,
+      })
+    ),
+
+  gatherAllArmies: (targetTerritoryId, moveRatio = 1) =>
+    set((s) =>
+      gatherAllArmiesToTerritoryDomain({
+        targetTerritoryId,
+        territories: s.territories,
+        nations: s.nations,
+        relations: s.relations,
+        wars: s.wars,
+        battles: s.battles,
+        movements: s.movements,
+        playerNationId: s.playerNationId,
+        speed: s.speed,
+        moveRatio,
       })
     ),
 

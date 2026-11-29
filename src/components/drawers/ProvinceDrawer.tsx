@@ -55,6 +55,7 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
   onSetMoveRatio,
   onStartArmyOrderMode,
   onExecuteArmyMove,
+  onGatherAllArmies,
   onRecruitUnit,
   onBatchRecruitUnits,
   onUpgradeBuilding,
@@ -875,18 +876,35 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
                           </div>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => {
-                            sound.playClick();
-                            onStartArmyOrderMode(selectedTerritory.id);
-                            onClose();
-                          }}
-                          className="w-full min-h-[44px] rounded-xl bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:from-[#d8b16a] hover:to-[#ecc67d] text-[#14100c] font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                        >
-                          <Swords className="w-4 h-4" />
-                          <span>Haritadan Hedef Seç</span>
-                        </button>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              sound.playClick();
+                              onStartArmyOrderMode(selectedTerritory.id);
+                              onClose();
+                            }}
+                            className="w-full min-h-[44px] rounded-xl bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:from-[#d8b16a] hover:to-[#ecc67d] text-[#14100c] font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                          >
+                            <Swords className="w-4 h-4 shrink-0" />
+                            <span>Haritadan Hedef Seç</span>
+                          </button>
+
+                          {onGatherAllArmies && (
+                            <button
+                              type="button"
+                              data-testid="province-drawer-gather-all-btn"
+                              onClick={() => {
+                                sound.playClick();
+                                onGatherAllArmies(selectedTerritory.id, 1);
+                              }}
+                              className="w-full min-h-[44px] rounded-xl bg-[#241c13] hover:bg-[#31261a] border border-[#e0b86e]/60 text-[#f3ead7] font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                            >
+                              <AoH3GlyphSvg name="compass" className="w-4 h-4 text-[#e0b86e] shrink-0" />
+                              <span>Tüm Orduları Burada Topla</span>
+                            </button>
+                          )}
+                        </div>
 
                         {/* Quick Neighbor Target Buttons */}
                         <div className="flex flex-wrap gap-1.5 pt-0.5">
@@ -947,6 +965,7 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
                     relations={relations}
                     wars={wars}
                     gameMode={gameMode}
+                    hasMilitaryIntel={hasSelectedIntel}
                     onDiplomaticAction={onDiplomaticAction}
                     onOfferLandPurchase={onOfferLandPurchase}
                     onIssueProvinceUltimatum={onIssueProvinceUltimatum}

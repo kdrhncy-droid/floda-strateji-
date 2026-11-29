@@ -22,10 +22,15 @@ import {
   relationKey,
   WAR_DECLARATION_BASE_AE,
 } from '../core/diplomacyHelpers';
-import { findArmyRouteAStar } from '../pathfindingEngine';
+import { findArmyRouteAStar, sphericalDegDist } from '../pathfindingEngine';
+import { isTerritoryCoastal } from '../worldBuilder';
 import { evaluateWartimeAiOperations } from '../aiAndRebellionEngine';
 import { scaleUnits } from '../core/unitHelpers';
-import { getStationedArmyForOwner } from '../core/stationedArmyHelpers';
+import {
+  canMaintainStationedArmy,
+  getStationedArmyForOwner,
+} from '../core/stationedArmyHelpers';
+import { cleanProvinceName } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
 import { EmpireActionPatch } from './empireActionTypes';
 
@@ -452,17 +457,34 @@ export function executeBatchArmyMoveDomain(params: {
     };
   }
 
-  const eligibleSources: { terr: Territory; sendTroops: number }[] = [];
+  const eligibleSources: {
+    terr: Territory;
+    sendTroops: number;
+    usingStationed: boolean;
+  }[] = [];
   for (const sId of uniqueSourceIds) {
     const t = territories[sId];
-    if (!t || t.ownerId !== playerNationId) continue;
-    const sendable = computeSendableTroops(t.garrison);
-    const sendTroops = Math.min(
-      sendable,
-      Math.round(sendable * normalizedMoveRatio)
-    );
-    if (sendTroops >= MIN_MARCH_TROOPS) {
-      eligibleSources.push({ terr: t, sendTroops });
+    if (!t) continue;
+    if (t.ownerId === playerNationId) {
+      const sendable = computeSendableTroops(t.garrison);
+      const sendTroops = Math.min(
+        sendable,
+        Math.round(sendable * normalizedMoveRatio)
+      );
+      if (sendTroops >= MIN_MARCH_TROOPS) {
+        eligibleSources.push({ terr: t, sendTroops, usingStationed: false });
+      }
+    } else {
+      const stArmy = getStationedArmyForOwner(t, playerNationId);
+      if (!stArmy) continue;
+      const sendable = computeSendableTroops(stArmy.troops);
+      const sendTroops = Math.min(
+        sendable,
+        Math.round(sendable * normalizedMoveRatio)
+      );
+      if (sendTroops >= MIN_MARCH_TROOPS) {
+        eligibleSources.push({ terr: t, sendTroops, usingStationed: true });
+      }
     }
   }
 
@@ -487,8 +509,19 @@ export function executeBatchArmyMoveDomain(params: {
   );
 
   const allowRouteWar = alreadyAtWarWithTarget || forceDeclareWar;
+  const destIsCoastal = Boolean(toT.isCoastal || isTerritoryCoastal(toT));
+  const ownedCoastalPorts = !destIsCoastal
+    ? Object.values(territories).filter(
+        (t) =>
+          t &&
+          t.id !== toId &&
+          t.ownerId === playerNationId &&
+          !t.isOccupied &&
+          Boolean(t.isCoastal || isTerritoryCoastal(t))
+      )
+    : [];
 
-  // Check routes for each eligible city before triggering war declaration
+  // Check routes for each eligible city before triggering war declaration (with coastal naval transport + port-to-inland fallback for islands/overseas)
   const routedSources = eligibleSources
     .map((item) => {
       const route = findArmyRouteAStar({
@@ -503,14 +536,54 @@ export function executeBatchArmyMoveDomain(params: {
           allowRouteWar ||
           (isForeign && !isAlliedOrVassalDest && !alreadyAtWarWithTarget),
       });
-      return { ...item, route };
+      if (route.reachable && route.hops.length > 0) {
+        return { ...item, hops: route.hops, isNavalFallback: false };
+      }
+      const srcIsCoastal = Boolean(
+        item.terr.isCoastal || isTerritoryCoastal(item.terr)
+      );
+      if (srcIsCoastal && destIsCoastal) {
+        return { ...item, hops: [toId], isNavalFallback: true };
+      }
+      if (srcIsCoastal && ownedCoastalPorts.length > 0) {
+        // Island/overseas army rallying to an inland province: sail to nearest friendly mainland port with a land route
+        const sortedPorts = [...ownedCoastalPorts]
+          .filter((p) => p.id !== item.terr.id)
+          .sort(
+            (a, b) =>
+              sphericalDegDist(item.terr.centroid, a.centroid) -
+              sphericalDegDist(item.terr.centroid, b.centroid)
+          );
+        for (const port of sortedPorts) {
+          const portRoute = findArmyRouteAStar({
+            fromId: port.id,
+            toId,
+            moverNationId: playerNationId,
+            territories,
+            nations,
+            relations,
+            wars,
+            allowTargetWarDeclaration:
+              allowRouteWar ||
+              (isForeign && !isAlliedOrVassalDest && !alreadyAtWarWithTarget),
+          });
+          if (portRoute.reachable && portRoute.hops.length > 0) {
+            return {
+              ...item,
+              hops: [port.id, ...portRoute.hops],
+              isNavalFallback: true,
+            };
+          }
+        }
+      }
+      return { ...item, hops: [] as string[], isNavalFallback: false };
     })
-    .filter((item) => item.route.reachable && item.route.hops.length > 0);
+    .filter((item) => item.hops.length > 0);
 
   if (routedSources.length === 0) {
     return {
       toastMessage:
-        'Seçili şehirlerden hedef eyalete ulaşılabilir kara/boğaz rotası bulunamadı.',
+        'Seçili şehirlerden hedef eyalete ulaşılabilir kara/deniz rotası bulunamadı.',
     };
   }
 
@@ -658,13 +731,24 @@ export function executeBatchArmyMoveDomain(params: {
   routedSources.forEach((item, idx) => {
     const src = workingTerritories[item.terr.id];
     if (!src) return;
-    const [firstHopId, ...remainingHops] = item.route.hops;
+    const [firstHopId, ...remainingHops] = item.hops;
     const firstHopTerr = workingTerritories[firstHopId];
-    const sourceUnits =
-      src.units || { infantry: src.garrison, armor: 0, airDrone: 0 };
+
+    const stArmy = item.usingStationed
+      ? getStationedArmyForOwner(src, playerNationId)
+      : null;
+    const availTroops = item.usingStationed
+      ? stArmy?.troops || 0
+      : src.garrison;
+    if (availTroops < MIN_MARCH_TROOPS) return;
+    const actualSend = Math.min(availTroops, item.sendTroops);
+
+    const sourceUnits = item.usingStationed
+      ? stArmy?.units || { infantry: availTroops, armor: 0, airDrone: 0 }
+      : src.units || { infantry: src.garrison, armor: 0, airDrone: 0 };
     const sentUnits = scaleUnits(
       sourceUnits,
-      item.sendTroops / Math.max(1, src.garrison)
+      actualSend / Math.max(1, availTroops)
     );
     const remainingUnits = {
       infantry: Math.max(0, sourceUnits.infantry - sentUnits.infantry),
@@ -672,14 +756,28 @@ export function executeBatchArmyMoveDomain(params: {
       airDrone: Math.max(0, sourceUnits.airDrone - sentUnits.airDrone),
     };
 
-    workingTerritories[src.id] = {
-      ...src,
-      garrison: Math.max(0, src.garrison - item.sendTroops),
-      units: remainingUnits,
-    };
+    if (item.usingStationed) {
+      const remSt = Math.max(0, availTroops - actualSend);
+      const nextStList = (src.stationedArmies || [])
+        .map((s) =>
+          s.ownerId === playerNationId
+            ? { ...s, troops: remSt, units: remainingUnits }
+            : s
+        )
+        .filter((s) => s.troops > 0);
+      workingTerritories[src.id] = {
+        ...src,
+        stationedArmies: nextStList.length > 0 ? nextStList : undefined,
+      };
+    } else {
+      workingTerritories[src.id] = {
+        ...src,
+        garrison: Math.max(0, src.garrison - actualSend),
+        units: remainingUnits,
+      };
+    }
 
-    const totalThisArmy = item.sendTroops;
-    totalTroopsSent += totalThisArmy;
+    totalTroopsSent += actualSend;
 
     addedMovements.push({
       id: `mv_batch_${Date.now()}_${idx}_${src.id}`,
@@ -688,9 +786,10 @@ export function executeBatchArmyMoveDomain(params: {
       toTerritoryId: firstHopId,
       routeQueue: remainingHops,
       finalDestinationId: toId,
-      troops: totalThisArmy,
+      troops: actualSend,
       units: sentUnits,
       progress: 0,
+      isNaval: item.isNavalFallback || undefined,
       isAttack: Boolean(
         firstHopTerr &&
           firstHopTerr.ownerId !== playerNationId &&
@@ -978,6 +1077,183 @@ export function mergeNeighborArmiesDomain(params: {
     movements: [...movements, ...addedMovements],
     ...(speed === 0 ? { speed: 1 as SpeedLevel } : {}),
     toastMessage: `${mergedSourceCount} komşu şehirden ${totalMergedTroops.toLocaleString('tr-TR')} asker ${target.name} merkezinde birleşmek üzere harekete geçti!`,
+  };
+}
+
+/**
+ * Rallies and merges ALL reachable player armies across the entire empire (including stationed detachments
+ * in allied/vassal territories and coastal island/overseas garrisons) into a single chosen province (`targetTerritoryId`).
+ * Skips provinces currently locked in active battle or under enemy siege so frontline fights are never abandoned mid-combat.
+ */
+export function gatherAllArmiesToTerritoryDomain(params: {
+  targetTerritoryId: string;
+  territories: Record<string, Territory>;
+  nations: Record<string, Nation>;
+  relations: Record<string, DiplomaticRelation>;
+  wars: ActiveWar[];
+  battles: ActiveBattle[];
+  movements: ArmyMovement[];
+  playerNationId: string;
+  speed: SpeedLevel;
+  moveRatio?: number;
+}): EmpireActionPatch {
+  const {
+    targetTerritoryId,
+    territories,
+    nations,
+    relations,
+    wars,
+    battles,
+    movements,
+    playerNationId,
+    speed,
+    moveRatio = 1,
+  } = params;
+
+  const target = territories[targetTerritoryId];
+  if (!target) return {};
+
+  const canRallyHere =
+    target.ownerId === playerNationId ||
+    canMaintainStationedArmy({
+      armyOwnerId: playerNationId,
+      hostOwnerId: target.ownerId,
+      nations,
+      relations,
+      wars,
+    });
+
+  if (!canRallyHere) {
+    return {
+      toastMessage:
+        'Tüm orduları yalnızca kendi kontrolünüzdeki veya askeri geçiş izniniz olan dost bir bölgede toplayabilirsiniz.',
+    };
+  }
+
+  const normalizedRatio = Number.isFinite(moveRatio)
+    ? Math.max(0.1, Math.min(1, moveRatio))
+    : 1;
+  const battleTerrIds = new Set(battles.map((b) => b.territoryId));
+  const targetIsCoastal = Boolean(
+    target.isCoastal || isTerritoryCoastal(target)
+  );
+
+  const nextTerritories: Record<string, Territory> = { ...territories };
+  const addedMovements: ArmyMovement[] = [];
+  let totalGatheredTroops = 0;
+  let gatheredSourceCount = 0;
+
+  for (const srcTerr of Object.values(territories)) {
+    if (!srcTerr || srcTerr.id === targetTerritoryId) continue;
+    if (srcTerr.siege || battleTerrIds.has(srcTerr.id)) continue;
+
+    const isOwnProvince = srcTerr.ownerId === playerNationId;
+    const stArmy = !isOwnProvince
+      ? getStationedArmyForOwner(srcTerr, playerNationId)
+      : null;
+    if (!isOwnProvince && !stArmy) continue;
+
+    const availTroops = isOwnProvince ? srcTerr.garrison : stArmy!.troops;
+    const sendable = computeSendableTroops(availTroops);
+    const sendTroops = Math.min(
+      sendable,
+      Math.round(sendable * normalizedRatio)
+    );
+    if (sendTroops < MIN_MARCH_TROOPS) continue;
+
+    const route = findArmyRouteAStar({
+      fromId: srcTerr.id,
+      toId: targetTerritoryId,
+      moverNationId: playerNationId,
+      territories,
+      nations,
+      relations,
+      wars,
+      allowTargetWarDeclaration: false,
+    });
+
+    let hops: string[] = [];
+    let isNavalLeg = false;
+    if (route.reachable && route.hops.length > 0) {
+      hops = route.hops;
+    } else {
+      const srcIsCoastal = Boolean(
+        srcTerr.isCoastal || isTerritoryCoastal(srcTerr)
+      );
+      if (srcIsCoastal && targetIsCoastal) {
+        hops = [targetTerritoryId];
+        isNavalLeg = true;
+      }
+    }
+
+    if (hops.length === 0) continue;
+
+    const [firstHopId, ...remainingHops] = hops;
+    const srcUnits = isOwnProvince
+      ? srcTerr.units || { infantry: srcTerr.garrison, armor: 0, airDrone: 0 }
+      : stArmy!.units || { infantry: stArmy!.troops, armor: 0, airDrone: 0 };
+    const sentUnits = scaleUnits(
+      srcUnits,
+      sendTroops / Math.max(1, availTroops)
+    );
+    const remainingUnits = {
+      infantry: Math.max(0, srcUnits.infantry - sentUnits.infantry),
+      armor: Math.max(0, srcUnits.armor - sentUnits.armor),
+      airDrone: Math.max(0, srcUnits.airDrone - sentUnits.airDrone),
+    };
+
+    if (isOwnProvince) {
+      nextTerritories[srcTerr.id] = {
+        ...srcTerr,
+        garrison: Math.max(0, srcTerr.garrison - sendTroops),
+        units: remainingUnits,
+      };
+    } else {
+      const remSt = Math.max(0, availTroops - sendTroops);
+      const nextStList = (srcTerr.stationedArmies || [])
+        .map((s) =>
+          s.ownerId === playerNationId
+            ? { ...s, troops: remSt, units: remainingUnits }
+            : s
+        )
+        .filter((s) => s.troops > 0);
+      nextTerritories[srcTerr.id] = {
+        ...srcTerr,
+        stationedArmies: nextStList.length > 0 ? nextStList : undefined,
+      };
+    }
+
+    addedMovements.push({
+      id: `mv_gather_${Date.now()}_${gatheredSourceCount}_${srcTerr.id}`,
+      ownerId: playerNationId,
+      fromTerritoryId: srcTerr.id,
+      toTerritoryId: firstHopId,
+      routeQueue: remainingHops,
+      finalDestinationId: targetTerritoryId,
+      troops: sendTroops,
+      units: sentUnits,
+      progress: 0,
+      isNaval: isNavalLeg || undefined,
+      isAttack: false,
+    });
+
+    totalGatheredTroops += sendTroops;
+    gatheredSourceCount += 1;
+  }
+
+  if (addedMovements.length === 0) {
+    return {
+      toastMessage: `${cleanProvinceName(target.name)} dışında toplanabilecek uygun birlik bulunamadı (diğer ordular zaten burada, yürüyüşte veya muharebede).`,
+    };
+  }
+
+  sound.playMarch();
+  return {
+    territories: nextTerritories,
+    movements: [...movements, ...addedMovements],
+    armyOrderSourceId: null,
+    ...(speed === 0 ? { speed: 1 as SpeedLevel } : {}),
+    toastMessage: `${gatheredSourceCount} bölgedeki toplam ${totalGatheredTroops.toLocaleString('tr-TR')} asker ${cleanProvinceName(target.name)} merkezinde tek orduda birleşmek üzere harekete geçti!`,
   };
 }
 

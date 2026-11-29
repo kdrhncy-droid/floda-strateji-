@@ -852,12 +852,18 @@ export function runMovementTickPhase(ctx: TickContext): void {
           }
           continue;
         }
+        const nextHopIsLandNeighbor = Boolean(
+          (target.neighbors || []).includes(nextHopId)
+        );
         ctx.nextMovements.push({
           ...mv,
           fromTerritoryId: mv.toTerritoryId,
           toTerritoryId: nextHopId,
           routeQueue: restQueue,
           progress: 0,
+          isNaval: nextHopIsLandNeighbor ? false : Boolean(mv.isNaval),
+          fromCoords: nextHopIsLandNeighbor ? undefined : target.centroid,
+          toCoords: nextHopIsLandNeighbor ? undefined : nextHopTerr.centroid,
           isAttack:
             nextHopTerr.ownerId !== mv.ownerId &&
             Boolean(isAtWar(ctx.nextWars, mv.ownerId, nextHopTerr.ownerId)),

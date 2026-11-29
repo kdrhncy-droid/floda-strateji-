@@ -3,7 +3,11 @@ import { geoNaturalEarth1, GeoProjection } from 'd3-geo';
 import { Crosshair } from 'lucide-react';
 import { computeVisibleTerritoryIds } from '../engine/fogOfWarEngine';
 import { GeoCountryFeature } from '../engine/worldBuilder';
-import { renderMapLabelsAndBattles } from '../map/mapLabelsAndUnitsRenderer';
+import {
+  getArmyVisibilityZoomThresholds,
+  getMapLabelThresholds,
+  renderMapLabelsAndBattles,
+} from '../map/mapLabelsAndUnitsRenderer';
 import {
   renderArmyMovementsLayer,
   renderOceanAndPolygons,
@@ -246,6 +250,10 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     playerNationId,
     armyOrderSourceId,
     seaArmyOrderSourceId,
+    mapMode,
+    mapLabelDensity,
+    fogOfWarEnabled,
+    visibleTerritoryIds,
     timelapseMode,
     onExecuteArmyMove,
     onSelectTerritory,
@@ -271,6 +279,11 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     const width = container.clientWidth || 1024;
     const height = container.clientHeight || 640;
     const { k, x, y } = ctxState.transform;
+    const isMobileViewport = width < 768 || height < 540;
+    const tapArmyThresholds = getArmyVisibilityZoomThresholds(
+      getMapLabelThresholds(ctxState.mapLabelDensity, isMobileViewport),
+      ctxState.mapMode
+    );
 
     const mapX = (clickX - x) / k;
     const mapY = (clickY - y) / k;
@@ -283,20 +296,36 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     const coords = projection.invert?.([mapX, mapY]) as [number, number] | null;
     if (!coords) return;
 
-    // 1. Hit-test anchored SeaArmies (fleets) in screen space before land polygons
+    // 1. Hit-test anchored SeaArmies (fleets) in screen space before land polygons (only when visible at current zoom)
     let hitFleet: SeaArmy | null = null;
     let bestFleetDistSq = 30 * 30;
-    for (const fleet of ctxState.seaArmies) {
-      const pt = projection(fleet.coords);
-      if (!pt) continue;
-      const sx = pt[0] * k + x;
-      const sy = pt[1] * k + y;
-      const dx = clickX - sx;
-      const dy = clickY - sy;
-      const dSq = dx * dx + dy * dy;
-      if (dSq <= bestFleetDistSq) {
-        bestFleetDistSq = dSq;
-        hitFleet = fleet;
+    if (k >= tapArmyThresholds.playerArmyMinZoom) {
+      for (const fleet of ctxState.seaArmies) {
+        if (
+          fleet.ownerId !== ctxState.playerNationId &&
+          ctxState.fogOfWarEnabled &&
+          ctxState.visibleTerritoryIds
+        ) {
+          const withinRecon = Object.values(ctxState.territories).some(
+            (t) =>
+              ctxState.visibleTerritoryIds.has(t.id) &&
+              (t.centroid[0] - fleet.coords[0]) ** 2 +
+                (t.centroid[1] - fleet.coords[1]) ** 2 <=
+                6.0 * 6.0
+          );
+          if (!withinRecon) continue;
+        }
+        const pt = projection(fleet.coords);
+        if (!pt) continue;
+        const sx = pt[0] * k + x;
+        const sy = pt[1] * k + y;
+        const dx = clickX - sx;
+        const dy = clickY - sy;
+        const dSq = dx * dx + dy * dy;
+        if (dSq <= bestFleetDistSq) {
+          bestFleetDistSq = dSq;
+          hitFleet = fleet;
+        }
       }
     }
 
@@ -384,6 +413,10 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     playerNationId,
     armyOrderSourceId,
     seaArmyOrderSourceId,
+    mapMode,
+    mapLabelDensity,
+    fogOfWarEnabled,
+    visibleTerritoryIds,
     timelapseMode,
     onExecuteArmyMove,
     onSelectTerritory,
@@ -425,7 +458,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       lastCenteredKeyRef.current !== key
     ) {
       lastCenteredKeyRef.current = key;
-      centerOnTerritory(capId, 2.2);
+      centerOnTerritory(capId, 2.45);
     }
   }, [playerNationId, nations, features.length, territories, centerOnTerritory]);
 
@@ -670,6 +703,12 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       );
       const animPhaseOverride = computeMarchAnimPhase(frameNowMs, speed, 0);
 
+      const isMobileViewport = width < 768 || height < 540;
+      const frameArmyThresholds = getArmyVisibilityZoomThresholds(
+        getMapLabelThresholds(mapLabelDensity, isMobileViewport),
+        mapMode
+      );
+
       renderArmyMovementsLayer({
         ctx,
         transform,
@@ -681,6 +720,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         playerNationId,
         fogOfWarEnabled,
         visibleTerritoryIds,
+        minArmyZoom: frameArmyThresholds.playerArmyMinZoom,
         interpolatedProgress,
         animPhaseOverride,
       });
@@ -694,10 +734,15 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         seaArmies,
         territories,
         nations,
+        relations,
         wars,
         projection,
         playerNationId,
         selectedSeaArmyId,
+        fogOfWarEnabled,
+        visibleTerritoryIds,
+        minArmyZoom: frameArmyThresholds.playerArmyMinZoom,
+        foreignArmyMinZoom: frameArmyThresholds.foreignArmyMinZoom,
       });
 
       // 3. Draw dynamic province labels, army shields, and live battle widgets

@@ -20,6 +20,7 @@ import {
   batchStabilityFestivalDomain,
   batchUpgradeBuildingDomain,
   cancelResearchDomain,
+  computeBuildingUpgradeCost,
   getSpecialtyTerritoryEligibility,
   hireMercenaryDomain,
   investSpecialtyProductionDomain,
@@ -1342,7 +1343,15 @@ test('initializeWorld2026 classifies coastal vs inland provinces and enforces sh
     nations,
     playerNationId: '792',
   });
-  assert.equal(accepted.nations?.['792'].treasury, 5000 - 520);
+  const expectedShipyardCost = computeBuildingUpgradeCost(
+    520,
+    0,
+    nations['792']
+  );
+  assert.equal(
+    accepted.nations?.['792'].treasury,
+    5000 - expectedShipyardCost
+  );
   assert.equal(accepted.territories?.['792_IZM'].constructionQueue?.[0]?.building, 'shipyard');
   assert.equal(isTerritoryCoastal({ id: 'custom_1', resource: 'TAHIL', isCoastal: false }), false);
   assert.equal(isTerritoryCoastal({ id: '792_IST', resource: 'TICARET_BOGAZI' }), true);

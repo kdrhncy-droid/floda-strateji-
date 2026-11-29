@@ -663,6 +663,7 @@ export function renderArmyMovementsLayer(params: {
   playerNationId: string;
   fogOfWarEnabled: boolean;
   visibleTerritoryIds: Set<string>;
+  minArmyZoom?: number;
   interpolatedProgress?: Record<string, number>;
   animPhaseOverride?: number;
 }): void {
@@ -677,10 +678,11 @@ export function renderArmyMovementsLayer(params: {
     playerNationId,
     fogOfWarEnabled,
     visibleTerritoryIds,
+    minArmyZoom = 2.15,
     interpolatedProgress,
   } = params;
 
-  if (movements.length === 0) return;
+  if (movements.length === 0 || transform.k < minArmyZoom) return;
 
   const isPlayerOrAlly = (nationId: string | undefined): boolean => {
     if (!nationId) return false;
@@ -718,8 +720,7 @@ export function renderArmyMovementsLayer(params: {
 
     if (
       fogOfWarEnabled &&
-      mv.ownerId !== playerNationId &&
-      !mv.isNaval &&
+      !isPlayerOrAlly(mv.ownerId) &&
       !visibleTerritoryIds.has(mv.fromTerritoryId) &&
       !visibleTerritoryIds.has(mv.toTerritoryId)
     ) {
@@ -898,10 +899,15 @@ export function renderSeaArmiesLayer(params: {
   seaArmies: SeaArmy[];
   territories?: Record<string, Territory>;
   nations: Record<string, Nation>;
+  relations?: Record<string, DiplomaticRelation>;
   wars: ActiveWar[];
   projection: GeoProjection;
   playerNationId: string;
   selectedSeaArmyId: string | null;
+  fogOfWarEnabled?: boolean;
+  visibleTerritoryIds?: Set<string>;
+  minArmyZoom?: number;
+  foreignArmyMinZoom?: number;
 }): void {
   const {
     ctx,
@@ -911,17 +917,62 @@ export function renderSeaArmiesLayer(params: {
     seaArmies,
     territories,
     nations,
+    relations = {},
     wars,
     projection,
     playerNationId,
     selectedSeaArmyId,
+    fogOfWarEnabled = true,
+    visibleTerritoryIds,
+    minArmyZoom = 2.15,
+    foreignArmyMinZoom = 2.6,
   } = params;
 
-  if (!seaArmies || seaArmies.length === 0) return;
+  if (!seaArmies || seaArmies.length === 0 || transform.k < minArmyZoom) return;
+
+  const isPlayerOrAlly = (nationId: string | undefined): boolean => {
+    if (!nationId) return false;
+    if (nationId === playerNationId) return true;
+    const rel = relations[relationKey(playerNationId, nationId)];
+    if (rel?.isAllied || Boolean(rel?.allianceType)) return true;
+    const nat = nations[nationId];
+    const playerNat = nations[playerNationId];
+    return Boolean(
+      nat?.vassalOf === playerNationId || playerNat?.vassalOf === nationId
+    );
+  };
 
   const allTerritories = territories ? Object.values(territories) : [];
+  const visibleCoastPoints: Array<[number, number]> = [];
+  if (fogOfWarEnabled && visibleTerritoryIds && allTerritories.length > 0) {
+    for (const t of allTerritories) {
+      if (visibleTerritoryIds.has(t.id) && (t.isCoastal || isTerritoryCoastal(t))) {
+        visibleCoastPoints.push(t.centroid);
+      }
+    }
+  }
 
   for (const fleet of seaArmies) {
+    const isPlayer = fleet.ownerId === playerNationId;
+    const isSelected = fleet.id === selectedSeaArmyId;
+    const isEnemy =
+      !isPlayer &&
+      Boolean(isAtWar(wars, playerNationId, fleet.ownerId));
+    const isAlliedFleet = !isPlayer && isPlayerOrAlly(fleet.ownerId);
+
+    if (!isPlayer && !isAlliedFleet) {
+      const reqZoom = isEnemy ? minArmyZoom : foreignArmyMinZoom;
+      if (!isSelected && transform.k < reqZoom) continue;
+      if (fogOfWarEnabled && visibleTerritoryIds) {
+        const withinRecon = visibleCoastPoints.some(([lon, lat]) => {
+          const dx = lon - fleet.coords[0];
+          const dy = lat - fleet.coords[1];
+          return dx * dx + dy * dy <= 6.0 * 6.0;
+        });
+        if (!withinRecon) continue;
+      }
+    }
+
     const pt = projection(fleet.coords);
     if (!pt) continue;
     const sx = pt[0] * transform.k + transform.x;
@@ -929,11 +980,6 @@ export function renderSeaArmiesLayer(params: {
     if (sx < -60 || sx > width + 60 || sy < -60 || sy > height + 60) continue;
 
     const owner = nations[fleet.ownerId];
-    const isPlayer = fleet.ownerId === playerNationId;
-    const isSelected = fleet.id === selectedSeaArmyId;
-    const isEnemy =
-      !isPlayer &&
-      Boolean(isAtWar(wars, playerNationId, fleet.ownerId));
 
     // Check active coastal naval blockades (fleet >= 2,000 troops within 4.5° of hostile coastal city)
     const blockadedPorts: Array<{ tx: number; ty: number }> = [];

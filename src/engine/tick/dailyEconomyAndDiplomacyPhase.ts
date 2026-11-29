@@ -38,6 +38,11 @@ import {
   getRulerModifiers,
 } from '../dynastyAndSuccessionEngine';
 import {
+  computeCivilizationLegacyModifiers,
+  computeNationLegacyBreakdown,
+  getNationLegacyPoints,
+} from '../civilizationLegacyEngine';
+import {
   applyAiTechAdvantageSpending,
   calculateAheadOfTimePenalty,
   calculateNationResearchProfile,
@@ -265,11 +270,13 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
 
     const playerRulerMods = getRulerModifiers(pNation);
     const playerAdvMods = computeTechAdvantageModifiers(pNation);
+    const playerLegMods = computeCivilizationLegacyModifiers(pNation);
     const extraDipPt =
       (playerRulerMods.extraDiplomacyPoint && nextTick % 2 === 0 ? 1 : 0) +
       (unlockedTechs.includes('adm_10b') ? 1 : 0) +
       (unlockedTechs.includes('adm_12b') ? 1 : 0) +
-      playerAdvMods.dailyDiplomacyPointsBonus;
+      playerAdvMods.dailyDiplomacyPointsBonus +
+      playerLegMods.dailyDiplomacyBonus;
     const nextStabilityWithRuler =
       playerRulerMods.stabilityRecoveryBonus > 0 && pNation.stability < 95
         ? Math.min(
@@ -289,17 +296,28 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
 
     // Only bank unallocated research points into `researchPoints` (for State Reforms) when NO tech project is actively consuming daily research!
     const bankedResearchDelta = activeProj ? 0 : econ.dailyResearch;
+    const nextPlayerLegacyPoints = Math.min(
+      5000,
+      Number(
+        (getNationLegacyPoints(pNation) + econ.dailyLegacyGain).toFixed(2)
+      )
+    );
 
     ctx.writeNation(playerNationId, {
       ...pNation,
       treasury: Math.max(0, pNation.treasury + econ.netDailyGold),
+      legacyPoints: nextPlayerLegacyPoints,
       stability: nextStabilityWithRuler,
       diplomacyPoints: Math.min(
         100,
-        (pNation.diplomacyPoints ?? 100) +
-          1 +
-          (unlockedTechs.includes('adm_2b') ? 1 : 0) +
-          extraDipPt
+        Number(
+          (
+            (pNation.diplomacyPoints ?? 100) +
+            1 +
+            (unlockedTechs.includes('adm_2b') ? 1 : 0) +
+            extraDipPt
+          ).toFixed(2)
+        )
       ),
       manpower: nextPlayerManpower,
       researchPoints: Number(
@@ -543,6 +561,14 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         }
       }
 
+      if ((buildings.monument || 0) > 0 && nextUnrest > 0 && !t.isOccupied) {
+        nextUnrest = Math.max(
+          0,
+          Number((nextUnrest - (buildings.monument || 0) * 0.08).toFixed(2))
+        );
+        tModified = true;
+      }
+
       if (tModified) {
         ctx.writeTerritory(t.id, {
           ...t,
@@ -580,7 +606,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         aiCountByOwner[t.ownerId] = (aiCountByOwner[t.ownerId] || 0) + 1;
         aiGdpByOwner[t.ownerId] =
           (aiGdpByOwner[t.ownerId] || 0) +
-          t.baseGdp * (1 + t.buildings.factory * 0.22);
+          t.baseGdp * (1 + (t.buildings.factory || 0) * 0.14);
       }
     }
 
@@ -620,16 +646,35 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
       const ai = ctx.nextNations[nId];
       if (!ai || ai.isEliminated) continue;
       const aiAdvMods = computeTechAdvantageModifiers(ai);
+      const aiLegMods = computeCivilizationLegacyModifiers(ai);
+      const aiLegacyBreakdown = computeNationLegacyBreakdown(
+        ai,
+        ctx.nextTerritories
+      );
+      const nextAiLegacyPoints = Math.min(
+        5000,
+        Number(
+          (
+            getNationLegacyPoints(ai) +
+            aiLegacyBreakdown.dailyLegacyGain * 7
+          ).toFixed(2)
+        )
+      );
       const provCount = aiCountByOwner[nId] || 0;
       const totalAiGdp = aiGdpByOwner[nId] || 0;
       const totalAiGarrison = aiGarrisonByOwner[nId] || 0;
       const weeklyStraitTolls = weeklyStraitTollsByOwner[nId] || 0;
+      const aiLegacyEconMult =
+        (aiLegMods.taxMult + aiLegMods.productionMult) * 0.5;
       const grossWeeklyGain =
         (Math.max(60, totalAiGdp * 0.92) + weeklyStraitTolls) *
         aiAdvMods.taxProductionMult *
+        aiLegacyEconMult *
         aiDiffIncomeMult;
       // Realistic military maintenance so large empires pay upkeep instead of hoarding 400k+ gold
-      const weeklyAiUpkeep = Math.round(totalAiGarrison * 0.0085);
+      const weeklyAiUpkeep = Math.round(
+        totalAiGarrison * 0.0085 * aiLegMods.armyUpkeepMult
+      );
       let netWeeklyGain = Math.round(grossWeeklyGain - weeklyAiUpkeep);
       if (netWeeklyGain > 0 && ai.treasury > 45_000) {
         netWeeklyGain = Math.round(netWeeklyGain * 0.28);
@@ -729,7 +774,10 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         Math.max(40_000, provCount * 11_000 + 25_000) * aiAdvMods.manpowerCapMult
       );
       const aiWeeklyManpowerGain = Math.round(
-        (450 + provCount * 220) * aiAdvMods.manpowerGrowthMult * aiDiffManpowerMult
+        (450 + provCount * 220) *
+          aiAdvMods.manpowerGrowthMult *
+          aiLegMods.manpowerRecoveryMult *
+          aiDiffManpowerMult
       );
       const nextAiManpower =
         ai.manpower >= aiMpCap
@@ -748,6 +796,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
       const aiUpdatedBase = {
         ...ai,
         treasury: nextAiTreasury,
+        legacyPoints: nextAiLegacyPoints,
         manpower: nextAiManpower,
         researchPoints: Number(
           ((ai.researchPoints || 0) + (aiActiveProj ? 0 : weeklyAiResearch)).toFixed(1)

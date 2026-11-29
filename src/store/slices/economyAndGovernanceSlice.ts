@@ -9,13 +9,17 @@ import {
   changeIdeologyDomain,
   enactReformDomain,
   formEmpireDomain,
+  investInProvinceEconomyDomain,
+  investInResearchAcademyDomain,
   investSpecialtyProductionDomain,
   resolveCrisisDomain,
   startMissionaryDomain,
   startResearchDomain,
   toggleAutoResearchDomain,
+  unlockCivilizationLegacyDomain,
   unlockTechDomain,
   upgradeBuildingDomain,
+  upgradeNationalTaxInfrastructureDomain,
   upgradeTechAdvantageDomain,
 } from '../../engine/empireAndArmyActions';
 import { resolveSuccessionChoiceDomain } from '../../engine/dynastyAndSuccessionEngine';
@@ -47,6 +51,10 @@ type EconomyAndGovernanceSliceKeys =
   | 'toggleAutoResearch'
   | 'unlockTech'
   | 'upgradeTechAdvantage'
+  | 'unlockCivilizationLegacy'
+  | 'investInProvinceEconomy'
+  | 'upgradeNationalTaxInfrastructure'
+  | 'investInResearchAcademy'
   | 'enactReform';
 
 export const createEconomyAndGovernanceSlice: GameStoreSlice<
@@ -323,6 +331,41 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
     set((s) =>
       upgradeTechAdvantageDomain({
         advantageId,
+        nations: s.nations,
+        playerNationId: s.playerNationId,
+      })
+    ),
+
+  unlockCivilizationLegacy: (legacyId) =>
+    set((s) =>
+      unlockCivilizationLegacyDomain({
+        legacyId,
+        nations: s.nations,
+        playerNationId: s.playerNationId,
+      })
+    ),
+
+  investInProvinceEconomy: (territoryId) =>
+    set((s) =>
+      investInProvinceEconomyDomain({
+        territoryId: territoryId || s.selectedTerritoryId || undefined,
+        territories: s.territories,
+        nations: s.nations,
+        playerNationId: s.playerNationId,
+      })
+    ),
+
+  upgradeNationalTaxInfrastructure: () =>
+    set((s) =>
+      upgradeNationalTaxInfrastructureDomain({
+        nations: s.nations,
+        playerNationId: s.playerNationId,
+      })
+    ),
+
+  investInResearchAcademy: () =>
+    set((s) =>
+      investInResearchAcademyDomain({
         nations: s.nations,
         playerNationId: s.playerNationId,
       })

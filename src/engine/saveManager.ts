@@ -5,6 +5,7 @@ import {
   ArmyMovement,
   CampaignDifficulty,
   CampaignTimelapse,
+  CivilizationLegacyId,
   DiplomaticEnvoy,
   DiplomaticRelation,
   GameModeId,
@@ -19,6 +20,12 @@ import { validateCampaignTimelapse } from './timelapseEngine';
 import { getNationTagForMode } from '../data/nationTagRegistry';
 import { normalizeCampaignDifficulty } from './campaignDifficulty';
 import { TECH_ADVANTAGES } from './researchAndAdvantagesEngine';
+import {
+  CIVILIZATION_LEGACIES,
+  CIVILIZATION_LEGACY_MAX_TIER,
+  computeProvinceMaxEconomyInvestment,
+  MAX_NATIONAL_INVESTMENT_TIER,
+} from './civilizationLegacyEngine';
 
 export type SaveSlotId = 'AUTOSAVE' | 'SLOT_1' | 'SLOT_2' | 'SLOT_3';
 
@@ -404,6 +411,32 @@ export function hydrateSavedPayload(
       });
     }
 
+    const validLegacyIds = new Set<string>(
+      CIVILIZATION_LEGACIES.map((l) => l.id)
+    );
+    const sanitizedLegacies: Partial<Record<CivilizationLegacyId, number>> = {};
+    if (
+      merged.civilizationLegacies &&
+      typeof merged.civilizationLegacies === 'object' &&
+      !Array.isArray(merged.civilizationLegacies)
+    ) {
+      Object.entries(merged.civilizationLegacies).forEach(([legKey, rawTier]) => {
+        if (
+          validLegacyIds.has(legKey) &&
+          typeof rawTier === 'number' &&
+          Number.isFinite(rawTier)
+        ) {
+          const clamped = Math.max(
+            0,
+            Math.min(CIVILIZATION_LEGACY_MAX_TIER, Math.floor(rawTier))
+          );
+          if (clamped > 0) {
+            sanitizedLegacies[legKey as CivilizationLegacyId] = clamped;
+          }
+        }
+      });
+    }
+
     mergedNations[nId] = {
       ...merged,
       tag: merged.tag || getNationTagForMode(nId, rawPayload.gameMode || 'EMPIRES_1440'),
@@ -421,6 +454,34 @@ export function hydrateSavedPayload(
           ? Math.max(0, Math.floor(merged.techAdvantagePoints))
           : 0,
       techAdvantages: sanitizedAdvantages,
+      legacyPoints:
+        typeof merged.legacyPoints === 'number' &&
+        Number.isFinite(merged.legacyPoints)
+          ? Math.max(0, Number(merged.legacyPoints.toFixed(2)))
+          : baseN?.legacyPoints ?? 24,
+      civilizationLegacies: sanitizedLegacies,
+      economyInvestmentTier:
+        typeof merged.economyInvestmentTier === 'number' &&
+        Number.isFinite(merged.economyInvestmentTier)
+          ? Math.max(
+              0,
+              Math.min(
+                MAX_NATIONAL_INVESTMENT_TIER,
+                Math.floor(merged.economyInvestmentTier)
+              )
+            )
+          : baseN?.economyInvestmentTier ?? 0,
+      researchInvestmentTier:
+        typeof merged.researchInvestmentTier === 'number' &&
+        Number.isFinite(merged.researchInvestmentTier)
+          ? Math.max(
+              0,
+              Math.min(
+                MAX_NATIONAL_INVESTMENT_TIER,
+                Math.floor(merged.researchInvestmentTier)
+              )
+            )
+          : baseN?.researchInvestmentTier ?? 0,
       startingResearchCapBonus:
         typeof merged.startingResearchCapBonus === 'number' &&
         Number.isFinite(merged.startingResearchCapBonus)
@@ -510,10 +571,28 @@ export function hydrateSavedPayload(
         unrest: Number.isFinite(savedT.unrest)
           ? Math.max(0, Math.min(100, savedT.unrest))
           : 5,
+        economyInvested:
+          typeof savedT.economyInvested === 'number' &&
+          Number.isFinite(savedT.economyInvested)
+            ? Math.max(
+                0,
+                Math.min(
+                  computeProvinceMaxEconomyInvestment({
+                    population: savedT.population ?? baseT.population,
+                    isCapital: savedT.isCapital ?? baseT.isCapital,
+                    baseGdp: savedT.baseGdp ?? baseT.baseGdp,
+                  }),
+                  Math.round(savedT.economyInvested)
+                )
+              )
+            : baseT.economyInvested ?? 0,
         buildings: {
           ...baseT.buildings,
           ...(savedT.buildings || {}),
           armyHearth: savedT.buildings?.armyHearth ?? baseT.buildings?.armyHearth ?? 0,
+          monument: savedT.buildings?.monument ?? baseT.buildings?.monument ?? 0,
+          nationalMuseum:
+            savedT.buildings?.nationalMuseum ?? baseT.buildings?.nationalMuseum ?? 0,
         },
         recruitmentQueue: Array.isArray(savedT.recruitmentQueue)
           ? savedT.recruitmentQueue

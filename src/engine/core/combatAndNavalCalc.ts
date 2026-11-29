@@ -17,6 +17,7 @@ import { TERRAIN_INFO } from "./terrainAndRulerHelpers";
 import { getProvinceWeather } from "../seasonalWeatherEngine";
 import { getRulerModifiers } from "../dynastyAndSuccessionEngine";
 import { computeTechAdvantageModifiers } from "../researchAndAdvantagesEngine";
+import { computeCivilizationLegacyModifiers } from "../civilizationLegacyEngine";
 import { isAtWar } from "./diplomacyHelpers";
 import { computeCompletedRiseEraBonuses } from "./riseAndAssimilationHelpers";
 
@@ -105,11 +106,18 @@ export function computeCombatStrength(
   const rulerMods = getRulerModifiers(nation);
   const riseBonuses = computeCompletedRiseEraBonuses(nation);
   const advMods = computeTechAdvantageModifiers(nation);
+  const legMods = computeCivilizationLegacyModifiers(nation);
+  const siegeLegacyBonus =
+    !isDefender && (territory?.buildings?.fortress || 0) > 0
+      ? (legMods.siegeSpeedMult - 1) * 0.5
+      : 0;
   let mult =
     1 +
     ideology.militaryAttackBonus / 100 +
     riseBonuses.militaryPct / 100 +
     advMods.combatDisciplineDelta +
+    legMods.disciplineDelta +
+    siegeLegacyBonus +
     (isDefender ? rulerMods.combatDefenseDelta : rulerMods.combatAttackDelta);
 
   // Budget effect

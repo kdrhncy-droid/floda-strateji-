@@ -15,6 +15,7 @@ import {
   calculateProjectedPeaceAE,
   purgeEliminatedNationDiplomacy,
 } from '../core/diplomacyHelpers';
+import { calculateProvincePeaceScoreCost } from '../actions/peaceBudgetCalculator';
 import { evacuateInvalidStationedArmies } from '../core/stationedArmyHelpers';
 import { resolveNationAiPersonality } from '../seasonSupplyAndAiProfile';
 import { formatGameDate, getOrCreateRelation } from '../simulationEngine';
@@ -163,9 +164,30 @@ export function evaluateAiVsAiPeaceSettlement(params: {
         ? Math.min(2, uniqueCandidates.length)
         : 1;
 
+    const winnerProvCount = Object.values(territories).filter(
+      (t) => t && t.ownerId === winner.id && !t.isOccupied
+    ).length;
+    const availablePeaceBudget = Math.min(100, Math.max(20, Math.round(absScore)));
+    let spentPeaceScore = 0;
+
     if (absScore >= 45 && uniqueCandidates.length > 0) {
       for (const cand of uniqueCandidates) {
         if (demandedIds.length >= maxProvsByScore) break;
+        const isOccByWinnerSide =
+          Boolean(cand.isOccupied) && winningSideIds.has(cand.ownerId);
+        const provPeaceCost = calculateProvincePeaceScoreCost(
+          cand,
+          loser,
+          isOccByWinnerSide,
+          {
+            victorNation: winner,
+            victorProvinceCount: Math.max(1, winnerProvCount),
+            defeatedProvinceCount: Math.max(1, uniqueCandidates.length),
+          }
+        );
+        if (spentPeaceScore + provPeaceCost > availablePeaceBudget) {
+          continue;
+        }
         const trialIds = [...demandedIds, cand.id];
         const trialFullAnnex = trialIds.length >= uniqueCandidates.length;
         const aeTrial = calculateProjectedPeaceAE({
@@ -179,6 +201,7 @@ export function evaluateAiVsAiPeaceSettlement(params: {
           (demandedIds.length === 0 && recklessOverreach)
         ) {
           demandedIds.push(cand.id);
+          spentPeaceScore += provPeaceCost;
         } else {
           break;
         }

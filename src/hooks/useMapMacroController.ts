@@ -33,6 +33,26 @@ export function useMapMacroController() {
     setBatchMarchSourceIds(ids);
   }, []);
 
+  const selectAllBatchCities = useCallback(() => {
+    const { territories, battles, playerNationId } = useGameStore.getState();
+    const battleIds = new Set(battles.map((b) => b.territoryId));
+    const ids = Object.values(territories)
+      .filter((t) => {
+        if (!t || t.siege || battleIds.has(t.id)) return false;
+        if (t.ownerId === playerNationId) return t.garrison >= 300;
+        return Boolean(
+          t.stationedArmies?.some(
+            (st) => st.ownerId === playerNationId && st.troops >= 300
+          )
+        );
+      })
+      .map((t) => t.id);
+    setBatchMarchSourceIds(ids);
+    if (ids.length > 0) {
+      setBatchMarchTargetPicking(true);
+    }
+  }, []);
+
   const selectBorderBatchCities = useCallback(() => {
     const { territories, playerNationId } = useGameStore.getState();
     const ids = Object.values(territories)
@@ -119,9 +139,14 @@ export function useMapMacroController() {
             }
             return;
           }
-          if (terr.ownerId !== s.playerNationId) {
+          const hasStationed = Boolean(
+            terr.stationedArmies?.some(
+              (st) => st.ownerId === s.playerNationId && st.troops >= 300
+            )
+          );
+          if (terr.ownerId !== s.playerNationId && !hasStationed) {
             s.showToast(
-              'Kaynak ordu olarak yalnızca kendi şehirlerinizi seçebilirsiniz.'
+              'Kaynak ordu olarak yalnızca kendi şehirlerinizi veya konuşlu birliklerinizi seçebilirsiniz.'
             );
             return;
           }
@@ -175,6 +200,7 @@ export function useMapMacroController() {
     setBatchMarchRatio,
     multiSelectedIds,
     toggleBatchCity,
+    selectAllBatchCities,
     selectReadyBatchCities,
     selectBorderBatchCities,
     clearBatchCities,

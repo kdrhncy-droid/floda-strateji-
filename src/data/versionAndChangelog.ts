@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.3.0';
+export const APP_VERSION = '1.4.0';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,22 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.4.0',
+    title: 'Medeniyet Mirası, AoH3 Barış Sınırı, Ekonomi/Teknoloji Yatırımları & Akıllı YZ',
+    dateLabel: 'Kasım 2026',
+    isCurrent: true,
+    highlights: [
+      'Medeniyet Mirası (Legacy) Sistemi & Miras Binaları: Ulusal Anıt, Milli Müze ve Hükümdarlık Sarayı ile aylık Miras üretimi ve 4 dalda 8 Medeniyet Mirası (Verimli Altyapı ile büyük güçlerde %24 daha hızlı inşaat).',
+      'AoH3 Barış Skoru & Kademeli İlhak: Tek savaşta orta/büyük devletlerin (örn. Yunanistan) 100/100 tam ilhak açığı kapatıldı; alınabilecek toprak devlet boyutu, güç dengesi ve Fetih Hukuku mirasına göre ölçekleniyor.',
+      'Ekonomi & Teknoloji Yatırım Bölmeleri: Eyalet nüfusuna bağlı Ekonomiye Yatırım, Ulusal Vergi Verimi ve Akademi & Araştırma Yatırımı kartları eklendi.',
+      'Tarihsel 1934 Ekonomi Kalibrasyonu & Güçlendirilmiş Yapay Zekâ: 1 yılda dünya 1.si olma kartopu hatası düzeltildi; YZ artık Miras binaları kuruyor, çoklu şehirde paralel inşaat yapıyor ve fazlalık kaynaklarıyla yatırım gerçekleştiriyor.',
+      'Stratejik Harita Görünümü & Tek Tıkla Tüm Orduları Toplama: Uzaktan ülke görünümünde ve savaş sisinde ordular gizlenerek harita sadeleştirildi; tüm eyalet ordularını tek tıkla seçili vilayette toplama ve birleştirme komutu eklendi.',
+    ],
+  },
+  {
     version: '1.3.0',
     title: 'Altyapı Temizliği, Otomatik Güncelleme & Eyalet İdaresi Yenilemesi',
     dateLabel: 'Kasım 2026',
-    isCurrent: true,
     highlights: [
       'Otomatik PWA Sürüm Denetimi: Yeni güncellemeler yayınlandığında eski önbellek otomatik temizlenir; kayıtlı oyunlar korunarak en güncel sürüm açılır.',
       'Ana Menü Bilgi & Yol Haritası (i) Paneli: Sürüm geçmişi, gelecek güncellemeler ve tek dokunuşla önbellek yenileme aracı eklendi.',
@@ -53,7 +65,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
 
 export const UPCOMING_ROADMAP: RoadmapMilestone[] = [
   {
-    targetVersion: '1.4.0',
+    targetVersion: '1.5.0',
     title: 'Gerçekçi Diplomasi Kuralları & AoH3 Bayrak-Tıklama Diplomasi Kartı',
     statusLabel: 'Sıradaki Güncelleme',
     items: [
@@ -64,12 +76,11 @@ export const UPCOMING_ROADMAP: RoadmapMilestone[] = [
     ],
   },
   {
-    targetVersion: '1.5.0+',
-    title: 'Medeniyet Mirası, Askerî Akademi & Başkent Taşıma',
+    targetVersion: '1.6.0+',
+    title: 'Askerî Akademi, Başkent Taşıma & Taksitli Kredi Sistemi',
     statusLabel: 'Planlanan',
     items: [
-      'Medeniyet Mirası & İkili Maliyetli Reformlar: Altın ve yönetim/diplomasi puanlarını birlikte kullanan derin devlet reformları.',
-      'Askerî Akademi & Kurmay Sistemi: Eyalet tımarından bağımsız, doğrudan ordulara atanan uzman generaller ve akademi gelenekleri.',
+      'Askerî Akademi & Kurmay Sistemi: Doğrudan ordulara atanan uzman generaller ve akademi gelenekleri.',
       'Başkent Taşıma, Eyalet Net Gelir Göstergesi & Taksitli Kredi Sistemi: Stratejik başkent değişimi ve şeffaf il bazlı ekonomi yönetimi.',
     ],
   },

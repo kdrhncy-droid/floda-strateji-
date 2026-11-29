@@ -1,4 +1,5 @@
 import { ActiveWar, Nation, Territory } from "../../types/game";
+import { computeCivilizationLegacyModifiers } from "../civilizationLegacyEngine";
 import { calculateProvinceDevelopment } from "../simulationEngine";
 
 export type PeaceConferenceMode =
@@ -18,20 +19,141 @@ export interface PeaceConferenceRequest {
   demandReparations?: boolean;
 }
 
+export interface PeaceScoreCostContext {
+  victorNation?: Nation;
+  victorProvinceCount?: number;
+  defeatedProvinceCount?: number;
+}
+
+/**
+ * AoH3 `GV_Peace`-inspired Province Peace Score Cost:
+ * - Scales with local province development & urbanization (`dev.developmentScore`)
+ * - Scales with defeated nation's sovereign size vs victor's size so medium/large countries
+ *   (like 11-province Greece) CANNOT be 100% annexed in a single war even at 100/100 warscore,
+ *   while 1–3 province microstates still fit within 100 points.
+ * - Discounts reconquest of Core (`Öz Vatan`) provinces (-30%) and `CONQUEST_CLAIMS` Civilization Legacy (-6%..-18%).
+ */
 export function calculateProvincePeaceScoreCost(
   territory: Territory,
   ownerNation: Nation | undefined,
-  isOccupiedByUs: boolean
+  isOccupiedByUs: boolean,
+  context?: PeaceScoreCostContext
 ): number {
   const dev = calculateProvinceDevelopment(territory, ownerNation);
   const baseDevCost = Math.round(
-    Math.max(8, Math.min(34, 8 + dev.developmentScore * 0.24))
+    Math.max(13, Math.min(38, 12 + dev.developmentScore * 0.28))
   );
-  const capitalBonus = territory.isCapital ? 8 : 0;
-  const rawCost = baseDevCost + capitalBonus;
-  // Occupied provinces cost 35% fewer peace points than unoccupied enemy territory
-  const discounted = isOccupiedByUs ? Math.round(rawCost * 0.65) : rawCost;
-  return Math.max(6, Math.min(42, discounted));
+
+  const defeatedProvs = Math.max(1, context?.defeatedProvinceCount ?? 5);
+  const victorProvs = Math.max(1, context?.victorProvinceCount ?? 10);
+  const sizeRatio = victorProvs / defeatedProvs;
+
+  const capitalBonus = territory.isCapital
+    ? defeatedProvs <= 3
+      ? 8
+      : defeatedProvs <= 7
+      ? 15
+      : 22
+    : 0;
+
+  // Sovereign resistance scale: medium/regional states (7+ provinces like Greece/Bulgaria)
+  // resist total partition in a single treaty; microstates (1–3 provinces) remain annexable in one war.
+  let sovereigntyScale = 1.0;
+  if (defeatedProvs <= 3) {
+    sovereigntyScale = sizeRatio >= 4 ? 0.84 : 0.9;
+  } else if (defeatedProvs <= 6) {
+    sovereigntyScale = sizeRatio >= 5 ? 0.96 : 1.08;
+  } else {
+    sovereigntyScale = sizeRatio >= 6 ? 1.1 : 1.22;
+  }
+
+  const rawCost = (baseDevCost + capitalBonus) * sovereigntyScale;
+  // Occupied provinces cost fewer peace points than unoccupied enemy territory
+  let adjusted = isOccupiedByUs ? rawCost * 0.76 : rawCost * 1.12;
+
+  // Core claim reconquest discount (-30%)
+  if (context?.victorNation && territory.coreOwnerId === context.victorNation.id) {
+    adjusted *= 0.7;
+  }
+
+  // Civilization Legacy (`CONQUEST_CLAIMS`: -6%/-12%/-18%) + Diplomatic/Admin tech (`adm_9`: -10%)
+  if (context?.victorNation) {
+    const legMods = computeCivilizationLegacyModifiers(context.victorNation);
+    adjusted *= legMods.peaceWarScoreCostMult;
+    if (context.victorNation.unlockedTechs?.includes('adm_9')) {
+      adjusted *= 0.9;
+    }
+  }
+
+  return Math.max(6, Math.min(48, Math.round(adjusted)));
+}
+
+/**
+ * Greedily selects the highest-priority claimable provinces (occupied player cores first,
+ * then occupied non-capitals, then occupied capital) that fit strictly within `availableBudget`.
+ */
+export function pickBudgetFittingPeaceProvinces(params: {
+  claimableEnemyProvinces: Territory[];
+  playerSideIds: string[];
+  victorNation?: Nation;
+  enemyNation?: Nation;
+  availableBudget: number;
+  victorProvinceCount?: number;
+  onlyOccupied?: boolean;
+}): string[] {
+  const {
+    claimableEnemyProvinces,
+    playerSideIds,
+    victorNation,
+    enemyNation,
+    availableBudget,
+    victorProvinceCount,
+    onlyOccupied = true,
+  } = params;
+
+  const defeatedProvinceCount = claimableEnemyProvinces.length;
+  const scored = claimableEnemyProvinces
+    .map((terr) => {
+      const isOccupiedByUs =
+        playerSideIds.includes(terr.ownerId) && Boolean(terr.isOccupied);
+      const isCore = Boolean(
+        victorNation && terr.coreOwnerId === victorNation.id
+      );
+      const cost = calculateProvincePeaceScoreCost(
+        terr,
+        enemyNation,
+        isOccupiedByUs,
+        {
+          victorNation,
+          victorProvinceCount,
+          defeatedProvinceCount,
+        }
+      );
+      return { terr, isOccupiedByUs, isCore, cost };
+    })
+    .filter((item) => (!onlyOccupied ? true : item.isOccupiedByUs))
+    .sort((a, b) => {
+      if (a.isOccupiedByUs !== b.isOccupiedByUs) {
+        return a.isOccupiedByUs ? -1 : 1;
+      }
+      if (a.isCore !== b.isCore) {
+        return a.isCore ? -1 : 1;
+      }
+      if (Boolean(a.terr.isCapital) !== Boolean(b.terr.isCapital)) {
+        return a.terr.isCapital ? 1 : -1;
+      }
+      return a.cost - b.cost;
+    });
+
+  const picked: string[] = [];
+  let spent = 0;
+  for (const item of scored) {
+    if (spent + item.cost <= availableBudget) {
+      picked.push(item.terr.id);
+      spent += item.cost;
+    }
+  }
+  return picked;
 }
 
 export interface WarPeaceBudgetInfo {

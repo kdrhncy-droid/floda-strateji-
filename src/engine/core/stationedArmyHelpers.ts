@@ -28,6 +28,20 @@ export function stationArmyInTerritory(
       }
     : { infantry: safeTroops, armor: 0, airDrone: 0 };
 
+  if (territory.ownerId === ownerId) {
+    return {
+      ...territory,
+      garrison: (territory.garrison || 0) + safeTroops,
+      units: {
+        infantry:
+          (territory.units?.infantry ?? territory.garrison ?? 0) +
+          addUnits.infantry,
+        armor: (territory.units?.armor || 0) + addUnits.armor,
+        airDrone: (territory.units?.airDrone || 0) + addUnits.airDrone,
+      },
+    };
+  }
+
   const existingList = territory.stationedArmies ? [...territory.stationedArmies] : [];
   const idx = existingList.findIndex((a) => a.ownerId === ownerId);
   if (idx !== -1) {

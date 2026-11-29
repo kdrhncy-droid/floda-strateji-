@@ -95,7 +95,35 @@ export type BuildingType =
   | 'artilleryFoundry'
   | 'courthouse'
   | 'roadNetwork'
-  | 'observatory';
+  | 'observatory'
+  | 'monument'
+  | 'nationalMuseum';
+
+export type CivilizationLegacyBranch =
+  | 'ADMINISTRATION'
+  | 'ECONOMY'
+  | 'MILITARY'
+  | 'DIPLOMACY';
+
+export type CivilizationLegacyId =
+  | 'EFFICIENT_INFRASTRUCTURE'
+  | 'EFFICIENT_TAXATION'
+  | 'INNOVATION_HUBS'
+  | 'MERCHANT_COUNCIL'
+  | 'CENTRALIZED_COMMAND'
+  | 'IMPERIAL_DOCTRINE'
+  | 'CONQUEST_CLAIMS'
+  | 'DIPLOMATIC_CORPS';
+
+export interface CivilizationLegacyDefinition {
+  id: CivilizationLegacyId;
+  branch: CivilizationLegacyBranch;
+  name: string;
+  description: string;
+  maxTier: 3;
+  tierCosts: [number, number, number];
+  tierSummaries: [string, string, string];
+}
 
 export type UnitType = 'infantry' | 'armor' | 'airDrone';
 
@@ -130,6 +158,7 @@ export interface BuildingDefinition {
   requiresCapital?: boolean;
   requiredTechId?: string;
   artKey?: TechArtKey;
+  legacyMonthly?: number;
 }
 
 export interface IdeologyDefinition {
@@ -311,6 +340,8 @@ export interface TerritoryBuildings {
   courthouse?: number;
   roadNetwork?: number;
   observatory?: number;
+  monument?: number;
+  nationalMuseum?: number;
 }
 
 export interface Territory {
@@ -336,6 +367,8 @@ export interface Territory {
   castleWallHp?: number; // 0-100
   population: number; // in thousands
   baseGdp: number; // daily base economic output
+  /** Cumulative AoH3-style "Invest in Economy" bonus added to this province (bounded by urban/population cap) */
+  economyInvested?: number;
   resource: ResourceType;
   buildings: TerritoryBuildings;
   garrison: number; // total stationed troops in this territory
@@ -574,6 +607,14 @@ export interface Nation {
   unlockedTechs: string[];
   techAdvantagePoints?: number; // Unspent civilization/technology advantage points (+1 per completed tech)
   techAdvantages?: Partial<Record<TechAdvantageId, number>>; // 0..5 tier per advantage
+  /** AoH3 Civilization Legacy Points (Medeniyet Mirası Puanı) accumulated monthly from monuments, museums, palace & prestige */
+  legacyPoints?: number;
+  /** Unlocked tiers (0..3) in the 4-branch Civilization Legacy tree */
+  civilizationLegacies?: Partial<Record<CivilizationLegacyId, number>>;
+  /** National AoH3 Tax & Infrastructure investment tier (0..10) */
+  economyInvestmentTier?: number;
+  /** National AoH3 Academy & Research investment tier (0..10) */
+  researchInvestmentTier?: number;
   startingResearchCapBonus?: number; // Scenario & power-tier starting research ceiling offset
   enactedReforms: string[];
   recruitedGeneralIds: string[];

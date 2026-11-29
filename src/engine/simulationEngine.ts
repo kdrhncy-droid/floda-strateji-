@@ -19,6 +19,10 @@ import {
   type NationResearchProfile,
 } from "./researchAndAdvantagesEngine";
 import {
+  computeCivilizationLegacyModifiers,
+  computeNationLegacyBreakdown,
+} from "./civilizationLegacyEngine";
+import {
   getCampaignDifficultyProfile,
   getEarlyGameDifficultyMultiplier,
 } from "./campaignDifficulty";
@@ -102,6 +106,8 @@ export interface NationEconomyBreakdown {
   effectiveMonthlyResearch: number;
   researchProfile: NationResearchProfile;
   dailyManpower: number;
+  monthlyLegacyGain: number;
+  dailyLegacyGain: number;
   activeWarCount?: number;
   warExhaustion?: number;
   warUpkeepSurchargePct?: number;
@@ -390,6 +396,7 @@ export function calculateNationEconomy(
       ((bld.university || 0) * 2.1 +
         (bld.observatory || 0) * 2.3 +
         (bld.highSchool || 0) * 1.5 +
+        (bld.nationalMuseum || 0) * 1.2 +
         (bld.school || 0) * 0.9 +
         (bld.capitalPalace || 0) * 0.7) *
       assimEff;
@@ -487,6 +494,8 @@ export function calculateNationEconomy(
 
   const rulerMods = getRulerModifiers(nation);
   const advMods = computeTechAdvantageModifiers(nation);
+  const legMods = computeCivilizationLegacyModifiers(nation);
+  const legacyBreakdown = computeNationLegacyBreakdown(nation, territories);
   const diffProfile = getCampaignDifficultyProfile(options?.campaignDifficulty);
   const effectiveTick = options?.tick ?? 0;
   const isPlayerNation = options?.isPlayer ?? true;
@@ -521,6 +530,7 @@ export function calculateNationEconomy(
       0.42 *
       taxRateFactor *
       taxTechMult *
+      legMods.taxMult *
       advMods.taxProductionMult *
       difficultyIncomeMult *
       warEconomyDrag
@@ -550,6 +560,7 @@ export function calculateNationEconomy(
     baseProduction *
       0.37 *
       prodMult *
+      legMods.productionMult *
       advMods.taxProductionMult *
       difficultyIncomeMult *
       warEconomyDrag
@@ -565,11 +576,22 @@ export function calculateNationEconomy(
     }
   });
 
+  // Normalize tradeHubBonus & shipyardBonus per province + soft cap so spamming 10 ports doesn't give +480% trade in 1 year
+  const provDivisor = Math.max(3, effectiveEmpireProvs);
+  const normalizedTradeInfra = Math.min(
+    0.72,
+    (tradeHubBonus / provDivisor) * 2.4 + Math.min(0.28, tradeHubBonus * 0.06)
+  );
+  const normalizedShipyardInfra = Math.min(
+    0.58,
+    (shipyardBonus / provDivisor) * 2.2 + Math.min(0.24, shipyardBonus * 0.05)
+  );
+
   let tradeMult =
     1 +
-    tradeHubBonus +
-    shipyardBonus +
-    tradeAgreementCount * 0.14 +
+    normalizedTradeInfra +
+    normalizedShipyardInfra +
+    Math.min(0.7, tradeAgreementCount * 0.12) +
     resourceEffects.tradePct / 100 +
     rulerMods.tradeMultDelta;
   if (unlockedTechs.includes('eco_3')) tradeMult += 0.3;
@@ -578,6 +600,7 @@ export function calculateNationEconomy(
   if (unlockedTechs.includes('eco_8b')) tradeMult += 0.25;
   if (unlockedTechs.includes('eco_9b')) tradeMult += 0.25;
   if (enactedReforms.includes('ref_free_trade_zones')) tradeMult += 0.2;
+  tradeMult *= legMods.tradeMult;
 
   const embargoResistance = unlockedTechs.includes('sci_2') ? 0.5 : 1.0;
   const embargoFactor = Math.max(
@@ -660,6 +683,7 @@ export function calculateNationEconomy(
   if (nation.ideology === 'MILITARY_JUNTA') {
     upkeepPerThousand *= 0.82;
   }
+  upkeepPerThousand *= legMods.armyUpkeepMult;
 
   // Force-limit overage surcharge: prevents fielding huge infinite armies to conquer the world in 8 years!
   const forceLimitMult = unlockedTechs.includes('mil_12') ? 1.2 : 1.0;
@@ -749,6 +773,7 @@ export function calculateNationEconomy(
     manpowerBase *
       manpowerMult *
       advMods.manpowerGrowthMult *
+      legMods.manpowerRecoveryMult *
       difficultyManpowerMult *
       warManpowerDrag
   );
@@ -792,6 +817,8 @@ export function calculateNationEconomy(
     effectiveMonthlyResearch: researchProfile.effectiveMonthlyResearch,
     researchProfile,
     dailyManpower,
+    monthlyLegacyGain: legacyBreakdown.monthlyLegacyGain,
+    dailyLegacyGain: legacyBreakdown.dailyLegacyGain,
     activeWarCount,
     warExhaustion,
     warUpkeepSurchargePct: Math.round((warUpkeepMult - 1) * 100),
