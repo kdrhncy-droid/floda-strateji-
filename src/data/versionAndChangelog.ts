@@ -27,7 +27,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
       'Medeniyet Mirası (Legacy) Sistemi & Miras Binaları: Ulusal Anıt, Milli Müze ve Hükümdarlık Sarayı ile aylık Miras üretimi ve 4 dalda 8 Medeniyet Mirası (Verimli Altyapı ile büyük güçlerde %24 daha hızlı inşaat).',
       'AoH3 Barış Skoru & Kademeli İlhak: Tek savaşta orta/büyük devletlerin (örn. Yunanistan) 100/100 tam ilhak açığı kapatıldı; alınabilecek toprak devlet boyutu, güç dengesi ve Fetih Hukuku mirasına göre ölçekleniyor.',
       'Ekonomi & Teknoloji Yatırım Bölmeleri: Eyalet nüfusuna bağlı Ekonomiye Yatırım, Ulusal Vergi Verimi ve Akademi & Araştırma Yatırımı kartları eklendi.',
-      'Tarihsel 1934 Ekonomi Kalibrasyonu & Güçlendirilmiş Yapay Zekâ: 1 yılda dünya 1.si olma kartopu hatası düzeltildi; YZ artık Miras binaları kuruyor, çoklu şehirde paralel inşaat yapıyor ve fazlalık kaynaklarıyla yatırım gerçekleştiriyor.',
+      'Tarihsel 1934 Ekonomi Kalibrasyonu, Dönem Portreleri & Güçlendirilmiş YZ: 1934 senaryosundaki tüm liderlere (Atatürk, Roosevelt, V. George, Stalin, Hirohito, Rıza Şah, Piłsudski vd.) döneme uygun yağlıboya portreler eklendi; kartopu hatası düzeltildi ve YZ paralel inşaat/yatırım yapacak şekilde güçlendirildi.',
       'Stratejik Harita Görünümü & Tek Tıkla Tüm Orduları Toplama: Uzaktan ülke görünümünde ve savaş sisinde ordular gizlenerek harita sadeleştirildi; tüm eyalet ordularını tek tıkla seçili vilayette toplama ve birleştirme komutu eklendi.',
     ],
   },

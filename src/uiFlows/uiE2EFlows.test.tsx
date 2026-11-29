@@ -1528,6 +1528,81 @@ test('E2E UI Flow 10 (v1.4.0): TopHudBar Legacy badge, Government Miras tab & Re
     'Clicking Gather All Armies must dispatch empire armies toward selected province'
   );
   await milView.unmount();
+
+  // 5. WW2_1934 Ruler Portraits: every 1934 nation resolves to an authentic 1934 oil portrait (zero 2026 or 1440 leakage)
+  const { getRulerPortraitAsset } = await import(
+    '../components/common/rulerPortraitArtwork'
+  );
+  const nations1934 = useGameStore.getState().nations;
+  assert.equal(
+    getRulerPortraitAsset({
+      nationId: '792',
+      rulerName: nations1934['792'].ruler?.name,
+      rulerTitle: nations1934['792'].ruler?.title,
+      ideology: nations1934['792'].ideology,
+      primaryCulture: nations1934['792'].primaryCulture,
+      stateReligion: nations1934['792'].stateReligion,
+      gameMode: 'WW2_1934',
+    })?.id,
+    'ATATURK_REPUBLIC_1934'
+  );
+  assert.equal(
+    getRulerPortraitAsset({
+      nationId: '840',
+      rulerName: nations1934['840'].ruler?.name,
+      rulerTitle: nations1934['840'].ruler?.title,
+      ideology: nations1934['840'].ideology,
+      gameMode: 'WW2_1934',
+    })?.id,
+    'WESTERN_PRESIDENT_1934'
+  );
+  assert.equal(
+    getRulerPortraitAsset({
+      nationId: '643',
+      rulerName: nations1934['643'].ruler?.name,
+      rulerTitle: nations1934['643'].ruler?.title,
+      ideology: nations1934['643'].ideology,
+      gameMode: 'WW2_1934',
+    })?.id,
+    'SOVIET_PREMIER_1934'
+  );
+  assert.equal(
+    getRulerPortraitAsset({
+      nationId: '826',
+      rulerName: nations1934['826'].ruler?.name,
+      rulerTitle: nations1934['826'].ruler?.title,
+      ideology: nations1934['826'].ideology,
+      gameMode: 'WW2_1934',
+    })?.id,
+    'BRITISH_MONARCH_1934'
+  );
+  assert.equal(
+    getRulerPortraitAsset({
+      nationId: '392',
+      rulerName: nations1934['392'].ruler?.name,
+      rulerTitle: nations1934['392'].ruler?.title,
+      ideology: nations1934['392'].ideology,
+      gameMode: 'WW2_1934',
+    })?.id,
+    'EAST_ASIAN_LEADER_1934'
+  );
+  for (const n of Object.values(nations1934)) {
+    const asset = getRulerPortraitAsset({
+      nationId: n.id,
+      dynastyName: n.ruler?.dynastyName,
+      rulerName: n.ruler?.name,
+      rulerTitle: n.ruler?.title,
+      isElected: n.ruler?.isElected,
+      primaryCulture: n.primaryCulture,
+      stateReligion: n.stateReligion,
+      ideology: n.ideology,
+      gameMode: 'WW2_1934',
+    });
+    assert.ok(
+      asset && asset.id.endsWith('_1934'),
+      `Every 1934 nation (${n.id} ${n.name}) must use a dedicated 1934 portrait (got ${asset?.id})`
+    );
+  }
 });
 
 
