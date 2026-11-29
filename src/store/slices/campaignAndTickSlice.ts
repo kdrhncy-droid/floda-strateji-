@@ -160,6 +160,16 @@ export const createCampaignAndTickSlice: GameStoreSlice<
             armyOrderSourceId: null,
             seaArmyOrderSourceId: null,
             pendingWarMove: null,
+            pendingWarDeclarationTargetId: null,
+            activeWarAnnouncement: null,
+            pendingEnemyPeaceDictate: null,
+            activeCrisis: null,
+            activeSuccession: null,
+            incomingDiplomaticOffer: null,
+            postPeaceAssimilationPrompt: null,
+            showAssimilationModal: false,
+            campaignOutcome: null,
+            dismissedVictoryBanner: false,
             activeBattleOverviewTerritoryId: null,
             activeWarModalId: null,
             showNewsDrawer: false,
@@ -384,6 +394,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       activeCrisis: null,
       activeSuccession: null,
       incomingDiplomaticOffer: null,
+      pendingEnemyPeaceDictate: null,
       postPeaceAssimilationPrompt: null,
       showAssimilationModal: false,
       activeTacticalBattle: null,
@@ -519,6 +530,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       aiCommanderEnabled: false,
       activeTab: 'NONE',
       incomingDiplomaticOffer: null,
+      pendingEnemyPeaceDictate: null,
       postPeaceAssimilationPrompt: null,
       showAssimilationModal: false,
       speed: 0,
@@ -555,7 +567,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       s.activeCrisis ||
       s.activeSuccession ||
       s.activeTacticalBattle ||
-      s.pendingWarMove
+      s.pendingWarMove ||
+      s.pendingEnemyPeaceDictate
     ) {
       return;
     }
@@ -582,6 +595,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       aiCommanderEnabled: s.aiCommanderEnabled,
       aiCommanderStance: s.aiCommanderStance,
       activeIncomingOffer: s.incomingDiplomaticOffer,
+      activeEnemyPeaceDictate: s.pendingEnemyPeaceDictate,
       diplomaticEnvoys: s.diplomaticEnvoys,
       worldSeed: s.worldSeed,
       campaignDifficulty: s.campaignDifficulty,
@@ -589,10 +603,17 @@ export const createCampaignAndTickSlice: GameStoreSlice<
 
     sound.playTickCues(out.sounds, s.speed);
 
+    const hasPendingDictate = Boolean(
+      out.triggeredEnemyPeaceDictate || s.pendingEnemyPeaceDictate
+    );
     const outcome = evaluateCampaignOutcome(
       out.territories,
       s.playerNationId,
-      s.dismissedVictoryBanner
+      s.dismissedVictoryBanner,
+      {
+        hasPendingEnemyPeaceDictate: hasPendingDictate,
+        activeWars: out.wars,
+      }
     );
 
     const stillSelectedSea =
@@ -647,6 +668,9 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       ...(out.triggeredCrisis ? { activeCrisis: out.triggeredCrisis } : {}),
       ...(out.triggeredSuccession
         ? { activeSuccession: out.triggeredSuccession }
+        : {}),
+      ...(out.triggeredEnemyPeaceDictate
+        ? { pendingEnemyPeaceDictate: out.triggeredEnemyPeaceDictate }
         : {}),
       ...(out.incomingDiplomaticOffer !== undefined
         ? { incomingDiplomaticOffer: out.incomingDiplomaticOffer }

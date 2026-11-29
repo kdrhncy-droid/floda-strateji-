@@ -13,6 +13,7 @@ import {
   DiplomaticActionType,
   DiplomaticEnvoy,
   DiplomaticRelation,
+  EnemyPeaceDictateOffer,
   GameModeId,
   GameScreenState,
   IdeologyId,
@@ -80,6 +81,7 @@ export interface GameStoreState {
   activeCrisis: CrisisEventDefinition | null;
   activeSuccession: SuccessionEvent | null;
   incomingDiplomaticOffer: IncomingDiplomaticOffer | null;
+  pendingEnemyPeaceDictate: EnemyPeaceDictateOffer | null;
   postPeaceAssimilationPrompt: PostPeaceAssimilationPrompt | null;
   showAssimilationModal: boolean;
   activeTacticalBattle: TacticalBattleState | null;
@@ -227,6 +229,7 @@ export interface GameStoreState {
   peaceDeal: (warId: string, dealType: PeaceDealType) => void;
   callAllyToWar: (warId: string, allyNationId: string) => void;
   resolvePeaceConference: (request: PeaceConferenceRequest) => void;
+  acceptEnemyPeaceDictate: () => void;
 }
 
 export type GameStoreSlice<T> = StateCreator<GameStoreState, [], [], T>;
@@ -238,15 +241,46 @@ export function generateWorldSeed(): number {
 export function evaluateCampaignOutcome(
   territories: Record<string, Territory>,
   playerNationId: string,
-  dismissedVictoryBanner: boolean
+  dismissedVictoryBanner: boolean,
+  options?: {
+    hasPendingEnemyPeaceDictate?: boolean;
+    activeWars?: ActiveWar[];
+  }
 ): 'VICTORY' | 'DEFEAT' | null {
   const all = Object.values(territories);
   if (all.length === 0) return null;
   let ownedCount = 0;
+  let occupiedPlayerHomelandCount = 0;
   for (let i = 0; i < all.length; i++) {
-    if (all[i].ownerId === playerNationId) ownedCount++;
+    const t = all[i];
+    if (t.ownerId === playerNationId) {
+      ownedCount++;
+    } else if (
+      t.isOccupied &&
+      (t.occupiedFromId ?? t.coreOwnerId) === playerNationId
+    ) {
+      occupiedPlayerHomelandCount++;
+    }
   }
-  if (ownedCount === 0) return 'DEFEAT';
+  if (ownedCount === 0) {
+    // Defer DEFEAT while Enemy Peace Dictate modal is pending OR player homeland is wartime-occupied in an active war
+    const hasActivePlayerWar = Boolean(
+      options?.activeWars?.some(
+        (w) =>
+          w.attackerId === playerNationId ||
+          w.defenderId === playerNationId ||
+          w.attackers.includes(playerNationId) ||
+          w.defenders.includes(playerNationId)
+      )
+    );
+    if (
+      options?.hasPendingEnemyPeaceDictate ||
+      (occupiedPlayerHomelandCount > 0 && hasActivePlayerWar)
+    ) {
+      return null;
+    }
+    return 'DEFEAT';
+  }
   if (!dismissedVictoryBanner && ownedCount >= Math.ceil(all.length * 0.45)) {
     return 'VICTORY';
   }

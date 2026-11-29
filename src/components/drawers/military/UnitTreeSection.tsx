@@ -1,5 +1,5 @@
 import React from "react";
-import { Check, Lock } from "lucide-react";
+import { Check, Lock, Shield, Swords, Zap } from "lucide-react";
 import { GameModeId, Nation, Territory } from "../../../types/game";
 import { NationEconomyBreakdown } from "../../../engine/simulationEngine";
 import { ArmyModernizationCard } from "../ArmyModernizationCard";
@@ -248,9 +248,18 @@ export const UnitTreeSection: React.FC<UnitTreeSectionProps> = ({
                     </div>
 
                     <div className="flex items-center justify-between text-[9.5px] font-mono-num text-[#d8cbb5] bg-black/35 rounded-md px-1.5 py-0.5">
-                      <span>⚔ {line.getAtk(gen.tier)}</span>
-                      <span>🛡 {line.getDef(gen.tier)}</span>
-                      <span>⚡ {line.getSpd(gen.tier)}</span>
+                      <span className="inline-flex items-center gap-0.5">
+                        <Swords className="w-2.5 h-2.5 text-amber-400 shrink-0" />
+                        {line.getAtk(gen.tier)}
+                      </span>
+                      <span className="inline-flex items-center gap-0.5">
+                        <Shield className="w-2.5 h-2.5 text-sky-400 shrink-0" />
+                        {line.getDef(gen.tier)}
+                      </span>
+                      <span className="inline-flex items-center gap-0.5">
+                        <Zap className="w-2.5 h-2.5 text-emerald-400 shrink-0" />
+                        {line.getSpd(gen.tier)}
+                      </span>
                     </div>
 
                     {isCurrent && activeRecruitCity ? (

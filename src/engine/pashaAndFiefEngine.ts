@@ -583,7 +583,7 @@ export function bestowFavorOnLordDomain(params: {
         clanInfluence: Math.min(999, (p.clanInfluence ?? 120) + 5),
       },
     },
-    toastMessage: `${cmd.name} adına Hil'at ve İhsan takdim edildi (+${BESTOW_FAVOR_LOYALTY_GAIN} Sadakat, +5 ⚜ Nüfuz)!`,
+    toastMessage: `${cmd.name} adına Hil'at ve İhsan takdim edildi (+${BESTOW_FAVOR_LOYALTY_GAIN} Sadakat, +5 Nüfuz)!`,
   };
 }
 
@@ -668,14 +668,6 @@ export function evaluateWeeklyLordLoyaltyAndRebellions(params: {
         }
         if (!defectorTargetNationId) continue;
 
-        const targetNation = nextNations[defectorTargetNationId];
-        if (targetNation?.isEliminated) {
-          nextNations[defectorTargetNationId] = {
-            ...targetNation,
-            isEliminated: false,
-          };
-        }
-
         const rebelProvinceNames: string[] = [];
         for (const fief of lordFiefs) {
           const totalOwnedNow = Object.values(nextTerritories).filter(
@@ -689,13 +681,31 @@ export function evaluateWeeklyLordLoyaltyAndRebellions(params: {
             ownerId: defectorTargetNationId,
             fiefLordId: undefined,
             isOccupied: false,
+            occupiedById: undefined,
+            occupiedFromId: undefined,
+            constructionQueue: [],
+            recruitmentQueue: [],
+            missionary: null,
+            siege: null,
             rebelledFromOwnerId: nId,
             unrest: 35,
             garrison: fief.garrison + 3500,
+            units: {
+              infantry: (fief.units?.infantry ?? fief.garrison) + 2800,
+              armor: (fief.units?.armor || 0) + 700,
+              airDrone: fief.units?.airDrone || 0,
+            },
           };
         }
 
         if (rebelProvinceNames.length > 0) {
+          const targetNation = nextNations[defectorTargetNationId];
+          if (targetNation?.isEliminated) {
+            nextNations[defectorTargetNationId] = {
+              ...targetNation,
+              isEliminated: false,
+            };
+          }
           const cmd = COMMANDERS.find((c) => c.id === lordId);
           const lordName = cmd ? cmd.name : 'Asi Sancakbeyi';
 

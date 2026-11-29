@@ -30,6 +30,7 @@ import {
   calculateWarPeaceBudget,
   type PeaceConferenceRequest,
 } from "./peaceBudgetCalculator";
+import { evacuateInvalidStationedArmies } from "../core/stationedArmyHelpers";
 
 export function resolvePeaceConferenceDomain(params: {
   request: PeaceConferenceRequest;
@@ -145,6 +146,13 @@ export function resolvePeaceConferenceDomain(params: {
       'PEACE'
     );
 
+    evacuateInvalidStationedArmies({
+      territories: nextTerritories,
+      nations: nextNations,
+      relations: workingRelations,
+      wars: updatedWarList,
+    });
+
     return {
       nations: nextNations,
       territories: nextTerritories,
@@ -195,6 +203,13 @@ export function resolvePeaceConferenceDomain(params: {
       `${playerNation.name} ile ${enemy.name} arasında sınırların korunması şartıyla Galipsiz Barış (Beyaz Barış) imzalandı.`,
       'PEACE'
     );
+
+    evacuateInvalidStationedArmies({
+      territories: nextTerritories,
+      nations: nextNations,
+      relations: workingRelations,
+      wars: remainingWars,
+    });
 
     return {
       nations: nextNations,
@@ -272,6 +287,13 @@ export function resolvePeaceConferenceDomain(params: {
       `${playerNation.name}, ${enemy.name} karşısında teslim şartlarını kabul etti (${indemnity} Altın tazminat${lostCount > 0 ? `, ${lostCount} eyalet kaybı` : ''}).`,
       'PEACE'
     );
+
+    evacuateInvalidStationedArmies({
+      territories: nextTerritories,
+      nations: nextNations,
+      relations: workingRelations,
+      wars: remainingWars,
+    });
 
     return {
       nations: nextNations,
@@ -607,6 +629,13 @@ export function resolvePeaceConferenceDomain(params: {
       : undefined;
 
   const baseToast = `${enemy.name} ile Barış İmzalandı: ${summaryStr}${aeCalc.adjustedGain > 0 ? ` (+${aeCalc.adjustedGain} Agresiflik)` : ''}`;
+
+  evacuateInvalidStationedArmies({
+    territories: nextTerritories,
+    nations: nextNations,
+    relations: coalitionRes.relations,
+    wars: coalitionRes.wars,
+  });
 
   return {
     nations: nextNations,

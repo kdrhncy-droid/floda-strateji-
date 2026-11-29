@@ -76,6 +76,7 @@ interface AoH3MinimapProps {
   onJumpToCoords: (coords: [number, number]) => void;
   onZoom: (factor: number) => void;
   onFocusCapital: () => void;
+  compactForMobileSelection?: boolean;
 }
 
 export const AoH3Minimap: React.FC<AoH3MinimapProps> = ({
@@ -91,6 +92,7 @@ export const AoH3Minimap: React.FC<AoH3MinimapProps> = ({
   onJumpToCoords,
   onZoom,
   onFocusCapital,
+  compactForMobileSelection = false,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const baseCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -98,9 +100,23 @@ export const AoH3Minimap: React.FC<AoH3MinimapProps> = ({
     key: '',
     paths: {},
   });
-  const [collapsed, setCollapsed] = useState(false);
+  const [userCollapsed, setUserCollapsed] = useState(false);
+  const [mobileOverrideExpanded, setMobileOverrideExpanded] = useState(false);
   const [baseRevision, setBaseRevision] = useState(0);
   const isDraggingRef = useRef(false);
+
+  const isNarrowMobile =
+    viewportWidth > 0 ? viewportWidth <= 640 : typeof window !== 'undefined' && window.innerWidth <= 640;
+
+  useEffect(() => {
+    if (!compactForMobileSelection) {
+      setMobileOverrideExpanded(false);
+    }
+  }, [compactForMobileSelection]);
+
+  const collapsed =
+    userCollapsed ||
+    (isNarrowMobile && compactForMobileSelection && !mobileOverrideExpanded);
 
   const territoriesRef = useRef(territories);
   territoriesRef.current = territories;
@@ -382,7 +398,16 @@ export const AoH3Minimap: React.FC<AoH3MinimapProps> = ({
             onPointerDown={(e) => e.stopPropagation()}
             onClick={() => {
               sound.playClick();
-              setCollapsed((v) => !v);
+              if (isNarrowMobile && compactForMobileSelection) {
+                if (collapsed) {
+                  setUserCollapsed(false);
+                  setMobileOverrideExpanded(true);
+                } else {
+                  setMobileOverrideExpanded(false);
+                }
+              } else {
+                setUserCollapsed((v) => !v);
+              }
             }}
             title={collapsed ? 'Mini haritayı büyüt' : 'Mini haritayı küçült'}
             aria-label={collapsed ? 'Mini haritayı büyüt' : 'Mini haritayı küçült'}

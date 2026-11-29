@@ -563,11 +563,27 @@ export function renderOceanAndPolygons(params: {
         : '#38BDF8';
       ctx.stroke();
 
-      ctx.font = `700 ${(mapMode === 'ECONOMIC' ? 9.5 : 8.0) / transform.k}px "Plus Jakarta Sans", sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = playerControls ? '#FDE68A' : '#E0F2FE';
-      ctx.fillText('⚓', anchorPt[0], anchorPt[1]);
+      const s = (mapMode === 'ECONOMIC' ? 4.4 : 3.7) / transform.k;
+      const ax = anchorPt[0];
+      const ay = anchorPt[1];
+      ctx.strokeStyle = playerControls ? '#FDE68A' : '#E0F2FE';
+      ctx.lineWidth = Math.max(0.7, 1.15 / transform.k);
+      ctx.lineCap = 'round';
+      // Top ring
+      ctx.beginPath();
+      ctx.arc(ax, ay - s * 0.62, s * 0.24, 0, Math.PI * 2);
+      ctx.stroke();
+      // Vertical shank & crossbar
+      ctx.beginPath();
+      ctx.moveTo(ax, ay - s * 0.38);
+      ctx.lineTo(ax, ay + s * 0.68);
+      ctx.moveTo(ax - s * 0.42, ay - s * 0.14);
+      ctx.lineTo(ax + s * 0.42, ay - s * 0.14);
+      ctx.stroke();
+      // Curved bottom flukes
+      ctx.beginPath();
+      ctx.arc(ax, ay + s * 0.22, s * 0.56, 0.2 * Math.PI, 0.8 * Math.PI);
+      ctx.stroke();
       ctx.restore();
     });
   }
@@ -626,6 +642,8 @@ export function renderArmyMovementsLayer(params: {
   ctx.translate(transform.x, transform.y);
   ctx.scale(transform.k, transform.k);
 
+  const renderedPlates: Array<{ sx: number; sy: number; edgeKey: string }> = [];
+
   movements.forEach((mv) => {
     const fromT = territories[mv.fromTerritoryId];
     const toT = territories[mv.toTerritoryId];
@@ -672,6 +690,21 @@ export function renderArmyMovementsLayer(params: {
     const curY = p1[1] + (p2[1] - p1[1]) * (displayProgress / 100);
     const isPlayerArmy = mv.ownerId === playerNationId;
     const mvOwner = nations[mv.ownerId];
+
+    // Vertical stacking offset for multiple marching armies sharing an edge or < 24px screen distance
+    const screenX = curX * transform.k + transform.x;
+    const screenY = curY * transform.k + transform.y;
+    const edgeKey = `${mv.fromTerritoryId}->${mv.toTerritoryId}`;
+    let stackIndex = 0;
+    for (const prev of renderedPlates) {
+      const dx = screenX - prev.sx;
+      const dy = screenY - prev.sy;
+      if (prev.edgeKey === edgeKey || dx * dx + dy * dy < 24 * 24) {
+        stackIndex++;
+      }
+    }
+    renderedPlates.push({ sx: screenX, sy: screenY, edgeKey });
+    const stackedCurY = curY - (stackIndex * 20) / transform.k;
 
     // Draw remaining multi-hop A* routeQueue trajectory ahead of current leg!
     if (mv.routeQueue && mv.routeQueue.length > 0) {
@@ -733,9 +766,9 @@ export function renderArmyMovementsLayer(params: {
       : '#38BDF8';
     ctx.fill();
 
-    // Clean AoH3-Style Floating Marching Counter Plate at (curX, curY)
+    // Clean AoH3-Style Floating Marching Counter Plate at (curX, stackedCurY)
     ctx.save();
-    ctx.translate(curX, curY);
+    ctx.translate(curX, stackedCurY);
     ctx.scale(1 / transform.k, 1 / transform.k);
 
     const troopLabel = `${(mv.troops / 1000).toFixed(1)}B`;

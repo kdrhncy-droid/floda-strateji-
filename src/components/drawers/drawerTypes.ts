@@ -26,11 +26,17 @@ import {
 
 export type { DiplomaticActionType, PeaceDealType };
 
+export type ConstructionSelectionTarget =
+  | { kind: 'BUILDING'; building: BuildingType }
+  | { kind: 'SPECIALTY'; specialtyId: SpecialtyProductionId }
+  | null;
+
 export interface CommandDrawersProps {
   activeTab: BottomDrawerTab;
   onClose: () => void;
   playerNation: Nation;
   playerEconomy: NationEconomyBreakdown;
+  playerWorldRank?: number;
   selectedTerritory: Territory | null;
   territories: Record<string, Territory>;
   nations: Record<string, Nation>;
@@ -74,6 +80,8 @@ export interface CommandDrawersProps {
     territoryIds: string[],
     specialtyId: SpecialtyProductionId
   ) => void;
+  activeConstructionSelection?: ConstructionSelectionTarget;
+  onChangeConstructionSelection?: (selection: ConstructionSelectionTarget) => void;
   onAssimilateTerritory: (territoryId: string) => void;
   onBatchAssimilate?: () => void;
   onBatchStabilityFestival?: () => void;

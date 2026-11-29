@@ -10,9 +10,13 @@ import {
   isAtWar,
   resolveSeaRegionName,
 } from '../simulationEngine';
-import { classifyTerritoryTraversal } from '../pathfindingEngine';
+import {
+  classifyTerritoryTraversal,
+  sphericalDegDist,
+} from '../pathfindingEngine';
 import { checkStraitMilitaryBlockade } from '../straitsAndTradeEngine';
 import { scaleUnits } from '../core/unitHelpers';
+import { stationArmyInTerritory } from '../core/stationedArmyHelpers';
 import { getProvinceWeather } from '../seasonalWeatherEngine';
 import { computeUnitWeightedPower, TickContext } from './tickContext';
 
@@ -22,7 +26,7 @@ import { computeUnitWeightedPower, TickContext } from './tickContext';
  * station or clash naval fleets, handle strait blockades, and initiate or reinforce on-map battles & sieges.
  */
 export function runMovementTickPhase(ctx: TickContext): void {
-  const { input, isSubDayMode, hoursStep, nextTick, playerNationId, relations } = ctx;
+  const { input, isSubDayMode, hoursStep, nextTick, playerNationId } = ctx;
   if (input.movements.length === 0) return;
 
   const arrived: ArmyMovement[] = [];
@@ -62,7 +66,24 @@ export function runMovementTickPhase(ctx: TickContext): void {
         ? weather.movementSpeedMultiplier
         : 1.0) * roadAndTechSpeedMult;
 
-    const effectiveStep = Math.max(2, Math.round(baseProgressStep * speedMult));
+    const segStart = mv.fromCoords || originTerr?.centroid;
+    const segEnd = mv.toCoords || destTerr?.centroid;
+    const segDistDeg =
+      segStart && segEnd
+        ? Math.max(0.85, sphericalDegDist(segStart, segEnd))
+        : mv.isNaval
+        ? 5.0
+        : 3.6;
+    const referenceDistDeg = mv.isNaval ? 5.0 : 3.6;
+    const distanceScale = Math.max(
+      0.28,
+      Math.min(2.2, referenceDistDeg / segDistDeg)
+    );
+
+    const effectiveStep = Math.max(
+      2,
+      Math.min(50, Math.round(baseProgressStep * speedMult * distanceScale))
+    );
 
     // Exposed overland armies marching through severe winter, monsoon, or desert heatwave suffer transit attrition
     // scaled by the fraction of this step actually spent in transit before arriving at the destination.
@@ -260,7 +281,7 @@ export function runMovementTickPhase(ctx: TickContext): void {
           garrison: loserOriginTerr.garrison + loserRetreatSurvivors,
           units: {
             infantry:
-              (loserOriginTerr.units?.infantry || 0) + (retUnits.infantry || 0),
+              (loserOriginTerr.units?.infantry ?? loserOriginTerr.garrison) + (retUnits.infantry || 0),
             armor: (loserOriginTerr.units?.armor || 0) + (retUnits.armor || 0),
             airDrone:
               (loserOriginTerr.units?.airDrone || 0) + (retUnits.airDrone || 0),
@@ -552,7 +573,7 @@ export function runMovementTickPhase(ctx: TickContext): void {
           troops: existing.troops + mv.troops,
           units: {
             infantry:
-              (existing.units?.infantry || 0) + (mv.units?.infantry || mv.troops),
+              (existing.units?.infantry ?? existing.troops) + (mv.units?.infantry ?? mv.troops),
             armor: (existing.units?.armor || 0) + (mv.units?.armor || 0),
             airDrone: (existing.units?.airDrone || 0) + (mv.units?.airDrone || 0),
           },
@@ -742,7 +763,7 @@ export function runMovementTickPhase(ctx: TickContext): void {
       toId: mv.finalDestinationId || mv.toTerritoryId,
       moverNationId: mv.ownerId,
       nations: ctx.nextNations,
-      relations,
+      relations: ctx.nextRelations,
       wars: ctx.nextWars,
       allowTargetWarDeclaration: false,
     });
@@ -764,7 +785,7 @@ export function runMovementTickPhase(ctx: TickContext): void {
             ...target,
             garrison: target.garrison + mv.troops,
             units: {
-              infantry: (target.units?.infantry || 0) + (mv.units?.infantry || mv.troops),
+              infantry: (target.units?.infantry ?? target.garrison) + (mv.units?.infantry ?? mv.troops),
               armor: (target.units?.armor || 0) + (mv.units?.armor || 0),
               airDrone: (target.units?.airDrone || 0) + (mv.units?.airDrone || 0),
             },
@@ -795,7 +816,7 @@ export function runMovementTickPhase(ctx: TickContext): void {
           toId: mv.finalDestinationId || nextHopId,
           moverNationId: mv.ownerId,
           nations: ctx.nextNations,
-          relations,
+          relations: ctx.nextRelations,
           wars: ctx.nextWars,
           allowTargetWarDeclaration: false,
         });
@@ -805,7 +826,7 @@ export function runMovementTickPhase(ctx: TickContext): void {
               ...target,
               garrison: target.garrison + mv.troops,
               units: {
-                infantry: (target.units?.infantry || 0) + (mv.units?.infantry || mv.troops),
+                infantry: (target.units?.infantry ?? target.garrison) + (mv.units?.infantry ?? mv.troops),
                 armor: (target.units?.armor || 0) + (mv.units?.armor || 0),
                 airDrone: (target.units?.airDrone || 0) + (mv.units?.airDrone || 0),
               },
@@ -836,7 +857,7 @@ export function runMovementTickPhase(ctx: TickContext): void {
           fromTerritoryId: mv.toTerritoryId,
           toTerritoryId: nextHopId,
           routeQueue: restQueue,
-          progress: 12,
+          progress: 0,
           isAttack:
             nextHopTerr.ownerId !== mv.ownerId &&
             Boolean(isAtWar(ctx.nextWars, mv.ownerId, nextHopTerr.ownerId)),
@@ -919,7 +940,7 @@ export function runMovementTickPhase(ctx: TickContext): void {
       const nextGarrison = target.garrison + mv.troops;
       const nextDefUnits = {
         infantry:
-          (target.units?.infantry || 0) + (mv.units?.infantry || mv.troops),
+          (target.units?.infantry ?? target.garrison) + (mv.units?.infantry ?? mv.troops),
         armor: (target.units?.armor || 0) + (mv.units?.armor || 0),
         airDrone: (target.units?.airDrone || 0) + (mv.units?.airDrone || 0),
       };
@@ -938,8 +959,8 @@ export function runMovementTickPhase(ctx: TickContext): void {
             (btl.defenderInitialTroops || btl.defenderTroops) + mv.troops,
           defenderUnits: {
             infantry:
-              (btl.defenderUnits?.infantry || 0) +
-              (mv.units?.infantry || mv.troops),
+              (btl.defenderUnits?.infantry ?? btl.defenderTroops) +
+              (mv.units?.infantry ?? mv.troops),
             armor: (btl.defenderUnits?.armor || 0) + (mv.units?.armor || 0),
             airDrone:
               (btl.defenderUnits?.airDrone || 0) + (mv.units?.airDrone || 0),
@@ -968,18 +989,91 @@ export function runMovementTickPhase(ctx: TickContext): void {
       continue;
     }
 
-    // Arrived in allied / military-access territory at end of route -> NEVER delete troops; return intact to nearest owned garrison!
+    // Arrived in allied / military-access territory at end of route:
+    // 1) If allied city has an active battle/siege against our shared enemy, join the defense!
+    // 2) Otherwise station the army visibly inside `target.stationedArmies` (never teleport home or delete!).
     if (targetAccess === 'FRIENDLY_PASS') {
-      const retName = ctx.returnAttackerTroopsHome({
-        attackerId: mv.ownerId,
-        troops: mv.troops,
-        units: mv.units,
-        fromTerritoryId: mv.fromTerritoryId,
-        nearTerritoryId: target.id,
-      });
-      if (mv.ownerId === playerNationId && retName) {
+      const arrivalUnits = mv.units || {
+        infantry: mv.troops,
+        armor: 0,
+        airDrone: 0,
+      };
+      if (
+        existingBattleIdx !== -1 &&
+        isAtWar(ctx.nextWars, mv.ownerId, ctx.nextBattles[existingBattleIdx].attackerId)
+      ) {
+        const btl = ctx.nextBattles[existingBattleIdx];
+        const nextReliefOwnerId =
+          btl.defenderReliefOwnerId ?? (mv.ownerId !== target.ownerId ? mv.ownerId : undefined);
+        const nextReliefInitialTroops =
+          nextReliefOwnerId === mv.ownerId
+            ? (btl.defenderReliefInitialTroops || 0) + mv.troops
+            : btl.defenderReliefInitialTroops;
+        ctx.nextBattles[existingBattleIdx] = {
+          ...btl,
+          defenderTroops: btl.defenderTroops + mv.troops,
+          defenderInitialTroops:
+            (btl.defenderInitialTroops || btl.defenderTroops) + mv.troops,
+          defenderReliefOwnerId: nextReliefOwnerId,
+          defenderReliefInitialTroops: nextReliefInitialTroops,
+          defenderUnits: {
+            infantry: (btl.defenderUnits?.infantry ?? btl.defenderTroops) + arrivalUnits.infantry,
+            armor: (btl.defenderUnits?.armor || 0) + arrivalUnits.armor,
+            airDrone: (btl.defenderUnits?.airDrone || 0) + arrivalUnits.airDrone,
+          },
+        };
+        if (mv.ownerId === playerNationId || btl.defenderId === playerNationId) {
+          const moverName = ctx.nextNations[mv.ownerId]?.name || 'Müttefik';
+          ctx.toasts.push(
+            `${moverName} destek kuvveti (${(mv.troops / 1000).toFixed(1)}B) ${target.name} savunmasına katıldı!`
+          );
+        }
+        continue;
+      }
+
+      if (target.siege && isAtWar(ctx.nextWars, mv.ownerId, target.siege.attackerId)) {
+        const siege = target.siege;
+        ctx.nextBattles.push({
+          ...createOnMapBattle({
+            terr: target,
+            attackerId: siege.attackerId,
+            attackerTroops: siege.attackerTroops,
+            attackerUnits: siege.attackerUnits || {
+              infantry: siege.attackerTroops,
+              armor: 0,
+              airDrone: 0,
+            },
+            fromTerritoryId: siege.fromTerritoryId,
+            defenderId: mv.ownerId,
+            defenderTroops: mv.troops + target.garrison,
+            defenderUnits: {
+              infantry: arrivalUnits.infantry + (target.units?.infantry ?? target.garrison),
+              armor: arrivalUnits.armor + (target.units?.armor || 0),
+              airDrone: arrivalUnits.airDrone + (target.units?.airDrone || 0),
+            },
+          }),
+          defenderReliefOwnerId: mv.ownerId,
+          defenderReliefInitialTroops: mv.troops,
+        });
+        if (mv.ownerId === playerNationId || target.ownerId === playerNationId) {
+          const moverName = ctx.nextNations[mv.ownerId]?.name || 'Müttefik';
+          ctx.toasts.push(
+            `${moverName} ordusu ${target.name} kuşatmasını kırmak için düşmanla çarpışmaya girdi!`
+          );
+        }
+        continue;
+      }
+
+      const stationedTerr = stationArmyInTerritory(
+        target,
+        mv.ownerId,
+        mv.troops,
+        arrivalUnits
+      );
+      ctx.writeTerritory(target.id, stationedTerr);
+      if (mv.ownerId === playerNationId) {
         ctx.toasts.push(
-          `${target.name} müttefik/geçiş kontrolünde; ordunuz (${(mv.troops / 1000).toFixed(1)}B) ${retName} garnizonuna döndü.`
+          `Ordunuz (${(mv.troops / 1000).toFixed(1)}B) ${target.name} müttefik şehrinde konuşlandı.`
         );
       }
       continue;
@@ -1147,7 +1241,7 @@ export function runMovementTickPhase(ctx: TickContext): void {
           });
           if (mv.ownerId === playerNationId) {
             ctx.toasts.push(
-              `♜ ${target.name} kuşatmasına +${(mv.troops / 1000).toFixed(1)}B takviye katıldı!`
+              `${target.name} kuşatmasına +${(mv.troops / 1000).toFixed(1)}B takviye katıldı!`
             );
             ctx.sounds.push('MARCH');
           }
@@ -1225,7 +1319,7 @@ export function runMovementTickPhase(ctx: TickContext): void {
           });
           if (mv.ownerId === playerNationId && retName) {
             ctx.toasts.push(
-              `♜ ${target.name} zaten başka bir devlet tarafından kuşatılıyor; ordunuz ${retName} garnizonuna döndü.`
+              `${target.name} zaten başka bir devlet tarafından kuşatılıyor; ordunuz ${retName} garnizonuna döndü.`
             );
           }
         }
@@ -1268,7 +1362,7 @@ export function runMovementTickPhase(ctx: TickContext): void {
         },
       });
       if (mv.ownerId === playerNationId) {
-        ctx.toasts.push(`♜ ${target.name} kuşatması başladı! (0/100)`);
+        ctx.toasts.push(`${target.name} kuşatması başladı! (0/100)`);
         ctx.sounds.push('MARCH');
       } else if (target.ownerId === playerNationId) {
         ctx.toasts.push(`${target.name} şehri kuşatma altına alındı!`);

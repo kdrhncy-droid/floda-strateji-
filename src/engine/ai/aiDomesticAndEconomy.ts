@@ -564,7 +564,7 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
           garrison: targetProv.garrison + addTroops,
           units: {
             infantry:
-              (targetProv.units?.infantry || targetProv.garrison) +
+              (targetProv.units?.infantry ?? targetProv.garrison) +
               Math.round(addTroops * 0.66),
             armor:
               (targetProv.units?.armor || 0) + Math.round(addTroops * 0.23),
@@ -670,7 +670,7 @@ export function evaluateAiBorderOffensiveOrBuildup(params: {
           toTerritoryId: viableTarget.id,
           troops: sendTroops,
           units: sendUnits,
-          progress: 12,
+          progress: 0,
           isAttack: true,
         },
       };
@@ -764,7 +764,7 @@ export function evaluateAiBorderOffensiveOrBuildup(params: {
             [srcCurr.id]: {
               ...srcCurr,
               garrison: srcCurr.garrison - moveTroops,
-              units: scaleUnitComp(srcCurr.units, 0.52),
+              units: scaleUnitComp(srcCurr.units, 0.58),
             },
           },
           newMovement: {
@@ -775,8 +775,8 @@ export function evaluateAiBorderOffensiveOrBuildup(params: {
             finalDestinationId: destFront.id,
             routeQueue: route.hops.slice(1),
             troops: moveTroops,
-            units: scaleUnitComp(srcCurr.units, 0.48),
-            progress: 20,
+            units: scaleUnitComp(srcCurr.units, 0.42),
+            progress: 0,
             isAttack: false,
           },
           ...(bordersPlayerHostilely

@@ -11,13 +11,17 @@ import {
   WorldNewsEvent,
 } from '../../types/game';
 import {
+  adjustAggressiveExpansionGain,
   formatGameDate,
   resolveSeaRegionName,
   resolveWarParticipants,
 } from '../simulationEngine';
 import {
+  evaluateWorldCoalitionAt100AE,
   getOrCreateRelation,
   isAtWar,
+  relationKey,
+  WAR_DECLARATION_BASE_AE,
 } from '../core/diplomacyHelpers';
 import { isTerritoryCoastal } from '../worldBuilder';
 import { scaleUnits } from '../core/unitHelpers';
@@ -125,7 +129,7 @@ export function executeEmbarkToSeaDomain(params: {
           isNaval: true,
           troops: remainingTroops < 300 ? fleet.troops : sendTroops,
           units: remainingTroops < 300 ? fleet.units : sentUnits,
-          progress: 12,
+          progress: 0,
           isAttack: false,
         },
       ],
@@ -202,7 +206,7 @@ export function executeEmbarkToSeaDomain(params: {
         isNaval: true,
         troops: sendTroops,
         units: sentUnits,
-        progress: 12,
+        progress: 0,
         isAttack: false,
       },
     ],
@@ -282,6 +286,20 @@ export function executeDisembarkFromSeaDomain(params: {
     isForeign &&
     !isAlliedOrVassalDest &&
     !alreadyAtWarWithTarget &&
+    relWithTarget &&
+    relWithTarget.truceUntilTick > tick
+  ) {
+    const rem = Math.max(1, relWithTarget.truceUntilTick - tick);
+    return {
+      seaArmyOrderSourceId: null,
+      toastMessage: `${targetRelOwner?.name || 'Bu devlet'} ile ateşkes sürüyor (${rem} gün kaldı); amfibi çıkarma ile savaş açılamaz!`,
+    };
+  }
+
+  if (
+    isForeign &&
+    !isAlliedOrVassalDest &&
+    !alreadyAtWarWithTarget &&
     !forceDeclareWar
   ) {
     const anchorId =
@@ -331,6 +349,8 @@ export function executeDisembarkFromSeaDomain(params: {
         );
 
   let nextWars = wars;
+  let nextNations = nations;
+  let nextRelations = relations;
   let nextNews = newsEvents;
   let toast = `${fleet.name}, ${toT.name} kıyısına çıkarma harekatı başlattı.`;
   let warAnnouncement: WarAnnouncement | undefined;
@@ -361,6 +381,32 @@ export function executeDisembarkFromSeaDomain(params: {
       casualtiesDefender: 0,
     };
     nextWars = [...wars, newWar];
+    const relKey = relationKey(playerNationId, toT.ownerId);
+    const prevRel = getOrCreateRelation(relations, playerNationId, toT.ownerId);
+    nextRelations = {
+      ...relations,
+      [relKey]: {
+        ...prevRel,
+        score: Math.min(prevRel.score, -85),
+        isAllied: false,
+        allianceType: null,
+        hasTradeAgreement: false,
+        hasNonAggression: false,
+        hasMilitaryAccess: false,
+      },
+    };
+    const nextAe = Math.min(
+      100,
+      (playerNation.aggressiveExpansion || 0) +
+        adjustAggressiveExpansionGain(playerNation, WAR_DECLARATION_BASE_AE)
+    );
+    nextNations = {
+      ...nations,
+      [playerNationId]: {
+        ...playerNation,
+        aggressiveExpansion: nextAe,
+      },
+    };
     if (targetNation) {
       warAnnouncement = {
         id: newWar.id,
@@ -388,8 +434,32 @@ export function executeDisembarkFromSeaDomain(params: {
       },
       ...newsEvents.slice(0, 39),
     ];
+
+    const coalitionRes = evaluateWorldCoalitionAt100AE({
+      targetNationId: playerNationId,
+      playerNationId,
+      tick,
+      gameMode,
+      nations: nextNations,
+      territories,
+      relations: nextRelations,
+      wars: nextWars,
+      newsEvents: nextNews,
+    });
+    if (coalitionRes.triggered) {
+      nextWars = coalitionRes.wars;
+      nextRelations = coalitionRes.relations;
+      nextNews = coalitionRes.newsEvents;
+      if (coalitionRes.warAnnouncement) {
+        warAnnouncement = coalitionRes.warAnnouncement;
+      }
+      if (coalitionRes.toast) {
+        toast = coalitionRes.toast;
+      }
+    } else {
+      toast = `${targetNation?.name} devletine savaş ilan edildi ve ${toT.name} kıyısına çıkarma başlatıldı!`;
+    }
     sound.playWarHorn();
-    toast = `${targetNation?.name} devletine savaş ilan edildi ve ${toT.name} kıyısına çıkarma başlatıldı!`;
   } else {
     sound.playMarch();
   }
@@ -400,6 +470,8 @@ export function executeDisembarkFromSeaDomain(params: {
       : playerNation.capitalTerritoryId;
 
   return {
+    nations: nextNations,
+    relations: nextRelations,
     wars: nextWars,
     newsEvents: nextNews,
     seaArmies: nextSeaArmies,
@@ -415,7 +487,7 @@ export function executeDisembarkFromSeaDomain(params: {
         isNaval: true,
         troops: remainingTroops < 300 ? fleet.troops : sendTroops,
         units: remainingTroops < 300 ? fleet.units : sentUnits,
-        progress: 14,
+        progress: 0,
         isAttack: Boolean(
           isForeign && isAtWar(nextWars, playerNationId, toT.ownerId)
         ),

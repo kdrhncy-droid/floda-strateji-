@@ -23,6 +23,8 @@ import {
   evaluateMultiProvinceAiTurn,
   evaluateWeeklyUnrestAndRebellions,
 } from '../aiAndRebellionEngine';
+import { buildEnemyPeaceDictateOffer } from '../ai/aiPeaceSettlements';
+import { evacuateInvalidStationedArmies } from '../core/stationedArmyHelpers';
 import {
   evaluateAntiHegemonCoalitions,
   evaluateWeeklySupplyAndSeasonAttrition,
@@ -60,7 +62,7 @@ import { pickEligibleCrisisEvent, TickContext } from './tickContext';
 export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
   if (!ctx.dayWrapped) return;
 
-  const { input, nextTick, gameMode, playerNationId, relations, settings } = ctx;
+  const { input, nextTick, gameMode, playerNationId, settings } = ctx;
 
   // Apply daily naval blockade unrest pressure on hostile coastal provinces blockaded by an anchored SeaArmy
   if (ctx.nextSeaArmies.length > 0 && ctx.nextWars.length > 0) {
@@ -85,7 +87,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
       pNation,
       ctx.nextTerritories,
       ctx.nextNations,
-      relations,
+      ctx.nextRelations,
       ctx.nextMovements,
       ctx.nextWars,
       gameMode,
@@ -1251,6 +1253,56 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         );
       }
     }
+
+    // 3B-2. Check for 100/100 Enemy Victory against the Player -> Trigger AoH3 Enemy Peace Dictate Modal!
+    if (!input.activeEnemyPeaceDictate && !ctx.triggeredEnemyPeaceDictate) {
+      const playerTotalDefeatWar = ctx.nextWars.find((w) => {
+        const playerIsPrimaryAttacker = w.attackerId === playerNationId;
+        const playerIsPrimaryDefender = w.defenderId === playerNationId;
+        if (!playerIsPrimaryAttacker && !playerIsPrimaryDefender) return false;
+        const playerBalance = playerIsPrimaryAttacker
+          ? w.attackerWarScore
+          : -w.attackerWarScore;
+        const playerOwnsAny = livingOwners.has(playerNationId);
+        return playerBalance <= -100 || !playerOwnsAny;
+      });
+      if (playerTotalDefeatWar) {
+        const winnerNationId =
+          playerTotalDefeatWar.attackerId === playerNationId
+            ? playerTotalDefeatWar.defenderId
+            : playerTotalDefeatWar.attackerId;
+        const dictateOffer = buildEnemyPeaceDictateOffer({
+          war: playerTotalDefeatWar,
+          winnerNationId,
+          playerNationId,
+          nextTick,
+          nations: ctx.nextNations,
+          territories: ctx.nextTerritories,
+        });
+        if (dictateOffer) {
+          ctx.triggeredEnemyPeaceDictate = dictateOffer;
+          ctx.shouldPause = true;
+          ctx.sounds.push('DEFEAT');
+        }
+      }
+    }
+  }
+
+  // 3B-3. Safely evacuate any stranded stationed armies whose host province no longer grants access
+  const hasAnyStationed = Object.values(ctx.nextTerritories).some(
+    (t) => Boolean(t?.stationedArmies && t.stationedArmies.length > 0)
+  );
+  if (hasAnyStationed) {
+    if (!ctx.territoriesCloned) {
+      ctx.nextTerritories = { ...ctx.nextTerritories };
+      ctx.territoriesCloned = true;
+    }
+    evacuateInvalidStationedArmies({
+      territories: ctx.nextTerritories,
+      nations: ctx.nextNations,
+      relations: ctx.nextRelations,
+      wars: ctx.nextWars,
+    });
   }
 
   // 3C. Monthly Dynamic Ruler Mortality & Election Succession Check (Every 30 days — zero FPS overhead)

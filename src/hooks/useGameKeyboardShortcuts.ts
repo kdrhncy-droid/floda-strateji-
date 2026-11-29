@@ -2,7 +2,9 @@ import { MutableRefObject, useEffect, useRef } from 'react';
 import {
   BottomDrawerTab,
   CrisisEventDefinition,
+  EnemyPeaceDictateOffer,
   GameScreenState,
+  IncomingDiplomaticOffer,
   MapMode,
   PendingWarMoveRequest,
   SpeedLevel,
@@ -19,6 +21,10 @@ interface UseGameKeyboardShortcutsParams {
   activeSuccession: SuccessionEvent | null;
   pendingWarMove: PendingWarMoveRequest | null;
   pendingWarDeclarationTargetId: string | null;
+  pendingEnemyPeaceDictate: EnemyPeaceDictateOffer | null;
+  incomingDiplomaticOffer: IncomingDiplomaticOffer | null;
+  showAssimilationModal: boolean;
+  campaignOutcome: 'VICTORY' | 'DEFEAT' | null;
   activeWarModalId: string | null;
   inspectedNationId: string | null;
   inspectedNationIdRef: MutableRefObject<string | null>;
@@ -51,6 +57,10 @@ export function useGameKeyboardShortcuts({
   activeSuccession,
   pendingWarMove,
   pendingWarDeclarationTargetId,
+  pendingEnemyPeaceDictate,
+  incomingDiplomaticOffer,
+  showAssimilationModal,
+  campaignOutcome,
   activeWarModalId,
   inspectedNationId,
   inspectedNationIdRef,
@@ -97,6 +107,10 @@ export function useGameKeyboardShortcuts({
           activeSuccession ||
           pendingWarMove ||
           pendingWarDeclarationTargetId ||
+          pendingEnemyPeaceDictate ||
+          incomingDiplomaticOffer ||
+          showAssimilationModal ||
+          campaignOutcome ||
           activeWarModalId ||
           inspectedNationId ||
           showNewsDrawer ||
@@ -241,6 +255,10 @@ export function useGameKeyboardShortcuts({
     activeSuccession,
     pendingWarMove,
     pendingWarDeclarationTargetId,
+    pendingEnemyPeaceDictate,
+    incomingDiplomaticOffer,
+    showAssimilationModal,
+    campaignOutcome,
     activeWarModalId,
     inspectedNationId,
     showNewsDrawer,
@@ -298,6 +316,9 @@ export function useGameKeyboardShortcuts({
       let closedSomething = false;
       if (st.pendingWarMove) {
         st.setPendingWarMove(null);
+        closedSomething = true;
+      } else if (st.pendingWarDeclarationTargetId) {
+        st.openWarDeclarationModal(null);
         closedSomething = true;
       } else if (st.activeWarModalId) {
         st.setActiveWarModalId(null);

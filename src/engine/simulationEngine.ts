@@ -445,8 +445,23 @@ export function calculateNationEconomy(
     }
   }
 
-  const totalTroops = totalGarrison + movingTroops + seaTroops;
-  const effectiveUpkeepTroops = effectiveUpkeepGarrison + movingTroops + seaTroops;
+  let stationedTroops = 0;
+  for (const terr of Object.values(territories)) {
+    if (!terr?.stationedArmies || terr.stationedArmies.length === 0) continue;
+    for (const st of terr.stationedArmies) {
+      if (!st || st.ownerId !== nation.id || st.troops <= 0) continue;
+      stationedTroops += st.troops;
+      if (st.units) {
+        totalUnits.infantry += st.units.infantry || 0;
+        totalUnits.armor += st.units.armor || 0;
+        totalUnits.airDrone += st.units.airDrone || 0;
+      }
+    }
+  }
+
+  const totalTroops = totalGarrison + movingTroops + seaTroops + stationedTroops;
+  const effectiveUpkeepTroops =
+    effectiveUpkeepGarrison + movingTroops + seaTroops + stationedTroops;
 
   const unlockedTechs = nation.unlockedTechs || [];
   const enactedReforms = nation.enactedReforms || [];

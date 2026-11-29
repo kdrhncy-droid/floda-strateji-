@@ -25,6 +25,20 @@ import { computeTechAdvantageModifiers } from '../researchAndAdvantagesEngine';
 import { sound } from '../../utils/soundEngine';
 import { EmpireActionPatch } from './empireActionTypes';
 
+export function computeBuildingUpgradeCost(
+  baseCost: number,
+  currentLvl: number,
+  nation?: Nation | null
+): number {
+  let buildCostMult = nation ? computeTechAdvantageModifiers(nation).buildCostMult : 1;
+  if (nation?.unlockedTechs?.includes('eco_2b')) buildCostMult *= 0.88;
+  if (nation?.unlockedTechs?.includes('adm_1b')) buildCostMult *= 0.9;
+  if (nation?.unlockedTechs?.includes('sci_4b')) buildCostMult *= 0.85;
+  if (nation?.unlockedTechs?.includes('sci_6b')) buildCostMult *= 0.9;
+  if (nation?.unlockedTechs?.includes('sci_11b')) buildCostMult *= 0.88;
+  return Math.max(80, Math.round(baseCost * Math.pow(1.35, currentLvl) * buildCostMult));
+}
+
 export function resolveCrisisDomain(params: {
   option: CrisisEventOption;
   nations: Record<string, Nation>;
@@ -174,16 +188,7 @@ export function upgradeBuildingDomain(params: {
   }
 
   const advMods = computeTechAdvantageModifiers(p);
-  let buildCostMult = advMods.buildCostMult;
-  if (p.unlockedTechs?.includes('eco_2b')) buildCostMult *= 0.88;
-  if (p.unlockedTechs?.includes('adm_1b')) buildCostMult *= 0.9;
-  if (p.unlockedTechs?.includes('sci_4b')) buildCostMult *= 0.85;
-  if (p.unlockedTechs?.includes('sci_6b')) buildCostMult *= 0.9;
-  if (p.unlockedTechs?.includes('sci_11b')) buildCostMult *= 0.88;
-  const cost = Math.max(
-    80,
-    Math.round(def.baseCost * Math.pow(1.35, currentLvl) * buildCostMult)
-  );
+  const cost = computeBuildingUpgradeCost(def.baseCost, currentLvl, p);
   if (p.treasury < cost) {
     return { toastMessage: `Yetersiz hazine! (${cost} Altın gerekli)` };
   }
@@ -639,6 +644,11 @@ export function startMissionaryDomain(params: {
   const t = territories[territoryId];
   const p = nations[playerNationId];
   if (!t || !p || t.ownerId !== playerNationId) return {};
+  if (t.isOccupied) {
+    return {
+      toastMessage: `${t.name} geçici savaş işgalinde! Barış antlaşmasıyla kalıcı alınmadan dini tebliğ başlatılamaz.`,
+    };
+  }
 
   const stateRel = params.targetReligion || p.stateReligion || 'ISLAM_SUNNI';
   const currentRel = t.religion || resolveTerritoryReligion(t, p);
@@ -835,6 +845,15 @@ export function batchUpgradeBuildingDomain(params: {
   const def = BUILDINGS.find((b) => b.id === building);
   if (!p || !def) return {};
 
+  if (def.requiredTechId && !(p.unlockedTechs || []).includes(def.requiredTechId)) {
+    const reqTech =
+      getTechTreeForMode('EMPIRES_1440').find((tc) => tc.id === def.requiredTechId) ||
+      getTechTreeForMode('STANDARD_2026').find((tc) => tc.id === def.requiredTechId);
+    return {
+      toastMessage: `${def.name} inşası için önce "${reqTech?.shortTitle || reqTech?.name || def.requiredTechId}" teknolojisini araştırmalısınız!`,
+    };
+  }
+
   const filterSet = territoryIds ? new Set(territoryIds) : null;
   let blockedByCoastCount = 0;
   const eligible = Object.values(territories)
@@ -872,12 +891,6 @@ export function batchUpgradeBuildingDomain(params: {
   const nextTerritories = { ...territories };
   const ts = Date.now();
   const advMods = computeTechAdvantageModifiers(p);
-  let buildCostMult = advMods.buildCostMult;
-  if (p.unlockedTechs?.includes('eco_2b')) buildCostMult *= 0.88;
-  if (p.unlockedTechs?.includes('adm_1b')) buildCostMult *= 0.9;
-  if (p.unlockedTechs?.includes('sci_4b')) buildCostMult *= 0.85;
-  if (p.unlockedTechs?.includes('sci_6b')) buildCostMult *= 0.9;
-  if (p.unlockedTechs?.includes('sci_11b')) buildCostMult *= 0.88;
   let durationMult = advMods.buildDurationMult;
   if (p.unlockedTechs?.includes('adm_3b')) durationMult *= 0.82;
   if (p.unlockedTechs?.includes('eco_11b')) durationMult *= 0.9;
@@ -885,10 +898,7 @@ export function batchUpgradeBuildingDomain(params: {
   for (let idx = 0; idx < eligible.length; idx++) {
     const t = eligible[idx];
     const currentLvl = t.buildings?.[building] || 0;
-    const cost = Math.max(
-      80,
-      Math.round(def.baseCost * Math.pow(1.35, currentLvl) * buildCostMult)
-    );
+    const cost = computeBuildingUpgradeCost(def.baseCost, currentLvl, p);
     if (remainingGold < cost) continue;
     remainingGold -= cost;
     totalSpent += cost;
@@ -914,7 +924,7 @@ export function batchUpgradeBuildingDomain(params: {
   if (startedCount === 0) {
     const cheapestCost = Math.min(
       ...eligible.map((t) =>
-        Math.round(def.baseCost * Math.pow(1.35, t.buildings?.[building] || 0))
+        computeBuildingUpgradeCost(def.baseCost, t.buildings?.[building] || 0, p)
       )
     );
     return {

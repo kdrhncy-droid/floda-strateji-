@@ -20,7 +20,6 @@ import { sound } from './utils/soundEngine';
 import { TopHudBar } from './components/hud/TopHudBar';
 import { computeWorldPowerRankings } from './engine/worldRankings';
 import { countUnreadNewsEvents } from './engine/newsNotifications';
-import { AoH3ChronicleLog } from './components/hud/AoH3ChronicleLog';
 import { AoH3SelectionChips } from './components/hud/AoH3SelectionChips';
 import { DiplomaticOfferBanner } from './components/hud/DiplomaticOfferBanner';
 import { MapMacroMode, MapModePillBar } from './components/hud/MapModePillBar';
@@ -38,6 +37,8 @@ import { WorldMapCanvas } from './components/WorldMapCanvas';
 import { TimelapsePlayerOverlay } from './components/hud/TimelapsePlayerOverlay';
 import { GameErrorBoundary } from './components/GameErrorBoundary';
 import { WarMoveConfirmationModal } from './components/modals/WarMoveConfirmationModal';
+import { EnemyPeaceDictateModal } from './components/modals/EnemyPeaceDictateModal';
+import { ConstructionSelectionTarget } from './components/drawers/drawerTypes';
 import {
   AssimilationManagementModal,
   PostPeaceAssimilationBanner,
@@ -140,6 +141,7 @@ function GameAppInner() {
     showNewsDrawer,
     showSystemModal,
     campaignOutcome,
+    pendingEnemyPeaceDictate,
   } = store;
 
   const [isMusicPlaying, setIsMusicPlaying] = useState<boolean>(
@@ -147,6 +149,14 @@ function GameAppInner() {
   );
   const [idbReadyVersion, setIdbReadyVersion] = useState<number>(0);
   const [openRankingsSignal, setOpenRankingsSignal] = useState<number>(0);
+  const [activeConstructionSelection, setActiveConstructionSelection] =
+    useState<ConstructionSelectionTarget>(null);
+  const [acknowledgedPlayerWarIds, setAcknowledgedPlayerWarIds] = useState<
+    string[]
+  >([]);
+  const [acknowledgedOfferId, setAcknowledgedOfferId] = useState<string | null>(
+    null
+  );
   const [showBootSplash, setShowBootSplash] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     const params = new URLSearchParams(window.location.search);
@@ -175,6 +185,71 @@ function GameAppInner() {
   );
   const inspectedNationIdRef = useRef<string | null>(null);
   inspectedNationIdRef.current = inspectedNationId;
+
+  const playerWars = useMemo(
+    () =>
+      wars.filter(
+        (w) =>
+          w.attackerId === playerNationId ||
+          w.defenderId === playerNationId ||
+          w.attackers.includes(playerNationId) ||
+          w.defenders.includes(playerNationId)
+      ),
+    [wars, playerNationId]
+  );
+
+  // Reset diplomacy unread acknowledgment when switching campaigns or returning to title menu
+  useEffect(() => {
+    if (screenState === 'TITLE_MENU' || tick === 0) {
+      setAcknowledgedPlayerWarIds([]);
+      setAcknowledgedOfferId(null);
+    }
+  }, [screenState, playerNationId, gameMode, tick]);
+
+  // Clear unread Diplomacy badge when player opens the Diplomacy drawer
+  useEffect(() => {
+    if (activeTab === 'DIPLOMACY') {
+      if (playerWars.length > 0) {
+        setAcknowledgedPlayerWarIds((prev) => {
+          const merged = new Set(prev);
+          let changed = false;
+          for (const w of playerWars) {
+            if (!merged.has(w.id)) {
+              merged.add(w.id);
+              changed = true;
+            }
+          }
+          return changed ? Array.from(merged) : prev;
+        });
+      }
+      if (incomingDiplomaticOffer?.id) {
+        setAcknowledgedOfferId(incomingDiplomaticOffer.id);
+      }
+    }
+  }, [activeTab, playerWars, incomingDiplomaticOffer]);
+
+  // Clear open-map construction cursor when leaving Construction drawer
+  useEffect(() => {
+    if (activeTab !== 'CONSTRUCTION') {
+      setActiveConstructionSelection(null);
+    }
+  }, [activeTab]);
+
+  const diplomacyUnreadCount = useMemo(() => {
+    const ackSet = new Set(acknowledgedPlayerWarIds);
+    const unseenWars = playerWars.filter((w) => !ackSet.has(w.id)).length;
+    const unseenOffer =
+      incomingDiplomaticOffer &&
+      incomingDiplomaticOffer.id !== acknowledgedOfferId
+        ? 1
+        : 0;
+    return unseenWars + unseenOffer;
+  }, [
+    playerWars,
+    acknowledgedPlayerWarIds,
+    incomingDiplomaticOffer,
+    acknowledgedOfferId,
+  ]);
 
   const {
     activeTimelapsePlayback,
@@ -323,6 +398,10 @@ function GameAppInner() {
     activeSuccession,
     pendingWarMove,
     pendingWarDeclarationTargetId,
+    pendingEnemyPeaceDictate,
+    incomingDiplomaticOffer,
+    showAssimilationModal,
+    campaignOutcome,
     activeWarModalId,
     inspectedNationId,
     inspectedNationIdRef,
@@ -355,7 +434,8 @@ function GameAppInner() {
       speed === 0 ||
       activeCrisis ||
       activeSuccession ||
-      pendingWarMove
+      pendingWarMove ||
+      pendingEnemyPeaceDictate
     ) {
       return;
     }
@@ -385,7 +465,14 @@ function GameAppInner() {
       cancelled = true;
       if (timerId !== null) clearTimeout(timerId);
     };
-  }, [screenState, speed, activeCrisis, activeSuccession, pendingWarMove]);
+  }, [
+    screenState,
+    speed,
+    activeCrisis,
+    activeSuccession,
+    pendingWarMove,
+    pendingEnemyPeaceDictate,
+  ]);
 
 
 
@@ -741,6 +828,20 @@ function GameAppInner() {
         />
       )}
 
+      {!showBootSplash &&
+        !isTimelapseActive &&
+        screenState !== 'TITLE_MENU' &&
+        pendingEnemyPeaceDictate && (
+          <EnemyPeaceDictateModal
+            offer={pendingEnemyPeaceDictate}
+            nations={nations}
+            territories={territories}
+            gameMode={gameMode}
+            tick={tick}
+            onAccept={store.acceptEnemyPeaceDictate}
+          />
+        )}
+
       {!showBootSplash && !isTimelapseActive && screenState !== 'TITLE_MENU' && (
         <TopHudBar
           playerNation={playerNation}
@@ -839,24 +940,49 @@ function GameAppInner() {
               focusCoordsSignal={focusCoordsSignal}
               onSetMapMode={store.setMapMode}
               showMinimap={screenState !== 'TITLE_MENU'}
+              hasBottomSelection={Boolean(
+                (selectedTerritory || selectedSeaArmy) &&
+                  activeTab === 'NONE' &&
+                  macroMode === 'NONE'
+              )}
               minimapTopSlot={
                 screenState !== 'TITLE_MENU' ? (
-                  <>
-                    <AoH3ChronicleLog
-                      newsEvents={newsEvents}
-                      unreadCount={unreadNewsCount}
-                      onOpenNewsFeed={() => store.setShowNewsDrawer(true)}
-                      hidden={activeTab !== 'NONE'}
-                    />
-                    <WorldEventToastStack
-                      newsEvents={newsEvents}
-                      toastMessage={toastMessage}
-                      isDrawerOpen={activeTab !== 'NONE'}
-                      onDismissToast={() => store.showToast(null)}
-                      onOpenNewsFeed={() => store.setShowNewsDrawer(true)}
-                    />
-                  </>
+                  <WorldEventToastStack
+                    newsEvents={newsEvents}
+                    toastMessage={toastMessage}
+                    isDrawerOpen={activeTab !== 'NONE'}
+                    onDismissToast={() => store.showToast(null)}
+                    onOpenNewsFeed={() => store.setShowNewsDrawer(true)}
+                  />
                 ) : null
+              }
+              onQuickBuildTerritory={
+                activeTab === 'CONSTRUCTION' && activeConstructionSelection
+                  ? (terrId: string) => {
+                      const terr = territories[terrId];
+                      if (!terr || terr.ownerId !== playerNationId) {
+                        store.showToast(
+                          'İnşaat yalnızca kendi kontrolünüzdeki eyaletlerde yapılabilir.'
+                        );
+                        return true;
+                      }
+                      if (activeConstructionSelection.kind === 'BUILDING') {
+                        store.upgradeBuilding(
+                          terrId,
+                          activeConstructionSelection.building
+                        );
+                        return true;
+                      }
+                      if (activeConstructionSelection.kind === 'SPECIALTY') {
+                        store.investSpecialtyProduction(
+                          [terrId],
+                          activeConstructionSelection.specialtyId
+                        );
+                        return true;
+                      }
+                      return false;
+                    }
+                  : null
               }
               onSelectTerritory={handleMapSelectTerritory}
               onSelectSeaArmy={(id) => store.setSelectedSeaArmyId(id)}
@@ -1005,15 +1131,6 @@ function GameAppInner() {
                   onSetActiveTab={store.setActiveTab}
                   onOpenWarModal={(warId) => store.setActiveWarModalId(warId)}
                 />
-                <ProductionQueueHudWidget
-                  playerNationId={playerNationId}
-                  territories={territories}
-                  gameMode={gameMode}
-                  modernizedTier={playerNation?.modernizedArmyTier ?? 0}
-                  onSelectTerritory={(id) => {
-                    store.selectTerritoryOnMap(id);
-                  }}
-                />
               </div>
             ) : null
           }
@@ -1048,6 +1165,21 @@ function GameAppInner() {
           onSetBatchMarchRatio={setBatchMarchRatio}
           onDismissToast={() => store.showToast(null)}
         />
+
+        {screenState === 'PLAYING' &&
+          (activeTab === 'CONSTRUCTION' || activeTab === 'MILITARY') && (
+            <div className="fixed top-[92px] right-2 sm:top-[62px] lg:left-[calc(84px+min(396px,42vw)+12px)] lg:right-auto z-[19] pointer-events-none">
+              <ProductionQueueHudWidget
+                playerNationId={playerNationId}
+                territories={territories}
+                gameMode={gameMode}
+                modernizedTier={playerNation?.modernizedArmyTier ?? 0}
+                onSelectTerritory={(id) => {
+                  store.selectTerritoryOnMap(id);
+                }}
+              />
+            </div>
+          )}
 
         {selectedTerritory && activeTab === 'NONE' && macroMode === 'NONE' && (
           <SelectedProvinceBar
@@ -1129,6 +1261,7 @@ function GameAppInner() {
               openRankingsSignal={openRankingsSignal}
               playerNation={playerNation}
               playerEconomy={playerEconomy}
+              playerWorldRank={playerWorldRank}
               selectedTerritory={selectedTerritory}
               territories={territories}
               nations={nations}
@@ -1185,6 +1318,8 @@ function GameAppInner() {
               onRecruitOrAssignGeneral={store.recruitOrAssignGeneral}
               onUpgradeBuilding={store.upgradeBuilding}
               onInvestSpecialtyProduction={store.investSpecialtyProduction}
+              activeConstructionSelection={activeConstructionSelection}
+              onChangeConstructionSelection={setActiveConstructionSelection}
               onAssimilateTerritory={store.assimilateTerritory}
               onBatchAssimilate={store.batchAssimilate}
               onBatchStabilityFestival={store.batchStabilityFestival}
@@ -1266,7 +1401,7 @@ function GameAppInner() {
 
           <BottomNavBar
             activeTab={activeTab}
-            activeWarCount={wars.length}
+            activeWarCount={diplomacyUnreadCount}
             techAdvantagePoints={playerNation?.techAdvantagePoints ?? 0}
             onSetActiveTab={store.setActiveTab}
           />

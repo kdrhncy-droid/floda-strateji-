@@ -66,6 +66,13 @@ export function evaluateWeeklyUnrestAndRebellions(
         nextTerrs[t.id] = {
           ...t,
           ownerId: restoredId,
+          isCapital: false,
+          fiefLordId: undefined,
+          constructionQueue: [],
+          recruitmentQueue: [],
+          missionary: null,
+          isAssimilating: false,
+          stationedArmies: undefined,
           isOccupied: false,
           occupiedById: undefined,
           occupiedFromId: undefined,

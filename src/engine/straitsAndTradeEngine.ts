@@ -645,7 +645,7 @@ export function executeWartimeTradeRaidDomain(params: {
       nations,
       territories,
       plunderedGold: 0,
-      toastMessage: `Kervan akını için en az ${TRADE_RAID_INFLUENCE_COST} ⚜ Nüfuz gerekiyor.`,
+      toastMessage: `Kervan akını için en az ${TRADE_RAID_INFLUENCE_COST} Nüfuz gerekiyor.`,
     };
   }
   if (player.manpower < TRADE_RAID_MANPOWER_COST) {
@@ -758,6 +758,6 @@ export function executeWartimeTradeRaidDomain(params: {
     plunderedGold,
     targetNationName: enemyNation.name,
     corridorName: matchedCorridorName,
-    toastMessage: `🏴‍☠️ Ticaret Akını Başarılı! ${enemyNation.name} hattından +${plunderedGold} Altın ganimet ele geçirildi!`,
+    toastMessage: `Ticaret Akını Başarılı! ${enemyNation.name} hattından +${plunderedGold} Altın ganimet ele geçirildi!`,
   };
 }

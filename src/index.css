@@ -222,6 +222,46 @@
   .hud-mehter-yield {
     display: none !important;
   }
+
+  /* AoH3 Left-Edge Narrow Panel Architecture (keeps right 60-70% of world map open & clickable) */
+  .hud-drawer-wrapper {
+    position: fixed !important;
+    top: 4.1rem !important;
+    bottom: 0.75rem !important;
+    left: 5.15rem !important;
+    right: auto !important;
+    width: min(396px, 42vw) !important;
+    max-width: min(396px, 42vw) !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    pointer-events: none !important;
+  }
+
+  .hud-drawer-wrapper[data-drawer-size="MINIMIZED"] {
+    bottom: auto !important;
+  }
+
+  .hud-drawer-wrapper:not([data-drawer-size="MINIMIZED"]) .hud-drawer-card {
+    height: 100% !important;
+    max-height: 100% !important;
+    border-radius: 1rem !important;
+    box-shadow: 12px 10px 36px rgba(0, 0, 0, 0.72) !important;
+  }
+
+  .hud-drawer-wrapper .hud-drawer-body {
+    padding: 0.7rem !important;
+  }
+
+  /* Compact bottom-left SelectedProvinceBar never approaches bottom-right Minimap */
+  .hud-province-quickbar {
+    left: 5.15rem !important;
+    right: auto !important;
+    bottom: 0.75rem !important;
+    width: min(432px, calc(100vw - 21rem)) !important;
+    max-width: 440px !important;
+  }
 }
 
 /* Dual-Orientation: Mobile / iPhone Landscape (Yatay Ekran) Compact Safe-Area HUD */
@@ -332,9 +372,9 @@
   .hud-province-quickbar {
     bottom: max(0.45rem, env(safe-area-inset-bottom, 0px)) !important;
     left: calc(4.55rem + env(safe-area-inset-left, 0px)) !important;
-    right: max(0.5rem, env(safe-area-inset-right, 0px)) !important;
-    width: auto !important;
-    max-width: calc(100vw - 5.05rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) !important;
+    right: auto !important;
+    width: min(410px, calc(100vw - 15.2rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))) !important;
+    max-width: 420px !important;
     max-height: calc(100dvh - 7.4rem) !important;
     overflow-y: auto !important;
     padding: 0.35rem 0.5rem !important;
@@ -448,19 +488,17 @@
 
 /* =========================================================================
    Mobile Landscape (max-height: 540px): AoH3-Style Left-Vertical Docked Menu
-   Economy & Government/Tech drawers dock cleanly right next to the left
-   vertical nav rail and below the top HUD bar, keeping both HUD controls
-   and the right half of the world map 100% visible & interactive.
+   ALL drawers dock cleanly right next to the left vertical nav rail and below
+   the top HUD bar, keeping the right 55-65% of the world map clickable.
    ========================================================================= */
 @media (max-height: 540px) and (orientation: landscape) {
-  .hud-drawer-wrapper[data-drawer-tab="ECONOMY"],
-  .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] {
+  .hud-drawer-wrapper[data-drawer-tab] {
     position: fixed !important;
     top: 2.85rem !important;
     bottom: max(0.35rem, env(safe-area-inset-bottom, 0px)) !important;
     left: calc(4.45rem + env(safe-area-inset-left, 0px)) !important;
     right: auto !important;
-    width: clamp(300px, 46vw, 420px) !important;
+    width: clamp(300px, 42vw, 390px) !important;
     max-width: calc(100vw - 4.95rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) !important;
     height: auto !important;
     margin: 0 !important;
@@ -471,13 +509,11 @@
     flex-direction: column !important;
   }
 
-  .hud-drawer-wrapper[data-drawer-tab="ECONOMY"][data-drawer-size="MINIMIZED"],
-  .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"][data-drawer-size="MINIMIZED"] {
+  .hud-drawer-wrapper[data-drawer-tab][data-drawer-size="MINIMIZED"] {
     bottom: auto !important;
   }
 
-  .hud-drawer-wrapper[data-drawer-tab="ECONOMY"]:not([data-drawer-size="MINIMIZED"]) .hud-drawer-card,
-  .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"]:not([data-drawer-size="MINIMIZED"]) .hud-drawer-card {
+  .hud-drawer-wrapper[data-drawer-tab]:not([data-drawer-size="MINIMIZED"]) .hud-drawer-card {
     pointer-events: auto !important;
     width: 100% !important;
     height: 100% !important;
@@ -487,8 +523,7 @@
     box-shadow: 10px 8px 32px rgba(0, 0, 0, 0.72) !important;
   }
 
-  .hud-drawer-wrapper[data-drawer-tab="ECONOMY"][data-drawer-size="MINIMIZED"] .hud-drawer-card,
-  .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"][data-drawer-size="MINIMIZED"] .hud-drawer-card {
+  .hud-drawer-wrapper[data-drawer-tab][data-drawer-size="MINIMIZED"] .hud-drawer-card {
     pointer-events: auto !important;
     width: 100% !important;
     height: auto !important;
@@ -498,22 +533,19 @@
     box-shadow: 10px 8px 24px rgba(0, 0, 0, 0.65) !important;
   }
 
-  .hud-drawer-wrapper[data-drawer-tab="ECONOMY"] .hud-drawer-header,
-  .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] .hud-drawer-header {
+  .hud-drawer-wrapper[data-drawer-tab] .hud-drawer-header {
     padding: 0.38rem 0.65rem !important;
     min-height: 2.45rem !important;
     flex-wrap: nowrap !important;
     align-items: center !important;
   }
 
-  .hud-drawer-wrapper[data-drawer-tab="ECONOMY"] .hud-drawer-header-title h2,
-  .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] .hud-drawer-header-title h2 {
+  .hud-drawer-wrapper[data-drawer-tab] .hud-drawer-header-title h2 {
     font-size: 0.86rem !important;
     line-height: 1.15 !important;
   }
 
-  .hud-drawer-wrapper[data-drawer-tab="ECONOMY"] .hud-drawer-body,
-  .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] .hud-drawer-body {
+  .hud-drawer-wrapper[data-drawer-tab] .hud-drawer-body {
     padding: 0.5rem 0.65rem 0.75rem !important;
     overflow-y: auto !important;
     overflow-x: hidden !important;
@@ -521,8 +553,7 @@
     -webkit-overflow-scrolling: touch;
   }
 
-  .hud-drawer-wrapper[data-drawer-tab="ECONOMY"] .landscape-left-sticky-tabs,
-  .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] .landscape-left-sticky-tabs {
+  .hud-drawer-wrapper[data-drawer-tab] .landscape-left-sticky-tabs {
     position: sticky !important;
     top: -0.5rem !important;
     z-index: 20 !important;
@@ -534,13 +565,11 @@
     border-bottom: 1px solid rgba(200, 157, 84, 0.25) !important;
   }
 
-  .hud-drawer-wrapper[data-drawer-tab="ECONOMY"] .landscape-left-single-col,
-  .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] .landscape-left-single-col {
+  .hud-drawer-wrapper[data-drawer-tab] .landscape-left-single-col {
     grid-template-columns: minmax(0, 1fr) !important;
   }
 
-  .hud-drawer-wrapper[data-drawer-tab="ECONOMY"] .landscape-left-single-col > *,
-  .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] .landscape-left-single-col > * {
+  .hud-drawer-wrapper[data-drawer-tab] .landscape-left-single-col > * {
     grid-column: span 1 / span 1 !important;
     min-width: 0 !important;
     max-width: 100% !important;
@@ -554,14 +583,12 @@
     display: none !important;
   }
 
-  .hud-drawer-wrapper[data-drawer-tab="ECONOMY"] .hud-drawer-body button,
-  .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] .hud-drawer-body button {
-    min-height: 40px;
+  .hud-drawer-wrapper[data-drawer-tab] .hud-drawer-body button {
+    min-height: 36px;
     max-width: 100%;
   }
 
-  .hud-drawer-wrapper[data-drawer-tab="ECONOMY"] .hud-drawer-body input[type="range"],
-  .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] .hud-drawer-body input[type="range"] {
+  .hud-drawer-wrapper[data-drawer-tab] .hud-drawer-body input[type="range"] {
     min-height: 36px;
   }
 }
@@ -678,6 +705,17 @@
   .hud-drawer-card {
     flex: 0 1 auto;
     min-height: 0;
+    max-height: 50dvh !important;
+  }
+}
+
+/* Narrow mobile portrait: lift collapsed minimap well above SelectedProvinceBar so it NEVER covers buttons */
+@media (max-width: 640px) {
+  .hud-minimap-dock.hud-minimap-avoid-selection {
+    bottom: auto !important;
+    top: 0.5rem !important;
+    right: max(0.45rem, env(safe-area-inset-right, 0px)) !important;
+    z-index: 21 !important;
   }
 }
 

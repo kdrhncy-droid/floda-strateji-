@@ -74,10 +74,8 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
           drawerSizeMode === 'MINIMIZED'
             ? 'max-h-[48px]'
             : drawerSizeMode === 'COMPACT'
-            ? 'max-h-[42vh] landscape:max-h-[48vh]'
-            : activeTab === 'GOVERNMENT'
-            ? 'max-h-[84vh] landscape:max-h-[86vh]'
-            : 'max-h-[76vh] landscape:max-h-[78vh]'
+            ? 'max-h-[38dvh] landscape:max-h-[48dvh]'
+            : 'max-h-[50dvh] sm:max-h-[78dvh] landscape:max-h-[82dvh]'
         } flex flex-col overflow-hidden transition-all`}
       >
         {/* Top Grab Handle & Header (Unified Obsidian + Antique Gold Frame) */}
@@ -172,7 +170,7 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
             <button
               type="button"
               onClick={cycleSizeMode}
-              className="px-2.5 min-h-[34px] sm:min-h-[36px] rounded-xl text-[11px] font-semibold bg-[#1b1510] hover:bg-[#261d14] text-[#e0b86e] border border-[#caa15a]/35 flex items-center gap-1 transition-colors cursor-pointer"
+              className="lg:hidden px-2.5 min-h-[34px] sm:min-h-[36px] rounded-xl text-[11px] font-semibold bg-[#1b1510] hover:bg-[#261d14] text-[#e0b86e] border border-[#caa15a]/35 flex items-center gap-1 transition-colors cursor-pointer"
               title="Panel Boyutunu Değiştir (Tam / Yarım / Haritayı Gör)"
             >
               {drawerSizeMode === 'MINIMIZED' ? (

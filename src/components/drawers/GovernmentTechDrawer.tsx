@@ -30,6 +30,7 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
   onSelectTerritory,
   tick = 0,
   gameMode = "EMPIRES_1440",
+  playerWorldRank = 1,
 }) => {
   const [drawerSection, setDrawerSection] = useState<
     "TECH" | "ADVANTAGES" | "DIVAN" | "STATE"
@@ -79,11 +80,11 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
   return (
     <div className="space-y-2.5 relative">
       {/* Top Mode Switcher: Tech Tree vs. Advantages vs. Divan & Capital vs. State / Reforms */}
-      <div className="landscape-left-sticky-tabs flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[#caa15a]/25 bg-[#14100c]/98">
+      <div className="landscape-left-sticky-tabs flex flex-col gap-1.5 pb-1.5 border-b border-[#caa15a]/25 bg-[#14100c]/98">
         <div
           role="tablist"
           aria-label="Hükümet ve Teknoloji Sekmeleri"
-          className="grid grid-cols-2 sm:grid-cols-4 lg:flex items-center gap-1 bg-[#120f0c] p-1 rounded-xl border border-[#caa15a]/30 w-full lg:w-auto max-w-full overflow-x-auto"
+          className="grid grid-cols-4 gap-1 bg-[#120f0c] p-1 rounded-xl border border-[#caa15a]/30 w-full"
         >
           <button
             type="button"
@@ -91,21 +92,14 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
             aria-selected={drawerSection === "TECH"}
             data-testid="gov-tab-tech"
             onClick={() => setDrawerSection("TECH")}
-            className={`min-h-[42px] flex-1 lg:flex-initial px-2 lg:px-3 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+            className={`min-h-[38px] px-1.5 py-1 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
               drawerSection === "TECH"
                 ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] shadow"
                 : "text-[#d8cbb5] hover:text-white"
             }`}
           >
             <FlaskConical className="w-3.5 h-3.5 shrink-0" />
-            <span>Teknoloji</span>
-            <span
-              className={`hidden lg:inline font-mono-num text-[10px] font-extrabold ${
-                drawerSection === "TECH" ? "text-[#14110e]/80" : "text-amber-300"
-              }`}
-            >
-              {playerNation.unlockedTechs.length}/{activeTechTree.length}
-            </span>
+            <span>Tekno</span>
           </button>
 
           <button
@@ -114,18 +108,18 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
             aria-selected={drawerSection === "ADVANTAGES"}
             data-testid="gov-tab-advantages"
             onClick={() => setDrawerSection("ADVANTAGES")}
-            className={`relative min-h-[42px] flex-1 lg:flex-initial px-2 lg:px-3 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+            className={`relative min-h-[38px] px-1.5 py-1 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
               drawerSection === "ADVANTAGES"
                 ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] shadow"
                 : "text-[#d8cbb5] hover:text-white"
             }`}
           >
             <Award className="w-3.5 h-3.5 shrink-0" />
-            <span>Avantajlar</span>
+            <span>Avantaj</span>
             {unspentAdvantagePoints > 0 && (
               <span
                 data-testid="gov-advantages-badge"
-                className={`px-1.5 py-0.5 rounded-full font-mono-num text-[10px] font-extrabold leading-none ${
+                className={`px-1 py-0.5 rounded-full font-mono-num text-[9.5px] font-extrabold leading-none ${
                   drawerSection === "ADVANTAGES"
                     ? "bg-[#14110e] text-[#e0b86e]"
                     : "bg-amber-400 text-[#14110e]"
@@ -142,26 +136,14 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
             aria-selected={drawerSection === "DIVAN"}
             data-testid="gov-tab-divan"
             onClick={() => setDrawerSection("DIVAN")}
-            className={`min-h-[42px] flex-1 lg:flex-initial px-2 lg:px-3 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+            className={`min-h-[38px] px-1.5 py-1 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
               drawerSection === "DIVAN"
                 ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] shadow"
                 : "text-[#d8cbb5] hover:text-white"
             }`}
           >
             <Crown className="w-3.5 h-3.5 shrink-0" />
-            <span className="lg:hidden">Divan</span>
-            <span className="hidden lg:inline">
-              {gameMode === "EMPIRES_1440"
-                ? "Divan & Başkent"
-                : "Başkent & Eğitim"}
-            </span>
-            <span
-              className={`hidden lg:inline font-mono-num text-[10px] font-extrabold ${
-                drawerSection === "DIVAN" ? "text-[#14110e]/80" : "text-[#e0b86e]"
-              }`}
-            >
-              Sv.{techMetrics.capitalLevel}
-            </span>
+            <span>Divan</span>
           </button>
 
           <button
@@ -170,54 +152,52 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
             aria-selected={drawerSection === "STATE"}
             data-testid="gov-tab-state"
             onClick={() => setDrawerSection("STATE")}
-            className={`min-h-[42px] flex-1 lg:flex-initial px-2 lg:px-3 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+            className={`min-h-[38px] px-1.5 py-1 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
               drawerSection === "STATE"
                 ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] shadow"
                 : "text-[#d8cbb5] hover:text-white"
             }`}
           >
             <ScrollText className="w-3.5 h-3.5 shrink-0" />
-            <span className="lg:hidden">Reform</span>
-            <span className="hidden lg:inline">Rejim &amp; İmparatorluk</span>
+            <span>Reform</span>
           </button>
         </div>
 
         {/* Inline Unboxed Technology Level & Monthly Research Telemetry */}
         <div
           data-testid="aoh3-tech-level-strip"
-          className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-[#c5b79e] font-mono-num"
+          className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[10.5px] text-[#c5b79e] font-mono-num"
         >
-          <span>
-            Aylık{" "}
-            <strong className="text-[#e0b86e]">
-              +{monthlyEffective.toFixed(1)} / Maks {monthlyCap.toFixed(1)}
-            </strong>
-          </span>
-          <span className="text-[#caa15a]/40">·</span>
-          <span>
-            Başkent{" "}
-            <strong className="text-[#f3ead7]">
-              Sv.{techMetrics.capitalLevel}/10
-            </strong>
-          </span>
-          <span className="text-[#caa15a]/40">·</span>
-          <span>
-            Günlük{" "}
-            <strong className="text-[#f3ead7]">
-              +{playerEconomy.dailyResearch.toFixed(2)} RP
-            </strong>
-          </span>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span>
+              Aylık{" "}
+              <strong className="text-emerald-400">
+                +{monthlyEffective.toFixed(1)}/{monthlyCap.toFixed(0)}
+              </strong>
+            </span>
+            <span className="text-[#caa15a]/40">·</span>
+            <span>
+              Teknoloji{" "}
+              <strong className="text-[#e0b86e]">
+                {playerNation.unlockedTechs.length}/{activeTechTree.length}
+              </strong>
+            </span>
+            <span className="text-[#caa15a]/40">·</span>
+            <span>
+              Başkent{" "}
+              <strong className="text-[#f3ead7]">
+                Sv.{techMetrics.capitalLevel}/10
+              </strong>
+            </span>
+          </div>
           {hasPendingArmyUpgrade && (
-            <>
-              <span className="text-[#caa15a]/40">·</span>
-              <button
-                type="button"
-                onClick={onModernizeNationalArmy}
-                className="text-xs font-sans font-bold text-amber-300 hover:text-amber-200 underline underline-offset-2 whitespace-nowrap cursor-pointer"
-              >
-                Orduyu Modernize Et (Sv.{unlockedMilTier})
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={onModernizeNationalArmy}
+              className="text-[11px] font-sans font-bold text-amber-300 hover:text-amber-200 underline underline-offset-2 whitespace-nowrap cursor-pointer"
+            >
+              Modernize (Sv.{unlockedMilTier})
+            </button>
           )}
         </div>
       </div>
@@ -250,6 +230,7 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
           modernizedMilTier={modernizedMilTier}
           gameMode={gameMode}
           tick={tick}
+          playerWorldRank={playerWorldRank}
           onSelectTerritory={onSelectTerritory}
         />
       ) : (
