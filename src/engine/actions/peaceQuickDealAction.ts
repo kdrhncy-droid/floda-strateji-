@@ -27,6 +27,7 @@ import {
   settleRemainingWarOccupationsAndSieges,
 } from "./peaceSettlementHelpers";
 import { resolvePeaceConferenceDomain } from "./peaceConferenceAction";
+import { evacuateInvalidStationedArmies } from "../core/stationedArmyHelpers";
 
 export function resolvePeaceDealDomain(params: {
   warId: string;
@@ -419,6 +420,13 @@ export function resolvePeaceDealDomain(params: {
           createdTick: tick,
         }
       : undefined;
+
+  evacuateInvalidStationedArmies({
+    territories: nextTerritories,
+    nations: nextNations,
+    relations: coalitionRes.relations,
+    wars: coalitionRes.wars,
+  });
 
   return {
     nations: nextNations,

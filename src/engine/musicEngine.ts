@@ -297,7 +297,7 @@ class NationalMusicEngine {
         this.bundledAudioSrc = activeDef.audioUrl;
       }
       const targetEl = this.bundledAudioEl;
-      if (!targetEl) {
+      if (!targetEl || !this.isPlayingState) {
         this.notify();
         return;
       }
@@ -305,6 +305,10 @@ class NationalMusicEngine {
       targetEl
         .play()
         .then(() => {
+          if (!this.isPlayingState || this.bundledAudioEl !== targetEl) {
+            targetEl.pause();
+            return;
+          }
           this.rampElementVolume(targetEl, 0.02, this.musicVolumeScale, 520);
         })
         .catch(() => {
@@ -369,18 +373,21 @@ class NationalMusicEngine {
     this.isPlayingState = true;
 
     if (this.currentTrack === 'CUSTOM_MP3' && this.customAudioEl) {
-      this.customAudioEl.volume = Math.min(0.05, this.musicVolumeScale);
-      this.customAudioEl
+      const customEl = this.customAudioEl;
+      customEl.volume = Math.min(0.05, this.musicVolumeScale);
+      customEl
         .play()
         .then(() => {
-          if (this.customAudioEl) {
-            this.rampElementVolume(
-              this.customAudioEl,
-              this.customAudioEl.volume,
-              this.musicVolumeScale,
-              400
-            );
+          if (!this.isPlayingState || this.customAudioEl !== customEl) {
+            customEl.pause();
+            return;
           }
+          this.rampElementVolume(
+            customEl,
+            customEl.volume,
+            this.musicVolumeScale,
+            400
+          );
         })
         .catch(() => {
           this.isPlayingState = false;
@@ -412,6 +419,10 @@ class NationalMusicEngine {
       el.volume = Math.min(0.05, this.musicVolumeScale);
       el.play()
         .then(() => {
+          if (!this.isPlayingState || this.bundledAudioEl !== el) {
+            el.pause();
+            return;
+          }
           this.rampElementVolume(el, el.volume, this.musicVolumeScale, 450);
         })
         .catch(() => {

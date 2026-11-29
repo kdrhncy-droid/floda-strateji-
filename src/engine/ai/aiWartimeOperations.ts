@@ -1,4 +1,5 @@
 import {
+  ActiveBattle,
   ActiveWar,
   ArmyMovement,
   DiplomaticRelation,
@@ -18,8 +19,8 @@ import {
 
 /**
  * Evaluates active wartime operations for AI nations currently in a war.
- * Runs daily (and on war declaration / mid-day) so enemy countries actively mobilize reserves,
- * reinforce frontline provinces, launch counter-attacks, and execute naval interceptions / landings.
+ * Runs daily (and on war declaration / mid-day) so enemy countries AND player allies actively mobilize reserves,
+ * reinforce frontline provinces, relieve player sieges/battles, launch counter-attacks, and execute naval landings.
  */
 export function evaluateWartimeAiOperations(params: {
   nextTick: number;
@@ -28,6 +29,7 @@ export function evaluateWartimeAiOperations(params: {
   territories: Record<string, Territory>;
   relations: Record<string, DiplomaticRelation>;
   wars: ActiveWar[];
+  battles?: ActiveBattle[];
   movements: ArmyMovement[];
   seaArmies?: SeaArmy[];
   aiAggressiveness: AiAggressivenessLevel;
@@ -41,10 +43,11 @@ export function evaluateWartimeAiOperations(params: {
     territories,
     relations,
     wars,
+    battles = [],
     movements,
     seaArmies = [],
     aiAggressiveness,
-    maxActionsPerPass = 3,
+    maxActionsPerPass = 5,
     maxActorsScanned,
   } = params;
 
@@ -117,12 +120,30 @@ export function evaluateWartimeAiOperations(params: {
   if (warAiSet.size === 0) return null;
 
   const playerEnemies = enemyIdsByNation.get(playerNationId);
+  const playerWarAllies = new Set<string>();
+  for (const w of wars) {
+    const attSide = w.attackers.length > 0 ? w.attackers : [w.attackerId];
+    const defSide = w.defenders.length > 0 ? w.defenders : [w.defenderId];
+    if (attSide.includes(playerNationId)) {
+      attSide.forEach((id) => {
+        if (id && id !== playerNationId && nations[id] && !nations[id].isEliminated) {
+          playerWarAllies.add(id);
+        }
+      });
+    } else if (defSide.includes(playerNationId)) {
+      defSide.forEach((id) => {
+        if (id && id !== playerNationId && nations[id] && !nations[id].isEliminated) {
+          playerWarAllies.add(id);
+        }
+      });
+    }
+  }
 
-  // Prioritize AI nations directly at war with the player; rotate remaining AI-vs-AI combatants deterministically
+  // Prioritize AI nations directly in player wars (both playerEnemies AND playerWarAllies); rotate other AI-vs-AI combatants
   const warAiIds = Array.from(warAiSet).sort((a, b) => {
-    const aVsPlayer = playerEnemies?.has(a) ? 0 : 1;
-    const bVsPlayer = playerEnemies?.has(b) ? 0 : 1;
-    if (aVsPlayer !== bVsPlayer) return aVsPlayer - bVsPlayer;
+    const aPlayerWar = playerEnemies?.has(a) || playerWarAllies.has(a) ? 0 : 1;
+    const bPlayerWar = playerEnemies?.has(b) || playerWarAllies.has(b) ? 0 : 1;
+    if (aPlayerWar !== bPlayerWar) return aPlayerWar - bPlayerWar;
     return (
       ((nextTick + a.charCodeAt(0)) % 7) - ((nextTick + b.charCodeAt(0)) % 7)
     );
@@ -229,10 +250,13 @@ export function evaluateWartimeAiOperations(params: {
 
   for (const actorId of warAiIds) {
     if (actionsCount >= maxActionsPerPass) break;
+    const isPlayerWarAlly = playerWarAllies.has(actorId);
+    const isPlayerEnemy = Boolean(playerEnemies?.has(actorId));
+    const isPlayerWarActor = isPlayerWarAlly || isPlayerEnemy;
     if (
       maxActorsScanned !== undefined &&
       actorsScanned >= maxActorsScanned &&
-      !playerEnemies?.has(actorId)
+      !isPlayerWarActor
     ) {
       break;
     }
@@ -241,12 +265,19 @@ export function evaluateWartimeAiOperations(params: {
     let actorNation = nextNations[actorId];
     if (!actorNation || actorNation.isEliminated) continue;
 
-    // Avoid spamming if this AI already has 2+ armies marching simultaneously
-    const existingAiMoves = activeMoveCountByOwner.get(actorId) || 0;
-    if (existingAiMoves >= 2) continue;
-
     const baseOwnedProvs = provsByOwner.get(actorId);
     if (!baseOwnedProvs || baseOwnedProvs.length === 0) continue;
+
+    // Allow major nations and player-war participants (enemies & allies) to march 4-5 armies simultaneously!
+    const existingAiMoves = activeMoveCountByOwner.get(actorId) || 0;
+    const maxConcurrentMoves =
+      isPlayerWarActor || baseOwnedProvs.length >= 6
+        ? baseOwnedProvs.length >= 10
+          ? 5
+          : 4
+        : 2;
+    if (existingAiMoves >= maxConcurrentMoves) continue;
+
     const ownedProvs = baseOwnedProvs.map((p) => nextTerritories[p.id]);
     const actorEnemies = enemyIdsByNation.get(actorId);
     if (!actorEnemies || actorEnemies.size === 0) continue;
@@ -290,8 +321,9 @@ export function evaluateWartimeAiOperations(params: {
     );
 
     // Step 1: Proportional Multi-Front Wartime Mobilization scaled by empire size, treasury & AI personality
+    // Player war allies mobilize even if they do not directly share a land border with the enemy!
     if (
-      frontlineProvs.length > 0 &&
+      (frontlineProvs.length > 0 || isPlayerWarAlly) &&
       actorNation.treasury >= 200 &&
       actorNation.manpower >= 2200
     ) {
@@ -326,11 +358,20 @@ export function evaluateWartimeAiOperations(params: {
       const unbesiegedThreatened = threatenedProvs.filter((p) => !p.siege);
       const unbesiegedFrontline = frontlineProvs.filter((p) => !p.siege);
       const levyTargets: Territory[] = [];
+      const fallbackAllyLevyTarget =
+        ownedProvs.find(
+          (p) =>
+            !p.siege &&
+            (p.isCapital || p.id === actorNation.capitalTerritoryId)
+        ) ||
+        ownedProvs.find((p) => !p.siege && isTerritoryCoastal(p)) ||
+        ownedProvs.find((p) => !p.siege);
       const primaryTarget =
         unbesiegedThreatened[0] &&
         getProvinceThreatScore(unbesiegedThreatened[0]) > 3000
           ? unbesiegedThreatened[0]
-          : [...unbesiegedFrontline].sort((a, b) => b.garrison - a.garrison)[0];
+          : [...unbesiegedFrontline].sort((a, b) => b.garrison - a.garrison)[0] ||
+            (isPlayerWarAlly ? fallbackAllyLevyTarget : undefined);
       if (primaryTarget) levyTargets.push(primaryTarget);
       if (maxLevyFronts > 1) {
         const secondaryTarget = unbesiegedThreatened.find(
@@ -373,7 +414,7 @@ export function evaluateWartimeAiOperations(params: {
             garrison: liveTarget.garrison + levyTroops,
             units: {
               infantry:
-                (liveTarget.units?.infantry || liveTarget.garrison) +
+                (liveTarget.units?.infantry ?? liveTarget.garrison) +
                 Math.round(levyTroops * 0.62),
               armor:
                 (liveTarget.units?.armor || 0) +
@@ -391,8 +432,8 @@ export function evaluateWartimeAiOperations(params: {
     // Refresh ownedProvs after potential levy
     const refreshedOwned = ownedProvs.map((p) => nextTerritories[p.id]);
 
-    // Step 1B: Capital & Siege Emergency Relief March before launching distant offensives
-    const criticalDefenseProv = refreshedOwned
+    // Step 1B: Capital, Siege & Allied Player-Front Emergency Relief March
+    let criticalDefenseProv: Territory | undefined = refreshedOwned
       .filter(
         (p) =>
           p &&
@@ -402,13 +443,49 @@ export function evaluateWartimeAiOperations(params: {
       )
       .sort((a, b) => getProvinceThreatScore(b) - getProvinceThreatScore(a))[0];
 
+    let isRelievingPlayerProv = false;
+    if (!criticalDefenseProv && isPlayerWarAlly) {
+      const playerProvs = (provsByOwner.get(playerNationId) || [])
+        .map((p) => nextTerritories[p.id])
+        .filter((p): p is Territory => Boolean(p && p.ownerId === playerNationId));
+      const playerBattleTerrIds = new Set(
+        battles
+          .filter(
+            (b) =>
+              b.defenderId === playerNationId ||
+              b.attackerId === playerNationId
+          )
+          .map((b) => b.territoryId)
+      );
+      criticalDefenseProv = playerProvs
+        .filter(
+          (p) =>
+            Boolean(p.siege) ||
+            playerBattleTerrIds.has(p.id) ||
+            ((p.isCapital || p.id === nextNations[playerNationId]?.capitalTerritoryId) &&
+              p.neighbors.some((nbId) => {
+                const nb = nextTerritories[nbId];
+                return Boolean(nb && actorEnemies.has(nb.ownerId) && nb.garrison >= 2000);
+              }))
+        )
+        .sort((a, b) => {
+          const aScore = (a.siege ? 20000 : 0) + (playerBattleTerrIds.has(a.id) ? 18000 : 0) + (a.isCapital ? 10000 : 0);
+          const bScore = (b.siege ? 20000 : 0) + (playerBattleTerrIds.has(b.id) ? 18000 : 0) + (b.isCapital ? 10000 : 0);
+          return bScore - aScore;
+        })[0];
+      if (criticalDefenseProv) {
+        isRelievingPlayerProv = true;
+      }
+    }
+
     if (criticalDefenseProv) {
+      const reliefMinGarrison = isRelievingPlayerProv ? 2600 : 8500;
       const reliefDonor = refreshedOwned
         .filter(
           (p) =>
             p &&
-            p.id !== criticalDefenseProv.id &&
-            p.garrison >= 8500 &&
+            p.id !== criticalDefenseProv!.id &&
+            p.garrison >= reliefMinGarrison &&
             !p.siege &&
             !marchingFromKeys.has(`${actorId}|${p.id}`)
         )
@@ -425,11 +502,14 @@ export function evaluateWartimeAiOperations(params: {
           wars,
         });
         if (reliefRoute.reachable && reliefRoute.hops.length > 0) {
-          const reliefRatio = 0.65;
+          const reliefRatio = isRelievingPlayerProv ? 0.78 : 0.65;
           const reliefTroops = Math.round(reliefDonor.garrison * reliefRatio);
           writeTerritory(reliefDonor.id, {
             ...reliefDonor,
-            garrison: Math.max(1500, reliefDonor.garrison - reliefTroops),
+            garrison: Math.max(
+              isRelievingPlayerProv ? 600 : 1500,
+              reliefDonor.garrison - reliefTroops
+            ),
             units: scaleUnitComp(reliefDonor.units, 1 - reliefRatio),
           });
           recordNewMovement({
@@ -441,7 +521,7 @@ export function evaluateWartimeAiOperations(params: {
             routeQueue: reliefRoute.hops.slice(1),
             troops: reliefTroops,
             units: scaleUnitComp(reliefDonor.units, reliefRatio),
-            progress: 22,
+            progress: 0,
             isAttack: false,
           });
           actionsCount++;
@@ -510,12 +590,31 @@ export function evaluateWartimeAiOperations(params: {
     );
     const isEnemyMopUp =
       strategicEnemyWarProvs.length > 0 &&
-      strategicEnemyWarProvs.length <= 3 &&
-      refreshedOwned.length > strategicEnemyWarProvs.length &&
-      actorTotalGarrison >= Math.max(6000, enemyTotalGarrison * 2.2);
+      ((strategicEnemyWarProvs.length <= 3 &&
+        refreshedOwned.length > strategicEnemyWarProvs.length &&
+        actorTotalGarrison >= Math.max(4000, enemyTotalGarrison * 2.0)) ||
+        (enemyTotalGarrison <= 2200 && actorTotalGarrison >= 2400));
+
+    const hasWeakAdjacentEnemy = frontlineProvs.some((p) =>
+      p.neighbors.some((nbId) => {
+        const nb = nextTerritories[nbId];
+        return Boolean(
+          nb &&
+            nb.ownerId !== actorId &&
+            actorEnemies.has(nb.ownerId) &&
+            nb.garrison <= 800
+        );
+      })
+    );
+
+    const aggressiveCleanupMode = isEnemyMopUp || hasWeakAdjacentEnemy;
 
     let launchedSortie = false;
-    const minCandidateGarrison = isEnemyMopUp ? 1800 : 6500;
+    const minCandidateGarrison = aggressiveCleanupMode
+      ? 1200
+      : isPlayerWarAlly
+      ? 3200
+      : 6500;
     const sortieCandidates = refreshedOwned
       .filter((p) => p && p.garrison >= minCandidateGarrison && !p.siege)
       .sort((a, b) => b.garrison - a.garrison);
@@ -533,8 +632,9 @@ export function evaluateWartimeAiOperations(params: {
           ) {
             return false;
           }
-          // Do NOT waste armies capturing empty (0-garrison) provinces of a secondary war ally while primary enemies still stand
+          // Never skip player territories! Only skip empty provinces of secondary AI allies while primary enemies still stand.
           if (
+            nTerr.ownerId !== playerNationId &&
             !actorPrimaryEnemies.has(nTerr.ownerId) &&
             nTerr.coreOwnerId !== actorId &&
             primaryEnemyWarProvs.length > 0 &&
@@ -555,25 +655,34 @@ export function evaluateWartimeAiOperations(params: {
       // Never strip our capital bare if multiple strong enemies border it
       const isSrcCapital =
         srcProv.isCapital || srcProv.id === actorNation.capitalTerritoryId;
-      const sendRatio = isEnemyMopUp
+      const sendRatio = aggressiveCleanupMode
         ? isSrcCapital
-          ? 0.65
-          : 0.76
+          ? 0.68
+          : 0.8
+        : isPlayerWarAlly
+        ? isSrcCapital
+          ? 0.62
+          : 0.78
         : isSrcCapital
         ? 0.52
         : srcProv.garrison >= 18000
         ? 0.64
         : 0.56;
       const dispatchable = Math.round(srcProv.garrison * sendRatio);
-      const minDispatchFloor = isEnemyMopUp ? 900 : 3500;
+      const minDispatchFloor = aggressiveCleanupMode
+        ? 600
+        : isPlayerWarAlly
+        ? 1600
+        : 3500;
       if (dispatchable < minDispatchFloor) continue;
 
       const viableTarget = enemyNeighbors.find((enemyTerr) => {
         const alreadyTargetedByUs = targetedKeys.has(
           `${actorId}|${enemyTerr.id}`
         );
-        if (alreadyTargetedByUs && !isEnemyMopUp) return false;
+        if (alreadyTargetedByUs && !aggressiveCleanupMode) return false;
 
+        const isWeakTarget = enemyTerr.garrison <= 800;
         const baseMinRatio =
           aiAggressiveness === 'PASSIVE'
             ? 1.2
@@ -591,12 +700,14 @@ export function evaluateWartimeAiOperations(params: {
             ? 0.1
             : 0) +
           (enemyTerr.buildings?.fortress || 0) * 0.08;
-        const requiredTroops = Math.max(
-          isEnemyMopUp ? 800 : 2600,
-          enemyTerr.garrison *
-            (isEnemyMopUp ? baseMinRatio * 0.85 : baseMinRatio) *
-            terrainFortFactor
-        );
+        const requiredTroops = isWeakTarget
+          ? Math.max(600, Math.round(enemyTerr.garrison * 1.1))
+          : Math.max(
+              isEnemyMopUp ? 800 : isPlayerWarAlly ? 1600 : 2600,
+              enemyTerr.garrison *
+                (isEnemyMopUp ? baseMinRatio * 0.85 : baseMinRatio) *
+                terrainFortFactor
+            );
 
         return (
           dispatchable >= requiredTroops ||
@@ -607,7 +718,7 @@ export function evaluateWartimeAiOperations(params: {
       if (viableTarget) {
         const sendUnits = scaleUnitComp(srcProv.units, sendRatio);
         const remainingGarrison = Math.max(
-          isEnemyMopUp ? 600 : srcProv.garrison >= 5000 ? 2500 : 1200,
+          aggressiveCleanupMode ? 500 : srcProv.garrison >= 5000 ? 2000 : 1000,
           srcProv.garrison - dispatchable
         );
         writeTerritory(srcProv.id, {
@@ -627,7 +738,7 @@ export function evaluateWartimeAiOperations(params: {
           finalDestinationId: viableTarget.id,
           troops: dispatchable,
           units: sendUnits,
-          progress: 16,
+          progress: 0,
           isAttack: true,
         });
 
@@ -687,7 +798,7 @@ export function evaluateWartimeAiOperations(params: {
               finalDestinationId: enemyHoldout.id,
               troops: sendAmt,
               units: scaleUnitComp(donor.units, ratio),
-              progress: 18,
+              progress: 0,
               isAttack: true,
             });
           }
@@ -700,12 +811,17 @@ export function evaluateWartimeAiOperations(params: {
 
     if (launchedSortie) continue;
 
-    // Step 3: Multi-Hop Frontline Concentration & Direct Enemy Pocket March
-    const rearMinGarrison = isEnemyMopUp ? 2200 : 6000;
+    // Step 3: Multi-Hop Frontline Concentration, Allied War Expedition & Undefended Enemy Mop-Up March
+    const rearMinGarrison = isPlayerWarAlly
+      ? 1800
+      : aggressiveCleanupMode
+      ? 1800
+      : 6000;
     const rearStrongProvs = refreshedOwned
       .filter(
         (p) =>
           p.garrison >= rearMinGarrison &&
+          !marchingFromKeys.has(`${actorId}|${p.id}`) &&
           !p.neighbors.some((nbId) => {
             const nb = nextTerritories[nbId];
             return Boolean(
@@ -730,8 +846,14 @@ export function evaluateWartimeAiOperations(params: {
           scoreEnemyTarget(b, srcRear.centroid) -
           scoreEnemyTarget(a, srcRear.centroid)
       );
+      const undefendedEnemyProv = enemyTerritories.find(
+        (et) => et.garrison <= 800 && !et.siege && !targetedKeys.has(`${actorId}|${et.id}`)
+      );
+      // Player war allies without their own land border march through player/allied territory straight into the shared war front!
       const targetDest =
         threatenedProvs[0] ||
+        (isPlayerWarAlly && enemyTerritories[0] ? enemyTerritories[0] : null) ||
+        (undefendedEnemyProv && srcRear.garrison >= 1800 ? undefendedEnemyProv : null) ||
         (isEnemyMopUp && enemyTerritories[0] ? enemyTerritories[0] : null) ||
         [...preferredFrontline].sort((a, b) => a.garrison - b.garrison)[0] ||
         enemyTerritories[0];
@@ -751,13 +873,17 @@ export function evaluateWartimeAiOperations(params: {
         if (route.reachable && route.hops.length > 0) {
           const firstHopId = route.hops[0];
           const firstHopTerr = nextTerritories[firstHopId];
-          const moveRatio = isEnemyMopUp ? 0.74 : 0.65;
+          const moveRatio = isPlayerWarAlly
+            ? 0.82
+            : aggressiveCleanupMode
+            ? 0.78
+            : 0.65;
           const moveTroops = Math.round(srcRear.garrison * moveRatio);
 
           writeTerritory(srcRear.id, {
             ...srcRear,
             garrison: Math.max(
-              isEnemyMopUp ? 700 : 1200,
+              isPlayerWarAlly || aggressiveCleanupMode ? 500 : 1200,
               srcRear.garrison - moveTroops
             ),
             units: scaleUnitComp(srcRear.units, 1 - moveRatio),
@@ -783,7 +909,7 @@ export function evaluateWartimeAiOperations(params: {
             routeQueue: route.hops.slice(1),
             troops: moveTroops,
             units: scaleUnitComp(srcRear.units, moveRatio),
-            progress: 18,
+            progress: 0,
             isAttack: isFirstHopAttack,
           });
 
@@ -807,14 +933,24 @@ export function evaluateWartimeAiOperations(params: {
 
     const coastalStrongProvs = actorCoastalList
       .map((p) => nextTerritories[p.id])
-      .filter((p) => p && p.garrison >= 6500 && !p.siege && Boolean(p.centroid))
+      .filter(
+        (p) =>
+          p &&
+          p.garrison >= (isPlayerWarAlly ? 2400 : 6500) &&
+          !p.siege &&
+          Boolean(p.centroid)
+      )
       .sort((a, b) => b.garrison - a.garrison);
     if (coastalStrongProvs.length === 0) continue;
 
     const srcCoast = coastalStrongProvs[0];
-    const navalSendRatio = srcCoast.isCapital ? 0.45 : 0.55;
+    const navalSendRatio = isPlayerWarAlly
+      ? 0.78
+      : srcCoast.isCapital
+      ? 0.45
+      : 0.55;
     const navalTroops = Math.round(srcCoast.garrison * navalSendRatio);
-    if (navalTroops < 3000) continue;
+    if (navalTroops < (isPlayerWarAlly ? 1600 : 3000)) continue;
 
     // 4A. Counter-Fleet: intercept a hostile SeaArmy blockading our coastline
     const hostileNearFleet = seaArmies
@@ -854,7 +990,7 @@ export function evaluateWartimeAiOperations(params: {
         isNaval: true,
         troops: navalTroops,
         units: scaleUnitComp(srcCoast.units, navalSendRatio),
-        progress: 16,
+        progress: 0,
         isAttack: true,
       });
       if (hostileNearFleet.ownerId === playerNationId) {
@@ -924,7 +1060,7 @@ export function evaluateWartimeAiOperations(params: {
         isNaval: true,
         troops: navalTroops,
         units: scaleUnitComp(srcCoast.units, navalSendRatio),
-        progress: 14,
+        progress: 0,
         isAttack: true,
       });
       if (amphibTarget.ownerId === playerNationId) {

@@ -18,6 +18,7 @@ import {
   relationKey,
   WAR_DECLARATION_BASE_AE,
 } from '../core/diplomacyHelpers';
+import { evacuateInvalidStationedArmies } from '../core/stationedArmyHelpers';
 import {
   adjustAggressiveExpansionGain,
   resolveWarParticipants,
@@ -166,18 +167,27 @@ export function executeDiplomaticActionDomain(params: {
         [targetNationId]: tick,
       },
     };
+    const insultRelations = {
+      ...relations,
+      [key]: {
+        ...currentRel,
+        isAllied: false,
+        allianceType: null,
+        hasNonAggression: false,
+        score: Math.max(-100, currentRel.score - 30),
+      },
+    };
+    const clonedInsultTerrs = { ...territories };
+    const insultEvac = evacuateInvalidStationedArmies({
+      territories: clonedInsultTerrs,
+      nations,
+      relations: insultRelations,
+      wars,
+    });
     return {
       nations: { ...nations, [playerNationId]: updatedInsultNation },
-      relations: {
-        ...relations,
-        [key]: {
-          ...currentRel,
-          isAllied: false,
-          allianceType: null,
-          hasNonAggression: false,
-          score: Math.max(-100, currentRel.score - 30),
-        },
-      },
+      ...(insultEvac.evacuatedCount > 0 ? { territories: clonedInsultTerrs } : {}),
+      relations: insultRelations,
       newsEvents: prependNews(
         newsEvents,
         tick,
@@ -201,18 +211,21 @@ export function executeDiplomaticActionDomain(params: {
       : spendDiplomacyPoints(playerNation, DIPLOMACY_POINT_COSTS.NON_AGGRESSION || 0);
     if ('error' in spent) return { toast: spent.error };
     sound.playTreaty();
+    const isCancelling = currentRel.hasNonAggression;
     return {
       nations: { ...nations, [playerNationId]: spent.nation },
       relations: {
         ...relations,
         [key]: {
           ...currentRel,
-          hasNonAggression: !currentRel.hasNonAggression,
-          score: Math.min(100, currentRel.score + 10),
+          hasNonAggression: !isCancelling,
+          score: isCancelling
+            ? Math.max(-100, currentRel.score - 8)
+            : Math.min(100, currentRel.score + 10),
         },
       },
-      toast: currentRel.hasNonAggression
-        ? `${target.name} ile Saldırmazlık Paktı sona erdirildi.`
+      toast: isCancelling
+        ? `${target.name} ile Saldırmazlık Paktı sona erdirildi (-8 İlişki).`
         : `${target.name} ile Karşılıklı Saldırmazlık Paktı imzalandı!`,
     };
   }
@@ -228,18 +241,33 @@ export function executeDiplomaticActionDomain(params: {
       : spendDiplomacyPoints(playerNation, DIPLOMACY_POINT_COSTS.MILITARY_ACCESS || 0);
     if ('error' in spent) return { toast: spent.error };
     sound.playTreaty();
+    const updatedRelations = {
+      ...relations,
+      [key]: {
+        ...currentRel,
+        hasMilitaryAccess: !currentRel.hasMilitaryAccess,
+        score: currentRel.hasMilitaryAccess
+          ? currentRel.score
+          : Math.min(100, currentRel.score + 8),
+      },
+    };
+    let nextTerritories: Record<string, Territory> | undefined;
+    if (currentRel.hasMilitaryAccess) {
+      const clonedTerrs = { ...territories };
+      const evac = evacuateInvalidStationedArmies({
+        territories: clonedTerrs,
+        nations,
+        relations: updatedRelations,
+        wars,
+      });
+      if (evac.evacuatedCount > 0) {
+        nextTerritories = clonedTerrs;
+      }
+    }
     return {
       nations: { ...nations, [playerNationId]: spent.nation },
-      relations: {
-        ...relations,
-        [key]: {
-          ...currentRel,
-          hasMilitaryAccess: !currentRel.hasMilitaryAccess,
-          score: currentRel.hasMilitaryAccess
-            ? currentRel.score
-            : Math.min(100, currentRel.score + 8),
-        },
-      },
+      ...(nextTerritories ? { territories: nextTerritories } : {}),
+      relations: updatedRelations,
       toast: currentRel.hasMilitaryAccess
         ? `${target.name} ile askeri geçiş anlaşması iptal edildi.`
         : `${target.name} topraklarından Askeri Geçiş İzni alındı!`,
@@ -260,20 +288,24 @@ export function executeDiplomaticActionDomain(params: {
       : spendDiplomacyPoints(playerNation, DIPLOMACY_POINT_COSTS.TRADE || 0);
     if ('error' in spent) return { toast: spent.error };
     sound.playTreaty();
+    const isCancelling = currentRel.hasTradeAgreement;
     return {
       nations: { ...nations, [playerNationId]: spent.nation },
       relations: {
         ...relations,
         [key]: {
           ...currentRel,
-          hasTradeAgreement: !currentRel.hasTradeAgreement,
-          hasEmbargo: false,
-          embargoingNationIds: [],
-          score: Math.min(100, currentRel.score + 10),
+          hasTradeAgreement: !isCancelling,
+          ...(isCancelling
+            ? {}
+            : { hasEmbargo: false, embargoingNationIds: [] }),
+          score: isCancelling
+            ? Math.max(-100, currentRel.score - 5)
+            : Math.min(100, currentRel.score + 10),
         },
       },
-      toast: currentRel.hasTradeAgreement
-        ? `${target.name} ile ticaret anlaşması feshedildi.`
+      toast: isCancelling
+        ? `${target.name} ile ticaret anlaşması feshedildi (-5 İlişki).`
         : `${target.name} ile Serbest Ticaret Anlaşması imzalandı!`,
     };
   }
@@ -285,15 +317,24 @@ export function executeDiplomaticActionDomain(params: {
     const isCurrentlyDefensive = currentRel.allianceType === 'DEFENSIVE';
     if (isCurrentlyDefensive) {
       sound.playClick();
-      return {
-        relations: {
-          ...relations,
-          [key]: {
-            ...currentRel,
-            isAllied: false,
-            allianceType: null,
-          },
+      const updatedRelations = {
+        ...relations,
+        [key]: {
+          ...currentRel,
+          isAllied: false,
+          allianceType: null,
         },
+      };
+      const clonedTerrs = { ...territories };
+      const evac = evacuateInvalidStationedArmies({
+        territories: clonedTerrs,
+        nations,
+        relations: updatedRelations,
+        wars,
+      });
+      return {
+        ...(evac.evacuatedCount > 0 ? { territories: clonedTerrs } : {}),
+        relations: updatedRelations,
         newsEvents: prependNews(
           newsEvents,
           tick,
@@ -350,15 +391,24 @@ export function executeDiplomaticActionDomain(params: {
     const isCurrentlyOffensive = currentRel.allianceType === 'OFFENSIVE';
     if (isCurrentlyOffensive) {
       sound.playClick();
-      return {
-        relations: {
-          ...relations,
-          [key]: {
-            ...currentRel,
-            isAllied: false,
-            allianceType: null,
-          },
+      const updatedRelations = {
+        ...relations,
+        [key]: {
+          ...currentRel,
+          isAllied: false,
+          allianceType: null,
         },
+      };
+      const clonedTerrs = { ...territories };
+      const evac = evacuateInvalidStationedArmies({
+        territories: clonedTerrs,
+        nations,
+        relations: updatedRelations,
+        wars,
+      });
+      return {
+        ...(evac.evacuatedCount > 0 ? { territories: clonedTerrs } : {}),
+        relations: updatedRelations,
         newsEvents: prependNews(
           newsEvents,
           tick,
@@ -427,13 +477,17 @@ export function executeDiplomaticActionDomain(params: {
           ...currentRel,
           hasEmbargo: nextEmbargoingNationIds.length > 0,
           embargoingNationIds: nextEmbargoingNationIds,
-          hasTradeAgreement: false,
-          score: Math.max(-100, currentRel.score - 20),
+          hasTradeAgreement: alreadyEmbargoing
+            ? currentRel.hasTradeAgreement
+            : false,
+          score: alreadyEmbargoing
+            ? Math.min(100, currentRel.score + 10)
+            : Math.max(-100, currentRel.score - 20),
         },
       },
       toast: alreadyEmbargoing
-        ? `${target.name} üzerindeki ticaret ambargosu kaldırıldı.`
-        : `${target.name} ekonomisine Ticaret Ambargosu uygulandı!`,
+        ? `${target.name} üzerindeki ticaret ambargosu kaldırıldı (+10 İlişki).`
+        : `${target.name} ekonomisine Ticaret Ambargosu uygulandı (-20 İlişki)!`,
     };
   }
 
@@ -526,11 +580,18 @@ export function executeDiplomaticActionDomain(params: {
           ...t,
           ownerId: playerNationId,
           coreOwnerId: playerNationId,
+          isCapital: false,
           assimilation: 100,
           isAssimilating: false,
           unrest: 8,
           isOccupied: false,
           occupiedById: undefined,
+          occupiedFromId: undefined,
+          fiefLordId: undefined,
+          constructionQueue: [],
+          recruitmentQueue: [],
+          missionary: null,
+          siege: null,
         };
       }
     });
@@ -553,12 +614,25 @@ export function executeDiplomaticActionDomain(params: {
       relations,
       wars,
     });
+    const nextWars = purged.wars || wars;
+    evacuateInvalidStationedArmies({
+      territories: nextTerrs,
+      nations: purged.nations,
+      relations: purged.relations,
+      wars: nextWars,
+    });
+    const cleanedMovements = movements.filter(
+      (m) => m.ownerId !== targetNationId
+    );
 
     return {
       territories: nextTerrs,
       nations: purged.nations,
       relations: purged.relations,
       ...(purged.wars ? { wars: purged.wars } : {}),
+      ...(cleanedMovements.length !== movements.length
+        ? { movements: cleanedMovements }
+        : {}),
       newsEvents: prependNews(
         newsEvents,
         tick,
@@ -805,9 +879,12 @@ export function executeDiplomaticActionDomain(params: {
       );
     })[0];
 
-    const newGarrison = Math.max(400, Math.round(bestFortProv.garrison * 0.86));
+    const newGarrison = Math.min(
+      bestFortProv.garrison,
+      Math.max(400, Math.round(bestFortProv.garrison * 0.86))
+    );
     const ratio = newGarrison / Math.max(1, bestFortProv.garrison);
-    const casualties = bestFortProv.garrison - newGarrison;
+    const casualties = Math.max(0, bestFortProv.garrison - newGarrison);
     const currentWallHp = bestFortProv.castleWallHp ?? 100;
     const nextWallHp = Math.min(currentWallHp, Math.min(35, Math.max(15, currentWallHp - 55)));
     const nextSiege = bestFortProv.siege
@@ -893,7 +970,7 @@ export function executeDiplomaticActionDomain(params: {
       Math.max(300, Math.round(revoltProv.garrison * 0.22)),
       Math.max(0, revoltProv.garrison - 400)
     );
-    const nextGarrison = Math.max(400, revoltProv.garrison - revoltDamage);
+    const nextGarrison = Math.max(0, revoltProv.garrison - revoltDamage);
     const ratio = nextGarrison / Math.max(1, revoltProv.garrison);
 
     sound.playClick();
@@ -986,7 +1063,11 @@ export function executeDiplomaticActionDomain(params: {
           score: Math.max(-100, currentRel.score - 12),
         },
       },
-      toast: `Hazine & Bilim Sızdırıldı (${target.name}): Net +${stolenGold - goldCost} Altın ve +${stolenResearch} Araştırma Puanı ele geçirildi!`,
+      toast: (() => {
+        const netGold = stolenGold - goldCost;
+        const netStr = netGold >= 0 ? `+${netGold}` : `${netGold}`;
+        return `Hazine & Bilim Sızdırıldı (${target.name}): Net ${netStr} Altın ve +${stolenResearch} Araştırma Puanı ele geçirildi!`;
+      })(),
     };
   }
 

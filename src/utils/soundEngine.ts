@@ -217,7 +217,7 @@ class SoundEngine {
     else if (unique.has('TREATY')) chosen = 'TREATY';
     else if (unique.has('COMBAT_CLASH') && speed <= 4) chosen = 'COMBAT_CLASH';
     else if (unique.has('TAX_COIN') && speed <= 3) chosen = 'TAX_COIN';
-    else if (unique.has('BUILD')) chosen = 'BUILD';
+    else if (unique.has('BUILD') && speed <= 2) chosen = 'BUILD';
     else if (unique.has('RECRUIT')) chosen = 'RECRUIT';
     else if (unique.has('MARCH') && speed <= 3) chosen = 'MARCH';
     else if (unique.has('SELECT_TERRITORY') && speed <= 3)
@@ -233,7 +233,7 @@ class SoundEngine {
     else if (chosen === 'TREATY') this.playTreaty();
     else if (chosen === 'COMBAT_CLASH') this.playBattleClash();
     else if (chosen === 'TAX_COIN') this.playCoin();
-    else if (chosen === 'BUILD') this.playBuild();
+    else if (chosen === 'BUILD') this.playBuildSoftTick();
     else if (chosen === 'RECRUIT') this.playRecruit();
     else if (chosen === 'MARCH') this.playMarch();
     else if (chosen === 'SELECT_TERRITORY') this.playSelectTerritory();
@@ -288,29 +288,58 @@ class SoundEngine {
     osc.stop(now + 0.07);
   }
 
+  /**
+   * Soft, warm, low-frequency wooden/parchment tap with zero vibration and >=2500ms cooldown
+   * so consecutive building completions never feel harsh or jarring.
+   */
   public playBuild() {
-    if (!this.enabled || !this.canPlayCue('build', 350)) return;
-    this.vibrate([10, 22, 12]);
+    if (!this.enabled || !this.canPlayCue('build', 2500)) return;
     this.init();
     if (!this.ctx) return;
-    if (this.playSample('build', 0.56, 1.0)) return;
 
     const now = this.ctx.currentTime;
-    const filter = this.createWarmFilter(640);
-    [220, 293.66, 369.99].forEach((freq, idx) => {
-      if (!this.ctx) return;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now + idx * 0.055);
-      gain.gain.setValueAtTime(0.001, now + idx * 0.055);
-      gain.gain.linearRampToValueAtTime(0.042, now + idx * 0.055 + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0008, now + idx * 0.055 + 0.14);
-      osc.connect(gain);
-      gain.connect(filter || this.ctx.destination);
-      osc.start(now + idx * 0.055);
-      osc.stop(now + idx * 0.055 + 0.15);
-    });
+    const filter = this.createWarmFilter(260);
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(148, now);
+    osc.frequency.exponentialRampToValueAtTime(92, now + 0.065);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.022, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0006, now + 0.072);
+
+    osc.connect(gain);
+    gain.connect(filter || this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.078);
+  }
+
+  /**
+   * Background tick completion cue: strictly silent vibration, ultra-subtle low parchment tap
+   * throttled to at least 2.8s so sequential background builds never fatigue the player.
+   */
+  private playBuildSoftTick() {
+    if (!this.enabled || !this.canPlayCue('build', 2800)) return;
+    this.init();
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const filter = this.createWarmFilter(210);
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(126, now);
+    osc.frequency.exponentialRampToValueAtTime(84, now + 0.055);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.014, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.062);
+
+    osc.connect(gain);
+    gain.connect(filter || this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.068);
   }
 
   public playMarch() {

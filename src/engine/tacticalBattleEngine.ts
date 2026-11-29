@@ -265,25 +265,33 @@ export function resolveTacticalRound(
     defDroneShare * 0.35;
   const defEffectivePower = currentState.defenderTroops * defPowerMultiplier;
 
-  // Casualty Calculations per round
-  const attCasualtyMitigation =
-    Math.max(0, attCard.casualtyReductionPct / 100) +
-    (attCmd?.casualtyReduction || 0) / 100;
-  const defCasualtyMitigation =
-    Math.max(0, defCard.casualtyReductionPct / 100) +
-    (defCmd?.casualtyReduction || 0) / 100;
+  // Casualty Calculations per round (negative casualtyReductionPct increases risk, e.g. ALL_OUT_CHARGE -10%)
+  const attCasualtyMitigation = Math.max(
+    -0.35,
+    Math.min(
+      0.5,
+      attCard.casualtyReductionPct / 100 + (attCmd?.casualtyReduction || 0) / 100
+    )
+  );
+  const defCasualtyMitigation = Math.max(
+    -0.35,
+    Math.min(
+      0.5,
+      defCard.casualtyReductionPct / 100 + (defCmd?.casualtyReduction || 0) / 100
+    )
+  );
 
   const rawAttLoss = Math.round(
     (defEffectivePower / (attEffectivePower + 1000)) *
       currentState.attackerTroops *
       0.18 *
-      (1 - Math.min(0.5, attCasualtyMitigation))
+      (1 - attCasualtyMitigation)
   );
   const rawDefLoss = Math.round(
     (attEffectivePower / (defEffectivePower + 1000)) *
       currentState.defenderTroops *
       0.22 *
-      (1 - Math.min(0.5, defCasualtyMitigation))
+      (1 - defCasualtyMitigation)
   );
 
   const nextAttTroops = Math.max(0, currentState.attackerTroops - rawAttLoss);
@@ -311,7 +319,7 @@ export function resolveTacticalRound(
 
   // Build narrative combat log
   const newLogs: string[] = [
-    `RAUND ${roundNum}: Taarruz Doktrini: [${attCard.name}] ⚡ Savunma Doktrini: [${defCard.name}]`,
+    `RAUND ${roundNum}: Taarruz Doktrini: [${attCard.name}] vs Savunma Doktrini: [${defCard.name}]`,
     `Çarpışma: ${attackerNation.name} -${rawAttLoss.toLocaleString('tr-TR')} asker kaybetti · ${defenderNation.name} -${rawDefLoss.toLocaleString('tr-TR')} asker kaybetti.`,
   ];
 

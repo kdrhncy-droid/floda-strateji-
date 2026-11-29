@@ -7,6 +7,7 @@ import {
   CrisisEventDefinition,
   DiplomaticEnvoy,
   DiplomaticRelation,
+  EnemyPeaceDictateOffer,
   GameModeId,
   IncomingDiplomaticOffer,
   Nation,
@@ -65,6 +66,7 @@ export interface GameTickInput {
   aiCommanderEnabled?: boolean;
   aiCommanderStance?: AiCommanderStance;
   activeIncomingOffer?: IncomingDiplomaticOffer | null;
+  activeEnemyPeaceDictate?: EnemyPeaceDictateOffer | null;
   diplomaticEnvoys?: DiplomaticEnvoy[];
   worldSeed?: number;
   campaignDifficulty?: CampaignDifficulty;
@@ -85,6 +87,7 @@ export interface GameTickOutput {
   triggeredTacticalBattle: TacticalBattleState | null;
   triggeredCrisis: CrisisEventDefinition | null;
   triggeredSuccession: SuccessionEvent | null;
+  triggeredEnemyPeaceDictate?: EnemyPeaceDictateOffer | null;
   incomingDiplomaticOffer?: IncomingDiplomaticOffer | null;
   clearIncomingOffer?: boolean;
   postPeaceAssimilationPrompt?: PostPeaceAssimilationPrompt;
@@ -211,6 +214,7 @@ export interface TickContext {
   readonly triggeredTacticalBattle: TacticalBattleState | null;
   triggeredCrisis: CrisisEventDefinition | null;
   triggeredSuccession: SuccessionEvent | null;
+  triggeredEnemyPeaceDictate: EnemyPeaceDictateOffer | null;
   incomingDiplomaticOffer: IncomingDiplomaticOffer | null | undefined;
   clearIncomingOffer: boolean;
   postPeaceAssimilationPrompt: PostPeaceAssimilationPrompt | undefined;
@@ -284,6 +288,7 @@ export function createTickContext(input: GameTickInput): TickContext {
     triggeredTacticalBattle: null,
     triggeredCrisis: null,
     triggeredSuccession: null,
+    triggeredEnemyPeaceDictate: null,
     incomingDiplomaticOffer: undefined,
     clearIncomingOffer: false,
     postPeaceAssimilationPrompt: undefined,
@@ -523,6 +528,9 @@ export function finalizeTickOutput(ctx: TickContext): GameTickOutput {
     triggeredTacticalBattle: ctx.triggeredTacticalBattle,
     triggeredCrisis: ctx.triggeredCrisis,
     triggeredSuccession: ctx.triggeredSuccession,
+    ...(ctx.triggeredEnemyPeaceDictate
+      ? { triggeredEnemyPeaceDictate: ctx.triggeredEnemyPeaceDictate }
+      : {}),
     ...(ctx.incomingDiplomaticOffer !== undefined
       ? { incomingDiplomaticOffer: ctx.incomingDiplomaticOffer }
       : {}),

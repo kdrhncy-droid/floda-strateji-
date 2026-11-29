@@ -680,3 +680,194 @@ test('E2E UI Flow 4: AoH3 vertical tech list, monthly research cap card, and Tec
   await cDrawerAfter.unmount();
 });
 
+test('E2E UI Flow 5: ConstructionDrawer hides tech-locked buildings, EconomyDrawer invests with 1 click, Divan shows rank badge, and EnemyPeaceDictateModal applies terms', async () => {
+  ensureHappyDomInstalled();
+
+  const { useGameStore } = await import('../store/useGameStore');
+  const { ConstructionDrawer } = await import(
+    '../components/drawers/ConstructionDrawer'
+  );
+  const { EconomyDrawer } = await import('../components/drawers/EconomyDrawer');
+  const { DivanCapitalSection } = await import(
+    '../components/drawers/government/DivanCapitalSection'
+  );
+  const { EnemyPeaceDictateModal } = await import(
+    '../components/modals/EnemyPeaceDictateModal'
+  );
+  const { calculateNationEconomy } = await import('../engine/simulationEngine');
+  const { computeNationTechMetrics } = await import('../data/world2026Data');
+
+  await act(async () => {
+    useGameStore.getState().selectScenarioMode('EMPIRES_1440');
+    useGameStore.getState().selectPlayerNation('792');
+    useGameStore.getState().startNewGame();
+  });
+
+  // Strip sci_1 / sci_2 so tech-gated buildings (school, highSchool) are locked
+  await act(async () => {
+    const s = useGameStore.getState();
+    const p = s.nations[s.playerNationId];
+    useGameStore.setState({
+      nations: {
+        ...s.nations,
+        [s.playerNationId]: {
+          ...p,
+          treasury: 12000,
+          unlockedTechs: [],
+        },
+      },
+    });
+  });
+
+  const s = useGameStore.getState();
+  const p = s.nations[s.playerNationId];
+  const econ = calculateNationEconomy(
+    p,
+    s.territories,
+    s.nations,
+    s.relations,
+    s.movements,
+    s.wars,
+    s.gameMode,
+    s.seaArmies
+  );
+
+  // 1. ConstructionDrawer must strictly hide tech-locked buildings
+  const constructionView = await mountComponent(
+    React.createElement(ConstructionDrawer, {
+      activeTab: 'CONSTRUCTION',
+      playerNation: p,
+      selectedTerritory: null,
+      territories: s.territories,
+      nations: s.nations,
+      relations: s.relations,
+      wars: s.wars,
+      movements: s.movements,
+      battles: [],
+      playerEconomy: econ,
+      onClose: () => {},
+      onSelectTerritory: () => {},
+      onUpgradeBuilding: (tid: string, b: Parameters<typeof s.upgradeBuilding>[1]) =>
+        useGameStore.getState().upgradeBuilding(tid, b),
+      gameMode: 'EMPIRES_1440',
+    } as unknown as React.ComponentProps<typeof ConstructionDrawer>)
+  );
+
+  assert.equal(
+    constructionView.container.querySelector('[data-testid="construction-item-bld:school"]'),
+    null,
+    'Tech-locked school building must NOT be rendered in ConstructionDrawer'
+  );
+  assert.equal(
+    constructionView.container.querySelector('[data-testid="construction-item-bld:highSchool"]'),
+    null,
+    'Tech-locked highSchool building must NOT be rendered in ConstructionDrawer'
+  );
+  assert.ok(
+    constructionView.container.querySelector('[data-testid="construction-item-bld:factory"]'),
+    'Unlocked factory building must render in ConstructionDrawer'
+  );
+  await constructionView.unmount();
+
+  // 2. EconomyDrawer CITIES tab has direct 1-click gold invest button
+  let investedCall: { tid: string; b: string } | null = null;
+  const ecoView = await mountComponent(
+    React.createElement(EconomyDrawer, {
+      activeTab: 'ECONOMY',
+      playerNation: p,
+      selectedTerritory: null,
+      territories: s.territories,
+      nations: s.nations,
+      relations: s.relations,
+      wars: s.wars,
+      movements: s.movements,
+      battles: [],
+      playerEconomy: econ,
+      onClose: () => {},
+      onSelectTerritory: () => {},
+      onUpgradeBuilding: (tid: string, b: string) => {
+        investedCall = { tid, b };
+      },
+      gameMode: 'EMPIRES_1440',
+    } as unknown as React.ComponentProps<typeof EconomyDrawer>)
+  );
+  const citiesTab = ecoView.container.querySelector(
+    '[data-testid="eco-tab-cities"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(citiesTab);
+  await act(async () => {
+    citiesTab!.click();
+  });
+  const firstInvestBtn = ecoView.container.querySelector(
+    'button[data-testid^="eco-city-invest-"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(firstInvestBtn, 'Cities tab must expose 1-click gold invest button');
+  await act(async () => {
+    firstInvestBtn!.click();
+  });
+  assert.ok(investedCall !== null, 'Clicking 1-click invest button must invoke onUpgradeBuilding');
+  await ecoView.unmount();
+
+  // 3. DivanCapitalSection renders World Rank Badge
+  const techMetrics = computeNationTechMetrics(p, s.territories, 'EMPIRES_1440', econ.dailyResearch);
+  const divanView = await mountComponent(
+    React.createElement(DivanCapitalSection, {
+      playerNation: p,
+      playerEconomy: econ,
+      capitalTerritory: s.territories[p.capitalTerritoryId] || null,
+      techMetrics,
+      modernizedMilTier: 1,
+      gameMode: 'EMPIRES_1440',
+      tick: s.tick,
+      playerWorldRank: 2,
+      onSelectTerritory: () => {},
+    })
+  );
+  assert.ok(
+    divanView.container
+      .querySelector('[data-testid="divan-world-rank-badge"]')
+      ?.textContent?.includes('#2'),
+    'DivanCapitalSection must display player world rank badge'
+  );
+  await divanView.unmount();
+
+  // 4. EnemyPeaceDictateModal displays victor terms and invokes onAccept
+  const otherNation = Object.values(s.nations).find(
+    (n) => n.id !== p.id && !n.isEliminated
+  )!;
+  let acceptedDictate = false;
+  const dictateView = await mountComponent(
+    React.createElement(EnemyPeaceDictateModal, {
+      offer: {
+        id: 'dictate_ui_test',
+        warId: 'war_ui_test',
+        warName: 'Test Yenilgi Savaşı',
+        winnerNationId: otherNation.id,
+        annexedTerritoryIds: [p.capitalTerritoryId],
+        annexedTerritoryNames: [s.territories[p.capitalTerritoryId]?.name || 'Başkent'],
+        goldReparations: 450,
+        vassalizePlayer: true,
+        playerRemainingProvincesAfter: 2,
+        createdTick: 40,
+      },
+      nations: s.nations,
+      territories: s.territories,
+      gameMode: 'EMPIRES_1440',
+      tick: 40,
+      onAccept: () => {
+        acceptedDictate = true;
+      },
+    })
+  );
+  const acceptBtn = dictateView.container.querySelector(
+    '[data-testid="accept-enemy-peace-dictate-btn"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(acceptBtn, 'EnemyPeaceDictateModal accept CTA must render');
+  await act(async () => {
+    acceptBtn!.click();
+  });
+  assert.equal(acceptedDictate, true);
+  await dictateView.unmount();
+});
+
+

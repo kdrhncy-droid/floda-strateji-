@@ -15,6 +15,7 @@ import {
 import { adjustAggressiveExpansionGain } from '../simulationEngine';
 import { autoResolveTacticalBattle } from '../tacticalBattleEngine';
 import { withUpdatedLordLoyalty } from '../pashaAndFiefEngine';
+import { scaleUnits } from '../core/unitHelpers';
 import { sound } from '../../utils/soundEngine';
 import {
   DomainActionPatch,
@@ -141,15 +142,25 @@ export function resolveTacticalBattleOutcomeDomain(params: {
           isCoreForConqueror ||
           preOccOwnerId === finalBattle.attackerNationId ||
           cur.rebelledFromOwnerId === finalBattle.attackerNationId;
+        const conqueredGarrison = Math.max(1000, outcome.attackerSurvivingTroops);
+        const conqueredInf = Math.round(conqueredGarrison * 0.7);
+        const conqueredArm = Math.round(conqueredGarrison * 0.2);
+        const conqueredAir = Math.max(0, conqueredGarrison - conqueredInf - conqueredArm);
         nextTerrs[finalBattle.territoryId] = {
           ...cur,
           ownerId: finalBattle.attackerNationId,
           isCapital: false,
-          garrison: Math.max(1000, outcome.attackerSurvivingTroops),
+          fiefLordId: undefined,
+          constructionQueue: [],
+          recruitmentQueue: [],
+          missionary: null,
+          siege: null,
+          stationedArmies: undefined,
+          garrison: conqueredGarrison,
           units: {
-            infantry: Math.round(outcome.attackerSurvivingTroops * 0.7),
-            armor: Math.round(outcome.attackerSurvivingTroops * 0.2),
-            airDrone: Math.round(outcome.attackerSurvivingTroops * 0.1),
+            infantry: conqueredInf,
+            armor: conqueredArm,
+            airDrone: conqueredAir,
           },
           unrest: isRightfulOwner ? Math.max(0, cur.unrest - 10) : Math.min(80, cur.unrest + 25),
           assimilation: isCoreForConqueror ? 100 : isRightfulOwner ? Math.max(30, cur.assimilation ?? 45) : 25,
@@ -207,9 +218,11 @@ export function resolveTacticalBattleOutcomeDomain(params: {
         }
       }
     } else {
+      const defSurvivors = Math.max(800, outcome.defenderSurvivingTroops);
       nextTerrs[finalBattle.territoryId] = {
         ...cur,
-        garrison: Math.max(800, outcome.defenderSurvivingTroops),
+        garrison: defSurvivors,
+        units: scaleUnits(cur.units, defSurvivors / Math.max(1, cur.garrison)),
         castleWallHp: finalBattle.castleWallHp,
       };
 
@@ -330,10 +343,10 @@ export function resolveTacticalBattleOutcomeDomain(params: {
       tick,
       gameMode,
       `${finalBattle.territoryName} Muharebesi Zaferi`,
-      `${winnerNation?.name} orduları ${finalBattle.territoryName} mevkiinde zafer kazandı (+${outcome.earnedResearch} 🔬, +${outcome.earnedInfluence} ⚜).`,
+      `${winnerNation?.name} orduları ${finalBattle.territoryName} mevkiinde zafer kazandı (+${outcome.earnedResearch} Araştırma, +${outcome.earnedInfluence} Nüfuz).`,
       'WAR'
     );
-    toast = `${finalBattle.territoryName} muharebesi kazanıldı (+${outcome.earnedResearch} 🔬)`;
+    toast = `${finalBattle.territoryName} muharebesi kazanıldı (+${outcome.earnedResearch} Araştırma)`;
   } else {
     sound.playDefeat();
     nextNews = prependNews(

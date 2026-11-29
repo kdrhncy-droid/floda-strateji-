@@ -143,7 +143,7 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         return {
           aiCommanderEnabled: true,
           toastMessage:
-            '🤖 Yapay Zekâ Komutanı hazır! Barıştasınız — yeni bir savaşta savunma ve taarruzu otomatik yönetecek.',
+            'Yapay Zekâ Komutanı hazır! Barıştasınız — yeni bir savaşta savunma ve taarruzu otomatik yönetecek.',
         };
       }
       const immediateRes = evaluatePlayerAiCommander({
@@ -165,13 +165,13 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
           movements: [...s.movements, ...immediateRes.newMovements],
           toastMessage:
             immediateRes.summaryToast ||
-            '🤖 Yapay Zekâ Komutanı aktif! Savaş cepheleri devralındı.',
+            'Yapay Zekâ Komutanı aktif! Savaş cepheleri devralındı.',
         };
       }
       return {
         aiCommanderEnabled: true,
         toastMessage:
-          '🤖 Yapay Zekâ Komutanı aktif! Uygun cephe fırsatı oluştuğunda birlikleri otomatik yönetecek.',
+          'Yapay Zekâ Komutanı aktif! Uygun cephe fırsatı oluştuğunda birlikleri otomatik yönetecek.',
       };
     }),
 
@@ -187,8 +187,8 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
       return {
         aiCommanderStance: stance,
         toastMessage: s.aiCommanderEnabled
-          ? `🤖 YZ Cephe Duruşu güncellendi: ${stanceName}`
-          : `🤖 YZ Cephe Duruşu seçildi: ${stanceName}`,
+          ? `YZ Cephe Duruşu güncellendi: ${stanceName}`
+          : `YZ Cephe Duruşu seçildi: ${stanceName}`,
       };
     }),
 
@@ -214,17 +214,57 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
             toastMessage: `${terr.name} surları zaten yıkılmış durumda.`,
           };
         }
+        const SIEGE_BOMBARD_COOLDOWN_DAYS = 10;
+        if (
+          terr.siege.lastBombardTick !== undefined &&
+          s.tick - terr.siege.lastBombardTick < SIEGE_BOMBARD_COOLDOWN_DAYS
+        ) {
+          const remDays = Math.max(
+            1,
+            SIEGE_BOMBARD_COOLDOWN_DAYS - (s.tick - terr.siege.lastBombardTick)
+          );
+          return {
+            toastMessage: `Topçu bataryaları yeniden mevzileniyor (${remDays} gün sonra tekrar bombardıman yapılabilir).`,
+          };
+        }
+        const SIEGE_BOMBARD_GOLD_COST = 100;
+        const playerNat = s.nations[s.playerNationId];
+        if (playerNat && playerNat.treasury < SIEGE_BOMBARD_GOLD_COST) {
+          return {
+            toastMessage: `Sur bombardımanı için ${SIEGE_BOMBARD_GOLD_COST} Altın gerekli.`,
+          };
+        }
         const wallAfter = Math.max(0, wallBefore - 20);
         return {
+          ...(playerNat
+            ? {
+                nations: {
+                  ...s.nations,
+                  [s.playerNationId]: {
+                    ...playerNat,
+                    treasury: Math.max(
+                      0,
+                      playerNat.treasury - SIEGE_BOMBARD_GOLD_COST
+                    ),
+                  },
+                },
+              }
+            : {}),
           territories: {
             ...s.territories,
             [territoryId]: {
               ...terr,
               castleWallHp: wallAfter,
-              siege: { ...terr.siege, wallIntegrity: wallAfter },
+              siege: {
+                ...terr.siege,
+                wallIntegrity: wallAfter,
+                lastBombardTick: s.tick,
+              },
             },
           },
-          toastMessage: `${terr.name} surları bombardımanla %${wallBefore} → %${wallAfter} düştü.`,
+          toastMessage: `${terr.name} surları bombardımanla %${wallBefore} → %${wallAfter} düştü${
+            playerNat ? ` (-${SIEGE_BOMBARD_GOLD_COST} Altın)` : ''
+          }.`,
         };
       }
 
@@ -303,14 +343,32 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
             btl.attackerUnits,
             attackerSurvivors
           );
+          const prevOwnerId = terr.ownerId;
+          const occupiedFromId =
+            terr.isOccupied && terr.occupiedFromId
+              ? terr.occupiedFromId
+              : prevOwnerId;
           updatedTerritories[territoryId] = {
             ...terr,
             ownerId: attackerSurvivors > 0 ? btl.attackerId : terr.ownerId,
             isOccupied: attackerSurvivors > 0,
             occupiedById: attackerSurvivors > 0 ? btl.attackerId : undefined,
+            occupiedFromId:
+              attackerSurvivors > 0 ? occupiedFromId : terr.occupiedFromId,
             isCapital: attackerSurvivors > 0 ? false : terr.isCapital,
             garrison: attackerSurvivors,
             units: occupyingUnits,
+            ...(attackerSurvivors > 0
+              ? {
+                  fiefLordId: undefined,
+                  constructionQueue: [],
+                  recruitmentQueue: [],
+                  siege: null,
+                  stationedArmies: undefined,
+                  missionary: null,
+                  isAssimilating: false,
+                }
+              : {}),
           };
 
           const playerNation = s.nations[s.playerNationId];
@@ -318,26 +376,36 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
             attackerSurvivors > 0 &&
             playerNation?.capitalTerritoryId === territoryId
           ) {
-            const remainingTerritories = Object.values(s.territories).filter(
-              (candidate) =>
-                candidate.id !== territoryId &&
-                candidate.ownerId === s.playerNationId
+            const remainingTerritories = Object.values(updatedTerritories).filter(
+              (candidate) => candidate.ownerId === s.playerNationId
             );
-            updatedNations = {
-              ...s.nations,
-              [s.playerNationId]:
-                remainingTerritories.length > 0
-                  ? {
-                      ...playerNation,
-                      capitalTerritoryId: remainingTerritories[0].id,
-                    }
-                  : { ...playerNation, isEliminated: true },
-            };
+            const hasActivePlayerWar = s.wars.some(
+              (w) =>
+                w.attackerId === s.playerNationId ||
+                w.defenderId === s.playerNationId ||
+                w.attackers.includes(s.playerNationId) ||
+                w.defenders.includes(s.playerNationId)
+            );
             if (remainingTerritories.length > 0) {
               const nextCapital = remainingTerritories[0];
+              updatedNations = {
+                ...s.nations,
+                [s.playerNationId]: {
+                  ...playerNation,
+                  capitalTerritoryId: nextCapital.id,
+                },
+              };
               updatedTerritories[nextCapital.id] = {
                 ...updatedTerritories[nextCapital.id],
                 isCapital: true,
+              };
+            } else if (!hasActivePlayerWar) {
+              updatedNations = {
+                ...s.nations,
+                [s.playerNationId]: {
+                  ...playerNation,
+                  isEliminated: true,
+                },
               };
             }
           }
@@ -393,7 +461,11 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         const retreatOutcome = evaluateCampaignOutcome(
           updatedTerritories,
           s.playerNationId,
-          s.dismissedVictoryBanner
+          s.dismissedVictoryBanner,
+          {
+            activeWars: updatedWars,
+            hasPendingEnemyPeaceDictate: Boolean(s.pendingEnemyPeaceDictate),
+          }
         );
 
         return {
@@ -439,11 +511,33 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
       }
 
       if (tactic === 'BOMBARD') {
+        const alreadyBombarded = isAttacker
+          ? Boolean(btl.attackerBombardUsed)
+          : Boolean(btl.defenderBombardUsed);
+        if (alreadyBombarded) {
+          return {
+            toastMessage:
+              'Topçu bombardımanı bu muharebede zaten kullanıldı.',
+          };
+        }
         const enemyTroops = isAttacker ? btl.defenderTroops : btl.attackerTroops;
         const hit = Math.max(
           0,
           Math.min(Math.max(0, enemyTroops - 200), Math.round(enemyTroops * 0.15))
         );
+        if (hit <= 0) {
+          return {
+            toastMessage:
+              'Düşman kuvveti 200 asker tabanında; bombardıman ek kayıp vermedi.',
+          };
+        }
+        const BATTLE_BOMBARD_GOLD_COST = 120;
+        const playerNat = s.nations[s.playerNationId];
+        if (playerNat && playerNat.treasury < BATTLE_BOMBARD_GOLD_COST) {
+          return {
+            toastMessage: `Topçu ateşi emri için ${BATTLE_BOMBARD_GOLD_COST} Altın gerekli.`,
+          };
+        }
         const remainingTroops = Math.max(0, enemyTroops - hit);
         const enemyUnits = isAttacker ? btl.defenderUnits : btl.attackerUnits;
         const remainingUnits = scaleUnits(
@@ -457,13 +551,28 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
           attackerUnits: isAttacker ? btl.attackerUnits : remainingUnits,
           defenderTroops: isAttacker ? remainingTroops : btl.defenderTroops,
           defenderUnits: isAttacker ? remainingUnits : btl.defenderUnits,
+          attackerBombardUsed: isAttacker ? true : btl.attackerBombardUsed,
+          defenderBombardUsed: isDefender ? true : btl.defenderBombardUsed,
         };
         return {
+          ...(playerNat
+            ? {
+                nations: {
+                  ...s.nations,
+                  [s.playerNationId]: {
+                    ...playerNat,
+                    treasury: Math.max(
+                      0,
+                      playerNat.treasury - BATTLE_BOMBARD_GOLD_COST
+                    ),
+                  },
+                },
+              }
+            : {}),
           battles: updatedBattles,
-          toastMessage:
-            hit > 0
-              ? `Topçu ateşi düşman kuvvetlerine ${hit.toLocaleString('tr-TR')} asker kayıp verdirdi.`
-              : 'Düşman kuvveti 200 asker tabanında; bombardıman ek kayıp vermedi.',
+          toastMessage: `Topçu ateşi düşman kuvvetlerine ${hit.toLocaleString('tr-TR')} asker kayıp verdirdi${
+            playerNat ? ` (-${BATTLE_BOMBARD_GOLD_COST} Altın)` : ''
+          }.`,
         };
       }
 
@@ -746,6 +855,9 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
       12
     );
     const lord = COMMANDERS.find((c) => c.id === lordId);
+    const grantRetinue = !t.fiefRetinueGranted;
+    const retinueBonus = grantRetinue ? 1500 : 0;
+    const baseInf = t.units?.infantry ?? t.garrison;
     set({
       nations: {
         ...nations,
@@ -756,14 +868,18 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         [territoryId]: {
           ...t,
           fiefLordId: lordId,
-          garrison: t.garrison + 1500,
+          fiefRetinueGranted: true,
+          garrison: t.garrison + retinueBonus,
           units: {
-            ...t.units,
-            infantry: (t.units?.infantry || t.garrison) + 1500,
+            infantry: baseInf + retinueBonus,
+            armor: t.units?.armor ?? 0,
+            airDrone: t.units?.airDrone ?? 0,
           },
         },
       },
-      toastMessage: `${t.name} Tımarı ${lord?.name} komutasına verildi! (+12 Sadakat, +1.500 Muhafız yerleşti)`,
+      toastMessage: grantRetinue
+        ? `${t.name} Tımarı ${lord?.name} komutasına verildi! (+12 Sadakat, +1.500 Muhafız yerleşti)`
+        : `${t.name} Tımarı ${lord?.name} komutasına devredildi! (+12 Sadakat)`,
     });
   },
 
@@ -801,7 +917,7 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
     if ((p.clanInfluence ?? 0) < 35) {
       set({
         toastMessage:
-          'Lordu Sancağa çağırmak için 35 ⚜ Klan Nüfuzu gerekli.',
+          'Lordu Sancağa çağırmak için 35 Klan Nüfuzu gerekli.',
       });
       return;
     }
@@ -828,6 +944,7 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         method,
         territories: s.territories,
         nations: s.nations,
+        wars: s.wars,
         playerNationId: s.playerNationId,
         gameMode: s.gameMode,
       })
@@ -854,7 +971,7 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         id: `raid_${s.tick}_${Math.random().toString(36).slice(2, 7)}`,
         tick: s.tick,
         dateStr: formatGameDate(s.tick, s.gameMode),
-        title: `🏴‍☠️ Ticaret Hattı Baskını (+${res.plunderedGold} Altın)`,
+        title: `Ticaret Hattı Baskını (+${res.plunderedGold} Altın)`,
         description: `Akıncı ve donanma müfrezelerimiz ${res.targetNationName} kontrolündeki (${res.corridorName}) hattını vurarak +${res.plunderedGold} Altın ganimet ele geçirdi!`,
         type: 'WAR',
       },

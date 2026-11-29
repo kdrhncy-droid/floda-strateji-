@@ -84,11 +84,15 @@ interface WorldMapCanvasProps {
   zoomCommand?: { factor: number; seq: number } | null;
   /** Bottom-right AoH3 world plate (visible on all viewports with minimize button). */
   showMinimap?: boolean;
+  /** True when SelectedProvinceBar or SeaArmyBar is visible on mobile portrait so Minimap avoids overlapping it. */
+  hasBottomSelection?: boolean;
   /** Optional HUD stack (notifications / chronicle) pinned directly above the bottom-right minimap. */
   minimapTopSlot?: React.ReactNode;
   timelapseMode?: boolean;
   onSetMapMode?: (mode: MapMode) => void;
   onSelectTerritory: (territoryId: string | null) => void;
+  /** Optional direct-build map click handler when Construction drawer has an active building/specialty selected. Returns true if consumed. */
+  onQuickBuildTerritory?: ((territoryId: string) => boolean) | null;
   onSelectSeaArmy?: (seaArmyId: string | null) => void;
   onExecuteArmyMove: (fromId: string, toId: string) => void;
   onEmbarkToSea?: (
@@ -131,10 +135,12 @@ export const WorldMapCanvas: React.FC<WorldMapCanvasProps> = ({
   focusCoordsSignal = null,
   zoomCommand = null,
   showMinimap = true,
+  hasBottomSelection = false,
   minimapTopSlot,
   timelapseMode = false,
   onSetMapMode,
   onSelectTerritory,
+  onQuickBuildTerritory = null,
   onSelectSeaArmy,
   onExecuteArmyMove,
   onEmbarkToSea,
@@ -203,6 +209,31 @@ export const WorldMapCanvas: React.FC<WorldMapCanvasProps> = ({
     return () => performanceTelemetry.stop();
   }, []);
 
+  const prevPlayerGarrisonsRef = useRef<Map<string, number>>(new Map());
+  const garrisonPulseUntilRef = useRef<Record<string, number>>({});
+
+  useEffect(() => {
+    const now = Date.now();
+    const prevMap = prevPlayerGarrisonsRef.current;
+    const nextMap = new Map<string, number>();
+    for (const t of Object.values(territories)) {
+      if (!t || t.ownerId !== playerNationId) continue;
+      const g = t.garrison || 0;
+      nextMap.set(t.id, g);
+      const prevG = prevMap.get(t.id);
+      if (prevG !== undefined && g > prevG + 50) {
+        garrisonPulseUntilRef.current[t.id] = now + 1400;
+      }
+    }
+    prevPlayerGarrisonsRef.current = nextMap;
+    // Prune expired pulses
+    for (const [id, until] of Object.entries(garrisonPulseUntilRef.current)) {
+      if (until <= now) {
+        delete garrisonPulseUntilRef.current[id];
+      }
+    }
+  }, [territories, playerNationId]);
+
   // Latest click context ref so gesture callback never goes stale across renders
   const clickContextRef = useRef({
     features,
@@ -214,6 +245,7 @@ export const WorldMapCanvas: React.FC<WorldMapCanvasProps> = ({
     timelapseMode,
     onExecuteArmyMove,
     onSelectTerritory,
+    onQuickBuildTerritory,
     onSelectSeaArmy,
     onEmbarkToSea,
     onDisembarkFromSea,
@@ -301,6 +333,9 @@ export const WorldMapCanvas: React.FC<WorldMapCanvasProps> = ({
         ctxState.onExecuteArmyMove(ctxState.armyOrderSourceId, hitId);
         return;
       }
+      if (ctxState.onQuickBuildTerritory && ctxState.onQuickBuildTerritory(hitId)) {
+        return;
+      }
       ctxState.onSelectTerritory(hitId);
     } else {
       // 3. Open ocean tap: embark coastal army or reposition sea army onto open sea
@@ -348,6 +383,7 @@ export const WorldMapCanvas: React.FC<WorldMapCanvasProps> = ({
     timelapseMode,
     onExecuteArmyMove,
     onSelectTerritory,
+    onQuickBuildTerritory,
     onSelectSeaArmy,
     onEmbarkToSea,
     onDisembarkFromSea,
@@ -693,6 +729,8 @@ export const WorldMapCanvas: React.FC<WorldMapCanvasProps> = ({
         visibleTerritoryIds,
         projectedCentroids,
         timelapseMode,
+        garrisonPulseUntilMs: garrisonPulseUntilRef.current,
+        nowMs: Date.now(),
       });
 
       ctx.restore();
@@ -700,12 +738,24 @@ export const WorldMapCanvas: React.FC<WorldMapCanvasProps> = ({
 
     drawOverlayFrame(nowMs);
 
-    // Run lightweight 60 FPS overlay interpolation strictly while armies are actively marching, smooth mode is on & clock is running
-    if (smoothArmyAnimations && movements.length > 0 && speed > 0) {
+    const hasActivePulses = Object.values(garrisonPulseUntilRef.current).some(
+      (until) => until > Date.now()
+    );
+
+    // Run lightweight 60 FPS overlay interpolation while armies are marching or garrison pulse glow is active
+    if (
+      (smoothArmyAnimations && movements.length > 0 && speed > 0) ||
+      hasActivePulses
+    ) {
       let rafId = 0;
       const step = (ts: number) => {
         drawOverlayFrame(ts);
-        rafId = window.requestAnimationFrame(step);
+        const stillPulsing = Object.values(garrisonPulseUntilRef.current).some(
+          (until) => until > Date.now()
+        );
+        if ((smoothArmyAnimations && movements.length > 0 && speed > 0) || stillPulsing) {
+          rafId = window.requestAnimationFrame(step);
+        }
       };
       rafId = window.requestAnimationFrame(step);
       return () => {
@@ -792,7 +842,10 @@ export const WorldMapCanvas: React.FC<WorldMapCanvasProps> = ({
       {showMinimap && (
         <div
           data-testid="minimap-hud-dock"
-          className="hud-minimap-dock absolute bottom-2 right-2 z-[22] flex flex-col items-end gap-1.5 pointer-events-none"
+          data-mobile-selection={hasBottomSelection ? 'true' : 'false'}
+          className={`hud-minimap-dock absolute bottom-2 right-2 z-[22] flex flex-col items-end gap-1.5 pointer-events-none ${
+            hasBottomSelection ? 'hud-minimap-avoid-selection' : ''
+          }`}
         >
           {minimapTopSlot}
           <AoH3Minimap
@@ -804,6 +857,7 @@ export const WorldMapCanvas: React.FC<WorldMapCanvasProps> = ({
             transform={transform}
             viewportWidth={containerRef.current?.clientWidth || 1024}
             viewportHeight={containerRef.current?.clientHeight || 640}
+            compactForMobileSelection={hasBottomSelection}
             onSetMapMode={onSetMapMode}
             onJumpToCoords={(coords) =>
               centerOnCoords(coords, Math.max(2.1, Math.min(6, transform.k)))

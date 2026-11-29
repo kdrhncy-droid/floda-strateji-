@@ -46,6 +46,8 @@ export interface RenderLabelsParams {
   visibleTerritoryIds: Set<string>;
   projectedCentroids?: Record<string, [number, number]>;
   timelapseMode?: boolean;
+  garrisonPulseUntilMs?: Record<string, number>;
+  nowMs?: number;
 }
 
 function formatTroopBadgeNumber(garrison: number, zoomK: number): string {
@@ -633,26 +635,42 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
         transform.k >= (isMobileViewport ? 1.35 : 1.2));
 
     const garrison = t.garrison || 0;
+    const stationedList = (t.stationedArmies || []).filter((st) => st && st.troops > 0);
+    const hasStationedArmies = stationedList.length > 0;
+    const hasPlayerQueueBadge =
+      !timelapseMode &&
+      isPlayerTerritory &&
+      transform.k >= 1.35 &&
+      Boolean(
+        (t.constructionQueue && t.constructionQueue.length > 0) ||
+          (t.recruitmentQueue && t.recruitmentQueue.length > 0)
+      );
+
     const wantsArmyShield =
       !timelapseMode &&
       !isResourceOrEcoLens &&
       !inBattle &&
       !canSeeSiege &&
-      (garrison > 0 || isSelected) &&
+      (garrison > 0 || isSelected || hasStationedArmies) &&
       (isSelected ||
+        hasStationedArmies ||
         (hasIntel &&
-          garrison >= 500 &&
-          (mapMode === 'MILITARY' ||
-            (isPlayerTerritory && transform.k >= 1.0) ||
-            (isEnemy && transform.k >= 1.0) ||
-            (isAlliedOrVassal &&
-              (isCapital || garrison >= 5000) &&
-              transform.k >= 1.25) ||
-            (isCapital && transform.k >= 1.85) ||
-            (garrison >= 6000 && transform.k >= 2.0) ||
-            transform.k >= (isMobileViewport ? 2.35 : 2.15))));
+          (garrison >= 300 && (isPlayerTerritory || isAlliedOrVassal)
+            ? transform.k >= 1.0
+            : garrison >= 500 &&
+              (mapMode === 'MILITARY' ||
+                (isEnemy && transform.k >= 1.0) ||
+                (isCapital && transform.k >= 1.85) ||
+                (garrison >= 6000 && transform.k >= 2.0) ||
+                transform.k >= (isMobileViewport ? 2.35 : 2.15)))));
 
-    if (!wantsName && !canSeeSiege && !wantsResourceBadge && !wantsArmyShield) {
+    if (
+      !wantsName &&
+      !canSeeSiege &&
+      !wantsResourceBadge &&
+      !wantsArmyShield &&
+      !hasPlayerQueueBadge
+    ) {
       continue;
     }
 
@@ -907,7 +925,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
       }
     }
 
-    // 1C. Compact Resource Icon & Investment Value Badge (in RESOURCES or ECONOMIC MapMode)
+    // 1C. Compact Resource Dot & Investment Value Badge (in RESOURCES or ECONOMIC MapMode)
     if (wantsResourceBadge) {
       const resMeta = RESOURCE_INFO[t.resource] || RESOURCE_INFO.TAHIL;
       const dev = calculateProvinceDevelopment(t, owner);
@@ -916,16 +934,17 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
       const pillText =
         mapMode === 'RESOURCES'
           ? showDetailText
-            ? `${resMeta.icon} ${resMeta.shortName} ${dev.effectiveResourceValue}A`
-            : `${resMeta.icon} ${dev.effectiveResourceValue}A`
+            ? `${resMeta.shortName} ${dev.effectiveResourceValue}A`
+            : `${resMeta.shortName.slice(0, 3).toUpperCase()} ${dev.effectiveResourceValue}A`
           : showDetailText
-          ? `★${dev.developmentScore}P · ${resMeta.icon}${dev.effectiveResourceValue}A`
-          : `★${dev.developmentScore}P`;
+          ? `${dev.developmentScore}P · ${resMeta.shortName} ${dev.effectiveResourceValue}A`
+          : `${dev.developmentScore}P`;
 
       const fontPx = isSelected ? 10 : transform.k >= 1.8 ? 9.2 : 8.4;
       const pillFont = `700 ${fontPx}px "JetBrains Mono", "Plus Jakarta Sans", sans-serif`;
       const textW = measureCachedTextWidth(ctx, pillFont, pillText);
-      const pillW = Math.max(34, textW + 10);
+      const dotReserve = 9;
+      const pillW = Math.max(38, textW + 10 + dotReserve);
       const pillH = isSelected ? 17 : 15;
       const rBox: PlacedBox = {
         x1: sx - pillW / 2 - 1,
@@ -954,146 +973,319 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
         ctx.fill();
         ctx.stroke();
 
+        // Crisp colored resource indicator dot
+        ctx.fillStyle = resMeta.color;
+        ctx.beginPath();
+        ctx.arc(rx + 6.5, resY, 2.7, 0, Math.PI * 2);
+        ctx.fill();
+
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = isSelected ? '#FEF08A' : '#F8FAFC';
-        ctx.fillText(pillText, sx, resY + 0.5);
+        ctx.fillText(pillText, sx + 4, resY + 0.5);
         ctx.restore();
       }
     }
 
-    // 2. Clean AoH3-Style Army Counter Plate (Graphical National Flag + Pure Troop Number, NO tiny soldier icons)
+    // 2. Clean AoH3-Style Army Counter Plates (Local Garrison + Stationed Allied/Player Armies stacked vertically)
     const garrison = t.garrison || 0;
-    if (wantsArmyShield && (garrison > 0 || isSelected)) {
-      const badgeY = namePlaced ? sy + 9 : sy + 2;
-      const troopStr = hasIntel
-        ? formatTroopBadgeNumber(garrison, transform.k)
-        : '?';
-      const flagCode = (owner?.flagCode || '??').slice(0, 3);
+    const stationedList = (t.stationedArmies || []).filter((st) => st && st.troops > 0);
+    const hasStationedArmies = stationedList.length > 0;
+    const isCompactZoom = transform.k < 1.55 && !isSelected;
+    const badgeH = isCompactZoom ? 16 : 18;
+    const flagBoxW = isCompactZoom ? 21 : 24;
+    const baseBadgeY = namePlaced ? sy + 9 : sy + 2;
+    let widestPlateW = 0;
 
-      const mainText = troopStr;
-      const isCompactZoom = transform.k < 1.55 && !isSelected;
-      const badgeH = isCompactZoom ? 16 : 18;
-      const flagBoxW = isCompactZoom ? 21 : 24;
-      const numBoxW = Math.max(
-        isCompactZoom ? 28 : 34,
-        mainText.length * (isCompactZoom ? 5.6 : 6.2) + 8
-      );
-      const badgeW = flagBoxW + numBoxW;
+    if (wantsArmyShield && (garrison > 0 || isSelected || hasStationedArmies)) {
+      interface StackPlate {
+        ownerId: string;
+        troops: number;
+        units?: Territory['units'];
+        isPlayer: boolean;
+        isEnemyPlate: boolean;
+        isAlliedPlate: boolean;
+        isLocalGarrison: boolean;
+      }
 
-      const badgeBox: PlacedBox = {
-        x1: sx - badgeW / 2 - 2,
-        y1: badgeY - badgeH / 2 - 2,
-        x2: sx + badgeW / 2 + 2,
-        y2: badgeY + badgeH / 2 + 2,
-      };
+      const platesToDraw: StackPlate[] = [];
+      if (garrison > 0 || (isSelected && !hasStationedArmies)) {
+        platesToDraw.push({
+          ownerId: t.ownerId,
+          troops: garrison,
+          units: t.units,
+          isPlayer: isPlayerTerritory,
+          isEnemyPlate: isEnemy,
+          isAlliedPlate: isAlliedOrVassal,
+          isLocalGarrison: true,
+        });
+      }
+      for (const st of stationedList) {
+        const stIsPlayer = st.ownerId === playerNationId;
+        const stIsAllied =
+          stIsPlayer ||
+          isNationPlayerOrAlly(st.ownerId, playerNationId, nations, relations);
+        platesToDraw.push({
+          ownerId: st.ownerId,
+          troops: st.troops,
+          units: st.units,
+          isPlayer: stIsPlayer,
+          isEnemyPlate: !stIsAllied && isEnemy,
+          isAlliedPlate: stIsAllied && !stIsPlayer,
+          isLocalGarrison: false,
+        });
+      }
 
-      const allowForcePlace = isSelected;
+      // Never hide player, player stationed, or allied armies behind label collision boxes!
+      const allowForcePlace =
+        isSelected || isPlayerTerritory || isAlliedOrVassal || hasStationedArmies;
+      const nowStamp = params.nowMs ?? Date.now();
+      const pulseUntil = params.garrisonPulseUntilMs?.[t.id] || 0;
+      const pulseRemaining = Math.max(0, pulseUntil - nowStamp);
+      const pulseRatio = pulseRemaining > 0 ? Math.min(1, pulseRemaining / 1400) : 0;
 
-      if (allowForcePlace || !collides(badgeBox)) {
-        placedBoxes.push(badgeBox);
+      platesToDraw.forEach((plate, stackIdx) => {
+        const plateOwner = nations[plate.ownerId];
+        const plateY = baseBadgeY - stackIdx * (badgeH + 3);
+        const troopStr =
+          hasIntel || plate.isPlayer || plate.isAlliedPlate
+            ? formatTroopBadgeNumber(plate.troops, transform.k)
+            : '?';
+        const flagCode = (plateOwner?.flagCode || '??').slice(0, 3);
+        const numBoxW = Math.max(
+          isCompactZoom ? 28 : 34,
+          troopStr.length * (isCompactZoom ? 5.6 : 6.2) + 8
+        );
+        const badgeW = flagBoxW + numBoxW;
+        widestPlateW = Math.max(widestPlateW, badgeW);
 
-        const bx = sx - badgeW / 2;
-        const by = badgeY - badgeH / 2;
+        const badgeBox: PlacedBox = {
+          x1: sx - badgeW / 2 - 2,
+          y1: plateY - badgeH / 2 - 2,
+          x2: sx + badgeW / 2 + 2,
+          y2: plateY + badgeH / 2 + 2,
+        };
 
-        // Clean AoH3 Counter Plate Body (crisp, non-glowing)
-        ctx.fillStyle = isPlayerTerritory
-          ? 'rgba(15, 34, 28, 0.95)'
-          : isEnemy
-          ? 'rgba(80, 18, 24, 0.95)'
-          : isAlliedOrVassal
-          ? 'rgba(14, 46, 72, 0.95)'
-          : 'rgba(18, 22, 30, 0.94)';
+        if (allowForcePlace || stackIdx > 0 || !collides(badgeBox)) {
+          placedBoxes.push(badgeBox);
 
-        ctx.strokeStyle = isSelected
-          ? '#F8FAFC'
-          : isPlayerTerritory
-          ? 'rgba(110, 231, 183, 0.55)'
-          : isEnemy
-          ? '#F87171'
-          : isAlliedOrVassal
-          ? '#38BDF8'
-          : 'rgba(148, 163, 184, 0.55)';
-        ctx.lineWidth = isSelected ? 1.45 : 1.0;
+          const bx = sx - badgeW / 2;
+          const by = plateY - badgeH / 2;
 
+          // Subtle animated gold pulse glow when troops were recruited or garrison grew!
+          if (plate.isLocalGarrison && plate.isPlayer && pulseRatio > 0) {
+            ctx.save();
+            ctx.strokeStyle = `rgba(251, 191, 36, ${(0.85 * pulseRatio).toFixed(2)})`;
+            ctx.lineWidth = 2.4 + (1 - pulseRatio) * 1.4;
+            ctx.shadowColor = 'rgba(251, 191, 36, 0.75)';
+            ctx.shadowBlur = 10 * pulseRatio;
+            ctx.beginPath();
+            ctx.roundRect(bx - 1.5, by - 1.5, badgeW + 3, badgeH + 3, 5);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          ctx.fillStyle = plate.isPlayer
+            ? 'rgba(15, 34, 28, 0.96)'
+            : plate.isEnemyPlate
+            ? 'rgba(80, 18, 24, 0.95)'
+            : plate.isAlliedPlate
+            ? 'rgba(14, 46, 72, 0.96)'
+            : 'rgba(18, 22, 30, 0.94)';
+
+          ctx.strokeStyle =
+            plate.isLocalGarrison && plate.isPlayer && pulseRatio > 0
+              ? '#FBBF24'
+              : isSelected && stackIdx === 0
+              ? '#F8FAFC'
+              : plate.isPlayer
+              ? 'rgba(110, 231, 183, 0.65)'
+              : plate.isEnemyPlate
+              ? '#F87171'
+              : plate.isAlliedPlate
+              ? '#38BDF8'
+              : 'rgba(148, 163, 184, 0.55)';
+          ctx.lineWidth = isSelected && stackIdx === 0 ? 1.45 : 1.05;
+
+          ctx.beginPath();
+          ctx.roundRect(bx, by, badgeW, badgeH, 3.5);
+          ctx.fill();
+          ctx.stroke();
+
+          drawNationFlagOnCanvas(
+            ctx,
+            bx + 1.5,
+            by + 1.5,
+            flagBoxW - 2,
+            badgeH - 3,
+            plate.ownerId,
+            flagCode,
+            plateOwner?.color || '#475569'
+          );
+
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(bx + flagBoxW, by + 1.5);
+          ctx.lineTo(bx + flagBoxW, by + badgeH - 1.5);
+          ctx.stroke();
+
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.font = `700 ${isCompactZoom ? '9px' : '10px'} "JetBrains Mono", monospace`;
+          ctx.fillStyle =
+            !hasIntel && !plate.isPlayer && !plate.isAlliedPlate
+              ? '#94A3B8'
+              : plate.isEnemyPlate
+              ? '#FFE4E6'
+              : plate.isPlayer && pulseRatio > 0
+              ? '#FDE68A'
+              : '#F8FAFC';
+          ctx.fillText(
+            troopStr,
+            bx + flagBoxW + numBoxW / 2,
+            plateY - (hasIntel || plate.isPlayer ? 1.0 : 0)
+          );
+
+          if ((hasIntel || plate.isPlayer) && plate.units && plate.troops > 0) {
+            const totalU = Math.max(
+              1,
+              (plate.units.infantry || 0) +
+                (plate.units.armor || 0) +
+                (plate.units.airDrone || 0)
+            );
+            const infW = ((plate.units.infantry || 0) / totalU) * (numBoxW - 4);
+            const armW = ((plate.units.armor || 0) / totalU) * (numBoxW - 4);
+            const airW = Math.max(0, numBoxW - 4 - infW - armW);
+            const barX = bx + flagBoxW + 2;
+            const barY = by + badgeH - 3.0;
+
+            ctx.fillStyle = '#34D399';
+            ctx.fillRect(barX, barY, infW, 1.8);
+            ctx.fillStyle = '#FBBF24';
+            ctx.fillRect(barX + infW, barY, armW, 1.8);
+            ctx.fillStyle = '#38BDF8';
+            ctx.fillRect(barX + infW + armW, barY, airW, 1.8);
+          }
+
+          if (
+            stackIdx === 0 &&
+            (mapMode === 'TERRAIN' || isSelected || Boolean(t.fiefLordId)) &&
+            transform.k >= 2.2
+          ) {
+            const tMeta = TERRAIN_INFO[t.terrain || 'OVA'] || TERRAIN_INFO.OVA;
+            const wallHp = t.castleWallHp ?? 100;
+            const subTag = `${tMeta.name}${wallHp < 100 ? ` %${wallHp}` : ''}${t.fiefLordId ? ' *' : ''}`;
+            ctx.font = '600 8px Inter, sans-serif';
+            ctx.fillStyle = t.fiefLordId ? '#E9D5FF' : '#CBD5E1';
+            ctx.strokeStyle = 'rgba(2, 6, 23, 0.9)';
+            ctx.lineWidth = 2.2;
+            ctx.strokeText(subTag, sx, plateY + badgeH / 2 + 7);
+            ctx.fillText(subTag, sx, plateY + badgeH / 2 + 7);
+          }
+        }
+      });
+    }
+
+    // 2F. Task 2: Live On-Map Construction & Recruitment Gold-Framed Progress Badge beside Centroid
+    const activeBuild = isPlayerTerritory ? t.constructionQueue?.[0] : undefined;
+    const activeRecruit = isPlayerTerritory ? t.recruitmentQueue?.[0] : undefined;
+    if (
+      !timelapseMode &&
+      isPlayerTerritory &&
+      transform.k >= 1.35 &&
+      (activeBuild || activeRecruit)
+    ) {
+      const queueItems: Array<{
+        kind: 'BUILD' | 'RECRUIT';
+        progressRatio: number;
+      }> = [];
+      if (activeBuild) {
+        queueItems.push({
+          kind: 'BUILD',
+          progressRatio: Math.max(
+            0.05,
+            Math.min(1, activeBuild.progressDays / Math.max(1, activeBuild.totalDays))
+          ),
+        });
+      }
+      if (activeRecruit) {
+        queueItems.push({
+          kind: 'RECRUIT',
+          progressRatio: Math.max(
+            0.05,
+            Math.min(
+              1,
+              activeRecruit.progressDays / Math.max(1, activeRecruit.totalDays)
+            )
+          ),
+        });
+      }
+
+      const qSize = 16;
+      const qBarH = 3;
+      const qGap = 2;
+      const anchorX = sx + Math.max(28, widestPlateW / 2 + 6);
+      const anchorY = baseBadgeY - qSize / 2;
+
+      queueItems.forEach((qi, qIdx) => {
+        const qx = anchorX + qIdx * (qSize + 4);
+        const qy = anchorY;
+
+        ctx.save();
+        // Gold-framed miniature badge
+        ctx.fillStyle = 'rgba(17, 15, 13, 0.94)';
+        ctx.strokeStyle = '#D4AF37';
+        ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.roundRect(bx, by, badgeW, badgeH, 3.5);
+        ctx.roundRect(qx, qy, qSize, qSize, 3);
         ctx.fill();
         ctx.stroke();
 
-        // 2c. Left Graphical Nation Flag inside Counter
-        drawNationFlagOnCanvas(
-          ctx,
-          bx + 1.5,
-          by + 1.5,
-          flagBoxW - 2,
-          badgeH - 3,
-          t.ownerId,
-          flagCode,
-          owner?.color || '#475569'
-        );
+        // Crisp vector icon inside (no Unicode emojis!)
+        ctx.strokeStyle = qi.kind === 'BUILD' ? '#FBBF24' : '#34D399';
+        ctx.fillStyle = qi.kind === 'BUILD' ? '#FBBF24' : '#34D399';
+        ctx.lineWidth = 1.4;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        if (qi.kind === 'BUILD') {
+          // Miniature stylized hammer
+          ctx.beginPath();
+          ctx.moveTo(qx + 4.5, qy + 11.5);
+          ctx.lineTo(qx + 9.5, qy + 6.5);
+          ctx.stroke();
+          ctx.fillRect(qx + 7.5, qy + 3.8, 5, 2.8);
+        } else {
+          // Miniature stylized shield / chevrons
+          ctx.beginPath();
+          ctx.moveTo(qx + 8, qy + 3.5);
+          ctx.lineTo(qx + 12.2, qy + 5.5);
+          ctx.lineTo(qx + 11.4, qy + 10.2);
+          ctx.lineTo(qx + 8, qy + 12.5);
+          ctx.lineTo(qx + 4.6, qy + 10.2);
+          ctx.lineTo(qx + 3.8, qy + 5.5);
+          ctx.closePath();
+          ctx.stroke();
+        }
 
-        // Subtle slate vertical divider between flag and troop count
-        ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
-        ctx.lineWidth = 1;
+        // Slim bright emerald progress bar underneath
+        const barY = qy + qSize + qGap;
+        ctx.fillStyle = 'rgba(10, 15, 22, 0.92)';
         ctx.beginPath();
-        ctx.moveTo(bx + flagBoxW, by + 1.5);
-        ctx.lineTo(bx + flagBoxW, by + badgeH - 1.5);
-        ctx.stroke();
-
-        // 2d. Right Pure Troop Count Text
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = `700 ${isCompactZoom ? '9px' : '10px'} "JetBrains Mono", monospace`;
-        ctx.fillStyle = !hasIntel
-          ? '#94A3B8'
-          : isEnemy
-          ? '#FFE4E6'
-          : '#F8FAFC';
-        ctx.fillText(
-          mainText,
-          bx + flagBoxW + numBoxW / 2,
-          badgeY - (hasIntel ? 1.0 : 0)
+        ctx.roundRect(qx, barY, qSize, qBarH, 1.5);
+        ctx.fill();
+        ctx.fillStyle = '#10B981';
+        ctx.beginPath();
+        ctx.roundRect(
+          qx,
+          barY,
+          Math.max(2, qSize * qi.progressRatio),
+          qBarH,
+          1.5
         );
-
-        // 2e. Bottom 2px Unit Composition Bar
-        if (hasIntel && t.units && garrison > 0) {
-          const totalU = Math.max(
-            1,
-            (t.units.infantry || 0) +
-              (t.units.armor || 0) +
-              (t.units.airDrone || 0)
-          );
-          const infW = ((t.units.infantry || 0) / totalU) * (numBoxW - 4);
-          const armW = ((t.units.armor || 0) / totalU) * (numBoxW - 4);
-          const airW = Math.max(0, numBoxW - 4 - infW - armW);
-          const barX = bx + flagBoxW + 2;
-          const barY = by + badgeH - 3.0;
-
-          ctx.fillStyle = '#34D399';
-          ctx.fillRect(barX, barY, infW, 1.8);
-          ctx.fillStyle = '#FBBF24';
-          ctx.fillRect(barX + infW, barY, armW, 1.8);
-          ctx.fillStyle = '#38BDF8';
-          ctx.fillRect(barX + infW + armW, barY, airW, 1.8);
-        }
-
-        // Terrain / Fief Lord Micro-Indicator only in TERRAIN mode or when selected/fief-assigned
-        if (
-          (mapMode === 'TERRAIN' || isSelected || Boolean(t.fiefLordId)) &&
-          transform.k >= 2.2
-        ) {
-          const tMeta = TERRAIN_INFO[t.terrain || 'OVA'] || TERRAIN_INFO.OVA;
-          const wallHp = t.castleWallHp ?? 100;
-          const subTag = `${tMeta.name}${wallHp < 100 ? ` ♜%${wallHp}` : ''}${t.fiefLordId ? ' ⚜' : ''}`;
-          ctx.font = '600 8px Inter, sans-serif';
-          ctx.fillStyle = t.fiefLordId ? '#E9D5FF' : '#CBD5E1';
-          ctx.strokeStyle = 'rgba(2, 6, 23, 0.9)';
-          ctx.lineWidth = 2.2;
-          ctx.strokeText(subTag, sx, badgeY + badgeH / 2 + 7);
-          ctx.fillText(subTag, sx, badgeY + badgeH / 2 + 7);
-        }
-      }
+        ctx.fill();
+        ctx.restore();
+      });
     }
   }
 
@@ -1163,9 +1355,19 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
       btl.attackerId === playerNationId ? '#A7F3D0' : '#FECDD3';
     ctx.fillText(attStr, bx + 38, by + 9);
 
-    ctx.font = '700 9px Inter, sans-serif';
-    ctx.fillStyle = '#F87171';
-    ctx.fillText('⚔', sx, by + 9);
+    // Crisp crossed swords vector emblem between attacker and defender counts
+    const cy = by + 9;
+    ctx.save();
+    ctx.strokeStyle = '#F87171';
+    ctx.lineWidth = 1.35;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(sx - 3.6, cy + 3.4);
+    ctx.lineTo(sx + 3.6, cy - 3.4);
+    ctx.moveTo(sx + 3.6, cy + 3.4);
+    ctx.lineTo(sx - 3.6, cy - 3.4);
+    ctx.stroke();
+    ctx.restore();
 
     ctx.font = '700 8.5px "JetBrains Mono", monospace';
     ctx.fillStyle =

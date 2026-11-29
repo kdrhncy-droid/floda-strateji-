@@ -957,7 +957,7 @@ export const TECH_TREE: TechDefinition[] = [
     cost: 8940,
     prerequisite: 'mil_9',
     description: 'Kıtalararası hipersonik Nükleer Füze sistemini aktif eder! Savaşta düşman şehirlerine Nükleer Füze Fırlat emri açılır ve Nesil VIII Zirve Orduya ulaşılır.',
-    effectLabel: '☢️ Nükleer Füze Fırlatma Açılır · +%35 Güç · Nesil VIII',
+    effectLabel: 'Nükleer Füze Fırlatma Açılır · +%35 Güç · Nesil VIII',
   },
   {
     id: 'mil_10b',

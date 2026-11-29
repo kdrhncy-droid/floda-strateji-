@@ -472,6 +472,31 @@ export function hydrateSavedPayload(
     const rawCore = savedT.coreOwnerId;
     const safeCoreId = mergedNations[rawCore] ? rawCore : safeOwnerId;
 
+    const rawStationed = Array.isArray(savedT.stationedArmies)
+      ? savedT.stationedArmies
+      : [];
+    const safeStationed = rawStationed
+      .filter(
+        (st) =>
+          st &&
+          typeof st.ownerId === 'string' &&
+          Boolean(mergedNations[st.ownerId]) &&
+          !mergedNations[st.ownerId].isEliminated &&
+          Number.isFinite(st.troops) &&
+          st.troops > 0
+      )
+      .map((st) => ({
+        ...st,
+        troops: Math.round(st.troops),
+        units: st.units
+          ? {
+              infantry: Math.max(0, Math.round(st.units.infantry || 0)),
+              armor: Math.max(0, Math.round(st.units.armor || 0)),
+              airDrone: Math.max(0, Math.round(st.units.airDrone || 0)),
+            }
+          : { infantry: Math.round(st.troops), armor: 0, airDrone: 0 },
+      }));
+
     if (baseT) {
       mergedTerritories[tId] = {
         ...baseT,
@@ -493,6 +518,7 @@ export function hydrateSavedPayload(
         recruitmentQueue: Array.isArray(savedT.recruitmentQueue)
           ? savedT.recruitmentQueue
           : [],
+        stationedArmies: safeStationed.length > 0 ? safeStationed : undefined,
         units: {
           ...baseT.units,
           ...(savedT.units || {}),
@@ -505,6 +531,7 @@ export function hydrateSavedPayload(
         ...savedT,
         ownerId: safeOwnerId,
         coreOwnerId: safeCoreId,
+        stationedArmies: safeStationed.length > 0 ? safeStationed : undefined,
       };
     }
   });

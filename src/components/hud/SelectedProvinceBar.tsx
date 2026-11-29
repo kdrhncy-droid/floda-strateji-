@@ -48,6 +48,7 @@ import {
   NUCLEAR_STRIKE_GOLD_COST,
 } from '../../engine/empireAndArmyActions';
 import { computeSendableTroops } from '../../engine/actions/armyMovementActions';
+import { getStationedArmyForOwner } from '../../engine/core/stationedArmyHelpers';
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import {
   cleanNationName,
@@ -200,10 +201,6 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
     battles.some((b) => b.territoryId === territory.id) ||
     Boolean(territory.siege);
   const sendableTroops = computeSendableTroops(territory.garrison);
-  const plannedSendTroops = Math.min(
-    sendableTroops,
-    Math.round(sendableTroops * (Number.isFinite(moveRatio) ? moveRatio : 1))
-  );
 
   const infK = (
     (territory.units?.infantry ?? territory.garrison) / 1000
@@ -224,16 +221,30 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
     gameMode
   );
   const isOverSupply = hasIntel && territory.garrison > supplyLimit;
+  const playerStationedArmy = !isPlayerOwned
+    ? getStationedArmyForOwner(territory, playerNationId)
+    : null;
+  const stationedTroops = playerStationedArmy?.troops ?? 0;
+  const effectiveSendable = isPlayerOwned
+    ? sendableTroops
+    : stationedTroops;
+  const effectivePlannedSend = Math.min(
+    effectiveSendable,
+    Math.round(effectiveSendable * (Number.isFinite(moveRatio) ? moveRatio : 1))
+  );
 
   return (
-    <div className="hud-province-quickbar aoh3-quickbar absolute bottom-2.5 left-2.5 right-2.5 sm:right-auto sm:w-[560px] sm:max-w-[calc(100vw-8rem)] z-20 rounded-2xl bg-[#14100c]/96 border border-[#caa15a]/50 shadow-2xl px-2.5 sm:px-3 py-2 flex flex-col gap-2">
+    <div
+      data-testid="selected-province-bar"
+      className="hud-province-quickbar aoh3-quickbar absolute bottom-2.5 left-2.5 right-2.5 sm:right-auto sm:w-[432px] sm:max-w-[440px] z-20 rounded-2xl bg-[#14100c]/96 border border-[#caa15a]/50 shadow-2xl px-2.5 sm:px-3 py-2 flex flex-col gap-2"
+    >
       {/* Direct Movement Prompt Banner (No Forced Percentage Split!) */}
       {isOrderActive && (
         <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[#1b1510]/95 border border-[#caa15a]/55 text-[11px]">
           <span className="font-bold text-[#f3ead7] truncate">
             {territory.isCoastal
-              ? `Hedef şehre veya açık denize dokunun · %${Math.round(moveRatio * 100)} (${plannedSendTroops.toLocaleString('tr-TR')} asker)`
-              : `Hedef şehre dokunun · %${Math.round(moveRatio * 100)} (${plannedSendTroops.toLocaleString('tr-TR')} asker)`}
+              ? `Hedef şehre veya açık denize dokunun · %${Math.round(moveRatio * 100)} (${effectivePlannedSend.toLocaleString('tr-TR')} asker)`
+              : `Hedef şehre dokunun · %${Math.round(moveRatio * 100)} (${effectivePlannedSend.toLocaleString('tr-TR')} asker)`}
           </span>
           <button
             type="button"
@@ -519,7 +530,7 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
 
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 min-w-0">
-                <span className="text-xs sm:text-sm font-bold text-[#faf3e3] truncate flex items-center gap-1">
+                <span className="text-xs sm:text-sm font-bold text-[#faf3e3] truncate min-w-[64px] flex items-center gap-1">
                   {territory.isCapital && (
                     <AoH3GlyphSvg name="star" className="w-3 h-3 text-[#e0b86e] shrink-0" />
                   )}
@@ -531,7 +542,7 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
                     <span>+{straitBadge.dailyTollShare}G</span>
                   </span>
                 ) : isPlayerOwned ? (
-                  <span className="px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-[#caa15a]/20 text-[#e0b86e] border border-[#caa15a]/50 shrink-0 inline-flex items-center gap-0.5">
+                  <span className="hidden sm:inline-flex px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-[#caa15a]/20 text-[#e0b86e] border border-[#caa15a]/50 shrink-0 items-center gap-0.5">
                     <AoH3GlyphSvg name="shield" className="w-2.5 h-2.5 shrink-0" />
                     <span>BİZİM EYALET</span>
                   </span>
@@ -751,6 +762,41 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
               </div>
             );
           })()}
+
+        {/* Player Stationed Army in Allied/Friendly Province */}
+        {!isPlayerOwned && stationedTroops > 0 && (
+          <div
+            data-testid="province-stationed-army-strip"
+            className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-emerald-950/55 border border-emerald-500/45 text-[11px]"
+          >
+            <span className="font-bold text-emerald-200 inline-flex items-center gap-1.5 truncate">
+              <AoH3GlyphSvg name="shield" className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span className="truncate">
+                Konuşlu Ordumuz:{' '}
+                <strong className="font-mono-num text-emerald-300">
+                  {formatTroopsShort(stationedTroops)}
+                </strong>
+              </span>
+            </span>
+            <button
+              type="button"
+              data-testid="stationed-army-march-btn"
+              onClick={() => {
+                sound.playClick();
+                onSetMoveRatio(1);
+                onStartArmyOrder(isOrderActive ? null : territory.id);
+              }}
+              className={`min-h-[30px] px-2.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                isOrderActive
+                  ? 'bg-[#f3ead7] text-[#14100c] animate-pulse'
+                  : 'bg-[#caa15a] hover:bg-[#e0b86e] text-[#14100c]'
+              }`}
+            >
+              <Navigation className="w-3 h-3 shrink-0" />
+              <span>{isOrderActive ? 'Hedef Seç' : 'Orduyu Yürüt'}</span>
+            </button>
+          </div>
+        )}
 
         {/* Bottom Row: Direct Army Actions + Province Controls */}
         <div className="hud-province-actions flex items-center gap-1.5 shrink-0 overflow-x-auto no-scrollbar">

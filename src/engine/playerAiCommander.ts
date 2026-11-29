@@ -382,7 +382,7 @@ export function evaluatePlayerAiCommander(
       ...(isNaval ? { isNaval: true } : {}),
       troops: sendTroops,
       units: sentUnits,
-      progress: 14,
+      progress: 0,
       isAttack:
         isAttack ||
         Boolean(
@@ -840,34 +840,109 @@ export function evaluatePlayerAiCommander(
       if (dispatchedDirect) continue;
 
       // Second try: route 100% of rear reserve to the nearest active frontline province!
+      let routedToFront = false;
       if (fallbackFrontTargets.length > 0) {
-        const bestFront = [...fallbackFrontTargets].sort((a, b) => {
+        const sortedFronts = [...fallbackFrontTargets].sort((a, b) => {
           const distA = sphericalDegDist(rear.centroid, a.centroid);
           const distB = sphericalDegDist(rear.centroid, b.centroid);
           return distA - distB + (a.garrison - b.garrison) * 0.0002;
-        })[0];
-        if (!bestFront || bestFront.id === rear.id) continue;
-
-        const route = findArmyRouteAStar({
-          fromId: rear.id,
-          toId: bestFront.id,
-          moverNationId: playerNationId,
-          territories: workingTerritories,
-          nations,
-          relations,
-          wars,
-          allowTargetWarDeclaration: false,
         });
-        if (!route.reachable || route.hops.length === 0) continue;
+        for (const bestFront of sortedFronts.slice(0, 3)) {
+          if (!bestFront || bestFront.id === rear.id) continue;
+          const route = findArmyRouteAStar({
+            fromId: rear.id,
+            toId: bestFront.id,
+            moverNationId: playerNationId,
+            territories: workingTerritories,
+            nations,
+            relations,
+            wars,
+            allowTargetWarDeclaration: false,
+          });
+          if (route.reachable && route.hops.length > 0) {
+            dispatchMovement({
+              fromId: rear.id,
+              toId: bestFront.id,
+              troops: moveTroops,
+              hops: route.hops,
+              isAttack: false,
+            });
+            summaryLabels.push(`${bestFront.name} cephe ikmali`);
+            routedToFront = true;
+            break;
+          }
+        }
+      }
+      if (routedToFront) continue;
 
-        dispatchMovement({
-          fromId: rear.id,
-          toId: bestFront.id,
-          troops: moveTroops,
-          hops: route.hops,
-          isAttack: false,
-        });
-        summaryLabels.push(`${bestFront.name} cephe ikmali`);
+      // Third try: Overseas/island enemy (`primaryFrontTargets.length === 0`) OR army stranded in a land-disconnected owned exclave!
+      // Route interior troops to the nearest reachable owned coastal port so Priority 5 can launch an amphibious invasion,
+      // OR if `rear` is already a coastal exclave cut off by land, sail directly to the nearest owned frontline port or primary enemy coast!
+      const playerCoastalPorts = playerTerrIds
+        .map((id) => workingTerritories[id])
+        .filter((t): t is Territory => Boolean(t && isTerritoryCoastal(t) && t.centroid));
+
+      if (isTerritoryCoastal(rear) && fallbackFrontTargets.length > 0) {
+        // Coastal exclave stranded from land front -> ferry by sea to nearest owned coastal frontline port
+        const coastalFrontPort = playerCoastalPorts
+          .filter((p) => p.id !== rear.id && fallbackFrontTargets.some((f) => f.id === p.id))
+          .sort(
+            (a, b) =>
+              sphericalDegDist(rear.centroid, a.centroid) -
+              sphericalDegDist(rear.centroid, b.centroid)
+          )[0];
+        if (coastalFrontPort) {
+          dispatchMovement({
+            fromId: rear.id,
+            toId: coastalFrontPort.id,
+            troops: moveTroops,
+            hops: [coastalFrontPort.id],
+            isAttack: false,
+            isNaval: true,
+            fromCoords: rear.centroid,
+          });
+          summaryLabels.push(`${coastalFrontPort.name} deniz ikmali`);
+          continue;
+        }
+      }
+
+      if (!isTerritoryCoastal(rear) && playerCoastalPorts.length > 0) {
+        const enemyRefCentroid =
+          primaryEnemyRemainingProvinces[0]?.centroid ||
+          strategicEnemyProvinces[0]?.centroid ||
+          rear.centroid;
+        const sortedPorts = [...playerCoastalPorts]
+          .filter((p) => p.id !== rear.id)
+          .sort(
+            (a, b) =>
+              sphericalDegDist(a.centroid, enemyRefCentroid) +
+              sphericalDegDist(rear.centroid, a.centroid) * 0.5 -
+              (sphericalDegDist(b.centroid, enemyRefCentroid) +
+                sphericalDegDist(rear.centroid, b.centroid) * 0.5)
+          );
+        for (const port of sortedPorts.slice(0, 3)) {
+          const portRoute = findArmyRouteAStar({
+            fromId: rear.id,
+            toId: port.id,
+            moverNationId: playerNationId,
+            territories: workingTerritories,
+            nations,
+            relations,
+            wars,
+            allowTargetWarDeclaration: false,
+          });
+          if (portRoute.reachable && portRoute.hops.length > 0) {
+            dispatchMovement({
+              fromId: rear.id,
+              toId: port.id,
+              troops: moveTroops,
+              hops: portRoute.hops,
+              isAttack: false,
+            });
+            summaryLabels.push(`${port.name} liman sevkiyatı`);
+            break;
+          }
+        }
       }
     }
   }
@@ -929,7 +1004,7 @@ export function evaluatePlayerAiCommander(
             isNaval: true,
             troops: fleet.troops,
             units: fleet.units,
-            progress: 18,
+            progress: 0,
             isAttack: true,
           });
           summaryLabels.push(`${targetCoast.name} donanma çıkarması`);

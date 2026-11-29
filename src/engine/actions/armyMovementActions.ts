@@ -19,12 +19,14 @@ import {
   evaluateWorldCoalitionAt100AE,
   getOrCreateRelation,
   isAtWar,
+  relationKey,
   WAR_DECLARATION_BASE_AE,
 } from '../core/diplomacyHelpers';
 import { getLordRetinueTroops } from '../pashaAndFiefEngine';
 import { findArmyRouteAStar } from '../pathfindingEngine';
 import { evaluateWartimeAiOperations } from '../aiAndRebellionEngine';
 import { scaleUnits } from '../core/unitHelpers';
+import { getStationedArmyForOwner } from '../core/stationedArmyHelpers';
 import { sound } from '../../utils/soundEngine';
 import { EmpireActionPatch } from './empireActionTypes';
 
@@ -74,10 +76,16 @@ export function executeArmyMoveDomain(params: {
   const playerNation = nations[playerNationId];
   if (!fromT || !toT || !playerNation) return {};
 
-  if (fromT.ownerId !== playerNationId) {
+  const playerStationed =
+    fromT.ownerId !== playerNationId
+      ? getStationedArmyForOwner(fromT, playerNationId)
+      : null;
+  const usingStationedArmy = Boolean(playerStationed);
+
+  if (fromT.ownerId !== playerNationId && !playerStationed) {
     return {
       toastMessage:
-        'Sadece kendi kontrolünüzdeki bölgelerden ordu yürütebilirsiniz.',
+        'Sadece kendi kontrolünüzdeki veya ordunuzun konuşlu olduğu bölgelerden ordu yürütebilirsiniz.',
     };
   }
 
@@ -134,13 +142,17 @@ export function executeArmyMoveDomain(params: {
   const [firstHopId, ...remainingHops] = route.hops;
   const firstHopTerr = territories[firstHopId];
 
-  if (fromT.garrison < MIN_MARCH_TROOPS) {
+  const availableSourceTroops = usingStationedArmy
+    ? playerStationed!.troops
+    : fromT.garrison;
+
+  if (availableSourceTroops < MIN_MARCH_TROOPS) {
     return {
       toastMessage: `Hareket için şehirde en az ${MIN_MARCH_TROOPS} asker bulunmalıdır.`,
     };
   }
 
-  const sendableTroops = computeSendableTroops(fromT.garrison);
+  const sendableTroops = computeSendableTroops(availableSourceTroops);
   const normalizedMoveRatio = Number.isFinite(moveRatio)
     ? Math.max(0, Math.min(1, moveRatio))
     : 0;
@@ -247,11 +259,16 @@ export function executeArmyMoveDomain(params: {
     0
   );
 
-  const sourceUnits =
-    fromT.units || { infantry: fromT.garrison, armor: 0, airDrone: 0 };
+  const sourceUnits = usingStationedArmy
+    ? playerStationed!.units || {
+        infantry: playerStationed!.troops,
+        armor: 0,
+        airDrone: 0,
+      }
+    : fromT.units || { infantry: fromT.garrison, armor: 0, airDrone: 0 };
   const sentUnits = scaleUnits(
     sourceUnits,
-    sendTroops / Math.max(1, fromT.garrison)
+    sendTroops / Math.max(1, availableSourceTroops)
   );
   const remainingUnits = {
     infantry: Math.max(0, sourceUnits.infantry - sentUnits.infantry),
@@ -275,13 +292,30 @@ export function executeArmyMoveDomain(params: {
         }
       : { ...nations };
 
+  const updatedFromTerritory: Territory = usingStationedArmy
+    ? (() => {
+        const remTroops = Math.max(0, playerStationed!.troops - sendTroops);
+        const nextList = (fromT.stationedArmies || [])
+          .map((st) =>
+            st.ownerId === playerNationId
+              ? { ...st, troops: remTroops, units: remainingUnits }
+              : st
+          )
+          .filter((st) => st.troops > 0);
+        return {
+          ...fromT,
+          stationedArmies: nextList.length > 0 ? nextList : undefined,
+        };
+      })()
+    : {
+        ...fromT,
+        garrison: Math.max(0, fromT.garrison - sendTroops),
+        units: remainingUnits,
+      };
+
   let workingTerritories: Record<string, Territory> = {
     ...territories,
-    [fromId]: {
-      ...fromT,
-      garrison: Math.max(0, fromT.garrison - sendTroops),
-      units: remainingUnits,
-    },
+    [fromId]: updatedFromTerritory,
   };
 
   let workingMovements: ArmyMovement[] = [
@@ -295,7 +329,7 @@ export function executeArmyMoveDomain(params: {
       finalDestinationId: toId,
       troops: sendTroops + lordRetinueBonus,
       units: sentUnits,
-      progress: 10,
+      progress: 0,
       isAttack: Boolean(
         firstHopTerr &&
           firstHopTerr.ownerId !== playerNationId &&
@@ -523,9 +557,11 @@ export function executeBatchArmyMoveDomain(params: {
   }
 
   let nextWars = wars;
+  let nextRelations = relations;
   let nextNews = newsEvents;
   let warNotice = '';
   let warAnnouncement: WarAnnouncement | undefined;
+  let declaredNewWar = false;
 
   if (
     isForeign &&
@@ -560,6 +596,21 @@ export function executeBatchArmyMoveDomain(params: {
       casualtiesDefender: 0,
     };
     nextWars = [...wars, newWar];
+    declaredNewWar = true;
+    const relKey = relationKey(playerNationId, toT.ownerId);
+    const prevRel = getOrCreateRelation(relations, playerNationId, toT.ownerId);
+    nextRelations = {
+      ...relations,
+      [relKey]: {
+        ...prevRel,
+        score: Math.min(prevRel.score, -85),
+        isAllied: false,
+        allianceType: null,
+        hasTradeAgreement: false,
+        hasNonAggression: false,
+        hasMilitaryAccess: false,
+      },
+    };
     if (targetNation) {
       warAnnouncement = {
         id: newWar.id,
@@ -611,16 +662,22 @@ export function executeBatchArmyMoveDomain(params: {
     0
   );
 
-  let workingNations: Record<string, Nation> =
-    lordRetinueBonus > 0
-      ? {
-          ...nations,
-          [playerNationId]: {
-            ...playerNation,
-            bannerCalledLordIds: [],
-          },
-        }
-      : { ...nations };
+  let workingNations: Record<string, Nation> = {
+    ...nations,
+    [playerNationId]: {
+      ...playerNation,
+      ...(lordRetinueBonus > 0 ? { bannerCalledLordIds: [] } : {}),
+      ...(declaredNewWar
+        ? {
+            aggressiveExpansion: Math.min(
+              100,
+              (playerNation.aggressiveExpansion || 0) +
+                adjustAggressiveExpansionGain(playerNation, WAR_DECLARATION_BASE_AE)
+            ),
+          }
+        : {}),
+    },
+  };
 
   let workingTerritories: Record<string, Territory> = { ...territories };
   const addedMovements: ArmyMovement[] = [];
@@ -668,7 +725,7 @@ export function executeBatchArmyMoveDomain(params: {
       finalDestinationId: toId,
       troops: totalThisArmy,
       units: sentUnits,
-      progress: 10,
+      progress: 0,
       isAttack: Boolean(
         firstHopTerr &&
           firstHopTerr.ownerId !== playerNationId &&
@@ -685,18 +742,36 @@ export function executeBatchArmyMoveDomain(params: {
     toast += ` (${skippedCount} şehirde yetersiz garnizon/rota atlandı)`;
   }
 
-  if (
-    isForeign &&
-    !isAlliedOrVassalDest &&
-    !alreadyAtWarWithTarget &&
-    forceDeclareWar
-  ) {
+  if (declaredNewWar) {
+    const coalitionRes = evaluateWorldCoalitionAt100AE({
+      targetNationId: playerNationId,
+      playerNationId,
+      tick,
+      gameMode,
+      nations: workingNations,
+      territories: workingTerritories,
+      relations: nextRelations,
+      wars: nextWars,
+      newsEvents: nextNews,
+    });
+    if (coalitionRes.triggered) {
+      nextWars = coalitionRes.wars;
+      nextRelations = coalitionRes.relations;
+      nextNews = coalitionRes.newsEvents;
+      if (coalitionRes.warAnnouncement) {
+        warAnnouncement = coalitionRes.warAnnouncement;
+      }
+      if (coalitionRes.toast) {
+        toast = `${toast} ${coalitionRes.toast}`.trim();
+      }
+    }
+
     const aiCounter = evaluateWartimeAiOperations({
       nextTick: tick,
       playerNationId,
       nations: workingNations,
       territories: workingTerritories,
-      relations,
+      relations: nextRelations,
       wars: nextWars,
       movements: workingMovements,
       aiAggressiveness: 'AGGRESSIVE',
@@ -716,6 +791,7 @@ export function executeBatchArmyMoveDomain(params: {
 
   return {
     nations: workingNations,
+    relations: nextRelations,
     wars: nextWars,
     newsEvents: nextNews,
     territories: workingTerritories,
@@ -732,14 +808,28 @@ export function siegeBombardmentDomain(params: {
   method: 'ARTILLERY' | 'DRONE_RAID';
   territories: Record<string, Territory>;
   nations: Record<string, Nation>;
+  wars?: ActiveWar[];
   playerNationId: string;
   gameMode: GameModeId;
 }): EmpireActionPatch {
-  const { territoryId, method, territories, nations, playerNationId, gameMode } =
-    params;
+  const {
+    territoryId,
+    method,
+    territories,
+    nations,
+    wars,
+    playerNationId,
+    gameMode,
+  } = params;
   const t = territories[territoryId];
   const p = nations[playerNationId];
   if (!t || !p || t.ownerId === playerNationId) return {};
+
+  if (wars && !isAtWar(wars, playerNationId, t.ownerId)) {
+    return {
+      toastMessage: `${t.name} sahibine karşı aktif savaşınız bulunmuyor; barış halinde bombardıman yapılamaz!`,
+    };
+  }
 
   const hasAdjacentFrontline = t.neighbors.some(
     (nbId) => territories[nbId]?.ownerId === playerNationId
@@ -790,8 +880,8 @@ export function siegeBombardmentDomain(params: {
     return {
       toastMessage:
         gameMode === 'EMPIRES_1440'
-          ? 'Şahi Topu & Lağımcı Hücumu için 220 Altın ve 20 ⚜ Klan Nüfuzu gerekli.'
-          : 'Nokta Kuşatma Baskını için 220 Altın ve 20 ⚜ Klan Nüfuzu gerekli.',
+          ? 'Şahi Topu & Lağımcı Hücumu için 220 Altın ve 20 Klan Nüfuzu gerekli.'
+          : 'Nokta Kuşatma Baskını için 220 Altın ve 20 Klan Nüfuzu gerekli.',
     };
   }
 
@@ -902,7 +992,7 @@ export function mergeNeighborArmiesDomain(params: {
       finalDestinationId: targetTerritoryId,
       troops: sendable,
       units: sentUnits,
-      progress: 22,
+      progress: 0,
       isAttack: false,
     });
 

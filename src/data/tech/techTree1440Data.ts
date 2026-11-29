@@ -1000,7 +1000,7 @@ export const TECH_TREE_1440: TechDefinition[] = [
     cost: 9160,
     prerequisite: 'mil_9',
     description: '1444’ten 2026’ya uzanan askeri zirve! Savaşta düşman şehirlerine Nükleer Füze Fırlat emrini açar ve Nesil VIII Stratejik Nükleer & SİHA Ordusunu kazandırır.',
-    effectLabel: '☢️ Nükleer Füze Fırlatma Açılır · +%35 Güç · Nesil VIII',
+    effectLabel: 'Nükleer Füze Fırlatma Açılır · +%35 Güç · Nesil VIII',
   },
   {
     id: 'mil_10b',

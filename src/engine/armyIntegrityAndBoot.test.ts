@@ -125,7 +125,7 @@ function makeRelation(
   };
 }
 
-test('Army arriving at FRIENDLY_PASS province (e.g. ally took target mid-march) NEVER vanishes and returns to origin garrison', () => {
+test('Army arriving at FRIENDLY_PASS province stations cleanly in allied city with zero troop loss', () => {
   const ott = makeNation('OTT', 'Osmanlı', 'p1');
   const ally = makeNation('ALY', 'Müttefik', 'p2');
   const p1 = makeTerritory('p1', 'Edirne', 'OTT', ['p2'], {
@@ -168,13 +168,20 @@ test('Army arriving at FRIENDLY_PASS province (e.g. ally took target mid-march) 
   });
 
   assert.equal(out.movements.length, 0);
-  assert.ok(
-    out.territories.p1.garrison >= 8000,
-    `Expected >= 8000 garrison in p1 after safe return, got ${out.territories.p1.garrison}`
+  const stationed = out.territories.p2.stationedArmies?.find(
+    (s) => s.ownerId === 'OTT'
   );
   assert.ok(
-    out.toasts.some((t) => t.includes('garnizonuna döndü')),
-    `Expected clear return toast, got: ${JSON.stringify(out.toasts)}`
+    stationed && stationed.troops >= 5950,
+    `Expected ~6000 OTT troops stationed in allied p2, got ${JSON.stringify(out.territories.p2.stationedArmies)}`
+  );
+  assert.ok(
+    out.territories.p1.garrison + (stationed?.troops ?? 0) >= 7950,
+    'Total OTT troops across origin + allied stationed city must be preserved'
+  );
+  assert.ok(
+    out.toasts.some((t) => t.includes('konuşlandı')),
+    `Expected clear stationed toast, got: ${JSON.stringify(out.toasts)}`
   );
 });
 

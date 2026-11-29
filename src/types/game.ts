@@ -262,6 +262,26 @@ export interface PostPeaceAssimilationPrompt {
   createdTick: number;
 }
 
+export interface EnemyPeaceDictateOffer {
+  id: string;
+  warId: string;
+  warName: string;
+  winnerNationId: string;
+  annexedTerritoryIds: string[];
+  annexedTerritoryNames: string[];
+  goldReparations: number;
+  vassalizePlayer: boolean;
+  playerRemainingProvincesAfter: number;
+  createdTick: number;
+}
+
+export interface StationedArmy {
+  id: string;
+  ownerId: string;
+  troops: number;
+  units: UnitComposition;
+}
+
 export interface PendingWarMoveRequest {
   fromId: string;
   sourceTerritoryIds?: string[];
@@ -305,6 +325,7 @@ export interface Territory {
   isCoastal?: boolean;
   terrain?: TerrainType;
   fiefLordId?: string | null;
+  fiefRetinueGranted?: boolean;
   castleWallHp?: number; // 0-100
   population: number; // in thousands
   baseGdp: number; // daily base economic output
@@ -312,6 +333,8 @@ export interface Territory {
   buildings: TerritoryBuildings;
   garrison: number; // total stationed troops in this territory
   units: UnitComposition;
+  /** Allied or friendly military-access armies stationed inside this province */
+  stationedArmies?: StationedArmy[];
   unrest: number; // 0-100
   isOccupied: boolean;
   occupiedById?: string;
@@ -418,6 +441,7 @@ export interface ActiveSiege {
   progress: number; // 0 to 100%
   wallIntegrity: number; // 0 to 100
   startedTick: number;
+  lastBombardTick?: number;
 }
 
 export interface BudgetAllocation {
@@ -547,7 +571,7 @@ export interface Nation {
   enactedReforms: string[];
   recruitedGeneralIds: string[];
   activeGeneralId: string | null;
-  clanInfluence?: number; // Bannerlord-style Clan Influence (⚜)
+  clanInfluence?: number; // Bannerlord-style Clan Influence
   modernizedArmyTier?: number; // 0..4 National Army Modernization Tier synced with Military Tech Tree
   lordLoyalties?: Record<string, number>; // 0..100 Loyalty score per recruited Pasha / Clan Lord
   armyXp?: number; // Legacy field kept optional for old save compatibility
@@ -618,6 +642,11 @@ export interface ActiveBattle {
   defenderTuranPowerBonus?: number;
   attackerTuranUsed?: boolean;
   defenderTuranUsed?: boolean;
+  attackerBombardUsed?: boolean;
+  defenderBombardUsed?: boolean;
+  /** Allied relief force defending a city owned by another nation so survivors stay in stationedArmies */
+  defenderReliefOwnerId?: string;
+  defenderReliefInitialTroops?: number;
   attackerFrontline?: number;
   attackerBackline?: number;
   defenderFrontline?: number;

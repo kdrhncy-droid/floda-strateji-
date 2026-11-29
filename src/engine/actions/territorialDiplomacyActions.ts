@@ -10,11 +10,13 @@ import {
 } from '../../types/game';
 import {
   applyConquestDiplomaticPenalty,
+  evaluateWorldCoalitionAt100AE,
   getOrCreateRelation,
   isAtWar,
   purgeEliminatedNationDiplomacy,
   relationKey,
 } from '../core/diplomacyHelpers';
+import { evacuateInvalidStationedArmies } from '../core/stationedArmyHelpers';
 import {
   adjustAggressiveExpansionGain,
   calculateProvinceDevelopment,
@@ -211,8 +213,8 @@ export function evaluateLandPurchaseDomain(params: {
       garrison: fallbackSellerProv.garrison + terr.garrison,
       units: {
         infantry:
-          (fallbackSellerProv.units?.infantry || fallbackSellerProv.garrison) +
-          (terr.units?.infantry || terr.garrison),
+          (fallbackSellerProv.units?.infantry ?? fallbackSellerProv.garrison) +
+          (terr.units?.infantry ?? terr.garrison),
         armor:
           (fallbackSellerProv.units?.armor || 0) + (terr.units?.armor || 0),
         airDrone:
@@ -229,6 +231,11 @@ export function evaluateLandPurchaseDomain(params: {
     isCapital: false,
     isOccupied: false,
     occupiedById: undefined,
+    occupiedFromId: undefined,
+    fiefLordId: undefined,
+    constructionQueue: [],
+    recruitmentQueue: [],
+    missionary: null,
     siege: null,
     garrison: 500,
     units: { infantry: 500, armor: 0, airDrone: 0 },
@@ -236,6 +243,12 @@ export function evaluateLandPurchaseDomain(params: {
     isAssimilating: false,
     unrest: isPlayerCore ? 0 : 12,
   };
+  evacuateInvalidStationedArmies({
+    territories: nextTerritories,
+    nations,
+    relations,
+    wars,
+  });
 
   return {
     nations: {
@@ -380,8 +393,8 @@ export function issueProvinceUltimatumDomain(params: {
         garrison: retreatProv.garrison + terr.garrison,
         units: {
           infantry:
-            (retreatProv.units?.infantry || retreatProv.garrison) +
-            (terr.units?.infantry || terr.garrison),
+            (retreatProv.units?.infantry ?? retreatProv.garrison) +
+            (terr.units?.infantry ?? terr.garrison),
           armor:
             (retreatProv.units?.armor || 0) + (terr.units?.armor || 0),
           airDrone:
@@ -397,6 +410,11 @@ export function issueProvinceUltimatumDomain(params: {
       isCapital: false,
       isOccupied: false,
       occupiedById: undefined,
+      occupiedFromId: undefined,
+      fiefLordId: undefined,
+      constructionQueue: [],
+      recruitmentQueue: [],
+      missionary: null,
       siege: null,
       garrison: 1000,
       units: { infantry: 1000, armor: 0, airDrone: 0 },
@@ -457,20 +475,53 @@ export function issueProvinceUltimatumDomain(params: {
       finalWars = purged.wars;
     }
 
+    let nextNews = prependNews(
+      newsEvents,
+      tick,
+      gameMode,
+      `Toprak Ültimatomu Kabul Edildi: ${terr.name}`,
+      `${target.name}, ${player.name} ordusunun ezici üstünlüğü karşısında savaşmadan ${terr.name} eyaletini devretti.`,
+      'PEACE'
+    );
+    let toast = `${target.name} ültimatomu kabul etti! ${terr.name} savaşmadan sınırlarımıza katıldı.`;
+    let warAnnouncement = undefined;
+
+    const coalitionRes = evaluateWorldCoalitionAt100AE({
+      targetNationId: playerNationId,
+      playerNationId,
+      tick,
+      gameMode,
+      nations: finalNations,
+      territories: nextTerritories,
+      relations: updatedRelations,
+      wars: finalWars ?? wars,
+      newsEvents: nextNews,
+    });
+    if (coalitionRes.triggered) {
+      finalWars = coalitionRes.wars;
+      updatedRelations = coalitionRes.relations;
+      nextNews = coalitionRes.newsEvents;
+      warAnnouncement = coalitionRes.warAnnouncement;
+      if (coalitionRes.toast) {
+        toast = `${toast} ${coalitionRes.toast}`;
+      }
+    }
+
+    evacuateInvalidStationedArmies({
+      territories: nextTerritories,
+      nations: finalNations,
+      relations: updatedRelations,
+      wars: finalWars ?? wars,
+    });
+
     return {
       nations: finalNations,
       territories: nextTerritories,
       relations: updatedRelations,
       ...(finalWars ? { wars: finalWars } : {}),
-      newsEvents: prependNews(
-        newsEvents,
-        tick,
-        gameMode,
-        `Toprak Ültimatomu Kabul Edildi: ${terr.name}`,
-        `${target.name}, ${player.name} ordusunun ezici üstünlüğü karşısında savaşmadan ${terr.name} eyaletini devretti.`,
-        'PEACE'
-      ),
-      toast: `${target.name} ültimatomu kabul etti! ${terr.name} savaşmadan sınırlarımıza katıldı.`,
+      ...(warAnnouncement ? { warAnnouncement } : {}),
+      newsEvents: nextNews,
+      toast,
     };
   }
 
@@ -503,6 +554,7 @@ export function respondToDiplomaticOfferDomain(params: {
   tick: number;
   gameMode: GameModeId;
   nations: Record<string, Nation>;
+  territories?: Record<string, Territory>;
   relations: Record<string, DiplomaticRelation>;
   wars: ActiveWar[];
   newsEvents: WorldNewsEvent[];
@@ -514,6 +566,7 @@ export function respondToDiplomaticOfferDomain(params: {
     tick,
     gameMode,
     nations,
+    territories,
     relations,
     wars,
     newsEvents,
@@ -547,6 +600,26 @@ export function respondToDiplomaticOfferDomain(params: {
     if (!accept) {
       sound.playClick();
       const scorePenalty = isDefensive ? 30 : 14;
+      const nextRelations: Record<string, DiplomaticRelation> = {
+        ...relations,
+        [key]: {
+          ...rel,
+          score: Math.max(-100, rel.score - scorePenalty),
+          ...(isDefensive
+            ? { isAllied: false, allianceType: null }
+            : {}),
+        },
+      };
+      let nextTerritories: Record<string, Territory> | undefined;
+      if (isDefensive && territories) {
+        nextTerritories = { ...territories };
+        evacuateInvalidStationedArmies({
+          territories: nextTerritories,
+          nations,
+          relations: nextRelations,
+          wars,
+        });
+      }
       return {
         nations: isDefensive
           ? {
@@ -557,16 +630,8 @@ export function respondToDiplomaticOfferDomain(params: {
               },
             }
           : undefined,
-        relations: {
-          ...relations,
-          [key]: {
-            ...rel,
-            score: Math.max(-100, rel.score - scorePenalty),
-            ...(isDefensive
-              ? { isAllied: false, allianceType: null }
-              : {}),
-          },
-        },
+        ...(nextTerritories ? { territories: nextTerritories } : {}),
+        relations: nextRelations,
         toast: isDefensive
           ? `${sender.name} savunma çağrısı reddedildi (-30 İlişki, Savunma Paktı sona erdi).`
           : `${sender.name} taarruz savaşına katılma daveti reddedildi (-14 İlişki).`,

@@ -1498,7 +1498,10 @@ test('executeBatchArmyMoveDomain coordinates multi-city dispatch, gates neutral 
     forceDeclareWar: true,
   });
   assert.equal(confirmed.wars?.length, 1);
-  assert.equal(confirmed.movements?.length, 2);
+  assert.equal(
+    confirmed.movements?.filter((m) => m.ownerId === '792').length,
+    2
+  );
   assert.equal(confirmed.territories?.edi.garrison, 4250);
   assert.equal(confirmed.territories?.bur.garrison, 3250);
   assert.equal(confirmed.territories?.low.garrison, 250);

@@ -32,6 +32,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
   selectedTerritory,
   territories,
   nations,
+  wars,
   battles = [],
   movements,
   seaArmies = [],
@@ -54,11 +55,12 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
   onSetAiCommanderStance,
   onInspectNation,
   onClose,
+  tick = 0,
   gameMode = "EMPIRES_1440",
   openRankingsSignal = 0,
 }) => {
   const [militaryTab, setMilitaryTab] = useState<MilitaryTab>(() =>
-    openRankingsSignal > 0 ? "RANKINGS" : "TREE"
+    openRankingsSignal > 0 ? "RANKINGS" : "RECRUIT"
   );
   const lastRankingsSignalRef = useRef<number>(openRankingsSignal);
   useEffect(() => {
@@ -155,15 +157,31 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
     [seaArmies, playerNation.id]
   );
 
-  const totalStandingArmy = useMemo(
-    () =>
-      allPlayerArmies.reduce((sum, t) => sum + (t.garrison || 0), 0) +
+  const totalStandingArmy = useMemo(() => {
+    let ownedGarrisons = 0;
+    let stationedTroops = 0;
+    for (const t of Object.values(territories)) {
+      if (!t) continue;
+      if (t.ownerId === playerNation.id) {
+        ownedGarrisons += t.garrison || 0;
+      }
+      if (t.stationedArmies && t.stationedArmies.length > 0) {
+        for (const st of t.stationedArmies) {
+          if (st && st.ownerId === playerNation.id && st.troops > 0) {
+            stationedTroops += st.troops;
+          }
+        }
+      }
+    }
+    return (
+      ownedGarrisons +
+      stationedTroops +
       playerSeaArmies.reduce((sum, s) => sum + (s.troops || 0), 0) +
       relevantMovements
         .filter((m) => m.ownerId === playerNation.id)
-        .reduce((sum, m) => sum + (m.troops || 0), 0),
-    [allPlayerArmies, playerSeaArmies, relevantMovements, playerNation.id]
-  );
+        .reduce((sum, m) => sum + (m.troops || 0), 0)
+    );
+  }, [territories, playerSeaArmies, relevantMovements, playerNation.id]);
 
   const { fiefCountByCommander, rankedList, playerRankIndex } = useMemo(() => {
     const fiefCounts = new Map<string, number>();
@@ -397,6 +415,9 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
         <RecruitMercenarySection
           playerNation={playerNation}
           playerEconomy={playerEconomy}
+          territories={territories}
+          wars={wars}
+          tick={tick}
           gameMode={gameMode}
           ownedProvinces={ownedProvinces}
           activeRecruitCity={activeRecruitCity}

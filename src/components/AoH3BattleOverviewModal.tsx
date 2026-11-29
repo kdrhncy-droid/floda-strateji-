@@ -65,6 +65,17 @@ export const AoH3BattleOverviewModal: React.FC<AoH3BattleOverviewModalProps> = (
   const turanAlreadyUsed = Boolean(
     battle && (isPlayerAttacker ? battle.attackerTuranUsed : battle.defenderTuranUsed)
   );
+  const bombardAlreadyUsed = Boolean(
+    battle &&
+      (isPlayerAttacker ? battle.attackerBombardUsed : battle.defenderBombardUsed)
+  );
+  const siegeBombardCooldownRemaining =
+    !battle && siege && siege.lastBombardTick !== undefined
+      ? Math.max(0, 10 - (tick - siege.lastBombardTick))
+      : 0;
+  const playerTreasury = nations[playerNationId]?.treasury ?? 0;
+  const bombardCost = battle ? 120 : 100;
+  const cannotAffordBombard = playerTreasury < bombardCost;
   const enemyTroopsForPlayer = battle
     ? isPlayerAttacker
       ? battle.defenderTroops
@@ -556,7 +567,10 @@ export const AoH3BattleOverviewModal: React.FC<AoH3BattleOverviewModalProps> = (
                       onApplyTacticalOrder('BOMBARD');
                     }}
                     disabled={
+                      bombardAlreadyUsed ||
                       bombardmentBelowFloor ||
+                      cannotAffordBombard ||
+                      siegeBombardCooldownRemaining > 0 ||
                       (!battle &&
                         (territory.castleWallHp ?? siege?.wallIntegrity ?? 100) <= 0)
                     }
@@ -565,10 +579,14 @@ export const AoH3BattleOverviewModal: React.FC<AoH3BattleOverviewModalProps> = (
                     <Target className="w-3.5 h-3.5 text-[#e0b86e]" />
                     <span>
                       {battle
-                        ? bombardmentBelowFloor
+                        ? bombardAlreadyUsed
+                          ? 'Topçu Ateşi (Kullanıldı)'
+                          : bombardmentBelowFloor
                           ? 'Eşik (200)'
-                          : 'Topçu Ateşi'
-                        : 'Surları Bombala (−20)'}
+                          : `Topçu Ateşi (${bombardCost}A)`
+                        : siegeBombardCooldownRemaining > 0
+                        ? `Hazırlık (${siegeBombardCooldownRemaining}g)`
+                        : `Surları Bombala (${bombardCost}A)`}
                     </span>
                   </button>
                 )}

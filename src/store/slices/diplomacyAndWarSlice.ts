@@ -8,6 +8,7 @@ import {
   resolvePeaceDealDomain,
   respondToDiplomaticOfferDomain,
 } from '../../engine/diplomacyAndWarActions';
+import { applyEnemyPeaceDictateDomain } from '../../engine/ai/aiPeaceSettlements';
 import { recordTimelapseProgress } from '../../engine/timelapseEngine';
 import { sound } from '../../utils/soundEngine';
 import {
@@ -18,6 +19,7 @@ import {
 
 type DiplomacyAndWarSliceKeys =
   | 'incomingDiplomaticOffer'
+  | 'pendingEnemyPeaceDictate'
   | 'postPeaceAssimilationPrompt'
   | 'showAssimilationModal'
   | 'pendingWarDeclarationTargetId'
@@ -36,12 +38,14 @@ type DiplomacyAndWarSliceKeys =
   | 'issueProvinceUltimatum'
   | 'peaceDeal'
   | 'callAllyToWar'
-  | 'resolvePeaceConference';
+  | 'resolvePeaceConference'
+  | 'acceptEnemyPeaceDictate';
 
 export const createDiplomacyAndWarSlice: GameStoreSlice<
   Pick<GameStoreState, DiplomacyAndWarSliceKeys>
 > = (set, get) => ({
   incomingDiplomaticOffer: null,
+  pendingEnemyPeaceDictate: null,
   postPeaceAssimilationPrompt: null,
   showAssimilationModal: false,
   pendingWarDeclarationTargetId: null,
@@ -205,6 +209,7 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       tick: s.tick,
       gameMode: s.gameMode,
       nations: s.nations,
+      territories: s.territories,
       relations: s.relations,
       wars: s.wars,
       newsEvents: s.newsEvents,
@@ -212,6 +217,7 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
     set({
       incomingDiplomaticOffer: null,
       ...(patch.nations ? { nations: patch.nations } : {}),
+      ...(patch.territories ? { territories: patch.territories } : {}),
       ...(patch.relations ? { relations: patch.relations } : {}),
       ...(patch.wars ? { wars: patch.wars } : {}),
       ...(patch.newsEvents ? { newsEvents: patch.newsEvents } : {}),
@@ -277,7 +283,11 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       ...(patch.nations ? { nations: patch.nations } : {}),
       ...(patch.territories ? { territories: patch.territories } : {}),
       ...(patch.relations ? { relations: patch.relations } : {}),
+      ...(patch.wars ? { wars: patch.wars } : {}),
       ...(patch.newsEvents ? { newsEvents: patch.newsEvents } : {}),
+      ...(patch.warAnnouncement
+        ? { activeWarAnnouncement: patch.warAnnouncement }
+        : {}),
       ...(patch.toast ? { toastMessage: patch.toast } : {}),
       ...(outcome
         ? {
@@ -429,6 +439,62 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
         nations: patch.nations || s.nations,
         territories: nextTerritories,
         newsEvents: patch.newsEvents || s.newsEvents,
+      }),
+      ...(outcome
+        ? {
+            campaignOutcome: outcome,
+            screenState: 'VICTORY_SUMMARY' as GameScreenState,
+            speed: 0 as SpeedLevel,
+          }
+        : {}),
+    });
+  },
+
+  acceptEnemyPeaceDictate: () => {
+    const s = get();
+    if (!s.pendingEnemyPeaceDictate) return;
+    sound.playTreaty();
+    const res = applyEnemyPeaceDictateDomain({
+      offer: s.pendingEnemyPeaceDictate,
+      playerNationId: s.playerNationId,
+      tick: s.tick,
+      gameMode: s.gameMode,
+      nations: s.nations,
+      territories: s.territories,
+      relations: s.relations,
+      wars: s.wars,
+      movements: s.movements,
+      battles: s.battles,
+      newsEvents: s.newsEvents,
+    });
+
+    const outcome = res.playerEliminated
+      ? 'DEFEAT'
+      : evaluateCampaignOutcome(
+          res.territories,
+          s.playerNationId,
+          s.dismissedVictoryBanner,
+          { activeWars: res.wars, hasPendingEnemyPeaceDictate: false }
+        );
+
+    set({
+      pendingEnemyPeaceDictate: null,
+      activeWarModalId: null,
+      nations: res.nations,
+      territories: res.territories,
+      relations: res.relations,
+      wars: res.wars,
+      movements: res.movements,
+      battles: res.battles,
+      newsEvents: res.newsEvents,
+      toastMessage: res.toast,
+      timelapse: recordTimelapseProgress(s.timelapse, {
+        nextTick: s.tick,
+        gameMode: s.gameMode,
+        playerNationId: s.playerNationId,
+        nations: res.nations,
+        territories: res.territories,
+        newsEvents: res.newsEvents,
       }),
       ...(outcome
         ? {

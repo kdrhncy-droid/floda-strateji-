@@ -9,6 +9,7 @@ import { evaluateWartimeAiOperations } from '../aiAndRebellionEngine';
 import { computeEncircledProvinceIds } from '../seasonSupplyAndAiProfile';
 import { evaluatePlayerAiCommander } from '../playerAiCommander';
 import { scaleUnits } from '../core/unitHelpers';
+import { stationArmyInTerritory } from '../core/stationedArmyHelpers';
 import { getProvinceWeather } from '../seasonalWeatherEngine';
 import { getRulerModifiers } from '../dynastyAndSuccessionEngine';
 import { computeTechAdvantageModifiers } from '../researchAndAdvantagesEngine';
@@ -63,6 +64,27 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
           units: btl.attackerUnits,
           fromTerritoryId: btl.fromTerritoryId,
         });
+        if (
+          btl.defenderReliefOwnerId &&
+          btl.defenderReliefOwnerId !== target.ownerId &&
+          (btl.defenderReliefInitialTroops || 0) > 0
+        ) {
+          const reliefShare = Math.min(
+            1,
+            (btl.defenderReliefInitialTroops || 0) /
+              Math.max(1, btl.defenderInitialTroops || btl.defenderTroops)
+          );
+          const reliefTroops = Math.round(btl.defenderTroops * reliefShare);
+          if (reliefTroops > 0) {
+            const reliefUnits = scaleUnits(btl.defenderUnits, reliefShare);
+            ctx.returnAttackerTroopsHome({
+              attackerId: btl.defenderReliefOwnerId,
+              troops: reliefTroops,
+              units: reliefUnits,
+              nearTerritoryId: target.id,
+            });
+          }
+        }
         continue;
       }
 
@@ -197,12 +219,33 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
         round >= 5;
 
       if (!battleFinished) {
-        ctx.writeTerritory(target.id, {
-          ...target,
-          garrison: Math.max(400, defTroops),
-          units: defUnits,
-          castleWallHp: wallHp,
-        });
+        const hasForeignRelief = Boolean(
+          btl.defenderReliefOwnerId &&
+            btl.defenderReliefOwnerId !== target.ownerId &&
+            (btl.defenderReliefInitialTroops || 0) > 0
+        );
+        if (hasForeignRelief) {
+          const reliefShare = Math.min(
+            1,
+            (btl.defenderReliefInitialTroops || 0) /
+              Math.max(1, btl.defenderInitialTroops || defTroops)
+          );
+          const localShare = Math.max(0, 1 - reliefShare);
+          const localTroops = Math.round(defTroops * localShare);
+          ctx.writeTerritory(target.id, {
+            ...target,
+            garrison: localTroops,
+            units: scaleUnits(defUnits, localShare),
+            castleWallHp: wallHp,
+          });
+        } else {
+          ctx.writeTerritory(target.id, {
+            ...target,
+            garrison: Math.max(400, defTroops),
+            units: defUnits,
+            castleWallHp: wallHp,
+          });
+        }
         ongoingBattles.push({
           ...btl,
           attackerTroops: attTroops,
@@ -329,13 +372,57 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
       } else {
         // Defender repulsed the attack! Clear any active siege on target.
         const defSurvivors = Math.max(800, defTroops);
-        ctx.writeTerritory(target.id, {
-          ...target,
-          garrison: defSurvivors,
-          units: scaleUnits(defUnits, defSurvivors / Math.max(1, defTroops)),
-          castleWallHp: wallHp,
-          siege: null,
-        });
+        const scaledDefUnits = scaleUnits(
+          defUnits,
+          defSurvivors / Math.max(1, defTroops)
+        );
+        if (
+          btl.defenderReliefOwnerId &&
+          btl.defenderReliefOwnerId !== target.ownerId &&
+          (btl.defenderReliefInitialTroops || 0) > 0
+        ) {
+          const reliefShare = Math.min(
+            1,
+            (btl.defenderReliefInitialTroops || 0) /
+              Math.max(1, btl.defenderInitialTroops || defTroops)
+          );
+          const reliefSurvivors = Math.round(defSurvivors * reliefShare);
+          const localSurvivors = Math.max(0, defSurvivors - reliefSurvivors);
+          const reliefUnits = scaleUnits(
+            scaledDefUnits,
+            reliefSurvivors / Math.max(1, defSurvivors)
+          );
+          const localUnits = {
+            infantry: Math.max(0, scaledDefUnits.infantry - reliefUnits.infantry),
+            armor: Math.max(0, scaledDefUnits.armor - reliefUnits.armor),
+            airDrone: Math.max(0, scaledDefUnits.airDrone - reliefUnits.airDrone),
+          };
+          const baseTerr = {
+            ...target,
+            garrison: localSurvivors,
+            units: localUnits,
+            castleWallHp: wallHp,
+            siege: null,
+          };
+          const updatedTerr =
+            reliefSurvivors > 0
+              ? stationArmyInTerritory(
+                  baseTerr,
+                  btl.defenderReliefOwnerId,
+                  reliefSurvivors,
+                  reliefUnits
+                )
+              : baseTerr;
+          ctx.writeTerritory(target.id, updatedTerr);
+        } else {
+          ctx.writeTerritory(target.id, {
+            ...target,
+            garrison: defSurvivors,
+            units: scaledDefUnits,
+            castleWallHp: wallHp,
+            siege: null,
+          });
+        }
 
         // Retreat surviving attackers (>= 250) back to origin, adjacent friendly province, or capital (never vanish!)
         let retreatProvName: string | null = null;
@@ -518,11 +605,17 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
       // Siege 100/100 WON! City capitulates to besieger (or returns to liberated ally!)
       const previousOwnerId = terr.ownerId;
       const survivors = Math.max(800, siege.attackerTroops);
-      const siegeUnits = siege.attackerUnits || {
-        infantry: survivors,
+      const rawSiegeUnits = siege.attackerUnits || {
+        infantry: siege.attackerTroops,
         armor: 0,
         airDrone: 0,
       };
+      const siegeUnits =
+        survivors !== siege.attackerTroops
+          ? siege.attackerTroops > 0
+            ? scaleUnits(rawSiegeUnits, survivors / siege.attackerTroops)
+            : { infantry: survivors, armor: 0, airDrone: 0 }
+          : rawSiegeUnits;
 
       const captureRes = ctx.applyTerritoryCaptureOrLiberation({
         target: terr,
@@ -651,10 +744,10 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
           );
         } else {
           ctx.toasts.push(
-            `♜ ${terr.name} kuşatması (100/100) tamamlandı ve şehir ele geçirildi!`
+            `${terr.name} kuşatması (100/100) tamamlandı ve şehir ele geçirildi!`
           );
           ctx.appendNews(
-            `♜ ${terr.name} Ele Geçirildi`,
+            `${terr.name} Ele Geçirildi`,
             `${attackerNation.name} ordusu ${terr.name} kuşatmasını (100/100) tamamlayarak şehri fethetti.`,
             'WAR'
           );
@@ -751,11 +844,12 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
         territories: ctx.nextTerritories,
         relations: ctx.nextRelations,
         wars: ctx.nextWars,
+        battles: ctx.nextBattles,
         movements: ctx.nextMovements,
         seaArmies: ctx.nextSeaArmies,
         aiAggressiveness: settings.aiAggressiveness,
-        maxActionsPerPass: dayWrapped ? 3 : 2,
-        maxActorsScanned: isMaxSpeed ? 14 : undefined,
+        maxActionsPerPass: dayWrapped ? 6 : 4,
+        maxActorsScanned: isMaxSpeed ? 16 : undefined,
       });
 
       if (wartimeAi) {
