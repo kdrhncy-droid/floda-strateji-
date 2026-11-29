@@ -33,6 +33,7 @@ export interface TechAdvantageDefinition {
 
 export type GameModeId =
   | 'EMPIRES_1440'
+  | 'WW2_1934'
   | 'STANDARD_2026'
   | 'GLOBAL_COALITION_CRISIS'
   | 'ECONOMIC_HEGEMONY'
@@ -322,6 +323,11 @@ export interface Territory {
    * Undefined/false keeps legacy save compatibility.
    */
   isDistrict?: boolean;
+  /**
+   * High-density AoH3 sub-district added on top of the 918-province baseline.
+   * Preserves calibrated macro-economic empireScale and starting manpower caps.
+   */
+  isDenseSubDistrict?: boolean;
   isCoastal?: boolean;
   terrain?: TerrainType;
   fiefLordId?: string | null;

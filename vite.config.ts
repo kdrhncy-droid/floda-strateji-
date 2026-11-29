@@ -18,7 +18,7 @@ export default defineConfig(() => {
           name: 'Floda: Çağların Hükümdarı',
           short_name: 'Floda',
           description:
-            '1440 ve 2026 dönemlerinde duraklatılabilir gerçek zamanlı dünya haritası, derin diplomasi, ekonomi, teknoloji ve ordu yönetimi sunan çevrimdışı büyük strateji oyunu.',
+            '1440, 1934 ve 2026 dönemlerinde duraklatılabilir gerçek zamanlı dünya haritası, derin diplomasi, ekonomi, teknoloji ve ordu yönetimi sunan çevrimdışı büyük strateji oyunu.',
           theme_color: '#15120F',
           background_color: '#15120F',
           display: 'standalone',

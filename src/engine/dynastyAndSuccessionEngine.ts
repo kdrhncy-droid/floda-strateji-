@@ -21,6 +21,7 @@ import {
   MODERN_2026_FIRST_NAMES,
   RULER_TRAITS,
 } from '../data/historicalDynasties';
+import { HISTORICAL_LEADERS_1934 } from '../data/historicalLeaders1934';
 
 const ALL_TRAIT_IDS: RulerTraitId[] = Object.keys(
   RULER_TRAITS
@@ -55,7 +56,8 @@ export function getGameYearFromTick(
   tick: number,
   gameMode: GameModeId | string = 'EMPIRES_1440'
 ): number {
-  const startYear = gameMode === 'EMPIRES_1440' ? 1440 : 2026;
+  const startYear =
+    gameMode === 'EMPIRES_1440' ? 1440 : gameMode === 'WW2_1934' ? 1934 : 2026;
   const safeTick = Number.isFinite(tick) ? Math.max(0, Math.floor(tick)) : 0;
   const dt = new Date(Date.UTC(startYear, 0, 1));
   dt.setUTCDate(dt.getUTCDate() + safeTick);
@@ -225,7 +227,7 @@ function makeProceduralRulerCandidate(params: {
   let title: string;
   if (elective || gameMode !== 'EMPIRES_1440') {
     const modernPreset =
-      generationIndex === 0 && !isHeir
+      generationIndex === 0 && !isHeir && gameMode !== 'WW2_1934'
         ? MODERN_2026_FIRST_NAMES[nation.id]
         : undefined;
     if (modernPreset) {
@@ -344,8 +346,11 @@ function buildNextHeirForNation(params: {
     seed,
     existingDynastyName,
   } = params;
-  if (gameMode === 'EMPIRES_1440') {
-    const queue = HISTORICAL_DYNASTIES_1440[nation.id];
+  if (gameMode === 'EMPIRES_1440' || gameMode === 'WW2_1934') {
+    const queue =
+      gameMode === 'EMPIRES_1440'
+        ? HISTORICAL_DYNASTIES_1440[nation.id]
+        : HISTORICAL_LEADERS_1934[nation.id];
     if (queue && nextQueueIndex < queue.length) {
       return templateToHeir(
         queue[nextQueueIndex],
@@ -385,8 +390,11 @@ export function ensureNationRulerState(
 
   let ruler = nation.ruler;
   if (!ruler) {
-    if (gameMode === 'EMPIRES_1440') {
-      const queue = HISTORICAL_DYNASTIES_1440[nation.id];
+    if (gameMode === 'EMPIRES_1440' || gameMode === 'WW2_1934') {
+      const queue =
+        gameMode === 'EMPIRES_1440'
+          ? HISTORICAL_DYNASTIES_1440[nation.id]
+          : HISTORICAL_LEADERS_1934[nation.id];
       if (queue && queue[queueIndex]) {
         ruler = templateToRuler(
           queue[queueIndex],
@@ -408,7 +416,7 @@ export function ensureNationRulerState(
         isHeir: false,
       });
       const modernPreset =
-        gameMode !== 'EMPIRES_1440'
+        gameMode !== 'EMPIRES_1440' && gameMode !== 'WW2_1934'
           ? MODERN_2026_FIRST_NAMES[nation.id]
           : undefined;
       ruler = {

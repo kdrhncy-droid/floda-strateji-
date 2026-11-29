@@ -1171,7 +1171,7 @@ export const TECH_TREE: TechDefinition[] = [
   },
   {
     id: 'mil_12b',
-    name: 'Aşılmaz Kıta Kalkanı & Stratejik İحتiyat',
+    name: 'Aşılmaz Kıta Kalkanı & Stratejik İhtiyat',
     shortTitle: 'Kıta Kalkanı',
     branch: 'MILITARY',
     tier: 12,

@@ -23,6 +23,7 @@ import {
 } from './polygonSubdivider';
 import { determineProvinceTerrain } from './pashaAndFiefEngine';
 import { transformBundleTo1440Scenario } from './scenario1440Builder';
+import { transformBundleTo1934Scenario } from './scenario1934Builder';
 import { ensureAllNationsHaveRulers } from './dynastyAndSuccessionEngine';
 import { STRATEGIC_STRAITS } from './straitsAndTradeEngine';
 import type { GeoCountryFeature, InitialWorldBundle } from './core/worldTypes';
@@ -288,45 +289,85 @@ export function buildPolygonAdjacencyNeighbors(
   }
 
   const linkedCountryPairs = new Set<string>();
-
+  const CELL_DEG = 5;
+  const bucketMap = new Map<string, number[]>();
   for (let i = 0; i < entries.length; i++) {
-    const eA = entries[i];
-    for (let j = i + 1; j < entries.length; j++) {
-      const eB = entries[j];
-      if (
-        eB.maxLon < eA.minLon - pad ||
-        eB.minLon > eA.maxLon + pad ||
-        eB.maxLat < eA.minLat - pad ||
-        eB.minLat > eA.maxLat + pad
-      ) {
-        continue;
+    const e = entries[i];
+    const gx0 = Math.floor((e.minLon - pad) / CELL_DEG);
+    const gx1 = Math.floor((e.maxLon + pad) / CELL_DEG);
+    const gy0 = Math.floor((e.minLat - pad) / CELL_DEG);
+    const gy1 = Math.floor((e.maxLat + pad) / CELL_DEG);
+    for (let gx = gx0; gx <= gx1; gx++) {
+      for (let gy = gy0; gy <= gy1; gy++) {
+        const key = `${gx}_${gy}`;
+        let list = bucketMap.get(key);
+        if (!list) {
+          list = [];
+          bucketMap.set(key, list);
+        }
+        list.push(i);
       }
+    }
+  }
 
-      let touches = false;
-      for (const bA of eA.boxes) {
-        for (const bB of eB.boxes) {
+  const testedPair = new Set<number>();
+  const nEntries = entries.length;
+
+  for (let i = 0; i < nEntries; i++) {
+    const eA = entries[i];
+    const gx0 = Math.floor((eA.minLon - pad) / CELL_DEG);
+    const gx1 = Math.floor((eA.maxLon + pad) / CELL_DEG);
+    const gy0 = Math.floor((eA.minLat - pad) / CELL_DEG);
+    const gy1 = Math.floor((eA.maxLat + pad) / CELL_DEG);
+
+    for (let gx = gx0; gx <= gx1; gx++) {
+      for (let gy = gy0; gy <= gy1; gy++) {
+        const bucket = bucketMap.get(`${gx}_${gy}`);
+        if (!bucket) continue;
+        for (let bi = 0; bi < bucket.length; bi++) {
+          const j = bucket[bi];
+          if (j <= i) continue;
+          const pairId = i * nEntries + j;
+          if (testedPair.has(pairId)) continue;
+          testedPair.add(pairId);
+
+          const eB = entries[j];
           if (
-            bB.maxLon < bA.minLon - pad ||
-            bB.minLon > bA.maxLon + pad ||
-            bB.maxLat < bA.minLat - pad ||
-            bB.minLat > bA.maxLat + pad
+            eB.maxLon < eA.minLon - pad ||
+            eB.minLon > eA.maxLon + pad ||
+            eB.maxLat < eA.minLat - pad ||
+            eB.minLat > eA.maxLat + pad
           ) {
             continue;
           }
-          if (ringsTouchAtBoundary(bA, bB, thresholdSq)) {
-            touches = true;
-            break;
-          }
-        }
-        if (touches) break;
-      }
 
-      if (touches) {
-        linkFn(eA.id, eB.id);
-        const cA = eA.id.split('_')[0];
-        const cB = eB.id.split('_')[0];
-        if (cA !== cB) {
-          linkedCountryPairs.add(relationKey(cA, cB));
+          let touches = false;
+          for (const bA of eA.boxes) {
+            for (const bB of eB.boxes) {
+              if (
+                bB.maxLon < bA.minLon - pad ||
+                bB.minLon > bA.maxLon + pad ||
+                bB.maxLat < bA.minLat - pad ||
+                bB.minLat > bA.maxLat + pad
+              ) {
+                continue;
+              }
+              if (ringsTouchAtBoundary(bA, bB, thresholdSq)) {
+                touches = true;
+                break;
+              }
+            }
+            if (touches) break;
+          }
+
+          if (touches) {
+            linkFn(eA.id, eB.id);
+            const cA = eA.id.split('_')[0];
+            const cB = eB.id.split('_')[0];
+            if (cA !== cB) {
+              linkedCountryPairs.add(relationKey(cA, cB));
+            }
+          }
         }
       }
     }
@@ -600,6 +641,85 @@ function isPointInGeometry(
   return false;
 }
 
+/**
+ * Scanline interior-point finder: guarantees a strictly interior land coordinate
+ * even for concave / crescent coastal Voronoi cells where both `geoCentroid` and
+ * the original seed lie across a narrow bay.
+ */
+function findGuaranteedInteriorPoint(
+  geometry: Geometry,
+  fallbackLon: number,
+  fallbackLat: number
+): [number, number] {
+  const rings: number[][][] =
+    geometry.type === 'Polygon'
+      ? geometry.coordinates[0]
+        ? [geometry.coordinates[0]]
+        : []
+      : geometry.type === 'MultiPolygon'
+      ? geometry.coordinates
+          .map((poly) => poly[0])
+          .filter((r): r is number[][] => Boolean(r && r.length >= 4))
+      : [];
+
+  if (rings.length === 0) return [fallbackLon, fallbackLat];
+
+  let bestRing = rings[0];
+  let bestBBoxArea = -1;
+  for (const r of rings) {
+    let minX = Infinity,
+      maxX = -Infinity,
+      minY = Infinity,
+      maxY = -Infinity;
+    for (const pt of r) {
+      if (pt[0] < minX) minX = pt[0];
+      if (pt[0] > maxX) maxX = pt[0];
+      if (pt[1] < minY) minY = pt[1];
+      if (pt[1] > maxY) maxY = pt[1];
+    }
+    const a = (maxX - minX) * (maxY - minY);
+    if (a > bestBBoxArea) {
+      bestBBoxArea = a;
+      bestRing = r;
+    }
+  }
+
+  let minLat = Infinity,
+    maxLat = -Infinity;
+  for (const pt of bestRing) {
+    if (pt[1] < minLat) minLat = pt[1];
+    if (pt[1] > maxLat) maxLat = pt[1];
+  }
+
+  for (const frac of [0.5, 0.42, 0.58, 0.33, 0.67, 0.25, 0.75]) {
+    const scanLat = minLat + (maxLat - minLat) * frac;
+    const xs: number[] = [];
+    for (let i = 0, j = bestRing.length - 1; i < bestRing.length; j = i++) {
+      const [xi, yi] = bestRing[i];
+      const [xj, yj] = bestRing[j];
+      if ((yi > scanLat) !== (yj > scanLat)) {
+        xs.push(((xj - xi) * (scanLat - yi)) / (yj - yi) + xi);
+      }
+    }
+    xs.sort((a, b) => a - b);
+    let bestMidLon: number | null = null;
+    let bestSpan = -1;
+    for (let k = 0; k + 1 < xs.length; k += 2) {
+      const span = xs[k + 1] - xs[k];
+      const mid = (xs[k] + xs[k + 1]) * 0.5;
+      if (span > bestSpan && pointInOuterRing(mid, scanLat, bestRing)) {
+        bestSpan = span;
+        bestMidLon = mid;
+      }
+    }
+    if (bestMidLon !== null) {
+      return [bestMidLon, scanLat];
+    }
+  }
+
+  return [bestRing[0][0], bestRing[0][1]];
+}
+
 export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
   const mode = GAME_MODES.find((m) => m.id === modeId) || GAME_MODES[0];
 
@@ -762,12 +882,23 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
           Number.isFinite(computedCentroid[1])
             ? computedCentroid
             : [piece.seed.lon, piece.seed.lat];
-        // Guarantee the label anchor sits on land (never in a bay/ocean).
+        // Guarantee the label anchor sits strictly on land (never in a bay/ocean).
         if (!isPointInGeometry(provFeature.geometry, validCentroid[0], validCentroid[1])) {
-          validCentroid = [piece.seed.lon, piece.seed.lat];
+          if (isPointInGeometry(provFeature.geometry, piece.seed.lon, piece.seed.lat)) {
+            validCentroid = [piece.seed.lon, piece.seed.lat];
+          } else {
+            validCentroid = findGuaranteedInteriorPoint(
+              provFeature.geometry,
+              piece.seed.lon,
+              piece.seed.lat
+            );
+          }
         }
 
-        const provGdp = Math.max(2, Math.round(seed.baseGdp * share * 1.15));
+        const provGdp = Math.max(
+          piece.seed.isDenseSubDistrict ? 1 : 2,
+          Math.round(seed.baseGdp * share * 1.15)
+        );
         const terrain = determineProvinceTerrain(
           provId,
           piece.seed.name,
@@ -787,10 +918,11 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
           piece.seed.resource !== undefined
         );
 
-        // Tier-3 districts are rural admin units: they hold no factories,
-        // barracks or depots, so doubling the province count does not double
-        // the country's building capacity or manpower ceiling.
+        // Tier-3 districts are rural admin units: they hold no starting factories,
+        // barracks or depots, so expanding province density preserves macro balance.
         const isDistrictProvince = Boolean(piece.seed.isDistrict) && !isCapitalProvince;
+        const isDenseSubDistrict =
+          Boolean(piece.seed.isDenseSubDistrict) && !isCapitalProvince;
 
         territories[provId] = {
           id: provId,
@@ -799,10 +931,11 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
           coreOwnerId: cf.id,
           isCapital: isCapitalProvince,
           isDistrict: isDistrictProvince,
+          ...(isDenseSubDistrict ? { isDenseSubDistrict: true } : {}),
           terrain,
           fiefLordId: null,
           castleWallHp: isDistrictProvince ? 45 : 100,
-          population: Math.round(seed.population * share),
+          population: Math.max(1, Math.round(seed.population * share)),
           baseGdp: provGdp,
           resource: resolvedResource,
           buildings: {
@@ -1135,6 +1268,19 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
         'EMPIRES_1440',
         0,
         1440
+      ),
+    };
+  }
+
+  if (modeId === 'WW2_1934') {
+    const bundle1934 = transformBundleTo1934Scenario(baseBundle);
+    return {
+      ...bundle1934,
+      nations: ensureAllNationsHaveRulers(
+        bundle1934.nations,
+        'WW2_1934',
+        0,
+        1934
       ),
     };
   }

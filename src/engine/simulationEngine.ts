@@ -423,10 +423,14 @@ export function calculateNationEconomy(
   });
 
   // Progressive empire scale: small states retain 100%, sprawling empires face realistic diminishing returns
+  const effectiveEmpireProvs = Math.max(
+    1,
+    ownedTerritories.reduce((sum, t) => sum + (t.isDenseSubDistrict ? 0.12 : 1), 0)
+  );
   const empireScale =
-    ownedTerritories.length <= 3
+    effectiveEmpireProvs <= 3
       ? 1.0
-      : Math.max(0.18, 1.88 / Math.pow(ownedTerritories.length, 0.68));
+      : Math.max(0.18, 1.88 / Math.pow(effectiveEmpireProvs, 0.68));
   const mintTaxBase = mintTaxBoost * empireScale;
   baseProduction = baseProduction * empireScale;
 
@@ -807,7 +811,7 @@ export function computeNationManpowerCap(
     // Wartime-occupied enemy provinces NEVER raise manpower cap before peace!
     if (t && t.ownerId === nation.id && !t.isOccupied) {
       const assimEff = getTerritoryAssimilationEfficiency(t, nation.id);
-      ownedCount += assimEff;
+      ownedCount += assimEff * (t.isDenseSubDistrict ? 0.15 : 1);
       totalBarracks += (t.buildings?.barracks || 0) * assimEff;
       totalHearths += (t.buildings?.armyHearth || 0) * assimEff;
       totalGranaries += (t.buildings?.granary || 0) * assimEff;

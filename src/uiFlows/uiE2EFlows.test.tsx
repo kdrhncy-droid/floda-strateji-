@@ -870,4 +870,93 @@ test('E2E UI Flow 5: ConstructionDrawer hides tech-locked buildings, EconomyDraw
   await dictateView.unmount();
 });
 
+test('E2E UI Flow 6: WW2_1934 TitleMenu badge, BottomNavBar Ordu tab, and TechAdvantagesSection exact engine tier badges', async () => {
+  ensureHappyDomInstalled();
+  const { useGameStore } = await import('../store/useGameStore');
+  const { TitleMenuModal } = await import('../components/TitleMenuModal');
+  const { BottomNavBar } = await import('../components/hud/BottomNavBar');
+  const { TechAdvantagesSection } = await import(
+    '../components/drawers/government/TechAdvantagesSection'
+  );
+
+  useGameStore.getState().selectScenarioMode('WW2_1934');
+  useGameStore.getState().selectPlayerNation('792');
+  useGameStore.getState().startNewGame();
+  const state = useGameStore.getState();
+
+  const titleView = await mountComponent(
+    React.createElement(TitleMenuModal, {
+      nations: state.nations,
+      territories: state.territories,
+      selectedMode: 'WW2_1934',
+      selectedNationId: '792',
+      hasSavedGame: false,
+      settings: state.settings,
+      onUpdateSettings: () => {},
+      onSelectMode: () => {},
+      onSelectNation: () => {},
+      onStartNewGame: () => {},
+      onLoadSavedGame: () => {},
+    })
+  );
+  assert.ok(
+    titleView.container.textContent?.includes('1934'),
+    'TitleMenuModal must display 1934 year badge when WW2_1934 is selected'
+  );
+  await titleView.unmount();
+
+  let clickedTab: string | null = null;
+  const navView = await mountComponent(
+    React.createElement(BottomNavBar, {
+      activeTab: 'NONE',
+      activeWarCount: 0,
+      techAdvantagePoints: 2,
+      onSetActiveTab: (tab) => {
+        clickedTab = tab;
+      },
+    })
+  );
+  assert.ok(
+    navView.container.textContent?.includes('Ordu'),
+    'BottomNavBar must expose Ordu (MILITARY) tab for mobile players'
+  );
+  const orduBtn = Array.from(navView.container.querySelectorAll('button')).find((b) =>
+    b.textContent?.includes('Ordu')
+  );
+  assert.ok(orduBtn, 'Ordu button must be interactive');
+  await act(async () => {
+    orduBtn!.click();
+  });
+  assert.equal(clickedTab, 'MILITARY');
+  await navView.unmount();
+
+  const playerWithAdv = {
+    ...state.nations['792'],
+    techAdvantagePoints: 3,
+    techAdvantages: {
+      ARMY_DISCIPLINE: 1,
+      SIEGE_SPEED: 1,
+      MANPOWER_GROWTH: 1,
+      ASSIMILATION_SPEED: 1,
+      DIPLOMATIC_REPUTATION: 1,
+      RESEARCH_CAP: 1,
+    },
+  };
+  const advView = await mountComponent(
+    React.createElement(TechAdvantagesSection, {
+      playerNation: playerWithAdv,
+      onUpgradeTechAdvantage: () => {},
+    })
+  );
+  const advText = advView.container.textContent || '';
+  for (const expectedBadge of ['+%3.5', '+%8', '+%6', '+%12', '+18']) {
+    assert.ok(
+      advText.includes(expectedBadge),
+      `TechAdvantagesSection must display exact engine badge ${expectedBadge}`
+    );
+  }
+  await advView.unmount();
+});
+
+
 

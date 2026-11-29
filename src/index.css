@@ -254,6 +254,25 @@
     padding: 0.7rem !important;
   }
 
+  /* Prevent multi-column desktop grids from crushing inside the narrow 396px AoH3 left panel */
+  .hud-drawer-wrapper .hud-drawer-body .lg\:grid-cols-12,
+  .hud-drawer-wrapper .hud-drawer-body .lg\:grid-cols-3,
+  .hud-drawer-wrapper .hud-drawer-body .lg\:grid-cols-2,
+  .hud-drawer-wrapper .hud-drawer-body .sm\:grid-cols-4,
+  .hud-drawer-wrapper .hud-drawer-body .landscape-left-single-col {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .hud-drawer-wrapper .hud-drawer-body .lg\:grid-cols-12 > *,
+  .hud-drawer-wrapper .hud-drawer-body .lg\:grid-cols-3 > *,
+  .hud-drawer-wrapper .hud-drawer-body .lg\:grid-cols-2 > *,
+  .hud-drawer-wrapper .hud-drawer-body .sm\:grid-cols-4 > *,
+  .hud-drawer-wrapper .hud-drawer-body .landscape-left-single-col > * {
+    grid-column: span 1 / span 1 !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+
   /* Compact bottom-left SelectedProvinceBar never approaches bottom-right Minimap */
   .hud-province-quickbar {
     left: 5.15rem !important;

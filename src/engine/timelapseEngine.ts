@@ -19,7 +19,8 @@ export function getGameYearForTick(
   tick: number,
   gameMode: GameModeId | string | undefined
 ): number {
-  const startYear = gameMode === 'EMPIRES_1440' ? 1440 : 2026;
+  const startYear =
+    gameMode === 'EMPIRES_1440' ? 1440 : gameMode === 'WW2_1934' ? 1934 : 2026;
   const safeTick = Number.isFinite(tick) ? Math.max(0, Math.floor(tick)) : 0;
   const dt = new Date(Date.UTC(startYear, 0, 1));
   dt.setUTCDate(dt.getUTCDate() + safeTick);
@@ -610,6 +611,7 @@ export function projectTimelapseToWorldState(
 
 const VALID_GAME_MODE_IDS: ReadonlySet<string> = new Set<GameModeId>([
   'EMPIRES_1440',
+  'WW2_1934',
   'STANDARD_2026',
   'GLOBAL_COALITION_CRISIS',
   'ECONOMIC_HEGEMONY',

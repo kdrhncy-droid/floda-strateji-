@@ -1,6 +1,7 @@
 import { geoArea } from 'd3-geo';
 import type { Feature, Geometry, Polygon, Position } from 'geojson';
 import { DISTRICT_PROVINCE_SEEDS } from './districtSeeds';
+import { AOH3_DENSE_PROVINCE_SEEDS } from './aoh3DenseSeeds';
 import type { ProvinceSubSeed } from './core/provinceSeedTypes';
 
 export type { ProvinceSubSeed } from './core/provinceSeedTypes';
@@ -669,40 +670,52 @@ const CURATED_PROVINCE_SEEDS: Record<string, ProvinceSubSeed[]> = {
  */
 function mergeProvinceSeeds(
   base: Record<string, ProvinceSubSeed[]>,
-  expansion: Record<string, ProvinceSubSeed[]>
+  ...expansions: Record<string, ProvinceSubSeed[]>[]
 ): Record<string, ProvinceSubSeed[]> {
   const merged: Record<string, ProvinceSubSeed[]> = {};
   Object.keys(base).forEach((countryId) => {
     merged[countryId] = [...base[countryId]];
   });
-  Object.entries(expansion).forEach(([countryId, seeds]) => {
-    const existing = merged[countryId] ?? [];
-    const usedSuffixes = new Set(existing.map((s) => s.suffixId));
-    const usedCandidates = new Set(
-      existing.map((s) => `${s.lon.toFixed(2)},${s.lat.toFixed(2)}`)
-    );
-    seeds.forEach((seed) => {
-      // Never duplicate an ID or an exact coordinate (zero-area cell).
-      if (usedSuffixes.has(seed.suffixId)) return;
-      // A capital seed is only accepted when the country has no curated
-      // seed set yet (single-province country being expanded). Existing
-      // capital slots always stay owned by the original 448-map seed.
-      if (seed.isCapital && existing.length > 0) return;
-      if (existing.some((s) => s.isCapital) && seed.isCapital) return;
-      const coordKey = `${seed.lon.toFixed(2)},${seed.lat.toFixed(2)}`;
-      if (usedCandidates.has(coordKey)) return;
-      usedSuffixes.add(seed.suffixId);
-      usedCandidates.add(coordKey);
-      existing.push(seed);
+  for (const expansion of expansions) {
+    Object.entries(expansion).forEach(([countryId, seeds]) => {
+      const existing = merged[countryId] ?? [];
+      const usedSuffixes = new Set(existing.map((s) => s.suffixId));
+      seeds.forEach((seed) => {
+        if (seed.isCapital && existing.length > 0) return;
+        if (existing.some((s) => s.isCapital) && seed.isCapital) return;
+        if (existing.some((ex) => ex.name.toLowerCase() === seed.name.toLowerCase())) {
+          return;
+        }
+        const tooClose = existing.some(
+          (ex) => Math.hypot(seed.lon - ex.lon, seed.lat - ex.lat) < 0.18
+        );
+        if (tooClose) return;
+        let resolvedSuffix = seed.suffixId;
+        if (usedSuffixes.has(resolvedSuffix)) {
+          if (!seed.isDenseSubDistrict) return;
+          resolvedSuffix = `D${seed.suffixId}`;
+          if (usedSuffixes.has(resolvedSuffix)) return;
+        }
+        usedSuffixes.add(resolvedSuffix);
+        existing.push(
+          resolvedSuffix === seed.suffixId
+            ? seed
+            : { ...seed, suffixId: resolvedSuffix }
+        );
+      });
+      merged[countryId] = existing;
     });
-    merged[countryId] = existing;
-  });
+  }
   return merged;
 }
 
-/** Global seed table: original 448-map seeds + ~440 district/sancak seeds worldwide. */
+/** Global seed table: original 448-map seeds + tier-3 districts + AoH3 global high-density seeds. */
 export const COUNTRY_PROVINCE_SEEDS: Record<string, ProvinceSubSeed[]> =
-  mergeProvinceSeeds(CURATED_PROVINCE_SEEDS, DISTRICT_PROVINCE_SEEDS);
+  mergeProvinceSeeds(
+    CURATED_PROVINCE_SEEDS,
+    DISTRICT_PROVINCE_SEEDS,
+    AOH3_DENSE_PROVINCE_SEEDS
+  );
 
 /**
  * Normalizes a country's per-province shares so population, GDP and starting
@@ -739,6 +752,22 @@ export function getHistoricProvinceNames(
         ? countryId
         : `${countryId}_${seed.suffixId}`;
       map[provinceId] = seed.historicName;
+    });
+  });
+  return map;
+}
+
+export function get1934ProvinceNames(
+  seedsByCountry: Record<string, ProvinceSubSeed[]> = COUNTRY_PROVINCE_SEEDS
+): Record<string, string> {
+  const map: Record<string, string> = {};
+  Object.entries(seedsByCountry).forEach(([countryId, seeds]) => {
+    seeds.forEach((seed) => {
+      if (!seed.name1934) return;
+      const provinceId = seed.isCapital
+        ? countryId
+        : `${countryId}_${seed.suffixId}`;
+      map[provinceId] = seed.name1934;
     });
   });
   return map;

@@ -864,12 +864,31 @@ export function applyEnemyPeaceDictateDomain(params: {
     }
   }
 
-  // 5. Truces between war coalitions
-  for (const aId of attSideIds) {
-    for (const dId of defSideIds) {
-      if (!aId || !dId || aId === dId) continue;
-      const tKey = relationKey(aId, dId);
-      const exRel = getOrCreateRelation(nextRelations, aId, dId);
+  const isPlayerWarLeader = Boolean(
+    !war ||
+      war.attackerId === playerNationId ||
+      war.defenderId === playerNationId
+  );
+
+  // 5. Truces & overlord-vassal relation normalization
+  if (isPlayerWarLeader) {
+    for (const aId of attSideIds) {
+      for (const dId of defSideIds) {
+        if (!aId || !dId || aId === dId) continue;
+        const tKey = relationKey(aId, dId);
+        const exRel = getOrCreateRelation(nextRelations, aId, dId);
+        nextRelations[tKey] = {
+          ...exRel,
+          truceUntilTick: Math.max(exRel.truceUntilTick || 0, tick + 120),
+        };
+      }
+    }
+  } else {
+    const enemySideIds = attSideIds.has(playerNationId) ? defSideIds : attSideIds;
+    for (const eId of enemySideIds) {
+      if (!eId || eId === playerNationId) continue;
+      const tKey = relationKey(playerNationId, eId);
+      const exRel = getOrCreateRelation(nextRelations, playerNationId, eId);
       nextRelations[tKey] = {
         ...exRel,
         truceUntilTick: Math.max(exRel.truceUntilTick || 0, tick + 120),
@@ -877,12 +896,45 @@ export function applyEnemyPeaceDictateDomain(params: {
     }
   }
 
-  const remainingWars = wars.filter((w) => w.id !== offer.warId);
+  if (!playerEliminated && offer.vassalizePlayer) {
+    const ovKey = relationKey(playerNationId, offer.winnerNationId);
+    const exOvRel = getOrCreateRelation(
+      nextRelations,
+      playerNationId,
+      offer.winnerNationId
+    );
+    nextRelations[ovKey] = {
+      ...exOvRel,
+      score: Math.max(exOvRel.score, 25),
+      hasMilitaryAccess: true,
+      hasEmbargo: false,
+      embargoingNationIds: [],
+      truceUntilTick: Math.max(exOvRel.truceUntilTick || 0, tick + 180),
+    };
+  }
 
-  // 6. Cancel hostile battles & movements between war sides — returning surviving troops home (never delete!)
+  const remainingWars = isPlayerWarLeader
+    ? wars.filter((w) => w.id !== offer.warId)
+    : wars.map((w) =>
+        w.id !== offer.warId
+          ? w
+          : {
+              ...w,
+              attackers: w.attackers.filter((id) => id !== playerNationId),
+              defenders: w.defenders.filter((id) => id !== playerNationId),
+            }
+      );
+
+  // 6. Cancel hostile battles & movements (all war sides if leader peace, or player's battles/movements if separate coalition peace)
+  const involvesSettledSides = (idA: string, idB: string) =>
+    isPlayerWarLeader
+      ? allWarSideIds.has(idA) && allWarSideIds.has(idB)
+      : (idA === playerNationId && allWarSideIds.has(idB)) ||
+        (idB === playerNationId && allWarSideIds.has(idA));
+
   const nextBattles: ActiveBattle[] = [];
   for (const b of battles) {
-    if (allWarSideIds.has(b.attackerId) && allWarSideIds.has(b.defenderId)) {
+    if (involvesSettledSides(b.attackerId, b.defenderId)) {
       if (b.attackerTroops > 0) {
         returnTroopsToOwnerHome(b.attackerId, b.attackerTroops, b.attackerUnits);
       }
@@ -903,8 +955,7 @@ export function applyEnemyPeaceDictateDomain(params: {
     if (
       m.isAttack &&
       destOwner &&
-      allWarSideIds.has(m.ownerId) &&
-      allWarSideIds.has(destOwner)
+      involvesSettledSides(m.ownerId, destOwner)
     ) {
       if (m.troops > 0) {
         returnTroopsToOwnerHome(m.ownerId, m.troops, m.units);

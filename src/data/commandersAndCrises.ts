@@ -103,6 +103,57 @@ export const COMMANDERS: Commander[] = [
     defenseBonus: 15,
     casualtyReduction: 16,
   },
+  // 1934–1945 Interwar & WWII Generals
+  {
+    id: 'cmd_1934_fevzi',
+    name: 'Mareşal Fevzi Çakmak',
+    title: 'Genelkurmay Başkanı',
+    specialty: 'Müstahkem Hat & Derinlikli Savunma',
+    costGold: 520,
+    attackBonus: 16,
+    defenseBonus: 26,
+    casualtyReduction: 18,
+  },
+  {
+    id: 'cmd_1934_fahrettin',
+    name: 'Orgeneral Fahrettin Altay',
+    title: 'Süvari & Zırhlı Kolordu Komutanı',
+    specialty: 'Çevik Kuşatma & Yıldırım Manevrası',
+    costGold: 560,
+    attackBonus: 22,
+    defenseBonus: 14,
+    casualtyReduction: 14,
+  },
+  {
+    id: 'cmd_1934_manstein',
+    name: 'Erich von Manstein',
+    title: 'Zırhlı Ordu Grubu Kurmayı',
+    specialty: 'Yıldırım Harbi & Karşı Darbe',
+    costGold: 740,
+    attackBonus: 26,
+    defenseBonus: 14,
+    casualtyReduction: 12,
+  },
+  {
+    id: 'cmd_1934_zhukov',
+    name: 'Georgi Jukov',
+    title: 'Cephe Mareşali',
+    specialty: 'Kış Karşı Taarruzu & Kuşatma Halkası',
+    costGold: 780,
+    attackBonus: 24,
+    defenseBonus: 20,
+    casualtyReduction: 14,
+  },
+  {
+    id: 'cmd_1934_patton',
+    name: 'George S. Patton',
+    title: 'Üçüncü Zırhlı Ordu Komutanı',
+    specialty: 'Zırhlı Yarma & Hızlı Takip',
+    costGold: 720,
+    attackBonus: 27,
+    defenseBonus: 12,
+    casualtyReduction: 13,
+  },
 ];
 
 const HISTORICAL_1440_COMMANDER_IDS = new Set([
@@ -113,14 +164,104 @@ const HISTORICAL_1440_COMMANDER_IDS = new Set([
   'cmd_baltaoglu',
 ]);
 
+const HISTORICAL_1934_COMMANDER_IDS = new Set([
+  'cmd_1934_fevzi',
+  'cmd_1934_fahrettin',
+  'cmd_1934_manstein',
+  'cmd_1934_zhukov',
+  'cmd_1934_patton',
+]);
+
 export function getCommandersForMode(gameMode?: string): Commander[] {
   if (gameMode === 'EMPIRES_1440') {
     return COMMANDERS.filter((c) => HISTORICAL_1440_COMMANDER_IDS.has(c.id));
   }
-  return COMMANDERS.filter((c) => !HISTORICAL_1440_COMMANDER_IDS.has(c.id));
+  if (gameMode === 'WW2_1934') {
+    return COMMANDERS.filter((c) => HISTORICAL_1934_COMMANDER_IDS.has(c.id));
+  }
+  return COMMANDERS.filter(
+    (c) =>
+      !HISTORICAL_1440_COMMANDER_IDS.has(c.id) &&
+      !HISTORICAL_1934_COMMANDER_IDS.has(c.id)
+  );
 }
 
 export const CRISIS_EVENTS: CrisisEventDefinition[] = [
+  {
+    id: 'crisis_1934_straits_convention',
+    title: 'Boğazlar ve Deniz Silahlanması Konferansı',
+    category: 'JEOPOLITIK',
+    description:
+      'Avrupa ve Akdeniz güçleri arasında deniz tonaj sınırları ve stratejik boğazların tahkimi konusunda acil diplomatik konferans toplandı.',
+    options: [
+      {
+        id: 'opt_1',
+        label: 'Boğazları ve Kıyı Topçusunu Derhal Tahkim Et',
+        effectSummary: '-320 Altın · +6 İstikrar · +6 Agresif Genişleme',
+        effects: { treasuryDelta: -320, stabilityDelta: 6, aeDelta: 6 },
+      },
+      {
+        id: 'opt_2',
+        label: 'Çok Taraflı Egemenlik Sözleşmesi İmzala',
+        effectSummary: '+420 Altın · +45 Araştırma Puanı · -8 Agresif Genişleme',
+        effects: { treasuryDelta: 420, researchDelta: 45, aeDelta: -8 },
+      },
+      {
+        id: 'opt_3',
+        label: 'Ticaret Gemilerine Serbest Geçiş Garantisi Ver',
+        effectSummary: '+780 Altın · -%1.5 Enflasyon',
+        effects: { treasuryDelta: 780, inflationDelta: -1.5 },
+      },
+    ],
+  },
+  {
+    id: 'crisis_1934_rearmament_plan',
+    title: 'Beş Yıllık Ağır Sanayi ve Silahlanma Hamlesi',
+    category: 'EKONOMI',
+    description:
+      'Büyük Buhran sonrası dünya hızla kutuplaşırken Genelkurmay ve İktisat Vekaleti yeni demir-çelik ve mühimmat fabrikaları için bütçe talep ediyor.',
+    options: [
+      {
+        id: 'opt_1',
+        label: 'Topyekûn Sanayi Seferberliği Başlat',
+        effectSummary: '-550 Altın · +85 Araştırma Puanı · +8000 İnsan Gücü',
+        effects: { treasuryDelta: -550, researchDelta: 85, manpowerDelta: 8000 },
+      },
+      {
+        id: 'opt_2',
+        label: 'Devlet Demiryolu ve Kömür Havzalarına Yatırım Yap',
+        effectSummary: '-300 Altın · -%2.0 Enflasyon · +7 İstikrar',
+        effects: { treasuryDelta: -300, inflationDelta: -2.0, stabilityDelta: 7 },
+      },
+      {
+        id: 'opt_3',
+        label: 'Savaş Tahvili İhracıyla Hazineyi Güçlendir',
+        effectSummary: '+850 Altın · +%1.0 Enflasyon',
+        effects: { treasuryDelta: 850, inflationDelta: 1.0 },
+      },
+    ],
+  },
+  {
+    id: 'crisis_1934_radar_armor',
+    title: 'Zırhlı Tümen ve Erken Radar Doktrini Tartışması',
+    category: 'TEKNOLOJI',
+    description:
+      'Genç kurmay subaylar bağımsız zırhlı tümenler ve elektromanyetik erken ihbar istasyonları kurulmasını öneriyor.',
+    options: [
+      {
+        id: 'opt_1',
+        label: 'Bağımsız Zırhlı Kolordu ve Radar Enstitüsü Kur',
+        effectSummary: '-480 Altın · +95 Araştırma Puanı · +4 İstikrar',
+        effects: { treasuryDelta: -480, researchDelta: 95, stabilityDelta: 4 },
+      },
+      {
+        id: 'opt_2',
+        label: 'Müstahkem Sınır Hatlarına Öncelik Ver',
+        effectSummary: '-250 Altın · +8 İstikrar · +5000 İnsan Gücü',
+        effects: { treasuryDelta: -250, stabilityDelta: 8, manpowerDelta: 5000 },
+      },
+    ],
+  },
   {
     id: 'crisis_energy_corridor',
     title: 'Uluslararası Enerji Koridoru Anlaşmazlığı',
