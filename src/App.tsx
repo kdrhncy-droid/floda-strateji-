@@ -25,7 +25,7 @@ import { DiplomaticOfferBanner } from './components/hud/DiplomaticOfferBanner';
 import { MapMacroMode, MapModePillBar } from './components/hud/MapModePillBar';
 import { SelectedProvinceBar } from './components/hud/SelectedProvinceBar';
 import { SelectedSeaArmyBar } from './components/hud/SelectedSeaArmyBar';
-import { BottomNavBar, OfflineStatusBanner } from './components/hud/BottomNavBar';
+import { BottomNavBar } from './components/hud/BottomNavBar';
 import { LiveWarHudBadges } from './components/hud/AoH3OutlinerWidget';
 import { EnvoyHudOverlay } from './components/hud/EnvoyHudOverlay';
 import { ProductionQueueHudWidget } from './components/hud/ProductionQueueHudWidget';
@@ -1391,12 +1391,6 @@ function GameAppInner() {
               !activeSuccession &&
               !pendingWarMove
             }
-          />
-
-          <OfflineStatusBanner
-            liftAboveBottomCard={Boolean(
-              selectedTerritory && activeTab === 'NONE' && macroMode === 'NONE'
-            )}
           />
 
           <BottomNavBar

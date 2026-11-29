@@ -7,7 +7,6 @@ import {
   Maximize2,
   Minimize2,
   Smartphone,
-  WifiOff,
   X,
 } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
@@ -67,15 +66,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 
   return (
     <div className="flex items-center gap-1 shrink-0">
-      {!isOnline ? (
-        <div
-          title="Çevrimdışı Mod (Önbellek Aktif)"
-          className="px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap"
-        >
-          <WifiOff className="w-3.5 h-3.5" />
-          <span className="hidden md:inline">Çevrimdışı</span>
-        </div>
-      ) : offlineStatus === 'READY' ? (
+      {!isOnline ? null : offlineStatus === 'READY' ? (
         <div
           title="Tüm harita ve oyun dosyaları cihaza önbelleklendi — internetsiz açılabilir"
           className="px-2 py-1 rounded-lg bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 text-[10.5px] font-semibold flex items-center gap-1 whitespace-nowrap"
