@@ -133,12 +133,13 @@ test('Battle BOMBARD charges 120 gold and is single-use; Siege BOMBARD charges 1
   }
 });
 
-test('assignFiefLord grants +1500 retinue only once per province (no infinite troop minting)', () => {
+test('recruitOrAssignGeneral recruits once with gold and switches activeGeneralId cleanly without double-charging', () => {
   const prevState = useGameStore.getState();
   try {
     const nat = mkFaz3Nation('TUR', {
-      recruitedGeneralIds: ['cmd_1', 'cmd_2'],
-      lordLoyalties: { cmd_1: 70, cmd_2: 70 },
+      treasury: 2000,
+      recruitedGeneralIds: ['cmd_mete'],
+      activeGeneralId: 'cmd_mete',
     });
     const terr = mkFaz3Territory('ANK', {
       ownerId: 'TUR',
@@ -147,22 +148,25 @@ test('assignFiefLord grants +1500 retinue only once per province (no infinite tr
     });
 
     useGameStore.setState({
+      gameMode: 'STANDARD_2026',
       playerNationId: 'TUR',
       nations: { TUR: nat },
       territories: { ANK: terr },
     });
 
-    useGameStore.getState().assignFiefLord('ANK', 'cmd_1');
-    let t = useGameStore.getState().territories['ANK'];
-    assert.equal(t.garrison, 3500);
-    assert.equal(t.fiefRetinueGranted, true);
+    useGameStore.getState().recruitOrAssignGeneral('cmd_selim');
+    const afterRecruit = useGameStore.getState().nations['TUR'];
+    assert.ok(afterRecruit.recruitedGeneralIds?.includes('cmd_selim'));
+    assert.equal(afterRecruit.activeGeneralId, 'cmd_selim');
+    const treasuryAfterRecruit = afterRecruit.treasury;
+    assert.ok(treasuryAfterRecruit < 2000);
 
-    // Reassigning to another lord or removing & reassigning does NOT mint another 1500 troops
-    useGameStore.getState().assignFiefLord('ANK', null);
-    useGameStore.getState().assignFiefLord('ANK', 'cmd_2');
-    t = useGameStore.getState().territories['ANK'];
-    assert.equal(t.garrison, 3500);
-    assert.equal(t.fiefLordId, 'cmd_2');
+    // Switching back and forth between already-recruited generals charges 0 extra gold
+    useGameStore.getState().recruitOrAssignGeneral('cmd_mete');
+    useGameStore.getState().recruitOrAssignGeneral('cmd_selim');
+    const afterSwitch = useGameStore.getState().nations['TUR'];
+    assert.equal(afterSwitch.treasury, treasuryAfterRecruit);
+    assert.equal(afterSwitch.activeGeneralId, 'cmd_selim');
   } finally {
     useGameStore.setState(prevState);
   }

@@ -19,7 +19,7 @@ import {
   getNationModernizedTier,
 } from '../../data/world2026Data';
 import { computeVisibleTerritoryIds } from '../../engine/fogOfWarEngine';
-import { TERRAIN_INFO } from '../../engine/pashaAndFiefEngine';
+import { TERRAIN_INFO } from '../../engine/core/terrainAndRulerHelpers';
 import {
   calculateProvinceDevelopment,
   getOrCreateRelation,

@@ -6,7 +6,7 @@ import {
   Nation,
   Territory,
 } from '../types/game';
-import { getNationRulerName } from './pashaAndFiefEngine';
+import { getNationRulerName } from './core/terrainAndRulerHelpers';
 import { getLiveNationRulerName } from './dynastyAndSuccessionEngine';
 import {
   getOrCreateRelation,

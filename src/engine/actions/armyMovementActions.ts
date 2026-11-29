@@ -22,7 +22,6 @@ import {
   relationKey,
   WAR_DECLARATION_BASE_AE,
 } from '../core/diplomacyHelpers';
-import { getLordRetinueTroops } from '../pashaAndFiefEngine';
 import { findArmyRouteAStar } from '../pathfindingEngine';
 import { evaluateWartimeAiOperations } from '../aiAndRebellionEngine';
 import { scaleUnits } from '../core/unitHelpers';
@@ -253,12 +252,6 @@ export function executeArmyMoveDomain(params: {
     }
   }
 
-  const calledLords = isForeign ? playerNation.bannerCalledLordIds || [] : [];
-  const lordRetinueBonus = calledLords.reduce(
-    (sum, lId) => sum + getLordRetinueTroops(lId, territories),
-    0
-  );
-
   const sourceUnits = usingStationedArmy
     ? playerStationed!.units || {
         infantry: playerStationed!.troops,
@@ -275,22 +268,8 @@ export function executeArmyMoveDomain(params: {
     armor: Math.max(0, sourceUnits.armor - sentUnits.armor),
     airDrone: Math.max(0, sourceUnits.airDrone - sentUnits.airDrone),
   };
-  if (lordRetinueBonus > 0) {
-    sentUnits.infantry += Math.round(lordRetinueBonus * 0.75);
-    sentUnits.armor += Math.round(lordRetinueBonus * 0.25);
-    toast = `Sancak Lordları harekete katıldı! (+${lordRetinueBonus.toLocaleString('tr-TR')} Lord Muhafızı orduya eklendi)`;
-  }
 
-  let workingNations: Record<string, Nation> =
-    lordRetinueBonus > 0
-      ? {
-          ...nations,
-          [playerNationId]: {
-            ...playerNation,
-            bannerCalledLordIds: [],
-          },
-        }
-      : { ...nations };
+  let workingNations: Record<string, Nation> = { ...nations };
 
   const updatedFromTerritory: Territory = usingStationedArmy
     ? (() => {
@@ -327,7 +306,7 @@ export function executeArmyMoveDomain(params: {
       toTerritoryId: firstHopId,
       routeQueue: remainingHops,
       finalDestinationId: toId,
-      troops: sendTroops + lordRetinueBonus,
+      troops: sendTroops,
       units: sentUnits,
       progress: 0,
       isAttack: Boolean(
@@ -656,17 +635,10 @@ export function executeBatchArmyMoveDomain(params: {
     sound.playMarch();
   }
 
-  const calledLords = isForeign ? playerNation.bannerCalledLordIds || [] : [];
-  const lordRetinueBonus = calledLords.reduce(
-    (sum, lId) => sum + getLordRetinueTroops(lId, territories),
-    0
-  );
-
   let workingNations: Record<string, Nation> = {
     ...nations,
     [playerNationId]: {
       ...playerNation,
-      ...(lordRetinueBonus > 0 ? { bannerCalledLordIds: [] } : {}),
       ...(declaredNewWar
         ? {
             aggressiveExpansion: Math.min(
@@ -700,20 +672,13 @@ export function executeBatchArmyMoveDomain(params: {
       airDrone: Math.max(0, sourceUnits.airDrone - sentUnits.airDrone),
     };
 
-    let bonusTroops = 0;
-    if (idx === 0 && lordRetinueBonus > 0) {
-      bonusTroops = lordRetinueBonus;
-      sentUnits.infantry += Math.round(lordRetinueBonus * 0.75);
-      sentUnits.armor += Math.round(lordRetinueBonus * 0.25);
-    }
-
     workingTerritories[src.id] = {
       ...src,
       garrison: Math.max(0, src.garrison - item.sendTroops),
       units: remainingUnits,
     };
 
-    const totalThisArmy = item.sendTroops + bonusTroops;
+    const totalThisArmy = item.sendTroops;
     totalTroopsSent += totalThisArmy;
 
     addedMovements.push({

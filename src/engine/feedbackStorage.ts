@@ -1,3 +1,5 @@
+import { APP_VERSION } from '../data/versionAndChangelog';
+
 export type FeedbackCategory =
   | 'BUG'
   | 'SUGGESTION'
@@ -23,6 +25,7 @@ export interface FeedbackDraft {
 
 export interface FeedbackDiagnostics {
   appName: string;
+  appVersion: string;
   schemaVersion: number;
   viewport: string;
   orientation: 'Yatay' | 'Dikey';
@@ -102,6 +105,7 @@ export function buildFeedbackDiagnostics(params: {
 
   return {
     appName: 'Floda: Çağların Hükümdarı',
+    appVersion: APP_VERSION,
     schemaVersion: params.schemaVersion,
     viewport: `${w}×${h}`,
     orientation: w >= h ? 'Yatay' : 'Dikey',
@@ -137,9 +141,10 @@ export function formatFeedbackReport(
     lines.push(
       '',
       '--- Cihaz ve Oturum Bilgisi ---',
+      `Oyun Sürümü: v${diagnostics.appVersion} | Kayıt Şeması: v${diagnostics.schemaVersion}`,
       `Ekran: ${diagnostics.viewport} (${diagnostics.orientation})`,
       `Senaryo: ${diagnostics.activeScenario} | Arayüz Ölçeği: ${diagnostics.uiScale}`,
-      `Donanım Profili: ${diagnostics.hardwareTier} | Kayıt Şeması: v${diagnostics.schemaVersion}`,
+      `Donanım Profili: ${diagnostics.hardwareTier}`,
       `Tarih: ${diagnostics.timestampDisplay}`
     );
   }

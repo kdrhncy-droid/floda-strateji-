@@ -15,7 +15,7 @@ import {
   Territory,
 } from '../types/game';
 import { NationFlagCanvasBadge } from '../map/nationFlagRenderer';
-import { TERRAIN_INFO } from '../engine/pashaAndFiefEngine';
+import { TERRAIN_INFO } from '../engine/core/terrainAndRulerHelpers';
 import { sound } from '../utils/soundEngine';
 import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
 import { getProvinceWeather } from '../engine/seasonalWeatherEngine';

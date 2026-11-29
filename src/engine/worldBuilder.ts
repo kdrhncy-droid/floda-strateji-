@@ -21,7 +21,7 @@ import {
   sanitizeGeoGeometry,
   subdivideCountryGeometry,
 } from './polygonSubdivider';
-import { determineProvinceTerrain } from './pashaAndFiefEngine';
+import { determineProvinceTerrain } from './core/terrainAndRulerHelpers';
 import { transformBundleTo1440Scenario } from './scenario1440Builder';
 import { transformBundleTo1934Scenario } from './scenario1934Builder';
 import { ensureAllNationsHaveRulers } from './dynastyAndSuccessionEngine';

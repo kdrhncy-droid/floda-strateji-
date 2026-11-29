@@ -1,10 +1,9 @@
-import React, { useMemo, useState } from "react";
-import { Swords, ArrowRight, Shield, Flag, Crown, Globe, Users, Flame, Castle, Truck, Hammer } from "lucide-react";
+import React, { useMemo } from "react";
+import { Swords, ArrowRight, Shield, Flag, Globe, Users, Flame, Castle, Truck, Hammer } from "lucide-react";
 import { CommandDrawersProps } from "./drawerTypes";
 import { ProvinceForeignDiplomacyPanel } from "./ProvinceForeignDiplomacyPanel";
-import { ProvinceFiefPanel } from "./ProvinceFiefPanel";
+import { ProvinceBuildingsOverviewPanel } from "./ProvinceBuildingsOverviewPanel";
 import {
-  COMMANDERS,
   IDEOLOGIES,
   RESOURCE_INFO,
   getArmyGenerationInfo,
@@ -27,7 +26,7 @@ import {
 } from "../../engine/seasonSupplyAndAiProfile";
 import { getProvinceWeather } from "../../engine/seasonalWeatherEngine";
 import { computeVisibleTerritoryIds } from "../../engine/fogOfWarEngine";
-import { TERRAIN_INFO } from "../../engine/pashaAndFiefEngine";
+import { TERRAIN_INFO } from "../../engine/core/terrainAndRulerHelpers";
 import {
   getProvinceCorridorNames,
   getProvinceStraitBadge,
@@ -58,6 +57,7 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
   onExecuteArmyMove,
   onRecruitUnit,
   onBatchRecruitUnits,
+  onUpgradeBuilding,
   onAssimilateTerritory,
   onStartMissionary,
   onDiplomaticAction,
@@ -67,15 +67,11 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
   onSelectTerritory,
   onInspectNation,
   onOpenWarModal,
-  onAssignFiefLord,
-  onBestowFavorOnLord,
   onSiegeBombardment,
   tick = 0,
   gameMode = "EMPIRES_1440",
   fogOfWarEnabled = true,
 }) => {
-  const [provinceSubTab, setProvinceSubTab] = useState<"ARMY" | "FIEF">("ARMY");
-
   const visibleTerritoryIds = useMemo(
     () =>
       computeVisibleTerritoryIds(
@@ -140,9 +136,6 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
 
   const tMeta = TERRAIN_INFO[selectedTerritory.terrain || 'OVA'];
   const wallHp = selectedTerritory.castleWallHp ?? 100;
-  const fiefLord = selectedTerritory.fiefLordId
-    ? COMMANDERS.find((c) => c.id === selectedTerritory.fiefLordId)
-    : null;
   const totalBuildingLevels = Object.values(selectedTerritory.buildings || {}).reduce(
     (sum, v) => sum + (Number(v) || 0),
     0
@@ -437,12 +430,6 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
                         ? Savaş Sisi — Komşu değil
                       </span>
                     )}
-                    {fiefLord && (
-                      <span className="text-[#e0b86e] font-sans font-semibold inline-flex items-center gap-1 shrink-0">
-                        <AoH3GlyphSvg name="fleur" className="w-3 h-3 shrink-0" />
-                        <span>{fiefLord.name}</span>
-                      </span>
-                    )}
                   </div>
 
                   {(isEncircled || stBadge || corridors.length > 0) && (
@@ -466,44 +453,6 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
                           {corridors[0]}
                         </span>
                       )}
-                    </div>
-                  )}
-
-                  {/* Compact Mobile 2-Tab Switcher (Obsidian + Gold, 44px touch targets) */}
-                  {isSelectedPlayerOwned && (
-                    <div
-                      role="tablist"
-                      aria-label="Eyalet yönetim bölümleri"
-                      className="sticky top-0 z-10 grid grid-cols-2 gap-1 bg-[#0f0c09]/95 backdrop-blur-md p-1 rounded-xl border border-[#caa15a]/30 lg:hidden"
-                    >
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={provinceSubTab === 'ARMY'}
-                        onClick={() => setProvinceSubTab('ARMY')}
-                        className={`min-h-[44px] rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
-                          provinceSubTab === 'ARMY'
-                            ? 'bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14100c]'
-                            : 'text-[#d8cbb5] hover:text-white'
-                        }`}
-                      >
-                        <Swords className="w-3.5 h-3.5 shrink-0" />
-                        <span>Ordu</span>
-                      </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={provinceSubTab === 'FIEF'}
-                        onClick={() => setProvinceSubTab('FIEF')}
-                        className={`min-h-[44px] rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
-                          provinceSubTab === 'FIEF'
-                            ? 'bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14100c]'
-                            : 'text-[#d8cbb5] hover:text-white'
-                        }`}
-                      >
-                        <Crown className="w-3.5 h-3.5 shrink-0" />
-                        <span>Yönetim</span>
-                      </button>
                     </div>
                   )}
 
@@ -579,13 +528,7 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
                   {/* Dini Tebliğ ve Misyoner Gönderimi */}
                   {isSelectedPlayerOwned &&
                     (isDifferentReligion || selectedTerritory.missionary) && (
-                      <div
-                        className={
-                          provinceSubTab === 'FIEF'
-                            ? 'block'
-                            : 'hidden lg:block'
-                        }
-                      >
+                      <div className="block">
                         {selectedTerritory.missionary ? (
                           <div className="w-full p-2.5 rounded-xl bg-[#1b1510] border border-[#caa15a]/45 space-y-1.5">
                             <div className="flex items-center justify-between text-xs font-bold text-[#f3ead7]">
@@ -647,11 +590,7 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
 
                   {/* Player Owned: Tech-Synced Unit Recruitment & Army Movement */}
                   {isSelectedPlayerOwned && (
-                    <div
-                      className={`pt-2 space-y-3 border-t border-[#caa15a]/25 ${
-                        provinceSubTab === 'ARMY' ? 'block' : 'hidden lg:block'
-                      }`}
-                    >
+                    <div className="pt-2 space-y-3 border-t border-[#caa15a]/25 block">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-[#f3ead7]">
                           Seferberlik · {activeArmyGen.generationLabel} ({activeArmyGen.eraTitle})
@@ -988,19 +927,15 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
                 </div>
               </div>
 
-              {/* Right 7 Cols: Fief Lord Assignment + Buildings (if owned) OR Siege + Foreign Diplomacy (if foreign) */}
+              {/* Right 7 Cols: Buildings & Development (if owned) OR Siege + Foreign Diplomacy (if foreign) */}
               <div className="lg:col-span-7 space-y-4">
                 {isSelectedPlayerOwned ? (
-                  <>
-                    <ProvinceFiefPanel
-                      playerNation={playerNation}
-                      selectedTerritory={selectedTerritory}
-                      territories={territories}
-                      isVisibleOnMobile={provinceSubTab === 'FIEF'}
-                      onAssignFiefLord={onAssignFiefLord}
-                      onBestowFavorOnLord={onBestowFavorOnLord}
-                    />
-                  </>
+                  <ProvinceBuildingsOverviewPanel
+                    playerNation={playerNation}
+                    selectedTerritory={selectedTerritory}
+                    gameMode={gameMode}
+                    onUpgradeBuilding={onUpgradeBuilding}
+                  />
                 ) : (
                   /* Foreign Nation Siege & Diplomatic Command Box */
                   <ProvinceForeignDiplomacyPanel

@@ -23,7 +23,6 @@ import {
   formatGameDate,
   isAtWar,
 } from '../simulationEngine';
-import { DEFAULT_LORD_LOYALTY } from '../pashaAndFiefEngine';
 import { sound } from '../../utils/soundEngine';
 import { EmpireActionPatch } from './empireActionTypes';
 
@@ -418,10 +417,6 @@ export function recruitOrAssignGeneralDomain(params: {
         treasury: p.treasury - cmd.costGold,
         recruitedGeneralIds: [...(p.recruitedGeneralIds || []), generalId],
         activeGeneralId: generalId,
-        lordLoyalties: {
-          ...(p.lordLoyalties || {}),
-          [generalId]: DEFAULT_LORD_LOYALTY,
-        },
       },
     },
     toastMessage: `${cmd.name} Kurmay Heyetine katıldı ve Başkomutan olarak atandı!`,

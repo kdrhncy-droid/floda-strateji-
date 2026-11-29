@@ -11,7 +11,7 @@ import {
   Territory,
   UnitComposition,
 } from '../types/game';
-import { TERRAIN_INFO } from './pashaAndFiefEngine';
+import { TERRAIN_INFO } from './core/terrainAndRulerHelpers';
 
 export const TACTICAL_FORMATION_CARDS: Record<
   TacticalFormationId,

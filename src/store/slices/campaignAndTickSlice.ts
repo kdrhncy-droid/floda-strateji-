@@ -8,7 +8,6 @@ import {
 import { getCommandersForMode } from '../../data/world2026Data';
 import { initializeWorld2026 } from '../../engine/worldBuilder';
 import { formatGameDate } from '../../engine/simulationEngine';
-import { DEFAULT_LORD_LOYALTY } from '../../engine/pashaAndFiefEngine';
 import {
   getMostRecentSaveRecord,
   hydrateSavedPayload,
@@ -302,10 +301,6 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       currentPlayerNation.recruitedGeneralIds.length > 0
         ? currentPlayerNation.recruitedGeneralIds
         : starterCmds;
-    const starterLoyalties: Record<string, number> = {};
-    finalGeneralIds.forEach((gId) => {
-      starterLoyalties[gId] = DEFAULT_LORD_LOYALTY + 4;
-    });
 
     const starterTech = pickNextAutoResearchTech(currentPlayerNation, gameMode);
     const starterAot = starterTech
@@ -332,7 +327,6 @@ export const createCampaignAndTickSlice: GameStoreSlice<
         recruitedGeneralIds: finalGeneralIds,
         activeGeneralId:
           currentPlayerNation.activeGeneralId || finalGeneralIds[0] || null,
-        lordLoyalties: starterLoyalties,
         autoResearch: true,
         activeResearch: starterActiveResearch,
         researchProgressByTech: starterTech

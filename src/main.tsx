@@ -2,6 +2,10 @@ import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
 import './index.css';
+import { checkAndAutoApplyRemoteVersion } from './utils/pwaUpdateManager';
+
+// Check live /version.json when online so stale PWA caches self-heal automatically
+void checkAndAutoApplyRemoteVersion();
 
 // Register VitePWA Workbox Service Worker and broadcast offline-ready status for Vercel/iOS/Android play
 if ('serviceWorker' in navigator) {
@@ -39,15 +43,22 @@ if ('serviceWorker' in navigator) {
         updateSW(true).catch(() => {});
       }
     },
-    onRegisteredSW(_swUrl, registration) {
-      if (!registration) return;
-      if (navigator.onLine) {
+    onRegisteredSW(swUrl, registration) {
+      // Ensure updateViaCache: 'none' so Safari/WebKit never serves /sw.js from HTTP cache
+      if (import.meta.env.PROD) {
+        navigator.serviceWorker
+          .register(swUrl, { scope: '/', updateViaCache: 'none' })
+          .then((freshReg) => freshReg.update().catch(() => {}))
+          .catch(() => {});
+      } else if (registration && navigator.onLine) {
         registration.update().catch(() => {});
       }
-      if (import.meta.env.PROD) {
+
+      if (registration && import.meta.env.PROD) {
         window.setInterval(() => {
           if (document.visibilityState === 'visible' && navigator.onLine) {
             registration.update().catch(() => {});
+            void checkAndAutoApplyRemoteVersion();
           }
         }, 60_000);
       }
@@ -56,6 +67,7 @@ if ('serviceWorker' in navigator) {
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && navigator.onLine) {
+      void checkAndAutoApplyRemoteVersion();
       navigator.serviceWorker.getRegistration().then((reg) => {
         reg?.update().catch(() => {});
       });

@@ -195,9 +195,6 @@ export interface GameStoreState {
   mergeNeighborArmies: (targetTerritoryId: string) => void;
   disbandArmy: (territoryId: string, ratio: 0.5 | 1) => void;
   modernizeNationalArmy: () => void;
-  assignFiefLord: (territoryId: string, lordId: string | null) => void;
-  bestowFavorOnLord: (lordId: string) => void;
-  toggleCallLordToBanner: (lordId: string) => void;
   raidEnemyTradeRoutes: () => void;
   siegeBombardment: (
     territoryId: string,

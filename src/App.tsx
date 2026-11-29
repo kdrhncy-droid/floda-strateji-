@@ -38,15 +38,13 @@ import { BottomNavBar } from './components/hud/BottomNavBar';
 import { LiveWarHudBadges } from './components/hud/AoH3OutlinerWidget';
 import { EnvoyHudOverlay } from './components/hud/EnvoyHudOverlay';
 import { ProductionQueueHudWidget } from './components/hud/ProductionQueueHudWidget';
-import { WarAnnouncementBanner } from './components/hud/WarAnnouncementBanner';
 import { MehterhaneDock } from './components/hud/MehterhaneDock';
 import { QuickOnboardingOverlay } from './components/hud/QuickOnboardingOverlay';
 import { TitleMenuModal } from './components/TitleMenuModal';
 import { WorldMapCanvas } from './components/WorldMapCanvas';
 import { TimelapsePlayerOverlay } from './components/hud/TimelapsePlayerOverlay';
 import { GameErrorBoundary } from './components/GameErrorBoundary';
-import { WarMoveConfirmationModal } from './components/modals/WarMoveConfirmationModal';
-import { EnemyPeaceDictateModal } from './components/modals/EnemyPeaceDictateModal';
+import { GameModalsLayer } from './components/modals/GameModalsLayer';
 import { ConstructionSelectionTarget } from './components/drawers/drawerTypes';
 import {
   AssimilationManagementModal,
@@ -61,45 +59,9 @@ import { BottomDrawerTab, GameModeId } from './types/game';
 const CommandDrawers = lazy(() =>
   import('./components/CommandDrawers').then((m) => ({ default: m.CommandDrawers }))
 );
-const CrisisAndNewsModal = lazy(() =>
-  import('./components/CrisisAndNewsModal').then((m) => ({ default: m.CrisisAndNewsModal }))
-);
-const SystemAndSaveModal = lazy(() =>
-  import('./components/SystemAndSaveModal').then((m) => ({ default: m.SystemAndSaveModal }))
-);
 const AoH3BattleOverviewModal = lazy(() =>
   import('./components/AoH3BattleOverviewModal').then((m) => ({
     default: m.AoH3BattleOverviewModal,
-  }))
-);
-const UnifiedWarAndPeaceModal = lazy(() =>
-  import('./components/modals/UnifiedWarAndPeaceModal').then((m) => ({
-    default: m.UnifiedWarAndPeaceModal,
-  }))
-);
-const CampaignOutcomeModal = lazy(() =>
-  import('./components/modals/CampaignOutcomeModal').then((m) => ({
-    default: m.CampaignOutcomeModal,
-  }))
-);
-const NationDiplomacyModal = lazy(() =>
-  import('./components/modals/NationDiplomacyModal').then((m) => ({
-    default: m.NationDiplomacyModal,
-  }))
-);
-const WarDeclarationModal = lazy(() =>
-  import('./components/modals/WarDeclarationModal').then((m) => ({
-    default: m.WarDeclarationModal,
-  }))
-);
-const SuccessionModal = lazy(() =>
-  import('./components/modals/SuccessionModal').then((m) => ({
-    default: m.SuccessionModal,
-  }))
-);
-const TimelapseArchiveModal = lazy(() =>
-  import('./components/modals/TimelapseArchiveModal').then((m) => ({
-    default: m.TimelapseArchiveModal,
   }))
 );
 import { WorldEventToastStack } from './components/hud/WorldEventToastStack';
@@ -694,193 +656,47 @@ function GameAppInner() {
         />
       )}
 
-      <Suspense fallback={null}>
-        {!isTimelapseActive &&
-          screenState === 'VICTORY_SUMMARY' &&
-          campaignOutcome &&
-          playerNation && (
-            <CampaignOutcomeModal
-              outcome={campaignOutcome}
-              playerNation={playerNation}
-              territories={territories}
-              tick={tick}
-              gameMode={gameMode}
-              onContinueAfterVictory={actions.continueAfterVictory}
-              onRestartCampaign={actions.startNewGame}
-              onWatchTimelapse={() =>
-                startTimelapsePlayback(actions.getLiveTimelapseSnapshot())
-              }
-              onReturnToTitleMenu={() => {
-                actions.setSpeed(0);
-                setInspectedNationId(null);
-                setShowTimelapseArchiveModal(false);
-                actions.setScreenState('TITLE_MENU');
-              }}
-            />
-          )}
-
-        {!showBootSplash && !isTimelapseActive && screenState !== 'TITLE_MENU' && (activeCrisis || showNewsDrawer) && (
-          <CrisisAndNewsModal
-            activeCrisis={activeCrisis}
-            onResolveCrisis={actions.resolveCrisis}
-            showNewsDrawer={showNewsDrawer}
-            onCloseNewsDrawer={() => actions.setShowNewsDrawer(false)}
-            newsEvents={newsEvents}
-            gameMode={gameMode}
-          />
-        )}
-
-        {!showBootSplash && !isTimelapseActive && screenState !== 'TITLE_MENU' && activeSuccession && (
-          <SuccessionModal
-            activeSuccession={activeSuccession}
-            playerNation={playerNation}
-            playerTreasury={playerNation?.treasury ?? 0}
-            gameMode={gameMode}
-            onResolveChoice={actions.resolveSuccessionChoice}
-          />
-        )}
-
-        {!showBootSplash && !isTimelapseActive && screenState !== 'TITLE_MENU' && showSystemModal && (
-          <SystemAndSaveModal
-            isOpen={showSystemModal}
-            onClose={() => actions.setShowSystemModal(false)}
-            settings={settings}
-            onUpdateSettings={actions.updateSettings}
-            campaignDifficulty={campaignDifficulty}
-            soundEnabled={soundEnabled}
-            onToggleSound={actions.toggleSound}
-            onReturnToTitleMenu={() => {
-              actions.setSpeed(0);
-              setInspectedNationId(null);
-              setShowTimelapseArchiveModal(false);
-              actions.setScreenState('TITLE_MENU');
-            }}
-            onSaveToSlot={actions.saveToSlot}
-            onLoadRecord={actions.loadRecord}
-            onWatchCurrentTimelapse={() =>
-              startTimelapsePlayback(actions.getLiveTimelapseSnapshot())
-            }
-            onOpenTimelapseArchive={() => setShowTimelapseArchiveModal(true)}
-            onPlayTimelapse={startTimelapsePlayback}
-            onShowToast={actions.showToast}
-          />
-        )}
-
-        {!showBootSplash && !isTimelapseActive && showTimelapseArchiveModal && (
-          <TimelapseArchiveModal
-            isOpen={showTimelapseArchiveModal}
-            onClose={() => setShowTimelapseArchiveModal(false)}
-            onPlayTimelapse={startTimelapsePlayback}
-            currentCampaignTimelapse={actions.getLiveTimelapseSnapshot()}
-            currentCampaignHasLiveSession={screenState !== 'TITLE_MENU'}
-            onShowToast={actions.showToast}
-          />
-        )}
-
-        {!showBootSplash && !isTimelapseActive && screenState !== 'TITLE_MENU' && inspectedNationId && (
-          <NationDiplomacyModal
-            isOpen={Boolean(inspectedNationId)}
-            inspectedNationId={inspectedNationId}
-            playerNationId={playerNationId}
-            nations={nations}
-            territories={territories}
-            relations={relations}
-            wars={wars}
-            movements={movements}
-            tick={tick}
-            gameMode={gameMode}
-            campaignDifficulty={campaignDifficulty}
-            aiCommanderEnabled={aiCommanderEnabled}
-            aiCommanderStance={aiCommanderStance}
-            isPlayerAtWar={playerWars.length > 0}
-            onToggleAiCommander={actions.toggleAiCommander}
-            onSetAiCommanderStance={actions.setAiCommanderStance}
-            onClose={() => setInspectedNationId(null)}
-            onSelectInspectedNation={handleInspectNation}
-            onSelectTerritory={actions.selectTerritory}
-            onSetActiveTab={handleSetActiveTab}
-            onDiplomaticAction={actions.diplomaticAction}
-            onPeaceDeal={actions.peaceDeal}
-            onOpenWarModal={actions.setActiveWarModalId}
-            seaArmies={seaArmies}
-          />
-        )}
-
-        {!showBootSplash &&
-          !isTimelapseActive &&
-          screenState !== 'TITLE_MENU' &&
-          activeWarModalId &&
-          wars.some((w) => w.id === activeWarModalId) && (
-            <UnifiedWarAndPeaceModal
-              key={activeWarModalId}
-              war={wars.find((w) => w.id === activeWarModalId)!}
-              playerWars={playerWars}
-              playerNationId={playerNationId}
-              nations={nations}
-              territories={territories}
-              relations={relations}
-              movements={movements}
-              battles={battles}
-              seaArmies={seaArmies}
-              tick={tick}
-              onSelectWar={actions.setActiveWarModalId}
-              onClose={() => actions.setActiveWarModalId(null)}
-              onCallAllyToWar={actions.callAllyToWar}
-              onResolvePeaceConference={actions.resolvePeaceConference}
-            />
-          )}
-
-        {!showBootSplash && !isTimelapseActive && screenState !== 'TITLE_MENU' && pendingWarDeclarationTargetId && (
-          <WarDeclarationModal
-            targetNationId={pendingWarDeclarationTargetId}
-            playerNationId={playerNationId}
-            nations={nations}
-            territories={territories}
-            relations={relations}
-            wars={wars}
-            tick={tick}
-            onClose={() => actions.openWarDeclarationModal(null)}
-            onConfirmWar={actions.confirmWarDeclaration}
-            onQuickAction={actions.diplomaticAction}
-          />
-        )}
-      </Suspense>
-
-      {!showBootSplash && !isTimelapseActive && screenState === 'PLAYING' && (
-        <WarAnnouncementBanner
-          announcement={activeWarAnnouncement}
-          playerNationId={playerNationId}
-          nations={nations}
-          onDismiss={actions.dismissWarAnnouncement}
-        />
-      )}
-
-      {!showBootSplash && !isTimelapseActive && screenState !== 'TITLE_MENU' && (
-        <WarMoveConfirmationModal
-          pendingWarMove={pendingWarMove}
-          nations={nations}
-          territories={territories}
-          seaArmies={seaArmies}
-          hidden={isTimelapseActive}
-          onConfirmWarMove={actions.confirmPendingWarMove}
-          onRequestMilitaryAccess={actions.diplomaticAction}
-          onDismiss={() => actions.setPendingWarMove(null)}
-        />
-      )}
-
-      {!showBootSplash &&
-        !isTimelapseActive &&
-        screenState !== 'TITLE_MENU' &&
-        pendingEnemyPeaceDictate && (
-          <EnemyPeaceDictateModal
-            offer={pendingEnemyPeaceDictate}
-            nations={nations}
-            territories={territories}
-            gameMode={gameMode}
-            tick={tick}
-            onAccept={actions.acceptEnemyPeaceDictate}
-          />
-        )}
+      <GameModalsLayer
+        showBootSplash={showBootSplash}
+        isTimelapseActive={isTimelapseActive}
+        screenState={screenState}
+        campaignOutcome={campaignOutcome}
+        playerNation={playerNation}
+        playerNationId={playerNationId}
+        nations={nations}
+        territories={territories}
+        relations={relations}
+        wars={wars}
+        playerWars={playerWars}
+        movements={movements}
+        battles={battles}
+        seaArmies={seaArmies}
+        tick={tick}
+        gameMode={gameMode}
+        campaignDifficulty={campaignDifficulty}
+        settings={settings}
+        soundEnabled={soundEnabled}
+        aiCommanderEnabled={aiCommanderEnabled}
+        aiCommanderStance={aiCommanderStance}
+        activeCrisis={activeCrisis}
+        showNewsDrawer={showNewsDrawer}
+        newsEvents={newsEvents}
+        activeSuccession={activeSuccession}
+        showSystemModal={showSystemModal}
+        showTimelapseArchiveModal={showTimelapseArchiveModal}
+        setShowTimelapseArchiveModal={setShowTimelapseArchiveModal}
+        inspectedNationId={inspectedNationId}
+        setInspectedNationId={setInspectedNationId}
+        activeWarModalId={activeWarModalId}
+        pendingWarDeclarationTargetId={pendingWarDeclarationTargetId}
+        activeWarAnnouncement={activeWarAnnouncement}
+        pendingWarMove={pendingWarMove}
+        pendingEnemyPeaceDictate={pendingEnemyPeaceDictate}
+        actions={actions}
+        onStartTimelapsePlayback={startTimelapsePlayback}
+        onInspectNation={handleInspectNation}
+        onSetActiveTab={handleSetActiveTab}
+      />
 
       {!showBootSplash && !isTimelapseActive && screenState !== 'TITLE_MENU' && (
         <TopHudBar
@@ -1314,9 +1130,6 @@ function GameAppInner() {
               onCallAllyToWar={actions.callAllyToWar}
               fogOfWarEnabled={settings.fogOfWarEnabled}
               onModernizeNationalArmy={actions.modernizeNationalArmy}
-              onAssignFiefLord={actions.assignFiefLord}
-              onBestowFavorOnLord={actions.bestowFavorOnLord}
-              onToggleCallLordToBanner={actions.toggleCallLordToBanner}
               onRaidEnemyTradeRoutes={actions.raidEnemyTradeRoutes}
               onSiegeBombardment={actions.siegeBombardment}
               onLaunchNuclearStrike={actions.launchNuclearStrike}
