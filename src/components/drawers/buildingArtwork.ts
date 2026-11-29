@@ -182,6 +182,8 @@ export const BUILDING_ARTWORK_MAP: Record<BuildingType, TechArtworkAsset> = {
   shipyard: BESPOKE_BUILDING_ART.SHIPYARD,
   mint: TECH_ARTWORK_MAP.TREASURY,
   granary: TECH_ARTWORK_MAP.AGRICULTURE,
+  monument: TECH_ARTWORK_MAP.COURT,
+  nationalMuseum: BESPOKE_BUILDING_ART.MADRASA,
 };
 
 export const SPECIALTY_ARTWORK_MAP: Record<

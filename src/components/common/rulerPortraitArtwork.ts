@@ -11,6 +11,14 @@ import slavicTsarPortrait from '../../assets/images/slavic_tsar_portrait_1795804
 import easternIslamicShahPortrait from '../../assets/images/eastern_islamic_shah_portrait_1795804990214.jpg';
 import eastAsianEmperorPortrait from '../../assets/images/east_asian_emperor_portrait_1795804989225.jpg';
 import modernStatesmanPortrait from '../../assets/images/modern_statesman_portrait_1795804990800.jpg';
+import ataturkRepublic1934Portrait from '../../assets/images/ruler_1934_ataturk_republic.jpg';
+import westernPresident1934Portrait from '../../assets/images/ruler_1934_western_president.jpg';
+import britishMonarch1934Portrait from '../../assets/images/ruler_1934_british_monarch.jpg';
+import sovietPremier1934Portrait from '../../assets/images/ruler_1934_soviet_premier.jpg';
+import reichChancellor1934Portrait from '../../assets/images/ruler_1934_reich_chancellor.jpg';
+import europeanMarshal1934Portrait from '../../assets/images/ruler_1934_european_marshal.jpg';
+import eastAsianLeader1934Portrait from '../../assets/images/ruler_1934_east_asian_leader.jpg';
+import mideastMonarch1934Portrait from '../../assets/images/ruler_1934_mideast_monarch.jpg';
 
 export type RulerPortraitArchetypeId =
   | 'OTTOMAN_SULTAN'
@@ -19,7 +27,15 @@ export type RulerPortraitArchetypeId =
   | 'SLAVIC_TSAR'
   | 'EASTERN_ISLAMIC_SHAH'
   | 'EAST_ASIAN_EMPEROR'
-  | 'MODERN_STATESMAN';
+  | 'MODERN_STATESMAN'
+  | 'ATATURK_REPUBLIC_1934'
+  | 'WESTERN_PRESIDENT_1934'
+  | 'BRITISH_MONARCH_1934'
+  | 'SOVIET_PREMIER_1934'
+  | 'REICH_CHANCELLOR_1934'
+  | 'EUROPEAN_MARSHAL_1934'
+  | 'EAST_ASIAN_LEADER_1934'
+  | 'MIDEAST_MONARCH_1934';
 
 export interface RulerPortraitAsset {
   id: RulerPortraitArchetypeId;
@@ -73,6 +89,62 @@ const PORTRAIT_ASSETS: Record<RulerPortraitArchetypeId, RulerPortraitAsset> = {
     objectPosition: '50% 23%',
     imageClassName: 'scale-[1.2]',
     caption: 'Modern Devlet Lideri',
+  },
+  ATATURK_REPUBLIC_1934: {
+    id: 'ATATURK_REPUBLIC_1934',
+    src: ataturkRepublic1934Portrait,
+    objectPosition: '50% 18%',
+    imageClassName: 'scale-[1.04]',
+    caption: 'Cumhuriyet Kurucu Lideri',
+  },
+  WESTERN_PRESIDENT_1934: {
+    id: 'WESTERN_PRESIDENT_1934',
+    src: westernPresident1934Portrait,
+    objectPosition: '50% 18%',
+    imageClassName: 'scale-[1.04]',
+    caption: '1934 Devlet Başkanı',
+  },
+  BRITISH_MONARCH_1934: {
+    id: 'BRITISH_MONARCH_1934',
+    src: britishMonarch1934Portrait,
+    objectPosition: '50% 18%',
+    imageClassName: 'scale-[1.04]',
+    caption: '1934 Meşruti Kral-İmparator',
+  },
+  SOVIET_PREMIER_1934: {
+    id: 'SOVIET_PREMIER_1934',
+    src: sovietPremier1934Portrait,
+    objectPosition: '50% 18%',
+    imageClassName: 'scale-[1.04]',
+    caption: '1934 Sovyet Lideri',
+  },
+  REICH_CHANCELLOR_1934: {
+    id: 'REICH_CHANCELLOR_1934',
+    src: reichChancellor1934Portrait,
+    objectPosition: '50% 18%',
+    imageClassName: 'scale-[1.04]',
+    caption: '1934 Otoriter Şansölye',
+  },
+  EUROPEAN_MARSHAL_1934: {
+    id: 'EUROPEAN_MARSHAL_1934',
+    src: europeanMarshal1934Portrait,
+    objectPosition: '50% 18%',
+    imageClassName: 'scale-[1.04]',
+    caption: '1934 Mareşal & Devlet Başkanı',
+  },
+  EAST_ASIAN_LEADER_1934: {
+    id: 'EAST_ASIAN_LEADER_1934',
+    src: eastAsianLeader1934Portrait,
+    objectPosition: '50% 17%',
+    imageClassName: 'scale-[1.05]',
+    caption: '1934 Doğu Asya Hükümdarı',
+  },
+  MIDEAST_MONARCH_1934: {
+    id: 'MIDEAST_MONARCH_1934',
+    src: mideastMonarch1934Portrait,
+    objectPosition: '50% 18%',
+    imageClassName: 'scale-[1.05]',
+    caption: '1934 Orta Doğu Hükümdarı',
   },
 };
 
@@ -131,8 +203,156 @@ export interface ResolvePortraitParams {
   gameMode: GameModeId;
 }
 
+const CONSTITUTIONAL_EURO_MONARCHY_1934_IDS = new Set([
+  '826', // Birleşik Krallık (V. George)
+  '056', // Belçika Krallığı
+  '528', // Hollanda Krallığı
+  '208', // Danimarka Krallığı
+  '752', // İsveç Krallığı
+  '578', // Norveç Krallığı
+]);
+
+const AUTHORITARIAN_CHANCELLOR_1934_IDS = new Set([
+  '276', // Almanya
+  '380', // İtalya
+  '040', // Avusturya
+  '620', // Portekiz (Estado Novo)
+  '440', // Litvanya
+]);
+
+const MARSHAL_AND_BALKAN_CROWN_1934_IDS = new Set([
+  '616', // Polonya (Piłsudski / Sikorski)
+  '348', // Macaristan (Horthy)
+  '688', // Yugoslavya
+  '642', // Romanya
+  '100', // Bulgaristan
+  '008', // Arnavutluk
+  '356', // Britanya Hindistanı (Genel Vali)
+]);
+
+const EAST_ASIA_1934_IDS = new Set([
+  '392', // Japon İmparatorluğu (Hirohito)
+  '156', // Çin Cumhuriyeti (Çan Kay-şek)
+  '934', // Mançukuo İmparatorluğu (Puyi)
+  '764', // Siyam Krallığı
+  '496', // Moğolistan
+  '608', // Filipinler
+  '410', // Kore
+]);
+
+const MIDEAST_AND_AFRICAN_CROWN_1934_IDS = new Set([
+  '364', // Pehlevi İran (Rıza Şah)
+  '818', // Mısır Krallığı (I. Fuad / Faruk)
+  '368', // Irak Krallığı (I. Gazi)
+  '682', // Suudi Arabistan (İbn Suud)
+  '231', // Habeşistan İmparatorluğu (Haile Selassie)
+  '004', // Afganistan
+  '887', // Yemen
+]);
+
+function resolve1934RulerPortrait(
+  params: ResolvePortraitParams
+): RulerPortraitAsset {
+  const {
+    nationId,
+    rulerName = '',
+    rulerTitle = '',
+    primaryCulture,
+    stateReligion,
+    ideology,
+  } = params;
+  const lowerName = rulerName.toLocaleLowerCase('tr-TR');
+  const lowerTitle = rulerTitle.toLocaleLowerCase('tr-TR');
+
+  // 1. Republic of Turkey: Mustafa Kemal Atatürk & historical successors
+  if (nationId === '792') {
+    if (lowerName.includes('inönü')) {
+      return PORTRAIT_ASSETS.EUROPEAN_MARSHAL_1934;
+    }
+    if (lowerName.includes('bayar')) {
+      return PORTRAIT_ASSETS.WESTERN_PRESIDENT_1934;
+    }
+    return PORTRAIT_ASSETS.ATATURK_REPUBLIC_1934;
+  }
+
+  // 2. East & Southeast Asia (Shōwa Japan, Nationalist China, Manchukuo, Siam, Mongolia)
+  if (
+    EAST_ASIA_1934_IDS.has(nationId) ||
+    primaryCulture === 'SINIC_HAN' ||
+    primaryCulture === 'JAPANESE_YAMATO' ||
+    stateReligion === 'BUDDHISM_EAST'
+  ) {
+    return PORTRAIT_ASSETS.EAST_ASIAN_LEADER_1934;
+  }
+
+  // 3. Soviet Union & European Socialist States
+  if (nationId === '643' || ideology === 'SOCIALIST') {
+    if (lowerName.includes('molotov')) {
+      return PORTRAIT_ASSETS.WESTERN_PRESIDENT_1934;
+    }
+    return PORTRAIT_ASSETS.SOVIET_PREMIER_1934;
+  }
+
+  // 4. Middle Eastern & Ethiopian Modernizing Monarchies / Realms
+  if (
+    MIDEAST_AND_AFRICAN_CROWN_1934_IDS.has(nationId) ||
+    primaryCulture === 'ARABIC_LEVANT' ||
+    primaryCulture === 'PERSIAN_IRANIC' ||
+    stateReligion === 'ISLAM_SUNNI' ||
+    stateReligion === 'ISLAM_SHIA'
+  ) {
+    return PORTRAIT_ASSETS.MIDEAST_MONARCH_1934;
+  }
+
+  // 5. Named military successors in democracies/kingdoms (De Gaulle, Mannerheim, Metaksas, Smuts, Badoglio, Dönitz)
+  if (
+    lowerName.includes('de gaulle') ||
+    lowerName.includes('mannerheim') ||
+    lowerName.includes('metaksas') ||
+    lowerName.includes('smuts') ||
+    lowerName.includes('badoglio') ||
+    lowerName.includes('dönitz') ||
+    lowerTitle.includes('mareşal') ||
+    lowerTitle.includes('general') ||
+    lowerTitle.includes('başkomutan')
+  ) {
+    return PORTRAIT_ASSETS.EUROPEAN_MARSHAL_1934;
+  }
+
+  // 6. Central/Southern European Interwar Authoritarian Chancellors
+  if (
+    AUTHORITARIAN_CHANCELLOR_1934_IDS.has(nationId) ||
+    ideology === 'AUTHORITARIAN'
+  ) {
+    return PORTRAIT_ASSETS.REICH_CHANCELLOR_1934;
+  }
+
+  // 7. British & Northern/Western European Constitutional Monarchies
+  if (CONSTITUTIONAL_EURO_MONARCHY_1934_IDS.has(nationId)) {
+    if (
+      lowerName.includes('churchill') ||
+      (lowerTitle.includes('başbakan') && !lowerTitle.includes('kral'))
+    ) {
+      return PORTRAIT_ASSETS.WESTERN_PRESIDENT_1934;
+    }
+    return PORTRAIT_ASSETS.BRITISH_MONARCH_1934;
+  }
+
+  // 8. Military Juntas, Regents & Balkan/Viceroyal Crowns
+  if (
+    MARSHAL_AND_BALKAN_CROWN_1934_IDS.has(nationId) ||
+    ideology === 'MILITARY_JUNTA' ||
+    ideology === 'MONARCHY'
+  ) {
+    return PORTRAIT_ASSETS.EUROPEAN_MARSHAL_1934;
+  }
+
+  // 9. Democratic Republics & Commonwealth Dominions (USA Roosevelt/Truman, France, Czechoslovakia, Spain, Americas)
+  return PORTRAIT_ASSETS.WESTERN_PRESIDENT_1934;
+}
+
 /**
- * Resolves a historical or era-appropriate oil-painting portrait for any 1440 or 2026 ruler.
+ * Resolves a historical or era-appropriate oil-painting portrait for any 1440, 1934, or 2026 ruler.
  * Returns null only when no culturally appropriate portrait exists (e.g. 1440 Pre-Columbian Americas).
  */
 export function getRulerPortraitAsset(
@@ -150,7 +370,12 @@ export function getRulerPortraitAsset(
     gameMode,
   } = params;
 
-  // 1. 2026 & Modern Scenarios
+  // 1a. 1934 Interwar Scenario — period-authentic 1930s oil-painting portraits (never 2026 or 1440 attire)
+  if (gameMode === 'WW2_1934') {
+    return resolve1934RulerPortrait(params);
+  }
+
+  // 1b. 2026 Modern Scenario
   if (gameMode !== 'EMPIRES_1440') {
     if (ideology === 'MONARCHY' && !isElected) {
       if (

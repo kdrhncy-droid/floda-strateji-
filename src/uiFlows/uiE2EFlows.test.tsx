@@ -4,6 +4,8 @@ import * as nodeModule from 'node:module';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
+import type { CivilizationLegacyId } from '../types/game';
+import type { CommandDrawersProps } from '../components/drawers/drawerTypes';
 
 // Install static asset ESM loader hook (.jpg/.png/.svg/.mp3/.css) + DOM globals for full React 19 UI E2E tests
 function ensureHappyDomInstalled() {
@@ -1243,7 +1245,7 @@ test('E2E UI Flow 8: ConstructionDrawer category switch syncs city list, hides 0
   await techView.unmount();
 });
 
-test('E2E UI Flow 9: TitleMenuModal (i) v1.3.0 button opens VersionAndRoadmapModal with Kadir creator plaque, changelog, and roadmap', async () => {
+test('E2E UI Flow 9: TitleMenuModal (i) v1.4.0 button opens VersionAndRoadmapModal with Kadir creator plaque, changelog, and roadmap', async () => {
   ensureHappyDomInstalled();
   const { useGameStore } = await import('../store/useGameStore');
   const { TitleMenuModal } = await import('../components/TitleMenuModal');
@@ -1254,7 +1256,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.3.0 button opens VersionAndRoadmapMod
     '../engine/core/terrainAndRulerHelpers'
   );
 
-  assert.equal(APP_VERSION, '1.3.0');
+  assert.equal(APP_VERSION, '1.4.0');
   assert.equal(APP_CREATOR, 'Kadir');
   assert.ok(
     getNationRulerName('792', 'WW2_1934').includes('Atatürk'),
@@ -1283,8 +1285,8 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.3.0 button opens VersionAndRoadmapMod
   ) as HTMLButtonElement | null;
   assert.ok(versionBtn, 'Main menu (i) version button must render');
   assert.ok(
-    versionBtn.textContent?.includes('v1.3.0'),
-    'Main menu (i) button must display v1.3.0'
+    versionBtn.textContent?.includes('v1.4.0'),
+    'Main menu (i) button must display v1.4.0'
   );
 
   await act(async () => {
@@ -1307,6 +1309,302 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.3.0 button opens VersionAndRoadmapMod
 
   await titleView.unmount();
 });
+
+test('E2E UI Flow 10 (v1.4.0): TopHudBar Legacy badge, Government Miras tab & Research Investment, and EconomyDrawer AoH3 Economy Investment render and act cleanly', async () => {
+  ensureHappyDomInstalled();
+  const { useGameStore } = await import('../store/useGameStore');
+  const { TopHudBar } = await import('../components/hud/TopHudBar');
+  const { GovernmentTechDrawer } = await import(
+    '../components/drawers/GovernmentTechDrawer'
+  );
+  const { EconomyDrawer } = await import(
+    '../components/drawers/EconomyDrawer'
+  );
+  const { MilitaryDrawer } = await import(
+    '../components/drawers/MilitaryDrawer'
+  );
+  const { calculateNationEconomy } = await import(
+    '../engine/simulationEngine'
+  );
+
+  useGameStore.getState().selectScenarioMode('WW2_1934');
+  useGameStore.getState().selectPlayerNation('792');
+  useGameStore.getState().startNewGame();
+  useGameStore.setState((s) => ({
+    nations: {
+      ...s.nations,
+      '792': {
+        ...s.nations['792'],
+        treasury: 5000,
+        legacyPoints: 80,
+      },
+    },
+  }));
+
+  const st = useGameStore.getState();
+  const pNation = st.nations['792'];
+  const pEcon = calculateNationEconomy(
+    pNation,
+    st.territories,
+    st.nations,
+    st.relations,
+    st.movements,
+    st.wars,
+    'WW2_1934',
+    st.seaArmies
+  );
+
+  // 1. TopHudBar renders Legacy stat button
+  const hudView = await mountComponent(
+    React.createElement(TopHudBar, {
+      playerNation: pNation,
+      playerEconomy: pEcon,
+      activeTab: 'NONE',
+      tick: 0,
+      speed: 1,
+      gameMode: 'WW2_1934',
+      newsCount: 0,
+      isMusicPlaying: false,
+      onSetActiveTab: () => {},
+      onSetSpeed: () => {},
+      onTogglePause: () => {},
+      onOpenSystemModal: () => {},
+      onOpenNewsDrawer: () => {},
+    })
+  );
+  const hudLegacyBtn = hudView.container.querySelector(
+    '[data-testid="hud-legacy-btn"]'
+  );
+  assert.ok(hudLegacyBtn, 'TopHudBar must display Civilization Legacy badge');
+  assert.ok(hudLegacyBtn.textContent?.includes('80'));
+  await hudView.unmount();
+
+  // 2. GovernmentTechDrawer exposes Research Academy investment + Miras tab
+  const baseDrawerProps: CommandDrawersProps = {
+    activeTab: 'GOVERNMENT',
+    onClose: () => {},
+    selectedTerritory: st.territories['792'],
+    playerNation: pNation,
+    playerEconomy: pEcon,
+    nations: st.nations,
+    territories: st.territories,
+    relations: st.relations,
+    wars: st.wars,
+    movements: st.movements,
+    seaArmies: st.seaArmies,
+    aiCommanderEnabled: false,
+    aiCommanderStance: 'BALANCED',
+    moveRatio: 1,
+    onSetMoveRatio: () => {},
+    onStartArmyOrderMode: () => {},
+    onExecuteArmyMove: () => {},
+    onRecruitUnit: () => {},
+    onRecruitOrAssignGeneral: () => {},
+    onToggleAiCommander: () => {},
+    onSetAiCommanderStance: () => {},
+    onUpgradeBuilding: () => {},
+    onAssimilateTerritory: () => {},
+    onFormEmpire: () => {},
+    onUpdateTaxRate: () => {},
+    onUpdateBudget: () => {},
+    onCentralBankIntervention: () => {},
+    onIssueWarBonds: () => {},
+    onChangeIdeology: () => {},
+    onUnlockTech: () => {},
+    onEnactReform: () => {},
+    onDiplomaticAction: () => {},
+    onPeaceDeal: () => {},
+    onSelectTerritory: () => {},
+    onModernizeNationalArmy: () => {},
+    onSiegeBombardment: () => {},
+    onGatherAllArmies: (tid: string, ratio?: number) =>
+      useGameStore.getState().gatherAllArmies(tid, ratio),
+    onUnlockCivilizationLegacy: (id: CivilizationLegacyId) =>
+      useGameStore.getState().unlockCivilizationLegacy(id),
+    onInvestInResearchAcademy: () =>
+      useGameStore.getState().investInResearchAcademy(),
+    onInvestInProvinceEconomy: (tid?: string) =>
+      useGameStore.getState().investInProvinceEconomy(tid),
+    onUpgradeNationalTaxInfrastructure: () =>
+      useGameStore.getState().upgradeNationalTaxInfrastructure(),
+    gameMode: 'WW2_1934',
+  };
+
+  const govView = await mountComponent(
+    React.createElement(GovernmentTechDrawer, baseDrawerProps)
+  );
+  const resInvBtn = govView.container.querySelector(
+    '[data-testid="aoh3-invest-research-btn"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(resInvBtn, 'Tech tab must display AoH3 Research Investment button');
+  await act(async () => {
+    resInvBtn.click();
+  });
+  assert.equal(
+    useGameStore.getState().nations['792'].researchInvestmentTier,
+    (pNation.researchInvestmentTier || 0) + 1
+  );
+
+  const legacyTabBtn = govView.container.querySelector(
+    '[data-testid="gov-tab-legacy"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(legacyTabBtn, 'Government drawer must render Miras tab');
+  await act(async () => {
+    legacyTabBtn.click();
+  });
+  assert.ok(
+    govView.container.querySelector('[data-testid="civilization-legacy-section"]'),
+    'Clicking Miras tab must render CivilizationLegacySection'
+  );
+  await govView.unmount();
+
+  // 3. EconomyDrawer renders AoH3 Economy & Tax Investment section
+  const freshNation = useGameStore.getState().nations['792'];
+  const econView = await mountComponent(
+    React.createElement(EconomyDrawer, {
+      ...baseDrawerProps,
+      activeTab: 'ECONOMY',
+      playerNation: freshNation,
+    })
+  );
+  const provInvBtn = econView.container.querySelector(
+    '[data-testid="aoh3-invest-province-economy-btn"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(
+    provInvBtn,
+    'EconomyDrawer must render AoH3 Invest in Province Economy button'
+  );
+  const prevGdp = useGameStore.getState().territories['792'].baseGdp;
+  await act(async () => {
+    provInvBtn.click();
+  });
+  assert.ok(
+    useGameStore.getState().territories['792'].baseGdp > prevGdp,
+    'Clicking Invest in Economy must raise capital baseGdp'
+  );
+  await econView.unmount();
+
+  // 4. MilitaryDrawer renders 1-click Gather All Armies button and dispatches all empire armies to Ankara ('792')
+  const secondTurProv = Object.values(useGameStore.getState().territories).find(
+    (t) => t.ownerId === '792' && t.id !== '792'
+  );
+  assert.ok(secondTurProv, 'Turkey must own a second province besides Ankara');
+  useGameStore.setState((s) => ({
+    territories: {
+      ...s.territories,
+      [secondTurProv.id]: {
+        ...s.territories[secondTurProv.id],
+        garrison: 3500,
+        units: { infantry: 3500, armor: 0, airDrone: 0 },
+      },
+    },
+  }));
+  const preGatherMovements = useGameStore.getState().movements.length;
+  const milView = await mountComponent(
+    React.createElement(MilitaryDrawer, {
+      ...baseDrawerProps,
+      activeTab: 'MILITARY',
+      playerNation: useGameStore.getState().nations['792'],
+      territories: useGameStore.getState().territories,
+      movements: useGameStore.getState().movements,
+    })
+  );
+  const milForcesTabBtn = milView.container.querySelector(
+    '[data-testid="mil-tab-forces"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(milForcesTabBtn, 'MilitaryDrawer must render Ordularım tab button');
+  await act(async () => {
+    milForcesTabBtn.click();
+  });
+  const gatherBtn = milView.container.querySelector(
+    '[data-testid="forces-gather-all-btn"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(gatherBtn, 'MilitaryDrawer Forces tab must render 1-click Gather All Armies button');
+  await act(async () => {
+    gatherBtn.click();
+  });
+  assert.ok(
+    useGameStore.getState().movements.length > preGatherMovements,
+    'Clicking Gather All Armies must dispatch empire armies toward selected province'
+  );
+  await milView.unmount();
+
+  // 5. WW2_1934 Ruler Portraits: every 1934 nation resolves to an authentic 1934 oil portrait (zero 2026 or 1440 leakage)
+  const { getRulerPortraitAsset } = await import(
+    '../components/common/rulerPortraitArtwork'
+  );
+  const nations1934 = useGameStore.getState().nations;
+  assert.equal(
+    getRulerPortraitAsset({
+      nationId: '792',
+      rulerName: nations1934['792'].ruler?.name,
+      rulerTitle: nations1934['792'].ruler?.title,
+      ideology: nations1934['792'].ideology,
+      primaryCulture: nations1934['792'].primaryCulture,
+      stateReligion: nations1934['792'].stateReligion,
+      gameMode: 'WW2_1934',
+    })?.id,
+    'ATATURK_REPUBLIC_1934'
+  );
+  assert.equal(
+    getRulerPortraitAsset({
+      nationId: '840',
+      rulerName: nations1934['840'].ruler?.name,
+      rulerTitle: nations1934['840'].ruler?.title,
+      ideology: nations1934['840'].ideology,
+      gameMode: 'WW2_1934',
+    })?.id,
+    'WESTERN_PRESIDENT_1934'
+  );
+  assert.equal(
+    getRulerPortraitAsset({
+      nationId: '643',
+      rulerName: nations1934['643'].ruler?.name,
+      rulerTitle: nations1934['643'].ruler?.title,
+      ideology: nations1934['643'].ideology,
+      gameMode: 'WW2_1934',
+    })?.id,
+    'SOVIET_PREMIER_1934'
+  );
+  assert.equal(
+    getRulerPortraitAsset({
+      nationId: '826',
+      rulerName: nations1934['826'].ruler?.name,
+      rulerTitle: nations1934['826'].ruler?.title,
+      ideology: nations1934['826'].ideology,
+      gameMode: 'WW2_1934',
+    })?.id,
+    'BRITISH_MONARCH_1934'
+  );
+  assert.equal(
+    getRulerPortraitAsset({
+      nationId: '392',
+      rulerName: nations1934['392'].ruler?.name,
+      rulerTitle: nations1934['392'].ruler?.title,
+      ideology: nations1934['392'].ideology,
+      gameMode: 'WW2_1934',
+    })?.id,
+    'EAST_ASIAN_LEADER_1934'
+  );
+  for (const n of Object.values(nations1934)) {
+    const asset = getRulerPortraitAsset({
+      nationId: n.id,
+      dynastyName: n.ruler?.dynastyName,
+      rulerName: n.ruler?.name,
+      rulerTitle: n.ruler?.title,
+      isElected: n.ruler?.isElected,
+      primaryCulture: n.primaryCulture,
+      stateReligion: n.stateReligion,
+      ideology: n.ideology,
+      gameMode: 'WW2_1934',
+    });
+    assert.ok(
+      asset && asset.id.endsWith('_1934'),
+      `Every 1934 nation (${n.id} ${n.name}) must use a dedicated 1934 portrait (got ${asset?.id})`
+    );
+  }
+});
+
 
 
 

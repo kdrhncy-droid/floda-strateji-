@@ -1,7 +1,11 @@
 import { FORMABLE_EMPIRES } from "../../data/world2026Data";
 import { Nation, Territory } from "../../types/game";
+import { computeCivilizationLegacyModifiers } from "../civilizationLegacyEngine";
 
-type NationTechState = Pick<Nation, 'unlockedTechs'> | null | undefined;
+type NationTechState =
+  | Pick<Nation, 'unlockedTechs' | 'civilizationLegacies'>
+  | null
+  | undefined;
 
 export function computeCompletedRiseEraBonuses(
   nation?: Pick<Nation, 'completedRiseEraIds' | 'formedEmpireId'> | null
@@ -60,7 +64,7 @@ export function adjustOccupiedUnrestDrift(
   return Number((baseDrift * 0.7).toFixed(2));
 }
 
-/** ADM_2 (-25%), ADM_2B (-10%), ADM_6B (-15%), and ADM_8 (-15%) reduce positive aggressive-expansion gains; losses are unchanged. */
+/** ADM_2 (-25%), ADM_2B (-10%), ADM_6B (-15%), ADM_8 (-15%), and CONQUEST_CLAIMS Legacy reduce positive aggressive-expansion gains; losses are unchanged. */
 export function adjustAggressiveExpansionGain(
   nation: NationTechState,
   baseGain: number
@@ -71,6 +75,9 @@ export function adjustAggressiveExpansionGain(
   if (nation?.unlockedTechs?.includes('adm_2b')) factor *= 0.9;
   if (nation?.unlockedTechs?.includes('adm_6b')) factor *= 0.85;
   if (nation?.unlockedTechs?.includes('adm_8')) factor *= 0.85;
+  if (nation?.civilizationLegacies) {
+    factor *= computeCivilizationLegacyModifiers(nation).aeGainMult;
+  }
   if (factor === 1.0) return baseGain;
   return Number((baseGain * factor).toFixed(2));
 }

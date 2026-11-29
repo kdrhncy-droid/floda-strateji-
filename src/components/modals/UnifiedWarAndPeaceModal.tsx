@@ -30,6 +30,7 @@ import {
   calculateProvincePeaceScoreCost,
   calculateWarPeaceBudget,
   PeaceConferenceRequest,
+  pickBudgetFittingPeaceProvinces,
 } from "../../engine/diplomacyAndWarActions";
 import { sound } from "../../utils/soundEngine";
 import { useAccessibleDialog } from "../../hooks/useAccessibleDialog";
@@ -86,14 +87,6 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
     allyWarLeaderId,
   } = budgetInfo;
 
-  // Default selection: pre-select any occupied enemy provinces that fit in the current budget
-  const [selectedTerritoryIds, setSelectedTerritoryIds] = useState<string[]>(() =>
-    occupiedEnemyProvinces.map((t) => t.id)
-  );
-  const [demandVassal, setDemandVassal] = useState<boolean>(false);
-  const [demandTribute, setDemandTribute] = useState<boolean>(false);
-  const [demandReparations, setDemandReparations] = useState<boolean>(false);
-
   const playerNation = nations[playerNationId];
   const enemyNation = nations[enemyNationId];
 
@@ -107,6 +100,34 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
       ),
     [playerNationId, isPlayerAttackerSide, war.attackers, war.defenders]
   );
+
+  const victorProvinceCount = useMemo(
+    () =>
+      Object.values(territories).filter(
+        (t) =>
+          t &&
+          ((t.ownerId === playerNationId && !t.isOccupied) ||
+            (t.isOccupied &&
+              (t.occupiedFromId ?? t.coreOwnerId) === playerNationId))
+      ).length,
+    [territories, playerNationId]
+  );
+
+  // Default selection: pre-select occupied enemy provinces that fit within `availableBudget`
+  const [selectedTerritoryIds, setSelectedTerritoryIds] = useState<string[]>(() =>
+    pickBudgetFittingPeaceProvinces({
+      claimableEnemyProvinces,
+      playerSideIds,
+      victorNation: playerNation,
+      enemyNation,
+      availableBudget,
+      victorProvinceCount,
+      onlyOccupied: true,
+    })
+  );
+  const [demandVassal, setDemandVassal] = useState<boolean>(false);
+  const [demandTribute, setDemandTribute] = useState<boolean>(false);
+  const [demandReparations, setDemandReparations] = useState<boolean>(false);
   const enemySideIds = useMemo(
     () =>
       Array.from(
@@ -222,7 +243,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
     tick,
   ]);
 
-  // Enrich claimable enemy provinces with development score & war score point cost
+  // Enrich claimable enemy provinces with development score & AoH3 relative warscore point cost
   const provinceEntries = useMemo(() => {
     return claimableEnemyProvinces
       .map((terr) => {
@@ -232,7 +253,12 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
         const pointCost = calculateProvincePeaceScoreCost(
           terr,
           enemyNation,
-          isOccupiedByUs
+          isOccupiedByUs,
+          {
+            victorNation: playerNation,
+            victorProvinceCount,
+            defeatedProvinceCount: claimableEnemyProvinces.length,
+          }
         );
         return {
           territory: terr,
@@ -247,7 +273,13 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
         }
         return a.pointCost - b.pointCost;
       });
-  }, [claimableEnemyProvinces, playerSideIds, enemyNation]);
+  }, [
+    claimableEnemyProvinces,
+    playerSideIds,
+    enemyNation,
+    playerNation,
+    victorProvinceCount,
+  ]);
 
   const validSelectedIds = useMemo(() => {
     const validSet = new Set(provinceEntries.map((p) => p.territory.id));
@@ -258,6 +290,11 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
     provinceEntries.length > 0 &&
     validSelectedIds.length === provinceEntries.length;
 
+  const fullEnemyCost = useMemo(
+    () => provinceEntries.reduce((s, item) => s + item.pointCost, 0),
+    [provinceEntries]
+  );
+
   const rawTerritoryCost = useMemo(() => {
     const selSet = new Set(validSelectedIds);
     let sum = 0;
@@ -266,11 +303,8 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
         sum += item.pointCost;
       }
     }
-    if (isFullAnnexSelected && sum > 100) {
-      return 100;
-    }
     return sum;
-  }, [validSelectedIds, provinceEntries, isFullAnnexSelected]);
+  }, [validSelectedIds, provinceEntries]);
 
   const remainingProvincesCount = Math.max(
     0,
@@ -280,7 +314,11 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
     demandVassal && remainingProvincesCount > 0
       ? remainingProvincesCount <= 3
         ? 35
-        : 45
+        : remainingProvincesCount <= 7
+        ? 50
+        : remainingProvincesCount <= 11
+        ? 78
+        : 115
       : 0;
   const tributeCost = demandTribute ? 20 : 0;
   const reparationsCost = demandReparations ? 15 : 0;
@@ -320,14 +358,37 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
   const selectAllOccupied = () => {
     sound.playClick();
     setSelectedTerritoryIds(
-      provinceEntries.filter((p) => p.isOccupiedByUs).map((p) => p.territory.id)
+      pickBudgetFittingPeaceProvinces({
+        claimableEnemyProvinces,
+        playerSideIds,
+        victorNation: playerNation,
+        enemyNation,
+        availableBudget,
+        victorProvinceCount,
+        onlyOccupied: true,
+      })
     );
   };
 
   const selectFullAnnexation = () => {
     sound.playClick();
-    setSelectedTerritoryIds(provinceEntries.map((p) => p.territory.id));
-    setDemandVassal(false);
+    if (fullEnemyCost <= availableBudget) {
+      setSelectedTerritoryIds(provinceEntries.map((p) => p.territory.id));
+      setDemandVassal(false);
+    } else {
+      setSelectedTerritoryIds(
+        pickBudgetFittingPeaceProvinces({
+          claimableEnemyProvinces,
+          playerSideIds,
+          victorNation: playerNation,
+          enemyNation,
+          availableBudget,
+          victorProvinceCount,
+          onlyOccupied: false,
+        })
+      );
+      setDemandVassal(false);
+    }
   };
 
   if (!playerNation || !enemyNation) return null;
@@ -757,6 +818,11 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                   <button
                     type="button"
                     onClick={selectFullAnnexation}
+                    title={
+                      fullEnemyCost > availableBudget
+                        ? `Tüm ülkeyi tek savaşta ilhak etmek ${fullEnemyCost} Puan gerektirir (AoH3 Bütçe Sınırı: ${availableBudget}). Bütçenizin yettiği azami eyaleti seçer.`
+                        : 'Tüm düşman şehirlerini seç'
+                    }
                     className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer inline-flex items-center gap-1 ${
                       isFullAnnexSelected
                         ? 'bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] border-[#f3ead7]/60'
@@ -764,7 +830,11 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                     }`}
                   >
                     <AoH3GlyphSvg name="flag" className="w-3 h-3" />
-                    <span>Komple İlhak Et (Tüm Şehirler)</span>
+                    <span>
+                      {fullEnemyCost <= availableBudget
+                        ? `Komple İlhak Et (${fullEnemyCost}P)`
+                        : `Bütçe Kadar Seç (Tam İlhak: ${fullEnemyCost}P)`}
+                    </span>
                   </button>
                   {validSelectedIds.length > 0 && (
                     <button

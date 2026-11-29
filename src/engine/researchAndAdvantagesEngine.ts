@@ -18,6 +18,7 @@ import {
   getCampaignDifficultyProfile,
   getEarlyGameDifficultyMultiplier,
 } from './campaignDifficulty';
+import { computeCivilizationLegacyModifiers } from './civilizationLegacyEngine';
 
 export const TECH_ADVANTAGE_MAX_TIER = 5;
 
@@ -481,12 +482,15 @@ export function calculateNationResearchProfile(params: {
         (bld.observatory || 0) * 30 +
         (bld.highSchool || 0) * 16 +
         (bld.school || 0) * 10 +
+        (bld.nationalMuseum || 0) * 12 +
+        (bld.monument || 0) * 2 +
         (bld.capitalPalace || 0) * 8) *
       assimEff;
 
     advancedScienceBuildings +=
       ((bld.university || 0) +
         (bld.observatory || 0) +
+        (bld.nationalMuseum || 0) * 0.5 +
         (bld.highSchool || 0) * 0.5) *
       assimEff;
 
@@ -500,6 +504,8 @@ export function calculateNationResearchProfile(params: {
       (bld.mint || 0) +
       (bld.granary || 0) +
       (bld.roadNetwork || 0) +
+      (bld.monument || 0) +
+      (bld.nationalMuseum || 0) +
       (bld.capitalPalace || 0);
     devScoreSum += ((t.baseGdp || 20) * 0.42 + totalBldLevels * 8.5) * assimEff;
 
@@ -521,6 +527,7 @@ export function calculateNationResearchProfile(params: {
   const capBld = capitalTerr?.buildings;
   const capitalBldSum = capBld
     ? (capBld.capitalPalace || 0) * 2 +
+      (capBld.nationalMuseum || 0) +
       (capBld.university || 0) +
       (capBld.observatory || 0) +
       (capBld.factory || 0) +
@@ -620,18 +627,24 @@ export function calculateNationResearchProfile(params: {
   const difficultyResearchMult = isPlayer
     ? 1.0
     : getEarlyGameDifficultyMultiplier(diffProfile.aiResearchSpeedMult, tick);
+  const legMods = computeCivilizationLegacyModifiers(nation);
 
   const rawBase = Math.max(
     18,
     budgetContribution +
       buildingsContribution +
       developmentAndStabilityContribution +
-      resourceAndReformContribution
+      resourceAndReformContribution +
+      legMods.monthlyResearchBonus
   );
   const monthlyResearchGain = Number(
     Math.max(
       18,
-      rawBase * researchMult * tallVsWideMultiplier * difficultyResearchMult
+      rawBase *
+        researchMult *
+        legMods.researchSpeedMult *
+        tallVsWideMultiplier *
+        difficultyResearchMult
     ).toFixed(1)
   );
 
@@ -650,7 +663,7 @@ export function calculateNationResearchProfile(params: {
       Math.min(96, unlockedSciCount * 12)
     ).toFixed(1)
   );
-  const advantageBonus = advMods.researchCapBonus;
+  const advantageBonus = advMods.researchCapBonus + legMods.researchCapBonus;
   const startingTierBonus = nation.startingResearchCapBonus ?? 0;
   const difficultyBonus = isPlayer
     ? diffProfile.playerResearchCapDelta

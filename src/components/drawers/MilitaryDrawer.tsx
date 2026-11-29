@@ -50,6 +50,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
   onStartArmyOrderMode,
   onStartSeaArmyOrder,
   onStartBatchMarch,
+  onGatherAllArmies,
   onToggleAiCommander,
   onSetAiCommanderStance,
   onInspectNation,
@@ -413,6 +414,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           onStartArmyOrderMode={onStartArmyOrderMode}
           onStartSeaArmyOrder={onStartSeaArmyOrder}
           onStartBatchMarch={onStartBatchMarch}
+          onGatherAllArmies={onGatherAllArmies}
           onToggleAiCommander={onToggleAiCommander}
           onSetAiCommanderStance={onSetAiCommanderStance}
           onOpenRecruitTab={() => setMilitaryTab("RECRUIT")}

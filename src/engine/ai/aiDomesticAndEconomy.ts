@@ -1,4 +1,5 @@
 import {
+  BUILDINGS,
   getNationModernizedTier,
   getNationUnlockedMilTier,
   getTechTreeForMode,
@@ -7,11 +8,23 @@ import {
   ActiveWar,
   AiPersonality,
   BuildingType,
+  CivilizationLegacyId,
   DiplomaticRelation,
   GameModeId,
   Nation,
   Territory,
 } from '../../types/game';
+import {
+  computeBuildingLegacyCost,
+  computeCivilizationLegacyModifiers,
+  computeInvestInProvinceEconomyCost,
+  computeNationLegacyBreakdown,
+  computeNationalTaxInfrastructureCost,
+  computeResearchAcademyInvestmentCost,
+  getCivilizationLegacyTier,
+  getNationLegacyPoints,
+  unlockCivilizationLegacyTier,
+} from '../civilizationLegacyEngine';
 import { AiAggressivenessLevel } from '../gameSettings';
 import { findArmyRouteAStar } from '../pathfindingEngine';
 import {
@@ -117,6 +130,109 @@ export function evaluateAiTechAndModernization(params: {
       ...(updatedNations || nations),
       [actorId]: actorNation,
     };
+  }
+
+  // Smart AI Civilization Legacy unlocking: prioritize EFFICIENT_INFRASTRUCTURE so major powers build faster,
+  // then branch into personality-aligned Legacies while keeping a small working Legacy reserve for Lv.2+ buildings.
+  const legacyOrderByPersonality: Partial<
+    Record<AiPersonality, CivilizationLegacyId[]>
+  > = {
+    MERCHANT: [
+      'EFFICIENT_INFRASTRUCTURE',
+      'INNOVATION_HUBS',
+      'MERCHANT_COUNCIL',
+      'EFFICIENT_TAXATION',
+      'DIPLOMATIC_CORPS',
+    ],
+    CONQUEROR: [
+      'EFFICIENT_INFRASTRUCTURE',
+      'CENTRALIZED_COMMAND',
+      'IMPERIAL_DOCTRINE',
+      'CONQUEST_CLAIMS',
+      'EFFICIENT_TAXATION',
+    ],
+    REVANCHIST: [
+      'IMPERIAL_DOCTRINE',
+      'CENTRALIZED_COMMAND',
+      'EFFICIENT_INFRASTRUCTURE',
+      'CONQUEST_CLAIMS',
+      'INNOVATION_HUBS',
+    ],
+    DEFENDER: [
+      'EFFICIENT_INFRASTRUCTURE',
+      'CENTRALIZED_COMMAND',
+      'EFFICIENT_TAXATION',
+      'INNOVATION_HUBS',
+      'DIPLOMATIC_CORPS',
+    ],
+  };
+
+  const preferredLegacies =
+    legacyOrderByPersonality[actorPersonality] ||
+    legacyOrderByPersonality.DEFENDER!;
+  const targetLegacyToUnlock = preferredLegacies
+    .filter((id) => getCivilizationLegacyTier(actorNation, id) < 3)
+    .sort(
+      (a, b) =>
+        getCivilizationLegacyTier(actorNation, a) -
+        getCivilizationLegacyTier(actorNation, b)
+    )[0];
+
+  if (targetLegacyToUnlock && getNationLegacyPoints(actorNation) >= 34) {
+    const unlockRes = unlockCivilizationLegacyTier(
+      actorNation,
+      targetLegacyToUnlock
+    );
+    if (unlockRes.ok) {
+      actorNation = unlockRes.nation;
+      updatedNations = {
+        ...(updatedNations || nations),
+        [actorId]: actorNation,
+      };
+    }
+  }
+
+  // Peacetime National Tax & Research Academy Investments when AI holds strong surplus Gold + Legacy
+  const atPeace = !wars.some(
+    (w) => w.attackers.includes(actorId) || w.defenders.includes(actorId)
+  );
+  if (atPeace && actorNation.treasury >= 1450 && getNationLegacyPoints(actorNation) >= 26) {
+    const taxInv = computeNationalTaxInfrastructureCost(actorNation);
+    const resInv = computeResearchAcademyInvestmentCost(actorNation);
+    const wantResearch =
+      actorPersonality === 'MERCHANT' ||
+      (resInv.currentTier < taxInv.currentTier && resInv.currentTier < resInv.maxTier);
+
+    if (
+      wantResearch &&
+      resInv.currentTier < resInv.maxTier &&
+      actorNation.treasury >= resInv.goldCost + 600 &&
+      getNationLegacyPoints(actorNation) >= resInv.legacyCost + 10
+    ) {
+      actorNation = {
+        ...actorNation,
+        treasury: actorNation.treasury - resInv.goldCost,
+        legacyPoints: Number(
+          (getNationLegacyPoints(actorNation) - resInv.legacyCost).toFixed(2)
+        ),
+        researchInvestmentTier: resInv.currentTier + 1,
+      };
+      updatedNations = { ...(updatedNations || nations), [actorId]: actorNation };
+    } else if (
+      taxInv.currentTier < taxInv.maxTier &&
+      actorNation.treasury >= taxInv.goldCost + 600 &&
+      getNationLegacyPoints(actorNation) >= taxInv.legacyCost + 10
+    ) {
+      actorNation = {
+        ...actorNation,
+        treasury: actorNation.treasury - taxInv.goldCost,
+        legacyPoints: Number(
+          (getNationLegacyPoints(actorNation) - taxInv.legacyCost).toFixed(2)
+        ),
+        economyInvestmentTier: taxInv.currentTier + 1,
+      };
+      updatedNations = { ...(updatedNations || nations), [actorId]: actorNation };
+    }
   }
 
   return { actorNation, updatedNations };
@@ -257,8 +373,21 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
     const capitalProv = ownedProvinces.find(
       (p) => p.isCapital || p.id === actorNation.capitalTerritoryId
     );
+    const idleProvinces = ownedProvinces.filter(
+      (p) => !p.constructionQueue || p.constructionQueue.length === 0
+    );
+    const legBreakdown = computeNationLegacyBreakdown(actorNation, territories);
+    const desiredMonthlyLegacy =
+      ownedProvinces.length >= 20 ? 11.5 : ownedProvinces.length >= 8 ? 7.0 : 4.2;
+    const needsMoreLegacyIncome =
+      legBreakdown.monthlyLegacyGain < desiredMonthlyLegacy ||
+      getNationLegacyPoints(actorNation) < 14;
 
-    if (overSupplyProv) {
+    if (
+      overSupplyProv &&
+      (!overSupplyProv.constructionQueue ||
+        overSupplyProv.constructionQueue.length === 0)
+    ) {
       econTarget = overSupplyProv;
       chosenBuilding =
         (overSupplyProv.buildings.supplyDepot || 0) <=
@@ -266,7 +395,47 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
           ? 'supplyDepot'
           : 'granary';
     } else if (
+      needsMoreLegacyIncome &&
       capitalProv &&
+      (!capitalProv.constructionQueue ||
+        capitalProv.constructionQueue.length === 0) &&
+      ((hasSci1 && (capitalProv.buildings.nationalMuseum || 0) < 2) ||
+        (hasAdm1 && (capitalProv.buildings.capitalPalace || 0) < 3) ||
+        (capitalProv.buildings.monument || 0) < 2)
+    ) {
+      econTarget = capitalProv;
+      if ((capitalProv.buildings.monument || 0) < 1) {
+        chosenBuilding = 'monument';
+      } else if (
+        hasSci1 &&
+        (capitalProv.buildings.nationalMuseum || 0) < 2 &&
+        actorNation.treasury >= 760
+      ) {
+        chosenBuilding = 'nationalMuseum';
+      } else if (hasAdm1 && (capitalProv.buildings.capitalPalace || 0) < 3) {
+        chosenBuilding = 'capitalPalace';
+      } else {
+        chosenBuilding = 'monument';
+      }
+    } else if (
+      needsMoreLegacyIncome &&
+      idleProvinces.some((p) => !p.isDistrict && (p.buildings.monument || 0) < 2)
+    ) {
+      econTarget = idleProvinces
+        .filter((p) => !p.isDistrict && (p.buildings.monument || 0) < 2)
+        .sort((a, b) => b.baseGdp - a.baseGdp)[0];
+      chosenBuilding =
+        econTarget &&
+        hasSci1 &&
+        econTarget.baseGdp >= 75 &&
+        (econTarget.buildings.nationalMuseum || 0) < 1 &&
+        actorNation.treasury >= 840
+          ? 'nationalMuseum'
+          : 'monument';
+    } else if (
+      capitalProv &&
+      (!capitalProv.constructionQueue ||
+        capitalProv.constructionQueue.length === 0) &&
       hasAdm1 &&
       (capitalProv.buildings.capitalPalace || 0) < 3 &&
       stepIndex % 2 === 0
@@ -276,30 +445,32 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
     } else if (
       (hasThreatenedBorder || actorPersonality === 'DEFENDER') &&
       weakestBorder &&
+      (!weakestBorder.constructionQueue ||
+        weakestBorder.constructionQueue.length === 0) &&
       (weakestBorder.buildings.fortress || 0) < 4
     ) {
       econTarget = weakestBorder;
       chosenBuilding = 'fortress';
-    } else if (lowManpower) {
+    } else if (lowManpower && idleProvinces.length > 0) {
       econTarget =
-        ownedProvinces.find(
+        idleProvinces.find(
           (p) =>
             (p.buildings.barracks || 0) < 4 || (p.buildings.granary || 0) < 3
-        ) || ownedProvinces[0];
+        ) || idleProvinces[0];
       chosenBuilding =
         econTarget &&
         (econTarget.buildings.granary || 0) <
           (econTarget.buildings.barracks || 0)
           ? 'granary'
           : 'barracks';
-    } else if (highInflation) {
+    } else if (highInflation && idleProvinces.length > 0) {
       econTarget =
-        ownedProvinces.find(
+        idleProvinces.find(
           (p) => p.isCapital && (p.buildings.mint || 0) < 4
-        ) || [...ownedProvinces].sort((a, b) => b.baseGdp - a.baseGdp)[0];
+        ) || [...idleProvinces].sort((a, b) => b.baseGdp - a.baseGdp)[0];
       chosenBuilding = 'mint';
-    } else {
-      const rankedByDev = [...ownedProvinces].sort((a, b) => {
+    } else if (idleProvinces.length > 0) {
+      const rankedByDev = [...idleProvinces].sort((a, b) => {
         const devA = calculateProvinceDevelopment(a, actorNation);
         const devB = calculateProvinceDevelopment(b, actorNation);
         return (
@@ -310,14 +481,14 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
       });
       econTarget =
         (actorPersonality === 'MERCHANT'
-          ? ownedProvinces.find(
+          ? idleProvinces.find(
               (p) =>
                 isTerritoryCoastal(p) &&
                 ((p.buildings.shipyard || 0) < 4 ||
                   (p.buildings.tradeHub || 0) < 4)
             )
           : undefined) ||
-        ownedProvinces.find(
+        idleProvinces.find(
           (p) =>
             straitShoreSet.has(p.id) &&
             ((p.buildings.tradeHub || 0) < 4 ||
@@ -420,14 +591,32 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
           (bKey) =>
             (econTarget!.buildings[bKey] || 0) <
               (bKey === 'university' ? maxUniLvl : 5) &&
+            computeBuildingLegacyCost(
+              bKey,
+              econTarget!.buildings[bKey] || 0
+            ) <= getNationLegacyPoints(actorNation) &&
             (bKey !== 'shipyard' || isCoastalProv) &&
             (bKey !== 'capitalPalace' || (isCapProv && hasAdm1)) &&
             (bKey !== 'school' || hasSci1) &&
             (bKey !== 'highSchool' || hasSci2) &&
             (bKey !== 'university' || hasSci3)
         );
+        // If Legacy points are currently insufficient for Lv.2+ buildings, build a Monument/Museum first!
+        if (!chosenBuilding) {
+          if ((econTarget.buildings.monument || 0) < 3) {
+            chosenBuilding = 'monument';
+          } else if (
+            hasSci1 &&
+            econTarget.baseGdp >= 70 &&
+            (econTarget.buildings.nationalMuseum || 0) < 2
+          ) {
+            chosenBuilding = 'nationalMuseum';
+          }
+        }
       }
     }
+
+    const legMods = computeCivilizationLegacyModifiers(actorNation);
 
     if (
       econTarget &&
@@ -435,24 +624,30 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
       (!econTarget.constructionQueue || econTarget.constructionQueue.length === 0) &&
       (chosenBuilding !== 'shipyard' || isTerritoryCoastal(econTarget))
     ) {
+      const bDef = BUILDINGS.find((b) => b.id === chosenBuilding);
+      const maxLvl = bDef?.maxLevel ?? 5;
       const currentLvl = econTarget.buildings[chosenBuilding] || 0;
-      const baseCost =
-        chosenBuilding === 'university'
-          ? 600
-          : chosenBuilding === 'highSchool'
-          ? 480
-          : chosenBuilding === 'capitalPalace'
-          ? 650
-          : 380;
-      const upgradeCost = Math.round(baseCost * Math.pow(1.35, currentLvl));
+      const legacyCost = computeBuildingLegacyCost(chosenBuilding, currentLvl);
+      const availLegacy = getNationLegacyPoints(actorNation);
+      const baseCost = bDef?.baseCost ?? 380;
+      const upgradeCost = Math.round(
+        baseCost * Math.pow(1.35, currentLvl) * legMods.buildCostMult
+      );
       const totalBuiltInTarget = Object.values(econTarget.buildings || {}).reduce(
         (sum, v) => sum + (v || 0),
         0
       );
-      if (currentLvl < 5 && actorNation.treasury >= upgradeCost + 220) {
+      if (
+        currentLvl < maxLvl &&
+        actorNation.treasury >= upgradeCost + 220 &&
+        availLegacy >= legacyCost
+      ) {
         actorNation = {
           ...actorNation,
           treasury: actorNation.treasury - upgradeCost,
+          ...(legacyCost > 0
+            ? { legacyPoints: Number((availLegacy - legacyCost).toFixed(2)) }
+            : {}),
         };
         updatedNations = {
           ...(updatedNations || nations),
@@ -474,7 +669,7 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
                 chosenBuilding === 'factory' ||
                 chosenBuilding === 'tradeHub' ||
                 chosenBuilding === 'shipyard'
-                  ? econTarget.baseGdp + 6
+                  ? econTarget.baseGdp + 5
                   : econTarget.baseGdp,
               buildings: {
                 ...econTarget.buildings,
@@ -483,9 +678,13 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
             },
           };
         } else {
-          const buildDays = Math.max(
-            120,
+          const rawBuildDays = Math.max(
+            110,
             (chosenBuilding === 'university' ? 205 : 145) + currentLvl * 60
+          );
+          const buildDays = Math.max(
+            65,
+            Math.round(rawBuildDays * legMods.buildDurationMult)
           );
           updatedTerritories = {
             ...territories,
@@ -510,8 +709,123 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
             },
           };
         }
+
+        // Major powers (>= 16 provinces) with rich treasuries & Legacy infrastructure can run a 2nd concurrent construction project!
+        if (
+          ownedProvinces.length >= 16 &&
+          actorNation.treasury >= 1500 &&
+          idleProvinces.length >= 2
+        ) {
+          const secondTarget = idleProvinces
+            .filter((p) => p.id !== econTarget!.id && !p.isDistrict)
+            .sort((a, b) => b.baseGdp - a.baseGdp)[0];
+          if (secondTarget) {
+            const secBld: BuildingType =
+              (secondTarget.buildings.monument || 0) < 1 &&
+              needsMoreLegacyIncome
+                ? 'monument'
+                : (secondTarget.buildings.factory || 0) < 3 &&
+                  computeBuildingLegacyCost(
+                    'factory',
+                    secondTarget.buildings.factory || 0
+                  ) <= getNationLegacyPoints(actorNation)
+                ? 'factory'
+                : 'monument';
+            const secBDef = BUILDINGS.find((b) => b.id === secBld);
+            const secMaxLvl = secBDef?.maxLevel ?? 5;
+            const secCurLvl = secondTarget.buildings[secBld] || 0;
+            const secLegCost = computeBuildingLegacyCost(secBld, secCurLvl);
+            const secGoldCost = Math.round(
+              (secBDef?.baseCost ?? 380) *
+                Math.pow(1.35, secCurLvl) *
+                legMods.buildCostMult
+            );
+            if (
+              secCurLvl < secMaxLvl &&
+              actorNation.treasury >= secGoldCost + 500 &&
+              getNationLegacyPoints(actorNation) >= secLegCost
+            ) {
+              const secDays = Math.max(
+                65,
+                Math.round((135 + secCurLvl * 55) * legMods.buildDurationMult)
+              );
+              actorNation = {
+                ...actorNation,
+                treasury: actorNation.treasury - secGoldCost,
+                ...(secLegCost > 0
+                  ? {
+                      legacyPoints: Number(
+                        (getNationLegacyPoints(actorNation) - secLegCost).toFixed(2)
+                      ),
+                    }
+                  : {}),
+              };
+              updatedNations = {
+                ...(updatedNations || nations),
+                [actorId]: actorNation,
+              };
+              const baseTerrMap = updatedTerritories || territories;
+              updatedTerritories = {
+                ...baseTerrMap,
+                [secondTarget.id]: {
+                  ...secondTarget,
+                  constructionQueue: [
+                    {
+                      id: `ai_bld2_${actorId}_${nextTick}_${secBld}`,
+                      building: secBld,
+                      targetLevel: secCurLvl + 1,
+                      progressDays: 0,
+                      totalDays: secDays,
+                      goldCost: secGoldCost,
+                      gdpBonus: secBld === 'factory' ? 4 : undefined,
+                    },
+                  ],
+                },
+              };
+            }
+          }
+        }
       }
     }
+
+    // Surplus AoH3 Province Economy Investment ("Invest in Economy") for wealthy peacetime AI
+    if (
+      capitalProv &&
+      actorNation.treasury >= 1750 &&
+      getNationLegacyPoints(actorNation) >= 20
+    ) {
+      const baseTerrMap = updatedTerritories || territories;
+      const liveCap = baseTerrMap[capitalProv.id] || capitalProv;
+      const invInfo = computeInvestInProvinceEconomyCost(liveCap, actorNation);
+      if (
+        invInfo.currentInvested < invInfo.maxCap &&
+        actorNation.treasury >= invInfo.goldCost + 650 &&
+        getNationLegacyPoints(actorNation) >= invInfo.legacyCost + 10
+      ) {
+        const nextInv = Math.min(
+          invInfo.maxCap,
+          invInfo.currentInvested + invInfo.gainGdp
+        );
+        const delta = Math.max(1, nextInv - invInfo.currentInvested);
+        actorNation = {
+          ...actorNation,
+          treasury: actorNation.treasury - invInfo.goldCost,
+          legacyPoints: Number(
+            (getNationLegacyPoints(actorNation) - invInfo.legacyCost).toFixed(2)
+          ),
+        };
+        updatedNations = { ...(updatedNations || nations), [actorId]: actorNation };
+        updatedTerritories = {
+          ...baseTerrMap,
+          [liveCap.id]: {
+            ...liveCap,
+            baseGdp: (liveCap.baseGdp || 20) + delta,
+            economyInvested: nextInv,
+          },
+        };
+      }
+    }
+
     return { actorNation, updatedNations, updatedTerritories };
   }
 

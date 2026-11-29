@@ -878,6 +878,28 @@ export const BuildingIllustrationSvg: React.FC<{
           <line x1="32" y1="24" x2="43" y2="14" stroke="#f3ead7" strokeWidth="2.2" />
         </svg>
       );
+    case 'monument':
+      return (
+        <svg viewBox="0 0 56 56" className={className}>
+          <rect width="56" height="56" rx="10" fill="#18120c" stroke="#caa15a" strokeWidth="1.5" />
+          <polygon points="28,10 33,18 31,42 25,42 23,18" fill="#caa15a" stroke="#f3ead7" strokeWidth="1.2" />
+          <rect x="16" y="42" width="24" height="5" rx="1.5" fill="#523f25" stroke="#e8c682" strokeWidth="1.1" />
+          <circle cx="28" cy="18" r="2.2" fill="#f3ead7" />
+        </svg>
+      );
+    case 'nationalMuseum':
+      return (
+        <svg viewBox="0 0 56 56" className={className}>
+          <rect width="56" height="56" rx="10" fill="#18120c" stroke="#caa15a" strokeWidth="1.5" />
+          <polygon points="10,24 28,12 46,24" fill="#caa15a" stroke="#f3ead7" strokeWidth="1.2" />
+          <rect x="13" y="24" width="30" height="3.5" fill="#523f25" stroke="#e8c682" strokeWidth="0.9" />
+          <line x1="17" y1="27.5" x2="17" y2="42" stroke="#e8c682" strokeWidth="2.2" />
+          <line x1="24.5" y1="27.5" x2="24.5" y2="42" stroke="#e8c682" strokeWidth="2.2" />
+          <line x1="31.5" y1="27.5" x2="31.5" y2="42" stroke="#e8c682" strokeWidth="2.2" />
+          <line x1="39" y1="27.5" x2="39" y2="42" stroke="#e8c682" strokeWidth="2.2" />
+          <rect x="11" y="42" width="34" height="4" rx="1" fill="#523f25" stroke="#e8c682" strokeWidth="1" />
+        </svg>
+      );
     case 'supplyDepot':
     default:
       return (

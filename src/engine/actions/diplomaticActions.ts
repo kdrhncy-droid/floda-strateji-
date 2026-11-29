@@ -30,6 +30,7 @@ import {
 } from '../seasonSupplyAndAiProfile';
 import { sound } from '../../utils/soundEngine';
 import { computeTechAdvantageModifiers } from '../researchAndAdvantagesEngine';
+import { computeCivilizationLegacyModifiers } from '../civilizationLegacyEngine';
 import {
   DomainActionPatch,
   DIPLOMACY_POINT_COSTS,
@@ -85,7 +86,11 @@ export function executeDiplomaticActionDomain(params: {
   const key = relationKey(playerNationId, targetNationId);
   const currentRel = getOrCreateRelation(relations, playerNationId, targetNationId);
   const playerAdvMods = computeTechAdvantageModifiers(playerNation);
-  const effectiveRelScore = currentRel.score + playerAdvMods.diplomaticRelationAcceptanceBonus;
+  const playerLegMods = computeCivilizationLegacyModifiers(playerNation);
+  const effectiveRelScore =
+    currentRel.score +
+    playerAdvMods.diplomaticRelationAcceptanceBonus +
+    playerLegMods.diplomaticAcceptanceBonus;
 
   if (action === 'IMPROVE') {
     if (isAtWar(wars, playerNationId, targetNationId)) {

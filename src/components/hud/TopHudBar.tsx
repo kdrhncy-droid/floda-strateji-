@@ -5,6 +5,7 @@ import {
   Coins,
   Flag,
   FlaskConical,
+  Landmark,
   Minus,
   Pause,
   Play,
@@ -24,6 +25,7 @@ import {
   SpeedLevel,
 } from '../../types/game';
 import { formatGameDate, NationEconomyBreakdown } from '../../engine/simulationEngine';
+import { getNationLegacyPoints } from '../../engine/civilizationLegacyEngine';
 import { getGlobalSeasonalWeatherHeadline } from '../../engine/seasonalWeatherEngine';
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import { cleanNationName } from '../../utils/formatters';
@@ -425,6 +427,31 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
               {playerNation.activeResearch
                 ? `${researchDays}g`
                 : `+${playerEconomy.effectiveMonthlyResearch.toFixed(0)}/ay`}
+            </span>
+          </span>
+        </button>
+
+        <button
+          type="button"
+          data-testid="hud-legacy-btn"
+          onClick={() => {
+            sound.playClick();
+            onSetActiveTab(activeTab === 'GOVERNMENT' ? 'NONE' : 'GOVERNMENT');
+          }}
+          title={`Medeniyet Mirası: ${getNationLegacyPoints(playerNation).toFixed(
+            1
+          )} Puan · Aylık +${(playerEconomy.monthlyLegacyGain ?? 1.5).toFixed(
+            2
+          )} · Miras Ağacı için dokun`}
+          className={cellClass('GOVERNMENT')}
+        >
+          <Landmark className="aoh3-stat-icon" />
+          <span className="aoh3-stat-body">
+            <span className="aoh3-stat-value">
+              {Math.floor(getNationLegacyPoints(playerNation))}
+            </span>
+            <span className="aoh3-stat-sub is-up">
+              +{(playerEconomy.monthlyLegacyGain ?? 1.5).toFixed(1)}/ay
             </span>
           </span>
         </button>

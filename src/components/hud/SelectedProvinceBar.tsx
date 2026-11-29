@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
+  Crosshair,
   Eye,
   Globe,
   Landmark,
@@ -92,6 +93,7 @@ interface SelectedProvinceBarProps {
   ) => void;
   onAssimilateTerritory?: (territoryId: string) => void;
   onMergeArmies?: (territoryId: string) => void;
+  onGatherAllArmies?: (territoryId: string, moveRatio?: number) => void;
   onDisbandArmy?: (territoryId: string, ratio: 0.5 | 1) => void;
   onLaunchNuclearStrike?: (territoryId: string) => void;
   onSelectTerritory: (territoryId: string) => void;
@@ -121,6 +123,7 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
   onBatchRecruitUnits,
   onAssimilateTerritory,
   onMergeArmies,
+  onGatherAllArmies,
   onDisbandArmy,
   onLaunchNuclearStrike,
   onSelectTerritory,
@@ -877,6 +880,24 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
             >
               <Layers className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
               <span>Birleştir</span>
+            </button>
+          )}
+
+          {isPlayerOwned && onGatherAllArmies && (
+            <button
+              type="button"
+              data-testid="province-bar-gather-all-btn"
+              onClick={() => {
+                sound.playClick();
+                setSplitOpen(false);
+                setDisbandOpen(false);
+                onGatherAllArmies(territory.id, 1);
+              }}
+              title="Ülkenin tüm bölgelerindeki orduları tek tıkla bu eyalette toplayıp tek orduda birleştir"
+              className="min-h-[36px] px-2.5 rounded-xl bg-gradient-to-r from-[#2b2114] to-[#1f170e] hover:from-[#382b1a] hover:to-[#291f13] border border-[#e0b86e]/65 text-[#f3ead7] text-[11px] font-extrabold flex items-center justify-center gap-1 transition-colors whitespace-nowrap shrink-0"
+            >
+              <Crosshair className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+              <span>Tümünü Topla</span>
             </button>
           )}
 

@@ -13,6 +13,7 @@ import { stationArmyInTerritory } from '../core/stationedArmyHelpers';
 import { getProvinceWeather } from '../seasonalWeatherEngine';
 import { getRulerModifiers } from '../dynastyAndSuccessionEngine';
 import { computeTechAdvantageModifiers } from '../researchAndAdvantagesEngine';
+import { computeCivilizationLegacyModifiers } from '../civilizationLegacyEngine';
 import { computeUnitWeightedPower, TickContext } from './tickContext';
 
 /**
@@ -588,12 +589,14 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
     const siegeWeather = getProvinceWeather(terr, nextTick, input.gameMode);
     const attackerRulerMods = getRulerModifiers(attackerNation);
     const attackerAdvMods = computeTechAdvantageModifiers(attackerNation);
+    const attackerLegMods = computeCivilizationLegacyModifiers(attackerNation);
     const baseDailyAdvance =
       (((18 + siegePower + artilleryBonus) * wallBreachMult) /
         fortressResistance) *
       siegeWeather.siegeProgressMultiplier *
       (1 + attackerRulerMods.siegeSpeedBonus) *
-      attackerAdvMods.siegeSpeedMult;
+      attackerAdvMods.siegeSpeedMult *
+      attackerLegMods.siegeSpeedMult;
     const stepAdvance = isSubDayMode
       ? Math.max(1.2, (baseDailyAdvance * hoursStep) / 24)
       : Math.max(4.5, baseDailyAdvance);

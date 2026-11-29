@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Award, Crown, FlaskConical, ScrollText } from "lucide-react";
+import { Award, Crown, FlaskConical, Landmark, ScrollText } from "lucide-react";
 import { CommandDrawersProps } from "./drawerTypes";
 import {
   computeNationTechMetrics,
@@ -8,8 +8,10 @@ import {
   getReformsForMode,
   getTechTreeForMode,
 } from "../../data/world2026Data";
+import { getNationLegacyPoints } from "../../engine/civilizationLegacyEngine";
 import { TechTreeSection } from "./government/TechTreeSection";
 import { TechAdvantagesSection } from "./government/TechAdvantagesSection";
+import { CivilizationLegacySection } from "./government/CivilizationLegacySection";
 import { DivanCapitalSection } from "./government/DivanCapitalSection";
 import { StateReformsSection } from "./government/StateReformsSection";
 
@@ -22,6 +24,8 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
   onFormEmpire,
   onUnlockTech,
   onUpgradeTechAdvantage,
+  onUnlockCivilizationLegacy,
+  onInvestInResearchAcademy,
   onStartResearch,
   onCancelResearch,
   onToggleAutoResearch,
@@ -33,7 +37,7 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
   playerWorldRank = 1,
 }) => {
   const [drawerSection, setDrawerSection] = useState<
-    "TECH" | "ADVANTAGES" | "DIVAN" | "STATE"
+    "TECH" | "LEGACY" | "ADVANTAGES" | "DIVAN" | "STATE"
   >("TECH");
 
   const techMetrics = useMemo(
@@ -84,7 +88,7 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
         <div
           role="tablist"
           aria-label="Hükümet ve Teknoloji Sekmeleri"
-          className="grid grid-cols-4 gap-1 bg-[#120f0c] p-1 rounded-xl border border-[#caa15a]/30 w-full"
+          className="grid grid-cols-5 gap-1 bg-[#120f0c] p-1 rounded-xl border border-[#caa15a]/30 w-full"
         >
           <button
             type="button"
@@ -92,7 +96,7 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
             aria-selected={drawerSection === "TECH"}
             data-testid="gov-tab-tech"
             onClick={() => setDrawerSection("TECH")}
-            className={`min-h-[38px] px-1.5 py-1 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
+            className={`min-h-[38px] px-1 py-1 rounded-lg text-[10.5px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
               drawerSection === "TECH"
                 ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] shadow"
                 : "text-[#d8cbb5] hover:text-white"
@@ -100,6 +104,22 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
           >
             <FlaskConical className="w-3.5 h-3.5 shrink-0" />
             <span>Tekno</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={drawerSection === "LEGACY"}
+            data-testid="gov-tab-legacy"
+            onClick={() => setDrawerSection("LEGACY")}
+            className={`min-h-[38px] px-1 py-1 rounded-lg text-[10.5px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
+              drawerSection === "LEGACY"
+                ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] shadow"
+                : "text-[#d8cbb5] hover:text-white"
+            }`}
+          >
+            <Landmark className="w-3.5 h-3.5 shrink-0" />
+            <span>Miras</span>
           </button>
 
           <button
@@ -189,6 +209,13 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
                 Sv.{techMetrics.capitalLevel}/10
               </strong>
             </span>
+            <span className="text-[#caa15a]/40">·</span>
+            <span>
+              Miras{" "}
+              <strong className="text-[#e0b86e]">
+                {getNationLegacyPoints(playerNation).toFixed(1)}
+              </strong>
+            </span>
           </div>
           {hasPendingArmyUpgrade && (
             <button
@@ -214,7 +241,14 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
           onCancelResearch={onCancelResearch}
           onToggleAutoResearch={onToggleAutoResearch}
           onUpdateBudget={onUpdateBudget}
+          onInvestInResearchAcademy={onInvestInResearchAcademy}
           onOpenAdvantages={() => setDrawerSection("ADVANTAGES")}
+        />
+      ) : drawerSection === "LEGACY" ? (
+        <CivilizationLegacySection
+          playerNation={playerNation}
+          territories={territories}
+          onUnlockCivilizationLegacy={onUnlockCivilizationLegacy}
         />
       ) : drawerSection === "ADVANTAGES" ? (
         <TechAdvantagesSection

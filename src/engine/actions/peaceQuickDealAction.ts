@@ -27,6 +27,10 @@ import {
   settleRemainingWarOccupationsAndSieges,
 } from "./peaceSettlementHelpers";
 import { resolvePeaceConferenceDomain } from "./peaceConferenceAction";
+import {
+  calculateWarPeaceBudget,
+  pickBudgetFittingPeaceProvinces,
+} from "./peaceBudgetCalculator";
 import { evacuateInvalidStationedArmies } from "../core/stationedArmyHelpers";
 
 export function resolvePeaceDealDomain(params: {
@@ -159,15 +163,40 @@ export function resolvePeaceDealDomain(params: {
   const annexedSet = new Set<string>();
 
   if (dealType === 'ANNEX_OCCUPIED') {
-    const extraProvincesAllowed =
-      playerWarScore >= 75 ? 2 : playerWarScore >= 45 ? 1 : 0;
+    const budgetInfo = calculateWarPeaceBudget(
+      war,
+      playerNationId,
+      territories,
+      enemyId
+    );
+    const victorProvinceCount = Object.values(territories).filter(
+      (t) =>
+        t &&
+        ((t.ownerId === playerNationId && !t.isOccupied) ||
+          (t.isOccupied && (t.occupiedFromId ?? t.coreOwnerId) === playerNationId))
+    ).length;
+
+    // Respect AoH3 Warscore Peace Budget (`availableBudget`) so quick-deal cannot annex all of Greece/Mamluks in 1 war!
+    const allowedIds = new Set(
+      pickBudgetFittingPeaceProvinces({
+        claimableEnemyProvinces: budgetInfo.claimableEnemyProvinces,
+        playerSideIds,
+        victorNation: nations[playerNationId],
+        enemyNation: enemy,
+        availableBudget: Math.max(25, budgetInfo.availableBudget),
+        victorProvinceCount,
+        onlyOccupied: false,
+      })
+    );
+
     let annexedCount = 0;
     const annexedIds: string[] = [];
 
-    // ONLY annex occupied provinces belonging to the primary war target (`enemyId`), NEVER secondary allies!
+    // ONLY annex budget-permitted provinces belonging to the primary war target (`enemyId`), NEVER secondary allies!
     Object.values(nextTerritories).forEach((t) => {
       if (
         t &&
+        allowedIds.has(t.id) &&
         t.ownerId === playerNationId &&
         t.isOccupied &&
         (t.occupiedFromId ?? t.coreOwnerId) === enemyId
@@ -188,8 +217,14 @@ export function resolvePeaceDealDomain(params: {
       }
     });
 
+    const extraProvincesAllowed =
+      playerWarScore >= 75 ? 2 : playerWarScore >= 45 ? 1 : 0;
     const remainingEnemyTerrs = Object.values(nextTerritories).filter(
-      (t) => t && !t.isOccupied && t.ownerId === enemyId
+      (t) =>
+        t &&
+        allowedIds.has(t.id) &&
+        !t.isOccupied &&
+        t.ownerId === enemyId
     );
     remainingEnemyTerrs.slice(0, extraProvincesAllowed).forEach((t) => {
       const isCore = t.coreOwnerId === playerNationId;

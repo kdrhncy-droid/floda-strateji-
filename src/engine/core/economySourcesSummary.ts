@@ -1,6 +1,8 @@
 import { RESOURCE_INFO } from "../../data/world2026Data";
 import { Nation, ResourceType, Territory } from "../../types/game";
+import { computeCivilizationLegacyModifiers } from "../civilizationLegacyEngine";
 import { calculateProvinceDevelopment } from "./provinceDevelopmentCalc";
+import { getTerritoryAssimilationEfficiency } from "./riseAndAssimilationHelpers";
 
 export interface NationEconomyResourceSource {
   resource: ResourceType;
@@ -65,16 +67,41 @@ export function computeNationEconomySummary(
   let eduAndPalaceLvl = 0;
   let eduContrib = 0;
 
+  const effectiveEmpireProvs = Math.max(
+    1,
+    owned.reduce((sum, t) => sum + (t.isDenseSubDistrict ? 0.15 : 1), 0)
+  );
+  // Gentle administrative scaling so 150-province colonial empires don't artificially dwarf industrial heartlands
+  const macroAdminScale =
+    effectiveEmpireProvs <= 22
+      ? 1.0
+      : Math.max(0.46, Math.pow(22 / effectiveEmpireProvs, 0.36));
+  const legMods = computeCivilizationLegacyModifiers(nation);
+  const nationalEconMult =
+    ((legMods.taxMult + legMods.productionMult) * 0.5);
+
   for (const t of owned) {
     const dev = calculateProvinceDevelopment(t, nation);
-    currentEconomyValue += dev.effectiveDailyGdp;
+    const assimEff = getTerritoryAssimilationEfficiency(t, nation.id);
+    const subWeight = t.isDenseSubDistrict ? 0.45 : 1.0;
+    const weightedGdp = Math.max(
+      8,
+      Math.round(
+        dev.effectiveDailyGdp *
+          assimEff *
+          subWeight *
+          macroAdminScale *
+          nationalEconMult
+      )
+    );
+    currentEconomyValue += weightedGdp;
     techMultSum += dev.techInvestmentMult;
     invMultSum += dev.totalInvestmentMult;
 
     const prev = byResource.get(t.resource) || { provinceCount: 0, totalValue: 0 };
     byResource.set(t.resource, {
       provinceCount: prev.provinceCount + 1,
-      totalValue: prev.totalValue + dev.effectiveDailyGdp,
+      totalValue: prev.totalValue + weightedGdp,
     });
 
     const b = t.buildings || {
@@ -87,6 +114,8 @@ export function computeNationEconomySummary(
       highSchool: 0,
       university: 0,
       capitalPalace: 0,
+      monument: 0,
+      nationalMuseum: 0,
     };
     const fL = b.factory || 0;
     const thL = b.tradeHub || 0;
@@ -97,7 +126,9 @@ export function computeNationEconomySummary(
       (b.school || 0) +
       (b.highSchool || 0) +
       (b.university || 0) +
-      (b.capitalPalace || 0);
+      (b.capitalPalace || 0) +
+      (b.nationalMuseum || 0) +
+      (b.monument || 0);
 
     factoryLvl += fL;
     tradeHubLvl += thL;
@@ -107,14 +138,16 @@ export function computeNationEconomySummary(
     eduAndPalaceLvl += eL;
 
     const unitBase = dev.baseResourceValue * 0.25;
-    factoryContrib += fL * 0.36 * unitBase;
+    factoryContrib += fL * 0.36 * unitBase + (t.economyInvested || 0);
     tradeContrib += (thL * 0.22 + syL * 0.24) * unitBase;
     mintGranaryContrib += (mL * 0.16 + gL * 0.15) * unitBase;
     eduContrib +=
       ((b.university || 0) * 0.12 +
         (b.highSchool || 0) * 0.1 +
         (b.school || 0) * 0.06 +
-        (b.capitalPalace || 0) * 0.18) *
+        (b.capitalPalace || 0) * 0.18 +
+        (b.nationalMuseum || 0) * 0.1 +
+        (b.monument || 0) * 0.05) *
       unitBase;
   }
 

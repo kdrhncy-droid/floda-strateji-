@@ -808,6 +808,15 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
       inflation: 4.2,
       researchPoints:
         modeId === 'SANDBOX_EMPIRE' ? 400 : isSuperPower ? 24 : isMajorPower ? 18 : 10,
+      legacyPoints:
+        modeId === 'SANDBOX_EMPIRE' ? 180 : isSuperPower ? 58 : isMajorPower ? 38 : 24,
+      civilizationLegacies: isSuperPower
+        ? { EFFICIENT_INFRASTRUCTURE: 2, INNOVATION_HUBS: 1 }
+        : isMajorPower
+        ? { EFFICIENT_INFRASTRUCTURE: 1 }
+        : {},
+      economyInvestmentTier: isSuperPower ? 2 : isMajorPower ? 1 : 0,
+      researchInvestmentTier: isSuperPower ? 2 : isMajorPower ? 1 : 0,
       researchProgressByTech: {},
       techAdvantagePoints: 0,
       techAdvantages: {},
@@ -950,6 +959,9 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
             mint: 0,
             granary: 0,
             armyHearth: 0,
+            capitalPalace: isCapitalProvince && isMajorPower ? 1 : 0,
+            nationalMuseum: isCapitalProvince && isSuperPower ? 1 : 0,
+            monument: isCapitalProvince ? 1 : 0,
           },
           garrison: infantryCount + armorCount + airDroneCount,
           units: {
@@ -1052,6 +1064,9 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
           mint: 0,
           granary: 0,
           armyHearth: 0,
+          capitalPalace: isMajorPower ? 1 : 0,
+          nationalMuseum: isSuperPower ? 1 : 0,
+          monument: isMajorPower ? 1 : 0,
         },
         garrison: infantryCount + armorCount + airDroneCount,
         units: {

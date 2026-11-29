@@ -33,6 +33,7 @@ interface ProvinceForeignDiplomacyPanelProps {
   relations: Record<string, DiplomaticRelation>;
   wars: ActiveWar[];
   gameMode: string;
+  hasMilitaryIntel?: boolean;
   onDiplomaticAction: (targetNationId: string, action: DiplomaticActionType) => void;
   onOfferLandPurchase?: (territoryId: string) => void;
   onIssueProvinceUltimatum?: (territoryId: string) => void;
@@ -53,6 +54,7 @@ export const ProvinceForeignDiplomacyPanel: React.FC<ProvinceForeignDiplomacyPan
   relations,
   wars,
   gameMode,
+  hasMilitaryIntel = true,
   onDiplomaticAction,
   onOfferLandPurchase,
   onIssueProvinceUltimatum,
@@ -321,7 +323,7 @@ export const ProvinceForeignDiplomacyPanel: React.FC<ProvinceForeignDiplomacyPan
           <div className="rounded-xl bg-[#1b1510] border border-[#caa15a]/25 p-2">
             <div className="text-[10px] text-[#b8a990]">Toplam Asker</div>
             <div className="font-mono-num text-xs sm:text-sm font-bold text-[#f3ead7]">
-              {ownerTotalArmy.toLocaleString("tr-TR")}
+              {hasMilitaryIntel ? ownerTotalArmy.toLocaleString("tr-TR") : "??? (Sis)"}
             </div>
           </div>
           <div className="rounded-xl bg-[#1b1510] border border-[#caa15a]/25 p-2">

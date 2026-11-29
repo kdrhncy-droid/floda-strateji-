@@ -9,6 +9,7 @@ import {
   Territory,
 } from '../../types/game';
 import { AiAggressivenessLevel } from '../gameSettings';
+import { computeCivilizationLegacyModifiers } from '../civilizationLegacyEngine';
 import { AI_PERSONALITY_META } from '../seasonSupplyAndAiProfile';
 import {
   getEmbargoingNationIds,
@@ -128,7 +129,8 @@ export function computeAllianceCompatibilityScore(params: {
     );
   });
 
-  let score = rel.score * 0.75;
+  const actorLegDip = computeCivilizationLegacyModifiers(actor).diplomaticAcceptanceBonus;
+  let score = rel.score * 0.75 + actorLegDip;
   if (sharesCommonWarEnemy) score += 32;
   if (sharesCommonThreat) score += 20;
 

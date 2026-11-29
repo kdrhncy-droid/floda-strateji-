@@ -68,6 +68,9 @@ export function computeNationTechMetrics(
     universityCount += uLvl + oLvl;
     observatoryCount += oLvl;
 
+    const mLvl = b.monument || 0;
+    const nmLvl = b.nationalMuseum || 0;
+
     const sumLvl =
       (b.factory || 0) +
       (b.barracks || 0) +
@@ -84,6 +87,8 @@ export function computeNationTechMetrics(
       (b.granary || 0) +
       sLvl +
       hLvl +
+      mLvl +
+      nmLvl +
       pLvl;
     totalBuildingLevels += sumLvl;
 
@@ -147,15 +152,21 @@ export function computeNationTechMetrics(
     Math.max(0.08, dailyResearch * (is1440 ? 0.032 : is1934 ? 0.038 : 0.045)).toFixed(2)
   );
 
+  const dampedOwnedPrestige =
+    Math.min(25, ownedCount) * 8 + Math.round(Math.sqrt(Math.max(0, ownedCount - 25)) * 24);
+  const dampedBldPrestige =
+    Math.min(120, totalBuildingLevels) * 5 +
+    Math.round(Math.sqrt(Math.max(0, totalBuildingLevels - 120)) * 22);
+
   const prestige = Math.round(
     80 +
       unlocked.length * 22 +
       reforms.length * 35 +
       capitalLevel * 32 +
-      capitalPalaceLevel * 25 +
+      capitalPalaceLevel * 28 +
       (nation.formedEmpireId ? 240 : 0) +
-      ownedCount * 11 +
-      totalBuildingLevels * 7 +
+      dampedOwnedPrestige +
+      dampedBldPrestige +
       (nation.stability || 70) * 1.1
   );
 

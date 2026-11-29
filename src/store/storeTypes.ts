@@ -8,6 +8,7 @@ import {
   BuildingType,
   CampaignDifficulty,
   CampaignTimelapse,
+  CivilizationLegacyId,
   CrisisEventDefinition,
   CrisisEventOption,
   DiplomaticActionType,
@@ -193,6 +194,7 @@ export interface GameStoreState {
     ratioOverride?: number
   ) => void;
   mergeNeighborArmies: (targetTerritoryId: string) => void;
+  gatherAllArmies: (targetTerritoryId: string, moveRatio?: number) => void;
   disbandArmy: (territoryId: string, ratio: 0.5 | 1) => void;
   modernizeNationalArmy: () => void;
   raidEnemyTradeRoutes: () => void;
@@ -211,6 +213,10 @@ export interface GameStoreState {
   toggleAutoResearch: () => void;
   unlockTech: (techId: string) => void;
   upgradeTechAdvantage: (advantageId: TechAdvantageId) => void;
+  unlockCivilizationLegacy: (legacyId: CivilizationLegacyId) => void;
+  investInProvinceEconomy: (territoryId?: string) => void;
+  upgradeNationalTaxInfrastructure: () => void;
+  investInResearchAcademy: () => void;
   enactReform: (reformId: string) => void;
   setShowAssimilationModal: (open: boolean) => void;
   dismissPostPeaceAssimilationPrompt: () => void;

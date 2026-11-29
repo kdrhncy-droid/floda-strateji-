@@ -4059,7 +4059,7 @@ test('Peace AE scales with territory count/value, triggers World Coalition War a
   assert.ok(mamlukAE.projectedTotal >= 100, `Full Mamluk annex AE (${mamlukAE.projectedTotal}) must hit 100`);
   assert.equal(mamlukAE.triggersCoalition, true);
 
-  // Triggering Peace Conference with full Mamluk annexation launches a World Coalition War
+  // AoH3 v1.4.0 Peace Cap: Full annexation of multi-province Mamluks (818) in a single war MUST be rejected even at 100 warscore!
   const war: ActiveWar = {
     id: 'war_ott_mam',
     name: 'Osmanlı-Memlük Savaşı',
@@ -4076,17 +4076,56 @@ test('Peace AE scales with territory count/value, triggers World Coalition War a
   for (const tid of mamlukTerrIds) {
     occupiedTerrs[tid] = { ...occupiedTerrs[tid], ownerId: '792', coreOwnerId: '818', isOccupied: true };
   }
-  const peaceRes = resolvePeaceConferenceDomain({
+  const rejectedFullMamlukAnnex = resolvePeaceConferenceDomain({
     request: {
       warId: war.id,
       mode: 'PEACE_DEMANDS',
       demandedTerritoryIds: mamlukTerrIds,
+      fullAnnexation: true,
       demandVassal: false,
       demandTribute: false,
       demandReparations: false,
     },
     wars: [war],
     nations: { ...world.nations, '792': ottoman },
+    territories: occupiedTerrs,
+    relations: world.relations,
+    playerNationId: '792',
+    tick: 30,
+    gameMode: 'EMPIRES_1440',
+    newsEvents: [],
+    movements: [],
+    battles: [],
+  });
+  assert.equal(
+    rejectedFullMamlukAnnex.nations,
+    undefined,
+    '100/100 single-war full annexation of a large empire (Mamluks) must be rejected by AoH3 peace budget cap'
+  );
+
+  // Taking a budget-legal slice of Mamluk provinces while already at high AE (95) crosses 100 AE and triggers World Coalition War
+  const highAeOttoman = { ...ottoman, aggressiveExpansion: 95 };
+  const budgetInfoMam = calculateWarPeaceBudget(
+    war,
+    '792',
+    occupiedTerrs,
+    '818'
+  );
+  const legalMamlukIds = budgetInfoMam.claimableEnemyProvinces
+    .filter((t) => !t.isCapital)
+    .slice(0, 3)
+    .map((t) => t.id);
+  const peaceRes = resolvePeaceConferenceDomain({
+    request: {
+      warId: war.id,
+      mode: 'PEACE_DEMANDS',
+      demandedTerritoryIds: legalMamlukIds,
+      demandVassal: false,
+      demandTribute: false,
+      demandReparations: false,
+    },
+    wars: [war],
+    nations: { ...world.nations, '792': highAeOttoman },
     territories: occupiedTerrs,
     relations: world.relations,
     playerNationId: '792',

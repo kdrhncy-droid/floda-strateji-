@@ -23,6 +23,11 @@ import {
 } from '../simulationEngine';
 import { isTerritoryCoastal } from '../worldBuilder';
 import { computeTechAdvantageModifiers } from '../researchAndAdvantagesEngine';
+import {
+  computeBuildingLegacyCost,
+  computeCivilizationLegacyModifiers,
+  getNationLegacyPoints,
+} from '../civilizationLegacyEngine';
 import { cleanProvinceName } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
 import { EmpireActionPatch } from './empireActionTypes';
@@ -32,7 +37,12 @@ export function computeBuildingUpgradeCost(
   currentLvl: number,
   nation?: Nation | null
 ): number {
-  let buildCostMult = nation ? computeTechAdvantageModifiers(nation).buildCostMult : 1;
+  const legCostMult = nation
+    ? computeCivilizationLegacyModifiers(nation).buildCostMult
+    : 1;
+  let buildCostMult =
+    (nation ? computeTechAdvantageModifiers(nation).buildCostMult : 1) *
+    legCostMult;
   if (nation?.unlockedTechs?.includes('eco_2b')) buildCostMult *= 0.88;
   if (nation?.unlockedTechs?.includes('adm_1b')) buildCostMult *= 0.9;
   if (nation?.unlockedTechs?.includes('sci_4b')) buildCostMult *= 0.85;
@@ -199,23 +209,37 @@ export function upgradeBuildingDomain(params: {
   }
 
   const advMods = computeTechAdvantageModifiers(p);
+  const legMods = computeCivilizationLegacyModifiers(p);
   const cost = computeBuildingUpgradeCost(def.baseCost, currentLvl, p);
+  const legacyCost = computeBuildingLegacyCost(building, currentLvl);
+  const availableLegacy = getNationLegacyPoints(p);
   if (p.treasury < cost) {
     return { toastMessage: `Yetersiz hazine! (${cost} Altın gerekli)` };
+  }
+  if (legacyCost > 0 && availableLegacy < legacyCost) {
+    return {
+      toastMessage: `Yetersiz Medeniyet Mirası! Seviye ${currentLvl + 1} ${buildingTitle} için ${legacyCost} Miras Puanı gerekli (Anıt, Ulusal Müze veya Başkent Sarayı kurarak Miras kazanın).`,
+    };
   }
 
   // Constructions are major multi-month / multi-hundred-day strategic projects (120–480+ days)
   const baseBuildDays = Math.max(110, (def.baseBuildDays ?? 145) + currentLvl * 65);
-  let durationMult = advMods.buildDurationMult;
+  let durationMult = advMods.buildDurationMult * legMods.buildDurationMult;
   if (p.unlockedTechs?.includes('adm_3b')) durationMult *= 0.82;
   if (p.unlockedTechs?.includes('eco_11b')) durationMult *= 0.9;
-  const totalDays = Math.max(70, Math.round(baseBuildDays * durationMult));
+  const totalDays = Math.max(60, Math.round(baseBuildDays * durationMult));
 
   sound.playBuild();
   return {
     nations: {
       ...nations,
-      [playerNationId]: { ...p, treasury: p.treasury - cost },
+      [playerNationId]: {
+        ...p,
+        treasury: p.treasury - cost,
+        ...(legacyCost > 0
+          ? { legacyPoints: Number((availableLegacy - legacyCost).toFixed(2)) }
+          : {}),
+      },
     },
     territories: {
       ...territories,
@@ -234,7 +258,7 @@ export function upgradeBuildingDomain(params: {
         ],
       },
     },
-    toastMessage: `${cleanProvinceName(t.name)}: ${buildingTitle} Seviye ${currentLvl + 1} inşası başladı (${totalDays} Gün Sürecek).`,
+    toastMessage: `${cleanProvinceName(t.name)}: ${buildingTitle} Seviye ${currentLvl + 1} inşası başladı (${totalDays} Gün${legacyCost > 0 ? ` · -${legacyCost} Miras` : ''}).`,
   };
 }
 
@@ -907,12 +931,15 @@ export function batchUpgradeBuildingDomain(params: {
   }
 
   let remainingGold = p.treasury;
+  let remainingLegacy = getNationLegacyPoints(p);
   let startedCount = 0;
   let totalSpent = 0;
+  let totalLegacySpent = 0;
   const nextTerritories = { ...territories };
   const ts = Date.now();
   const advMods = computeTechAdvantageModifiers(p);
-  let durationMult = advMods.buildDurationMult;
+  const legMods = computeCivilizationLegacyModifiers(p);
+  let durationMult = advMods.buildDurationMult * legMods.buildDurationMult;
   if (p.unlockedTechs?.includes('adm_3b')) durationMult *= 0.82;
   if (p.unlockedTechs?.includes('eco_11b')) durationMult *= 0.9;
 
@@ -920,12 +947,15 @@ export function batchUpgradeBuildingDomain(params: {
     const t = eligible[idx];
     const currentLvl = t.buildings?.[building] || 0;
     const cost = computeBuildingUpgradeCost(def.baseCost, currentLvl, p);
-    if (remainingGold < cost) continue;
+    const legCost = computeBuildingLegacyCost(building, currentLvl);
+    if (remainingGold < cost || remainingLegacy < legCost) continue;
     remainingGold -= cost;
+    remainingLegacy -= legCost;
     totalSpent += cost;
+    totalLegacySpent += legCost;
     startedCount++;
     const baseBuildDays = Math.max(110, (def.baseBuildDays ?? 145) + currentLvl * 65);
-    const totalDays = Math.max(70, Math.round(baseBuildDays * durationMult));
+    const totalDays = Math.max(60, Math.round(baseBuildDays * durationMult));
     nextTerritories[t.id] = {
       ...t,
       constructionQueue: [
@@ -948,22 +978,39 @@ export function batchUpgradeBuildingDomain(params: {
         computeBuildingUpgradeCost(def.baseCost, t.buildings?.[building] || 0, p)
       )
     );
+    const cheapestLeg = Math.min(
+      ...eligible.map((t) =>
+        computeBuildingLegacyCost(building, t.buildings?.[building] || 0)
+      )
+    );
+    if (cheapestLeg > 0 && remainingLegacy < cheapestLeg) {
+      return {
+        toastMessage: `Toplu ${buildingTitle} yükseltmesi için yetersiz Medeniyet Mirası (en az ${cheapestLeg} Miras gerekli).`,
+      };
+    }
     return {
-      toastMessage: `Toplu ${def.name} için yetersiz hazine (en az ${cheapestCost.toLocaleString('tr-TR')} Altın gerekli).`,
+      toastMessage: `Toplu ${buildingTitle} için yetersiz hazine (en az ${cheapestCost.toLocaleString('tr-TR')} Altın gerekli).`,
     };
   }
 
   sound.playBuild();
   const skipped = eligible.length - startedCount;
+  const legacySuffix = totalLegacySpent > 0 ? ` · -${totalLegacySpent} Miras` : '';
   return {
     nations: {
       ...nations,
-      [playerNationId]: { ...p, treasury: remainingGold },
+      [playerNationId]: {
+        ...p,
+        treasury: remainingGold,
+        ...(totalLegacySpent > 0
+          ? { legacyPoints: Number(remainingLegacy.toFixed(2)) }
+          : {}),
+      },
     },
     territories: nextTerritories,
     toastMessage:
       skipped > 0
-        ? `${startedCount} şehirde ${def.name} inşası başlatıldı (-${totalSpent.toLocaleString('tr-TR')} Altın · ${skipped} şehir bütçe yetersizliğiyle kaldı).`
-        : `${startedCount} şehirde ${def.name} inşası başlatıldı (-${totalSpent.toLocaleString('tr-TR')} Altın).`,
+        ? `${startedCount} şehirde ${buildingTitle} inşası başlatıldı (-${totalSpent.toLocaleString('tr-TR')} Altın${legacySuffix} · ${skipped} şehir kaynak yetersizliğiyle kaldı).`
+        : `${startedCount} şehirde ${buildingTitle} inşası başlatıldı (-${totalSpent.toLocaleString('tr-TR')} Altın${legacySuffix}).`,
   };
 }

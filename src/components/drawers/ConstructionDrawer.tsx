@@ -10,6 +10,11 @@ import {
 } from '../../engine/empireAndArmyActions';
 import { isTerritoryCoastal } from '../../engine/worldBuilder';
 import { computeTechAdvantageModifiers } from '../../engine/researchAndAdvantagesEngine';
+import {
+  computeBuildingLegacyCost,
+  computeCivilizationLegacyModifiers,
+  getNationLegacyPoints,
+} from '../../engine/civilizationLegacyEngine';
 import { cleanProvinceName } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
 import {
@@ -75,6 +80,8 @@ const BUILDING_CATEGORY_MAP: Record<BuildingType, Exclude<ConstructionCategory, 
   courthouse: ['DIPLOMACY', 'ECONOMY'],
   roadNetwork: ['ECONOMY', 'MILITARY'],
   observatory: ['SCIENCE'],
+  monument: ['DIPLOMACY', 'ECONOMY'],
+  nationalMuseum: ['DIPLOMACY', 'SCIENCE'],
 };
 
 const BUILDING_GLYPH_MAP: Record<BuildingType, AoH3GlyphName> = {
@@ -95,26 +102,30 @@ const BUILDING_GLYPH_MAP: Record<BuildingType, AoH3GlyphName> = {
   shipyard: 'anchor',
   mint: 'gold',
   granary: 'shield',
+  monument: 'crown',
+  nationalMuseum: 'book',
 };
 
 const BUILDING_NUMERIC_BONUSES: Record<BuildingType, string[]> = {
-  factory: ['Üretim Geliri: +%15', 'Aylık Gelir: +14 Altın'],
-  tradeHub: ['Ticaret Geliri: +%18', 'Vergi Verimi: +%6'],
+  factory: ['Üretim Geliri: +%13', 'Aylık Gelir: +9 Altın'],
+  tradeHub: ['Ticaret Geliri: +%12', 'Vergi Verimi: +%5'],
   supplyDepot: ['İkmal Limiti: +12.000', 'Bakım Maliyeti: -%8'],
-  shipyard: ['Deniz Ticareti: +%22', 'Filo Hızı: +%12'],
-  mint: ['Vergi Verimi: +%12', 'Enflasyon: -%0.4/ay'],
+  shipyard: ['Deniz Ticareti: +%14', 'Filo Hızı: +%12'],
+  mint: ['Vergi Verimi: +%10', 'Enflasyon: -%0.4/ay'],
   granary: ['Nüfus Artışı: +%14', 'İnsan Gücü: +180/ay'],
   school: ['Günlük Bilim: +1.4 RP', 'Tek. Tavanı: +0.25'],
   highSchool: ['Günlük Bilim: +2.6 RP', 'Üretim: +%4'],
-  university: ['Günlük Bilim: +4.5 RP', 'Tek. Tavanı: +0.85'],
-  capitalPalace: ['Vergi: +%8 · Bilim: +3.5', 'İnsan Gücü: +300/ay'],
+  university: ['Günlük Bilim: +4.5 RP', 'Miras: +0.20/ay'],
+  capitalPalace: ['Miras: +1.85/ay', 'Vergi: +%8 · Bilim: +3.5'],
+  monument: ['Miras: +0.35/ay', 'İstikrar & Prestij: +4'],
+  nationalMuseum: ['Miras: +1.65/ay', 'Günlük Bilim: +1.2 RP'],
   barracks: ['İnsan Gücü: +320/ay', 'Garnizon Kapasitesi: +%15'],
   armyHearth: ['Asker Bakımı: -%12', 'Eğitim Süresi: -%15'],
   fortress: ['Savunma Bonusu: +%25', 'Kuşatma Direnci: +%30'],
   artilleryFoundry: ['Topçu Gücü: +%14', 'Kuşatma Hızı: +%12'],
   courthouse: ['Huzursuzluk: -%18', 'Asimilasyon Hızı: +%15'],
   roadNetwork: ['Yürüyüş Hızı: +%18', 'Ticaret Akışı: +%10'],
-  observatory: ['Günlük Bilim: +3.8 RP', 'Tek. Tavanı: +0.65'],
+  observatory: ['Günlük Bilim: +3.8 RP', 'Miras: +0.20/ay'],
 };
 
 function getCityBeforeAfterGain(
@@ -149,7 +160,11 @@ function getCityBeforeAfterGain(
     case 'observatory':
       return `+3.8 RP/g`;
     case 'capitalPalace':
-      return `+3.5 RP · +%8V`;
+      return `+1.85 Miras/ay`;
+    case 'monument':
+      return `+0.35 Miras/ay`;
+    case 'nationalMuseum':
+      return `+1.65 Miras/ay`;
     case 'roadNetwork':
       return `Hız +%${(currentLvl + 1) * 18}`;
     case 'supplyDepot':
@@ -198,8 +213,19 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
     [playerNation.techAdvantages]
   );
 
+  const legMods = useMemo(
+    () => computeCivilizationLegacyModifiers(playerNation),
+    [
+      playerNation.civilizationLegacies,
+      playerNation.economyInvestmentTier,
+      playerNation.researchInvestmentTier,
+    ]
+  );
+
+  const playerLegacyPoints = getNationLegacyPoints(playerNation);
+
   const buildCostMult = useMemo(() => {
-    let m = advMods.buildCostMult;
+    let m = advMods.buildCostMult * legMods.buildCostMult;
     const techs = playerNation.unlockedTechs || [];
     if (techs.includes('eco_2b')) m *= 0.88;
     if (techs.includes('adm_1b')) m *= 0.9;
@@ -207,15 +233,15 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
     if (techs.includes('sci_6b')) m *= 0.9;
     if (techs.includes('sci_11b')) m *= 0.88;
     return m;
-  }, [playerNation.unlockedTechs, advMods.buildCostMult]);
+  }, [playerNation.unlockedTechs, advMods.buildCostMult, legMods.buildCostMult]);
 
   const buildDurationMult = useMemo(() => {
-    let durMult = advMods.buildDurationMult;
+    let durMult = advMods.buildDurationMult * legMods.buildDurationMult;
     const techs = playerNation.unlockedTechs || [];
     if (techs.includes('adm_3b')) durMult *= 0.82;
     if (techs.includes('eco_11b')) durMult *= 0.9;
     return durMult;
-  }, [playerNation.unlockedTechs, advMods.buildDurationMult]);
+  }, [playerNation.unlockedTechs, advMods.buildDurationMult, legMods.buildDurationMult]);
 
   const getBuildingCostAndDays = (
     defBaseCost: number,
@@ -400,6 +426,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
             activeItem.baseBuildDays,
             currentLvl
           );
+          const legacyCost = computeBuildingLegacyCost(bType, currentLvl);
 
           let disabledReason: string | null = null;
           if (
@@ -428,6 +455,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
             currentLvl,
             maxLvl: activeItem.maxLevel,
             cost,
+            legacyCost,
             totalDays,
             queueLen: queue.length,
             isMaxed: currentLvl >= activeItem.maxLevel,
@@ -467,6 +495,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
             territory: t,
             currentLvl: elig.currentLvl,
             maxLvl: elig.maxLvl,
+            legacyCost: 0,
             cost: opt.costGold,
             totalDays: opt.buildDays,
             queueLen: queue.length,
@@ -741,7 +770,9 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
               </div>
             ) : (
               cityRows.map((row) => {
-                const canAfford = playerNation.treasury >= row.cost;
+                const canAffordGold = playerNation.treasury >= row.cost;
+                const canAffordLegacy = playerLegacyPoints >= (row.legacyCost || 0);
+                const canAfford = canAffordGold && canAffordLegacy;
                 const clickable = row.eligible && canAfford;
 
                 return (
@@ -801,11 +832,17 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                       ) : row.disabledReason ? (
                         <span>{row.disabledReason}</span>
                       ) : !canAfford ? (
-                        <span className="text-rose-300">{row.cost}A</span>
+                        <span className="text-rose-300">
+                          {row.cost}A
+                          {row.legacyCost > 0 ? ` · ${row.legacyCost}M` : ''}
+                        </span>
                       ) : (
                         <>
                           <Coins className="w-3 h-3" />
-                          <span>{row.cost}A</span>
+                          <span>
+                            {row.cost}A
+                            {row.legacyCost > 0 ? ` · ${row.legacyCost}M` : ''}
+                          </span>
                         </>
                       )}
                     </button>

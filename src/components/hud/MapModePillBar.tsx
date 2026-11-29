@@ -56,6 +56,7 @@ interface MapModePillBarProps {
     roundsPerCity?: number
   ) => void;
   onToggleBatchCity?: (territoryId: string) => void;
+  onSelectAllBatchCities?: () => void;
   onSelectReadyBatchCities?: () => void;
   onSelectBorderBatchCities?: () => void;
   onClearBatchCities?: () => void;
@@ -80,6 +81,7 @@ export const MapModePillBar: React.FC<MapModePillBarProps> = ({
   onSetMacroRecruitUnitMode,
   onBatchRecruitUnits,
   onToggleBatchCity,
+  onSelectAllBatchCities,
   onSelectReadyBatchCities,
   onSelectBorderBatchCities,
   onClearBatchCities,
@@ -351,6 +353,20 @@ export const MapModePillBar: React.FC<MapModePillBarProps> = ({
                       )}
                     </span>
                     <div className="flex items-center gap-1">
+                      {onSelectAllBatchCities && (
+                        <button
+                          type="button"
+                          data-testid="batch-select-all-btn"
+                          onClick={() => {
+                            sound.playClick();
+                            onSelectAllBatchCities();
+                          }}
+                          title="Ülkedeki tüm orduları tek seferde seçip hedef bölgeye yönlendirin"
+                          className="px-1.5 py-0.5 rounded bg-[#caa15a] hover:bg-[#e0b86e] text-[#14100c] font-extrabold cursor-pointer"
+                        >
+                          Tüm Ordular
+                        </button>
+                      )}
                       {onSelectReadyBatchCities && (
                         <button
                           type="button"

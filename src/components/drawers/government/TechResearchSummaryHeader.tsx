@@ -15,6 +15,10 @@ import {
 } from "lucide-react";
 import { Nation, TechDefinition } from "../../../types/game";
 import { NationEconomyBreakdown } from "../../../engine/simulationEngine";
+import {
+  computeResearchAcademyInvestmentCost,
+  getNationLegacyPoints,
+} from "../../../engine/civilizationLegacyEngine";
 import { getTechArtwork } from "../techArtwork";
 import { AoH3GlyphSvg } from "../../illustrations/AoH3Illustrations";
 import { TechComputedMeta } from "./techTreeConfig";
@@ -162,6 +166,7 @@ export const TechResearchSummaryHeader: React.FC<{
     category: "military" | "economy" | "research" | "welfare",
     value: number
   ) => void;
+  onInvestInResearchAcademy?: () => void;
 }> = ({
   playerNation,
   playerEconomy,
@@ -183,9 +188,17 @@ export const TechResearchSummaryHeader: React.FC<{
   onToggleAutoResearch,
   onCancelResearch,
   onUpdateBudget,
+  onInvestInResearchAcademy,
 }) => {
   const activeProj = playerNation.activeResearch;
   const researchProfile = playerEconomy.researchProfile;
+  const academyInvest = computeResearchAcademyInvestmentCost(playerNation);
+  const availLegacy = getNationLegacyPoints(playerNation);
+  const canInvestAcademy =
+    Boolean(onInvestInResearchAcademy) &&
+    academyInvest.currentTier < academyInvest.maxTier &&
+    playerNation.treasury >= academyInvest.goldCost &&
+    availLegacy >= academyInvest.legacyCost;
 
   return (
     <>
@@ -365,6 +378,50 @@ export const TechResearchSummaryHeader: React.FC<{
                 </span>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* AoH3-style Research & Academy Investment Section */}
+        {onInvestInResearchAcademy && (
+          <div
+            data-testid="aoh3-research-investment-card"
+            className="pt-2 border-t border-[#caa15a]/25 flex flex-wrap items-center justify-between gap-2"
+          >
+            <div className="min-w-0 space-y-0.5">
+              <div className="text-[11px] font-bold text-[#f3ead7] flex items-center gap-1.5">
+                <Sparkles className="w-3 h-3 text-[#e0b86e] shrink-0" />
+                <span>
+                  Teknoloji &amp; Akademi Yatırımı (Kademe {academyInvest.currentTier}/
+                  {academyInvest.maxTier})
+                </span>
+              </div>
+              <div className="text-[10px] font-mono-num text-[#b8a990]">
+                Her kademe kalıcı <span className="text-emerald-400 font-bold">+3,5 Aylık Bilim</span> ve{" "}
+                <span className="text-[#e0b86e] font-bold">+6 Tavan</span> sağlar
+              </div>
+            </div>
+
+            <button
+              type="button"
+              data-testid="aoh3-invest-research-btn"
+              disabled={!canInvestAcademy}
+              onClick={onInvestInResearchAcademy}
+              className={`min-h-[36px] px-3 py-1 rounded-xl text-[11px] font-bold font-mono-num flex items-center gap-1.5 border transition-colors shrink-0 ${
+                academyInvest.currentTier >= academyInvest.maxTier
+                  ? "bg-[#1f1912] border-[#e0b86e]/40 text-[#e0b86e] cursor-default"
+                  : canInvestAcademy
+                  ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] border-[#f2d699] text-[#14100c] shadow cursor-pointer hover:brightness-105"
+                  : "bg-[#120e0a] border-[#caa15a]/20 text-[#7c6f5c] cursor-not-allowed"
+              }`}
+            >
+              {academyInvest.currentTier >= academyInvest.maxTier ? (
+                <span>Azami Kademe (10/10)</span>
+              ) : (
+                <span>
+                  Yatırım Yap ({academyInvest.goldCost}A · {academyInvest.legacyCost}M)
+                </span>
+              )}
+            </button>
           </div>
         )}
       </div>

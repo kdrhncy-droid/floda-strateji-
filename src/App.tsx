@@ -225,6 +225,7 @@ function GameAppInner() {
     setBatchMarchRatio,
     multiSelectedIds,
     toggleBatchCity,
+    selectAllBatchCities,
     selectReadyBatchCities,
     selectBorderBatchCities,
     clearBatchCities,
@@ -952,6 +953,7 @@ function GameAppInner() {
           onSetMacroRecruitUnitMode={setMacroRecruitUnitMode}
           onBatchRecruitUnits={actions.batchRecruitUnits}
           onToggleBatchCity={toggleBatchCity}
+          onSelectAllBatchCities={selectAllBatchCities}
           onSelectReadyBatchCities={selectReadyBatchCities}
           onSelectBorderBatchCities={selectBorderBatchCities}
           onClearBatchCities={clearBatchCities}
@@ -996,6 +998,7 @@ function GameAppInner() {
             onBatchRecruitUnits={actions.batchRecruitUnits}
             onAssimilateTerritory={actions.assimilateTerritory}
             onMergeArmies={actions.mergeNeighborArmies}
+            onGatherAllArmies={actions.gatherAllArmies}
             onDisbandArmy={actions.disbandArmy}
             onLaunchNuclearStrike={actions.launchNuclearStrike}
             onSelectTerritory={actions.selectTerritory}
@@ -1090,6 +1093,7 @@ function GameAppInner() {
                 }
               }}
               onStartBatchMarch={startBatchMarchFromDrawer}
+              onGatherAllArmies={actions.gatherAllArmies}
               onToggleAiCommander={actions.toggleAiCommander}
               onSetAiCommanderStance={actions.setAiCommanderStance}
               onExecuteArmyMove={actions.executeArmyMove}
@@ -1117,6 +1121,12 @@ function GameAppInner() {
               onCancelResearch={actions.cancelResearch}
               onToggleAutoResearch={actions.toggleAutoResearch}
               onUpgradeTechAdvantage={actions.upgradeTechAdvantage}
+              onUnlockCivilizationLegacy={actions.unlockCivilizationLegacy}
+              onInvestInProvinceEconomy={actions.investInProvinceEconomy}
+              onUpgradeNationalTaxInfrastructure={
+                actions.upgradeNationalTaxInfrastructure
+              }
+              onInvestInResearchAcademy={actions.investInResearchAcademy}
               onOpenAssimilationModal={() => actions.setShowAssimilationModal(true)}
               onUnlockTech={actions.unlockTech}
               onEnactReform={actions.enactReform}
