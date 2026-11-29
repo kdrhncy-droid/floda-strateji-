@@ -5,13 +5,7 @@ import {
   Territory,
   WorldNewsEvent,
 } from '../../types/game';
-import { COMMANDERS } from '../../data/world2026Data';
 import { formatGameDate } from '../../engine/simulationEngine';
-import {
-  bestowFavorOnLordDomain,
-  getLordRetinueTroops,
-  withUpdatedLordLoyalty,
-} from '../../engine/pashaAndFiefEngine';
 import { scaleUnits } from '../../engine/tickEngine';
 import { executeWartimeTradeRaidDomain } from '../../engine/straitsAndTradeEngine';
 import {
@@ -65,9 +59,6 @@ type MilitaryAndMovementSliceKeys =
   | 'mergeNeighborArmies'
   | 'disbandArmy'
   | 'modernizeNationalArmy'
-  | 'assignFiefLord'
-  | 'bestowFavorOnLord'
-  | 'toggleCallLordToBanner'
   | 'siegeBombardment'
   | 'raidEnemyTradeRoutes'
   | 'applyBattleOutcome';
@@ -810,133 +801,6 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
     ),
 
   modernizeNationalArmy: () => set((s) => modernizeNationalArmyDomain(s)),
-
-  assignFiefLord: (territoryId, lordId) => {
-    const { territories, nations, playerNationId } = get();
-    const t = territories[territoryId];
-    const p = nations[playerNationId];
-    if (!t || !p || t.ownerId !== playerNationId) return;
-
-    const prevLordId = t.fiefLordId || null;
-    if (prevLordId === lordId) return;
-
-    sound.playTreaty();
-    let updatedPlayerNation = p;
-    if (prevLordId) {
-      updatedPlayerNation = withUpdatedLordLoyalty(
-        updatedPlayerNation,
-        prevLordId,
-        -22
-      );
-    }
-
-    if (!lordId) {
-      const prevCmd = prevLordId
-        ? COMMANDERS.find((c) => c.id === prevLordId)
-        : null;
-      set({
-        nations: {
-          ...nations,
-          [playerNationId]: updatedPlayerNation,
-        },
-        territories: {
-          ...territories,
-          [territoryId]: { ...t, fiefLordId: undefined },
-        },
-        toastMessage: prevCmd
-          ? `${t.name} doğrudan merkeze bağlandı (${prevCmd.name} Sadakati -22 düştü!).`
-          : `${t.name} doğrudan Merkez Hükümet yönetimine alındı.`,
-      });
-      return;
-    }
-
-    updatedPlayerNation = withUpdatedLordLoyalty(
-      updatedPlayerNation,
-      lordId,
-      12
-    );
-    const lord = COMMANDERS.find((c) => c.id === lordId);
-    const grantRetinue = !t.fiefRetinueGranted;
-    const retinueBonus = grantRetinue ? 1500 : 0;
-    const baseInf = t.units?.infantry ?? t.garrison;
-    set({
-      nations: {
-        ...nations,
-        [playerNationId]: updatedPlayerNation,
-      },
-      territories: {
-        ...territories,
-        [territoryId]: {
-          ...t,
-          fiefLordId: lordId,
-          fiefRetinueGranted: true,
-          garrison: t.garrison + retinueBonus,
-          units: {
-            infantry: baseInf + retinueBonus,
-            armor: t.units?.armor ?? 0,
-            airDrone: t.units?.airDrone ?? 0,
-          },
-        },
-      },
-      toastMessage: grantRetinue
-        ? `${t.name} Tımarı ${lord?.name} komutasına verildi! (+12 Sadakat, +1.500 Muhafız yerleşti)`
-        : `${t.name} Tımarı ${lord?.name} komutasına devredildi! (+12 Sadakat)`,
-    });
-  },
-
-  bestowFavorOnLord: (lordId) =>
-    set((s) =>
-      bestowFavorOnLordDomain({
-        lordId,
-        nations: s.nations,
-        playerNationId: s.playerNationId,
-      })
-    ),
-
-  toggleCallLordToBanner: (lordId) => {
-    const { nations, territories, playerNationId } = get();
-    const p = nations[playerNationId];
-    const lord = COMMANDERS.find((c) => c.id === lordId);
-    if (!p || !lord) return;
-
-    const currentCalled = p.bannerCalledLordIds || [];
-    if (currentCalled.includes(lordId)) {
-      sound.playClick();
-      set({
-        nations: {
-          ...nations,
-          [playerNationId]: {
-            ...p,
-            bannerCalledLordIds: currentCalled.filter((id) => id !== lordId),
-          },
-        },
-        toastMessage: `${lord.name} sancak ordugahından kendi tımarına döndü.`,
-      });
-      return;
-    }
-
-    if ((p.clanInfluence ?? 0) < 35) {
-      set({
-        toastMessage:
-          'Lordu Sancağa çağırmak için 35 Klan Nüfuzu gerekli.',
-      });
-      return;
-    }
-
-    sound.playWarHorn();
-    const retinue = getLordRetinueTroops(lordId, territories);
-    set({
-      nations: {
-        ...nations,
-        [playerNationId]: {
-          ...p,
-          clanInfluence: Math.max(0, (p.clanInfluence || 0) - 35),
-          bannerCalledLordIds: [...currentCalled, lordId],
-        },
-      },
-      toastMessage: `${lord.name} (+${retinue.toLocaleString('tr-TR')} Muhafız) Sancak Ordugahına katıldı! Taarruzlarınızda sizinle yürüyecek.`,
-    });
-  },
 
   siegeBombardment: (territoryId, method) =>
     set((s) =>

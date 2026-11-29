@@ -1243,6 +1243,72 @@ test('E2E UI Flow 8: ConstructionDrawer category switch syncs city list, hides 0
   await techView.unmount();
 });
 
+test('E2E UI Flow 9: TitleMenuModal (i) v1.3.0 button opens VersionAndRoadmapModal with Kadir creator plaque, changelog, and roadmap', async () => {
+  ensureHappyDomInstalled();
+  const { useGameStore } = await import('../store/useGameStore');
+  const { TitleMenuModal } = await import('../components/TitleMenuModal');
+  const { APP_VERSION, APP_CREATOR } = await import(
+    '../data/versionAndChangelog'
+  );
+  const { getNationRulerName } = await import(
+    '../engine/core/terrainAndRulerHelpers'
+  );
+
+  assert.equal(APP_VERSION, '1.3.0');
+  assert.equal(APP_CREATOR, 'Kadir');
+  assert.ok(
+    getNationRulerName('792', 'WW2_1934').includes('Atatürk'),
+    'WW2_1934 ruler helper must return Atatürk for Turkey (792)'
+  );
+
+  const state = useGameStore.getState();
+  const titleView = await mountComponent(
+    React.createElement(TitleMenuModal, {
+      nations: state.nations,
+      territories: state.territories,
+      selectedMode: state.gameMode,
+      selectedNationId: state.playerNationId,
+      hasSavedGame: false,
+      settings: state.settings,
+      onUpdateSettings: () => {},
+      onSelectMode: () => {},
+      onSelectNation: () => {},
+      onStartNewGame: () => {},
+      onLoadSavedGame: () => {},
+    })
+  );
+
+  const versionBtn = titleView.container.querySelector(
+    '[data-testid="open-version-info-btn"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(versionBtn, 'Main menu (i) version button must render');
+  assert.ok(
+    versionBtn.textContent?.includes('v1.3.0'),
+    'Main menu (i) button must display v1.3.0'
+  );
+
+  await act(async () => {
+    versionBtn.click();
+    await new Promise((r) => setTimeout(r, 35));
+  });
+
+  const modal = titleView.container.querySelector(
+    '[data-testid="version-roadmap-modal"]'
+  );
+  assert.ok(modal, 'VersionAndRoadmapModal must open on (i) click');
+  assert.ok(
+    modal.textContent?.includes('Kadir'),
+    'VersionAndRoadmapModal must credit Kadir as Yapımcı & Yönetici'
+  );
+  assert.ok(
+    modal.textContent?.includes('Yapımcı & Yönetici'),
+    'VersionAndRoadmapModal must display Yapımcı & Yönetici title'
+  );
+
+  await titleView.unmount();
+});
+
+
 
 
 

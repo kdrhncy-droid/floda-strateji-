@@ -6,7 +6,7 @@ import {
   resolveTerritoryCulture,
   resolveTerritoryReligion,
 } from '../data/religionAndCultureData';
-import { TERRAIN_INFO } from '../engine/pashaAndFiefEngine';
+import { TERRAIN_INFO } from '../engine/core/terrainAndRulerHelpers';
 import {
   calculateProvinceDevelopment,
   isAtWar,

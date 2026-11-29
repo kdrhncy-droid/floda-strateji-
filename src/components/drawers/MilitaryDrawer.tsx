@@ -44,8 +44,6 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
   onBatchRecruitUnits,
   onHireMercenary,
   onRecruitOrAssignGeneral,
-  onBestowFavorOnLord,
-  onToggleCallLordToBanner,
   onModernizeNationalArmy,
   onSelectTerritory,
   onSelectSeaArmy,
@@ -199,13 +197,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
     );
   }, [territories, playerSeaArmies, relevantMovements, playerNation.id]);
 
-  const { fiefCountByCommander, rankedList, playerRankIndex } = useMemo(() => {
-    const fiefCounts = new Map<string, number>();
-    for (const t of Object.values(territories)) {
-      if (t && t.ownerId === playerNation.id && t.fiefLordId) {
-        fiefCounts.set(t.fiefLordId, (fiefCounts.get(t.fiefLordId) || 0) + 1);
-      }
-    }
+  const { rankedList, playerRankIndex } = useMemo(() => {
     const list = computeWorldPowerRankings(
       nations,
       territories,
@@ -215,7 +207,6 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
     );
 
     return {
-      fiefCountByCommander: fiefCounts,
       rankedList: list,
       playerRankIndex: list.findIndex((r) => r.nation.id === playerNation.id),
     };
@@ -262,9 +253,9 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           branch: "MILITARY" as const,
           title:
             gameMode === "EMPIRES_1440"
-              ? "Paşalar & Sancak Beyleri"
-              : "Komutanlar & Kurmaylar",
-          subtitle: `${playerNation.clanInfluence ?? 120} Nüfuz · ${
+              ? "Paşalar & Serdarlar Divanı"
+              : "Komutanlar & Kurmay Heyeti",
+          subtitle: `${(playerNation.recruitedGeneralIds || []).length} Aktif Komutan · ${
             activeArmyGen.generationLabel
           }`,
           icon: "crown" as AoH3GlyphName,
@@ -453,13 +444,9 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
       {militaryTab === "COMMANDERS" && (
         <CommandersSection
           playerNation={playerNation}
-          territories={territories}
           gameMode={gameMode}
           activeArmyGen={activeArmyGen}
-          fiefCountByCommander={fiefCountByCommander}
           onRecruitOrAssignGeneral={onRecruitOrAssignGeneral}
-          onBestowFavorOnLord={onBestowFavorOnLord}
-          onToggleCallLordToBanner={onToggleCallLordToBanner}
         />
       )}
 

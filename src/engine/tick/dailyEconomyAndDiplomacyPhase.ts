@@ -31,10 +31,6 @@ import {
   getGameSeason,
   pruneDeadAlliances,
 } from '../seasonSupplyAndAiProfile';
-import {
-  evaluateWeeklyLordLoyaltyAndRebellions,
-  processWeeklyBannerlordUpdates,
-} from '../pashaAndFiefEngine';
 import { evaluateActiveStraits } from '../straitsAndTradeEngine';
 import { pickNextAutoResearchTech } from '../actions/techAndReformActions';
 import {
@@ -778,35 +774,14 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
       ctx.writeNation(nId, aiAfterAdvantages);
     }
 
-    // 2B. Weekly Unrest Drift, Rebellions & Bannerlord Fief Updates
+    // 2B. Weekly Unrest Drift & Provincial Rebellions
     const rebResult = evaluateWeeklyUnrestAndRebellions(
       ctx.nextTerritories,
       ctx.nextNations
     );
-    const bannerlordRes = processWeeklyBannerlordUpdates(
-      ctx.nextNations,
-      rebResult.updatedTerritories,
-      nextTick
-    );
 
-    ctx.nextTerritories = bannerlordRes.updatedTerritories;
+    ctx.nextTerritories = rebResult.updatedTerritories;
     ctx.territoriesCloned = true;
-    ctx.nextNations = bannerlordRes.updatedNations;
-    ctx.nationsCloned = true;
-
-    bannerlordRes.investmentEvents?.forEach((inv) => {
-      if (inv.nationId === playerNationId) {
-        ctx.sounds.push('BUILD');
-        ctx.appendNews(
-          `${inv.lordName} Şehir Yatırımı`,
-          `${inv.lordName}, ${inv.territoryName} eyaletinde ${inv.buildingName} (Sv.${inv.level}) inşa etti! İmparatorluk Kazancı: ${inv.incomeBoostLabel}.`,
-          'ECONOMY'
-        );
-        ctx.toasts.push(
-          `${inv.lordName}, ${inv.territoryName} şehrinde ${inv.buildingName} geliştirdi! (${inv.incomeBoostLabel})`
-        );
-      }
-    });
 
     rebResult.rebellionEvents.forEach((ev) => {
       const ownerName = ctx.nextNations[ev.ownerId]?.name || 'Devlet';
@@ -874,33 +849,6 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
             `İSYAN! ${ev.territoryName} ayaklanarak ${restoredName} eline geçti — ordularınız doğrudan geri alabilir!`
           );
         }
-      }
-    });
-
-    // 2C. Weekly Pasha / Clan Lord Loyalty Drift & Civil War / Secession Check!
-    const loyaltyRes = evaluateWeeklyLordLoyaltyAndRebellions({
-      nations: ctx.nextNations,
-      territories: ctx.nextTerritories,
-      wars: ctx.nextWars,
-      weekTick: nextTick,
-    });
-    ctx.nextNations = loyaltyRes.updatedNations;
-    ctx.nationsCloned = true;
-    ctx.nextTerritories = loyaltyRes.updatedTerritories;
-    ctx.territoriesCloned = true;
-    ctx.nextWars = loyaltyRes.updatedWars;
-
-    loyaltyRes.rebellions.forEach((reb) => {
-      const provList = reb.rebelTerritoryNames.join(', ');
-      ctx.appendNews(
-        `PAŞA İSYANI: ${reb.lordName} Sancak Çekti!`,
-        `Sadakati tükenen ${reb.lordName}, elindeki tımarlarla (${provList}) ayaklanarak ${reb.joinedNationName} safına geçti!`,
-        'WAR'
-      );
-      if (reb.nationId === playerNationId) {
-        ctx.toasts.push(
-          `PAŞA İSYANI! ${reb.lordName} düşük sadakat yüzünden tımarlarıyla (${provList}) ayaklandı!`
-        );
       }
     });
 

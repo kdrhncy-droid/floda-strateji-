@@ -13,7 +13,7 @@ import {
   getOrCreateRelation,
 } from '../engine/simulationEngine';
 import type { MapLabelDensityOption } from '../engine/gameSettings';
-import { TERRAIN_INFO } from '../engine/pashaAndFiefEngine';
+import { TERRAIN_INFO } from '../engine/core/terrainAndRulerHelpers';
 import { GeoCountryFeature } from '../engine/worldBuilder';
 import { drawCachedNationFlagOnCanvas } from './flagSpriteCache';
 
@@ -1169,14 +1169,14 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
 
           if (
             stackIdx === 0 &&
-            (mapMode === 'TERRAIN' || isSelected || Boolean(t.fiefLordId)) &&
+            (mapMode === 'TERRAIN' || isSelected) &&
             transform.k >= 2.2
           ) {
             const tMeta = TERRAIN_INFO[t.terrain || 'OVA'] || TERRAIN_INFO.OVA;
             const wallHp = t.castleWallHp ?? 100;
-            const subTag = `${tMeta.name}${wallHp < 100 ? ` %${wallHp}` : ''}${t.fiefLordId ? ' *' : ''}`;
+            const subTag = `${tMeta.name}${wallHp < 100 ? ` %${wallHp}` : ''}`;
             ctx.font = '600 8px Inter, sans-serif';
-            ctx.fillStyle = t.fiefLordId ? '#E9D5FF' : '#CBD5E1';
+            ctx.fillStyle = '#CBD5E1';
             ctx.strokeStyle = 'rgba(2, 6, 23, 0.9)';
             ctx.lineWidth = 2.2;
             ctx.strokeText(subTag, sx, plateY + badgeH / 2 + 7);

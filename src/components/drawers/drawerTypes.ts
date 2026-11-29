@@ -116,9 +116,6 @@ export interface CommandDrawersProps {
   onOpenWarModal?: (warId: string) => void;
   onCallAllyToWar?: (warId: string, allyNationId: string) => void;
   onModernizeNationalArmy: () => void;
-  onAssignFiefLord: (territoryId: string, lordId: string | null) => void;
-  onBestowFavorOnLord?: (lordId: string) => void;
-  onToggleCallLordToBanner: (lordId: string) => void;
   onRaidEnemyTradeRoutes?: () => void;
   onSiegeBombardment: (
     territoryId: string,

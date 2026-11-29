@@ -52,13 +52,14 @@ export default defineConfig(() => {
           skipWaiting: true,
           navigateFallback: '/index.html',
           navigateFallbackAllowlist: [/^\/($|\?)/, /^\/[^.]*$/],
-          navigateFallbackDenylist: [/^\/api\//],
+          navigateFallbackDenylist: [/^\/api\//, /^\/version\.json$/],
           ignoreURLParametersMatching: [/.*/],
           globPatterns: [
             '**/*.{js,css,html,ico,svg,json,woff,woff2}',
             'pwa-*.png',
           ],
           globIgnores: [
+            '**/version.json',
             '**/game_map_*.png',
             '**/game_screenshot_*.png',
           ],

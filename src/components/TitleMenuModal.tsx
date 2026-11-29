@@ -7,6 +7,7 @@ import {
   Film,
   FlaskConical,
   FolderOpen,
+  Info,
   MapPin,
   MessageSquareWarning,
   Play,
@@ -43,6 +44,13 @@ import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
 import { sound } from '../utils/soundEngine';
 import { PWAInstallButton } from './PWAInstallButton';
 import { TerrainPanoramaSvg } from './illustrations/AoH3Illustrations';
+import { APP_VERSION } from '../data/versionAndChangelog';
+
+const VersionAndRoadmapModal = lazy(() =>
+  import('./modals/VersionAndRoadmapModal').then((m) => ({
+    default: m.VersionAndRoadmapModal,
+  }))
+);
 
 const FeedbackModal = lazy(() =>
   import('./modals/FeedbackModal').then((m) => ({ default: m.FeedbackModal }))
@@ -115,6 +123,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showTipsModal, setShowTipsModal] = useState(false);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
+  const [showVersionModal, setShowVersionModal] = useState(false);
   const [showSaveManager, setShowSaveManager] = useState(false);
   const [showTimelapseArchive, setShowTimelapseArchive] = useState(false);
   const [backdropBroken, setBackdropBroken] = useState(false);
@@ -214,6 +223,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
 
   const anySubModalOpen =
     showFeedbackModal ||
+    showVersionModal ||
     showSaveManager ||
     showSettingsModal ||
     showTipsModal ||
@@ -479,12 +489,30 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                 </button>
               </nav>
 
-              {/* Quiet Utility Footer */}
+              {/* Quiet Utility Footer with (i) Version & Roadmap Trigger */}
               <div className="pt-2 border-t border-[#c89d54]/20 flex items-center justify-between gap-2 text-[11px] text-[#9e927d]">
-                <span className="truncate">
-                  {activeNation?.name || 'Osmanlı Devleti'}
-                </span>
-                <PWAInstallButton compact />
+                <button
+                  type="button"
+                  data-testid="open-version-info-btn"
+                  onClick={() => {
+                    sound.playClick();
+                    setShowVersionModal(true);
+                  }}
+                  title="Oyun Bilgisi, Yapımcı ve Sürüm Notları"
+                  className="min-h-[36px] px-2.5 py-1 rounded-lg bg-[#1d1711] hover:bg-[#2a2118] border border-[#c89d54]/45 text-[#f0e6d2] inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                >
+                  <Info className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+                  <span className="font-mono-num font-bold text-[#e0b86e]">
+                    v{APP_VERSION}
+                  </span>
+                  <span className="text-[10.5px] text-[#c7b9a2]">Bilgi</span>
+                </button>
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="truncate hidden sm:inline">
+                    {activeNation?.name || 'Osmanlı Devleti'}
+                  </span>
+                  <PWAInstallButton compact />
+                </div>
               </div>
             </div>
           </aside>
@@ -1094,6 +1122,13 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
             onClose={() => setShowFeedbackModal(false)}
             activeScenarioName={activeScenarioDef.name}
             uiScale={settings.uiScale || 'STANDARD'}
+          />
+        )}
+
+        {showVersionModal && (
+          <VersionAndRoadmapModal
+            isOpen={showVersionModal}
+            onClose={() => setShowVersionModal(false)}
           />
         )}
 

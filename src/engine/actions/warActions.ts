@@ -14,7 +14,6 @@ import {
 } from '../core/diplomacyHelpers';
 import { adjustAggressiveExpansionGain } from '../simulationEngine';
 import { autoResolveTacticalBattle } from '../tacticalBattleEngine';
-import { withUpdatedLordLoyalty } from '../pashaAndFiefEngine';
 import { scaleUnits } from '../core/unitHelpers';
 import { sound } from '../../utils/soundEngine';
 import {
@@ -317,19 +316,7 @@ export function resolveTacticalBattleOutcomeDomain(params: {
           )
         : nextNations[winnerId].aggressiveExpansion,
     };
-    if (wNat.activeGeneralId) {
-      wNat = withUpdatedLordLoyalty(wNat, wNat.activeGeneralId, 6);
-    }
     nextNations[winnerId] = wNat;
-  }
-
-  const loserId = outcome.loserId;
-  if (nextNations[loserId]?.activeGeneralId) {
-    nextNations[loserId] = withUpdatedLordLoyalty(
-      nextNations[loserId],
-      nextNations[loserId].activeGeneralId!,
-      -4
-    );
   }
 
   const winnerNation = nextNations[winnerId];

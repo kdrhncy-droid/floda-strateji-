@@ -13,7 +13,7 @@ import {
   UnitComposition,
 } from "../../types/game";
 import { isTerritoryCoastal } from "../worldBuilder";
-import { TERRAIN_INFO } from "../pashaAndFiefEngine";
+import { TERRAIN_INFO } from "./terrainAndRulerHelpers";
 import { getProvinceWeather } from "../seasonalWeatherEngine";
 import { getRulerModifiers } from "../dynastyAndSuccessionEngine";
 import { computeTechAdvantageModifiers } from "../researchAndAdvantagesEngine";
@@ -184,11 +184,6 @@ export function computeCombatStrength(
     // Castle Wall HP scales fortress effectiveness during sieges
     const wallIntegrity = (territory?.castleWallHp ?? 100) / 100;
     mult += (territory?.buildings?.fortress || 0) * 0.24 * wallIntegrity;
-
-    // Fief Lord (Tımar Beyi / Paşa) personal defense bonus
-    if (territory?.fiefLordId) {
-      mult += 0.15;
-    }
 
     if (unlockedTechs.includes('mil_2b')) mult += 0.15;
     if (unlockedTechs.includes('mil_4')) mult += 0.3;
