@@ -1,0 +1,324 @@
+import {
+  DiplomaticRelation,
+  IdeologyId,
+  Nation,
+  Territory,
+} from '../types/game';
+import { GeoCountryFeature, InitialWorldBundle } from './core/worldTypes';
+import { relationKey } from './core/diplomacyHelpers';
+import { deconflictNeighborColors } from './core/nationColorUtils';
+import { get1934ProvinceNames } from './polygonSubdivider';
+import { STRATEGIC_STRAITS } from './straitsAndTradeEngine';
+import { getNationTag } from '../data/nationTagRegistry';
+import scenario1934Data from '../data/json/scenario1934.json';
+
+interface Scenario1934StateDef {
+  id: string;
+  tag: string;
+  name: string;
+  flagCode: string;
+  color: string;
+  ideology: IdeologyId;
+  capitalTerritoryId: string;
+  vassalOf?: string | null;
+  treasury: number;
+  manpower: number;
+  targetArmy: number;
+  targetGdp: number;
+  startingCommanderId?: string;
+  absorbedCountryIds: string[];
+  provinceRenames?: Record<string, string>;
+}
+
+interface Scenario1934DiplomacyDef {
+  a: string;
+  b: string;
+  score: number;
+  isAllied?: boolean;
+  hasNonAggression?: boolean;
+  hasTradeAgreement?: boolean;
+  hasMilitaryAccess?: boolean;
+  hasEmbargo?: boolean;
+}
+
+const STATES_1934 = scenario1934Data.states as Scenario1934StateDef[];
+const PROVINCE_OVERRIDES_1934 =
+  scenario1934Data.provinceOwnerOverrides as Record<string, string>;
+const CORE_OVERRIDES_1934 =
+  scenario1934Data.coreOwnerOverrides as Record<string, string>;
+const DIPLOMACY_1934 =
+  scenario1934Data.diplomacy as Scenario1934DiplomacyDef[];
+
+const GREAT_POWERS_1934 = new Set([
+  '840',
+  '826',
+  '643',
+  '276',
+  '250',
+  '392',
+  '380',
+]);
+
+const REGIONAL_POWERS_1934 = new Set([
+  '792',
+  '156',
+  '616',
+  '724',
+  '356',
+  '124',
+  '036',
+  '203',
+  '642',
+  '688',
+  '528',
+  '056',
+  '076',
+  '032',
+]);
+
+export function transformBundleTo1934Scenario(
+  baseBundle: InitialWorldBundle
+): InitialWorldBundle {
+  const names1934FromSeeds = get1934ProvinceNames();
+  const stateDefById: Record<string, Scenario1934StateDef> = {};
+  const countryTo1934Owner: Record<string, string> = {};
+  const allExplicitRenames: Record<string, string> = {};
+
+  for (const st of STATES_1934) {
+    stateDefById[st.id] = st;
+    for (const cid of st.absorbedCountryIds) {
+      countryTo1934Owner[cid] = st.id;
+    }
+    if (st.provinceRenames) {
+      Object.assign(allExplicitRenames, st.provinceRenames);
+    }
+  }
+
+  // 1. Determine final owner for every province in the world
+  const features: GeoCountryFeature[] = [];
+  const territories: Record<string, Territory> = {};
+  const activeOwnerIds = new Set<string>();
+
+  for (const feat of baseBundle.features) {
+    const baseT = baseBundle.territories[feat.id];
+    if (!baseT) continue;
+    const baseCountryId = feat.id.split('_')[0];
+
+    const ownerId =
+      PROVINCE_OVERRIDES_1934[feat.id] ||
+      countryTo1934Owner[baseCountryId] ||
+      baseCountryId;
+
+    activeOwnerIds.add(ownerId);
+
+    const stDef = stateDefById[ownerId];
+    const resolvedCapId = stDef?.capitalTerritoryId || ownerId;
+    const isCapital = feat.id === resolvedCapId;
+
+    const cleanBaseName = baseT.name.replace(/^★\s*/, '');
+    const customName =
+      allExplicitRenames[feat.id] ||
+      names1934FromSeeds[feat.id] ||
+      (isCapital ? `★ ${cleanBaseName}` : cleanBaseName);
+
+    const coreOwnerId = CORE_OVERRIDES_1934[feat.id] || ownerId;
+
+    features.push({
+      ...feat,
+      properties: {
+        ...feat.properties,
+        name: customName,
+      },
+    });
+
+    territories[feat.id] = {
+      ...baseT,
+      name: customName,
+      ownerId,
+      coreOwnerId,
+      assimilation: coreOwnerId === ownerId ? 100 : 72,
+      isCapital,
+      unrest: coreOwnerId === ownerId ? 3 : 8,
+    };
+  }
+
+  // 2. Build active 1934 Nations table (curated 1934 states + surviving sovereign nations in Latin America / Scandinavia / Baltics / Asia)
+  const nations: Record<string, Nation> = {};
+
+  for (const ownerId of activeOwnerIds) {
+    const stDef = stateDefById[ownerId];
+    const baseN = baseBundle.nations[ownerId];
+    const isGreatPower = GREAT_POWERS_1934.has(ownerId);
+    const isRegionalPower = REGIONAL_POWERS_1934.has(ownerId);
+    const startingTechs = isGreatPower
+      ? ['eco_1', 'sci_1']
+      : isRegionalPower
+      ? ['eco_1']
+      : [];
+    const startingCapBonus = isGreatPower
+      ? 14
+      : isRegionalPower
+      ? 6
+      : -4;
+
+    if (stDef) {
+      const resolvedCapId = territories[stDef.capitalTerritoryId]
+        ? stDef.capitalTerritoryId
+        : ownerId;
+      nations[ownerId] = {
+        ...(baseN || {
+          id: ownerId,
+          capitalTerritoryId: resolvedCapId,
+          stability: 80,
+          inflation: 2.2,
+          researchPoints: 35,
+          taxRate: 25,
+          budget: { military: 35, economy: 30, research: 15, welfare: 20 },
+          aggressiveExpansion: 8,
+          unlockedTechs: startingTechs,
+          modernizedArmyTier: 0,
+          enactedReforms: [],
+          recruitedGeneralIds: [],
+          activeGeneralId: null,
+          clanInfluence: 130,
+          bannerCalledLordIds: [],
+          formedEmpireId: null,
+          vassalOf: null,
+          isEliminated: false,
+          religion: 'CHRISTIAN_CATHOLIC',
+          primaryCulture: 'EAST_ASIAN',
+        }),
+        id: stDef.id,
+        tag: stDef.tag,
+        name: stDef.name,
+        flagCode: stDef.flagCode,
+        color: stDef.color,
+        ideology: stDef.ideology,
+        capitalTerritoryId: resolvedCapId,
+        vassalOf: stDef.vassalOf ?? null,
+        treasury: Math.round(stDef.treasury * 0.45),
+        manpower: Math.round(stDef.manpower * 0.55),
+        researchPoints: isGreatPower ? 26 : isRegionalPower ? 18 : 12,
+        researchProgressByTech: {},
+        techAdvantagePoints: 0,
+        techAdvantages: {},
+        startingResearchCapBonus: startingCapBonus,
+        unlockedTechs: startingTechs,
+        modernizedArmyTier: 0,
+        recruitedGeneralIds: stDef.startingCommanderId
+          ? [stDef.startingCommanderId]
+          : [],
+        activeGeneralId: stDef.startingCommanderId ?? null,
+        isEliminated: false,
+      };
+    } else if (baseN) {
+      nations[ownerId] = {
+        ...baseN,
+        tag: baseN.tag || getNationTag(ownerId, '2026'),
+        vassalOf: null,
+        treasury: Math.max(380, Math.round(baseN.treasury * 0.5)),
+        manpower: Math.max(22000, Math.round(baseN.manpower * 0.55)),
+        researchPoints: 12,
+        researchProgressByTech: {},
+        techAdvantagePoints: 0,
+        techAdvantages: {},
+        startingResearchCapBonus: startingCapBonus,
+        unlockedTechs: startingTechs,
+        modernizedArmyTier: 0,
+        recruitedGeneralIds: [],
+        activeGeneralId: null,
+        isEliminated: false,
+      };
+    }
+  }
+
+  // 3. Calibrate 1934 GDP & standing capital armies (all non-capital provinces start at 0 garrison per Floda invariant)
+  const provsByOwner: Record<string, Territory[]> = {};
+  for (const t of Object.values(territories)) {
+    if (!provsByOwner[t.ownerId]) provsByOwner[t.ownerId] = [];
+    provsByOwner[t.ownerId].push(t);
+  }
+
+  for (const [ownerId, provs] of Object.entries(provsByOwner)) {
+    if (provs.length === 0) continue;
+    const stDef = stateDefById[ownerId];
+    let capitalProv = provs.find((p) => p.isCapital);
+    if (!capitalProv) {
+      capitalProv = provs[0];
+      capitalProv.isCapital = true;
+      if (nations[ownerId]) {
+        nations[ownerId].capitalTerritoryId = capitalProv.id;
+      }
+    }
+
+    const currentGdp = provs.reduce((s, p) => s + p.baseGdp, 0) || 1;
+    const gdpFactor = stDef ? stDef.targetGdp / currentGdp : 0.85;
+    const capitalArmy = stDef
+      ? Math.max(4500, Math.round(stDef.targetArmy * 0.18))
+      : Math.max(3500, Math.round(capitalProv.garrison * 0.85 || 4500));
+
+    for (const p of provs) {
+      if (p.id === capitalProv.id) {
+        const armor = Math.round(capitalArmy * 0.2);
+        const airDrone = Math.round(capitalArmy * 0.1);
+        const infantry = Math.max(1000, capitalArmy - armor - airDrone);
+        p.garrison = infantry + armor + airDrone;
+        p.units = { infantry, armor, airDrone };
+      } else {
+        p.garrison = 0;
+        p.units = { infantry: 0, armor: 0, airDrone: 0 };
+      }
+
+      p.baseGdp = Math.max(
+        p.isCapital ? 45 : p.isDenseSubDistrict ? 6 : 12,
+        Math.round(p.baseGdp * gdpFactor)
+      );
+    }
+  }
+
+  // 4. Validate neighbor links & strategic strait crossings
+  const validSet = new Set(Object.keys(territories));
+  for (const p of Object.values(territories)) {
+    p.neighbors = p.neighbors.filter((nid) => validSet.has(nid));
+  }
+  const link = (a: string, b: string) => {
+    if (!a || !b || a === b || !territories[a] || !territories[b]) return;
+    if (!territories[a].neighbors.includes(b)) territories[a].neighbors.push(b);
+    if (!territories[b].neighbors.includes(a)) territories[b].neighbors.push(a);
+  };
+  STRATEGIC_STRAITS.forEach((st) => {
+    st.crossingEdges.forEach(([a, b]) => link(a, b));
+  });
+
+  // 5. Build 1934 Interwar Diplomatic Relations
+  const relations: Record<string, DiplomaticRelation> = {};
+  for (const rel of DIPLOMACY_1934) {
+    if (!nations[rel.a] || !nations[rel.b]) continue;
+    const key = relationKey(rel.a, rel.b);
+    const nationA = rel.a < rel.b ? rel.a : rel.b;
+    const nationB = rel.a < rel.b ? rel.b : rel.a;
+    const embargoingNationIds = rel.hasEmbargo ? [nationA] : [];
+    relations[key] = {
+      nationA,
+      nationB,
+      score: rel.score,
+      isAllied: Boolean(rel.isAllied),
+      allianceType: rel.isAllied ? 'DEFENSIVE' : null,
+      hasNonAggression: Boolean(rel.hasNonAggression),
+      hasTradeAgreement: Boolean(rel.hasTradeAgreement),
+      hasEmbargo: embargoingNationIds.length > 0,
+      embargoingNationIds,
+      hasMilitaryAccess: Boolean(rel.hasMilitaryAccess),
+      truceUntilTick: 0,
+    };
+  }
+
+  deconflictNeighborColors(nations, territories, 54);
+
+  return {
+    features,
+    nations,
+    territories,
+    relations,
+  };
+}

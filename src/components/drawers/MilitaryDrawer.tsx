@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { CommandDrawersProps } from "./drawerTypes";
 import {
   ARMY_GENERATIONS_1440,
+  ARMY_GENERATIONS_1934,
   ARMY_GENERATIONS_2026,
   getArmyGenerationInfo,
   getNationModernizedTier,
@@ -99,6 +100,17 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
 
   const [recruitCityId, setRecruitCityId] = useState<string>(preferredCityId);
 
+  // Sync recruitment target city immediately when the player clicks one of their provinces on the open map
+  useEffect(() => {
+    if (
+      selectedTerritory &&
+      selectedTerritory.ownerId === playerNation.id &&
+      !selectedTerritory.isOccupied
+    ) {
+      setRecruitCityId(selectedTerritory.id);
+    }
+  }, [selectedTerritory?.id, selectedTerritory?.ownerId, selectedTerritory?.isOccupied, playerNation.id]);
+
   useEffect(() => {
     if (
       !recruitCityId ||
@@ -119,7 +131,11 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
   const modernizedTier = getNationModernizedTier(playerNation);
   const activeArmyGen = getArmyGenerationInfo(gameMode, modernizedTier);
   const generationList =
-    gameMode === "EMPIRES_1440" ? ARMY_GENERATIONS_1440 : ARMY_GENERATIONS_2026;
+    gameMode === "EMPIRES_1440"
+      ? ARMY_GENERATIONS_1440
+      : gameMode === "WW2_1934"
+      ? ARMY_GENERATIONS_1934
+      : ARMY_GENERATIONS_2026;
   const manpowerCap = computeNationManpowerCap(playerNation, territories);
 
   const relevantBattles = useMemo(
@@ -259,6 +275,8 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           title:
             gameMode === "EMPIRES_1440"
               ? "1440 Devlet Güç Sıralaması"
+              : gameMode === "WW2_1934"
+              ? "1934 Küresel Güç Sıralaması"
               : "2026 Küresel Güç Sıralaması",
           subtitle:
             playerRankIndex >= 0

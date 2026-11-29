@@ -5,6 +5,7 @@ import {
   Handshake,
   Landmark,
   Hammer,
+  Swords,
   WifiOff,
 } from 'lucide-react';
 import { BottomDrawerTab } from '../../types/game';
@@ -52,6 +53,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
     { id: 'TERRITORY' as const, label: 'Eyalet', icon: Globe, badge: 0, badgeTone: 'war' as const },
     { id: 'ECONOMY' as const, label: 'Ekonomi', icon: TrendingUp, badge: 0, badgeTone: 'war' as const },
     { id: 'CONSTRUCTION' as const, label: 'İnşaat', icon: Hammer, badge: 0, badgeTone: 'war' as const },
+    { id: 'MILITARY' as const, label: 'Ordu', icon: Swords, badge: 0, badgeTone: 'war' as const },
     {
       id: 'DIPLOMACY' as const,
       label: 'Diplomasi',
@@ -69,7 +71,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
   ];
 
   return (
-    <nav aria-label="Ana aksiyon şeridi" className="hud-bottom-nav aoh3-nav h-16 pb-safe hud-surface grid grid-cols-5 items-center z-30 shrink-0 px-1">
+    <nav aria-label="Ana aksiyon şeridi" className="hud-bottom-nav aoh3-nav h-16 pb-safe hud-surface grid grid-cols-6 items-center z-30 shrink-0 px-1">
       {tabs.map((tab) => {
         const Icon = tab.icon;
         const isActive = activeTab === tab.id;

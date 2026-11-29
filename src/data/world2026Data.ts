@@ -30,6 +30,15 @@ export const GAME_MODES: {
     startingTension: 20,
   },
   {
+    id: 'WW2_1934',
+    name: '1934: Fırtına Öncesi',
+    subtitle: 'II. Dünya Savaşı\'na 5 Yıl Kala · Silahlanma Çağı',
+    description:
+      '1 Ocak 1934 dünya haritası: Atatürk Türkiye\'si, III. Reich, SSCB, Britanya ve Fransız İmparatorlukları, İtalya, Japonya, Mançukuo ve ABD.',
+    startingGoldMultiplier: 1.15,
+    startingTension: 38,
+  },
+  {
     id: 'STANDARD_2026',
     name: 'Modern Dünya (2026)',
     subtitle: 'Tüm Dünya Ülkeleri (Saklanan Tam Harita)',

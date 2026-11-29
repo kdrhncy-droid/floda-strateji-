@@ -286,6 +286,95 @@ export function drawNationFlagOnCanvas(
     ctx.fillStyle = '#FACC15';
     ctx.fillRect(cx - w * 0.04, cy - h * 0.2, w * 0.08, h * 0.4);
     ctx.fillRect(cx - w * 0.11, cy - h * 0.08, w * 0.22, h * 0.08);
+  } else if (code === 'SU') {
+    // Soviet Union (1934): Crimson field with golden star & hammer-and-sickle emblem in canton
+    ctx.fillStyle = '#B91C1C';
+    ctx.fillRect(x, y, w, h);
+    drawFivePointStar(ctx, x + w * 0.22, y + h * 0.24, minDim * 0.13, minDim * 0.055, '#FACC15');
+    ctx.strokeStyle = '#FACC15';
+    ctx.lineWidth = Math.max(1.2, minDim * 0.085);
+    ctx.beginPath();
+    ctx.arc(x + w * 0.22, y + h * 0.5, minDim * 0.14, -Math.PI * 0.35, Math.PI * 0.85);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x + w * 0.15, y + h * 0.62);
+    ctx.lineTo(x + w * 0.3, y + h * 0.38);
+    ctx.stroke();
+  } else if (code === 'DE34') {
+    // 1933–1935 German Reich Black-White-Red tricolor with centered Reichswehr Iron Cross
+    drawHorizontalTricolor(ctx, x, y, w, h, '#111827', '#F8FAFC', '#DC2626');
+    const cr = minDim * 0.16;
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(cx - cr * 0.36, cy - cr, cr * 0.72, cr * 2);
+    ctx.fillRect(cx - cr, cy - cr * 0.36, cr * 2, cr * 0.72);
+  } else if (code === 'ES34') {
+    // Second Spanish Republic (1931–1939): Red - Yellow - Murrey Purple horizontal tricolor
+    drawHorizontalTricolor(ctx, x, y, w, h, '#CE1126', '#FACC15', '#6B21A8');
+    ctx.fillStyle = '#B45309';
+    ctx.fillRect(cx - w * 0.08, cy - h * 0.13, w * 0.16, h * 0.26);
+  } else if (code === 'YU') {
+    // Kingdom of Yugoslavia (1918–1941): Blue - White - Red horizontal tricolor
+    drawHorizontalTricolor(ctx, x, y, w, h, '#1D4ED8', '#FFFFFF', '#DC2626');
+  } else if (code === 'ROC') {
+    // Republic of China (Nanjing 1934): Crimson field, Navy canton, 12-ray White Sun
+    ctx.fillStyle = '#DC2626';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#1E3A8A';
+    ctx.fillRect(x, y, w * 0.5, h * 0.52);
+    drawEightPointStar(ctx, x + w * 0.25, y + h * 0.26, minDim * 0.18, '#FFFFFF');
+    ctx.fillStyle = '#1E3A8A';
+    ctx.beginPath();
+    ctx.arc(x + w * 0.25, y + h * 0.26, minDim * 0.11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(x + w * 0.25, y + h * 0.26, minDim * 0.085, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (code === 'MAN') {
+    // Manchukuo (1932–1945): Yellow field with 4-stripe Red/Blue/White/Black canton
+    ctx.fillStyle = '#FACC15';
+    ctx.fillRect(x, y, w, h);
+    const cw = w * 0.46;
+    const sh = (h * 0.52) / 4;
+    const colors = ['#DC2626', '#1D4ED8', '#FFFFFF', '#111827'];
+    colors.forEach((col, idx) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(x, y + idx * sh, cw, sh);
+    });
+  } else if (code === 'JP34') {
+    // Imperial Japan (1934): White field with Rising Sun disc & crimson rays
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(x, y, w, h);
+    const sunX = x + w * 0.44;
+    ctx.strokeStyle = '#BC002D';
+    ctx.lineWidth = Math.max(1, minDim * 0.07);
+    for (let a = 0; a < 8; a++) {
+      const ang = (a * Math.PI) / 8;
+      ctx.beginPath();
+      ctx.moveTo(sunX - Math.cos(ang) * w * 0.7, cy - Math.sin(ang) * w * 0.7);
+      ctx.lineTo(sunX + Math.cos(ang) * w * 0.7, cy + Math.sin(ang) * w * 0.7);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#BC002D';
+    ctx.beginPath();
+    ctx.arc(sunX, cy, minDim * 0.22, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (code === 'IT34') {
+    // Kingdom of Italy (1861–1946): Green-White-Red with Savoy Red/White cross shield
+    drawVerticalTricolor(ctx, x, y, w, h, '#009246', '#FFFFFF', '#CE2B37');
+    ctx.fillStyle = '#1D4ED8';
+    ctx.fillRect(cx - w * 0.095, cy - h * 0.2, w * 0.19, h * 0.4);
+    ctx.fillStyle = '#DC2626';
+    ctx.fillRect(cx - w * 0.075, cy - h * 0.16, w * 0.15, h * 0.32);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(cx - w * 0.02, cy - h * 0.16, w * 0.04, h * 0.32);
+    ctx.fillRect(cx - w * 0.075, cy - h * 0.03, w * 0.15, h * 0.06);
+  } else if (code === 'RAJ') {
+    // British Raj Red Ensign with Union canton & golden Star of India
+    ctx.fillStyle = '#B91C1C';
+    ctx.fillRect(x, y, w, h);
+    drawUnionJackCanton(ctx, x, y, w * 0.5, h * 0.52);
+    drawEightPointStar(ctx, x + w * 0.73, y + h * 0.56, minDim * 0.2, '#FACC15');
   } else if (code === 'BOH') {
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(x, y, w, h / 2);

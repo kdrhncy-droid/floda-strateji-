@@ -57,8 +57,8 @@ test('expanded province seeds and 1440 scenario cover 100% of world landmasses w
   const world1440 = initializeWorld2026('EMPIRES_1440');
 
   assert.ok(
-    world2026.features.length >= 880 && world2026.features.length <= 920,
-    `Expected 880-920 provinces in 2026 world, got ${world2026.features.length}`
+    world2026.features.length >= 1300 && world2026.features.length <= 1500,
+    `Expected 1300-1500 provinces in AoH3 high-density world, got ${world2026.features.length}`
   );
   assert.equal(
     world1440.features.length,
@@ -317,45 +317,45 @@ test('1444 scenario distributes historical city counts, borders, and capitals ac
   }));
   const maxCityCount = Math.max(...ownerCounts.map((x) => x.count));
   assert.ok(
-    maxCityCount <= 45,
-    `No 1444 realm should exceed 45 provinces after the district expansion, found ${maxCityCount}`
+    maxCityCount <= 55,
+    `No 1444 realm should exceed 55 provinces after the AoH3 global density expansion, found ${maxCityCount}`
   );
 
   // Key Eurasian historical city counts & borders
-  assert.equal(countByOwner('792').length, 35, 'Ottoman Empire (1444) should have 35 provinces');
+  assert.equal(countByOwner('792').length, 51, 'Ottoman Empire (1444) should have 51 provinces');
   assert.equal(world1440.territories['300_SKG'].ownerId, '792', 'Selanik should be Ottoman in 1444');
   assert.equal(world1440.territories['300_IOA'].ownerId, '792', 'Yanya should be Ottoman in 1444');
   assert.equal(world1440.territories['642_CND'].ownerId, '792', 'Dobruca/Silistre should be Ottoman in 1444');
 
-  assert.equal(countByOwner('300').length, 5, 'Byzantium & Morea (1444) should have 5 provinces');
+  assert.equal(countByOwner('300').length, 6, 'Byzantium & Morea (1444) should have 6 provinces');
   assert.equal(world1440.territories['792_IST'].ownerId, '300', 'Constantinople must belong to Byzantium');
   assert.equal(world1440.territories['300_CRT'].ownerId, '380', 'Crete must belong to Venice');
 
-  assert.equal(countByOwner('818').length, 33, 'Mamluk Sultanate should have 33 provinces (including Tabuk & Taif)');
-  assert.equal(countByOwner('156').length, 35, 'Ming Dynasty should have 35 provinces (Tarim belongs to Chagatai)');
-  assert.equal(countByOwner('276').length, 21, 'Holy Roman Empire should have 21 provinces (including Pomerania/Stettin)');
-  assert.equal(countByOwner('250').length, 18, 'Kingdom of France should have 18 metropolitan provinces');
+  assert.equal(countByOwner('818').length, 43, 'Mamluk Sultanate should have 43 provinces');
+  assert.equal(countByOwner('156').length, 50, 'Ming Dynasty should have 50 provinces (Tarim belongs to Chagatai)');
+  assert.equal(countByOwner('276').length, 26, 'Holy Roman Empire should have 26 provinces');
+  assert.equal(countByOwner('250').length, 23, 'Kingdom of France should have 23 metropolitan provinces');
   assert.equal(world1440.territories['250_CAY'].ownerId, '170', 'Guiana should belong to South America in 1444');
-  assert.equal(countByOwner('724').length, 21, 'Castile & Aragon should have 21 provinces (including unified Sicily & Sardinia)');
-  assert.equal(countByOwner('348').length, 15, 'Kingdom of Hungary should have 15 provinces (including Transylvania & Ungvar)');
+  assert.equal(countByOwner('724').length, 26, 'Castile & Aragon should have 26 provinces');
+  assert.equal(countByOwner('348').length, 22, 'Kingdom of Hungary should have 22 provinces');
   assert.equal(world1440.territories['642_CLJ'].ownerId, '348', 'Transylvania should belong to Hungary');
-  assert.equal(countByOwner('392').length, 14, 'Ashikaga Japan should have 14 provinces');
-  assert.equal(countByOwner('826').length, 11, 'Kingdom of England should have 11 provinces');
-  assert.equal(countByOwner('905').length, 3, 'Kingdom of Scotland should have 3 cities');
+  assert.equal(countByOwner('392').length, 17, 'Ashikaga Japan should have 17 provinces');
+  assert.equal(countByOwner('826').length, 13, 'Kingdom of England should have 13 provinces');
+  assert.equal(countByOwner('905').length, 4, 'Kingdom of Scotland should have 4 cities (incl. Aberdeen)');
   assert.equal(world1440.territories['826_EDI'].ownerId, '905', 'Edinburgh should belong to Scotland');
   assert.equal(world1440.territories['826_INV'].ownerId, '905', 'Inverness should belong to Scotland');
-  assert.equal(countByOwner('616').length, 10, 'Kingdom of Poland should have 10 provinces');
+  assert.equal(countByOwner('616').length, 18, 'Kingdom of Poland should have 18 provinces');
   assert.equal(world1440.territories['616_GDN'].ownerId, '428', 'Marienburg/Danzig should belong to Teutonic Order');
   assert.equal(world1440.territories['643_KGD'].ownerId, '428', 'Konigsberg should belong to Teutonic Order');
   assert.equal(world1440.territories['440_KLP'].ownerId, '428', 'Memel should belong to Teutonic Order');
-  assert.equal(countByOwner('440').length, 11, 'Grand Duchy of Lithuania should have 11 provinces');
+  assert.equal(countByOwner('440').length, 19, 'Grand Duchy of Lithuania should have 19 provinces');
   assert.equal(world1440.territories['804'].ownerId, '440', 'Kiev should belong to Lithuania');
-  assert.equal(countByOwner('642').length, 3, 'Wallachia should have 3 provinces');
-  assert.equal(countByOwner('498').length, 5, 'Moldavia should have 5 provinces');
+  assert.equal(countByOwner('642').length, 5, 'Wallachia should have 5 provinces');
+  assert.equal(countByOwner('498').length, 8, 'Moldavia should have 8 provinces');
   assert.equal(world1440.territories['642_IAS'].ownerId, '498', 'Iasi should belong to Moldavia');
-  assert.equal(countByOwner('902').length, 10, 'Great Horde & Kazan should have 10 contiguous Volga-Ural provinces');
-  assert.equal(countByOwner('903').length, 19, 'Sibir & Manchuria should have 19 contiguous Siberian provinces');
-  assert.equal(countByOwner('643').length, 12, 'Muscovy should have 12 western Rus provinces');
+  assert.equal(countByOwner('902').length, 15, 'Great Horde & Kazan should have 15 contiguous Volga-Ural provinces');
+  assert.equal(countByOwner('903').length, 21, 'Sibir & Manchuria should have 21 contiguous Siberian provinces');
+  assert.equal(countByOwner('643').length, 20, 'Muscovy should have 20 western Rus provinces');
   assert.equal(world1440.nations['031'].capitalTerritoryId, '364_TBZ', 'Karakoyunlu capital should be Tabriz');
   assert.equal(world1440.nations['364'].capitalTerritoryId, '860_SKD', 'Timurid capital should be Samarkand');
 });
@@ -459,8 +459,8 @@ test('regional scaling targets match the approved plan and micro-states stay who
   }
 
   // Micro-states and small islands are intentionally NOT over-divided: they
-  // either stay a single province or keep their original at most two cities.
-  for (const microState of ['196', '756', '056', '422', '442', '064', '352', '242', '044']) {
+  // either stay a single province or keep at most two tappable cities.
+  for (const microState of ['196', '442', '064', '242', '044', '262', '634', '096']) {
     const seeds = COUNTRY_PROVINCE_SEEDS[microState];
     assert.ok(
       !seeds || seeds.length <= 2,
@@ -685,15 +685,15 @@ test('1444 great-power ranking is preserved after the district expansion', () =>
   assert.ok(topArmy.includes('792'), 'Ottoman army must stay in the 1444 top 5');
 });
 
-test('~900-province world build stays within the interactive start budget', () => {
+test('AoH3 high-density world build stays within the interactive start budget', () => {
   const startedAt = performance.now();
   const world = initializeWorld2026('STANDARD_2026');
   const elapsed = performance.now() - startedAt;
 
-  assert.ok(world.features.length >= 880 && world.features.length <= 920);
+  assert.ok(world.features.length >= 1300 && world.features.length <= 1500);
   assert.ok(
     elapsed < 1500,
-    `World creation with ~900 provinces took ${elapsed.toFixed(0)}ms (budget 1500ms, target 350ms)`
+    `World creation with ${world.features.length} provinces took ${elapsed.toFixed(0)}ms (budget 1500ms, target 400ms)`
   );
 });
 

@@ -1255,22 +1255,30 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
     }
 
     // 3B-2. Check for 100/100 Enemy Victory against the Player -> Trigger AoH3 Enemy Peace Dictate Modal!
+    // Covers BOTH wars where the player is the primary war leader AND coalition wars where the player has lost all homeland provinces!
     if (!input.activeEnemyPeaceDictate && !ctx.triggeredEnemyPeaceDictate) {
+      const playerOwnsAny = livingOwners.has(playerNationId);
       const playerTotalDefeatWar = ctx.nextWars.find((w) => {
-        const playerIsPrimaryAttacker = w.attackerId === playerNationId;
-        const playerIsPrimaryDefender = w.defenderId === playerNationId;
-        if (!playerIsPrimaryAttacker && !playerIsPrimaryDefender) return false;
-        const playerBalance = playerIsPrimaryAttacker
+        const playerOnAttackerSide =
+          w.attackerId === playerNationId || w.attackers.includes(playerNationId);
+        const playerOnDefenderSide =
+          w.defenderId === playerNationId || w.defenders.includes(playerNationId);
+        if (!playerOnAttackerSide && !playerOnDefenderSide) return false;
+        const playerIsLeader =
+          w.attackerId === playerNationId || w.defenderId === playerNationId;
+        const playerBalance = playerOnAttackerSide
           ? w.attackerWarScore
           : -w.attackerWarScore;
-        const playerOwnsAny = livingOwners.has(playerNationId);
-        return playerBalance <= -100 || !playerOwnsAny;
+        if (!playerOwnsAny) return true;
+        return playerIsLeader && playerBalance <= -100;
       });
       if (playerTotalDefeatWar) {
-        const winnerNationId =
-          playerTotalDefeatWar.attackerId === playerNationId
-            ? playerTotalDefeatWar.defenderId
-            : playerTotalDefeatWar.attackerId;
+        const playerOnAttackerSide =
+          playerTotalDefeatWar.attackerId === playerNationId ||
+          playerTotalDefeatWar.attackers.includes(playerNationId);
+        const winnerNationId = playerOnAttackerSide
+          ? playerTotalDefeatWar.defenderId
+          : playerTotalDefeatWar.attackerId;
         const dictateOffer = buildEnemyPeaceDictateOffer({
           war: playerTotalDefeatWar,
           winnerNationId,

@@ -1,4 +1,5 @@
 import nationTagsData from './json/nationTags.json';
+import scenario1934Data from './json/scenario1934.json';
 import { GameModeId } from '../types/game';
 
 export interface NationTagEntry {
@@ -7,7 +8,7 @@ export interface NationTagEntry {
   flagCode: string;
 }
 
-export type NationEra = '1440' | '2026';
+export type NationEra = '1440' | '1934' | '2026';
 
 export const NATION_TAGS_1440: Record<string, NationTagEntry> = nationTagsData.tags1440;
 export const NATION_TAGS_2026: Record<string, NationTagEntry> = nationTagsData.tags2026;
@@ -18,6 +19,14 @@ export const ID_TO_1440_TAG: Record<string, string> = {};
 for (const [tag, info] of Object.entries(NATION_TAGS_1440)) {
   TAG_TO_1440_ID[tag.toUpperCase()] = info.id;
   ID_TO_1440_TAG[info.id] = tag.toUpperCase();
+}
+
+export const TAG_TO_1934_ID: Record<string, string> = {};
+export const ID_TO_1934_TAG: Record<string, string> = {};
+
+for (const st of scenario1934Data.states) {
+  TAG_TO_1934_ID[st.tag.toUpperCase()] = st.id;
+  ID_TO_1934_TAG[st.id] = st.tag.toUpperCase();
 }
 
 export const TAG_TO_2026_ID: Record<string, string> = {};
@@ -39,12 +48,15 @@ export function resolveNationRuntimeId(idOrTag: string, era: NationEra = '1440')
   if (era === '1440') {
     return TAG_TO_1440_ID[upper] ?? TAG_TO_2026_ID[upper] ?? trimmed;
   }
+  if (era === '1934') {
+    return TAG_TO_1934_ID[upper] ?? TAG_TO_2026_ID[upper] ?? TAG_TO_1440_ID[upper] ?? trimmed;
+  }
   return TAG_TO_2026_ID[upper] ?? TAG_TO_1440_ID[upper] ?? trimmed;
 }
 
 /**
  * Returns the canonical readable tag for a nation ID or tag in a given era
- * (e.g. "792" -> "OTT" in 1440, "TUR" in 2026).
+ * (e.g. "792" -> "OTT" in 1440, "TUR" in 1934/2026; "643" -> "SOV" in 1934).
  */
 export function getNationTag(idOrTag: string, era: NationEra = '1440'): string {
   const trimmed = String(idOrTag || '').trim();
@@ -53,15 +65,27 @@ export function getNationTag(idOrTag: string, era: NationEra = '1440'): string {
   if (era === '1440') {
     if (TAG_TO_1440_ID[upper]) return upper;
     if (ID_TO_1440_TAG[trimmed]) return ID_TO_1440_TAG[trimmed];
+  } else if (era === '1934') {
+    if (TAG_TO_1934_ID[upper]) return upper;
+    if (ID_TO_1934_TAG[trimmed]) return ID_TO_1934_TAG[trimmed];
+    if (TAG_TO_2026_ID[upper]) return upper;
+    if (ID_TO_2026_TAG[trimmed]) return ID_TO_2026_TAG[trimmed];
   } else {
     if (TAG_TO_2026_ID[upper]) return upper;
     if (ID_TO_2026_TAG[trimmed]) return ID_TO_2026_TAG[trimmed];
   }
-  return ID_TO_1440_TAG[trimmed] ?? ID_TO_2026_TAG[trimmed] ?? upper;
+  return ID_TO_1440_TAG[trimmed] ?? ID_TO_1934_TAG[trimmed] ?? ID_TO_2026_TAG[trimmed] ?? upper;
 }
 
 export function getNationTagForMode(idOrTag: string, gameMode: GameModeId): string {
-  return getNationTag(idOrTag, gameMode === 'EMPIRES_1440' ? '1440' : '2026');
+  return getNationTag(
+    idOrTag,
+    gameMode === 'EMPIRES_1440'
+      ? '1440'
+      : gameMode === 'WW2_1934'
+      ? '1934'
+      : '2026'
+  );
 }
 
 /**

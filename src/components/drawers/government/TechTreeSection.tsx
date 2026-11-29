@@ -103,6 +103,19 @@ const ERA_COLUMNS_1440 = [
   { tier: 10, title: "ÇAĞ X", subtitle: "2026 Nükleer Füze" },
 ];
 
+const ERA_COLUMNS_1934 = [
+  { tier: 1, title: "ÇAĞ I", subtitle: "1934 Silahlanma" },
+  { tier: 2, title: "ÇAĞ II", subtitle: "1935 Motorize Ordu" },
+  { tier: 3, title: "ÇAĞ III", subtitle: "1937 Hava & Zırh" },
+  { tier: 4, title: "ÇAĞ IV", subtitle: "1938 Radar Ağı" },
+  { tier: 5, title: "ÇAĞ V", subtitle: "1939 Yıldırım Harbi" },
+  { tier: 6, title: "ÇAĞ VI", subtitle: "1940 Topyekûn Savaş" },
+  { tier: 7, title: "ÇAĞ VII", subtitle: "1941 Ağır Zırhlılar" },
+  { tier: 8, title: "ÇAĞ VIII", subtitle: "1943 Jet & Denizaltı" },
+  { tier: 9, title: "ÇAĞ IX", subtitle: "1944 Balistik Roket" },
+  { tier: 10, title: "ÇAĞ X", subtitle: "1945 Atom Çağı" },
+];
+
 const ERA_COLUMNS_2026 = [
   { tier: 1, title: "ÇAĞ I", subtitle: "Temel Altyapı" },
   { tier: 2, title: "ÇAĞ II", subtitle: "Modernizasyon" },
@@ -292,7 +305,11 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
   }, [holdPopoverTechId]);
 
   const eraColumns =
-    gameMode === "EMPIRES_1440" ? ERA_COLUMNS_1440 : ERA_COLUMNS_2026;
+    gameMode === "EMPIRES_1440"
+      ? ERA_COLUMNS_1440
+      : gameMode === "WW2_1934"
+      ? ERA_COLUMNS_1934
+      : ERA_COLUMNS_2026;
 
   const activeProj = playerNation.activeResearch;
   const activeTech = activeProj

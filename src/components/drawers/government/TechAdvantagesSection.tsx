@@ -105,20 +105,22 @@ function getTierEmeraldBonusLabel(id: TechAdvantageId, tier: number): string {
   switch (id) {
     case 'TAX_PRODUCTION':
       return `+%${tier * 4}`;
-    case 'ARMY_DISCIPLINE':
-      return `+%${tier * 4}`;
+    case 'ARMY_DISCIPLINE': {
+      const pct = tier * 3.5;
+      return `+%${Number.isInteger(pct) ? pct : pct.toFixed(1)}`;
+    }
     case 'SIEGE_SPEED':
-      return `+%${tier * 10}`;
+      return `+%${tier * 8}`;
     case 'CONSTRUCTION_EFFICIENCY':
       return `-%${tier * 5}`;
     case 'MANPOWER_GROWTH':
-      return `+%${tier * 8}`;
+      return `+%${tier * 6}`;
     case 'ASSIMILATION_SPEED':
-      return `+%${tier * 15}`;
+      return `+%${tier * 12}`;
     case 'DIPLOMATIC_REPUTATION':
-      return `+${tier * 5}`;
+      return `+%${tier * 12}`;
     case 'RESEARCH_CAP':
-      return `+%${tier * 8}`;
+      return `+${tier * 18}`;
     default:
       return `+${tier}`;
   }

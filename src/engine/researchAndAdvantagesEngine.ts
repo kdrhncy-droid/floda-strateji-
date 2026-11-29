@@ -322,6 +322,21 @@ const EXPECTED_TIER_YEARS_1440: Record<number, number> = {
   12: 2010,
 };
 
+const EXPECTED_TIER_YEARS_1934: Record<number, number> = {
+  1: 1934,
+  2: 1935,
+  3: 1937,
+  4: 1938,
+  5: 1939,
+  6: 1940,
+  7: 1941,
+  8: 1942,
+  9: 1943,
+  10: 1944,
+  11: 1946,
+  12: 1948,
+};
+
 const EXPECTED_TIER_YEARS_2026: Record<number, number> = {
   1: 2026,
   2: 2028,
@@ -354,12 +369,21 @@ export function calculateAheadOfTimePenalty(params: {
 }): AheadOfTimePenaltyInfo {
   const { tech, tick, gameMode } = params;
   const is1440 = gameMode === 'EMPIRES_1440';
-  const startYear = is1440 ? 1440 : 2026;
+  const is1934 = gameMode === 'WW2_1934';
+  const startYear = is1440 ? 1440 : is1934 ? 1934 : 2026;
   const currentYear = startYear + Math.max(0, tick) / 365;
-  const yearTable = is1440 ? EXPECTED_TIER_YEARS_1440 : EXPECTED_TIER_YEARS_2026;
+  const yearTable = is1440
+    ? EXPECTED_TIER_YEARS_1440
+    : is1934
+    ? EXPECTED_TIER_YEARS_1934
+    : EXPECTED_TIER_YEARS_2026;
   const expectedYear =
     yearTable[tech.tier] ??
-    (is1440 ? 1440 + (tech.tier - 1) * 52 : 2026 + (tech.tier - 1) * 7);
+    (is1440
+      ? 1440 + (tech.tier - 1) * 52
+      : is1934
+      ? 1934 + (tech.tier - 1) * 1.4
+      : 2026 + (tech.tier - 1) * 7);
 
   const rawAhead = expectedYear - currentYear;
   const graceYears = is1440 ? 4 : 1;

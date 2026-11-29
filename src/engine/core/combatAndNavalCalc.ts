@@ -220,7 +220,8 @@ export function formatGameDate(
   modeId?: string,
   hour?: number
 ): string {
-  const startYear = modeId === 'EMPIRES_1440' ? 1440 : 2026;
+  const startYear =
+    modeId === 'EMPIRES_1440' ? 1440 : modeId === 'WW2_1934' ? 1934 : 2026;
   const safeTick = Number.isFinite(tick) ? Math.max(0, Math.floor(tick)) : 0;
   const start = new Date(Date.UTC(startYear, 0, 1));
   start.setUTCDate(start.getUTCDate() + safeTick);

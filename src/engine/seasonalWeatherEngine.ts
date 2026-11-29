@@ -60,7 +60,8 @@ export function getCalendarMonthForTick(
   tick: number,
   gameMode?: GameModeId
 ): number {
-  const startYear = gameMode === 'EMPIRES_1440' ? 1440 : 2026;
+  const startYear =
+    gameMode === 'EMPIRES_1440' ? 1440 : gameMode === 'WW2_1934' ? 1934 : 2026;
   const safeTick = Number.isFinite(tick) ? Math.max(0, Math.floor(tick)) : 0;
   const d = new Date(Date.UTC(startYear, 0, 1));
   d.setUTCDate(d.getUTCDate() + safeTick);

@@ -149,6 +149,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
       if (
         filterTab === 'MAJOR' &&
         selectedMode !== 'EMPIRES_1440' &&
+        selectedMode !== 'WW2_1934' &&
         !PRESET_COUNTRIES_2026[n.id]
       ) {
         return false;
@@ -374,7 +375,11 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                       hasSavedGame ? 'text-[#b2a58f]' : 'text-[#2c2112]'
                     }`}
                   >
-                    {activeScenarioDef.id === 'EMPIRES_1440' ? '1440' : '2026'}
+                    {activeScenarioDef.id === 'EMPIRES_1440'
+                      ? '1440'
+                      : activeScenarioDef.id === 'WW2_1934'
+                      ? '1934'
+                      : '2026'}
                   </span>
                 </button>
 

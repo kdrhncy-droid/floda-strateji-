@@ -468,7 +468,11 @@ export const TimelapseArchiveModal: React.FC<TimelapseArchiveModalProps> = ({
                                 {meta.title}
                               </span>
                               <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#231f1a] border border-[#3a3228] text-[#e0bc78]">
-                                {meta.gameMode === 'EMPIRES_1440' ? '1440' : '2026'}
+                                {meta.gameMode === 'EMPIRES_1440'
+                                  ? '1440'
+                                  : meta.gameMode === 'WW2_1934'
+                                  ? '1934'
+                                  : '2026'}
                               </span>
                             </div>
                           )}

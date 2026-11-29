@@ -948,6 +948,134 @@ export function evaluatePlayerAiCommander(
   }
 
   // =========================================================================
+  // PRIORITY 4B: Mobilize Player Armies Stationed Inside Allied Cities (`stationedArmies`)
+  // Ensures expeditionary forces parked in allied territory march into enemy provinces or frontline ports!
+  // =========================================================================
+  if (newMovements.length < stanceProfile.maxTotalMoves) {
+    for (const hostTerr of Object.values(workingTerritories)) {
+      if (newMovements.length >= stanceProfile.maxTotalMoves) break;
+      if (
+        !hostTerr ||
+        hostTerr.ownerId === playerNationId ||
+        busyOriginIds.has(hostTerr.id) ||
+        !hostTerr.stationedArmies ||
+        hostTerr.stationedArmies.length === 0
+      ) {
+        continue;
+      }
+      const playerStationed = hostTerr.stationedArmies.find(
+        (st) => st.ownerId === playerNationId && st.troops >= MIN_AI_MARCH_TROOPS
+      );
+      if (!playerStationed) continue;
+
+      const sendTroops = Math.floor(playerStationed.troops);
+      const srcUnits = playerStationed.units || {
+        infantry: sendTroops,
+        armor: 0,
+        airDrone: 0,
+      };
+
+      // Pick best reachable enemy province (adjacent enemy first, then strategic enemy target, then player frontline)
+      const candidateTargets = [
+        ...strategicEnemyProvinces,
+        ...allEnemyRemainingProvinces,
+      ];
+      const sortedEnemyTargets = [...new Map(candidateTargets.map((t) => [t.id, t])).values()]
+        .filter((et) => {
+          const inc = incomingPlayerTroopsByTarget[et.id] || 0;
+          return sendTroops + inc >= Math.max(800, et.garrison * stanceProfile.attackRatioThreshold);
+        })
+        .sort(
+          (a, b) =>
+            sphericalDegDist(hostTerr.centroid, a.centroid) -
+            sphericalDegDist(hostTerr.centroid, b.centroid)
+        );
+
+      let chosenRouteHops: string[] | null = null;
+      let chosenTarget: Territory | null = null;
+      let chosenIsAttack = false;
+
+      for (const et of sortedEnemyTargets.slice(0, 6)) {
+        const rt = findArmyRouteAStar({
+          fromId: hostTerr.id,
+          toId: et.id,
+          moverNationId: playerNationId,
+          territories: workingTerritories,
+          nations,
+          relations,
+          wars,
+          allowTargetWarDeclaration: false,
+        });
+        if (rt.reachable && rt.hops.length > 0) {
+          chosenRouteHops = rt.hops;
+          chosenTarget = et;
+          chosenIsAttack = true;
+          break;
+        }
+      }
+
+      if (!chosenTarget && primaryFrontTargets.length > 0) {
+        const nearestFront = [...primaryFrontTargets].sort(
+          (a, b) =>
+            sphericalDegDist(hostTerr.centroid, a.centroid) -
+            sphericalDegDist(hostTerr.centroid, b.centroid)
+        )[0];
+        if (nearestFront) {
+          const rt = findArmyRouteAStar({
+            fromId: hostTerr.id,
+            toId: nearestFront.id,
+            moverNationId: playerNationId,
+            territories: workingTerritories,
+            nations,
+            relations,
+            wars,
+            allowTargetWarDeclaration: false,
+          });
+          if (rt.reachable && rt.hops.length > 0) {
+            chosenRouteHops = rt.hops;
+            chosenTarget = nearestFront;
+            chosenIsAttack = false;
+          }
+        }
+      }
+
+      if (chosenTarget && chosenRouteHops && chosenRouteHops.length > 0) {
+        const nextStationed = hostTerr.stationedArmies.filter(
+          (st) => st.ownerId !== playerNationId
+        );
+        workingTerritories[hostTerr.id] = {
+          ...hostTerr,
+          stationedArmies: nextStationed.length > 0 ? nextStationed : undefined,
+        };
+        busyOriginIds.add(hostTerr.id);
+        incomingPlayerTroopsByTarget[chosenTarget.id] =
+          (incomingPlayerTroopsByTarget[chosenTarget.id] || 0) + sendTroops;
+        const firstHop = chosenRouteHops[0];
+        const firstHopTerr = workingTerritories[firstHop];
+        newMovements.push({
+          id: `mv_ai_stn_${tick}_${hostTerr.id}_${chosenTarget.id}_${newMovements.length}`,
+          ownerId: playerNationId,
+          fromTerritoryId: hostTerr.id,
+          toTerritoryId: firstHop,
+          routeQueue: chosenRouteHops.slice(1),
+          finalDestinationId: chosenTarget.id,
+          troops: sendTroops,
+          units: srcUnits,
+          progress: 0,
+          isAttack:
+            chosenIsAttack &&
+            Boolean(
+              firstHopTerr &&
+                firstHopTerr.ownerId !== playerNationId &&
+                enemyIds.has(firstHopTerr.ownerId)
+            ),
+        });
+        summaryLabels.push(`${chosenTarget.name} müttefik üs sevkiyatı`);
+      }
+    }
+  }
+
+  // =========================================================================
   // PRIORITY 5: Amphibious Coastal Landings & Anchored SeaArmy Disembarkation
   // Strictly targets PRIMARY war enemies (never sails off to distant empty ally coasts!)
   // =========================================================================

@@ -423,6 +423,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
           description:
             gameMode === 'EMPIRES_1440'
               ? `1440 İmparatorluklar Çağı senaryosu (${getCampaignDifficultyProfile(resolvedDifficulty).label} zorluk) aktif: Yatırım Tabanlı Araştırma, Teknoloji Avantajları ve Tımar Paşaları.`
+              : gameMode === 'WW2_1934'
+              ? `1 Ocak 1934 Fırtına Öncesi senaryosu (${getCampaignDifficultyProfile(resolvedDifficulty).label} zorluk) aktif: II. Dünya Savaşı arifesinde küresel sanayileşme, zırhlı doktrinler ve diplomasi.`
               : `2026 Çoklu Eyalet Strateji Haritası (${getCampaignDifficultyProfile(resolvedDifficulty).label} zorluk) aktif: Yatırım Tabanlı Araştırma, Teknoloji Avantajları ve Sancak Komutanları.`,
           type: 'ECONOMY',
         },
@@ -708,11 +710,21 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       return;
     }
     sound.playSelectTerritory();
-    set({
-      selectedTerritoryId: territoryId,
-      selectedSeaArmyId: null,
-      seaArmyOrderSourceId: null,
-      activeTab: 'NONE',
+    set((s) => {
+      const clickedTerr = s.territories[territoryId];
+      const isOwnedByPlayer = Boolean(
+        clickedTerr && clickedTerr.ownerId === s.playerNationId && !clickedTerr.isOccupied
+      );
+      // Keep AoH3 narrow left panel open when selecting a province on the interactive map!
+      const keepActiveTab =
+        s.activeTab === 'TERRITORY' ||
+        ((s.activeTab === 'MILITARY' || s.activeTab === 'ECONOMY') && isOwnedByPlayer);
+      return {
+        selectedTerritoryId: territoryId,
+        selectedSeaArmyId: null,
+        seaArmyOrderSourceId: null,
+        activeTab: keepActiveTab ? s.activeTab : 'NONE',
+      };
     });
   },
 });

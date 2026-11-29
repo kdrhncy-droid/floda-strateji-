@@ -170,15 +170,48 @@ export function transformBundleTo1440Scenario(
       };
     });
 
+  // Group legacy (non-dense) provinces by country for partitioned-realm contiguity inheritance
+  const legacySiblingsByCountry: Record<string, Territory[]> = {};
+  const partitionedCountries = new Set<string>();
+  Object.keys(PROVINCE_OWNER_OVERRIDES_1440).forEach((pid) => {
+    partitionedCountries.add(pid.split('_')[0]);
+  });
+  Object.values(baseBundle.territories).forEach((t) => {
+    if (t.isDenseSubDistrict) return;
+    const cid = t.id.split('_')[0];
+    if (!legacySiblingsByCountry[cid]) legacySiblingsByCountry[cid] = [];
+    legacySiblingsByCountry[cid].push(t);
+  });
+
   // 2. Reassign all world provinces to the Historical Empires so 100% of world landmasses are rendered!
   baseBundle.features.forEach((feat) => {
     const baseCountryId = feat.id.split('_')[0];
     const baseT = baseBundle.territories[feat.id];
     if (!baseT) return;
 
-    let targetEmpireId =
-      PROVINCE_OWNER_OVERRIDES_1440[feat.id] ??
-      countryToEmpireId[baseCountryId];
+    let targetEmpireId = PROVINCE_OWNER_OVERRIDES_1440[feat.id];
+    if (!targetEmpireId && baseT.isDenseSubDistrict && partitionedCountries.has(baseCountryId)) {
+      const siblings = legacySiblingsByCountry[baseCountryId] || [];
+      let nearestSibling: Territory | null = null;
+      let nearestDist = Infinity;
+      for (const sib of siblings) {
+        const d =
+          (baseT.centroid[0] - sib.centroid[0]) ** 2 +
+          (baseT.centroid[1] - sib.centroid[1]) ** 2;
+        if (d < nearestDist) {
+          nearestDist = d;
+          nearestSibling = sib;
+        }
+      }
+      if (nearestSibling) {
+        targetEmpireId =
+          PROVINCE_OWNER_OVERRIDES_1440[nearestSibling.id] ??
+          countryToEmpireId[baseCountryId];
+      }
+    }
+    if (!targetEmpireId) {
+      targetEmpireId = countryToEmpireId[baseCountryId];
+    }
     if (!targetEmpireId) {
       let bestId = '792';
       let bestDist = Infinity;
@@ -263,7 +296,7 @@ export function transformBundleTo1440Scenario(
       }
       if (scaleTarget) {
         p.baseGdp = Math.max(
-          p.isCapital ? 55 : 22,
+          p.isCapital ? 55 : p.isDenseSubDistrict ? 8 : 16,
           Math.round(p.baseGdp * gdpFactor)
         );
       }
