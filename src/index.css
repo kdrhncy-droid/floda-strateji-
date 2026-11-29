@@ -254,6 +254,10 @@
     padding: 0.7rem !important;
   }
 
+  .hud-drawer-wrapper .hud-drawer-size-btn {
+    display: none !important;
+  }
+
   /* Prevent multi-column desktop grids from crushing inside the narrow 396px AoH3 left panel */
   .hud-drawer-wrapper .hud-drawer-body .lg\:grid-cols-12,
   .hud-drawer-wrapper .hud-drawer-body .lg\:grid-cols-3,
@@ -564,6 +568,10 @@
     line-height: 1.15 !important;
   }
 
+  .hud-drawer-wrapper[data-drawer-tab] .hud-drawer-size-btn {
+    display: none !important;
+  }
+
   .hud-drawer-wrapper[data-drawer-tab] .hud-drawer-body {
     padding: 0.5rem 0.65rem 0.75rem !important;
     overflow-y: auto !important;
@@ -725,6 +733,10 @@
     flex: 0 1 auto;
     min-height: 0;
     max-height: 50dvh !important;
+  }
+
+  .hud-app-drawer-open .hud-minimap-dock {
+    display: none !important;
   }
 }
 

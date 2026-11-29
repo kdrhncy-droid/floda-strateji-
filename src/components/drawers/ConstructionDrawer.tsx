@@ -276,49 +276,6 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
     return [...bldItems, ...specItems];
   }, [gameMode, playerNation.unlockedTechs]);
 
-  const filteredItems = useMemo(() => {
-    if (category === 'ALL') return catalogItems;
-    return catalogItems.filter((item) => item.categories.includes(category));
-  }, [catalogItems, category]);
-
-  const activeItem =
-    filteredItems.find((i) => i.id === selectedItemId) ||
-    catalogItems.find((i) => i.id === selectedItemId) ||
-    filteredItems[0] ||
-    catalogItems[0];
-
-  // Sync active construction selection to App so clicking a province on the open map immediately builds
-  useEffect(() => {
-    if (!onChangeConstructionSelection) return;
-    if (!activeItem) {
-      onChangeConstructionSelection(null);
-      return;
-    }
-    if (activeItem.kind === 'BUILDING') {
-      if (
-        activeConstructionSelection?.kind !== 'BUILDING' ||
-        activeConstructionSelection.building !== activeItem.buildingType
-      ) {
-        onChangeConstructionSelection({
-          kind: 'BUILDING',
-          building: activeItem.buildingType,
-        });
-      }
-    } else if (
-      activeConstructionSelection?.kind !== 'SPECIALTY' ||
-      activeConstructionSelection.specialtyId !== activeItem.option.id
-    ) {
-      onChangeConstructionSelection({
-        kind: 'SPECIALTY',
-        specialtyId: activeItem.option.id,
-      });
-    }
-  }, [
-    activeItem,
-    activeConstructionSelection,
-    onChangeConstructionSelection,
-  ]);
-
   // Built / Eligible counts + ongoing progress per item
   const itemCountsAndStats = useMemo(() => {
     const map: Record<
@@ -370,6 +327,62 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
     }
     return map;
   }, [catalogItems, ownedTerritories, playerNation.capitalTerritoryId]);
+
+  const visibleCatalogItems = useMemo(() => {
+    if (ownedTerritories.length === 0) return catalogItems;
+    return catalogItems.filter((item) => {
+      if (item.kind === 'SPECIALTY') {
+        return (itemCountsAndStats[item.id]?.eligibleTotal ?? 0) > 0;
+      }
+      return true;
+    });
+  }, [catalogItems, itemCountsAndStats, ownedTerritories.length]);
+
+  const filteredItems = useMemo(() => {
+    if (category === 'ALL') return visibleCatalogItems;
+    return visibleCatalogItems.filter((item) => item.categories.includes(category));
+  }, [visibleCatalogItems, category]);
+
+  const activeItem =
+    filteredItems.find((i) => i.id === selectedItemId) ?? filteredItems[0] ?? null;
+
+  useEffect(() => {
+    if (activeItem && activeItem.id !== selectedItemId) {
+      setSelectedItemId(activeItem.id);
+    }
+  }, [activeItem, selectedItemId]);
+
+  // Sync active construction selection to App so clicking a province on the open map immediately builds
+  useEffect(() => {
+    if (!onChangeConstructionSelection) return;
+    if (!activeItem) {
+      onChangeConstructionSelection(null);
+      return;
+    }
+    if (activeItem.kind === 'BUILDING') {
+      if (
+        activeConstructionSelection?.kind !== 'BUILDING' ||
+        activeConstructionSelection.building !== activeItem.buildingType
+      ) {
+        onChangeConstructionSelection({
+          kind: 'BUILDING',
+          building: activeItem.buildingType,
+        });
+      }
+    } else if (
+      activeConstructionSelection?.kind !== 'SPECIALTY' ||
+      activeConstructionSelection.specialtyId !== activeItem.option.id
+    ) {
+      onChangeConstructionSelection({
+        kind: 'SPECIALTY',
+        specialtyId: activeItem.option.id,
+      });
+    }
+  }, [
+    activeItem,
+    activeConstructionSelection,
+    onChangeConstructionSelection,
+  ]);
 
   const cityRows = useMemo(() => {
     if (!activeItem) return [];
@@ -486,13 +499,16 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
   };
 
   return (
-    <div className="space-y-2.5" data-testid="construction-drawer">
+    <div
+      className="flex flex-col gap-2 lg:h-full lg:min-h-0"
+      data-testid="construction-drawer"
+    >
       {/* Compact Treasury + Active Open-Map Build Indicator */}
-      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[#19140e] border border-[#caa15a]/40 text-[11px]">
-        <span className="inline-flex items-center gap-1.5 font-bold text-[#f3ead7] truncate">
+      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[#19140e] border border-[#caa15a]/40 text-[11px] shrink-0">
+        <span className="inline-flex items-center gap-1.5 font-bold text-[#f3ead7] min-w-0">
           <Hammer className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
           <span className="truncate">
-            {activeItem ? `${activeItem.title} · Haritadan tıkla inşa et` : 'Yapı Seçin'}
+            {activeItem ? `${activeItem.title} · Haritadan tıkla` : 'Yapı Seçin'}
           </span>
         </span>
         <span className="font-mono-num font-extrabold text-[#e0b86e] shrink-0">
@@ -504,7 +520,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
       <div
         role="tablist"
         aria-label="İnşaat kategorileri"
-        className="grid grid-cols-5 gap-1 bg-[#100d09] p-1 rounded-xl border border-[#caa15a]/30"
+        className="grid grid-cols-5 gap-1 bg-[#100d09] p-1 rounded-xl border border-[#caa15a]/30 shrink-0"
       >
         {(
           [
@@ -526,8 +542,15 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
               onClick={() => {
                 sound.playClick();
                 setCategory(tab.id);
+                const nextList =
+                  tab.id === 'ALL'
+                    ? visibleCatalogItems
+                    : visibleCatalogItems.filter((item) => item.categories.includes(tab.id));
+                if (nextList.length > 0 && !nextList.some((i) => i.id === selectedItemId)) {
+                  setSelectedItemId(nextList[0].id);
+                }
               }}
-              className={`min-h-[34px] px-1 py-1 rounded-lg text-[10.5px] font-bold transition-colors truncate cursor-pointer ${
+              className={`min-h-[32px] px-1 py-1 rounded-lg text-[10.5px] font-bold transition-colors truncate cursor-pointer ${
                 active
                   ? 'bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14100c] shadow'
                   : 'text-[#d8cbb5] hover:text-white'
@@ -540,7 +563,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
       </div>
 
       {/* AoH3 Vertical Oil-Painting Building Cards (No Locked Buildings, Zero Prose Paragraphs) */}
-      <div className="space-y-2 max-h-[268px] overflow-y-auto pr-0.5">
+      <div className="space-y-1.5 max-h-[148px] sm:max-h-[172px] [@media(max-height:540px)]:max-h-[116px] lg:max-h-none lg:flex-[53] lg:min-h-0 overflow-y-auto pr-0.5">
         {filteredItems.map((item) => {
           const isSelected = activeItem?.id === item.id;
           const stats = itemCountsAndStats[item.id] || {
@@ -582,7 +605,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                   className="flex items-stretch flex-1 min-w-0 text-left cursor-pointer"
                 >
                   <div
-                    className="relative w-[84px] shrink-0 overflow-hidden border-r border-[#caa15a]/30"
+                    className="relative w-[72px] sm:w-[80px] shrink-0 overflow-hidden border-r border-[#caa15a]/30"
                     style={{ background: item.artwork.fallbackGradient }}
                   >
                     {!imgBroken && (
@@ -600,7 +623,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                           }))
                         }
                         style={{ objectPosition: item.artwork.objectPosition }}
-                        className="w-full h-full object-cover min-h-[72px]"
+                        className="w-full h-full object-cover min-h-[64px]"
                       />
                     )}
                     <div className="absolute top-1 left-1 w-5 h-5 rounded bg-black/70 border border-[#caa15a]/45 flex items-center justify-center text-[#e0b86e]">
@@ -624,9 +647,9 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                   </div>
 
                   {/* Center/Right: Title + Built/Eligible + Cost/Days + Bright Emerald Numeric Bonuses */}
-                  <div className="flex-1 min-w-0 px-2.5 py-1.5 flex flex-col justify-between gap-1">
-                    <div className="flex items-center justify-between gap-1.5 min-w-0">
-                      <span className="font-display text-xs font-bold text-[#faf3e3] truncate">
+                  <div className="flex-1 min-w-0 px-2.5 py-1.5 flex flex-col justify-between gap-0.5">
+                    <div className="flex items-start justify-between gap-1.5 min-w-0">
+                      <span className="font-display text-[11.5px] font-bold text-[#faf3e3] leading-tight line-clamp-2">
                         {item.title}
                       </span>
                       <span
@@ -653,7 +676,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] font-mono-num font-bold text-emerald-400 leading-tight">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-mono-num font-bold text-emerald-400 leading-tight">
                       {item.numericBonuses.map((line, i) => (
                         <span key={i} className="truncate">
                           {line}
@@ -698,8 +721,8 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
 
       {/* Selected Building Eligible Cities List (With Emerald Before -> After Gain) */}
       {activeItem && (
-        <div className="bg-[#120e0a] border border-[#caa15a]/35 rounded-xl p-2 space-y-1.5">
-          <div className="flex items-center justify-between gap-2 px-1">
+        <div className="bg-[#120e0a] border border-[#caa15a]/35 rounded-xl p-2 flex flex-col gap-1.5 lg:flex-[47] lg:min-h-0">
+          <div className="flex items-center justify-between gap-2 px-1 shrink-0">
             <span className="text-[11px] font-bold text-[#e0b86e] truncate">
               {activeItem.title} — Uygun Şehirler
             </span>
@@ -710,7 +733,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
 
           <div
             data-testid="construction-city-list"
-            className="space-y-1 max-h-[210px] overflow-y-auto pr-0.5"
+            className="space-y-1 max-h-[156px] sm:max-h-[188px] [@media(max-height:540px)]:max-h-[120px] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-y-auto pr-0.5"
           >
             {cityRows.length === 0 ? (
               <div className="p-3 rounded-lg bg-[#17120d] border border-[#caa15a]/20 text-center text-[11px] text-[#9b8e78]">

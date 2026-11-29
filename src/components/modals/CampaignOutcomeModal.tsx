@@ -16,6 +16,7 @@ import { formatGameDate } from '../../engine/simulationEngine';
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import { cleanNationName } from '../../utils/formatters';
 import { useAccessibleDialog } from '../../hooks/useAccessibleDialog';
+import { getScenarioCampaignLabel } from '../../data/scenarioRegistry';
 import { getTechArtwork } from '../drawers/techArtwork';
 
 interface CampaignOutcomeModalProps {
@@ -151,11 +152,7 @@ export const CampaignOutcomeModal: React.FC<CampaignOutcomeModalProps> = ({
                   {nationName}
                 </div>
                 <div className="text-[11px] text-[#b8a990]">
-                  {gameMode === 'EMPIRES_1440'
-                    ? '1440 İmparatorluklar Çağı'
-                    : gameMode === 'WW2_1934'
-                      ? '1934: Fırtına Öncesi Sessizlik'
-                      : '2026 Küresel Strateji'}
+                  {getScenarioCampaignLabel(gameMode)}
                 </div>
               </div>
             </div>

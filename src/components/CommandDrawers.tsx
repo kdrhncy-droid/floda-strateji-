@@ -170,7 +170,7 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
             <button
               type="button"
               onClick={cycleSizeMode}
-              className="lg:hidden px-2.5 min-h-[34px] sm:min-h-[36px] rounded-xl text-[11px] font-semibold bg-[#1b1510] hover:bg-[#261d14] text-[#e0b86e] border border-[#caa15a]/35 flex items-center gap-1 transition-colors cursor-pointer"
+              className="hud-drawer-size-btn lg:hidden px-2.5 min-h-[34px] sm:min-h-[36px] rounded-xl text-[11px] font-semibold bg-[#1b1510] hover:bg-[#261d14] text-[#e0b86e] border border-[#caa15a]/35 flex items-center gap-1 transition-colors cursor-pointer"
               title="Panel Boyutunu Değiştir (Tam / Yarım / Haritayı Gör)"
             >
               {drawerSizeMode === 'MINIMIZED' ? (
@@ -203,7 +203,11 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
 
         {/* Scrollable Body */}
         {drawerSizeMode !== 'MINIMIZED' && (
-          <div className="hud-drawer-body p-3 sm:p-4 overflow-y-auto overflow-x-hidden flex-1 space-y-4">
+          <div
+            className={`hud-drawer-body p-3 sm:p-4 overflow-y-auto overflow-x-hidden flex-1 min-h-0 ${
+              activeTab === 'CONSTRUCTION' ? 'lg:overflow-hidden' : 'space-y-4'
+            }`}
+          >
             <Suspense fallback={<DrawerChunkFallback />}>
               {activeTab === 'TERRITORY' && <ProvinceDrawer {...props} />}
               {activeTab === 'ECONOMY' && <EconomyDrawer {...props} />}

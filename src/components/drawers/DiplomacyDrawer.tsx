@@ -411,7 +411,7 @@ export const DiplomacyDrawer: React.FC<CommandDrawersProps> = ({
       </div>
 
       {/* Clean AoH3 Nation Rows: [Flag | Country Name | Relation Score | Army Strength] */}
-      <div className="space-y-1 max-h-[420px] overflow-y-auto pr-0.5">
+      <div className="space-y-1 lg:max-h-[440px] lg:overflow-y-auto pr-0.5">
         {orderedRealms.length === 0 ? (
           <div className="p-4 text-center rounded-xl bg-[#16120e] border border-[#caa15a]/25 text-xs text-[#b8a990]">
             Bu filtreye uygun devlet bulunmuyor.

@@ -1,0 +1,163 @@
+import {
+  ActiveWar,
+  DiplomaticRelation,
+  MapMode,
+  Nation,
+  Territory,
+} from '../types/game';
+
+/**
+ * Tracks province ownership changes across immutable `territories` references
+ * with zero per-tick string allocations when ownership has not changed.
+ */
+export class OwnershipRevisionTracker {
+  private lastTerritoriesRef: Record<string, Territory> | null = null;
+  private ownersById = new Map<string, string>();
+  private rev = 0;
+
+  getRevision(territories: Record<string, Territory>): number {
+    if (territories === this.lastTerritoriesRef) {
+      return this.rev;
+    }
+
+    let count = 0;
+    let changed = false;
+    for (const id in territories) {
+      count += 1;
+      const ownerId = territories[id].ownerId;
+      if (this.ownersById.get(id) !== ownerId) {
+        changed = true;
+        break;
+      }
+    }
+    if (!changed && count !== this.ownersById.size) {
+      changed = true;
+    }
+
+    this.lastTerritoriesRef = territories;
+    if (changed) {
+      this.ownersById.clear();
+      for (const id in territories) {
+        this.ownersById.set(id, territories[id].ownerId);
+      }
+      this.rev += 1;
+    }
+    return this.rev;
+  }
+}
+
+/**
+ * Computes a lightweight visual hash of only the state that actually alters
+ * the offscreen polygon `baseCanvas` for the active `mapMode`.
+ *
+ * This prevents redrawing all 1,300+ province polygons on daily simulation ticks
+ * that only change treasury, manpower, garrisons, or unrelated diplomatic scores.
+ */
+export function computeBaseLayerVisualHash(params: {
+  mapMode: MapMode;
+  territories: Record<string, Territory>;
+  nations: Record<string, Nation>;
+  relations: Record<string, DiplomaticRelation>;
+  wars: ActiveWar[];
+  playerNationId: string;
+  fogOfWarEnabled: boolean;
+  visibleTerritoryIds: Set<string>;
+}): number {
+  const {
+    mapMode,
+    territories,
+    nations,
+    relations,
+    wars,
+    playerNationId,
+    fogOfWarEnabled,
+    visibleTerritoryIds,
+  } = params;
+
+  // FNV-1a 32-bit rolling hash (zero string allocation on hot path)
+  let h = 2166136261;
+  const mixInt = (v: number) => {
+    h ^= v | 0;
+    h = Math.imul(h, 16777619);
+  };
+  const mixStr = (s: string) => {
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    mixInt(0xff);
+  };
+
+  mixStr(mapMode);
+  mixStr(playerNationId);
+  mixInt(fogOfWarEnabled ? 1 : 0);
+
+  // Hash nation fill colors & ideology/religion if relevant to active mapMode
+  for (const nId in nations) {
+    const n = nations[nId];
+    mixStr(nId);
+    mixStr(n.color);
+    if (mapMode === 'IDEOLOGY') {
+      mixStr(n.ideology);
+    } else if (mapMode === 'DIPLOMATIC') {
+      if (n.vassalOf) mixStr(n.vassalOf);
+    }
+  }
+
+  // Hash per-territory visual properties relevant to the current mapMode
+  for (const id in territories) {
+    const t = territories[id];
+    mixStr(t.ownerId);
+    mixInt(t.isOccupied ? 1 : 0);
+    if (t.isOccupied && t.occupiedById) {
+      mixStr(t.occupiedById);
+    }
+    if (fogOfWarEnabled) {
+      mixInt(visibleTerritoryIds.has(id) ? 1 : 0);
+    }
+    if (mapMode === 'ECONOMIC') {
+      mixInt(Math.round(t.baseGdp * 10));
+      mixInt(Math.round(t.population));
+    } else if (mapMode === 'RESOURCES') {
+      mixStr(t.resource);
+    } else if (mapMode === 'MILITARY') {
+      mixInt(Math.round(t.garrison / 100));
+      mixInt(Math.round(t.unrest));
+    } else if (mapMode === 'RELIGION') {
+      mixStr(t.religion || '');
+      mixInt(t.missionary ? Math.round(t.missionary.progressDays) : 0);
+    } else if (mapMode === 'CULTURE') {
+      mixStr(t.culture || '');
+    } else if (mapMode === 'ASSIMILATION') {
+      mixInt(Math.round(t.assimilation ?? 100));
+      mixInt(t.isAssimilating ? 1 : 0);
+    } else if (mapMode === 'TERRAIN' || mapMode === 'WEATHER') {
+      mixStr(t.terrain || '');
+    }
+  }
+
+  // Wars affect border/occupation overlays and diplomatic mode
+  mixInt(wars.length);
+  for (let i = 0; i < wars.length; i++) {
+    const w = wars[i];
+    mixStr(w.id);
+    mixInt(w.attackers.length);
+    mixInt(w.defenders.length);
+  }
+
+  // Diplomatic relations only change base fills in DIPLOMATIC mode
+  if (mapMode === 'DIPLOMATIC') {
+    for (const k in relations) {
+      const r = relations[k];
+      if (r.nationA !== playerNationId && r.nationB !== playerNationId) continue;
+      mixStr(k);
+      mixInt(r.isAllied ? 1 : 0);
+      mixInt(r.hasNonAggression ? 1 : 0);
+      mixInt(r.hasMilitaryAccess ? 1 : 0);
+      mixInt(r.hasEmbargo ? 1 : 0);
+      mixInt(Math.round(r.score / 10));
+    }
+  }
+
+  return h >>> 0;
+}

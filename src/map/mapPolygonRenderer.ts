@@ -33,7 +33,7 @@ import {
 } from '../types/game';
 import { ClassifiedBorderMap } from './borderClassifier';
 import { MapGeometryCache } from './spatialIndex';
-import { drawNationFlagOnCanvas } from './nationFlagRenderer';
+import { drawCachedNationFlagOnCanvas } from './flagSpriteCache';
 import { renderCartographicOceanLayer } from './oceanCartographyRenderer';
 
 /** Deterministic 0..1 hash so each province keeps its shade between frames. */
@@ -849,8 +849,8 @@ export function renderArmyMovementsLayer(params: {
     ctx.fill();
     ctx.stroke();
 
-    // Graphical National Flag on Left of Marching Pill
-    drawNationFlagOnCanvas(
+    // Graphical National Flag on Left of Marching Pill (cached sprite)
+    drawCachedNationFlagOnCanvas(
       ctx,
       -pillW / 2 + 1.5,
       -pillH / 2 + 1.5,
@@ -1044,8 +1044,8 @@ export function renderSeaArmiesLayer(params: {
     ctx.fill();
     ctx.stroke();
 
-    // Flag on left
-    drawNationFlagOnCanvas(
+    // Flag on left (cached sprite)
+    drawCachedNationFlagOnCanvas(
       ctx,
       bx + 2,
       by + 2,

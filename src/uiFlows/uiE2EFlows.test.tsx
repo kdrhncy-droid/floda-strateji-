@@ -1107,6 +1107,143 @@ test('E2E UI Flow 7: WW2_1934 WorldRankingsSection, CampaignOutcomeModal, ArmyMo
   await mercView.unmount();
 });
 
+test('E2E UI Flow 8: ConstructionDrawer category switch syncs city list, hides 0/0 specialties, localizes upgrade toast, and TechTreeSection collapses future locked eras', async () => {
+  ensureHappyDomInstalled();
+  const { useGameStore } = await import('../store/useGameStore');
+  const { ConstructionDrawer } = await import(
+    '../components/drawers/ConstructionDrawer'
+  );
+  const { TechTreeSection } = await import(
+    '../components/drawers/government/TechTreeSection'
+  );
+  const { TECH_TREE } = await import('../data/world2026Data');
+  const { calculateNationEconomy } = await import('../engine/simulationEngine');
+
+  useGameStore.getState().selectScenarioMode('EMPIRES_1440');
+  useGameStore.getState().selectPlayerNation('792');
+  useGameStore.getState().startNewGame();
+  const s = useGameStore.getState();
+  const playerNation = s.nations['792'];
+  const econ = calculateNationEconomy(
+    playerNation,
+    s.territories,
+    s.nations,
+    s.relations,
+    s.movements,
+    s.wars,
+    'EMPIRES_1440'
+  );
+
+  // 1. ConstructionDrawer: hides 0/0 unbuildable specialties & syncs active item on category filter click
+  let latestSelection: unknown = null;
+  const conView = await mountComponent(
+    React.createElement(ConstructionDrawer, {
+      activeTab: 'CONSTRUCTION',
+      playerNation: { ...playerNation, treasury: 50000 },
+      playerEconomy: econ,
+      selectedTerritory: s.territories['792'],
+      territories: s.territories,
+      nations: s.nations,
+      relations: s.relations,
+      wars: s.wars,
+      movements: s.movements,
+      tick: s.tick,
+      gameMode: 'EMPIRES_1440',
+      onChangeConstructionSelection: (sel: unknown) => {
+        latestSelection = sel;
+      },
+      onSelectTerritory: () => {},
+      onUpgradeBuilding: () => {},
+      onBatchUpgradeBuilding: () => {},
+    } as unknown as Parameters<typeof ConstructionDrawer>[0])
+  );
+
+  assert.equal(
+    conView.container.querySelector('[data-testid="construction-item-spec:DOGALGAZ"]'),
+    null,
+    '0/0 unbuildable specialty DOGALGAZ must be hidden when player owns no natural gas territory'
+  );
+
+  const scienceBtn = conView.container.querySelector(
+    '[data-testid="construction-filter-SCIENCE"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(scienceBtn, 'Science category filter must render');
+  await act(async () => {
+    scienceBtn.click();
+  });
+
+  const conTextAfterScience = conView.container.textContent || '';
+  assert.ok(
+    conTextAfterScience.includes('Darülfünun & İlim Külliyesi · Haritadan tıkla') ||
+      conTextAfterScience.includes('Medrese · Haritadan tıkla') ||
+      conTextAfterScience.includes('Rasathane · Haritadan tıkla') ||
+      conTextAfterScience.includes('Mektep · Haritadan tıkla'),
+    `Active banner should immediately update to a SCIENCE building, got: ${conTextAfterScience.slice(0, 120)}`
+  );
+  assert.ok(
+    latestSelection &&
+      typeof latestSelection === 'object' &&
+      (latestSelection as { building?: string }).building !== 'factory',
+    'Open-map construction selection must sync away from bld:factory when filtering to SCIENCE'
+  );
+  await conView.unmount();
+
+  // 2. upgradeBuilding toast must use era-localized building name in EMPIRES_1440
+  const capId = playerNation.capitalTerritoryId;
+  useGameStore.setState((prev) => ({
+    nations: {
+      ...prev.nations,
+      '792': { ...prev.nations['792'], treasury: 50000 },
+    },
+  }));
+  useGameStore.getState().upgradeBuilding(capId, 'factory');
+  const toastAfterUpgrade = useGameStore.getState().toastMessage || '';
+  assert.ok(
+    toastAfterUpgrade.includes('İmalathane & Dokuma Tezgâhı'),
+    `upgradeBuilding toast should use 1440 localized title, got: ${toastAfterUpgrade}`
+  );
+
+  // 3. TechTreeSection: cap details & future locked eras start collapsed in LIST mode and expand on click
+  const techView = await mountComponent(
+    React.createElement(TechTreeSection, {
+      playerNation: useGameStore.getState().nations['792'],
+      playerEconomy: econ,
+      gameMode: 'EMPIRES_1440',
+      tick: 0,
+      activeTechTree: TECH_TREE,
+      onUnlockTech: () => {},
+      onStartResearch: () => {},
+    })
+  );
+
+  const listBtn = techView.container.querySelector(
+    '[data-testid="tech-layout-list-btn"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(listBtn, 'Tech layout list button must render');
+  await act(async () => {
+    listBtn.click();
+  });
+
+  const detailsBtn = techView.container.querySelector(
+    '[data-testid="tech-cap-details-toggle"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(detailsBtn, 'Cap details toggle button must render');
+  assert.equal(detailsBtn.getAttribute('aria-expanded'), 'false');
+
+  const era3Btn = techView.container.querySelector(
+    '[data-testid="tech-era-toggle-3"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(era3Btn, 'Era 3 collapsible toggle button must render');
+  assert.equal(era3Btn.getAttribute('aria-expanded'), 'false');
+
+  await act(async () => {
+    era3Btn.click();
+  });
+  assert.equal(era3Btn.getAttribute('aria-expanded'), 'true');
+  await techView.unmount();
+});
+
+
 
 
 

@@ -620,7 +620,7 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
               </span>
             </div>
 
-            <div className="divide-y divide-[#caa15a]/15 max-h-[300px] overflow-y-auto">
+            <div className="divide-y divide-[#caa15a]/15 lg:max-h-[300px] lg:overflow-y-auto">
               {ownedTerritoryDevRows.map(
                 ({ territory: t, resMeta, dev, quickInvest }) => {
                   const fillPct = Math.max(

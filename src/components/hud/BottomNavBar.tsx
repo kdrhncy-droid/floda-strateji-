@@ -17,7 +17,7 @@ interface BottomNavBarProps {
   onSetActiveTab: (tab: BottomDrawerTab) => void;
 }
 
-export const BottomNavBar: React.FC<BottomNavBarProps> = ({
+const BottomNavBarInner: React.FC<BottomNavBarProps> = ({
   activeTab,
   activeWarCount,
   techAdvantagePoints = 0,
@@ -99,3 +99,5 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
     </nav>
   );
 };
+
+export const BottomNavBar = React.memo(BottomNavBarInner);

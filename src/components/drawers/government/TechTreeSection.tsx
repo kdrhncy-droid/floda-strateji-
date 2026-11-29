@@ -3,6 +3,8 @@ import {
   AlertTriangle,
   Award,
   Check,
+  ChevronDown,
+  ChevronRight,
   Coins,
   FlaskConical,
   Info,
@@ -224,6 +226,10 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
   const [branchFilter, setBranchFilter] = useState<"ALL" | TechBranch>("ALL");
   const [selectedTechId, setSelectedTechId] = useState<string | null>(null);
   const [zoomLevel, setZoomLevel] = useState<TreeZoomLevel>(100);
+  const [showCapDetails, setShowCapDetails] = useState(false);
+  const [eraExpandOverrides, setEraExpandOverrides] = useState<
+    Record<number, boolean>
+  >({});
   const [userLayoutOverride, setUserLayoutOverride] = useState<
     "TREE" | "LIST" | null
   >(null);
@@ -691,21 +697,39 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
               <strong className="text-[#f3ead7]">+{monthlyGain.toFixed(1)}/ay</strong>{" "}
               (Günlük +{dailyResearchRate.toFixed(2)} RP)
             </span>
-            {researchProfile?.isCapped ? (
-              <span className="inline-flex items-center gap-1 text-amber-300 font-sans font-bold">
-                <AlertTriangle className="w-3 h-3 shrink-0" />
-                <span>Üst sınıra ulaşıldı (+{(monthlyGain - monthlyCap).toFixed(1)} taşma)</span>
-              </span>
-            ) : (
-              <span>
-                Tavan Kullanımı: <strong className="text-[#e0b86e]">%{capPct}</strong>
-              </span>
-            )}
+            <div className="flex items-center gap-2">
+              {researchProfile?.isCapped ? (
+                <span className="inline-flex items-center gap-1 text-amber-300 font-sans font-bold">
+                  <AlertTriangle className="w-3 h-3 shrink-0" />
+                  <span>Üst sınıra ulaşıldı (+{(monthlyGain - monthlyCap).toFixed(1)} taşma)</span>
+                </span>
+              ) : (
+                <span>
+                  Tavan Kullanımı: <strong className="text-[#e0b86e]">%{capPct}</strong>
+                </span>
+              )}
+              {researchProfile && (
+                <button
+                  type="button"
+                  data-testid="tech-cap-details-toggle"
+                  aria-expanded={showCapDetails}
+                  onClick={() => setShowCapDetails((prev) => !prev)}
+                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#1d1711] hover:bg-[#2a2117] border border-[#caa15a]/30 text-[10px] font-sans font-bold text-[#e0b86e] cursor-pointer"
+                >
+                  <span>{showCapDetails ? "Gizle" : "Detay"}</span>
+                  {showCapDetails ? (
+                    <ChevronDown className="w-3 h-3" />
+                  ) : (
+                    <ChevronRight className="w-3 h-3" />
+                  )}
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
         {/* Breakdown: Production & What Raises the Cap */}
-        {researchProfile && (
+        {researchProfile && showCapDetails && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1.5 border-t border-[#caa15a]/20 text-[10.5px] landscape-left-single-col">
             <div className="rounded-lg bg-[#120e0a] border border-[#caa15a]/20 p-2 space-y-1">
               <div className="font-bold text-[#e0b86e]">Aylık Üretim Kaynakları</div>
@@ -1022,14 +1046,47 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
             const unlockedInEra = eraTechs.filter((t) =>
               playerNation.unlockedTechs.includes(t.id)
             ).length;
+            const hasActiveInEra = eraTechs.some(
+              (t) => playerNation.activeResearch?.techId === t.id
+            );
+            const hasPrereqMetInEra = eraTechs.some(
+              (t) =>
+                !playerNation.unlockedTechs.includes(t.id) &&
+                (!t.prerequisite || playerNation.unlockedTechs.includes(t.prerequisite))
+            );
+            const defaultExpanded =
+              col.tier <= 1 ||
+              unlockedInEra > 0 ||
+              hasActiveInEra ||
+              hasPrereqMetInEra;
+            const isEraExpanded =
+              eraExpandOverrides[col.tier] ?? defaultExpanded;
 
             return (
               <div
                 key={col.tier}
                 className="rounded-xl bg-[#120e0a] border border-[#caa15a]/30 p-2.5 space-y-2"
               >
-                <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#caa15a]/20">
-                  <div className="min-w-0">
+                <button
+                  type="button"
+                  data-testid={`tech-era-toggle-${col.tier}`}
+                  aria-expanded={isEraExpanded}
+                  onClick={() =>
+                    setEraExpandOverrides((prev) => ({
+                      ...prev,
+                      [col.tier]: !isEraExpanded,
+                    }))
+                  }
+                  className={`w-full flex items-center justify-between gap-2 text-left cursor-pointer ${
+                    isEraExpanded ? "pb-1.5 border-b border-[#caa15a]/20" : ""
+                  }`}
+                >
+                  <div className="min-w-0 flex items-center gap-1.5">
+                    {isEraExpanded ? (
+                      <ChevronDown className="w-3.5 h-3.5 text-[#caa15a] shrink-0" />
+                    ) : (
+                      <ChevronRight className="w-3.5 h-3.5 text-[#caa15a] shrink-0" />
+                    )}
                     <div className="text-xs font-display font-bold text-[#e0b86e] truncate">
                       {col.title} · {col.subtitle}
                     </div>
@@ -1037,8 +1094,9 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
                   <span className="font-mono-num text-[10.5px] font-bold text-[#c5b79e] shrink-0">
                     {unlockedInEra}/{eraTechs.length} Açık
                   </span>
-                </div>
+                </button>
 
+                {isEraExpanded && (
                 <div className="grid grid-cols-1 gap-2">
                   {eraTechs.map((tech) => {
                     const st = computeTechMeta(tech);
@@ -1155,6 +1213,7 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
                     );
                   })}
                 </div>
+                )}
               </div>
             );
           })}
@@ -1547,11 +1606,11 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
       {inspectedTech && inspectedState && (
         <div
           data-testid="aoh3-tech-inspector"
-          className="sticky bottom-0 z-30 rounded-xl bg-[#17130f]/98 backdrop-blur-sm border border-[#caa15a]/45 px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-[0_-10px_24px_rgba(10,8,5,0.9)]"
+          className="rounded-xl bg-[#17130f] border border-[#caa15a]/45 p-2.5 flex flex-col gap-2 shadow-md"
         >
-          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <div className="flex items-start gap-2.5 min-w-0">
             <div
-              className="w-12 h-11 rounded-lg overflow-hidden shrink-0 border border-[#caa15a]/40 hidden xs:block sm:block"
+              className="w-10 h-10 rounded-lg overflow-hidden shrink-0 border border-[#caa15a]/40"
               style={{
                 background: getTechArtwork(
                   inspectedTech.artKey,
@@ -1575,7 +1634,7 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
             </div>
 
             <div className="min-w-0 space-y-0.5 flex-1">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-mono-num text-[#b8a990]">
+              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] font-mono-num text-[#b8a990]">
                 <span
                   className="font-sans font-bold uppercase tracking-wider"
                   style={{ color: inspectedState.branchCfg.color }}
@@ -1592,48 +1651,39 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
                   <>
                     <span>·</span>
                     <span className="text-amber-300 font-bold">
-                      +%{inspectedState.aot.penaltyPct} Çağ Ötesi
+                      +%{inspectedState.aot.penaltyPct}
                     </span>
                   </>
                 )}
                 {!inspectedState.isUnlocked && (
                   <>
                     <span>·</span>
-                    <span>
-                      ~{inspectedState.estMonths.toFixed(1)} Ay ({inspectedState.estDays}g)
-                    </span>
-                  </>
-                )}
-                {inspectedState.prereqDef && (
-                  <>
-                    <span>·</span>
-                    <span
-                      className={
-                        inspectedState.prereqMet
-                          ? "text-[#e0b86e]"
-                          : "text-rose-300"
-                      }
-                    >
-                      Ön Koşul:{" "}
-                      {inspectedState.prereqDef.shortTitle ??
-                        inspectedState.prereqDef.name}
-                    </span>
+                    <span>~{inspectedState.estDays}g</span>
                   </>
                 )}
               </div>
 
-              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                <h4 className="text-xs sm:text-sm font-display font-bold text-[#f3ead7]">
-                  {inspectedTech.name}
-                </h4>
-                <span className="text-[11px] font-semibold text-[#e0b86e]">
-                  {inspectedTech.effectLabel}
-                </span>
+              <h4 className="text-xs font-display font-bold text-[#f3ead7] leading-tight line-clamp-1">
+                {inspectedTech.name}
+              </h4>
+              <div className="text-[11px] font-semibold text-emerald-400 leading-tight line-clamp-1">
+                {inspectedTech.effectLabel}
               </div>
+              {inspectedState.prereqDef && (
+                <div
+                  className={`text-[10px] truncate ${
+                    inspectedState.prereqMet ? "text-[#e0b86e]" : "text-rose-300"
+                  }`}
+                >
+                  Ön Koşul:{" "}
+                  {inspectedState.prereqDef.shortTitle ??
+                    inspectedState.prereqDef.name}
+                </div>
+              )}
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() =>
@@ -1643,14 +1693,14 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
               }
               aria-label="Teknoloji açıklamasını göster"
               title="Basılı tutun veya dokunun: Tam açıklama"
-              className={`min-h-[44px] px-2.5 py-2 rounded-xl border text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer ${
+              className={`min-h-[38px] px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1 transition-colors shrink-0 cursor-pointer ${
                 hoverPopoverTechId === inspectedTech.id
                   ? "bg-[#caa15a]/25 border-[#caa15a] text-[#f3ead7]"
                   : "bg-[#1d1711] border-[#caa15a]/30 text-[#d8cbb5] hover:text-white"
               }`}
             >
               <Info className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden xs:inline">Detay</span>
+              <span>Detay</span>
             </button>
             <button
               type="button"
@@ -1661,7 +1711,7 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
                 !inspectedState.prereqMet
               }
               onClick={() => handleStartResearch(inspectedTech.id)}
-              className={`min-h-[44px] flex-1 sm:flex-initial px-4 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 cursor-pointer ${
+              className={`min-h-[38px] flex-1 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap flex items-center justify-center gap-1.5 cursor-pointer ${
                 inspectedState.isUnlocked
                   ? "bg-[#241c13] text-[#e0b86e] border border-[#e0b86e]/45 cursor-default"
                   : inspectedState.isActive

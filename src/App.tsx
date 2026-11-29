@@ -3,13 +3,22 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Suspense,
+  lazy,
+  startTransition,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useGameStore } from './store/useGameStore';
 import {
   calculateNationEconomy,
   computeNationManpowerCap,
 } from './engine/simulationEngine';
-import { BatchRecruitUnitMode } from './engine/empireAndArmyActions';
 import {
   getMostRecentSaveRecord,
   initSaveStorage,
@@ -22,7 +31,7 @@ import { computeWorldPowerRankings } from './engine/worldRankings';
 import { countUnreadNewsEvents } from './engine/newsNotifications';
 import { AoH3SelectionChips } from './components/hud/AoH3SelectionChips';
 import { DiplomaticOfferBanner } from './components/hud/DiplomaticOfferBanner';
-import { MapMacroMode, MapModePillBar } from './components/hud/MapModePillBar';
+import { MapModePillBar } from './components/hud/MapModePillBar';
 import { SelectedProvinceBar } from './components/hud/SelectedProvinceBar';
 import { SelectedSeaArmyBar } from './components/hud/SelectedSeaArmyBar';
 import { BottomNavBar } from './components/hud/BottomNavBar';
@@ -43,9 +52,11 @@ import {
   AssimilationManagementModal,
   PostPeaceAssimilationBanner,
 } from './components/modals/PostPeaceAssimilationModal';
-import { getClockSpeedProfile } from './engine/gameSettings';
 import { useTimelapsePlayback } from './hooks/useTimelapsePlayback';
 import { useGameKeyboardShortcuts } from './hooks/useGameKeyboardShortcuts';
+import { useSimulationLoop } from './hooks/useSimulationLoop';
+import { useMapMacroController } from './hooks/useMapMacroController';
+import { BottomDrawerTab, GameModeId } from './types/game';
 
 const CommandDrawers = lazy(() =>
   import('./components/CommandDrawers').then((m) => ({ default: m.CommandDrawers }))
@@ -94,10 +105,12 @@ const TimelapseArchiveModal = lazy(() =>
 import { WorldEventToastStack } from './components/hud/WorldEventToastStack';
 import { FullTextTooltipOverlay } from './components/hud/FullTextTooltipOverlay';
 import { LoadingSplashScreen } from './components/LoadingSplashScreen';
-import { performanceTelemetry } from './utils/performanceTelemetry';
 
 function GameAppInner() {
-  const store = useGameStore();
+  // Stable action references read once without subscribing to state changes
+  const actions = useMemo(() => useGameStore.getState(), []);
+
+  // Scoped shallow state subscription (avoids re-rendering on non-UI store fields like timelapse snapshots)
   const {
     screenState,
     gameMode,
@@ -142,7 +155,57 @@ function GameAppInner() {
     showSystemModal,
     campaignOutcome,
     pendingEnemyPeaceDictate,
-  } = store;
+    aiCommanderEnabled,
+    aiCommanderStance,
+  } = useGameStore(
+    useShallow((s) => ({
+      screenState: s.screenState,
+      gameMode: s.gameMode,
+      campaignDifficulty: s.campaignDifficulty,
+      playerNationId: s.playerNationId,
+      features: s.features,
+      nations: s.nations,
+      territories: s.territories,
+      relations: s.relations,
+      wars: s.wars,
+      battles: s.battles,
+      movements: s.movements,
+      seaArmies: s.seaArmies,
+      newsEvents: s.newsEvents,
+      lastSeenNewsId: s.lastSeenNewsId,
+      tick: s.tick,
+      hour: s.hour,
+      speed: s.speed,
+      mapMode: s.mapMode,
+      activeTab: s.activeTab,
+      selectedTerritoryId: s.selectedTerritoryId,
+      selectedSeaArmyId: s.selectedSeaArmyId,
+      armyOrderSourceId: s.armyOrderSourceId,
+      seaArmyOrderSourceId: s.seaArmyOrderSourceId,
+      moveRatio: s.moveRatio,
+      soundEnabled: s.soundEnabled,
+      settings: s.settings,
+      toastMessage: s.toastMessage,
+      activeCrisis: s.activeCrisis,
+      activeSuccession: s.activeSuccession,
+      incomingDiplomaticOffer: s.incomingDiplomaticOffer,
+      postPeaceAssimilationPrompt: s.postPeaceAssimilationPrompt,
+      showAssimilationModal: s.showAssimilationModal,
+      activeBattleOverviewTerritoryId: s.activeBattleOverviewTerritoryId,
+      activeWarModalId: s.activeWarModalId,
+      pendingWarMove: s.pendingWarMove,
+      pendingWarDeclarationTargetId: s.pendingWarDeclarationTargetId,
+      diplomaticEnvoys: s.diplomaticEnvoys,
+      activeWarAnnouncement: s.activeWarAnnouncement,
+      recentRecruitFeedback: s.recentRecruitFeedback,
+      showNewsDrawer: s.showNewsDrawer,
+      showSystemModal: s.showSystemModal,
+      campaignOutcome: s.campaignOutcome,
+      pendingEnemyPeaceDictate: s.pendingEnemyPeaceDictate,
+      aiCommanderEnabled: s.aiCommanderEnabled,
+      aiCommanderStance: s.aiCommanderStance,
+    }))
+  );
 
   const [isMusicPlaying, setIsMusicPlaying] = useState<boolean>(
     music.isPlaying
@@ -162,19 +225,18 @@ function GameAppInner() {
     const params = new URLSearchParams(window.location.search);
     return params.get('autostart') !== '1';
   });
-  const [macroMode, setMacroMode] = useState<MapMacroMode>('NONE');
   // AoH3 top-bar `-` / `+` plaque -> imperative zoom command for the world map.
   const [zoomCommand, setZoomCommand] = useState<{
     factor: number;
     seq: number;
   } | null>(null);
-  const handleMapZoom = (factor: number) =>
-    setZoomCommand((prev) => ({ factor, seq: (prev?.seq ?? 0) + 1 }));
-  const [macroRecruitUnitMode, setMacroRecruitUnitMode] =
-    useState<BatchRecruitUnitMode>('infantry');
-  const [batchMarchSourceIds, setBatchMarchSourceIds] = useState<string[]>([]);
-  const [batchMarchTargetPicking, setBatchMarchTargetPicking] = useState<boolean>(false);
-  const [batchMarchRatio, setBatchMarchRatio] = useState<number>(1);
+  const handleMapZoom = useCallback(
+    (factor: number) =>
+      setZoomCommand((prev) => ({ factor, seq: (prev?.seq ?? 0) + 1 })),
+    []
+  );
+  const handleZoomIn = useCallback(() => handleMapZoom(1.3), [handleMapZoom]);
+  const handleZoomOut = useCallback(() => handleMapZoom(0.77), [handleMapZoom]);
   const [focusCapitalSignal, setFocusCapitalSignal] = useState<number>(0);
   const [focusCoordsSignal, setFocusCoordsSignal] = useState<{
     coords: [number, number];
@@ -185,6 +247,77 @@ function GameAppInner() {
   );
   const inspectedNationIdRef = useRef<string | null>(null);
   inspectedNationIdRef.current = inspectedNationId;
+
+  const {
+    macroMode,
+    setMacroMode,
+    activateMacroMode,
+    startBatchMarchFromDrawer,
+    macroRecruitUnitMode,
+    setMacroRecruitUnitMode,
+    batchMarchSourceIds,
+    setBatchMarchSourceIds,
+    batchMarchTargetPicking,
+    setBatchMarchTargetPicking,
+    batchMarchRatio,
+    setBatchMarchRatio,
+    multiSelectedIds,
+    toggleBatchCity,
+    selectReadyBatchCities,
+    selectBorderBatchCities,
+    clearBatchCities,
+    handleMapSelectTerritory,
+  } = useMapMacroController();
+
+  const handleSetActiveTab = useCallback(
+    (tab: BottomDrawerTab) => {
+      startTransition(() => {
+        actions.setActiveTab(tab);
+      });
+    },
+    [actions]
+  );
+
+  const handleSelectScenarioMode = useCallback(
+    (mode: GameModeId) => {
+      startTransition(() => {
+        actions.selectScenarioMode(mode);
+      });
+    },
+    [actions]
+  );
+
+  const handleOpenSystemModal = useCallback(
+    () => actions.setShowSystemModal(true),
+    [actions]
+  );
+  const handleOpenNewsDrawer = useCallback(
+    () => actions.setShowNewsDrawer(true),
+    [actions]
+  );
+  const handleFocusCapital = useCallback(
+    () => setFocusCapitalSignal((v) => v + 1),
+    []
+  );
+  const handleInspectNation = useCallback(
+    (nId: string) => setInspectedNationId(nId),
+    []
+  );
+  const handleOpenWorldRankings = useCallback(() => {
+    setOpenRankingsSignal((v) => v + 1);
+    startTransition(() => {
+      actions.setActiveTab('MILITARY');
+    });
+  }, [actions]);
+  const handleCancelArmyOrder = useCallback(() => {
+    actions.setArmyOrderSourceId(null);
+    actions.setSeaArmyOrderSourceId(null);
+  }, [actions]);
+  const handleDismissToast = useCallback(
+    () => actions.showToast(null),
+    [actions]
+  );
+  const handleNoop = useCallback(() => {}, []);
 
   const playerWars = useMemo(
     () =>
@@ -273,43 +406,10 @@ function GameAppInner() {
     features,
     nations,
     territories,
-    setSpeed: store.setSpeed,
-    showToast: store.showToast,
+    setSpeed: actions.setSpeed,
+    showToast: actions.showToast,
     clearInspectedNation: () => setInspectedNationId(null),
   });
-
-  const toggleBatchCity = (territoryId: string) => {
-    setBatchMarchSourceIds((prev) =>
-      prev.includes(territoryId)
-        ? prev.filter((id) => id !== territoryId)
-        : [...prev, territoryId]
-    );
-  };
-
-  const selectReadyBatchCities = () => {
-    const ids = Object.values(territories)
-      .filter((t) => t.ownerId === playerNationId && t.garrison >= 1500)
-      .map((t) => t.id);
-    setBatchMarchSourceIds(ids);
-  };
-
-  const selectBorderBatchCities = () => {
-    const ids = Object.values(territories)
-      .filter((t) => {
-        if (t.ownerId !== playerNationId || t.garrison < 1500) return false;
-        return t.neighbors.some((nId) => {
-          const nb = territories[nId];
-          return Boolean(nb && nb.ownerId !== playerNationId);
-        });
-      })
-      .map((t) => t.id);
-    setBatchMarchSourceIds(ids);
-  };
-
-  const multiSelectedIds = useMemo(() => {
-    if (macroMode === 'BATCH_MARCH') return batchMarchSourceIds;
-    return undefined;
-  }, [macroMode, batchMarchSourceIds]);
 
   const unreadNewsCount = useMemo(
     () => countUnreadNewsEvents(newsEvents, lastSeenNewsId),
@@ -355,9 +455,9 @@ function GameAppInner() {
   useEffect(() => {
     if (!toastMessage) return;
     const durationMs = Math.min(5_200, Math.max(3_200, toastMessage.length * 36));
-    const t = setTimeout(() => store.showToast(null), durationMs);
+    const t = setTimeout(() => actions.showToast(null), durationMs);
     return () => clearTimeout(t);
-  }, [toastMessage, store.showToast]);
+  }, [toastMessage, actions]);
 
   // Automatic Save to IndexedDB at user-configured interval (only once when day tick changes)
   useEffect(() => {
@@ -367,9 +467,9 @@ function GameAppInner() {
       tick > 0 &&
       tick % settings.autoSaveIntervalDays === 0
     ) {
-      store.saveToSlot('AUTOSAVE');
+      actions.saveToSlot('AUTOSAVE');
     }
-  }, [screenState, tick, settings.autoSaveIntervalDays, store.saveToSlot]);
+  }, [screenState, tick, settings.autoSaveIntervalDays, actions]);
 
   useEffect(() => {
     sound.setVolumes(settings.masterVolume, settings.sfxVolume);
@@ -417,62 +517,26 @@ function GameAppInner() {
     setBatchMarchTargetPicking,
     setFocusCapitalSignal,
     setInspectedNationId,
-    togglePause: store.togglePause,
-    setSpeed: store.setSpeed,
-    setMapMode: store.setMapMode,
-    setArmyOrderSourceId: store.setArmyOrderSourceId,
-    setSeaArmyOrderSourceId: store.setSeaArmyOrderSourceId,
-    setActiveTab: store.setActiveTab,
-    selectTerritoryOnMap: store.selectTerritoryOnMap,
-    setSelectedSeaArmyId: store.setSelectedSeaArmyId,
+    togglePause: actions.togglePause,
+    setSpeed: actions.setSpeed,
+    setMapMode: actions.setMapMode,
+    setArmyOrderSourceId: actions.setArmyOrderSourceId,
+    setSeaArmyOrderSourceId: actions.setSeaArmyOrderSourceId,
+    setActiveTab: handleSetActiveTab,
+    selectTerritoryOnMap: actions.selectTerritoryOnMap,
+    setSelectedSeaArmyId: actions.setSelectedSeaArmyId,
   });
 
-  // Atomic Real-Time with Pause Simulation Loop (advances by hours every step!)
-  useEffect(() => {
-    if (
-      screenState !== 'PLAYING' ||
-      speed === 0 ||
-      activeCrisis ||
-      activeSuccession ||
-      pendingWarMove ||
-      pendingEnemyPeaceDictate
-    ) {
-      return;
-    }
-
-    const { intervalMs } = getClockSpeedProfile(speed);
-    if (intervalMs <= 0) return;
-
-    let cancelled = false;
-    let timerId: ReturnType<typeof setTimeout> | null = null;
-
-    const scheduleNext = (delayMs: number) => {
-      if (cancelled) return;
-      timerId = setTimeout(() => {
-        if (cancelled) return;
-        const startedAt = performance.now();
-        performanceTelemetry.recordSimulationTick();
-        useGameStore.getState().advanceGameTick();
-        const elapsed = performance.now() - startedAt;
-        // Guarantee at least one animation frame (16ms) of browser headroom at 5x speed
-        scheduleNext(Math.max(16, intervalMs - elapsed));
-      }, delayMs);
-    };
-
-    scheduleNext(intervalMs);
-
-    return () => {
-      cancelled = true;
-      if (timerId !== null) clearTimeout(timerId);
-    };
-  }, [
+  useSimulationLoop({
     screenState,
     speed,
-    activeCrisis,
-    activeSuccession,
-    pendingWarMove,
-    pendingEnemyPeaceDictate,
-  ]);
+    isPausedByModal: Boolean(
+      activeCrisis ||
+        activeSuccession ||
+        pendingWarMove ||
+        pendingEnemyPeaceDictate
+    ),
+  });
 
 
 
@@ -515,17 +579,19 @@ function GameAppInner() {
     [playerNation, territories]
   );
 
+  // Daily-throttled world power rank (avoids sorting all nations on hourly movement ticks)
   const playerWorldRank = useMemo(() => {
+    const s = useGameStore.getState();
     const list = computeWorldPowerRankings(
-      nations,
-      territories,
-      movements,
+      s.nations,
+      s.territories,
+      s.movements,
       gameMode,
       'SCORE'
     );
     const idx = list.findIndex((r) => r.nation.id === playerNation.id);
     return idx >= 0 ? idx + 1 : 1;
-  }, [nations, territories, movements, gameMode, playerNation.id]);
+  }, [tick, gameMode, playerNation.id, wars.length, screenState]);
 
   const selectedTerritory = selectedTerritoryId
     ? territories[selectedTerritoryId] || null
@@ -539,75 +605,61 @@ function GameAppInner() {
     [seaArmies, selectedSeaArmyId]
   );
 
-
-
-  const handleMapSelectTerritory = (terrId: string | null) => {
-    if (!terrId) {
-      store.selectTerritoryOnMap(null);
-      return;
+  const handleQuickBuildTerritory = useMemo(() => {
+    if (activeTab !== 'CONSTRUCTION' || !activeConstructionSelection) {
+      return null;
     }
-    const terr = territories[terrId];
-    if (screenState === 'TITLE_MENU') {
-      if (terr && nations[terr.ownerId]) {
-        store.selectPlayerNation(terr.ownerId);
-        store.selectTerritory(terrId);
+    return (terrId: string) => {
+      const s = useGameStore.getState();
+      const terr = s.territories[terrId];
+      if (!terr || terr.ownerId !== s.playerNationId) {
+        s.showToast(
+          'İnşaat yalnızca kendi kontrolünüzdeki eyaletlerde yapılabilir.'
+        );
+        return true;
       }
-      return;
-    }
-    if (macroMode !== 'NONE' && terr) {
-      if (macroMode === 'BATCH_MARCH') {
-        if (batchMarchTargetPicking && batchMarchSourceIds.length > 0) {
-          const prevMovementsCount = useGameStore.getState().movements.length;
-          store.executeBatchArmyMove(
-            batchMarchSourceIds,
-            terrId,
-            batchMarchRatio
-          );
-          const nextState = useGameStore.getState();
-          if (
-            nextState.movements.length > prevMovementsCount ||
-            Boolean(nextState.pendingWarMove)
-          ) {
-            setBatchMarchTargetPicking(false);
-            setBatchMarchSourceIds([]);
-            setMacroMode('NONE');
-          }
-          return;
-        }
-        if (terr.ownerId !== playerNationId) {
-          store.showToast('Kaynak ordu olarak yalnızca kendi şehirlerinizi seçebilirsiniz.');
-          return;
-        }
-        store.selectTerritoryOnMap(null);
-        toggleBatchCity(terrId);
-        return;
+      if (activeConstructionSelection.kind === 'BUILDING') {
+        s.upgradeBuilding(terrId, activeConstructionSelection.building);
+        return true;
       }
+      if (activeConstructionSelection.kind === 'SPECIALTY') {
+        s.investSpecialtyProduction(
+          [terrId],
+          activeConstructionSelection.specialtyId
+        );
+        return true;
+      }
+      return false;
+    };
+  }, [activeTab, activeConstructionSelection]);
 
-      if (terr.ownerId !== playerNationId) {
-        store.showToast('Makro işlem yalnızca kendi şehirlerimizde kullanılabilir.');
-        return;
-      }
-      if (macroMode === 'RECRUIT_INFANTRY') {
-        store.selectTerritoryOnMap(null);
-        if (macroRecruitUnitMode === 'MIXED') {
-          store.batchRecruitUnits('SINGLE_MAX', 'MIXED', terrId, 1);
-        } else if (macroRecruitUnitMode === 'armor') {
-          store.recruitUnit(terrId, 'armor', 1000, 440);
-        } else if (macroRecruitUnitMode === 'airDrone') {
-          store.recruitUnit(terrId, 'airDrone', 1000, 760);
-        } else {
-          store.recruitUnit(terrId, 'infantry', 1000, 280);
-        }
-      }
-      return;
-    }
-    store.selectTerritoryOnMap(terrId);
-  };
+  const minimapTopSlot = useMemo(
+    () =>
+      screenState !== 'TITLE_MENU' ? (
+        <WorldEventToastStack
+          newsEvents={newsEvents}
+          toastMessage={toastMessage}
+          isDrawerOpen={activeTab !== 'NONE'}
+          onDismissToast={handleDismissToast}
+          onOpenNewsFeed={handleOpenNewsDrawer}
+        />
+      ) : null,
+    [
+      screenState,
+      newsEvents,
+      toastMessage,
+      activeTab,
+      handleDismissToast,
+      handleOpenNewsDrawer,
+    ]
+  );
 
   return (
     <div
       data-ui-scale={settings.uiScale || 'STANDARD'}
-      className="relative w-screen h-[100dvh] overflow-hidden bg-[#060B16] select-none flex flex-col"
+      className={`relative w-screen h-[100dvh] overflow-hidden bg-[#060B16] select-none flex flex-col${
+        activeTab !== 'NONE' ? ' hud-app-drawer-open' : ''
+      }`}
     >
       {showBootSplash && (
         <LoadingSplashScreen
@@ -630,15 +682,15 @@ function GameAppInner() {
           hasSavedGame={hasSavedGame}
           mostRecentSaveMeta={mostRecentSaveMeta}
           settings={settings}
-          onUpdateSettings={store.updateSettings}
-          onSelectMode={store.selectScenarioMode}
-          onSelectNation={store.selectPlayerNation}
-          onSelectDifficulty={store.setCampaignDifficulty}
-          onStartNewGame={store.startNewGame}
-          onLoadSavedGame={store.loadMostRecentSave}
-          onLoadSaveRecord={store.loadRecord}
+          onUpdateSettings={actions.updateSettings}
+          onSelectMode={handleSelectScenarioMode}
+          onSelectNation={actions.selectPlayerNation}
+          onSelectDifficulty={actions.setCampaignDifficulty}
+          onStartNewGame={actions.startNewGame}
+          onLoadSavedGame={actions.loadMostRecentSave}
+          onLoadSaveRecord={actions.loadRecord}
           onPlayTimelapse={startTimelapsePlayback}
-          onShowToast={store.showToast}
+          onShowToast={actions.showToast}
         />
       )}
 
@@ -653,16 +705,16 @@ function GameAppInner() {
               territories={territories}
               tick={tick}
               gameMode={gameMode}
-              onContinueAfterVictory={store.continueAfterVictory}
-              onRestartCampaign={store.startNewGame}
+              onContinueAfterVictory={actions.continueAfterVictory}
+              onRestartCampaign={actions.startNewGame}
               onWatchTimelapse={() =>
-                startTimelapsePlayback(store.getLiveTimelapseSnapshot())
+                startTimelapsePlayback(actions.getLiveTimelapseSnapshot())
               }
               onReturnToTitleMenu={() => {
-                store.setSpeed(0);
+                actions.setSpeed(0);
                 setInspectedNationId(null);
                 setShowTimelapseArchiveModal(false);
-                store.setScreenState('TITLE_MENU');
+                actions.setScreenState('TITLE_MENU');
               }}
             />
           )}
@@ -670,9 +722,9 @@ function GameAppInner() {
         {!showBootSplash && !isTimelapseActive && screenState !== 'TITLE_MENU' && (activeCrisis || showNewsDrawer) && (
           <CrisisAndNewsModal
             activeCrisis={activeCrisis}
-            onResolveCrisis={store.resolveCrisis}
+            onResolveCrisis={actions.resolveCrisis}
             showNewsDrawer={showNewsDrawer}
-            onCloseNewsDrawer={() => store.setShowNewsDrawer(false)}
+            onCloseNewsDrawer={() => actions.setShowNewsDrawer(false)}
             newsEvents={newsEvents}
             gameMode={gameMode}
           />
@@ -684,33 +736,33 @@ function GameAppInner() {
             playerNation={playerNation}
             playerTreasury={playerNation?.treasury ?? 0}
             gameMode={gameMode}
-            onResolveChoice={store.resolveSuccessionChoice}
+            onResolveChoice={actions.resolveSuccessionChoice}
           />
         )}
 
         {!showBootSplash && !isTimelapseActive && screenState !== 'TITLE_MENU' && showSystemModal && (
           <SystemAndSaveModal
             isOpen={showSystemModal}
-            onClose={() => store.setShowSystemModal(false)}
+            onClose={() => actions.setShowSystemModal(false)}
             settings={settings}
-            onUpdateSettings={store.updateSettings}
+            onUpdateSettings={actions.updateSettings}
             campaignDifficulty={campaignDifficulty}
             soundEnabled={soundEnabled}
-            onToggleSound={store.toggleSound}
+            onToggleSound={actions.toggleSound}
             onReturnToTitleMenu={() => {
-              store.setSpeed(0);
+              actions.setSpeed(0);
               setInspectedNationId(null);
               setShowTimelapseArchiveModal(false);
-              store.setScreenState('TITLE_MENU');
+              actions.setScreenState('TITLE_MENU');
             }}
-            onSaveToSlot={store.saveToSlot}
-            onLoadRecord={store.loadRecord}
+            onSaveToSlot={actions.saveToSlot}
+            onLoadRecord={actions.loadRecord}
             onWatchCurrentTimelapse={() =>
-              startTimelapsePlayback(store.getLiveTimelapseSnapshot())
+              startTimelapsePlayback(actions.getLiveTimelapseSnapshot())
             }
             onOpenTimelapseArchive={() => setShowTimelapseArchiveModal(true)}
             onPlayTimelapse={startTimelapsePlayback}
-            onShowToast={store.showToast}
+            onShowToast={actions.showToast}
           />
         )}
 
@@ -719,9 +771,9 @@ function GameAppInner() {
             isOpen={showTimelapseArchiveModal}
             onClose={() => setShowTimelapseArchiveModal(false)}
             onPlayTimelapse={startTimelapsePlayback}
-            currentCampaignTimelapse={store.getLiveTimelapseSnapshot()}
+            currentCampaignTimelapse={actions.getLiveTimelapseSnapshot()}
             currentCampaignHasLiveSession={screenState !== 'TITLE_MENU'}
-            onShowToast={store.showToast}
+            onShowToast={actions.showToast}
           />
         )}
 
@@ -738,24 +790,18 @@ function GameAppInner() {
             tick={tick}
             gameMode={gameMode}
             campaignDifficulty={campaignDifficulty}
-            aiCommanderEnabled={store.aiCommanderEnabled}
-            aiCommanderStance={store.aiCommanderStance}
-            isPlayerAtWar={wars.some(
-              (w) =>
-                w.attackerId === playerNationId ||
-                w.defenderId === playerNationId ||
-                w.attackers.includes(playerNationId) ||
-                w.defenders.includes(playerNationId)
-            )}
-            onToggleAiCommander={store.toggleAiCommander}
-            onSetAiCommanderStance={store.setAiCommanderStance}
+            aiCommanderEnabled={aiCommanderEnabled}
+            aiCommanderStance={aiCommanderStance}
+            isPlayerAtWar={playerWars.length > 0}
+            onToggleAiCommander={actions.toggleAiCommander}
+            onSetAiCommanderStance={actions.setAiCommanderStance}
             onClose={() => setInspectedNationId(null)}
-            onSelectInspectedNation={(nId) => setInspectedNationId(nId)}
-            onSelectTerritory={store.selectTerritory}
-            onSetActiveTab={store.setActiveTab}
-            onDiplomaticAction={store.diplomaticAction}
-            onPeaceDeal={store.peaceDeal}
-            onOpenWarModal={(warId) => store.setActiveWarModalId(warId)}
+            onSelectInspectedNation={handleInspectNation}
+            onSelectTerritory={actions.selectTerritory}
+            onSetActiveTab={handleSetActiveTab}
+            onDiplomaticAction={actions.diplomaticAction}
+            onPeaceDeal={actions.peaceDeal}
+            onOpenWarModal={actions.setActiveWarModalId}
             seaArmies={seaArmies}
           />
         )}
@@ -768,13 +814,7 @@ function GameAppInner() {
             <UnifiedWarAndPeaceModal
               key={activeWarModalId}
               war={wars.find((w) => w.id === activeWarModalId)!}
-              playerWars={wars.filter(
-                (w) =>
-                  w.attackerId === playerNationId ||
-                  w.defenderId === playerNationId ||
-                  w.attackers.includes(playerNationId) ||
-                  w.defenders.includes(playerNationId)
-              )}
+              playerWars={playerWars}
               playerNationId={playerNationId}
               nations={nations}
               territories={territories}
@@ -783,10 +823,10 @@ function GameAppInner() {
               battles={battles}
               seaArmies={seaArmies}
               tick={tick}
-              onSelectWar={(warId) => store.setActiveWarModalId(warId)}
-              onClose={() => store.setActiveWarModalId(null)}
-              onCallAllyToWar={store.callAllyToWar}
-              onResolvePeaceConference={store.resolvePeaceConference}
+              onSelectWar={actions.setActiveWarModalId}
+              onClose={() => actions.setActiveWarModalId(null)}
+              onCallAllyToWar={actions.callAllyToWar}
+              onResolvePeaceConference={actions.resolvePeaceConference}
             />
           )}
 
@@ -799,9 +839,9 @@ function GameAppInner() {
             relations={relations}
             wars={wars}
             tick={tick}
-            onClose={() => store.openWarDeclarationModal(null)}
-            onConfirmWar={store.confirmWarDeclaration}
-            onQuickAction={store.diplomaticAction}
+            onClose={() => actions.openWarDeclarationModal(null)}
+            onConfirmWar={actions.confirmWarDeclaration}
+            onQuickAction={actions.diplomaticAction}
           />
         )}
       </Suspense>
@@ -811,7 +851,7 @@ function GameAppInner() {
           announcement={activeWarAnnouncement}
           playerNationId={playerNationId}
           nations={nations}
-          onDismiss={store.dismissWarAnnouncement}
+          onDismiss={actions.dismissWarAnnouncement}
         />
       )}
 
@@ -822,9 +862,9 @@ function GameAppInner() {
           territories={territories}
           seaArmies={seaArmies}
           hidden={isTimelapseActive}
-          onConfirmWarMove={store.confirmPendingWarMove}
-          onRequestMilitaryAccess={store.diplomaticAction}
-          onDismiss={() => store.setPendingWarMove(null)}
+          onConfirmWarMove={actions.confirmPendingWarMove}
+          onRequestMilitaryAccess={actions.diplomaticAction}
+          onDismiss={() => actions.setPendingWarMove(null)}
         />
       )}
 
@@ -838,7 +878,7 @@ function GameAppInner() {
             territories={territories}
             gameMode={gameMode}
             tick={tick}
-            onAccept={store.acceptEnemyPeaceDictate}
+            onAccept={actions.acceptEnemyPeaceDictate}
           />
         )}
 
@@ -855,21 +895,18 @@ function GameAppInner() {
           gameMode={gameMode}
           newsCount={unreadNewsCount}
           isMusicPlaying={isMusicPlaying}
-          onSetActiveTab={store.setActiveTab}
-          onSetSpeed={store.setSpeed}
-          onTogglePause={store.togglePause}
-          onOpenSystemModal={() => store.setShowSystemModal(true)}
-          onOpenNewsDrawer={() => store.setShowNewsDrawer(true)}
-          onFocusCapital={() => setFocusCapitalSignal((v) => v + 1)}
-          onInspectNation={(nId) => setInspectedNationId(nId)}
+          onSetActiveTab={handleSetActiveTab}
+          onSetSpeed={actions.setSpeed}
+          onTogglePause={actions.togglePause}
+          onOpenSystemModal={handleOpenSystemModal}
+          onOpenNewsDrawer={handleOpenNewsDrawer}
+          onFocusCapital={handleFocusCapital}
+          onInspectNation={handleInspectNation}
           playerWorldRank={playerWorldRank}
-          onOpenWorldRankings={() => {
-            setOpenRankingsSignal((v) => v + 1);
-            store.setActiveTab('MILITARY');
-          }}
+          onOpenWorldRankings={handleOpenWorldRankings}
           showZoomControls={settings.showZoomControls}
-          onZoomIn={() => handleMapZoom(1.3)}
-          onZoomOut={() => handleMapZoom(0.77)}
+          onZoomIn={handleZoomIn}
+          onZoomOut={handleZoomOut}
         />
       )}
 
@@ -905,9 +942,9 @@ function GameAppInner() {
               focusCoordsSignal={focusCoordsSignal}
               showMinimap={false}
               timelapseMode={true}
-              onSelectTerritory={() => {}}
-              onExecuteArmyMove={() => {}}
-              onCancelArmyOrder={() => {}}
+              onSelectTerritory={handleNoop}
+              onExecuteArmyMove={handleNoop}
+              onCancelArmyOrder={handleNoop}
             />
           ) : (
             <WorldMapCanvas
@@ -938,61 +975,21 @@ function GameAppInner() {
               gameMode={gameMode}
               focusCapitalSignal={focusCapitalSignal}
               focusCoordsSignal={focusCoordsSignal}
-              onSetMapMode={store.setMapMode}
+              onSetMapMode={actions.setMapMode}
               showMinimap={screenState !== 'TITLE_MENU'}
               hasBottomSelection={Boolean(
                 (selectedTerritory || selectedSeaArmy) &&
                   activeTab === 'NONE' &&
                   macroMode === 'NONE'
               )}
-              minimapTopSlot={
-                screenState !== 'TITLE_MENU' ? (
-                  <WorldEventToastStack
-                    newsEvents={newsEvents}
-                    toastMessage={toastMessage}
-                    isDrawerOpen={activeTab !== 'NONE'}
-                    onDismissToast={() => store.showToast(null)}
-                    onOpenNewsFeed={() => store.setShowNewsDrawer(true)}
-                  />
-                ) : null
-              }
-              onQuickBuildTerritory={
-                activeTab === 'CONSTRUCTION' && activeConstructionSelection
-                  ? (terrId: string) => {
-                      const terr = territories[terrId];
-                      if (!terr || terr.ownerId !== playerNationId) {
-                        store.showToast(
-                          'İnşaat yalnızca kendi kontrolünüzdeki eyaletlerde yapılabilir.'
-                        );
-                        return true;
-                      }
-                      if (activeConstructionSelection.kind === 'BUILDING') {
-                        store.upgradeBuilding(
-                          terrId,
-                          activeConstructionSelection.building
-                        );
-                        return true;
-                      }
-                      if (activeConstructionSelection.kind === 'SPECIALTY') {
-                        store.investSpecialtyProduction(
-                          [terrId],
-                          activeConstructionSelection.specialtyId
-                        );
-                        return true;
-                      }
-                      return false;
-                    }
-                  : null
-              }
+              minimapTopSlot={minimapTopSlot}
+              onQuickBuildTerritory={handleQuickBuildTerritory}
               onSelectTerritory={handleMapSelectTerritory}
-              onSelectSeaArmy={(id) => store.setSelectedSeaArmyId(id)}
-              onExecuteArmyMove={store.executeArmyMove}
-              onEmbarkToSea={store.executeEmbarkToSea}
-              onDisembarkFromSea={store.executeDisembarkFromSea}
-              onCancelArmyOrder={() => {
-                store.setArmyOrderSourceId(null);
-                store.setSeaArmyOrderSourceId(null);
-              }}
+              onSelectSeaArmy={actions.setSelectedSeaArmyId}
+              onExecuteArmyMove={actions.executeArmyMove}
+              onEmbarkToSea={actions.executeEmbarkToSea}
+              onDisembarkFromSea={actions.executeDisembarkFromSea}
+              onCancelArmyOrder={handleCancelArmyOrder}
             />
           ))}
 
@@ -1038,8 +1035,8 @@ function GameAppInner() {
                   pendingWarMove ||
                   pendingWarDeclarationTargetId
               )}
-              onCancelEnvoy={store.cancelDiplomaticEnvoy}
-              onInspectNation={(nId) => setInspectedNationId(nId)}
+              onCancelEnvoy={actions.cancelDiplomaticEnvoy}
+              onInspectNation={handleInspectNation}
             />
 
             <DiplomaticOfferBanner
@@ -1059,7 +1056,7 @@ function GameAppInner() {
                   pendingWarMove ||
                   pendingWarDeclarationTargetId
               )}
-              onRespond={store.respondToDiplomaticOffer}
+              onRespond={actions.respondToDiplomaticOffer}
             />
 
             <PostPeaceAssimilationBanner
@@ -1076,9 +1073,9 @@ function GameAppInner() {
                   pendingWarMove ||
                   pendingWarDeclarationTargetId
               )}
-              onOpenAssimilationScreen={store.openPostPeaceAssimilationScreen}
-              onBatchAssimilateNow={store.batchAssimilate}
-              onDismiss={store.dismissPostPeaceAssimilationPrompt}
+              onOpenAssimilationScreen={actions.openPostPeaceAssimilationScreen}
+              onBatchAssimilateNow={actions.batchAssimilate}
+              onDismiss={actions.dismissPostPeaceAssimilationPrompt}
             />
 
             <AssimilationManagementModal
@@ -1086,10 +1083,10 @@ function GameAppInner() {
               playerNation={nations[playerNationId]}
               territories={territories}
               highlightedTerritoryIds={postPeaceAssimilationPrompt?.territoryIds}
-              onClose={() => store.setShowAssimilationModal(false)}
-              onAssimilateTerritory={store.assimilateTerritory}
-              onBatchAssimilate={store.batchAssimilate}
-              onSelectTerritory={store.selectTerritory}
+              onClose={() => actions.setShowAssimilationModal(false)}
+              onAssimilateTerritory={actions.assimilateTerritory}
+              onBatchAssimilate={actions.batchAssimilate}
+              onSelectTerritory={actions.selectTerritory}
             />
 
             <MapModePillBar
@@ -1115,7 +1112,7 @@ function GameAppInner() {
                 nations={nations}
                 playerNationId={playerNationId}
                 label="SEVK"
-                onRemove={(id) => toggleBatchCity(id)}
+                onRemove={toggleBatchCity}
                 onClear={() => setBatchMarchSourceIds([])}
               />
             ) : null
@@ -1128,55 +1125,34 @@ function GameAppInner() {
                   nations={nations}
                   territories={territories}
                   wars={wars}
-                  onSetActiveTab={store.setActiveTab}
-                  onOpenWarModal={(warId) => store.setActiveWarModalId(warId)}
+                  onSetActiveTab={handleSetActiveTab}
+                  onOpenWarModal={actions.setActiveWarModalId}
                 />
               </div>
             ) : null
           }
-          onSetMapMode={store.setMapMode}
-          onSetMacroMode={(nextMode) => {
-            setMacroMode(nextMode);
-            if (nextMode !== 'BATCH_MARCH') {
-              setBatchMarchTargetPicking(false);
-            }
-            if (nextMode !== 'NONE') {
-              if (
-                nextMode === 'BATCH_MARCH' &&
-                batchMarchSourceIds.length === 0 &&
-                selectedTerritory &&
-                selectedTerritory.ownerId === playerNationId
-              ) {
-                setBatchMarchSourceIds([selectedTerritory.id]);
-              }
-              store.selectTerritoryOnMap(null);
-            }
-          }}
+          onSetMapMode={actions.setMapMode}
+          onSetMacroMode={activateMacroMode}
           onSetMacroRecruitUnitMode={setMacroRecruitUnitMode}
-          onBatchRecruitUnits={store.batchRecruitUnits}
+          onBatchRecruitUnits={actions.batchRecruitUnits}
           onToggleBatchCity={toggleBatchCity}
           onSelectReadyBatchCities={selectReadyBatchCities}
           onSelectBorderBatchCities={selectBorderBatchCities}
-          onClearBatchCities={() => {
-            setBatchMarchSourceIds([]);
-            setBatchMarchTargetPicking(false);
-          }}
+          onClearBatchCities={clearBatchCities}
           onSetBatchTargetPicking={setBatchMarchTargetPicking}
           onSetBatchMarchRatio={setBatchMarchRatio}
-          onDismissToast={() => store.showToast(null)}
+          onDismissToast={handleDismissToast}
         />
 
         {screenState === 'PLAYING' &&
           (activeTab === 'CONSTRUCTION' || activeTab === 'MILITARY') && (
-            <div className="fixed top-[92px] right-2 sm:top-[62px] lg:left-[calc(84px+min(396px,42vw)+12px)] lg:right-auto z-[19] pointer-events-none">
+            <div className="absolute top-2 right-2 lg:left-[calc(84px+min(396px,42vw)+12px)] lg:right-auto z-[19] pointer-events-none">
               <ProductionQueueHudWidget
                 playerNationId={playerNationId}
                 territories={territories}
                 gameMode={gameMode}
                 modernizedTier={playerNation?.modernizedArmyTier ?? 0}
-                onSelectTerritory={(id) => {
-                  store.selectTerritoryOnMap(id);
-                }}
+                onSelectTerritory={actions.selectTerritoryOnMap}
               />
             </div>
           )}
@@ -1195,24 +1171,24 @@ function GameAppInner() {
             fogOfWarEnabled={settings.fogOfWarEnabled}
             armyOrderSourceId={armyOrderSourceId}
             moveRatio={moveRatio}
-            onSetMoveRatio={store.setMoveRatio}
-            onStartArmyOrder={store.setArmyOrderSourceId}
+            onSetMoveRatio={actions.setMoveRatio}
+            onStartArmyOrder={actions.setArmyOrderSourceId}
             onQuickRecruitInfantry={(tId) =>
-              store.recruitUnit(tId, 'infantry', 1000, 280)
+              actions.recruitUnit(tId, 'infantry', 1000, 280)
             }
-            onRecruitUnit={store.recruitUnit}
-            onBatchRecruitUnits={store.batchRecruitUnits}
-            onAssimilateTerritory={store.assimilateTerritory}
-            onMergeArmies={store.mergeNeighborArmies}
-            onDisbandArmy={store.disbandArmy}
-            onLaunchNuclearStrike={store.launchNuclearStrike}
-            onSelectTerritory={store.selectTerritory}
-            onOpenFullDrawer={() => store.setActiveTab('TERRITORY')}
-            onInspectNation={(nId) => setInspectedNationId(nId)}
+            onRecruitUnit={actions.recruitUnit}
+            onBatchRecruitUnits={actions.batchRecruitUnits}
+            onAssimilateTerritory={actions.assimilateTerritory}
+            onMergeArmies={actions.mergeNeighborArmies}
+            onDisbandArmy={actions.disbandArmy}
+            onLaunchNuclearStrike={actions.launchNuclearStrike}
+            onSelectTerritory={actions.selectTerritory}
+            onOpenFullDrawer={() => handleSetActiveTab('TERRITORY')}
+            onInspectNation={handleInspectNation}
             onOpenBattleOverview={() =>
-              store.setActiveBattleOverviewTerritoryId(selectedTerritory.id)
+              actions.setActiveBattleOverviewTerritoryId(selectedTerritory.id)
             }
-            onClear={() => store.selectTerritoryOnMap(null)}
+            onClear={() => actions.selectTerritoryOnMap(null)}
           />
         )}
 
@@ -1227,10 +1203,10 @@ function GameAppInner() {
               gameMode={gameMode}
               seaArmyOrderSourceId={seaArmyOrderSourceId}
               moveRatio={moveRatio}
-              onSetMoveRatio={store.setMoveRatio}
-              onStartSeaArmyOrder={store.setSeaArmyOrderSourceId}
-              onDisbandSeaArmy={store.disbandSeaArmy}
-              onClear={() => store.setSelectedSeaArmyId(null)}
+              onSetMoveRatio={actions.setMoveRatio}
+              onStartSeaArmyOrder={actions.setSeaArmyOrderSourceId}
+              onDisbandSeaArmy={actions.disbandSeaArmy}
+              onClear={() => actions.setSelectedSeaArmyId(null)}
             />
           )}
 
@@ -1247,9 +1223,9 @@ function GameAppInner() {
                 nations={nations}
                 tick={tick}
                 gameMode={gameMode}
-                onClose={() => store.setActiveBattleOverviewTerritoryId(null)}
+                onClose={() => actions.setActiveBattleOverviewTerritoryId(null)}
                 onApplyTacticalOrder={(tactic) =>
-                  store.applyTacticalOrder(activeBattleOverviewTerritoryId, tactic)
+                  actions.applyTacticalOrder(activeBattleOverviewTerritoryId, tactic)
                 }
               />
             )}
@@ -1257,7 +1233,7 @@ function GameAppInner() {
           {activeTab !== 'NONE' && (
             <CommandDrawers
               activeTab={activeTab}
-              onClose={() => store.setActiveTab('NONE')}
+              onClose={() => handleSetActiveTab('NONE')}
               openRankingsSignal={openRankingsSignal}
               playerNation={playerNation}
               playerEconomy={playerEconomy}
@@ -1271,13 +1247,13 @@ function GameAppInner() {
               movements={movements}
               seaArmies={seaArmies}
               selectedSeaArmyId={selectedSeaArmyId}
-              aiCommanderEnabled={store.aiCommanderEnabled}
-              aiCommanderStance={store.aiCommanderStance}
+              aiCommanderEnabled={aiCommanderEnabled}
+              aiCommanderStance={aiCommanderStance}
               moveRatio={moveRatio}
-              onSetMoveRatio={store.setMoveRatio}
-              onStartArmyOrderMode={store.setArmyOrderSourceId}
+              onSetMoveRatio={actions.setMoveRatio}
+              onStartArmyOrderMode={actions.setArmyOrderSourceId}
               onSelectSeaArmy={(id) => {
-                store.setSelectedSeaArmyId(id);
+                actions.setSelectedSeaArmyId(id);
                 const fleet = seaArmies.find((s) => s.id === id);
                 if (fleet) {
                   setFocusCoordsSignal((prev) => ({
@@ -1287,8 +1263,8 @@ function GameAppInner() {
                 }
               }}
               onStartSeaArmyOrder={(id) => {
-                store.setSelectedSeaArmyId(id);
-                store.setSeaArmyOrderSourceId(id);
+                actions.setSelectedSeaArmyId(id);
+                actions.setSeaArmyOrderSourceId(id);
                 const fleet = seaArmies.find((s) => s.id === id);
                 if (fleet) {
                   setFocusCoordsSignal((prev) => ({
@@ -1297,64 +1273,53 @@ function GameAppInner() {
                   }));
                 }
               }}
-              onStartBatchMarch={() => {
-                setMacroMode('BATCH_MARCH');
-                setBatchMarchTargetPicking(false);
-                if (
-                  batchMarchSourceIds.length === 0 &&
-                  selectedTerritory &&
-                  selectedTerritory.ownerId === playerNationId
-                ) {
-                  setBatchMarchSourceIds([selectedTerritory.id]);
-                }
-                store.selectTerritoryOnMap(null);
-              }}
-              onToggleAiCommander={store.toggleAiCommander}
-              onSetAiCommanderStance={store.setAiCommanderStance}
-              onExecuteArmyMove={store.executeArmyMove}
-              onRecruitUnit={store.recruitUnit}
-              onBatchRecruitUnits={store.batchRecruitUnits}
-              onHireMercenary={store.hireMercenary}
-              onRecruitOrAssignGeneral={store.recruitOrAssignGeneral}
-              onUpgradeBuilding={store.upgradeBuilding}
-              onInvestSpecialtyProduction={store.investSpecialtyProduction}
+              onStartBatchMarch={startBatchMarchFromDrawer}
+              onToggleAiCommander={actions.toggleAiCommander}
+              onSetAiCommanderStance={actions.setAiCommanderStance}
+              onExecuteArmyMove={actions.executeArmyMove}
+              onRecruitUnit={actions.recruitUnit}
+              onBatchRecruitUnits={actions.batchRecruitUnits}
+              onHireMercenary={actions.hireMercenary}
+              onRecruitOrAssignGeneral={actions.recruitOrAssignGeneral}
+              onUpgradeBuilding={actions.upgradeBuilding}
+              onInvestSpecialtyProduction={actions.investSpecialtyProduction}
               activeConstructionSelection={activeConstructionSelection}
               onChangeConstructionSelection={setActiveConstructionSelection}
-              onAssimilateTerritory={store.assimilateTerritory}
-              onBatchAssimilate={store.batchAssimilate}
-              onBatchStabilityFestival={store.batchStabilityFestival}
-              onBatchUpgradeBuilding={store.batchUpgradeBuilding}
-              onBatchBorderMobilization={store.batchBorderMobilization}
-              onStartMissionary={store.startMissionary}
-              onFormEmpire={store.formEmpire}
-              onUpdateTaxRate={store.updateTaxRate}
-              onUpdateBudget={store.updateBudget}
-              onCentralBankIntervention={store.centralBankIntervention}
-              onIssueWarBonds={store.issueWarBonds}
-              onChangeIdeology={store.changeIdeology}
-              onStartResearch={store.startResearch}
-              onCancelResearch={store.cancelResearch}
-              onToggleAutoResearch={store.toggleAutoResearch}
-              onUpgradeTechAdvantage={store.upgradeTechAdvantage}
-              onOpenAssimilationModal={() => store.setShowAssimilationModal(true)}
-              onUnlockTech={store.unlockTech}
-              onEnactReform={store.enactReform}
-              onDiplomaticAction={store.diplomaticAction}
-              onOfferLandPurchase={store.offerLandPurchase}
-              onIssueProvinceUltimatum={store.issueProvinceUltimatum}
-              onPeaceDeal={store.peaceDeal}
-              onSelectTerritory={store.selectTerritory}
-              onInspectNation={(nId) => setInspectedNationId(nId)}
-              onOpenWarModal={(warId) => store.setActiveWarModalId(warId)}
-              onCallAllyToWar={store.callAllyToWar}
+              onAssimilateTerritory={actions.assimilateTerritory}
+              onBatchAssimilate={actions.batchAssimilate}
+              onBatchStabilityFestival={actions.batchStabilityFestival}
+              onBatchUpgradeBuilding={actions.batchUpgradeBuilding}
+              onBatchBorderMobilization={actions.batchBorderMobilization}
+              onStartMissionary={actions.startMissionary}
+              onFormEmpire={actions.formEmpire}
+              onUpdateTaxRate={actions.updateTaxRate}
+              onUpdateBudget={actions.updateBudget}
+              onCentralBankIntervention={actions.centralBankIntervention}
+              onIssueWarBonds={actions.issueWarBonds}
+              onChangeIdeology={actions.changeIdeology}
+              onStartResearch={actions.startResearch}
+              onCancelResearch={actions.cancelResearch}
+              onToggleAutoResearch={actions.toggleAutoResearch}
+              onUpgradeTechAdvantage={actions.upgradeTechAdvantage}
+              onOpenAssimilationModal={() => actions.setShowAssimilationModal(true)}
+              onUnlockTech={actions.unlockTech}
+              onEnactReform={actions.enactReform}
+              onDiplomaticAction={actions.diplomaticAction}
+              onOfferLandPurchase={actions.offerLandPurchase}
+              onIssueProvinceUltimatum={actions.issueProvinceUltimatum}
+              onPeaceDeal={actions.peaceDeal}
+              onSelectTerritory={actions.selectTerritory}
+              onInspectNation={handleInspectNation}
+              onOpenWarModal={actions.setActiveWarModalId}
+              onCallAllyToWar={actions.callAllyToWar}
               fogOfWarEnabled={settings.fogOfWarEnabled}
-              onModernizeNationalArmy={store.modernizeNationalArmy}
-              onAssignFiefLord={store.assignFiefLord}
-              onBestowFavorOnLord={store.bestowFavorOnLord}
-              onToggleCallLordToBanner={store.toggleCallLordToBanner}
-              onRaidEnemyTradeRoutes={store.raidEnemyTradeRoutes}
-              onSiegeBombardment={store.siegeBombardment}
-              onLaunchNuclearStrike={store.launchNuclearStrike}
+              onModernizeNationalArmy={actions.modernizeNationalArmy}
+              onAssignFiefLord={actions.assignFiefLord}
+              onBestowFavorOnLord={actions.bestowFavorOnLord}
+              onToggleCallLordToBanner={actions.toggleCallLordToBanner}
+              onRaidEnemyTradeRoutes={actions.raidEnemyTradeRoutes}
+              onSiegeBombardment={actions.siegeBombardment}
+              onLaunchNuclearStrike={actions.launchNuclearStrike}
               tick={tick}
               gameMode={gameMode}
               campaignDifficulty={campaignDifficulty}
@@ -1376,7 +1341,7 @@ function GameAppInner() {
             dynamicWarMusic={settings.dynamicWarMusic ?? true}
             onToggleDynamicWarMusic={() => {
               const next = !(settings.dynamicWarMusic ?? true);
-              store.updateSettings({ dynamicWarMusic: next });
+              actions.updateSettings({ dynamicWarMusic: next });
             }}
           />
 
@@ -1397,7 +1362,7 @@ function GameAppInner() {
             activeTab={activeTab}
             activeWarCount={diplomacyUnreadCount}
             techAdvantagePoints={playerNation?.techAdvantagePoints ?? 0}
-            onSetActiveTab={store.setActiveTab}
+            onSetActiveTab={handleSetActiveTab}
           />
         </>
       )}

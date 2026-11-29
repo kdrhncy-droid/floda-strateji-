@@ -109,11 +109,11 @@ export const ArmyModernizationCard: React.FC<ArmyModernizationCardProps> = ({
       </div>
 
       {/* Explicit AoH3 Troop Classes Breakdown (Unified Obsidian + Antique Gold) */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+      <div className="grid grid-cols-1 sm:grid-cols-3 landscape-left-single-col gap-1.5">
         {classCards.map((c) => (
           <div
             key={c.role}
-            className="rounded-xl px-2.5 py-2 border border-[#caa15a]/30 bg-[#1b1510] flex items-center gap-2.5 min-w-0"
+            className="rounded-xl px-2.5 py-2 border border-[#caa15a]/30 bg-[#1b1510] flex items-center gap-2.5 min-w-0 overflow-hidden"
           >
             <UnitEraArtworkThumb
               unitType={c.unitType}
@@ -122,9 +122,9 @@ export const ArmyModernizationCard: React.FC<ArmyModernizationCardProps> = ({
               alt={hasPendingArmyUpgrade ? c.nextUnitName : c.unitName}
               className="w-11 h-11 rounded-lg"
             />
-            <div className="min-w-0 flex-1">
-              <div className="text-[9px] uppercase tracking-wider text-[#b8a990] font-bold flex items-center gap-1">
-                <AoH3GlyphSvg name={c.icon} className="w-2.5 h-2.5 text-[#e0b86e]" />
+            <div className="min-w-0 flex-1 overflow-hidden">
+              <div className="text-[9px] uppercase tracking-wider text-[#b8a990] font-bold flex items-center gap-1 min-w-0">
+                <AoH3GlyphSvg name={c.icon} className="w-2.5 h-2.5 text-[#e0b86e] shrink-0" />
                 <span className="truncate">{c.role}</span>
               </div>
               <div className="text-[11px] font-extrabold text-[#e0b86e] truncate mt-0.5">
@@ -137,7 +137,7 @@ export const ArmyModernizationCard: React.FC<ArmyModernizationCardProps> = ({
                     <span className="text-[#f3ead7] font-bold">→ {c.nextUnitName}</span>
                   </>
                 ) : (
-                  <span>Aktif: {c.unitName}</span>
+                  <span className="block truncate">Aktif: {c.unitName}</span>
                 )}
               </div>
             </div>

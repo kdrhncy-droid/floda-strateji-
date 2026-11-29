@@ -314,7 +314,7 @@ export const ProductionQueueHudWidget: React.FC<
       {expanded && behindQueue.length > 0 && (
         <div
           data-testid="production-queue-expanded-list"
-          className="border-t border-[#caa15a]/25 bg-[#0f0c09]/95 max-h-[196px] overflow-y-auto divide-y divide-[#caa15a]/12"
+          className="border-t border-[#caa15a]/25 bg-[#0f0c09]/95 max-h-[120px] sm:max-h-[168px] overflow-y-auto divide-y divide-[#caa15a]/12"
         >
           {behindQueue.map((item, idx) => {
             const isRunningInOtherCity = item.queueIndex === 0;

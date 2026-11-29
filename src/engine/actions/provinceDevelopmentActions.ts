@@ -23,6 +23,7 @@ import {
 } from '../simulationEngine';
 import { isTerritoryCoastal } from '../worldBuilder';
 import { computeTechAdvantageModifiers } from '../researchAndAdvantagesEngine';
+import { cleanProvinceName } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
 import { EmpireActionPatch } from './empireActionTypes';
 
@@ -158,7 +159,7 @@ export function upgradeBuildingDomain(params: {
   if (!t || !p || t.ownerId !== playerNationId) return {};
   if (t.isOccupied) {
     return {
-      toastMessage: `${t.name} geçici savaş işgalinde! Barış antlaşmasıyla kalıcı alınmadan bina kurulamaz.`,
+      toastMessage: `${cleanProvinceName(t.name)} geçici savaş işgalinde! Barış antlaşmasıyla kalıcı alınmadan bina kurulamaz.`,
     };
   }
   const def = BUILDINGS.find((b) => b.id === building);
@@ -233,7 +234,7 @@ export function upgradeBuildingDomain(params: {
         ],
       },
     },
-    toastMessage: `${t.name}: ${def.name} Seviye ${currentLvl + 1} inşası başladı (${totalDays} Gün Sürecek).`,
+    toastMessage: `${cleanProvinceName(t.name)}: ${buildingTitle} Seviye ${currentLvl + 1} inşası başladı (${totalDays} Gün Sürecek).`,
   };
 }
 

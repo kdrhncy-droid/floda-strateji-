@@ -71,7 +71,7 @@ const signed = (value: number, digits = 0) => {
  * and — on the right — the hamburger, the zoom plaque and a bold date.
  * Everything that used to need explanatory text lives in the Divan menu.
  */
-export const TopHudBar: React.FC<TopHudBarProps> = ({
+const TopHudBarInner: React.FC<TopHudBarProps> = ({
   playerNation,
   playerEconomy,
   playerManpowerCap,
@@ -502,3 +502,5 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
     </header>
   );
 };
+
+export const TopHudBar = React.memo(TopHudBarInner);

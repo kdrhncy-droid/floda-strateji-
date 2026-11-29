@@ -15,7 +15,7 @@ import {
 import type { MapLabelDensityOption } from '../engine/gameSettings';
 import { TERRAIN_INFO } from '../engine/pashaAndFiefEngine';
 import { GeoCountryFeature } from '../engine/worldBuilder';
-import { drawNationFlagOnCanvas } from './nationFlagRenderer';
+import { drawCachedNationFlagOnCanvas } from './flagSpriteCache';
 
 export interface PlacedBox {
   x1: number;
@@ -871,7 +871,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
         ctx.fill();
         ctx.stroke();
 
-        drawNationFlagOnCanvas(
+        drawCachedNationFlagOnCanvas(
           ctx,
           bx + 2,
           by + 2,
@@ -1111,7 +1111,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
           ctx.fill();
           ctx.stroke();
 
-          drawNationFlagOnCanvas(
+          drawCachedNationFlagOnCanvas(
             ctx,
             bx + 1.5,
             by + 1.5,
@@ -1324,8 +1324,8 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
     ctx.fill();
     ctx.stroke();
 
-    // 3c. Left Attacker Graphical Flag & Right Defender Graphical Flag
-    drawNationFlagOnCanvas(
+    // 3c. Left Attacker Graphical Flag & Right Defender Graphical Flag (cached sprites)
+    drawCachedNationFlagOnCanvas(
       ctx,
       bx + 1.5,
       by + 1.5,
@@ -1335,7 +1335,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
       attFlag,
       attNation?.color || '#DC2626'
     );
-    drawNationFlagOnCanvas(
+    drawCachedNationFlagOnCanvas(
       ctx,
       bx + pillW - 21.5,
       by + 1.5,

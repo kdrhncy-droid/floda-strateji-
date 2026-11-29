@@ -55,14 +55,29 @@ export default defineConfig(() => {
           navigateFallbackDenylist: [/^\/api\//],
           ignoreURLParametersMatching: [/.*/],
           globPatterns: [
-            '**/*.{js,css,html,ico,png,jpg,jpeg,webp,svg,json,woff,woff2,mp3,wav,ogg}',
+            '**/*.{js,css,html,ico,svg,json,woff,woff2}',
+            'pwa-*.png',
           ],
           globIgnores: [
             '**/game_map_*.png',
             '**/game_screenshot_*.png',
           ],
-          maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
+          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           runtimeCaching: [
+            {
+              urlPattern: /\/assets\/.*\.(?:jpg|jpeg|png|webp|avif|mp3|wav|ogg)$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'floda-media-assets-cache',
+                expiration: {
+                  maxEntries: 120,
+                  maxAgeSeconds: 60 * 60 * 24 * 90,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',

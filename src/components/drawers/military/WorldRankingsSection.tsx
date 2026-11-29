@@ -6,6 +6,7 @@ import { NationFlagCanvasBadge } from "../../../map/nationFlagRenderer";
 import { cleanNationName } from "../../../utils/formatters";
 import { sound } from "../../../utils/soundEngine";
 import { EconomySourcesPopover } from "../../common/EconomySourcesPopover";
+import { getScenarioRankingsTitle } from "../../../data/scenarioRegistry";
 import { AoH3GlyphSvg } from "../../illustrations/AoH3Illustrations";
 
 export type RankingSortBy =
@@ -74,13 +75,7 @@ export const WorldRankingsSection: React.FC<WorldRankingsSectionProps> = ({
           <div>
             <h3 className="text-sm font-display font-bold text-[#f3ead7] flex items-center gap-2">
               <AoH3GlyphSvg name="trophy" className="w-4 h-4 text-[#e0b86e]" />
-              <span>
-                {gameMode === "EMPIRES_1440"
-                  ? "1440 Devlet Güç Sıralaması"
-                  : gameMode === "WW2_1934"
-                    ? "1934 Küresel Güç Sıralaması"
-                    : "2026 Küresel Güç Sıralaması"}
-              </span>
+              <span>{getScenarioRankingsTitle(gameMode)}</span>
             </h3>
             <p className="text-[11px] text-[#b8a990] mt-0.5">
               Rakiplerin sizden neden güçlü olduğunu görün; kaynakları görmek için

@@ -41,6 +41,10 @@ import {
 } from '../map/armyInterpolation';
 import { getCalendarMonthForTick } from '../engine/seasonalWeatherEngine';
 import {
+  computeBaseLayerVisualHash,
+  OwnershipRevisionTracker,
+} from '../map/mapVisualRevisions';
+import {
   ActiveBattle,
   ActiveWar,
   ArmyMovement,
@@ -106,7 +110,7 @@ interface WorldMapCanvasProps {
   onCancelArmyOrder: () => void;
 }
 
-export const WorldMapCanvas: React.FC<WorldMapCanvasProps> = ({
+const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
   features,
   territories,
   nations,
@@ -152,11 +156,14 @@ export const WorldMapCanvas: React.FC<WorldMapCanvasProps> = ({
   const geometryCacheRef = useRef<MapGeometryCache | null>(null);
   const baseCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const movementTweensRef = useRef<MovementTweenMap>(new Map());
+  const ownershipTrackerRef = useRef<OwnershipRevisionTracker | null>(null);
+  if (!ownershipTrackerRef.current) {
+    ownershipTrackerRef.current = new OwnershipRevisionTracker();
+  }
   const borderCacheRef = useRef<{
     dimsKey: string;
-    /** Owner-only signature: borders do not change while a tick mutates units. */
-    signature: string;
-    territories: Record<string, Territory>;
+    /** Monotonic revision incremented only when any province ownerId actually changes. */
+    ownershipRev: number;
     playerNationId: string;
     paths: ClassifiedBorderMap;
   } | null>(null);
@@ -165,10 +172,7 @@ export const WorldMapCanvas: React.FC<WorldMapCanvasProps> = ({
     k: number;
     x: number;
     y: number;
-    territories: Record<string, Territory>;
-    nations: Record<string, Nation>;
-    relations: Record<string, DiplomaticRelation>;
-    wars: ActiveWar[];
+    visualHash: number;
     mapMode: MapMode;
     playerNationId: string;
     selectedTerritoryId: string | null;
@@ -538,6 +542,16 @@ export const WorldMapCanvas: React.FC<WorldMapCanvasProps> = ({
     }
 
     const weatherMonth = getCalendarMonthForTick(tick, gameMode);
+    const visualHash = computeBaseLayerVisualHash({
+      mapMode,
+      territories,
+      nations,
+      relations,
+      wars,
+      playerNationId,
+      fogOfWarEnabled,
+      visibleTerritoryIds,
+    });
 
     const prevDeps = baseCacheDepsRef.current;
     const canReuseBaseCanvas =
@@ -547,10 +561,7 @@ export const WorldMapCanvas: React.FC<WorldMapCanvasProps> = ({
       prevDeps.k === transform.k &&
       prevDeps.x === transform.x &&
       prevDeps.y === transform.y &&
-      prevDeps.territories === territories &&
-      prevDeps.nations === nations &&
-      prevDeps.relations === relations &&
-      prevDeps.wars === wars &&
+      prevDeps.visualHash === visualHash &&
       prevDeps.mapMode === mapMode &&
       prevDeps.playerNationId === playerNationId &&
       prevDeps.selectedTerritoryId === selectedTerritoryId &&
@@ -564,30 +575,17 @@ export const WorldMapCanvas: React.FC<WorldMapCanvasProps> = ({
     const nowMs = performance.now();
     syncMovementTweens(movementTweensRef.current, movements, speed, nowMs);
 
-    // Cache classified sovereign/internal/coastal border paths. The classifier only
-    // reads ownerId, so the cache survives simulation ticks (which replace the
-    // territories object every tick) and is rebuilt only when a province changes
-    // hands or the projection resizes.
+    // Cache classified sovereign/internal/coastal border paths with zero string allocation.
     let classifiedBorders: ClassifiedBorderMap | null = null;
     const borderCache = borderCacheRef.current;
-    let ownershipSignature = borderCache?.signature ?? '';
-    if (!borderCache || borderCache.territories !== territories) {
-      const parts: string[] = [];
-      for (const id in territories) {
-        parts.push(`${id}:${territories[id].ownerId}`);
-      }
-      ownershipSignature = parts.join(';');
-    }
+    const ownershipRev = ownershipTrackerRef.current!.getRevision(territories);
     if (
       borderCache &&
       borderCache.dimsKey === dimsKey &&
-      borderCache.signature === ownershipSignature &&
+      borderCache.ownershipRev === ownershipRev &&
       borderCache.playerNationId === playerNationId
     ) {
       classifiedBorders = borderCache.paths;
-      // Ownership is unchanged, so keep the fresh territories reference to skip
-      // rebuilding the signature string on every following frame.
-      borderCache.territories = territories;
     } else if (features.length > 0) {
       classifiedBorders = buildClassifiedBorderPaths({
         features,
@@ -597,8 +595,7 @@ export const WorldMapCanvas: React.FC<WorldMapCanvasProps> = ({
       });
       borderCacheRef.current = {
         dimsKey,
-        signature: ownershipSignature,
-        territories,
+        ownershipRev,
         playerNationId,
         paths: classifiedBorders,
       };
@@ -644,10 +641,7 @@ export const WorldMapCanvas: React.FC<WorldMapCanvasProps> = ({
           k: transform.k,
           x: transform.x,
           y: transform.y,
-          territories,
-          nations,
-          relations,
-          wars,
+          visualHash,
           mapMode,
           playerNationId,
           selectedTerritoryId,
@@ -878,3 +872,5 @@ export const WorldMapCanvas: React.FC<WorldMapCanvasProps> = ({
     </div>
   );
 };
+
+export const WorldMapCanvas = React.memo(WorldMapCanvasInner);
