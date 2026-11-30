@@ -739,6 +739,9 @@ export function respondToDiplomaticOfferDomain(params: {
         [key]: {
           ...rel,
           score: Math.max(-100, rel.score - 5),
+          ...(offer.kind === 'MILITARY_ACCESS'
+            ? { militaryAccessOfferCooldownUntilTick: tick + 240 }
+            : {}),
         },
       },
       toast: `${sender.name} diplomatik teklifi reddedildi (-5 İlişki).`,

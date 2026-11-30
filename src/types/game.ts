@@ -724,6 +724,8 @@ export interface DiplomaticRelation {
   hasMilitaryAccess: boolean;
   /** Optional expiration tick for temporary/wartime Military Access agreements */
   militaryAccessExpiresAtTick?: number;
+  /** Cooldown tick until which AI must not send another MILITARY_ACCESS request after sending or being rejected */
+  militaryAccessOfferCooldownUntilTick?: number;
   truceUntilTick: number;
 }
 

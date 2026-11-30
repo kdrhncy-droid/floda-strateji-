@@ -485,9 +485,9 @@ export function renderOceanAndPolygons(params: {
       }
     }
 
-    // Layer 2: Crisp Thin Black Coastline (Conquerors-style clean land-sea separation)
-    ctx.lineWidth = (1.05 * zoomBorderScale) / transform.k;
-    ctx.strokeStyle = 'rgba(4, 9, 16, 0.96)';
+    // Layer 2: Crisp Thin Dark-Ink Coastline (#050a10 — AoH3 land-sea separation)
+    ctx.lineWidth = (1.1 * zoomBorderScale) / transform.k;
+    ctx.strokeStyle = '#050a10';
     for (const feat of visibleFeatures) {
       const b = classifiedBorders.get(feat.id);
       if (b?.coastline) ctx.stroke(b.coastline);

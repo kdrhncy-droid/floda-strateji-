@@ -62,6 +62,12 @@ export interface RenderLabelsParams {
   nowMs?: number;
   gameMode?: GameModeId;
   onAssetReady?: () => void;
+  /** When true, renders ONLY world-space distant country realm names (used for offscreen World Atlas baking). */
+  nationNamesOnly?: boolean;
+  /** When true, skips the 1,341-province nation realm BFS (already baked into World Atlas). */
+  skipNationNames?: boolean;
+  /** Optional viewport mobile flag override when rendering into a large World-Space Atlas canvas. */
+  isMobileViewportOverride?: boolean;
 }
 
 function formatTroopBadgeNumber(garrison: number, zoomK: number): string {
@@ -364,9 +370,15 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
     timelapseMode = false,
     gameMode = 'EMPIRES_1440',
     onAssetReady,
+    nationNamesOnly = false,
+    skipNationNames = false,
+    isMobileViewportOverride,
   } = params;
 
-  const isMobileViewport = width < 768 || height < 540;
+  const isMobileViewport =
+    isMobileViewportOverride !== undefined
+      ? isMobileViewportOverride
+      : width < 768 || height < 540;
   const labelThresholds = getMapLabelThresholds(
     mapLabelDensity,
     isMobileViewport
@@ -416,7 +428,10 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
   }
 
   // 0. AoH3 Grand Strategy Country Realm Names (overview LOD only, centered over each country's core contiguous landmass)
-  if (transform.k < labelThresholds.nationNameMaxZoom) {
+  if (
+    !skipNationNames &&
+    (nationNamesOnly || transform.k < labelThresholds.nationNameMaxZoom)
+  ) {
     const ownedTerrsByNation: Record<string, Territory[]> = {};
     for (const t of Object.values(territories)) {
       if (!t || !t.ownerId) continue;
@@ -737,15 +752,16 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
       }
       placedBoxes.push(placedNationBox);
 
-      // Smooth fade only right at the tactical handoff window
+      // Smooth fade only right at the tactical handoff window (skip fade when pre-baking World Atlas)
       const fadeWindow = 0.22;
-      const handoffAlpha =
-        transform.k > labelThresholds.nationNameMaxZoom - fadeWindow
-          ? Math.max(
-              0.28,
-              (labelThresholds.nationNameMaxZoom - transform.k) / fadeWindow
-            )
-          : 1;
+      const handoffAlpha = nationNamesOnly
+        ? 1
+        : transform.k > labelThresholds.nationNameMaxZoom - fadeWindow
+        ? Math.max(
+            0.28,
+            (labelThresholds.nationNameMaxZoom - transform.k) / fadeWindow
+          )
+        : 1;
 
       ctx.save();
       ctx.globalAlpha = handoffAlpha;
@@ -770,6 +786,10 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
       ctx.fillText(displayLabel, 0, 0);
       ctx.restore();
     }
+  }
+
+  if (nationNamesOnly) {
+    return;
   }
 
   // Pre-filter on-screen territories that actually need a label, siege, resource badge, or army shield

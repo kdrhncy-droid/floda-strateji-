@@ -2,15 +2,19 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { geoNaturalEarth1 } from 'd3-geo';
 import { Territory } from '../types/game';
 import { getBaseProjectionScale } from './spatialIndex';
+import {
+  MAP_INTERACTION_SETTLE_MS,
+  MapCameraTransform,
+} from './worldAtlasViewport';
 
 const MIN_ZOOM = 0.75;
 const MAX_ZOOM = 28;
 
 function clampMapTransform(
-  t: { k: number; x: number; y: number },
+  t: MapCameraTransform,
   width: number,
   height: number
-): { k: number; x: number; y: number } {
+): MapCameraTransform {
   const safeK = Number.isFinite(t.k) ? t.k : 1.85;
   const safeX = Number.isFinite(t.x) ? t.x : 0;
   const safeY = Number.isFinite(t.y) ? t.y : 0;
@@ -44,20 +48,39 @@ export function useMapGestures(params: {
   containerRef: React.RefObject<HTMLDivElement | null>;
   territories: Record<string, Territory>;
   onTapClientPoint: (clientX: number, clientY: number) => void;
+  /**
+   * Imperative high-frequency frame callback invoked via requestAnimationFrame during active
+   * drag/pinch/wheel gestures without triggering a React re-render on every pointermove.
+   */
+  onLiveTransformChange?: (
+    transform: MapCameraTransform,
+    isInteracting: boolean
+  ) => void;
 }) {
-  const { canvasRef, containerRef, territories, onTapClientPoint } = params;
+  const {
+    canvasRef,
+    containerRef,
+    territories,
+    onTapClientPoint,
+    onLiveTransformChange,
+  } = params;
 
-  const [transform, setTransform] = useState<{ k: number; x: number; y: number }>({
+  const [transform, setTransform] = useState<MapCameraTransform>({
     k: 1.85,
     x: 0,
     y: 0,
   });
 
-  const transformRef = useRef(transform);
-  transformRef.current = transform;
+  const transformRef = useRef<MapCameraTransform>(transform);
+  const isInteractingRef = useRef<boolean>(false);
+  const liveRafIdRef = useRef<number>(0);
+  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const territoriesRef = useRef(territories);
   territoriesRef.current = territories;
+
+  const onLiveTransformChangeRef = useRef(onLiveTransformChange);
+  onLiveTransformChangeRef.current = onLiveTransformChange;
 
   const lastPinchTimeRef = useRef<number>(0);
   const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(null);
@@ -85,6 +108,79 @@ export function useMapGestures(params: {
     pinchMidY: null,
     wasPinching: false,
   });
+
+  const clearPendingTimers = useCallback(() => {
+    if (liveRafIdRef.current) {
+      window.cancelAnimationFrame(liveRafIdRef.current);
+      liveRafIdRef.current = 0;
+    }
+    if (settleTimerRef.current !== null) {
+      clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearPendingTimers();
+    };
+  }, [clearPendingTimers]);
+
+  const commitSettledTransform = useCallback(
+    (next: MapCameraTransform) => {
+      clearPendingTimers();
+      isInteractingRef.current = false;
+      transformRef.current = next;
+      onLiveTransformChangeRef.current?.(next, false);
+      setTransform((prev) =>
+        prev.k === next.k && prev.x === next.x && prev.y === next.y
+          ? prev
+          : next
+      );
+    },
+    [clearPendingTimers]
+  );
+
+  const scheduleLiveInteractionFrame = useCallback(
+    (next: MapCameraTransform, scheduleIdleSettle: boolean) => {
+      transformRef.current = next;
+      isInteractingRef.current = true;
+
+      if (onLiveTransformChangeRef.current) {
+        if (!liveRafIdRef.current) {
+          liveRafIdRef.current = window.requestAnimationFrame(() => {
+            liveRafIdRef.current = 0;
+            onLiveTransformChangeRef.current?.(
+              transformRef.current,
+              isInteractingRef.current
+            );
+          });
+        }
+      } else {
+        setTransform(next);
+      }
+
+      if (settleTimerRef.current !== null) {
+        clearTimeout(settleTimerRef.current);
+        settleTimerRef.current = null;
+      }
+
+      if (scheduleIdleSettle) {
+        settleTimerRef.current = setTimeout(() => {
+          settleTimerRef.current = null;
+          isInteractingRef.current = false;
+          const settled = transformRef.current;
+          onLiveTransformChangeRef.current?.(settled, false);
+          setTransform((prev) =>
+            prev.k === settled.k && prev.x === settled.x && prev.y === settled.y
+              ? prev
+              : settled
+          );
+        }, MAP_INTERACTION_SETTLE_MS);
+      }
+    },
+    []
+  );
 
   const getContainerDims = useCallback(() => {
     const container = containerRef.current;
@@ -120,10 +216,9 @@ export function useMapGestures(params: {
         width,
         height
       );
-      transformRef.current = nextTransform;
-      setTransform(nextTransform);
+      commitSettledTransform(nextTransform);
     },
-    [containerRef]
+    [containerRef, commitSettledTransform]
   );
 
   const centerOnCoords = useCallback(
@@ -151,10 +246,9 @@ export function useMapGestures(params: {
         width,
         height
       );
-      transformRef.current = nextTransform;
-      setTransform(nextTransform);
+      commitSettledTransform(nextTransform);
     },
-    [containerRef]
+    [containerRef, commitSettledTransform]
   );
 
   const reprojectOnResize = useCallback(
@@ -201,41 +295,59 @@ export function useMapGestures(params: {
         nextWidth,
         nextHeight
       );
-      transformRef.current = nextTransform;
-      setTransform(nextTransform);
+      commitSettledTransform(nextTransform);
     },
-    []
+    [commitSettledTransform]
   );
 
   const zoomAtPoint = useCallback(
-    (factor: number, focalX: number, focalY: number) => {
+    (factor: number, focalX: number, focalY: number, isWheel = false) => {
       const { width, height } = getContainerDims();
-      setTransform((prev) => {
-        const nextK = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, prev.k * factor));
-        const ratio = nextK / prev.k;
-        const next = clampMapTransform(
-          {
-            k: nextK,
-            x: focalX - (focalX - prev.x) * ratio,
-            y: focalY - (focalY - prev.y) * ratio,
-          },
-          width,
-          height
-        );
-        transformRef.current = next;
-        return next;
-      });
+      const prev = transformRef.current;
+      const nextK = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, prev.k * factor));
+      const ratio = nextK / prev.k;
+      const next = clampMapTransform(
+        {
+          k: nextK,
+          x: focalX - (focalX - prev.x) * ratio,
+          y: focalY - (focalY - prev.y) * ratio,
+        },
+        width,
+        height
+      );
+      if (isWheel) {
+        scheduleLiveInteractionFrame(next, true);
+      } else {
+        commitSettledTransform(next);
+      }
     },
-    [getContainerDims]
+    [getContainerDims, scheduleLiveInteractionFrame, commitSettledTransform]
   );
 
   const zoomBy = useCallback(
     (factor: number) => {
       const { width, height } = getContainerDims();
-      zoomAtPoint(factor, width / 2, height / 2);
+      zoomAtPoint(factor, width / 2, height / 2, false);
     },
     [getContainerDims, zoomAtPoint]
   );
+
+  const endPointerDrag = useCallback(() => {
+    if (!dragRef.current.isDragging && !isInteractingRef.current) return;
+    dragRef.current.isDragging = false;
+    commitSettledTransform(transformRef.current);
+  }, [commitSettledTransform]);
+
+  // Guarantee drag settles cleanly even if the pointer is released outside the canvas
+  useEffect(() => {
+    const onWindowMouseUp = () => {
+      if (dragRef.current.isDragging) {
+        endPointerDrag();
+      }
+    };
+    window.addEventListener('mouseup', onWindowMouseUp);
+    return () => window.removeEventListener('mouseup', onWindowMouseUp);
+  }, [endPointerDrag]);
 
   const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (e.button !== 0) return;
@@ -256,7 +368,7 @@ export function useMapGestures(params: {
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!dragRef.current.isDragging) return;
     if ((e.buttons & 1) === 0) {
-      dragRef.current.isDragging = false;
+      endPointerDrag();
       return;
     }
     const dx = e.clientX - dragRef.current.startX;
@@ -264,26 +376,28 @@ export function useMapGestures(params: {
     dragRef.current.movedDistance = Math.hypot(dx, dy);
     const { width, height } = getContainerDims();
 
-    setTransform((prev) => {
-      const next = clampMapTransform(
-        {
-          ...prev,
-          x: dragRef.current.origX + dx,
-          y: dragRef.current.origY + dy,
-        },
-        width,
-        height
-      );
-      transformRef.current = next;
-      return next;
-    });
+    const next = clampMapTransform(
+      {
+        ...transformRef.current,
+        x: dragRef.current.origX + dx,
+        y: dragRef.current.origY + dy,
+      },
+      width,
+      height
+    );
+    scheduleLiveInteractionFrame(next, true);
   };
 
   const handleMouseUp = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!dragRef.current.isDragging) return;
+    const wasTap = dragRef.current.movedDistance < 6;
     dragRef.current.isDragging = false;
-    if (dragRef.current.movedDistance < 6) {
+    if (wasTap) {
+      isInteractingRef.current = false;
+      clearPendingTimers();
       onTapClientPoint(e.clientX, e.clientY);
+    } else {
+      commitSettledTransform(transformRef.current);
     }
   };
 
@@ -299,7 +413,7 @@ export function useMapGestures(params: {
       const mouseY = e.clientY - rect.top;
       const clampedDelta = Math.max(-240, Math.min(240, e.deltaY));
       const factor = Math.pow(0.9982, clampedDelta);
-      zoomAtPoint(factor, mouseX, mouseY);
+      zoomAtPoint(factor, mouseX, mouseY, true);
     };
     canvas.addEventListener('wheel', onNativeWheel, { passive: false });
     return () => {
@@ -353,19 +467,16 @@ export function useMapGestures(params: {
       const dx = t.clientX - dragRef.current.startX;
       const dy = t.clientY - dragRef.current.startY;
       dragRef.current.movedDistance = Math.hypot(dx, dy);
-      setTransform((prev) => {
-        const next = clampMapTransform(
-          {
-            ...prev,
-            x: dragRef.current.origX + dx,
-            y: dragRef.current.origY + dy,
-          },
-          width,
-          height
-        );
-        transformRef.current = next;
-        return next;
-      });
+      const next = clampMapTransform(
+        {
+          ...transformRef.current,
+          x: dragRef.current.origX + dx,
+          y: dragRef.current.origY + dy,
+        },
+        width,
+        height
+      );
+      scheduleLiveInteractionFrame(next, true);
     } else if (e.touches.length >= 2 && dragRef.current.pinchDist) {
       lastPinchTimeRef.current = Date.now();
       dragRef.current.wasPinching = true;
@@ -393,21 +504,19 @@ export function useMapGestures(params: {
       dragRef.current.pinchMidX = midX;
       dragRef.current.pinchMidY = midY;
 
-      setTransform((prev) => {
-        const nextK = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, prev.k * factor));
-        const ratio = nextK / prev.k;
-        const next = clampMapTransform(
-          {
-            k: nextK,
-            x: midX - (midX - prev.x) * ratio + panDx,
-            y: midY - (midY - prev.y) * ratio + panDy,
-          },
-          width,
-          height
-        );
-        transformRef.current = next;
-        return next;
-      });
+      const prev = transformRef.current;
+      const nextK = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, prev.k * factor));
+      const ratio = nextK / prev.k;
+      const next = clampMapTransform(
+        {
+          k: nextK,
+          x: midX - (midX - prev.x) * ratio + panDx,
+          y: midY - (midY - prev.y) * ratio + panDy,
+        },
+        width,
+        height
+      );
+      scheduleLiveInteractionFrame(next, true);
     }
   };
 
@@ -422,16 +531,19 @@ export function useMapGestures(params: {
   const handleTouchEnd = (e: React.TouchEvent<HTMLCanvasElement>) => {
     const now = Date.now();
     const isRecentPinch = now - lastPinchTimeRef.current < 450;
-    if (
+    const isTap =
       dragRef.current.isDragging &&
       !dragRef.current.wasPinching &&
       !isRecentPinch &&
       dragRef.current.movedDistance < 10 &&
       e.changedTouches.length === 1 &&
-      e.touches.length === 0
-    ) {
+      e.touches.length === 0;
+
+    if (isTap) {
       const t = e.changedTouches[0];
       lastTapRef.current = { time: now, x: t.clientX, y: t.clientY };
+      isInteractingRef.current = false;
+      clearPendingTimers();
       onTapClientPoint(t.clientX, t.clientY);
     }
 
@@ -449,16 +561,22 @@ export function useMapGestures(params: {
       dragRef.current.wasPinching = true;
     } else if (e.touches.length === 0) {
       resetTouchState();
+      if (!isTap) {
+        commitSettledTransform(transformRef.current);
+      }
     }
   };
 
   const handleTouchCancel = () => {
     resetTouchState();
     lastTapRef.current = null;
+    commitSettledTransform(transformRef.current);
   };
 
   return {
     transform,
+    transformRef,
+    isInteractingRef,
     centerOnTerritory,
     centerOnCoords,
     reprojectOnResize,

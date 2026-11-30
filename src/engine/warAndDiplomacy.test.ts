@@ -5298,6 +5298,54 @@ test('AI wartime corridor diplomacy: borderless AI coerces weaker AI buffer via 
     acceptRes.relations?.AI1_PLR?.militaryAccessExpiresAtTick,
     41 + MILITARY_ACCESS_DURATION_TICKS
   );
+
+  // Declining the AI's MILITARY_ACCESS offer imposes a 240-day cooldown so the AI never spams repeated requests!
+  const declineRes = respondToDiplomaticOfferDomain({
+    offer: aiBatchPlayerOffer!.incomingOffer!,
+    accept: false,
+    playerNationId: 'PLR',
+    tick: 41,
+    gameMode: 'EMPIRES_1440',
+    nations,
+    territories: playerBufferTerrs,
+    relations: aiBatchPlayerOffer!.updatedRelations || {},
+    wars: [aiWar],
+    newsEvents: [],
+  });
+  assert.equal(
+    declineRes.relations?.AI1_PLR?.militaryAccessOfferCooldownUntilTick,
+    41 + 240
+  );
+  const repeatAttemptDuringCooldown = evaluateWartimeAiOperations({
+    nextTick: 42,
+    playerNationId: 'PLR',
+    nations,
+    territories: playerBufferTerrs,
+    relations: declineRes.relations || {},
+    wars: [aiWar],
+    movements: [],
+    aiAggressiveness: 'NORMAL',
+  });
+  assert.equal(
+    repeatAttemptDuringCooldown?.incomingOffer ?? null,
+    null,
+    'AI must NOT resend MILITARY_ACCESS offer immediately after player rejects it'
+  );
+  const retryAfterCooldown = evaluateWartimeAiOperations({
+    nextTick: 41 + 240,
+    playerNationId: 'PLR',
+    nations,
+    territories: playerBufferTerrs,
+    relations: declineRes.relations || {},
+    wars: [aiWar],
+    movements: [],
+    aiAggressiveness: 'NORMAL',
+  });
+  assert.equal(
+    retryAfterCooldown?.incomingOffer?.kind,
+    'MILITARY_ACCESS',
+    'AI may politely retry MILITARY_ACCESS only after cooldown expires'
+  );
 });
 
 test('Conquerors 3.1 Supply Line System: naval blockades sever coastal pockets, military-access corridors carry supply, and 5+2*depot day grace precedes starvation', async () => {

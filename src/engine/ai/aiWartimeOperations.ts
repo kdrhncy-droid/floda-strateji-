@@ -943,13 +943,21 @@ export function evaluateWartimeAiOperations(params: {
             );
 
             if (bufferId === playerNationId) {
+              const accessCooldownUntil =
+                relBuf.militaryAccessOfferCooldownUntilTick ?? 0;
               if (
                 !hasActiveIncomingOffer &&
                 !incomingOffer &&
                 !relBuf.hasMilitaryAccess &&
                 !relBuf.hasEmbargo &&
+                relBuf.score >= -40 &&
+                nextTick >= accessCooldownUntil &&
                 actorNation.treasury >= offerGold + 180
               ) {
+                writeRelation(rKeyBuf, {
+                  ...relBuf,
+                  militaryAccessOfferCooldownUntilTick: nextTick + 90,
+                });
                 incomingOffer = {
                   id: `offer_acc_${nextTick}_${actorId}`,
                   fromNationId: actorId,

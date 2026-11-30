@@ -53,6 +53,16 @@ import {
   OwnershipRevisionTracker,
 } from '../map/mapVisualRevisions';
 import {
+  canReuseWorldAtlasCache,
+  computeCachedCanvasOffsetRect,
+  computeWorldAtlasBlitRect,
+  computeWorldAtlasMetrics,
+  MapCameraTransform,
+  shouldUseWorldAtlas,
+  WorldAtlasCacheDeps,
+  WorldAtlasMetrics,
+} from '../map/worldAtlasViewport';
+import {
   ActiveBattle,
   ActiveWar,
   ArmyMovement,
@@ -169,8 +179,18 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const geometryCacheRef = useRef<MapGeometryCache | null>(null);
+  const worldAtlasCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const worldAtlasDepsRef = useRef<WorldAtlasCacheDeps | null>(null);
+  const worldAtlasMetricsRef = useRef<WorldAtlasMetrics | null>(null);
   const baseCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const labelsCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const labelsTransformRef = useRef<MapCameraTransform | null>(null);
+  const labelsReadyRef = useRef<boolean>(false);
+  const liveDrawFrameRef = useRef<
+    ((liveTransform: MapCameraTransform, isInteracting: boolean) => void) | null
+  >(null);
+  const atlasBuildCountRef = useRef<number>(0);
+  const baseBuildCountRef = useRef<number>(0);
   const movementTweensRef = useRef<MovementTweenMap>(new Map());
   const ownershipTrackerRef = useRef<OwnershipRevisionTracker | null>(null);
   if (!ownershipTrackerRef.current) {
@@ -397,8 +417,30 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     }
   }, []);
 
+  const handleLiveTransformChange = useCallback(
+    (liveTransform: MapCameraTransform, isInteracting: boolean) => {
+      clickContextRef.current.transform = liveTransform;
+      if (liveTransform.k !== lastPerfTransformRef.current.k) {
+        performanceTelemetry.setInteraction('zoom');
+      } else if (
+        liveTransform.x !== lastPerfTransformRef.current.x ||
+        liveTransform.y !== lastPerfTransformRef.current.y
+      ) {
+        performanceTelemetry.setInteraction('pan');
+      }
+      lastPerfTransformRef.current = liveTransform;
+      if (containerRef.current) {
+        containerRef.current.dataset.zoom = liveTransform.k.toFixed(2);
+      }
+      liveDrawFrameRef.current?.(liveTransform, isInteracting);
+    },
+    []
+  );
+
   const {
     transform,
+    transformRef,
+    isInteractingRef,
     centerOnTerritory,
     centerOnCoords,
     reprojectOnResize,
@@ -409,6 +451,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     containerRef,
     territories,
     onTapClientPoint: handleCanvasTap,
+    onLiveTransformChange: handleLiveTransformChange,
   });
   const lastPerfTransformRef = useRef(transform);
 
@@ -571,23 +614,15 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     const projectedCentroids = centroidCacheRef.current.centroids;
 
     const cache = geometryCacheRef.current;
-    const visibleFeatures = queryVisibleFeatures(
-      cache,
-      width,
-      height,
-      transform
+    const isMobileViewport = width < 768 || height < 540;
+    const labelThresholds = getMapLabelThresholds(
+      mapLabelDensity,
+      isMobileViewport
     );
-
-    if (!baseCanvasRef.current) {
-      baseCanvasRef.current = document.createElement('canvas');
-    }
-    const baseCanvas = baseCanvasRef.current;
-    if (baseCanvas.width !== pixelW || baseCanvas.height !== pixelH) {
-      baseCanvas.width = pixelW;
-      baseCanvas.height = pixelH;
-      baseCacheDepsRef.current = null;
-    }
-
+    const frameArmyThresholds = getArmyVisibilityZoomThresholds(
+      labelThresholds,
+      mapMode
+    );
     const weatherMonth = getCalendarMonthForTick(tick, gameMode);
     const visualHash = computeBaseLayerVisualHash({
       mapMode,
@@ -599,26 +634,6 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       fogOfWarEnabled,
       visibleTerritoryIds,
     });
-
-    const prevDeps = baseCacheDepsRef.current;
-    const canReuseBaseCanvas =
-      prevDeps !== null &&
-      mapMode !== 'ECONOMIC' &&
-      prevDeps.dimsKey === dimsKey &&
-      prevDeps.k === transform.k &&
-      prevDeps.x === transform.x &&
-      prevDeps.y === transform.y &&
-      prevDeps.visualHash === visualHash &&
-      prevDeps.mapMode === mapMode &&
-      prevDeps.playerNationId === playerNationId &&
-      prevDeps.selectedTerritoryId === selectedTerritoryId &&
-      prevDeps.multiSelectedTerritoryIds === multiSelectedTerritoryIds &&
-      prevDeps.armyOrderSourceId === armyOrderSourceId &&
-      prevDeps.fogOfWarEnabled === fogOfWarEnabled &&
-      prevDeps.borderThickness === borderThickness &&
-      prevDeps.seasonalSnowEnabled === seasonalSnowEnabled &&
-      prevDeps.borderGlowEnabled === borderGlowEnabled &&
-      prevDeps.weatherMonth === weatherMonth;
 
     // Sync smooth 60 FPS sub-tick movement tweens whenever movement state updates
     const nowMs = performance.now();
@@ -650,61 +665,150 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       };
     }
 
-    if (!canReuseBaseCanvas) {
-      const baseCtx = baseCanvas.getContext('2d');
-      if (baseCtx) {
-        baseCtx.save();
-        baseCtx.setTransform(1, 0, 0, 1, 0, 0);
-        baseCtx.clearRect(0, 0, pixelW, pixelH);
-        baseCtx.scale(dpr, dpr);
+    // -------------------------------------------------------------------------
+    // TIER 1: World-Space Offscreen Atlas (`worldAtlasCanvasRef`)
+    // Caches bathymetric ocean + all 1,341 land polygons + topographic winter snow
+    // + classified borders + distant country realm names in World Space (~2x res).
+    // NEVER rebuilt when transform.x / transform.y / transform.k change!
+    // -------------------------------------------------------------------------
+    const pLeft = projection([-180, 0]);
+    const pRight = projection([180, 0]);
+    const pTop = projection([0, 90]);
+    const pBot = projection([0, -90]);
+    const atlasMetrics =
+      pLeft && pRight && pTop && pBot
+        ? computeWorldAtlasMetrics({
+            minX: Math.min(pLeft[0], pRight[0]),
+            maxX: Math.max(pLeft[0], pRight[0]),
+            minY: Math.min(pTop[1], pBot[1]),
+            maxY: Math.max(pTop[1], pBot[1]),
+            dpr,
+            maxCanvasDim: graphicsQuality === 'LOW' ? 2048 : 3840,
+          })
+        : null;
+    worldAtlasMetricsRef.current = atlasMetrics;
 
-        renderOceanAndPolygons({
-          ctx: baseCtx,
-          width,
-          height,
-          transform,
-          cache,
-          visibleFeatures,
-          territories,
-          nations,
-          relations,
-          wars,
-          movements,
-          projection,
-          mapMode,
-          playerNationId,
-          selectedTerritoryId,
-          multiSelectedTerritoryIds,
-          armyOrderSourceId,
-          fogOfWarEnabled,
-          visibleTerritoryIds,
-          classifiedBorders,
-          borderThicknessMultiplier: getBorderThicknessMultiplier(borderThickness),
-          seasonalSnowEnabled,
-          borderGlowEnabled,
-          tick,
-          gameMode,
-        });
+    const useAtlasForSettled =
+      atlasMetrics !== null && shouldUseWorldAtlas(transform.k, mapMode);
 
-        baseCtx.restore();
-        baseCacheDepsRef.current = {
-          dimsKey,
-          k: transform.k,
-          x: transform.x,
-          y: transform.y,
-          visualHash,
-          mapMode,
-          playerNationId,
-          selectedTerritoryId,
-          multiSelectedTerritoryIds,
-          armyOrderSourceId,
-          fogOfWarEnabled,
-          borderThickness,
-          seasonalSnowEnabled,
-          borderGlowEnabled,
-          weatherMonth,
-        };
+    if (atlasMetrics && (useAtlasForSettled || !worldAtlasCanvasRef.current)) {
+      if (!worldAtlasCanvasRef.current) {
+        worldAtlasCanvasRef.current = document.createElement('canvas');
       }
+      const atlasCanvas = worldAtlasCanvasRef.current;
+      if (
+        atlasCanvas.width !== atlasMetrics.pixelW ||
+        atlasCanvas.height !== atlasMetrics.pixelH
+      ) {
+        atlasCanvas.width = atlasMetrics.pixelW;
+        atlasCanvas.height = atlasMetrics.pixelH;
+        worldAtlasDepsRef.current = null;
+      }
+
+      const nextAtlasDeps: WorldAtlasCacheDeps = {
+        dimsKey,
+        atlasScale: atlasMetrics.atlasScale,
+        visualHash,
+        ownershipRev,
+        mapMode,
+        playerNationId,
+        selectedTerritoryId,
+        multiSelectedTerritoryIds,
+        armyOrderSourceId,
+        fogOfWarEnabled,
+        borderThickness,
+        seasonalSnowEnabled,
+        borderGlowEnabled,
+        weatherMonth,
+        mapLabelDensity,
+        mapLabelScale,
+        timelapseMode,
+      };
+
+      if (!canReuseWorldAtlasCache(worldAtlasDepsRef.current, nextAtlasDeps)) {
+        const atlasCtx = atlasCanvas.getContext('2d');
+        if (atlasCtx) {
+          atlasCtx.save();
+          atlasCtx.setTransform(1, 0, 0, 1, 0, 0);
+          atlasCtx.clearRect(0, 0, atlasMetrics.pixelW, atlasMetrics.pixelH);
+
+          renderOceanAndPolygons({
+            ctx: atlasCtx,
+            width: atlasMetrics.pixelW,
+            height: atlasMetrics.pixelH,
+            transform: atlasMetrics.atlasTransform,
+            cache,
+            visibleFeatures: features,
+            territories,
+            nations,
+            relations,
+            wars,
+            movements,
+            projection,
+            mapMode,
+            playerNationId,
+            selectedTerritoryId,
+            multiSelectedTerritoryIds,
+            armyOrderSourceId,
+            fogOfWarEnabled,
+            visibleTerritoryIds,
+            classifiedBorders,
+            borderThicknessMultiplier:
+              getBorderThicknessMultiplier(borderThickness),
+            seasonalSnowEnabled,
+            borderGlowEnabled,
+            tick,
+            gameMode,
+          });
+
+          // Bake distant country realm names ONCE into World Atlas (zero per-pan BFS!)
+          renderMapLabelsAndBattles({
+            ctx: atlasCtx,
+            width: atlasMetrics.pixelW,
+            height: atlasMetrics.pixelH,
+            transform: atlasMetrics.atlasTransform,
+            visibleFeatures: features,
+            territories,
+            nations,
+            relations,
+            wars,
+            battles: [],
+            projection,
+            mapMode,
+            mapLabelDensity,
+            mapLabelScaleMultiplier: getMapLabelScaleMultiplier(mapLabelScale),
+            playerNationId,
+            selectedTerritoryId,
+            armyOrderSourceId,
+            fogOfWarEnabled,
+            visibleTerritoryIds,
+            projectedCentroids,
+            timelapseMode,
+            gameMode,
+            nationNamesOnly: true,
+            isMobileViewportOverride: isMobileViewport,
+          });
+
+          atlasCtx.restore();
+          worldAtlasDepsRef.current = nextAtlasDeps;
+          atlasBuildCountRef.current += 1;
+          container.dataset.atlasBuilds = String(atlasBuildCountRef.current);
+        }
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // TIER 2: High-Zoom Viewport Buffers (`baseCanvasRef` + `labelsCanvasRef`)
+    // Built ONLY when transform.k > 2.8 (or mapMode === 'ECONOMIC') and settled!
+    // -------------------------------------------------------------------------
+    if (!baseCanvasRef.current) {
+      baseCanvasRef.current = document.createElement('canvas');
+    }
+    const baseCanvas = baseCanvasRef.current;
+    if (baseCanvas.width !== pixelW || baseCanvas.height !== pixelH) {
+      baseCanvas.width = pixelW;
+      baseCanvas.height = pixelH;
+      baseCacheDepsRef.current = null;
     }
 
     if (!labelsCanvasRef.current) {
@@ -714,11 +818,120 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     if (labelsCanvas.width !== pixelW || labelsCanvas.height !== pixelH) {
       labelsCanvas.width = pixelW;
       labelsCanvas.height = pixelH;
+      labelsTransformRef.current = null;
+      labelsReadyRef.current = false;
     }
 
-    const renderStaticLabelsToBuffer = (pulseNowMs: number) => {
+    const visibleFeatures = !useAtlasForSettled
+      ? queryVisibleFeatures(cache, width, height, transform)
+      : [];
+
+    if (!useAtlasForSettled) {
+      const prevDeps = baseCacheDepsRef.current;
+      const canReuseBaseCanvas =
+        prevDeps !== null &&
+        mapMode !== 'ECONOMIC' &&
+        prevDeps.dimsKey === dimsKey &&
+        prevDeps.k === transform.k &&
+        prevDeps.x === transform.x &&
+        prevDeps.y === transform.y &&
+        prevDeps.visualHash === visualHash &&
+        prevDeps.mapMode === mapMode &&
+        prevDeps.playerNationId === playerNationId &&
+        prevDeps.selectedTerritoryId === selectedTerritoryId &&
+        prevDeps.multiSelectedTerritoryIds === multiSelectedTerritoryIds &&
+        prevDeps.armyOrderSourceId === armyOrderSourceId &&
+        prevDeps.fogOfWarEnabled === fogOfWarEnabled &&
+        prevDeps.borderThickness === borderThickness &&
+        prevDeps.seasonalSnowEnabled === seasonalSnowEnabled &&
+        prevDeps.borderGlowEnabled === borderGlowEnabled &&
+        prevDeps.weatherMonth === weatherMonth;
+
+      if (!canReuseBaseCanvas) {
+        const baseCtx = baseCanvas.getContext('2d');
+        if (baseCtx) {
+          baseCtx.save();
+          baseCtx.setTransform(1, 0, 0, 1, 0, 0);
+          baseCtx.clearRect(0, 0, pixelW, pixelH);
+          baseCtx.scale(dpr, dpr);
+
+          renderOceanAndPolygons({
+            ctx: baseCtx,
+            width,
+            height,
+            transform,
+            cache,
+            visibleFeatures,
+            territories,
+            nations,
+            relations,
+            wars,
+            movements,
+            projection,
+            mapMode,
+            playerNationId,
+            selectedTerritoryId,
+            multiSelectedTerritoryIds,
+            armyOrderSourceId,
+            fogOfWarEnabled,
+            visibleTerritoryIds,
+            classifiedBorders,
+            borderThicknessMultiplier:
+              getBorderThicknessMultiplier(borderThickness),
+            seasonalSnowEnabled,
+            borderGlowEnabled,
+            tick,
+            gameMode,
+          });
+
+          baseCtx.restore();
+          baseCacheDepsRef.current = {
+            dimsKey,
+            k: transform.k,
+            x: transform.x,
+            y: transform.y,
+            visualHash,
+            mapMode,
+            playerNationId,
+            selectedTerritoryId,
+            multiSelectedTerritoryIds,
+            armyOrderSourceId,
+            fogOfWarEnabled,
+            borderThickness,
+            seasonalSnowEnabled,
+            borderGlowEnabled,
+            weatherMonth,
+          };
+          baseBuildCountRef.current += 1;
+          container.dataset.baseBuilds = String(baseBuildCountRef.current);
+        }
+      }
+    }
+
+    const needsAtlasOverlayLabels =
+      useAtlasForSettled &&
+      (Boolean(selectedTerritoryId) ||
+        (mapMode === 'MILITARY' &&
+          transform.k >= frameArmyThresholds.playerArmyMinZoom) ||
+        (mapMode === 'RESOURCES' && transform.k >= 1.9));
+
+    const renderStaticLabelsToBuffer = (pulseNowMs: number): boolean => {
+      if (useAtlasForSettled && !needsAtlasOverlayLabels) {
+        labelsReadyRef.current = false;
+        labelsTransformRef.current = null;
+        return false;
+      }
       const lCtx = labelsCanvas.getContext('2d');
       if (!lCtx) return false;
+      const labelFeatures = useAtlasForSettled
+        ? selectedTerritoryId &&
+          !((mapMode === 'MILITARY' &&
+            transform.k >= frameArmyThresholds.playerArmyMinZoom) ||
+            (mapMode === 'RESOURCES' && transform.k >= 1.9))
+          ? features.filter((f) => f.id === selectedTerritoryId)
+          : queryVisibleFeatures(cache, width, height, transform)
+        : visibleFeatures;
+
       lCtx.save();
       lCtx.setTransform(1, 0, 0, 1, 0, 0);
       lCtx.clearRect(0, 0, pixelW, pixelH);
@@ -728,7 +941,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         width,
         height,
         transform,
-        visibleFeatures,
+        visibleFeatures: labelFeatures,
         territories,
         nations,
         relations,
@@ -748,24 +961,142 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         garrisonPulseUntilMs: garrisonPulseUntilRef.current,
         nowMs: pulseNowMs,
         gameMode,
+        skipNationNames: useAtlasForSettled,
         onAssetReady: () => setViewportRevision((v) => v + 1),
       });
       lCtx.restore();
+      labelsTransformRef.current = transform;
+      labelsReadyRef.current = true;
       return true;
     };
 
-    // Pre-render static labels, nation titles & garrison shields ONCE per state/camera change
-    // so 60 FPS snowfall & marching animation frames never re-run 1,341-province BFS or text layout!
-    const hasLabelsBuffer = renderStaticLabelsToBuffer(Date.now());
+    // Pre-render labels ONCE per settled state/camera change (skipped completely in Atlas overview!)
+    renderStaticLabelsToBuffer(Date.now());
+    container.dataset.zoom = transform.k.toFixed(2);
+    container.dataset.atlasBuilds = String(atlasBuildCountRef.current);
+    container.dataset.baseBuilds = String(baseBuildCountRef.current);
 
-    const drawOverlayFrame = (frameNowMs: number, refreshPulsingLabels = false) => {
-      // 1. Blit cached base polygon, topographic snow & border layer in <0.1ms
+    const drawCompositeFrame = (
+      frameTransform: MapCameraTransform,
+      isInteracting: boolean,
+      frameNowMs: number,
+      refreshPulsingLabels = false
+    ) => {
+      const currentAtlasCanvas = worldAtlasCanvasRef.current;
+      const currentAtlasMetrics = worldAtlasMetricsRef.current;
+      const useAtlasNow =
+        currentAtlasCanvas !== null &&
+        currentAtlasMetrics !== null &&
+        shouldUseWorldAtlas(frameTransform.k, mapMode);
+
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.drawImage(baseCanvas, 0, 0);
+      ctx.fillStyle = '#080f17';
+      ctx.fillRect(0, 0, pixelW, pixelH);
       ctx.scale(dpr, dpr);
 
-      // 2. Draw smooth 60 FPS interpolated marching armies layer
+      if (useAtlasNow && currentAtlasCanvas && currentAtlasMetrics) {
+        // 1A. Ultra-fast (<0.2ms) single drawImage blit of pre-rendered World-Space Atlas
+        const blit = computeWorldAtlasBlitRect(
+          currentAtlasMetrics,
+          frameTransform
+        );
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(
+          currentAtlasCanvas,
+          0,
+          0,
+          currentAtlasMetrics.pixelW,
+          currentAtlasMetrics.pixelH,
+          blit.destX,
+          blit.destY,
+          blit.destW,
+          blit.destH
+        );
+      } else {
+        // 1B. Close tactical view (> 2.8x or ECONOMIC):
+        // During active drag/pinch/wheel, keep 60+ FPS by blitting World Atlas underneath
+        // exposed edges and translating the cached baseCanvas by exact pixel offset (dx, dy)!
+        const baseDeps = baseCacheDepsRef.current;
+        const canOffsetBase =
+          baseDeps !== null && baseDeps.dimsKey === dimsKey;
+
+        if (
+          isInteracting &&
+          currentAtlasCanvas &&
+          currentAtlasMetrics &&
+          worldAtlasDepsRef.current?.mapMode === mapMode
+        ) {
+          const atlasBlit = computeWorldAtlasBlitRect(
+            currentAtlasMetrics,
+            frameTransform
+          );
+          ctx.imageSmoothingEnabled = true;
+          ctx.drawImage(
+            currentAtlasCanvas,
+            0,
+            0,
+            currentAtlasMetrics.pixelW,
+            currentAtlasMetrics.pixelH,
+            atlasBlit.destX,
+            atlasBlit.destY,
+            atlasBlit.destW,
+            atlasBlit.destH
+          );
+        }
+
+        if (canOffsetBase && baseDeps) {
+          if (
+            baseDeps.k === frameTransform.k &&
+            baseDeps.x === frameTransform.x &&
+            baseDeps.y === frameTransform.y
+          ) {
+            ctx.save();
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.drawImage(baseCanvas, 0, 0);
+            ctx.restore();
+          } else {
+            const rect = computeCachedCanvasOffsetRect(
+              { k: baseDeps.k, x: baseDeps.x, y: baseDeps.y },
+              frameTransform,
+              width,
+              height
+            );
+            ctx.imageSmoothingEnabled = true;
+            ctx.drawImage(
+              baseCanvas,
+              0,
+              0,
+              pixelW,
+              pixelH,
+              rect.offsetX,
+              rect.offsetY,
+              rect.scaledW,
+              rect.scaledH
+            );
+          }
+        } else if (currentAtlasCanvas && currentAtlasMetrics) {
+          const atlasBlit = computeWorldAtlasBlitRect(
+            currentAtlasMetrics,
+            frameTransform
+          );
+          ctx.imageSmoothingEnabled = true;
+          ctx.drawImage(
+            currentAtlasCanvas,
+            0,
+            0,
+            currentAtlasMetrics.pixelW,
+            currentAtlasMetrics.pixelH,
+            atlasBlit.destX,
+            atlasBlit.destY,
+            atlasBlit.destW,
+            atlasBlit.destH
+          );
+        }
+      }
+
+      // 2. Smooth 60 FPS interpolated marching armies layer
       const interpolatedProgress = computeInterpolatedProgressMap(
         movementTweensRef.current,
         movements,
@@ -774,15 +1105,9 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       );
       const animPhaseOverride = computeMarchAnimPhase(frameNowMs, speed, 0);
 
-      const isMobileViewport = width < 768 || height < 540;
-      const frameArmyThresholds = getArmyVisibilityZoomThresholds(
-        getMapLabelThresholds(mapLabelDensity, isMobileViewport),
-        mapMode
-      );
-
       renderArmyMovementsLayer({
         ctx,
-        transform,
+        transform: frameTransform,
         territories,
         nations,
         relations,
@@ -801,12 +1126,12 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         animPhaseOverride,
       });
 
-      // 2b. Draw fleets/armies anchored on open sea (plus active coastal blockades)
+      // 2b. Fleets/armies anchored on open sea
       renderSeaArmiesLayer({
         ctx,
         width,
         height,
-        transform,
+        transform: frameTransform,
         seaArmies,
         territories,
         nations,
@@ -831,7 +1156,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
           ctx,
           width,
           height,
-          transform,
+          transform: frameTransform,
           projection,
           spherePath: cache.spherePath,
           tick,
@@ -841,49 +1166,59 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         });
       }
 
-      // 3. Blit pre-rendered static labels & shields in <0.08ms (only re-render if a garrison pulse is actively glowing)
-      if (refreshPulsingLabels) {
+      // 3. Blit pre-rendered static labels & shields (translated via pixel offset while dragging!)
+      if (refreshPulsingLabels && !isInteracting) {
         renderStaticLabelsToBuffer(Date.now());
       }
-      if (hasLabelsBuffer) {
-        ctx.save();
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.drawImage(labelsCanvas, 0, 0);
-        ctx.restore();
-      } else {
-        renderMapLabelsAndBattles({
-          ctx,
-          width,
-          height,
-          transform,
-          visibleFeatures,
-          territories,
-          nations,
-          relations,
-          wars,
-          battles,
-          projection,
-          mapMode,
-          mapLabelDensity,
-          mapLabelScaleMultiplier: getMapLabelScaleMultiplier(mapLabelScale),
-          playerNationId,
-          selectedTerritoryId,
-          armyOrderSourceId,
-          fogOfWarEnabled,
-          visibleTerritoryIds,
-          projectedCentroids,
-          timelapseMode,
-          garrisonPulseUntilMs: garrisonPulseUntilRef.current,
-          nowMs: Date.now(),
-          gameMode,
-          onAssetReady: () => setViewportRevision((v) => v + 1),
-        });
+      if (labelsReadyRef.current && labelsTransformRef.current) {
+        const lt = labelsTransformRef.current;
+        if (
+          lt.k === frameTransform.k &&
+          lt.x === frameTransform.x &&
+          lt.y === frameTransform.y
+        ) {
+          ctx.save();
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.drawImage(labelsCanvas, 0, 0);
+          ctx.restore();
+        } else if (!useAtlasNow || needsAtlasOverlayLabels) {
+          const rect = computeCachedCanvasOffsetRect(
+            lt,
+            frameTransform,
+            width,
+            height
+          );
+          ctx.imageSmoothingEnabled = true;
+          ctx.drawImage(
+            labelsCanvas,
+            0,
+            0,
+            pixelW,
+            pixelH,
+            rect.offsetX,
+            rect.offsetY,
+            rect.scaledW,
+            rect.scaledH
+          );
+        }
       }
 
       ctx.restore();
     };
 
-    drawOverlayFrame(nowMs, false);
+    liveDrawFrameRef.current = (
+      liveTransform: MapCameraTransform,
+      isInteracting: boolean
+    ) => {
+      drawCompositeFrame(liveTransform, isInteracting, performance.now(), false);
+    };
+
+    drawCompositeFrame(
+      transformRef.current,
+      isInteractingRef.current,
+      nowMs,
+      false
+    );
 
     const hasActivePulses = Object.values(garrisonPulseUntilRef.current).some(
       (until) => until > Date.now()
@@ -910,7 +1245,12 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         const minFrameIntervalMs = needs60Fps ? 0 : 40;
         if (ts - lastDrawTs >= minFrameIntervalMs) {
           lastDrawTs = ts;
-          drawOverlayFrame(ts, stillPulsing);
+          drawCompositeFrame(
+            transformRef.current,
+            isInteractingRef.current,
+            ts,
+            stillPulsing
+          );
         }
         if (needs60Fps || hasActiveSnowfall) {
           rafId = window.requestAnimationFrame(step);
@@ -949,13 +1289,19 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     timelapseMode,
     gameMode,
     transform,
+    transformRef,
+    isInteractingRef,
     viewportRevision,
     visibleTerritoryIds,
     wars,
   ]);
 
   return (
-    <div ref={containerRef} className="relative w-full h-full overflow-hidden bg-[#0B1828]">
+    <div
+      ref={containerRef}
+      data-testid="world-map-container"
+      className="relative w-full h-full overflow-hidden bg-[#080f17]"
+    >
       <canvas
         ref={canvasRef}
         {...handlers}

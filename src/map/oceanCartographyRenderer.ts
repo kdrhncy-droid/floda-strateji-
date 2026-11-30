@@ -346,6 +346,362 @@ export function getArcticSeaIceIntensity(month: number): number {
   return 0;
 }
 
+function hash2D(ix: number, iy: number): number {
+  let h = (Math.imul(ix, 374761393) + Math.imul(iy, 668265263)) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+}
+
+function valueNoise2D(x: number, y: number): number {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const fx = x - ix;
+  const fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uy = fy * fy * (3 - 2 * fy);
+
+  const a = hash2D(ix, iy);
+  const b = hash2D(ix + 1, iy);
+  const c = hash2D(ix, iy + 1);
+  const d = hash2D(ix + 1, iy + 1);
+
+  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+}
+
+function fbm3(x: number, y: number): number {
+  const n0 = valueNoise2D(x, y);
+  const n1 = valueNoise2D(x * 2.03 + 17.1, y * 2.07 - 9.3);
+  const n2 = valueNoise2D(x * 4.11 - 5.7, y * 4.09 + 13.4);
+  return n0 * 0.56 + n1 * 0.29 + n2 * 0.15;
+}
+
+function lerpNum(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+function clamp01(v: number): number {
+  return v <= 0 ? 0 : v >= 1 ? 1 : v;
+}
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = clamp01((x - edge0) / (edge1 - edge0));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Pure deterministic AoH3 bathymetric color ramp:
+ * - Deep abyssal ocean centers (coastalProximity01 = 0): #0c151e -> #13212e
+ * - Mid-depth organic basins (coastalProximity01 ~ 0.35..0.68): #1b2e3d -> #223849
+ * - Shallow coastal shelves (coastalProximity01 -> 1.0): #2c475a -> #38586d
+ */
+export function sampleBathymetricOceanRgb(
+  coastalProximity01: number,
+  macroFbm01: number,
+  microFbm01: number,
+  atmosLight01: number
+): [number, number, number] {
+  const prox = clamp01(coastalProximity01);
+  const macro = clamp01(macroFbm01);
+  const micro = clamp01(microFbm01);
+  const light = clamp01(atmosLight01);
+
+  // Subtle organic depth perturbation so bathymetric shelves undulate naturally
+  const warped = clamp01(prox + (macro - 0.5) * 0.14 + (micro - 0.5) * 0.045);
+
+  let r: number;
+  let g: number;
+  let b: number;
+
+  if (warped < 0.32) {
+    // Abyssal trench -> open ocean floor: #0c151e (12,21,30) -> #13212e (19,33,46)
+    const t = smoothstep(0.0, 0.32, warped);
+    const basinMod = (macro - 0.5) * 0.25;
+    const k = clamp01(t + basinMod);
+    r = lerpNum(12, 19, k);
+    g = lerpNum(21, 33, k);
+    b = lerpNum(30, 46, k);
+  } else if (warped < 0.66) {
+    // Open ocean -> mid-depth continental slope: #13212e -> #1b2e3d (27,46,61) -> #223849 (34,56,73)
+    const t = smoothstep(0.32, 0.66, warped);
+    if (t < 0.5) {
+      const k = t * 2;
+      r = lerpNum(19, 27, k);
+      g = lerpNum(33, 46, k);
+      b = lerpNum(46, 61, k);
+    } else {
+      const k = (t - 0.5) * 2;
+      r = lerpNum(27, 34, k);
+      g = lerpNum(46, 56, k);
+      b = lerpNum(61, 73, k);
+    }
+  } else {
+    // Mid-depth -> shallow coastal slate-turquoise shelf: #223849 -> #2c475a (44,71,90) -> #38586d (56,88,109)
+    const t = smoothstep(0.66, 1.0, warped);
+    if (t < 0.52) {
+      const k = t / 0.52;
+      r = lerpNum(34, 44, k);
+      g = lerpNum(56, 71, k);
+      b = lerpNum(73, 90, k);
+    } else {
+      const k = (t - 0.52) / 0.48;
+      r = lerpNum(44, 56, k);
+      g = lerpNum(71, 88, k);
+      b = lerpNum(90, 109, k);
+    }
+  }
+
+  // Ultra-subtle atmospheric surface sheen & organic water grain (non-fatiguing, zero cartoon neon)
+  const grain = (micro - 0.5) * 5.2 + (light - 0.5) * 5.8;
+  return [
+    Math.max(8, Math.min(82, Math.round(r + grain * 0.72))),
+    Math.max(15, Math.min(112, Math.round(g + grain * 0.92))),
+    Math.max(22, Math.min(134, Math.round(b + grain * 1.05))),
+  ];
+}
+
+interface CachedBathymetricOceanLayer {
+  key: string;
+  canvas: HTMLCanvasElement;
+  minX: number;
+  minY: number;
+  spanW: number;
+  spanH: number;
+}
+
+let cachedBathymetricOcean: CachedBathymetricOceanLayer | null = null;
+
+/**
+ * Computes a fast 2-pass Chamfer 3-4 distance transform from all land pixels in a compact
+ * 320x160 world-space land mask so coastal shelves (Aegean, Adriatic, Azov, English Channel,
+ * Northern Caspian, all continental rims) and deep abyssal basins emerge naturally.
+ */
+function buildCoastalDistanceField(
+  maskW: number,
+  maskH: number,
+  minX: number,
+  minY: number,
+  spanW: number,
+  spanH: number,
+  cache: MapGeometryCache
+): Float32Array {
+  const dist = new Float32Array(maskW * maskH);
+  const INF = 1e6;
+  dist.fill(INF);
+
+  const maskCanvas = document.createElement('canvas');
+  maskCanvas.width = maskW;
+  maskCanvas.height = maskH;
+  const mCtx = maskCanvas.getContext('2d');
+  if (!mCtx) {
+    dist.fill(24);
+    return dist;
+  }
+
+  mCtx.save();
+  mCtx.scale(maskW / spanW, maskH / spanH);
+  mCtx.translate(-minX, -minY);
+  mCtx.fillStyle = '#ffffff';
+  if (cache.landUnionPath) {
+    mCtx.fill(cache.landUnionPath);
+  } else {
+    for (const id in cache.paths) {
+      const p = cache.paths[id];
+      if (p) mCtx.fill(p);
+    }
+  }
+  mCtx.restore();
+
+  const imgData = mCtx.getImageData(0, 0, maskW, maskH).data;
+  for (let i = 0; i < maskW * maskH; i++) {
+    if (imgData[i * 4 + 3] > 40) {
+      dist[i] = 0;
+    }
+  }
+
+  // Pass 1: top-left to bottom-right (Chamfer 1.0 / 1.414)
+  for (let y = 0; y < maskH; y++) {
+    const row = y * maskW;
+    for (let x = 0; x < maskW; x++) {
+      const idx = row + x;
+      let d = dist[idx];
+      if (d === 0) continue;
+      if (x > 0) {
+        const cand = dist[idx - 1] + 1;
+        if (cand < d) d = cand;
+      }
+      if (y > 0) {
+        const up = idx - maskW;
+        const cand = dist[up] + 1;
+        if (cand < d) d = cand;
+        if (x > 0) {
+          const candUL = dist[up - 1] + 1.414;
+          if (candUL < d) d = candUL;
+        }
+        if (x + 1 < maskW) {
+          const candUR = dist[up + 1] + 1.414;
+          if (candUR < d) d = candUR;
+        }
+      }
+      dist[idx] = d;
+    }
+  }
+
+  // Pass 2: bottom-right to top-left
+  for (let y = maskH - 1; y >= 0; y--) {
+    const row = y * maskW;
+    for (let x = maskW - 1; x >= 0; x--) {
+      const idx = row + x;
+      let d = dist[idx];
+      if (d === 0) continue;
+      if (x + 1 < maskW) {
+        const cand = dist[idx + 1] + 1;
+        if (cand < d) d = cand;
+      }
+      if (y + 1 < maskH) {
+        const dn = idx + maskW;
+        const cand = dist[dn] + 1;
+        if (cand < d) d = cand;
+        if (x > 0) {
+          const candDL = dist[dn - 1] + 1.414;
+          if (candDL < d) d = candDL;
+        }
+        if (x + 1 < maskW) {
+          const candDR = dist[dn + 1] + 1.414;
+          if (candDR < d) d = candDR;
+        }
+      }
+      dist[idx] = d;
+    }
+  }
+
+  return dist;
+}
+
+function getOrBuildBathymetricOceanTexture(
+  cache: MapGeometryCache,
+  month: number,
+  seasonalSnowEnabled: boolean,
+  projection: GeoProjection
+): CachedBathymetricOceanLayer | null {
+  if (typeof document === 'undefined') return null;
+
+  const cacheKey = `${cache.dimsKey}:m${month}:s${seasonalSnowEnabled ? 1 : 0}`;
+  if (cachedBathymetricOcean && cachedBathymetricOcean.key === cacheKey) {
+    return cachedBathymetricOcean;
+  }
+
+  const pLeft = projection([-180, 0]);
+  const pRight = projection([180, 0]);
+  const pTop = projection([0, 89.5]);
+  const pBot = projection([0, -89.5]);
+  if (!pLeft || !pRight || !pTop || !pBot) return null;
+
+  const minX = Math.min(pLeft[0], pRight[0]) - 10;
+  const maxX = Math.max(pLeft[0], pRight[0]) + 10;
+  const minY = Math.min(pTop[1], pBot[1]) - 10;
+  const maxY = Math.max(pTop[1], pBot[1]) + 10;
+  const spanW = Math.max(1, maxX - minX);
+  const spanH = Math.max(1, maxY - minY);
+
+  const maskW = 320;
+  const maskH = 160;
+  const distField = buildCoastalDistanceField(
+    maskW,
+    maskH,
+    minX,
+    minY,
+    spanW,
+    spanH,
+    cache
+  );
+
+  const texW = 768;
+  const texH = 384;
+  const canvas = document.createElement('canvas');
+  canvas.width = texW;
+  canvas.height = texH;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  const img = ctx.createImageData(texW, texH);
+  const data = img.data;
+  const iceIntensity = seasonalSnowEnabled ? getArcticSeaIceIntensity(month) : 0;
+
+  for (let py = 0; py < texH; py++) {
+    const v = (py + 0.5) / texH;
+    const my = v * (maskH - 1);
+    const y0 = Math.floor(my);
+    const y1 = Math.min(maskH - 1, y0 + 1);
+    const fy = my - y0;
+    const row0 = y0 * maskW;
+    const row1 = y1 * maskW;
+
+    // Gentle north-west atmospheric sheen across the globe + slight polar cooling
+    const latFactor = Math.abs(v - 0.5) * 2; // 0 at equator, 1 at poles
+
+    for (let px = 0; px < texW; px++) {
+      const u = (px + 0.5) / texW;
+      const mx = u * (maskW - 1);
+      const x0 = Math.floor(mx);
+      const x1 = Math.min(maskW - 1, x0 + 1);
+      const fx = mx - x0;
+
+      // Bilinear distance to nearest coastline (in mask cells)
+      const d00 = distField[row0 + x0];
+      const d10 = distField[row0 + x1];
+      const d01 = distField[row1 + x0];
+      const d11 = distField[row1 + x1];
+      const dTop = d00 + (d10 - d00) * fx;
+      const dBot = d01 + (d11 - d01) * fx;
+      const coastDist = dTop + (dBot - dTop) * fy;
+
+      // Exponential falloff turns coastDist into smooth [0..1] bathymetric shelf proximity:
+      // 0..2.5 cells -> shallow shelf (0.68..1.0); 2.5..8.5 cells -> mid-depth (0.30..0.68); >10 cells -> abyssal
+      const coastalProximity01 = Math.exp(-coastDist / 5.4);
+
+      const macroFbm = fbm3(u * 9.5 + 3.7, v * 5.2 - 1.9);
+      const microFbm = fbm3(u * 29.0 - 7.3, v * 16.5 + 4.1);
+      const atmosLight =
+        0.52 +
+        (0.5 - Math.hypot(u - 0.44, v - 0.42)) * 0.34 -
+        latFactor * 0.12;
+
+      let [r, g, b] = sampleBathymetricOceanRgb(
+        coastalProximity01,
+        macroFbm,
+        microFbm,
+        atmosLight
+      );
+
+      // Subtle northern polar pack-ice frost tint in winter months
+      if (iceIntensity > 0.01 && v < 0.145) {
+        const polarT = smoothstep(0.145, 0.025, v);
+        const iceMix = clamp01(polarT * iceIntensity * (1.2 + macroFbm * 0.9));
+        r = Math.round(lerpNum(r, 178, iceMix));
+        g = Math.round(lerpNum(g, 198, iceMix));
+        b = Math.round(lerpNum(b, 214, iceMix));
+      }
+
+      const p4 = (py * texW + px) * 4;
+      data[p4] = r;
+      data[p4 + 1] = g;
+      data[p4 + 2] = b;
+      data[p4 + 3] = 255;
+    }
+  }
+
+  ctx.putImageData(img, 0, 0);
+  cachedBathymetricOcean = {
+    key: cacheKey,
+    canvas,
+    minX,
+    minY,
+    spanW,
+    spanH,
+  };
+  return cachedBathymetricOcean;
+}
+
 /**
  * Renders wide-tracked uppercase/italic cartographic text cleanly across all browsers
  * without relying on non-standard canvas letterSpacing support.
@@ -371,13 +727,54 @@ function drawSpacedCenteredText(
   }
 }
 
+function strokeSoftCoastalShelfBands(
+  ctx: CanvasRenderingContext2D,
+  transformK: number,
+  visibleFeatures: GeoCountryFeature[],
+  classifiedBorders: ClassifiedBorderMap
+): void {
+  const scalePow = Math.pow(Math.max(0.75, transformK), 0.78);
+  const deepShelfW = Math.min(13.5, Math.max(3.6, 10.2 / scalePow));
+  const midShelfW = Math.min(7.4, Math.max(2.0, 5.4 / scalePow));
+  const shallowShelfW = Math.min(3.2, Math.max(0.95, 2.3 / scalePow));
+
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  // Soft outer mid-depth slope halo (#223849)
+  ctx.strokeStyle = 'rgba(34, 56, 73, 0.24)';
+  ctx.lineWidth = deepShelfW;
+  for (const feat of visibleFeatures) {
+    const coastPath = classifiedBorders.get(feat.id)?.coastline;
+    if (coastPath) ctx.stroke(coastPath);
+  }
+
+  // Soft layered coastal shelf (#2c475a)
+  ctx.strokeStyle = 'rgba(44, 71, 90, 0.28)';
+  ctx.lineWidth = midShelfW;
+  for (const feat of visibleFeatures) {
+    const coastPath = classifiedBorders.get(feat.id)?.coastline;
+    if (coastPath) ctx.stroke(coastPath);
+  }
+
+  // Delicate shallow-water turquoise-slate rim hugging coastlines (#38586d)
+  ctx.strokeStyle = 'rgba(56, 88, 109, 0.30)';
+  ctx.lineWidth = shallowShelfW;
+  for (const feat of visibleFeatures) {
+    const coastPath = classifiedBorders.get(feat.id)?.coastline;
+    if (coastPath) ctx.stroke(coastPath);
+  }
+
+  ctx.restore();
+}
+
 /**
- * Renders the clean Conquerors-inspired flat deep-sea backdrop, subtle coastal shallow-water shelf,
- * optional polar winter pack-ice, and low-contrast sea/ocean labels BEFORE land polygons are painted.
- *
- * Compass roses, graticule grids, tropics parallels, and dashed trade lanes are intentionally omitted
- * from the active render pass to keep the sea crisp, flat, and zero-clutter at every zoom level.
- * Called inside `baseCanvas` redraws only — zero per-frame animation overhead (60 FPS locked).
+ * Renders the Age of History 3-inspired realistic dark bathymetric ocean:
+ * - Offscreen-cached (rebuilt once per resize/month) multi-layer bathymetry from abyssal slate-navy
+ *   (#0c151e -> #13212e) through organic FBM mid-depth (#1b2e3d -> #223849) to soft coastal shelves
+ *   (#2c475a -> #38586d) across the Aegean, Adriatic, Azov, Channel, Northern Caspian, and all coasts.
+ * - Subtle winter polar ice shelf and understated low-contrast ocean watermarks.
  */
 export function renderCartographicOceanLayer(params: {
   ctx: CanvasRenderingContext2D;
@@ -408,65 +805,73 @@ export function renderCartographicOceanLayer(params: {
   } = params;
 
   const invK = 1 / Math.max(0.5, transform.k);
+  const month = getCalendarMonthForTick(tick, gameMode);
 
-  // 1. Crisp Flat Deep-Sea Backdrop (Screen Space — zero radial/gradient blur)
-  ctx.fillStyle = '#0B1828';
+  // 1. Deep Abyssal Backdrop outside the projected globe
+  ctx.fillStyle = '#080f17';
   ctx.fillRect(0, 0, width, height);
 
-  // Enter World Space for projected water basin & shallow coastal shelf
+  // Enter World Space for projected bathymetric water basin & soft coastal shelf
   ctx.save();
   ctx.translate(transform.x, transform.y);
   ctx.scale(transform.k, transform.k);
 
-  // 2. Clean Flat Conquerors Deep-Water Basin
   if (cache.spherePath) {
-    ctx.fillStyle = '#122842';
+    ctx.fillStyle = '#0e1924';
     ctx.fill(cache.spherePath);
 
     ctx.save();
     ctx.clip(cache.spherePath);
 
-    // 2B. Subtle Polar Pack-Ice Shelf in Winter (only when seasonal snow is enabled)
-    if (seasonalSnowEnabled) {
-      const month = getCalendarMonthForTick(tick, gameMode);
-      const iceAlpha = getArcticSeaIceIntensity(month) * 0.65;
-      if (iceAlpha > 0.01) {
-        const arcticPt = projection([0, 75]);
-        const topPt = projection([0, 89]);
-        if (arcticPt && topPt) {
-          const zoomT = Math.max(0, Math.min(1, (transform.k - 1.6) / 2.6));
-          const fadedIceAlpha = iceAlpha * (1 - zoomT * 0.8);
-          const iceGrad = ctx.createLinearGradient(0, topPt[1], 0, arcticPt[1] + 18);
-          iceGrad.addColorStop(0, `rgba(226, 240, 252, ${fadedIceAlpha})`);
-          iceGrad.addColorStop(0.6, `rgba(191, 224, 246, ${fadedIceAlpha * 0.45})`);
-          iceGrad.addColorStop(1, 'rgba(191, 224, 246, 0)');
-          ctx.fillStyle = iceGrad;
-          ctx.fillRect(-width, topPt[1] - 40, width * 3, arcticPt[1] - topPt[1] + 64);
-        }
-      }
+    // 2. Single <0.15ms blit of cached multi-layer bathymetric FBM ocean texture
+    const oceanTex = getOrBuildBathymetricOceanTexture(
+      cache,
+      month,
+      seasonalSnowEnabled,
+      projection
+    );
+    if (oceanTex) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(
+        oceanTex.canvas,
+        oceanTex.minX,
+        oceanTex.minY,
+        oceanTex.spanW,
+        oceanTex.spanH
+      );
     }
 
-    // 3. Minimal Low-Contrast Sea & Ocean Watermark Labels
+    // 3. Soft layered shallow coastal shelf refinement (keeps narrow straits & islands crisp at high zoom)
+    if (classifiedBorders && visibleFeatures.length > 0) {
+      strokeSoftCoastalShelfBands(
+        ctx,
+        transform.k,
+        visibleFeatures,
+        classifiedBorders
+      );
+    }
+
+    // 4. Understated Low-Contrast Sea & Ocean Watermark Labels (zero clutter)
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const lbl of OCEAN_AND_SEA_LABELS) {
       const isOcean = lbl.tier === 'OCEAN';
-      if (!isOcean && transform.k < 1.55) continue;
-      if (isOcean && transform.k > 3.8) continue;
+      if (!isOcean && transform.k < 1.75) continue;
+      if (isOcean && transform.k > 3.6) continue;
 
       const pt = projection(lbl.coords);
       if (!pt) continue;
 
       const scale = lbl.sizeScale ?? 1.0;
       const baseFontPx = isOcean
-        ? Math.max(6.2, Math.min(12.2, 10.6 * invK * Math.sqrt(transform.k)))
-        : Math.max(3.8, Math.min(8.2, 7.6 * invK * Math.pow(transform.k, 0.3)));
+        ? Math.max(6.0, Math.min(11.6, 10.2 * invK * Math.sqrt(transform.k)))
+        : Math.max(3.6, Math.min(7.6, 7.2 * invK * Math.pow(transform.k, 0.3)));
       const fontPx = baseFontPx * scale;
 
       const alpha = isOcean
-        ? Math.max(0.11, Math.min(0.26, 0.31 - transform.k * 0.045))
-        : Math.max(0.12, Math.min(0.28, (transform.k - 1.45) * 0.2));
+        ? Math.max(0.09, Math.min(0.21, 0.25 - transform.k * 0.036))
+        : Math.max(0.1, Math.min(0.22, (transform.k - 1.6) * 0.16));
 
       ctx.save();
       ctx.translate(pt[0], pt[1]);
@@ -474,7 +879,7 @@ export function renderCartographicOceanLayer(params: {
         ctx.rotate((lbl.angleDeg * Math.PI) / 180);
       }
       ctx.font = `italic 600 ${fontPx}px "Cinzel", Georgia, "Times New Roman", serif`;
-      ctx.fillStyle = `rgba(176, 210, 238, ${alpha})`;
+      ctx.fillStyle = `rgba(162, 192, 214, ${alpha})`;
       drawSpacedCenteredText(
         ctx,
         lbl.name,
@@ -484,75 +889,19 @@ export function renderCartographicOceanLayer(params: {
     }
     ctx.restore();
 
-    // 4. Clean Two-Step Shallow Coastal Water Shelf (strictly inside spherePath clip so
-    // wide coastal halos near Chukotka/Fiji/polar edges never bleed outside the globe!)
-    if (classifiedBorders && visibleFeatures.length > 0) {
-      const outerShelfW = Math.min(
-        9.2,
-        Math.max(2.8, 6.8 / Math.pow(transform.k, 0.78))
-      );
-      const innerShelfW = Math.min(
-        3.8,
-        Math.max(1.2, 2.7 / Math.pow(transform.k, 0.78))
-      );
-
-      ctx.save();
-      ctx.lineJoin = 'round';
-      ctx.lineCap = 'round';
-
-      ctx.strokeStyle = 'rgba(34, 86, 128, 0.42)';
-      ctx.lineWidth = outerShelfW;
-      for (const feat of visibleFeatures) {
-        const coastPath = classifiedBorders.get(feat.id)?.coastline;
-        if (coastPath) ctx.stroke(coastPath);
-      }
-
-      ctx.strokeStyle = 'rgba(58, 124, 172, 0.34)';
-      ctx.lineWidth = innerShelfW;
-      for (const feat of visibleFeatures) {
-        const coastPath = classifiedBorders.get(feat.id)?.coastline;
-        if (coastPath) ctx.stroke(coastPath);
-      }
-
-      ctx.restore();
-    }
-
     ctx.restore(); // end spherePath clip
 
-    // Crisp subtle dark-slate globe edge
-    ctx.lineWidth = 1.1 * invK;
-    ctx.strokeStyle = 'rgba(6, 14, 24, 0.85)';
+    // Crisp dark-ink globe edge (#050a10)
+    ctx.lineWidth = 1.15 * invK;
+    ctx.strokeStyle = 'rgba(5, 10, 16, 0.92)';
     ctx.stroke(cache.spherePath);
   } else if (classifiedBorders && visibleFeatures.length > 0) {
-    // Fallback coastal shelf when spherePath is unavailable (e.g. headless test stub)
-    const outerShelfW = Math.min(
-      9.2,
-      Math.max(2.8, 6.8 / Math.pow(transform.k, 0.78))
+    strokeSoftCoastalShelfBands(
+      ctx,
+      transform.k,
+      visibleFeatures,
+      classifiedBorders
     );
-    const innerShelfW = Math.min(
-      3.8,
-      Math.max(1.2, 2.7 / Math.pow(transform.k, 0.78))
-    );
-
-    ctx.save();
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-
-    ctx.strokeStyle = 'rgba(34, 86, 128, 0.42)';
-    ctx.lineWidth = outerShelfW;
-    for (const feat of visibleFeatures) {
-      const coastPath = classifiedBorders.get(feat.id)?.coastline;
-      if (coastPath) ctx.stroke(coastPath);
-    }
-
-    ctx.strokeStyle = 'rgba(58, 124, 172, 0.34)';
-    ctx.lineWidth = innerShelfW;
-    for (const feat of visibleFeatures) {
-      const coastPath = classifiedBorders.get(feat.id)?.coastline;
-      if (coastPath) ctx.stroke(coastPath);
-    }
-
-    ctx.restore();
   }
 
   ctx.restore();
