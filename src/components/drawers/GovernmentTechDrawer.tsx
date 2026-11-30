@@ -1,5 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Award, Crown, FlaskConical, Landmark, ScrollText } from "lucide-react";
+import {
+  Award,
+  Building2,
+  ChevronRight,
+  Crown,
+  FlaskConical,
+  Landmark,
+  ScrollText,
+} from "lucide-react";
 import { CommandDrawersProps } from "./drawerTypes";
 import {
   computeNationTechMetrics,
@@ -9,9 +17,8 @@ import {
   getTechTreeForMode,
 } from "../../data/world2026Data";
 import { getNationLegacyPoints } from "../../engine/civilizationLegacyEngine";
-import { TechTreeSection } from "./government/TechTreeSection";
+import { sound } from "../../utils/soundEngine";
 import { TechAdvantagesSection } from "./government/TechAdvantagesSection";
-import { CivilizationLegacySection } from "./government/CivilizationLegacySection";
 import { DivanCapitalSection } from "./government/DivanCapitalSection";
 import { StateReformsSection } from "./government/StateReformsSection";
 
@@ -22,17 +29,10 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
   onChangeIdeology,
   onEnactReform,
   onFormEmpire,
-  onUnlockTech,
   onUpgradeTechAdvantage,
-  onUnlockCivilizationLegacy,
-  onInvestInResearchAcademy,
   onOpenLegacyModal,
   onOpenFullScreenTechTree,
-  onStartResearch,
-  onStartResearchRoute,
-  onCancelResearch,
-  onToggleAutoResearch,
-  onUpdateBudget,
+  onOpenPlayerInvestments,
   onModernizeNationalArmy,
   onSelectTerritory,
   tick = 0,
@@ -41,8 +41,8 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
   openAdvantagesSignal = 0,
 }) => {
   const [drawerSection, setDrawerSection] = useState<
-    "TECH" | "LEGACY" | "ADVANTAGES" | "DIVAN" | "STATE"
-  >("TECH");
+    "DIVAN" | "STATE" | "ADVANTAGES"
+  >(() => (openAdvantagesSignal > 0 ? "ADVANTAGES" : "DIVAN"));
 
   useEffect(() => {
     if (openAdvantagesSignal > 0) {
@@ -90,83 +90,27 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
     Number((playerEconomy.dailyResearch * 30).toFixed(1));
   const monthlyCap =
     playerEconomy.maxMonthlyResearchCap ?? Math.max(monthlyEffective, 120);
+  const legacyPoints = getNationLegacyPoints(playerNation);
 
   return (
     <div className="space-y-2.5 relative">
-      {/* Top Mode Switcher: Tech Tree vs. Advantages vs. Divan & Capital vs. State / Reforms */}
-      <div className="landscape-left-sticky-tabs flex flex-col gap-1.5 pb-1.5 border-b border-[#caa15a]/25 bg-[#14100c]/98">
+      {/* Focused 3-Tab Government Switcher: Divan · Reformlar · Avantajlar */}
+      <div className="landscape-left-sticky-tabs flex flex-col gap-2 pb-2 border-b border-[#caa15a]/25 bg-[#14100c]/98">
         <div
           role="tablist"
-          aria-label="Hükümet ve Teknoloji Sekmeleri"
-          className="grid grid-cols-5 gap-1 bg-[#120f0c] p-1 rounded-xl border border-[#caa15a]/30 w-full"
+          aria-label="Yönetim ve Divan Sekmeleri"
+          className="grid grid-cols-3 gap-1 bg-[#120f0c] p-1 rounded-xl border border-[#caa15a]/30 w-full"
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={drawerSection === "TECH"}
-            data-testid="gov-tab-tech"
-            onClick={() => setDrawerSection("TECH")}
-            className={`min-h-[38px] px-1 py-1 rounded-lg text-[10.5px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
-              drawerSection === "TECH"
-                ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] shadow"
-                : "text-[#d8cbb5] hover:text-white"
-            }`}
-          >
-            <FlaskConical className="w-3.5 h-3.5 shrink-0" />
-            <span>Tekno</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={drawerSection === "LEGACY"}
-            data-testid="gov-tab-legacy"
-            onClick={() => setDrawerSection("LEGACY")}
-            className={`min-h-[38px] px-1 py-1 rounded-lg text-[10.5px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
-              drawerSection === "LEGACY"
-                ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] shadow"
-                : "text-[#d8cbb5] hover:text-white"
-            }`}
-          >
-            <Landmark className="w-3.5 h-3.5 shrink-0" />
-            <span>Miras</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={drawerSection === "ADVANTAGES"}
-            data-testid="gov-tab-advantages"
-            onClick={() => setDrawerSection("ADVANTAGES")}
-            className={`relative min-h-[38px] px-1.5 py-1 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
-              drawerSection === "ADVANTAGES"
-                ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] shadow"
-                : "text-[#d8cbb5] hover:text-white"
-            }`}
-          >
-            <Award className="w-3.5 h-3.5 shrink-0" />
-            <span>Avantaj</span>
-            {unspentAdvantagePoints > 0 && (
-              <span
-                data-testid="gov-advantages-badge"
-                className={`px-1 py-0.5 rounded-full font-mono-num text-[9.5px] font-extrabold leading-none ${
-                  drawerSection === "ADVANTAGES"
-                    ? "bg-[#14110e] text-[#e0b86e]"
-                    : "bg-amber-400 text-[#14110e]"
-                }`}
-              >
-                {unspentAdvantagePoints}
-              </span>
-            )}
-          </button>
-
           <button
             type="button"
             role="tab"
             aria-selected={drawerSection === "DIVAN"}
             data-testid="gov-tab-divan"
-            onClick={() => setDrawerSection("DIVAN")}
-            className={`min-h-[38px] px-1.5 py-1 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
+            onClick={() => {
+              sound.playClick();
+              setDrawerSection("DIVAN");
+            }}
+            className={`min-h-[38px] px-2 py-1 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
               drawerSection === "DIVAN"
                 ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] shadow"
                 : "text-[#d8cbb5] hover:text-white"
@@ -181,35 +125,136 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
             role="tab"
             aria-selected={drawerSection === "STATE"}
             data-testid="gov-tab-state"
-            onClick={() => setDrawerSection("STATE")}
-            className={`min-h-[38px] px-1.5 py-1 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
+            onClick={() => {
+              sound.playClick();
+              setDrawerSection("STATE");
+            }}
+            className={`min-h-[38px] px-2 py-1 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
               drawerSection === "STATE"
                 ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] shadow"
                 : "text-[#d8cbb5] hover:text-white"
             }`}
           >
             <ScrollText className="w-3.5 h-3.5 shrink-0" />
-            <span>Reform</span>
+            <span>Reformlar</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={drawerSection === "ADVANTAGES"}
+            data-testid="gov-tab-advantages"
+            onClick={() => {
+              sound.playClick();
+              setDrawerSection("ADVANTAGES");
+            }}
+            className={`relative min-h-[38px] px-2 py-1 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+              drawerSection === "ADVANTAGES"
+                ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] shadow"
+                : "text-[#d8cbb5] hover:text-white"
+            }`}
+          >
+            <Award className="w-3.5 h-3.5 shrink-0" />
+            <span>Avantajlar</span>
+            {unspentAdvantagePoints > 0 && (
+              <span
+                data-testid="gov-advantages-badge"
+                className={`px-1 py-0.5 rounded-full font-mono-num text-[9.5px] font-extrabold leading-none ${
+                  drawerSection === "ADVANTAGES"
+                    ? "bg-[#14110e] text-[#e0b86e]"
+                    : "bg-amber-400 text-[#14110e]"
+                }`}
+              >
+                {unspentAdvantagePoints}
+              </span>
+            )}
           </button>
         </div>
 
-        {/* Inline Unboxed Technology Level & Monthly Research Telemetry */}
+        {/* Direct 1-Tap Launchers to Unified Fullscreen Systems (No Duplicate Drawer Lists) */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+          {onOpenFullScreenTechTree && (
+            <button
+              type="button"
+              data-testid="gov-open-tech-tree-btn"
+              onClick={() => {
+                sound.playClick();
+                onOpenFullScreenTechTree();
+              }}
+              className="min-h-[38px] px-2.5 py-1.5 rounded-xl bg-[#1b1510] hover:bg-[#251d15] border border-[#caa15a]/40 hover:border-[#e0b86e] flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-1.5 min-w-0">
+                <FlaskConical className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+                <span className="text-[11px] font-bold text-[#f3ead7] truncate">
+                  Teknoloji Ağacı
+                </span>
+              </span>
+              <span className="font-mono-num text-[10.5px] font-bold text-emerald-400 inline-flex items-center gap-0.5 shrink-0">
+                <span>
+                  {playerNation.unlockedTechs.length}/{activeTechTree.length}
+                </span>
+                <ChevronRight className="w-3 h-3 text-[#e0b86e]" />
+              </span>
+            </button>
+          )}
+
+          {onOpenLegacyModal && (
+            <button
+              type="button"
+              data-testid="gov-open-legacy-btn"
+              onClick={() => {
+                sound.playClick();
+                onOpenLegacyModal();
+              }}
+              className="min-h-[38px] px-2.5 py-1.5 rounded-xl bg-[#1b1510] hover:bg-[#251d15] border border-[#caa15a]/40 hover:border-[#e0b86e] flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-1.5 min-w-0">
+                <Landmark className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+                <span className="text-[11px] font-bold text-[#f3ead7] truncate">
+                  Medeniyet Mirası
+                </span>
+              </span>
+              <span className="font-mono-num text-[10.5px] font-bold text-[#e0b86e] inline-flex items-center gap-0.5 shrink-0">
+                <span>{legacyPoints.toFixed(1)} M</span>
+                <ChevronRight className="w-3 h-3 text-[#e0b86e]" />
+              </span>
+            </button>
+          )}
+
+          {onOpenPlayerInvestments && (
+            <button
+              type="button"
+              data-testid="gov-open-investments-btn"
+              onClick={() => {
+                sound.playClick();
+                onOpenPlayerInvestments();
+              }}
+              className="min-h-[38px] px-2.5 py-1.5 rounded-xl bg-[#1b1510] hover:bg-[#251d15] border border-[#caa15a]/40 hover:border-[#e0b86e] flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-1.5 min-w-0">
+                <Building2 className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+                <span className="text-[11px] font-bold text-[#f3ead7] truncate">
+                  Kalıcı Yatırımlar
+                </span>
+              </span>
+              <span className="font-mono-num text-[10.5px] font-bold text-[#e0b86e] inline-flex items-center gap-0.5 shrink-0">
+                <span>Bşk.Sv.{techMetrics.capitalLevel}</span>
+                <ChevronRight className="w-3 h-3 text-[#e0b86e]" />
+              </span>
+            </button>
+          )}
+        </div>
+
+        {/* Inline Telemetry Strip */}
         <div
           data-testid="aoh3-tech-level-strip"
           className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[10.5px] text-[#c5b79e] font-mono-num"
         >
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span>
-              Aylık{" "}
+              Aylık Bilim{" "}
               <strong className="text-emerald-400">
                 +{monthlyEffective.toFixed(1)}/{monthlyCap.toFixed(0)}
-              </strong>
-            </span>
-            <span className="text-[#caa15a]/40">·</span>
-            <span>
-              Teknoloji{" "}
-              <strong className="text-[#e0b86e]">
-                {playerNation.unlockedTechs.length}/{activeTechTree.length}
               </strong>
             </span>
             <span className="text-[#caa15a]/40">·</span>
@@ -217,13 +262,6 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
               Başkent{" "}
               <strong className="text-[#f3ead7]">
                 Sv.{techMetrics.capitalLevel}/10
-              </strong>
-            </span>
-            <span className="text-[#caa15a]/40">·</span>
-            <span>
-              Miras{" "}
-              <strong className="text-[#e0b86e]">
-                {getNationLegacyPoints(playerNation).toFixed(1)}
               </strong>
             </span>
           </div>
@@ -239,31 +277,7 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
         </div>
       </div>
 
-      {drawerSection === "TECH" ? (
-        <TechTreeSection
-          playerNation={playerNation}
-          playerEconomy={playerEconomy}
-          gameMode={gameMode}
-          tick={tick}
-          activeTechTree={activeTechTree}
-          onUnlockTech={onUnlockTech}
-          onStartResearch={onStartResearch}
-          onStartResearchRoute={onStartResearchRoute}
-          onCancelResearch={onCancelResearch}
-          onToggleAutoResearch={onToggleAutoResearch}
-          onUpdateBudget={onUpdateBudget}
-          onInvestInResearchAcademy={onInvestInResearchAcademy}
-          onOpenAdvantages={() => setDrawerSection("ADVANTAGES")}
-          onOpenFullScreenTechTree={onOpenFullScreenTechTree}
-        />
-      ) : drawerSection === "LEGACY" ? (
-        <CivilizationLegacySection
-          playerNation={playerNation}
-          territories={territories}
-          onUnlockCivilizationLegacy={onUnlockCivilizationLegacy}
-          onOpenLegacyModal={onOpenLegacyModal}
-        />
-      ) : drawerSection === "ADVANTAGES" ? (
+      {drawerSection === "ADVANTAGES" ? (
         <TechAdvantagesSection
           playerNation={playerNation}
           onUpgradeTechAdvantage={onUpgradeTechAdvantage}
@@ -296,4 +310,3 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
     </div>
   );
 };
-

@@ -129,7 +129,7 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
                   }
                 />
                 <h2 className="font-display text-xs sm:text-base font-bold text-[#f3ead7] truncate">
-                  Yönetim &amp; Teknoloji
+                  Yönetim &amp; Divan
                 </h2>
               </>
             )}

@@ -34,6 +34,7 @@ export type ConstructionSelectionTarget =
 
 export interface CommandDrawersProps {
   activeTab: BottomDrawerTab;
+  onSetActiveTab?: (tab: BottomDrawerTab) => void;
   onClose: () => void;
   playerNation: Nation;
   playerEconomy: NationEconomyBreakdown;
@@ -137,6 +138,5 @@ export interface CommandDrawersProps {
   gameMode?: GameModeId;
   campaignDifficulty?: CampaignDifficulty;
   fogOfWarEnabled?: boolean;
-  openRankingsSignal?: number;
   openAdvantagesSignal?: number;
 }

@@ -38,6 +38,7 @@ import { NationDiplomacyModal } from './NationDiplomacyModal';
 import { WarDeclarationModal } from './WarDeclarationModal';
 import { LegacyFullscreenModal } from './LegacyFullscreenModal';
 import { FullScreenTechTreeModal } from './FullScreenTechTreeModal';
+import { WorldRankingsModal } from './WorldRankingsModal';
 
 const CampaignOutcomeModal = lazy(() =>
   import('./CampaignOutcomeModal').then((m) => ({
@@ -94,6 +95,8 @@ interface GameModalsLayerProps {
   setShowLegacyModal: (show: boolean) => void;
   showTechTreeModal: boolean;
   setShowTechTreeModal: (show: boolean) => void;
+  showWorldRankingsModal?: boolean;
+  setShowWorldRankingsModal?: (show: boolean) => void;
   activeWarModalId: string | null;
   pendingWarDeclarationTargetId: string | null;
   warJustifications: WarJustification[];
@@ -152,6 +155,8 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
   setShowLegacyModal,
   showTechTreeModal,
   setShowTechTreeModal,
+  showWorldRankingsModal = false,
+  setShowWorldRankingsModal,
   activeWarModalId,
   pendingWarDeclarationTargetId,
   warJustifications,
@@ -172,6 +177,7 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
     setInspectedNationId(null);
     setShowLegacyModal(false);
     setShowTechTreeModal(false);
+    setShowWorldRankingsModal?.(false);
     setShowTimelapseArchiveModal(false);
     actions.setScreenState('TITLE_MENU');
   };
@@ -341,6 +347,20 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
                 onSetActiveTab('GOVERNMENT');
               }
             }}
+          />
+        )}
+
+        {inActiveCampaignView && showWorldRankingsModal && playerNation && (
+          <WorldRankingsModal
+            isOpen={showWorldRankingsModal}
+            playerNation={playerNation}
+            nations={nations}
+            territories={territories}
+            movements={movements}
+            gameMode={gameMode}
+            onClose={() => setShowWorldRankingsModal?.(false)}
+            onInspectNation={onInspectNation}
+            onSelectTerritory={actions.selectTerritory}
           />
         )}
 

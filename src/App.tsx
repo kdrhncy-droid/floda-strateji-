@@ -180,7 +180,6 @@ function GameAppInner() {
     music.isPlaying
   );
   const [idbReadyVersion, setIdbReadyVersion] = useState<number>(0);
-  const [openRankingsSignal, setOpenRankingsSignal] = useState<number>(0);
   const [openAdvantagesSignal, setOpenAdvantagesSignal] = useState<number>(0);
   const [activeConstructionSelection, setActiveConstructionSelection] =
     useState<ConstructionSelectionTarget>(null);
@@ -220,6 +219,8 @@ function GameAppInner() {
   >('OVERVIEW');
   const [showLegacyModal, setShowLegacyModal] = useState<boolean>(false);
   const [showTechTreeModal, setShowTechTreeModal] = useState<boolean>(false);
+  const [showWorldRankingsModal, setShowWorldRankingsModal] =
+    useState<boolean>(false);
   const inspectedNationIdRef = useRef<string | null>(null);
   inspectedNationIdRef.current = inspectedNationId;
 
@@ -276,31 +277,35 @@ function GameAppInner() {
   const handleInspectNation = useCallback((nId: string) => {
     setShowLegacyModal(false);
     setShowTechTreeModal(false);
+    setShowWorldRankingsModal(false);
     setInspectedNationInitialTab('OVERVIEW');
     setInspectedNationId(nId);
   }, []);
   const handleOpenPlayerInvestments = useCallback(() => {
     setShowLegacyModal(false);
     setShowTechTreeModal(false);
+    setShowWorldRankingsModal(false);
     setInspectedNationInitialTab('INVESTMENTS');
     setInspectedNationId(playerNationId);
   }, [playerNationId]);
   const handleOpenLegacyModal = useCallback(() => {
     setInspectedNationId(null);
     setShowTechTreeModal(false);
+    setShowWorldRankingsModal(false);
     setShowLegacyModal(true);
   }, []);
   const handleOpenTechTreeModal = useCallback(() => {
     setInspectedNationId(null);
     setShowLegacyModal(false);
+    setShowWorldRankingsModal(false);
     setShowTechTreeModal(true);
   }, []);
   const handleOpenWorldRankings = useCallback(() => {
-    setOpenRankingsSignal((v) => v + 1);
-    startTransition(() => {
-      actions.setActiveTab('MILITARY');
-    });
-  }, [actions]);
+    setInspectedNationId(null);
+    setShowLegacyModal(false);
+    setShowTechTreeModal(false);
+    setShowWorldRankingsModal(true);
+  }, []);
   const handleOpenAdvantages = useCallback(() => {
     setOpenAdvantagesSignal((v) => v + 1);
     startTransition(() => {
@@ -733,6 +738,8 @@ function GameAppInner() {
         setShowLegacyModal={setShowLegacyModal}
         showTechTreeModal={showTechTreeModal}
         setShowTechTreeModal={setShowTechTreeModal}
+        showWorldRankingsModal={showWorldRankingsModal}
+        setShowWorldRankingsModal={setShowWorldRankingsModal}
         activeWarModalId={activeWarModalId}
         pendingWarDeclarationTargetId={pendingWarDeclarationTargetId}
         warJustifications={warJustifications}
@@ -953,6 +960,7 @@ function GameAppInner() {
                   showSystemModal ||
                   showLegacyModal ||
                   showTechTreeModal ||
+                  showWorldRankingsModal ||
                   showAssimilationModal ||
                   activeWarModalId ||
                   inspectedNationId ||
@@ -971,6 +979,7 @@ function GameAppInner() {
                   showAssimilationModal ||
                   showLegacyModal ||
                   showTechTreeModal ||
+                  showWorldRankingsModal ||
                   activeCrisis ||
                   activeSuccession ||
                   showSystemModal ||
@@ -1140,8 +1149,8 @@ function GameAppInner() {
           {activeTab !== 'NONE' && (
             <CommandDrawers
               activeTab={activeTab}
+              onSetActiveTab={handleSetActiveTab}
               onClose={() => handleSetActiveTab('NONE')}
-              openRankingsSignal={openRankingsSignal}
               openAdvantagesSignal={openAdvantagesSignal}
               playerNation={playerNation}
               playerEconomy={playerEconomy}
@@ -1270,6 +1279,7 @@ function GameAppInner() {
               !selectedTerritory &&
               !showSystemModal &&
               !showTechTreeModal &&
+              !showWorldRankingsModal &&
               !activeCrisis &&
               !activeSuccession &&
               !pendingWarMove

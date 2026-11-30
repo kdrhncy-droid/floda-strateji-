@@ -201,11 +201,11 @@ test('E2E UI Flow 1: TitleMenuModal renders "FLODA: Çağların Hükümdarı" br
   await hudView.unmount();
 });
 
-test('E2E UI Flow 2: GovernmentTechDrawer exposes 96-tech tree without "Hızlandır" button and multi-stage Rise Eras', async () => {
+test('E2E UI Flow 2: FullScreenTechTreeModal exposes 96-tech tree without "Hızlandır" button and StateReformsSection shows multi-stage Rise Eras', async () => {
   ensureHappyDomInstalled();
   const { useGameStore } = await import('../store/useGameStore');
-  const { TechTreeSection } = await import(
-    '../components/drawers/government/TechTreeSection'
+  const { FullScreenTechTreeModal } = await import(
+    '../components/modals/FullScreenTechTreeModal'
   );
   const { StateReformsSection } = await import(
     '../components/drawers/government/StateReformsSection'
@@ -214,7 +214,6 @@ test('E2E UI Flow 2: GovernmentTechDrawer exposes 96-tech tree without "Hızland
 
   const {
     getReformsForMode,
-    getTechTreeForMode,
     getArmyGenerationInfo,
     getNationModernizedTier,
   } = await import('../data/techAndArmyTiers');
@@ -233,28 +232,32 @@ test('E2E UI Flow 2: GovernmentTechDrawer exposes 96-tech tree without "Hızland
     s.seaArmies
   );
 
-  const techDrawer = await mountComponent(
-    React.createElement(TechTreeSection, {
+  const techModal = await mountComponent(
+    React.createElement(FullScreenTechTreeModal, {
+      isOpen: true,
       playerNation,
       playerEconomy,
       gameMode: 'EMPIRES_1440',
-      activeTechTree: getTechTreeForMode('EMPIRES_1440'),
-      onUnlockTech: s.unlockTech,
+      tick: s.tick,
+      onClose: () => {},
       onStartResearch: s.startResearch,
+      onStartResearchRoute: s.startResearchRoute,
+      onClearResearchQueue: s.clearResearchQueue,
       onCancelResearch: s.cancelResearch,
       onToggleAutoResearch: s.toggleAutoResearch,
       onUpdateBudget: s.updateBudget,
+      onOpenAdvantages: () => {},
     })
   );
 
-  const buttons = Array.from(techDrawer.container.querySelectorAll('button')).map(
+  const buttons = Array.from(techModal.container.querySelectorAll('button')).map(
     (b) => (b.textContent || '').trim()
   );
   assert.ok(
     !buttons.some((label) => label === 'Hızlandır' || label.includes('Hızlandır (')),
     'Gold research boost ("Hızlandır") button must be completely removed from TechTree UI'
   );
-  await techDrawer.unmount();
+  await techModal.unmount();
 
   const modTier = getNationModernizedTier(playerNation);
   void getArmyGenerationInfo('EMPIRES_1440', modTier);
@@ -510,12 +513,12 @@ test('E2E UI Flow 3: RecruitMercenarySection custom troop count hires exact gold
   await warModal.unmount();
 });
 
-test('E2E UI Flow 4: AoH3 vertical tech list, monthly research cap card, and TechAdvantages construction discount sync with ConstructionDrawer', async () => {
+test('E2E UI Flow 4: Consolidated GovernmentTechDrawer 3-tab layout + launchers, and TechAdvantages construction discount sync with ConstructionDrawer', async () => {
   ensureHappyDomInstalled();
 
   const { useGameStore } = await import('../store/useGameStore');
-  const { TechTreeSection } = await import(
-    '../components/drawers/government/TechTreeSection'
+  const { GovernmentTechDrawer } = await import(
+    '../components/drawers/GovernmentTechDrawer'
   );
   const { TechAdvantagesSection } = await import(
     '../components/drawers/government/TechAdvantagesSection'
@@ -525,7 +528,6 @@ test('E2E UI Flow 4: AoH3 vertical tech list, monthly research cap card, and Tec
   );
   type ConstructionDrawerProps = React.ComponentProps<typeof ConstructionDrawer>;
   const { calculateNationEconomy } = await import('../engine/simulationEngine');
-  const { getTechTreeForMode } = await import('../data/world2026Data');
 
   await act(async () => {
     useGameStore.getState().selectScenarioMode('EMPIRES_1440');
@@ -537,8 +539,7 @@ test('E2E UI Flow 4: AoH3 vertical tech list, monthly research cap card, and Tec
   const s0 = useGameStore.getState();
   assert.equal(s0.campaignDifficulty, 'HARD');
 
-  // 1. Mount TechTreeSection, verify monthly cap card + switch to AoH3 Vertical List ("Dikey Liste")
-  const tree1440 = getTechTreeForMode('EMPIRES_1440');
+  // 1. Mount GovernmentTechDrawer, verify duplicate TECH/LEGACY tabs are gone and 1-click launchers work
   const econ0 = calculateNationEconomy(
     s0.nations[s0.playerNationId],
     s0.territories,
@@ -551,36 +552,86 @@ test('E2E UI Flow 4: AoH3 vertical tech list, monthly research cap card, and Tec
     { tick: s0.tick, campaignDifficulty: s0.campaignDifficulty, isPlayer: true }
   );
 
-  const techView = await mountComponent(
-    React.createElement(TechTreeSection, {
+  let openedTechModal = false;
+  let openedLegacyModal = false;
+  let openedInvestmentsModal = false;
+  const govDrawerView = await mountComponent(
+    React.createElement(GovernmentTechDrawer, {
+      activeTab: 'GOVERNMENT',
+      onClose: () => {},
       playerNation: s0.nations[s0.playerNationId],
       playerEconomy: econ0,
+      selectedTerritory: null,
+      territories: s0.territories,
+      nations: s0.nations,
+      relations: s0.relations,
+      wars: s0.wars,
+      movements: s0.movements,
+      moveRatio: 1,
+      onSetMoveRatio: () => {},
+      onStartArmyOrderMode: () => {},
+      onExecuteArmyMove: () => {},
+      onRecruitUnit: () => {},
+      onRecruitOrAssignGeneral: () => {},
+      onUpgradeBuilding: () => {},
+      onAssimilateTerritory: () => {},
+      onFormEmpire: () => {},
+      onUpdateTaxRate: () => {},
+      onUpdateBudget: () => {},
+      onCentralBankIntervention: () => {},
+      onIssueWarBonds: () => {},
+      onChangeIdeology: () => {},
+      onUnlockTech: () => {},
+      onEnactReform: () => {},
+      onDiplomaticAction: () => {},
+      onPeaceDeal: () => {},
+      onSelectTerritory: () => {},
+      onModernizeNationalArmy: () => {},
+      onSiegeBombardment: () => {},
+      onOpenFullScreenTechTree: () => {
+        openedTechModal = true;
+      },
+      onOpenLegacyModal: () => {
+        openedLegacyModal = true;
+      },
+      onOpenPlayerInvestments: () => {
+        openedInvestmentsModal = true;
+      },
       gameMode: 'EMPIRES_1440',
-      tick: s0.tick,
-      activeTechTree: tree1440,
-      onUnlockTech: (id) => useGameStore.getState().unlockTech(id),
-      onStartResearch: (id) => useGameStore.getState().startResearch(id),
-      onCancelResearch: () => useGameStore.getState().cancelResearch(),
-      onToggleAutoResearch: () => useGameStore.getState().toggleAutoResearch(),
     })
   );
 
-  assert.ok(
-    techView.container.querySelector('[data-testid="monthly-research-cap-card"]'),
-    'Monthly research gain & cap card must render'
+  assert.equal(
+    govDrawerView.container.querySelector('[data-testid="gov-tab-tech"]'),
+    null,
+    'Duplicate inline Tech tab must be removed from GovernmentTechDrawer'
   );
-  const listBtn = techView.container.querySelector(
-    '[data-testid="tech-layout-list-btn"]'
-  ) as HTMLButtonElement | null;
-  assert.ok(listBtn, 'Dikey Liste toggle button must exist');
+  assert.equal(
+    govDrawerView.container.querySelector('[data-testid="gov-tab-legacy"]'),
+    null,
+    'Duplicate inline Legacy tab must be removed from GovernmentTechDrawer'
+  );
   await act(async () => {
-    listBtn!.click();
+    (
+      govDrawerView.container.querySelector(
+        '[data-testid="gov-open-tech-tree-btn"]'
+      ) as HTMLButtonElement
+    )?.click();
+    (
+      govDrawerView.container.querySelector(
+        '[data-testid="gov-open-legacy-btn"]'
+      ) as HTMLButtonElement
+    )?.click();
+    (
+      govDrawerView.container.querySelector(
+        '[data-testid="gov-open-investments-btn"]'
+      ) as HTMLButtonElement
+    )?.click();
   });
-  assert.ok(
-    techView.container.querySelector('[data-testid="aoh3-tech-vertical-list"]'),
-    'AoH3 vertical technology list must render cleanly'
-  );
-  await techView.unmount();
+  assert.equal(openedTechModal, true);
+  assert.equal(openedLegacyModal, true);
+  assert.equal(openedInvestmentsModal, true);
+  await govDrawerView.unmount();
 
   // 2. Grant 2 Tech Advantage Points, spend them on CONSTRUCTION_EFFICIENCY via TechAdvantagesSection,
   //    and verify ConstructionDrawer displays the discounted building cost!
@@ -771,12 +822,12 @@ test('E2E UI Flow 5: ConstructionDrawer hides tech-locked buildings, EconomyDraw
   );
   await constructionView.unmount();
 
-  // 2. EconomyDrawer CITIES tab has direct 1-click gold invest button
-  let investedCall: { tid: string; b: string } | null = null;
+  // 2. EconomyDrawer CITIES tab has direct 1-click province GDP invest button (no duplicate building construction)
+  let investedTerritoryId: string | null = null;
   const ecoView = await mountComponent(
     React.createElement(EconomyDrawer, {
       activeTab: 'ECONOMY',
-      playerNation: p,
+      playerNation: { ...p, legacyPoints: 80 },
       selectedTerritory: null,
       territories: s.territories,
       nations: s.nations,
@@ -787,8 +838,9 @@ test('E2E UI Flow 5: ConstructionDrawer hides tech-locked buildings, EconomyDraw
       playerEconomy: econ,
       onClose: () => {},
       onSelectTerritory: () => {},
-      onUpgradeBuilding: (tid: string, b: string) => {
-        investedCall = { tid, b };
+      onUpgradeBuilding: () => {},
+      onInvestInProvinceEconomy: (tid?: string) => {
+        investedTerritoryId = tid ?? null;
       },
       gameMode: 'EMPIRES_1440',
     } as unknown as React.ComponentProps<typeof EconomyDrawer>)
@@ -803,11 +855,14 @@ test('E2E UI Flow 5: ConstructionDrawer hides tech-locked buildings, EconomyDraw
   const firstInvestBtn = ecoView.container.querySelector(
     'button[data-testid^="eco-city-invest-"]'
   ) as HTMLButtonElement | null;
-  assert.ok(firstInvestBtn, 'Cities tab must expose 1-click gold invest button');
+  assert.ok(firstInvestBtn, 'Cities tab must expose 1-click province GDP invest button');
   await act(async () => {
     firstInvestBtn!.click();
   });
-  assert.ok(investedCall !== null, 'Clicking 1-click invest button must invoke onUpgradeBuilding');
+  assert.ok(
+    investedTerritoryId !== null,
+    'Clicking 1-click city invest button must invoke onInvestInProvinceEconomy'
+  );
   await ecoView.unmount();
 
   // 3. DivanCapitalSection renders World Rank Badge
@@ -1109,16 +1164,18 @@ test('E2E UI Flow 7: WW2_1934 WorldRankingsSection, CampaignOutcomeModal, ArmyMo
   await mercView.unmount();
 });
 
-test('E2E UI Flow 8: ConstructionDrawer category switch syncs city list, hides 0/0 specialties, localizes upgrade toast, and TechTreeSection collapses future locked eras', async () => {
+test('E2E UI Flow 8: ConstructionDrawer category switch syncs city list, hides 0/0 specialties, localizes upgrade toast, and standalone WorldRankingsModal + streamlined ProvinceDrawer work cleanly', async () => {
   ensureHappyDomInstalled();
   const { useGameStore } = await import('../store/useGameStore');
   const { ConstructionDrawer } = await import(
     '../components/drawers/ConstructionDrawer'
   );
-  const { TechTreeSection } = await import(
-    '../components/drawers/government/TechTreeSection'
+  const { WorldRankingsModal } = await import(
+    '../components/modals/WorldRankingsModal'
   );
-  const { TECH_TREE } = await import('../data/world2026Data');
+  const { ProvinceDrawer } = await import(
+    '../components/drawers/ProvinceDrawer'
+  );
   const { calculateNationEconomy } = await import('../engine/simulationEngine');
 
   useGameStore.getState().selectScenarioMode('EMPIRES_1440');
@@ -1205,44 +1262,132 @@ test('E2E UI Flow 8: ConstructionDrawer category switch syncs city list, hides 0
     `upgradeBuilding toast should use 1440 localized title, got: ${toastAfterUpgrade}`
   );
 
-  // 3. TechTreeSection: cap details & future locked eras start collapsed in LIST mode and expand on click
-  const techView = await mountComponent(
-    React.createElement(TechTreeSection, {
+  // 3. Standalone WorldRankingsModal + streamlined ProvinceDrawer (links to Construction/Military/NationDiplomacy without duplicates)
+  const rankingsModal = await mountComponent(
+    React.createElement(WorldRankingsModal, {
+      isOpen: true,
       playerNation: useGameStore.getState().nations['792'],
-      playerEconomy: econ,
+      nations: useGameStore.getState().nations,
+      territories: useGameStore.getState().territories,
+      movements: useGameStore.getState().movements,
       gameMode: 'EMPIRES_1440',
-      tick: 0,
-      activeTechTree: TECH_TREE,
-      onUnlockTech: () => {},
-      onStartResearch: () => {},
+      onClose: () => {},
+      onSelectTerritory: () => {},
     })
   );
+  assert.ok(
+    rankingsModal.container.querySelector('[data-testid="world-rankings-modal"]'),
+    'Standalone WorldRankingsModal must render cleanly'
+  );
+  await rankingsModal.unmount();
 
-  const listBtn = techView.container.querySelector(
-    '[data-testid="tech-layout-list-btn"]'
+  let switchedTab: string | null = null;
+  let inspectedForeignNation: string | null = null;
+  const ownProvinceView = await mountComponent(
+    React.createElement(ProvinceDrawer, {
+      activeTab: 'TERRITORY',
+      onSetActiveTab: (tab) => {
+        switchedTab = tab;
+      },
+      onClose: () => {},
+      playerNation: useGameStore.getState().nations['792'],
+      playerEconomy: econ,
+      selectedTerritory: useGameStore.getState().territories[capId],
+      territories: useGameStore.getState().territories,
+      nations: useGameStore.getState().nations,
+      relations: useGameStore.getState().relations,
+      wars: useGameStore.getState().wars,
+      movements: useGameStore.getState().movements,
+      moveRatio: 1,
+      onSetMoveRatio: () => {},
+      onStartArmyOrderMode: () => {},
+      onExecuteArmyMove: () => {},
+      onRecruitUnit: () => {},
+      onRecruitOrAssignGeneral: () => {},
+      onUpgradeBuilding: () => {},
+      onAssimilateTerritory: () => {},
+      onFormEmpire: () => {},
+      onUpdateTaxRate: () => {},
+      onUpdateBudget: () => {},
+      onCentralBankIntervention: () => {},
+      onIssueWarBonds: () => {},
+      onChangeIdeology: () => {},
+      onUnlockTech: () => {},
+      onEnactReform: () => {},
+      onDiplomaticAction: () => {},
+      onPeaceDeal: () => {},
+      onSelectTerritory: () => {},
+      onModernizeNationalArmy: () => {},
+      onSiegeBombardment: () => {},
+      gameMode: 'EMPIRES_1440',
+    })
+  );
+  const openConstBtn = ownProvinceView.container.querySelector(
+    '[data-testid="province-open-construction-btn"]'
   ) as HTMLButtonElement | null;
-  assert.ok(listBtn, 'Tech layout list button must render');
+  assert.ok(openConstBtn, 'Owned ProvinceDrawer must link cleanly to ConstructionDrawer');
   await act(async () => {
-    listBtn.click();
+    openConstBtn.click();
   });
+  assert.equal(switchedTab, 'CONSTRUCTION');
+  await ownProvinceView.unmount();
 
-  const detailsBtn = techView.container.querySelector(
-    '[data-testid="tech-cap-details-toggle"]'
+  const foreignTerritory = Object.values(useGameStore.getState().territories).find(
+    (t) => t.ownerId !== '792'
+  )!;
+  const foreignProvinceView = await mountComponent(
+    React.createElement(ProvinceDrawer, {
+      activeTab: 'TERRITORY',
+      onClose: () => {},
+      playerNation: useGameStore.getState().nations['792'],
+      playerEconomy: econ,
+      selectedTerritory: foreignTerritory,
+      territories: useGameStore.getState().territories,
+      nations: useGameStore.getState().nations,
+      relations: useGameStore.getState().relations,
+      wars: useGameStore.getState().wars,
+      movements: useGameStore.getState().movements,
+      moveRatio: 1,
+      onSetMoveRatio: () => {},
+      onStartArmyOrderMode: () => {},
+      onExecuteArmyMove: () => {},
+      onRecruitUnit: () => {},
+      onRecruitOrAssignGeneral: () => {},
+      onUpgradeBuilding: () => {},
+      onAssimilateTerritory: () => {},
+      onFormEmpire: () => {},
+      onUpdateTaxRate: () => {},
+      onUpdateBudget: () => {},
+      onCentralBankIntervention: () => {},
+      onIssueWarBonds: () => {},
+      onChangeIdeology: () => {},
+      onUnlockTech: () => {},
+      onEnactReform: () => {},
+      onDiplomaticAction: () => {},
+      onPeaceDeal: () => {},
+      onSelectTerritory: () => {},
+      onInspectNation: (nid) => {
+        inspectedForeignNation = nid;
+      },
+      onModernizeNationalArmy: () => {},
+      onSiegeBombardment: () => {},
+      gameMode: 'EMPIRES_1440',
+    })
+  );
+  assert.equal(
+    foreignProvinceView.container.querySelector('[data-testid="foreign-improve-relations-btn"]'),
+    null,
+    'Duplicate foreign diplomacy action grid must be removed from ProvinceDrawer'
+  );
+  const openForeignDiploBtn = foreignProvinceView.container.querySelector(
+    '[data-testid="province-open-nation-diplomacy-btn"]'
   ) as HTMLButtonElement | null;
-  assert.ok(detailsBtn, 'Cap details toggle button must render');
-  assert.equal(detailsBtn.getAttribute('aria-expanded'), 'false');
-
-  const era3Btn = techView.container.querySelector(
-    '[data-testid="tech-era-toggle-3"]'
-  ) as HTMLButtonElement | null;
-  assert.ok(era3Btn, 'Era 3 collapsible toggle button must render');
-  assert.equal(era3Btn.getAttribute('aria-expanded'), 'false');
-
+  assert.ok(openForeignDiploBtn, 'Foreign ProvinceDrawer must offer primary NationDiplomacyModal CTA');
   await act(async () => {
-    era3Btn.click();
+    openForeignDiploBtn.click();
   });
-  assert.equal(era3Btn.getAttribute('aria-expanded'), 'true');
-  await techView.unmount();
+  assert.equal(inspectedForeignNation, foreignTerritory.ownerId);
+  await foreignProvinceView.unmount();
 });
 
 test('E2E UI Flow 9: TitleMenuModal (i) v1.6.0 button opens VersionAndRoadmapModal with Kadir creator plaque, changelog, and roadmap', async () => {
@@ -1430,13 +1575,38 @@ test('E2E UI Flow 10 (v1.4.0): TopHudBar Legacy badge, Government Miras tab & Re
     gameMode: 'WW2_1934',
   };
 
-  const govView = await mountComponent(
-    React.createElement(GovernmentTechDrawer, baseDrawerProps)
+  const { NationDiplomacyModal } = await import(
+    '../components/modals/NationDiplomacyModal'
   );
-  const resInvBtn = govView.container.querySelector(
-    '[data-testid="aoh3-invest-research-btn"]'
+  const invModal = await mountComponent(
+    React.createElement(NationDiplomacyModal, {
+      isOpen: true,
+      inspectedNationId: '792',
+      initialTab: 'INVESTMENTS',
+      playerNationId: '792',
+      nations: useGameStore.getState().nations,
+      territories: st.territories,
+      relations: st.relations,
+      wars: st.wars,
+      movements: st.movements,
+      tick: 0,
+      gameMode: 'WW2_1934',
+      onClose: () => {},
+      onSelectInspectedNation: () => {},
+      onSelectTerritory: () => {},
+      onSetActiveTab: () => {},
+      onDiplomaticAction: () => {},
+      onPeaceDeal: () => {},
+      onInvestInResearchAcademy: () =>
+        useGameStore.getState().investInResearchAcademy(),
+      onUpgradeNationalTaxInfrastructure: () =>
+        useGameStore.getState().upgradeNationalTaxInfrastructure(),
+    })
+  );
+  const resInvBtn = invModal.container.querySelector(
+    '[data-testid="perm-invest-research"]'
   ) as HTMLButtonElement | null;
-  assert.ok(resInvBtn, 'Tech tab must display AoH3 Research Investment button');
+  assert.ok(resInvBtn, 'Research Academy upgrade button must exist in Permanent Investments');
   await act(async () => {
     resInvBtn.click();
   });
@@ -1444,29 +1614,53 @@ test('E2E UI Flow 10 (v1.4.0): TopHudBar Legacy badge, Government Miras tab & Re
     useGameStore.getState().nations['792'].researchInvestmentTier,
     (pNation.researchInvestmentTier || 0) + 1
   );
+  await invModal.unmount();
 
-  const legacyTabBtn = govView.container.querySelector(
-    '[data-testid="gov-tab-legacy"]'
-  ) as HTMLButtonElement | null;
-  assert.ok(legacyTabBtn, 'Government drawer must render Miras tab');
-  await act(async () => {
-    legacyTabBtn.click();
-  });
-  assert.ok(
-    govView.container.querySelector('[data-testid="civilization-legacy-section"]'),
-    'Clicking Miras tab must render CivilizationLegacySection'
+  let govTriggeredInvestments = false;
+  const govView = await mountComponent(
+    React.createElement(GovernmentTechDrawer, {
+      ...baseDrawerProps,
+      onOpenPlayerInvestments: () => {
+        govTriggeredInvestments = true;
+      },
+    })
   );
+  const openInvFromGovBtn = govView.container.querySelector(
+    '[data-testid="gov-open-investments-btn"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(openInvFromGovBtn, 'GovernmentTechDrawer must expose Kalıcı Yatırımlar launcher');
+  await act(async () => {
+    openInvFromGovBtn.click();
+  });
+  assert.equal(govTriggeredInvestments, true);
   await govView.unmount();
 
-  // 3. EconomyDrawer renders AoH3 Economy & Tax Investment section
+  // 3. EconomyDrawer renders AoH3 Province Economy Investment + unified Permanent Investments launcher (no duplicate tax button)
   const freshNation = useGameStore.getState().nations['792'];
+  let ecoTriggeredInvestments = false;
   const econView = await mountComponent(
     React.createElement(EconomyDrawer, {
       ...baseDrawerProps,
       activeTab: 'ECONOMY',
       playerNation: freshNation,
+      onOpenPlayerInvestments: () => {
+        ecoTriggeredInvestments = true;
+      },
     })
   );
+  assert.equal(
+    econView.container.querySelector('[data-testid="aoh3-invest-tax-efficiency-btn"]'),
+    null,
+    'Duplicate national tax efficiency button must be removed from EconomyDrawer'
+  );
+  const openPermBtn = econView.container.querySelector(
+    '[data-testid="eco-open-permanent-investments-btn"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(openPermBtn, 'EconomyDrawer must link to unified Permanent Investments center');
+  await act(async () => {
+    openPermBtn.click();
+  });
+  assert.equal(ecoTriggeredInvestments, true);
   const provInvBtn = econView.container.querySelector(
     '[data-testid="aoh3-invest-province-economy-btn"]'
   ) as HTMLButtonElement | null;
