@@ -4,11 +4,13 @@ import {
   DiplomaticRelation,
   GameModeId,
   Nation,
+  SeaArmy,
   SeasonId,
   Territory,
   UnitComposition,
   WorldNewsEvent,
 } from '../types/game';
+import { computeNavalBlockadedTerritoryIds } from './core/combatAndNavalCalc';
 import {
   applyConquestDiplomaticPenalty,
   getOrCreateRelation,
@@ -323,8 +325,15 @@ export interface SupplyAttritionResult {
 export function computeEncircledProvinceIds(
   territories: Record<string, Territory>,
   nations: Record<string, Nation>,
-  onlyOwnerIds?: ReadonlySet<string>
+  onlyOwnerIds?: ReadonlySet<string>,
+  wars?: ActiveWar[],
+  seaArmies?: SeaArmy[]
 ): Set<string> {
+  const blockadedPortIds =
+    wars && wars.length > 0 && seaArmies && seaArmies.length > 0
+      ? computeNavalBlockadedTerritoryIds(territories, wars, seaArmies)
+      : null;
+
   const byOwner = new Map<string, Territory[]>();
   for (const t of Object.values(territories)) {
     if (!t || !t.ownerId) continue;
@@ -341,12 +350,14 @@ export function computeEncircledProvinceIds(
     const nation = nations[ownerId];
     const ownedSet = new Set(provs.map((p) => p.id));
 
-    // Supply roots: nation's capital (if owned) + any owned coastal port
+    // Supply roots: nation's capital (if owned) + any owned coastal port NOT blockaded by an enemy fleet
     const supplyRoots: string[] = [];
     for (const p of provs) {
       const isCap =
         p.isCapital || (nation?.capitalTerritoryId && p.id === nation.capitalTerritoryId);
-      if (isCap || isTerritoryCoastal(p)) {
+      const isUnblockadedPort =
+        isTerritoryCoastal(p) && !(blockadedPortIds && blockadedPortIds.has(p.id));
+      if (isCap || isUnblockadedPort) {
         supplyRoots.push(p.id);
       }
     }

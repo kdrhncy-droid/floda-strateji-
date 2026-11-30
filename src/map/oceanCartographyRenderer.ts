@@ -371,150 +371,12 @@ function drawSpacedCenteredText(
   }
 }
 
-function drawCompassRose(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  radius: number,
-  invK: number,
-  withRhumbLines: boolean,
-  alpha: number
-): void {
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.globalAlpha = alpha;
-
-  // Ultra-faint 16-ray portolan rhumb lines extending softly into the ocean basin
-  if (withRhumbLines) {
-    ctx.strokeStyle = 'rgba(216, 188, 128, 0.16)';
-    ctx.lineWidth = 0.55 * invK;
-    const rhumbLen = radius * 5.2;
-    ctx.beginPath();
-    for (let i = 0; i < 16; i++) {
-      const ang = (i * Math.PI) / 8;
-      ctx.moveTo(Math.cos(ang) * radius * 0.85, Math.sin(ang) * radius * 0.85);
-      ctx.lineTo(Math.cos(ang) * rhumbLen, Math.sin(ang) * rhumbLen);
-    }
-    ctx.stroke();
-  }
-
-  // Concentric antique atlas rings
-  ctx.strokeStyle = 'rgba(222, 194, 134, 0.42)';
-  ctx.lineWidth = 0.9 * invK;
-  ctx.beginPath();
-  ctx.arc(0, 0, radius, 0, Math.PI * 2);
-  ctx.stroke();
-
-  ctx.strokeStyle = 'rgba(147, 197, 253, 0.24)';
-  ctx.lineWidth = 0.6 * invK;
-  ctx.beginPath();
-  ctx.arc(0, 0, radius * 0.72, 0, Math.PI * 2);
-  ctx.stroke();
-
-  // 4 minor diagonal points
-  const minorLen = radius * 0.68;
-  const minorBase = radius * 0.14;
-  for (let i = 0; i < 4; i++) {
-    const ang = Math.PI / 4 + (i * Math.PI) / 2;
-    ctx.save();
-    ctx.rotate(ang);
-    ctx.beginPath();
-    ctx.moveTo(0, -minorLen);
-    ctx.lineTo(minorBase, 0);
-    ctx.lineTo(0, 0);
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(186, 214, 240, 0.34)';
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.moveTo(0, -minorLen);
-    ctx.lineTo(-minorBase, 0);
-    ctx.lineTo(0, 0);
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(15, 38, 66, 0.45)';
-    ctx.fill();
-    ctx.restore();
-  }
-
-  // 4 cardinal points (two-tone gilded / shadowed needle halves)
-  const majorLen = radius * 1.12;
-  const majorBase = radius * 0.2;
-  for (let i = 0; i < 4; i++) {
-    const ang = (i * Math.PI) / 2;
-    ctx.save();
-    ctx.rotate(ang);
-    ctx.beginPath();
-    ctx.moveTo(0, -majorLen);
-    ctx.lineTo(majorBase, 0);
-    ctx.lineTo(0, 0);
-    ctx.closePath();
-    ctx.fillStyle =
-      i === 0 ? 'rgba(235, 202, 132, 0.68)' : 'rgba(214, 184, 122, 0.50)';
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.moveTo(0, -majorLen);
-    ctx.lineTo(-majorBase, 0);
-    ctx.lineTo(0, 0);
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(12, 31, 56, 0.56)';
-    ctx.fill();
-    ctx.restore();
-  }
-
-  // Center jewel dot
-  ctx.beginPath();
-  ctx.arc(0, 0, radius * 0.11, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(235, 202, 132, 0.72)';
-  ctx.fill();
-
-  // North indicator "K" (Kuzey)
-  ctx.font = `700 ${Math.max(5, radius * 0.36)}px "Cinzel", Georgia, serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'bottom';
-  ctx.fillStyle = 'rgba(235, 202, 132, 0.72)';
-  ctx.fillText('K', 0, -majorLen - 2.5 * invK);
-
-  ctx.restore();
-}
-
-function drawReferenceLatitudeLine(
-  ctx: CanvasRenderingContext2D,
-  projection: GeoProjection,
-  lat: number,
-  color: string,
-  lineWidth: number,
-  dashed: boolean,
-  invK: number
-): void {
-  ctx.save();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lineWidth;
-  if (dashed) {
-    ctx.setLineDash([4 * invK, 5 * invK]);
-  }
-  ctx.beginPath();
-  let started = false;
-  for (let lon = -180; lon <= 180; lon += 6) {
-    const pt = projection([lon, lat]);
-    if (!pt) continue;
-    if (!started) {
-      ctx.moveTo(pt[0], pt[1]);
-      started = true;
-    } else {
-      ctx.lineTo(pt[0], pt[1]);
-    }
-  }
-  ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.restore();
-}
-
 /**
- * Renders the upgraded Deep-Atlas Ocean backdrop, cartographic parallels, seasonal Arctic sea ice,
- * portolan compass roses, open-water maritime sea lanes, sea/ocean serif labels, and two-pass
- * coastal bathymetry shelf halos BEFORE land polygons are painted on top.
+ * Renders the clean Conquerors-inspired flat deep-sea backdrop, subtle coastal shallow-water shelf,
+ * optional polar winter pack-ice, and low-contrast sea/ocean labels BEFORE land polygons are painted.
  *
+ * Compass roses, graticule grids, tropics parallels, and dashed trade lanes are intentionally omitted
+ * from the active render pass to keep the sea crisp, flat, and zero-clutter at every zoom level.
  * Called inside `baseCanvas` redraws only — zero per-frame animation overhead (60 FPS locked).
  */
 export function renderCartographicOceanLayer(params: {
@@ -529,6 +391,7 @@ export function renderCartographicOceanLayer(params: {
   mapMode: MapMode;
   tick: number;
   gameMode?: GameModeId;
+  seasonalSnowEnabled?: boolean;
 }): void {
   const {
     ctx,
@@ -539,171 +402,71 @@ export function renderCartographicOceanLayer(params: {
     visibleFeatures,
     classifiedBorders,
     projection,
-    mapMode,
     tick,
     gameMode,
+    seasonalSnowEnabled = true,
   } = params;
 
   const invK = 1 / Math.max(0.5, transform.k);
 
-  // 1. Deep Atlas Outer Abyss Background (Screen Space)
-  const abyssGrad = ctx.createRadialGradient(
-    width * 0.5,
-    height * 0.45,
-    24,
-    width * 0.5,
-    height * 0.5,
-    Math.max(width, height) * 0.88
-  );
-  abyssGrad.addColorStop(0, '#10375E');
-  abyssGrad.addColorStop(0.58, '#092442');
-  abyssGrad.addColorStop(1, '#041225');
-  ctx.fillStyle = abyssGrad;
+  // 1. Crisp Flat Deep-Sea Backdrop (Screen Space — zero radial/gradient blur)
+  ctx.fillStyle = '#0B1828';
   ctx.fillRect(0, 0, width, height);
 
-  // Enter World Space for all cartographic ocean layers
+  // Enter World Space for projected water basin & shallow coastal shelf
   ctx.save();
   ctx.translate(transform.x, transform.y);
   ctx.scale(transform.k, transform.k);
 
-  // 2. Projected Globe Water Basin + Atlas Rim
+  // 2. Clean Flat Conquerors Deep-Water Basin
   if (cache.spherePath) {
-    const globeWaterGrad = ctx.createLinearGradient(0, 0, 0, height);
-    globeWaterGrad.addColorStop(0, '#0C3156');
-    globeWaterGrad.addColorStop(0.24, '#134474');
-    globeWaterGrad.addColorStop(0.5, '#174E83');
-    globeWaterGrad.addColorStop(0.76, '#12416E');
-    globeWaterGrad.addColorStop(1, '#0A294B');
-    ctx.fillStyle = globeWaterGrad;
+    ctx.fillStyle = '#122842';
     ctx.fill(cache.spherePath);
 
-    // Clip decorative sea features cleanly inside the globe sphere
     ctx.save();
     ctx.clip(cache.spherePath);
 
-    // 2B. Seasonal Arctic Sea Ice Shelf (linked to calendar month)
-    const month = getCalendarMonthForTick(tick, gameMode);
-    const iceAlpha = getArcticSeaIceIntensity(month);
-    if (iceAlpha > 0) {
-      const arcticPt = projection([0, 74]);
-      const topPt = projection([0, 89]);
-      if (arcticPt && topPt) {
-        const iceGrad = ctx.createLinearGradient(0, topPt[1], 0, arcticPt[1] + 24);
-        iceGrad.addColorStop(0, `rgba(219, 238, 252, ${iceAlpha})`);
-        iceGrad.addColorStop(0.55, `rgba(186, 224, 248, ${iceAlpha * 0.55})`);
-        iceGrad.addColorStop(1, 'rgba(186, 224, 248, 0)');
-        ctx.fillStyle = iceGrad;
-        ctx.fillRect(-width, topPt[1] - 40, width * 3, arcticPt[1] - topPt[1] + 70);
-      }
-    }
-
-    // 2C. Fine Cartographic Graticule Grid
-    if (cache.graticulePath) {
-      ctx.lineWidth = 0.55 * invK;
-      ctx.strokeStyle = 'rgba(147, 206, 248, 0.085)';
-      ctx.stroke(cache.graticulePath);
-    }
-
-    // 2D. Equator & Tropics Cartographic Reference Parallels
-    drawReferenceLatitudeLine(
-      ctx,
-      projection,
-      0,
-      'rgba(218, 192, 134, 0.17)',
-      0.8 * invK,
-      false,
-      invK
-    );
-    drawReferenceLatitudeLine(
-      ctx,
-      projection,
-      23.5,
-      'rgba(218, 192, 134, 0.12)',
-      0.65 * invK,
-      true,
-      invK
-    );
-    drawReferenceLatitudeLine(
-      ctx,
-      projection,
-      -23.5,
-      'rgba(218, 192, 134, 0.12)',
-      0.65 * invK,
-      true,
-      invK
-    );
-
-    // 3. Ambient Open-Water Maritime Trade Lanes (drawn before land so they tuck neatly under coasts)
-    const laneOpacity =
-      mapMode === 'ECONOMIC' || mapMode === 'RESOURCES' ? 0.42 : 0.26;
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.setLineDash([4.5 * invK, 5.2 * invK]);
-    ctx.lineWidth =
-      (mapMode === 'ECONOMIC' || mapMode === 'RESOURCES' ? 1.45 : 1.05) * invK;
-    ctx.strokeStyle = `rgba(228, 204, 148, ${laneOpacity})`;
-
-    for (const lane of MARITIME_SEA_LANES) {
-      const pts = lane.waypoints
-        .map((c) => projection(c))
-        .filter((p): p is [number, number] => Boolean(p));
-      if (pts.length < 2) continue;
-      ctx.beginPath();
-      ctx.moveTo(pts[0][0], pts[0][1]);
-      for (let i = 1; i < pts.length; i++) {
-        if (Math.abs(pts[i][0] - pts[i - 1][0]) > width * 0.45) {
-          ctx.moveTo(pts[i][0], pts[i][1]);
-        } else {
-          ctx.lineTo(pts[i][0], pts[i][1]);
+    // 2B. Subtle Polar Pack-Ice Shelf in Winter (only when seasonal snow is enabled)
+    if (seasonalSnowEnabled) {
+      const month = getCalendarMonthForTick(tick, gameMode);
+      const iceAlpha = getArcticSeaIceIntensity(month) * 0.65;
+      if (iceAlpha > 0.01) {
+        const arcticPt = projection([0, 75]);
+        const topPt = projection([0, 89]);
+        if (arcticPt && topPt) {
+          const zoomT = Math.max(0, Math.min(1, (transform.k - 1.6) / 2.6));
+          const fadedIceAlpha = iceAlpha * (1 - zoomT * 0.8);
+          const iceGrad = ctx.createLinearGradient(0, topPt[1], 0, arcticPt[1] + 18);
+          iceGrad.addColorStop(0, `rgba(226, 240, 252, ${fadedIceAlpha})`);
+          iceGrad.addColorStop(0.6, `rgba(191, 224, 246, ${fadedIceAlpha * 0.45})`);
+          iceGrad.addColorStop(1, 'rgba(191, 224, 246, 0)');
+          ctx.fillStyle = iceGrad;
+          ctx.fillRect(-width, topPt[1] - 40, width * 3, arcticPt[1] - topPt[1] + 64);
         }
       }
-      ctx.stroke();
-    }
-    ctx.setLineDash([]);
-    ctx.restore();
-
-    // 4. Classic Portolan Compass Roses in Open Ocean Basins
-    const roseAlpha = Math.max(0, Math.min(0.84, 1.15 - transform.k * 0.14));
-    if (roseAlpha > 0.06) {
-      for (const rose of COMPASS_ROSES) {
-        const pt = projection(rose.coords);
-        if (!pt) continue;
-        const worldRadius =
-          rose.radiusPx * Math.pow(Math.max(0.75, transform.k), -0.68);
-        drawCompassRose(
-          ctx,
-          pt[0],
-          pt[1],
-          worldRadius,
-          invK,
-          Boolean(rose.withRhumbLines),
-          roseAlpha
-        );
-      }
     }
 
-    // 5. Cartographic Ocean & Regional Sea Serif Labels
+    // 3. Minimal Low-Contrast Sea & Ocean Watermark Labels
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const lbl of OCEAN_AND_SEA_LABELS) {
       const isOcean = lbl.tier === 'OCEAN';
-      if (!isOcean && transform.k < 1.35) continue;
-      if (isOcean && transform.k > 4.2) continue;
+      if (!isOcean && transform.k < 1.55) continue;
+      if (isOcean && transform.k > 3.8) continue;
 
       const pt = projection(lbl.coords);
       if (!pt) continue;
 
       const scale = lbl.sizeScale ?? 1.0;
       const baseFontPx = isOcean
-        ? Math.max(6.5, Math.min(13.5, 11.5 * invK * Math.sqrt(transform.k)))
-        : Math.max(4.0, Math.min(9.0, 8.2 * invK * Math.pow(transform.k, 0.3)));
+        ? Math.max(6.2, Math.min(12.2, 10.6 * invK * Math.sqrt(transform.k)))
+        : Math.max(3.8, Math.min(8.2, 7.6 * invK * Math.pow(transform.k, 0.3)));
       const fontPx = baseFontPx * scale;
 
       const alpha = isOcean
-        ? Math.max(0.15, Math.min(0.44, 0.49 - transform.k * 0.06))
-        : Math.max(0.18, Math.min(0.44, (transform.k - 1.25) * 0.28));
+        ? Math.max(0.11, Math.min(0.26, 0.31 - transform.k * 0.045))
+        : Math.max(0.12, Math.min(0.28, (transform.k - 1.45) * 0.2));
 
       ctx.save();
       ctx.translate(pt[0], pt[1]);
@@ -711,13 +474,11 @@ export function renderCartographicOceanLayer(params: {
         ctx.rotate((lbl.angleDeg * Math.PI) / 180);
       }
       ctx.font = `italic 600 ${fontPx}px "Cinzel", Georgia, "Times New Roman", serif`;
-      ctx.fillStyle = isOcean
-        ? `rgba(196, 224, 248, ${alpha})`
-        : `rgba(186, 224, 246, ${alpha})`;
+      ctx.fillStyle = `rgba(176, 210, 238, ${alpha})`;
       drawSpacedCenteredText(
         ctx,
         lbl.name,
-        (lbl.letterSpacing || 1.3) * invK * (isOcean ? 1.08 : 0.68)
+        (lbl.letterSpacing || 1.3) * invK * (isOcean ? 1.05 : 0.65)
       );
       ctx.restore();
     }
@@ -725,40 +486,36 @@ export function renderCartographicOceanLayer(params: {
 
     ctx.restore(); // end spherePath clip
 
-    // Double-line gilded atlas globe rim
-    ctx.lineWidth = 1.6 * invK;
-    ctx.strokeStyle = 'rgba(202, 161, 90, 0.36)';
-    ctx.stroke(cache.spherePath);
-    ctx.lineWidth = 0.7 * invK;
-    ctx.strokeStyle = 'rgba(125, 211, 252, 0.22)';
+    // Crisp subtle dark-slate globe edge
+    ctx.lineWidth = 1.1 * invK;
+    ctx.strokeStyle = 'rgba(6, 14, 24, 0.85)';
     ctx.stroke(cache.spherePath);
   }
 
-  // 6. Fast Coastline-Only Two-Pass Bathymetry Shelf Halo (Zero inland border bleed!)
-  // Uses strictly the pre-classified water-facing `coastline` Path2D segments so inland
-  // province seams are NEVER stroked and zoom-out stays locked at 60 FPS.
+  // 4. Clean Two-Step Shallow Coastal Water Shelf (Conquerors-style shallow coast -> deep sea)
+  // Painted strictly along water-facing `coastline` Path2D segments before land fills cover the interior.
   if (classifiedBorders && visibleFeatures.length > 0) {
     const outerShelfW = Math.min(
-      11.5,
-      Math.max(3.6, 8.2 / Math.pow(transform.k, 0.76))
+      9.2,
+      Math.max(2.8, 6.8 / Math.pow(transform.k, 0.78))
     );
     const innerShelfW = Math.min(
-      4.6,
-      Math.max(1.5, 3.4 / Math.pow(transform.k, 0.76))
+      3.8,
+      Math.max(1.2, 2.7 / Math.pow(transform.k, 0.78))
     );
 
     ctx.save();
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
 
-    ctx.strokeStyle = 'rgba(54, 154, 200, 0.18)';
+    ctx.strokeStyle = 'rgba(34, 86, 128, 0.42)';
     ctx.lineWidth = outerShelfW;
     for (const feat of visibleFeatures) {
       const coastPath = classifiedBorders.get(feat.id)?.coastline;
       if (coastPath) ctx.stroke(coastPath);
     }
 
-    ctx.strokeStyle = 'rgba(116, 212, 238, 0.28)';
+    ctx.strokeStyle = 'rgba(58, 124, 172, 0.34)';
     ctx.lineWidth = innerShelfW;
     for (const feat of visibleFeatures) {
       const coastPath = classifiedBorders.get(feat.id)?.coastline;

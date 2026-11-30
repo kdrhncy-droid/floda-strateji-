@@ -113,6 +113,8 @@ export interface AiTurnResult {
 export interface WartimeAiBatchResult {
   updatedTerritories: Record<string, Territory>;
   updatedNations: Record<string, Nation>;
+  updatedRelations?: Record<string, DiplomaticRelation>;
+  incomingOffer?: IncomingDiplomaticOffer;
   newMovements: ArmyMovement[];
   newsItems: {
     title: string;

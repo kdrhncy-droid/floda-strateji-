@@ -20,7 +20,12 @@ import {
   isTerritoryCoastal,
   relationKey,
 } from '../engine/worldBuilder';
-import { getProvinceWeather } from '../engine/seasonalWeatherEngine';
+import { findCorridorTransitNationsAStar } from '../engine/pathfindingEngine';
+import { reconstructSupplyLinePath } from '../engine/supplyLineEngine';
+import {
+  computeProvinceSnowOverlayOpacity,
+  getProvinceWeather,
+} from '../engine/seasonalWeatherEngine';
 import { formatTroopsShort } from '../utils/formatters';
 import {
   ActiveWar,
@@ -29,6 +34,7 @@ import {
   GameModeId,
   MapMode,
   Nation,
+  PendingWarMoveRequest,
   SeaArmy,
   Territory,
 } from '../types/game';
@@ -198,6 +204,8 @@ export function renderOceanAndPolygons(params: {
   visibleTerritoryIds: Set<string>;
   classifiedBorders?: ClassifiedBorderMap | null;
   borderThicknessMultiplier?: number;
+  seasonalSnowEnabled?: boolean;
+  borderGlowEnabled?: boolean;
   tick?: number;
   gameMode?: GameModeId;
 }): void {
@@ -222,11 +230,13 @@ export function renderOceanAndPolygons(params: {
     visibleTerritoryIds,
     classifiedBorders,
     borderThicknessMultiplier = 1.0,
+    seasonalSnowEnabled = true,
+    borderGlowEnabled = true,
     tick = 0,
     gameMode,
   } = params;
 
-  // 1. Cartographic Deep-Atlas Ocean, Bathymetry Shelf, Compass Roses, Sea Names & Maritime Lanes
+  // 1. Clean Flat Conquerors Deep-Sea Backdrop & Shallow Coastal Shelf
   renderCartographicOceanLayer({
     ctx,
     width,
@@ -239,6 +249,7 @@ export function renderOceanAndPolygons(params: {
     mapMode,
     tick,
     gameMode,
+    seasonalSnowEnabled,
   });
 
   // Enter World Space for Land Polygons, Borders & Overlays
@@ -311,6 +322,61 @@ export function renderOceanAndPolygons(params: {
       ctx.lineWidth = seamLineW;
       ctx.strokeStyle = fillColor;
       ctx.stroke(path2d);
+    }
+
+    // Conquerors 3.1 Seasonal Snow Cover (POLITICAL map only; fades out smoothly on zoom-in)
+    if (seasonalSnowEnabled && mapMode === 'POLITICAL') {
+      const snow = computeProvinceSnowOverlayOpacity({
+        territory: t,
+        tick,
+        gameMode,
+        zoomK: transform.k,
+        provinceHash01: hashStringToUnit(t.id),
+      });
+      if (snow.fillAlpha > 0.005) {
+        const intelFactor = hasIntel ? 1 : 0.55;
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = `rgba(241, 248, 255, ${(
+          snow.fillAlpha * intelFactor
+        ).toFixed(4)})`;
+        ctx.fill(path2d);
+        if (snow.isSevere && transform.k <= 3.6) {
+          ctx.lineWidth = (0.7 * zoomBorderScale) / transform.k;
+          ctx.strokeStyle = `rgba(226, 242, 254, ${(
+            snow.fillAlpha *
+            0.55 *
+            intelFactor
+          ).toFixed(4)})`;
+          ctx.stroke(path2d);
+        }
+      }
+    }
+
+    // Conquerors 3.1 Soft Inner Country Border Glow (clipped strictly inside the province)
+    if (borderGlowEnabled && classifiedBorders && hasIntel) {
+      const b = classifiedBorders.get(feat.id);
+      const owner = nations[t.ownerId];
+      if (owner && (b?.international || b?.coastline)) {
+        const baseGlowColor =
+          mapMode === 'POLITICAL' ? owner.color : fillColor;
+        ctx.save();
+        ctx.clip(path2d);
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        // Wide soft inner country-color shadow band along external borders & coasts
+        ctx.globalAlpha = 0.34;
+        ctx.strokeStyle = shadeHexColor(baseGlowColor, 0.54);
+        ctx.lineWidth = (6.6 * zoomBorderScale) / transform.k;
+        if (b.international) ctx.stroke(b.international);
+        if (b.coastline) ctx.stroke(b.coastline);
+
+        // Crisp saturated inner accent rim right inside the frontier
+        ctx.globalAlpha = 0.24;
+        ctx.strokeStyle = shadeHexColor(baseGlowColor, 1.24);
+        ctx.lineWidth = (2.6 * zoomBorderScale) / transform.k;
+        if (b.international) ctx.stroke(b.international);
+        ctx.restore();
+      }
     }
 
     // AoH3 Diagonal Occupation Stripes across occupied territories
@@ -398,18 +464,9 @@ export function renderOceanAndPolygons(params: {
       }
     }
 
-    // Layer 2: Shoreline — soft halo (when >=1.15x) + crisp dark rim
-    if (transform.k >= 1.15) {
-      ctx.lineWidth = (3 * zoomBorderScale) / transform.k;
-      ctx.strokeStyle = 'rgba(6, 22, 42, 0.22)';
-      for (const feat of visibleFeatures) {
-        const b = classifiedBorders.get(feat.id);
-        if (b?.coastline) ctx.stroke(b.coastline);
-      }
-    }
-
-    ctx.lineWidth = (1.15 * zoomBorderScale) / transform.k;
-    ctx.strokeStyle = 'rgba(4, 15, 31, 0.9)';
+    // Layer 2: Crisp Thin Black Coastline (Conquerors-style clean land-sea separation)
+    ctx.lineWidth = (1.05 * zoomBorderScale) / transform.k;
+    ctx.strokeStyle = 'rgba(4, 9, 16, 0.96)';
     for (const feat of visibleFeatures) {
       const b = classifiedBorders.get(feat.id);
       if (b?.coastline) ctx.stroke(b.coastline);
@@ -659,7 +716,12 @@ export function renderArmyMovementsLayer(params: {
   territories: Record<string, Territory>;
   nations: Record<string, Nation>;
   relations?: Record<string, DiplomaticRelation>;
+  wars?: ActiveWar[];
+  seaArmies?: SeaArmy[];
   movements: ArmyMovement[];
+  pendingWarMove?: PendingWarMoveRequest | null;
+  selectedTerritoryId?: string | null;
+  armyOrderSourceId?: string | null;
   projection: GeoProjection;
   playerNationId: string;
   fogOfWarEnabled: boolean;
@@ -674,7 +736,12 @@ export function renderArmyMovementsLayer(params: {
     territories,
     nations,
     relations = {},
+    wars = [],
+    seaArmies = [],
     movements,
+    pendingWarMove = null,
+    selectedTerritoryId = null,
+    armyOrderSourceId = null,
     projection,
     playerNationId,
     fogOfWarEnabled,
@@ -683,7 +750,34 @@ export function renderArmyMovementsLayer(params: {
     interpolatedProgress,
   } = params;
 
-  if (movements.length === 0 || transform.k < minArmyZoom) return;
+  const hasPendingCorridorPreview = Boolean(
+    pendingWarMove &&
+      !pendingWarMove.sourceSeaArmyId &&
+      pendingWarMove.fromId &&
+      pendingWarMove.toId
+  );
+
+  const supplyFocusTerritoryId = armyOrderSourceId || selectedTerritoryId;
+  const supplyFocusTerr = supplyFocusTerritoryId
+    ? territories[supplyFocusTerritoryId]
+    : undefined;
+  const hasSupplyFocusPreview = Boolean(
+    supplyFocusTerr &&
+      (!fogOfWarEnabled ||
+        supplyFocusTerr.ownerId === playerNationId ||
+        visibleTerritoryIds.has(supplyFocusTerr.id)) &&
+      (supplyFocusTerr.garrison > 0 ||
+        (supplyFocusTerr.stationedArmies &&
+          supplyFocusTerr.stationedArmies.length > 0))
+  );
+
+  if (
+    !hasPendingCorridorPreview &&
+    !hasSupplyFocusPreview &&
+    (movements.length === 0 || transform.k < minArmyZoom)
+  ) {
+    return;
+  }
 
   const isPlayerOrAlly = (nationId: string | undefined): boolean => {
     if (!nationId) return false;
@@ -700,6 +794,199 @@ export function renderArmyMovementsLayer(params: {
   ctx.save();
   ctx.translate(transform.x, transform.y);
   ctx.scale(transform.k, transform.k);
+
+  // 0A. Conquerors 3.1 Supply Line Arrow for Selected / Active-Order Army (Gray when supplied, Red when severed)
+  if (hasSupplyFocusPreview && supplyFocusTerr && !hasPendingCorridorPreview) {
+    const playerDetachment = (supplyFocusTerr.stationedArmies || []).find(
+      (st) => st.ownerId === playerNationId && st.troops > 0
+    );
+    const supplyOwnerId = playerDetachment
+      ? playerNationId
+      : supplyFocusTerr.ownerId;
+    const supplyTrace = reconstructSupplyLinePath({
+      targetTerritoryId: supplyFocusTerr.id,
+      nationId: supplyOwnerId,
+      territories,
+      nations,
+      relations,
+      wars,
+      seaArmies,
+    });
+
+    if (supplyTrace && supplyTrace.hops.length >= 2) {
+      const isSevered = !supplyTrace.isSupplied;
+      const lineColor = isSevered
+        ? '#EF4444'
+        : supplyTrace.status === 'GRACE_PERIOD'
+        ? '#F59E0B'
+        : 'rgba(203, 213, 225, 0.78)';
+
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.setLineDash([4.2 / transform.k, 3.6 / transform.k]);
+
+      for (let i = 0; i < supplyTrace.hops.length - 1; i++) {
+        const aT = territories[supplyTrace.hops[i]];
+        const bT = territories[supplyTrace.hops[i + 1]];
+        if (!aT || !bT) continue;
+        const pA = projection(aT.centroid);
+        const pB = projection(bT.centroid);
+        if (!pA || !pB) continue;
+
+        ctx.beginPath();
+        ctx.moveTo(pA[0], pA[1]);
+        ctx.lineTo(pB[0], pB[1]);
+        ctx.lineWidth = (isSevered ? 3.8 : 3.1) / transform.k;
+        ctx.strokeStyle = 'rgba(5, 10, 18, 0.84)';
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(pA[0], pA[1]);
+        ctx.lineTo(pB[0], pB[1]);
+        ctx.lineWidth = (isSevered ? 2.2 : 1.7) / transform.k;
+        ctx.strokeStyle = lineColor;
+        ctx.stroke();
+
+        const mx = (pA[0] + pB[0]) * 0.5;
+        const my = (pA[1] + pB[1]) * 0.5;
+        if (isSevered) {
+          ctx.save();
+          ctx.setLineDash([]);
+          const r = 5.2 / transform.k;
+          ctx.beginPath();
+          ctx.arc(mx, my, r, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(127, 29, 29, 0.95)';
+          ctx.fill();
+          ctx.lineWidth = 1.1 / transform.k;
+          ctx.strokeStyle = '#FCA5A5';
+          ctx.stroke();
+
+          const xArm = 2.4 / transform.k;
+          ctx.beginPath();
+          ctx.moveTo(mx - xArm, my - xArm);
+          ctx.lineTo(mx + xArm, my + xArm);
+          ctx.moveTo(mx + xArm, my - xArm);
+          ctx.lineTo(mx - xArm, my + xArm);
+          ctx.lineWidth = 1.25 / transform.k;
+          ctx.strokeStyle = '#FEF2F2';
+          ctx.stroke();
+          ctx.restore();
+        } else {
+          const ang = Math.atan2(pB[1] - pA[1], pB[0] - pA[0]);
+          const chev = 4.6 / transform.k;
+          ctx.save();
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.moveTo(
+            mx + chev * 0.4 * Math.cos(ang),
+            my + chev * 0.4 * Math.sin(ang)
+          );
+          ctx.lineTo(
+            mx - chev * Math.cos(ang - Math.PI / 5),
+            my - chev * Math.sin(ang - Math.PI / 5)
+          );
+          ctx.moveTo(
+            mx + chev * 0.4 * Math.cos(ang),
+            my + chev * 0.4 * Math.sin(ang)
+          );
+          ctx.lineTo(
+            mx - chev * Math.cos(ang + Math.PI / 5),
+            my - chev * Math.sin(ang + Math.PI / 5)
+          );
+          ctx.lineWidth = 1.4 / transform.k;
+          ctx.strokeStyle = lineColor;
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  // 0. Diplomatic Corridor / Pending War Move Route Preview (each leg colored in that nation's own color)
+  if (hasPendingCorridorPreview && pendingWarMove) {
+    const corridor = findCorridorTransitNationsAStar({
+      fromId: pendingWarMove.fromId,
+      toId: pendingWarMove.toId,
+      moverNationId: playerNationId,
+      territories,
+      nations,
+      relations,
+      wars,
+    });
+    const hopChain =
+      corridor.hops.length > 0
+        ? [pendingWarMove.fromId, ...corridor.hops]
+        : [pendingWarMove.fromId, pendingWarMove.toId];
+    const blockingSet = new Set(corridor.transitNationIds);
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (let i = 0; i < hopChain.length - 1; i++) {
+      const aT = territories[hopChain[i]];
+      const bT = territories[hopChain[i + 1]];
+      if (!aT || !bT) continue;
+      const pA = projection(aT.centroid);
+      const pB = projection(bT.centroid);
+      if (!pA || !pB) continue;
+
+      const segmentNationColor =
+        nations[bT.ownerId]?.color ||
+        nations[aT.ownerId]?.color ||
+        '#F59E0B';
+      const isBlockedNeutralLeg = blockingSet.has(bT.ownerId);
+
+      // Dark outer contrast casing so country-colored arrow stands out over matching land
+      ctx.setLineDash(
+        isBlockedNeutralLeg ? [5.5 / transform.k, 4 / transform.k] : []
+      );
+      ctx.beginPath();
+      ctx.moveTo(pA[0], pA[1]);
+      ctx.lineTo(pB[0], pB[1]);
+      ctx.lineWidth = 4.6 / transform.k;
+      ctx.strokeStyle = 'rgba(5, 10, 18, 0.9)';
+      ctx.stroke();
+
+      // Inner nation-colored corridor vector
+      ctx.beginPath();
+      ctx.moveTo(pA[0], pA[1]);
+      ctx.lineTo(pB[0], pB[1]);
+      ctx.lineWidth = 2.6 / transform.k;
+      ctx.strokeStyle = shadeHexColor(segmentNationColor, 1.12);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Directional arrowhead per leg in the traversed nation's color
+      const segAngle = Math.atan2(pB[1] - pA[1], pB[0] - pA[0]);
+      const headLen = 7.8 / transform.k;
+      const tipX = pA[0] + (pB[0] - pA[0]) * 0.78;
+      const tipY = pA[1] + (pB[1] - pA[1]) * 0.78;
+      ctx.beginPath();
+      ctx.moveTo(tipX, tipY);
+      ctx.lineTo(
+        tipX - headLen * Math.cos(segAngle - Math.PI / 6),
+        tipY - headLen * Math.sin(segAngle - Math.PI / 6)
+      );
+      ctx.lineTo(
+        tipX - headLen * Math.cos(segAngle + Math.PI / 6),
+        tipY - headLen * Math.sin(segAngle + Math.PI / 6)
+      );
+      ctx.closePath();
+      ctx.fillStyle = shadeHexColor(segmentNationColor, 1.15);
+      ctx.fill();
+      ctx.lineWidth = 0.95 / transform.k;
+      ctx.strokeStyle = 'rgba(5, 10, 18, 0.92)';
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  if (movements.length === 0 || transform.k < minArmyZoom) {
+    ctx.restore();
+    return;
+  }
 
   const renderedPlates: Array<{ sx: number; sy: number; edgeKey: string }> = [];
 
@@ -746,8 +1033,9 @@ export function renderArmyMovementsLayer(params: {
     );
     const curX = p1[0] + (p2[0] - p1[0]) * (displayProgress / 100);
     const curY = p1[1] + (p2[1] - p1[1]) * (displayProgress / 100);
-    const isPlayerArmy = mv.ownerId === playerNationId;
     const mvOwner = nations[mv.ownerId];
+    const nationArrowBase = mvOwner?.color || '#38BDF8';
+    const nationArrowBright = shadeHexColor(nationArrowBase, 1.15);
 
     // Vertical stacking offset for multiple marching armies sharing an edge or < 24px screen distance
     const screenX = curX * transform.k + transform.x;
@@ -764,10 +1052,12 @@ export function renderArmyMovementsLayer(params: {
     renderedPlates.push({ sx: screenX, sy: screenY, edgeKey });
     const stackedCurY = curY - (stackIndex * 20) / transform.k;
 
-    // Draw remaining multi-hop A* routeQueue trajectory ahead of current leg!
+    // Draw remaining multi-hop A* routeQueue trajectory ahead of current leg in the army's nation color!
     if (mv.routeQueue && mv.routeQueue.length > 0) {
       ctx.save();
-      ctx.setLineDash([4 / transform.k, 3 / transform.k]);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.setLineDash([4.5 / transform.k, 3.2 / transform.k]);
       ctx.beginPath();
       ctx.moveTo(p2[0], p2[1]);
       let prevPt: [number, number] | null = p2;
@@ -779,31 +1069,36 @@ export function renderArmyMovementsLayer(params: {
           prevPt = hopPt;
         }
       }
+      ctx.lineWidth = 3.5 / transform.k;
+      ctx.strokeStyle = 'rgba(5, 10, 18, 0.86)';
+      ctx.stroke();
       ctx.lineWidth = 2.0 / transform.k;
-      ctx.strokeStyle = mv.isAttack
-        ? 'rgba(248, 113, 113, 0.9)'
-        : isPlayerArmy
-        ? 'rgba(52, 211, 153, 0.9)'
-        : 'rgba(56, 189, 248, 0.85)';
+      ctx.strokeStyle = nationArrowBright;
       ctx.stroke();
       ctx.restore();
     }
 
-    // Main marching vector line
+    // Main marching vector line (dark outer casing + nation.color inner arrow)
+    ctx.save();
+    ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(p1[0], p1[1]);
     ctx.lineTo(p2[0], p2[1]);
-    ctx.lineWidth = 2.8 / transform.k;
-    ctx.strokeStyle = mv.isAttack
-      ? '#EF4444'
-      : isPlayerArmy
-      ? '#10B981'
-      : '#38BDF8';
+    ctx.lineWidth = 4.6 / transform.k;
+    ctx.strokeStyle = 'rgba(5, 10, 18, 0.9)';
     ctx.stroke();
 
-    // Directional Arrowhead at target end of current leg
+    ctx.beginPath();
+    ctx.moveTo(p1[0], p1[1]);
+    ctx.lineTo(p2[0], p2[1]);
+    ctx.lineWidth = 2.6 / transform.k;
+    ctx.strokeStyle = nationArrowBright;
+    ctx.stroke();
+    ctx.restore();
+
+    // Directional Arrowhead at target end of current leg (nation.color + dark contrast rim)
     const angle = Math.atan2(p2[1] - p1[1], p2[0] - p1[0]);
-    const headLen = 7.5 / transform.k;
+    const headLen = 8.0 / transform.k;
     const midX = p1[0] + (p2[0] - p1[0]) * 0.72;
     const midY = p1[1] + (p2[1] - p1[1]) * 0.72;
     ctx.beginPath();
@@ -817,12 +1112,11 @@ export function renderArmyMovementsLayer(params: {
       midY - headLen * Math.sin(angle + Math.PI / 6)
     );
     ctx.closePath();
-    ctx.fillStyle = mv.isAttack
-      ? '#F87171'
-      : isPlayerArmy
-      ? '#34D399'
-      : '#38BDF8';
+    ctx.fillStyle = nationArrowBright;
     ctx.fill();
+    ctx.lineWidth = 0.95 / transform.k;
+    ctx.strokeStyle = 'rgba(5, 10, 18, 0.92)';
+    ctx.stroke();
 
     // Clean AoH3-Style Floating Marching Counter Plate at (curX, stackedCurY)
     ctx.save();
@@ -834,18 +1128,12 @@ export function renderArmyMovementsLayer(params: {
     const pillW = 62;
     const pillH = 19;
 
-    // Pill background (crisp dark body, no outer glow halo or gold frame)
+    // Pill background: dark slate body (crimson tint when attacking), framed in the army's nation color
     ctx.fillStyle = mv.isAttack
-      ? 'rgba(80, 18, 24, 0.96)'
-      : isPlayerArmy
-      ? 'rgba(15, 34, 28, 0.96)'
-      : 'rgba(18, 22, 30, 0.95)';
-    ctx.strokeStyle = mv.isAttack
-      ? '#F87171'
-      : isPlayerArmy
-      ? 'rgba(110, 231, 183, 0.72)'
-      : '#38BDF8';
-    ctx.lineWidth = 1.15;
+      ? 'rgba(72, 16, 22, 0.96)'
+      : 'rgba(14, 20, 30, 0.95)';
+    ctx.strokeStyle = mv.isAttack ? '#F87171' : nationArrowBright;
+    ctx.lineWidth = 1.25;
     ctx.beginPath();
     ctx.roundRect(-pillW / 2, -pillH / 2, pillW, pillH, 3.5);
     ctx.fill();
@@ -870,16 +1158,12 @@ export function renderArmyMovementsLayer(params: {
     ctx.fillStyle = '#F8FAFC';
     ctx.fillText(troopLabel, 10, -1);
 
-    // 5. Live Progress bar at bottom of moving army pill
+    // 5. Live Progress bar at bottom of moving army pill (nation color)
     const progW = Math.max(
       2,
       ((pillW - 26) * Math.min(100, displayProgress)) / 100
     );
-    ctx.fillStyle = mv.isAttack
-      ? '#FB7185'
-      : mv.isNaval
-      ? '#38BDF8'
-      : '#34D399';
+    ctx.fillStyle = nationArrowBright;
     ctx.fillRect(-pillW / 2 + 24, pillH / 2 - 3, progW, 2);
 
     ctx.restore();

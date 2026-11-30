@@ -1049,6 +1049,14 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
               onClick={() =>
                 onDiplomaticAction(summary.nation.id, 'MILITARY_ACCESS')
               }
+              title={
+                playerRel?.hasMilitaryAccess &&
+                playerRel.militaryAccessExpiresAtTick !== undefined
+                  ? `Geçici Askerî Geçiş (Kalan: ${formatRemainingDurationShort(
+                      playerRel.militaryAccessExpiresAtTick - tick
+                    )}) · İptal için tıklayın`
+                  : '10 DP · Askerî Geçiş İzni (+5 İlişki)'
+              }
               className={`min-h-[58px] px-2 py-1.5 rounded-xl border text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer ${
                 playerRel?.hasMilitaryAccess
                   ? 'bg-[#251d14] border-[#e0b86e] text-[#e0b86e]'
@@ -1062,13 +1070,64 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
               />
               <span className="leading-tight truncate max-w-full inline-flex items-center gap-0.5">
                 <span>
-                  {playerRel?.hasMilitaryAccess ? 'Geçiş' : 'Askerî Geçiş'}
+                  {playerRel?.hasMilitaryAccess
+                    ? playerRel.militaryAccessExpiresAtTick !== undefined
+                      ? `Geçiş (${formatRemainingDurationShort(
+                          playerRel.militaryAccessExpiresAtTick - tick
+                        )})`
+                      : 'Geçiş'
+                    : 'Askerî Geçiş'}
                 </span>
                 {playerRel?.hasMilitaryAccess && (
                   <AoH3GlyphSvg name="check" className="w-3 h-3 shrink-0" />
                 )}
               </span>
             </button>
+
+            {!activePlayerWar && !playerRel?.hasMilitaryAccess && (
+              <>
+                <button
+                  type="button"
+                  data-testid={`diplo-offer-access-${summary.nation.id}`}
+                  onClick={() =>
+                    onDiplomaticAction(
+                      summary.nation.id,
+                      'OFFER_MILITARY_ACCESS'
+                    )
+                  }
+                  title="10 DP + Altın · İlişki yetersizken altın teklif ederek geçici askerî geçiş koridoru açar"
+                  className="min-h-[58px] px-2 py-1.5 rounded-xl bg-[#1b1510] hover:bg-[#271f17] border border-[#caa15a]/45 text-[#e0b86e] text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer"
+                >
+                  <Coins className="w-4 h-4 shrink-0 text-[#e0b86e]" />
+                  <span className="leading-tight truncate max-w-full">
+                    Altınla Geçiş
+                  </span>
+                </button>
+
+                {!playerRel?.isAllied &&
+                  !playerRel?.allianceType &&
+                  !playerRel?.hasNonAggression &&
+                  summary.nation.vassalOf !== playerNationId && (
+                    <button
+                      type="button"
+                      data-testid={`diplo-ultimatum-access-${summary.nation.id}`}
+                      onClick={() =>
+                        onDiplomaticAction(
+                          summary.nation.id,
+                          'ULTIMATUM_MILITARY_ACCESS'
+                        )
+                      }
+                      title="16 DP · Zayıf devlete askerî geçiş ültimatomu gönderir (kabul ederse koridor açılır)"
+                      className="min-h-[58px] px-2 py-1.5 rounded-xl bg-[#221419] hover:bg-[#2f1b22] border border-rose-500/40 text-rose-200 text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer"
+                    >
+                      <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400" />
+                      <span className="leading-tight truncate max-w-full">
+                        Geçiş Ültim.
+                      </span>
+                    </button>
+                  )}
+              </>
+            )}
 
             {summary.nation.vassalOf === playerNationId ? (
               <button

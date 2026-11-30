@@ -1,6 +1,7 @@
 import { StateCreator } from 'zustand';
 import {
   AiCommanderStance,
+  AnnualNewspaperEdition,
   ArmyMovement,
   ActiveBattle,
   ActiveWar,
@@ -96,6 +97,8 @@ export interface GameStoreState {
   activeWarAnnouncement: WarAnnouncement | null;
   recentRecruitFeedback: RecruitFeedbackEvent | null;
   showNewsDrawer: boolean;
+  latestAnnualNewspaper: AnnualNewspaperEdition | null;
+  showAnnualNewspaperModal: boolean;
   showSystemModal: boolean;
   campaignOutcome: 'VICTORY' | 'DEFEAT' | null;
   dismissedVictoryBanner: boolean;
@@ -120,6 +123,8 @@ export interface GameStoreState {
   updateSettings: (partial: Partial<GameSettings>) => void;
   showToast: (msg: string | null) => void;
   setShowNewsDrawer: (open: boolean) => void;
+  openAnnualNewspaperModal: () => void;
+  closeAnnualNewspaperModal: () => void;
   markNewsAsRead: () => void;
   setShowSystemModal: (open: boolean) => void;
   setActiveBattleOverviewTerritoryId: (id: string | null) => void;

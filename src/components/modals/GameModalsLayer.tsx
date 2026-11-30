@@ -4,6 +4,7 @@ import {
   ActiveBattle,
   ActiveWar,
   AiCommanderStance,
+  AnnualNewspaperEdition,
   ArmyMovement,
   BottomDrawerTab,
   CampaignDifficulty,
@@ -30,12 +31,14 @@ import { EnemyPeaceDictateModal } from './EnemyPeaceDictateModal';
 import { CasusBelliChoiceModal } from './CasusBelliChoiceModal';
 
 import { CrisisAndNewsModal } from '../CrisisAndNewsModal';
+import { AnnualNewspaperModal } from './AnnualNewspaperModal';
 import { SystemAndSaveModal } from '../SystemAndSaveModal';
 import { UnifiedWarAndPeaceModal } from './UnifiedWarAndPeaceModal';
 import { NationDiplomacyModal } from './NationDiplomacyModal';
 import { WarDeclarationModal } from './WarDeclarationModal';
 import { LegacyFullscreenModal } from './LegacyFullscreenModal';
 import { FullScreenTechTreeModal } from './FullScreenTechTreeModal';
+import { WorldRankingsModal } from './WorldRankingsModal';
 
 const CampaignOutcomeModal = lazy(() =>
   import('./CampaignOutcomeModal').then((m) => ({
@@ -78,6 +81,8 @@ interface GameModalsLayerProps {
   aiCommanderStance: AiCommanderStance;
   activeCrisis: CrisisEventDefinition | null;
   showNewsDrawer: boolean;
+  latestAnnualNewspaper?: AnnualNewspaperEdition | null;
+  showAnnualNewspaperModal?: boolean;
   newsEvents: WorldNewsEvent[];
   activeSuccession: SuccessionEvent | null;
   showSystemModal: boolean;
@@ -90,6 +95,8 @@ interface GameModalsLayerProps {
   setShowLegacyModal: (show: boolean) => void;
   showTechTreeModal: boolean;
   setShowTechTreeModal: (show: boolean) => void;
+  showWorldRankingsModal?: boolean;
+  setShowWorldRankingsModal?: (show: boolean) => void;
   activeWarModalId: string | null;
   pendingWarDeclarationTargetId: string | null;
   warJustifications: WarJustification[];
@@ -134,6 +141,8 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
   aiCommanderStance,
   activeCrisis,
   showNewsDrawer,
+  latestAnnualNewspaper = null,
+  showAnnualNewspaperModal = false,
   newsEvents,
   activeSuccession,
   showSystemModal,
@@ -146,6 +155,8 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
   setShowLegacyModal,
   showTechTreeModal,
   setShowTechTreeModal,
+  showWorldRankingsModal = false,
+  setShowWorldRankingsModal,
   activeWarModalId,
   pendingWarDeclarationTargetId,
   warJustifications,
@@ -166,6 +177,7 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
     setInspectedNationId(null);
     setShowLegacyModal(false);
     setShowTechTreeModal(false);
+    setShowWorldRankingsModal?.(false);
     setShowTimelapseArchiveModal(false);
     actions.setScreenState('TITLE_MENU');
   };
@@ -201,10 +213,24 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
             onResolveCrisis={actions.resolveCrisis}
             showNewsDrawer={showNewsDrawer}
             onCloseNewsDrawer={() => actions.setShowNewsDrawer(false)}
+            onOpenAnnualNewspaper={actions.openAnnualNewspaperModal}
             newsEvents={newsEvents}
             gameMode={gameMode}
           />
         )}
+
+        {inActiveCampaignView &&
+          showAnnualNewspaperModal &&
+          latestAnnualNewspaper && (
+            <AnnualNewspaperModal
+              edition={latestAnnualNewspaper}
+              isOpen={showAnnualNewspaperModal}
+              playerNationId={playerNationId}
+              nations={nations}
+              onClose={actions.closeAnnualNewspaperModal}
+              onInspectNation={onInspectNation}
+            />
+          )}
 
         {inActiveCampaignView && activeSuccession && (
           <SuccessionModal
@@ -324,6 +350,20 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
           />
         )}
 
+        {inActiveCampaignView && showWorldRankingsModal && playerNation && (
+          <WorldRankingsModal
+            isOpen={showWorldRankingsModal}
+            playerNation={playerNation}
+            nations={nations}
+            territories={territories}
+            movements={movements}
+            gameMode={gameMode}
+            onClose={() => setShowWorldRankingsModal?.(false)}
+            onInspectNation={onInspectNation}
+            onSelectTerritory={actions.selectTerritory}
+          />
+        )}
+
         {inActiveCampaignView &&
           activeWarModalId &&
           wars.some((w) => w.id === activeWarModalId) && (
@@ -392,8 +432,10 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
       {inActiveCampaignView && (
         <WarMoveConfirmationModal
           pendingWarMove={pendingWarMove}
+          playerNationId={playerNationId}
           nations={nations}
           territories={territories}
+          relations={relations}
           seaArmies={seaArmies}
           hidden={isTimelapseActive}
           onConfirmWarMove={actions.confirmPendingWarMove}

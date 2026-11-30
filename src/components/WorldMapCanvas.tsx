@@ -56,6 +56,7 @@ import {
   GameModeId,
   MapMode,
   Nation,
+  PendingWarMoveRequest,
   SeaArmy,
   SpeedLevel,
   Territory,
@@ -69,6 +70,7 @@ interface WorldMapCanvasProps {
   wars: ActiveWar[];
   battles: ActiveBattle[];
   movements: ArmyMovement[];
+  pendingWarMove?: PendingWarMoveRequest | null;
   seaArmies?: SeaArmy[];
   playerNationId: string;
   selectedTerritoryId: string | null;
@@ -82,6 +84,8 @@ interface WorldMapCanvasProps {
   borderThickness?: BorderThicknessOption;
   graphicsQuality?: GraphicsQualityOption;
   smoothArmyAnimations?: boolean;
+  seasonalSnowEnabled?: boolean;
+  borderGlowEnabled?: boolean;
   fogOfWarEnabled?: boolean;
   speed?: SpeedLevel;
   tick?: number;
@@ -122,6 +126,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
   wars,
   battles,
   movements,
+  pendingWarMove = null,
   seaArmies = [],
   playerNationId,
   selectedTerritoryId,
@@ -135,6 +140,8 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
   borderThickness = 'NORMAL',
   graphicsQuality = 'HIGH',
   smoothArmyAnimations = true,
+  seasonalSnowEnabled = true,
+  borderGlowEnabled = true,
   fogOfWarEnabled = true,
   speed = 1,
   tick = 0,
@@ -184,6 +191,8 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     armyOrderSourceId: string | null;
     fogOfWarEnabled: boolean;
     borderThickness: BorderThicknessOption;
+    seasonalSnowEnabled: boolean;
+    borderGlowEnabled: boolean;
     weatherMonth: number;
   } | null>(null);
   const lastCenteredKeyRef = useRef<string>('');
@@ -602,6 +611,8 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       prevDeps.armyOrderSourceId === armyOrderSourceId &&
       prevDeps.fogOfWarEnabled === fogOfWarEnabled &&
       prevDeps.borderThickness === borderThickness &&
+      prevDeps.seasonalSnowEnabled === seasonalSnowEnabled &&
+      prevDeps.borderGlowEnabled === borderGlowEnabled &&
       prevDeps.weatherMonth === weatherMonth;
 
     // Sync smooth 60 FPS sub-tick movement tweens whenever movement state updates
@@ -664,6 +675,8 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
           visibleTerritoryIds,
           classifiedBorders,
           borderThicknessMultiplier: getBorderThicknessMultiplier(borderThickness),
+          seasonalSnowEnabled,
+          borderGlowEnabled,
           tick,
           gameMode,
         });
@@ -682,6 +695,8 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
           armyOrderSourceId,
           fogOfWarEnabled,
           borderThickness,
+          seasonalSnowEnabled,
+          borderGlowEnabled,
           weatherMonth,
         };
       }
@@ -715,7 +730,12 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         territories,
         nations,
         relations,
+        wars,
+        seaArmies,
         movements,
+        pendingWarMove,
+        selectedTerritoryId,
+        armyOrderSourceId,
         projection,
         playerNationId,
         fogOfWarEnabled,
@@ -806,6 +826,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
   }, [
     armyOrderSourceId,
     battles,
+    borderGlowEnabled,
     borderThickness,
     features,
     fogOfWarEnabled,
@@ -815,9 +836,11 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     mapMode,
     movements,
     nations,
+    pendingWarMove,
     playerNationId,
     relations,
     seaArmies,
+    seasonalSnowEnabled,
     selectedSeaArmyId,
     selectedTerritoryId,
     multiSelectedTerritoryIds,
@@ -834,7 +857,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
   ]);
 
   return (
-    <div ref={containerRef} className="relative w-full h-full overflow-hidden bg-[#071B34]">
+    <div ref={containerRef} className="relative w-full h-full overflow-hidden bg-[#0B1828]">
       <canvas
         ref={canvasRef}
         {...handlers}

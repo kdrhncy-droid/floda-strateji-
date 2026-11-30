@@ -37,6 +37,10 @@ export const BROKEN_ALLIANCE_TRUCE_TICKS = 180;
 export const BROKEN_NAP_TRUCE_TICKS = 90;
 /** Peaceful cooling-off truce when a 5-year alliance expires without renewal (1 year). */
 export const EXPIRED_ALLIANCE_TRUCE_TICKS = 365;
+/** Standard duration for temporary / negotiated / ultimatum Military Access agreements (2 years). */
+export const MILITARY_ACCESS_DURATION_TICKS = 730;
+/** Post-war grace window before coerced/cold transit corridors close and armies return home. */
+export const POST_WAR_ACCESS_GRACE_TICKS = 15;
 
 export type DiplomaticProximityTier =
   | 'LAND_NEIGHBOR'
@@ -815,6 +819,106 @@ export function evaluateDailyAllianceExpirations(params: {
     expiredPairs,
     renewedPlayerAllyNames,
     expiredPlayerAllyNames,
+  };
+}
+
+export interface DailyMilitaryAccessExpirationResult {
+  changed: boolean;
+  relations: Record<string, DiplomaticRelation>;
+  expiredPairs: Array<{ nationA: string; nationB: string }>;
+  expiredPlayerAccessNames: string[];
+}
+
+/**
+ * Evaluates temporary / wartime Military Access expirations once per day:
+ * - Active allies keep Military Access automatically.
+ * - While either nation is actively fighting a war, expiring transit access extends in 180-day increments so active campaigns are not cut off mid-march.
+ * - Once all wars of both sides conclude, coerced/chilly transit corridors (`score < 15`) wind down within `POST_WAR_ACCESS_GRACE_TICKS` (15 days), while friendly agreements run their 2-year (`730`-day) term.
+ * - Upon expiration, `hasMilitaryAccess` is cleared so stationed expeditionary forces safely return home.
+ */
+export function evaluateDailyMilitaryAccessExpirations(params: {
+  nextTick: number;
+  playerNationId: string;
+  nations: Record<string, Nation>;
+  relations: Record<string, DiplomaticRelation>;
+  wars: ActiveWar[];
+}): DailyMilitaryAccessExpirationResult {
+  const { nextTick, playerNationId, nations, relations, wars } = params;
+
+  let changed = false;
+  let nextRelations = relations;
+  const expiredPairs: Array<{ nationA: string; nationB: string }> = [];
+  const expiredPlayerAccessNames: string[] = [];
+
+  const inWarSet = new Set<string>();
+  for (const w of wars) {
+    if (w.attackerId) inWarSet.add(w.attackerId);
+    if (w.defenderId) inWarSet.add(w.defenderId);
+    w.attackers.forEach((id) => inWarSet.add(id));
+    w.defenders.forEach((id) => inWarSet.add(id));
+  }
+
+  for (const [key, rel] of Object.entries(relations)) {
+    if (!rel || !rel.hasMilitaryAccess) continue;
+    if (rel.isAllied || Boolean(rel.allianceType)) continue;
+    if (typeof rel.militaryAccessExpiresAtTick !== 'number') continue;
+
+    const natA = nations[rel.nationA];
+    const natB = nations[rel.nationB];
+    if (!natA || !natB || natA.isEliminated || natB.isEliminated) continue;
+    if (natA.vassalOf === natB.id || natB.vassalOf === natA.id) continue;
+
+    const eitherInWar = inWarSet.has(natA.id) || inWarSet.has(natB.id);
+
+    // Coerced / cold wartime corridors wind down shortly after peace returns
+    if (
+      !eitherInWar &&
+      rel.score < 15 &&
+      rel.militaryAccessExpiresAtTick > nextTick + POST_WAR_ACCESS_GRACE_TICKS
+    ) {
+      if (!changed) {
+        nextRelations = { ...relations };
+        changed = true;
+      }
+      nextRelations[key] = {
+        ...rel,
+        militaryAccessExpiresAtTick: nextTick + POST_WAR_ACCESS_GRACE_TICKS,
+      };
+      continue;
+    }
+
+    if (nextTick < rel.militaryAccessExpiresAtTick) continue;
+
+    if (!changed) {
+      nextRelations = { ...relations };
+      changed = true;
+    }
+
+    if (eitherInWar && !isAtWar(wars, natA.id, natB.id)) {
+      nextRelations[key] = {
+        ...rel,
+        militaryAccessExpiresAtTick: nextTick + 180,
+      };
+      continue;
+    }
+
+    nextRelations[key] = {
+      ...rel,
+      hasMilitaryAccess: false,
+      militaryAccessExpiresAtTick: undefined,
+    };
+    expiredPairs.push({ nationA: natA.id, nationB: natB.id });
+    if (natA.id === playerNationId || natB.id === playerNationId) {
+      const peer = natA.id === playerNationId ? natB : natA;
+      expiredPlayerAccessNames.push(peer.name);
+    }
+  }
+
+  return {
+    changed,
+    relations: nextRelations,
+    expiredPairs,
+    expiredPlayerAccessNames,
   };
 }
 

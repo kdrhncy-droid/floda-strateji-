@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { CommandDrawersProps } from "./drawerTypes";
 import {
   ARMY_GENERATIONS_1440,
@@ -16,24 +16,18 @@ import {
   AoH3GlyphSvg,
   AoH3MenuBanner,
 } from "../illustrations/AoH3Illustrations";
-import { computeWorldPowerRankings } from "../../engine/worldRankings";
 import { UnitTreeSection } from "./military/UnitTreeSection";
 import { ForcesFrontSection } from "./military/ForcesFrontSection";
 import { RecruitMercenarySection } from "./military/RecruitMercenarySection";
 import { CommandersSection } from "./military/CommandersSection";
-import {
-  RankingSortBy,
-  WorldRankingsSection,
-} from "./military/WorldRankingsSection";
 
-type MilitaryTab = "TREE" | "FORCES" | "RECRUIT" | "COMMANDERS" | "RANKINGS";
+type MilitaryTab = "TREE" | "FORCES" | "RECRUIT" | "COMMANDERS";
 
 export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
   playerNation,
   playerEconomy,
   selectedTerritory,
   territories,
-  nations,
   wars,
   battles = [],
   movements,
@@ -54,27 +48,11 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
   onGatherAllArmies,
   onToggleAiCommander,
   onSetAiCommanderStance,
-  onInspectNation,
   onClose,
   tick = 0,
   gameMode = "EMPIRES_1440",
-  openRankingsSignal = 0,
 }) => {
-  const [militaryTab, setMilitaryTab] = useState<MilitaryTab>(() =>
-    openRankingsSignal > 0 ? "RANKINGS" : "RECRUIT"
-  );
-  const lastRankingsSignalRef = useRef<number>(openRankingsSignal);
-  useEffect(() => {
-    if (
-      openRankingsSignal > 0 &&
-      openRankingsSignal !== lastRankingsSignalRef.current
-    ) {
-      lastRankingsSignalRef.current = openRankingsSignal;
-      setMilitaryTab("RANKINGS");
-    }
-  }, [openRankingsSignal]);
-
-  const [rankingSortBy, setRankingSortBy] = useState<RankingSortBy>("SCORE");
+  const [militaryTab, setMilitaryTab] = useState<MilitaryTab>("RECRUIT");
 
   const ownedProvinces = useMemo(
     () =>
@@ -199,24 +177,6 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
     );
   }, [territories, playerSeaArmies, relevantMovements, playerNation.id]);
 
-  const { rankedList, playerRankIndex } = useMemo(() => {
-    if (militaryTab !== "RANKINGS") {
-      return { rankedList: [], playerRankIndex: -1 };
-    }
-    const list = computeWorldPowerRankings(
-      nations,
-      territories,
-      movements,
-      gameMode,
-      rankingSortBy
-    );
-
-    return {
-      rankedList: list,
-      playerRankIndex: list.findIndex((r) => r.nation.id === playerNation.id),
-    };
-  }, [militaryTab, territories, nations, movements, playerNation.id, rankingSortBy, gameMode]);
-
   const bannerCfg =
     militaryTab === "TREE"
       ? {
@@ -252,8 +212,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           ).toFixed(0)}B`,
           icon: "sword" as AoH3GlyphName,
         }
-      : militaryTab === "COMMANDERS"
-      ? {
+      : {
           artKey: "COURT" as const,
           branch: "MILITARY" as const,
           title:
@@ -264,21 +223,6 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
             activeArmyGen.generationLabel
           }`,
           icon: "crown" as AoH3GlyphName,
-        }
-      : {
-          artKey: "FORTRESS" as const,
-          branch: "MILITARY" as const,
-          title:
-            gameMode === "EMPIRES_1440"
-              ? "1440 Devlet Güç Sıralaması"
-              : gameMode === "WW2_1934"
-              ? "1934 Küresel Güç Sıralaması"
-              : "2026 Küresel Güç Sıralaması",
-          subtitle:
-            playerRankIndex >= 0
-              ? `Küresel Sıranız: #${playerRankIndex + 1} / ${rankedList.length}`
-              : `${rankedList.length} Devlet`,
-          icon: "trophy" as AoH3GlyphName,
         };
 
   return (
@@ -297,7 +241,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
         }
       />
 
-      {/* 5-Tab Switcher: Birlik Ağacı · Ordularım · Ordu Bas · Paşalar · Sıralama */}
+      {/* 4-Tab Switcher: Birlik Ağacı · Ordularım · Ordu Bas · Paşalar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 pb-2 border-b border-[#caa15a]/25">
         <div
           role="tablist"
@@ -328,12 +272,6 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
               label: gameMode === "EMPIRES_1440" ? "Paşalar" : "Komutanlar",
               icon: "crown" as AoH3GlyphName,
               testId: "mil-tab-commanders",
-            },
-            {
-              id: "RANKINGS" as const,
-              label: "Sıralama",
-              icon: "trophy" as AoH3GlyphName,
-              testId: "mil-tab-rankings",
             },
           ].map((t) => (
             <button
@@ -375,10 +313,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
             </strong>
           </span>
           <span className="text-[#caa15a]/40">·</span>
-          <span>
-            {activeArmyGen.generationLabel}
-            {playerRankIndex >= 0 ? ` · #${playerRankIndex + 1}` : ""}
-          </span>
+          <span>{activeArmyGen.generationLabel}</span>
         </div>
       </div>
 
@@ -453,20 +388,6 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           gameMode={gameMode}
           activeArmyGen={activeArmyGen}
           onRecruitOrAssignGeneral={onRecruitOrAssignGeneral}
-        />
-      )}
-
-      {militaryTab === "RANKINGS" && (
-        <WorldRankingsSection
-          playerNation={playerNation}
-          territories={territories}
-          gameMode={gameMode}
-          rankedList={rankedList}
-          playerRankIndex={playerRankIndex}
-          rankingSortBy={rankingSortBy}
-          onChangeRankingSortBy={setRankingSortBy}
-          onInspectNation={onInspectNation}
-          onSelectTerritory={onSelectTerritory}
         />
       )}
     </div>

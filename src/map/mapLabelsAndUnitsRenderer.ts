@@ -14,6 +14,10 @@ import {
 } from '../engine/simulationEngine';
 import type { MapLabelDensityOption } from '../engine/gameSettings';
 import { TERRAIN_INFO } from '../engine/core/terrainAndRulerHelpers';
+import {
+  computeSupplyMoraleAndCombatPenalty,
+  getTerritorySupplyGraceDays,
+} from '../engine/supplyLineEngine';
 import { GeoCountryFeature } from '../engine/worldBuilder';
 import { drawCachedNationFlagOnCanvas } from './flagSpriteCache';
 import { formatTroopsShort } from '../utils/formatters';
@@ -120,6 +124,23 @@ export function getArmyVisibilityZoomThresholds(
     enemyBorderArmyMinZoom: labelThresholds.nationNameMaxZoom,
     foreignArmyMinZoom: labelThresholds.provinceNameMinZoom,
   };
+}
+
+/**
+ * Pure zoom-LOD gate for on-map city construction (`BUILD`) and recruitment (`RECRUIT`) badges.
+ * Hides production/recruitment icons whenever the map is zoomed out to Strategic Country Overview
+ * (`zoomK < nationNameMaxZoom`), keeping the macro world map completely clean.
+ */
+export function shouldRenderProductionQueueBadge(
+  zoomK: number,
+  labelThresholds: MapLabelThresholds,
+  armyThresholds: ArmyVisibilityZoomThresholds
+): boolean {
+  const minZoom = Math.max(
+    labelThresholds.nationNameMaxZoom,
+    armyThresholds.playerArmyMinZoom
+  );
+  return zoomK >= minZoom;
 }
 
 /**
@@ -709,10 +730,15 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
       (st) => st.ownerId !== playerNationId && !isAlliedNation(st.ownerId)
     );
     const hasStationedArmies = stationedList.length > 0;
+    const canShowQueueAtZoom = shouldRenderProductionQueueBadge(
+      transform.k,
+      labelThresholds,
+      armyThresholds
+    );
     const hasPlayerQueueBadge =
       !timelapseMode &&
       isPlayerTerritory &&
-      transform.k >= 1.1 &&
+      canShowQueueAtZoom &&
       Boolean(
         (t.constructionQueue && t.constructionQueue.length > 0) ||
           (t.recruitmentQueue && t.recruitmentQueue.length > 0)
@@ -1082,6 +1108,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
         ownerId: string;
         troops: number;
         units?: Territory['units'];
+        unsuppliedDays: number;
         isPlayer: boolean;
         isEnemyPlate: boolean;
         isAlliedPlate: boolean;
@@ -1104,6 +1131,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
           ownerId: t.ownerId,
           troops: garrison,
           units: t.units,
+          unsuppliedDays: t.unsuppliedDays || 0,
           isPlayer: isPlayerTerritory,
           isEnemyPlate: isEnemy,
           isAlliedPlate: isAlliedOrVassal,
@@ -1119,6 +1147,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
           ownerId: st.ownerId,
           troops: st.troops,
           units: st.units,
+          unsuppliedDays: st.unsuppliedDays || 0,
           isPlayer: stIsPlayer,
           isEnemyPlate: !stIsAllied && isEnemy,
           isAlliedPlate: stIsAllied && !stIsPlayer,
@@ -1243,25 +1272,58 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
             plateY - (hasIntel || plate.isPlayer ? 1.0 : 0)
           );
 
-          if ((hasIntel || plate.isPlayer) && plate.units && plate.troops > 0) {
-            const totalU = Math.max(
-              1,
-              (plate.units.infantry || 0) +
-                (plate.units.armor || 0) +
-                (plate.units.airDrone || 0)
-            );
-            const infW = ((plate.units.infantry || 0) / totalU) * (numBoxW - 4);
-            const armW = ((plate.units.armor || 0) / totalU) * (numBoxW - 4);
-            const airW = Math.max(0, numBoxW - 4 - infW - armW);
+          if ((hasIntel || plate.isPlayer) && plate.troops > 0) {
             const barX = bx + flagBoxW + 2;
             const barY = by + badgeH - 3.0;
+            const fullBarW = Math.max(4, numBoxW - 4);
 
-            ctx.fillStyle = '#34D399';
-            ctx.fillRect(barX, barY, infW, 1.8);
-            ctx.fillStyle = '#FBBF24';
-            ctx.fillRect(barX + infW, barY, armW, 1.8);
-            ctx.fillStyle = '#38BDF8';
-            ctx.fillRect(barX + infW + armW, barY, airW, 1.8);
+            if (plate.unsuppliedDays > 0) {
+              // Conquerors 3.1 Out-of-Supply Morale Bar + Corner `!` Alert Dot
+              const supplyProf = computeSupplyMoraleAndCombatPenalty(
+                plate.unsuppliedDays,
+                getTerritorySupplyGraceDays(t)
+              );
+              const isStarving = supplyProf.status === 'STARVING';
+              const moraleW = Math.max(
+                2,
+                fullBarW * (supplyProf.moraleCap / 100)
+              );
+              ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+              ctx.fillRect(barX, barY, fullBarW, 2.0);
+              ctx.fillStyle = isStarving ? '#EF4444' : '#F59E0B';
+              ctx.fillRect(barX, barY, moraleW, 2.0);
+
+              // Crisp corner supply-cut alert dot (`!`)
+              const dotX = bx + badgeW - 2;
+              const dotY = by + 1.5;
+              ctx.beginPath();
+              ctx.arc(dotX, dotY, 4.2, 0, Math.PI * 2);
+              ctx.fillStyle = isStarving ? '#DC2626' : '#D97706';
+              ctx.fill();
+              ctx.lineWidth = 0.9;
+              ctx.strokeStyle = '#FEF2F2';
+              ctx.stroke();
+              ctx.font = '800 6.5px Inter, sans-serif';
+              ctx.fillStyle = '#FFFBEB';
+              ctx.fillText('!', dotX, dotY + 0.4);
+            } else if (plate.units) {
+              const totalU = Math.max(
+                1,
+                (plate.units.infantry || 0) +
+                  (plate.units.armor || 0) +
+                  (plate.units.airDrone || 0)
+              );
+              const infW = ((plate.units.infantry || 0) / totalU) * fullBarW;
+              const armW = ((plate.units.armor || 0) / totalU) * fullBarW;
+              const airW = Math.max(0, fullBarW - infW - armW);
+
+              ctx.fillStyle = '#34D399';
+              ctx.fillRect(barX, barY, infW, 1.8);
+              ctx.fillStyle = '#FBBF24';
+              ctx.fillRect(barX + infW, barY, armW, 1.8);
+              ctx.fillStyle = '#38BDF8';
+              ctx.fillRect(barX + infW + armW, barY, airW, 1.8);
+            }
           }
 
           if (
@@ -1289,7 +1351,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
     if (
       !timelapseMode &&
       isPlayerTerritory &&
-      transform.k >= 1.1 &&
+      shouldRenderProductionQueueBadge(transform.k, labelThresholds, armyThresholds) &&
       (activeBuild || activeRecruit)
     ) {
       const queueItems: Array<{

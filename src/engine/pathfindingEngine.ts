@@ -14,6 +14,15 @@ export interface PathfindingResult {
   blockedReason?: string;
 }
 
+export interface CorridorTransitPlan {
+  reachableWithAccess: boolean;
+  /** Ordered unique neutral nation IDs along the shortest corridor that currently block passage */
+  transitNationIds: string[];
+  /** First neutral country encountered on the corridor whose Military Access is needed immediately */
+  firstBlockingNationId: string | null;
+  hops: string[];
+}
+
 export function sphericalDegDist(a: [number, number], b: [number, number]): number {
   let dLon = Math.abs(a[0] - b[0]);
   if (dLon > 180) dLon = 360 - dLon;
@@ -264,4 +273,277 @@ export function findArmyRouteAStar(params: {
       'Hedefe ulaşılabilir kara/deniz koridoru yok! (Aradaki tarafsız ülkelerden Askeri Geçiş İzni alın veya sınır kalelerini önce fethedin.)',
   };
 }
+
+/**
+ * Verifies that a direct naval/amphibious movement (`fromCoords -> toCoords`) crosses open water
+ * without flying straight over dry inland provinces or third-party neutral countries' territory.
+ */
+export function canCrossBySeaWithoutViolatingNeutralLand(params: {
+  fromCoords: [number, number];
+  toCoords: [number, number];
+  fromId?: string;
+  toId?: string;
+  moverNationId: string;
+  territories: Record<string, Territory>;
+  nations: Record<string, Nation>;
+  relations: Record<string, DiplomaticRelation>;
+  wars: ActiveWar[];
+}): boolean {
+  const {
+    fromCoords,
+    toCoords,
+    fromId,
+    toId,
+    moverNationId,
+    territories,
+    nations,
+    relations,
+    wars,
+  } = params;
+
+  let dLon = toCoords[0] - fromCoords[0];
+  if (dLon > 180) dLon -= 360;
+  if (dLon < -180) dLon += 360;
+  const dLat = toCoords[1] - fromCoords[1];
+  const avgLatRad = ((fromCoords[1] + toCoords[1]) * 0.5 * Math.PI) / 180;
+  const cosLat = Math.max(0.15, Math.cos(avgLatRad));
+
+  const vx = dLon * cosLat;
+  const vy = dLat;
+  const lenSq = vx * vx + vy * vy;
+  const segLen = Math.sqrt(lenSq);
+  if (segLen < 1.35) {
+    return true;
+  }
+
+  for (const t of Object.values(territories)) {
+    if (!t || !t.centroid || t.id === fromId || t.id === toId) continue;
+
+    let pLon = t.centroid[0] - fromCoords[0];
+    if (pLon > 180) pLon -= 360;
+    if (pLon < -180) pLon += 360;
+    const px = pLon * cosLat;
+    const py = t.centroid[1] - fromCoords[1];
+
+    const u = (px * vx + py * vy) / lenSq;
+    if (u < 0.18 || u > 0.82) continue;
+
+    const cx = u * vx;
+    const cy = u * vy;
+    const perpDist = Math.hypot(px - cx, py - cy);
+
+    const isStrictlyInland =
+      t.isCoastal === false && t.resource !== 'TICARET_BOGAZI';
+    if (isStrictlyInland && perpDist <= 1.35) {
+      return false;
+    }
+
+    const traversal = classifyTerritoryTraversal({
+      terr: t,
+      toId: toId || '',
+      moverNationId,
+      nations,
+      relations,
+      wars,
+      allowTargetWarDeclaration: false,
+    });
+    if (traversal === 'BLOCKED' && perpDist <= 1.15) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/**
+ * Finds the best overland corridor between `fromId` and `toId` when neutral buffer nations
+ * currently block `findArmyRouteAStar`. Returns the ordered neutral nation IDs whose
+ * Military Access (via diplomacy, gold offer, or ultimatum) is required to open the front.
+ */
+export function findCorridorTransitNationsAStar(params: {
+  fromId: string;
+  toId: string;
+  moverNationId: string;
+  territories: Record<string, Territory>;
+  nations: Record<string, Nation>;
+  relations: Record<string, DiplomaticRelation>;
+  wars: ActiveWar[];
+}): CorridorTransitPlan {
+  const {
+    fromId,
+    toId,
+    moverNationId,
+    territories,
+    nations,
+    relations,
+    wars,
+  } = params;
+
+  const empty: CorridorTransitPlan = {
+    reachableWithAccess: false,
+    transitNationIds: [],
+    firstBlockingNationId: null,
+    hops: [],
+  };
+
+  if (fromId === toId) return empty;
+  const start = territories[fromId];
+  const goal = territories[toId];
+  if (!start || !goal) return empty;
+
+  const goalOwnerId = goal.ownerId;
+  const openSet = new Set<string>([fromId]);
+  const cameFrom: Record<string, string> = {};
+  const gScore: Record<string, number> = { [fromId]: 0 };
+  const fScore: Record<string, number> = {
+    [fromId]: sphericalDegDist(start.centroid, goal.centroid),
+  };
+
+  let visitedCount = 0;
+  const MAX_VISITED = 1500;
+
+  while (openSet.size > 0 && visitedCount < MAX_VISITED) {
+    visitedCount++;
+
+    let currentId: string | null = null;
+    let bestF = Infinity;
+    for (const id of openSet) {
+      const f = fScore[id] ?? Infinity;
+      if (f < bestF) {
+        bestF = f;
+        currentId = id;
+      }
+    }
+    if (!currentId) break;
+
+    const curTerr = territories[currentId];
+    if (!curTerr) {
+      openSet.delete(currentId);
+      continue;
+    }
+
+    if (
+      currentId === toId ||
+      (currentId !== fromId &&
+        goalOwnerId !== moverNationId &&
+        curTerr.ownerId === goalOwnerId)
+    ) {
+      const hops: string[] = [];
+      let cur: string | undefined = currentId;
+      while (cur && cur !== fromId) {
+        hops.push(cur);
+        cur = cameFrom[cur];
+      }
+      hops.reverse();
+
+      const transitNationIds: string[] = [];
+      const seen = new Set<string>();
+      for (const hId of hops) {
+        const hTerr = territories[hId];
+        if (!hTerr) continue;
+        const access = classifyTerritoryTraversal({
+          terr: hTerr,
+          toId,
+          moverNationId,
+          nations,
+          relations,
+          wars,
+          allowTargetWarDeclaration: true,
+        });
+        if (
+          access === 'BLOCKED' &&
+          hTerr.ownerId !== moverNationId &&
+          hTerr.ownerId !== goalOwnerId &&
+          !seen.has(hTerr.ownerId)
+        ) {
+          seen.add(hTerr.ownerId);
+          transitNationIds.push(hTerr.ownerId);
+        }
+      }
+
+      return {
+        reachableWithAccess: transitNationIds.length > 0,
+        transitNationIds,
+        firstBlockingNationId: transitNationIds[0] || null,
+        hops,
+      };
+    }
+
+    openSet.delete(currentId);
+
+    for (const nbId of curTerr.neighbors) {
+      const nbTerr = territories[nbId];
+      if (!nbTerr) continue;
+
+      const straitCheck = checkStraitMilitaryBlockade({
+        fromId: currentId,
+        toId: nbId,
+        moverNationId,
+        territories,
+        wars,
+      });
+      if (straitCheck.blocked) continue;
+
+      const access = classifyTerritoryTraversal({
+        terr: nbTerr,
+        toId,
+        moverNationId,
+        nations,
+        relations,
+        wars,
+        allowTargetWarDeclaration: true,
+      });
+
+      // Cannot march through unrelated hostile war enemies unless they ARE the goal nation
+      if (
+        access === 'HOSTILE_STOP' &&
+        nbId !== toId &&
+        nbTerr.ownerId !== goalOwnerId
+      ) {
+        continue;
+      }
+
+      let stepCost = Math.max(
+        0.05,
+        sphericalDegDist(curTerr.centroid, nbTerr.centroid) *
+          terrainCostMultiplier(nbTerr.terrain)
+      );
+
+      if (access === 'BLOCKED') {
+        const nbOwner = nations[nbTerr.ownerId];
+        if (!nbOwner || nbOwner.isEliminated) continue;
+        const relToMover = getOrCreateRelation(
+          relations,
+          moverNationId,
+          nbTerr.ownerId
+        );
+        const relToGoal =
+          goalOwnerId && goalOwnerId !== nbTerr.ownerId
+            ? getOrCreateRelation(relations, nbTerr.ownerId, goalOwnerId)
+            : null;
+        const enteringNewNeutral = curTerr.ownerId !== nbTerr.ownerId;
+        let diploPenalty = enteringNewNeutral ? 14 : 0;
+        if (relToMover.hasEmbargo || relToMover.score < -35) {
+          diploPenalty += enteringNewNeutral ? 12 : 1.5;
+        }
+        if (relToGoal?.isAllied || Boolean(relToGoal?.allianceType)) {
+          diploPenalty += enteringNewNeutral ? 24 : 2.5;
+        }
+        stepCost = stepCost * 1.3 + diploPenalty;
+      }
+
+      const tentativeG = (gScore[currentId] ?? Infinity) + stepCost;
+      if (tentativeG < (gScore[nbId] ?? Infinity)) {
+        cameFrom[nbId] = currentId;
+        gScore[nbId] = tentativeG;
+        fScore[nbId] =
+          tentativeG + sphericalDegDist(nbTerr.centroid, goal.centroid);
+        openSet.add(nbId);
+      }
+    }
+  }
+
+  return empty;
+}
+
 

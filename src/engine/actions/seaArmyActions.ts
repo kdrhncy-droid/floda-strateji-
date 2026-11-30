@@ -24,6 +24,7 @@ import {
   WAR_DECLARATION_BASE_AE,
 } from '../core/diplomacyHelpers';
 import { isTerritoryCoastal } from '../worldBuilder';
+import { canCrossBySeaWithoutViolatingNeutralLand } from '../pathfindingEngine';
 import { scaleUnits } from '../core/unitHelpers';
 import { sound } from '../../utils/soundEngine';
 import { EmpireActionPatch } from './empireActionTypes';
@@ -38,6 +39,8 @@ export function executeEmbarkToSeaDomain(params: {
   targetSeaArmyId?: string | null;
   territories: Record<string, Territory>;
   nations: Record<string, Nation>;
+  relations?: Record<string, DiplomaticRelation>;
+  wars?: ActiveWar[];
   movements: ArmyMovement[];
   seaArmies: SeaArmy[];
   playerNationId: string;
@@ -51,6 +54,8 @@ export function executeEmbarkToSeaDomain(params: {
     targetSeaArmyId,
     territories,
     nations,
+    relations = {},
+    wars = [],
     movements,
     seaArmies,
     playerNationId,
@@ -74,6 +79,22 @@ export function executeEmbarkToSeaDomain(params: {
     if (!fleet) return {};
     if (targetSeaArmyId && targetSeaArmyId === fleet.id) {
       return { seaArmyOrderSourceId: null };
+    }
+    if (
+      !canCrossBySeaWithoutViolatingNeutralLand({
+        fromCoords: fleet.coords,
+        toCoords: targetCoords,
+        moverNationId: playerNationId,
+        territories,
+        nations,
+        relations,
+        wars,
+      })
+    ) {
+      return {
+        toastMessage:
+          'Donanma kara parçalarının veya tarafsız ülke topraklarının üstünden geçemez! Deniz yolunu takip edin.',
+      };
     }
 
     const sendTroops =
@@ -152,6 +173,23 @@ export function executeEmbarkToSeaDomain(params: {
   if (!isTerritoryCoastal(fromT)) {
     return {
       toastMessage: `${fromT.name} kara içi bir şehirdir; denize açılmak için kıyı (sahil) şehri seçin.`,
+    };
+  }
+  if (
+    !canCrossBySeaWithoutViolatingNeutralLand({
+      fromCoords: fromT.centroid,
+      toCoords: targetCoords,
+      fromId: sourceTerritoryId,
+      moverNationId: playerNationId,
+      territories,
+      nations,
+      relations,
+      wars,
+    })
+  ) {
+    return {
+      toastMessage:
+        'Donanma kara parçalarının veya tarafsız ülke topraklarının üstünden atlayamaz! Kıyınıza komşu açık denizi seçin.',
     };
   }
 
@@ -265,6 +303,22 @@ export function executeDisembarkFromSeaDomain(params: {
   if (!isTerritoryCoastal(toT)) {
     return {
       toastMessage: `${toT.name} kara içi bir şehirdir; deniz filosundan yalnızca kıyı şehirlerine çıkarma yapılabilir.`,
+    };
+  }
+  if (
+    !canCrossBySeaWithoutViolatingNeutralLand({
+      fromCoords: fleet.coords,
+      toCoords: toT.centroid,
+      toId: toTerritoryId,
+      moverNationId: playerNationId,
+      territories,
+      nations,
+      relations,
+      wars,
+    })
+  ) {
+    return {
+      toastMessage: `${fleet.name} ile ${toT.name} arasında kara engeli veya tarafsız ülke toprağı var; filo ülkelerin üstünden geçemez!`,
     };
   }
 

@@ -11,7 +11,11 @@ import {
 } from '../types/game';
 import { getNationModernizedTier } from '../data/world2026Data';
 import { isAtWar } from './simulationEngine';
-import { findArmyRouteAStar, sphericalDegDist } from './pathfindingEngine';
+import {
+  canCrossBySeaWithoutViolatingNeutralLand,
+  findArmyRouteAStar,
+  sphericalDegDist,
+} from './pathfindingEngine';
 import { checkStraitMilitaryBlockade, STRATEGIC_STRAITS } from './straitsAndTradeEngine';
 import { isTerritoryCoastal } from './worldBuilder';
 
@@ -883,9 +887,24 @@ export function evaluatePlayerAiCommander(
         .filter((t): t is Territory => Boolean(t && isTerritoryCoastal(t) && t.centroid));
 
       if (isTerritoryCoastal(rear) && fallbackFrontTargets.length > 0) {
-        // Coastal exclave stranded from land front -> ferry by sea to nearest owned coastal frontline port
+        // Coastal exclave stranded from land front -> ferry by sea to nearest owned coastal frontline port (without crossing neutral land)
         const coastalFrontPort = playerCoastalPorts
-          .filter((p) => p.id !== rear.id && fallbackFrontTargets.some((f) => f.id === p.id))
+          .filter(
+            (p) =>
+              p.id !== rear.id &&
+              fallbackFrontTargets.some((f) => f.id === p.id) &&
+              canCrossBySeaWithoutViolatingNeutralLand({
+                fromCoords: rear.centroid,
+                toCoords: p.centroid,
+                fromId: rear.id,
+                toId: p.id,
+                moverNationId: playerNationId,
+                territories: workingTerritories,
+                nations,
+                relations,
+                wars,
+              })
+          )
           .sort(
             (a, b) =>
               sphericalDegDist(rear.centroid, a.centroid) -
@@ -1107,7 +1126,17 @@ export function evaluatePlayerAiCommander(
             const alreadyInc = incomingPlayerTroopsByTarget[et.id] || 0;
             return (
               dist <= 28 &&
-              fleet.troops + alreadyInc >= Math.max(1000, et.garrison * 0.9)
+              fleet.troops + alreadyInc >= Math.max(1000, et.garrison * 0.9) &&
+              canCrossBySeaWithoutViolatingNeutralLand({
+                fromCoords: fleet.coords,
+                toCoords: et.centroid,
+                toId: et.id,
+                moverNationId: playerNationId,
+                territories: workingTerritories,
+                nations,
+                relations,
+                wars,
+              })
             );
           })
           .sort(
@@ -1188,7 +1217,20 @@ export function evaluatePlayerAiCommander(
             ) {
               return false;
             }
-            return sendable + alreadyInc >= Math.max(1200, et.garrison * 0.9);
+            return (
+              sendable + alreadyInc >= Math.max(1200, et.garrison * 0.9) &&
+              canCrossBySeaWithoutViolatingNeutralLand({
+                fromCoords: coastSrc.centroid,
+                toCoords: et.centroid,
+                fromId: coastSrc.id,
+                toId: et.id,
+                moverNationId: playerNationId,
+                territories: workingTerritories,
+                nations,
+                relations,
+                wars,
+              })
+            );
           })
           .sort(
             (a, b) =>

@@ -2,6 +2,7 @@ import {
   ActiveBattle,
   ActiveWar,
   AiCommanderStance,
+  AnnualNewspaperEdition,
   ArmyMovement,
   CampaignDifficulty,
   CrisisEventDefinition,
@@ -70,6 +71,7 @@ export interface GameTickInput {
   activeEnemyPeaceDictate?: EnemyPeaceDictateOffer | null;
   diplomaticEnvoys?: DiplomaticEnvoy[];
   warJustifications?: WarJustification[];
+  previousAnnualNewspaper?: AnnualNewspaperEdition | null;
   worldSeed?: number;
   campaignDifficulty?: CampaignDifficulty;
 }
@@ -89,6 +91,7 @@ export interface GameTickOutput {
   triggeredTacticalBattle: TacticalBattleState | null;
   triggeredCrisis: CrisisEventDefinition | null;
   triggeredSuccession: SuccessionEvent | null;
+  triggeredAnnualNewspaper?: AnnualNewspaperEdition | null;
   triggeredEnemyPeaceDictate?: EnemyPeaceDictateOffer | null;
   incomingDiplomaticOffer?: IncomingDiplomaticOffer | null;
   clearIncomingOffer?: boolean;
@@ -224,6 +227,7 @@ export interface TickContext {
   readonly triggeredTacticalBattle: TacticalBattleState | null;
   triggeredCrisis: CrisisEventDefinition | null;
   triggeredSuccession: SuccessionEvent | null;
+  triggeredAnnualNewspaper: AnnualNewspaperEdition | null;
   triggeredEnemyPeaceDictate: EnemyPeaceDictateOffer | null;
   incomingDiplomaticOffer: IncomingDiplomaticOffer | null | undefined;
   clearIncomingOffer: boolean;
@@ -301,6 +305,7 @@ export function createTickContext(input: GameTickInput): TickContext {
     triggeredTacticalBattle: null,
     triggeredCrisis: null,
     triggeredSuccession: null,
+    triggeredAnnualNewspaper: null,
     triggeredEnemyPeaceDictate: null,
     incomingDiplomaticOffer: undefined,
     clearIncomingOffer: false,
@@ -541,6 +546,9 @@ export function finalizeTickOutput(ctx: TickContext): GameTickOutput {
     triggeredTacticalBattle: ctx.triggeredTacticalBattle,
     triggeredCrisis: ctx.triggeredCrisis,
     triggeredSuccession: ctx.triggeredSuccession,
+    ...(ctx.triggeredAnnualNewspaper
+      ? { triggeredAnnualNewspaper: ctx.triggeredAnnualNewspaper }
+      : {}),
     ...(ctx.triggeredEnemyPeaceDictate
       ? { triggeredEnemyPeaceDictate: ctx.triggeredEnemyPeaceDictate }
       : {}),

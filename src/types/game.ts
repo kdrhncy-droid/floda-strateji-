@@ -319,6 +319,8 @@ export interface StationedArmy {
   ownerId: string;
   troops: number;
   units: UnitComposition;
+  /** Consecutive days this stationed detachment has been cut off from its owner's supply network */
+  unsuppliedDays?: number;
 }
 
 export interface PendingWarMoveRequest {
@@ -328,6 +330,8 @@ export interface PendingWarMoveRequest {
   moveRatio?: number;
   toId: string;
   targetNationId: string;
+  /** When targetNationId is already an active war enemy but a neutral country blocks the land corridor */
+  corridorBlockingNationId?: string;
 }
 
 export interface TerritoryBuildings {
@@ -381,6 +385,8 @@ export interface Territory {
   buildings: TerritoryBuildings;
   garrison: number; // total stationed troops in this territory
   units: UnitComposition;
+  /** Consecutive days this province's garrison has been cut off from its owner's supply network */
+  unsuppliedDays?: number;
   /** Allied or friendly military-access armies stationed inside this province */
   stationedArmies?: StationedArmy[];
   unrest: number; // 0-100
@@ -668,6 +674,8 @@ export interface DiplomaticRelation {
   hasEmbargo: boolean;
   embargoingNationIds?: string[];
   hasMilitaryAccess: boolean;
+  /** Optional expiration tick for temporary/wartime Military Access agreements */
+  militaryAccessExpiresAtTick?: number;
   truceUntilTick: number;
 }
 
@@ -926,6 +934,8 @@ export type DiplomaticActionType =
   | 'RENEW_ALLIANCE'
   | 'NON_AGGRESSION'
   | 'MILITARY_ACCESS'
+  | 'OFFER_MILITARY_ACCESS'
+  | 'ULTIMATUM_MILITARY_ACCESS'
   | 'TRADE'
   | 'EMBARGO'
   | 'ULTIMATUM_VASSAL'
@@ -1018,5 +1028,52 @@ export interface TimelapseArchiveRecord {
   metadata: TimelapseArchiveMetadata;
   timelapse: CampaignTimelapse;
 }
+
+export interface AnnualNewspaperTopPower {
+  rank: number;
+  prevRank: number | null;
+  rankDelta: number;
+  nationId: string;
+  nationName: string;
+  flagCode: string;
+  color: string;
+  score: number;
+  army: number;
+  provinces: number;
+  gdp: number;
+}
+
+export interface AnnualNewspaperWorldStory {
+  id: string;
+  category: 'SUPERPOWER' | 'WORLD_WAR' | 'CONQUEST' | 'ECONOMY';
+  title: string;
+  body: string;
+  focusNationId?: string;
+}
+
+export interface AnnualNewspaperLocalStory {
+  id: string;
+  category:
+    | 'BORDER_WAR'
+    | 'ALLIANCE'
+    | 'THREAT_AE'
+    | 'MILITARY_BUILDUP'
+    | 'PROSPERITY';
+  title: string;
+  body: string;
+  neighborNationId?: string;
+}
+
+export interface AnnualNewspaperEdition {
+  id: string;
+  year: number;
+  tick: number;
+  dateStr: string;
+  gameMode: GameModeId;
+  topPowers: AnnualNewspaperTopPower[];
+  worldHeadlines: AnnualNewspaperWorldStory[];
+  localHeadlines: AnnualNewspaperLocalStory[];
+}
+
 
 

@@ -33,7 +33,10 @@ import {
 } from '../seasonSupplyAndAiProfile';
 import { evaluateActiveStraits } from '../straitsAndTradeEngine';
 import { pickNextAutoResearchTech } from '../actions/techAndReformActions';
-import { evaluateDailyAllianceExpirations } from '../diplomaticRealismEngine';
+import {
+  evaluateDailyAllianceExpirations,
+  evaluateDailyMilitaryAccessExpirations,
+} from '../diplomaticRealismEngine';
 import {
   evaluateMonthlyDynastySuccession,
   getRulerModifiers,
@@ -55,6 +58,11 @@ import {
 } from '../campaignDifficulty';
 import { pickEligibleCrisisEvent, TickContext } from './tickContext';
 import { advanceWarJustificationsOnTick } from '../warJustificationEngine';
+import { advanceDailySupplyLineCounters } from '../supplyLineEngine';
+import {
+  generateAnnualNewspaperEdition,
+  isNewYearDayTick,
+} from '../annualNewspaperEngine';
 
 /**
  * Phases 2, 3, and 4 (runs once per completed 24-hour game day):
@@ -1184,6 +1192,35 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
     }
   }
 
+  // 2D. Daily Temporary / Wartime Military Access Expiration Check
+  const accessExpRes = evaluateDailyMilitaryAccessExpirations({
+    nextTick,
+    playerNationId,
+    nations: ctx.nextNations,
+    relations: ctx.nextRelations,
+    wars: ctx.nextWars,
+  });
+  if (accessExpRes.changed) {
+    ctx.nextRelations = accessExpRes.relations;
+    if (accessExpRes.expiredPairs.length > 0) {
+      if (!ctx.territoriesCloned) {
+        ctx.nextTerritories = { ...ctx.nextTerritories };
+        ctx.territoriesCloned = true;
+      }
+      evacuateInvalidStationedArmies({
+        territories: ctx.nextTerritories,
+        nations: ctx.nextNations,
+        relations: ctx.nextRelations,
+        wars: ctx.nextWars,
+      });
+    }
+    for (const expiredAccessName of accessExpRes.expiredPlayerAccessNames) {
+      ctx.toasts.push(
+        `${expiredAccessName} ile geçici askerî geçiş izni sona erdi; dış birlikler kendi sınırlarına döndü.`
+      );
+    }
+  }
+
   // 3. Multi-Province Strategic AI Decisions (Every 3 days — 2 distinct seeded actors in live campaigns)
   if (nextTick % 3 === 0) {
     const slotPasses = input.worldSeed !== undefined ? [0, 1] : [0];
@@ -1486,6 +1523,54 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
       relations: ctx.nextRelations,
       wars: ctx.nextWars,
     });
+  }
+
+  // 3B-4. Daily Supply-Line Connectivity & 5-Day Grace / Starvation Morale Progression
+  const supplyAdvance = advanceDailySupplyLineCounters({
+    territories: ctx.nextTerritories,
+    nations: ctx.nextNations,
+    relations: ctx.nextRelations,
+    wars: ctx.nextWars,
+    seaArmies: ctx.nextSeaArmies,
+    playerNationId,
+  });
+  if (supplyAdvance.changed) {
+    ctx.nextTerritories = supplyAdvance.territories;
+    ctx.territoriesCloned = true;
+  }
+  if (
+    supplyAdvance.playerStarvingCount > 0 &&
+    ctx.nextWars.length > 0 &&
+    nextTick % 4 === 0
+  ) {
+    ctx.toasts.push(
+      `⚠️ İkmal Hattı Çöktü: ${supplyAdvance.playerStarvingCount} cephe birliğimiz erzak tolerans süresini aştı (-moral / yıpranma)!`
+    );
+  }
+
+  // 3B-5. January 1 Annual World & Local Newspaper Edition (Conquerors 3.1 New Year Press)
+  if (isNewYearDayTick(nextTick, gameMode)) {
+    const edition = generateAnnualNewspaperEdition({
+      tick: nextTick,
+      gameMode,
+      playerNationId,
+      nations: ctx.nextNations,
+      territories: ctx.nextTerritories,
+      relations: ctx.nextRelations,
+      wars: ctx.nextWars,
+      movements: ctx.nextMovements,
+      newsEvents: ctx.nextNewsEvents,
+      previousEdition: input.previousAnnualNewspaper ?? null,
+    });
+    ctx.triggeredAnnualNewspaper = edition;
+    const topLeader = edition.topPowers[0];
+    ctx.appendNews(
+      `${edition.year} Yılbaşı Cihan & Yerel Gazetesi Yayımlandı`,
+      topLeader
+        ? `Yeni yıl bülteni hazırlandı: ${topLeader.nationName} küresel güç sıralamasında 1. sırada yer alırken komşu cephe raporları güncellendi.`
+        : `${edition.year} yılı Dünya ve Yerel Basın özel sayısı yayımlandı.`,
+      'ECONOMY'
+    );
   }
 
   // 3C. Monthly Dynamic Ruler Mortality & Election Succession Check (Every 30 days — zero FPS overhead)

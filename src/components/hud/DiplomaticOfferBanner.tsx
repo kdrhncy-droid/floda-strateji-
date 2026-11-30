@@ -80,7 +80,8 @@ export const DiplomaticOfferBanner: React.FC<DiplomaticOfferBannerProps> = ({
 
       <p className="text-[11px] leading-snug text-slate-300">
         {offer.message}
-        {offer.kind === 'TRIBUTE_GIFT' && offer.goldGift ? (
+        {(offer.kind === 'TRIBUTE_GIFT' || offer.kind === 'MILITARY_ACCESS') &&
+        offer.goldGift ? (
           <strong className="text-amber-300 font-mono-num">
             {' '}
             (+{offer.goldGift.toLocaleString('tr-TR')} Altın)

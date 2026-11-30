@@ -31,6 +31,7 @@ import {
   BROKEN_ALLIANCE_TRUCE_TICKS,
   computeNationDiplomaticQuotas,
   countActiveDiplomaticPacts,
+  MILITARY_ACCESS_DURATION_TICKS,
 } from '../diplomaticRealismEngine';
 import {
   DomainActionPatch,
@@ -848,16 +849,39 @@ export function respondToDiplomaticOfferDomain(params: {
   }
 
   if (offer.kind === 'MILITARY_ACCESS') {
+    const accessGold =
+      offer.goldGift && offer.goldGift > 0
+        ? Math.min(sender.treasury, offer.goldGift)
+        : 0;
     return {
+      ...(accessGold > 0
+        ? {
+            nations: {
+              ...nations,
+              [playerNationId]: {
+                ...player,
+                treasury: player.treasury + accessGold,
+              },
+              [offer.fromNationId]: {
+                ...sender,
+                treasury: Math.max(0, sender.treasury - accessGold),
+              },
+            },
+          }
+        : {}),
       relations: {
         ...relations,
         [key]: {
           ...rel,
           hasMilitaryAccess: true,
+          militaryAccessExpiresAtTick: tick + MILITARY_ACCESS_DURATION_TICKS,
           score: Math.min(100, rel.score + 8),
         },
       },
-      toast: `${sender.name} ile Askeri Geçiş Anlaşması onaylandı (+8 İlişki).`,
+      toast:
+        accessGold > 0
+          ? `${sender.name} ile Askerî Geçiş Antlaşması onaylandı (+${accessGold} Altın, +8 İlişki).`
+          : `${sender.name} ile Askerî Geçiş Antlaşması onaylandı (+8 İlişki).`,
     };
   }
 

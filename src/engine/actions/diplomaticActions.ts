@@ -39,6 +39,7 @@ import {
   BROKEN_NAP_TRUCE_TICKS,
   evaluatePactGeopoliticalAcceptance,
   formatRemainingDurationShort,
+  MILITARY_ACCESS_DURATION_TICKS,
 } from '../diplomaticRealismEngine';
 import {
   DomainActionPatch,
@@ -55,6 +56,107 @@ export function calculateVassalAnnexCost(
     (t) => t && t.ownerId === vassalNationId
   ).length;
   return Math.min(1200, 350 + Math.max(1, provCount) * 150);
+}
+
+export function calculateMilitaryAccessOfferCost(
+  targetNationId: string,
+  territories: Record<string, Territory>,
+  relationScore: number
+): number {
+  const provCount = Object.values(territories).filter(
+    (t) => t && t.ownerId === targetNationId
+  ).length;
+  const baseGold = 110 + Math.min(8, Math.max(1, provCount)) * 22;
+  const relMult =
+    relationScore < -15 ? 1.35 : relationScore < 0 ? 1.15 : 1.0;
+  const rounded = Math.round((baseGold * relMult) / 10) * 10;
+  return Math.max(120, Math.min(380, rounded));
+}
+
+export function evaluateMilitaryAccessUltimatumStrength(params: {
+  requesterNationId: string;
+  targetNationId: string;
+  nations: Record<string, Nation>;
+  territories: Record<string, Territory>;
+  relations: Record<string, DiplomaticRelation>;
+  requesterArmyOverride?: number;
+}): {
+  willAccept: boolean;
+  requesterArmy: number;
+  effectiveTargetStrength: number;
+  requiredRatio: number;
+  actualRatio: number;
+  personalityShortLabel: string;
+} {
+  const {
+    requesterNationId,
+    targetNationId,
+    nations,
+    territories,
+    relations,
+    requesterArmyOverride = 0,
+  } = params;
+
+  const target = nations[targetNationId];
+  const allTerrs = Object.values(territories);
+  let ownedAndStationedRequester = 0;
+  let targetArmy = 0;
+  for (const t of allTerrs) {
+    if (!t) continue;
+    if (t.ownerId === requesterNationId) {
+      ownedAndStationedRequester += t.garrison || 0;
+    } else if (t.ownerId === targetNationId) {
+      targetArmy += t.garrison || 0;
+    }
+    if (t.stationedArmies && t.stationedArmies.length > 0) {
+      for (const st of t.stationedArmies) {
+        if (st?.ownerId === requesterNationId) {
+          ownedAndStationedRequester += st.troops || 0;
+        }
+      }
+    }
+  }
+  const requesterArmy = Math.max(requesterArmyOverride, ownedAndStationedRequester);
+
+  let allyArmy = 0;
+  for (const other of Object.values(nations)) {
+    if (
+      !other ||
+      other.isEliminated ||
+      other.id === requesterNationId ||
+      other.id === targetNationId
+    ) {
+      continue;
+    }
+    const r = getOrCreateRelation(relations, targetNationId, other.id);
+    if (r.isAllied || Boolean(r.allianceType)) {
+      allyArmy += allTerrs
+        .filter((t) => t && t.ownerId === other.id)
+        .reduce((s, t) => s + (t.garrison || 0), 0);
+    }
+  }
+
+  const effectiveTargetStrength = Math.max(
+    2500,
+    targetArmy + Math.round(allyArmy * 0.3)
+  );
+  const targetPersonality = target
+    ? resolveNationAiPersonality(target, territories)
+    : 'DEFENDER';
+  const meta = AI_PERSONALITY_META[targetPersonality];
+  const requiredRatio = Number((1.35 * meta.ultimatumResistance).toFixed(2));
+  const actualRatio = Number(
+    (requesterArmy / Math.max(1, effectiveTargetStrength)).toFixed(2)
+  );
+
+  return {
+    willAccept: requesterArmy >= effectiveTargetStrength * requiredRatio,
+    requesterArmy,
+    effectiveTargetStrength,
+    requiredRatio,
+    actualRatio,
+    personalityShortLabel: meta.shortLabel,
+  };
 }
 
 export function executeDiplomaticActionDomain(params: {
@@ -266,9 +368,14 @@ export function executeDiplomaticActionDomain(params: {
   }
 
   if (action === 'MILITARY_ACCESS') {
+    if (isAtWar(wars, playerNationId, targetNationId)) {
+      return {
+        toast: `${target.name} ile savaş halindeyken askeri geçiş anlaşması imzalanamaz!`,
+      };
+    }
     if (!currentRel.hasMilitaryAccess && currentRel.score < 5) {
       return {
-        toast: `${target.name} askeri geçiş izni için en az +5 ilişki puanı talep ediyor.`,
+        toast: `${target.name} normal askeri geçiş izni için en az +5 ilişki istiyor (Altın Teklifi veya güçsüzse Geçiş Ültimatomu kullanabilirsiniz).`,
       };
     }
     const spent = currentRel.hasMilitaryAccess
@@ -276,18 +383,22 @@ export function executeDiplomaticActionDomain(params: {
       : spendDiplomacyPoints(playerNation, DIPLOMACY_POINT_COSTS.MILITARY_ACCESS || 0);
     if ('error' in spent) return { toast: spent.error };
     sound.playTreaty();
+    const isCancelling = currentRel.hasMilitaryAccess;
     const updatedRelations = {
       ...relations,
       [key]: {
         ...currentRel,
-        hasMilitaryAccess: !currentRel.hasMilitaryAccess,
-        score: currentRel.hasMilitaryAccess
+        hasMilitaryAccess: !isCancelling,
+        militaryAccessExpiresAtTick: isCancelling
+          ? undefined
+          : tick + MILITARY_ACCESS_DURATION_TICKS,
+        score: isCancelling
           ? currentRel.score
           : Math.min(100, currentRel.score + 8),
       },
     };
     let nextTerritories: Record<string, Territory> | undefined;
-    if (currentRel.hasMilitaryAccess) {
+    if (isCancelling) {
       const clonedTerrs = { ...territories };
       const evac = evacuateInvalidStationedArmies({
         territories: clonedTerrs,
@@ -303,9 +414,158 @@ export function executeDiplomaticActionDomain(params: {
       nations: { ...nations, [playerNationId]: spent.nation },
       ...(nextTerritories ? { territories: nextTerritories } : {}),
       relations: updatedRelations,
-      toast: currentRel.hasMilitaryAccess
+      toast: isCancelling
         ? `${target.name} ile askeri geçiş anlaşması iptal edildi.`
-        : `${target.name} topraklarından Askeri Geçiş İzni alındı!`,
+        : `${target.name} topraklarından Askeri Geçiş İzni alındı (2 Yıl / Savaş Süresince)!`,
+    };
+  }
+
+  if (action === 'OFFER_MILITARY_ACCESS') {
+    if (isAtWar(wars, playerNationId, targetNationId)) {
+      return {
+        toast: `${target.name} ile savaş halindeyken geçiş teklifi sunulamaz!`,
+      };
+    }
+    if (currentRel.hasMilitaryAccess) {
+      return {
+        toast: `${target.name} ile zaten aktif Askerî Geçiş İzniniz var.`,
+      };
+    }
+    if (currentRel.hasEmbargo || effectiveRelScore < -35) {
+      return {
+        toast: `${target.name} ambargo veya aşırı düşmanlık nedeniyle altın karşılığı geçiş teklifini reddediyor (Güçsüzse Ültimatom gönderebilirsiniz).`,
+      };
+    }
+    const goldCost = calculateMilitaryAccessOfferCost(
+      targetNationId,
+      territories,
+      currentRel.score
+    );
+    if (playerNation.treasury < goldCost) {
+      return {
+        toast: `${target.name} devletine geçiş teklifi sunmak için ${goldCost} Altın gerekli (Mevcut: ${Math.floor(playerNation.treasury)}).`,
+      };
+    }
+    const spent = spendDiplomacyPoints(
+      playerNation,
+      DIPLOMACY_POINT_COSTS.OFFER_MILITARY_ACCESS || 10
+    );
+    if ('error' in spent) return { toast: spent.error };
+
+    sound.playTreaty();
+    return {
+      nations: {
+        ...nations,
+        [playerNationId]: {
+          ...spent.nation,
+          treasury: spent.nation.treasury - goldCost,
+        },
+        [targetNationId]: {
+          ...target,
+          treasury: (target.treasury || 0) + goldCost,
+        },
+      },
+      relations: {
+        ...relations,
+        [key]: {
+          ...currentRel,
+          hasMilitaryAccess: true,
+          militaryAccessExpiresAtTick: tick + MILITARY_ACCESS_DURATION_TICKS,
+          score: Math.min(100, currentRel.score + 10),
+        },
+      },
+      newsEvents: prependNews(
+        newsEvents,
+        tick,
+        gameMode,
+        `Geçiş Antlaşması: ${playerNation.name} & ${target.name}`,
+        `${playerNation.name}, ${goldCost} Altın diplomatik ödeme karşılığında ${target.name} topraklarından geçici Askerî Geçiş İzni aldı.`,
+        'PEACE'
+      ),
+      toast: `${target.name}, ${goldCost} Altın teklifinizi kabul ederek ordularınıza Askerî Geçiş İzni açtı (+10 İlişki)!`,
+    };
+  }
+
+  if (action === 'ULTIMATUM_MILITARY_ACCESS') {
+    if (isAtWar(wars, playerNationId, targetNationId)) {
+      return {
+        toast: `${target.name} ile zaten savaş halindesiniz.`,
+      };
+    }
+    if (currentRel.hasMilitaryAccess) {
+      return {
+        toast: `${target.name} topraklarından zaten geçiş izniniz bulunuyor.`,
+      };
+    }
+    if (
+      currentRel.isAllied ||
+      Boolean(currentRel.allianceType) ||
+      currentRel.hasNonAggression
+    ) {
+      return {
+        toast: `${target.name} ile aktif pakt/ittifak varken geçiş ültimatomu gönderilemez; normal geçiş veya altın teklifi kullanın.`,
+      };
+    }
+    const spent = spendDiplomacyPoints(
+      playerNation,
+      DIPLOMACY_POINT_COSTS.ULTIMATUM_MILITARY_ACCESS || 15
+    );
+    if ('error' in spent) return { toast: spent.error };
+
+    const check = evaluateMilitaryAccessUltimatumStrength({
+      requesterNationId: playerNationId,
+      targetNationId,
+      nations,
+      territories,
+      relations,
+      requesterArmyOverride: totalPlayerGarrison,
+    });
+
+    if (check.willAccept) {
+      sound.playTreaty();
+      return {
+        nations: {
+          ...nations,
+          [playerNationId]: {
+            ...spent.nation,
+            prestige: Math.min(
+              100,
+              Number(((spent.nation.prestige ?? 10) + 2).toFixed(1))
+            ),
+          },
+        },
+        relations: {
+          ...relations,
+          [key]: {
+            ...currentRel,
+            hasMilitaryAccess: true,
+            militaryAccessExpiresAtTick: tick + MILITARY_ACCESS_DURATION_TICKS,
+            score: Math.max(-100, currentRel.score - 20),
+          },
+        },
+        newsEvents: prependNews(
+          newsEvents,
+          tick,
+          gameMode,
+          `Geçiş Ültimatomu Kabul Edildi: ${target.name}`,
+          `${target.name} hükümeti, ${playerNation.name} ordusunun ezici güç üstünlüğü karşısında geri adım atarak sınırlarından Askerî Geçiş İzni açmak zorunda kaldı.`,
+          'WAR'
+        ),
+        toast: `${target.name}, askeri gücümüz karşısında ültimatoma boyun eğdi ve Askerî Geçiş İzni verdi! (-20 İlişki, +2 Prestij)`,
+      };
+    }
+
+    sound.playWarHorn();
+    return {
+      nations: { ...nations, [playerNationId]: spent.nation },
+      relations: {
+        ...relations,
+        [key]: {
+          ...currentRel,
+          score: Math.max(-100, currentRel.score - 25),
+        },
+      },
+      toast: `${target.name} (${check.personalityShortLabel}) geçiş ültimatomunu reddetti! (-25 İlişki; en az ${check.requiredRatio}x askeri güç gerekir, mevcut ${check.actualRatio}x)`,
     };
   }
 
@@ -940,7 +1200,7 @@ export function executeDiplomaticActionDomain(params: {
       targetNationId: playerNationId,
       nations: nextNations,
       territories: aiCounter?.updatedTerritories || territories,
-      relations: nextRelations,
+      relations: aiCounter?.updatedRelations || nextRelations,
       wars: nextWars,
       tick,
       gameMode,

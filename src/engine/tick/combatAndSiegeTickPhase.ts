@@ -7,6 +7,10 @@ import { purgeEliminatedNationDiplomacy } from '../core/diplomacyHelpers';
 import { isAtWar } from '../simulationEngine';
 import { evaluateWartimeAiOperations } from '../aiAndRebellionEngine';
 import { computeEncircledProvinceIds } from '../seasonSupplyAndAiProfile';
+import {
+  computeSupplyMoraleAndCombatPenalty,
+  getTerritorySupplyGraceDays,
+} from '../supplyLineEngine';
 import { evaluatePlayerAiCommander } from '../playerAiCommander';
 import { scaleUnits } from '../core/unitHelpers';
 import { stationArmyInTerritory } from '../core/stationedArmyHelpers';
@@ -47,7 +51,9 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
     const encircledProvsInBattle = computeEncircledProvinceIds(
       ctx.nextTerritories,
       ctx.nextNations,
-      battleDefenderOwners
+      battleDefenderOwners,
+      ctx.nextWars,
+      ctx.nextSeaArmies
     );
 
     for (const btl of ctx.nextBattles) {
@@ -102,7 +108,28 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
 
       const cWidth = btl.combatWidth || 25000;
       const isDefEncircled = encircledProvsInBattle.has(target.id);
-      const encirclementDefMult = isDefEncircled ? 0.75 : 1.0;
+      const attOriginTerr = btl.fromTerritoryId
+        ? ctx.nextTerritories[btl.fromTerritoryId]
+        : undefined;
+      const attSupplyProfile = computeSupplyMoraleAndCombatPenalty(
+        attOriginTerr?.ownerId === btl.attackerId
+          ? attOriginTerr?.unsuppliedDays
+          : attOriginTerr?.stationedArmies?.find(
+              (sa) => sa.ownerId === btl.attackerId
+            )?.unsuppliedDays,
+        getTerritorySupplyGraceDays(attOriginTerr)
+      );
+      const defSupplyProfile = computeSupplyMoraleAndCombatPenalty(
+        target.unsuppliedDays,
+        getTerritorySupplyGraceDays(target)
+      );
+
+      attMorale = Math.min(attMorale, attSupplyProfile.moraleCap);
+      defMorale = Math.min(defMorale, defSupplyProfile.moraleCap);
+
+      const encirclementDefMult =
+        (isDefEncircled ? 0.82 : 1.0) * defSupplyProfile.combatMultiplier;
+      const attSupplyMult = attSupplyProfile.combatMultiplier;
       const terrainDefMult =
         target.terrain === 'DAGLIK'
           ? 1.25
@@ -157,6 +184,7 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
             attAdvMods.combatDisciplineDelta +
             attLegMods.disciplineDelta +
             attLegMods.combatAttackDelta) *
+          attSupplyMult *
           (attMorale / 100) *
           (1 + attTuranPowerBonus / 100);
 
@@ -863,6 +891,10 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
         aiAggressiveness: settings.aiAggressiveness,
         maxActionsPerPass: dayWrapped ? 6 : 4,
         maxActorsScanned: isMaxSpeed ? 16 : undefined,
+        hasActiveIncomingOffer: Boolean(
+          (input.activeIncomingOffer && !ctx.clearIncomingOffer) ||
+            ctx.incomingDiplomaticOffer
+        ),
       });
 
       if (wartimeAi) {
@@ -870,6 +902,14 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
         ctx.nationsCloned = true;
         ctx.nextTerritories = wartimeAi.updatedTerritories;
         ctx.territoriesCloned = true;
+        if (wartimeAi.updatedRelations) {
+          ctx.nextRelations = wartimeAi.updatedRelations;
+        }
+        if (wartimeAi.incomingOffer && !ctx.incomingDiplomaticOffer) {
+          ctx.incomingDiplomaticOffer = wartimeAi.incomingOffer;
+          ctx.clearIncomingOffer = false;
+          ctx.sounds.push('TREATY');
+        }
         if (wartimeAi.newMovements.length > 0) {
           ctx.nextMovements = [...ctx.nextMovements, ...wartimeAi.newMovements];
         }

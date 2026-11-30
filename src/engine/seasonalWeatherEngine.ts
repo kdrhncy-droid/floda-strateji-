@@ -434,3 +434,62 @@ export function getGlobalSeasonalWeatherHeadline(
       'Sonbahar: Ilıman kuşakta dengeli sefer koşulları; Eylül ayında Asya musonunun son yağışları ve yakında başlayacak kış öncesi lojistik dönemi.',
   };
 }
+
+/**
+ * Computes the non-intrusive POLITICAL-map snow cover opacity (0..0.36) for a province:
+ * - Prominent at strategic world zoom (`zoomK <= 1.6`) so seasonal winter across Northern & Southern
+ *   Hemispheres is clearly visible.
+ * - Smoothly turns transparent as the player zooms in (`zoomK -> 4.2+`) so managing cities and armies
+ *   never strains the eyes.
+ * - Uses deterministic `provinceHash01` (0..1) so snow edges look organic across neighboring provinces
+ *   without per-frame allocations or flicker.
+ */
+export function computeProvinceSnowOverlayOpacity(params: {
+  territory: Pick<Territory, 'centroid' | 'terrain'> | undefined;
+  tick: number;
+  gameMode?: GameModeId;
+  zoomK: number;
+  provinceHash01?: number;
+}): { fillAlpha: number; isSevere: boolean } {
+  const { territory, tick, gameMode, zoomK, provinceHash01 = 0.5 } = params;
+  const { condition } = resolveProvinceWeatherCondition(territory, tick, gameMode);
+  if (condition !== 'SEVERE_WINTER' && condition !== 'MILD_WINTER') {
+    return { fillAlpha: 0, isSevere: false };
+  }
+
+  const absLat = Math.abs(territory?.centroid?.[1] ?? 40);
+  const terrain = territory?.terrain || 'OVA';
+
+  // Organic snowline transition between 28°..35° latitude for mild-winter lowlands
+  if (
+    condition === 'MILD_WINTER' &&
+    terrain !== 'DAGLIK' &&
+    terrain !== 'ORMAN' &&
+    absLat < 35 &&
+    provinceHash01 < 0.42
+  ) {
+    return { fillAlpha: 0, isSevere: false };
+  }
+
+  // Zoom-dependent transparency: 100% strength at <=1.6x, fading smoothly to 14% at >=4.2x
+  const zoomT = Math.max(0, Math.min(1, (zoomK - 1.6) / 2.6));
+  const zoomFade = 1 - zoomT * 0.86;
+
+  if (condition === 'SEVERE_WINTER') {
+    const base = 0.25 + provinceHash01 * 0.08;
+    return {
+      fillAlpha: Number((base * zoomFade).toFixed(4)),
+      isSevere: true,
+    };
+  }
+
+  const mildBase =
+    terrain === 'DAGLIK'
+      ? 0.18 + provinceHash01 * 0.06
+      : 0.105 + provinceHash01 * 0.065;
+  return {
+    fillAlpha: Number((mildBase * zoomFade).toFixed(4)),
+    isSevere: false,
+  };
+}
+

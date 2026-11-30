@@ -326,6 +326,9 @@ export function useGameKeyboardShortcuts({
       } else if (inspectedNationIdRef.current) {
         setInspectedNationId(null);
         closedSomething = true;
+      } else if (st.showAnnualNewspaperModal) {
+        st.closeAnnualNewspaperModal();
+        closedSomething = true;
       } else if (st.showSystemModal) {
         st.setShowSystemModal(false);
         closedSomething = true;
