@@ -1256,7 +1256,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.6.0 button opens VersionAndRoadmapMod
     '../engine/core/terrainAndRulerHelpers'
   );
 
-  assert.equal(APP_VERSION, '1.6.0');
+  assert.equal(APP_VERSION, '1.6.1');
   assert.equal(APP_CREATOR, 'Kadir');
   assert.ok(
     getNationRulerName('792', 'WW2_1934').includes('Atatürk'),
@@ -1285,8 +1285,8 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.6.0 button opens VersionAndRoadmapMod
   ) as HTMLButtonElement | null;
   assert.ok(versionBtn, 'Main menu (i) version button must render');
   assert.ok(
-    versionBtn.textContent?.includes('v1.6.0'),
-    'Main menu (i) button must display v1.6.0'
+    versionBtn.textContent?.includes('v1.6.1'),
+    'Main menu (i) button must display v1.6.1'
   );
 
   await act(async () => {
@@ -1481,6 +1481,11 @@ test('E2E UI Flow 10 (v1.4.0): TopHudBar Legacy badge, Government Miras tab & Re
   assert.ok(
     useGameStore.getState().territories['792'].baseGdp > prevGdp,
     'Clicking Invest in Economy must raise capital baseGdp'
+  );
+  assert.equal(
+    econView.container.querySelector('input[type="range"]'),
+    null,
+    'EconomyDrawer must not render legacy tax/spending percentage range sliders'
   );
   await econView.unmount();
 

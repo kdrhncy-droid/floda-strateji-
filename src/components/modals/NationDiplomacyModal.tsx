@@ -211,6 +211,9 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
   );
 
   const { livingNations, worldRankings } = useMemo(() => {
+    if (!isOpen) {
+      return { livingNations: [], worldRankings: [] };
+    }
     const provCount: Record<string, number> = {};
     for (const t of Object.values(territories)) {
       if (!t?.ownerId) continue;
@@ -229,17 +232,8 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
       'SCORE'
     );
 
-    const sortedSelect = [...alive].sort((a, b) => {
-      if (a.id === playerNationId) return -1;
-      if (b.id === playerNationId) return 1;
-      return (
-        (provCount[b.id] || 0) - (provCount[a.id] || 0) ||
-        a.name.localeCompare(b.name, 'tr')
-      );
-    });
-
-    return { livingNations: sortedSelect, worldRankings: ranked };
-  }, [nations, territories, movements, gameMode, playerNationId]);
+    return { livingNations: alive, worldRankings: ranked };
+  }, [isOpen, nations, territories, movements, gameMode]);
 
   if (!isOpen || !summary) return null;
 
@@ -460,36 +454,6 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
 
               {/* Right Controls */}
               <div className="flex items-center gap-1.5 shrink-0">
-                {!isPlayerNation && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      sound.playClick();
-                      onSelectInspectedNation(playerNationId);
-                    }}
-                    className="min-h-[38px] px-2.5 rounded-xl bg-[#241c13] hover:bg-[#312619] border border-[#caa15a]/50 text-[#e0b86e] text-[11px] font-bold cursor-pointer whitespace-nowrap"
-                  >
-                    Ülkem
-                  </button>
-                )}
-
-                <select
-                  aria-label="İncelenecek ülkeyi seçin"
-                  value={summary.nation.id}
-                  onChange={(e) => {
-                    sound.playClick();
-                    onSelectInspectedNation(e.target.value);
-                  }}
-                  className="hidden sm:block max-w-[190px] min-h-[38px] px-2.5 py-1.5 rounded-xl bg-[#211c16] border border-[#c89d54]/35 text-xs text-[#f3ead7] font-semibold focus:outline-none focus:border-[#e0bc78]"
-                >
-                  {livingNations.map((nat) => (
-                    <option key={nat.id} value={nat.id}>
-                      {nat.id === playerNationId ? '[Devletim] ' : ''}
-                      {cleanNationName(nat.name)}
-                    </option>
-                  ))}
-                </select>
-
                 <button
                   type="button"
                   onClick={() => {
@@ -504,25 +468,8 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
               </div>
             </div>
 
-            {/* Mobile-only full-width Nation Switcher + Segmented Tab Switcher */}
+            {/* Segmented Tab Switcher */}
             <div className="flex flex-col sm:flex-row sm:items-center gap-1.5">
-              <select
-                aria-label="Başka ülke seçin"
-                value={summary.nation.id}
-                onChange={(e) => {
-                  sound.playClick();
-                  onSelectInspectedNation(e.target.value);
-                }}
-                className="sm:hidden w-full min-h-[38px] px-3 py-1.5 rounded-xl bg-[#211c16] border border-[#c89d54]/35 text-xs text-[#f3ead7] font-semibold focus:outline-none focus:border-[#e0bc78]"
-              >
-                {livingNations.map((nat) => (
-                  <option key={nat.id} value={nat.id}>
-                    {nat.id === playerNationId ? '[Devletim] ' : ''}
-                    {cleanNationName(nat.name)}
-                  </option>
-                ))}
-              </select>
-
               <div
                 role="tablist"
                 aria-label="Ülke inceleme sekmeleri"

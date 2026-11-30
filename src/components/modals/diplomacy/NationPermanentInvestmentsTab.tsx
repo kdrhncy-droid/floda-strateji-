@@ -21,11 +21,7 @@ import {
 } from '../../../engine/civilizationLegacyEngine';
 import { sound } from '../../../utils/soundEngine';
 
-import investCapitalCityImg from '../../../assets/images/invest_capital_city_1796003926998.jpg';
-import investTaxTreasuryImg from '../../../assets/images/invest_tax_treasury_1796003928649.jpg';
-import investScienceAcademyImg from '../../../assets/images/invest_science_academy_1796003929251.jpg';
-import investMilitaryAcademyImg from '../../../assets/images/invest_military_academy_1796003929750.jpg';
-import investLogisticsSupplyImg from '../../../assets/images/invest_logistics_supply_1796003930316.jpg';
+import { INVESTMENT_ARTWORK_ASSETS } from '../../../assets/aoh3MediaCatalog';
 
 interface NationPermanentInvestmentsTabProps {
   nation: Nation;
@@ -91,7 +87,7 @@ export const NationPermanentInvestmentsTab: React.FC<
       title: 'Vergi Verimliliği & Maliye',
       subtitle: 'Hazine vergi tahsilatı ve ulusal üretim altyapısını kalıcı güçlendirir.',
       icon: <Coins className="w-4 h-4 text-[#e0b86e] shrink-0" />,
-      artworkSrc: investTaxTreasuryImg,
+      artworkSrc: INVESTMENT_ARTWORK_ASSETS.taxTreasury,
       artworkAlt: 'İmparatorluk hazinesi ve darphane yağlı boya tablosu',
       fallbackGradient: 'from-[#2a1f12] via-[#1c140c] to-[#130f0c]',
       tier: taxCost.currentTier,
@@ -108,7 +104,7 @@ export const NationPermanentInvestmentsTab: React.FC<
       title: 'Bilim Akademisi',
       subtitle: 'Aylık araştırma üretimini ve ulusal bilim tavanını kalıcı yükseltir.',
       icon: <FlaskConical className="w-4 h-4 text-sky-300 shrink-0" />,
-      artworkSrc: investScienceAcademyImg,
+      artworkSrc: INVESTMENT_ARTWORK_ASSETS.scienceAcademy,
       artworkAlt: 'İmparatorluk bilim akademisi ve kütüphane yağlı boya tablosu',
       fallbackGradient: 'from-[#142030] via-[#131922] to-[#130f0c]',
       tier: researchCost.currentTier,
@@ -125,7 +121,7 @@ export const NationPermanentInvestmentsTab: React.FC<
       title: 'Askerî Akademi',
       subtitle: 'Subay ve talim eğitimiyle tüm birliklerin saldırı ve savunma gücünü kalıcı artırır.',
       icon: <Swords className="w-4 h-4 text-rose-300 shrink-0" />,
-      artworkSrc: investMilitaryAcademyImg,
+      artworkSrc: INVESTMENT_ARTWORK_ASSETS.militaryAcademy,
       artworkAlt: 'Kale avlusunda askerî akademi talimi yağlı boya tablosu',
       fallbackGradient: 'from-[#2d1614] via-[#1d110e] to-[#130f0c]',
       tier: militaryCost.currentTier,
@@ -142,7 +138,7 @@ export const NationPermanentInvestmentsTab: React.FC<
       title: 'Lojistik & Seferberlik Kurumu',
       subtitle: 'İnsan gücü toparlanmasını hızlandırır ve ordu bakım yükünü kalıcı düşürür.',
       icon: <Truck className="w-4 h-4 text-emerald-300 shrink-0" />,
-      artworkSrc: investLogisticsSupplyImg,
+      artworkSrc: INVESTMENT_ARTWORK_ASSETS.logisticsSupply,
       artworkAlt: 'Ordu ikmal konvoyu ve lojistik köprüsü yağlı boya tablosu',
       artworkClassName: 'scale-[1.15] group-hover:scale-[1.2]',
       fallbackGradient: 'from-[#16261a] via-[#141c15] to-[#130f0c]',
@@ -238,7 +234,7 @@ export const NationPermanentInvestmentsTab: React.FC<
           <div className="relative h-32 sm:h-36 w-full overflow-hidden bg-gradient-to-br from-[#2d2113] via-[#1c140c] to-[#16110c] border-b border-[#c89d54]/25">
             {!failedImages.capital && (
               <img
-                src={investCapitalCityImg}
+                src={INVESTMENT_ARTWORK_ASSETS.capitalCity}
                 alt="Gün batımında imparatorluk başkenti yağlı boya tablosu"
                 loading="eager"
                 onError={() =>

@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.6.0';
+export const APP_VERSION = '1.6.1';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,8 +19,8 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
-    version: '1.6.0',
-    title: 'AoH3 Tam Ekran Teknoloji Ağacı, 16 Medeniyet Mirası, Yağlıboya İkonlar & Görsel Optimizasyon',
+    version: '1.6.1',
+    title: 'AoH3 Tam Ekran Teknoloji Ağacı, 16 Medeniyet Mirası, Yağlıboya İkonlar & Menü Hızı Optimizasyonu',
     dateLabel: 'Kasım 2026',
     isCurrent: true,
     highlights: [

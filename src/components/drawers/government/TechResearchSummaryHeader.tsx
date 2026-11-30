@@ -212,7 +212,6 @@ export const TechResearchSummaryHeader: React.FC<{
   onOpenAdvantages,
   onToggleAutoResearch,
   onCancelResearch,
-  onUpdateBudget,
   onInvestInResearchAcademy,
 }) => {
   const activeProj = playerNation.activeResearch;
@@ -280,28 +279,6 @@ export const TechResearchSummaryHeader: React.FC<{
                 <Pause className="w-3.5 h-3.5 shrink-0" />
                 <span>Duraklat</span>
               </button>
-            )}
-
-            {onUpdateBudget && (
-              <div className="flex items-center gap-1 bg-[#100d0a] px-2 py-1 rounded-lg border border-[#caa15a]/25">
-                <span className="text-[10px] text-[#b8a990] mr-0.5 hidden sm:inline">
-                  Bütçe
-                </span>
-                {[15, 30, 50].map((bVal) => (
-                  <button
-                    type="button"
-                    key={bVal}
-                    onClick={() => onUpdateBudget("research", bVal)}
-                    className={`min-h-[26px] px-2 rounded text-[10px] font-mono-num font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      (playerNation.budget?.research || 15) === bVal
-                        ? "bg-[#caa15a] text-[#14110e]"
-                        : "text-[#c5b79e] hover:text-white hover:bg-white/5"
-                    }`}
-                  >
-                    %{bVal}
-                  </button>
-                ))}
-              </div>
             )}
 
             {onOpenAdvantages && (

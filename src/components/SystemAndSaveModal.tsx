@@ -43,6 +43,7 @@ import { NationFlagCanvasBadge } from '../map/nationFlagRenderer';
 import { cleanNationName } from '../utils/formatters';
 import { sound } from '../utils/soundEngine';
 import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
+import { useTranslation } from '../i18n/useTranslation';
 
 interface SystemAndSaveModalProps {
   isOpen: boolean;
@@ -77,6 +78,7 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
   onPlayTimelapse,
   onShowToast,
 }) => {
+  const { t, intlLocale } = useTranslation(settings.language);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const mp3InputRef = useRef<HTMLInputElement | null>(null);
   const [modalTab, setModalTab] = useState<'SETTINGS' | 'SAVES'>('SETTINGS');
@@ -179,16 +181,16 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
                 id="system-settings-title"
                 className="font-display text-base sm:text-lg font-bold text-[#f0e6d2] truncate"
               >
-                Sistem Ayarları ve Kayıt Merkezi
+                {t('system.title')}
               </h2>
               <p className="text-[11px] text-[#b2a58f] truncate">
-                Grafik, harita, ses kanalları, yapay zekâ ve kayıt yuvaları
+                {t('system.subtitle')}
               </p>
             </div>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Sistem menüsünü kapat"
+              aria-label={t('system.closeAria')}
               className="sm:hidden min-w-[42px] min-h-[42px] rounded-xl bg-[#231f1a] hover:bg-[#2d2720] border border-[#c89d54]/30 flex items-center justify-center text-[#cfc3ae] shrink-0 cursor-pointer"
             >
               <X className="w-5 h-5" />
@@ -210,7 +212,7 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
                 }`}
               >
                 <Settings className="w-3.5 h-3.5 shrink-0" />
-                <span>Oyun Ayarları</span>
+                <span>{t('system.tabSettings')}</span>
               </button>
               <button
                 type="button"
@@ -226,14 +228,14 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
                 }`}
               >
                 <Save className="w-3.5 h-3.5 shrink-0" />
-                <span>Kayıt Merkezi</span>
+                <span>{t('system.tabSaves')}</span>
               </button>
             </div>
 
             <button
               type="button"
               onClick={onClose}
-              aria-label="Sistem menüsünü kapat"
+              aria-label={t('system.closeAria')}
               className="hidden sm:flex min-w-[42px] min-h-[42px] rounded-xl bg-[#231f1a] hover:bg-[#2d2720] border border-[#c89d54]/30 items-center justify-center text-[#cfc3ae] hover:text-[#f0e6d2] cursor-pointer"
             >
               <X className="w-5 h-5" />
@@ -254,12 +256,12 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
                 {soundEnabled ? (
                   <>
                     <Volume2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>Efekt Sesleri: Açık</span>
+                    <span>{t('system.sfxOn')}</span>
                   </>
                 ) : (
                   <>
                     <VolumeX className="w-4 h-4 text-[#9e927d] shrink-0" />
-                    <span>Efekt Sesleri: Kapalı</span>
+                    <span>{t('system.sfxOff')}</span>
                   </>
                 )}
               </button>
@@ -278,7 +280,7 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
                 className="min-h-[42px] px-3 py-2 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 flex items-center justify-center gap-2 text-xs font-semibold text-rose-200 cursor-pointer"
               >
                 <Globe className="w-4 h-4 text-rose-400 shrink-0" />
-                <span className="truncate">Senaryo Menüsü</span>
+                <span className="truncate">{t('system.scenarioMenu')}</span>
               </button>
             </div>
           </section>
@@ -297,11 +299,11 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
                       <div className="text-xs font-bold text-[#e0bc78] flex items-center gap-1.5">
                         <Music className="w-3.5 h-3.5 text-[#c89d54] shrink-0" />
                         <span className="truncate">
-                          Orkestra Müzikleri · {music.activeTrackTitle}
+                          {t('system.orchestraTitle', { track: music.activeTrackTitle })}
                         </span>
                       </div>
                       <p className="text-[11px] text-[#b2a58f] mt-0.5">
-                        Dahili orkestra parçaları veya cihazınızdan yerel MP3 seçin
+                        {t('system.orchestraDesc')}
                       </p>
                     </div>
                     <div className="flex items-center gap-1.5 flex-wrap">
@@ -320,12 +322,12 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
                         {music.isPlaying ? (
                           <>
                             <Square className="w-3 h-3 fill-current" />
-                            <span>Durdur</span>
+                            <span>{t('system.stopMusic')}</span>
                           </>
                         ) : (
                           <>
                             <Play className="w-3 h-3 fill-current" />
-                            <span>Müziği Çal</span>
+                            <span>{t('system.playMusic')}</span>
                           </>
                         )}
                       </button>
@@ -334,7 +336,7 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
                         onClick={() => mp3InputRef.current?.click()}
                         className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#211d18] hover:bg-[#2b251e] border border-[#3a3228] text-xs font-semibold text-[#e6dac4] cursor-pointer"
                       >
-                        MP3 Seç
+                        {t('system.pickMp3')}
                       </button>
                       <input
                         ref={mp3InputRef}
@@ -402,10 +404,10 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-[#e0bc78] flex items-center gap-1.5">
                       <Film className="w-3.5 h-3.5 text-[#c89d54] shrink-0" />
-                      <span>Sefer Zaman Çizelgesi (Timelapse)</span>
+                      <span>{t('system.timelapseTitle')}</span>
                     </div>
                     <p className="text-[11px] text-[#b2a58f]">
-                      Mevcut seferinizin fetihlerini izleyin veya kalıcı arşive kaydedin
+                      {t('system.timelapseDesc')}
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0 flex-wrap">
@@ -421,7 +423,7 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
                         className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#c89d54] hover:bg-[#d8b26e] text-[#110f0d] font-bold text-xs flex items-center gap-1.5 cursor-pointer"
                       >
                         <Play className="w-3.5 h-3.5 fill-current" />
-                        <span>Seferi İzle</span>
+                        <span>{t('system.watchCampaign')}</span>
                       </button>
                     )}
                     {onOpenTimelapseArchive && (
@@ -436,7 +438,7 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
                         className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#211d18] hover:bg-[#2b251e] border border-[#c89d54]/45 text-[#e0bc78] font-semibold text-xs flex items-center gap-1.5 cursor-pointer"
                       >
                         <Archive className="w-3.5 h-3.5" />
-                        <span>Arşiv</span>
+                        <span>{t('system.archive')}</span>
                       </button>
                     )}
                   </div>
@@ -446,14 +448,14 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="text-xs font-bold text-[#e0bc78]">
-                    Kayıt Yuvaları ve JSON Yedekleme
+                    {t('system.saveSlotsTitle')}
                   </div>
                   <p className="text-[11px] text-[#b2a58f]">
-                    Otomatik kayıt sıklığı:{' '}
+                    {t('system.autoSaveFreqPrefix')}{' '}
                     <strong className="text-[#f0e6d2]">
                       {settings.autoSaveIntervalDays === 0
-                        ? 'Kapalı'
-                        : `Her ${settings.autoSaveIntervalDays} Günde Bir`}
+                        ? t('system.autoSaveOff')
+                        : t('system.autoSaveDays', { days: settings.autoSaveIntervalDays })}
                     </strong>
                   </p>
                 </div>
@@ -471,7 +473,7 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
                   className="min-h-[42px] px-3.5 py-2 rounded-xl bg-[#211d18] hover:bg-[#2b251e] border border-[#c89d54]/45 text-[#e0bc78] text-xs font-semibold flex items-center gap-2 shrink-0 cursor-pointer"
                 >
                   <Upload className="w-4 h-4 shrink-0" />
-                  <span>.JSON Yedek Yükle</span>
+                  <span>{t('system.importJson')}</span>
                 </button>
               </div>
 
@@ -530,11 +532,11 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
                               <span className="text-[#5d5243]">·</span>
                               <span className="flex items-center gap-1 font-mono-num">
                                 <Coins className="w-3 h-3 text-[#c89d54]" />
-                                {meta.treasury.toLocaleString('tr-TR')} Altın
+                                {meta.treasury.toLocaleString(intlLocale)} {t('common.gold')}
                               </span>
                               <span className="text-[#5d5243]">·</span>
                               <span className="font-mono-num text-emerald-400">
-                                {meta.territoryCount} Eyalet
+                                {meta.territoryCount} {t('common.provinces')}
                               </span>
                               <span className="text-[#9e927d]">
                                 · {meta.savedAtDisplay}
@@ -542,7 +544,7 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
                             </div>
                           ) : (
                             <p className="text-[11px] text-[#9e927d] mt-0.5">
-                              {def.subtitle} — Henüz kayıt yok
+                              {t('system.emptySlot', { subtitle: def.subtitle })}
                             </p>
                           )}
                         </div>
@@ -557,7 +559,7 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
                             className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#c89d54] hover:bg-[#d8b26e] text-[#110f0d] font-bold text-xs flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>Kaydet</span>
+                            <span>{t('system.saveBtn')}</span>
                           </button>
                         )}
 
@@ -569,7 +571,7 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
                               className="min-h-[40px] px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 font-semibold text-xs flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                             >
                               <Play className="w-3.5 h-3.5 fill-current" />
-                              <span>Yükle</span>
+                              <span>{t('system.loadBtn')}</span>
                             </button>
 
                             {onPlayTimelapse && (() => {
@@ -590,7 +592,7 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
                                   className="min-h-[40px] px-2.5 py-1.5 rounded-xl bg-[#211d18] hover:bg-[#2b251e] border border-[#c89d54]/40 text-[#e0bc78] font-semibold text-xs flex items-center gap-1 whitespace-nowrap cursor-pointer"
                                 >
                                   <Film className="w-3.5 h-3.5" />
-                                  <span>İzle</span>
+                                  <span>{t('system.watchBtn')}</span>
                                 </button>
                               );
                             })()}
@@ -612,15 +614,15 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
                                 className="min-h-[40px] px-2.5 py-1.5 rounded-xl bg-[#211d18] hover:bg-[#2b251e] border border-[#c89d54]/40 text-[#e0bc78] font-semibold text-xs flex items-center gap-1 whitespace-nowrap cursor-pointer"
                               >
                                 <History className="w-3.5 h-3.5" />
-                                <span>Önceki</span>
+                                <span>{t('system.rollbackBtn')}</span>
                               </button>
                             )}
 
                             <button
                               type="button"
                               onClick={() => handleExportClick(def.id)}
-                              title="JSON Yedeği İndir"
-                              aria-label="JSON yedeği indir"
+                              title={t('system.exportTitle')}
+                              aria-label={t('system.exportTitle')}
                               className="min-w-[40px] min-h-[40px] rounded-xl bg-[#211d18] hover:bg-[#2b251e] border border-[#3a3228] flex items-center justify-center text-[#e0b86e] cursor-pointer"
                             >
                               <Download className="w-4 h-4" />
@@ -629,8 +631,8 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
                             <button
                               type="button"
                               onClick={() => handleDeleteClick(def.id)}
-                              title="Kaydı Sil"
-                              aria-label="Kaydı sil"
+                              title={t('system.deleteTitle')}
+                              aria-label={t('system.deleteTitle')}
                               className="min-w-[40px] min-h-[40px] rounded-xl bg-[#211d18] hover:bg-rose-950/60 border border-[#3a3228] hover:border-rose-500/40 flex items-center justify-center text-[#9e927d] hover:text-rose-300 cursor-pointer"
                             >
                               <Trash2 className="w-4 h-4" />

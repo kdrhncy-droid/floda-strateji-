@@ -1,4 +1,5 @@
 import { SpeedLevel } from '../types/game';
+import { normalizeLanguage, SupportedLanguage } from '../i18n/translations';
 
 export type AutoSaveIntervalOption = 0 | 30 | 90 | 180 | 300 | 365;
 export type AiAggressivenessLevel = 'PASSIVE' | 'NORMAL' | 'AGGRESSIVE' | 'CHAOS';
@@ -167,6 +168,7 @@ export const KEYBOARD_SHORTCUTS_LIST: KeyboardShortcutEntry[] = [
 ];
 
 export interface GameSettings {
+  language: SupportedLanguage;
   autoSaveIntervalDays: AutoSaveIntervalOption;
   fogOfWarEnabled: boolean;
   showZoomControls: boolean;
@@ -188,6 +190,7 @@ export interface GameSettings {
 const SETTINGS_STORAGE_KEY = 'IMPERIUM_2026_SETTINGS_V1';
 
 export const DEFAULT_GAME_SETTINGS: GameSettings = {
+  language: 'tr',
   autoSaveIntervalDays: 90,
   fogOfWarEnabled: true,
   showZoomControls: true,
@@ -302,6 +305,7 @@ export function loadGameSettings(): GameSettings {
     return {
       ...DEFAULT_GAME_SETTINGS,
       ...parsed,
+      language: normalizeLanguage(parsed.language),
       masterVolume: clampPct(parsed.masterVolume, DEFAULT_GAME_SETTINGS.masterVolume),
       musicVolume: clampPct(parsed.musicVolume, DEFAULT_GAME_SETTINGS.musicVolume),
       sfxVolume: clampPct(parsed.sfxVolume, DEFAULT_GAME_SETTINGS.sfxVolume),
@@ -320,5 +324,8 @@ export function saveGameSettings(settings: GameSettings): void {
     localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
   } catch {
     // ignore storage errors
+  }
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = normalizeLanguage(settings.language);
   }
 }

@@ -121,7 +121,6 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
   onClearResearchQueue,
   onCancelResearch,
   onToggleAutoResearch,
-  onUpdateBudget,
   onOpenAdvantages,
 }) => {
   const dialogRef = useAccessibleDialog(isOpen, onClose);
@@ -602,28 +601,8 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
               </div>
             </div>
 
-            {/* Right Utility Controls: Budget + Auto + Advantages + Zoom + Close */}
+            {/* Right Utility Controls: Auto + Advantages + Zoom + Close */}
             <div className="flex flex-wrap items-center gap-1.5">
-              <div className="hidden md:flex items-center gap-0.5 bg-[#0e0b08] px-1.5 py-0.5 rounded-md border border-[#caa15a]/25">
-                <span className="text-[9.5px] text-[#b8a990] mr-0.5">
-                  Bütçe (%{Math.round(playerNation.budget?.research ?? 15)})
-                </span>
-                {[15, 30, 50].map((val) => (
-                  <button
-                    key={val}
-                    type="button"
-                    onClick={() => onUpdateBudget('research', val)}
-                    className={`min-h-[22px] px-1.5 rounded text-[9.5px] font-mono-num font-bold cursor-pointer transition-colors ${
-                      Math.round(playerNation.budget?.research ?? 15) === val
-                        ? 'bg-[#caa15a] text-[#14100c]'
-                        : 'text-[#c5b79e] hover:text-white'
-                    }`}
-                  >
-                    %{val}
-                  </button>
-                ))}
-              </div>
-
               <button
                 type="button"
                 data-testid="fullscreen-auto-research-btn"

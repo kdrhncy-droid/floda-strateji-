@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { BottomDrawerTab } from '../../types/game';
 import { sound } from '../../utils/soundEngine';
+import { useTranslation } from '../../i18n/useTranslation';
 import {
   AoH3PaintedEmblem,
   AoH3PaintedEmblemId,
@@ -27,6 +28,7 @@ const BottomNavBarInner: React.FC<BottomNavBarProps> = ({
   techAdvantagePoints = 0,
   onSetActiveTab,
 }) => {
+  const { t } = useTranslation();
   const unspentAdvPoints = Math.max(0, Math.floor(techAdvantagePoints));
   const tabs: ReadonlyArray<{
     id: Exclude<BottomDrawerTab, 'NONE'>;
@@ -38,7 +40,7 @@ const BottomNavBarInner: React.FC<BottomNavBarProps> = ({
   }> = [
     {
       id: 'TERRITORY',
-      label: 'Eyalet',
+      label: t('nav.TERRITORY'),
       emblemId: 'nav_province',
       icon: Globe,
       badge: 0,
@@ -46,7 +48,7 @@ const BottomNavBarInner: React.FC<BottomNavBarProps> = ({
     },
     {
       id: 'ECONOMY',
-      label: 'Ekonomi',
+      label: t('nav.ECONOMY'),
       emblemId: 'nav_economy',
       icon: TrendingUp,
       badge: 0,
@@ -54,7 +56,7 @@ const BottomNavBarInner: React.FC<BottomNavBarProps> = ({
     },
     {
       id: 'CONSTRUCTION',
-      label: 'İnşaat',
+      label: t('nav.CONSTRUCTION'),
       emblemId: 'nav_construction',
       icon: Hammer,
       badge: 0,
@@ -62,7 +64,7 @@ const BottomNavBarInner: React.FC<BottomNavBarProps> = ({
     },
     {
       id: 'MILITARY',
-      label: 'Ordu',
+      label: t('nav.MILITARY'),
       emblemId: 'army',
       icon: Swords,
       badge: 0,
@@ -70,7 +72,7 @@ const BottomNavBarInner: React.FC<BottomNavBarProps> = ({
     },
     {
       id: 'DIPLOMACY',
-      label: 'Diplomasi',
+      label: t('nav.DIPLOMACY'),
       emblemId: 'nav_diplomacy',
       icon: Handshake,
       badge: activeWarCount,
@@ -78,7 +80,7 @@ const BottomNavBarInner: React.FC<BottomNavBarProps> = ({
     },
     {
       id: 'GOVERNMENT',
-      label: 'Yönetim',
+      label: t('nav.GOVERNMENT'),
       emblemId: 'nav_government',
       icon: Landmark,
       badge: unspentAdvPoints,
@@ -87,15 +89,15 @@ const BottomNavBarInner: React.FC<BottomNavBarProps> = ({
   ];
 
   return (
-    <nav aria-label="Ana aksiyon şeridi" className="hud-bottom-nav aoh3-nav h-16 pb-safe hud-surface grid grid-cols-6 items-center z-30 shrink-0 px-1">
+    <nav aria-label={t('nav.barAria')} className="hud-bottom-nav aoh3-nav h-16 pb-safe hud-surface grid grid-cols-6 items-center z-30 shrink-0 px-1">
       {tabs.map((tab) => {
         const Icon = tab.icon;
         const isActive = activeTab === tab.id;
         const ariaText =
           tab.badge > 0
             ? tab.badgeTone === 'advantage'
-              ? `${tab.label} (${tab.badge} harcanmamış teknoloji avantaj puanı)`
-              : `${tab.label} (${tab.badge} savaş)`
+              ? t('nav.advBadgeAria', { label: tab.label, count: tab.badge })
+              : t('nav.warBadgeAria', { label: tab.label, count: tab.badge })
             : tab.label;
         return (
           <button

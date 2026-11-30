@@ -2,6 +2,7 @@ import React from 'react';
 import { Sliders, X } from 'lucide-react';
 import { GameSettings } from '../../engine/gameSettings';
 import { useAccessibleDialog } from '../../hooks/useAccessibleDialog';
+import { useTranslation } from '../../i18n/useTranslation';
 import { sound } from '../../utils/soundEngine';
 import { CategorizedSettingsPanel } from './CategorizedSettingsPanel';
 
@@ -18,6 +19,7 @@ export const MainMenuSettingsModal: React.FC<MainMenuSettingsModalProps> = ({
   settings,
   onUpdateSettings,
 }) => {
+  const { t } = useTranslation(settings.language);
   const dialogRef = useAccessibleDialog(isOpen, onClose);
 
   if (!isOpen) return null;
@@ -49,10 +51,10 @@ export const MainMenuSettingsModal: React.FC<MainMenuSettingsModalProps> = ({
                 id="main-settings-title"
                 className="font-display text-base sm:text-lg font-bold text-[#f0e6d2] truncate"
               >
-                Oyun Ayarları
+                {t('settings.title')}
               </h2>
               <p className="text-[11px] text-[#b2a58f] truncate">
-                Grafik, harita görünümü, ses seviyeleri, yapay zekâ ve kısayollar
+                {t('settings.subtitle')}
               </p>
             </div>
           </div>
@@ -63,7 +65,7 @@ export const MainMenuSettingsModal: React.FC<MainMenuSettingsModalProps> = ({
               sound.playClick();
               onClose();
             }}
-            aria-label="Ayarları kapat"
+            aria-label={t('settings.closeAria')}
             className="w-10 h-10 rounded-xl bg-[#231f1a] hover:bg-[#2d2720] border border-[#c89d54]/30 text-[#cfc3ae] hover:text-[#f0e6d2] flex items-center justify-center shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -88,7 +90,7 @@ export const MainMenuSettingsModal: React.FC<MainMenuSettingsModalProps> = ({
             }}
             className="min-h-[42px] px-5 py-2 rounded-xl bg-[#c89d54] hover:bg-[#d8b26e] text-[#110f0d] text-xs font-bold cursor-pointer transition-colors"
           >
-            Tamam
+            {t('common.done')}
           </button>
         </div>
       </div>

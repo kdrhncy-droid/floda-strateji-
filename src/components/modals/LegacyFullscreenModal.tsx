@@ -157,7 +157,7 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
   return (
     <div
       data-testid="legacy-fullscreen-modal"
-      className="fixed inset-0 z-[64] bg-[#0c0907] text-[#f0e6d2] flex flex-col overflow-hidden"
+      className="fixed inset-0 w-[100dvw] h-[100dvh] z-[64] bg-[#0c0907] text-[#f0e6d2] flex flex-col overflow-hidden"
     >
       <div
         ref={dialogRef}
@@ -168,7 +168,7 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
         className="flex flex-col w-full h-full overflow-hidden focus:outline-none"
       >
         {/* Compact Hero Oil-Painting Header (AoH3 Medeniyet Mirası Salonu) */}
-        <header className="relative shrink-0 h-24 sm:h-28 [@media(max-height:540px)]:h-20 border-b border-[#c89d54]/35 overflow-hidden bg-[#120e0a]">
+        <header className="relative shrink-0 h-24 sm:h-28 [@media(max-height:540px)]:h-11 border-b border-[#c89d54]/35 overflow-hidden bg-[#120e0a]">
           {!failedImages.hero ? (
             <img
               src={legacyHeroHallImg}
@@ -184,10 +184,10 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
           <div className="absolute inset-0 bg-gradient-to-r from-[#0c0907]/95 via-[#0c0907]/72 to-[#0c0907]/55" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#0c0907] via-transparent to-black/35" />
 
-          <div className="relative z-10 h-full max-w-[1440px] mx-auto px-4 sm:px-6 py-3 sm:py-4 flex flex-col justify-between">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="rounded-lg p-0.5 bg-[#1d1610]/90 border border-[#c89d54]/55 shrink-0">
+          <div className="relative z-10 h-full max-w-[1440px] mx-auto px-4 sm:px-6 [@media(max-height:540px)]:px-3 py-3 sm:py-4 [@media(max-height:540px)]:py-1 flex flex-col [@media(max-height:540px)]:flex-row [@media(max-height:540px)]:items-center justify-between gap-1">
+            <div className="flex items-center justify-between [@media(max-height:540px)]:justify-start gap-2.5 min-w-0">
+              <div className="flex items-center gap-2.5 [@media(max-height:540px)]:gap-2 min-w-0">
+                <div className="rounded-lg p-0.5 bg-[#1d1610]/90 border border-[#c89d54]/55 shrink-0 [@media(max-height:540px)]:scale-90 [@media(max-height:540px)]:origin-left">
                   <NationFlagCanvasBadge
                     nationId={playerNation.id}
                     flagCode={playerNation.flagCode}
@@ -196,20 +196,23 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                     height={30}
                   />
                 </div>
-                <div className="min-w-0">
-                  <p className="text-[11px] font-medium text-[#d8b471] truncate">
+                <div className="min-w-0 flex flex-col [@media(max-height:540px)]:flex-row [@media(max-height:540px)]:items-baseline [@media(max-height:540px)]:gap-2">
+                  <p className="text-[11px] font-medium text-[#d8b471] truncate [@media(max-height:540px)]:hidden">
                     {cleanName} · 16 Medeniyet Mirası ({BRANCH_CONFIGS.length} Dal × 4)
                   </p>
                   <h1
                     id="legacy-fullscreen-title"
-                    className="font-display font-bold text-lg sm:text-2xl [@media(max-height:540px)]:text-base text-[#faf2e0] tracking-wide leading-tight"
+                    className="font-display font-bold text-lg sm:text-2xl [@media(max-height:540px)]:text-sm text-[#faf2e0] tracking-wide leading-tight truncate"
                   >
                     Medeniyet Mirası
                   </h1>
+                  <span className="hidden [@media(max-height:540px)]:inline text-[11px] font-mono-num text-[#cfc3ae] whitespace-nowrap">
+                    ({legMods.totalUnlockedLegacyTiers}/{maxTotalTiers})
+                  </span>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex [@media(max-height:540px)]:hidden items-center gap-2 shrink-0">
                 {onOpenPermanentInvestments && (
                   <button
                     type="button"
@@ -241,9 +244,9 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-end justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#cfc3ae] font-mono-num tabular-nums">
-                <span>
+            <div className="flex flex-wrap items-center justify-between [@media(max-height:540px)]:justify-end gap-2">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs [@media(max-height:540px)]:text-[11px] text-[#cfc3ae] font-mono-num tabular-nums">
+                <span className="[@media(max-height:540px)]:hidden">
                   Açılan:{' '}
                   <strong
                     data-testid="legacy-fullscreen-unlocked-total"
@@ -252,39 +255,68 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                     {legMods.totalUnlockedLegacyTiers}/{maxTotalTiers}
                   </strong>
                 </span>
-                <span className="text-[#695c4a]" aria-hidden="true">·</span>
-                <span className="hidden sm:inline">
+                <span className="text-[#695c4a] [@media(max-height:540px)]:hidden" aria-hidden="true">·</span>
+                <span className="hidden sm:inline [@media(max-height:540px)]:hidden">
                   Egemenlik <strong className="text-[#f6ecd7]">+{breakdown.baseMonthly.toFixed(1)}</strong>
                 </span>
-                <span className="text-[#695c4a] hidden sm:inline" aria-hidden="true">·</span>
-                <span className="hidden sm:inline">
+                <span className="text-[#695c4a] hidden sm:inline [@media(max-height:540px)]:hidden" aria-hidden="true">·</span>
+                <span className="hidden sm:inline [@media(max-height:540px)]:hidden">
                   Anıt &amp; Müze <strong className="text-[#e0b86e]">+{breakdown.buildingsMonthly.toFixed(1)}</strong>
                 </span>
-                <span className="text-[#695c4a] hidden md:inline" aria-hidden="true">·</span>
-                <span className="hidden md:inline">
+                <span className="text-[#695c4a] hidden md:inline [@media(max-height:540px)]:hidden" aria-hidden="true">·</span>
+                <span className="hidden md:inline [@media(max-height:540px)]:hidden">
                   Kaynak <strong className="text-emerald-300">+{(breakdown.resourcesMonthly + breakdown.advantageMonthly).toFixed(1)}</strong>
                 </span>
               </div>
 
-              <div className="flex items-baseline gap-2.5 font-mono-num tabular-nums shrink-0">
+              <div className="flex items-center gap-2 font-mono-num tabular-nums shrink-0">
                 <span
                   data-testid="legacy-fullscreen-points"
-                  className="font-display font-bold text-xl sm:text-2xl text-[#e8c277] inline-flex items-center gap-1.5"
+                  className="font-display font-bold text-xl sm:text-2xl [@media(max-height:540px)]:text-sm text-[#e8c277] inline-flex items-center gap-1"
                 >
-                  <Landmark className="w-4 h-4 text-[#c89d54] shrink-0" />
+                  <Landmark className="w-4 h-4 [@media(max-height:540px)]:w-3.5 [@media(max-height:540px)]:h-3.5 text-[#c89d54] shrink-0" />
                   <span>{availableLegacy.toFixed(1)}</span>
                 </span>
-                <span className="text-xs font-bold text-emerald-300">
+                <span className="text-xs [@media(max-height:540px)]:text-[10.5px] font-bold text-emerald-300">
                   +{breakdown.monthlyLegacyGain.toFixed(2)}/ay
                 </span>
+
+                {/* Compact Landscape Header Action Buttons */}
+                <div className="hidden [@media(max-height:540px)]:flex items-center gap-1.5 ml-1">
+                  {onOpenPermanentInvestments && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sound.playClick();
+                        onOpenPermanentInvestments();
+                      }}
+                      className="min-h-[28px] px-2 py-0.5 rounded-md bg-[#1d160f]/95 hover:bg-[#2a2016] border border-[#c89d54]/55 text-[#e0b86e] text-[10.5px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <Crown className="w-3 h-3 shrink-0" />
+                      <span>Yatırım</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sound.playClick();
+                      onClose();
+                    }}
+                    aria-label="Medeniyet Mirası Salonunu kapat"
+                    className="min-h-[28px] px-2 py-0.5 rounded-md bg-[#1a140f]/95 hover:bg-[#2a2118] border border-[#4a3e30] text-[#e7dcc6] hover:text-white text-[10.5px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5 shrink-0" />
+                    <span>Kapat</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
         </header>
 
         {/* Main 4 Stacked AoH3 Panoramic Strips (4 Slices Each = 16 Total Legacies) */}
-        <main className="flex-1 overflow-y-auto overscroll-contain px-3 sm:px-6 py-2">
-          <div className="max-w-[1440px] mx-auto space-y-2">
+        <main className="flex-1 overflow-y-auto overscroll-contain px-3 sm:px-6 [@media(max-height:540px)]:px-2.5 py-2 [@media(max-height:540px)]:py-1.5">
+          <div className="max-w-[1440px] mx-auto space-y-2 [@media(max-height:540px)]:space-y-1.5">
             {BRANCH_CONFIGS.map((branch) => {
               const items = CIVILIZATION_LEGACIES.filter(
                 (l) => l.branch === branch.id
@@ -301,28 +333,28 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                 <section
                   key={branch.id}
                   data-testid={`legacy-branch-${branch.id.toLowerCase()}`}
-                  className={`rounded-xl bg-[#14100c] border ${branch.borderAccent} overflow-hidden shadow-lg`}
+                  className={`rounded-xl [@media(max-height:540px)]:rounded-lg bg-[#14100c] border ${branch.borderAccent} overflow-hidden shadow-lg`}
                 >
                   {/* Slim AoH3 Branch Bar Header: Icon + Name | Açılan: X/12 */}
-                  <div className="px-3.5 py-1.5 bg-[#1a1510] border-b border-[#caa15a]/25 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 min-w-0">
+                  <div className="px-3.5 [@media(max-height:540px)]:px-2.5 py-1.5 [@media(max-height:540px)]:py-1 bg-[#1a1510] border-b border-[#caa15a]/25 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 [@media(max-height:540px)]:gap-1.5 min-w-0">
                       {branch.icon}
-                      <h2 className="font-display font-bold text-xs sm:text-sm text-[#faf2e0] truncate">
+                      <h2 className="font-display font-bold text-xs sm:text-sm [@media(max-height:540px)]:text-[11.5px] text-[#faf2e0] truncate">
                         {branch.title}
                       </h2>
-                      <span className="hidden md:inline text-[11px] text-[#a79880] truncate">
+                      <span className="hidden md:inline [@media(max-height:540px)]:hidden text-[11px] text-[#a79880] truncate">
                         — {branch.subtitle}
                       </span>
                     </div>
                     <span
-                      className={`text-xs font-mono-num tabular-nums font-bold whitespace-nowrap shrink-0 ${branch.accentText}`}
+                      className={`text-xs [@media(max-height:540px)]:text-[10.5px] font-mono-num tabular-nums font-bold whitespace-nowrap shrink-0 ${branch.accentText}`}
                     >
                       Açılan: {branchUnlocked}/{branchMax}
                     </span>
                   </div>
 
-                  {/* Panoramic 4-Slice Continuous Oil Painting Strip */}
-                  <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-[#caa15a]/20">
+                  {/* Panoramic 4-Slice Continuous Oil Painting Strip (4 columns in landscape & desktop) */}
+                  <div className="grid grid-cols-2 lg:grid-cols-4 [@media(max-height:540px)_and_(orientation:landscape)]:grid-cols-4 divide-y lg:divide-y-0 [@media(max-height:540px)_and_(orientation:landscape)]:divide-y-0 divide-x divide-[#caa15a]/20">
                     {items.map((leg, sliceIdx) => {
                       const currentTier = getCivilizationLegacyTier(
                         playerNation,
@@ -352,7 +384,7 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                               setSelectedLegacyId(leg.id);
                             }}
                             aria-label={`${leg.name} detayını incele`}
-                            className="group relative h-20 sm:h-[80px] w-full overflow-hidden text-left cursor-pointer focus:outline-none"
+                            className="group relative h-20 sm:h-[80px] [@media(max-height:540px)]:h-12 w-full overflow-hidden text-left cursor-pointer focus:outline-none"
                           >
                             {!imgFailed ? (
                               <img
@@ -389,14 +421,14 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                             />
 
                             {/* Top Row Over Slice: 3 Tier Pips + Sv X/3 */}
-                            <div className="absolute top-2 inset-x-2.5 flex items-center justify-between gap-2 z-10">
-                              <div className="flex items-center gap-1">
+                            <div className="absolute top-2 [@media(max-height:540px)]:top-1 inset-x-2.5 [@media(max-height:540px)]:inset-x-1.5 flex items-center justify-between gap-2 z-10">
+                              <div className="flex items-center gap-1 [@media(max-height:540px)]:gap-0.5">
                                 {[1, 2, 3].map((pip) => {
                                   const pipLit = pip <= currentTier;
                                   return (
                                     <span
                                       key={pip}
-                                      className={`w-4 h-1.5 rounded-[2px] border ${
+                                      className={`w-4 [@media(max-height:540px)]:w-2.5 h-1.5 [@media(max-height:540px)]:h-1 rounded-[2px] border ${
                                         pipLit
                                           ? 'bg-[#e8c277] border-[#faf2e0] shadow-[0_0_6px_rgba(232,194,119,0.65)]'
                                           : 'bg-black/60 border-[#caa15a]/35'
@@ -406,7 +438,7 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                                 })}
                               </div>
                               <span
-                                className={`px-1.5 py-0.5 rounded font-mono-num text-[10px] font-extrabold leading-none ${
+                                className={`px-1.5 [@media(max-height:540px)]:px-1 py-0.5 rounded font-mono-num text-[10px] [@media(max-height:540px)]:text-[8.5px] font-extrabold leading-none ${
                                   isMaxed
                                     ? 'bg-emerald-950/90 border border-emerald-400/50 text-emerald-300'
                                     : isUnlocked
@@ -419,12 +451,12 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                             </div>
 
                             {/* Bottom Slice Title & Next Tier Bonus */}
-                            <div className="absolute bottom-2 inset-x-2.5 z-10 space-y-0.5">
-                              <h3 className="font-display font-bold text-xs sm:text-sm text-[#faf2e0] leading-tight drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)] line-clamp-1">
+                            <div className="absolute bottom-2 [@media(max-height:540px)]:bottom-1 inset-x-2.5 [@media(max-height:540px)]:inset-x-1.5 z-10 space-y-0.5 [@media(max-height:540px)]:space-y-0">
+                              <h3 className="font-display font-bold text-xs sm:text-sm [@media(max-height:540px)]:text-[10.5px] text-[#faf2e0] leading-tight drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)] line-clamp-1">
                                 {leg.name}
                               </h3>
                               <p
-                                className={`text-[10.5px] font-semibold leading-tight line-clamp-1 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] ${
+                                className={`text-[10.5px] [@media(max-height:540px)]:text-[9px] font-semibold leading-tight line-clamp-1 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] ${
                                   isUnlocked
                                     ? 'text-emerald-300'
                                     : 'text-[#d8cbb5]'
@@ -438,7 +470,7 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                           </button>
 
                           {/* Sibling Bottom Action Strip (No Nested Buttons!) */}
-                          <div className="px-2 py-1.5 bg-[#120e0a] border-t border-[#caa15a]/15 flex items-center justify-between gap-2">
+                          <div className="px-2 [@media(max-height:540px)]:px-1.5 py-1.5 [@media(max-height:540px)]:py-0.5 bg-[#120e0a] border-t border-[#caa15a]/15 flex items-center justify-between gap-2">
                             <button
                               type="button"
                               data-testid={`fullscreen-legacy-unlock-${leg.id}`}
@@ -449,7 +481,7 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                                 setSelectedLegacyId(leg.id);
                                 onUnlockCivilizationLegacy(leg.id);
                               }}
-                              className={`w-full min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-extrabold font-mono-num flex items-center justify-center gap-1.5 transition-colors ${
+                              className={`w-full min-h-[32px] [@media(max-height:540px)]:min-h-[24px] px-2.5 [@media(max-height:540px)]:px-1.5 py-1 [@media(max-height:540px)]:py-0.5 rounded-lg [@media(max-height:540px)]:rounded-md text-[11px] [@media(max-height:540px)]:text-[9.5px] font-extrabold font-mono-num flex items-center justify-center gap-1.5 [@media(max-height:540px)]:gap-1 transition-colors ${
                                 isMaxed
                                   ? 'bg-[#1d1812] text-emerald-300 border border-emerald-500/30 cursor-default'
                                   : canAfford
@@ -459,19 +491,19 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                             >
                               {isMaxed ? (
                                 <>
-                                  <Check className="w-3.5 h-3.5 shrink-0" />
+                                  <Check className="w-3.5 h-3.5 [@media(max-height:540px)]:w-3 [@media(max-height:540px)]:h-3 shrink-0" />
                                   <span>Tamamlandı</span>
                                 </>
                               ) : canAfford ? (
                                 <>
-                                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                                  <Sparkles className="w-3.5 h-3.5 [@media(max-height:540px)]:w-3 [@media(max-height:540px)]:h-3 shrink-0" />
                                   <span>
                                     Kademe {currentTier + 1} · {nextCost} Miras
                                   </span>
                                 </>
                               ) : (
                                 <>
-                                  <Lock className="w-3 h-3 shrink-0" />
+                                  <Lock className="w-3 h-3 [@media(max-height:540px)]:w-2.5 [@media(max-height:540px)]:h-2.5 shrink-0" />
                                   <span>{nextCost} Miras Gerekli</span>
                                 </>
                               )}
@@ -488,29 +520,29 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
         </main>
 
         {/* Bottom Selected Legacy Inspector Bar */}
-        <footer className="shrink-0 bg-[#14100c] border-t border-[#caa15a]/35 px-4 sm:px-6 py-2.5">
-          <div className="max-w-[1440px] mx-auto flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
+        <footer className="shrink-0 bg-[#14100c] border-t border-[#caa15a]/35 px-4 sm:px-6 [@media(max-height:540px)]:px-3 py-2.5 [@media(max-height:540px)]:py-1">
+          <div className="max-w-[1440px] mx-auto flex flex-col lg:flex-row [@media(max-height:540px)_and_(orientation:landscape)]:flex-row [@media(max-height:540px)_and_(orientation:landscape)]:items-center lg:items-center justify-between gap-2 [@media(max-height:540px)]:gap-1.5">
+            <div className="min-w-0 flex-1 space-y-1 [@media(max-height:540px)]:space-y-0.5">
+              <div className="flex flex-wrap items-center gap-2 [@media(max-height:540px)]:gap-1.5">
                 {inspectedBranchCfg.icon}
-                <span className="font-display font-bold text-sm text-[#faf2e0]">
+                <span className="font-display font-bold text-sm [@media(max-height:540px)]:text-xs text-[#faf2e0]">
                   {inspectedLegacy.name}
                 </span>
-                <span className="font-mono-num text-xs font-bold text-[#e0b86e]">
+                <span className="font-mono-num text-xs [@media(max-height:540px)]:text-[10.5px] font-bold text-[#e0b86e]">
                   Sv. {inspectedTier}/{inspectedLegacy.maxTier}
                 </span>
-                <span className="text-xs text-[#b8a990] hidden sm:inline">
+                <span className="text-xs text-[#b8a990] hidden sm:inline [@media(max-height:540px)]:hidden">
                   — {inspectedLegacy.description}
                 </span>
               </div>
-              <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono-num">
+              <div className="flex flex-wrap items-center gap-2 [@media(max-height:540px)]:gap-1 text-[11px] [@media(max-height:540px)]:text-[9.5px] font-mono-num">
                 {inspectedLegacy.tierSummaries.map((sum, idx) => {
                   const unlocked = idx < inspectedTier;
                   const isNext = idx === inspectedTier && !inspectedIsMaxed;
                   return (
                     <span
                       key={idx}
-                      className={`px-2 py-0.5 rounded border ${
+                      className={`px-2 [@media(max-height:540px)]:px-1.5 py-0.5 [@media(max-height:540px)]:py-0 rounded border ${
                         unlocked
                           ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300 font-bold'
                           : isNext
@@ -533,7 +565,7 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                 sound.playClick();
                 onUnlockCivilizationLegacy(inspectedLegacy.id);
               }}
-              className={`min-h-[36px] px-4 py-1.5 rounded-lg text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors ${
+              className={`min-h-[36px] [@media(max-height:540px)]:min-h-[28px] px-4 [@media(max-height:540px)]:px-2.5 py-1.5 [@media(max-height:540px)]:py-0.5 rounded-lg [@media(max-height:540px)]:rounded-md text-xs [@media(max-height:540px)]:text-[10.5px] font-extrabold whitespace-nowrap shrink-0 transition-colors ${
                 inspectedIsMaxed
                   ? 'bg-[#201b15] text-emerald-300 border border-emerald-500/25 cursor-default'
                   : inspectedCanAfford

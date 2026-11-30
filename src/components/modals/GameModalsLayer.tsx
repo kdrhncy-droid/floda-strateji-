@@ -29,34 +29,17 @@ import { WarMoveConfirmationModal } from './WarMoveConfirmationModal';
 import { EnemyPeaceDictateModal } from './EnemyPeaceDictateModal';
 import { CasusBelliChoiceModal } from './CasusBelliChoiceModal';
 
-const CrisisAndNewsModal = lazy(() =>
-  import('../CrisisAndNewsModal').then((m) => ({
-    default: m.CrisisAndNewsModal,
-  }))
-);
-const SystemAndSaveModal = lazy(() =>
-  import('../SystemAndSaveModal').then((m) => ({
-    default: m.SystemAndSaveModal,
-  }))
-);
-const UnifiedWarAndPeaceModal = lazy(() =>
-  import('./UnifiedWarAndPeaceModal').then((m) => ({
-    default: m.UnifiedWarAndPeaceModal,
-  }))
-);
+import { CrisisAndNewsModal } from '../CrisisAndNewsModal';
+import { SystemAndSaveModal } from '../SystemAndSaveModal';
+import { UnifiedWarAndPeaceModal } from './UnifiedWarAndPeaceModal';
+import { NationDiplomacyModal } from './NationDiplomacyModal';
+import { WarDeclarationModal } from './WarDeclarationModal';
+import { LegacyFullscreenModal } from './LegacyFullscreenModal';
+import { FullScreenTechTreeModal } from './FullScreenTechTreeModal';
+
 const CampaignOutcomeModal = lazy(() =>
   import('./CampaignOutcomeModal').then((m) => ({
     default: m.CampaignOutcomeModal,
-  }))
-);
-const NationDiplomacyModal = lazy(() =>
-  import('./NationDiplomacyModal').then((m) => ({
-    default: m.NationDiplomacyModal,
-  }))
-);
-const WarDeclarationModal = lazy(() =>
-  import('./WarDeclarationModal').then((m) => ({
-    default: m.WarDeclarationModal,
   }))
 );
 const SuccessionModal = lazy(() =>
@@ -67,16 +50,6 @@ const SuccessionModal = lazy(() =>
 const TimelapseArchiveModal = lazy(() =>
   import('./TimelapseArchiveModal').then((m) => ({
     default: m.TimelapseArchiveModal,
-  }))
-);
-const LegacyFullscreenModal = lazy(() =>
-  import('./LegacyFullscreenModal').then((m) => ({
-    default: m.LegacyFullscreenModal,
-  }))
-);
-const FullScreenTechTreeModal = lazy(() =>
-  import('./FullScreenTechTreeModal').then((m) => ({
-    default: m.FullScreenTechTreeModal,
   }))
 );
 

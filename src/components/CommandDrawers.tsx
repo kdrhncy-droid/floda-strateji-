@@ -1,33 +1,15 @@
-import React, { Suspense, lazy, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Landmark, X } from 'lucide-react';
 import { CommandDrawersProps } from './drawers/drawerTypes';
 import { AoH3GlyphSvg } from './illustrations/AoH3Illustrations';
+import { AoH3PaintedEmblem } from './common/AoH3PaintedEmblem';
 import { sound } from '../utils/soundEngine';
-
-const ProvinceDrawer = lazy(() =>
-  import('./drawers/ProvinceDrawer').then((m) => ({ default: m.ProvinceDrawer }))
-);
-const EconomyDrawer = lazy(() =>
-  import('./drawers/EconomyDrawer').then((m) => ({ default: m.EconomyDrawer }))
-);
-const ConstructionDrawer = lazy(() =>
-  import('./drawers/ConstructionDrawer').then((m) => ({ default: m.ConstructionDrawer }))
-);
-const DiplomacyDrawer = lazy(() =>
-  import('./drawers/DiplomacyDrawer').then((m) => ({ default: m.DiplomacyDrawer }))
-);
-const GovernmentTechDrawer = lazy(() =>
-  import('./drawers/GovernmentTechDrawer').then((m) => ({ default: m.GovernmentTechDrawer }))
-);
-const MilitaryDrawer = lazy(() =>
-  import('./drawers/MilitaryDrawer').then((m) => ({ default: m.MilitaryDrawer }))
-);
-
-const DrawerChunkFallback: React.FC = () => (
-  <div className="py-10 flex items-center justify-center text-xs font-semibold text-[#c5b79e]">
-    Panel hazırlanıyor...
-  </div>
-);
+import { ProvinceDrawer } from './drawers/ProvinceDrawer';
+import { EconomyDrawer } from './drawers/EconomyDrawer';
+import { ConstructionDrawer } from './drawers/ConstructionDrawer';
+import { DiplomacyDrawer } from './drawers/DiplomacyDrawer';
+import { GovernmentTechDrawer } from './drawers/GovernmentTechDrawer';
+import { MilitaryDrawer } from './drawers/MilitaryDrawer';
 
 export type { CommandDrawersProps } from './drawers/drawerTypes';
 
@@ -83,9 +65,15 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
           <div className="hud-drawer-header-title flex items-center gap-2 min-w-0">
             {activeTab === 'TERRITORY' && (
               <>
-                <AoH3GlyphSvg
-                  name={selectedTerritory?.isCapital ? 'star' : 'shield'}
-                  className="w-4 h-4 sm:w-5 sm:h-5 text-[#e0b86e] shrink-0"
+                <AoH3PaintedEmblem
+                  id="nav_province"
+                  size="sm"
+                  fallback={
+                    <AoH3GlyphSvg
+                      name={selectedTerritory?.isCapital ? 'star' : 'shield'}
+                      className="w-4 h-4 sm:w-5 sm:h-5 text-[#e0b86e] shrink-0"
+                    />
+                  }
                 />
                 <h2 className="font-display text-xs sm:text-base font-bold text-[#f3ead7] truncate">
                   {selectedTerritory
@@ -96,9 +84,15 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
             )}
             {activeTab === 'ECONOMY' && (
               <>
-                <AoH3GlyphSvg
-                  name="gold"
-                  className="w-4 h-4 sm:w-5 sm:h-5 text-[#e0b86e] shrink-0"
+                <AoH3PaintedEmblem
+                  id="nav_economy"
+                  size="sm"
+                  fallback={
+                    <AoH3GlyphSvg
+                      name="gold"
+                      className="w-4 h-4 sm:w-5 sm:h-5 text-[#e0b86e] shrink-0"
+                    />
+                  }
                 />
                 <h2 className="font-display text-xs sm:text-base font-bold text-[#f3ead7] truncate">
                   Hazine &amp; Bütçe
@@ -107,9 +101,15 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
             )}
             {activeTab === 'DIPLOMACY' && (
               <>
-                <AoH3GlyphSvg
-                  name="handshake"
-                  className="w-4 h-4 sm:w-5 sm:h-5 text-[#e0b86e] shrink-0"
+                <AoH3PaintedEmblem
+                  id="nav_diplomacy"
+                  size="sm"
+                  fallback={
+                    <AoH3GlyphSvg
+                      name="handshake"
+                      className="w-4 h-4 sm:w-5 sm:h-5 text-[#e0b86e] shrink-0"
+                    />
+                  }
                 />
                 <h2 className="font-display text-xs sm:text-base font-bold text-[#f3ead7] truncate">
                   Diplomasi
@@ -118,9 +118,15 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
             )}
             {activeTab === 'GOVERNMENT' && (
               <>
-                <AoH3GlyphSvg
-                  name="crown"
-                  className="w-4 h-4 sm:w-5 sm:h-5 text-[#e0b86e] shrink-0"
+                <AoH3PaintedEmblem
+                  id="nav_government"
+                  size="sm"
+                  fallback={
+                    <AoH3GlyphSvg
+                      name="crown"
+                      className="w-4 h-4 sm:w-5 sm:h-5 text-[#e0b86e] shrink-0"
+                    />
+                  }
                 />
                 <h2 className="font-display text-xs sm:text-base font-bold text-[#f3ead7] truncate">
                   Yönetim &amp; Teknoloji
@@ -129,9 +135,15 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
             )}
             {activeTab === 'MILITARY' && (
               <>
-                <AoH3GlyphSvg
-                  name="sword"
-                  className="w-4 h-4 sm:w-5 sm:h-5 text-[#e0b86e] shrink-0"
+                <AoH3PaintedEmblem
+                  id="army"
+                  size="sm"
+                  fallback={
+                    <AoH3GlyphSvg
+                      name="sword"
+                      className="w-4 h-4 sm:w-5 sm:h-5 text-[#e0b86e] shrink-0"
+                    />
+                  }
                 />
                 <h2 className="font-display text-xs sm:text-base font-bold text-[#f3ead7] truncate">
                   Ordugâh
@@ -140,9 +152,15 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
             )}
             {activeTab === 'CONSTRUCTION' && (
               <>
-                <AoH3GlyphSvg
-                  name="hammer"
-                  className="w-4 h-4 sm:w-5 sm:h-5 text-[#e0b86e] shrink-0"
+                <AoH3PaintedEmblem
+                  id="nav_construction"
+                  size="sm"
+                  fallback={
+                    <AoH3GlyphSvg
+                      name="hammer"
+                      className="w-4 h-4 sm:w-5 sm:h-5 text-[#e0b86e] shrink-0"
+                    />
+                  }
                 />
                 <h2 className="font-display text-xs sm:text-base font-bold text-[#f3ead7] truncate">
                   İnşaat
@@ -208,14 +226,12 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
               activeTab === 'CONSTRUCTION' ? 'lg:overflow-hidden' : 'space-y-4'
             }`}
           >
-            <Suspense fallback={<DrawerChunkFallback />}>
-              {activeTab === 'TERRITORY' && <ProvinceDrawer {...props} />}
-              {activeTab === 'ECONOMY' && <EconomyDrawer {...props} />}
-              {activeTab === 'CONSTRUCTION' && <ConstructionDrawer {...props} />}
-              {activeTab === 'DIPLOMACY' && <DiplomacyDrawer {...props} />}
-              {activeTab === 'GOVERNMENT' && <GovernmentTechDrawer {...props} />}
-              {activeTab === 'MILITARY' && <MilitaryDrawer {...props} />}
-            </Suspense>
+            {activeTab === 'TERRITORY' && <ProvinceDrawer {...props} />}
+            {activeTab === 'ECONOMY' && <EconomyDrawer {...props} />}
+            {activeTab === 'CONSTRUCTION' && <ConstructionDrawer {...props} />}
+            {activeTab === 'DIPLOMACY' && <DiplomacyDrawer {...props} />}
+            {activeTab === 'GOVERNMENT' && <GovernmentTechDrawer {...props} />}
+            {activeTab === 'MILITARY' && <MilitaryDrawer {...props} />}
           </div>
         )}
       </div>

@@ -1,4 +1,26 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+
+import hudIconGold from '../../assets/images/hud_icon_gold_1796004346601.jpg';
+import hudIconPopulation from '../../assets/images/hud_icon_population_1796004347582.jpg';
+import hudIconTech from '../../assets/images/hud_icon_tech_1796004349341.jpg';
+import hudIconLegacy from '../../assets/images/hud_icon_legacy_1796004348271.jpg';
+import hudIconArmy from '../../assets/images/hud_icon_army_1796004350447.jpg';
+import hudIconManpower from '../../assets/images/hud_icon_manpower_1796004350996.jpg';
+import diploIconWar from '../../assets/images/diplo_icon_war_1796004672479.jpg';
+import diploIconOffensivePact from '../../assets/images/diplo_icon_offensive_pact_1796004672842.jpg';
+import diploIconDefensivePact from '../../assets/images/diplo_icon_defensive_pact_1796004674084.jpg';
+import diploIconTrade from '../../assets/images/diplo_icon_trade_1796004676020.jpg';
+import diploIconNonAggression from '../../assets/images/diplo_icon_non_aggression_1796004678959.jpg';
+import diploIconVassal from '../../assets/images/diplo_icon_vassal_1796004676378.jpg';
+import navIconProvince from '../../assets/images/nav_icon_province_1796005455278.jpg';
+import navIconEconomy from '../../assets/images/nav_icon_economy_1796005457501.jpg';
+import navIconConstruction from '../../assets/images/nav_icon_construction_1796005457917.jpg';
+import navIconDiplomacy from '../../assets/images/nav_icon_diplomacy_1796005460667.jpg';
+import navIconGovernment from '../../assets/images/nav_icon_government_1796005457690.jpg';
+import mapIconReligion from '../../assets/images/map_icon_religion_1796005458881.jpg';
+import mapIconCulture from '../../assets/images/map_icon_culture_1796005463775.jpg';
+import mapIconTerrain from '../../assets/images/map_icon_terrain_1796005462203.jpg';
+import mapIconWeather from '../../assets/images/map_icon_weather_1796005485265.jpg';
 
 export type AoH3PaintedEmblemId =
   | 'gold'
@@ -24,91 +46,41 @@ export type AoH3PaintedEmblemId =
   | 'map_weather';
 
 export const AOH3_EMBLEM_URLS: Record<AoH3PaintedEmblemId, string> = {
-  gold: new URL(
-    '../../assets/images/hud_icon_gold_1796004346601.jpg',
-    import.meta.url
-  ).href,
-  population: new URL(
-    '../../assets/images/hud_icon_population_1796004347582.jpg',
-    import.meta.url
-  ).href,
-  tech: new URL(
-    '../../assets/images/hud_icon_tech_1796004349341.jpg',
-    import.meta.url
-  ).href,
-  legacy: new URL(
-    '../../assets/images/hud_icon_legacy_1796004348271.jpg',
-    import.meta.url
-  ).href,
-  army: new URL(
-    '../../assets/images/hud_icon_army_1796004350447.jpg',
-    import.meta.url
-  ).href,
-  manpower: new URL(
-    '../../assets/images/hud_icon_manpower_1796004350996.jpg',
-    import.meta.url
-  ).href,
-  war: new URL(
-    '../../assets/images/diplo_icon_war_1796004672479.jpg',
-    import.meta.url
-  ).href,
-  offensive_pact: new URL(
-    '../../assets/images/diplo_icon_offensive_pact_1796004672842.jpg',
-    import.meta.url
-  ).href,
-  defensive_pact: new URL(
-    '../../assets/images/diplo_icon_defensive_pact_1796004674084.jpg',
-    import.meta.url
-  ).href,
-  trade: new URL(
-    '../../assets/images/diplo_icon_trade_1796004676020.jpg',
-    import.meta.url
-  ).href,
-  non_aggression: new URL(
-    '../../assets/images/diplo_icon_non_aggression_1796004678959.jpg',
-    import.meta.url
-  ).href,
-  vassal: new URL(
-    '../../assets/images/diplo_icon_vassal_1796004676378.jpg',
-    import.meta.url
-  ).href,
-  nav_province: new URL(
-    '../../assets/images/nav_icon_province_1796005455278.jpg',
-    import.meta.url
-  ).href,
-  nav_economy: new URL(
-    '../../assets/images/nav_icon_economy_1796005457501.jpg',
-    import.meta.url
-  ).href,
-  nav_construction: new URL(
-    '../../assets/images/nav_icon_construction_1796005457917.jpg',
-    import.meta.url
-  ).href,
-  nav_diplomacy: new URL(
-    '../../assets/images/nav_icon_diplomacy_1796005460667.jpg',
-    import.meta.url
-  ).href,
-  nav_government: new URL(
-    '../../assets/images/nav_icon_government_1796005457690.jpg',
-    import.meta.url
-  ).href,
-  map_religion: new URL(
-    '../../assets/images/map_icon_religion_1796005458881.jpg',
-    import.meta.url
-  ).href,
-  map_culture: new URL(
-    '../../assets/images/map_icon_culture_1796005463775.jpg',
-    import.meta.url
-  ).href,
-  map_terrain: new URL(
-    '../../assets/images/map_icon_terrain_1796005462203.jpg',
-    import.meta.url
-  ).href,
-  map_weather: new URL(
-    '../../assets/images/map_icon_weather_1796005485265.jpg',
-    import.meta.url
-  ).href,
+  gold: hudIconGold,
+  population: hudIconPopulation,
+  tech: hudIconTech,
+  legacy: hudIconLegacy,
+  army: hudIconArmy,
+  manpower: hudIconManpower,
+  war: diploIconWar,
+  offensive_pact: diploIconOffensivePact,
+  defensive_pact: diploIconDefensivePact,
+  trade: diploIconTrade,
+  non_aggression: diploIconNonAggression,
+  vassal: diploIconVassal,
+  nav_province: navIconProvince,
+  nav_economy: navIconEconomy,
+  nav_construction: navIconConstruction,
+  nav_diplomacy: navIconDiplomacy,
+  nav_government: navIconGovernment,
+  map_religion: mapIconReligion,
+  map_culture: mapIconCulture,
+  map_terrain: mapIconTerrain,
+  map_weather: mapIconWeather,
 };
+
+// Eagerly preload and decode all HUD and navigation emblems at module load
+const preloadedEmblemImages: HTMLImageElement[] = [];
+if (typeof window !== 'undefined' && typeof Image !== 'undefined') {
+  Object.values(AOH3_EMBLEM_URLS).forEach((src) => {
+    if (!src) return;
+    const img = new Image();
+    img.decoding = 'sync';
+    img.src = src;
+    preloadedEmblemImages.push(img);
+    img.decode?.().catch(() => undefined);
+  });
+}
 
 interface AoH3PaintedEmblemProps {
   id: AoH3PaintedEmblemId;
@@ -133,13 +105,18 @@ export const AoH3PaintedEmblem: React.FC<AoH3PaintedEmblemProps> = ({
 }) => {
   const [failed, setFailed] = useState(false);
 
-  if (failed && fallback) {
+  useEffect(() => {
+    setFailed(false);
+  }, [id]);
+
+  const src = AOH3_EMBLEM_URLS[id];
+  if ((failed || !src) && fallback) {
     return <>{fallback}</>;
   }
 
   return (
     <img
-      src={AOH3_EMBLEM_URLS[id]}
+      src={src}
       alt=""
       aria-hidden="true"
       loading="eager"
@@ -149,3 +126,4 @@ export const AoH3PaintedEmblem: React.FC<AoH3PaintedEmblemProps> = ({
     />
   );
 };
+

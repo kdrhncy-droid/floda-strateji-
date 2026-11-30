@@ -200,6 +200,9 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
   }, [territories, playerSeaArmies, relevantMovements, playerNation.id]);
 
   const { rankedList, playerRankIndex } = useMemo(() => {
+    if (militaryTab !== "RANKINGS") {
+      return { rankedList: [], playerRankIndex: -1 };
+    }
     const list = computeWorldPowerRankings(
       nations,
       territories,
@@ -212,7 +215,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
       rankedList: list,
       playerRankIndex: list.findIndex((r) => r.nation.id === playerNation.id),
     };
-  }, [territories, nations, movements, playerNation.id, rankingSortBy, gameMode]);
+  }, [militaryTab, territories, nations, movements, playerNation.id, rankingSortBy, gameMode]);
 
   const bannerCfg =
     militaryTab === "TREE"

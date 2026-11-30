@@ -16,6 +16,7 @@ import {
   VERSION_RELEASES,
 } from '../../data/versionAndChangelog';
 import { useAccessibleDialog } from '../../hooks/useAccessibleDialog';
+import { useTranslation } from '../../i18n/useTranslation';
 import { forceRefreshAppCache } from '../../utils/pwaUpdateManager';
 import { sound } from '../../utils/soundEngine';
 
@@ -28,6 +29,7 @@ export const VersionAndRoadmapModal: React.FC<VersionAndRoadmapModalProps> = ({
   isOpen,
   onClose,
 }) => {
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<'CHANGELOG' | 'ROADMAP'>(
     'CHANGELOG'
   );
@@ -71,14 +73,14 @@ export const VersionAndRoadmapModal: React.FC<VersionAndRoadmapModalProps> = ({
                   id="version-roadmap-title"
                   className="font-display text-base sm:text-lg font-bold text-[#f5ecd9] truncate"
                 >
-                  Oyun Bilgisi &amp; Sürüm Kayıtları
+                  {t('version.title')}
                 </h2>
                 <span className="px-2 py-0.5 rounded-md bg-[#2a2015] border border-[#caa15a]/55 text-[11px] font-mono-num font-bold text-[#e0b86e]">
                   v{APP_VERSION}
                 </span>
               </div>
               <p className="text-[11px] text-[#b9aa92] truncate">
-                Floda: Çağların Hükümdarı · Resmi Sürüm ve Yol Haritası
+                {t('version.subtitle')}
               </p>
             </div>
           </div>
@@ -89,7 +91,7 @@ export const VersionAndRoadmapModal: React.FC<VersionAndRoadmapModalProps> = ({
               sound.playClick();
               onClose();
             }}
-            aria-label="Kapat"
+            aria-label={t('common.close')}
             className="min-h-[40px] min-w-[40px] rounded-xl bg-[#241c14] hover:bg-[#31261b] border border-[#caa15a]/35 flex items-center justify-center text-[#d8cbb5] hover:text-white transition-colors cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
@@ -113,9 +115,9 @@ export const VersionAndRoadmapModal: React.FC<VersionAndRoadmapModalProps> = ({
           </div>
           <div className="text-right text-[11px] text-[#b9aa92]">
             <div className="font-mono-num text-[#e0b86e] font-bold">
-              Aktif Sürüm: v{APP_VERSION}
+              {t('version.activeVersion', { version: APP_VERSION })}
             </div>
-            <div>Çevrimdışı PWA Destekli</div>
+            <div>{t('version.pwaBadge')}</div>
           </div>
         </div>
 
@@ -135,7 +137,7 @@ export const VersionAndRoadmapModal: React.FC<VersionAndRoadmapModalProps> = ({
               }`}
             >
               <History className="w-4 h-4 shrink-0" />
-              <span>Sürüm Notları</span>
+              <span>{t('version.tabChangelog')}</span>
             </button>
             <button
               type="button"
@@ -150,7 +152,7 @@ export const VersionAndRoadmapModal: React.FC<VersionAndRoadmapModalProps> = ({
               }`}
             >
               <Compass className="w-4 h-4 shrink-0" />
-              <span>Gelecek Yol Haritası</span>
+              <span>{t('version.tabRoadmap')}</span>
             </button>
           </div>
         </div>
@@ -174,7 +176,7 @@ export const VersionAndRoadmapModal: React.FC<VersionAndRoadmapModalProps> = ({
                     </span>
                     {release.isCurrent && (
                       <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-[10.5px] font-bold text-emerald-300">
-                        Güncel Sürüm
+                        {t('version.currentBadge')}
                       </span>
                     )}
                   </div>
@@ -203,7 +205,7 @@ export const VersionAndRoadmapModal: React.FC<VersionAndRoadmapModalProps> = ({
               >
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span className="px-2 py-0.5 rounded bg-[#2a2015] border border-[#caa15a]/45 text-xs font-mono-num font-bold text-[#e0b86e]">
-                    Hedef: v{milestone.targetVersion}
+                    {t('version.targetPrefix', { version: milestone.targetVersion })}
                   </span>
                   <span className="px-2 py-0.5 rounded bg-[#caa15a]/15 border border-[#caa15a]/35 text-[10.5px] font-semibold text-[#e7ca8b]">
                     {milestone.statusLabel}
@@ -228,7 +230,7 @@ export const VersionAndRoadmapModal: React.FC<VersionAndRoadmapModalProps> = ({
         {/* Footer Cache Refresh Utility */}
         <div className="px-4 py-3 sm:px-5 bg-[#1b1510] border-t border-[#caa15a]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="text-[11px] text-[#b9aa92]">
-            Yeni bir güncelleme yayınlandıysa kayıtlı oyunların silinmeden önbelleği yenileyebilirsin.
+            {t('version.footerNote')}
           </div>
           <button
             type="button"
@@ -243,8 +245,8 @@ export const VersionAndRoadmapModal: React.FC<VersionAndRoadmapModalProps> = ({
             />
             <span>
               {isRefreshingCache
-                ? 'Yenileniyor...'
-                : 'Son Sürümü Denetle & Yenile'}
+                ? t('version.refreshingBtn')
+                : t('version.refreshBtn')}
             </span>
           </button>
         </div>

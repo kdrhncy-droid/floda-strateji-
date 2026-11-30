@@ -19,6 +19,10 @@ import {
   prewarmMapGeometryCacheChunked,
 } from '../map/spatialIndex';
 import { TECH_ARTWORK_MAP } from './drawers/techArtwork';
+import { AOH3_EMBLEM_URLS } from './common/AoH3PaintedEmblem';
+import { LEGACY_AND_INVESTMENT_PRELOAD_URLS } from '../assets/aoh3MediaCatalog';
+import { useTranslation } from '../i18n/useTranslation';
+import { TranslationKey } from '../i18n/translations';
 
 import warRoomArt from '../assets/images/floda_main_menu_war_room_1795459892773.jpg';
 import siegeBastionArt from '../assets/images/floda_loading_siege_bastion_1795459892243.jpg';
@@ -97,6 +101,8 @@ function prefetchUiChunks(): Promise<void> {
     import('./CrisisAndNewsModal').catch(() => undefined),
     import('./SystemAndSaveModal').catch(() => undefined),
     import('./modals/CampaignOutcomeModal').catch(() => undefined),
+    import('./modals/FullScreenTechTreeModal').catch(() => undefined),
+    import('./modals/LegacyFullscreenModal').catch(() => undefined),
   ];
   return Promise.all(imports).then(() => undefined);
 }
@@ -106,6 +112,7 @@ export const LoadingSplashScreen: React.FC<LoadingSplashScreenProps> = ({
   nations,
   onComplete,
 }) => {
+  const { t } = useTranslation();
   const hardwareProfile = useMemo(() => detectHardwareProfile(), []);
 
   const [slideIndex, setSlideIndex] = useState<number>(() =>
@@ -247,6 +254,8 @@ export const LoadingSplashScreen: React.FC<LoadingSplashScreenProps> = ({
           targetMenuArt,
           ...HISTORICAL_ART_SLIDES.map((s) => s.src),
           ...Object.values(TECH_ARTWORK_MAP).map((a) => a.src),
+          ...Object.values(AOH3_EMBLEM_URLS),
+          ...LEGACY_AND_INVESTMENT_PRELOAD_URLS,
         ])
       );
 
@@ -267,7 +276,7 @@ export const LoadingSplashScreen: React.FC<LoadingSplashScreenProps> = ({
           ),
           prefetchUiChunks().finally(bumpMediaProgress),
         ]),
-        new Promise((r) => setTimeout(r, 1400)),
+        new Promise((r) => setTimeout(r, 2400)),
       ]);
       if (cancelled) return;
 
@@ -314,6 +323,11 @@ export const LoadingSplashScreen: React.FC<LoadingSplashScreenProps> = ({
   const activeStage =
     BOOT_STAGES.find((s) => s.id === activeStageId) || BOOT_STAGES[0];
   const activeTip = STRATEGY_LOADING_TIPS[tipIndex];
+  const slideCaption = t(`boot.slide.${slideIndex}.caption` as TranslationKey);
+  const slideEra = t(`boot.slide.${slideIndex}.era` as TranslationKey);
+  const stageTitle = t(`boot.stage.${activeStage.id}.title` as TranslationKey);
+  const stageDetail = t(`boot.stage.${activeStage.id}.detail` as TranslationKey);
+  const tierLabel = t(`boot.tier.${hardwareProfile.tier}` as TranslationKey);
 
   return (
     <div
@@ -328,7 +342,7 @@ export const LoadingSplashScreen: React.FC<LoadingSplashScreenProps> = ({
           <img
             key={activeSlide.caption}
             src={activeSlide.src}
-            alt={activeSlide.caption}
+            alt={slideCaption}
             referrerPolicy="no-referrer"
             onError={() =>
               setBrokenImages((prev) => ({ ...prev, [slideIndex]: true }))
@@ -353,12 +367,12 @@ export const LoadingSplashScreen: React.FC<LoadingSplashScreenProps> = ({
             className="font-display text-2xl sm:text-4xl font-extrabold tracking-[0.08em] text-[#f5ecd9] drop-shadow"
             style={{ textWrap: 'balance' }}
           >
-            FLODA: ÇAĞLARIN HÜKÜMDARI
+            {t('boot.brandTitle')}
           </h1>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs sm:text-sm text-[#e0bc78]">
-            <span>{activeSlide.caption}</span>
+            <span>{slideCaption}</span>
             <span aria-hidden="true">·</span>
-            <span className="text-[#cfc3ae]">{activeSlide.era}</span>
+            <span className="text-[#cfc3ae]">{slideEra}</span>
           </div>
         </div>
 
@@ -373,7 +387,7 @@ export const LoadingSplashScreen: React.FC<LoadingSplashScreenProps> = ({
           }}
           className="aoh3-menu-btn min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-semibold text-[#e0bc78] whitespace-nowrap shrink-0 cursor-pointer"
         >
-          Menüye Geç
+          {t('boot.skipToMenu')}
         </button>
       </div>
 
@@ -382,7 +396,7 @@ export const LoadingSplashScreen: React.FC<LoadingSplashScreenProps> = ({
         <div className="aoh3-menu-panel rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1 min-w-0">
             <div className="text-xs font-semibold text-[#e0bc78]">
-              Strateji İpucu · {activeTip.title}
+              {t('boot.tipPrefix', { title: activeTip.title })}
             </div>
             <p className="text-xs sm:text-sm text-[#e3d9c6] leading-relaxed">
               {activeTip.body}
@@ -395,7 +409,7 @@ export const LoadingSplashScreen: React.FC<LoadingSplashScreenProps> = ({
             }
             className="aoh3-menu-btn self-start sm:self-center min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-semibold text-[#e0bc78] flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <span>Sonraki İpucu</span>
+            <span>{t('boot.nextTip')}</span>
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -403,14 +417,14 @@ export const LoadingSplashScreen: React.FC<LoadingSplashScreenProps> = ({
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="text-[#f0e6d2] font-medium">
-              {activeStage.title}
+              {stageTitle}
               <span className="hidden sm:inline text-[#b2a58f]">
                 {' '}
-                — {activeStage.detail}
+                — {stageDetail}
               </span>
             </div>
             <div className="flex items-center gap-2 text-[#cfc3ae] font-mono-num tabular-nums">
-              <span className="text-[#9e927d]">{hardwareProfile.label}</span>
+              <span className="text-[#9e927d]">{tierLabel}</span>
               <span aria-hidden="true">·</span>
               <span className="font-bold text-[#e0bc78]">%{progress}</span>
             </div>
@@ -421,7 +435,7 @@ export const LoadingSplashScreen: React.FC<LoadingSplashScreenProps> = ({
             aria-valuenow={progress}
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-label="Oyun yükleme ilerlemesi"
+            aria-label={t('boot.progressAria')}
             className="h-2 w-full rounded-full bg-[#1d1914] border border-[#c89d54]/30 overflow-hidden"
           >
             <div

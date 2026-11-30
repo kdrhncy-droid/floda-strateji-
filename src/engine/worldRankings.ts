@@ -43,6 +43,7 @@ export function computeWorldPowerRankings(
     string,
     { ownedCount: number; effectiveProvs: number; army: number; gdp: number }
   >();
+  const ownedTerrsByNation = new Map<string, Record<string, Territory>>();
 
   for (const t of Object.values(territories)) {
     if (!t) continue;
@@ -62,6 +63,13 @@ export function computeWorldPowerRankings(
         (t.buildings.capitalPalace || 0) * 0.15 +
         (t.buildings.nationalMuseum || 0) * 0.1);
     statsByNation.set(t.ownerId, prev);
+
+    let bucket = ownedTerrsByNation.get(t.ownerId);
+    if (!bucket) {
+      bucket = {};
+      ownedTerrsByNation.set(t.ownerId, bucket);
+    }
+    bucket[t.id] = t;
   }
 
   for (const mv of movements) {
@@ -76,6 +84,8 @@ export function computeWorldPowerRankings(
     statsByNation.set(mv.ownerId, prev);
   }
 
+  const emptyTerritories: Record<string, Territory> = {};
+
   return Object.values(nations)
     .filter((n) => !n.isEliminated)
     .map((n) => {
@@ -85,11 +95,12 @@ export function computeWorldPowerRankings(
         army: 0,
         gdp: 0,
       };
-      const metrics = computeNationTechMetrics(n, territories, gameMode);
-      const econSum = computeNationEconomySummary(n, territories);
+      const nationTerrs = ownedTerrsByNation.get(n.id) || emptyTerritories;
+      const metrics = computeNationTechMetrics(n, nationTerrs, gameMode);
+      const econSum = computeNationEconomySummary(n, nationTerrs);
       const advMods = computeTechAdvantageModifiers(n);
       const legMods = computeCivilizationLegacyModifiers(n);
-      const legBreak = computeNationLegacyBreakdown(n, territories);
+      const legBreak = computeNationLegacyBreakdown(n, nationTerrs);
       // Pure industrial & trade output (no idle treasury inflation!)
       const economyScore = Math.round(econSum.totalEconomy * 2.15);
       const armyScore = Math.round(st.army / 155 + (n.manpower || 0) / 1600);

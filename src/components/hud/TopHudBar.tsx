@@ -31,6 +31,7 @@ import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import { cleanNationName, formatTroopsShort } from '../../utils/formatters';
 import { getTechTreeForMode } from '../../data/world2026Data';
 import { sound } from '../../utils/soundEngine';
+import { useTranslation } from '../../i18n/useTranslation';
 import { AoH3TopMenu } from './AoH3TopMenu';
 import { AOH3_EMBLEM_URLS } from '../common/AoH3PaintedEmblem';
 
@@ -85,10 +86,10 @@ const HudResourceEmblem: React.FC<{
   );
 };
 
-const signed = (value: number, digits = 0) => {
+const signed = (value: number, digits = 0, locale = 'tr-TR') => {
   const rounded =
     digits > 0 ? Number(value.toFixed(digits)) : Math.round(value);
-  return `${rounded >= 0 ? '+' : ''}${rounded.toLocaleString('tr-TR')}`;
+  return `${rounded >= 0 ? '+' : ''}${rounded.toLocaleString(locale)}`;
 };
 
 /**
@@ -127,6 +128,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
   playerWorldRank,
   onOpenWorldRankings,
 }) => {
+  const { t, intlLocale } = useTranslation();
   const [visibleRecruitBadge, setVisibleRecruitBadge] =
     useState<RecruitFeedbackEvent | null>(null);
 
@@ -239,10 +241,8 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
                   );
                 }
               }}
-              aria-label="Kalıcı yatırımlar ve ülke özetini aç"
-              title={`${nationTitle} · Kalıcı Yatırımlar & Devlet Özeti · İstikrar %${Math.round(
-                playerNation.stability
-              )} · ${playerEconomy.territoryCount} eyalet`}
+              aria-label={t('hud.flagAria')}
+              title={`${nationTitle} · ${playerEconomy.territoryCount} ${t('common.provinces')}`}
               className="aoh3-crest block rounded-[3px] transition-colors hover:brightness-110 cursor-pointer"
             >
               <NationFlagCanvasBadge
@@ -258,8 +258,8 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
                 type="button"
                 data-testid="hud-world-rank-btn"
                 onClick={handleOpenRankings}
-                aria-label={`En güçlü ülkeler sıralamasını aç (Sıra #${rankDisplay})`}
-                title={`Dünya Güç Sıralaması: #${rankDisplay} — Açmak için dokun`}
+                aria-label={t('hud.rankAria', { rank: rankDisplay })}
+                title={t('hud.rankAria', { rank: rankDisplay })}
                 className="inline-flex items-center gap-0.5 text-[#f3ead7] hover:text-[#e0b86e] transition-colors cursor-pointer"
               >
                 <Star className="h-2.5 w-2.5 fill-[#e0b86e] text-[#e0b86e] shrink-0" />
@@ -267,7 +267,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
               </button>
               <span className="aoh3-crest-ribbon-sep" />
               <span
-                title={`${playerEconomy.territoryCount} eyalet`}
+                title={`${playerEconomy.territoryCount} ${t('common.provinces')}`}
                 className="inline-flex items-center gap-0.5"
               >
                 <Flag className="h-2 w-2 text-[#d8b471] shrink-0" />
@@ -281,8 +281,8 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
             type="button"
             data-testid="hud-world-rank-landscape-btn"
             onClick={handleOpenRankings}
-            aria-label={`En güçlü ülkeler sıralamasını aç (Sıra #${rankDisplay})`}
-            title={`Dünya Güç Sıralaması: #${rankDisplay}`}
+            aria-label={t('hud.rankAria', { rank: rankDisplay })}
+            title={t('hud.rankAria', { rank: rankDisplay })}
             className="hidden [@media(max-height:540px)_and_(orientation:landscape)]:inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#14100c] border border-[#caa15a]/45 text-[10px] font-mono-num font-bold text-[#e0b86e] hover:border-[#e0b86e] cursor-pointer shrink-0"
           >
             <Star className="h-2.5 w-2.5 fill-[#e0b86e] text-[#e0b86e] shrink-0" />
@@ -298,8 +298,8 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
               sound.playClick();
               onTogglePause();
             }}
-            title={`${speed === 0 ? 'Devam et' : 'Duraklat'} (Boşluk) · ${hourLabel}`}
-            aria-label={speed === 0 ? 'Oyunu devam ettir' : 'Oyunu duraklat'}
+            title={`${speed === 0 ? t('hud.resume') : t('hud.pause')} · ${hourLabel}`}
+            aria-label={speed === 0 ? t('hud.resumeAria') : t('hud.pauseAria')}
             className={`aoh3-topbtn ${speed === 0 ? 'is-paused' : ''}`}
           >
             {speed === 0 ? (
@@ -323,7 +323,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
           {showZoomControls && (
             <div
               className="hidden sm:flex items-center gap-0.5 shrink-0"
-              aria-label="Harita yakınlaştırma"
+              aria-label={t('hud.zoomAria')}
             >
               <button
                 type="button"
@@ -331,8 +331,8 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
                   sound.playClick();
                   onZoomOut?.();
                 }}
-                title="Haritayı uzaklaştır"
-                aria-label="Haritayı uzaklaştır"
+                title={t('hud.zoomOut')}
+                aria-label={t('hud.zoomOut')}
                 className="aoh3-topbtn"
               >
                 <Minus className="h-3.5 w-3.5" />
@@ -343,8 +343,8 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
                   sound.playClick();
                   onZoomIn?.();
                 }}
-                title="Haritayı yakınlaştır"
-                aria-label="Haritayı yakınlaştır"
+                title={t('hud.zoomIn')}
+                aria-label={t('hud.zoomIn')}
                 className="aoh3-topbtn"
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -378,9 +378,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
             sound.playClick();
             onSetActiveTab(activeTab === 'ECONOMY' ? 'NONE' : 'ECONOMY');
           }}
-          title={`Hazine: ${playerNation.treasury.toLocaleString(
-            'tr-TR'
-          )} altın · Günlük net ${signed(playerEconomy.netDailyGold, 1)}`}
+          title={`${playerNation.treasury.toLocaleString(intlLocale)} ${t('common.gold')} · ${signed(playerEconomy.netDailyGold, 1, intlLocale)}`}
           className={cellClass('ECONOMY')}
         >
           <HudResourceEmblem
@@ -389,14 +387,14 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
           />
           <span className="aoh3-stat-body">
             <span className="aoh3-stat-value">
-              {playerNation.treasury.toLocaleString('tr-TR')}
+              {playerNation.treasury.toLocaleString(intlLocale)}
             </span>
             <span
               className={`aoh3-stat-sub ${
                 playerEconomy.netDailyGold >= 0 ? 'is-up' : 'is-down'
               }`}
             >
-              {signed(playerEconomy.netDailyGold, 1)}
+              {signed(playerEconomy.netDailyGold, 1, intlLocale)}
             </span>
           </span>
         </button>
@@ -407,12 +405,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
             sound.playClick();
             onSetActiveTab(activeTab === 'ECONOMY' ? 'NONE' : 'ECONOMY');
           }}
-          title={`Nüfus: ${Math.round(
-            playerEconomy.totalPopulation
-          ).toLocaleString('tr-TR')} bin · Günlük vergi ${signed(
-            playerEconomy.taxIncome,
-            1
-          )}`}
+          title={`${Math.round(playerEconomy.totalPopulation).toLocaleString(intlLocale)}K · ${signed(playerEconomy.taxIncome, 1, intlLocale)}`}
           className={cellClass('ECONOMY')}
         >
           <HudResourceEmblem
@@ -422,7 +415,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
           <span className="aoh3-stat-body">
             <span className="aoh3-stat-value">{populationLabel}</span>
             <span className="aoh3-stat-sub is-up">
-              {signed(playerEconomy.taxIncome, 1)}
+              {signed(playerEconomy.taxIncome, 1, intlLocale)}
             </span>
           </span>
         </button>
@@ -443,13 +436,13 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
               playerNation.activeResearch
                 ? `${
                     activeTechShortLabel ? `${activeTechShortLabel} · ` : ''
-                  }Araştırma %${researchPct} · ${researchDays} gün kaldı`
-                : 'Bilim boşta · Araştırma başlatmak için dokun'
-            } · Aylık +${playerEconomy.effectiveMonthlyResearch.toFixed(
+                  }%${researchPct} · ${researchDays}d`
+                : '0%'
+            } · +${playerEconomy.effectiveMonthlyResearch.toFixed(
               1
-            )} / Maks. ${playerEconomy.maxMonthlyResearchCap.toFixed(1)}${
+            )}/${t('common.monthShort')} / ${playerEconomy.maxMonthlyResearchCap.toFixed(1)}${
               unspentAdvPoints > 0
-                ? ` · ${unspentAdvPoints} Harcanmamış Avantaj Puanı!`
+                ? ` · +${unspentAdvPoints}`
                 : ''
             }`
           }
@@ -479,7 +472,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
                 playerNation.activeResearch ? 'is-up' : 'is-muted'
               }`}
             >
-              +{playerEconomy.effectiveMonthlyResearch.toFixed(1)}/ay
+              +{playerEconomy.effectiveMonthlyResearch.toFixed(1)}/{t('common.monthShort')}
             </span>
           </span>
         </button>
@@ -495,11 +488,9 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
               onSetActiveTab(activeTab === 'GOVERNMENT' ? 'NONE' : 'GOVERNMENT');
             }
           }}
-          title={`Medeniyet Mirası: ${getNationLegacyPoints(playerNation).toFixed(
-            1
-          )} Puan · Aylık +${(playerEconomy.monthlyLegacyGain ?? 1.5).toFixed(
-            2
-          )} · Tam Ekran Miras Salonunu açmak için dokun`}
+          title={`${getNationLegacyPoints(playerNation).toFixed(1)} · +${(
+            playerEconomy.monthlyLegacyGain ?? 1.5
+          ).toFixed(2)}/${t('common.monthShort')}`}
           className="aoh3-stat"
         >
           <HudResourceEmblem
@@ -511,7 +502,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
               {Math.floor(getNationLegacyPoints(playerNation))}
             </span>
             <span className="aoh3-stat-sub is-up">
-              +{(playerEconomy.monthlyLegacyGain ?? 1.5).toFixed(1)}/ay
+              +{(playerEconomy.monthlyLegacyGain ?? 1.5).toFixed(1)}/{t('common.monthShort')}
             </span>
           </span>
         </button>
@@ -523,12 +514,9 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
             sound.playClick();
             onSetActiveTab(activeTab === 'MILITARY' ? 'NONE' : 'MILITARY');
           }}
-          title={`Ordu: ${Math.round(
-            playerEconomy.totalGarrison
-          ).toLocaleString('tr-TR')} asker · Günlük bakım ${signed(
-            -playerEconomy.militaryUpkeep,
-            1
-          )} · Ordularım ve Birlik Ağacı için dokun`}
+          title={`${Math.round(playerEconomy.totalGarrison).toLocaleString(
+            intlLocale
+          )} ${t('common.soldiers')} · ${signed(-playerEconomy.militaryUpkeep, 1, intlLocale)}`}
           className={`${cellClass('MILITARY')} aoh3-stat-army ${
             visibleRecruitBadge
               ? 'ring-1 ring-emerald-400/70 bg-emerald-500/15 animate-pulse'
@@ -552,7 +540,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
               )}
             </span>
             <span className="aoh3-stat-sub is-down">
-              {signed(-playerEconomy.militaryUpkeep, 1)}
+              {signed(-playerEconomy.militaryUpkeep, 1, intlLocale)}
             </span>
           </span>
         </button>
@@ -565,14 +553,10 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
           }}
           title={
             typeof playerManpowerCap === 'number'
-              ? `İnsan Gücü: ${Math.round(
-                  playerNation.manpower
-                ).toLocaleString('tr-TR')} / ${playerManpowerCap.toLocaleString(
-                  'tr-TR'
-                )}`
-              : `İnsan Gücü: ${Math.round(playerNation.manpower).toLocaleString(
-                  'tr-TR'
-                )}`
+              ? `${Math.round(playerNation.manpower).toLocaleString(
+                  intlLocale
+                )} / ${playerManpowerCap.toLocaleString(intlLocale)}`
+              : `${Math.round(playerNation.manpower).toLocaleString(intlLocale)}`
           }
           className={cellClass('MILITARY')}
         >
@@ -587,7 +571,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
                 isManpowerFull ? 'text-[#d8b471]' : 'is-up'
               }`}
             >
-              {isManpowerFull ? 'MAX' : `+${manpowerGrowthLabel}`}
+              {isManpowerFull ? t('common.max') : `+${manpowerGrowthLabel}`}
             </span>
           </span>
         </button>

@@ -5,6 +5,7 @@ import {
   EyeOff,
   Gamepad2,
   Keyboard,
+  Languages,
   Map,
   Sparkles,
   Volume2,
@@ -24,6 +25,11 @@ import {
   MAP_LABEL_SCALE_OPTIONS,
   UI_SCALE_OPTIONS,
 } from '../../engine/gameSettings';
+import {
+  SUPPORTED_LANGUAGES,
+  TranslationKey,
+} from '../../i18n/translations';
+import { useTranslation } from '../../i18n/useTranslation';
 import { sound } from '../../utils/soundEngine';
 
 export type SettingsCategoryId =
@@ -44,20 +50,25 @@ interface CategorizedSettingsPanelProps {
 
 const CATEGORY_TABS: ReadonlyArray<{
   id: SettingsCategoryId;
-  label: string;
+  labelKey: TranslationKey;
   testId: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: 'GRAPHICS', label: 'Grafik', testId: 'settings-tab-graphics', icon: Cpu },
-  { id: 'MAP', label: 'Harita', testId: 'settings-tab-map', icon: Map },
-  { id: 'AUDIO', label: 'Ses', testId: 'settings-tab-audio', icon: Volume2 },
-  { id: 'GAMEPLAY', label: 'Oynanış & AI', testId: 'settings-tab-gameplay', icon: Gamepad2 },
-  { id: 'SHORTCUTS', label: 'Kısayollar', testId: 'settings-tab-shortcuts', icon: Keyboard },
+  { id: 'GRAPHICS', labelKey: 'settings.tab.GRAPHICS', testId: 'settings-tab-graphics', icon: Cpu },
+  { id: 'MAP', labelKey: 'settings.tab.MAP', testId: 'settings-tab-map', icon: Map },
+  { id: 'AUDIO', labelKey: 'settings.tab.AUDIO', testId: 'settings-tab-audio', icon: Volume2 },
+  { id: 'GAMEPLAY', labelKey: 'settings.tab.GAMEPLAY', testId: 'settings-tab-gameplay', icon: Gamepad2 },
+  { id: 'SHORTCUTS', labelKey: 'settings.tab.SHORTCUTS', testId: 'settings-tab-shortcuts', icon: Keyboard },
 ];
 
-const SHORTCUT_GROUPS: ReadonlyArray<
-  'Zaman & Kamera' | 'Harita Modları' | 'Ordu & Yönetim'
-> = ['Zaman & Kamera', 'Harita Modları', 'Ordu & Yönetim'];
+const SHORTCUT_GROUPS: ReadonlyArray<{
+  key: 'Zaman & Kamera' | 'Harita Modları' | 'Ordu & Yönetim';
+  labelKey: TranslationKey;
+}> = [
+  { key: 'Zaman & Kamera', labelKey: 'settings.shortcutGroup.time' },
+  { key: 'Harita Modları', labelKey: 'settings.shortcutGroup.map' },
+  { key: 'Ordu & Yönetim', labelKey: 'settings.shortcutGroup.army' },
+];
 
 export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> = ({
   settings,
@@ -66,6 +77,7 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
   onToggleSound,
   audioExtraSlot,
 }) => {
+  const { language, t } = useTranslation(settings.language);
   const [activeCategory, setActiveCategory] = useState<SettingsCategoryId>('GRAPHICS');
   const [localSoundEnabled, setLocalSoundEnabled] = useState<boolean>(() => sound.enabled);
 
@@ -89,10 +101,53 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
 
   return (
     <div className="space-y-4">
+      {/* Always-accessible Game Language Switcher */}
+      <section
+        data-testid="language-selector"
+        className="rounded-xl bg-[#13110e] border border-[#c89d54]/30 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <Languages className="w-4 h-4 text-[#c89d54] shrink-0" />
+          <div className="min-w-0">
+            <div className="text-xs font-bold text-[#e0bc78]">
+              {t('settings.languageTitle')}
+            </div>
+            <div className="text-[11px] text-[#b2a58f] truncate">
+              {t('settings.languageDesc')}
+            </div>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-1.5 shrink-0 sm:w-[210px]">
+          {SUPPORTED_LANGUAGES.map((langOpt) => {
+            const active = language === langOpt.id;
+            return (
+              <button
+                key={langOpt.id}
+                type="button"
+                aria-pressed={active}
+                data-testid={`lang-btn-${langOpt.id}`}
+                onClick={() => {
+                  sound.playClick();
+                  onUpdateSettings({ language: langOpt.id });
+                }}
+                className={`min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[#c89d54] text-[#110f0d] border-[#e0bc78]'
+                    : 'bg-[#1c1814] border-[#342d24] text-[#cfc3ae] hover:border-[#7a5e2f]'
+                }`}
+              >
+                <span className="text-[10px] font-mono-num opacity-80">{langOpt.code}</span>
+                <span>{langOpt.nativeLabel}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
       {/* Category Tab Strip */}
       <div
         role="tablist"
-        aria-label="Ayar kategorileri"
+        aria-label={t('settings.categoriesAria')}
         className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-0.5 px-0.5"
       >
         {CATEGORY_TABS.map((tab) => {
@@ -116,7 +171,7 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
               }`}
             >
               <Icon className="w-3.5 h-3.5 shrink-0" />
-              <span>{tab.label}</span>
+              <span>{t(tab.labelKey)}</span>
             </button>
           );
         })}
@@ -128,10 +183,10 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
           <section className="rounded-xl bg-[#13110e] border border-[#342d24] p-3.5 sm:p-4 space-y-3">
             <div>
               <h3 className="text-xs sm:text-sm font-bold text-[#e0bc78]">
-                Harita Çözünürlüğü ve Grafik Kalitesi
+                {t('settings.graphicsQualityTitle')}
               </h3>
               <p className="text-[11px] text-[#b2a58f] mt-0.5">
-                Cihazınızın pil ömrüne veya ekran keskinliğine göre piksel ölçeğini belirleyin.
+                {t('settings.graphicsQualityDesc')}
               </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -153,10 +208,10 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
                     }`}
                   >
                     <div className="text-xs font-bold text-[#e0bc78]">
-                      {opt.label}
+                      {t(`settings.graphics.${opt.value}.label` as TranslationKey)}
                     </div>
                     <div className="text-[11px] text-[#b2a58f] mt-0.5 leading-snug">
-                      {opt.desc}
+                      {t(`settings.graphics.${opt.value}.desc` as TranslationKey)}
                     </div>
                   </button>
                 );
@@ -183,12 +238,12 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
               <div className="min-w-0">
                 <div className="text-xs font-bold text-[#f0e6d2] flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-[#c89d54] shrink-0" />
-                  <span>Akıcı Ordu ve Kuşatma Animasyonları (60 FPS)</span>
+                  <span>{t('settings.smoothArmyTitle')}</span>
                 </div>
                 <div className="text-[11px] text-[#b2a58f] mt-0.5">
                   {(settings.smoothArmyAnimations ?? true)
-                    ? 'Yürüyen ordular ve savaş efektleri yüksek kare hızında kesintisiz akar.'
-                    : 'Enerji tasarrufu: Harita yalnızca veri değişiminde yenilenir.'}
+                    ? t('settings.smoothArmyOnDesc')
+                    : t('settings.smoothArmyOffDesc')}
                 </div>
               </div>
               <span
@@ -198,17 +253,17 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
                     : 'bg-[#2b251e] text-[#cfc3ae]'
                 }`}
               >
-                {(settings.smoothArmyAnimations ?? true) ? 'Açık' : 'Kapalı'}
+                {(settings.smoothArmyAnimations ?? true) ? t('common.on') : t('common.off')}
               </span>
             </button>
 
             <div className="pt-2 border-t border-[#2a241d] space-y-2">
               <div>
                 <div className="text-xs font-bold text-[#e0bc78]">
-                  Arayüz (HUD) Ölçeği
+                  {t('settings.uiScaleTitle')}
                 </div>
                 <p className="text-[11px] text-[#b2a58f] mt-0.5">
-                  Mobil veya masaüstü ekranınızda menü ve düğme boyutunu ayarlayın.
+                  {t('settings.uiScaleDesc')}
                 </p>
               </div>
               <div className="grid grid-cols-3 gap-2">
@@ -219,7 +274,7 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
                       key={opt.value}
                       type="button"
                       aria-pressed={active}
-                      title={opt.desc}
+                      title={t(`settings.uiScale.${opt.value}.desc` as TranslationKey)}
                       onClick={() => {
                         sound.playClick();
                         onUpdateSettings({ uiScale: opt.value });
@@ -230,7 +285,7 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
                           : 'bg-[#1c1814] border-[#342d24] text-[#cfc3ae] hover:border-[#7a5e2f]'
                       }`}
                     >
-                      {opt.label}
+                      {t(`settings.uiScale.${opt.value}.label` as TranslationKey)}
                     </button>
                   );
                 })}
@@ -246,10 +301,10 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
           <section className="rounded-xl bg-[#13110e] border border-[#342d24] p-3.5 sm:p-4 space-y-3">
             <div>
               <h3 className="text-xs sm:text-sm font-bold text-[#e0bc78]">
-                Sınır Çizgisi Kalınlığı
+                {t('settings.borderThicknessTitle')}
               </h3>
               <p className="text-[11px] text-[#b2a58f] mt-0.5">
-                Ülke ve eyalet sınırlarının haritadaki vurgu kalınlığını özelleştirin.
+                {t('settings.borderThicknessDesc')}
               </p>
             </div>
             <div className="grid grid-cols-3 gap-2">
@@ -271,7 +326,7 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
                         : 'bg-[#1c1814] border-[#342d24] text-[#cfc3ae] hover:border-[#7a5e2f]'
                     }`}
                   >
-                    {opt.label}
+                    {t(`settings.border.${opt.value}.label` as TranslationKey)}
                   </button>
                 );
               })}
@@ -282,10 +337,10 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
             <div className="space-y-2">
               <div>
                 <div className="text-xs font-bold text-[#e0bc78]">
-                  Harita Yazı Boyutu
+                  {t('settings.mapLabelScaleTitle')}
                 </div>
                 <p className="text-[11px] text-[#b2a58f] mt-0.5">
-                  Başkent ve şehir isimlerinin kartografik yazı ölçeği.
+                  {t('settings.mapLabelScaleDesc')}
                 </p>
               </div>
               <div className="grid grid-cols-3 gap-2">
@@ -307,7 +362,7 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
                           : 'bg-[#1c1814] border-[#342d24] text-[#cfc3ae] hover:border-[#7a5e2f]'
                       }`}
                     >
-                      {opt.label}
+                      {t(`settings.mapScale.${opt.value}.label` as TranslationKey)}
                     </button>
                   );
                 })}
@@ -317,10 +372,10 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
             <div className="pt-3 border-t border-[#2a241d] space-y-2">
               <div>
                 <div className="text-xs font-bold text-[#e0bc78]">
-                  Şehir Etiketi Yoğunluğu
+                  {t('settings.mapLabelDensityTitle')}
                 </div>
                 <p className="text-[11px] text-[#b2a58f] mt-0.5">
-                  Eyalet isimlerinin hangi yakınlaştırma düzeyinde görüneceğini seçin.
+                  {t('settings.mapLabelDensityDesc')}
                 </p>
               </div>
               <div className="grid grid-cols-3 gap-2">
@@ -342,7 +397,7 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
                           : 'bg-[#1c1814] border-[#342d24] text-[#cfc3ae] hover:border-[#7a5e2f]'
                       }`}
                     >
-                      {opt.label}
+                      {t(`settings.mapDensity.${opt.value}.label` as TranslationKey)}
                     </button>
                   );
                 })}
@@ -370,12 +425,12 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
                     ) : (
                       <EyeOff className="w-4 h-4 text-[#9e927d] shrink-0" />
                     )}
-                    <span>Savaş Sisi (İstihbarat Sınırı)</span>
+                    <span>{t('settings.fogTitle')}</span>
                   </div>
                   <div className="text-[11px] text-[#b2a58f] mt-0.5">
                     {settings.fogOfWarEnabled
-                      ? 'Gerçekçi: Yalnızca sınır komşularının ve müttefiklerin orduları görünür.'
-                      : 'Kapalı: Dünyadaki tüm devletlerin garnizonları açıkça görünür.'}
+                      ? t('settings.fogOnDesc')
+                      : t('settings.fogOffDesc')}
                   </div>
                 </div>
                 <span
@@ -385,7 +440,7 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
                       : 'bg-[#2b251e] text-[#cfc3ae]'
                   }`}
                 >
-                  {settings.fogOfWarEnabled ? 'Açık' : 'Kapalı'}
+                  {settings.fogOfWarEnabled ? t('common.on') : t('common.off')}
                 </span>
               </button>
             </div>
@@ -409,12 +464,12 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
                 <div className="min-w-0">
                   <div className="text-xs font-bold text-[#f0e6d2] flex items-center gap-1.5">
                     <ZoomIn className="w-4 h-4 text-[#c89d54] shrink-0" />
-                    <span>Harita Yakınlaştırma Düğmeleri</span>
+                    <span>{t('settings.zoomControlsTitle')}</span>
                   </div>
                   <div className="text-[11px] text-[#b2a58f] mt-0.5">
                     {settings.showZoomControls
-                      ? 'Üst şeritte tarihin yanında −/+ plakası görünür.'
-                      : 'Gizli: Haritayı yalnızca sürükleyerek ve iki parmakla yakınlaştırın.'}
+                      ? t('settings.zoomControlsOnDesc')
+                      : t('settings.zoomControlsOffDesc')}
                   </div>
                 </div>
                 <span
@@ -424,7 +479,7 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
                       : 'bg-[#2b251e] text-[#cfc3ae]'
                   }`}
                 >
-                  {settings.showZoomControls ? 'Açık' : 'Kapalı'}
+                  {settings.showZoomControls ? t('common.on') : t('common.off')}
                 </span>
               </button>
             </div>
@@ -439,10 +494,10 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#2a241d]">
             <div>
               <h3 className="text-xs sm:text-sm font-bold text-[#e0bc78]">
-                Ses Kanalları ve Müzik Seviyesi
+                {t('settings.audioTitle')}
               </h3>
               <p className="text-[11px] text-[#b2a58f] mt-0.5">
-                Ana ses, arka plan müziği ve savaş efektlerini ayrı ayrı dengeleyin.
+                {t('settings.audioDesc')}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -460,7 +515,7 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
                 ) : (
                   <VolumeX className="w-3.5 h-3.5 text-[#9e927d]" />
                 )}
-                <span>{isSoundEnabled ? 'Efektler Açık' : 'Efektler Kapalı'}</span>
+                <span>{isSoundEnabled ? t('settings.sfxToggleOn') : t('settings.sfxToggleOff')}</span>
               </button>
 
               <button
@@ -470,7 +525,7 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
                 }}
                 className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#211d18] hover:bg-[#2b251e] border border-[#c89d54]/40 text-xs font-semibold text-[#e0bc78] transition-colors cursor-pointer"
               >
-                Efekt Testi
+                {t('settings.sfxTest')}
               </button>
             </div>
           </div>
@@ -479,7 +534,7 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
             {/* Master Volume */}
             <label className="block space-y-1.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-[#f0e6d2]">Ana Ses Seviyesi</span>
+                <span className="font-semibold text-[#f0e6d2]">{t('settings.masterVolume')}</span>
                 <span className="font-mono-num font-bold text-[#e0bc78]">
                   %{settings.masterVolume ?? 85}
                 </span>
@@ -501,7 +556,7 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
             {/* Music Volume */}
             <label className="block space-y-1.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-[#f0e6d2]">Arka Plan Müziği</span>
+                <span className="font-semibold text-[#f0e6d2]">{t('settings.musicVolume')}</span>
                 <span className="font-mono-num font-bold text-[#e0bc78]">
                   %{settings.musicVolume ?? 65}
                 </span>
@@ -523,7 +578,7 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
             {/* SFX Volume */}
             <label className="block space-y-1.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-[#f0e6d2]">Savaş, Kuşatma ve Arayüz Efektleri</span>
+                <span className="font-semibold text-[#f0e6d2]">{t('settings.sfxVolume')}</span>
                 <span className="font-mono-num font-bold text-[#e0bc78]">
                   %{settings.sfxVolume ?? 80}
                 </span>
@@ -562,12 +617,12 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
               >
                 <div className="min-w-0">
                   <div className="text-xs font-bold text-[#f0e6d2]">
-                    Dinamik Savaş / Barış Müziği Geçişi
+                    {t('settings.dynamicWarMusicTitle')}
                   </div>
                   <div className="text-[11px] text-[#b2a58f] mt-0.5">
                     {(settings.dynamicWarMusic ?? true)
-                      ? 'Savaş ilanında savaş senfonisine, barışta dönem temasına yumuşak geçiş yapılır.'
-                      : 'Kapalı: Seçili orkestra parçası savaşta da sabit çalmaya devam eder.'}
+                      ? t('settings.dynamicWarMusicOnDesc')
+                      : t('settings.dynamicWarMusicOffDesc')}
                   </div>
                 </div>
                 <span
@@ -577,7 +632,7 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
                       : 'bg-[#2b251e] text-[#cfc3ae]'
                   }`}
                 >
-                  {(settings.dynamicWarMusic ?? true) ? 'Açık' : 'Kapalı'}
+                  {(settings.dynamicWarMusic ?? true) ? t('common.on') : t('common.off')}
                 </span>
               </button>
             </div>
@@ -585,16 +640,16 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
             {/* SFX Preview Strip */}
             <div className="pt-2 border-t border-[#2a241d] space-y-1.5">
               <div className="text-[11px] font-semibold text-[#b2a58f]">
-                Efekt Önizleme Paleti
+                {t('settings.sfxPaletteTitle')}
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {[
-                  { label: 'Antlaşma', fn: () => sound.playTreaty() },
-                  { label: 'Savaş Davulu', fn: () => sound.playWarDrum() },
-                  { label: 'Sefer Borusu', fn: () => sound.playWarHorn() },
-                  { label: 'Çarpışma', fn: () => sound.playBattleClash() },
-                  { label: 'Kuşatma Düşüşü', fn: () => sound.playSiegeFall() },
-                  { label: 'Hazine', fn: () => sound.playCoin() },
+                  { label: t('settings.sfxCue.treaty'), fn: () => sound.playTreaty() },
+                  { label: t('settings.sfxCue.warDrum'), fn: () => sound.playWarDrum() },
+                  { label: t('settings.sfxCue.warHorn'), fn: () => sound.playWarHorn() },
+                  { label: t('settings.sfxCue.battleClash'), fn: () => sound.playBattleClash() },
+                  { label: t('settings.sfxCue.siegeFall'), fn: () => sound.playSiegeFall() },
+                  { label: t('settings.sfxCue.coin'), fn: () => sound.playCoin() },
                 ].map((cue) => (
                   <button
                     key={cue.label}
@@ -619,10 +674,10 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
           <section className="rounded-xl bg-[#13110e] border border-[#342d24] p-3.5 sm:p-4 space-y-3">
             <div>
               <h3 className="text-xs sm:text-sm font-bold text-[#e0bc78]">
-                Yapay Zekâ Saldırganlığı
+                {t('settings.aiAggressivenessTitle')}
               </h3>
               <p className="text-[11px] text-[#b2a58f] mt-0.5">
-                Komşu devletlerin savaş açma eğilimini ve seferberlik temposunu belirleyin.
+                {t('settings.aiAggressivenessDesc')}
               </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -644,10 +699,10 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
                     }`}
                   >
                     <div className="text-xs font-bold text-[#e0bc78]">
-                      {opt.label}
+                      {t(`settings.ai.${opt.value}.label` as TranslationKey)}
                     </div>
                     <div className="text-[11px] text-[#b2a58f] mt-0.5 leading-snug">
-                      {opt.desc}
+                      {t(`settings.ai.${opt.value}.desc` as TranslationKey)}
                     </div>
                   </button>
                 );
@@ -658,7 +713,7 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
           <section className="rounded-xl bg-[#13110e] border border-[#342d24] p-3.5 sm:p-4 space-y-3">
             <div className="space-y-2">
               <div className="text-xs sm:text-sm font-bold text-[#e0bc78]">
-                Kabine Kriz ve Fırsat Olayları Sıklığı
+                {t('settings.crisisFrequencyTitle')}
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {CRISIS_FREQUENCY_OPTIONS.map((opt) => {
@@ -678,7 +733,7 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
                           : 'bg-[#1c1814] border-[#342d24] text-[#cfc3ae] hover:border-[#7a5e2f]'
                       }`}
                     >
-                      {opt.label}
+                      {t(`settings.crisis.${opt.value}` as TranslationKey)}
                     </button>
                   );
                 })}
@@ -687,17 +742,19 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
 
             <div className="pt-3 border-t border-[#2a241d] space-y-2">
               <div className="text-xs font-bold text-[#e0bc78]">
-                Otomatik Kayıt (Auto-Save) Sıklığı
+                {t('settings.autoSaveTitle')}
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {AUTO_SAVE_OPTIONS.map((opt) => {
                   const active = settings.autoSaveIntervalDays === opt.value;
+                  const label = t(`settings.autoSave.${opt.value}.label` as TranslationKey);
+                  const desc = t(`settings.autoSave.${opt.value}.desc` as TranslationKey);
                   return (
                     <button
                       key={opt.value}
                       type="button"
                       aria-pressed={active}
-                      title={opt.desc}
+                      title={desc}
                       onClick={() => {
                         sound.playClick();
                         onUpdateSettings({ autoSaveIntervalDays: opt.value });
@@ -708,8 +765,8 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
                           : 'bg-[#1c1814] border-[#342d24] text-[#cfc3ae] hover:border-[#7a5e2f]'
                       }`}
                     >
-                      <div className="text-xs font-bold text-[#e0bc78]">{opt.label}</div>
-                      <div className="text-[10px] text-[#b2a58f] truncate">{opt.desc}</div>
+                      <div className="text-xs font-bold text-[#e0bc78]">{label}</div>
+                      <div className="text-[10px] text-[#b2a58f] truncate">{desc}</div>
                     </button>
                   );
                 })}
@@ -724,14 +781,14 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
         <div className="space-y-3">
           {SHORTCUT_GROUPS.map((group) => {
             const entries = KEYBOARD_SHORTCUTS_LIST.filter(
-              (item) => item.category === group
+              (item) => item.category === group.key
             );
             return (
               <section
-                key={group}
+                key={group.key}
                 className="rounded-xl bg-[#13110e] border border-[#342d24] p-3.5 space-y-2"
               >
-                <h3 className="text-xs font-bold text-[#e0bc78]">{group}</h3>
+                <h3 className="text-xs font-bold text-[#e0bc78]">{t(group.labelKey)}</h3>
                 <div className="divide-y divide-[#241f19]">
                   {entries.map((entry) => (
                     <div

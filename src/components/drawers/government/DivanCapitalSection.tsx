@@ -64,7 +64,7 @@ export const DivanCapitalSection: React.FC<DivanCapitalSectionProps> = ({
       artKey: "TREASURY" as const,
       branch: "ECONOMY" as const,
       bonus1: `Net Hazine: ${playerEconomy.netDailyGold >= 0 ? "+" : ""}${Math.round(playerEconomy.netDailyGold)} A/g`,
-      bonus2: `Vergi: %${playerNation.taxRate} · Enf: %${playerNation.inflation.toFixed(1)}`,
+      bonus2: `Enf: %${playerNation.inflation.toFixed(1)} · İstikrar: %${Math.round(playerNation.stability)}`,
     },
     {
       role: gameMode === "EMPIRES_1440" ? "Kazasker" : "Bilim Bakanı",

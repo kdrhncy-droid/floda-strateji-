@@ -57,9 +57,7 @@ import { useSimulationLoop } from './hooks/useSimulationLoop';
 import { useMapMacroController } from './hooks/useMapMacroController';
 import { BottomDrawerTab, GameModeId } from './types/game';
 
-const CommandDrawers = lazy(() =>
-  import('./components/CommandDrawers').then((m) => ({ default: m.CommandDrawers }))
-);
+import { CommandDrawers } from './components/CommandDrawers';
 const AoH3BattleOverviewModal = lazy(() =>
   import('./components/AoH3BattleOverviewModal').then((m) => ({
     default: m.AoH3BattleOverviewModal,
@@ -245,9 +243,7 @@ function GameAppInner() {
 
   const handleSetActiveTab = useCallback(
     (tab: BottomDrawerTab) => {
-      startTransition(() => {
-        actions.setActiveTab(tab);
-      });
+      actions.setActiveTab(tab);
     },
     [actions]
   );

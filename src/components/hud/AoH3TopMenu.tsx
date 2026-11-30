@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { SpeedLevel } from '../../types/game';
 import { music } from '../../engine/musicEngine';
+import { useTranslation } from '../../i18n/useTranslation';
 import { sound } from '../../utils/soundEngine';
 
 /**
@@ -61,6 +62,7 @@ export const AoH3TopMenu: React.FC<AoH3TopMenuProps> = ({
   onOpenSystemModal,
   onFocusCapital,
 }) => {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
 
@@ -90,8 +92,8 @@ export const AoH3TopMenu: React.FC<AoH3TopMenuProps> = ({
         }}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label="Divan menüsü"
-        title="Divan · zaman, müzik, haberler ve sistem"
+        aria-label={t('hud.divanAria')}
+        title={t('hud.divanTitle')}
         className={`aoh3-topbtn relative ${open ? 'is-active' : ''}`}
       >
         <Menu className="w-4 h-4" />
@@ -109,13 +111,13 @@ export const AoH3TopMenu: React.FC<AoH3TopMenuProps> = ({
           className="absolute right-0 top-full mt-1.5 w-[228px] aoh3-panel aoh3-chamfer rounded-lg z-[60] text-xs"
         >
           <div className="aoh3-panel-title rounded-t-[11px]">
-            <span className="aoh3-panel-title-text">Divan</span>
+            <span className="aoh3-panel-title-text">{t('hud.divanHeading')}</span>
             <span className="aoh3-panel-title-rule" />
             <button
               type="button"
               onClick={() => setOpen(false)}
               className="aoh3-panel-close"
-              aria-label="Divan menüsünü kapat"
+              aria-label={t('hud.divanCloseAria')}
             >
               ✕
             </button>
@@ -124,9 +126,9 @@ export const AoH3TopMenu: React.FC<AoH3TopMenuProps> = ({
           <div className="p-1.5">
             <div className="px-1.5 pb-1.5">
               <div className="flex items-center justify-between">
-                <span className="aoh3-menu-label">Zaman</span>
+                <span className="aoh3-menu-label">{t('hud.speedLabel')}</span>
                 <span className="font-mono-num text-[10px] font-bold text-[#d8b471]">
-                  {speed === 0 ? 'DURDU' : `${speed}x`}
+                  {speed === 0 ? t('hud.pausedBadge') : `${speed}x`}
                 </span>
               </div>
               <div className="mt-1 flex items-center gap-1">
@@ -136,7 +138,7 @@ export const AoH3TopMenu: React.FC<AoH3TopMenuProps> = ({
                     sound.playClick();
                     onTogglePause();
                   }}
-                  aria-label={speed === 0 ? 'Devam et' : 'Duraklat'}
+                  aria-label={speed === 0 ? t('hud.resume') : t('hud.pause')}
                   className={`aoh3-time-btn ${speed === 0 ? 'is-active' : ''}`}
                 >
                   {speed === 0 ? (
@@ -153,7 +155,7 @@ export const AoH3TopMenu: React.FC<AoH3TopMenuProps> = ({
                       sound.playClick();
                       onSetSpeed(level);
                     }}
-                    aria-label={`Hız ${level}x`}
+                    aria-label={t('hud.speedLevelAria', { level })}
                     aria-pressed={speed === level}
                     className={`aoh3-time-btn flex-1 ${speed === level ? 'is-active' : ''}`}
                   >
@@ -168,7 +170,7 @@ export const AoH3TopMenu: React.FC<AoH3TopMenuProps> = ({
             {onFocusCapital && (
               <MenuRow
                 icon={Compass}
-                label="Başkente Odakla"
+                label={t('hud.focusCapital')}
                 onClick={() => {
                   sound.playClick();
                   onFocusCapital();
@@ -178,8 +180,8 @@ export const AoH3TopMenu: React.FC<AoH3TopMenuProps> = ({
             )}
             <MenuRow
               icon={isMusicPlaying ? Music : VolumeX}
-              label="Arka Plan Müziği"
-              trailing={isMusicPlaying ? 'AÇIK' : 'KAPALI'}
+              label={t('hud.bgMusic')}
+              trailing={isMusicPlaying ? t('hud.onUpper') : t('hud.offUpper')}
               onClick={() => {
                 sound.playClick();
                 music.toggle();
@@ -187,7 +189,7 @@ export const AoH3TopMenu: React.FC<AoH3TopMenuProps> = ({
             />
             <MenuRow
               icon={Newspaper}
-              label="Haberler"
+              label={t('hud.news')}
               trailing={newsCount > 0 ? newsCount : undefined}
               onClick={() => {
                 sound.playClick();
@@ -197,7 +199,7 @@ export const AoH3TopMenu: React.FC<AoH3TopMenuProps> = ({
             />
             <MenuRow
               icon={Sliders}
-              label="Sistem & Kayıt"
+              label={t('hud.systemAndSave')}
               onClick={() => {
                 sound.playClick();
                 onOpenSystemModal();

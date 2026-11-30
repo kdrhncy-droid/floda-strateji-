@@ -42,6 +42,7 @@ import { GameSettings } from '../engine/gameSettings';
 import { SaveSlotMetadata, SaveSlotRecord } from '../engine/saveManager';
 import { NationFlagCanvasBadge } from '../map/nationFlagRenderer';
 import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
+import { useTranslation } from '../i18n/useTranslation';
 import { sound } from '../utils/soundEngine';
 import { PWAInstallButton } from './PWAInstallButton';
 import { TerrainPanoramaSvg } from './illustrations/AoH3Illustrations';
@@ -118,6 +119,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
   onPlayTimelapse,
   onShowToast,
 }) => {
+  const { t, intlLocale } = useTranslation(settings.language);
   const [menuView, setMenuView] = useState<TitleMenuView>('HOME');
   const [searchQuery, setSearchQuery] = useState('');
   const [filterTab, setFilterTab] = useState<'MAJOR' | 'ALL'>('MAJOR');
@@ -306,7 +308,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
             </h1>
             <div className="mt-1.5 flex items-center gap-3 text-[11px] font-semibold tracking-[0.22em] text-[#e0bc78] uppercase drop-shadow">
               <span className="w-8 h-px bg-[#c89d54]/70" />
-              <span>Çağların Hükümdarı</span>
+              <span>{t('title.subtitle')}</span>
               <span className="w-8 h-px bg-[#c89d54]/70" />
             </div>
           </div>
@@ -324,14 +326,14 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                 </h1>
                 <div className="mt-1 flex items-center justify-center gap-2.5 text-[10px] sm:text-[11px] font-semibold tracking-[0.2em] text-[#d8b26e] uppercase">
                   <span className="w-6 h-px bg-[#c89d54]/60" />
-                  <span>Çağların Hükümdarı</span>
+                  <span>{t('title.subtitle')}</span>
                   <span className="w-6 h-px bg-[#c89d54]/60" />
                 </div>
               </div>
 
               {/* AoH3 Classic Vertical Command Button Stack */}
               <nav
-                aria-label="Ana menü seçenekleri"
+                aria-label={t('title.navAria')}
                 className="flex flex-col gap-2"
               >
                 {hasSavedGame && mostRecentSaveMeta && (
@@ -348,7 +350,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                       <RotateCcw className="w-4 h-4 shrink-0" />
                       <span className="min-w-0">
                         <span className="block font-display text-sm font-bold tracking-wide leading-tight">
-                          Devam Et
+                          {t('title.continue')}
                         </span>
                         <span className="block text-[11px] font-medium text-[#2c2112] truncate">
                           {mostRecentSaveMeta.nationName} ·{' '}
@@ -378,7 +380,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                       }`}
                     />
                     <span className="font-display text-sm font-bold tracking-wide">
-                      Yeni Oyun
+                      {t('title.newGame')}
                     </span>
                   </span>
                   <span
@@ -405,9 +407,9 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                 >
                   <span className="flex items-center gap-2.5">
                     <FolderOpen className="w-4 h-4 text-[#c89d54] shrink-0" />
-                    <span className="text-sm font-semibold">Oyun Yükle</span>
+                    <span className="text-sm font-semibold">{t('title.loadGame')}</span>
                   </span>
-                  <span className="text-[11px] text-[#9e927d]">Kayıtlar</span>
+                  <span className="text-[11px] text-[#9e927d]">{t('title.saves')}</span>
                 </button>
 
                 <button
@@ -421,9 +423,9 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                 >
                   <span className="flex items-center gap-2.5">
                     <MapPin className="w-4 h-4 text-[#c89d54] shrink-0" />
-                    <span className="text-sm font-semibold">Haritadan Seç</span>
+                    <span className="text-sm font-semibold">{t('title.mapPicker')}</span>
                   </span>
-                  <span className="text-[11px] text-[#9e927d]">Canlı Harita</span>
+                  <span className="text-[11px] text-[#9e927d]">{t('title.liveMap')}</span>
                 </button>
 
                 <button
@@ -437,9 +439,9 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                 >
                   <span className="flex items-center gap-2.5">
                     <Film className="w-4 h-4 text-[#c89d54] shrink-0" />
-                    <span className="text-sm font-semibold">Timelapse Arşivi</span>
+                    <span className="text-sm font-semibold">{t('title.timelapseArchive')}</span>
                   </span>
-                  <span className="text-[11px] text-[#9e927d]">Çevrimdışı</span>
+                  <span className="text-[11px] text-[#9e927d]">{t('common.offline')}</span>
                 </button>
 
                 <div className="grid grid-cols-2 gap-2">
@@ -454,7 +456,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                   >
                     <Sliders className="w-4 h-4 text-[#c89d54] shrink-0" />
                     <span className="text-xs sm:text-sm font-semibold whitespace-nowrap">
-                      Ayarlar
+                      {t('title.settings')}
                     </span>
                   </button>
 
@@ -469,7 +471,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                   >
                     <BookOpen className="w-4 h-4 text-[#c89d54] shrink-0" />
                     <span className="text-xs sm:text-sm font-semibold whitespace-nowrap">
-                      İpuçları
+                      {t('title.tips')}
                     </span>
                   </button>
                 </div>
@@ -485,7 +487,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                 >
                   <MessageSquareWarning className="w-4 h-4 text-[#c89d54] shrink-0" />
                   <span className="text-xs sm:text-sm font-semibold">
-                    Öneri ve Şikayet
+                    {t('title.feedback')}
                   </span>
                 </button>
               </nav>
@@ -499,14 +501,14 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                     sound.playClick();
                     setShowVersionModal(true);
                   }}
-                  title="Oyun Bilgisi, Yapımcı ve Sürüm Notları"
+                  title={t('title.versionTooltip')}
                   className="min-h-[36px] px-2.5 py-1 rounded-lg bg-[#1d1711] hover:bg-[#2a2118] border border-[#c89d54]/45 text-[#f0e6d2] inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
                 >
                   <Info className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
                   <span className="font-mono-num font-bold text-[#e0b86e]">
                     v{APP_VERSION}
                   </span>
-                  <span className="text-[10.5px] text-[#c7b9a2]">Bilgi</span>
+                  <span className="text-[10.5px] text-[#c7b9a2]">{t('title.info')}</span>
                 </button>
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="truncate hidden sm:inline">
@@ -545,7 +547,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
               className="aoh3-menu-btn min-h-[42px] px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-xl cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4 text-[#c89d54]" />
-              <span>Ana Menü</span>
+              <span>{t('common.mainMenu')}</span>
             </button>
 
             <div className="flex flex-wrap items-center gap-1.5 bg-[#191612]/95 border border-[#c89d54]/40 rounded-xl p-1.5 shadow-2xl">
@@ -582,7 +584,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                   />
                   <div className="min-w-0">
                     <div className="text-[11px] font-semibold text-[#e0bc78]">
-                      Haritadan Seçilen Devlet · {activeStats.provinces} Eyalet
+                      {t('title.mapSelectedHeader', { count: activeStats.provinces })}
                     </div>
                     <h2 className="font-display text-base sm:text-lg font-bold text-[#f0e6d2] truncate">
                       {activeNation.name}
@@ -600,7 +602,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                   className="aoh3-menu-btn-primary min-h-[42px] px-4 py-2 rounded-lg font-bold text-xs sm:text-sm flex items-center gap-1.5 shrink-0 cursor-pointer"
                 >
                   <Play className="w-4 h-4 fill-current" />
-                  <span>Seferi Başlat</span>
+                  <span>{t('title.startCampaign')}</span>
                 </button>
               </div>
 
@@ -608,9 +610,12 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
               {onSelectDifficulty && (
                 <div className="space-y-1.5 pt-1 border-t border-[#3a3228]/80">
                   <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <span className="font-semibold text-[#e0bc78]">Sefer Zorluğu</span>
+                    <span className="font-semibold text-[#e0bc78]">{t('title.campaignDifficulty')}</span>
                     <span className="font-mono-num text-[#cfc3ae]">
-                      Başlangıç Sırası: #{difficultyPreview.worldRank} · {difficultyPreview.techCount} Teknoloji
+                      {t('title.startRankAndTech', {
+                        rank: difficultyPreview.worldRank,
+                        count: difficultyPreview.techCount,
+                      })}
                     </span>
                   </div>
                   <div className="grid grid-cols-4 gap-1.5">
@@ -642,21 +647,21 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
 
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div className="p-2 rounded-lg bg-[#14110e] border border-[#3a3228]">
-                  <div className="text-[10px] text-[#9e927d]">Hazine</div>
+                  <div className="text-[10px] text-[#9e927d]">{t('title.treasury')}</div>
                   <div className="font-mono-num tabular-nums text-xs sm:text-sm font-bold text-[#e0bc78]">
-                    {difficultyPreview.treasury.toLocaleString('tr-TR')} Altın
+                    {difficultyPreview.treasury.toLocaleString(intlLocale)} {t('common.gold')}
                   </div>
                 </div>
                 <div className="p-2 rounded-lg bg-[#14110e] border border-[#3a3228]">
-                  <div className="text-[10px] text-[#9e927d]">Toplam Ordu</div>
+                  <div className="text-[10px] text-[#9e927d]">{t('title.totalArmy')}</div>
                   <div className="font-mono-num tabular-nums text-xs sm:text-sm font-bold text-[#d47272]">
                     {formatTroopsShort(activeStats.totalGarrison)}
                   </div>
                 </div>
                 <div className="p-2 rounded-lg bg-[#14110e] border border-[#3a3228]">
-                  <div className="text-[10px] text-[#9e927d]">Güç Sırası</div>
+                  <div className="text-[10px] text-[#9e927d]">{t('title.worldRank')}</div>
                   <div className="font-mono-num tabular-nums text-xs sm:text-sm font-bold text-[#7ab3cf]">
-                    #{difficultyPreview.worldRank} · {activeStats.totalGdp} GSYİH
+                    #{difficultyPreview.worldRank} · {activeStats.totalGdp} {t('common.gdp')}
                   </div>
                 </div>
               </div>
@@ -703,15 +708,15 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                 className="min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#231f1a] hover:bg-[#2d2720] border border-[#c89d54]/30 text-xs font-semibold text-[#e0bc78] flex items-center gap-1.5 shrink-0 cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Ana Menü</span>
+                <span>{t('common.mainMenu')}</span>
               </button>
               <span className="title-menu-brand font-display text-xs sm:text-lg font-bold tracking-wider text-[#f0e6d2] whitespace-nowrap truncate">
-                YENİ SEFER KURULUMU
+                {t('title.setupHeader')}
               </span>
             </div>
 
             <nav
-              aria-label="Sefer kurulumu bağlantıları"
+              aria-label={t('title.setupLinksAria')}
               className="hidden md:flex items-center gap-6 text-sm font-medium text-[#cfc3ae]"
             >
               <button
@@ -722,7 +727,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                 }}
                 className="hover:text-[#e0bc78] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Haritadan Seç
+                {t('title.mapPicker')}
               </button>
               <button
                 type="button"
@@ -732,7 +737,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                 }}
                 className="hover:text-[#e0bc78] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Ayarlar
+                {t('title.settings')}
               </button>
               <button
                 type="button"
@@ -742,7 +747,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                 }}
                 className="hover:text-[#e0bc78] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Oyun Yükle
+                {t('title.loadGame')}
               </button>
             </nav>
 
@@ -757,7 +762,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                 className="aoh3-menu-btn-primary px-3.5 sm:px-5 py-2 sm:py-2.5 text-[11px] sm:text-xs font-bold rounded-lg flex items-center gap-1.5 whitespace-nowrap shrink-0 min-h-[38px] sm:min-h-[42px] cursor-pointer"
               >
                 <Play className="w-3.5 h-3.5 fill-current" />
-                <span>Seferi Başlat</span>
+                <span>{t('title.startCampaign')}</span>
               </button>
             </div>
           </header>
@@ -774,10 +779,10 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                       className="font-display text-lg sm:text-xl font-bold text-[#f0e6d2]"
                       style={{ textWrap: 'balance' }}
                     >
-                      01. Senaryo ve Dönem Seçimi
+                      {t('title.step1Title')}
                     </h1>
                     <p className="text-xs text-[#b2a58f] mt-0.5">
-                      1440 İmparatorluklar Çağı, 1934 Fırtına Öncesi Sessizlik veya 2026 Modern Dünya senaryosunu seçin.
+                      {t('title.step1Desc')}
                     </p>
                   </div>
 
@@ -823,10 +828,10 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <h2 className="font-display text-base sm:text-lg font-bold text-[#f0e6d2]">
-                        02. Sefer Zorluğu
+                        {t('title.step2Title')}
                       </h2>
                       <p className="text-[11px] text-[#b2a58f] mt-0.5">
-                        Başlangıç hazinesi, teknoloji seviyesi, AI dengesi ve güç sıralamasını belirler.
+                        {t('title.step2Desc')}
                       </p>
                     </div>
                     <span className="px-2 py-0.5 rounded bg-[#c89d54]/20 border border-[#c89d54]/45 text-[10px] font-bold text-[#e0bc78] whitespace-nowrap shrink-0">
@@ -903,7 +908,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                               <div className="flex items-center gap-2 text-xs text-[#e0bc78] truncate">
                                 <span>{activeIdeology?.name}</span>
                                 <span aria-hidden="true">·</span>
-                                <span>{activeStats.provinces} Eyalet</span>
+                                <span>{activeStats.provinces} {t('common.provinces')}</span>
                                 <span aria-hidden="true">·</span>
                                 <span>{activeResource?.name}</span>
                               </div>
@@ -921,45 +926,45 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                           <div className="bg-[#14110e] border border-[#3a3228] rounded-lg p-2.5">
                             <div className="flex items-center gap-1.5 text-[11px] text-[#9e927d]">
                               <Coins className="w-3.5 h-3.5 text-[#c89d54]" />
-                              <span>Başlangıç Hazinesi</span>
+                              <span>{t('title.startingTreasury')}</span>
                             </div>
                             <div className="font-mono-num tabular-nums text-base font-bold text-[#e0bc78] mt-0.5">
-                              {difficultyPreview.treasury.toLocaleString('tr-TR')} Altın
+                              {difficultyPreview.treasury.toLocaleString(intlLocale)} {t('common.gold')}
                             </div>
                           </div>
 
                           <div className="bg-[#14110e] border border-[#3a3228] rounded-lg p-2.5">
                             <div className="flex items-center gap-1.5 text-[11px] text-[#9e927d]">
                               <Shield className="w-3.5 h-3.5 text-[#c95858]" />
-                              <span>Toplam Ordu</span>
+                              <span>{t('title.totalArmy')}</span>
                             </div>
                             <div className="font-mono-num tabular-nums text-base font-bold text-[#d47272] mt-0.5">
-                              {activeStats.totalGarrison.toLocaleString('tr-TR')}{' '}
-                              Asker
+                              {activeStats.totalGarrison.toLocaleString(intlLocale)}{' '}
+                              {t('common.soldiers')}
                             </div>
                           </div>
 
                           <div className="bg-[#14110e] border border-[#3a3228] rounded-lg p-2.5">
                             <div className="flex items-center gap-1.5 text-[11px] text-[#9e927d]">
                               <Users className="w-3.5 h-3.5 text-[#59a373]" />
-                              <span>İnsan Gücü</span>
+                              <span>{t('title.manpower')}</span>
                             </div>
                             <div className="font-mono-num tabular-nums text-base font-bold text-[#6eb887] mt-0.5">
-                              {difficultyPreview.manpower.toLocaleString('tr-TR')}
+                              {difficultyPreview.manpower.toLocaleString(intlLocale)}
                             </div>
                           </div>
 
                           <div className="bg-[#14110e] border border-[#3a3228] rounded-lg p-2.5">
                             <div className="flex items-center gap-1.5 text-[11px] text-[#9e927d]">
                               <Award className="w-3.5 h-3.5 text-[#6fa3bd]" />
-                              <span>Güç Sırası & Bilim</span>
+                              <span>{t('title.worldRankAndTech')}</span>
                             </div>
                             <div className="font-mono-num tabular-nums text-sm font-bold text-[#7ab3cf] mt-0.5 flex items-center gap-1.5">
                               <span>#{difficultyPreview.worldRank}</span>
                               <span className="text-[#5d5243]">·</span>
                               <span className="inline-flex items-center gap-1 text-[#e0bc78]">
                                 <FlaskConical className="w-3 h-3" />
-                                {difficultyPreview.techCount} Tek.
+                                {difficultyPreview.techCount} {t('common.techShort')}
                               </span>
                             </div>
                           </div>
@@ -978,7 +983,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                         className="aoh3-menu-btn-primary w-full h-12 rounded-lg font-display font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
                       >
                         <Play className="w-4 h-4 fill-current" />
-                        <span>{activeNation.name} İle Seferi Başlat</span>
+                        <span>{t('title.startCampaignWithNation', { nation: activeNation.name })}</span>
                       </button>
                     </div>
                   </section>
@@ -990,10 +995,10 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h2 className="font-display text-lg sm:text-xl font-bold text-[#f0e6d2]">
-                      03. Medeniyet ve Devlet Seçimi
+                      {t('title.step3Title')}
                     </h2>
                     <p className="text-xs text-[#b2a58f] mt-0.5">
-                      Listeden seçin veya doğrudan canlı haritadan devletinizi belirleyin.
+                      {t('title.step3Desc')}
                     </p>
                   </div>
 
@@ -1010,7 +1015,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                           : 'text-[#b2a58f] hover:text-[#f0e6d2]'
                       }`}
                     >
-                      Öne Çıkan Güçler
+                      {t('title.filterMajor')}
                     </button>
                     <button
                       type="button"
@@ -1024,7 +1029,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                           : 'text-[#b2a58f] hover:text-[#f0e6d2]'
                       }`}
                     >
-                      Tüm Devletler ({Object.keys(nations).length})
+                      {t('title.filterAll', { count: Object.keys(nations).length })}
                     </button>
                   </div>
                 </div>
@@ -1035,8 +1040,8 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    aria-label="Medeniyet veya ülke ara"
-                    placeholder="Medeniyet veya ülke ara (örn. Osmanlı, Bizans, Memlük, Macaristan, Türkiye)..."
+                    aria-label={t('title.searchAria')}
+                    placeholder={t('title.searchPlaceholder')}
                     className="w-full h-11 pl-10 pr-4 rounded-lg bg-[#14110e] border border-[#3a3228] text-sm text-[#f0e6d2] placeholder:text-[#7f7463] focus:outline-none focus:border-[#c89d54]"
                   />
                 </div>
@@ -1077,17 +1082,17 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                               {nation.name}
                             </div>
                             <div className="text-[11px] text-[#a89b86] truncate">
-                              {ideo.name} · {nStats.provinces} Eyalet
+                              {ideo.name} · {nStats.provinces} {t('common.provinces')}
                             </div>
                           </div>
                         </div>
 
                         <div className="text-right shrink-0">
                           <div className="font-mono-num tabular-nums text-xs font-semibold text-[#e0bc78]">
-                            {nStats.totalGdp} GSYİH
+                            {nStats.totalGdp} {t('common.gdp')}
                           </div>
                           <div className="font-mono-num tabular-nums text-[11px] text-[#6eb887]">
-                            {formatTroopsShort(nStats.totalGarrison)} Asker
+                            {formatTroopsShort(nStats.totalGarrison)} {t('common.soldiers')}
                           </div>
                         </div>
                       </button>

@@ -76,8 +76,6 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
   territories,
   nations,
   wars,
-  onUpdateTaxRate,
-  onUpdateBudget,
   onCentralBankIntervention,
   onIssueWarBonds,
   onRaidEnemyTradeRoutes,
@@ -298,7 +296,7 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
 
             <div className="space-y-1 text-[11.5px]">
               <div className="flex justify-between py-1 border-b border-[#caa15a]/15">
-                <span className="text-[#d8cbb5]">Vergi (%{playerNation.taxRate})</span>
+                <span className="text-[#d8cbb5]">Vergi Geliri</span>
                 <span className="font-mono-num font-bold text-emerald-400">
                   +{playerEconomy.taxIncome} A
                 </span>
@@ -548,103 +546,6 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
               </div>
             );
           })()}
-
-          {/* Tax & Budget Sliders */}
-          <div className="bg-[#14100c] border border-[#caa15a]/35 rounded-xl p-3 space-y-2.5">
-            <h3 className="text-xs font-display font-bold text-[#f3ead7] flex items-center gap-1.5">
-              <AoH3GlyphSvg name="scale" className="w-3.5 h-3.5 text-[#e0b86e]" />
-              <span>Vergi &amp; Harcama Oranları</span>
-            </h3>
-
-            <div className="p-2 rounded-xl bg-[#1b1510] border border-[#caa15a]/30 space-y-1">
-              <div className="flex justify-between text-[11.5px]">
-                <span className="text-[#f3ead7] font-semibold">
-                  Ulusal Vergi Oranı
-                </span>
-                <span className="font-mono-num font-bold text-[#e0b86e]">
-                  %{playerNation.taxRate}
-                </span>
-              </div>
-              <input
-                type="range"
-                aria-label="Ulusal Vergi Oranı"
-                min={10}
-                max={60}
-                value={playerNation.taxRate}
-                onChange={(e) => onUpdateTaxRate(Number(e.target.value))}
-                className="w-full h-5 accent-[#e0b86e] cursor-pointer"
-              />
-            </div>
-
-            {(
-              [
-                {
-                  key: "military",
-                  label: "Askerî Harcama",
-                  icon: "sword" as AoH3GlyphName,
-                },
-                {
-                  key: "economy",
-                  label: "Sanayi Yatırımı",
-                  icon: "hammer" as AoH3GlyphName,
-                },
-                {
-                  key: "research",
-                  label: "Bilim & Araştırma",
-                  icon: "science" as AoH3GlyphName,
-                },
-                {
-                  key: "welfare",
-                  label: "Sosyal Refah",
-                  icon: "scale" as AoH3GlyphName,
-                },
-              ] as const
-            ).map((item) => (
-              <div
-                key={item.key}
-                className="p-2 rounded-xl bg-[#1b1510] border border-[#caa15a]/25 space-y-1"
-              >
-                <div className="flex justify-between text-[11.5px]">
-                  <span className="text-[#d8cbb5] font-semibold flex items-center gap-1.5">
-                    <AoH3GlyphSvg
-                      name={item.icon}
-                      className="w-3.5 h-3.5 text-[#e0b86e] shrink-0"
-                    />
-                    <span>{item.label}</span>
-                  </span>
-                  <span className="font-mono-num font-bold text-[#e0b86e]">
-                    %{playerNation.budget[item.key]}
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  aria-label={item.label}
-                  min={10}
-                  max={80}
-                  value={playerNation.budget[item.key]}
-                  onChange={(e) =>
-                    onUpdateBudget(item.key, Number(e.target.value))
-                  }
-                  className="w-full h-5 accent-[#e0b86e] cursor-pointer"
-                />
-                {item.key === "research" && (
-                  <div className="flex items-center justify-between text-[10px] font-mono-num text-[#b8a990]">
-                    <span>Aylık Araştırma:</span>
-                    <span
-                      className={
-                        playerEconomy.researchProfile?.isCapped
-                          ? "text-amber-300 font-bold"
-                          : "text-emerald-400 font-bold"
-                      }
-                    >
-                      +{playerEconomy.effectiveMonthlyResearch.toFixed(1)} / Maks{" "}
-                      {playerEconomy.maxMonthlyResearchCap.toFixed(1)}
-                    </span>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
         </div>
       )}
 

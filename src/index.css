@@ -367,6 +367,10 @@
     width: 1rem !important;
     height: 1rem !important;
   }
+  .hud-bottom-nav-btn img {
+    width: 1.35rem !important;
+    height: 1.35rem !important;
+  }
   .hud-bottom-nav-btn span {
     margin-top: 0 !important;
     max-width: 100% !important;
