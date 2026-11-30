@@ -110,7 +110,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
+          enabled: false,
           type: 'module',
         },
       }),
@@ -137,7 +137,9 @@ export default defineConfig(() => {
       ],
     },
     build: {
-      chunkSizeWarningLimit: 700,
+      outDir: 'dist',
+      emptyOutDir: true,
+      chunkSizeWarningLimit: 1200,
       rollupOptions: {
         output: {
           manualChunks(id) {
@@ -165,6 +167,18 @@ export default defineConfig(() => {
             }
             if (id.includes('/src/data/')) {
               return 'game-data';
+            }
+            if (id.includes('/src/engine/')) {
+              return 'game-engine';
+            }
+            if (id.includes('/src/i18n/')) {
+              return 'game-i18n';
+            }
+            if (id.includes('/src/components/drawers/')) {
+              return 'game-drawers';
+            }
+            if (id.includes('/src/components/modals/')) {
+              return 'game-modals';
             }
             return undefined;
           },

@@ -1,7 +1,6 @@
 import { useCallback } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import {
-  getIntlLocale,
   normalizeLanguage,
   SupportedLanguage,
   translate,
@@ -9,12 +8,9 @@ import {
 } from './translations';
 
 export function useTranslation(overrideLanguage?: SupportedLanguage) {
-  const storeLanguage = useGameStore((s) => s.settings.language);
-  const updateSettings = useGameStore((s) => s.updateSettings);
-
-  const language: SupportedLanguage = normalizeLanguage(
-    overrideLanguage ?? storeLanguage
-  );
+  const storeLang = useGameStore((s) => s.settings?.language);
+  const language = normalizeLanguage(overrideLanguage ?? storeLang ?? 'tr');
+  const intlLocale = language === 'en' ? 'en-US' : 'tr-TR';
 
   const t = useCallback(
     (key: TranslationKey, params?: Record<string, string | number>) =>
@@ -22,17 +18,5 @@ export function useTranslation(overrideLanguage?: SupportedLanguage) {
     [language]
   );
 
-  const setLanguage = useCallback(
-    (nextLang: SupportedLanguage) => {
-      updateSettings({ language: normalizeLanguage(nextLang) });
-    },
-    [updateSettings]
-  );
-
-  return {
-    language,
-    setLanguage,
-    t,
-    intlLocale: getIntlLocale(language),
-  };
+  return { language, intlLocale, t };
 }

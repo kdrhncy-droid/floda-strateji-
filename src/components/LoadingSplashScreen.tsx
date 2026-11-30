@@ -94,15 +94,10 @@ function preloadImage(src: string): Promise<void> {
 
 function prefetchUiChunks(): Promise<void> {
   const imports: Promise<unknown>[] = [
-    import('./CommandDrawers').catch(() => undefined),
     import('./AoH3BattleOverviewModal').catch(() => undefined),
-    import('./modals/NationDiplomacyModal').catch(() => undefined),
-    import('./modals/WarDeclarationModal').catch(() => undefined),
-    import('./CrisisAndNewsModal').catch(() => undefined),
-    import('./SystemAndSaveModal').catch(() => undefined),
     import('./modals/CampaignOutcomeModal').catch(() => undefined),
-    import('./modals/FullScreenTechTreeModal').catch(() => undefined),
-    import('./modals/LegacyFullscreenModal').catch(() => undefined),
+    import('./modals/SuccessionModal').catch(() => undefined),
+    import('./modals/TimelapseArchiveModal').catch(() => undefined),
   ];
   return Promise.all(imports).then(() => undefined);
 }
