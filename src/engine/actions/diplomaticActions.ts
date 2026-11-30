@@ -32,6 +32,13 @@ import { sound } from '../../utils/soundEngine';
 import { computeTechAdvantageModifiers } from '../researchAndAdvantagesEngine';
 import { computeCivilizationLegacyModifiers } from '../civilizationLegacyEngine';
 import {
+  ALLIANCE_DURATION_TICKS,
+  BROKEN_ALLIANCE_TRUCE_TICKS,
+  BROKEN_NAP_TRUCE_TICKS,
+  evaluatePactGeopoliticalAcceptance,
+  formatRemainingDurationShort,
+} from '../diplomaticRealismEngine';
+import {
   DomainActionPatch,
   DIPLOMACY_POINT_COSTS,
   spendDiplomacyPoints,
@@ -172,13 +179,24 @@ export function executeDiplomaticActionDomain(params: {
         [targetNationId]: tick,
       },
     };
+    const wasAlliedBeforeInsult = Boolean(
+      currentRel.isAllied || currentRel.allianceType
+    );
+    const wasNapBeforeInsult = Boolean(currentRel.hasNonAggression);
+    const brokenPactTruce = wasAlliedBeforeInsult
+      ? tick + BROKEN_ALLIANCE_TRUCE_TICKS
+      : wasNapBeforeInsult
+      ? tick + BROKEN_NAP_TRUCE_TICKS
+      : 0;
     const insultRelations = {
       ...relations,
       [key]: {
         ...currentRel,
         isAllied: false,
         allianceType: null,
+        allianceExpiresAtTick: undefined,
         hasNonAggression: false,
+        truceUntilTick: Math.max(currentRel.truceUntilTick || 0, brokenPactTruce),
         score: Math.max(-100, currentRel.score - 30),
       },
     };
@@ -224,13 +242,21 @@ export function executeDiplomaticActionDomain(params: {
         [key]: {
           ...currentRel,
           hasNonAggression: !isCancelling,
+          ...(isCancelling
+            ? {
+                truceUntilTick: Math.max(
+                  currentRel.truceUntilTick || 0,
+                  tick + BROKEN_NAP_TRUCE_TICKS
+                ),
+              }
+            : {}),
           score: isCancelling
             ? Math.max(-100, currentRel.score - 8)
             : Math.min(100, currentRel.score + 10),
         },
       },
       toast: isCancelling
-        ? `${target.name} ile Saldırmazlık Paktı sona erdirildi (-8 İlişki).`
+        ? `${target.name} ile Saldırmazlık Paktı sona erdirildi (-8 İlişki, ${BROKEN_NAP_TRUCE_TICKS} gün zorunlu ateşkes).`
         : `${target.name} ile Karşılıklı Saldırmazlık Paktı imzalandı!`,
     };
   }
@@ -283,10 +309,26 @@ export function executeDiplomaticActionDomain(params: {
     if (isAtWar(wars, playerNationId, targetNationId)) {
       return { toast: 'Savaş halindeki bir devletle ticaret anlaşması imzalanamaz!' };
     }
-    if (!currentRel.hasTradeAgreement && currentRel.score < 5) {
-      return {
-        toast: `${target.name} ile Serbest Ticaret Anlaşması için en az +5 ilişki puanı gerekir (Mevcut: ${currentRel.score}).`,
-      };
+    if (!currentRel.hasTradeAgreement) {
+      if (currentRel.score < 5) {
+        return {
+          toast: `${target.name} ile Serbest Ticaret Anlaşması için en az +5 ilişki puanı gerekir (Mevcut: ${currentRel.score}).`,
+        };
+      }
+      const tradeEval = evaluatePactGeopoliticalAcceptance({
+        pactKind: 'TRADE',
+        actor: playerNation,
+        peer: target,
+        rel: currentRel,
+        nations,
+        territories,
+        relations,
+        wars,
+        gameMode,
+      });
+      if (!tradeEval.allowed) {
+        return { toast: tradeEval.reason };
+      }
     }
     const spent = currentRel.hasTradeAgreement
       ? { nation: playerNation }
@@ -315,6 +357,37 @@ export function executeDiplomaticActionDomain(params: {
     };
   }
 
+  if (action === 'RENEW_ALLIANCE') {
+    if (!currentRel.isAllied && !currentRel.allianceType) {
+      return { toast: `${target.name} ile yenilenecek aktif bir ittifak bulunmuyor.` };
+    }
+    if (effectiveRelScore < 30) {
+      return {
+        toast: `${target.name} ile ittifakı 5 yıl uzatmak için en az +30 güven/ilişki gerekir (Mevcut: ${currentRel.score}).`,
+      };
+    }
+    const spent = spendDiplomacyPoints(
+      playerNation,
+      DIPLOMACY_POINT_COSTS.RENEW_ALLIANCE || 15
+    );
+    if ('error' in spent) return { toast: spent.error };
+
+    const nextExpiry = tick + ALLIANCE_DURATION_TICKS;
+    sound.playTreaty();
+    return {
+      nations: { ...nations, [playerNationId]: spent.nation },
+      relations: {
+        ...relations,
+        [key]: {
+          ...currentRel,
+          allianceExpiresAtTick: nextExpiry,
+          score: Math.min(100, currentRel.score + 8),
+        },
+      },
+      toast: `${target.name} ile ittifak 5 yıl (${formatRemainingDurationShort(ALLIANCE_DURATION_TICKS)}) daha uzatıldı!`,
+    };
+  }
+
   if (
     action === 'DEFENSIVE_PACT' ||
     (action === 'ALLIANCE' && currentRel.allianceType === 'DEFENSIVE')
@@ -328,6 +401,12 @@ export function executeDiplomaticActionDomain(params: {
           ...currentRel,
           isAllied: false,
           allianceType: null,
+          allianceExpiresAtTick: undefined,
+          truceUntilTick: Math.max(
+            currentRel.truceUntilTick || 0,
+            tick + BROKEN_ALLIANCE_TRUCE_TICKS
+          ),
+          score: Math.max(-100, currentRel.score - 12),
         },
       };
       const clonedTerrs = { ...territories };
@@ -345,17 +424,26 @@ export function executeDiplomaticActionDomain(params: {
           tick,
           gameMode,
           `${playerNation.name} - ${target.name} Savunma Paktı Sona Erdi`,
-          `${playerNation.name} ve ${target.name} arasındaki Karşılıklı Savunma Paktı feshedildi.`,
+          `${playerNation.name} ve ${target.name} arasındaki Karşılıklı Savunma Paktı feshedildi (${BROKEN_ALLIANCE_TRUCE_TICKS} gün ateşkes).`,
           'PEACE'
         ),
-        toast: `${target.name} ile Karşılıklı Savunma Paktı feshedildi.`,
+        toast: `${target.name} ile Karşılıklı Savunma Paktı feshedildi (-12 İlişki, ${BROKEN_ALLIANCE_TRUCE_TICKS} gün zorunlu ateşkes).`,
       };
     }
 
-    if (effectiveRelScore < 25) {
-      return {
-        toast: `${target.name} ile Savunma Paktı imzalamak için en az +25 ilişki puanı gerekir (Mevcut: ${currentRel.score}).`,
-      };
+    const defEval = evaluatePactGeopoliticalAcceptance({
+      pactKind: 'DEFENSIVE_PACT',
+      actor: playerNation,
+      peer: target,
+      rel: currentRel,
+      nations,
+      territories,
+      relations,
+      wars,
+      gameMode,
+    });
+    if (!defEval.allowed) {
+      return { toast: defEval.reason };
     }
 
     const spent = spendDiplomacyPoints(
@@ -373,6 +461,7 @@ export function executeDiplomaticActionDomain(params: {
           ...currentRel,
           isAllied: true,
           allianceType: 'DEFENSIVE',
+          allianceExpiresAtTick: tick + ALLIANCE_DURATION_TICKS,
           hasMilitaryAccess: true,
           score: Math.min(100, currentRel.score + 15),
         },
@@ -381,11 +470,11 @@ export function executeDiplomaticActionDomain(params: {
         newsEvents,
         tick,
         gameMode,
-        `${playerNation.name} - ${target.name} Savunma Paktı`,
-        `${playerNation.name} ve ${target.name} Karşılıklı Savunma Paktı imzaladı. Üyelerden biri saldırıya uğradığında diğeri otomatik olarak savunma savaşına katılacak.`,
+        `${playerNation.name} - ${target.name} Savunma Paktı (5 Yıl)`,
+        `${playerNation.name} ve ${target.name} 5 yıllık Karşılıklı Savunma Paktı imzaladı.`,
         'PEACE'
       ),
-      toast: `${target.name} ile Karşılıklı Savunma Paktı imzalandı! Sadece savunma savaşlarında tetiklenir.`,
+      toast: `${target.name} ile 5 Yıllık Karşılıklı Savunma Paktı imzalandı!`,
     };
   }
 
@@ -402,6 +491,12 @@ export function executeDiplomaticActionDomain(params: {
           ...currentRel,
           isAllied: false,
           allianceType: null,
+          allianceExpiresAtTick: undefined,
+          truceUntilTick: Math.max(
+            currentRel.truceUntilTick || 0,
+            tick + BROKEN_ALLIANCE_TRUCE_TICKS
+          ),
+          score: Math.max(-100, currentRel.score - 15),
         },
       };
       const clonedTerrs = { ...territories };
@@ -419,17 +514,26 @@ export function executeDiplomaticActionDomain(params: {
           tick,
           gameMode,
           `${playerNation.name} - ${target.name} Saldırı Paktı Sona Erdi`,
-          `${playerNation.name} ve ${target.name} arasındaki Saldırı ve Askeri Koalisyon Paktı feshedildi.`,
+          `${playerNation.name} ve ${target.name} arasındaki Saldırı ve Askeri Koalisyon Paktı feshedildi (${BROKEN_ALLIANCE_TRUCE_TICKS} gün ateşkes).`,
           'PEACE'
         ),
-        toast: `${target.name} ile Saldırı ve Koalisyon Paktı feshedildi.`,
+        toast: `${target.name} ile Saldırı Paktı feshedildi (-15 İlişki, ${BROKEN_ALLIANCE_TRUCE_TICKS} gün zorunlu ateşkes).`,
       };
     }
 
-    if (effectiveRelScore < 45) {
-      return {
-        toast: `${target.name} ile Saldırı Paktı için en az +45 ilişki puanı ve yüksek güven gerekir (Mevcut: ${currentRel.score}).`,
-      };
+    const offEval = evaluatePactGeopoliticalAcceptance({
+      pactKind: 'OFFENSIVE_PACT',
+      actor: playerNation,
+      peer: target,
+      rel: currentRel,
+      nations,
+      territories,
+      relations,
+      wars,
+      gameMode,
+    });
+    if (!offEval.allowed) {
+      return { toast: offEval.reason };
     }
 
     const spent = spendDiplomacyPoints(
@@ -447,6 +551,7 @@ export function executeDiplomaticActionDomain(params: {
           ...currentRel,
           isAllied: true,
           allianceType: 'OFFENSIVE',
+          allianceExpiresAtTick: tick + ALLIANCE_DURATION_TICKS,
           hasMilitaryAccess: true,
           score: Math.min(100, currentRel.score + 25),
         },
@@ -455,11 +560,11 @@ export function executeDiplomaticActionDomain(params: {
         newsEvents,
         tick,
         gameMode,
-        `${playerNation.name} - ${target.name} Saldırı & Koalisyon Paktı`,
-        `${playerNation.name} ve ${target.name} Saldırı ve Tam Askeri İttifak Paktı imzaladı! Ortak hedefe savaş açıldığında ve savunmada birlikte taarruz edilecek.`,
+        `${playerNation.name} - ${target.name} Saldırı Paktı (5 Yıl)`,
+        `${playerNation.name} ve ${target.name} 5 yıllık Saldırı ve Tam Askeri İttifak Paktı imzaladı!`,
         'PEACE'
       ),
-      toast: `${target.name} ile Saldırı Paktı imzalandı! Ortak savaş ilanlarına katılacaktır.`,
+      toast: `${target.name} ile 5 Yıllık Saldırı Paktı imzalandı! Ortak savaş ilanlarına katılacaktır.`,
     };
   }
 

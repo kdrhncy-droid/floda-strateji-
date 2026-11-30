@@ -30,6 +30,7 @@ import {
 import { RulerDynastyCard } from '../../common/RulerDynastyCard';
 import { computeNationTechMetrics } from '../../../data/world2026Data';
 import { NationDiplomacySummary } from '../../../engine/nationDiplomacySummary';
+import { formatRemainingDurationShort } from '../../../engine/diplomaticRealismEngine';
 import {
   calculateNationEconomy,
   computeNationEconomySummary,
@@ -529,22 +530,33 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
             <Handshake className="w-3.5 h-3.5 text-[#c89d54]" />
             <span>Aktif Paktlar &amp; Savaşlar</span>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono-num font-bold">
+          <div
+            data-testid="modal-quota-strip"
+            className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono-num font-bold"
+          >
             <span className="px-2 py-0.5 rounded-md bg-rose-950/50 border border-rose-500/30 text-rose-300 inline-flex items-center gap-1">
               <AoH3GlyphSvg name="sword" className="w-3 h-3 shrink-0" />
               <span>{summary.activeWars.length}</span>
             </span>
-            <span className="px-2 py-0.5 rounded-md bg-[#1b1510] border border-[#caa15a]/35 text-[#e0b86e] inline-flex items-center gap-1">
+            <span
+              title={`${summary.quotas.tierLabel} İttifak Kontenjanı`}
+              className="px-2 py-0.5 rounded-md bg-[#1b1510] border border-[#caa15a]/45 text-[#e0b86e] inline-flex items-center gap-1"
+            >
               <AoH3GlyphSvg name="handshake" className="w-3 h-3 shrink-0" />
-              <span>{summary.offensiveAllies.length}</span>
+              <span>
+                Müttefik {summary.pactCounts.activeAlliances}/
+                {summary.quotas.maxAlliances}
+              </span>
             </span>
-            <span className="px-2 py-0.5 rounded-md bg-[#1b1510] border border-[#caa15a]/35 text-[#d8cbb5] inline-flex items-center gap-1">
-              <AoH3GlyphSvg name="shield" className="w-3 h-3 text-[#e0b86e] shrink-0" />
-              <span>{summary.defensivePacts.length}</span>
-            </span>
-            <span className="px-2 py-0.5 rounded-md bg-[#1b1510] border border-[#caa15a]/35 text-[#e0b86e] inline-flex items-center gap-1">
+            <span
+              title={`${summary.quotas.tierLabel} Ticaret Kontenjanı`}
+              className="px-2 py-0.5 rounded-md bg-[#1b1510] border border-[#caa15a]/35 text-[#e0b86e] inline-flex items-center gap-1"
+            >
               <AoH3GlyphSvg name="gold" className="w-3 h-3 shrink-0" />
-              <span>{summary.tradePartners.length}</span>
+              <span>
+                Ticaret {summary.pactCounts.activeTradePacts}/
+                {summary.quotas.maxTradePacts}
+              </span>
             </span>
           </div>
         </div>
@@ -605,6 +617,10 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
                             {entry.relationScore > 0
                               ? `+${entry.relationScore}`
                               : entry.relationScore}
+                            {entry.allianceDaysRemaining !== undefined &&
+                              ` · ${formatRemainingDurationShort(
+                                entry.allianceDaysRemaining
+                              )}`}
                           </span>
                         )}
                       </button>
@@ -870,6 +886,31 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
                   : 'Savunma'}
               </span>
             </button>
+
+            {(playerRel?.isAllied || playerRel?.allianceType) && (
+              <button
+                type="button"
+                data-testid="modal-renew-alliance-btn"
+                onClick={() =>
+                  onDiplomaticAction(summary.nation.id, 'RENEW_ALLIANCE')
+                }
+                title="15 DP · Aktif ittifakı 5 yıl daha uzat (+8 İlişki)"
+                className="min-h-[54px] px-2 py-1.5 rounded-xl bg-[#251d14] hover:bg-[#31261a] border border-[#e0b86e]/65 text-[#e0b86e] text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer"
+              >
+                <Timer className="w-4 h-4 shrink-0 text-[#e0b86e]" />
+                <span className="leading-tight truncate max-w-full">
+                  Paktı Uzat
+                </span>
+                <span className="text-[9px] text-[#f3ead7] font-mono-num">
+                  {typeof playerRel.allianceExpiresAtTick === 'number' &&
+                  playerRel.allianceExpiresAtTick > tick
+                    ? `${formatRemainingDurationShort(
+                        playerRel.allianceExpiresAtTick - tick
+                      )} → +5y`
+                    : '+5 Yıl'}
+                </span>
+              </button>
+            )}
 
             <button
               type="button"

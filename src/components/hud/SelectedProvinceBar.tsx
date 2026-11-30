@@ -505,30 +505,46 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
             </button>
           )}
 
+          {/* AoH3 1-Tap Country Flag -> Opens NationDiplomacyModal Immediately */}
+          <button
+            type="button"
+            data-testid="province-bar-flag-btn"
+            onClick={() => {
+              sound.playClick();
+              if (onInspectNation) {
+                onInspectNation(owner.id);
+              } else {
+                onOpenFullDrawer();
+              }
+            }}
+            title={`${cleanOwnerName} — Diplomasi & Ülke Kartını Aç`}
+            aria-label={`${cleanOwnerName} ülke diplomasi ekranını aç`}
+            className="rounded-xl p-1 bg-[#1b1510] hover:bg-[#2a2117] border border-[#caa15a]/55 hover:border-[#e0b86e] shadow flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+          >
+            <NationFlagCanvasBadge
+              nationId={owner.id}
+              flagCode={owner.flagCode}
+              color={owner.color}
+              width={32}
+              height={22}
+            />
+          </button>
+
           <button
             onClick={() => {
               sound.playClick();
               onOpenFullDrawer();
             }}
-            className="flex items-center gap-2.5 min-w-0 text-left flex-1"
+            className="flex items-center gap-2.5 min-w-0 text-left flex-1 cursor-pointer"
           >
-            {/* AoH3 Mini Illustrated Terrain + Flag Crest */}
-            <div className="hud-province-thumb relative w-12 h-10 rounded-xl overflow-hidden border border-[#caa15a]/45 shrink-0 shadow">
+            {/* AoH3 Mini Illustrated Terrain Crest */}
+            <div className="hud-province-thumb relative w-11 h-10 rounded-xl overflow-hidden border border-[#caa15a]/45 shrink-0 shadow">
               <TerrainPanoramaSvg
                 terrain={territory.terrain || 'OVA'}
                 fortLevel={territory.buildings.fortress}
                 isCapital={territory.isCapital}
                 className="w-full h-full"
               />
-              <div className="absolute bottom-0.5 right-0.5">
-                <NationFlagCanvasBadge
-                  nationId={owner.id}
-                  flagCode={owner.flagCode}
-                  color={owner.color}
-                  width={22}
-                  height={14}
-                />
-              </div>
             </div>
 
             <div className="min-w-0 flex-1">

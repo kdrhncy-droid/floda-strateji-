@@ -160,13 +160,27 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#14100c] via-[#14100c]/45 to-transparent p-3 flex items-end justify-between gap-2">
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <NationFlagCanvasBadge
-                          nationId={selectedOwner.id}
-                          flagCode={selectedOwner.flagCode}
-                          color={selectedOwner.color}
-                          width={38}
-                          height={26}
-                        />
+                        <button
+                          type="button"
+                          data-testid="province-drawer-flag-btn"
+                          onClick={() => {
+                            if (onInspectNation) {
+                              sound.playClick();
+                              onInspectNation(selectedOwner.id);
+                            }
+                          }}
+                          title={`${cleanNationName(selectedOwner.name)} — Diplomasi & Ülke Kartını Aç`}
+                          aria-label={`${cleanNationName(selectedOwner.name)} ülke diplomasi ekranını aç`}
+                          className="rounded-lg p-0.5 bg-[#14100c]/85 hover:bg-[#261e15] border border-[#caa15a]/55 hover:border-[#e0b86e] transition-colors shrink-0 cursor-pointer"
+                        >
+                          <NationFlagCanvasBadge
+                            nationId={selectedOwner.id}
+                            flagCode={selectedOwner.flagCode}
+                            color={selectedOwner.color}
+                            width={38}
+                            height={26}
+                          />
+                        </button>
                         <div className="min-w-0">
                           <div className="text-sm sm:text-base font-display font-bold text-[#faf3e3] drop-shadow flex items-center gap-1 truncate">
                             {selectedTerritory.isCapital && (

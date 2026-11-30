@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.4.0';
+export const APP_VERSION = '1.5.0';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,22 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.5.0',
+    title: 'Gerçekçi Diplomasi Kuralları, 5 Yıllık Paktlar, Bayrak Kısayolu & Görsel Performans',
+    dateLabel: 'Kasım 2026',
+    isCurrent: true,
+    highlights: [
+      'Dinamik İttifak & Ticaret Kontenjanları: Devlet ölçeği, Diplomasi Teşkilatı/Tüccar Meclisi mirasları ve teknolojilere göre ölçeklenen gerçekçi müttefik/ticaret sınırları; senaryo başlangıcındaki aşırı pakt yığılmaları dengelendi.',
+      'Coğrafi Mesafe, Deniz Erişimi & İdeoloji Uyumu: Kıta aşırı uzak devletlerin veya keskin zıt ideolojilerin ortak savaş düşmanı olmadan mantıksız askeri pakt kurması engellendi; şeffaf jeopolitik kabul hesabı eklendi.',
+      '5 Yıllık Süreli İttifaklar & Zorunlu Ateşkes Kuralı: İttifaklar 5 yıllık (1.825 gün) süreyle imzalanır, yüksek güvende otomatik yenilenir veya uzatılabilir; tek taraflı bozulan ittifak (180 gün) ve saldırmazlık paktları (90 gün) sonrası zorunlu ateşkes uygulanır.',
+      'AoH3 Bayrak-Tıklama Ülke Kartı Kısayolu: Seçili eyalet alt çubuğundaki, eyalet çekmecesindeki ve üst HUD üzerindeki herhangi bir ülke bayrağına dokunulduğunda o devletin tam diplomasi ve istihbarat kartı anında açılır.',
+      'Görsel Paket Sıkıştırması & Otomatik Kalite Denetimi (CI): Portre, bina ve birim görselleri kalite kaybı olmadan %80 küçültülerek (~16,7 MB tasarruf) mobil açılış hızı artırıldı.',
+    ],
+  },
+  {
     version: '1.4.0',
     title: 'Medeniyet Mirası, AoH3 Barış Sınırı, Ekonomi/Teknoloji Yatırımları & Akıllı YZ',
     dateLabel: 'Kasım 2026',
-    isCurrent: true,
     highlights: [
       'Medeniyet Mirası (Legacy) Sistemi & Miras Binaları: Ulusal Anıt, Milli Müze ve Hükümdarlık Sarayı ile aylık Miras üretimi ve 4 dalda 8 Medeniyet Mirası (Verimli Altyapı ile büyük güçlerde %24 daha hızlı inşaat).',
       'AoH3 Barış Skoru & Kademeli İlhak: Tek savaşta orta/büyük devletlerin (örn. Yunanistan) 100/100 tam ilhak açığı kapatıldı; alınabilecek toprak devlet boyutu, güç dengesi ve Fetih Hukuku mirasına göre ölçekleniyor.',
@@ -65,23 +77,22 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
 
 export const UPCOMING_ROADMAP: RoadmapMilestone[] = [
   {
-    targetVersion: '1.5.0',
-    title: 'Gerçekçi Diplomasi Kuralları & AoH3 Bayrak-Tıklama Diplomasi Kartı',
+    targetVersion: '1.6.0',
+    title: 'Askerî Akademi, Başkent Taşıma & Taksitli Kredi Sistemi',
     statusLabel: 'Sıradaki Güncelleme',
     items: [
-      'İttifak & Ticaret Kontenjanları: Devlet gücüne göre dinamik ittifak/ticaret sınırı ve senaryo başlangıcındaki aşırı hazır paktların temizlenmesi.',
-      'Coğrafi Mesafe, Deniz Komşuluğu & İdeoloji Hesabı: Çok uzaktaki veya zıt ideolojideki devletlerin mantıksız paktları reddetmesi.',
-      '5 Yıllık Süreli İttifaklar & Ateşkes Kuralı: Süresi dolan ittifakların yenilenmesi ve bozulan paktlar sonrası zorunlu ateşkes süresi.',
-      'Bayrağa Tıklayarak Hızlı Ülke & Diplomasi Kartı: Harita veya üst çubuktaki ülke bayrağına dokunulduğunda anında açılan AoH3 tarzı diplomasi ekranı.',
+      'Askerî Akademi & Kurmay Sistemi: Doğrudan ordulara atanan uzman generaller ve akademi gelenekleri.',
+      'Başkent Taşıma & Eyalet Net Gelir Göstergesi: Stratejik başkent değişimi ve il bazlı şeffaf gelir/gider dökümü.',
+      'Taksitli Kredi & Devlet Tahvili Sistemi: Savaş veya büyük altyapı hamleleri için kontrollü borçlanma ve vade yönetimi.',
     ],
   },
   {
-    targetVersion: '1.6.0+',
-    title: 'Askerî Akademi, Başkent Taşıma & Taksitli Kredi Sistemi',
+    targetVersion: '1.7.0+',
+    title: 'Tarihsel Görev Ağaçları, Ticaret Filoları & Dinamik Koalisyon Antlaşmaları',
     statusLabel: 'Planlanan',
     items: [
-      'Askerî Akademi & Kurmay Sistemi: Doğrudan ordulara atanan uzman generaller ve akademi gelenekleri.',
-      'Başkent Taşıma, Eyalet Net Gelir Göstergesi & Taksitli Kredi Sistemi: Stratejik başkent değişimi ve şeffaf il bazlı ekonomi yönetimi.',
+      'Ülkelere Özel Tarihsel Görev Ağaçları: Osmanlı, Türkiye Cumhuriyeti ve büyük güçler için döneme özgü stratejik hedefler.',
+      'Deniz Ticaret Filoları & Boğaz Abluka Doktrinleri: Açık deniz ticaret hatlarının korunması ve korsanlık/konvoy mekanikleri.',
     ],
   },
 ];

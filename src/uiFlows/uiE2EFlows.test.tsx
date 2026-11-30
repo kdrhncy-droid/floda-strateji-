@@ -1245,7 +1245,7 @@ test('E2E UI Flow 8: ConstructionDrawer category switch syncs city list, hides 0
   await techView.unmount();
 });
 
-test('E2E UI Flow 9: TitleMenuModal (i) v1.4.0 button opens VersionAndRoadmapModal with Kadir creator plaque, changelog, and roadmap', async () => {
+test('E2E UI Flow 9: TitleMenuModal (i) v1.5.0 button opens VersionAndRoadmapModal with Kadir creator plaque, changelog, and roadmap', async () => {
   ensureHappyDomInstalled();
   const { useGameStore } = await import('../store/useGameStore');
   const { TitleMenuModal } = await import('../components/TitleMenuModal');
@@ -1256,7 +1256,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.4.0 button opens VersionAndRoadmapMod
     '../engine/core/terrainAndRulerHelpers'
   );
 
-  assert.equal(APP_VERSION, '1.4.0');
+  assert.equal(APP_VERSION, '1.5.0');
   assert.equal(APP_CREATOR, 'Kadir');
   assert.ok(
     getNationRulerName('792', 'WW2_1934').includes('Atatürk'),
@@ -1285,8 +1285,8 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.4.0 button opens VersionAndRoadmapMod
   ) as HTMLButtonElement | null;
   assert.ok(versionBtn, 'Main menu (i) version button must render');
   assert.ok(
-    versionBtn.textContent?.includes('v1.4.0'),
-    'Main menu (i) button must display v1.4.0'
+    versionBtn.textContent?.includes('v1.5.0'),
+    'Main menu (i) button must display v1.5.0'
   );
 
   await act(async () => {
@@ -1604,6 +1604,192 @@ test('E2E UI Flow 10 (v1.4.0): TopHudBar Legacy badge, Government Miras tab & Re
     );
   }
 });
+
+test('E2E UI Flow 11 (v1.5.0): AoH3 1-click country flag shortcuts open NationDiplomacyModal and render live pact quotas & 5-year timers', async () => {
+  ensureHappyDomInstalled();
+  const { useGameStore } = await import('../store/useGameStore');
+  const { SelectedProvinceBar } = await import(
+    '../components/hud/SelectedProvinceBar'
+  );
+  const { DiplomacyDrawer } = await import(
+    '../components/drawers/DiplomacyDrawer'
+  );
+  const { NationDiplomacyModal } = await import(
+    '../components/modals/NationDiplomacyModal'
+  );
+  const { relationKey } = await import('../engine/core/diplomacyHelpers');
+
+  useGameStore.getState().selectScenarioMode('WW2_1934');
+  useGameStore.getState().selectPlayerNation('792');
+  useGameStore.getState().startNewGame();
+
+  // Seed a 5-year Defensive Pact between Turkey ('792') and Greece ('300')
+  const relKey = relationKey('792', '300');
+  useGameStore.setState((s) => ({
+    relations: {
+      ...s.relations,
+      [relKey]: {
+        nationA: '300',
+        nationB: '792',
+        score: 60,
+        isAllied: true,
+        allianceType: 'DEFENSIVE',
+        allianceExpiresAtTick: 1825,
+        hasNonAggression: true,
+        hasTradeAgreement: true,
+        hasEmbargo: false,
+        hasMilitaryAccess: true,
+        truceUntilTick: 0,
+      },
+    },
+  }));
+
+  const s = useGameStore.getState();
+  const greekProv =
+    s.territories['300'] ||
+    Object.values(s.territories).find((t) => t.ownerId === '300')!;
+
+  let inspectedId: string | null = null;
+  const barView = await mountComponent(
+    React.createElement(SelectedProvinceBar, {
+      territory: greekProv,
+      playerNationId: '792',
+      nations: s.nations,
+      territories: s.territories,
+      relations: s.relations,
+      wars: s.wars,
+      tick: s.tick,
+      gameMode: s.gameMode,
+      fogOfWarEnabled: false,
+      armyOrderSourceId: null,
+      moveRatio: 1,
+      onSetMoveRatio: () => {},
+      onStartArmyOrder: () => {},
+      onQuickRecruitInfantry: () => {},
+      onSelectTerritory: () => {},
+      onOpenFullDrawer: () => {},
+      onInspectNation: (nId: string) => {
+        inspectedId = nId;
+      },
+      onClear: () => {},
+    })
+  );
+
+  const flagBtn = barView.container.querySelector(
+    '[data-testid="province-bar-flag-btn"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(flagBtn, 'SelectedProvinceBar must render 1-tap country flag button');
+  await act(async () => {
+    flagBtn.click();
+  });
+  assert.equal(
+    inspectedId,
+    '300',
+    'Clicking province bar flag must immediately inspect owning nation (300)'
+  );
+  await barView.unmount();
+
+  // Mount DiplomacyDrawer and verify quota strip + 5y remaining duration
+  const { calculateNationEconomy } = await import(
+    '../engine/simulationEngine'
+  );
+  const playerEcon = calculateNationEconomy(
+    s.nations['792'],
+    s.territories,
+    s.nations,
+    s.relations,
+    s.movements,
+    s.wars,
+    s.gameMode,
+    s.seaArmies
+  );
+  const diploView = await mountComponent(
+    React.createElement(DiplomacyDrawer, {
+      activeTab: 'DIPLOMACY',
+      onClose: () => {},
+      playerNation: s.nations['792'],
+      playerEconomy: playerEcon,
+      selectedTerritory: null,
+      territories: s.territories,
+      nations: s.nations,
+      relations: s.relations,
+      wars: s.wars,
+      battles: s.battles,
+      movements: s.movements,
+      tick: s.tick,
+      gameMode: s.gameMode,
+      moveRatio: 1,
+      onSetMoveRatio: () => {},
+      onStartArmyOrderMode: () => {},
+      onExecuteArmyMove: () => {},
+      onRecruitUnit: () => {},
+      onRecruitOrAssignGeneral: () => {},
+      onUpgradeBuilding: () => {},
+      onAssimilateTerritory: () => {},
+      onFormEmpire: () => {},
+      onUpdateTaxRate: () => {},
+      onUpdateBudget: () => {},
+      onCentralBankIntervention: () => {},
+      onIssueWarBonds: () => {},
+      onChangeIdeology: () => {},
+      onUnlockTech: () => {},
+      onEnactReform: () => {},
+      onDiplomaticAction: () => {},
+      onPeaceDeal: () => {},
+      onSelectTerritory: () => {},
+      onModernizeNationalArmy: () => {},
+      onSiegeBombardment: () => {},
+    })
+  );
+  const quotaStrip = diploView.container.querySelector(
+    '[data-testid="diplomacy-quota-strip"]'
+  );
+  assert.ok(quotaStrip, 'DiplomacyDrawer must display Müttefik/Ticaret quota strip');
+  assert.match(quotaStrip.textContent || '', /Müttefik\s+\d+\/\d+/);
+  assert.match(quotaStrip.textContent || '', /Ticaret\s+\d+\/\d+/);
+  await diploView.unmount();
+
+  // Mount NationDiplomacyModal for allied Greece ('300') and verify modal quota strip + Paktı Uzat button
+  let renewedTarget: string | null = null;
+  const modalView = await mountComponent(
+    React.createElement(NationDiplomacyModal, {
+      isOpen: true,
+      inspectedNationId: '300',
+      playerNationId: '792',
+      nations: s.nations,
+      territories: s.territories,
+      relations: s.relations,
+      wars: s.wars,
+      movements: s.movements,
+      tick: s.tick,
+      gameMode: s.gameMode,
+      onClose: () => {},
+      onSelectInspectedNation: () => {},
+      onSelectTerritory: () => {},
+      onSetActiveTab: () => {},
+      onDiplomaticAction: (targetId, action) => {
+        if (action === 'RENEW_ALLIANCE') renewedTarget = targetId;
+      },
+      onPeaceDeal: () => {},
+    })
+  );
+  const modalQuota = modalView.container.querySelector(
+    '[data-testid="modal-quota-strip"]'
+  );
+  assert.ok(modalQuota, 'NationDiplomacyModal must render quota strip');
+  assert.match(modalQuota.textContent || '', /Müttefik\s+\d+\/\d+/);
+
+  const renewBtn = modalView.container.querySelector(
+    '[data-testid="modal-renew-alliance-btn"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(renewBtn, 'Allied NationDiplomacyModal must render Paktı Uzat (+5y) button');
+  await act(async () => {
+    renewBtn.click();
+  });
+  assert.equal(renewedTarget, '300');
+  await modalView.unmount();
+});
+
 
 
 

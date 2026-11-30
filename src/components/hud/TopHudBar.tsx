@@ -190,6 +190,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
           <div className="flex flex-col items-center shrink-0">
             <button
               type="button"
+              data-testid="hud-player-flag-btn"
               onClick={() => {
                 sound.playClick();
                 if (onInspectNation) {

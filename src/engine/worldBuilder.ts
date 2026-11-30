@@ -32,6 +32,7 @@ import {
   deconflictNeighborColors,
   rgbColorDistance,
 } from './core/nationColorUtils';
+import { normalizeInitialScenarioDiplomacy } from './diplomaticRealismEngine';
 
 export type { GeoCountryFeature, InitialWorldBundle };
 export { relationKey, deconflictNeighborColors, rgbColorDistance };
@@ -1276,33 +1277,56 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
 
   if (modeId === 'EMPIRES_1440') {
     const bundle1440 = transformBundleTo1440Scenario(baseBundle);
+    const nations1440 = ensureAllNationsHaveRulers(
+      bundle1440.nations,
+      'EMPIRES_1440',
+      0,
+      1440
+    );
     return {
       ...bundle1440,
-      nations: ensureAllNationsHaveRulers(
-        bundle1440.nations,
-        'EMPIRES_1440',
-        0,
-        1440
-      ),
+      nations: nations1440,
+      relations: normalizeInitialScenarioDiplomacy({
+        nations: nations1440,
+        territories: bundle1440.territories,
+        relations: bundle1440.relations,
+      }),
     };
   }
 
   if (modeId === 'WW2_1934') {
     const bundle1934 = transformBundleTo1934Scenario(baseBundle);
+    const nations1934 = ensureAllNationsHaveRulers(
+      bundle1934.nations,
+      'WW2_1934',
+      0,
+      1934
+    );
     return {
       ...bundle1934,
-      nations: ensureAllNationsHaveRulers(
-        bundle1934.nations,
-        'WW2_1934',
-        0,
-        1934
-      ),
+      nations: nations1934,
+      relations: normalizeInitialScenarioDiplomacy({
+        nations: nations1934,
+        territories: bundle1934.territories,
+        relations: bundle1934.relations,
+      }),
     };
   }
 
+  const nations2026 = ensureAllNationsHaveRulers(
+    baseBundle.nations,
+    modeId,
+    0,
+    2026
+  );
   return {
     ...baseBundle,
-    nations: ensureAllNationsHaveRulers(baseBundle.nations, modeId, 0, 2026),
+    nations: nations2026,
+    relations: normalizeInitialScenarioDiplomacy({
+      nations: nations2026,
+      territories: baseBundle.territories,
+      relations: baseBundle.relations,
+    }),
   };
 }
 

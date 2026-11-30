@@ -15,6 +15,12 @@ import {
   isNationEmbargoing,
 } from './simulationEngine';
 import { calculateWarPeaceBudget } from './actions/peaceActions';
+import {
+  ActivePactCounts,
+  NationDiplomaticQuotas,
+  computeNationDiplomaticQuotas,
+  countActiveDiplomaticPacts,
+} from './diplomaticRealismEngine';
 
 export interface DiplomacyPeerEntry {
   nation: Nation;
@@ -24,6 +30,7 @@ export interface DiplomacyPeerEntry {
   warId?: string;
   warScore?: number;
   truceDaysRemaining?: number;
+  allianceDaysRemaining?: number;
   embargoDirection?: 'OUTGOING' | 'INCOMING' | 'MUTUAL';
 }
 
@@ -37,6 +44,8 @@ export interface NationDiplomacySummary {
   nation: Nation;
   rulerName: string;
   provinceCount: number;
+  quotas: NationDiplomaticQuotas;
+  pactCounts: ActivePactCounts;
   totalGarrison: number;
   marchingTroops: number;
   totalArmy: number;
@@ -202,10 +211,22 @@ export function buildNationDiplomacySummary(params: {
       });
     }
 
+    const allianceDaysRemaining =
+      typeof rel.allianceExpiresAtTick === 'number' &&
+      rel.allianceExpiresAtTick > tick
+        ? Math.max(1, rel.allianceExpiresAtTick - tick)
+        : undefined;
+
     if (rel.allianceType === 'OFFENSIVE' || (rel.isAllied && !rel.allianceType)) {
-      offensiveAllies.push(makeBaseEntry(other, rel.score));
+      offensiveAllies.push({
+        ...makeBaseEntry(other, rel.score),
+        allianceDaysRemaining,
+      });
     } else if (rel.allianceType === 'DEFENSIVE') {
-      defensivePacts.push(makeBaseEntry(other, rel.score));
+      defensivePacts.push({
+        ...makeBaseEntry(other, rel.score),
+        allianceDaysRemaining,
+      });
     }
 
     if (rel.hasTradeAgreement) {
@@ -271,6 +292,12 @@ export function buildNationDiplomacySummary(params: {
 
   const totalGarrison = garrisonByNation[targetNationId] || 0;
   const marchingTroops = marchingByNation[targetNationId] || 0;
+  const quotas = computeNationDiplomaticQuotas(targetNation, territories);
+  const pactCounts = countActiveDiplomaticPacts(
+    targetNationId,
+    nations,
+    relations
+  );
 
   return {
     nation: targetNation,
@@ -279,6 +306,8 @@ export function buildNationDiplomacySummary(params: {
       getNationRulerName(targetNationId, gameMode)
     ),
     provinceCount: provCountByNation[targetNationId] || 0,
+    quotas,
+    pactCounts,
     totalGarrison,
     marchingTroops,
     totalArmy: totalGarrison + marchingTroops,

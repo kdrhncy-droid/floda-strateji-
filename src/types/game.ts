@@ -647,6 +647,7 @@ export interface DiplomaticRelation {
   score: number; // -100 to +100
   isAllied: boolean; // Backwards compatible: true if has offensive or defensive pact
   allianceType?: AllianceType | null; // 'DEFENSIVE' (Savunma Paktı) | 'OFFENSIVE' (Saldırı Paktı)
+  allianceExpiresAtTick?: number; // 5-year (1825-day) alliance expiration tick
   hasNonAggression: boolean;
   hasTradeAgreement: boolean;
   hasEmbargo: boolean;
@@ -876,6 +877,7 @@ export type DiplomaticActionType =
   | 'ALLIANCE'
   | 'DEFENSIVE_PACT'
   | 'OFFENSIVE_PACT'
+  | 'RENEW_ALLIANCE'
   | 'NON_AGGRESSION'
   | 'MILITARY_ACCESS'
   | 'TRADE'

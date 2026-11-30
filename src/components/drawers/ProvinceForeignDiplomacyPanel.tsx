@@ -19,6 +19,7 @@ import {
   canAcceptLandPurchase,
 } from "../../engine/diplomacyAndWarActions";
 import { computeNationTechMetrics } from "../../data/world2026Data";
+import { evaluatePactGeopoliticalAcceptance } from "../../engine/diplomaticRealismEngine";
 import { cleanNationName } from "../../utils/formatters";
 import { sound } from "../../utils/soundEngine";
 import { AoH3GlyphSvg, AoH3MenuBanner } from "../illustrations/AoH3Illustrations";
@@ -116,6 +117,17 @@ export const ProvinceForeignDiplomacyPanel: React.FC<ProvinceForeignDiplomacyPan
   const economyLongPress = useLongPress(() => {
     sound.playClick();
     setShowEconomyPopover(true);
+  });
+  const defGeoEval = evaluatePactGeopoliticalAcceptance({
+    pactKind: "DEFENSIVE_PACT",
+    actor: playerNation,
+    peer: selectedOwner,
+    rel,
+    nations,
+    territories,
+    relations,
+    wars,
+    gameMode: (gameMode as GameModeId) || "EMPIRES_1440",
   });
 
   // Unified AoH3 button classes
@@ -337,6 +349,23 @@ export const ProvinceForeignDiplomacyPanel: React.FC<ProvinceForeignDiplomacyPan
             <div className="font-mono-num text-xs sm:text-sm font-bold text-[#f3ead7]">
               Bşk.Sv.{ownerTech.capitalLevel} · {ownerProvCount} Eyalet
             </div>
+          </div>
+        </div>
+
+        {/* Geopolitical Acceptance & Quota Bar */}
+        <div
+          data-testid="foreign-geopolitics-strip"
+          className="rounded-xl bg-[#19130e] border border-[#caa15a]/30 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]"
+        >
+          <div className="flex flex-wrap items-center gap-1.5 text-[#d8cbb5]">
+            <span className="font-semibold text-[#e0b86e]">
+              {defGeoEval.proximity.label}
+            </span>
+            <span className="text-[#6e604c]">·</span>
+            <span>{defGeoEval.ideology.label}</span>
+          </div>
+          <div className="font-mono-num text-[10.5px] font-bold text-[#e0b86e]">
+            Onların İttifakı: {defGeoEval.peerCounts.activeAlliances}/{defGeoEval.peerQuotas.maxAlliances} · Ticaret: {defGeoEval.peerCounts.activeTradePacts}/{defGeoEval.peerQuotas.maxTradePacts}
           </div>
         </div>
       </div>

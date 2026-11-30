@@ -3910,13 +3910,32 @@ test('INSULT enforces 5-day cooldown, drops score by 30, grants +1 prestige, and
   });
   assert.match(insultTooSoon.toast || '', /3 gün beklemelisiniz/);
 
-  // War declaration selectively calls ONLY ally C (skipping D) and produces WarAnnouncement
-  const warPatch = executeDiplomaticActionDomain({
+  // Immediate war declaration at tick 15 is blocked by the mandatory broken-pact truce
+  const warDuringTruce = executeDiplomaticActionDomain({
     targetNationId: 'B',
     action: 'DECLARE_WAR',
     playerNationId: 'A',
     totalPlayerGarrison: 5000,
     tick: 15,
+    gameMode: 'EMPIRES_1440',
+    nations: insult1.nations || nations,
+    territories: {},
+    relations: insult1.relations || relations,
+    wars: [],
+    movements: [],
+    newsEvents: [],
+    calledAllyIds: ['C'],
+  });
+  assert.equal(warDuringTruce.wars, undefined);
+  assert.match(warDuringTruce.toast || '', /ateşkes/i);
+
+  // Once the mandatory broken-pact truce expires, war declaration selectively calls ONLY ally C (skipping D)
+  const warPatch = executeDiplomaticActionDomain({
+    targetNationId: 'B',
+    action: 'DECLARE_WAR',
+    playerNationId: 'A',
+    totalPlayerGarrison: 5000,
+    tick: 200,
     gameMode: 'EMPIRES_1440',
     nations: insult1.nations || nations,
     territories: {},
