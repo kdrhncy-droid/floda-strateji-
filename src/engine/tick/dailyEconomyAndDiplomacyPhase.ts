@@ -33,6 +33,7 @@ import {
 } from '../seasonSupplyAndAiProfile';
 import { evaluateActiveStraits } from '../straitsAndTradeEngine';
 import { pickNextAutoResearchTech } from '../actions/techAndReformActions';
+import { evaluateDailyAllianceExpirations } from '../diplomaticRealismEngine';
 import {
   evaluateMonthlyDynastySuccession,
   getRulerModifiers,
@@ -1048,6 +1049,52 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
       });
     }
     ctx.nextEnvoys = remainingEnvoys;
+  }
+
+  // 2C. Daily 5-Year Alliance Expiration & Automatic Renewal Check
+  const allianceExpRes = evaluateDailyAllianceExpirations({
+    nextTick,
+    gameMode,
+    playerNationId,
+    nations: ctx.nextNations,
+    territories: ctx.nextTerritories,
+    relations: ctx.nextRelations,
+    wars: ctx.nextWars,
+  });
+  if (allianceExpRes.changed) {
+    ctx.nextRelations = allianceExpRes.relations;
+    if (allianceExpRes.expiredPairs.length > 0) {
+      if (!ctx.territoriesCloned) {
+        ctx.nextTerritories = { ...ctx.nextTerritories };
+        ctx.territoriesCloned = true;
+      }
+      evacuateInvalidStationedArmies({
+        territories: ctx.nextTerritories,
+        nations: ctx.nextNations,
+        relations: ctx.nextRelations,
+        wars: ctx.nextWars,
+      });
+    }
+    for (const renewedName of allianceExpRes.renewedPlayerAllyNames) {
+      ctx.toasts.push(
+        `${renewedName} ile 5 yıllık ittifak süremiz doldu ve yüksek güvenle otomatik olarak +5 Yıl yenilendi.`
+      );
+      ctx.appendNews(
+        `İttifak Yenilendi: ${renewedName}`,
+        `${renewedName} ile 5 yıllık askeri pakt karşılıklı mutabakatla 5 yıl daha uzatıldı.`,
+        'PEACE'
+      );
+    }
+    for (const expiredName of allianceExpRes.expiredPlayerAllyNames) {
+      ctx.toasts.push(
+        `${expiredName} ile 5 yıllık ittifak süresi sona erdi (1 yıl diplomatik ateşkes yürürlükte).`
+      );
+      ctx.appendNews(
+        `5 Yıllık İttifak Sona Erdi: ${expiredName}`,
+        `${expiredName} ile imzalanan 5 yıllık askeri ittifak antlaşmasının süresi doldu.`,
+        'PEACE'
+      );
+    }
   }
 
   // 3. Multi-Province Strategic AI Decisions (Every 3 days — 2 distinct seeded actors in live campaigns)

@@ -27,6 +27,12 @@ import {
 } from '../seasonSupplyAndAiProfile';
 import { sound } from '../../utils/soundEngine';
 import {
+  ALLIANCE_DURATION_TICKS,
+  BROKEN_ALLIANCE_TRUCE_TICKS,
+  computeNationDiplomaticQuotas,
+  countActiveDiplomaticPacts,
+} from '../diplomaticRealismEngine';
+import {
   DomainActionPatch,
   spendDiplomacyPoints,
   prependNews,
@@ -606,7 +612,15 @@ export function respondToDiplomaticOfferDomain(params: {
           ...rel,
           score: Math.max(-100, rel.score - scorePenalty),
           ...(isDefensive
-            ? { isAllied: false, allianceType: null }
+            ? {
+                isAllied: false,
+                allianceType: null,
+                allianceExpiresAtTick: undefined,
+                truceUntilTick: Math.max(
+                  rel.truceUntilTick || 0,
+                  tick + BROKEN_ALLIANCE_TRUCE_TICKS
+                ),
+              }
             : {}),
         },
       };
@@ -737,6 +751,19 @@ export function respondToDiplomaticOfferDomain(params: {
   sound.playTreaty();
 
   if (offer.kind === 'TRADE') {
+    if (!rel.hasTradeAgreement && territories) {
+      const playerQuotas = computeNationDiplomaticQuotas(player, territories);
+      const playerCounts = countActiveDiplomaticPacts(
+        playerNationId,
+        nations,
+        relations
+      );
+      if (playerCounts.activeTradePacts >= playerQuotas.maxTradePacts) {
+        return {
+          toast: `Ticaret anlaşması kontenjanınız dolu (${playerCounts.activeTradePacts}/${playerQuotas.maxTradePacts}).`,
+        };
+      }
+    }
     return {
       relations: {
         ...relations,
@@ -783,6 +810,19 @@ export function respondToDiplomaticOfferDomain(params: {
   }
 
   if (offer.kind === 'DEFENSIVE_PACT') {
+    if (!rel.isAllied && !rel.allianceType && territories) {
+      const playerQuotas = computeNationDiplomaticQuotas(player, territories);
+      const playerCounts = countActiveDiplomaticPacts(
+        playerNationId,
+        nations,
+        relations
+      );
+      if (playerCounts.activeAlliances >= playerQuotas.maxAlliances) {
+        return {
+          toast: `İttifak kontenjanınız dolu (${playerCounts.activeAlliances}/${playerQuotas.maxAlliances}).`,
+        };
+      }
+    }
     return {
       relations: {
         ...relations,
@@ -790,6 +830,7 @@ export function respondToDiplomaticOfferDomain(params: {
           ...rel,
           isAllied: true,
           allianceType: 'DEFENSIVE',
+          allianceExpiresAtTick: tick + ALLIANCE_DURATION_TICKS,
           hasMilitaryAccess: true,
           score: Math.min(100, rel.score + 15),
         },
@@ -799,10 +840,10 @@ export function respondToDiplomaticOfferDomain(params: {
         tick,
         gameMode,
         `Savunma Paktı: ${player.name} - ${sender.name}`,
-        `${player.name} ve ${sender.name} ortak tehditlere karşı Karşılıklı Savunma Paktı kurdu.`,
+        `${player.name} ve ${sender.name} ortak tehditlere karşı 5 yıllık Karşılıklı Savunma Paktı kurdu.`,
         'PEACE'
       ),
-      toast: `${sender.name} ile Savunma Paktı imzalandı (+15 İlişki)!`,
+      toast: `${sender.name} ile 5 Yıllık Savunma Paktı imzalandı (+15 İlişki)!`,
     };
   }
 

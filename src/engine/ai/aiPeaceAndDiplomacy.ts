@@ -10,6 +10,12 @@ import {
 } from '../../types/game';
 import { AiAggressivenessLevel } from '../gameSettings';
 import { computeCivilizationLegacyModifiers } from '../civilizationLegacyEngine';
+import {
+  ALLIANCE_DURATION_TICKS,
+  computeNationDiplomaticQuotas,
+  countActiveDiplomaticPacts,
+  evaluatePactGeopoliticalAcceptance,
+} from '../diplomaticRealismEngine';
 import { AI_PERSONALITY_META } from '../seasonSupplyAndAiProfile';
 import {
   getEmbargoingNationIds,
@@ -268,14 +274,9 @@ export function evaluateAiDiplomacyAndOffers(params: {
   });
   const hasStrongerOrHighAeNeighbor = threatNeighborIds.length > 0;
 
-  const countExistingAlliances = (nId: string) =>
-    Object.values(relations).filter(
-      (r) =>
-        (r.nationA === nId || r.nationB === nId) &&
-        (r.isAllied || Boolean(r.allianceType))
-    ).length;
-
-  const actorAllianceCount = countExistingAlliances(actorId);
+  const actorQuotas = computeNationDiplomaticQuotas(actorNation, activeTerrs);
+  const actorPactCounts = countActiveDiplomaticPacts(actorId, nations, relations);
+  const actorAllianceCount = actorPactCounts.activeAlliances;
 
   // 4B-1: Direct Neighbors + Regional Peers (Smart Compatibility, Warming, Pacts & Coalitions)
   const rawAiPeers = Array.from(
@@ -315,19 +316,30 @@ export function evaluateAiDiplomacyAndOffers(params: {
       peerOwnsActorCore: peersHoldingActorCore.has(peerId),
     });
 
-    // 1) Form Defensive Pact when compatible and threatened / sharing common threat (cap 2 alliances per AI)
+    const defGeo = evaluatePactGeopoliticalAcceptance({
+      pactKind: 'DEFENSIVE_PACT',
+      actor: actorNation,
+      peer,
+      rel,
+      nations,
+      territories: activeTerrs,
+      relations,
+      wars,
+      gameMode,
+    });
+
+    // 1) Form 5-year Defensive Pact when geopolitically compatible, within both quotas, and facing threats
     const allianceReady =
       !compat.blocked &&
+      defGeo.allowed &&
       !rel.isAllied &&
       !rel.allianceType &&
-      actorAllianceCount < 2 &&
-      countExistingAlliances(peerId) < 2 &&
       ((hasStrongerOrHighAeNeighbor ||
         compat.sharesCommonThreat ||
         compat.sharesCommonWarEnemy) &&
         (compat.score >= 28 ||
-          (compat.sharesCommonThreat && rel.score >= 5) ||
-          rel.score >= 18));
+          (compat.sharesCommonThreat && rel.score >= 15) ||
+          rel.score >= 25));
 
     if (allianceReady) {
       updatedRelations = {
@@ -337,6 +349,7 @@ export function evaluateAiDiplomacyAndOffers(params: {
           score: Math.min(100, rel.score + 15),
           isAllied: true,
           allianceType: 'DEFENSIVE',
+          allianceExpiresAtTick: nextTick + ALLIANCE_DURATION_TICKS,
           hasNonAggression: true,
           hasMilitaryAccess: true,
         },
@@ -344,10 +357,10 @@ export function evaluateAiDiplomacyAndOffers(params: {
       diploNewsItem = {
         title: `Bölgesel Savunma Paktı: ${actorNation.name} & ${peer.name}`,
         description: compat.sharesCommonWarEnemy
-          ? `${actorNation.name} ve ${peer.name}, ortak savaş düşmanlarına karşı savunma paktı kurdu.`
+          ? `${actorNation.name} ve ${peer.name}, ortak savaş düşmanlarına karşı 5 yıllık savunma paktı kurdu.`
           : compat.sharesCommonThreat
-          ? `${actorNation.name} ve ${peer.name}, ortak bölgesel tehditlere karşı savunma paktı kurdu.`
-          : `${actorNation.name} ve ${peer.name}, bölgesel güç dengesini korumak amacıyla ortak savunma paktı imzaladı.`,
+          ? `${actorNation.name} ve ${peer.name}, ortak bölgesel tehditlere karşı 5 yıllık savunma paktı kurdu.`
+          : `${actorNation.name} ve ${peer.name}, bölgesel güç dengesini korumak amacıyla 5 yıllık ortak savunma paktı imzaladı.`,
         type: 'COALITION',
       };
       break;
@@ -357,7 +370,7 @@ export function evaluateAiDiplomacyAndOffers(params: {
     if (
       !compat.blocked &&
       rel.allianceType === 'DEFENSIVE' &&
-      rel.score >= 42 &&
+      rel.score >= 45 &&
       (compat.sharesCommonThreat ||
         compat.sharesCommonWarEnemy ||
         actorPersonality === 'CONQUEROR' ||
@@ -373,23 +386,28 @@ export function evaluateAiDiplomacyAndOffers(params: {
           score: Math.min(100, rel.score + 8),
           isAllied: true,
           allianceType: 'OFFENSIVE',
+          allianceExpiresAtTick: nextTick + ALLIANCE_DURATION_TICKS,
           hasMilitaryAccess: true,
         },
       };
       diploNewsItem = {
         title: `Saldırı Koalisyonu: ${actorNation.name} & ${peer.name}`,
-        description: `${actorNation.name} ile ${peer.name}, mevcut savunma paktını ortak taarruz ittifakına yükseltti.`,
+        description: `${actorNation.name} ile ${peer.name}, mevcut savunma paktını 5 yıllık ortak taarruz ittifakına yükseltti.`,
         type: 'COALITION',
       };
       break;
     }
 
-    // 2) Sign Trade Agreement between peaceful non-hostile peers (especially MERCHANT)
+    // 2) Sign Trade Agreement between peaceful non-hostile peers within trade quotas
+    const peerTradeQuotas = computeNationDiplomaticQuotas(peer, activeTerrs);
+    const peerPactCounts = countActiveDiplomaticPacts(peerId, nations, relations);
     if (
       !compat.blocked &&
       !rel.hasTradeAgreement &&
       !rel.hasEmbargo &&
-      rel.score >= (actorPersonality === 'MERCHANT' ? -5 : 2)
+      actorPactCounts.activeTradePacts < actorQuotas.maxTradePacts &&
+      peerPactCounts.activeTradePacts < peerTradeQuotas.maxTradePacts &&
+      rel.score >= (actorPersonality === 'MERCHANT' ? 0 : 6)
     ) {
       updatedRelations = {
         ...relations,
@@ -590,12 +608,23 @@ export function evaluateAiDiplomacyAndOffers(params: {
       movements
     );
 
+    const playerNation = nations[playerNationId];
+    const playerQuotas = playerNation
+      ? computeNationDiplomaticQuotas(playerNation, activeTerrs)
+      : { maxAlliances: 2, maxTradePacts: 4 };
+    const playerPactCounts = countActiveDiplomaticPacts(
+      playerNationId,
+      nations,
+      updatedRelations || relations
+    );
+
     if (
       !relWithPlayer.isAllied &&
       !relWithPlayer.allianceType &&
-      relWithPlayer.score >= 22 &&
+      relWithPlayer.score >= 25 &&
       hasStrongerOrHighAeNeighbor &&
-      actorAllianceCount < 2
+      actorAllianceCount < actorQuotas.maxAlliances &&
+      playerPactCounts.activeAlliances < playerQuotas.maxAlliances
     ) {
       incomingOffer = {
         id: `offer_${nextTick}_${actorId}`,
@@ -603,12 +632,14 @@ export function evaluateAiDiplomacyAndOffers(params: {
         kind: 'DEFENSIVE_PACT',
         createdTick: nextTick,
         expiresTick: nextTick + 21,
-        message: `${actorNation.name} elçisi, bölgesel tehditlere karşı Karşılıklı Savunma Paktı teklif ediyor.`,
+        message: `${actorNation.name} elçisi, bölgesel tehditlere karşı 5 yıllık Karşılıklı Savunma Paktı teklif ediyor.`,
       };
     } else if (
       !relWithPlayer.hasTradeAgreement &&
       !relWithPlayer.hasEmbargo &&
-      relWithPlayer.score >= (actorPersonality === 'MERCHANT' ? 0 : 8)
+      actorPactCounts.activeTradePacts < actorQuotas.maxTradePacts &&
+      playerPactCounts.activeTradePacts < playerQuotas.maxTradePacts &&
+      relWithPlayer.score >= (actorPersonality === 'MERCHANT' ? 4 : 10)
     ) {
       incomingOffer = {
         id: `offer_${nextTick}_${actorId}`,

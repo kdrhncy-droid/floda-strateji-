@@ -635,12 +635,40 @@ export function hydrateSavedPayload(
     }
   });
 
+  const safeTick =
+    typeof rawPayload.tick === 'number' && Number.isFinite(rawPayload.tick)
+      ? Math.max(0, Math.round(rawPayload.tick))
+      : 0;
+  const sanitizedRelations: Record<string, DiplomaticRelation> = {};
+  for (const [rKey, rel] of Object.entries(rawPayload.relations || {})) {
+    if (!rel || !mergedNations[rel.nationA] || !mergedNations[rel.nationB]) {
+      continue;
+    }
+    const isAllied = Boolean(rel.isAllied || rel.allianceType);
+    sanitizedRelations[rKey] = {
+      ...rel,
+      isAllied,
+      allianceType: isAllied ? rel.allianceType ?? 'DEFENSIVE' : null,
+      allianceExpiresAtTick: isAllied
+        ? typeof rel.allianceExpiresAtTick === 'number' &&
+          Number.isFinite(rel.allianceExpiresAtTick)
+          ? Math.round(rel.allianceExpiresAtTick)
+          : safeTick + 1825
+        : undefined,
+      truceUntilTick:
+        typeof rel.truceUntilTick === 'number' &&
+        Number.isFinite(rel.truceUntilTick)
+          ? Math.max(0, Math.round(rel.truceUntilTick))
+          : 0,
+    };
+  }
+
   return {
     gameMode: rawPayload.gameMode || 'EMPIRES_1440',
     playerNationId: fallbackNationId,
     nations: mergedNations,
     territories: mergedTerritories,
-    relations: rawPayload.relations || {},
+    relations: sanitizedRelations,
     wars: (rawPayload.wars || []).filter(
       (w) => w && mergedNations[w.attackerId] && mergedNations[w.defenderId]
     ),

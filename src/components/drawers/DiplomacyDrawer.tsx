@@ -6,6 +6,11 @@ import {
   isAtWar,
 } from "../../engine/simulationEngine";
 import { calculateWarPeaceBudget } from "../../engine/diplomacyAndWarActions";
+import {
+  computeNationDiplomaticQuotas,
+  countActiveDiplomaticPacts,
+  formatRemainingDurationShort,
+} from "../../engine/diplomaticRealismEngine";
 import { NationFlagCanvasBadge } from "../../map/nationFlagRenderer";
 import { cleanNationName, formatTroopsShort } from "../../utils/formatters";
 import { Nation, Territory } from "../../types/game";
@@ -24,6 +29,7 @@ export const DiplomacyDrawer: React.FC<CommandDrawersProps> = ({
   onInspectNation,
   onOpenWarModal,
   onCallAllyToWar,
+  tick = 0,
 }) => {
   const [diploFilter, setDiploFilter] = useState<
     "ALL" | "ALLIES" | "NEIGHBORS" | "WARS"
@@ -77,10 +83,20 @@ export const DiplomacyDrawer: React.FC<CommandDrawersProps> = ({
     };
   }, [territories, movements, playerNation.id]);
 
+  const playerQuotas = useMemo(
+    () => computeNationDiplomaticQuotas(playerNation, territories),
+    [playerNation, territories]
+  );
+  const playerPactCounts = useMemo(
+    () => countActiveDiplomaticPacts(playerNation.id, nations, relations),
+    [playerNation.id, nations, relations]
+  );
+
   const pactSummary = useMemo(() => {
     const allies: {
       nation: Nation;
       kind: "OFFENSIVE" | "DEFENSIVE" | "VASSAL";
+      remainingDays?: number;
     }[] = [];
     let tradeCount = 0;
     let nonAggressionCount = 0;
@@ -91,12 +107,18 @@ export const DiplomacyDrawer: React.FC<CommandDrawersProps> = ({
       if (rel.hasTradeAgreement) tradeCount += 1;
       if (rel.hasNonAggression) nonAggressionCount += 1;
 
+      const remainingDays =
+        typeof rel.allianceExpiresAtTick === "number" &&
+        rel.allianceExpiresAtTick > tick
+          ? Math.max(1, rel.allianceExpiresAtTick - tick)
+          : undefined;
+
       if (n.vassalOf === playerNation.id) {
         allies.push({ nation: n, kind: "VASSAL" });
       } else if (rel.allianceType === "OFFENSIVE") {
-        allies.push({ nation: n, kind: "OFFENSIVE" });
+        allies.push({ nation: n, kind: "OFFENSIVE", remainingDays });
       } else if (rel.allianceType === "DEFENSIVE" || rel.isAllied) {
-        allies.push({ nation: n, kind: "DEFENSIVE" });
+        allies.push({ nation: n, kind: "DEFENSIVE", remainingDays });
       }
     }
 
@@ -118,7 +140,7 @@ export const DiplomacyDrawer: React.FC<CommandDrawersProps> = ({
       tradeCount,
       nonAggressionCount,
     };
-  }, [nations, relations, playerNation.id]);
+  }, [nations, relations, playerNation.id, tick]);
 
   const playerWars = useMemo(
     () =>
@@ -218,13 +240,16 @@ export const DiplomacyDrawer: React.FC<CommandDrawersProps> = ({
         data-testid="diplomacy-alliance-hub"
         className="bg-[#14100c] border border-[#caa15a]/35 rounded-xl p-2.5 space-y-2"
       >
-        <div className="flex items-center justify-between gap-2 text-[10.5px] font-mono-num text-[#d8cbb5]">
+        <div
+          data-testid="diplomacy-quota-strip"
+          className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-mono-num text-[#d8cbb5]"
+        >
           <span className="font-display text-xs font-bold text-[#f3ead7] flex items-center gap-1.5">
             <AoH3GlyphSvg name="handshake" className="w-3.5 h-3.5 text-[#e0b86e]" />
-            <span>İttifak &amp; Savaş Şeridi</span>
+            <span>İttifak &amp; Kontenjan</span>
           </span>
           <span className="text-[#e0b86e] font-bold">
-            {pactSummary.offensiveCount + pactSummary.defensiveCount} İttifak · {pactSummary.tradeCount} Tic.
+            Müttefik {playerPactCounts.activeAlliances}/{playerQuotas.maxAlliances} · Ticaret {playerPactCounts.activeTradePacts}/{playerQuotas.maxTradePacts}
           </span>
         </div>
 
@@ -301,7 +326,7 @@ export const DiplomacyDrawer: React.FC<CommandDrawersProps> = ({
           </div>
         ) : (
           <div className="flex flex-wrap gap-1.5">
-            {pactSummary.allies.map(({ nation: ally, kind }) => {
+            {pactSummary.allies.map(({ nation: ally, kind, remainingDays }) => {
               const callableWar = playerWars.find(
                 (w) =>
                   !w.attackers.includes(ally.id) &&
@@ -338,6 +363,11 @@ export const DiplomacyDrawer: React.FC<CommandDrawersProps> = ({
                       }
                       className="w-2.5 h-2.5 text-[#e0b86e] shrink-0"
                     />
+                    {remainingDays !== undefined && (
+                      <span className="font-mono-num text-[9.5px] text-[#b8a990]">
+                        {formatRemainingDurationShort(remainingDays)}
+                      </span>
+                    )}
                   </button>
                   {callableWar && onCallAllyToWar && (
                     <button
