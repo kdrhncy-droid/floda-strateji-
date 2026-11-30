@@ -14,10 +14,16 @@ export function cleanProvinceName(name: string | undefined | null): string {
 
 export function formatTroopsShort(amount: number, decimals = 1): string {
   const val = Math.max(0, amount || 0);
+  if (val === 0) return '0';
   if (val >= 1000) {
-    return `${(val / 1000).toFixed(decimals)}B`;
+    const inThousands = val / 1000;
+    if (decimals <= 0 || Math.abs(inThousands - Math.round(inThousands)) < 0.05) {
+      return `${Math.round(inThousands)}`;
+    }
+    return inThousands.toFixed(decimals);
   }
-  return `${Math.round(val)}`;
+  const subThousand = Math.max(0.1, Number((val / 1000).toFixed(1)));
+  return subThousand.toFixed(1);
 }
 
 /**

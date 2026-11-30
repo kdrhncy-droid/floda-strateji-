@@ -33,7 +33,7 @@ import {
 } from "../../engine/straitsAndTradeEngine";
 import { computeSendableTroops } from "../../engine/actions/armyMovementActions";
 import { NationFlagCanvasBadge } from "../../map/nationFlagRenderer";
-import { cleanNationName, cleanProvinceName } from "../../utils/formatters";
+import { cleanNationName, cleanProvinceName, formatTroopsShort } from "../../utils/formatters";
 import { sound } from "../../utils/soundEngine";
 import {
   AoH3GlyphSvg,
@@ -251,7 +251,7 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
                         }`}
                       >
                         {hasSelectedIntel
-                          ? `${(selectedTerritory.garrison / 1000).toFixed(1)}B`
+                          ? formatTroopsShort(selectedTerritory.garrison)
                           : '?'}
                       </div>
                     </div>
@@ -362,7 +362,7 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
                           isOverSupply ? 'text-rose-400' : 'text-[#f3ead7]'
                         }`}
                       >
-                        {(supplyLimit / 1000).toFixed(0)}B
+                        {formatTroopsShort(supplyLimit, 0)}
                         {isOverSupply ? '!' : ''}
                       </div>
                     </div>
@@ -420,7 +420,7 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
                           <AoH3GlyphSvg name="shield" className="w-3 h-3 text-[#e0b86e] shrink-0" />
                           <span>
                             {activeArmyGen.infantryShort}{' '}
-                            {((selectedTerritory.units?.infantry || 0) / 1000).toFixed(1)}B
+                            {formatTroopsShort(selectedTerritory.units?.infantry || 0)}
                           </span>
                         </span>
                         <span className="text-[#caa15a]/40">·</span>
@@ -428,7 +428,7 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
                           <AoH3GlyphSvg name="cavalry" className="w-3 h-3 text-[#e0b86e] shrink-0" />
                           <span>
                             {activeArmyGen.armorShort}{' '}
-                            {((selectedTerritory.units?.armor || 0) / 1000).toFixed(1)}B
+                            {formatTroopsShort(selectedTerritory.units?.armor || 0)}
                           </span>
                         </span>
                         <span className="text-[#caa15a]/40">·</span>
@@ -436,7 +436,7 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
                           <AoH3GlyphSvg name="artillery" className="w-3 h-3 text-[#e0b86e] shrink-0" />
                           <span>
                             {activeArmyGen.airArtilleryShort}{' '}
-                            {((selectedTerritory.units?.airDrone || 0) / 1000).toFixed(1)}B
+                            {formatTroopsShort(selectedTerritory.units?.airDrone || 0)}
                           </span>
                         </span>
                       </div>

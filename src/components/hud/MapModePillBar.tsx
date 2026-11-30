@@ -19,6 +19,7 @@ import {
   computeSendableTroops,
 } from '../../engine/actions/armyMovementActions';
 import { sound } from '../../utils/soundEngine';
+import { formatTroopsShort } from '../../utils/formatters';
 import { CULTURES, RELIGIONS } from '../../data/religionAndCultureData';
 import { RESOURCE_INFO } from '../../data/world2026Data';
 import {
@@ -442,7 +443,7 @@ export const MapModePillBar: React.FC<MapModePillBarProps> = ({
                           >
                             <span>{t.name.replace(/^★\s*/, '')}</span>
                             <span className="font-mono-num text-[#e0b86e]">
-                              {(sendAmt / 1000).toFixed(1)}B
+                              {formatTroopsShort(sendAmt)}
                             </span>
                             <X className="w-2.5 h-2.5 opacity-80 shrink-0" />
                           </button>
@@ -492,8 +493,8 @@ export const MapModePillBar: React.FC<MapModePillBarProps> = ({
                       <Crosshair className="w-3 h-3 shrink-0" />
                       <span>
                         {batchMarchTargetPicking
-                          ? `Hedefe Tıklayın (${(stagedTroops / 1000).toFixed(1)}B) · İptal`
-                          : `Hedef Seç (${readyCityCount}Ş · ${(stagedTroops / 1000).toFixed(1)}B)`}
+                          ? `Hedefe Tıklayın (${formatTroopsShort(stagedTroops)}) · İptal`
+                          : `Hedef Seç (${readyCityCount}Ş · ${formatTroopsShort(stagedTroops)})`}
                       </span>
                     </button>
                   </div>

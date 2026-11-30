@@ -807,7 +807,8 @@ export function calculateNationEconomy(
       (
         Math.min(0.2, tradeHubLevels * 0.02) +
         Math.min(0.15, mintLevels * 0.015) +
-        techInflationRelief
+        techInflationRelief +
+        legMods.inflationReliefBonus
       ).toFixed(3)
     ),
     netDailyGold,
@@ -858,6 +859,10 @@ export function computeNationManpowerCap(
     totalGranaries * 6_000 +
     popCapBonus;
   const advMods = computeTechAdvantageModifiers(nation);
-  return Math.max(50_000, Math.round(rawCap * techBonus * advMods.manpowerCapMult));
+  const legMods = computeCivilizationLegacyModifiers(nation);
+  return Math.max(
+    50_000,
+    Math.round(rawCap * techBonus * advMods.manpowerCapMult * legMods.manpowerCapMult)
+  );
 }
 

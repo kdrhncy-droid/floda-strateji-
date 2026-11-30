@@ -145,14 +145,17 @@ export function computeNationDiplomaticQuotas(
   const legLevels = nation.civilizationLegacies || {};
   const dipLegacyTier = legLevels.DIPLOMATIC_CORPS || 0;
   const merchLegacyTier = legLevels.MERCHANT_COUNCIL || 0;
+  const legMods = computeCivilizationLegacyModifiers(nation);
   const techs = nation.unlockedTechs || [];
 
   const bonusAlliances =
     (dipLegacyTier >= 2 ? 1 : 0) +
+    legMods.bonusAlliances +
     (techs.includes('adm_6') || techs.includes('adm_8') ? 1 : 0);
   const bonusTrade =
     (merchLegacyTier >= 2 ? 1 : 0) +
     (dipLegacyTier >= 3 ? 1 : 0) +
+    legMods.bonusTradePacts +
     (techs.includes('eco_4') || techs.includes('eco_7') ? 1 : 0);
 
   return {

@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { Check, Landmark, Lock, Sparkles } from "lucide-react";
 import {
   CivilizationLegacyBranch,
@@ -17,19 +17,45 @@ import { AoH3GlyphSvg } from "../../illustrations/AoH3Illustrations";
 
 const BRANCH_META: Record<
   CivilizationLegacyBranch,
-  { label: string; badgeColor: string }
+  { label: string; shortLabel: string; badgeColor: string }
 > = {
-  ADMINISTRATION: { label: "İdari Miras", badgeColor: "text-amber-300" },
-  ECONOMY: { label: "Ekonomik Miras", badgeColor: "text-emerald-300" },
-  MILITARY: { label: "Askerî Miras", badgeColor: "text-rose-300" },
-  DIPLOMACY: { label: "Diplomatik Miras", badgeColor: "text-sky-300" },
+  ADMINISTRATION: {
+    label: "İdari Miras",
+    shortLabel: "İdari",
+    badgeColor: "text-amber-300",
+  },
+  ECONOMY: {
+    label: "Ekonomik Miras",
+    shortLabel: "Ekonomi",
+    badgeColor: "text-emerald-300",
+  },
+  MILITARY: {
+    label: "Askerî Miras",
+    shortLabel: "Askerî",
+    badgeColor: "text-rose-300",
+  },
+  DIPLOMACY: {
+    label: "Diplomatik Miras",
+    shortLabel: "Diplomasi",
+    badgeColor: "text-sky-300",
+  },
 };
 
 export const CivilizationLegacySection: React.FC<{
   playerNation: Nation;
   territories: Record<string, Territory>;
   onUnlockCivilizationLegacy?: (legacyId: CivilizationLegacyId) => void;
-}> = ({ playerNation, territories, onUnlockCivilizationLegacy }) => {
+  onOpenLegacyModal?: () => void;
+}> = ({
+  playerNation,
+  territories,
+  onUnlockCivilizationLegacy,
+  onOpenLegacyModal,
+}) => {
+  const [branchFilter, setBranchFilter] = useState<
+    "ALL" | CivilizationLegacyBranch
+  >("ALL");
+
   const availableLegacy = getNationLegacyPoints(playerNation);
   const breakdown = useMemo(
     () => computeNationLegacyBreakdown(playerNation, territories),
@@ -38,6 +64,14 @@ export const CivilizationLegacySection: React.FC<{
   const mods = useMemo(
     () => computeCivilizationLegacyModifiers(playerNation),
     [playerNation]
+  );
+  const maxTotalTiers = CIVILIZATION_LEGACIES.length * 3;
+  const visibleLegacies = useMemo(
+    () =>
+      branchFilter === "ALL"
+        ? CIVILIZATION_LEGACIES
+        : CIVILIZATION_LEGACIES.filter((l) => l.branch === branchFilter),
+    [branchFilter]
   );
 
   return (
@@ -48,10 +82,10 @@ export const CivilizationLegacySection: React.FC<{
           <div className="space-y-0.5">
             <div className="flex items-center gap-1.5 text-xs font-display font-bold text-[#f3ead7]">
               <Landmark className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
-              <span>Medeniyet Mirası &amp; Kültür Birikimi (AoH3)</span>
+              <span>Medeniyet Mirası · Açılan: {mods.totalUnlockedLegacyTiers}/{maxTotalTiers}</span>
             </div>
             <div className="text-[11px] text-[#c5b79e]">
-              Anıtlar, Milli Müzeler ve Saraylar Miras üretir; güçlü devletler bu sayede binalarını daha hızlı inşa eder.
+              Anıtlar, Milli Müzeler ve Saraylar Miras üretir; {CIVILIZATION_LEGACIES.length} miras dalı devletinize kalıcı güç katar.
             </div>
           </div>
 
@@ -64,6 +98,18 @@ export const CivilizationLegacySection: React.FC<{
             </div>
           </div>
         </div>
+
+        {onOpenLegacyModal && (
+          <button
+            type="button"
+            data-testid="drawer-open-fullscreen-legacy-btn"
+            onClick={onOpenLegacyModal}
+            className="w-full min-h-[36px] px-3 py-1.5 rounded-lg bg-[#241c13] hover:bg-[#31261a] border border-[#c89d54]/50 text-[#e0b86e] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+          >
+            <Landmark className="w-3.5 h-3.5 shrink-0" />
+            <span>Tam Ekran Miras Salonunu Aç</span>
+          </button>
+        )}
 
         {/* Monthly Sources Breakdown */}
         <div className="grid grid-cols-3 gap-1.5 text-[10.5px] font-mono-num">
@@ -118,9 +164,47 @@ export const CivilizationLegacySection: React.FC<{
         </div>
       </div>
 
-      {/* 8 Civilization Legacies Grid */}
+      {/* Compact Branch Filter Tabs */}
+      <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+        <button
+          type="button"
+          onClick={() => setBranchFilter("ALL")}
+          className={`min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-bold border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+            branchFilter === "ALL"
+              ? "bg-[#caa15a]/20 border-[#caa15a] text-[#f3ead7]"
+              : "bg-[#15110d] border-[#caa15a]/20 text-[#b8a990] hover:text-white"
+          }`}
+        >
+          Tümü ({CIVILIZATION_LEGACIES.length})
+        </button>
+        {(["ADMINISTRATION", "ECONOMY", "MILITARY", "DIPLOMACY"] as CivilizationLegacyBranch[]).map(
+          (br) => {
+            const brItems = CIVILIZATION_LEGACIES.filter((l) => l.branch === br);
+            const brUnlocked = brItems.reduce(
+              (sum, l) => sum + getCivilizationLegacyTier(playerNation, l.id),
+              0
+            );
+            return (
+              <button
+                key={br}
+                type="button"
+                onClick={() => setBranchFilter(br)}
+                className={`min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-bold border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  branchFilter === br
+                    ? "bg-[#221a12] border-[#e0b86e] text-[#f3ead7]"
+                    : "bg-[#15110d] border-[#caa15a]/20 text-[#b8a990] hover:text-white"
+                }`}
+              >
+                {BRANCH_META[br].shortLabel} ({brUnlocked}/{brItems.length * 3})
+              </button>
+            );
+          }
+        )}
+      </div>
+
+      {/* 16 Civilization Legacies Grid (4 Branches × 4 Legacies) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        {CIVILIZATION_LEGACIES.map((leg) => {
+        {visibleLegacies.map((leg) => {
           const currentTier = getCivilizationLegacyTier(playerNation, leg.id);
           const isMaxed = currentTier >= leg.maxTier;
           const nextCost = !isMaxed ? leg.tierCosts[currentTier] : 0;

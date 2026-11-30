@@ -19,6 +19,7 @@ import {
   Territory,
   UnitComposition,
   WarAnnouncement,
+  WarJustification,
   WorldNewsEvent,
 } from '../../types/game';
 import {
@@ -68,6 +69,7 @@ export interface GameTickInput {
   activeIncomingOffer?: IncomingDiplomaticOffer | null;
   activeEnemyPeaceDictate?: EnemyPeaceDictateOffer | null;
   diplomaticEnvoys?: DiplomaticEnvoy[];
+  warJustifications?: WarJustification[];
   worldSeed?: number;
   campaignDifficulty?: CampaignDifficulty;
 }
@@ -92,6 +94,7 @@ export interface GameTickOutput {
   clearIncomingOffer?: boolean;
   postPeaceAssimilationPrompt?: PostPeaceAssimilationPrompt;
   diplomaticEnvoys?: DiplomaticEnvoy[];
+  warJustifications?: WarJustification[];
   warAnnouncements?: WarAnnouncement[];
   shouldPause: boolean;
   toasts: string[];
@@ -213,6 +216,7 @@ export interface TickContext {
   nextNewsEvents: WorldNewsEvent[];
   nextBattles: ActiveBattle[];
   nextEnvoys: DiplomaticEnvoy[] | undefined;
+  nextWarJustifications: WarJustification[] | undefined;
 
   readonly warAnnouncements: WarAnnouncement[];
   readonly toasts: string[];
@@ -287,6 +291,9 @@ export function createTickContext(input: GameTickInput): TickContext {
     nextNewsEvents: input.newsEvents,
     nextBattles: [...input.battles],
     nextEnvoys: input.diplomaticEnvoys ? [...input.diplomaticEnvoys] : undefined,
+    nextWarJustifications: input.warJustifications
+      ? [...input.warJustifications]
+      : undefined,
 
     warAnnouncements: [],
     toasts: [],
@@ -545,6 +552,9 @@ export function finalizeTickOutput(ctx: TickContext): GameTickOutput {
       ? { postPeaceAssimilationPrompt: ctx.postPeaceAssimilationPrompt }
       : {}),
     ...(ctx.nextEnvoys !== undefined ? { diplomaticEnvoys: ctx.nextEnvoys } : {}),
+    ...(ctx.nextWarJustifications !== undefined
+      ? { warJustifications: ctx.nextWarJustifications }
+      : {}),
     ...(ctx.warAnnouncements.length > 0
       ? { warAnnouncements: ctx.warAnnouncements }
       : {}),

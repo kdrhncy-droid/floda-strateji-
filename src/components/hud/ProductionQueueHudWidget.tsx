@@ -9,6 +9,7 @@ import {
   getRecruitUnitArtwork,
 } from '../drawers/buildingArtwork';
 import { TechArtworkAsset } from '../drawers/techArtwork';
+import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
 
 interface ProductionQueueHudWidgetProps {
   playerNationId: string;
@@ -172,11 +173,21 @@ export const ProductionQueueHudWidget: React.FC<
           aria-hidden="true"
           className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-black/15"
         />
-        <span className="absolute bottom-0.5 right-0.5 text-[#f3ead7] drop-shadow">
+        <span className="absolute bottom-0.5 right-0.5 drop-shadow">
           {item.kind === 'CONSTRUCTION' ? (
-            <Hammer className="w-2.5 h-2.5 text-[#e0b86e]" />
+            <AoH3PaintedEmblem
+              id="nav_construction"
+              size="2xs"
+              className="w-3.5 h-3.5 rounded-[3px] border-[#e0b86e]/80"
+              fallback={<Hammer className="w-2.5 h-2.5 text-[#e0b86e]" />}
+            />
           ) : (
-            <Shield className="w-2.5 h-2.5 text-emerald-300" />
+            <AoH3PaintedEmblem
+              id="army"
+              size="2xs"
+              className="w-3.5 h-3.5 rounded-[3px] border-emerald-300/80"
+              fallback={<Shield className="w-2.5 h-2.5 text-emerald-300" />}
+            />
           )}
         </span>
       </div>

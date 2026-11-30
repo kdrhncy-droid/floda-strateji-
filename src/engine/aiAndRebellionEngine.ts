@@ -6,6 +6,7 @@ import {
   GameModeId,
   Nation,
   Territory,
+  WarJustification,
 } from '../types/game';
 import { AiAggressivenessLevel } from './gameSettings';
 import { resolveNationAiPersonality } from './seasonSupplyAndAiProfile';
@@ -68,6 +69,7 @@ export function evaluateMultiProvinceAiTurn(params: {
   aiAggressiveness: AiAggressivenessLevel;
   worldSeed?: number;
   actorSlotOffset?: number;
+  warJustifications?: WarJustification[];
 }): AiTurnResult | null {
   const {
     nextTick,
@@ -82,6 +84,7 @@ export function evaluateMultiProvinceAiTurn(params: {
     aiAggressiveness,
     worldSeed,
     actorSlotOffset = 0,
+    warJustifications,
   } = params;
 
   // Include all active neighbors of the player, all nations in wars, all multi-province realms, and major presets
@@ -245,6 +248,7 @@ export function evaluateMultiProvinceAiTurn(params: {
     actorPersonality,
     actorInAnyWar,
     worldSeed,
+    warJustifications,
   });
   if (warDeclResult) return warDeclResult;
 

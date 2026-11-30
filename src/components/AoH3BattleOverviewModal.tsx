@@ -17,6 +17,7 @@ import {
 import { NationFlagCanvasBadge } from '../map/nationFlagRenderer';
 import { TERRAIN_INFO } from '../engine/core/terrainAndRulerHelpers';
 import { sound } from '../utils/soundEngine';
+import { formatTroopsShort } from '../utils/formatters';
 import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
 import { getProvinceWeather } from '../engine/seasonalWeatherEngine';
 import { getTechArtwork } from './drawers/techArtwork';
@@ -190,7 +191,7 @@ export const AoH3BattleOverviewModal: React.FC<AoH3BattleOverviewModalProps> = (
               <div className="text-[11px] font-mono-num text-[#c5b79e] flex items-center gap-2 truncate">
                 <span>{terrainMeta.name}</span>
                 <span>·</span>
-                <span>Genişlik {(combatWidth / 1000).toFixed(0)}B</span>
+                <span>Genişlik {formatTroopsShort(combatWidth, 0)}</span>
                 <span>·</span>
                 <span>Sur %{wallHp}</span>
               </div>
@@ -266,7 +267,7 @@ export const AoH3BattleOverviewModal: React.FC<AoH3BattleOverviewModalProps> = (
                       isPlayerAttacker ? 'text-[#e0b86e]' : 'text-rose-300'
                     }`}
                   >
-                    {(attTroops / 1000).toFixed(1)}B
+                    {formatTroopsShort(attTroops)}
                   </div>
                   <div className="text-[10px] text-[#b8a990]">
                     Moral %{attMorale}
@@ -318,7 +319,7 @@ export const AoH3BattleOverviewModal: React.FC<AoH3BattleOverviewModalProps> = (
                       !isPlayerAttacker ? 'text-[#e0b86e]' : 'text-rose-300'
                     }`}
                   >
-                    {(defTroops / 1000).toFixed(1)}B
+                    {formatTroopsShort(defTroops)}
                   </div>
                   <div className="text-[10px] text-[#b8a990]">
                     Moral %{defMorale}
@@ -419,7 +420,7 @@ export const AoH3BattleOverviewModal: React.FC<AoH3BattleOverviewModalProps> = (
                       isPlayerAttacker ? 'text-[#e0b86e]' : 'text-rose-300'
                     }`}
                   >
-                    {(line.count / 1000).toFixed(1)}B
+                    {formatTroopsShort(line.count)}
                   </div>
                 </div>
               ))}
@@ -440,7 +441,7 @@ export const AoH3BattleOverviewModal: React.FC<AoH3BattleOverviewModalProps> = (
                 {
                   label: 'Ön Hat',
                   sub: 'Piyade',
-                  countLabel: `${(defFrontCenter / 1000).toFixed(1)}B`,
+                  countLabel: formatTroopsShort(defFrontCenter),
                   filled: defFrontCells,
                   fillClass: !isPlayerAttacker
                     ? 'bg-[#e0b86e]/90 border-[#f7e1b2]/90'
@@ -449,7 +450,7 @@ export const AoH3BattleOverviewModal: React.FC<AoH3BattleOverviewModalProps> = (
                 {
                   label: 'Kanat',
                   sub: 'Süvari',
-                  countLabel: `${(defFlank / 1000).toFixed(1)}B`,
+                  countLabel: formatTroopsShort(defFlank),
                   filled: defFlankCells,
                   fillClass: !isPlayerAttacker
                     ? 'bg-[#caa15a]/85 border-[#f0cf8e]/85'
@@ -458,7 +459,7 @@ export const AoH3BattleOverviewModal: React.FC<AoH3BattleOverviewModalProps> = (
                 {
                   label: battle ? 'Arka Hat' : 'Surlar',
                   sub: battle ? 'Destek' : 'Kale',
-                  countLabel: battle ? `${(defBack / 1000).toFixed(1)}B` : `%${wallHp}`,
+                  countLabel: battle ? formatTroopsShort(defBack) : `%${wallHp}`,
                   filled: defBackCells,
                   fillClass: !isPlayerAttacker
                     ? 'bg-[#b38945]/85 border-[#e0b86e]/85'
@@ -514,9 +515,7 @@ export const AoH3BattleOverviewModal: React.FC<AoH3BattleOverviewModalProps> = (
                     </div>
                   </div>
                   <span className="text-xs font-mono-num font-bold text-[#e0b86e] shrink-0">
-                    {siege.attackerTroops >= 1000
-                      ? `${(siege.attackerTroops / 1000).toFixed(1)}B`
-                      : siege.attackerTroops}{' '}
+                    {formatTroopsShort(siege.attackerTroops)}{' '}
                     Kuşatmacı
                   </span>
                 </div>

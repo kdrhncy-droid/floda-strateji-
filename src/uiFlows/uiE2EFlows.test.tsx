@@ -1245,7 +1245,7 @@ test('E2E UI Flow 8: ConstructionDrawer category switch syncs city list, hides 0
   await techView.unmount();
 });
 
-test('E2E UI Flow 9: TitleMenuModal (i) v1.5.0 button opens VersionAndRoadmapModal with Kadir creator plaque, changelog, and roadmap', async () => {
+test('E2E UI Flow 9: TitleMenuModal (i) v1.6.0 button opens VersionAndRoadmapModal with Kadir creator plaque, changelog, and roadmap', async () => {
   ensureHappyDomInstalled();
   const { useGameStore } = await import('../store/useGameStore');
   const { TitleMenuModal } = await import('../components/TitleMenuModal');
@@ -1256,7 +1256,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.5.0 button opens VersionAndRoadmapMod
     '../engine/core/terrainAndRulerHelpers'
   );
 
-  assert.equal(APP_VERSION, '1.5.0');
+  assert.equal(APP_VERSION, '1.6.0');
   assert.equal(APP_CREATOR, 'Kadir');
   assert.ok(
     getNationRulerName('792', 'WW2_1934').includes('Atatürk'),
@@ -1285,8 +1285,8 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.5.0 button opens VersionAndRoadmapMod
   ) as HTMLButtonElement | null;
   assert.ok(versionBtn, 'Main menu (i) version button must render');
   assert.ok(
-    versionBtn.textContent?.includes('v1.5.0'),
-    'Main menu (i) button must display v1.5.0'
+    versionBtn.textContent?.includes('v1.6.0'),
+    'Main menu (i) button must display v1.6.0'
   );
 
   await act(async () => {
@@ -1790,10 +1790,201 @@ test('E2E UI Flow 11 (v1.5.0): AoH3 1-click country flag shortcuts open NationDi
   await modalView.unmount();
 });
 
+test('E2E UI Flow 12: FullScreenTechTreeModal renders all 12 eras (96 techs), SVG prerequisite curves, and launches automatic prerequisite routes', async () => {
+  ensureHappyDomInstalled();
+  const { useGameStore } = await import('../store/useGameStore');
+  const { FullScreenTechTreeModal } = await import(
+    '../components/modals/FullScreenTechTreeModal'
+  );
+  const { calculateNationEconomy } = await import('../engine/simulationEngine');
 
+  useGameStore.getState().selectScenarioMode('EMPIRES_1440');
+  useGameStore.getState().selectPlayerNation('792');
+  useGameStore.getState().startNewGame();
 
+  // Clear unlocked techs on mil branch so mil_4 requires mil_1 -> mil_2 -> mil_3 -> mil_4
+  useGameStore.setState((s) => ({
+    nations: {
+      ...s.nations,
+      '792': {
+        ...s.nations['792'],
+        unlockedTechs: [],
+        activeResearch: null,
+        researchQueue: [],
+      },
+    },
+  }));
 
+  const s = useGameStore.getState();
+  const playerNation = s.nations['792'];
+  const playerEcon = calculateNationEconomy(
+    playerNation,
+    s.territories,
+    s.nations,
+    s.relations,
+    s.movements,
+    s.wars,
+    s.gameMode,
+    s.seaArmies
+  );
 
+  const view = await mountComponent(
+    React.createElement(FullScreenTechTreeModal, {
+      isOpen: true,
+      playerNation,
+      playerEconomy: playerEcon,
+      gameMode: 'EMPIRES_1440',
+      tick: s.tick,
+      onClose: () => {},
+      onStartResearch: s.startResearch,
+      onStartResearchRoute: s.startResearchRoute,
+      onClearResearchQueue: s.clearResearchQueue,
+      onCancelResearch: s.cancelResearch,
+      onToggleAutoResearch: s.toggleAutoResearch,
+      onUpdateBudget: s.updateBudget,
+      onOpenAdvantages: () => {},
+    })
+  );
 
+  // Verify all 12 era columns and 96 tech nodes render without duplicate era-jump bars or branch filter clutter
+  for (let tier = 1; tier <= 12; tier++) {
+    assert.ok(
+      view.container.querySelector(`[data-testid="fullscreen-era-col-${tier}"]`),
+      `Era column ${tier} must render`
+    );
+    assert.equal(
+      view.container.querySelector(`[data-testid="era-jump-btn-${tier}"]`),
+      null,
+      `Duplicate era quick-jump pill ${tier} must be removed`
+    );
+  }
+  assert.ok(
+    !Array.from(view.container.querySelectorAll('button')).some((b) =>
+      (b.textContent || '').includes('Tümü (96)')
+    ),
+    'Top branch filter row must be removed from FullScreenTechTreeModal'
+  );
+  const nodes = view.container.querySelectorAll('[data-testid^="fs-tech-node-"]');
+  assert.equal(nodes.length, 96, 'All 96 technologies across 12 eras must render');
 
+  const svgPaths = view.container.querySelectorAll(
+    '[data-testid="fullscreen-tech-svg-connectors"] path'
+  );
+  assert.ok(svgPaths.length >= 80, 'SVG Bezier prerequisite curves must connect nodes');
 
+  // Click locked Tier 4 tech mil_4
+  const mil4Node = view.container.querySelector(
+    '[data-testid="fs-tech-node-mil_4"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(mil4Node, 'Tier 4 node mil_4 must exist');
+  await act(async () => {
+    mil4Node.click();
+  });
+
+  const ctaBtn = view.container.querySelector(
+    '[data-testid="fullscreen-tech-cta-btn"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(ctaBtn, 'Inspector CTA button must exist');
+  assert.match(
+    ctaBtn.textContent || '',
+    /Otomatik Rota Kur\s*\(4 Adım/,
+    'Selecting locked Tier 4 tech mil_4 must show 4-step automatic route CTA'
+  );
+
+  await act(async () => {
+    ctaBtn.click();
+  });
+
+  const updated = useGameStore.getState().nations['792'];
+  assert.equal(updated.activeResearch?.techId, 'mil_1');
+  assert.deepEqual(updated.researchQueue, ['mil_2', 'mil_3', 'mil_4']);
+
+  // Also verify active research node shows % directly and CTA offers pause (no redundant disabled "Araştırılıyor (%X)" button)
+  await view.unmount();
+  const viewWithActive = await mountComponent(
+    React.createElement(FullScreenTechTreeModal, {
+      isOpen: true,
+      playerNation: updated,
+      playerEconomy: playerEcon,
+      gameMode: 'EMPIRES_1440',
+      tick: s.tick,
+      onClose: () => {},
+      onStartResearch: s.startResearch,
+      onStartResearchRoute: s.startResearchRoute,
+      onClearResearchQueue: s.clearResearchQueue,
+      onCancelResearch: s.cancelResearch,
+      onToggleAutoResearch: s.toggleAutoResearch,
+      onUpdateBudget: s.updateBudget,
+      onOpenAdvantages: () => {},
+    })
+  );
+  const mil1Node = viewWithActive.container.querySelector(
+    '[data-testid="fs-tech-node-mil_1"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(mil1Node);
+  await act(async () => {
+    mil1Node.click();
+  });
+  const activeCta = viewWithActive.container.querySelector(
+    '[data-testid="fullscreen-tech-cta-btn"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(activeCta);
+  assert.doesNotMatch(activeCta.textContent || '', /Araştırılıyor\s*\(/);
+  assert.match(activeCta.textContent || '', /Duraklat/);
+  await viewWithActive.unmount();
+});
+
+test('E2E UI Flow 13 (v1.6.0): LegacyFullscreenModal renders 4 AoH3 panoramic branch strips × 4 slices (16 legacies, X/48) with higher costs', async () => {
+  ensureHappyDomInstalled();
+  const { useGameStore } = await import('../store/useGameStore');
+  const { LegacyFullscreenModal } = await import(
+    '../components/modals/LegacyFullscreenModal'
+  );
+
+  useGameStore.getState().selectScenarioMode('EMPIRES_1440');
+  useGameStore.getState().selectPlayerNation('792');
+  useGameStore.getState().startNewGame();
+
+  useGameStore.setState((s) => ({
+    nations: {
+      ...s.nations,
+      '792': {
+        ...s.nations['792'],
+        legacyPoints: 120,
+        civilizationLegacies: {},
+      },
+    },
+  }));
+
+  const s = useGameStore.getState();
+  const modal = await mountComponent(
+    React.createElement(LegacyFullscreenModal, {
+      isOpen: true,
+      playerNation: s.nations['792'],
+      territories: s.territories,
+      onClose: () => {},
+      onUnlockCivilizationLegacy: s.unlockCivilizationLegacy,
+      onOpenPermanentInvestments: () => {},
+    })
+  );
+
+  const slices = modal.container.querySelectorAll('[data-testid^="legacy-slice-"]');
+  assert.equal(slices.length, 16, 'LegacyFullscreenModal must render 16 legacy panoramic slices');
+  assert.match(
+    modal.container.querySelector('[data-testid="legacy-fullscreen-unlocked-total"]')?.textContent || '',
+    /0\/48/
+  );
+
+  const unlockBtn = modal.container.querySelector(
+    '[data-testid="fullscreen-legacy-unlock-IMPERIAL_PROSPERITY"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(unlockBtn && !unlockBtn.disabled, 'IMPERIAL_PROSPERITY (cost 75) must be unlockable with 120 Legacy');
+  await act(async () => {
+    unlockBtn.click();
+  });
+
+  const afterNation = useGameStore.getState().nations['792'];
+  assert.equal(afterNation.civilizationLegacies?.IMPERIAL_PROSPERITY, 1);
+  assert.equal(afterNation.legacyPoints, 45);
+  await modal.unmount();
+});

@@ -27,6 +27,7 @@ export function computeNationTechMetrics(
     | 'treasury'
     | 'formedEmpireId'
     | 'capitalTerritoryId'
+    | 'capitalInvestmentTier'
   >,
   territories: Record<
     string,
@@ -104,6 +105,7 @@ export function computeNationTechMetrics(
       1,
       1 +
         capitalPalaceLevel +
+        Math.floor((nation.capitalInvestmentTier ?? 0) / 2) +
         Math.min(4, Math.floor(capitalBuildingLevels / 4)) +
         (unlocked.includes('adm_1') ? 1 : 0) +
         (unlocked.includes('adm_6') ? 1 : 0)

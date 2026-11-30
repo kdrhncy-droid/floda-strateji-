@@ -16,6 +16,14 @@ import type { MapLabelDensityOption } from '../engine/gameSettings';
 import { TERRAIN_INFO } from '../engine/core/terrainAndRulerHelpers';
 import { GeoCountryFeature } from '../engine/worldBuilder';
 import { drawCachedNationFlagOnCanvas } from './flagSpriteCache';
+import { formatTroopsShort } from '../utils/formatters';
+import {
+  computeProductionBadgeLayout,
+  drawOnMapProductionBadge,
+  resolveBuildingProductionImageUrl,
+  resolveRecruitProductionImageUrl,
+} from './productionBadgeRenderer';
+import type { GameModeId } from '../types/game';
 
 export interface PlacedBox {
   x1: number;
@@ -48,17 +56,24 @@ export interface RenderLabelsParams {
   timelapseMode?: boolean;
   garrisonPulseUntilMs?: Record<string, number>;
   nowMs?: number;
+  gameMode?: GameModeId;
+  onAssetReady?: () => void;
 }
 
 function formatTroopBadgeNumber(garrison: number, zoomK: number): string {
-  if (garrison >= 1000) {
-    const inThousands = garrison / 1000;
-    if (zoomK >= 2.2 || inThousands < 10) {
-      return `${inThousands.toFixed(1)}B`;
+  const val = Math.max(0, garrison || 0);
+  if (val === 0) return '0';
+  if (val >= 1000) {
+    const inThousands = val / 1000;
+    if (
+      (zoomK >= 2.2 || inThousands < 10) &&
+      Math.abs(inThousands - Math.round(inThousands)) >= 0.05
+    ) {
+      return inThousands.toFixed(1);
     }
-    return `${Math.round(inThousands)}B`;
+    return `${Math.round(inThousands)}`;
   }
-  return `${Math.max(0, Math.round(garrison))}`;
+  return Math.max(0.1, Number((val / 1000).toFixed(1))).toFixed(1);
 }
 
 export interface MapLabelThresholds {
@@ -322,6 +337,8 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
     mapLabelScaleMultiplier = 1.0,
     projectedCentroids,
     timelapseMode = false,
+    gameMode = 'EMPIRES_1440',
+    onAssetReady,
   } = params;
 
   const isMobileViewport = width < 768 || height < 540;
@@ -695,7 +712,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
     const hasPlayerQueueBadge =
       !timelapseMode &&
       isPlayerTerritory &&
-      transform.k >= armyThresholds.playerArmyMinZoom &&
+      transform.k >= 1.1 &&
       Boolean(
         (t.constructionQueue && t.constructionQueue.length > 0) ||
           (t.recruitmentQueue && t.recruitmentQueue.length > 0)
@@ -797,6 +814,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
 
     // 1. Province / City Name Label (Only pure city names, hidden when zoomed out)
     let namePlaced = false;
+    let placedNameBox: { y1: number; y2: number } | null = null;
     if (wantsName && (isSelected || placedCityLabelCount < maxCityLabelsOnScreen)) {
       const { lines } = formatProvinceMapLabel(
         t.name,
@@ -863,6 +881,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
       if (chosenBox) {
         placedBoxes.push(chosenBox);
         namePlaced = true;
+        placedNameBox = { y1: chosenBox.y1, y2: chosenBox.y2 };
         placedCityLabelCount += 1;
 
         ctx.font = labelFont;
@@ -939,10 +958,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
           siegeAttacker?.color || '#DC2626'
         );
 
-        const troopText =
-          siege.attackerTroops >= 1000
-            ? `${(siege.attackerTroops / 1000).toFixed(1)}B`
-            : `${Math.round(siege.attackerTroops)}`;
+        const troopText = formatTroopsShort(siege.attackerTroops, 1);
         ctx.font = '800 9.5px "JetBrains Mono", monospace';
         ctx.textBaseline = 'middle';
         ctx.textAlign = 'center';
@@ -1059,6 +1075,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
     const flagBoxW = isCompactZoom ? 21 : 24;
     const baseBadgeY = namePlaced ? sy + 9 : sy + 2;
     let widestPlateW = 0;
+    let placedArmyBox: { y1: number; y2: number } | null = null;
 
     if (wantsArmyShield && (garrison > 0 || isSelected || hasStationedArmies)) {
       interface StackPlate {
@@ -1141,6 +1158,12 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
 
         if (allowForcePlace || stackIdx > 0 || !collides(badgeBox)) {
           placedBoxes.push(badgeBox);
+          placedArmyBox = placedArmyBox
+            ? {
+                y1: Math.min(placedArmyBox.y1, badgeBox.y1),
+                y2: Math.max(placedArmyBox.y2, badgeBox.y2),
+              }
+            : { y1: badgeBox.y1, y2: badgeBox.y2 };
 
           const bx = sx - badgeW / 2;
           const by = plateY - badgeH / 2;
@@ -1253,25 +1276,26 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
             ctx.fillStyle = '#CBD5E1';
             ctx.strokeStyle = 'rgba(2, 6, 23, 0.9)';
             ctx.lineWidth = 2.2;
-            ctx.strokeText(subTag, sx, plateY + badgeH / 2 + 7);
-            ctx.fillText(subTag, sx, plateY + badgeH / 2 + 7);
+            ctx.strokeText(subTag, sx, plateY + badgeH / 2 + 11);
+            ctx.fillText(subTag, sx, plateY + badgeH / 2 + 11);
           }
         }
       });
     }
 
-    // 2F. Task 2: Live On-Map Construction & Recruitment Gold-Framed Progress Badge beside Centroid
+    // 2F. Live On-Map Construction & Recruitment Visual Badges (Actual Building + Soldier Icons Centered at City)
     const activeBuild = isPlayerTerritory ? t.constructionQueue?.[0] : undefined;
     const activeRecruit = isPlayerTerritory ? t.recruitmentQueue?.[0] : undefined;
     if (
       !timelapseMode &&
       isPlayerTerritory &&
-      transform.k >= armyThresholds.playerArmyMinZoom &&
+      transform.k >= 1.1 &&
       (activeBuild || activeRecruit)
     ) {
       const queueItems: Array<{
         kind: 'BUILD' | 'RECRUIT';
         progressRatio: number;
+        imageUrl: string;
       }> = [];
       if (activeBuild) {
         queueItems.push({
@@ -1280,9 +1304,14 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
             0.05,
             Math.min(1, activeBuild.progressDays / Math.max(1, activeBuild.totalDays))
           ),
+          imageUrl: resolveBuildingProductionImageUrl(
+            activeBuild.building,
+            activeBuild.specialtyName
+          ),
         });
       }
       if (activeRecruit) {
+        const playerTier = nations[playerNationId]?.modernizedArmyTier ?? 0;
         queueItems.push({
           kind: 'RECRUIT',
           progressRatio: Math.max(
@@ -1292,72 +1321,39 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
               activeRecruit.progressDays / Math.max(1, activeRecruit.totalDays)
             )
           ),
+          imageUrl: resolveRecruitProductionImageUrl(
+            activeRecruit,
+            gameMode,
+            playerTier
+          ),
         });
       }
 
-      const qSize = 16;
-      const qBarH = 3;
-      const qGap = 2;
-      const anchorX = sx + Math.max(28, widestPlateW / 2 + 6);
-      const anchorY = baseBadgeY - qSize / 2;
+      const layout = computeProductionBadgeLayout({
+        sx,
+        sy,
+        count: queueItems.length,
+        zoomK: transform.k,
+        nameBox: placedNameBox,
+        armyBox: placedArmyBox,
+      });
+
+      placedBoxes.push(layout.bounds);
 
       queueItems.forEach((qi, qIdx) => {
-        const qx = anchorX + qIdx * (qSize + 4);
-        const qy = anchorY;
-
-        ctx.save();
-        // Gold-framed miniature badge
-        ctx.fillStyle = 'rgba(17, 15, 13, 0.94)';
-        ctx.strokeStyle = '#D4AF37';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.roundRect(qx, qy, qSize, qSize, 3);
-        ctx.fill();
-        ctx.stroke();
-
-        // Crisp vector icon inside (no Unicode emojis!)
-        ctx.strokeStyle = qi.kind === 'BUILD' ? '#FBBF24' : '#34D399';
-        ctx.fillStyle = qi.kind === 'BUILD' ? '#FBBF24' : '#34D399';
-        ctx.lineWidth = 1.4;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        if (qi.kind === 'BUILD') {
-          // Miniature stylized hammer
-          ctx.beginPath();
-          ctx.moveTo(qx + 4.5, qy + 11.5);
-          ctx.lineTo(qx + 9.5, qy + 6.5);
-          ctx.stroke();
-          ctx.fillRect(qx + 7.5, qy + 3.8, 5, 2.8);
-        } else {
-          // Miniature stylized shield / chevrons
-          ctx.beginPath();
-          ctx.moveTo(qx + 8, qy + 3.5);
-          ctx.lineTo(qx + 12.2, qy + 5.5);
-          ctx.lineTo(qx + 11.4, qy + 10.2);
-          ctx.lineTo(qx + 8, qy + 12.5);
-          ctx.lineTo(qx + 4.6, qy + 10.2);
-          ctx.lineTo(qx + 3.8, qy + 5.5);
-          ctx.closePath();
-          ctx.stroke();
-        }
-
-        // Slim bright emerald progress bar underneath
-        const barY = qy + qSize + qGap;
-        ctx.fillStyle = 'rgba(10, 15, 22, 0.92)';
-        ctx.beginPath();
-        ctx.roundRect(qx, barY, qSize, qBarH, 1.5);
-        ctx.fill();
-        ctx.fillStyle = '#10B981';
-        ctx.beginPath();
-        ctx.roundRect(
-          qx,
-          barY,
-          Math.max(2, qSize * qi.progressRatio),
-          qBarH,
-          1.5
-        );
-        ctx.fill();
-        ctx.restore();
+        const qx = layout.startX + qIdx * (layout.size + layout.itemGap);
+        drawOnMapProductionBadge({
+          ctx,
+          x: qx,
+          y: layout.y,
+          size: layout.size,
+          barH: layout.barH,
+          barGap: layout.barGap,
+          kind: qi.kind,
+          progressRatio: qi.progressRatio,
+          imageUrl: qi.imageUrl,
+          onAssetReady,
+        });
       });
     }
   }

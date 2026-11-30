@@ -271,7 +271,7 @@ export function getProvinceWeather(
       weatherMovementFactor = terrain === 'DAGLIK' ? 0.78 : 0.85;
       attritionMultiplier = 1.35;
       extraWeeklyAttritionRate = 0.008;
-      marchAttritionRate = 0.003;
+      marchAttritionRate = 0;
       supplyMultiplier = 0.85;
       troopEfficiencyMultiplier = 0.91;
       artilleryAirEfficiencyMultiplier = 0.92;
@@ -309,7 +309,7 @@ export function getProvinceWeather(
         terrain === 'OVA' || terrain === 'ORMAN' ? 0.74 : 0.82;
       attritionMultiplier = 1.22;
       extraWeeklyAttritionRate = 0.005;
-      marchAttritionRate = 0.004;
+      marchAttritionRate = 0;
       supplyMultiplier = 0.9;
       troopEfficiencyMultiplier = 0.92;
       artilleryAirEfficiencyMultiplier = 0.88;

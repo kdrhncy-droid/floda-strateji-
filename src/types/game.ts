@@ -108,12 +108,20 @@ export type CivilizationLegacyBranch =
 export type CivilizationLegacyId =
   | 'EFFICIENT_INFRASTRUCTURE'
   | 'EFFICIENT_TAXATION'
+  | 'UNIFIED_BUREAUCRACY'
+  | 'IMPERIAL_PROSPERITY'
   | 'INNOVATION_HUBS'
   | 'MERCHANT_COUNCIL'
+  | 'AGRICULTURAL_REVOLUTION'
+  | 'ECONOMIC_BOOM'
   | 'CENTRALIZED_COMMAND'
   | 'IMPERIAL_DOCTRINE'
+  | 'VETERAN_GENERALS'
+  | 'ARMY_TRADITION'
   | 'CONQUEST_CLAIMS'
-  | 'DIPLOMATIC_CORPS';
+  | 'DIPLOMATIC_CORPS'
+  | 'ALLIANCE_HEGEMONY'
+  | 'DIPLOMATIC_DETENTE';
 
 export interface CivilizationLegacyDefinition {
   id: CivilizationLegacyId;
@@ -597,6 +605,7 @@ export interface Nation {
   inflation: number; // 0-100%
   researchPoints: number;
   activeResearch?: ActiveResearchProject | null;
+  researchQueue?: string[];
   autoResearch?: boolean;
   researchProgressByTech?: Record<string, number>;
   stateReligion?: ReligionId;
@@ -615,6 +624,12 @@ export interface Nation {
   economyInvestmentTier?: number;
   /** National AoH3 Academy & Research investment tier (0..10) */
   researchInvestmentTier?: number;
+  /** National Military Academy permanent investment tier (0..10) */
+  militaryAcademyTier?: number;
+  /** National Logistics & Mobilization permanent investment tier (0..10) */
+  logisticsInvestmentTier?: number;
+  /** National Capital permanent development tier (0..10) */
+  capitalInvestmentTier?: number;
   startingResearchCapBonus?: number; // Scenario & power-tier starting research ceiling offset
   enactedReforms: string[];
   recruitedGeneralIds: string[];
@@ -793,7 +808,38 @@ export interface WarAnnouncement {
   isPlayerAttacker?: boolean;
   isPlayerDefender: boolean;
   alliesJoinedNames?: string[];
+  casusBelliTitle?: string;
   createdAtMs: number;
+}
+
+export type CasusBelliKind = 'LEGITIMATE' | 'ABSURD';
+
+export interface CasusBelliOption {
+  id: string;
+  title: string;
+  description: string;
+  kind: CasusBelliKind;
+  /** Relation penalty applied to third-party nations (neighbors, great powers, target friends) when chosen */
+  thirdPartyRelationPenalty: number;
+  /** Aggressive expansion modifier applied on top of base war AE */
+  aeDelta: number;
+  /** Diplomacy point cost override (0 for absurd pretext, standard cost for legitimate) */
+  dpCostOverride?: number;
+  /** Short classification label shown on the choice card */
+  tagLabel: string;
+}
+
+export interface WarJustification {
+  id: string;
+  attackerId: string;
+  targetNationId: string;
+  startedTick: number;
+  durationDays: number;
+  readyTick: number;
+  calledAllyIds: string[];
+  status: 'PREPARING' | 'READY';
+  /** Two dynamically generated war reasons presented to the player once readyTick is reached */
+  options?: [CasusBelliOption, CasusBelliOption];
 }
 
 export interface RecruitFeedbackEvent {

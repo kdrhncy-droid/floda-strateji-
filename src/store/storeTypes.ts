@@ -34,6 +34,7 @@ import {
   Territory,
   UnitType,
   WarAnnouncement,
+  WarJustification,
   WorldNewsEvent,
 } from '../types/game';
 import { GeoCountryFeature } from '../engine/worldBuilder';
@@ -90,6 +91,8 @@ export interface GameStoreState {
   activeWarModalId: string | null;
   pendingWarDeclarationTargetId: string | null;
   diplomaticEnvoys: DiplomaticEnvoy[];
+  warJustifications: WarJustification[];
+  activeCasusBelliJustificationId: string | null;
   activeWarAnnouncement: WarAnnouncement | null;
   recentRecruitFeedback: RecruitFeedbackEvent | null;
   showNewsDrawer: boolean;
@@ -123,6 +126,10 @@ export interface GameStoreState {
   setActiveWarModalId: (id: string | null) => void;
   openWarDeclarationModal: (targetNationId: string | null) => void;
   confirmWarDeclaration: (targetNationId: string, calledAllyIds: string[]) => void;
+  startWarJustification: (targetNationId: string, calledAllyIds: string[]) => void;
+  cancelWarJustification: (justificationId: string) => void;
+  openCasusBelliChoice: (justificationId: string | null) => void;
+  executeJustifiedWarDeclaration: (justificationId: string, optionId: string) => void;
   cancelDiplomaticEnvoy: (envoyId: string) => void;
   dismissWarAnnouncement: () => void;
   applyTacticalOrder: (
@@ -209,6 +216,8 @@ export interface GameStoreState {
   issueWarBonds: () => void;
   changeIdeology: (newIdeology: IdeologyId) => void;
   startResearch: (techId: string) => void;
+  startResearchRoute: (techId: string) => void;
+  clearResearchQueue: () => void;
   cancelResearch: () => void;
   toggleAutoResearch: () => void;
   unlockTech: (techId: string) => void;
@@ -217,6 +226,9 @@ export interface GameStoreState {
   investInProvinceEconomy: (territoryId?: string) => void;
   upgradeNationalTaxInfrastructure: () => void;
   investInResearchAcademy: () => void;
+  investInMilitaryAcademy: () => void;
+  investInLogisticsMobilization: () => void;
+  investInCapitalDevelopment: () => void;
   enactReform: (reformId: string) => void;
   setShowAssimilationModal: (open: boolean) => void;
   dismissPostPeaceAssimilationPrompt: () => void;

@@ -88,6 +88,11 @@ export const WarAnnouncementBanner: React.FC<WarAnnouncementBannerProps> = ({
           <strong className="text-[#e0b86e]">{attackerName}</strong> ile{' '}
           <strong className="text-rose-200">{defenderName}</strong> arasında resmi savaş başladı!
         </div>
+        {announcement.casusBelliTitle && (
+          <div className="text-[10.5px] font-semibold text-[#e0b86e]/90 leading-snug">
+            Gerekçe: {announcement.casusBelliTitle}
+          </div>
+        )}
       </div>
     </div>
   );

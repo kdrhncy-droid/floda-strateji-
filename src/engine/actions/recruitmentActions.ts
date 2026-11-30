@@ -23,6 +23,7 @@ import {
   formatGameDate,
   isAtWar,
 } from '../simulationEngine';
+import { computeCivilizationLegacyModifiers } from '../civilizationLegacyEngine';
 import { sound } from '../../utils/soundEngine';
 import { EmpireActionPatch } from './empireActionTypes';
 
@@ -37,7 +38,7 @@ export const MIXED_2K_BASE_GOLD = 1150;
 export function calculateRecruitGoldCost(
   unitType: UnitType | 'MIXED',
   amount: number,
-  nation?: Pick<Nation, 'enactedReforms' | 'unlockedTechs' | 'warExhaustion'> | null,
+  nation?: Pick<Nation, 'enactedReforms' | 'unlockedTechs' | 'warExhaustion' | 'civilizationLegacies'> | null,
   overrideBaseCost?: number
 ): number {
   const standardBase =
@@ -54,6 +55,9 @@ export function calculateRecruitGoldCost(
     : 1.0;
   if (nation?.unlockedTechs?.includes('mil_4b')) {
     mult *= 0.9;
+  }
+  if (nation?.civilizationLegacies) {
+    mult *= computeCivilizationLegacyModifiers(nation).recruitCostMult;
   }
   // War exhaustion inflates recruitment cost up to +80% at 100% exhaustion
   const warEx = Math.max(0, Math.min(100, nation?.warExhaustion || 0));

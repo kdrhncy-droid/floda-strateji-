@@ -5,8 +5,14 @@ import {
   calculateAheadOfTimePenalty,
   calculateNationResearchProfile,
   computeTechAdvantageModifiers,
+  computeTechPrerequisiteChain,
   spendTechAdvantagePoint,
 } from './researchAndAdvantagesEngine';
+import {
+  clearResearchQueueDomain,
+  startResearchRouteDomain,
+} from './actions/techAndReformActions';
+import { TECH_TREE_1440 } from '../data/tech/techTree1440Data';
 import { applyCampaignDifficultyToWorld } from './campaignDifficulty';
 import { calculateNationEconomy } from './simulationEngine';
 import { computeGameTick } from './tickEngine';
@@ -606,5 +612,74 @@ test('AI nations research lowest-tier technologies across branches instead of tu
     'eco_1',
     `Expected Merchant AI to pick Tier-1 Economy before Tier-2 Military, got ${updatedAi.activeResearch!.techId}`
   );
+});
+
+test('computeTechPrerequisiteChain, startResearchRouteDomain, and computeGameTick auto-advance researchQueue through future prerequisite chains', () => {
+  const nation = makeTestNation({
+    id: 'PLAYER',
+    unlockedTechs: ['mil_1'], // Tier 1 unlocked; mil_2 -> mil_3 -> mil_4 locked
+    activeResearch: null,
+    autoResearch: false,
+  });
+
+  // 1. Chain for mil_4 must exclude unlocked mil_1 and return [mil_2, mil_3, mil_4]
+  const chain = computeTechPrerequisiteChain('mil_4', TECH_TREE_1440, nation.unlockedTechs);
+  assert.deepEqual(
+    chain.map((t) => t.id),
+    ['mil_2', 'mil_3', 'mil_4']
+  );
+
+  // 2. Starting automatic route for mil_4 activates mil_2 and queues [mil_3, mil_4]
+  const routePatch = startResearchRouteDomain({
+    techId: 'mil_4',
+    nations: { PLAYER: nation },
+    playerNationId: 'PLAYER',
+    gameMode: 'EMPIRES_1440',
+    tick: 10,
+  });
+  const routedNation = routePatch.nations!.PLAYER;
+  assert.equal(routedNation.activeResearch?.techId, 'mil_2');
+  assert.deepEqual(routedNation.researchQueue, ['mil_3', 'mil_4']);
+
+  // 3. Completing mil_2 on a daily tick automatically pops mil_3 into activeResearch and leaves [mil_4] in queue
+  const nearDoneNation: Nation = {
+    ...routedNation,
+    activeResearch: {
+      ...routedNation.activeResearch!,
+      progress: routedNation.activeResearch!.totalCost - 0.1,
+    },
+  };
+  const territories: Record<string, Territory> = {
+    P1: makeTestTerritory({ id: 'P1', ownerId: 'PLAYER', coreOwnerId: 'PLAYER' }),
+  };
+  const tickOut = computeGameTick({
+    nations: { PLAYER: nearDoneNation },
+    territories,
+    relations: {},
+    wars: [],
+    battles: [],
+    movements: [],
+    seaArmies: [],
+    newsEvents: [],
+    playerNationId: 'PLAYER',
+    tick: 11,
+    hour: 23,
+    speed: 1,
+    gameMode: 'EMPIRES_1440',
+    settings: DEFAULT_GAME_SETTINGS,
+    campaignDifficulty: 'NORMAL',
+  });
+  const afterTickPlayer = tickOut.nations.PLAYER;
+  assert.ok(afterTickPlayer.unlockedTechs.includes('mil_2'), 'mil_2 must unlock on completion');
+  assert.equal(afterTickPlayer.activeResearch?.techId, 'mil_3', 'mil_3 must auto-start from researchQueue');
+  assert.deepEqual(afterTickPlayer.researchQueue, ['mil_4'], 'mil_4 must remain queued');
+
+  // 4. Clearing queue empties researchQueue while keeping activeResearch alive
+  const clearedPatch = clearResearchQueueDomain({
+    nations: { PLAYER: afterTickPlayer },
+    playerNationId: 'PLAYER',
+  });
+  assert.deepEqual(clearedPatch.nations!.PLAYER.researchQueue, []);
+  assert.equal(clearedPatch.nations!.PLAYER.activeResearch?.techId, 'mil_3');
 });
 

@@ -394,6 +394,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       activeTacticalBattle: null,
       pendingWarDeclarationTargetId: null,
       diplomaticEnvoys: [],
+      warJustifications: [],
+      activeCasusBelliJustificationId: null,
       activeWarAnnouncement: null,
       recentRecruitFeedback: null,
       campaignOutcome: null,
@@ -459,6 +461,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       movements: s.movements,
       seaArmies: s.seaArmies,
       diplomaticEnvoys: s.diplomaticEnvoys,
+      warJustifications: s.warJustifications,
       newsEvents: s.newsEvents,
       tick: s.tick,
       hour: s.hour,
@@ -504,6 +507,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       movements: hydrated.movements,
       seaArmies: hydrated.seaArmies || [],
       diplomaticEnvoys: hydrated.diplomaticEnvoys || [],
+      warJustifications: hydrated.warJustifications || [],
+      activeCasusBelliJustificationId: null,
       newsEvents: hydrated.newsEvents,
       showNewsDrawer: false,
       lastSeenNewsId: hydrated.newsEvents[0]?.id ?? null,
@@ -593,6 +598,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       activeIncomingOffer: s.incomingDiplomaticOffer,
       activeEnemyPeaceDictate: s.pendingEnemyPeaceDictate,
       diplomaticEnvoys: s.diplomaticEnvoys,
+      warJustifications: s.warJustifications,
       worldSeed: s.worldSeed,
       campaignDifficulty: s.campaignDifficulty,
     });
@@ -647,6 +653,24 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       timelapse: nextTimelapse,
       ...(out.diplomaticEnvoys !== undefined
         ? { diplomaticEnvoys: out.diplomaticEnvoys }
+        : {}),
+      ...(out.warJustifications !== undefined
+        ? {
+            warJustifications: out.warJustifications,
+            ...(() => {
+              const newlyReady = out.warJustifications.find(
+                (j) =>
+                  j.attackerId === s.playerNationId &&
+                  j.status === 'READY' &&
+                  !s.warJustifications.some(
+                    (prev) => prev.id === j.id && prev.status === 'READY'
+                  )
+              );
+              return newlyReady
+                ? { activeCasusBelliJustificationId: newlyReady.id }
+                : {};
+            })(),
+          }
         : {}),
       ...(out.warAnnouncements && out.warAnnouncements.length > 0
         ? { activeWarAnnouncement: out.warAnnouncements[0] }

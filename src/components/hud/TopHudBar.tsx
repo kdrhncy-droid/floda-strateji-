@@ -28,9 +28,11 @@ import { formatGameDate, NationEconomyBreakdown } from '../../engine/simulationE
 import { getNationLegacyPoints } from '../../engine/civilizationLegacyEngine';
 import { getGlobalSeasonalWeatherHeadline } from '../../engine/seasonalWeatherEngine';
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
-import { cleanNationName } from '../../utils/formatters';
+import { cleanNationName, formatTroopsShort } from '../../utils/formatters';
+import { getTechTreeForMode } from '../../data/world2026Data';
 import { sound } from '../../utils/soundEngine';
 import { AoH3TopMenu } from './AoH3TopMenu';
+import { AOH3_EMBLEM_URLS } from '../common/AoH3PaintedEmblem';
 
 interface TopHudBarProps {
   playerNation: Nation;
@@ -55,9 +57,33 @@ interface TopHudBarProps {
   onOpenNewsDrawer: () => void;
   onFocusCapital?: () => void;
   onInspectNation?: (nationId: string) => void;
+  onOpenPlayerInvestments?: () => void;
+  onOpenLegacyModal?: () => void;
+  onOpenTechTree?: () => void;
   playerWorldRank?: number;
   onOpenWorldRankings?: () => void;
 }
+
+const HUD_EMBLEM_URLS = AOH3_EMBLEM_URLS;
+
+const HudResourceEmblem: React.FC<{
+  src: string;
+  fallback: React.ReactNode;
+}> = ({ src, fallback }) => {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <>{fallback}</>;
+  return (
+    <img
+      src={src}
+      alt=""
+      aria-hidden="true"
+      loading="eager"
+      decoding="async"
+      onError={() => setFailed(true)}
+      className="aoh3-stat-emblem"
+    />
+  );
+};
 
 const signed = (value: number, digits = 0) => {
   const rounded =
@@ -95,6 +121,9 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
   onOpenNewsDrawer,
   onFocusCapital,
   onInspectNation,
+  onOpenPlayerInvestments,
+  onOpenLegacyModal,
+  onOpenTechTree,
   playerWorldRank,
   onOpenWorldRankings,
 }) => {
@@ -152,6 +181,13 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
         )
       )
     : 0;
+  const activeTechNode = playerNation.activeResearch
+    ? getTechTreeForMode(gameMode).find(
+        (t) => t.id === playerNation.activeResearch?.techId
+      ) ?? null
+    : null;
+  const activeTechShortLabel =
+    activeTechNode?.shortTitle || activeTechNode?.name || null;
   const unspentAdvPoints = Math.max(
     0,
     Math.floor(playerNation.techAdvantagePoints ?? 0)
@@ -193,7 +229,9 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
               data-testid="hud-player-flag-btn"
               onClick={() => {
                 sound.playClick();
-                if (onInspectNation) {
+                if (onOpenPlayerInvestments) {
+                  onOpenPlayerInvestments();
+                } else if (onInspectNation) {
                   onInspectNation(playerNation.id);
                 } else {
                   onSetActiveTab(
@@ -201,8 +239,8 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
                   );
                 }
               }}
-              aria-label="Ülke diplomasisi ve ittifak özetini aç"
-              title={`${nationTitle} · İstikrar %${Math.round(
+              aria-label="Kalıcı yatırımlar ve ülke özetini aç"
+              title={`${nationTitle} · Kalıcı Yatırımlar & Devlet Özeti · İstikrar %${Math.round(
                 playerNation.stability
               )} · ${playerEconomy.territoryCount} eyalet`}
               className="aoh3-crest block rounded-[3px] transition-colors hover:brightness-110 cursor-pointer"
@@ -332,7 +370,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
         </div>
       </div>
 
-      {/* Continuous brass stat strip: icon + value + sub-value, no labels */}
+      {/* Continuous brass stat strip: AoH3 illustrated emblem + value + sub-value, no labels */}
       <div className="aoh3-stat-strip order-2 w-full sm:w-auto min-w-0">
         <button
           type="button"
@@ -345,7 +383,10 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
           )} altın · Günlük net ${signed(playerEconomy.netDailyGold, 1)}`}
           className={cellClass('ECONOMY')}
         >
-          <Coins className="aoh3-stat-icon" />
+          <HudResourceEmblem
+            src={HUD_EMBLEM_URLS.gold}
+            fallback={<Coins className="aoh3-stat-icon" />}
+          />
           <span className="aoh3-stat-body">
             <span className="aoh3-stat-value">
               {playerNation.treasury.toLocaleString('tr-TR')}
@@ -374,7 +415,10 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
           )}`}
           className={cellClass('ECONOMY')}
         >
-          <Users className="aoh3-stat-icon" />
+          <HudResourceEmblem
+            src={HUD_EMBLEM_URLS.population}
+            fallback={<Users className="aoh3-stat-icon" />}
+          />
           <span className="aoh3-stat-body">
             <span className="aoh3-stat-value">{populationLabel}</span>
             <span className="aoh3-stat-sub is-up">
@@ -388,12 +432,18 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
           data-testid="hud-research-btn"
           onClick={() => {
             sound.playClick();
-            onSetActiveTab(activeTab === 'GOVERNMENT' ? 'NONE' : 'GOVERNMENT');
+            if (onOpenTechTree) {
+              onOpenTechTree();
+            } else {
+              onSetActiveTab(activeTab === 'GOVERNMENT' ? 'NONE' : 'GOVERNMENT');
+            }
           }}
           title={
             `${
               playerNation.activeResearch
-                ? `Araştırma %${researchPct} · ${researchDays} gün kaldı`
+                ? `${
+                    activeTechShortLabel ? `${activeTechShortLabel} · ` : ''
+                  }Araştırma %${researchPct} · ${researchDays} gün kaldı`
                 : 'Bilim boşta · Araştırma başlatmak için dokun'
             } · Aylık +${playerEconomy.effectiveMonthlyResearch.toFixed(
               1
@@ -407,27 +457,29 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
             unspentAdvPoints > 0 ? 'ring-1 ring-amber-400/60 bg-amber-500/10' : ''
           }`}
         >
-          <FlaskConical className="aoh3-stat-icon" />
+          <HudResourceEmblem
+            src={HUD_EMBLEM_URLS.tech}
+            fallback={<FlaskConical className="aoh3-stat-icon" />}
+          />
           <span className="aoh3-stat-body">
             <span className="aoh3-stat-value inline-flex items-center gap-1">
-              <span>%{playerNation.activeResearch ? researchPct : 0}</span>
+              <span>{playerNation.activeResearch ? `%${researchPct}` : '%0'}</span>
               {unspentAdvPoints > 0 && (
                 <span
                   data-testid="hud-research-advantage-badge"
-                  className="px-1 py-0 rounded bg-amber-400 text-[#14100c] text-[9px] font-mono-num font-extrabold leading-tight"
+                  className="px-1 py-0 rounded bg-amber-400 text-[#14100c] text-[9px] font-mono-num font-extrabold leading-tight shrink-0"
                 >
                   +{unspentAdvPoints}
                 </span>
               )}
             </span>
             <span
+              data-testid="hud-research-monthly-rate"
               className={`aoh3-stat-sub ${
-                playerNation.activeResearch ? 'text-[#d8b471]' : 'is-muted'
+                playerNation.activeResearch ? 'is-up' : 'is-muted'
               }`}
             >
-              {playerNation.activeResearch
-                ? `${researchDays}g`
-                : `+${playerEconomy.effectiveMonthlyResearch.toFixed(0)}/ay`}
+              +{playerEconomy.effectiveMonthlyResearch.toFixed(1)}/ay
             </span>
           </span>
         </button>
@@ -437,16 +489,23 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
           data-testid="hud-legacy-btn"
           onClick={() => {
             sound.playClick();
-            onSetActiveTab(activeTab === 'GOVERNMENT' ? 'NONE' : 'GOVERNMENT');
+            if (onOpenLegacyModal) {
+              onOpenLegacyModal();
+            } else {
+              onSetActiveTab(activeTab === 'GOVERNMENT' ? 'NONE' : 'GOVERNMENT');
+            }
           }}
           title={`Medeniyet Mirası: ${getNationLegacyPoints(playerNation).toFixed(
             1
           )} Puan · Aylık +${(playerEconomy.monthlyLegacyGain ?? 1.5).toFixed(
             2
-          )} · Miras Ağacı için dokun`}
-          className={cellClass('GOVERNMENT')}
+          )} · Tam Ekran Miras Salonunu açmak için dokun`}
+          className="aoh3-stat"
         >
-          <Landmark className="aoh3-stat-icon" />
+          <HudResourceEmblem
+            src={HUD_EMBLEM_URLS.legacy}
+            fallback={<Landmark className="aoh3-stat-icon" />}
+          />
           <span className="aoh3-stat-body">
             <span className="aoh3-stat-value">
               {Math.floor(getNationLegacyPoints(playerNation))}
@@ -476,7 +535,10 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
               : ''
           }`}
         >
-          <Shield className="aoh3-stat-icon" />
+          <HudResourceEmblem
+            src={HUD_EMBLEM_URLS.army}
+            fallback={<Shield className="aoh3-stat-icon" />}
+          />
           <span className="aoh3-stat-body">
             <span className="aoh3-stat-value inline-flex items-center gap-1">
               <span>{armyLabel}</span>
@@ -485,7 +547,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
                   data-testid="recruit-feedback-badge"
                   className="px-1 py-0 rounded bg-emerald-500/25 border border-emerald-400/60 text-emerald-300 text-[9px] font-mono-num font-extrabold"
                 >
-                  +{(visibleRecruitBadge.troopsAdded / 1000).toFixed(1)}B
+                  +{formatTroopsShort(visibleRecruitBadge.troopsAdded, 1)}
                 </span>
               )}
             </span>
@@ -514,7 +576,10 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
           }
           className={cellClass('MILITARY')}
         >
-          <UserRound className="aoh3-stat-icon" />
+          <HudResourceEmblem
+            src={HUD_EMBLEM_URLS.manpower}
+            fallback={<UserRound className="aoh3-stat-icon" />}
+          />
           <span className="aoh3-stat-body">
             <span className="aoh3-stat-value">{manpowerLabel}</span>
             <span

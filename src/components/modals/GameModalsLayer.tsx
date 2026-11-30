@@ -19,12 +19,15 @@ import {
   SuccessionEvent,
   Territory,
   WarAnnouncement,
+  WarJustification,
   WorldNewsEvent,
 } from '../../types/game';
+import { NationEconomyBreakdown } from '../../engine/simulationEngine';
 import { GameSettings } from '../../engine/gameSettings';
 import { WarAnnouncementBanner } from '../hud/WarAnnouncementBanner';
 import { WarMoveConfirmationModal } from './WarMoveConfirmationModal';
 import { EnemyPeaceDictateModal } from './EnemyPeaceDictateModal';
+import { CasusBelliChoiceModal } from './CasusBelliChoiceModal';
 
 const CrisisAndNewsModal = lazy(() =>
   import('../CrisisAndNewsModal').then((m) => ({
@@ -66,6 +69,16 @@ const TimelapseArchiveModal = lazy(() =>
     default: m.TimelapseArchiveModal,
   }))
 );
+const LegacyFullscreenModal = lazy(() =>
+  import('./LegacyFullscreenModal').then((m) => ({
+    default: m.LegacyFullscreenModal,
+  }))
+);
+const FullScreenTechTreeModal = lazy(() =>
+  import('./FullScreenTechTreeModal').then((m) => ({
+    default: m.FullScreenTechTreeModal,
+  }))
+);
 
 interface GameModalsLayerProps {
   showBootSplash: boolean;
@@ -73,6 +86,7 @@ interface GameModalsLayerProps {
   screenState: GameScreenState;
   campaignOutcome: 'VICTORY' | 'DEFEAT' | null;
   playerNation: Nation | undefined;
+  playerEconomy: NationEconomyBreakdown;
   playerNationId: string;
   nations: Record<string, Nation>;
   territories: Record<string, Territory>;
@@ -97,9 +111,16 @@ interface GameModalsLayerProps {
   showTimelapseArchiveModal: boolean;
   setShowTimelapseArchiveModal: (show: boolean) => void;
   inspectedNationId: string | null;
+  inspectedNationInitialTab?: 'INVESTMENTS' | 'OVERVIEW' | 'DIPLOMACY' | 'ECONOMY';
   setInspectedNationId: (id: string | null) => void;
+  showLegacyModal: boolean;
+  setShowLegacyModal: (show: boolean) => void;
+  showTechTreeModal: boolean;
+  setShowTechTreeModal: (show: boolean) => void;
   activeWarModalId: string | null;
   pendingWarDeclarationTargetId: string | null;
+  warJustifications: WarJustification[];
+  activeCasusBelliJustificationId: string | null;
   activeWarAnnouncement: WarAnnouncement | null;
   pendingWarMove: PendingWarMoveRequest | null;
   pendingEnemyPeaceDictate: EnemyPeaceDictateOffer | null;
@@ -109,6 +130,9 @@ interface GameModalsLayerProps {
     title?: string
   ) => void;
   onInspectNation: (nationId: string) => void;
+  onOpenPlayerInvestments: () => void;
+  onOpenLegacyModal: () => void;
+  onOpenAdvantages?: () => void;
   onSetActiveTab: (tab: BottomDrawerTab) => void;
 }
 
@@ -118,6 +142,7 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
   screenState,
   campaignOutcome,
   playerNation,
+  playerEconomy,
   playerNationId,
   nations,
   territories,
@@ -142,20 +167,32 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
   showTimelapseArchiveModal,
   setShowTimelapseArchiveModal,
   inspectedNationId,
+  inspectedNationInitialTab,
   setInspectedNationId,
+  showLegacyModal,
+  setShowLegacyModal,
+  showTechTreeModal,
+  setShowTechTreeModal,
   activeWarModalId,
   pendingWarDeclarationTargetId,
+  warJustifications,
+  activeCasusBelliJustificationId,
   activeWarAnnouncement,
   pendingWarMove,
   pendingEnemyPeaceDictate,
   actions,
   onStartTimelapsePlayback,
   onInspectNation,
+  onOpenPlayerInvestments,
+  onOpenLegacyModal,
+  onOpenAdvantages,
   onSetActiveTab,
 }) => {
   const handleReturnToTitleMenu = () => {
     actions.setSpeed(0);
     setInspectedNationId(null);
+    setShowLegacyModal(false);
+    setShowTechTreeModal(false);
     setShowTimelapseArchiveModal(false);
     actions.setScreenState('TITLE_MENU');
   };
@@ -242,6 +279,7 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
           <NationDiplomacyModal
             isOpen={Boolean(inspectedNationId)}
             inspectedNationId={inspectedNationId}
+            initialTab={inspectedNationInitialTab}
             playerNationId={playerNationId}
             nations={nations}
             territories={territories}
@@ -263,7 +301,53 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
             onDiplomaticAction={actions.diplomaticAction}
             onPeaceDeal={actions.peaceDeal}
             onOpenWarModal={actions.setActiveWarModalId}
+            onUpgradeNationalTaxInfrastructure={
+              actions.upgradeNationalTaxInfrastructure
+            }
+            onInvestInResearchAcademy={actions.investInResearchAcademy}
+            onInvestInMilitaryAcademy={actions.investInMilitaryAcademy}
+            onInvestInLogisticsMobilization={
+              actions.investInLogisticsMobilization
+            }
+            onInvestInCapitalDevelopment={actions.investInCapitalDevelopment}
+            onOpenLegacyModal={onOpenLegacyModal}
             seaArmies={seaArmies}
+          />
+        )}
+
+        {inActiveCampaignView && showLegacyModal && (
+          <LegacyFullscreenModal
+            isOpen={showLegacyModal}
+            playerNation={playerNation}
+            territories={territories}
+            onClose={() => setShowLegacyModal(false)}
+            onUnlockCivilizationLegacy={actions.unlockCivilizationLegacy}
+            onOpenPermanentInvestments={onOpenPlayerInvestments}
+          />
+        )}
+
+        {inActiveCampaignView && showTechTreeModal && (
+          <FullScreenTechTreeModal
+            isOpen={showTechTreeModal}
+            playerNation={playerNation}
+            playerEconomy={playerEconomy}
+            gameMode={gameMode}
+            tick={tick}
+            onClose={() => setShowTechTreeModal(false)}
+            onStartResearch={actions.startResearch}
+            onStartResearchRoute={actions.startResearchRoute}
+            onClearResearchQueue={actions.clearResearchQueue}
+            onCancelResearch={actions.cancelResearch}
+            onToggleAutoResearch={actions.toggleAutoResearch}
+            onUpdateBudget={actions.updateBudget}
+            onOpenAdvantages={() => {
+              setShowTechTreeModal(false);
+              if (onOpenAdvantages) {
+                onOpenAdvantages();
+              } else {
+                onSetActiveTab('GOVERNMENT');
+              }
+            }}
           />
         )}
 
@@ -297,13 +381,31 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
             territories={territories}
             relations={relations}
             wars={wars}
+            warJustifications={warJustifications}
             tick={tick}
             onClose={() => actions.openWarDeclarationModal(null)}
-            onConfirmWar={actions.confirmWarDeclaration}
-            onQuickAction={actions.diplomaticAction}
+            onStartWarJustification={actions.startWarJustification}
+            onOpenCasusBelliChoice={actions.openCasusBelliChoice}
+            onCancelWarJustification={actions.cancelWarJustification}
           />
         )}
       </Suspense>
+
+      {inActiveCampaignView && activeCasusBelliJustificationId && (
+        <CasusBelliChoiceModal
+          justification={
+            warJustifications.find(
+              (j) =>
+                j.id === activeCasusBelliJustificationId &&
+                j.attackerId === playerNationId
+            ) ?? null
+          }
+          nations={nations}
+          onSelectOption={actions.executeJustifiedWarDeclaration}
+          onDefer={() => actions.openCasusBelliChoice(null)}
+          onCancelJustification={actions.cancelWarJustification}
+        />
+      )}
 
       {!showBootSplash && !isTimelapseActive && screenState === 'PLAYING' && (
         <WarAnnouncementBanner

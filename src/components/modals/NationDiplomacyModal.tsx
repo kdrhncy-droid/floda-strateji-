@@ -1,5 +1,6 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Building2,
   Crown,
   Handshake,
   Landmark,
@@ -46,15 +47,22 @@ import { sound } from '../../utils/soundEngine';
 import { cleanNationName, cleanProvinceName } from '../../utils/formatters';
 import { DiplomaticActionType, PeaceDealType } from '../drawers/drawerTypes';
 import { AoH3MenuBanner } from '../illustrations/AoH3Illustrations';
+import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
 import { NationOverviewTab } from './diplomacy/NationOverviewTab';
 import { NationRelationsWebTab } from './diplomacy/NationRelationsWebTab';
 import { NationEconomyTab } from './diplomacy/NationEconomyTab';
+import { NationPermanentInvestmentsTab } from './diplomacy/NationPermanentInvestmentsTab';
 
-type ModalTabId = 'OVERVIEW' | 'DIPLOMACY' | 'ECONOMY';
+export type NationDiplomacyModalTabId =
+  | 'INVESTMENTS'
+  | 'OVERVIEW'
+  | 'DIPLOMACY'
+  | 'ECONOMY';
 
 interface NationDiplomacyModalProps {
   isOpen: boolean;
   inspectedNationId: string | null;
+  initialTab?: NationDiplomacyModalTabId;
   playerNationId: string;
   nations: Record<string, Nation>;
   territories: Record<string, Territory>;
@@ -79,6 +87,12 @@ interface NationDiplomacyModalProps {
   ) => void;
   onPeaceDeal: (warId: string, dealType: PeaceDealType) => void;
   onOpenWarModal?: (warId: string) => void;
+  onUpgradeNationalTaxInfrastructure?: () => void;
+  onInvestInResearchAcademy?: () => void;
+  onInvestInMilitaryAcademy?: () => void;
+  onInvestInLogisticsMobilization?: () => void;
+  onInvestInCapitalDevelopment?: () => void;
+  onOpenLegacyModal?: () => void;
   seaArmies?: SeaArmy[];
 }
 
@@ -120,6 +134,7 @@ function computeMonthlyPopGrowthPct(
 export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
   isOpen,
   inspectedNationId,
+  initialTab,
   playerNationId,
   nations,
   territories,
@@ -140,17 +155,43 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
   onDiplomaticAction,
   onPeaceDeal,
   onOpenWarModal,
+  onUpgradeNationalTaxInfrastructure,
+  onInvestInResearchAcademy,
+  onInvestInMilitaryAcademy,
+  onInvestInLogisticsMobilization,
+  onInvestInCapitalDevelopment,
+  onOpenLegacyModal,
   seaArmies = [],
 }) => {
   const dialogRef = useAccessibleDialog(isOpen, onClose);
   const modalBackdropPressedRef = useRef(false);
-  const [modalTab, setModalTab] = useState<ModalTabId>('OVERVIEW');
+  const targetId = inspectedNationId || playerNationId;
+  const isTargetPlayer = targetId === playerNationId;
+  const resolvedDefaultTab: NationDiplomacyModalTabId =
+    initialTab === 'INVESTMENTS' && isTargetPlayer
+      ? 'INVESTMENTS'
+      : initialTab && initialTab !== 'INVESTMENTS'
+      ? initialTab
+      : 'OVERVIEW';
+  const [modalTab, setModalTab] =
+    useState<NationDiplomacyModalTabId>(resolvedDefaultTab);
   const [showEconomyPopover, setShowEconomyPopover] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (initialTab === 'INVESTMENTS' && isTargetPlayer) {
+      setModalTab('INVESTMENTS');
+    } else if (!isTargetPlayer) {
+      setModalTab((prev) => (prev === 'INVESTMENTS' ? 'OVERVIEW' : prev));
+    } else if (initialTab) {
+      setModalTab(initialTab);
+    }
+  }, [isOpen, targetId, isTargetPlayer, initialTab]);
+
   const economyLongPress = useLongPress(() => {
     sound.playClick();
     setShowEconomyPopover(true);
   });
-  const targetId = inspectedNationId || playerNationId;
 
   const summary = useMemo(
     () =>
@@ -290,10 +331,6 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
         1,
         playerRel.truceUntilTick - tick
       )} gün kaldı).`;
-    } else if (playerRel.score > -30) {
-      warBlockReason = `İlişki ${
-        playerRel.score > 0 ? `+${playerRel.score}` : playerRel.score
-      } (savaş için -30 veya altı gerekir).`;
     }
   }
 
@@ -363,7 +400,12 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
                       </span>
                     ) : activePlayerWar ? (
                       <span className="px-1.5 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-bold inline-flex items-center gap-1">
-                        <Swords className="w-3 h-3" />
+                        <AoH3PaintedEmblem
+                          id="war"
+                          size="2xs"
+                          className="w-3.5 h-3.5 border-rose-200/40"
+                          fallback={<Swords className="w-3 h-3" />}
+                        />
                         <span>SAVAŞTA</span>
                       </span>
                     ) : playerRel ? (
@@ -386,7 +428,12 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
 
                   <div className="text-[11px] text-[#cfc3ae] flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                     <span className="text-[#e0bc78] font-semibold inline-flex items-center gap-1">
-                      <Crown className="w-3 h-3 text-[#c89d54] shrink-0" />
+                      <AoH3PaintedEmblem
+                        id="vassal"
+                        size="2xs"
+                        className="w-3.5 h-3.5"
+                        fallback={<Crown className="w-3 h-3 text-[#c89d54] shrink-0" />}
+                      />
                       <span className="truncate max-w-[140px] sm:max-w-none">
                         {summary.rulerName}
                       </span>
@@ -479,31 +526,67 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
               <div
                 role="tablist"
                 aria-label="Ülke inceleme sekmeleri"
-                className="grid grid-cols-3 gap-1 w-full bg-[#1d1813] p-1 rounded-xl border border-[#342d24]"
+                className={`grid ${
+                  isPlayerNation ? 'grid-cols-4' : 'grid-cols-3'
+                } gap-1 w-full bg-[#1d1813] p-1 rounded-xl border border-[#342d24]`}
               >
                 {(
                   [
+                    ...(isPlayerNation
+                      ? [
+                          {
+                            id: 'INVESTMENTS' as const,
+                            shortLabel: 'Yatırım',
+                            label: 'Kalıcı Yatırımlar',
+                            icon: (
+                              <AoH3PaintedEmblem
+                                id="nav_construction"
+                                size="xs"
+                                fallback={<Building2 className="w-3.5 h-3.5 shrink-0" />}
+                              />
+                            ),
+                          },
+                        ]
+                      : []),
                     {
-                      id: 'OVERVIEW',
+                      id: 'OVERVIEW' as const,
                       shortLabel: 'Özet',
                       label: isPlayerNation
                         ? 'Özet & Paktlar'
                         : 'Özet & Eylemler',
-                      icon: <Landmark className="w-3.5 h-3.5 shrink-0" />,
+                      icon: (
+                        <AoH3PaintedEmblem
+                          id="nav_government"
+                          size="xs"
+                          fallback={<Landmark className="w-3.5 h-3.5 shrink-0" />}
+                        />
+                      ),
                     },
                     {
-                      id: 'DIPLOMACY',
+                      id: 'DIPLOMACY' as const,
                       shortLabel: `İlişki (${totalActiveDiplomacyCount})`,
                       label: `İlişki Ağı (${totalActiveDiplomacyCount})`,
-                      icon: <Handshake className="w-3.5 h-3.5 shrink-0" />,
+                      icon: (
+                        <AoH3PaintedEmblem
+                          id="nav_diplomacy"
+                          size="xs"
+                          fallback={<Handshake className="w-3.5 h-3.5 shrink-0" />}
+                        />
+                      ),
                     },
                     {
-                      id: 'ECONOMY',
+                      id: 'ECONOMY' as const,
                       shortLabel: 'Ekonomi',
                       label: 'Ekonomi & Bilim',
-                      icon: <TrendingUp className="w-3.5 h-3.5 shrink-0" />,
+                      icon: (
+                        <AoH3PaintedEmblem
+                          id="nav_economy"
+                          size="xs"
+                          fallback={<TrendingUp className="w-3.5 h-3.5 shrink-0" />}
+                        />
+                      ),
                     },
-                  ] as const
+                  ]
                 ).map((tab) => {
                   const active = modalTab === tab.id;
                   const isEconomyTab = tab.id === 'ECONOMY';
@@ -545,7 +628,7 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
                           ? 'Ekonomi kaynakları için basılı tutabilirsiniz'
                           : undefined
                       }
-                      className={`min-h-[38px] px-1.5 sm:px-2 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 transition-colors cursor-pointer select-none ${
+                      className={`min-h-[38px] px-1.5 sm:px-2 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 transition-colors cursor-pointer select-none whitespace-nowrap ${
                         active
                           ? 'bg-[#c89d54] text-[#14100c] shadow'
                           : 'text-[#cfc3ae] hover:text-white hover:bg-[#272019]'
@@ -601,6 +684,23 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
                   İncele
                 </button>
               </div>
+            )}
+
+            {modalTab === 'INVESTMENTS' && isPlayerNation && (
+              <NationPermanentInvestmentsTab
+                nation={summary.nation}
+                monthlyLegacyGain={econ.monthlyLegacyGain ?? 1.5}
+                capitalName={capitalName}
+                capitalLevel={techMetrics.capitalLevel}
+                onUpgradeNationalTaxInfrastructure={
+                  onUpgradeNationalTaxInfrastructure
+                }
+                onInvestInResearchAcademy={onInvestInResearchAcademy}
+                onInvestInMilitaryAcademy={onInvestInMilitaryAcademy}
+                onInvestInLogisticsMobilization={onInvestInLogisticsMobilization}
+                onInvestInCapitalDevelopment={onInvestInCapitalDevelopment}
+                onOpenLegacyModal={onOpenLegacyModal}
+              />
             )}
 
             {modalTab === 'OVERVIEW' && (

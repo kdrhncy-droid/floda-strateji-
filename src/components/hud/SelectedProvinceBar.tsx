@@ -62,6 +62,7 @@ import {
   ResourceSvg,
   TerrainPanoramaSvg,
 } from '../illustrations/AoH3Illustrations';
+import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
 
 interface SelectedProvinceBarProps {
   territory: Territory;
@@ -549,7 +550,7 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
 
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 min-w-0">
-                <span className="text-xs sm:text-sm font-bold text-[#faf3e3] truncate min-w-[64px] flex items-center gap-1">
+                <span className="text-xs sm:text-sm font-bold text-[#faf3e3] truncate min-w-0 flex items-center gap-1">
                   {territory.isCapital && (
                     <AoH3GlyphSvg name="star" className="w-3 h-3 text-[#e0b86e] shrink-0" />
                   )}
@@ -561,10 +562,12 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
                     <span>+{straitBadge.dailyTollShare}G</span>
                   </span>
                 ) : isPlayerOwned ? (
-                  <span className="hidden sm:inline-flex px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-[#caa15a]/20 text-[#e0b86e] border border-[#caa15a]/50 shrink-0 items-center gap-0.5">
-                    <AoH3GlyphSvg name="shield" className="w-2.5 h-2.5 shrink-0" />
-                    <span>BİZİM EYALET</span>
-                  </span>
+                  (!territory.constructionQueue || territory.constructionQueue.length === 0) && (
+                    <span className="hidden sm:inline-flex px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-[#caa15a]/20 text-[#e0b86e] border border-[#caa15a]/50 shrink-0 items-center gap-0.5">
+                      <AoH3GlyphSvg name="shield" className="w-2.5 h-2.5 shrink-0" />
+                      <span>BİZİM EYALET</span>
+                    </span>
+                  )
                 ) : atWar ? (
                   <span className="px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-rose-500/30 text-rose-200 border border-rose-500/60 shrink-0 inline-flex items-center gap-0.5">
                     <AoH3GlyphSvg name="sword" className="w-2.5 h-2.5 shrink-0" />
@@ -587,9 +590,14 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
                   </span>
                 )}
                 {territory.constructionQueue && territory.constructionQueue.length > 0 && (
-                  <span className="px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-[#caa15a]/20 text-[#e0b86e] border border-[#caa15a]/50 shrink-0 inline-flex items-center gap-0.5">
-                    <AoH3GlyphSvg name="hammer" className="w-2.5 h-2.5 shrink-0" />
-                    <span>İnşa ({territory.constructionQueue[0].totalDays - territory.constructionQueue[0].progressDays}g)</span>
+                  <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-[#caa15a]/20 text-[#e0b86e] border border-[#caa15a]/50 shrink-0 inline-flex items-center gap-1 whitespace-nowrap">
+                    <AoH3PaintedEmblem
+                      id="nav_construction"
+                      size="2xs"
+                      className="w-3.5 h-3.5"
+                      fallback={<AoH3GlyphSvg name="hammer" className="w-2.5 h-2.5 shrink-0" />}
+                    />
+                    <span>İnşa ({Math.max(1, territory.constructionQueue[0].totalDays - territory.constructionQueue[0].progressDays)}g)</span>
                   </span>
                 )}
               </div>
@@ -759,7 +767,11 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
               >
                 <div className="flex items-center justify-between gap-2 text-[10.5px]">
                   <span className="font-bold text-[#f3ead7] flex items-center gap-1.5 truncate">
-                    <AoH3GlyphSvg name="sword" className="w-3 h-3 text-[#e0b86e] shrink-0" />
+                    <AoH3PaintedEmblem
+                      id="army"
+                      size="2xs"
+                      fallback={<AoH3GlyphSvg name="sword" className="w-3 h-3 text-[#e0b86e] shrink-0" />}
+                    />
                     <span className="truncate">
                       Eğitimde: {activeJob.label} (+{formatTroopsShort(totalQueuedTroops)})
                       {territory.recruitmentQueue.length > 1

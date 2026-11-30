@@ -3,6 +3,15 @@ import { Coins, FlaskConical, Landmark, Swords } from "lucide-react";
 import { TechBranch, TechDefinition } from "../../../types/game";
 import { calculateAheadOfTimePenalty } from "../../../engine/researchAndAdvantagesEngine";
 
+import type { AoH3PaintedEmblemId } from "../../common/AoH3PaintedEmblem";
+
+export const BRANCH_EMBLEM_MAP: Record<TechBranch, AoH3PaintedEmblemId> = {
+  MILITARY: "army",
+  ECONOMY: "gold",
+  ADMINISTRATION: "nav_government",
+  SCIENCE: "tech",
+};
+
 export interface BranchConfig {
   id: TechBranch;
   label: string;
@@ -73,6 +82,8 @@ export const ERA_COLUMNS_1440 = [
   { tier: 8, title: "ÇAĞ VIII", subtitle: "1945 Zırh & Hava" },
   { tier: 9, title: "ÇAĞ IX", subtitle: "1985 Balistik Füze" },
   { tier: 10, title: "ÇAĞ X", subtitle: "2026 Nükleer Füze" },
+  { tier: 11, title: "ÇAĞ XI", subtitle: "Uzay & Hipersonik" },
+  { tier: 12, title: "ÇAĞ XII", subtitle: "Medeniyet Zirvesi" },
 ];
 
 export const ERA_COLUMNS_1934 = [
@@ -86,6 +97,8 @@ export const ERA_COLUMNS_1934 = [
   { tier: 8, title: "ÇAĞ VIII", subtitle: "1943 Jet & Denizaltı" },
   { tier: 9, title: "ÇAĞ IX", subtitle: "1944 Balistik Roket" },
   { tier: 10, title: "ÇAĞ X", subtitle: "1945 Atom Çağı" },
+  { tier: 11, title: "ÇAĞ XI", subtitle: "1946 Soğuk Savaş" },
+  { tier: 12, title: "ÇAĞ XII", subtitle: "1948 Süper Güç" },
 ];
 
 export const ERA_COLUMNS_2026 = [
@@ -99,6 +112,8 @@ export const ERA_COLUMNS_2026 = [
   { tier: 8, title: "ÇAĞ VIII", subtitle: "Otonom Ordu" },
   { tier: 9, title: "ÇAĞ IX", subtitle: "Kıtalararası Füze" },
   { tier: 10, title: "ÇAĞ X", subtitle: "2026 Nükleer Füze" },
+  { tier: 11, title: "ÇAĞ XI", subtitle: "Yörünge & Füzyon" },
+  { tier: 12, title: "ÇAĞ XII", subtitle: "Medeniyet Zirvesi" },
 ];
 
 export type TreeZoomLevel = 75 | 100 | 115;
@@ -114,24 +129,24 @@ export const ZOOM_SPECS: Record<
   }
 > = {
   75: {
-    minCanvasPx: 1340,
+    minCanvasPx: 1520,
     railPx: 108,
-    colMinPx: 114,
+    colMinPx: 146,
     cardHeightClass: "h-[74px]",
     titleClass: "text-[10px]",
   },
   100: {
-    minCanvasPx: 1640,
+    minCanvasPx: 1840,
     railPx: 124,
-    colMinPx: 140,
-    cardHeightClass: "h-[88px]",
+    colMinPx: 174,
+    cardHeightClass: "h-[86px]",
     titleClass: "text-[11px]",
   },
   115: {
-    minCanvasPx: 1920,
+    minCanvasPx: 2120,
     railPx: 136,
-    colMinPx: 164,
-    cardHeightClass: "h-[102px]",
+    colMinPx: 198,
+    cardHeightClass: "h-[100px]",
     titleClass: "text-xs",
   },
 };

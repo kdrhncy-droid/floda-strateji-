@@ -8,7 +8,7 @@ import {
   Territory,
 } from '../../types/game';
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
-import { cleanNationName, cleanProvinceName } from '../../utils/formatters';
+import { cleanNationName, cleanProvinceName, formatTroopsShort } from '../../utils/formatters';
 import { useAccessibleDialog } from '../../hooks/useAccessibleDialog';
 
 interface WarMoveConfirmationModalProps {
@@ -104,7 +104,7 @@ export const WarMoveConfirmationModal: React.FC<WarMoveConfirmationModalProps> =
                 <div className="text-[11px] text-[#9d8f76]">
                   Hedef Eyalet:{' '}
                   <strong className="text-[#e0b86e]">{cleanProvinceName(pendingToTerritory.name)}</strong> (
-                  {(pendingToTerritory.garrison / 1000).toFixed(1)}B Garnizon)
+                  {formatTroopsShort(pendingToTerritory.garrison)} Garnizon)
                 </div>
               </div>
             </div>
@@ -114,7 +114,7 @@ export const WarMoveConfirmationModal: React.FC<WarMoveConfirmationModalProps> =
             {pendingSourceSeaArmy ? (
               <>
                 <strong>{pendingSourceSeaArmy.name}</strong> donanmanızdaki{' '}
-                {(pendingSourceSeaArmy.troops / 1000).toFixed(1)}B askeri amfibi çıkarma ile{' '}
+                {formatTroopsShort(pendingSourceSeaArmy.troops)} askeri amfibi çıkarma ile{' '}
               </>
             ) : pendingWarMove.sourceTerritoryIds && pendingWarMove.sourceTerritoryIds.length > 1 ? (
               <>

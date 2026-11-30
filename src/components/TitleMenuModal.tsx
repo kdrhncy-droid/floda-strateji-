@@ -31,6 +31,7 @@ import {
   Nation,
   Territory,
 } from '../types/game';
+import { formatTroopsShort } from '../utils/formatters';
 import {
   applyCampaignDifficultyToWorld,
   CAMPAIGN_DIFFICULTY_ORDER,
@@ -649,7 +650,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                 <div className="p-2 rounded-lg bg-[#14110e] border border-[#3a3228]">
                   <div className="text-[10px] text-[#9e927d]">Toplam Ordu</div>
                   <div className="font-mono-num tabular-nums text-xs sm:text-sm font-bold text-[#d47272]">
-                    {(activeStats.totalGarrison / 1000).toFixed(1)}B
+                    {formatTroopsShort(activeStats.totalGarrison)}
                   </div>
                 </div>
                 <div className="p-2 rounded-lg bg-[#14110e] border border-[#3a3228]">
@@ -1086,7 +1087,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                             {nStats.totalGdp} GSYİH
                           </div>
                           <div className="font-mono-num tabular-nums text-[11px] text-[#6eb887]">
-                            {(nStats.totalGarrison / 1000).toFixed(1)}B Asker
+                            {formatTroopsShort(nStats.totalGarrison)} Asker
                           </div>
                         </div>
                       </button>

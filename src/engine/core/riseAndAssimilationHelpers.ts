@@ -53,15 +53,18 @@ export function getTerritoryAssimilationEfficiency(
   return Number((0.35 + 0.65 * (clamped / 100)).toFixed(3));
 }
 
-/** ADM_1 reduces only positive unrest drift in non-core provinces by 30%. */
+/** ADM_1 (-30%) and UNIFIED_BUREAUCRACY Legacy reduce positive unrest drift in non-core provinces. */
 export function adjustOccupiedUnrestDrift(
   nation: NationTechState,
   baseDrift: number
 ): number {
-  if (baseDrift <= 0 || !nation?.unlockedTechs?.includes('adm_1')) {
-    return baseDrift;
+  if (baseDrift <= 0) return baseDrift;
+  let factor = nation?.unlockedTechs?.includes('adm_1') ? 0.7 : 1.0;
+  if (nation?.civilizationLegacies) {
+    factor *= computeCivilizationLegacyModifiers(nation).unrestDriftMult;
   }
-  return Number((baseDrift * 0.7).toFixed(2));
+  if (factor === 1.0) return baseDrift;
+  return Number((baseDrift * factor).toFixed(2));
 }
 
 /** ADM_2 (-25%), ADM_2B (-10%), ADM_6B (-15%), ADM_8 (-15%), and CONQUEST_CLAIMS Legacy reduce positive aggressive-expansion gains; losses are unchanged. */

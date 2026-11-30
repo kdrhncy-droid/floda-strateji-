@@ -541,7 +541,8 @@ export function calculateNationResearchProfile(params: {
       10,
       1 +
         Math.floor(capitalBldSum / 2) +
-        Math.floor((capitalTerr?.baseGdp || 0) / 140)
+        Math.floor((capitalTerr?.baseGdp || 0) / 140) +
+        Math.floor((nation.capitalInvestmentTier ?? 0) / 2)
     )
   );
 
@@ -729,4 +730,90 @@ export function estimateResearchCompletion(
   const months = Number((safeRemaining / safeMonthly).toFixed(1));
   const days = Math.max(1, Math.ceil((safeRemaining / safeMonthly) * 30));
   return { months, days };
+}
+
+/**
+ * Walks prerequisites backwards from `targetTechId` (cycle-safe) and returns
+ * the ordered list of NOT-YET-UNLOCKED technologies ending with `targetTechId`.
+ * Returns [] if `targetTechId` does not exist or is already unlocked.
+ */
+export function computeTechPrerequisiteChain(
+  targetTechId: string,
+  techTree: ReadonlyArray<TechDefinition>,
+  unlockedTechs: ReadonlyArray<string>
+): TechDefinition[] {
+  const byId = new Map<string, TechDefinition>();
+  for (const t of techTree) {
+    byId.set(t.id, t);
+  }
+  const unlockedSet = new Set(unlockedTechs || []);
+  const target = byId.get(targetTechId);
+  if (!target || unlockedSet.has(targetTechId)) {
+    return [];
+  }
+
+  const chain: TechDefinition[] = [];
+  const visited = new Set<string>();
+  let curr: TechDefinition | undefined = target;
+  while (curr && !visited.has(curr.id)) {
+    visited.add(curr.id);
+    if (unlockedSet.has(curr.id)) {
+      break;
+    }
+    chain.push(curr);
+    curr = curr.prerequisite ? byId.get(curr.prerequisite) : undefined;
+  }
+
+  chain.reverse();
+  return chain;
+}
+
+export function estimateTechRouteSummary(params: {
+  chain: ReadonlyArray<TechDefinition>;
+  activeResearch?: Nation['activeResearch'];
+  researchProgressByTech?: Record<string, number>;
+  tick: number;
+  gameMode: GameModeId;
+  effectiveMonthlyResearch: number;
+}): {
+  totalCost: number;
+  remainingRp: number;
+  estDays: number;
+  estMonths: number;
+} {
+  const {
+    chain,
+    activeResearch,
+    researchProgressByTech,
+    tick,
+    gameMode,
+    effectiveMonthlyResearch,
+  } = params;
+
+  let totalCost = 0;
+  let remainingRp = 0;
+
+  for (const tech of chain) {
+    const isActive = activeResearch?.techId === tech.id;
+    const aot = calculateAheadOfTimePenalty({ tech, tick, gameMode });
+    const techTotalCost = isActive
+      ? activeResearch?.totalCost ?? aot.effectiveCost
+      : aot.effectiveCost;
+    const savedProg = Math.max(
+      0,
+      Number(researchProgressByTech?.[tech.id] ?? 0)
+    );
+    const currProg = isActive ? activeResearch?.progress ?? 0 : savedProg;
+
+    totalCost += techTotalCost;
+    remainingRp += Math.max(0, techTotalCost - currProg);
+  }
+
+  const est = estimateResearchCompletion(remainingRp, effectiveMonthlyResearch);
+  return {
+    totalCost: Math.round(totalCost),
+    remainingRp: Math.round(remainingRp),
+    estDays: est.days,
+    estMonths: est.months,
+  };
 }

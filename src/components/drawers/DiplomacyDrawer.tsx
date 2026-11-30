@@ -15,6 +15,7 @@ import { NationFlagCanvasBadge } from "../../map/nationFlagRenderer";
 import { cleanNationName, formatTroopsShort } from "../../utils/formatters";
 import { Nation, Territory } from "../../types/game";
 import { AoH3GlyphSvg, AoH3MenuBanner } from "../illustrations/AoH3Illustrations";
+import { AoH3PaintedEmblem } from "../common/AoH3PaintedEmblem";
 
 export const DiplomacyDrawer: React.FC<CommandDrawersProps> = ({
   onClose,
@@ -245,7 +246,11 @@ export const DiplomacyDrawer: React.FC<CommandDrawersProps> = ({
           className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-mono-num text-[#d8cbb5]"
         >
           <span className="font-display text-xs font-bold text-[#f3ead7] flex items-center gap-1.5">
-            <AoH3GlyphSvg name="handshake" className="w-3.5 h-3.5 text-[#e0b86e]" />
+            <AoH3PaintedEmblem
+              id="nav_diplomacy"
+              size="xs"
+              fallback={<AoH3GlyphSvg name="handshake" className="w-3.5 h-3.5 text-[#e0b86e]" />}
+            />
             <span>İttifak &amp; Kontenjan</span>
           </span>
           <span className="text-[#e0b86e] font-bold">
@@ -308,9 +313,14 @@ export const DiplomacyDrawer: React.FC<CommandDrawersProps> = ({
                       if (onOpenWarModal) onOpenWarModal(w.id);
                       else onPeaceDeal(w.id, "WHITE_PEACE");
                     }}
-                    className="min-h-[32px] px-2.5 py-1 rounded-lg bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14100c] text-[10.5px] font-extrabold shadow flex items-center gap-1 shrink-0 cursor-pointer"
+                    className="min-h-[32px] px-2.5 py-1 rounded-lg bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14100c] text-[10.5px] font-extrabold shadow flex items-center gap-1.5 shrink-0 cursor-pointer"
                   >
-                    <AoH3GlyphSvg name="sword" className="w-3 h-3" />
+                    <AoH3PaintedEmblem
+                      id="war"
+                      size="2xs"
+                      className="border-[#14100c]/40"
+                      fallback={<AoH3GlyphSvg name="sword" className="w-3 h-3" />}
+                    />
                     <span>Barış</span>
                   </button>
                 </div>
@@ -332,42 +342,60 @@ export const DiplomacyDrawer: React.FC<CommandDrawersProps> = ({
                   !w.attackers.includes(ally.id) &&
                   !w.defenders.includes(ally.id)
               );
+              const kindLabel =
+                kind === "OFFENSIVE"
+                  ? "Tam İttifak"
+                  : kind === "VASSAL"
+                  ? "Vasal"
+                  : "Savunma Paktı";
+              const tooltip = `${cleanNationName(ally.name)} · ${kindLabel}${
+                remainingDays !== undefined
+                  ? ` · ${formatRemainingDurationShort(remainingDays)}`
+                  : ""
+              }`;
 
               return (
                 <div
                   key={ally.id}
-                  className="bg-[#1b1510] border border-[#caa15a]/45 rounded-lg px-2 py-1 flex items-center gap-1.5"
+                  className="bg-[#1b1510] border border-[#caa15a]/45 rounded-lg p-1 flex items-center gap-1"
                 >
                   <button
                     type="button"
+                    data-testid={`diplo-drawer-ally-flag-${ally.id}`}
+                    title={tooltip}
+                    aria-label={tooltip}
                     onClick={() => onInspectNation?.(ally.id)}
-                    className="flex items-center gap-1.5 cursor-pointer"
+                    className="flex items-center gap-1 rounded hover:brightness-110 transition-all cursor-pointer"
                   >
                     <NationFlagCanvasBadge
                       nationId={ally.id}
                       flagCode={ally.flagCode}
                       color={ally.color}
-                      width={22}
-                      height={15}
+                      width={30}
+                      height={20}
                     />
-                    <span className="text-[10.5px] font-bold text-[#f3ead7] max-w-[92px] truncate">
-                      {cleanNationName(ally.name)}
-                    </span>
-                    <AoH3GlyphSvg
-                      name={
+                    <AoH3PaintedEmblem
+                      id={
                         kind === "OFFENSIVE"
-                          ? "sword"
+                          ? "offensive_pact"
                           : kind === "VASSAL"
-                          ? "crown"
-                          : "shield"
+                          ? "vassal"
+                          : "defensive_pact"
                       }
-                      className="w-2.5 h-2.5 text-[#e0b86e] shrink-0"
+                      size="2xs"
+                      fallback={
+                        <AoH3GlyphSvg
+                          name={
+                            kind === "OFFENSIVE"
+                              ? "sword"
+                              : kind === "VASSAL"
+                              ? "crown"
+                              : "shield"
+                          }
+                          className="w-2.5 h-2.5 text-[#e0b86e] shrink-0"
+                        />
+                      }
                     />
-                    {remainingDays !== undefined && (
-                      <span className="font-mono-num text-[9.5px] text-[#b8a990]">
-                        {formatRemainingDurationShort(remainingDays)}
-                      </span>
-                    )}
                   </button>
                   {callableWar && onCallAllyToWar && (
                     <button
@@ -516,9 +544,14 @@ export const DiplomacyDrawer: React.FC<CommandDrawersProps> = ({
                       <div className="text-[10px] font-mono-num text-[#b8a990] flex items-center gap-1.5">
                         <span
                           data-testid={`diplo-army-${realm.id}`}
-                          className="inline-flex items-center gap-0.5 text-[#f3ead7] font-semibold"
+                          className="inline-flex items-center gap-1 text-[#f3ead7] font-semibold"
                         >
-                          <AoH3GlyphSvg name="sword" className="w-2.5 h-2.5 text-[#e0b86e]" />
+                          <AoH3PaintedEmblem
+                            id="army"
+                            size="2xs"
+                            className="w-3.5 h-3.5"
+                            fallback={<AoH3GlyphSvg name="sword" className="w-2.5 h-2.5 text-[#e0b86e]" />}
+                          />
                           <span>{formatTroopsShort(totalArmy)}</span>
                         </span>
                         <span aria-hidden="true">·</span>
@@ -535,10 +568,18 @@ export const DiplomacyDrawer: React.FC<CommandDrawersProps> = ({
                   {/* Relation Score / War Status */}
                   <div className="flex items-center gap-1 font-mono-num text-[11px] font-bold shrink-0">
                     {isPlayer ? (
-                      <AoH3GlyphSvg name="crown" className="w-3.5 h-3.5 text-[#e0b86e]" />
+                      <AoH3PaintedEmblem
+                        id="vassal"
+                        size="2xs"
+                        fallback={<AoH3GlyphSvg name="crown" className="w-3.5 h-3.5 text-[#e0b86e]" />}
+                      />
                     ) : war ? (
-                      <span className="text-rose-300 inline-flex items-center gap-0.5">
-                        <AoH3GlyphSvg name="sword" className="w-3 h-3" />
+                      <span className="text-rose-300 inline-flex items-center gap-1">
+                        <AoH3PaintedEmblem
+                          id="war"
+                          size="2xs"
+                          fallback={<AoH3GlyphSvg name="sword" className="w-3 h-3" />}
+                        />
                         <span>
                           {(playerWarScore ?? war.attackerWarScore) > 0
                             ? `+${playerWarScore ?? war.attackerWarScore}`

@@ -1325,3 +1325,99 @@ test('Delegated AI commander sends 100% of army without leaving 500 soldiers beh
     'General AI must target nearby primary war enemy instead of empty secondary ally territory'
   );
 });
+
+test('Supply limit scales thousands-based province populations, includes barracks, spares mild-winter marches, and keeps peacetime homeland attrition gentle', async () => {
+  const { getProvinceWeather } = await import('./seasonalWeatherEngine');
+
+  const owner = mkFaz3Nation('792', { name: 'Osmanlı', capitalTerritoryId: 'CAP' });
+  const summer = getGameSeason(180, 'EMPIRES_1440');
+
+  const smallTown = mkFaz3Territory('SMALL', {
+    ownerId: '792',
+    population: 400, // 400K (stored in thousands like real scenario provinces)
+    terrain: 'OVA',
+    buildings: { factory: 0, barracks: 0, fortress: 0, university: 0, tradeHub: 0, supplyDepot: 0 },
+  });
+  const bigCity = mkFaz3Territory('BIG', {
+    ownerId: '792',
+    population: 3570, // 3.57M (e.g. Üsküp / major city)
+    terrain: 'OVA',
+    buildings: { factory: 0, barracks: 0, fortress: 0, university: 0, tradeHub: 0, supplyDepot: 0 },
+  });
+  const bigCityWithBarracks = {
+    ...bigCity,
+    buildings: { ...bigCity.buildings, barracks: 2 },
+  };
+
+  const smallLimit = calculateProvinceSupplyLimit(smallTown, owner, summer);
+  const bigLimit = calculateProvinceSupplyLimit(bigCity, owner, summer);
+  const barracksLimit = calculateProvinceSupplyLimit(bigCityWithBarracks, owner, summer);
+
+  assert.ok(
+    bigLimit >= smallLimit + 8_000,
+    `Major city (pop 3570k -> ${bigLimit}) must have much higher supply limit than small town (pop 400k -> ${smallLimit})`
+  );
+  assert.ok(
+    barracksLimit > bigLimit,
+    `Barracks must increase local supply limit (${barracksLimit} > ${bigLimit})`
+  );
+
+  // MILD_WINTER & MUD_THAW must NOT silently kill marching troops
+  const mildWinter = getProvinceWeather({ centroid: [29, 38], terrain: 'OVA' }, 10, 'EMPIRES_1440');
+  assert.equal(mildWinter.condition, 'MILD_WINTER');
+  assert.equal(mildWinter.marchAttritionRate, 0);
+
+  const mudThaw = getProvinceWeather({ centroid: [37, 56], terrain: 'OVA' }, 105, 'EMPIRES_1440');
+  assert.equal(mudThaw.condition, 'MUD_THAW');
+  assert.equal(mudThaw.marchAttritionRate, 0);
+
+  // Peaceful supplied homeland attrition must be gentle (<= 2.5%) and never drop below supplyLimit
+  const cap = mkFaz3Territory('CAP', {
+    ownerId: '792',
+    isCapital: true,
+    population: 3570,
+    garrison: 2000,
+    neighbors: ['FRONT'],
+  });
+  const frontOverSupply = mkFaz3Territory('FRONT', {
+    ownerId: '792',
+    population: 700,
+    terrain: 'OVA',
+    garrison: 60_000,
+    units: { infantry: 60_000, armor: 0, airDrone: 0 },
+    neighbors: ['CAP'],
+  });
+  const frontLimit = calculateProvinceSupplyLimit(frontOverSupply, owner, summer);
+  const peaceRes = evaluateWeeklySupplyAndSeasonAttrition({
+    territories: { CAP: cap, FRONT: frontOverSupply },
+    nations: { '792': owner },
+    season: summer,
+    playerNationId: '792',
+    wars: [],
+  });
+  assert.ok(peaceRes.playerTotalLoss > 0, 'Severely over-supply stack should still trim gently');
+  assert.ok(
+    peaceRes.playerTotalLoss <= Math.round(60_000 * 0.025),
+    `Peacetime homeland weekly attrition (${peaceRes.playerTotalLoss}) must stay <= 2.5%`
+  );
+  assert.ok(
+    peaceRes.updatedTerritories.FRONT.garrison >= frontLimit,
+    `Peacetime over-supply attrition must never erode garrison below supply limit (${frontLimit})`
+  );
+
+  // Garrison slightly above supply limit must clamp cleanly to supplyLimit, never below it
+  const nearLimitProv = {
+    ...frontOverSupply,
+    garrison: frontLimit + 100,
+    units: { infantry: frontLimit + 100, armor: 0, airDrone: 0 },
+  };
+  const nearRes = evaluateWeeklySupplyAndSeasonAttrition({
+    territories: { CAP: cap, FRONT: nearLimitProv },
+    nations: { '792': owner },
+    season: summer,
+    playerNationId: '792',
+    wars: [],
+  });
+  assert.equal(nearRes.updatedTerritories.FRONT.garrison, frontLimit);
+});
+

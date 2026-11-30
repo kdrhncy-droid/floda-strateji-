@@ -10,6 +10,7 @@ import {
 export const CIVILIZATION_LEGACY_MAX_TIER = 3;
 
 export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
+  // 1. İDARİ MİRAS (ADMINISTRATION — 4 × 3 = 12 Kademe)
   {
     id: 'EFFICIENT_INFRASTRUCTURE',
     branch: 'ADMINISTRATION',
@@ -17,7 +18,7 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     description:
       'Devlet mühendislik teşkilatını kurumsallaştırarak tüm eyaletlerdeki bina inşaat süresini hızlandırır ve altın maliyetini düşürür.',
     maxTier: 3,
-    tierCosts: [24, 52, 90],
+    tierCosts: [65, 135, 225],
     tierSummaries: [
       'İnşaat Süresi -%8 · İnşaat Maliyeti -%5',
       'İnşaat Süresi -%16 · İnşaat Maliyeti -%10',
@@ -31,7 +32,7 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     description:
       'Nüfus ve tahrir kayıtlarını modernize ederek vergi verimini artırır ve eyalet ekonomisine yatırım maliyetini azaltır.',
     maxTier: 3,
-    tierCosts: [22, 48, 85],
+    tierCosts: [60, 125, 210],
     tierSummaries: [
       'Vergi Verimi +%4 · Ekonomi Yatırımı -%6',
       'Vergi Verimi +%8 · Ekonomi Yatırımı -%12',
@@ -39,17 +40,47 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     ],
   },
   {
+    id: 'UNIFIED_BUREAUCRACY',
+    branch: 'ADMINISTRATION',
+    name: 'Merkezî İdare & Hukuk Nizamı',
+    description:
+      'Eyalet kadılıklarını ve bürokrasiyi tek çatı altında toplayarak asimilasyonu hızlandırır ve fethedilen bölgelerdeki huzursuzluğu dizginler.',
+    maxTier: 3,
+    tierCosts: [70, 145, 240],
+    tierSummaries: [
+      'Asimilasyon +%10 · Huzursuzluk Artışı -%8',
+      'Asimilasyon +%20 · Huzursuzluk Artışı -%16',
+      'Asimilasyon +%32 · Huzursuzluk Artışı -%25',
+    ],
+  },
+  {
+    id: 'IMPERIAL_PROSPERITY',
+    branch: 'ADMINISTRATION',
+    name: 'Bayındır Kentler & Devlet Prestiji',
+    description:
+      'Saray teşrifatı ve şehircilik imtiyazlarıyla aylık Miras gelirini büyütür ve ülke genelinde istikrarın toparlanmasını sağlar.',
+    maxTier: 3,
+    tierCosts: [75, 155, 250],
+    tierSummaries: [
+      'Aylık Miras +%8 · Günlük İstikrar +0.04',
+      'Aylık Miras +%16 · Günlük İstikrar +0.08',
+      'Aylık Miras +%25 · Günlük İstikrar +0.14',
+    ],
+  },
+
+  // 2. EKONOMİK MİRAS (ECONOMY — 4 × 3 = 12 Kademe)
+  {
     id: 'INNOVATION_HUBS',
     branch: 'ECONOMY',
     name: 'İnovasyon & Akademi Merkezleri',
     description:
       'Başkent ve büyük şehirlerde araştırma kürsüleri kurarak aylık araştırma üretimini ve bilim üst sınırını kalıcı olarak yükseltir.',
     maxTier: 3,
-    tierCosts: [25, 55, 95],
+    tierCosts: [70, 145, 240],
     tierSummaries: [
-      'Aylık Bilim +4 · Araştırma Hızı +%4 · Tavan +8',
-      'Aylık Bilim +9 · Araştırma Hızı +%8 · Tavan +16',
-      'Aylık Bilim +15 · Araştırma Hızı +%13 · Tavan +26',
+      'Aylık Bilim +4 · Hız +%4 · Tavan +8',
+      'Aylık Bilim +9 · Hız +%8 · Tavan +16',
+      'Aylık Bilim +15 · Hız +%13 · Tavan +26',
     ],
   },
   {
@@ -59,7 +90,7 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     description:
       'Üretim ve dış ticaret şebekelerini destekleyerek sanayi üretimini ve ticaret gelirlerini güçlendirir.',
     maxTier: 3,
-    tierCosts: [24, 50, 88],
+    tierCosts: [65, 135, 225],
     tierSummaries: [
       'Üretim & Ticaret Verimi +%4',
       'Üretim & Ticaret Verimi +%8',
@@ -67,13 +98,43 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     ],
   },
   {
+    id: 'AGRICULTURAL_REVOLUTION',
+    branch: 'ECONOMY',
+    name: 'Tarımsal Devrim & Bereket',
+    description:
+      'Modern sulama kanalları ve ıslah edilmiş tahıl ambarlarıyla eyalet nüfus artışını ve kırsal vergi tabanını büyütür.',
+    maxTier: 3,
+    tierCosts: [60, 125, 210],
+    tierSummaries: [
+      'Nüfus Artışı +%12 · Vergi Verimi +%2',
+      'Nüfus Artışı +%25 · Vergi Verimi +%4',
+      'Nüfus Artışı +%40 · Vergi Verimi +%6',
+    ],
+  },
+  {
+    id: 'ECONOMIC_BOOM',
+    branch: 'ECONOMY',
+    name: 'Sınai Atılım & Hazine İhracatı',
+    description:
+      'Sermaye piyasalarını ve ihracat tezgâhlarını teşvik ederek üretimi artırır ve kronik enflasyonu düşürür.',
+    maxTier: 3,
+    tierCosts: [80, 165, 265],
+    tierSummaries: [
+      'Üretim & Ticaret +%3 · Enflasyon Düşüşü +0.015',
+      'Üretim & Ticaret +%6 · Enflasyon Düşüşü +0.030',
+      'Üretim & Ticaret +%10 · Enflasyon Düşüşü +0.050',
+    ],
+  },
+
+  // 3. ASKERÎ MİRAS (MILITARY — 4 × 3 = 12 Kademe)
+  {
     id: 'CENTRALIZED_COMMAND',
     branch: 'MILITARY',
     name: 'Merkezî Komuta & Lojistik',
     description:
       'Seferberlik ve ikmal hatlarını düzenleyerek insan gücü yenilenmesini hızlandırır ve ordu bakım giderini düşürür.',
     maxTier: 3,
-    tierCosts: [24, 52, 90],
+    tierCosts: [65, 135, 225],
     tierSummaries: [
       'İnsan Gücü +%6 · Ordu Bakımı -%4',
       'İnsan Gücü +%12 · Ordu Bakımı -%8',
@@ -87,7 +148,7 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     description:
       'Subay kadrosunu ve kuşatma doktrinini geliştirerek meydan muharebesi disiplinini ve kuşatma hızını artırır.',
     maxTier: 3,
-    tierCosts: [26, 56, 96],
+    tierCosts: [75, 150, 245],
     tierSummaries: [
       'Disiplin +%3 · Kuşatma Hızı +%7',
       'Disiplin +%6 · Kuşatma Hızı +%14',
@@ -95,13 +156,43 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     ],
   },
   {
+    id: 'VETERAN_GENERALS',
+    branch: 'MILITARY',
+    name: 'Kıdemli Generaller & Kurmay',
+    description:
+      'Harbiye erkânı ve tecrübeli serdarlarla orduların doğrudan taarruz vuruş gücünü ve savunma direncini yükseltir.',
+    maxTier: 3,
+    tierCosts: [70, 145, 240],
+    tierSummaries: [
+      'Ordu Taarruzu +%3 · Savunma +%2',
+      'Ordu Taarruzu +%6 · Savunma +%5',
+      'Ordu Taarruzu +%10 · Savunma +%8',
+    ],
+  },
+  {
+    id: 'ARMY_TRADITION',
+    branch: 'MILITARY',
+    name: 'Ordu Geleneği & Askerî Hâkimiyet',
+    description:
+      'Nesilden nesile aktarılan kışla geleneğiyle toplam insan gücü kapasitesini genişletir ve alay eğitim maliyetini düşürür.',
+    maxTier: 3,
+    tierCosts: [80, 165, 270],
+    tierSummaries: [
+      'İnsan Gücü Tavanı +%6 · Asker Basımı -%5',
+      'İnsan Gücü Tavanı +%13 · Asker Basımı -%10',
+      'İnsan Gücü Tavanı +%22 · Asker Basımı -%15',
+    ],
+  },
+
+  // 4. DİPLOMATİK MİRAS (DIPLOMACY — 4 × 3 = 12 Kademe)
+  {
     id: 'CONQUEST_CLAIMS',
     branch: 'DIPLOMACY',
     name: 'Fetih Hukuku & Hak İddiası',
     description:
       'Barış konferanslarında eyaletlerin savaş skoru bedelini düşürür ve fetihlerden kaynaklanan agresif genişlemeyi azaltır.',
     maxTier: 3,
-    tierCosts: [28, 60, 100],
+    tierCosts: [80, 165, 270],
     tierSummaries: [
       'Barış Eyalet Puanı -%6 · Agresif Genişleme -%5',
       'Barış Eyalet Puanı -%12 · Agresif Genişleme -%10',
@@ -115,11 +206,39 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     description:
       'Kalıcı elçilikler kurarak günlük diplomasi puanı üretimini ve diplomatik teklif kabul şansını artırır.',
     maxTier: 3,
-    tierCosts: [20, 45, 80],
+    tierCosts: [60, 125, 210],
     tierSummaries: [
       'Günlük Diplomasi +0.25 · Kabul +%3',
       'Günlük Diplomasi +0.50 · Kabul +%6',
       'Günlük Diplomasi +0.85 · Kabul +%10',
+    ],
+  },
+  {
+    id: 'ALLIANCE_HEGEMONY',
+    branch: 'DIPLOMACY',
+    name: 'İttifak & Haraç Sistemi',
+    description:
+      'Büyük güçler nezdinde ittifak ağını ve ticari ayrıcalık kotalarını genişleterek diplomatik nüfuzu pekiştirir.',
+    maxTier: 3,
+    tierCosts: [75, 155, 255],
+    tierSummaries: [
+      'Ticaret Kotası +1 · Kabul +%2',
+      'İttifak +1 · Ticaret +1 · Kabul +%4',
+      'İttifak +2 · Ticaret +2 · Kabul +%6',
+    ],
+  },
+  {
+    id: 'DIPLOMATIC_DETENTE',
+    branch: 'DIPLOMACY',
+    name: 'Devletler Hukuku & Yumuşama',
+    description:
+      'Uluslararası meşruiyet zemini kurarak agresif genişleme izini hızla siler ve aylık Medeniyet Mirasını besler.',
+    maxTier: 3,
+    tierCosts: [70, 145, 240],
+    tierSummaries: [
+      'Agresiflik Sönümü +%12 · Miras +%4',
+      'Agresiflik Sönümü +%25 · Miras +%8',
+      'Agresiflik Sönümü +%40 · Miras +%12',
     ],
   },
 ];
@@ -245,14 +364,19 @@ export function computeNationLegacyBreakdown(
     }
   }
 
-  // AoH3-inspired Legacy building generation:
+  // AoH3-inspired Legacy building generation + Permanent Capital Investment (+0.5/mo per tier):
   // Monument: +0.35/mo, National Museum: +1.65/mo, Royal/Capital Palace: +1.85/mo, University/Observatory: +0.20/mo
+  const capitalInvTier = Math.max(
+    0,
+    Math.min(10, Math.floor(nation.capitalInvestmentTier ?? 0))
+  );
   const buildingsMonthly = Number(
     (
       monumentLevels * 0.35 +
       museumLevels * 1.65 +
       palaceLevels * 1.85 +
-      academicLevels * 0.2
+      academicLevels * 0.2 +
+      capitalInvTier * 0.5
     ).toFixed(2)
   );
 
@@ -260,11 +384,20 @@ export function computeNationLegacyBreakdown(
   const capAdv = nation.techAdvantages?.RESEARCH_CAP ?? 0;
   const advantageMonthly = Number((dipAdv * 0.35 + capAdv * 0.25).toFixed(2));
 
+  const prosperityTier = getCivilizationLegacyTier(nation, 'IMPERIAL_PROSPERITY');
+  const detenteTier = getCivilizationLegacyTier(nation, 'DIPLOMATIC_DETENTE');
+  const prosperityMultMap = [1, 1.08, 1.16, 1.25];
+  const detenteMultMap = [1, 1.04, 1.08, 1.12];
+  const legacyGainMult =
+    (prosperityMultMap[prosperityTier] ?? 1) *
+    (detenteMultMap[detenteTier] ?? 1);
+
   const stabilityFactor = Math.max(0.65, 0.8 + (nation.stability || 70) / 350);
   const totalMonthlyLegacy = Number(
     (
       (baseMonthly + buildingsMonthly + resourcesMonthly + advantageMonthly) *
-      stabilityFactor
+      stabilityFactor *
+      legacyGainMult
     ).toFixed(2)
   );
   const dailyLegacyGain = Number((totalMonthlyLegacy / 30).toFixed(4));
@@ -289,21 +422,34 @@ export interface CivilizationLegacyModifiers {
   taxEfficiencyBonusPct: number;
   taxMult: number;
   investEconomyCostMult: number;
+  assimilationSpeedMult: number;
+  unrestDriftMult: number;
+  legacyGainMult: number;
+  stabilityRecoveryBonus: number;
   monthlyResearchBonus: number;
   researchSpeedMult: number;
   researchCapBonus: number;
   productionTradeBonusPct: number;
   productionMult: number;
   tradeMult: number;
+  popGrowthMult: number;
+  inflationReliefBonus: number;
   manpowerRecoveryMult: number;
+  manpowerCapMult: number;
+  recruitCostMult: number;
   armyUpkeepMult: number;
   combatDisciplineDelta: number;
   disciplineDelta: number;
+  combatAttackDelta: number;
+  combatDefenseDelta: number;
   siegeSpeedMult: number;
   peaceWarScoreCostMult: number;
   aeGainMult: number;
+  aeDecayMult: number;
   dailyDiplomacyBonus: number;
   diplomaticAcceptanceBonus: number;
+  bonusAlliances: number;
+  bonusTradePacts: number;
   totalUnlockedTiers: number;
   totalUnlockedLegacyTiers: number;
 }
@@ -315,18 +461,32 @@ export function computeCivilizationLegacyModifiers(
         | 'civilizationLegacies'
         | 'economyInvestmentTier'
         | 'researchInvestmentTier'
+        | 'militaryAcademyTier'
+        | 'logisticsInvestmentTier'
+        | 'capitalInvestmentTier'
       >
     | null
     | undefined
 ): CivilizationLegacyModifiers {
   const infra = getCivilizationLegacyTier(nation, 'EFFICIENT_INFRASTRUCTURE');
   const tax = getCivilizationLegacyTier(nation, 'EFFICIENT_TAXATION');
+  const bureau = getCivilizationLegacyTier(nation, 'UNIFIED_BUREAUCRACY');
+  const prosp = getCivilizationLegacyTier(nation, 'IMPERIAL_PROSPERITY');
+
   const inno = getCivilizationLegacyTier(nation, 'INNOVATION_HUBS');
   const merch = getCivilizationLegacyTier(nation, 'MERCHANT_COUNCIL');
+  const agri = getCivilizationLegacyTier(nation, 'AGRICULTURAL_REVOLUTION');
+  const boom = getCivilizationLegacyTier(nation, 'ECONOMIC_BOOM');
+
   const cmd = getCivilizationLegacyTier(nation, 'CENTRALIZED_COMMAND');
   const imp = getCivilizationLegacyTier(nation, 'IMPERIAL_DOCTRINE');
+  const vet = getCivilizationLegacyTier(nation, 'VETERAN_GENERALS');
+  const trad = getCivilizationLegacyTier(nation, 'ARMY_TRADITION');
+
   const conq = getCivilizationLegacyTier(nation, 'CONQUEST_CLAIMS');
   const dip = getCivilizationLegacyTier(nation, 'DIPLOMATIC_CORPS');
+  const heg = getCivilizationLegacyTier(nation, 'ALLIANCE_HEGEMONY');
+  const det = getCivilizationLegacyTier(nation, 'DIPLOMATIC_DETENTE');
 
   const econInvTier = Math.max(
     0,
@@ -336,21 +496,96 @@ export function computeCivilizationLegacyModifiers(
     0,
     Math.min(10, Math.floor(nation?.researchInvestmentTier ?? 0))
   );
+  const milAcademyTier = Math.max(
+    0,
+    Math.min(10, Math.floor(nation?.militaryAcademyTier ?? 0))
+  );
+  const logisticsTier = Math.max(
+    0,
+    Math.min(10, Math.floor(nation?.logisticsInvestmentTier ?? 0))
+  );
+  const capitalInvTier = Math.max(
+    0,
+    Math.min(10, Math.floor(nation?.capitalInvestmentTier ?? 0))
+  );
 
   const taxMap = [0, 4, 8, 13];
+  const agriTaxMap = [0, 2, 4, 6];
+  const bureauAssimMap = [1, 1.1, 1.2, 1.32];
+  const bureauUnrestMap = [1, 0.92, 0.84, 0.75];
+  const prospLegacyMap = [1, 1.08, 1.16, 1.25];
+  const prospStabMap = [0, 0.04, 0.08, 0.14];
+
   const innoMonthlyMap = [0, 4, 9, 15];
   const innoSpeedMap = [1, 1.04, 1.08, 1.13];
   const innoCapMap = [0, 8, 16, 26];
   const merchMap = [0, 4, 8, 13];
+  const boomProdMap = [0, 3, 6, 10];
+  const boomInfMap = [0, 0.015, 0.03, 0.05];
+  const agriPopMap = [1, 1.12, 1.25, 1.4];
+
   const impDiscMap = [0, 0.03, 0.06, 0.1];
   const impSiegeMap = [1, 1.07, 1.14, 1.22];
+  const vetAtkMap = [0, 0.03, 0.06, 0.1];
+  const vetDefMap = [0, 0.02, 0.05, 0.08];
+  const tradCapMap = [1, 1.06, 1.13, 1.22];
+  const tradCostMap = [1, 0.95, 0.9, 0.85];
+
   const dipDailyMap = [0, 0.25, 0.5, 0.85];
   const dipAcceptMap = [0, 3, 6, 10];
+  const hegAllianceMap = [0, 0, 1, 2];
+  const hegTradeMap = [0, 1, 1, 2];
+  const hegAcceptMap = [0, 2, 4, 6];
+  const detAeDecayMap = [1, 1.12, 1.25, 1.4];
+  const detLegacyMap = [1, 1.04, 1.08, 1.12];
 
-  const taxBonusPct = (taxMap[tax] ?? 0) + econInvTier * 2.5;
-  const prodTradePct = (merchMap[merch] ?? 0) + econInvTier * 2;
-  const discDelta = impDiscMap[imp] ?? 0;
-  const totalTiers = infra + tax + inno + merch + cmd + imp + conq + dip;
+  const taxBonusPct = Number(
+    (
+      (taxMap[tax] ?? 0) +
+      (agriTaxMap[agri] ?? 0) +
+      econInvTier * 2.5 +
+      capitalInvTier * 1.5
+    ).toFixed(2)
+  );
+  const prodTradePct = Number(
+    (
+      (merchMap[merch] ?? 0) +
+      (boomProdMap[boom] ?? 0) +
+      econInvTier * 2 +
+      capitalInvTier * 1.5
+    ).toFixed(2)
+  );
+  const discDelta = Number((impDiscMap[imp] ?? 0).toFixed(4));
+  const combatAttackDelta = Number(
+    (milAcademyTier * 0.03 + (vetAtkMap[vet] ?? 0)).toFixed(4)
+  );
+  const combatDefenseDelta = Number(
+    (milAcademyTier * 0.03 + (vetDefMap[vet] ?? 0)).toFixed(4)
+  );
+  const siegeMult = Number((impSiegeMap[imp] ?? 1).toFixed(3));
+  const manpowerRecMult = Number(
+    (1 + cmd * 0.06 + logisticsTier * 0.04).toFixed(3)
+  );
+  const armyUpkeepMult = Number(
+    Math.max(0.55, 1 - cmd * 0.04 - logisticsTier * 0.025).toFixed(3)
+  );
+  const totalTiers =
+    infra +
+    tax +
+    bureau +
+    prosp +
+    inno +
+    merch +
+    agri +
+    boom +
+    cmd +
+    imp +
+    vet +
+    trad +
+    conq +
+    dip +
+    heg +
+    det;
 
   return {
     buildCostMult: Number((1 - infra * 0.05).toFixed(3)),
@@ -358,21 +593,38 @@ export function computeCivilizationLegacyModifiers(
     taxEfficiencyBonusPct: taxBonusPct,
     taxMult: Number((1 + taxBonusPct / 100).toFixed(4)),
     investEconomyCostMult: Number((1 - tax * 0.06).toFixed(3)),
+    assimilationSpeedMult: bureauAssimMap[bureau] ?? 1,
+    unrestDriftMult: bureauUnrestMap[bureau] ?? 1,
+    legacyGainMult: Number(
+      ((prospLegacyMap[prosp] ?? 1) * (detLegacyMap[det] ?? 1)).toFixed(3)
+    ),
+    stabilityRecoveryBonus: prospStabMap[prosp] ?? 0,
     monthlyResearchBonus: (innoMonthlyMap[inno] ?? 0) + resInvTier * 3.5,
     researchSpeedMult: innoSpeedMap[inno] ?? 1,
-    researchCapBonus: (innoCapMap[inno] ?? 0) + resInvTier * 6,
+    researchCapBonus:
+      (innoCapMap[inno] ?? 0) + resInvTier * 6 + capitalInvTier * 5,
     productionTradeBonusPct: prodTradePct,
     productionMult: Number((1 + prodTradePct / 100).toFixed(4)),
     tradeMult: Number((1 + prodTradePct / 100).toFixed(4)),
-    manpowerRecoveryMult: Number((1 + cmd * 0.06).toFixed(3)),
-    armyUpkeepMult: Number((1 - cmd * 0.04).toFixed(3)),
+    popGrowthMult: agriPopMap[agri] ?? 1,
+    inflationReliefBonus: boomInfMap[boom] ?? 0,
+    manpowerRecoveryMult: manpowerRecMult,
+    manpowerCapMult: tradCapMap[trad] ?? 1,
+    recruitCostMult: tradCostMap[trad] ?? 1,
+    armyUpkeepMult,
     combatDisciplineDelta: discDelta,
     disciplineDelta: discDelta,
-    siegeSpeedMult: impSiegeMap[imp] ?? 1,
+    combatAttackDelta,
+    combatDefenseDelta,
+    siegeSpeedMult: siegeMult,
     peaceWarScoreCostMult: Number((1 - conq * 0.06).toFixed(3)),
     aeGainMult: Number((1 - conq * 0.05).toFixed(3)),
+    aeDecayMult: detAeDecayMap[det] ?? 1,
     dailyDiplomacyBonus: dipDailyMap[dip] ?? 0,
-    diplomaticAcceptanceBonus: dipAcceptMap[dip] ?? 0,
+    diplomaticAcceptanceBonus:
+      (dipAcceptMap[dip] ?? 0) + (hegAcceptMap[heg] ?? 0),
+    bonusAlliances: hegAllianceMap[heg] ?? 0,
+    bonusTradePacts: hegTradeMap[heg] ?? 0,
     totalUnlockedTiers: totalTiers,
     totalUnlockedLegacyTiers: totalTiers,
   };
@@ -488,6 +740,72 @@ export function computeResearchAcademyInvestmentCost(nation: Nation): {
   );
   const goldCost = Math.round(380 + currentTier * 175);
   const legacyCost = 9 + currentTier * 4;
+  return {
+    currentTier,
+    maxTier: MAX_NATIONAL_INVESTMENT_TIER,
+    goldCost,
+    legacyCost,
+  };
+}
+
+export function computeMilitaryAcademyInvestmentCost(nation: Nation): {
+  currentTier: number;
+  maxTier: number;
+  goldCost: number;
+  legacyCost: number;
+} {
+  const currentTier = Math.max(
+    0,
+    Math.min(MAX_NATIONAL_INVESTMENT_TIER, Math.floor(nation.militaryAcademyTier ?? 0))
+  );
+  const goldCost = Math.round(400 + currentTier * 185);
+  const legacyCost = 9 + currentTier * 4;
+  return {
+    currentTier,
+    maxTier: MAX_NATIONAL_INVESTMENT_TIER,
+    goldCost,
+    legacyCost,
+  };
+}
+
+export function computeLogisticsInvestmentCost(nation: Nation): {
+  currentTier: number;
+  maxTier: number;
+  goldCost: number;
+  legacyCost: number;
+} {
+  const currentTier = Math.max(
+    0,
+    Math.min(MAX_NATIONAL_INVESTMENT_TIER, Math.floor(nation.logisticsInvestmentTier ?? 0))
+  );
+  const legMods = computeCivilizationLegacyModifiers(nation);
+  const goldCost = Math.round(
+    (350 + currentTier * 160) * legMods.investEconomyCostMult
+  );
+  const legacyCost = 8 + currentTier * 4;
+  return {
+    currentTier,
+    maxTier: MAX_NATIONAL_INVESTMENT_TIER,
+    goldCost,
+    legacyCost,
+  };
+}
+
+export function computeCapitalInvestmentCost(nation: Nation): {
+  currentTier: number;
+  maxTier: number;
+  goldCost: number;
+  legacyCost: number;
+} {
+  const currentTier = Math.max(
+    0,
+    Math.min(MAX_NATIONAL_INVESTMENT_TIER, Math.floor(nation.capitalInvestmentTier ?? 0))
+  );
+  const legMods = computeCivilizationLegacyModifiers(nation);
+  const goldCost = Math.round(
+    (420 + currentTier * 190) * legMods.investEconomyCostMult
+  );
+  const legacyCost = 10 + currentTier * 4;
   return {
     currentTier,
     maxTier: MAX_NATIONAL_INVESTMENT_TIER,

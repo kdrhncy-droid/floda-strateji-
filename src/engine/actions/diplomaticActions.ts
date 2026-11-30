@@ -1,6 +1,7 @@
 import {
   ActiveWar,
   ArmyMovement,
+  CasusBelliOption,
   DiplomaticActionType,
   DiplomaticRelation,
   GameModeId,
@@ -8,6 +9,7 @@ import {
   Territory,
   WorldNewsEvent,
 } from '../../types/game';
+import { applyAbsurdCasusBelliDiplomaticFallout } from '../warJustificationEngine';
 import {
   applyConquestDiplomaticPenalty,
   evaluateWorldCoalitionAt100AE,
@@ -69,6 +71,7 @@ export function executeDiplomaticActionDomain(params: {
   movements?: ArmyMovement[];
   newsEvents: WorldNewsEvent[];
   calledAllyIds?: string[];
+  casusBelli?: CasusBelliOption;
 }): DomainActionPatch {
   const {
     targetNationId,
@@ -84,6 +87,7 @@ export function executeDiplomaticActionDomain(params: {
     movements = [],
     newsEvents,
     calledAllyIds,
+    casusBelli,
   } = params;
 
   const playerNation = nations[playerNationId];
@@ -773,15 +777,19 @@ export function executeDiplomaticActionDomain(params: {
         toast: `${target.name} ile ateşkes devam ediyor (${remDays} gün kaldı). Ateşkes bitmeden savaş ilan edilemez.`,
       };
     }
-    if (currentRel.score > -30) {
+    if (!casusBelli && currentRel.score > -30) {
       return {
         toast: `${target.name} ile ilişkileriniz yüksek (${currentRel.score > 0 ? `+${currentRel.score}` : currentRel.score})! Savaş ilanı için ilişki -30 veya altında olmalı (Önce 'Hakaret Et' kullanın).`,
       };
     }
-    const spent = spendDiplomacyPoints(
-      playerNation,
-      DIPLOMACY_POINT_COSTS.DECLARE_WAR || 0
-    );
+    const effectiveDpCost =
+      casusBelli && typeof casusBelli.dpCostOverride === 'number'
+        ? casusBelli.dpCostOverride
+        : DIPLOMACY_POINT_COSTS.DECLARE_WAR || 0;
+    const spent =
+      effectiveDpCost > 0
+        ? spendDiplomacyPoints(playerNation, effectiveDpCost)
+        : { nation: playerNation };
     if ('error' in spent) return { toast: spent.error };
     sound.playWarDrum();
     const resolution = resolveWarParticipants(
@@ -821,8 +829,22 @@ export function executeDiplomaticActionDomain(params: {
       nations,
       relations,
     });
+    const falloutRes = casusBelli
+      ? applyAbsurdCasusBelliDiplomaticFallout({
+          attackerId: playerNationId,
+          targetId: targetNationId,
+          option: casusBelli,
+          nations,
+          territories,
+          relations: penaltyRes.updatedRelations,
+        })
+      : {
+          updatedRelations: penaltyRes.updatedRelations,
+          affectedNationIds: [] as string[],
+          affectedNationNames: [] as string[],
+        };
     const nextRelations: Record<string, DiplomaticRelation> = {
-      ...penaltyRes.updatedRelations,
+      ...falloutRes.updatedRelations,
       [key]: {
         ...currentRel,
         isAllied: false,
@@ -847,7 +869,14 @@ export function executeDiplomaticActionDomain(params: {
       maxActionsPerPass: 2,
     });
 
-    let warDesc = `${playerNation.name}, ${target.name} devletine resmen savaş ilan etti.`;
+    let warDesc = casusBelli
+      ? `${playerNation.name}, "${casusBelli.title}" gerekçesiyle ${target.name} devletine savaş ilan etti.`
+      : `${playerNation.name}, ${target.name} devletine resmen savaş ilan etti.`;
+    if (falloutRes.affectedNationNames.length > 0 && casusBelli) {
+      warDesc += ` Mantıksız savaş bahanesi nedeniyle ${falloutRes.affectedNationNames
+        .slice(0, 4)
+        .join(', ')} başta olmak üzere ${falloutRes.affectedNationNames.length} devletle ilişkiler (${casusBelli.thirdPartyRelationPenalty}) düştü!`;
+    }
     if (attAllyNames.length > 0) {
       warDesc += ` Çağrılan müttefikleriniz (${attAllyNames.join(', ')}) ortak taarruza katıldı.`;
     }
@@ -876,9 +905,13 @@ export function executeDiplomaticActionDomain(params: {
       }
     }
 
+    const baseAeBeforeMod = Math.max(
+      2,
+      WAR_DECLARATION_BASE_AE + (casusBelli?.aeDelta ?? 0)
+    );
     const warAeGain = adjustAggressiveExpansionGain(
       spent.nation,
-      WAR_DECLARATION_BASE_AE
+      baseAeBeforeMod
     );
     const playerAfterWarAe: Nation = {
       ...spent.nation,
@@ -888,12 +921,16 @@ export function executeDiplomaticActionDomain(params: {
       ),
     };
 
+    const falloutToastSuffix =
+      falloutRes.affectedNationNames.length > 0 && casusBelli
+        ? ` · Mantıksız bahane: ${falloutRes.affectedNationNames.length} ülke ile ilişki ${casusBelli.thirdPartyRelationPenalty} düştü`
+        : '';
     const baseToast =
       defAllyNames.length > 0
-        ? `${target.name} ile savaş başladı (+${warAeGain} Agresiflik, Savunma İttifakı: ${defAllyNames.join(', ')})`
+        ? `${target.name} ile savaş başladı (+${warAeGain} Agresiflik, Savunma İttifakı: ${defAllyNames.join(', ')})${falloutToastSuffix}`
         : attAllyNames.length > 0
-        ? `${target.name} ile savaş başladı (+${warAeGain} Agresiflik, Müttefik: ${attAllyNames.join(', ')})`
-        : `${target.name} devletine savaş ilan edildi (+${warAeGain} Agresiflik)!`;
+        ? `${target.name} ile savaş başladı (+${warAeGain} Agresiflik, Müttefik: ${attAllyNames.join(', ')})${falloutToastSuffix}`
+        : `${target.name} devletine savaş ilan edildi (+${warAeGain} Agresiflik)${falloutToastSuffix}!`;
     const nextNations = {
       ...(aiCounter?.updatedNations || nations),
       [playerNationId]: playerAfterWarAe,
@@ -926,6 +963,7 @@ export function executeDiplomaticActionDomain(params: {
       isPlayerAttacker: true,
       isPlayerDefender: false,
       alliesJoinedNames: [...attAllyNames, ...defAllyNames],
+      ...(casusBelli ? { casusBelliTitle: casusBelli.title } : {}),
       createdAtMs: Date.now(),
     };
 

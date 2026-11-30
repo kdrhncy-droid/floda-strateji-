@@ -117,6 +117,7 @@ export function computeCombatStrength(
     riseBonuses.militaryPct / 100 +
     advMods.combatDisciplineDelta +
     legMods.disciplineDelta +
+    (isDefender ? legMods.combatDefenseDelta : legMods.combatAttackDelta) +
     siegeLegacyBonus +
     (isDefender ? rulerMods.combatDefenseDelta : rulerMods.combatAttackDelta);
 

@@ -173,3 +173,59 @@ test('scenarioRegistry covers every GameModeId with period-authentic metadata', 
   assert.equal(getScenarioRankingsTitle('WW2_1934'), '1934 Küresel Güç Sıralaması');
   assert.equal(getScenarioCampaignLabel('WW2_1934'), '1934: Fırtına Öncesi Sessizlik');
 });
+
+test('productionBadgeRenderer centers badges squarely on city coordinates and resolves distinct building and soldier art', async () => {
+  const {
+    computeProductionBadgeLayout,
+    resolveBuildingProductionImageUrl,
+    resolveRecruitProductionImageUrl,
+  } = await import('./productionBadgeRenderer');
+
+  const bareCity = computeProductionBadgeLayout({
+    sx: 400,
+    sy: 300,
+    count: 1,
+    zoomK: 1.8,
+    nameBox: null,
+    armyBox: null,
+  });
+  assert.equal(
+    Math.round(bareCity.startX + bareCity.totalW / 2),
+    400,
+    'Single badge must center squarely on city sx'
+  );
+  assert.equal(
+    Math.round(bareCity.y + bareCity.totalH / 2),
+    300,
+    'Bare city badge must center directly on city sy'
+  );
+
+  const cityWithNameAndArmy = computeProductionBadgeLayout({
+    sx: 500,
+    sy: 250,
+    count: 2,
+    zoomK: 2.5,
+    nameBox: { y1: 232, y2: 246 },
+    armyBox: { y1: 250, y2: 268 },
+  });
+  assert.equal(
+    Math.round(cityWithNameAndArmy.startX + cityWithNameAndArmy.totalW / 2),
+    500,
+    'Dual build+recruit badges must remain horizontally centered on city sx'
+  );
+  assert.ok(
+    cityWithNameAndArmy.y + cityWithNameAndArmy.totalH <= 232,
+    'Badge stack must sit directly above the city label without overlapping'
+  );
+
+  const barracksUrl = resolveBuildingProductionImageUrl('barracks');
+  const shipyardUrl = resolveBuildingProductionImageUrl('shipyard');
+  const fortressUrl = resolveBuildingProductionImageUrl('fortress');
+  const infantryUrl = resolveRecruitProductionImageUrl({ unitMode: 'infantry' }, 'EMPIRES_1440', 0);
+  const armorUrl = resolveRecruitProductionImageUrl({ unitMode: 'armor' }, 'WW2_1934', 4);
+
+  assert.notEqual(barracksUrl, shipyardUrl);
+  assert.notEqual(barracksUrl, fortressUrl);
+  assert.ok(infantryUrl.includes('hud_icon_army'), 'Infantry recruitment uses painted AoH3 soldier emblem');
+  assert.ok(armorUrl.includes('tank'), 'WW2 armor recruitment uses tank artwork');
+});

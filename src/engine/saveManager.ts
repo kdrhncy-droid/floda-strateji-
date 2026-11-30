@@ -13,6 +13,7 @@ import {
   SeaArmy,
   TechAdvantageId,
   Territory,
+  WarJustification,
   WorldNewsEvent,
 } from '../types/game';
 import { formatGameDate } from './simulationEngine';
@@ -46,6 +47,7 @@ export interface SaveGamePayload {
   movements: ArmyMovement[];
   seaArmies?: SeaArmy[];
   diplomaticEnvoys?: DiplomaticEnvoy[];
+  warJustifications?: WarJustification[];
   newsEvents: WorldNewsEvent[];
   tick: number;
   hour?: number;
@@ -437,6 +439,20 @@ export function hydrateSavedPayload(
       });
     }
 
+    const unlockedSet = new Set(
+      Array.isArray(merged.unlockedTechs) ? merged.unlockedTechs : []
+    );
+    const sanitizedResearchQueue = Array.isArray(merged.researchQueue)
+      ? Array.from(
+          new Set(
+            merged.researchQueue.filter(
+              (id): id is string =>
+                typeof id === 'string' && !unlockedSet.has(id)
+            )
+          )
+        )
+      : [];
+
     mergedNations[nId] = {
       ...merged,
       tag: merged.tag || getNationTagForMode(nId, rawPayload.gameMode || 'EMPIRES_1440'),
@@ -448,6 +464,7 @@ export function hydrateSavedPayload(
         ? merged.researchPoints
         : 60,
       researchProgressByTech,
+      researchQueue: sanitizedResearchQueue,
       techAdvantagePoints:
         typeof merged.techAdvantagePoints === 'number' &&
         Number.isFinite(merged.techAdvantagePoints)
@@ -482,6 +499,39 @@ export function hydrateSavedPayload(
               )
             )
           : baseN?.researchInvestmentTier ?? 0,
+      militaryAcademyTier:
+        typeof merged.militaryAcademyTier === 'number' &&
+        Number.isFinite(merged.militaryAcademyTier)
+          ? Math.max(
+              0,
+              Math.min(
+                MAX_NATIONAL_INVESTMENT_TIER,
+                Math.floor(merged.militaryAcademyTier)
+              )
+            )
+          : baseN?.militaryAcademyTier ?? 0,
+      logisticsInvestmentTier:
+        typeof merged.logisticsInvestmentTier === 'number' &&
+        Number.isFinite(merged.logisticsInvestmentTier)
+          ? Math.max(
+              0,
+              Math.min(
+                MAX_NATIONAL_INVESTMENT_TIER,
+                Math.floor(merged.logisticsInvestmentTier)
+              )
+            )
+          : baseN?.logisticsInvestmentTier ?? 0,
+      capitalInvestmentTier:
+        typeof merged.capitalInvestmentTier === 'number' &&
+        Number.isFinite(merged.capitalInvestmentTier)
+          ? Math.max(
+              0,
+              Math.min(
+                MAX_NATIONAL_INVESTMENT_TIER,
+                Math.floor(merged.capitalInvestmentTier)
+              )
+            )
+          : baseN?.capitalInvestmentTier ?? 0,
       startingResearchCapBonus:
         typeof merged.startingResearchCapBonus === 'number' &&
         Number.isFinite(merged.startingResearchCapBonus)
@@ -705,6 +755,17 @@ export function hydrateSavedPayload(
         Number.isFinite(env.dailyDelta) &&
         mergedNations[env.targetNationId] &&
         !mergedNations[env.targetNationId].isEliminated
+    ),
+    warJustifications: (rawPayload.warJustifications || []).filter(
+      (j) =>
+        j &&
+        typeof j.id === 'string' &&
+        (j.status === 'PREPARING' || j.status === 'READY') &&
+        Number.isFinite(j.readyTick) &&
+        mergedNations[j.attackerId] &&
+        !mergedNations[j.attackerId].isEliminated &&
+        mergedNations[j.targetNationId] &&
+        !mergedNations[j.targetNationId].isEliminated
     ),
     newsEvents: rawPayload.newsEvents || [],
     tick: Number.isFinite(rawPayload.tick) ? rawPayload.tick : 0,

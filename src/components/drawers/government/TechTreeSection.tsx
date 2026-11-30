@@ -13,18 +13,21 @@ import {
 import {
   GameModeId,
   Nation,
-  TechBranch,
   TechDefinition,
 } from "../../../types/game";
 import { NationEconomyBreakdown } from "../../../engine/simulationEngine";
 import {
   calculateAheadOfTimePenalty,
+  computeTechPrerequisiteChain,
   estimateResearchCompletion,
 } from "../../../engine/researchAndAdvantagesEngine";
 import { getTechArtwork } from "../techArtwork";
+import { getTechUnlockThumbnails } from "../techUnlockIcons";
 import { AoH3GlyphSvg } from "../../illustrations/AoH3Illustrations";
+import { AoH3PaintedEmblem } from "../../common/AoH3PaintedEmblem";
 import {
   BRANCH_CONFIGS,
+  BRANCH_EMBLEM_MAP,
   ERA_COLUMNS_1440,
   ERA_COLUMNS_1934,
   ERA_COLUMNS_2026,
@@ -47,11 +50,13 @@ export interface TechTreeSectionProps {
   activeTechTree: TechDefinition[];
   onUnlockTech: (techId: string) => void;
   onStartResearch?: (techId: string) => void;
+  onStartResearchRoute?: (techId: string) => void;
   onCancelResearch?: () => void;
   onToggleAutoResearch?: () => void;
   onUpdateBudget?: (key: keyof Nation["budget"], value: number) => void;
   onInvestInResearchAcademy?: () => void;
   onOpenAdvantages?: () => void;
+  onOpenFullScreenTechTree?: () => void;
 }
 
 export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
@@ -62,13 +67,14 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
   activeTechTree,
   onUnlockTech,
   onStartResearch,
+  onStartResearchRoute,
   onCancelResearch,
   onToggleAutoResearch,
   onUpdateBudget,
   onInvestInResearchAcademy,
   onOpenAdvantages,
+  onOpenFullScreenTechTree,
 }) => {
-  const [branchFilter, setBranchFilter] = useState<"ALL" | TechBranch>("ALL");
   const [selectedTechId, setSelectedTechId] = useState<string | null>(null);
   const [zoomLevel, setZoomLevel] = useState<TreeZoomLevel>(100);
   const [showCapDetails, setShowCapDetails] = useState(false);
@@ -273,6 +279,17 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
     ]
   );
 
+  const previewRouteStepsCount = useMemo(() => {
+    if (!inspectedTech || playerNation.unlockedTechs.includes(inspectedTech.id)) {
+      return 0;
+    }
+    return computeTechPrerequisiteChain(
+      inspectedTech.id,
+      activeTechTree,
+      playerNation.unlockedTechs
+    ).length;
+  }, [inspectedTech, activeTechTree, playerNation.unlockedTechs]);
+
   const popoverState = useMemo(
     () => (popoverTech ? computeTechMeta(popoverTech) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -354,10 +371,7 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
     setHoverPopoverTechId((prev) => (prev === techId ? null : prev));
   };
 
-  const visibleBranches =
-    branchFilter === "ALL"
-      ? BRANCH_CONFIGS
-      : BRANCH_CONFIGS.filter((b) => b.id === branchFilter);
+  const visibleBranches = BRANCH_CONFIGS;
 
   const zoomSpec = ZOOM_SPECS[zoomLevel];
 
@@ -366,6 +380,7 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
       <TechHoldPopover
         popoverTech={popoverTech}
         popoverState={popoverState}
+        gameMode={gameMode}
         brokenArtworkIds={brokenArtworkIds}
       />
 
@@ -393,54 +408,20 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
         onInvestInResearchAcademy={onInvestInResearchAcademy}
       />
 
-      {/* Branch Filters + Zoom Controls + Press-and-Hold Hint */}
+      {/* View Mode + Zoom Controls */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-1 overflow-x-auto max-w-full pb-0.5">
-          <button
-            type="button"
-            onClick={() => setBranchFilter("ALL")}
-            className={`min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              branchFilter === "ALL"
-                ? "bg-[#caa15a]/20 border-[#caa15a] text-[#f3ead7]"
-                : "bg-[#15110d] border-[#caa15a]/20 text-[#b8a990] hover:text-white"
-            }`}
-          >
-            Tümü ({activeTechTree.length})
-          </button>
-          {BRANCH_CONFIGS.map((br) => {
-            const BranchIcon = br.Icon;
-            const unlockedInBranch = activeTechTree.filter(
-              (t) =>
-                t.branch === br.id &&
-                playerNation.unlockedTechs.includes(t.id)
-            ).length;
-            const totalInBranch = activeTechTree.filter(
-              (t) => t.branch === br.id
-            ).length;
-            const isSelected = branchFilter === br.id;
-            return (
-              <button
-                type="button"
-                key={br.id}
-                onClick={() => setBranchFilter(br.id)}
-                className={`min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-bold border flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  isSelected
-                    ? "bg-[#211b14] text-[#f3ead7]"
-                    : "bg-[#15110d] border-[#caa15a]/20 text-[#b8a990] hover:text-white"
-                }`}
-                style={isSelected ? { borderColor: br.color } : undefined}
-              >
-                <BranchIcon className="w-3.5 h-3.5 shrink-0" />
-                <span>{br.shortLabel}</span>
-                <span className="font-mono-num text-[10px] opacity-80">
-                  {unlockedInBranch}/{totalInBranch}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
         <div className="flex flex-wrap items-center gap-2 ml-auto">
+          {onOpenFullScreenTechTree && (
+            <button
+              type="button"
+              data-testid="tech-open-fullscreen-btn"
+              onClick={onOpenFullScreenTechTree}
+              className="min-h-[28px] px-2.5 py-0.5 rounded-lg bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14100c] text-[10.5px] font-extrabold flex items-center gap-1.5 shadow cursor-pointer hover:brightness-105"
+            >
+              <AoH3PaintedEmblem id="tech" size="2xs" />
+              <span>Tam Ekran Ağaç</span>
+            </button>
+          )}
           <div
             className="flex items-center gap-0.5 bg-[#120f0c] p-0.5 rounded-lg border border-[#caa15a]/25"
             role="group"
@@ -512,9 +493,7 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
         >
           {eraColumns.map((col) => {
             const eraTechs = activeTechTree.filter(
-              (t) =>
-                t.tier === col.tier &&
-                (branchFilter === "ALL" || t.branch === branchFilter)
+              (t) => t.tier === col.tier
             );
             if (eraTechs.length === 0) return null;
             const unlockedInEra = eraTechs.filter((t) =>
@@ -576,7 +555,6 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
                     const st = computeTechMeta(tech);
                     const artwork = getTechArtwork(tech.artKey, tech.branch);
                     const isSelected = inspectedTech?.id === tech.id;
-                    const BranchIcon = st.branchCfg.Icon;
 
                     return (
                       <div
@@ -623,12 +601,10 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
 
                           <div className="min-w-0 flex-1 space-y-0.5">
                             <div className="flex items-center gap-1.5 min-w-0">
-                              <span
-                                className="shrink-0 inline-flex"
-                                style={{ color: st.branchCfg.color }}
-                              >
-                                <BranchIcon className="w-3 h-3" />
-                              </span>
+                              <AoH3PaintedEmblem
+                                id={BRANCH_EMBLEM_MAP[tech.branch]}
+                                size="2xs"
+                              />
                               <span className="text-xs font-display font-bold text-[#f3ead7] truncate">
                                 {tech.name}
                               </span>
@@ -735,7 +711,6 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
           {/* 4 Branch Clusters × 2 Parallel Tracks (40 Illustrated Cards) */}
           <div className="space-y-3">
             {visibleBranches.map((branch) => {
-              const BranchIcon = branch.Icon;
               const branchTechs = activeTechTree.filter(
                 (t) => t.branch === branch.id
               );
@@ -771,15 +746,10 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
                         <div className="rounded-lg px-2 py-1.5 bg-[#19140f] border border-[#caa15a]/15 flex flex-col justify-between">
                           {subRow === 0 ? (
                             <div className="flex items-center gap-1.5 min-w-0">
-                              <span
-                                className="w-5 h-5 rounded flex items-center justify-center shrink-0"
-                                style={{
-                                  backgroundColor: branch.surfaceTint,
-                                  color: branch.color,
-                                }}
-                              >
-                                <BranchIcon className="w-3 h-3" />
-                              </span>
+                              <AoH3PaintedEmblem
+                                id={BRANCH_EMBLEM_MAP[branch.id]}
+                                size="xs"
+                              />
                               <span className="text-[10.5px] font-display font-bold text-[#f3ead7] truncate">
                                 {branch.shortLabel}
                               </span>
@@ -864,6 +834,10 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
                             tech.artKey,
                             tech.branch
                           );
+                          const unlockThumbs = getTechUnlockThumbnails(
+                            tech,
+                            gameMode
+                          );
 
                           return (
                             <div
@@ -927,97 +901,67 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
                                     handleStartResearch(tech.id);
                                   }
                                 }}
-                                style={{
-                                  background: artwork.fallbackGradient,
-                                }}
-                                className={`group w-full ${zoomSpec.cardHeightClass} rounded-lg border text-left relative overflow-hidden select-none touch-pan-x touch-pan-y transition-all cursor-pointer ${
+                                className={`group w-full ${zoomSpec.cardHeightClass} rounded-lg border text-left relative overflow-hidden flex flex-col select-none touch-pan-x touch-pan-y transition-all cursor-pointer ${
                                   isUnlocked
-                                    ? "border-[#e0b86e]/90 shadow-sm shadow-[#caa15a]/15"
+                                    ? "bg-[#1d1710] border-[#e0b86e]/90 shadow-sm shadow-[#caa15a]/15"
                                     : isActive
-                                    ? "border-[#f3ead7] shadow-md shadow-[#caa15a]/25"
+                                    ? "bg-[#1d1811] border-[#f3ead7] shadow-md shadow-[#caa15a]/25"
                                     : prereqMet
-                                    ? "border-[#caa15a]/55 hover:border-[#ebd090]"
-                                    : "border-[#3d3226]/80 opacity-65 hover:opacity-90"
+                                    ? "bg-[#15110d] border-[#caa15a]/55 hover:border-[#ebd090]"
+                                    : "bg-[#100d0a] border-[#3d3226]/85 opacity-70 hover:opacity-95"
                                 } ${
                                   isSelected || isHeld
                                     ? "ring-2 ring-[#f6ecd7] ring-offset-1 ring-offset-[#0f0c09]"
                                     : ""
                                 }`}
                               >
-                                {/* Full-Bleed Historical Artwork */}
-                                {!brokenArtworkIds[tech.id] && (
-                                  <img
-                                    src={artwork.src}
-                                    alt={tech.shortTitle ?? tech.name}
-                                    loading="eager"
-                                    decoding="sync"
-                                    draggable={false}
-                                    referrerPolicy="no-referrer"
-                                    onError={(e) => {
-                                      const el = e.currentTarget;
-                                      if (!el.dataset.retried) {
-                                        el.dataset.retried = "1";
-                                        el.src = `${artwork.src}${
-                                          artwork.src.includes("?") ? "&" : "?"
-                                        }r=1`;
-                                        return;
-                                      }
-                                      setBrokenArtworkIds((prev) => ({
-                                        ...prev,
-                                        [tech.id]: true,
-                                      }));
-                                    }}
-                                    style={{
-                                      objectPosition: artwork.objectPosition,
-                                    }}
-                                    className={`absolute inset-0 w-full h-full object-cover transition-transform duration-300 ${
-                                      !prereqMet && !isUnlocked && !isActive
-                                        ? "grayscale-[55%] brightness-75"
-                                        : isUnlocked
-                                        ? "brightness-95"
-                                        : "brightness-90"
-                                    }`}
-                                  />
-                                )}
-
-                                {/* Measured Dark Scrim for Crisp Title Legibility */}
+                                {/* AoH3 Top Title Strip + RP / Progress */}
                                 <div
-                                  aria-hidden="true"
-                                  className="absolute inset-0 bg-gradient-to-t from-[#090705]/95 via-[#090705]/35 to-[#090705]/45"
-                                />
+                                  className={`px-1.5 py-1 border-b flex items-center justify-between gap-1 shrink-0 ${
+                                    isUnlocked
+                                      ? "bg-[#2a2115] border-[#e0b86e]/40"
+                                      : isActive
+                                      ? "bg-[#2a2216] border-[#f3ead7]/40"
+                                      : "bg-[#1a1510] border-[#caa15a]/20"
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-1 min-w-0">
+                                    <span
+                                      className={`w-3.5 h-3.5 rounded-sm flex items-center justify-center shrink-0 ${
+                                        isUnlocked
+                                          ? "bg-[#382b19] text-[#e0b86e]"
+                                          : isActive
+                                          ? "bg-emerald-950/90 text-emerald-300"
+                                          : prereqMet
+                                          ? "bg-black/55 text-[#e8c682]"
+                                          : "bg-black/65 text-[#8e806a]"
+                                      }`}
+                                    >
+                                      {isUnlocked ? (
+                                        <Check className="w-2.5 h-2.5" />
+                                      ) : isActive ? (
+                                        <Sparkles className="w-2.5 h-2.5" />
+                                      ) : prereqMet ? (
+                                        <Play className="w-2 h-2" />
+                                      ) : (
+                                        <Lock className="w-2 h-2" />
+                                      )}
+                                    </span>
+                                    <span
+                                      className={`${zoomSpec.titleClass} font-display font-bold text-[#faf3e3] leading-none truncate`}
+                                    >
+                                      {tech.shortTitle ?? tech.name}
+                                    </span>
+                                  </div>
 
-                                {/* Top Row Over Image: Status Glyph + Compact RP / % */}
-                                <div className="absolute top-1.5 left-1.5 right-1.5 flex items-center justify-between gap-1 z-10">
                                   <span
-                                    className={`w-4 h-4 rounded-sm flex items-center justify-center ${
-                                      isUnlocked
-                                        ? "bg-[#251d14]/90 text-[#e0b86e]"
-                                        : isActive
-                                        ? "bg-[#2f2314]/90 text-[#f3ead7]"
-                                        : prereqMet
-                                        ? "bg-black/65 text-[#e8c682]"
-                                        : "bg-black/75 text-[#8e806a]"
-                                    }`}
-                                  >
-                                    {isUnlocked ? (
-                                      <Check className="w-3 h-3" />
-                                    ) : isActive ? (
-                                      <Sparkles className="w-3 h-3" />
-                                    ) : prereqMet ? (
-                                      <Play className="w-2.5 h-2.5" />
-                                    ) : (
-                                      <Lock className="w-2.5 h-2.5" />
-                                    )}
-                                  </span>
-
-                                  <span
-                                    className={`font-mono-num text-[9.5px] font-extrabold px-1 py-0.5 rounded bg-black/65 leading-none inline-flex items-center ${
+                                    className={`font-mono-num text-[9.5px] font-extrabold leading-none shrink-0 ${
                                       isUnlocked
                                         ? "text-[#e0b86e]"
                                         : isActive
-                                        ? "text-[#f3ead7]"
+                                        ? "text-emerald-300"
                                         : prereqMet
-                                        ? "text-[#f3ead7]"
+                                        ? "text-[#e0b86e]"
                                         : "text-[#8e806a]"
                                     }`}
                                   >
@@ -1034,16 +978,63 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
                                   </span>
                                 </div>
 
-                                {/* Small Crisp Title + Short Effect Badge Overlay on Bottom of Image */}
-                                <div className="absolute bottom-1.5 left-1.5 right-1.5 z-10 space-y-0.5">
-                                  <div
-                                    className={`${zoomSpec.titleClass} font-display font-bold text-[#faf3e3] leading-tight line-clamp-1 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]`}
-                                  >
-                                    {tech.shortTitle ?? tech.name}
+                                {/* AoH3 Bottom Content: 2-3 Square Oil-Painting Unlock Boxes + Short Effect */}
+                                <div className="flex-1 px-1.5 py-1 flex items-center justify-between gap-1.5 min-h-0">
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    {unlockThumbs.slice(0, 3).map((u) => (
+                                      <div
+                                        key={u.id}
+                                        className={`rounded overflow-hidden border shrink-0 ${
+                                          zoomLevel === 75
+                                            ? "w-6 h-6"
+                                            : zoomLevel === 115
+                                            ? "w-9 h-9"
+                                            : "w-7 h-7"
+                                        } ${
+                                          isUnlocked || isActive || prereqMet
+                                            ? "border-[#caa15a]/45"
+                                            : "border-[#3d3226]"
+                                        }`}
+                                        style={{
+                                          background: u.asset.fallbackGradient,
+                                        }}
+                                        title={u.label}
+                                      >
+                                        {!brokenArtworkIds[tech.id] && (
+                                          <img
+                                            src={u.asset.src}
+                                            alt={u.label}
+                                            loading="eager"
+                                            decoding="sync"
+                                            draggable={false}
+                                            referrerPolicy="no-referrer"
+                                            onError={() =>
+                                              setBrokenArtworkIds((prev) => ({
+                                                ...prev,
+                                                [tech.id]: true,
+                                              }))
+                                            }
+                                            style={{
+                                              objectPosition:
+                                                u.asset.objectPosition ??
+                                                artwork.objectPosition,
+                                            }}
+                                            className={`w-full h-full object-cover ${
+                                              !prereqMet &&
+                                              !isUnlocked &&
+                                              !isActive
+                                                ? "grayscale brightness-75"
+                                                : ""
+                                            }`}
+                                          />
+                                        )}
+                                      </div>
+                                    ))}
                                   </div>
-                                  <div className="text-[9.5px] font-mono-num font-bold text-[#e0b86e] leading-none line-clamp-1 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+
+                                  <span className="text-[9px] font-mono-num font-bold text-[#e0b86e] leading-tight text-right line-clamp-2 min-w-0 flex-1 overflow-hidden">
                                     {formatShortTechBadge(tech)}
-                                  </div>
+                                  </span>
                                 </div>
 
                                 {/* Embedded Bottom Progress Strip */}
@@ -1052,7 +1043,7 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
                                     <div
                                       className={`h-full transition-all ${
                                         isActive
-                                          ? "bg-amber-400"
+                                          ? "bg-emerald-400"
                                           : "bg-amber-600/85"
                                       }`}
                                       style={{
@@ -1079,10 +1070,14 @@ export const TechTreeSection: React.FC<TechTreeSectionProps> = ({
       <TechInspectorStrip
         inspectedTech={inspectedTech}
         inspectedState={inspectedState}
+        gameMode={gameMode}
         brokenArtworkIds={brokenArtworkIds}
         hoverPopoverTechId={hoverPopoverTechId}
         setHoverPopoverTechId={setHoverPopoverTechId}
         onStartResearch={handleStartResearch}
+        onStartResearchRoute={onStartResearchRoute}
+        onCancelResearch={onCancelResearch}
+        previewRouteStepsCount={previewRouteStepsCount}
       />
     </div>
   );

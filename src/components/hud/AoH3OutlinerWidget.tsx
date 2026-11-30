@@ -19,6 +19,7 @@ import {
   Territory,
 } from '../../types/game';
 import { sound } from '../../utils/soundEngine';
+import { formatTroopsShort } from '../../utils/formatters';
 
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import { calculateWarPeaceBudget } from '../../engine/diplomacyAndWarActions';
@@ -337,7 +338,7 @@ export const AoH3OutlinerWidget: React.FC<AoH3OutlinerWidgetProps> = ({
           Ordular ({totalArmyUnitsCount})
         </span>
         <span className="px-1 sm:px-1.5 py-0.2 rounded bg-black/45 border border-[#caa15a]/35 text-[9.5px] sm:text-[10px] font-mono-num text-[#e0b86e]">
-          {(totalStandingArmy / 1000).toFixed(1)}B
+          {formatTroopsShort(totalStandingArmy)}
         </span>
         {relevantMovements.length > 0 && (
           <span className="hidden sm:inline-flex px-1.5 py-0.2 rounded bg-[#caa15a]/20 border border-[#caa15a]/50 text-[10px] font-mono-num text-[#f3ead7]">
@@ -371,7 +372,7 @@ export const AoH3OutlinerWidget: React.FC<AoH3OutlinerWidgetProps> = ({
           <div className="flex items-center justify-between gap-2 px-1 pb-1.5 border-b border-[#caa15a]/25">
             <div className="min-w-0">
               <div className="text-[10px] font-bold tracking-wide text-[#c5b79e] truncate">
-                Toplam: {(totalStandingArmy / 1000).toFixed(1)}B Asker ·{' '}
+                Toplam: {formatTroopsShort(totalStandingArmy)} Asker ·{' '}
                 {allPlayerArmies.length} Garnizon
                 {playerSeaArmies.length > 0
                   ? ` · ${playerSeaArmies.length} Filo`
@@ -503,8 +504,8 @@ export const AoH3OutlinerWidget: React.FC<AoH3OutlinerWidgetProps> = ({
                             <span className="truncate">{terrName}</span>
                           </span>
                           <span className="font-mono-num text-[10px] text-[#e0b86e]">
-                            {(btl.attackerTroops / 1000).toFixed(1)}B vs{' '}
-                            {(btl.defenderTroops / 1000).toFixed(1)}B
+                            {formatTroopsShort(btl.attackerTroops)} vs{' '}
+                            {formatTroopsShort(btl.defenderTroops)}
                           </span>
                         </div>
                         <div className="mt-1 w-full h-1.5 rounded-full bg-[#caa15a] overflow-hidden">
@@ -576,7 +577,7 @@ export const AoH3OutlinerWidget: React.FC<AoH3OutlinerWidgetProps> = ({
                             </span>
                           </span>
                           <span className="font-mono-num text-[10px] font-bold text-[#e0b86e] shrink-0">
-                            {(mv.troops / 1000).toFixed(1)}B
+                            {formatTroopsShort(mv.troops)}
                           </span>
                         </div>
                         <div className="mt-1 w-full h-1.5 rounded-full bg-[#2a2117] overflow-hidden">
@@ -639,7 +640,7 @@ export const AoH3OutlinerWidget: React.FC<AoH3OutlinerWidgetProps> = ({
                                 {fleet.name}
                               </span>
                               <span className="text-[10px] font-mono-num font-extrabold text-[#e0b86e] shrink-0">
-                                {(fleet.troops / 1000).toFixed(1)}B
+                                {formatTroopsShort(fleet.troops)}
                               </span>
                             </div>
                             <div className="mt-1 w-full h-1 rounded-full bg-[#4a3a26] overflow-hidden flex">
@@ -718,7 +719,7 @@ export const AoH3OutlinerWidget: React.FC<AoH3OutlinerWidgetProps> = ({
                               {terr.name.replace(/^★\s*/, '')}
                             </span>
                             <span className="text-[10px] font-mono-num font-extrabold text-[#e0b86e] shrink-0">
-                              {(terr.garrison / 1000).toFixed(1)}B
+                              {formatTroopsShort(terr.garrison)}
                             </span>
                           </div>
                           {/* Unit composition bar */}

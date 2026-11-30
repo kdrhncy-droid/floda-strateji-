@@ -16,7 +16,7 @@ import {
   TRADE_RAID_MANPOWER_COST,
 } from "../../engine/straitsAndTradeEngine";
 import { BuildingType, Nation, Territory } from "../../types/game";
-import { cleanNationName, cleanProvinceName } from "../../utils/formatters";
+import { cleanNationName, cleanProvinceName, formatTroopsShort } from "../../utils/formatters";
 import {
   AoH3GlyphName,
   AoH3GlyphSvg,
@@ -354,7 +354,7 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
               )}
               <div className="flex justify-between py-1 border-b border-[#caa15a]/15">
                 <span className="text-[#d8cbb5]">
-                  Ordu Bakımı ({(playerEconomy.totalGarrison / 1000).toFixed(1)}B)
+                  Ordu Bakımı ({formatTroopsShort(playerEconomy.totalGarrison)})
                 </span>
                 <span className="font-mono-num font-bold text-rose-400">
                   -{playerEconomy.militaryUpkeep} A

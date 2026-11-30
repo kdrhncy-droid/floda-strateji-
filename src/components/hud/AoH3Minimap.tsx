@@ -9,6 +9,10 @@ import {
   AoH3GlyphName,
   AoH3GlyphSvg,
 } from '../illustrations/AoH3Illustrations';
+import {
+  AoH3PaintedEmblem,
+  AoH3PaintedEmblemId,
+} from '../common/AoH3PaintedEmblem';
 
 /**
  * AoH3-style interactive bottom-right world minimap HUD.
@@ -27,19 +31,20 @@ const MINIMAP_MODE_ICONS: ReadonlyArray<{
   id: MapMode;
   label: string;
   glyph: AoH3GlyphName;
+  emblemId: AoH3PaintedEmblemId;
   tone: string;
 }> = [
-  { id: 'POLITICAL', label: 'Siyasi', glyph: 'crown', tone: 'text-[#e0b86e]' },
-  { id: 'ECONOMIC', label: 'Ekonomi', glyph: 'gold', tone: 'text-[#e0b86e]' },
-  { id: 'RESOURCES', label: 'Kaynaklar', glyph: 'hammer', tone: 'text-[#e0b86e]' },
-  { id: 'DIPLOMATIC', label: 'Diplomasi', glyph: 'scale', tone: 'text-[#e0b86e]' },
-  { id: 'MILITARY', label: 'Askeri', glyph: 'sword', tone: 'text-rose-300' },
-  { id: 'RELIGION', label: 'Din', glyph: 'fleur', tone: 'text-[#e0b86e]' },
-  { id: 'CULTURE', label: 'Kültür', glyph: 'flag', tone: 'text-[#e0b86e]' },
-  { id: 'ASSIMILATION', label: 'Asimilasyon', glyph: 'globe', tone: 'text-[#e0b86e]' },
-  { id: 'TERRAIN', label: 'Arazi', glyph: 'compass', tone: 'text-[#e0b86e]' },
-  { id: 'WEATHER', label: 'Hava', glyph: 'bolt', tone: 'text-sky-300' },
-  { id: 'IDEOLOGY', label: 'İdeoloji', glyph: 'star', tone: 'text-[#e0b86e]' },
+  { id: 'POLITICAL', label: 'Siyasi', glyph: 'crown', emblemId: 'vassal', tone: 'text-[#e0b86e]' },
+  { id: 'ECONOMIC', label: 'Ekonomi', glyph: 'gold', emblemId: 'gold', tone: 'text-[#e0b86e]' },
+  { id: 'RESOURCES', label: 'Kaynaklar', glyph: 'hammer', emblemId: 'nav_construction', tone: 'text-[#e0b86e]' },
+  { id: 'DIPLOMATIC', label: 'Diplomasi', glyph: 'scale', emblemId: 'trade', tone: 'text-[#e0b86e]' },
+  { id: 'MILITARY', label: 'Askeri', glyph: 'sword', emblemId: 'war', tone: 'text-rose-300' },
+  { id: 'RELIGION', label: 'Din', glyph: 'fleur', emblemId: 'map_religion', tone: 'text-[#e0b86e]' },
+  { id: 'CULTURE', label: 'Kültür', glyph: 'flag', emblemId: 'map_culture', tone: 'text-[#e0b86e]' },
+  { id: 'ASSIMILATION', label: 'Asimilasyon', glyph: 'globe', emblemId: 'nav_province', tone: 'text-[#e0b86e]' },
+  { id: 'TERRAIN', label: 'Arazi', glyph: 'compass', emblemId: 'map_terrain', tone: 'text-[#e0b86e]' },
+  { id: 'WEATHER', label: 'Hava', glyph: 'bolt', emblemId: 'map_weather', tone: 'text-sky-300' },
+  { id: 'IDEOLOGY', label: 'İdeoloji', glyph: 'star', emblemId: 'legacy', tone: 'text-[#e0b86e]' },
 ];
 
 function getMiniScale(width: number, height: number) {
@@ -339,10 +344,16 @@ export const AoH3Minimap: React.FC<AoH3MinimapProps> = ({
       <div className="aoh3-minimap w-[176px] sm:w-[202px]">
         {/* Top HUD Bar: Active Map Mode + Utility Actions + Minimize Toggle */}
         <div className="aoh3-minimap-toolbar">
-          <span className="inline-flex items-center gap-1 text-[9.5px] font-bold text-[#e0b86e] tracking-wide truncate pl-0.5">
-            <AoH3GlyphSvg
-              name={activeModeMeta.glyph}
-              className={`w-3 h-3 shrink-0 ${activeModeMeta.tone}`}
+          <span className="inline-flex items-center gap-1.5 text-[9.5px] font-bold text-[#e0b86e] tracking-wide truncate pl-0.5">
+            <AoH3PaintedEmblem
+              id={activeModeMeta.emblemId}
+              size="2xs"
+              fallback={
+                <AoH3GlyphSvg
+                  name={activeModeMeta.glyph}
+                  className={`w-3 h-3 shrink-0 ${activeModeMeta.tone}`}
+                />
+              }
             />
             <span className="truncate">{activeModeMeta.label}</span>
           </span>
@@ -473,17 +484,26 @@ export const AoH3Minimap: React.FC<AoH3MinimapProps> = ({
                       title={m.label}
                       aria-label={`${m.label} haritası`}
                       aria-pressed={isActive}
-                      className={`h-[24px] sm:h-[26px] rounded flex items-center justify-center border transition-colors cursor-pointer ${
+                      className={`h-[26px] sm:h-[28px] p-0.5 rounded flex items-center justify-center border transition-all cursor-pointer ${
                         isActive
-                          ? 'bg-[#caa15a] text-[#14100c] border-[#f3ead7] shadow-sm'
-                          : 'bg-[#1a140e]/90 border-[#caa15a]/25 text-[#c8a86a] hover:text-[#faf3e3] hover:border-[#caa15a]/65 hover:bg-[#251d14]'
+                          ? 'bg-[#caa15a]/35 border-[#f3ead7] ring-1 ring-[#e0b86e]/70 shadow-sm'
+                          : 'bg-[#1a140e]/90 border-[#caa15a]/25 hover:border-[#caa15a]/70 hover:bg-[#251d14]'
                       }`}
                     >
-                      <AoH3GlyphSvg
-                        name={m.glyph}
-                        className={`w-3.5 h-3.5 shrink-0 ${
-                          isActive ? 'text-[#14100c]' : m.tone
+                      <AoH3PaintedEmblem
+                        id={m.emblemId}
+                        size="xs"
+                        className={`w-5 h-5 rounded-[3px] ${
+                          isActive ? 'border-[#fff1cc]/75' : 'border-transparent'
                         }`}
+                        fallback={
+                          <AoH3GlyphSvg
+                            name={m.glyph}
+                            className={`w-3.5 h-3.5 shrink-0 ${
+                              isActive ? 'text-[#14100c]' : m.tone
+                            }`}
+                          />
+                        }
                       />
                     </button>
                   );

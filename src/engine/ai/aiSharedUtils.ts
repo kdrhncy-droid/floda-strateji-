@@ -7,6 +7,7 @@ import {
   PostPeaceAssimilationPrompt,
   Territory,
   UnitComposition,
+  WarJustification,
   WorldNewsEvent,
 } from '../../types/game';
 import { STRATEGIC_STRAITS } from '../straitsAndTradeEngine';
@@ -98,6 +99,7 @@ export interface AiTurnResult {
   updatedRelations?: Record<string, DiplomaticRelation>;
   newMovement?: ArmyMovement;
   newWar?: ActiveWar;
+  startWarJustification?: WarJustification;
   incomingOffer?: IncomingDiplomaticOffer;
   postPeaceAssimilationPrompt?: PostPeaceAssimilationPrompt;
   newsItem?: {

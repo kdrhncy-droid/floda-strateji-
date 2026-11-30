@@ -21,6 +21,7 @@ import {
   relationKey,
 } from '../engine/worldBuilder';
 import { getProvinceWeather } from '../engine/seasonalWeatherEngine';
+import { formatTroopsShort } from '../utils/formatters';
 import {
   ActiveWar,
   ArmyMovement,
@@ -828,7 +829,7 @@ export function renderArmyMovementsLayer(params: {
     ctx.translate(curX, stackedCurY);
     ctx.scale(1 / transform.k, 1 / transform.k);
 
-    const troopLabel = `${(mv.troops / 1000).toFixed(1)}B`;
+    const troopLabel = formatTroopsShort(mv.troops, 1);
     const flagStr = (mvOwner?.flagCode || 'ORD').slice(0, 3);
     const pillW = 62;
     const pillH = 19;
@@ -1028,10 +1029,7 @@ export function renderSeaArmiesLayer(params: {
       ctx.restore();
     }
 
-    const troopStr =
-      fleet.troops >= 1000
-        ? `${(fleet.troops / 1000).toFixed(1)}B`
-        : `${Math.round(fleet.troops)}`;
+    const troopStr = formatTroopsShort(fleet.troops, 1);
     const badgeW = 72;
     const badgeH = 22;
     const bx = sx - badgeW / 2;

@@ -5,7 +5,7 @@ import { NationEconomyBreakdown } from "../../../engine/simulationEngine";
 import { ArmyModernizationCard } from "../ArmyModernizationCard";
 import { ARMY_GENERATIONS_1440 } from "../../../data/world2026Data";
 import { calculateRecruitGoldCost } from "../../../engine/empireAndArmyActions";
-import { cleanProvinceName } from "../../../utils/formatters";
+import { cleanProvinceName, formatTroopsShort } from "../../../utils/formatters";
 import { UnitEraArtworkThumb } from "../UnitEraArtworkThumb";
 
 export interface UnitTreeSectionProps {
@@ -74,7 +74,7 @@ export const UnitTreeSection: React.FC<UnitTreeSectionProps> = ({
                 {ownedProvinces.map((prov) => (
                   <option key={prov.id} value={prov.id}>
                     {cleanProvinceName(prov.name)} (
-                    {(prov.garrison / 1000).toFixed(1)}B)
+                    {formatTroopsShort(prov.garrison)})
                   </option>
                 ))}
               </select>

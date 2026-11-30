@@ -232,13 +232,18 @@ export function calculateProvinceSupplyLimit(
     granary: 0,
   };
 
+  // Real scenario province populations are stored in thousands (e.g. 559 = 559K, 5139 = 5.14M),
+  // whereas legacy unit-test fixtures sometimes pass raw headcount (e.g. 180_000).
+  const rawPop = Math.max(50, territory.population || 150);
+  const normalizedPop = rawPop > 50_000 ? rawPop : rawPop * 1_000;
   const popFactor = Math.min(
-    14_000,
-    Math.round(Math.sqrt(Math.max(10_000, territory.population || 150_000) / 100_000) * 3_500)
+    18_000,
+    Math.round(Math.sqrt(Math.max(10_000, normalizedPop) / 100_000) * 3_500)
   );
   const buildingSupply =
     (bld.supplyDepot || 0) * 14_000 +
     (bld.granary || 0) * 9_000 +
+    (bld.barracks || 0) * 3_500 +
     (bld.fortress || 0) * 2_500 +
     (isTerritoryCoastal(territory) ? (bld.shipyard || 0) * 4_500 : 0);
 
@@ -278,12 +283,12 @@ export function calculateProvinceSupplyLimit(
   const capitalLogisticsBonus =
     territory.isCapital && (bld.supplyDepot || 0) > 0 ? 18_000 : 0;
   const raw =
-    (18_000 + capitalLogisticsBonus + popFactor + buildingSupply) *
+    (22_000 + capitalLogisticsBonus + popFactor + buildingSupply) *
     terrainFactor *
     weatherSupplyMult *
     techMult;
 
-  return Math.max(10_000, Math.round(raw / 500) * 500);
+  return Math.max(14_000, Math.round(raw / 500) * 500);
 }
 
 function scaleUnitComposition(
@@ -523,20 +528,28 @@ export function evaluateWeeklySupplyAndSeasonAttrition(params: {
       );
       const terrainHarshness =
         t.terrain === 'DAGLIK' || t.terrain === 'COL' ? 1.25 : 1.0;
+      const isPeacefulHomeland = !ownerAtWar && !isEncircled && !t.isOccupied;
       const encirclementBonusRate = isEncircled && ownerAtWar ? 0.038 : 0;
+      const maxRate = isPeacefulHomeland ? 0.025 : 0.075;
+      const baseRate = isPeacefulHomeland ? 0.004 : 0.012;
+      const excessSlope = isPeacefulHomeland ? 0.012 : 0.028;
+      const weatherTerm = weatherExtraRate * (isPeacefulHomeland ? 0.35 : 1.0);
       const rate = Math.min(
-        0.095,
-        (0.012 + excessRatio * 0.032 + encirclementBonusRate + weatherExtraRate) *
+        maxRate,
+        (baseRate + excessRatio * excessSlope + encirclementBonusRate + weatherTerm) *
           effAttritionMult *
           terrainHarshness
       );
-      const rawLoss = Math.max(120, Math.round(t.garrison * rate));
+      const rawLoss = Math.max(
+        isPeacefulHomeland ? 50 : 120,
+        Math.round(t.garrison * rate)
+      );
       const floor =
         isEncircled && ownerAtWar
           ? 800
           : severeExposedGarrison && t.garrison <= supplyLimit
-          ? Math.max(1500, Math.round(supplyLimit * 0.6))
-          : Math.max(1500, Math.round(supplyLimit * 0.92));
+          ? Math.max(1500, Math.round(supplyLimit * 0.72))
+          : Math.max(1500, supplyLimit);
       const clampedNext = Math.max(floor, t.garrison - rawLoss);
       const actualLoss = t.garrison - clampedNext;
       if (actualLoss > 0) {

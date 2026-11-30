@@ -54,6 +54,7 @@ import {
   getEarlyGameDifficultyMultiplier,
 } from '../campaignDifficulty';
 import { pickEligibleCrisisEvent, TickContext } from './tickContext';
+import { advanceWarJustificationsOnTick } from '../warJustificationEngine';
 
 /**
  * Phases 2, 3, and 4 (runs once per completed 24-hour game day):
@@ -114,8 +115,73 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
     const unlockedTechs = [...pNation.unlockedTechs];
     const researchProgressByTech = { ...(pNation.researchProgressByTech ?? {}) };
     let nextTechAdvantagePoints = pNation.techAdvantagePoints ?? 0;
+    const modeTechTree = getTechTreeForMode(gameMode);
+    let nextResearchQueue: string[] = Array.from(
+      new Set(
+        (pNation.researchQueue ?? []).filter(
+          (id) => !unlockedTechs.includes(id)
+        )
+      )
+    );
 
-    // Auto-start next research if autoResearch is enabled and no project is active
+    const launchQueuedResearchIfEligible = (): {
+      proj: ActiveResearchProject | null;
+      techName: string | null;
+    } => {
+      while (nextResearchQueue.length > 0) {
+        const queuedId = nextResearchQueue[0];
+        if (unlockedTechs.includes(queuedId)) {
+          nextResearchQueue = nextResearchQueue.slice(1);
+          continue;
+        }
+        const queuedDef = modeTechTree.find((t) => t.id === queuedId);
+        if (!queuedDef) {
+          nextResearchQueue = nextResearchQueue.slice(1);
+          continue;
+        }
+        if (
+          queuedDef.prerequisite &&
+          !unlockedTechs.includes(queuedDef.prerequisite)
+        ) {
+          // Prereq not met -> drop broken/stale queue head and check next
+          nextResearchQueue = nextResearchQueue.slice(1);
+          continue;
+        }
+        nextResearchQueue = nextResearchQueue.slice(1);
+        const aot = calculateAheadOfTimePenalty({
+          tech: queuedDef,
+          tick: nextTick,
+          gameMode,
+        });
+        const saved = Math.max(
+          0,
+          Math.min(
+            aot.effectiveCost,
+            Number(researchProgressByTech[queuedDef.id] ?? 0)
+          )
+        );
+        researchProgressByTech[queuedDef.id] = saved;
+        return {
+          proj: {
+            techId: queuedDef.id,
+            progress: saved,
+            totalCost: aot.effectiveCost,
+            startedTick: nextTick,
+          },
+          techName: queuedDef.name,
+        };
+      }
+      return { proj: null, techName: null };
+    };
+
+    // Start next project from explicit researchQueue first, else fall back to autoResearch if enabled
+    if (!activeProj && nextResearchQueue.length > 0) {
+      const queuedNext = launchQueuedResearchIfEligible();
+      if (queuedNext.proj) {
+        activeProj = queuedNext.proj;
+      }
+    }
+
     if (!activeProj && pNation.autoResearch === true) {
       const autoNext = pickNextAutoResearchTech(
         {
@@ -149,7 +215,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
     }
 
     if (activeProj) {
-      const activeTechDef = getTechTreeForMode(gameMode).find(
+      const activeTechDef = modeTechTree.find(
         (t) => t.id === activeProj!.techId
       );
       if (activeTechDef) {
@@ -172,13 +238,26 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         const techDef = activeTechDef;
         const techName = techDef?.name || activeProj.techId;
         unlockedTechs.push(activeProj.techId);
+        nextResearchQueue = nextResearchQueue.filter(
+          (id) => id !== activeProj!.techId
+        );
         delete researchProgressByTech[activeProj.techId];
         activeProj = null;
         nextTechAdvantagePoints += 1;
         ctx.sounds.push('TREATY');
 
+        let routeChainedName: string | null = null;
         let autoChainedName: string | null = null;
-        if (pNation.autoResearch === true) {
+
+        if (nextResearchQueue.length > 0) {
+          const queuedNext = launchQueuedResearchIfEligible();
+          if (queuedNext.proj) {
+            activeProj = queuedNext.proj;
+            routeChainedName = queuedNext.techName;
+          }
+        }
+
+        if (!activeProj && pNation.autoResearch === true) {
           const nextTech = pickNextAutoResearchTech(
             {
               ...pNation,
@@ -211,14 +290,15 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
           }
         }
 
-        const completionMsg =
-          techDef?.branch === 'MILITARY'
-            ? autoChainedName
-              ? `Araştırma Tamamlandı: ${techName}! +1 Teknoloji Avantaj Puanı kazandınız. Sıradaki proje otomatik başladı: ${autoChainedName}.`
-              : `Araştırma Tamamlandı: ${techName}! +1 Teknoloji Avantaj Puanı kazandınız ve yeni askeri birlikler açıldı.`
-            : autoChainedName
+        const completionMsg = routeChainedName
+          ? `Araştırma Tamamlandı: ${techName}! Rota devam ediyor → Sıradaki: ${routeChainedName}.`
+          : techDef?.branch === 'MILITARY'
+          ? autoChainedName
             ? `Araştırma Tamamlandı: ${techName}! +1 Teknoloji Avantaj Puanı kazandınız. Sıradaki proje otomatik başladı: ${autoChainedName}.`
-            : `Araştırma Tamamlandı: ${techName}! +1 Teknoloji Avantaj Puanı kazandınız.`;
+            : `Araştırma Tamamlandı: ${techName}! +1 Teknoloji Avantaj Puanı kazandınız ve yeni askeri birlikler açıldı.`
+          : autoChainedName
+          ? `Araştırma Tamamlandı: ${techName}! +1 Teknoloji Avantaj Puanı kazandınız. Sıradaki proje otomatik başladı: ${autoChainedName}.`
+          : `Araştırma Tamamlandı: ${techName}! +1 Teknoloji Avantaj Puanı kazandınız.`;
         ctx.toasts.push(completionMsg);
         ctx.nextNewsEvents = [
           {
@@ -278,20 +358,20 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
       (unlockedTechs.includes('adm_12b') ? 1 : 0) +
       playerAdvMods.dailyDiplomacyPointsBonus +
       playerLegMods.dailyDiplomacyBonus;
+    const totalStabilityRec =
+      playerRulerMods.stabilityRecoveryBonus +
+      playerLegMods.stabilityRecoveryBonus;
     const nextStabilityWithRuler =
-      playerRulerMods.stabilityRecoveryBonus > 0 && pNation.stability < 95
+      totalStabilityRec > 0 && pNation.stability < 95
         ? Math.min(
             95,
-            Number(
-              (
-                pNation.stability + playerRulerMods.stabilityRecoveryBonus
-              ).toFixed(2)
-            )
+            Number((pNation.stability + totalStabilityRec).toFixed(2))
           )
         : pNation.stability;
     const aeDecayTechMult =
       (unlockedTechs.includes('adm_11b') ? 1.25 : 1.0) *
-      playerAdvMods.aeDecayMult;
+      playerAdvMods.aeDecayMult *
+      playerLegMods.aeDecayMult;
     const dailyAeDecay =
       Math.max(0.04, 0.08 + playerRulerMods.aeDecayBonus) * aeDecayTechMult;
 
@@ -325,6 +405,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         (pNation.researchPoints + bankedResearchDelta).toFixed(1)
       ),
       activeResearch: activeProj,
+      researchQueue: nextResearchQueue,
       researchProgressByTech,
       unlockedTechs,
       techAdvantagePoints: nextTechAdvantagePoints,
@@ -373,13 +454,16 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
 
       const ownerNation = ctx.nextNations[t.ownerId];
       const ownerTechs = ownerNation?.unlockedTechs ?? [];
+      const ownerLegMods = ownerNation
+        ? computeCivilizationLegacyModifiers(ownerNation)
+        : null;
       const activePopGrowthRate =
         (!t.isOccupied
           ? (buildings.supplyDepot || 0) * 0.00008 +
             (buildings.granary || 0) * 0.00018 +
             (ownerTechs.includes('eco_1b') ? 0.00012 : 0) +
             (ownerTechs.includes('sci_1b') ? 0.00015 : 0)
-          : 0);
+          : 0) * (ownerLegMods?.popGrowthMult ?? 1);
 
       const unrestGrowthFactor = Math.max(0.25, 1 - (t.unrest || 0) / 140);
       const dailyPopulationGrowth =
@@ -518,6 +602,9 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         assimMult += (buildings.school || 0) * 0.1;
         assimMult += (buildings.courthouse || 0) * 0.22;
         assimMult *= ownerAdvMods.assimilationSpeedMult;
+        if (ownerLegMods) {
+          assimMult *= ownerLegMods.assimilationSpeedMult;
+        }
         const assimStep = Number((baseAssimStep * assimMult).toFixed(2));
         const updatedAssim = Math.min(
           100,
@@ -1113,6 +1200,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         aiAggressiveness: settings.aiAggressiveness,
         worldSeed: input.worldSeed,
         actorSlotOffset: slotOffset,
+        warJustifications: ctx.nextWarJustifications,
         hasActiveIncomingOffer: Boolean(
           (input.activeIncomingOffer && !ctx.clearIncomingOffer) ||
             ctx.incomingDiplomaticOffer
@@ -1136,6 +1224,18 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         }
         if (aiRes.newMovement) {
           ctx.nextMovements = [...ctx.nextMovements, aiRes.newMovement];
+        }
+        if (aiRes.startWarJustification) {
+          const existing = ctx.nextWarJustifications || [];
+          const dup = existing.some(
+            (j) =>
+              j.attackerId === aiRes.startWarJustification!.attackerId &&
+              j.targetNationId === aiRes.startWarJustification!.targetNationId
+          );
+          if (!dup) {
+            ctx.nextWarJustifications = [...existing, aiRes.startWarJustification];
+            ctx.sounds.push('WAR_HORN');
+          }
         }
         if (aiRes.newWar) {
           ctx.nextWars = [...ctx.nextWars, aiRes.newWar];
@@ -1195,6 +1295,37 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
           ctx.postPeaceAssimilationPrompt = aiRes.postPeaceAssimilationPrompt;
         }
       }
+    }
+  }
+
+  // 3.5 Daily War Justification (Casus Belli) Progression & AI War Execution
+  if (ctx.nextWarJustifications && ctx.nextWarJustifications.length > 0) {
+    const justRes = advanceWarJustificationsOnTick({
+      justifications: ctx.nextWarJustifications,
+      nextTick,
+      gameMode,
+      playerNationId,
+      nations: ctx.nextNations,
+      relations: ctx.nextRelations,
+      wars: ctx.nextWars,
+      worldSeed: input.worldSeed,
+    });
+    ctx.nextWarJustifications = justRes.justifications;
+    if (justRes.newWars.length > 0) {
+      ctx.nextWars = [...ctx.nextWars, ...justRes.newWars];
+      ctx.sounds.push('WAR_DRUM');
+    }
+    if (justRes.warAnnouncements.length > 0) {
+      ctx.warAnnouncements.push(...justRes.warAnnouncements);
+    }
+    for (const item of justRes.newsItems) {
+      ctx.appendNews(item.title, item.description, item.type);
+    }
+    for (const msg of justRes.toasts) {
+      ctx.toasts.push(msg);
+    }
+    if (justRes.shouldPause) {
+      ctx.shouldPause = true;
     }
   }
 

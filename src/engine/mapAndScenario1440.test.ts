@@ -265,8 +265,10 @@ test('polygon adjacency builds connected sub-provinces and spherical A* finds sh
 test('formatters clean nation/province names, format troop counts, and normalize Turkish flag codes safely', () => {
   assert.equal(cleanNationName('Osmanlı İmparatorluğu (1440)'), 'Osmanlı İmparatorluğu');
   assert.equal(cleanProvinceName('★ Konstantiniyye'), 'Konstantiniyye');
-  assert.equal(formatTroopsShort(15400), '15.4B');
-  assert.equal(formatTroopsShort(600), '600');
+  assert.equal(formatTroopsShort(20000), '20');
+  assert.equal(formatTroopsShort(15400), '15.4');
+  assert.equal(formatTroopsShort(600), '0.6');
+  assert.equal(formatTroopsShort(0), '0');
   assert.equal(normalizeFlagCode('BİZ'), 'BIZ');
   assert.equal(normalizeFlagCode('TİM'), 'TIM');
   assert.equal(normalizeFlagCode('İNG'), 'ING');

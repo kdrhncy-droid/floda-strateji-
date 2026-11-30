@@ -33,6 +33,7 @@ import {
   pickBudgetFittingPeaceProvinces,
 } from "../../engine/diplomacyAndWarActions";
 import { sound } from "../../utils/soundEngine";
+import { formatTroopsShort } from "../../utils/formatters";
 import { useAccessibleDialog } from "../../hooks/useAccessibleDialog";
 import { AoH3GlyphSvg, AoH3MenuBanner } from "../illustrations/AoH3Illustrations";
 
@@ -478,8 +479,8 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
             <span className="font-bold text-[#e0b86e] inline-flex items-center gap-1.5">
               <AoH3GlyphSvg name="shield" className="w-3.5 h-3.5 shrink-0" />
               <span>
-                Bizim Cephe: {(ourTotalArmy / 1000).toFixed(1)}B Asker · Kayıp:{' '}
-                {(ourCasualties / 1000).toFixed(1)}B
+                Bizim Cephe: {formatTroopsShort(ourTotalArmy)} Asker · Kayıp:{' '}
+                {formatTroopsShort(ourCasualties)}
               </span>
             </span>
             <span
@@ -497,8 +498,8 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
             <span className="font-bold text-rose-300 inline-flex items-center gap-1.5">
               <AoH3GlyphSvg name="sword" className="w-3.5 h-3.5 shrink-0" />
               <span>
-                Karşı Cephe: {(enemyTotalArmy / 1000).toFixed(1)}B Asker · Kayıp:{' '}
-                {(enemyCasualties / 1000).toFixed(1)}B
+                Karşı Cephe: {formatTroopsShort(enemyTotalArmy)} Asker · Kayıp:{' '}
+                {formatTroopsShort(enemyCasualties)}
               </span>
             </span>
           </div>
@@ -557,7 +558,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                         {nat.name.replace(/\s*\((1440|2026)\)\s*$/, '')}
                       </span>
                       <span className="text-[10px] font-mono-num text-[#e0b86e]">
-                        {((armyByNation[nId] || 0) / 1000).toFixed(1)}B
+                        {formatTroopsShort(armyByNation[nId] || 0)}
                       </span>
                     </div>
                   );
@@ -625,7 +626,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                         {nat.name.replace(/\s*\((1440|2026)\)\s*$/, '')}
                       </span>
                       <span className="text-[10px] font-mono-num text-rose-300">
-                        {((armyByNation[nId] || 0) / 1000).toFixed(1)}B
+                        {formatTroopsShort(armyByNation[nId] || 0)}
                       </span>
                     </div>
                   );

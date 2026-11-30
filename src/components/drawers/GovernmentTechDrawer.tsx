@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Award, Crown, FlaskConical, Landmark, ScrollText } from "lucide-react";
 import { CommandDrawersProps } from "./drawerTypes";
 import {
@@ -26,7 +26,10 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
   onUpgradeTechAdvantage,
   onUnlockCivilizationLegacy,
   onInvestInResearchAcademy,
+  onOpenLegacyModal,
+  onOpenFullScreenTechTree,
   onStartResearch,
+  onStartResearchRoute,
   onCancelResearch,
   onToggleAutoResearch,
   onUpdateBudget,
@@ -35,10 +38,17 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
   tick = 0,
   gameMode = "EMPIRES_1440",
   playerWorldRank = 1,
+  openAdvantagesSignal = 0,
 }) => {
   const [drawerSection, setDrawerSection] = useState<
     "TECH" | "LEGACY" | "ADVANTAGES" | "DIVAN" | "STATE"
   >("TECH");
+
+  useEffect(() => {
+    if (openAdvantagesSignal > 0) {
+      setDrawerSection("ADVANTAGES");
+    }
+  }, [openAdvantagesSignal]);
 
   const techMetrics = useMemo(
     () =>
@@ -238,17 +248,20 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
           activeTechTree={activeTechTree}
           onUnlockTech={onUnlockTech}
           onStartResearch={onStartResearch}
+          onStartResearchRoute={onStartResearchRoute}
           onCancelResearch={onCancelResearch}
           onToggleAutoResearch={onToggleAutoResearch}
           onUpdateBudget={onUpdateBudget}
           onInvestInResearchAcademy={onInvestInResearchAcademy}
           onOpenAdvantages={() => setDrawerSection("ADVANTAGES")}
+          onOpenFullScreenTechTree={onOpenFullScreenTechTree}
         />
       ) : drawerSection === "LEGACY" ? (
         <CivilizationLegacySection
           playerNation={playerNation}
           territories={territories}
           onUnlockCivilizationLegacy={onUnlockCivilizationLegacy}
+          onOpenLegacyModal={onOpenLegacyModal}
         />
       ) : drawerSection === "ADVANTAGES" ? (
         <TechAdvantagesSection

@@ -7,7 +7,9 @@ import {
   IncomingDiplomaticOffer,
   Nation,
   Territory,
+  WarJustification,
 } from '../../types/game';
+import { computeJustificationDurationDays } from '../warJustificationEngine';
 import { AiAggressivenessLevel } from '../gameSettings';
 import { computeCivilizationLegacyModifiers } from '../civilizationLegacyEngine';
 import {
@@ -709,6 +711,7 @@ export function evaluateAiOffensiveWarDeclaration(params: {
   actorPersonality: AiPersonality;
   actorInAnyWar: boolean;
   worldSeed?: number;
+  warJustifications?: WarJustification[];
 }): AiTurnResult | null {
   const {
     actorId,
@@ -728,6 +731,7 @@ export function evaluateAiOffensiveWarDeclaration(params: {
     actorPersonality,
     actorInAnyWar,
     worldSeed,
+    warJustifications,
   } = params;
 
   const personalityMeta = AI_PERSONALITY_META[actorPersonality];
@@ -885,6 +889,55 @@ export function evaluateAiOffensiveWarDeclaration(params: {
       const targetOwner = nations[targetTerr.ownerId];
       if (targetOwner) {
         const isCoalition = targetOwner.aggressiveExpansion >= 55;
+
+        // When AI prepares to attack the human player (non-coalition), start a 2-month War Justification
+        // so the player receives an intelligence warning and has time to prepare defenses or diplomacy!
+        if (
+          targetOwner.id === playerNationId &&
+          !isCoalition &&
+          warJustifications !== undefined
+        ) {
+          const alreadyJustifying = warJustifications.some(
+            (j) =>
+              j.attackerId === actorId && j.targetNationId === playerNationId
+          );
+          if (alreadyJustifying) {
+            return null;
+          }
+          const relToPlayer = getOrCreateRelation(
+            updatedRelations || relations,
+            actorId,
+            playerNationId
+          );
+          const durationDays = computeJustificationDurationDays({
+            attacker: actorNation,
+            relationScore: relToPlayer.score,
+            isAi: true,
+          });
+          const justification: WarJustification = {
+            id: `ai_just_${nextTick}_${actorId}_${playerNationId}`,
+            attackerId: actorId,
+            targetNationId: playerNationId,
+            startedTick: nextTick,
+            durationDays,
+            readyTick: nextTick + durationDays,
+            calledAllyIds: [],
+            status: 'PREPARING',
+          };
+          return {
+            updatedNations,
+            updatedTerritories,
+            updatedRelations,
+            startWarJustification: justification,
+            newsItem: {
+              title: `Savaş Tehdidi: ${actorNation.name}`,
+              description: `İstihbarat raporları ${actorNation.name} devletinin sınırda savaş sebebi hazırladığını tespit etti. Yaklaşık ${durationDays} gün içinde savaş ilan edebilir!`,
+              type: 'WAR',
+            },
+            playerAlert: `SAVAŞ TEHDİDİ: ${actorNation.name} bize karşı savaş sebebi arıyor! Yaklaşık ${durationDays} gün içinde savaş açabilir.`,
+          };
+        }
+
         const resolution = resolveWarParticipants(
           actorId,
           targetOwner.id,

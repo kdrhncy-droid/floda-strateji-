@@ -7,14 +7,19 @@ import {
   batchUpgradeBuildingDomain,
   cancelResearchDomain,
   changeIdeologyDomain,
+  clearResearchQueueDomain,
   enactReformDomain,
   formEmpireDomain,
+  investInCapitalDevelopmentDomain,
+  investInLogisticsMobilizationDomain,
+  investInMilitaryAcademyDomain,
   investInProvinceEconomyDomain,
   investInResearchAcademyDomain,
   investSpecialtyProductionDomain,
   resolveCrisisDomain,
   startMissionaryDomain,
   startResearchDomain,
+  startResearchRouteDomain,
   toggleAutoResearchDomain,
   unlockCivilizationLegacyDomain,
   unlockTechDomain,
@@ -47,6 +52,8 @@ type EconomyAndGovernanceSliceKeys =
   | 'issueWarBonds'
   | 'changeIdeology'
   | 'startResearch'
+  | 'startResearchRoute'
+  | 'clearResearchQueue'
   | 'cancelResearch'
   | 'toggleAutoResearch'
   | 'unlockTech'
@@ -55,6 +62,9 @@ type EconomyAndGovernanceSliceKeys =
   | 'investInProvinceEconomy'
   | 'upgradeNationalTaxInfrastructure'
   | 'investInResearchAcademy'
+  | 'investInMilitaryAcademy'
+  | 'investInLogisticsMobilization'
+  | 'investInCapitalDevelopment'
   | 'enactReform';
 
 export const createEconomyAndGovernanceSlice: GameStoreSlice<
@@ -298,6 +308,25 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
       })
     ),
 
+  startResearchRoute: (techId) =>
+    set((s) =>
+      startResearchRouteDomain({
+        techId,
+        nations: s.nations,
+        playerNationId: s.playerNationId,
+        gameMode: s.gameMode,
+        tick: s.tick,
+      })
+    ),
+
+  clearResearchQueue: () =>
+    set((s) =>
+      clearResearchQueueDomain({
+        nations: s.nations,
+        playerNationId: s.playerNationId,
+      })
+    ),
+
   cancelResearch: () =>
     set((s) =>
       cancelResearchDomain({
@@ -367,6 +396,31 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
     set((s) =>
       investInResearchAcademyDomain({
         nations: s.nations,
+        playerNationId: s.playerNationId,
+      })
+    ),
+
+  investInMilitaryAcademy: () =>
+    set((s) =>
+      investInMilitaryAcademyDomain({
+        nations: s.nations,
+        playerNationId: s.playerNationId,
+      })
+    ),
+
+  investInLogisticsMobilization: () =>
+    set((s) =>
+      investInLogisticsMobilizationDomain({
+        nations: s.nations,
+        playerNationId: s.playerNationId,
+      })
+    ),
+
+  investInCapitalDevelopment: () =>
+    set((s) =>
+      investInCapitalDevelopmentDomain({
+        nations: s.nations,
+        territories: s.territories,
         playerNationId: s.playerNationId,
       })
     ),

@@ -1,4 +1,9 @@
-import { DiplomaticEnvoy, GameScreenState, SpeedLevel } from '../../types/game';
+import {
+  DiplomaticEnvoy,
+  GameScreenState,
+  SpeedLevel,
+  WarJustification,
+} from '../../types/game';
 import {
   callAllyToWarDomain,
   evaluateLandPurchaseDomain,
@@ -8,6 +13,9 @@ import {
   resolvePeaceDealDomain,
   respondToDiplomaticOfferDomain,
 } from '../../engine/diplomacyAndWarActions';
+import { computeJustificationDurationDays } from '../../engine/warJustificationEngine';
+import { getOrCreateRelation, isAtWar } from '../../engine/simulationEngine';
+import { cleanNationName } from '../../utils/formatters';
 import { applyEnemyPeaceDictateDomain } from '../../engine/ai/aiPeaceSettlements';
 import { recordTimelapseProgress } from '../../engine/timelapseEngine';
 import { sound } from '../../utils/soundEngine';
@@ -24,6 +32,8 @@ type DiplomacyAndWarSliceKeys =
   | 'showAssimilationModal'
   | 'pendingWarDeclarationTargetId'
   | 'diplomaticEnvoys'
+  | 'warJustifications'
+  | 'activeCasusBelliJustificationId'
   | 'activeWarAnnouncement'
   | 'setShowAssimilationModal'
   | 'dismissPostPeaceAssimilationPrompt'
@@ -32,6 +42,10 @@ type DiplomacyAndWarSliceKeys =
   | 'dismissWarAnnouncement'
   | 'cancelDiplomaticEnvoy'
   | 'confirmWarDeclaration'
+  | 'startWarJustification'
+  | 'cancelWarJustification'
+  | 'openCasusBelliChoice'
+  | 'executeJustifiedWarDeclaration'
   | 'diplomaticAction'
   | 'respondToDiplomaticOffer'
   | 'offerLandPurchase'
@@ -50,6 +64,8 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
   showAssimilationModal: false,
   pendingWarDeclarationTargetId: null,
   diplomaticEnvoys: [],
+  warJustifications: [],
+  activeCasusBelliJustificationId: null,
   activeWarAnnouncement: null,
 
   setShowAssimilationModal: (open) => set({ showAssimilationModal: open }),
@@ -109,6 +125,157 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
 
     set({
       pendingWarDeclarationTargetId: null,
+      ...(patch.nations ? { nations: patch.nations } : {}),
+      ...(patch.territories ? { territories: patch.territories } : {}),
+      ...(patch.relations ? { relations: patch.relations } : {}),
+      ...(patch.wars ? { wars: patch.wars } : {}),
+      ...(patch.movements ? { movements: patch.movements } : {}),
+      ...(patch.newsEvents ? { newsEvents: patch.newsEvents } : {}),
+      ...(patch.warAnnouncement
+        ? { activeWarAnnouncement: patch.warAnnouncement }
+        : {}),
+      ...(patch.toast ? { toastMessage: patch.toast } : {}),
+    });
+  },
+
+  startWarJustification: (targetNationId, calledAllyIds) => {
+    const s = get();
+    const player = s.nations[s.playerNationId];
+    const target = s.nations[targetNationId];
+    if (!player || !target || target.isEliminated || target.id === player.id) {
+      return;
+    }
+    if (isAtWar(s.wars, player.id, target.id)) {
+      set({ toastMessage: `${cleanNationName(target.name)} ile zaten savaş halindesiniz.` });
+      return;
+    }
+    const rel = getOrCreateRelation(s.relations, player.id, target.id);
+    if (rel.isAllied || rel.allianceType) {
+      set({
+        toastMessage: `${cleanNationName(target.name)} ile aktif ittifak bulunuyor! Önce ittifakı feshedin.`,
+      });
+      return;
+    }
+    if (rel.hasNonAggression) {
+      set({
+        toastMessage: `${cleanNationName(target.name)} ile Saldırmazlık Paktı aktif! Önce paktı iptal edin.`,
+      });
+      return;
+    }
+    if (rel.truceUntilTick > s.tick) {
+      const rem = Math.max(1, rel.truceUntilTick - s.tick);
+      set({
+        toastMessage: `${cleanNationName(target.name)} ile ateşkes devam ediyor (${rem} gün kaldı).`,
+      });
+      return;
+    }
+
+    const existing = s.warJustifications.find(
+      (j) => j.attackerId === player.id && j.targetNationId === target.id
+    );
+    if (existing) {
+      if (existing.status === 'READY') {
+        sound.playClick();
+        set({
+          pendingWarDeclarationTargetId: null,
+          activeCasusBelliJustificationId: existing.id,
+        });
+      } else {
+        const rem = Math.max(1, existing.readyTick - s.tick);
+        set({
+          pendingWarDeclarationTargetId: null,
+          toastMessage: `${cleanNationName(target.name)} için savaş sebebi zaten hazırlanıyor (${rem} gün kaldı).`,
+        });
+      }
+      return;
+    }
+
+    const durationDays = computeJustificationDurationDays({
+      attacker: player,
+      relationScore: rel.score,
+      isAi: false,
+    });
+    const newJust: WarJustification = {
+      id: `just_${player.id}_${target.id}_${Date.now()}`,
+      attackerId: player.id,
+      targetNationId: target.id,
+      startedTick: s.tick,
+      durationDays,
+      readyTick: s.tick + durationDays,
+      calledAllyIds: [...calledAllyIds],
+      status: 'PREPARING',
+    };
+    sound.playTreaty();
+    set({
+      pendingWarDeclarationTargetId: null,
+      warJustifications: [...s.warJustifications, newJust],
+      toastMessage: `${cleanNationName(target.name)} için savaş sebebi aranıyor (~${durationDays} gün / ${Math.max(1, Math.round(durationDays / 30))} ay).`,
+    });
+  },
+
+  cancelWarJustification: (justificationId) =>
+    set((s) => {
+      const target = s.warJustifications.find((j) => j.id === justificationId);
+      if (!target) return {};
+      const targetName = cleanNationName(
+        s.nations[target.targetNationId]?.name || 'Ülke'
+      );
+      sound.playClick();
+      return {
+        warJustifications: s.warJustifications.filter(
+          (j) => j.id !== justificationId
+        ),
+        activeCasusBelliJustificationId:
+          s.activeCasusBelliJustificationId === justificationId
+            ? null
+            : s.activeCasusBelliJustificationId,
+        toastMessage: `${targetName} üzerindeki savaş sebebi hazırlığı iptal edildi.`,
+      };
+    }),
+
+  openCasusBelliChoice: (justificationId) =>
+    set({ activeCasusBelliJustificationId: justificationId }),
+
+  executeJustifiedWarDeclaration: (justificationId, optionId) => {
+    const s = get();
+    const just = s.warJustifications.find((j) => j.id === justificationId);
+    if (!just || just.status !== 'READY' || !just.options) {
+      set({ activeCasusBelliJustificationId: null });
+      return;
+    }
+    const chosenOption =
+      just.options.find((opt) => opt.id === optionId) || just.options[0];
+    const totalPlayerGarrison = Object.values(s.territories)
+      .filter((t) => t.ownerId === s.playerNationId)
+      .reduce((sum, t) => sum + t.garrison, 0);
+
+    const patch = executeDiplomaticActionDomain({
+      targetNationId: just.targetNationId,
+      action: 'DECLARE_WAR',
+      playerNationId: s.playerNationId,
+      totalPlayerGarrison,
+      tick: s.tick,
+      gameMode: s.gameMode,
+      nations: s.nations,
+      territories: s.territories,
+      relations: s.relations,
+      wars: s.wars,
+      movements: s.movements,
+      newsEvents: s.newsEvents,
+      calledAllyIds: just.calledAllyIds,
+      casusBelli: chosenOption,
+    });
+
+    const warStarted = Boolean(patch.wars && patch.wars.length > s.wars.length);
+    set({
+      ...(warStarted
+        ? {
+            warJustifications: s.warJustifications.filter(
+              (j) => j.id !== justificationId
+            ),
+            activeCasusBelliJustificationId: null,
+          }
+        : {}),
       ...(patch.nations ? { nations: patch.nations } : {}),
       ...(patch.territories ? { territories: patch.territories } : {}),
       ...(patch.relations ? { relations: patch.relations } : {}),

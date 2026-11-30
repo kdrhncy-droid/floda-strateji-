@@ -3,19 +3,27 @@ import assert from 'node:assert/strict';
 import { initializeWorld2026 } from './worldBuilder';
 import { computeWorldPowerRankings } from './worldRankings';
 import {
+  CIVILIZATION_LEGACIES,
   computeBuildingLegacyCost,
   computeCivilizationLegacyModifiers,
   computeNationLegacyBreakdown,
   getNationLegacyPoints,
 } from './civilizationLegacyEngine';
+import { computeNationDiplomaticQuotas } from './diplomaticRealismEngine';
+import { calculateRecruitGoldCost } from './actions/recruitmentActions';
+import { computeNationManpowerCap } from './simulationEngine';
 import {
   gatherAllArmiesToTerritoryDomain,
+  investInCapitalDevelopmentDomain,
+  investInLogisticsMobilizationDomain,
+  investInMilitaryAcademyDomain,
   investInProvinceEconomyDomain,
   investInResearchAcademyDomain,
   unlockCivilizationLegacyDomain,
   upgradeBuildingDomain,
   upgradeNationalTaxInfrastructureDomain,
 } from './empireAndArmyActions';
+import { computeCombatStrength } from './core/combatAndNavalCalc';
 import {
   calculateProvincePeaceScoreCost,
   resolvePeaceConferenceDomain,
@@ -685,5 +693,253 @@ test('v1.4.0: Map hides armies when viewing countries from afar (zoomed-out LOD)
   assert.equal(hydrated.territories['792'].economyInvested, 90); // clamped to province max economy investment cap
   assert.equal(hydrated.territories['792'].buildings.monument, 2);
   assert.equal(hydrated.territories['792'].buildings.nationalMuseum, 1);
+});
+
+test('Unified Permanent Investments: Capital Development, Military Academy (Attack/Defense), & Logistics Mobilization upgrade tiers, boost modifiers & combat strength, guard insufficient funds/max tier, and hydrate safely', () => {
+  const world = initializeWorld2026('EMPIRES_1440');
+  const ottBase = {
+    ...world.nations['792'],
+    treasury: 6000,
+    legacyPoints: 120,
+    capitalInvestmentTier: 0,
+    militaryAcademyTier: 0,
+    logisticsInvestmentTier: 0,
+    civilizationLegacies: {},
+  };
+  const nations = { ...world.nations, '792': ottBase };
+
+  const baseMods = computeCivilizationLegacyModifiers(ottBase);
+  assert.equal(baseMods.combatAttackDelta, 0);
+  assert.equal(baseMods.combatDefenseDelta, 0);
+  assert.equal(baseMods.combatDisciplineDelta, 0);
+  assert.equal(baseMods.siegeSpeedMult, 1);
+  assert.equal(baseMods.manpowerRecoveryMult, 1);
+  assert.equal(baseMods.armyUpkeepMult, 1);
+
+  const sampleTerr =
+    world.territories[ottBase.capitalTerritoryId || '792'] ||
+    Object.values(world.territories).find((t) => t.ownerId === '792')!;
+  const baseAttackStrength = computeCombatStrength(
+    ottBase,
+    sampleTerr,
+    false,
+    undefined,
+    0,
+    'EMPIRES_1440'
+  );
+  const baseDefenseStrength = computeCombatStrength(
+    ottBase,
+    sampleTerr,
+    true,
+    undefined,
+    0,
+    'EMPIRES_1440'
+  );
+
+  // 1. Military Academy upgrade (+3% Army Attack, +3% Army Defense)
+  const milRes = investInMilitaryAcademyDomain({
+    nations,
+    playerNationId: '792',
+  });
+  assert.ok(milRes.nations?.['792']);
+  assert.equal(milRes.nations!['792'].militaryAcademyTier, 1);
+  assert.ok(milRes.nations!['792'].treasury < ottBase.treasury);
+  assert.ok(getNationLegacyPoints(milRes.nations!['792']) < 120);
+  const afterMilMods = computeCivilizationLegacyModifiers(milRes.nations!['792']);
+  assert.equal(afterMilMods.combatAttackDelta, 0.03);
+  assert.equal(afterMilMods.combatDefenseDelta, 0.03);
+
+  const upgradedAttackStrength = computeCombatStrength(
+    milRes.nations!['792'],
+    sampleTerr,
+    false,
+    undefined,
+    0,
+    'EMPIRES_1440'
+  );
+  const upgradedDefenseStrength = computeCombatStrength(
+    milRes.nations!['792'],
+    sampleTerr,
+    true,
+    undefined,
+    0,
+    'EMPIRES_1440'
+  );
+  assert.ok(
+    upgradedAttackStrength > baseAttackStrength,
+    'Military Academy must increase army attack combat strength'
+  );
+  assert.ok(
+    upgradedDefenseStrength > baseDefenseStrength,
+    'Military Academy must increase army defense combat strength'
+  );
+
+  // 2. Logistics & Mobilization upgrade (+4% manpower recovery, -2.5% army upkeep)
+  const logRes = investInLogisticsMobilizationDomain({
+    nations: milRes.nations!,
+    playerNationId: '792',
+  });
+  assert.ok(logRes.nations?.['792']);
+  assert.equal(logRes.nations!['792'].logisticsInvestmentTier, 1);
+  const afterLogMods = computeCivilizationLegacyModifiers(logRes.nations!['792']);
+  assert.equal(afterLogMods.manpowerRecoveryMult, 1.04);
+  assert.equal(afterLogMods.armyUpkeepMult, 0.975);
+
+  // 3. Capital Development upgrade (+0.5/mo Legacy, +1.5% Tax/Prod, +5 Research Cap, +4 Capital GDP, +12 Capital Pop)
+  const preCapLegacy = computeNationLegacyBreakdown(
+    logRes.nations!['792'],
+    world.territories
+  ).totalMonthlyLegacy;
+  const preCapMods = computeCivilizationLegacyModifiers(logRes.nations!['792']);
+  const preCapGdp = sampleTerr.baseGdp || 20;
+  const preCapPop = sampleTerr.population || 100;
+
+  const capRes = investInCapitalDevelopmentDomain({
+    nations: logRes.nations!,
+    territories: world.territories,
+    playerNationId: '792',
+  });
+  assert.ok(capRes.nations?.['792']);
+  assert.ok(capRes.territories?.[sampleTerr.id]);
+  assert.equal(capRes.nations!['792'].capitalInvestmentTier, 1);
+  assert.equal(capRes.territories![sampleTerr.id].baseGdp, preCapGdp + 4);
+  assert.equal(capRes.territories![sampleTerr.id].population, preCapPop + 12);
+
+  const postCapLegacy = computeNationLegacyBreakdown(
+    capRes.nations!['792'],
+    capRes.territories!
+  ).totalMonthlyLegacy;
+  const postCapMods = computeCivilizationLegacyModifiers(capRes.nations!['792']);
+  assert.ok(
+    postCapLegacy > preCapLegacy,
+    'Capital Development must increase monthly legacy generation'
+  );
+  assert.equal(
+    postCapMods.taxEfficiencyBonusPct,
+    preCapMods.taxEfficiencyBonusPct + 1.5
+  );
+  assert.equal(
+    postCapMods.productionTradeBonusPct,
+    preCapMods.productionTradeBonusPct + 1.5
+  );
+  assert.equal(
+    postCapMods.researchCapBonus,
+    preCapMods.researchCapBonus + 5
+  );
+
+  // 4. Guards: insufficient treasury and max tier (10/10)
+  const poorAttempt = investInCapitalDevelopmentDomain({
+    nations: { ...nations, '792': { ...ottBase, treasury: 50 } },
+    territories: world.territories,
+    playerNationId: '792',
+  });
+  assert.equal(poorAttempt.nations, undefined);
+  assert.match(poorAttempt.toastMessage || '', /yetersiz hazine/i);
+
+  const maxedAttempt = investInLogisticsMobilizationDomain({
+    nations: { ...nations, '792': { ...ottBase, logisticsInvestmentTier: 10 } },
+    playerNationId: '792',
+  });
+  assert.equal(maxedAttempt.nations, undefined);
+  assert.match(maxedAttempt.toastMessage || '', /10\/10/);
+
+  // 5. Save hydration preserves & clamps all permanent investment tiers including capitalInvestmentTier
+  const hydrated = hydrateSavedPayload(
+    {
+      gameMode: 'EMPIRES_1440',
+      playerNationId: '792',
+      tick: 25,
+      territories: world.territories,
+      nations: {
+        ...world.nations,
+        '792': {
+          ...ottBase,
+          capitalInvestmentTier: 18, // clamped to 10
+          militaryAcademyTier: 15, // clamped to 10
+          logisticsInvestmentTier: 4,
+        },
+      },
+      relations: world.relations,
+      wars: [],
+      movements: [],
+      battles: [],
+      newsEvents: [],
+    },
+    world.nations,
+    world.territories
+  );
+  assert.ok(hydrated);
+  assert.equal(hydrated.nations['792'].capitalInvestmentTier, 10);
+  assert.equal(hydrated.nations['792'].militaryAcademyTier, 10);
+  assert.equal(hydrated.nations['792'].logisticsInvestmentTier, 4);
+});
+
+test('v1.6.0: AoH3 16 Civilization Legacies (4 per branch), increased costs, and live modifier wiring', () => {
+  assert.equal(CIVILIZATION_LEGACIES.length, 16, 'Must define exactly 16 Civilization Legacies');
+  for (const br of ['ADMINISTRATION', 'ECONOMY', 'MILITARY', 'DIPLOMACY'] as const) {
+    const count = CIVILIZATION_LEGACIES.filter((l) => l.branch === br).length;
+    assert.equal(count, 4, `Branch ${br} must contain 4 legacies`);
+  }
+  for (const leg of CIVILIZATION_LEGACIES) {
+    assert.ok(leg.tierCosts[0] >= 60, `${leg.id} Sv.1 cost must be >= 60 (got ${leg.tierCosts[0]})`);
+    assert.ok(leg.tierCosts[1] >= 125, `${leg.id} Sv.2 cost must be >= 125`);
+    assert.ok(leg.tierCosts[2] >= 210, `${leg.id} Sv.3 cost must be >= 210`);
+  }
+
+  const world = initializeWorld2026('EMPIRES_1440');
+  const baseOtt = {
+    ...world.nations['792'],
+    civilizationLegacies: {},
+    legacyPoints: 500,
+  };
+  const maxedNewOtt = {
+    ...baseOtt,
+    civilizationLegacies: {
+      UNIFIED_BUREAUCRACY: 3,
+      IMPERIAL_PROSPERITY: 3,
+      AGRICULTURAL_REVOLUTION: 3,
+      ECONOMIC_BOOM: 3,
+      VETERAN_GENERALS: 3,
+      ARMY_TRADITION: 3,
+      ALLIANCE_HEGEMONY: 3,
+      DIPLOMATIC_DETENTE: 3,
+    },
+  };
+
+  const baseMods = computeCivilizationLegacyModifiers(baseOtt);
+  const newMods = computeCivilizationLegacyModifiers(maxedNewOtt);
+
+  assert.equal(newMods.totalUnlockedLegacyTiers, 24);
+  assert.ok(newMods.assimilationSpeedMult > baseMods.assimilationSpeedMult);
+  assert.ok(newMods.unrestDriftMult < baseMods.unrestDriftMult);
+  assert.ok(newMods.legacyGainMult > baseMods.legacyGainMult);
+  assert.ok(newMods.stabilityRecoveryBonus > baseMods.stabilityRecoveryBonus);
+  assert.ok(newMods.popGrowthMult > baseMods.popGrowthMult);
+  assert.ok(newMods.inflationReliefBonus > baseMods.inflationReliefBonus);
+  assert.ok(newMods.combatAttackDelta > baseMods.combatAttackDelta);
+  assert.ok(newMods.combatDefenseDelta > baseMods.combatDefenseDelta);
+  assert.ok(newMods.manpowerCapMult > baseMods.manpowerCapMult);
+  assert.ok(newMods.recruitCostMult < baseMods.recruitCostMult);
+  assert.ok(newMods.aeDecayMult > baseMods.aeDecayMult);
+  assert.equal(newMods.bonusAlliances, 2);
+  assert.equal(newMods.bonusTradePacts, 2);
+
+  // Live system checks
+  const baseBreak = computeNationLegacyBreakdown(baseOtt, world.territories);
+  const newBreak = computeNationLegacyBreakdown(maxedNewOtt, world.territories);
+  assert.ok(newBreak.monthlyLegacyGain > baseBreak.monthlyLegacyGain);
+
+  const baseQuotas = computeNationDiplomaticQuotas(baseOtt, world.territories);
+  const newQuotas = computeNationDiplomaticQuotas(maxedNewOtt, world.territories);
+  assert.equal(newQuotas.maxAlliances, baseQuotas.maxAlliances + 2);
+  assert.equal(newQuotas.maxTradePacts, baseQuotas.maxTradePacts + 2);
+
+  const baseCap = computeNationManpowerCap(baseOtt, world.territories);
+  const newCap = computeNationManpowerCap(maxedNewOtt, world.territories);
+  assert.ok(newCap > baseCap);
+
+  const baseRecruitCost = calculateRecruitGoldCost('infantry', 1000, baseOtt);
+  const newRecruitCost = calculateRecruitGoldCost('infantry', 1000, maxedNewOtt);
+  assert.ok(newRecruitCost < baseRecruitCost);
 });
 

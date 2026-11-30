@@ -13,31 +13,39 @@ import {
   RefreshCw,
   Sparkles,
 } from "lucide-react";
-import { Nation, TechDefinition } from "../../../types/game";
+import { GameModeId, Nation, TechDefinition } from "../../../types/game";
 import { NationEconomyBreakdown } from "../../../engine/simulationEngine";
 import {
   computeResearchAcademyInvestmentCost,
   getNationLegacyPoints,
 } from "../../../engine/civilizationLegacyEngine";
 import { getTechArtwork } from "../techArtwork";
+import { getTechUnlockThumbnails } from "../techUnlockIcons";
 import { AoH3GlyphSvg } from "../../illustrations/AoH3Illustrations";
 import { TechComputedMeta } from "./techTreeConfig";
 
 export const TechHoldPopover: React.FC<{
   popoverTech: TechDefinition | null;
   popoverState: TechComputedMeta | null;
+  gameMode?: GameModeId;
   brokenArtworkIds: Record<string, boolean>;
-}> = ({ popoverTech, popoverState, brokenArtworkIds }) => {
+}> = ({
+  popoverTech,
+  popoverState,
+  gameMode = "EMPIRES_1440",
+  brokenArtworkIds,
+}) => {
   if (!popoverTech || !popoverState) return null;
+  const unlockThumbs = getTechUnlockThumbnails(popoverTech, gameMode);
 
   return (
     <div
       data-testid="aoh3-tech-hold-popover"
       role="tooltip"
-      className="fixed left-1/2 top-4 sm:top-8 -translate-x-1/2 z-[80] w-[min(92vw,420px)] pointer-events-none rounded-2xl overflow-hidden bg-[#14100c]/98 border-2 border-[#caa15a]/80 shadow-[0_20px_60px_rgba(0,0,0,0.85)]"
+      className="fixed left-1/2 top-4 sm:top-8 -translate-x-1/2 z-[80] w-[min(92vw,420px)] pointer-events-none rounded-xl overflow-hidden bg-[#14100c]/98 border-2 border-[#caa15a]/80 shadow-[0_20px_60px_rgba(0,0,0,0.85)]"
     >
       <div
-        className="relative h-28 sm:h-32 w-full overflow-hidden"
+        className="relative h-24 sm:h-28 w-full overflow-hidden"
         style={{
           background: getTechArtwork(popoverTech.artKey, popoverTech.branch)
             .fallbackGradient,
@@ -86,6 +94,26 @@ export const TechHoldPopover: React.FC<{
           {popoverTech.effectLabel}
         </div>
 
+        {/* AoH3-style Unlocks Row */}
+        <div className="flex items-center gap-2">
+          {unlockThumbs.map((u) => (
+            <div
+              key={u.id}
+              className="flex items-center gap-1.5 rounded-md bg-[#1b150f] border border-[#caa15a]/30 pr-2 overflow-hidden min-w-0"
+            >
+              <img
+                src={u.asset.src}
+                alt={u.label}
+                referrerPolicy="no-referrer"
+                className="w-7 h-7 object-cover shrink-0"
+              />
+              <span className="text-[10px] text-[#e5d9c3] font-medium truncate">
+                {u.label}
+              </span>
+            </div>
+          ))}
+        </div>
+
         <p className="text-xs text-[#d6c9b2] leading-relaxed">
           {popoverTech.description}
         </p>
@@ -106,7 +134,7 @@ export const TechHoldPopover: React.FC<{
                 Araştırıldı
               </span>
             ) : popoverState.isActive ? (
-              <span className="text-[#f3ead7] font-bold">
+              <span className="text-emerald-300 font-bold">
                 %{popoverState.pct} · ~{popoverState.estMonths.toFixed(1)} Ay (
                 {popoverState.estDays}g)
               </span>
@@ -170,8 +198,6 @@ export const TechResearchSummaryHeader: React.FC<{
 }> = ({
   playerNation,
   playerEconomy,
-  activeTech,
-  activePct,
   activeEstDays,
   activeEstMonths,
   dailyResearchRate,
@@ -183,7 +209,6 @@ export const TechResearchSummaryHeader: React.FC<{
   isAutoResearchOn,
   showCapDetails,
   setShowCapDetails,
-  brokenArtworkIds,
   onOpenAdvantages,
   onToggleAutoResearch,
   onCancelResearch,
@@ -226,26 +251,80 @@ export const TechResearchSummaryHeader: React.FC<{
             </div>
           </div>
 
-          {onOpenAdvantages && (
-            <button
-              type="button"
-              data-testid="tech-open-advantages-btn"
-              onClick={onOpenAdvantages}
-              className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-colors shrink-0 cursor-pointer ${
-                unspentAdvantagePoints > 0
-                  ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] border-[#f2d699] text-[#14110e] shadow"
-                  : "bg-[#1c1610] hover:bg-[#261d14] border-[#caa15a]/40 text-[#e0b86e]"
-              }`}
-            >
-              <Award className="w-3.5 h-3.5 shrink-0" />
-              <span>Avantajlar</span>
-              {unspentAdvantagePoints > 0 && (
-                <span className="px-1.5 py-0.5 rounded-md bg-[#14100c] text-[#e0b86e] font-mono-num text-[10px] font-extrabold leading-none">
-                  +{unspentAdvantagePoints}
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            {onToggleAutoResearch && (
+              <button
+                type="button"
+                data-testid="auto-research-toggle"
+                aria-pressed={isAutoResearchOn}
+                onClick={onToggleAutoResearch}
+                title="Araştırmalar bittiğinde sıradaki teknolojiyi otomatik başlatır"
+                className={`min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1.5 border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  isAutoResearchOn
+                    ? "bg-[#251d14] border-[#e0b86e]/65 text-[#e0b86e] hover:bg-[#31261a]"
+                    : "bg-[#1e1914] border-[#caa15a]/30 text-[#c5b79e] hover:text-white"
+                }`}
+              >
+                <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+                <span>Oto: {isAutoResearchOn ? "Açık" : "Kapalı"}</span>
+              </button>
+            )}
+
+            {activeProj && onCancelResearch && (
+              <button
+                type="button"
+                onClick={onCancelResearch}
+                title="Mevcut araştırmayı ilerlemeyi koruyarak duraklat"
+                className="min-h-[34px] px-2.5 py-1 rounded-lg bg-[#211b15] hover:bg-rose-950/70 hover:text-rose-200 border border-[#caa15a]/25 text-[11px] font-semibold text-[#d8cbb5] flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Pause className="w-3.5 h-3.5 shrink-0" />
+                <span>Duraklat</span>
+              </button>
+            )}
+
+            {onUpdateBudget && (
+              <div className="flex items-center gap-1 bg-[#100d0a] px-2 py-1 rounded-lg border border-[#caa15a]/25">
+                <span className="text-[10px] text-[#b8a990] mr-0.5 hidden sm:inline">
+                  Bütçe
                 </span>
-              )}
-            </button>
-          )}
+                {[15, 30, 50].map((bVal) => (
+                  <button
+                    type="button"
+                    key={bVal}
+                    onClick={() => onUpdateBudget("research", bVal)}
+                    className={`min-h-[26px] px-2 rounded text-[10px] font-mono-num font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      (playerNation.budget?.research || 15) === bVal
+                        ? "bg-[#caa15a] text-[#14110e]"
+                        : "text-[#c5b79e] hover:text-white hover:bg-white/5"
+                    }`}
+                  >
+                    %{bVal}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {onOpenAdvantages && (
+              <button
+                type="button"
+                data-testid="tech-open-advantages-btn"
+                onClick={onOpenAdvantages}
+                className={`min-h-[34px] px-3 py-1 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-colors shrink-0 cursor-pointer ${
+                  unspentAdvantagePoints > 0
+                    ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] border-[#f2d699] text-[#14110e] shadow"
+                    : "bg-[#1c1610] hover:bg-[#261d14] border-[#caa15a]/40 text-[#e0b86e]"
+                }`}
+              >
+                <Award className="w-3.5 h-3.5 shrink-0" />
+                <span>Avantajlar</span>
+                {unspentAdvantagePoints > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-md bg-[#14100c] text-[#e0b86e] font-mono-num text-[10px] font-extrabold leading-none">
+                    +{unspentAdvantagePoints}
+                  </span>
+                )}
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="space-y-1">
@@ -425,126 +504,6 @@ export const TechResearchSummaryHeader: React.FC<{
           </div>
         )}
       </div>
-
-      <div className="rounded-xl bg-[#16120e] border border-[#caa15a]/40 px-3 py-2 shadow-md space-y-1.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <div
-              className="w-11 h-9 rounded-lg overflow-hidden shrink-0 border border-[#caa15a]/45 relative"
-              style={{
-                background: activeTech
-                  ? getTechArtwork(activeTech.artKey, activeTech.branch)
-                      .fallbackGradient
-                  : "rgba(202, 161, 90, 0.14)",
-              }}
-            >
-              {activeTech && !brokenArtworkIds[activeTech.id] ? (
-                <img
-                  src={getTechArtwork(activeTech.artKey, activeTech.branch).src}
-                  alt={activeTech.name}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center text-[#caa15a]">
-                  <FlaskConical className="w-4 h-4" />
-                </div>
-              )}
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#caa15a]">
-                  {activeTech ? "Aktif Araştırma" : "Araştırma Beklemede"}
-                </span>
-                {activeTech && (
-                  <span className="font-mono-num text-[11px] font-bold text-amber-200">
-                    %{activePct} · ~{activeEstDays} Gün
-                  </span>
-                )}
-              </div>
-              <div className="text-sm font-display font-bold text-[#f3ead7] truncate">
-                {activeTech
-                  ? activeTech.name
-                  : "Ağaçtan bir teknoloji seçin veya Otomatik Araştırmayı açın"}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto max-w-full">
-            {onToggleAutoResearch && (
-              <button
-                type="button"
-                data-testid="auto-research-toggle"
-                aria-pressed={isAutoResearchOn}
-                onClick={onToggleAutoResearch}
-                title="Araştırmalar bittiğinde sıradaki teknolojiyi otomatik başlatır"
-                className={`min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1.5 border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  isAutoResearchOn
-                    ? "bg-[#251d14] border-[#e0b86e]/65 text-[#e0b86e] hover:bg-[#31261a]"
-                    : "bg-[#1e1914] border-[#caa15a]/30 text-[#c5b79e] hover:text-white"
-                }`}
-              >
-                <RefreshCw className="w-3.5 h-3.5 shrink-0" />
-                <span>Oto: {isAutoResearchOn ? "Açık" : "Kapalı"}</span>
-              </button>
-            )}
-
-            {activeProj && onCancelResearch && (
-              <button
-                type="button"
-                onClick={onCancelResearch}
-                title="Mevcut araştırmayı ilerlemeyi koruyarak duraklat"
-                className="min-h-[34px] px-2.5 py-1 rounded-lg bg-[#211b15] hover:bg-rose-950/70 hover:text-rose-200 border border-[#caa15a]/25 text-[11px] font-semibold text-[#d8cbb5] flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Pause className="w-3.5 h-3.5 shrink-0" />
-                <span>Duraklat</span>
-              </button>
-            )}
-
-            {onUpdateBudget && (
-              <div className="flex items-center gap-1 bg-[#100d0a] px-2 py-1 rounded-lg border border-[#caa15a]/25">
-                <span className="text-[10px] text-[#b8a990] mr-0.5 hidden sm:inline">
-                  Bütçe
-                </span>
-                {[15, 30, 50].map((bVal) => (
-                  <button
-                    type="button"
-                    key={bVal}
-                    onClick={() => onUpdateBudget("research", bVal)}
-                    className={`min-h-[26px] px-2 rounded text-[10px] font-mono-num font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      (playerNation.budget?.research || 15) === bVal
-                        ? "bg-[#caa15a] text-[#14110e]"
-                        : "text-[#c5b79e] hover:text-white hover:bg-white/5"
-                    }`}
-                  >
-                    %{bVal}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {activeProj && activeTech && (
-          <div className="space-y-1">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-[#e0b86e] font-semibold truncate pr-2">
-                {activeTech.effectLabel}
-              </span>
-              <span className="font-mono-num text-[#d8cbb5] shrink-0">
-                {activeProj.progress.toFixed(1)} / {activeProj.totalCost} RP
-              </span>
-            </div>
-            <div className="w-full h-1.5 rounded-full bg-[#0d0b08] border border-[#caa15a]/30 overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-[#8f6a34] via-[#caa15a] to-[#f3ead7] transition-all duration-300"
-                style={{ width: `${Math.max(3, activePct)}%` }}
-              />
-            </div>
-          </div>
-        )}
-      </div>
     </>
   );
 };
@@ -552,19 +511,35 @@ export const TechResearchSummaryHeader: React.FC<{
 export const TechInspectorStrip: React.FC<{
   inspectedTech: TechDefinition | null;
   inspectedState: TechComputedMeta | null;
+  gameMode?: GameModeId;
   brokenArtworkIds: Record<string, boolean>;
   hoverPopoverTechId: string | null;
   setHoverPopoverTechId: React.Dispatch<React.SetStateAction<string | null>>;
   onStartResearch: (techId: string) => void;
+  onStartResearchRoute?: (techId: string) => void;
+  onCancelResearch?: () => void;
+  previewRouteStepsCount?: number;
 }> = ({
   inspectedTech,
   inspectedState,
+  gameMode = "EMPIRES_1440",
   brokenArtworkIds,
   hoverPopoverTechId,
   setHoverPopoverTechId,
   onStartResearch,
+  onStartResearchRoute,
+  onCancelResearch,
+  previewRouteStepsCount = 0,
 }) => {
   if (!inspectedTech || !inspectedState) return null;
+
+  const canBuildAutoRoute =
+    !inspectedState.isUnlocked &&
+    !inspectedState.isActive &&
+    !inspectedState.prereqMet &&
+    Boolean(onStartResearchRoute) &&
+    previewRouteStepsCount > 1;
+  const unlockThumbs = getTechUnlockThumbnails(inspectedTech, gameMode);
 
   return (
     <div
@@ -643,6 +618,29 @@ export const TechInspectorStrip: React.FC<{
         </div>
       </div>
 
+      {/* AoH3-style Unlocks Row */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-[10px] font-bold uppercase tracking-wider text-[#b8a990] shrink-0">
+          Açtıkları:
+        </span>
+        {unlockThumbs.map((u) => (
+          <div
+            key={u.id}
+            className="flex items-center gap-1 rounded bg-[#110d09] border border-[#caa15a]/25 pr-1.5 overflow-hidden max-w-[140px]"
+          >
+            <img
+              src={u.asset.src}
+              alt={u.label}
+              referrerPolicy="no-referrer"
+              className="w-5 h-5 object-cover shrink-0"
+            />
+            <span className="text-[9.5px] text-[#e5d9c3] truncate">
+              {u.label}
+            </span>
+          </div>
+        ))}
+      </div>
+
       <div className="flex items-center gap-1.5">
         <button
           type="button"
@@ -662,52 +660,68 @@ export const TechInspectorStrip: React.FC<{
           <Info className="w-3.5 h-3.5 shrink-0" />
           <span>Detay</span>
         </button>
-        <button
-          type="button"
-          data-testid="aoh3-inspector-action-btn"
-          disabled={
-            inspectedState.isUnlocked ||
-            inspectedState.isActive ||
-            !inspectedState.prereqMet
-          }
-          onClick={() => onStartResearch(inspectedTech.id)}
-          className={`min-h-[38px] flex-1 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap flex items-center justify-center gap-1.5 cursor-pointer ${
-            inspectedState.isUnlocked
-              ? "bg-[#241c13] text-[#e0b86e] border border-[#e0b86e]/45 cursor-default"
-              : inspectedState.isActive
-              ? "bg-[#251d14] text-[#f3ead7] border border-[#caa15a]/60 cursor-default"
-              : inspectedState.prereqMet
-              ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:from-[#d9b26b] hover:to-[#ecc77f] text-[#14110e] shadow-md"
-              : "bg-[#120f0c] text-[#7c6f5c] border border-[#352b20] cursor-not-allowed"
-          }`}
-        >
-          {inspectedState.isUnlocked ? (
-            <>
-              <Check className="w-3.5 h-3.5" />
-              <span>Açıldı</span>
-            </>
-          ) : inspectedState.isActive ? (
-            <>
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Araştırılıyor (%{inspectedState.pct})</span>
-            </>
-          ) : !inspectedState.prereqMet ? (
-            <>
-              <Lock className="w-3.5 h-3.5" />
-              <span>Ön Koşul Gerekli</span>
-            </>
-          ) : inspectedState.savedProg > 0 ? (
-            <>
-              <Play className="w-3.5 h-3.5" />
-              <span>Devam Et (%{inspectedState.pct})</span>
-            </>
-          ) : (
-            <>
-              <Play className="w-3.5 h-3.5" />
-              <span>Araştırmaya Başla</span>
-            </>
-          )}
-        </button>
+
+        {inspectedState.isActive && onCancelResearch ? (
+          <button
+            type="button"
+            data-testid="aoh3-inspector-action-btn"
+            onClick={onCancelResearch}
+            className="min-h-[38px] flex-1 px-3 py-1.5 rounded-xl bg-[#241b13] hover:bg-rose-950/70 text-[#f3ead7] hover:text-rose-200 border border-[#caa15a]/50 text-xs font-bold transition-colors whitespace-nowrap flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <Pause className="w-3.5 h-3.5 shrink-0" />
+            <span>Araştırmayı Duraklat</span>
+          </button>
+        ) : !inspectedState.isActive ? (
+          <button
+            type="button"
+            data-testid="aoh3-inspector-action-btn"
+            disabled={
+              inspectedState.isUnlocked ||
+              (!inspectedState.prereqMet && !canBuildAutoRoute)
+            }
+            onClick={() => {
+              if (canBuildAutoRoute && onStartResearchRoute) {
+                onStartResearchRoute(inspectedTech.id);
+              } else {
+                onStartResearch(inspectedTech.id);
+              }
+            }}
+            className={`min-h-[38px] flex-1 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap flex items-center justify-center gap-1.5 cursor-pointer ${
+              inspectedState.isUnlocked
+                ? "bg-[#241c13] text-[#e0b86e] border border-[#e0b86e]/45 cursor-default"
+                : inspectedState.prereqMet || canBuildAutoRoute
+                ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:from-[#d9b26b] hover:to-[#ecc77f] text-[#14110e] shadow-md"
+                : "bg-[#120f0c] text-[#7c6f5c] border border-[#352b20] cursor-not-allowed"
+            }`}
+          >
+            {inspectedState.isUnlocked ? (
+              <>
+                <Check className="w-3.5 h-3.5" />
+                <span>Açıldı</span>
+              </>
+            ) : canBuildAutoRoute ? (
+              <>
+                <Play className="w-3.5 h-3.5" />
+                <span>Otomatik Rota Kur ({previewRouteStepsCount} Adım)</span>
+              </>
+            ) : !inspectedState.prereqMet ? (
+              <>
+                <Lock className="w-3.5 h-3.5" />
+                <span>Ön Koşul Gerekli</span>
+              </>
+            ) : inspectedState.savedProg > 0 ? (
+              <>
+                <Play className="w-3.5 h-3.5" />
+                <span>Devam Et (%{inspectedState.pct})</span>
+              </>
+            ) : (
+              <>
+                <Play className="w-3.5 h-3.5" />
+                <span>Araştırmaya Başla</span>
+              </>
+            )}
+          </button>
+        ) : null}
       </div>
     </div>
   );

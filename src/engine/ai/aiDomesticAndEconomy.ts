@@ -15,6 +15,7 @@ import {
   Territory,
 } from '../../types/game';
 import {
+  CIVILIZATION_LEGACIES,
   computeBuildingLegacyCost,
   computeCivilizationLegacyModifiers,
   computeInvestInProvinceEconomyCost,
@@ -138,32 +139,44 @@ export function evaluateAiTechAndModernization(params: {
     Record<AiPersonality, CivilizationLegacyId[]>
   > = {
     MERCHANT: [
-      'EFFICIENT_INFRASTRUCTURE',
+      'EFFICIENT_TAXATION',
       'INNOVATION_HUBS',
       'MERCHANT_COUNCIL',
-      'EFFICIENT_TAXATION',
+      'AGRICULTURAL_REVOLUTION',
+      'ECONOMIC_BOOM',
+      'EFFICIENT_INFRASTRUCTURE',
       'DIPLOMATIC_CORPS',
+      'ALLIANCE_HEGEMONY',
     ],
     CONQUEROR: [
-      'EFFICIENT_INFRASTRUCTURE',
       'CENTRALIZED_COMMAND',
+      'VETERAN_GENERALS',
       'IMPERIAL_DOCTRINE',
+      'ARMY_TRADITION',
+      'EFFICIENT_INFRASTRUCTURE',
       'CONQUEST_CLAIMS',
       'EFFICIENT_TAXATION',
+      'UNIFIED_BUREAUCRACY',
     ],
     REVANCHIST: [
       'IMPERIAL_DOCTRINE',
+      'VETERAN_GENERALS',
       'CENTRALIZED_COMMAND',
-      'EFFICIENT_INFRASTRUCTURE',
+      'ARMY_TRADITION',
       'CONQUEST_CLAIMS',
+      'UNIFIED_BUREAUCRACY',
+      'EFFICIENT_INFRASTRUCTURE',
       'INNOVATION_HUBS',
     ],
     DEFENDER: [
       'EFFICIENT_INFRASTRUCTURE',
-      'CENTRALIZED_COMMAND',
       'EFFICIENT_TAXATION',
+      'CENTRALIZED_COMMAND',
+      'IMPERIAL_PROSPERITY',
       'INNOVATION_HUBS',
       'DIPLOMATIC_CORPS',
+      'DIPLOMATIC_DETENTE',
+      'VETERAN_GENERALS',
     ],
   };
 
@@ -178,7 +191,18 @@ export function evaluateAiTechAndModernization(params: {
         getCivilizationLegacyTier(actorNation, b)
     )[0];
 
-  if (targetLegacyToUnlock && getNationLegacyPoints(actorNation) >= 34) {
+  const targetLegacyDef = targetLegacyToUnlock
+    ? CIVILIZATION_LEGACIES.find((l) => l.id === targetLegacyToUnlock)
+    : null;
+  const targetLegacyTier = targetLegacyToUnlock
+    ? getCivilizationLegacyTier(actorNation, targetLegacyToUnlock)
+    : 3;
+  const targetLegacyCost = targetLegacyDef?.tierCosts[targetLegacyTier] ?? 999;
+
+  if (
+    targetLegacyToUnlock &&
+    getNationLegacyPoints(actorNation) >= targetLegacyCost + 10
+  ) {
     const unlockRes = unlockCivilizationLegacyTier(
       actorNation,
       targetLegacyToUnlock

@@ -7,6 +7,10 @@ import {
   TerrainType,
 } from '../../types/game';
 import { getTechArtwork } from '../drawers/techArtwork';
+import {
+  AoH3PaintedEmblem,
+  AoH3PaintedEmblemId,
+} from '../common/AoH3PaintedEmblem';
 
 export type AoH3GlyphName =
   | 'sword'
@@ -451,6 +455,34 @@ export const ReligionSvg: React.FC<{
  * Reusable AoH3 Illustrated Oil-Painting Menu Header Banner
  * Brings consistent historical oil-painting artwork and fixed Obsidian + Antique Gold framing to every drawer/modal.
  */
+const GLYPH_TO_PAINTED_EMBLEM: Partial<Record<AoH3GlyphName, AoH3PaintedEmblemId>> = {
+  crown: 'vassal',
+  handshake: 'nav_diplomacy',
+  sword: 'army',
+  shield: 'defensive_pact',
+  gold: 'gold',
+  hammer: 'nav_construction',
+  science: 'tech',
+  book: 'tech',
+  users: 'population',
+  trophy: 'legacy',
+  dove: 'non_aggression',
+  globe: 'nav_province',
+  scale: 'trade',
+  scroll: 'non_aggression',
+  star: 'legacy',
+  flag: 'war',
+  fortress: 'nav_construction',
+  compass: 'map_terrain',
+  fleur: 'map_religion',
+  bolt: 'map_weather',
+  caravan: 'nav_economy',
+  cavalry: 'army',
+  artillery: 'war',
+  horn: 'manpower',
+  festival: 'map_culture',
+};
+
 export const AoH3MenuBanner: React.FC<{
   artKey: TechArtKey;
   branch?: TechBranch;
@@ -469,6 +501,7 @@ export const AoH3MenuBanner: React.FC<{
   className = 'h-16 sm:h-[72px] [@media(max-height:500px)]:hidden',
 }) => {
   const artwork = getTechArtwork(artKey, branch);
+  const paintedEmblemId = GLYPH_TO_PAINTED_EMBLEM[icon] ?? 'nav_government';
 
   return (
     <div
@@ -487,8 +520,13 @@ export const AoH3MenuBanner: React.FC<{
       <div className="absolute inset-0 bg-gradient-to-r from-[#0e0b08]/92 via-[#14100c]/75 to-[#0e0b08]/88" />
       <div className="relative h-full px-3.5 py-2 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-[#14100c]/85 border border-[#caa15a]/50 flex items-center justify-center text-[#e0b86e] shrink-0 shadow">
-            <AoH3GlyphSvg name={icon} className="w-4 h-4" />
+          <div className="w-9 h-9 rounded-xl bg-[#14100c]/90 border border-[#caa15a]/55 flex items-center justify-center text-[#e0b86e] shrink-0 shadow overflow-hidden">
+            <AoH3PaintedEmblem
+              id={paintedEmblemId}
+              size="lg"
+              className="w-full h-full rounded-[10px] border-0"
+              fallback={<AoH3GlyphSvg name={icon} className="w-4 h-4" />}
+            />
           </div>
           <div className="min-w-0">
             <div className="text-xs sm:text-sm font-display font-bold text-[#faf3e3] truncate drop-shadow">

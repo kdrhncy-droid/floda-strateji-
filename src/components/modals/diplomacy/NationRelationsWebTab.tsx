@@ -17,34 +17,45 @@ import {
 import { NationFlagCanvasBadge } from '../../../map/nationFlagRenderer';
 import { sound } from '../../../utils/soundEngine';
 import { cleanNationName } from '../../../utils/formatters';
+import {
+  AoH3PaintedEmblem,
+  AoH3PaintedEmblemId,
+} from '../../common/AoH3PaintedEmblem';
 
 interface SectionProps {
+  sectionKey: string;
   title: string;
-  icon: React.ReactNode;
+  emblemId: AoH3PaintedEmblemId;
+  fallbackIcon: React.ReactNode;
   entries: DiplomacyPeerEntry[];
   accentClass: string;
   emptyText: string;
   onSelectNation: (nationId: string) => void;
-  renderBadge?: (entry: DiplomacyPeerEntry) => React.ReactNode;
+  formatTooltipDetail?: (entry: DiplomacyPeerEntry) => string;
 }
 
 const DiplomacySectionCard: React.FC<SectionProps> = ({
+  sectionKey,
   title,
-  icon,
+  emblemId,
+  fallbackIcon,
   entries,
   accentClass,
   emptyText,
   onSelectNation,
-  renderBadge,
+  formatTooltipDetail,
 }) => {
   return (
-    <section className="rounded-xl bg-[#13110e] border border-[#342d24] p-3 space-y-2">
+    <section
+      data-testid={`relations-section-${sectionKey}`}
+      className="rounded-xl bg-[#13110e] border border-[#342d24] p-3 space-y-2.5"
+    >
       <div className="flex items-center justify-between gap-2">
-        <div className={`flex items-center gap-1.5 text-xs font-bold ${accentClass}`}>
-          {icon}
+        <div className={`flex items-center gap-2 text-xs font-bold ${accentClass}`}>
+          <AoH3PaintedEmblem id={emblemId} size="sm" fallback={fallbackIcon} />
           <span>{title}</span>
         </div>
-        <span className="font-mono-num text-[11px] font-bold text-[#b2a58f]">
+        <span className="font-mono-num tabular-nums text-[11px] font-bold text-[#b2a58f]">
           {entries.length}
         </span>
       </div>
@@ -55,44 +66,34 @@ const DiplomacySectionCard: React.FC<SectionProps> = ({
         <div className="flex flex-wrap gap-1.5">
           {entries.map((entry) => {
             const name = cleanNationName(entry.nation.name);
+            const detail = formatTooltipDetail
+              ? formatTooltipDetail(entry)
+              : `İlişki ${
+                  entry.relationScore > 0
+                    ? `+${entry.relationScore}`
+                    : entry.relationScore
+                }`;
+            const tooltip = `${name} · ${detail}`;
             return (
               <button
                 key={entry.nation.id}
                 type="button"
+                data-testid={`relation-flag-${sectionKey}-${entry.nation.id}`}
                 onClick={() => {
                   sound.playClick();
                   onSelectNation(entry.nation.id);
                 }}
-                title={`${name} ülkesini incele`}
-                className="group min-h-[36px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#1e1a15] hover:bg-[#2a241d] border border-[#3a3228] hover:border-[#c89d54]/60 transition-colors text-left cursor-pointer"
+                aria-label={tooltip}
+                title={tooltip}
+                className="group p-1 rounded-lg bg-[#1d1812] hover:bg-[#2a2219] border border-[#45392a] hover:border-[#e0b86e]/80 transition-all hover:scale-105 cursor-pointer"
               >
                 <NationFlagCanvasBadge
                   nationId={entry.nation.id}
                   flagCode={entry.nation.flagCode}
                   color={entry.nation.color}
-                  width={22}
-                  height={15}
+                  width={36}
+                  height={24}
                 />
-                <span className="text-[11px] font-semibold text-[#f3ead7] group-hover:text-[#e0b86e] max-w-[130px] truncate">
-                  {name}
-                </span>
-                {renderBadge ? (
-                  renderBadge(entry)
-                ) : (
-                  <span
-                    className={`font-mono-num text-[10px] font-bold ${
-                      entry.relationScore >= 25
-                        ? 'text-[#e0b86e]'
-                        : entry.relationScore <= -25
-                        ? 'text-rose-400'
-                        : 'text-[#b8a990]'
-                    }`}
-                  >
-                    {entry.relationScore > 0
-                      ? `+${entry.relationScore}`
-                      : entry.relationScore}
-                  </span>
-                )}
               </button>
             );
           })}
@@ -111,28 +112,34 @@ export const NationRelationsWebTab: React.FC<NationRelationsWebTabProps> = ({
   summary,
   onSelectInspectedNation,
 }) => {
-  const diplomacyCards = [
+  const diplomacyCards: Array<{
+    key: string;
+    title: string;
+    emblemId: AoH3PaintedEmblemId;
+    fallbackIcon: React.ReactNode;
+    entries: DiplomacyPeerEntry[];
+    accentClass: string;
+    emptyText: string;
+    formatTooltipDetail?: (entry: DiplomacyPeerEntry) => string;
+  }> = [
     {
       key: 'wars',
       title: 'Aktif Savaşlar',
-      icon: <Swords className="w-3.5 h-3.5 text-rose-400" />,
+      emblemId: 'war',
+      fallbackIcon: <Swords className="w-3.5 h-3.5 text-rose-400" />,
       entries: summary.activeWars,
       accentClass: 'text-rose-300',
       emptyText: 'Aktif savaş yok.',
-      renderBadge: (entry: DiplomacyPeerEntry) => (
-        <span
-          className={`font-mono-num text-[10px] font-bold ${
-            (entry.warScore || 0) >= 0 ? 'text-[#e0b86e]' : 'text-rose-300'
-          }`}
-        >
-          {(entry.warScore || 0) > 0 ? `+${entry.warScore}` : entry.warScore}%
-        </span>
-      ),
+      formatTooltipDetail: (entry) =>
+        `Savaş Skoru ${
+          (entry.warScore || 0) > 0 ? `+${entry.warScore}` : entry.warScore
+        }%`,
     },
     {
       key: 'offensive',
       title: 'Saldırı Paktı & Tam İttifak',
-      icon: <Swords className="w-3.5 h-3.5 text-[#e0b86e]" />,
+      emblemId: 'offensive_pact',
+      fallbackIcon: <Swords className="w-3.5 h-3.5 text-[#e0b86e]" />,
       entries: summary.offensiveAllies,
       accentClass: 'text-[#e0b86e]',
       emptyText: 'Tam ittifak yok.',
@@ -140,7 +147,8 @@ export const NationRelationsWebTab: React.FC<NationRelationsWebTabProps> = ({
     {
       key: 'defensive',
       title: 'Savunma Paktları',
-      icon: <Shield className="w-3.5 h-3.5 text-[#e0b86e]" />,
+      emblemId: 'defensive_pact',
+      fallbackIcon: <Shield className="w-3.5 h-3.5 text-[#e0b86e]" />,
       entries: summary.defensivePacts,
       accentClass: 'text-[#e0b86e]',
       emptyText: 'Savunma paktı yok.',
@@ -148,7 +156,8 @@ export const NationRelationsWebTab: React.FC<NationRelationsWebTabProps> = ({
     {
       key: 'trade',
       title: 'Ticaret Anlaşmaları',
-      icon: <Coins className="w-3.5 h-3.5 text-[#e0b86e]" />,
+      emblemId: 'trade',
+      fallbackIcon: <Coins className="w-3.5 h-3.5 text-[#e0b86e]" />,
       entries: summary.tradePartners,
       accentClass: 'text-[#e0b86e]',
       emptyText: 'Ticaret anlaşması yok.',
@@ -156,20 +165,18 @@ export const NationRelationsWebTab: React.FC<NationRelationsWebTabProps> = ({
     {
       key: 'truce',
       title: 'Aktif Barış & Ateşkesler',
-      icon: <Timer className="w-3.5 h-3.5 text-[#e0b86e]" />,
+      emblemId: 'non_aggression',
+      fallbackIcon: <Timer className="w-3.5 h-3.5 text-[#e0b86e]" />,
       entries: summary.activeTruces,
       accentClass: 'text-[#d8cbb5]',
       emptyText: 'Aktif ateşkes yok.',
-      renderBadge: (entry: DiplomacyPeerEntry) => (
-        <span className="font-mono-num text-[10px] font-bold text-[#e0b86e]">
-          {entry.truceDaysRemaining}g
-        </span>
-      ),
+      formatTooltipDetail: (entry) => `Ateşkes ${entry.truceDaysRemaining} gün`,
     },
     {
       key: 'nap',
       title: 'Saldırmazlık Paktları',
-      icon: <Handshake className="w-3.5 h-3.5 text-[#e0b86e]" />,
+      emblemId: 'non_aggression',
+      fallbackIcon: <Handshake className="w-3.5 h-3.5 text-[#e0b86e]" />,
       entries: summary.nonAggressionPacts,
       accentClass: 'text-[#d8cbb5]',
       emptyText: 'Saldırmazlık paktı yok.',
@@ -177,7 +184,8 @@ export const NationRelationsWebTab: React.FC<NationRelationsWebTabProps> = ({
     {
       key: 'access',
       title: 'Askerî Geçiş İzinleri',
-      icon: <Compass className="w-3.5 h-3.5 text-[#e0b86e]" />,
+      emblemId: 'army',
+      fallbackIcon: <Compass className="w-3.5 h-3.5 text-[#e0b86e]" />,
       entries: summary.militaryAccess,
       accentClass: 'text-[#d8cbb5]',
       emptyText: 'Askerî geçiş izni yok.',
@@ -185,7 +193,8 @@ export const NationRelationsWebTab: React.FC<NationRelationsWebTabProps> = ({
     {
       key: 'vassals',
       title: 'Vasal Devletler',
-      icon: <Crown className="w-3.5 h-3.5 text-[#e0b86e]" />,
+      emblemId: 'vassal',
+      fallbackIcon: <Crown className="w-3.5 h-3.5 text-[#e0b86e]" />,
       entries: summary.vassals,
       accentClass: 'text-[#e0b86e]',
       emptyText: 'Bağlı vasal yok.',
@@ -193,7 +202,8 @@ export const NationRelationsWebTab: React.FC<NationRelationsWebTabProps> = ({
     {
       key: 'friendly',
       title: 'Dost Ülkeler (≥ +25)',
-      icon: <Handshake className="w-3.5 h-3.5 text-[#e0b86e]" />,
+      emblemId: 'non_aggression',
+      fallbackIcon: <Handshake className="w-3.5 h-3.5 text-[#e0b86e]" />,
       entries: summary.friendlyNations,
       accentClass: 'text-[#f3ead7]',
       emptyText: 'Dost ülke yok.',
@@ -201,7 +211,8 @@ export const NationRelationsWebTab: React.FC<NationRelationsWebTabProps> = ({
     {
       key: 'hostile',
       title: 'Hasım Ülkeler (≤ -25)',
-      icon: <Ban className="w-3.5 h-3.5 text-rose-400" />,
+      emblemId: 'war',
+      fallbackIcon: <Ban className="w-3.5 h-3.5 text-rose-400" />,
       entries: summary.hostileNations,
       accentClass: 'text-rose-300',
       emptyText: 'Hasım ülke yok.',
@@ -212,15 +223,19 @@ export const NationRelationsWebTab: React.FC<NationRelationsWebTabProps> = ({
   const emptyCards = diplomacyCards.filter((c) => c.entries.length === 0);
 
   return (
-    <div className="space-y-3">
+    <div data-testid="nation-relations-web-tab" className="space-y-3">
       {/* Conquered & Annexed Nations Ledger */}
-      <section className="rounded-xl bg-amber-950/20 border border-amber-500/35 p-3 space-y-2">
+      <section className="rounded-xl bg-[#16110c] border border-[#c89d54]/30 p-3 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-amber-300">
-            <Flag className="w-3.5 h-3.5 text-amber-400" />
+          <div className="flex items-center gap-2 text-xs font-bold text-[#e0b86e]">
+            <AoH3PaintedEmblem
+              id="vassal"
+              size="sm"
+              fallback={<Flag className="w-3.5 h-3.5 text-amber-400" />}
+            />
             <span>Fethedilen &amp; İlhak Edilen Ülkeler</span>
           </div>
-          <span className="px-2 py-0.5 rounded-md bg-[#120f0c] border border-amber-500/30 font-mono-num text-[10px] font-bold text-amber-200">
+          <span className="font-mono-num tabular-nums text-[11px] font-bold text-[#b2a58f]">
             {summary.conqueredNations.length}
           </span>
         </div>
@@ -230,34 +245,28 @@ export const NationRelationsWebTab: React.FC<NationRelationsWebTabProps> = ({
           </p>
         ) : (
           <div className="flex flex-wrap gap-1.5">
-            {summary.conqueredNations.map((item) => (
-              <div
-                key={item.nation.id}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#1a1611] border border-amber-500/30"
-              >
-                <NationFlagCanvasBadge
-                  nationId={item.nation.id}
-                  flagCode={item.nation.flagCode}
-                  color={item.nation.color}
-                  width={22}
-                  height={15}
-                />
-                <span className="text-[11px] font-bold text-amber-100 max-w-[140px] truncate">
-                  {cleanNationName(item.nation.name)}
-                </span>
-                <span
-                  className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold ${
-                    item.isEliminated
-                      ? 'bg-rose-500/25 text-rose-200 border border-rose-500/40'
-                      : 'bg-amber-500/20 text-amber-200 border border-amber-500/35'
-                  }`}
+            {summary.conqueredNations.map((item) => {
+              const name = cleanNationName(item.nation.name);
+              const detail = item.isEliminated
+                ? `İlhak (${item.capturedProvinceCount} eyalet)`
+                : `+${item.capturedProvinceCount} eyalet fethedildi`;
+              return (
+                <div
+                  key={item.nation.id}
+                  title={`${name} · ${detail}`}
+                  aria-label={`${name} · ${detail}`}
+                  className="p-1 rounded-lg bg-[#1d1812] border border-[#c89d54]/35"
                 >
-                  {item.isEliminated
-                    ? `İlhak (${item.capturedProvinceCount})`
-                    : `+${item.capturedProvinceCount} Eyalet`}
-                </span>
-              </div>
-            ))}
+                  <NationFlagCanvasBadge
+                    nationId={item.nation.id}
+                    flagCode={item.nation.flagCode}
+                    color={item.nation.color}
+                    width={36}
+                    height={24}
+                  />
+                </div>
+              );
+            })}
           </div>
         )}
       </section>
@@ -268,13 +277,15 @@ export const NationRelationsWebTab: React.FC<NationRelationsWebTabProps> = ({
           {nonEmptyCards.map((card) => (
             <DiplomacySectionCard
               key={card.key}
+              sectionKey={card.key}
               title={card.title}
-              icon={card.icon}
+              emblemId={card.emblemId}
+              fallbackIcon={card.fallbackIcon}
               entries={card.entries}
               accentClass={card.accentClass}
               emptyText={card.emptyText}
               onSelectNation={onSelectInspectedNation}
-              renderBadge={card.renderBadge}
+              formatTooltipDetail={card.formatTooltipDetail}
             />
           ))}
         </div>
@@ -282,21 +293,21 @@ export const NationRelationsWebTab: React.FC<NationRelationsWebTabProps> = ({
 
       {summary.embargoes.length > 0 && (
         <DiplomacySectionCard
+          sectionKey="embargoes"
           title="Ticaret Ambargoları"
-          icon={<Ban className="w-3.5 h-3.5 text-rose-400" />}
+          emblemId="trade"
+          fallbackIcon={<Ban className="w-3.5 h-3.5 text-rose-400" />}
           entries={summary.embargoes}
           accentClass="text-rose-300"
           emptyText="Aktif ambargo yok."
           onSelectNation={onSelectInspectedNation}
-          renderBadge={(entry) => (
-            <span className="text-[10px] font-bold text-rose-300">
-              {entry.embargoDirection === 'MUTUAL'
-                ? 'Karşılıklı'
-                : entry.embargoDirection === 'OUTGOING'
-                ? 'Uyguluyor'
-                : 'Maruz'}
-            </span>
-          )}
+          formatTooltipDetail={(entry) =>
+            entry.embargoDirection === 'MUTUAL'
+              ? 'Karşılıklı Ambargo'
+              : entry.embargoDirection === 'OUTGOING'
+              ? 'Ambargo Uyguluyor'
+              : 'Ambargoya Maruz'
+          }
         />
       )}
 
@@ -311,13 +322,15 @@ export const NationRelationsWebTab: React.FC<NationRelationsWebTabProps> = ({
             {emptyCards.map((card) => (
               <DiplomacySectionCard
                 key={card.key}
+                sectionKey={card.key}
                 title={card.title}
-                icon={card.icon}
+                emblemId={card.emblemId}
+                fallbackIcon={card.fallbackIcon}
                 entries={card.entries}
                 accentClass={card.accentClass}
                 emptyText={card.emptyText}
                 onSelectNation={onSelectInspectedNation}
-                renderBadge={card.renderBadge}
+                formatTooltipDetail={card.formatTooltipDetail}
               />
             ))}
           </div>

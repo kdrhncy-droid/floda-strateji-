@@ -100,6 +100,8 @@ export interface CommandDrawersProps {
   onIssueWarBonds: () => void;
   onChangeIdeology: (newIdeology: IdeologyId) => void;
   onStartResearch?: (techId: string) => void;
+  onStartResearchRoute?: (techId: string) => void;
+  onClearResearchQueue?: () => void;
   onCancelResearch?: () => void;
   onToggleAutoResearch?: () => void;
   onOpenAssimilationModal?: () => void;
@@ -109,6 +111,9 @@ export interface CommandDrawersProps {
   onInvestInProvinceEconomy?: (territoryId?: string) => void;
   onUpgradeNationalTaxInfrastructure?: () => void;
   onInvestInResearchAcademy?: () => void;
+  onOpenLegacyModal?: () => void;
+  onOpenFullScreenTechTree?: () => void;
+  onOpenPlayerInvestments?: () => void;
   onEnactReform: (reformId: string) => void;
   onDiplomaticAction: (
     targetNationId: string,
@@ -133,4 +138,5 @@ export interface CommandDrawersProps {
   campaignDifficulty?: CampaignDifficulty;
   fogOfWarEnabled?: boolean;
   openRankingsSignal?: number;
+  openAdvantagesSignal?: number;
 }

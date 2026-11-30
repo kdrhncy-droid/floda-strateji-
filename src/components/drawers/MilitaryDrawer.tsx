@@ -10,6 +10,7 @@ import {
 } from "../../data/world2026Data";
 import { computeNationManpowerCap } from "../../engine/simulationEngine";
 import { sound } from "../../utils/soundEngine";
+import { formatTroopsShort } from "../../utils/formatters";
 import {
   AoH3GlyphName,
   AoH3GlyphSvg,
@@ -229,7 +230,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           artKey: "FORTRESS" as const,
           branch: "MILITARY" as const,
           title: "Ordularım, Filolar & Cephe",
-          subtitle: `${(totalStandingArmy / 1000).toFixed(1)}B Toplam Asker · ${
+          subtitle: `${formatTroopsShort(totalStandingArmy)} Toplam Asker · ${
             allPlayerArmies.length
           } Garnizon${
             playerSeaArmies.length > 0 ? ` · ${playerSeaArmies.length} Filo` : ""
@@ -241,9 +242,9 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           artKey: "INFANTRY" as const,
           branch: "MILITARY" as const,
           title: "Seferberlik & Asker Basımı",
-          subtitle: `Ordu ${(playerEconomy.totalGarrison / 1000).toFixed(
-            1
-          )}B · İG ${(playerNation.manpower / 1000).toFixed(1)}B/${(
+          subtitle: `Ordu ${formatTroopsShort(
+            playerEconomy.totalGarrison
+          )} · İG ${(playerNation.manpower / 1000).toFixed(1)}B/${(
             manpowerCap / 1000
           ).toFixed(0)}B`,
           icon: "sword" as AoH3GlyphName,
@@ -359,7 +360,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           <span>
             Ordu{" "}
             <strong className="text-[#f3ead7]">
-              {(playerEconomy.totalGarrison / 1000).toFixed(1)}B
+              {formatTroopsShort(playerEconomy.totalGarrison)}
             </strong>
           </span>
           <span className="text-[#caa15a]/40">·</span>

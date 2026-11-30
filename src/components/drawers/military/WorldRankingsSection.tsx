@@ -3,7 +3,7 @@ import { Search, TrendingUp, X } from "lucide-react";
 import { GameModeId, Nation, Territory } from "../../../types/game";
 import { computeWorldPowerRankings } from "../../../engine/worldRankings";
 import { NationFlagCanvasBadge } from "../../../map/nationFlagRenderer";
-import { cleanNationName } from "../../../utils/formatters";
+import { cleanNationName, formatTroopsShort } from "../../../utils/formatters";
 import { sound } from "../../../utils/soundEngine";
 import { EconomySourcesPopover } from "../../common/EconomySourcesPopover";
 import { getScenarioRankingsTitle } from "../../../data/scenarioRegistry";
@@ -152,10 +152,9 @@ export const WorldRankingsSection: React.FC<WorldRankingsSectionProps> = ({
               if (!isPlayer && playerEntry) {
                 if (entry.army > playerEntry.army * 1.05) {
                   reasons.push({
-                    label: `Ordu +${(
-                      (entry.army - playerEntry.army) /
-                      1000
-                    ).toFixed(1)}B`,
+                    label: `Ordu +${formatTroopsShort(
+                      entry.army - playerEntry.army
+                    )}`,
                     tone: "rose",
                   });
                 }
@@ -237,7 +236,7 @@ export const WorldRankingsSection: React.FC<WorldRankingsSectionProps> = ({
                             name="sword"
                             className="w-2.5 h-2.5 text-[#e0b86e]"
                           />
-                          <span>{(entry.army / 1000).toFixed(1)}B</span>
+                          <span>{formatTroopsShort(entry.army)}</span>
                         </span>
                         <span>Tek.{entry.techLevel.toFixed(1)}</span>
                         <span>{entry.ownedCount} Ey.</span>

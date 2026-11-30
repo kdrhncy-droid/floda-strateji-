@@ -37,6 +37,7 @@ import { SelectedSeaArmyBar } from './components/hud/SelectedSeaArmyBar';
 import { BottomNavBar } from './components/hud/BottomNavBar';
 import { LiveWarHudBadges } from './components/hud/AoH3OutlinerWidget';
 import { EnvoyHudOverlay } from './components/hud/EnvoyHudOverlay';
+import { WarJustificationBanner } from './components/hud/WarJustificationBanner';
 import { ProductionQueueHudWidget } from './components/hud/ProductionQueueHudWidget';
 import { MehterhaneDock } from './components/hud/MehterhaneDock';
 import { QuickOnboardingOverlay } from './components/hud/QuickOnboardingOverlay';
@@ -110,6 +111,8 @@ function GameAppInner() {
     activeWarModalId,
     pendingWarMove,
     pendingWarDeclarationTargetId,
+    warJustifications,
+    activeCasusBelliJustificationId,
     diplomaticEnvoys,
     activeWarAnnouncement,
     recentRecruitFeedback,
@@ -157,6 +160,8 @@ function GameAppInner() {
       activeWarModalId: s.activeWarModalId,
       pendingWarMove: s.pendingWarMove,
       pendingWarDeclarationTargetId: s.pendingWarDeclarationTargetId,
+      warJustifications: s.warJustifications,
+      activeCasusBelliJustificationId: s.activeCasusBelliJustificationId,
       diplomaticEnvoys: s.diplomaticEnvoys,
       activeWarAnnouncement: s.activeWarAnnouncement,
       recentRecruitFeedback: s.recentRecruitFeedback,
@@ -174,6 +179,7 @@ function GameAppInner() {
   );
   const [idbReadyVersion, setIdbReadyVersion] = useState<number>(0);
   const [openRankingsSignal, setOpenRankingsSignal] = useState<number>(0);
+  const [openAdvantagesSignal, setOpenAdvantagesSignal] = useState<number>(0);
   const [activeConstructionSelection, setActiveConstructionSelection] =
     useState<ConstructionSelectionTarget>(null);
   const [acknowledgedPlayerWarIds, setAcknowledgedPlayerWarIds] = useState<
@@ -207,6 +213,11 @@ function GameAppInner() {
   const [inspectedNationId, setInspectedNationId] = useState<string | null>(
     null
   );
+  const [inspectedNationInitialTab, setInspectedNationInitialTab] = useState<
+    'INVESTMENTS' | 'OVERVIEW'
+  >('OVERVIEW');
+  const [showLegacyModal, setShowLegacyModal] = useState<boolean>(false);
+  const [showTechTreeModal, setShowTechTreeModal] = useState<boolean>(false);
   const inspectedNationIdRef = useRef<string | null>(null);
   inspectedNationIdRef.current = inspectedNationId;
 
@@ -262,14 +273,38 @@ function GameAppInner() {
     () => setFocusCapitalSignal((v) => v + 1),
     []
   );
-  const handleInspectNation = useCallback(
-    (nId: string) => setInspectedNationId(nId),
-    []
-  );
+  const handleInspectNation = useCallback((nId: string) => {
+    setShowLegacyModal(false);
+    setShowTechTreeModal(false);
+    setInspectedNationInitialTab('OVERVIEW');
+    setInspectedNationId(nId);
+  }, []);
+  const handleOpenPlayerInvestments = useCallback(() => {
+    setShowLegacyModal(false);
+    setShowTechTreeModal(false);
+    setInspectedNationInitialTab('INVESTMENTS');
+    setInspectedNationId(playerNationId);
+  }, [playerNationId]);
+  const handleOpenLegacyModal = useCallback(() => {
+    setInspectedNationId(null);
+    setShowTechTreeModal(false);
+    setShowLegacyModal(true);
+  }, []);
+  const handleOpenTechTreeModal = useCallback(() => {
+    setInspectedNationId(null);
+    setShowLegacyModal(false);
+    setShowTechTreeModal(true);
+  }, []);
   const handleOpenWorldRankings = useCallback(() => {
     setOpenRankingsSignal((v) => v + 1);
     startTransition(() => {
       actions.setActiveTab('MILITARY');
+    });
+  }, [actions]);
+  const handleOpenAdvantages = useCallback(() => {
+    setOpenAdvantagesSignal((v) => v + 1);
+    startTransition(() => {
+      actions.setActiveTab('GOVERNMENT');
     });
   }, [actions]);
   const handleCancelArmyOrder = useCallback(() => {
@@ -497,7 +532,8 @@ function GameAppInner() {
       activeCrisis ||
         activeSuccession ||
         pendingWarMove ||
-        pendingEnemyPeaceDictate
+        pendingEnemyPeaceDictate ||
+        activeCasusBelliJustificationId
     ),
   });
 
@@ -663,6 +699,7 @@ function GameAppInner() {
         screenState={screenState}
         campaignOutcome={campaignOutcome}
         playerNation={playerNation}
+        playerEconomy={playerEconomy}
         playerNationId={playerNationId}
         nations={nations}
         territories={territories}
@@ -687,15 +724,25 @@ function GameAppInner() {
         showTimelapseArchiveModal={showTimelapseArchiveModal}
         setShowTimelapseArchiveModal={setShowTimelapseArchiveModal}
         inspectedNationId={inspectedNationId}
+        inspectedNationInitialTab={inspectedNationInitialTab}
         setInspectedNationId={setInspectedNationId}
+        showLegacyModal={showLegacyModal}
+        setShowLegacyModal={setShowLegacyModal}
+        showTechTreeModal={showTechTreeModal}
+        setShowTechTreeModal={setShowTechTreeModal}
         activeWarModalId={activeWarModalId}
         pendingWarDeclarationTargetId={pendingWarDeclarationTargetId}
+        warJustifications={warJustifications}
+        activeCasusBelliJustificationId={activeCasusBelliJustificationId}
         activeWarAnnouncement={activeWarAnnouncement}
         pendingWarMove={pendingWarMove}
         pendingEnemyPeaceDictate={pendingEnemyPeaceDictate}
         actions={actions}
         onStartTimelapsePlayback={startTimelapsePlayback}
         onInspectNation={handleInspectNation}
+        onOpenPlayerInvestments={handleOpenPlayerInvestments}
+        onOpenLegacyModal={handleOpenLegacyModal}
+        onOpenAdvantages={handleOpenAdvantages}
         onSetActiveTab={handleSetActiveTab}
       />
 
@@ -719,6 +766,9 @@ function GameAppInner() {
           onOpenNewsDrawer={handleOpenNewsDrawer}
           onFocusCapital={handleFocusCapital}
           onInspectNation={handleInspectNation}
+          onOpenPlayerInvestments={handleOpenPlayerInvestments}
+          onOpenLegacyModal={handleOpenLegacyModal}
+          onOpenTechTree={handleOpenTechTreeModal}
           playerWorldRank={playerWorldRank}
           onOpenWorldRankings={handleOpenWorldRankings}
           showZoomControls={settings.showZoomControls}
@@ -835,6 +885,30 @@ function GameAppInner() {
 
         {!showBootSplash && !isTimelapseActive && screenState !== 'TITLE_MENU' && (
           <>
+            <WarJustificationBanner
+              justifications={warJustifications}
+              playerNationId={playerNationId}
+              nations={nations}
+              tick={tick}
+              hidden={Boolean(
+                screenState !== 'PLAYING' ||
+                  activeTab !== 'NONE' ||
+                  activeCrisis ||
+                  activeSuccession ||
+                  showSystemModal ||
+                  showLegacyModal ||
+                  showTechTreeModal ||
+                  activeWarModalId ||
+                  inspectedNationId ||
+                  pendingWarMove ||
+                  pendingWarDeclarationTargetId ||
+                  activeCasusBelliJustificationId
+              )}
+              onOpenChoice={actions.openCasusBelliChoice}
+              onCancelJustification={actions.cancelWarJustification}
+              onInspectNation={handleInspectNation}
+            />
+
             <EnvoyHudOverlay
               envoys={diplomaticEnvoys}
               playerNationId={playerNationId}
@@ -847,6 +921,8 @@ function GameAppInner() {
                   activeCrisis ||
                   activeSuccession ||
                   showSystemModal ||
+                  showLegacyModal ||
+                  showTechTreeModal ||
                   activeWarModalId ||
                   inspectedNationId ||
                   pendingWarMove ||
@@ -867,6 +943,8 @@ function GameAppInner() {
                   activeCrisis ||
                   activeSuccession ||
                   showSystemModal ||
+                  showLegacyModal ||
+                  showTechTreeModal ||
                   showAssimilationModal ||
                   activeWarModalId ||
                   inspectedNationId ||
@@ -883,6 +961,8 @@ function GameAppInner() {
               hidden={Boolean(
                 screenState !== 'PLAYING' ||
                   showAssimilationModal ||
+                  showLegacyModal ||
+                  showTechTreeModal ||
                   activeCrisis ||
                   activeSuccession ||
                   showSystemModal ||
@@ -1054,6 +1134,7 @@ function GameAppInner() {
               activeTab={activeTab}
               onClose={() => handleSetActiveTab('NONE')}
               openRankingsSignal={openRankingsSignal}
+              openAdvantagesSignal={openAdvantagesSignal}
               playerNation={playerNation}
               playerEconomy={playerEconomy}
               playerWorldRank={playerWorldRank}
@@ -1118,6 +1199,8 @@ function GameAppInner() {
               onIssueWarBonds={actions.issueWarBonds}
               onChangeIdeology={actions.changeIdeology}
               onStartResearch={actions.startResearch}
+              onStartResearchRoute={actions.startResearchRoute}
+              onClearResearchQueue={actions.clearResearchQueue}
               onCancelResearch={actions.cancelResearch}
               onToggleAutoResearch={actions.toggleAutoResearch}
               onUpgradeTechAdvantage={actions.upgradeTechAdvantage}
@@ -1127,6 +1210,9 @@ function GameAppInner() {
                 actions.upgradeNationalTaxInfrastructure
               }
               onInvestInResearchAcademy={actions.investInResearchAcademy}
+              onOpenLegacyModal={handleOpenLegacyModal}
+              onOpenFullScreenTechTree={handleOpenTechTreeModal}
+              onOpenPlayerInvestments={handleOpenPlayerInvestments}
               onOpenAssimilationModal={() => actions.setShowAssimilationModal(true)}
               onUnlockTech={actions.unlockTech}
               onEnactReform={actions.enactReform}
@@ -1175,6 +1261,7 @@ function GameAppInner() {
               macroMode === 'NONE' &&
               !selectedTerritory &&
               !showSystemModal &&
+              !showTechTreeModal &&
               !activeCrisis &&
               !activeSuccession &&
               !pendingWarMove

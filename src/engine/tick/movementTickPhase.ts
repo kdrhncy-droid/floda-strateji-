@@ -98,8 +98,24 @@ export function runMovementTickPhase(ctx: TickContext): void {
       mv.troops > 1500 &&
       transitStepRatio > 0
     ) {
+      const moverAtWar = ctx.nextWars.some(
+        (w) =>
+          w.attackerId === mv.ownerId ||
+          w.defenderId === mv.ownerId ||
+          w.attackers.includes(mv.ownerId) ||
+          w.defenders.includes(mv.ownerId)
+      );
+      const isDomesticPeaceMarch =
+        !moverAtWar &&
+        destTerr?.ownerId === mv.ownerId &&
+        !destTerr.isOccupied;
+      const domesticFactor = isDomesticPeaceMarch ? 0.25 : 1.0;
       const loss = Math.round(
-        mv.troops * weather.marchAttritionRate * dayFraction * transitStepRatio
+        mv.troops *
+          weather.marchAttritionRate *
+          domesticFactor *
+          dayFraction *
+          transitStepRatio
       );
       if (loss > 0) {
         const survived = Math.max(1200, mv.troops - loss);

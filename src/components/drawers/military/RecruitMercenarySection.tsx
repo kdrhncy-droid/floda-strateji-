@@ -149,7 +149,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
           activeRecruitCity,
           playerNation
         ),
-        label: `+${amount / 1000}B`,
+        label: `+${formatTroopsShort(amount)}`,
       })),
     },
     {
@@ -176,7 +176,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
           activeRecruitCity,
           playerNation
         ),
-        label: `+${amount >= 1000 ? `${(amount / 1000).toFixed(amount % 1000 === 0 ? 0 : 1)}B` : amount}`,
+        label: `+${formatTroopsShort(amount)}`,
       })),
     },
     {
@@ -203,7 +203,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
           activeRecruitCity,
           playerNation
         ),
-        label: `+${(amount / 1000).toFixed(amount % 1000 === 0 ? 0 : 1)}B`,
+        label: `+${formatTroopsShort(amount)}`,
       })),
     },
   ];
@@ -266,7 +266,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
             >
               {ownedProvinces.map((prov) => (
                 <option key={prov.id} value={prov.id}>
-                  {cleanProvinceName(prov.name)} ({(prov.garrison / 1000).toFixed(1)}B)
+                  {cleanProvinceName(prov.name)} ({formatTroopsShort(prov.garrison)})
                 </option>
               ))}
             </select>
@@ -459,7 +459,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                           : "bg-[#19130e] text-[#d8cbb5] border-[#caa15a]/30"
                       }`}
                     >
-                      {preset / 1000}B
+                      {formatTroopsShort(preset)}
                     </button>
                   ))}
                 </div>

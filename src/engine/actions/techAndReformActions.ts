@@ -20,6 +20,7 @@ import {
 } from '../core/diplomacyHelpers';
 import {
   calculateAheadOfTimePenalty,
+  computeTechPrerequisiteChain,
   spendTechAdvantagePoint,
   TECH_ADVANTAGES,
 } from '../researchAndAdvantagesEngine';
@@ -188,6 +189,12 @@ export function startResearchDomain(params: {
     : 0;
   researchProgressByTech[techId] = resumedProgress;
 
+  const existingQueue = (p.researchQueue ?? []).filter(
+    (id) => !p.unlockedTechs.includes(id)
+  );
+  const nextResearchQueue =
+    existingQueue[0] === techId ? existingQueue.slice(1) : [];
+
   sound.playClick();
   const penaltyNote =
     aot.penaltyPct > 0
@@ -199,6 +206,7 @@ export function startResearchDomain(params: {
       [playerNationId]: {
         ...p,
         researchProgressByTech,
+        researchQueue: nextResearchQueue,
         activeResearch: {
           techId,
           progress: resumedProgress,
@@ -211,6 +219,119 @@ export function startResearchDomain(params: {
       resumedProgress > 0
         ? `${tech.name} araştırması kaldığı yerden devam ediyor.${penaltyNote}`
         : `${tech.name} araştırması başladı! Aylık bilim üretimine göre ilerleyecek.${penaltyNote}`,
+  };
+}
+
+export function startResearchRouteDomain(params: {
+  techId: string;
+  nations: Record<string, Nation>;
+  playerNationId: string;
+  gameMode: GameModeId;
+  tick?: number;
+}): EmpireActionPatch {
+  const { techId, nations, playerNationId, gameMode, tick = 0 } = params;
+  const p = nations[playerNationId];
+  const techTree = getTechTreeForMode(gameMode);
+  const targetTech = techTree.find((t) => t.id === techId);
+  if (!p || !targetTech) return {};
+
+  if (p.unlockedTechs.includes(techId)) {
+    return { toastMessage: `${targetTech.name} zaten araştırıldı.` };
+  }
+
+  const chain = computeTechPrerequisiteChain(
+    techId,
+    techTree,
+    p.unlockedTechs
+  );
+  if (chain.length === 0) {
+    return { toastMessage: `${targetTech.name} zaten araştırıldı.` };
+  }
+
+  if (chain.length === 1) {
+    return startResearchDomain({
+      techId: chain[0].id,
+      nations,
+      playerNationId,
+      gameMode,
+      tick,
+    });
+  }
+
+  const firstTech = chain[0];
+  const queuedIds = chain.slice(1).map((t) => t.id);
+
+  if (p.activeResearch?.techId === firstTech.id) {
+    sound.playClick();
+    return {
+      nations: {
+        ...nations,
+        [playerNationId]: {
+          ...p,
+          researchQueue: queuedIds,
+        },
+      },
+      toastMessage: `Araştırma Rotası Kuruldu (${chain.length} Adım): ${
+        firstTech.shortTitle ?? firstTech.name
+      } → ${targetTech.shortTitle ?? targetTech.name}`,
+    };
+  }
+
+  const aot = calculateAheadOfTimePenalty({ tech: firstTech, tick, gameMode });
+  const effectiveTotalCost = aot.effectiveCost;
+  const researchProgressByTech = { ...(p.researchProgressByTech ?? {}) };
+  if (p.activeResearch) {
+    researchProgressByTech[p.activeResearch.techId] = Math.max(
+      0,
+      p.activeResearch.progress
+    );
+  }
+  const savedProgress = researchProgressByTech[firstTech.id];
+  const resumedProgress = Number.isFinite(savedProgress)
+    ? Math.min(effectiveTotalCost, Math.max(0, savedProgress))
+    : 0;
+  researchProgressByTech[firstTech.id] = resumedProgress;
+
+  sound.playClick();
+  return {
+    nations: {
+      ...nations,
+      [playerNationId]: {
+        ...p,
+        researchProgressByTech,
+        researchQueue: queuedIds,
+        activeResearch: {
+          techId: firstTech.id,
+          progress: resumedProgress,
+          totalCost: effectiveTotalCost,
+          startedTick: tick,
+        },
+      },
+    },
+    toastMessage: `Araştırma Rotası Kuruldu (${chain.length} Adım): ${
+      firstTech.shortTitle ?? firstTech.name
+    } → ${targetTech.shortTitle ?? targetTech.name}`,
+  };
+}
+
+export function clearResearchQueueDomain(params: {
+  nations: Record<string, Nation>;
+  playerNationId: string;
+}): EmpireActionPatch {
+  const { nations, playerNationId } = params;
+  const p = nations[playerNationId];
+  if (!p || !(p.researchQueue && p.researchQueue.length > 0)) return {};
+  sound.playClick();
+  return {
+    nations: {
+      ...nations,
+      [playerNationId]: {
+        ...p,
+        researchQueue: [],
+      },
+    },
+    toastMessage:
+      'Planlanan araştırma rotası temizlendi; aktif proje devam ediyor.',
   };
 }
 
@@ -308,6 +429,7 @@ export function cancelResearchDomain(params: {
       [playerNationId]: {
         ...p,
         researchProgressByTech,
+        researchQueue: [],
         activeResearch: null,
         autoResearch: false,
       },

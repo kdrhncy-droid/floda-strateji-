@@ -143,14 +143,20 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
         const fortBonus =
           1 + (target.buildings.fortress || 0) * 0.08 * (wallHp / 100);
 
-        // Power calculation with frontline, ranged backline, tech advantage discipline, and winter/monsoon troop efficiency
+        // Power calculation with frontline, ranged backline, tech advantage discipline, Military Academy attack/defense, and weather
         const attAdvMods = computeTechAdvantageModifiers(attackerNation);
         const defAdvMods = computeTechAdvantageModifiers(defenderNation);
+        const attLegMods = computeCivilizationLegacyModifiers(attackerNation);
+        const defLegMods = computeCivilizationLegacyModifiers(defenderNation);
         const attPower =
           (attEngagedFront * 1.05 +
             attBacklineArtillery * 1.6 * battleWeather.artilleryAirEfficiencyMultiplier) *
           battleWeather.attackerEfficiencyMultiplier *
-          (1 + getNationModernizedTier(attackerNation) * 0.12 + attAdvMods.combatDisciplineDelta) *
+          (1 +
+            getNationModernizedTier(attackerNation) * 0.12 +
+            attAdvMods.combatDisciplineDelta +
+            attLegMods.disciplineDelta +
+            attLegMods.combatAttackDelta) *
           (attMorale / 100) *
           (1 + attTuranPowerBonus / 100);
 
@@ -158,7 +164,11 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
           (defEngagedFront * 1.05 +
             defBacklineArtillery * 1.6 * battleWeather.artilleryAirEfficiencyMultiplier) *
           battleWeather.defenderEfficiencyMultiplier *
-          (1 + getNationModernizedTier(defenderNation) * 0.12 + defAdvMods.combatDisciplineDelta) *
+          (1 +
+            getNationModernizedTier(defenderNation) * 0.12 +
+            defAdvMods.combatDisciplineDelta +
+            defLegMods.disciplineDelta +
+            defLegMods.combatDefenseDelta) *
           terrainDefMult *
           fortBonus *
           encirclementDefMult *

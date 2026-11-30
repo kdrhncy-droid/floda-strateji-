@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Check,
-  Flame,
+  Clock,
+  ScrollText,
   Shield,
   Swords,
   Users,
@@ -10,18 +11,19 @@ import {
 } from 'lucide-react';
 import {
   ActiveWar,
-  DiplomaticActionType,
   DiplomaticRelation,
   Nation,
   Territory,
+  WarJustification,
 } from '../../types/game';
 import {
   computeNationEconomySummary,
   getOrCreateRelation,
   isAtWar,
 } from '../../engine/simulationEngine';
+import { computeJustificationDurationDays } from '../../engine/warJustificationEngine';
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
-import { cleanNationName } from '../../utils/formatters';
+import { cleanNationName, formatTroopsShort } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
 import { useAccessibleDialog } from '../../hooks/useAccessibleDialog';
 
@@ -32,10 +34,12 @@ interface WarDeclarationModalProps {
   territories: Record<string, Territory>;
   relations: Record<string, DiplomaticRelation>;
   wars: ActiveWar[];
+  warJustifications: WarJustification[];
   tick: number;
   onClose: () => void;
-  onConfirmWar: (targetNationId: string, calledAllyIds: string[]) => void;
-  onQuickAction: (targetNationId: string, action: DiplomaticActionType) => void;
+  onStartWarJustification: (targetNationId: string, calledAllyIds: string[]) => void;
+  onOpenCasusBelliChoice: (justificationId: string) => void;
+  onCancelWarJustification: (justificationId: string) => void;
 }
 
 export const WarDeclarationModal: React.FC<WarDeclarationModalProps> = ({
@@ -45,10 +49,12 @@ export const WarDeclarationModal: React.FC<WarDeclarationModalProps> = ({
   territories,
   relations,
   wars,
+  warJustifications,
   tick,
   onClose,
-  onConfirmWar,
-  onQuickAction,
+  onStartWarJustification,
+  onOpenCasusBelliChoice,
+  onCancelWarJustification,
 }) => {
   const target = targetNationId ? nations[targetNationId] : null;
   const player = nations[playerNationId];
@@ -158,6 +164,18 @@ export const WarDeclarationModal: React.FC<WarDeclarationModalProps> = ({
     .filter((t) => t.ownerId === target.id)
     .reduce((sum, t) => sum + (t.garrison || 0), 0);
 
+  const existingJustification =
+    warJustifications.find(
+      (j) => j.attackerId === player.id && j.targetNationId === target.id
+    ) ?? null;
+  const estDays = computeJustificationDurationDays({
+    attacker: player,
+    relationScore: rel.score,
+  });
+  const remainingJustDays = existingJustification
+    ? Math.max(0, existingJustification.readyTick - tick)
+    : 0;
+
   let blockReason: string | null = null;
   if (existingWar) {
     blockReason = 'Bu devletle zaten aktif bir savaş içindesiniz.';
@@ -165,10 +183,8 @@ export const WarDeclarationModal: React.FC<WarDeclarationModalProps> = ({
     blockReason = `Aktif barış ateşkesi sürüyor (${rel.truceUntilTick - tick} gün kaldı).`;
   } else if (rel.hasNonAggression) {
     blockReason = 'Aktif Saldırmazlık Paktı var. Önce Diplomasi ekranından feshedin.';
-  } else if (rel.score > -30) {
-    blockReason = `Savaş ilanı için ilişki -30 veya altında olmalı (Mevcut: ${
-      rel.score > 0 ? `+${rel.score}` : rel.score
-    }).`;
+  } else if (rel.isAllied || rel.allianceType === 'OFFENSIVE' || rel.allianceType === 'DEFENSIVE') {
+    blockReason = 'Aktif ittifak veya savunma paktı var. Önce Diplomasi ekranından feshedin.';
   }
 
   const toggleAlly = (allyId: string) => {
@@ -249,7 +265,7 @@ export const WarDeclarationModal: React.FC<WarDeclarationModalProps> = ({
             </div>
             <div className="text-right font-mono-num shrink-0">
               <div className="text-xs font-extrabold text-rose-300">
-                {(targetArmy / 1000).toFixed(1)}B Asker
+                {formatTroopsShort(targetArmy)} Asker
               </div>
               <div className="text-[10.5px] text-[#b8a990]">
                 İlişki:{' '}
@@ -380,27 +396,82 @@ export const WarDeclarationModal: React.FC<WarDeclarationModalProps> = ({
             )}
           </section>
 
-          {/* Block Reason + Quick Insult Option */}
+          {/* War Justification Info / Status */}
+          {!blockReason && (
+            <section className="rounded-xl bg-[#18120e] border border-[#caa15a]/35 p-3 space-y-2">
+              {existingJustification ? (
+                existingJustification.status === 'READY' ? (
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2 text-[#e0b86e] font-bold">
+                      <ScrollText className="w-4 h-4 shrink-0" />
+                      <span>Savaş sebebi hazır! İki gerekçeden birini seçip savaşı başlatabilirsiniz.</span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="inline-flex items-center gap-1.5 font-bold text-[#e0b86e]">
+                        <Clock className="w-3.5 h-3.5 shrink-0" />
+                        <span>Savaş Sebebi Hazırlanıyor</span>
+                      </span>
+                      <span className="font-mono-num font-bold text-[#faf3e3]">
+                        {remainingJustDays} gün kaldı
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-black/50 overflow-hidden">
+                      <div
+                        className="h-full bg-gradient-to-r from-[#8f6a34] to-[#e0b86e]"
+                        style={{
+                          width: `${Math.min(
+                            99,
+                            Math.max(
+                              5,
+                              Math.round(
+                                ((tick - existingJustification.startedTick) /
+                                  Math.max(1, existingJustification.durationDays)) *
+                                  100
+                              )
+                            )
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                    <div className="flex justify-end pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sound.playClick();
+                          onCancelWarJustification(existingJustification.id);
+                        }}
+                        className="text-[11px] font-semibold text-rose-300 hover:text-rose-200 underline cursor-pointer"
+                      >
+                        Hazırlığı İptal Et
+                      </button>
+                    </div>
+                  </div>
+                )
+              ) : (
+                <div className="flex items-start gap-2 text-[11.5px] text-[#cbbda4] leading-relaxed">
+                  <ScrollText className="w-4 h-4 text-[#e0b86e] shrink-0 mt-0.5" />
+                  <div>
+                    Savaş açmadan önce diplomatlarınız{' '}
+                    <strong className="text-[#e0b86e] font-mono-num">
+                      ~{estDays} gün ({(estDays / 30).toFixed(1)} ay)
+                    </strong>{' '}
+                    boyunca savaş sebebi hazırlar. Süre dolduğunda karşınıza iki
+                    farklı gerekçe çıkar; meşru veya mantıksız bahane seçerek
+                    savaşı başlatabilirsiniz.
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* Block Reason */}
           {blockReason && (
-            <div className="rounded-xl bg-rose-950/45 border border-rose-500/45 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-rose-100">
-              <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                <AlertTriangle className="w-4 h-4 text-rose-300 shrink-0" />
-                <span>{blockReason}</span>
-              </div>
-              {!existingWar &&
-                !rel.hasNonAggression &&
-                (!rel.truceUntilTick || tick >= rel.truceUntilTick) &&
-                rel.score > -30 && (
-                  <button
-                    type="button"
-                    data-testid="war-decl-quick-insult-btn"
-                    onClick={() => onQuickAction(target.id, 'INSULT')}
-                    className="min-h-[34px] px-2.5 py-1 rounded-lg bg-rose-700 hover:bg-rose-600 text-white font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
-                  >
-                    <Flame className="w-3.5 h-3.5" />
-                    <span>Hakaret Et (-30)</span>
-                  </button>
-                )}
+            <div className="rounded-xl bg-rose-950/45 border border-rose-500/45 px-3 py-2.5 flex items-center gap-2 text-[11px] text-rose-100">
+              <AlertTriangle className="w-4 h-4 text-rose-300 shrink-0" />
+              <span>{blockReason}</span>
             </div>
           )}
 
@@ -413,28 +484,47 @@ export const WarDeclarationModal: React.FC<WarDeclarationModalProps> = ({
             >
               Vazgeç
             </button>
-            <button
-              type="button"
-              data-testid="confirm-war-declaration-btn"
-              disabled={Boolean(blockReason)}
-              onClick={() => {
-                sound.playClick();
-                onConfirmWar(target.id, selectedAllyIds);
-              }}
-              className={`min-h-[44px] flex-1 px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition-colors ${
-                blockReason
-                  ? 'bg-[#2a1d1d] border border-rose-500/30 text-rose-300/60 cursor-not-allowed'
-                  : 'bg-rose-700 hover:bg-rose-600 border border-rose-400/60 text-white shadow-lg cursor-pointer'
-              }`}
-            >
-              <Swords className="w-4 h-4" />
-              <span>
-                Savaş İlan Et
-                {selectedAllyIds.length > 0
-                  ? ` (+${selectedAllyIds.length} Müttefik)`
-                  : ''}
-              </span>
-            </button>
+            {existingJustification?.status === 'READY' ? (
+              <button
+                type="button"
+                data-testid="confirm-war-declaration-btn"
+                onClick={() => {
+                  sound.playClick();
+                  onClose();
+                  onOpenCasusBelliChoice(existingJustification.id);
+                }}
+                className="min-h-[44px] flex-1 px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition-colors bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:brightness-110 text-[#14100c] shadow-lg cursor-pointer"
+              >
+                <Swords className="w-4 h-4" />
+                <span>Savaş Sebebi Seç ve Başlat</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                data-testid="confirm-war-declaration-btn"
+                disabled={Boolean(blockReason || existingJustification)}
+                onClick={() => {
+                  sound.playClick();
+                  onStartWarJustification(target.id, selectedAllyIds);
+                  onClose();
+                }}
+                className={`min-h-[44px] flex-1 px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition-colors ${
+                  blockReason || existingJustification
+                    ? 'bg-[#2a1d1d] border border-rose-500/30 text-rose-300/60 cursor-not-allowed'
+                    : 'bg-rose-700 hover:bg-rose-600 border border-rose-400/60 text-white shadow-lg cursor-pointer'
+                }`}
+              >
+                <ScrollText className="w-4 h-4" />
+                <span>
+                  {existingJustification
+                    ? `Savaş Sebebi Aranıyor (${remainingJustDays}g)`
+                    : `Savaş Sebebi Ara (~${estDays} Gün)`}
+                  {!existingJustification && selectedAllyIds.length > 0
+                    ? ` (+${selectedAllyIds.length} Müttefik)`
+                    : ''}
+                </span>
+              </button>
+            )}
           </div>
         </div>
       </div>

@@ -5,7 +5,10 @@ import {
 } from '../../types/game';
 import {
   CIVILIZATION_LEGACIES,
+  computeCapitalInvestmentCost,
   computeInvestInProvinceEconomyCost,
+  computeLogisticsInvestmentCost,
+  computeMilitaryAcademyInvestmentCost,
   computeNationalTaxInfrastructureCost,
   computeResearchAcademyInvestmentCost,
   getNationLegacyPoints,
@@ -202,5 +205,159 @@ export function investInResearchAcademyDomain(params: {
       },
     },
     toastMessage: `Araştırma & Akademi Yatırımı Kademe ${nextTier}/${info.maxTier} tamamlandı (+3,5 Aylık Bilim · +6 Tavan · -${info.goldCost}A · -${info.legacyCost} Miras).`,
+  };
+}
+
+export function investInMilitaryAcademyDomain(params: {
+  nations: Record<string, Nation>;
+  playerNationId: string;
+}): EmpireActionPatch {
+  const { nations, playerNationId } = params;
+  const p = nations[playerNationId];
+  if (!p) return {};
+
+  const info = computeMilitaryAcademyInvestmentCost(p);
+  if (info.currentTier >= info.maxTier) {
+    return {
+      toastMessage: 'Askerî Akademi zaten azami kademeye (10/10) ulaştı.',
+    };
+  }
+  const availLegacy = getNationLegacyPoints(p);
+  if (p.treasury < info.goldCost) {
+    return {
+      toastMessage: `Askerî Akademi yatırımı için yetersiz hazine! (${info.goldCost} Altın gerekli)`,
+    };
+  }
+  if (availLegacy < info.legacyCost) {
+    return {
+      toastMessage: `Askerî Akademi yatırımı için yetersiz Miras Puanı! (${info.legacyCost} Miras gerekli)`,
+    };
+  }
+
+  const nextTier = info.currentTier + 1;
+  sound.playBuild();
+  return {
+    nations: {
+      ...nations,
+      [playerNationId]: {
+        ...p,
+        treasury: p.treasury - info.goldCost,
+        legacyPoints: Number((availLegacy - info.legacyCost).toFixed(2)),
+        militaryAcademyTier: nextTier,
+      },
+    },
+    toastMessage: `Askerî Akademi Kademe ${nextTier}/${info.maxTier} tamamlandı (+%3 Ordu Saldırı · +%3 Ordu Savunma · -${info.goldCost}A · -${info.legacyCost} Miras).`,
+  };
+}
+
+export function investInLogisticsMobilizationDomain(params: {
+  nations: Record<string, Nation>;
+  playerNationId: string;
+}): EmpireActionPatch {
+  const { nations, playerNationId } = params;
+  const p = nations[playerNationId];
+  if (!p) return {};
+
+  const info = computeLogisticsInvestmentCost(p);
+  if (info.currentTier >= info.maxTier) {
+    return {
+      toastMessage:
+        'Lojistik & Seferberlik Kurumu zaten azami kademeye (10/10) ulaştı.',
+    };
+  }
+  const availLegacy = getNationLegacyPoints(p);
+  if (p.treasury < info.goldCost) {
+    return {
+      toastMessage: `Lojistik & Seferberlik yatırımı için yetersiz hazine! (${info.goldCost} Altın gerekli)`,
+    };
+  }
+  if (availLegacy < info.legacyCost) {
+    return {
+      toastMessage: `Lojistik & Seferberlik yatırımı için yetersiz Miras Puanı! (${info.legacyCost} Miras gerekli)`,
+    };
+  }
+
+  const nextTier = info.currentTier + 1;
+  sound.playBuild();
+  return {
+    nations: {
+      ...nations,
+      [playerNationId]: {
+        ...p,
+        treasury: p.treasury - info.goldCost,
+        legacyPoints: Number((availLegacy - info.legacyCost).toFixed(2)),
+        logisticsInvestmentTier: nextTier,
+      },
+    },
+    toastMessage: `Lojistik & Seferberlik Kurumu Kademe ${nextTier}/${info.maxTier} tamamlandı (+%4 İnsan Gücü · -%2,5 Ordu Bakımı · -${info.goldCost}A · -${info.legacyCost} Miras).`,
+  };
+}
+
+export function investInCapitalDevelopmentDomain(params: {
+  nations: Record<string, Nation>;
+  territories: Record<string, Territory>;
+  playerNationId: string;
+}): EmpireActionPatch {
+  const { nations, territories, playerNationId } = params;
+  const p = nations[playerNationId];
+  if (!p) return {};
+
+  const info = computeCapitalInvestmentCost(p);
+  if (info.currentTier >= info.maxTier) {
+    return {
+      toastMessage: 'Başkent Gelişimi zaten azami kademeye (10/10) ulaştı.',
+    };
+  }
+  const availLegacy = getNationLegacyPoints(p);
+  if (p.treasury < info.goldCost) {
+    return {
+      toastMessage: `Başkent Gelişimi için yetersiz hazine! (${info.goldCost} Altın gerekli)`,
+    };
+  }
+  if (availLegacy < info.legacyCost) {
+    return {
+      toastMessage: `Başkent Gelişimi için yetersiz Miras Puanı! (${info.legacyCost} Miras gerekli)`,
+    };
+  }
+
+  const capitalTerr =
+    (p.capitalTerritoryId ? territories[p.capitalTerritoryId] : undefined) ||
+    Object.values(territories).find(
+      (t) => t && t.ownerId === playerNationId && t.isCapital
+    );
+  const canGrowCapital =
+    Boolean(capitalTerr) &&
+    capitalTerr!.ownerId === playerNationId &&
+    !capitalTerr!.isOccupied;
+
+  const nextTier = info.currentTier + 1;
+  const capLabel = capitalTerr ? cleanProvinceName(capitalTerr.name) : 'Başkent';
+  sound.playBuild();
+
+  return {
+    nations: {
+      ...nations,
+      [playerNationId]: {
+        ...p,
+        treasury: p.treasury - info.goldCost,
+        legacyPoints: Number((availLegacy - info.legacyCost).toFixed(2)),
+        capitalInvestmentTier: nextTier,
+      },
+    },
+    ...(canGrowCapital && capitalTerr
+      ? {
+          territories: {
+            ...territories,
+            [capitalTerr.id]: {
+              ...capitalTerr,
+              baseGdp: (capitalTerr.baseGdp || 20) + 4,
+              population: (capitalTerr.population || 100) + 12,
+            },
+          },
+        }
+      : {}),
+    toastMessage: `Başkent Gelişimi (${capLabel}) Kademe ${nextTier}/${info.maxTier} tamamlandı (+0,5/ay Miras · +%1,5 Vergi & Üretim · +5 Bilim Tavanı${
+      canGrowCapital ? ' · +4 Başkent Üretimi' : ''
+    } · -${info.goldCost}A · -${info.legacyCost} Miras).`,
   };
 }

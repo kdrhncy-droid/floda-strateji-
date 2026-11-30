@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.5.0';
+export const APP_VERSION = '1.6.0';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,22 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.6.0',
+    title: 'AoH3 Tam Ekran Teknoloji Ağacı, 16 Medeniyet Mirası, Yağlıboya İkonlar & Görsel Optimizasyon',
+    dateLabel: 'Kasım 2026',
+    isCurrent: true,
+    highlights: [
+      'AoH3 Tam Ekran Teknoloji Ağacı & Akıllı Rota Kuyruğu: 12 Çağ (96 teknoloji) arasında kıvrımlı ön koşul hatları, gelecek teknolojilere tek tıkla otomatik adım adım rota kurma, sadeleştirilmiş tek satır üst şerit, sabit Çağ I–XII başlıkları ve kompakt yüzer inceleme kartı eklendi.',
+      'Teknoloji Kartları & Medeniyet Avantajları Yenilemesi: Gereksiz "Aktif Araştırma" ve "Araştırılıyor (%)" kalabalığı kaldırılarak kart üzerinde açılan kare yağlıboya önizlemeleri ve 5 kademeli AoH3 tarzı Medeniyet Avantajları düzeni oluşturuldu.',
+      '16 Medeniyet Mirası & Panoramik Galeri: Medeniyet Mirası sistemi 4 dalda toplam 16 mirasa (48 kademe) çıkarıldı, miras puanı maliyetleri artırılıp dengelendi; her dal için 4 parçalı panoramik yağlıboya galeri ve Bölgesel Refah, İmparatorluk Darphanesi, Kurumsal Vergi Reformu, Sefer İkmali, Muhafız Geleneği, İstihkâm Doktrini, Elçilik Ağı ile Çifte İttifak Sözleşmesi bonusları eklendi.',
+      'AoH3 Yağlıboya İkon Seti & Yatırım Görselleri: Üst HUD, alt menü çubuğu, harita katmanları, diplomasi aksiyonları ve kalıcı devlet yatırımları özgün AoH3 yağlıboya ikon ve sahnelerle yenilendi.',
+      'JPEG Görsel Sıkıştırma & Yükleme Hızı: Yeni eklenen tüm HUD, menü, diplomasi, yatırım ve miras yağlıboya JPEG görselleri kalite kaybı olmadan küçültülerek toplam görsel paketi 26 MB’tan 5,7 MB’a (%78 tasarruf) indirildi.',
+    ],
+  },
+  {
     version: '1.5.0',
     title: 'Gerçekçi Diplomasi Kuralları, 5 Yıllık Paktlar, Bayrak Kısayolu & Görsel Performans',
     dateLabel: 'Kasım 2026',
-    isCurrent: true,
     highlights: [
       'Dinamik İttifak & Ticaret Kontenjanları: Devlet ölçeği, Diplomasi Teşkilatı/Tüccar Meclisi mirasları ve teknolojilere göre ölçeklenen gerçekçi müttefik/ticaret sınırları; senaryo başlangıcındaki aşırı pakt yığılmaları dengelendi.',
       'Coğrafi Mesafe, Deniz Erişimi & İdeoloji Uyumu: Kıta aşırı uzak devletlerin veya keskin zıt ideolojilerin ortak savaş düşmanı olmadan mantıksız askeri pakt kurması engellendi; şeffaf jeopolitik kabul hesabı eklendi.',
@@ -77,17 +89,17 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
 
 export const UPCOMING_ROADMAP: RoadmapMilestone[] = [
   {
-    targetVersion: '1.6.0',
-    title: 'Askerî Akademi, Başkent Taşıma & Taksitli Kredi Sistemi',
+    targetVersion: '1.7.0',
+    title: 'Başkent Taşıma, Eyalet Net Geliri & Taksitli Kredi Sistemi',
     statusLabel: 'Sıradaki Güncelleme',
     items: [
-      'Askerî Akademi & Kurmay Sistemi: Doğrudan ordulara atanan uzman generaller ve akademi gelenekleri.',
+      'Kurmay & Uzman General Atamaları: Ordulara özel komutan bonusları ve savaş alanı doktrinleri.',
       'Başkent Taşıma & Eyalet Net Gelir Göstergesi: Stratejik başkent değişimi ve il bazlı şeffaf gelir/gider dökümü.',
       'Taksitli Kredi & Devlet Tahvili Sistemi: Savaş veya büyük altyapı hamleleri için kontrollü borçlanma ve vade yönetimi.',
     ],
   },
   {
-    targetVersion: '1.7.0+',
+    targetVersion: '1.8.0+',
     title: 'Tarihsel Görev Ağaçları, Ticaret Filoları & Dinamik Koalisyon Antlaşmaları',
     statusLabel: 'Planlanan',
     items: [

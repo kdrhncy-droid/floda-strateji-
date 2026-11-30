@@ -770,6 +770,8 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         timelapseMode,
         garrisonPulseUntilMs: garrisonPulseUntilRef.current,
         nowMs: Date.now(),
+        gameMode,
+        onAssetReady: () => setViewportRevision((v) => v + 1),
       });
 
       ctx.restore();

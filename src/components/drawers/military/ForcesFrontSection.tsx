@@ -8,7 +8,7 @@ import {
   SeaArmy,
   Territory,
 } from "../../../types/game";
-import { cleanProvinceName } from "../../../utils/formatters";
+import { cleanProvinceName, formatTroopsShort } from "../../../utils/formatters";
 import { sound } from "../../../utils/soundEngine";
 import { AoH3GlyphSvg } from "../../illustrations/AoH3Illustrations";
 
@@ -68,7 +68,7 @@ export const ForcesFrontSection: React.FC<ForcesFrontSectionProps> = ({
         <div className="lg:col-span-6 rounded-2xl bg-[#14100c] border border-[#caa15a]/40 p-3.5 flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="text-xs font-display font-bold text-[#f3ead7]">
-              {(totalStandingArmy / 1000).toFixed(1)}B Toplam Kuvvet
+              {formatTroopsShort(totalStandingArmy)} Toplam Kuvvet
             </div>
             <div className="text-[11px] text-[#b8a990] font-mono-num">
               {allPlayerArmies.length} Konuşlu Garnizon ·{" "}
@@ -225,8 +225,8 @@ export const ForcesFrontSection: React.FC<ForcesFrontSectionProps> = ({
                       <div className="flex items-center justify-between text-xs font-bold text-[#f3ead7]">
                         <span className="truncate">{terrName}</span>
                         <span className="font-mono-num text-[11px] text-[#e0b86e]">
-                          {(btl.attackerTroops / 1000).toFixed(1)}B vs{" "}
-                          {(btl.defenderTroops / 1000).toFixed(1)}B
+                          {formatTroopsShort(btl.attackerTroops)} vs{" "}
+                          {formatTroopsShort(btl.defenderTroops)}
                         </span>
                       </div>
                       <div className="mt-1.5 w-full h-1.5 rounded-full bg-[#caa15a] overflow-hidden">
@@ -302,7 +302,7 @@ export const ForcesFrontSection: React.FC<ForcesFrontSectionProps> = ({
                           </span>
                         </span>
                         <span className="font-mono-num text-[11px] text-[#e0b86e] shrink-0">
-                          {(mv.troops / 1000).toFixed(1)}B
+                          {formatTroopsShort(mv.troops)}
                         </span>
                       </div>
                       <div className="mt-1.5 w-full h-1.5 rounded-full bg-[#2a2117] overflow-hidden">
@@ -358,7 +358,7 @@ export const ForcesFrontSection: React.FC<ForcesFrontSectionProps> = ({
                         {fleet.name}
                       </div>
                       <div className="text-[10.5px] font-mono-num text-[#e0b86e]">
-                        {(fleet.troops / 1000).toFixed(1)}B Asker
+                        {formatTroopsShort(fleet.troops)} Asker
                       </div>
                     </div>
                   </button>
@@ -433,7 +433,7 @@ export const ForcesFrontSection: React.FC<ForcesFrontSectionProps> = ({
                           {cleanProvinceName(terr.name)}
                         </span>
                         <span className="text-[11px] font-mono-num font-extrabold text-[#e0b86e] shrink-0">
-                          {(terr.garrison / 1000).toFixed(1)}B
+                          {formatTroopsShort(terr.garrison)}
                         </span>
                       </div>
                       <div className="mt-1 w-full h-1 rounded-full bg-[#3b2f21] overflow-hidden flex">
