@@ -24,6 +24,72 @@ export function getBaseProjectionScale(width: number, height: number): number {
   return Math.max(150, Math.min(width / 4.2, height / 2.35));
 }
 
+/**
+ * Builds a high-density 1°-sampled SVG path of the projected Earth boundary
+ * (`lon = ±180°, lat = ±90°`). Unlike `geoPath({ type: 'Sphere' })`—which uses
+ * coarse ~10° chords that cut slightly inside convex antimeridian curves—this
+ * traces the exact curved Natural Earth globe silhouette without secant gaps.
+ */
+export function buildSmoothSphereSvgPath(projection: GeoProjection): string {
+  const cmds: string[] = [];
+  const pushPt = (lon: number, lat: number) => {
+    const pt = projection([lon, lat]);
+    if (!pt || !Number.isFinite(pt[0]) || !Number.isFinite(pt[1])) return;
+    const prefix = cmds.length === 0 ? 'M' : 'L';
+    cmds.push(`${prefix}${pt[0].toFixed(2)},${pt[1].toFixed(2)}`);
+  };
+
+  for (let lat = -90; lat <= 90; lat += 1) {
+    pushPt(-180, lat);
+  }
+  for (let lon = -176; lon <= 176; lon += 4) {
+    pushPt(lon, 90);
+  }
+  for (let lat = 90; lat >= -90; lat -= 1) {
+    pushPt(180, lat);
+  }
+  for (let lon = 176; lon >= -176; lon -= 4) {
+    pushPt(lon, -90);
+  }
+
+  if (cmds.length === 0) return '';
+  cmds.push('Z');
+  return cmds.join('');
+}
+
+export function buildSmoothSpherePath2D(
+  projection: GeoProjection
+): Path2D | null {
+  if (typeof Path2D === 'undefined') return null;
+  const d = buildSmoothSphereSvgPath(projection);
+  return d ? new Path2D(d) : null;
+}
+
+export function isProjectedPointInsideSphere(
+  projection: GeoProjection,
+  mapX: number,
+  mapY: number
+): boolean {
+  const topPt = projection([0, 90]);
+  const botPt = projection([0, -90]);
+  if (topPt && botPt) {
+    const minY = Math.min(topPt[1], botPt[1]);
+    const maxY = Math.max(topPt[1], botPt[1]);
+    if (mapY < minY - 0.5 || mapY > maxY + 0.5) return false;
+  }
+  const inv = projection.invert?.([mapX, mapY]);
+  if (!inv || !Number.isFinite(inv[0]) || !Number.isFinite(inv[1])) {
+    return false;
+  }
+  if (Math.abs(inv[1]) > 90.05) return false;
+  const edgeW = projection([-180, inv[1]]);
+  const edgeE = projection([180, inv[1]]);
+  if (edgeW && edgeE) {
+    if (mapX < edgeW[0] - 0.5 || mapX > edgeE[0] + 0.5) return false;
+  }
+  return Math.abs(inv[0]) <= 180.05;
+}
+
 let prewarmedGeometryCache: MapGeometryCache | null = null;
 
 export function getPrewarmedMapGeometryCache(
@@ -108,7 +174,8 @@ export async function prewarmMapGeometryCacheChunked(params: {
   if (isCancelled?.()) return null;
   spatialTree.load(bulkItems);
 
-  const sphereStr = svgPathGen({ type: 'Sphere' });
+  const sphereStr =
+    buildSmoothSphereSvgPath(projection) || svgPathGen({ type: 'Sphere' });
   const gratStr = svgPathGen(geoGraticule10());
 
   const built: MapGeometryCache = {
@@ -164,7 +231,8 @@ export function buildMapGeometryCache(
 
   spatialTree.load(bulkItems);
 
-  const sphereStr = svgPathGen({ type: 'Sphere' });
+  const sphereStr =
+    buildSmoothSphereSvgPath(projection) || svgPathGen({ type: 'Sphere' });
   const gratStr = svgPathGen(geoGraticule10());
 
   const built: MapGeometryCache = {
@@ -211,6 +279,10 @@ export function hitTestTerritoryAtPoint(params: {
   zoomK: number;
 }): string | null {
   const { cache, territories, projection, mapX, mapY, coords, zoomK } = params;
+
+  if (!isProjectedPointInsideSphere(projection, mapX, mapY)) {
+    return null;
+  }
 
   // 1. O(log N) RBush spatial query for candidate polygons containing [mapX, mapY]
   const candidates = cache.spatialTree.search({

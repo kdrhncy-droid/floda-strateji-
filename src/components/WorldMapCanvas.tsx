@@ -14,6 +14,10 @@ import {
   renderSeaArmiesLayer,
 } from '../map/mapPolygonRenderer';
 import {
+  isSnowfallSeasonActive,
+  renderFallingSnowOverlay,
+} from '../map/snowEffectRenderer';
+import {
   buildMapGeometryCache,
   getBaseProjectionScale,
   getPrewarmedMapGeometryCache,
@@ -765,6 +769,26 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         foreignArmyMinZoom: frameArmyThresholds.foreignArmyMinZoom,
       });
 
+      // 2c. Live multi-layer parallax winter snowfall (strictly clipped inside Earth globe)
+      if (
+        !timelapseMode &&
+        seasonalSnowEnabled &&
+        (mapMode === 'POLITICAL' || mapMode === 'WEATHER')
+      ) {
+        renderFallingSnowOverlay({
+          ctx,
+          width,
+          height,
+          transform,
+          projection,
+          spherePath: cache.spherePath,
+          tick,
+          gameMode,
+          graphicsQuality,
+          nowMs: frameNowMs,
+        });
+      }
+
       // 3. Draw dynamic province labels, army shields, and live battle widgets
       renderMapLabelsAndBattles({
         ctx,
@@ -802,19 +826,30 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     const hasActivePulses = Object.values(garrisonPulseUntilRef.current).some(
       (until) => until > Date.now()
     );
+    const hasSmoothMarch =
+      smoothArmyAnimations && movements.length > 0 && speed > 0;
+    const hasActiveSnowfall =
+      !timelapseMode &&
+      seasonalSnowEnabled &&
+      (mapMode === 'POLITICAL' || mapMode === 'WEATHER') &&
+      transform.k <= 9.5 &&
+      isSnowfallSeasonActive(tick, gameMode);
 
-    // Run lightweight 60 FPS overlay interpolation while armies are marching or garrison pulse glow is active
-    if (
-      (smoothArmyAnimations && movements.length > 0 && speed > 0) ||
-      hasActivePulses
-    ) {
+    // Run lightweight overlay animation while armies march, garrison pulses glow, or winter snow falls
+    if (hasSmoothMarch || hasActivePulses || hasActiveSnowfall) {
       let rafId = 0;
+      let lastDrawTs = performance.now();
       const step = (ts: number) => {
-        drawOverlayFrame(ts);
         const stillPulsing = Object.values(garrisonPulseUntilRef.current).some(
           (until) => until > Date.now()
         );
-        if ((smoothArmyAnimations && movements.length > 0 && speed > 0) || stillPulsing) {
+        const needs60Fps = hasSmoothMarch || stillPulsing;
+        const minFrameIntervalMs = needs60Fps ? 0 : 28;
+        if (ts - lastDrawTs >= minFrameIntervalMs) {
+          lastDrawTs = ts;
+          drawOverlayFrame(ts);
+        }
+        if (needs60Fps || hasActiveSnowfall) {
           rafId = window.requestAnimationFrame(step);
         }
       };

@@ -2,7 +2,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { geoNaturalEarth1, geoPath } from 'd3-geo';
 import { ChevronDown, ChevronUp, Crosshair, Minus, Plus } from 'lucide-react';
 import { GeoCountryFeature } from '../../engine/worldBuilder';
-import { getBaseProjectionScale } from '../../map/spatialIndex';
+import {
+  buildSmoothSpherePath2D,
+  getBaseProjectionScale,
+} from '../../map/spatialIndex';
 import { MapMode, Nation, Territory } from '../../types/game';
 import { sound } from '../../utils/soundEngine';
 import {
@@ -180,8 +183,16 @@ export const AoH3Minimap: React.FC<AoH3MinimapProps> = ({
     if (!ctx) return;
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#0a1826';
+    ctx.fillStyle = '#07121e';
     ctx.fillRect(0, 0, MINI_WIDTH, MINI_HEIGHT);
+
+    const miniSpherePath = buildSmoothSpherePath2D(miniProjection);
+    ctx.save();
+    if (miniSpherePath) {
+      ctx.fillStyle = '#0d1e30';
+      ctx.fill(miniSpherePath);
+      ctx.clip(miniSpherePath);
+    }
 
     const paths = ensurePaths();
     const liveTerritories = territoriesRef.current;
@@ -205,6 +216,13 @@ export const AoH3Minimap: React.FC<AoH3MinimapProps> = ({
       const path = paths[feat.id];
       if (!path) continue;
       ctx.stroke(path);
+    }
+
+    ctx.restore();
+    if (miniSpherePath) {
+      ctx.strokeStyle = 'rgba(165, 198, 226, 0.22)';
+      ctx.lineWidth = 0.7;
+      ctx.stroke(miniSpherePath);
     }
 
     const vignette = ctx.createRadialGradient(

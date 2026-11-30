@@ -22,6 +22,16 @@ import {
   getMapLabelThresholds,
   shouldRenderProductionQueueBadge,
 } from './mapLabelsAndUnitsRenderer';
+import {
+  buildSmoothSphereSvgPath,
+  getBaseProjectionScale,
+  isProjectedPointInsideSphere,
+} from './spatialIndex';
+import {
+  getSnowfallIntensityAtCoords,
+  isSnowfallSeasonActive,
+} from './snowEffectRenderer';
+import { geoNaturalEarth1, geoPath } from 'd3-geo';
 import { GameModeId } from '../types/game';
 
 test('OwnershipRevisionTracker skips increments on garrison/economy ticks and bumps on ownerId change', () => {
@@ -235,21 +245,98 @@ test('productionBadgeRenderer centers badges squarely on city coordinates and re
   assert.ok(armorUrl.includes('tank'), 'WW2 armor recruitment uses tank artwork');
 });
 
-test('shouldRenderProductionQueueBadge hides BUILD and RECRUIT badges at zoomed-out macro country overview and shows them when zoomed into cities', () => {
+test('shouldRenderProductionQueueBadge & army thresholds hide armies/badges across zoomed-out country overview (including 2.45x regional view) and show country names', () => {
   const desktopLabels = getMapLabelThresholds('BALANCED', false);
   const desktopArmy = getArmyVisibilityZoomThresholds(desktopLabels, 'POLITICAL');
-  // Desktop BALANCED threshold = 2.15: zoomed-out country overview (< 2.15) hides BUILD & RECRUIT badges
-  assert.equal(shouldRenderProductionQueueBadge(1.0, desktopLabels, desktopArmy), false);
-  assert.equal(shouldRenderProductionQueueBadge(1.4, desktopLabels, desktopArmy), false);
-  assert.equal(shouldRenderProductionQueueBadge(2.14, desktopLabels, desktopArmy), false);
-  assert.equal(shouldRenderProductionQueueBadge(2.15, desktopLabels, desktopArmy), true);
-  assert.equal(shouldRenderProductionQueueBadge(3.2, desktopLabels, desktopArmy), true);
 
-  // DETAILED density threshold = 1.85: hidden at macro overview (< 1.85), shown at city/province zoom (>= 1.85)
+  // Regional/country overview (e.g. 1.0x..3.09x, including default 2.45x camera) keeps country names ON and armies/badges OFF
+  assert.ok(desktopLabels.nationNameMaxZoom >= 3.05);
+  assert.equal(desktopArmy.playerArmyMinZoom, desktopLabels.nationNameMaxZoom);
+  assert.equal(shouldRenderProductionQueueBadge(1.0, desktopLabels, desktopArmy), false);
+  assert.equal(shouldRenderProductionQueueBadge(2.45, desktopLabels, desktopArmy), false);
+  assert.equal(shouldRenderProductionQueueBadge(3.09, desktopLabels, desktopArmy), false);
+  assert.equal(shouldRenderProductionQueueBadge(3.1, desktopLabels, desktopArmy), true);
+  assert.equal(shouldRenderProductionQueueBadge(3.8, desktopLabels, desktopArmy), true);
+
+  // DETAILED density threshold = 2.8: hidden at country overview (< 2.8), shown at tactical zoom (>= 2.8)
   const detailedLabels = getMapLabelThresholds('DETAILED', false);
   const detailedArmy = getArmyVisibilityZoomThresholds(detailedLabels, 'POLITICAL');
-  assert.equal(shouldRenderProductionQueueBadge(1.1, detailedLabels, detailedArmy), false);
-  assert.equal(shouldRenderProductionQueueBadge(1.84, detailedLabels, detailedArmy), false);
-  assert.equal(shouldRenderProductionQueueBadge(1.85, detailedLabels, detailedArmy), true);
+  assert.equal(shouldRenderProductionQueueBadge(1.85, detailedLabels, detailedArmy), false);
+  assert.equal(shouldRenderProductionQueueBadge(2.79, detailedLabels, detailedArmy), false);
+  assert.equal(shouldRenderProductionQueueBadge(2.8, detailedLabels, detailedArmy), true);
 });
+
+test('snowEffectRenderer activates realistic winter snowfall over cold/alpine latitudes and excludes deserts & summer hemispheres', () => {
+  // January (tick 10): active season, Moscow & Erzurum snow, Sahara & Singapore stay at 0
+  assert.equal(isSnowfallSeasonActive(10, 'STANDARD_2026'), true);
+  assert.ok(getSnowfallIntensityAtCoords(37.6, 55.75, 10, 'STANDARD_2026') > 0.75);
+  assert.ok(getSnowfallIntensityAtCoords(41.27, 39.9, 10, 'STANDARD_2026') > 0.45);
+  assert.equal(getSnowfallIntensityAtCoords(15.0, 24.0, 10, 'STANDARD_2026'), 0);
+  assert.equal(getSnowfallIntensityAtCoords(103.8, 1.35, 10, 'STANDARD_2026'), 0);
+
+  // July (tick 195): Moscow has 0 snowfall, Patagonia & Southern Andes receive austral winter snow
+  assert.equal(isSnowfallSeasonActive(195, 'STANDARD_2026'), true);
+  assert.equal(getSnowfallIntensityAtCoords(37.6, 55.75, 195, 'STANDARD_2026'), 0);
+  assert.ok(getSnowfallIntensityAtCoords(-70.5, -45.5, 195, 'STANDARD_2026') > 0.5);
+
+  // October (tick 285): transitional autumn month before winter snowfall season
+  assert.equal(isSnowfallSeasonActive(285, 'STANDARD_2026'), false);
+});
+
+test('buildSmoothSphereSvgPath & antimeridian clipping keep 100% of all 1,341 province polygons strictly inside the Earth globe', () => {
+  const world = initializeWorld2026('EMPIRES_1440');
+  const width = 1280;
+  const height = 800;
+  const proj = geoNaturalEarth1()
+    .scale(getBaseProjectionScale(width, height))
+    .translate([width / 2, height / 2]);
+  const pathGen = geoPath(proj);
+
+  const sphereSvg = buildSmoothSphereSvgPath(proj);
+  assert.ok(sphereSvg.startsWith('M') && sphereSvg.endsWith('Z'));
+
+  const sphereRing: [number, number][] = [];
+  const re = /[ML](-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(sphereSvg)) !== null) {
+    sphereRing.push([Number(match[1]), Number(match[2])]);
+  }
+  assert.ok(sphereRing.length > 360);
+
+  const inPoly = (x: number, y: number) => {
+    let inside = false;
+    for (let i = 0, j = sphereRing.length - 1; i < sphereRing.length; j = i++) {
+      const xi = sphereRing[i][0];
+      const yi = sphereRing[i][1];
+      const xj = sphereRing[j][0];
+      const yj = sphereRing[j][1];
+      if (
+        yi > y !== yj > y &&
+        x < ((xj - xi) * (y - yi)) / (yj - yi + 1e-12) + xi
+      ) {
+        inside = !inside;
+      }
+    }
+    return inside;
+  };
+
+  for (const feat of world.features) {
+    const svg = pathGen(feat) || '';
+    const ptRe = /[ML](-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g;
+    let pm: RegExpExecArray | null;
+    while ((pm = ptRe.exec(svg)) !== null) {
+      assert.equal(
+        inPoly(Number(pm[1]), Number(pm[2])),
+        true,
+        `Province ${feat.id} protruded outside Earth globe at (${pm[1]}, ${pm[2]})`
+      );
+    }
+  }
+
+  // Points far outside the globe are rejected by isProjectedPointInsideSphere
+  assert.equal(isProjectedPointInsideSphere(proj, -500, -500), false);
+  const ankaraPt = proj([32.85, 39.92])!;
+  assert.equal(isProjectedPointInsideSphere(proj, ankaraPt[0], ankaraPt[1]), true);
+});
+
 
