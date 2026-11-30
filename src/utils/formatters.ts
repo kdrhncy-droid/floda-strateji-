@@ -27,6 +27,50 @@ export function formatTroopsShort(amount: number, decimals = 1): string {
 }
 
 /**
+ * Compact AoH3 Turkish number formatter for icon-underneath HUD badges ("56", "4.8B", "1.2M").
+ */
+export function formatNumber(amount: number): string {
+  const val = Math.round(amount || 0);
+  const abs = Math.abs(val);
+  const sign = val < 0 ? '-' : '';
+  if (abs >= 1_000_000) {
+    return `${sign}${(abs / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+  }
+  if (abs >= 10_000) {
+    return `${sign}${Math.round(abs / 1_000)}B`;
+  }
+  if (abs >= 1_000) {
+    return `${sign}${(abs / 1_000).toFixed(1).replace(/\.0$/, '')}B`;
+  }
+  return `${val}`;
+}
+
+/**
+ * Territory `population` is stored in thousands (e.g. 4800 = 4.8M citizens).
+ */
+export function formatPopulation(popInThousands: number): string {
+  const valK = Math.max(0, popInThousands || 0);
+  if (valK >= 1_000) {
+    return `${(valK / 1_000).toFixed(1).replace(/\.0$/, '')}M`;
+  }
+  if (valK >= 1) {
+    return `${Math.round(valK)}B`;
+  }
+  return `${Math.round(valK * 1_000)}`;
+}
+
+export function formatTroops(troops: number): string {
+  const val = Math.max(0, Math.round(troops || 0));
+  if (val >= 1_000_000) {
+    return `${(val / 1_000_000).toFixed(2).replace(/\.?0+$/, '')}M`;
+  }
+  if (val >= 1_000) {
+    return `${(val / 1_000).toFixed(1).replace(/\.0$/, '')}B`;
+  }
+  return val.toLocaleString('tr-TR');
+}
+
+/**
  * Normalizes a nation's 2–3 letter flagCode to ASCII uppercase so Turkish locale
  * differences ('i' -> 'İ' vs 'I', 'ş' -> 'Ş', 'ğ' -> 'Ğ') never cause missed flag matches.
  */

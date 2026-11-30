@@ -289,6 +289,14 @@ export function generateAdvisorCandidates(params: {
   const maxSkill = getMaxAdvisorSkillForNation(nation);
   const monthBucket = Math.floor(tick / 30);
 
+  const usedVariants = new Set<number>();
+  for (const s of ADVISOR_SLOTS) {
+    const existing = nation.advisors?.[s];
+    if (existing && typeof existing.portraitVariant === 'number') {
+      usedVariants.add(existing.portraitVariant);
+    }
+  }
+
   return [0, 1, 2].map((idx) => {
     const seed = hashSeed(
       `${nation.id}:${slot}:${monthBucket}:${refreshIndex}:${idx}`
@@ -299,6 +307,12 @@ export function generateAdvisorCandidates(params: {
     const pair = templates[(idx + (seed % templates.length)) % templates.length];
     const jitter = 0.92 + (((seed >>> 15) % 17) / 100);
 
+    let variant = (seed + idx * 7) % 28;
+    for (let step = 0; step < 28 && usedVariants.has(variant); step++) {
+      variant = (variant + 1) % 28;
+    }
+    usedVariants.add(variant);
+
     return {
       id: `adv_${slot.toLowerCase()}_${seed.toString(36)}`,
       slot,
@@ -307,7 +321,7 @@ export function generateAdvisorCandidates(params: {
       hiredYear: year,
       skillLevel: 1,
       maxSkill,
-      portraitVariant: idx % 3,
+      portraitVariant: variant,
       bonuses: [
         {
           kind: pair[0].kind,

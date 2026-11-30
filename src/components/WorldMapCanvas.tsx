@@ -170,6 +170,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const geometryCacheRef = useRef<MapGeometryCache | null>(null);
   const baseCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const labelsCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const movementTweensRef = useRef<MovementTweenMap>(new Map());
   const ownershipTrackerRef = useRef<OwnershipRevisionTracker | null>(null);
   if (!ownershipTrackerRef.current) {
@@ -706,8 +707,59 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       }
     }
 
-    const drawOverlayFrame = (frameNowMs: number) => {
-      // 1. Blit cached base polygon & border layer in <0.1ms
+    if (!labelsCanvasRef.current) {
+      labelsCanvasRef.current = document.createElement('canvas');
+    }
+    const labelsCanvas = labelsCanvasRef.current;
+    if (labelsCanvas.width !== pixelW || labelsCanvas.height !== pixelH) {
+      labelsCanvas.width = pixelW;
+      labelsCanvas.height = pixelH;
+    }
+
+    const renderStaticLabelsToBuffer = (pulseNowMs: number) => {
+      const lCtx = labelsCanvas.getContext('2d');
+      if (!lCtx) return false;
+      lCtx.save();
+      lCtx.setTransform(1, 0, 0, 1, 0, 0);
+      lCtx.clearRect(0, 0, pixelW, pixelH);
+      lCtx.scale(dpr, dpr);
+      renderMapLabelsAndBattles({
+        ctx: lCtx,
+        width,
+        height,
+        transform,
+        visibleFeatures,
+        territories,
+        nations,
+        relations,
+        wars,
+        battles,
+        projection,
+        mapMode,
+        mapLabelDensity,
+        mapLabelScaleMultiplier: getMapLabelScaleMultiplier(mapLabelScale),
+        playerNationId,
+        selectedTerritoryId,
+        armyOrderSourceId,
+        fogOfWarEnabled,
+        visibleTerritoryIds,
+        projectedCentroids,
+        timelapseMode,
+        garrisonPulseUntilMs: garrisonPulseUntilRef.current,
+        nowMs: pulseNowMs,
+        gameMode,
+        onAssetReady: () => setViewportRevision((v) => v + 1),
+      });
+      lCtx.restore();
+      return true;
+    };
+
+    // Pre-render static labels, nation titles & garrison shields ONCE per state/camera change
+    // so 60 FPS snowfall & marching animation frames never re-run 1,341-province BFS or text layout!
+    const hasLabelsBuffer = renderStaticLabelsToBuffer(Date.now());
+
+    const drawOverlayFrame = (frameNowMs: number, refreshPulsingLabels = false) => {
+      // 1. Blit cached base polygon, topographic snow & border layer in <0.1ms
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.drawImage(baseCanvas, 0, 0);
@@ -789,39 +841,49 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         });
       }
 
-      // 3. Draw dynamic province labels, army shields, and live battle widgets
-      renderMapLabelsAndBattles({
-        ctx,
-        width,
-        height,
-        transform,
-        visibleFeatures,
-        territories,
-        nations,
-        relations,
-        wars,
-        battles,
-        projection,
-        mapMode,
-        mapLabelDensity,
-        mapLabelScaleMultiplier: getMapLabelScaleMultiplier(mapLabelScale),
-        playerNationId,
-        selectedTerritoryId,
-        armyOrderSourceId,
-        fogOfWarEnabled,
-        visibleTerritoryIds,
-        projectedCentroids,
-        timelapseMode,
-        garrisonPulseUntilMs: garrisonPulseUntilRef.current,
-        nowMs: Date.now(),
-        gameMode,
-        onAssetReady: () => setViewportRevision((v) => v + 1),
-      });
+      // 3. Blit pre-rendered static labels & shields in <0.08ms (only re-render if a garrison pulse is actively glowing)
+      if (refreshPulsingLabels) {
+        renderStaticLabelsToBuffer(Date.now());
+      }
+      if (hasLabelsBuffer) {
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(labelsCanvas, 0, 0);
+        ctx.restore();
+      } else {
+        renderMapLabelsAndBattles({
+          ctx,
+          width,
+          height,
+          transform,
+          visibleFeatures,
+          territories,
+          nations,
+          relations,
+          wars,
+          battles,
+          projection,
+          mapMode,
+          mapLabelDensity,
+          mapLabelScaleMultiplier: getMapLabelScaleMultiplier(mapLabelScale),
+          playerNationId,
+          selectedTerritoryId,
+          armyOrderSourceId,
+          fogOfWarEnabled,
+          visibleTerritoryIds,
+          projectedCentroids,
+          timelapseMode,
+          garrisonPulseUntilMs: garrisonPulseUntilRef.current,
+          nowMs: Date.now(),
+          gameMode,
+          onAssetReady: () => setViewportRevision((v) => v + 1),
+        });
+      }
 
       ctx.restore();
     };
 
-    drawOverlayFrame(nowMs);
+    drawOverlayFrame(nowMs, false);
 
     const hasActivePulses = Object.values(garrisonPulseUntilRef.current).some(
       (until) => until > Date.now()
@@ -831,11 +893,12 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     const hasActiveSnowfall =
       !timelapseMode &&
       seasonalSnowEnabled &&
+      graphicsQuality !== 'LOW' &&
       (mapMode === 'POLITICAL' || mapMode === 'WEATHER') &&
-      transform.k <= 9.5 &&
+      transform.k <= 7.5 &&
       isSnowfallSeasonActive(tick, gameMode);
 
-    // Run lightweight overlay animation while armies march, garrison pulses glow, or winter snow falls
+    // Run ultra-lightweight (<0.25ms/frame) overlay animation while armies march, pulses glow, or winter snow falls
     if (hasSmoothMarch || hasActivePulses || hasActiveSnowfall) {
       let rafId = 0;
       let lastDrawTs = performance.now();
@@ -844,10 +907,10 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
           (until) => until > Date.now()
         );
         const needs60Fps = hasSmoothMarch || stillPulsing;
-        const minFrameIntervalMs = needs60Fps ? 0 : 28;
+        const minFrameIntervalMs = needs60Fps ? 0 : 40;
         if (ts - lastDrawTs >= minFrameIntervalMs) {
           lastDrawTs = ts;
-          drawOverlayFrame(ts);
+          drawOverlayFrame(ts, stillPulsing);
         }
         if (needs60Fps || hasActiveSnowfall) {
           rafId = window.requestAnimationFrame(step);

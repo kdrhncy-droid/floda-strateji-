@@ -15,9 +15,24 @@ export interface SpatialFeatureItem {
 export interface MapGeometryCache {
   dimsKey: string;
   paths: Record<string, Path2D>;
+  landUnionPath?: Path2D | null;
   spherePath: Path2D | null;
   graticulePath: Path2D | null;
   spatialTree: RBush<SpatialFeatureItem>;
+}
+
+function buildLandUnionPath2D(paths: Record<string, Path2D>): Path2D | null {
+  if (typeof Path2D === 'undefined') return null;
+  const union = new Path2D();
+  let count = 0;
+  for (const key in paths) {
+    const p = paths[key];
+    if (p && typeof union.addPath === 'function') {
+      union.addPath(p);
+      count++;
+    }
+  }
+  return count > 0 ? union : null;
 }
 
 export function getBaseProjectionScale(width: number, height: number): number {
@@ -181,6 +196,7 @@ export async function prewarmMapGeometryCacheChunked(params: {
   const built: MapGeometryCache = {
     dimsKey,
     paths,
+    landUnionPath: hasPath2D ? buildLandUnionPath2D(paths) : null,
     spherePath: hasPath2D && sphereStr ? new Path2D(sphereStr) : null,
     graticulePath: hasPath2D && gratStr ? new Path2D(gratStr) : null,
     spatialTree,
@@ -238,6 +254,7 @@ export function buildMapGeometryCache(
   const built: MapGeometryCache = {
     dimsKey,
     paths,
+    landUnionPath: buildLandUnionPath2D(paths),
     spherePath: sphereStr ? new Path2D(sphereStr) : null,
     graticulePath: gratStr ? new Path2D(gratStr) : null,
     spatialTree,

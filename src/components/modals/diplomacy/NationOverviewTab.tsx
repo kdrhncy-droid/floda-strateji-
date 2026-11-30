@@ -1,24 +1,17 @@
 import React from 'react';
 import {
   AlertTriangle,
-  BookOpen,
   Bot,
-  ChevronRight,
   Coins,
   Compass,
   Crown,
   Flame,
   Handshake,
   MapPin,
-  Scale,
   Shield,
-  Sparkles,
   Swords,
   Timer,
   TrendingDown,
-  TrendingUp,
-  Trophy,
-  Users,
 } from 'lucide-react';
 import {
   ActiveWar,
@@ -38,13 +31,21 @@ import {
 import { useLongPress } from '../../common/EconomySourcesPopover';
 import { NationFlagCanvasBadge } from '../../../map/nationFlagRenderer';
 import { sound } from '../../../utils/soundEngine';
-import { cleanNationName, formatTroopsShort } from '../../../utils/formatters';
+import {
+  cleanNationName,
+  formatNumber,
+  formatTroopsShort,
+} from '../../../utils/formatters';
 import { DiplomaticActionType, PeaceDealType } from '../../drawers/drawerTypes';
 import { AoH3GlyphSvg } from '../../illustrations/AoH3Illustrations';
 import {
   AoH3PaintedEmblem,
   AoH3PaintedEmblemId,
 } from '../../common/AoH3PaintedEmblem';
+import {
+  AoH3StatEmblemItem,
+  AoH3StatEmblemStrip,
+} from '../../common/AoH3StatEmblemStrip';
 
 export interface NationOverviewTabProps {
   summary: NationDiplomacySummary;
@@ -184,21 +185,100 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
     0,
     Math.min(100, Math.round(summary.nation.stability))
   );
-  const stabilityBarColor =
-    stabilityPct >= 40
-      ? 'bg-gradient-to-r from-[#8f6a34] to-[#e0b86e]'
-      : 'bg-rose-500';
   const aePct = Math.max(
     0,
     Math.min(100, Math.round(summary.nation.aggressiveExpansion))
   );
-  const techProgressPct = Math.max(
-    4,
-    Math.min(
-      100,
-      Math.round((techMetrics.techLevel / techMetrics.maxTechLevel) * 100)
+
+  const estRegiments = Math.max(0, Math.round(summary.totalArmy / 1000));
+  const estRegimentCap = Math.max(
+    15,
+    Math.round(
+      Math.max(
+        50_000,
+        summary.provinceCount * 6_500 +
+          Math.min(200_000, Math.round((econ.totalPopulation || 0) * 0.65))
+      ) / 1000
     )
   );
+
+  const nationStatEmblems: AoH3StatEmblemItem[] = [
+    {
+      key: 'provinces',
+      emblemId: 'nav_province',
+      shortValue: String(summary.provinceCount),
+      valueColorClass: 'text-[#fbf4e4]',
+      label: 'Eyalet Sayısı ve Başkent',
+      detail: `${summary.provinceCount} Toprak · Başkent: ${capitalName}`,
+      actionLabel: 'Harita',
+      onAction: onFocusCapital,
+    },
+    {
+      key: 'army',
+      emblemId: 'army',
+      shortValue: `${estRegiments}/${estRegimentCap}`,
+      valueColorClass: 'text-[#e0bc78]',
+      label: 'Alay Sınırı ve Ordu Gücü',
+      detail: `${estRegiments}/${estRegimentCap} Alay (${formatTroopsShort(summary.totalArmy)} Asker · Rez: ${formatTroopsShort(summary.nation.manpower)} · +${econ.dailyManpower}/g)`,
+    },
+    {
+      key: 'economy',
+      emblemId: 'nav_economy',
+      shortValue: formatNumber(economySummary.totalEconomy),
+      valueColorClass: 'text-emerald-300',
+      label: isPlayerNation ? 'Devlet Ekonomisi' : 'Mevcut Ekonomi',
+      detail: isPlayerNation
+        ? `Toplam Ekonomi: ${economySummary.totalEconomy.toLocaleString('tr-TR')} · +${grossDailyIncome.toFixed(1)} / -${totalDailyExpense.toFixed(1)} (Enf %${summary.nation.inflation.toFixed(1)})`
+        : `Toplam Ekonomi: ${economySummary.totalEconomy.toLocaleString('tr-TR')} (Kaynaklar için basılı tutun)`,
+      actionLabel: 'Detay',
+      onAction: onOpenEconomyTab,
+      testId: 'modal-economy-tile',
+      valueTestId: isPlayerNation ? undefined : 'modal-foreign-economy-value',
+      pointerHandlers: economyLongPress,
+    },
+    {
+      key: 'tech',
+      emblemId: 'tech',
+      shortValue: String(techMetrics.techLevel),
+      valueColorClass: 'text-sky-300',
+      label: 'Teknoloji Seviyesi',
+      detail: `Seviye ${techMetrics.techLevel}/${techMetrics.maxTechLevel} (${techCount} Araştırma · +${techMetrics.monthlyTechGrowth}/ay)`,
+    },
+    {
+      key: 'treasury',
+      emblemId: 'gold',
+      shortValue: formatNumber(Math.round(summary.nation.treasury)),
+      valueColorClass: 'text-[#e0b86e]',
+      label: 'Hazine ve Günlük Bilanço',
+      detail: `${Math.round(summary.nation.treasury).toLocaleString('tr-TR')} Altın (${netGoldLabel}/gün)`,
+    },
+    {
+      key: 'population',
+      emblemId: 'population',
+      shortValue: popLabel,
+      valueColorClass: 'text-[#f6ecd7]',
+      label: 'Toplam Nüfus',
+      detail: `${popLabel} Nüfus (+%${monthlyPopGrowthPct}/ay büyüme)`,
+    },
+    {
+      key: 'stability',
+      emblemId: 'nav_government',
+      shortValue: `%${stabilityPct}`,
+      valueColorClass: stabilityPct < 45 ? 'text-rose-300' : 'text-[#f6ecd7]',
+      label: 'İstikrar ve Agresif Genişleme',
+      detail: `İstikrar: %${stabilityPct} · Agresif Genişleme (AE): %${aePct}`,
+    },
+    {
+      key: 'rank',
+      emblemId: 'legacy',
+      shortValue: `#${worldRank}`,
+      valueColorClass: 'text-[#e0b86e]',
+      label: 'Dünya Güç Sıralaması',
+      detail: `Dünya #${worldRank} / ${livingNationsCount} Devlet · Prestij: ${techMetrics.prestige}`,
+      actionLabel: 'Ekonomi',
+      onAction: onOpenEconomyTab,
+    },
+  ];
 
   const aeVal = Math.min(
     100,
@@ -227,258 +307,11 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
         compact
       />
 
-      {/* 8 Visual National Telemetry Tiles */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        {/* 1. Hazine & Günlük Net */}
-        <div className="rounded-xl bg-[#1e1a15] border border-[#3a3126] p-2.5 flex flex-col justify-between gap-1">
-          <div className="flex items-center justify-between text-[10px] text-[#b2a58f]">
-            <span className="inline-flex items-center gap-1.5 font-semibold">
-              <AoH3PaintedEmblem
-                id="gold"
-                size="xs"
-                fallback={<Coins className="w-3.5 h-3.5 text-[#e0b86e]" />}
-              />
-              <span>Hazine</span>
-            </span>
-            <span
-              className={`font-mono-num font-bold ${
-                econ.netDailyGold >= 0 ? 'text-emerald-400' : 'text-rose-400'
-              }`}
-            >
-              {netGoldLabel}/g
-            </span>
-          </div>
-          <div className="font-mono-num text-base font-extrabold text-[#e0b86e] leading-none">
-            {Math.round(summary.nation.treasury).toLocaleString('tr-TR')}
-          </div>
-        </div>
-
-        {/* 2. İstikrar & Halk Düzeni */}
-        <div className="rounded-xl bg-[#1e1a15] border border-[#3a3126] p-2.5 flex flex-col justify-between gap-1.5">
-          <div className="flex items-center justify-between text-[10px] text-[#b2a58f]">
-            <span className="inline-flex items-center gap-1.5 font-semibold">
-              <AoH3PaintedEmblem
-                id="nav_government"
-                size="xs"
-                fallback={<Scale className="w-3.5 h-3.5 text-[#e0b86e]" />}
-              />
-              <span>İstikrar</span>
-            </span>
-            <span
-              className={`font-mono-num font-bold ${
-                aePct >= 50 ? 'text-rose-400' : 'text-[#b2a58f]'
-              }`}
-              title="Agresif Genişleme"
-            >
-              AE %{aePct}
-            </span>
-          </div>
-          <div className="space-y-1">
-            <div className="font-mono-num text-base font-extrabold text-[#f6ecd7] leading-none">
-              %{stabilityPct}
-            </div>
-            <div className="h-1.5 w-full rounded-full bg-black/40 overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-all ${stabilityBarColor}`}
-                style={{ width: `${stabilityPct}%` }}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* 3. Ordu & İnsan Gücü */}
-        <div className="rounded-xl bg-[#1e1a15] border border-[#3a3126] p-2.5 flex flex-col justify-between gap-1">
-          <div className="flex items-center justify-between text-[10px] text-[#b2a58f]">
-            <span className="inline-flex items-center gap-1.5 font-semibold">
-              <AoH3PaintedEmblem
-                id="army"
-                size="xs"
-                fallback={<Swords className="w-3.5 h-3.5 text-[#e0b86e]" />}
-              />
-              <span>Ordu</span>
-            </span>
-            <span className="font-mono-num text-[#d8cbb5] font-semibold">
-              +{econ.dailyManpower}/g
-            </span>
-          </div>
-          <div className="flex items-baseline justify-between gap-1">
-            <span className="font-mono-num text-base font-extrabold text-[#e0bc78] leading-none">
-              {formatTroopsShort(summary.totalArmy)}
-            </span>
-            <span className="font-mono-num text-[10px] text-[#b2a58f]">
-              Rez: {formatTroopsShort(summary.nation.manpower)}
-            </span>
-          </div>
-        </div>
-
-        {/* 4. Nüfus & Büyüme Oranı */}
-        <div className="rounded-xl bg-[#1e1a15] border border-[#3a3126] p-2.5 flex flex-col justify-between gap-1">
-          <div className="flex items-center justify-between text-[10px] text-[#b2a58f]">
-            <span className="inline-flex items-center gap-1.5 font-semibold">
-              <AoH3PaintedEmblem
-                id="population"
-                size="xs"
-                fallback={<Users className="w-3.5 h-3.5 text-[#e0b86e]" />}
-              />
-              <span>Nüfus</span>
-            </span>
-            <span className="font-mono-num font-bold text-[#e0b86e]">
-              +%{monthlyPopGrowthPct}/ay
-            </span>
-          </div>
-          <div className="font-mono-num text-base font-extrabold text-[#f6ecd7] leading-none">
-            {popLabel}
-          </div>
-        </div>
-
-        {/* 5. Teknoloji & Çağ */}
-        <div className="rounded-xl bg-[#1e1a15] border border-[#3a3126] p-2.5 flex flex-col justify-between gap-1.5">
-          <div className="flex items-center justify-between text-[10px] text-[#b2a58f]">
-            <span className="inline-flex items-center gap-1.5 font-semibold">
-              <AoH3PaintedEmblem
-                id="tech"
-                size="xs"
-                fallback={<BookOpen className="w-3.5 h-3.5 text-[#e0b86e]" />}
-              />
-              <span>Teknoloji</span>
-            </span>
-            <span className="font-mono-num font-bold text-[#e0b86e]">
-              {techCount} Tek
-            </span>
-          </div>
-          <div className="space-y-1">
-            <div className="flex items-baseline justify-between">
-              <span className="font-mono-num text-sm font-extrabold text-[#f6ecd7] leading-none">
-                Sv. {techMetrics.techLevel}
-              </span>
-              <span className="font-mono-num text-[10px] text-[#d8cbb5]">
-                +{techMetrics.monthlyTechGrowth}/ay
-              </span>
-            </div>
-            <div className="h-1.5 w-full rounded-full bg-black/40 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-[#8f6a34] to-[#e0b86e] transition-all"
-                style={{ width: `${techProgressPct}%` }}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* 6. Başkent & Toprak */}
-        <button
-          type="button"
-          onClick={onFocusCapital}
-          className="rounded-xl bg-[#1e1a15] hover:bg-[#29221a] border border-[#3a3126] hover:border-[#c89d54]/60 p-2.5 flex flex-col justify-between gap-1 text-left transition-colors cursor-pointer"
-          title="Başkenti haritada göster"
-        >
-          <div className="flex items-center justify-between w-full text-[10px] text-[#b2a58f]">
-            <span className="inline-flex items-center gap-1.5 font-semibold">
-              <AoH3PaintedEmblem
-                id="nav_province"
-                size="xs"
-                fallback={<MapPin className="w-3.5 h-3.5 text-[#e0b86e]" />}
-              />
-              <span>Başkent</span>
-            </span>
-            <span className="font-mono-num font-bold text-[#e0bc78]">
-              {summary.provinceCount} Eyalet
-            </span>
-          </div>
-          <div className="flex items-center justify-between w-full gap-1">
-            <span className="text-sm font-bold text-[#f6ecd7] truncate leading-tight">
-              {capitalName}
-            </span>
-            <ChevronRight className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
-          </div>
-        </button>
-
-        {/* 7. Ekonomi */}
-        <button
-          type="button"
-          data-testid="modal-economy-tile"
-          onPointerDown={economyLongPress.onPointerDown}
-          onPointerUp={economyLongPress.onPointerUp}
-          onPointerLeave={economyLongPress.onPointerLeave}
-          onPointerCancel={economyLongPress.onPointerCancel}
-          onClick={() => {
-            if (economyLongPress.consumeLongPressFlag()) return;
-            sound.playClick();
-            onOpenEconomyTab();
-          }}
-          className="rounded-xl bg-[#1e1a15] hover:bg-[#29221a] border border-[#3a3126] hover:border-[#c89d54]/60 p-2.5 flex flex-col justify-between gap-1 text-left transition-colors cursor-pointer select-none"
-          title="Ekonomi kaynakları ve yatırımlar için basılı tutun"
-        >
-          <div className="flex items-center justify-between w-full text-[10px] text-[#b2a58f]">
-            <span className="inline-flex items-center gap-1.5 font-semibold">
-              <AoH3PaintedEmblem
-                id="nav_economy"
-                size="xs"
-                fallback={<TrendingUp className="w-3.5 h-3.5 text-[#e0b86e]" />}
-              />
-              <span>{isPlayerNation ? 'Ekonomi' : 'Mevcut Ekonomi'}</span>
-            </span>
-            <span className="font-mono-num text-[#d8cbb5]">
-              {isPlayerNation
-                ? `Enf %${summary.nation.inflation.toFixed(1)}`
-                : 'Basılı tut'}
-            </span>
-          </div>
-          {isPlayerNation ? (
-            <div className="flex items-center justify-between w-full gap-1">
-              <span className="font-mono-num text-sm font-extrabold text-emerald-300 leading-none">
-                +{grossDailyIncome.toFixed(1)}/g
-              </span>
-              <span className="font-mono-num text-[10px] text-rose-300/90">
-                -{totalDailyExpense.toFixed(1)}
-              </span>
-            </div>
-          ) : (
-            <div className="flex items-baseline justify-between w-full gap-1">
-              <span
-                data-testid="modal-foreign-economy-value"
-                className="font-mono-num text-base font-extrabold text-[#e0b86e] leading-none"
-              >
-                {economySummary.totalEconomy.toLocaleString('tr-TR')}
-              </span>
-              <span className="text-[9.5px] text-[#9b8e78]">Kaynaklar</span>
-            </div>
-          )}
-        </button>
-
-        {/* 8. Dünya Sıralaması & Prestij */}
-        <button
-          type="button"
-          onClick={() => {
-            sound.playClick();
-            onOpenEconomyTab();
-          }}
-          className="rounded-xl bg-[#1e1a15] hover:bg-[#29221a] border border-[#3a3126] hover:border-[#c89d54]/60 p-2.5 flex flex-col justify-between gap-1 text-left transition-colors cursor-pointer"
-          title="Dünya Güç Sıralaması"
-        >
-          <div className="flex items-center justify-between w-full text-[10px] text-[#b2a58f]">
-            <span className="inline-flex items-center gap-1.5 font-semibold">
-              <AoH3PaintedEmblem
-                id="legacy"
-                size="xs"
-                fallback={<Trophy className="w-3.5 h-3.5 text-[#e0b86e]" />}
-              />
-              <span>Güç Sırası</span>
-            </span>
-            <span className="inline-flex items-center gap-0.5 text-[#e0b86e] font-mono-num">
-              <Sparkles className="w-3 h-3" />
-              {techMetrics.prestige}
-            </span>
-          </div>
-          <div className="flex items-baseline justify-between w-full">
-            <span className="font-mono-num text-base font-extrabold text-[#e0b86e] leading-none">
-              #{worldRank}
-            </span>
-            <span className="text-[10px] text-[#b2a58f] font-mono-num">
-              / {livingNationsCount} Devlet
-            </span>
-          </div>
-        </button>
-      </div>
+      {/* Pure Visual Painted-Emblem National Stat Strip (Only custom visual icons + numbers underneath; tap to reveal name!) */}
+      <AoH3StatEmblemStrip
+        items={nationStatEmblems}
+        testId="nation-overview-emblem-strip"
+      />
 
       {/* Koalisyon / Agresiflik & Savaş Yorgunluğu Göstergesi */}
       <section
