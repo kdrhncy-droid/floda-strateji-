@@ -484,17 +484,47 @@ export function renderCartographicOceanLayer(params: {
     }
     ctx.restore();
 
+    // 4. Clean Two-Step Shallow Coastal Water Shelf (strictly inside spherePath clip so
+    // wide coastal halos near Chukotka/Fiji/polar edges never bleed outside the globe!)
+    if (classifiedBorders && visibleFeatures.length > 0) {
+      const outerShelfW = Math.min(
+        9.2,
+        Math.max(2.8, 6.8 / Math.pow(transform.k, 0.78))
+      );
+      const innerShelfW = Math.min(
+        3.8,
+        Math.max(1.2, 2.7 / Math.pow(transform.k, 0.78))
+      );
+
+      ctx.save();
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+
+      ctx.strokeStyle = 'rgba(34, 86, 128, 0.42)';
+      ctx.lineWidth = outerShelfW;
+      for (const feat of visibleFeatures) {
+        const coastPath = classifiedBorders.get(feat.id)?.coastline;
+        if (coastPath) ctx.stroke(coastPath);
+      }
+
+      ctx.strokeStyle = 'rgba(58, 124, 172, 0.34)';
+      ctx.lineWidth = innerShelfW;
+      for (const feat of visibleFeatures) {
+        const coastPath = classifiedBorders.get(feat.id)?.coastline;
+        if (coastPath) ctx.stroke(coastPath);
+      }
+
+      ctx.restore();
+    }
+
     ctx.restore(); // end spherePath clip
 
     // Crisp subtle dark-slate globe edge
     ctx.lineWidth = 1.1 * invK;
     ctx.strokeStyle = 'rgba(6, 14, 24, 0.85)';
     ctx.stroke(cache.spherePath);
-  }
-
-  // 4. Clean Two-Step Shallow Coastal Water Shelf (Conquerors-style shallow coast -> deep sea)
-  // Painted strictly along water-facing `coastline` Path2D segments before land fills cover the interior.
-  if (classifiedBorders && visibleFeatures.length > 0) {
+  } else if (classifiedBorders && visibleFeatures.length > 0) {
+    // Fallback coastal shelf when spherePath is unavailable (e.g. headless test stub)
     const outerShelfW = Math.min(
       9.2,
       Math.max(2.8, 6.8 / Math.pow(transform.k, 0.78))

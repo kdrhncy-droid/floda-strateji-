@@ -112,7 +112,10 @@ export function getArmyVisibilityZoomThresholds(
   mapMode: MapMode
 ): ArmyVisibilityZoomThresholds {
   if (mapMode === 'MILITARY') {
-    const milMin = Math.max(1.85, Number((labelThresholds.nationNameMaxZoom - 0.25).toFixed(2)));
+    const milMin = Math.max(
+      2.35,
+      Number((labelThresholds.nationNameMaxZoom - 0.35).toFixed(2))
+    );
     return {
       playerArmyMinZoom: milMin,
       enemyBorderArmyMinZoom: milMin,
@@ -145,40 +148,41 @@ export function shouldRenderProductionQueueBadge(
 
 /**
  * Three-stage label LOD:
- *   1. overview  → nation realm names (and capitals as soon as they fit)
- *   2. regional  → capitals + major cities
- *   3. front/district (≥2.4x desktop, ≥2.8x mobile on BALANCED) → districts
- * Density setting still shifts every stage, COMPACT hiding more and
- * DETAILED revealing earlier.
+ *   1. Strategic Country Overview (`< nationNameMaxZoom`, up to ~3.1x desktop / 3.3x mobile) →
+ *      Country realm names are prominently visible across all nations; armies & city clutter are hidden.
+ *   2. Regional Tactical View (`>= capitalNameMinZoom` / `provinceNameMinZoom`) →
+ *      Capitals, major cities, and armies appear cleanly.
+ *   3. Front / District View (`>= districtNameMinZoom`) →
+ *      Sub-province districts appear.
  */
 export function getMapLabelThresholds(
   density: MapLabelDensityOption,
   isMobileViewport: boolean
 ): MapLabelThresholds {
   if (density === 'COMPACT') {
-    const capitalNameMinZoom = isMobileViewport ? 2.65 : 2.45;
+    const capitalNameMinZoom = isMobileViewport ? 3.6 : 3.4;
     return {
       nationNameMaxZoom: capitalNameMinZoom,
       capitalNameMinZoom,
-      provinceNameMinZoom: isMobileViewport ? 3.2 : 2.95,
-      districtNameMinZoom: isMobileViewport ? 3.9 : 3.55,
+      provinceNameMinZoom: isMobileViewport ? 4.35 : 4.05,
+      districtNameMinZoom: isMobileViewport ? 5.4 : 5.1,
     };
   }
   if (density === 'DETAILED') {
-    const capitalNameMinZoom = isMobileViewport ? 2.0 : 1.85;
+    const capitalNameMinZoom = isMobileViewport ? 3.0 : 2.8;
     return {
       nationNameMaxZoom: capitalNameMinZoom,
       capitalNameMinZoom,
-      provinceNameMinZoom: isMobileViewport ? 2.4 : 2.25,
-      districtNameMinZoom: isMobileViewport ? 3.05 : 2.8,
+      provinceNameMinZoom: isMobileViewport ? 3.4 : 3.2,
+      districtNameMinZoom: isMobileViewport ? 4.05 : 3.8,
     };
   }
-  const capitalNameMinZoom = isMobileViewport ? 2.3 : 2.15;
+  const capitalNameMinZoom = isMobileViewport ? 3.3 : 3.1;
   return {
     nationNameMaxZoom: capitalNameMinZoom,
     capitalNameMinZoom,
-    provinceNameMinZoom: isMobileViewport ? 2.8 : 2.6,
-    districtNameMinZoom: isMobileViewport ? 3.5 : 3.2,
+    provinceNameMinZoom: isMobileViewport ? 3.85 : 3.6,
+    districtNameMinZoom: isMobileViewport ? 4.6 : 4.3,
   };
 }
 
@@ -524,10 +528,10 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
       }
 
       // Estimated screen-space width of this nation's core contiguous landmass
-      const singleProvRadius = (isMobileViewport ? 22 : 28) * transform.k;
+      const singleProvRadius = (isMobileViewport ? 24 : 31) * transform.k;
       const spanW = Math.max(
-        singleProvRadius * 1.65,
-        maxX - minX + singleProvRadius * 1.45
+        singleProvRadius * 1.85,
+        maxX - minX + singleProvRadius * 1.65
       );
 
       const rawName = nat.name
@@ -540,80 +544,134 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
             ''
           )
           .trim() || rawName;
+      const ultraShortName =
+        shortName.replace(/oğulları$/i, '').trim() || shortName;
 
       const isPlayer = nationId === playerNationId;
       const isAtWarWithPlayer = warEnemySet.has(nationId);
       const isMajorRealm = pts.length >= 4;
 
-      // Proportional font size that scales smoothly with cluster footprint & zoom
-      const maxFontCap = isMobileViewport ? 13.5 : 16.0;
-      const zoomFactor = Math.max(0.5, Math.min(1.35, transform.k * 0.82));
+      // At very wide world zoom (< 1.25x), skip tiny 1-province micro-states (unless player)
+      if (!isPlayer && pts.length === 1 && transform.k < 1.25) {
+        continue;
+      }
+
+      // Proportional font size that scales boldly across countries up to regional zoom
+      const maxFontCap =
+        (isMobileViewport ? 18.0 : 22.0) * mapLabelScaleMultiplier;
+      const zoomFactor = Math.max(0.58, Math.min(1.85, transform.k * 0.78));
       let fontSize = Math.min(
         maxFontCap,
-        (6.6 + Math.sqrt(pts.length) * 1.6) * zoomFactor
+        (7.2 + Math.sqrt(pts.length) * 1.75) *
+          zoomFactor *
+          mapLabelScaleMultiplier
       );
 
       let displayLabel =
-        transform.k < 0.95 || spanW < 95
+        transform.k < 1.15 || spanW < 110
           ? shortName.toLocaleUpperCase('tr-TR')
           : rawName.toLocaleUpperCase('tr-TR');
 
       let nationFont = `700 ${fontSize.toFixed(1)}px "Cinzel", "Georgia", serif`;
       let measuredW = measureCachedTextWidth(ctx, nationFont, displayLabel);
 
-      // If full name is wider than the country's on-screen span, switch to short name first
+      // Generous horizontal allowance so 1-3 province states remain clearly readable
       const maxAllowedW = Math.max(
-        isPlayer ? 62 : isMajorRealm ? 54 : 44,
-        spanW * 1.24
+        isPlayer ? 84 : isMajorRealm ? 72 : transform.k >= 1.55 ? 68 : 52,
+        spanW * 1.32
       );
-      if (measuredW > maxAllowedW && displayLabel !== shortName.toLocaleUpperCase('tr-TR')) {
+      if (
+        measuredW > maxAllowedW &&
+        displayLabel !== shortName.toLocaleUpperCase('tr-TR')
+      ) {
         displayLabel = shortName.toLocaleUpperCase('tr-TR');
         measuredW = measureCachedTextWidth(ctx, nationFont, displayLabel);
       }
+      if (
+        measuredW > maxAllowedW &&
+        displayLabel !== ultraShortName.toLocaleUpperCase('tr-TR')
+      ) {
+        displayLabel = ultraShortName.toLocaleUpperCase('tr-TR');
+        measuredW = measureCachedTextWidth(ctx, nationFont, displayLabel);
+      }
 
-      // Shrink font size proportionally so the label fits inside the nation's screen footprint
+      // Shrink font size proportionally so the label fits cleanly inside its region
       if (measuredW > maxAllowedW && measuredW > 0) {
-        fontSize = Math.max(5.5, fontSize * (maxAllowedW / measuredW));
+        const minClamp = transform.k >= 1.5 ? 6.6 : 5.8;
+        fontSize = Math.max(minClamp, fontSize * (maxAllowedW / measuredW));
         nationFont = `700 ${fontSize.toFixed(1)}px "Cinzel", "Georgia", serif`;
         measuredW = measureCachedTextWidth(ctx, nationFont, displayLabel);
       }
 
-      // Keep major empires legible even when zoomed out globally
-      const minReadableFont = isPlayer ? 5.6 : isMajorRealm ? 5.6 : 6.4;
+      const minReadableFont = isPlayer ? 5.6 : isMajorRealm ? 5.6 : 5.8;
       if (fontSize < minReadableFont) {
         continue;
       }
 
-      const boxPadX = 4;
-      const boxPadY = 2;
-      const nationBox: PlacedBox = {
-        x1: cx - measuredW / 2 - boxPadX,
-        y1: cy - fontSize / 2 - boxPadY,
-        x2: cx + measuredW / 2 + boxPadX,
-        y2: cy + fontSize / 2 + boxPadY,
-      };
+      const boxPadX = 3;
+      const boxPadY = 1.5;
+      const candidateOffsets: [number, number][] = isPlayer
+        ? [[0, 0]]
+        : [
+            [0, 0],
+            [0, -8],
+            [0, 8],
+            [-10, 0],
+            [10, 0],
+          ];
 
-      if (!isPlayer && collides(nationBox)) {
+      let chosenX = cx;
+      let chosenY = cy;
+      let placedNationBox: PlacedBox | null = null;
+      for (const [ox, oy] of candidateOffsets) {
+        const tx = cx + ox;
+        const ty = cy + oy;
+        const box: PlacedBox = {
+          x1: tx - measuredW / 2 - boxPadX,
+          y1: ty - fontSize / 2 - boxPadY,
+          x2: tx + measuredW / 2 + boxPadX,
+          y2: ty + fontSize / 2 + boxPadY,
+        };
+        if (isPlayer || !collides(box)) {
+          chosenX = tx;
+          chosenY = ty;
+          placedNationBox = box;
+          break;
+        }
+      }
+
+      if (!placedNationBox) {
         continue;
       }
-      placedBoxes.push(nationBox);
+      placedBoxes.push(placedNationBox);
+
+      // Smooth fade only right at the tactical handoff window
+      const fadeWindow = 0.22;
+      const handoffAlpha =
+        transform.k > labelThresholds.nationNameMaxZoom - fadeWindow
+          ? Math.max(
+              0.28,
+              (labelThresholds.nationNameMaxZoom - transform.k) / fadeWindow
+            )
+          : 1;
 
       ctx.save();
+      ctx.globalAlpha = handoffAlpha;
       ctx.font = nationFont;
 
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.lineJoin = 'round';
-      ctx.lineWidth = Math.max(1.8, fontSize * 0.22);
-      ctx.strokeStyle = 'rgba(8, 10, 16, 0.92)';
-      ctx.strokeText(displayLabel, cx, cy);
+      ctx.lineWidth = Math.max(2.1, fontSize * 0.24);
+      ctx.strokeStyle = 'rgba(6, 9, 16, 0.94)';
+      ctx.strokeText(displayLabel, chosenX, chosenY);
 
       ctx.fillStyle = isPlayer
-        ? 'rgba(253, 230, 138, 0.96)'
+        ? 'rgba(253, 230, 138, 0.98)'
         : isAtWarWithPlayer
-        ? 'rgba(254, 202, 202, 0.94)'
-        : 'rgba(245, 238, 220, 0.90)';
-      ctx.fillText(displayLabel, cx, cy);
+        ? 'rgba(254, 202, 202, 0.96)'
+        : 'rgba(248, 242, 228, 0.94)';
+      ctx.fillText(displayLabel, chosenX, chosenY);
       ctx.restore();
     }
   }
@@ -1420,8 +1478,9 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
     }
   }
 
-  // 3. AoH3 Live On-Map Battle Widget (Clean Graphical Flags + Tug-of-War Bar, filtered to player & allied wars)
-  for (const btl of visibleBattles) {
+  // 3. AoH3 Live On-Map Battle Widget (Clean Graphical Flags + Tug-of-War Bar, hidden when zoomed out to Country Overview)
+  if (transform.k >= armyThresholds.playerArmyMinZoom) {
+    for (const btl of visibleBattles) {
     const t = territories[btl.territoryId];
     if (!t) continue;
     const pt = projection(t.centroid);
@@ -1517,5 +1576,6 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
     ctx.fillStyle =
       btl.defenderId === playerNationId ? '#10B981' : '#3B82F6';
     ctx.fillRect(bx + 2 + attBarW, barY, barW - attBarW, 2.5);
+    }
   }
 }

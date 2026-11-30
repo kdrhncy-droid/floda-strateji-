@@ -28,6 +28,13 @@ import {
   upgradeTechAdvantageDomain,
 } from '../../engine/empireAndArmyActions';
 import { resolveSuccessionChoiceDomain } from '../../engine/dynastyAndSuccessionEngine';
+import {
+  changeStateReligionDomain,
+  dismissCourtAdvisorDomain,
+  hireCourtAdvisorDomain,
+  promoteCourtAdvisorDomain,
+  setBattleDoctrineDomain,
+} from '../../engine/courtAdvisorsEngine';
 import { recordTimelapseProgress } from '../../engine/timelapseEngine';
 import { sound } from '../../utils/soundEngine';
 import { GameStoreSlice, GameStoreState } from '../storeTypes';
@@ -65,7 +72,12 @@ type EconomyAndGovernanceSliceKeys =
   | 'investInMilitaryAcademy'
   | 'investInLogisticsMobilization'
   | 'investInCapitalDevelopment'
-  | 'enactReform';
+  | 'enactReform'
+  | 'hireCourtAdvisor'
+  | 'promoteCourtAdvisor'
+  | 'dismissCourtAdvisor'
+  | 'setBattleDoctrine'
+  | 'changeStateReligion';
 
 export const createEconomyAndGovernanceSlice: GameStoreSlice<
   Pick<GameStoreState, EconomyAndGovernanceSliceKeys>
@@ -433,6 +445,52 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
         relations: s.relations,
         playerNationId: s.playerNationId,
         gameMode: s.gameMode,
+      })
+    ),
+
+  hireCourtAdvisor: (advisor) =>
+    set((s) =>
+      hireCourtAdvisorDomain({
+        nations: s.nations,
+        playerNationId: s.playerNationId,
+        advisor,
+      })
+    ),
+
+  promoteCourtAdvisor: (slot) =>
+    set((s) =>
+      promoteCourtAdvisorDomain({
+        nations: s.nations,
+        playerNationId: s.playerNationId,
+        slot,
+      })
+    ),
+
+  dismissCourtAdvisor: (slot) =>
+    set((s) =>
+      dismissCourtAdvisorDomain({
+        nations: s.nations,
+        playerNationId: s.playerNationId,
+        slot,
+      })
+    ),
+
+  setBattleDoctrine: (doctrineId) =>
+    set((s) =>
+      setBattleDoctrineDomain({
+        nations: s.nations,
+        playerNationId: s.playerNationId,
+        doctrineId,
+      })
+    ),
+
+  changeStateReligion: (newReligion) =>
+    set((s) =>
+      changeStateReligionDomain({
+        nations: s.nations,
+        territories: s.territories,
+        playerNationId: s.playerNationId,
+        newReligion,
       })
     ),
 });

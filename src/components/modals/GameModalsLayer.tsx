@@ -39,6 +39,7 @@ import { WarDeclarationModal } from './WarDeclarationModal';
 import { LegacyFullscreenModal } from './LegacyFullscreenModal';
 import { FullScreenTechTreeModal } from './FullScreenTechTreeModal';
 import { WorldRankingsModal } from './WorldRankingsModal';
+import { AoH3CouncilModal } from './AoH3CouncilModal';
 
 const CampaignOutcomeModal = lazy(() =>
   import('./CampaignOutcomeModal').then((m) => ({
@@ -97,6 +98,10 @@ interface GameModalsLayerProps {
   setShowTechTreeModal: (show: boolean) => void;
   showWorldRankingsModal?: boolean;
   setShowWorldRankingsModal?: (show: boolean) => void;
+  showCouncilModal?: boolean;
+  councilInitialTab?: 'COUNCIL' | 'INVESTMENTS' | 'MORE';
+  setShowCouncilModal?: (show: boolean) => void;
+  playerWorldRank?: number;
   activeWarModalId: string | null;
   pendingWarDeclarationTargetId: string | null;
   warJustifications: WarJustification[];
@@ -157,6 +162,10 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
   setShowTechTreeModal,
   showWorldRankingsModal = false,
   setShowWorldRankingsModal,
+  showCouncilModal = false,
+  councilInitialTab = 'COUNCIL',
+  setShowCouncilModal,
+  playerWorldRank = 1,
   activeWarModalId,
   pendingWarDeclarationTargetId,
   warJustifications,
@@ -271,6 +280,52 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
             currentCampaignTimelapse={actions.getLiveTimelapseSnapshot()}
             currentCampaignHasLiveSession={screenState !== 'TITLE_MENU'}
             onShowToast={actions.showToast}
+          />
+        )}
+
+        {inActiveCampaignView && showCouncilModal && playerNation && (
+          <AoH3CouncilModal
+            playerNation={playerNation}
+            nations={nations}
+            territories={territories}
+            tick={tick}
+            gameMode={gameMode}
+            playerWorldRank={playerWorldRank}
+            initialTab={councilInitialTab}
+            onClose={() => setShowCouncilModal?.(false)}
+            onHireCourtAdvisor={actions.hireCourtAdvisor}
+            onPromoteCourtAdvisor={actions.promoteCourtAdvisor}
+            onDismissCourtAdvisor={actions.dismissCourtAdvisor}
+            onSetBattleDoctrine={actions.setBattleDoctrine}
+            onChangeStateReligion={actions.changeStateReligion}
+            onChangeIdeology={actions.changeIdeology}
+            onStartMissionary={actions.startMissionary}
+            onEnactReform={actions.enactReform}
+            onFormEmpire={actions.formEmpire}
+            onUpgradeNationalTaxInfrastructure={
+              actions.upgradeNationalTaxInfrastructure
+            }
+            onInvestInResearchAcademy={actions.investInResearchAcademy}
+            onInvestInMilitaryAcademy={actions.investInMilitaryAcademy}
+            onInvestInLogisticsMobilization={
+              actions.investInLogisticsMobilization
+            }
+            onInvestInCapitalDevelopment={actions.investInCapitalDevelopment}
+            onOpenTechTree={() => setShowTechTreeModal(true)}
+            onOpenLegacyModal={onOpenLegacyModal}
+            onOpenAdvantages={() => {
+              if (onOpenAdvantages) {
+                onOpenAdvantages();
+              } else {
+                onSetActiveTab('GOVERNMENT');
+              }
+            }}
+            onOpenReformsDrawer={() => onSetActiveTab('GOVERNMENT')}
+            onOpenWorldRankings={() => setShowWorldRankingsModal?.(true)}
+            onFocusTerritory={(tid) => {
+              setShowCouncilModal?.(false);
+              actions.selectTerritory(tid);
+            }}
           />
         )}
 

@@ -22,10 +22,8 @@ import {
 } from '../engine/worldBuilder';
 import { findCorridorTransitNationsAStar } from '../engine/pathfindingEngine';
 import { reconstructSupplyLinePath } from '../engine/supplyLineEngine';
-import {
-  computeProvinceSnowOverlayOpacity,
-  getProvinceWeather,
-} from '../engine/seasonalWeatherEngine';
+import { getProvinceWeather } from '../engine/seasonalWeatherEngine';
+import { renderProvinceGroundSnow } from './snowEffectRenderer';
 import { formatTroopsShort } from '../utils/formatters';
 import {
   ActiveWar,
@@ -252,10 +250,15 @@ export function renderOceanAndPolygons(params: {
     seasonalSnowEnabled,
   });
 
-  // Enter World Space for Land Polygons, Borders & Overlays
+  // Enter World Space for Land Polygons, Borders & Overlays (strictly clipped inside Earth globe!)
   ctx.save();
   ctx.translate(transform.x, transform.y);
   ctx.scale(transform.k, transform.k);
+
+  ctx.save();
+  if (cache.spherePath) {
+    ctx.clip(cache.spherePath);
+  }
 
   const _unusedOrderId = armyOrderSourceId;
   void _unusedOrderId;
@@ -324,32 +327,20 @@ export function renderOceanAndPolygons(params: {
       ctx.stroke(path2d);
     }
 
-    // Conquerors 3.1 Seasonal Snow Cover (POLITICAL map only; fades out smoothly on zoom-in)
+    // Conquerors 3.1 Realistic Multi-Tone Seasonal Snow & Frost Cover (POLITICAL map; fades smoothly on zoom-in)
     if (seasonalSnowEnabled && mapMode === 'POLITICAL') {
-      const snow = computeProvinceSnowOverlayOpacity({
+      renderProvinceGroundSnow({
+        ctx,
+        path2d,
         territory: t,
+        projection,
         tick,
         gameMode,
         zoomK: transform.k,
+        zoomBorderScale,
+        hasIntel,
         provinceHash01: hashStringToUnit(t.id),
       });
-      if (snow.fillAlpha > 0.005) {
-        const intelFactor = hasIntel ? 1 : 0.55;
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = `rgba(241, 248, 255, ${(
-          snow.fillAlpha * intelFactor
-        ).toFixed(4)})`;
-        ctx.fill(path2d);
-        if (snow.isSevere && transform.k <= 3.6) {
-          ctx.lineWidth = (0.7 * zoomBorderScale) / transform.k;
-          ctx.strokeStyle = `rgba(226, 242, 254, ${(
-            snow.fillAlpha *
-            0.55 *
-            intelFactor
-          ).toFixed(4)})`;
-          ctx.stroke(path2d);
-        }
-      }
     }
 
     // Conquerors 3.1 Soft Inner Country Border Glow (clipped strictly inside the province)
@@ -700,6 +691,14 @@ export function renderOceanAndPolygons(params: {
 
       ctx.restore();
     });
+  }
+
+  // End Earth globe clip and draw crisp cartographic globe rim on top of any edge-touching land/borders
+  ctx.restore();
+  if (cache.spherePath) {
+    ctx.lineWidth = 1.4 / transform.k;
+    ctx.strokeStyle = 'rgba(4, 10, 18, 0.94)';
+    ctx.stroke(cache.spherePath);
   }
 
   // Exit World Space back to crisp Screen Space

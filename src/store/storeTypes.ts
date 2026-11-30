@@ -1,15 +1,18 @@
 import { StateCreator } from 'zustand';
 import {
+  AdvisorSlotId,
   AiCommanderStance,
   AnnualNewspaperEdition,
   ArmyMovement,
   ActiveBattle,
   ActiveWar,
+  BattleDoctrineId,
   BottomDrawerTab,
   BuildingType,
   CampaignDifficulty,
   CampaignTimelapse,
   CivilizationLegacyId,
+  CourtAdvisor,
   CrisisEventDefinition,
   CrisisEventOption,
   DiplomaticActionType,
@@ -26,6 +29,7 @@ import {
   PendingWarMoveRequest,
   PostPeaceAssimilationPrompt,
   RecruitFeedbackEvent,
+  ReligionId,
   SeaArmy,
   SpeedLevel,
   SuccessionChoiceOption,
@@ -235,6 +239,11 @@ export interface GameStoreState {
   investInLogisticsMobilization: () => void;
   investInCapitalDevelopment: () => void;
   enactReform: (reformId: string) => void;
+  hireCourtAdvisor: (advisor: CourtAdvisor) => void;
+  promoteCourtAdvisor: (slot: AdvisorSlotId) => void;
+  dismissCourtAdvisor: (slot: AdvisorSlotId) => void;
+  setBattleDoctrine: (doctrineId: BattleDoctrineId) => void;
+  changeStateReligion: (newReligion: ReligionId) => void;
   setShowAssimilationModal: (open: boolean) => void;
   dismissPostPeaceAssimilationPrompt: () => void;
   openPostPeaceAssimilationScreen: () => void;

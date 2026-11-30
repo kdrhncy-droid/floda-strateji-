@@ -773,9 +773,36 @@ export function get1934ProvinceNames(
   return map;
 }
 
+function densifyAntimeridianEdge(
+  rings: Position[][],
+  meridianLon: number
+): Position[][] {
+  return rings.map((ring) => {
+    if (ring.length < 4) return ring;
+    const out: Position[] = [];
+    for (let i = 0; i < ring.length - 1; i++) {
+      const a = ring[i];
+      const b = ring[i + 1];
+      out.push(a);
+      if (
+        Math.abs(a[0] - meridianLon) < 1e-4 &&
+        Math.abs(b[0] - meridianLon) < 1e-4
+      ) {
+        const dLat = b[1] - a[1];
+        const steps = Math.ceil(Math.abs(dLat) / 0.6);
+        for (let s = 1; s < steps; s++) {
+          out.push([meridianLon, a[1] + (dLat * s) / steps]);
+        }
+      }
+    }
+    out.push(ring[ring.length - 1]);
+    return out;
+  });
+}
+
 // Unwraps ±180° antimeridian wrap vertices (such as Russia's Chukotka tip at -175° lon or Fiji)
-// into continuous coordinates and clips cleanly at ±179.92° so rings never invert and never
-// collapse into vertical collinear accordions along the dateline.
+// into continuous coordinates and clips cleanly at ±179.72° with meridian densification so rings
+// never invert, never collapse into vertical accordions, and stay strictly inside the globe rim.
 function clipAntimeridianRing(ring: Position[]): Position[][] {
   if (ring.length < 4) return [];
 
@@ -799,12 +826,18 @@ function clipAntimeridianRing(ring: Position[]): Position[][] {
     const unwrapped = ring.map((pt) =>
       pt[0] < -90 ? [pt[0] + 360, pt[1]] : [pt[0], pt[1]]
     );
-    return clipRingWithHalfPlaneSplit(unwrapped, 1, 0, 179.92);
+    return densifyAntimeridianEdge(
+      clipRingWithHalfPlaneSplit(unwrapped, 1, 0, 179.72),
+      179.72
+    );
   }
   const unwrapped = ring.map((pt) =>
     pt[0] > 90 ? [pt[0] - 360, pt[1]] : [pt[0], pt[1]]
   );
-  return clipRingWithHalfPlaneSplit(unwrapped, -1, 0, 179.92);
+  return densifyAntimeridianEdge(
+    clipRingWithHalfPlaneSplit(unwrapped, -1, 0, 179.72),
+    -179.72
+  );
 }
 
 function normalizeSingleRing(rawRing: Position[]): Position[] | null {

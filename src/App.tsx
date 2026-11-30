@@ -221,6 +221,10 @@ function GameAppInner() {
   const [showTechTreeModal, setShowTechTreeModal] = useState<boolean>(false);
   const [showWorldRankingsModal, setShowWorldRankingsModal] =
     useState<boolean>(false);
+  const [showCouncilModal, setShowCouncilModal] = useState<boolean>(false);
+  const [councilInitialTab, setCouncilInitialTab] = useState<
+    'COUNCIL' | 'INVESTMENTS' | 'MORE'
+  >('COUNCIL');
   const inspectedNationIdRef = useRef<string | null>(null);
   inspectedNationIdRef.current = inspectedNationId;
 
@@ -248,6 +252,9 @@ function GameAppInner() {
 
   const handleSetActiveTab = useCallback(
     (tab: BottomDrawerTab) => {
+      if (tab !== 'NONE') {
+        setShowCouncilModal(false);
+      }
       actions.setActiveTab(tab);
     },
     [actions]
@@ -274,44 +281,82 @@ function GameAppInner() {
     () => setFocusCapitalSignal((v) => v + 1),
     []
   );
-  const handleInspectNation = useCallback((nId: string) => {
+  const handleInspectNation = useCallback(
+    (nId: string) => {
+      setShowLegacyModal(false);
+      setShowTechTreeModal(false);
+      setShowWorldRankingsModal(false);
+      if (nId === playerNationId) {
+        setInspectedNationId(null);
+        setCouncilInitialTab('COUNCIL');
+        setShowCouncilModal(true);
+        actions.setActiveTab('NONE');
+        return;
+      }
+      setShowCouncilModal(false);
+      setInspectedNationInitialTab('OVERVIEW');
+      setInspectedNationId(nId);
+    },
+    [playerNationId, actions]
+  );
+  const handleOpenCouncil = useCallback(() => {
+    setInspectedNationId(null);
     setShowLegacyModal(false);
     setShowTechTreeModal(false);
     setShowWorldRankingsModal(false);
-    setInspectedNationInitialTab('OVERVIEW');
-    setInspectedNationId(nId);
-  }, []);
+    actions.setActiveTab('NONE');
+    setCouncilInitialTab('COUNCIL');
+    setShowCouncilModal((prev) => !prev);
+  }, [actions]);
   const handleOpenPlayerInvestments = useCallback(() => {
+    setInspectedNationId(null);
     setShowLegacyModal(false);
     setShowTechTreeModal(false);
     setShowWorldRankingsModal(false);
-    setInspectedNationInitialTab('INVESTMENTS');
-    setInspectedNationId(playerNationId);
-  }, [playerNationId]);
+    actions.setActiveTab('NONE');
+    setCouncilInitialTab('INVESTMENTS');
+    setShowCouncilModal(true);
+  }, [actions]);
   const handleOpenLegacyModal = useCallback(() => {
     setInspectedNationId(null);
+    setShowCouncilModal(false);
     setShowTechTreeModal(false);
     setShowWorldRankingsModal(false);
     setShowLegacyModal(true);
   }, []);
   const handleOpenTechTreeModal = useCallback(() => {
     setInspectedNationId(null);
+    setShowCouncilModal(false);
     setShowLegacyModal(false);
     setShowWorldRankingsModal(false);
     setShowTechTreeModal(true);
   }, []);
   const handleOpenWorldRankings = useCallback(() => {
     setInspectedNationId(null);
+    setShowCouncilModal(false);
     setShowLegacyModal(false);
     setShowTechTreeModal(false);
     setShowWorldRankingsModal(true);
   }, []);
   const handleOpenAdvantages = useCallback(() => {
+    setShowCouncilModal(false);
     setOpenAdvantagesSignal((v) => v + 1);
     startTransition(() => {
       actions.setActiveTab('GOVERNMENT');
     });
   }, [actions]);
+
+  useEffect(() => {
+    if (screenState !== 'PLAYING') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'F1') {
+        e.preventDefault();
+        handleOpenCouncil();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [screenState, handleOpenCouncil]);
   const handleCancelArmyOrder = useCallback(() => {
     actions.setArmyOrderSourceId(null);
     actions.setSeaArmyOrderSourceId(null);
@@ -740,6 +785,10 @@ function GameAppInner() {
         setShowTechTreeModal={setShowTechTreeModal}
         showWorldRankingsModal={showWorldRankingsModal}
         setShowWorldRankingsModal={setShowWorldRankingsModal}
+        showCouncilModal={showCouncilModal}
+        councilInitialTab={councilInitialTab}
+        setShowCouncilModal={setShowCouncilModal}
+        playerWorldRank={playerWorldRank}
         activeWarModalId={activeWarModalId}
         pendingWarDeclarationTargetId={pendingWarDeclarationTargetId}
         warJustifications={warJustifications}
@@ -776,6 +825,7 @@ function GameAppInner() {
           onOpenNewsDrawer={handleOpenNewsDrawer}
           onFocusCapital={handleFocusCapital}
           onInspectNation={handleInspectNation}
+          onOpenCouncil={handleOpenCouncil}
           onOpenPlayerInvestments={handleOpenPlayerInvestments}
           onOpenLegacyModal={handleOpenLegacyModal}
           onOpenTechTree={handleOpenTechTreeModal}
@@ -961,6 +1011,7 @@ function GameAppInner() {
                   showLegacyModal ||
                   showTechTreeModal ||
                   showWorldRankingsModal ||
+                  showCouncilModal ||
                   showAssimilationModal ||
                   activeWarModalId ||
                   inspectedNationId ||
@@ -1280,6 +1331,7 @@ function GameAppInner() {
               !showSystemModal &&
               !showTechTreeModal &&
               !showWorldRankingsModal &&
+              !showCouncilModal &&
               !activeCrisis &&
               !activeSuccession &&
               !pendingWarMove
