@@ -178,6 +178,9 @@ export interface GameSettings {
   uiScale: UiScaleOption;
   graphicsQuality: GraphicsQualityOption;
   smoothArmyAnimations: boolean;
+  seasonalSnowEnabled: boolean;
+  borderGlowEnabled: boolean;
+  autoOpenAnnualNewspaper: boolean;
   borderThickness: BorderThicknessOption;
   mapLabelScale: MapLabelScaleOption;
   masterVolume: number;
@@ -200,6 +203,9 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   uiScale: 'STANDARD',
   graphicsQuality: 'HIGH',
   smoothArmyAnimations: true,
+  seasonalSnowEnabled: true,
+  borderGlowEnabled: true,
+  autoOpenAnnualNewspaper: true,
   borderThickness: 'NORMAL',
   mapLabelScale: 'NORMAL',
   masterVolume: 85,
@@ -313,6 +319,18 @@ export function loadGameSettings(): GameSettings {
         typeof parsed.dynamicWarMusic === 'boolean'
           ? parsed.dynamicWarMusic
           : DEFAULT_GAME_SETTINGS.dynamicWarMusic,
+      seasonalSnowEnabled:
+        typeof parsed.seasonalSnowEnabled === 'boolean'
+          ? parsed.seasonalSnowEnabled
+          : DEFAULT_GAME_SETTINGS.seasonalSnowEnabled,
+      borderGlowEnabled:
+        typeof parsed.borderGlowEnabled === 'boolean'
+          ? parsed.borderGlowEnabled
+          : DEFAULT_GAME_SETTINGS.borderGlowEnabled,
+      autoOpenAnnualNewspaper:
+        typeof parsed.autoOpenAnnualNewspaper === 'boolean'
+          ? parsed.autoOpenAnnualNewspaper
+          : DEFAULT_GAME_SETTINGS.autoOpenAnnualNewspaper,
     };
   } catch {
     return DEFAULT_GAME_SETTINGS;

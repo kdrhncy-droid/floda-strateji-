@@ -115,6 +115,8 @@ function GameAppInner() {
     activeWarAnnouncement,
     recentRecruitFeedback,
     showNewsDrawer,
+    latestAnnualNewspaper,
+    showAnnualNewspaperModal,
     showSystemModal,
     campaignOutcome,
     pendingEnemyPeaceDictate,
@@ -164,6 +166,8 @@ function GameAppInner() {
       activeWarAnnouncement: s.activeWarAnnouncement,
       recentRecruitFeedback: s.recentRecruitFeedback,
       showNewsDrawer: s.showNewsDrawer,
+      latestAnnualNewspaper: s.latestAnnualNewspaper,
+      showAnnualNewspaperModal: s.showAnnualNewspaperModal,
       showSystemModal: s.showSystemModal,
       campaignOutcome: s.campaignOutcome,
       pendingEnemyPeaceDictate: s.pendingEnemyPeaceDictate,
@@ -527,6 +531,7 @@ function GameAppInner() {
     isPausedByModal: Boolean(
       activeCrisis ||
         activeSuccession ||
+        showAnnualNewspaperModal ||
         pendingWarMove ||
         pendingEnemyPeaceDictate ||
         activeCasusBelliJustificationId
@@ -714,6 +719,8 @@ function GameAppInner() {
         aiCommanderStance={aiCommanderStance}
         activeCrisis={activeCrisis}
         showNewsDrawer={showNewsDrawer}
+        latestAnnualNewspaper={latestAnnualNewspaper}
+        showAnnualNewspaperModal={showAnnualNewspaperModal}
         newsEvents={newsEvents}
         activeSuccession={activeSuccession}
         showSystemModal={showSystemModal}
@@ -796,6 +803,8 @@ function GameAppInner() {
               fogOfWarEnabled={false}
               graphicsQuality={settings.graphicsQuality}
               smoothArmyAnimations={false}
+              seasonalSnowEnabled={settings.seasonalSnowEnabled}
+              borderGlowEnabled={settings.borderGlowEnabled}
               borderThickness={settings.borderThickness}
               mapLabelScale={settings.mapLabelScale}
               speed={0}
@@ -818,6 +827,7 @@ function GameAppInner() {
               wars={wars}
               battles={battles}
               movements={movements}
+              pendingWarMove={pendingWarMove}
               seaArmies={seaArmies}
               playerNationId={playerNationId}
               selectedTerritoryId={selectedTerritoryId}
@@ -831,6 +841,8 @@ function GameAppInner() {
               fogOfWarEnabled={settings.fogOfWarEnabled}
               graphicsQuality={settings.graphicsQuality}
               smoothArmyAnimations={settings.smoothArmyAnimations}
+              seasonalSnowEnabled={settings.seasonalSnowEnabled}
+              borderGlowEnabled={settings.borderGlowEnabled}
               borderThickness={settings.borderThickness}
               mapLabelScale={settings.mapLabelScale}
               speed={speed}

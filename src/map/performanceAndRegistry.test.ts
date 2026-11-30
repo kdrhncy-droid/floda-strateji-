@@ -17,6 +17,11 @@ import {
   drawCachedNationFlagOnCanvas,
   getFlagSpriteCacheStats,
 } from './flagSpriteCache';
+import {
+  getArmyVisibilityZoomThresholds,
+  getMapLabelThresholds,
+  shouldRenderProductionQueueBadge,
+} from './mapLabelsAndUnitsRenderer';
 import { GameModeId } from '../types/game';
 
 test('OwnershipRevisionTracker skips increments on garrison/economy ticks and bumps on ownerId change', () => {
@@ -229,3 +234,22 @@ test('productionBadgeRenderer centers badges squarely on city coordinates and re
   assert.ok(infantryUrl.includes('hud_icon_army'), 'Infantry recruitment uses painted AoH3 soldier emblem');
   assert.ok(armorUrl.includes('tank'), 'WW2 armor recruitment uses tank artwork');
 });
+
+test('shouldRenderProductionQueueBadge hides BUILD and RECRUIT badges at zoomed-out macro country overview and shows them when zoomed into cities', () => {
+  const desktopLabels = getMapLabelThresholds('BALANCED', false);
+  const desktopArmy = getArmyVisibilityZoomThresholds(desktopLabels, 'POLITICAL');
+  // Desktop BALANCED threshold = 2.15: zoomed-out country overview (< 2.15) hides BUILD & RECRUIT badges
+  assert.equal(shouldRenderProductionQueueBadge(1.0, desktopLabels, desktopArmy), false);
+  assert.equal(shouldRenderProductionQueueBadge(1.4, desktopLabels, desktopArmy), false);
+  assert.equal(shouldRenderProductionQueueBadge(2.14, desktopLabels, desktopArmy), false);
+  assert.equal(shouldRenderProductionQueueBadge(2.15, desktopLabels, desktopArmy), true);
+  assert.equal(shouldRenderProductionQueueBadge(3.2, desktopLabels, desktopArmy), true);
+
+  // DETAILED density threshold = 1.85: hidden at macro overview (< 1.85), shown at city/province zoom (>= 1.85)
+  const detailedLabels = getMapLabelThresholds('DETAILED', false);
+  const detailedArmy = getArmyVisibilityZoomThresholds(detailedLabels, 'POLITICAL');
+  assert.equal(shouldRenderProductionQueueBadge(1.1, detailedLabels, detailedArmy), false);
+  assert.equal(shouldRenderProductionQueueBadge(1.84, detailedLabels, detailedArmy), false);
+  assert.equal(shouldRenderProductionQueueBadge(1.85, detailedLabels, detailedArmy), true);
+});
+

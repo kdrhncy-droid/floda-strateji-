@@ -22,7 +22,12 @@ import {
   relationKey,
   WAR_DECLARATION_BASE_AE,
 } from '../core/diplomacyHelpers';
-import { findArmyRouteAStar, sphericalDegDist } from '../pathfindingEngine';
+import {
+  canCrossBySeaWithoutViolatingNeutralLand,
+  findArmyRouteAStar,
+  findCorridorTransitNationsAStar,
+  sphericalDegDist,
+} from '../pathfindingEngine';
 import { isTerritoryCoastal } from '../worldBuilder';
 import { evaluateWartimeAiOperations } from '../aiAndRebellionEngine';
 import { scaleUnits } from '../core/unitHelpers';
@@ -137,6 +142,31 @@ export function executeArmyMoveDomain(params: {
   });
 
   if (!route.reachable || route.hops.length === 0) {
+    if (isForeign) {
+      const corridor = findCorridorTransitNationsAStar({
+        fromId,
+        toId,
+        moverNationId: playerNationId,
+        territories,
+        nations,
+        relations,
+        wars,
+      });
+      if (corridor.reachableWithAccess && corridor.firstBlockingNationId) {
+        const blockingNat = nations[corridor.firstBlockingNationId];
+        return {
+          pendingWarMove: {
+            fromId,
+            moveRatio,
+            toId,
+            targetNationId: toT.ownerId,
+            corridorBlockingNationId: corridor.firstBlockingNationId,
+          },
+          armyOrderSourceId: null,
+          toastMessage: `${blockingNat?.name || 'Tarafsız Devlet'} topraklarından geçiş izni olmadan ${toT.name} hedefine karadan ulaşılamıyor!`,
+        };
+      }
+    }
     return {
       toastMessage:
         route.blockedReason || 'Hedef bölgeye ulaşılabilir bir rota bulunamadı.',
@@ -384,6 +414,9 @@ export function executeArmyMoveDomain(params: {
     if (aiCounter) {
       workingNations = aiCounter.updatedNations;
       workingTerritories = aiCounter.updatedTerritories;
+      if (aiCounter.updatedRelations) {
+        workingRelations = aiCounter.updatedRelations;
+      }
       if (aiCounter.newMovements.length > 0) {
         workingMovements = [...workingMovements, ...aiCounter.newMovements];
       }
@@ -542,11 +575,25 @@ export function executeBatchArmyMoveDomain(params: {
       const srcIsCoastal = Boolean(
         item.terr.isCoastal || isTerritoryCoastal(item.terr)
       );
-      if (srcIsCoastal && destIsCoastal) {
+      if (
+        srcIsCoastal &&
+        destIsCoastal &&
+        canCrossBySeaWithoutViolatingNeutralLand({
+          fromCoords: item.terr.centroid,
+          toCoords: toT.centroid,
+          fromId: item.terr.id,
+          toId,
+          moverNationId: playerNationId,
+          territories,
+          nations,
+          relations,
+          wars,
+        })
+      ) {
         return { ...item, hops: [toId], isNavalFallback: true };
       }
       if (srcIsCoastal && ownedCoastalPorts.length > 0) {
-        // Island/overseas army rallying to an inland province: sail to nearest friendly mainland port with a land route
+        // Island/overseas army rallying to an inland province: sail to nearest friendly mainland port with an open sea lane + land route
         const sortedPorts = [...ownedCoastalPorts]
           .filter((p) => p.id !== item.terr.id)
           .sort(
@@ -555,6 +602,21 @@ export function executeBatchArmyMoveDomain(params: {
               sphericalDegDist(item.terr.centroid, b.centroid)
           );
         for (const port of sortedPorts) {
+          if (
+            !canCrossBySeaWithoutViolatingNeutralLand({
+              fromCoords: item.terr.centroid,
+              toCoords: port.centroid,
+              fromId: item.terr.id,
+              toId: port.id,
+              moverNationId: playerNationId,
+              territories,
+              nations,
+              relations,
+              wars,
+            })
+          ) {
+            continue;
+          }
           const portRoute = findArmyRouteAStar({
             fromId: port.id,
             toId,
@@ -581,6 +643,33 @@ export function executeBatchArmyMoveDomain(params: {
     .filter((item) => item.hops.length > 0);
 
   if (routedSources.length === 0) {
+    if (isForeign && eligibleSources.length > 0) {
+      const corridor = findCorridorTransitNationsAStar({
+        fromId: eligibleSources[0].terr.id,
+        toId,
+        moverNationId: playerNationId,
+        territories,
+        nations,
+        relations,
+        wars,
+      });
+      if (corridor.reachableWithAccess && corridor.firstBlockingNationId) {
+        const blockingNat = nations[corridor.firstBlockingNationId];
+        const allEligibleIds = eligibleSources.map((e) => e.terr.id);
+        return {
+          pendingWarMove: {
+            fromId: allEligibleIds[0],
+            sourceTerritoryIds: allEligibleIds,
+            moveRatio: normalizedMoveRatio,
+            toId,
+            targetNationId: toT.ownerId,
+            corridorBlockingNationId: corridor.firstBlockingNationId,
+          },
+          armyOrderSourceId: null,
+          toastMessage: `${blockingNat?.name || 'Tarafsız Devlet'} topraklarından geçiş izni olmadan ${toT.name} hedefine karadan ulaşılamıyor!`,
+        };
+      }
+    }
     return {
       toastMessage:
         'Seçili şehirlerden hedef eyalete ulaşılabilir kara/deniz rotası bulunamadı.',
@@ -844,6 +933,9 @@ export function executeBatchArmyMoveDomain(params: {
     if (aiCounter) {
       workingNations = aiCounter.updatedNations;
       workingTerritories = aiCounter.updatedTerritories;
+      if (aiCounter.updatedRelations) {
+        nextRelations = aiCounter.updatedRelations;
+      }
       if (aiCounter.newMovements.length > 0) {
         workingMovements = [...workingMovements, ...aiCounter.newMovements];
       }
@@ -1180,7 +1272,21 @@ export function gatherAllArmiesToTerritoryDomain(params: {
       const srcIsCoastal = Boolean(
         srcTerr.isCoastal || isTerritoryCoastal(srcTerr)
       );
-      if (srcIsCoastal && targetIsCoastal) {
+      if (
+        srcIsCoastal &&
+        targetIsCoastal &&
+        canCrossBySeaWithoutViolatingNeutralLand({
+          fromCoords: srcTerr.centroid,
+          toCoords: target.centroid,
+          fromId: srcTerr.id,
+          toId: targetTerritoryId,
+          moverNationId: playerNationId,
+          territories,
+          nations,
+          relations,
+          wars,
+        })
+      ) {
         hops = [targetTerritoryId];
         isNavalLeg = true;
       }

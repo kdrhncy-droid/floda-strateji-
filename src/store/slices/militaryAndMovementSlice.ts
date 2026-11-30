@@ -105,8 +105,8 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
           });
       return {
         ...patch,
-        pendingWarMove: null,
-        moveRatio: 1,
+        pendingWarMove: patch.pendingWarMove ?? null,
+        moveRatio: patch.pendingWarMove ? s.pendingWarMove.moveRatio ?? s.moveRatio : 1,
         ...(patch.warAnnouncement
           ? { activeWarAnnouncement: patch.warAnnouncement }
           : {}),

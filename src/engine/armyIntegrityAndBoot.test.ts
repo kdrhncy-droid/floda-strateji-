@@ -769,3 +769,84 @@ test('countUnreadNewsEvents and store lastSeenNewsId clear unread indicators whe
   assert.equal(countUnreadNewsEvents(st.newsEvents, st.lastSeenNewsId), 0);
 });
 
+test('Conquerors 3.1 visuals: seasonalSnowEnabled & borderGlowEnabled settings + hemisphere-aware zoom-fading snow', async () => {
+  const { DEFAULT_GAME_SETTINGS, loadGameSettings } = await import('./gameSettings');
+  const { computeProvinceSnowOverlayOpacity } = await import('./seasonalWeatherEngine');
+
+  // 1. Settings defaults and safe boolean fallback
+  assert.equal(DEFAULT_GAME_SETTINGS.seasonalSnowEnabled, true);
+  assert.equal(DEFAULT_GAME_SETTINGS.borderGlowEnabled, true);
+
+  const loadedDefault = loadGameSettings();
+  assert.equal(loadedDefault.seasonalSnowEnabled, true);
+  assert.equal(loadedDefault.borderGlowEnabled, true);
+
+  // 2. Northern Hemisphere January (tick 10 in STANDARD_2026): Moscow & Erzurum snow at macro zoom, fade on zoom-in
+  const moscowMacro = computeProvinceSnowOverlayOpacity({
+    territory: { centroid: [37.6, 55.75], terrain: 'OVA' },
+    tick: 10,
+    gameMode: 'STANDARD_2026',
+    zoomK: 1.2,
+    provinceHash01: 0.6,
+  });
+  const moscowCloseZoom = computeProvinceSnowOverlayOpacity({
+    territory: { centroid: [37.6, 55.75], terrain: 'OVA' },
+    tick: 10,
+    gameMode: 'STANDARD_2026',
+    zoomK: 4.5,
+    provinceHash01: 0.6,
+  });
+  assert.equal(moscowMacro.isSevere, true);
+  assert.ok(moscowMacro.fillAlpha > 0.24, 'Macro zoom should show prominent winter snow');
+  assert.ok(
+    moscowCloseZoom.fillAlpha > 0 && moscowCloseZoom.fillAlpha < moscowMacro.fillAlpha * 0.2,
+    'Zooming in should smoothly fade snow cover so close-up management never strains eyes'
+  );
+
+  // 3. Northern July (tick 195 in STANDARD_2026): Moscow has zero snow, while Southern Hemisphere (Patagonia / South Africa / Australia) snows!
+  const moscowSummer = computeProvinceSnowOverlayOpacity({
+    territory: { centroid: [37.6, 55.75], terrain: 'OVA' },
+    tick: 195,
+    gameMode: 'STANDARD_2026',
+    zoomK: 1.2,
+    provinceHash01: 0.6,
+  });
+  assert.equal(moscowSummer.fillAlpha, 0);
+
+  const patagoniaAustralWinter = computeProvinceSnowOverlayOpacity({
+    territory: { centroid: [-69.2, -46.5], terrain: 'OVA' },
+    tick: 195,
+    gameMode: 'STANDARD_2026',
+    zoomK: 1.2,
+    provinceHash01: 0.7,
+  });
+  const southAfricaAlpineWinter = computeProvinceSnowOverlayOpacity({
+    territory: { centroid: [29.1, -29.4], terrain: 'DAGLIK' },
+    tick: 195,
+    gameMode: 'STANDARD_2026',
+    zoomK: 1.2,
+    provinceHash01: 0.7,
+  });
+  const australiaSnowyMtsWinter = computeProvinceSnowOverlayOpacity({
+    territory: { centroid: [148.3, -36.4], terrain: 'DAGLIK' },
+    tick: 195,
+    gameMode: 'STANDARD_2026',
+    zoomK: 1.2,
+    provinceHash01: 0.7,
+  });
+  assert.ok(patagoniaAustralWinter.fillAlpha > 0.1, 'Patagonia should receive Southern Hemisphere winter snow in July');
+  assert.ok(southAfricaAlpineWinter.fillAlpha > 0.15, 'South African Drakensberg highlands should receive winter snow in July');
+  assert.ok(australiaSnowyMtsWinter.fillAlpha > 0.15, 'Australian Snowy Mountains should receive winter snow in July');
+
+  // 4. Equatorial provinces never receive snow
+  const singaporeJan = computeProvinceSnowOverlayOpacity({
+    territory: { centroid: [103.8, 1.35], terrain: 'ORMAN' },
+    tick: 10,
+    gameMode: 'STANDARD_2026',
+    zoomK: 1.2,
+    provinceHash01: 0.9,
+  });
+  assert.equal(singaporeJan.fillAlpha, 0);
+});
+
+

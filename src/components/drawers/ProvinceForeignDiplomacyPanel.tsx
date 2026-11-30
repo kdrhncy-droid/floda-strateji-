@@ -13,10 +13,12 @@ import {
   resolveNationAiPersonality,
 } from "../../engine/seasonSupplyAndAiProfile";
 import {
+  calculateMilitaryAccessOfferCost,
   calculateProvincePurchasePrice,
   calculateVassalAnnexCost,
   calculateWarPeaceBudget,
   canAcceptLandPurchase,
+  evaluateMilitaryAccessUltimatumStrength,
 } from "../../engine/diplomacyAndWarActions";
 import { computeNationTechMetrics } from "../../data/world2026Data";
 import { evaluatePactGeopoliticalAcceptance } from "../../engine/diplomaticRealismEngine";
@@ -466,12 +468,87 @@ export const ProvinceForeignDiplomacyPanel: React.FC<ProvinceForeignDiplomacyPan
             </div>
             <div className="text-[11px] text-[#c5b79e]">
               {rel.hasMilitaryAccess
-                ? "Lojistik Koridor Açık · İptal için tıkla"
-                : "+8 İlişki · Lojistik Koridor"}
+                ? "Geçici Lojistik Koridor Açık · İptal için tıkla"
+                : "+5 İlişki gerekir · Geçici Lojistik Koridor (10 DP)"}
             </div>
           </div>
           <ArrowRight className="w-4 h-4 text-[#e0b86e] shrink-0" />
         </button>
+
+        {!rel.hasMilitaryAccess && (
+          <>
+            {(() => {
+              const offerCost = calculateMilitaryAccessOfferCost(
+                selectedOwner.id,
+                territories,
+                rel.score
+              );
+              const totalPlayerGar = Object.values(territories)
+                .filter((t) => t.ownerId === playerNation.id)
+                .reduce((s, t) => s + t.garrison, 0);
+              const ultEval = evaluateMilitaryAccessUltimatumStrength({
+                requesterNationId: playerNation.id,
+                targetNationId: selectedOwner.id,
+                requesterArmyOverride: totalPlayerGar,
+                territories,
+                nations,
+                relations,
+              });
+              return (
+                <>
+                  <button
+                    onClick={() =>
+                      onDiplomaticAction(
+                        selectedOwner.id,
+                        "OFFER_MILITARY_ACCESS"
+                      )
+                    }
+                    className={btnStandard}
+                  >
+                    <div>
+                      <div className="text-xs font-bold text-[#f3ead7]">
+                        Altın Teklifli Geçiş İzni ({offerCost} Altın)
+                      </div>
+                      <div className="text-[11px] text-[#e0b86e]">
+                        İlişki düşükken altın ödeyerek cephe koridoru açar (-35 İlişkiye kadar · 10 DP)
+                      </div>
+                    </div>
+                    <Coins className="w-4 h-4 text-[#e0b86e] shrink-0" />
+                  </button>
+
+                  {!rel.isAllied &&
+                    !rel.allianceType &&
+                    !rel.hasNonAggression &&
+                    selectedOwner.vassalOf !== playerNation.id && (
+                      <button
+                        onClick={() =>
+                          onDiplomaticAction(
+                            selectedOwner.id,
+                            "ULTIMATUM_MILITARY_ACCESS"
+                          )
+                        }
+                        className={
+                          ultEval.willAccept ? btnStandard : btnHostile
+                        }
+                      >
+                        <div>
+                          <div className="text-xs font-bold text-[#f3ead7]">
+                            Askerî Geçiş Ültimatomu Gönder
+                          </div>
+                          <div className="text-[11px] text-[#e0b86e]">
+                            {ultEval.willAccept
+                              ? `Güç Oranı ${ultEval.actualRatio}x (Gerekli ${ultEval.requiredRatio}x) · Boyun eğip koridor açacak!`
+                              : `Güç Oranı ${ultEval.actualRatio}x / ${ultEval.requiredRatio}x · Reddederse ilişki düşer (16 DP)`}
+                          </div>
+                        </div>
+                        <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                      </button>
+                    )}
+                </>
+              );
+            })()}
+          </>
+        )}
 
         <button
           onClick={() => onDiplomaticAction(selectedOwner.id, "DEFENSIVE_PACT")}

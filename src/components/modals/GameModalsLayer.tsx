@@ -4,6 +4,7 @@ import {
   ActiveBattle,
   ActiveWar,
   AiCommanderStance,
+  AnnualNewspaperEdition,
   ArmyMovement,
   BottomDrawerTab,
   CampaignDifficulty,
@@ -30,6 +31,7 @@ import { EnemyPeaceDictateModal } from './EnemyPeaceDictateModal';
 import { CasusBelliChoiceModal } from './CasusBelliChoiceModal';
 
 import { CrisisAndNewsModal } from '../CrisisAndNewsModal';
+import { AnnualNewspaperModal } from './AnnualNewspaperModal';
 import { SystemAndSaveModal } from '../SystemAndSaveModal';
 import { UnifiedWarAndPeaceModal } from './UnifiedWarAndPeaceModal';
 import { NationDiplomacyModal } from './NationDiplomacyModal';
@@ -78,6 +80,8 @@ interface GameModalsLayerProps {
   aiCommanderStance: AiCommanderStance;
   activeCrisis: CrisisEventDefinition | null;
   showNewsDrawer: boolean;
+  latestAnnualNewspaper?: AnnualNewspaperEdition | null;
+  showAnnualNewspaperModal?: boolean;
   newsEvents: WorldNewsEvent[];
   activeSuccession: SuccessionEvent | null;
   showSystemModal: boolean;
@@ -134,6 +138,8 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
   aiCommanderStance,
   activeCrisis,
   showNewsDrawer,
+  latestAnnualNewspaper = null,
+  showAnnualNewspaperModal = false,
   newsEvents,
   activeSuccession,
   showSystemModal,
@@ -201,10 +207,24 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
             onResolveCrisis={actions.resolveCrisis}
             showNewsDrawer={showNewsDrawer}
             onCloseNewsDrawer={() => actions.setShowNewsDrawer(false)}
+            onOpenAnnualNewspaper={actions.openAnnualNewspaperModal}
             newsEvents={newsEvents}
             gameMode={gameMode}
           />
         )}
+
+        {inActiveCampaignView &&
+          showAnnualNewspaperModal &&
+          latestAnnualNewspaper && (
+            <AnnualNewspaperModal
+              edition={latestAnnualNewspaper}
+              isOpen={showAnnualNewspaperModal}
+              playerNationId={playerNationId}
+              nations={nations}
+              onClose={actions.closeAnnualNewspaperModal}
+              onInspectNation={onInspectNation}
+            />
+          )}
 
         {inActiveCampaignView && activeSuccession && (
           <SuccessionModal
@@ -392,8 +412,10 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
       {inActiveCampaignView && (
         <WarMoveConfirmationModal
           pendingWarMove={pendingWarMove}
+          playerNationId={playerNationId}
           nations={nations}
           territories={territories}
+          relations={relations}
           seaArmies={seaArmies}
           hidden={isTimelapseActive}
           onConfirmWarMove={actions.confirmPendingWarMove}

@@ -30,6 +30,10 @@ import {
   calculateProvinceSupplyLimit,
   getGameSeason,
 } from '../../engine/seasonSupplyAndAiProfile';
+import {
+  computeSupplyMoraleAndCombatPenalty,
+  getTerritorySupplyGraceDays,
+} from '../../engine/supplyLineEngine';
 import { getProvinceWeather } from '../../engine/seasonalWeatherEngine';
 import { getProvinceStraitBadge } from '../../engine/straitsAndTradeEngine';
 import {
@@ -237,11 +241,45 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
     Math.round(effectiveSendable * (Number.isFinite(moveRatio) ? moveRatio : 1))
   );
 
+  const rawUnsuppliedDays = isPlayerOwned
+    ? territory.unsuppliedDays || 0
+    : playerStationedArmy
+    ? playerStationedArmy.unsuppliedDays || 0
+    : hasIntel
+    ? territory.unsuppliedDays || 0
+    : 0;
+  const supplyGraceDays = getTerritorySupplyGraceDays(territory);
+  const supplyStatusProfile =
+    rawUnsuppliedDays > 0
+      ? computeSupplyMoraleAndCombatPenalty(rawUnsuppliedDays, supplyGraceDays)
+      : null;
+
   return (
     <div
       data-testid="selected-province-bar"
       className="hud-province-quickbar aoh3-quickbar absolute bottom-2.5 left-2.5 right-2.5 sm:right-auto sm:w-[432px] sm:max-w-[440px] z-20 rounded-2xl bg-[#14100c]/96 border border-[#caa15a]/50 shadow-2xl px-2.5 sm:px-3 py-2 flex flex-col gap-2"
     >
+      {supplyStatusProfile && (
+        <div
+          data-testid="supply-line-warning-banner"
+          className={`flex items-center justify-between gap-2 px-2.5 py-1 rounded-xl border text-[11px] font-semibold ${
+            supplyStatusProfile.status === 'STARVING'
+              ? 'bg-rose-950/90 border-rose-500/60 text-rose-100'
+              : 'bg-amber-950/85 border-amber-500/55 text-amber-100'
+          }`}
+        >
+          <span className="truncate">
+            {supplyStatusProfile.status === 'STARVING'
+              ? `İkmal Çöktü (${supplyStatusProfile.unsuppliedDays}. gün) · Güç -%${Math.round(
+                  (1 - supplyStatusProfile.combatMultiplier) * 100
+                )}`
+              : `İkmal Kesildi (${supplyStatusProfile.unsuppliedDays}/${supplyStatusProfile.graceDays} gün erzak toleransı)`}
+          </span>
+          <span className="font-mono-num text-[10px] shrink-0 opacity-90">
+            Moral Tavanı %{supplyStatusProfile.moraleCap}
+          </span>
+        </div>
+      )}
       {/* Direct Movement Prompt Banner (No Forced Percentage Split!) */}
       {isOrderActive && (
         <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[#1b1510]/95 border border-[#caa15a]/55 text-[11px]">

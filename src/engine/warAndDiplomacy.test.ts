@@ -24,6 +24,7 @@ import {
   siegeBombardmentDomain,
 } from './empireAndArmyActions';
 import {
+  calculateMilitaryAccessOfferCost,
   calculateProvincePeaceScoreCost,
   calculateProvincePurchasePrice,
   calculateVassalAnnexCost,
@@ -31,6 +32,7 @@ import {
   callAllyToWarDomain,
   canAcceptLandPurchase,
   evaluateLandPurchaseDomain,
+  evaluateMilitaryAccessUltimatumStrength,
   executeDiplomaticActionDomain,
   issueProvinceUltimatumDomain,
   resolvePeaceConferenceDomain,
@@ -38,6 +40,16 @@ import {
   resolveTacticalBattleOutcomeDomain,
   respondToDiplomaticOfferDomain,
 } from './diplomacyAndWarActions';
+import {
+  MILITARY_ACCESS_DURATION_TICKS,
+  POST_WAR_ACCESS_GRACE_TICKS,
+  evaluateDailyMilitaryAccessExpirations,
+} from './diplomaticRealismEngine';
+import {
+  canCrossBySeaWithoutViolatingNeutralLand,
+  findArmyRouteAStar,
+  findCorridorTransitNationsAStar,
+} from './pathfindingEngine';
 import { pruneDeadAlliances } from './seasonSupplyAndAiProfile';
 import { initializeWorld2026 } from './worldBuilder';
 import { DEFAULT_GAME_SETTINGS } from './gameSettings';
@@ -4840,4 +4852,741 @@ test('rebellion war clears truce & auto-closes on rebel elimination, elimination
   assert.deepEqual(playerLedPeace.postPeaceAssimilationPrompt?.territoryIds, ['E1']);
   assert.equal(playerLedPeace.nations?.ENM?.isEliminated, true);
 });
+
+test('Borderless warring nations: overland sea-jumping across neutral countries is blocked while open-water sea crossings remain valid', () => {
+  const nations: Record<string, Nation> = {
+    PLR: mkFaz3Nation('PLR', { name: 'Oyuncu Devleti', capitalTerritoryId: 'P1', treasury: 1500 }),
+    BUF: mkFaz3Nation('BUF', { name: 'Tampon Devlet', capitalTerritoryId: 'B1', treasury: 800 }),
+    ENM: mkFaz3Nation('ENM', { name: 'Uzak Düşman', capitalTerritoryId: 'E1', treasury: 1200 }),
+  };
+  const territories: Record<string, Territory> = {
+    P1: mkFaz3Territory('P1', {
+      ownerId: 'PLR',
+      neighbors: ['B1'],
+      garrison: 12000,
+      isCoastal: true,
+      centroid: [26.0, 40.0],
+    }),
+    B1: mkFaz3Territory('B1', {
+      ownerId: 'BUF',
+      neighbors: ['P1', 'E1'],
+      garrison: 5000,
+      isCoastal: false,
+      centroid: [30.0, 40.0],
+    }),
+    E1: mkFaz3Territory('E1', {
+      ownerId: 'ENM',
+      neighbors: ['B1'],
+      garrison: 3000,
+      isCoastal: true,
+      centroid: [34.0, 40.0],
+    }),
+  };
+  const activeWar: ActiveWar = {
+    id: 'war_borderless_1',
+    name: 'Sınırsız Cephe Harbi',
+    attackerId: 'PLR',
+    defenderId: 'ENM',
+    attackers: ['PLR'],
+    defenders: ['ENM'],
+    startedTick: 5,
+    casualtiesAttacker: 0,
+    casualtiesDefender: 0,
+    attackerWarScore: 0,
+  };
+
+  // Straight line from [26,40] to [34,40] cuts directly across neutral inland B1 [30,40] -> MUST be blocked!
+  assert.equal(
+    canCrossBySeaWithoutViolatingNeutralLand({
+      fromCoords: territories.P1.centroid,
+      toCoords: territories.E1.centroid,
+      fromId: 'P1',
+      toId: 'E1',
+      moverNationId: 'PLR',
+      territories,
+      nations,
+      relations: {},
+      wars: [activeWar],
+    }),
+    false,
+    'Naval segment crossing neutral inland territory must be blocked'
+  );
+
+  // Batch move must NOT fly over neutral B1 via naval fallback — instead it emits corridorBlockingNationId: BUF!
+  const batchRes = executeBatchArmyMoveDomain({
+    sourceIds: ['P1'],
+    toId: 'E1',
+    moveRatio: 1,
+    territories,
+    nations,
+    relations: {},
+    wars: [activeWar],
+    movements: [],
+    playerNationId: 'PLR',
+    tick: 10,
+    gameMode: 'EMPIRES_1440',
+    newsEvents: [],
+    speed: 1,
+  });
+  assert.equal(batchRes.movements, undefined, 'Batch army move must not jump over neutral land');
+  assert.equal(batchRes.pendingWarMove?.corridorBlockingNationId, 'BUF');
+
+  // Open-water sea crossing with NO neutral/inland territory on the line (e.g. across open sea south of the continent) remains valid!
+  const openSeaTerrs: Record<string, Territory> = {
+    ...territories,
+    B1: { ...territories.B1, centroid: [30.0, 46.0] },
+  };
+  assert.equal(
+    canCrossBySeaWithoutViolatingNeutralLand({
+      fromCoords: openSeaTerrs.P1.centroid,
+      toCoords: openSeaTerrs.E1.centroid,
+      fromId: 'P1',
+      toId: 'E1',
+      moverNationId: 'PLR',
+      territories: openSeaTerrs,
+      nations,
+      relations: {},
+      wars: [activeWar],
+    }),
+    true,
+    'Genuine open-water crossing without intervening neutral land must remain allowed'
+  );
+});
+
+test('Player corridor diplomacy: OFFER_MILITARY_ACCESS (gold) & ULTIMATUM_MILITARY_ACCESS (strength coercion) open temporary wartime corridors and expire safely', () => {
+  const nations: Record<string, Nation> = {
+    PLR: mkFaz3Nation('PLR', {
+      name: 'Oyuncu İmparatorluğu',
+      capitalTerritoryId: 'P1',
+      treasury: 1200,
+      diplomacyPoints: 80,
+    }),
+    BUF: mkFaz3Nation('BUF', {
+      name: 'Geçit Beyliği',
+      capitalTerritoryId: 'B1',
+      treasury: 300,
+      aiPersonality: 'DEFENDER',
+    }),
+    ENM: mkFaz3Nation('ENM', {
+      name: 'Rakip Krallık',
+      capitalTerritoryId: 'E1',
+      treasury: 500,
+    }),
+  };
+  const territories: Record<string, Territory> = {
+    P1: mkFaz3Territory('P1', { ownerId: 'PLR', neighbors: ['B1'], garrison: 18000, isCoastal: false }),
+    B1: mkFaz3Territory('B1', { ownerId: 'BUF', neighbors: ['P1', 'E1'], garrison: 3500, isCoastal: false }),
+    E1: mkFaz3Territory('E1', { ownerId: 'ENM', neighbors: ['B1'], garrison: 6000, isCoastal: false }),
+  };
+  const coldRelKey = 'BUF_PLR';
+  const coldRelations: Record<string, DiplomaticRelation> = {
+    [coldRelKey]: {
+      nationA: 'BUF',
+      nationB: 'PLR',
+      score: -15,
+      isAllied: false,
+      hasTradeAgreement: false,
+      hasMilitaryAccess: false,
+      hasNonAggression: false,
+      truceUntilTick: 0,
+      hasEmbargo: false,
+    },
+  };
+  const wars: ActiveWar[] = [
+    {
+      id: 'war_corridor_test',
+      name: 'Koridor Harbi',
+      attackerId: 'PLR',
+      defenderId: 'ENM',
+      attackers: ['PLR'],
+      defenders: ['ENM'],
+      startedTick: 10,
+      casualtiesAttacker: 0,
+      casualtiesDefender: 0,
+      attackerWarScore: 0,
+    },
+  ];
+
+  // 1) Moving from P1 -> E1 while blocked by BUF returns pendingWarMove with corridorBlockingNationId: 'BUF'
+  const blockedMove = executeArmyMoveDomain({
+    fromId: 'P1',
+    toId: 'E1',
+    moveRatio: 1,
+    territories,
+    nations,
+    relations: coldRelations,
+    wars,
+    movements: [],
+    playerNationId: 'PLR',
+    tick: 20,
+    gameMode: 'EMPIRES_1440',
+    newsEvents: [],
+    speed: 1,
+  });
+  assert.equal(blockedMove.pendingWarMove?.corridorBlockingNationId, 'BUF');
+
+  const corridorPlan = findCorridorTransitNationsAStar({
+    fromId: 'P1',
+    toId: 'E1',
+    moverNationId: 'PLR',
+    territories,
+    nations,
+    relations: coldRelations,
+    wars,
+  });
+  assert.equal(corridorPlan.reachableWithAccess, true);
+  assert.deepEqual(corridorPlan.transitNationIds, ['BUF']);
+  assert.equal(corridorPlan.firstBlockingNationId, 'BUF');
+
+  // 2) Standard MILITARY_ACCESS fails at -15 relations, whereas OFFER_MILITARY_ACCESS pays gold and opens timed access!
+  const failedFreeAccess = executeDiplomaticActionDomain({
+    targetNationId: 'BUF',
+    action: 'MILITARY_ACCESS',
+    playerNationId: 'PLR',
+    totalPlayerGarrison: 18000,
+    tick: 20,
+    gameMode: 'EMPIRES_1440',
+    nations,
+    territories,
+    relations: coldRelations,
+    wars,
+    movements: [],
+    newsEvents: [],
+  });
+  assert.equal(failedFreeAccess.relations, undefined);
+
+  const expectedCost = calculateMilitaryAccessOfferCost('BUF', territories, -15);
+  const paidAccess = executeDiplomaticActionDomain({
+    targetNationId: 'BUF',
+    action: 'OFFER_MILITARY_ACCESS',
+    playerNationId: 'PLR',
+    totalPlayerGarrison: 18000,
+    tick: 20,
+    gameMode: 'EMPIRES_1440',
+    nations,
+    territories,
+    relations: coldRelations,
+    wars,
+    movements: [],
+    newsEvents: [],
+  });
+  assert.equal(paidAccess.relations?.[coldRelKey]?.hasMilitaryAccess, true);
+  assert.equal(
+    paidAccess.relations?.[coldRelKey]?.militaryAccessExpiresAtTick,
+    20 + MILITARY_ACCESS_DURATION_TICKS
+  );
+  assert.equal(paidAccess.nations?.PLR.treasury, 1200 - expectedCost);
+  assert.equal(paidAccess.nations?.BUF.treasury, 300 + expectedCost);
+
+  // Route is now open across B1 -> E1!
+  const openRoute = findArmyRouteAStar({
+    fromId: 'P1',
+    toId: 'E1',
+    moverNationId: 'PLR',
+    territories,
+    nations: paidAccess.nations!,
+    relations: paidAccess.relations!,
+    wars,
+    allowTargetWarDeclaration: true,
+  });
+  assert.equal(openRoute.reachable, true);
+  assert.deepEqual(openRoute.hops, ['B1', 'E1']);
+
+  // 3) ULTIMATUM_MILITARY_ACCESS: strong player coerces weaker BUF; weak player gets refused with -25 relation & truce cleared
+  const strongUlt = evaluateMilitaryAccessUltimatumStrength({
+    requesterNationId: 'PLR',
+    targetNationId: 'BUF',
+    requesterArmyOverride: 18000,
+    nations,
+    territories,
+    relations: coldRelations,
+  });
+  assert.equal(strongUlt.willAccept, true);
+
+  const ultRes = executeDiplomaticActionDomain({
+    targetNationId: 'BUF',
+    action: 'ULTIMATUM_MILITARY_ACCESS',
+    playerNationId: 'PLR',
+    totalPlayerGarrison: 18000,
+    tick: 25,
+    gameMode: 'EMPIRES_1440',
+    nations,
+    territories,
+    relations: coldRelations,
+    wars,
+    movements: [],
+    newsEvents: [],
+  });
+  assert.equal(ultRes.relations?.[coldRelKey]?.hasMilitaryAccess, true);
+
+  const weakUltRes = executeDiplomaticActionDomain({
+    targetNationId: 'BUF',
+    action: 'ULTIMATUM_MILITARY_ACCESS',
+    playerNationId: 'PLR',
+    totalPlayerGarrison: 1500,
+    tick: 25,
+    gameMode: 'EMPIRES_1440',
+    nations,
+    territories: { ...territories, P1: { ...territories.P1, garrison: 1500 } },
+    relations: {
+      [coldRelKey]: { ...coldRelations[coldRelKey], score: 55, truceUntilTick: 999 },
+    },
+    wars,
+    movements: [],
+    newsEvents: [],
+  });
+  assert.equal(weakUltRes.relations?.[coldRelKey]?.hasMilitaryAccess, false);
+  assert.equal(weakUltRes.relations?.[coldRelKey]?.truceUntilTick, 999);
+  assert.equal(weakUltRes.relations?.[coldRelKey]?.score, 30); // drops below +40 war threshold!
+
+  // 4) Temporary access extends by +180d while actively at war, winds down to POST_WAR_ACCESS_GRACE_TICKS on peace, then expires cleanly!
+  const dueTick = 20 + MILITARY_ACCESS_DURATION_TICKS + 5;
+  const extendedDuringWar = evaluateDailyMilitaryAccessExpirations({
+    nextTick: dueTick,
+    playerNationId: 'PLR',
+    nations: paidAccess.nations!,
+    relations: paidAccess.relations!,
+    wars,
+  });
+  assert.equal(extendedDuringWar.relations[coldRelKey].hasMilitaryAccess, true);
+  assert.equal(
+    extendedDuringWar.relations[coldRelKey].militaryAccessExpiresAtTick,
+    dueTick + 180
+  );
+
+  // Peace returns on dueTick + 1 -> cold/paid corridor winds down to POST_WAR_ACCESS_GRACE_TICKS (15d)
+  const windDownOnPeace = evaluateDailyMilitaryAccessExpirations({
+    nextTick: dueTick + 1,
+    playerNationId: 'PLR',
+    nations: paidAccess.nations!,
+    relations: extendedDuringWar.relations,
+    wars: [],
+  });
+  assert.equal(windDownOnPeace.relations[coldRelKey].hasMilitaryAccess, true);
+  assert.equal(
+    windDownOnPeace.relations[coldRelKey].militaryAccessExpiresAtTick,
+    dueTick + 1 + POST_WAR_ACCESS_GRACE_TICKS
+  );
+
+  const expiredAtPeace = evaluateDailyMilitaryAccessExpirations({
+    nextTick: dueTick + 1 + POST_WAR_ACCESS_GRACE_TICKS,
+    playerNationId: 'PLR',
+    nations: paidAccess.nations!,
+    relations: windDownOnPeace.relations,
+    wars: [],
+  });
+  assert.equal(expiredAtPeace.changed, true);
+  assert.equal(expiredAtPeace.relations[coldRelKey].hasMilitaryAccess, false);
+  assert.equal(expiredAtPeace.relations[coldRelKey].militaryAccessExpiresAtTick, undefined);
+});
+
+test('AI wartime corridor diplomacy: borderless AI coerces weaker AI buffer via ultimatum, buys access from equal buffer, and sends paid MILITARY_ACCESS offer to player', () => {
+  const nations: Record<string, Nation> = {
+    PLR: mkFaz3Nation('PLR', { name: 'Oyuncu Devleti', capitalTerritoryId: 'P1', treasury: 900 }),
+    AI1: mkFaz3Nation('AI1', {
+      name: 'Kuzey İmparatorluğu',
+      capitalTerritoryId: 'A1',
+      treasury: 1800,
+      manpower: 2000,
+    }),
+    BUF: mkFaz3Nation('BUF', {
+      name: 'Küçük Tampon',
+      capitalTerritoryId: 'B1',
+      treasury: 400,
+    }),
+    AI2: mkFaz3Nation('AI2', {
+      name: 'Güney Krallığı',
+      capitalTerritoryId: 'E1',
+      treasury: 1000,
+      manpower: 1500,
+    }),
+  };
+  const territories: Record<string, Territory> = {
+    P1: mkFaz3Territory('P1', { ownerId: 'PLR', neighbors: [], garrison: 9000, isCoastal: false }),
+    A1: mkFaz3Territory('A1', { ownerId: 'AI1', neighbors: ['B1'], garrison: 16000, isCoastal: false }),
+    B1: mkFaz3Territory('B1', { ownerId: 'BUF', neighbors: ['A1', 'E1'], garrison: 3000, isCoastal: false }),
+    E1: mkFaz3Territory('E1', { ownerId: 'AI2', neighbors: ['B1'], garrison: 5000, isCoastal: false }),
+  };
+  const aiWar: ActiveWar = {
+    id: 'war_ai_corridor',
+    name: 'Kuzey-Güney Harbi',
+    attackerId: 'AI1',
+    defenderId: 'AI2',
+    attackers: ['AI1'],
+    defenders: ['AI2'],
+    startedTick: 10,
+    casualtiesAttacker: 0,
+    casualtiesDefender: 0,
+    attackerWarScore: 0,
+  };
+
+  // Case A: AI1 (16k) vs AI2, separated by weaker neutral BUF (3k) at cold relations (-10) -> AI1 issues ultimatum, opens access, and marches!
+  const coldAiRels: Record<string, DiplomaticRelation> = {
+    AI1_BUF: {
+      nationA: 'AI1',
+      nationB: 'BUF',
+      score: -10,
+      isAllied: false,
+      hasTradeAgreement: false,
+      hasMilitaryAccess: false,
+      hasNonAggression: false,
+      truceUntilTick: 0,
+      hasEmbargo: false,
+    },
+  };
+  const aiBatchUlt = evaluateWartimeAiOperations({
+    nextTick: 30,
+    playerNationId: 'PLR',
+    nations,
+    territories,
+    relations: coldAiRels,
+    wars: [aiWar],
+    movements: [],
+    aiAggressiveness: 'NORMAL',
+  });
+  assert.ok(aiBatchUlt, 'Borderless warring AI must take diplomatic corridor action');
+  assert.equal(aiBatchUlt?.updatedRelations?.AI1_BUF?.hasMilitaryAccess, true);
+  assert.ok(
+    aiBatchUlt?.newsItems.some((n) => n.title.includes('Geçiş Ültimatomu')),
+    'World News must log AI military access ultimatum'
+  );
+  assert.ok(
+    (aiBatchUlt?.newMovements.length || 0) >= 1 &&
+      aiBatchUlt?.newMovements[0].toTerritoryId === 'B1' &&
+      aiBatchUlt?.newMovements[0].finalDestinationId === 'E1',
+    'AI army must immediately march through newly opened buffer corridor toward enemy E1'
+  );
+
+  // Case B: When the human player (PLR) sits in between AI1 and AI2, AI1 sends a paid MILITARY_ACCESS IncomingDiplomaticOffer!
+  const playerBufferTerrs: Record<string, Territory> = {
+    A1: mkFaz3Territory('A1', { ownerId: 'AI1', neighbors: ['P1'], garrison: 14000, isCoastal: false }),
+    P1: mkFaz3Territory('P1', { ownerId: 'PLR', neighbors: ['A1', 'E1'], garrison: 15000, isCoastal: false }),
+    E1: mkFaz3Territory('E1', { ownerId: 'AI2', neighbors: ['P1'], garrison: 5000, isCoastal: false }),
+  };
+  const aiBatchPlayerOffer = evaluateWartimeAiOperations({
+    nextTick: 40,
+    playerNationId: 'PLR',
+    nations,
+    territories: playerBufferTerrs,
+    relations: {},
+    wars: [aiWar],
+    movements: [],
+    aiAggressiveness: 'NORMAL',
+  });
+  assert.equal(aiBatchPlayerOffer?.incomingOffer?.kind, 'MILITARY_ACCESS');
+  assert.equal(aiBatchPlayerOffer?.incomingOffer?.fromNationId, 'AI1');
+  assert.ok((aiBatchPlayerOffer?.incomingOffer?.goldGift || 0) >= 120);
+
+  // Accepting the AI's paid MILITARY_ACCESS offer transfers gold from AI1 -> PLR and opens temporary access!
+  const acceptRes = respondToDiplomaticOfferDomain({
+    offer: aiBatchPlayerOffer!.incomingOffer!,
+    accept: true,
+    playerNationId: 'PLR',
+    tick: 41,
+    gameMode: 'EMPIRES_1440',
+    nations,
+    territories: playerBufferTerrs,
+    relations: {},
+    wars: [aiWar],
+    newsEvents: [],
+  });
+  const offerGift = aiBatchPlayerOffer!.incomingOffer!.goldGift!;
+  assert.equal(acceptRes.nations?.PLR.treasury, 900 + offerGift);
+  assert.equal(acceptRes.nations?.AI1.treasury, 1800 - offerGift);
+  assert.equal(acceptRes.relations?.AI1_PLR?.hasMilitaryAccess, true);
+  assert.equal(
+    acceptRes.relations?.AI1_PLR?.militaryAccessExpiresAtTick,
+    41 + MILITARY_ACCESS_DURATION_TICKS
+  );
+});
+
+test('Conquerors 3.1 Supply Line System: naval blockades sever coastal pockets, military-access corridors carry supply, and 5+2*depot day grace precedes starvation', async () => {
+  const {
+    advanceDailySupplyLineCounters,
+    computeNationSupplyNetwork,
+    computeSupplyMoraleAndCombatPenalty,
+    getTerritorySupplyGraceDays,
+    reconstructSupplyLinePath,
+  } = await import('./supplyLineEngine');
+
+  const nations: Record<string, Nation> = {
+    PLR: mkFaz3Nation('PLR', { name: 'Osmanlı', capitalTerritoryId: 'P_CAP' }),
+    BUF: mkFaz3Nation('BUF', { name: 'Eflak', capitalTerritoryId: 'B_CORR' }),
+    ENM: mkFaz3Nation('ENM', { name: 'Venedik', capitalTerritoryId: 'E_MAIN' }),
+  };
+
+  const baseTerritories: Record<string, Territory> = {
+    P_CAP: mkFaz3Territory('P_CAP', {
+      ownerId: 'PLR',
+      isCapital: true,
+      isCoastal: false,
+      centroid: [28.9, 41.0],
+      neighbors: ['B_CORR'],
+      garrison: 18000,
+    }),
+    B_CORR: mkFaz3Territory('B_CORR', {
+      ownerId: 'BUF',
+      isCapital: true,
+      isCoastal: false,
+      centroid: [26.1, 44.4],
+      neighbors: ['P_CAP', 'P_FRONT'],
+      garrison: 6000,
+    }),
+    // Inland frontier pocket reachable ONLY through BUF corridor, equipped with level-1 supplyDepot (5 + 2 = 7 grace days)
+    P_FRONT: mkFaz3Territory('P_FRONT', {
+      ownerId: 'PLR',
+      isCoastal: false,
+      centroid: [24.0, 46.0],
+      neighbors: ['B_CORR', 'E_MAIN'],
+      garrison: 10000,
+      buildings: {
+        factory: 0,
+        barracks: 1,
+        fortress: 1,
+        university: 0,
+        tradeHub: 0,
+        supplyDepot: 1,
+      },
+    }),
+    // Isolated coastal enclave supplied by sea UNLESS blockaded by an enemy fleet
+    P_PORT: mkFaz3Territory('P_PORT', {
+      ownerId: 'PLR',
+      isCoastal: true,
+      centroid: [23.7, 37.9],
+      neighbors: ['E_MAIN'],
+      garrison: 8000,
+    }),
+    E_MAIN: mkFaz3Territory('E_MAIN', {
+      ownerId: 'ENM',
+      isCapital: true,
+      isCoastal: true,
+      centroid: [22.5, 39.0],
+      neighbors: ['P_FRONT', 'P_PORT'],
+      garrison: 14000,
+    }),
+  };
+
+  const wars: ActiveWar[] = [
+    {
+      id: 'w_supply',
+      name: 'Ege Savaşı',
+      attackerId: 'PLR',
+      defenderId: 'ENM',
+      attackers: ['PLR'],
+      defenders: ['ENM'],
+      startedTick: 1,
+      attackerWarScore: 0,
+      casualtiesAttacker: 0,
+      casualtiesDefender: 0,
+    },
+  ];
+
+  // 1) With Military Access through BUF and no enemy blockade, both P_FRONT and P_PORT are 100% supplied!
+  const accessRelations: Record<string, DiplomaticRelation> = {
+    BUF_PLR: {
+      nationA: 'BUF',
+      nationB: 'PLR',
+      score: 40,
+      isAllied: false,
+      hasTradeAgreement: false,
+      hasNonAggression: false,
+      hasMilitaryAccess: true,
+      hasEmbargo: false,
+      truceUntilTick: 0,
+    },
+  };
+
+  const openNet = computeNationSupplyNetwork({
+    nationId: 'PLR',
+    territories: baseTerritories,
+    nations,
+    relations: accessRelations,
+    wars,
+    seaArmies: [],
+  });
+  assert.equal(openNet.suppliedTerritoryIds.has('P_FRONT'), true, 'Military access corridor must carry supply to P_FRONT');
+  assert.equal(openNet.suppliedTerritoryIds.has('P_PORT'), true, 'Unblockaded coastal port must supply itself');
+
+  const connectedTrace = reconstructSupplyLinePath({
+    targetTerritoryId: 'P_FRONT',
+    nationId: 'PLR',
+    territories: baseTerritories,
+    nations,
+    relations: accessRelations,
+    wars,
+  });
+  assert.equal(connectedTrace?.isSupplied, true);
+  assert.deepEqual(connectedTrace?.hops, ['P_CAP', 'B_CORR', 'P_FRONT']);
+
+  // 2) Enemy SeaArmy blockades P_PORT AND BUF revokes Military Access -> both P_FRONT and P_PORT become cut off!
+  const hostileFleet: SeaArmy = {
+    id: 'ven_fleet_1',
+    ownerId: 'ENM',
+    name: 'Venedik Donanması',
+    coords: [23.8, 37.8], // within 4.5° of P_PORT
+    troops: 5000,
+    units: { infantry: 5000, armor: 0, airDrone: 0 },
+  };
+
+  assert.equal(getTerritorySupplyGraceDays(baseTerritories.P_FRONT), 7); // 5 base + 2 from supplyDepot lv1
+  assert.equal(getTerritorySupplyGraceDays(baseTerritories.P_PORT), 5); // 5 base
+
+  let curTerrs = baseTerritories;
+  // Advance 6 days without corridor access and under naval blockade:
+  // - P_PORT (5d grace) enters STARVING on Day 6 and loses troops + combat power!
+  // - P_FRONT (7d grace thanks to supplyDepot lv1) is STILL in GRACE_PERIOD on Day 6 with 0 starvation loss!
+  for (let d = 1; d <= 6; d++) {
+    const step = advanceDailySupplyLineCounters({
+      territories: curTerrs,
+      nations,
+      relations: {},
+      wars,
+      seaArmies: [hostileFleet],
+      playerNationId: 'PLR',
+    });
+    curTerrs = step.territories;
+  }
+
+  assert.equal(curTerrs.P_PORT.unsuppliedDays, 6);
+  assert.ok(curTerrs.P_PORT.garrison < 8000, 'Blockaded P_PORT past 5-day grace must suffer wartime starvation');
+  const portPenalty = computeSupplyMoraleAndCombatPenalty(curTerrs.P_PORT.unsuppliedDays, 5);
+  assert.equal(portPenalty.status, 'STARVING');
+  assert.ok(portPenalty.combatMultiplier <= 0.85);
+
+  assert.equal(curTerrs.P_FRONT.unsuppliedDays, 6);
+  assert.equal(curTerrs.P_FRONT.garrison, 10000, 'P_FRONT with supplyDepot lv1 (7d grace) must NOT starve on Day 6');
+  const frontGrace = computeSupplyMoraleAndCombatPenalty(curTerrs.P_FRONT.unsuppliedDays, 7);
+  assert.equal(frontGrace.status, 'GRACE_PERIOD');
+  assert.equal(frontGrace.combatMultiplier, 1.0);
+
+  // 3) Re-opening Military Access through BUF immediately restores supply and resets unsuppliedDays to undefined/0!
+  const reconnected = advanceDailySupplyLineCounters({
+    territories: curTerrs,
+    nations,
+    relations: accessRelations,
+    wars,
+    seaArmies: [hostileFleet],
+    playerNationId: 'PLR',
+  });
+  assert.equal(reconnected.territories.P_FRONT.unsuppliedDays, undefined);
+});
+
+test('Conquerors 3.1 Annual Newspaper: detects Jan 1 across leap/non-leap years, computes Top-10 rank deltas, and reports neighbor headlines', async () => {
+  const {
+    generateAnnualNewspaperEdition,
+    isNewYearDayTick,
+  } = await import('./annualNewspaperEngine');
+
+  // 1440 is a leap year (366 days) -> tick 366 is 1441-01-01; 2026 is non-leap (365 days) -> tick 365 is 2027-01-01
+  assert.equal(isNewYearDayTick(0, 'EMPIRES_1440'), false);
+  assert.equal(isNewYearDayTick(365, 'EMPIRES_1440'), false);
+  assert.equal(isNewYearDayTick(366, 'EMPIRES_1440'), true);
+  assert.equal(isNewYearDayTick(365, 'STANDARD_2026'), true);
+
+  const nations: Record<string, Nation> = {
+    PLR: mkFaz3Nation('PLR', { name: 'Osmanlı', capitalTerritoryId: 'P1', treasury: 3200 }),
+    NB_WAR: mkFaz3Nation('NB_WAR', {
+      name: 'Macaristan',
+      capitalTerritoryId: 'N1',
+      treasury: 1400,
+      aggressiveExpansion: 68,
+    }),
+    DIST: mkFaz3Nation('DIST', { name: 'Ming', capitalTerritoryId: 'D1', treasury: 5000 }),
+  };
+
+  const territories: Record<string, Territory> = {
+    P1: mkFaz3Territory('P1', {
+      ownerId: 'PLR',
+      isCapital: true,
+      neighbors: ['N1'],
+      garrison: 22000,
+      baseGdp: 180,
+    }),
+    N1: mkFaz3Territory('N1', {
+      ownerId: 'NB_WAR',
+      isCapital: true,
+      neighbors: ['P1'],
+      garrison: 19000,
+      baseGdp: 130,
+    }),
+    D1: mkFaz3Territory('D1', {
+      ownerId: 'DIST',
+      isCapital: true,
+      neighbors: [],
+      garrison: 12000,
+      baseGdp: 110,
+    }),
+  };
+
+  const wars: ActiveWar[] = [
+    {
+      id: 'w_hun',
+      name: 'Tuna Seferi',
+      attackerId: 'NB_WAR',
+      defenderId: 'PLR',
+      attackers: ['NB_WAR'],
+      defenders: ['PLR'],
+      startedTick: 100,
+      attackerWarScore: 10,
+      casualtiesAttacker: 4200,
+      casualtiesDefender: 3100,
+    },
+  ];
+
+  // Year 1441 edition
+  const ed1441 = generateAnnualNewspaperEdition({
+    tick: 366,
+    gameMode: 'EMPIRES_1440',
+    playerNationId: 'PLR',
+    nations,
+    territories,
+    relations: {},
+    wars,
+    movements: [],
+    newsEvents: [],
+    previousEdition: null,
+  });
+  assert.equal(ed1441.year, 1441);
+  assert.equal(ed1441.topPowers.length, 3);
+  assert.ok(ed1441.worldHeadlines.length >= 2);
+  assert.ok(
+    ed1441.localHeadlines.some((h) => h.category === 'BORDER_WAR' && h.neighborNationId === 'NB_WAR'),
+    'Local press must report active border war with land neighbor'
+  );
+  assert.ok(
+    ed1441.localHeadlines.some((h) => h.category === 'THREAT_AE' && h.neighborNationId === 'NB_WAR'),
+    'Local press must warn about high-AE expansionist neighbor'
+  );
+
+  // Boost DIST so it overtakes #1 in Year 1442 and verify rankDelta calculation!
+  const territories1442: Record<string, Territory> = {
+    ...territories,
+    D1: { ...territories.D1, garrison: 95000, baseGdp: 650 },
+  };
+  const ed1442 = generateAnnualNewspaperEdition({
+    tick: 366 + 365,
+    gameMode: 'EMPIRES_1440',
+    playerNationId: 'PLR',
+    nations,
+    territories: territories1442,
+    relations: {},
+    wars,
+    movements: [],
+    newsEvents: [],
+    previousEdition: ed1441,
+  });
+  assert.equal(ed1442.year, 1442);
+  assert.equal(ed1442.topPowers[0].nationId, 'DIST');
+  assert.ok(ed1442.topPowers[0].rankDelta > 0, 'Overtaking superpower must show positive rankDelta');
+
+  // Verify Zustand on-demand Annual Newspaper opening & closing
+  useGameStore.getState().startNewGame();
+  useGameStore.getState().openAnnualNewspaperModal();
+  assert.equal(useGameStore.getState().showAnnualNewspaperModal, true);
+  assert.ok(useGameStore.getState().latestAnnualNewspaper !== null);
+  useGameStore.getState().closeAnnualNewspaperModal();
+  assert.equal(useGameStore.getState().showAnnualNewspaperModal, false);
+});
+
+
 

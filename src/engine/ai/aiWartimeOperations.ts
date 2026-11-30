@@ -3,13 +3,27 @@ import {
   ActiveWar,
   ArmyMovement,
   DiplomaticRelation,
+  IncomingDiplomaticOffer,
   Nation,
   SeaArmy,
   Territory,
 } from '../../types/game';
+import {
+  getOrCreateRelation,
+  relationKey,
+} from '../core/diplomacyHelpers';
+import { MILITARY_ACCESS_DURATION_TICKS } from '../diplomaticRealismEngine';
 import { AiAggressivenessLevel } from '../gameSettings';
-import { findArmyRouteAStar, sphericalDegDist } from '../pathfindingEngine';
-import { resolveNationAiPersonality } from '../seasonSupplyAndAiProfile';
+import {
+  canCrossBySeaWithoutViolatingNeutralLand,
+  findArmyRouteAStar,
+  findCorridorTransitNationsAStar,
+  sphericalDegDist,
+} from '../pathfindingEngine';
+import {
+  AI_PERSONALITY_META,
+  resolveNationAiPersonality,
+} from '../seasonSupplyAndAiProfile';
 import { isTerritoryCoastal } from '../worldBuilder';
 import {
   STRATEGIC_STRAIT_SHORE_SET,
@@ -20,7 +34,8 @@ import {
 /**
  * Evaluates active wartime operations for AI nations currently in a war.
  * Runs daily (and on war declaration / mid-day) so enemy countries AND player allies actively mobilize reserves,
- * reinforce frontline provinces, relieve player sieges/battles, launch counter-attacks, and execute naval landings.
+ * reinforce frontline provinces, relieve player sieges/battles, negotiate/demand military access corridors across neutral states,
+ * launch counter-attacks, and execute valid open-water naval landings.
  */
 export function evaluateWartimeAiOperations(params: {
   nextTick: number;
@@ -35,6 +50,7 @@ export function evaluateWartimeAiOperations(params: {
   aiAggressiveness: AiAggressivenessLevel;
   maxActionsPerPass?: number;
   maxActorsScanned?: number;
+  hasActiveIncomingOffer?: boolean;
 }): WartimeAiBatchResult | null {
   const {
     nextTick,
@@ -49,6 +65,7 @@ export function evaluateWartimeAiOperations(params: {
     aiAggressiveness,
     maxActionsPerPass = 5,
     maxActorsScanned,
+    hasActiveIncomingOffer = false,
   } = params;
 
   if (wars.length === 0) return null;
@@ -210,8 +227,11 @@ export function evaluateWartimeAiOperations(params: {
   // Lazy copy-on-write maps so no-op passes do zero 900-entry object clones
   let nationsCloned = false;
   let territoriesCloned = false;
+  let relationsCloned = false;
   let nextNations: Record<string, Nation> = nations;
   let nextTerritories: Record<string, Territory> = territories;
+  let nextRelations: Record<string, DiplomaticRelation> = relations;
+  let incomingOffer: IncomingDiplomaticOffer | undefined;
   const writeNation = (id: string, nat: Nation) => {
     if (!nationsCloned) {
       nextNations = { ...nations };
@@ -225,6 +245,13 @@ export function evaluateWartimeAiOperations(params: {
       territoriesCloned = true;
     }
     nextTerritories[id] = terr;
+  };
+  const writeRelation = (key: string, rel: DiplomaticRelation) => {
+    if (!relationsCloned) {
+      nextRelations = { ...relations };
+      relationsCloned = true;
+    }
+    nextRelations[key] = rel;
   };
 
   const newMovements: ArmyMovement[] = [];
@@ -321,9 +348,8 @@ export function evaluateWartimeAiOperations(params: {
     );
 
     // Step 1: Proportional Multi-Front Wartime Mobilization scaled by empire size, treasury & AI personality
-    // Player war allies mobilize even if they do not directly share a land border with the enemy!
+    // Borderless belligerents and player war allies also mobilize at their capital/coast so expeditionary armies can march!
     if (
-      (frontlineProvs.length > 0 || isPlayerWarAlly) &&
       actorNation.treasury >= 200 &&
       actorNation.manpower >= 2200
     ) {
@@ -371,7 +397,7 @@ export function evaluateWartimeAiOperations(params: {
         getProvinceThreatScore(unbesiegedThreatened[0]) > 3000
           ? unbesiegedThreatened[0]
           : [...unbesiegedFrontline].sort((a, b) => b.garrison - a.garrison)[0] ||
-            (isPlayerWarAlly ? fallbackAllyLevyTarget : undefined);
+            fallbackAllyLevyTarget;
       if (primaryTarget) levyTargets.push(primaryTarget);
       if (maxLevyFronts > 1) {
         const secondaryTarget = unbesiegedThreatened.find(
@@ -570,6 +596,9 @@ export function evaluateWartimeAiOperations(params: {
         priority += isPrimary ? 5200 : 1200;
       }
       if (straitShoreSet.has(enemyTerr.id)) priority += 2400;
+      if ((enemyTerr.unsuppliedDays || 0) > 0) {
+        priority += (enemyTerr.unsuppliedDays || 0) > 5 ? 4800 : 2500;
+      }
       if (enemyTerr.ownerId === playerNationId && isPrimary) priority += 2200;
       if (enemyTerr.terrain === 'DAGLIK') priority -= 2200;
       priority -= (enemyTerr.buildings?.fortress || 0) * 1600;
@@ -859,16 +888,199 @@ export function evaluateWartimeAiOperations(params: {
         enemyTerritories[0];
 
       if (targetDest && targetDest.id !== srcRear.id) {
-        const route = findArmyRouteAStar({
+        let route = findArmyRouteAStar({
           fromId: srcRear.id,
           toId: targetDest.id,
           moverNationId: actorId,
           territories: nextTerritories,
           nations: nextNations,
-          relations,
+          relations: nextRelations,
           wars,
           allowTargetWarDeclaration: false,
         });
+
+        // Step 3B: Borderless Warring Nations — Obtain Military Access via Diplomacy, Gold Offer, or Ultimatum!
+        if (!route.reachable && frontlineProvs.length === 0) {
+          const corridor = findCorridorTransitNationsAStar({
+            fromId: srcRear.id,
+            toId: targetDest.id,
+            moverNationId: actorId,
+            territories: nextTerritories,
+            nations: nextNations,
+            relations: nextRelations,
+            wars,
+          });
+          const bufferId = corridor.firstBlockingNationId;
+          const bufferNation = bufferId ? nextNations[bufferId] : undefined;
+          const alliedToActorEnemy = Boolean(
+            bufferId &&
+              Array.from(actorEnemies).some((eId) => {
+                const r = getOrCreateRelation(nextRelations, bufferId, eId);
+                return r.isAllied || Boolean(r.allianceType);
+              })
+          );
+
+          if (
+            bufferId &&
+            bufferNation &&
+            !bufferNation.isEliminated &&
+            !actorEnemies.has(bufferId) &&
+            !alliedToActorEnemy
+          ) {
+            const relBuf = getOrCreateRelation(nextRelations, actorId, bufferId);
+            const rKeyBuf = relationKey(actorId, bufferId);
+            const bufProvs = provsByOwner.get(bufferId) || [];
+            const offerGold = Math.max(
+              120,
+              Math.min(
+                380,
+                Math.round(
+                  ((110 + Math.min(8, Math.max(1, bufProvs.length)) * 22) *
+                    (relBuf.score < -15 ? 1.35 : relBuf.score < 0 ? 1.15 : 1.0)) /
+                    10
+                ) * 10
+              )
+            );
+
+            if (bufferId === playerNationId) {
+              if (
+                !hasActiveIncomingOffer &&
+                !incomingOffer &&
+                !relBuf.hasMilitaryAccess &&
+                !relBuf.hasEmbargo &&
+                actorNation.treasury >= offerGold + 180
+              ) {
+                incomingOffer = {
+                  id: `offer_acc_${nextTick}_${actorId}`,
+                  fromNationId: actorId,
+                  kind: 'MILITARY_ACCESS',
+                  goldGift: offerGold,
+                  createdTick: nextTick,
+                  expiresTick: nextTick + 21,
+                  message: `${actorNation.name}, ortak kara sınırı olmayan düşman cephesine ulaşabilmek için topraklarınızdan geçici Askerî Geçiş İzni talep ediyor.`,
+                };
+                actionsCount++;
+                continue;
+              }
+            } else if (!relBuf.hasMilitaryAccess) {
+              let accessSecured = false;
+              const bufArmy = bufProvs.reduce(
+                (s, p) => s + (nextTerritories[p.id]?.garrison || 0),
+                0
+              );
+              let bufAllyArmy = 0;
+              for (const other of Object.values(nextNations)) {
+                if (
+                  !other ||
+                  other.isEliminated ||
+                  other.id === actorId ||
+                  other.id === bufferId
+                ) {
+                  continue;
+                }
+                const r = getOrCreateRelation(nextRelations, bufferId, other.id);
+                if (r.isAllied || Boolean(r.allianceType)) {
+                  const oProvs = provsByOwner.get(other.id) || [];
+                  bufAllyArmy += oProvs.reduce(
+                    (s, p) => s + (nextTerritories[p.id]?.garrison || 0),
+                    0
+                  );
+                }
+              }
+              const effectiveBufStrength = Math.max(
+                2500,
+                bufArmy + Math.round(bufAllyArmy * 0.3)
+              );
+              const bufPers = resolveNationAiPersonality(
+                bufferNation,
+                nextTerritories,
+                lostCoreOwnerIds
+              );
+              const reqUltRatio = Number(
+                (1.35 * AI_PERSONALITY_META[bufPers].ultimatumResistance).toFixed(
+                  2
+                )
+              );
+
+              if (relBuf.score >= 5 && !relBuf.hasEmbargo) {
+                // 1. Friendly Diplomatic Military Access
+                writeRelation(rKeyBuf, {
+                  ...relBuf,
+                  hasMilitaryAccess: true,
+                  militaryAccessExpiresAtTick:
+                    nextTick + MILITARY_ACCESS_DURATION_TICKS,
+                  score: Math.min(100, relBuf.score + 6),
+                });
+                accessSecured = true;
+              } else if (
+                !relBuf.isAllied &&
+                !relBuf.allianceType &&
+                !relBuf.hasNonAggression &&
+                actorTotalGarrison >= effectiveBufStrength * reqUltRatio
+              ) {
+                // 2. Ultimatum to Weaker Buffer Country
+                writeRelation(rKeyBuf, {
+                  ...relBuf,
+                  hasMilitaryAccess: true,
+                  militaryAccessExpiresAtTick:
+                    nextTick + MILITARY_ACCESS_DURATION_TICKS,
+                  score: Math.max(-100, relBuf.score - 20),
+                });
+                newsItems.push({
+                  title: `Geçiş Ültimatomu: ${actorNation.name} → ${bufferNation.name}`,
+                  description: `${actorNation.name}, askeri üstünlüğünü kullanarak aradaki ${bufferNation.name} devletine ültimatom gönderdi ve cepheye yürümek için Askerî Geçiş İzni aldı.`,
+                  type: 'WAR',
+                });
+                accessSecured = true;
+              } else if (
+                !relBuf.hasEmbargo &&
+                relBuf.score >= -35 &&
+                actorNation.treasury >= offerGold + 180
+              ) {
+                // 3. Paid Gold Offer for Transit Corridor
+                actorNation = {
+                  ...actorNation,
+                  treasury: Math.max(0, actorNation.treasury - offerGold),
+                };
+                writeNation(actorId, actorNation);
+                writeNation(bufferId, {
+                  ...bufferNation,
+                  treasury: (bufferNation.treasury || 0) + offerGold,
+                });
+                writeRelation(rKeyBuf, {
+                  ...relBuf,
+                  hasMilitaryAccess: true,
+                  militaryAccessExpiresAtTick:
+                    nextTick + MILITARY_ACCESS_DURATION_TICKS,
+                  score: Math.min(100, relBuf.score + 10),
+                });
+                newsItems.push({
+                  title: `Geçiş Antlaşması: ${actorNation.name} & ${bufferNation.name}`,
+                  description: `${actorNation.name}, cepheye ulaşabilmek için ${offerGold} Altın ödeyerek ${bufferNation.name} topraklarından geçici Askerî Geçiş İzni aldı.`,
+                  type: 'PEACE',
+                });
+                accessSecured = true;
+              }
+
+              if (accessSecured) {
+                route = findArmyRouteAStar({
+                  fromId: srcRear.id,
+                  toId: targetDest.id,
+                  moverNationId: actorId,
+                  territories: nextTerritories,
+                  nations: nextNations,
+                  relations: nextRelations,
+                  wars,
+                  allowTargetWarDeclaration: false,
+                });
+                if (!route.reachable) {
+                  actionsCount++;
+                  continue;
+                }
+              }
+            }
+          }
+        }
 
         if (route.reachable && route.hops.length > 0) {
           const firstHopId = route.hops[0];
@@ -1027,7 +1239,18 @@ export function evaluateWartimeAiOperations(params: {
         );
         if (
           dist <= maxAmphibRange &&
-          navalTroops >= Math.max(3000, t.garrison * 1.05)
+          navalTroops >= Math.max(3000, t.garrison * 1.05) &&
+          canCrossBySeaWithoutViolatingNeutralLand({
+            fromCoords: srcCoast.centroid,
+            toCoords: t.centroid,
+            fromId: srcCoast.id,
+            toId: t.id,
+            moverNationId: actorId,
+            territories: nextTerritories,
+            nations: nextNations,
+            relations: nextRelations,
+            wars,
+          })
         ) {
           enemyCoastalTargets.push(t);
         }
@@ -1080,7 +1303,9 @@ export function evaluateWartimeAiOperations(params: {
   if (
     actionsCount === 0 &&
     newMovements.length === 0 &&
-    playerAlerts.length === 0
+    playerAlerts.length === 0 &&
+    !relationsCloned &&
+    !incomingOffer
   ) {
     return null;
   }
@@ -1088,6 +1313,8 @@ export function evaluateWartimeAiOperations(params: {
   return {
     updatedTerritories: nextTerritories,
     updatedNations: nextNations,
+    ...(relationsCloned ? { updatedRelations: nextRelations } : {}),
+    ...(incomingOffer ? { incomingOffer } : {}),
     newMovements,
     newsItems,
     playerAlerts,

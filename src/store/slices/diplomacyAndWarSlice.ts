@@ -349,6 +349,20 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       (e) => !finalNationsForEnvoy[e.targetNationId]?.isEliminated
     );
 
+    const pending = s.pendingWarMove;
+    const isAccessAction =
+      action === 'MILITARY_ACCESS' ||
+      action === 'OFFER_MILITARY_ACCESS' ||
+      action === 'ULTIMATUM_MILITARY_ACCESS';
+    const nextRels = patch.relations || s.relations;
+    const rKeySorted =
+      s.playerNationId < targetNationId
+        ? `${s.playerNationId}_${targetNationId}`
+        : `${targetNationId}_${s.playerNationId}`;
+    const grantedAccessNow = Boolean(
+      isAccessAction && nextRels[rKeySorted]?.hasMilitaryAccess
+    );
+
     set({
       ...(patch.nations ? { nations: patch.nations } : {}),
       ...(patch.territories ? { territories: patch.territories } : {}),
@@ -364,6 +378,37 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
         : {}),
       ...(patch.toast ? { toastMessage: patch.toast } : {}),
     });
+
+    // If a pending army march was blocked by this country and Military Access just opened, auto-dispatch the march!
+    if (
+      grantedAccessNow &&
+      pending &&
+      (pending.corridorBlockingNationId === targetNationId ||
+        pending.targetNationId === targetNationId)
+    ) {
+      const diplomaticToast = patch.toast || '';
+      set({ pendingWarMove: null });
+      if (pending.sourceTerritoryIds && pending.sourceTerritoryIds.length > 0) {
+        get().executeBatchArmyMove(
+          pending.sourceTerritoryIds,
+          pending.toId,
+          pending.moveRatio ?? 1
+        );
+      } else if (!pending.sourceSeaArmyId) {
+        if (pending.moveRatio !== undefined) {
+          set({ moveRatio: pending.moveRatio });
+        }
+        get().executeArmyMove(pending.fromId, pending.toId);
+      }
+      if (diplomaticToast) {
+        const afterMoveToast = get().toastMessage;
+        set({
+          toastMessage: afterMoveToast
+            ? `${diplomaticToast} · ${afterMoveToast}`
+            : diplomaticToast,
+        });
+      }
+    }
   },
 
   respondToDiplomaticOffer: (accept) => {

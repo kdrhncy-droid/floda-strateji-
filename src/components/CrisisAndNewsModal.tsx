@@ -2,6 +2,7 @@ import React from 'react';
 import {
   CheckCircle2,
   Handshake,
+  Newspaper,
   ScrollText,
   ShieldAlert,
   Swords,
@@ -26,6 +27,7 @@ interface CrisisAndNewsModalProps {
   onResolveCrisis: (option: CrisisEventOption) => void;
   showNewsDrawer: boolean;
   onCloseNewsDrawer: () => void;
+  onOpenAnnualNewspaper?: () => void;
   newsEvents: WorldNewsEvent[];
   gameMode?: GameModeId;
 }
@@ -69,6 +71,7 @@ export const CrisisAndNewsModal: React.FC<CrisisAndNewsModalProps> = ({
   onResolveCrisis,
   showNewsDrawer,
   onCloseNewsDrawer,
+  onOpenAnnualNewspaper,
   newsEvents,
   gameMode = 'EMPIRES_1440',
 }) => {
@@ -208,17 +211,33 @@ export const CrisisAndNewsModal: React.FC<CrisisAndNewsModalProps> = ({
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  sound.playClick();
-                  onCloseNewsDrawer();
-                }}
-                aria-label="Haberler panelini kapat"
-                className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-[#b8a990] hover:text-[#faf3e3] hover:bg-[#1e1812] border border-transparent hover:border-[#caa15a]/30 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {onOpenAnnualNewspaper && (
+                  <button
+                    type="button"
+                    data-testid="open-annual-newspaper-from-news-btn"
+                    onClick={() => {
+                      sound.playClick();
+                      onOpenAnnualNewspaper();
+                    }}
+                    className="px-2.5 py-2 rounded-xl bg-[#221a11] hover:bg-[#2e2418] border border-[#caa15a]/45 text-[#e0b86e] text-[11px] font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Newspaper className="w-3.5 h-3.5 shrink-0" />
+                    <span>Yıllık Gazete</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    sound.playClick();
+                    onCloseNewsDrawer();
+                  }}
+                  aria-label="Haberler panelini kapat"
+                  className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-[#b8a990] hover:text-[#faf3e3] hover:bg-[#1e1812] border border-transparent hover:border-[#caa15a]/30 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
             <div className="flex-1 overflow-y-auto overscroll-contain p-3.5 sm:p-4 space-y-2">

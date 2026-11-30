@@ -1,10 +1,12 @@
 import {
+  AnnualNewspaperEdition,
   BottomDrawerTab,
   DiplomaticRelation,
   GameScreenState,
   Nation,
   SpeedLevel,
 } from '../../types/game';
+import { generateAnnualNewspaperEdition } from '../../engine/annualNewspaperEngine';
 import { getCommandersForMode } from '../../data/world2026Data';
 import { initializeWorld2026 } from '../../engine/worldBuilder';
 import { formatGameDate } from '../../engine/simulationEngine';
@@ -73,6 +75,8 @@ type CampaignAndTickSliceKeys =
   | 'activeBattleOverviewTerritoryId'
   | 'activeWarModalId'
   | 'showNewsDrawer'
+  | 'latestAnnualNewspaper'
+  | 'showAnnualNewspaperModal'
   | 'showSystemModal'
   | 'campaignOutcome'
   | 'dismissedVictoryBanner'
@@ -92,6 +96,8 @@ type CampaignAndTickSliceKeys =
   | 'updateSettings'
   | 'showToast'
   | 'setShowNewsDrawer'
+  | 'openAnnualNewspaperModal'
+  | 'closeAnnualNewspaperModal'
   | 'markNewsAsRead'
   | 'setShowSystemModal'
   | 'setActiveBattleOverviewTerritoryId'
@@ -143,6 +149,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
   activeBattleOverviewTerritoryId: null,
   activeWarModalId: null,
   showNewsDrawer: false,
+  latestAnnualNewspaper: null,
+  showAnnualNewspaperModal: false,
   showSystemModal: false,
   campaignOutcome: null,
   dismissedVictoryBanner: false,
@@ -172,6 +180,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
             activeBattleOverviewTerritoryId: null,
             activeWarModalId: null,
             showNewsDrawer: false,
+            latestAnnualNewspaper: null,
+            showAnnualNewspaperModal: false,
             lastSeenNewsId: null,
             showSystemModal: false,
           }
@@ -244,6 +254,29 @@ export const createCampaignAndTickSlice: GameStoreSlice<
           ? (s.newsEvents[0]?.id ?? s.lastSeenNewsId)
           : s.lastSeenNewsId,
     })),
+  openAnnualNewspaperModal: () =>
+    set((s) => {
+      const edition: AnnualNewspaperEdition =
+        s.latestAnnualNewspaper ||
+        generateAnnualNewspaperEdition({
+          tick: s.tick,
+          gameMode: s.gameMode,
+          playerNationId: s.playerNationId,
+          nations: s.nations,
+          territories: s.territories,
+          relations: s.relations,
+          wars: s.wars,
+          movements: s.movements,
+          newsEvents: s.newsEvents,
+          previousEdition: null,
+        });
+      return {
+        latestAnnualNewspaper: edition,
+        showAnnualNewspaperModal: true,
+        showNewsDrawer: false,
+      };
+    }),
+  closeAnnualNewspaperModal: () => set({ showAnnualNewspaperModal: false }),
   markNewsAsRead: () =>
     set((s) => ({
       lastSeenNewsId: s.newsEvents[0]?.id ?? s.lastSeenNewsId,
@@ -409,6 +442,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       }),
       screenState: 'PLAYING',
       showNewsDrawer: false,
+      latestAnnualNewspaper: null,
+      showAnnualNewspaperModal: false,
       lastSeenNewsId: null,
       newsEvents: [
         {
@@ -511,6 +546,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       activeCasusBelliJustificationId: null,
       newsEvents: hydrated.newsEvents,
       showNewsDrawer: false,
+      latestAnnualNewspaper: null,
+      showAnnualNewspaperModal: false,
       lastSeenNewsId: hydrated.newsEvents[0]?.id ?? null,
       tick: hydrated.tick,
       hour: hydrated.hour ?? 8,
@@ -568,6 +605,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       s.activeCrisis ||
       s.activeSuccession ||
       s.activeTacticalBattle ||
+      s.showAnnualNewspaperModal ||
       s.pendingWarMove ||
       s.pendingEnemyPeaceDictate
     ) {
@@ -599,6 +637,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       activeEnemyPeaceDictate: s.pendingEnemyPeaceDictate,
       diplomaticEnvoys: s.diplomaticEnvoys,
       warJustifications: s.warJustifications,
+      previousAnnualNewspaper: s.latestAnnualNewspaper,
       worldSeed: s.worldSeed,
       campaignDifficulty: s.campaignDifficulty,
     });
@@ -688,6 +727,20 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       ...(out.triggeredCrisis ? { activeCrisis: out.triggeredCrisis } : {}),
       ...(out.triggeredSuccession
         ? { activeSuccession: out.triggeredSuccession }
+        : {}),
+      ...(out.triggeredAnnualNewspaper
+        ? {
+            latestAnnualNewspaper: out.triggeredAnnualNewspaper,
+            ...((s.settings.autoOpenAnnualNewspaper ?? true) &&
+            !out.triggeredCrisis &&
+            !out.triggeredSuccession &&
+            !out.triggeredEnemyPeaceDictate
+              ? {
+                  showAnnualNewspaperModal: true,
+                  speed: 0 as SpeedLevel,
+                }
+              : {}),
+          }
         : {}),
       ...(out.triggeredEnemyPeaceDictate
         ? { pendingEnemyPeaceDictate: out.triggeredEnemyPeaceDictate }

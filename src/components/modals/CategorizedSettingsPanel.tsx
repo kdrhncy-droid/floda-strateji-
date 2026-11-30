@@ -257,6 +257,122 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
               </span>
             </button>
 
+            <button
+              type="button"
+              data-testid="toggle-seasonal-snow-btn"
+              aria-pressed={settings.seasonalSnowEnabled ?? true}
+              onClick={() => {
+                sound.playClick();
+                onUpdateSettings({
+                  seasonalSnowEnabled: !(settings.seasonalSnowEnabled ?? true),
+                });
+              }}
+              className={`w-full min-h-[50px] p-3 rounded-xl border text-left flex items-center justify-between gap-3 transition-colors cursor-pointer ${
+                (settings.seasonalSnowEnabled ?? true)
+                  ? 'bg-[#26211a] border-[#c89d54]/60 text-[#f0e6d2]'
+                  : 'bg-[#1c1814] border-[#342d24] text-[#b2a58f]'
+              }`}
+            >
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-[#f0e6d2] flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                  <span>{t('settings.seasonalSnowTitle')}</span>
+                </div>
+                <div className="text-[11px] text-[#b2a58f] mt-0.5">
+                  {(settings.seasonalSnowEnabled ?? true)
+                    ? t('settings.seasonalSnowOnDesc')
+                    : t('settings.seasonalSnowOffDesc')}
+                </div>
+              </div>
+              <span
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 ${
+                  (settings.seasonalSnowEnabled ?? true)
+                    ? 'bg-[#c89d54] text-[#110f0d]'
+                    : 'bg-[#2b251e] text-[#cfc3ae]'
+                }`}
+              >
+                {(settings.seasonalSnowEnabled ?? true) ? t('common.on') : t('common.off')}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="toggle-border-glow-btn"
+              aria-pressed={settings.borderGlowEnabled ?? true}
+              onClick={() => {
+                sound.playClick();
+                onUpdateSettings({
+                  borderGlowEnabled: !(settings.borderGlowEnabled ?? true),
+                });
+              }}
+              className={`w-full min-h-[50px] p-3 rounded-xl border text-left flex items-center justify-between gap-3 transition-colors cursor-pointer ${
+                (settings.borderGlowEnabled ?? true)
+                  ? 'bg-[#26211a] border-[#c89d54]/60 text-[#f0e6d2]'
+                  : 'bg-[#1c1814] border-[#342d24] text-[#b2a58f]'
+              }`}
+            >
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-[#f0e6d2] flex items-center gap-1.5">
+                  <Map className="w-3.5 h-3.5 text-[#c89d54] shrink-0" />
+                  <span>{t('settings.borderGlowTitle')}</span>
+                </div>
+                <div className="text-[11px] text-[#b2a58f] mt-0.5">
+                  {(settings.borderGlowEnabled ?? true)
+                    ? t('settings.borderGlowOnDesc')
+                    : t('settings.borderGlowOffDesc')}
+                </div>
+              </div>
+              <span
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 ${
+                  (settings.borderGlowEnabled ?? true)
+                    ? 'bg-[#c89d54] text-[#110f0d]'
+                    : 'bg-[#2b251e] text-[#cfc3ae]'
+                }`}
+              >
+                {(settings.borderGlowEnabled ?? true) ? t('common.on') : t('common.off')}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="toggle-annual-newspaper-btn"
+              aria-pressed={settings.autoOpenAnnualNewspaper ?? true}
+              onClick={() => {
+                sound.playClick();
+                onUpdateSettings({
+                  autoOpenAnnualNewspaper: !(settings.autoOpenAnnualNewspaper ?? true),
+                });
+              }}
+              className={`w-full min-h-[50px] p-3 rounded-xl border text-left flex items-center justify-between gap-3 transition-colors cursor-pointer ${
+                (settings.autoOpenAnnualNewspaper ?? true)
+                  ? 'bg-[#26211a] border-[#c89d54]/60 text-[#f0e6d2]'
+                  : 'bg-[#1c1814] border-[#342d24] text-[#b2a58f]'
+              }`}
+            >
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-[#f0e6d2] flex items-center gap-1.5">
+                  <Gamepad2 className="w-3.5 h-3.5 text-[#c89d54] shrink-0" />
+                  <span>{t('settings.annualNewspaperTitle')}</span>
+                </div>
+                <div className="text-[11px] text-[#b2a58f] mt-0.5">
+                  {(settings.autoOpenAnnualNewspaper ?? true)
+                    ? t('settings.annualNewspaperOnDesc')
+                    : t('settings.annualNewspaperOffDesc')}
+                </div>
+              </div>
+              <span
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 ${
+                  (settings.autoOpenAnnualNewspaper ?? true)
+                    ? 'bg-[#c89d54] text-[#110f0d]'
+                    : 'bg-[#2b251e] text-[#cfc3ae]'
+                }`}
+              >
+                {(settings.autoOpenAnnualNewspaper ?? true)
+                  ? t('common.on')
+                  : t('common.off')}
+              </span>
+            </button>
+
             <div className="pt-2 border-t border-[#2a241d] space-y-2">
               <div>
                 <div className="text-xs font-bold text-[#e0bc78]">
