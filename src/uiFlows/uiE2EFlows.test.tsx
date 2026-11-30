@@ -1401,7 +1401,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.6.0 button opens VersionAndRoadmapMod
     '../engine/core/terrainAndRulerHelpers'
   );
 
-  assert.equal(APP_VERSION, '1.6.1');
+  assert.equal(APP_VERSION, '1.6.2');
   assert.equal(APP_CREATOR, 'Kadir');
   assert.ok(
     getNationRulerName('792', 'WW2_1934').includes('Atatürk'),
@@ -1430,8 +1430,8 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.6.0 button opens VersionAndRoadmapMod
   ) as HTMLButtonElement | null;
   assert.ok(versionBtn, 'Main menu (i) version button must render');
   assert.ok(
-    versionBtn.textContent?.includes('v1.6.1'),
-    'Main menu (i) button must display v1.6.1'
+    versionBtn.textContent?.includes('v1.6.2'),
+    'Main menu (i) button must display v1.6.2'
   );
 
   await act(async () => {

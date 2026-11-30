@@ -515,24 +515,98 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
         cSumY += y;
       }
 
-      // Blend centroid average and bounding-box center for stable centering over wide empires
+      // Blend centroid average and bounding-box center, then pull gently toward nearest owned province
+      // so curved/coastal realms (e.g. Italy, Japan, Aegean/Marmara) never center their name in the sea!
       const avgX = cSumX / pts.length;
       const avgY = cSumY / pts.length;
       const bboxCx = (minX + maxX) * 0.5;
       const bboxCy = (minY + maxY) * 0.5;
-      const cx = avgX * 0.65 + bboxCx * 0.35;
-      const cy = avgY * 0.65 + bboxCy * 0.35;
+      const rawCx = avgX * 0.65 + bboxCx * 0.35;
+      const rawCy = avgY * 0.65 + bboxCy * 0.35;
+
+      let nearestPt = pts[0];
+      let nearestD2 = Infinity;
+      for (const p of pts) {
+        const dx = p[0] - rawCx;
+        const dy = p[1] - rawCy;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < nearestD2) {
+          nearestD2 = d2;
+          nearestPt = p;
+        }
+      }
+      const provRadiusPx = (isMobileViewport ? 11.5 : 14.5) * transform.k;
+      const snapBlend =
+        nearestD2 > provRadiusPx * provRadiusPx * 2.2 ? 0.65 : 0.2;
+      const cx = rawCx * (1 - snapBlend) + nearestPt[0] * snapBlend;
+      const cy = rawCy * (1 - snapBlend) + nearestPt[1] * snapBlend;
 
       if (cx < -100 || cx > width + 100 || cy < -60 || cy > height + 60) {
         continue;
       }
 
-      // Estimated screen-space width of this nation's core contiguous landmass
-      const singleProvRadius = (isMobileViewport ? 24 : 31) * transform.k;
-      const spanW = Math.max(
-        singleProvRadius * 1.85,
-        maxX - minX + singleProvRadius * 1.65
+      // Compute PCA principal elongation axis so tilted realms (Safavid, Khiva, Italy, Spain, Chile)
+      // orient their label naturally inside their borders like Age of History 3!
+      let angleRad = 0;
+      if (pts.length >= 3) {
+        let sxx = 0;
+        let syy = 0;
+        let sxy = 0;
+        for (const [px, py] of pts) {
+          const dx = px - avgX;
+          const dy = py - avgY;
+          sxx += dx * dx;
+          syy += dy * dy;
+          sxy += dx * dy;
+        }
+        const trace = sxx + syy;
+        const det = sxx * syy - sxy * sxy;
+        const disc = Math.sqrt(Math.max(0, trace * trace * 0.25 - det));
+        const lambda1 = trace * 0.5 + disc;
+        const lambda2 = Math.max(1e-3, trace * 0.5 - disc);
+        const anisotropy = lambda1 / lambda2;
+        if (anisotropy >= 1.55) {
+          let rawAngle = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+          if (rawAngle > Math.PI * 0.5) rawAngle -= Math.PI;
+          if (rawAngle < -Math.PI * 0.5) rawAngle += Math.PI;
+          // Dampen gently and clamp to ±25° for effortless cartographic legibility
+          const weight = Math.min(1, (anisotropy - 1.55) / 2.2);
+          angleRad = Math.max(
+            -0.44,
+            Math.min(0.44, rawAngle * 0.72 * weight)
+          );
+        }
+      }
+
+      // Measure strict interior span along & perpendicular to the country's axis
+      const cosA = Math.cos(-angleRad);
+      const sinA = Math.sin(-angleRad);
+      let minU = Infinity;
+      let maxU = -Infinity;
+      let minV = Infinity;
+      let maxV = -Infinity;
+      for (const [px, py] of pts) {
+        const dx = px - cx;
+        const dy = py - cy;
+        const u = dx * cosA - dy * sinA;
+        const v = dx * sinA + dy * cosA;
+        if (u < minU) minU = u;
+        if (u > maxU) maxU = u;
+        if (v < minV) minV = v;
+        if (v > maxV) maxV = v;
+      }
+
+      // Tight realistic border margin — NO artificial 72-84px floor that spills outside small countries!
+      const interiorSpanW = Math.max(
+        provRadiusPx * 1.65,
+        maxU - minU + provRadiusPx * 1.55
       );
+      const interiorSpanH = Math.max(
+        provRadiusPx * 1.35,
+        maxV - minV + provRadiusPx * 1.4
+      );
+      const maxAllowedW = interiorSpanW * 0.86;
+      const maxAllowedH = Math.max(7.0, interiorSpanH * 0.66);
 
       const rawName = nat.name
         .replace(/\s*\((1440|1934|2026)\)\s*$/, '')
@@ -549,37 +623,48 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
 
       const isPlayer = nationId === playerNationId;
       const isAtWarWithPlayer = warEnemySet.has(nationId);
-      const isMajorRealm = pts.length >= 4;
 
-      // At very wide world zoom (< 1.25x), skip tiny 1-province micro-states (unless player)
-      if (!isPlayer && pts.length === 1 && transform.k < 1.25) {
+      // Skip countries whose on-screen territory is still narrower than a readable interior label
+      if (maxAllowedW < (isPlayer ? 22 : 26)) {
         continue;
       }
 
-      // Proportional font size that scales boldly across countries up to regional zoom
-      const maxFontCap =
-        (isMobileViewport ? 18.0 : 22.0) * mapLabelScaleMultiplier;
-      const zoomFactor = Math.max(0.58, Math.min(1.85, transform.k * 0.78));
+      // Proportional AoH3 cartographic font size bounded strictly by both interior width & height
+      const maxFontCap = Math.min(
+        maxAllowedH,
+        (isMobileViewport ? 20.0 : 25.0) * mapLabelScaleMultiplier
+      );
+      const zoomFactor = Math.max(0.56, Math.min(1.85, transform.k * 0.78));
       let fontSize = Math.min(
         maxFontCap,
-        (7.2 + Math.sqrt(pts.length) * 1.75) *
+        (6.4 + Math.sqrt(pts.length) * 1.85) *
           zoomFactor *
           mapLabelScaleMultiplier
       );
 
       let displayLabel =
-        transform.k < 1.15 || spanW < 110
+        maxAllowedW < 118
           ? shortName.toLocaleUpperCase('tr-TR')
           : rawName.toLocaleUpperCase('tr-TR');
 
+      // Wide empires (like RUSYA / OSMANLI / ÇİN) get classic AoH3 spaced serif lettering when plenty of room exists
       let nationFont = `700 ${fontSize.toFixed(1)}px "Cinzel", "Georgia", serif`;
       let measuredW = measureCachedTextWidth(ctx, nationFont, displayLabel);
 
-      // Generous horizontal allowance so 1-3 province states remain clearly readable
-      const maxAllowedW = Math.max(
-        isPlayer ? 84 : isMajorRealm ? 72 : transform.k >= 1.55 ? 68 : 52,
-        spanW * 1.32
-      );
+      if (
+        pts.length >= 10 &&
+        measuredW * 1.85 < maxAllowedW &&
+        displayLabel.length <= 16 &&
+        !displayLabel.includes('  ')
+      ) {
+        const spaced = displayLabel.split('').join(' ');
+        const spacedW = measureCachedTextWidth(ctx, nationFont, spaced);
+        if (spacedW <= maxAllowedW * 0.88) {
+          displayLabel = spaced;
+          measuredW = spacedW;
+        }
+      }
+
       if (
         measuredW > maxAllowedW &&
         displayLabel !== shortName.toLocaleUpperCase('tr-TR')
@@ -595,30 +680,37 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
         measuredW = measureCachedTextWidth(ctx, nationFont, displayLabel);
       }
 
-      // Shrink font size proportionally so the label fits cleanly inside its region
+      // Shrink font size strictly so `measuredW <= maxAllowedW` (never overflowing country borders!)
       if (measuredW > maxAllowedW && measuredW > 0) {
-        const minClamp = transform.k >= 1.5 ? 6.6 : 5.8;
-        fontSize = Math.max(minClamp, fontSize * (maxAllowedW / measuredW));
+        fontSize = fontSize * (maxAllowedW / measuredW);
         nationFont = `700 ${fontSize.toFixed(1)}px "Cinzel", "Georgia", serif`;
         measuredW = measureCachedTextWidth(ctx, nationFont, displayLabel);
       }
 
-      const minReadableFont = isPlayer ? 5.6 : isMajorRealm ? 5.6 : 5.8;
-      if (fontSize < minReadableFont) {
+      // If shrinking inside borders makes the text smaller than 5.2px, hide until zoomed in closer!
+      const minReadableFont = isPlayer ? 5.0 : 5.3;
+      if (fontSize < minReadableFont || measuredW > maxAllowedW * 1.03) {
         continue;
       }
 
-      const boxPadX = 3;
+      const boxPadX = 2;
       const boxPadY = 1.5;
-      const candidateOffsets: [number, number][] = isPlayer
-        ? [[0, 0]]
-        : [
-            [0, 0],
-            [0, -8],
-            [0, 8],
-            [-10, 0],
-            [10, 0],
-          ];
+      const maxNudge = Math.min(6, interiorSpanH * 0.14);
+      const candidateOffsets: [number, number][] =
+        maxNudge < 2
+          ? [[0, 0]]
+          : [
+              [0, 0],
+              [0, -maxNudge],
+              [0, maxNudge],
+            ];
+
+      const halfBoundW =
+        Math.abs(measuredW * Math.cos(angleRad)) * 0.5 +
+        Math.abs(fontSize * Math.sin(angleRad)) * 0.5;
+      const halfBoundH =
+        Math.abs(measuredW * Math.sin(angleRad)) * 0.5 +
+        Math.abs(fontSize * Math.cos(angleRad)) * 0.5;
 
       let chosenX = cx;
       let chosenY = cy;
@@ -627,10 +719,10 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
         const tx = cx + ox;
         const ty = cy + oy;
         const box: PlacedBox = {
-          x1: tx - measuredW / 2 - boxPadX,
-          y1: ty - fontSize / 2 - boxPadY,
-          x2: tx + measuredW / 2 + boxPadX,
-          y2: ty + fontSize / 2 + boxPadY,
+          x1: tx - halfBoundW - boxPadX,
+          y1: ty - halfBoundH - boxPadY,
+          x2: tx + halfBoundW + boxPadX,
+          y2: ty + halfBoundH + boxPadY,
         };
         if (isPlayer || !collides(box)) {
           chosenX = tx;
@@ -657,21 +749,25 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
 
       ctx.save();
       ctx.globalAlpha = handoffAlpha;
+      ctx.translate(chosenX, chosenY);
+      if (angleRad !== 0) {
+        ctx.rotate(angleRad);
+      }
       ctx.font = nationFont;
 
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.lineJoin = 'round';
-      ctx.lineWidth = Math.max(2.1, fontSize * 0.24);
-      ctx.strokeStyle = 'rgba(6, 9, 16, 0.94)';
-      ctx.strokeText(displayLabel, chosenX, chosenY);
+      ctx.lineWidth = Math.max(1.8, fontSize * 0.21);
+      ctx.strokeStyle = 'rgba(6, 9, 16, 0.88)';
+      ctx.strokeText(displayLabel, 0, 0);
 
       ctx.fillStyle = isPlayer
-        ? 'rgba(253, 230, 138, 0.98)'
+        ? 'rgba(253, 230, 138, 0.96)'
         : isAtWarWithPlayer
-        ? 'rgba(254, 202, 202, 0.96)'
-        : 'rgba(248, 242, 228, 0.94)';
-      ctx.fillText(displayLabel, chosenX, chosenY);
+        ? 'rgba(254, 202, 202, 0.95)'
+        : 'rgba(246, 240, 226, 0.92)';
+      ctx.fillText(displayLabel, 0, 0);
       ctx.restore();
     }
   }

@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.6.1';
+export const APP_VERSION = '1.6.2';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,22 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.6.2',
+    title: 'AoH3 Topografik Kış/Kar Örtüsü, 60 FPS Harita Motoru, 28 Danışman Portresi & Görsel İkonlu Ülke HUD’ları',
+    dateLabel: 'Kasım 2026',
+    isCurrent: true,
+    highlights: [
+      'AoH3 Topografik Dağ & Kış Kar Örtüsü: Toroslar, Kuzey Anadolu, Doğu Anadolu, Kafkaslar, Alpler ve 25 gerçek dağ silsilesi üzerinde 3B sırt gölgeli ve FBM dokulu gerçekçi kış/kar örtüsü.',
+      '60 FPS Harita & Kış Performansı: Kışın kar yağışı sırasında etiket katmanını önbelleğe alan yeni çift tuval (labelsCanvas) mimarisi ve O(1) görünüm maskeli kar parçacıkları.',
+      'Sınır İçi Ülke İsimleri: Uzaktan harita görünümünde her ülkenin ana eksen açısına (PCA) uyum sağlayan ve ülke sınırlarının dışına taşmayan kartografik ülke isimleri.',
+      'Görsel İkonlu Ülke & Konsey HUD Şeridi: Kendi bayrağınıza ve diğer ülkelere bakarken yalnızca özel yağlıboya ikonlar ve altında miktarları gösteren (dokununca açıklamasını açan) sade HUD.',
+      '28 Yağlıboya Konsey Danışman Portresi & Bildirim Temizliği: Kültür ve döneme uygun 28 farklı yağlıboya danışman portresi eklendi; diğer ülkelerdeki iç isyan bildirim kalabalığı gizlendi.',
+    ],
+  },
+  {
     version: '1.6.1',
     title: 'AoH3 Tam Ekran Teknoloji Ağacı, 16 Medeniyet Mirası, Yağlıboya İkonlar & Menü Hızı Optimizasyonu',
     dateLabel: 'Kasım 2026',
-    isCurrent: true,
     highlights: [
       'AoH3 Tam Ekran Teknoloji Ağacı & Akıllı Rota Kuyruğu: 12 Çağ (96 teknoloji) arasında kıvrımlı ön koşul hatları, gelecek teknolojilere tek tıkla otomatik adım adım rota kurma, sadeleştirilmiş tek satır üst şerit, sabit Çağ I–XII başlıkları ve kompakt yüzer inceleme kartı eklendi.',
       'Teknoloji Kartları & Medeniyet Avantajları Yenilemesi: Gereksiz "Aktif Araştırma" ve "Araştırılıyor (%)" kalabalığı kaldırılarak kart üzerinde açılan kare yağlıboya önizlemeleri ve 5 kademeli AoH3 tarzı Medeniyet Avantajları düzeni oluşturuldu.',

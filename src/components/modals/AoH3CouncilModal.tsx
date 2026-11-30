@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import {
   AdvisorSlotId,
+  ArmyMovement,
   BattleDoctrineId,
   CourtAdvisor,
   GameModeId,
@@ -39,6 +40,16 @@ import {
 } from '../../engine/dynastyAndSuccessionEngine';
 import { RULER_TRAITS } from '../../data/historicalDynasties';
 import { getRulerPortraitAsset } from '../common/rulerPortraitArtwork';
+import { resolveAdvisorPortraitAsset } from '../common/advisorPortraitArtwork';
+import {
+  AoH3StatEmblemItem,
+  AoH3StatEmblemStrip,
+} from '../common/AoH3StatEmblemStrip';
+import {
+  calculateNationEconomy,
+  computeNationEconomySummary,
+  computeNationRegimentStats,
+} from '../../engine/simulationEngine';
 import {
   RELIGIONS,
   resolveTerritoryReligion,
@@ -68,7 +79,12 @@ import {
   STATE_RELIGION_CHANGE_LEGACY_COST,
 } from '../../engine/courtAdvisorsEngine';
 import { NationPermanentInvestmentsTab } from './diplomacy/NationPermanentInvestmentsTab';
-import { cleanProvinceName } from '../../utils/formatters';
+import {
+  cleanProvinceName,
+  formatNumber,
+  formatPopulation,
+  formatTroops,
+} from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
 
 type CouncilMainTab = 'COUNCIL' | 'INVESTMENTS' | 'MORE';
@@ -82,6 +98,8 @@ interface AoH3CouncilModalProps {
   playerNation: Nation;
   nations: Record<string, Nation>;
   territories: Record<string, Territory>;
+  movements?: ArmyMovement[];
+  playerEconomy?: ReturnType<typeof calculateNationEconomy> | null;
   tick: number;
   gameMode: GameModeId;
   playerWorldRank: number;
@@ -120,6 +138,8 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
   playerNation,
   nations,
   territories,
+  movements = [],
+  playerEconomy = null,
   tick,
   gameMode,
   playerWorldRank,
@@ -263,6 +283,133 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
   );
   const modeReforms = useMemo(() => getReformsForMode(gameMode), [gameMode]);
 
+  const councilEconomySummary = useMemo(
+    () => computeNationEconomySummary(playerNation, territories),
+    [playerNation, territories]
+  );
+
+  const councilRegiments = useMemo(() => {
+    let garrisons = 0;
+    for (const t of ownedTerritories) {
+      garrisons += t.garrison || 0;
+    }
+    let marching = 0;
+    for (const m of movements) {
+      if (m.ownerId === playerNation.id) {
+        marching += m.troops || 0;
+      }
+    }
+    return computeNationRegimentStats(
+      playerNation,
+      territories,
+      garrisons + marching
+    );
+  }, [ownedTerritories, movements, playerNation, territories]);
+
+  const totalPlayerPop = useMemo(() => {
+    let pop = 0;
+    for (const t of ownedTerritories) {
+      pop += t.population || 0;
+    }
+    return pop;
+  }, [ownedTerritories]);
+
+  const councilStatItems = useMemo<AoH3StatEmblemItem[]>(() => {
+    const capName = capitalTerritory
+      ? cleanProvinceName(capitalTerritory.name)
+      : 'Yok';
+    const netBalance = playerEconomy
+      ? Math.round(playerEconomy.netDailyGold * 10) / 10
+      : null;
+    return [
+      {
+        key: 'provinces',
+        emblemId: 'nav_province',
+        shortValue: String(ownedTerritories.length),
+        valueColorClass: 'text-[#fbf4e4]',
+        label: 'Eyalet Sayısı',
+        detail: `${ownedTerritories.length} Toprak · Başkent: ${capName}`,
+        actionLabel: capitalTerritory && onFocusTerritory ? 'Başkent' : undefined,
+        onAction:
+          capitalTerritory && onFocusTerritory
+            ? () => onFocusTerritory(capitalTerritory.id)
+            : undefined,
+      },
+      {
+        key: 'regiments',
+        emblemId: 'army',
+        shortValue: `${councilRegiments.currentRegiments}/${councilRegiments.regimentLimit}`,
+        valueColorClass:
+          councilRegiments.currentRegiments > councilRegiments.regimentLimit
+            ? 'text-amber-300'
+            : 'text-[#fbf4e4]',
+        label: 'Alay Sınırı ve Mevcut Ordu',
+        detail: `${councilRegiments.currentRegiments} / ${councilRegiments.regimentLimit} Alay (Sınır: ${formatTroops(councilRegiments.limitTroops)})`,
+        actionLabel: 'Yatırım',
+        onAction: () => setActiveTab('INVESTMENTS'),
+      },
+      {
+        key: 'economy',
+        emblemId: 'nav_economy',
+        shortValue: formatNumber(councilEconomySummary.totalEconomy),
+        valueColorClass: 'text-emerald-300',
+        label: 'Ekonomi Gücü',
+        detail:
+          netBalance !== null
+            ? `Toplam Ekonomi: ${councilEconomySummary.totalEconomy.toLocaleString('tr-TR')} · Günlük Net: ${netBalance >= 0 ? '+' : ''}${netBalance}`
+            : `Toplam Ekonomi: ${councilEconomySummary.totalEconomy.toLocaleString('tr-TR')} · Vergi: %${Math.round((playerNation.taxRate || 0.25) * 100)}`,
+        actionLabel: 'Yatırım',
+        onAction: () => setActiveTab('INVESTMENTS'),
+      },
+      {
+        key: 'technology',
+        emblemId: 'tech',
+        shortValue: String(techMetrics.techLevel),
+        valueColorClass: 'text-sky-300',
+        label: 'Teknoloji Seviyesi',
+        detail: `Seviye ${techMetrics.techLevel} · ${(playerNation.unlockedTechs || []).length}/${totalTechNodes} Araştırma`,
+        actionLabel: 'Ağaç',
+        onAction: () => {
+          onClose();
+          onOpenTechTree();
+        },
+      },
+      {
+        key: 'treasury',
+        emblemId: 'gold',
+        shortValue: formatNumber(treasury),
+        valueColorClass: 'text-[#f0ca7d]',
+        label: 'Devlet Hazinesi',
+        detail: `${treasury.toLocaleString('tr-TR')} Altın · İstikrar: %${Math.round(playerNation.stability ?? 75)}`,
+      },
+      {
+        key: 'population',
+        emblemId: 'population',
+        shortValue: formatPopulation(totalPlayerPop),
+        valueColorClass: 'text-[#fbf4e4]',
+        label: 'Toplam Nüfus ve İnsan Gücü',
+        detail: `Nüfus: ${formatPopulation(totalPlayerPop)} · Yedek İnsan Gücü: ${formatTroops(Math.floor(playerNation.manpower || 0))}`,
+      },
+    ];
+  }, [
+    capitalTerritory,
+    ownedTerritories.length,
+    onFocusTerritory,
+    councilRegiments,
+    councilEconomySummary,
+    playerEconomy,
+    techMetrics.techLevel,
+    playerNation.unlockedTechs,
+    playerNation.stability,
+    playerNation.manpower,
+    playerNation.taxRate,
+    totalTechNodes,
+    treasury,
+    totalPlayerPop,
+    onClose,
+    onOpenTechTree,
+  ]);
+
   const candidates = useMemo(() => {
     if (!subPicker || subPicker.kind !== 'ADVISOR') return [];
     return generateAdvisorCandidates({
@@ -384,6 +531,15 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
               const b1 = formatAdvisorBonusLine(cand.bonuses[0], 1);
               const b2 = formatAdvisorBonusLine(cand.bonuses[1], 1);
               const candAge = Math.max(22, year - cand.birthYear);
+              const candPortrait = resolveAdvisorPortraitAsset({
+                advisorId: cand.id,
+                slot,
+                portraitVariant: cand.portraitVariant,
+                culture: playerNation.primaryCulture,
+                religion: stateReligionId,
+                gameMode,
+                excludeSrc: rulerPortrait?.src,
+              });
               return (
                 <div
                   key={cand.id}
@@ -391,22 +547,15 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                   className="rounded-xl bg-[#15110c] border border-[#c89d54]/30 p-2.5 flex items-center gap-2.5"
                 >
                   <div className="relative w-12 h-12 rounded-lg overflow-hidden border border-[#c89d54]/45 bg-[#0e0b08] shrink-0">
-                    {rulerPortrait && (
-                      <img
-                        src={rulerPortrait.src}
-                        alt={cand.name}
-                        className="w-full h-full object-cover"
-                        style={{
-                          objectPosition: rulerPortrait.objectPosition,
-                          filter:
-                            idx === 1
-                              ? 'sepia(0.18) contrast(1.05)'
-                              : idx === 2
-                              ? 'hue-rotate(-8deg) saturate(0.92)'
-                              : undefined,
-                        }}
-                      />
-                    )}
+                    <img
+                      src={candPortrait.src}
+                      alt={cand.name}
+                      className={`w-full h-full object-cover ${candPortrait.scaleClass}`}
+                      style={{
+                        objectPosition: candPortrait.objectPosition,
+                        filter: candPortrait.filterStyle,
+                      }}
+                    />
                     <span className="absolute bottom-0 inset-x-0 bg-black/75 text-[9px] font-mono-num font-bold text-[#f0ca7d] text-center">
                       {candAge} Yaş
                     </span>
@@ -775,6 +924,15 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
               </div>
             </div>
 
+            {/* 2B. Pure Visual Painted-Emblem National Stat Strip (Tap any icon to reveal its name & details!) */}
+            <div className="px-2.5 py-1.5 bg-[#100c08] border-b border-[#c89d54]/25 shrink-0">
+              <AoH3StatEmblemStrip
+                items={councilStatItems}
+                compact
+                testId="council-stat-emblem-strip"
+              />
+            </div>
+
             {/* 3. AoH3 3-Tab Switch + 4-Icon Quick Launcher Bar */}
             <div className="px-2.5 py-1.5 bg-[#17120d] border-b border-[#c89d54]/25 flex items-center justify-between gap-1.5 shrink-0">
               <div
@@ -962,6 +1120,15 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                         adv.skillLevel < maxAdvisorSkill &&
                         treasury >= promoteCost.goldCost &&
                         availLegacy >= promoteCost.legacyCost;
+                      const advPortrait = resolveAdvisorPortraitAsset({
+                        advisorId: adv.id,
+                        slot,
+                        portraitVariant: adv.portraitVariant,
+                        culture: playerNation.primaryCulture,
+                        religion: stateReligionId,
+                        gameMode,
+                        excludeSrc: rulerPortrait?.src,
+                      });
 
                       return (
                         <div
@@ -982,16 +1149,15 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                             title="Danışmanı değiştir veya azlet"
                             className="relative w-11 h-11 rounded-lg overflow-hidden border border-[#c89d54]/50 bg-[#0d0a07] shrink-0 cursor-pointer"
                           >
-                            {rulerPortrait && (
-                              <img
-                                src={rulerPortrait.src}
-                                alt={adv.name}
-                                className="w-full h-full object-cover"
-                                style={{
-                                  objectPosition: rulerPortrait.objectPosition,
-                                }}
-                              />
-                            )}
+                            <img
+                              src={advPortrait.src}
+                              alt={adv.name}
+                              className={`w-full h-full object-cover ${advPortrait.scaleClass}`}
+                              style={{
+                                objectPosition: advPortrait.objectPosition,
+                                filter: advPortrait.filterStyle,
+                              }}
+                            />
                             <span className="absolute bottom-0 inset-x-0 bg-black/75 text-[9px] font-mono-num font-bold text-[#f0ca7d] text-center">
                               Sv.{adv.skillLevel}/{maxAdvisorSkill}
                             </span>

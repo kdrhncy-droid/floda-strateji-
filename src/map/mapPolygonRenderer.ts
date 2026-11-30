@@ -23,7 +23,10 @@ import {
 import { findCorridorTransitNationsAStar } from '../engine/pathfindingEngine';
 import { reconstructSupplyLinePath } from '../engine/supplyLineEngine';
 import { getProvinceWeather } from '../engine/seasonalWeatherEngine';
-import { renderProvinceGroundSnow } from './snowEffectRenderer';
+import {
+  renderProvinceGroundSnow,
+  renderTopographicWinterBlanket,
+} from './snowEffectRenderer';
 import { formatTroopsShort } from '../utils/formatters';
 import {
   ActiveWar,
@@ -327,8 +330,13 @@ export function renderOceanAndPolygons(params: {
       ctx.stroke(path2d);
     }
 
-    // Conquerors 3.1 Realistic Multi-Tone Seasonal Snow & Frost Cover (POLITICAL map; fades smoothly on zoom-in)
-    if (seasonalSnowEnabled && mapMode === 'POLITICAL') {
+    // Conquerors 3.1 Seasonal Snow: subtle province frost boost on high-mountain / severe winter cities
+    // (main continuous AoH3 topographic snow & alpine relief blanket composites in 1 pass below!)
+    if (
+      seasonalSnowEnabled &&
+      (mapMode === 'POLITICAL' || mapMode === 'WEATHER') &&
+      (!cache.landUnionPath || t.terrain === 'DAGLIK')
+    ) {
       renderProvinceGroundSnow({
         ctx,
         path2d,
@@ -343,8 +351,14 @@ export function renderOceanAndPolygons(params: {
       });
     }
 
-    // Conquerors 3.1 Soft Inner Country Border Glow (clipped strictly inside the province)
-    if (borderGlowEnabled && classifiedBorders && hasIntel) {
+    // Soft Inner Country Border Glow — per-province clip only when zoomed in (<= 220 visible provinces)
+    // to avoid 1,341 GPU stencil clips during zoomed-out world panning!
+    if (
+      borderGlowEnabled &&
+      classifiedBorders &&
+      hasIntel &&
+      visibleFeatures.length <= 220
+    ) {
       const b = classifiedBorders.get(feat.id);
       const owner = nations[t.ownerId];
       if (owner && (b?.international || b?.coastline)) {
@@ -354,17 +368,15 @@ export function renderOceanAndPolygons(params: {
         ctx.clip(path2d);
         ctx.lineJoin = 'round';
         ctx.lineCap = 'round';
-        // Wide soft inner country-color shadow band along external borders & coasts
-        ctx.globalAlpha = 0.34;
+        ctx.globalAlpha = 0.32;
         ctx.strokeStyle = shadeHexColor(baseGlowColor, 0.54);
-        ctx.lineWidth = (6.6 * zoomBorderScale) / transform.k;
+        ctx.lineWidth = (6.2 * zoomBorderScale) / transform.k;
         if (b.international) ctx.stroke(b.international);
         if (b.coastline) ctx.stroke(b.coastline);
 
-        // Crisp saturated inner accent rim right inside the frontier
-        ctx.globalAlpha = 0.24;
+        ctx.globalAlpha = 0.22;
         ctx.strokeStyle = shadeHexColor(baseGlowColor, 1.24);
-        ctx.lineWidth = (2.6 * zoomBorderScale) / transform.k;
+        ctx.lineWidth = (2.4 * zoomBorderScale) / transform.k;
         if (b.international) ctx.stroke(b.international);
         ctx.restore();
       }
@@ -435,6 +447,24 @@ export function renderOceanAndPolygons(params: {
         : 'rgba(15, 23, 42, 0.55)';
       ctx.stroke(path2d);
     }
+  }
+
+  // 1B. Continuous AoH3 Topographic Mountain & Latitude Winter Snow Blanket
+  // Composited in ONE single <0.15ms drawImage pass across land before borders are stroked on top!
+  if (
+    seasonalSnowEnabled &&
+    (mapMode === 'POLITICAL' || mapMode === 'WEATHER') &&
+    cache.landUnionPath
+  ) {
+    renderTopographicWinterBlanket({
+      ctx,
+      dimsKey: cache.dimsKey,
+      landUnionPath: cache.landUnionPath,
+      projection,
+      tick,
+      gameMode,
+      zoomK: transform.k,
+    });
   }
 
   // 2A. Cartographic Multi-Layer Borders (RBush Viewport-Culled for instant 60 FPS even at 28x zoom)

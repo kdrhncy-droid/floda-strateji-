@@ -866,3 +866,32 @@ export function computeNationManpowerCap(
   );
 }
 
+/**
+ * Computes AoH3-style National Regiment Count & Regiment Limit (1 Alay = 1,000 soldiers).
+ */
+export function computeNationRegimentStats(
+  nation: Nation,
+  territories: Record<string, Territory>,
+  totalActiveTroops: number
+): {
+  currentRegiments: number;
+  regimentLimit: number;
+  limitTroops: number;
+} {
+  const mpCap = computeNationManpowerCap(nation, territories);
+  const logisticsBonusTroops = Math.max(
+    0,
+    Math.floor(nation.logisticsInvestmentTier ?? 0) * 4_000 +
+      Math.floor(nation.militaryAcademyTier ?? 0) * 3_000
+  );
+  const limitTroops = Math.max(15_000, mpCap + logisticsBonusTroops);
+  const regimentLimit = Math.max(15, Math.round(limitTroops / 1000));
+  const currentRegiments = Math.max(0, Math.round(totalActiveTroops / 1000));
+  return {
+    currentRegiments,
+    regimentLimit,
+    limitTroops,
+  };
+}
+
+

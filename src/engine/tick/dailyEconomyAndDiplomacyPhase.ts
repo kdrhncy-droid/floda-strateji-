@@ -932,12 +932,19 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
       const ownerName = ctx.nextNations[ev.ownerId]?.name || 'Devlet';
       const restoredName =
         ctx.nextNations[ev.restoredOwnerId]?.name || 'Bağımsız Güçler';
+      const isPlayerRelevantRebellion =
+        ev.ownerId === playerNationId ||
+        ev.restoredOwnerId === playerNationId ||
+        ctx.nextNations[ev.ownerId]?.vassalOf === playerNationId;
+
       if (ev.crushed) {
-        ctx.appendNews(
-          `${ev.territoryName} İsyanı Bastırıldı`,
-          `${ownerName} garnizonu ${ev.territoryName} bölgesindeki ayaklanmayı bastırdı.`,
-          'WAR'
-        );
+        if (isPlayerRelevantRebellion) {
+          ctx.appendNews(
+            `${ev.territoryName} İsyanı Bastırıldı`,
+            `${ownerName} garnizonu ${ev.territoryName} bölgesindeki ayaklanmayı bastırdı.`,
+            'WAR'
+          );
+        }
         if (ev.ownerId === playerNationId) {
           ctx.toasts.push(
             `${ev.territoryName} eyaletinde çıkan isyan garnizonumuz tarafından bastırıldı (-2.500 Asker).`
@@ -981,11 +988,13 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         ctx.nextRelations = rebWarPatch.relations;
         ctx.nextWars = rebWarPatch.wars;
 
-        ctx.appendNews(
-          `İSYAN: ${ev.territoryName} Ayrıldı!`,
-          `Asimile edilmeyen ${ev.territoryName} eyaleti ayaklanarak ${restoredName} kontrolüne geçti! Derhal bastırma harekâtı başlatıldı.`,
-          'WAR'
-        );
+        if (isPlayerRelevantRebellion) {
+          ctx.appendNews(
+            `İSYAN: ${ev.territoryName} Ayrıldı!`,
+            `Asimile edilmeyen ${ev.territoryName} eyaleti ayaklanarak ${restoredName} kontrolüne geçti! Derhal bastırma harekâtı başlatıldı.`,
+            'WAR'
+          );
+        }
         if (
           ev.ownerId === playerNationId ||
           ev.restoredOwnerId === playerNationId
@@ -1458,6 +1467,15 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
       );
       ctx.nextMovements = ctx.nextMovements.filter((m) => isAlive(m.ownerId));
       for (const cw of concludedWars) {
+        const playerInConcludedWar =
+          cw.attackerId === playerNationId ||
+          cw.defenderId === playerNationId ||
+          cw.attackers.includes(playerNationId) ||
+          cw.defenders.includes(playerNationId);
+        // Suppress foreign internal rebellion war conclusions from spamming the player's news feed
+        if (cw.isRebellionWar && !playerInConcludedWar) {
+          continue;
+        }
         ctx.appendNews(
           `Savaş Sona Erdi: ${cw.name}`,
           `${cw.name}, taraflardan birinin tüm topraklarını kaybetmesiyle kesin olarak sonuçlandı.`,
