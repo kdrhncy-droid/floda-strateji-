@@ -58,6 +58,7 @@ interface TopHudBarProps {
   onOpenNewsDrawer: () => void;
   onFocusCapital?: () => void;
   onInspectNation?: (nationId: string) => void;
+  onOpenCouncil?: () => void;
   onOpenPlayerInvestments?: () => void;
   onOpenLegacyModal?: () => void;
   onOpenTechTree?: () => void;
@@ -122,6 +123,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
   onOpenNewsDrawer,
   onFocusCapital,
   onInspectNation,
+  onOpenCouncil,
   onOpenPlayerInvestments,
   onOpenLegacyModal,
   onOpenTechTree,
@@ -231,7 +233,9 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
               data-testid="hud-player-flag-btn"
               onClick={() => {
                 sound.playClick();
-                if (onOpenPlayerInvestments) {
+                if (onOpenCouncil) {
+                  onOpenCouncil();
+                } else if (onOpenPlayerInvestments) {
                   onOpenPlayerInvestments();
                 } else if (onInspectNation) {
                   onInspectNation(playerNation.id);
@@ -242,7 +246,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
                 }
               }}
               aria-label={t('hud.flagAria')}
-              title={`${nationTitle} · ${playerEconomy.territoryCount} ${t('common.provinces')}`}
+              title={`${nationTitle} · Konsey & Danışmanlar (F1)`}
               className="aoh3-crest block rounded-[3px] transition-colors hover:brightness-110 cursor-pointer"
             >
               <NationFlagCanvasBadge

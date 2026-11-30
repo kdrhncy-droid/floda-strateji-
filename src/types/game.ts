@@ -596,6 +596,50 @@ export interface SuccessionEvent {
   options: SuccessionChoiceOption[];
 }
 
+export type AdvisorSlotId =
+  | 'ADMINISTRATIVE'
+  | 'ECONOMIC'
+  | 'INNOVATION'
+  | 'MILITARY';
+
+export type AdvisorBonusKind =
+  | 'CONSTRUCTION_COST'
+  | 'CONSTRUCTION_SPEED'
+  | 'ASSIMILATION_SPEED'
+  | 'TAX_EFFICIENCY'
+  | 'PRODUCTION_INCOME'
+  | 'ECONOMY_INVEST_COST'
+  | 'MONTHLY_RESEARCH'
+  | 'MONTHLY_LEGACY'
+  | 'RESEARCH_SPEED'
+  | 'ARMY_ATTACK'
+  | 'ARMY_DEFENSE'
+  | 'ARMY_UPKEEP'
+  | 'MANPOWER_RECOVERY';
+
+export interface CourtAdvisorBonus {
+  kind: AdvisorBonusKind;
+  /** Base magnitude at Skill Level 1 (scales with skillLevel 1..3) */
+  baseValue: number;
+}
+
+export interface CourtAdvisor {
+  id: string;
+  slot: AdvisorSlotId;
+  name: string;
+  birthYear: number;
+  hiredYear: number;
+  skillLevel: number; // 1..maxSkill
+  maxSkill: number;
+  portraitVariant: number; // 0..2 deterministic art variation
+  bonuses: [CourtAdvisorBonus, CourtAdvisorBonus];
+}
+
+export type BattleDoctrineId =
+  | 'CAREFUL_ADVANCE'
+  | 'SHOCK_ASSAULT'
+  | 'IRON_DEFENSE';
+
 export interface Nation {
   id: string;
   tag?: string;
@@ -657,6 +701,10 @@ export interface Nation {
   heir?: RulerHeir | null;
   dynastyHistory?: PastRulerRecord[];
   dynastyQueueIndex?: number;
+  /** AoH3 Council: 4 court advisor slots (Administrative, Economic, Innovation, Military) */
+  advisors?: Partial<Record<AdvisorSlotId, CourtAdvisor>>;
+  /** AoH3 Council: National Battle Tactics doctrine */
+  battleTacticId?: BattleDoctrineId;
   isEliminated: boolean;
 }
 

@@ -6,6 +6,7 @@ import {
   ResourceType,
   Territory,
 } from '../types/game';
+import { computeCourtAdvisorsModifiers } from './courtAdvisorsEngine';
 
 export const CIVILIZATION_LEGACY_MAX_TIER = 3;
 
@@ -382,7 +383,10 @@ export function computeNationLegacyBreakdown(
 
   const dipAdv = nation.techAdvantages?.DIPLOMATIC_REPUTATION ?? 0;
   const capAdv = nation.techAdvantages?.RESEARCH_CAP ?? 0;
-  const advantageMonthly = Number((dipAdv * 0.35 + capAdv * 0.25).toFixed(2));
+  const courtMods = computeCourtAdvisorsModifiers(nation);
+  const advantageMonthly = Number(
+    (dipAdv * 0.35 + capAdv * 0.25 + courtMods.monthlyLegacyBonus).toFixed(2)
+  );
 
   const prosperityTier = getCivilizationLegacyTier(nation, 'IMPERIAL_PROSPERITY');
   const detenteTier = getCivilizationLegacyTier(nation, 'DIPLOMATIC_DETENTE');
@@ -464,10 +468,13 @@ export function computeCivilizationLegacyModifiers(
         | 'militaryAcademyTier'
         | 'logisticsInvestmentTier'
         | 'capitalInvestmentTier'
+        | 'advisors'
+        | 'battleTacticId'
       >
     | null
     | undefined
 ): CivilizationLegacyModifiers {
+  const courtMods = computeCourtAdvisorsModifiers(nation);
   const infra = getCivilizationLegacyTier(nation, 'EFFICIENT_INFRASTRUCTURE');
   const tax = getCivilizationLegacyTier(nation, 'EFFICIENT_TAXATION');
   const bureau = getCivilizationLegacyTier(nation, 'UNIFIED_BUREAUCRACY');
@@ -544,7 +551,8 @@ export function computeCivilizationLegacyModifiers(
       (taxMap[tax] ?? 0) +
       (agriTaxMap[agri] ?? 0) +
       econInvTier * 2.5 +
-      capitalInvTier * 1.5
+      capitalInvTier * 1.5 +
+      courtMods.taxEfficiencyPct
     ).toFixed(2)
   );
   const prodTradePct = Number(
@@ -552,22 +560,42 @@ export function computeCivilizationLegacyModifiers(
       (merchMap[merch] ?? 0) +
       (boomProdMap[boom] ?? 0) +
       econInvTier * 2 +
-      capitalInvTier * 1.5
+      capitalInvTier * 1.5 +
+      courtMods.productionIncomePct
     ).toFixed(2)
   );
   const discDelta = Number((impDiscMap[imp] ?? 0).toFixed(4));
   const combatAttackDelta = Number(
-    (milAcademyTier * 0.03 + (vetAtkMap[vet] ?? 0)).toFixed(4)
+    (
+      milAcademyTier * 0.03 +
+      (vetAtkMap[vet] ?? 0) +
+      courtMods.armyAttackPct / 100
+    ).toFixed(4)
   );
   const combatDefenseDelta = Number(
-    (milAcademyTier * 0.03 + (vetDefMap[vet] ?? 0)).toFixed(4)
+    (
+      milAcademyTier * 0.03 +
+      (vetDefMap[vet] ?? 0) +
+      courtMods.armyDefensePct / 100
+    ).toFixed(4)
   );
   const siegeMult = Number((impSiegeMap[imp] ?? 1).toFixed(3));
   const manpowerRecMult = Number(
-    (1 + cmd * 0.06 + logisticsTier * 0.04).toFixed(3)
+    (
+      1 +
+      cmd * 0.06 +
+      logisticsTier * 0.04 +
+      courtMods.manpowerRecoveryPct / 100
+    ).toFixed(3)
   );
   const armyUpkeepMult = Number(
-    Math.max(0.55, 1 - cmd * 0.04 - logisticsTier * 0.025).toFixed(3)
+    Math.max(
+      0.5,
+      1 -
+        cmd * 0.04 -
+        logisticsTier * 0.025 -
+        courtMods.armyUpkeepDiscountPct / 100
+    ).toFixed(3)
   );
   const totalTiers =
     infra +
@@ -588,19 +616,47 @@ export function computeCivilizationLegacyModifiers(
     det;
 
   return {
-    buildCostMult: Number((1 - infra * 0.05).toFixed(3)),
-    buildDurationMult: Number((1 - infra * 0.08).toFixed(3)),
+    buildCostMult: Number(
+      Math.max(
+        0.55,
+        1 - infra * 0.05 - courtMods.constructionCostDiscountPct / 100
+      ).toFixed(3)
+    ),
+    buildDurationMult: Number(
+      Math.max(
+        0.5,
+        1 - infra * 0.08 - courtMods.constructionSpeedDiscountPct / 100
+      ).toFixed(3)
+    ),
     taxEfficiencyBonusPct: taxBonusPct,
     taxMult: Number((1 + taxBonusPct / 100).toFixed(4)),
-    investEconomyCostMult: Number((1 - tax * 0.06).toFixed(3)),
-    assimilationSpeedMult: bureauAssimMap[bureau] ?? 1,
+    investEconomyCostMult: Number(
+      Math.max(
+        0.6,
+        1 - tax * 0.06 - courtMods.economyInvestDiscountPct / 100
+      ).toFixed(3)
+    ),
+    assimilationSpeedMult: Number(
+      (
+        (bureauAssimMap[bureau] ?? 1) +
+        courtMods.assimilationSpeedPct / 100
+      ).toFixed(3)
+    ),
     unrestDriftMult: bureauUnrestMap[bureau] ?? 1,
     legacyGainMult: Number(
       ((prospLegacyMap[prosp] ?? 1) * (detLegacyMap[det] ?? 1)).toFixed(3)
     ),
     stabilityRecoveryBonus: prospStabMap[prosp] ?? 0,
-    monthlyResearchBonus: (innoMonthlyMap[inno] ?? 0) + resInvTier * 3.5,
-    researchSpeedMult: innoSpeedMap[inno] ?? 1,
+    monthlyResearchBonus: Number(
+      (
+        (innoMonthlyMap[inno] ?? 0) +
+        resInvTier * 3.5 +
+        courtMods.monthlyResearchBonus
+      ).toFixed(2)
+    ),
+    researchSpeedMult: Number(
+      ((innoSpeedMap[inno] ?? 1) + courtMods.researchSpeedPct / 100).toFixed(3)
+    ),
     researchCapBonus:
       (innoCapMap[inno] ?? 0) + resInvTier * 6 + capitalInvTier * 5,
     productionTradeBonusPct: prodTradePct,
