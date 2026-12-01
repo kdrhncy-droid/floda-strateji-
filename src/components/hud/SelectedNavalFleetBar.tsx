@@ -80,7 +80,7 @@ export const SelectedNavalFleetBar: React.FC<SelectedNavalFleetBarProps> = ({
       {isOrderActive && (
         <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-sky-950/90 border border-sky-400/55 text-[11px]">
           <span className="font-bold text-sky-100 truncate">
-            Açık denizde bir noktaya veya Tersanesi (Liman) olan kendi şehrinize tıklayın
+            Açık denizde, boğazlarda, kendi limanınızda veya düşman kıyısında bir noktaya tıklayın
           </span>
           <button
             type="button"
@@ -302,6 +302,10 @@ export const SelectedNavalFleetBar: React.FC<SelectedNavalFleetBarProps> = ({
             <Trash2 className="w-3.5 h-3.5 shrink-0" />
             <span>Sök</span>
           </button>
+
+          <span className="hidden lg:inline text-[10px] text-sky-200/70 ml-auto whitespace-nowrap">
+            Sağ tıkla hızlı sevk
+          </span>
         </div>
       )}
     </div>

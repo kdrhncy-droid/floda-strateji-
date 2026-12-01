@@ -383,18 +383,29 @@ export function renderNavalFleetsLayer(params: {
     const isHostile = isNationHostileToPlayer(fleet.ownerId, playerNationId, wars);
     const isInBattle = activeBattleFleetIds.has(fleet.id);
 
-    // 1. Sailing route line (dashed cream/gold nautical wake)
+    // 1. Sailing route line (dashed cream/gold nautical wake across all sea waypoints)
     if (fleet.movingToCoords) {
-      const destPt = projection(fleet.movingToCoords);
-      if (destPt) {
-        const dx = destPt[0] * k + x;
-        const dy = destPt[1] * k + y;
+      const routeCoords: [number, number][] = [
+        fleet.movingToCoords,
+        ...(fleet.seaWaypoints || []),
+      ];
+      const screenPts: Array<[number, number]> = [];
+      for (const wp of routeCoords) {
+        const wpt = projection(wp);
+        if (wpt) {
+          screenPts.push([wpt[0] * k + x, wpt[1] * k + y]);
+        }
+      }
+      if (screenPts.length > 0) {
+        const lastPt = screenPts[screenPts.length - 1];
         ctx.save();
         ctx.beginPath();
         ctx.setLineDash([5, 4]);
         ctx.lineDashOffset = -((nowMs * 0.018) % 18);
         ctx.moveTo(trueSx, trueSy);
-        ctx.lineTo(dx, dy);
+        for (const [sxPt, syPt] of screenPts) {
+          ctx.lineTo(sxPt, syPt);
+        }
         ctx.strokeStyle = isPlayer
           ? 'rgba(186, 230, 253, 0.85)'
           : isHostile
@@ -403,10 +414,10 @@ export function renderNavalFleetsLayer(params: {
         ctx.lineWidth = isSelected ? 2.1 : 1.5;
         ctx.stroke();
 
-        // Destination nautical waypoint dot
+        // Destination nautical waypoint dot on final destination
         ctx.setLineDash([]);
         ctx.beginPath();
-        ctx.arc(dx, dy, 3.2, 0, Math.PI * 2);
+        ctx.arc(lastPt[0], lastPt[1], 3.2, 0, Math.PI * 2);
         ctx.fillStyle = isPlayer ? '#7dd3fc' : '#f87171';
         ctx.fill();
         ctx.restore();

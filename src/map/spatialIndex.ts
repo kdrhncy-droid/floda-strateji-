@@ -294,8 +294,18 @@ export function hitTestTerritoryAtPoint(params: {
   mapY: number;
   coords: [number, number];
   zoomK: number;
+  allowProximityFallback?: boolean;
 }): string | null {
-  const { cache, territories, projection, mapX, mapY, coords, zoomK } = params;
+  const {
+    cache,
+    territories,
+    projection,
+    mapX,
+    mapY,
+    coords,
+    zoomK,
+    allowProximityFallback = true,
+  } = params;
 
   if (!isProjectedPointInsideSphere(projection, mapX, mapY)) {
     return null;
@@ -313,6 +323,10 @@ export function hitTestTerritoryAtPoint(params: {
     if (geoContains(item.feature, coords)) {
       return item.id;
     }
+  }
+
+  if (!allowProximityFallback) {
+    return null;
   }
 
   // 2. Fallback: nearest island/small-province centroid within tap radius using RBush box

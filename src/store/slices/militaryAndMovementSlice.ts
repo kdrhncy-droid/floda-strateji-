@@ -830,6 +830,9 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
       returnNavalFleetToHomePortDomain({
         fleetId,
         territories: s.territories,
+        nations: s.nations,
+        relations: s.relations,
+        wars: s.wars,
         navalFleets: s.navalFleets,
         playerNationId: s.playerNationId,
         speed: s.speed,

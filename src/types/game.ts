@@ -199,6 +199,8 @@ export interface NavalFleet {
   moveFromCoords?: [number, number];
   moveProgress?: number; // 0..100
   targetSeaName?: string;
+  /** Remaining maritime sea-lane waypoints after movingToCoords completes */
+  seaWaypoints?: [number, number][];
 }
 
 export interface ActiveNavalBattle {

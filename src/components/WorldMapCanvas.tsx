@@ -317,6 +317,8 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     seaArmies,
     navalFleets,
     playerNationId,
+    selectedTerritoryId,
+    selectedSeaArmyId,
     selectedNavalFleetId,
     armyOrderSourceId,
     seaArmyOrderSourceId,
@@ -461,6 +463,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     }
 
     // 2. O(log N) RBush hit-test for province polygon — instant AoH3 response!
+    // Disable centroid proximity fallback when ordering a NavalFleet so clicks near straits/coasts stay on water.
     const hitId = hitTestTerritoryAtPoint({
       cache,
       features: ctxState.features,
@@ -470,6 +473,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       mapY,
       coords,
       zoomK: k,
+      allowProximityFallback: !ctxState.navalFleetOrderSourceId,
     });
 
     if (hitId) {
@@ -515,6 +519,150 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       ctxState.onSelectTerritory(null);
     }
   }, []);
+
+  const handleCanvasContextMenu = useCallback(
+    (e: React.MouseEvent<HTMLCanvasElement>) => {
+      e.preventDefault();
+      const ctxState = clickContextRef.current;
+      if (ctxState.timelapseMode) return;
+      const canvas = canvasRef.current;
+      const container = containerRef.current;
+      const cache = geometryCacheRef.current;
+      if (!canvas || !container || !cache) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const clickX = e.clientX - rect.left;
+      const clickY = e.clientY - rect.top;
+      const width = container.clientWidth || 1024;
+      const height = container.clientHeight || 640;
+      const { k, x, y } = ctxState.transform;
+      const mapX = (clickX - x) / k;
+      const mapY = (clickY - y) / k;
+      const baseScale = getBaseProjectionScale(width, height);
+      const projection = geoNaturalEarth1()
+        .scale(baseScale)
+        .translate([width / 2, height / 2]);
+      const coords = projection.invert?.([mapX, mapY]) as [number, number] | null;
+      if (!coords) return;
+
+      const selectedFleet = ctxState.selectedNavalFleetId
+        ? ctxState.navalFleets.find(
+            (f) =>
+              f.id === ctxState.selectedNavalFleetId &&
+              f.ownerId === ctxState.playerNationId
+          )
+        : null;
+      const activeNavalSourceId =
+        ctxState.navalFleetOrderSourceId || selectedFleet?.id || null;
+
+      if (activeNavalSourceId && ctxState.onOrderNavalFleetMove) {
+        const isMobileViewport = width < 768 || height < 540;
+        const tapArmyThresholds = getArmyVisibilityZoomThresholds(
+          getMapLabelThresholds(ctxState.mapLabelDensity, isMobileViewport),
+          ctxState.mapMode
+        );
+        const hitNavalFleet = findNavalFleetAtScreenPoint({
+          clickX,
+          clickY,
+          navalFleets: ctxState.navalFleets,
+          territories: ctxState.territories,
+          projection,
+          transform: ctxState.transform,
+          playerNationId: ctxState.playerNationId,
+          fogOfWarEnabled: ctxState.fogOfWarEnabled,
+          visibleTerritoryIds: ctxState.visibleTerritoryIds,
+          minPlayerZoom: tapArmyThresholds.playerArmyMinZoom,
+          minForeignZoom: tapArmyThresholds.foreignArmyMinZoom,
+          selectedNavalFleetId: ctxState.selectedNavalFleetId,
+        });
+        if (hitNavalFleet && hitNavalFleet.id !== activeNavalSourceId) {
+          ctxState.onOrderNavalFleetMove(activeNavalSourceId, hitNavalFleet.coords, false);
+          return;
+        }
+        const hitId = hitTestTerritoryAtPoint({
+          cache,
+          features: ctxState.features,
+          territories: ctxState.territories,
+          projection,
+          mapX,
+          mapY,
+          coords,
+          zoomK: k,
+          allowProximityFallback: false,
+        });
+        if (hitId) {
+          ctxState.onOrderNavalFleetMove(activeNavalSourceId, coords, true, hitId);
+        } else {
+          ctxState.onOrderNavalFleetMove(activeNavalSourceId, coords, false);
+        }
+        return;
+      }
+
+      const selectedSea = ctxState.selectedSeaArmyId
+        ? ctxState.seaArmies.find(
+            (s) =>
+              s.id === ctxState.selectedSeaArmyId &&
+              s.ownerId === ctxState.playerNationId
+          )
+        : null;
+      const activeSeaSourceId =
+        ctxState.seaArmyOrderSourceId || selectedSea?.id || null;
+      if (activeSeaSourceId) {
+        const hitId = hitTestTerritoryAtPoint({
+          cache,
+          features: ctxState.features,
+          territories: ctxState.territories,
+          projection,
+          mapX,
+          mapY,
+          coords,
+          zoomK: k,
+        });
+        if (hitId && ctxState.onDisembarkFromSea) {
+          ctxState.onDisembarkFromSea(activeSeaSourceId, hitId);
+          return;
+        }
+        if (!hitId && ctxState.onEmbarkToSea) {
+          ctxState.onEmbarkToSea(coords, null);
+          return;
+        }
+      }
+
+      const selectedTerr = ctxState.selectedTerritoryId
+        ? ctxState.territories[ctxState.selectedTerritoryId]
+        : null;
+      const activeLandSourceId =
+        ctxState.armyOrderSourceId ||
+        (selectedTerr &&
+        selectedTerr.ownerId === ctxState.playerNationId &&
+        !selectedTerr.isOccupied &&
+        selectedTerr.garrison > 0
+          ? selectedTerr.id
+          : null);
+      if (activeLandSourceId) {
+        const hitId = hitTestTerritoryAtPoint({
+          cache,
+          features: ctxState.features,
+          territories: ctxState.territories,
+          projection,
+          mapX,
+          mapY,
+          coords,
+          zoomK: k,
+        });
+        if (hitId && hitId !== activeLandSourceId) {
+          ctxState.onExecuteArmyMove(activeLandSourceId, hitId);
+        } else if (
+          !hitId &&
+          ctxState.territories[activeLandSourceId]?.isCoastal &&
+          ctxState.onEmbarkToSea
+        ) {
+          ctxState.onEmbarkToSea(coords, null);
+        }
+      }
+    },
+    []
+  );
 
   const handleLiveTransformChange = useCallback(
     (liveTransform: MapCameraTransform, isInteracting: boolean) => {
@@ -568,6 +716,8 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     seaArmies,
     navalFleets,
     playerNationId,
+    selectedTerritoryId,
+    selectedSeaArmyId,
     selectedNavalFleetId,
     armyOrderSourceId,
     seaArmyOrderSourceId,
@@ -1482,6 +1632,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       <canvas
         ref={canvasRef}
         {...handlers}
+        onContextMenu={handleCanvasContextMenu}
         className="w-full h-full cursor-grab active:cursor-grabbing block touch-none"
       />
 
@@ -1534,7 +1685,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
                 {navalFleets.find((f) => f.id === navalFleetOrderSourceId)?.name ||
                   'Savaş Donanması'}
               </strong>{' '}
-              için açık denizde bir hedef nokta seçin
+              için açık denizde, boğazlarda, kendi limanınızda veya düşman kıyısında bir hedef nokta seçin
             </span>
             <button
               onClick={onCancelArmyOrder}

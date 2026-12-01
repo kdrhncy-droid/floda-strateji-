@@ -27,6 +27,8 @@ import { evaluateWartimeAiOperations } from './ai/aiWartimeOperations';
 import { calculateNationEconomy } from './simulationEngine';
 import { computeGameTick } from './tickEngine';
 import { initializeWorld2026 } from './worldBuilder';
+import { BUILDINGS } from '../data/world2026Data';
+import { computeNationLegacyBreakdown } from './civilizationLegacyEngine';
 import { ActiveNavalBattle, ActiveWar, Nation, NavalFleet, Territory } from '../types/game';
 import { DEFAULT_GAME_SETTINGS } from './gameSettings';
 
@@ -802,4 +804,230 @@ test('asymmetric sea control: enemy warships block land army embarkation & cross
     speed: 1,
   });
   assert.equal(clearEmbarkAfterVictory.movements?.length, 1, 'After enemy warships are destroyed, Turkey can embark freely');
+});
+
+test('every coastal nation starts with at least one level-1 shipyard (Tersane) across all scenarios while landlocked nations get zero', () => {
+  for (const mode of ['EMPIRES_1440', 'WW2_1934', 'STANDARD_2026'] as const) {
+    const bundle = initializeWorld2026(mode);
+    const coastalNations = new Set<string>();
+    const shipyardNations = new Set<string>();
+
+    for (const t of Object.values(bundle.territories)) {
+      if (!t || !t.ownerId) continue;
+      if (t.isCoastal) coastalNations.add(t.ownerId);
+      if ((t.buildings?.shipyard || 0) >= 1) {
+        assert.ok(t.isCoastal, `${mode}: shipyard must only exist on coastal territory (${t.id})`);
+        shipyardNations.add(t.ownerId);
+      }
+    }
+
+    for (const nationId of coastalNations) {
+      assert.ok(
+        shipyardNations.has(nationId),
+        `${mode}: coastal nation ${nationId} must start with at least 1 shipyard`
+      );
+    }
+    for (const nationId of Object.keys(bundle.nations)) {
+      if (!coastalNations.has(nationId)) {
+        assert.equal(
+          shipyardNations.has(nationId),
+          false,
+          `${mode}: landlocked nation ${nationId} must not start with a shipyard`
+        );
+      }
+    }
+  }
+});
+
+test('Turkey warships sail through Bosphorus, Marmara, and Aegean straits and multi-waypoint routes complete smoothly across ticks', () => {
+  const bundle1934 = initializeWorld2026('WW2_1934');
+  const fleets1934 = generateStartingNavalFleets(
+    bundle1934.nations,
+    bundle1934.territories,
+    'WW2_1934'
+  );
+  const trFleet = fleets1934.find((f) => f.ownerId === '792');
+  assert.ok(trFleet, 'Turkey must have a starting fleet in WW2_1934');
+
+  // Direct/strait destinations: Bosphorus Strait -> Marmara -> Aegean -> East Med
+  const straitTargets: Array<[string, [number, number]]> = [
+    ['İstanbul Boğazı', [29.02, 41.10]],
+    ['Marmara Denizi', [28.0, 40.7]],
+    ['Ege Denizi', [25.5, 38.5]],
+    ['Doğu Akdeniz', [30.5, 34.8]],
+  ];
+  for (const [label, coords] of straitTargets) {
+    const moveRes = orderNavalFleetMoveDomain({
+      fleetId: trFleet.id,
+      targetCoords: coords,
+      isTargetLand: false,
+      territories: bundle1934.territories,
+      nations: bundle1934.nations,
+      relations: bundle1934.relations,
+      wars: [],
+      navalFleets: fleets1934,
+      playerNationId: '792',
+      speed: 1,
+    });
+    const movedTrFleet = moveRes.navalFleets?.find((f) => f.id === trFleet.id);
+    assert.ok(
+      movedTrFleet?.movingToCoords,
+      `WW2_1934 Turkey fleet should sail to ${label} without false land block (${moveRes.toastMessage})`
+    );
+  }
+
+  // 1440 Ottoman fleet starts off Hüdavendigar (Marmara) and sails straight into Istanbul Strait
+  const bundle1440 = initializeWorld2026('EMPIRES_1440');
+  const fleets1440 = generateStartingNavalFleets(
+    bundle1440.nations,
+    bundle1440.territories,
+    'EMPIRES_1440'
+  );
+  const ottomanFleet = fleets1440.find((f) => f.ownerId === '792');
+  assert.ok(ottomanFleet, 'Ottomans must have a starting fleet in EMPIRES_1440');
+
+  const directBosphorus = orderNavalFleetMoveDomain({
+    fleetId: ottomanFleet.id,
+    targetCoords: [29.02, 41.10],
+    isTargetLand: false,
+    territories: bundle1440.territories,
+    nations: bundle1440.nations,
+    relations: bundle1440.relations,
+    wars: [],
+    navalFleets: fleets1440,
+    playerNationId: '792',
+    speed: 1,
+  });
+  assert.ok(
+    directBosphorus.navalFleets?.find((f) => f.id === ottomanFleet.id)?.movingToCoords,
+    '1440 Ottoman fleet in Marmara must sail freely into Istanbul Strait'
+  );
+
+  // Fleet off Draç / Adriatic routes via seaWaypoints around Greece into Aegean -> Dardanelles -> Bosphorus
+  const adriaticFleet: NavalFleet = {
+    ...ottomanFleet,
+    id: 'ottoman_adriatic_test',
+    coords: [19.0, 41.2],
+  };
+  const bosphorusOrder = orderNavalFleetMoveDomain({
+    fleetId: adriaticFleet.id,
+    targetCoords: [29.02, 41.10], // Istanbul Strait
+    isTargetLand: false,
+    territories: bundle1440.territories,
+    nations: bundle1440.nations,
+    relations: bundle1440.relations,
+    wars: [],
+    navalFleets: [adriaticFleet],
+    playerNationId: '792',
+    speed: 1,
+  });
+  const routedFleet = bosphorusOrder.navalFleets?.find((f) => f.id === adriaticFleet.id);
+  assert.ok(routedFleet?.movingToCoords, 'Adriatic fleet should route around Greece to Bosphorus');
+  assert.ok(
+    (routedFleet?.seaWaypoints?.length || 0) >= 1,
+    'Routing around Greece/Aegean into Bosphorus should use multi-leg seaWaypoints'
+  );
+
+  // Advance computeGameTick until all waypoints complete at [29.02, 41.10]
+  let curState = {
+    nations: bundle1440.nations,
+    territories: bundle1440.territories,
+    relations: bundle1440.relations,
+    navalFleets: bosphorusOrder.navalFleets!,
+  };
+  let arrived = false;
+  for (let i = 0; i < 60; i++) {
+    const out = computeGameTick({
+      tick: i + 1,
+      hour: (i * 6) % 24,
+      hoursStep: 6,
+      speed: 3,
+      gameMode: 'EMPIRES_1440',
+      playerNationId: '792',
+      nations: curState.nations,
+      territories: curState.territories,
+      relations: curState.relations,
+      wars: [],
+      battles: [],
+      movements: [],
+      seaArmies: [],
+      navalFleets: curState.navalFleets,
+      navalBattles: [],
+      newsEvents: [],
+      settings: DEFAULT_GAME_SETTINGS,
+    });
+    curState = {
+      nations: out.nations,
+      territories: out.territories,
+      relations: out.relations,
+      navalFleets: out.navalFleets,
+    };
+    const f = curState.navalFleets.find((x) => x.id === adriaticFleet.id);
+    if (f && !f.movingToCoords) {
+      assert.ok(
+        Math.hypot(f.coords[0] - 29.02, f.coords[1] - 41.10) < 0.05,
+        `Fleet should arrive at Bosphorus coordinates (got ${f.coords})`
+      );
+      arrived = true;
+      break;
+    }
+  }
+  assert.ok(arrived, 'Multi-waypoint fleet journey must finish cleanly');
+
+  // Wartime enemy coastal province click sails to blockade anchor
+  const enemyCoast = Object.values(bundle1934.territories).find(
+    (t) => t.ownerId === '300' && t.isCoastal
+  );
+  if (enemyCoast) {
+    const war: ActiveWar = {
+      id: 'w_tr_gr',
+      name: 'Ege Savaşı',
+      attackerId: '792',
+      defenderId: '300',
+      attackers: ['792'],
+      defenders: ['300'],
+      startedTick: 0,
+      attackerWarScore: 0,
+      casualtiesAttacker: 0,
+      casualtiesDefender: 0,
+    };
+    const blockadeOrder = orderNavalFleetMoveDomain({
+      fleetId: trFleet.id,
+      targetCoords: enemyCoast.centroid,
+      isTargetLand: true,
+      targetTerritoryId: enemyCoast.id,
+      territories: bundle1934.territories,
+      nations: bundle1934.nations,
+      relations: bundle1934.relations,
+      wars: [war],
+      navalFleets: fleets1934,
+      playerNationId: '792',
+      speed: 1,
+    });
+    const blockadeTrFleet = blockadeOrder.navalFleets?.find((f) => f.id === trFleet.id);
+    assert.ok(
+      blockadeTrFleet?.movingToCoords,
+      'Ordering warships onto a warring enemy coastal city should sail to blockade its shore'
+    );
+    assert.ok(blockadeOrder.toastMessage?.includes('Ablukası'));
+  }
+});
+
+test('shipyard build time is reduced to 125 days and civilization legacy gain reflects gentle buff', () => {
+  const shipyardDef = BUILDINGS.find((b) => b.id === 'shipyard');
+  assert.equal(shipyardDef?.baseBuildDays, 125);
+
+  const bundle = initializeWorld2026('WW2_1934');
+  const breakdown = computeNationLegacyBreakdown(
+    bundle.nations['792'],
+    bundle.territories
+  );
+  assert.ok(
+    breakdown.baseMonthly >= 1.55,
+    `Buffed base monthly legacy should be >= 1.55 (got ${breakdown.baseMonthly})`
+  );
+  assert.ok(
+    breakdown.totalMonthlyLegacy >= 2.0,
+    `Total monthly legacy gain for Turkey should reflect gentle buff (got ${breakdown.totalMonthlyLegacy})`
+  );
 });

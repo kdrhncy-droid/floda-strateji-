@@ -18,7 +18,8 @@ import {
   getTotalShipCount,
 } from '../navalFleetEngine';
 import { isTerritoryCoastal } from '../worldBuilder';
-import { canCrossBySeaWithoutViolatingNeutralLand } from '../pathfindingEngine';
+import { findNavalSeaRoute } from '../pathfindingEngine';
+import { isAtWar } from '../core/diplomacyHelpers';
 import { resolveSeaRegionName } from '../core/combatAndNavalCalc';
 import { sound } from '../../utils/soundEngine';
 
@@ -216,32 +217,42 @@ export function orderNavalFleetMoveDomain(params: {
       resolvedToId = targetTerr.id;
       nextHomePortId = targetTerr.id;
       destinationLabel = targetTerr.name.replace(/^★\s*/, '');
+    } else if (
+      targetTerr &&
+      isTerritoryCoastal(targetTerr) &&
+      isAtWar(wars, playerNationId, targetTerr.ownerId)
+    ) {
+      resolvedTargetCoords = computeOffshorePortAnchor(targetTerr, territories);
+      resolvedToId = targetTerr.id;
+      destinationLabel = `${targetTerr.name.replace(/^★\s*/, '')} Ablukası`;
     } else {
       return {
         toastMessage:
-          'Savaş donanmaları karaya çıkamaz! Yalnızca açık denize veya Tersanesi (Liman) olan kendi kıyı şehirlerinize gidebilir.',
+          'Savaş donanmaları karaya çıkamaz! Yalnızca açık denize, Tersanesi (Liman) olan kendi kıyı şehirlerinize veya savaştığınız düşman kıyılarına gidebilir.',
       };
     }
   }
 
-  if (
-    !canCrossBySeaWithoutViolatingNeutralLand({
-      fromCoords: fleet.coords,
-      toCoords: resolvedTargetCoords,
-      toId: resolvedToId,
-      moverNationId: playerNationId,
-      territories,
-      nations,
-      relations,
-      wars,
-    })
-  ) {
+  const route = findNavalSeaRoute({
+    fromCoords: fleet.coords,
+    toCoords: resolvedTargetCoords,
+    toId: resolvedToId,
+    moverNationId: playerNationId,
+    territories,
+    nations,
+    relations,
+    wars,
+  });
+
+  if (!route || route.length === 0) {
     return {
       toastMessage:
         'Donanma kara parçalarının üzerinden atlayamaz! Açık deniz rotasından ilerleyin.',
     };
   }
 
+  const firstLeg = route[0];
+  const remainingWaypoints = route.length > 1 ? route.slice(1) : undefined;
   const seaName = resolveSeaRegionName(resolvedTargetCoords);
   const fullTargetName = destinationLabel
     ? `${seaName} (${destinationLabel})`
@@ -256,7 +267,8 @@ export function orderNavalFleetMoveDomain(params: {
             ...f,
             ...(nextHomePortId ? { homePortTerritoryId: nextHomePortId } : {}),
             moveFromCoords: [...f.coords] as [number, number],
-            movingToCoords: [...resolvedTargetCoords] as [number, number],
+            movingToCoords: [...firstLeg] as [number, number],
+            seaWaypoints: remainingWaypoints,
             moveProgress: 0,
             targetSeaName: fullTargetName,
           }
@@ -265,7 +277,7 @@ export function orderNavalFleetMoveDomain(params: {
     navalFleetOrderSourceId: null,
     ...(speed === 0 ? { speed: 1 as SpeedLevel } : {}),
     toastMessage: destinationLabel
-      ? `${fleet.name} (${stats.totalShips} savaş gemisi · Hız ${stats.speedMult}x) ${destinationLabel} limanına yelken açtı.`
+      ? `${fleet.name} (${stats.totalShips} savaş gemisi · Hız ${stats.speedMult}x) ${destinationLabel} mevkiine yelken açtı.`
       : `${fleet.name} (${stats.totalShips} savaş gemisi · Hız ${stats.speedMult}x) ${seaName} mevkiine yelken açtı.`,
   };
 }
@@ -276,11 +288,23 @@ export function orderNavalFleetMoveDomain(params: {
 export function returnNavalFleetToHomePortDomain(params: {
   fleetId: string;
   territories: Record<string, Territory>;
+  nations?: Record<string, Nation>;
+  relations?: Record<string, DiplomaticRelation>;
+  wars?: ActiveWar[];
   navalFleets: NavalFleet[];
   playerNationId: string;
   speed: SpeedLevel;
 }): NavalActionPatch {
-  const { fleetId, territories, navalFleets, playerNationId, speed } = params;
+  const {
+    fleetId,
+    territories,
+    nations = {},
+    relations = {},
+    wars = [],
+    navalFleets,
+    playerNationId,
+    speed,
+  } = params;
   const fleet = navalFleets.find(
     (f) => f.id === fleetId && f.ownerId === playerNationId
   );
@@ -307,6 +331,20 @@ export function returnNavalFleetToHomePortDomain(params: {
   }
 
   const anchorCoords = computeOffshorePortAnchor(portTerr, territories);
+  const route =
+    findNavalSeaRoute({
+      fromCoords: fleet.coords,
+      toCoords: anchorCoords,
+      toId: portTerr.id,
+      moverNationId: playerNationId,
+      territories,
+      nations,
+      relations,
+      wars,
+    }) || [anchorCoords];
+  const firstLeg = route[0] || anchorCoords;
+  const remainingWaypoints = route.length > 1 ? route.slice(1) : undefined;
+
   sound.playMarch();
   return {
     navalFleets: navalFleets.map((f) =>
@@ -315,7 +353,8 @@ export function returnNavalFleetToHomePortDomain(params: {
             ...f,
             homePortTerritoryId: portTerr.id,
             moveFromCoords: [...f.coords] as [number, number],
-            movingToCoords: anchorCoords,
+            movingToCoords: [...firstLeg] as [number, number],
+            seaWaypoints: remainingWaypoints,
             moveProgress: 0,
             targetSeaName: `${resolveSeaRegionName(anchorCoords)} (${portTerr.name})`,
           }

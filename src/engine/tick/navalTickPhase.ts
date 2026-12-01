@@ -65,16 +65,29 @@ export function runNavalTickPhase(ctx: TickContext): void {
     ];
 
     if (nextProgress >= 100) {
-      const seaLabel = fleet.targetSeaName || resolveSeaRegionName(end);
-      updatedFleets.push({
-        ...fleet,
-        coords: [...end] as [number, number],
-        name: seaLabel,
-        movingToCoords: undefined,
-        moveFromCoords: undefined,
-        moveProgress: undefined,
-        targetSeaName: undefined,
-      });
+      if (fleet.seaWaypoints && fleet.seaWaypoints.length > 0) {
+        const [nextWaypoint, ...restWaypoints] = fleet.seaWaypoints;
+        updatedFleets.push({
+          ...fleet,
+          coords: [...end] as [number, number],
+          moveFromCoords: [...end] as [number, number],
+          movingToCoords: [...nextWaypoint] as [number, number],
+          seaWaypoints: restWaypoints.length > 0 ? restWaypoints : undefined,
+          moveProgress: 0,
+        });
+      } else {
+        const seaLabel = fleet.targetSeaName || resolveSeaRegionName(end);
+        updatedFleets.push({
+          ...fleet,
+          coords: [...end] as [number, number],
+          name: seaLabel,
+          movingToCoords: undefined,
+          moveFromCoords: undefined,
+          moveProgress: undefined,
+          targetSeaName: undefined,
+          seaWaypoints: undefined,
+        });
+      }
     } else {
       updatedFleets.push({
         ...fleet,
@@ -110,6 +123,7 @@ export function runNavalTickPhase(ctx: TickContext): void {
         },
         morale: Math.round((target.morale + fleet.morale) / 2),
         hpPct: Math.round((target.hpPct + fleet.hpPct) / 2),
+        seaWaypoints: undefined,
       };
     } else {
       mergedFleets.push(fleet);
@@ -265,6 +279,7 @@ export function runNavalTickPhase(ctx: TickContext): void {
           ...loserSurvivingFleet,
           moveFromCoords: [...loserSurvivingFleet.coords] as [number, number],
           movingToCoords: homeCoords,
+          seaWaypoints: undefined,
           moveProgress: 0,
           targetSeaName: `${resolveSeaRegionName(homeCoords)} (${homePort.name})`,
         });

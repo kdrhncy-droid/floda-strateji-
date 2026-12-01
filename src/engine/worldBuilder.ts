@@ -1621,6 +1621,7 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
       nations1440,
       bundle1440.territories
     );
+    assignStartingCoastalShipyards(nations1440, bundle1440.territories);
     return {
       ...bundle1440,
       nations: nations1440,
@@ -1645,6 +1646,7 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
       nations1934,
       bundle1934.territories
     );
+    assignStartingCoastalShipyards(nations1934, bundle1934.territories);
     return {
       ...bundle1934,
       nations: nations1934,
@@ -1667,6 +1669,7 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
     nations2026,
     baseBundle.territories
   );
+  assignStartingCoastalShipyards(nations2026, baseBundle.territories);
   return {
     ...baseBundle,
     nations: nations2026,
@@ -1676,6 +1679,42 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
       relations: baseBundle.relations,
     }),
   };
+}
+
+/**
+ * Ensures every coastal nation starts with 1 Level-1 Shipyard (Liman / Tersane) on its primary
+ * coastal home port (matching generateStartingNavalFleets priority) so standing navies can dock,
+ * repair, and construct additional ships right from campaign start.
+ */
+export function assignStartingCoastalShipyards(
+  nations: Record<string, Nation>,
+  territories: Record<string, Territory>
+): void {
+  const coastalByNation = new Map<string, Territory[]>();
+  for (const t of Object.values(territories)) {
+    if (!t || !t.ownerId || !isTerritoryCoastal(t)) continue;
+    const list = coastalByNation.get(t.ownerId) || [];
+    list.push(t);
+    coastalByNation.set(t.ownerId, list);
+  }
+
+  for (const [nationId, coastalList] of coastalByNation.entries()) {
+    const nation = nations[nationId];
+    if (!nation || nation.isEliminated || coastalList.length === 0) continue;
+    if (coastalList.some((t) => (t.buildings?.shipyard || 0) >= 1)) continue;
+
+    coastalList.sort(
+      (a, b) =>
+        Number(Boolean(b.isCapital)) - Number(Boolean(a.isCapital)) ||
+        Number(!b.isDistrict) - Number(!a.isDistrict) ||
+        (b.population || 0) - (a.population || 0)
+    );
+    const homePort = coastalList[0];
+    homePort.buildings = {
+      ...homePort.buildings,
+      shipyard: 1,
+    };
+  }
 }
 
 

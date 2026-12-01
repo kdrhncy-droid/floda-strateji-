@@ -338,10 +338,10 @@ export function computeNationLegacyBreakdown(
   // Sovereignty & ideology base (Monarchy/Authoritarian/Democratic traditions)
   const baseMonthly =
     nation.ideology === 'MONARCHY'
-      ? 1.5
+      ? 1.85
       : nation.ideology === 'DEMOCRACY'
-      ? 1.35
-      : 1.25;
+      ? 1.7
+      : 1.55;
 
   let monumentLevels = 0;
   let museumLevels = 0;
@@ -369,8 +369,8 @@ export function computeNationLegacyBreakdown(
     }
   }
 
-  // AoH3-inspired Legacy building generation + Permanent Capital Investment (+0.5/mo per tier):
-  // Monument: +0.35/mo, National Museum: +1.65/mo, Royal/Capital Palace: +1.85/mo, University/Observatory: +0.20/mo
+  // Legacy building generation + Permanent Capital Investment (+0.6/mo per tier):
+  // Monument: +0.45/mo, National Museum: +1.95/mo, Royal/Capital Palace: +2.15/mo, University/Observatory: +0.25/mo
   const capitalInvMax = getNationInvestmentMaxTier(nation, 'capital');
   const capitalInvTier = Math.max(
     0,
@@ -378,11 +378,11 @@ export function computeNationLegacyBreakdown(
   );
   const buildingsMonthly = Number(
     (
-      monumentLevels * 0.35 +
-      museumLevels * 1.65 +
-      palaceLevels * 1.85 +
-      academicLevels * 0.2 +
-      capitalInvTier * 0.5
+      monumentLevels * 0.45 +
+      museumLevels * 1.95 +
+      palaceLevels * 2.15 +
+      academicLevels * 0.25 +
+      capitalInvTier * 0.6
     ).toFixed(2)
   );
 
