@@ -106,6 +106,11 @@ import {
   resolvePeaceDealDomain,
 } from '../engine/diplomacyAndWarActions';
 import {
+  launchNuclearStrikeDomain,
+} from '../engine/empireAndArmyActions';
+import { executeWartimeTradeRaidDomain } from '../engine/straitsAndTradeEngine';
+import { executeTacticalOrderDomain } from '../engine/actions/tacticalOrderActions';
+import {
   changeStateReligionDomain,
   dismissCourtAdvisorDomain,
   promoteCourtAdvisorDomain,
@@ -151,11 +156,43 @@ interface RoomWorldState {
   warJustifications: WarJustification[];
 }
 
+interface PreparedSaveWorld {
+  label: string;
+  gameMode: GameModeId;
+  worldSeed: number;
+  tick: number;
+  hour: number;
+  coopAlliedStart: boolean;
+  hostOnlySpeedControl: boolean;
+  hostNationId: string;
+  guestNationId: string;
+  nations: Record<string, Nation>;
+  territories: Record<string, Territory>;
+  relations: Record<string, DiplomaticRelation>;
+  wars: ActiveWar[];
+  battles: ActiveBattle[];
+  movements: ArmyMovement[];
+  seaArmies: SeaArmy[];
+  navalFleets: NavalFleet[];
+  navalBattles: ActiveNavalBattle[];
+  newsEvents: WorldNewsEvent[];
+  diplomaticEnvoys: DiplomaticEnvoy[];
+  warJustifications: WarJustification[];
+}
+
+interface PreparedSaveEntry {
+  saveId: string;
+  expiresAt: number;
+  data: PreparedSaveWorld;
+}
+
 interface RoomRecord {
   roomCode: string;
   phase: MultiplayerRoomPhase;
   gameMode: GameModeId;
   coopAlliedStart: boolean;
+  hostOnlySpeedControl: boolean;
+  preparedSave: PreparedSaveWorld | null;
   createdAt: number;
   lastActivityAt: number;
   host: SeatRecord;
@@ -167,6 +204,8 @@ interface RoomRecord {
 }
 
 const MAX_ROOMS = 20;
+const MAX_PREPARED_SAVES = 20;
+const PREPARED_SAVE_TTL_MS = 10 * 60 * 1000;
 const LOBBY_IDLE_TTL_MS = 30 * 60 * 1000;
 const DISCONNECT_HOLD_TTL_MS = 10 * 60 * 1000;
 const PLAYING_IDLE_TTL_MS = 2 * 60 * 60 * 1000;
@@ -250,6 +289,7 @@ function clampSpeedForOnline(speed: SpeedLevel): SpeedLevel {
 
 export class MultiplayerRoomManager {
   private rooms = new Map<string, RoomRecord>();
+  private preparedSaves = new Map<string, PreparedSaveEntry>();
   private connectionToRoom = new Map<
     string,
     { roomCode: string; seat: MultiplayerSeat }
@@ -277,7 +317,492 @@ export class MultiplayerRoomManager {
       this.stopRoomClock(room);
     }
     this.rooms.clear();
+    this.preparedSaves.clear();
     this.connectionToRoom.clear();
+  }
+
+  public registerPreparedSave(
+    rawBody: unknown
+  ):
+    | {
+        ok: true;
+        saveId: string;
+        summary: {
+          label: string;
+          gameMode: GameModeId;
+          tick: number;
+          hostNationId: string;
+          guestNationId: string;
+          coopAlliedStart: boolean;
+          hostOnlySpeedControl: boolean;
+        };
+      }
+    | { ok: false; error: string } {
+    this.pruneExpiredPreparedSaves();
+    if (this.preparedSaves.size >= MAX_PREPARED_SAVES) {
+      const oldestKey = this.preparedSaves.keys().next().value;
+      if (oldestKey) this.preparedSaves.delete(oldestKey);
+    }
+
+    if (!rawBody || typeof rawBody !== 'object') {
+      return { ok: false, error: 'Geçersiz kayıt verisi gönderildi.' };
+    }
+    const obj = rawBody as Record<string, unknown>;
+    if (obj.version !== 1) {
+      return { ok: false, error: 'Desteklenmeyen kayıt dosyası sürümü.' };
+    }
+    if (!isValidGameMode(obj.gameMode)) {
+      return { ok: false, error: 'Kayıtta geçersiz senaryo modu belirtilmiş.' };
+    }
+    const gameMode = obj.gameMode;
+    const tick =
+      typeof obj.tick === 'number' && Number.isFinite(obj.tick)
+        ? Math.max(0, Math.min(2_000_000, Math.floor(obj.tick)))
+        : -1;
+    const hour =
+      typeof obj.hour === 'number' && Number.isFinite(obj.hour)
+        ? Math.max(0, Math.min(23, Math.floor(obj.hour)))
+        : -1;
+    const worldSeed =
+      typeof obj.worldSeed === 'number' && Number.isFinite(obj.worldSeed)
+        ? Math.max(1, Math.floor(obj.worldSeed))
+        : 0;
+    if (tick < 0 || hour < 0 || worldSeed <= 0) {
+      return { ok: false, error: 'Kayıt tarih veya tohum bilgileri geçersiz.' };
+    }
+
+    const hostNationId =
+      typeof obj.hostNationId === 'string' ? obj.hostNationId : '';
+    const guestNationId =
+      typeof obj.guestNationId === 'string' ? obj.guestNationId : '';
+    if (!hostNationId || !guestNationId || hostNationId === guestNationId) {
+      return {
+        ok: false,
+        error: 'Kayıt dosyasında iki farklı oyuncu ülkesi bulunmalıdır.',
+      };
+    }
+
+    const baseline = initializeWorld2026(gameMode);
+    const baselineNations = ensureAllNationsHaveRulers(
+      baseline.nations,
+      gameMode,
+      tick,
+      worldSeed
+    );
+    if (!baselineNations[hostNationId] || !baselineNations[guestNationId]) {
+      return {
+        ok: false,
+        error: 'Kayıtlı ülkeler seçilen senaryo haritasında bulunamadı.',
+      };
+    }
+
+    const rawNations =
+      obj.nations && typeof obj.nations === 'object'
+        ? (obj.nations as Record<string, unknown>)
+        : null;
+    const rawTerritories =
+      obj.territories && typeof obj.territories === 'object'
+        ? (obj.territories as Record<string, unknown>)
+        : null;
+    const rawRelations =
+      obj.relations && typeof obj.relations === 'object'
+        ? (obj.relations as Record<string, unknown>)
+        : null;
+
+    if (!rawNations || !rawTerritories || !rawRelations) {
+      return { ok: false, error: 'Kayıt dosyasındaki dünya verileri eksik.' };
+    }
+
+    const clampNum = (val: unknown, fallback: number, min: number, max: number) =>
+      typeof val === 'number' && Number.isFinite(val)
+        ? Math.max(min, Math.min(max, val))
+        : fallback;
+
+    const territories: Record<string, Territory> = {};
+    for (const [tid, baseTerr] of Object.entries(baseline.territories)) {
+      const candidate = rawTerritories[tid];
+      if (!candidate || typeof candidate !== 'object') {
+        territories[tid] = baseTerr;
+        continue;
+      }
+      const c = candidate as Record<string, unknown>;
+      const ownerId =
+        typeof c.ownerId === 'string' && baselineNations[c.ownerId]
+          ? c.ownerId
+          : baseTerr.ownerId;
+      const garrison = Math.round(clampNum(c.garrison, baseTerr.garrison, 0, 50_000_000));
+      const rawUnits =
+        c.units && typeof c.units === 'object'
+          ? (c.units as Record<string, unknown>)
+          : null;
+      const units = rawUnits
+        ? {
+            infantry: Math.round(clampNum(rawUnits.infantry, garrison, 0, 50_000_000)),
+            armor: Math.round(clampNum(rawUnits.armor, 0, 0, 50_000_000)),
+            airDrone: Math.round(clampNum(rawUnits.airDrone, 0, 0, 50_000_000)),
+          }
+        : baseTerr.units;
+
+      const mergedBuildings = { ...baseTerr.buildings };
+      if (c.buildings && typeof c.buildings === 'object') {
+        for (const [bKey, bVal] of Object.entries(c.buildings as Record<string, unknown>)) {
+          if (bKey in mergedBuildings && typeof bVal === 'number' && Number.isFinite(bVal)) {
+            (mergedBuildings as Record<string, number>)[bKey] = Math.max(
+              0,
+              Math.min(50, Math.floor(bVal))
+            );
+          }
+        }
+      }
+
+      territories[tid] = {
+        ...baseTerr,
+        ownerId,
+        garrison,
+        units,
+        population: clampNum(c.population, baseTerr.population, 1, 2_000_000),
+        baseGdp: clampNum(c.baseGdp, baseTerr.baseGdp, 0.1, 1_000_000),
+        economyInvested:
+          typeof c.economyInvested === 'number'
+            ? clampNum(c.economyInvested, 0, 0, 1_000_000)
+            : baseTerr.economyInvested,
+        unrest: clampNum(c.unrest, baseTerr.unrest, 0, 100),
+        assimilation:
+          typeof c.assimilation === 'number'
+            ? clampNum(c.assimilation, baseTerr.assimilation ?? 100, 0, 100)
+            : baseTerr.assimilation,
+        isAssimilating:
+          typeof c.isAssimilating === 'boolean'
+            ? c.isAssimilating
+            : baseTerr.isAssimilating,
+        castleWallHp:
+          typeof c.castleWallHp === 'number'
+            ? clampNum(c.castleWallHp, baseTerr.castleWallHp ?? 100, 0, 100)
+            : baseTerr.castleWallHp,
+        isCapital:
+          typeof c.isCapital === 'boolean' ? c.isCapital : baseTerr.isCapital,
+        isOccupied:
+          typeof c.isOccupied === 'boolean' ? c.isOccupied : baseTerr.isOccupied,
+        occupiedById:
+          typeof c.occupiedById === 'string' && baselineNations[c.occupiedById]
+            ? c.occupiedById
+            : undefined,
+        occupiedFromId:
+          typeof c.occupiedFromId === 'string' && baselineNations[c.occupiedFromId]
+            ? c.occupiedFromId
+            : undefined,
+        rebelledFromOwnerId:
+          typeof c.rebelledFromOwnerId === 'string' &&
+          baselineNations[c.rebelledFromOwnerId]
+            ? c.rebelledFromOwnerId
+            : undefined,
+        fiefLordId:
+          typeof c.fiefLordId === 'string' || c.fiefLordId === null
+            ? (c.fiefLordId as string | null)
+            : baseTerr.fiefLordId,
+        fiefRetinueGranted:
+          typeof c.fiefRetinueGranted === 'boolean'
+            ? c.fiefRetinueGranted
+            : baseTerr.fiefRetinueGranted,
+        unsuppliedDays:
+          typeof c.unsuppliedDays === 'number'
+            ? clampNum(c.unsuppliedDays, 0, 0, 3650)
+            : baseTerr.unsuppliedDays,
+        buildings: mergedBuildings,
+        constructionQueue: Array.isArray(c.constructionQueue)
+          ? (c.constructionQueue as Territory['constructionQueue'])
+          : baseTerr.constructionQueue,
+        recruitmentQueue: Array.isArray(c.recruitmentQueue)
+          ? (c.recruitmentQueue as Territory['recruitmentQueue'])
+          : baseTerr.recruitmentQueue,
+        navalBuildQueue: Array.isArray(c.navalBuildQueue)
+          ? (c.navalBuildQueue as Territory['navalBuildQueue'])
+          : baseTerr.navalBuildQueue,
+        siege:
+          c.siege && typeof c.siege === 'object'
+            ? (c.siege as Territory['siege'])
+            : undefined,
+        stationedArmies: Array.isArray(c.stationedArmies)
+          ? (c.stationedArmies as Territory['stationedArmies'])
+          : baseTerr.stationedArmies,
+        missionary:
+          c.missionary && typeof c.missionary === 'object'
+            ? (c.missionary as Territory['missionary'])
+            : undefined,
+        religion:
+          typeof c.religion === 'string'
+            ? (c.religion as Territory['religion'])
+            : baseTerr.religion,
+        culture:
+          typeof c.culture === 'string'
+            ? (c.culture as Territory['culture'])
+            : baseTerr.culture,
+      };
+    }
+
+    const nations: Record<string, Nation> = {};
+    for (const [nid, baseNat] of Object.entries(baselineNations)) {
+      const candidate = rawNations[nid];
+      if (!candidate || typeof candidate !== 'object') {
+        nations[nid] = baseNat;
+        continue;
+      }
+      const c = candidate as Record<string, unknown>;
+      nations[nid] = {
+        ...baseNat,
+        treasury: clampNum(c.treasury, baseNat.treasury, 0, 1_000_000_000),
+        manpower: Math.round(clampNum(c.manpower, baseNat.manpower, 0, 1_000_000_000)),
+        stability: clampNum(c.stability, baseNat.stability, 0, 100),
+        taxRate: Math.round(clampNum(c.taxRate, baseNat.taxRate, 5, 65)),
+        inflation: clampNum(c.inflation, baseNat.inflation, 0, 100),
+        warExhaustion: clampNum(c.warExhaustion ?? 0, baseNat.warExhaustion ?? 0, 0, 100),
+        aggressiveExpansion: clampNum(
+          c.aggressiveExpansion ?? 0,
+          baseNat.aggressiveExpansion ?? 0,
+          0,
+          300
+        ),
+        diplomacyPoints: clampNum(
+          c.diplomacyPoints ?? 100,
+          baseNat.diplomacyPoints ?? 100,
+          0,
+          10_000
+        ),
+        clanInfluence: clampNum(
+          c.clanInfluence ?? 100,
+          baseNat.clanInfluence ?? 100,
+          0,
+          10_000
+        ),
+        researchPoints: clampNum(
+          c.researchPoints ?? 0,
+          baseNat.researchPoints ?? 0,
+          0,
+          1_000_000
+        ),
+        isEliminated:
+          typeof c.isEliminated === 'boolean'
+            ? c.isEliminated
+            : baseNat.isEliminated,
+        capitalTerritoryId:
+          typeof c.capitalTerritoryId === 'string' &&
+          territories[c.capitalTerritoryId]
+            ? c.capitalTerritoryId
+            : baseNat.capitalTerritoryId,
+        ideology:
+          typeof c.ideology === 'string'
+            ? (c.ideology as Nation['ideology'])
+            : baseNat.ideology,
+        stateReligion:
+          typeof c.stateReligion === 'string'
+            ? (c.stateReligion as Nation['stateReligion'])
+            : baseNat.stateReligion,
+        budget:
+          c.budget && typeof c.budget === 'object'
+            ? ({ ...baseNat.budget, ...(c.budget as object) } as Nation['budget'])
+            : baseNat.budget,
+        unlockedTechs: Array.isArray(c.unlockedTechs)
+          ? (c.unlockedTechs.filter((x): x is string => typeof x === 'string'))
+          : baseNat.unlockedTechs,
+        activeResearch:
+          c.activeResearch && typeof c.activeResearch === 'object'
+            ? (c.activeResearch as Nation['activeResearch'])
+            : baseNat.activeResearch,
+        researchQueue: Array.isArray(c.researchQueue)
+          ? (c.researchQueue.filter((x): x is string => typeof x === 'string'))
+          : baseNat.researchQueue,
+        autoResearch:
+          typeof c.autoResearch === 'boolean'
+            ? c.autoResearch
+            : baseNat.autoResearch,
+        techAdvantages:
+          c.techAdvantages && typeof c.techAdvantages === 'object'
+            ? (c.techAdvantages as Nation['techAdvantages'])
+            : baseNat.techAdvantages,
+        civilizationLegacies:
+          c.civilizationLegacies && typeof c.civilizationLegacies === 'object'
+            ? (c.civilizationLegacies as Nation['civilizationLegacies'])
+            : baseNat.civilizationLegacies,
+        enactedReforms: Array.isArray(c.enactedReforms)
+          ? (c.enactedReforms.filter((x): x is string => typeof x === 'string'))
+          : baseNat.enactedReforms,
+        vassalOf:
+          typeof c.vassalOf === 'string' && baselineNations[c.vassalOf]
+            ? c.vassalOf
+            : undefined,
+        battleTacticId:
+          typeof c.battleTacticId === 'string'
+            ? (c.battleTacticId as Nation['battleTacticId'])
+            : baseNat.battleTacticId,
+        advisors:
+          c.advisors && typeof c.advisors === 'object'
+            ? (c.advisors as Nation['advisors'])
+            : baseNat.advisors,
+        economyInvestmentTier: clampNum(
+          c.economyInvestmentTier ?? baseNat.economyInvestmentTier ?? 0,
+          baseNat.economyInvestmentTier ?? 0,
+          0,
+          10
+        ),
+        researchInvestmentTier: clampNum(
+          c.researchInvestmentTier ?? baseNat.researchInvestmentTier ?? 0,
+          baseNat.researchInvestmentTier ?? 0,
+          0,
+          10
+        ),
+        militaryAcademyTier: clampNum(
+          c.militaryAcademyTier ?? baseNat.militaryAcademyTier ?? 0,
+          baseNat.militaryAcademyTier ?? 0,
+          0,
+          20
+        ),
+        logisticsInvestmentTier: clampNum(
+          c.logisticsInvestmentTier ?? baseNat.logisticsInvestmentTier ?? 0,
+          baseNat.logisticsInvestmentTier ?? 0,
+          0,
+          20
+        ),
+        capitalInvestmentTier: clampNum(
+          c.capitalInvestmentTier ?? baseNat.capitalInvestmentTier ?? 0,
+          baseNat.capitalInvestmentTier ?? 0,
+          0,
+          20
+        ),
+        justicePalaceTier: clampNum(
+          c.justicePalaceTier ?? baseNat.justicePalaceTier ?? 0,
+          baseNat.justicePalaceTier ?? 0,
+          0,
+          20
+        ),
+        lastNuclearStrikeTick:
+          typeof c.lastNuclearStrikeTick === 'number' &&
+          Number.isFinite(c.lastNuclearStrikeTick)
+            ? c.lastNuclearStrikeTick
+            : baseNat.lastNuclearStrikeTick,
+        modernizedArmyTier:
+          typeof c.modernizedArmyTier === 'number' &&
+          [0, 1, 2, 3, 4].includes(c.modernizedArmyTier)
+            ? c.modernizedArmyTier
+            : baseNat.modernizedArmyTier,
+        modernizedNavalTier:
+          typeof c.modernizedNavalTier === 'number' &&
+          [0, 1, 2, 3].includes(c.modernizedNavalTier)
+            ? (c.modernizedNavalTier as Nation['modernizedNavalTier'])
+            : baseNat.modernizedNavalTier,
+        ruler:
+          c.ruler && typeof c.ruler === 'object'
+            ? (c.ruler as Nation['ruler'])
+            : baseNat.ruler,
+        heir:
+          c.heir && typeof c.heir === 'object'
+            ? (c.heir as Nation['heir'])
+            : baseNat.heir,
+        dynastyHistory: Array.isArray(c.dynastyHistory)
+          ? (c.dynastyHistory as Nation['dynastyHistory'])
+          : baseNat.dynastyHistory,
+        dynastyQueueIndex:
+          typeof c.dynastyQueueIndex === 'number' &&
+          Number.isFinite(c.dynastyQueueIndex)
+            ? c.dynastyQueueIndex
+            : baseNat.dynastyQueueIndex,
+        legacyPoints: clampNum(
+          c.legacyPoints ?? baseNat.legacyPoints ?? 0,
+          baseNat.legacyPoints ?? 0,
+          0,
+          1_000_000
+        ),
+        techAdvantagePoints: clampNum(
+          c.techAdvantagePoints ?? baseNat.techAdvantagePoints ?? 0,
+          baseNat.techAdvantagePoints ?? 0,
+          0,
+          1000
+        ),
+      };
+    }
+
+    const relations: Record<string, DiplomaticRelation> = { ...baseline.relations };
+    for (const [rKey, rVal] of Object.entries(rawRelations)) {
+      if (!rVal || typeof rVal !== 'object') continue;
+      const rv = rVal as Record<string, unknown>;
+      if (
+        typeof rv.nationA === 'string' &&
+        typeof rv.nationB === 'string' &&
+        nations[rv.nationA] &&
+        nations[rv.nationB]
+      ) {
+        relations[rKey] = rVal as DiplomaticRelation;
+      }
+    }
+
+    const safeArray = <T>(val: unknown, maxLen: number): T[] =>
+      Array.isArray(val)
+        ? val
+            .filter((x): x is T => Boolean(x && typeof x === 'object'))
+            .slice(0, maxLen)
+        : [];
+
+    const navalFleets = Array.isArray(obj.navalFleets)
+      ? safeArray<NavalFleet>(obj.navalFleets, 1000)
+      : generateStartingNavalFleets(nations, territories, gameMode);
+
+    const saveId = `mpsav_${Date.now()}_${crypto.randomBytes(6).toString('hex')}`;
+    const label =
+      typeof obj.label === 'string' && obj.label.trim()
+        ? obj.label.trim().slice(0, 80)
+        : `Kayıtlı Online Sefer · ${formatGameDate(tick, gameMode)}`;
+
+    const prepared: PreparedSaveWorld = {
+      label,
+      gameMode,
+      worldSeed,
+      tick,
+      hour,
+      coopAlliedStart: Boolean(obj.coopAlliedStart),
+      hostOnlySpeedControl: Boolean(obj.hostOnlySpeedControl),
+      hostNationId,
+      guestNationId,
+      nations,
+      territories,
+      relations,
+      wars: safeArray<ActiveWar>(obj.wars, 500),
+      battles: safeArray<ActiveBattle>(obj.battles, 500),
+      movements: safeArray<ArmyMovement>(obj.movements, 1000),
+      seaArmies: safeArray<SeaArmy>(obj.seaArmies, 1000),
+      navalFleets,
+      navalBattles: safeArray<ActiveNavalBattle>(obj.navalBattles, 500),
+      newsEvents: safeArray<WorldNewsEvent>(obj.newsEvents, 40),
+      diplomaticEnvoys: safeArray<DiplomaticEnvoy>(obj.diplomaticEnvoys, 500),
+      warJustifications: safeArray<WarJustification>(obj.warJustifications, 500),
+    };
+
+    this.preparedSaves.set(saveId, {
+      saveId,
+      expiresAt: Date.now() + PREPARED_SAVE_TTL_MS,
+      data: prepared,
+    });
+
+    return {
+      ok: true,
+      saveId,
+      summary: {
+        label,
+        gameMode,
+        tick,
+        hostNationId,
+        guestNationId,
+        coopAlliedStart: prepared.coopAlliedStart,
+        hostOnlySpeedControl: prepared.hostOnlySpeedControl,
+      },
+    };
+  }
+
+  private pruneExpiredPreparedSaves(): void {
+    const now = Date.now();
+    for (const [id, entry] of this.preparedSaves.entries()) {
+      if (entry.expiresAt <= now) {
+        this.preparedSaves.delete(id);
+      }
+    }
   }
 
   public getStats(): {
@@ -488,13 +1013,45 @@ export class MultiplayerRoomManager {
       return;
     }
 
-    const gameMode: GameModeId = isValidGameMode(msg.gameMode)
+    let preparedSave: PreparedSaveWorld | null = null;
+    if (typeof msg.resumeSaveId === 'string' && msg.resumeSaveId.trim()) {
+      const saveId = msg.resumeSaveId.trim();
+      const entry = this.preparedSaves.get(saveId);
+      if (!entry || entry.expiresAt <= Date.now()) {
+        this.preparedSaves.delete(saveId);
+        conn.send({
+          type: 'error',
+          code: 'SAVE_NOT_FOUND',
+          message:
+            'Kayıtlı sefer sunucu önbelleğinde bulunamadı veya süresi doldu. Lütfen tekrar seçin.',
+        });
+        return;
+      }
+      preparedSave = entry.data;
+      this.preparedSaves.delete(saveId);
+    }
+
+    const gameMode: GameModeId = preparedSave
+      ? preparedSave.gameMode
+      : isValidGameMode(msg.gameMode)
       ? msg.gameMode
       : 'EMPIRES_1440';
     const playerName = sanitizePlayerName(msg.playerName, 'Ev Sahibi');
-    const nationId = this.resolveValidNation(gameMode, msg.nationId);
+    const nationId = this.resolveValidNation(
+      gameMode,
+      preparedSave ? preparedSave.hostNationId : msg.nationId
+    );
     const roomCode = this.generateUniqueRoomCode();
     const now = Date.now();
+    const hostOnlySpeedControl =
+      typeof msg.hostOnlySpeedControl === 'boolean'
+        ? msg.hostOnlySpeedControl
+        : preparedSave
+        ? preparedSave.hostOnlySpeedControl
+        : false;
+    const coopAlliedStart = preparedSave
+      ? preparedSave.coopAlliedStart
+      : msg.coopAlliedStart !== false;
 
     const host: SeatRecord = {
       seat: 'HOST',
@@ -513,7 +1070,9 @@ export class MultiplayerRoomManager {
       roomCode,
       phase: 'LOBBY',
       gameMode,
-      coopAlliedStart: msg.coopAlliedStart !== false,
+      coopAlliedStart,
+      hostOnlySpeedControl,
+      preparedSave,
       createdAt: now,
       lastActivityAt: now,
       host,
@@ -582,9 +1141,11 @@ export class MultiplayerRoomManager {
     }
 
     const playerName = sanitizePlayerName(msg.playerName, 'Misafir');
+    const requestedNation =
+      msg.nationId || room.preparedSave?.guestNationId;
     const nationId = this.resolveValidNation(
       room.gameMode,
-      msg.nationId,
+      requestedNation,
       room.host.nationId
     );
 
@@ -740,6 +1301,14 @@ export class MultiplayerRoomManager {
     if (seat.seat === 'HOST') {
       if (msg.gameMode !== undefined && isValidGameMode(msg.gameMode)) {
         if (room.gameMode !== msg.gameMode) {
+          if (room.preparedSave) {
+            conn.send({
+              type: 'error',
+              code: 'RESUME_LOCKED_MODE',
+              message: 'Kayıtlı seferden devam edilirken senaryo dönemi değiştirilemez.',
+            });
+            return;
+          }
           room.gameMode = msg.gameMode;
           room.host.nationId = this.resolveValidNation(room.gameMode, room.host.nationId);
           if (room.guest) {
@@ -754,6 +1323,9 @@ export class MultiplayerRoomManager {
       }
       if (typeof msg.coopAlliedStart === 'boolean') {
         room.coopAlliedStart = msg.coopAlliedStart;
+      }
+      if (typeof msg.hostOnlySpeedControl === 'boolean') {
+        room.hostOnlySpeedControl = msg.hostOnlySpeedControl;
       }
     }
 
@@ -828,80 +1400,114 @@ export class MultiplayerRoomManager {
       return;
     }
 
-    // Build authoritative world cleanly in Node
-    const bundle = initializeWorld2026(room.gameMode);
-    const worldSeed = crypto.randomInt(100_000, 999_999_999);
-    const nationsWithRulers = ensureAllNationsHaveRulers(
-      bundle.nations,
-      room.gameMode,
-      0,
-      worldSeed
-    );
-    const navalFleets = generateStartingNavalFleets(
-      nationsWithRulers,
-      bundle.territories,
-      room.gameMode
-    );
-    const relations: Record<string, DiplomaticRelation> = { ...bundle.relations };
-
-    const hostNationName = nationsWithRulers[room.host.nationId]?.name || 'Ev Sahibi';
-    const guestNationName = nationsWithRulers[room.guest.nationId]?.name || 'Misafir';
-
-    const newsEvents: WorldNewsEvent[] = [
-      {
-        id: `mp_start_${Date.now()}`,
-        tick: 0,
-        dateStr: formatGameDate(0, room.gameMode),
-        title: room.coopAlliedStart
-          ? `Tarihi İttifak Kuruldu: ${hostNationName} & ${guestNationName}`
-          : `2 Kişilik Online Sefer Başladı: ${hostNationName} & ${guestNationName}`,
-        description: room.coopAlliedStart
-          ? `${room.host.playerName} (${hostNationName}) ile ${room.guest.playerName} (${guestNationName}) omuz omuza stratejik ittifakla dünyaya açıldı!`
-          : `${room.host.playerName} (${hostNationName}) ve ${room.guest.playerName} (${guestNationName}) ortak canlı dünyada liderliği devraldı.`,
+    if (room.preparedSave) {
+      const saved = room.preparedSave;
+      const hostNationName = saved.nations[room.host.nationId]?.name || 'Ev Sahibi';
+      const guestNationName = saved.nations[room.guest.nationId]?.name || 'Misafir';
+      const resumeNews: WorldNewsEvent = {
+        id: `mp_resume_${Date.now()}`,
+        tick: saved.tick,
+        dateStr: formatGameDate(saved.tick, room.gameMode),
+        title: `Kayıtlı Online Sefer Devam Ediyor: ${hostNationName} & ${guestNationName}`,
+        description: `${room.host.playerName} (${hostNationName}) ile ${room.guest.playerName} (${guestNationName}) kayıtlı seferi kaldığı günden devraldı.`,
         type: 'REFORM',
-      },
-    ];
-
-    if (room.coopAlliedStart) {
-      const k = relationKey(room.host.nationId, room.guest.nationId);
-      const baseRel = getOrCreateRelation(
-        relations,
-        room.host.nationId,
-        room.guest.nationId
+      };
+      room.world = {
+        tick: saved.tick,
+        hour: saved.hour,
+        speed: 1,
+        previousSpeedBeforeDisconnect: 1,
+        pausedReason: null,
+        worldSeed: saved.worldSeed,
+        nations: saved.nations,
+        territories: saved.territories,
+        relations: saved.relations,
+        wars: saved.wars,
+        battles: saved.battles,
+        movements: saved.movements,
+        seaArmies: saved.seaArmies,
+        navalFleets: saved.navalFleets,
+        navalBattles: saved.navalBattles,
+        newsEvents: [resumeNews, ...saved.newsEvents.slice(0, 39)],
+        diplomaticEnvoys: saved.diplomaticEnvoys,
+        warJustifications: saved.warJustifications,
+      };
+    } else {
+      // Build authoritative world cleanly in Node
+      const bundle = initializeWorld2026(room.gameMode);
+      const worldSeed = crypto.randomInt(100_000, 999_999_999);
+      const nationsWithRulers = ensureAllNationsHaveRulers(
+        bundle.nations,
+        room.gameMode,
+        0,
+        worldSeed
       );
-      relations[k] = {
-        ...baseRel,
-        score: 90,
-        isAllied: true,
-        allianceType: 'DEFENSIVE',
-        allianceExpiresAtTick: 3650,
-        hasTradeAgreement: true,
-        hasMilitaryAccess: true,
-        militaryAccessExpiresAtTick: 3650,
-        hasNonAggression: true,
+      const navalFleets = generateStartingNavalFleets(
+        nationsWithRulers,
+        bundle.territories,
+        room.gameMode
+      );
+      const relations: Record<string, DiplomaticRelation> = { ...bundle.relations };
+
+      const hostNationName = nationsWithRulers[room.host.nationId]?.name || 'Ev Sahibi';
+      const guestNationName = nationsWithRulers[room.guest.nationId]?.name || 'Misafir';
+
+      const newsEvents: WorldNewsEvent[] = [
+        {
+          id: `mp_start_${Date.now()}`,
+          tick: 0,
+          dateStr: formatGameDate(0, room.gameMode),
+          title: room.coopAlliedStart
+            ? `Tarihi İttifak Kuruldu: ${hostNationName} & ${guestNationName}`
+            : `2 Kişilik Online Sefer Başladı: ${hostNationName} & ${guestNationName}`,
+          description: room.coopAlliedStart
+            ? `${room.host.playerName} (${hostNationName}) ile ${room.guest.playerName} (${guestNationName}) omuz omuza stratejik ittifakla dünyaya açıldı!`
+            : `${room.host.playerName} (${hostNationName}) ve ${room.guest.playerName} (${guestNationName}) ortak canlı dünyada liderliği devraldı.`,
+          type: 'REFORM',
+        },
+      ];
+
+      if (room.coopAlliedStart) {
+        const k = relationKey(room.host.nationId, room.guest.nationId);
+        const baseRel = getOrCreateRelation(
+          relations,
+          room.host.nationId,
+          room.guest.nationId
+        );
+        relations[k] = {
+          ...baseRel,
+          score: 90,
+          isAllied: true,
+          allianceType: 'DEFENSIVE',
+          allianceExpiresAtTick: 3650,
+          hasTradeAgreement: true,
+          hasMilitaryAccess: true,
+          militaryAccessExpiresAtTick: 3650,
+          hasNonAggression: true,
+        };
+      }
+
+      room.world = {
+        tick: 0,
+        hour: 8,
+        speed: 1,
+        previousSpeedBeforeDisconnect: 1,
+        pausedReason: null,
+        worldSeed,
+        nations: nationsWithRulers,
+        territories: bundle.territories,
+        relations,
+        wars: [],
+        battles: [],
+        movements: [],
+        seaArmies: [],
+        navalFleets,
+        navalBattles: [],
+        newsEvents,
+        diplomaticEnvoys: [],
+        warJustifications: [],
       };
     }
-
-    room.world = {
-      tick: 0,
-      hour: 8,
-      speed: 1,
-      previousSpeedBeforeDisconnect: 1,
-      pausedReason: null,
-      worldSeed,
-      nations: nationsWithRulers,
-      territories: bundle.territories,
-      relations,
-      wars: [],
-      battles: [],
-      movements: [],
-      seaArmies: [],
-      navalFleets,
-      navalBattles: [],
-      newsEvents,
-      diplomaticEnvoys: [],
-      warJustifications: [],
-    };
     room.phase = 'PLAYING';
     room.lastActivityAt = Date.now();
 
@@ -1066,19 +1672,23 @@ export class MultiplayerRoomManager {
       );
 
       if (offer.type === 'ALLIANCE') {
+        const allianceType =
+          offer.allianceType === 'OFFENSIVE' ? 'OFFENSIVE' : 'DEFENSIVE';
         w.relations = {
           ...w.relations,
           [key]: {
             ...curRel,
             score: Math.min(100, curRel.score + 25),
             isAllied: true,
-            allianceType: 'DEFENSIVE',
+            allianceType,
             allianceExpiresAtTick: w.tick + 1825,
             hasMilitaryAccess: true,
             militaryAccessExpiresAtTick: w.tick + 1825,
           },
         };
-        summary = `${fromNation.name} ile ${toNation.name} arasında İttifak kuruldu!`;
+        summary = `${fromNation.name} ile ${toNation.name} arasında ${
+          allianceType === 'OFFENSIVE' ? 'Tam İttifak (Saldırı Paktı)' : 'Savunma İttifakı'
+        } kuruldu!`;
       } else if (offer.type === 'TRADE') {
         w.relations = {
           ...w.relations,
@@ -1218,8 +1828,15 @@ export class MultiplayerRoomManager {
     const w = room.world;
     const playerNationId = seat.nationId; // AUTHORITATIVE: never trust client nationId
 
-    // Clock actions (either player can pause/resume/adjust speed while both connected)
+    // Clock actions (respects optional Host-only speed control lock)
     if (action.type === 'SET_SPEED') {
+      if (room.hostOnlySpeedControl && seat.seat !== 'HOST') {
+        conn.send({
+          type: 'action:feedback',
+          toast: 'Hız kontrolü oda kurucusuna kilitli.',
+        });
+        return;
+      }
       if (w.pausedReason === 'PARTNER_DISCONNECTED') {
         conn.send({
           type: 'action:feedback',
@@ -1247,6 +1864,13 @@ export class MultiplayerRoomManager {
     }
 
     if (action.type === 'TOGGLE_PAUSE') {
+      if (room.hostOnlySpeedControl && seat.seat !== 'HOST') {
+        conn.send({
+          type: 'action:feedback',
+          toast: 'Hız kontrolü oda kurucusuna kilitli.',
+        });
+        return;
+      }
       if (w.pausedReason === 'PARTNER_DISCONNECTED') {
         conn.send({
           type: 'action:feedback',
@@ -1274,12 +1898,64 @@ export class MultiplayerRoomManager {
       return;
     }
 
+    // Direct live Gold Gift offer to human partner
+    if (action.type === 'SEND_PARTNER_GIFT') {
+      if (!partner) {
+        conn.send({
+          type: 'action:feedback',
+          error: 'Odada aktif partner bulunamadı.',
+        });
+        return;
+      }
+      const amount = Math.round(Number(action.goldAmount));
+      if (!Number.isFinite(amount) || amount < 50 || amount > 25_000) {
+        conn.send({
+          type: 'action:feedback',
+          error: 'Hazine desteği 50 ile 25.000 Altın arasında olmalıdır.',
+        });
+        return;
+      }
+      const senderNation = w.nations[playerNationId];
+      if (!senderNation || senderNation.treasury < amount) {
+        conn.send({
+          type: 'action:feedback',
+          error: `Bu destek için hazinenizde ${amount.toLocaleString('tr-TR')} Altın bulunmalıdır.`,
+        });
+        return;
+      }
+      const offer: PartnerDiplomacyOffer = {
+        id: `poffer_${now}_${crypto.randomBytes(3).toString('hex')}`,
+        fromSeat: seat.seat,
+        fromNationId: playerNationId,
+        fromNationName: senderNation.name || seat.playerName,
+        toNationId: partner.nationId,
+        type: 'GIFT',
+        goldAmount: amount,
+        createdAt: now,
+      };
+      room.pendingPartnerOffers.set(offer.id, offer);
+      partner.connection?.send({ type: 'partner:offer', offer });
+      conn.send({
+        type: 'action:feedback',
+        toast: `${partner.playerName} oyuncusuna ${amount.toLocaleString('tr-TR')} Altın destek teklifi gönderildi!`,
+      });
+      return;
+    }
+
     // Intercept Partner-to-Partner diplomatic proposals so the human partner gets a live Accept/Decline dialog!
     if (
       action.type === 'DIPLOMATIC_ACTION' &&
       partner &&
       action.targetNationId === partner.nationId
     ) {
+      const curRel = getOrCreateRelation(w.relations, playerNationId, partner.nationId);
+      const isCancellingActivePact =
+        (action.action === 'TRADE' && curRel.hasTradeAgreement) ||
+        (action.action === 'NON_AGGRESSION' && curRel.hasNonAggression) ||
+        (action.action === 'MILITARY_ACCESS' && curRel.hasMilitaryAccess) ||
+        (action.action === 'DEFENSIVE_PACT' && curRel.allianceType === 'DEFENSIVE') ||
+        (action.action === 'OFFENSIVE_PACT' && curRel.allianceType === 'OFFENSIVE');
+
       const offerMap: Partial<Record<string, PartnerDiplomacyOfferType>> = {
         ALLIANCE: 'ALLIANCE',
         DEFENSIVE_PACT: 'ALLIANCE',
@@ -1290,9 +1966,17 @@ export class MultiplayerRoomManager {
         OFFER_MILITARY_ACCESS: 'MILITARY_ACCESS',
         NON_AGGRESSION: 'NON_AGGRESSION',
       };
-      const mappedOfferType = offerMap[action.action];
+      const mappedOfferType = !isCancellingActivePact
+        ? offerMap[action.action]
+        : undefined;
       if (mappedOfferType) {
         const senderNation = w.nations[playerNationId];
+        const allianceType =
+          mappedOfferType === 'ALLIANCE'
+            ? action.action === 'OFFENSIVE_PACT'
+              ? 'OFFENSIVE'
+              : 'DEFENSIVE'
+            : undefined;
         const offer: PartnerDiplomacyOffer = {
           id: `poffer_${now}_${crypto.randomBytes(3).toString('hex')}`,
           fromSeat: seat.seat,
@@ -1300,7 +1984,7 @@ export class MultiplayerRoomManager {
           fromNationName: senderNation?.name || seat.playerName,
           toNationId: partner.nationId,
           type: mappedOfferType,
-          goldAmount: mappedOfferType === 'GIFT' ? 400 : undefined,
+          allianceType,
           createdAt: now,
         };
         room.pendingPartnerOffers.set(offer.id, offer);
@@ -2175,6 +2859,79 @@ export class MultiplayerRoomManager {
           );
           break;
         }
+        case 'LAUNCH_NUCLEAR_STRIKE': {
+          applyPatch(
+            launchNuclearStrikeDomain({
+              territoryId: action.territoryId,
+              territories: w.territories,
+              nations: w.nations,
+              relations: w.relations,
+              wars: w.wars,
+              playerNationId,
+              tick: w.tick,
+              gameMode: room.gameMode,
+              newsEvents: w.newsEvents,
+            })
+          );
+          break;
+        }
+        case 'RAID_ENEMY_TRADE_ROUTES': {
+          const raidRes = executeWartimeTradeRaidDomain({
+            playerNationId,
+            gameMode: room.gameMode,
+            tick: w.tick,
+            nations: w.nations,
+            territories: w.territories,
+            wars: w.wars,
+          });
+          if (!raidRes.ok) {
+            toast = raidRes.toastMessage;
+          } else {
+            const raidNews: WorldNewsEvent = {
+              id: `raid_${w.tick}_${crypto.randomBytes(3).toString('hex')}`,
+              tick: w.tick,
+              dateStr: formatGameDate(w.tick, room.gameMode),
+              title: `Ticaret Hattı Baskını (+${raidRes.plunderedGold} Altın)`,
+              description: `Akıncı ve donanma müfrezeleri ${raidRes.targetNationName} kontrolündeki (${raidRes.corridorName}) hattını vurarak +${raidRes.plunderedGold} Altın ganimet ele geçirdi!`,
+              type: 'WAR',
+            };
+            applyPatch({
+              nations: raidRes.nations,
+              territories: raidRes.territories,
+              newsEvents: [raidNews, ...w.newsEvents.slice(0, 39)],
+              toastMessage: raidRes.toastMessage,
+            });
+          }
+          break;
+        }
+        case 'APPLY_TACTICAL_ORDER': {
+          if (
+            action.tactic !== 'TURAN' &&
+            action.tactic !== 'BOMBARD' &&
+            action.tactic !== 'RETREAT'
+          ) {
+            break;
+          }
+          const tacticRes = executeTacticalOrderDomain({
+            territoryId: action.territoryId,
+            tactic: action.tactic,
+            playerNationId,
+            tick: w.tick,
+            gameMode: room.gameMode,
+            nations: w.nations,
+            territories: w.territories,
+            wars: w.wars,
+            battles: w.battles,
+          });
+          applyPatch({
+            battles: tacticRes.battles,
+            wars: tacticRes.wars,
+            nations: tacticRes.nations,
+            territories: tacticRes.territories,
+            toastMessage: tacticRes.toastMessage,
+          });
+          break;
+        }
         default:
           break;
       }
@@ -2357,6 +3114,7 @@ export class MultiplayerRoomManager {
   }
 
   private pruneStaleRooms(): void {
+    this.pruneExpiredPreparedSaves();
     const now = Date.now();
     for (const room of this.rooms.values()) {
       const hostConnected = Boolean(room.host.connection);
@@ -2398,6 +3156,8 @@ export class MultiplayerRoomManager {
       phase: room.phase,
       gameMode: room.gameMode,
       coopAlliedStart: room.coopAlliedStart,
+      hostOnlySpeedControl: room.hostOnlySpeedControl,
+      resumedFromSave: Boolean(room.preparedSave),
       speed: room.world?.speed ?? 0,
       pausedReason: room.world?.pausedReason ?? null,
       tick: room.world?.tick ?? 0,

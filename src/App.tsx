@@ -218,6 +218,7 @@ function GameAppInner() {
   });
   const mpFocusCoordsSignal = useMultiplayerStore((s) => s.focusCoordsSignal);
   const isLobbyModalOpen = useMultiplayerStore((s) => s.isLobbyModalOpen);
+  const isInOnlineMatch = useMultiplayerStore((s) => s.isInOnlineMatch);
   const openMultiplayerLobby = useMultiplayerStore((s) => s.openLobbyModal);
   // AoH3 top-bar `-` / `+` plaque -> imperative zoom command for the world map.
   const [zoomCommand, setZoomCommand] = useState<{
@@ -519,6 +520,17 @@ function GameAppInner() {
       seq: (prev?.seq ?? 0) + 1,
     }));
   }, [mpFocusCoordsSignal]);
+
+  useEffect(() => {
+    if (!isInOnlineMatch) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue =
+        'Online oyun oturumunuz aktif. Sayfayı yenilerseniz veya kapatırsanız odadaki bağlantınız kesilecektir.';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isInOnlineMatch]);
 
   // Sync game state machine to document.body.dataset.state
   useEffect(() => {

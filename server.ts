@@ -46,9 +46,22 @@ function isAllowedWebSocketOrigin(req: http.IncomingMessage): boolean {
 async function startServer(): Promise<void> {
   const app = express();
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '64kb' }));
-
   const roomManager = new MultiplayerRoomManager({ autoTickEnabled: true });
+
+  app.post(
+    '/api/multiplayer/prepare-save',
+    express.json({ limit: '6mb' }),
+    (req, res) => {
+      const result = roomManager.registerPreparedSave(req.body);
+      if (!result.ok) {
+        res.status(400).json(result);
+        return;
+      }
+      res.status(200).json(result);
+    }
+  );
+
+  app.use(express.json({ limit: '64kb' }));
 
   app.get('/api/health', (_req, res) => {
     res.json({

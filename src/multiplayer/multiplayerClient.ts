@@ -1,6 +1,7 @@
 import type { GameModeId } from '../types/game';
 import type {
   ClientToServerMessage,
+  OnlineCampaignSaveFile,
   OnlineGameAction,
   ServerToClientMessage,
   SyncedWorldDelta,
@@ -437,11 +438,42 @@ class MultiplayerClient {
     }
   }
 
+  public async prepareSavedOnlineCampaign(
+    save: OnlineCampaignSaveFile
+  ): Promise<{ ok: true; saveId: string } | { ok: false; error: string }> {
+    try {
+      const res = await fetch('/api/multiplayer/prepare-save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(save),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        saveId?: string;
+        error?: string;
+      };
+      if (!res.ok || !data?.ok || typeof data.saveId !== 'string') {
+        return {
+          ok: false,
+          error: data?.error || 'Kayıtlı sefer sunucuya yüklenemedi.',
+        };
+      }
+      return { ok: true, saveId: data.saveId };
+    } catch {
+      return {
+        ok: false,
+        error: 'Sunucuya bağlanırken kayıtlı sefer yüklenemedi.',
+      };
+    }
+  }
+
   public createRoom(params: {
     playerName: string;
     gameMode: GameModeId;
     nationId: string;
     coopAlliedStart: boolean;
+    hostOnlySpeedControl?: boolean;
+    resumeSaveId?: string;
   }): void {
     this.send({
       type: 'room:create',
@@ -449,6 +481,8 @@ class MultiplayerClient {
       gameMode: params.gameMode,
       nationId: params.nationId,
       coopAlliedStart: params.coopAlliedStart,
+      hostOnlySpeedControl: params.hostOnlySpeedControl,
+      resumeSaveId: params.resumeSaveId,
     });
   }
 
@@ -468,6 +502,7 @@ class MultiplayerClient {
   public updateLobby(params: {
     gameMode?: GameModeId;
     coopAlliedStart?: boolean;
+    hostOnlySpeedControl?: boolean;
     nationId?: string;
     ready?: boolean;
     playerName?: string;
@@ -475,6 +510,13 @@ class MultiplayerClient {
     this.send({
       type: 'room:update_lobby',
       ...params,
+    });
+  }
+
+  public sendPartnerGift(goldAmount: number): void {
+    this.send({
+      type: 'game:action',
+      action: { type: 'SEND_PARTNER_GIFT', goldAmount },
     });
   }
 

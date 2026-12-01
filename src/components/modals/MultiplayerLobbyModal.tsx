@@ -1,25 +1,41 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   CheckCircle2,
   Copy,
   Crown,
+  FolderOpen,
   Handshake,
   Link2,
+  Lock,
   LogOut,
   Play,
+  Save,
   Search,
   Send,
   Shield,
+  Trash2,
+  Upload,
   Users,
   Wifi,
   X,
 } from 'lucide-react';
 import { GAME_MODES } from '../../data/world2026Data';
 import { initializeWorld2026 } from '../../engine/worldBuilder';
+import { formatGameDate } from '../../engine/simulationEngine';
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import { multiplayerClient } from '../../multiplayer/multiplayerClient';
-import { normalizeRoomCode } from '../../multiplayer/protocol';
+import {
+  deleteOnlineCampaignFromIdb,
+  listOnlineCampaignSaves,
+  parseOnlineCampaignSaveJson,
+  saveOnlineCampaignToIdb,
+  toOnlineSaveSummary,
+} from '../../multiplayer/onlineSaveManager';
+import {
+  normalizeRoomCode,
+  OnlineCampaignSaveFile,
+} from '../../multiplayer/protocol';
 import { useMultiplayerStore } from '../../store/useMultiplayerStore';
 import { GameModeId, Nation } from '../../types/game';
 import { sound } from '../../utils/soundEngine';
@@ -60,11 +76,17 @@ export const MultiplayerLobbyModal: React.FC = () => {
   const [playerName, setPlayerName] = useState<string>('Komutan');
   const [createMode, setCreateMode] = useState<GameModeId>('EMPIRES_1440');
   const [coopAlliedStart, setCoopAlliedStart] = useState<boolean>(true);
+  const [hostOnlySpeedControl, setHostOnlySpeedControl] = useState<boolean>(false);
+  const [savedCampaigns, setSavedCampaigns] = useState<OnlineCampaignSaveFile[]>([]);
+  const [selectedSave, setSelectedSave] = useState<OnlineCampaignSaveFile | null>(null);
+  const [saveUploadError, setSaveUploadError] = useState<string | null>(null);
+  const [isPreparingSave, setIsPreparingSave] = useState<boolean>(false);
   const [joinCode, setJoinCode] = useState<string>('');
   const [nationSearch, setNationSearch] = useState<string>('');
   const [copiedCode, setCopiedCode] = useState<boolean>(false);
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const [chatDraft, setChatDraft] = useState<string>('');
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (isLobbyModalOpen && initialJoinCode) {
@@ -72,6 +94,19 @@ export const MultiplayerLobbyModal: React.FC = () => {
       setEntryTab('JOIN');
     }
   }, [isLobbyModalOpen, initialJoinCode]);
+
+  useEffect(() => {
+    if (!isLobbyModalOpen || room) return;
+    let cancelled = false;
+    void listOnlineCampaignSaves().then((list) => {
+      if (!cancelled) {
+        setSavedCampaigns(list);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isLobbyModalOpen, room]);
 
   const activeScenarioMode: GameModeId = room?.gameMode ?? createMode;
   const scenarioNations = useMemo(
@@ -119,16 +154,82 @@ export const MultiplayerLobbyModal: React.FC = () => {
     }
   };
 
-  const handleCreateRoom = (e: React.FormEvent) => {
+  const handleSelectSavedCampaign = (save: OnlineCampaignSaveFile | null) => {
+    sound.playClick();
+    setSaveUploadError(null);
+    setSelectedSave(save);
+    if (save) {
+      setCreateMode(save.gameMode);
+      setCoopAlliedStart(save.coopAlliedStart);
+      setHostOnlySpeedControl(save.hostOnlySpeedControl);
+    }
+  };
+
+  const handleUploadSaveFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setSaveUploadError(null);
+    if (file.size > 6 * 1024 * 1024) {
+      setSaveUploadError('Kayıt dosyası 6 MB sınırını aşıyor.');
+      return;
+    }
+    try {
+      const text = await file.text();
+      const parsed = parseOnlineCampaignSaveJson(text);
+      if (!parsed.ok) {
+        setSaveUploadError(parsed.error);
+        return;
+      }
+      const nextList = await saveOnlineCampaignToIdb(parsed.save);
+      setSavedCampaigns(nextList);
+      handleSelectSavedCampaign(parsed.save);
+    } catch {
+      setSaveUploadError('Dosya okunamadı.');
+    }
+  };
+
+  const handleDeleteSavedCampaign = async (saveId: string) => {
+    sound.playClick();
+    const nextList = await deleteOnlineCampaignFromIdb(saveId);
+    setSavedCampaigns(nextList);
+    if (selectedSave?.id === saveId) {
+      setSelectedSave(null);
+    }
+  };
+
+  const handleCreateRoom = async (e: React.FormEvent) => {
     e.preventDefault();
     sound.playClick();
     clearError();
     clearRoomClosedNotice();
+    setSaveUploadError(null);
+
+    if (selectedSave) {
+      setIsPreparingSave(true);
+      const prep = await multiplayerClient.prepareSavedOnlineCampaign(selectedSave);
+      setIsPreparingSave(false);
+      if (!prep.ok) {
+        setSaveUploadError(prep.error);
+        return;
+      }
+      multiplayerClient.createRoom({
+        playerName: playerName.trim() || 'Ev Sahibi',
+        gameMode: selectedSave.gameMode,
+        nationId: selectedSave.hostNationId,
+        coopAlliedStart: selectedSave.coopAlliedStart,
+        hostOnlySpeedControl,
+        resumeSaveId: prep.saveId,
+      });
+      return;
+    }
+
     multiplayerClient.createRoom({
       playerName: playerName.trim() || 'Ev Sahibi',
       gameMode: createMode,
       nationId: '792',
       coopAlliedStart,
+      hostOnlySpeedControl,
     });
   };
 
@@ -295,14 +396,19 @@ export const MultiplayerLobbyModal: React.FC = () => {
                         <button
                           key={m.id}
                           type="button"
+                          disabled={Boolean(selectedSave)}
                           onClick={() => {
                             sound.playClick();
                             setCreateMode(m.id);
                           }}
-                          className={`px-3 py-2.5 rounded-lg border text-left transition cursor-pointer ${
-                            createMode === m.id
-                              ? 'bg-[#c89d54]/20 border-[#e6c27a] text-[#fff4de]'
-                              : 'bg-[#17130e] border-[#c89d54]/25 text-[#c7b89c] hover:border-[#c89d54]/50'
+                          className={`px-3 py-2.5 rounded-lg border text-left transition ${
+                            selectedSave
+                              ? createMode === m.id
+                                ? 'bg-[#c89d54]/20 border-[#e6c27a] text-[#fff4de] opacity-85 cursor-not-allowed'
+                                : 'bg-[#17130e] border-[#c89d54]/15 text-[#8a7c66] opacity-55 cursor-not-allowed'
+                              : createMode === m.id
+                              ? 'bg-[#c89d54]/20 border-[#e6c27a] text-[#fff4de] cursor-pointer'
+                              : 'bg-[#17130e] border-[#c89d54]/25 text-[#c7b89c] hover:border-[#c89d54]/50 cursor-pointer'
                           }`}
                         >
                           <div className="font-display text-sm font-bold">
@@ -320,10 +426,111 @@ export const MultiplayerLobbyModal: React.FC = () => {
                     </div>
                   </div>
 
+                  {/* Resume From Saved Online Campaign */}
+                  <div className="p-3.5 rounded-xl bg-[#16120d] border border-[#c89d54]/30 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-[#f2dfb7] flex items-center gap-1.5">
+                        <FolderOpen className="w-4 h-4 text-[#e0bc78]" />
+                        Kayıtlı Online Seferden Devam Et
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept=".json,.floda-mp.json,application/json"
+                          data-testid="mp-resume-file-input"
+                          onChange={(e) => void handleUploadSaveFile(e)}
+                          className="hidden"
+                        />
+                        <button
+                          type="button"
+                          data-testid="mp-upload-save-btn"
+                          onClick={() => fileInputRef.current?.click()}
+                          className="px-2.5 py-1 rounded-md bg-[#261f16] hover:bg-[#342a1e] border border-[#c89d54]/40 text-[11px] font-semibold text-[#f1deb8] flex items-center gap-1 cursor-pointer"
+                        >
+                          <Upload className="w-3 h-3" />
+                          Dosya Yükle
+                        </button>
+                      </div>
+                    </div>
+
+                    {saveUploadError && (
+                      <div className="px-2.5 py-1.5 rounded-lg bg-rose-950/60 border border-rose-500/40 text-[11px] text-rose-200">
+                        {saveUploadError}
+                      </div>
+                    )}
+
+                    {selectedSave ? (
+                      <div
+                        data-testid="mp-selected-save-card"
+                        className="p-2.5 rounded-lg bg-emerald-950/35 border border-emerald-500/45 flex items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-bold text-emerald-200 flex items-center gap-1.5 truncate">
+                            <Save className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">{selectedSave.label}</span>
+                          </div>
+                          <div className="text-[11px] text-emerald-100/80 truncate">
+                            {formatGameDate(selectedSave.tick, selectedSave.gameMode)} ·{' '}
+                            {toOnlineSaveSummary(selectedSave).hostNationName} &{' '}
+                            {toOnlineSaveSummary(selectedSave).guestNationName}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleSelectSavedCampaign(null)}
+                          className="px-2 py-1 rounded bg-[#231c14] hover:bg-[#32281d] border border-[#c89d54]/30 text-[11px] font-semibold text-[#ead8b4] shrink-0 cursor-pointer"
+                        >
+                          Yeni Sefer
+                        </button>
+                      </div>
+                    ) : savedCampaigns.length > 0 ? (
+                      <div className="max-h-28 overflow-y-auto space-y-1.5 pr-1">
+                        {savedCampaigns.map((s) => {
+                          const meta = toOnlineSaveSummary(s);
+                          return (
+                            <div
+                              key={s.id}
+                              className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#1d1710] border border-[#c89d54]/20 hover:border-[#c89d54]/45 text-xs"
+                            >
+                              <button
+                                type="button"
+                                data-testid={`mp-saved-item-${s.id}`}
+                                onClick={() => handleSelectSavedCampaign(s)}
+                                className="flex-1 text-left min-w-0 cursor-pointer"
+                              >
+                                <div className="font-semibold text-[#f3e3c3] truncate">
+                                  {meta.label}
+                                </div>
+                                <div className="text-[10.5px] text-[#aa9b81] truncate">
+                                  {formatGameDate(meta.tick, meta.gameMode)} ·{' '}
+                                  {meta.hostNationName} & {meta.guestNationName}
+                                </div>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteSavedCampaign(s.id)}
+                                title="Kaydı sil"
+                                className="p-1 rounded text-[#9d8e75] hover:text-rose-300 hover:bg-rose-950/40 cursor-pointer shrink-0"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-[#9b8d75]">
+                        Kayıtlı online sefer yok. Oyun içinden kaydettikleriniz burada görünür veya <code>.floda-mp.json</code> yükleyebilirsiniz.
+                      </p>
+                    )}
+                  </div>
+
                   <label className="flex items-start gap-3 p-3.5 rounded-xl bg-[#1a150f] border border-[#c89d54]/30 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={coopAlliedStart}
+                      disabled={Boolean(selectedSave)}
                       onChange={(e) => setCoopAlliedStart(e.target.checked)}
                       data-testid="mp-coop-toggle"
                       className="mt-1 accent-[#c89d54] w-4 h-4"
@@ -339,15 +546,38 @@ export const MultiplayerLobbyModal: React.FC = () => {
                     </div>
                   </label>
 
+                  <label className="flex items-start gap-3 p-3.5 rounded-xl bg-[#1a150f] border border-[#c89d54]/30 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={hostOnlySpeedControl}
+                      onChange={(e) => setHostOnlySpeedControl(e.target.checked)}
+                      data-testid="mp-host-speed-lock-toggle"
+                      className="mt-1 accent-[#c89d54] w-4 h-4"
+                    />
+                    <div className="text-xs leading-relaxed">
+                      <div className="font-bold text-[#f2dfb7] flex items-center gap-1.5">
+                        <Lock className="w-4 h-4 text-[#e0bc78]" />
+                        Hızı Sadece Kurucu Yönetir
+                      </div>
+                      <p className="text-[#b8a98e] mt-0.5">
+                        Açık olduğunda duraklatma ve oyun hızını (1x–4x) yalnızca oda kurucusu değiştirebilir.
+                      </p>
+                    </div>
+                  </label>
+
                   <button
                     type="submit"
                     data-testid="mp-create-room-btn"
-                    disabled={connectionStatus === 'CONNECTING'}
+                    disabled={connectionStatus === 'CONNECTING' || isPreparingSave}
                     className="aoh3-menu-btn-primary w-full py-3 rounded-xl font-display text-sm font-bold tracking-wide flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                   >
                     <Crown className="w-4 h-4" />
-                    {connectionStatus === 'CONNECTING'
+                    {isPreparingSave
+                      ? 'Kayıt Hazırlanıyor...'
+                      : connectionStatus === 'CONNECTING'
                       ? 'Oda Kuruluyor...'
+                      : selectedSave
+                      ? 'Kayıttan Özel Oda Oluştur'
                       : 'Özel Oda Oluştur'}
                   </button>
                 </form>
@@ -531,7 +761,7 @@ export const MultiplayerLobbyModal: React.FC = () => {
                   <div className="p-3 rounded-xl bg-[#16120d] border border-[#c89d54]/25 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-[#d2be98]">
-                        Senaryo:
+                        {room.resumedFromSave ? 'Senaryo (Kayıttan):' : 'Senaryo:'}
                       </span>
                       <div className="flex gap-1.5">
                         {(['EMPIRES_1440', 'WW2_1934', 'STANDARD_2026'] as GameModeId[]).map(
@@ -539,13 +769,18 @@ export const MultiplayerLobbyModal: React.FC = () => {
                             <button
                               key={m}
                               type="button"
+                              disabled={Boolean(room.resumedFromSave)}
                               onClick={() =>
                                 multiplayerClient.updateLobby({ gameMode: m })
                               }
-                              className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer ${
-                                room.gameMode === m
-                                  ? 'bg-[#c89d54] text-[#17120c]'
-                                  : 'bg-[#241d15] text-[#c7b79b] hover:bg-[#32281d]'
+                              className={`px-2.5 py-1 rounded-md text-xs font-bold ${
+                                room.resumedFromSave
+                                  ? room.gameMode === m
+                                    ? 'bg-[#c89d54] text-[#17120c] opacity-80 cursor-not-allowed'
+                                    : 'bg-[#241d15] text-[#7c6f59] opacity-50 cursor-not-allowed'
+                                  : room.gameMode === m
+                                  ? 'bg-[#c89d54] text-[#17120c] cursor-pointer'
+                                  : 'bg-[#241d15] text-[#c7b79b] hover:bg-[#32281d] cursor-pointer'
                               }`}
                             >
                               {m === 'EMPIRES_1440'
@@ -558,17 +793,36 @@ export const MultiplayerLobbyModal: React.FC = () => {
                         )}
                       </div>
                     </div>
+                    {!room.resumedFromSave && (
+                      <label className="flex items-center justify-between gap-2 text-xs text-[#d6c5a7] cursor-pointer">
+                        <span className="flex items-center gap-1.5">
+                          <Handshake className="w-3.5 h-3.5 text-[#e0bc78]" />
+                          İttifak Başlangıcı (Ortak Oyun)
+                        </span>
+                        <input
+                          type="checkbox"
+                          checked={room.coopAlliedStart}
+                          onChange={(e) =>
+                            multiplayerClient.updateLobby({
+                              coopAlliedStart: e.target.checked,
+                            })
+                          }
+                          className="accent-[#c89d54] w-4 h-4"
+                        />
+                      </label>
+                    )}
                     <label className="flex items-center justify-between gap-2 text-xs text-[#d6c5a7] cursor-pointer">
                       <span className="flex items-center gap-1.5">
-                        <Handshake className="w-3.5 h-3.5 text-[#e0bc78]" />
-                        İttifak Başlangıcı (Ortak Oyun)
+                        <Lock className="w-3.5 h-3.5 text-[#e0bc78]" />
+                        Hızı Sadece Kurucu Yönetir
                       </span>
                       <input
                         type="checkbox"
-                        checked={room.coopAlliedStart}
+                        checked={room.hostOnlySpeedControl}
+                        data-testid="mp-lobby-host-speed-lock-toggle"
                         onChange={(e) =>
                           multiplayerClient.updateLobby({
-                            coopAlliedStart: e.target.checked,
+                            hostOnlySpeedControl: e.target.checked,
                           })
                         }
                         className="accent-[#c89d54] w-4 h-4"

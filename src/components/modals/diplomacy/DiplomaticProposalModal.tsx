@@ -34,9 +34,28 @@ export interface DiplomaticProposalModalProps {
   actorNation: Nation;
   peerNation: Nation;
   evaluation: DiplomaticProposalEvaluation | null;
+  isHumanPartner?: boolean;
   onConfirm: () => void;
   onClose: () => void;
 }
+
+const LIVE_PARTNER_OFFER_ACTIONS = new Set<DiplomaticProposalActionKind>([
+  'TRADE',
+  'NON_AGGRESSION',
+  'DEFENSIVE_PACT',
+  'OFFENSIVE_PACT',
+  'RENEW_ALLIANCE',
+  'MILITARY_ACCESS',
+  'OFFER_MILITARY_ACCESS',
+]);
+
+const MUTUAL_STATE_BLOCKER_IDS = new Set<string>([
+  'active_war',
+  'already_access',
+  'already_vassal',
+  'not_vassal',
+  'no_active_alliance',
+]);
 
 function getActionEmblem(action: DiplomaticProposalActionKind): {
   emblemId: AoH3PaintedEmblemId;
@@ -89,6 +108,7 @@ export const DiplomaticProposalModal: React.FC<DiplomaticProposalModalProps> = (
   actorNation,
   peerNation,
   evaluation,
+  isHumanPartner = false,
   onConfirm,
   onClose,
 }) => {
@@ -116,11 +136,21 @@ export const DiplomaticProposalModal: React.FC<DiplomaticProposalModalProps> = (
   const cleanActor = cleanNationName(actorNation.name);
   const cleanPeer = cleanNationName(peerNation.name);
   const emblem = getActionEmblem(evaluation.action);
-  const hasHardBlocker = evaluation.hardBlockers.length > 0;
+  const isLiveHumanProposal =
+    Boolean(isHumanPartner) &&
+    !evaluation.isCancellation &&
+    LIVE_PARTNER_OFFER_ACTIONS.has(evaluation.action);
+  const effectiveHardBlockers = isLiveHumanProposal
+    ? evaluation.hardBlockers.filter((b) => MUTUAL_STATE_BLOCKER_IDS.has(b.id))
+    : evaluation.hardBlockers;
+  const hasHardBlocker = effectiveHardBlockers.length > 0;
   const showBreakdown = isHoldingBar || isBreakdownPinned;
-  const canAfford = evaluation.hasEnoughDp && evaluation.hasEnoughGold;
+  const canAfford = isLiveHumanProposal
+    ? true
+    : evaluation.hasEnoughDp && evaluation.hasEnoughGold;
   const canSend =
-    evaluation.isCancellation || (evaluation.willAccept && canAfford);
+    evaluation.isCancellation ||
+    (isLiveHumanProposal ? !hasHardBlocker : evaluation.willAccept && canAfford);
 
   const handleBarPointerDown = () => {
     didHoldRef.current = false;
@@ -153,6 +183,14 @@ export const DiplomaticProposalModal: React.FC<DiplomaticProposalModalProps> = (
   const handlePrimaryAction = () => {
     if (evaluation.isCancellation) {
       sound.playClick();
+      onConfirm();
+      return;
+    }
+    if (isLiveHumanProposal) {
+      if (hasHardBlocker) {
+        sound.playClick();
+        return;
+      }
       onConfirm();
       return;
     }
@@ -295,6 +333,62 @@ export const DiplomaticProposalModal: React.FC<DiplomaticProposalModalProps> = (
                 </ul>
               </div>
             </div>
+          ) : isLiveHumanProposal ? (
+            <>
+              <div
+                data-testid="proposal-human-partner-banner"
+                className={`rounded-xl border p-3.5 space-y-2 ${
+                  hasHardBlocker
+                    ? 'bg-rose-950/35 border-rose-500/45'
+                    : 'bg-emerald-950/30 border-emerald-500/45'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    {hasHardBlocker ? (
+                      <XCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                    ) : (
+                      <Handshake className="w-4 h-4 text-emerald-400 shrink-0" />
+                    )}
+                    <span
+                      data-testid="proposal-verdict-label"
+                      className={`text-xs font-extrabold tracking-wide ${
+                        hasHardBlocker ? 'text-rose-200' : 'text-emerald-200'
+                      }`}
+                    >
+                      {hasHardBlocker
+                        ? effectiveHardBlockers[0].label
+                        : 'Canlı İnsan Partner · Onay Bekler'}
+                    </span>
+                  </div>
+                  {!hasHardBlocker && (
+                    <span className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-[10px] font-bold text-emerald-200 shrink-0">
+                      CANLI TEKLİF
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-[#e5d9c3] leading-relaxed">
+                  {hasHardBlocker
+                    ? effectiveHardBlockers[0].detail
+                    : `${cleanPeer} odanızdaki gerçek oyuncu tarafından yönetiliyor. Yapay zekanın %50 kabul eşiği ve kıta/kota engelleri uygulanmaz; teklifi gönderdiğinizde partnerinizin ekranında Kabul Et / Reddet penceresi açılır.`}
+                </p>
+              </div>
+
+              {evaluation.benefits.length > 0 && (
+                <div className="pt-2 border-t border-[#30281f] space-y-1">
+                  <div className="text-[11px] font-bold text-[#c89d54]">
+                    Anlaşma Etkileri
+                  </div>
+                  <ul className="space-y-1 text-xs text-[#d9ccb4]">
+                    {evaluation.benefits.map((b) => (
+                      <li key={b} className="leading-snug">
+                        · {b}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </>
           ) : (
             <>
               {/* Focal Acceptance Meter (0% - 100% with 50% threshold marker) */}
@@ -557,10 +651,10 @@ export const DiplomaticProposalModal: React.FC<DiplomaticProposalModalProps> = (
           <button
             type="button"
             data-testid="proposal-submit-btn"
-            disabled={!canAfford}
+            disabled={!canAfford || (isLiveHumanProposal && hasHardBlocker)}
             onClick={handlePrimaryAction}
             className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-extrabold transition-colors whitespace-nowrap shrink-0 ${
-              !canAfford
+              !canAfford || (isLiveHumanProposal && hasHardBlocker)
                 ? 'bg-[#2a241d] border border-[#42382b] text-[#8d806b] cursor-not-allowed'
                 : evaluation.isCancellation
                 ? 'bg-rose-700 hover:bg-rose-600 text-white cursor-pointer'
@@ -571,6 +665,10 @@ export const DiplomaticProposalModal: React.FC<DiplomaticProposalModalProps> = (
           >
             {evaluation.isCancellation
               ? 'Anlaşmayı Feshet'
+              : isLiveHumanProposal
+              ? hasHardBlocker
+                ? effectiveHardBlockers[0].label
+                : 'Partnere Canlı Teklif Gönder'
               : !canAfford
               ? !evaluation.hasEnoughDp
                 ? 'Yetersiz DP'

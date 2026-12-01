@@ -48,6 +48,8 @@ export interface MultiplayerRoomSummary {
   phase: MultiplayerRoomPhase;
   gameMode: GameModeId;
   coopAlliedStart: boolean;
+  hostOnlySpeedControl: boolean;
+  resumedFromSave?: boolean;
   speed: SpeedLevel;
   pausedReason: MultiplayerPauseReason;
   tick: number;
@@ -72,6 +74,7 @@ export interface PartnerDiplomacyOffer {
   fromNationName: string;
   toNationId: string;
   type: PartnerDiplomacyOfferType;
+  allianceType?: 'DEFENSIVE' | 'OFFENSIVE';
   goldAmount?: number;
   createdAt: number;
 }
@@ -102,6 +105,33 @@ export interface SyncedWorldSnapshot {
   pausedReason: MultiplayerPauseReason;
   gameMode: GameModeId;
   worldSeed: number;
+  nations: Record<string, Nation>;
+  territories: Record<string, Territory>;
+  relations: Record<string, DiplomaticRelation>;
+  wars: ActiveWar[];
+  battles: ActiveBattle[];
+  movements: ArmyMovement[];
+  seaArmies: SeaArmy[];
+  navalFleets: NavalFleet[];
+  navalBattles: ActiveNavalBattle[];
+  newsEvents: WorldNewsEvent[];
+  diplomaticEnvoys: DiplomaticEnvoy[];
+  warJustifications: WarJustification[];
+}
+
+export interface OnlineCampaignSaveFile {
+  version: 1;
+  id: string;
+  label: string;
+  savedAt: number;
+  gameMode: GameModeId;
+  worldSeed: number;
+  tick: number;
+  hour: number;
+  coopAlliedStart: boolean;
+  hostOnlySpeedControl: boolean;
+  hostNationId: string;
+  guestNationId: string;
   nations: Record<string, Nation>;
   territories: Record<string, Territory>;
   relations: Record<string, DiplomaticRelation>;
@@ -278,7 +308,15 @@ export type OnlineGameAction =
   | { type: 'PEACE_CONFERENCE'; request: PeaceConferenceRequest }
   | { type: 'CALL_ALLY_TO_WAR'; warId: string; allyId: string }
   | { type: 'OFFER_LAND_PURCHASE'; territoryId: string }
-  | { type: 'ISSUE_ULTIMATUM'; territoryId: string };
+  | { type: 'ISSUE_ULTIMATUM'; territoryId: string }
+  | { type: 'SEND_PARTNER_GIFT'; goldAmount: number }
+  | { type: 'LAUNCH_NUCLEAR_STRIKE'; territoryId: string }
+  | { type: 'RAID_ENEMY_TRADE_ROUTES' }
+  | {
+      type: 'APPLY_TACTICAL_ORDER';
+      territoryId: string;
+      tactic: 'TURAN' | 'BOMBARD' | 'RETREAT';
+    };
 
 export type ClientToServerMessage =
   | {
@@ -287,6 +325,8 @@ export type ClientToServerMessage =
       gameMode: GameModeId;
       nationId: string;
       coopAlliedStart: boolean;
+      hostOnlySpeedControl?: boolean;
+      resumeSaveId?: string;
     }
   | {
       type: 'room:join';
@@ -303,6 +343,7 @@ export type ClientToServerMessage =
       type: 'room:update_lobby';
       gameMode?: GameModeId;
       coopAlliedStart?: boolean;
+      hostOnlySpeedControl?: boolean;
       nationId?: string;
       ready?: boolean;
       playerName?: string;

@@ -1,13 +1,11 @@
 import {
-  ActiveBattle,
   GameScreenState,
   SpeedLevel,
-  Territory,
   WorldNewsEvent,
 } from '../../types/game';
 import { formatGameDate } from '../../engine/simulationEngine';
-import { scaleUnits } from '../../engine/tickEngine';
 import { executeWartimeTradeRaidDomain } from '../../engine/straitsAndTradeEngine';
+import { executeTacticalOrderDomain } from '../../engine/actions/tacticalOrderActions';
 import {
   batchBorderMobilizationDomain,
   batchRecruitUnitsDomain,
@@ -233,392 +231,49 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
       };
     }),
 
-  applyTacticalOrder: (territoryId, tactic) =>
+  applyTacticalOrder: (territoryId, tactic) => {
+    if (
+      tryDispatchOnlineAction({
+        type: 'APPLY_TACTICAL_ORDER',
+        territoryId,
+        tactic,
+      })
+    ) {
+      return;
+    }
     set((s) => {
-      const btlIdx = s.battles.findIndex((b) => b.territoryId === territoryId);
-      const terr = s.territories[territoryId];
-      if (btlIdx === -1 && (!terr || !terr.siege)) return {};
-
-      if (btlIdx === -1 && tactic === 'BOMBARD' && terr?.siege) {
-        if (terr.siege.attackerId !== s.playerNationId) {
-          return {
-            toastMessage:
-              'Sur bombardımanı yalnız kuşatmacı tarafından emredilebilir.',
-          };
-        }
-        const wallBefore = Math.max(
-          0,
-          Math.min(100, terr.castleWallHp ?? terr.siege.wallIntegrity ?? 100)
-        );
-        if (wallBefore <= 0) {
-          return {
-            toastMessage: `${terr.name} surları zaten yıkılmış durumda.`,
-          };
-        }
-        const SIEGE_BOMBARD_COOLDOWN_DAYS = 10;
-        if (
-          terr.siege.lastBombardTick !== undefined &&
-          s.tick - terr.siege.lastBombardTick < SIEGE_BOMBARD_COOLDOWN_DAYS
-        ) {
-          const remDays = Math.max(
-            1,
-            SIEGE_BOMBARD_COOLDOWN_DAYS - (s.tick - terr.siege.lastBombardTick)
-          );
-          return {
-            toastMessage: `Topçu bataryaları yeniden mevzileniyor (${remDays} gün sonra tekrar bombardıman yapılabilir).`,
-          };
-        }
-        const SIEGE_BOMBARD_GOLD_COST = 100;
-        const playerNat = s.nations[s.playerNationId];
-        if (playerNat && playerNat.treasury < SIEGE_BOMBARD_GOLD_COST) {
-          return {
-            toastMessage: `Sur bombardımanı için ${SIEGE_BOMBARD_GOLD_COST} Altın gerekli.`,
-          };
-        }
-        const wallAfter = Math.max(0, wallBefore - 20);
-        return {
-          ...(playerNat
-            ? {
-                nations: {
-                  ...s.nations,
-                  [s.playerNationId]: {
-                    ...playerNat,
-                    treasury: Math.max(
-                      0,
-                      playerNat.treasury - SIEGE_BOMBARD_GOLD_COST
-                    ),
-                  },
-                },
-              }
-            : {}),
-          territories: {
-            ...s.territories,
-            [territoryId]: {
-              ...terr,
-              castleWallHp: wallAfter,
-              siege: {
-                ...terr.siege,
-                wallIntegrity: wallAfter,
-                lastBombardTick: s.tick,
-              },
-            },
-          },
-          toastMessage: `${terr.name} surları bombardımanla %${wallBefore} → %${wallAfter} düştü${
-            playerNat ? ` (-${SIEGE_BOMBARD_GOLD_COST} Altın)` : ''
-          }.`,
-        };
-      }
-
-      if (btlIdx === -1 || !terr) return {};
-
-      const btl = s.battles[btlIdx];
-      const isAttacker = btl.attackerId === s.playerNationId;
-      const isDefender = btl.defenderId === s.playerNationId;
-      if (!isAttacker && !isDefender) {
-        return {
-          toastMessage:
-            'Bu muharebede taraf olmadığınız için komut veremezsiniz.',
-        };
-      }
-
-      const normalizeBattleUnits = (
-        units: ActiveBattle['attackerUnits'],
-        troopCount: number
-      ) => {
-        if (troopCount <= 0) return { infantry: 0, armor: 0, airDrone: 0 };
-        const unitTotal = units.infantry + units.armor + units.airDrone;
-        return unitTotal > 0
-          ? scaleUnits(units, troopCount / unitTotal)
-          : { infantry: troopCount, armor: 0, airDrone: 0 };
-      };
-
-      if (tactic === 'RETREAT') {
-        const survivingTroops = isAttacker
-          ? btl.attackerTroops
-          : btl.defenderTroops;
-        const survivingUnits = normalizeBattleUnits(
-          isAttacker ? btl.attackerUnits : btl.defenderUnits,
-          survivingTroops
-        );
-        const candidateIds = Array.from(
-          new Set([
-            ...(isAttacker && btl.fromTerritoryId ? [btl.fromTerritoryId] : []),
-            ...terr.neighbors,
-          ])
-        ).filter((id) => id !== territoryId);
-        const fallbackTerr = candidateIds
-          .map((id) => s.territories[id])
-          .find((candidate) => candidate?.ownerId === s.playerNationId);
-        if (survivingTroops > 0 && !fallbackTerr) {
-          return {
-            toastMessage:
-              'Dost eyalete güvenli geri çekilme yolu yok; muharebe devam ediyor.',
-          };
-        }
-
-        const updatedBattles = s.battles.filter((_, idx) => idx !== btlIdx);
-        const updatedTerritories: Record<string, Territory> = {
-          ...s.territories,
-        };
-        if (fallbackTerr && survivingTroops > 0) {
-          const stationedUnits = fallbackTerr.units || {
-            infantry: fallbackTerr.garrison,
-            armor: 0,
-            airDrone: 0,
-          };
-          updatedTerritories[fallbackTerr.id] = {
-            ...fallbackTerr,
-            garrison: fallbackTerr.garrison + survivingTroops,
-            units: {
-              infantry: stationedUnits.infantry + survivingUnits.infantry,
-              armor: stationedUnits.armor + survivingUnits.armor,
-              airDrone: stationedUnits.airDrone + survivingUnits.airDrone,
-            },
-          };
-        }
-
-        let updatedNations = s.nations;
-        if (!isAttacker) {
-          const attackerSurvivors = Math.max(0, btl.attackerTroops);
-          const occupyingUnits = normalizeBattleUnits(
-            btl.attackerUnits,
-            attackerSurvivors
-          );
-          const prevOwnerId = terr.ownerId;
-          const occupiedFromId =
-            terr.isOccupied && terr.occupiedFromId
-              ? terr.occupiedFromId
-              : prevOwnerId;
-          updatedTerritories[territoryId] = {
-            ...terr,
-            ownerId: attackerSurvivors > 0 ? btl.attackerId : terr.ownerId,
-            isOccupied: attackerSurvivors > 0,
-            occupiedById: attackerSurvivors > 0 ? btl.attackerId : undefined,
-            occupiedFromId:
-              attackerSurvivors > 0 ? occupiedFromId : terr.occupiedFromId,
-            isCapital: attackerSurvivors > 0 ? false : terr.isCapital,
-            garrison: attackerSurvivors,
-            units: occupyingUnits,
-            ...(attackerSurvivors > 0
-              ? {
-                  fiefLordId: undefined,
-                  constructionQueue: [],
-                  recruitmentQueue: [],
-                  siege: null,
-                  stationedArmies: undefined,
-                  missionary: null,
-                  isAssimilating: false,
-                }
-              : {}),
-          };
-
-          const playerNation = s.nations[s.playerNationId];
-          if (
-            attackerSurvivors > 0 &&
-            playerNation?.capitalTerritoryId === territoryId
-          ) {
-            const remainingTerritories = Object.values(updatedTerritories).filter(
-              (candidate) => candidate.ownerId === s.playerNationId
-            );
-            const hasActivePlayerWar = s.wars.some(
-              (w) =>
-                w.attackerId === s.playerNationId ||
-                w.defenderId === s.playerNationId ||
-                w.attackers.includes(s.playerNationId) ||
-                w.defenders.includes(s.playerNationId)
-            );
-            if (remainingTerritories.length > 0) {
-              const nextCapital = remainingTerritories[0];
-              updatedNations = {
-                ...s.nations,
-                [s.playerNationId]: {
-                  ...playerNation,
-                  capitalTerritoryId: nextCapital.id,
-                },
-              };
-              updatedTerritories[nextCapital.id] = {
-                ...updatedTerritories[nextCapital.id],
-                isCapital: true,
-              };
-            } else if (!hasActivePlayerWar) {
-              updatedNations = {
-                ...s.nations,
-                [s.playerNationId]: {
-                  ...playerNation,
-                  isEliminated: true,
-                },
-              };
+      const patch = executeTacticalOrderDomain({
+        territoryId,
+        tactic,
+        playerNationId: s.playerNationId,
+        tick: s.tick,
+        gameMode: s.gameMode,
+        nations: s.nations,
+        territories: s.territories,
+        wars: s.wars,
+        battles: s.battles,
+        dismissedVictoryBanner: s.dismissedVictoryBanner,
+        hasPendingEnemyPeaceDictate: Boolean(s.pendingEnemyPeaceDictate),
+      });
+      return {
+        ...(patch.battles ? { battles: patch.battles } : {}),
+        ...(patch.wars ? { wars: patch.wars } : {}),
+        ...(patch.nations ? { nations: patch.nations } : {}),
+        ...(patch.territories ? { territories: patch.territories } : {}),
+        ...(patch.closeBattleOverview
+          ? { activeBattleOverviewTerritoryId: null }
+          : {}),
+        ...(patch.toastMessage ? { toastMessage: patch.toastMessage } : {}),
+        ...(patch.campaignOutcome
+          ? {
+              campaignOutcome: patch.campaignOutcome,
+              screenState: 'VICTORY_SUMMARY' as GameScreenState,
+              speed: 0 as SpeedLevel,
             }
-          }
-        }
-
-        const outcomeDecided = isAttacker || btl.attackerTroops > 0;
-        const updatedWars = s.wars.map((war) => {
-          const involvesBoth =
-            (war.attackers.includes(btl.attackerId) &&
-              war.defenders.includes(btl.defenderId)) ||
-            (war.attackers.includes(btl.defenderId) &&
-              war.defenders.includes(btl.attackerId));
-          if (!involvesBoth) return war;
-          const attackerSide = war.attackers.includes(btl.attackerId);
-          const attackerWon = !isAttacker;
-          const scoreDelta = outcomeDecided
-            ? attackerWon === attackerSide
-              ? 28
-              : -28
-            : 0;
-          const attackerLosses = Math.max(
-            0,
-            (btl.attackerInitialTroops ?? btl.attackerTroops) - btl.attackerTroops
-          );
-          const defenderLosses = Math.max(
-            0,
-            (btl.defenderInitialTroops ?? btl.defenderTroops) - btl.defenderTroops
-          );
-          return {
-            ...war,
-            attackerWarScore: Math.max(
-              -100,
-              Math.min(100, (war.attackerWarScore ?? 0) + scoreDelta)
-            ),
-            casualtiesAttacker:
-              (war.casualtiesAttacker ?? 0) +
-              (attackerSide ? attackerLosses : defenderLosses),
-            casualtiesDefender:
-              (war.casualtiesDefender ?? 0) +
-              (attackerSide ? defenderLosses : attackerLosses),
-          };
-        });
-
-        const destinationText = fallbackTerr
-          ? `${fallbackTerr.name} eyaletine`
-          : 'dost topraklara';
-        const toastMessage = isAttacker
-          ? `Ordumuz ${terr.name} muharebesinden ${destinationText} ${survivingTroops.toLocaleString('tr-TR')} askerle çekildi.`
-          : btl.attackerTroops > 0
-          ? `Savunma hattı terk edildi; ${terr.name} eyaleti ${s.nations[btl.attackerId]?.name || 'düşman'} tarafından işgal edildi. ${survivingTroops.toLocaleString('tr-TR')} savunmacı ${destinationText} çekildi.`
-          : `Savunma birlikleri ${destinationText} çekildi; düşman kuvveti kalmadı.`;
-
-        const retreatOutcome = evaluateCampaignOutcome(
-          updatedTerritories,
-          s.playerNationId,
-          s.dismissedVictoryBanner,
-          {
-            activeWars: updatedWars,
-            hasPendingEnemyPeaceDictate: Boolean(s.pendingEnemyPeaceDictate),
-          }
-        );
-
-        return {
-          battles: updatedBattles,
-          wars: updatedWars,
-          nations: updatedNations,
-          territories: updatedTerritories,
-          activeBattleOverviewTerritoryId: null,
-          toastMessage,
-          ...(retreatOutcome
-            ? {
-                campaignOutcome: retreatOutcome,
-                screenState: 'VICTORY_SUMMARY' as GameScreenState,
-                speed: 0 as SpeedLevel,
-              }
-            : {}),
-        };
-      }
-
-      if (tactic === 'TURAN') {
-        const alreadyUsed = isAttacker
-          ? Boolean(btl.attackerTuranUsed)
-          : Boolean(btl.defenderTuranUsed);
-        if (alreadyUsed) {
-          return {
-            toastMessage:
-              'Hilal & Turan taktiği bu muharebede zaten kullanıldı.',
-          };
-        }
-        const updatedBattles = [...s.battles];
-        updatedBattles[btlIdx] = {
-          ...btl,
-          attackerTuranUsed: isAttacker ? true : btl.attackerTuranUsed,
-          defenderTuranUsed: isDefender ? true : btl.defenderTuranUsed,
-          attackerTuranPowerBonus: isAttacker ? 18 : btl.attackerTuranPowerBonus,
-          defenderTuranPowerBonus: isDefender ? 18 : btl.defenderTuranPowerBonus,
-        };
-        return {
-          battles: updatedBattles,
-          toastMessage:
-            'Hilal & Turan taktiği hazır: bir sonraki muharebe raundunda +%18 güç sağlar.',
-        };
-      }
-
-      if (tactic === 'BOMBARD') {
-        const alreadyBombarded = isAttacker
-          ? Boolean(btl.attackerBombardUsed)
-          : Boolean(btl.defenderBombardUsed);
-        if (alreadyBombarded) {
-          return {
-            toastMessage:
-              'Topçu bombardımanı bu muharebede zaten kullanıldı.',
-          };
-        }
-        const enemyTroops = isAttacker ? btl.defenderTroops : btl.attackerTroops;
-        const hit = Math.max(
-          0,
-          Math.min(Math.max(0, enemyTroops - 200), Math.round(enemyTroops * 0.15))
-        );
-        if (hit <= 0) {
-          return {
-            toastMessage:
-              'Düşman kuvveti 200 asker tabanında; bombardıman ek kayıp vermedi.',
-          };
-        }
-        const BATTLE_BOMBARD_GOLD_COST = 120;
-        const playerNat = s.nations[s.playerNationId];
-        if (playerNat && playerNat.treasury < BATTLE_BOMBARD_GOLD_COST) {
-          return {
-            toastMessage: `Topçu ateşi emri için ${BATTLE_BOMBARD_GOLD_COST} Altın gerekli.`,
-          };
-        }
-        const remainingTroops = Math.max(0, enemyTroops - hit);
-        const enemyUnits = isAttacker ? btl.defenderUnits : btl.attackerUnits;
-        const remainingUnits = scaleUnits(
-          enemyUnits,
-          remainingTroops / Math.max(1, enemyTroops)
-        );
-        const updatedBattles = [...s.battles];
-        updatedBattles[btlIdx] = {
-          ...btl,
-          attackerTroops: isAttacker ? btl.attackerTroops : remainingTroops,
-          attackerUnits: isAttacker ? btl.attackerUnits : remainingUnits,
-          defenderTroops: isAttacker ? remainingTroops : btl.defenderTroops,
-          defenderUnits: isAttacker ? remainingUnits : btl.defenderUnits,
-          attackerBombardUsed: isAttacker ? true : btl.attackerBombardUsed,
-          defenderBombardUsed: isDefender ? true : btl.defenderBombardUsed,
-        };
-        return {
-          ...(playerNat
-            ? {
-                nations: {
-                  ...s.nations,
-                  [s.playerNationId]: {
-                    ...playerNat,
-                    treasury: Math.max(
-                      0,
-                      playerNat.treasury - BATTLE_BOMBARD_GOLD_COST
-                    ),
-                  },
-                },
-              }
-            : {}),
-          battles: updatedBattles,
-          toastMessage: `Topçu ateşi düşman kuvvetlerine ${hit.toLocaleString('tr-TR')} asker kayıp verdirdi${
-            playerNat ? ` (-${BATTLE_BOMBARD_GOLD_COST} Altın)` : ''
-          }.`,
-        };
-      }
-
-      return {};
-    }),
+          : {}),
+      };
+    });
+  },
 
   recruitUnit: (territoryId, unitType, amount, baseGoldCost) => {
     if (
@@ -686,7 +341,10 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
     });
   },
 
-  launchNuclearStrike: (territoryId) =>
+  launchNuclearStrike: (territoryId) => {
+    if (tryDispatchOnlineAction({ type: 'LAUNCH_NUCLEAR_STRIKE', territoryId })) {
+      return;
+    }
     set((s) => {
       const patch = launchNuclearStrikeDomain({
         territoryId,
@@ -705,7 +363,8 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
           ? { activeWarAnnouncement: patch.warAnnouncement }
           : {}),
       };
-    }),
+    });
+  },
 
   recruitOrAssignGeneral: (generalId) =>
     set((s) =>
@@ -1141,6 +800,7 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
   },
 
   raidEnemyTradeRoutes: () => {
+    if (tryDispatchOnlineAction({ type: 'RAID_ENEMY_TRADE_ROUTES' })) return;
     const s = get();
     const res = executeWartimeTradeRaidDomain({
       playerNationId: s.playerNationId,

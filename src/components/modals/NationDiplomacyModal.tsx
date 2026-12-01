@@ -59,6 +59,7 @@ import {
   evaluateDiplomaticProposal,
   isDiplomaticProposalAction,
 } from '../../engine/diplomaticProposalEngine';
+import { useMultiplayerStore } from '../../store/useMultiplayerStore';
 
 export type NationDiplomacyModalTabId =
   | 'INVESTMENTS'
@@ -299,9 +300,15 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
     playerTotalArmy,
   ]);
 
+  const isInOnlineMatch = useMultiplayerStore((s) => s.isInOnlineMatch);
+  const partnerNationId = useMultiplayerStore((s) => s.partnerNationId);
+
   if (!isOpen || !summary) return null;
 
   const isPlayerNation = summary.nation.id === playerNationId;
+  const isHumanPartner = Boolean(
+    isInOnlineMatch && partnerNationId && summary.nation.id === partnerNationId
+  );
   const cleanName = cleanNationName(summary.nation.name);
 
   const econ = calculateNationEconomy(
@@ -471,6 +478,10 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
                     {isPlayerNation ? (
                       <span className="px-1.5 py-0.5 rounded-md bg-[#c89d54] text-[#110f0d] text-[10px] font-black tracking-wide">
                         DEVLETİNİZ
+                      </span>
+                    ) : isHumanPartner ? (
+                      <span className="px-1.5 py-0.5 rounded-md bg-emerald-800/90 border border-emerald-400/50 text-emerald-100 text-[10px] font-bold tracking-wide">
+                        CANLI PARTNER
                       </span>
                     ) : activePlayerWar ? (
                       <span className="px-1.5 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-bold inline-flex items-center gap-1">
@@ -845,6 +856,7 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
           actorNation={playerNation}
           peerNation={summary.nation}
           evaluation={proposalEvaluation}
+          isHumanPartner={isHumanPartner}
           onConfirm={() => {
             if (!pendingProposalAction) return;
             onDiplomaticAction(summary.nation.id, pendingProposalAction);

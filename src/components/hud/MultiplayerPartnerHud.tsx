@@ -1,19 +1,30 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
+  Coins,
   Compass,
   Handshake,
+  Lock,
   LogOut,
   MessageSquare,
   Radio,
   RefreshCw,
+  Save,
   Send,
   WifiOff,
   X,
 } from 'lucide-react';
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import { multiplayerClient } from '../../multiplayer/multiplayerClient';
-import { PartnerDiplomacyOfferType } from '../../multiplayer/protocol';
+import {
+  buildOnlineCampaignSave,
+  saveOnlineCampaignToIdb,
+  triggerOnlineSaveDownload,
+} from '../../multiplayer/onlineSaveManager';
+import {
+  PartnerDiplomacyOffer,
+  PartnerDiplomacyOfferType,
+} from '../../multiplayer/protocol';
 import { useGameStore } from '../../store/useGameStore';
 import { useMultiplayerStore } from '../../store/useMultiplayerStore';
 import { sound } from '../../utils/soundEngine';
@@ -26,6 +37,13 @@ const OFFER_TYPE_LABELS: Record<PartnerDiplomacyOfferType, string> = {
   PEACE: 'Barış Antlaşması Teklifi',
   GIFT: 'Hazine Desteği Gönderimi',
 };
+
+function getPartnerOfferTitle(offer: PartnerDiplomacyOffer): string {
+  if (offer.type === 'ALLIANCE' && offer.allianceType === 'OFFENSIVE') {
+    return 'Tam İttifak (Saldırı Paktı) Teklifi';
+  }
+  return OFFER_TYPE_LABELS[offer.type];
+}
 
 export const MultiplayerPartnerHud: React.FC = () => {
   const {
@@ -99,6 +117,42 @@ export const MultiplayerPartnerHud: React.FC = () => {
     setChatDraft('');
   };
 
+  const handleSendGift = () => {
+    sound.playCoin();
+    multiplayerClient.sendPartnerGift(500);
+  };
+
+  const handleSaveOnlineCampaign = async () => {
+    const s = useGameStore.getState();
+    const mp = useMultiplayerStore.getState();
+    if (!mp.room || !mp.yourNationId) return;
+    const save = buildOnlineCampaignSave({
+      room: mp.room,
+      yourNationId: mp.yourNationId,
+      partnerNationId: mp.partnerNationId || '',
+      gameMode: s.gameMode,
+      worldSeed: s.worldSeed,
+      tick: s.tick,
+      hour: s.hour,
+      nations: s.nations,
+      territories: s.territories,
+      relations: s.relations,
+      wars: s.wars,
+      battles: s.battles,
+      movements: s.movements,
+      seaArmies: s.seaArmies,
+      navalFleets: s.navalFleets,
+      navalBattles: s.navalBattles,
+      newsEvents: s.newsEvents,
+      diplomaticEnvoys: s.diplomaticEnvoys,
+      warJustifications: s.warJustifications,
+    });
+    await saveOnlineCampaignToIdb(save);
+    triggerOnlineSaveDownload(save);
+    sound.playTreaty();
+    s.showToast('Online sefer kaydedildi ve yedek dosya indirildi!');
+  };
+
   return (
     <>
       {(isPartnerOffline || isReconnecting) && (
@@ -168,6 +222,20 @@ export const MultiplayerPartnerHud: React.FC = () => {
             </div>
           </div>
 
+          {room.hostOnlySpeedControl && (
+            <span
+              data-testid="mp-speed-lock-badge"
+              title={
+                seat === 'HOST'
+                  ? 'Hız kontrolü kurucuda kilitli'
+                  : 'Hız kontrolü oda kurucusuna kilitli'
+              }
+              className="px-1.5 py-1 rounded-md bg-amber-950/75 border border-amber-500/40 text-amber-300 flex items-center gap-1 text-[10px] font-bold shrink-0"
+            >
+              <Lock className="w-3 h-3" />
+            </span>
+          )}
+
           <button
             type="button"
             onClick={handleFocusPartner}
@@ -175,6 +243,26 @@ export const MultiplayerPartnerHud: React.FC = () => {
             className="p-1.5 rounded-lg hover:bg-[#2c2318] text-[#e0c48d] transition cursor-pointer"
           >
             <Compass className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleSendGift}
+            data-testid="mp-gift-btn"
+            title="Partnere +500 Altın hazine desteği gönder"
+            className="p-1.5 rounded-lg hover:bg-[#2c2318] text-[#e0c48d] transition cursor-pointer"
+          >
+            <Coins className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleSaveOnlineCampaign()}
+            data-testid="mp-save-campaign-btn"
+            title="Online seferi kaydet (.floda-mp.json indir)"
+            className="p-1.5 rounded-lg hover:bg-[#2c2318] text-[#e0c48d] transition cursor-pointer"
+          >
+            <Save className="w-4 h-4" />
           </button>
 
           <button
@@ -323,14 +411,16 @@ export const MultiplayerPartnerHud: React.FC = () => {
                   Canlı Partner Diplomasisi
                 </div>
                 <h3 className="font-display text-base font-bold text-[#fff4dd]">
-                  {OFFER_TYPE_LABELS[pendingPartnerOffer.type]}
+                  {getPartnerOfferTitle(pendingPartnerOffer)}
                 </h3>
               </div>
             </div>
 
             <p className="text-sm text-[#e1d3b8] leading-relaxed">
               <strong>{pendingPartnerOffer.fromNationName}</strong> size canlı olarak{' '}
-              <strong>{OFFER_TYPE_LABELS[pendingPartnerOffer.type].toLowerCase()}</strong>{' '}
+              <strong>
+                {getPartnerOfferTitle(pendingPartnerOffer).toLocaleLowerCase('tr-TR')}
+              </strong>{' '}
               gönderdi
               {pendingPartnerOffer.goldAmount
                 ? ` (${pendingPartnerOffer.goldAmount.toLocaleString('tr-TR')} Altın)`
