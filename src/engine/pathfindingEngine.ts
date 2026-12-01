@@ -2,10 +2,20 @@ import {
   ActiveWar,
   DiplomaticRelation,
   Nation,
+  NavalFleet,
   Territory,
 } from '../types/game';
 import { getOrCreateRelation, isAtWar } from './simulationEngine';
-import { checkStraitMilitaryBlockade } from './straitsAndTradeEngine';
+import {
+  checkStraitMilitaryBlockade,
+  findStraitForCrossingEdge,
+} from './straitsAndTradeEngine';
+import { findHostileSeaControlFleet } from './navalFleetEngine';
+
+function isMaritimeNeighborHop(fromId: string, toId: string): boolean {
+  if (findStraitForCrossingEdge(fromId, toId)) return true;
+  return fromId.startsWith('isl_') !== toId.startsWith('isl_');
+}
 
 export interface PathfindingResult {
   reachable: boolean;
@@ -110,6 +120,7 @@ export function findArmyRouteAStar(params: {
   nations: Record<string, Nation>;
   relations: Record<string, DiplomaticRelation>;
   wars: ActiveWar[];
+  navalFleets?: NavalFleet[];
   allowTargetWarDeclaration?: boolean;
 }): PathfindingResult {
   const {
@@ -120,6 +131,7 @@ export function findArmyRouteAStar(params: {
     nations,
     relations,
     wars,
+    navalFleets,
     allowTargetWarDeclaration = true,
   } = params;
 
@@ -154,10 +166,23 @@ export function findArmyRouteAStar(params: {
         territories,
         wars,
       });
-      if (!straitCheck.blocked) {
+      const seaFleetBlocker =
+        navalFleets && navalFleets.length > 0 && isMaritimeNeighborHop(fromId, toId)
+          ? findHostileSeaControlFleet({
+              fromCoords: start.centroid,
+              toCoords: goal.centroid,
+              fromTerritory: start,
+              moverNationId,
+              navalFleets,
+              wars,
+            })
+          : null;
+      if (!straitCheck.blocked && !seaFleetBlocker) {
         return { reachable: true, hops: [toId] };
       }
-      lastStraitBlockReason = straitCheck.reason;
+      lastStraitBlockReason = seaFleetBlocker
+        ? `${seaFleetBlocker.name} deniz hâkimiyetini tutuyor! Önce kendi donanmanızı gönderip düşman gemilerini yok etmeden bu deniz geçidinden asker çıkaramazsınız.`
+        : straitCheck.reason;
     }
   }
 
@@ -248,6 +273,21 @@ export function findArmyRouteAStar(params: {
         continue;
       }
 
+      if (navalFleets && navalFleets.length > 0 && isMaritimeNeighborHop(currentId, nbId)) {
+        const seaFleetBlocker = findHostileSeaControlFleet({
+          fromCoords: curTerr.centroid,
+          toCoords: nbTerr.centroid,
+          fromTerritory: curTerr,
+          moverNationId,
+          navalFleets,
+          wars,
+        });
+        if (seaFleetBlocker) {
+          lastStraitBlockReason = `${seaFleetBlocker.name} deniz hâkimiyetini tutuyor! Önce kendi donanmanızı gönderip düşman gemilerini yok etmeden bu deniz geçidinden asker çıkaramazsınız.`;
+          continue;
+        }
+      }
+
       const stepDist = Math.max(
         0.05,
         sphericalDegDist(curTerr.centroid, nbTerr.centroid) *
@@ -288,6 +328,7 @@ export function canCrossBySeaWithoutViolatingNeutralLand(params: {
   nations: Record<string, Nation>;
   relations: Record<string, DiplomaticRelation>;
   wars: ActiveWar[];
+  navalFleets?: NavalFleet[];
 }): boolean {
   const {
     fromCoords,
@@ -299,7 +340,22 @@ export function canCrossBySeaWithoutViolatingNeutralLand(params: {
     nations,
     relations,
     wars,
+    navalFleets,
   } = params;
+
+  if (navalFleets && navalFleets.length > 0) {
+    const seaBlocker = findHostileSeaControlFleet({
+      fromCoords,
+      toCoords,
+      fromTerritory: fromId ? territories[fromId] : null,
+      moverNationId,
+      navalFleets,
+      wars,
+    });
+    if (seaBlocker) {
+      return false;
+    }
+  }
 
   let dLon = toCoords[0] - fromCoords[0];
   if (dLon > 180) dLon -= 360;

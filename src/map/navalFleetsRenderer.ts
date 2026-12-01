@@ -1,0 +1,601 @@
+import { GeoProjection } from 'd3-geo';
+import {
+  ActiveNavalBattle,
+  ActiveWar,
+  Nation,
+  NavalFleet,
+  Territory,
+} from '../types/game';
+import {
+  computeFleetStats,
+  getTotalShipCount,
+} from '../engine/navalFleetEngine';
+import { drawNationFlagOnCanvas } from './nationFlagRenderer';
+import { getFleetFlagshipArtworkUrl } from '../components/drawers/navalArtwork';
+
+const shipThumbCache = new Map<string, HTMLImageElement | 'LOADING' | 'ERROR'>();
+
+function getOrLoadShipThumb(
+  src: string,
+  onLoaded?: () => void
+): HTMLImageElement | null {
+  const cached = shipThumbCache.get(src);
+  if (cached instanceof HTMLImageElement) return cached;
+  if (cached === 'LOADING' || cached === 'ERROR') return null;
+  if (typeof Image === 'undefined') return null;
+
+  shipThumbCache.set(src, 'LOADING');
+  const img = new Image();
+  img.decoding = 'async';
+  img.onload = () => {
+    shipThumbCache.set(src, img);
+    onLoaded?.();
+  };
+  img.onerror = () => {
+    shipThumbCache.set(src, 'ERROR');
+  };
+  img.src = src;
+  return null;
+}
+
+function isNationHostileToPlayer(
+  nationId: string,
+  playerNationId: string,
+  wars: ActiveWar[]
+): boolean {
+  if (nationId === playerNationId) return false;
+  return wars.some(
+    (w) =>
+      (w.attackers.includes(playerNationId) && w.defenders.includes(nationId)) ||
+      (w.defenders.includes(playerNationId) && w.attackers.includes(nationId))
+  );
+}
+
+export function isNavalFleetVisible(params: {
+  fleet: NavalFleet;
+  playerNationId: string;
+  territories: Record<string, Territory>;
+  fogOfWarEnabled: boolean;
+  visibleTerritoryIds?: Set<string>;
+  zoomK: number;
+  minPlayerZoom: number;
+  minForeignZoom: number;
+  selectedNavalFleetId: string | null;
+}): boolean {
+  const {
+    fleet,
+    playerNationId,
+    territories,
+    fogOfWarEnabled,
+    visibleTerritoryIds,
+    zoomK,
+    selectedNavalFleetId,
+  } = params;
+
+  if (getTotalShipCount(fleet.ships) <= 0) return false;
+
+  const isSelected = fleet.id === selectedNavalFleetId;
+  const isPlayer = fleet.ownerId === playerNationId;
+
+  // Player fleets appear immediately at regional/campaign-start zoom (2.45x) while hiding on global view
+  const threshold = isPlayer ? 1.85 : 2.35;
+  if (!isSelected && zoomK < threshold) return false;
+
+  if (!isPlayer && fogOfWarEnabled && visibleTerritoryIds) {
+    const reconRadiusSq = 7.5 * 7.5;
+    let seen = false;
+    for (const tId of visibleTerritoryIds) {
+      const t = territories[tId];
+      if (!t) continue;
+      const dx = t.centroid[0] - fleet.coords[0];
+      const dy = t.centroid[1] - fleet.coords[1];
+      if (dx * dx + dy * dy <= reconRadiusSq) {
+        seen = true;
+        break;
+      }
+    }
+    if (!seen) return false;
+  }
+
+  return true;
+}
+
+interface PositionedNavalFleet {
+  fleet: NavalFleet;
+  trueSx: number;
+  trueSy: number;
+  plaqueSx: number;
+  plaqueSy: number;
+  priority: number;
+}
+
+function getFleetRenderPriority(
+  fleet: NavalFleet,
+  playerNationId: string,
+  selectedNavalFleetId: string | null,
+  navalFleetOrderSourceId: string | null
+): number {
+  if (fleet.id === navalFleetOrderSourceId) return 4;
+  if (fleet.id === selectedNavalFleetId) return 3;
+  if (fleet.ownerId === playerNationId) return 2;
+  return 1;
+}
+
+function computePositionedNavalFleets(params: {
+  navalFleets: NavalFleet[];
+  territories: Record<string, Territory>;
+  projection: GeoProjection;
+  transform: { k: number; x: number; y: number };
+  playerNationId: string;
+  fogOfWarEnabled: boolean;
+  visibleTerritoryIds?: Set<string>;
+  minPlayerZoom: number;
+  minForeignZoom: number;
+  selectedNavalFleetId: string | null;
+  navalFleetOrderSourceId?: string | null;
+}): PositionedNavalFleet[] {
+  const {
+    navalFleets,
+    territories,
+    projection,
+    transform,
+    playerNationId,
+    fogOfWarEnabled,
+    visibleTerritoryIds,
+    minPlayerZoom,
+    minForeignZoom,
+    selectedNavalFleetId,
+    navalFleetOrderSourceId = null,
+  } = params;
+
+  const { k, x, y } = transform;
+  const visible: PositionedNavalFleet[] = [];
+
+  for (const fleet of navalFleets) {
+    if (
+      !isNavalFleetVisible({
+        fleet,
+        playerNationId,
+        territories,
+        fogOfWarEnabled,
+        visibleTerritoryIds,
+        zoomK: k,
+        minPlayerZoom,
+        minForeignZoom,
+        selectedNavalFleetId,
+      })
+    ) {
+      continue;
+    }
+    const pt = projection(fleet.coords);
+    if (!pt) continue;
+    const sx = pt[0] * k + x;
+    const sy = pt[1] * k + y;
+    visible.push({
+      fleet,
+      trueSx: sx,
+      trueSy: sy,
+      plaqueSx: sx,
+      plaqueSy: sy,
+      priority: getFleetRenderPriority(
+        fleet,
+        playerNationId,
+        selectedNavalFleetId,
+        navalFleetOrderSourceId
+      ),
+    });
+  }
+
+  // Render lowest priority first so player & selected fleets always sit on top
+  visible.sort((a, b) => {
+    if (a.priority !== b.priority) return a.priority - b.priority;
+    return a.fleet.id.localeCompare(b.fleet.id);
+  });
+
+  // Screen-space de-overlap starting from highest priority anchors down so selected/player fleets stay centered on their sea point while neighboring plaques nudge cleanly out of the way
+  const placed: Array<{ sx: number; sy: number }> = [];
+  const candidateOffsets: Array<[number, number]> = [
+    [0, 0],
+    [0, 23],
+    [0, -23],
+    [32, 18],
+    [-32, 18],
+    [0, 44],
+    [0, -44],
+  ];
+
+  for (let i = visible.length - 1; i >= 0; i--) {
+    const item = visible[i];
+    let chosenSx = item.trueSx;
+    let chosenSy = item.trueSy;
+    for (const [ox, oy] of candidateOffsets) {
+      const cx = item.trueSx + ox;
+      const cy = item.trueSy + oy;
+      const collides = placed.some(
+        (p) => Math.abs(p.sx - cx) < 58 && Math.abs(p.sy - cy) < 20
+      );
+      if (!collides) {
+        chosenSx = cx;
+        chosenSy = cy;
+        break;
+      }
+    }
+    item.plaqueSx = chosenSx;
+    item.plaqueSy = chosenSy;
+    placed.push({ sx: chosenSx, sy: chosenSy });
+  }
+
+  return visible;
+}
+
+/**
+ * Screen-space hit test for clicking any rendered NavalFleet plaque.
+ */
+export function findNavalFleetAtScreenPoint(params: {
+  clickX: number;
+  clickY: number;
+  navalFleets: NavalFleet[];
+  territories: Record<string, Territory>;
+  projection: GeoProjection;
+  transform: { k: number; x: number; y: number };
+  playerNationId: string;
+  fogOfWarEnabled: boolean;
+  visibleTerritoryIds?: Set<string>;
+  minPlayerZoom: number;
+  minForeignZoom: number;
+  selectedNavalFleetId: string | null;
+}): NavalFleet | null {
+  const {
+    clickX,
+    clickY,
+    navalFleets,
+    territories,
+    projection,
+    transform,
+    playerNationId,
+    fogOfWarEnabled,
+    visibleTerritoryIds,
+    minPlayerZoom,
+    minForeignZoom,
+    selectedNavalFleetId,
+  } = params;
+
+  const positioned = computePositionedNavalFleets({
+    navalFleets,
+    territories,
+    projection,
+    transform,
+    playerNationId,
+    fogOfWarEnabled,
+    visibleTerritoryIds,
+    minPlayerZoom,
+    minForeignZoom,
+    selectedNavalFleetId,
+  });
+
+  let best: NavalFleet | null = null;
+  let bestDistSq = 34 * 34;
+
+  // Iterate topmost rendered fleets first so overlapping hits pick the visible top plaque
+  for (let i = positioned.length - 1; i >= 0; i--) {
+    const item = positioned[i];
+    const dx = clickX - item.plaqueSx;
+    const dy = clickY - item.plaqueSy;
+    const normDistSq = (dx * 0.72) ** 2 + dy ** 2;
+    if (normDistSq <= bestDistSq) {
+      bestDistSq = normDistSq;
+      best = item.fleet;
+    }
+  }
+
+  return best;
+}
+
+/**
+ * Renders all NavalFleets and prolonged ActiveNavalBattles onto the world canvas
+ * in authentic AoH3 naval plaque style:
+ * [ Oil-Painted Ship Thumb | Nation Flag | Deep-Blue Ship Count | Vertical Green HP Bar ]
+ */
+export function renderNavalFleetsLayer(params: {
+  ctx: CanvasRenderingContext2D;
+  width: number;
+  height: number;
+  transform: { k: number; x: number; y: number };
+  navalFleets: NavalFleet[];
+  navalBattles: ActiveNavalBattle[];
+  territories: Record<string, Territory>;
+  nations: Record<string, Nation>;
+  wars: ActiveWar[];
+  projection: GeoProjection;
+  playerNationId: string;
+  selectedNavalFleetId: string | null;
+  navalFleetOrderSourceId: string | null;
+  fogOfWarEnabled: boolean;
+  visibleTerritoryIds?: Set<string>;
+  minPlayerZoom: number;
+  minForeignZoom: number;
+  nowMs?: number;
+  onAssetReady?: () => void;
+}): void {
+  const {
+    ctx,
+    width,
+    height,
+    transform,
+    navalFleets,
+    navalBattles,
+    territories,
+    nations,
+    wars,
+    projection,
+    playerNationId,
+    selectedNavalFleetId,
+    navalFleetOrderSourceId,
+    fogOfWarEnabled,
+    visibleTerritoryIds,
+    minPlayerZoom,
+    minForeignZoom,
+    nowMs = Date.now(),
+    onAssetReady,
+  } = params;
+
+  if ((!navalFleets || navalFleets.length === 0) && (!navalBattles || navalBattles.length === 0)) {
+    return;
+  }
+
+  const { k, x, y } = transform;
+  const activeBattleFleetIds = new Set<string>();
+  for (const b of navalBattles) {
+    activeBattleFleetIds.add(b.attackerFleetId);
+    activeBattleFleetIds.add(b.defenderFleetId);
+  }
+
+  const positioned = computePositionedNavalFleets({
+    navalFleets,
+    territories,
+    projection,
+    transform,
+    playerNationId,
+    fogOfWarEnabled,
+    visibleTerritoryIds,
+    minPlayerZoom,
+    minForeignZoom,
+    selectedNavalFleetId,
+    navalFleetOrderSourceId,
+  });
+
+  for (const item of positioned) {
+    const { fleet, trueSx, trueSy, plaqueSx, plaqueSy } = item;
+    const owner = nations[fleet.ownerId];
+    if (!owner) continue;
+
+    const pt = projection(fleet.coords);
+    if (!pt) continue;
+    if (trueSx < -90 || trueSx > width + 90 || trueSy < -60 || trueSy > height + 60) {
+      // Still draw sailing route if destination is visible
+      if (!fleet.movingToCoords) continue;
+    }
+
+    const stats = computeFleetStats(fleet, 1);
+    const isPlayer = fleet.ownerId === playerNationId;
+    const isSelected = fleet.id === selectedNavalFleetId;
+    const isOrdering = fleet.id === navalFleetOrderSourceId;
+    const isHostile = isNationHostileToPlayer(fleet.ownerId, playerNationId, wars);
+    const isInBattle = activeBattleFleetIds.has(fleet.id);
+
+    // 1. Sailing route line (dashed cream/gold nautical wake)
+    if (fleet.movingToCoords) {
+      const destPt = projection(fleet.movingToCoords);
+      if (destPt) {
+        const dx = destPt[0] * k + x;
+        const dy = destPt[1] * k + y;
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([5, 4]);
+        ctx.lineDashOffset = -((nowMs * 0.018) % 18);
+        ctx.moveTo(trueSx, trueSy);
+        ctx.lineTo(dx, dy);
+        ctx.strokeStyle = isPlayer
+          ? 'rgba(186, 230, 253, 0.85)'
+          : isHostile
+          ? 'rgba(248, 113, 113, 0.72)'
+          : 'rgba(203, 213, 225, 0.45)';
+        ctx.lineWidth = isSelected ? 2.1 : 1.5;
+        ctx.stroke();
+
+        // Destination nautical waypoint dot
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.arc(dx, dy, 3.2, 0, Math.PI * 2);
+        ctx.fillStyle = isPlayer ? '#7dd3fc' : '#f87171';
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // 2. Blockade radius projection halo (shown when selected or when an enemy fleet is actively blockading)
+    if (isSelected || isOrdering || (isHostile && k >= 2.2)) {
+      const edgePt = projection([
+        fleet.coords[0] + stats.blockadeRadiusDeg,
+        fleet.coords[1],
+      ]);
+      const radiusPx = edgePt
+        ? Math.max(
+            26,
+            Math.min(180, Math.hypot((edgePt[0] - pt[0]) * k, (edgePt[1] - pt[1]) * k))
+          )
+        : 38;
+      ctx.save();
+      ctx.beginPath();
+      ctx.setLineDash([4, 4]);
+      ctx.arc(trueSx, trueSy, radiusPx, 0, Math.PI * 2);
+      ctx.fillStyle = isHostile
+        ? 'rgba(220, 38, 38, 0.08)'
+        : 'rgba(56, 189, 248, 0.08)';
+      ctx.fill();
+      ctx.strokeStyle = isOrdering
+        ? 'rgba(250, 204, 21, 0.9)'
+        : isHostile
+        ? 'rgba(248, 113, 113, 0.55)'
+        : 'rgba(125, 211, 252, 0.55)';
+      ctx.lineWidth = isSelected || isOrdering ? 1.5 : 1.05;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. AoH3-style Naval Fleet Plaque: [Ship Painting | Flag | Deep-Blue Count | Vertical HP Bar]
+    const plaqueH = isSelected ? 21 : 19;
+    const thumbW = isSelected ? 21 : 19;
+    const flagW = isSelected ? 23 : 21;
+    const countText = String(stats.totalShips);
+    ctx.save();
+    ctx.font = `700 ${isSelected ? 11.5 : 10.5}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    const countTextW = ctx.measureText(countText).width;
+    const countW = Math.max(22, Math.ceil(countTextW + 10));
+    const barW = 4;
+    const totalW = thumbW + flagW + countW + barW;
+    const left = Math.round(plaqueSx - totalW / 2);
+    const top = Math.round(plaqueSy - plaqueH / 2);
+
+    // Subtle drop shadow
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
+    ctx.shadowBlur = isSelected ? 8 : 4;
+    ctx.shadowOffsetY = 1.5;
+
+    // Outer frame fill
+    ctx.fillStyle = '#0d141c';
+    ctx.fillRect(left - 1, top - 1, totalW + 2, plaqueH + 2);
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+
+    // 3a. Left slot: Miniature oil-painted warship portrait
+    const artUrl = getFleetFlagshipArtworkUrl(fleet);
+    const thumbImg = getOrLoadShipThumb(artUrl, onAssetReady);
+    if (thumbImg) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(left, top, thumbW, plaqueH);
+      ctx.clip();
+      ctx.drawImage(thumbImg, left, top, thumbW, plaqueH);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = '#192a3c';
+      ctx.fillRect(left, top, thumbW, plaqueH);
+      ctx.fillStyle = '#e0b86e';
+      ctx.beginPath();
+      ctx.moveTo(left + 4, top + plaqueH - 5);
+      ctx.lineTo(left + thumbW - 4, top + plaqueH - 5);
+      ctx.lineTo(left + thumbW - 6, top + plaqueH - 2);
+      ctx.lineTo(left + 6, top + plaqueH - 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(left + thumbW * 0.5, top + 3);
+      ctx.lineTo(left + thumbW * 0.5, top + plaqueH - 6);
+      ctx.lineTo(left + thumbW - 4, top + plaqueH - 7);
+      ctx.closePath();
+      ctx.fillStyle = '#f8fafc';
+      ctx.fill();
+    }
+
+    // 3b. Middle slot: Crisp Nation Flag
+    drawNationFlagOnCanvas(
+      ctx,
+      left + thumbW,
+      top,
+      flagW,
+      plaqueH,
+      owner.id,
+      owner.flagCode,
+      owner.color
+    );
+
+    // 3c. Right-center slot: Authentic AoH3 Deep Maritime Blue Ship Count Box
+    const countX = left + thumbW + flagW;
+    const countGrad = ctx.createLinearGradient(countX, top, countX, top + plaqueH);
+    if (isHostile) {
+      countGrad.addColorStop(0, '#7f1d1d');
+      countGrad.addColorStop(1, '#450a0a');
+    } else if (isPlayer) {
+      countGrad.addColorStop(0, '#1e6394');
+      countGrad.addColorStop(1, '#103b5c');
+    } else {
+      countGrad.addColorStop(0, '#1d4d73');
+      countGrad.addColorStop(1, '#112e47');
+    }
+    ctx.fillStyle = countGrad;
+    ctx.fillRect(countX, top, countW, plaqueH);
+
+    // Count label
+    ctx.fillStyle = '#f8fafc';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(countText, countX + countW / 2, top + plaqueH / 2 + 0.5);
+
+    // 3d. Far-right vertical HP/Morale bar (bright green -> amber -> crimson)
+    const barX = countX + countW;
+    ctx.fillStyle = '#090d12';
+    ctx.fillRect(barX, top, barW, plaqueH);
+    const hpRatio = Math.max(0.08, Math.min(1, (fleet.hpPct ?? 100) / 100));
+    const fillH = Math.round((plaqueH - 2) * hpRatio);
+    ctx.fillStyle =
+      hpRatio >= 0.6 ? '#4ade80' : hpRatio >= 0.32 ? '#facc15' : '#ef4444';
+    ctx.fillRect(barX + 1, top + plaqueH - 1 - fillH, barW - 2, fillH);
+
+    // Dividers & border stroke
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.78)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(left + thumbW + 0.5, top);
+    ctx.lineTo(left + thumbW + 0.5, top + plaqueH);
+    ctx.moveTo(countX + 0.5, top);
+    ctx.lineTo(countX + 0.5, top + plaqueH);
+    ctx.moveTo(barX + 0.5, top);
+    ctx.lineTo(barX + 0.5, top + plaqueH);
+    ctx.stroke();
+
+    ctx.strokeStyle = isOrdering
+      ? '#facc15'
+      : isSelected
+      ? '#7dd3fc'
+      : isInBattle
+      ? '#fb923c'
+      : isHostile
+      ? '#f87171'
+      : 'rgba(202, 161, 90, 0.72)';
+    ctx.lineWidth = isSelected || isOrdering ? 1.8 : 1.05;
+    ctx.strokeRect(left - 0.5, top - 0.5, totalW + 1, plaqueH + 1);
+    ctx.restore();
+  }
+
+  // 4. Prolonged ActiveNavalBattle sea-clash marker
+  for (const nb of navalBattles) {
+    const pt = projection(nb.coords);
+    if (!pt) continue;
+    const sx = pt[0] * k + x;
+    const sy = pt[1] * k + y;
+    if (sx < -60 || sx > width + 60 || sy < -60 || sy > height + 60) continue;
+
+    const pulse = 0.5 + 0.5 * Math.sin(nowMs * 0.008);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(sx, sy - 20, 12 + pulse * 3, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(249, 115, 22, ${0.18 + pulse * 0.14})`;
+    ctx.fill();
+
+    ctx.fillStyle = '#1c120d';
+    ctx.strokeStyle = '#fb923c';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(sx - 28, sy - 29, 56, 17, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = '700 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.fillStyle = '#fed7aa';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`DENİZ R${Math.max(1, nb.round || 1)}`, sx, sy - 20);
+    ctx.restore();
+  }
+}

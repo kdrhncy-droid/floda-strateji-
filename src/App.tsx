@@ -30,10 +30,12 @@ import { TopHudBar } from './components/hud/TopHudBar';
 import { computeWorldPowerRankings } from './engine/worldRankings';
 import { countUnreadNewsEvents } from './engine/newsNotifications';
 import { AoH3SelectionChips } from './components/hud/AoH3SelectionChips';
-import { DiplomaticOfferBanner } from './components/hud/DiplomaticOfferBanner';
+import { DiplomaticAlertRibbon } from './components/hud/DiplomaticAlertRibbon';
 import { MapModePillBar } from './components/hud/MapModePillBar';
 import { SelectedProvinceBar } from './components/hud/SelectedProvinceBar';
 import { SelectedSeaArmyBar } from './components/hud/SelectedSeaArmyBar';
+import { SelectedNavalFleetBar } from './components/hud/SelectedNavalFleetBar';
+import { NavalBlockadeDisasterBanner } from './components/hud/NavalBlockadeDisasterBanner';
 import { BottomNavBar } from './components/hud/BottomNavBar';
 import { LiveWarHudBadges } from './components/hud/AoH3OutlinerWidget';
 import { EnvoyHudOverlay } from './components/hud/EnvoyHudOverlay';
@@ -85,6 +87,8 @@ function GameAppInner() {
     battles,
     movements,
     seaArmies,
+    navalFleets,
+    navalBattles,
     newsEvents,
     lastSeenNewsId,
     tick,
@@ -94,8 +98,11 @@ function GameAppInner() {
     activeTab,
     selectedTerritoryId,
     selectedSeaArmyId,
+    selectedNavalFleetId,
     armyOrderSourceId,
     seaArmyOrderSourceId,
+    navalFleetOrderSourceId,
+    activeNavalBlockadeAlert,
     moveRatio,
     soundEnabled,
     settings,
@@ -103,6 +110,7 @@ function GameAppInner() {
     activeCrisis,
     activeSuccession,
     incomingDiplomaticOffer,
+    incomingDiplomaticOffers,
     postPeaceAssimilationPrompt,
     showAssimilationModal,
     activeBattleOverviewTerritoryId,
@@ -136,6 +144,8 @@ function GameAppInner() {
       battles: s.battles,
       movements: s.movements,
       seaArmies: s.seaArmies,
+      navalFleets: s.navalFleets,
+      navalBattles: s.navalBattles,
       newsEvents: s.newsEvents,
       lastSeenNewsId: s.lastSeenNewsId,
       tick: s.tick,
@@ -145,8 +155,11 @@ function GameAppInner() {
       activeTab: s.activeTab,
       selectedTerritoryId: s.selectedTerritoryId,
       selectedSeaArmyId: s.selectedSeaArmyId,
+      selectedNavalFleetId: s.selectedNavalFleetId,
       armyOrderSourceId: s.armyOrderSourceId,
       seaArmyOrderSourceId: s.seaArmyOrderSourceId,
+      navalFleetOrderSourceId: s.navalFleetOrderSourceId,
+      activeNavalBlockadeAlert: s.activeNavalBlockadeAlert,
       moveRatio: s.moveRatio,
       soundEnabled: s.soundEnabled,
       settings: s.settings,
@@ -154,6 +167,7 @@ function GameAppInner() {
       activeCrisis: s.activeCrisis,
       activeSuccession: s.activeSuccession,
       incomingDiplomaticOffer: s.incomingDiplomaticOffer,
+      incomingDiplomaticOffers: s.incomingDiplomaticOffers,
       postPeaceAssimilationPrompt: s.postPeaceAssimilationPrompt,
       showAssimilationModal: s.showAssimilationModal,
       activeBattleOverviewTerritoryId: s.activeBattleOverviewTerritoryId,
@@ -360,6 +374,7 @@ function GameAppInner() {
   const handleCancelArmyOrder = useCallback(() => {
     actions.setArmyOrderSourceId(null);
     actions.setSeaArmyOrderSourceId(null);
+    actions.setNavalFleetOrderSourceId(null);
   }, [actions]);
   const handleDismissToast = useCallback(
     () => actions.showToast(null),
@@ -419,16 +434,19 @@ function GameAppInner() {
   const diplomacyUnreadCount = useMemo(() => {
     const ackSet = new Set(acknowledgedPlayerWarIds);
     const unseenWars = playerWars.filter((w) => !ackSet.has(w.id)).length;
-    const unseenOffer =
-      incomingDiplomaticOffer &&
-      incomingDiplomaticOffer.id !== acknowledgedOfferId
+    const queuedCount =
+      incomingDiplomaticOffers.length > 0
+        ? incomingDiplomaticOffers.filter((o) => o.id !== acknowledgedOfferId).length
+        : incomingDiplomaticOffer &&
+          incomingDiplomaticOffer.id !== acknowledgedOfferId
         ? 1
         : 0;
-    return unseenWars + unseenOffer;
+    return unseenWars + queuedCount;
   }, [
     playerWars,
     acknowledgedPlayerWarIds,
     incomingDiplomaticOffer,
+    incomingDiplomaticOffers,
     acknowledgedOfferId,
   ]);
 
@@ -608,7 +626,7 @@ function GameAppInner() {
         wars,
         gameMode,
         seaArmies,
-        { tick, campaignDifficulty, isPlayer: true }
+        { tick, campaignDifficulty, isPlayer: true, navalFleets }
       ),
     [
       playerNation,
@@ -619,6 +637,7 @@ function GameAppInner() {
       wars,
       gameMode,
       seaArmies,
+      navalFleets,
       tick,
       campaignDifficulty,
     ]
@@ -653,6 +672,26 @@ function GameAppInner() {
         ? seaArmies.find((s) => s.id === selectedSeaArmyId) || null
         : null,
     [seaArmies, selectedSeaArmyId]
+  );
+
+  const selectedNavalFleet = useMemo(
+    () =>
+      selectedNavalFleetId
+        ? navalFleets.find((f) => f.id === selectedNavalFleetId) || null
+        : null,
+    [navalFleets, selectedNavalFleetId]
+  );
+
+  const selectedNavalFleetBattle = useMemo(
+    () =>
+      selectedNavalFleet
+        ? navalBattles.find(
+            (b) =>
+              b.attackerFleetId === selectedNavalFleet.id ||
+              b.defenderFleetId === selectedNavalFleet.id
+          ) || null
+        : null,
+    [navalBattles, selectedNavalFleet]
   );
 
   const handleQuickBuildTerritory = useMemo(() => {
@@ -886,12 +925,16 @@ function GameAppInner() {
               movements={movements}
               pendingWarMove={pendingWarMove}
               seaArmies={seaArmies}
+              navalFleets={navalFleets}
+              navalBattles={navalBattles}
               playerNationId={playerNationId}
               selectedTerritoryId={selectedTerritoryId}
               selectedSeaArmyId={selectedSeaArmyId}
+              selectedNavalFleetId={selectedNavalFleetId}
               multiSelectedTerritoryIds={multiSelectedIds}
               armyOrderSourceId={armyOrderSourceId}
               seaArmyOrderSourceId={seaArmyOrderSourceId}
+              navalFleetOrderSourceId={navalFleetOrderSourceId}
               mapMode={mapMode}
               mapLabelDensity={settings.mapLabelDensity}
               zoomCommand={zoomCommand}
@@ -910,7 +953,7 @@ function GameAppInner() {
               onSetMapMode={actions.setMapMode}
               showMinimap={screenState !== 'TITLE_MENU'}
               hasBottomSelection={Boolean(
-                (selectedTerritory || selectedSeaArmy) &&
+                (selectedTerritory || selectedSeaArmy || selectedNavalFleet) &&
                   activeTab === 'NONE' &&
                   macroMode === 'NONE'
               )}
@@ -918,6 +961,8 @@ function GameAppInner() {
               onQuickBuildTerritory={handleQuickBuildTerritory}
               onSelectTerritory={handleMapSelectTerritory}
               onSelectSeaArmy={actions.setSelectedSeaArmyId}
+              onSelectNavalFleet={actions.setSelectedNavalFleetId}
+              onOrderNavalFleetMove={actions.orderNavalFleetMove}
               onExecuteArmyMove={actions.executeArmyMove}
               onEmbarkToSea={actions.executeEmbarkToSea}
               onDisembarkFromSea={actions.executeDisembarkFromSea}
@@ -997,30 +1042,6 @@ function GameAppInner() {
               onInspectNation={handleInspectNation}
             />
 
-            <DiplomaticOfferBanner
-              offer={incomingDiplomaticOffer}
-              nations={nations}
-              territories={territories}
-              tick={tick}
-              hidden={Boolean(
-                screenState !== 'PLAYING' ||
-                  activeTab !== 'NONE' ||
-                  activeCrisis ||
-                  activeSuccession ||
-                  showSystemModal ||
-                  showLegacyModal ||
-                  showTechTreeModal ||
-                  showWorldRankingsModal ||
-                  showCouncilModal ||
-                  showAssimilationModal ||
-                  activeWarModalId ||
-                  inspectedNationId ||
-                  pendingWarMove ||
-                  pendingWarDeclarationTargetId
-              )}
-              onRespond={actions.respondToDiplomaticOffer}
-            />
-
             <PostPeaceAssimilationBanner
               prompt={postPeaceAssimilationPrompt}
               territories={territories}
@@ -1056,6 +1077,8 @@ function GameAppInner() {
 
             <MapModePillBar
           mapMode={mapMode}
+          gameMode={gameMode}
+          playerNation={playerNation}
           macroMode={macroMode}
           macroRecruitUnitMode={macroRecruitUnitMode}
           toastMessage={toastMessage}
@@ -1064,7 +1087,7 @@ function GameAppInner() {
           batchMarchRatio={batchMarchRatio}
           territories={territories}
           hasBottomCard={Boolean(
-            (selectedTerritory || selectedSeaArmy) &&
+            (selectedTerritory || selectedSeaArmy || selectedNavalFleet) &&
               activeTab === 'NONE' &&
               macroMode === 'NONE'
           )}
@@ -1085,6 +1108,42 @@ function GameAppInner() {
           belowTraySlot={
             screenState === 'PLAYING' ? (
               <div className="flex flex-col items-start gap-1.5 pointer-events-none max-w-full">
+                <DiplomaticAlertRibbon
+                  offers={
+                    incomingDiplomaticOffers.length > 0
+                      ? incomingDiplomaticOffers
+                      : incomingDiplomaticOffer
+                      ? [incomingDiplomaticOffer]
+                      : []
+                  }
+                  justifications={warJustifications}
+                  playerNationId={playerNationId}
+                  nations={nations}
+                  territories={territories}
+                  relations={relations}
+                  wars={wars}
+                  tick={tick}
+                  hidden={Boolean(
+                    showBootSplash ||
+                      isTimelapseActive ||
+                      activeTab !== 'NONE' ||
+                      activeCrisis ||
+                      activeSuccession ||
+                      showSystemModal ||
+                      showLegacyModal ||
+                      showTechTreeModal ||
+                      showWorldRankingsModal ||
+                      showCouncilModal ||
+                      showAssimilationModal ||
+                      activeWarModalId ||
+                      inspectedNationId ||
+                      pendingWarMove ||
+                      pendingWarDeclarationTargetId ||
+                      activeCasusBelliJustificationId
+                  )}
+                  onRespondOffer={actions.respondToDiplomaticOffer}
+                  onInspectNation={handleInspectNation}
+                />
                 <LiveWarHudBadges
                   playerNationId={playerNationId}
                   nations={nations}
@@ -1177,6 +1236,30 @@ function GameAppInner() {
             />
           )}
 
+        {!selectedTerritory &&
+          !selectedSeaArmy &&
+          selectedNavalFleet &&
+          activeTab === 'NONE' &&
+          macroMode === 'NONE' && (
+            <SelectedNavalFleetBar
+              fleet={selectedNavalFleet}
+              activeBattle={selectedNavalFleetBattle}
+              playerNationId={playerNationId}
+              nations={nations}
+              territories={territories}
+              navalFleetOrderSourceId={navalFleetOrderSourceId}
+              onStartNavalFleetOrder={actions.setNavalFleetOrderSourceId}
+              onReturnToHomePort={actions.returnNavalFleetToHomePort}
+              onDisbandNavalFleet={actions.disbandNavalFleet}
+              onClear={() => actions.setSelectedNavalFleetId(null)}
+            />
+          )}
+
+        <NavalBlockadeDisasterBanner
+          alert={activeNavalBlockadeAlert}
+          onDismiss={actions.dismissNavalBlockadeAlert}
+        />
+
         <Suspense fallback={null}>
           {activeBattleOverviewTerritoryId &&
             territories[activeBattleOverviewTerritoryId] && (
@@ -1215,6 +1298,8 @@ function GameAppInner() {
               movements={movements}
               seaArmies={seaArmies}
               selectedSeaArmyId={selectedSeaArmyId}
+              navalFleets={navalFleets}
+              selectedNavalFleetId={selectedNavalFleetId}
               aiCommanderEnabled={aiCommanderEnabled}
               aiCommanderStance={aiCommanderStance}
               moveRatio={moveRatio}
@@ -1241,6 +1326,29 @@ function GameAppInner() {
                   }));
                 }
               }}
+              onSelectNavalFleet={(id) => {
+                actions.setSelectedNavalFleetId(id);
+                const fleet = navalFleets.find((f) => f.id === id);
+                if (fleet) {
+                  setFocusCoordsSignal((prev) => ({
+                    coords: fleet.coords,
+                    seq: (prev?.seq ?? 0) + 1,
+                  }));
+                }
+              }}
+              onStartNavalFleetOrder={(id) => {
+                actions.setSelectedNavalFleetId(id);
+                actions.setNavalFleetOrderSourceId(id);
+                const fleet = navalFleets.find((f) => f.id === id);
+                if (fleet) {
+                  setFocusCoordsSignal((prev) => ({
+                    coords: fleet.coords,
+                    seq: (prev?.seq ?? 0) + 1,
+                  }));
+                }
+              }}
+              onBuildNavalShip={actions.buildNavalShip}
+              onModernizeNationalNavy={actions.modernizeNationalNavy}
               onStartBatchMarch={startBatchMarchFromDrawer}
               onGatherAllArmies={actions.gatherAllArmies}
               onToggleAiCommander={actions.toggleAiCommander}
@@ -1312,7 +1420,9 @@ function GameAppInner() {
           <MehterhaneDock
             hideCompactOnMobile={Boolean(
               activeTab !== 'NONE' ||
-                (selectedTerritory && activeTab === 'NONE' && macroMode === 'NONE') ||
+                ((selectedTerritory || selectedSeaArmy || selectedNavalFleet) &&
+                  activeTab === 'NONE' &&
+                  macroMode === 'NONE') ||
                 macroMode !== 'NONE'
             )}
             dynamicWarMusic={settings.dynamicWarMusic ?? true}
@@ -1328,6 +1438,8 @@ function GameAppInner() {
               activeTab === 'NONE' &&
               macroMode === 'NONE' &&
               !selectedTerritory &&
+              !selectedSeaArmy &&
+              !selectedNavalFleet &&
               !showSystemModal &&
               !showTechTreeModal &&
               !showWorldRankingsModal &&

@@ -821,7 +821,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                     onClick={selectFullAnnexation}
                     title={
                       fullEnemyCost > availableBudget
-                        ? `Tüm ülkeyi tek savaşta ilhak etmek ${fullEnemyCost} Puan gerektirir (AoH3 Bütçe Sınırı: ${availableBudget}). Bütçenizin yettiği azami eyaleti seçer.`
+                        ? `Tüm ülkeyi tek savaşta ilhak etmek ${fullEnemyCost} Puan gerektirir (Barış Bütçe Sınırı: ${availableBudget}). Bütçenizin yettiği azami eyaleti seçer.`
                         : 'Tüm düşman şehirlerini seç'
                     }
                     className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer inline-flex items-center gap-1 ${

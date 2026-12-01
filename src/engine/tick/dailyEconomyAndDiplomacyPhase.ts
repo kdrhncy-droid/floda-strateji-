@@ -2,6 +2,7 @@ import {
   ActiveResearchProject,
   ActiveWar,
   DiplomaticEnvoy,
+  Territory,
 } from '../../types/game';
 import { BUILDINGS, getTechTreeForMode } from '../../data/world2026Data';
 import { RELIGIONS } from '../../data/religionAndCultureData';
@@ -12,13 +13,13 @@ import {
   calculateNationEconomy,
   computeCompletedRiseEraBonuses,
   computeNationManpowerCap,
-  computeNavalBlockadedTerritoryIds,
   evaluateWorldCoalitionAt100AE,
   formatGameDate,
   getOrCreateRelation,
   isAtWar,
   relationKey,
 } from '../simulationEngine';
+import { computeNavalFleetBlockadedTerritoryIds } from '../navalFleetEngine';
 import {
   evaluateMultiProvinceAiTurn,
   evaluateWeeklyUnrestAndRebellions,
@@ -42,7 +43,9 @@ import {
   getRulerModifiers,
 } from '../dynastyAndSuccessionEngine';
 import {
+  applyAiNationalInvestments,
   computeCivilizationLegacyModifiers,
+  computeNationCrimeProfile,
   computeNationLegacyBreakdown,
   getNationLegacyPoints,
 } from '../civilizationLegacyEngine';
@@ -75,12 +78,12 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
 
   const { input, nextTick, gameMode, playerNationId, settings } = ctx;
 
-  // Apply daily naval blockade unrest pressure on hostile coastal provinces blockaded by an anchored SeaArmy
-  if (ctx.nextSeaArmies.length > 0 && ctx.nextWars.length > 0) {
-    const blockadedPorts = computeNavalBlockadedTerritoryIds(
+  // Apply daily naval blockade unrest pressure on hostile coastal provinces blockaded by real NavalFleets
+  if (ctx.nextNavalFleets.length > 0 && ctx.nextWars.length > 0) {
+    const blockadedPorts = computeNavalFleetBlockadedTerritoryIds(
       ctx.nextTerritories,
       ctx.nextWars,
-      ctx.nextSeaArmies
+      ctx.nextNavalFleets
     );
     blockadedPorts.forEach((tId) => {
       const t = ctx.nextTerritories[tId];
@@ -107,6 +110,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         tick: nextTick,
         campaignDifficulty: ctx.campaignDifficulty,
         isPlayer: true,
+        navalFleets: ctx.nextNavalFleets,
       }
     );
 
@@ -693,6 +697,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
     const aiGdpByOwner: Record<string, number> = {};
     const aiCountByOwner: Record<string, number> = {};
     const aiGarrisonByOwner: Record<string, number> = {};
+    const aiOwnedByOwner: Record<string, Territory[]> = {};
     for (const t of allTerrsList) {
       if (!t) continue;
       aiGarrisonByOwner[t.ownerId] =
@@ -703,6 +708,12 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         aiGdpByOwner[t.ownerId] =
           (aiGdpByOwner[t.ownerId] || 0) +
           t.baseGdp * (1 + (t.buildings.factory || 0) * 0.14);
+        let list = aiOwnedByOwner[t.ownerId];
+        if (!list) {
+          list = [];
+          aiOwnedByOwner[t.ownerId] = list;
+        }
+        list.push(t);
       }
     }
 
@@ -745,7 +756,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
       const aiLegMods = computeCivilizationLegacyModifiers(ai);
       const aiLegacyBreakdown = computeNationLegacyBreakdown(
         ai,
-        ctx.nextTerritories
+        aiOwnedByOwner[nId] || []
       );
       const nextAiLegacyPoints = Math.min(
         5000,
@@ -760,12 +771,14 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
       const totalAiGdp = aiGdpByOwner[nId] || 0;
       const totalAiGarrison = aiGarrisonByOwner[nId] || 0;
       const weeklyStraitTolls = weeklyStraitTollsByOwner[nId] || 0;
+      const aiCrime = computeNationCrimeProfile(ai, aiOwnedByOwner[nId] || []);
       const aiLegacyEconMult =
         (aiLegMods.taxMult + aiLegMods.productionMult) * 0.5;
       const grossWeeklyGain =
         (Math.max(60, totalAiGdp * 0.92) + weeklyStraitTolls) *
         aiAdvMods.taxProductionMult *
         aiLegacyEconMult *
+        aiCrime.economyMultiplier *
         aiDiffIncomeMult;
       // Realistic military maintenance so large empires pay upkeep instead of hoarding 400k+ gold
       const weeklyAiUpkeep = Math.round(
@@ -783,6 +796,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
       const aiResearchProfile = calculateNationResearchProfile({
         nation: ai,
         territories: ctx.nextTerritories,
+        pregroupedOwnedTerritories: aiOwnedByOwner[nId] || [],
         gameMode,
         tick: nextTick,
         campaignDifficulty: ctx.campaignDifficulty,
@@ -917,6 +931,18 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
           : aiUpdatedBase;
 
       ctx.writeNation(nId, aiAfterAdvantages);
+    }
+
+    // 2A-2. Weekly AI Permanent National Investments (Capital, Justice Palace, Economy, Academy, Logistics)
+    if (
+      applyAiNationalInvestments(
+        ctx.nextNations,
+        ctx.nextTerritories,
+        playerNationId,
+        aiOwnedByOwner
+      )
+    ) {
+      ctx.nationsCloned = true;
     }
 
     // 2B. Weekly Unrest Drift & Provincial Rebellions
@@ -1230,6 +1256,24 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
     }
   }
 
+  // 2E. Daily Incoming Diplomatic Offer Queue Expiry & War Pruning
+  if (ctx.nextIncomingOffers.length > 0) {
+    const filteredOffers = ctx.nextIncomingOffers.filter((offer) => {
+      if (offer.expiresTick <= nextTick) return false;
+      const sender = ctx.nextNations[offer.fromNationId];
+      if (!sender || sender.isEliminated) return false;
+      if (isAtWar(ctx.nextWars, playerNationId, offer.fromNationId)) return false;
+      return true;
+    });
+    if (filteredOffers.length !== ctx.nextIncomingOffers.length) {
+      ctx.nextIncomingOffers = filteredOffers;
+      ctx.incomingDiplomaticOffer = filteredOffers[0] ?? null;
+      if (filteredOffers.length === 0) {
+        ctx.clearIncomingOffer = true;
+      }
+    }
+  }
+
   // 3. Multi-Province Strategic AI Decisions (Every 3 days — 2 distinct seeded actors in live campaigns)
   if (nextTick % 3 === 0) {
     const slotPasses = input.worldSeed !== undefined ? [0, 1] : [0];
@@ -1247,10 +1291,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         worldSeed: input.worldSeed,
         actorSlotOffset: slotOffset,
         warJustifications: ctx.nextWarJustifications,
-        hasActiveIncomingOffer: Boolean(
-          (input.activeIncomingOffer && !ctx.clearIncomingOffer) ||
-            ctx.incomingDiplomaticOffer
-        ),
+        hasActiveIncomingOffer: ctx.nextIncomingOffers.length >= 6,
       });
 
       if (aiRes) {
@@ -1327,14 +1368,14 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
           ctx.toasts.push(aiRes.playerAlert);
         }
         if (aiRes.incomingOffer) {
-          ctx.incomingDiplomaticOffer = aiRes.incomingOffer;
-          ctx.clearIncomingOffer = false;
-          ctx.sounds.push('TREATY');
-          if (
-            aiRes.incomingOffer.kind === 'CALL_TO_ARMS_OFFENSIVE' ||
-            aiRes.incomingOffer.kind === 'CALL_TO_ARMS_DEFENSIVE'
-          ) {
-            ctx.shouldPause = true;
+          if (ctx.enqueueIncomingOffer(aiRes.incomingOffer)) {
+            ctx.sounds.push('TREATY');
+            if (
+              aiRes.incomingOffer.kind === 'CALL_TO_ARMS_OFFENSIVE' ||
+              aiRes.incomingOffer.kind === 'CALL_TO_ARMS_DEFENSIVE'
+            ) {
+              ctx.shouldPause = true;
+            }
           }
         }
         if (aiRes.postPeaceAssimilationPrompt) {

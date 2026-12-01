@@ -5,7 +5,6 @@ import {
   adjustOccupiedUnrestDrift,
   calculateNationEconomy,
   computeNationNavalBonus,
-  computeNavalBlockadedTerritoryIds,
   getOrCreateRelation,
   getWarScoreForNation,
   isAtWar,
@@ -60,6 +59,7 @@ import {
   ArmyMovement,
   DiplomaticRelation,
   Nation,
+  NavalFleet,
   SeaArmy,
   Territory,
 } from '../types/game';
@@ -2265,17 +2265,21 @@ test('Naval warfare: coastal blockade cuts economy and increases daily unrest wh
   assert.equal(computeNationNavalBonus('792', territories), 1.16);
   assert.equal(computeNationNavalBonus('300', territories), 1);
 
-  const enemyBlockadingFleet: SeaArmy = {
-    id: 'sea_venice_1',
+  const { computeNavalFleetBlockadedTerritoryIds } = await import('./navalFleetEngine');
+  const enemyWarshipFleet: NavalFleet = {
+    id: 'nf_venice_1',
     ownerId: '300',
-    name: 'Venedik Abluka Filosu',
-    coords: [25.5, 38.0], // ~1.65° from Izmir (within 4.5° blockade radius)
-    troops: 4500,
-    units: { infantry: 3500, armor: 1000, airDrone: 0 },
+    name: 'Venedik Abluka Donanması',
+    homePortTerritoryId: 'venedik',
+    coords: [25.5, 38.0], // ~1.65° from Izmir (within warship blockade radius)
+    eraTier: 0,
+    ships: { heavy: 2, ranged: 2, fast: 1 },
+    hpPct: 100,
+    morale: 100,
   };
 
-  const blockadedIds = computeNavalBlockadedTerritoryIds(territories, wars, [
-    enemyBlockadingFleet,
+  const blockadedIds = computeNavalFleetBlockadedTerritoryIds(territories, wars, [
+    enemyWarshipFleet,
   ]);
   assert.equal(blockadedIds.has('izmir'), true);
   assert.equal(blockadedIds.has('venedik'), false);
@@ -2288,7 +2292,8 @@ test('Naval warfare: coastal blockade cuts economy and increases daily unrest wh
     [],
     wars,
     'EMPIRES_1440',
-    []
+    [],
+    { navalFleets: [] }
   );
   const econBlockaded = calculateNationEconomy(
     nations['792'],
@@ -2298,15 +2303,16 @@ test('Naval warfare: coastal blockade cuts economy and increases daily unrest wh
     [],
     wars,
     'EMPIRES_1440',
-    [enemyBlockadingFleet]
+    [],
+    { navalFleets: [enemyWarshipFleet] }
   );
   assert.ok(
     econBlockaded.taxIncome + econBlockaded.tradeIncome <
       econFree.taxIncome + econFree.tradeIncome,
-    'Naval blockade should reduce coastal tax and trade income'
+    'NavalFleet blockade should reduce coastal tax and trade income'
   );
 
-  // Full day wrap adds +1.5 unrest pressure on blockaded coastal province
+  // Full day wrap adds +1.5 unrest pressure on coastal province blockaded by enemy NavalFleet
   const tickOut = computeGameTick({
     tick: 5,
     hour: 20,
@@ -2320,7 +2326,8 @@ test('Naval warfare: coastal blockade cuts economy and increases daily unrest wh
     wars,
     battles: [],
     movements: [],
-    seaArmies: [enemyBlockadingFleet],
+    seaArmies: [],
+    navalFleets: [enemyWarshipFleet],
     newsEvents: [],
     settings: DEFAULT_GAME_SETTINGS,
   });
@@ -2433,63 +2440,88 @@ test('Naval warfare: open-sea interception applies shipyard bonus, updates war c
     },
   ];
 
-  // Equal troop counts (5,000 vs 5,000), but Ottoman 4 shipyards give decisive naval victory
-  const enemyFleet: SeaArmy = {
-    id: 'sea_enemy_1',
-    ownerId: '300',
-    name: 'Venedik Kadırga Filosu',
-    coords: [24.0, 37.5],
-    troops: 5000,
-    units: { infantry: 4000, armor: 1000, airDrone: 0 },
-  };
-
-  const arrivingFleetMove: ArmyMovement = {
-    id: 'mv_naval_attack',
+  // Equal warship compositions (3-2-2 vs 3-2-2), but Ottoman 4 shipyards grant decisive naval advantage over prolonged battle
+  const ottomanFleet: NavalFleet = {
+    id: 'nf_ott_1',
     ownerId: '792',
-    fromTerritoryId: 'izmir',
-    toTerritoryId: 'SEA_AEGEAN',
-    toCoords: [24.2, 37.6], // Within 5.5° interception radius of enemyFleet
-    targetSeaName: 'Ege Açıkları',
-    troops: 5000,
-    units: { infantry: 4000, armor: 1000, airDrone: 0 },
-    progress: 98,
-    isAttack: true,
-    isNaval: true,
+    name: 'Osmanlı Ege Donanması',
+    homePortTerritoryId: 'izmir',
+    coords: [24.2, 37.6],
+    eraTier: 0,
+    ships: { heavy: 3, ranged: 2, fast: 2 },
+    hpPct: 100,
+    morale: 100,
+  };
+  const venetianFleet: NavalFleet = {
+    id: 'nf_ven_1',
+    ownerId: '300',
+    name: 'Venedik Kadırga Donanması',
+    homePortTerritoryId: 'venedik',
+    coords: [24.0, 37.5], // Within naval engagement range
+    eraTier: 0,
+    ships: { heavy: 3, ranged: 2, fast: 2 },
+    hpPct: 100,
+    morale: 100,
   };
 
-  const out = computeGameTick({
-    tick: 12,
-    hour: 10,
-    hoursStep: 4,
-    speed: 3,
-    gameMode: 'EMPIRES_1440',
-    playerNationId: '792',
-    nations,
-    territories,
-    relations: {},
-    wars,
-    battles: [],
-    movements: [arrivingFleetMove],
-    seaArmies: [enemyFleet],
-    newsEvents: [],
-    settings: DEFAULT_GAME_SETTINGS,
-  });
+  let curNations = nations;
+  let curTerritories = territories;
+  let curWars = wars;
+  let curFleets: NavalFleet[] = [ottomanFleet, venetianFleet];
+  let curNavalBattles: any[] = [];
+  let allNews: any[] = [];
+  let observedProlongedBattle = false;
 
-  // Enemy fleet sunk, Ottoman victorious fleet anchored on sea
-  assert.equal(out.seaArmies.length, 1);
-  assert.equal(out.seaArmies[0].ownerId, '792');
-  assert.ok(out.seaArmies[0].troops > 0 && out.seaArmies[0].troops < 5000);
+  for (let day = 0; day < 24; day++) {
+    const out = computeGameTick({
+      tick: 12 + day,
+      hour: 20,
+      hoursStep: 4,
+      speed: 3,
+      gameMode: 'EMPIRES_1440',
+      playerNationId: '792',
+      nations: curNations,
+      territories: curTerritories,
+      relations: {},
+      wars: curWars,
+      battles: [],
+      movements: [],
+      seaArmies: [],
+      navalFleets: curFleets,
+      navalBattles: curNavalBattles,
+      newsEvents: [],
+      settings: DEFAULT_GAME_SETTINGS,
+    });
+    curNations = out.nations;
+    curTerritories = out.territories;
+    curWars = out.wars;
+    curFleets = out.navalFleets;
+    curNavalBattles = out.navalBattles;
+    allNews.push(...out.newsEvents);
+    if (curNavalBattles.length > 0) observedProlongedBattle = true;
+    if (observedProlongedBattle && curNavalBattles.length === 0) break;
+  }
+
+  // Naval battle lasts multiple days before resolving with Ottoman shipyard advantage
+  assert.equal(observedProlongedBattle, true, 'Naval battles must be prolonged multi-day engagements');
+  assert.equal(curNavalBattles.length, 0, 'Naval battle must conclude after multiple days');
+  const ottFleet = curFleets.find((f) => f.ownerId === '792');
+  const venFleet = curFleets.find((f) => f.ownerId === '300');
+  assert.ok(ottFleet, 'Ottoman fleet with 4 shipyards must survive victorious');
+  if (venFleet) {
+    assert.ok(Boolean(venFleet.movingToCoords), 'Defeated surviving Venetian ships must retreat toward home port');
+  }
 
   // War score and casualties updated
-  const updatedWar = out.wars.find((w) => w.id === 'war_naval_1')!;
-  assert.equal(updatedWar.attackerWarScore, 8);
-  assert.equal(updatedWar.casualtiesDefender, 5000);
+  const updatedWar = curWars.find((w) => w.id === 'war_naval_1')!;
+  assert.ok(updatedWar.attackerWarScore > 0);
+  assert.ok(updatedWar.casualtiesDefender > 0);
   assert.ok(updatedWar.casualtiesAttacker > 0);
 
   // Turkish naval victory news emitted
   assert.ok(
-    out.newsEvents.some((e) => e.title.includes('Deniz Muharebesi Zaferi')),
-    'Expected Deniz Muharebesi Zaferi news event'
+    allNews.some((e) => e.title.includes('Deniz Zaferi') || e.title.includes('Deniz Muharebesi')),
+    'Expected Turkish naval victory news event'
   );
 });
 
@@ -3027,7 +3059,7 @@ test('batchRecruitUnitsDomain supports recruiting infantry, armor, airDrone, and
   );
 });
 
-test('opposing naval fleets passing at sea and moving fleets passing anchored SeaArmies clash mid-voyage', () => {
+test('embarked land armies never battle at sea, while amphibious landing onto a NavalFleet-blockaded coast loses 70-80% immediately', () => {
   const world = initializeWorld2026('EMPIRES_1440');
   const war: ActiveWar = {
     id: 'war_naval_clash',
@@ -3042,8 +3074,8 @@ test('opposing naval fleets passing at sea and moving fleets passing anchored Se
     casualtiesDefender: 0,
   };
 
-  // Case A: Two moving naval fleets crossing paths in the Aegean Sea
-  const fleetOtt: ArmyMovement = {
+  // Case A: Two embarked land armies crossing paths at sea do NOT fight each other
+  const embarkedOtt: ArmyMovement = {
     id: 'fleet_ott_1',
     ownerId: '792',
     fromTerritoryId: '792_3',
@@ -3056,7 +3088,7 @@ test('opposing naval fleets passing at sea and moving fleets passing anchored Se
     isAttack: true,
     isNaval: true,
   };
-  const fleetByz: ArmyMovement = {
+  const embarkedByz: ArmyMovement = {
     id: 'fleet_byz_1',
     ownerId: '300',
     fromTerritoryId: '300_1',
@@ -3082,51 +3114,53 @@ test('opposing naval fleets passing at sea and moving fleets passing anchored Se
     relations: world.relations,
     wars: [war],
     battles: [],
-    movements: [fleetOtt, fleetByz],
+    movements: [embarkedOtt, embarkedByz],
     seaArmies: [],
+    navalFleets: [],
     newsEvents: [],
     settings: DEFAULT_GAME_SETTINGS,
   });
 
-  const survivingMovingFleets = outA.movements.filter(
+  const survivingTransports = outA.movements.filter(
     (m) => m.id === 'fleet_ott_1' || m.id === 'fleet_byz_1'
   );
   assert.equal(
-    survivingMovingFleets.length,
-    1,
-    'Passing hostile naval fleets must intercept each other mid-voyage so only the victor continues'
+    survivingTransports.length,
+    2,
+    'Embarked land armies at sea must NEVER fight each other'
   );
-  assert.equal(survivingMovingFleets[0].ownerId, '792');
-  assert.ok(
-    survivingMovingFleets[0].troops < 11000,
-    'Winning fleet must take combat casualties during open-sea clash'
-  );
-  assert.ok(
-    outA.newsEvents.some((ev) => ev.title.includes('Deniz Muharebesi')),
-    'Open-sea clash must log a Deniz Muharebesi news event'
-  );
+  assert.equal(survivingTransports.find((m) => m.id === 'fleet_ott_1')?.troops, 11000);
+  assert.equal(survivingTransports.find((m) => m.id === 'fleet_byz_1')?.troops, 4500);
 
-  // Case B: An amphibious invasion / moving fleet passing within 5.0° of an anchored hostile SeaArmy
-  const movingInvasion: ArmyMovement = {
+  // Case B: Amphibious landing onto a coast blockaded by an enemy NavalFleet loses 70%-80% immediately
+  const targetCoast = Object.values(world.territories).find(
+    (t) => t.ownerId === '300' && t.isCoastal
+  ) || Object.values(world.territories).find((t) => t.isCoastal)!;
+  const patchedTerrs = {
+    ...world.territories,
+    [targetCoast.id]: { ...targetCoast, ownerId: '300', garrison: 0, isCoastal: true },
+  };
+  const landingMove: ArmyMovement = {
     id: 'amph_ott_1',
     ownerId: '792',
     fromTerritoryId: '792_3',
-    toTerritoryId: '300_1',
-    fromCoords: [27.0, 39.0],
-    toCoords: [23.5, 38.0],
-    troops: 12000,
-    units: { infantry: 9000, armor: 2000, airDrone: 1000 },
-    progress: 35,
+    toTerritoryId: targetCoast.id,
+    troops: 10000,
+    units: { infantry: 8000, armor: 2000, airDrone: 0 },
+    progress: 96,
     isAttack: true,
     isNaval: true,
   };
-  const anchoredBlockade = {
-    id: 'sea_byz_guard',
+  const enemyBlockadingWarships: NavalFleet = {
+    id: 'nf_byz_guard',
     ownerId: '300',
-    name: 'Bizans Ege Filosu',
-    coords: [25.2, 38.5] as [number, number],
-    troops: 4000,
-    units: { infantry: 3500, armor: 500, airDrone: 0 },
+    name: 'Bizans Ege Donanması',
+    homePortTerritoryId: targetCoast.id,
+    coords: [targetCoast.centroid[0] - 0.8, targetCoast.centroid[1] - 0.5],
+    eraTier: 0,
+    ships: { heavy: 2, ranged: 2, fast: 1 },
+    hpPct: 100,
+    morale: 100,
   };
 
   const outB = computeGameTick({
@@ -3137,25 +3171,25 @@ test('opposing naval fleets passing at sea and moving fleets passing anchored Se
     gameMode: 'EMPIRES_1440',
     playerNationId: '792',
     nations: world.nations,
-    territories: world.territories,
+    territories: patchedTerrs,
     relations: world.relations,
     wars: [war],
     battles: [],
-    movements: [movingInvasion],
-    seaArmies: [anchoredBlockade],
+    movements: [landingMove],
+    seaArmies: [],
+    navalFleets: [enemyBlockadingWarships],
     newsEvents: [],
     settings: DEFAULT_GAME_SETTINGS,
   });
 
-  assert.equal(
-    outB.seaArmies?.some((s) => s.id === 'sea_byz_guard'),
-    false,
-    'Weaker anchored hostile SeaArmy in the path of a stronger fleet must be intercepted and sunk mid-voyage'
-  );
-  const survInvasion = outB.movements.find((m) => m.id === 'amph_ott_1');
+  assert.ok(outB.navalBlockadeDisasterAlert, 'Player must receive blockade disaster alert on landing into hostile warship blockade');
   assert.ok(
-    survInvasion && survInvasion.troops < 12000,
-    'Victorious moving fleet must continue its voyage after defeating the anchored blockade fleet'
+    outB.navalBlockadeDisasterAlert.lossPct >= 70 && outB.navalBlockadeDisasterAlert.lossPct <= 80,
+    `Expected 70%-80% landing loss, got ${outB.navalBlockadeDisasterAlert.lossPct}%`
+  );
+  assert.ok(
+    outB.newsEvents.some((ev) => ev.title.includes('Abluka Kıyımı')),
+    'Blockade landing massacre must log Abluka Kıyımı news'
   );
 });
 

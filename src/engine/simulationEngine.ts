@@ -8,6 +8,7 @@ import {
   DiplomaticRelation,
   GameModeId,
   Nation,
+  NavalFleet,
   SeaArmy,
   Territory,
   ResourceType,
@@ -20,6 +21,7 @@ import {
 } from "./researchAndAdvantagesEngine";
 import {
   computeCivilizationLegacyModifiers,
+  computeNationCrimeProfile,
   computeNationLegacyBreakdown,
 } from "./civilizationLegacyEngine";
 import {
@@ -44,6 +46,10 @@ import {
   formatGameDate,
   resolveSeaRegionName,
 } from "./core/combatAndNavalCalc";
+import {
+  computeNationNavalUpkeep,
+  computeNavalFleetBlockadedTerritoryIds,
+} from "./navalFleetEngine";
 
 export {
   adjustAggressiveExpansionGain,
@@ -97,6 +103,8 @@ export interface NationEconomyBreakdown {
   vassalIncome: number;
   vassalTributeOut: number;
   militaryUpkeep: number;
+  navalUpkeep?: number;
+  totalWarships?: number;
   inflationPenalty: number;
   inflationRelief: number;
   netDailyGold: number;
@@ -111,6 +119,9 @@ export interface NationEconomyBreakdown {
   activeWarCount?: number;
   warExhaustion?: number;
   warUpkeepSurchargePct?: number;
+  crimeRatePct: number;
+  crimeEconomyPenaltyPct: number;
+  crimeGoldLoss: number;
 }
 
 type ResourceEconomicEffect = {
@@ -295,6 +306,7 @@ export function calculateNationEconomy(
     tick?: number;
     campaignDifficulty?: CampaignDifficulty;
     isPlayer?: boolean;
+    navalFleets?: NavalFleet[];
   }
 ): NationEconomyBreakdown {
   const allHeldTerritories = Object.values(territories).filter(
@@ -343,11 +355,14 @@ export function calculateNationEconomy(
   ).length;
   const warExhaustion = Math.max(0, Math.min(100, nation.warExhaustion || 0));
 
-  const navalBlockadedSet = computeNavalBlockadedTerritoryIds(
-    territories,
-    wars,
-    seaArmies
-  );
+  const navalBlockadedSet =
+    options?.navalFleets !== undefined
+      ? computeNavalFleetBlockadedTerritoryIds(
+          territories,
+          wars,
+          options.navalFleets
+        )
+      : computeNavalBlockadedTerritoryIds(territories, wars, seaArmies);
 
   // Occupying armies stationed inside wartime-occupied cities still belong to `nation` and require upkeep!
   allHeldTerritories.forEach((t) => {
@@ -525,7 +540,9 @@ export function calculateNationEconomy(
   if (unlockedTechs.includes('eco_12')) taxTechMult += 0.2;
   if (enactedReforms.includes('ref_free_trade_zones')) taxTechMult += 0.2;
 
-  const taxIncome = Math.round(
+  const crimeProfile = computeNationCrimeProfile(nation, territories);
+
+  const rawTaxIncome = Math.round(
     (baseProduction + mintTaxBase) *
       0.42 *
       taxRateFactor *
@@ -535,6 +552,7 @@ export function calculateNationEconomy(
       difficultyIncomeMult *
       warEconomyDrag
   );
+  const taxIncome = Math.round(rawTaxIncome * crimeProfile.economyMultiplier);
 
   let prodMult = 1 + ((budget.economy || 25) - 25) * 0.008;
   prodMult += resourceEffects.productionPct / 100;
@@ -556,7 +574,7 @@ export function calculateNationEconomy(
   if (unlockedTechs.includes('sci_10')) prodMult += 0.25;
   if (unlockedTechs.includes('sci_12b')) prodMult += 0.15;
 
-  const productionIncome = Math.round(
+  const rawProductionIncome = Math.round(
     baseProduction *
       0.37 *
       prodMult *
@@ -564,6 +582,13 @@ export function calculateNationEconomy(
       advMods.taxProductionMult *
       difficultyIncomeMult *
       warEconomyDrag
+  );
+  const productionIncome = Math.round(
+    rawProductionIncome * crimeProfile.economyMultiplier
+  );
+  const crimeGoldLoss = Math.max(
+    0,
+    rawTaxIncome - taxIncome + (rawProductionIncome - productionIncome)
   );
 
   let tradeAgreementCount = 0;
@@ -711,10 +736,17 @@ export function calculateNationEconomy(
     unassimilatedProvinceCount * 4.5 * adminCostMult +
       Math.max(0, ownedTerritories.length - 36) * 2.8 * adminCostMult
   );
+  const navalUpkeepInfo = computeNationNavalUpkeep(
+    nation.id,
+    options?.navalFleets || []
+  );
+  const navalUpkeep = navalUpkeepInfo.dailyUpkeepGold;
   const militaryUpkeep =
     Math.round(
       (effectiveUpkeepTroops / 1000) * upkeepPerThousand * warUpkeepMult
-    ) + overextensionUpkeep;
+    ) +
+    overextensionUpkeep +
+    navalUpkeep;
 
   const grossIncome = taxIncome + productionIncome + tradeIncome + vassalIncome;
   const incomeAfterTribute = grossIncome - vassalTributeOut;
@@ -802,6 +834,8 @@ export function calculateNationEconomy(
     vassalIncome,
     vassalTributeOut,
     militaryUpkeep,
+    navalUpkeep,
+    totalWarships: navalUpkeepInfo.totalWarships,
     inflationPenalty,
     inflationRelief: Number(
       (
@@ -823,6 +857,9 @@ export function calculateNationEconomy(
     activeWarCount,
     warExhaustion,
     warUpkeepSurchargePct: Math.round((warUpkeepMult - 1) * 100),
+    crimeRatePct: crimeProfile.crimeRatePct,
+    crimeEconomyPenaltyPct: crimeProfile.crimeEconomyPenaltyPct,
+    crimeGoldLoss,
   };
 }
 

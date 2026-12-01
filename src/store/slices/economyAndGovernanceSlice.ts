@@ -11,6 +11,7 @@ import {
   enactReformDomain,
   formEmpireDomain,
   investInCapitalDevelopmentDomain,
+  investInJusticePalaceDomain,
   investInLogisticsMobilizationDomain,
   investInMilitaryAcademyDomain,
   investInProvinceEconomyDomain,
@@ -72,6 +73,7 @@ type EconomyAndGovernanceSliceKeys =
   | 'investInMilitaryAcademy'
   | 'investInLogisticsMobilization'
   | 'investInCapitalDevelopment'
+  | 'investInJusticePalace'
   | 'enactReform'
   | 'hireCourtAdvisor'
   | 'promoteCourtAdvisor'
@@ -431,6 +433,15 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
   investInCapitalDevelopment: () =>
     set((s) =>
       investInCapitalDevelopmentDomain({
+        nations: s.nations,
+        territories: s.territories,
+        playerNationId: s.playerNationId,
+      })
+    ),
+
+  investInJusticePalace: () =>
+    set((s) =>
+      investInJusticePalaceDomain({
         nations: s.nations,
         territories: s.territories,
         playerNationId: s.playerNationId,

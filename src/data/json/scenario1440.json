@@ -622,6 +622,9 @@
         "380_TRN": "Torino",
         "380_BRI": "Bari",
         "300_CRT": "Girit",
+        "300_RHO": "Rodos (Hospitalier)",
+        "300_CHI": "Sakız",
+        "300_CYC": "Nakşa (Kikladlar)",
         "008_SHK": "İşkodra"
       }
     },
@@ -1411,7 +1414,7 @@
     {
       "tag": "MNG",
       "id": "156",
-      "name": "Ming Hanedanı (Çin)",
+      "name": "Ming Hanedanı",
       "flagCode": "MİN",
       "color": "#B85D28",
       "ideology": "MONARCHY",
@@ -1771,6 +1774,14 @@
     "792_TKD": "OTT",
     "300_CFU": "VEN",
     "300_RHO": "VEN",
+    "300_LES": "VEN",
+    "300_CHI": "VEN",
+    "300_CYC": "VEN",
+    "724_PMI": "CAS",
+    "470": "CAS",
+    "292": "CAS",
+    "048": "NAJ",
+    "702": "MLC",
     "792_ERZ": "AKK",
     "792_VAN": "AKK",
     "792_DYB": "AKK",

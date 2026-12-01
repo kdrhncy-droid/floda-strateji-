@@ -318,7 +318,7 @@ const LEGACY_PRECIOUS_RESOURCES: Partial<Record<ResourceType, number>> = {
 
 export function computeNationLegacyBreakdown(
   nation: Nation | null | undefined,
-  territories: Record<string, Territory>
+  territories: Record<string, Territory> | Territory[]
 ): NationLegacyBreakdown {
   if (!nation || nation.isEliminated) {
     return {
@@ -350,7 +350,11 @@ export function computeNationLegacyBreakdown(
   const seenResources = new Set<ResourceType>();
   let resourcesMonthly = 0;
 
-  for (const t of Object.values(territories)) {
+  const list = Array.isArray(territories)
+    ? territories
+    : Object.values(territories);
+  for (let i = 0; i < list.length; i++) {
+    const t = list[i];
     if (!t || t.ownerId !== nation.id || t.isOccupied) continue;
     const b = t.buildings || {};
     monumentLevels += b.monument || 0;
@@ -367,9 +371,10 @@ export function computeNationLegacyBreakdown(
 
   // AoH3-inspired Legacy building generation + Permanent Capital Investment (+0.5/mo per tier):
   // Monument: +0.35/mo, National Museum: +1.65/mo, Royal/Capital Palace: +1.85/mo, University/Observatory: +0.20/mo
+  const capitalInvMax = getNationInvestmentMaxTier(nation, 'capital');
   const capitalInvTier = Math.max(
     0,
-    Math.min(10, Math.floor(nation.capitalInvestmentTier ?? 0))
+    Math.min(capitalInvMax, Math.floor(nation.capitalInvestmentTier ?? 0))
   );
   const buildingsMonthly = Number(
     (
@@ -468,6 +473,8 @@ export function computeCivilizationLegacyModifiers(
         | 'militaryAcademyTier'
         | 'logisticsInvestmentTier'
         | 'capitalInvestmentTier'
+        | 'justicePalaceTier'
+        | 'techAdvantages'
         | 'advisors'
         | 'battleTacticId'
       >
@@ -497,23 +504,38 @@ export function computeCivilizationLegacyModifiers(
 
   const econInvTier = Math.max(
     0,
-    Math.min(10, Math.floor(nation?.economyInvestmentTier ?? 0))
+    Math.min(
+      getNationInvestmentMaxTier(nation, 'economy'),
+      Math.floor(nation?.economyInvestmentTier ?? 0)
+    )
   );
   const resInvTier = Math.max(
     0,
-    Math.min(10, Math.floor(nation?.researchInvestmentTier ?? 0))
+    Math.min(
+      getNationInvestmentMaxTier(nation, 'research'),
+      Math.floor(nation?.researchInvestmentTier ?? 0)
+    )
   );
   const milAcademyTier = Math.max(
     0,
-    Math.min(10, Math.floor(nation?.militaryAcademyTier ?? 0))
+    Math.min(
+      getNationInvestmentMaxTier(nation, 'military'),
+      Math.floor(nation?.militaryAcademyTier ?? 0)
+    )
   );
   const logisticsTier = Math.max(
     0,
-    Math.min(10, Math.floor(nation?.logisticsInvestmentTier ?? 0))
+    Math.min(
+      getNationInvestmentMaxTier(nation, 'logistics'),
+      Math.floor(nation?.logisticsInvestmentTier ?? 0)
+    )
   );
   const capitalInvTier = Math.max(
     0,
-    Math.min(10, Math.floor(nation?.capitalInvestmentTier ?? 0))
+    Math.min(
+      getNationInvestmentMaxTier(nation, 'capital'),
+      Math.floor(nation?.capitalInvestmentTier ?? 0)
+    )
   );
 
   const taxMap = [0, 4, 8, 13];
@@ -761,24 +783,79 @@ export function computeInvestInProvinceEconomyCost(
 
 export const MAX_NATIONAL_INVESTMENT_TIER = 10;
 
+export type NationalInvestmentKind =
+  | 'capital'
+  | 'military'
+  | 'logistics'
+  | 'justice'
+  | 'economy'
+  | 'research';
+
+/**
+ * Computes the dynamic maximum tier for a permanent national investment.
+ * Base cap is 10; unlocking the corresponding Technology Advantage (+2 per tier, up to 5 tiers)
+ * raises the maximum cap up to 20 for Capital, Military Academy, Logistics, and Justice Palace.
+ */
+export function getNationInvestmentMaxTier(
+  nation: Pick<Nation, 'techAdvantages'> | null | undefined,
+  kind: NationalInvestmentKind
+): number {
+  const adv = nation?.techAdvantages;
+  let advTier = 0;
+  if (kind === 'capital') advTier = adv?.MAX_CAPITAL_LEVEL ?? 0;
+  else if (kind === 'military') advTier = adv?.MAX_MILITARY_ACADEMY_LEVEL ?? 0;
+  else if (kind === 'logistics') advTier = adv?.MAX_LOGISTICS_LEVEL ?? 0;
+  else if (kind === 'justice') advTier = adv?.MAX_JUSTICE_PALACE_LEVEL ?? 0;
+  const clampedAdv = Math.max(
+    0,
+    Math.min(5, Math.floor(Number.isFinite(advTier) ? advTier : 0))
+  );
+  return MAX_NATIONAL_INVESTMENT_TIER + clampedAdv * 2;
+}
+
+/**
+ * Steep progressive cost formula for national investments:
+ * Every level becomes substantially more expensive so permanent national institutions
+ * require genuine long-term fiscal commitment instead of cheap spamming.
+ */
+function computeSteepInvestmentCost(
+  baseGold: number,
+  stepGold: number,
+  baseLegacy: number,
+  currentTier: number,
+  discountMult = 1
+): { goldCost: number; legacyCost: number } {
+  const expGold =
+    baseGold * Math.pow(1.38, currentTier) + currentTier * stepGold;
+  const goldCost = Math.round(expGold * discountMult);
+  const legacyCost = Math.round(
+    baseLegacy + currentTier * 7 + Math.floor(currentTier * currentTier * 0.9)
+  );
+  return { goldCost, legacyCost };
+}
+
 export function computeNationalTaxInfrastructureCost(nation: Nation): {
   currentTier: number;
   maxTier: number;
   goldCost: number;
   legacyCost: number;
 } {
+  const maxTier = getNationInvestmentMaxTier(nation, 'economy');
   const currentTier = Math.max(
     0,
-    Math.min(MAX_NATIONAL_INVESTMENT_TIER, Math.floor(nation.economyInvestmentTier ?? 0))
+    Math.min(maxTier, Math.floor(nation.economyInvestmentTier ?? 0))
   );
   const legMods = computeCivilizationLegacyModifiers(nation);
-  const goldCost = Math.round(
-    (360 + currentTier * 165) * legMods.investEconomyCostMult
+  const { goldCost, legacyCost } = computeSteepInvestmentCost(
+    1150,
+    320,
+    18,
+    currentTier,
+    legMods.investEconomyCostMult
   );
-  const legacyCost = 8 + currentTier * 4;
   return {
     currentTier,
-    maxTier: MAX_NATIONAL_INVESTMENT_TIER,
+    maxTier,
     goldCost,
     legacyCost,
   };
@@ -790,15 +867,20 @@ export function computeResearchAcademyInvestmentCost(nation: Nation): {
   goldCost: number;
   legacyCost: number;
 } {
+  const maxTier = getNationInvestmentMaxTier(nation, 'research');
   const currentTier = Math.max(
     0,
-    Math.min(MAX_NATIONAL_INVESTMENT_TIER, Math.floor(nation.researchInvestmentTier ?? 0))
+    Math.min(maxTier, Math.floor(nation.researchInvestmentTier ?? 0))
   );
-  const goldCost = Math.round(380 + currentTier * 175);
-  const legacyCost = 9 + currentTier * 4;
+  const { goldCost, legacyCost } = computeSteepInvestmentCost(
+    1250,
+    340,
+    20,
+    currentTier
+  );
   return {
     currentTier,
-    maxTier: MAX_NATIONAL_INVESTMENT_TIER,
+    maxTier,
     goldCost,
     legacyCost,
   };
@@ -810,15 +892,20 @@ export function computeMilitaryAcademyInvestmentCost(nation: Nation): {
   goldCost: number;
   legacyCost: number;
 } {
+  const maxTier = getNationInvestmentMaxTier(nation, 'military');
   const currentTier = Math.max(
     0,
-    Math.min(MAX_NATIONAL_INVESTMENT_TIER, Math.floor(nation.militaryAcademyTier ?? 0))
+    Math.min(maxTier, Math.floor(nation.militaryAcademyTier ?? 0))
   );
-  const goldCost = Math.round(400 + currentTier * 185);
-  const legacyCost = 9 + currentTier * 4;
+  const { goldCost, legacyCost } = computeSteepInvestmentCost(
+    1350,
+    380,
+    20,
+    currentTier
+  );
   return {
     currentTier,
-    maxTier: MAX_NATIONAL_INVESTMENT_TIER,
+    maxTier,
     goldCost,
     legacyCost,
   };
@@ -830,18 +917,22 @@ export function computeLogisticsInvestmentCost(nation: Nation): {
   goldCost: number;
   legacyCost: number;
 } {
+  const maxTier = getNationInvestmentMaxTier(nation, 'logistics');
   const currentTier = Math.max(
     0,
-    Math.min(MAX_NATIONAL_INVESTMENT_TIER, Math.floor(nation.logisticsInvestmentTier ?? 0))
+    Math.min(maxTier, Math.floor(nation.logisticsInvestmentTier ?? 0))
   );
   const legMods = computeCivilizationLegacyModifiers(nation);
-  const goldCost = Math.round(
-    (350 + currentTier * 160) * legMods.investEconomyCostMult
+  const { goldCost, legacyCost } = computeSteepInvestmentCost(
+    1100,
+    310,
+    18,
+    currentTier,
+    legMods.investEconomyCostMult
   );
-  const legacyCost = 8 + currentTier * 4;
   return {
     currentTier,
-    maxTier: MAX_NATIONAL_INVESTMENT_TIER,
+    maxTier,
     goldCost,
     legacyCost,
   };
@@ -853,19 +944,340 @@ export function computeCapitalInvestmentCost(nation: Nation): {
   goldCost: number;
   legacyCost: number;
 } {
+  const maxTier = getNationInvestmentMaxTier(nation, 'capital');
   const currentTier = Math.max(
     0,
-    Math.min(MAX_NATIONAL_INVESTMENT_TIER, Math.floor(nation.capitalInvestmentTier ?? 0))
+    Math.min(maxTier, Math.floor(nation.capitalInvestmentTier ?? 0))
   );
   const legMods = computeCivilizationLegacyModifiers(nation);
-  const goldCost = Math.round(
-    (420 + currentTier * 190) * legMods.investEconomyCostMult
+  const { goldCost, legacyCost } = computeSteepInvestmentCost(
+    1400,
+    400,
+    22,
+    currentTier,
+    legMods.investEconomyCostMult
   );
-  const legacyCost = 10 + currentTier * 4;
   return {
     currentTier,
-    maxTier: MAX_NATIONAL_INVESTMENT_TIER,
+    maxTier,
     goldCost,
     legacyCost,
   };
+}
+
+export function computeJusticePalaceInvestmentCost(nation: Nation): {
+  currentTier: number;
+  maxTier: number;
+  goldCost: number;
+  legacyCost: number;
+} {
+  const maxTier = getNationInvestmentMaxTier(nation, 'justice');
+  const currentTier = Math.max(
+    0,
+    Math.min(maxTier, Math.floor(nation.justicePalaceTier ?? 0))
+  );
+  const legMods = computeCivilizationLegacyModifiers(nation);
+  const { goldCost, legacyCost } = computeSteepInvestmentCost(
+    1250,
+    360,
+    20,
+    currentTier,
+    legMods.investEconomyCostMult
+  );
+  return {
+    currentTier,
+    maxTier,
+    goldCost,
+    legacyCost,
+  };
+}
+
+export interface NationCrimeProfile {
+  crimeRatePct: number; // 0 .. 48%
+  crimeEconomyPenaltyPct: number; // 0 .. 40.8% reduction on tax & production
+  economyMultiplier: number; // 0.59 .. 1.0
+  justicePalaceTier: number;
+  justiceReductionPct: number;
+  courthouseReductionPct: number;
+  baseCrimeDriversPct: number;
+}
+
+/**
+ * Computes a nation's domestic Crime Rate (Suç Oranı) and resulting economic penalty.
+ * Higher unrest, low stability, war exhaustion, and large unpoliced territories raise crime;
+ * upgrading Adalet Sarayı (Palace of Justice) and building provincial courthouses reduces crime
+ * and protects national tax & production output.
+ */
+export function computeNationCrimeProfile(
+  nation: Nation | null | undefined,
+  territories: Record<string, Territory> | Territory[]
+): NationCrimeProfile {
+  if (!nation || nation.isEliminated) {
+    return {
+      crimeRatePct: 0,
+      crimeEconomyPenaltyPct: 0,
+      economyMultiplier: 1,
+      justicePalaceTier: 0,
+      justiceReductionPct: 0,
+      courthouseReductionPct: 0,
+      baseCrimeDriversPct: 0,
+    };
+  }
+
+  let ownedCount = 0;
+  let unrestSum = 0;
+  let courthouseSum = 0;
+  let unassimilatedCount = 0;
+
+  if (Array.isArray(territories)) {
+    for (let i = 0; i < territories.length; i++) {
+      const t = territories[i];
+      if (!t || t.ownerId !== nation.id || t.isOccupied) continue;
+      ownedCount++;
+      unrestSum += Math.max(0, Math.min(100, t.unrest || 0));
+      courthouseSum += t.buildings?.courthouse || 0;
+      if ((t.assimilation ?? 100) < 95 && t.coreOwnerId !== nation.id) {
+        unassimilatedCount++;
+      }
+    }
+  } else {
+    for (const k in territories) {
+      const t = territories[k];
+      if (!t || t.ownerId !== nation.id || t.isOccupied) continue;
+      ownedCount++;
+      unrestSum += Math.max(0, Math.min(100, t.unrest || 0));
+      courthouseSum += t.buildings?.courthouse || 0;
+      if ((t.assimilation ?? 100) < 95 && t.coreOwnerId !== nation.id) {
+        unassimilatedCount++;
+      }
+    }
+  }
+
+  const avgUnrest = ownedCount > 0 ? unrestSum / ownedCount : 0;
+  const avgCourthouse = ownedCount > 0 ? courthouseSum / ownedCount : 0;
+  const unassimilatedRatio =
+    ownedCount > 0 ? unassimilatedCount / ownedCount : 0;
+
+  const stability = Math.max(0, Math.min(100, nation.stability ?? 70));
+  const warExhaustion = Math.max(0, Math.min(100, nation.warExhaustion ?? 0));
+
+  const sprawlCrime = Math.min(14, ownedCount * 0.34);
+  const unrestCrime = avgUnrest * 0.28;
+  const stabilityCrime = Math.max(0, 75 - stability) * 0.24;
+  const warCrime = warExhaustion * 0.14;
+  const frontierCrime = unassimilatedRatio * 6.5;
+
+  const baseCrimeDriversPct = Number(
+    (
+      6.5 +
+      sprawlCrime +
+      unrestCrime +
+      stabilityCrime +
+      warCrime +
+      frontierCrime
+    ).toFixed(1)
+  );
+
+  const maxJustice = getNationInvestmentMaxTier(nation, 'justice');
+  const justicePalaceTier = Math.max(
+    0,
+    Math.min(maxJustice, Math.floor(nation.justicePalaceTier ?? 0))
+  );
+  const justiceReductionPct = Number((justicePalaceTier * 2.8).toFixed(1));
+  const courthouseReductionPct = Number(
+    Math.min(9, avgCourthouse * 2.5).toFixed(1)
+  );
+  const highStabilityRelief = Math.max(0, stability - 80) * 0.15;
+
+  const crimeRatePct = Number(
+    Math.max(
+      0,
+      Math.min(
+        48,
+        baseCrimeDriversPct -
+          justiceReductionPct -
+          courthouseReductionPct -
+          highStabilityRelief
+      )
+    ).toFixed(1)
+  );
+
+  const crimeEconomyPenaltyPct = Number((crimeRatePct * 0.85).toFixed(1));
+  const economyMultiplier = Number(
+    Math.max(0.55, 1 - crimeEconomyPenaltyPct / 100).toFixed(4)
+  );
+
+  return {
+    crimeRatePct,
+    crimeEconomyPenaltyPct,
+    economyMultiplier,
+    justicePalaceTier,
+    justiceReductionPct,
+    courthouseReductionPct,
+    baseCrimeDriversPct,
+  };
+}
+
+/**
+ * Weekly AI permanent national investment pass:
+ * Allows AI countries with surplus treasury and Civilization Legacy Points to upgrade
+ * Capital, Justice Palace, Economy, Research, Military Academy, and Logistics so that
+ * players inspecting foreign countries see living, competing state investments.
+ */
+export function applyAiNationalInvestments(
+  nations: Record<string, Nation>,
+  territories: Record<string, Territory>,
+  playerNationId: string,
+  pregroupedOwnedTerritories?: Record<string, Territory[]>
+): boolean {
+  let anyChanged = false;
+  let ownedByOwner = pregroupedOwnedTerritories;
+
+  for (const nId in nations) {
+    const nation = nations[nId];
+    if (!nation || nation.isEliminated || nation.id === playerNationId) continue;
+    const availableLegacy = getNationLegacyPoints(nation);
+    if (nation.treasury < 1500 || availableLegacy < 20) continue;
+
+    if (!ownedByOwner) {
+      ownedByOwner = {};
+      for (const tId in territories) {
+        const t = territories[tId];
+        if (!t || t.isOccupied) continue;
+        let list = ownedByOwner[t.ownerId];
+        if (!list) {
+          list = [];
+          ownedByOwner[t.ownerId] = list;
+        }
+        list.push(t);
+      }
+    }
+
+    const crime = computeNationCrimeProfile(nation, ownedByOwner[nation.id] || []);
+    const personality = nation.aiPersonality || 'DEFENDER';
+    const costMult = computeCivilizationLegacyModifiers(nation).investEconomyCostMult;
+
+    type Candidate = {
+      kind: NationalInvestmentKind;
+      field:
+        | 'capitalInvestmentTier'
+        | 'justicePalaceTier'
+        | 'economyInvestmentTier'
+        | 'researchInvestmentTier'
+        | 'militaryAcademyTier'
+        | 'logisticsInvestmentTier';
+      cost: {
+        currentTier: number;
+        maxTier: number;
+        goldCost: number;
+        legacyCost: number;
+      };
+      priority: number;
+    };
+
+    const makeCost = (
+      kind: NationalInvestmentKind,
+      rawTier: number | undefined
+    ) => {
+      const maxTier = getNationInvestmentMaxTier(nation, kind);
+      const currentTier = Math.max(0, Math.min(maxTier, Math.floor(rawTier ?? 0)));
+      const [baseGold, stepGold, baseLegacy, mult] =
+        kind === 'justice'
+          ? [1200, 340, 19, costMult]
+          : kind === 'capital'
+          ? [1400, 410, 22, costMult]
+          : kind === 'economy'
+          ? [1150, 320, 18, costMult]
+          : kind === 'military'
+          ? [1350, 380, 20, 1]
+          : kind === 'logistics'
+          ? [1100, 310, 18, costMult]
+          : [1250, 340, 20, 1];
+      const { goldCost, legacyCost } = computeSteepInvestmentCost(
+        baseGold,
+        stepGold,
+        baseLegacy,
+        currentTier,
+        mult
+      );
+      return { currentTier, maxTier, goldCost, legacyCost };
+    };
+
+    const candidates: Candidate[] = [
+      {
+        kind: 'justice',
+        field: 'justicePalaceTier',
+        cost: makeCost('justice', nation.justicePalaceTier),
+        priority:
+          crime.crimeRatePct >= 14
+            ? 110 + crime.crimeRatePct
+            : crime.crimeRatePct >= 8
+            ? 75
+            : 30,
+      },
+      {
+        kind: 'capital',
+        field: 'capitalInvestmentTier',
+        cost: makeCost('capital', nation.capitalInvestmentTier),
+        priority: personality === 'MERCHANT' ? 92 : 78,
+      },
+      {
+        kind: 'economy',
+        field: 'economyInvestmentTier',
+        cost: makeCost('economy', nation.economyInvestmentTier),
+        priority: personality === 'MERCHANT' ? 96 : 74,
+      },
+      {
+        kind: 'military',
+        field: 'militaryAcademyTier',
+        cost: makeCost('military', nation.militaryAcademyTier),
+        priority:
+          personality === 'CONQUEROR' || personality === 'REVANCHIST' ? 95 : 64,
+      },
+      {
+        kind: 'logistics',
+        field: 'logisticsInvestmentTier',
+        cost: makeCost('logistics', nation.logisticsInvestmentTier),
+        priority:
+          personality === 'CONQUEROR' || personality === 'DEFENDER' ? 80 : 62,
+      },
+      {
+        kind: 'research',
+        field: 'researchInvestmentTier',
+        cost: makeCost('research', nation.researchInvestmentTier),
+        priority: personality === 'MERCHANT' ? 84 : 66,
+      },
+    ];
+
+    // Prefer balanced growth: lower tiers receive a diversity boost
+    let best: Candidate | null = null;
+    let bestScore = -Infinity;
+    for (const c of candidates) {
+      if (c.cost.currentTier >= c.cost.maxTier) continue;
+      // Keep a treasury buffer so AI never bankrupts itself for wars/recruitment
+      if (nation.treasury < c.cost.goldCost * 1.35) continue;
+      if (availableLegacy < c.cost.legacyCost) continue;
+      const score = c.priority - c.cost.currentTier * 9;
+      if (score > bestScore) {
+        bestScore = score;
+        best = c;
+      }
+    }
+
+    if (!best) continue;
+    const nextTier = best.cost.currentTier + 1;
+    nations[nation.id] = {
+      ...nation,
+      treasury: Math.round(nation.treasury - best.cost.goldCost),
+      legacyPoints: Number((availableLegacy - best.cost.legacyCost).toFixed(2)),
+      [best.field]: nextTier,
+      stability:
+        best.kind === 'justice'
+          ? Math.min(100, Number(((nation.stability ?? 70) + 1.5).toFixed(1)))
+          : nation.stability,
+    };
+    anyChanged = true;
+  }
+
+  return anyChanged;
 }

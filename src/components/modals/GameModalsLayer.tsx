@@ -313,6 +313,7 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
               actions.investInLogisticsMobilization
             }
             onInvestInCapitalDevelopment={actions.investInCapitalDevelopment}
+            onInvestInJusticePalace={actions.investInJusticePalace}
             onOpenTechTree={() => setShowTechTreeModal(true)}
             onOpenLegacyModal={onOpenLegacyModal}
             onOpenAdvantages={() => {
@@ -366,6 +367,7 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
               actions.investInLogisticsMobilization
             }
             onInvestInCapitalDevelopment={actions.investInCapitalDevelopment}
+            onInvestInJusticePalace={actions.investInJusticePalace}
             onOpenLegacyModal={onOpenLegacyModal}
             seaArmies={seaArmies}
           />

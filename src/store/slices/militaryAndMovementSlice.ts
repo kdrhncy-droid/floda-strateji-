@@ -26,6 +26,13 @@ import {
   recruitUnitDomain,
   siegeBombardmentDomain,
 } from '../../engine/empireAndArmyActions';
+import {
+  buildNavalShipDomain,
+  disbandNavalFleetDomain,
+  modernizeNationalNavyDomain,
+  orderNavalFleetMoveDomain,
+  returnNavalFleetToHomePortDomain,
+} from '../../engine/actions/navalFleetActions';
 import { evaluatePlayerAiCommander } from '../../engine/playerAiCommander';
 import { resolveTacticalBattleOutcomeDomain } from '../../engine/diplomacyAndWarActions';
 import { sound } from '../../utils/soundEngine';
@@ -57,6 +64,11 @@ type MilitaryAndMovementSliceKeys =
   | 'executeEmbarkToSea'
   | 'executeDisembarkFromSea'
   | 'disbandSeaArmy'
+  | 'buildNavalShip'
+  | 'orderNavalFleetMove'
+  | 'returnNavalFleetToHomePort'
+  | 'disbandNavalFleet'
+  | 'modernizeNationalNavy'
   | 'mergeNeighborArmies'
   | 'gatherAllArmies'
   | 'disbandArmy'
@@ -148,6 +160,8 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         wars: s.wars,
         battles: s.battles,
         movements: s.movements,
+        seaArmies: s.seaArmies,
+        navalFleets: s.navalFleets,
         stance: s.aiCommanderStance,
       });
       if (immediateRes) {
@@ -720,8 +734,11 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         targetSeaArmyId,
         territories: s.territories,
         nations: s.nations,
+        relations: s.relations,
+        wars: s.wars,
         movements: s.movements,
         seaArmies: s.seaArmies,
+        navalFleets: s.navalFleets,
         playerNationId: s.playerNationId,
         moveRatio: s.moveRatio,
         speed: s.speed,
@@ -777,6 +794,69 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
       return cleanedPatch;
     }),
 
+  buildNavalShip: (territoryId, shipClass, count = 1) =>
+    set((s) =>
+      buildNavalShipDomain({
+        territoryId,
+        shipClass,
+        count,
+        territories: s.territories,
+        nations: s.nations,
+        navalFleets: s.navalFleets,
+        playerNationId: s.playerNationId,
+        gameMode: s.gameMode,
+      })
+    ),
+
+  orderNavalFleetMove: (fleetId, targetCoords, isTargetLand = false, targetTerritoryId = null) =>
+    set((s) =>
+      orderNavalFleetMoveDomain({
+        fleetId,
+        targetCoords,
+        isTargetLand,
+        targetTerritoryId,
+        territories: s.territories,
+        nations: s.nations,
+        relations: s.relations,
+        wars: s.wars,
+        navalFleets: s.navalFleets,
+        playerNationId: s.playerNationId,
+        speed: s.speed,
+      })
+    ),
+
+  returnNavalFleetToHomePort: (fleetId) =>
+    set((s) =>
+      returnNavalFleetToHomePortDomain({
+        fleetId,
+        territories: s.territories,
+        navalFleets: s.navalFleets,
+        playerNationId: s.playerNationId,
+        speed: s.speed,
+      })
+    ),
+
+  disbandNavalFleet: (fleetId, ratio) =>
+    set((s) =>
+      disbandNavalFleetDomain({
+        fleetId,
+        ratio,
+        navalFleets: s.navalFleets,
+        nations: s.nations,
+        playerNationId: s.playerNationId,
+      })
+    ),
+
+  modernizeNationalNavy: () =>
+    set((s) =>
+      modernizeNationalNavyDomain({
+        nations: s.nations,
+        navalFleets: s.navalFleets,
+        playerNationId: s.playerNationId,
+        gameMode: s.gameMode,
+      })
+    ),
+
   mergeNeighborArmies: (targetTerritoryId) =>
     set((s) =>
       mergeNeighborArmiesDomain({
@@ -800,6 +880,7 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         wars: s.wars,
         battles: s.battles,
         movements: s.movements,
+        navalFleets: s.navalFleets,
         playerNationId: s.playerNationId,
         speed: s.speed,
         moveRatio,

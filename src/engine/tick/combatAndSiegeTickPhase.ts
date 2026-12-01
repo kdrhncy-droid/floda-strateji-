@@ -715,7 +715,7 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
             ctx.nextRelations = purged.relations;
             if (purged.wars) ctx.nextWars = purged.wars;
             if (purged.diplomaticEnvoys) ctx.nextEnvoys = purged.diplomaticEnvoys;
-            if (purged.clearIncomingOffer) ctx.clearIncomingOffer = true;
+            ctx.removeIncomingOffersFromNation(previousOwnerId);
             if (siege.attackerId === playerNationId) {
               ctx.toasts.push(
                 `İsyan Bastırıldı: ${terr.name} yeniden kalıcı devlet kontrolüne alındı!`
@@ -746,7 +746,7 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
             ctx.nextRelations = purged.relations;
             if (purged.wars) ctx.nextWars = purged.wars;
             if (purged.diplomaticEnvoys) ctx.nextEnvoys = purged.diplomaticEnvoys;
-            if (purged.clearIncomingOffer) ctx.clearIncomingOffer = true;
+            ctx.removeIncomingOffersFromNation(previousOwnerId);
           }
         } else if (prevNation.capitalTerritoryId === terr.id) {
           const newCap = remainingPrevProvs[0];
@@ -888,13 +888,11 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
         battles: ctx.nextBattles,
         movements: ctx.nextMovements,
         seaArmies: ctx.nextSeaArmies,
+        navalFleets: ctx.nextNavalFleets,
         aiAggressiveness: settings.aiAggressiveness,
-        maxActionsPerPass: dayWrapped ? 6 : 4,
-        maxActorsScanned: isMaxSpeed ? 16 : undefined,
-        hasActiveIncomingOffer: Boolean(
-          (input.activeIncomingOffer && !ctx.clearIncomingOffer) ||
-            ctx.incomingDiplomaticOffer
-        ),
+        maxActionsPerPass: isMaxSpeed ? 4 : dayWrapped ? 6 : 4,
+        maxActorsScanned: isMaxSpeed ? 10 : undefined,
+        hasActiveIncomingOffer: ctx.nextIncomingOffers.length >= 6,
       });
 
       if (wartimeAi) {
@@ -905,10 +903,10 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
         if (wartimeAi.updatedRelations) {
           ctx.nextRelations = wartimeAi.updatedRelations;
         }
-        if (wartimeAi.incomingOffer && !ctx.incomingDiplomaticOffer) {
-          ctx.incomingDiplomaticOffer = wartimeAi.incomingOffer;
-          ctx.clearIncomingOffer = false;
-          ctx.sounds.push('TREATY');
+        if (wartimeAi.incomingOffer) {
+          if (ctx.enqueueIncomingOffer(wartimeAi.incomingOffer)) {
+            ctx.sounds.push('TREATY');
+          }
         }
         if (wartimeAi.newMovements.length > 0) {
           ctx.nextMovements = [...ctx.nextMovements, ...wartimeAi.newMovements];
@@ -935,6 +933,7 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
         battles: ctx.nextBattles,
         movements: ctx.nextMovements,
         seaArmies: ctx.nextSeaArmies,
+        navalFleets: ctx.nextNavalFleets,
         stance: input.aiCommanderStance || 'BALANCED',
       });
       if (playerAiRes && playerAiRes.newMovements.length > 0) {

@@ -70,6 +70,405 @@ export interface RenderLabelsParams {
   isMobileViewportOverride?: boolean;
 }
 
+export interface NationRealmLabelLayout {
+  nationId: string;
+  /** World-space (untransformed projection) center X */
+  worldX: number;
+  /** World-space (untransformed projection) center Y */
+  worldY: number;
+  /** World-space interior span along the principal axis */
+  interiorSpanW: number;
+  /** World-space interior span perpendicular to the principal axis */
+  interiorSpanH: number;
+  /** Principal orientation angle in radians */
+  angleRad: number;
+  /** Province count in the core contiguous landmass */
+  coreCount: number;
+  rawNameUpper: string;
+  shortNameUpper: string;
+  ultraShortNameUpper: string;
+  isPlayer: boolean;
+}
+
+/**
+ * Computes world-space (camera-independent) placement geometry for every country's
+ * core contiguous landmass ONCE when ownership or projection dimensions change.
+ * Pan/zoom frames then render crisp vector text at native DPR in <0.4ms with zero blur!
+ */
+export function computeNationRealmLabelLayouts(params: {
+  territories: Record<string, Territory>;
+  nations: Record<string, Nation>;
+  projection: GeoProjection;
+  projectedCentroids?: Record<string, [number, number]>;
+  playerNationId: string;
+}): NationRealmLabelLayout[] {
+  const { territories, nations, projection, projectedCentroids, playerNationId } =
+    params;
+
+  const getProjPt = (t: Territory): [number, number] | null => {
+    const cached = projectedCentroids?.[t.id];
+    if (cached) return cached;
+    return projection(t.centroid) as [number, number] | null;
+  };
+
+  const ownedTerrsByNation: Record<string, Territory[]> = {};
+  for (const t of Object.values(territories)) {
+    if (!t || !t.ownerId) continue;
+    let list = ownedTerrsByNation[t.ownerId];
+    if (!list) {
+      list = [];
+      ownedTerrsByNation[t.ownerId] = list;
+    }
+    list.push(t);
+  }
+
+  const layouts: NationRealmLabelLayout[] = [];
+  for (const [nationId, owned] of Object.entries(ownedTerrsByNation)) {
+    const nat = nations[nationId];
+    if (!nat || owned.length === 0) continue;
+
+    const visited = new Set<string>();
+    const components: Territory[][] = [];
+    const capitalId = nat.capitalTerritoryId;
+
+    for (const startT of owned) {
+      if (visited.has(startT.id)) continue;
+      const comp: Territory[] = [];
+      const queue: Territory[] = [startT];
+      visited.add(startT.id);
+      while (queue.length > 0) {
+        const cur = queue.pop()!;
+        comp.push(cur);
+        for (const nbId of cur.neighbors) {
+          if (visited.has(nbId)) continue;
+          const nb = territories[nbId];
+          if (nb && nb.ownerId === nationId) {
+            visited.add(nbId);
+            queue.push(nb);
+          }
+        }
+      }
+      components.push(comp);
+    }
+    if (components.length === 0) continue;
+
+    components.sort((a, b) => b.length - a.length);
+    const largestCount = components[0].length;
+    const capitalComp = capitalId
+      ? components.find((c) => c.some((t) => t.id === capitalId))
+      : undefined;
+    const coreComp =
+      capitalComp && capitalComp.length >= Math.max(2, largestCount * 0.55)
+        ? capitalComp
+        : components[0];
+
+    const pts: [number, number][] = [];
+    for (const t of coreComp) {
+      const pt = getProjPt(t);
+      if (pt) pts.push(pt);
+    }
+    if (pts.length === 0) continue;
+
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    let cSumX = 0;
+    let cSumY = 0;
+    for (const [x, y] of pts) {
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+      cSumX += x;
+      cSumY += y;
+    }
+
+    const avgX = cSumX / pts.length;
+    const avgY = cSumY / pts.length;
+    const rawCx = avgX * 0.65 + (minX + maxX) * 0.5 * 0.35;
+    const rawCy = avgY * 0.65 + (minY + maxY) * 0.5 * 0.35;
+
+    let nearestPt = pts[0];
+    let nearestD2 = Infinity;
+    for (const p of pts) {
+      const dx = p[0] - rawCx;
+      const dy = p[1] - rawCy;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < nearestD2) {
+        nearestD2 = d2;
+        nearestPt = p;
+      }
+    }
+    const baseRadius = 13.5;
+    const snapBlend = nearestD2 > baseRadius * baseRadius * 2.2 ? 0.65 : 0.2;
+    const worldX = rawCx * (1 - snapBlend) + nearestPt[0] * snapBlend;
+    const worldY = rawCy * (1 - snapBlend) + nearestPt[1] * snapBlend;
+
+    let angleRad = 0;
+    if (pts.length >= 3) {
+      let sxx = 0;
+      let syy = 0;
+      let sxy = 0;
+      for (const [px, py] of pts) {
+        const dx = px - avgX;
+        const dy = py - avgY;
+        sxx += dx * dx;
+        syy += dy * dy;
+        sxy += dx * dy;
+      }
+      const trace = sxx + syy;
+      const det = sxx * syy - sxy * sxy;
+      const disc = Math.sqrt(Math.max(0, trace * trace * 0.25 - det));
+      const lambda1 = trace * 0.5 + disc;
+      const lambda2 = Math.max(1e-3, trace * 0.5 - disc);
+      const anisotropy = lambda1 / lambda2;
+      if (anisotropy >= 1.55) {
+        let rawAngle = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+        if (rawAngle > Math.PI * 0.5) rawAngle -= Math.PI;
+        if (rawAngle < -Math.PI * 0.5) rawAngle += Math.PI;
+        const weight = Math.min(1, (anisotropy - 1.55) / 2.2);
+        angleRad = Math.max(-0.44, Math.min(0.44, rawAngle * 0.72 * weight));
+      }
+    }
+
+    const cosA = Math.cos(-angleRad);
+    const sinA = Math.sin(-angleRad);
+    let minU = Infinity;
+    let maxU = -Infinity;
+    let minV = Infinity;
+    let maxV = -Infinity;
+    for (const [px, py] of pts) {
+      const dx = px - worldX;
+      const dy = py - worldY;
+      const u = dx * cosA - dy * sinA;
+      const v = dx * sinA + dy * cosA;
+      if (u < minU) minU = u;
+      if (u > maxU) maxU = u;
+      if (v < minV) minV = v;
+      if (v > maxV) maxV = v;
+    }
+
+    const rawName = nat.name
+      .replace(/\s*\((1440|1934|2026)\)\s*$/, '')
+      .trim();
+    const shortName =
+      rawName
+        .replace(
+          /\s+(Cihan Devleti|İmparatorluğu|Krallığı|Sultanlığı|Cumhuriyeti|Federasyonu|Konfederasyonu|Despotluğu|Prensliği|Hanlığı|Beyliği|Devleti)$/i,
+          ''
+        )
+        .trim() || rawName;
+    const ultraShortName =
+      shortName.replace(/oğulları$/i, '').trim() || shortName;
+
+    layouts.push({
+      nationId,
+      worldX,
+      worldY,
+      interiorSpanW: Math.max(baseRadius * 1.65, maxU - minU + baseRadius * 1.55),
+      interiorSpanH: Math.max(baseRadius * 1.35, maxV - minV + baseRadius * 1.4),
+      angleRad,
+      coreCount: pts.length,
+      rawNameUpper: rawName.toLocaleUpperCase('tr-TR'),
+      shortNameUpper: shortName.toLocaleUpperCase('tr-TR'),
+      ultraShortNameUpper: ultraShortName.toLocaleUpperCase('tr-TR'),
+      isPlayer: nationId === playerNationId,
+    });
+  }
+
+  layouts.sort((a, b) => {
+    if (a.isPlayer !== b.isPlayer) return a.isPlayer ? -1 : 1;
+    return b.coreCount - a.coreCount;
+  });
+  return layouts;
+}
+
+/**
+ * Draws cached world-space nation realm labels directly onto the main native-DPR canvas
+ * with razor-sharp vector typography at EVERY zoom level (zero raster upscaling blur!).
+ */
+export function renderCachedNationRealmLabels(params: {
+  ctx: CanvasRenderingContext2D;
+  width: number;
+  height: number;
+  transform: { x: number; y: number; k: number };
+  layouts: NationRealmLabelLayout[];
+  wars: ActiveWar[];
+  playerNationId: string;
+  mapLabelDensity?: MapLabelDensityOption;
+  mapLabelScaleMultiplier?: number;
+  isMobileViewport?: boolean;
+}): void {
+  const {
+    ctx,
+    width,
+    height,
+    transform,
+    layouts,
+    wars,
+    playerNationId,
+    mapLabelDensity = 'BALANCED',
+    mapLabelScaleMultiplier = 1.0,
+    isMobileViewport = width < 768 || height < 540,
+  } = params;
+
+  const labelThresholds = getMapLabelThresholds(mapLabelDensity, isMobileViewport);
+  if (transform.k >= labelThresholds.nationNameMaxZoom || layouts.length === 0) {
+    return;
+  }
+
+  const warEnemySet = new Set<string>();
+  for (const w of wars) {
+    if (w.attackers.includes(playerNationId)) {
+      for (const d of w.defenders) warEnemySet.add(d);
+    } else if (w.defenders.includes(playerNationId)) {
+      for (const a of w.attackers) warEnemySet.add(a);
+    }
+  }
+
+  const placedBoxes: PlacedBox[] = [];
+  const collides = (box: PlacedBox): boolean => {
+    for (let i = 0; i < placedBoxes.length; i++) {
+      const b = placedBoxes[i];
+      if (box.x1 < b.x2 && box.x2 > b.x1 && box.y1 < b.y2 && box.y2 > b.y1) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const fadeWindow = 0.25;
+  const handoffAlpha =
+    transform.k > labelThresholds.nationNameMaxZoom - fadeWindow
+      ? Math.max(
+          0.25,
+          (labelThresholds.nationNameMaxZoom - transform.k) / fadeWindow
+        )
+      : 1;
+
+  const zoomFactor = Math.max(0.56, Math.min(1.85, transform.k * 0.78));
+  const maxFontGlobal = (isMobileViewport ? 20.0 : 25.0) * mapLabelScaleMultiplier;
+
+  for (let i = 0; i < layouts.length; i++) {
+    const lay = layouts[i];
+    const cx = lay.worldX * transform.k + transform.x;
+    const cy = lay.worldY * transform.k + transform.y;
+    if (cx < -110 || cx > width + 110 || cy < -65 || cy > height + 65) {
+      continue;
+    }
+
+    const spanW = lay.interiorSpanW * transform.k;
+    const spanH = lay.interiorSpanH * transform.k;
+    const maxAllowedW = spanW * 0.86;
+    const maxAllowedH = Math.max(7.0, spanH * 0.66);
+
+    if (maxAllowedW < (lay.isPlayer ? 22 : 26)) {
+      continue;
+    }
+
+    const maxFontCap = Math.min(maxAllowedH, maxFontGlobal);
+    let fontSize = Math.min(
+      maxFontCap,
+      (6.4 + Math.sqrt(lay.coreCount) * 1.85) * zoomFactor * mapLabelScaleMultiplier
+    );
+
+    let displayLabel = maxAllowedW < 118 ? lay.shortNameUpper : lay.rawNameUpper;
+    let nationFont = `700 ${fontSize.toFixed(1)}px "Cinzel", "Georgia", serif`;
+    let measuredW = measureCachedTextWidth(ctx, nationFont, displayLabel);
+
+    if (
+      lay.coreCount >= 10 &&
+      measuredW * 1.85 < maxAllowedW &&
+      displayLabel.length <= 16 &&
+      !displayLabel.includes('  ')
+    ) {
+      const spaced = displayLabel.split('').join(' ');
+      const spacedW = measureCachedTextWidth(ctx, nationFont, spaced);
+      if (spacedW <= maxAllowedW * 0.88) {
+        displayLabel = spaced;
+        measuredW = spacedW;
+      }
+    }
+
+    if (measuredW > maxAllowedW && displayLabel !== lay.shortNameUpper) {
+      displayLabel = lay.shortNameUpper;
+      measuredW = measureCachedTextWidth(ctx, nationFont, displayLabel);
+    }
+    if (measuredW > maxAllowedW && displayLabel !== lay.ultraShortNameUpper) {
+      displayLabel = lay.ultraShortNameUpper;
+      measuredW = measureCachedTextWidth(ctx, nationFont, displayLabel);
+    }
+    if (measuredW > maxAllowedW && measuredW > 0) {
+      fontSize = fontSize * (maxAllowedW / measuredW);
+      nationFont = `700 ${fontSize.toFixed(1)}px "Cinzel", "Georgia", serif`;
+      measuredW = measureCachedTextWidth(ctx, nationFont, displayLabel);
+    }
+
+    const minReadableFont = lay.isPlayer ? 5.2 : 5.5;
+    if (fontSize < minReadableFont || measuredW > maxAllowedW * 1.03) {
+      continue;
+    }
+
+    const cosR = Math.cos(lay.angleRad);
+    const sinR = Math.sin(lay.angleRad);
+    const halfBoundW =
+      Math.abs(measuredW * cosR) * 0.5 + Math.abs(fontSize * sinR) * 0.5;
+    const halfBoundH =
+      Math.abs(measuredW * sinR) * 0.5 + Math.abs(fontSize * cosR) * 0.5;
+
+    const maxNudge = Math.min(6, spanH * 0.14);
+    const offsets: [number, number][] =
+      maxNudge < 2 ? [[0, 0]] : [[0, 0], [0, -maxNudge], [0, maxNudge]];
+
+    let chosenX = cx;
+    let chosenY = cy;
+    let placedBox: PlacedBox | null = null;
+    for (const [ox, oy] of offsets) {
+      const tx = cx + ox;
+      const ty = cy + oy;
+      const box: PlacedBox = {
+        x1: tx - halfBoundW - 2,
+        y1: ty - halfBoundH - 1.5,
+        x2: tx + halfBoundW + 2,
+        y2: ty + halfBoundH + 1.5,
+      };
+      if (lay.isPlayer || !collides(box)) {
+        chosenX = tx;
+        chosenY = ty;
+        placedBox = box;
+        break;
+      }
+    }
+    if (!placedBox) continue;
+    placedBoxes.push(placedBox);
+
+    const isAtWarWithPlayer = warEnemySet.has(lay.nationId);
+    ctx.save();
+    ctx.globalAlpha = handoffAlpha;
+    // Pixel-snap untransformed origins for razor-sharp glyph hinting
+    ctx.translate(Math.round(chosenX), Math.round(chosenY));
+    if (lay.angleRad !== 0) {
+      ctx.rotate(lay.angleRad);
+    }
+    ctx.font = nationFont;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(1.8, fontSize * 0.21);
+    ctx.strokeStyle = 'rgba(6, 9, 16, 0.9)';
+    ctx.strokeText(displayLabel, 0, 0);
+
+    ctx.fillStyle = lay.isPlayer
+      ? 'rgba(253, 230, 138, 0.98)'
+      : isAtWarWithPlayer
+      ? 'rgba(254, 202, 202, 0.96)'
+      : 'rgba(248, 243, 230, 0.94)';
+    ctx.fillText(displayLabel, 0, 0);
+    ctx.restore();
+  }
+}
+
 function formatTroopBadgeNumber(garrison: number, zoomK: number): string {
   const val = Math.max(0, garrison || 0);
   if (val === 0) return '0';
@@ -119,7 +518,7 @@ export function getArmyVisibilityZoomThresholds(
 ): ArmyVisibilityZoomThresholds {
   if (mapMode === 'MILITARY') {
     const milMin = Math.max(
-      2.35,
+      3.4,
       Number((labelThresholds.nationNameMaxZoom - 0.35).toFixed(2))
     );
     return {
@@ -154,10 +553,10 @@ export function shouldRenderProductionQueueBadge(
 
 /**
  * Three-stage label LOD:
- *   1. Strategic Country Overview (`< nationNameMaxZoom`, up to ~3.1x desktop / 3.3x mobile) →
+ *   1. Strategic Country Overview (`< nationNameMaxZoom`, up to ~4.25x desktop / 4.55x mobile) →
  *      Country realm names are prominently visible across all nations; armies & city clutter are hidden.
  *   2. Regional Tactical View (`>= capitalNameMinZoom` / `provinceNameMinZoom`) →
- *      Capitals, major cities, and armies appear cleanly.
+ *      Capitals, major cities, and armies appear cleanly only when zoomed in closer.
  *   3. Front / District View (`>= districtNameMinZoom`) →
  *      Sub-province districts appear.
  */
@@ -166,29 +565,29 @@ export function getMapLabelThresholds(
   isMobileViewport: boolean
 ): MapLabelThresholds {
   if (density === 'COMPACT') {
-    const capitalNameMinZoom = isMobileViewport ? 3.6 : 3.4;
+    const capitalNameMinZoom = isMobileViewport ? 4.95 : 4.65;
     return {
       nationNameMaxZoom: capitalNameMinZoom,
       capitalNameMinZoom,
-      provinceNameMinZoom: isMobileViewport ? 4.35 : 4.05,
-      districtNameMinZoom: isMobileViewport ? 5.4 : 5.1,
+      provinceNameMinZoom: isMobileViewport ? 5.45 : 5.15,
+      districtNameMinZoom: isMobileViewport ? 6.2 : 5.9,
     };
   }
   if (density === 'DETAILED') {
-    const capitalNameMinZoom = isMobileViewport ? 3.0 : 2.8;
+    const capitalNameMinZoom = isMobileViewport ? 4.15 : 3.85;
     return {
       nationNameMaxZoom: capitalNameMinZoom,
       capitalNameMinZoom,
-      provinceNameMinZoom: isMobileViewport ? 3.4 : 3.2,
-      districtNameMinZoom: isMobileViewport ? 4.05 : 3.8,
+      provinceNameMinZoom: isMobileViewport ? 4.55 : 4.25,
+      districtNameMinZoom: isMobileViewport ? 5.1 : 4.8,
     };
   }
-  const capitalNameMinZoom = isMobileViewport ? 3.3 : 3.1;
+  const capitalNameMinZoom = isMobileViewport ? 4.55 : 4.25;
   return {
     nationNameMaxZoom: capitalNameMinZoom,
     capitalNameMinZoom,
-    provinceNameMinZoom: isMobileViewport ? 3.85 : 3.6,
-    districtNameMinZoom: isMobileViewport ? 4.6 : 4.3,
+    provinceNameMinZoom: isMobileViewport ? 4.95 : 4.65,
+    districtNameMinZoom: isMobileViewport ? 5.55 : 5.25,
   };
 }
 

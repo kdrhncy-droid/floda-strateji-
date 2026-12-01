@@ -207,8 +207,70 @@ export function drawNationFlagOnCanvas(
   const cy = y + h / 2;
   const minDim = Math.min(w, h);
 
+  // 0. PREVENT 2-LETTER FLAG-CODE COLLISIONS (Trinidad=TR, Greenland=GR, Suriname=SU, Benin/Belize=BE, Eswatini=ES, Congo=CO, Myanmar=MY)
+  if (baseId === '780') {
+    // Trinidad & Tobago: Red field with black-bordered white diagonal band
+    ctx.fillStyle = '#CE1126';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = Math.max(2.5, minDim * 0.28);
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y + h); ctx.stroke();
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = Math.max(1.5, minDim * 0.17);
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y + h); ctx.stroke();
+  } else if (baseId === '304') {
+    // Greenland: White over Red with counterchanged circle
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(x, y, w, h / 2);
+    ctx.fillStyle = '#D00C33'; ctx.fillRect(x, y + h / 2, w, h / 2);
+    const gx = x + w * 0.38;
+    const gr = minDim * 0.28;
+    ctx.fillStyle = '#D00C33';
+    ctx.beginPath(); ctx.arc(gx, cy, gr, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath(); ctx.arc(gx, cy, gr, 0, Math.PI); ctx.fill();
+  } else if (baseId === '204') {
+    // Benin: Green hoist, Yellow top, Red bottom
+    ctx.fillStyle = '#FCD116'; ctx.fillRect(x, y, w, h / 2);
+    ctx.fillStyle = '#E8112D'; ctx.fillRect(x, y + h / 2, w, h / 2);
+    ctx.fillStyle = '#008751'; ctx.fillRect(x, y, w * 0.38, h);
+  } else if (baseId === '084') {
+    // Belize: Royal Blue with top/bottom red bands and white center disc
+    ctx.fillStyle = '#171696'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#D90F19';
+    ctx.fillRect(x, y, w, h * 0.14);
+    ctx.fillRect(x, y + h * 0.86, w, h * 0.14);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath(); ctx.arc(cx, cy, minDim * 0.24, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#15803D';
+    ctx.beginPath(); ctx.arc(cx, cy, minDim * 0.14, 0, Math.PI * 2); ctx.fill();
+  } else if (baseId === '748') {
+    // Eswatini: Blue-Yellow-Crimson-Yellow-Blue with black/white shield
+    ctx.fillStyle = '#3E5EB9'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#FFD900'; ctx.fillRect(x, y + h * 0.18, w, h * 0.64);
+    ctx.fillStyle = '#B10C0C'; ctx.fillRect(x, y + h * 0.25, w, h * 0.5);
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(cx - w * 0.12, cy - h * 0.1, w * 0.12, h * 0.2);
+    ctx.fillStyle = '#000000'; ctx.fillRect(cx, cy - h * 0.1, w * 0.12, h * 0.2);
+  } else if (baseId === '740') {
+    // Suriname: Green-White-Red-White-Green with yellow star
+    ctx.fillStyle = '#377E3F'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(x, y + h * 0.2, w, h * 0.6);
+    ctx.fillStyle = '#B40A2D'; ctx.fillRect(x, y + h * 0.28, w, h * 0.44);
+    drawFivePointStar(ctx, cx, cy, minDim * 0.18, minDim * 0.075, '#ECC81D');
+  } else if (baseId === '178') {
+    // Republic of the Congo: Green-Yellow-Red diagonal
+    ctx.fillStyle = '#009543'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#DC241F';
+    ctx.beginPath(); ctx.moveTo(x + w, y); ctx.lineTo(x + w, y + h); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#FBDE4A';
+    ctx.lineWidth = Math.max(2, minDim * 0.26);
+    ctx.beginPath(); ctx.moveTo(x, y + h); ctx.lineTo(x + w, y); ctx.stroke();
+  } else if (baseId === '104' && code !== 'AVA') {
+    // Myanmar (Modern 2026): Yellow-Green-Red horizontal tricolor with white star
+    drawHorizontalTricolor(ctx, x, y, w, h, '#FECB00', '#34B233', '#EA2839');
+    drawFivePointStar(ctx, cx, cy, minDim * 0.24, minDim * 0.1, '#FFFFFF');
+  }
   // 1. OSMANLI DEVLETİ (OSM) & TÜRKİYE (TR / 792)
-  if (code === 'OSM' || code === 'TR' || baseId === '792') {
+  else if (code === 'OSM' || code === 'TR' || baseId === '792') {
     const bg = '#E30A17';
     ctx.fillStyle = bg;
     ctx.fillRect(x, y, w, h);
@@ -1577,6 +1639,319 @@ export function drawNationFlagOnCanvas(
     ctx.strokeStyle = '#000000';
     ctx.lineWidth = Math.max(1.5, minDim * 0.16);
     ctx.beginPath(); ctx.moveTo(x, y + h * 0.36); ctx.lineTo(x + w, y + h * 0.82); ctx.stroke();
+  }
+  // 22B. COMPLETE AUTHENTIC FLAGS FOR ALL REMAINING 1440 / 1934 / 2026 & STRATEGIC ISLAND NATIONS
+  else if (code === 'ISK' || baseId === '905') {
+    // Scotland (1440): Blue field with White St. Andrew's Saltire
+    ctx.fillStyle = '#005EB8'; ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = Math.max(2, minDim * 0.2);
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y + h); ctx.moveTo(x + w, y); ctx.lineTo(x, y + h); ctx.stroke();
+  } else if (code === 'SIB' || baseId === '903') {
+    // Sibir & Manchuria Khanate (1440): Deep Indigo banner with golden steppe crescent & borders
+    ctx.fillStyle = '#1E3A5F'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#EAB308'; ctx.fillRect(x, y, w, h * 0.14); ctx.fillRect(x, y + h * 0.86, w, h * 0.14);
+    drawCrescentAndStar(ctx, cx, cy, minDim * 0.26, '#F8FAFC', '#1E3A5F', 8);
+  } else if (code === 'VIJ' || baseId === '904') {
+    // Vijayanagara Empire (1440): Saffron banner with golden sun & crescent
+    ctx.fillStyle = '#D97706'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#FEF08A';
+    ctx.beginPath(); ctx.arc(cx, cy, minDim * 0.24, 0, Math.PI * 2); ctx.fill();
+    drawEightPointStar(ctx, cx, cy, minDim * 0.18, '#B45309');
+  } else if (code === 'APA' || baseId === '906') {
+    // Plains & Apache Confederations (1440): Terracotta with turquoise & ochre diamond
+    ctx.fillStyle = '#9A3412'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#0D9488'; ctx.fillRect(x, y + h * 0.36, w, h * 0.28);
+    drawEightPointStar(ctx, cx, cy, minDim * 0.22, '#FDE047');
+  } else if (code === 'TUP' || baseId === '907') {
+    // Tupinambá (1440): Forest Green with crimson feather band and gold sun
+    ctx.fillStyle = '#166534'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#DC2626'; ctx.fillRect(x, y + h * 0.38, w, h * 0.24);
+    ctx.fillStyle = '#FACC15'; ctx.beginPath(); ctx.arc(cx, cy, minDim * 0.18, 0, Math.PI * 2); ctx.fill();
+  } else if (baseId === '470' || code === 'MT') {
+    // Malta: White hoist, Red fly with George Cross in canton
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(x, y, w / 2, h);
+    ctx.fillStyle = '#CF142B'; ctx.fillRect(x + w / 2, y, w / 2, h);
+    ctx.fillStyle = '#94A3B8';
+    ctx.fillRect(x + w * 0.12, y + h * 0.14, w * 0.12, h * 0.06);
+    ctx.fillRect(x + w * 0.15, y + h * 0.11, w * 0.06, h * 0.12);
+  } else if (baseId === '702' || code === 'SG') {
+    // Singapore: Red over White with crescent & 5 stars in canton
+    ctx.fillStyle = '#EF3340'; ctx.fillRect(x, y, w, h / 2);
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(x, y + h / 2, w, h / 2);
+    drawCrescentAndStar(ctx, x + w * 0.24, y + h * 0.25, minDim * 0.18, '#FFFFFF', '#EF3340', 5);
+  } else if (baseId === '048') {
+    // Bahrain: White hoist with serrated edge, Red fly
+    ctx.fillStyle = '#CE1126'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(x, y, w * 0.3, h);
+    for (let i = 0; i < 5; i++) {
+      ctx.beginPath();
+      ctx.moveTo(x + w * 0.3, y + (i * h) / 5);
+      ctx.lineTo(x + w * 0.42, y + ((i + 0.5) * h) / 5);
+      ctx.lineTo(x + w * 0.3, y + ((i + 1) * h) / 5);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else if (baseId === '292') {
+    // Gibraltar: White top (2/3) with red castle, Red bottom (1/3)
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(x, y, w, h * 0.66);
+    ctx.fillStyle = '#DA000C'; ctx.fillRect(x, y + h * 0.66, w, h * 0.34);
+    ctx.fillStyle = '#DA000C'; ctx.fillRect(cx - w * 0.16, y + h * 0.22, w * 0.32, h * 0.38);
+    ctx.fillStyle = '#FACC15'; ctx.fillRect(cx - w * 0.03, y + h * 0.62, w * 0.06, h * 0.22);
+  } else if (baseId === '688') {
+    // Serbia: Red-Blue-White horizontal tricolor with royal crest
+    drawHorizontalTricolor(ctx, x, y, w, h, '#C6363C', '#0C4076', '#FFFFFF');
+    ctx.fillStyle = '#FACC15'; ctx.fillRect(x + w * 0.26, cy - h * 0.18, w * 0.14, h * 0.34);
+  } else if (baseId === '070') {
+    // Bosnia and Herzegovina: Navy with yellow triangle and diagonal white stars
+    ctx.fillStyle = '#002395'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#FECB00';
+    ctx.beginPath(); ctx.moveTo(x + w * 0.28, y); ctx.lineTo(x + w * 0.78, y); ctx.lineTo(x + w * 0.78, y + h); ctx.closePath(); ctx.fill();
+    for (let i = 0; i < 4; i++) {
+      drawFivePointStar(ctx, x + w * (0.24 + i * 0.13), y + h * (0.15 + i * 0.22), minDim * 0.08, minDim * 0.035, '#FFFFFF');
+    }
+  } else if (baseId === '90160') {
+    // TRNC (Kuzey Kıbrıs): White field with 2 red stripes and red crescent-star
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#E30A17';
+    ctx.fillRect(x, y + h * 0.1, w, h * 0.12);
+    ctx.fillRect(x, y + h * 0.78, w, h * 0.12);
+    drawCrescentAndStar(ctx, cx, cy, minDim * 0.22, '#E30A17', '#FFFFFF', 5);
+  } else if (baseId === '90174') {
+    // Kosovo: Blue field with golden silhouette and 6 white stars
+    ctx.fillStyle = '#244AA5'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#D0A650';
+    ctx.beginPath(); ctx.moveTo(cx, cy - h * 0.12); ctx.lineTo(cx + w * 0.15, cy + h * 0.06); ctx.lineTo(cx, cy + h * 0.24); ctx.lineTo(cx - w * 0.14, cy + h * 0.06); ctx.closePath(); ctx.fill();
+    for (let i = -2; i <= 2; i++) {
+      drawFivePointStar(ctx, cx + i * w * 0.09, y + h * 0.22, minDim * 0.065, minDim * 0.03, '#FFFFFF');
+    }
+  } else if (baseId === '860') {
+    // Uzbekistan: Blue-White-Green with thin red fimbriations & white crescent
+    drawHorizontalTricolor(ctx, x, y, w, h, '#0099B5', '#FFFFFF', '#1EB53A');
+    ctx.fillStyle = '#CE1126';
+    ctx.fillRect(x, y + h * 0.32, w, h * 0.04);
+    ctx.fillRect(x, y + h * 0.64, w, h * 0.04);
+    drawCrescentAndStar(ctx, x + w * 0.18, y + h * 0.16, minDim * 0.12, '#FFFFFF', '#0099B5', 5);
+  } else if (baseId === '862') {
+    // Venezuela: Yellow-Blue-Red tricolor with white star arc
+    drawHorizontalTricolor(ctx, x, y, w, h, '#FCE300', '#0033A0', '#CF142B');
+    for (let i = -2; i <= 2; i++) {
+      drawFivePointStar(ctx, cx + i * w * 0.09, cy + Math.abs(i) * h * 0.025, minDim * 0.06, minDim * 0.025, '#FFFFFF');
+    }
+  } else if (baseId === '634') {
+    // Qatar: White hoist with serrated edge, Maroon fly
+    ctx.fillStyle = '#8D1B3D'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(x, y, w * 0.28, h);
+    for (let i = 0; i < 6; i++) {
+      ctx.beginPath();
+      ctx.moveTo(x + w * 0.28, y + (i * h) / 6);
+      ctx.lineTo(x + w * 0.38, y + ((i + 0.5) * h) / 6);
+      ctx.lineTo(x + w * 0.28, y + ((i + 1) * h) / 6);
+      ctx.closePath(); ctx.fill();
+    }
+  } else if (baseId === '512') {
+    // Oman: White-Red-Green horizontal with Red vertical hoist
+    drawHorizontalTricolor(ctx, x, y, w, h, '#FFFFFF', '#DB161B', '#008000');
+    ctx.fillStyle = '#DB161B'; ctx.fillRect(x, y, w * 0.28, h);
+    drawEightPointStar(ctx, x + w * 0.14, y + h * 0.24, minDim * 0.1, '#FFFFFF');
+  } else if (baseId === '887') {
+    // Yemen: Red-White-Black horizontal tricolor
+    drawHorizontalTricolor(ctx, x, y, w, h, '#CE1126', '#FFFFFF', '#000000');
+  } else if (baseId === '004') {
+    // Afghanistan: Black-Red-Green vertical tricolor with gold emblem
+    drawVerticalTricolor(ctx, x, y, w, h, '#000000', '#BF0000', '#009900');
+    ctx.fillStyle = '#FACC15'; ctx.beginPath(); ctx.arc(cx, cy, minDim * 0.14, 0, Math.PI * 2); ctx.fill();
+  } else if (baseId === '524') {
+    // Nepal: Crimson with navy border and white sun/moon
+    ctx.fillStyle = '#DC143C'; ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#003893'; ctx.lineWidth = Math.max(1.5, minDim * 0.12); ctx.strokeRect(x, y, w, h);
+    drawEightPointStar(ctx, cx, y + h * 0.68, minDim * 0.16, '#FFFFFF');
+    drawCrescentAndStar(ctx, cx, y + h * 0.3, minDim * 0.14, '#FFFFFF', '#DC143C', 5);
+  } else if (baseId === '064') {
+    // Bhutan: Saffron/Orange diagonal with white dragon emblem
+    ctx.fillStyle = '#FFCC33'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#FF4E12';
+    ctx.beginPath(); ctx.moveTo(x + w, y); ctx.lineTo(x + w, y + h); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(cx, cy, minDim * 0.18, 0, Math.PI * 2); ctx.fill();
+  } else if (baseId === '430') {
+    // Liberia: Red & white stripes with blue canton & white star
+    for (let i = 0; i < 7; i++) {
+      ctx.fillStyle = i % 2 === 0 ? '#BF0A30' : '#FFFFFF';
+      ctx.fillRect(x, y + (i * h) / 7, w, h / 7 + 0.5);
+    }
+    ctx.fillStyle = '#002868'; ctx.fillRect(x, y, w * 0.42, h * 0.52);
+    drawFivePointStar(ctx, x + w * 0.21, y + h * 0.26, minDim * 0.16, minDim * 0.065, '#FFFFFF');
+  } else if (baseId === '044') {
+    // Bahamas: Aquamarine-Yellow-Aquamarine with black hoist triangle
+    drawHorizontalTricolor(ctx, x, y, w, h, '#00778B', '#FFC72C', '#00778B');
+    ctx.fillStyle = '#000000';
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w * 0.4, cy); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fill();
+  } else if (baseId === '072') {
+    // Botswana: Sky blue with black white-bordered center stripe
+    ctx.fillStyle = '#75AADB'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(x, y + h * 0.34, w, h * 0.32);
+    ctx.fillStyle = '#000000'; ctx.fillRect(x, y + h * 0.4, w, h * 0.2);
+  } else if (baseId === '108') {
+    // Burundi: White saltire over red/green with white center disc & 3 red stars
+    ctx.fillStyle = '#CE1126'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#1EB53A';
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(cx, cy); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x + w, y); ctx.lineTo(cx, cy); ctx.lineTo(x + w, y + h); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = Math.max(1.5, minDim * 0.14);
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y + h); ctx.moveTo(x + w, y); ctx.lineTo(x, y + h); ctx.stroke();
+    ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(cx, cy, minDim * 0.22, 0, Math.PI * 2); ctx.fill();
+  } else if (baseId === '140') {
+    // Central African Republic: 4 horizontal stripes + central red vertical band
+    const stripes = ['#003082', '#FFFFFF', '#289728', '#FFCE00'];
+    stripes.forEach((col, i) => { ctx.fillStyle = col; ctx.fillRect(x, y + (i * h) / 4, w, h / 4 + 0.5); });
+    ctx.fillStyle = '#D21034'; ctx.fillRect(cx - w * 0.08, y, w * 0.16, h);
+    drawFivePointStar(ctx, x + w * 0.16, y + h * 0.13, minDim * 0.09, minDim * 0.04, '#FFCE00');
+  } else if (baseId === '226') {
+    // Equatorial Guinea: Green-White-Red with blue hoist triangle
+    drawHorizontalTricolor(ctx, x, y, w, h, '#3E9A00', '#FFFFFF', '#E32118');
+    ctx.fillStyle = '#0073CE';
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w * 0.32, cy); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fill();
+  } else if (baseId === '232') {
+    // Eritrea: Green top, Blue bottom, Red hoist triangle with gold emblem
+    ctx.fillStyle = '#4189DD'; ctx.fillRect(x, y + h / 2, w, h / 2);
+    ctx.fillStyle = '#12AD2B'; ctx.fillRect(x, y, w, h / 2);
+    ctx.fillStyle = '#EA0437';
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, cy); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#FFC726'; ctx.beginPath(); ctx.arc(x + w * 0.24, cy, minDim * 0.16, 0, Math.PI * 2); ctx.fill();
+  } else if (baseId === '238' || baseId === '242') {
+    // Falkland Islands / Fiji: Blue ensign with Union Jack canton
+    ctx.fillStyle = baseId === '242' ? '#68BFE5' : '#012169';
+    ctx.fillRect(x, y, w, h);
+    drawUnionJackCanton(ctx, x, y, w * 0.5, h * 0.52);
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(x + w * 0.68, cy - h * 0.15, w * 0.16, h * 0.3);
+  } else if (baseId === '260' || baseId === '540') {
+    // French Overseas Territories: Blue with French Tricolor canton
+    ctx.fillStyle = '#002395'; ctx.fillRect(x, y, w, h);
+    drawVerticalTricolor(ctx, x, y, w * 0.45, h * 0.48, '#002395', '#FFFFFF', '#ED2939');
+    drawFivePointStar(ctx, x + w * 0.74, cy + h * 0.1, minDim * 0.14, minDim * 0.06, '#FFFFFF');
+  } else if (baseId === '262') {
+    // Djibouti: Light Blue over Green with white hoist triangle & red star
+    ctx.fillStyle = '#6AB2E7'; ctx.fillRect(x, y, w, h / 2);
+    ctx.fillStyle = '#12AD2B'; ctx.fillRect(x, y + h / 2, w, h / 2);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w * 0.45, cy); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fill();
+    drawFivePointStar(ctx, x + w * 0.17, cy, minDim * 0.12, minDim * 0.05, '#D7141A');
+  } else if (baseId === '266') {
+    // Gabon: Green-Yellow-Blue horizontal tricolor
+    drawHorizontalTricolor(ctx, x, y, w, h, '#009E60', '#FCD116', '#3A75C4');
+  } else if (baseId === '270') {
+    // Gambia: Red-White-Blue-White-Green
+    ctx.fillStyle = '#CE1126'; ctx.fillRect(x, y, w, h * 0.34);
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(x, y + h * 0.34, w, h * 0.32);
+    ctx.fillStyle = '#0C1C8C'; ctx.fillRect(x, y + h * 0.4, w, h * 0.2);
+    ctx.fillStyle = '#3A7728'; ctx.fillRect(x, y + h * 0.66, w, h * 0.34);
+  } else if (baseId === '328') {
+    // Guyana: Green with yellow arrowhead and red hoist triangle
+    ctx.fillStyle = '#009E49'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#FCD116';
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w * 0.95, cy); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#CE1126';
+    ctx.beginPath(); ctx.moveTo(x, y + h * 0.08); ctx.lineTo(x + w * 0.46, cy); ctx.lineTo(x, y + h * 0.92); ctx.closePath(); ctx.fill();
+  } else if (baseId === '426') {
+    // Lesotho: Blue-White-Green horizontal with black Mokorotlo
+    drawHorizontalTricolor(ctx, x, y, w, h, '#00209F', '#FFFFFF', '#009543');
+    ctx.fillStyle = '#000000'; ctx.beginPath(); ctx.arc(cx, cy, minDim * 0.12, 0, Math.PI * 2); ctx.fill();
+  } else if (baseId === '454') {
+    // Malawi: Black-Red-Green with red rising sun
+    drawHorizontalTricolor(ctx, x, y, w, h, '#000000', '#CE1126', '#339E35');
+    ctx.fillStyle = '#CE1126'; ctx.beginPath(); ctx.arc(cx, y + h * 0.34, minDim * 0.16, Math.PI, 0); ctx.fill();
+  } else if (baseId === '478') {
+    // Mauritania: Green with red top/bottom bands and golden crescent & star
+    ctx.fillStyle = '#00A95C'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#D01C1F'; ctx.fillRect(x, y, w, h * 0.15); ctx.fillRect(x, y + h * 0.85, w, h * 0.15);
+    drawCrescentAndStar(ctx, cx, cy, minDim * 0.22, '#FFD700', '#00A95C', 5);
+  } else if (baseId === '508') {
+    // Mozambique: Green-Black-Yellow horizontal with red hoist triangle & gold star
+    drawHorizontalTricolor(ctx, x, y, w, h, '#007168', '#000000', '#FCE100');
+    ctx.fillStyle = '#D21034';
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w * 0.4, cy); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fill();
+    drawFivePointStar(ctx, x + w * 0.15, cy, minDim * 0.14, minDim * 0.06, '#FCE100');
+  } else if (baseId === '548') {
+    // Vanuatu: Red over Green with black/yellow Y-band
+    ctx.fillStyle = '#D21034'; ctx.fillRect(x, y, w, h / 2);
+    ctx.fillStyle = '#009543'; ctx.fillRect(x, y + h / 2, w, h / 2);
+    ctx.fillStyle = '#000000';
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w * 0.42, cy); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#FDCE12'; ctx.fillRect(x + w * 0.35, cy - h * 0.08, w * 0.65, h * 0.16);
+  } else if (baseId === '598') {
+    // Papua New Guinea: Red top-right, Black bottom-left with yellow bird & white stars
+    ctx.fillStyle = '#000000'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#CE1126';
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + h); ctx.closePath(); ctx.fill();
+    drawFivePointStar(ctx, x + w * 0.72, y + h * 0.32, minDim * 0.18, minDim * 0.08, '#FCD116');
+    drawFivePointStar(ctx, x + w * 0.25, y + h * 0.68, minDim * 0.11, minDim * 0.05, '#FFFFFF');
+  } else if (baseId === '624') {
+    // Guinea-Bissau: Red hoist with black star, Yellow top, Green bottom
+    ctx.fillStyle = '#FCD116'; ctx.fillRect(x, y, w, h / 2);
+    ctx.fillStyle = '#009E49'; ctx.fillRect(x, y + h / 2, w, h / 2);
+    ctx.fillStyle = '#CE1126'; ctx.fillRect(x, y, w * 0.36, h);
+    drawFivePointStar(ctx, x + w * 0.18, cy, minDim * 0.16, minDim * 0.07, '#000000');
+  } else if (baseId === '626') {
+    // Timor-Leste: Red field with yellow & black hoist triangles and white star
+    ctx.fillStyle = '#DC241F'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#FFC726';
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w * 0.5, cy); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#000000';
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w * 0.34, cy); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fill();
+    drawFivePointStar(ctx, x + w * 0.14, cy, minDim * 0.13, minDim * 0.055, '#FFFFFF');
+  } else if (baseId === '630') {
+    // Puerto Rico: Red & white stripes with blue hoist triangle & white star
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = i % 2 === 0 ? '#EE0000' : '#FFFFFF';
+      ctx.fillRect(x, y + (i * h) / 5, w, h / 5 + 0.5);
+    }
+    ctx.fillStyle = '#0050F0';
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w * 0.44, cy); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fill();
+    drawFivePointStar(ctx, x + w * 0.16, cy, minDim * 0.14, minDim * 0.06, '#FFFFFF');
+  } else if (baseId === '646') {
+    // Rwanda: Sky Blue (50%) - Yellow (25%) - Green (25%) with yellow sun
+    ctx.fillStyle = '#00A1DE'; ctx.fillRect(x, y, w, h * 0.5);
+    ctx.fillStyle = '#FAD201'; ctx.fillRect(x, y + h * 0.5, w, h * 0.25);
+    ctx.fillStyle = '#20603D'; ctx.fillRect(x, y + h * 0.75, w, h * 0.25);
+    drawEightPointStar(ctx, x + w * 0.78, y + h * 0.24, minDim * 0.13, '#FAD201');
+  } else if (baseId === '694') {
+    // Sierra Leone: Green-White-Blue horizontal tricolor
+    drawHorizontalTricolor(ctx, x, y, w, h, '#1EB53A', '#FFFFFF', '#0072C6');
+  } else if (baseId === '732') {
+    // Western Sahara: Black-White-Green with red hoist triangle & red crescent
+    drawHorizontalTricolor(ctx, x, y, w, h, '#000000', '#FFFFFF', '#007A3D');
+    ctx.fillStyle = '#C4111B';
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w * 0.36, cy); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fill();
+    drawCrescentAndStar(ctx, cx + w * 0.08, cy, minDim * 0.12, '#C4111B', '#FFFFFF', 5);
+  } else if (baseId === '768') {
+    // Togo: Green & yellow stripes with red canton & white star
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = i % 2 === 0 ? '#006A4E' : '#FFCE00';
+      ctx.fillRect(x, y + (i * h) / 5, w, h / 5 + 0.5);
+    }
+    ctx.fillStyle = '#D21034'; ctx.fillRect(x, y, w * 0.4, h * 0.6);
+    drawFivePointStar(ctx, x + w * 0.2, y + h * 0.3, minDim * 0.15, minDim * 0.06, '#FFFFFF');
+  } else if (baseId === '800') {
+    // Uganda: Black-Yellow-Red repeated x2 with white center disc
+    const uCols = ['#000000', '#FCDC04', '#D90000', '#000000', '#FCDC04', '#D90000'];
+    uCols.forEach((col, i) => { ctx.fillStyle = col; ctx.fillRect(x, y + (i * h) / 6, w, h / 6 + 0.5); });
+    ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(cx, cy, minDim * 0.18, 0, Math.PI * 2); ctx.fill();
+  } else if (baseId === '854') {
+    // Burkina Faso: Red over Green with centered yellow star
+    ctx.fillStyle = '#EF2B2D'; ctx.fillRect(x, y, w, h / 2);
+    ctx.fillStyle = '#009E49'; ctx.fillRect(x, y + h / 2, w, h / 2);
+    drawFivePointStar(ctx, cx, cy, minDim * 0.2, minDim * 0.085, '#FCD116');
+  } else if (baseId === '090') {
+    // Solomon Islands: Blue top-left, Green bottom-right, yellow diagonal & stars
+    ctx.fillStyle = '#0051BA'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#215B33';
+    ctx.beginPath(); ctx.moveTo(x + w, y); ctx.lineTo(x + w, y + h); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#FCD116'; ctx.lineWidth = Math.max(1.5, minDim * 0.14);
+    ctx.beginPath(); ctx.moveTo(x, y + h); ctx.lineTo(x + w, y); ctx.stroke();
+    drawFivePointStar(ctx, x + w * 0.2, y + h * 0.26, minDim * 0.1, minDim * 0.045, '#FFFFFF');
+  } else if (baseId === '90167') {
+    // Somaliland: Green-White-Red with black star
+    drawHorizontalTricolor(ctx, x, y, w, h, '#006D21', '#FFFFFF', '#D31C23');
+    drawFivePointStar(ctx, cx, cy, minDim * 0.14, minDim * 0.06, '#000000');
   }
   // 23. REMAINING NATIONS FALLBACK HERALDIC GENERATOR (Deterministic & clean)
   else {

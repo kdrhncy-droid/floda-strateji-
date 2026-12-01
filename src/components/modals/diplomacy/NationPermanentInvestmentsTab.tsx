@@ -1,44 +1,53 @@
 import React, { useState } from 'react';
 import {
+  AlertTriangle,
   Coins,
   Crown,
+  Eye,
   FlaskConical,
   Landmark,
+  Scale,
   Shield,
   Swords,
   Truck,
 } from 'lucide-react';
-import { Nation } from '../../../types/game';
+import { Nation, Territory } from '../../../types/game';
 import {
   computeCapitalInvestmentCost,
   computeCivilizationLegacyModifiers,
+  computeJusticePalaceInvestmentCost,
   computeLogisticsInvestmentCost,
   computeMilitaryAcademyInvestmentCost,
+  computeNationCrimeProfile,
   computeNationalTaxInfrastructureCost,
   computeResearchAcademyInvestmentCost,
   getNationLegacyPoints,
-  MAX_NATIONAL_INVESTMENT_TIER,
 } from '../../../engine/civilizationLegacyEngine';
 import { sound } from '../../../utils/soundEngine';
 import { INVESTMENT_ARTWORK_ASSETS } from '../../../assets/aoh3MediaCatalog';
 
 interface NationPermanentInvestmentsTabProps {
   nation: Nation;
+  territories?: Record<string, Territory>;
   monthlyLegacyGain: number;
+  crimeGoldLoss?: number;
   capitalName?: string;
   capitalLevel?: number;
   /** Single-column Council drawer mode vs multi-column wide mode */
   compactLayout?: boolean;
+  /** True when inspecting a foreign country's investments */
+  readOnly?: boolean;
   onUpgradeNationalTaxInfrastructure?: () => void;
   onInvestInResearchAcademy?: () => void;
   onInvestInMilitaryAcademy?: () => void;
   onInvestInLogisticsMobilization?: () => void;
   onInvestInCapitalDevelopment?: () => void;
+  onInvestInJusticePalace?: () => void;
   onOpenLegacyModal?: () => void;
 }
 
 interface InvestmentRowConfig {
-  id: 'capital' | 'tax' | 'research' | 'military' | 'logistics';
+  id: 'capital' | 'justice' | 'tax' | 'research' | 'military' | 'logistics';
   cardTestId: string;
   btnTestId: string;
   title: string;
@@ -52,6 +61,7 @@ interface InvestmentRowConfig {
   legacyCost: number;
   activeEffect: string;
   nextDelta: string;
+  expandableByTech?: boolean;
   featured?: boolean;
   onUpgrade?: () => void;
 }
@@ -60,23 +70,29 @@ export const NationPermanentInvestmentsTab: React.FC<
   NationPermanentInvestmentsTabProps
 > = ({
   nation,
+  territories = {},
   monthlyLegacyGain,
+  crimeGoldLoss,
   capitalName,
   capitalLevel,
   compactLayout = false,
+  readOnly = false,
   onUpgradeNationalTaxInfrastructure,
   onInvestInResearchAcademy,
   onInvestInMilitaryAcademy,
   onInvestInLogisticsMobilization,
   onInvestInCapitalDevelopment,
+  onInvestInJusticePalace,
   onOpenLegacyModal,
 }) => {
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const availableLegacy = getNationLegacyPoints(nation);
   const treasury = Math.floor(nation.treasury || 0);
   const legMods = computeCivilizationLegacyModifiers(nation);
+  const crimeProfile = computeNationCrimeProfile(nation, territories);
 
   const capitalCost = computeCapitalInvestmentCost(nation);
+  const justiceCost = computeJusticePalaceInvestmentCost(nation);
   const taxCost = computeNationalTaxInfrastructureCost(nation);
   const researchCost = computeResearchAcademyInvestmentCost(nation);
   const militaryCost = computeMilitaryAcademyInvestmentCost(nation);
@@ -106,8 +122,31 @@ export const NationPermanentInvestmentsTab: React.FC<
           ? `+${(capitalCost.currentTier * 0.5).toFixed(1)}/ay Miras · +%${(capitalCost.currentTier * 1.5).toFixed(1)} Vergi`
           : 'Miras, vergi ve bilim tavanı',
       nextDelta: '+0.5/ay Miras · +%1.5 Vergi · +5 Tavan',
+      expandableByTech: true,
       featured: true,
-      onUpgrade: onInvestInCapitalDevelopment,
+      onUpgrade: readOnly ? undefined : onInvestInCapitalDevelopment,
+    },
+    {
+      id: 'justice',
+      cardTestId: 'perm-invest-card-justice',
+      btnTestId: 'perm-invest-justice',
+      title: 'Adalet Sarayı',
+      icon: <Scale className="w-3.5 h-3.5 text-amber-300 shrink-0" />,
+      artworkSrc: INVESTMENT_ARTWORK_ASSETS.justicePalace,
+      artworkAlt: 'Adalet Sarayı yağlı boya',
+      fallbackGradient: 'from-[#2c2214] to-[#15100c]',
+      tier: justiceCost.currentTier,
+      maxTier: justiceCost.maxTier,
+      goldCost: justiceCost.goldCost,
+      legacyCost: justiceCost.legacyCost,
+      activeEffect:
+        justiceCost.currentTier > 0
+          ? `-%${crimeProfile.justiceReductionPct.toFixed(1)} Suç Oranı · Huzur & Hukuk`
+          : 'Suç oranını düşürür, ekonomiyi korur',
+      nextDelta: '-%2.8 Suç · +1.5 İstikrar',
+      expandableByTech: true,
+      featured: true,
+      onUpgrade: readOnly ? undefined : onInvestInJusticePalace,
     },
     {
       id: 'tax',
@@ -127,7 +166,7 @@ export const NationPermanentInvestmentsTab: React.FC<
           ? `+%${(taxCost.currentTier * 2.5).toFixed(1)} Vergi · +%${taxCost.currentTier * 2} Üretim`
           : 'Vergi tahsilatı ve üretim',
       nextDelta: '+%2.5 Vergi · +%2 Üretim',
-      onUpgrade: onUpgradeNationalTaxInfrastructure,
+      onUpgrade: readOnly ? undefined : onUpgradeNationalTaxInfrastructure,
     },
     {
       id: 'research',
@@ -147,7 +186,7 @@ export const NationPermanentInvestmentsTab: React.FC<
           ? `+${(researchCost.currentTier * 3.5).toFixed(1)}/ay Bilim · +${researchCost.currentTier * 6} Tavan`
           : 'Aylık araştırma ve bilim tavanı',
       nextDelta: '+3.5/ay Bilim · +6 Tavan',
-      onUpgrade: onInvestInResearchAcademy,
+      onUpgrade: readOnly ? undefined : onInvestInResearchAcademy,
     },
     {
       id: 'military',
@@ -167,7 +206,8 @@ export const NationPermanentInvestmentsTab: React.FC<
           ? `+%${militaryCost.currentTier * 3} Saldırı · +%${militaryCost.currentTier * 3} Savunma`
           : 'Subay talimi ve muharebe gücü',
       nextDelta: '+%3 Saldırı · +%3 Savunma',
-      onUpgrade: onInvestInMilitaryAcademy,
+      expandableByTech: true,
+      onUpgrade: readOnly ? undefined : onInvestInMilitaryAcademy,
     },
     {
       id: 'logistics',
@@ -187,40 +227,98 @@ export const NationPermanentInvestmentsTab: React.FC<
           ? `+%${logisticsCost.currentTier * 4} İnsan Gücü · -%${(logisticsCost.currentTier * 2.5).toFixed(1)} Bakım`
           : 'İnsan gücü artışı ve ordu bakımı',
       nextDelta: '+%4 İnsan Gücü · -%2.5 Bakım',
-      onUpgrade: onInvestInLogisticsMobilization,
+      expandableByTech: true,
+      onUpgrade: readOnly ? undefined : onInvestInLogisticsMobilization,
     },
   ];
 
   const totalTiers =
     capitalCost.currentTier +
+    justiceCost.currentTier +
     taxCost.currentTier +
     researchCost.currentTier +
     militaryCost.currentTier +
     logisticsCost.currentTier;
-  const maxTotalTiers = MAX_NATIONAL_INVESTMENT_TIER * 5;
+  const maxTotalTiers =
+    capitalCost.maxTier +
+    justiceCost.maxTier +
+    taxCost.maxTier +
+    researchCost.maxTier +
+    militaryCost.maxTier +
+    logisticsCost.maxTier;
+
+  const crimeSeverityClass =
+    crimeProfile.crimeRatePct <= 4
+      ? 'border-emerald-500/35 bg-emerald-950/25 text-emerald-300'
+      : crimeProfile.crimeRatePct <= 14
+      ? 'border-amber-500/40 bg-amber-950/25 text-amber-300'
+      : 'border-rose-500/45 bg-rose-950/30 text-rose-300';
 
   return (
     <div
       data-testid="nation-permanent-investments-tab"
       className="space-y-2"
     >
-      {/* Slim Single-Line Resource Strip */}
+      {/* Slim Single-Line Resource Strip (or Foreign State Read-Only Header) */}
       <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 px-2.5 py-1.5 rounded-lg bg-[#120e0b] border border-[#c89d54]/25 text-[11px] font-mono-num tabular-nums">
-        <span className="text-[#e0b86e] font-bold">
-          {treasury.toLocaleString('tr-TR')} Altın
-        </span>
-        <span className="text-[#f3ead7] font-bold">
-          {availableLegacy.toFixed(1)} Miras{' '}
-          <span className="text-emerald-300 font-semibold">
-            (+{monthlyLegacyGain.toFixed(1)}/ay)
+        {readOnly ? (
+          <span
+            data-testid="foreign-investments-readonly-badge"
+            className="inline-flex items-center gap-1.5 text-[#e0b86e] font-bold font-sans"
+          >
+            <Eye className="w-3.5 h-3.5 shrink-0" />
+            <span>Yabancı Devlet Yatırımları (İnceleme)</span>
           </span>
-        </span>
+        ) : (
+          <>
+            <span className="text-[#e0b86e] font-bold">
+              {treasury.toLocaleString('tr-TR')} Altın
+            </span>
+            <span className="text-[#f3ead7] font-bold">
+              {availableLegacy.toFixed(1)} Miras{' '}
+              <span className="text-emerald-300 font-semibold">
+                (+{monthlyLegacyGain.toFixed(1)}/ay)
+              </span>
+            </span>
+          </>
+        )}
         <span className="text-[#b7aa93]">
           Kurum {totalTiers}/{maxTotalTiers}
         </span>
       </div>
 
-      {/* Compact AoH3 Institution Rows — Landscape & Mobile Friendly (Zero Giant Cover Banners) */}
+      {/* Live National Crime Rate & Economic Impact Banner */}
+      <div
+        data-testid="nation-crime-rate-banner"
+        className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-mono-num tabular-nums ${crimeSeverityClass}`}
+      >
+        <div className="flex items-center gap-1.5 min-w-0">
+          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+          <span className="font-sans font-bold text-[#f3ead7]">
+            Suç Oranı:
+          </span>
+          <span className="font-extrabold">
+            %{crimeProfile.crimeRatePct.toFixed(1)}
+          </span>
+          {crimeProfile.justiceReductionPct > 0 && (
+            <span className="text-[10px] text-emerald-300 font-semibold">
+              (Adalet Sarayı -%{crimeProfile.justiceReductionPct.toFixed(1)})
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-2 text-[10.5px]">
+          <span className="font-bold">
+            Ekonomi Etkisi: -%{crimeProfile.crimeEconomyPenaltyPct.toFixed(1)}
+          </span>
+          {typeof crimeGoldLoss === 'number' && crimeGoldLoss > 0 && !readOnly && (
+            <span className="text-rose-300 font-bold">
+              (-{crimeGoldLoss.toFixed(0)} A/g)
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Compact AoH3 Institution Rows — Landscape & Mobile Friendly */}
       <div
         className={
           compactLayout
@@ -233,23 +331,29 @@ export const NationPermanentInvestmentsTab: React.FC<
           const hasGold = treasury >= item.goldCost;
           const hasLegacy = availableLegacy >= item.legacyCost;
           const canUpgrade =
-            !isMaxed && hasGold && hasLegacy && Boolean(item.onUpgrade);
+            !readOnly &&
+            !isMaxed &&
+            hasGold &&
+            hasLegacy &&
+            Boolean(item.onUpgrade);
+          const progressPct = Math.min(
+            100,
+            Math.round((item.tier / Math.max(1, item.maxTier)) * 100)
+          );
 
           return (
             <section
               key={item.id}
               data-testid={item.cardTestId}
               className={`rounded-xl px-2.5 py-2 border flex items-center gap-2.5 transition-colors ${
-                item.featured && !compactLayout
-                  ? 'md:col-span-2 [@media(max-height:540px)_and_(orientation:landscape)]:col-span-2 bg-[#18120c] border-[#c89d54]/45'
-                  : item.featured
+                item.featured
                   ? 'bg-[#18120c] border-[#c89d54]/45'
                   : 'bg-[#130f0c] border-[#c89d54]/25'
               }`}
             >
-              {/* Compact 44x44 Oil-Painted Thumbnail */}
+              {/* Oil-Painted Thumbnail */}
               <div
-                className={`relative w-11 h-11 rounded-lg overflow-hidden shrink-0 bg-gradient-to-br ${item.fallbackGradient} border border-[#c89d54]/35`}
+                className={`relative w-12 h-12 rounded-lg overflow-hidden shrink-0 bg-gradient-to-br ${item.fallbackGradient} border border-[#c89d54]/40`}
               >
                 {!failedImages[item.id] ? (
                   <img
@@ -271,7 +375,7 @@ export const NationPermanentInvestmentsTab: React.FC<
                 </span>
               </div>
 
-              {/* Title + Mini 10-Segment Bar + Single-Line Bonus */}
+              {/* Title + Dynamic Progress Bar + Single-Line Bonus */}
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex items-center justify-between gap-1.5">
                   <div className="flex items-center gap-1.5 min-w-0">
@@ -281,23 +385,19 @@ export const NationPermanentInvestmentsTab: React.FC<
                     </h4>
                   </div>
                   <div
-                    className="hidden xs:grid sm:grid grid-cols-10 gap-[2px] w-16 shrink-0"
+                    className="hidden sm:block w-16 h-1.5 rounded-full bg-[#2c241b] overflow-hidden shrink-0"
                     aria-label={`${item.title} seviye ${item.tier}/${item.maxTier}`}
                   >
-                    {Array.from({ length: item.maxTier }).map((_, idx) => (
-                      <span
-                        key={idx}
-                        className={`h-1 rounded-[1px] ${
-                          idx < item.tier ? 'bg-[#e0b86e]' : 'bg-[#2c241b]'
-                        }`}
-                      />
-                    ))}
+                    <div
+                      className="h-full bg-[#e0b86e] transition-all"
+                      style={{ width: `${progressPct}%` }}
+                    />
                   </div>
                 </div>
 
                 <div className="text-[10.5px] font-mono-num leading-tight truncate">
                   <span className="text-[#cfc3ae]">{item.activeEffect}</span>
-                  {!isMaxed && (
+                  {!readOnly && !isMaxed && (
                     <>
                       <span className="text-[#5d5243] mx-1">→</span>
                       <span className="text-emerald-300 font-semibold">
@@ -308,47 +408,83 @@ export const NationPermanentInvestmentsTab: React.FC<
                 </div>
               </div>
 
-              {/* Single Thumb-Friendly Upgrade Button (42px min touch height for Android & iOS) */}
-              <button
-                type="button"
-                data-testid={item.btnTestId}
-                disabled={!canUpgrade}
-                onClick={() => {
-                  if (!canUpgrade || !item.onUpgrade) return;
-                  sound.playClick();
-                  item.onUpgrade();
-                }}
-                className={`min-h-[42px] px-2.5 py-1 rounded-lg text-right font-mono-num tabular-nums shrink-0 flex flex-col items-end justify-center leading-tight transition-colors ${
-                  isMaxed
-                    ? 'bg-[#211c16] text-emerald-300/85 border border-emerald-500/25 cursor-default text-[10.5px] font-bold px-3'
-                    : canUpgrade
-                    ? 'bg-gradient-to-b from-[#d8ae64] to-[#b98c42] hover:brightness-105 text-[#14100c] border border-[#f0d394]/60 shadow cursor-pointer'
-                    : 'bg-[#1e1813] text-[#8d806d] border border-[#382f24] cursor-not-allowed'
-                }`}
-              >
-                {isMaxed ? (
-                  <span>Azami</span>
-                ) : (
-                  <>
-                    <span className="text-[10.5px] font-extrabold whitespace-nowrap">
-                      <span className={!canUpgrade && !hasGold ? 'text-rose-300' : ''}>
-                        {item.goldCost.toLocaleString('tr-TR')}A
+              {/* Read-Only Foreign State Tier Pill OR Player Upgrade Button */}
+              {readOnly ? (
+                <div
+                  data-testid={`foreign-invest-tier-${item.id}`}
+                  className={`min-h-[38px] px-2.5 py-1 rounded-lg text-right font-mono-num tabular-nums shrink-0 flex flex-col items-end justify-center leading-tight border ${
+                    item.tier > 0
+                      ? 'bg-[#211a11] border-[#e0b86e]/45 text-[#f0ca7d]'
+                      : 'bg-[#17130f] border-[#342b21] text-[#8d806d]'
+                  }`}
+                >
+                  <span className="text-[11px] font-extrabold">
+                    Sv. {item.tier}
+                  </span>
+                  <span className="text-[9px] text-[#b7aa93]">
+                    Azami {item.maxTier}
+                  </span>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  data-testid={item.btnTestId}
+                  disabled={!canUpgrade}
+                  onClick={() => {
+                    if (!canUpgrade || !item.onUpgrade) return;
+                    sound.playClick();
+                    item.onUpgrade();
+                  }}
+                  title={
+                    isMaxed && item.expandableByTech && item.maxTier < 20
+                      ? 'Teknoloji Avantaj Puanı ile azami seviyeyi 20 kademeye kadar yükseltebilirsiniz.'
+                      : undefined
+                  }
+                  className={`min-h-[42px] px-2.5 py-1 rounded-lg text-right font-mono-num tabular-nums shrink-0 flex flex-col items-end justify-center leading-tight transition-colors ${
+                    isMaxed
+                      ? 'bg-[#211c16] text-emerald-300/85 border border-emerald-500/25 cursor-default text-[10px] font-bold px-2.5'
+                      : canUpgrade
+                      ? 'bg-gradient-to-b from-[#d8ae64] to-[#b98c42] hover:brightness-105 text-[#14100c] border border-[#f0d394]/60 shadow cursor-pointer'
+                      : 'bg-[#1e1813] text-[#8d806d] border border-[#382f24] cursor-not-allowed'
+                  }`}
+                >
+                  {isMaxed ? (
+                    <>
+                      <span>Azami</span>
+                      {item.expandableByTech && item.maxTier < 20 && (
+                        <span className="text-[8.5px] font-sans text-amber-300/80">
+                          Teknoloji +2
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-[10.5px] font-extrabold whitespace-nowrap">
+                        <span
+                          className={!canUpgrade && !hasGold ? 'text-rose-300' : ''}
+                        >
+                          {item.goldCost.toLocaleString('tr-TR')}A
+                        </span>
+                        <span className="opacity-60 mx-0.5">·</span>
+                        <span
+                          className={
+                            !canUpgrade && !hasLegacy ? 'text-rose-300' : ''
+                          }
+                        >
+                          {item.legacyCost}M
+                        </span>
                       </span>
-                      <span className="opacity-60 mx-0.5">·</span>
-                      <span className={!canUpgrade && !hasLegacy ? 'text-rose-300' : ''}>
-                        {item.legacyCost}M
+                      <span
+                        className={`text-[9.5px] font-sans font-bold ${
+                          canUpgrade ? 'text-[#241a0d]' : 'text-[#736756]'
+                        }`}
+                      >
+                        Sv.{item.tier + 1} Yükselt
                       </span>
-                    </span>
-                    <span
-                      className={`text-[9.5px] font-sans font-bold ${
-                        canUpgrade ? 'text-[#241a0d]' : 'text-[#736756]'
-                      }`}
-                    >
-                      Sv.{item.tier + 1} Yükselt
-                    </span>
-                  </>
-                )}
-              </button>
+                    </>
+                  )}
+                </button>
+              )}
             </section>
           );
         })}
@@ -372,9 +508,13 @@ export const NationPermanentInvestmentsTab: React.FC<
           <span className="text-[#f0e6d2]">
             Ordu +%{Math.round(legMods.combatAttackDelta * 100)}
           </span>
+          <span className="text-[#5d5243]">·</span>
+          <span className="text-amber-300">
+            Suç -%{crimeProfile.justiceReductionPct.toFixed(1)}
+          </span>
         </div>
 
-        {onOpenLegacyModal && (
+        {!readOnly && onOpenLegacyModal && (
           <button
             type="button"
             data-testid="open-fullscreen-legacy-from-investments-btn"

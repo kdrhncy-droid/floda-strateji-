@@ -7,8 +7,10 @@ import {
   CIVILIZATION_LEGACIES,
   computeCapitalInvestmentCost,
   computeInvestInProvinceEconomyCost,
+  computeJusticePalaceInvestmentCost,
   computeLogisticsInvestmentCost,
   computeMilitaryAcademyInvestmentCost,
+  computeNationCrimeProfile,
   computeNationalTaxInfrastructureCost,
   computeResearchAcademyInvestmentCost,
   getNationLegacyPoints,
@@ -135,7 +137,7 @@ export function upgradeNationalTaxInfrastructureDomain(params: {
   const info = computeNationalTaxInfrastructureCost(p);
   if (info.currentTier >= info.maxTier) {
     return {
-      toastMessage: 'Ulusal Vergi & Altyapı Yatırımı zaten azami kademeye (10/10) ulaştı.',
+      toastMessage: `Ulusal Vergi & Altyapı Yatırımı zaten azami kademeye (${info.maxTier}/${info.maxTier}) ulaştı.`,
     };
   }
   const availLegacy = getNationLegacyPoints(p);
@@ -177,7 +179,7 @@ export function investInResearchAcademyDomain(params: {
   const info = computeResearchAcademyInvestmentCost(p);
   if (info.currentTier >= info.maxTier) {
     return {
-      toastMessage: 'Ulusal Akademi & Araştırma Yatırımı zaten azami kademeye (10/10) ulaştı.',
+      toastMessage: `Ulusal Akademi & Araştırma Yatırımı zaten azami kademeye (${info.maxTier}/${info.maxTier}) ulaştı.`,
     };
   }
   const availLegacy = getNationLegacyPoints(p);
@@ -219,7 +221,10 @@ export function investInMilitaryAcademyDomain(params: {
   const info = computeMilitaryAcademyInvestmentCost(p);
   if (info.currentTier >= info.maxTier) {
     return {
-      toastMessage: 'Askerî Akademi zaten azami kademeye (10/10) ulaştı.',
+      toastMessage:
+        info.maxTier < 20
+          ? `Askerî Akademi mevcut üst sınıra (${info.maxTier}/${info.maxTier}) ulaştı. Teknoloji Avantajı ile sınırı yükseltebilirsiniz.`
+          : `Askerî Akademi zaten azami kademeye (${info.maxTier}/${info.maxTier}) ulaştı.`,
     };
   }
   const availLegacy = getNationLegacyPoints(p);
@@ -262,7 +267,9 @@ export function investInLogisticsMobilizationDomain(params: {
   if (info.currentTier >= info.maxTier) {
     return {
       toastMessage:
-        'Lojistik & Seferberlik Kurumu zaten azami kademeye (10/10) ulaştı.',
+        info.maxTier < 20
+          ? `Lojistik & Seferberlik mevcut üst sınıra (${info.maxTier}/${info.maxTier}) ulaştı. Teknoloji Avantajı ile sınırı yükseltebilirsiniz.`
+          : `Lojistik & Seferberlik Kurumu zaten azami kademeye (${info.maxTier}/${info.maxTier}) ulaştı.`,
     };
   }
   const availLegacy = getNationLegacyPoints(p);
@@ -305,7 +312,10 @@ export function investInCapitalDevelopmentDomain(params: {
   const info = computeCapitalInvestmentCost(p);
   if (info.currentTier >= info.maxTier) {
     return {
-      toastMessage: 'Başkent Gelişimi zaten azami kademeye (10/10) ulaştı.',
+      toastMessage:
+        info.maxTier < 20
+          ? `Başkent Gelişimi mevcut üst sınıra (${info.maxTier}/${info.maxTier}) ulaştı. Teknoloji Avantajı ile sınırı yükseltebilirsiniz.`
+          : `Başkent Gelişimi zaten azami kademeye (${info.maxTier}/${info.maxTier}) ulaştı.`,
     };
   }
   const availLegacy = getNationLegacyPoints(p);
@@ -359,5 +369,72 @@ export function investInCapitalDevelopmentDomain(params: {
     toastMessage: `Başkent Gelişimi (${capLabel}) Kademe ${nextTier}/${info.maxTier} tamamlandı (+0,5/ay Miras · +%1,5 Vergi & Üretim · +5 Bilim Tavanı${
       canGrowCapital ? ' · +4 Başkent Üretimi' : ''
     } · -${info.goldCost}A · -${info.legacyCost} Miras).`,
+  };
+}
+
+export function investInJusticePalaceDomain(params: {
+  nations: Record<string, Nation>;
+  territories: Record<string, Territory>;
+  playerNationId: string;
+}): EmpireActionPatch {
+  const { nations, territories, playerNationId } = params;
+  const p = nations[playerNationId];
+  if (!p) return {};
+
+  const info = computeJusticePalaceInvestmentCost(p);
+  if (info.currentTier >= info.maxTier) {
+    return {
+      toastMessage:
+        info.maxTier < 20
+          ? `Adalet Sarayı mevcut üst sınıra (${info.maxTier}/${info.maxTier}) ulaştı. Teknoloji Avantajı ile sınırı yükseltebilirsiniz.`
+          : `Adalet Sarayı zaten azami kademeye (${info.maxTier}/${info.maxTier}) ulaştı.`,
+    };
+  }
+
+  const availLegacy = getNationLegacyPoints(p);
+  if (p.treasury < info.goldCost) {
+    return {
+      toastMessage: `Adalet Sarayı yatırımı için yetersiz hazine! (${info.goldCost.toLocaleString('tr-TR')} Altın gerekli)`,
+    };
+  }
+  if (availLegacy < info.legacyCost) {
+    return {
+      toastMessage: `Adalet Sarayı yatırımı için yetersiz Miras Puanı! (${info.legacyCost} Miras gerekli)`,
+    };
+  }
+
+  const nextTier = info.currentTier + 1;
+  const nextNation: Nation = {
+    ...p,
+    treasury: p.treasury - info.goldCost,
+    legacyPoints: Number((availLegacy - info.legacyCost).toFixed(2)),
+    justicePalaceTier: nextTier,
+    stability: Math.min(100, Number(((p.stability ?? 70) + 1.5).toFixed(1))),
+  };
+
+  // Upgrading Adalet Sarayı also calms unrest slightly across domestic provinces
+  const nextTerritories: Record<string, Territory> = { ...territories };
+  let calmedAny = false;
+  for (const t of Object.values(territories)) {
+    if (!t || t.ownerId !== playerNationId || t.isOccupied || (t.unrest || 0) <= 0) {
+      continue;
+    }
+    nextTerritories[t.id] = {
+      ...t,
+      unrest: Math.max(0, Number((t.unrest - 1.5).toFixed(1))),
+    };
+    calmedAny = true;
+  }
+
+  const nextCrime = computeNationCrimeProfile(nextNation, nextTerritories);
+  sound.playBuild();
+
+  return {
+    nations: {
+      ...nations,
+      [playerNationId]: nextNation,
+    },
+    ...(calmedAny ? { territories: nextTerritories } : {}),
+    toastMessage: `Adalet Sarayı Kademe ${nextTier}/${info.maxTier} tamamlandı (Suç Oranı: %${nextCrime.crimeRatePct.toFixed(1)} · Ekonomi Kaybı: -%${nextCrime.crimeEconomyPenaltyPct.toFixed(1)} · -${info.goldCost.toLocaleString('tr-TR')}A · -${info.legacyCost} Miras).`,
   };
 }

@@ -108,7 +108,6 @@ export function useGameKeyboardShortcuts({
           pendingWarMove ||
           pendingWarDeclarationTargetId ||
           pendingEnemyPeaceDictate ||
-          incomingDiplomaticOffer ||
           showAssimilationModal ||
           campaignOutcome ||
           activeWarModalId ||

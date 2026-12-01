@@ -9,10 +9,11 @@ import {
   ChevronUp,
   X,
 } from 'lucide-react';
-import { MapMode, Territory } from '../../types/game';
+import { GameModeId, MapMode, Nation, Territory } from '../../types/game';
 import {
   BatchRecruitScope,
   BatchRecruitUnitMode,
+  calculateRecruitGoldCost,
 } from '../../engine/empireAndArmyActions';
 import {
   MIN_MARCH_TROOPS,
@@ -21,12 +22,17 @@ import {
 import { sound } from '../../utils/soundEngine';
 import { formatTroopsShort } from '../../utils/formatters';
 import { CULTURES, RELIGIONS } from '../../data/religionAndCultureData';
-import { RESOURCE_INFO } from '../../data/world2026Data';
+import {
+  RESOURCE_INFO,
+  getArmyGenerationInfo,
+  getNationModernizedTier,
+} from '../../data/world2026Data';
 import {
   AoH3GlyphSvg,
   ReligionSvg,
   ResourceSvg,
 } from '../illustrations/AoH3Illustrations';
+import { UnitEraArtworkThumb } from '../drawers/UnitEraArtworkThumb';
 
 export type MapMacroMode =
   | 'NONE'
@@ -35,6 +41,8 @@ export type MapMacroMode =
 
 interface MapModePillBarProps {
   mapMode: MapMode;
+  gameMode?: GameModeId;
+  playerNation?: Nation;
   macroMode?: MapMacroMode;
   macroRecruitUnitMode?: BatchRecruitUnitMode;
   toastMessage: string | null;
@@ -68,6 +76,8 @@ interface MapModePillBarProps {
 
 export const MapModePillBar: React.FC<MapModePillBarProps> = ({
   mapMode,
+  gameMode = 'EMPIRES_1440',
+  playerNation,
   macroMode = 'NONE',
   macroRecruitUnitMode = 'infantry',
   batchMarchSourceIds = [],
@@ -99,11 +109,16 @@ export const MapModePillBar: React.FC<MapModePillBarProps> = ({
     mapMode === 'CULTURE' ||
     mapMode === 'ASSIMILATION';
   const showMacroTray = macroMode !== 'NONE';
+  const modTier = getNationModernizedTier(playerNation);
+  const armyGen = getArmyGenerationInfo(gameMode, modTier);
+  const infCost = calculateRecruitGoldCost('infantry', 1000, playerNation);
+  const armCost = calculateRecruitGoldCost('armor', 1000, playerNation);
+  const airCost = calculateRecruitGoldCost('airDrone', 1000, playerNation);
 
   return (
     <>
       <div
-        className={`hud-top-overlay hud-mapmode-bar absolute top-2 inset-x-2 z-30 flex flex-col gap-1.5 pointer-events-none ${
+        className={`hud-top-overlay hud-mapmode-bar absolute top-2 inset-x-2 z-[38] flex flex-col gap-1.5 pointer-events-none ${
           hideWhenDrawerOpen ? 'portrait:max-[900px]:hidden' : ''
         }`}
       >
@@ -175,18 +190,31 @@ export const MapModePillBar: React.FC<MapModePillBarProps> = ({
                   </span>
                 </button>
               </div>
+
+              {playerNation && (
+                <div className="flex items-center gap-1 shrink-0 text-[10px] font-mono-num">
+                  <span className="px-1.5 py-0.5 rounded bg-[#0e0b08] border border-[#caa15a]/35 text-[#e0b86e] font-extrabold">
+                    {Math.round(playerNation.treasury).toLocaleString('tr-TR')}A
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded bg-[#0e0b08] border border-emerald-500/30 text-emerald-400 font-extrabold">
+                    {formatTroopsShort(playerNation.manpower)} İG
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* AoH3 Multi-Unit & Batch Recruitment Panel when "+Asker Bas" is active */}
             {macroMode === 'RECRUIT_INFANTRY' && !macroBodyCollapsed && (
               <div
                 data-testid="recruit-macro-panel"
-                className="rounded-lg bg-[#14110e]/95 border border-[#caa15a]/50 p-1.5 flex flex-col gap-1.5 shadow-xl"
+                className="rounded-xl bg-gradient-to-b from-[#1b150f]/98 to-[#120e0a]/98 border border-[#caa15a]/55 p-2 flex flex-col gap-2 shadow-xl"
               >
                 <div className="flex items-center justify-between gap-1 text-[10px]">
                   <span className="text-[#e0b86e] font-bold truncate flex items-center gap-1">
                     <AoH3GlyphSvg name="sword" className="w-3 h-3 shrink-0" />
-                    <span className="truncate">Haritadan şehrinize dokunarak asker basın:</span>
+                    <span className="truncate">
+                      Birlik sınıfı seçin · Haritadan şehrinize dokunarak anında +1.000 asker eğitin:
+                    </span>
                   </span>
                   <button
                     type="button"
@@ -201,32 +229,32 @@ export const MapModePillBar: React.FC<MapModePillBarProps> = ({
                   </button>
                 </div>
 
-                {/* Unit Class Selector */}
-                <div className="grid grid-cols-4 gap-1">
+                {/* Unit Class Selector Cards with Era Artwork */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                   {[
                     {
                       id: 'infantry' as const,
                       glyph: 'shield' as const,
-                      label: 'Piyade',
-                      sub: '120A / 1B',
+                      label: armyGen.infantryShort,
+                      sub: `${infCost}A / 1.000`,
                     },
                     {
                       id: 'armor' as const,
                       glyph: 'cavalry' as const,
-                      label: 'Süvari',
-                      sub: '180A / 1B',
+                      label: armyGen.armorShort,
+                      sub: `${armCost}A / 1.000`,
                     },
                     {
                       id: 'airDrone' as const,
                       glyph: 'artillery' as const,
-                      label: 'Topçu',
-                      sub: '500A / 1B',
+                      label: armyGen.airArtilleryShort,
+                      sub: `${airCost}A / 1.000`,
                     },
                     {
                       id: 'MIXED' as const,
                       glyph: 'sword' as const,
-                      label: 'Karma',
-                      sub: '3 Sınıf',
+                      label: 'Karma Ordu',
+                      sub: '3 Sınıf Dengeli',
                     },
                   ].map((u) => {
                     const isActive = macroRecruitUnitMode === u.id;
@@ -239,17 +267,28 @@ export const MapModePillBar: React.FC<MapModePillBarProps> = ({
                           sound.playClick();
                           onSetMacroRecruitUnitMode?.(u.id);
                         }}
-                        className={`px-1.5 py-1 rounded-lg border text-center transition-colors cursor-pointer ${
+                        className={`p-1.5 rounded-lg border text-left transition-all cursor-pointer flex items-center gap-1.5 min-w-0 ${
                           isActive
-                            ? 'bg-[#caa15a] text-[#14100c] border-[#f3ead7]'
-                            : 'bg-[#1b1510] text-[#d8cbb5] border-[#caa15a]/35 hover:border-[#e0b86e]'
+                            ? 'bg-gradient-to-br from-[#2d2216] to-[#1e170f] text-[#faf3e3] border-[#e0b86e] ring-1 ring-[#e0b86e]/50 shadow'
+                            : 'bg-[#17120d] text-[#d8cbb5] border-[#caa15a]/30 hover:border-[#e0b86e]'
                         }`}
                       >
-                        <div className="text-[10px] font-extrabold truncate flex items-center justify-center gap-1">
-                          <AoH3GlyphSvg name={u.glyph} className="w-3 h-3 shrink-0" />
-                          <span>{u.label}</span>
+                        <UnitEraArtworkThumb
+                          unitType={u.id}
+                          gameMode={gameMode}
+                          tier={modTier}
+                          alt={u.label}
+                          className="w-8 h-8 rounded-md shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[10px] font-extrabold truncate flex items-center gap-1">
+                            <AoH3GlyphSvg name={u.glyph} className="w-2.5 h-2.5 text-[#e0b86e] shrink-0" />
+                            <span className="truncate">{u.label}</span>
+                          </div>
+                          <div className="text-[8.5px] font-mono-num text-[#e0b86e] font-bold truncate">
+                            {u.sub}
+                          </div>
                         </div>
-                        <div className="text-[8.5px] font-mono-num opacity-85">{u.sub}</div>
                       </button>
                     );
                   })}
@@ -257,14 +296,14 @@ export const MapModePillBar: React.FC<MapModePillBarProps> = ({
 
                 {/* One-Click Batch Recruitment Buttons */}
                 {onBatchRecruitUnits && (
-                  <div className="grid grid-cols-3 gap-1 pt-0.5 border-t border-[#3a2f22]">
+                  <div className="grid grid-cols-3 gap-1.5 pt-1 border-t border-[#caa15a]/25">
                     <button
                       type="button"
                       data-testid="macro-batch-recruit-border"
                       onClick={() =>
                         onBatchRecruitUnits('BORDER', macroRecruitUnitMode, undefined, 1)
                       }
-                      className="px-1.5 py-1 rounded-lg bg-[#241c13] hover:bg-[#32271b] border border-[#caa15a]/45 text-[#f3ead7] text-[9.5px] font-extrabold text-center cursor-pointer flex items-center justify-center gap-1"
+                      className="px-2 py-1.5 rounded-lg bg-[#241c13] hover:bg-[#32271b] border border-[#caa15a]/45 text-[#f3ead7] text-[10px] font-extrabold text-center cursor-pointer flex items-center justify-center gap-1"
                     >
                       <AoH3GlyphSvg name="shield" className="w-3 h-3 text-[#e0b86e] shrink-0" />
                       <span>Sınırlara Toplu</span>
@@ -275,7 +314,7 @@ export const MapModePillBar: React.FC<MapModePillBarProps> = ({
                       onClick={() =>
                         onBatchRecruitUnits('BARRACKS', macroRecruitUnitMode, undefined, 1)
                       }
-                      className="px-1.5 py-1 rounded-lg bg-[#caa15a] hover:bg-[#e0b86e] text-[#14100c] text-[9.5px] font-extrabold text-center cursor-pointer flex items-center justify-center gap-1"
+                      className="px-2 py-1.5 rounded-lg bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:from-[#d7b068] hover:to-[#ecc77e] text-[#14100c] text-[10px] font-extrabold text-center cursor-pointer flex items-center justify-center gap-1 shadow"
                     >
                       <AoH3GlyphSvg name="fortress" className="w-3 h-3 shrink-0" />
                       <span>Kışlalara Toplu</span>
@@ -286,13 +325,36 @@ export const MapModePillBar: React.FC<MapModePillBarProps> = ({
                       onClick={() =>
                         onBatchRecruitUnits('ALL', macroRecruitUnitMode, undefined, 1)
                       }
-                      className="px-1.5 py-1 rounded-lg bg-[#241c13] hover:bg-[#32271b] border border-[#caa15a]/45 text-[#e0b86e] text-[9.5px] font-extrabold text-center cursor-pointer flex items-center justify-center gap-1"
+                      className="px-2 py-1.5 rounded-lg bg-[#241c13] hover:bg-[#32271b] border border-[#caa15a]/45 text-[#e0b86e] text-[10px] font-extrabold text-center cursor-pointer flex items-center justify-center gap-1"
                     >
                       <AoH3GlyphSvg name="globe" className="w-3 h-3 shrink-0" />
                       <span>Tüm Ülkeye</span>
                     </button>
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* Collapsed Mini Status Strip for RECRUIT_INFANTRY */}
+            {macroBodyCollapsed && macroMode === 'RECRUIT_INFANTRY' && (
+              <div className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-black/60 border border-[#caa15a]/40 text-[10px] text-[#f3ead7]">
+                <span className="truncate font-semibold flex items-center gap-1">
+                  <AoH3GlyphSvg name="sword" className="w-3 h-3 text-[#e0b86e] shrink-0" />
+                  <span className="truncate">
+                    Haritadan şehirlerinize dokunarak asker basın
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    sound.playClick();
+                    setMacroBodyCollapsed(false);
+                  }}
+                  className="px-2 py-0.5 rounded bg-[#caa15a] text-[#14100c] font-extrabold flex items-center gap-1 shrink-0 cursor-pointer"
+                >
+                  <span>Paneli Aç</span>
+                  <ChevronDown className="w-3 h-3" />
+                </button>
               </div>
             )}
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, Clock, ScrollText, ShieldAlert, X } from 'lucide-react';
+import { AlertTriangle, Clock, ScrollText, X } from 'lucide-react';
 import { Nation, WarJustification } from '../../types/game';
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import { cleanNationName } from '../../utils/formatters';
@@ -24,18 +24,8 @@ export const WarJustificationBanner: React.FC<WarJustificationBannerProps> = ({
   hidden = false,
   onOpenChoice,
   onCancelJustification,
-  onInspectNation,
 }) => {
   if (hidden || justifications.length === 0) return null;
-
-  const incomingThreats = justifications.filter(
-    (j) =>
-      j.targetNationId === playerNationId &&
-      j.attackerId !== playerNationId &&
-      j.status === 'PREPARING' &&
-      nations[j.attackerId] &&
-      !nations[j.attackerId].isEliminated
-  );
 
   const playerJustifications = justifications.filter(
     (j) =>
@@ -44,7 +34,7 @@ export const WarJustificationBanner: React.FC<WarJustificationBannerProps> = ({
       !nations[j.targetNationId].isEliminated
   );
 
-  if (incomingThreats.length === 0 && playerJustifications.length === 0) {
+  if (playerJustifications.length === 0) {
     return null;
   }
 
@@ -53,68 +43,6 @@ export const WarJustificationBanner: React.FC<WarJustificationBannerProps> = ({
       data-testid="war-justification-hud-stack"
       className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 z-[28] w-[min(92vw,31rem)] flex flex-col items-center gap-1.5"
     >
-      {/* Incoming AI War Threats — Highest Visibility Alert */}
-      {incomingThreats.map((threat) => {
-        const attacker = nations[threat.attackerId];
-        if (!attacker) return null;
-        const remainingDays = Math.max(1, threat.readyTick - tick);
-        const totalDays = Math.max(1, threat.durationDays);
-        const progressPct = Math.min(
-          100,
-          Math.max(4, Math.round(((tick - threat.startedTick) / totalDays) * 100))
-        );
-        return (
-          <div
-            key={threat.id}
-            role="alert"
-            data-testid={`incoming-war-threat-${threat.attackerId}`}
-            className="pointer-events-auto w-full rounded-xl bg-gradient-to-r from-[#2c0d11]/95 via-[#1c0c0e]/95 to-[#160c0c]/95 border border-rose-500/75 shadow-[0_10px_30px_rgba(0,0,0,0.72)] overflow-hidden"
-          >
-            <div className="px-3 py-2 flex items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="w-7 h-7 rounded-lg bg-rose-900/80 border border-rose-400/60 flex items-center justify-center shrink-0">
-                  <ShieldAlert className="w-4 h-4 text-rose-200 animate-pulse" />
-                </span>
-                <NationFlagCanvasBadge
-                  nationId={attacker.id}
-                  flagCode={attacker.flagCode}
-                  color={attacker.color}
-                  width={26}
-                  height={18}
-                />
-                <div className="min-w-0">
-                  <div className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-rose-300 flex items-center gap-1.5">
-                    <span>SAVAŞ TEHDİDİ</span>
-                    <span className="font-mono-num text-amber-300">
-                      ~{remainingDays} gün
-                    </span>
-                  </div>
-                  <div className="text-xs font-bold text-[#faf3e3] truncate">
-                    {cleanNationName(attacker.name)} size karşı savaş sebebi arıyor!
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                data-testid={`incoming-war-threat-diplomacy-${threat.attackerId}`}
-                onClick={() => {
-                  sound.playClick();
-                  onInspectNation(attacker.id);
-                }}
-                className="min-h-[32px] px-2.5 py-1 rounded-lg bg-rose-700 hover:bg-rose-600 border border-rose-300/60 text-[11px] font-extrabold text-white shrink-0 cursor-pointer"
-              >
-                Diplomasi
-              </button>
-            </div>
-            <div className="h-[3px] w-full bg-black/50">
-              <div
-                className="h-full bg-gradient-to-r from-amber-500 to-rose-500 transition-all duration-300"
-                style={{ width: `${progressPct}%` }}
-              />
-            </div>
-          </div>
-        );
-      })}
 
       {/* Player Active / Ready War Justifications */}
       {playerJustifications.map((just) => {

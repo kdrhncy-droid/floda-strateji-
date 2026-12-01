@@ -277,13 +277,18 @@
     max-width: 100% !important;
   }
 
-  /* Compact bottom-left SelectedProvinceBar never approaches bottom-right Minimap */
+  /* Compact bottom-left SelectedProvinceBar / SelectedNavalFleetBar never approaches bottom-right Minimap */
   .hud-province-quickbar {
     left: 5.15rem !important;
     right: auto !important;
     bottom: 0.75rem !important;
-    width: min(432px, calc(100vw - 21rem)) !important;
-    max-width: 440px !important;
+    width: min(488px, calc(100vw - 21rem)) !important;
+    max-width: 492px !important;
+  }
+
+  /* Expanded war-threat / diplomatic-offer cards clear the vertical left nav rail cleanly */
+  .hud-diplomatic-alert-card {
+    margin-left: 4.65rem;
   }
 }
 

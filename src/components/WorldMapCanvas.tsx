@@ -4,8 +4,11 @@ import { Crosshair } from 'lucide-react';
 import { computeVisibleTerritoryIds } from '../engine/fogOfWarEngine';
 import { GeoCountryFeature } from '../engine/worldBuilder';
 import {
+  computeNationRealmLabelLayouts,
   getArmyVisibilityZoomThresholds,
   getMapLabelThresholds,
+  NationRealmLabelLayout,
+  renderCachedNationRealmLabels,
   renderMapLabelsAndBattles,
 } from '../map/mapLabelsAndUnitsRenderer';
 import {
@@ -13,6 +16,10 @@ import {
   renderOceanAndPolygons,
   renderSeaArmiesLayer,
 } from '../map/mapPolygonRenderer';
+import {
+  findNavalFleetAtScreenPoint,
+  renderNavalFleetsLayer,
+} from '../map/navalFleetsRenderer';
 import {
   isSnowfallSeasonActive,
   renderFallingSnowOverlay,
@@ -53,8 +60,10 @@ import {
   OwnershipRevisionTracker,
 } from '../map/mapVisualRevisions';
 import {
+  BASE_CANVAS_OVERSCAN_PX,
   canReuseWorldAtlasCache,
   computeCachedCanvasOffsetRect,
+  computeOverscanCanvasOffsetRect,
   computeWorldAtlasBlitRect,
   computeWorldAtlasMetrics,
   MapCameraTransform,
@@ -64,12 +73,14 @@ import {
 } from '../map/worldAtlasViewport';
 import {
   ActiveBattle,
+  ActiveNavalBattle,
   ActiveWar,
   ArmyMovement,
   DiplomaticRelation,
   GameModeId,
   MapMode,
   Nation,
+  NavalFleet,
   PendingWarMoveRequest,
   SeaArmy,
   SpeedLevel,
@@ -86,12 +97,16 @@ interface WorldMapCanvasProps {
   movements: ArmyMovement[];
   pendingWarMove?: PendingWarMoveRequest | null;
   seaArmies?: SeaArmy[];
+  navalFleets?: NavalFleet[];
+  navalBattles?: ActiveNavalBattle[];
   playerNationId: string;
   selectedTerritoryId: string | null;
   selectedSeaArmyId?: string | null;
+  selectedNavalFleetId?: string | null;
   multiSelectedTerritoryIds?: string[];
   armyOrderSourceId: string | null;
   seaArmyOrderSourceId?: string | null;
+  navalFleetOrderSourceId?: string | null;
   mapMode: MapMode;
   mapLabelDensity?: MapLabelDensityOption;
   mapLabelScale?: MapLabelScaleOption;
@@ -120,6 +135,13 @@ interface WorldMapCanvasProps {
   /** Optional direct-build map click handler when Construction drawer has an active building/specialty selected. Returns true if consumed. */
   onQuickBuildTerritory?: ((territoryId: string) => boolean) | null;
   onSelectSeaArmy?: (seaArmyId: string | null) => void;
+  onSelectNavalFleet?: (fleetId: string | null) => void;
+  onOrderNavalFleetMove?: (
+    fleetId: string,
+    targetCoords: [number, number],
+    isTargetLand?: boolean,
+    targetTerritoryId?: string | null
+  ) => void;
   onExecuteArmyMove: (fromId: string, toId: string) => void;
   onEmbarkToSea?: (
     coords: [number, number],
@@ -142,12 +164,16 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
   movements,
   pendingWarMove = null,
   seaArmies = [],
+  navalFleets = [],
+  navalBattles = [],
   playerNationId,
   selectedTerritoryId,
   selectedSeaArmyId = null,
+  selectedNavalFleetId = null,
   multiSelectedTerritoryIds,
   armyOrderSourceId,
   seaArmyOrderSourceId = null,
+  navalFleetOrderSourceId = null,
   mapMode,
   mapLabelDensity = 'BALANCED',
   mapLabelScale = 'NORMAL',
@@ -171,6 +197,8 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
   onSelectTerritory,
   onQuickBuildTerritory = null,
   onSelectSeaArmy,
+  onSelectNavalFleet,
+  onOrderNavalFleetMove,
   onExecuteArmyMove,
   onEmbarkToSea,
   onDisembarkFromSea,
@@ -180,6 +208,12 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const geometryCacheRef = useRef<MapGeometryCache | null>(null);
   const worldAtlasCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const nationLabelLayoutCacheRef = useRef<{
+    dimsKey: string;
+    ownershipRev: number;
+    playerNationId: string;
+    layouts: NationRealmLabelLayout[];
+  } | null>(null);
   const worldAtlasDepsRef = useRef<WorldAtlasCacheDeps | null>(null);
   const worldAtlasMetricsRef = useRef<WorldAtlasMetrics | null>(null);
   const baseCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -281,9 +315,12 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     features,
     territories,
     seaArmies,
+    navalFleets,
     playerNationId,
+    selectedNavalFleetId,
     armyOrderSourceId,
     seaArmyOrderSourceId,
+    navalFleetOrderSourceId,
     mapMode,
     mapLabelDensity,
     fogOfWarEnabled,
@@ -293,6 +330,8 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     onSelectTerritory,
     onQuickBuildTerritory,
     onSelectSeaArmy,
+    onSelectNavalFleet,
+    onOrderNavalFleetMove,
     onEmbarkToSea,
     onDisembarkFromSea,
     transform: { k: 1.85, x: 0, y: 0 },
@@ -330,7 +369,40 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     const coords = projection.invert?.([mapX, mapY]) as [number, number] | null;
     if (!coords) return;
 
-    // 1. Hit-test anchored SeaArmies (fleets) in screen space before land polygons (only when visible at current zoom)
+    // 0. Hit-test true Warship NavalFleets first so clicking a fleet always selects or engages it cleanly
+    const hitNavalFleet = findNavalFleetAtScreenPoint({
+      clickX,
+      clickY,
+      navalFleets: ctxState.navalFleets,
+      territories: ctxState.territories,
+      projection,
+      transform: ctxState.transform,
+      playerNationId: ctxState.playerNationId,
+      fogOfWarEnabled: ctxState.fogOfWarEnabled,
+      visibleTerritoryIds: ctxState.visibleTerritoryIds,
+      minPlayerZoom: tapArmyThresholds.playerArmyMinZoom,
+      minForeignZoom: tapArmyThresholds.foreignArmyMinZoom,
+      selectedNavalFleetId: ctxState.selectedNavalFleetId,
+    });
+
+    if (hitNavalFleet) {
+      if (
+        ctxState.navalFleetOrderSourceId &&
+        ctxState.onOrderNavalFleetMove &&
+        ctxState.navalFleetOrderSourceId !== hitNavalFleet.id
+      ) {
+        ctxState.onOrderNavalFleetMove(
+          ctxState.navalFleetOrderSourceId,
+          hitNavalFleet.coords,
+          false
+        );
+        return;
+      }
+      ctxState.onSelectNavalFleet?.(hitNavalFleet.id);
+      return;
+    }
+
+    // 1. Hit-test anchored SeaArmies (embarked land armies) in screen space before land polygons
     let hitFleet: SeaArmy | null = null;
     let bestFleetDistSq = 30 * 30;
     if (k >= tapArmyThresholds.playerArmyMinZoom) {
@@ -364,6 +436,15 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     }
 
     if (hitFleet) {
+      if (ctxState.navalFleetOrderSourceId && ctxState.onOrderNavalFleetMove) {
+        // Warships ignore embarked land armies and simply sail to those sea coordinates
+        ctxState.onOrderNavalFleetMove(
+          ctxState.navalFleetOrderSourceId,
+          hitFleet.coords,
+          false
+        );
+        return;
+      }
       if (
         (ctxState.armyOrderSourceId || ctxState.seaArmyOrderSourceId) &&
         ctxState.onEmbarkToSea &&
@@ -392,6 +473,16 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     });
 
     if (hitId) {
+      if (ctxState.navalFleetOrderSourceId && ctxState.onOrderNavalFleetMove) {
+        // Warships can move to open water or dock at any owned coastal port with a shipyard (never enemy/inland land)
+        ctxState.onOrderNavalFleetMove(
+          ctxState.navalFleetOrderSourceId,
+          coords,
+          true,
+          hitId
+        );
+        return;
+      }
       if (ctxState.seaArmyOrderSourceId && ctxState.onDisembarkFromSea) {
         ctxState.onDisembarkFromSea(ctxState.seaArmyOrderSourceId, hitId);
         return;
@@ -405,7 +496,15 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       }
       ctxState.onSelectTerritory(hitId);
     } else {
-      // 3. Open ocean tap: embark coastal army or reposition sea army onto open sea
+      // 3. Open ocean tap: move warship fleet, embark coastal army, or reposition sea army onto open sea
+      if (ctxState.navalFleetOrderSourceId && ctxState.onOrderNavalFleetMove) {
+        ctxState.onOrderNavalFleetMove(
+          ctxState.navalFleetOrderSourceId,
+          coords,
+          false
+        );
+        return;
+      }
       if (
         (ctxState.armyOrderSourceId || ctxState.seaArmyOrderSourceId) &&
         ctxState.onEmbarkToSea
@@ -467,9 +566,12 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     features,
     territories,
     seaArmies,
+    navalFleets,
     playerNationId,
+    selectedNavalFleetId,
     armyOrderSourceId,
     seaArmyOrderSourceId,
+    navalFleetOrderSourceId,
     mapMode,
     mapLabelDensity,
     fogOfWarEnabled,
@@ -479,6 +581,8 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     onSelectTerritory,
     onQuickBuildTerritory,
     onSelectSeaArmy,
+    onSelectNavalFleet,
+    onOrderNavalFleetMove,
     onEmbarkToSea,
     onDisembarkFromSea,
     transform,
@@ -760,36 +864,8 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
             tick,
             gameMode,
           });
-
-          // Bake distant country realm names ONCE into World Atlas (zero per-pan BFS!)
-          renderMapLabelsAndBattles({
-            ctx: atlasCtx,
-            width: atlasMetrics.pixelW,
-            height: atlasMetrics.pixelH,
-            transform: atlasMetrics.atlasTransform,
-            visibleFeatures: features,
-            territories,
-            nations,
-            relations,
-            wars,
-            battles: [],
-            projection,
-            mapMode,
-            mapLabelDensity,
-            mapLabelScaleMultiplier: getMapLabelScaleMultiplier(mapLabelScale),
-            playerNationId,
-            selectedTerritoryId,
-            armyOrderSourceId,
-            fogOfWarEnabled,
-            visibleTerritoryIds,
-            projectedCentroids,
-            timelapseMode,
-            gameMode,
-            nationNamesOnly: true,
-            isMobileViewportOverride: isMobileViewport,
-          });
-
           atlasCtx.restore();
+
           worldAtlasDepsRef.current = nextAtlasDeps;
           atlasBuildCountRef.current += 1;
           container.dataset.atlasBuilds = String(atlasBuildCountRef.current);
@@ -797,17 +873,47 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       }
     }
 
+    // Cache world-space nation realm label geometry ONCE per ownership/dimension change
+    // so every pan/zoom frame renders razor-sharp native-DPR vector typography (zero raster blur!)
+    const prevLabelLayoutCache = nationLabelLayoutCacheRef.current;
+    if (
+      !prevLabelLayoutCache ||
+      prevLabelLayoutCache.dimsKey !== dimsKey ||
+      prevLabelLayoutCache.ownershipRev !== ownershipRev ||
+      prevLabelLayoutCache.playerNationId !== playerNationId
+    ) {
+      nationLabelLayoutCacheRef.current = {
+        dimsKey,
+        ownershipRev,
+        playerNationId,
+        layouts: computeNationRealmLabelLayouts({
+          territories,
+          nations,
+          projection,
+          projectedCentroids,
+          playerNationId,
+        }),
+      };
+    }
+
     // -------------------------------------------------------------------------
     // TIER 2: High-Zoom Viewport Buffers (`baseCanvasRef` + `labelsCanvasRef`)
     // Built ONLY when transform.k > 2.8 (or mapMode === 'ECONOMIC') and settled!
+    // Uses `BASE_CANVAS_OVERSCAN_PX` padding around viewport so pan/zoom-out never exposes edges.
     // -------------------------------------------------------------------------
+    const baseOverscan = BASE_CANVAS_OVERSCAN_PX;
+    const baseWidthCss = width + baseOverscan * 2;
+    const baseHeightCss = height + baseOverscan * 2;
+    const basePixelW = Math.round(baseWidthCss * dpr);
+    const basePixelH = Math.round(baseHeightCss * dpr);
+
     if (!baseCanvasRef.current) {
       baseCanvasRef.current = document.createElement('canvas');
     }
     const baseCanvas = baseCanvasRef.current;
-    if (baseCanvas.width !== pixelW || baseCanvas.height !== pixelH) {
-      baseCanvas.width = pixelW;
-      baseCanvas.height = pixelH;
+    if (baseCanvas.width !== basePixelW || baseCanvas.height !== basePixelH) {
+      baseCanvas.width = basePixelW;
+      baseCanvas.height = basePixelH;
       baseCacheDepsRef.current = null;
     }
 
@@ -826,7 +932,10 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       ? queryVisibleFeatures(cache, width, height, transform)
       : [];
 
-    if (!useAtlasForSettled) {
+    if (useAtlasForSettled) {
+      // Prevent stale high-zoom baseCanvas from an earlier camera position from flashing when zooming back in!
+      baseCacheDepsRef.current = null;
+    } else {
       const prevDeps = baseCacheDepsRef.current;
       const canReuseBaseCanvas =
         prevDeps !== null &&
@@ -850,18 +959,30 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       if (!canReuseBaseCanvas) {
         const baseCtx = baseCanvas.getContext('2d');
         if (baseCtx) {
+          const overscanTransform = {
+            k: transform.k,
+            x: transform.x + baseOverscan,
+            y: transform.y + baseOverscan,
+          };
+          const baseVisibleFeatures = queryVisibleFeatures(
+            cache,
+            baseWidthCss,
+            baseHeightCss,
+            overscanTransform
+          );
+
           baseCtx.save();
           baseCtx.setTransform(1, 0, 0, 1, 0, 0);
-          baseCtx.clearRect(0, 0, pixelW, pixelH);
+          baseCtx.clearRect(0, 0, basePixelW, basePixelH);
           baseCtx.scale(dpr, dpr);
 
           renderOceanAndPolygons({
             ctx: baseCtx,
-            width,
-            height,
-            transform,
+            width: baseWidthCss,
+            height: baseHeightCss,
+            transform: overscanTransform,
             cache,
-            visibleFeatures,
+            visibleFeatures: baseVisibleFeatures,
             territories,
             nations,
             relations,
@@ -961,7 +1082,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         garrisonPulseUntilMs: garrisonPulseUntilRef.current,
         nowMs: pulseNowMs,
         gameMode,
-        skipNationNames: useAtlasForSettled,
+        skipNationNames: true,
         onAssetReady: () => setViewportRevision((v) => v + 1),
       });
       lCtx.restore();
@@ -1016,8 +1137,8 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         );
       } else {
         // 1B. Close tactical view (> 2.8x or ECONOMIC):
-        // During active drag/pinch/wheel, keep 60+ FPS by blitting World Atlas underneath
-        // exposed edges and translating the cached baseCanvas by exact pixel offset (dx, dy)!
+        // Overscan-padded `baseCanvas` keeps left/right/top/bottom edges covered during pan/zoom-out.
+        // Any extreme fallback beyond overscan blits ONLY clean `worldAtlasCanvas` (zero country text!).
         const baseDeps = baseCacheDepsRef.current;
         const canOffsetBase =
           baseDeps !== null && baseDeps.dimsKey === dimsKey;
@@ -1054,22 +1175,33 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
           ) {
             ctx.save();
             ctx.setTransform(1, 0, 0, 1, 0, 0);
-            ctx.drawImage(baseCanvas, 0, 0);
+            ctx.drawImage(
+              baseCanvas,
+              Math.round(baseOverscan * dpr),
+              Math.round(baseOverscan * dpr),
+              pixelW,
+              pixelH,
+              0,
+              0,
+              pixelW,
+              pixelH
+            );
             ctx.restore();
           } else {
-            const rect = computeCachedCanvasOffsetRect(
+            const rect = computeOverscanCanvasOffsetRect(
               { k: baseDeps.k, x: baseDeps.x, y: baseDeps.y },
               frameTransform,
               width,
-              height
+              height,
+              baseOverscan
             );
             ctx.imageSmoothingEnabled = true;
             ctx.drawImage(
               baseCanvas,
               0,
               0,
-              pixelW,
-              pixelH,
+              basePixelW,
+              basePixelH,
               rect.offsetX,
               rect.offsetY,
               rect.scaledW,
@@ -1094,6 +1226,22 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
             atlasBlit.destH
           );
         }
+      }
+
+      // 1C. Razor-sharp native-DPR vector country realm names (cached world-space layout -> 0 blur at every zoom!)
+      if (nationLabelLayoutCacheRef.current) {
+        renderCachedNationRealmLabels({
+          ctx,
+          width,
+          height,
+          transform: frameTransform,
+          layouts: nationLabelLayoutCacheRef.current.layouts,
+          wars,
+          playerNationId,
+          mapLabelDensity,
+          mapLabelScaleMultiplier: getMapLabelScaleMultiplier(mapLabelScale),
+          isMobileViewport,
+        });
       }
 
       // 2. Smooth 60 FPS interpolated marching armies layer
@@ -1145,6 +1293,31 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         minArmyZoom: frameArmyThresholds.playerArmyMinZoom,
         foreignArmyMinZoom: frameArmyThresholds.foreignArmyMinZoom,
       });
+
+      // 2b2. True Warship NavalFleets & prolonged ActiveNavalBattles (AoH3 oil-painted miniature + flag + blue count)
+      if (!timelapseMode && (navalFleets.length > 0 || navalBattles.length > 0)) {
+        renderNavalFleetsLayer({
+          ctx,
+          width,
+          height,
+          transform: frameTransform,
+          navalFleets,
+          navalBattles,
+          territories,
+          nations,
+          wars,
+          projection,
+          playerNationId,
+          selectedNavalFleetId,
+          navalFleetOrderSourceId,
+          fogOfWarEnabled,
+          visibleTerritoryIds,
+          minPlayerZoom: frameArmyThresholds.playerArmyMinZoom,
+          minForeignZoom: frameArmyThresholds.foreignArmyMinZoom,
+          nowMs: frameNowMs,
+          onAssetReady: () => setViewportRevision((v) => v + 1),
+        });
+      }
 
       // 2c. Live multi-layer parallax winter snowfall (strictly clipped inside Earth globe)
       if (
@@ -1278,8 +1451,12 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     playerNationId,
     relations,
     seaArmies,
+    navalFleets,
+    navalBattles,
     seasonalSnowEnabled,
     selectedSeaArmyId,
+    selectedNavalFleetId,
+    navalFleetOrderSourceId,
     selectedTerritoryId,
     multiSelectedTerritoryIds,
     smoothArmyAnimations,
@@ -1337,6 +1514,27 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
                   'Deniz Filosu'}
               </strong>{' '}
               için haritadan kıyı şehri veya yeni deniz noktası seçin
+            </span>
+            <button
+              onClick={onCancelArmyOrder}
+              className="px-2 py-0.5 text-[10.5px] font-bold bg-[#2a1512] hover:bg-[#3a1d18] text-[#f6e6c6] rounded-[2px] border border-[#caa15a]/45 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              İptal
+            </button>
+          </div>
+        )}
+
+      {navalFleetOrderSourceId &&
+        !selectedNavalFleetId &&
+        navalFleets.some((f) => f.id === navalFleetOrderSourceId) && (
+          <div className="aoh3-hint absolute bottom-3 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100vw-1.5rem)]">
+            <Crosshair className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+            <span className="text-xs font-medium truncate">
+              <strong>
+                {navalFleets.find((f) => f.id === navalFleetOrderSourceId)?.name ||
+                  'Savaş Donanması'}
+              </strong>{' '}
+              için açık denizde bir hedef nokta seçin
             </span>
             <button
               onClick={onCancelArmyOrder}

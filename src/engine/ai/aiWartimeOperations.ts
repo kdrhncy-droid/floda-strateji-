@@ -5,6 +5,7 @@ import {
   DiplomaticRelation,
   IncomingDiplomaticOffer,
   Nation,
+  NavalFleet,
   SeaArmy,
   Territory,
 } from '../../types/game';
@@ -47,6 +48,7 @@ export function evaluateWartimeAiOperations(params: {
   battles?: ActiveBattle[];
   movements: ArmyMovement[];
   seaArmies?: SeaArmy[];
+  navalFleets?: NavalFleet[];
   aiAggressiveness: AiAggressivenessLevel;
   maxActionsPerPass?: number;
   maxActorsScanned?: number;
@@ -62,6 +64,7 @@ export function evaluateWartimeAiOperations(params: {
     battles = [],
     movements,
     seaArmies = [],
+    navalFleets = [],
     aiAggressiveness,
     maxActionsPerPass = 5,
     maxActorsScanned,
@@ -1258,6 +1261,7 @@ export function evaluateWartimeAiOperations(params: {
             nations: nextNations,
             relations: nextRelations,
             wars,
+            navalFleets,
           })
         ) {
           enemyCoastalTargets.push(t);

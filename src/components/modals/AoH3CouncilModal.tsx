@@ -119,6 +119,7 @@ interface AoH3CouncilModalProps {
   onInvestInMilitaryAcademy: () => void;
   onInvestInLogisticsMobilization: () => void;
   onInvestInCapitalDevelopment: () => void;
+  onInvestInJusticePalace?: () => void;
   onOpenTechTree: () => void;
   onOpenLegacyModal: () => void;
   onOpenAdvantages: () => void;
@@ -159,6 +160,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
   onInvestInMilitaryAcademy,
   onInvestInLogisticsMobilization,
   onInvestInCapitalDevelopment,
+  onInvestInJusticePalace,
   onOpenTechTree,
   onOpenLegacyModal,
   onOpenAdvantages,
@@ -1250,7 +1252,9 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
               {activeTab === 'INVESTMENTS' && (
                 <NationPermanentInvestmentsTab
                   nation={playerNation}
+                  territories={territories}
                   monthlyLegacyGain={legacyBreakdown.totalMonthlyLegacy}
+                  crimeGoldLoss={playerEconomy?.crimeGoldLoss}
                   capitalName={
                     capitalTerritory
                       ? cleanProvinceName(capitalTerritory.name)
@@ -1267,6 +1271,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                     onInvestInLogisticsMobilization
                   }
                   onInvestInCapitalDevelopment={onInvestInCapitalDevelopment}
+                  onInvestInJusticePalace={onInvestInJusticePalace}
                   onOpenLegacyModal={() => {
                     onClose();
                     onOpenLegacyModal();

@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  BASE_CANVAS_OVERSCAN_PX,
   canReuseWorldAtlasCache,
   computeCachedCanvasOffsetRect,
+  computeOverscanCanvasOffsetRect,
   computeWorldAtlasBlitRect,
   computeWorldAtlasMetrics,
   shouldUseWorldAtlas,
@@ -116,6 +118,25 @@ test('High-zoom drag offset math: computes exact pixel translation and scale rat
   // Center pixel (720, 450) must stay fixed at (720, 450)
   assert.ok(Math.abs(720 * zoomRect.scaleRatio + zoomRect.offsetX - 720) < 1e-6);
   assert.ok(Math.abs(450 * zoomRect.scaleRatio + zoomRect.offsetY - 450) < 1e-6);
+
+  // Overscan-padded baseCanvas covers 100% of left & right viewport edges during a 15% zoom-out
+  const zoomedOut = {
+    k: 3.825,
+    x: 720 - (720 - cached.x) * 0.85,
+    y: 450 - (450 - cached.y) * 0.85,
+  };
+  const overscanRect = computeOverscanCanvasOffsetRect(
+    cached,
+    zoomedOut,
+    1440,
+    900,
+    BASE_CANVAS_OVERSCAN_PX
+  );
+  assert.ok(overscanRect.offsetX <= 0, `Left edge must stay covered (got ${overscanRect.offsetX})`);
+  assert.ok(
+    overscanRect.offsetX + overscanRect.scaledW >= 1440,
+    `Right edge must stay covered (got ${overscanRect.offsetX + overscanRect.scaledW})`
+  );
 });
 
 test('AoH3 Bathymetric ocean palette: progresses monotonically from dark abyssal navy to muted slate-turquoise coastal shelf', () => {

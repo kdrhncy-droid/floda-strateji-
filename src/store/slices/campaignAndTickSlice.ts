@@ -34,6 +34,7 @@ import {
   recordTimelapseProgress,
 } from '../../engine/timelapseEngine';
 import { sound } from '../../utils/soundEngine';
+import { generateStartingNavalFleets } from '../../engine/navalFleetEngine';
 import {
   evaluateCampaignOutcome,
   GameStoreSlice,
@@ -42,6 +43,11 @@ import {
 } from '../storeTypes';
 
 const initialBundle = initializeWorld2026('EMPIRES_1440');
+const initialNavalFleets = generateStartingNavalFleets(
+  initialBundle.nations,
+  initialBundle.territories,
+  'EMPIRES_1440'
+);
 
 type CampaignAndTickSliceKeys =
   | 'screenState'
@@ -57,6 +63,8 @@ type CampaignAndTickSliceKeys =
   | 'battles'
   | 'movements'
   | 'seaArmies'
+  | 'navalFleets'
+  | 'navalBattles'
   | 'newsEvents'
   | 'lastSeenNewsId'
   | 'tick'
@@ -66,8 +74,11 @@ type CampaignAndTickSliceKeys =
   | 'activeTab'
   | 'selectedTerritoryId'
   | 'selectedSeaArmyId'
+  | 'selectedNavalFleetId'
   | 'armyOrderSourceId'
   | 'seaArmyOrderSourceId'
+  | 'navalFleetOrderSourceId'
+  | 'activeNavalBlockadeAlert'
   | 'moveRatio'
   | 'soundEnabled'
   | 'settings'
@@ -89,8 +100,11 @@ type CampaignAndTickSliceKeys =
   | 'setActiveTab'
   | 'setSelectedTerritoryId'
   | 'setSelectedSeaArmyId'
+  | 'setSelectedNavalFleetId'
   | 'setArmyOrderSourceId'
   | 'setSeaArmyOrderSourceId'
+  | 'setNavalFleetOrderSourceId'
+  | 'dismissNavalBlockadeAlert'
   | 'setMoveRatio'
   | 'toggleSound'
   | 'updateSettings'
@@ -130,6 +144,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
   battles: [],
   movements: [],
   seaArmies: [],
+  navalFleets: initialNavalFleets,
+  navalBattles: [],
   newsEvents: [],
   lastSeenNewsId: null,
   tick: 0,
@@ -140,8 +156,11 @@ export const createCampaignAndTickSlice: GameStoreSlice<
   activeTab: 'NONE',
   selectedTerritoryId: null,
   selectedSeaArmyId: null,
+  selectedNavalFleetId: null,
   armyOrderSourceId: null,
   seaArmyOrderSourceId: null,
+  navalFleetOrderSourceId: null,
+  activeNavalBlockadeAlert: null,
   moveRatio: 1,
   soundEnabled: true,
   settings: loadGameSettings(),
@@ -164,8 +183,11 @@ export const createCampaignAndTickSlice: GameStoreSlice<
             activeTab: 'NONE',
             selectedTerritoryId: null,
             selectedSeaArmyId: null,
+            selectedNavalFleetId: null,
             armyOrderSourceId: null,
             seaArmyOrderSourceId: null,
+            navalFleetOrderSourceId: null,
+            activeNavalBlockadeAlert: null,
             pendingWarMove: null,
             pendingWarDeclarationTargetId: null,
             activeWarAnnouncement: null,
@@ -173,6 +195,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
             activeCrisis: null,
             activeSuccession: null,
             incomingDiplomaticOffer: null,
+            incomingDiplomaticOffers: [],
             postPeaceAssimilationPrompt: null,
             showAssimilationModal: false,
             campaignOutcome: null,
@@ -209,7 +232,13 @@ export const createCampaignAndTickSlice: GameStoreSlice<
   setSelectedTerritoryId: (selectedTerritoryId) =>
     set({
       selectedTerritoryId,
-      ...(selectedTerritoryId ? { selectedSeaArmyId: null } : {}),
+      ...(selectedTerritoryId
+        ? {
+            selectedSeaArmyId: null,
+            selectedNavalFleetId: null,
+            navalFleetOrderSourceId: null,
+          }
+        : {}),
     }),
   setSelectedSeaArmyId: (selectedSeaArmyId) =>
     set({
@@ -217,21 +246,47 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       ...(selectedSeaArmyId
         ? {
             selectedTerritoryId: null,
+            selectedNavalFleetId: null,
             armyOrderSourceId: null,
+            navalFleetOrderSourceId: null,
             activeTab: 'NONE' as BottomDrawerTab,
           }
         : { seaArmyOrderSourceId: null }),
     }),
+  setSelectedNavalFleetId: (selectedNavalFleetId) =>
+    set({
+      selectedNavalFleetId,
+      ...(selectedNavalFleetId
+        ? {
+            selectedTerritoryId: null,
+            selectedSeaArmyId: null,
+            armyOrderSourceId: null,
+            seaArmyOrderSourceId: null,
+          }
+        : { navalFleetOrderSourceId: null }),
+    }),
   setArmyOrderSourceId: (armyOrderSourceId) =>
     set({
       armyOrderSourceId,
-      ...(armyOrderSourceId ? { seaArmyOrderSourceId: null } : {}),
+      ...(armyOrderSourceId
+        ? { seaArmyOrderSourceId: null, navalFleetOrderSourceId: null }
+        : {}),
     }),
   setSeaArmyOrderSourceId: (seaArmyOrderSourceId) =>
     set({
       seaArmyOrderSourceId,
-      ...(seaArmyOrderSourceId ? { armyOrderSourceId: null } : {}),
+      ...(seaArmyOrderSourceId
+        ? { armyOrderSourceId: null, navalFleetOrderSourceId: null }
+        : {}),
     }),
+  setNavalFleetOrderSourceId: (navalFleetOrderSourceId) =>
+    set({
+      navalFleetOrderSourceId,
+      ...(navalFleetOrderSourceId
+        ? { armyOrderSourceId: null, seaArmyOrderSourceId: null }
+        : {}),
+    }),
+  dismissNavalBlockadeAlert: () => set({ activeNavalBlockadeAlert: null }),
   setMoveRatio: (moveRatio) => set({ moveRatio }),
   toggleSound: () =>
     set((s) => {
@@ -299,8 +354,17 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       playerNationId: nextNationId,
       selectedTerritoryId: nextNationId,
       seaArmies: [],
+      navalFleets: generateStartingNavalFleets(
+        bundle.nations,
+        bundle.territories,
+        nextMode
+      ),
+      navalBattles: [],
       selectedSeaArmyId: null,
+      selectedNavalFleetId: null,
       seaArmyOrderSourceId: null,
+      navalFleetOrderSourceId: null,
+      activeNavalBlockadeAlert: null,
       campaignOutcome: null,
       dismissedVictoryBanner: false,
     });
@@ -407,13 +471,22 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       battles: [],
       movements: [],
       seaArmies: [],
+      navalFleets: generateStartingNavalFleets(
+        nextNations,
+        bundle.territories,
+        gameMode
+      ),
+      navalBattles: [],
       tick: 0,
       hour: 8,
       speed: 1,
       selectedTerritoryId: null,
       selectedSeaArmyId: null,
+      selectedNavalFleetId: null,
       armyOrderSourceId: null,
       seaArmyOrderSourceId: null,
+      navalFleetOrderSourceId: null,
+      activeNavalBlockadeAlert: null,
       pendingWarMove: null,
       moveRatio: 1,
       aiCommanderEnabled: false,
@@ -421,6 +494,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       activeCrisis: null,
       activeSuccession: null,
       incomingDiplomaticOffer: null,
+      incomingDiplomaticOffers: [],
       pendingEnemyPeaceDictate: null,
       postPeaceAssimilationPrompt: null,
       showAssimilationModal: false,
@@ -495,6 +569,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       battles: s.battles,
       movements: s.movements,
       seaArmies: s.seaArmies,
+      navalFleets: s.navalFleets,
+      navalBattles: s.navalBattles,
       diplomaticEnvoys: s.diplomaticEnvoys,
       warJustifications: s.warJustifications,
       newsEvents: s.newsEvents,
@@ -541,6 +617,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       battles: hydrated.battles,
       movements: hydrated.movements,
       seaArmies: hydrated.seaArmies || [],
+      navalFleets: hydrated.navalFleets || [],
+      navalBattles: hydrated.navalBattles || [],
       diplomaticEnvoys: hydrated.diplomaticEnvoys || [],
       warJustifications: hydrated.warJustifications || [],
       activeCasusBelliJustificationId: null,
@@ -554,8 +632,11 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       worldSeed: hydrated.worldSeed ?? generateWorldSeed(),
       selectedTerritoryId: validSelectedTerritoryId,
       selectedSeaArmyId: null,
+      selectedNavalFleetId: null,
       armyOrderSourceId: null,
       seaArmyOrderSourceId: null,
+      navalFleetOrderSourceId: null,
+      activeNavalBlockadeAlert: null,
       pendingWarMove: null,
       pendingWarDeclarationTargetId: null,
       activeWarAnnouncement: null,
@@ -568,6 +649,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       aiCommanderEnabled: false,
       activeTab: 'NONE',
       incomingDiplomaticOffer: null,
+      incomingDiplomaticOffers: [],
       pendingEnemyPeaceDictate: null,
       postPeaceAssimilationPrompt: null,
       showAssimilationModal: false,
@@ -629,11 +711,14 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       battles: s.battles,
       movements: s.movements,
       seaArmies: s.seaArmies,
+      navalFleets: s.navalFleets,
+      navalBattles: s.navalBattles,
       newsEvents: s.newsEvents,
       settings: s.settings,
       aiCommanderEnabled: s.aiCommanderEnabled,
       aiCommanderStance: s.aiCommanderStance,
       activeIncomingOffer: s.incomingDiplomaticOffer,
+      activeIncomingOffers: s.incomingDiplomaticOffers,
       activeEnemyPeaceDictate: s.pendingEnemyPeaceDictate,
       diplomaticEnvoys: s.diplomaticEnvoys,
       warJustifications: s.warJustifications,
@@ -662,6 +747,11 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       out.seaArmies.some((sa) => sa.id === s.selectedSeaArmyId)
         ? s.selectedSeaArmyId
         : null;
+    const stillSelectedNavalFleet =
+      s.selectedNavalFleetId &&
+      out.navalFleets.some((nf) => nf.id === s.selectedNavalFleetId)
+        ? s.selectedNavalFleetId
+        : null;
 
     const nextTimelapse = out.dayWrapped
       ? recordTimelapseProgress(s.timelapse, {
@@ -684,7 +774,13 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       battles: out.battles,
       movements: out.movements,
       seaArmies: out.seaArmies,
+      navalFleets: out.navalFleets,
+      navalBattles: out.navalBattles,
       selectedSeaArmyId: stillSelectedSea,
+      selectedNavalFleetId: stillSelectedNavalFleet,
+      ...(out.navalBlockadeDisasterAlert
+        ? { activeNavalBlockadeAlert: out.navalBlockadeDisasterAlert }
+        : {}),
       newsEvents: out.newsEvents,
       ...(s.showNewsDrawer && out.newsEvents[0]?.id
         ? { lastSeenNewsId: out.newsEvents[0].id }
@@ -745,10 +841,15 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       ...(out.triggeredEnemyPeaceDictate
         ? { pendingEnemyPeaceDictate: out.triggeredEnemyPeaceDictate }
         : {}),
-      ...(out.incomingDiplomaticOffer !== undefined
+      ...(out.incomingDiplomaticOffers !== undefined
+        ? {
+            incomingDiplomaticOffers: out.incomingDiplomaticOffers,
+            incomingDiplomaticOffer: out.incomingDiplomaticOffers[0] ?? null,
+          }
+        : out.incomingDiplomaticOffer !== undefined
         ? { incomingDiplomaticOffer: out.incomingDiplomaticOffer }
         : out.clearIncomingOffer
-        ? { incomingDiplomaticOffer: null }
+        ? { incomingDiplomaticOffer: null, incomingDiplomaticOffers: [] }
         : {}),
       ...(out.postPeaceAssimilationPrompt
         ? { postPeaceAssimilationPrompt: out.postPeaceAssimilationPrompt }
@@ -764,7 +865,9 @@ export const createCampaignAndTickSlice: GameStoreSlice<
     set({
       selectedTerritoryId: territoryId,
       selectedSeaArmyId: null,
+      selectedNavalFleetId: null,
       seaArmyOrderSourceId: null,
+      navalFleetOrderSourceId: null,
       activeTab: 'TERRITORY',
     });
   },
@@ -774,8 +877,10 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       set({
         selectedTerritoryId: null,
         selectedSeaArmyId: null,
+        selectedNavalFleetId: null,
         armyOrderSourceId: null,
         seaArmyOrderSourceId: null,
+        navalFleetOrderSourceId: null,
         activeTab: 'NONE',
       });
       return;
@@ -793,7 +898,9 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       return {
         selectedTerritoryId: territoryId,
         selectedSeaArmyId: null,
+        selectedNavalFleetId: null,
         seaArmyOrderSourceId: null,
+        navalFleetOrderSourceId: null,
         activeTab: keepActiveTab ? s.activeTab : 'NONE',
       };
     });

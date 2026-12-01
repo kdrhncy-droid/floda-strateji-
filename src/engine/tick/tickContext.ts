@@ -1,5 +1,6 @@
 import {
   ActiveBattle,
+  ActiveNavalBattle,
   ActiveWar,
   AiCommanderStance,
   AnnualNewspaperEdition,
@@ -12,6 +13,8 @@ import {
   GameModeId,
   IncomingDiplomaticOffer,
   Nation,
+  NavalBlockadeDisasterAlert,
+  NavalFleet,
   PostPeaceAssimilationPrompt,
   SeaArmy,
   SpeedLevel,
@@ -63,11 +66,14 @@ export interface GameTickInput {
   battles: ActiveBattle[];
   movements: ArmyMovement[];
   seaArmies?: SeaArmy[];
+  navalFleets?: NavalFleet[];
+  navalBattles?: ActiveNavalBattle[];
   newsEvents: WorldNewsEvent[];
   settings: GameSettings;
   aiCommanderEnabled?: boolean;
   aiCommanderStance?: AiCommanderStance;
   activeIncomingOffer?: IncomingDiplomaticOffer | null;
+  activeIncomingOffers?: IncomingDiplomaticOffer[];
   activeEnemyPeaceDictate?: EnemyPeaceDictateOffer | null;
   diplomaticEnvoys?: DiplomaticEnvoy[];
   warJustifications?: WarJustification[];
@@ -87,6 +93,9 @@ export interface GameTickOutput {
   battles: ActiveBattle[];
   movements: ArmyMovement[];
   seaArmies: SeaArmy[];
+  navalFleets: NavalFleet[];
+  navalBattles: ActiveNavalBattle[];
+  navalBlockadeDisasterAlert?: NavalBlockadeDisasterAlert | null;
   newsEvents: WorldNewsEvent[];
   triggeredTacticalBattle: TacticalBattleState | null;
   triggeredCrisis: CrisisEventDefinition | null;
@@ -94,6 +103,7 @@ export interface GameTickOutput {
   triggeredAnnualNewspaper?: AnnualNewspaperEdition | null;
   triggeredEnemyPeaceDictate?: EnemyPeaceDictateOffer | null;
   incomingDiplomaticOffer?: IncomingDiplomaticOffer | null;
+  incomingDiplomaticOffers?: IncomingDiplomaticOffer[];
   clearIncomingOffer?: boolean;
   postPeaceAssimilationPrompt?: PostPeaceAssimilationPrompt;
   diplomaticEnvoys?: DiplomaticEnvoy[];
@@ -216,6 +226,9 @@ export interface TickContext {
   nextWars: ActiveWar[];
   nextMovements: ArmyMovement[];
   nextSeaArmies: SeaArmy[];
+  nextNavalFleets: NavalFleet[];
+  nextNavalBattles: ActiveNavalBattle[];
+  navalBlockadeDisasterAlert: NavalBlockadeDisasterAlert | null;
   nextNewsEvents: WorldNewsEvent[];
   nextBattles: ActiveBattle[];
   nextEnvoys: DiplomaticEnvoy[] | undefined;
@@ -230,7 +243,10 @@ export interface TickContext {
   triggeredAnnualNewspaper: AnnualNewspaperEdition | null;
   triggeredEnemyPeaceDictate: EnemyPeaceDictateOffer | null;
   incomingDiplomaticOffer: IncomingDiplomaticOffer | null | undefined;
+  nextIncomingOffers: IncomingDiplomaticOffer[];
   clearIncomingOffer: boolean;
+  enqueueIncomingOffer(offer: IncomingDiplomaticOffer): boolean;
+  removeIncomingOffersFromNation(nationId: string): void;
   postPeaceAssimilationPrompt: PostPeaceAssimilationPrompt | undefined;
   shouldPause: boolean;
 
@@ -292,6 +308,9 @@ export function createTickContext(input: GameTickInput): TickContext {
     nextWars: input.wars,
     nextMovements: [],
     nextSeaArmies: input.seaArmies ? [...input.seaArmies] : [],
+    nextNavalFleets: input.navalFleets ? [...input.navalFleets] : [],
+    nextNavalBattles: input.navalBattles ? [...input.navalBattles] : [],
+    navalBlockadeDisasterAlert: null,
     nextNewsEvents: input.newsEvents,
     nextBattles: [...input.battles],
     nextEnvoys: input.diplomaticEnvoys ? [...input.diplomaticEnvoys] : undefined,
@@ -308,9 +327,45 @@ export function createTickContext(input: GameTickInput): TickContext {
     triggeredAnnualNewspaper: null,
     triggeredEnemyPeaceDictate: null,
     incomingDiplomaticOffer: undefined,
+    nextIncomingOffers:
+      input.activeIncomingOffers && input.activeIncomingOffers.length > 0
+        ? [...input.activeIncomingOffers]
+        : input.activeIncomingOffer
+        ? [input.activeIncomingOffer]
+        : [],
     clearIncomingOffer: false,
     postPeaceAssimilationPrompt: undefined,
     shouldPause: false,
+
+    enqueueIncomingOffer(offer: IncomingDiplomaticOffer): boolean {
+      if (ctx.nextIncomingOffers.length >= 6) return false;
+      const dupIdx = ctx.nextIncomingOffers.findIndex(
+        (o) => o.fromNationId === offer.fromNationId
+      );
+      if (dupIdx !== -1) {
+        return false;
+      }
+      ctx.nextIncomingOffers.push(offer);
+      ctx.incomingDiplomaticOffer = ctx.nextIncomingOffers[0] ?? offer;
+      ctx.clearIncomingOffer = false;
+      return true;
+    },
+
+    removeIncomingOffersFromNation(nationId: string) {
+      const before = ctx.nextIncomingOffers.length;
+      if (before === 0) return;
+      ctx.nextIncomingOffers = ctx.nextIncomingOffers.filter(
+        (o) => o.fromNationId !== nationId
+      );
+      if (ctx.nextIncomingOffers.length !== before) {
+        if (ctx.nextIncomingOffers.length === 0) {
+          ctx.incomingDiplomaticOffer = null;
+          ctx.clearIncomingOffer = true;
+        } else {
+          ctx.incomingDiplomaticOffer = ctx.nextIncomingOffers[0];
+        }
+      }
+    },
 
     writeNation(id: string, nat: Nation) {
       if (!ctx.nationsCloned) {
@@ -542,6 +597,11 @@ export function finalizeTickOutput(ctx: TickContext): GameTickOutput {
     battles: ctx.nextBattles,
     movements: ctx.nextMovements,
     seaArmies: ctx.nextSeaArmies,
+    navalFleets: ctx.nextNavalFleets,
+    navalBattles: ctx.nextNavalBattles,
+    ...(ctx.navalBlockadeDisasterAlert
+      ? { navalBlockadeDisasterAlert: ctx.navalBlockadeDisasterAlert }
+      : {}),
     newsEvents: ctx.nextNewsEvents,
     triggeredTacticalBattle: ctx.triggeredTacticalBattle,
     triggeredCrisis: ctx.triggeredCrisis,
@@ -555,6 +615,7 @@ export function finalizeTickOutput(ctx: TickContext): GameTickOutput {
     ...(ctx.incomingDiplomaticOffer !== undefined
       ? { incomingDiplomaticOffer: ctx.incomingDiplomaticOffer }
       : {}),
+    incomingDiplomaticOffers: ctx.nextIncomingOffers,
     ...(ctx.clearIncomingOffer ? { clearIncomingOffer: ctx.clearIncomingOffer } : {}),
     ...(ctx.postPeaceAssimilationPrompt !== undefined
       ? { postPeaceAssimilationPrompt: ctx.postPeaceAssimilationPrompt }

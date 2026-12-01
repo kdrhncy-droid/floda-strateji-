@@ -280,7 +280,11 @@ export const TRANSLATIONS = {
     'version.currentBadge': 'Güncel Sürüm',
     'version.targetPrefix': 'Hedef v{version}',
     'version.footerNote': 'Yeni görseller veya güncellemeler görünmüyorsa önbelleği yenileyebilirsiniz.',
+    'version.offlineNote': 'Çevrimdışı moddasınız. Oyunu internetsiz açabilmeniz için önbellek temizleme kilitlidir.',
+    'version.offlineBlockedError': 'İnternet bağlantısı yok! Çevrimdışı erişiminizin bozulmaması için önbellek temizlenmedi.',
+    'version.unreachableError': 'Sunucuya şu an ulaşılamıyor. Çevrimdışı erişimi korumak için önbellek temizleme durduruldu.',
     'version.refreshBtn': 'Önbelleği Temizle & Güncelle',
+    'version.refreshOfflineBtn': 'Çevrimdışı (İnternet Gerekli)',
     'version.refreshingBtn': 'Yenileniyor...',
   },
   en: {
@@ -546,7 +550,11 @@ export const TRANSLATIONS = {
     'version.currentBadge': 'Current Release',
     'version.targetPrefix': 'Target v{version}',
     'version.footerNote': 'If new artworks or updates do not appear, refresh the app cache.',
+    'version.offlineNote': 'You are offline. Cache clearing is locked so offline launch keeps working.',
+    'version.offlineBlockedError': 'No internet connection! Cache was preserved so you can continue playing offline.',
+    'version.unreachableError': 'Update server is unreachable right now. Cache was preserved for offline play.',
     'version.refreshBtn': 'Clear Cache & Update',
+    'version.refreshOfflineBtn': 'Offline (Internet Required)',
     'version.refreshingBtn': 'Refreshing...',
   },
 } as const;

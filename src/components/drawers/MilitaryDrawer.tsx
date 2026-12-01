@@ -20,8 +20,10 @@ import { UnitTreeSection } from "./military/UnitTreeSection";
 import { ForcesFrontSection } from "./military/ForcesFrontSection";
 import { RecruitMercenarySection } from "./military/RecruitMercenarySection";
 import { CommandersSection } from "./military/CommandersSection";
+import { NavalDockyardSection } from "./military/NavalDockyardSection";
+import { computeNationNavalUpkeep } from "../../engine/navalFleetEngine";
 
-type MilitaryTab = "TREE" | "FORCES" | "RECRUIT" | "COMMANDERS";
+type MilitaryTab = "TREE" | "FORCES" | "RECRUIT" | "NAVY" | "COMMANDERS";
 
 export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
   playerNation,
@@ -33,6 +35,8 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
   movements,
   seaArmies = [],
   selectedSeaArmyId = null,
+  navalFleets = [],
+  selectedNavalFleetId = null,
   aiCommanderEnabled = false,
   aiCommanderStance = "BALANCED",
   onRecruitUnit,
@@ -40,10 +44,14 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
   onHireMercenary,
   onRecruitOrAssignGeneral,
   onModernizeNationalArmy,
+  onBuildNavalShip,
+  onModernizeNationalNavy,
   onSelectTerritory,
   onSelectSeaArmy,
+  onSelectNavalFleet,
   onStartArmyOrderMode,
   onStartSeaArmyOrder,
+  onStartNavalFleetOrder,
   onStartBatchMarch,
   onGatherAllArmies,
   onToggleAiCommander,
@@ -177,6 +185,11 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
     );
   }, [territories, playerSeaArmies, relevantMovements, playerNation.id]);
 
+  const navalUpkeepInfo = useMemo(
+    () => computeNationNavalUpkeep(playerNation.id, navalFleets),
+    [playerNation.id, navalFleets]
+  );
+
   const bannerCfg =
     militaryTab === "TREE"
       ? {
@@ -211,6 +224,14 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
             manpowerCap / 1000
           ).toFixed(0)}B`,
           icon: "sword" as AoH3GlyphName,
+        }
+      : militaryTab === "NAVY"
+      ? {
+          artKey: "FORTRESS" as const,
+          branch: "MILITARY" as const,
+          title: "Kraliyet Tersanesi & Savaş Donanması",
+          subtitle: `${navalUpkeepInfo.totalWarships} Savaş Gemisi · Günlük Bakım -${navalUpkeepInfo.dailyUpkeepGold.toLocaleString("tr-TR")} Altın`,
+          icon: "anchor" as AoH3GlyphName,
         }
       : {
           artKey: "COURT" as const,
@@ -266,6 +287,12 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
               label: "Ordu Bas",
               icon: "sword" as AoH3GlyphName,
               testId: "mil-tab-recruit",
+            },
+            {
+              id: "NAVY" as const,
+              label: `Donanma (${navalUpkeepInfo.totalWarships})`,
+              icon: "anchor" as AoH3GlyphName,
+              testId: "mil-tab-navy",
             },
             {
               id: "COMMANDERS" as const,
@@ -379,6 +406,21 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           onBatchRecruitUnits={onBatchRecruitUnits}
           onHireMercenary={onHireMercenary}
           onModernizeNationalArmy={onModernizeNationalArmy}
+        />
+      )}
+
+      {militaryTab === "NAVY" && (
+        <NavalDockyardSection
+          playerNation={playerNation}
+          territories={territories}
+          navalFleets={navalFleets}
+          selectedNavalFleetId={selectedNavalFleetId}
+          gameMode={gameMode}
+          onBuildNavalShip={onBuildNavalShip}
+          onModernizeNationalNavy={onModernizeNationalNavy}
+          onSelectNavalFleet={onSelectNavalFleet}
+          onStartNavalFleetOrder={onStartNavalFleetOrder}
+          onClose={onClose}
         />
       )}
 

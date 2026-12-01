@@ -10,7 +10,11 @@ export type TechAdvantageId =
   | 'MANPOWER_GROWTH'
   | 'ASSIMILATION_SPEED'
   | 'DIPLOMATIC_REPUTATION'
-  | 'RESEARCH_CAP';
+  | 'RESEARCH_CAP'
+  | 'MAX_CAPITAL_LEVEL'
+  | 'MAX_MILITARY_ACADEMY_LEVEL'
+  | 'MAX_LOGISTICS_LEVEL'
+  | 'MAX_JUSTICE_PALACE_LEVEL';
 
 export interface TechAdvantageDefinition {
   id: TechAdvantageId;
@@ -28,7 +32,10 @@ export interface TechAdvantageDefinition {
     | 'users'
     | 'flag'
     | 'diplomacy'
-    | 'flask';
+    | 'flask'
+    | 'crown'
+    | 'scale'
+    | 'truck';
 }
 
 export type GameModeId =
@@ -139,6 +146,107 @@ export interface UnitComposition {
   infantry: number;
   armor: number;
   airDrone: number;
+}
+
+export type NavalShipClass = 'heavy' | 'ranged' | 'fast';
+
+/** 4 naval eras x 3 classes = 12 distinct warships across campaigns & tech progression */
+export type NavalEraTier = 0 | 1 | 2 | 3;
+
+export interface NavalShipComposition {
+  heavy: number;
+  ranged: number;
+  fast: number;
+}
+
+export interface NavalShipDefinition {
+  id: string;
+  eraTier: NavalEraTier;
+  shipClass: NavalShipClass;
+  name: string;
+  shortName: string;
+  roleLabel: string;
+  description: string;
+  attack: number;
+  defense: number;
+  hullHp: number;
+  /** Movement speed multiplier across open sea (Fast > Ranged > Heavy) */
+  speedMult: number;
+  /** Coastal blockade radius in spherical degrees (Ranged widest, Heavy medium, Fast narrow) */
+  blockadeRadiusDeg: number;
+  /** Expensive gold construction cost compared to land regiments */
+  goldCost: number;
+  /** High daily gold maintenance cost per warship */
+  dailyUpkeepGold: number;
+  buildDays: number;
+  requiredTechId?: string;
+}
+
+export interface NavalFleet {
+  id: string;
+  ownerId: string;
+  name: string;
+  /** Open-sea coordinates [lon, lat]; fleets can NEVER enter land */
+  coords: [number, number];
+  /** Coastal province belonging to owner where this fleet is based/anchored */
+  homePortTerritoryId: string;
+  /** Ship generation tier; upgrades ONLY when the nation modernizes its navy */
+  eraTier: NavalEraTier;
+  ships: NavalShipComposition;
+  morale: number; // 0..100
+  hpPct: number; // 0..100
+  movingToCoords?: [number, number];
+  moveFromCoords?: [number, number];
+  moveProgress?: number; // 0..100
+  targetSeaName?: string;
+}
+
+export interface ActiveNavalBattle {
+  id: string;
+  seaZoneName: string;
+  coords: [number, number];
+  attackerId: string;
+  defenderId: string;
+  attackerFleetId: string;
+  defenderFleetId: string;
+  attackerShips: NavalShipComposition;
+  defenderShips: NavalShipComposition;
+  attackerInitialShips: number;
+  defenderInitialShips: number;
+  attackerEraTier: NavalEraTier;
+  defenderEraTier: NavalEraTier;
+  attackerMorale: number; // 0..100
+  defenderMorale: number; // 0..100
+  attackerDamageCarry?: number;
+  defenderDamageCarry?: number;
+  round: number;
+  startedTick: number;
+}
+
+export interface NavalBlockadeDisasterAlert {
+  id: string;
+  territoryId: string;
+  territoryName: string;
+  enemyNationId: string;
+  enemyNationName: string;
+  enemyFlagCode: string;
+  enemyFleetName: string;
+  troopsLost: number;
+  initialTroops: number;
+  survivingTroops: number;
+  lossPct: number;
+  createdAtMs: number;
+}
+
+export interface QueuedNavalShipConstruction {
+  id: string;
+  shipClass: NavalShipClass;
+  eraTier: NavalEraTier;
+  count: number;
+  progressDays: number;
+  totalDays: number;
+  goldCost: number;
+  label: string;
 }
 
 export interface Commander {
@@ -403,6 +511,7 @@ export interface Territory {
   isAssimilating?: boolean; // active assimilation ongoing
   constructionQueue?: QueuedBuildingConstruction[]; // ongoing building construction projects
   recruitmentQueue?: QueuedArmyRecruitment[]; // ongoing troop training orders
+  navalBuildQueue?: QueuedNavalShipConstruction[]; // ongoing warship construction orders
   religion?: ReligionId;
   culture?: CultureId;
   missionary?: ActiveMissionaryConversion | null;
@@ -674,18 +783,21 @@ export interface Nation {
   economyInvestmentTier?: number;
   /** National AoH3 Academy & Research investment tier (0..10) */
   researchInvestmentTier?: number;
-  /** National Military Academy permanent investment tier (0..10) */
+  /** National Military Academy permanent investment tier (0..20 with Tech Advantage) */
   militaryAcademyTier?: number;
-  /** National Logistics & Mobilization permanent investment tier (0..10) */
+  /** National Logistics & Mobilization permanent investment tier (0..20 with Tech Advantage) */
   logisticsInvestmentTier?: number;
-  /** National Capital permanent development tier (0..10) */
+  /** National Capital permanent development tier (0..20 with Tech Advantage) */
   capitalInvestmentTier?: number;
+  /** National Palace of Justice (Adalet Sarayı) investment tier reducing national Crime Rate (0..20 with Tech Advantage) */
+  justicePalaceTier?: number;
   startingResearchCapBonus?: number; // Scenario & power-tier starting research ceiling offset
   enactedReforms: string[];
   recruitedGeneralIds: string[];
   activeGeneralId: string | null;
   clanInfluence?: number; // Bannerlord-style Clan Influence
   modernizedArmyTier?: number; // 0..4 National Army Modernization Tier synced with Military Tech Tree
+  modernizedNavalTier?: NavalEraTier; // 0..3 National Naval Modernization Tier synced with Naval Techs
   lordLoyalties?: Record<string, number>; // 0..100 Loyalty score per recruited Pasha / Clan Lord
   armyXp?: number; // Legacy field kept optional for old save compatibility
   bannerCalledLordIds?: string[]; // Lords currently summoned to the Ruler's Banner Army

@@ -92,6 +92,7 @@ interface NationDiplomacyModalProps {
   onInvestInMilitaryAcademy?: () => void;
   onInvestInLogisticsMobilization?: () => void;
   onInvestInCapitalDevelopment?: () => void;
+  onInvestInJusticePalace?: () => void;
   onOpenLegacyModal?: () => void;
   seaArmies?: SeaArmy[];
 }
@@ -160,33 +161,25 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
   onInvestInMilitaryAcademy,
   onInvestInLogisticsMobilization,
   onInvestInCapitalDevelopment,
+  onInvestInJusticePalace,
   onOpenLegacyModal,
   seaArmies = [],
 }) => {
   const dialogRef = useAccessibleDialog(isOpen, onClose);
   const modalBackdropPressedRef = useRef(false);
   const targetId = inspectedNationId || playerNationId;
-  const isTargetPlayer = targetId === playerNationId;
   const resolvedDefaultTab: NationDiplomacyModalTabId =
-    initialTab === 'INVESTMENTS' && isTargetPlayer
-      ? 'INVESTMENTS'
-      : initialTab && initialTab !== 'INVESTMENTS'
-      ? initialTab
-      : 'OVERVIEW';
+    initialTab || 'OVERVIEW';
   const [modalTab, setModalTab] =
     useState<NationDiplomacyModalTabId>(resolvedDefaultTab);
   const [showEconomyPopover, setShowEconomyPopover] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
-    if (initialTab === 'INVESTMENTS' && isTargetPlayer) {
-      setModalTab('INVESTMENTS');
-    } else if (!isTargetPlayer) {
-      setModalTab((prev) => (prev === 'INVESTMENTS' ? 'OVERVIEW' : prev));
-    } else if (initialTab) {
+    if (initialTab) {
       setModalTab(initialTab);
     }
-  }, [isOpen, targetId, isTargetPlayer, initialTab]);
+  }, [isOpen, targetId, initialTab]);
 
   const economyLongPress = useLongPress(() => {
     sound.playClick();
@@ -473,28 +466,24 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
               <div
                 role="tablist"
                 aria-label="Ülke inceleme sekmeleri"
-                className={`grid ${
-                  isPlayerNation ? 'grid-cols-4' : 'grid-cols-3'
-                } gap-1 w-full bg-[#1d1813] p-1 rounded-xl border border-[#342d24]`}
+                className="grid grid-cols-4 gap-1 w-full bg-[#1d1813] p-1 rounded-xl border border-[#342d24]"
               >
                 {(
                   [
-                    ...(isPlayerNation
-                      ? [
-                          {
-                            id: 'INVESTMENTS' as const,
-                            shortLabel: 'Yatırım',
-                            label: 'Kalıcı Yatırımlar',
-                            icon: (
-                              <AoH3PaintedEmblem
-                                id="nav_construction"
-                                size="xs"
-                                fallback={<Building2 className="w-3.5 h-3.5 shrink-0" />}
-                              />
-                            ),
-                          },
-                        ]
-                      : []),
+                    {
+                      id: 'INVESTMENTS' as const,
+                      shortLabel: 'Yatırım',
+                      label: isPlayerNation
+                        ? 'Kalıcı Yatırımlar'
+                        : 'Devlet Yatırımları',
+                      icon: (
+                        <AoH3PaintedEmblem
+                          id="nav_construction"
+                          size="xs"
+                          fallback={<Building2 className="w-3.5 h-3.5 shrink-0" />}
+                        />
+                      ),
+                    },
                     {
                       id: 'OVERVIEW' as const,
                       shortLabel: 'Özet',
@@ -633,20 +622,36 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
               </div>
             )}
 
-            {modalTab === 'INVESTMENTS' && isPlayerNation && (
+            {modalTab === 'INVESTMENTS' && (
               <NationPermanentInvestmentsTab
                 nation={summary.nation}
+                territories={territories}
                 monthlyLegacyGain={econ.monthlyLegacyGain ?? 1.5}
+                crimeGoldLoss={econ.crimeGoldLoss}
                 capitalName={capitalName}
                 capitalLevel={techMetrics.capitalLevel}
+                readOnly={!isPlayerNation}
                 onUpgradeNationalTaxInfrastructure={
-                  onUpgradeNationalTaxInfrastructure
+                  isPlayerNation ? onUpgradeNationalTaxInfrastructure : undefined
                 }
-                onInvestInResearchAcademy={onInvestInResearchAcademy}
-                onInvestInMilitaryAcademy={onInvestInMilitaryAcademy}
-                onInvestInLogisticsMobilization={onInvestInLogisticsMobilization}
-                onInvestInCapitalDevelopment={onInvestInCapitalDevelopment}
-                onOpenLegacyModal={onOpenLegacyModal}
+                onInvestInResearchAcademy={
+                  isPlayerNation ? onInvestInResearchAcademy : undefined
+                }
+                onInvestInMilitaryAcademy={
+                  isPlayerNation ? onInvestInMilitaryAcademy : undefined
+                }
+                onInvestInLogisticsMobilization={
+                  isPlayerNation ? onInvestInLogisticsMobilization : undefined
+                }
+                onInvestInCapitalDevelopment={
+                  isPlayerNation ? onInvestInCapitalDevelopment : undefined
+                }
+                onInvestInJusticePalace={
+                  isPlayerNation ? onInvestInJusticePalace : undefined
+                }
+                onOpenLegacyModal={
+                  isPlayerNation ? onOpenLegacyModal : undefined
+                }
               />
             )}
 

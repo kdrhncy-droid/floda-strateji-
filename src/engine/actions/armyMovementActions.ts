@@ -5,11 +5,13 @@ import {
   DiplomaticRelation,
   GameModeId,
   Nation,
+  NavalFleet,
   SpeedLevel,
   Territory,
   WarAnnouncement,
   WorldNewsEvent,
 } from '../../types/game';
+import { findHostileSeaControlFleet } from '../navalFleetEngine';
 import {
   adjustAggressiveExpansionGain,
   formatGameDate,
@@ -55,6 +57,7 @@ export function executeArmyMoveDomain(params: {
   relations: Record<string, DiplomaticRelation>;
   wars: ActiveWar[];
   movements: ArmyMovement[];
+  navalFleets?: NavalFleet[];
   playerNationId: string;
   moveRatio: number;
   tick: number;
@@ -71,6 +74,7 @@ export function executeArmyMoveDomain(params: {
     relations,
     wars,
     movements,
+    navalFleets = [],
     playerNationId,
     moveRatio,
     tick,
@@ -138,6 +142,7 @@ export function executeArmyMoveDomain(params: {
     nations,
     relations,
     wars,
+    navalFleets,
     allowTargetWarDeclaration: alreadyAtWarWithTarget || forceDeclareWar,
   });
 
@@ -332,6 +337,8 @@ export function executeArmyMoveDomain(params: {
     [fromId]: updatedFromTerritory,
   };
 
+  const firstHopIsNaval = !(fromT.neighbors || []).includes(firstHopId);
+
   let workingMovements: ArmyMovement[] = [
     ...movements,
     {
@@ -341,6 +348,7 @@ export function executeArmyMoveDomain(params: {
       toTerritoryId: firstHopId,
       routeQueue: remainingHops,
       finalDestinationId: toId,
+      isNaval: firstHopIsNaval,
       troops: sendTroops,
       units: sentUnits,
       progress: 0,
@@ -408,6 +416,7 @@ export function executeArmyMoveDomain(params: {
       relations: workingRelations,
       wars: nextWars,
       movements: workingMovements,
+      navalFleets,
       aiAggressiveness: 'AGGRESSIVE',
       maxActionsPerPass: 2,
     });
@@ -448,6 +457,7 @@ export function executeBatchArmyMoveDomain(params: {
   relations: Record<string, DiplomaticRelation>;
   wars: ActiveWar[];
   movements: ArmyMovement[];
+  navalFleets?: NavalFleet[];
   playerNationId: string;
   moveRatio: number;
   tick: number;
@@ -464,6 +474,7 @@ export function executeBatchArmyMoveDomain(params: {
     relations,
     wars,
     movements,
+    navalFleets = [],
     playerNationId,
     moveRatio,
     tick,
@@ -565,6 +576,7 @@ export function executeBatchArmyMoveDomain(params: {
         nations,
         relations,
         wars,
+        navalFleets,
         allowTargetWarDeclaration:
           allowRouteWar ||
           (isForeign && !isAlliedOrVassalDest && !alreadyAtWarWithTarget),
@@ -588,6 +600,7 @@ export function executeBatchArmyMoveDomain(params: {
           nations,
           relations,
           wars,
+          navalFleets,
         })
       ) {
         return { ...item, hops: [toId], isNavalFallback: true };
@@ -613,6 +626,7 @@ export function executeBatchArmyMoveDomain(params: {
               nations,
               relations,
               wars,
+              navalFleets,
             })
           ) {
             continue;
@@ -625,6 +639,7 @@ export function executeBatchArmyMoveDomain(params: {
             nations,
             relations,
             wars,
+            navalFleets,
             allowTargetWarDeclaration:
               allowRouteWar ||
               (isForeign && !isAlliedOrVassalDest && !alreadyAtWarWithTarget),
@@ -670,9 +685,21 @@ export function executeBatchArmyMoveDomain(params: {
         };
       }
     }
+    const seaBlocker =
+      eligibleSources.length > 0
+        ? findHostileSeaControlFleet({
+            fromCoords: eligibleSources[0].terr.centroid,
+            toCoords: toT.centroid,
+            fromTerritory: eligibleSources[0].terr,
+            moverNationId: playerNationId,
+            navalFleets,
+            wars,
+          })
+        : null;
     return {
-      toastMessage:
-        'Seçili şehirlerden hedef eyalete ulaşılabilir kara/deniz rotası bulunamadı.',
+      toastMessage: seaBlocker
+        ? `${seaBlocker.name} deniz hâkimiyetini tutuyor! Önce kendi donanmanızı gönderip düşman gemilerini yok etmeden bu denizden asker geçiremezsiniz.`
+        : 'Seçili şehirlerden hedef eyalete ulaşılabilir kara/deniz rotası bulunamadı.',
     };
   }
 
@@ -927,6 +954,7 @@ export function executeBatchArmyMoveDomain(params: {
       relations: nextRelations,
       wars: nextWars,
       movements: workingMovements,
+      navalFleets,
       aiAggressiveness: 'AGGRESSIVE',
       maxActionsPerPass: 2,
     });
@@ -1185,6 +1213,7 @@ export function gatherAllArmiesToTerritoryDomain(params: {
   wars: ActiveWar[];
   battles: ActiveBattle[];
   movements: ArmyMovement[];
+  navalFleets?: NavalFleet[];
   playerNationId: string;
   speed: SpeedLevel;
   moveRatio?: number;
@@ -1197,6 +1226,7 @@ export function gatherAllArmiesToTerritoryDomain(params: {
     wars,
     battles,
     movements,
+    navalFleets = [],
     playerNationId,
     speed,
     moveRatio = 1,
@@ -1261,6 +1291,7 @@ export function gatherAllArmiesToTerritoryDomain(params: {
       nations,
       relations,
       wars,
+      navalFleets,
       allowTargetWarDeclaration: false,
     });
 
@@ -1285,6 +1316,7 @@ export function gatherAllArmiesToTerritoryDomain(params: {
           nations,
           relations,
           wars,
+          navalFleets,
         })
       ) {
         hops = [targetTerritoryId];

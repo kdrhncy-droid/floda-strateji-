@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.6.2';
+export const APP_VERSION = '1.6.3';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,12 +19,24 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
-    version: '1.6.2',
-    title: 'AoH3 Topografik Kış/Kar Örtüsü, 60 FPS Harita Motoru, 28 Danışman Portresi & Görsel İkonlu Ülke HUD’ları',
-    dateLabel: 'Kasım 2026',
+    version: '1.6.3',
+    title: 'Diplomatik Bayrak Bildirimleri, Savaş Tehdidi İhbarı & Çevrimdışı Önbellek Koruması',
+    dateLabel: 'Aralık 2026',
     isCurrent: true,
     highlights: [
-      'AoH3 Topografik Dağ & Kış Kar Örtüsü: Toroslar, Kuzey Anadolu, Doğu Anadolu, Kafkaslar, Alpler ve 25 gerçek dağ silsilesi üzerinde 3B sırt gölgeli ve FBM dokulu gerçekçi kış/kar örtüsü.',
+      'Üst Sol Bayrak Bildirim Şeridi: Size karşı savaş sebebi arayan devletler ile ittifak, ticaret, savunma paktı ve geçiş teklifleri ekranı bölmeden sol üstte bayrak simgeleri halinde yan yana birikir.',
+      'Savaş Tehdidi & Basılı Tutma İpucu: Savaş sebebi arayan ülke bayrağının üstüne basılı tutunca "Savaşa Hazırlan" uyarısı görünür; tıklayınca komutan brifing kartı açılır.',
+      'Kabul Et Kazanç Önizlemesi: Gelen diplomatik tekliflerde "Kabul Et" butonunun üstüne gelince veya basılı tutunca anlaşmadan elde edilecek kazançlar (ilişki, altın, pakt süresi vb.) anında listelenir.',
+      'Çevrimdışı Önbellek Koruması: İnternet yokken "Önbelleği Temizle & Güncelle" butonunun çevrimdışı PWA erişimini bozması engellendi; gerçek sunucu bağlantısı doğrulanmadan önbellek silinmez.',
+      'Arayüz Metin Temizliği: Oyun içi tüm menülerde ve sürüm notlarında temiz, tutarlı Floda terminolojisi sağlandı.',
+    ],
+  },
+  {
+    version: '1.6.2',
+    title: 'Topografik Kış/Kar Örtüsü, 60 FPS Harita Motoru, 28 Danışman Portresi & Görsel İkonlu Ülke HUD’ları',
+    dateLabel: 'Kasım 2026',
+    highlights: [
+      'Topografik Dağ & Kış Kar Örtüsü: Toroslar, Kuzey Anadolu, Doğu Anadolu, Kafkaslar, Alpler ve 25 gerçek dağ silsilesi üzerinde 3B sırt gölgeli ve FBM dokulu gerçekçi kış/kar örtüsü.',
       '60 FPS Harita & Kış Performansı: Kışın kar yağışı sırasında etiket katmanını önbelleğe alan yeni çift tuval (labelsCanvas) mimarisi ve O(1) görünüm maskeli kar parçacıkları.',
       'Sınır İçi Ülke İsimleri: Uzaktan harita görünümünde her ülkenin ana eksen açısına (PCA) uyum sağlayan ve ülke sınırlarının dışına taşmayan kartografik ülke isimleri.',
       'Görsel İkonlu Ülke & Konsey HUD Şeridi: Kendi bayrağınıza ve diğer ülkelere bakarken yalnızca özel yağlıboya ikonlar ve altında miktarları gösteren (dokununca açıklamasını açan) sade HUD.',
@@ -33,13 +45,13 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
   },
   {
     version: '1.6.1',
-    title: 'AoH3 Tam Ekran Teknoloji Ağacı, 16 Medeniyet Mirası, Yağlıboya İkonlar & Menü Hızı Optimizasyonu',
+    title: 'Tam Ekran Teknoloji Ağacı, 16 Medeniyet Mirası, Yağlıboya İkonlar & Menü Hızı Optimizasyonu',
     dateLabel: 'Kasım 2026',
     highlights: [
-      'AoH3 Tam Ekran Teknoloji Ağacı & Akıllı Rota Kuyruğu: 12 Çağ (96 teknoloji) arasında kıvrımlı ön koşul hatları, gelecek teknolojilere tek tıkla otomatik adım adım rota kurma, sadeleştirilmiş tek satır üst şerit, sabit Çağ I–XII başlıkları ve kompakt yüzer inceleme kartı eklendi.',
-      'Teknoloji Kartları & Medeniyet Avantajları Yenilemesi: Gereksiz "Aktif Araştırma" ve "Araştırılıyor (%)" kalabalığı kaldırılarak kart üzerinde açılan kare yağlıboya önizlemeleri ve 5 kademeli AoH3 tarzı Medeniyet Avantajları düzeni oluşturuldu.',
+      'Tam Ekran Teknoloji Ağacı & Akıllı Rota Kuyruğu: 12 Çağ (96 teknoloji) arasında kıvrımlı ön koşul hatları, gelecek teknolojilere tek tıkla otomatik adım adım rota kurma, sadeleştirilmiş tek satır üst şerit, sabit Çağ I–XII başlıkları ve kompakt yüzer inceleme kartı eklendi.',
+      'Teknoloji Kartları & Medeniyet Avantajları Yenilemesi: Gereksiz "Aktif Araştırma" ve "Araştırılıyor (%)" kalabalığı kaldırılarak kart üzerinde açılan kare yağlıboya önizlemeleri ve 5 kademeli Medeniyet Avantajları düzeni oluşturuldu.',
       '16 Medeniyet Mirası & Panoramik Galeri: Medeniyet Mirası sistemi 4 dalda toplam 16 mirasa (48 kademe) çıkarıldı, miras puanı maliyetleri artırılıp dengelendi; her dal için 4 parçalı panoramik yağlıboya galeri ve Bölgesel Refah, İmparatorluk Darphanesi, Kurumsal Vergi Reformu, Sefer İkmali, Muhafız Geleneği, İstihkâm Doktrini, Elçilik Ağı ile Çifte İttifak Sözleşmesi bonusları eklendi.',
-      'AoH3 Yağlıboya İkon Seti & Yatırım Görselleri: Üst HUD, alt menü çubuğu, harita katmanları, diplomasi aksiyonları ve kalıcı devlet yatırımları özgün AoH3 yağlıboya ikon ve sahnelerle yenilendi.',
+      'Yağlıboya İkon Seti & Yatırım Görselleri: Üst HUD, alt menü çubuğu, harita katmanları, diplomasi aksiyonları ve kalıcı devlet yatırımları özgün yağlıboya ikon ve sahnelerle yenilendi.',
       'JPEG Görsel Sıkıştırma & Yükleme Hızı: Yeni eklenen tüm HUD, menü, diplomasi, yatırım ve miras yağlıboya JPEG görselleri kalite kaybı olmadan küçültülerek toplam görsel paketi 26 MB’tan 5,7 MB’a (%78 tasarruf) indirildi.',
     ],
   },
@@ -51,17 +63,17 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
       'Dinamik İttifak & Ticaret Kontenjanları: Devlet ölçeği, Diplomasi Teşkilatı/Tüccar Meclisi mirasları ve teknolojilere göre ölçeklenen gerçekçi müttefik/ticaret sınırları; senaryo başlangıcındaki aşırı pakt yığılmaları dengelendi.',
       'Coğrafi Mesafe, Deniz Erişimi & İdeoloji Uyumu: Kıta aşırı uzak devletlerin veya keskin zıt ideolojilerin ortak savaş düşmanı olmadan mantıksız askeri pakt kurması engellendi; şeffaf jeopolitik kabul hesabı eklendi.',
       '5 Yıllık Süreli İttifaklar & Zorunlu Ateşkes Kuralı: İttifaklar 5 yıllık (1.825 gün) süreyle imzalanır, yüksek güvende otomatik yenilenir veya uzatılabilir; tek taraflı bozulan ittifak (180 gün) ve saldırmazlık paktları (90 gün) sonrası zorunlu ateşkes uygulanır.',
-      'AoH3 Bayrak-Tıklama Ülke Kartı Kısayolu: Seçili eyalet alt çubuğundaki, eyalet çekmecesindeki ve üst HUD üzerindeki herhangi bir ülke bayrağına dokunulduğunda o devletin tam diplomasi ve istihbarat kartı anında açılır.',
+      'Bayrak-Tıklama Ülke Kartı Kısayolu: Seçili eyalet alt çubuğundaki, eyalet çekmecesindeki ve üst HUD üzerindeki herhangi bir ülke bayrağına dokunulduğunda o devletin tam diplomasi ve istihbarat kartı anında açılır.',
       'Görsel Paket Sıkıştırması & Otomatik Kalite Denetimi (CI): Portre, bina ve birim görselleri kalite kaybı olmadan %80 küçültülerek (~16,7 MB tasarruf) mobil açılış hızı artırıldı.',
     ],
   },
   {
     version: '1.4.0',
-    title: 'Medeniyet Mirası, AoH3 Barış Sınırı, Ekonomi/Teknoloji Yatırımları & Akıllı YZ',
+    title: 'Medeniyet Mirası, Barış Bütçe Sınırı, Ekonomi/Teknoloji Yatırımları & Akıllı YZ',
     dateLabel: 'Kasım 2026',
     highlights: [
       'Medeniyet Mirası (Legacy) Sistemi & Miras Binaları: Ulusal Anıt, Milli Müze ve Hükümdarlık Sarayı ile aylık Miras üretimi ve 4 dalda 8 Medeniyet Mirası (Verimli Altyapı ile büyük güçlerde %24 daha hızlı inşaat).',
-      'AoH3 Barış Skoru & Kademeli İlhak: Tek savaşta orta/büyük devletlerin (örn. Yunanistan) 100/100 tam ilhak açığı kapatıldı; alınabilecek toprak devlet boyutu, güç dengesi ve Fetih Hukuku mirasına göre ölçekleniyor.',
+      'Barış Skoru & Kademeli İlhak: Tek savaşta orta/büyük devletlerin (örn. Yunanistan) 100/100 tam ilhak açığı kapatıldı; alınabilecek toprak devlet boyutu, güç dengesi ve Fetih Hukuku mirasına göre ölçekleniyor.',
       'Ekonomi & Teknoloji Yatırım Bölmeleri: Eyalet nüfusuna bağlı Ekonomiye Yatırım, Ulusal Vergi Verimi ve Akademi & Araştırma Yatırımı kartları eklendi.',
       'Tarihsel 1934 Ekonomi Kalibrasyonu, Dönem Portreleri & Güçlendirilmiş YZ: 1934 senaryosundaki tüm liderlere (Atatürk, Roosevelt, V. George, Stalin, Hirohito, Rıza Şah, Piłsudski vd.) döneme uygun yağlıboya portreler eklendi; kartopu hatası düzeltildi ve YZ paralel inşaat/yatırım yapacak şekilde güçlendirildi.',
       'Stratejik Harita Görünümü & Tek Tıkla Tüm Orduları Toplama: Uzaktan ülke görünümünde ve savaş sisinde ordular gizlenerek harita sadeleştirildi; tüm eyalet ordularını tek tıkla seçili vilayette toplama ve birleştirme komutu eklendi.',
@@ -84,7 +96,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
     dateLabel: 'Kasım 2026',
     highlights: [
       '1934: Fırtına Öncesi Senaryosu: 68 tarihsel devlet, döneme özgü lider kadrosu, sanayi ve askeri güç dengeleriyle eklendi.',
-      '1.341 Eyaletlik AoH3 Ölçeğinde Harita: Küresel sınırlar, adalar, boğazlar ve stratejik geçitler yüksek hassasiyetle genişletildi.',
+      '1.341 Eyaletlik Dünya Haritası: Küresel sınırlar, adalar, boğazlar ve stratejik geçitler yüksek hassasiyetle genişletildi.',
       'Çevrimdışı Çalışma & Mobil HUD İyileştirmeleri: İnternetsiz oynanış kararlılığı, dokunmatik hedefler ve harita çizim performansı güçlendirildi.',
     ],
   },

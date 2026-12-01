@@ -123,7 +123,6 @@ export const AOH3_DENSE_PROVINCE_SEEDS: Record<string, ProvinceSubSeed[]> = {
     s('SLM', 'Salamanca', -5.66, 40.97, 0.025, 'León'),
     s('BDJ', 'Badajoz', -6.97, 38.88, 0.024, 'Extremadura'),
     s('CDB', 'Córdoba', -4.78, 37.88, 0.026, 'Kurtuba'),
-    s('PMI', 'Palma', 2.65, 39.57, 0.024, 'Mayorka'),
   ],
   '620': [
     s('CBR', 'Coimbra', -8.41, 40.2, 0.11, 'Coimbra'),
@@ -247,7 +246,6 @@ export const AOH3_DENSE_PROVINCE_SEEDS: Record<string, ProvinceSubSeed[]> = {
     s('CFU', 'Korfu', 19.92, 39.62, 0.06, 'Korfu'),
     s('KLX', 'Kalamata', 22.11, 37.04, 0.07, 'Mora'),
     s('VOL', 'Volos', 22.94, 39.36, 0.07, 'Teselya'),
-    s('RHO', 'Rodos', 28.22, 36.43, 0.06, 'Rodos'),
   ],
 
   // ── SSCB / Rusya, Ukrayna, Belarus, Baltık & İskandinavya ────────────────

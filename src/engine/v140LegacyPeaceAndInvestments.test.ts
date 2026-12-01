@@ -3,18 +3,27 @@ import assert from 'node:assert/strict';
 import { initializeWorld2026 } from './worldBuilder';
 import { computeWorldPowerRankings } from './worldRankings';
 import {
+  applyAiNationalInvestments,
   CIVILIZATION_LEGACIES,
   computeBuildingLegacyCost,
+  computeCapitalInvestmentCost,
   computeCivilizationLegacyModifiers,
+  computeJusticePalaceInvestmentCost,
+  computeNationCrimeProfile,
   computeNationLegacyBreakdown,
+  getNationInvestmentMaxTier,
   getNationLegacyPoints,
 } from './civilizationLegacyEngine';
 import { computeNationDiplomaticQuotas } from './diplomaticRealismEngine';
 import { calculateRecruitGoldCost } from './actions/recruitmentActions';
-import { computeNationManpowerCap } from './simulationEngine';
+import { calculateNationEconomy, computeNationManpowerCap } from './simulationEngine';
+import { spendTechAdvantagePoint } from './researchAndAdvantagesEngine';
 import {
+  executeArmyMoveDomain,
+  executeEmbarkToSeaDomain,
   gatherAllArmiesToTerritoryDomain,
   investInCapitalDevelopmentDomain,
+  investInJusticePalaceDomain,
   investInLogisticsMobilizationDomain,
   investInMilitaryAcademyDomain,
   investInProvinceEconomyDomain,
@@ -942,4 +951,317 @@ test('v1.6.0: AoH3 16 Civilization Legacies (4 per branch), increased costs, and
   const newRecruitCost = calculateRecruitGoldCost('infantry', 1000, maxedNewOtt);
   assert.ok(newRecruitCost < baseRecruitCost);
 });
+
+test('v1.7.0: Adalet Sarayı reduces national Crime Rate & recovers economy, costs escalate steeply, Tech Advantages raise investment caps (10 -> 20), and AI invests', () => {
+  const world = initializeWorld2026('EMPIRES_1440');
+  const ottBase = {
+    ...world.nations['792'],
+    treasury: 50000,
+    legacyPoints: 500,
+    justicePalaceTier: 0,
+    capitalInvestmentTier: 10,
+    techAdvantagePoints: 4,
+    techAdvantages: {},
+  };
+  const nations = { ...world.nations, '792': ottBase };
+
+  // 1. Crime Rate hurts economy; upgrading Adalet Sarayı reduces Crime Rate & increases net tax+production income
+  const crimeBefore = computeNationCrimeProfile(ottBase, world.territories);
+  assert.ok(crimeBefore.crimeRatePct > 5, `Expected non-zero baseline crime rate (got ${crimeBefore.crimeRatePct})`);
+  assert.ok(crimeBefore.crimeEconomyPenaltyPct > 0);
+  const econBefore = calculateNationEconomy(
+    ottBase,
+    world.territories,
+    nations,
+    world.relations,
+    [],
+    [],
+    'EMPIRES_1440'
+  );
+  assert.ok(econBefore.crimeGoldLoss > 0, 'Crime must reduce daily tax/production income');
+
+  const justRes1 = investInJusticePalaceDomain({
+    nations,
+    territories: world.territories,
+    playerNationId: '792',
+  });
+  assert.ok(justRes1.nations?.['792']);
+  assert.equal(justRes1.nations!['792'].justicePalaceTier, 1);
+
+  const crimeAfter1 = computeNationCrimeProfile(
+    justRes1.nations!['792'],
+    justRes1.territories || world.territories
+  );
+  assert.ok(
+    crimeAfter1.crimeRatePct < crimeBefore.crimeRatePct,
+    `Adalet Sarayı must reduce Crime Rate (${crimeBefore.crimeRatePct} -> ${crimeAfter1.crimeRatePct})`
+  );
+  const econAfter1 = calculateNationEconomy(
+    justRes1.nations!['792'],
+    justRes1.territories || world.territories,
+    justRes1.nations!,
+    world.relations,
+    [],
+    [],
+    'EMPIRES_1440'
+  );
+  assert.ok(
+    econAfter1.taxIncome + econAfter1.productionIncome >
+      econBefore.taxIncome + econBefore.productionIncome,
+    'Reducing crime via Adalet Sarayı must increase tax & production income'
+  );
+
+  // 2. Steep progressive cost curve (not cheap, escalates strongly per tier)
+  const costTier0 = computeJusticePalaceInvestmentCost({ ...ottBase, justicePalaceTier: 0 });
+  const costTier1 = computeJusticePalaceInvestmentCost({ ...ottBase, justicePalaceTier: 1 });
+  const costTier5 = computeJusticePalaceInvestmentCost({ ...ottBase, justicePalaceTier: 5 });
+  assert.ok(costTier0.goldCost >= 1000, `Tier 0->1 must not be cheap (got ${costTier0.goldCost})`);
+  assert.ok(costTier1.goldCost > costTier0.goldCost * 1.4, 'Tier 1->2 must cost significantly more than Tier 0->1');
+  assert.ok(costTier5.goldCost > costTier1.goldCost * 3, 'Tier 5->6 must scale steeply');
+
+  // 3. Tech Advantages expand max tiers for Capital, Military Academy, Logistics & Justice Palace beyond 10
+  assert.equal(getNationInvestmentMaxTier(ottBase, 'capital'), 10);
+  const blockedCapAt10 = investInCapitalDevelopmentDomain({
+    nations,
+    territories: world.territories,
+    playerNationId: '792',
+  });
+  assert.equal(blockedCapAt10.nations, undefined, 'Capital must stop at 10 without Tech Advantage');
+
+  const advCap = spendTechAdvantagePoint(ottBase, 'MAX_CAPITAL_LEVEL');
+  assert.equal(advCap.ok, true);
+  if (advCap.ok) {
+    assert.equal(getNationInvestmentMaxTier(advCap.nation, 'capital'), 12);
+    const expandedCost = computeCapitalInvestmentCost(advCap.nation);
+    assert.equal(expandedCost.maxTier, 12);
+    const upgradedTo11 = investInCapitalDevelopmentDomain({
+      nations: { ...nations, '792': { ...advCap.nation, treasury: 90000, legacyPoints: 400 } },
+      territories: world.territories,
+      playerNationId: '792',
+    });
+    assert.equal(upgradedTo11.nations?.['792'].capitalInvestmentTier, 11);
+
+    // Hydration preserves tier 11 when MAX_CAPITAL_LEVEL tech advantage is active
+    const hydrated = hydrateSavedPayload(
+      {
+        gameMode: 'EMPIRES_1440',
+        playerNationId: '792',
+        tick: 15,
+        nations: upgradedTo11.nations!,
+        territories: upgradedTo11.territories || world.territories,
+        relations: world.relations,
+        wars: [],
+        battles: [],
+        movements: [],
+        newsEvents: [],
+      },
+      world.nations,
+      world.territories
+    );
+    assert.equal(hydrated.nations['792'].capitalInvestmentTier, 11);
+  }
+
+  // 4. AI nations perform permanent national investments when they have surplus treasury & legacy
+  const aiNations = { ...world.nations };
+  aiNations['250'] = {
+    ...aiNations['250'],
+    treasury: 18000,
+    legacyPoints: 120,
+    justicePalaceTier: 0,
+    capitalInvestmentTier: 0,
+    economyInvestmentTier: 0,
+  };
+  const aiChanged = applyAiNationalInvestments(aiNations, world.territories, '792');
+  assert.equal(aiChanged, true);
+  const fraSum =
+    (aiNations['250'].justicePalaceTier || 0) +
+    (aiNations['250'].capitalInvestmentTier || 0) +
+    (aiNations['250'].economyInvestmentTier || 0) +
+    (aiNations['250'].researchInvestmentTier || 0) +
+    (aiNations['250'].militaryAcademyTier || 0) +
+    (aiNations['250'].logisticsInvestmentTier || 0);
+  assert.ok(fraSum >= 1, 'AI France must upgrade at least one permanent national institution');
+});
+
+test('v1.7.0: Ming rename, WW2 USSR red color, Aegean & world islands, and sea-split / multi-hop sea-crossing troop conservation', () => {
+  // 1. Ming rename & islands in 1440 + WW2 1934 USSR crimson red color
+  const w1440 = initializeWorld2026('EMPIRES_1440');
+  assert.equal(w1440.nations['156'].name, 'Ming Hanedanı');
+  assert.ok(!w1440.nations['156'].name.includes('Çin'), 'Ming name must not contain (Çin)');
+
+  for (const islandId of ['300_RHO', '300_LES', '300_CHI', '300_CYC', '724_PMI', '470', '702', '048', '292']) {
+    assert.ok(w1440.territories[islandId], `Island territory ${islandId} must exist`);
+    assert.equal(w1440.territories[islandId].isCoastal, true, `Island ${islandId} must be coastal`);
+    assert.ok(
+      (w1440.territories[islandId].neighbors || []).length >= 1,
+      `Island ${islandId} must have at least one maritime neighbor link`
+    );
+  }
+
+  const w1934 = initializeWorld2026('WW2_1934');
+  assert.equal(w1934.nations['643'].color, '#B91C1C', '1934 USSR must be authentic crimson red (#B91C1C)');
+
+  // 2. Sea army splitting conserves 100% troops and does NOT re-merge into source fleet
+  const sourceFleet = {
+    id: 'fleet_test_1',
+    ownerId: '792',
+    name: 'Ege Filosu',
+    coords: [25.5, 38.0] as [number, number],
+    troops: 10000,
+    units: { infantry: 8000, armor: 1500, airDrone: 500 },
+  };
+  const splitRes = executeEmbarkToSeaDomain({
+    sourceTerritoryId: null,
+    sourceSeaArmyId: sourceFleet.id,
+    targetCoords: [26.2, 38.4], // close by — previously triggered proximity auto-merge back into sourceFleet!
+    targetSeaArmyId: null,
+    moveRatio: 0.5,
+    playerNationId: '792',
+    territories: w1440.territories,
+    nations: w1440.nations,
+    seaArmies: [sourceFleet],
+    movements: [],
+    speed: 1,
+  });
+  assert.equal(splitRes.seaArmies?.length, 1);
+  assert.equal(splitRes.seaArmies![0].troops, 5000);
+  assert.equal(splitRes.movements?.length, 1);
+  assert.equal(splitRes.movements![0].troops, 5000);
+
+  let tick = 10;
+  let hour = 8;
+  let territories = w1440.territories;
+  let nations = w1440.nations;
+  let relations = w1440.relations;
+  let wars: ActiveWar[] = [];
+  let battles: ActiveBattle[] = [];
+  let movements = splitRes.movements!;
+  let seaArmies = splitRes.seaArmies!;
+  for (let i = 0; i < 15 && movements.length > 0; i++) {
+    const step = computeGameTick({
+      tick,
+      hour,
+      hoursStep: 24,
+      speed: 1,
+      gameMode: 'EMPIRES_1440',
+      playerNationId: '792',
+      nations,
+      territories,
+      relations,
+      wars,
+      battles,
+      movements,
+      seaArmies,
+      newsEvents: [],
+      settings: { ...DEFAULT_GAME_SETTINGS, aiAggressiveness: 'PASSIVE' },
+    });
+    tick = step.nextTick;
+    hour = step.nextHour;
+    territories = step.territories;
+    nations = step.nations;
+    relations = step.relations;
+    wars = step.wars;
+    battles = step.battles;
+    movements = step.movements;
+    seaArmies = step.seaArmies;
+  }
+  const turFleets = seaArmies.filter((s) => s.ownerId === '792');
+  assert.equal(turFleets.length, 2, 'Split fleet must remain 2 distinct fleets instead of re-merging into source fleet');
+  assert.equal(
+    turFleets.reduce((sum, s) => sum + s.troops, 0),
+    10000,
+    'Total troops across split fleets must be conserved 100%'
+  );
+
+  // 3. Multi-hop land -> sea crossing arrives intact at destination coastal city with zero troop loss
+  // Start from an inland Ottoman province, march through a friendly coastal province, and cross sea to Rhodes (owned by player here)
+  const testTerrs = { ...w1440.territories };
+  // Ensure 792_BUR (coastal) and 300_RHO (island) are owned by 792, and start from 792 (inland Ankara) -> 792_IZM -> 300_RHO
+  const originId = '792';
+  const coastalId = '792_IZM';
+  const islandDestId = '300_RHO';
+  testTerrs[originId] = {
+    ...testTerrs[originId],
+    ownerId: '792',
+    garrison: 12000,
+    units: { infantry: 12000, armor: 0, airDrone: 0 },
+  };
+  testTerrs[coastalId] = {
+    ...testTerrs[coastalId],
+    ownerId: '792',
+    garrison: 0,
+    units: { infantry: 0, armor: 0, airDrone: 0 },
+  };
+  testTerrs[islandDestId] = {
+    ...testTerrs[islandDestId],
+    ownerId: '792',
+    garrison: 0,
+    units: { infantry: 0, armor: 0, airDrone: 0 },
+  };
+
+  const multiHopRes = executeArmyMoveDomain({
+    fromId: originId,
+    toId: islandDestId,
+    playerNationId: '792',
+    nations: w1440.nations,
+    territories: testTerrs,
+    relations: w1440.relations,
+    wars: [],
+    movements: [],
+    newsEvents: [],
+    moveRatio: 0.5, // send half (6000) across land + sea to Rhodes
+    tick: 120, // spring clear weather — unblockaded land + sea crossing must conserve all 6000 troops!
+    gameMode: 'EMPIRES_1440',
+    speed: 1,
+    forceDeclareWar: false,
+  });
+  assert.equal(multiHopRes.movements?.length, 1);
+  assert.equal(multiHopRes.movements![0].troops, 6000);
+
+  let mhTerrs = multiHopRes.territories!;
+  let mhMoves = multiHopRes.movements!;
+  let mhSea: typeof seaArmies = [];
+  let mhTick = 120;
+  let mhHour = 8;
+  for (let i = 0; i < 40 && mhMoves.some((m) => m.ownerId === '792'); i++) {
+    const step = computeGameTick({
+      tick: mhTick,
+      hour: mhHour,
+      hoursStep: 24,
+      speed: 1,
+      gameMode: 'EMPIRES_1440',
+      playerNationId: '792',
+      nations: w1440.nations,
+      territories: mhTerrs,
+      relations: w1440.relations,
+      wars: [],
+      battles: [],
+      movements: mhMoves,
+      seaArmies: mhSea,
+      newsEvents: [],
+      settings: { ...DEFAULT_GAME_SETTINGS, aiAggressiveness: 'PASSIVE' },
+    });
+    mhTick = step.nextTick;
+    mhHour = step.nextHour;
+    mhTerrs = step.territories;
+    mhMoves = step.movements;
+    mhSea = step.seaArmies;
+  }
+  assert.equal(
+    mhMoves.filter((m) => m.ownerId === '792').length,
+    0,
+    'Multi-hop land-to-sea army must complete its journey'
+  );
+  assert.equal(
+    mhSea.filter((s) => s.ownerId === '792').length,
+    0,
+    'Land-to-sea city transfer must NOT get hijacked into a stranded SeaArmy'
+  );
+  assert.equal(
+    mhTerrs[islandDestId].garrison,
+    6000,
+    'All 6000 troops must arrive intact at Rhodes with zero disappearance or peaceful-transit attrition'
+  );
+});
+
 

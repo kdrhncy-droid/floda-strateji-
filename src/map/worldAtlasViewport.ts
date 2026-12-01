@@ -127,6 +127,8 @@ export function computeWorldAtlasBlitRect(
   };
 }
 
+export const BASE_CANVAS_OVERSCAN_PX = 180;
+
 /**
  * Computes exact CSS-pixel offset & scaled size to shift an existing viewport-space
  * `baseCanvas` / `labelsCanvas` (rendered at `cachedTransform`) into `liveTransform`
@@ -152,6 +154,39 @@ export function computeCachedCanvasOffsetRect(
     scaledW: viewportWidth * scaleRatio,
     scaledH: viewportHeight * scaleRatio,
     scaleRatio,
+  };
+}
+
+/**
+ * Computes exact CSS-pixel destination rect for an overscan-padded `baseCanvas`
+ * (`viewport + 2 * overscanPx` on both axes) during active pan/zoom-out so left/right
+ * edges stay seamlessly covered without exposing the lower-resolution World Atlas.
+ */
+export function computeOverscanCanvasOffsetRect(
+  cachedTransform: MapCameraTransform,
+  liveTransform: MapCameraTransform,
+  viewportWidth: number,
+  viewportHeight: number,
+  overscanPx: number
+): {
+  offsetX: number;
+  offsetY: number;
+  scaledW: number;
+  scaledH: number;
+  scaleRatio: number;
+} {
+  const base = computeCachedCanvasOffsetRect(
+    cachedTransform,
+    liveTransform,
+    viewportWidth + overscanPx * 2,
+    viewportHeight + overscanPx * 2
+  );
+  return {
+    offsetX: base.offsetX - overscanPx * base.scaleRatio,
+    offsetY: base.offsetY - overscanPx * base.scaleRatio,
+    scaledW: base.scaledW,
+    scaledH: base.scaledH,
+    scaleRatio: base.scaleRatio,
   };
 }
 

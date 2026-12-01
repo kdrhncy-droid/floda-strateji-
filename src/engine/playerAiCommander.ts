@@ -5,6 +5,7 @@ import {
   ArmyMovement,
   DiplomaticRelation,
   Nation,
+  NavalFleet,
   SeaArmy,
   Territory,
   UnitComposition,
@@ -31,6 +32,7 @@ export interface PlayerAiCommanderInput {
   battles?: ActiveBattle[];
   movements: ArmyMovement[];
   seaArmies?: SeaArmy[];
+  navalFleets?: NavalFleet[];
   stance?: AiCommanderStance;
 }
 
@@ -129,6 +131,7 @@ export function evaluatePlayerAiCommander(
     battles = [],
     movements,
     seaArmies = [],
+    navalFleets = [],
     stance = 'BALANCED',
   } = input;
 
@@ -1229,6 +1232,7 @@ export function evaluatePlayerAiCommander(
                 nations,
                 relations,
                 wars,
+                navalFleets,
               })
             );
           })

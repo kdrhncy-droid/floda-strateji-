@@ -324,7 +324,7 @@ test('1444 scenario distributes historical city counts, borders, and capitals ac
   );
 
   // Key Eurasian historical city counts & borders
-  assert.equal(countByOwner('792').length, 51, 'Ottoman Empire (1444) should have 51 provinces');
+  assert.equal(countByOwner('792').length, 50, 'Ottoman Empire (1444) should have 50 provinces (Rhodes is Latin/Venetian until 1522)');
   assert.equal(world1440.territories['300_SKG'].ownerId, '792', 'Selanik should be Ottoman in 1444');
   assert.equal(world1440.territories['300_IOA'].ownerId, '792', 'Yanya should be Ottoman in 1444');
   assert.equal(world1440.territories['642_CND'].ownerId, '792', 'Dobruca/Silistre should be Ottoman in 1444');
@@ -338,7 +338,7 @@ test('1444 scenario distributes historical city counts, borders, and capitals ac
   assert.equal(countByOwner('276').length, 26, 'Holy Roman Empire should have 26 provinces');
   assert.equal(countByOwner('250').length, 23, 'Kingdom of France should have 23 metropolitan provinces');
   assert.equal(world1440.territories['250_CAY'].ownerId, '170', 'Guiana should belong to South America in 1444');
-  assert.equal(countByOwner('724').length, 26, 'Castile & Aragon should have 26 provinces');
+  assert.equal(countByOwner('724').length, 28, 'Castile & Aragon should have 28 provinces (including Malta and Gibraltar)');
   assert.equal(countByOwner('348').length, 22, 'Kingdom of Hungary should have 22 provinces');
   assert.equal(world1440.territories['642_CLJ'].ownerId, '348', 'Transylvania should belong to Hungary');
   assert.equal(countByOwner('392').length, 17, 'Ashikaga Japan should have 17 provinces');

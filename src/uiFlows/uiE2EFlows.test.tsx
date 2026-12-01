@@ -1401,7 +1401,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.6.0 button opens VersionAndRoadmapMod
     '../engine/core/terrainAndRulerHelpers'
   );
 
-  assert.equal(APP_VERSION, '1.6.2');
+  assert.equal(APP_VERSION, '1.6.3');
   assert.equal(APP_CREATOR, 'Kadir');
   assert.ok(
     getNationRulerName('792', 'WW2_1934').includes('Atatürk'),
@@ -1430,8 +1430,8 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.6.0 button opens VersionAndRoadmapMod
   ) as HTMLButtonElement | null;
   assert.ok(versionBtn, 'Main menu (i) version button must render');
   assert.ok(
-    versionBtn.textContent?.includes('v1.6.2'),
-    'Main menu (i) button must display v1.6.2'
+    versionBtn.textContent?.includes('v1.6.3'),
+    'Main menu (i) button must display v1.6.3'
   );
 
   await act(async () => {
@@ -2187,3 +2187,196 @@ test('E2E UI Flow 13 (v1.6.0): LegacyFullscreenModal renders 4 AoH3 panoramic br
   assert.equal(afterNation.legacyPoints, 45);
   await modal.unmount();
 });
+
+test('E2E UI Flow 14 (v1.6.3): VersionModal offline cache guard + DiplomaticAlertRibbon side-by-side flags & press-and-hold previews', async () => {
+  ensureHappyDomInstalled();
+  const { useGameStore } = await import('../store/useGameStore');
+  const { VersionAndRoadmapModal } = await import(
+    '../components/modals/VersionAndRoadmapModal'
+  );
+  const { DiplomaticAlertRibbon } = await import(
+    '../components/hud/DiplomaticAlertRibbon'
+  );
+
+  // 1. Offline guard inside VersionAndRoadmapModal
+  const originalOnlineDescriptor = Object.getOwnPropertyDescriptor(
+    globalThis.navigator,
+    'onLine'
+  );
+  Object.defineProperty(globalThis.navigator, 'onLine', {
+    value: false,
+    configurable: true,
+  });
+
+  try {
+    const verModal = await mountComponent(
+      React.createElement(VersionAndRoadmapModal, {
+        isOpen: true,
+        onClose: () => {},
+      })
+    );
+    const refreshBtn = verModal.container.querySelector(
+      '[data-testid="version-cache-refresh-btn"]'
+    ) as HTMLButtonElement | null;
+    assert.ok(refreshBtn, 'Cache refresh button must render');
+    assert.equal(
+      refreshBtn.disabled,
+      true,
+      'Cache refresh button must be disabled offline to prevent PWA lockout'
+    );
+    const guardAlert = verModal.container.querySelector(
+      '[data-testid="version-offline-guard-alert"]'
+    );
+    assert.ok(guardAlert, 'Offline guard warning banner must appear when offline');
+    assert.doesNotMatch(
+      verModal.container.textContent || '',
+      /AoH3|Age of History/i,
+      'Visible changelog modal must contain zero AoH3 references'
+    );
+    await verModal.unmount();
+  } finally {
+    if (originalOnlineDescriptor) {
+      Object.defineProperty(
+        globalThis.navigator,
+        'onLine',
+        originalOnlineDescriptor
+      );
+    } else {
+      Object.defineProperty(globalThis.navigator, 'onLine', {
+        value: true,
+        configurable: true,
+      });
+    }
+  }
+
+  // 2. DiplomaticAlertRibbon side-by-side accumulation + press-and-hold previews
+  useGameStore.getState().selectScenarioMode('WW2_1934');
+  useGameStore.getState().selectPlayerNation('792');
+  useGameStore.getState().startNewGame();
+  const s = useGameStore.getState();
+
+  const responded: Array<{ accept: boolean; id: string }> = [];
+  let inspectedNation: string | null = null;
+
+  const ribbonView = await mountComponent(
+    React.createElement(DiplomaticAlertRibbon, {
+      playerNationId: '792',
+      nations: s.nations,
+      territories: s.territories,
+      relations: s.relations,
+      wars: s.wars,
+      tick: s.tick + 10,
+      justifications: [
+        {
+          id: 'threat-rus-792',
+          attackerId: '643',
+          targetNationId: '792',
+          startedTick: s.tick,
+          durationDays: 30,
+          readyTick: s.tick + 30,
+          status: 'PREPARING',
+          calledAllyIds: [],
+        },
+      ],
+      offers: [
+        {
+          id: 'offer-deu-trade',
+          fromNationId: '276',
+          kind: 'TRADE',
+          message: 'Ticaret antlaşması öneriyor.',
+          createdTick: s.tick,
+          expiresTick: s.tick + 90,
+        },
+        {
+          id: 'offer-gbr-gift',
+          fromNationId: '826',
+          kind: 'TRIBUTE_GIFT',
+          message: 'İyi niyet altını gönderiyor.',
+          goldGift: 320,
+          createdTick: s.tick,
+          expiresTick: s.tick + 90,
+        },
+      ],
+      onRespondOffer: (accept, offerId) => {
+        responded.push({ accept, id: offerId });
+      },
+      onInspectNation: (nid) => {
+        inspectedNation = nid;
+      },
+    })
+  );
+
+  const threatFlag = ribbonView.container.querySelector(
+    '[data-testid="incoming-war-threat-643"]'
+  ) as HTMLButtonElement | null;
+  const offerFlagDeu = ribbonView.container.querySelector(
+    '[data-testid="diplomatic-offer-flag-276"]'
+  ) as HTMLButtonElement | null;
+  const offerFlagGbr = ribbonView.container.querySelector(
+    '[data-testid="diplomatic-offer-flag-826"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(threatFlag && offerFlagDeu && offerFlagGbr, 'All 3 flag badges must accumulate side-by-side');
+
+  // Press-and-hold on war threat flag shows "Savaşa Hazırlan"
+  await act(async () => {
+    threatFlag.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 290));
+  });
+  const holdTooltip = ribbonView.container.querySelector(
+    '[data-testid="war-threat-hold-tooltip-643"]'
+  );
+  assert.ok(holdTooltip, 'Hold on war-threat flag must reveal tooltip');
+  assert.match(holdTooltip.textContent || '', /Savaşa Hazırlan/);
+
+  await act(async () => {
+    threatFlag.dispatchEvent(new window.Event('pointerup', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 80));
+    threatFlag.click();
+  });
+
+  const threatCard = ribbonView.container.querySelector(
+    '[data-testid="war-threat-hud-card"]'
+  );
+  assert.ok(threatCard, 'Clicking threat flag must open War Threat HUD card');
+  assert.match(
+    threatCard.textContent || '',
+    /size karşı savaş sebebi aramaya başladı! Komutanım hazırlanmalıyız!/
+  );
+
+  // Click diplomatic offer flag -> opens offer card, press-and-hold on Kabul Et shows concrete reward
+  await act(async () => {
+    offerFlagGbr.click();
+  });
+  const offerBanner = ribbonView.container.querySelector(
+    '[data-testid="diplomatic-offer-banner"]'
+  );
+  assert.ok(offerBanner, 'Clicking offer flag must open Diplomatic Offer HUD card');
+
+  const acceptBtn = ribbonView.container.querySelector(
+    '[data-testid="diplomatic-offer-accept"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(acceptBtn);
+
+  await act(async () => {
+    acceptBtn.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 290));
+  });
+  const previewBox = ribbonView.container.querySelector(
+    '[data-testid="accept-offer-preview-tooltip"]'
+  );
+  assert.ok(previewBox, 'Hold on Kabul Et must reveal reward preview box');
+  assert.match(previewBox.textContent || '', /320 Altın/);
+  assert.match(previewBox.textContent || '', /\+12 İlişki/);
+
+  // Clear hold ref cleanly after pointerup then single-click Kabul Et
+  await act(async () => {
+    acceptBtn.dispatchEvent(new window.Event('pointerup', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 80));
+    acceptBtn.click();
+  });
+  assert.deepEqual(responded, [{ accept: true, id: 'offer-gbr-gift' }]);
+  assert.equal(inspectedNation, null);
+
+  await ribbonView.unmount();
+});
+
