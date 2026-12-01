@@ -95,8 +95,9 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
     });
   }
 
-  const pNation = ctx.nextNations[playerNationId];
-  if (pNation) {
+  for (const humanId of ctx.humanNationIds) {
+    const pNation = ctx.nextNations[humanId];
+    if (!pNation || pNation.isEliminated) continue;
     const econ = calculateNationEconomy(
       pNation,
       ctx.nextTerritories,
@@ -256,7 +257,9 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         delete researchProgressByTech[activeProj.techId];
         activeProj = null;
         nextTechAdvantagePoints += 1;
-        ctx.sounds.push('TREATY');
+        if (humanId === playerNationId) {
+          ctx.sounds.push('TREATY');
+        }
 
         let routeChainedName: string | null = null;
         let autoChainedName: string | null = null;
@@ -311,10 +314,12 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
           : autoChainedName
           ? `Araştırma Tamamlandı: ${techName}! +1 Teknoloji Avantaj Puanı kazandınız. Sıradaki proje otomatik başladı: ${autoChainedName}.`
           : `Araştırma Tamamlandı: ${techName}! +1 Teknoloji Avantaj Puanı kazandınız.`;
-        ctx.toasts.push(completionMsg);
+        if (humanId === playerNationId) {
+          ctx.toasts.push(completionMsg);
+        }
         ctx.nextNewsEvents = [
           {
-            id: `tech-adv-${nextTick}-${techDef?.id || 'done'}`,
+            id: `tech-adv-${nextTick}-${humanId}-${techDef?.id || 'done'}`,
             tick: nextTick,
             dateStr: formatGameDate(nextTick, gameMode),
             type: 'REFORM' as const,
@@ -336,10 +341,10 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
 
     const playerActiveWarCount = ctx.nextWars.filter(
       (w) =>
-        w.attackerId === playerNationId ||
-        w.defenderId === playerNationId ||
-        w.attackers.includes(playerNationId) ||
-        w.defenders.includes(playerNationId)
+        w.attackerId === humanId ||
+        w.defenderId === humanId ||
+        w.attackers.includes(humanId) ||
+        w.defenders.includes(humanId)
     ).length;
     const weTechFactor =
       (unlockedTechs.includes('adm_8') ? 0.8 : 1.0) *
@@ -396,7 +401,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
       )
     );
 
-    ctx.writeNation(playerNationId, {
+    ctx.writeNation(humanId, {
       ...pNation,
       treasury: Math.max(0, pNation.treasury + econ.netDailyGold),
       legacyPoints: nextPlayerLegacyPoints,
@@ -434,7 +439,9 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         Number((pNation.aggressiveExpansion - dailyAeDecay).toFixed(2))
       ),
     });
+  }
 
+  if (ctx.humanNationIds.some((id) => Boolean(ctx.nextNations[id]))) {
     // 2A-1. Daily Construction Queues, Recruitment Queues, Gradual Assimilation & Missionary Conversion
     for (const t of Object.values(ctx.nextTerritories)) {
       if (!t) continue;
@@ -749,7 +756,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
     );
 
     for (const nId of Object.keys(ctx.nextNations)) {
-      if (nId === playerNationId) continue;
+      if (ctx.humanNationIdSet.has(nId)) continue;
       const ai = ctx.nextNations[nId];
       if (!ai || ai.isEliminated) continue;
       const aiAdvMods = computeTechAdvantageModifiers(ai);
@@ -1282,6 +1289,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         nextTick,
         gameMode,
         playerNationId,
+        humanNationIds: ctx.humanNationIds,
         nations: ctx.nextNations,
         territories: ctx.nextTerritories,
         relations: ctx.nextRelations,
@@ -1581,6 +1589,10 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
       nations: ctx.nextNations,
       relations: ctx.nextRelations,
       wars: ctx.nextWars,
+      playerNationId,
+      activeBattleTerritoryIds: new Set(
+        ctx.nextBattles.map((b) => b.territoryId)
+      ),
     });
   }
 

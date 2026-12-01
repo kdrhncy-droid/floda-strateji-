@@ -26,7 +26,7 @@ import { executeBatchArmyMoveDomain } from './actions/armyMovementActions';
 import { evaluateWartimeAiOperations } from './ai/aiWartimeOperations';
 import { calculateNationEconomy } from './simulationEngine';
 import { computeGameTick } from './tickEngine';
-import { initializeWorld2026 } from './worldBuilder';
+import { initializeWorld2026, isEnclosedInlandWater } from './worldBuilder';
 import { BUILDINGS } from '../data/world2026Data';
 import { computeNationLegacyBreakdown } from './civilizationLegacyEngine';
 import { ActiveNavalBattle, ActiveWar, Nation, NavalFleet, Territory } from '../types/game';
@@ -1030,4 +1030,70 @@ test('shipyard build time is reduced to 125 days and civilization legacy gain re
     breakdown.totalMonthlyLegacy >= 2.0,
     `Total monthly legacy gain for Turkey should reflect gentle buff (got ${breakdown.totalMonthlyLegacy})`
   );
+});
+
+test('all starting naval fleets anchor strictly on open water off the coast and landlocked/Caspian nations receive zero navies', () => {
+  // Enclosed inland seas/lakes must be excluded from ocean-coastal naval spawns
+  assert.equal(isEnclosedInlandWater(51.0, 41.5), true, 'Caspian Sea is enclosed inland water');
+  assert.equal(isEnclosedInlandWater(33.0, -1.0), true, 'Lake Victoria is enclosed inland water');
+  assert.equal(isEnclosedInlandWater(-84.5, 45.0), true, 'North American Great Lakes are enclosed');
+  assert.equal(isEnclosedInlandWater(33.0, 43.0), false, 'Black Sea connects to open oceans');
+  assert.equal(isEnclosedInlandWater(18.0, 35.0), false, 'Mediterranean Sea is open ocean water');
+
+  const pointInRing = (lon: number, lat: number, ring: number[][]): boolean => {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const xi = ring[i][0];
+      const yi = ring[i][1];
+      const xj = ring[j][0];
+      const yj = ring[j][1];
+      if (yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) {
+        inside = !inside;
+      }
+    }
+    return inside;
+  };
+
+  for (const mode of ['EMPIRES_1440', 'WW2_1934', 'STANDARD_2026'] as const) {
+    const bundle = initializeWorld2026(mode);
+    const fleets = generateStartingNavalFleets(bundle.nations, bundle.territories, mode);
+    assert.ok(fleets.length > 50, `${mode} should spawn coastal starting fleets`);
+
+    // Landlocked & Caspian-only nations must NEVER get a starting fleet
+    const strictlyLandlockedIds = ['398', '795', '031', '426', '756', '040', '348'];
+    for (const badId of strictlyLandlockedIds) {
+      const badFleet = fleets.find((f) => f.ownerId === badId);
+      assert.equal(
+        badFleet,
+        undefined,
+        `${mode}: landlocked/Caspian nation ${badId} (${bundle.nations[badId]?.name}) must not receive a starting fleet`
+      );
+    }
+
+    // Zero starting fleets may sit inside any land polygon
+    for (const fl of fleets) {
+      let hitLandId: string | null = null;
+      for (const feat of bundle.features) {
+        const g = feat.geometry;
+        const polys =
+          g.type === 'Polygon'
+            ? [g.coordinates]
+            : g.type === 'MultiPolygon'
+            ? g.coordinates
+            : [];
+        for (const poly of polys) {
+          if (poly[0] && pointInRing(fl.coords[0], fl.coords[1], poly[0])) {
+            hitLandId = feat.id;
+            break;
+          }
+        }
+        if (hitLandId) break;
+      }
+      assert.equal(
+        hitLandId,
+        null,
+        `${mode}: fleet for ${bundle.nations[fl.ownerId]?.name} (${fl.homePortTerritoryId}) must anchor on open sea, not land (${hitLandId})`
+      );
+    }
+  }
 });

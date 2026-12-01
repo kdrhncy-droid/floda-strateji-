@@ -498,7 +498,7 @@ export const AoH3MenuBanner: React.FC<{
   subtitle,
   icon = 'crown',
   rightSlot,
-  className = 'h-16 sm:h-[72px] [@media(max-height:500px)]:hidden',
+  className = 'h-16 sm:h-[72px] [@media(max-height:540px)]:hidden',
 }) => {
   const artwork = getTechArtwork(artKey, branch);
   const paintedEmblemId = GLYPH_TO_PAINTED_EMBLEM[icon] ?? 'nav_government';

@@ -16,7 +16,10 @@ import {
 } from '../pathfindingEngine';
 import { checkStraitMilitaryBlockade } from '../straitsAndTradeEngine';
 import { scaleUnits } from '../core/unitHelpers';
-import { stationArmyInTerritory } from '../core/stationedArmyHelpers';
+import {
+  evacuateInvalidStationedArmies,
+  stationArmyInTerritory,
+} from '../core/stationedArmyHelpers';
 import { getProvinceWeather } from '../seasonalWeatherEngine';
 import {
   computeBlockadeLandingDevastation,
@@ -31,6 +34,33 @@ import { computeUnitWeightedPower, TickContext } from './tickContext';
  */
 export function runMovementTickPhase(ctx: TickContext): void {
   const { input, isSubDayMode, hoursStep, nextTick, playerNationId } = ctx;
+
+  // Withdraw any idle AI ally stationed armies parked in the player's (or another ally's) provinces
+  const hasIdleAiStationed = Object.values(ctx.nextTerritories).some((t) =>
+    Boolean(
+      t?.stationedArmies &&
+        t.stationedArmies.some(
+          (st) => st && st.ownerId !== playerNationId && st.ownerId !== t.ownerId
+        ) &&
+        !t.siege
+    )
+  );
+  if (hasIdleAiStationed) {
+    if (!ctx.territoriesCloned) {
+      ctx.nextTerritories = { ...ctx.nextTerritories };
+      ctx.territoriesCloned = true;
+    }
+    const activeBattleIds = new Set(ctx.nextBattles.map((b) => b.territoryId));
+    evacuateInvalidStationedArmies({
+      territories: ctx.nextTerritories,
+      nations: ctx.nextNations,
+      relations: ctx.nextRelations,
+      wars: ctx.nextWars,
+      playerNationId,
+      activeBattleTerritoryIds: activeBattleIds,
+    });
+  }
+
   if (input.movements.length === 0) return;
 
   const arrived: ArmyMovement[] = [];
@@ -865,6 +895,18 @@ export function runMovementTickPhase(ctx: TickContext): void {
             `${moverName} ordusu ${target.name} kuşatmasını kırmak için düşmanla çarpışmaya girdi!`
           );
         }
+        continue;
+      }
+
+      if (mv.ownerId !== playerNationId) {
+        // AI allies never stay parked in the player's (or another ally's) territory when no battle or siege is active there
+        ctx.returnAttackerTroopsHome({
+          attackerId: mv.ownerId,
+          troops: mv.troops,
+          units: arrivalUnits,
+          fromTerritoryId: mv.fromTerritoryId,
+          nearTerritoryId: target.id,
+        });
         continue;
       }
 

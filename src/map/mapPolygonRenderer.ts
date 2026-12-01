@@ -43,6 +43,13 @@ import { ClassifiedBorderMap } from './borderClassifier';
 import { MapGeometryCache } from './spatialIndex';
 import { drawCachedNationFlagOnCanvas } from './flagSpriteCache';
 import { renderCartographicOceanLayer } from './oceanCartographyRenderer';
+import {
+  computeLuminousBorderGlowColor,
+  harmonizePoliticalColor,
+  renderCloseZoomTerrainDetails,
+  renderCoastalElevationShadow,
+  renderTopographicReliefOverlay,
+} from './terrainCartographyRenderer';
 
 /** Deterministic 0..1 hash so each province keeps its shade between frames. */
 function hashStringToUnit(id: string): number {
@@ -74,12 +81,14 @@ function shadeHexColor(hex: string, factor: number): string {
 }
 
 /**
- * AoH3 paints every province with a slightly different brush stroke of the same
- * country colour. A deterministic ±5% brightness keeps a realm readable while
- * making internal borders visible on their own.
+ * Paints every province with a subtly harmonized historical-atlas stroke of its
+ * country colour. Deterministic ±3% brightness keeps realms rich and distinct.
  */
 function provinceTint(ownerColor: string, territoryId: string): string {
-  return shadeHexColor(ownerColor, 0.98 + hashStringToUnit(territoryId) * 0.04);
+  return harmonizePoliticalColor(
+    ownerColor,
+    0.97 + hashStringToUnit(territoryId) * 0.06
+  );
 }
 
 export function resolveTerritoryFillColor(params: {
@@ -284,6 +293,15 @@ export function renderOceanAndPolygons(params: {
   ctx.lineCap = 'round';
   const seamLineW = 1 / transform.k;
 
+  // 1C. Embossed Ocean-Side Coastal Shelf Drop-Shadow (lifts continents physically off the sea)
+  if (cache.landUnionPath) {
+    renderCoastalElevationShadow({
+      ctx,
+      landUnionPath: cache.landUnionPath,
+      zoomK: transform.k,
+    });
+  }
+
   // 2. Render RBush-culled visible province polygons (Streamlined single-pass border for 60 FPS)
   for (const feat of visibleFeatures) {
     const t = territories[feat.id];
@@ -351,36 +369,8 @@ export function renderOceanAndPolygons(params: {
       });
     }
 
-    // Soft Inner Country Border Glow — per-province clip only when zoomed in (<= 220 visible provinces)
-    // to avoid 1,341 GPU stencil clips during zoomed-out world panning!
-    if (
-      borderGlowEnabled &&
-      classifiedBorders &&
-      hasIntel &&
-      visibleFeatures.length <= 220
-    ) {
-      const b = classifiedBorders.get(feat.id);
-      const owner = nations[t.ownerId];
-      if (owner && (b?.international || b?.coastline)) {
-        const baseGlowColor =
-          mapMode === 'POLITICAL' ? owner.color : fillColor;
-        ctx.save();
-        ctx.clip(path2d);
-        ctx.lineJoin = 'round';
-        ctx.lineCap = 'round';
-        ctx.globalAlpha = 0.32;
-        ctx.strokeStyle = shadeHexColor(baseGlowColor, 0.54);
-        ctx.lineWidth = (6.2 * zoomBorderScale) / transform.k;
-        if (b.international) ctx.stroke(b.international);
-        if (b.coastline) ctx.stroke(b.coastline);
-
-        ctx.globalAlpha = 0.22;
-        ctx.strokeStyle = shadeHexColor(baseGlowColor, 1.24);
-        ctx.lineWidth = (2.4 * zoomBorderScale) / transform.k;
-        if (b.international) ctx.stroke(b.international);
-        ctx.restore();
-      }
-    }
+    // Luminous per-country inner border glow now renders AFTER topographic relief below
+    // so it shines cleanly without being darkened by multiply terrain shading.
 
     // AoH3 Diagonal Occupation Stripes across occupied territories
     if (t.isOccupied && t.occupiedById && t.occupiedById !== t.ownerId) {
@@ -449,7 +439,32 @@ export function renderOceanAndPolygons(params: {
     }
   }
 
-  // 1B. Continuous AoH3 Topographic Mountain & Latitude Winter Snow Blanket
+  // 1A. Continuous Offscreen Topographic Mountain Relief + Antique Parchment Grain
+  // Composited in ONE single <0.2ms clipped drawImage pass over land polygons!
+  if (cache.landUnionPath) {
+    renderTopographicReliefOverlay({
+      ctx,
+      dimsKey: cache.dimsKey,
+      landUnionPath: cache.landUnionPath,
+      projection,
+      mapMode,
+      zoomK: transform.k,
+    });
+  }
+
+  // Subtle Zoom-LOD Micro-Terrain Marks (mountains, woodlands, dunes) & Imperial Road Links (zoom >= 3.0x)
+  renderCloseZoomTerrainDetails({
+    ctx,
+    visibleFeatures,
+    territories,
+    projection,
+    zoomK: transform.k,
+    mapMode,
+    fogOfWarEnabled,
+    visibleTerritoryIds,
+  });
+
+  // 1B. Continuous Topographic Mountain & Latitude Winter Snow Blanket
   // Composited in ONE single <0.15ms drawImage pass across land before borders are stroked on top!
   if (
     seasonalSnowEnabled &&
@@ -467,6 +482,89 @@ export function renderOceanAndPolygons(params: {
     });
   }
 
+  // 1D. Luminous Per-Country Inner Frontier Glow (renders AFTER relief & snow so every empire's
+  // border glows vividly inward in its own sunlit hue on regional and close zoom!)
+  if (
+    borderGlowEnabled &&
+    classifiedBorders &&
+    visibleFeatures.length <= 950
+  ) {
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    const glowColorCache = new Map<string, string>();
+    const getGlow = (base: string, lift: number) => {
+      const key = `${base}|${lift}`;
+      let c = glowColorCache.get(key);
+      if (!c) {
+        c = computeLuminousBorderGlowColor(base, lift);
+        glowColorCache.set(key, c);
+      }
+      return c;
+    };
+
+    const wideW = (12.0 * zoomBorderScale) / transform.k;
+    const coreW = (4.2 * zoomBorderScale) / transform.k;
+    const coastW = (5.4 * zoomBorderScale) / transform.k;
+
+    for (const feat of visibleFeatures) {
+      const b = classifiedBorders.get(feat.id);
+      if (!b || (!b.international && !b.coastline)) continue;
+      const t = territories[feat.id];
+      if (!t) continue;
+      const hasIntel = !fogOfWarEnabled || visibleTerritoryIds.has(t.id);
+      if (!hasIntel) continue;
+      const path2d = cache.paths[feat.id];
+      const owner = nations[t.ownerId];
+      if (!path2d || !owner) continue;
+
+      const baseColor =
+        mapMode === 'POLITICAL'
+          ? owner.color
+          : resolveTerritoryFillColor({
+              territory: t,
+              mapMode,
+              nations,
+              territories,
+              relations,
+              wars,
+              playerNationId,
+              selectedTerritoryId,
+              tick,
+              gameMode,
+            });
+
+      ctx.save();
+      ctx.clip(path2d);
+
+      if (b.international) {
+        // Wide luminous country-tinted inner halo
+        ctx.globalAlpha = 0.36;
+        ctx.strokeStyle = getGlow(baseColor, 0.54);
+        ctx.lineWidth = wideW;
+        ctx.stroke(b.international);
+
+        // Crisp sunlit inner glow rim hugging every country frontier
+        ctx.globalAlpha = 0.68;
+        ctx.strokeStyle = getGlow(baseColor, 0.78);
+        ctx.lineWidth = coreW;
+        ctx.stroke(b.international);
+      }
+
+      if (b.coastline) {
+        // Gentle sunlit inner coastline glow
+        ctx.globalAlpha = 0.26;
+        ctx.strokeStyle = getGlow(baseColor, 0.62);
+        ctx.lineWidth = coastW;
+        ctx.stroke(b.coastline);
+      }
+
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
   // 2A. Cartographic Multi-Layer Borders (RBush Viewport-Culled for instant 60 FPS even at 28x zoom)
   if (classifiedBorders) {
     ctx.save();
@@ -477,42 +575,53 @@ export function renderOceanAndPolygons(params: {
 
     // Layer 1: Hairline internal province/sancak boundaries (skipped below 1.35x where sub-pixel)
     if (transform.k >= 1.35) {
-      ctx.lineWidth = (0.5 * zoomBorderScale) / transform.k;
-      ctx.strokeStyle = 'rgba(7, 13, 24, 0.15)';
+      ctx.lineWidth = (0.55 * zoomBorderScale) / transform.k;
+      ctx.strokeStyle = 'rgba(18, 14, 10, 0.18)';
       for (const feat of visibleFeatures) {
         const b = classifiedBorders.get(feat.id);
         if (b?.internal) ctx.stroke(b.internal);
       }
     }
 
-    // Layer 2: Crisp Thin Dark-Ink Coastline (#050a10 — AoH3 land-sea separation)
+    // Layer 2: Sunlit inner shoreline bevel + crisp dark-ink coastline (#080c12)
+    if (transform.k >= 1.25) {
+      ctx.lineWidth = (2.6 * zoomBorderScale) / transform.k;
+      ctx.strokeStyle = 'rgba(255, 246, 222, 0.18)';
+      for (const feat of visibleFeatures) {
+        const b = classifiedBorders.get(feat.id);
+        if (b?.coastline) ctx.stroke(b.coastline);
+      }
+    }
     ctx.lineWidth = (1.1 * zoomBorderScale) / transform.k;
-    ctx.strokeStyle = '#050a10';
+    ctx.strokeStyle = '#070b11';
     for (const feat of visibleFeatures) {
       const b = classifiedBorders.get(feat.id);
       if (b?.coastline) ctx.stroke(b.coastline);
     }
 
-    // Layer 3: Sovereign frontiers — soft dark halo, crisp core, faint inner light.
-    if (transform.k >= 1.15) {
-      ctx.lineWidth = (4.2 * zoomBorderScale) / transform.k;
-      ctx.strokeStyle = 'rgba(3, 7, 16, 0.13)';
+    // Layer 3: Crisp sovereign ink frontier + luminous frontier shimmer for every country
+    if (borderGlowEnabled) {
+      ctx.lineWidth = (4.8 * zoomBorderScale) / transform.k;
+      ctx.strokeStyle = 'rgba(10, 9, 8, 0.13)';
       for (const feat of visibleFeatures) {
         const b = classifiedBorders.get(feat.id);
         if (b?.international) ctx.stroke(b.international);
       }
     }
 
-    ctx.lineWidth = (2.15 * zoomBorderScale) / transform.k;
-    ctx.strokeStyle = 'rgba(3, 7, 16, 0.86)';
+    ctx.lineWidth = (1.95 * zoomBorderScale) / transform.k;
+    ctx.strokeStyle = 'rgba(8, 10, 14, 0.85)';
     for (const feat of visibleFeatures) {
       const b = classifiedBorders.get(feat.id);
       if (b?.international) ctx.stroke(b.international);
     }
 
-    if (transform.k >= 1.45) {
-      ctx.lineWidth = (0.6 * zoomBorderScale) / transform.k;
-      ctx.strokeStyle = 'rgba(250, 240, 216, 0.08)';
+    if (borderGlowEnabled) {
+      ctx.lineWidth = (1.0 * zoomBorderScale) / transform.k;
+      ctx.strokeStyle =
+        visibleFeatures.length > 950
+          ? 'rgba(255, 249, 230, 0.34)'
+          : 'rgba(255, 249, 230, 0.26)';
       for (const feat of visibleFeatures) {
         const b = classifiedBorders.get(feat.id);
         if (b?.international) ctx.stroke(b.international);

@@ -390,11 +390,11 @@ function runAiNavalManagement(
   activeBattleFleetIds: Set<string>,
   gameMode: TickContext['gameMode']
 ): void {
-  const { playerNationId } = ctx;
+  const { humanNationIdSet } = ctx;
   const territoriesList = Object.values(ctx.nextTerritories);
 
   for (const nation of Object.values(ctx.nextNations)) {
-    if (!nation || nation.isEliminated || nation.id === playerNationId) continue;
+    if (!nation || nation.isEliminated || humanNationIdSet.has(nation.id)) continue;
 
     const ownedCoastal = territoriesList.filter(
       (t) => t && t.ownerId === nation.id && !t.isOccupied && isTerritoryCoastal(t)

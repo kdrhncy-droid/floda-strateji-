@@ -59,6 +59,7 @@ export interface GameTickInput {
   speed: SpeedLevel;
   gameMode: GameModeId;
   playerNationId: string;
+  humanNationIds?: string[];
   nations: Record<string, Nation>;
   territories: Record<string, Territory>;
   relations: Record<string, DiplomaticRelation>;
@@ -214,6 +215,8 @@ export interface TickContext {
   readonly nextTick: number;
   readonly gameMode: GameModeId;
   readonly playerNationId: string;
+  readonly humanNationIds: string[];
+  readonly humanNationIdSet: Set<string>;
   readonly relations: Record<string, DiplomaticRelation>;
   readonly settings: GameSettings;
   readonly campaignDifficulty: CampaignDifficulty;
@@ -286,6 +289,15 @@ export function createTickContext(input: GameTickInput): TickContext {
   const nextHour = isSubDayMode ? ((totalHours % 24) + 24) % 24 : prevHour;
   const nextTick = dayWrapped ? input.tick + 1 : input.tick;
 
+  const humanNationIds = Array.from(
+    new Set(
+      [input.playerNationId, ...(input.humanNationIds ?? [])].filter(
+        (id): id is string => Boolean(id)
+      )
+    )
+  );
+  const humanNationIdSet = new Set(humanNationIds);
+
   const ctx: TickContext = {
     input,
     isSubDayMode,
@@ -296,6 +308,8 @@ export function createTickContext(input: GameTickInput): TickContext {
     nextTick,
     gameMode: input.gameMode,
     playerNationId: input.playerNationId,
+    humanNationIds,
+    humanNationIdSet,
     relations: input.relations,
     settings: input.settings,
     campaignDifficulty: normalizeCampaignDifficulty(input.campaignDifficulty),

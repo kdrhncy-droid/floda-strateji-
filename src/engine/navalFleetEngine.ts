@@ -536,6 +536,14 @@ export function computeOffshorePortAnchor(
   portTerr: Territory,
   territories: Record<string, Territory>
 ): [number, number] {
+  if (
+    Array.isArray(portTerr.portAnchor) &&
+    portTerr.portAnchor.length === 2 &&
+    Number.isFinite(portTerr.portAnchor[0]) &&
+    Number.isFinite(portTerr.portAnchor[1])
+  ) {
+    return [portTerr.portAnchor[0], portTerr.portAnchor[1]];
+  }
   const [lon, lat] = portTerr.centroid;
   let sumDx = 0;
   let sumDy = 0;

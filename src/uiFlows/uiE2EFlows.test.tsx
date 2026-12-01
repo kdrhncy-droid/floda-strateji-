@@ -1985,6 +1985,16 @@ test('E2E UI Flow 11 (v1.5.0): AoH3 1-click country flag shortcuts open NationDi
   await act(async () => {
     renewBtn.click();
   });
+  const proposalSubmitBtn = modalView.container.querySelector(
+    '[data-testid="proposal-submit-btn"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(
+    proposalSubmitBtn,
+    'Clicking Paktı Uzat must open DiplomaticProposalModal with acceptance bar'
+  );
+  await act(async () => {
+    proposalSubmitBtn.click();
+  });
   assert.equal(renewedTarget, '300');
   await modalView.unmount();
 });
@@ -2133,7 +2143,7 @@ test('E2E UI Flow 12: FullScreenTechTreeModal renders all 12 eras (96 techs), SV
   await viewWithActive.unmount();
 });
 
-test('E2E UI Flow 13 (v1.6.0): LegacyFullscreenModal renders 4 AoH3 panoramic branch strips × 4 slices (16 legacies, X/48) with higher costs', async () => {
+test('E2E UI Flow 13 (v1.6.3): LegacyFullscreenModal renders 4 panoramic branch strips × 4 slices (16 legacies × 5 tiers = X/80) with 5-tier progression', async () => {
   ensureHappyDomInstalled();
   const { useGameStore } = await import('../store/useGameStore');
   const { LegacyFullscreenModal } = await import(
@@ -2171,7 +2181,7 @@ test('E2E UI Flow 13 (v1.6.0): LegacyFullscreenModal renders 4 AoH3 panoramic br
   assert.equal(slices.length, 16, 'LegacyFullscreenModal must render 16 legacy panoramic slices');
   assert.match(
     modal.container.querySelector('[data-testid="legacy-fullscreen-unlocked-total"]')?.textContent || '',
-    /0\/48/
+    /0\/80/
   );
 
   const unlockBtn = modal.container.querySelector(
@@ -2379,4 +2389,128 @@ test('E2E UI Flow 14 (v1.6.3): VersionModal offline cache guard + DiplomaticAler
 
   await ribbonView.unmount();
 });
+
+test('E2E UI Flow 15 (Adım 2): Minimap Annual Newspaper Notification Badge + Province Army Composition Strip + Nation Overview Painted Emblems', async () => {
+  ensureHappyDomInstalled();
+  const { useGameStore } = await import('../store/useGameStore');
+  const { WorldEventToastStack } = await import(
+    '../components/hud/WorldEventToastStack'
+  );
+  const { SelectedProvinceBar } = await import(
+    '../components/hud/SelectedProvinceBar'
+  );
+  const { NationDiplomacyModal } = await import(
+    '../components/modals/NationDiplomacyModal'
+  );
+
+  useGameStore.getState().selectScenarioMode('EMPIRES_1440');
+  useGameStore.getState().selectPlayerNation('792');
+  useGameStore.getState().startNewGame();
+
+  // 1. Annual Newspaper badge above minimap renders unread count and opens AnnualNewspaperModal on click
+  const s0 = useGameStore.getState();
+  assert.equal(s0.settings.autoOpenAnnualNewspaper, false);
+
+  const stackView = await mountComponent(
+    React.createElement(WorldEventToastStack, {
+      newsEvents: s0.newsEvents,
+      toastMessage: null,
+      unreadNewspaperCount: 2,
+      latestNewspaperYear: 1442,
+      onOpenNewsFeed: () => {},
+      onOpenAnnualNewspaper: () => useGameStore.getState().openAnnualNewspaperModal(),
+    })
+  );
+  const badgeBtn = stackView.container.querySelector(
+    '[data-testid="minimap-newspaper-badge"]'
+  ) as HTMLButtonElement | null;
+  const countSpan = stackView.container.querySelector(
+    '[data-testid="minimap-newspaper-unread-count"]'
+  );
+  assert.ok(badgeBtn && countSpan, 'Minimap annual newspaper badge and unread counter must render');
+  assert.equal(countSpan.textContent, '2');
+  await act(async () => {
+    badgeBtn.click();
+  });
+  assert.equal(useGameStore.getState().showAnnualNewspaperModal, true);
+  await stackView.unmount();
+
+  // 2. SelectedProvinceBar renders 3-card visual army composition strip (Infantry, Cavalry/Armor, Siege/Artillery)
+  const capTerr = s0.territories['792'];
+  const barView = await mountComponent(
+    React.createElement(SelectedProvinceBar, {
+      territory: capTerr,
+      playerNationId: '792',
+      nations: s0.nations,
+      territories: s0.territories,
+      relations: s0.relations,
+      wars: s0.wars,
+      tick: s0.tick,
+      gameMode: s0.gameMode,
+      fogOfWarEnabled: false,
+      armyOrderSourceId: null,
+      moveRatio: 1,
+      onSetMoveRatio: () => {},
+      onStartArmyOrder: () => {},
+      onQuickRecruitInfantry: () => {},
+      onSelectTerritory: () => {},
+      onOpenFullDrawer: () => {},
+      onInspectNation: () => {},
+      onClear: () => {},
+    })
+  );
+  const compStrip = barView.container.querySelector(
+    '[data-testid="province-army-composition-strip"]'
+  );
+  assert.ok(compStrip, 'SelectedProvinceBar must render 3-card province army composition strip');
+  assert.ok(barView.container.querySelector('[data-testid="province-unit-card-infantry"]'));
+  assert.ok(barView.container.querySelector('[data-testid="province-unit-card-armor"]'));
+  assert.ok(barView.container.querySelector('[data-testid="province-unit-card-air_drone"]'));
+  await barView.unmount();
+
+  // 3. NationDiplomacyModal Overview tab shows painted emblem tiles for Legacy (X/80) and Aggressive Expansion (%X)
+  useGameStore.setState((st) => ({
+    nations: {
+      ...st.nations,
+      '300': {
+        ...st.nations['300'],
+        aggressiveExpansion: 34,
+        civilizationLegacies: { IMPERIAL_PROSPERITY: 4, DIPLOMATIC_CORPS: 2 },
+      },
+    },
+  }));
+  const st1 = useGameStore.getState();
+  const diploModal = await mountComponent(
+    React.createElement(NationDiplomacyModal, {
+      isOpen: true,
+      inspectedNationId: '300',
+      playerNationId: '792',
+      nations: st1.nations,
+      territories: st1.territories,
+      relations: st1.relations,
+      wars: st1.wars,
+      movements: st1.movements,
+      tick: st1.tick,
+      gameMode: st1.gameMode,
+      onClose: () => {},
+      onSelectInspectedNation: () => {},
+      onSelectTerritory: () => {},
+      onSetActiveTab: () => {},
+      onDiplomaticAction: () => {},
+      onPeaceDeal: () => {},
+    })
+  );
+  const legacyEmblem = diploModal.container.querySelector(
+    '[data-testid="emblem-stat-legacy"]'
+  );
+  const aeEmblem = diploModal.container.querySelector(
+    '[data-testid="emblem-stat-ae"]'
+  );
+  assert.ok(legacyEmblem, 'NationOverviewTab must render legacy count emblem (6/80)');
+  assert.match(legacyEmblem.textContent || '', /6\/80/);
+  assert.ok(aeEmblem, 'NationOverviewTab must render Aggressive Expansion emblem (%34)');
+  assert.match(aeEmblem.textContent || '', /%34/);
+  await diploModal.unmount();
+});
+
 

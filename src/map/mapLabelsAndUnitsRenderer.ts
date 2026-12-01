@@ -68,6 +68,8 @@ export interface RenderLabelsParams {
   skipNationNames?: boolean;
   /** Optional viewport mobile flag override when rendering into a large World-Space Atlas canvas. */
   isMobileViewportOverride?: boolean;
+  /** When true (Construction menu is active), shows active building construction badges over player cities on the map; when false, hides them. */
+  showConstructionBadgesOnMap?: boolean;
 }
 
 export interface NationRealmLabelLayout {
@@ -552,6 +554,19 @@ export function shouldRenderProductionQueueBadge(
 }
 
 /**
+ * Pure gate for on-map city building construction badges (`BUILD`):
+ * Visible over player cities ONLY while the player is inside the Construction Menu (`showConstructionBadgesOnMap === true`),
+ * and hidden immediately upon exiting the Construction Menu so the map stays clean.
+ */
+export function shouldRenderConstructionBadgeOnMap(
+  zoomK: number,
+  showConstructionBadgesOnMap: boolean
+): boolean {
+  if (!showConstructionBadgesOnMap) return false;
+  return zoomK >= 0.85;
+}
+
+/**
  * Three-stage label LOD:
  *   1. Strategic Country Overview (`< nationNameMaxZoom`, up to ~4.25x desktop / 4.55x mobile) →
  *      Country realm names are prominently visible across all nations; armies & city clutter are hidden.
@@ -772,6 +787,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
     nationNamesOnly = false,
     skipNationNames = false,
     isMobileViewportOverride,
+    showConstructionBadgesOnMap = false,
   } = params;
 
   const isMobileViewport =
@@ -1303,18 +1319,25 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
       (st) => st.ownerId !== playerNationId && !isAlliedNation(st.ownerId)
     );
     const hasStationedArmies = stationedList.length > 0;
-    const canShowQueueAtZoom = shouldRenderProductionQueueBadge(
+    const canShowRecruitAtZoom = shouldRenderProductionQueueBadge(
       transform.k,
       labelThresholds,
       armyThresholds
     );
+    const canShowBuildOnMap = shouldRenderConstructionBadgeOnMap(
+      transform.k,
+      showConstructionBadgesOnMap
+    );
     const hasPlayerQueueBadge =
       !timelapseMode &&
       isPlayerTerritory &&
-      canShowQueueAtZoom &&
       Boolean(
-        (t.constructionQueue && t.constructionQueue.length > 0) ||
-          (t.recruitmentQueue && t.recruitmentQueue.length > 0)
+        (canShowBuildOnMap &&
+          t.constructionQueue &&
+          t.constructionQueue.length > 0) ||
+          (canShowRecruitAtZoom &&
+            t.recruitmentQueue &&
+            t.recruitmentQueue.length > 0)
       );
 
     // Hide all armies when zoomed out to Country Overview (`transform.k < playerArmyMinZoom`)
@@ -1563,6 +1586,29 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
         ctx.textAlign = 'center';
         ctx.fillStyle = '#F8FAFC';
         ctx.fillText(troopText, bx + 22 + (plateW - 24) / 2, by + plateH / 2 + 0.5);
+
+        // Crossed rifles / sabers siege crest badge directly above the besieging army plate
+        const crestX = bx + plateW / 2;
+        const crestY = by - 5.5;
+        ctx.save();
+        ctx.fillStyle = 'rgba(20, 15, 11, 0.96)';
+        ctx.strokeStyle = isPlayerBesieging ? '#FBBF24' : '#FB7185';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.arc(crestX, crestY, 5.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = isPlayerBesieging ? '#FDE68A' : '#FFE4E6';
+        ctx.lineWidth = 1.25;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(crestX - 2.7, crestY + 2.5);
+        ctx.lineTo(crestX + 2.7, crestY - 2.5);
+        ctx.moveTo(crestX + 2.7, crestY + 2.5);
+        ctx.lineTo(crestX - 2.7, crestY - 2.5);
+        ctx.stroke();
+        ctx.restore();
 
         // Simple slim siege progress bar directly underneath the besieging army plate
         const barX = bx;
@@ -1848,14 +1894,39 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
           if ((hasIntel || plate.isPlayer) && plate.troops > 0) {
             const barX = bx + flagBoxW + 2;
             const barY = by + badgeH - 3.0;
-            const fullBarW = Math.max(4, numBoxW - 4);
+            const fullBarW = Math.max(4, numBoxW - 6);
 
-            if (plate.unsuppliedDays > 0) {
-              // Conquerors 3.1 Out-of-Supply Morale Bar + Corner `!` Alert Dot
-              const supplyProf = computeSupplyMoraleAndCombatPenalty(
-                plate.unsuppliedDays,
-                getTerritorySupplyGraceDays(t)
-              );
+            // Vertical morale/supply status bar on the right inner edge of the army plate
+            const supplyProf =
+              plate.unsuppliedDays > 0
+                ? computeSupplyMoraleAndCombatPenalty(
+                    plate.unsuppliedDays,
+                    getTerritorySupplyGraceDays(t)
+                  )
+                : null;
+            const moraleFrac = supplyProf
+              ? Math.max(0.18, Math.min(1, supplyProf.moraleCap / 100))
+              : 1;
+            const vBarX = bx + badgeW - 3.1;
+            const vBarTop = by + 2;
+            const vBarFullH = Math.max(4, badgeH - 4);
+            const vBarFillH = Math.max(2, vBarFullH * moraleFrac);
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+            ctx.fillRect(vBarX, vBarTop, 1.8, vBarFullH);
+            ctx.fillStyle = !supplyProf
+              ? '#10B981'
+              : supplyProf.status === 'STARVING'
+              ? '#EF4444'
+              : '#F59E0B';
+            ctx.fillRect(
+              vBarX,
+              vBarTop + (vBarFullH - vBarFillH),
+              1.8,
+              vBarFillH
+            );
+
+            if (plate.unsuppliedDays > 0 && supplyProf) {
+              // Out-of-Supply Morale Bar + Corner `!` Alert Dot
               const isStarving = supplyProf.status === 'STARVING';
               const moraleW = Math.max(
                 2,
@@ -1918,13 +1989,25 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
       });
     }
 
-    // 2F. Live On-Map Construction & Recruitment Visual Badges (Actual Building + Soldier Icons Centered at City)
-    const activeBuild = isPlayerTerritory ? t.constructionQueue?.[0] : undefined;
-    const activeRecruit = isPlayerTerritory ? t.recruitmentQueue?.[0] : undefined;
+    // 2F. Live On-Map Construction & Recruitment Visual Badges (Construction shown ONLY while in Construction Menu)
+    const canShowBuildNow = shouldRenderConstructionBadgeOnMap(
+      transform.k,
+      showConstructionBadgesOnMap
+    );
+    const canShowRecruitNow = shouldRenderProductionQueueBadge(
+      transform.k,
+      labelThresholds,
+      armyThresholds
+    );
+    const activeBuild =
+      isPlayerTerritory && canShowBuildNow ? t.constructionQueue?.[0] : undefined;
+    const activeRecruit =
+      isPlayerTerritory && canShowRecruitNow
+        ? t.recruitmentQueue?.[0]
+        : undefined;
     if (
       !timelapseMode &&
       isPlayerTerritory &&
-      shouldRenderProductionQueueBadge(transform.k, labelThresholds, armyThresholds) &&
       (activeBuild || activeRecruit)
     ) {
       const queueItems: Array<{

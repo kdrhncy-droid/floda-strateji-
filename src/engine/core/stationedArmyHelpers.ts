@@ -131,8 +131,17 @@ export function evacuateInvalidStationedArmies(params: {
   nations: Record<string, Nation>;
   relations: Record<string, DiplomaticRelation>;
   wars: ActiveWar[];
+  playerNationId?: string;
+  activeBattleTerritoryIds?: Set<string>;
 }): { evacuatedCount: number } {
-  const { territories, nations, relations, wars } = params;
+  const {
+    territories,
+    nations,
+    relations,
+    wars,
+    playerNationId,
+    activeBattleTerritoryIds,
+  } = params;
   let evacuatedCount = 0;
 
   const findNearestHomeTerritory = (
@@ -195,7 +204,15 @@ export function evacuateInvalidStationedArmies(params: {
         wars,
       });
 
-      if (permitted) {
+      // AI allies must withdraw their armies from the player's (or any foreign ally's) territory
+      // once any active siege or battle on that province is over, so allied AI armies never stay parked in the player's country.
+      const isAiArmyIdleInForeignTerritory =
+        Boolean(playerNationId) &&
+        st.ownerId !== playerNationId &&
+        !updatedTerr.siege &&
+        !(activeBattleTerritoryIds && activeBattleTerritoryIds.has(updatedTerr.id));
+
+      if (permitted && !isAiArmyIdleInForeignTerritory) {
         kept.push(st);
       } else {
         changed = true;

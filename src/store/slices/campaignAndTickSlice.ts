@@ -35,6 +35,7 @@ import {
 } from '../../engine/timelapseEngine';
 import { sound } from '../../utils/soundEngine';
 import { generateStartingNavalFleets } from '../../engine/navalFleetEngine';
+import { tryDispatchOnlineAction } from '../../multiplayer/multiplayerBridge';
 import {
   evaluateCampaignOutcome,
   GameStoreSlice,
@@ -87,6 +88,8 @@ type CampaignAndTickSliceKeys =
   | 'activeWarModalId'
   | 'showNewsDrawer'
   | 'latestAnnualNewspaper'
+  | 'unreadAnnualNewspapers'
+  | 'viewingAnnualNewspapers'
   | 'showAnnualNewspaperModal'
   | 'showSystemModal'
   | 'campaignOutcome'
@@ -169,6 +172,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
   activeWarModalId: null,
   showNewsDrawer: false,
   latestAnnualNewspaper: null,
+  unreadAnnualNewspapers: [],
+  viewingAnnualNewspapers: [],
   showAnnualNewspaperModal: false,
   showSystemModal: false,
   campaignOutcome: null,
@@ -204,6 +209,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
             activeWarModalId: null,
             showNewsDrawer: false,
             latestAnnualNewspaper: null,
+            unreadAnnualNewspapers: [],
+            viewingAnnualNewspapers: [],
             showAnnualNewspaperModal: false,
             lastSeenNewsId: null,
             showSystemModal: false,
@@ -216,9 +223,14 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       campaignOutcome: null,
       screenState: 'PLAYING',
     }),
-  setSpeed: (speed) => set({ speed }),
-  togglePause: () =>
-    set((s) => ({ speed: (s.speed === 0 ? 1 : 0) as SpeedLevel })),
+  setSpeed: (speed) => {
+    if (tryDispatchOnlineAction({ type: 'SET_SPEED', speed })) return;
+    set({ speed });
+  },
+  togglePause: () => {
+    if (tryDispatchOnlineAction({ type: 'TOGGLE_PAUSE' })) return;
+    set((s) => ({ speed: (s.speed === 0 ? 1 : 0) as SpeedLevel }));
+  },
   setMapMode: (mapMode) => set({ mapMode }),
   setActiveTab: (activeTab) =>
     set((s) => {
@@ -311,7 +323,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
     })),
   openAnnualNewspaperModal: () =>
     set((s) => {
-      const edition: AnnualNewspaperEdition =
+      sound.playNewspaper();
+      const fallbackEdition: AnnualNewspaperEdition =
         s.latestAnnualNewspaper ||
         generateAnnualNewspaperEdition({
           tick: s.tick,
@@ -325,8 +338,15 @@ export const createCampaignAndTickSlice: GameStoreSlice<
           newsEvents: s.newsEvents,
           previousEdition: null,
         });
+      const editionsToRead =
+        s.unreadAnnualNewspapers.length > 0
+          ? [...s.unreadAnnualNewspapers]
+          : [fallbackEdition];
+      const latest = editionsToRead[editionsToRead.length - 1] || fallbackEdition;
       return {
-        latestAnnualNewspaper: edition,
+        latestAnnualNewspaper: latest,
+        viewingAnnualNewspapers: editionsToRead,
+        unreadAnnualNewspapers: [],
         showAnnualNewspaperModal: true,
         showNewsDrawer: false,
       };
@@ -517,6 +537,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       screenState: 'PLAYING',
       showNewsDrawer: false,
       latestAnnualNewspaper: null,
+      unreadAnnualNewspapers: [],
+      viewingAnnualNewspapers: [],
       showAnnualNewspaperModal: false,
       lastSeenNewsId: null,
       newsEvents: [
@@ -625,6 +647,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       newsEvents: hydrated.newsEvents,
       showNewsDrawer: false,
       latestAnnualNewspaper: null,
+      unreadAnnualNewspapers: [],
+      viewingAnnualNewspapers: [],
       showAnnualNewspaperModal: false,
       lastSeenNewsId: hydrated.newsEvents[0]?.id ?? null,
       tick: hydrated.tick,
@@ -824,20 +848,41 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       ...(out.triggeredSuccession
         ? { activeSuccession: out.triggeredSuccession }
         : {}),
-      ...(out.triggeredAnnualNewspaper
-        ? {
-            latestAnnualNewspaper: out.triggeredAnnualNewspaper,
-            ...((s.settings.autoOpenAnnualNewspaper ?? true) &&
-            !out.triggeredCrisis &&
-            !out.triggeredSuccession &&
-            !out.triggeredEnemyPeaceDictate
-              ? {
-                  showAnnualNewspaperModal: true,
-                  speed: 0 as SpeedLevel,
-                }
-              : {}),
-          }
-        : {}),
+      ...(() => {
+        const activeUnread = s.unreadAnnualNewspapers.filter(
+          (ed) => ed.expiresAtTick === undefined || out.nextTick < ed.expiresAtTick
+        );
+        if (!out.triggeredAnnualNewspaper) {
+          return activeUnread.length !== s.unreadAnnualNewspapers.length
+            ? { unreadAnnualNewspapers: activeUnread }
+            : {};
+        }
+        sound.playNewspaper();
+        const stampedEdition: AnnualNewspaperEdition = {
+          ...out.triggeredAnnualNewspaper,
+          issuedTick: out.nextTick,
+          expiresAtTick: out.nextTick + 75, // ~2.5 months expiry if unopened
+        };
+        const shouldAutoOpen =
+          (s.settings.autoOpenAnnualNewspaper ?? false) &&
+          !out.triggeredCrisis &&
+          !out.triggeredSuccession &&
+          !out.triggeredEnemyPeaceDictate;
+        if (shouldAutoOpen) {
+          const allToView = [...activeUnread, stampedEdition];
+          return {
+            latestAnnualNewspaper: stampedEdition,
+            viewingAnnualNewspapers: allToView,
+            unreadAnnualNewspapers: [],
+            showAnnualNewspaperModal: true,
+            speed: 0 as SpeedLevel,
+          };
+        }
+        return {
+          latestAnnualNewspaper: stampedEdition,
+          unreadAnnualNewspapers: [...activeUnread, stampedEdition],
+        };
+      })(),
       ...(out.triggeredEnemyPeaceDictate
         ? { pendingEnemyPeaceDictate: out.triggeredEnemyPeaceDictate }
         : {}),

@@ -98,6 +98,7 @@ interface TitleMenuModalProps {
   onLoadSaveRecord?: (record: SaveSlotRecord) => void;
   onPlayTimelapse?: (timelapse: CampaignTimelapse, title?: string) => void;
   onShowToast?: (msg: string) => void;
+  onOpenMultiplayer?: () => void;
 }
 
 export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
@@ -118,6 +119,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
   onLoadSaveRecord,
   onPlayTimelapse,
   onShowToast,
+  onOpenMultiplayer,
 }) => {
   const { t, intlLocale } = useTranslation(settings.language);
   const [menuView, setMenuView] = useState<TitleMenuView>('HOME');
@@ -395,6 +397,28 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                       : '2026'}
                   </span>
                 </button>
+
+                {onOpenMultiplayer && (
+                  <button
+                    type="button"
+                    data-testid="menu-multiplayer-btn"
+                    onClick={() => {
+                      sound.playClick();
+                      onOpenMultiplayer();
+                    }}
+                    className="aoh3-menu-btn w-full min-h-[44px] px-4 py-2 rounded-lg flex items-center justify-between gap-2 border-[#e0bc78]/45 hover:border-[#e0bc78]/80 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Users className="w-4 h-4 text-[#e0bc78] shrink-0" />
+                      <span className="text-sm font-bold text-[#f6e6c3]">
+                        2 Kişilik Online
+                      </span>
+                    </span>
+                    <span className="text-[11px] font-semibold text-[#e0bc78]">
+                      Özel Oda
+                    </span>
+                  </button>
+                )}
 
                 <button
                   type="button"

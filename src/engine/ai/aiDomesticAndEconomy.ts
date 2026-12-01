@@ -16,6 +16,7 @@ import {
 } from '../../types/game';
 import {
   CIVILIZATION_LEGACIES,
+  CIVILIZATION_LEGACY_MAX_TIER,
   computeBuildingLegacyCost,
   computeCivilizationLegacyModifiers,
   computeInvestInProvinceEconomyCost,
@@ -133,8 +134,8 @@ export function evaluateAiTechAndModernization(params: {
     };
   }
 
-  // Smart AI Civilization Legacy unlocking: prioritize EFFICIENT_INFRASTRUCTURE so major powers build faster,
-  // then branch into personality-aligned Legacies while keeping a small working Legacy reserve for Lv.2+ buildings.
+  // Smart AI Civilization Legacy unlocking: prioritize personality-aligned Legacies up to max tier (5),
+  // and fall back to all 16 legacies while keeping a small working Legacy reserve for Lv.2+ buildings.
   const legacyOrderByPersonality: Partial<
     Record<AiPersonality, CivilizationLegacyId[]>
   > = {
@@ -180,39 +181,56 @@ export function evaluateAiTechAndModernization(params: {
     ],
   };
 
-  const preferredLegacies =
+  const basePreferred =
     legacyOrderByPersonality[actorPersonality] ||
     legacyOrderByPersonality.DEFENDER!;
-  const targetLegacyToUnlock = preferredLegacies
-    .filter((id) => getCivilizationLegacyTier(actorNation, id) < 3)
-    .sort(
-      (a, b) =>
-        getCivilizationLegacyTier(actorNation, a) -
-        getCivilizationLegacyTier(actorNation, b)
-    )[0];
+  const allLegacyIds = CIVILIZATION_LEGACIES.map((l) => l.id);
+  const preferredLegacies: CivilizationLegacyId[] = [
+    ...basePreferred,
+    ...allLegacyIds.filter((id) => !basePreferred.includes(id)),
+  ];
 
-  const targetLegacyDef = targetLegacyToUnlock
-    ? CIVILIZATION_LEGACIES.find((l) => l.id === targetLegacyToUnlock)
-    : null;
-  const targetLegacyTier = targetLegacyToUnlock
-    ? getCivilizationLegacyTier(actorNation, targetLegacyToUnlock)
-    : 3;
-  const targetLegacyCost = targetLegacyDef?.tierCosts[targetLegacyTier] ?? 999;
+  for (let pass = 0; pass < 2; pass++) {
+    const targetLegacyToUnlock = preferredLegacies
+      .filter(
+        (id) =>
+          getCivilizationLegacyTier(actorNation, id) <
+          CIVILIZATION_LEGACY_MAX_TIER
+      )
+      .sort(
+        (a, b) =>
+          getCivilizationLegacyTier(actorNation, a) -
+          getCivilizationLegacyTier(actorNation, b)
+      )[0];
 
-  if (
-    targetLegacyToUnlock &&
-    getNationLegacyPoints(actorNation) >= targetLegacyCost + 10
-  ) {
-    const unlockRes = unlockCivilizationLegacyTier(
-      actorNation,
-      targetLegacyToUnlock
-    );
-    if (unlockRes.ok) {
-      actorNation = unlockRes.nation;
-      updatedNations = {
-        ...(updatedNations || nations),
-        [actorId]: actorNation,
-      };
+    const targetLegacyDef = targetLegacyToUnlock
+      ? CIVILIZATION_LEGACIES.find((l) => l.id === targetLegacyToUnlock)
+      : null;
+    const targetLegacyTier = targetLegacyToUnlock
+      ? getCivilizationLegacyTier(actorNation, targetLegacyToUnlock)
+      : CIVILIZATION_LEGACY_MAX_TIER;
+    const targetLegacyCost =
+      targetLegacyDef?.tierCosts[targetLegacyTier] ?? 9999;
+
+    if (
+      targetLegacyToUnlock &&
+      getNationLegacyPoints(actorNation) >= targetLegacyCost + 10
+    ) {
+      const unlockRes = unlockCivilizationLegacyTier(
+        actorNation,
+        targetLegacyToUnlock
+      );
+      if (unlockRes.ok) {
+        actorNation = unlockRes.nation;
+        updatedNations = {
+          ...(updatedNations || nations),
+          [actorId]: actorNation,
+        };
+      } else {
+        break;
+      }
+    } else {
+      break;
     }
   }
 

@@ -134,6 +134,8 @@ interface WorldMapCanvasProps {
   onSelectTerritory: (territoryId: string | null) => void;
   /** Optional direct-build map click handler when Construction drawer has an active building/specialty selected. Returns true if consumed. */
   onQuickBuildTerritory?: ((territoryId: string) => boolean) | null;
+  /** True when the player has the Construction Menu open so city construction badges render on the map and disappear when closed. */
+  showConstructionBadgesOnMap?: boolean;
   onSelectSeaArmy?: (seaArmyId: string | null) => void;
   onSelectNavalFleet?: (fleetId: string | null) => void;
   onOrderNavalFleetMove?: (
@@ -196,6 +198,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
   onSetMapMode,
   onSelectTerritory,
   onQuickBuildTerritory = null,
+  showConstructionBadgesOnMap = false,
   onSelectSeaArmy,
   onSelectNavalFleet,
   onOrderNavalFleetMove,
@@ -1182,6 +1185,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     const needsAtlasOverlayLabels =
       useAtlasForSettled &&
       (Boolean(selectedTerritoryId) ||
+        showConstructionBadgesOnMap ||
         (mapMode === 'MILITARY' &&
           transform.k >= frameArmyThresholds.playerArmyMinZoom) ||
         (mapMode === 'RESOURCES' && transform.k >= 1.9));
@@ -1196,6 +1200,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       if (!lCtx) return false;
       const labelFeatures = useAtlasForSettled
         ? selectedTerritoryId &&
+          !showConstructionBadgesOnMap &&
           !((mapMode === 'MILITARY' &&
             transform.k >= frameArmyThresholds.playerArmyMinZoom) ||
             (mapMode === 'RESOURCES' && transform.k >= 1.9))
@@ -1233,6 +1238,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         nowMs: pulseNowMs,
         gameMode,
         skipNationNames: true,
+        showConstructionBadgesOnMap,
         onAssetReady: () => setViewportRevision((v) => v + 1),
       });
       lCtx.restore();
@@ -1621,6 +1627,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     viewportRevision,
     visibleTerritoryIds,
     wars,
+    showConstructionBadgesOnMap,
   ]);
 
   return (

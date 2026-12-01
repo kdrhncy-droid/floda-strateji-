@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { getClockSpeedProfile } from '../engine/gameSettings';
 import { useGameStore } from '../store/useGameStore';
+import { useMultiplayerStore } from '../store/useMultiplayerStore';
 import { GameScreenState, SpeedLevel } from '../types/game';
 import { performanceTelemetry } from '../utils/performanceTelemetry';
 
@@ -14,14 +15,22 @@ interface UseSimulationLoopParams {
  * Atomic Real-Time with Pause simulation clock loop.
  * Uses adaptive setTimeout scheduling with a minimum 16ms browser frame headroom
  * so high speed levels (4x/5x) never starve input or canvas rendering.
+ * In online multiplayer, the authoritative server runs the clock instead.
  */
 export function useSimulationLoop({
   screenState,
   speed,
   isPausedByModal,
 }: UseSimulationLoopParams): void {
+  const isInOnlineMatch = useMultiplayerStore((s) => s.isInOnlineMatch);
+
   useEffect(() => {
-    if (screenState !== 'PLAYING' || speed === 0 || isPausedByModal) {
+    if (
+      isInOnlineMatch ||
+      screenState !== 'PLAYING' ||
+      speed === 0 ||
+      isPausedByModal
+    ) {
       return;
     }
 
@@ -49,5 +58,5 @@ export function useSimulationLoop({
       cancelled = true;
       if (timerId !== null) clearTimeout(timerId);
     };
-  }, [screenState, speed, isPausedByModal]);
+  }, [isInOnlineMatch, screenState, speed, isPausedByModal]);
 }

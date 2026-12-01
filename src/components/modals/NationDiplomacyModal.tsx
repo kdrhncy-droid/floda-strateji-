@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bell,
   Building2,
   Crown,
   Handshake,
@@ -52,6 +53,12 @@ import { NationOverviewTab } from './diplomacy/NationOverviewTab';
 import { NationRelationsWebTab } from './diplomacy/NationRelationsWebTab';
 import { NationEconomyTab } from './diplomacy/NationEconomyTab';
 import { NationPermanentInvestmentsTab } from './diplomacy/NationPermanentInvestmentsTab';
+import { DiplomaticProposalModal } from './diplomacy/DiplomaticProposalModal';
+import {
+  DiplomaticProposalActionKind,
+  evaluateDiplomaticProposal,
+  isDiplomaticProposalAction,
+} from '../../engine/diplomaticProposalEngine';
 
 export type NationDiplomacyModalTabId =
   | 'INVESTMENTS'
@@ -95,6 +102,8 @@ interface NationDiplomacyModalProps {
   onInvestInJusticePalace?: () => void;
   onOpenLegacyModal?: () => void;
   seaArmies?: SeaArmy[];
+  toastMessage?: string | null;
+  onDismissToast?: () => void;
 }
 
 function computeMonthlyPopGrowthPct(
@@ -164,6 +173,8 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
   onInvestInJusticePalace,
   onOpenLegacyModal,
   seaArmies = [],
+  toastMessage,
+  onDismissToast,
 }) => {
   const dialogRef = useAccessibleDialog(isOpen, onClose);
   const modalBackdropPressedRef = useRef(false);
@@ -173,9 +184,15 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
   const [modalTab, setModalTab] =
     useState<NationDiplomacyModalTabId>(resolvedDefaultTab);
   const [showEconomyPopover, setShowEconomyPopover] = useState(false);
+  const [pendingProposalAction, setPendingProposalAction] =
+    useState<DiplomaticProposalActionKind | null>(null);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setPendingProposalAction(null);
+      return;
+    }
+    setPendingProposalAction(null);
     if (initialTab) {
       setModalTab(initialTab);
     }
@@ -227,6 +244,60 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
 
     return { livingNations: alive, worldRankings: ranked };
   }, [isOpen, nations, territories, movements, gameMode]);
+
+  const playerNation = nations[playerNationId];
+  const playerTotalArmy = useMemo(() => {
+    if (!isOpen) return 0;
+    let total = 0;
+    for (const t of Object.values(territories)) {
+      if (!t) continue;
+      if (t.ownerId === playerNationId) total += t.garrison || 0;
+      if (t.stationedArmies) {
+        for (const st of t.stationedArmies) {
+          if (st?.ownerId === playerNationId) total += st.troops || 0;
+        }
+      }
+    }
+    for (const mv of movements) {
+      if (mv?.ownerId === playerNationId) total += mv.troops || 0;
+    }
+    return total;
+  }, [isOpen, territories, movements, playerNationId]);
+
+  const proposalEvaluation = useMemo(() => {
+    if (
+      !isOpen ||
+      !pendingProposalAction ||
+      !summary ||
+      !playerNation ||
+      summary.nation.id === playerNationId
+    ) {
+      return null;
+    }
+    return evaluateDiplomaticProposal({
+      action: pendingProposalAction,
+      actor: playerNation,
+      peer: summary.nation,
+      nations,
+      territories,
+      relations,
+      wars,
+      gameMode,
+      totalActorArmyOverride: playerTotalArmy,
+    });
+  }, [
+    isOpen,
+    pendingProposalAction,
+    summary,
+    playerNation,
+    playerNationId,
+    nations,
+    territories,
+    relations,
+    wars,
+    gameMode,
+    playerTotalArmy,
+  ]);
 
   if (!isOpen || !summary) return null;
 
@@ -327,6 +398,22 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
       onSelectTerritory(capitalTerritory.id);
       onClose();
     }
+  };
+
+  const handleDiplomaticActionFromTab = (
+    targetNationId: string,
+    action: DiplomaticActionType
+  ) => {
+    if (
+      !isPlayerNation &&
+      targetNationId === summary.nation.id &&
+      isDiplomaticProposalAction(action)
+    ) {
+      sound.playClick();
+      setPendingProposalAction(action);
+      return;
+    }
+    onDiplomaticAction(targetNationId, action);
   };
 
   const totalActiveDiplomacyCount =
@@ -584,6 +671,31 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
             </div>
           </div>
 
+          {/* Inline Modal Feedback Ribbon (prevents diplomacy action results from hiding behind the modal) */}
+          {toastMessage && (
+            <div
+              role="status"
+              aria-live="polite"
+              data-testid="nation-modal-inline-feedback"
+              className="px-3 sm:px-5 py-2 bg-[#231b12] border-b border-[#e0b86e]/45 flex items-center justify-between gap-2 text-xs text-[#faf1de] shrink-0"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Bell className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+                <span className="leading-snug break-words">{toastMessage}</span>
+              </div>
+              {onDismissToast && (
+                <button
+                  type="button"
+                  onClick={() => onDismissToast()}
+                  aria-label="Bildirimi kapat"
+                  className="w-7 h-7 rounded-lg text-[#cfc3ae] hover:text-white hover:bg-black/40 flex items-center justify-center shrink-0 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Single Unified Scrollable Body */}
           <div className="p-3 sm:p-4 overflow-y-auto overscroll-contain flex-1 space-y-3">
             <AoH3MenuBanner
@@ -690,7 +802,7 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
                 onFocusCapital={focusNationCapital}
                 onOpenEconomyTab={() => setModalTab('ECONOMY')}
                 onOpenDiplomacyTab={() => setModalTab('DIPLOMACY')}
-                onDiplomaticAction={onDiplomaticAction}
+                onDiplomaticAction={handleDiplomaticActionFromTab}
                 onPeaceDeal={onPeaceDeal}
                 onOpenWarModal={onOpenWarModal}
                 onClose={onClose}
@@ -726,6 +838,21 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
           </div>
         </div>
       </div>
+
+      {playerNation && !isPlayerNation && (
+        <DiplomaticProposalModal
+          isOpen={Boolean(pendingProposalAction && proposalEvaluation)}
+          actorNation={playerNation}
+          peerNation={summary.nation}
+          evaluation={proposalEvaluation}
+          onConfirm={() => {
+            if (!pendingProposalAction) return;
+            onDiplomaticAction(summary.nation.id, pendingProposalAction);
+            setPendingProposalAction(null);
+          }}
+          onClose={() => setPendingProposalAction(null)}
+        />
+      )}
 
       <EconomySourcesPopover
         nation={showEconomyPopover ? summary.nation : null}

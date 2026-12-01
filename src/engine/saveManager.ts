@@ -32,6 +32,7 @@ import {
   getNationInvestmentMaxTier,
   MAX_NATIONAL_INVESTMENT_TIER,
 } from './civilizationLegacyEngine';
+import { evacuateInvalidStationedArmies } from './core/stationedArmyHelpers';
 
 export type SaveSlotId = 'AUTOSAVE' | 'SLOT_1' | 'SLOT_2' | 'SLOT_3';
 
@@ -650,6 +651,7 @@ export function hydrateSavedPayload(
         ownerId: safeOwnerId,
         coreOwnerId: safeCoreId,
         isCoastal: baseT.isCoastal ?? savedT.isCoastal,
+        portAnchor: baseT.portAnchor ?? savedT.portAnchor,
         garrison: Number.isFinite(savedT.garrison)
           ? Math.max(0, savedT.garrison)
           : baseT.garrison,
@@ -751,22 +753,36 @@ export function hydrateSavedPayload(
     };
   }
 
+  const sanitizedWars = (rawPayload.wars || []).filter(
+    (w) => w && mergedNations[w.attackerId] && mergedNations[w.defenderId]
+  );
+  const sanitizedBattles = (rawPayload.battles || []).filter(
+    (b) =>
+      b &&
+      mergedTerritories[b.territoryId] &&
+      mergedNations[b.attackerId] &&
+      mergedNations[b.defenderId]
+  );
+  const activeBattleTerritoryIds = new Set<string>(
+    sanitizedBattles.map((b) => b.territoryId)
+  );
+  evacuateInvalidStationedArmies({
+    territories: mergedTerritories,
+    nations: mergedNations,
+    relations: sanitizedRelations,
+    wars: sanitizedWars,
+    playerNationId: fallbackNationId,
+    activeBattleTerritoryIds,
+  });
+
   return {
     gameMode: rawPayload.gameMode || 'EMPIRES_1440',
     playerNationId: fallbackNationId,
     nations: mergedNations,
     territories: mergedTerritories,
     relations: sanitizedRelations,
-    wars: (rawPayload.wars || []).filter(
-      (w) => w && mergedNations[w.attackerId] && mergedNations[w.defenderId]
-    ),
-    battles: (rawPayload.battles || []).filter(
-      (b) =>
-        b &&
-        mergedTerritories[b.territoryId] &&
-        mergedNations[b.attackerId] &&
-        mergedNations[b.defenderId]
-    ),
+    wars: sanitizedWars,
+    battles: sanitizedBattles,
     movements: (rawPayload.movements || []).filter(
       (mv) =>
         mv &&
@@ -784,22 +800,49 @@ export function hydrateSavedPayload(
         Number.isFinite(s.troops) &&
         s.troops > 0
     ),
-    navalFleets: Array.isArray(rawPayload.navalFleets)
-      ? rawPayload.navalFleets.filter(
+    navalFleets: (() => {
+      const coastalNationIds = new Set<string>();
+      for (const t of Object.values(mergedTerritories)) {
+        if (t && t.ownerId && t.isCoastal) {
+          coastalNationIds.add(t.ownerId);
+        }
+      }
+      if (!Array.isArray(rawPayload.navalFleets)) {
+        return generateStartingNavalFleets(
+          mergedNations,
+          mergedTerritories,
+          rawPayload.gameMode || 'EMPIRES_1440'
+        );
+      }
+      return rawPayload.navalFleets
+        .filter(
           (f) =>
             f &&
             mergedNations[f.ownerId] &&
             !mergedNations[f.ownerId].isEliminated &&
+            coastalNationIds.has(f.ownerId) &&
             Array.isArray(f.coords) &&
             f.coords.length === 2 &&
             f.ships &&
             (f.ships.heavy || 0) + (f.ships.ranged || 0) + (f.ships.fast || 0) > 0
         )
-      : generateStartingNavalFleets(
-          mergedNations,
-          mergedTerritories,
-          rawPayload.gameMode || 'EMPIRES_1440'
-        ),
+        .map((f) => {
+          const homePort = f.homePortTerritoryId
+            ? mergedTerritories[f.homePortTerritoryId]
+            : undefined;
+          if (
+            !f.movingToCoords &&
+            homePort?.isCoastal &&
+            homePort.portAnchor
+          ) {
+            return {
+              ...f,
+              coords: [homePort.portAnchor[0], homePort.portAnchor[1]] as [number, number],
+            };
+          }
+          return f;
+        });
+    })(),
     navalBattles: (rawPayload.navalBattles || []).filter(
       (nb) =>
         nb &&

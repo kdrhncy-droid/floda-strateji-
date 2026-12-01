@@ -38,6 +38,7 @@ import {
 } from '../../engine/courtAdvisorsEngine';
 import { recordTimelapseProgress } from '../../engine/timelapseEngine';
 import { sound } from '../../utils/soundEngine';
+import { tryDispatchOnlineAction } from '../../multiplayer/multiplayerBridge';
 import { GameStoreSlice, GameStoreState } from '../storeTypes';
 
 type EconomyAndGovernanceSliceKeys =
@@ -109,7 +110,17 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
       speed: 0,
     })),
 
-  upgradeBuilding: (territoryId, building) =>
+  upgradeBuilding: (territoryId, building) => {
+    if (
+      tryDispatchOnlineAction({
+        type: 'UPGRADE_BUILDING',
+        territoryId,
+        building,
+      })
+    ) {
+      sound.playBuild();
+      return;
+    }
     set((s) =>
       upgradeBuildingDomain({
         territoryId,
@@ -119,9 +130,20 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
         playerNationId: s.playerNationId,
         gameMode: s.gameMode,
       })
-    ),
+    );
+  },
 
-  investSpecialtyProduction: (territoryIds, specialtyId) =>
+  investSpecialtyProduction: (territoryIds, specialtyId) => {
+    if (
+      tryDispatchOnlineAction({
+        type: 'INVEST_SPECIALTY',
+        territoryIds,
+        specialtyId,
+      })
+    ) {
+      sound.playBuild();
+      return;
+    }
     set((s) =>
       investSpecialtyProductionDomain({
         territoryIds,
@@ -130,9 +152,18 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
         nations: s.nations,
         playerNationId: s.playerNationId,
       })
-    ),
+    );
+  },
 
-  assimilateTerritory: (territoryId) =>
+  assimilateTerritory: (territoryId) => {
+    if (
+      tryDispatchOnlineAction({
+        type: 'ASSIMILATE_TERRITORY',
+        territoryId,
+      })
+    ) {
+      return;
+    }
     set((s) =>
       assimilateTerritoryDomain({
         territoryId,
@@ -140,27 +171,42 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
         nations: s.nations,
         playerNationId: s.playerNationId,
       })
-    ),
+    );
+  },
 
-  batchAssimilate: () =>
+  batchAssimilate: () => {
+    if (tryDispatchOnlineAction({ type: 'BATCH_ASSIMILATE' })) return;
     set((s) =>
       batchAssimilateDomain({
         territories: s.territories,
         nations: s.nations,
         playerNationId: s.playerNationId,
       })
-    ),
+    );
+  },
 
-  batchStabilityFestival: () =>
+  batchStabilityFestival: () => {
+    if (tryDispatchOnlineAction({ type: 'BATCH_STABILITY_FESTIVAL' })) return;
     set((s) =>
       batchStabilityFestivalDomain({
         territories: s.territories,
         nations: s.nations,
         playerNationId: s.playerNationId,
       })
-    ),
+    );
+  },
 
-  batchUpgradeBuilding: (building, territoryIds) =>
+  batchUpgradeBuilding: (building, territoryIds) => {
+    if (
+      tryDispatchOnlineAction({
+        type: 'BATCH_UPGRADE_BUILDING',
+        building,
+        territoryIds,
+      })
+    ) {
+      sound.playBuild();
+      return;
+    }
     set((s) =>
       batchUpgradeBuildingDomain({
         territories: s.territories,
@@ -170,9 +216,13 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
         territoryIds,
         gameMode: s.gameMode,
       })
-    ),
+    );
+  },
 
-  startMissionary: (territoryId) =>
+  startMissionary: (territoryId) => {
+    if (tryDispatchOnlineAction({ type: 'START_MISSIONARY', territoryId })) {
+      return;
+    }
     set((s) =>
       startMissionaryDomain({
         territoryId,
@@ -180,9 +230,11 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
         nations: s.nations,
         playerNationId: s.playerNationId,
       })
-    ),
+    );
+  },
 
-  formEmpire: (empireId) =>
+  formEmpire: (empireId) => {
+    if (tryDispatchOnlineAction({ type: 'FORM_EMPIRE', empireId })) return;
     set((s) => {
       const patch = formEmpireDomain({
         empireId,
@@ -210,9 +262,13 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
         ...patch,
         timelapse: nextTimelapse,
       };
-    }),
+    });
+  },
 
-  updateTaxRate: (newRate) =>
+  updateTaxRate: (newRate) => {
+    if (tryDispatchOnlineAction({ type: 'UPDATE_TAX_RATE', rate: newRate })) {
+      return;
+    }
     set((s) => ({
       nations: {
         ...s.nations,
@@ -221,9 +277,13 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
           taxRate: newRate,
         },
       },
-    })),
+    }));
+  },
 
-  updateBudget: (key, value) =>
+  updateBudget: (key, value) => {
+    if (tryDispatchOnlineAction({ type: 'UPDATE_BUDGET', key, value })) {
+      return;
+    }
     set((s) => ({
       nations: {
         ...s.nations,
@@ -235,9 +295,11 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
           },
         },
       },
-    })),
+    }));
+  },
 
   centralBankIntervention: () => {
+    if (tryDispatchOnlineAction({ type: 'CENTRAL_BANK_INTERVENTION' })) return;
     const { nations, playerNationId } = get();
     const p = nations[playerNationId];
     if (!p) return;
@@ -269,6 +331,7 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
   },
 
   issueWarBonds: () => {
+    if (tryDispatchOnlineAction({ type: 'ISSUE_WAR_BONDS' })) return;
     const { nations, playerNationId } = get();
     const p = nations[playerNationId];
     if (!p) return;
@@ -302,16 +365,26 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
     });
   },
 
-  changeIdeology: (newIdeology) =>
+  changeIdeology: (newIdeology) => {
+    if (
+      tryDispatchOnlineAction({
+        type: 'CHANGE_IDEOLOGY',
+        ideologyId: newIdeology,
+      })
+    ) {
+      return;
+    }
     set((s) =>
       changeIdeologyDomain({
         newIdeology,
         nations: s.nations,
         playerNationId: s.playerNationId,
       })
-    ),
+    );
+  },
 
-  startResearch: (techId) =>
+  startResearch: (techId) => {
+    if (tryDispatchOnlineAction({ type: 'START_RESEARCH', techId })) return;
     set((s) =>
       startResearchDomain({
         techId,
@@ -320,9 +393,13 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
         gameMode: s.gameMode,
         tick: s.tick,
       })
-    ),
+    );
+  },
 
-  startResearchRoute: (techId) =>
+  startResearchRoute: (techId) => {
+    if (tryDispatchOnlineAction({ type: 'START_RESEARCH_ROUTE', techId })) {
+      return;
+    }
     set((s) =>
       startResearchRouteDomain({
         techId,
@@ -331,25 +408,31 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
         gameMode: s.gameMode,
         tick: s.tick,
       })
-    ),
+    );
+  },
 
-  clearResearchQueue: () =>
+  clearResearchQueue: () => {
+    if (tryDispatchOnlineAction({ type: 'CLEAR_RESEARCH_QUEUE' })) return;
     set((s) =>
       clearResearchQueueDomain({
         nations: s.nations,
         playerNationId: s.playerNationId,
       })
-    ),
+    );
+  },
 
-  cancelResearch: () =>
+  cancelResearch: () => {
+    if (tryDispatchOnlineAction({ type: 'CANCEL_RESEARCH' })) return;
     set((s) =>
       cancelResearchDomain({
         nations: s.nations,
         playerNationId: s.playerNationId,
       })
-    ),
+    );
+  },
 
-  toggleAutoResearch: () =>
+  toggleAutoResearch: () => {
+    if (tryDispatchOnlineAction({ type: 'TOGGLE_AUTO_RESEARCH' })) return;
     set((s) =>
       toggleAutoResearchDomain({
         nations: s.nations,
@@ -357,9 +440,11 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
         gameMode: s.gameMode,
         tick: s.tick,
       })
-    ),
+    );
+  },
 
-  unlockTech: (techId) =>
+  unlockTech: (techId) => {
+    if (tryDispatchOnlineAction({ type: 'UNLOCK_TECH', techId })) return;
     set((s) =>
       unlockTechDomain({
         techId,
@@ -368,27 +453,49 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
         gameMode: s.gameMode,
         tick: s.tick,
       })
-    ),
+    );
+  },
 
-  upgradeTechAdvantage: (advantageId) =>
+  upgradeTechAdvantage: (advantageId) => {
+    if (
+      tryDispatchOnlineAction({
+        type: 'UPGRADE_TECH_ADVANTAGE',
+        advantageId,
+      })
+    ) {
+      return;
+    }
     set((s) =>
       upgradeTechAdvantageDomain({
         advantageId,
         nations: s.nations,
         playerNationId: s.playerNationId,
       })
-    ),
+    );
+  },
 
-  unlockCivilizationLegacy: (legacyId) =>
+  unlockCivilizationLegacy: (legacyId) => {
+    if (tryDispatchOnlineAction({ type: 'UNLOCK_LEGACY', legacyId })) return;
     set((s) =>
       unlockCivilizationLegacyDomain({
         legacyId,
         nations: s.nations,
         playerNationId: s.playerNationId,
       })
-    ),
+    );
+  },
 
-  investInProvinceEconomy: (territoryId) =>
+  investInProvinceEconomy: (territoryId) => {
+    const cur = get();
+    if (
+      tryDispatchOnlineAction({
+        type: 'INVEST_PROVINCE_ECONOMY',
+        territoryId: territoryId || cur.selectedTerritoryId || undefined,
+      })
+    ) {
+      sound.playCoin();
+      return;
+    }
     set((s) =>
       investInProvinceEconomyDomain({
         territoryId: territoryId || s.selectedTerritoryId || undefined,
@@ -396,59 +503,73 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
         nations: s.nations,
         playerNationId: s.playerNationId,
       })
-    ),
+    );
+  },
 
-  upgradeNationalTaxInfrastructure: () =>
+  upgradeNationalTaxInfrastructure: () => {
+    if (tryDispatchOnlineAction({ type: 'UPGRADE_TAX_INFRA' })) return;
     set((s) =>
       upgradeNationalTaxInfrastructureDomain({
         nations: s.nations,
         playerNationId: s.playerNationId,
       })
-    ),
+    );
+  },
 
-  investInResearchAcademy: () =>
+  investInResearchAcademy: () => {
+    if (tryDispatchOnlineAction({ type: 'INVEST_RESEARCH_ACADEMY' })) return;
     set((s) =>
       investInResearchAcademyDomain({
         nations: s.nations,
         playerNationId: s.playerNationId,
       })
-    ),
+    );
+  },
 
-  investInMilitaryAcademy: () =>
+  investInMilitaryAcademy: () => {
+    if (tryDispatchOnlineAction({ type: 'INVEST_MILITARY_ACADEMY' })) return;
     set((s) =>
       investInMilitaryAcademyDomain({
         nations: s.nations,
         playerNationId: s.playerNationId,
       })
-    ),
+    );
+  },
 
-  investInLogisticsMobilization: () =>
+  investInLogisticsMobilization: () => {
+    if (tryDispatchOnlineAction({ type: 'INVEST_LOGISTICS' })) return;
     set((s) =>
       investInLogisticsMobilizationDomain({
         nations: s.nations,
         playerNationId: s.playerNationId,
       })
-    ),
+    );
+  },
 
-  investInCapitalDevelopment: () =>
+  investInCapitalDevelopment: () => {
+    if (tryDispatchOnlineAction({ type: 'INVEST_CAPITAL' })) return;
     set((s) =>
       investInCapitalDevelopmentDomain({
         nations: s.nations,
         territories: s.territories,
         playerNationId: s.playerNationId,
       })
-    ),
+    );
+  },
 
-  investInJusticePalace: () =>
+  investInJusticePalace: () => {
+    if (tryDispatchOnlineAction({ type: 'INVEST_JUSTICE' })) return;
     set((s) =>
       investInJusticePalaceDomain({
         nations: s.nations,
         territories: s.territories,
         playerNationId: s.playerNationId,
       })
-    ),
+    );
+  },
 
-  enactReform: (reformId) =>
+  enactReform: (reformId) => {
+    if (tryDispatchOnlineAction({ type: 'ENACT_REFORM', reformId })) return;
     set((s) =>
       enactReformDomain({
         reformId,
@@ -457,7 +578,8 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
         playerNationId: s.playerNationId,
         gameMode: s.gameMode,
       })
-    ),
+    );
+  },
 
   hireCourtAdvisor: (advisor) =>
     set((s) =>
@@ -468,34 +590,50 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
       })
     ),
 
-  promoteCourtAdvisor: (slot) =>
+  promoteCourtAdvisor: (slot) => {
+    if (tryDispatchOnlineAction({ type: 'PROMOTE_ADVISOR', slot })) return;
     set((s) =>
       promoteCourtAdvisorDomain({
         nations: s.nations,
         playerNationId: s.playerNationId,
         slot,
       })
-    ),
+    );
+  },
 
-  dismissCourtAdvisor: (slot) =>
+  dismissCourtAdvisor: (slot) => {
+    if (tryDispatchOnlineAction({ type: 'DISMISS_ADVISOR', slot })) return;
     set((s) =>
       dismissCourtAdvisorDomain({
         nations: s.nations,
         playerNationId: s.playerNationId,
         slot,
       })
-    ),
+    );
+  },
 
-  setBattleDoctrine: (doctrineId) =>
+  setBattleDoctrine: (doctrineId) => {
+    if (tryDispatchOnlineAction({ type: 'SET_BATTLE_DOCTRINE', doctrineId })) {
+      return;
+    }
     set((s) =>
       setBattleDoctrineDomain({
         nations: s.nations,
         playerNationId: s.playerNationId,
         doctrineId,
       })
-    ),
+    );
+  },
 
-  changeStateReligion: (newReligion) =>
+  changeStateReligion: (newReligion) => {
+    if (
+      tryDispatchOnlineAction({
+        type: 'CHANGE_STATE_RELIGION',
+        religionId: newReligion,
+      })
+    ) {
+      return;
+    }
     set((s) =>
       changeStateReligionDomain({
         nations: s.nations,
@@ -503,5 +641,6 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
         playerNationId: s.playerNationId,
         newReligion,
       })
-    ),
+    );
+  },
 });

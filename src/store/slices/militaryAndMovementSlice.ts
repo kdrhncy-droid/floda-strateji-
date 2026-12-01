@@ -36,6 +36,7 @@ import {
 import { evaluatePlayerAiCommander } from '../../engine/playerAiCommander';
 import { resolveTacticalBattleOutcomeDomain } from '../../engine/diplomacyAndWarActions';
 import { sound } from '../../utils/soundEngine';
+import { tryDispatchOnlineAction } from '../../multiplayer/multiplayerBridge';
 import {
   evaluateCampaignOutcome,
   GameStoreSlice,
@@ -88,7 +89,39 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
 
   setPendingWarMove: (pendingWarMove) => set({ pendingWarMove }),
 
-  confirmPendingWarMove: () =>
+  confirmPendingWarMove: () => {
+    const cur = get();
+    if (cur.pendingWarMove) {
+      const pwm = cur.pendingWarMove;
+      const ratio = pwm.moveRatio ?? cur.moveRatio;
+      const dispatched = pwm.sourceSeaArmyId
+        ? tryDispatchOnlineAction({
+            type: 'DISEMBARK_FROM_SEA',
+            sourceSeaArmyId: pwm.sourceSeaArmyId,
+            toTerritoryId: pwm.toId,
+            moveRatio: ratio,
+            forceDeclareWar: true,
+          })
+        : pwm.sourceTerritoryIds && pwm.sourceTerritoryIds.length > 0
+        ? tryDispatchOnlineAction({
+            type: 'BATCH_ARMY_MOVE',
+            sourceIds: pwm.sourceTerritoryIds,
+            toId: pwm.toId,
+            moveRatio: ratio,
+            forceDeclareWar: true,
+          })
+        : tryDispatchOnlineAction({
+            type: 'ARMY_MOVE',
+            fromId: pwm.fromId,
+            toId: pwm.toId,
+            moveRatio: ratio,
+            forceDeclareWar: true,
+          });
+      if (dispatched) {
+        set({ pendingWarMove: null, moveRatio: 1 });
+        return;
+      }
+    }
     set((s) => {
       if (!s.pendingWarMove) return {};
       const sourceIds = s.pendingWarMove.sourceTerritoryIds;
@@ -124,7 +157,8 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
           : {}),
         ...(patch.movements && s.speed === 0 ? { speed: 1 as SpeedLevel } : {}),
       };
-    }),
+    });
+  },
 
   toggleAiCommander: () =>
     set((s) => {
@@ -586,7 +620,19 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
       return {};
     }),
 
-  recruitUnit: (territoryId, unitType, amount, baseGoldCost) =>
+  recruitUnit: (territoryId, unitType, amount, baseGoldCost) => {
+    if (
+      tryDispatchOnlineAction({
+        type: 'RECRUIT_UNIT',
+        territoryId,
+        unitType,
+        amount,
+        baseGoldCost,
+      })
+    ) {
+      sound.playRecruit();
+      return;
+    }
     set((s) => {
       const patch = recruitUnitDomain({
         territoryId,
@@ -605,9 +651,21 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
           ? { recentRecruitFeedback: patch.recruitFeedback }
           : {}),
       };
-    }),
+    });
+  },
 
-  hireMercenary: (territoryId, companyId, customTroops) =>
+  hireMercenary: (territoryId, companyId, customTroops) => {
+    if (
+      tryDispatchOnlineAction({
+        type: 'HIRE_MERCENARY',
+        territoryId,
+        companyId,
+        customTroops,
+      })
+    ) {
+      sound.playRecruit();
+      return;
+    }
     set((s) => {
       const patch = hireMercenaryDomain({
         territoryId,
@@ -625,7 +683,8 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
           ? { recentRecruitFeedback: patch.recruitFeedback }
           : {}),
       };
-    }),
+    });
+  },
 
   launchNuclearStrike: (territoryId) =>
     set((s) => {
@@ -657,7 +716,11 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
       })
     ),
 
-  batchBorderMobilization: () =>
+  batchBorderMobilization: () => {
+    if (tryDispatchOnlineAction({ type: 'BATCH_BORDER_MOBILIZATION' })) {
+      sound.playRecruit();
+      return;
+    }
     set((s) => {
       const patch = batchBorderMobilizationDomain({
         territories: s.territories,
@@ -671,9 +734,23 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
           ? { recentRecruitFeedback: patch.recruitFeedback }
           : {}),
       };
-    }),
+    });
+  },
 
-  batchRecruitUnits: (scope, unitMode = 'MIXED', territoryId, roundsPerCity = 1) =>
+  batchRecruitUnits: (scope, unitMode = 'MIXED', territoryId, roundsPerCity = 1) => {
+    const cur = get();
+    if (
+      tryDispatchOnlineAction({
+        type: 'BATCH_RECRUIT',
+        scope,
+        unitMode,
+        territoryId: territoryId || cur.selectedTerritoryId || undefined,
+        roundsPerCity,
+      })
+    ) {
+      sound.playRecruit();
+      return;
+    }
     set((s) => {
       const patch = batchRecruitUnitsDomain({
         territories: s.territories,
@@ -692,9 +769,23 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
           ? { recentRecruitFeedback: patch.recruitFeedback }
           : {}),
       };
-    }),
+    });
+  },
 
-  executeArmyMove: (fromId, toId) =>
+  executeArmyMove: (fromId, toId) => {
+    const cur = get();
+    if (
+      tryDispatchOnlineAction({
+        type: 'ARMY_MOVE',
+        fromId,
+        toId,
+        moveRatio: cur.moveRatio,
+      })
+    ) {
+      sound.playMarch();
+      set({ armyOrderSourceId: null, moveRatio: 1 });
+      return;
+    }
     set((s) => {
       const patch = executeArmyMoveDomain({ ...s, fromId, toId });
       return {
@@ -705,9 +796,23 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         ...(patch.movements ? { moveRatio: 1 } : {}),
         ...(patch.movements && s.speed === 0 ? { speed: 1 as SpeedLevel } : {}),
       };
-    }),
+    });
+  },
 
-  executeBatchArmyMove: (sourceIds, toId, ratioOverride) =>
+  executeBatchArmyMove: (sourceIds, toId, ratioOverride) => {
+    const cur = get();
+    if (
+      tryDispatchOnlineAction({
+        type: 'BATCH_ARMY_MOVE',
+        sourceIds,
+        toId,
+        moveRatio: ratioOverride ?? cur.moveRatio,
+      })
+    ) {
+      sound.playMarch();
+      set({ armyOrderSourceId: null, moveRatio: 1 });
+      return;
+    }
     set((s) => {
       const patch = executeBatchArmyMoveDomain({
         ...s,
@@ -723,9 +828,25 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         ...(patch.movements ? { moveRatio: 1 } : {}),
         ...(patch.movements && s.speed === 0 ? { speed: 1 as SpeedLevel } : {}),
       };
-    }),
+    });
+  },
 
-  executeEmbarkToSea: (targetCoords, targetSeaArmyId = null) =>
+  executeEmbarkToSea: (targetCoords, targetSeaArmyId = null) => {
+    const cur = get();
+    if (
+      tryDispatchOnlineAction({
+        type: 'EMBARK_TO_SEA',
+        sourceTerritoryId: cur.armyOrderSourceId,
+        sourceSeaArmyId: cur.seaArmyOrderSourceId,
+        targetCoords,
+        targetSeaArmyId,
+        moveRatio: cur.moveRatio,
+      })
+    ) {
+      sound.playMarch();
+      set({ armyOrderSourceId: null, seaArmyOrderSourceId: null, moveRatio: 1 });
+      return;
+    }
     set((s) => {
       const patch = executeEmbarkToSeaDomain({
         sourceTerritoryId: s.armyOrderSourceId,
@@ -748,9 +869,23 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         ...(patch.movements ? { moveRatio: 1 } : {}),
         ...(patch.movements && s.speed === 0 ? { speed: 1 as SpeedLevel } : {}),
       };
-    }),
+    });
+  },
 
-  executeDisembarkFromSea: (sourceSeaArmyId, toTerritoryId) =>
+  executeDisembarkFromSea: (sourceSeaArmyId, toTerritoryId) => {
+    const cur = get();
+    if (
+      tryDispatchOnlineAction({
+        type: 'DISEMBARK_FROM_SEA',
+        sourceSeaArmyId,
+        toTerritoryId,
+        moveRatio: cur.moveRatio,
+      })
+    ) {
+      sound.playMarch();
+      set({ seaArmyOrderSourceId: null, moveRatio: 1 });
+      return;
+    }
     set((s) => {
       const patch = executeDisembarkFromSeaDomain({
         sourceSeaArmyId,
@@ -776,9 +911,13 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         ...(patch.movements ? { moveRatio: 1 } : {}),
         ...(patch.movements && s.speed === 0 ? { speed: 1 as SpeedLevel } : {}),
       };
-    }),
+    });
+  },
 
-  disbandSeaArmy: (seaArmyId, ratio) =>
+  disbandSeaArmy: (seaArmyId, ratio) => {
+    if (tryDispatchOnlineAction({ type: 'DISBAND_SEA_ARMY', seaArmyId, ratio })) {
+      return;
+    }
     set((s) => {
       const patch = disbandSeaArmyDomain({
         seaArmyId,
@@ -792,9 +931,21 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         delete cleanedPatch.seaArmyOrderSourceId;
       }
       return cleanedPatch;
-    }),
+    });
+  },
 
-  buildNavalShip: (territoryId, shipClass, count = 1) =>
+  buildNavalShip: (territoryId, shipClass, count = 1) => {
+    if (
+      tryDispatchOnlineAction({
+        type: 'BUILD_NAVAL_SHIP',
+        territoryId,
+        shipClass,
+        count,
+      })
+    ) {
+      sound.playBuild();
+      return;
+    }
     set((s) =>
       buildNavalShipDomain({
         territoryId,
@@ -806,11 +957,25 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         playerNationId: s.playerNationId,
         gameMode: s.gameMode,
       })
-    ),
+    );
+  },
 
-  orderNavalFleetMove: (fleetId, targetCoords, isTargetLand = false, targetTerritoryId = null) =>
-    set((s) =>
-      orderNavalFleetMoveDomain({
+  orderNavalFleetMove: (fleetId, targetCoords, isTargetLand = false, targetTerritoryId = null) => {
+    if (
+      tryDispatchOnlineAction({
+        type: 'ORDER_NAVAL_FLEET_MOVE',
+        fleetId,
+        targetCoords,
+        isTargetLand,
+        targetTerritoryId,
+      })
+    ) {
+      sound.playNavalHorn();
+      set({ navalFleetOrderSourceId: null });
+      return;
+    }
+    set((s) => {
+      const patch = orderNavalFleetMoveDomain({
         fleetId,
         targetCoords,
         isTargetLand,
@@ -822,12 +987,21 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         navalFleets: s.navalFleets,
         playerNationId: s.playerNationId,
         speed: s.speed,
-      })
-    ),
+      });
+      if (patch.navalFleets) {
+        sound.playNavalHorn();
+      }
+      return patch;
+    });
+  },
 
-  returnNavalFleetToHomePort: (fleetId) =>
-    set((s) =>
-      returnNavalFleetToHomePortDomain({
+  returnNavalFleetToHomePort: (fleetId) => {
+    if (tryDispatchOnlineAction({ type: 'RETURN_NAVAL_FLEET', fleetId })) {
+      sound.playNavalHorn();
+      return;
+    }
+    set((s) => {
+      const patch = returnNavalFleetToHomePortDomain({
         fleetId,
         territories: s.territories,
         nations: s.nations,
@@ -836,10 +1010,18 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         navalFleets: s.navalFleets,
         playerNationId: s.playerNationId,
         speed: s.speed,
-      })
-    ),
+      });
+      if (patch.navalFleets) {
+        sound.playNavalHorn();
+      }
+      return patch;
+    });
+  },
 
-  disbandNavalFleet: (fleetId, ratio) =>
+  disbandNavalFleet: (fleetId, ratio) => {
+    if (tryDispatchOnlineAction({ type: 'DISBAND_NAVAL_FLEET', fleetId, ratio })) {
+      return;
+    }
     set((s) =>
       disbandNavalFleetDomain({
         fleetId,
@@ -848,9 +1030,11 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         nations: s.nations,
         playerNationId: s.playerNationId,
       })
-    ),
+    );
+  },
 
-  modernizeNationalNavy: () =>
+  modernizeNationalNavy: () => {
+    if (tryDispatchOnlineAction({ type: 'MODERNIZE_NAVY' })) return;
     set((s) =>
       modernizeNationalNavyDomain({
         nations: s.nations,
@@ -858,9 +1042,19 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         playerNationId: s.playerNationId,
         gameMode: s.gameMode,
       })
-    ),
+    );
+  },
 
-  mergeNeighborArmies: (targetTerritoryId) =>
+  mergeNeighborArmies: (targetTerritoryId) => {
+    if (
+      tryDispatchOnlineAction({
+        type: 'MERGE_NEIGHBOR_ARMIES',
+        targetTerritoryId,
+      })
+    ) {
+      sound.playMarch();
+      return;
+    }
     set((s) =>
       mergeNeighborArmiesDomain({
         targetTerritoryId,
@@ -871,9 +1065,20 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         playerNationId: s.playerNationId,
         speed: s.speed,
       })
-    ),
+    );
+  },
 
-  gatherAllArmies: (targetTerritoryId, moveRatio = 1) =>
+  gatherAllArmies: (targetTerritoryId, moveRatio = 1) => {
+    if (
+      tryDispatchOnlineAction({
+        type: 'GATHER_ALL_ARMIES',
+        targetTerritoryId,
+        moveRatio,
+      })
+    ) {
+      sound.playMarch();
+      return;
+    }
     set((s) =>
       gatherAllArmiesToTerritoryDomain({
         targetTerritoryId,
@@ -888,9 +1093,13 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         speed: s.speed,
         moveRatio,
       })
-    ),
+    );
+  },
 
-  disbandArmy: (territoryId, ratio) =>
+  disbandArmy: (territoryId, ratio) => {
+    if (tryDispatchOnlineAction({ type: 'DISBAND_ARMY', territoryId, ratio })) {
+      return;
+    }
     set((s) =>
       disbandArmyDomain({
         territoryId,
@@ -900,11 +1109,24 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         battles: s.battles,
         playerNationId: s.playerNationId,
       })
-    ),
+    );
+  },
 
-  modernizeNationalArmy: () => set((s) => modernizeNationalArmyDomain(s)),
+  modernizeNationalArmy: () => {
+    if (tryDispatchOnlineAction({ type: 'MODERNIZE_ARMY' })) return;
+    set((s) => modernizeNationalArmyDomain(s));
+  },
 
-  siegeBombardment: (territoryId, method) =>
+  siegeBombardment: (territoryId, method) => {
+    if (
+      tryDispatchOnlineAction({
+        type: 'SIEGE_BOMBARDMENT',
+        territoryId,
+        method,
+      })
+    ) {
+      return;
+    }
     set((s) =>
       siegeBombardmentDomain({
         territoryId,
@@ -915,7 +1137,8 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         playerNationId: s.playerNationId,
         gameMode: s.gameMode,
       })
-    ),
+    );
+  },
 
   raidEnemyTradeRoutes: () => {
     const s = get();

@@ -262,23 +262,23 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
         }
       />
 
-      {/* 4-Tab Switcher: Birlik Ağacı · Ordularım · Ordu Bas · Paşalar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 pb-2 border-b border-[#caa15a]/25">
+      {/* 5-Tab Switcher: Ağaç · Ordular · Ordu Bas · Donanma · Paşalar */}
+      <div className="landscape-left-sticky-tabs flex flex-col gap-1.5 pb-1.5 border-b border-[#caa15a]/25">
         <div
           role="tablist"
           aria-label="Askerî Komuta Sekmeleri"
-          className="flex items-center gap-1 bg-[#120e0a] p-1 rounded-xl border border-[#caa15a]/30 w-full lg:w-auto overflow-x-auto no-scrollbar"
+          className="grid grid-cols-5 gap-1 bg-[#120e0a] p-1 rounded-xl border border-[#caa15a]/30 w-full"
         >
           {[
             {
               id: "TREE" as const,
-              label: "Birlik Ağacı",
+              label: "Ağaç",
               icon: "science" as AoH3GlyphName,
               testId: "mil-tab-tree",
             },
             {
               id: "FORCES" as const,
-              label: `Ordularım (${allPlayerArmies.length + playerSeaArmies.length})`,
+              label: `Ordular`,
               icon: "shield" as AoH3GlyphName,
               testId: "mil-tab-forces",
             },
@@ -290,13 +290,13 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
             },
             {
               id: "NAVY" as const,
-              label: `Donanma (${navalUpkeepInfo.totalWarships})`,
+              label: "Donanma",
               icon: "anchor" as AoH3GlyphName,
               testId: "mil-tab-navy",
             },
             {
               id: "COMMANDERS" as const,
-              label: gameMode === "EMPIRES_1440" ? "Paşalar" : "Komutanlar",
+              label: gameMode === "EMPIRES_1440" ? "Paşalar" : "Subay",
               icon: "crown" as AoH3GlyphName,
               testId: "mil-tab-commanders",
             },
@@ -311,20 +311,24 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
                 sound.playClick();
                 setMilitaryTab(t.id);
               }}
-              className={`min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[34px] px-1 py-1 rounded-lg text-[10.5px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap truncate cursor-pointer ${
                 militaryTab === t.id
                   ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14100c] shadow"
                   : "text-[#d8cbb5] hover:text-[#faf3e3]"
               }`}
             >
-              <AoH3GlyphSvg name={t.icon} className="w-3.5 h-3.5 shrink-0" />
-              <span>{t.label}</span>
+              <AoH3GlyphSvg name={t.icon} className="w-3 h-3 shrink-0 hidden sm:block" />
+              <span className="truncate">{t.label}</span>
             </button>
           ))}
         </div>
 
-        {/* Inline National Manpower & Army Strip */}
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-mono-num text-[#c5b79e]">
+        {/* Inline National Manpower & Army Strip (hidden on short landscape inside RECRUIT where RecruitMercenarySection already displays it) */}
+        <div
+          className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] font-mono-num text-[#c5b79e] px-0.5 ${
+            militaryTab === "RECRUIT" ? "[@media(max-height:540px)]:hidden" : ""
+          }`}
+        >
           <span>
             Ordu{" "}
             <strong className="text-[#f3ead7]">
@@ -341,6 +345,8 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           </span>
           <span className="text-[#caa15a]/40">·</span>
           <span>{activeArmyGen.generationLabel}</span>
+          <span className="text-[#caa15a]/40">·</span>
+          <span>Donanma {navalUpkeepInfo.totalWarships}</span>
         </div>
       </div>
 

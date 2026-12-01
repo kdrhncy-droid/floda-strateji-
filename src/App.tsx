@@ -68,6 +68,10 @@ const AoH3BattleOverviewModal = lazy(() =>
 import { WorldEventToastStack } from './components/hud/WorldEventToastStack';
 import { FullTextTooltipOverlay } from './components/hud/FullTextTooltipOverlay';
 import { LoadingSplashScreen } from './components/LoadingSplashScreen';
+import { MultiplayerLobbyModal } from './components/modals/MultiplayerLobbyModal';
+import { MultiplayerPartnerHud } from './components/hud/MultiplayerPartnerHud';
+import { useMultiplayerStore } from './store/useMultiplayerStore';
+import { normalizeRoomCode } from './multiplayer/protocol';
 
 function GameAppInner() {
   // Stable action references read once without subscribing to state changes
@@ -124,6 +128,8 @@ function GameAppInner() {
     recentRecruitFeedback,
     showNewsDrawer,
     latestAnnualNewspaper,
+    unreadAnnualNewspapers,
+    viewingAnnualNewspapers,
     showAnnualNewspaperModal,
     showSystemModal,
     campaignOutcome,
@@ -181,6 +187,8 @@ function GameAppInner() {
       recentRecruitFeedback: s.recentRecruitFeedback,
       showNewsDrawer: s.showNewsDrawer,
       latestAnnualNewspaper: s.latestAnnualNewspaper,
+      unreadAnnualNewspapers: s.unreadAnnualNewspapers,
+      viewingAnnualNewspapers: s.viewingAnnualNewspapers,
       showAnnualNewspaperModal: s.showAnnualNewspaperModal,
       showSystemModal: s.showSystemModal,
       campaignOutcome: s.campaignOutcome,
@@ -206,8 +214,11 @@ function GameAppInner() {
   const [showBootSplash, setShowBootSplash] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     const params = new URLSearchParams(window.location.search);
-    return params.get('autostart') !== '1';
+    return params.get('autostart') !== '1' && !params.get('room');
   });
+  const mpFocusCoordsSignal = useMultiplayerStore((s) => s.focusCoordsSignal);
+  const isLobbyModalOpen = useMultiplayerStore((s) => s.isLobbyModalOpen);
+  const openMultiplayerLobby = useMultiplayerStore((s) => s.openLobbyModal);
   // AoH3 top-bar `-` / `+` plaque -> imperative zoom command for the world map.
   const [zoomCommand, setZoomCommand] = useState<{
     factor: number;
@@ -300,7 +311,11 @@ function GameAppInner() {
       setShowLegacyModal(false);
       setShowTechTreeModal(false);
       setShowWorldRankingsModal(false);
-      if (nId === playerNationId) {
+      if (
+        nId === playerNationId &&
+        activeTab !== 'DIPLOMACY' &&
+        inspectedNationId === null
+      ) {
         setInspectedNationId(null);
         setCouncilInitialTab('COUNCIL');
         setShowCouncilModal(true);
@@ -311,7 +326,7 @@ function GameAppInner() {
       setInspectedNationInitialTab('OVERVIEW');
       setInspectedNationId(nId);
     },
-    [playerNationId, actions]
+    [playerNationId, activeTab, inspectedNationId, actions]
   );
   const handleOpenCouncil = useCallback(() => {
     setInspectedNationId(null);
@@ -488,10 +503,22 @@ function GameAppInner() {
       setIdbReadyVersion((v) => v + 1);
     });
     const params = new URLSearchParams(window.location.search);
-    if (params.get('autostart') === '1') {
+    const roomParam = params.get('room');
+    if (roomParam) {
+      const normalized = normalizeRoomCode(roomParam);
+      openMultiplayerLobby(normalized || roomParam.trim().toUpperCase());
+    } else if (params.get('autostart') === '1') {
       useGameStore.getState().startNewGame();
     }
-  }, []);
+  }, [openMultiplayerLobby]);
+
+  useEffect(() => {
+    if (!mpFocusCoordsSignal) return;
+    setFocusCoordsSignal((prev) => ({
+      coords: mpFocusCoordsSignal.coords,
+      seq: (prev?.seq ?? 0) + 1,
+    }));
+  }, [mpFocusCoordsSignal]);
 
   // Sync game state machine to document.body.dataset.state
   useEffect(() => {
@@ -731,6 +758,12 @@ function GameAppInner() {
           isDrawerOpen={activeTab !== 'NONE'}
           onDismissToast={handleDismissToast}
           onOpenNewsFeed={handleOpenNewsDrawer}
+          unreadNewspaperCount={unreadAnnualNewspapers.length}
+          latestNewspaperYear={
+            unreadAnnualNewspapers[unreadAnnualNewspapers.length - 1]?.year ??
+            latestAnnualNewspaper?.year
+          }
+          onOpenAnnualNewspaper={actions.openAnnualNewspaperModal}
         />
       ) : null,
     [
@@ -740,6 +773,9 @@ function GameAppInner() {
       activeTab,
       handleDismissToast,
       handleOpenNewsDrawer,
+      unreadAnnualNewspapers,
+      latestAnnualNewspaper,
+      actions.openAnnualNewspaperModal,
     ]
   );
 
@@ -780,8 +816,11 @@ function GameAppInner() {
           onLoadSaveRecord={actions.loadRecord}
           onPlayTimelapse={startTimelapsePlayback}
           onShowToast={actions.showToast}
+          onOpenMultiplayer={() => openMultiplayerLobby()}
         />
       )}
+
+      <MultiplayerLobbyModal />
 
       <GameModalsLayer
         showBootSplash={showBootSplash}
@@ -809,6 +848,7 @@ function GameAppInner() {
         activeCrisis={activeCrisis}
         showNewsDrawer={showNewsDrawer}
         latestAnnualNewspaper={latestAnnualNewspaper}
+        viewingAnnualNewspapers={viewingAnnualNewspapers}
         showAnnualNewspaperModal={showAnnualNewspaperModal}
         newsEvents={newsEvents}
         activeSuccession={activeSuccession}
@@ -842,6 +882,8 @@ function GameAppInner() {
         onOpenLegacyModal={handleOpenLegacyModal}
         onOpenAdvantages={handleOpenAdvantages}
         onSetActiveTab={handleSetActiveTab}
+        toastMessage={toastMessage}
+        onDismissToast={handleDismissToast}
       />
 
       {!showBootSplash && !isTimelapseActive && screenState !== 'TITLE_MENU' && (
@@ -941,7 +983,11 @@ function GameAppInner() {
               fogOfWarEnabled={settings.fogOfWarEnabled}
               graphicsQuality={settings.graphicsQuality}
               smoothArmyAnimations={settings.smoothArmyAnimations}
-              seasonalSnowEnabled={settings.seasonalSnowEnabled}
+              seasonalSnowEnabled={
+                settings.seasonalSnowEnabled &&
+                screenState === 'PLAYING' &&
+                !isLobbyModalOpen
+              }
               borderGlowEnabled={settings.borderGlowEnabled}
               borderThickness={settings.borderThickness}
               mapLabelScale={settings.mapLabelScale}
@@ -959,6 +1005,7 @@ function GameAppInner() {
               )}
               minimapTopSlot={minimapTopSlot}
               onQuickBuildTerritory={handleQuickBuildTerritory}
+              showConstructionBadgesOnMap={activeTab === 'CONSTRUCTION'}
               onSelectTerritory={handleMapSelectTerritory}
               onSelectSeaArmy={actions.setSelectedSeaArmyId}
               onSelectNavalFleet={actions.setSelectedNavalFleetId}
@@ -1171,7 +1218,7 @@ function GameAppInner() {
 
         {screenState === 'PLAYING' &&
           (activeTab === 'CONSTRUCTION' || activeTab === 'MILITARY') && (
-            <div className="absolute top-2 right-2 lg:left-[calc(84px+min(396px,42vw)+12px)] lg:right-auto z-[19] pointer-events-none">
+            <div className="absolute top-2 right-2 lg:left-[calc(84px+min(436px,42vw)+12px)] lg:right-auto z-[19] pointer-events-none">
               <ProductionQueueHudWidget
                 playerNationId={playerNationId}
                 territories={territories}
@@ -1456,6 +1503,8 @@ function GameAppInner() {
             techAdvantagePoints={playerNation?.techAdvantagePoints ?? 0}
             onSetActiveTab={handleSetActiveTab}
           />
+
+          <MultiplayerPartnerHud />
         </>
       )}
     </div>

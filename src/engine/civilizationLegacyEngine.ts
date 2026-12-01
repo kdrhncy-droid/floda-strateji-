@@ -8,22 +8,24 @@ import {
 } from '../types/game';
 import { computeCourtAdvisorsModifiers } from './courtAdvisorsEngine';
 
-export const CIVILIZATION_LEGACY_MAX_TIER = 3;
+export const CIVILIZATION_LEGACY_MAX_TIER = 5;
 
 export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
-  // 1. İDARİ MİRAS (ADMINISTRATION — 4 × 3 = 12 Kademe)
+  // 1. İDARİ MİRAS (ADMINISTRATION — 4 × 5 = 20 Kademe)
   {
     id: 'EFFICIENT_INFRASTRUCTURE',
     branch: 'ADMINISTRATION',
     name: 'Verimli Altyapı & İmar',
     description:
       'Devlet mühendislik teşkilatını kurumsallaştırarak tüm eyaletlerdeki bina inşaat süresini hızlandırır ve altın maliyetini düşürür.',
-    maxTier: 3,
-    tierCosts: [65, 135, 225],
+    maxTier: 5,
+    tierCosts: [65, 135, 225, 340, 480],
     tierSummaries: [
       'İnşaat Süresi -%8 · İnşaat Maliyeti -%5',
       'İnşaat Süresi -%16 · İnşaat Maliyeti -%10',
       'İnşaat Süresi -%24 · İnşaat Maliyeti -%15',
+      'İnşaat Süresi -%32 · İnşaat Maliyeti -%20',
+      'İnşaat Süresi -%40 · İnşaat Maliyeti -%25',
     ],
   },
   {
@@ -32,12 +34,14 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     name: 'Merkezî Vergi & Maliye',
     description:
       'Nüfus ve tahrir kayıtlarını modernize ederek vergi verimini artırır ve eyalet ekonomisine yatırım maliyetini azaltır.',
-    maxTier: 3,
-    tierCosts: [60, 125, 210],
+    maxTier: 5,
+    tierCosts: [60, 125, 210, 320, 450],
     tierSummaries: [
       'Vergi Verimi +%4 · Ekonomi Yatırımı -%6',
       'Vergi Verimi +%8 · Ekonomi Yatırımı -%12',
       'Vergi Verimi +%13 · Ekonomi Yatırımı -%18',
+      'Vergi Verimi +%18 · Ekonomi Yatırımı -%24',
+      'Vergi Verimi +%24 · Ekonomi Yatırımı -%30',
     ],
   },
   {
@@ -46,12 +50,14 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     name: 'Merkezî İdare & Hukuk Nizamı',
     description:
       'Eyalet kadılıklarını ve bürokrasiyi tek çatı altında toplayarak asimilasyonu hızlandırır ve fethedilen bölgelerdeki huzursuzluğu dizginler.',
-    maxTier: 3,
-    tierCosts: [70, 145, 240],
+    maxTier: 5,
+    tierCosts: [70, 145, 240, 360, 500],
     tierSummaries: [
       'Asimilasyon +%10 · Huzursuzluk Artışı -%8',
       'Asimilasyon +%20 · Huzursuzluk Artışı -%16',
       'Asimilasyon +%32 · Huzursuzluk Artışı -%25',
+      'Asimilasyon +%44 · Huzursuzluk Artışı -%32',
+      'Asimilasyon +%58 · Huzursuzluk Artışı -%40',
     ],
   },
   {
@@ -60,28 +66,32 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     name: 'Bayındır Kentler & Devlet Prestiji',
     description:
       'Saray teşrifatı ve şehircilik imtiyazlarıyla aylık Miras gelirini büyütür ve ülke genelinde istikrarın toparlanmasını sağlar.',
-    maxTier: 3,
-    tierCosts: [75, 155, 250],
+    maxTier: 5,
+    tierCosts: [75, 155, 250, 375, 520],
     tierSummaries: [
       'Aylık Miras +%8 · Günlük İstikrar +0.04',
       'Aylık Miras +%16 · Günlük İstikrar +0.08',
       'Aylık Miras +%25 · Günlük İstikrar +0.14',
+      'Aylık Miras +%35 · Günlük İstikrar +0.20',
+      'Aylık Miras +%46 · Günlük İstikrar +0.28',
     ],
   },
 
-  // 2. EKONOMİK MİRAS (ECONOMY — 4 × 3 = 12 Kademe)
+  // 2. EKONOMİK MİRAS (ECONOMY — 4 × 5 = 20 Kademe)
   {
     id: 'INNOVATION_HUBS',
     branch: 'ECONOMY',
     name: 'İnovasyon & Akademi Merkezleri',
     description:
       'Başkent ve büyük şehirlerde araştırma kürsüleri kurarak aylık araştırma üretimini ve bilim üst sınırını kalıcı olarak yükseltir.',
-    maxTier: 3,
-    tierCosts: [70, 145, 240],
+    maxTier: 5,
+    tierCosts: [70, 145, 240, 360, 500],
     tierSummaries: [
       'Aylık Bilim +4 · Hız +%4 · Tavan +8',
       'Aylık Bilim +9 · Hız +%8 · Tavan +16',
       'Aylık Bilim +15 · Hız +%13 · Tavan +26',
+      'Aylık Bilim +22 · Hız +%18 · Tavan +38',
+      'Aylık Bilim +30 · Hız +%24 · Tavan +52',
     ],
   },
   {
@@ -90,12 +100,14 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     name: 'Ticaret Meclisi & Loncalar',
     description:
       'Üretim ve dış ticaret şebekelerini destekleyerek sanayi üretimini ve ticaret gelirlerini güçlendirir.',
-    maxTier: 3,
-    tierCosts: [65, 135, 225],
+    maxTier: 5,
+    tierCosts: [65, 135, 225, 340, 480],
     tierSummaries: [
       'Üretim & Ticaret Verimi +%4',
       'Üretim & Ticaret Verimi +%8',
       'Üretim & Ticaret Verimi +%13',
+      'Üretim & Ticaret Verimi +%18',
+      'Üretim & Ticaret Verimi +%24',
     ],
   },
   {
@@ -104,12 +116,14 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     name: 'Tarımsal Devrim & Bereket',
     description:
       'Modern sulama kanalları ve ıslah edilmiş tahıl ambarlarıyla eyalet nüfus artışını ve kırsal vergi tabanını büyütür.',
-    maxTier: 3,
-    tierCosts: [60, 125, 210],
+    maxTier: 5,
+    tierCosts: [60, 125, 210, 320, 450],
     tierSummaries: [
       'Nüfus Artışı +%12 · Vergi Verimi +%2',
       'Nüfus Artışı +%25 · Vergi Verimi +%4',
       'Nüfus Artışı +%40 · Vergi Verimi +%6',
+      'Nüfus Artışı +%56 · Vergi Verimi +%9',
+      'Nüfus Artışı +%75 · Vergi Verimi +%12',
     ],
   },
   {
@@ -118,28 +132,32 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     name: 'Sınai Atılım & Hazine İhracatı',
     description:
       'Sermaye piyasalarını ve ihracat tezgâhlarını teşvik ederek üretimi artırır ve kronik enflasyonu düşürür.',
-    maxTier: 3,
-    tierCosts: [80, 165, 265],
+    maxTier: 5,
+    tierCosts: [80, 165, 265, 390, 540],
     tierSummaries: [
       'Üretim & Ticaret +%3 · Enflasyon Düşüşü +0.015',
       'Üretim & Ticaret +%6 · Enflasyon Düşüşü +0.030',
       'Üretim & Ticaret +%10 · Enflasyon Düşüşü +0.050',
+      'Üretim & Ticaret +%15 · Enflasyon Düşüşü +0.075',
+      'Üretim & Ticaret +%20 · Enflasyon Düşüşü +0.100',
     ],
   },
 
-  // 3. ASKERÎ MİRAS (MILITARY — 4 × 3 = 12 Kademe)
+  // 3. ASKERÎ MİRAS (MILITARY — 4 × 5 = 20 Kademe)
   {
     id: 'CENTRALIZED_COMMAND',
     branch: 'MILITARY',
     name: 'Merkezî Komuta & Lojistik',
     description:
       'Seferberlik ve ikmal hatlarını düzenleyerek insan gücü yenilenmesini hızlandırır ve ordu bakım giderini düşürür.',
-    maxTier: 3,
-    tierCosts: [65, 135, 225],
+    maxTier: 5,
+    tierCosts: [65, 135, 225, 340, 480],
     tierSummaries: [
       'İnsan Gücü +%6 · Ordu Bakımı -%4',
       'İnsan Gücü +%12 · Ordu Bakımı -%8',
       'İnsan Gücü +%18 · Ordu Bakımı -%12',
+      'İnsan Gücü +%24 · Ordu Bakımı -%16',
+      'İnsan Gücü +%30 · Ordu Bakımı -%20',
     ],
   },
   {
@@ -148,12 +166,14 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     name: 'İmparatorluk Sefer Doktrini',
     description:
       'Subay kadrosunu ve kuşatma doktrinini geliştirerek meydan muharebesi disiplinini ve kuşatma hızını artırır.',
-    maxTier: 3,
-    tierCosts: [75, 150, 245],
+    maxTier: 5,
+    tierCosts: [75, 150, 245, 365, 510],
     tierSummaries: [
       'Disiplin +%3 · Kuşatma Hızı +%7',
       'Disiplin +%6 · Kuşatma Hızı +%14',
       'Disiplin +%10 · Kuşatma Hızı +%22',
+      'Disiplin +%14 · Kuşatma Hızı +%30',
+      'Disiplin +%18 · Kuşatma Hızı +%40',
     ],
   },
   {
@@ -162,12 +182,14 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     name: 'Kıdemli Generaller & Kurmay',
     description:
       'Harbiye erkânı ve tecrübeli serdarlarla orduların doğrudan taarruz vuruş gücünü ve savunma direncini yükseltir.',
-    maxTier: 3,
-    tierCosts: [70, 145, 240],
+    maxTier: 5,
+    tierCosts: [70, 145, 240, 360, 500],
     tierSummaries: [
       'Ordu Taarruzu +%3 · Savunma +%2',
       'Ordu Taarruzu +%6 · Savunma +%5',
       'Ordu Taarruzu +%10 · Savunma +%8',
+      'Ordu Taarruzu +%14 · Savunma +%11',
+      'Ordu Taarruzu +%18 · Savunma +%15',
     ],
   },
   {
@@ -176,28 +198,32 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     name: 'Ordu Geleneği & Askerî Hâkimiyet',
     description:
       'Nesilden nesile aktarılan kışla geleneğiyle toplam insan gücü kapasitesini genişletir ve alay eğitim maliyetini düşürür.',
-    maxTier: 3,
-    tierCosts: [80, 165, 270],
+    maxTier: 5,
+    tierCosts: [80, 165, 270, 400, 550],
     tierSummaries: [
       'İnsan Gücü Tavanı +%6 · Asker Basımı -%5',
       'İnsan Gücü Tavanı +%13 · Asker Basımı -%10',
       'İnsan Gücü Tavanı +%22 · Asker Basımı -%15',
+      'İnsan Gücü Tavanı +%31 · Asker Basımı -%20',
+      'İnsan Gücü Tavanı +%42 · Asker Basımı -%25',
     ],
   },
 
-  // 4. DİPLOMATİK MİRAS (DIPLOMACY — 4 × 3 = 12 Kademe)
+  // 4. DİPLOMATİK MİRAS (DIPLOMACY — 4 × 5 = 20 Kademe)
   {
     id: 'CONQUEST_CLAIMS',
     branch: 'DIPLOMACY',
     name: 'Fetih Hukuku & Hak İddiası',
     description:
       'Barış konferanslarında eyaletlerin savaş skoru bedelini düşürür ve fetihlerden kaynaklanan agresif genişlemeyi azaltır.',
-    maxTier: 3,
-    tierCosts: [80, 165, 270],
+    maxTier: 5,
+    tierCosts: [80, 165, 270, 400, 550],
     tierSummaries: [
       'Barış Eyalet Puanı -%6 · Agresif Genişleme -%5',
       'Barış Eyalet Puanı -%12 · Agresif Genişleme -%10',
       'Barış Eyalet Puanı -%18 · Agresif Genişleme -%15',
+      'Barış Eyalet Puanı -%24 · Agresif Genişleme -%20',
+      'Barış Eyalet Puanı -%30 · Agresif Genişleme -%25',
     ],
   },
   {
@@ -205,13 +231,15 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     branch: 'DIPLOMACY',
     name: 'Hariciye & Elçilik Teşkilatı',
     description:
-      'Kalıcı elçilikler kurarak günlük diplomasi puanı üretimini ve diplomatik teklif kabul şansını artırır.',
-    maxTier: 3,
-    tierCosts: [60, 125, 210],
+      'Kalıcı elçilikler kurarak günlük diplomasi puanı üretimini, ittifak kapasitesini ve diplomatik teklif kabul şansını artırır.',
+    maxTier: 5,
+    tierCosts: [60, 125, 210, 320, 450],
     tierSummaries: [
       'Günlük Diplomasi +0.25 · Kabul +%3',
-      'Günlük Diplomasi +0.50 · Kabul +%6',
-      'Günlük Diplomasi +0.85 · Kabul +%10',
+      'Günlük Diplomasi +0.50 · İttifak +1 · Kabul +%6',
+      'Günlük Diplomasi +0.85 · Ticaret +1 · Kabul +%10',
+      'Günlük Diplomasi +1.25 · İttifak +2 · Kabul +%14',
+      'Günlük Diplomasi +1.70 · Ticaret +2 · Kabul +%18',
     ],
   },
   {
@@ -220,12 +248,14 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     name: 'İttifak & Haraç Sistemi',
     description:
       'Büyük güçler nezdinde ittifak ağını ve ticari ayrıcalık kotalarını genişleterek diplomatik nüfuzu pekiştirir.',
-    maxTier: 3,
-    tierCosts: [75, 155, 255],
+    maxTier: 5,
+    tierCosts: [75, 155, 255, 380, 530],
     tierSummaries: [
       'Ticaret Kotası +1 · Kabul +%2',
       'İttifak +1 · Ticaret +1 · Kabul +%4',
       'İttifak +2 · Ticaret +2 · Kabul +%6',
+      'İttifak +3 · Ticaret +3 · Kabul +%9',
+      'İttifak +4 · Ticaret +4 · Kabul +%12',
     ],
   },
   {
@@ -234,12 +264,14 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     name: 'Devletler Hukuku & Yumuşama',
     description:
       'Uluslararası meşruiyet zemini kurarak agresif genişleme izini hızla siler ve aylık Medeniyet Mirasını besler.',
-    maxTier: 3,
-    tierCosts: [70, 145, 240],
+    maxTier: 5,
+    tierCosts: [70, 145, 240, 360, 500],
     tierSummaries: [
       'Agresiflik Sönümü +%12 · Miras +%4',
       'Agresiflik Sönümü +%25 · Miras +%8',
       'Agresiflik Sönümü +%40 · Miras +%12',
+      'Agresiflik Sönümü +%58 · Miras +%16',
+      'Agresiflik Sönümü +%78 · Miras +%22',
     ],
   },
 ];
@@ -395,8 +427,8 @@ export function computeNationLegacyBreakdown(
 
   const prosperityTier = getCivilizationLegacyTier(nation, 'IMPERIAL_PROSPERITY');
   const detenteTier = getCivilizationLegacyTier(nation, 'DIPLOMATIC_DETENTE');
-  const prosperityMultMap = [1, 1.08, 1.16, 1.25];
-  const detenteMultMap = [1, 1.04, 1.08, 1.12];
+  const prosperityMultMap = [1, 1.08, 1.16, 1.25, 1.35, 1.46];
+  const detenteMultMap = [1, 1.04, 1.08, 1.12, 1.16, 1.22];
   const legacyGainMult =
     (prosperityMultMap[prosperityTier] ?? 1) *
     (detenteMultMap[detenteTier] ?? 1);
@@ -538,35 +570,35 @@ export function computeCivilizationLegacyModifiers(
     )
   );
 
-  const taxMap = [0, 4, 8, 13];
-  const agriTaxMap = [0, 2, 4, 6];
-  const bureauAssimMap = [1, 1.1, 1.2, 1.32];
-  const bureauUnrestMap = [1, 0.92, 0.84, 0.75];
-  const prospLegacyMap = [1, 1.08, 1.16, 1.25];
-  const prospStabMap = [0, 0.04, 0.08, 0.14];
+  const taxMap = [0, 4, 8, 13, 18, 24];
+  const agriTaxMap = [0, 2, 4, 6, 9, 12];
+  const bureauAssimMap = [1, 1.1, 1.2, 1.32, 1.44, 1.58];
+  const bureauUnrestMap = [1, 0.92, 0.84, 0.75, 0.68, 0.6];
+  const prospLegacyMap = [1, 1.08, 1.16, 1.25, 1.35, 1.46];
+  const prospStabMap = [0, 0.04, 0.08, 0.14, 0.2, 0.28];
 
-  const innoMonthlyMap = [0, 4, 9, 15];
-  const innoSpeedMap = [1, 1.04, 1.08, 1.13];
-  const innoCapMap = [0, 8, 16, 26];
-  const merchMap = [0, 4, 8, 13];
-  const boomProdMap = [0, 3, 6, 10];
-  const boomInfMap = [0, 0.015, 0.03, 0.05];
-  const agriPopMap = [1, 1.12, 1.25, 1.4];
+  const innoMonthlyMap = [0, 4, 9, 15, 22, 30];
+  const innoSpeedMap = [1, 1.04, 1.08, 1.13, 1.18, 1.24];
+  const innoCapMap = [0, 8, 16, 26, 38, 52];
+  const merchMap = [0, 4, 8, 13, 18, 24];
+  const boomProdMap = [0, 3, 6, 10, 15, 20];
+  const boomInfMap = [0, 0.015, 0.03, 0.05, 0.075, 0.1];
+  const agriPopMap = [1, 1.12, 1.25, 1.4, 1.56, 1.75];
 
-  const impDiscMap = [0, 0.03, 0.06, 0.1];
-  const impSiegeMap = [1, 1.07, 1.14, 1.22];
-  const vetAtkMap = [0, 0.03, 0.06, 0.1];
-  const vetDefMap = [0, 0.02, 0.05, 0.08];
-  const tradCapMap = [1, 1.06, 1.13, 1.22];
-  const tradCostMap = [1, 0.95, 0.9, 0.85];
+  const impDiscMap = [0, 0.03, 0.06, 0.1, 0.14, 0.18];
+  const impSiegeMap = [1, 1.07, 1.14, 1.22, 1.3, 1.4];
+  const vetAtkMap = [0, 0.03, 0.06, 0.1, 0.14, 0.18];
+  const vetDefMap = [0, 0.02, 0.05, 0.08, 0.11, 0.15];
+  const tradCapMap = [1, 1.06, 1.13, 1.22, 1.31, 1.42];
+  const tradCostMap = [1, 0.95, 0.9, 0.85, 0.8, 0.75];
 
-  const dipDailyMap = [0, 0.25, 0.5, 0.85];
-  const dipAcceptMap = [0, 3, 6, 10];
-  const hegAllianceMap = [0, 0, 1, 2];
-  const hegTradeMap = [0, 1, 1, 2];
-  const hegAcceptMap = [0, 2, 4, 6];
-  const detAeDecayMap = [1, 1.12, 1.25, 1.4];
-  const detLegacyMap = [1, 1.04, 1.08, 1.12];
+  const dipDailyMap = [0, 0.25, 0.5, 0.85, 1.25, 1.7];
+  const dipAcceptMap = [0, 3, 6, 10, 14, 18];
+  const hegAllianceMap = [0, 0, 1, 2, 3, 4];
+  const hegTradeMap = [0, 1, 1, 2, 3, 4];
+  const hegAcceptMap = [0, 2, 4, 6, 9, 12];
+  const detAeDecayMap = [1, 1.12, 1.25, 1.4, 1.58, 1.78];
+  const detLegacyMap = [1, 1.04, 1.08, 1.12, 1.16, 1.22];
 
   const taxBonusPct = Number(
     (
@@ -722,7 +754,7 @@ export function unlockCivilizationLegacyTier(
   if (currentTier >= def.maxTier) {
     return {
       ok: false,
-      error: `${def.name} zaten azami kademeye (3/3) ulaştı.`,
+      error: `${def.name} zaten azami kademeye (${def.maxTier}/${def.maxTier}) ulaştı.`,
     };
   }
   const cost = def.tierCosts[currentTier];

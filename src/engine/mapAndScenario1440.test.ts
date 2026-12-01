@@ -984,8 +984,11 @@ test('JSON nation tag registry resolves readable tags bidirectionally and popula
   assert.equal(relCount1440, 11, `Expected all 11 historical 1440 starting relations, got ${relCount1440}`);
   const ottByzRel = world1440.relations['300_792'] ?? world1440.relations['792_300'];
   assert.equal(ottByzRel?.score, -70, 'OTT-BYZ starting relation score must be -70');
+  const polLitRel = world1440.relations['440_616'] ?? world1440.relations['616_440'];
+  assert.equal(polLitRel?.isAllied, true, 'POL-LIT must start allied in 1440');
   const hunPolRel = world1440.relations['348_616'] ?? world1440.relations['616_348'];
-  assert.equal(hunPolRel?.isAllied, true, 'HUN-POL must start allied in 1440');
+  assert.equal(hunPolRel?.score, 85, 'HUN-POL must start with +85 relation and non-aggression in 1440');
+  assert.equal(hunPolRel?.hasNonAggression, true);
 
   // 2026 JSON preset populates readable tags
   const world2026 = initializeWorld2026('STANDARD_2026');

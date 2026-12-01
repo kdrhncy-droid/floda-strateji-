@@ -851,3 +851,77 @@ test('Rejecting defensive call-to-arms breaks alliance and evacuates stationed a
   assert.equal(patch.territories?.['A1'].stationedArmies, undefined);
   assert.equal(patch.territories?.['P1'].garrison, 7000);
 });
+
+test('Allied AI armies stationed in player territory automatically withdraw home when no siege or battle is active, while player armies in allied territory stay under player control', () => {
+  const nations = {
+    P: mkFaz3Nation('P', { capitalTerritoryId: 'P1' }),
+    ALLY: mkFaz3Nation('ALLY', { capitalTerritoryId: 'A1' }),
+  };
+  const territories: Record<string, Territory> = {
+    P1: mkFaz3Territory('P1', {
+      ownerId: 'P',
+      garrison: 2500,
+      stationedArmies: [
+        {
+          id: 'stn_ally_in_player',
+          ownerId: 'ALLY',
+          troops: 6000,
+          units: { infantry: 5000, armor: 1000, airDrone: 0 },
+        },
+      ],
+    }),
+    A1: mkFaz3Territory('A1', {
+      ownerId: 'ALLY',
+      garrison: 3000,
+      stationedArmies: [
+        {
+          id: 'stn_player_in_ally',
+          ownerId: 'P',
+          troops: 4000,
+          units: { infantry: 4000, armor: 0, airDrone: 0 },
+        },
+      ],
+    }),
+  };
+  const relKey = relationKey('ALLY', 'P');
+  const relations: Record<string, DiplomaticRelation> = {
+    [relKey]: {
+      nationA: 'ALLY',
+      nationB: 'P',
+      score: 75,
+      isAllied: true,
+      allianceType: 'DEFENSIVE',
+      hasNonAggression: true,
+      hasTradeAgreement: true,
+      hasEmbargo: false,
+      hasMilitaryAccess: true,
+      truceUntilTick: 0,
+    },
+  };
+
+  const next = computeGameTick({
+    tick: 10,
+    hour: 0,
+    hoursStep: 6,
+    speed: 3,
+    gameMode: 'EMPIRES_1440',
+    playerNationId: 'P',
+    nations,
+    territories,
+    relations,
+    wars: [],
+    battles: [],
+    movements: [],
+    newsEvents: [],
+    settings: DEFAULT_GAME_SETTINGS,
+  });
+
+  // Allied AI army inside player's province P1 is automatically returned to ALLY's home province A1
+  assert.equal(next.territories['P1'].stationedArmies, undefined);
+  assert.equal(next.territories['A1'].garrison, 3000 + 6000);
+  // Player's own stationed army inside allied province A1 remains untouched under player control
+  assert.equal(next.territories['A1'].stationedArmies?.length, 1);
+  assert.equal(next.territories['A1'].stationedArmies?.[0].ownerId, 'P');
+  assert.equal(next.territories['A1'].stationedArmies?.[0].troops, 4000);
+});
+

@@ -443,16 +443,30 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
             castleWallHp: wallHp,
             siege: null,
           };
-          const updatedTerr =
-            reliefSurvivors > 0
-              ? stationArmyInTerritory(
-                  baseTerr,
-                  btl.defenderReliefOwnerId,
-                  reliefSurvivors,
-                  reliefUnits
-                )
-              : baseTerr;
-          ctx.writeTerritory(target.id, updatedTerr);
+          if (
+            reliefSurvivors > 0 &&
+            btl.defenderReliefOwnerId !== playerNationId &&
+            btl.defenderReliefOwnerId !== baseTerr.ownerId
+          ) {
+            ctx.writeTerritory(target.id, baseTerr);
+            ctx.returnAttackerTroopsHome({
+              attackerId: btl.defenderReliefOwnerId,
+              troops: reliefSurvivors,
+              units: reliefUnits,
+              nearTerritoryId: target.id,
+            });
+          } else {
+            const updatedTerr =
+              reliefSurvivors > 0
+                ? stationArmyInTerritory(
+                    baseTerr,
+                    btl.defenderReliefOwnerId,
+                    reliefSurvivors,
+                    reliefUnits
+                  )
+                : baseTerr;
+            ctx.writeTerritory(target.id, updatedTerr);
+          }
         } else {
           ctx.writeTerritory(target.id, {
             ...target,
@@ -881,6 +895,7 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
       const wartimeAi = evaluateWartimeAiOperations({
         nextTick,
         playerNationId,
+        humanNationIds: ctx.humanNationIds,
         nations: ctx.nextNations,
         territories: ctx.nextTerritories,
         relations: ctx.nextRelations,

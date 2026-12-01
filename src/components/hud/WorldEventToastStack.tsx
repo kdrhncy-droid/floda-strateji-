@@ -16,6 +16,9 @@ interface WorldEventToastStackProps {
   isDrawerOpen?: boolean;
   onDismissToast?: () => void;
   onOpenNewsFeed: () => void;
+  unreadNewspaperCount?: number;
+  latestNewspaperYear?: number;
+  onOpenAnnualNewspaper?: () => void;
 }
 
 interface ActiveLiveToast {
@@ -71,15 +74,16 @@ function getEventAccent(type: WorldNewsEvent['type']): {
 }
 
 /**
- * Unified Age of History 3 Horizontal Compact Notification Ribbon (Right Side Only).
- * Eliminates duplicate left/right war notifications and displays all alerts in a
- * sleek, compact horizontal AoH3 dark-parchment & gold bar on the right.
+ * Unified Horizontal Compact Notification Ribbon & Annual Newspaper Badge (Right Side Above Minimap).
  */
 export const WorldEventToastStack: React.FC<WorldEventToastStackProps> = ({
   newsEvents,
   toastMessage,
   onDismissToast,
   onOpenNewsFeed,
+  unreadNewspaperCount = 0,
+  latestNewspaperYear,
+  onOpenAnnualNewspaper,
 }) => {
   const seenIdsRef = useRef<Set<string>>(new Set());
   const initializedRef = useRef(false);
@@ -133,7 +137,7 @@ export const WorldEventToastStack: React.FC<WorldEventToastStackProps> = ({
   // When a direct toastMessage is active, suppress redundant simultaneous liveToast so only ONE compact notification renders on the right
   const visibleNewsToasts = toastMessage ? [] : liveToasts;
 
-  if (!toastMessage && visibleNewsToasts.length === 0) {
+  if (!toastMessage && visibleNewsToasts.length === 0 && unreadNewspaperCount <= 0) {
     return null;
   }
 
@@ -141,9 +145,64 @@ export const WorldEventToastStack: React.FC<WorldEventToastStackProps> = ({
     <div
       data-testid="world-event-toast-stack"
       aria-live="polite"
-      className="hud-world-toast-stack relative pointer-events-none flex flex-col items-end gap-1 w-[176px] sm:w-[228px]"
+      className="hud-world-toast-stack relative pointer-events-none flex flex-col items-end gap-1.5 w-[176px] sm:w-[228px]"
     >
-      {/* Unified AoH3 Horizontal Action / War Toast Ribbon (sits directly above Minimap, always under open menus) */}
+      {/* Annual Newspaper Badge Above Minimap (accumulates unread editions, expires after ~2.5 months if unopened) */}
+      {unreadNewspaperCount > 0 && onOpenAnnualNewspaper && (
+        <button
+          type="button"
+          data-testid="minimap-newspaper-badge"
+          onClick={onOpenAnnualNewspaper}
+          aria-label={`Okunmamış Yıllık Gazete (${unreadNewspaperCount} baskı)`}
+          title={
+            latestNewspaperYear
+              ? `${latestNewspaperYear} Yılbaşı Özel Gazetesi (${unreadNewspaperCount} okunmamış baskı)`
+              : `Yıllık Gazete (${unreadNewspaperCount} okunmamış baskı)`
+          }
+          className="pointer-events-auto group relative flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#231b12]/95 to-[#15100b]/95 border-2 border-[#d4af37]/75 hover:border-[#f0cf7b] px-2.5 py-1.5 shadow-[0_10px_28px_rgba(0,0,0,0.85)] transition-all hover:scale-[1.03] active:scale-95 cursor-pointer"
+        >
+          {/* Tilted miniature parchment newspaper icon */}
+          <div className="relative w-8 h-9 rounded-md bg-gradient-to-br from-[#e7d7b6] via-[#d2be96] to-[#b59d72] border border-[#6e5632] shadow-md -rotate-6 group-hover:rotate-0 transition-transform flex flex-col px-1 py-0.5 shrink-0">
+            <div className="text-[6.5px] font-black tracking-tighter text-[#2c2011] border-b border-[#5a4628]/60 leading-none pb-0.5 text-center font-serif">
+              NEWS
+            </div>
+            <div className="mt-0.5 flex gap-0.5 items-start">
+              <div className="w-2.5 h-2.5 rounded-[1px] bg-[#6b5230]/75 shrink-0" />
+              <div className="flex-1 flex flex-col gap-[1.5px]">
+                <div className="h-[1.5px] w-full bg-[#3f2e18]/80 rounded-full" />
+                <div className="h-[1.5px] w-4/5 bg-[#3f2e18]/70 rounded-full" />
+                <div className="h-[1.5px] w-full bg-[#3f2e18]/65 rounded-full" />
+              </div>
+            </div>
+            <div className="mt-0.5 flex flex-col gap-[1.5px]">
+              <div className="h-[1.5px] w-full bg-[#3f2e18]/65 rounded-full" />
+              <div className="h-[1.5px] w-3/4 bg-[#3f2e18]/55 rounded-full" />
+            </div>
+          </div>
+
+          <div className="flex flex-col items-start text-left min-w-0 pr-1">
+            <span className="text-[9px] font-extrabold uppercase tracking-wider text-[#e8c674] leading-none">
+              {latestNewspaperYear ? `${latestNewspaperYear} BASKISI` : 'YILLIK BASIN'}
+            </span>
+            <span className="text-[11px] font-bold text-[#faf1de] leading-tight truncate mt-0.5">
+              Dünya & Yerel Basın
+            </span>
+            <span className="text-[8.5px] text-[#bfa982] leading-none mt-0.5">
+              Okumak için tıkla
+            </span>
+          </div>
+
+          {/* Unread edition counter badge */}
+          <span
+            data-testid="minimap-newspaper-unread-count"
+            className="min-w-[20px] h-5 px-1.5 rounded-full bg-gradient-to-b from-rose-500 to-rose-700 border border-amber-200/80 text-[10px] font-black font-mono-num text-white flex items-center justify-center shadow-md shrink-0"
+          >
+            {unreadNewspaperCount}
+          </span>
+        </button>
+      )}
+
+      {/* Unified Horizontal Action / War Toast Ribbon (sits directly above Minimap, always under open menus) */}
       {toastMessage && (
         <div
           role="status"

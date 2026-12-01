@@ -222,8 +222,10 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
         {/* Scrollable Body */}
         {drawerSizeMode !== 'MINIMIZED' && (
           <div
-            className={`hud-drawer-body p-3 sm:p-4 overflow-y-auto overflow-x-hidden flex-1 min-h-0 ${
-              activeTab === 'CONSTRUCTION' ? 'lg:overflow-hidden' : 'space-y-4'
+            className={`hud-drawer-body p-3 sm:p-4 overflow-x-hidden flex-1 min-h-0 ${
+              activeTab === 'CONSTRUCTION'
+                ? 'overflow-hidden flex flex-col'
+                : 'overflow-y-auto space-y-4'
             }`}
           >
             {activeTab === 'TERRITORY' && <ProvinceDrawer {...props} />}

@@ -69,6 +69,8 @@ export function isNavalFleetVisible(params: {
     fogOfWarEnabled,
     visibleTerritoryIds,
     zoomK,
+    minPlayerZoom,
+    minForeignZoom,
     selectedNavalFleetId,
   } = params;
 
@@ -77,8 +79,8 @@ export function isNavalFleetVisible(params: {
   const isSelected = fleet.id === selectedNavalFleetId;
   const isPlayer = fleet.ownerId === playerNationId;
 
-  // Player fleets appear immediately at regional/campaign-start zoom (2.45x) while hiding on global view
-  const threshold = isPlayer ? 1.85 : 2.35;
+  // Match army zoom-LOD thresholds exactly so fleets & land armies appear/hide at the same zoom level
+  const threshold = isPlayer ? minPlayerZoom : minForeignZoom;
   if (!isSelected && zoomK < threshold) return false;
 
   if (!isPlayer && fogOfWarEnabled && visibleTerritoryIds) {

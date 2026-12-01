@@ -135,9 +135,9 @@ export interface CivilizationLegacyDefinition {
   branch: CivilizationLegacyBranch;
   name: string;
   description: string;
-  maxTier: 3;
-  tierCosts: [number, number, number];
-  tierSummaries: [string, string, string];
+  maxTier: 5;
+  tierCosts: [number, number, number, number, number];
+  tierSummaries: [string, string, string, string, string];
 }
 
 export type UnitType = 'infantry' | 'armor' | 'airDrone';
@@ -483,6 +483,8 @@ export interface Territory {
    */
   isDenseSubDistrict?: boolean;
   isCoastal?: boolean;
+  /** Verified open-water anchorage coordinate right off this coastal territory's shoreline */
+  portAnchor?: [number, number];
   terrain?: TerrainType;
   fiefLordId?: string | null;
   fiefRetinueGranted?: boolean;
@@ -1232,6 +1234,8 @@ export interface AnnualNewspaperEdition {
   id: string;
   year: number;
   tick: number;
+  issuedTick?: number;
+  expiresAtTick?: number;
   dateStr: string;
   gameMode: GameModeId;
   topPowers: AnnualNewspaperTopPower[];

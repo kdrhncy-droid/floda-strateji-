@@ -20,6 +20,7 @@ import {
 import {
   getArmyVisibilityZoomThresholds,
   getMapLabelThresholds,
+  shouldRenderConstructionBadgeOnMap,
   shouldRenderProductionQueueBadge,
 } from './mapLabelsAndUnitsRenderer';
 import {
@@ -265,6 +266,13 @@ test('shouldRenderProductionQueueBadge & army thresholds hide armies/badges acro
   assert.equal(shouldRenderProductionQueueBadge(2.45, detailedLabels, detailedArmy), false);
   assert.equal(shouldRenderProductionQueueBadge(3.84, detailedLabels, detailedArmy), false);
   assert.equal(shouldRenderProductionQueueBadge(3.85, detailedLabels, detailedArmy), true);
+
+  // Construction badges on cities are visible ONLY while the Construction Menu is open and disappear when exiting
+  assert.equal(shouldRenderConstructionBadgeOnMap(1.2, true), true);
+  assert.equal(shouldRenderConstructionBadgeOnMap(3.5, true), true);
+  assert.equal(shouldRenderConstructionBadgeOnMap(5.0, true), true);
+  assert.equal(shouldRenderConstructionBadgeOnMap(1.2, false), false);
+  assert.equal(shouldRenderConstructionBadgeOnMap(5.0, false), false);
 });
 
 test('snowEffectRenderer activates realistic winter snowfall over cold/alpine latitudes and excludes deserts & summer hemispheres', () => {

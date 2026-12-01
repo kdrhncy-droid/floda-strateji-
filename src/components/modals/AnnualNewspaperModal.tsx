@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -21,6 +21,7 @@ import { sound } from '../../utils/soundEngine';
 
 interface AnnualNewspaperModalProps {
   edition: AnnualNewspaperEdition | null;
+  editions?: AnnualNewspaperEdition[];
   isOpen: boolean;
   playerNationId: string;
   nations: Record<string, Nation>;
@@ -29,13 +30,34 @@ interface AnnualNewspaperModalProps {
 }
 
 export const AnnualNewspaperModal: React.FC<AnnualNewspaperModalProps> = ({
-  edition,
+  edition: propEdition,
+  editions,
   isOpen,
   playerNationId,
   nations,
   onClose,
   onInspectNation,
 }) => {
+  const availableEditions =
+    editions && editions.length > 0
+      ? editions
+      : propEdition
+      ? [propEdition]
+      : [];
+  const [selectedIndex, setSelectedIndex] = useState<number>(
+    Math.max(0, availableEditions.length - 1)
+  );
+
+  useEffect(() => {
+    if (isOpen) {
+      setSelectedIndex(Math.max(0, availableEditions.length - 1));
+    }
+  }, [isOpen, availableEditions.length]);
+
+  const edition =
+    availableEditions[Math.min(selectedIndex, availableEditions.length - 1)] ||
+    propEdition;
+
   const dialogRef = useAccessibleDialog(Boolean(isOpen && edition), onClose);
 
   if (!isOpen || !edition) return null;
@@ -83,6 +105,11 @@ export const AnnualNewspaperModal: React.FC<AnnualNewspaperModalProps> = ({
                   <span className="font-mono-num text-[11px] text-[#b8a990]">
                     {edition.dateStr}
                   </span>
+                  {availableEditions.length > 1 && (
+                    <span className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/45 text-[10px] font-bold text-amber-200">
+                      {availableEditions.length} Birikmiş Baskı
+                    </span>
+                  )}
                 </div>
                 <h2
                   id="annual-newspaper-title"
@@ -109,6 +136,35 @@ export const AnnualNewspaperModal: React.FC<AnnualNewspaperModalProps> = ({
               <X className="w-5 h-5" />
             </button>
           </div>
+
+          {availableEditions.length > 1 && (
+            <div
+              data-testid="annual-newspaper-edition-tabs"
+              className="mt-2.5 pt-2 border-t border-[#caa15a]/25 flex items-center gap-1.5 overflow-x-auto"
+            >
+              {availableEditions.map((ed, idx) => {
+                const isSelected = idx === selectedIndex;
+                return (
+                  <button
+                    key={`${ed.year}-${ed.tick}`}
+                    type="button"
+                    data-testid={`annual-newspaper-tab-${ed.year}`}
+                    onClick={() => {
+                      sound.playNewspaper();
+                      setSelectedIndex(idx);
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer shrink-0 ${
+                      isSelected
+                        ? 'bg-[#caa15a] text-[#16120d] shadow-sm'
+                        : 'bg-[#211a12] text-[#d6c5a9] border border-[#caa15a]/35 hover:border-[#caa15a]/70'
+                    }`}
+                  >
+                    {ed.year} Baskısı
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Two-Column Broadsheet Body: Left = World Press, Right = Local Press */}

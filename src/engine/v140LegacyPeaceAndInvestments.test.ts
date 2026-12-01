@@ -680,7 +680,7 @@ test('v1.4.0: Map hides armies when viewing countries from afar (zoomed-out LOD)
           researchInvestmentTier: 9,
           civilizationLegacies: {
             EFFICIENT_INFRASTRUCTURE: 3,
-            CENTRALIZED_COMMAND: 99, // clamped to 3 (CIVILIZATION_LEGACY_MAX_TIER)
+            CENTRALIZED_COMMAND: 99, // clamped to 5 (CIVILIZATION_LEGACY_MAX_TIER)
           },
         },
       },
@@ -698,7 +698,7 @@ test('v1.4.0: Map hides armies when viewing countries from afar (zoomed-out LOD)
   assert.equal(hydrated.nations['792'].economyInvestmentTier, 10); // clamped to MAX_NATIONAL_INVESTMENT_TIER (10)
   assert.equal(hydrated.nations['792'].researchInvestmentTier, 9);
   assert.equal(hydrated.nations['792'].civilizationLegacies?.EFFICIENT_INFRASTRUCTURE, 3);
-  assert.equal(hydrated.nations['792'].civilizationLegacies?.CENTRALIZED_COMMAND, 3);
+  assert.equal(hydrated.nations['792'].civilizationLegacies?.CENTRALIZED_COMMAND, 5);
   assert.equal(hydrated.territories['792'].economyInvested, 90); // clamped to province max economy investment cap
   assert.equal(hydrated.territories['792'].buildings.monument, 2);
   assert.equal(hydrated.territories['792'].buildings.nationalMuseum, 1);

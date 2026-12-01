@@ -101,7 +101,7 @@ test('v1.5.0: Day-0 scenario diplomacy normalizes all nations within alliance/tr
   }
 });
 
-test('v1.5.0: Alliance & trade quotas scale with state size and legacies, and block over-quota pacts', () => {
+test('v1.5.0: Alliance & trade quotas start at baseAlliances = 1 for ALL nations and expand only via Legacies or Techs', () => {
   const territories: Record<string, Territory> = {
     A_1: mkTestProvince('A_1', 'A', [29, 41], true, ['B_1', 'C_1']),
     B_1: mkTestProvince('B_1', 'B', [30, 41], true, ['A_1']),
@@ -113,10 +113,35 @@ test('v1.5.0: Alliance & trade quotas scale with state size and legacies, and bl
     C: mkTestNation('C', 'DEMOCRACY'),
   };
 
-  // 1-province minor power gets maxAlliances = 1, maxTradePacts = 2
+  // Both 1-province minor power and 25-province empire start at maxAlliances = 1 without legacies/techs
   const baseQuotaA = computeNationDiplomaticQuotas(nations.A, territories);
   assert.equal(baseQuotaA.maxAlliances, 1);
   assert.equal(baseQuotaA.maxTradePacts, 2);
+
+  const bigTerrs: Record<string, Territory> = { ...territories };
+  for (let i = 2; i <= 25; i++) {
+    bigTerrs[`A_${i}`] = mkTestProvince(`A_${i}`, 'A', [29 + i * 0.1, 41]);
+  }
+  const bigQuotaA = computeNationDiplomaticQuotas(nations.A, bigTerrs);
+  assert.equal(
+    bigQuotaA.maxAlliances,
+    1,
+    'Even a 25-province empire must have maxAlliances = 1 before legacies/techs'
+  );
+
+  // Techs adm_4, adm_6, adm_10 and Legacies DIPLOMATIC_CORPS / ALLIANCE_HEGEMONY expand alliance limit
+  const techAndLegacyQuota = computeNationDiplomaticQuotas(
+    {
+      ...nations.A,
+      unlockedTechs: ['adm_4', 'adm_6', 'adm_10'],
+      civilizationLegacies: { DIPLOMATIC_CORPS: 4, ALLIANCE_HEGEMONY: 5 },
+    },
+    bigTerrs
+  );
+  assert.ok(
+    techAndLegacyQuota.maxAlliances >= 7,
+    `Legacies + Admin Techs must expand maxAlliances (got ${techAndLegacyQuota.maxAlliances})`
+  );
 
   const relAB: DiplomaticRelation = {
     nationA: 'A',
@@ -299,7 +324,7 @@ test('v1.5.0: Intercontinental distance and harsh ideological opposition block u
 
 test('v1.5.0: 5-year alliances renew at high trust, expire into 1y truce when cooled, and enforce broken-pact truces', () => {
   const nations: Record<string, Nation> = {
-    A: mkTestNation('A', 'DEMOCRACY'),
+    A: mkTestNation('A', 'DEMOCRACY', { unlockedTechs: ['adm_4'] }),
     B: mkTestNation('B', 'DEMOCRACY'),
     C: mkTestNation('C', 'DEMOCRACY'),
   };

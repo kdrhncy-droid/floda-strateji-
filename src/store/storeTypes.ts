@@ -112,6 +112,8 @@ export interface GameStoreState {
   recentRecruitFeedback: RecruitFeedbackEvent | null;
   showNewsDrawer: boolean;
   latestAnnualNewspaper: AnnualNewspaperEdition | null;
+  unreadAnnualNewspapers: AnnualNewspaperEdition[];
+  viewingAnnualNewspapers: AnnualNewspaperEdition[];
   showAnnualNewspaperModal: boolean;
   showSystemModal: boolean;
   campaignOutcome: 'VICTORY' | 'DEFEAT' | null;

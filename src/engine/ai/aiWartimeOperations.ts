@@ -41,6 +41,7 @@ import {
 export function evaluateWartimeAiOperations(params: {
   nextTick: number;
   playerNationId: string;
+  humanNationIds?: string[];
   nations: Record<string, Nation>;
   territories: Record<string, Territory>;
   relations: Record<string, DiplomaticRelation>;
@@ -57,6 +58,7 @@ export function evaluateWartimeAiOperations(params: {
   const {
     nextTick,
     playerNationId,
+    humanNationIds,
     nations,
     territories,
     relations,
@@ -72,6 +74,9 @@ export function evaluateWartimeAiOperations(params: {
   } = params;
 
   if (wars.length === 0) return null;
+  const humanSet = new Set<string>(
+    [playerNationId, ...(humanNationIds ?? [])].filter(Boolean)
+  );
 
   // Build O(1) enemy lookup sets and distinguish primary war leaders from secondary co-belligerent allies
   const warAiSet = new Set<string>();
@@ -99,7 +104,7 @@ export function evaluateWartimeAiOperations(params: {
     const attSide = w.attackers.length > 0 ? w.attackers : [w.attackerId];
     const defSide = w.defenders.length > 0 ? w.defenders : [w.defenderId];
     for (const a of attSide) {
-      if (a && a !== playerNationId && nations[a] && !nations[a].isEliminated) {
+      if (a && !humanSet.has(a) && nations[a] && !nations[a].isEliminated) {
         warAiSet.add(a);
       }
       if (w.defenderId) {
@@ -111,7 +116,7 @@ export function evaluateWartimeAiOperations(params: {
       }
     }
     for (const d of defSide) {
-      if (d && d !== playerNationId && nations[d] && !nations[d].isEliminated) {
+      if (d && !humanSet.has(d) && nations[d] && !nations[d].isEliminated) {
         warAiSet.add(d);
       }
       if (w.attackerId) {
@@ -122,14 +127,14 @@ export function evaluateWartimeAiOperations(params: {
       addEnemyEdge(w.attackerId, w.defenderId, true);
       addEnemyEdge(w.defenderId, w.attackerId, true);
       if (
-        w.attackerId !== playerNationId &&
+        !humanSet.has(w.attackerId) &&
         nations[w.attackerId] &&
         !nations[w.attackerId].isEliminated
       ) {
         warAiSet.add(w.attackerId);
       }
       if (
-        w.defenderId !== playerNationId &&
+        !humanSet.has(w.defenderId) &&
         nations[w.defenderId] &&
         !nations[w.defenderId].isEliminated
       ) {

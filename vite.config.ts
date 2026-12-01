@@ -52,7 +52,7 @@ export default defineConfig(() => {
           skipWaiting: true,
           navigateFallback: '/index.html',
           navigateFallbackAllowlist: [/^\/($|\?)/, /^\/[^.]*$/],
-          navigateFallbackDenylist: [/^\/api\//, /^\/version\.json$/],
+          navigateFallbackDenylist: [/^\/api\//, /^\/ws\b/, /^\/version\.json$/],
           ignoreURLParametersMatching: [/.*/],
           globPatterns: [
             '**/*.{js,css,html,ico,svg,json,woff,woff2}',

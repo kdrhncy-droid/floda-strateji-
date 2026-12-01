@@ -28,6 +28,11 @@ import {
   calculateNationEconomy,
   computeNationEconomySummary,
 } from '../../../engine/simulationEngine';
+import {
+  CIVILIZATION_LEGACIES,
+  CIVILIZATION_LEGACY_MAX_TIER,
+  computeCivilizationLegacyModifiers,
+} from '../../../engine/civilizationLegacyEngine';
 import { useLongPress } from '../../common/EconomySourcesPopover';
 import { NationFlagCanvasBadge } from '../../../map/nationFlagRenderer';
 import { sound } from '../../../utils/soundEngine';
@@ -134,52 +139,102 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
     label: string;
     emblemId: AoH3PaintedEmblemId;
     colorClass: string;
+    emptyText: string;
     entries: typeof summary.activeWars;
   }> = [
     {
       key: 'wars',
-      label: 'Savaşta',
+      label: 'Aktif Savaşlar',
       emblemId: 'war',
       colorClass: 'border-rose-500/50 bg-rose-950/35 hover:border-rose-400',
+      emptyText: 'Aktif savaş yok',
       entries: summary.activeWars,
     },
     {
       key: 'offensive',
-      label: 'Tam İttifak',
+      label: 'Müttefikler (Tam İttifak)',
       emblemId: 'offensive_pact',
       colorClass: 'border-[#caa15a]/50 bg-[#1b1510] hover:border-[#e0b86e]',
+      emptyText: 'Tam ittifak yok',
       entries: summary.offensiveAllies,
     },
     {
       key: 'defensive',
-      label: 'Savunma Paktı',
+      label: 'Savunma Paktları',
       emblemId: 'defensive_pact',
       colorClass: 'border-[#caa15a]/45 bg-[#1b1510] hover:border-[#e0b86e]',
+      emptyText: 'Savunma paktı yok',
       entries: summary.defensivePacts,
     },
     {
-      key: 'trade',
-      label: 'Ticaret',
-      emblemId: 'trade',
-      colorClass: 'border-[#caa15a]/45 bg-[#1b1510] hover:border-[#e0b86e]',
-      entries: summary.tradePartners,
+      key: 'vassals',
+      label: 'Vasallar',
+      emblemId: 'vassal',
+      colorClass: 'border-[#caa15a]/50 bg-[#1b1510] hover:border-[#e0b86e]',
+      emptyText: 'Bağlı vasal yok',
+      entries: summary.vassals,
+    },
+    {
+      key: 'truce',
+      label: 'Barış Anlaşmaları (Ateşkes)',
+      emblemId: 'non_aggression',
+      colorClass: 'border-[#caa15a]/40 bg-[#1b1510] hover:border-[#e0b86e]',
+      emptyText: 'Aktif ateşkes yok',
+      entries: summary.activeTruces,
     },
     {
       key: 'nap',
-      label: 'Saldırmazlık',
+      label: 'Saldırmazlık Paktları',
       emblemId: 'non_aggression',
       colorClass: 'border-[#caa15a]/35 bg-[#1b1510] hover:border-[#e0b86e]',
+      emptyText: 'Saldırmazlık paktı yok',
       entries: summary.nonAggressionPacts,
     },
     {
-      key: 'vassals',
-      label: 'Vasal',
-      emblemId: 'vassal',
-      colorClass: 'border-[#caa15a]/50 bg-[#1b1510] hover:border-[#e0b86e]',
-      entries: summary.vassals,
+      key: 'access',
+      label: 'Askerî Geçiş Paktları',
+      emblemId: 'army',
+      colorClass: 'border-[#caa15a]/35 bg-[#1b1510] hover:border-[#e0b86e]',
+      emptyText: 'Geçiş izni yok',
+      entries: summary.militaryAccess,
+    },
+    {
+      key: 'trade',
+      label: 'Ticaret Anlaşmaları',
+      emblemId: 'trade',
+      colorClass: 'border-[#caa15a]/45 bg-[#1b1510] hover:border-[#e0b86e]',
+      emptyText: 'Ticaret anlaşması yok',
+      entries: summary.tradePartners,
+    },
+    {
+      key: 'embargoes',
+      label: 'Ticaret Ambargoları',
+      emblemId: 'trade',
+      colorClass: 'border-rose-500/40 bg-rose-950/25 hover:border-rose-400',
+      emptyText: 'Aktif ambargo yok',
+      entries: summary.embargoes,
+    },
+    {
+      key: 'friendly',
+      label: 'Dost Ülkeler (≥ +25)',
+      emblemId: 'non_aggression',
+      colorClass: 'border-emerald-500/40 bg-emerald-950/20 hover:border-emerald-400',
+      emptyText: 'Dost ülke yok',
+      entries: summary.friendlyNations,
+    },
+    {
+      key: 'hostile',
+      label: 'Düşmanlar / Rakipler (≤ -25)',
+      emblemId: 'war',
+      colorClass: 'border-rose-500/40 bg-rose-950/25 hover:border-rose-400',
+      emptyText: 'Hasım ülke yok',
+      entries: summary.hostileNations,
     },
   ];
-  const quickPactGroups = allQuickPactGroups.filter((g) => g.entries.length > 0);
+  const quickPactGroups = [
+    ...allQuickPactGroups.filter((g) => g.entries.length > 0),
+    ...allQuickPactGroups.filter((g) => g.entries.length === 0),
+  ];
 
   const stabilityPct = Math.max(
     0,
@@ -201,6 +256,10 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
       ) / 1000
     )
   );
+
+  const legMods = computeCivilizationLegacyModifiers(summary.nation);
+  const maxLegacyTiers =
+    CIVILIZATION_LEGACIES.length * CIVILIZATION_LEGACY_MAX_TIER;
 
   const nationStatEmblems: AoH3StatEmblemItem[] = [
     {
@@ -239,10 +298,18 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
     {
       key: 'tech',
       emblemId: 'tech',
-      shortValue: String(techMetrics.techLevel),
+      shortValue: `Sv.${techMetrics.techLevel} · ${techCount}`,
       valueColorClass: 'text-sky-300',
-      label: 'Teknoloji Seviyesi',
-      detail: `Seviye ${techMetrics.techLevel}/${techMetrics.maxTechLevel} (${techCount} Araştırma · +${techMetrics.monthlyTechGrowth}/ay)`,
+      label: 'Teknoloji Seviyesi ve Araştırma',
+      detail: `Seviye ${techMetrics.techLevel}/${techMetrics.maxTechLevel} (${techCount} Araştırma Açıldı · +${techMetrics.monthlyTechGrowth}/ay)`,
+    },
+    {
+      key: 'legacy',
+      emblemId: 'legacy',
+      shortValue: `${legMods.totalUnlockedLegacyTiers}/${maxLegacyTiers}`,
+      valueColorClass: 'text-amber-300',
+      label: 'Açılan Medeniyet Mirası',
+      detail: `${legMods.totalUnlockedLegacyTiers}/${maxLegacyTiers} Medeniyet Mirası Kademesi Açıldı`,
     },
     {
       key: 'treasury',
@@ -265,12 +332,25 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
       emblemId: 'nav_government',
       shortValue: `%${stabilityPct}`,
       valueColorClass: stabilityPct < 45 ? 'text-rose-300' : 'text-[#f6ecd7]',
-      label: 'İstikrar ve Agresif Genişleme',
-      detail: `İstikrar: %${stabilityPct} · Agresif Genişleme (AE): %${aePct}`,
+      label: 'Devlet İstikrarı',
+      detail: `İstikrar: %${stabilityPct}`,
+    },
+    {
+      key: 'ae',
+      emblemId: 'war',
+      shortValue: `%${aePct}`,
+      valueColorClass:
+        aePct >= 75
+          ? 'text-rose-400'
+          : aePct >= 40
+          ? 'text-amber-300'
+          : 'text-[#f6ecd7]',
+      label: 'Agresif Genişleme (Koalisyon Riski)',
+      detail: `Agresif Genişleme (AE): %${aePct} / 100 · Savaş Yorgunluğu: %${Math.round(summary.nation.warExhaustion || 0)}`,
     },
     {
       key: 'rank',
-      emblemId: 'legacy',
+      emblemId: 'vassal',
       shortValue: `#${worldRank}`,
       valueColorClass: 'text-[#e0b86e]',
       label: 'Dünya Güç Sıralaması',
@@ -453,6 +533,18 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
             </span>
             <span className="text-[#5d5243]" aria-hidden="true">·</span>
             <span
+              title="Aktif Savunma Paktları"
+              className="text-[#e0b86e] inline-flex items-center gap-1"
+            >
+              <AoH3PaintedEmblem
+                id="defensive_pact"
+                size="xs"
+                fallback={<AoH3GlyphSvg name="shield" className="w-3 h-3 shrink-0" />}
+              />
+              <span>Savunma {summary.defensivePacts.length}</span>
+            </span>
+            <span className="text-[#5d5243]" aria-hidden="true">·</span>
+            <span
               title={`${summary.quotas.tierLabel} Ticaret Kontenjanı`}
               className="text-[#e0b86e] inline-flex items-center gap-1"
             >
@@ -466,34 +558,65 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
                 {summary.quotas.maxTradePacts}
               </span>
             </span>
-          </div>
-        </div>
-
-        {quickPactGroups.length === 0 ? (
-          <div className="flex items-center justify-between gap-2 text-[11px] text-[#9b8e78] bg-[#1a1611] rounded-lg px-3 py-2 border border-[#2d261e]">
-            <span>Henüz aktif savaş, ittifak veya pakt bulunmuyor.</span>
             <button
               type="button"
               onClick={() => {
                 sound.playClick();
                 onOpenDiplomacyTab();
               }}
-              className="text-[#e0b86e] font-bold hover:underline shrink-0 cursor-pointer"
+              className="ml-1 text-[10.5px] font-sans font-bold text-[#e0b86e] hover:underline cursor-pointer"
             >
-              İlişkiler →
+              İlişki Ağı →
             </button>
           </div>
-        ) : (
-          <div className="space-y-2.5">
-            {quickPactGroups.map((grp) => (
-              <div key={grp.key} className="space-y-1.5">
-                <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#cfc3ae]">
+        </div>
+
+        {summary.overlord && (
+          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#1b1510] border border-[#caa15a]/45 text-[11px]">
+            <span className="font-bold text-[#e0b86e]">
+              Bağlı Olduğu Üst Devlet (Metbu):
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                sound.playClick();
+                onSelectInspectedNation(summary.overlord!.id);
+              }}
+              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#251d14] hover:bg-[#31261a] border border-[#caa15a]/40 text-[#fbf4e4] font-bold cursor-pointer"
+            >
+              <NationFlagCanvasBadge
+                nationId={summary.overlord.id}
+                flagCode={summary.overlord.flagCode}
+                color={summary.overlord.color}
+                width={20}
+                height={13}
+              />
+              <span>{cleanNationName(summary.overlord.name)}</span>
+            </button>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {quickPactGroups.map((grp) => (
+            <div
+              key={grp.key}
+              data-testid={`overview-pact-group-${grp.key}`}
+              className="rounded-lg bg-[#17130e] border border-[#2d261e] p-2 space-y-1.5"
+            >
+              <div className="flex items-center justify-between gap-1.5 text-[11px] font-bold text-[#cfc3ae]">
+                <div className="flex items-center gap-1.5 min-w-0">
                   <AoH3PaintedEmblem id={grp.emblemId} size="xs" />
-                  <span>{grp.label}</span>
-                  <span className="font-mono-num text-[#9b8e78]">
-                    ({grp.entries.length})
-                  </span>
+                  <span className="truncate">{grp.label}</span>
                 </div>
+                <span className="font-mono-num text-[#9b8e78] shrink-0">
+                  {grp.entries.length}
+                </span>
+              </div>
+              {grp.entries.length === 0 ? (
+                <div className="text-[10.5px] text-[#7f7361] italic">
+                  {grp.emptyText}
+                </div>
+              ) : (
                 <div className="flex flex-wrap gap-1.5">
                   {grp.entries.map((entry) => {
                     const entryName = cleanNationName(entry.nation.name);
@@ -504,6 +627,16 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
                               ? `+${entry.warScore}`
                               : entry.warScore
                           }%`
+                        : grp.key === 'truce' && entry.truceDaysRemaining
+                        ? `Ateşkes ${formatRemainingDurationShort(
+                            entry.truceDaysRemaining
+                          )}`
+                        : grp.key === 'embargoes'
+                        ? entry.embargoDirection === 'MUTUAL'
+                          ? 'Karşılıklı Ambargo'
+                          : entry.embargoDirection === 'OUTGOING'
+                          ? 'Ambargo Uyguluyor'
+                          : 'Ambargoya Maruz'
                         : `İlişki ${
                             entry.relationScore > 0
                               ? `+${entry.relationScore}`
@@ -527,23 +660,35 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
                         }}
                         aria-label={tooltip}
                         title={tooltip}
-                        className={`p-1 rounded-lg border transition-all hover:scale-105 cursor-pointer ${grp.colorClass}`}
+                        className={`p-1 rounded-lg border transition-all hover:scale-105 cursor-pointer flex items-center gap-1 ${grp.colorClass}`}
                       >
                         <NationFlagCanvasBadge
                           nationId={entry.nation.id}
                           flagCode={entry.nation.flagCode}
                           color={entry.nation.color}
-                          width={34}
-                          height={22}
+                          width={30}
+                          height={20}
                         />
+                        {grp.key === 'truce' && entry.truceDaysRemaining ? (
+                          <span className="text-[9.5px] font-mono-num font-bold text-[#e0b86e] pr-0.5">
+                            {formatRemainingDurationShort(entry.truceDaysRemaining)}
+                          </span>
+                        ) : grp.key === 'wars' ? (
+                          <span className="text-[9.5px] font-mono-num font-bold text-rose-300 pr-0.5">
+                            {(entry.warScore || 0) > 0
+                              ? `+${entry.warScore}`
+                              : entry.warScore || 0}
+                            %
+                          </span>
+                        ) : null}
                       </button>
                     );
                   })}
                 </div>
-              </div>
-            ))}
-          </div>
-        )}
+              )}
+            </div>
+          ))}
+        </div>
       </section>
 
       {/* Player Controls OR Grouped Foreign Diplomatic Actions */}
