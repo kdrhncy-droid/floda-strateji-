@@ -5,6 +5,12 @@ import { getAffordableCivilizationLegacies } from '../civilizationLegacyEngine';
 import { computeGameTick } from '../tickEngine';
 import { DEFAULT_GAME_SETTINGS } from '../gameSettings';
 import { initializeWorld2026 } from '../worldBuilder';
+import {
+  MIN_MARCH_TROOPS,
+  executeArmyMoveDomain,
+  gatherAllArmiesToTerritoryDomain,
+  mergeNeighborArmiesDomain,
+} from '../actions/armyMovementActions';
 import { ActiveBattle, Nation, Territory } from '../../types/game';
 
 test('computeArmyCombatQualityProfile gives elite army strong tech, discipline, and combat power multipliers', () => {
@@ -219,3 +225,79 @@ test('getAffordableCivilizationLegacies returns affordable legacy tiers when pla
   assert.equal(affordable[0].cost, 60);
   assert.equal(affordable[0].nextTier, 1);
 });
+
+test('Small 0.2 (200-troop) armies can march, merge, and gather via Tümünü Topla without getting stranded', () => {
+  assert.equal(MIN_MARCH_TROOPS, 1);
+  const world = initializeWorld2026('EMPIRES_1440');
+  const playerNationId = '792';
+  const owned = Object.values(world.territories).filter((t) => t.ownerId === playerNationId);
+  const targetProv = owned[0];
+  const neighborProvId = targetProv.neighbors.find(
+    (id) => world.territories[id]?.ownerId === playerNationId
+  )!;
+
+  // Set all player provinces to 0 except neighborProv which has 200 (0.2) troops
+  const customTerritories: Record<string, Territory> = { ...world.territories };
+  for (const t of owned) {
+    customTerritories[t.id] = {
+      ...t,
+      garrison: t.id === neighborProvId ? 200 : 0,
+      units:
+        t.id === neighborProvId
+          ? { infantry: 200, armor: 0, airDrone: 0 }
+          : { infantry: 0, armor: 0, airDrone: 0 },
+    };
+  }
+
+  // 1. Gather All Armies ("Tümünü Topla") must collect the 200-troop army
+  const gatherPatch = gatherAllArmiesToTerritoryDomain({
+    targetTerritoryId: targetProv.id,
+    territories: customTerritories,
+    nations: world.nations,
+    relations: world.relations,
+    wars: [],
+    battles: [],
+    movements: [],
+    playerNationId,
+    speed: 1,
+    moveRatio: 1,
+  });
+  assert.equal(gatherPatch.movements?.length, 1, 'Tümünü Topla should dispatch the 200-troop army');
+  assert.equal(gatherPatch.movements?.[0].troops, 200);
+  assert.equal(gatherPatch.territories?.[neighborProvId].garrison, 0);
+
+  // 2. Direct single-army move ("Hareket") must also dispatch the 200-troop army
+  const movePatch = executeArmyMoveDomain({
+    fromId: neighborProvId,
+    toId: targetProv.id,
+    territories: customTerritories,
+    nations: world.nations,
+    relations: world.relations,
+    wars: [],
+    movements: [],
+    playerNationId,
+    moveRatio: 1,
+    tick: 1,
+    gameMode: 'EMPIRES_1440',
+    newsEvents: [],
+    speed: 1,
+  });
+  assert.equal(movePatch.movements?.length, 1, 'Hareket should dispatch the 200-troop army');
+  assert.equal(movePatch.movements?.[0].troops, 200);
+  assert.equal(movePatch.territories?.[neighborProvId].garrison, 0);
+
+  // 3. Merge neighbor armies ("Birleştir") must also collect the 200-troop army
+  const mergePatch = mergeNeighborArmiesDomain({
+    targetTerritoryId: targetProv.id,
+    territories: customTerritories,
+    wars: [],
+    battles: [],
+    movements: [],
+    playerNationId,
+    speed: 1,
+  });
+  assert.equal(mergePatch.movements?.length, 1, 'Birleştir should dispatch the 200-troop army');
+  assert.equal(mergePatch.movements?.[0].troops, 200);
+  assert.equal(mergePatch.territories?.[neighborProvId].garrison, 0);
+});
+

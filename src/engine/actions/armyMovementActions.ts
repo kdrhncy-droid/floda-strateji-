@@ -41,7 +41,7 @@ import { cleanProvinceName } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
 import { EmpireActionPatch } from './empireActionTypes';
 
-export const MIN_MARCH_TROOPS = 300;
+export const MIN_MARCH_TROOPS = 1;
 
 export function computeSendableTroops(garrison: number): number {
   const g = Math.max(0, Math.floor(garrison || 0));

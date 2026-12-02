@@ -3421,12 +3421,12 @@ test('covert espionage operations (sabotage fort, incite revolt, siphon treasury
   );
 });
 
-test('Siege mechanic: small armies (>=300) can march and any army arriving at a 0-garrison unfortified enemy city runs a 0->100 siege bar, accepts reinforcements, and triggers relief battles', async () => {
+test('Siege mechanic: small armies (>=1) can march and any army arriving at a 0-garrison unfortified enemy city runs a 0->100 siege bar, accepts reinforcements, and triggers relief battles', async () => {
   const { executeArmyMoveDomain, MIN_MARCH_TROOPS } = await import('./actions/armyMovementActions');
   const { computeGameTick } = await import('./tickEngine');
   const { DEFAULT_GAME_SETTINGS } = await import('./gameSettings');
 
-  assert.equal(MIN_MARCH_TROOPS, 300);
+  assert.equal(MIN_MARCH_TROOPS, 1);
 
   const nations: Record<string, Nation> = {
     '792': {

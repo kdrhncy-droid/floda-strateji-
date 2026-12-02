@@ -12,8 +12,13 @@ import {
   DiplomaticRelation,
   GameModeId,
   Nation,
+  QueuedArmyRecruitment,
   Territory,
 } from '../../types/game';
+import {
+  calculateRecruitGoldCost,
+  calculateRecruitmentDurationDays,
+} from '../actions/recruitmentActions';
 import {
   CIVILIZATION_LEGACIES,
   CIVILIZATION_LEGACY_MAX_TIER,
@@ -871,64 +876,99 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
     return { actorNation, updatedNations, updatedTerritories };
   }
 
+  // Peacetime border garrison recruitment only (wartime mobilization is handled exclusively by aiWartimeOperations to prevent double-spawning)
   const targetBorderGarrison =
     actorPersonality === 'CONQUEROR' || actorPersonality === 'REVANCHIST'
-      ? 28000
-      : actorPersonality === 'DEFENDER'
       ? 24000
-      : 19000;
+      : actorPersonality === 'DEFENDER'
+      ? 21000
+      : 16000;
   const needsGarrison =
-    actorInAnyWar ||
-    hasThreatenedBorder ||
-    !weakestBorder ||
-    weakestBorder.garrison < targetBorderGarrison;
+    !actorInAnyWar &&
+    (hasThreatenedBorder ||
+      !weakestBorder ||
+      weakestBorder.garrison < targetBorderGarrison);
+  const alreadyTrainingInPeace = ownedProvinces.some(
+    (p) => (p.recruitmentQueue?.length || 0) > 0
+  );
+  const peaceMinUnitCost = calculateRecruitGoldCost('MIXED', 1000, actorNation);
 
   if (
     needsGarrison &&
-    actorNation.treasury >= 480 &&
-    actorNation.manpower >= 3200
+    !alreadyTrainingInPeace &&
+    actorNation.treasury >= peaceMinUnitCost + 250 &&
+    actorNation.manpower >= 2000
   ) {
     const targetProv = [weakestBorder, ...ownedProvinces].find(
-      (p) => p && !p.siege && !p.isOccupied
+      (p) =>
+        p &&
+        !p.siege &&
+        !p.isOccupied &&
+        (!p.recruitmentQueue || p.recruitmentQueue.length === 0)
     );
     if (targetProv) {
       const empireScale = Math.min(
-        5500,
-        Math.max(0, ownedProvinces.length - 1) * 850
+        2000,
+        Math.max(0, ownedProvinces.length - 1) * 300
       );
-      const addTroops = Math.min(
+      const desiredTroops = Math.min(
         actorNation.manpower,
-        (aiAggressiveness === 'CHAOS' ? 9000 : 6000) + empireScale
+        (aiAggressiveness === 'CHAOS' ? 2500 : 2000) + empireScale
       );
-      const levyCost = Math.min(
-        actorNation.treasury,
-        Math.max(380, Math.round(addTroops * 0.065))
-      );
-      actorNation = {
-        ...actorNation,
-        treasury: Math.max(0, actorNation.treasury - levyCost),
-        manpower: Math.max(0, actorNation.manpower - addTroops),
-      };
-      updatedNations = {
-        ...(updatedNations || nations),
-        [actorId]: actorNation,
-      };
-      updatedTerritories = {
-        ...territories,
-        [targetProv.id]: {
-          ...targetProv,
-          garrison: targetProv.garrison + addTroops,
+      const spendableTreasury = Math.max(0, actorNation.treasury - 250);
+      const maxAffordableTroops =
+        Math.floor(((spendableTreasury / Math.max(100, peaceMinUnitCost)) * 1000) / 500) *
+        500;
+      const addTroops = Math.min(desiredTroops, maxAffordableTroops);
+      const levyCost =
+        addTroops >= 1000
+          ? calculateRecruitGoldCost('MIXED', addTroops, actorNation)
+          : Infinity;
+
+      if (addTroops >= 1000 && actorNation.treasury >= levyCost) {
+        actorNation = {
+          ...actorNation,
+          treasury: Math.max(0, actorNation.treasury - levyCost),
+          manpower: Math.max(0, actorNation.manpower - addTroops),
+        };
+        updatedNations = {
+          ...(updatedNations || nations),
+          [actorId]: actorNation,
+        };
+        const infCount = Math.round(addTroops * 0.66);
+        const armCount = Math.round(addTroops * 0.23);
+        const airCount = Math.max(0, addTroops - infCount - armCount);
+        const totalDays = calculateRecruitmentDurationDays(
+          addTroops,
+          'MIXED',
+          targetProv,
+          actorNation
+        );
+        const queuedItem: QueuedArmyRecruitment = {
+          id: `ai_dom_rec_${nextTick}_${targetProv.id}`,
+          unitType: 'MIXED',
+          label: 'Sınır Garnizonu Eğitimi',
+          troops: addTroops,
           units: {
-            infantry:
-              (targetProv.units?.infantry ?? targetProv.garrison) +
-              Math.round(addTroops * 0.66),
-            armor:
-              (targetProv.units?.armor || 0) + Math.round(addTroops * 0.23),
-            airDrone:
-              (targetProv.units?.airDrone || 0) + Math.round(addTroops * 0.11),
+            infantry: infCount,
+            armor: armCount,
+            airDrone: airCount,
           },
-        },
-      };
+          progressDays: 0,
+          totalDays,
+          goldCost: levyCost,
+        };
+        updatedTerritories = {
+          ...territories,
+          [targetProv.id]: {
+            ...targetProv,
+            recruitmentQueue: [
+              ...(targetProv.recruitmentQueue || []),
+              queuedItem,
+            ],
+          },
+        };
+      }
     }
   }
 

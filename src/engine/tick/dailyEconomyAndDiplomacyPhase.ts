@@ -810,9 +810,11 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
         aiLegacyEconMult *
         aiCrime.economyMultiplier *
         aiDiffIncomeMult;
-      // Realistic military maintenance so large empires pay upkeep instead of hoarding 400k+ gold
+      // Realistic military maintenance so large & wartime AI armies drain treasury instead of printing endless troops
+      const aiWarCount = activeWarCountByOwner[nId] || 0;
+      const weeklyUpkeepPerTroop = aiWarCount > 0 ? 0.022 : 0.016;
       const weeklyAiUpkeep = Math.round(
-        totalAiGarrison * 0.0085 * aiLegMods.armyUpkeepMult
+        totalAiGarrison * weeklyUpkeepPerTroop * aiLegMods.armyUpkeepMult
       );
       let netWeeklyGain = Math.round(grossWeeklyGain - weeklyAiUpkeep);
       if (netWeeklyGain > 0 && ai.treasury > 45_000) {
@@ -820,7 +822,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
       } else if (netWeeklyGain > 0 && ai.treasury > 22_000) {
         netWeeklyGain = Math.round(netWeeklyGain * 0.55);
       }
-      const nextAiTreasury = Math.max(200, ai.treasury + netWeeklyGain);
+      const nextAiTreasury = Math.max(0, ai.treasury + netWeeklyGain);
 
       // Investment-based & capped monthly research parity for every AI nation
       const aiResearchProfile = calculateNationResearchProfile({
@@ -924,7 +926,6 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
           ? ai.manpower
           : Math.min(aiMpCap, ai.manpower + aiWeeklyManpowerGain);
 
-      const aiWarCount = activeWarCountByOwner[nId] || 0;
       const nextAiWarExhaustion =
         aiWarCount > 0
           ? Math.min(

@@ -52,7 +52,10 @@ import {
   calculateRecruitmentDurationDays,
   NUCLEAR_STRIKE_GOLD_COST,
 } from '../../engine/empireAndArmyActions';
-import { computeSendableTroops } from '../../engine/actions/armyMovementActions';
+import {
+  MIN_MARCH_TROOPS,
+  computeSendableTroops,
+} from '../../engine/actions/armyMovementActions';
 import { getStationedArmyForOwner } from '../../engine/core/stationedArmyHelpers';
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import {
@@ -1135,9 +1138,10 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
             </button>
           )}
 
-          {isPlayerOwned && territory.garrison >= 300 && (
+          {isPlayerOwned && territory.garrison >= MIN_MARCH_TROOPS && (
             <button
               type="button"
+              data-testid="province-bar-march-btn"
               onClick={() => {
                 sound.playClick();
                 setSplitOpen(false);

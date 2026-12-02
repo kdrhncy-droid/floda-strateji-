@@ -1352,7 +1352,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
       ((isSelected && (isPlayerTerritory || isAlliedOrVassal || hasIntel)) ||
         hasFriendlyStationed ||
         (hasIntel &&
-          ((garrison >= 300 && (isPlayerTerritory || isAlliedOrVassal)) ||
+          ((garrison > 0 && (isPlayerTerritory || isAlliedOrVassal)) ||
             (isEnemy &&
               (garrison >= 500 || hasForeignStationed) &&
               transform.k >= armyThresholds.enemyBorderArmyMinZoom) ||
