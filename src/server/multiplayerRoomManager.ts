@@ -39,6 +39,7 @@ import { initializeWorld2026 } from '../engine/worldBuilder';
 import { generateStartingNavalFleets } from '../engine/navalFleetEngine';
 import { ensureAllNationsHaveRulers } from '../engine/dynastyAndSuccessionEngine';
 import { computeGameTick } from '../engine/tickEngine';
+import { detectPlayerSupplyOverflowTransition } from '../engine/supplyOverflowAlert';
 import {
   DEFAULT_GAME_SETTINGS,
   getClockSpeedProfile,
@@ -3041,6 +3042,31 @@ export class MultiplayerRoomManager {
     w.newsEvents = out.newsEvents;
     if (out.diplomaticEnvoys) w.diplomaticEnvoys = out.diplomaticEnvoys;
     if (out.warJustifications) w.warJustifications = out.warJustifications;
+
+    const prevJustIds = new Set((prevJustifications ?? []).map((j) => j.id));
+    const anyHumanTargetedByNewJustification = (w.warJustifications ?? []).some(
+      (j) =>
+        j.status === 'PREPARING' &&
+        humanNationIds.includes(j.targetNationId) &&
+        !humanNationIds.includes(j.attackerId) &&
+        !prevJustIds.has(j.id)
+    );
+
+    const anyHumanOverflow = humanNationIds.some((hid) =>
+      Boolean(
+        detectPlayerSupplyOverflowTransition({
+          prevTerritories,
+          nextTerritories: w.territories,
+          playerNationId: hid,
+          nations: w.nations,
+          tick: w.tick,
+          gameMode: room.gameMode,
+        })
+      )
+    );
+    if (anyHumanOverflow || anyHumanTargetedByNewJustification) {
+      w.speed = 0;
+    }
 
     // Clean up expired partner offers (> 90 seconds)
     const now = Date.now();

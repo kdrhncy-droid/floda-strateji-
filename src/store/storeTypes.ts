@@ -20,6 +20,7 @@ import {
   DiplomaticEnvoy,
   DiplomaticRelation,
   EnemyPeaceDictateOffer,
+  EnemyWarJustificationAlert,
   GameModeId,
   GameScreenState,
   IdeologyId,
@@ -38,6 +39,7 @@ import {
   SpeedLevel,
   SuccessionChoiceOption,
   SuccessionEvent,
+  SupplyOverflowAlert,
   TacticalBattleState,
   TechAdvantageId,
   Territory,
@@ -87,6 +89,8 @@ export interface GameStoreState {
   seaArmyOrderSourceId: string | null;
   navalFleetOrderSourceId: string | null;
   activeNavalBlockadeAlert: NavalBlockadeDisasterAlert | null;
+  activeSupplyOverflowAlert: SupplyOverflowAlert | null;
+  activeEnemyWarJustificationAlert: EnemyWarJustificationAlert | null;
   pendingWarMove: PendingWarMoveRequest | null;
   moveRatio: number;
   aiCommanderEnabled: boolean;
@@ -133,6 +137,8 @@ export interface GameStoreState {
   setSeaArmyOrderSourceId: (id: string | null) => void;
   setNavalFleetOrderSourceId: (id: string | null) => void;
   dismissNavalBlockadeAlert: () => void;
+  dismissSupplyOverflowAlert: () => void;
+  dismissEnemyWarJustificationAlert: () => void;
   setPendingWarMove: (req: PendingWarMoveRequest | null) => void;
   confirmPendingWarMove: () => void;
   setMoveRatio: (ratio: number) => void;

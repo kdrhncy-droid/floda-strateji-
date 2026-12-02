@@ -240,6 +240,7 @@ export function evaluateMultiProvinceAiTurn(params: {
     actorId,
     actorNation,
     playerNationId,
+    humanNationIds,
     ownedProvinces,
     activeTerrs,
     nations,

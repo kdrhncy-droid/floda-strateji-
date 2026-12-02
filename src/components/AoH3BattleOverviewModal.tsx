@@ -16,6 +16,7 @@ import {
 } from '../types/game';
 import { NationFlagCanvasBadge } from '../map/nationFlagRenderer';
 import { TERRAIN_INFO } from '../engine/core/terrainAndRulerHelpers';
+import { computeArmyCombatQualityProfile } from '../engine/core/combatAndNavalCalc';
 import { sound } from '../utils/soundEngine';
 import { formatTroopsShort } from '../utils/formatters';
 import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
@@ -95,6 +96,21 @@ export const AoH3BattleOverviewModal: React.FC<AoH3BattleOverviewModalProps> = (
 
   const attMorale = battle ? (battle.attackerMorale ?? 100) : 100;
   const defMorale = battle ? (battle.defenderMorale ?? 100) : 100;
+
+  const attQuality = computeArmyCombatQualityProfile({
+    nation: attackerNation,
+    units: battle?.attackerUnits,
+    territory,
+    isDefender: false,
+    morale: attMorale,
+  });
+  const defQuality = computeArmyCombatQualityProfile({
+    nation: defenderNation,
+    units: territory.units,
+    territory,
+    isDefender: true,
+    morale: defMorale,
+  });
 
   const attFrontTotal = battle
     ? (battle.attackerFrontline ?? Math.round(attTroops * 0.8))
@@ -285,6 +301,25 @@ export const AoH3BattleOverviewModal: React.FC<AoH3BattleOverviewModalProps> = (
                   style={{ width: `${Math.max(5, attMorale)}%` }}
                 />
               </div>
+
+              <div className="mt-2 pt-2 border-t border-white/10 grid grid-cols-3 gap-1.5 text-[10px] font-mono-num">
+                <div className="rounded bg-black/35 px-1.5 py-1 border border-white/5">
+                  <div className="text-[#9e8f77] text-[9px] uppercase">Disiplin</div>
+                  <div className="font-bold text-[#f3ead7]">%{attQuality.disciplinePct}</div>
+                </div>
+                <div className="rounded bg-black/35 px-1.5 py-1 border border-white/5">
+                  <div className="text-[#9e8f77] text-[9px] uppercase">Teknoloji</div>
+                  <div className="font-bold text-amber-300">
+                    K{attQuality.modernizedTier} · +%{Math.round((attQuality.techMultiplier - 1) * 100)}
+                  </div>
+                </div>
+                <div className="rounded bg-black/35 px-1.5 py-1 border border-white/5">
+                  <div className="text-[#9e8f77] text-[9px] uppercase">Savaş Gücü</div>
+                  <div className="font-bold text-emerald-300">
+                    x{attQuality.totalQualityMultiplier.toFixed(2)}
+                  </div>
+                </div>
+              </div>
             </div>
 
             {/* Defender Card */}
@@ -336,6 +371,25 @@ export const AoH3BattleOverviewModal: React.FC<AoH3BattleOverviewModalProps> = (
                   }`}
                   style={{ width: `${Math.max(5, defMorale)}%` }}
                 />
+              </div>
+
+              <div className="mt-2 pt-2 border-t border-white/10 grid grid-cols-3 gap-1.5 text-[10px] font-mono-num">
+                <div className="rounded bg-black/35 px-1.5 py-1 border border-white/5">
+                  <div className="text-[#9e8f77] text-[9px] uppercase">Disiplin</div>
+                  <div className="font-bold text-[#f3ead7]">%{defQuality.disciplinePct}</div>
+                </div>
+                <div className="rounded bg-black/35 px-1.5 py-1 border border-white/5">
+                  <div className="text-[#9e8f77] text-[9px] uppercase">Teknoloji</div>
+                  <div className="font-bold text-amber-300">
+                    K{defQuality.modernizedTier} · +%{Math.round((defQuality.techMultiplier - 1) * 100)}
+                  </div>
+                </div>
+                <div className="rounded bg-black/35 px-1.5 py-1 border border-white/5">
+                  <div className="text-[#9e8f77] text-[9px] uppercase">Savaş Gücü</div>
+                  <div className="font-bold text-emerald-300">
+                    x{defQuality.totalQualityMultiplier.toFixed(2)}
+                  </div>
+                </div>
               </div>
             </div>
           </div>

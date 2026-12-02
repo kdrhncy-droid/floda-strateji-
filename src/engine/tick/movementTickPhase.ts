@@ -266,33 +266,14 @@ export function runMovementTickPhase(ctx: TickContext): void {
       // Resolve Field / Open-Sea Interception Battle (Meydan veya Deniz Muharebesi) between mvA and mvB!
       const natA = ctx.nextNations[mvA.ownerId];
       const natB = ctx.nextNations[mvB.ownerId];
-      const cmdA = natA?.activeGeneralId
-        ? COMMANDERS.find((c) => c.id === natA.activeGeneralId)
-        : null;
-      const cmdB = natB?.activeGeneralId
-        ? COMMANDERS.find((c) => c.id === natB.activeGeneralId)
-        : null;
       const navalMultA = anyNaval
         ? computeNationNavalBonus(mvA.ownerId, ctx.nextTerritories, natA)
         : 1;
       const navalMultB = anyNaval
         ? computeNationNavalBonus(mvB.ownerId, ctx.nextTerritories, natB)
         : 1;
-      const multA =
-        (1 +
-          ((cmdA?.attackBonus || 0) +
-            (natA?.unlockedTechs.includes('mil_6') ? 15 : 0)) /
-            100) *
-        navalMultA;
-      const multB =
-        (1 +
-          ((cmdB?.attackBonus || 0) +
-            (natB?.unlockedTechs.includes('mil_6') ? 15 : 0)) /
-            100) *
-        navalMultB;
-
-      const powA = computeUnitWeightedPower(mvA.units, mvA.troops, natA) * multA;
-      const powB = computeUnitWeightedPower(mvB.units, mvB.troops, natB) * multB;
+      const powA = computeUnitWeightedPower(mvA.units, mvA.troops, natA) * navalMultA;
+      const powB = computeUnitWeightedPower(mvB.units, mvB.troops, natB) * navalMultB;
 
       const aWins = powA >= powB;
       const winner = aWins ? mvA : mvB;
@@ -300,9 +281,10 @@ export function runMovementTickPhase(ctx: TickContext): void {
       const winPow = aWins ? powA : powB;
       const losePow = aWins ? powB : powA;
 
+      const powerRatioLoseToWin = losePow / Math.max(1, winPow);
       const winLossRatio = Math.min(
-        0.66,
-        (losePow / Math.max(1, winPow)) * 0.54
+        0.58,
+        Math.pow(powerRatioLoseToWin, 1.35) * 0.46
       );
       const winSurvivors = Math.max(
         400,

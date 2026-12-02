@@ -16,37 +16,89 @@ const HEARTBEAT_INTERVAL_MS = 45_000;
 
 function isAllowedWebSocketOrigin(req: http.IncomingMessage): boolean {
   const originHeader = req.headers.origin;
-  if (!originHeader) {
-    // Allow non-browser / direct same-host tooling upgrades when Origin is omitted
+  if (!originHeader || originHeader === 'null') {
     return true;
   }
-  let originHost = '';
+  let originUrl: URL;
   try {
-    originHost = new URL(originHeader).host.toLowerCase();
+    originUrl = new URL(originHeader);
   } catch {
     return false;
   }
+  const originHost = originUrl.host.toLowerCase();
+  const originHostname = originUrl.hostname.toLowerCase();
+
+  // Always allow local development and cloud preview / container proxy origins
+  if (
+    originHostname === 'localhost' ||
+    originHostname === '127.0.0.1' ||
+    originHostname === '0.0.0.0' ||
+    originHostname.endsWith('.run.app') ||
+    originHostname.endsWith('.googleusercontent.com') ||
+    originHostname.endsWith('.google.com') ||
+    originHostname.endsWith('.aistudio.google.com') ||
+    originHostname.endsWith('.github.dev') ||
+    originHostname.endsWith('.app.github.dev')
+  ) {
+    return true;
+  }
 
   const candidateHosts = new Set<string>();
+  const candidateHostnames = new Set<string>();
+  const addCandidate = (raw: string) => {
+    const cleaned = raw.trim().toLowerCase();
+    if (!cleaned) return;
+    candidateHosts.add(cleaned);
+    candidateHostnames.add(cleaned.split(':')[0]);
+  };
+
   const rawHost = req.headers.host;
-  if (typeof rawHost === 'string' && rawHost.trim()) {
-    candidateHosts.add(rawHost.trim().toLowerCase());
+  if (typeof rawHost === 'string') {
+    addCandidate(rawHost);
   }
+  // If reverse proxy rewrote Host to localhost/127.0.0.1, accept the browser's Origin
+  if (
+    candidateHostnames.has('localhost') ||
+    candidateHostnames.has('127.0.0.1') ||
+    candidateHostnames.has('0.0.0.0')
+  ) {
+    return true;
+  }
+
   const forwardedHost = req.headers['x-forwarded-host'];
   if (typeof forwardedHost === 'string') {
     for (const part of forwardedHost.split(',')) {
-      const cleaned = part.trim().toLowerCase();
-      if (cleaned) candidateHosts.add(cleaned);
+      addCandidate(part);
     }
   }
   if (candidateHosts.size === 0) return true;
-  return candidateHosts.has(originHost);
+  return (
+    candidateHosts.has(originHost) || candidateHostnames.has(originHostname)
+  );
+}
+
+interface HttpVirtualConnection {
+  conn: ClientConnection;
+  outbox: ServerToClientMessage[];
+  lastSeenAt: number;
 }
 
 async function startServer(): Promise<void> {
   const app = express();
   app.disable('x-powered-by');
   const roomManager = new MultiplayerRoomManager({ autoTickEnabled: true });
+  const httpConnections = new Map<string, HttpVirtualConnection>();
+
+  const pruneHttpConnections = setInterval(() => {
+    const now = Date.now();
+    for (const [id, entry] of httpConnections.entries()) {
+      if (now - entry.lastSeenAt > 45_000) {
+        httpConnections.delete(id);
+        roomManager.handleDisconnect(entry.conn);
+      }
+    }
+  }, 15_000);
+  pruneHttpConnections.unref?.();
 
   app.post(
     '/api/multiplayer/prepare-save',
@@ -62,6 +114,63 @@ async function startServer(): Promise<void> {
   );
 
   app.use(express.json({ limit: '64kb' }));
+
+  app.post('/api/multiplayer/rpc', (req, res) => {
+    const body = (req.body || {}) as {
+      connId?: unknown;
+      messages?: unknown;
+      disconnect?: unknown;
+    };
+    const requestedId =
+      typeof body.connId === 'string' && /^[a-zA-Z0-9_-]{8,64}$/.test(body.connId)
+        ? body.connId
+        : `http_${crypto.randomBytes(12).toString('hex')}`;
+
+    let entry = httpConnections.get(requestedId);
+    if (body.disconnect === true) {
+      if (entry) {
+        httpConnections.delete(requestedId);
+        roomManager.handleDisconnect(entry.conn);
+      }
+      res.json({ ok: true, connId: requestedId, messages: [] });
+      return;
+    }
+
+    if (!entry) {
+      const outbox: ServerToClientMessage[] = [];
+      const conn: ClientConnection = {
+        id: requestedId,
+        send(msg: ServerToClientMessage) {
+          outbox.push(msg);
+          if (outbox.length > 120) {
+            outbox.splice(0, outbox.length - 120);
+          }
+        },
+      };
+      entry = { conn, outbox, lastSeenAt: Date.now() };
+      httpConnections.set(requestedId, entry);
+    } else {
+      entry.lastSeenAt = Date.now();
+    }
+
+    const incoming = Array.isArray(body.messages) ? body.messages : [];
+    for (const rawMsg of incoming) {
+      if (
+        rawMsg &&
+        typeof rawMsg === 'object' &&
+        typeof (rawMsg as { type?: unknown }).type === 'string'
+      ) {
+        roomManager.handleMessage(entry.conn, rawMsg as ClientToServerMessage);
+      }
+    }
+
+    const drained = entry.outbox.splice(0, entry.outbox.length);
+    res.json({
+      ok: true,
+      connId: requestedId,
+      messages: drained,
+    });
+  });
 
   app.get('/api/health', (_req, res) => {
     res.json({

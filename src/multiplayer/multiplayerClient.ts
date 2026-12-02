@@ -15,6 +15,7 @@ import {
   initializeWorld2026,
 } from '../engine/worldBuilder';
 import { createInitialTimelapse } from '../engine/timelapseEngine';
+import { detectPlayerSupplyOverflowTransition } from '../engine/supplyOverflowAlert';
 import { sound } from '../utils/soundEngine';
 
 const STATIC_FEATURES_CACHE = new Map<GameModeId, GeoCountryFeature[]>();
@@ -38,7 +39,14 @@ class MultiplayerClient {
   private reconnectAttempts = 0;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
+  private wsConnectTimeout: ReturnType<typeof setTimeout> | null = null;
   private intentionalClose = false;
+
+  // Automatic HTTP RPC fallback when proxy/firewall blocks WebSocket upgrades
+  private useHttpTransport = false;
+  private httpConnId: string | null = null;
+  private httpPollTimer: ReturnType<typeof setInterval> | null = null;
+  private httpInFlight = false;
 
   constructor() {
     registerOnlineActionSender((action: OnlineGameAction) => {
@@ -51,7 +59,104 @@ class MultiplayerClient {
     return `${protocol}//${window.location.host}/ws`;
   }
 
+  private clearWsConnectTimeout(): void {
+    if (this.wsConnectTimeout) {
+      clearTimeout(this.wsConnectTimeout);
+      this.wsConnectTimeout = null;
+    }
+  }
+
+  private activateHttpFallback(): void {
+    this.clearWsConnectTimeout();
+    this.stopPingLoop();
+    if (this.ws) {
+      const stale = this.ws;
+      this.ws = null;
+      try {
+        stale.close();
+      } catch {
+        // ignore
+      }
+    }
+    this.useHttpTransport = true;
+    if (!this.httpConnId) {
+      this.httpConnId = `http_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    }
+    if (!this.httpPollTimer) {
+      this.httpPollTimer = setInterval(() => {
+        const mp = useMultiplayerStore.getState();
+        if (
+          this.pendingQueue.length > 0 ||
+          Boolean(mp.room) ||
+          mp.isLobbyModalOpen
+        ) {
+          void this.flushHttpRpc();
+        }
+      }, 550);
+    }
+    void this.flushHttpRpc();
+  }
+
+  private async flushHttpRpc(disconnect = false): Promise<void> {
+    if (this.httpInFlight && !disconnect) return;
+    this.httpInFlight = true;
+    const batch = disconnect
+      ? []
+      : this.pendingQueue.splice(0, this.pendingQueue.length);
+    try {
+      const res = await fetch('/api/multiplayer/rpc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          connId: this.httpConnId,
+          messages: batch,
+          ...(disconnect ? { disconnect: true } : {}),
+        }),
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const data = (await res.json()) as {
+        ok?: boolean;
+        connId?: string;
+        messages?: ServerToClientMessage[];
+      };
+      if (typeof data.connId === 'string') {
+        this.httpConnId = data.connId;
+      }
+      if (!disconnect) {
+        useMultiplayerStore.setState({
+          connectionStatus: 'CONNECTED',
+          errorMessage: null,
+        });
+      }
+      if (Array.isArray(data.messages)) {
+        for (const srvMsg of data.messages) {
+          this.handleServerMessage(srvMsg);
+        }
+      }
+    } catch {
+      if (!disconnect) {
+        // Put unsent auth/action messages back at the head of queue
+        if (batch.length > 0) {
+          this.pendingQueue.unshift(...batch);
+        }
+        useMultiplayerStore.setState({
+          connectionStatus: 'ERROR',
+          errorMessage:
+            'Sunucuyla bağlantı kurulamadı. Lütfen tekrar deneyin.',
+        });
+      }
+    } finally {
+      this.httpInFlight = false;
+    }
+  }
+
   private ensureConnected(): void {
+    if (this.useHttpTransport) {
+      void this.flushHttpRpc();
+      return;
+    }
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
@@ -71,10 +176,25 @@ class MultiplayerClient {
       errorMessage: null,
     }));
 
-    const ws = new WebSocket(this.getWsUrl());
+    let ws: WebSocket;
+    try {
+      ws = new WebSocket(this.getWsUrl());
+    } catch {
+      this.activateHttpFallback();
+      return;
+    }
     this.ws = ws;
 
+    this.clearWsConnectTimeout();
+    this.wsConnectTimeout = setTimeout(() => {
+      this.wsConnectTimeout = null;
+      if (this.ws === ws && ws.readyState !== WebSocket.OPEN) {
+        this.activateHttpFallback();
+      }
+    }, 1800);
+
     ws.onopen = () => {
+      this.clearWsConnectTimeout();
       this.reconnectAttempts = 0;
       useMultiplayerStore.setState({
         connectionStatus: 'CONNECTED',
@@ -119,11 +239,18 @@ class MultiplayerClient {
     };
 
     ws.onclose = () => {
+      this.clearWsConnectTimeout();
       this.stopPingLoop();
       if (this.ws === ws) {
         this.ws = null;
       }
       if (this.intentionalClose) return;
+
+      // If WebSocket closed while messages (like room:create / room:join) are still waiting, switch to HTTP RPC fallback immediately!
+      if (this.pendingQueue.length > 0) {
+        this.activateHttpFallback();
+        return;
+      }
 
       const mp = useMultiplayerStore.getState();
       if (mp.room?.roomCode && mp.sessionToken && this.reconnectAttempts < 8) {
@@ -145,7 +272,7 @@ class MultiplayerClient {
     };
 
     ws.onerror = () => {
-      // onclose handles reconnect / error reporting cleanly
+      // onclose / wsConnectTimeout handles fallback or reconnect cleanly
     };
   }
 
@@ -171,6 +298,11 @@ class MultiplayerClient {
   }
 
   private send(msg: ClientToServerMessage): void {
+    if (this.useHttpTransport) {
+      this.pendingQueue.push(msg);
+      void this.flushHttpRpc();
+      return;
+    }
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify(msg));
       return;
@@ -222,6 +354,8 @@ class MultiplayerClient {
       incomingDiplomaticOffer: null,
       incomingDiplomaticOffers: [],
       pendingEnemyPeaceDictate: null,
+      activeSupplyOverflowAlert: null,
+      activeEnemyWarJustificationAlert: null,
       campaignOutcome: null,
       ...(yourNationId
         ? {
@@ -256,6 +390,17 @@ class MultiplayerClient {
     }
     if (delta.territories) {
       patch.territories = { ...current.territories, ...delta.territories };
+      const overflowAlert = detectPlayerSupplyOverflowTransition({
+        prevTerritories: current.territories,
+        nextTerritories: patch.territories,
+        playerNationId: current.playerNationId,
+        nations: patch.nations || current.nations,
+        tick: delta.tick,
+        gameMode: current.gameMode,
+      });
+      if (overflowAlert) {
+        patch.activeSupplyOverflowAlert = overflowAlert;
+      }
     }
     if (delta.relations) {
       patch.relations = { ...current.relations, ...delta.relations };
@@ -272,6 +417,31 @@ class MultiplayerClient {
     }
     if (delta.warJustifications !== undefined) {
       patch.warJustifications = delta.warJustifications;
+      const prevIds = new Set((current.warJustifications || []).map((j) => j.id));
+      const newEnemyThreat = delta.warJustifications.find(
+        (j) =>
+          j.targetNationId === current.playerNationId && !prevIds.has(j.id)
+      );
+      if (newEnemyThreat) {
+        const nationsMap = patch.nations || current.nations;
+        const attNat = nationsMap[newEnemyThreat.attackerId];
+        if (attNat) {
+          sound.playWarHorn();
+          patch.activeEnemyWarJustificationAlert = {
+            id: `enemy_wj_alert_${newEnemyThreat.id}`,
+            justificationId: newEnemyThreat.id,
+            attackerNationId: attNat.id,
+            attackerNationName: attNat.name,
+            attackerFlagCode: attNat.flagCode || attNat.id,
+            attackerColor: attNat.color,
+            targetNationId: newEnemyThreat.targetNationId,
+            startedTick: newEnemyThreat.startedTick,
+            readyTick: newEnemyThreat.readyTick,
+            durationDays: newEnemyThreat.durationDays,
+            createdAtMs: Date.now(),
+          };
+        }
+      }
     }
 
     useGameStore.setState(patch);
@@ -525,7 +695,9 @@ class MultiplayerClient {
   }
 
   public leaveRoom(): void {
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+    if (this.useHttpTransport && this.httpConnId) {
+      void this.flushHttpRpc(true);
+    } else if (this.ws && this.ws.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify({ type: 'room:leave' } satisfies ClientToServerMessage));
     }
     const wasPlaying = useMultiplayerStore.getState().isInOnlineMatch;
@@ -561,10 +733,16 @@ class MultiplayerClient {
   private disconnectCleanly(): void {
     this.intentionalClose = true;
     this.pendingQueue = [];
+    this.clearWsConnectTimeout();
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
+    if (this.httpPollTimer) {
+      clearInterval(this.httpPollTimer);
+      this.httpPollTimer = null;
+    }
+    this.httpConnId = null;
     this.stopPingLoop();
     if (this.ws) {
       try {

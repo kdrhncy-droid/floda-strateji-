@@ -240,6 +240,30 @@ export interface NavalBlockadeDisasterAlert {
   createdAtMs: number;
 }
 
+export interface SupplyBuildingUpgradeOption {
+  buildingId: 'supplyDepot' | 'granary' | 'shipyard' | 'barracks' | 'fortress';
+  name: string;
+  currentLevel: number;
+  supplyBonusPerLevel: number;
+  capitalBonusNote?: string;
+  recommended: boolean;
+}
+
+export interface SupplyOverflowAlert {
+  id: string;
+  territoryId: string;
+  territoryName: string;
+  coords: [number, number];
+  currentTroops: number;
+  supplyLimit: number;
+  excessTroops: number;
+  weatherLabel: string;
+  isCapital: boolean;
+  isCoastal: boolean;
+  upgradeOptions: SupplyBuildingUpgradeOption[];
+  createdAtMs: number;
+}
+
 export interface QueuedNavalShipConstruction {
   id: string;
   shipClass: NavalShipClass;
@@ -1014,6 +1038,20 @@ export interface WarJustification {
   status: 'PREPARING' | 'READY';
   /** Two dynamically generated war reasons presented to the player once readyTick is reached */
   options?: [CasusBelliOption, CasusBelliOption];
+}
+
+export interface EnemyWarJustificationAlert {
+  id: string;
+  justificationId: string;
+  attackerNationId: string;
+  attackerNationName: string;
+  attackerFlagCode: string;
+  attackerColor: string;
+  targetNationId: string;
+  startedTick: number;
+  readyTick: number;
+  durationDays: number;
+  createdAtMs: number;
 }
 
 export interface RecruitFeedbackEvent {

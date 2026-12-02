@@ -1,8 +1,5 @@
 import { ActiveBattle } from '../../types/game';
-import {
-  COMMANDERS,
-  getNationModernizedTier,
-} from '../../data/world2026Data';
+import { COMMANDERS } from '../../data/world2026Data';
 import { purgeEliminatedNationDiplomacy } from '../core/diplomacyHelpers';
 import { isAtWar } from '../simulationEngine';
 import { evaluateWartimeAiOperations } from '../aiAndRebellionEngine';
@@ -18,6 +15,7 @@ import { getProvinceWeather } from '../seasonalWeatherEngine';
 import { getRulerModifiers } from '../dynastyAndSuccessionEngine';
 import { computeTechAdvantageModifiers } from '../researchAndAdvantagesEngine';
 import { computeCivilizationLegacyModifiers } from '../civilizationLegacyEngine';
+import { computeArmyCombatQualityProfile } from '../core/combatAndNavalCalc';
 import { computeUnitWeightedPower, TickContext } from './tickContext';
 
 /**
@@ -158,11 +156,11 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
         // Frontline engagements capped by combat width
         const attEngagedFront = Math.min(
           cWidth,
-          attUnits.infantry + attUnits.armor
+          attUnits.infantry + attUnits.armor * 1.35
         );
         const defEngagedFront = Math.min(
           cWidth,
-          defUnits.infantry + defUnits.armor
+          defUnits.infantry + defUnits.armor * 1.35
         );
         const attBacklineArtillery = attUnits.airDrone;
         const defBacklineArtillery = defUnits.airDrone;
@@ -170,65 +168,108 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
         const fortBonus =
           1 + (target.buildings.fortress || 0) * 0.08 * (wallHp / 100);
 
-        // Power calculation with frontline, ranged backline, tech advantage discipline, Military Academy attack/defense, and weather
-        const attAdvMods = computeTechAdvantageModifiers(attackerNation);
-        const defAdvMods = computeTechAdvantageModifiers(defenderNation);
-        const attLegMods = computeCivilizationLegacyModifiers(attackerNation);
-        const defLegMods = computeCivilizationLegacyModifiers(defenderNation);
-        const attPower =
-          (attEngagedFront * 1.05 +
-            attBacklineArtillery * 1.6 * battleWeather.artilleryAirEfficiencyMultiplier) *
+        // Full army quality profile: Technology + Modernization + Discipline + Combat Power + Morale
+        const attQuality = computeArmyCombatQualityProfile({
+          nation: attackerNation,
+          units: attUnits,
+          territory: target,
+          isDefender: false,
+          morale: attMorale,
+        });
+        const defQuality = computeArmyCombatQualityProfile({
+          nation: defenderNation,
+          units: defUnits,
+          territory: target,
+          isDefender: true,
+          morale: defMorale,
+        });
+
+        const attEffectiveQuality =
+          attQuality.totalQualityMultiplier *
           battleWeather.attackerEfficiencyMultiplier *
-          (1 +
-            getNationModernizedTier(attackerNation) * 0.12 +
-            attAdvMods.combatDisciplineDelta +
-            attLegMods.disciplineDelta +
-            attLegMods.combatAttackDelta) *
           attSupplyMult *
-          (attMorale / 100) *
           (1 + attTuranPowerBonus / 100);
 
-        const defPower =
-          (defEngagedFront * 1.05 +
-            defBacklineArtillery * 1.6 * battleWeather.artilleryAirEfficiencyMultiplier) *
+        const defEffectiveQuality =
+          defQuality.totalQualityMultiplier *
           battleWeather.defenderEfficiencyMultiplier *
-          (1 +
-            getNationModernizedTier(defenderNation) * 0.12 +
-            defAdvMods.combatDisciplineDelta +
-            defLegMods.disciplineDelta +
-            defLegMods.combatDefenseDelta) *
           terrainDefMult *
           fortBonus *
           encirclementDefMult *
-          (defMorale / 100) *
           (1 + defTuranPowerBonus / 100);
 
-        const totalPower = Math.max(1, attPower + defPower);
-        const attAdvantage = attPower / totalPower;
-        const defAdvantage = defPower / totalPower;
+        const attFireBase =
+          attEngagedFront * 1.05 +
+          attBacklineArtillery * 1.75 * battleWeather.artilleryAirEfficiencyMultiplier;
+        const defFireBase =
+          defEngagedFront * 1.05 +
+          defBacklineArtillery * 1.75 * battleWeather.artilleryAirEfficiencyMultiplier;
 
-        // Casualties inflicted this round
-        const defLoss = Math.max(
-          160,
-          Math.round(defTroops * (0.13 + attAdvantage * 0.22))
+        const attPower = Math.max(10, attFireBase * attEffectiveQuality);
+        const defPower = Math.max(10, defFireBase * defEffectiveQuality);
+
+        const powerRatioAttToDef = attPower / defPower;
+        const qualityRatioAttToDef =
+          attEffectiveQuality / Math.max(0.2, defEffectiveQuality);
+
+        // Firepower & Quality-driven casualties:
+        // Superior technology, discipline, combat power, and morale inflict decisive casualties
+        // while protecting the elite army from low-tech numerical swarms.
+        const attStrikeMult = Math.min(
+          3.2,
+          Math.max(
+            0.22,
+            Math.pow(powerRatioAttToDef, 0.55) *
+              Math.pow(qualityRatioAttToDef, 0.65)
+          )
         );
-        const attLoss = Math.max(
-          160,
-          Math.round(attTroops * (0.13 + defAdvantage * 0.22))
+        const defStrikeMult = Math.min(
+          3.2,
+          Math.max(
+            0.22,
+            Math.pow(1 / Math.max(0.05, powerRatioAttToDef), 0.55) *
+              Math.pow(1 / Math.max(0.05, qualityRatioAttToDef), 0.65)
+          )
+        );
+
+        const defDamageReduction =
+          Math.pow(defQuality.disciplineMultiplier, 0.55) *
+          (1 + defQuality.casualtyReduction);
+        const attDamageReduction =
+          Math.pow(attQuality.disciplineMultiplier, 0.55) *
+          (1 + attQuality.casualtyReduction);
+
+        const rawDefLoss =
+          (attFireBase * 0.165 * attStrikeMult) /
+          Math.max(0.65, defDamageReduction);
+        const rawAttLoss =
+          (defFireBase * 0.165 * defStrikeMult) /
+          Math.max(0.65, attDamageReduction);
+
+        const defLoss = Math.min(
+          Math.round(defTroops * 0.52),
+          Math.max(120, Math.round(rawDefLoss))
+        );
+        const attLoss = Math.min(
+          Math.round(attTroops * 0.52),
+          Math.max(120, Math.round(rawAttLoss))
         );
 
         const nextAtt = Math.max(0, attTroops - attLoss);
         const nextDef = Math.max(0, defTroops - defLoss);
 
-        // Morale shock
-        attMorale = Math.max(
-          0,
-          attMorale - (attLoss / Math.max(1, attTroops)) * 85
-        );
-        defMorale = Math.max(
-          0,
-          defMorale - (defLoss / Math.max(1, defTroops)) * 85
-        );
+        // Morale shock: disciplined & high-tech armies hold cohesion under fire while inflicting heavy morale shock on lower-quality troops
+        const attMoraleShock =
+          (attLoss / Math.max(1, attTroops)) *
+          (90 / Math.max(0.75, attQuality.disciplineMultiplier)) *
+          Math.min(2.2, Math.max(0.45, Math.pow(1 / Math.max(0.1, qualityRatioAttToDef), 0.55)));
+        const defMoraleShock =
+          (defLoss / Math.max(1, defTroops)) *
+          (90 / Math.max(0.75, defQuality.disciplineMultiplier)) *
+          Math.min(2.2, Math.max(0.45, Math.pow(qualityRatioAttToDef, 0.55)));
+
+        attMorale = Math.max(0, attMorale - attMoraleShock);
+        defMorale = Math.max(0, defMorale - defMoraleShock);
 
         attUnits = scaleUnits(attUnits, nextAtt / Math.max(1, attTroops));
         defUnits = scaleUnits(defUnits, nextDef / Math.max(1, defTroops));
@@ -242,10 +283,19 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
       }
 
       const attPowerFinal =
-        computeUnitWeightedPower(attUnits, attTroops, attackerNation) *
-        battleWeather.attackerEfficiencyMultiplier;
+        computeUnitWeightedPower(attUnits, attTroops, attackerNation, {
+          territory: target,
+          isDefender: false,
+          morale: attMorale,
+        }) *
+        battleWeather.attackerEfficiencyMultiplier *
+        attSupplyMult;
       const defPowerFinal =
-        computeUnitWeightedPower(defUnits, defTroops, defenderNation) *
+        computeUnitWeightedPower(defUnits, defTroops, defenderNation, {
+          territory: target,
+          isDefender: true,
+          morale: defMorale,
+        }) *
         battleWeather.defenderEfficiencyMultiplier *
         terrainDefMult *
         encirclementDefMult;
@@ -308,10 +358,14 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
       }
 
       // Battle concluded on the map!
+      const attackerRouted =
+        attTroops <= 400 || (attMorale <= 15 && defMorale > attMorale + 2);
+      const defenderRouted =
+        defTroops <= 400 || (defMorale <= 15 && attMorale > defMorale + 2);
       const attackerWon =
-        defTroops <= 400 ||
-        defMorale <= 15 ||
-        (attTroops > 400 && attPowerFinal > defPowerFinal * 1.08);
+        !attackerRouted &&
+        (defenderRouted ||
+          (attTroops > 400 && attPowerFinal > defPowerFinal * 1.04));
 
       const attInitial = btl.attackerInitialTroops || btl.attackerTroops;
       const defInitial = btl.defenderInitialTroops || btl.defenderTroops;

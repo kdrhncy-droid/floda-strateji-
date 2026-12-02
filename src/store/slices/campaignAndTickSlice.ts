@@ -80,6 +80,8 @@ type CampaignAndTickSliceKeys =
   | 'seaArmyOrderSourceId'
   | 'navalFleetOrderSourceId'
   | 'activeNavalBlockadeAlert'
+  | 'activeSupplyOverflowAlert'
+  | 'activeEnemyWarJustificationAlert'
   | 'moveRatio'
   | 'soundEnabled'
   | 'settings'
@@ -108,6 +110,8 @@ type CampaignAndTickSliceKeys =
   | 'setSeaArmyOrderSourceId'
   | 'setNavalFleetOrderSourceId'
   | 'dismissNavalBlockadeAlert'
+  | 'dismissSupplyOverflowAlert'
+  | 'dismissEnemyWarJustificationAlert'
   | 'setMoveRatio'
   | 'toggleSound'
   | 'updateSettings'
@@ -164,6 +168,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
   seaArmyOrderSourceId: null,
   navalFleetOrderSourceId: null,
   activeNavalBlockadeAlert: null,
+  activeSupplyOverflowAlert: null,
+  activeEnemyWarJustificationAlert: null,
   moveRatio: 1,
   soundEnabled: true,
   settings: loadGameSettings(),
@@ -193,6 +199,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
             seaArmyOrderSourceId: null,
             navalFleetOrderSourceId: null,
             activeNavalBlockadeAlert: null,
+            activeSupplyOverflowAlert: null,
+            activeEnemyWarJustificationAlert: null,
             pendingWarMove: null,
             pendingWarDeclarationTargetId: null,
             activeWarAnnouncement: null,
@@ -299,6 +307,9 @@ export const createCampaignAndTickSlice: GameStoreSlice<
         : {}),
     }),
   dismissNavalBlockadeAlert: () => set({ activeNavalBlockadeAlert: null }),
+  dismissSupplyOverflowAlert: () => set({ activeSupplyOverflowAlert: null }),
+  dismissEnemyWarJustificationAlert: () =>
+    set({ activeEnemyWarJustificationAlert: null }),
   setMoveRatio: (moveRatio) => set({ moveRatio }),
   toggleSound: () =>
     set((s) => {
@@ -385,6 +396,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       seaArmyOrderSourceId: null,
       navalFleetOrderSourceId: null,
       activeNavalBlockadeAlert: null,
+      activeSupplyOverflowAlert: null,
+      activeEnemyWarJustificationAlert: null,
       campaignOutcome: null,
       dismissedVictoryBanner: false,
     });
@@ -507,6 +520,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       seaArmyOrderSourceId: null,
       navalFleetOrderSourceId: null,
       activeNavalBlockadeAlert: null,
+      activeSupplyOverflowAlert: null,
+      activeEnemyWarJustificationAlert: null,
       pendingWarMove: null,
       moveRatio: 1,
       aiCommanderEnabled: false,
@@ -661,6 +676,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       seaArmyOrderSourceId: null,
       navalFleetOrderSourceId: null,
       activeNavalBlockadeAlert: null,
+      activeSupplyOverflowAlert: null,
+      activeEnemyWarJustificationAlert: null,
       pendingWarMove: null,
       pendingWarDeclarationTargetId: null,
       activeWarAnnouncement: null,
@@ -804,6 +821,12 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       selectedNavalFleetId: stillSelectedNavalFleet,
       ...(out.navalBlockadeDisasterAlert
         ? { activeNavalBlockadeAlert: out.navalBlockadeDisasterAlert }
+        : {}),
+      ...(out.supplyOverflowAlert
+        ? { activeSupplyOverflowAlert: out.supplyOverflowAlert }
+        : {}),
+      ...(out.enemyWarJustificationAlert
+        ? { activeEnemyWarJustificationAlert: out.enemyWarJustificationAlert }
         : {}),
       newsEvents: out.newsEvents,
       ...(s.showNewsDrawer && out.newsEvents[0]?.id

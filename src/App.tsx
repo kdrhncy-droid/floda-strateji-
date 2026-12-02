@@ -36,10 +36,12 @@ import { SelectedProvinceBar } from './components/hud/SelectedProvinceBar';
 import { SelectedSeaArmyBar } from './components/hud/SelectedSeaArmyBar';
 import { SelectedNavalFleetBar } from './components/hud/SelectedNavalFleetBar';
 import { NavalBlockadeDisasterBanner } from './components/hud/NavalBlockadeDisasterBanner';
+import { SupplyOverflowBanner } from './components/hud/SupplyOverflowBanner';
 import { BottomNavBar } from './components/hud/BottomNavBar';
 import { LiveWarHudBadges } from './components/hud/AoH3OutlinerWidget';
 import { EnvoyHudOverlay } from './components/hud/EnvoyHudOverlay';
 import { WarJustificationBanner } from './components/hud/WarJustificationBanner';
+import { CivilizationLegacyReadyBanner } from './components/hud/CivilizationLegacyReadyBanner';
 import { ProductionQueueHudWidget } from './components/hud/ProductionQueueHudWidget';
 import { MehterhaneDock } from './components/hud/MehterhaneDock';
 import { QuickOnboardingOverlay } from './components/hud/QuickOnboardingOverlay';
@@ -107,6 +109,8 @@ function GameAppInner() {
     seaArmyOrderSourceId,
     navalFleetOrderSourceId,
     activeNavalBlockadeAlert,
+    activeSupplyOverflowAlert,
+    activeEnemyWarJustificationAlert,
     moveRatio,
     soundEnabled,
     settings,
@@ -166,6 +170,8 @@ function GameAppInner() {
       seaArmyOrderSourceId: s.seaArmyOrderSourceId,
       navalFleetOrderSourceId: s.navalFleetOrderSourceId,
       activeNavalBlockadeAlert: s.activeNavalBlockadeAlert,
+      activeSupplyOverflowAlert: s.activeSupplyOverflowAlert,
+      activeEnemyWarJustificationAlert: s.activeEnemyWarJustificationAlert,
       moveRatio: s.moveRatio,
       soundEnabled: s.soundEnabled,
       settings: s.settings,
@@ -1059,6 +1065,7 @@ function GameAppInner() {
               playerNationId={playerNationId}
               nations={nations}
               tick={tick}
+              enemyAlert={activeEnemyWarJustificationAlert}
               hidden={Boolean(
                 screenState !== 'PLAYING' ||
                   activeTab !== 'NONE' ||
@@ -1076,6 +1083,25 @@ function GameAppInner() {
               onOpenChoice={actions.openCasusBelliChoice}
               onCancelJustification={actions.cancelWarJustification}
               onInspectNation={handleInspectNation}
+              onDismissEnemyAlert={actions.dismissEnemyWarJustificationAlert}
+            />
+
+            <CivilizationLegacyReadyBanner
+              playerNation={playerNation}
+              hidden={Boolean(
+                screenState !== 'PLAYING' ||
+                  activeTab !== 'NONE' ||
+                  activeCrisis ||
+                  activeSuccession ||
+                  showSystemModal ||
+                  showLegacyModal ||
+                  showTechTreeModal ||
+                  showWorldRankingsModal ||
+                  showCouncilModal ||
+                  activeWarModalId ||
+                  inspectedNationId
+              )}
+              onOpenLegacyModal={handleOpenLegacyModal}
             />
 
             <EnvoyHudOverlay
@@ -1317,6 +1343,28 @@ function GameAppInner() {
         <NavalBlockadeDisasterBanner
           alert={activeNavalBlockadeAlert}
           onDismiss={actions.dismissNavalBlockadeAlert}
+        />
+
+        <SupplyOverflowBanner
+          alert={activeSupplyOverflowAlert}
+          onDismiss={actions.dismissSupplyOverflowAlert}
+          onFocusProvince={(territoryId, coords) => {
+            actions.selectTerritory(territoryId);
+            setFocusCoordsSignal((prev) => ({
+              coords,
+              seq: (prev?.seq ?? 0) + 1,
+            }));
+          }}
+          onOpenConstruction={(territoryId, building, coords) => {
+            actions.selectTerritory(territoryId);
+            setFocusCoordsSignal((prev) => ({
+              coords,
+              seq: (prev?.seq ?? 0) + 1,
+            }));
+            setActiveConstructionSelection({ kind: 'BUILDING', building });
+            handleSetActiveTab('CONSTRUCTION');
+            actions.dismissSupplyOverflowAlert();
+          }}
         />
 
         <Suspense fallback={null}>

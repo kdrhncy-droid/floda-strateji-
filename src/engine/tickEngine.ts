@@ -12,6 +12,7 @@ import { runMovementTickPhase } from './tick/movementTickPhase';
 import { runNavalTickPhase } from './tick/navalTickPhase';
 import { runCombatAndSiegeTickPhase } from './tick/combatAndSiegeTickPhase';
 import { runDailyEconomyAndDiplomacyPhase } from './tick/dailyEconomyAndDiplomacyPhase';
+import { detectPlayerSupplyOverflowTransition } from './supplyOverflowAlert';
 
 export {
   scaleUnits,
@@ -39,6 +40,20 @@ export function computeGameTick(input: GameTickInput): GameTickOutput {
   runCombatAndSiegeTickPhase(ctx);
   if (ctx.dayWrapped) {
     runDailyEconomyAndDiplomacyPhase(ctx);
+  }
+  if (ctx.territoriesCloned) {
+    const overflowAlert = detectPlayerSupplyOverflowTransition({
+      prevTerritories: input.territories,
+      nextTerritories: ctx.nextTerritories,
+      playerNationId: ctx.playerNationId,
+      nations: ctx.nextNations,
+      tick: ctx.nextTick,
+      gameMode: ctx.gameMode,
+    });
+    if (overflowAlert) {
+      ctx.supplyOverflowAlert = overflowAlert;
+      ctx.shouldPause = true;
+    }
   }
   return finalizeTickOutput(ctx);
 }

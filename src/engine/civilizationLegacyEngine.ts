@@ -781,6 +781,49 @@ export function unlockCivilizationLegacyTier(
   };
 }
 
+export interface AffordableCivilizationLegacyItem {
+  id: CivilizationLegacyId;
+  name: string;
+  branch: CivilizationLegacyDefinition['branch'];
+  currentTier: number;
+  nextTier: number;
+  cost: number;
+  summary: string;
+}
+
+/**
+ * Returns all Civilization Legacy tiers that the nation can currently unlock
+ * with its available `legacyPoints`, sorted by lowest cost first.
+ */
+export function getAffordableCivilizationLegacies(
+  nation:
+    | Pick<Nation, 'legacyPoints' | 'civilizationLegacies' | 'isEliminated'>
+    | null
+    | undefined
+): AffordableCivilizationLegacyItem[] {
+  if (!nation || nation.isEliminated) return [];
+  const available = getNationLegacyPoints(nation);
+  const items: AffordableCivilizationLegacyItem[] = [];
+  for (const def of CIVILIZATION_LEGACIES) {
+    const currentTier = getCivilizationLegacyTier(nation, def.id);
+    if (currentTier >= def.maxTier) continue;
+    const cost = def.tierCosts[currentTier];
+    if (typeof cost === 'number' && available >= cost) {
+      items.push({
+        id: def.id,
+        name: def.name,
+        branch: def.branch,
+        currentTier,
+        nextTier: currentTier + 1,
+        cost,
+        summary: def.tierSummaries[currentTier] || def.description,
+      });
+    }
+  }
+  items.sort((a, b) => a.cost - b.cost || a.currentTier - b.currentTier);
+  return items;
+}
+
 /**
  * AoH3 Province Economy Investment ("Invest in Economy"):
  * Max investable economy in a province scales with population and urban/capital status,

@@ -10,6 +10,7 @@ import {
   DiplomaticEnvoy,
   DiplomaticRelation,
   EnemyPeaceDictateOffer,
+  EnemyWarJustificationAlert,
   GameModeId,
   IncomingDiplomaticOffer,
   Nation,
@@ -19,6 +20,7 @@ import {
   SeaArmy,
   SpeedLevel,
   SuccessionEvent,
+  SupplyOverflowAlert,
   TacticalBattleState,
   Territory,
   UnitComposition,
@@ -28,13 +30,13 @@ import {
 } from '../../types/game';
 import {
   CRISIS_EVENTS,
-  getNationModernizedTier,
 } from '../../data/world2026Data';
 import {
   formatGameDate,
   getOrCreateRelation,
   isAtWar,
 } from '../simulationEngine';
+import { computeArmyCombatQualityProfile } from '../core/combatAndNavalCalc';
 import { GameSettings } from '../gameSettings';
 import { normalizeCampaignDifficulty } from '../campaignDifficulty';
 
@@ -97,6 +99,8 @@ export interface GameTickOutput {
   navalFleets: NavalFleet[];
   navalBattles: ActiveNavalBattle[];
   navalBlockadeDisasterAlert?: NavalBlockadeDisasterAlert | null;
+  supplyOverflowAlert?: SupplyOverflowAlert | null;
+  enemyWarJustificationAlert?: EnemyWarJustificationAlert | null;
   newsEvents: WorldNewsEvent[];
   triggeredTacticalBattle: TacticalBattleState | null;
   triggeredCrisis: CrisisEventDefinition | null;
@@ -118,7 +122,12 @@ export interface GameTickOutput {
 export function computeUnitWeightedPower(
   units: UnitComposition | undefined,
   totalTroops: number,
-  nation: Nation | undefined
+  nation: Nation | undefined,
+  options?: {
+    territory?: Territory;
+    isDefender?: boolean;
+    morale?: number;
+  }
 ): number {
   const inf = units?.infantry ?? totalTroops;
   const arm = units?.armor ?? 0;
@@ -126,11 +135,20 @@ export function computeUnitWeightedPower(
   const sumUnits = inf + arm + air;
   const baseWeighted =
     sumUnits > 0
-      ? inf * 1.0 + arm * 1.45 + air * 1.65
+      ? inf * 1.0 + arm * 1.55 + air * 1.85
       : Math.max(100, totalTroops);
   const scaleFactor = sumUnits > 0 ? totalTroops / sumUnits : 1;
-  const tierBonus = 1 + getNationModernizedTier(nation) * 0.12;
-  return Math.max(100, baseWeighted * scaleFactor * tierBonus);
+  const quality = computeArmyCombatQualityProfile({
+    nation,
+    units,
+    territory: options?.territory,
+    isDefender: options?.isDefender,
+    morale: options?.morale ?? 100,
+  });
+  return Math.max(
+    100,
+    baseWeighted * scaleFactor * quality.totalQualityMultiplier
+  );
 }
 
 /**
@@ -232,6 +250,8 @@ export interface TickContext {
   nextNavalFleets: NavalFleet[];
   nextNavalBattles: ActiveNavalBattle[];
   navalBlockadeDisasterAlert: NavalBlockadeDisasterAlert | null;
+  supplyOverflowAlert: SupplyOverflowAlert | null;
+  enemyWarJustificationAlert: EnemyWarJustificationAlert | null;
   nextNewsEvents: WorldNewsEvent[];
   nextBattles: ActiveBattle[];
   nextEnvoys: DiplomaticEnvoy[] | undefined;
@@ -325,6 +345,8 @@ export function createTickContext(input: GameTickInput): TickContext {
     nextNavalFleets: input.navalFleets ? [...input.navalFleets] : [],
     nextNavalBattles: input.navalBattles ? [...input.navalBattles] : [],
     navalBlockadeDisasterAlert: null,
+    supplyOverflowAlert: null,
+    enemyWarJustificationAlert: null,
     nextNewsEvents: input.newsEvents,
     nextBattles: [...input.battles],
     nextEnvoys: input.diplomaticEnvoys ? [...input.diplomaticEnvoys] : undefined,
@@ -615,6 +637,12 @@ export function finalizeTickOutput(ctx: TickContext): GameTickOutput {
     navalBattles: ctx.nextNavalBattles,
     ...(ctx.navalBlockadeDisasterAlert
       ? { navalBlockadeDisasterAlert: ctx.navalBlockadeDisasterAlert }
+      : {}),
+    ...(ctx.supplyOverflowAlert
+      ? { supplyOverflowAlert: ctx.supplyOverflowAlert }
+      : {}),
+    ...(ctx.enemyWarJustificationAlert
+      ? { enemyWarJustificationAlert: ctx.enemyWarJustificationAlert }
       : {}),
     newsEvents: ctx.nextNewsEvents,
     triggeredTacticalBattle: ctx.triggeredTacticalBattle,

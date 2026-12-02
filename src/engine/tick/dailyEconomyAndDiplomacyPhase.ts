@@ -47,6 +47,7 @@ import {
   computeCivilizationLegacyModifiers,
   computeNationCrimeProfile,
   computeNationLegacyBreakdown,
+  getAffordableCivilizationLegacies,
   getNationLegacyPoints,
 } from '../civilizationLegacyEngine';
 import {
@@ -394,12 +395,34 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
 
     // Only bank unallocated research points into `researchPoints` (for State Reforms) when NO tech project is actively consuming daily research!
     const bankedResearchDelta = activeProj ? 0 : econ.dailyResearch;
+    const prevPlayerLegacyPoints = getNationLegacyPoints(pNation);
     const nextPlayerLegacyPoints = Math.min(
       5000,
-      Number(
-        (getNationLegacyPoints(pNation) + econ.dailyLegacyGain).toFixed(2)
-      )
+      Number((prevPlayerLegacyPoints + econ.dailyLegacyGain).toFixed(2))
     );
+
+    if (
+      humanId === playerNationId &&
+      nextPlayerLegacyPoints > prevPlayerLegacyPoints
+    ) {
+      const prevAffordable = getAffordableCivilizationLegacies(pNation);
+      const nextAffordable = getAffordableCivilizationLegacies({
+        ...pNation,
+        legacyPoints: nextPlayerLegacyPoints,
+      });
+      if (nextAffordable.length > prevAffordable.length) {
+        const prevIds = new Set(prevAffordable.map((a) => `${a.id}:${a.nextTier}`));
+        const newlyReady =
+          nextAffordable.find((a) => !prevIds.has(`${a.id}:${a.nextTier}`)) ||
+          nextAffordable[0];
+        if (newlyReady) {
+          ctx.toasts.push(
+            `🏛️ Medeniyet Mirası Hazır: "${newlyReady.name}" (Kademe ${newlyReady.nextTier} · ${newlyReady.cost} Miras) açılabilir!`
+          );
+          ctx.sounds.push('TREATY');
+        }
+      }
+    }
 
     ctx.writeNation(humanId, {
       ...pNation,
@@ -1321,15 +1344,35 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
           ctx.nextMovements = [...ctx.nextMovements, aiRes.newMovement];
         }
         if (aiRes.startWarJustification) {
+          const just = aiRes.startWarJustification;
           const existing = ctx.nextWarJustifications || [];
           const dup = existing.some(
             (j) =>
-              j.attackerId === aiRes.startWarJustification!.attackerId &&
-              j.targetNationId === aiRes.startWarJustification!.targetNationId
+              j.attackerId === just.attackerId &&
+              j.targetNationId === just.targetNationId
           );
           if (!dup) {
-            ctx.nextWarJustifications = [...existing, aiRes.startWarJustification];
+            ctx.nextWarJustifications = [...existing, just];
             ctx.sounds.push('WAR_HORN');
+            if (ctx.humanNationIdSet.has(just.targetNationId)) {
+              ctx.shouldPause = true;
+              const attNat = ctx.nextNations[just.attackerId];
+              if (attNat && just.targetNationId === playerNationId) {
+                ctx.enemyWarJustificationAlert = {
+                  id: `enemy_wj_alert_${just.id}`,
+                  justificationId: just.id,
+                  attackerNationId: attNat.id,
+                  attackerNationName: attNat.name,
+                  attackerFlagCode: attNat.flagCode || attNat.id,
+                  attackerColor: attNat.color,
+                  targetNationId: just.targetNationId,
+                  startedTick: just.startedTick,
+                  readyTick: just.readyTick,
+                  durationDays: just.durationDays,
+                  createdAtMs: Date.now(),
+                };
+              }
+            }
           }
         }
         if (aiRes.newWar) {
