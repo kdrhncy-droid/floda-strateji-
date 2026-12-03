@@ -373,7 +373,7 @@ test('ImperialParchmentHub consolidates advisors, legacy, advantages, supply thr
     warJustifications: [],
     postPeaceAssimilationPrompt: null,
     newsEvents: [
-      { id: 'incident-new', tick: 49, dateStr: '', title: '', description: '', type: 'COALITION', diplomaticIncident: { kind: 'RELATION_DAMAGE', actorId: 'HUN', targetId: 'OTT' } },
+      { id: 'incident-new', tick: 49, dateStr: '', title: '', description: '', type: 'COALITION', diplomaticIncident: { kind: 'RELATION_DAMAGE', actorId: 'HUN', targetId: 'OTT', relationDelta: -1 } },
       { id: 'incident-old', tick: 45, dateStr: '', title: '', description: '', type: 'COALITION', diplomaticIncident: { kind: 'RELATION_DAMAGE', actorId: 'HUN', targetId: 'OTT' } },
       { id: 'other-target', tick: 49, dateStr: '', title: '', description: '', type: 'COALITION', diplomaticIncident: { kind: 'INSULT', actorId: 'OTT', targetId: 'HUN' } },
     ],
@@ -386,6 +386,9 @@ test('ImperialParchmentHub consolidates advisors, legacy, advantages, supply thr
   assert.ok(kinds.has('SUPPLY_LINE_THREAT'), 'Includes supply line threat');
   assert.ok(kinds.has('DIPLOMATIC_OFFER'), 'Includes diplomatic offer');
   assert.equal(summary.items.filter(i => i.kind === 'DIPLOMATIC_INCIDENT').length, 1, 'repeated incidents coalesce and unrelated targets are ignored');
+  assert.match(summary.items.find(i => i.kind === 'DIPLOMATIC_INCIDENT')?.subtitle ?? '', /Son olay: -1 ilişki/);
+  const oldSaveSummary = buildImperialParchmentAlerts({ ...parchmentInput, newsEvents: parchmentInput.newsEvents.slice(1) });
+  assert.doesNotMatch(oldSaveSummary.items.find(i => i.kind === 'DIPLOMATIC_INCIDENT')?.subtitle ?? '', /Son olay:/);
   assert.ok(kinds.has('MISSING_ADVISORS'), 'Includes missing advisors');
   assert.ok(kinds.has('LEGACY_READY'), 'Includes ready civilization legacy');
   assert.ok(kinds.has('TECH_ADVANTAGE_READY'), 'Includes tech advantage points');
@@ -402,6 +405,7 @@ test('ImperialParchmentHub consolidates advisors, legacy, advantages, supply thr
   let openedAdvisors = 0;
   let acceptedOfferId = '';
   let warTarget = '';
+  let inspectedIncidentNation = '';
   let dismissedKey = '';
 
   await act(async () => {
@@ -441,7 +445,7 @@ test('ImperialParchmentHub consolidates advisors, legacy, advantages, supply thr
           onDismissNavalBlockade: () => {},
           onDismissSupplyOverflow: () => {},
           onDismissEnemyWarJustification: () => {},
-          onInspectNation: () => {},
+          onInspectNation: (id) => { inspectedIncidentNation = id; },
           onOpenWarForIncident: (id) => { warTarget = id; },
           onDismissIncident: (key) => { dismissedKey = key; },
           onRespondOffer: (accept, id) => {
@@ -481,9 +485,11 @@ test('ImperialParchmentHub consolidates advisors, legacy, advantages, supply thr
   assert.equal(toggled, 1);
 
   const incidentWar = container.querySelector('[data-testid="parchment-incident-war-HUN"]') as HTMLButtonElement;
+  const incidentDiplomacy = container.querySelector('[data-testid="parchment-incident-diplomacy-HUN"]') as HTMLButtonElement;
   const incidentDismiss = container.querySelector('[data-testid="parchment-incident-dismiss-HUN"]') as HTMLButtonElement;
-  assert.ok(incidentWar && incidentDismiss);
-  await act(async () => { incidentWar.click(); incidentDismiss.click(); });
+  assert.ok(incidentWar && incidentDiplomacy && incidentDismiss);
+  await act(async () => { incidentDiplomacy.click(); incidentWar.click(); incidentDismiss.click(); });
+  assert.equal(inspectedIncidentNation, 'HUN');
   assert.equal(warTarget, 'HUN');
   assert.equal(dismissedKey, 'RELATION_DAMAGE:HUN');
 

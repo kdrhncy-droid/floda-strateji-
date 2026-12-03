@@ -343,10 +343,13 @@ export function buildImperialParchmentAlerts(
     const rel = Object.values(relations).find(r =>
       (r.nationA === playerNationId && r.nationB === actor.id) ||
       (r.nationB === playerNationId && r.nationA === actor.id));
+    const deltaText = typeof incident.relationDelta === 'number'
+      ? `Son olay: ${incident.relationDelta > 0 ? '+' : ''}${incident.relationDelta} ilişki. `
+      : '';
     items.push({
       id: `incident:${key}`, category: 'DIPLOMACY', kind: 'DIPLOMATIC_INCIDENT',
       title: incident.kind === 'INSULT' ? `${cleanNationName(actor.name)} Hakaret Etti` : `${cleanNationName(actor.name)} ile Sınır Gerilimi`,
-      subtitle: incident.kind === 'INSULT' ? 'Diplomatik hakaret gönderildi. Savaş ilanı koşullarını kontrol edebilirsiniz.' : 'İlişkiler düştü. Bu bir savaş ilanı veya kesin savaş hazırlığı değildir.',
+      subtitle: deltaText + (incident.kind === 'INSULT' ? 'Hakaret içeren nota gönderildi. Diplomasiye bakabilir veya savaş koşullarını inceleyebilirsiniz.' : 'Sınır gerilimi yaşandı; bu savaş ilanı veya kesin savaş hazırlığı değildir.'),
       meta: rel ? `İlişki ${rel.score > 0 ? '+' : ''}${rel.score}` : undefined,
       flagNationId: actor.id, nationId: actor.id, incidentTick: event.tick,
     });
@@ -1026,14 +1029,19 @@ export const ImperialParchmentHub: React.FC<ImperialParchmentHubProps> = ({
 
                               {item.kind === 'DIPLOMATIC_INCIDENT' && item.nationId && (
                                 <>
+                                  <button type="button" data-testid={`parchment-incident-diplomacy-${item.nationId}`}
+                                    onClick={() => { sound.playClick(); onInspectNation(item.nationId!); onClose(); }}
+                                    className="min-h-9 px-2.5 py-1 rounded-md bg-[#3a2b19] hover:bg-[#513b20] text-[#f5e3bf] text-[11px] font-bold cursor-pointer">
+                                    Diplomasiyi Aç
+                                  </button>
                                   <button type="button" data-testid={`parchment-incident-war-${item.nationId}`}
                                     onClick={() => { sound.playClick(); onOpenWarForIncident(item.nationId!); onClose(); }}
-                                    className="px-2.5 py-1 rounded-md bg-rose-700/85 hover:bg-rose-600 text-white text-[10.5px] font-bold cursor-pointer">
+                                    className="min-h-9 px-2.5 py-1 rounded-md bg-rose-700/85 hover:bg-rose-600 text-white text-[11px] font-bold cursor-pointer">
                                     Savaş İlanını İncele
                                   </button>
                                   <button type="button" data-testid={`parchment-incident-dismiss-${item.nationId}`}
                                     onClick={() => { sound.playClick(); onDismissIncident(item.id.slice('incident:'.length), item.incidentTick!); }}
-                                    className="px-2 py-1 rounded-md bg-white/8 hover:bg-white/15 text-[#d7c8ae] text-[10.5px] cursor-pointer">
+                                    className="min-h-9 px-2.5 py-1 rounded-md bg-white/8 hover:bg-white/15 text-[#e5d8c2] text-[11px] cursor-pointer">
                                     Görmezden Gel
                                   </button>
                                 </>

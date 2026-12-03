@@ -280,6 +280,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
   return (
     <div className="space-y-3">
       {/* Illustrated Oil-Painting Header Banner */}
+      <div className={militaryTab === "RECRUIT" ? "military-recruit-banner" : ""}>
       <AoH3MenuBanner
         artKey={bannerCfg.artKey}
         branch={bannerCfg.branch}
@@ -292,6 +293,8 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           </div>
         }
       />
+
+      </div>
 
       {/* 5-Tab Switcher: Ağaç · Ordular · Ordu Bas · Donanma · Paşalar */}
       <div className="landscape-left-sticky-tabs flex flex-col gap-1.5 pb-1.5 border-b border-[#caa15a]/25">

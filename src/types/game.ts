@@ -1055,6 +1055,8 @@ export interface DiplomaticIncident {
   kind: 'RELATION_DAMAGE' | 'INSULT';
   actorId: string;
   targetId: string;
+  /** Actual score change from this incident; absent in older saves. */
+  relationDelta?: number;
 }
 
 export interface WorldNewsEvent {

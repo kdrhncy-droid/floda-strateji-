@@ -285,7 +285,9 @@ test('AI border incidents report real relation damage and rare paid insults with
   assert.ok(insult && friction, 'both real incident types must be possible');
   assert.equal(insult.updatedNation?.diplomacyPoints, 20);
   assert.equal(insult.updatedRelations?.[relationKey(ATA, BYZ)].score, -30);
+  assert.equal(insult.diploNewsItem?.diplomaticIncident?.relationDelta, -30);
   assert.equal(friction.updatedRelations?.[relationKey(ATA, BYZ)].score, -1);
+  assert.equal(friction.diploNewsItem?.diplomaticIncident?.relationDelta, -1);
   const cooldown = evaluateAiDiplomacyAndOffers({
     ...params, worldSeed: insultSeed,
     actorNation: { ...actor, lastInsultTickByNation: { [BYZ]: 99 } },

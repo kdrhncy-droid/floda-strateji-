@@ -478,7 +478,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                           tier={modernizedTier}
                           alt={row.title}
                           showEraPill
-                          className={`w-full h-[112px] sm:h-[124px] rounded-none border-0 border-b border-[#caa15a]/35 ${
+                          className={`recruit-unit-art w-full h-[112px] sm:h-[124px] rounded-none border-0 border-b border-[#caa15a]/35 ${
                             row.isUnlocked ? "" : "grayscale brightness-75"
                           }`}
                         />

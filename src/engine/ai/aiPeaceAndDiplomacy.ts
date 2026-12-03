@@ -557,9 +557,10 @@ export function evaluateAiDiplomacyAndOffers(params: {
           lastInsultTickByNation: { ...actorNation.lastInsultTickByNation, [frictionTargetId]: nextTick },
         };
       }
+      const newScore = Math.max(-100, rel.score - (isInsult ? 30 : 1));
       updatedRelations = {
         ...relations,
-        [rKey]: { ...rel, score: Math.max(-100, rel.score - (isInsult ? 30 : 1)) },
+        [rKey]: { ...rel, score: newScore },
       };
       if (frictionTargetId === playerNationId) {
         diploNewsItem = {
@@ -568,7 +569,7 @@ export function evaluateAiDiplomacyAndOffers(params: {
             ? `${actorNation.name} devletimize hakaret içeren bir nota gönderdi.`
             : `${actorNation.name} ile sınır gerilimi ilişkileri düşürdü; bu tek başına savaş ilanı değildir.`,
           type: 'COALITION',
-          diplomaticIncident: { kind: isInsult ? 'INSULT' : 'RELATION_DAMAGE', actorId, targetId: playerNationId },
+          diplomaticIncident: { kind: isInsult ? 'INSULT' : 'RELATION_DAMAGE', actorId, targetId: playerNationId, relationDelta: newScore - rel.score },
         };
       }
     }

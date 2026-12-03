@@ -72,6 +72,7 @@ const AoH3BattleOverviewModal = lazy(() =>
   }))
 );
 import { WorldEventToastStack } from './components/hud/WorldEventToastStack';
+import { ActiveBattleList } from './components/hud/ActiveBattleList';
 import { FullTextTooltipOverlay } from './components/hud/FullTextTooltipOverlay';
 import { LoadingSplashScreen } from './components/LoadingSplashScreen';
 import { MultiplayerLobbyModal } from './components/modals/MultiplayerLobbyModal';
@@ -1040,6 +1041,7 @@ function GameAppInner() {
     () =>
       screenState !== 'TITLE_MENU' ? (
         <WorldEventToastStack
+          key={`${incidentWorldSeed}:${playerNationId}:${gameMode}`}
           newsEvents={newsEvents}
           toastMessage={toastMessage}
           isDrawerOpen={activeTab !== 'NONE'}
@@ -1055,6 +1057,9 @@ function GameAppInner() {
       ) : null,
     [
       screenState,
+      incidentWorldSeed,
+      playerNationId,
+      gameMode,
       newsEvents,
       toastMessage,
       activeTab,
@@ -1356,6 +1361,16 @@ function GameAppInner() {
             onSeekFrame={seekTimelapseFrame}
             onClose={closeTimelapsePlayback}
           />
+        )}
+
+        {!showBootSplash && !isTimelapseActive && screenState === 'PLAYING' && activeTab === 'NONE' && (
+          <ActiveBattleList battles={battles} territories={territories} nations={nations} playerNationId={playerNationId} onOpen={(territoryId) => {
+            const territory = territories[territoryId];
+            if (!territory) return;
+            actions.selectTerritory(territoryId);
+            if (territory.centroid) setFocusCoordsSignal((prev) => ({ coords: territory.centroid, seq: (prev?.seq ?? 0) + 1 }));
+            actions.setActiveBattleOverviewTerritoryId(territoryId);
+          }} />
         )}
 
         {!showBootSplash && !isTimelapseActive && screenState !== 'TITLE_MENU' && (

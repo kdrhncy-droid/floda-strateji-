@@ -431,3 +431,49 @@ test('Landscape: TopHudBar and SelectedProvinceBar expose the hooks the landscap
     await bar.unmount();
   }
 });
+
+test('landscape action feedback remains readable after dismissal and can open world news', async () => {
+  ensureHappyDomInstalled();
+  const { WorldEventToastStack } = await import('../components/hud/WorldEventToastStack');
+  const fullMessage = 'Bu işlem gerçekleştirilemedi: insan gücü yetersiz. Garnizonunuzu toparlamak için daha fazla insan gücü biriktirin.';
+  for (const [width, height] of VIEWPORTS) {
+    setViewport(width, height);
+    let newsOpened = 0;
+    function Harness() {
+      const [message, setMessage] = React.useState<string | null>(fullMessage);
+      return React.createElement(WorldEventToastStack, {
+        newsEvents: [], toastMessage: message, onDismissToast: () => setMessage(null),
+        onOpenNewsFeed: () => { newsOpened++; },
+      });
+    }
+    const view = await mountComponent(React.createElement(Harness));
+    const open = view.container.querySelector('[data-testid="action-toast-open-details"]') as HTMLButtonElement;
+    assert.ok(open, `${width}×${height}: message has a visible read action`);
+    await act(async () => open.click());
+    const panel = view.container.querySelector('[data-testid="recent-action-messages-panel"]') as HTMLElement;
+    assert.ok(panel && panel.textContent?.includes(fullMessage), 'full message is readable without truncation');
+    assert.ok(panel.className.includes('hud-action-feedback-panel'));
+    assertNoFullViewportHeight(panel, 'feedback panel');
+    const dismiss = view.container.querySelector('[aria-label="Bildirimi kapat"]') as HTMLButtonElement;
+    await act(async () => dismiss.click());
+    assert.ok(panel.textContent?.includes(fullMessage), 'history stays open after the live toast disappears');
+    const worldNews = Array.from(panel.querySelectorAll('button')).find(b => b.textContent?.includes('Dünya haberlerini aç'));
+    assert.ok(worldNews);
+    await act(async () => worldNews.click());
+    assert.equal(newsOpened, 1);
+    assert.equal(view.container.querySelector('[data-testid="recent-action-messages-panel"]'), null);
+    const history = view.container.querySelector('[data-testid="recent-action-messages-button"]') as HTMLButtonElement;
+    assert.ok(history, 'recent messages remain accessible');
+    await act(async () => history.click());
+    const reopened = view.container.querySelector('[data-testid="recent-action-messages-panel"]');
+    assert.ok(reopened?.textContent?.includes(fullMessage));
+    const clear = Array.from(reopened!.querySelectorAll('button')).find(b => b.textContent?.includes('Listeyi temizle'));
+    assert.ok(clear);
+    await act(async () => clear.click());
+    assert.equal(view.container.querySelector('[data-testid="recent-action-messages-button"]'), null);
+    await view.unmount();
+  }
+  const css = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
+  assert.match(css, /\.hud-action-feedback-panel\s*\{[^}]*100dvh[^}]*safe-area-inset-bottom/s);
+  assert.match(css, /\.hud-action-feedback-panel\s*\{[^}]*safe-area-inset-left/s);
+});

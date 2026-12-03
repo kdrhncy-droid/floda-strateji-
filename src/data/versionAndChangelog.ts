@@ -24,6 +24,8 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
     dateLabel: 'Aralık 2026',
     isCurrent: true,
     highlights: [
+      'Okunabilir İşlem Bildirimleri: Kısa süreli mesajlara dokunarak tam metni okuyabilir, son 10 işlem bildirimine oturum boyunca tekrar bakabilirsiniz. Panel yatay telefon ekranlarına uyum sağlar; dünya haberleri ayrı listede açılır.',
+      'Daha Açık Diplomatik Olaylar: Yeni sınır gerilimi ve hakaret uyarıları, son olayın ilişkiye gerçek etkisini ve güncel ilişkiyi gösterir; ülkenin diplomasisini, savaş ilanı incelemesini veya görmezden gelmeyi seçebilirsiniz. Eski kayıtlarda olayın sayısal etkisi bulunmayabilir.',
       'Savaş Sonrası Sağ Kalanlar: Harita ve taktik savaşlarında hesaplanan sağ kalanlar, sonuç uygulanırken bir kez daha azaltılmaz veya asker alt sınırıyla yapay olarak artırılmaz. Kaybeden taraftan sağ kalanlar uygun bir dost eyalete çekilebilir.',
       'İnsan Gücüyle Toparlanma: Ricat alayları, savunmayı kazanan yerel birlikler ve kuşatma sonrasında yerleşen uygun saldırı birlikleri ulusal insan gücünden takviye alır. Savaş öncesi 1.000 veya daha büyük bir birliğin küçük kalıntısı 1.000’e toparlanabilir; daha küçük bir başlangıç birliği kendi eski büyüklüğünü aşmaz. Aynı insan gücü birden fazla ordu tarafından harcanamaz.',
       'Toparlanmanın Sınırları: Manuel bölünmüş birliklerin takviye hedefleri büyüklükleriyle sınırlıdır; takviye, aktif muharebe veya kuşatma sırasında yerel garnizona uygulanmaz. Müttefik toprağındaki ve art arda farklı savaşlara giren hareketli birliklerin tüm geçişlerinde toparlanma henüz garanti değildir.',
