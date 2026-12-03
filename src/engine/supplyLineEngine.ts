@@ -131,6 +131,11 @@ export function canTraverseSupplyThroughTerritory(params: {
 }): boolean {
   const { nationId, territory, nations, relations, wars } = params;
 
+  // v1.7.0 Ülkesiz İsyan Sistemi: rebels physically hold the province — no supply wagons pass through it
+  // (not even for the legal owner; the owner's suppression army is fed from an adjacent supplied province,
+  // see advanceDailySupplyLineCounters).
+  if (territory.rebelHeld) return false;
+
   if (territory.isOccupied && territory.occupiedById) {
     if (territory.occupiedById === nationId) return true;
     if (isAtWar(wars, nationId, territory.occupiedById)) return false;
@@ -237,6 +242,8 @@ export function computeNationSupplyNetwork(params: {
   // 1. Primary Supply Roots: Owned & un-occupied Capital + Owned, un-occupied & UNBLOCKADED coastal ports
   for (const p of ownedProvs) {
     if (p.isOccupied && p.occupiedById && p.occupiedById !== nationId) continue;
+    // Rebel-held capital/ports (v1.7.0 ülkesiz isyan) are out of the state's hands — never a supply root.
+    if (p.rebelHeld) continue;
     const isCap = Boolean(
       p.isCapital || (nation?.capitalTerritoryId && p.id === nation.capitalTerritoryId)
     );
@@ -255,6 +262,7 @@ export function computeNationSupplyNetwork(params: {
     let fallbackHQ: Territory | null = null;
     for (const p of ownedProvs) {
       if (p.isOccupied && p.occupiedById && p.occupiedById !== nationId) continue;
+      if (p.rebelHeld) continue;
       if (!fallbackHQ || p.garrison > fallbackHQ.garrison) {
         fallbackHQ = p;
       }
@@ -280,6 +288,9 @@ export function computeNationSupplyNetwork(params: {
       if (suppliedTerritoryIds.has(nbId)) continue;
       const nbTerr = territories[nbId];
       if (!nbTerr) continue;
+      // v1.7.0 Ülkesiz İsyan: rebel-held provinces never relay supply. Decided per province, before the
+      // per-controller cache (which would otherwise inherit "own territory → pass" from loyal provinces).
+      if (nbTerr.rebelHeld) continue;
 
       const controllerId =
         nbTerr.isOccupied && nbTerr.occupiedById
@@ -509,6 +520,14 @@ export function advanceDailySupplyLineCounters(params: {
     let nextUnits = t.units;
     const graceDays = getTerritorySupplyGraceDays(t);
 
+    // v1.7.0 Ülkesiz İsyan: the "garrison" of a rebel-held province is the rebel militia, not the legal
+    // owner's troops — it neither draws from the owner's supply network nor starves from it.
+    if (t.rebelHeld) {
+      if (nextUnsuppliedDays !== 0) {
+        nextUnsuppliedDays = 0;
+        terrModified = true;
+      }
+    } else
     // 1. Evaluate province garrison supply status
     if (t.garrison > 0) {
       const ownerNet = getNetwork(t.ownerId);
@@ -567,7 +586,14 @@ export function advanceDailySupplyLineCounters(params: {
       const updatedList = t.stationedArmies.map((st) => {
         if (!st || st.troops <= 0) return st;
         const stNet = getNetwork(st.ownerId);
-        const stSupplied = stNet.suppliedTerritoryIds.has(t.id);
+        // v1.7.0 Ülkesiz İsyan: the legal owner's army besieging its OWN rebel-held province is fed from
+        // an adjacent supplied province (siege lines run from the nearest friendly city); anyone else
+        // (and the owner without a friendly neighbour) is cut off as usual.
+        const siegeFedFromNeighbour =
+          Boolean(t.rebelHeld) &&
+          st.ownerId === t.ownerId &&
+          (t.neighbors || []).some((nId) => stNet.suppliedTerritoryIds.has(nId));
+        const stSupplied = stNet.suppliedTerritoryIds.has(t.id) || siegeFedFromNeighbour;
         const prevDays = st.unsuppliedDays || 0;
 
         if (stSupplied) {
