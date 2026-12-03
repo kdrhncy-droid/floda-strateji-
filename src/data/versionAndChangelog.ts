@@ -24,6 +24,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
     dateLabel: 'Aralık 2026',
     isCurrent: true,
     highlights: [
+      'Kuşatma ve Komşu İşgali: Kuşatma ilerlemesi %35 yavaşlar. Başarılı bir savaş kuşatmasından sonra aynı savunmacının doğrudan komşu, kendi çekirdeği olan savunmasız ve kalesiz eyaletleri işgal edilir; başkent, ordulu eyaletler ve başka muharebe veya kuşatma altındaki yerler etkilenmez. İşgal zincirleme yayılmaz ve barış şartı değişmez.',
       'Okunabilir İşlem Bildirimleri: Kısa süreli mesajlara dokunarak tam metni okuyabilir, son 10 işlem bildirimine oturum boyunca tekrar bakabilirsiniz. Panel yatay telefon ekranlarına uyum sağlar; dünya haberleri ayrı listede açılır.',
       'Daha Açık Diplomatik Olaylar: Yeni sınır gerilimi ve hakaret uyarıları, son olayın ilişkiye gerçek etkisini ve güncel ilişkiyi gösterir; ülkenin diplomasisini, savaş ilanı incelemesini veya görmezden gelmeyi seçebilirsiniz. Eski kayıtlarda olayın sayısal etkisi bulunmayabilir.',
       'Savaş Sonrası Sağ Kalanlar: Harita ve taktik savaşlarında hesaplanan sağ kalanlar, sonuç uygulanırken bir kez daha azaltılmaz veya asker alt sınırıyla yapay olarak artırılmaz. Kaybeden taraftan sağ kalanlar uygun bir dost eyalete çekilebilir.',

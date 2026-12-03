@@ -1,4 +1,5 @@
 import { ActiveBattle } from '../../types/game';
+import { computeSiegeStep, getSiegeOccupationNeighbors } from './siegeOccupation';
 import { COMMANDERS } from '../../data/world2026Data';
 import { purgeEliminatedNationDiplomacy } from '../core/diplomacyHelpers';
 import { isAtWar } from '../simulationEngine';
@@ -835,9 +836,7 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
       (1 + attackerRulerMods.siegeSpeedBonus) *
       attackerAdvMods.siegeSpeedMult *
       attackerLegMods.siegeSpeedMult;
-    const stepAdvance = isSubDayMode
-      ? Math.max(1.2, (baseDailyAdvance * hoursStep) / 24)
-      : Math.max(4.5, baseDailyAdvance);
+    const stepAdvance = computeSiegeStep(baseDailyAdvance, isSubDayMode ? hoursStep : 24);
 
     const nextProgress = Math.min(100, siege.progress + stepAdvance);
     const nextWall = Math.max(0, siege.wallIntegrity - stepAdvance * 0.55);
@@ -870,6 +869,27 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
         wallHp: Math.max(15, Math.round(nextWall)),
         clearSiege: true,
       });
+
+      // Only a real wartime conquest spreads, and only one hop from this siege.
+      // Zero-troop occupation records use the same capture path as a normal siege;
+      // the conquering army remains intact in the original province.
+      const nearbyOccupation = !isRebelSiege && !captureRes.liberatedAllyId && survivors > 0 &&
+        ctx.nextTerritories[terr.id]?.isOccupied &&
+        ctx.nextTerritories[terr.id]?.ownerId === siege.attackerId
+        ? getSiegeOccupationNeighbors(terr, ctx.nextTerritories, ctx.nextBattles, ctx.nextNations[previousOwnerId]?.capitalTerritoryId)
+        : [];
+      for (const neighbor of nearbyOccupation) {
+        ctx.applyTerritoryCaptureOrLiberation({
+          target: neighbor,
+          conquerorId: siege.attackerId,
+          survivors: 0,
+          survivingUnits: { infantry: 0, armor: 0, airDrone: 0 },
+          unrestSpike: 22,
+        });
+      }
+      if (nearbyOccupation.length && (siege.attackerId === playerNationId || previousOwnerId === playerNationId)) {
+        ctx.toasts.push(`${terr.name} kuşatmasının ardından ${nearbyOccupation.length} savunmasız komşu eyalet işgal edildi: ${nearbyOccupation.map((t) => t.name).join(', ')}.`);
+      }
 
       const remainingPrevProvs = Object.values(ctx.nextTerritories).filter(
         (t) => t && t.ownerId === previousOwnerId
@@ -1077,7 +1097,7 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
             -99,
             Math.min(
               99,
-              w.attackerWarScore + (isAttackerSide ? siegeDelta : -siegeDelta)
+              w.attackerWarScore + (isAttackerSide ? siegeDelta * (1 + nearbyOccupation.length) : -siegeDelta * (1 + nearbyOccupation.length))
             )
           ),
         };
