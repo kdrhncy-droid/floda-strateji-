@@ -24,6 +24,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
     dateLabel: 'Aralık 2026',
     isCurrent: true,
     highlights: [
+      'Yatay Asker Alımı: Birlikler daha kısa resimli satırlar, maliyet ve süreleriyle gösterilir; harita yan panelin dışında açık kalır. Haritadaki ordu plakaları kendi, müttefik ve düşman birliklerini ayrı renklerle ayırt eder; renk açıklaması Ordular sekmesindedir.',
       'Kuşatma ve Komşu İşgali: Kuşatma ilerlemesi %35 yavaşlar. Başarılı bir savaş kuşatmasından sonra aynı savunmacının doğrudan komşu, kendi çekirdeği olan savunmasız ve kalesiz eyaletleri işgal edilir; başkent, ordulu eyaletler ve başka muharebe veya kuşatma altındaki yerler etkilenmez. İşgal zincirleme yayılmaz ve barış şartı değişmez.',
       'Okunabilir İşlem Bildirimleri: Kısa süreli mesajlara dokunarak tam metni okuyabilir, son 10 işlem bildirimine oturum boyunca tekrar bakabilirsiniz. Panel yatay telefon ekranlarına uyum sağlar; dünya haberleri ayrı listede açılır.',
       'Daha Açık Diplomatik Olaylar: Yeni sınır gerilimi ve hakaret uyarıları, son olayın ilişkiye gerçek etkisini ve güncel ilişkiyi gösterir; ülkenin diplomasisini, savaş ilanı incelemesini veya görmezden gelmeyi seçebilirsiniz. Eski kayıtlarda olayın sayısal etkisi bulunmayabilir.',

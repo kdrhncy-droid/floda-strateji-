@@ -2,7 +2,6 @@ import React, { useMemo, useState } from "react";
 import {
   AlertTriangle,
   Clock,
-  Coins,
   Gauge,
   Lock,
   MapPin,
@@ -24,6 +23,7 @@ import {
   computeProvinceSupplyContribution,
   getFoodResourceSupplyLabel,
 } from "../../../engine/nationalSupplyEngine";
+import { AoH3PaintedEmblem } from "../../common/AoH3PaintedEmblem";
 import { NationalSupplyPoolCard } from "./NationalSupplyPoolCard";
 import { ArmyModernizationCard } from "../ArmyModernizationCard";
 import {
@@ -263,23 +263,23 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
   const activeFoodLabel = getFoodResourceSupplyLabel(activeRecruitCity?.resource);
 
   return (
-    <div className="space-y-3" data-testid="army-recruit-section">
+    <div className="space-y-3 recruit-section" data-testid="army-recruit-section">
       {nationalSupply && (
-        <NationalSupplyPoolCard
+        <div className="recruit-supply-details"><NationalSupplyPoolCard
           supply={nationalSupply}
           logisticsTier={playerNation.logisticsInvestmentTier ?? 0}
           capitalName={capitalName}
           compact
           onOpenLogisticsInvestment={onOpenLogisticsInvestment}
-        />
+        /></div>
       )}
       {activeRecruitCity && (
-        <div className="space-y-2.5">
+        <div className="space-y-2.5 recruit-main">
           {/* Top Treasury, Manpower & Regular/Mercenary Selector */}
           <div className="rounded-2xl bg-[#17120d] border border-[#caa15a]/40 p-2 space-y-1.5 shadow-lg">
             <div className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-[#0e0b08] border border-[#caa15a]/25 text-[10.5px] font-mono-num tabular-nums">
               <span className="text-[#e0b86e] font-extrabold inline-flex items-center gap-1">
-                <Coins className="w-3.5 h-3.5 text-[#caa15a] shrink-0" />
+                <AoH3PaintedEmblem id="gold" size="2xs" />
                 <span>
                   {Math.round(playerNation.treasury).toLocaleString("tr-TR")} Altın
                 </span>
@@ -470,6 +470,21 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                           : "border-[#5a4b38]/40 opacity-85"
                       }`}
                     >
+                      <div className="recruit-compact-row" data-testid={`recruit-compact-${row.unitType}`}>
+                        <UnitEraArtworkThumb unitType={row.unitType} gameMode={gameMode} tier={modernizedTier} alt={row.title} className="recruit-compact-art" />
+                        <div className="recruit-compact-content">
+                          <div className="recruit-compact-heading"><strong>{row.title}</strong><span>{row.groupTitle}</span></div>
+                          <div className="recruit-compact-stats" title={row.roleDesc}>Saldırı {row.atk} · Savunma {row.def} · Hız {row.spd} · Bakım {row.dailyUpkeepPer1k.toFixed(1)}A/g</div>
+                          <div className="recruit-compact-actions">
+                            {row.regiments.map((reg) => {
+                              const affordable = !activeRecruitCity.isOccupied && playerNation.treasury >= reg.gold && playerNation.manpower >= reg.amount;
+                              return <button key={reg.amount} type="button" disabled={!affordable} aria-label={`${row.title} ${reg.amount} asker al, ${reg.gold} altın, ${reg.days} gün`} onClick={() => onRecruitUnit(activeRecruitCity.id, row.unitType, reg.amount, reg.gold)}><strong>{reg.label}</strong><span>{reg.gold}A · {reg.days}g</span></button>;
+                            })}
+                            {onBatchRecruitUnits && <button type="button" onClick={() => onBatchRecruitUnits("SINGLE_MAX", row.unitType, activeRecruitCity.id)} aria-label={`${row.title} azami asker al`}><strong>Maks</strong><span>{maxAffordable >= 500 ? `+${formatTroopsShort(maxAffordable)}` : '—'}</span></button>}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="recruit-standard-card">
                       {/* Large Full-Width Oil-Painted Unit Artwork Banner */}
                       <div className="relative">
                         <UnitEraArtworkThumb
@@ -626,6 +641,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                             )}
                           </div>
                         )}
+                      </div>
                       </div>
                     </div>
                   );

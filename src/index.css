@@ -1742,3 +1742,23 @@
   .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .military-recruit-banner { display: none; }
   .hud-drawer-wrapper[data-drawer-tab="MILITARY"] [data-testid="army-recruit-section"] .recruit-unit-art { height: 64px !important; }
 }
+
+.recruit-compact-row { display: none; }
+@media (max-height: 540px) and (orientation: landscape) {
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-section { display: flex; flex-direction: column; }
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-main { order: 0; }
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-supply-details { order: 1; }
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-standard-card { display: none; }
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-compact-row { display: flex; align-items: stretch; gap: 6px; padding: 5px; }
+  .recruit-compact-art { width: 68px; min-height: 88px; border-radius: 5px; }
+  .recruit-compact-content { flex: 1; min-width: 0; }
+  .recruit-compact-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; color: #f3ead7; font-size: 12px; }
+  .recruit-compact-heading span { color: #d8bc86; font-size: 10px; white-space: nowrap; }
+  .recruit-compact-stats { color: #c5b79e; font-size: 10px; line-height: 1.4; }
+  .recruit-compact-actions { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 3px; margin-top: 4px; }
+  .recruit-compact-actions button { min-width: 0; min-height: 38px; border: 1px solid #80683f; border-radius: 5px; background: #21190f; color: #f3ead7; cursor: pointer; line-height: 1.1; }
+  .recruit-compact-actions button:disabled { opacity: .4; cursor: not-allowed; }
+  .recruit-compact-actions button strong, .recruit-compact-actions button span { display: block; white-space: nowrap; }
+  .recruit-compact-actions button strong { color: #a7f3d0; font-size: 11px; }
+  .recruit-compact-actions button span { color: #e0c592; font-size: 9px; }
+}
