@@ -276,7 +276,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
       {activeRecruitCity && (
         <div className="space-y-2.5 recruit-main">
           {/* Top Treasury, Manpower & Regular/Mercenary Selector */}
-          <div className="rounded-2xl bg-[#17120d] border border-[#caa15a]/40 p-2 space-y-1.5 shadow-lg">
+          <div className="recruit-header rounded-2xl bg-[#17120d] border border-[#caa15a]/40 p-2 space-y-1.5 shadow-lg">
             <div className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-[#0e0b08] border border-[#caa15a]/25 text-[10.5px] font-mono-num tabular-nums">
               <span className="text-[#e0b86e] font-extrabold inline-flex items-center gap-1">
                 <AoH3PaintedEmblem id="gold" size="2xs" />
@@ -324,7 +324,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
             </div>
 
             {/* Selected Gathering City & Supply Limit Bar */}
-            <div className="p-1.5 rounded-xl bg-[#100d09] border border-[#caa15a]/30 space-y-1">
+            <div className="recruit-city-panel p-1.5 rounded-xl bg-[#100d09] border border-[#caa15a]/30 space-y-1">
               <div className="flex items-center gap-1.5">
                 <label htmlFor="military-recruit-city" className="sr-only">
                   Toplanma Şehri
@@ -352,7 +352,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                 </button>
               </div>
 
-              <div className="flex items-center justify-between gap-2 text-[10px] font-mono-num tabular-nums px-0.5">
+              <div className="recruit-city-details flex items-center justify-between gap-2 text-[10px] font-mono-num tabular-nums px-0.5">
                 <span className="text-[#c5b79e] truncate">
                   {barracksLvl > 0 || hearthLvl > 0 || foundryLvl > 0
                     ? [
@@ -414,7 +414,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
               <div
                 role="tablist"
                 aria-label="Kara birimi hat filtresi"
-                className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-[#120e0a] border border-[#caa15a]/30"
+                className="recruit-line-filters grid grid-cols-4 gap-1 p-1 rounded-xl bg-[#120e0a] border border-[#caa15a]/30"
               >
                 {(
                   [

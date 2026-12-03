@@ -318,13 +318,13 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
             },
             {
               id: "RECRUIT" as const,
-              label: "Ordu Bas",
+              label: "Asker Al",
               icon: "sword" as AoH3GlyphName,
               testId: "mil-tab-recruit",
             },
             {
               id: "NAVY" as const,
-              label: "Donanma",
+              label: "Deniz",
               icon: "anchor" as AoH3GlyphName,
               testId: "mil-tab-navy",
             },

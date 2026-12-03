@@ -1762,3 +1762,14 @@
   .recruit-compact-actions button strong { color: #a7f3d0; font-size: 11px; }
   .recruit-compact-actions button span { color: #e0c592; font-size: 9px; }
 }
+@media (max-height: 540px) and (orientation: landscape) {
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .landscape-left-sticky-tabs { padding-top: 0 !important; padding-bottom: 0.15rem !important; }
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-header { padding: 0.3rem !important; }
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-city-panel { padding: 0 !important; border: 0 !important; background: transparent !important; }
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-city-details { display: none; }
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-main { margin-top: 0.3rem; }
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-line-filters { padding: 0.15rem !important; }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .landscape-left-sticky-tabs [role="tab"] svg { display: none !important; }
+}
