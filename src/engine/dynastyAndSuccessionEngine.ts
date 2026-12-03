@@ -22,6 +22,28 @@ import {
   RULER_TRAITS,
 } from '../data/historicalDynasties';
 import { HISTORICAL_LEADERS_1934 } from '../data/historicalLeaders1934';
+import {
+  HISTORICAL_RULERS_1512,
+  HISTORICAL_RULERS_1876,
+} from '../data/historicalRulers1512And1876';
+import {
+  getScenarioEraBucket,
+  getScenarioStartYear,
+  isEarlyEmpireMode,
+  isHistoricalScenarioMode,
+  isOttomanHeritageMode,
+} from '../data/scenarioRegistry';
+
+function getHistoricalRulerQueue(
+  gameMode: GameModeId,
+  nationId: string
+): HistoricalRulerTemplate[] | undefined {
+  if (gameMode === 'EMPIRES_1440') return HISTORICAL_DYNASTIES_1440[nationId];
+  if (gameMode === 'EMPIRES_1512') return HISTORICAL_RULERS_1512[nationId] ?? HISTORICAL_DYNASTIES_1440[nationId];
+  if (gameMode === 'SICK_MAN_1876') return HISTORICAL_RULERS_1876[nationId];
+  if (gameMode === 'WW2_1934') return HISTORICAL_LEADERS_1934[nationId];
+  return undefined;
+}
 
 const ALL_TRAIT_IDS: RulerTraitId[] = Object.keys(
   RULER_TRAITS
@@ -56,8 +78,7 @@ export function getGameYearFromTick(
   tick: number,
   gameMode: GameModeId | string = 'EMPIRES_1440'
 ): number {
-  const startYear =
-    gameMode === 'EMPIRES_1440' ? 1440 : gameMode === 'WW2_1934' ? 1934 : 2026;
+  const startYear = getScenarioStartYear(gameMode);
   const safeTick = Number.isFinite(tick) ? Math.max(0, Math.floor(tick)) : 0;
   const dt = new Date(Date.UTC(startYear, 0, 1));
   dt.setUTCDate(dt.getUTCDate() + safeTick);
@@ -75,7 +96,7 @@ export function isElectiveRegime(
   nation: Pick<Nation, 'ideology'>,
   gameMode: GameModeId
 ): boolean {
-  if (gameMode === 'EMPIRES_1440') return false;
+  if (isEarlyEmpireMode(gameMode)) return false;
   return (
     nation.ideology === 'DEMOCRACY' ||
     nation.ideology === 'SOCIALIST' ||
@@ -225,9 +246,9 @@ function makeProceduralRulerCandidate(params: {
 
   let name: string;
   let title: string;
-  if (elective || gameMode !== 'EMPIRES_1440') {
+  if (elective || !isEarlyEmpireMode(gameMode)) {
     const modernPreset =
-      generationIndex === 0 && !isHeir && gameMode !== 'WW2_1934'
+      generationIndex === 0 && !isHeir && getScenarioEraBucket(gameMode) === '2026'
         ? MODERN_2026_FIRST_NAMES[nation.id]
         : undefined;
     if (modernPreset) {
@@ -346,18 +367,13 @@ function buildNextHeirForNation(params: {
     seed,
     existingDynastyName,
   } = params;
-  if (gameMode === 'EMPIRES_1440' || gameMode === 'WW2_1934') {
-    const queue =
-      gameMode === 'EMPIRES_1440'
-        ? HISTORICAL_DYNASTIES_1440[nation.id]
-        : HISTORICAL_LEADERS_1934[nation.id];
-    if (queue && nextQueueIndex < queue.length) {
-      return templateToHeir(
-        queue[nextQueueIndex],
-        currentYear,
-        nation.primaryCulture
-      );
-    }
+  const queue = getHistoricalRulerQueue(gameMode, nation.id);
+  if (queue && nextQueueIndex < queue.length) {
+    return templateToHeir(
+      queue[nextQueueIndex],
+      currentYear,
+      nation.primaryCulture
+    );
   }
   return makeProceduralRulerCandidate({
     nation,
@@ -390,20 +406,15 @@ export function ensureNationRulerState(
 
   let ruler = nation.ruler;
   if (!ruler) {
-    if (gameMode === 'EMPIRES_1440' || gameMode === 'WW2_1934') {
-      const queue =
-        gameMode === 'EMPIRES_1440'
-          ? HISTORICAL_DYNASTIES_1440[nation.id]
-          : HISTORICAL_LEADERS_1934[nation.id];
-      if (queue && queue[queueIndex]) {
-        ruler = templateToRuler(
-          queue[queueIndex],
-          nation.id,
-          currentYear,
-          tick,
-          queueIndex
-        );
-      }
+    const queue = getHistoricalRulerQueue(gameMode, nation.id);
+    if (queue && queue[queueIndex]) {
+      ruler = templateToRuler(
+        queue[queueIndex],
+        nation.id,
+        currentYear,
+        tick,
+        queueIndex
+      );
     }
 
     if (!ruler) {
@@ -416,7 +427,7 @@ export function ensureNationRulerState(
         isHeir: false,
       });
       const modernPreset =
-        gameMode !== 'EMPIRES_1440' && gameMode !== 'WW2_1934'
+        !isHistoricalScenarioMode(gameMode)
           ? MODERN_2026_FIRST_NAMES[nation.id]
           : undefined;
       ruler = {
@@ -757,7 +768,7 @@ function buildSuccessionEventForPlayer(params: {
     };
   }
 
-  const isOttoman = nation.id === '792' && gameMode === 'EMPIRES_1440';
+  const isOttoman = nation.id === '792' && isOttomanHeritageMode(gameMode);
   const donativeCost = Math.max(
     160,
     Math.min(2400, Math.round(nation.treasury * 0.14))
@@ -976,8 +987,7 @@ export function evaluateMonthlyDynastySuccession(params: {
       });
 
     // When promoting a historical heir, restore the full sovereign title from the template
-    const histQueue =
-      gameMode === 'EMPIRES_1440' ? HISTORICAL_DYNASTIES_1440[nat.id] : undefined;
+    const histQueue = getHistoricalRulerQueue(gameMode, nat.id);
     const matchedHistTemplate =
       histQueue && nextQueueIdx < histQueue.length
         ? histQueue[nextQueueIdx]

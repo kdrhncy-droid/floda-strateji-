@@ -30,11 +30,13 @@ import {
   BRANCH_CONFIGS,
   BRANCH_EMBLEM_MAP,
   ERA_COLUMNS_1440,
+  ERA_COLUMNS_1876,
   ERA_COLUMNS_1934,
   ERA_COLUMNS_2026,
   formatShortTechBadge,
 } from '../drawers/government/techTreeConfig';
 import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
+import { TechUnlockPreviewPanel } from './TechUnlockPreviewPanel';
 import { useAccessibleDialog } from '../../hooks/useAccessibleDialog';
 import { sound } from '../../utils/soundEngine';
 
@@ -155,8 +157,10 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
   );
 
   const eraColumns =
-    gameMode === 'EMPIRES_1440'
+    gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512'
       ? ERA_COLUMNS_1440
+      : gameMode === 'SICK_MAN_1876'
+      ? ERA_COLUMNS_1876
       : gameMode === 'WW2_1934'
       ? ERA_COLUMNS_1934
       : ERA_COLUMNS_2026;
@@ -1128,15 +1132,15 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
           </div>
         </div>
 
-        {/* Compact AoH3-Style Floating Inspector Popover Card */}
+        {/* Rich AoH3-Style Floating Inspector Popover Card with Concrete Unlock Stats & Army Comparison */}
         {inspectedTech && inspectedMeta && isInspectorOpen && (
           <div
             data-testid="fullscreen-tech-popover"
-            className="fixed right-3 bottom-11 z-30 w-[min(88vw,312px)] rounded-xl bg-[#15110d]/98 border border-[#caa15a]/75 shadow-[0_14px_36px_rgba(0,0,0,0.85)] overflow-hidden"
+            className="fixed right-3 bottom-11 z-30 w-[min(92vw,372px)] max-h-[calc(100dvh-5.75rem)] flex flex-col rounded-xl bg-[#15110d]/98 border border-[#caa15a]/75 shadow-[0_14px_36px_rgba(0,0,0,0.85)] overflow-hidden"
           >
             {/* Slim Painted Header Banner */}
             <div
-              className="relative h-12 [@media(max-height:520px)]:h-10 overflow-hidden"
+              className="relative h-12 [@media(max-height:520px)]:h-10 shrink-0 overflow-hidden"
               style={{
                 background: getTechArtwork(
                   inspectedTech.artKey,
@@ -1188,7 +1192,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
               </div>
             </div>
 
-            <div className="p-2.5 space-y-1.5">
+            <div className="p-2.5 space-y-2 overflow-y-auto overscroll-contain flex-1 min-h-0">
               {/* Effect & Est Time */}
               <div className="flex items-center justify-between gap-2 text-[10.5px]">
                 <span className="font-semibold text-emerald-400 truncate">
@@ -1201,26 +1205,12 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                 )}
               </div>
 
-              {/* Compact AoH3 "Açtıkları" Square Painting Strip */}
-              <div className="grid grid-cols-3 gap-1">
-                {getTechUnlockThumbnails(inspectedTech, gameMode).map((u) => (
-                  <div
-                    key={u.id}
-                    title={u.label}
-                    className="flex items-center gap-1 rounded bg-[#1c1610] border border-[#caa15a]/25 p-0.5 min-w-0"
-                  >
-                    <img
-                      src={u.asset.src}
-                      alt={u.label}
-                      referrerPolicy="no-referrer"
-                      className="w-5 h-5 rounded-sm object-cover shrink-0"
-                    />
-                    <span className="text-[9px] text-[#e8dcc6] font-medium leading-tight truncate">
-                      {u.label}
-                    </span>
-                  </div>
-                ))}
-              </div>
+              {/* Concrete Buildings, Land Units, Army Comparison & Warships */}
+              <TechUnlockPreviewPanel
+                tech={inspectedTech}
+                playerNation={playerNation}
+                gameMode={gameMode}
+              />
 
               {/* Compact Prerequisites / Route Preview / Description */}
               {inspectedMeta.inQueuePos !== null && !inspectedMeta.isActive ? (
@@ -1228,7 +1218,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                   Aktif Rotada: Sıra #{inspectedMeta.inQueuePos}
                 </div>
               ) : previewChain.length > 1 ? (
-                <div className="text-[10px] text-amber-200 leading-snug truncate">
+                <div className="text-[10px] text-amber-200 leading-snug">
                   <strong>Rota ({previewChain.length}):</strong>{' '}
                   {previewChain.map((t) => t.shortTitle ?? t.name).join(' → ')}
                 </div>
@@ -1243,7 +1233,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                     inspectedMeta.prereqDef.name}
                 </div>
               ) : (
-                <p className="text-[10px] text-[#b8a990] leading-snug truncate">
+                <p className="text-[10px] text-[#b8a990] leading-snug">
                   {inspectedTech.description}
                 </p>
               )}

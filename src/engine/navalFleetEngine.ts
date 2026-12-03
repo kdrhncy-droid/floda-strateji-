@@ -303,7 +303,8 @@ export function getNavalEraLabel(eraTier: NavalEraTier): string {
 }
 
 export function getNationStartingNavalTier(gameMode: GameModeId): NavalEraTier {
-  if (gameMode === 'EMPIRES_1440') return 0;
+  if (gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512') return 0;
+  if (gameMode === 'SICK_MAN_1876') return 1;
   if (gameMode === 'WW2_1934') return 2;
   return 3;
 }

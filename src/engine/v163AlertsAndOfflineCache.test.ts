@@ -14,9 +14,9 @@ import { forceRefreshAppCache } from '../utils/pwaUpdateManager';
 import { useGameStore } from '../store/useGameStore';
 import type { IncomingDiplomaticOffer } from '../types/game';
 
-test('v1.6.3 version metadata and user-visible changelog contain zero AoH3 references', () => {
-  assert.equal(APP_VERSION, '1.6.3');
-  assert.equal(VERSION_RELEASES[0]?.version, '1.6.3');
+test('version metadata and user-visible changelog match APP_VERSION and contain zero AoH3 references', () => {
+  assert.equal(APP_VERSION, '1.6.4');
+  assert.equal(VERSION_RELEASES[0]?.version, '1.6.4');
   assert.equal(VERSION_RELEASES[0]?.isCurrent, true);
 
   for (const rel of VERSION_RELEASES) {
@@ -84,7 +84,7 @@ test('forceRefreshAppCache refuses to unregister SW or clear CacheStorage when o
   const onlineRes = await forceRefreshAppCache({
     isNavigatorOnline: () => true,
     fetchImpl: (async () =>
-      new Response(JSON.stringify({ version: '1.6.3' }), {
+      new Response(JSON.stringify({ version: '1.6.4' }), {
         status: 200,
       })) as unknown as typeof fetch,
     unregisterServiceWorkers: async () => {
@@ -103,7 +103,7 @@ test('forceRefreshAppCache refuses to unregister SW or clear CacheStorage when o
   assert.equal(unregisterCount, 1);
   assert.equal(clearCacheCount, 1);
   assert.equal(replacedUrls.length, 1);
-  assert.ok(replacedUrls[0]?.includes('v=1.6.3-'));
+  assert.ok(replacedUrls[0]?.includes('v=1.6.4-'));
 });
 
 test('diplomaticOfferPreview returns Savaşa Hazırlan, briefing text, and exact Kabul Et gains', () => {

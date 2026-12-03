@@ -20,6 +20,7 @@ import { computeTechAdvantageModifiers } from "../researchAndAdvantagesEngine";
 import { computeCivilizationLegacyModifiers } from "../civilizationLegacyEngine";
 import { isAtWar } from "./diplomacyHelpers";
 import { computeCompletedRiseEraBonuses } from "./riseAndAssimilationHelpers";
+import { getUnitCompositionTotal } from "./unitHelpers";
 
 export function resolveSeaRegionName(coords: [number, number]): string {
   const [lon, lat] = coords;
@@ -170,20 +171,36 @@ export function computeCombatStrength(
   const terrainMeta =
     TERRAIN_INFO[territory?.terrain || 'OVA'] || TERRAIN_INFO.OVA;
 
-  // Unit composition bonuses (Armor & Air/Drone + Terrain Armor synergy)
+  // Unit composition bonuses across all 9 land unit classes
   const comp = unitComp || territory?.units;
   if (comp) {
-    const total = Math.max(
-      1,
-      (comp.infantry || 0) + (comp.armor || 0) + (comp.airDrone || 0)
-    );
+    const total = Math.max(1, getUnitCompositionTotal(comp));
     const armorShare = (comp.armor || 0) / total;
     const airShare = (comp.airDrone || 0) / total;
+    const pikeShare = (comp.pikeGuard || 0) / total;
+    const skirmShare = (comp.skirmisher || 0) / total;
+    const lightCavShare = (comp.lightCavalry || 0) / total;
+    const heavyCavShare = (comp.heavyCavalry || 0) / total;
+    const siegeShare = (comp.siegeEngine || 0) / total;
+    const medicShare = (comp.fieldMedic || 0) / total;
+
+    const terrainKey = territory?.terrain || 'OVA';
+    const isRoughTerrain =
+      terrainKey === 'DAGLIK' || terrainKey === 'ORMAN';
+    const hasFortress = (territory?.buildings?.fortress || 0) > 0;
     const terrainArmorMod = !isDefender
       ? terrainMeta.armorAttackBonusPct / 100
       : 0;
+
     mult +=
-      armorShare * (0.4 + terrainArmorMod) + airShare * 0.35;
+      armorShare * (0.4 + terrainArmorMod) +
+      airShare * 0.35 +
+      pikeShare * (isDefender ? 0.34 : 0.14) +
+      skirmShare * (isRoughTerrain ? 0.35 : 0.16) +
+      lightCavShare * (!isDefender ? 0.32 : 0.14) +
+      heavyCavShare * (0.58 + terrainArmorMod) +
+      siegeShare * (!isDefender && hasFortress ? 0.82 : 0.45) +
+      medicShare * (isDefender ? 0.2 : 0.12);
   }
 
   if (isDefender) {
@@ -386,17 +403,37 @@ export function computeArmyCombatQualityProfile(params: {
     TERRAIN_INFO[territory?.terrain || 'OVA'] || TERRAIN_INFO.OVA;
   const comp = units || territory?.units;
   if (comp) {
-    const total = Math.max(
-      1,
-      (comp.infantry || 0) + (comp.armor || 0) + (comp.airDrone || 0)
-    );
+    const total = Math.max(1, getUnitCompositionTotal(comp));
     const armorShare = (comp.armor || 0) / total;
     const airShare = (comp.airDrone || 0) / total;
+    const pikeShare = (comp.pikeGuard || 0) / total;
+    const skirmShare = (comp.skirmisher || 0) / total;
+    const lightCavShare = (comp.lightCavalry || 0) / total;
+    const heavyCavShare = (comp.heavyCavalry || 0) / total;
+    const siegeShare = (comp.siegeEngine || 0) / total;
+    const medicShare = (comp.fieldMedic || 0) / total;
+
+    const terrainKey = territory?.terrain || 'OVA';
+    const isRoughTerrain =
+      terrainKey === 'DAGLIK' || terrainKey === 'ORMAN';
+    const hasFortress = (territory?.buildings?.fortress || 0) > 0;
     const terrainArmorMod = !isDefender
       ? terrainMeta.armorAttackBonusPct / 100
       : 0;
     powerBonus +=
-      armorShare * (0.45 + terrainArmorMod) + airShare * 0.55;
+      armorShare * (0.45 + terrainArmorMod) +
+      airShare * 0.55 +
+      pikeShare * (isDefender ? 0.36 : 0.15) +
+      skirmShare * (isRoughTerrain ? 0.36 : 0.18) +
+      lightCavShare * (!isDefender ? 0.34 : 0.15) +
+      heavyCavShare * (0.62 + terrainArmorMod) +
+      siegeShare * (!isDefender && hasFortress ? 0.85 : 0.48) +
+      medicShare * 0.16;
+
+    // Field Medics / Logistics reduce battle casualties up to +18% (capped total at 42%)
+    if (medicShare > 0) {
+      casualtyReduction = Math.min(0.42, casualtyReduction + Math.min(0.18, medicShare * 0.6));
+    }
   }
 
   let combatPowerMultiplier = Math.max(0.55, 1 + powerBonus);
@@ -445,7 +482,15 @@ export function formatGameDate(
   hour?: number
 ): string {
   const startYear =
-    modeId === 'EMPIRES_1440' ? 1440 : modeId === 'WW2_1934' ? 1934 : 2026;
+    modeId === 'EMPIRES_1440'
+      ? 1440
+      : modeId === 'EMPIRES_1512'
+      ? 1512
+      : modeId === 'SICK_MAN_1876'
+      ? 1876
+      : modeId === 'WW2_1934'
+      ? 1934
+      : 2026;
   const safeTick = Number.isFinite(tick) ? Math.max(0, Math.floor(tick)) : 0;
   const start = new Date(Date.UTC(startYear, 0, 1));
   start.setUTCDate(start.getUTCDate() + safeTick);

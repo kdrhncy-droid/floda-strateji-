@@ -28,7 +28,15 @@ export function getGameCalendarParts(
   gameMode: GameModeId = 'EMPIRES_1440'
 ): CalendarDateParts {
   const startYear =
-    gameMode === 'EMPIRES_1440' ? 1440 : gameMode === 'WW2_1934' ? 1934 : 2026;
+    gameMode === 'EMPIRES_1440'
+      ? 1440
+      : gameMode === 'EMPIRES_1512'
+      ? 1512
+      : gameMode === 'SICK_MAN_1876'
+      ? 1876
+      : gameMode === 'WW2_1934'
+      ? 1934
+      : 2026;
   const safeTick = Number.isFinite(tick) ? Math.max(0, Math.floor(tick)) : 0;
   const d = new Date(Date.UTC(startYear, 0, 1));
   d.setUTCDate(d.getUTCDate() + safeTick);
@@ -138,7 +146,10 @@ export function generateAnnualNewspaperEdition(params: {
 
   const { year } = getGameCalendarParts(tick, gameMode);
   const dateStr = formatGameDate(tick, gameMode);
-  const is1440 = gameMode === 'EMPIRES_1440';
+  const is1440 =
+    gameMode === 'EMPIRES_1440' ||
+    gameMode === 'EMPIRES_1512' ||
+    gameMode === 'SICK_MAN_1876';
 
   const prevRankByNation = new Map<string, number>();
   if (previousEdition?.topPowers) {

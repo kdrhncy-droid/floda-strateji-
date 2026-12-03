@@ -1,4 +1,5 @@
-import { BuildingType, UnitType } from '../../types/game';
+import { BuildingType, CoreUnitType, UnitType } from '../../types/game';
+import { getCoreUnitArchetype } from '../../engine/core/unitHelpers';
 import { SpecialtyProductionId } from '../../engine/empireAndArmyActions';
 import { TECH_ARTWORK_MAP, TechArtworkAsset } from './techArtwork';
 
@@ -54,7 +55,7 @@ export type UnitVisualEraIndex = 0 | 1 | 2 | 3;
 
 export const UNIT_ERA_ARTWORK: Record<
   UnitVisualEraIndex,
-  Record<UnitType | 'MIXED', TechArtworkAsset>
+  Record<CoreUnitType | 'MIXED', TechArtworkAsset>
 > = {
   // Era 0: Medieval & Classical (1440 Tier 0-1: Kılıç/Okçu Piyade, Akıncı Süvari, Mancınık/Darbzen)
   0: {
@@ -142,7 +143,12 @@ export function resolveUnitVisualEraIndex(
   if (gameMode === 'WW2_1934') {
     return safeTier >= 7 ? 3 : 2;
   }
-  if (gameMode !== 'EMPIRES_1440') {
+  if (gameMode === 'SICK_MAN_1876') {
+    if (safeTier <= 1) return 1;
+    if (safeTier <= 5) return 2;
+    return 3;
+  }
+  if (gameMode !== 'EMPIRES_1440' && gameMode !== 'EMPIRES_1512') {
     return safeTier <= 1 ? 2 : 3;
   }
   if (safeTier <= 1) return 0;
@@ -157,7 +163,7 @@ export function getUnitVisualEraLabel(
 ): string {
   const eraIdx = resolveUnitVisualEraIndex(gameMode, tier);
   if (eraIdx === 0) return 'Klasik Çağ';
-  if (eraIdx === 1) return 'Barut Çağı';
+  if (eraIdx === 1) return gameMode === 'SICK_MAN_1876' ? 'Nizam-ı Cedid & Tanzimat' : 'Barut Çağı';
   if (eraIdx === 2) {
     return gameMode === 'WW2_1934' ? 'Cihan Harbi Çağı' : 'Sanayi Çağı';
   }
@@ -205,7 +211,7 @@ export const SPECIALTY_ARTWORK_MAP: Record<
 };
 
 export const RECRUIT_UNIT_ARTWORK_MAP: Record<
-  UnitType | 'MIXED',
+  CoreUnitType | 'MIXED',
   TechArtworkAsset
 > = UNIT_ERA_ARTWORK[0];
 
@@ -226,7 +232,11 @@ export function getRecruitUnitArtwork(
 ): TechArtworkAsset {
   const eraIdx = resolveUnitVisualEraIndex(gameMode, tier);
   const eraMap = UNIT_ERA_ARTWORK[eraIdx] || UNIT_ERA_ARTWORK[0];
-  return eraMap[unitMode] || eraMap.infantry;
+  if (unitMode === 'MIXED') return eraMap.MIXED;
+  if (unitMode === 'fieldMedic') return BESPOKE_BUILDING_ART.GRANARY;
+  if (unitMode === 'pikeGuard' && eraIdx === 0) return TECH_ARTWORK_MAP.FORTRESS;
+  const archetype = getCoreUnitArchetype(unitMode);
+  return eraMap[archetype] || eraMap.infantry;
 }
 
 // Eagerly preload bespoke architectural & unit era paintings so iOS Safari paints immediately inside scroll containers.

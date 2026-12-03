@@ -130,7 +130,10 @@ export function computeReligionDiplomaticModifier(
 
   const actorRelName = RELIGIONS[actor.stateReligion]?.name || actor.stateReligion;
   const peerRelName = RELIGIONS[peer.stateReligion]?.name || peer.stateReligion;
-  const isHistorical = gameMode === 'EMPIRES_1440';
+  const isHistorical =
+    gameMode === 'EMPIRES_1440' ||
+    gameMode === 'EMPIRES_1512' ||
+    gameMode === 'SICK_MAN_1876';
   const isTradeOrLight =
     pactKind === 'TRADE' ||
     pactKind === 'NON_AGGRESSION' ||
@@ -1073,8 +1076,12 @@ export function evaluateDiplomaticProposal(params: {
     });
   }
 
-  // 7. Ideology / Government Alignment (in 1934 / 2026; in 1440 religion already carries confessional alignment)
-  if (gameMode !== 'EMPIRES_1440' && ideology.delta !== 0) {
+  // 7. Ideology / Government Alignment (in 1876 / 1934 / 2026; in 1440/1512 religion already carries confessional alignment)
+  if (
+    gameMode !== 'EMPIRES_1440' &&
+    gameMode !== 'EMPIRES_1512' &&
+    ideology.delta !== 0
+  ) {
     const ideoDelta =
       action === 'TRADE' ||
       action === 'NON_AGGRESSION' ||

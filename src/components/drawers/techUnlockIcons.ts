@@ -22,7 +22,12 @@ function resolveEraIdxForTech(
   if (gameMode === 'STANDARD_2026') {
     return tier <= 3 ? 2 : 3;
   }
-  // EMPIRES_1440 (1..12 eras)
+  if (gameMode === 'SICK_MAN_1876') {
+    if (tier <= 3) return 1;
+    if (tier <= 9) return 2;
+    return 3;
+  }
+  // EMPIRES_1440 & EMPIRES_1512 (1..12 eras)
   if (tier <= 2) return 0;
   if (tier <= 5) return 1;
   if (tier <= 8) return 2;

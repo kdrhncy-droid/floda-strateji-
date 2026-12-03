@@ -5,7 +5,7 @@ import {
   Nation,
   Territory,
 } from '../../types/game';
-import { scaleUnits } from '../core/unitHelpers';
+import { getUnitCompositionTotal, scaleUnits } from '../core/unitHelpers';
 import { evaluateCampaignOutcome } from '../../store/storeTypes';
 
 export type TacticalOrderKind = 'TURAN' | 'BOMBARD' | 'RETREAT';
@@ -26,7 +26,7 @@ function normalizeBattleUnits(
   troopCount: number
 ) {
   if (troopCount <= 0) return { infantry: 0, armor: 0, airDrone: 0 };
-  const unitTotal = units.infantry + units.armor + units.airDrone;
+  const unitTotal = getUnitCompositionTotal(units);
   return unitTotal > 0
     ? scaleUnits(units, troopCount / unitTotal)
     : { infantry: troopCount, armor: 0, airDrone: 0 };

@@ -162,8 +162,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
     return list.filter((n) => {
       if (
         filterTab === 'MAJOR' &&
-        selectedMode !== 'EMPIRES_1440' &&
-        selectedMode !== 'WW2_1934' &&
+        selectedMode === 'STANDARD_2026' &&
         !PRESET_COUNTRIES_2026[n.id]
       ) {
         return false;
@@ -392,6 +391,10 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                   >
                     {activeScenarioDef.id === 'EMPIRES_1440'
                       ? '1440'
+                      : activeScenarioDef.id === 'EMPIRES_1512'
+                      ? '1512'
+                      : activeScenarioDef.id === 'SICK_MAN_1876'
+                      ? '1876'
                       : activeScenarioDef.id === 'WW2_1934'
                       ? '1934'
                       : '2026'}

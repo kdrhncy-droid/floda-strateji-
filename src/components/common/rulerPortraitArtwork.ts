@@ -6,6 +6,7 @@ import {
 } from '../../types/game';
 import ottomanSultanPortrait from '../../assets/images/ottoman_sultan_portrait_1795804192269.jpg';
 import ottomanConquerorPortrait from '../../assets/images/ottoman_conqueror_portrait_1795804983781.jpg';
+import yavuzSultanSelimPortrait from '../../assets/images/yavuz_sultan_selim_portrait_1796260802334.jpg';
 import europeanMonarchPortrait from '../../assets/images/european_monarch_portrait_1795804985333.jpg';
 import slavicTsarPortrait from '../../assets/images/slavic_tsar_portrait_1795804988141.jpg';
 import easternIslamicShahPortrait from '../../assets/images/eastern_islamic_shah_portrait_1795804990214.jpg';
@@ -19,15 +20,20 @@ import reichChancellor1934Portrait from '../../assets/images/ruler_1934_reich_ch
 import europeanMarshal1934Portrait from '../../assets/images/ruler_1934_european_marshal.jpg';
 import eastAsianLeader1934Portrait from '../../assets/images/ruler_1934_east_asian_leader.jpg';
 import mideastMonarch1934Portrait from '../../assets/images/ruler_1934_mideast_monarch.jpg';
+import ottomanSultan1876Portrait from '../../assets/images/ruler_1876_ottoman_sultan_1796249777869.jpg';
+import europeanMonarch1876Portrait from '../../assets/images/ruler_1876_european_monarch_1796249777124.jpg';
 
 export type RulerPortraitArchetypeId =
   | 'OTTOMAN_SULTAN'
   | 'OTTOMAN_CONQUEROR'
+  | 'OTTOMAN_YAVUZ_SELIM'
   | 'EUROPEAN_MONARCH'
   | 'SLAVIC_TSAR'
   | 'EASTERN_ISLAMIC_SHAH'
   | 'EAST_ASIAN_EMPEROR'
   | 'MODERN_STATESMAN'
+  | 'OTTOMAN_SULTAN_1876'
+  | 'EUROPEAN_MONARCH_1876'
   | 'ATATURK_REPUBLIC_1934'
   | 'WESTERN_PRESIDENT_1934'
   | 'BRITISH_MONARCH_1934'
@@ -57,6 +63,12 @@ const PORTRAIT_ASSETS: Record<RulerPortraitArchetypeId, RulerPortraitAsset> = {
     src: ottomanConquerorPortrait,
     objectPosition: '50% 17%',
     caption: 'Fatih / Cihangir Padişah',
+  },
+  OTTOMAN_YAVUZ_SELIM: {
+    id: 'OTTOMAN_YAVUZ_SELIM',
+    src: yavuzSultanSelimPortrait,
+    objectPosition: '50% 24%',
+    caption: 'Yavuz Sultan Selim Han',
   },
   EUROPEAN_MONARCH: {
     id: 'EUROPEAN_MONARCH',
@@ -145,6 +157,20 @@ const PORTRAIT_ASSETS: Record<RulerPortraitArchetypeId, RulerPortraitAsset> = {
     objectPosition: '50% 18%',
     imageClassName: 'scale-[1.05]',
     caption: '1934 Orta Doğu Hükümdarı',
+  },
+  OTTOMAN_SULTAN_1876: {
+    id: 'OTTOMAN_SULTAN_1876',
+    src: ottomanSultan1876Portrait,
+    objectPosition: '50% 18%',
+    imageClassName: 'scale-[1.04]',
+    caption: '1876 Osmanlı Padişahı',
+  },
+  EUROPEAN_MONARCH_1876: {
+    id: 'EUROPEAN_MONARCH_1876',
+    src: europeanMonarch1876Portrait,
+    objectPosition: '50% 18%',
+    imageClassName: 'scale-[1.04]',
+    caption: '1876 İmparator & Hükümdar',
   },
 };
 
@@ -351,9 +377,100 @@ function resolve1934RulerPortrait(
   return PORTRAIT_ASSETS.WESTERN_PRESIDENT_1934;
 }
 
+function resolve1876RulerPortrait(
+  params: ResolvePortraitParams
+): RulerPortraitAsset {
+  const {
+    nationId,
+    rulerName = '',
+    rulerTitle = '',
+    primaryCulture,
+    stateReligion,
+    ideology,
+  } = params;
+  const lowerName = rulerName.toLocaleLowerCase('tr-TR');
+  const lowerTitle = rulerTitle.toLocaleLowerCase('tr-TR');
+
+  // 1. Ottoman Empire & Khedivate of Egypt (Fez & Imperial Uniform)
+  if (nationId === '792' || nationId === '818') {
+    return PORTRAIT_ASSETS.OTTOMAN_SULTAN_1876;
+  }
+
+  // 2. East Asia (Qing Empire, Meiji Japan, Joseon Korea, Siam)
+  if (
+    nationId === '156' ||
+    nationId === '392' ||
+    nationId === '410' ||
+    nationId === '764' ||
+    primaryCulture === 'SINIC_HAN' ||
+    primaryCulture === 'JAPANESE_YAMATO' ||
+    stateReligion === 'BUDDHISM_EAST'
+  ) {
+    return nationId === '392'
+      ? PORTRAIT_ASSETS.EAST_ASIAN_LEADER_1934
+      : PORTRAIT_ASSETS.EAST_ASIAN_EMPEROR;
+  }
+
+  // 3. Qajar Iran, Bukhara, Afghanistan, Arabia, Morocco, Sokoto, Zanzibar
+  if (
+    nationId === '364' ||
+    nationId === '860' ||
+    nationId === '004' ||
+    nationId === '682' ||
+    nationId === '504' ||
+    nationId === '566' ||
+    nationId === '834' ||
+    primaryCulture === 'ARABIC_LEVANT' ||
+    primaryCulture === 'PERSIAN_IRANIC' ||
+    stateReligion === 'ISLAM_SUNNI' ||
+    stateReligion === 'ISLAM_SHIA'
+  ) {
+    return PORTRAIT_ASSETS.MIDEAST_MONARCH_1934;
+  }
+
+  // 4. Republics of 1876 (USA Ulysses S. Grant, French Third Republic MacMahon, Latin American Republics, Swiss)
+  if (
+    ideology === 'DEMOCRACY' ||
+    nationId === '840' ||
+    nationId === '250' ||
+    nationId === '756' ||
+    lowerTitle.includes('cumhurbaşkanı') ||
+    lowerTitle.includes('başkan')
+  ) {
+    if (lowerName.includes('macmahon') || lowerName.includes('grant')) {
+      return PORTRAIT_ASSETS.EUROPEAN_MARSHAL_1934;
+    }
+    return PORTRAIT_ASSETS.WESTERN_PRESIDENT_1934;
+  }
+
+  // 5. German Empire, Russian Empire, Austria-Hungary, British Empire, Italy, Brazil, Spain, Balkan Principalities
+  if (
+    nationId === '276' ||
+    nationId === '643' ||
+    nationId === '040' ||
+    nationId === '076' ||
+    nationId === '380' ||
+    nationId === '724'
+  ) {
+    return PORTRAIT_ASSETS.EUROPEAN_MONARCH_1876;
+  }
+
+  if (
+    nationId === '826' ||
+    nationId === '528' ||
+    nationId === '056' ||
+    nationId === '752' ||
+    nationId === '208'
+  ) {
+    return PORTRAIT_ASSETS.BRITISH_MONARCH_1934;
+  }
+
+  return PORTRAIT_ASSETS.EUROPEAN_MONARCH_1876;
+}
+
 /**
- * Resolves a historical or era-appropriate oil-painting portrait for any 1440, 1934, or 2026 ruler.
- * Returns null only when no culturally appropriate portrait exists (e.g. 1440 Pre-Columbian Americas).
+ * Resolves a historical or era-appropriate oil-painting portrait for any 1440, 1512, 1876, 1934, or 2026 ruler.
+ * Returns null only when no culturally appropriate portrait exists (e.g. 1440/1512 Pre-Columbian Americas).
  */
 export function getRulerPortraitAsset(
   params: ResolvePortraitParams
@@ -370,13 +487,18 @@ export function getRulerPortraitAsset(
     gameMode,
   } = params;
 
-  // 1a. 1934 Interwar Scenario — period-authentic 1930s oil-painting portraits (never 2026 or 1440 attire)
+  // 1a. 1876 Late-Imperial / Tanzimat / Industrial Scenario
+  if (gameMode === 'SICK_MAN_1876') {
+    return resolve1876RulerPortrait(params);
+  }
+
+  // 1b. 1934 Interwar Scenario — period-authentic 1930s oil-painting portraits (never 2026 or 1440 attire)
   if (gameMode === 'WW2_1934') {
     return resolve1934RulerPortrait(params);
   }
 
-  // 1b. 2026 Modern Scenario
-  if (gameMode !== 'EMPIRES_1440') {
+  // 1c. 2026 Modern Scenario
+  if (gameMode !== 'EMPIRES_1440' && gameMode !== 'EMPIRES_1512') {
     if (ideology === 'MONARCHY' && !isElected) {
       if (
         primaryCulture === 'ARABIC_LEVANT' ||
@@ -395,12 +517,19 @@ export function getRulerPortraitAsset(
     return PORTRAIT_ASSETS.MODERN_STATESMAN;
   }
 
-  // 2. 1440 Historical Scenario
+  // 2. 1440 & 1512 Historical Scenarios
   const lowerName = rulerName.toLowerCase();
   const lowerTitle = rulerTitle.toLowerCase();
 
-  // 2a. Ottoman Empire — distinct conqueror portrait for Fatih, Yavuz, Kanuni, Genç Osman, IV. Murad
+  // 2a. Ottoman Empire — dedicated Yavuz Sultan Selim portrait, plus conqueror portrait for Fatih, Kanuni, Genç Osman, IV. Murad
   if (nationId === '792' || dynastyName === 'Osmanoğulları') {
+    if (
+      lowerName.includes('yavuz') ||
+      lowerName.includes('i. selim') ||
+      (gameMode === 'EMPIRES_1512' && !lowerName)
+    ) {
+      return PORTRAIT_ASSETS.OTTOMAN_YAVUZ_SELIM;
+    }
     const isConquerorSultan = OTTOMAN_CONQUEROR_NAMES.some((key) =>
       lowerName.includes(key)
     );

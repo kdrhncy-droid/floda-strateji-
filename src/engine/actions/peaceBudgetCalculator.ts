@@ -8,6 +8,12 @@ export type PeaceConferenceMode =
   | 'SURRENDER'
   | 'SEPARATE_PEACE';
 
+/**
+ * Minimum territory-based war balance percentage required before ANY nation
+ * (player or AI) may demand territory in a peace treaty.
+ */
+export const PEACE_TERRITORY_DEMAND_MIN_SCORE = 90;
+
 export interface PeaceConferenceRequest {
   warId: string;
   mode: PeaceConferenceMode;
@@ -17,6 +23,17 @@ export interface PeaceConferenceRequest {
   vassalizeEnemy?: boolean;
   demandTribute?: boolean;
   demandReparations?: boolean;
+  /**
+   * Optional explicit per-province recipient override (territoryId -> recipientNationId on player's side).
+   * When omitted and `grantAllyOccupationsToAllies` is false/undefined, conquered provinces go to the
+   * winning player rather than silently defaulting to occupying allies.
+   */
+  recipientByTerritoryId?: Record<string, string>;
+  /**
+   * When true, provinces personally occupied by an ally default to that ally (unless overridden
+   * in `recipientByTerritoryId`). Defaults to `false` so the player controls ally rewards.
+   */
+  grantAllyOccupationsToAllies?: boolean;
 }
 
 export interface PeaceScoreCostContext {
@@ -56,8 +73,6 @@ export function calculateProvincePeaceScoreCost(
       : 22
     : 0;
 
-  // Sovereign resistance scale: medium/regional states (7+ provinces like Greece/Bulgaria)
-  // resist total partition in a single treaty; microstates (1–3 provinces) remain annexable in one war.
   let sovereigntyScale = 1.0;
   if (defeatedProvs <= 3) {
     sovereigntyScale = sizeRatio >= 4 ? 0.84 : 0.9;
@@ -68,15 +83,12 @@ export function calculateProvincePeaceScoreCost(
   }
 
   const rawCost = (baseDevCost + capitalBonus) * sovereigntyScale;
-  // Occupied provinces cost fewer peace points than unoccupied enemy territory
   let adjusted = isOccupiedByUs ? rawCost * 0.76 : rawCost * 1.12;
 
-  // Core claim reconquest discount (-30%)
   if (context?.victorNation && territory.coreOwnerId === context.victorNation.id) {
     adjusted *= 0.7;
   }
 
-  // Civilization Legacy (`CONQUEST_CLAIMS`: -6%/-12%/-18%) + Diplomatic/Admin tech (`adm_9`: -10%)
   if (context?.victorNation) {
     const legMods = computeCivilizationLegacyModifiers(context.victorNation);
     adjusted *= legMods.peaceWarScoreCostMult;
@@ -86,6 +98,190 @@ export function calculateProvincePeaceScoreCost(
   }
 
   return Math.max(6, Math.min(48, Math.round(adjusted)));
+}
+
+export interface ProvinceBorderProximity {
+  hopDist: number;
+  minGeoDist: number;
+}
+
+/**
+ * Computes shortest topological hop distance (BFS through `territory.neighbors`) and minimum
+ * geographic centroid distance from `anchorIds` (player's homeland provinces) to every reachable province.
+ */
+export function computeBorderProximities(
+  anchorIds: string[],
+  territories: Record<string, Territory>
+): Map<string, ProvinceBorderProximity> {
+  const hopMap = new Map<string, number>();
+  const queue: string[] = [];
+  const anchorCoords: [number, number][] = [];
+
+  for (const id of anchorIds) {
+    const t = territories[id];
+    if (!t) continue;
+    hopMap.set(id, 0);
+    queue.push(id);
+    if (Array.isArray(t.centroid) && t.centroid.length >= 2) {
+      anchorCoords.push(t.centroid);
+    }
+  }
+
+  let head = 0;
+  while (head < queue.length) {
+    const curId = queue[head++];
+    const curHop = hopMap.get(curId)!;
+    const neighbors = territories[curId]?.neighbors || [];
+    for (const nId of neighbors) {
+      if (!territories[nId] || hopMap.has(nId)) continue;
+      hopMap.set(nId, curHop + 1);
+      queue.push(nId);
+    }
+  }
+
+  const result = new Map<string, ProvinceBorderProximity>();
+  for (const [id, terr] of Object.entries(territories)) {
+    if (!terr) continue;
+    const hopDist = hopMap.get(id) ?? Number.POSITIVE_INFINITY;
+    let minGeoDist = Number.POSITIVE_INFINITY;
+    if (Array.isArray(terr.centroid) && terr.centroid.length >= 2 && anchorCoords.length > 0) {
+      const [lon, lat] = terr.centroid;
+      const cosLat = Math.max(0.25, Math.cos((lat * Math.PI) / 180));
+      for (const [aLon, aLat] of anchorCoords) {
+        let dLon = Math.abs(lon - aLon);
+        if (dLon > 180) dLon = 360 - dLon;
+        const dLat = lat - aLat;
+        const dist = Math.hypot(dLon * cosLat, dLat);
+        if (dist < minGeoDist) minGeoDist = dist;
+      }
+    }
+    result.set(id, { hopDist, minGeoDist });
+  }
+  return result;
+}
+
+/**
+ * Picks provinces closest to `victorNation`'s borders using iterative frontier expansion:
+ * prefers provinces directly bordering the player's homeland (or already-picked frontier tiles),
+ * then shortest BFS hop distance and physical border proximity, while staying within `availableBudget`.
+ */
+export function suggestBorderNearestPeaceProvinces(params: {
+  claimableEnemyProvinces: Territory[];
+  allTerritories: Record<string, Territory>;
+  playerNationId: string;
+  playerSideIds: string[];
+  victorNation?: Nation;
+  enemyNation?: Nation;
+  availableBudget: number;
+  victorProvinceCount?: number;
+  onlyOccupied?: boolean;
+}): string[] {
+  const {
+    claimableEnemyProvinces,
+    allTerritories,
+    playerNationId,
+    playerSideIds,
+    victorNation,
+    enemyNation,
+    availableBudget,
+    victorProvinceCount,
+    onlyOccupied = false,
+  } = params;
+
+  const anchorIds = Object.values(allTerritories)
+    .filter((t) => t && t.ownerId === playerNationId && !t.isOccupied)
+    .map((t) => t.id);
+  const fallbackAnchors =
+    anchorIds.length > 0
+      ? anchorIds
+      : Object.values(allTerritories)
+          .filter(
+            (t) =>
+              t &&
+              (t.ownerId === playerNationId ||
+                t.coreOwnerId === playerNationId ||
+                t.occupiedFromId === playerNationId)
+          )
+          .map((t) => t.id);
+
+  const proximities = computeBorderProximities(fallbackAnchors, allTerritories);
+  const frontierSet = new Set<string>(fallbackAnchors);
+  const defeatedProvinceCount = claimableEnemyProvinces.length;
+
+  const pool = claimableEnemyProvinces
+    .map((terr) => {
+      const isOccupiedByUs =
+        playerSideIds.includes(terr.ownerId) && Boolean(terr.isOccupied);
+      const isOccupiedByPlayer =
+        terr.ownerId === playerNationId && Boolean(terr.isOccupied);
+      const isCore = Boolean(
+        victorNation && terr.coreOwnerId === victorNation.id
+      );
+      const cost = calculateProvincePeaceScoreCost(
+        terr,
+        enemyNation,
+        isOccupiedByUs,
+        {
+          victorNation,
+          victorProvinceCount,
+          defeatedProvinceCount,
+        }
+      );
+      const prox = proximities.get(terr.id) ?? {
+        hopDist: Number.POSITIVE_INFINITY,
+        minGeoDist: Number.POSITIVE_INFINITY,
+      };
+      return {
+        terr,
+        isOccupiedByUs,
+        isOccupiedByPlayer,
+        isCore,
+        cost,
+        hopDist: prox.hopDist,
+        minGeoDist: prox.minGeoDist,
+      };
+    })
+    .filter((item) => (!onlyOccupied ? true : item.isOccupiedByUs));
+
+  const picked: string[] = [];
+  const pickedSet = new Set<string>();
+  let remainingBudget = Math.max(0, availableBudget);
+
+  while (true) {
+    const candidates = pool.filter(
+      (item) => !pickedSet.has(item.terr.id) && item.cost <= remainingBudget
+    );
+    if (candidates.length === 0) break;
+
+    candidates.sort((a, b) => {
+      const aAdj = a.terr.neighbors?.some((n) => frontierSet.has(n)) ? 1 : 0;
+      const bAdj = b.terr.neighbors?.some((n) => frontierSet.has(n)) ? 1 : 0;
+      if (aAdj !== bAdj) return bAdj - aAdj;
+
+      if (a.hopDist !== b.hopDist) return a.hopDist - b.hopDist;
+
+      if (Math.abs(a.minGeoDist - b.minGeoDist) > 1e-4) {
+        return a.minGeoDist - b.minGeoDist;
+      }
+
+      if (a.isOccupiedByPlayer !== b.isOccupiedByPlayer) {
+        return a.isOccupiedByPlayer ? -1 : 1;
+      }
+      if (a.isCore !== b.isCore) return a.isCore ? -1 : 1;
+      if (Boolean(a.terr.isCapital) !== Boolean(b.terr.isCapital)) {
+        return a.terr.isCapital ? 1 : -1;
+      }
+      return a.cost - b.cost;
+    });
+
+    const best = candidates[0];
+    picked.push(best.terr.id);
+    pickedSet.add(best.terr.id);
+    frontierSet.add(best.terr.id);
+    remainingBudget -= best.cost;
+  }
+
+  return picked;
 }
 
 /**
@@ -116,6 +312,9 @@ export function pickBudgetFittingPeaceProvinces(params: {
     .map((terr) => {
       const isOccupiedByUs =
         playerSideIds.includes(terr.ownerId) && Boolean(terr.isOccupied);
+      const isOccupiedByPlayer =
+        Boolean(victorNation && terr.ownerId === victorNation.id) &&
+        Boolean(terr.isOccupied);
       const isCore = Boolean(
         victorNation && terr.coreOwnerId === victorNation.id
       );
@@ -129,10 +328,13 @@ export function pickBudgetFittingPeaceProvinces(params: {
           defeatedProvinceCount,
         }
       );
-      return { terr, isOccupiedByUs, isCore, cost };
+      return { terr, isOccupiedByUs, isOccupiedByPlayer, isCore, cost };
     })
     .filter((item) => (!onlyOccupied ? true : item.isOccupiedByUs))
     .sort((a, b) => {
+      if (a.isOccupiedByPlayer !== b.isOccupiedByPlayer) {
+        return a.isOccupiedByPlayer ? -1 : 1;
+      }
       if (a.isOccupiedByUs !== b.isOccupiedByUs) {
         return a.isOccupiedByUs ? -1 : 1;
       }
@@ -158,9 +360,11 @@ export function pickBudgetFittingPeaceProvinces(params: {
 
 export interface WarPeaceBudgetInfo {
   signedWarScore: number;
-  /** Symmetric, non-double-counted war balance percentage (-100 to +100) for HUD & War Overview UI */
+  /** Strictly territory-occupation-based symmetric balance percentage (-100 to +100) */
   warBalanceScore: number;
   occupiedEnemyProvinces: Territory[];
+  playerOccupiedEnemyProvinces: Territory[];
+  allyOccupiedEnemyProvinces: Territory[];
   claimableEnemyProvinces: Territory[];
   occupiedPlayerProvinces: Territory[];
   availableBudget: number;
@@ -231,6 +435,12 @@ export function calculateWarPeaceBudget(
   const occupiedEnemyProvinces = allPrimaryEnemyProvinces.filter(
     (t) => playerSideIds.includes(t.ownerId) && Boolean(t.isOccupied)
   );
+  const playerOccupiedEnemyProvinces = occupiedEnemyProvinces.filter(
+    (t) => t.ownerId === playerNationId
+  );
+  const allyOccupiedEnemyProvinces = occupiedEnemyProvinces.filter(
+    (t) => t.ownerId !== playerNationId
+  );
 
   // Player's own homeland provinces (owned or currently occupied by enemy coalition) for symmetric war balance
   const playerOriginalProvinces = Object.values(territories).filter((t) => {
@@ -251,71 +461,46 @@ export function calculateWarPeaceBudget(
     (t) => enemySideIds.includes(t.ownerId) && Boolean(t.isOccupied)
   );
 
-  const occupationBonus = occupiedEnemyProvinces.length * 14;
   const totalEnemyOriginalCount = Math.max(1, allPrimaryEnemyProvinces.length);
+  const totalPlayerOriginalCount = Math.max(1, playerOriginalProvinces.length);
   const allEnemyOccupied =
     allPrimaryEnemyProvinces.length > 0 &&
     occupiedEnemyProvinces.length >= allPrimaryEnemyProvinces.length;
   const allPlayerOccupied =
     playerOriginalProvinces.length > 0 &&
     occupiedPlayerProvinces.length >= playerOriginalProvinces.length;
-  const allOccupiedBonus = allEnemyOccupied ? 100 : 0;
 
-  const availableBudget = Math.max(
-    0,
-    Math.min(
-      100,
-      Math.max(
-        allOccupiedBonus,
-        Math.round(Math.max(0, signedWarScore) + occupationBonus)
-      )
-    )
-  );
+  const enemyOccRatio =
+    allPrimaryEnemyProvinces.length > 0
+      ? occupiedEnemyProvinces.length / totalEnemyOriginalCount
+      : 0;
+  const playerOccRatio =
+    playerOriginalProvinces.length > 0
+      ? occupiedPlayerProvinces.length / totalPlayerOriginalCount
+      : 0;
 
-  // Compute symmetric, non-double-counted war status percentage (-100..+100):
-  // - 0% at war start when no battles or occupations have occurred
-  // - Scales proportionally to share of primary enemy vs player provinces occupied + battle/siege score
-  // - Reaches +100% / -100% ONLY when 100% of primary enemy or player provinces are occupied (or signedWarScore === ±100)
+  // Strictly territory-based symmetric war balance percentage (-100..+100):
+  // Changes ONLY when primary enemy vs player territories are captured/occupied.
   let warBalanceScore = 0;
-  if (allEnemyOccupied || signedWarScore >= 100) {
+  if (allEnemyOccupied && !allPlayerOccupied) {
     warBalanceScore = 100;
-  } else if (allPlayerOccupied || signedWarScore <= -100) {
+  } else if (allPlayerOccupied && !allEnemyOccupied) {
     warBalanceScore = -100;
   } else {
-    const enemyOccRatio =
-      allPrimaryEnemyProvinces.length > 0
-        ? occupiedEnemyProvinces.length / totalEnemyOriginalCount
-        : 0;
-    const playerOccRatio =
-      playerOriginalProvinces.length > 0
-        ? occupiedPlayerProvinces.length / Math.max(1, playerOriginalProvinces.length)
-        : 0;
-    const netOccScore = Math.round((enemyOccRatio - playerOccRatio) * 85);
-
-    if (netOccScore === 0) {
-      warBalanceScore = Math.max(-99, Math.min(99, Math.round(signedWarScore)));
-    } else if (
-      signedWarScore === 0 ||
-      Math.sign(signedWarScore) === Math.sign(netOccScore)
-    ) {
-      const sign = Math.sign(netOccScore);
-      const blendedMag = Math.max(
-        Math.abs(netOccScore),
-        Math.round(Math.abs(signedWarScore) * 0.65 + Math.abs(netOccScore) * 0.45)
-      );
-      warBalanceScore = sign * Math.min(99, blendedMag);
-    } else {
-      warBalanceScore = Math.max(
-        -99,
-        Math.min(99, Math.round(signedWarScore * 0.6 + netOccScore * 0.6))
-      );
-    }
+    const rawPct = Math.round((enemyOccRatio - playerOccRatio) * 100);
+    warBalanceScore = Math.max(-99, Math.min(99, rawPct));
   }
+
+  const availableBudget = allEnemyOccupied
+    ? 100
+    : Math.max(0, Math.min(100, warBalanceScore));
 
   return {
     signedWarScore,
     warBalanceScore,
     occupiedEnemyProvinces,
+    playerOccupiedEnemyProvinces,
+    allyOccupiedEnemyProvinces,
     claimableEnemyProvinces,
     occupiedPlayerProvinces,
     availableBudget,
@@ -325,4 +510,3 @@ export function calculateWarPeaceBudget(
     allyWarLeaderId,
   };
 }
-

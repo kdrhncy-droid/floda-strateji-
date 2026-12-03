@@ -640,6 +640,12 @@ export function hydrateSavedPayload(
               infantry: Math.max(0, Math.round(st.units.infantry || 0)),
               armor: Math.max(0, Math.round(st.units.armor || 0)),
               airDrone: Math.max(0, Math.round(st.units.airDrone || 0)),
+              ...(st.units.pikeGuard ? { pikeGuard: Math.max(0, Math.round(st.units.pikeGuard)) } : {}),
+              ...(st.units.skirmisher ? { skirmisher: Math.max(0, Math.round(st.units.skirmisher)) } : {}),
+              ...(st.units.lightCavalry ? { lightCavalry: Math.max(0, Math.round(st.units.lightCavalry)) } : {}),
+              ...(st.units.heavyCavalry ? { heavyCavalry: Math.max(0, Math.round(st.units.heavyCavalry)) } : {}),
+              ...(st.units.siegeEngine ? { siegeEngine: Math.max(0, Math.round(st.units.siegeEngine)) } : {}),
+              ...(st.units.fieldMedic ? { fieldMedic: Math.max(0, Math.round(st.units.fieldMedic)) } : {}),
             }
           : { infantry: Math.round(st.troops), armor: 0, airDrone: 0 },
       }));

@@ -25,13 +25,24 @@ import {
 } from '../simulationEngine';
 import { computeCivilizationLegacyModifiers } from '../civilizationLegacyEngine';
 import { sound } from '../../utils/soundEngine';
+import {
+  ALL_LAND_UNIT_TYPES,
+  LAND_UNIT_BY_ID,
+  getLandUnitStats,
+  isLandUnitUnlocked,
+} from '../../data/landUnitCatalog';
+import { getTechTreeForMode } from '../../data/tech/armyTiersAndReforms';
+import { createSingleUnitComposition } from '../core/unitHelpers';
 import { EmpireActionPatch } from './empireActionTypes';
 
-export const RECRUIT_GOLD_PER_1K: Record<UnitType, number> = {
-  infantry: 420,
-  armor: 680,
-  airDrone: 1150,
-};
+export const RECRUIT_GOLD_PER_1K: Record<UnitType, number> =
+  ALL_LAND_UNIT_TYPES.reduce(
+    (acc, id) => {
+      acc[id] = LAND_UNIT_BY_ID[id].baseGoldPer1k;
+      return acc;
+    },
+    {} as Record<UnitType, number>
+  );
 
 export const MIXED_2K_BASE_GOLD = 1150;
 
@@ -79,13 +90,9 @@ export function calculateRecruitmentDurationDays(
 ): number {
   const safeAmount = Math.max(100, amount);
   const unitMult =
-    unitType === 'airDrone'
-      ? 3.6
-      : unitType === 'armor'
-      ? 3.0
-      : unitType === 'MIXED'
+    unitType === 'MIXED'
       ? 2.6
-      : 2.2;
+      : LAND_UNIT_BY_ID[unitType]?.trainingMult ?? 2.2;
   const baseDays = Math.max(2, Math.ceil((safeAmount / 1000) * unitMult));
 
   const hearthLvl = territory?.buildings?.armyHearth || 0;
@@ -128,6 +135,17 @@ export function recruitUnitDomain(params: {
     };
   }
 
+  const unitDef = LAND_UNIT_BY_ID[unitType];
+  if (unitDef?.requiredTechId && !isLandUnitUnlocked(unitType, p)) {
+    const reqTech = getTechTreeForMode(gameMode).find(
+      (tc) => tc.id === unitDef.requiredTechId
+    );
+    const unitStats = getLandUnitStats(unitType, getNationModernizedTier(p), gameMode);
+    return {
+      toastMessage: `${unitStats.name} birimini basmak için önce "${reqTech?.shortTitle || reqTech?.name || unitDef.requiredTechId}" teknolojisini araştırmalısınız!`,
+    };
+  }
+
   const goldCost = calculateRecruitGoldCost(unitType, amount, p, baseGoldCost);
 
   if (p.treasury < goldCost) {
@@ -140,35 +158,41 @@ export function recruitUnitDomain(params: {
   }
 
   sound.playRecruit();
-  const unitNames: Record<UnitType, string> =
-    gameMode === 'EMPIRES_1440'
-      ? {
-          infantry: 'Piyade Bölüğü',
-          armor: 'Süvari Alayı',
-          airDrone: 'Topçu Bataryası',
-        }
-      : gameMode === 'WW2_1934'
-        ? {
-            infantry: 'Piyade Tümeni',
-            armor: 'Zırhlı Tugay',
-            airDrone: 'Topçu & Hava Filosu',
-          }
-        : {
-            infantry: 'Piyade Tümeni',
-            armor: 'Zırhlı Tugay',
-            airDrone: 'SİHA & Hava Filosu',
-          };
+  const unitLabel =
+    unitType === 'infantry' || unitType === 'armor' || unitType === 'airDrone'
+      ? (
+          gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512'
+            ? {
+                infantry: 'Piyade Bölüğü',
+                armor: 'Süvari Alayı',
+                airDrone: 'Topçu Bataryası',
+              }
+            : gameMode === 'SICK_MAN_1876'
+              ? {
+                  infantry: 'Nizâmiye Piyade Alayı',
+                  armor: 'Mızraklı Süvari Tugayı',
+                  airDrone: 'Krupp Topçu Bataryası',
+                }
+              : gameMode === 'WW2_1934'
+                ? {
+                    infantry: 'Piyade Tümeni',
+                    armor: 'Zırhlı Tugay',
+                    airDrone: 'Topçu & Hava Filosu',
+                  }
+                : {
+                    infantry: 'Piyade Tümeni',
+                    armor: 'Zırhlı Tugay',
+                    airDrone: 'SİHA & Hava Filosu',
+                  }
+        )[unitType]
+      : getLandUnitStats(unitType, getNationModernizedTier(p), gameMode).name;
   const totalDays = calculateRecruitmentDurationDays(amount, unitType, t, p);
   const queuedItem: QueuedArmyRecruitment = {
     id: `recq_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     unitMode: unitType,
     troops: amount,
-    units: {
-      infantry: unitType === 'infantry' ? amount : 0,
-      armor: unitType === 'armor' ? amount : 0,
-      airDrone: unitType === 'airDrone' ? amount : 0,
-    },
-    label: unitNames[unitType],
+    units: createSingleUnitComposition(unitType, amount),
+    label: unitLabel,
     startedTick: tick,
     progressDays: 0,
     totalDays,
@@ -197,7 +221,7 @@ export function recruitUnitDomain(params: {
       label: `${t.name}: +${amount.toLocaleString('tr-TR')} (${totalDays}g eğitim)`,
       timestamp: Date.now(),
     },
-    toastMessage: `${t.name}: +${amount.toLocaleString('tr-TR')} ${unitNames[unitType]} eğitime alındı (${totalDays} gün, -${goldCost.toLocaleString('tr-TR')} Altın).`,
+    toastMessage: `${t.name}: +${amount.toLocaleString('tr-TR')} ${unitLabel} eğitime alındı (${totalDays} gün, -${goldCost.toLocaleString('tr-TR')} Altın).`,
   };
 }
 
@@ -265,8 +289,12 @@ export function getMercenaryCompanyDisplayName(
   company: MercenaryCompanyDef,
   gameMode: GameModeId | string = 'EMPIRES_1440'
 ): string {
-  if (gameMode === 'EMPIRES_1440') return company.historicalName;
-  if (gameMode === 'WW2_1934') return company.interwarName;
+  if (gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512') {
+    return company.historicalName;
+  }
+  if (gameMode === 'SICK_MAN_1876' || gameMode === 'WW2_1934') {
+    return company.interwarName;
+  }
   return company.modernName;
 }
 
@@ -550,42 +578,51 @@ export function batchRecruitUnitsDomain(params: {
   const p = nations[playerNationId];
   if (!p) return {};
 
-  const stepSpec: Record<
-    BatchRecruitUnitMode,
-    {
-      troops: number;
-      label: string;
-      addUnits: { infantry: number; armor: number; airDrone: number };
+  if (unitMode !== 'MIXED' && !isLandUnitUnlocked(unitMode, p)) {
+    const unitDef = LAND_UNIT_BY_ID[unitMode];
+    const reqTech = unitDef?.requiredTechId
+      ? getTechTreeForMode(gameMode).find((tc) => tc.id === unitDef.requiredTechId)
+      : null;
+    const stats = getLandUnitStats(unitMode, getNationModernizedTier(p), gameMode);
+    return {
+      toastMessage: `${stats.name} basımı için önce "${reqTech?.shortTitle || reqTech?.name || unitDef?.requiredTechId}" teknolojisini araştırmalısınız!`,
+    };
+  }
+
+  const buildUnitPkg = (mode: BatchRecruitUnitMode) => {
+    if (mode === 'MIXED') {
+      return {
+        troops: 2000,
+        label: 'Karma Ordu (Piyade + Süvari + Topçu)',
+        buildUnits: (mult: number) => ({
+          infantry: 1200 * mult,
+          armor: 500 * mult,
+          airDrone: 300 * mult,
+        }),
+      };
     }
-  > = {
-    infantry: {
-      troops: 1000,
-      label: 'Piyade',
-      addUnits: { infantry: 1000, armor: 0, airDrone: 0 },
-    },
-    armor: {
-      troops: 1000,
-      label: 'Süvari / Zırhlı',
-      addUnits: { infantry: 0, armor: 1000, airDrone: 0 },
-    },
-    airDrone: {
-      troops: 1000,
-      label:
-        gameMode === 'EMPIRES_1440'
+    const label =
+      mode === 'infantry'
+        ? 'Piyade'
+        : mode === 'armor'
+        ? 'Süvari / Zırhlı'
+        : mode === 'airDrone'
+        ? gameMode === 'EMPIRES_1440' ||
+          gameMode === 'EMPIRES_1512' ||
+          gameMode === 'SICK_MAN_1876'
           ? 'Topçu'
           : gameMode === 'WW2_1934'
             ? 'Topçu & Hava'
-            : 'Topçu / Hava & SİHA',
-      addUnits: { infantry: 0, armor: 0, airDrone: 1000 },
-    },
-    MIXED: {
-      troops: 2000,
-      label: 'Karma Ordu (Piyade + Süvari + Topçu)',
-      addUnits: { infantry: 1200, armor: 500, airDrone: 300 },
-    },
+            : 'Topçu / Hava & SİHA'
+        : getLandUnitStats(mode, getNationModernizedTier(p), gameMode).shortName;
+    return {
+      troops: 1000,
+      label,
+      buildUnits: (mult: number) => createSingleUnitComposition(mode, 1000 * mult),
+    };
   };
 
-  const pkg = stepSpec[unitMode] || stepSpec.infantry;
+  const pkg = buildUnitPkg(unitMode);
   const troopStep = pkg.troops;
   const goldCostPerStep = calculateRecruitGoldCost(unitMode, troopStep, p);
 
@@ -628,11 +665,7 @@ export function batchRecruitUnitsDomain(params: {
       id: `recq_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       unitMode,
       troops: totalTroops,
-      units: {
-        infantry: pkg.addUnits.infantry * steps,
-        armor: pkg.addUnits.armor * steps,
-        airDrone: pkg.addUnits.airDrone * steps,
-      },
+      units: pkg.buildUnits(steps),
       label: pkg.label,
       startedTick: tick,
       progressDays: 0,
@@ -750,11 +783,7 @@ export function batchRecruitUnitsDomain(params: {
       id: `recq_${Date.now()}_${cityId}_${Math.random().toString(36).slice(2, 5)}`,
       unitMode,
       troops: cityTroops,
-      units: {
-        infantry: pkg.addUnits.infantry * citySteps,
-        armor: pkg.addUnits.armor * citySteps,
-        airDrone: pkg.addUnits.airDrone * citySteps,
-      },
+      units: pkg.buildUnits(citySteps),
       label: pkg.label,
       startedTick: tick,
       progressDays: 0,

@@ -27,7 +27,7 @@ import {
 } from '../core/diplomacyHelpers';
 import { isTerritoryCoastal } from '../worldBuilder';
 import { canCrossBySeaWithoutViolatingNeutralLand } from '../pathfindingEngine';
-import { scaleUnits } from '../core/unitHelpers';
+import { scaleUnits, subtractUnitCompositions } from '../core/unitHelpers';
 import { sound } from '../../utils/soundEngine';
 import { EmpireActionPatch } from './empireActionTypes';
 
@@ -141,11 +141,7 @@ export function executeEmbarkToSeaDomain(params: {
             ? {
                 ...s,
                 troops: rawRemaining,
-                units: {
-                  infantry: Math.max(0, s.units.infantry - sentUnits.infantry),
-                  armor: Math.max(0, s.units.armor - sentUnits.armor),
-                  airDrone: Math.max(0, s.units.airDrone - sentUnits.airDrone),
-                },
+                units: subtractUnitCompositions(s.units, sentUnits),
               }
             : s
         );
@@ -251,11 +247,7 @@ export function executeEmbarkToSeaDomain(params: {
     sourceUnits,
     sendTroops / Math.max(1, fromT.garrison)
   );
-  const remainingUnits = {
-    infantry: Math.max(0, sourceUnits.infantry - sentUnits.infantry),
-    armor: Math.max(0, sourceUnits.armor - sentUnits.armor),
-    airDrone: Math.max(0, sourceUnits.airDrone - sentUnits.airDrone),
-  };
+  const remainingUnits = subtractUnitCompositions(sourceUnits, sentUnits);
 
   sound.playMarch();
   return {
@@ -433,11 +425,7 @@ export function executeDisembarkFromSeaDomain(params: {
           ? {
               ...s,
               troops: rawRemaining,
-              units: {
-                infantry: Math.max(0, s.units.infantry - sentUnits.infantry),
-                armor: Math.max(0, s.units.armor - sentUnits.armor),
-                airDrone: Math.max(0, s.units.airDrone - sentUnits.airDrone),
-              },
+              units: subtractUnitCompositions(s.units, sentUnits),
             }
           : s
       );

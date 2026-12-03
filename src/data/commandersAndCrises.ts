@@ -154,6 +154,108 @@ export const COMMANDERS: Commander[] = [
     defenseBonus: 12,
     casualtyReduction: 13,
   },
+  // 1512 Yavuz Sultan Selim & Early 16th-Century Commanders
+  {
+    id: 'cmd_1512_hadim_sinan',
+    name: 'Hadım Sinan Paşa',
+    title: 'Veziriazam & Rumeli Serdarı',
+    specialty: 'Çaldıran & Mısır Seferi Taarruz',
+    costGold: 660,
+    attackBonus: 26,
+    defenseBonus: 16,
+    casualtyReduction: 17,
+  },
+  {
+    id: 'cmd_1512_piri_mehmed',
+    name: 'Pîrî Mehmed Paşa',
+    title: 'Başdefterdar & Divan Veziri',
+    specialty: 'Menzil Lojistiği & İkmal Nizâmı',
+    costGold: 560,
+    attackBonus: 15,
+    defenseBonus: 22,
+    casualtyReduction: 22,
+  },
+  {
+    id: 'cmd_1512_bıyıklı_mehmed',
+    name: 'Bıyıklı Mehmed Paşa',
+    title: 'Diyarbekir Beylerbeyi',
+    specialty: 'Doğu Anadolu Kuşatma & Akın',
+    costGold: 620,
+    attackBonus: 24,
+    defenseBonus: 14,
+    casualtyReduction: 15,
+  },
+  {
+    id: 'cmd_1512_yunus_pasa',
+    name: 'Yunus Paşa',
+    title: 'Yeniçeri Ağası & Serdar',
+    specialty: 'Tüfekli Yeniçeri Tabur Ateşi',
+    costGold: 640,
+    attackBonus: 22,
+    defenseBonus: 20,
+    casualtyReduction: 16,
+  },
+  {
+    id: 'cmd_1512_barbaros',
+    name: 'Hızır Hayreddin (Barbaros)',
+    title: 'Akdeniz Reis & Kaptan-ı Derya',
+    specialty: 'Kadırga Donanması & Kıyı Baskını',
+    costGold: 700,
+    attackBonus: 25,
+    defenseBonus: 18,
+    casualtyReduction: 18,
+  },
+  // 1876 Russo-Turkish War (93 Harbi) & Late-Imperial Commanders
+  {
+    id: 'cmd_1876_gazi_osman',
+    name: 'Gazi Osman Paşa',
+    title: 'Plevne Müşîri & Serdar',
+    specialty: 'Tabya Tahkimatı & Müdafaa',
+    costGold: 640,
+    attackBonus: 16,
+    defenseBonus: 32,
+    casualtyReduction: 22,
+  },
+  {
+    id: 'cmd_1876_ahmet_muhtar',
+    name: 'Gazi Ahmed Muhtar Paşa',
+    title: 'Anadolu Şark Ordusu Müşîri',
+    specialty: 'Dağlık Cephe & Karşı Taarruz',
+    costGold: 600,
+    attackBonus: 22,
+    defenseBonus: 22,
+    casualtyReduction: 18,
+  },
+  {
+    id: 'cmd_1876_suleyman_husnu',
+    name: 'Süleyman Hüsnü Paşa',
+    title: 'Balkan Orduları Başkumandanı',
+    specialty: 'Şıpka Geçidi Hücumu & Nizâmiye',
+    costGold: 560,
+    attackBonus: 24,
+    defenseBonus: 14,
+    casualtyReduction: 14,
+  },
+  {
+    id: 'cmd_1876_moltke',
+    name: 'Helmuth von Moltke',
+    title: 'Prusya-Alman Genelkurmay Şefi',
+    specialty: 'Demiryolu Seferberliği & Krupp Topçusu',
+    costGold: 760,
+    attackBonus: 28,
+    defenseBonus: 18,
+    casualtyReduction: 16,
+  },
+  {
+    id: 'cmd_1876_skobelev',
+    name: 'Mihail Skobelev',
+    title: 'Çarlık Ordusu Piyade Generali',
+    specialty: 'Süngülü Yarma & Hızlı Manevra',
+    costGold: 700,
+    attackBonus: 26,
+    defenseBonus: 15,
+    casualtyReduction: 13,
+  },
 ];
 
 const HISTORICAL_1440_COMMANDER_IDS = new Set([
@@ -162,6 +264,22 @@ const HISTORICAL_1440_COMMANDER_IDS = new Set([
   'cmd_turahan',
   'cmd_sehabeddin',
   'cmd_baltaoglu',
+]);
+
+const HISTORICAL_1512_COMMANDER_IDS = new Set([
+  'cmd_1512_hadim_sinan',
+  'cmd_1512_piri_mehmed',
+  'cmd_1512_bıyıklı_mehmed',
+  'cmd_1512_yunus_pasa',
+  'cmd_1512_barbaros',
+]);
+
+const HISTORICAL_1876_COMMANDER_IDS = new Set([
+  'cmd_1876_gazi_osman',
+  'cmd_1876_ahmet_muhtar',
+  'cmd_1876_suleyman_husnu',
+  'cmd_1876_moltke',
+  'cmd_1876_skobelev',
 ]);
 
 const HISTORICAL_1934_COMMANDER_IDS = new Set([
@@ -176,12 +294,20 @@ export function getCommandersForMode(gameMode?: string): Commander[] {
   if (gameMode === 'EMPIRES_1440') {
     return COMMANDERS.filter((c) => HISTORICAL_1440_COMMANDER_IDS.has(c.id));
   }
+  if (gameMode === 'EMPIRES_1512') {
+    return COMMANDERS.filter((c) => HISTORICAL_1512_COMMANDER_IDS.has(c.id));
+  }
+  if (gameMode === 'SICK_MAN_1876') {
+    return COMMANDERS.filter((c) => HISTORICAL_1876_COMMANDER_IDS.has(c.id));
+  }
   if (gameMode === 'WW2_1934') {
     return COMMANDERS.filter((c) => HISTORICAL_1934_COMMANDER_IDS.has(c.id));
   }
   return COMMANDERS.filter(
     (c) =>
       !HISTORICAL_1440_COMMANDER_IDS.has(c.id) &&
+      !HISTORICAL_1512_COMMANDER_IDS.has(c.id) &&
+      !HISTORICAL_1876_COMMANDER_IDS.has(c.id) &&
       !HISTORICAL_1934_COMMANDER_IDS.has(c.id)
   );
 }
@@ -518,6 +644,176 @@ export const CRISIS_EVENTS: CrisisEventDefinition[] = [
         label: 'Haritacılık ve Denizcilik Risalelerini Satın Al',
         effectSummary: '-180 Altın · +45 Araştırma Puanı',
         effects: { treasuryDelta: -180, researchDelta: 45 },
+      },
+    ],
+  },
+  // 1512 Yavuz Selim & Early 16th-Century Crises
+  {
+    id: 'crisis_1512_caldiran_frontier',
+    title: 'Doğu Serhaddi ve Kızılbaş İsyanı Raporları',
+    category: 'JEOPOLITIK',
+    description:
+      'Tebriz sarayından gönderilen halifelerin Anadolu uçlarında huzursuzluğu körüklediği ve doğu sınırında gerilimin tırmandığı bildirildi.',
+    options: [
+      {
+        id: 'opt_1',
+        label: 'Tüfekli Yeniçeri ve Topçu Alaylarını Doğuya Sevk Et',
+        effectSummary: '-450 Altın · +16.000 İnsan Gücü · +8 Agresif Genişleme',
+        effects: { treasuryDelta: -450, manpowerDelta: 16000, aeDelta: 8 },
+      },
+      {
+        id: 'opt_2',
+        label: 'Sınır Beyleriyle İttifak Kur ve Ticareti Açık Tut',
+        effectSummary: '+550 Altın · +6 İstikrar · -6 Agresif Genişleme',
+        effects: { treasuryDelta: 550, stabilityDelta: 6, aeDelta: -6 },
+      },
+    ],
+  },
+  {
+    id: 'crisis_1512_spice_monopoly',
+    title: 'Hint Okyanusu & Süveyş Baharat Yolu Rekabeti',
+    category: 'EKONOMI',
+    description:
+      'Ümit Burnu’nu aşan Portekiz kalyonları Kızıldeniz ve İskenderiye baharat ticaretini tehdit ediyor. Hazinedar yeni kadırga ve ticaret tedbirleri sunuyor.',
+    options: [
+      {
+        id: 'opt_1',
+        label: 'Kızıldeniz ve Akdeniz Tersanelerinde Yeni Kadırga Başlat',
+        effectSummary: '-550 Altın · +70 Araştırma · +6 İstikrar',
+        effects: { treasuryDelta: -550, researchDelta: 70, stabilityDelta: 6 },
+      },
+      {
+        id: 'opt_2',
+        label: 'İpek Yolu ve Karadeniz Gümrük Tarifelerini Yükselt',
+        effectSummary: '+1.050 Altın · +%1.1 Enflasyon',
+        effects: { treasuryDelta: 1050, inflationDelta: 1.1 },
+      },
+    ],
+  },
+  {
+    id: 'crisis_1512_piri_map',
+    title: 'Yeni Dünya Bahriyyesi ve Pîrî Reis Haritası',
+    category: 'TEKNOLOJI',
+    description:
+      'Akdeniz’in tecrübeli denizcileri Atlantik keşiflerini ve dünya portolan haritalarını derleyip saraya arz etmek için ödenek talep ediyor.',
+    options: [
+      {
+        id: 'opt_1',
+        label: 'Donanma Haritacılığı ve Kalyon Mühendisliğini Destekle',
+        effectSummary: '-420 Altın · +105 Araştırma Puanı · +4 İstikrar',
+        effects: { treasuryDelta: -420, researchDelta: 105, stabilityDelta: 4 },
+      },
+      {
+        id: 'opt_2',
+        label: 'Mevcut Kadırga Filosuna Mürettebat Topla',
+        effectSummary: '-180 Altın · +12.000 İnsan Gücü',
+        effects: { treasuryDelta: -180, manpowerDelta: 12000 },
+      },
+    ],
+  },
+  {
+    id: 'crisis_1512_culuscuk',
+    title: 'Yeniçeri Cülus Bahşişi & Taht İradı',
+    category: 'ASKERI',
+    description:
+      'Taht değişikliği sonrasında Kapıkulu ocakları geleneksel cülus bahşişi ve sefer ulufesi bekliyor.',
+    options: [
+      {
+        id: 'opt_1',
+        label: 'Cülus Bahşişini Tam Dağıt ve Ocağı Sefere Hazırla',
+        effectSummary: '-500 Altın · +18.000 İnsan Gücü · +8 İstikrar',
+        effects: { treasuryDelta: -500, manpowerDelta: 18000, stabilityDelta: 8 },
+      },
+      {
+        id: 'opt_2',
+        label: 'Sıkı Disiplin Uygula ve Akçe Tasarrufu Sağla',
+        effectSummary: '+400 Altın · -6 İstikrar',
+        effects: { treasuryDelta: 400, stabilityDelta: -6 },
+      },
+    ],
+  },
+  // 1876 Sick Man of Europe / Tersane Conference / 93 Harbi Crises
+  {
+    id: 'crisis_1876_tersane_conference',
+    title: 'İstanbul Tersane Konferansı ve Balkan Muhtırası',
+    category: 'JEOPOLITIK',
+    description:
+      'Düvel-i Muazzama elçileri Haliç Tersanesi’nde toplanarak Bosna, Hersek ve Bulgaristan vilayetleri için özerklik şartları dayatıyor.',
+    options: [
+      {
+        id: 'opt_1',
+        label: 'Dayatmayı Reddet ve Tuna Kalelerini Seferber Et',
+        effectSummary: '-400 Altın · +20.000 İnsan Gücü · +9 İstikrar · +6 AE',
+        effects: { treasuryDelta: -400, manpowerDelta: 20000, stabilityDelta: 9, aeDelta: 6 },
+      },
+      {
+        id: 'opt_2',
+        label: 'Kânûn-ı Esâsî İlanıyla Büyük Güçleri Dengele',
+        effectSummary: '+350 Altın · +55 Araştırma · -10 Agresif Genişleme',
+        effects: { treasuryDelta: 350, researchDelta: 55, aeDelta: -10 },
+      },
+    ],
+  },
+  {
+    id: 'crisis_1876_duyun_crisis',
+    title: 'Hazine Borç Krizi & Düyûn-ı Umûmiye Baskısı',
+    category: 'EKONOMI',
+    description:
+      'Avrupa alacaklı komiteleri dış borç faizlerinin ödenememesi üzerine rüsumat ve tütün reji gelirlerine el koymayı teklif ediyor.',
+    options: [
+      {
+        id: 'opt_1',
+        label: 'Sıkı Bütçe Tasarrufu ile Kaime Enflasyonunu Düşür',
+        effectSummary: '-450 Altın · -%3.4 Enflasyon · +6 İstikrar',
+        effects: { treasuryDelta: -450, inflationDelta: -3.4, stabilityDelta: 6 },
+      },
+      {
+        id: 'opt_2',
+        label: 'Acil Yabancı Kredi ve Şimendifer İmtiyazı Ver',
+        effectSummary: '+1.150 Altın · +%1.9 Enflasyon · -3 İstikrar',
+        effects: { treasuryDelta: 1150, inflationDelta: 1.9, stabilityDelta: -3 },
+      },
+    ],
+  },
+  {
+    id: 'crisis_1876_krupp_martini',
+    title: 'Krupp Çelik Top & Martini-Henry Tüfek Siparişi',
+    category: 'TEKNOLOJI',
+    description:
+      'Tophane Müşîriyeti yaklaşan büyük Balkan savaşı öncesi ordunun eski ağızdan dolma toplarını Krupp çelik bataryaları ve modern tüfeklerle yenilemek istiyor.',
+    options: [
+      {
+        id: 'opt_1',
+        label: 'Hazine Kaynağıyla Krupp Çelik Topları Satın Al',
+        effectSummary: '-580 Altın · +95 Araştırma · +6.000 Başkent Garnizonu',
+        effects: { treasuryDelta: -580, researchDelta: 95, garrisonBonus: 6000 },
+      },
+      {
+        id: 'opt_2',
+        label: 'Yerli Tophane Tezgâhlarını Genişlet ve Redif Topla',
+        effectSummary: '-240 Altın · +45 Araştırma · +14.000 İnsan Gücü',
+        effects: { treasuryDelta: -240, researchDelta: 45, manpowerDelta: 14000 },
+      },
+    ],
+  },
+  {
+    id: 'crisis_1876_constitutional_reform',
+    title: 'Birinci Meşrutiyet & Meclis-i Mebûsan Tartışması',
+    category: 'JEOPOLITIK',
+    description:
+      'Bâb-ı Âli devlet adamları ile genç aydınlar imparatorluğu dağılmaktan kurtarmak için anayasal meşrutiyet ile mutlak merkezî idare arasında karar bekliyor.',
+    options: [
+      {
+        id: 'opt_1',
+        label: 'Kânûn-ı Esâsî ve Maarif Reformunu Yürürlüğe Koy',
+        effectSummary: '-250 Altın · +11 İstikrar · +60 Araştırma Puanı',
+        effects: { treasuryDelta: -250, stabilityDelta: 11, researchDelta: 60 },
+      },
+      {
+        id: 'opt_2',
+        label: 'Merkezî Yıldız İdaresiyle Orduyu Doğrudan Tahkim Et',
+        effectSummary: '+500 Altın · +15.000 İnsan Gücü',
+        effects: { treasuryDelta: 500, manpowerDelta: 15000 },
       },
     ],
   },

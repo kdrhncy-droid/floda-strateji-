@@ -74,6 +74,7 @@ import { MultiplayerLobbyModal } from './components/modals/MultiplayerLobbyModal
 import { MultiplayerPartnerHud } from './components/hud/MultiplayerPartnerHud';
 import { useMultiplayerStore } from './store/useMultiplayerStore';
 import { normalizeRoomCode } from './multiplayer/protocol';
+import { prewarmScenarioWorldsInWorker } from './workers/worldWorkerClient';
 
 function GameAppInner() {
   // Stable action references read once without subscribing to state changes
@@ -295,7 +296,7 @@ function GameAppInner() {
   const handleSelectScenarioMode = useCallback(
     (mode: GameModeId) => {
       startTransition(() => {
-        actions.selectScenarioMode(mode);
+        void actions.selectScenarioModeAsync(mode);
       });
     },
     [actions]
@@ -515,7 +516,26 @@ function GameAppInner() {
       const normalized = normalizeRoomCode(roomParam);
       openMultiplayerLobby(normalized || roomParam.trim().toUpperCase());
     } else if (params.get('autostart') === '1') {
+      const modeParam = params.get('mode');
+      if (
+        modeParam === 'EMPIRES_1440' ||
+        modeParam === 'EMPIRES_1512' ||
+        modeParam === 'SICK_MAN_1876' ||
+        modeParam === 'WW2_1934' ||
+        modeParam === 'STANDARD_2026'
+      ) {
+        if (useGameStore.getState().gameMode !== modeParam) {
+          useGameStore.getState().selectScenarioMode(modeParam);
+        }
+      }
+      const nationParam = params.get('nation');
+      if (nationParam && useGameStore.getState().nations[nationParam]) {
+        useGameStore.getState().selectPlayerNation(nationParam);
+      }
       useGameStore.getState().startNewGame();
+      if (params.get('paused') === '1') {
+        useGameStore.getState().setSpeed(0);
+      }
     }
   }, [openMultiplayerLobby]);
 
@@ -811,6 +831,12 @@ function GameAppInner() {
           onComplete={() => {
             setIdbReadyVersion((v) => v + 1);
             setShowBootSplash(false);
+            prewarmScenarioWorldsInWorker([
+              'EMPIRES_1512',
+              'SICK_MAN_1876',
+              'WW2_1934',
+              'STANDARD_2026',
+            ]);
           }}
         />
       )}
@@ -850,6 +876,7 @@ function GameAppInner() {
         playerNationId={playerNationId}
         nations={nations}
         territories={territories}
+        features={features}
         relations={relations}
         wars={wars}
         playerWars={playerWars}

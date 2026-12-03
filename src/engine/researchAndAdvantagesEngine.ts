@@ -429,6 +429,21 @@ const EXPECTED_TIER_YEARS_2026: Record<number, number> = {
   12: 2103,
 };
 
+const EXPECTED_TIER_YEARS_1876: Record<number, number> = {
+  1: 1876,
+  2: 1880,
+  3: 1885,
+  4: 1891,
+  5: 1897,
+  6: 1903,
+  7: 1909,
+  8: 1914,
+  9: 1918,
+  10: 1924,
+  11: 1930,
+  12: 1936,
+};
+
 export interface AheadOfTimePenaltyInfo {
   currentYear: number;
   expectedYear: number;
@@ -446,27 +461,42 @@ export function calculateAheadOfTimePenalty(params: {
 }): AheadOfTimePenaltyInfo {
   const { tech, tick, gameMode } = params;
   const is1440 = gameMode === 'EMPIRES_1440';
+  const is1512 = gameMode === 'EMPIRES_1512';
+  const isEarlyEmpire = is1440 || is1512;
+  const is1876 = gameMode === 'SICK_MAN_1876';
   const is1934 = gameMode === 'WW2_1934';
-  const startYear = is1440 ? 1440 : is1934 ? 1934 : 2026;
+  const startYear = is1440
+    ? 1440
+    : is1512
+    ? 1512
+    : is1876
+    ? 1876
+    : is1934
+    ? 1934
+    : 2026;
   const currentYear = startYear + Math.max(0, tick) / 365;
-  const yearTable = is1440
+  const yearTable = isEarlyEmpire
     ? EXPECTED_TIER_YEARS_1440
+    : is1876
+    ? EXPECTED_TIER_YEARS_1876
     : is1934
     ? EXPECTED_TIER_YEARS_1934
     : EXPECTED_TIER_YEARS_2026;
   const expectedYear =
     yearTable[tech.tier] ??
-    (is1440
-      ? 1440 + (tech.tier - 1) * 52
+    (isEarlyEmpire
+      ? startYear + (tech.tier - 1) * 52
+      : is1876
+      ? 1876 + (tech.tier - 1) * 5.5
       : is1934
       ? 1934 + (tech.tier - 1) * 1.4
       : 2026 + (tech.tier - 1) * 7);
 
   const rawAhead = expectedYear - currentYear;
-  const graceYears = is1440 ? 4 : 1;
+  const graceYears = isEarlyEmpire ? 4 : is1876 ? 2 : 1;
   const effectiveAhead = Math.max(0, rawAhead - graceYears);
-  const perYearRate = is1440 ? 0.032 : 0.12;
-  const maxPenalty = is1440 ? 3.8 : 3.2;
+  const perYearRate = isEarlyEmpire ? 0.032 : is1876 ? 0.075 : 0.12;
+  const maxPenalty = isEarlyEmpire ? 3.8 : 3.2;
 
   const penaltyRatio =
     effectiveAhead > 0 ? Math.min(maxPenalty, effectiveAhead * perYearRate) : 0;
@@ -735,7 +765,12 @@ export function calculateNationResearchProfile(params: {
     id.startsWith('sci_')
   ).length;
 
-  const baseCap = gameMode === 'EMPIRES_1440' ? 90 : 115;
+  const baseCap =
+    gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512'
+      ? 90
+      : gameMode === 'SICK_MAN_1876'
+      ? 105
+      : 115;
   const capitalLevelBonus = capitalLevel * 12;
   const buildingsAndReformsBonus = Number(
     (

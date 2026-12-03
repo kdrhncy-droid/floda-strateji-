@@ -1,6 +1,6 @@
 import { GameModeId } from '../types/game';
 
-export type ScenarioEraBucket = '1440' | '1934' | '2026';
+export type ScenarioEraBucket = '1440' | '1512' | '1876' | '1934' | '2026';
 
 export interface ScenarioConfig {
   id: GameModeId;
@@ -19,6 +19,22 @@ export const SCENARIO_CONFIGS: Record<GameModeId, ScenarioConfig> = {
     title: '1440: İmparatorluklar Çağı',
     rankingsTitle: '1440 Devlet Güç Sıralaması',
     campaignBadge: '1440: İmparatorluklar Çağı',
+  },
+  EMPIRES_1512: {
+    id: 'EMPIRES_1512',
+    eraBucket: '1512',
+    startYear: 1512,
+    title: '1512: Yavuz Selim & Cihan İhtişamı',
+    rankingsTitle: '1512 Cihan Devletleri Güç Sıralaması',
+    campaignBadge: '1512: Yavuz Sultan Selim Çağı',
+  },
+  SICK_MAN_1876: {
+    id: 'SICK_MAN_1876',
+    eraBucket: '1876',
+    startYear: 1876,
+    title: '1876: Osmanlı’nın Hasta Adamı Yılları',
+    rankingsTitle: '1876 Büyük Güçler Sıralaması',
+    campaignBadge: '1876: Osmanlı’nın Hasta Adamı Yılları',
   },
   WW2_1934: {
     id: 'WW2_1934',
@@ -62,23 +78,52 @@ export const SCENARIO_CONFIGS: Record<GameModeId, ScenarioConfig> = {
   },
 };
 
-export function getScenarioConfig(gameMode?: GameModeId): ScenarioConfig {
-  if (!gameMode) return SCENARIO_CONFIGS.EMPIRES_1440;
-  return SCENARIO_CONFIGS[gameMode] ?? SCENARIO_CONFIGS.STANDARD_2026;
+export function isEarlyEmpireMode(gameMode?: GameModeId | string): boolean {
+  return gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512';
 }
 
-export function getScenarioStartYear(gameMode?: GameModeId): number {
+export function is1876Mode(gameMode?: GameModeId | string): boolean {
+  return gameMode === 'SICK_MAN_1876';
+}
+
+export function isOttomanHeritageMode(gameMode?: GameModeId | string): boolean {
+  return (
+    gameMode === 'EMPIRES_1440' ||
+    gameMode === 'EMPIRES_1512' ||
+    gameMode === 'SICK_MAN_1876'
+  );
+}
+
+export function isHistoricalScenarioMode(gameMode?: GameModeId | string): boolean {
+  return (
+    gameMode === 'EMPIRES_1440' ||
+    gameMode === 'EMPIRES_1512' ||
+    gameMode === 'SICK_MAN_1876' ||
+    gameMode === 'WW2_1934'
+  );
+}
+
+export function getScenarioConfig(gameMode?: GameModeId | string): ScenarioConfig {
+  if (!gameMode) return SCENARIO_CONFIGS.EMPIRES_1440;
+  return (
+    SCENARIO_CONFIGS[gameMode as GameModeId] ?? SCENARIO_CONFIGS.STANDARD_2026
+  );
+}
+
+export function getScenarioStartYear(gameMode?: GameModeId | string): number {
   return getScenarioConfig(gameMode).startYear;
 }
 
-export function getScenarioEraBucket(gameMode?: GameModeId): ScenarioEraBucket {
+export function getScenarioEraBucket(
+  gameMode?: GameModeId | string
+): ScenarioEraBucket {
   return getScenarioConfig(gameMode).eraBucket;
 }
 
-export function getScenarioRankingsTitle(gameMode?: GameModeId): string {
+export function getScenarioRankingsTitle(gameMode?: GameModeId | string): string {
   return getScenarioConfig(gameMode).rankingsTitle;
 }
 
-export function getScenarioCampaignLabel(gameMode?: GameModeId): string {
+export function getScenarioCampaignLabel(gameMode?: GameModeId | string): string {
   return getScenarioConfig(gameMode).campaignBadge;
 }

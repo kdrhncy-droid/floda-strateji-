@@ -43,10 +43,7 @@ import {
 } from '../../../utils/formatters';
 import { DiplomaticActionType, PeaceDealType } from '../../drawers/drawerTypes';
 import { AoH3GlyphSvg } from '../../illustrations/AoH3Illustrations';
-import {
-  AoH3PaintedEmblem,
-  AoH3PaintedEmblemId,
-} from '../../common/AoH3PaintedEmblem';
+import { AoH3PaintedEmblem } from '../../common/AoH3PaintedEmblem';
 import {
   AoH3StatEmblemItem,
   AoH3StatEmblemStrip,
@@ -134,107 +131,14 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
   onOpenWarModal,
   onClose,
 }) => {
-  const allQuickPactGroups: Array<{
-    key: string;
-    label: string;
-    emblemId: AoH3PaintedEmblemId;
-    colorClass: string;
-    emptyText: string;
-    entries: typeof summary.activeWars;
-  }> = [
-    {
-      key: 'wars',
-      label: 'Aktif Savaşlar',
-      emblemId: 'war',
-      colorClass: 'border-rose-500/50 bg-rose-950/35 hover:border-rose-400',
-      emptyText: 'Aktif savaş yok',
-      entries: summary.activeWars,
-    },
-    {
-      key: 'offensive',
-      label: 'Müttefikler (Tam İttifak)',
-      emblemId: 'offensive_pact',
-      colorClass: 'border-[#caa15a]/50 bg-[#1b1510] hover:border-[#e0b86e]',
-      emptyText: 'Tam ittifak yok',
-      entries: summary.offensiveAllies,
-    },
-    {
-      key: 'defensive',
-      label: 'Savunma Paktları',
-      emblemId: 'defensive_pact',
-      colorClass: 'border-[#caa15a]/45 bg-[#1b1510] hover:border-[#e0b86e]',
-      emptyText: 'Savunma paktı yok',
-      entries: summary.defensivePacts,
-    },
-    {
-      key: 'vassals',
-      label: 'Vasallar',
-      emblemId: 'vassal',
-      colorClass: 'border-[#caa15a]/50 bg-[#1b1510] hover:border-[#e0b86e]',
-      emptyText: 'Bağlı vasal yok',
-      entries: summary.vassals,
-    },
-    {
-      key: 'truce',
-      label: 'Barış Anlaşmaları (Ateşkes)',
-      emblemId: 'non_aggression',
-      colorClass: 'border-[#caa15a]/40 bg-[#1b1510] hover:border-[#e0b86e]',
-      emptyText: 'Aktif ateşkes yok',
-      entries: summary.activeTruces,
-    },
-    {
-      key: 'nap',
-      label: 'Saldırmazlık Paktları',
-      emblemId: 'non_aggression',
-      colorClass: 'border-[#caa15a]/35 bg-[#1b1510] hover:border-[#e0b86e]',
-      emptyText: 'Saldırmazlık paktı yok',
-      entries: summary.nonAggressionPacts,
-    },
-    {
-      key: 'access',
-      label: 'Askerî Geçiş Paktları',
-      emblemId: 'army',
-      colorClass: 'border-[#caa15a]/35 bg-[#1b1510] hover:border-[#e0b86e]',
-      emptyText: 'Geçiş izni yok',
-      entries: summary.militaryAccess,
-    },
-    {
-      key: 'trade',
-      label: 'Ticaret Anlaşmaları',
-      emblemId: 'trade',
-      colorClass: 'border-[#caa15a]/45 bg-[#1b1510] hover:border-[#e0b86e]',
-      emptyText: 'Ticaret anlaşması yok',
-      entries: summary.tradePartners,
-    },
-    {
-      key: 'embargoes',
-      label: 'Ticaret Ambargoları',
-      emblemId: 'trade',
-      colorClass: 'border-rose-500/40 bg-rose-950/25 hover:border-rose-400',
-      emptyText: 'Aktif ambargo yok',
-      entries: summary.embargoes,
-    },
-    {
-      key: 'friendly',
-      label: 'Dost Ülkeler (≥ +25)',
-      emblemId: 'non_aggression',
-      colorClass: 'border-emerald-500/40 bg-emerald-950/20 hover:border-emerald-400',
-      emptyText: 'Dost ülke yok',
-      entries: summary.friendlyNations,
-    },
-    {
-      key: 'hostile',
-      label: 'Düşmanlar / Rakipler (≤ -25)',
-      emblemId: 'war',
-      colorClass: 'border-rose-500/40 bg-rose-950/25 hover:border-rose-400',
-      emptyText: 'Hasım ülke yok',
-      entries: summary.hostileNations,
-    },
-  ];
-  const quickPactGroups = [
-    ...allQuickPactGroups.filter((g) => g.entries.length > 0),
-    ...allQuickPactGroups.filter((g) => g.entries.length === 0),
-  ];
+  const totalActiveRelationsCount =
+    summary.activeWars.length +
+    summary.offensiveAllies.length +
+    summary.defensivePacts.length +
+    summary.tradePartners.length +
+    summary.nonAggressionPacts.length +
+    summary.activeTruces.length +
+    summary.vassals.length;
 
   const stabilityPct = Math.max(
     0,
@@ -350,7 +254,7 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
     },
     {
       key: 'rank',
-      emblemId: 'vassal',
+      emblemId: 'trophy_rank',
       shortValue: `#${worldRank}`,
       valueColorClass: 'text-[#e0b86e]',
       label: 'Dünya Güç Sıralaması',
@@ -410,7 +314,7 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
           <div className="flex items-center justify-between gap-2 text-[11px]">
             <span className="font-bold text-[#e0bc78] inline-flex items-center gap-1.5">
               <AoH3PaintedEmblem
-                id="war"
+                id="aggressive_threat"
                 size="xs"
                 fallback={<AoH3GlyphSvg name="flag" className="w-3.5 h-3.5 text-rose-400" />}
               />
@@ -493,20 +397,15 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
         </div>
       </section>
 
-      {/* Active Pacts & Wars Strip */}
-      <section className="rounded-xl bg-[#120f0c] border border-[#342d24] p-3 space-y-2.5">
+      {/* Compact Diplomatic Status Summary Strip (Full 11-category Pact Matrix lives exclusively in the İlişki Ağı tab) */}
+      <section
+        data-testid="overview-diplomacy-summary-strip"
+        className="rounded-xl bg-[#120f0c] border border-[#342d24] p-2.5 space-y-2"
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-bold text-[#e0bc78]">
-            <AoH3PaintedEmblem
-              id="non_aggression"
-              size="xs"
-              fallback={<Handshake className="w-3.5 h-3.5 text-[#c89d54]" />}
-            />
-            <span>Aktif Paktlar &amp; Savaşlar</span>
-          </div>
           <div
             data-testid="modal-quota-strip"
-            className="flex flex-wrap items-center gap-2 text-[11px] font-mono-num tabular-nums font-bold"
+            className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-mono-num tabular-nums font-bold"
           >
             <span className="text-rose-300 inline-flex items-center gap-1">
               <AoH3PaintedEmblem
@@ -514,7 +413,7 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
                 size="xs"
                 fallback={<AoH3GlyphSvg name="sword" className="w-3 h-3 shrink-0" />}
               />
-              <span>{summary.activeWars.length}</span>
+              <span>Savaş {summary.activeWars.length}</span>
             </span>
             <span className="text-[#5d5243]" aria-hidden="true">·</span>
             <span
@@ -527,7 +426,7 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
                 fallback={<AoH3GlyphSvg name="handshake" className="w-3 h-3 shrink-0" />}
               />
               <span>
-                Müttefik {summary.pactCounts.activeAlliances}/
+                İttifak {summary.pactCounts.activeAlliances}/
                 {summary.quotas.maxAlliances}
               </span>
             </span>
@@ -558,137 +457,62 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
                 {summary.quotas.maxTradePacts}
               </span>
             </span>
-            <button
-              type="button"
-              onClick={() => {
-                sound.playClick();
-                onOpenDiplomacyTab();
-              }}
-              className="ml-1 text-[10.5px] font-sans font-bold text-[#e0b86e] hover:underline cursor-pointer"
-            >
-              İlişki Ağı →
-            </button>
           </div>
+
+          <button
+            type="button"
+            data-testid="overview-open-relations-web-btn"
+            onClick={() => {
+              sound.playClick();
+              onOpenDiplomacyTab();
+            }}
+            className="min-h-[30px] px-2.5 py-1 rounded-lg bg-[#221a12] hover:bg-[#2e2318] border border-[#caa15a]/45 text-[11px] font-bold text-[#e0b86e] inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+          >
+            <AoH3PaintedEmblem
+              id="nav_diplomacy"
+              size="2xs"
+              fallback={<Handshake className="w-3.5 h-3.5 shrink-0" />}
+            />
+            <span>İlişki Ağı ({totalActiveRelationsCount}) →</span>
+          </button>
         </div>
 
-        {summary.overlord && (
-          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#1b1510] border border-[#caa15a]/45 text-[11px]">
-            <span className="font-bold text-[#e0b86e]">
-              Bağlı Olduğu Üst Devlet (Metbu):
+        {/* High-priority active war enemies inline (so war alerts are visible at a glance without repeating all 11 categories) */}
+        {summary.activeWars.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#2b241c]">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-rose-300 mr-1">
+              Savaşta:
             </span>
-            <button
-              type="button"
-              onClick={() => {
-                sound.playClick();
-                onSelectInspectedNation(summary.overlord!.id);
-              }}
-              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#251d14] hover:bg-[#31261a] border border-[#caa15a]/40 text-[#fbf4e4] font-bold cursor-pointer"
-            >
-              <NationFlagCanvasBadge
-                nationId={summary.overlord.id}
-                flagCode={summary.overlord.flagCode}
-                color={summary.overlord.color}
-                width={20}
-                height={13}
-              />
-              <span>{cleanNationName(summary.overlord.name)}</span>
-            </button>
+            {summary.activeWars.map((entry) => {
+              const entryName = cleanNationName(entry.nation.name);
+              const scoreLabel = `${(entry.warScore || 0) > 0 ? '+' : ''}${
+                entry.warScore || 0
+              }%`;
+              return (
+                <button
+                  key={entry.nation.id}
+                  type="button"
+                  onClick={() => {
+                    sound.playClick();
+                    onSelectInspectedNation(entry.nation.id);
+                  }}
+                  title={`${entryName} · Savaş Skoru ${scoreLabel}`}
+                  className="px-1.5 py-0.5 rounded-lg border border-rose-500/50 bg-rose-950/35 hover:border-rose-400 flex items-center gap-1.5 text-[10.5px] font-bold text-rose-100 cursor-pointer"
+                >
+                  <NationFlagCanvasBadge
+                    nationId={entry.nation.id}
+                    flagCode={entry.nation.flagCode}
+                    color={entry.nation.color}
+                    width={22}
+                    height={14}
+                  />
+                  <span className="truncate max-w-[110px]">{entryName}</span>
+                  <span className="font-mono-num text-rose-300">{scoreLabel}</span>
+                </button>
+              );
+            })}
           </div>
         )}
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {quickPactGroups.map((grp) => (
-            <div
-              key={grp.key}
-              data-testid={`overview-pact-group-${grp.key}`}
-              className="rounded-lg bg-[#17130e] border border-[#2d261e] p-2 space-y-1.5"
-            >
-              <div className="flex items-center justify-between gap-1.5 text-[11px] font-bold text-[#cfc3ae]">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <AoH3PaintedEmblem id={grp.emblemId} size="xs" />
-                  <span className="truncate">{grp.label}</span>
-                </div>
-                <span className="font-mono-num text-[#9b8e78] shrink-0">
-                  {grp.entries.length}
-                </span>
-              </div>
-              {grp.entries.length === 0 ? (
-                <div className="text-[10.5px] text-[#7f7361] italic">
-                  {grp.emptyText}
-                </div>
-              ) : (
-                <div className="flex flex-wrap gap-1.5">
-                  {grp.entries.map((entry) => {
-                    const entryName = cleanNationName(entry.nation.name);
-                    const detail =
-                      grp.key === 'wars'
-                        ? `Savaş Skoru ${
-                            (entry.warScore || 0) > 0
-                              ? `+${entry.warScore}`
-                              : entry.warScore
-                          }%`
-                        : grp.key === 'truce' && entry.truceDaysRemaining
-                        ? `Ateşkes ${formatRemainingDurationShort(
-                            entry.truceDaysRemaining
-                          )}`
-                        : grp.key === 'embargoes'
-                        ? entry.embargoDirection === 'MUTUAL'
-                          ? 'Karşılıklı Ambargo'
-                          : entry.embargoDirection === 'OUTGOING'
-                          ? 'Ambargo Uyguluyor'
-                          : 'Ambargoya Maruz'
-                        : `İlişki ${
-                            entry.relationScore > 0
-                              ? `+${entry.relationScore}`
-                              : entry.relationScore
-                          }${
-                            entry.allianceDaysRemaining !== undefined
-                              ? ` · ${formatRemainingDurationShort(
-                                  entry.allianceDaysRemaining
-                                )}`
-                              : ''
-                          }`;
-                    const tooltip = `${entryName} · ${detail}`;
-                    return (
-                      <button
-                        key={entry.nation.id}
-                        type="button"
-                        data-testid={`overview-pact-flag-${grp.key}-${entry.nation.id}`}
-                        onClick={() => {
-                          sound.playClick();
-                          onSelectInspectedNation(entry.nation.id);
-                        }}
-                        aria-label={tooltip}
-                        title={tooltip}
-                        className={`p-1 rounded-lg border transition-all hover:scale-105 cursor-pointer flex items-center gap-1 ${grp.colorClass}`}
-                      >
-                        <NationFlagCanvasBadge
-                          nationId={entry.nation.id}
-                          flagCode={entry.nation.flagCode}
-                          color={entry.nation.color}
-                          width={30}
-                          height={20}
-                        />
-                        {grp.key === 'truce' && entry.truceDaysRemaining ? (
-                          <span className="text-[9.5px] font-mono-num font-bold text-[#e0b86e] pr-0.5">
-                            {formatRemainingDurationShort(entry.truceDaysRemaining)}
-                          </span>
-                        ) : grp.key === 'wars' ? (
-                          <span className="text-[9.5px] font-mono-num font-bold text-rose-300 pr-0.5">
-                            {(entry.warScore || 0) > 0
-                              ? `+${entry.warScore}`
-                              : entry.warScore || 0}
-                            %
-                          </span>
-                        ) : null}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
       </section>
 
       {/* Player Controls OR Grouped Foreign Diplomatic Actions */}
@@ -696,10 +520,16 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
         <section className="rounded-xl bg-[#120f0c] border border-[#c89d54]/30 p-3 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Bot
-                className={`w-4 h-4 ${
-                  aiCommanderEnabled ? 'text-[#e0b86e]' : 'text-[#c89d54]'
-                }`}
+              <AoH3PaintedEmblem
+                id="doctrine_seal"
+                size="sm"
+                fallback={
+                  <Bot
+                    className={`w-4 h-4 ${
+                      aiCommanderEnabled ? 'text-[#e0b86e]' : 'text-[#c89d54]'
+                    }`}
+                  />
+                }
               />
               <div>
                 <div className="text-xs font-bold text-[#f6ecd7]">
@@ -863,7 +693,11 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
               title="İlişki bozma elçisi gönder (-3/gün · 10 gün)"
               className="min-h-[58px] px-2 py-1.5 rounded-xl bg-rose-950/40 hover:bg-rose-900/55 border border-rose-500/40 text-rose-200 text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer"
             >
-              <TrendingDown className="w-4 h-4 shrink-0 text-rose-300" />
+              <AoH3PaintedEmblem
+                id="aggressive_threat"
+                size="sm"
+                fallback={<TrendingDown className="w-4 h-4 shrink-0 text-rose-300" />}
+              />
               <span className="leading-tight truncate max-w-full">-İlişki</span>
               <span className="text-[9px] text-rose-300 font-mono-num">
                 -3/g · 10g
@@ -877,7 +711,11 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
               title="Diplomatik hakaret (-30 ilişki · +1 prestij · 5 gün soğuma)"
               className="min-h-[58px] px-2 py-1.5 rounded-xl bg-rose-950/45 hover:bg-rose-900/55 border border-rose-500/40 text-rose-200 text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer"
             >
-              <Flame className="w-4 h-4 shrink-0 text-rose-300" />
+              <AoH3PaintedEmblem
+                id="war"
+                size="sm"
+                fallback={<Flame className="w-4 h-4 shrink-0 text-rose-300" />}
+              />
               <span className="leading-tight truncate max-w-full">
                 Hakaret Et
               </span>
@@ -981,7 +819,11 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
                 title="15 DP · Aktif ittifakı 5 yıl daha uzat (+8 İlişki)"
                 className="min-h-[58px] px-2 py-1.5 rounded-xl bg-[#251d14] hover:bg-[#31261a] border border-[#e0b86e]/65 text-[#e0b86e] text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer"
               >
-                <Timer className="w-4 h-4 shrink-0 text-[#e0b86e]" />
+                <AoH3PaintedEmblem
+                  id="reforms_edict"
+                  size="sm"
+                  fallback={<Timer className="w-4 h-4 shrink-0 text-[#e0b86e]" />}
+                />
                 <span className="leading-tight truncate max-w-full">
                   Paktı Uzat
                 </span>
@@ -1076,7 +918,11 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
                   title="10 DP + Altın · İlişki yetersizken altın teklif ederek geçici askerî geçiş koridoru açar"
                   className="min-h-[58px] px-2 py-1.5 rounded-xl bg-[#1b1510] hover:bg-[#271f17] border border-[#caa15a]/45 text-[#e0b86e] text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer"
                 >
-                  <Coins className="w-4 h-4 shrink-0 text-[#e0b86e]" />
+                  <AoH3PaintedEmblem
+                    id="gold"
+                    size="sm"
+                    fallback={<Coins className="w-4 h-4 shrink-0 text-[#e0b86e]" />}
+                  />
                   <span className="leading-tight truncate max-w-full">
                     Altınla Geçiş
                   </span>
@@ -1098,7 +944,11 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
                       title="16 DP · Zayıf devlete askerî geçiş ültimatomu gönderir (kabul ederse koridor açılır)"
                       className="min-h-[58px] px-2 py-1.5 rounded-xl bg-[#221419] hover:bg-[#2f1b22] border border-rose-500/40 text-rose-200 text-[11px] font-bold flex flex-col items-center justify-center gap-1 text-center cursor-pointer"
                     >
-                      <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400" />
+                      <AoH3PaintedEmblem
+                        id="aggressive_threat"
+                        size="sm"
+                        fallback={<AlertTriangle className="w-4 h-4 shrink-0 text-amber-400" />}
+                      />
                       <span className="leading-tight truncate max-w-full">
                         Geçiş Ültim.
                       </span>
@@ -1152,7 +1002,11 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
               onClick={onFocusCapital}
               className="min-h-[54px] px-2 py-1.5 rounded-xl bg-[#211c16] hover:bg-[#2c251d] border border-[#42382b] text-[#f0e6d2] text-[11px] font-semibold flex flex-col items-center justify-center gap-1 text-center cursor-pointer"
             >
-              <MapPin className="w-4 h-4 text-[#e0b86e] shrink-0" />
+              <AoH3PaintedEmblem
+                id="nav_province"
+                size="sm"
+                fallback={<MapPin className="w-4 h-4 text-[#e0b86e] shrink-0" />}
+              />
               <span className="leading-tight truncate max-w-full">Harita</span>
             </button>
           </div>

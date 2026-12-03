@@ -21,6 +21,11 @@ import mapIconReligion from '../../assets/images/map_icon_religion_1796005458881
 import mapIconCulture from '../../assets/images/map_icon_culture_1796005463775.jpg';
 import mapIconTerrain from '../../assets/images/map_icon_terrain_1796005462203.jpg';
 import mapIconWeather from '../../assets/images/map_icon_weather_1796005485265.jpg';
+import emblemTrophyRank from '../../assets/images/emblem_trophy_rank_1796247546428.jpg';
+import emblemAggressiveThreat from '../../assets/images/emblem_aggressive_threat_1796247547181.jpg';
+import emblemReformsEdict from '../../assets/images/emblem_reforms_edict_1796247546483.jpg';
+import emblemAdvantagesCrest from '../../assets/images/emblem_advantages_crest_1796247546903.jpg';
+import emblemDoctrineSeal from '../../assets/images/emblem_doctrine_seal_1796247548276.jpg';
 
 export type AoH3PaintedEmblemId =
   | 'gold'
@@ -43,7 +48,12 @@ export type AoH3PaintedEmblemId =
   | 'map_religion'
   | 'map_culture'
   | 'map_terrain'
-  | 'map_weather';
+  | 'map_weather'
+  | 'trophy_rank'
+  | 'aggressive_threat'
+  | 'reforms_edict'
+  | 'advantages_crest'
+  | 'doctrine_seal';
 
 export const AOH3_EMBLEM_URLS: Record<AoH3PaintedEmblemId, string> = {
   gold: hudIconGold,
@@ -67,6 +77,11 @@ export const AOH3_EMBLEM_URLS: Record<AoH3PaintedEmblemId, string> = {
   map_culture: mapIconCulture,
   map_terrain: mapIconTerrain,
   map_weather: mapIconWeather,
+  trophy_rank: emblemTrophyRank,
+  aggressive_threat: emblemAggressiveThreat,
+  reforms_edict: emblemReformsEdict,
+  advantages_crest: emblemAdvantagesCrest,
+  doctrine_seal: emblemDoctrineSeal,
 };
 
 // Eagerly preload and decode all HUD and navigation emblems at module load
@@ -97,6 +112,11 @@ const SIZE_CLASSES: Record<NonNullable<AoH3PaintedEmblemProps['size']>, string> 
   lg: 'w-8 h-8 rounded-[6px]',
 };
 
+const EDGE_TRIM_IDS = new Set<AoH3PaintedEmblemId>([
+  'reforms_edict',
+  'doctrine_seal',
+]);
+
 export const AoH3PaintedEmblem: React.FC<AoH3PaintedEmblemProps> = ({
   id,
   size = 'sm',
@@ -121,8 +141,11 @@ export const AoH3PaintedEmblem: React.FC<AoH3PaintedEmblemProps> = ({
       aria-hidden="true"
       loading="eager"
       decoding="sync"
+      referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
-      className={`${SIZE_CLASSES[size]} shrink-0 object-cover bg-[#130f0c] border border-[#c89d54]/40 shadow-[0_1px_3px_rgba(0,0,0,0.75)] pointer-events-none ${className}`}
+      className={`${SIZE_CLASSES[size]} shrink-0 object-cover bg-[#130f0c] border border-[#c89d54]/40 shadow-[0_1px_3px_rgba(0,0,0,0.75)] pointer-events-none ${
+        EDGE_TRIM_IDS.has(id) ? 'scale-[1.08]' : ''
+      } ${className}`}
     />
   );
 };

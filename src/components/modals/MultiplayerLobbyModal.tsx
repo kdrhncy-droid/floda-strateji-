@@ -391,8 +391,8 @@ export const MultiplayerLobbyModal: React.FC = () => {
                     <label className="block text-xs font-semibold text-[#d6c29d] mb-1.5">
                       Senaryo Dönemi
                     </label>
-                    <div className="grid grid-cols-3 gap-2">
-                      {GAME_MODES.slice(0, 3).map((m) => (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {GAME_MODES.slice(0, 5).map((m) => (
                         <button
                           key={m.id}
                           type="button"
@@ -414,6 +414,10 @@ export const MultiplayerLobbyModal: React.FC = () => {
                           <div className="font-display text-sm font-bold">
                             {m.id === 'EMPIRES_1440'
                               ? '1440'
+                              : m.id === 'EMPIRES_1512'
+                              ? '1512'
+                              : m.id === 'SICK_MAN_1876'
+                              ? '1876'
                               : m.id === 'WW2_1934'
                               ? '1934'
                               : '2026'}
@@ -763,34 +767,44 @@ export const MultiplayerLobbyModal: React.FC = () => {
                       <span className="text-xs font-semibold text-[#d2be98]">
                         {room.resumedFromSave ? 'Senaryo (Kayıttan):' : 'Senaryo:'}
                       </span>
-                      <div className="flex gap-1.5">
-                        {(['EMPIRES_1440', 'WW2_1934', 'STANDARD_2026'] as GameModeId[]).map(
-                          (m) => (
-                            <button
-                              key={m}
-                              type="button"
-                              disabled={Boolean(room.resumedFromSave)}
-                              onClick={() =>
-                                multiplayerClient.updateLobby({ gameMode: m })
-                              }
-                              className={`px-2.5 py-1 rounded-md text-xs font-bold ${
-                                room.resumedFromSave
-                                  ? room.gameMode === m
-                                    ? 'bg-[#c89d54] text-[#17120c] opacity-80 cursor-not-allowed'
-                                    : 'bg-[#241d15] text-[#7c6f59] opacity-50 cursor-not-allowed'
-                                  : room.gameMode === m
-                                  ? 'bg-[#c89d54] text-[#17120c] cursor-pointer'
-                                  : 'bg-[#241d15] text-[#c7b79b] hover:bg-[#32281d] cursor-pointer'
-                              }`}
-                            >
-                              {m === 'EMPIRES_1440'
-                                ? '1440'
-                                : m === 'WW2_1934'
-                                ? '1934'
-                                : '2026'}
-                            </button>
-                          )
-                        )}
+                      <div className="flex flex-wrap gap-1.5">
+                        {(
+                          [
+                            'EMPIRES_1440',
+                            'EMPIRES_1512',
+                            'SICK_MAN_1876',
+                            'WW2_1934',
+                            'STANDARD_2026',
+                          ] as GameModeId[]
+                        ).map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            disabled={Boolean(room.resumedFromSave)}
+                            onClick={() =>
+                              multiplayerClient.updateLobby({ gameMode: m })
+                            }
+                            className={`px-2.5 py-1 rounded-md text-xs font-bold ${
+                              room.resumedFromSave
+                                ? room.gameMode === m
+                                  ? 'bg-[#c89d54] text-[#17120c] opacity-80 cursor-not-allowed'
+                                  : 'bg-[#241d15] text-[#7c6f59] opacity-50 cursor-not-allowed'
+                                : room.gameMode === m
+                                ? 'bg-[#c89d54] text-[#17120c] cursor-pointer'
+                                : 'bg-[#241d15] text-[#c7b79b] hover:bg-[#32281d] cursor-pointer'
+                            }`}
+                          >
+                            {m === 'EMPIRES_1440'
+                              ? '1440'
+                              : m === 'EMPIRES_1512'
+                              ? '1512'
+                              : m === 'SICK_MAN_1876'
+                              ? '1876'
+                              : m === 'WW2_1934'
+                              ? '1934'
+                              : '2026'}
+                          </button>
+                        ))}
                       </div>
                     </div>
                     {!room.resumedFromSave && (

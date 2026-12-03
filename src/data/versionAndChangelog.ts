@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.6.3';
+export const APP_VERSION = '1.6.4';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,22 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.6.4',
+    title: 'Çevrimiçi Çok Oyunculu (1v1), Zorluk Seviyeleri, Ordu Savaş Kalitesi & Savaş Zamanı YZ Dengesi',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Çevrimiçi Çok Oyunculu (1v1) & Oda Sistemi: Oda koduyla eşleşme, senaryo ve ülke seçimi, canlı senkronizasyon ve çevrimiçi kampanya kaydı kaydetme/yükleme desteği eklendi.',
+      '4 Kademeli Kampanya Zorluğu: Kolay, Normal, Zor ve Efsanevi zorluk profilleri eklendi; başlangıç hazinesi, erken oyun geliri, insan gücü ve araştırma hızları zorluğa göre dengelendi.',
+      'Ordu Savaş Kalitesi & Teknoloji Üstünlüğü: Teknoloji seviyesi, disiplin, askeri akademi, reform ve taktik bonusları savaş gücüne doğrudan etki eder; elit ve gelişmiş ordular kalabalık ama düşük teknolojili kuvvetlere karşı gerçekçi üstünlük kurar.',
+      'Küçük Birlik Hareketleri & Toplama: 200 kişilik küçük müfrezeler dahil tüm aktif birliklerin yürüyüş, komşu birleştirme ve "Tümünü Topla" komutlarıyla kayıpsız toplanabilmesi sağlandı.',
+      'Adil Savaş Zamanı YZ Asker Alımı: Yapay zeka devletlerinin savaşta bile oyuncuyla aynı altın maliyetinden sıraya asker alması sağlandı; yapay zeka hazine tabanı ve ekonomi dengesi sıkılaştırıldı.',
+    ],
+  },
+  {
     version: '1.6.3',
     title: 'Diplomatik Bayrak Bildirimleri, Savaş Tehdidi İhbarı & Çevrimdışı Önbellek Koruması',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
     highlights: [
       'Üst Sol Bayrak Bildirim Şeridi: Size karşı savaş sebebi arayan devletler ile ittifak, ticaret, savunma paktı ve geçiş teklifleri ekranı bölmeden sol üstte bayrak simgeleri halinde yan yana birikir.',
       'Savaş Tehdidi & Basılı Tutma İpucu: Savaş sebebi arayan ülke bayrağının üstüne basılı tutunca "Savaşa Hazırlan" uyarısı görünür; tıklayınca komutan brifing kartı açılır.',

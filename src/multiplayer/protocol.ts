@@ -429,6 +429,8 @@ export type ServerToClientMessage =
 
 export const VALID_GAME_MODES: readonly GameModeId[] = [
   'EMPIRES_1440',
+  'EMPIRES_1512',
+  'SICK_MAN_1876',
   'WW2_1934',
   'STANDARD_2026',
   'GLOBAL_COALITION_CRISIS',

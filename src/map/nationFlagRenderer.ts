@@ -616,6 +616,342 @@ export function drawNationFlagOnCanvas(
     ctx.fillStyle = '#334155';
     ctx.fillRect(x, y, w, h);
     drawCrescentAndStar(ctx, cx, cy, minDim * 0.25, '#FACC15', '#334155', 8);
+  } else if (code === 'SAF') {
+    // Safavid Empire (1512): Emerald green field with golden Lion & Sun emblem
+    ctx.fillStyle = '#047857';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#FACC15';
+    ctx.beginPath();
+    ctx.arc(cx, cy - h * 0.04, minDim * 0.23, 0, Math.PI * 2);
+    ctx.fill();
+    drawEightPointStar(ctx, cx, cy - h * 0.04, minDim * 0.28, '#FACC15');
+    ctx.fillStyle = '#D97706';
+    ctx.fillRect(cx - w * 0.16, cy + h * 0.06, w * 0.32, h * 0.14);
+  } else if (code === 'BAB') {
+    // Baburid / Early Mughal Realm (1512): Deep emerald with golden Timurid three-orb sun & lion
+    ctx.fillStyle = '#065F46';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#FACC15';
+    ctx.lineWidth = Math.max(1.2, minDim * 0.07);
+    ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+    drawEightPointStar(ctx, cx, cy, minDim * 0.26, '#FACC15');
+    ctx.fillStyle = '#B45309';
+    ctx.beginPath();
+    ctx.arc(cx, cy, minDim * 0.12, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (code === 'ESP15') {
+    // Habsburg / Trastámara Imperial Spain (1512): White field with crimson Cross of Burgundy & golden crown
+    ctx.fillStyle = '#F8FAFC';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#B91C1C';
+    ctx.lineWidth = Math.max(2, minDim * 0.19);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + w, y + h);
+    ctx.moveTo(x + w, y);
+    ctx.lineTo(x, y + h);
+    ctx.stroke();
+    ctx.fillStyle = '#FACC15';
+    ctx.fillRect(cx - minDim * 0.14, cy - minDim * 0.14, minDim * 0.28, minDim * 0.28);
+    ctx.fillStyle = '#B91C1C';
+    ctx.fillRect(cx - minDim * 0.08, cy - minDim * 0.08, minDim * 0.16, minDim * 0.16);
+  } else if (code === 'POR15' || code === 'POR') {
+    // Kingdom of Portugal (Aviz 1440/1512): White royal standard with 5 blue Quinas shields & crimson border
+    ctx.fillStyle = '#B91C1C';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(x + w * 0.12, y + h * 0.14, w * 0.76, h * 0.72);
+    ctx.fillStyle = '#1D4ED8';
+    const qSize = Math.max(2, minDim * 0.13);
+    for (const [qx, qy] of [
+      [0.5, 0.5],
+      [0.5, 0.28],
+      [0.5, 0.72],
+      [0.36, 0.5],
+      [0.64, 0.5],
+    ]) {
+      ctx.fillRect(x + w * qx - qSize / 2, y + h * qy - qSize / 2, qSize, qSize);
+    }
+  } else if (code === 'KNT') {
+    // Knights Hospitaller of Rhodes (1512): Crimson field with white Latin/Maltese cross
+    ctx.fillStyle = '#B91C1C';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(cx - w * 0.09, y, w * 0.18, h);
+    ctx.fillRect(x, cy - h * 0.13, w, h * 0.26);
+  } else if (code === 'DE71') {
+    // German Empire (1871–1918): Black-White-Red horizontal tricolor with Imperial Iron Cross / Eagle
+    drawHorizontalTricolor(ctx, x, y, w, h, '#111827', '#FFFFFF', '#DC2626');
+    ctx.fillStyle = '#FACC15';
+    ctx.beginPath();
+    ctx.arc(cx, cy, minDim * 0.18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(cx - minDim * 0.05, cy - minDim * 0.14, minDim * 0.1, minDim * 0.28);
+    ctx.fillRect(cx - minDim * 0.14, cy - minDim * 0.05, minDim * 0.28, minDim * 0.1);
+  } else if (code === 'AHE') {
+    // Austria-Hungary Dual Monarchy (1867–1918): Split civil ensign (Red-White-Red left, Red-White-Green right, dual gold shields)
+    const h3 = h / 3;
+    ctx.fillStyle = '#C8102E';
+    ctx.fillRect(x, y, w, h3);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(x, y + h3, w, h3);
+    ctx.fillStyle = '#C8102E';
+    ctx.fillRect(x, y + h3 * 2, w / 2, h3);
+    ctx.fillStyle = '#008751';
+    ctx.fillRect(x + w / 2, y + h3 * 2, w / 2, h3);
+    ctx.fillStyle = '#FACC15';
+    ctx.fillRect(x + w * 0.28, cy - h * 0.16, w * 0.14, h * 0.32);
+    ctx.fillRect(x + w * 0.58, cy - h * 0.16, w * 0.14, h * 0.32);
+  } else if (code === 'RU76') {
+    // Russian Empire (1876): White-Blue-Red tricolor with Imperial Black-Gold Romanov eagle canton
+    drawHorizontalTricolor(ctx, x, y, w, h, '#FFFFFF', '#0039A6', '#D52B1E');
+    ctx.fillStyle = '#FACC15';
+    ctx.fillRect(x, y, w * 0.38, h * 0.52);
+    ctx.fillStyle = '#111827';
+    ctx.beginPath();
+    ctx.arc(x + w * 0.19, y + h * 0.26, minDim * 0.15, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (code === 'QNG') {
+    // Great Qing Empire (1876): Imperial Golden-Yellow banner with Azure Dragon & Red Pearl
+    ctx.fillStyle = '#FACC15';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#DC2626';
+    ctx.beginPath();
+    ctx.arc(x + w * 0.26, y + h * 0.32, minDim * 0.13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#1E3A8A';
+    ctx.lineWidth = Math.max(2, minDim * 0.16);
+    ctx.beginPath();
+    ctx.moveTo(x + w * 0.38, y + h * 0.72);
+    ctx.quadraticCurveTo(x + w * 0.55, y + h * 0.18, x + w * 0.82, y + h * 0.42);
+    ctx.stroke();
+  } else if (code === 'EGP') {
+    // Khedivate of Egypt (1876 Ottoman Autonomous Vassal): Crimson with 3 white crescents & stars
+    ctx.fillStyle = '#B91C1C';
+    ctx.fillRect(x, y, w, h);
+    drawCrescentAndStar(ctx, x + w * 0.34, y + h * 0.34, minDim * 0.16, '#FFFFFF', '#B91C1C', 5);
+    drawCrescentAndStar(ctx, x + w * 0.34, y + h * 0.68, minDim * 0.16, '#FFFFFF', '#B91C1C', 5);
+    drawCrescentAndStar(ctx, x + w * 0.68, cy, minDim * 0.16, '#FFFFFF', '#B91C1C', 5);
+  } else if (code === 'RO19') {
+    // United Principalities of Romania (1876): Blue-Yellow-Red vertical tricolor with princely crown shield
+    drawVerticalTricolor(ctx, x, y, w, h, '#002B7F', '#FCD116', '#CE1126');
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(cx - w * 0.08, cy - h * 0.16, w * 0.16, h * 0.32);
+    ctx.fillStyle = '#FACC15';
+    ctx.fillRect(cx - w * 0.05, cy - h * 0.1, w * 0.1, h * 0.2);
+  } else if (code === 'SR19') {
+    // Principality of Serbia (1876): Red-Blue-White horizontal tricolor with royal white cross coat of arms
+    drawHorizontalTricolor(ctx, x, y, w, h, '#C6363C', '#0C4076', '#FFFFFF');
+    ctx.fillStyle = '#C6363C';
+    ctx.fillRect(cx - w * 0.09, cy - h * 0.18, w * 0.18, h * 0.36);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(cx - w * 0.02, cy - h * 0.16, w * 0.04, h * 0.32);
+    ctx.fillRect(cx - w * 0.08, cy - h * 0.03, w * 0.16, h * 0.06);
+  } else if (code === 'MN19') {
+    // Principality of Montenegro (1876): Crimson field with white border and golden double eagle
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#B91C1C';
+    ctx.fillRect(x + w * 0.08, y + h * 0.1, w * 0.84, h * 0.8);
+    drawEightPointStar(ctx, cx, cy, minDim * 0.24, '#FACC15');
+  } else if (code === 'QAJ') {
+    // Sublime State of Qajar Iran (1876): Green-White-Red with large golden Lion & Sun
+    const h3 = h / 3;
+    ctx.fillStyle = '#15803D';
+    ctx.fillRect(x, y, w, h * 0.22);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(x, y + h * 0.22, w, h * 0.56);
+    ctx.fillStyle = '#B91C1C';
+    ctx.fillRect(x, y + h * 0.78, w, h * 0.22);
+    ctx.fillStyle = '#D97706';
+    ctx.beginPath();
+    ctx.arc(cx, cy, minDim * 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    void h3;
+  } else if (code === 'BR19') {
+    // Empire of Brazil (1822–1889): Emerald green with golden lozenge & Imperial Crown coat of arms
+    ctx.fillStyle = '#009B3A';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#FEDF00';
+    ctx.beginPath();
+    ctx.moveTo(cx, y + h * 0.12);
+    ctx.lineTo(x + w * 0.88, cy);
+    ctx.lineTo(cx, y + h * 0.88);
+    ctx.lineTo(x + w * 0.12, cy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#B45309';
+    ctx.beginPath();
+    ctx.arc(cx, cy, minDim * 0.19, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#15803D';
+    ctx.fillRect(cx - minDim * 0.12, cy - minDim * 0.04, minDim * 0.24, minDim * 0.08);
+  } else if (code === 'KR19') {
+    // Joseon Dynasty Royal Standard (1876): Crimson field with golden-ivory royal Taegeuk emblem
+    ctx.fillStyle = '#991B1B';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#FACC15';
+    ctx.lineWidth = Math.max(1.2, minDim * 0.08);
+    ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+    ctx.fillStyle = '#FACC15';
+    ctx.beginPath();
+    ctx.arc(cx, cy, minDim * 0.23, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1E3A8A';
+    ctx.beginPath();
+    ctx.arc(cx, cy, minDim * 0.23, 0, Math.PI);
+    ctx.fill();
+  } else if (code === 'MOS') {
+    // Grand Principality of Muscovy (1440/1512): Crimson banner with golden St. George / Rurikid emblem
+    ctx.fillStyle = '#991B1B';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#FACC15';
+    ctx.lineWidth = Math.max(1.2, minDim * 0.08);
+    ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+    ctx.fillStyle = '#F8FAFC';
+    ctx.beginPath();
+    ctx.arc(cx, cy, minDim * 0.22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#D97706';
+    ctx.fillRect(cx - minDim * 0.05, cy - minDim * 0.16, minDim * 0.1, minDim * 0.32);
+    ctx.fillRect(cx - minDim * 0.16, cy - minDim * 0.05, minDim * 0.32, minDim * 0.1);
+  } else if (code === 'EFL') {
+    // Principality of Wallachia (1440/1512): Golden field with dark eagle & sun/crescent
+    ctx.fillStyle = '#FACC15';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#1E293B';
+    ctx.beginPath();
+    ctx.moveTo(cx, y + h * 0.2);
+    ctx.lineTo(x + w * 0.72, cy + h * 0.08);
+    ctx.lineTo(cx, y + h * 0.78);
+    ctx.lineTo(x + w * 0.28, cy + h * 0.08);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#B91C1C';
+    ctx.fillRect(cx - w * 0.04, y + h * 0.12, w * 0.08, h * 0.24);
+  } else if (code === 'AVU') {
+    // Archduchy of Austria (1440/1512): Babenberg Red-White-Red with golden Habsburg shield
+    drawHorizontalTricolor(ctx, x, y, w, h, '#C8102E', '#FFFFFF', '#C8102E');
+    ctx.fillStyle = '#FACC15';
+    ctx.beginPath();
+    ctx.arc(cx, cy, minDim * 0.18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#111827';
+    ctx.beginPath();
+    ctx.arc(cx, cy, minDim * 0.1, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (code === 'IRL' || code === 'İRL') {
+    // Gaelic Ireland / Lordship of Ireland (1440/1512): Deep royal blue/emerald with golden Gaelic Harp
+    ctx.fillStyle = '#1E3A8A';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#FACC15';
+    ctx.beginPath();
+    ctx.moveTo(x + w * 0.34, y + h * 0.2);
+    ctx.lineTo(x + w * 0.68, y + h * 0.28);
+    ctx.lineTo(x + w * 0.44, y + h * 0.8);
+    ctx.closePath();
+    ctx.fill();
+  } else if (code === 'CEZ') {
+    // Zayyanid Kingdom of Tlemcen (1440/1512): Blue & white Maghrebi banner with golden crescent
+    ctx.fillStyle = '#1E40AF';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#F8FAFC';
+    ctx.fillRect(x + w * 0.14, y + h * 0.16, w * 0.72, h * 0.68);
+    drawCrescentAndStar(ctx, cx, cy, minDim * 0.24, '#D97706', '#F8FAFC', 5);
+  } else if (code === 'FAS') {
+    // Marinid / Wattasid Sultanate of Fez (1440/1512): Crimson banner with golden 8-pointed Marinid Rub el Hizb
+    ctx.fillStyle = '#B91C1C';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#FACC15';
+    ctx.lineWidth = Math.max(1.2, minDim * 0.08);
+    ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+    drawEightPointStar(ctx, cx, cy, minDim * 0.28, '#FACC15');
+  } else if (code === 'TUN') {
+    // Hafsid Sultanate of Tunis (1440/1512): Crimson field with white Almohad crescent & golden star
+    ctx.fillStyle = '#991B1B';
+    ctx.fillRect(x, y, w, h);
+    drawCrescentAndStar(ctx, cx, cy, minDim * 0.28, '#F8FAFC', '#991B1B', 5);
+  } else if (code === 'NEC') {
+    // Emirate of Najd & Hormuz (1440/1512): Deep emerald with golden crossed scimitars / crescent
+    ctx.fillStyle = '#065F46';
+    ctx.fillRect(x, y, w, h);
+    drawCrescentAndStar(ctx, cx, cy, minDim * 0.26, '#FACC15', '#065F46', 8);
+  } else if (code === 'KHO') {
+    // Khoisan Tribal Confederation (1440/1512): Warm ochre earth field with crimson diamond & sun
+    ctx.fillStyle = '#D97706';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#7C2D12';
+    ctx.beginPath();
+    ctx.moveTo(cx, y + h * 0.14);
+    ctx.lineTo(x + w * 0.82, cy);
+    ctx.lineTo(cx, y + h * 0.86);
+    ctx.lineTo(x + w * 0.18, cy);
+    ctx.closePath();
+    ctx.fill();
+    drawEightPointStar(ctx, cx, cy, minDim * 0.2, '#FEF08A');
+  } else if (code === 'OKY') {
+    // Oceania & Polynesian Navigators (1440/1512): Deep ocean teal with golden wayfinding star & wave
+    ctx.fillStyle = '#0369A1';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#38BDF8';
+    ctx.fillRect(x, y + h * 0.68, w, h * 0.16);
+    drawEightPointStar(ctx, cx, y + h * 0.38, minDim * 0.25, '#FACC15');
+  } else if (code === 'KAR') {
+    // Caribbean Taíno Caciquedoms (1440): Turquoise sea field with golden Zemi sun emblem
+    ctx.fillStyle = '#0E7490';
+    ctx.fillRect(x, y, w, h);
+    drawEightPointStar(ctx, cx, cy, minDim * 0.28, '#FACC15');
+    ctx.fillStyle = '#B91C1C';
+    ctx.beginPath();
+    ctx.arc(cx, cy, minDim * 0.11, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (code === 'IRO' || code === 'İRO') {
+    // Haudenosaunee Iroquois Confederacy (1440/1512): Purple Hiawatha Wampum belt with 4 white squares & central pine tree
+    ctx.fillStyle = '#581C87';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(x + w * 0.08, cy - h * 0.04, w * 0.84, h * 0.08);
+    for (const bx of [0.14, 0.28, 0.64, 0.78]) {
+      ctx.fillRect(x + w * bx, cy - h * 0.14, w * 0.1, h * 0.28);
+    }
+    ctx.beginPath();
+    ctx.moveTo(cx, y + h * 0.18);
+    ctx.lineTo(cx + w * 0.11, y + h * 0.82);
+    ctx.lineTo(cx - w * 0.11, y + h * 0.82);
+    ctx.closePath();
+    ctx.fill();
+  } else if (code === 'ALG') {
+    // Algonquin & Cree Woodland Confederation (1440/1512): Forest green with golden sun & birch chevron
+    ctx.fillStyle = '#14532D';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#F8FAFC';
+    ctx.lineWidth = Math.max(2, minDim * 0.14);
+    ctx.beginPath();
+    ctx.moveTo(x + w * 0.15, y + h * 0.75);
+    ctx.lineTo(cx, y + h * 0.25);
+    ctx.lineTo(x + w * 0.85, y + h * 0.75);
+    ctx.stroke();
+    drawFivePointStar(ctx, cx, y + h * 0.65, minDim * 0.18, minDim * 0.08, '#FACC15');
+  } else if (code === 'MUI') {
+    // Muisca Confederation of El Dorado (1440/1512): Gold & emerald diagonal with sacred sun disc
+    ctx.fillStyle = '#047857';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#EAB308';
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + w, y);
+    ctx.lineTo(x, y + h);
+    ctx.closePath();
+    ctx.fill();
+    drawEightPointStar(ctx, cx, cy, minDim * 0.27, '#FEF08A');
+  } else if (code === 'GUA') {
+    // Guaraní & Tupi Confederation (1440/1512): Terracotta crimson & jungle green with golden sun
+    ctx.fillStyle = '#15803D';
+    ctx.fillRect(x, y, w, h / 2);
+    ctx.fillStyle = '#B91C1C';
+    ctx.fillRect(x, y + h / 2, w, h / 2);
+    drawEightPointStar(ctx, cx, cy, minDim * 0.26, '#FACC15');
   }
   // 3. BİZANS (BIZ) & YUNANİSTAN (300, GR)
   else if (code === 'BIZ') {

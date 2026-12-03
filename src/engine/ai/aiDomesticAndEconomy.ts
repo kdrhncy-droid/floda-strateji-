@@ -2,8 +2,16 @@ import {
   BUILDINGS,
   getNationModernizedTier,
   getNationUnlockedMilTier,
+  getReformsForMode,
   getTechTreeForMode,
 } from '../../data/world2026Data';
+import {
+  ADVISOR_SLOTS,
+  computeAdvisorHireCost,
+  computeAdvisorPromoteCost,
+  generateAdvisorCandidates,
+  getMaxAdvisorSkillForNation,
+} from '../courtAdvisorsEngine';
 import {
   ActiveWar,
   AiPersonality,
@@ -625,9 +633,13 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
                 'school',
                 'highSchool',
                 'university',
+                'observatory',
+                'courthouse',
                 'mint',
                 'granary',
                 'barracks',
+                'armyHearth',
+                'roadNetwork',
                 'fortress',
               ];
         const maxUniLvl =
@@ -646,7 +658,8 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
             (bKey !== 'capitalPalace' || (isCapProv && hasAdm1)) &&
             (bKey !== 'school' || hasSci1) &&
             (bKey !== 'highSchool' || hasSci2) &&
-            (bKey !== 'university' || hasSci3)
+            (bKey !== 'university' || hasSci3) &&
+            (bKey !== 'observatory' || hasSci3)
         );
         // If Legacy points are currently insufficient for Lv.2+ buildings, build a Monument/Museum first!
         if (!chosenBuilding) {
@@ -835,41 +848,57 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
       }
     }
 
-    // Surplus AoH3 Province Economy Investment ("Invest in Economy") for wealthy peacetime AI
+    // Surplus AoH3 Province Economy Investment ("Invest in Economy") for wealthy peacetime AI (capital first, then richest eligible province)
     if (
-      capitalProv &&
+      ownedProvinces.length > 0 &&
       actorNation.treasury >= 1750 &&
       getNationLegacyPoints(actorNation) >= 20
     ) {
       const baseTerrMap = updatedTerritories || territories;
-      const liveCap = baseTerrMap[capitalProv.id] || capitalProv;
-      const invInfo = computeInvestInProvinceEconomyCost(liveCap, actorNation);
-      if (
-        invInfo.currentInvested < invInfo.maxCap &&
-        actorNation.treasury >= invInfo.goldCost + 650 &&
-        getNationLegacyPoints(actorNation) >= invInfo.legacyCost + 10
-      ) {
-        const nextInv = Math.min(
-          invInfo.maxCap,
-          invInfo.currentInvested + invInfo.gainGdp
+      const investCandidates: Territory[] = [];
+      if (capitalProv) {
+        investCandidates.push(baseTerrMap[capitalProv.id] || capitalProv);
+      }
+      const secondaryRich = [...ownedProvinces]
+        .filter((p) => !capitalProv || p.id !== capitalProv.id)
+        .sort((a, b) => (b.baseGdp || 0) - (a.baseGdp || 0));
+      for (const p of secondaryRich.slice(0, 6)) {
+        investCandidates.push(baseTerrMap[p.id] || p);
+      }
+
+      for (const candidateProv of investCandidates) {
+        const invInfo = computeInvestInProvinceEconomyCost(
+          candidateProv,
+          actorNation
         );
-        const delta = Math.max(1, nextInv - invInfo.currentInvested);
-        actorNation = {
-          ...actorNation,
-          treasury: actorNation.treasury - invInfo.goldCost,
-          legacyPoints: Number(
-            (getNationLegacyPoints(actorNation) - invInfo.legacyCost).toFixed(2)
-          ),
-        };
-        updatedNations = { ...(updatedNations || nations), [actorId]: actorNation };
-        updatedTerritories = {
-          ...baseTerrMap,
-          [liveCap.id]: {
-            ...liveCap,
-            baseGdp: (liveCap.baseGdp || 20) + delta,
-            economyInvested: nextInv,
-          },
-        };
+        if (
+          invInfo.currentInvested < invInfo.maxCap &&
+          actorNation.treasury >= invInfo.goldCost + 650 &&
+          getNationLegacyPoints(actorNation) >= invInfo.legacyCost + 10
+        ) {
+          const nextInv = Math.min(
+            invInfo.maxCap,
+            invInfo.currentInvested + invInfo.gainGdp
+          );
+          const delta = Math.max(1, nextInv - invInfo.currentInvested);
+          actorNation = {
+            ...actorNation,
+            treasury: actorNation.treasury - invInfo.goldCost,
+            legacyPoints: Number(
+              (getNationLegacyPoints(actorNation) - invInfo.legacyCost).toFixed(2)
+            ),
+          };
+          updatedNations = { ...(updatedNations || nations), [actorId]: actorNation };
+          updatedTerritories = {
+            ...baseTerrMap,
+            [candidateProv.id]: {
+              ...candidateProv,
+              baseGdp: (candidateProv.baseGdp || 20) + delta,
+              economyInvested: nextInv,
+            },
+          };
+          break;
+        }
       }
     }
 
@@ -1191,4 +1220,181 @@ export function evaluateAiBorderOffensiveOrBuildup(params: {
   }
 
   return null;
+}
+
+/**
+ * Weekly AI domestic Council/Divan progression:
+ * Allows peacetime AI states with surplus Gold, Legacy, and Research Points to
+ * hire & promote Court Advisors across all 4 slots and enact State Reforms.
+ */
+export function applyAiAdvisorsAndReforms(params: {
+  nations: Record<string, Nation>;
+  wars: ActiveWar[];
+  playerNationId: string;
+  humanNationIdSet?: Set<string>;
+  tick: number;
+  gameMode: GameModeId;
+}): boolean {
+  const {
+    nations,
+    wars,
+    playerNationId,
+    humanNationIdSet,
+    tick,
+    gameMode,
+  } = params;
+  const atWarSet = new Set<string>();
+  for (const w of wars) {
+    atWarSet.add(w.attackerId);
+    atWarSet.add(w.defenderId);
+    w.attackers.forEach((id) => atWarSet.add(id));
+    w.defenders.forEach((id) => atWarSet.add(id));
+  }
+
+  const modeReforms = getReformsForMode(gameMode);
+  let anyChanged = false;
+
+  for (const nId in nations) {
+    const nation = nations[nId];
+    if (
+      !nation ||
+      nation.isEliminated ||
+      nId === playerNationId ||
+      humanNationIdSet?.has(nId) ||
+      atWarSet.has(nId)
+    ) {
+      continue;
+    }
+
+    let nextNation = nation;
+    let changedThisNation = false;
+
+    // 1. Court Advisors: hire into empty slots first, then promote when wealthy
+    const availLegacy = getNationLegacyPoints(nextNation);
+    const hireCost = computeAdvisorHireCost(nextNation);
+    const emptySlot = ADVISOR_SLOTS.find((slot) => !nextNation.advisors?.[slot]);
+
+    if (
+      emptySlot &&
+      nextNation.treasury >= hireCost.goldCost + 650 &&
+      availLegacy >= hireCost.legacyCost + 14
+    ) {
+      const candidates = generateAdvisorCandidates({
+        nation: nextNation,
+        slot: emptySlot,
+        tick,
+        gameMode,
+      });
+      if (candidates[0]) {
+        const maxSkill = getMaxAdvisorSkillForNation(nextNation);
+        nextNation = {
+          ...nextNation,
+          treasury: Math.round(nextNation.treasury - hireCost.goldCost),
+          legacyPoints: Number(
+            (availLegacy - hireCost.legacyCost).toFixed(2)
+          ),
+          advisors: {
+            ...(nextNation.advisors || {}),
+            [emptySlot]: { ...candidates[0], maxSkill },
+          },
+        };
+        changedThisNation = true;
+      }
+    } else {
+      const maxSkill = getMaxAdvisorSkillForNation(nextNation);
+      const promotableSlot = ADVISOR_SLOTS.find((slot) => {
+        const adv = nextNation.advisors?.[slot];
+        return adv && adv.skillLevel < maxSkill;
+      });
+      if (promotableSlot) {
+        const curAdv = nextNation.advisors![promotableSlot]!;
+        const promoCost = computeAdvisorPromoteCost(curAdv, nextNation);
+        const curLegacy = getNationLegacyPoints(nextNation);
+        if (
+          nextNation.treasury >= promoCost.goldCost + 1100 &&
+          curLegacy >= promoCost.legacyCost + 20
+        ) {
+          nextNation = {
+            ...nextNation,
+            treasury: Math.round(nextNation.treasury - promoCost.goldCost),
+            legacyPoints: Number(
+              (curLegacy - promoCost.legacyCost).toFixed(2)
+            ),
+            advisors: {
+              ...(nextNation.advisors || {}),
+              [promotableSlot]: {
+                ...curAdv,
+                skillLevel: curAdv.skillLevel + 1,
+                maxSkill,
+              },
+            },
+          };
+          changedThisNation = true;
+        }
+      }
+    }
+
+    // 2. State Reforms: enact when surplus treasury & research points are available
+    const enacted = nextNation.enactedReforms || [];
+    if (enacted.length < modeReforms.length && nextNation.treasury >= 1700) {
+      const reformPriority: Record<string, number> = {
+        ref_imperial_diplomacy: (nextNation.aggressiveExpansion || 0) >= 28 ? 0 : 5,
+        ref_welfare_state:
+          (nextNation.stability || 70) < 70 ||
+          nextNation.aiPersonality === 'DEFENDER'
+            ? 0
+            : 2,
+        ref_free_trade_zones: nextNation.aiPersonality === 'MERCHANT' ? 0 : 1,
+        ref_professional_army:
+          nextNation.aiPersonality === 'CONQUEROR' ||
+          nextNation.aiPersonality === 'REVANCHIST'
+            ? 0
+            : 2,
+        ref_national_defense_industry:
+          nextNation.aiPersonality === 'CONQUEROR' ||
+          nextNation.aiPersonality === 'REVANCHIST'
+            ? 1
+            : 3,
+        ref_central_bank: (nextNation.inflation || 0) >= 6 ? 0 : 4,
+      };
+      const candidateReform = [...modeReforms]
+        .filter((r) => !enacted.includes(r.id))
+        .sort(
+          (a, b) =>
+            (reformPriority[a.id] ?? 3) - (reformPriority[b.id] ?? 3) ||
+            a.costResearch - b.costResearch
+        )[0];
+
+      if (
+        candidateReform &&
+        nextNation.treasury >= candidateReform.costGold + 700 &&
+        (nextNation.researchPoints || 0) >= candidateReform.costResearch
+      ) {
+        nextNation = {
+          ...nextNation,
+          treasury: Math.round(nextNation.treasury - candidateReform.costGold),
+          researchPoints: Number(
+            ((nextNation.researchPoints || 0) - candidateReform.costResearch).toFixed(1)
+          ),
+          enactedReforms: [...enacted, candidateReform.id],
+          stability:
+            candidateReform.id === 'ref_welfare_state'
+              ? Math.min(100, (nextNation.stability || 70) + 12)
+              : nextNation.stability,
+          aggressiveExpansion:
+            candidateReform.id === 'ref_imperial_diplomacy'
+              ? Math.max(0, (nextNation.aggressiveExpansion || 0) - 15)
+              : nextNation.aggressiveExpansion,
+        };
+        changedThisNation = true;
+      }
+    }
+
+    if (changedThisNation) {
+      nations[nId] = nextNation;
+      anyChanged = true;
+    }
+  }
+
+  return anyChanged;
 }

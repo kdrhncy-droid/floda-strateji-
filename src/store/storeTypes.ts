@@ -168,6 +168,7 @@ export interface GameStoreState {
   ) => void;
 
   selectScenarioMode: (nextMode: GameModeId) => void;
+  selectScenarioModeAsync: (nextMode: GameModeId) => Promise<void>;
   setCampaignDifficulty: (difficulty: CampaignDifficulty) => void;
   selectPlayerNation: (nationId: string) => void;
   startNewGame: () => void;
@@ -176,6 +177,7 @@ export interface GameStoreState {
   loadRecord: (record: SaveSlotRecord) => void;
   loadMostRecentSave: () => void;
   advanceGameTick: () => void;
+  advanceGameTickAsync: () => Promise<'APPLIED' | 'SKIPPED' | 'STALE'>;
 
   selectTerritory: (territoryId: string) => void;
   selectTerritoryOnMap: (territoryId: string | null) => void;

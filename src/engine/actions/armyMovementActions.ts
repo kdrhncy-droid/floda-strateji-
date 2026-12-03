@@ -1063,8 +1063,10 @@ export function siegeBombardmentDomain(params: {
   if ((p.clanInfluence ?? 0) < 20 || p.treasury < 220) {
     return {
       toastMessage:
-        gameMode === 'EMPIRES_1440'
+        gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512'
           ? 'Şahi Topu & Lağımcı Hücumu için 220 Altın ve 20 Klan Nüfuzu gerekli.'
+          : gameMode === 'SICK_MAN_1876'
+          ? 'Krupp Topçu & Tabya Hücumu için 220 Altın ve 20 Klan Nüfuzu gerekli.'
           : 'Nokta Kuşatma Baskını için 220 Altın ve 20 Klan Nüfuzu gerekli.',
     };
   }
@@ -1094,8 +1096,10 @@ export function siegeBombardmentDomain(params: {
       },
     },
     toastMessage:
-      gameMode === 'EMPIRES_1440'
+      gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512'
         ? `${t.name} Kalesine Şahi & Lağımcı hücumu yapıldı: surlar %${wallBefore} → %${wallAfter}; garnizon ${t.garrison.toLocaleString('tr-TR')} → ${newGarrison.toLocaleString('tr-TR')} asker (${garrisonLoss.toLocaleString('tr-TR')} kayıp).`
+        : gameMode === 'SICK_MAN_1876'
+        ? `${t.name} Tabyasına Krupp kuşatma hücumu yapıldı: surlar %${wallBefore} → %${wallAfter}; garnizon ${t.garrison.toLocaleString('tr-TR')} → ${newGarrison.toLocaleString('tr-TR')} asker (${garrisonLoss.toLocaleString('tr-TR')} kayıp).`
         : `${t.name} Kalesine kuşatma baskını düzenlendi: surlar %${wallBefore} → %${wallAfter}; garnizon ${t.garrison.toLocaleString('tr-TR')} → ${newGarrison.toLocaleString('tr-TR')} asker (${garrisonLoss.toLocaleString('tr-TR')} kayıp).`,
   };
 }

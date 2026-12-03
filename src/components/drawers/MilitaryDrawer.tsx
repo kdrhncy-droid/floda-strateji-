@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { CommandDrawersProps } from "./drawerTypes";
 import {
   ARMY_GENERATIONS_1440,
+  ARMY_GENERATIONS_1876,
   ARMY_GENERATIONS_1934,
   ARMY_GENERATIONS_2026,
   getArmyGenerationInfo,
@@ -117,8 +118,10 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
   const modernizedTier = getNationModernizedTier(playerNation);
   const activeArmyGen = getArmyGenerationInfo(gameMode, modernizedTier);
   const generationList =
-    gameMode === "EMPIRES_1440"
+    gameMode === "EMPIRES_1440" || gameMode === "EMPIRES_1512"
       ? ARMY_GENERATIONS_1440
+      : gameMode === "SICK_MAN_1876"
+      ? ARMY_GENERATIONS_1876
       : gameMode === "WW2_1934"
       ? ARMY_GENERATIONS_1934
       : ARMY_GENERATIONS_2026;
@@ -237,7 +240,9 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           artKey: "COURT" as const,
           branch: "MILITARY" as const,
           title:
-            gameMode === "EMPIRES_1440"
+            gameMode === "EMPIRES_1440" ||
+            gameMode === "EMPIRES_1512" ||
+            gameMode === "SICK_MAN_1876"
               ? "Paşalar & Serdarlar Divanı"
               : "Komutanlar & Kurmay Heyeti",
           subtitle: `${(playerNation.recruitedGeneralIds || []).length} Aktif Komutan · ${
@@ -296,7 +301,12 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
             },
             {
               id: "COMMANDERS" as const,
-              label: gameMode === "EMPIRES_1440" ? "Paşalar" : "Subay",
+              label:
+                gameMode === "EMPIRES_1440" ||
+                gameMode === "EMPIRES_1512" ||
+                gameMode === "SICK_MAN_1876"
+                  ? "Paşalar"
+                  : "Subay",
               icon: "crown" as AoH3GlyphName,
               testId: "mil-tab-commanders",
             },

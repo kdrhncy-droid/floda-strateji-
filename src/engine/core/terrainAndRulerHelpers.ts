@@ -1,5 +1,9 @@
 import { TerrainType } from '../../types/game';
 import { HISTORICAL_LEADERS_1934 } from '../../data/historicalLeaders1934';
+import {
+  HISTORICAL_RULERS_1512,
+  HISTORICAL_RULERS_1876,
+} from '../../data/historicalRulers1512And1876';
 
 export interface TerrainMetadata {
   id: TerrainType;
@@ -115,6 +119,16 @@ export function getNationRulerName(
   nationId: string,
   gameMode: string = 'EMPIRES_1440'
 ): string {
+  if (gameMode === 'EMPIRES_1512') {
+    const preset1512 = HISTORICAL_RULERS_1512[nationId]?.[0];
+    if (preset1512) return `${preset1512.title} ${preset1512.name}`.trim();
+    return 'Hükümdar';
+  }
+  if (gameMode === 'SICK_MAN_1876') {
+    const preset1876 = HISTORICAL_RULERS_1876[nationId]?.[0];
+    if (preset1876) return `${preset1876.title} ${preset1876.name}`.trim();
+    return 'Devlet Başkanı';
+  }
   if (gameMode === 'WW2_1934') {
     const preset1934 = HISTORICAL_LEADERS_1934[nationId]?.[0];
     if (preset1934) return `${preset1934.title} ${preset1934.name}`.trim();

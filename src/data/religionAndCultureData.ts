@@ -277,20 +277,21 @@ const IDEOLOGY_1934_FALLBACK_OVERRIDES: Record<string, Nation['ideology']> = {
  * across all three scenarios (1440, 1934, 2026) so no scenario inherits mismatched era defaults.
  */
 export function assignHistoricalReligionsAndIdeologies(
-  modeId: 'EMPIRES_1440' | 'WW2_1934' | 'STANDARD_2026' | string,
+  modeId: 'EMPIRES_1440' | 'EMPIRES_1512' | 'SICK_MAN_1876' | 'WW2_1934' | 'STANDARD_2026' | string,
   nations: Record<string, Nation>,
   territories: Record<string, Territory>
 ): void {
-  if (modeId === 'EMPIRES_1440') {
-    const religion1440ById: Record<string, ReligionId> = {
+  if (modeId === 'EMPIRES_1440' || modeId === 'EMPIRES_1512') {
+    const religionEarlyById: Record<string, ReligionId> = {
       '792': 'ISLAM_SUNNI', '818': 'ISLAM_SUNNI', '682': 'ISLAM_SUNNI',
       '887': 'ISLAM_SUNNI', '788': 'ISLAM_SUNNI', '012': 'ISLAM_SUNNI',
-      '504': 'ISLAM_SUNNI', '364': 'ISLAM_SUNNI', '860': 'ISLAM_SUNNI',
+      '504': 'ISLAM_SUNNI', '860': 'ISLAM_SUNNI',
       '804': 'ISLAM_SUNNI', '902': 'ISLAM_SUNNI', '398': 'ISLAM_SUNNI',
       '356': 'ISLAM_SUNNI', '050': 'ISLAM_SUNNI', '458': 'ISLAM_SUNNI',
       '566': 'ISLAM_SUNNI', '729': 'ISLAM_SUNNI', '706': 'ISLAM_SUNNI',
-      '834': 'ISLAM_SUNNI',
+      '834': 'ISLAM_SUNNI', '004': 'ISLAM_SUNNI',
       '031': 'ISLAM_SHIA',
+      '364': modeId === 'EMPIRES_1512' ? 'ISLAM_SHIA' : 'ISLAM_SUNNI',
       '496': 'TENGERISM_STEPPE', '903': 'TENGERISM_STEPPE',
       '300': 'CHRISTIAN_ORTHODOX', '268': 'CHRISTIAN_ORTHODOX',
       '643': 'CHRISTIAN_ORTHODOX', '642': 'CHRISTIAN_ORTHODOX',
@@ -305,7 +306,7 @@ export function assignHistoricalReligionsAndIdeologies(
       '528': 'CHRISTIAN_CATHOLIC', '756': 'CHRISTIAN_CATHOLIC',
       '440': 'CHRISTIAN_CATHOLIC', '752': 'CHRISTIAN_CATHOLIC',
       '372': 'CHRISTIAN_CATHOLIC', '196': 'CHRISTIAN_CATHOLIC',
-      '070': 'CHRISTIAN_CATHOLIC',
+      '070': 'CHRISTIAN_CATHOLIC', '470': 'CHRISTIAN_CATHOLIC',
       '156': 'BUDDHISM_EAST', '392': 'BUDDHISM_EAST', '410': 'BUDDHISM_EAST',
       '764': 'BUDDHISM_EAST', '704': 'BUDDHISM_EAST', '104': 'BUDDHISM_EAST',
       '116': 'BUDDHISM_EAST',
@@ -319,7 +320,7 @@ export function assignHistoricalReligionsAndIdeologies(
     };
 
     for (const nation of Object.values(nations)) {
-      nation.stateReligion = religion1440ById[nation.id] || 'ISLAM_SUNNI';
+      nation.stateReligion = religionEarlyById[nation.id] || 'ISLAM_SUNNI';
     }
     for (const t of Object.values(territories)) {
       const owner = nations[t.ownerId];
@@ -332,7 +333,7 @@ export function assignHistoricalReligionsAndIdeologies(
     return;
   }
 
-  // 1934 & 2026: Modern/20th-century religions + authentic ideologies
+  // 1876, 1934 & 2026: Modern/Industrial era religions + authentic ideologies
   const resolveModernReligionByBaseId = (baseId: string): ReligionId => {
     if (ORTHODOX_MODERN_IDS.has(baseId)) return 'CHRISTIAN_ORTHODOX';
     if (SHIA_MODERN_IDS.has(baseId)) return 'ISLAM_SHIA';
@@ -355,12 +356,23 @@ export function assignHistoricalReligionsAndIdeologies(
       if (fallbackIdeo) {
         nation.ideology = fallbackIdeo;
       }
+    } else if (modeId === 'SICK_MAN_1876') {
+      // Uncurated 1876 remnants (e.g. Latin American republics vs monarchs) preserve plausible 19th-century governance
+      if (baseId === '858' || baseId === '188' || baseId === '430' || baseId === '756') {
+        nation.ideology = 'DEMOCRACY';
+      } else if (
+        baseId === '484' || baseId === '032' || baseId === '152' || baseId === '604' ||
+        baseId === '862' || baseId === '068' || baseId === '218' || baseId === '600' ||
+        baseId === '320' || baseId === '340' || baseId === '558' || baseId === '222' ||
+        baseId === '332' || baseId === '214'
+      ) {
+        nation.ideology = 'AUTHORITARIAN';
+      }
     }
   }
 
   for (const t of Object.values(territories)) {
     const provBaseId = t.id.split('_')[0];
-    // Preserve authentic local province religion inside colonial/multi-ethnic empires (e.g. USSR Central Asia, British colonies)
     t.religion = resolveModernReligionByBaseId(provBaseId);
   }
 }

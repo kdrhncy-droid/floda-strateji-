@@ -7,7 +7,10 @@ import {
 import { GeoCountryFeature, InitialWorldBundle } from './core/worldTypes';
 import { relationKey } from './core/diplomacyHelpers';
 import { deconflictNeighborColors } from './core/nationColorUtils';
-import { get1934ProvinceNames } from './polygonSubdivider';
+import {
+  apportionIntegerTotals,
+  get1934ProvinceNames,
+} from './polygonSubdivider';
 import { STRATEGIC_STRAITS } from './straitsAndTradeEngine';
 import { getNationTag } from '../data/nationTagRegistry';
 import scenario1934Data from '../data/json/scenario1934.json';
@@ -132,6 +135,21 @@ export function transformBundleTo1934Scenario(
     }
   }
 
+  // Group legacy (non-dense) provinces by country so new dense sub-provinces inside partitioned 1934 countries
+  // (Poland/Germany Pomerania-Silesia, Ukraine/Poland Galicia, Manchuria, Hatay/Cilicia, Dalmatia) inherit their nearest sibling's 1934 border!
+  const legacySiblingsByCountry1934: Record<string, Territory[]> = {};
+  const partitionedCountries1934 = new Set<string>();
+  Object.keys(PROVINCE_OVERRIDES_1934).forEach((pid) => {
+    partitionedCountries1934.add(pid.split('_')[0]);
+  });
+  const isolatedEnclaveIds1934 = new Set(['792_HTY', '300_RHO']);
+  Object.values(baseBundle.territories).forEach((t) => {
+    if (t.isDenseSubDistrict || isolatedEnclaveIds1934.has(t.id)) return;
+    const cid = t.id.split('_')[0];
+    if (!legacySiblingsByCountry1934[cid]) legacySiblingsByCountry1934[cid] = [];
+    legacySiblingsByCountry1934[cid].push(t);
+  });
+
   // 1. Determine final owner for every province in the world
   const features: GeoCountryFeature[] = [];
   const territories: Record<string, Territory> = {};
@@ -142,10 +160,38 @@ export function transformBundleTo1934Scenario(
     if (!baseT) continue;
     const baseCountryId = feat.id.split('_')[0];
 
-    const ownerId =
-      PROVINCE_OVERRIDES_1934[feat.id] ||
-      countryTo1934Owner[baseCountryId] ||
-      baseCountryId;
+    let ownerId = PROVINCE_OVERRIDES_1934[feat.id];
+    let resolvedCoreOverride = CORE_OVERRIDES_1934[feat.id];
+    if (
+      !ownerId &&
+      baseT.isDenseSubDistrict &&
+      partitionedCountries1934.has(baseCountryId)
+    ) {
+      const siblings = legacySiblingsByCountry1934[baseCountryId] || [];
+      let nearestSibling: Territory | null = null;
+      let nearestDist = Infinity;
+      for (const sib of siblings) {
+        const d =
+          (baseT.centroid[0] - sib.centroid[0]) ** 2 +
+          (baseT.centroid[1] - sib.centroid[1]) ** 2;
+        if (d < nearestDist) {
+          nearestDist = d;
+          nearestSibling = sib;
+        }
+      }
+      if (nearestSibling) {
+        ownerId =
+          PROVINCE_OVERRIDES_1934[nearestSibling.id] ||
+          countryTo1934Owner[baseCountryId] ||
+          baseCountryId;
+        if (!resolvedCoreOverride && CORE_OVERRIDES_1934[nearestSibling.id]) {
+          resolvedCoreOverride = CORE_OVERRIDES_1934[nearestSibling.id];
+        }
+      }
+    }
+    if (!ownerId) {
+      ownerId = countryTo1934Owner[baseCountryId] || baseCountryId;
+    }
 
     activeOwnerIds.add(ownerId);
 
@@ -159,7 +205,7 @@ export function transformBundleTo1934Scenario(
       names1934FromSeeds[feat.id] ||
       (isCapital ? `★ ${cleanBaseName}` : cleanBaseName);
 
-    const coreOwnerId = CORE_OVERRIDES_1934[feat.id] || ownerId;
+    const coreOwnerId = resolvedCoreOverride || ownerId;
     const isOverseasColony =
       OVERSEAS_COLONIAL_EMPIRES_1934.has(ownerId) &&
       baseCountryId !== ownerId &&
@@ -334,12 +380,20 @@ export function transformBundleTo1934Scenario(
     }
 
     const currentGdp = provs.reduce((s, p) => s + p.baseGdp, 0) || 1;
-    const gdpFactor = stDef ? stDef.targetGdp / currentGdp : 0.85;
     const capitalArmy = stDef
       ? Math.max(4500, Math.round(stDef.targetArmy * 0.18))
       : Math.max(3500, Math.round(capitalProv.garrison * 0.85 || 4500));
 
-    for (const p of provs) {
+    const target1934Gdp = stDef ? stDef.targetGdp : Math.round(currentGdp * 0.85);
+    const apportioned1934Gdps = apportionIntegerTotals(
+      provs.map((p) => p.baseGdp),
+      target1934Gdp,
+      provs.map((p) =>
+        p.id === capitalProv!.id ? 25 : p.isDenseSubDistrict ? 1 : 2
+      )
+    );
+
+    provs.forEach((p, idx) => {
       if (p.id === capitalProv.id) {
         const armor = Math.round(capitalArmy * 0.2);
         const airDrone = Math.round(capitalArmy * 0.1);
@@ -351,11 +405,8 @@ export function transformBundleTo1934Scenario(
         p.units = { infantry: 0, armor: 0, airDrone: 0 };
       }
 
-      p.baseGdp = Math.max(
-        p.isCapital ? 45 : p.isDenseSubDistrict ? 3 : 4,
-        Math.round(p.baseGdp * gdpFactor)
-      );
-    }
+      p.baseGdp = apportioned1934Gdps[idx];
+    });
 
     // Seed authentic 1934 industrial & Civilization Legacy buildings for Great & Regional Powers
     const isGP = GREAT_POWERS_1934.has(ownerId);

@@ -709,6 +709,8 @@
         "233": "Reval",
         "428": "★ Riga",
         "616_GDN": "Marienburg",
+        "616_ELB": "Elbing",
+        "616_OLS": "Ermland",
         "643_KGD": "Königsberg",
         "440_KLP": "Memel"
       }
@@ -1731,6 +1733,8 @@
     "804_UZH": "HUN",
     "804_CEJ": "LIT",
     "616_GDN": "TEU",
+    "616_ELB": "TEU",
+    "616_OLS": "TEU",
     "643_KGD": "TEU",
     "440_KLP": "TEU",
     "616_SZZ": "HRE",
@@ -1788,6 +1792,7 @@
     "792_MLT": "AKK",
     "792_TRB": "GEO",
     "792_ORD": "GEO",
+    "792_ART": "GEO",
     "792_GZP": "MEM",
     "792_ADA": "MEM",
     "792_HTY": "MEM",

@@ -1,6 +1,7 @@
 import { COMMANDERS } from '../data/world2026Data';
 import { ActiveWar, Nation, TerrainType, Territory } from '../types/game';
 import { sound } from '../utils/soundEngine';
+import { getNationRulerName as resolveCoreNationRulerName } from './core/terrainAndRulerHelpers';
 
 // ==========================================
 // 1. GEOGRAPHY & PROVINCE TERRAIN METADATA
@@ -124,77 +125,7 @@ export function getNationRulerName(
   nationId: string,
   gameMode: string = 'EMPIRES_1440'
 ): string {
-  if (gameMode === 'EMPIRES_1440') {
-    switch (nationId) {
-      case '792':
-        return 'Sultan II. Murad Han';
-      case '300':
-        return 'İmparator VIII. İoannis Paleologos';
-      case '818':
-        return 'Sultan Seyfeddin Çakmak';
-      case '031':
-        return 'Cihan Şah (Karakoyunlu)';
-      case '682':
-        return 'Emir Seyfeddin (Necid & Hürmüz)';
-      case '348':
-        return 'Kral I. Ulászló & János Hunyadi';
-      case '364':
-        return 'Sultan Şahruh Mirza';
-      case '860':
-        return 'Ebu’l-Hayr Han (Özbek & Çağatay)';
-      case '643':
-        return 'Büyük Knez II. Vasili (Moskova)';
-      case '902':
-        return 'Uluğ Muhammed Han (Büyük Orda & Kazan)';
-      case '903':
-        return 'Hacı Muhammed Han (Sibir)';
-      case '804':
-        return 'Hacı I. Giray Han (Kırım)';
-      case '380':
-        return 'Dük Francesco Foscari (Venedik)';
-      case '276':
-        return 'İmparator III. Friedrich (Habsburg)';
-      case '040':
-        return 'Arşidük III. Friedrich (Avusturya)';
-      case '616':
-        return 'Kral III. Władysław (Lehistan)';
-      case '440':
-        return 'Büyük Dük IV. Kazimir (Litvanya)';
-      case '428':
-        return 'Üstat Konrad von Erlichshausen (Töton)';
-      case '250':
-        return 'Kral VII. Charles (Valois)';
-      case '826':
-        return 'Kral VI. Henry (Lancaster)';
-      case '905':
-        return 'Kral II. James (Stuart)';
-      case '724':
-        return 'Kral II. Juan (Kastilya & Aragon)';
-      case '620':
-        return 'Kral V. Afonso (Portekiz)';
-      case '012':
-        return 'Sultan Ebu Said Osman (Mağrip)';
-      case '752':
-        return 'Kral Bavyeralı Christopher (Kalmar)';
-      case '356':
-        return 'Sultan Alaaddin Alem Şah (Delhi)';
-      case '904':
-        return 'İmparator II. Deva Raya (Vijayanagara)';
-      case '050':
-        return 'Sultan Nasiruddin Mahmud (Bengal)';
-      case '156':
-        return 'İmparator Zhengtong (Büyük Ming)';
-      case '392':
-        return 'Şogun Ashikaga Yoshinori';
-      case '410':
-        return 'Kral Büyük Sejong (Joseon)';
-      case '076':
-        return 'Sapa İnka Pachacuti';
-      default:
-        return 'Hükümdar';
-    }
-  }
-  return 'Başkomutan';
+  return resolveCoreNationRulerName(nationId, gameMode);
 }
 
 const HISTORICAL_AI_LORDS: Record<string, string[]> = {
@@ -237,6 +168,31 @@ const HISTORICAL_AI_LORDS: Record<string, string[]> = {
   '392': ['Hosokawa Katsumoto', 'Yamana Sōzen'],
 };
 
+const HISTORICAL_AI_LORDS_1512: Record<string, string[]> = {
+  '792': ['Hadım Sinan Paşa', 'Pîrî Mehmed Paşa', 'Bıyıklı Mehmed Paşa'],
+  '364': ['Ustaclu Muhammed Han', 'Div Sultan Rumlu', 'Çuha Sultan'],
+  '818': ['Emir Tomanbay', 'Hayır Bey (Halep)', 'Canbirdi Gazâlî'],
+  '004': ['Hümayun Mirza', 'Bayram Han', 'Kasım Bey'],
+  '643': ['Knez Mihail Glinski', 'Daniil Şçenya', 'İvan Obolenski'],
+  '724': ['Gonzalo Fernández de Córdoba', 'Fadrique Álvarez de Toledo', 'Hernán Cortés'],
+  '620': ['Afonso de Albuquerque', 'Francisco de Almeida', 'Duarte Pacheco'],
+  '250': ['Gaston de Foix', 'Şövalye Bayard', 'Jacques de La Palice'],
+  '276': ['Georg von Frundsberg', 'Götz von Berlichingen', 'Franz von Sickingen'],
+};
+
+const HISTORICAL_AI_LORDS_1876: Record<string, string[]> = {
+  '792': ['Gazi Osman Paşa', 'Gazi Ahmed Muhtar Paşa', 'Midhat Paşa'],
+  '643': ['Mihail Skobelev', 'İosif Gurko', 'Mihail Loris-Melikov'],
+  '276': ['Otto von Bismarck', 'Helmuth von Moltke', 'Albrecht von Roon'],
+  '040': ['Kont Gyula Andrássy', 'Arşidük Albrecht', 'Eduard Taaffe'],
+  '826': ['Benjamin Disraeli', 'Garnet Wolseley', 'Frederick Roberts'],
+  '250': ['Léon Gambetta', 'Patrice de MacMahon', 'Jules Ferry'],
+  '380': ['Agostino Depretis', 'Enrico Cialdini', 'Francesco Crispi'],
+  '840': ['William Tecumseh Sherman', 'Philip Sheridan', 'Hamilton Fish'],
+  '392': ['Ōkubo Toshimichi', 'Saigō Takamori', 'Yamagata Aritomo'],
+  '156': ['Li Hongzhang', 'Zuo Zongtang', 'Zeng Guoquan'],
+};
+
 /**
  * Returns the notable Pashas / Commanders serving a realm for the Diplomacy / Realm overview screen.
  */
@@ -254,8 +210,18 @@ export function getNationNotableLords(
   if (gameMode === 'EMPIRES_1440' && HISTORICAL_AI_LORDS[nation.id]) {
     return HISTORICAL_AI_LORDS[nation.id];
   }
+  if (gameMode === 'EMPIRES_1512') {
+    if (HISTORICAL_AI_LORDS_1512[nation.id]) return HISTORICAL_AI_LORDS_1512[nation.id];
+    if (HISTORICAL_AI_LORDS[nation.id]) return HISTORICAL_AI_LORDS[nation.id];
+  }
+  if (gameMode === 'SICK_MAN_1876' && HISTORICAL_AI_LORDS_1876[nation.id]) {
+    return HISTORICAL_AI_LORDS_1876[nation.id];
+  }
 
-  const titleSuffix = gameMode === 'EMPIRES_1440' ? 'Sancakbeyi' : 'Valisi';
+  const titleSuffix =
+    gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512'
+      ? 'Sancakbeyi'
+      : 'Valisi';
   return ownedTerritories.slice(0, 3).map((t) => {
     const cleanProv = t.name.replace(/★|&.*$|\(.*\)/g, '').trim();
     return `${cleanProv} ${titleSuffix}`;

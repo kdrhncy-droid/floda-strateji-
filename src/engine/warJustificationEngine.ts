@@ -108,7 +108,7 @@ const LEGITIMATE_TEMPLATES: CasusBelliTemplate[] = [
     thirdPartyRelationPenalty: 0,
     aeDelta: -2,
     tagLabel: 'Hanedan Hakkı',
-    modes: ['EMPIRES_1440'],
+    modes: ['EMPIRES_1440', 'EMPIRES_1512', 'SICK_MAN_1876'],
   },
   {
     id: 'security_zone_1934',
@@ -119,7 +119,7 @@ const LEGITIMATE_TEMPLATES: CasusBelliTemplate[] = [
     thirdPartyRelationPenalty: 0,
     aeDelta: -1,
     tagLabel: 'Güvenlik Doktrini',
-    modes: ['WW2_1934'],
+    modes: ['SICK_MAN_1876', 'WW2_1934'],
   },
   {
     id: 'airspace_cyber_2026',
@@ -233,7 +233,7 @@ const ABSURD_TEMPLATES: CasusBelliTemplate[] = [
     aeDelta: 4,
     dpCostOverride: 0,
     tagLabel: 'Mantıksız Bahane',
-    modes: ['EMPIRES_1440'],
+    modes: ['EMPIRES_1440', 'EMPIRES_1512', 'SICK_MAN_1876'],
   },
   {
     id: 'radio_static_1934',

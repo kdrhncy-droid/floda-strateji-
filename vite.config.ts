@@ -57,6 +57,7 @@ export default defineConfig(() => {
           globPatterns: [
             '**/*.{js,css,html,ico,svg,json,woff,woff2}',
             'pwa-*.png',
+            'assets/audio/music/*.mp3',
           ],
           globIgnores: [
             '**/version.json',
@@ -135,6 +136,9 @@ export default defineConfig(() => {
         'topojson-client',
         'idb-keyval',
       ],
+    },
+    worker: {
+      format: 'es',
     },
     build: {
       outDir: 'dist',

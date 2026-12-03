@@ -203,6 +203,8 @@ export function pickEligibleCrisisEvent(
   gameMode: GameModeId
 ): CrisisEventDefinition {
   const is1440 = gameMode === 'EMPIRES_1440';
+  const is1512 = gameMode === 'EMPIRES_1512';
+  const is1876 = gameMode === 'SICK_MAN_1876';
   const is1934 = gameMode === 'WW2_1934';
   const is1440Id = (id: string) =>
     id.startsWith('crisis_1440_') ||
@@ -210,14 +212,26 @@ export function pickEligibleCrisisEvent(
     id.startsWith('crisis_silk_road') ||
     id.startsWith('crisis_sahi') ||
     id.startsWith('crisis_timar');
+  const is1512Id = (id: string) =>
+    id.startsWith('crisis_1512_') ||
+    id.startsWith('crisis_silk_road') ||
+    id.startsWith('crisis_timar');
+  const is1876Id = (id: string) => id.startsWith('crisis_1876_');
   const is1934Id = (id: string) => id.startsWith('crisis_1934_');
 
   const eligibleEvents = CRISIS_EVENTS.filter((ev) =>
     is1440
       ? is1440Id(ev.id)
+      : is1512
+      ? is1512Id(ev.id)
+      : is1876
+      ? is1876Id(ev.id)
       : is1934
       ? is1934Id(ev.id)
-      : !is1440Id(ev.id) && !is1934Id(ev.id)
+      : !is1440Id(ev.id) &&
+        !is1512Id(ev.id) &&
+        !is1876Id(ev.id) &&
+        !is1934Id(ev.id)
   );
   const pool = eligibleEvents.length > 0 ? eligibleEvents : CRISIS_EVENTS;
   return pool[Math.floor(Math.random() * pool.length)];

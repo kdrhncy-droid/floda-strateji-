@@ -1264,4 +1264,210 @@ test('v1.7.0: Ming rename, WW2 USSR red color, Aegean & world islands, and sea-s
   );
 });
 
+test('v1.6.4: computeWorldPowerRankings calculates legacies, tech advantages, 6 institutions, province economy investments, buildings, regiment limit, and monthly science', () => {
+  const world = initializeWorld2026('WW2_1934');
+  const turId = '792';
+  const baseRankings = computeWorldPowerRankings(
+    world.nations,
+    world.territories,
+    [],
+    'WW2_1934',
+    'SCORE'
+  );
+  const baseTur = baseRankings.find((r) => r.nation.id === turId)!;
+  assert.ok(baseTur, 'Turkey must exist in WW2_1934 rankings');
+  assert.equal(baseTur.maxLegacyTiers, 80);
+  assert.equal(baseTur.maxTechAdvantageTiers, 60);
+  assert.ok(baseTur.regimentLimit >= 1, 'Regiment limit must be calculated');
+  assert.ok(baseTur.monthlyResearch >= 0, 'Monthly research must be calculated');
+
+  // Upgrade Turkey across all pillars: Legacies, Tech Advantages, 6 Institutions, Buildings, and Provincial Economy
+  const upgradedNation = {
+    ...world.nations[turId],
+    civilizationLegacies: {
+      CENTRALIZED_COMMAND: 3,
+      INNOVATION_HUBS: 2,
+    },
+    techAdvantages: {
+      RESEARCH_CAP: 3,
+      TAX_PRODUCTION: 2,
+    },
+    techAdvantagePoints: 2,
+    capitalInvestmentTier: 2,
+    justicePalaceTier: 2,
+    economyInvestmentTier: 2,
+    researchInvestmentTier: 2,
+    militaryAcademyTier: 2,
+    logisticsInvestmentTier: 2,
+    enactedReforms: ['ref_welfare_state', 'ref_free_trade_zones'],
+  };
+
+  const capId = upgradedNation.capitalTerritoryId || turId;
+  const upgradedCap = {
+    ...world.territories[capId],
+    economyInvested: (world.territories[capId].economyInvested || 0) + 12,
+    buildings: {
+      ...world.territories[capId].buildings,
+      university: (world.territories[capId].buildings.university || 0) + 3,
+      factory: (world.territories[capId].buildings.factory || 0) + 2,
+      barracks: (world.territories[capId].buildings.barracks || 0) + 2,
+    },
+  };
+
+  const nextRankings = computeWorldPowerRankings(
+    { ...world.nations, [turId]: upgradedNation },
+    { ...world.territories, [capId]: upgradedCap },
+    [],
+    'WW2_1934',
+    'SCORE'
+  );
+  const upTur = nextRankings.find((r) => r.nation.id === turId)!;
+
+  assert.equal(upTur.unlockedLegacyTiers, 5);
+  assert.ok(
+    upTur.unlockedLegacies.some((l) => l.id === 'CENTRALIZED_COMMAND' && l.tier === 3),
+    'Breakdown must list unlocked Civilization Legacies with exact tier'
+  );
+  assert.equal(upTur.techAdvantageTiers, 5);
+  assert.equal(upTur.techAdvantagePoints, 2);
+  assert.ok(
+    upTur.unlockedAdvantages.some((a) => a.id === 'RESEARCH_CAP' && a.tier === 3),
+    'Breakdown must list unlocked Tech Advantages with exact tier'
+  );
+  assert.equal(upTur.totalNationalInvestmentTiers, 12);
+  assert.equal(upTur.investmentBreakdown.researchInvestmentTier, 2);
+  assert.equal(upTur.investmentBreakdown.justicePalaceTier, 2);
+  assert.ok(upTur.totalProvinceEconomyInvested >= 12);
+  assert.equal(upTur.enactedReformsCount, 2);
+  assert.ok(upTur.totalBuildings >= baseTur.totalBuildings + 7);
+  assert.ok(upTur.scienceBuildingLevels >= baseTur.scienceBuildingLevels + 3);
+  assert.ok(upTur.monthlyResearch > baseTur.monthlyResearch, 'Science upgrades must boost monthlyResearch');
+  assert.ok(upTur.regimentLimit > baseTur.regimentLimit, 'Military Academy/Legacy upgrades must boost regimentLimit');
+  assert.ok(upTur.score > baseTur.score, 'Multi-pillar upgrades must strictly raise total power score');
+
+  const sortedByLegacy = computeWorldPowerRankings(
+    { ...world.nations, [turId]: upgradedNation },
+    { ...world.territories, [capId]: upgradedCap },
+    [],
+    'WW2_1934',
+    'LEGACY'
+  );
+  assert.ok(sortedByLegacy[0].unlockedLegacyTiers >= sortedByLegacy[1].unlockedLegacyTiers);
+
+  const sortedByBuildings = computeWorldPowerRankings(
+    { ...world.nations, [turId]: upgradedNation },
+    { ...world.territories, [capId]: upgradedCap },
+    [],
+    'WW2_1934',
+    'BUILDINGS'
+  );
+  assert.ok(sortedByBuildings[0].totalBuildings >= sortedByBuildings[1].totalBuildings);
+});
+
+test('v1.6.4: Peacetime AI hires & promotes Court Advisors, enacts State Reforms, and invests in rich non-capital provinces when capital is capped', async () => {
+  const { applyAiAdvisorsAndReforms } = await import('./ai/aiDomesticAndEconomy');
+  const world = initializeWorld2026('WW2_1934');
+  const aiId = '250'; // France (AI)
+  const aiNation = {
+    ...world.nations[aiId],
+    treasury: 12000,
+    legacyPoints: 180,
+    researchPoints: 350,
+    enactedReforms: [],
+    advisors: {},
+  };
+  const nationsCopy: typeof world.nations = {
+    ...world.nations,
+    [aiId]: aiNation,
+  };
+
+  // Week 1: AI hires first advisor and enacts a State Reform
+  const changedWeek1 = applyAiAdvisorsAndReforms({
+    nations: nationsCopy,
+    wars: [],
+    playerNationId: '792',
+    tick: 7,
+    gameMode: 'WW2_1934',
+  });
+  assert.equal(changedWeek1, true);
+  assert.equal(Object.keys(nationsCopy[aiId].advisors || {}).length, 1);
+  assert.equal((nationsCopy[aiId].enactedReforms || []).length, 1);
+
+  // Simulate 5 more weeks -> fills all 4 advisor slots & promotes at least 1 advisor
+  for (let w = 2; w <= 6; w++) {
+    nationsCopy[aiId] = {
+      ...nationsCopy[aiId],
+      treasury: 12000,
+      legacyPoints: 180,
+      researchPoints: 350,
+    };
+    applyAiAdvisorsAndReforms({
+      nations: nationsCopy,
+      wars: [],
+      playerNationId: '792',
+      tick: w * 7,
+      gameMode: 'WW2_1934',
+    });
+  }
+  const advisorsObj = nationsCopy[aiId].advisors || {};
+  assert.equal(Object.keys(advisorsObj).length, 4, 'AI must fill all 4 Court Advisor slots over time');
+  assert.ok(
+    Object.values(advisorsObj).some((a) => (a?.skillLevel || 1) >= 2),
+    'AI must promote hired Court Advisors with surplus Gold & Legacy'
+  );
+  assert.ok(
+    (nationsCopy[aiId].enactedReforms || []).length >= 3,
+    'AI must enact State Reforms when holding surplus Gold & Research Points'
+  );
+
+  // Verify non-capital economy investment fallback when AI capital economyInvested is already capped
+  const ownedAiProvs = Object.values(world.territories).filter((p) => p.ownerId === aiId);
+  assert.ok(ownedAiProvs.length >= 2);
+  const capId = nationsCopy[aiId].capitalTerritoryId || ownedAiProvs[0].id;
+  const patchedTerrs = { ...world.territories };
+  for (const p of ownedAiProvs) {
+    patchedTerrs[p.id] = {
+      ...patchedTerrs[p.id],
+      unrest: 0,
+      coreOwnerId: aiId,
+      garrison: Math.max(12000, patchedTerrs[p.id].garrison),
+    };
+  }
+  patchedTerrs[capId] = {
+    ...patchedTerrs[capId],
+    isCapital: true,
+    economyInvested: 9999, // capped above maxCap
+  };
+  const secondaryProv = ownedAiProvs
+    .filter((p) => p.id !== capId)
+    .sort((a, b) => (b.baseGdp || 0) - (a.baseGdp || 0))[0];
+  const prevSecInvested = patchedTerrs[secondaryProv.id].economyInvested || 0;
+
+  const domRes = evaluateAiDomesticGovernanceAndBuild({
+    actorId: aiId,
+    actorNation: {
+      ...nationsCopy[aiId],
+      treasury: 6000,
+      legacyPoints: 120,
+      manpower: 40000,
+    },
+    ownedProvinces: ownedAiProvs.map((p) => patchedTerrs[p.id]),
+    nations: nationsCopy,
+    territories: patchedTerrs,
+    relations: world.relations,
+    wars: [],
+    nextTick: 18,
+    stepIndex: 0, // MERCHANT/DEFENDER peacetime econ turn
+    gameMode: 'WW2_1934',
+    aiAggressiveness: 'NORMAL',
+    actorPersonality: 'MERCHANT',
+    actorInAnyWar: false,
+  });
+  assert.ok(
+    (domRes.updatedTerritories?.[secondaryProv.id]?.economyInvested || 0) > prevSecInvested,
+    'AI must invest in richest non-capital province economy once capital is capped'
+  );
+});
+
+
 

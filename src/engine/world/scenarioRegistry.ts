@@ -1,0 +1,84 @@
+import type { GameModeId } from '../../types/game';
+import type { InitialWorldBundle } from '../core/worldTypes';
+import { transformBundleTo1440Scenario } from '../scenario1440Builder';
+import { transformBundleTo1512Scenario } from '../scenario1512Builder';
+import { transformBundleTo1876Scenario } from '../scenario1876Builder';
+import { transformBundleTo1934Scenario } from '../scenario1934Builder';
+import { ensureAllNationsHaveRulers } from '../dynastyAndSuccessionEngine';
+import { normalizeInitialScenarioDiplomacy } from '../diplomaticRealismEngine';
+import { assignHistoricalReligionsAndIdeologies } from '../../data/religionAndCultureData';
+import { assignStartingCoastalShipyards } from './coastalGeography';
+
+export interface ScenarioPipelineEntry {
+  /** Optional world transformer that reshapes borders, nations, and era stats from the base world. */
+  transform?: (baseBundle: InitialWorldBundle) => InitialWorldBundle;
+  /** Deterministic ruler generator seed for this historical era. */
+  rulerSeed: number;
+  /** Mode passed into assignHistoricalReligionsAndIdeologies. */
+  religionMode: GameModeId;
+}
+
+const DEFAULT_2026_PIPELINE: ScenarioPipelineEntry = {
+  rulerSeed: 2026,
+  religionMode: 'STANDARD_2026',
+};
+
+/**
+ * Data-driven scenario finalization registry.
+ * Adding a new historical scenario (e.g. 1815, 1914, Cold War) only requires
+ * registering a single entry here without branching inside worldBuilder.ts.
+ */
+export const SCENARIO_PIPELINE_REGISTRY: Partial<
+  Record<GameModeId, ScenarioPipelineEntry>
+> = {
+  EMPIRES_1440: {
+    transform: transformBundleTo1440Scenario,
+    rulerSeed: 1440,
+    religionMode: 'EMPIRES_1440',
+  },
+  EMPIRES_1512: {
+    transform: transformBundleTo1512Scenario,
+    rulerSeed: 1512,
+    religionMode: 'EMPIRES_1512',
+  },
+  SICK_MAN_1876: {
+    transform: transformBundleTo1876Scenario,
+    rulerSeed: 1876,
+    religionMode: 'SICK_MAN_1876',
+  },
+  WW2_1934: {
+    transform: transformBundleTo1934Scenario,
+    rulerSeed: 1934,
+    religionMode: 'WW2_1934',
+  },
+};
+
+export function finalizeWorldForScenario(
+  baseBundle: InitialWorldBundle,
+  modeId: GameModeId
+): InitialWorldBundle {
+  const entry = SCENARIO_PIPELINE_REGISTRY[modeId] ?? DEFAULT_2026_PIPELINE;
+  const transformed = entry.transform ? entry.transform(baseBundle) : baseBundle;
+  const nationsWithRulers = ensureAllNationsHaveRulers(
+    transformed.nations,
+    modeId,
+    0,
+    entry.rulerSeed
+  );
+  assignHistoricalReligionsAndIdeologies(
+    entry.religionMode,
+    nationsWithRulers,
+    transformed.territories
+  );
+  assignStartingCoastalShipyards(nationsWithRulers, transformed.territories);
+
+  return {
+    ...transformed,
+    nations: nationsWithRulers,
+    relations: normalizeInitialScenarioDiplomacy({
+      nations: nationsWithRulers,
+      territories: transformed.territories,
+      relations: transformed.relations,
+    }),
+  };
+}

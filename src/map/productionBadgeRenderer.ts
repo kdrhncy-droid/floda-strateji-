@@ -173,11 +173,17 @@ export function resolveRecruitProductionImageUrl(
   const mode: UnitType | 'MIXED' = job?.unitMode ?? job?.unitType ?? 'infantry';
   const safeTier = Math.max(0, Math.min(7, Math.floor(modernizedTier || 0)));
   const eraIdx =
-    gameMode === 'WW2_1934'
+    gameMode === 'SICK_MAN_1876'
+      ? safeTier <= 2
+        ? 1
+        : safeTier <= 6
+        ? 2
+        : 3
+      : gameMode === 'WW2_1934'
       ? safeTier >= 7
         ? 3
         : 2
-      : gameMode !== 'EMPIRES_1440'
+      : gameMode !== 'EMPIRES_1440' && gameMode !== 'EMPIRES_1512'
       ? safeTier <= 1
         ? 2
         : 3

@@ -23,6 +23,7 @@ import {
   WarJustification,
   WorldNewsEvent,
 } from '../../types/game';
+import type { GeoCountryFeature } from '../../engine/core/worldTypes';
 import { NationEconomyBreakdown } from '../../engine/simulationEngine';
 import { GameSettings } from '../../engine/gameSettings';
 import { WarAnnouncementBanner } from '../hud/WarAnnouncementBanner';
@@ -67,6 +68,7 @@ interface GameModalsLayerProps {
   playerNationId: string;
   nations: Record<string, Nation>;
   territories: Record<string, Territory>;
+  features?: GeoCountryFeature[];
   relations: Record<string, DiplomaticRelation>;
   wars: ActiveWar[];
   playerWars: ActiveWar[];
@@ -134,6 +136,7 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
   playerNationId,
   nations,
   territories,
+  features = [],
   relations,
   wars,
   playerWars,
@@ -451,6 +454,7 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
               playerNationId={playerNationId}
               nations={nations}
               territories={territories}
+              features={features}
               relations={relations}
               movements={movements}
               battles={battles}

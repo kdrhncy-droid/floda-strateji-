@@ -44,7 +44,7 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
   gameMode = "EMPIRES_1440",
 }) => {
   const [activeTab, setActiveTab] = useState<EconomyTab>("BUDGET");
-  const is1440 = gameMode === "EMPIRES_1440";
+  const is1440 = gameMode === "EMPIRES_1440" || gameMode === "EMPIRES_1512" || gameMode === "SICK_MAN_1876";
   const tradeDetails = playerEconomy.tradeDetails;
   const domesticTrade = Math.max(
     0,

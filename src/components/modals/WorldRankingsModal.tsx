@@ -4,6 +4,7 @@ import { ArmyMovement, GameModeId, Nation, Territory } from '../../types/game';
 import { computeWorldPowerRankings } from '../../engine/worldRankings';
 import { getScenarioRankingsTitle } from '../../data/scenarioRegistry';
 import { sound } from '../../utils/soundEngine';
+import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
 import {
   RankingSortBy,
   WorldRankingsSection,
@@ -84,8 +85,13 @@ export const WorldRankingsModal: React.FC<WorldRankingsModalProps> = ({
       >
         <div className="px-4 py-3 bg-[#100d09] border-b border-[#caa15a]/30 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#221a12] border border-[#caa15a]/45 flex items-center justify-center text-[#e0b86e] shrink-0">
-              <Trophy className="w-4 h-4" />
+            <div className="w-9 h-9 rounded-xl bg-[#221a12] border border-[#caa15a]/45 flex items-center justify-center text-[#e0b86e] shrink-0 overflow-hidden">
+              <AoH3PaintedEmblem
+                id="trophy_rank"
+                size="lg"
+                className="w-full h-full rounded-[10px] border-0"
+                fallback={<Trophy className="w-4 h-4" />}
+              />
             </div>
             <div className="min-w-0">
               <h2 className="font-display font-bold text-sm sm:text-base text-[#faf3e3] truncate">

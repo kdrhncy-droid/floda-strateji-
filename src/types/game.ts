@@ -40,6 +40,8 @@ export interface TechAdvantageDefinition {
 
 export type GameModeId =
   | 'EMPIRES_1440'
+  | 'EMPIRES_1512'
+  | 'SICK_MAN_1876'
   | 'WW2_1934'
   | 'STANDARD_2026'
   | 'GLOBAL_COALITION_CRISIS'
@@ -140,12 +142,28 @@ export interface CivilizationLegacyDefinition {
   tierSummaries: [string, string, string, string, string];
 }
 
-export type UnitType = 'infantry' | 'armor' | 'airDrone';
+export type CoreUnitType = 'infantry' | 'armor' | 'airDrone';
+
+export type SpecializedUnitType =
+  | 'pikeGuard'
+  | 'skirmisher'
+  | 'lightCavalry'
+  | 'heavyCavalry'
+  | 'siegeEngine'
+  | 'fieldMedic';
+
+export type UnitType = CoreUnitType | SpecializedUnitType;
 
 export interface UnitComposition {
   infantry: number;
   armor: number;
   airDrone: number;
+  pikeGuard?: number;
+  skirmisher?: number;
+  lightCavalry?: number;
+  heavyCavalry?: number;
+  siegeEngine?: number;
+  fieldMedic?: number;
 }
 
 export type NavalShipClass = 'heavy' | 'ranged' | 'fast';
@@ -290,6 +308,8 @@ export interface BuildingDefinition {
   id: BuildingType;
   name: string;
   eraName1440?: string;
+  eraName1512?: string;
+  eraName1876?: string;
   eraName1934?: string;
   description: string;
   baseCost: number;

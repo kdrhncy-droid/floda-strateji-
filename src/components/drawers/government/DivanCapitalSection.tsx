@@ -47,9 +47,14 @@ export const DivanCapitalSection: React.FC<DivanCapitalSectionProps> = ({
     (q) => q.building === "capitalPalace"
   );
 
+  const isImperialDivan =
+    gameMode === "EMPIRES_1440" ||
+    gameMode === "EMPIRES_1512" ||
+    gameMode === "SICK_MAN_1876";
+
   const ministers = [
     {
-      role: gameMode === "EMPIRES_1440" ? "Sadrazam" : "Başbakan",
+      role: isImperialDivan ? "Sadrazam" : "Başbakan",
       artKey: "COURT" as const,
       branch: "ADMINISTRATION" as const,
       bonus1: playerNation.unlockedTechs.includes("adm_6")
@@ -60,35 +65,55 @@ export const DivanCapitalSection: React.FC<DivanCapitalSectionProps> = ({
         : "Günlük İstikrar: +0.35",
     },
     {
-      role: gameMode === "EMPIRES_1440" ? "Başdefterdar" : "Maliye Bakanı",
+      role:
+        gameMode === "SICK_MAN_1876"
+          ? "Maliye Nazırı"
+          : isImperialDivan
+          ? "Başdefterdar"
+          : "Maliye Bakanı",
       artKey: "TREASURY" as const,
       branch: "ECONOMY" as const,
       bonus1: `Net Hazine: ${playerEconomy.netDailyGold >= 0 ? "+" : ""}${Math.round(playerEconomy.netDailyGold)} A/g`,
       bonus2: `Enf: %${playerNation.inflation.toFixed(1)} · İstikrar: %${Math.round(playerNation.stability)}`,
     },
     {
-      role: gameMode === "EMPIRES_1440" ? "Kazasker" : "Bilim Bakanı",
+      role:
+        gameMode === "SICK_MAN_1876"
+          ? "Maarif Nazırı"
+          : isImperialDivan
+          ? "Kazasker"
+          : "Bilim Bakanı",
       artKey: "OBSERVATORY" as const,
       branch: "SCIENCE" as const,
       bonus1: `Günlük Bilim: +${playerEconomy.dailyResearch.toFixed(1)} RP`,
       bonus2: `Teknoloji Tavanı: ${techMetrics.maxTechLevel.toFixed(1)}`,
     },
     {
-      role: gameMode === "EMPIRES_1440" ? "Serasker" : "Genelkurmay",
+      role: isImperialDivan ? "Serasker" : "Genelkurmay",
       artKey: "INFANTRY" as const,
       branch: "MILITARY" as const,
       bonus1: `Askerî Seviye: Sv.${modernizedMilTier}`,
       bonus2: `İnsan Gücü: +${playerEconomy.dailyManpower}/g`,
     },
     {
-      role: gameMode === "EMPIRES_1440" ? "Kaptan-ı Derya" : "Deniz Komutanı",
+      role:
+        gameMode === "SICK_MAN_1876"
+          ? "Bahriye Nazırı"
+          : isImperialDivan
+          ? "Kaptan-ı Derya"
+          : "Deniz Komutanı",
       artKey: "NAVAL" as const,
       branch: "MILITARY" as const,
       bonus1: `Amfibi Koruma: +%${20 + navalDoctrineCount * 5}`,
       bonus2: `Deniz Hızı: +%${12 + navalDoctrineCount * 4}`,
     },
     {
-      role: gameMode === "EMPIRES_1440" ? "Reisülküttab" : "Dışişleri",
+      role:
+        gameMode === "SICK_MAN_1876"
+          ? "Hariciye Nazırı"
+          : isImperialDivan
+          ? "Reisülküttab"
+          : "Dışişleri",
       artKey: "TRADE" as const,
       branch: "ADMINISTRATION" as const,
       bonus1: `Diplomasi: ${Math.round(playerNation.diplomacyPoints ?? 100)}/100 DP`,
@@ -187,7 +212,7 @@ export const DivanCapitalSection: React.FC<DivanCapitalSectionProps> = ({
           <div className="absolute bottom-1.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
             <div className="min-w-0">
               <h3 className="text-xs font-display font-bold text-[#faf3e3] truncate drop-shadow">
-                {gameMode === "EMPIRES_1440"
+                {isImperialDivan
                   ? "Saray-ı Hümayun"
                   : "Başkent Devlet Külliyesi"}
               </h3>
@@ -230,7 +255,9 @@ export const DivanCapitalSection: React.FC<DivanCapitalSectionProps> = ({
         <h3 className="text-xs font-display font-bold text-[#f3ead7] flex items-center gap-1.5">
           <Landmark className="w-3.5 h-3.5 text-[#e0b86e]" />
           <span>
-            {gameMode === "EMPIRES_1440"
+            {gameMode === "SICK_MAN_1876"
+              ? "Heyet-i Vükelâ & Bâb-ı Âli"
+              : isImperialDivan
               ? "Divan-ı Hümayun Erkânı"
               : "Bakanlar Kurulu"}
           </span>
@@ -279,7 +306,7 @@ export const DivanCapitalSection: React.FC<DivanCapitalSectionProps> = ({
           <h3 className="text-xs font-display font-bold text-[#f3ead7] flex items-center gap-1.5">
             <FlaskConical className="w-3.5 h-3.5 text-[#e0b86e]" />
             <span>
-              {gameMode === "EMPIRES_1440"
+              {isImperialDivan
                 ? "Maarif & Medrese Ağı"
                 : "Eğitim & Üniversite Ağı"}
             </span>
@@ -295,7 +322,11 @@ export const DivanCapitalSection: React.FC<DivanCapitalSectionProps> = ({
               {
                 id: "school" as const,
                 title:
-                  gameMode === "EMPIRES_1440" ? "Sıbyan Mektebi" : "İlkokul",
+                  gameMode === "SICK_MAN_1876"
+                    ? "Mekteb-i İbtidaî"
+                    : isImperialDivan
+                    ? "Sıbyan Mektebi"
+                    : "İlkokul",
                 count: techMetrics.schoolCount,
                 reqTechId: "sci_1",
                 bonus: "+1.4 Bilim/g · +0.25 Tavan",
@@ -304,7 +335,11 @@ export const DivanCapitalSection: React.FC<DivanCapitalSectionProps> = ({
               {
                 id: "highSchool" as const,
                 title:
-                  gameMode === "EMPIRES_1440" ? "Medrese-i Âliye" : "Teknik Lise",
+                  gameMode === "SICK_MAN_1876"
+                    ? "Mekteb-i Sultânî & Rüşdiye"
+                    : isImperialDivan
+                    ? "Medrese-i Âliye"
+                    : "Teknik Lise",
                 count: techMetrics.highSchoolCount,
                 reqTechId: "sci_2",
                 bonus: "+2.6 Bilim/g · +%4 Üretim",
@@ -313,7 +348,7 @@ export const DivanCapitalSection: React.FC<DivanCapitalSectionProps> = ({
               {
                 id: "university" as const,
                 title:
-                  gameMode === "EMPIRES_1440" ? "Darülfünun" : "Üniversite",
+                  isImperialDivan ? "Darülfünun" : "Üniversite",
                 count: techMetrics.universityCount,
                 reqTechId: null,
                 bonus: "+4.5 Bilim/g · +0.85 Tavan",

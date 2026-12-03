@@ -286,7 +286,13 @@ function resolveDesiredSphere(
   religion?: ReligionId,
   gameMode?: GameModeId
 ): AdvisorPortraitSpec['culturalSphere'] {
-  if (gameMode === 'STANDARD_2026' || gameMode === 'WW2_1934') {
+  if (
+    gameMode === 'STANDARD_2026' ||
+    gameMode === 'WW2_1934' ||
+    gameMode === 'GLOBAL_COALITION_CRISIS' ||
+    gameMode === 'ECONOMIC_HEGEMONY' ||
+    gameMode === 'SANDBOX_EMPIRE'
+  ) {
     return 'MODERN_GLOBAL';
   }
   if (culture === 'SINIC_HAN' || culture === 'JAPANESE_YAMATO') {

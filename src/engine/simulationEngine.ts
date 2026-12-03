@@ -46,6 +46,7 @@ import {
   formatGameDate,
   resolveSeaRegionName,
 } from "./core/combatAndNavalCalc";
+import { addUnitCompositions } from "./core/unitHelpers";
 import {
   computeNationNavalUpkeep,
   computeNavalFleetBlockadedTerritoryIds,
@@ -322,7 +323,7 @@ export function calculateNationEconomy(
   let effectiveManpowerPop = 0;
   let totalGarrison = 0;
   let effectiveUpkeepGarrison = 0;
-  const totalUnits: UnitComposition = { infantry: 0, armor: 0, airDrone: 0 };
+  let totalUnits: UnitComposition = { infantry: 0, armor: 0, airDrone: 0 };
   let baseProduction = 0;
   let universityOutput = 0;
   let barracksManpower = 0;
@@ -373,9 +374,7 @@ export function calculateNationEconomy(
     effectiveUpkeepGarrison += provGarrison * (1 - hearthDiscount);
 
     if (t.units) {
-      totalUnits.infantry += t.units.infantry || 0;
-      totalUnits.armor += t.units.armor || 0;
-      totalUnits.airDrone += t.units.airDrone || 0;
+      totalUnits = addUnitCompositions(totalUnits, t.units);
     }
   });
 
@@ -465,9 +464,7 @@ export function calculateNationEconomy(
     if (!fleet || fleet.ownerId !== nation.id) continue;
     seaTroops += fleet.troops || 0;
     if (fleet.units) {
-      totalUnits.infantry += fleet.units.infantry || 0;
-      totalUnits.armor += fleet.units.armor || 0;
-      totalUnits.airDrone += fleet.units.airDrone || 0;
+      totalUnits = addUnitCompositions(totalUnits, fleet.units);
     }
   }
 
@@ -478,9 +475,7 @@ export function calculateNationEconomy(
       if (!st || st.ownerId !== nation.id || st.troops <= 0) continue;
       stationedTroops += st.troops;
       if (st.units) {
-        totalUnits.infantry += st.units.infantry || 0;
-        totalUnits.armor += st.units.armor || 0;
-        totalUnits.airDrone += st.units.airDrone || 0;
+        totalUnits = addUnitCompositions(totalUnits, st.units);
       }
     }
   }

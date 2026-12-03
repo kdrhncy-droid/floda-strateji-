@@ -393,7 +393,14 @@ export function canCrossBySeaWithoutViolatingNeutralLand(params: {
 
     const cx = u * vx;
     const cy = u * vy;
-    const perpDist = Math.hypot(px - cx, py - cy);
+    const dx = px - cx;
+    const dy = py - cy;
+    const perpDistSq = dx * dx + dy * dy;
+    const maxCheckDist = Math.max(inlandClearance, isNavalWarship ? 0 : 1.15);
+    if (perpDistSq > maxCheckDist * maxCheckDist) {
+      continue;
+    }
+    const perpDist = Math.sqrt(perpDistSq);
 
     const isStrictlyInland =
       t.isCoastal === false && t.resource !== 'TICARET_BOGAZI';
@@ -402,7 +409,7 @@ export function canCrossBySeaWithoutViolatingNeutralLand(params: {
     }
 
     // Embarked land convoys cannot skim neutral non-allied coastlines; warships navigate open waters freely.
-    if (!isNavalWarship) {
+    if (!isNavalWarship && perpDist <= 1.15) {
       const traversal = classifyTerritoryTraversal({
         terr: t,
         toId: toId || '',
@@ -412,7 +419,7 @@ export function canCrossBySeaWithoutViolatingNeutralLand(params: {
         wars,
         allowTargetWarDeclaration: false,
       });
-      if (traversal === 'BLOCKED' && perpDist <= 1.15) {
+      if (traversal === 'BLOCKED') {
         return false;
       }
     }
@@ -811,6 +818,41 @@ export function findCorridorTransitNationsAStar(params: {
   const fScore: Record<string, number> = {
     [fromId]: sphericalDegDist(start.centroid, goal.centroid),
   };
+  const ownerTraversalCache = new Map<
+    string,
+    ReturnType<typeof classifyTerritoryTraversal>
+  >();
+  const getCachedAccess = (terr: Territory) => {
+    if (terr.id === toId) {
+      return classifyTerritoryTraversal({
+        terr,
+        toId,
+        moverNationId,
+        nations,
+        relations,
+        wars,
+        allowTargetWarDeclaration: true,
+      });
+    }
+    const cacheKey =
+      terr.isOccupied && terr.occupiedById
+        ? `${terr.ownerId}|${terr.occupiedById}`
+        : terr.ownerId;
+    let cached = ownerTraversalCache.get(cacheKey);
+    if (!cached) {
+      cached = classifyTerritoryTraversal({
+        terr,
+        toId,
+        moverNationId,
+        nations,
+        relations,
+        wars,
+        allowTargetWarDeclaration: true,
+      });
+      ownerTraversalCache.set(cacheKey, cached);
+    }
+    return cached;
+  };
 
   let visitedCount = 0;
   const MAX_VISITED = 1500;
@@ -897,15 +939,7 @@ export function findCorridorTransitNationsAStar(params: {
       });
       if (straitCheck.blocked) continue;
 
-      const access = classifyTerritoryTraversal({
-        terr: nbTerr,
-        toId,
-        moverNationId,
-        nations,
-        relations,
-        wars,
-        allowTargetWarDeclaration: true,
-      });
+      const access = getCachedAccess(nbTerr);
 
       // Cannot march through unrelated hostile war enemies unless they ARE the goal nation
       if (

@@ -108,13 +108,70 @@ export function resolveDynamicMoodTrack(
     return currentTrackId;
   }
 
-  return gameMode === 'EMPIRES_1440'
+  return gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512'
     ? 'OSS_WESNOTH_LOYALISTS'
     : 'OSS_WESNOTH_KINGDOM';
 }
 
+export type BackgroundAudioEvent =
+  | 'HIDE'
+  | 'SHOW'
+  | 'MANUAL_PLAY'
+  | 'MANUAL_STOP';
+
+export interface BackgroundAudioState {
+  isPlaying: boolean;
+  suspendedByBackground: boolean;
+}
+
+/**
+ * Pure state machine governing automatic audio pause when the app/tab goes
+ * into the background and resumption only if it was playing beforehand.
+ */
+export function computeBackgroundAudioTransition(
+  state: BackgroundAudioState,
+  event: BackgroundAudioEvent
+): {
+  next: BackgroundAudioState;
+  action: 'NONE' | 'PAUSE' | 'PLAY';
+} {
+  if (event === 'HIDE') {
+    if (state.isPlaying) {
+      return {
+        next: { isPlaying: false, suspendedByBackground: true },
+        action: 'PAUSE',
+      };
+    }
+    return { next: state, action: 'NONE' };
+  }
+  if (event === 'SHOW') {
+    if (state.suspendedByBackground && !state.isPlaying) {
+      return {
+        next: { isPlaying: true, suspendedByBackground: false },
+        action: 'PLAY',
+      };
+    }
+    return {
+      next: { ...state, suspendedByBackground: false },
+      action: 'NONE',
+    };
+  }
+  if (event === 'MANUAL_PLAY') {
+    return {
+      next: { isPlaying: true, suspendedByBackground: false },
+      action: 'PLAY',
+    };
+  }
+  return {
+    next: { isPlaying: false, suspendedByBackground: false },
+    action: 'PAUSE',
+  };
+}
+
 class NationalMusicEngine {
   private isPlayingState: boolean = false;
+  private suspendedByBackground: boolean = false;
+  private lifecycleBound: boolean = false;
   private currentTrack: MusicTrackId = 'OSS_WESNOTH_KINGDOM';
   private customTrackName: string = 'Özel Müzik (MP3)';
   private customAudioEl: HTMLAudioElement | null = null;
@@ -127,6 +184,70 @@ class NationalMusicEngine {
   private manualOverrideMood: MusicMood | null = null;
   private fadeTimer: ReturnType<typeof setInterval> | null = null;
   private listeners: Set<() => void> = new Set();
+
+  constructor() {
+    this.bindBackgroundLifecycle();
+  }
+
+  private bindBackgroundLifecycle() {
+    if (this.lifecycleBound) return;
+    if (typeof document === 'undefined' || typeof window === 'undefined') return;
+    this.lifecycleBound = true;
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        this.suspendForBackground();
+      } else {
+        this.resumeFromBackground();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pagehide', () => {
+      this.suspendForBackground();
+    });
+    window.addEventListener('pageshow', () => {
+      if (document.visibilityState === 'visible') {
+        this.resumeFromBackground();
+      }
+    });
+  }
+
+  public suspendForBackground() {
+    const transition = computeBackgroundAudioTransition(
+      {
+        isPlaying: this.isPlayingState,
+        suspendedByBackground: this.suspendedByBackground,
+      },
+      'HIDE'
+    );
+    this.suspendedByBackground = transition.next.suspendedByBackground;
+    if (transition.action === 'PAUSE') {
+      this.clearFadeTimer();
+      this.isPlayingState = false;
+      if (this.customAudioEl) {
+        this.customAudioEl.pause();
+      }
+      if (this.bundledAudioEl) {
+        this.bundledAudioEl.pause();
+      }
+      this.notify();
+    }
+  }
+
+  public resumeFromBackground() {
+    const transition = computeBackgroundAudioTransition(
+      {
+        isPlaying: this.isPlayingState,
+        suspendedByBackground: this.suspendedByBackground,
+      },
+      'SHOW'
+    );
+    this.suspendedByBackground = transition.next.suspendedByBackground;
+    if (transition.action === 'PLAY') {
+      this.play();
+    }
+  }
 
   public subscribe(cb: () => void): () => void {
     this.listeners.add(cb);
@@ -369,6 +490,7 @@ class NationalMusicEngine {
   }
 
   public play() {
+    this.suspendedByBackground = false;
     if (this.isPlayingState) return;
     this.isPlayingState = true;
 
@@ -439,6 +561,7 @@ class NationalMusicEngine {
 
   public stop() {
     this.clearFadeTimer();
+    this.suspendedByBackground = false;
     this.isPlayingState = false;
     if (this.customAudioEl) {
       this.customAudioEl.pause();

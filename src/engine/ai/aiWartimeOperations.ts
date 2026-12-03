@@ -1285,7 +1285,7 @@ export function evaluateWartimeAiOperations(params: {
     const maxAmphibRange = hasPrimaryLandFront ? 7.5 : 26;
     const coastalEnemyPool =
       primaryEnemyWarProvs.length > 0 ? actorPrimaryEnemies : actorEnemies;
-    const enemyCoastalTargets: Territory[] = [];
+    const candidateCoastalTargets: Territory[] = [];
     for (const enemyId of coastalEnemyPool) {
       const eCoast = coastalProvsByOwner.get(enemyId);
       if (!eCoast) continue;
@@ -1299,31 +1299,38 @@ export function evaluateWartimeAiOperations(params: {
         );
         if (
           dist <= maxAmphibRange &&
-          navalTroops >= Math.max(3000, t.garrison * 1.05) &&
-          canCrossBySeaWithoutViolatingNeutralLand({
-            fromCoords: srcCoast.centroid,
-            toCoords: t.centroid,
-            fromId: srcCoast.id,
-            toId: t.id,
-            moverNationId: actorId,
-            territories: nextTerritories,
-            nations: nextNations,
-            relations: nextRelations,
-            wars,
-            navalFleets,
-          })
+          navalTroops >= Math.max(3000, t.garrison * 1.05)
         ) {
-          enemyCoastalTargets.push(t);
+          candidateCoastalTargets.push(t);
         }
       }
     }
-    enemyCoastalTargets.sort(
+    candidateCoastalTargets.sort(
       (a, b) =>
         scoreEnemyTarget(b, srcCoast.centroid) -
         scoreEnemyTarget(a, srcCoast.centroid)
     );
 
-    const amphibTarget = enemyCoastalTargets[0];
+    let amphibTarget: Territory | undefined;
+    for (const t of candidateCoastalTargets) {
+      if (
+        canCrossBySeaWithoutViolatingNeutralLand({
+          fromCoords: srcCoast.centroid,
+          toCoords: t.centroid,
+          fromId: srcCoast.id,
+          toId: t.id,
+          moverNationId: actorId,
+          territories: nextTerritories,
+          nations: nextNations,
+          relations: nextRelations,
+          wars,
+          navalFleets,
+        })
+      ) {
+        amphibTarget = t;
+        break;
+      }
+    }
     if (amphibTarget) {
       const remainingGarrison = Math.max(2500, srcCoast.garrison - navalTroops);
       writeTerritory(srcCoast.id, {

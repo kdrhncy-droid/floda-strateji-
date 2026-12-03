@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { getClockSpeedProfile } from '../engine/gameSettings';
 import { useGameStore } from '../store/useGameStore';
 import { useMultiplayerStore } from '../store/useMultiplayerStore';
@@ -11,10 +11,34 @@ interface UseSimulationLoopParams {
   isPausedByModal: boolean;
 }
 
+export interface SimulationLoopGateInput {
+  isInOnlineMatch: boolean;
+  screenState: GameScreenState;
+  speed: SpeedLevel;
+  isPausedByModal: boolean;
+  isDocumentHidden: boolean;
+}
+
+/**
+ * Pure gate deciding whether the single-player simulation clock should advance.
+ * Always halts when the app/tab is hidden in the background so time, AI, and
+ * CPU usage freeze cleanly when the player switches apps.
+ */
+export function shouldRunSimulationLoop(input: SimulationLoopGateInput): boolean {
+  if (input.isInOnlineMatch) return false;
+  if (input.screenState !== 'PLAYING') return false;
+  if (input.speed === 0) return false;
+  if (input.isPausedByModal) return false;
+  if (input.isDocumentHidden) return false;
+  return true;
+}
+
 /**
  * Atomic Real-Time with Pause simulation clock loop.
- * Uses adaptive setTimeout scheduling with a minimum 16ms browser frame headroom
- * so high speed levels (4x/5x) never starve input or canvas rendering.
+ * Offloads `computeGameTick` into the stateful simulation Web Worker (`advanceGameTickAsync`)
+ * with a minimum 16ms browser frame headroom so high speed levels (4x/5x) and large province
+ * maps never block canvas rendering or player input.
+ * Automatically suspends when the tab/PWA enters the background and resumes cleanly on return.
  * In online multiplayer, the authoritative server runs the clock instead.
  */
 export function useSimulationLoop({
@@ -23,13 +47,43 @@ export function useSimulationLoop({
   isPausedByModal,
 }: UseSimulationLoopParams): void {
   const isInOnlineMatch = useMultiplayerStore((s) => s.isInOnlineMatch);
+  const [isDocumentHidden, setIsDocumentHidden] = useState<boolean>(() =>
+    typeof document !== 'undefined' ? document.visibilityState === 'hidden' : false
+  );
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof window === 'undefined') return;
+
+    const handleVisibilityChange = () => {
+      setIsDocumentHidden(document.visibilityState === 'hidden');
+    };
+    const handlePageHide = () => {
+      setIsDocumentHidden(true);
+    };
+    const handlePageShow = () => {
+      setIsDocumentHidden(document.visibilityState === 'hidden');
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('pageshow', handlePageShow);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('pageshow', handlePageShow);
+    };
+  }, []);
 
   useEffect(() => {
     if (
-      isInOnlineMatch ||
-      screenState !== 'PLAYING' ||
-      speed === 0 ||
-      isPausedByModal
+      !shouldRunSimulationLoop({
+        isInOnlineMatch,
+        screenState,
+        speed,
+        isPausedByModal,
+        isDocumentHidden,
+      })
     ) {
       return;
     }
@@ -44,12 +98,26 @@ export function useSimulationLoop({
       if (cancelled) return;
       timerId = setTimeout(() => {
         if (cancelled) return;
-        const startedAt = performance.now();
-        performanceTelemetry.recordSimulationTick();
-        useGameStore.getState().advanceGameTick();
-        const elapsed = performance.now() - startedAt;
-        scheduleNext(Math.max(16, intervalMs - elapsed));
+        void runTickStep();
       }, delayMs);
+    };
+
+    const runTickStep = async () => {
+      if (cancelled) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return;
+      }
+      const startedAt = performance.now();
+      performanceTelemetry.recordSimulationTick();
+      const status = await useGameStore.getState().advanceGameTickAsync();
+      if (cancelled) return;
+      const elapsed = performance.now() - startedAt;
+      if (status === 'STALE') {
+        // Player executed an action during the off-thread tick: re-sync promptly without stalling
+        scheduleNext(16);
+        return;
+      }
+      scheduleNext(Math.max(16, intervalMs - elapsed));
     };
 
     scheduleNext(intervalMs);
@@ -58,5 +126,5 @@ export function useSimulationLoop({
       cancelled = true;
       if (timerId !== null) clearTimeout(timerId);
     };
-  }, [isInOnlineMatch, screenState, speed, isPausedByModal]);
+  }, [isInOnlineMatch, screenState, speed, isPausedByModal, isDocumentHidden]);
 }

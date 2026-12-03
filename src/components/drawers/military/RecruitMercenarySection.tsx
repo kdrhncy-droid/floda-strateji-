@@ -4,6 +4,7 @@ import {
   Clock,
   Coins,
   Gauge,
+  Lock,
   MapPin,
   Shield,
   Swords,
@@ -24,7 +25,17 @@ import {
   getGameSeason,
 } from "../../../engine/seasonSupplyAndAiProfile";
 import { ArmyModernizationCard } from "../ArmyModernizationCard";
-import { getArmyGenerationInfo } from "../../../data/world2026Data";
+import {
+  getArmyGenerationInfo,
+  getTechTreeForMode,
+} from "../../../data/world2026Data";
+import {
+  LAND_UNIT_CATALOG,
+  LAND_UNIT_LINE_LABELS,
+  LandUnitLine,
+  getLandUnitStats,
+  isLandUnitUnlocked,
+} from "../../../data/landUnitCatalog";
 import {
   BatchRecruitUnitMode,
   calculateMercenaryGoldCostForTroops,
@@ -55,7 +66,7 @@ export interface RecruitMercenarySectionProps {
   onSelectTerritory: (territoryId: string) => void;
   onRecruitUnit: (
     territoryId: string,
-    unitType: "infantry" | "armor" | "airDrone",
+    unitType: UnitType,
     amount: number,
     goldCost: number
   ) => void;
@@ -99,6 +110,9 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
 }) => {
   const [recruitmentTab, setRecruitmentTab] = useState<"REGULAR" | "MERCENARY">(
     "REGULAR"
+  );
+  const [unitLineFilter, setUnitLineFilter] = useState<"ALL" | LandUnitLine>(
+    "ALL"
   );
   const [batchUnitMode, setBatchUnitMode] =
     useState<BatchRecruitUnitMode>("MIXED");
@@ -167,96 +181,69 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
     );
   }, [activeRecruitCity, playerNation, seasonInfo, tick, gameMode]);
 
-  const unitGroups = [
-    {
-      groupTitle: "1. Hat · Piyade",
-      roleDesc: "Cephe hattını tutan yüksek savunmalı ana piyade kuvveti",
-      unitType: "infantry" as const,
-      title: activeArmyGen.infantryName,
-      shortName: activeArmyGen.infantryShort,
-      atk: 14 + modernizedTier * 5,
-      def: 16 + modernizedTier * 5,
-      spd: (4.5 + modernizedTier * 0.4).toFixed(1),
-      stationed:
-        activeRecruitCity?.units?.infantry ?? activeRecruitCity?.garrison ?? 0,
-      baseGold: calculateRecruitGoldCost("infantry", 1000, playerNation),
-      baseDays: calculateRecruitmentDurationDays(
-        1000,
-        "infantry",
-        activeRecruitCity,
-        playerNation
-      ),
-      regiments: [1000, 3000, 5000].map((amount) => ({
-        amount,
-        gold: calculateRecruitGoldCost("infantry", amount, playerNation),
-        days: calculateRecruitmentDurationDays(
-          amount,
-          "infantry",
+  const eraTechTree = useMemo(() => getTechTreeForMode(gameMode), [gameMode]);
+
+  const unitGroups = useMemo(() => {
+    return LAND_UNIT_CATALOG.map((def) => {
+      const stats = getLandUnitStats(def.id, modernizedTier, gameMode);
+      const isUnlocked = isLandUnitUnlocked(def.id, playerNation);
+      const reqTech = def.requiredTechId
+        ? eraTechTree.find((tc) => tc.id === def.requiredTechId)
+        : undefined;
+      const regimentSizes =
+        def.line === "FRONTLINE" ? [1000, 3000, 5000] : [1000, 2500, 5000];
+      const stationedCount =
+        def.id === "infantry"
+          ? activeRecruitCity?.units?.infantry ?? activeRecruitCity?.garrison ?? 0
+          : activeRecruitCity?.units?.[def.id] ?? 0;
+
+      return {
+        line: def.line,
+        groupTitle: LAND_UNIT_LINE_LABELS[def.line].title,
+        roleDesc: stats.specialtySummary,
+        counterBadge: stats.counterBadge,
+        unitType: def.id,
+        title: stats.name,
+        shortName: stats.shortName,
+        atk: stats.attack,
+        def: stats.defense,
+        spd: stats.speed.toFixed(1),
+        dailyUpkeepPer1k: stats.dailyUpkeepPer1k,
+        isUnlocked,
+        requiredTechName: reqTech?.shortTitle ?? reqTech?.name ?? def.requiredTechId,
+        stationed: stationedCount,
+        baseGold: calculateRecruitGoldCost(def.id, 1000, playerNation),
+        baseDays: calculateRecruitmentDurationDays(
+          1000,
+          def.id,
           activeRecruitCity,
           playerNation
         ),
-        label: `+${formatTroopsShort(amount)}`,
-      })),
-    },
-    {
-      groupTitle: "Kanat · Zırhlı & Süvari",
-      roleDesc: "Yüksek hız ve yarma gücüyle düşman kanatlarını dağıtan vurucu sınıf",
-      unitType: "armor" as const,
-      title: activeArmyGen.armorName,
-      shortName: activeArmyGen.armorShort,
-      atk: 20 + modernizedTier * 6,
-      def: 12 + modernizedTier * 4,
-      spd: (7.8 + modernizedTier * 0.6).toFixed(1),
-      stationed: activeRecruitCity?.units?.armor ?? 0,
-      baseGold: calculateRecruitGoldCost("armor", 1000, playerNation),
-      baseDays: calculateRecruitmentDurationDays(
-        1000,
-        "armor",
-        activeRecruitCity,
-        playerNation
-      ),
-      regiments: [1000, 2500, 5000].map((amount) => ({
-        amount,
-        gold: calculateRecruitGoldCost("armor", amount, playerNation),
-        days: calculateRecruitmentDurationDays(
+        regiments: regimentSizes.map((amount) => ({
           amount,
-          "armor",
-          activeRecruitCity,
-          playerNation
-        ),
-        label: `+${formatTroopsShort(amount)}`,
-      })),
-    },
-    {
-      groupTitle: "2. Hat · Topçu & Hava",
-      roleDesc: "Kale kuşatmalarını hızlandıran ağır ateş ve destek bataryaları",
-      unitType: "airDrone" as const,
-      title: activeArmyGen.airArtilleryName,
-      shortName: activeArmyGen.airArtilleryShort,
-      atk: 24 + modernizedTier * 7,
-      def: 8 + modernizedTier * 3,
-      spd: (3.8 + modernizedTier * 0.7).toFixed(1),
-      stationed: activeRecruitCity?.units?.airDrone ?? 0,
-      baseGold: calculateRecruitGoldCost("airDrone", 1000, playerNation),
-      baseDays: calculateRecruitmentDurationDays(
-        1000,
-        "airDrone",
-        activeRecruitCity,
-        playerNation
-      ),
-      regiments: [1000, 2500, 5000].map((amount) => ({
-        amount,
-        gold: calculateRecruitGoldCost("airDrone", amount, playerNation),
-        days: calculateRecruitmentDurationDays(
-          amount,
-          "airDrone",
-          activeRecruitCity,
-          playerNation
-        ),
-        label: `+${formatTroopsShort(amount)}`,
-      })),
-    },
-  ];
+          gold: calculateRecruitGoldCost(def.id, amount, playerNation),
+          days: calculateRecruitmentDurationDays(
+            amount,
+            def.id,
+            activeRecruitCity,
+            playerNation
+          ),
+          label: `+${formatTroopsShort(amount)}`,
+        })),
+      };
+    });
+  }, [
+    modernizedTier,
+    gameMode,
+    playerNation,
+    eraTechTree,
+    activeRecruitCity,
+  ]);
+
+  const visibleUnitGroups =
+    unitLineFilter === "ALL"
+      ? unitGroups
+      : unitGroups.filter((u) => u.line === unitLineFilter);
 
   const barracksLvl = activeRecruitCity?.buildings?.barracks ?? 0;
   const hearthLvl = activeRecruitCity?.buildings?.armyHearth ?? 0;
@@ -419,165 +406,230 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
             </div>
           </div>
 
-          {/* Large Illustrated Unit Cards (Matching NavalDockyardSection Stature) */}
+          {/* Large Illustrated Unit Cards (9 Land Unit Classes grouped by Tactical Line) */}
           {recruitmentTab === "REGULAR" ? (
-            <div className="grid grid-cols-1 gap-2.5">
-              {unitGroups.map((row) => {
-                const maxByGold =
-                  row.baseGold > 0
-                    ? Math.floor((playerNation.treasury / row.baseGold) * 1000)
-                    : 0;
-                const maxAffordable = Math.max(
-                  0,
-                  Math.min(
-                    25000,
-                    Math.floor(Math.min(maxByGold, playerNation.manpower) / 500) *
-                      500
-                  )
-                );
+            <div className="space-y-2.5">
+              {/* Compact Line Filter Strip (keeps 9 units super clean on mobile & desktop) */}
+              <div
+                role="tablist"
+                aria-label="Kara birimi hat filtresi"
+                className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-[#120e0a] border border-[#caa15a]/30"
+              >
+                {(
+                  [
+                    { id: "ALL" as const, label: `Tümü (${unitGroups.length})` },
+                    { id: "FRONTLINE" as const, label: "1. Hat (3)" },
+                    { id: "FLANK" as const, label: "Kanat (3)" },
+                    { id: "SUPPORT" as const, label: "Destek (3)" },
+                  ]
+                ).map((flt) => {
+                  const active = unitLineFilter === flt.id;
+                  return (
+                    <button
+                      key={flt.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      data-testid={`recruit-line-filter-${flt.id.toLowerCase()}`}
+                      onClick={() => setUnitLineFilter(flt.id)}
+                      className={`min-h-[30px] px-1.5 py-1 rounded-lg text-[10.5px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                        active
+                          ? "bg-[#c89d54] text-[#14100c] shadow"
+                          : "text-[#cfc3ae] hover:text-white hover:bg-[#231b13]"
+                      }`}
+                    >
+                      {flt.label}
+                    </button>
+                  );
+                })}
+              </div>
 
-                return (
-                  <div
-                    key={row.unitType}
-                    data-testid={`recruit-unit-card-${row.unitType}`}
-                    className="rounded-2xl bg-[#17120d] border border-[#caa15a]/40 overflow-hidden shadow-lg flex flex-col"
-                  >
-                    {/* Large Full-Width Oil-Painted Unit Artwork Banner */}
-                    <div className="relative">
-                      <UnitEraArtworkThumb
-                        unitType={row.unitType}
-                        gameMode={gameMode}
-                        tier={modernizedTier}
-                        alt={row.title}
-                        showEraPill
-                        className="w-full h-[120px] sm:h-[132px] rounded-none border-0 border-b border-[#caa15a]/35"
-                      />
-                      <div
-                        aria-hidden="true"
-                        className="absolute inset-0 bg-gradient-to-t from-[#14100c] via-black/30 to-black/15 pointer-events-none"
-                      />
-                      {/* Top-Left Unit Role Kicker */}
-                      <div className="absolute top-2 left-2.5 text-[10px] font-bold text-[#f3d285] bg-black/70 px-2 py-0.5 rounded-lg border border-[#caa15a]/40 pointer-events-none">
-                        {row.groupTitle}
-                      </div>
-                      {/* Top-Right Stationed Count */}
-                      <div className="absolute top-2 right-2.5 text-[10px] font-mono-num tabular-nums font-bold text-[#f3ead7] bg-black/70 px-2 py-0.5 rounded-lg border border-[#caa15a]/30 pointer-events-none">
-                        Şehirde {formatTroopsShort(row.stationed)}
-                      </div>
-                      {/* Bottom Title & Role Description over Scrim */}
-                      <div className="absolute bottom-2 inset-x-3 pointer-events-none">
-                        <h3 className="font-display text-base font-bold text-[#faf3e3] leading-tight drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
-                          {row.title}
-                        </h3>
-                        <p className="text-[10.5px] text-[#ded1ba] leading-snug truncate mt-0.5">
-                          {row.roleDesc}
-                        </p>
-                      </div>
-                    </div>
+              <div className="grid grid-cols-1 gap-2.5">
+                {visibleUnitGroups.map((row) => {
+                  const maxByGold =
+                    row.baseGold > 0
+                      ? Math.floor((playerNation.treasury / row.baseGold) * 1000)
+                      : 0;
+                  const maxAffordable = Math.max(
+                    0,
+                    Math.min(
+                      25000,
+                      Math.floor(Math.min(maxByGold, playerNation.manpower) / 500) *
+                        500
+                    )
+                  );
 
-                    {/* Card Body: 4-Stat Strip (Same Visual Grammar as NavalDockyardSection) + Regiment Buttons */}
-                    <div className="p-2.5 space-y-2">
-                      <div className="grid grid-cols-4 gap-1 text-[10px] font-mono-num tabular-nums">
-                        <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center">
-                          <span className="text-[9px] text-[#a89b84] flex items-center gap-0.5">
-                            <Swords className="w-2.5 h-2.5 text-rose-400" />
-                            Saldırı
+                  return (
+                    <div
+                      key={row.unitType}
+                      data-testid={`recruit-unit-card-${row.unitType}`}
+                      className={`rounded-2xl bg-[#17120d] border overflow-hidden shadow-lg flex flex-col ${
+                        row.isUnlocked
+                          ? "border-[#caa15a]/40"
+                          : "border-[#5a4b38]/40 opacity-85"
+                      }`}
+                    >
+                      {/* Large Full-Width Oil-Painted Unit Artwork Banner */}
+                      <div className="relative">
+                        <UnitEraArtworkThumb
+                          unitType={row.unitType}
+                          gameMode={gameMode}
+                          tier={modernizedTier}
+                          alt={row.title}
+                          showEraPill
+                          className={`w-full h-[112px] sm:h-[124px] rounded-none border-0 border-b border-[#caa15a]/35 ${
+                            row.isUnlocked ? "" : "grayscale brightness-75"
+                          }`}
+                        />
+                        <div
+                          aria-hidden="true"
+                          className="absolute inset-0 bg-gradient-to-t from-[#14100c] via-black/30 to-black/15 pointer-events-none"
+                        />
+                        {/* Top-Left Unit Role Kicker + Counter Badge */}
+                        <div className="absolute top-2 left-2.5 flex items-center gap-1.5 pointer-events-none">
+                          <span className="text-[10px] font-bold text-[#f3d285] bg-black/75 px-2 py-0.5 rounded-lg border border-[#caa15a]/40">
+                            {row.counterBadge}
                           </span>
-                          <strong className="text-[#f3ead7] text-[11.5px]">
-                            {row.atk}
-                          </strong>
+                          {!row.isUnlocked && (
+                            <span className="text-[9.5px] font-bold text-amber-200 bg-rose-950/85 px-1.5 py-0.5 rounded-lg border border-rose-500/50 inline-flex items-center gap-1">
+                              <Lock className="w-2.5 h-2.5" />
+                              {row.requiredTechName}
+                            </span>
+                          )}
                         </div>
-                        <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center">
-                          <span className="text-[9px] text-[#a89b84] flex items-center gap-0.5">
-                            <Shield className="w-2.5 h-2.5 text-sky-400" />
-                            Savunma
-                          </span>
-                          <strong className="text-[#f3ead7] text-[11.5px]">
-                            {row.def}
-                          </strong>
+                        {/* Top-Right Stationed Count */}
+                        <div className="absolute top-2 right-2.5 text-[10px] font-mono-num tabular-nums font-bold text-[#f3ead7] bg-black/70 px-2 py-0.5 rounded-lg border border-[#caa15a]/30 pointer-events-none">
+                          Şehirde {formatTroopsShort(row.stationed)}
                         </div>
-                        <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center">
-                          <span className="text-[9px] text-[#a89b84] flex items-center gap-0.5">
-                            <Gauge className="w-2.5 h-2.5 text-emerald-400" />
-                            Hız
-                          </span>
-                          <strong className="text-emerald-300 text-[11.5px]">
-                            {row.spd}
-                          </strong>
-                        </div>
-                        <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center">
-                          <span className="text-[9px] text-[#a89b84] flex items-center gap-0.5">
-                            <Clock className="w-2.5 h-2.5 text-amber-300" />
-                            Eğitim
-                          </span>
-                          <strong className="text-amber-200 text-[11.5px]">
-                            {row.baseDays}g
-                          </strong>
+                        {/* Bottom Title & Role Description over Scrim */}
+                        <div className="absolute bottom-2 inset-x-3 pointer-events-none">
+                          <h3 className="font-display text-base font-bold text-[#faf3e3] leading-tight drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
+                            {row.title}
+                          </h3>
+                          <p className="text-[10.5px] text-[#ded1ba] leading-snug truncate mt-0.5">
+                            {row.roleDesc}
+                          </p>
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-4 gap-1.5">
-                        {row.regiments.map((reg) => {
-                          const affordable =
-                            !activeRecruitCity.isOccupied &&
-                            playerNation.treasury >= reg.gold &&
-                            playerNation.manpower >= reg.amount;
-                          return (
-                            <button
-                              key={reg.amount}
-                              type="button"
-                              disabled={!affordable}
-                              onClick={() =>
-                                onRecruitUnit(
-                                  activeRecruitCity.id,
-                                  row.unitType,
-                                  reg.amount,
-                                  reg.gold
-                                )
-                              }
-                              className={`min-h-[42px] px-1 py-1 rounded-xl border text-center transition-colors cursor-pointer ${
-                                affordable
-                                  ? "bg-[#120e0a] hover:bg-[#282016] border-[#caa15a]/45 hover:border-[#e0b86e] text-[#f3ead7]"
-                                  : "bg-[#0d0a07] border-[#caa15a]/15 text-[#6e624f] cursor-not-allowed"
-                              }`}
-                            >
-                              <div className="text-[11px] font-extrabold text-emerald-400 leading-tight">
-                                {reg.label}
-                              </div>
-                              <div className="text-[9.5px] font-mono-num tabular-nums text-[#c5b79e] leading-tight">
-                                {reg.gold}A · {reg.days}g
-                              </div>
-                            </button>
-                          );
-                        })}
-                        {onBatchRecruitUnits && (
-                          <button
-                            type="button"
-                            data-testid={`military-max-${row.unitType}`}
-                            onClick={() =>
-                              onBatchRecruitUnits(
-                                "SINGLE_MAX",
-                                row.unitType,
-                                activeRecruitCity.id
-                              )
-                            }
-                            className="min-h-[42px] px-1 py-1 rounded-xl bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:brightness-105 text-[#14100c] text-center transition-colors cursor-pointer shadow"
-                          >
-                            <div className="text-[10.5px] font-extrabold leading-tight">
-                              Maks Bas
-                            </div>
-                            <div className="text-[9.5px] font-mono-num tabular-nums font-bold opacity-90 leading-tight">
-                              {maxAffordable >= 500
-                                ? `+${formatTroopsShort(maxAffordable)}`
-                                : row.shortName}
-                            </div>
-                          </button>
+                      {/* Card Body: 4-Stat Strip + Upkeep + Regiment Buttons */}
+                      <div className="p-2.5 space-y-2">
+                        <div className="grid grid-cols-4 gap-1 text-[10px] font-mono-num tabular-nums">
+                          <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center">
+                            <span className="text-[9px] text-[#a89b84] flex items-center gap-0.5">
+                              <Swords className="w-2.5 h-2.5 text-rose-400" />
+                              Saldırı
+                            </span>
+                            <strong className="text-[#f3ead7] text-[11.5px]">
+                              {row.atk}
+                            </strong>
+                          </div>
+                          <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center">
+                            <span className="text-[9px] text-[#a89b84] flex items-center gap-0.5">
+                              <Shield className="w-2.5 h-2.5 text-sky-400" />
+                              Savunma
+                            </span>
+                            <strong className="text-[#f3ead7] text-[11.5px]">
+                              {row.def}
+                            </strong>
+                          </div>
+                          <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center">
+                            <span className="text-[9px] text-[#a89b84] flex items-center gap-0.5">
+                              <Gauge className="w-2.5 h-2.5 text-emerald-400" />
+                              Hız
+                            </span>
+                            <strong className="text-emerald-300 text-[11.5px]">
+                              {row.spd}
+                            </strong>
+                          </div>
+                          <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center">
+                            <span className="text-[9px] text-[#a89b84] flex items-center gap-0.5">
+                              <Clock className="w-2.5 h-2.5 text-amber-300" />
+                              Eğitim · Bakım
+                            </span>
+                            <strong className="text-amber-200 text-[10.5px]">
+                              {row.baseDays}g · {row.dailyUpkeepPer1k.toFixed(1)}A
+                            </strong>
+                          </div>
+                        </div>
+
+                        {!row.isUnlocked ? (
+                          <div className="px-2.5 py-2 rounded-xl bg-[#120e0a] border border-rose-500/30 text-[10.5px] text-amber-200 flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 font-semibold">
+                              <Lock className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                              <span>
+                                Teknoloji Gerekli: <strong>{row.requiredTechName}</strong>
+                              </span>
+                            </span>
+                            <span className="font-mono-num text-[10px] text-[#b8a990] shrink-0">
+                              {row.baseGold}A / 1B
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-4 gap-1.5">
+                            {row.regiments.map((reg) => {
+                              const affordable =
+                                !activeRecruitCity.isOccupied &&
+                                playerNation.treasury >= reg.gold &&
+                                playerNation.manpower >= reg.amount;
+                              return (
+                                <button
+                                  key={reg.amount}
+                                  type="button"
+                                  disabled={!affordable}
+                                  onClick={() =>
+                                    onRecruitUnit(
+                                      activeRecruitCity.id,
+                                      row.unitType,
+                                      reg.amount,
+                                      reg.gold
+                                    )
+                                  }
+                                  className={`min-h-[42px] px-1 py-1 rounded-xl border text-center transition-colors cursor-pointer ${
+                                    affordable
+                                      ? "bg-[#120e0a] hover:bg-[#282016] border-[#caa15a]/45 hover:border-[#e0b86e] text-[#f3ead7]"
+                                      : "bg-[#0d0a07] border-[#caa15a]/15 text-[#6e624f] cursor-not-allowed"
+                                  }`}
+                                >
+                                  <div className="text-[11px] font-extrabold text-emerald-400 leading-tight">
+                                    {reg.label}
+                                  </div>
+                                  <div className="text-[9.5px] font-mono-num tabular-nums text-[#c5b79e] leading-tight">
+                                    {reg.gold}A · {reg.days}g
+                                  </div>
+                                </button>
+                              );
+                            })}
+                            {onBatchRecruitUnits && (
+                              <button
+                                type="button"
+                                data-testid={`military-max-${row.unitType}`}
+                                onClick={() =>
+                                  onBatchRecruitUnits(
+                                    "SINGLE_MAX",
+                                    row.unitType,
+                                    activeRecruitCity.id
+                                  )
+                                }
+                                className="min-h-[42px] px-1 py-1 rounded-xl bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:brightness-105 text-[#14100c] text-center transition-colors cursor-pointer shadow"
+                              >
+                                <div className="text-[10.5px] font-extrabold leading-tight">
+                                  Maks Bas
+                                </div>
+                                <div className="text-[9.5px] font-mono-num tabular-nums font-bold opacity-90 leading-tight">
+                                  {maxAffordable >= 500
+                                    ? `+${formatTroopsShort(maxAffordable)}`
+                                    : row.shortName}
+                                </div>
+                              </button>
+                            )}
+                          </div>
                         )}
                       </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           ) : (
             /* Large Illustrated Mercenary Company Cards */

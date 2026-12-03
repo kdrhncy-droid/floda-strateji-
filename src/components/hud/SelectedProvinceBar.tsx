@@ -1280,7 +1280,9 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
                 }
               }}
               title={
-                gameMode === 'EMPIRES_1440'
+                gameMode === 'EMPIRES_1440' ||
+                gameMode === 'EMPIRES_1512' ||
+                gameMode === 'SICK_MAN_1876'
                   ? 'Asker Bas: Piyade, Süvari, Topçu ve Toplu Asker Basma'
                   : gameMode === 'WW2_1934'
                     ? 'Asker Bas: Piyade, Zırhlı, Topçu/Hava ve Toplu Asker Basma'
