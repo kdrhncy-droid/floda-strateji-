@@ -37,6 +37,15 @@ import {
   canMaintainStationedArmy,
   getStationedArmyForOwner,
 } from '../core/stationedArmyHelpers';
+import {
+  deductFromProvinceOwnArmy,
+  fitUnitsToTargetTroops,
+  getOwnerStationedStacks,
+  getProvinceOwnArmies,
+  mergeProvinceArmiesInPlace,
+  splitProvinceArmyInHalf,
+} from '../core/separateArmiesHelpers';
+import { subtractUnitCompositions } from '../core/unitHelpers';
 import { cleanProvinceName } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
 import { EmpireActionPatch } from './empireActionTypes';
@@ -65,6 +74,7 @@ export function executeArmyMoveDomain(params: {
   newsEvents: WorldNewsEvent[];
   speed: SpeedLevel;
   forceDeclareWar?: boolean;
+  armyStackId?: string | null;
 }): EmpireActionPatch {
   const {
     fromId,
@@ -82,6 +92,7 @@ export function executeArmyMoveDomain(params: {
     newsEvents,
     speed,
     forceDeclareWar = false,
+    armyStackId = null,
   } = params;
 
   const fromT = territories[fromId];
@@ -128,6 +139,7 @@ export function executeArmyMoveDomain(params: {
         fromId,
         toId,
         targetNationId: toT.ownerId,
+        ...(armyStackId ? { armyStackId } : {}),
       },
       armyOrderSourceId: null,
       toastMessage: `${targetRelOwner?.name || 'Yabancı Devlet'} ile savaşta değilsiniz! Sınır ötesi harekat için Savaş İlanını onaylayın.`,
@@ -181,8 +193,25 @@ export function executeArmyMoveDomain(params: {
   const [firstHopId, ...remainingHops] = route.hops;
   const firstHopTerr = territories[firstHopId];
 
+  const ownStacks = !usingStationedArmy ? getProvinceOwnArmies(fromT) : [];
+  const matchedOwnStack =
+    !usingStationedArmy && armyStackId
+      ? ownStacks.find((s) => s.id === armyStackId) || null
+      : null;
+  const playerStationedStacks = usingStationedArmy
+    ? getOwnerStationedStacks(fromT, playerNationId)
+    : [];
+  const matchedStationedStack =
+    usingStationedArmy && armyStackId
+      ? playerStationedStacks.find((s) => s.id === armyStackId) || null
+      : null;
+
   const availableSourceTroops = usingStationedArmy
-    ? playerStationed!.troops
+    ? matchedStationedStack
+      ? matchedStationedStack.troops
+      : playerStationed!.troops
+    : matchedOwnStack
+    ? matchedOwnStack.troops
     : fromT.garrison;
 
   if (availableSourceTroops < MIN_MARCH_TROOPS) {
@@ -292,45 +321,84 @@ export function executeArmyMoveDomain(params: {
     }
   }
 
-  const sourceUnits = usingStationedArmy
-    ? playerStationed!.units || {
-        infantry: playerStationed!.troops,
-        armor: 0,
-        airDrone: 0,
-      }
-    : fromT.units || { infantry: fromT.garrison, armor: 0, airDrone: 0 };
-  const sentUnits = scaleUnits(
-    sourceUnits,
+  let workingNations: Record<string, Nation> = { ...nations };
+
+  let sentUnits = scaleUnits(
+    fromT.units || { infantry: fromT.garrison, armor: 0, airDrone: 0 },
     sendTroops / Math.max(1, availableSourceTroops)
   );
-  const remainingUnits = {
-    infantry: Math.max(0, sourceUnits.infantry - sentUnits.infantry),
-    armor: Math.max(0, sourceUnits.armor - sentUnits.armor),
-    airDrone: Math.max(0, sourceUnits.airDrone - sentUnits.airDrone),
-  };
-
-  let workingNations: Record<string, Nation> = { ...nations };
+  let movedDonorNationId: string | undefined;
+  let movedTechMultOverride: number | undefined;
+  let movedModTierOverride: number | undefined;
 
   const updatedFromTerritory: Territory = usingStationedArmy
     ? (() => {
-        const remTroops = Math.max(0, playerStationed!.troops - sendTroops);
+        if (matchedStationedStack) {
+          sentUnits = fitUnitsToTargetTroops(matchedStationedStack.units, sendTroops);
+          movedDonorNationId = matchedStationedStack.donorNationId;
+          movedTechMultOverride = matchedStationedStack.techMultiplierOverride;
+          movedModTierOverride = matchedStationedStack.modernizedTierOverride;
+          const remTroops = Math.max(0, matchedStationedStack.troops - sendTroops);
+          const remUnits = fitUnitsToTargetTroops(
+            subtractUnitCompositions(matchedStationedStack.units, sentUnits),
+            remTroops
+          );
+          const nextList = (fromT.stationedArmies || [])
+            .map((st) =>
+              st.id === matchedStationedStack.id
+                ? { ...st, troops: remTroops, units: remUnits }
+                : st
+            )
+            .filter((st) => st.troops > 0);
+          return {
+            ...fromT,
+            stationedArmies: nextList.length > 0 ? nextList : undefined,
+          };
+        }
+
+        const sourceUnits = playerStationed!.units || {
+          infantry: playerStationed!.troops,
+          armor: 0,
+          airDrone: 0,
+        };
+        sentUnits = fitUnitsToTargetTroops(sourceUnits, sendTroops);
+        movedDonorNationId = playerStationed!.donorNationId;
+        movedTechMultOverride = playerStationed!.techMultiplierOverride;
+        movedModTierOverride = playerStationed!.modernizedTierOverride;
+        let toDeduct = sendTroops;
         const nextList = (fromT.stationedArmies || [])
-          .map((st) =>
-            st.ownerId === playerNationId
-              ? { ...st, troops: remTroops, units: remainingUnits }
-              : st
-          )
+          .map((st) => {
+            if (st.ownerId !== playerNationId || toDeduct <= 0) return st;
+            const take = Math.min(st.troops, toDeduct);
+            toDeduct -= take;
+            const rem = st.troops - take;
+            return {
+              ...st,
+              troops: rem,
+              units: fitUnitsToTargetTroops(
+                subtractUnitCompositions(st.units, fitUnitsToTargetTroops(st.units, take)),
+                rem
+              ),
+            };
+          })
           .filter((st) => st.troops > 0);
         return {
           ...fromT,
           stationedArmies: nextList.length > 0 ? nextList : undefined,
         };
       })()
-    : {
-        ...fromT,
-        garrison: Math.max(0, fromT.garrison - sendTroops),
-        units: remainingUnits,
-      };
+    : (() => {
+        const deducted = deductFromProvinceOwnArmy(
+          fromT,
+          sendTroops,
+          matchedOwnStack?.id
+        );
+        sentUnits = deducted.sentUnits;
+        movedDonorNationId = deducted.donorNationId;
+        movedTechMultOverride = deducted.techMultiplierOverride;
+        movedModTierOverride = deducted.modernizedTierOverride;
+        return deducted.updatedTerritory;
+      })();
 
   let workingTerritories: Record<string, Territory> = {
     ...territories,
@@ -352,6 +420,9 @@ export function executeArmyMoveDomain(params: {
       troops: sendTroops,
       units: sentUnits,
       progress: 0,
+      ...(movedDonorNationId ? { donorNationId: movedDonorNationId } : {}),
+      ...(movedTechMultOverride ? { techMultiplierOverride: movedTechMultOverride } : {}),
+      ...(movedModTierOverride ? { modernizedTierOverride: movedModTierOverride } : {}),
       isAttack: Boolean(
         firstHopTerr &&
           firstHopTerr.ownerId !== playerNationId &&
@@ -1157,20 +1228,8 @@ export function mergeNeighborArmiesDomain(params: {
     const sendable = Math.floor(nb.garrison - reserve);
     if (sendable < MIN_MARCH_TROOPS) continue;
 
-    const ratio = sendable / Math.max(1, nb.garrison);
-    const srcUnits = nb.units || { infantry: nb.garrison, armor: 0, airDrone: 0 };
-    const sentUnits = scaleUnits(srcUnits, ratio);
-    const remainingUnits = {
-      infantry: Math.max(0, srcUnits.infantry - sentUnits.infantry),
-      armor: Math.max(0, srcUnits.armor - sentUnits.armor),
-      airDrone: Math.max(0, srcUnits.airDrone - sentUnits.airDrone),
-    };
-
-    nextTerritories[nbId] = {
-      ...nb,
-      garrison: Math.max(0, nb.garrison - sendable),
-      units: remainingUnits,
-    };
+    const deducted = deductFromProvinceOwnArmy(nb, sendable);
+    nextTerritories[nbId] = deducted.updatedTerritory;
 
     addedMovements.push({
       id: `mv_merge_${Date.now()}_${nbId}_${Math.random().toString(36).slice(2, 6)}`,
@@ -1178,17 +1237,41 @@ export function mergeNeighborArmiesDomain(params: {
       fromTerritoryId: nbId,
       toTerritoryId: targetTerritoryId,
       finalDestinationId: targetTerritoryId,
-      troops: sendable,
-      units: sentUnits,
+      troops: deducted.movedTroops,
+      units: deducted.sentUnits,
       progress: 0,
       isAttack: false,
+      mergeOnArrival: true,
+      ...(deducted.donorNationId ? { donorNationId: deducted.donorNationId } : {}),
+      ...(deducted.techMultiplierOverride
+        ? { techMultiplierOverride: deducted.techMultiplierOverride }
+        : {}),
+      ...(deducted.modernizedTierOverride
+        ? { modernizedTierOverride: deducted.modernizedTierOverride }
+        : {}),
     });
 
-    totalMergedTroops += sendable;
+    totalMergedTroops += deducted.movedTroops;
     mergedSourceCount++;
   }
 
+  // Also merge any separate local stacks already standing inside target province!
+  const localMerge = mergeProvinceArmiesInPlace(
+    nextTerritories[targetTerritoryId] || target,
+    playerNationId
+  );
+  if (localMerge.mergedCount >= 2) {
+    nextTerritories[targetTerritoryId] = localMerge.updatedTerritory;
+  }
+
   if (addedMovements.length === 0) {
+    if (localMerge.mergedCount >= 2) {
+      sound.playClick();
+      return {
+        territories: nextTerritories,
+        toastMessage: `${target.name} şehrindeki ${localMerge.mergedCount} ayrı ordu tek komuta altında birleştirildi (${localMerge.totalTroops.toLocaleString('tr-TR')} asker).`,
+      };
+    }
     return {
       toastMessage:
         'Komşu eyaletlerde birleştirilebilecek güvenli yedek birlik yok (Savaş/kuşatma altındaki veya yalnız sınır nöbetçileri yerinde kalır).',
@@ -1345,11 +1428,32 @@ export function gatherAllArmiesToTerritoryDomain(params: {
     };
 
     if (isOwnProvince) {
-      nextTerritories[srcTerr.id] = {
-        ...srcTerr,
-        garrison: Math.max(0, srcTerr.garrison - sendTroops),
-        units: remainingUnits,
-      };
+      const deducted = deductFromProvinceOwnArmy(srcTerr, sendTroops);
+      nextTerritories[srcTerr.id] = deducted.updatedTerritory;
+      addedMovements.push({
+        id: `mv_gather_${Date.now()}_${gatheredSourceCount}_${srcTerr.id}`,
+        ownerId: playerNationId,
+        fromTerritoryId: srcTerr.id,
+        toTerritoryId: firstHopId,
+        routeQueue: remainingHops,
+        finalDestinationId: targetTerritoryId,
+        troops: deducted.movedTroops,
+        units: deducted.sentUnits,
+        progress: 0,
+        isNaval: isNavalLeg || undefined,
+        isAttack: false,
+        mergeOnArrival: true,
+        ...(deducted.donorNationId ? { donorNationId: deducted.donorNationId } : {}),
+        ...(deducted.techMultiplierOverride
+          ? { techMultiplierOverride: deducted.techMultiplierOverride }
+          : {}),
+        ...(deducted.modernizedTierOverride
+          ? { modernizedTierOverride: deducted.modernizedTierOverride }
+          : {}),
+      });
+      totalGatheredTroops += deducted.movedTroops;
+      gatheredSourceCount += 1;
+      continue;
     } else {
       const remSt = Math.max(0, availTroops - sendTroops);
       const nextStList = (srcTerr.stationedArmies || [])
@@ -1377,6 +1481,7 @@ export function gatherAllArmiesToTerritoryDomain(params: {
       progress: 0,
       isNaval: isNavalLeg || undefined,
       isAttack: false,
+      mergeOnArrival: true,
     });
 
     totalGatheredTroops += sendTroops;
@@ -1433,14 +1538,8 @@ export function disbandArmyDomain(params: {
       : Math.max(0, Math.floor(terr.garrison * ratio));
   if (disbandedTroops <= 0) return {};
 
-  const remainingTroops = Math.max(0, terr.garrison - disbandedTroops);
-  const srcUnits = terr.units || { infantry: terr.garrison, armor: 0, airDrone: 0 };
-  const remainingUnits =
-    remainingTroops === 0
-      ? { infantry: 0, armor: 0, airDrone: 0 }
-      : scaleUnits(srcUnits, remainingTroops / Math.max(1, terr.garrison));
-
-  const refundedManpower = Math.round(disbandedTroops * 0.75);
+  const deducted = deductFromProvinceOwnArmy(terr, disbandedTroops);
+  const refundedManpower = Math.round(deducted.movedTroops * 0.75);
   sound.playClick();
 
   return {
@@ -1453,12 +1552,98 @@ export function disbandArmyDomain(params: {
     },
     territories: {
       ...territories,
-      [territoryId]: {
-        ...terr,
-        garrison: remainingTroops,
-        units: remainingUnits,
-      },
+      [territoryId]: deducted.updatedTerritory,
     },
-    toastMessage: `${terr.name}: ${disbandedTroops.toLocaleString('tr-TR')} asker silindi/terhis edildi (+${refundedManpower.toLocaleString('tr-TR')} İnsan Gücü rezerve iade edildi).`,
+    toastMessage: `${terr.name}: ${deducted.movedTroops.toLocaleString('tr-TR')} asker silindi/terhis edildi (+${refundedManpower.toLocaleString('tr-TR')} İnsan Gücü rezerve iade edildi).`,
+  };
+}
+
+/**
+ * Merges all separate armies standing in the SAME province (`territoryId`) into ONE unified army.
+ */
+export function mergeProvinceArmiesDomain(params: {
+  territoryId: string;
+  territories: Record<string, Territory>;
+  battles: ActiveBattle[];
+  playerNationId: string;
+}): EmpireActionPatch {
+  const { territoryId, territories, battles, playerNationId } = params;
+  const terr = territories[territoryId];
+  if (!terr) return {};
+
+  if (terr.siege || battles.some((b) => b.territoryId === territoryId)) {
+    return {
+      toastMessage: 'Aktif muharebe veya kuşatma sırasında ordular birleştirilemez!',
+    };
+  }
+
+  const res = mergeProvinceArmiesInPlace(terr, playerNationId);
+  if (res.mergedCount < 2) {
+    return {
+      toastMessage: 'Bu şehirde birleştirilecek birden fazla ayrı ordu bulunmuyor.',
+    };
+  }
+
+  sound.playClick();
+  return {
+    territories: {
+      ...territories,
+      [territoryId]: res.updatedTerritory,
+    },
+    toastMessage: `${cleanProvinceName(terr.name)}: ${res.mergedCount} ayrı ordu tek komuta altında birleştirildi (${res.totalTroops.toLocaleString('tr-TR')} asker).`,
+  };
+}
+
+/**
+ * Splits the selected (or largest) army standing in `territoryId` into TWO equal independent armies (`50% / 50%`)
+ * right in the same province without marching anywhere.
+ */
+export function splitProvinceArmyDomain(params: {
+  territoryId: string;
+  armyStackId?: string | null;
+  territories: Record<string, Territory>;
+  battles: ActiveBattle[];
+  playerNationId: string;
+}): EmpireActionPatch {
+  const {
+    territoryId,
+    armyStackId = null,
+    territories,
+    battles,
+    playerNationId,
+  } = params;
+  const terr = territories[territoryId];
+  if (!terr) return {};
+
+  if (terr.siege || battles.some((b) => b.territoryId === territoryId)) {
+    return {
+      toastMessage: 'Aktif muharebe veya kuşatma sırasında ordu ikiye bölünemez!',
+    };
+  }
+
+  const isOwn = terr.ownerId === playerNationId;
+  const playerStationed = !isOwn
+    ? getStationedArmyForOwner(terr, playerNationId)
+    : null;
+  if (!isOwn && !playerStationed) {
+    return {
+      toastMessage: 'Yalnızca kendi ordularınızı ikiye bölebilirsiniz.',
+    };
+  }
+
+  const splitRes = splitProvinceArmyInHalf(terr, armyStackId, playerNationId);
+  if (!splitRes) {
+    return {
+      toastMessage: 'İkiye bölünecek yeterli büyüklükte bir ordu bulunamadı.',
+    };
+  }
+
+  sound.playClick();
+  return {
+    territories: {
+      ...territories,
+      [territoryId]: splitRes.updatedTerritory,
+    },
+    toastMessage: `${cleanProvinceName(terr.name)}: Ordu ikiye bölündü (${splitRes.firstTroops.toLocaleString('tr-TR')} + ${splitRes.secondTroops.toLocaleString('tr-TR')} asker · ×${splitRes.totalStacksAfter} Ordu).`,
   };
 }

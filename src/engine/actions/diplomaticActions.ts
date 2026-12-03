@@ -641,6 +641,86 @@ export function executeDiplomaticActionDomain(params: {
     };
   }
 
+  if (action === 'KICK_ALLY') {
+    if (!currentRel.isAllied && !currentRel.allianceType) {
+      return {
+        toast: `${target.name} ile feshedilecek aktif bir müttefiklik bulunmuyor.`,
+      };
+    }
+
+    sound.playClick();
+    const updatedRelations = {
+      ...relations,
+      [key]: {
+        ...currentRel,
+        isAllied: false,
+        allianceType: null,
+        allianceExpiresAtTick: undefined,
+        hasMilitaryAccess: false,
+        militaryAccessExpiresAtTick: undefined,
+        truceUntilTick: Math.max(
+          currentRel.truceUntilTick || 0,
+          tick + BROKEN_ALLIANCE_TRUCE_TICKS
+        ),
+        score: Math.max(-100, currentRel.score - 25),
+      },
+    };
+
+    // If player is a war leader sharing a coalition war with this kicked ally, remove them from our coalition side
+    let warsModified = false;
+    const nextWars = wars.map((w) => {
+      if (
+        w.attackerId === playerNationId &&
+        targetNationId !== playerNationId &&
+        targetNationId !== w.defenderId &&
+        w.attackers.includes(targetNationId)
+      ) {
+        warsModified = true;
+        return {
+          ...w,
+          attackers: w.attackers.filter((id) => id !== targetNationId),
+        };
+      }
+      if (
+        w.defenderId === playerNationId &&
+        targetNationId !== playerNationId &&
+        targetNationId !== w.attackerId &&
+        w.defenders.includes(targetNationId)
+      ) {
+        warsModified = true;
+        return {
+          ...w,
+          defenders: w.defenders.filter((id) => id !== targetNationId),
+        };
+      }
+      return w;
+    });
+
+    const clonedTerrs = { ...territories };
+    const evac = evacuateInvalidStationedArmies({
+      territories: clonedTerrs,
+      nations,
+      relations: updatedRelations,
+      wars: warsModified ? nextWars : wars,
+      playerNationId,
+    });
+
+    return {
+      ...(evac.evacuatedCount > 0 ? { territories: clonedTerrs } : {}),
+      ...(warsModified ? { wars: nextWars } : {}),
+      relations: updatedRelations,
+      newsEvents: prependNews(
+        newsEvents,
+        tick,
+        gameMode,
+        `${playerNation.name}, ${target.name} Devletini İttifaktan Çıkardı`,
+        `${playerNation.name} tek taraflı kararla ${target.name} ile müttefikliği feshetti (${BROKEN_ALLIANCE_TRUCE_TICKS} gün zorunlu ateşkes).`,
+        'COALITION'
+      ),
+      toast: `${target.name} ittifaktan kovuldu! (-25 İlişki, ${BROKEN_ALLIANCE_TRUCE_TICKS} gün zorunlu ateşkes)`,
+    };
+  }
+
   if (action === 'RENEW_ALLIANCE') {
     if (!currentRel.isAllied && !currentRel.allianceType) {
       return { toast: `${target.name} ile yenilenecek aktif bir ittifak bulunmuyor.` };

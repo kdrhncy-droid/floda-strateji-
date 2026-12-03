@@ -2,6 +2,7 @@ import {
   ActiveBattle,
   ActiveNavalBattle,
   ActiveWar,
+  AiCommanderDomainScope,
   AiCommanderStance,
   AnnualNewspaperEdition,
   ArmyMovement,
@@ -37,6 +38,7 @@ import {
   isAtWar,
 } from '../simulationEngine';
 import { computeArmyCombatQualityProfile } from '../core/combatAndNavalCalc';
+import { REBEL_RECAPTURE_UNREST } from '../core/rebelHelpers';
 import { GameSettings } from '../gameSettings';
 import { normalizeCampaignDifficulty } from '../campaignDifficulty';
 
@@ -75,6 +77,7 @@ export interface GameTickInput {
   settings: GameSettings;
   aiCommanderEnabled?: boolean;
   aiCommanderStance?: AiCommanderStance;
+  aiCommanderScope?: AiCommanderDomainScope;
   activeIncomingOffer?: IncomingDiplomaticOffer | null;
   activeIncomingOffers?: IncomingDiplomaticOffer[];
   activeEnemyPeaceDictate?: EnemyPeaceDictateOffer | null;
@@ -299,6 +302,7 @@ export interface TickContext {
     conquerorId: string;
     survivors: number;
     survivingUnits: UnitComposition;
+    techMultiplierOverride?: number;
     originTerritoryId?: string;
     unrestSpike: number;
     wallHp?: number;
@@ -457,6 +461,7 @@ export function createTickContext(input: GameTickInput): TickContext {
         conquerorId,
         survivors,
         survivingUnits,
+        techMultiplierOverride,
         originTerritoryId,
         unrestSpike,
         wallHp,
@@ -486,6 +491,7 @@ export function createTickContext(input: GameTickInput): TickContext {
           ownerId: liberatedAllyId,
           isCapital: wasEliminated ? true : target.isCapital,
           garrison: localMilitia,
+          ownArmies: undefined,
           units: { infantry: localMilitia, armor: 0, airDrone: 0 },
           unrest: Math.max(0, target.unrest - 15),
           assimilation: 100,
@@ -556,13 +562,31 @@ export function createTickContext(input: GameTickInput): TickContext {
         isCoreForConqueror ||
         preOccupationOwnerId === conquerorId ||
         target.rebelledFromOwnerId === conquerorId;
+      // v1.7.0 Ülkesiz isyan: whoever takes the province ends the insurgency (militia is destroyed)
+      const wasRebelHeld = Boolean(target.rebelHeld);
+      const rebelRecapture = wasRebelHeld && previousOwnerId === conquerorId;
       ctx.writeTerritory(target.id, {
         ...target,
         ownerId: conquerorId,
         isCapital: false,
+        rebelHeld: undefined,
+        rebelHeldSinceTick: undefined,
         garrison: survivors,
+        ownArmies:
+          typeof techMultiplierOverride === 'number' && techMultiplierOverride > 0
+            ? [
+                {
+                  id: `arm_${target.id}_conq`,
+                  troops: survivors,
+                  units: survivingUnits,
+                  techMultiplierOverride,
+                },
+              ]
+            : undefined,
         units: survivingUnits,
-        unrest: isRightfulOwner
+        unrest: rebelRecapture
+          ? REBEL_RECAPTURE_UNREST
+          : isRightfulOwner
           ? Math.max(0, target.unrest - 10)
           : Math.min(80, target.unrest + unrestSpike),
         assimilation: isCoreForConqueror

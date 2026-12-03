@@ -2,6 +2,7 @@ import React from "react";
 import { Anchor, Bot, Crosshair, Navigation } from "lucide-react";
 import {
   ActiveBattle,
+  AiCommanderDomainScope,
   AiCommanderStance,
   ArmyMovement,
   Nation,
@@ -25,6 +26,7 @@ export interface ForcesFrontSectionProps {
   totalStandingArmy: number;
   aiCommanderEnabled: boolean;
   aiCommanderStance: AiCommanderStance;
+  aiCommanderScope?: AiCommanderDomainScope;
   onSelectTerritory: (territoryId: string) => void;
   onSelectSeaArmy?: (seaArmyId: string) => void;
   onStartArmyOrderMode: (territoryId: string) => void;
@@ -33,6 +35,7 @@ export interface ForcesFrontSectionProps {
   onGatherAllArmies?: (territoryId: string, moveRatio?: number) => void;
   onToggleAiCommander?: () => void;
   onSetAiCommanderStance?: (stance: AiCommanderStance) => void;
+  onSetAiCommanderScope?: (scope: AiCommanderDomainScope) => void;
   onOpenRecruitTab: () => void;
   onClose: () => void;
 }
@@ -50,6 +53,7 @@ export const ForcesFrontSection: React.FC<ForcesFrontSectionProps> = ({
   totalStandingArmy,
   aiCommanderEnabled,
   aiCommanderStance,
+  aiCommanderScope = "BOTH",
   onSelectTerritory,
   onSelectSeaArmy,
   onStartArmyOrderMode,
@@ -58,6 +62,7 @@ export const ForcesFrontSection: React.FC<ForcesFrontSectionProps> = ({
   onGatherAllArmies,
   onToggleAiCommander,
   onSetAiCommanderStance,
+  onSetAiCommanderScope,
   onOpenRecruitTab,
   onClose,
 }) => {
@@ -159,6 +164,35 @@ export const ForcesFrontSection: React.FC<ForcesFrontSectionProps> = ({
                 </button>
               )}
             </div>
+            {onSetAiCommanderScope && (
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    { id: "LAND_ONLY", label: "Sadece Kara" },
+                    { id: "NAVAL_ONLY", label: "Sadece Donanma" },
+                    { id: "BOTH", label: "Her İkisi" },
+                  ] as const
+                ).map((sc) => {
+                  const active = aiCommanderScope === sc.id;
+                  return (
+                    <button
+                      key={sc.id}
+                      type="button"
+                      data-testid={`forces-ai-scope-${sc.id.toLowerCase()}`}
+                      aria-pressed={active}
+                      onClick={() => onSetAiCommanderScope(sc.id)}
+                      className={`min-h-[32px] py-1 px-1.5 rounded-lg text-[10px] font-bold border transition-colors cursor-pointer truncate ${
+                        active
+                          ? "bg-[#e0b86e] text-[#14100c] border-[#f3ead7]"
+                          : "bg-[#1b1510] hover:bg-[#261e16] text-[#d8cbb5] border-[#3a2f22]"
+                      }`}
+                    >
+                      {sc.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             {onSetAiCommanderStance && (
               <div className="grid grid-cols-3 gap-1.5">
                 {(

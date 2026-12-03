@@ -500,8 +500,15 @@ test('resolveTacticalBattleOutcomeDomain returns surviving attacker troops to ad
     newsEvents: [],
   });
 
-  // Edirne ('792') had 5000 garrison + 4000 retreating survivors = 9000!
-  assert.equal(patch.territories?.['792']?.garrison, 9000);
+  // v1.7.0 AoH3 ricat: survivors are no longer teleported into Edirne's garrison; they march home
+  // as a visible retreating stack (20–25% of 8000 = 1600–2000 survivors) that regroups from manpower.
+  assert.equal(patch.territories?.['792']?.garrison, 5000);
+  const retreatMv = patch.movements?.find((m) => m.isRetreating);
+  assert.ok(retreatMv);
+  assert.equal(retreatMv?.ownerId, '792');
+  assert.equal(retreatMv?.toTerritoryId, '792');
+  assert.ok((retreatMv?.troops ?? 0) >= 1600 && (retreatMv?.troops ?? 0) <= 2000);
+  assert.ok((retreatMv?.retreatRecoverTarget ?? 0) >= 4400 && (retreatMv?.retreatRecoverTarget ?? 0) <= 5500);
 });
 
 test('siege bombardments cannot increase a small garrison and keep wall/force text truthful', () => {
@@ -1415,8 +1422,11 @@ test('Faz 3.3: Unified War Table ally calling and point-budget Peace Conference 
     'Occupied non-capital province must cost fewer peace points than unoccupied enemy capital'
   );
 
-  // 3. Over-budget peace demand (demanding 2 provinces + vassalize remaining + tribute + reparations > 100) should be rejected
-  const overBudgetRes = resolvePeaceConferenceDomain({
+  // 3. Hibrit Barış (v1.7.0): the cheaper per-province scale (~3x) means the former "over-budget" stack
+  //    (2 provinces + vassalize the capital + tribute + reparations) now FITS the budget and is accepted:
+  //    Selanik + Konstantiniyye are annexed and the remaining Byzantium (Mora) becomes an Ottoman vassal.
+  //    (Budget-overflow rejection for huge empires is covered by the Mamluk full-annexation test below.)
+  const stackedRes = resolvePeaceConferenceDomain({
     request: {
       warId: war.id,
       mode: 'PEACE_DEMANDS',
@@ -1437,7 +1447,49 @@ test('Faz 3.3: Unified War Table ally calling and point-budget Peace Conference 
     movements: [],
     newsEvents: [],
   });
-  assert.equal(overBudgetRes.wars, undefined, 'Over-budget demand must be rejected');
+  assert.ok(stackedRes.wars, 'Stacked demand within the hybrid budget must be accepted');
+  assert.equal(stackedRes.wars?.length, 0, 'War should conclude on the stacked treaty');
+  assert.equal(stackedRes.territories?.['300_sel']?.ownerId, '792');
+  assert.equal(stackedRes.territories?.['300_ist']?.ownerId, '792');
+  assert.equal(stackedRes.territories?.['300_mor']?.ownerId, '300', 'Remaining Byzantine province stays with the vassal');
+  assert.equal(stackedRes.nations?.['300']?.vassalOf, '792', 'Rump Byzantium must be vassalized');
+  assert.ok((stackedRes.nations?.['792']?.treasury ?? 0) > ottoman.treasury, 'Tribute + reparations must enrich the Ottoman treasury');
+
+  // 3b. Kayıtsız Şartsız Teslimiyet: 3-province Byzantium 100% occupied -> single-war full annexation unlocked
+  const hybridBudget = calculateWarPeaceBudget(
+    callAllyRes.wars![0],
+    '792',
+    fullyOccupiedTerrs,
+    '300',
+    { nations, gameMode: 'EMPIRES_1440' }
+  );
+  assert.equal(hybridBudget.canFullAnnexUnconditionally, true);
+  assert.equal(hybridBudget.enemyTotalProvinceCount, 3);
+  assert.equal(hybridBudget.maxBudgetCapacity, 100, '1440 with no admin/eco techs keeps the base 100 capacity');
+  const hybridFullAnnexRes = resolvePeaceConferenceDomain({
+    request: {
+      warId: war.id,
+      mode: 'PEACE_DEMANDS',
+      demandedTerritoryIds: ['300_sel', '300_ist', '300_mor'],
+      fullAnnexation: true,
+    },
+    playerNationId: '792',
+    tick: 8,
+    gameMode: 'EMPIRES_1440',
+    nations,
+    territories: fullyOccupiedTerrs,
+    relations,
+    wars: callAllyRes.wars!,
+    battles: [],
+    movements: [],
+    newsEvents: [],
+  });
+  assert.equal(hybridFullAnnexRes.wars?.length, 0, 'Hybrid full annexation must conclude the war');
+  assert.equal(
+    hybridFullAnnexRes.nations?.['300']?.isEliminated,
+    true,
+    'Byzantium must be eliminated by the single-war full annexation'
+  );
 
   // 4. Valid point-budget peace conference (claim Selanik + Mora + war reparations at 100% territory score)
   const validPeaceRes = resolvePeaceConferenceDomain({
@@ -2917,6 +2969,37 @@ test('mid-march hostile army interception (Meydan Muharebesi) clashes opposing a
   assert.ok(
     tickOut.wars[0].casualtiesDefender > 0 && tickOut.wars[0].attackerWarScore > 0,
     'Mid-march field battle must record war casualties and warScore'
+  );
+  // v1.7.0 AoH3 ricat: the beaten army does not vanish — it keeps 20–25% (of 5000 = 1000–1250)
+  // and marches home as a retreating stack that will regroup from manpower up to 55–60%.
+  // The melee happened right next to the Byzantine origin (B), so the remnants regroup there at once
+  // as a separate stack carrying its regiment-recovery marker (elsewhere they march home as a stack).
+  const byzRetreatMv = tickOut.movements.find((m) => m.isRetreating && m.ownerId === '300');
+  const byzRegroupStack = tickOut.territories.B.ownArmies?.find((st) => (st.recoverTargetTroops ?? 0) > 0);
+  const byzSurvivors = byzRetreatMv?.troops ?? byzRegroupStack?.troops ?? 0;
+  const byzRecoverTarget = byzRetreatMv?.retreatRecoverTarget ?? byzRegroupStack?.recoverTargetTroops ?? 0;
+  assert.ok(
+    Boolean(byzRetreatMv) || Boolean(byzRegroupStack),
+    'Beaten Byzantine army must turn into a retreating / regrouping stack instead of vanishing'
+  );
+  assert.ok(
+    byzSurvivors >= 1000 && byzSurvivors <= 1250,
+    `Retreating survivors must be 20–25% of the pre-battle strength (got ${byzSurvivors})`
+  );
+  if (byzRetreatMv) {
+    assert.equal(byzRetreatMv.toTerritoryId, 'B', 'Retreating army must head for its own capital/origin');
+  } else {
+    assert.equal(tickOut.territories.B.ownerId, '300');
+    assert.equal(tickOut.territories.B.garrison, 2000 + byzSurvivors, 'remnants join the origin garrison as a separate stack');
+  }
+  assert.ok(
+    byzRecoverTarget >= 2750 && byzRecoverTarget <= 3000,
+    `Recovery target must be 55–60% of pre-battle strength (got ${byzRecoverTarget})`
+  );
+  assert.equal(
+    tickOut.wars[0].casualtiesDefender,
+    5000 - byzSurvivors,
+    'War casualties must count only the troops that did not escape'
   );
 
   // Case 2: Side-by-side passing on adjacent roads (A -> D vs C -> B) within 2.65 degrees proximity

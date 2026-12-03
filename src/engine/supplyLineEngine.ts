@@ -1,5 +1,7 @@
 import {
+  ActiveBattle,
   ActiveWar,
+  ArmyMovement,
   DiplomaticRelation,
   Nation,
   SeaArmy,
@@ -638,3 +640,382 @@ export function advanceDailySupplyLineCounters(params: {
     playerStarvationLosses,
   };
 }
+
+export interface SupplyChokepointImpact {
+  territoryId: string;
+  /** Number of friendly provinces that completely lose ALL supply roots if this province falls */
+  severedSupplyProvinces: number;
+  /** Friendly troops that enter true supply starvation if this province falls */
+  severedSupplyTroops: number;
+  /** Number of friendly provinces severed from the overland Capital corridor if this province falls */
+  severedCapitalLandProvinces: number;
+  /** Friendly troops severed from the overland Capital corridor if this province falls */
+  severedCapitalLandTroops: number;
+}
+
+/**
+ * Identifies strategic supply-corridor bottleneck provinces (`İkmal Boğazı / Koridoru`) for `nationId`.
+ * Evaluates both complete supply-network severance (immediate starvation) and overland Capital-corridor severance.
+ */
+export function computeSupplyChokepointImpactMap(params: {
+  nationId: string;
+  territories: Record<string, Territory>;
+  nations: Record<string, Nation>;
+  relations?: Record<string, DiplomaticRelation>;
+  wars?: ActiveWar[];
+  seaArmies?: SeaArmy[];
+  precomputedOwnedProvs?: Territory[];
+  precomputedBlockadedIds?: Set<string>;
+  frontlineOnly?: boolean;
+}): Record<string, SupplyChokepointImpact> {
+  const {
+    nationId,
+    territories,
+    nations,
+    relations = {},
+    wars = [],
+    seaArmies = [],
+    precomputedOwnedProvs,
+    precomputedBlockadedIds,
+    frontlineOnly = false,
+  } = params;
+
+  const result: Record<string, SupplyChokepointImpact> = {};
+  const nation = nations[nationId];
+  if (!nation || nation.isEliminated) return result;
+
+  const controlledProvs: Territory[] = [];
+  const ownedProvs: Territory[] = [];
+  if (precomputedOwnedProvs) {
+    for (const rawP of precomputedOwnedProvs) {
+      const t = territories[rawP.id] || rawP;
+      if (!t || t.ownerId !== nationId) continue;
+      const isEnemyOccupied = Boolean(
+        t.isOccupied && t.occupiedById && t.occupiedById !== nationId
+      );
+      if (!isEnemyOccupied) {
+        ownedProvs.push(t);
+        controlledProvs.push(t);
+      }
+    }
+  } else {
+    for (const t of Object.values(territories)) {
+      if (!t) continue;
+      const isEnemyOccupied = Boolean(
+        t.isOccupied && t.occupiedById && t.occupiedById !== nationId
+      );
+      if (t.ownerId === nationId && !isEnemyOccupied) {
+        ownedProvs.push(t);
+        controlledProvs.push(t);
+      } else if (t.isOccupied && t.occupiedById === nationId) {
+        controlledProvs.push(t);
+      }
+    }
+  }
+
+  if (controlledProvs.length <= 2) return result;
+
+  const countFriendlyTroopsOn = (t: Territory): number => {
+    let sum = t.ownerId === nationId && (!t.isOccupied || t.occupiedById === nationId)
+      ? t.garrison || 0
+      : 0;
+    if (t.stationedArmies) {
+      for (const st of t.stationedArmies) {
+        if (st.ownerId === nationId) sum += st.troops || 0;
+      }
+    }
+    return sum;
+  };
+
+  // Resolve primary Capital root
+  let capitalRoot: Territory | null = null;
+  if (nation.capitalTerritoryId) {
+    const capT = territories[nation.capitalTerritoryId];
+    if (
+      capT &&
+      capT.ownerId === nationId &&
+      (!capT.isOccupied || capT.occupiedById === nationId)
+    ) {
+      capitalRoot = capT;
+    }
+  }
+  if (!capitalRoot) {
+    capitalRoot =
+      ownedProvs.find((p) => p.isCapital) ||
+      [...ownedProvs].sort((a, b) => b.garrison - a.garrison)[0] ||
+      null;
+  }
+  if (!capitalRoot) return result;
+
+  const canPass = (t: Territory): boolean =>
+    canTraverseSupplyThroughTerritory({
+      nationId,
+      territory: t,
+      nations,
+      relations,
+      wars,
+    });
+
+  const runCapitalLandBfs = (blockedId?: string): Set<string> => {
+    const visited = new Set<string>();
+    if (!capitalRoot || capitalRoot.id === blockedId) return visited;
+    visited.add(capitalRoot.id);
+    const queue: string[] = [capitalRoot.id];
+    let head = 0;
+    while (head < queue.length) {
+      const currId = queue[head++];
+      const curr = territories[currId];
+      if (!curr) continue;
+      for (const nbId of curr.neighbors) {
+        if (nbId === blockedId || visited.has(nbId)) continue;
+        const nb = territories[nbId];
+        if (!nb || !canPass(nb)) continue;
+        visited.add(nbId);
+        queue.push(nbId);
+      }
+    }
+    return visited;
+  };
+
+  const baselineCapReachable = runCapitalLandBfs();
+  const blockadedPortIds =
+    precomputedBlockadedIds ??
+    computeNavalBlockadedTerritoryIds(territories, wars, seaArmies);
+  const baselineSupply = computeNationSupplyNetwork({
+    nationId,
+    territories,
+    nations,
+    relations,
+    wars,
+    seaArmies,
+    precomputedBlockadedIds: blockadedPortIds,
+    precomputedOwnedProvs: ownedProvs,
+  });
+
+  const runSupplyReachableWithout = (blockedId: string): Set<string> => {
+    const supplied = new Set<string>();
+    const queue: string[] = [];
+    for (const p of ownedProvs) {
+      if (p.id === blockedId) continue;
+      const isCap = Boolean(
+        p.isCapital ||
+          (nation.capitalTerritoryId && p.id === nation.capitalTerritoryId)
+      );
+      const isUnblockadedPort =
+        (p.isCoastal || isTerritoryCoastal(p)) && !blockadedPortIds.has(p.id);
+      if (isCap || isUnblockadedPort) {
+        supplied.add(p.id);
+        queue.push(p.id);
+      }
+    }
+    if (queue.length === 0) {
+      let fallback: Territory | null = null;
+      for (const p of ownedProvs) {
+        if (p.id === blockedId) continue;
+        if (!fallback || p.garrison > fallback.garrison) fallback = p;
+      }
+      if (fallback) {
+        supplied.add(fallback.id);
+        queue.push(fallback.id);
+      }
+    }
+    let head = 0;
+    while (head < queue.length) {
+      const currId = queue[head++];
+      const curr = territories[currId];
+      if (!curr) continue;
+      for (const nbId of curr.neighbors) {
+        if (nbId === blockedId || supplied.has(nbId)) continue;
+        const nb = territories[nbId];
+        if (!nb || !canPass(nb)) continue;
+        supplied.add(nbId);
+        queue.push(nbId);
+      }
+    }
+    return supplied;
+  };
+
+  let evaluatedCount = 0;
+  for (const cand of controlledProvs) {
+    if (cand.id === capitalRoot.id) continue;
+    if (frontlineOnly) {
+      const touchesForeign = cand.neighbors.some((nbId) => {
+        const nb = territories[nbId];
+        return Boolean(nb && nb.ownerId !== nationId);
+      });
+      if (!touchesForeign) continue;
+      if (++evaluatedCount > 24) break;
+    }
+
+    // Quick degree filter: leaf province with <= 1 friendly-passable neighbor cannot be a corridor bridge
+    let passableDegree = 0;
+    for (const nbId of cand.neighbors) {
+      const nb = territories[nbId];
+      if (nb && canPass(nb)) passableDegree++;
+    }
+    if (passableDegree < 2) continue;
+
+    const afterCap = runCapitalLandBfs(cand.id);
+    let severedCapCount = 0;
+    let severedCapTroops = 0;
+    for (const p of controlledProvs) {
+      if (p.id === cand.id) continue;
+      if (baselineCapReachable.has(p.id) && !afterCap.has(p.id)) {
+        severedCapCount++;
+        severedCapTroops += countFriendlyTroopsOn(p);
+      }
+    }
+
+    const afterSupply = runSupplyReachableWithout(cand.id);
+    let severedSupCount = 0;
+    let severedSupTroops = 0;
+    for (const p of controlledProvs) {
+      if (p.id === cand.id) continue;
+      if (baselineSupply.suppliedTerritoryIds.has(p.id) && !afterSupply.has(p.id)) {
+        severedSupCount++;
+        severedSupTroops += countFriendlyTroopsOn(p);
+      }
+    }
+
+    if (severedCapCount > 0 || severedSupCount > 0) {
+      result[cand.id] = {
+        territoryId: cand.id,
+        severedSupplyProvinces: severedSupCount,
+        severedSupplyTroops: severedSupTroops,
+        severedCapitalLandProvinces: severedCapCount,
+        severedCapitalLandTroops: severedCapTroops,
+      };
+    }
+  }
+
+  return result;
+}
+
+export interface SupplyLineThreatWarning {
+  territoryId: string;
+  territoryName: string;
+  severedProvincesCount: number;
+  severedTroops: number;
+  isTrueSupplyCut: boolean;
+  warningText: string;
+}
+
+/**
+ * Detects whether an active enemy movement, siege, or battle is currently threatening
+ * a player supply-corridor bottleneck (`İkmal Hattı Tehlikede!`).
+ */
+export function detectThreatenedPlayerSupplyChokepoint(params: {
+  playerNationId: string;
+  territories: Record<string, Territory>;
+  nations: Record<string, Nation>;
+  relations: Record<string, DiplomaticRelation>;
+  wars: ActiveWar[];
+  movements: ArmyMovement[];
+  battles?: ActiveBattle[];
+  seaArmies?: SeaArmy[];
+}): SupplyLineThreatWarning | null {
+  const {
+    playerNationId,
+    territories,
+    nations,
+    relations,
+    wars,
+    movements,
+    battles = [],
+    seaArmies = [],
+  } = params;
+
+  const activeEnemyIds = new Set<string>();
+  for (const w of wars) {
+    if (w.attackers.includes(playerNationId)) {
+      w.defenders.forEach((id) => activeEnemyIds.add(id));
+    } else if (w.defenders.includes(playerNationId)) {
+      w.attackers.forEach((id) => activeEnemyIds.add(id));
+    }
+  }
+  if (activeEnemyIds.size === 0) return null;
+
+  const impactMap = computeSupplyChokepointImpactMap({
+    nationId: playerNationId,
+    territories,
+    nations,
+    relations,
+    wars,
+    seaArmies,
+  });
+  const candidateIds = Object.keys(impactMap);
+  if (candidateIds.length === 0) return null;
+
+  const threatenedSet = new Set<string>();
+  for (const mv of movements) {
+    if (!activeEnemyIds.has(mv.ownerId)) continue;
+    if (impactMap[mv.toTerritoryId]) threatenedSet.add(mv.toTerritoryId);
+    if (mv.finalDestinationId && impactMap[mv.finalDestinationId]) {
+      threatenedSet.add(mv.finalDestinationId);
+    }
+    if (mv.routeQueue) {
+      for (const hId of mv.routeQueue) {
+        if (impactMap[hId]) threatenedSet.add(hId);
+      }
+    }
+  }
+
+  for (const b of battles) {
+    if (
+      impactMap[b.territoryId] &&
+      (activeEnemyIds.has(b.attackerId) ||
+        activeEnemyIds.has(b.defenderId))
+    ) {
+      threatenedSet.add(b.territoryId);
+    }
+  }
+
+  for (const id of candidateIds) {
+    const t = territories[id];
+    if (t?.siege && activeEnemyIds.has(t.siege.attackerId)) {
+      threatenedSet.add(id);
+    }
+  }
+
+  if (threatenedSet.size === 0) return null;
+
+  let best: SupplyChokepointImpact | null = null;
+  let bestScore = -1;
+  for (const id of threatenedSet) {
+    const imp = impactMap[id];
+    const score =
+      imp.severedSupplyProvinces * 3000 +
+      imp.severedSupplyTroops * 0.5 +
+      imp.severedCapitalLandProvinces * 1200 +
+      imp.severedCapitalLandTroops * 0.2;
+    if (score > bestScore) {
+      bestScore = score;
+      best = imp;
+    }
+  }
+  if (!best) return null;
+
+  const terr = territories[best.territoryId];
+  const terrName = terr?.name || best.territoryId;
+  const severedCount = Math.max(
+    best.severedSupplyProvinces,
+    best.severedCapitalLandProvinces
+  );
+  const severedTroops = Math.max(
+    best.severedSupplyTroops,
+    best.severedCapitalLandTroops
+  );
+  const isTrueSupplyCut = best.severedSupplyProvinces > 0;
+
+  return {
+    territoryId: best.territoryId,
+    territoryName: terrName,
+    severedProvincesCount: severedCount,
+    severedTroops,
+    isTrueSupplyCut,
+    warningText: isTrueSupplyCut
+      ? `İkmal Hattı Tehlikede! ${terrName} düşerse ${severedCount} eyaletimiz tamamen kuşatılıp açlığa düşecek!`
+      : `İkmal Hattı Tehlikede! ${terrName} düşerse ${severedCount} eyaletimizin başkent kara bağlantısı kesilecek!`,
+  };
+}
+

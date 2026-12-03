@@ -26,6 +26,7 @@ import {
 } from './ai/aiDomesticAndEconomy';
 import {
   computeAllianceCompatibilityScore,
+  evaluateAiAllyExpulsion,
   evaluateAiDiplomacyAndOffers,
   evaluateAiOffensiveWarDeclaration,
 } from './ai/aiPeaceAndDiplomacy';
@@ -36,6 +37,7 @@ export {
   seededHash,
   seededShuffle,
   computeAllianceCompatibilityScore,
+  evaluateAiAllyExpulsion,
   evaluateWartimeAiOperations,
   evaluateWeeklyUnrestAndRebellions,
 };
@@ -153,6 +155,7 @@ export function evaluateMultiProvinceAiTurn(params: {
     territories,
     relations,
     wars,
+    gameMode,
   });
   if (peaceResult) return peaceResult;
 
@@ -171,6 +174,7 @@ export function evaluateMultiProvinceAiTurn(params: {
     gameMode,
     aiAggressiveness,
     actorPersonality,
+    tick: nextTick,
   });
   actorNation = techStep.actorNation;
   let updatedNations = techStep.updatedNations;
@@ -213,6 +217,28 @@ export function evaluateMultiProvinceAiTurn(params: {
     actorInAnyWar,
   });
   if (maneuverResult) return maneuverResult;
+
+  // 4A. Bidirectional Alliance Discipline: expel betraying, embargoing, or deeply hostile allies
+  const expulsionStep = evaluateAiAllyExpulsion({
+    actorId,
+    actorNation,
+    playerNationId,
+    activeTerrs,
+    nations,
+    relations,
+    wars,
+    nextTick,
+  });
+  if (expulsionStep) {
+    return {
+      updatedNations,
+      updatedTerritories: expulsionStep.updatedTerritories || updatedTerritories,
+      updatedRelations: expulsionStep.updatedRelations,
+      updatedWars: expulsionStep.updatedWars,
+      newsItem: expulsionStep.newsItem,
+      playerAlert: expulsionStep.playerAlert,
+    };
+  }
 
   // 4B. Proactive AI-to-AI Diplomacy & Live AI-to-Player Offers
   const diploStep = actorInAnyWar

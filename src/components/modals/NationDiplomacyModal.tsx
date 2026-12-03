@@ -10,7 +10,9 @@ import {
   X,
 } from 'lucide-react';
 import {
+  ActiveBattle,
   ActiveWar,
+  AiCommanderDomainScope,
   AiCommanderStance,
   ArmyMovement,
   BottomDrawerTab,
@@ -54,6 +56,7 @@ import { NationRelationsWebTab } from './diplomacy/NationRelationsWebTab';
 import { NationEconomyTab } from './diplomacy/NationEconomyTab';
 import { NationPermanentInvestmentsTab } from './diplomacy/NationPermanentInvestmentsTab';
 import { DiplomaticProposalModal } from './diplomacy/DiplomaticProposalModal';
+import { MilitaryAidModal } from './diplomacy/MilitaryAidModal';
 import {
   DiplomaticProposalActionKind,
   evaluateDiplomaticProposal,
@@ -76,15 +79,18 @@ interface NationDiplomacyModalProps {
   territories: Record<string, Territory>;
   relations: Record<string, DiplomaticRelation>;
   wars: ActiveWar[];
+  battles?: ActiveBattle[];
   movements: ArmyMovement[];
   tick: number;
   gameMode: GameModeId;
   campaignDifficulty?: CampaignDifficulty;
   aiCommanderEnabled?: boolean;
   aiCommanderStance?: AiCommanderStance;
+  aiCommanderScope?: AiCommanderDomainScope;
   isPlayerAtWar?: boolean;
   onToggleAiCommander?: () => void;
   onSetAiCommanderStance?: (stance: AiCommanderStance) => void;
+  onSetAiCommanderScope?: (scope: AiCommanderDomainScope) => void;
   onClose: () => void;
   onSelectInspectedNation: (nationId: string) => void;
   onSelectTerritory: (territoryId: string) => void;
@@ -93,6 +99,12 @@ interface NationDiplomacyModalProps {
     targetNationId: string,
     action: DiplomaticActionType
   ) => void;
+  onSendMilitaryAid?: (params: {
+    targetNationId: string;
+    sourceTerritoryId: string;
+    armyStackId?: string | null;
+    troopsToSend: number;
+  }) => void;
   onPeaceDeal: (warId: string, dealType: PeaceDealType) => void;
   onOpenWarModal?: (warId: string) => void;
   onUpgradeNationalTaxInfrastructure?: () => void;
@@ -151,19 +163,23 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
   territories,
   relations,
   wars,
+  battles = [],
   movements,
   tick,
   gameMode,
   campaignDifficulty = 'NORMAL',
   aiCommanderEnabled = false,
   aiCommanderStance = 'BALANCED',
+  aiCommanderScope = 'BOTH',
   isPlayerAtWar = false,
   onToggleAiCommander,
   onSetAiCommanderStance,
+  onSetAiCommanderScope,
   onClose,
   onSelectInspectedNation,
   onSelectTerritory,
   onDiplomaticAction,
+  onSendMilitaryAid,
   onPeaceDeal,
   onOpenWarModal,
   onUpgradeNationalTaxInfrastructure,
@@ -187,13 +203,16 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
   const [showEconomyPopover, setShowEconomyPopover] = useState(false);
   const [pendingProposalAction, setPendingProposalAction] =
     useState<DiplomaticProposalActionKind | null>(null);
+  const [showMilitaryAidModal, setShowMilitaryAidModal] = useState(false);
 
   useEffect(() => {
     if (!isOpen) {
       setPendingProposalAction(null);
+      setShowMilitaryAidModal(false);
       return;
     }
     setPendingProposalAction(null);
+    setShowMilitaryAidModal(false);
     if (initialTab) {
       setModalTab(initialTab);
     }
@@ -362,6 +381,7 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
     econ.seizedBlockadeIncome;
   const totalDailyExpense =
     econ.militaryUpkeep +
+    (econ.infrastructureUpkeep || 0) +
     econ.vassalTributeOut +
     econ.blockadePenaltyLoss +
     econ.inflationPenalty;
@@ -411,8 +431,19 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
     targetNationId: string,
     action: DiplomaticActionType
   ) => {
+    const isCancellingActivePact =
+      action === 'KICK_ALLY' ||
+      (action === 'OFFENSIVE_PACT' &&
+        playerRel?.allianceType === 'OFFENSIVE') ||
+      (action === 'DEFENSIVE_PACT' &&
+        playerRel?.allianceType === 'DEFENSIVE') ||
+      (action === 'NON_AGGRESSION' && Boolean(playerRel?.hasNonAggression)) ||
+      (action === 'TRADE' && Boolean(playerRel?.hasTradeAgreement)) ||
+      (action === 'MILITARY_ACCESS' && Boolean(playerRel?.hasMilitaryAccess));
+
     if (
       !isPlayerNation &&
+      !isCancellingActivePact &&
       targetNationId === summary.nation.id &&
       isDiplomaticProposalAction(action)
     ) {
@@ -815,15 +846,22 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
                 vassalAnnexCost={vassalAnnexCost}
                 aiCommanderEnabled={aiCommanderEnabled}
                 aiCommanderStance={aiCommanderStance}
+                aiCommanderScope={aiCommanderScope}
                 isPlayerAtWar={isPlayerAtWar}
                 economyLongPress={economyLongPress}
                 onToggleAiCommander={onToggleAiCommander}
                 onSetAiCommanderStance={onSetAiCommanderStance}
+                onSetAiCommanderScope={onSetAiCommanderScope}
                 onSelectInspectedNation={onSelectInspectedNation}
                 onFocusCapital={focusNationCapital}
                 onOpenEconomyTab={() => setModalTab('ECONOMY')}
                 onOpenDiplomacyTab={() => setModalTab('DIPLOMACY')}
                 onDiplomaticAction={handleDiplomaticActionFromTab}
+                onOpenMilitaryAidModal={
+                  onSendMilitaryAid
+                    ? () => setShowMilitaryAidModal(true)
+                    : undefined
+                }
                 onPeaceDeal={onPeaceDeal}
                 onOpenWarModal={onOpenWarModal}
                 onClose={onClose}
@@ -874,6 +912,24 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
             setPendingProposalAction(null);
           }}
           onClose={() => setPendingProposalAction(null)}
+        />
+      )}
+
+      {playerNation && !isPlayerNation && onSendMilitaryAid && (
+        <MilitaryAidModal
+          isOpen={showMilitaryAidModal}
+          playerNationId={playerNationId}
+          targetNation={summary.nation}
+          nations={nations}
+          territories={territories}
+          battles={battles}
+          gameMode={gameMode}
+          currentRelationScore={playerRel?.score ?? 0}
+          onSendMilitaryAid={(payload) => {
+            onSendMilitaryAid(payload);
+            setShowMilitaryAidModal(false);
+          }}
+          onClose={() => setShowMilitaryAidModal(false)}
         />
       )}
 

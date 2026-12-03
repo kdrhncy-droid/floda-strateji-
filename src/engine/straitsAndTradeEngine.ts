@@ -802,3 +802,257 @@ export function executeWartimeTradeRaidDomain(params: {
     toastMessage: `Ticaret Akını Başarılı! ${enemyNation.name} hattından +${plunderedGold} Altın ganimet ele geçirildi!`,
   };
 }
+
+export interface NavalStraitGateDef {
+  straitId: string;
+  /** Maritime waypoint node pairs that traverse this strait */
+  waypointPairs: Array<[string, string]>;
+  /** Geometric gate line segment(s) `[lon1, lat1, lon2, lat2]` across the water neck */
+  gateSegments: Array<[number, number, number, number]>;
+}
+
+export const NAVAL_STRAIT_GATES: NavalStraitGateDef[] = [
+  {
+    straitId: 'strait_bosporus',
+    waypointPairs: [
+      ['bosphorus_n', 'bosphorus_strait'],
+      ['bosphorus_strait', 'marmara_w'],
+      ['marmara_w', 'dardanelles'],
+      ['dardanelles', 'aegean_n'],
+    ],
+    gateSegments: [
+      // Bosphorus gate across Thrace - Kocaeli
+      [28.45, 41.22, 29.65, 41.05],
+      // Dardanelles gate across Gallipoli - Troas
+      [25.85, 40.38, 26.85, 39.75],
+    ],
+  },
+  {
+    straitId: 'strait_gibraltar',
+    waypointPairs: [
+      ['west_med', 'gibraltar'],
+      ['alboran', 'gibraltar'],
+      ['gibraltar', 'portugal_w'],
+      ['gibraltar', 'cadiz_w'],
+    ],
+    gateSegments: [[-5.62, 36.28, -5.52, 35.65]],
+  },
+  {
+    straitId: 'strait_suez_redsea',
+    waypointPairs: [
+      ['suez_n', 'red_sea_n'],
+      ['red_sea_s', 'aden'],
+    ],
+    gateSegments: [
+      // Suez Isthmus / Canal gate
+      [31.8, 30.55, 34.4, 30.55],
+      // Bab-el-Mandeb gate
+      [42.95, 12.45, 43.75, 12.85],
+    ],
+  },
+  {
+    straitId: 'strait_hormuz',
+    waypointPairs: [
+      ['hormuz', 'arabian_sea'],
+      ['persian_gulf_n', 'hormuz'],
+    ],
+    gateSegments: [[56.05, 27.25, 56.55, 25.85]],
+  },
+  {
+    straitId: 'strait_danish_sund',
+    waypointPairs: [['skagerrak', 'baltic_w']],
+    gateSegments: [[9.6, 54.6, 13.15, 56.35]],
+  },
+  {
+    straitId: 'strait_english_channel',
+    waypointPairs: [
+      ['channel', 'dover'],
+      ['dover', 'north_sea'],
+    ],
+    gateSegments: [[1.15, 51.22, 1.95, 50.82]],
+  },
+  {
+    straitId: 'strait_korea_tsushima',
+    waypointPairs: [['east_china', 'japan_sea']],
+    gateSegments: [[128.8, 35.25, 131.05, 33.85]],
+  },
+  {
+    straitId: 'strait_malacca',
+    waypointPairs: [
+      ['bengal', 'malacca'],
+      ['malacca', 'south_china'],
+      ['malacca', 'java_sea'],
+    ],
+    gateSegments: [[100.85, 1.05, 104.25, 1.55]],
+  },
+];
+
+function segmentsProperlyIntersect2D(
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  cx: number,
+  cy: number,
+  dx: number,
+  dy: number
+): boolean {
+  // Reject huge antimeridian-wrapping segments here
+  if (Math.abs(bx - ax) > 170) return false;
+  const orient = (
+    px: number,
+    py: number,
+    qx: number,
+    qy: number,
+    rx: number,
+    ry: number
+  ) => (qx - px) * (ry - py) - (qy - py) * (rx - px);
+
+  const o1 = orient(ax, ay, bx, by, cx, cy);
+  const o2 = orient(ax, ay, bx, by, dx, dy);
+  const o3 = orient(cx, cy, dx, dy, ax, ay);
+  const o4 = orient(cx, cy, dx, dy, bx, by);
+
+  if (o1 * o2 < 0 && o3 * o4 < 0) return true;
+  const eps = 1e-7;
+  const onSeg = (
+    px: number,
+    py: number,
+    qx: number,
+    qy: number,
+    rx: number,
+    ry: number
+  ) =>
+    qx <= Math.max(px, rx) + eps &&
+    qx >= Math.min(px, rx) - eps &&
+    qy <= Math.max(py, ry) + eps &&
+    qy >= Math.min(py, ry) - eps;
+
+  if (Math.abs(o1) <= eps && onSeg(ax, ay, cx, cy, bx, by)) return true;
+  if (Math.abs(o2) <= eps && onSeg(ax, ay, dx, dy, bx, by)) return true;
+  if (Math.abs(o3) <= eps && onSeg(cx, cy, ax, ay, dx, dy)) return true;
+  if (Math.abs(o4) <= eps && onSeg(cx, cy, bx, by, dx, dy)) return true;
+  return false;
+}
+
+export interface NavalStraitPassageCheckResult {
+  allowed: boolean;
+  blockedStraitId?: string;
+  blockedStraitName?: string;
+  reason?: string;
+}
+
+/**
+ * Enforces naval strait sovereignty (`Boğaz Kontrolü`) for both Player and AI fleets:
+ * - If `fromCoords -> toCoords` (or `fromNodeId -> toNodeId`) crosses a strategic strait gate:
+ *   1) If `moverNationId` (or an ally, vassal, overlord, or military-access partner not at war with `moverNationId`)
+ *      effectively controls at least ONE shore province of that strait, passage is ALLOWED.
+ *   2) Otherwise, if ANY shore province of that strait is effectively controlled by a nation AT WAR with
+ *      `moverNationId` (or actively embargoing `moverNationId`), passage is BLOCKED.
+ */
+export function checkNavalStraitPassage(params: {
+  fromCoords: [number, number];
+  toCoords: [number, number];
+  fromNodeId?: string;
+  toNodeId?: string;
+  moverNationId: string;
+  territories: Record<string, Territory>;
+  nations: Record<string, Nation>;
+  relations: Record<string, DiplomaticRelation>;
+  wars: ActiveWar[];
+}): NavalStraitPassageCheckResult {
+  const {
+    fromCoords,
+    toCoords,
+    fromNodeId,
+    toNodeId,
+    moverNationId,
+    territories,
+    nations,
+    relations,
+    wars,
+  } = params;
+
+  const moverNat = nations[moverNationId];
+
+  const isFriendlyShoreController = (controllerId: string): boolean => {
+    if (!controllerId) return false;
+    if (controllerId === moverNationId) return true;
+    if (isAtWar(wars, moverNationId, controllerId)) return false;
+    const ctrlNat = nations[controllerId];
+    if (
+      ctrlNat?.vassalOf === moverNationId ||
+      moverNat?.vassalOf === controllerId
+    ) {
+      return true;
+    }
+    const rel = getOrCreateRelation(relations, moverNationId, controllerId);
+    return Boolean(rel.isAllied || rel.allianceType || rel.hasMilitaryAccess);
+  };
+
+  const isHostileShoreController = (controllerId: string): boolean => {
+    if (!controllerId || controllerId === moverNationId) return false;
+    if (isAtWar(wars, moverNationId, controllerId)) return true;
+    const rel = getOrCreateRelation(relations, moverNationId, controllerId);
+    return isNationEmbargoed(rel, moverNationId);
+  };
+
+  for (const gate of NAVAL_STRAIT_GATES) {
+    let crossesGate = false;
+    if (fromNodeId && toNodeId) {
+      crossesGate = gate.waypointPairs.some(
+        ([u, v]) =>
+          (u === fromNodeId && v === toNodeId) ||
+          (u === toNodeId && v === fromNodeId)
+      );
+    }
+    if (!crossesGate) {
+      crossesGate = gate.gateSegments.some(([gx1, gy1, gx2, gy2]) =>
+        segmentsProperlyIntersect2D(
+          fromCoords[0],
+          fromCoords[1],
+          toCoords[0],
+          toCoords[1],
+          gx1,
+          gy1,
+          gx2,
+          gy2
+        )
+      );
+    }
+    if (!crossesGate) continue;
+
+    const straitDef = STRATEGIC_STRAITS.find((s) => s.id === gate.straitId);
+    if (!straitDef) continue;
+
+    const activeShores = straitDef.shoreIds
+      .map((id) => territories[id])
+      .filter((t): t is Territory => Boolean(t));
+    if (activeShores.length === 0) continue;
+
+    const effectiveControllers = activeShores.map((t) =>
+      t.isOccupied && t.occupiedById ? t.occupiedById : t.ownerId
+    );
+
+    // Friendly control of at least one shore keeps the strait open for our fleet
+    if (effectiveControllers.some((cid) => isFriendlyShoreController(cid))) {
+      continue;
+    }
+
+    const hostileControllerId = effectiveControllers.find((cid) =>
+      isHostileShoreController(cid)
+    );
+    if (hostileControllerId) {
+      const hostileName = nations[hostileControllerId]?.name || hostileControllerId;
+      return {
+        allowed: false,
+        blockedStraitId: straitDef.id,
+        blockedStraitName: straitDef.name,
+        reason: `Boğaz Kontrolü (${straitDef.name}): ${hostileName} kıyı kalelerini tuttuğu için donanma geçişi kapalı!`,
+      };
+    }
+  }
+
+  return { allowed: true };
+}
+

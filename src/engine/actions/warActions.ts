@@ -1,5 +1,6 @@
 import {
   ActiveWar,
+  ArmyMovement,
   DiplomaticRelation,
   GameModeId,
   Nation,
@@ -15,6 +16,12 @@ import {
 import { adjustAggressiveExpansionGain } from '../simulationEngine';
 import { autoResolveTacticalBattle } from '../tacticalBattleEngine';
 import { scaleUnits } from '../core/unitHelpers';
+import {
+  RETREAT_MIN_SURVIVORS,
+  computeRetreatSurvivorRatio,
+  createRetreatMovement,
+  findRetreatDestination,
+} from '../core/armyRetreatHelpers';
 import { sound } from '../../utils/soundEngine';
 import {
   DomainActionPatch,
@@ -31,6 +38,8 @@ export function resolveTacticalBattleOutcomeDomain(params: {
   relations?: Record<string, DiplomaticRelation>;
   wars: ActiveWar[];
   newsEvents: WorldNewsEvent[];
+  /** Active army movements so a beaten attacker can be spawned as a visible retreating stack. */
+  movements?: ArmyMovement[];
 }): DomainActionPatch {
   const {
     finalBattle,
@@ -42,6 +51,7 @@ export function resolveTacticalBattleOutcomeDomain(params: {
     relations,
     wars,
     newsEvents,
+    movements = [],
   } = params;
 
   let outcome = finalBattle.outcome;
@@ -62,6 +72,7 @@ export function resolveTacticalBattleOutcomeDomain(params: {
   const nextTerrs = { ...territories };
   const nextNations = { ...nations };
   const cur = nextTerrs[finalBattle.territoryId];
+  let nextMovements: ArmyMovement[] | undefined;
 
   if (cur) {
     if (isAttackerWinner) {
@@ -225,37 +236,48 @@ export function resolveTacticalBattleOutcomeDomain(params: {
         castleWallHp: finalBattle.castleWallHp,
       };
 
-      // Return surviving attacker troops to an adjacent friendly territory (or capital) instead of vanishing
-      const retreatTroops = Math.max(0, outcome.attackerSurvivingTroops);
-      if (retreatTroops >= 500) {
-        const friendlyNeighborId = cur.neighbors.find(
-          (nbId) => nextTerrs[nbId]?.ownerId === finalBattle.attackerNationId
-        );
-        const attackerCapId =
-          nextNations[finalBattle.attackerNationId]?.capitalTerritoryId;
-        const fallbackFriendlyId = Object.values(nextTerrs).find(
-          (t) => t && t.ownerId === finalBattle.attackerNationId
-        )?.id;
-        const retreatTargetId =
-          friendlyNeighborId ||
-          (attackerCapId &&
-          nextTerrs[attackerCapId]?.ownerId === finalBattle.attackerNationId
-            ? attackerCapId
-            : fallbackFriendlyId);
-
-        if (retreatTargetId && nextTerrs[retreatTargetId]) {
-          const rt = nextTerrs[retreatTargetId];
-          nextTerrs[retreatTargetId] = {
-            ...rt,
-            garrison: rt.garrison + retreatTroops,
-            units: {
-              infantry:
-                (rt.units?.infantry || 0) + Math.round(retreatTroops * 0.7),
-              armor: (rt.units?.armor || 0) + Math.round(retreatTroops * 0.2),
-              airDrone:
-                (rt.units?.airDrone || 0) + Math.round(retreatTroops * 0.1),
-            },
-          };
+      // v1.7.0 AoH3 Geri Çekilme: the beaten attacker keeps 20–25% of its pre-battle strength and
+      // retreats as a visible stack toward the nearest friendly province, regrouping from manpower
+      // (55–60%) on the way — instead of teleporting its survivors into a friendly garrison.
+      const originalTroops = Math.max(
+        0,
+        finalBattle.attackerMaxTroops || outcome.attackerSurvivingTroops
+      );
+      const survivorRatio = computeRetreatSurvivorRatio(
+        outcome.attackerSurvivingTroops,
+        Math.max(1, outcome.defenderSurvivingTroops)
+      );
+      const retreatTroops = Math.min(
+        Math.max(0, outcome.attackerSurvivingTroops),
+        Math.round(originalTroops * survivorRatio)
+      );
+      if (retreatTroops >= RETREAT_MIN_SURVIVORS) {
+        const retreatDest = findRetreatDestination({
+          ownerId: finalBattle.attackerNationId,
+          territories: nextTerrs,
+          nation: nextNations[finalBattle.attackerNationId],
+          fromTerritoryId: cur.id,
+          battleTerritoryId: cur.id,
+        });
+        const retreatMv = retreatDest
+          ? createRetreatMovement({
+              beaten: {
+                ownerId: finalBattle.attackerNationId,
+                troops: retreatTroops,
+                units: {
+                  infantry: Math.round(retreatTroops * 0.7),
+                  armor: Math.round(retreatTroops * 0.2),
+                  airDrone: Math.round(retreatTroops * 0.1),
+                },
+                originalTroops,
+              },
+              destination: retreatDest,
+              fromTerritoryId: cur.id,
+              id: `mv_retreat_tac_${tick}_${finalBattle.battleId}`,
+            })
+          : null;
+        if (retreatMv) {
+          nextMovements = [...movements, retreatMv];
         }
       }
     }
@@ -375,6 +397,7 @@ export function resolveTacticalBattleOutcomeDomain(params: {
     wars: cleanedWars,
     nations: nextNations,
     ...(nextRelations ? { relations: nextRelations } : {}),
+    ...(nextMovements ? { movements: nextMovements } : {}),
     newsEvents: nextNews,
     toast,
   };

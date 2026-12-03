@@ -11,36 +11,48 @@ import {
   addUnitCompositions,
   normalizeUnitComposition,
 } from './unitHelpers';
+import { appendOwnArmyStackToTerritory } from './separateArmiesHelpers';
+
+let stationedSeq = 1;
 
 /**
- * Stations an army inside a friendly/allied territory, merging with any existing
- * stationed army owned by the same nation so troops are never lost or teleported away.
+ * Stations an army inside a friendly/allied territory.
+ * Pass `options.mergeIntoExisting = false` so arriving armies remain separate stacks until manually merged.
  */
 export function stationArmyInTerritory(
   territory: Territory,
   ownerId: string,
   troops: number,
-  units?: UnitComposition
+  units?: UnitComposition,
+  options?: {
+    mergeIntoExisting?: boolean;
+    donorNationId?: string;
+    techMultiplierOverride?: number;
+    modernizedTierOverride?: number;
+  }
 ): Territory {
   const safeTroops = Math.max(0, Math.round(troops));
   if (safeTroops <= 0) return territory;
   const addUnits: UnitComposition = units
     ? normalizeUnitComposition(units, 0)
     : { infantry: safeTroops, armor: 0, airDrone: 0 };
+  const mergeIntoExisting = options?.mergeIntoExisting ?? true;
 
   if (territory.ownerId === ownerId) {
-    const existingUnits: UnitComposition = territory.units
-      ? normalizeUnitComposition(territory.units, 0)
-      : { infantry: territory.garrison ?? 0, armor: 0, airDrone: 0 };
-    return {
-      ...territory,
-      garrison: (territory.garrison || 0) + safeTroops,
-      units: addUnitCompositions(existingUnits, addUnits),
-    };
+    return appendOwnArmyStackToTerritory(territory, {
+      troops: safeTroops,
+      units: addUnits,
+      donorNationId: options?.donorNationId,
+      techMultiplierOverride: options?.techMultiplierOverride,
+      modernizedTierOverride: options?.modernizedTierOverride,
+      mergeIntoExisting,
+    });
   }
 
   const existingList = territory.stationedArmies ? [...territory.stationedArmies] : [];
-  const idx = existingList.findIndex((a) => a.ownerId === ownerId);
+  const idx = mergeIntoExisting
+    ? existingList.findIndex((a) => a.ownerId === ownerId)
+    : -1;
   if (idx !== -1) {
     const prev = existingList[idx];
     existingList[idx] = {
@@ -49,11 +61,21 @@ export function stationArmyInTerritory(
       units: addUnitCompositions(prev.units, addUnits),
     };
   } else {
+    stationedSeq = (stationedSeq + 1) % 1_000_000;
     existingList.push({
-      id: `stn_${territory.id}_${ownerId}`,
+      id: mergeIntoExisting
+        ? `stn_${territory.id}_${ownerId}`
+        : `stn_${territory.id}_${ownerId}_${stationedSeq}`,
       ownerId,
       troops: safeTroops,
       units: addUnits,
+      ...(options?.donorNationId ? { donorNationId: options.donorNationId } : {}),
+      ...(options?.techMultiplierOverride
+        ? { techMultiplierOverride: options.techMultiplierOverride }
+        : {}),
+      ...(options?.modernizedTierOverride
+        ? { modernizedTierOverride: options.modernizedTierOverride }
+        : {}),
     });
   }
 
@@ -64,7 +86,7 @@ export function stationArmyInTerritory(
 }
 
 /**
- * Returns the player's (or any nation's) stationed army inside a territory, if any.
+ * Returns the combined stationed army view for `ownerId` inside a territory, if any.
  */
 export function getStationedArmyForOwner(
   territory: Territory | null | undefined,
@@ -73,10 +95,21 @@ export function getStationedArmyForOwner(
   if (!territory?.stationedArmies || territory.stationedArmies.length === 0) {
     return null;
   }
-  const found = territory.stationedArmies.find(
+  const matches = territory.stationedArmies.filter(
     (a) => a.ownerId === ownerId && a.troops > 0
   );
-  return found || null;
+  if (matches.length === 0) return null;
+  if (matches.length === 1) return matches[0];
+  const totalTroops = matches.reduce((s, a) => s + a.troops, 0);
+  const totalUnits = matches.reduce<UnitComposition>(
+    (acc, a) => addUnitCompositions(acc, a.units),
+    { infantry: 0, armor: 0, airDrone: 0 }
+  );
+  return {
+    ...matches[0],
+    troops: totalTroops,
+    units: totalUnits,
+  };
 }
 
 /**

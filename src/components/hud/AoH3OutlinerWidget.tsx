@@ -11,6 +11,7 @@ import {
 import {
   ActiveBattle,
   ActiveWar,
+  AiCommanderDomainScope,
   AiCommanderStance,
   ArmyMovement,
   BottomDrawerTab,
@@ -37,6 +38,7 @@ interface AoH3OutlinerWidgetProps {
   selectedSeaArmyId?: string | null;
   aiCommanderEnabled?: boolean;
   aiCommanderStance?: AiCommanderStance;
+  aiCommanderScope?: AiCommanderDomainScope;
   onSelectTerritory: (id: string) => void;
   onSelectSeaArmy?: (id: string) => void;
   onSetActiveTab: (tab: BottomDrawerTab) => void;
@@ -45,6 +47,7 @@ interface AoH3OutlinerWidgetProps {
   onStartBatchMarch?: () => void;
   onToggleAiCommander?: () => void;
   onSetAiCommanderStance?: (stance: AiCommanderStance) => void;
+  onSetAiCommanderScope?: (scope: AiCommanderDomainScope) => void;
   onOpenWarModal?: (warId: string) => void;
 }
 
@@ -224,6 +227,7 @@ export const AoH3OutlinerWidget: React.FC<AoH3OutlinerWidgetProps> = ({
   selectedSeaArmyId = null,
   aiCommanderEnabled = false,
   aiCommanderStance = 'BALANCED',
+  aiCommanderScope = 'BOTH',
   onSelectTerritory,
   onSelectSeaArmy,
   onSetActiveTab,
@@ -232,6 +236,7 @@ export const AoH3OutlinerWidget: React.FC<AoH3OutlinerWidgetProps> = ({
   onStartBatchMarch,
   onToggleAiCommander,
   onSetAiCommanderStance,
+  onSetAiCommanderScope,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -438,6 +443,36 @@ export const AoH3OutlinerWidget: React.FC<AoH3OutlinerWidgetProps> = ({
                   </button>
                 )}
               </div>
+
+              {onSetAiCommanderScope && (
+                <div className="grid grid-cols-3 gap-1">
+                  {(
+                    [
+                      { id: 'LAND_ONLY', label: 'Sadece Kara' },
+                      { id: 'NAVAL_ONLY', label: 'Sadece Donanma' },
+                      { id: 'BOTH', label: 'Her İkisi' },
+                    ] as const
+                  ).map((sc) => {
+                    const active = aiCommanderScope === sc.id;
+                    return (
+                      <button
+                        key={sc.id}
+                        type="button"
+                        data-testid={`outliner-ai-scope-${sc.id.toLowerCase()}`}
+                        aria-pressed={active}
+                        onClick={() => onSetAiCommanderScope(sc.id)}
+                        className={`py-1 px-1 rounded-md text-[9px] font-bold border transition-colors cursor-pointer truncate ${
+                          active
+                            ? 'bg-[#e0b86e] text-[#14100c] border-[#f3ead7]'
+                            : 'bg-[#1b1510] hover:bg-[#261e16] text-[#d8cbb5] border-[#3a2f22]'
+                        }`}
+                      >
+                        {sc.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
               {onSetAiCommanderStance && (
                 <div className="grid grid-cols-3 gap-1">

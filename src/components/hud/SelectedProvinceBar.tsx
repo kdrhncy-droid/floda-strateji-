@@ -57,6 +57,10 @@ import {
   computeSendableTroops,
 } from '../../engine/actions/armyMovementActions';
 import { getStationedArmyForOwner } from '../../engine/core/stationedArmyHelpers';
+import {
+  getOwnerStationedStacks,
+  getProvinceOwnArmies,
+} from '../../engine/core/separateArmiesHelpers';
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import {
   cleanNationName,
@@ -84,8 +88,10 @@ interface SelectedProvinceBarProps {
   gameMode: GameModeId;
   fogOfWarEnabled: boolean;
   armyOrderSourceId: string | null;
+  selectedArmyStackId?: string | null;
   moveRatio: number;
   onSetMoveRatio: (ratio: number) => void;
+  onSelectArmyStack?: (stackId: string | null) => void;
   onStartArmyOrder: (territoryId: string | null) => void;
   onQuickRecruitInfantry: (territoryId: string) => void;
   onRecruitUnit?: (
@@ -102,6 +108,11 @@ interface SelectedProvinceBarProps {
   ) => void;
   onAssimilateTerritory?: (territoryId: string) => void;
   onMergeArmies?: (territoryId: string) => void;
+  onMergeProvinceArmies?: (territoryId: string) => void;
+  onSplitProvinceArmy?: (
+    territoryId: string,
+    armyStackId?: string | null
+  ) => void;
   onGatherAllArmies?: (territoryId: string, moveRatio?: number) => void;
   onDisbandArmy?: (territoryId: string, ratio: 0.5 | 1) => void;
   onLaunchNuclearStrike?: (territoryId: string) => void;
@@ -124,14 +135,18 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
   gameMode,
   fogOfWarEnabled,
   armyOrderSourceId,
+  selectedArmyStackId = null,
   moveRatio,
   onSetMoveRatio,
+  onSelectArmyStack,
   onStartArmyOrder,
   onQuickRecruitInfantry,
   onRecruitUnit,
   onBatchRecruitUnits,
   onAssimilateTerritory,
   onMergeArmies,
+  onMergeProvinceArmies,
+  onSplitProvinceArmy,
   onGatherAllArmies,
   onDisbandArmy,
   onLaunchNuclearStrike,
@@ -233,11 +248,32 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
     gameMode
   );
   const isOverSupply = hasIntel && territory.garrison > supplyLimit;
+  const ownArmyStacks = useMemo(
+    () => (isPlayerOwned ? getProvinceOwnArmies(territory) : []),
+    [isPlayerOwned, territory]
+  );
+  const playerStationedStacks = useMemo(
+    () =>
+      !isPlayerOwned ? getOwnerStationedStacks(territory, playerNationId) : [],
+    [isPlayerOwned, territory, playerNationId]
+  );
+  const selectablePlayerStacks = isPlayerOwned
+    ? ownArmyStacks
+    : playerStationedStacks;
+  const activeSelectedStack = useMemo(
+    () =>
+      selectedArmyStackId
+        ? selectablePlayerStacks.find((s) => s.id === selectedArmyStackId) || null
+        : null,
+    [selectablePlayerStacks, selectedArmyStackId]
+  );
   const playerStationedArmy = !isPlayerOwned
     ? getStationedArmyForOwner(territory, playerNationId)
     : null;
   const stationedTroops = playerStationedArmy?.troops ?? 0;
-  const effectiveSendable = isPlayerOwned
+  const effectiveSendable = activeSelectedStack
+    ? computeSendableTroops(activeSelectedStack.troops)
+    : isPlayerOwned
     ? sendableTroops
     : stationedTroops;
   const effectivePlannedSend = Math.min(
@@ -754,7 +790,16 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
                   )}
                   <span className="truncate">{titleText}</span>
                 </span>
-                {straitBadge ? (
+                {territory.rebelHeld ? (
+                  <span
+                    data-testid="province-bar-rebel-badge"
+                    title="İsyancılar kontrolünde — ordu göndererek bastırın (savaş ilanı / barış gerekmez)"
+                    className="px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-rose-950/80 text-rose-100 border border-rose-500/60 shrink-0 inline-flex items-center gap-0.5 uppercase tracking-wide"
+                  >
+                    <AoH3GlyphSvg name="sword" className="w-2.5 h-2.5 shrink-0" />
+                    <span>İsyan</span>
+                  </span>
+                ) : straitBadge ? (
                   <span className="px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-[#caa15a]/20 text-[#e0b86e] border border-[#caa15a]/45 shrink-0 inline-flex items-center gap-0.5">
                     <AoH3GlyphSvg name="anchor" className="w-2.5 h-2.5 shrink-0" />
                     <span>+{straitBadge.dailyTollShare}G</span>
@@ -1115,6 +1160,56 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
           </div>
         )}
 
+        {/* Separate Armies Selector Strip (×2 / ×N independent stacks in the same city) */}
+        {selectablePlayerStacks.length >= 2 && (
+          <div
+            data-testid="province-separate-armies-strip"
+            className="flex items-center gap-1.5 overflow-x-auto no-scrollbar px-2 py-1 rounded-xl bg-[#1b1510]/95 border border-[#e0b86e]/45 text-[10.5px]"
+          >
+            <span className="px-1.5 py-0.5 rounded bg-amber-900/75 border border-amber-400/70 font-mono-num font-extrabold text-amber-200 shrink-0">
+              ×{selectablePlayerStacks.length}
+            </span>
+            <button
+              type="button"
+              data-testid="province-army-stack-chip-all"
+              onClick={() => {
+                sound.playClick();
+                onSelectArmyStack?.(null);
+              }}
+              className={`px-2 py-0.5 rounded-lg border font-bold whitespace-nowrap cursor-pointer shrink-0 ${
+                !activeSelectedStack
+                  ? 'bg-[#caa15a] text-[#14100c] border-[#e0b86e]'
+                  : 'bg-[#14100c] hover:bg-[#241c14] text-[#dfd0b2] border-[#caa15a]/30'
+              }`}
+            >
+              Tümü ({formatTroopsShort(isPlayerOwned ? territory.garrison : stationedTroops)})
+            </button>
+            {selectablePlayerStacks.map((st, idx) => {
+              const isChipSelected = activeSelectedStack?.id === st.id;
+              const chipLabel =
+                'name' in st && st.name ? st.name : `${idx + 1}. Ordu`;
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  data-testid={`province-army-stack-chip-${idx}`}
+                  onClick={() => {
+                    sound.playClick();
+                    onSelectArmyStack?.(isChipSelected ? null : st.id);
+                  }}
+                  className={`px-2 py-0.5 rounded-lg border font-bold whitespace-nowrap cursor-pointer shrink-0 ${
+                    isChipSelected
+                      ? 'bg-[#caa15a] text-[#14100c] border-[#e0b86e]'
+                      : 'bg-[#14100c] hover:bg-[#241c14] text-[#f3ead7] border-[#caa15a]/35'
+                  }`}
+                >
+                  {chipLabel}: {formatTroopsShort(st.troops)}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         {/* Bottom Row: Direct Army Actions + Province Controls */}
         <div className="hud-province-actions flex items-center gap-1.5 shrink-0 overflow-x-auto no-scrollbar">
           {isUnderCombat && onOpenBattleOverview && (
@@ -1149,7 +1244,11 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
                 onSetMoveRatio(1);
                 onStartArmyOrder(isOrderActive ? null : territory.id);
               }}
-              title="Ordunun tamamını (%100) doğrudan seçeceğiniz şehre hareket ettirin"
+              title={
+                activeSelectedStack
+                  ? `Seçili orduyu (${formatTroopsShort(activeSelectedStack.troops)}) hareket ettir`
+                  : 'Ordunun tamamını (%100) doğrudan seçeceğiniz şehre hareket ettirin'
+              }
               className={`min-h-[36px] px-2.5 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap shrink-0 ${
                 isOrderActive
                   ? 'bg-[#f3ead7] text-[#14100c] animate-pulse'
@@ -1157,9 +1256,54 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
               }`}
             >
               <Navigation className="w-3.5 h-3.5 shrink-0" />
-              <span>{isOrderActive ? 'Hedef Seç' : 'Hareket'}</span>
+              <span>
+                {isOrderActive
+                  ? 'Hedef Seç'
+                  : activeSelectedStack
+                  ? `Hareket (${formatTroopsShort(activeSelectedStack.troops)})`
+                  : 'Hareket'}
+              </span>
             </button>
           )}
+
+          {!isUnderCombat &&
+            onSplitProvinceArmy &&
+            ((isPlayerOwned && territory.garrison >= 2) ||
+              (!isPlayerOwned && stationedTroops >= 2)) && (
+              <button
+                type="button"
+                data-testid="province-bar-split-half-btn"
+                onClick={() => {
+                  setSplitOpen(false);
+                  setDisbandOpen(false);
+                  onSplitProvinceArmy(territory.id, activeSelectedStack?.id ?? null);
+                }}
+                title="Seçili orduyu aynı şehir içinde iki eşit bağımsız orduya (%50 / %50) ayır"
+                className="min-h-[36px] px-2.5 rounded-xl bg-[#1b1510] hover:bg-[#261e16] border border-[#e0b86e]/45 text-[#f3ead7] text-[11px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Scissors className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+                <span>İkiye Böl</span>
+              </button>
+            )}
+
+          {!isUnderCombat &&
+            selectablePlayerStacks.length >= 2 &&
+            onMergeProvinceArmies && (
+              <button
+                type="button"
+                data-testid="province-bar-merge-local-btn"
+                onClick={() => {
+                  setSplitOpen(false);
+                  setDisbandOpen(false);
+                  onMergeProvinceArmies(territory.id);
+                }}
+                title="Bu şehirde bekleyen tüm ayrı orduları tek komuta altında birleştir"
+                className="min-h-[36px] px-2.5 rounded-xl bg-amber-950/75 hover:bg-amber-900/75 border border-amber-400/70 text-amber-100 text-[11px] font-extrabold flex items-center justify-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Layers className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                <span>Birleştir (×{selectablePlayerStacks.length})</span>
+              </button>
+            )}
 
           {isPlayerOwned && territory.garrison >= 1500 && (
             <button
@@ -1169,7 +1313,7 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
                 setDisbandOpen(false);
                 setSplitOpen((prev) => !prev);
               }}
-              title="Ordudan %25, %50 veya %75 ayırarak hareket ettir"
+              title="Ordudan %25, %50 veya %75 oranında kuvvet ayırarak başka şehre yürüt"
               className={`min-h-[36px] px-2.5 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap shrink-0 ${
                 splitOpen
                   ? 'bg-[#caa15a]/25 border-[#e0b86e] text-[#f3ead7]'
@@ -1177,7 +1321,7 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
               }`}
             >
               <Scissors className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
-              <span>Böl</span>
+              <span>Oran</span>
             </button>
           )}
 
@@ -1194,7 +1338,9 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
               className="min-h-[36px] px-2.5 rounded-xl bg-[#1b1510] hover:bg-[#261e16] border border-[#caa15a]/40 text-[#f3ead7] text-[11px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap shrink-0"
             >
               <Layers className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
-              <span>Birleştir</span>
+              <span>
+                {selectablePlayerStacks.length >= 2 ? 'Komşu Topla' : 'Birleştir'}
+              </span>
             </button>
           )}
 

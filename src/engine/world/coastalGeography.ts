@@ -94,6 +94,85 @@ export interface CoastalGeographyResult {
   portAnchors: Map<string, [number, number]>;
 }
 
+const COAST_SCAN_MIN_EDGE_LEN_SQ = 0.0025; // 0.05°: ignore tiny vertex jitters
+const COAST_SCAN_HI_RES_SHORT_RATIO = 0.5;
+const COAST_SCAN_HI_RES_MIN_SHORT_EDGES = 4;
+const COAST_SCAN_RUN_MAX_LEN_SQ = 1; // 1.0° chord cap
+const COAST_SCAN_RUN_MAX_TURN_COS = Math.cos((60 * Math.PI) / 180);
+
+/**
+ * Groups consecutive sub-0.05° edges of a high-resolution ring (refined Natural Earth 10m
+ * coastlines introduced in v1.7.0) into straight-ish chords so the exposed-coast scoring below
+ * stays resolution-independent: a 0.7° coast drawn with twenty 0.03° edges scores like the
+ * single long edge the 110m coastline used to contribute. Edges that are already long enough
+ * are kept as they are. Coarse 110m rings (few short edges) return `null` and are scanned
+ * edge-by-edge exactly as before.
+ */
+export function groupCoastScanEdges(ring: [number, number][]): [number, number][][] | null {
+  const len = ring.length;
+  if (len < 6) return null;
+  const closed = ring[0][0] === ring[len - 1][0] && ring[0][1] === ring[len - 1][1];
+  const segCount = closed ? len - 1 : len;
+  let shortCount = 0;
+  for (let k = 0; k < segCount; k++) {
+    const p1 = ring[k];
+    const p2 = ring[(k + 1) % len];
+    const dx = p2[0] - p1[0];
+    const dy = p2[1] - p1[1];
+    if (dx * dx + dy * dy < COAST_SCAN_MIN_EDGE_LEN_SQ) shortCount++;
+  }
+  if (
+    shortCount < COAST_SCAN_HI_RES_MIN_SHORT_EDGES ||
+    shortCount / segCount < COAST_SCAN_HI_RES_SHORT_RATIO
+  ) {
+    return null;
+  }
+
+  const edges: [number, number][][] = [];
+  let runStart = -1;
+  const flushRun = (endIdx: number) => {
+    if (runStart >= 0) {
+      edges.push([ring[runStart], ring[endIdx % len]]);
+      runStart = -1;
+    }
+  };
+  for (let k = 0; k < segCount; k++) {
+    const p1 = ring[k];
+    const p2 = ring[(k + 1) % len];
+    const dx = p2[0] - p1[0];
+    const dy = p2[1] - p1[1];
+    const lenSq = dx * dx + dy * dy;
+    if (runStart < 0) {
+      runStart = k;
+      continue;
+    }
+    const runDx = p2[0] - ring[runStart][0];
+    const runDy = p2[1] - ring[runStart][1];
+    const runLenSq = runDx * runDx + runDy * runDy;
+    if (runLenSq > COAST_SCAN_RUN_MAX_LEN_SQ) {
+      flushRun(k);
+      runStart = k;
+      continue;
+    }
+    // Compare the new edge with the direction of the run built so far (without this edge):
+    // a sharp corner (coast meeting a land border) closes the run.
+    const prevDx = p1[0] - ring[runStart][0];
+    const prevDy = p1[1] - ring[runStart][1];
+    const prevLen = Math.sqrt(prevDx * prevDx + prevDy * prevDy);
+    const segLen = Math.sqrt(lenSq);
+    if (
+      prevLen > 0 &&
+      segLen > 0 &&
+      (dx * prevDx + dy * prevDy) / (segLen * prevLen) < COAST_SCAN_RUN_MAX_TURN_COS
+    ) {
+      flushRun(k);
+      runStart = k;
+    }
+  }
+  flushRun(segCount);
+  return edges;
+}
+
 export function computeCoastalGeography(
   features: GeoCountryFeature[],
   territories: Record<string, Territory>
@@ -247,9 +326,11 @@ export function computeCoastalGeography(
     for (const bA of eA.boxes) {
       const ringA = bA.ring;
       const lenA = ringA.length;
-      for (let k = 0; k < lenA; k++) {
-        const p1 = ringA[k];
-        const p2 = ringA[(k + 1) % lenA];
+      const groupedEdges = groupCoastScanEdges(ringA);
+      const edgeCount = groupedEdges ? groupedEdges.length : lenA;
+      for (let k = 0; k < edgeCount; k++) {
+        const p1 = groupedEdges ? groupedEdges[k][0] : ringA[k];
+        const p2 = groupedEdges ? groupedEdges[k][1] : ringA[(k + 1) % lenA];
         const segDx = p2[0] - p1[0];
         const segDy = p2[1] - p1[1];
         if (Math.abs(segDx) > 30) continue;

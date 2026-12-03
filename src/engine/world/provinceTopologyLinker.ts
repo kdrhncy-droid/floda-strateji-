@@ -12,6 +12,73 @@ import { buildPolygonAdjacencyNeighbors } from './worldGeometryHelpers';
 import { computeCoastalGeography } from './coastalGeography';
 import { STRATEGIC_WORLD_ISLANDS } from './strategicIslandsInjector';
 
+const CURATED_CITY_RESOURCE_BY_PROV_ID: Record<string, ResourceType> = {
+  // Türkiye — District & Dense3000 Yeni Eklenen Şehirler (Gerçek Coğrafi Kaynaklar)
+  '792_BUR': 'IPEK_BAHARAT',
+  '792_KAY': 'DEMIR_CELIK',
+  '792_MAN': 'ZEYTIN_MEYVE',
+  '792_BAL': 'ZEYTIN_MEYVE',
+  '792_KOC': 'DEMIR_CELIK',
+  '792_HTY': 'ZEYTIN_MEYVE',
+  '792_URF': 'PAMUK',
+  '792_MRD': 'MERMER_TAS',
+  '792_AFY': 'MERMER_TAS',
+  '792_DNZ': 'PAMUK',
+  '792_ESK': 'NADIR_TOPRAK',
+  '792_AYD': 'ZEYTIN_MEYVE',
+  '792_ORD': 'BALIK_DENIZ',
+  '792_ELZ': 'BAKIR',
+  '792_COR': 'TAHIL',
+  '792_ISP': 'ZEYTIN_MEYVE',
+  '792_MER': 'ZEYTIN_MEYVE',
+  '792_KAR': 'SIGIR',
+  '792_SNP': 'BALIK_DENIZ',
+  '792_KRK': 'TAHIL',
+  '792_SAK': 'KERESTE',
+  '792_YLV': 'ZEYTIN_MEYVE',
+  '792_BLC': 'MERMER_TAS',
+  '792_DUZ': 'KERESTE',
+  '792_BRT': 'KOMUR',
+  '792_KRB': 'KOMUR',
+  '792_USK': 'ALTIN',
+  '792_BRD': 'MERMER_TAS',
+  '792_KRK2': 'DEMIR_CELIK',
+  '792_KRS': 'TAHIL',
+  '792_NEV': 'MERMER_TAS',
+  '792_AKS': 'TAHIL',
+  '792_NGD': 'TAHIL',
+  '792_KRM': 'TAHIL',
+  '792_YOZ': 'TAHIL',
+  '792_TOK': 'ZEYTIN_MEYVE',
+  '792_GIR': 'BALIK_DENIZ',
+  '792_GMS': 'ALTIN',
+  '792_BYB': 'MERMER_TAS',
+  '792_RIZ': 'BALIK_DENIZ',
+  '792_ART': 'BAKIR',
+  '792_ARD': 'SIGIR',
+  '792_IGD': 'PAMUK',
+  '792_TNC': 'SIGIR',
+  '792_BNG': 'SIGIR',
+  '792_MUS': 'TAHIL',
+  '792_HKR': 'BAKIR',
+  '792_ADY': 'PETROL',
+  '792_KMR': 'PAMUK',
+  '792_OSM': 'ZEYTIN_MEYVE',
+  '792_KLS': 'ZEYTIN_MEYVE',
+  '792_BTM': 'PETROL',
+  '792_SRT': 'PETROL',
+  '792_SRN': 'KOMUR',
+  '792_ZNG': 'KOMUR',
+  // Dünya İkonik Kaynak Merkezleri
+  '300_CRT': 'ZEYTIN_MEYVE',
+  '196': 'BAKIR',
+  '840_PIT': 'KOMUR',
+  '643_MUR': 'BALIK_DENIZ',
+  '643_KAM': 'BALIK_DENIZ',
+  '643_CHL': 'BAKIR',
+  '364_TBZ': 'IPEK_BAHARAT',
+};
+
 export function diversifyProvinceResource(
   provId: string,
   baseResource: ResourceType,
@@ -21,18 +88,13 @@ export function diversifyProvinceResource(
   lat: number,
   isCuratedSubSeed: boolean
 ): ResourceType {
-  // Keep explicitly curated sub-province resources for Türkiye/Balkans or special hubs
-  if (
-    isCuratedSubSeed &&
-    (baseResource === 'KERESTE' ||
-      baseResource === 'SIGIR' ||
-      baseResource === 'PAMUK' ||
-      baseResource === 'ALTIN' ||
-      baseResource === 'TICARET_BOGAZI' ||
-      baseResource === 'FINANS_MERKEZI' ||
-      baseResource === 'YARI_ILETKEN' ||
-      baseResource === 'PETROL')
-  ) {
+  const explicitOverride = CURATED_CITY_RESOURCE_BY_PROV_ID[provId];
+  if (explicitOverride) {
+    return explicitOverride;
+  }
+
+  // Keep explicitly curated sub-province resources for curated hubs
+  if (isCuratedSubSeed && baseResource) {
     return baseResource;
   }
 
@@ -41,18 +103,41 @@ export function diversifyProvinceResource(
     hash = (hash * 31 + provId.charCodeAt(i)) >>> 0;
   }
 
+  const isMediterraneanBelt =
+    lon >= -10 && lon <= 38 && lat >= 30 && lat <= 45;
+  const isSilkRoadOrIndies =
+    (lon >= 44 && lon <= 122 && lat >= 18 && lat <= 43) ||
+    (lon >= 95 && lon <= 130 && lat >= -10 && lat <= 18);
+  const isCoalIndustrialBelt =
+    (lon >= -5 && lon <= 42 && lat >= 46 && lat <= 57) ||
+    (lon >= -86 && lon <= -75 && lat >= 36 && lat <= 43) ||
+    (lon >= 108 && lon <= 126 && lat >= 34 && lat <= 44);
+  const isMaritimeFisheryBelt =
+    Math.abs(lat) >= 54 ||
+    (lon >= -25 && lon <= 15 && lat >= 52) ||
+    (lon >= 128 && lon <= 150 && lat >= 31 && lat <= 46);
+
   if (terrain === 'ORMAN') {
-    const forestPool: ResourceType[] = ['KERESTE', 'KERESTE', 'SIGIR', 'PAMUK'];
+    const forestPool: ResourceType[] = isMaritimeFisheryBelt
+      ? ['KERESTE', 'BALIK_DENIZ', 'KERESTE', 'BAKIR', 'SIGIR']
+      : isSilkRoadOrIndies
+      ? ['KERESTE', 'IPEK_BAHARAT', 'PAMUK', 'KERESTE', 'ZEYTIN_MEYVE']
+      : ['KERESTE', 'KERESTE', 'SIGIR', 'KOMUR', 'PAMUK'];
     return forestPool[hash % forestPool.length];
   }
   if (terrain === 'DAGLIK') {
-    const mountainPool: ResourceType[] = [
-      'DEMIR_CELIK',
-      'ALTIN',
-      'SIGIR',
-      'DEMIR_CELIK',
-      'NADIR_TOPRAK',
-    ];
+    const mountainPool: ResourceType[] = isMediterraneanBelt
+      ? ['MERMER_TAS', 'BAKIR', 'DEMIR_CELIK', 'ALTIN', 'ZEYTIN_MEYVE', 'SIGIR']
+      : isCoalIndustrialBelt
+      ? ['KOMUR', 'DEMIR_CELIK', 'BAKIR', 'KOMUR', 'MERMER_TAS']
+      : [
+          'DEMIR_CELIK',
+          'BAKIR',
+          'KOMUR',
+          'ALTIN',
+          'MERMER_TAS',
+          'NADIR_TOPRAK',
+        ];
     return mountainPool[hash % mountainPool.length];
   }
   if (terrain === 'COL') {
@@ -70,17 +155,69 @@ export function diversifyProvinceResource(
       baseResource === 'FINANS_MERKEZI' ||
       baseResource === 'TICARET_BOGAZI' ||
       baseResource === 'YARI_ILETKEN' ||
-      baseResource === 'PETROL'
+      baseResource === 'PETROL' ||
+      baseResource === 'IPEK_BAHARAT'
     ) {
       return baseResource;
     }
+    if (isSilkRoadOrIndies && hash % 3 === 0) {
+      return 'IPEK_BAHARAT';
+    }
   }
 
-  // OVA (Plains): mix of Grain, Cotton (warmer latitudes), Livestock, and Timber
+  if (isMediterraneanBelt) {
+    const medPool: ResourceType[] = [
+      'ZEYTIN_MEYVE',
+      'TAHIL',
+      'PAMUK',
+      'MERMER_TAS',
+      'BALIK_DENIZ',
+      'IPEK_BAHARAT',
+    ];
+    return medPool[hash % medPool.length];
+  }
+
+  if (isSilkRoadOrIndies) {
+    const silkPool: ResourceType[] = [
+      'IPEK_BAHARAT',
+      'PAMUK',
+      'TAHIL',
+      'IPEK_BAHARAT',
+      'BAKIR',
+      'ZEYTIN_MEYVE',
+    ];
+    return silkPool[hash % silkPool.length];
+  }
+
+  if (isCoalIndustrialBelt) {
+    const indPool: ResourceType[] = [
+      'KOMUR',
+      'TAHIL',
+      'DEMIR_CELIK',
+      'SIGIR',
+      'KOMUR',
+      'KERESTE',
+    ];
+    return indPool[hash % indPool.length];
+  }
+
+  if (isMaritimeFisheryBelt) {
+    const northPool: ResourceType[] = [
+      'BALIK_DENIZ',
+      'KERESTE',
+      'DEMIR_CELIK',
+      'BALIK_DENIZ',
+      'SIGIR',
+      'DOGALGAZ',
+    ];
+    return northPool[hash % northPool.length];
+  }
+
+  // OVA (Plains): mix of Grain, Cotton, Livestock, Copper, Coal, Olive/Fruit, and Timber
   const isWarmBelt = Math.abs(lat) < 40 || (lon > 25 && lon < 95 && lat < 44);
   const plainsPool: ResourceType[] = isWarmBelt
-    ? ['PAMUK', 'TAHIL', 'SIGIR', 'PAMUK', 'KERESTE', 'ALTIN']
-    : ['TAHIL', 'SIGIR', 'KERESTE', 'TAHIL', 'DEMIR_CELIK', 'SIGIR'];
+    ? ['PAMUK', 'TAHIL', 'ZEYTIN_MEYVE', 'SIGIR', 'BAKIR', 'IPEK_BAHARAT']
+    : ['TAHIL', 'SIGIR', 'KOMUR', 'TAHIL', 'DEMIR_CELIK', 'BALIK_DENIZ'];
   return plainsPool[hash % plainsPool.length];
 }
 

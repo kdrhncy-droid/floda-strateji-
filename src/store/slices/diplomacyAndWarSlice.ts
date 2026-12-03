@@ -13,6 +13,7 @@ import {
   resolvePeaceDealDomain,
   respondToDiplomaticOfferDomain,
 } from '../../engine/diplomacyAndWarActions';
+import { sendMilitaryAidDomain } from '../../engine/actions/militaryAidActions';
 import { computeJustificationDurationDays } from '../../engine/warJustificationEngine';
 import { getOrCreateRelation, isAtWar } from '../../engine/simulationEngine';
 import { cleanNationName } from '../../utils/formatters';
@@ -49,6 +50,7 @@ type DiplomacyAndWarSliceKeys =
   | 'openCasusBelliChoice'
   | 'executeJustifiedWarDeclaration'
   | 'diplomaticAction'
+  | 'sendMilitaryAid'
   | 'respondToDiplomaticOffer'
   | 'offerLandPurchase'
   | 'issueProvinceUltimatum'
@@ -512,6 +514,44 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
             speed: 0 as SpeedLevel,
           }
         : {}),
+    });
+  },
+
+  sendMilitaryAid: ({
+    targetNationId,
+    sourceTerritoryId,
+    armyStackId = null,
+    troopsToSend,
+  }) => {
+    const s = get();
+    const res = sendMilitaryAidDomain({
+      senderNationId: s.playerNationId,
+      targetNationId,
+      sourceTerritoryId,
+      armyStackId,
+      troopsToSend,
+      nations: s.nations,
+      territories: s.territories,
+      relations: s.relations,
+      wars: s.wars,
+      battles: s.battles,
+      newsEvents: s.newsEvents,
+      tick: s.tick,
+      gameMode: s.gameMode,
+    });
+    if (!res.ok) {
+      sound.playClick();
+      set({ toastMessage: res.toastMessage });
+      return;
+    }
+    sound.playTreaty();
+    set({
+      ...(res.nations ? { nations: res.nations } : {}),
+      ...(res.territories ? { territories: res.territories } : {}),
+      ...(res.relations ? { relations: res.relations } : {}),
+      ...(res.newsEvents ? { newsEvents: res.newsEvents } : {}),
+      selectedArmyStackId: null,
+      toastMessage: res.toastMessage,
     });
   },
 

@@ -14,10 +14,8 @@ import {
 } from 'lucide-react';
 import { CampaignDifficulty } from '../../types/game';
 import {
-  AI_AGGRESSIVENESS_OPTIONS,
   AUTO_SAVE_OPTIONS,
   BORDER_THICKNESS_OPTIONS,
-  CRISIS_FREQUENCY_OPTIONS,
   GameSettings,
   GRAPHICS_QUALITY_OPTIONS,
   KEYBOARD_SHORTCUTS_LIST,
@@ -784,109 +782,50 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
         </div>
       )}
 
-      {/* 4. GAMEPLAY & AI */}
+      {/* 4. GAMEPLAY (Auto-Save; Campaign Difficulty & AI/Crisis Rules are locked to New Game Creation) */}
       {activeCategory === 'GAMEPLAY' && (
         <div className="space-y-4">
           <section className="rounded-xl bg-[#13110e] border border-[#342d24] p-3.5 sm:p-4 space-y-3">
-            <div>
-              <h3 className="text-xs sm:text-sm font-bold text-[#e0bc78]">
-                {t('settings.aiAggressivenessTitle')}
-              </h3>
-              <p className="text-[11px] text-[#b2a58f] mt-0.5">
-                {t('settings.aiAggressivenessDesc')}
+            <div className="space-y-1">
+              <div className="text-xs sm:text-sm font-bold text-[#e0bc78]">
+                {t('settings.autoSaveTitle')}
+              </div>
+              <p className="text-[11px] text-[#b2a58f]">
+                Otomatik kayıt sırasında oyun güvenli biçimde duraklatılır ve bir önceki kayıt Oto-Kayıt 2 yedeğine aktarılır.
               </p>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {AI_AGGRESSIVENESS_OPTIONS.map((opt) => {
-                const active = settings.aiAggressiveness === opt.value;
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {AUTO_SAVE_OPTIONS.map((opt) => {
+                const active = settings.autoSaveIntervalDays === opt.value;
+                const label = t(`settings.autoSave.${opt.value}.label` as TranslationKey);
+                const desc = t(`settings.autoSave.${opt.value}.desc` as TranslationKey);
                 return (
                   <button
                     key={opt.value}
                     type="button"
                     aria-pressed={active}
+                    title={desc}
                     onClick={() => {
                       sound.playClick();
-                      onUpdateSettings({ aiAggressiveness: opt.value });
+                      onUpdateSettings({ autoSaveIntervalDays: opt.value });
                     }}
-                    className={`min-h-[46px] p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                    className={`min-h-[42px] px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer ${
                       active
-                        ? 'bg-[#c89d54]/20 border-[#c89d54] text-[#f0e6d2]'
+                        ? 'bg-[#45825c]/30 border-[#66a67d] text-[#f0e6d2]'
                         : 'bg-[#1c1814] border-[#342d24] text-[#cfc3ae] hover:border-[#7a5e2f]'
                     }`}
                   >
-                    <div className="text-xs font-bold text-[#e0bc78]">
-                      {t(`settings.ai.${opt.value}.label` as TranslationKey)}
-                    </div>
-                    <div className="text-[11px] text-[#b2a58f] mt-0.5 leading-snug">
-                      {t(`settings.ai.${opt.value}.desc` as TranslationKey)}
-                    </div>
+                    <div className="text-xs font-bold text-[#e0bc78]">{label}</div>
+                    <div className="text-[10px] text-[#b2a58f] truncate">{desc}</div>
                   </button>
                 );
               })}
             </div>
-          </section>
-
-          <section className="rounded-xl bg-[#13110e] border border-[#342d24] p-3.5 sm:p-4 space-y-3">
-            <div className="space-y-2">
-              <div className="text-xs sm:text-sm font-bold text-[#e0bc78]">
-                {t('settings.crisisFrequencyTitle')}
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {CRISIS_FREQUENCY_OPTIONS.map((opt) => {
-                  const active = settings.crisisFrequencyDays === opt.value;
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => {
-                        sound.playClick();
-                        onUpdateSettings({ crisisFrequencyDays: opt.value });
-                      }}
-                      className={`min-h-[40px] px-2.5 py-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
-                        active
-                          ? 'bg-[#c89d54] text-[#110f0d] border-[#e0bc78]'
-                          : 'bg-[#1c1814] border-[#342d24] text-[#cfc3ae] hover:border-[#7a5e2f]'
-                      }`}
-                    >
-                      {t(`settings.crisis.${opt.value}` as TranslationKey)}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="pt-3 border-t border-[#2a241d] space-y-2">
-              <div className="text-xs font-bold text-[#e0bc78]">
-                {t('settings.autoSaveTitle')}
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {AUTO_SAVE_OPTIONS.map((opt) => {
-                  const active = settings.autoSaveIntervalDays === opt.value;
-                  const label = t(`settings.autoSave.${opt.value}.label` as TranslationKey);
-                  const desc = t(`settings.autoSave.${opt.value}.desc` as TranslationKey);
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      aria-pressed={active}
-                      title={desc}
-                      onClick={() => {
-                        sound.playClick();
-                        onUpdateSettings({ autoSaveIntervalDays: opt.value });
-                      }}
-                      className={`min-h-[42px] px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer ${
-                        active
-                          ? 'bg-[#45825c]/30 border-[#66a67d] text-[#f0e6d2]'
-                          : 'bg-[#1c1814] border-[#342d24] text-[#cfc3ae] hover:border-[#7a5e2f]'
-                      }`}
-                    >
-                      <div className="text-xs font-bold text-[#e0bc78]">{label}</div>
-                      <div className="text-[10px] text-[#b2a58f] truncate">{desc}</div>
-                    </button>
-                  );
-                })}
-              </div>
+            <div
+              data-testid="settings-campaign-rules-locked-note"
+              className="rounded-lg bg-[#191510] border border-[#c89d54]/25 px-3 py-2 text-[11px] text-[#b9aa90]"
+            >
+              Sefer zorluğu, yapay zekâ saldırganlığı ve kriz kuralları yalnızca <strong>Yeni Sefer Oluştur</strong> ekranında başlangıçta belirlenir.
             </div>
           </section>
         </div>

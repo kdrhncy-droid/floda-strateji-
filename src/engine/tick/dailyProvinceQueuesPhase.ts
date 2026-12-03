@@ -23,6 +23,8 @@ export function runDailyProvinceQueuesPhase(ctx: TickContext): void {
 
   for (const t of Object.values(ctx.nextTerritories)) {
     if (!t) continue;
+    // v1.7.0 Ülkesiz isyan: insurgent-held provinces are frozen (no growth, queues, assimilation or unrest drift)
+    if (t.rebelHeld) continue;
     let tModified = false;
     let nextQueue = t.constructionQueue;
     let nextRecruitQueue = t.recruitmentQueue;

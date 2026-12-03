@@ -1,6 +1,7 @@
 import { StateCreator } from 'zustand';
 import {
   AdvisorSlotId,
+  AiCommanderDomainScope,
   AiCommanderStance,
   AnnualNewspaperEdition,
   ArmyMovement,
@@ -83,6 +84,7 @@ export interface GameStoreState {
   mapMode: MapMode;
   activeTab: BottomDrawerTab;
   selectedTerritoryId: string | null;
+  selectedArmyStackId: string | null;
   selectedSeaArmyId: string | null;
   selectedNavalFleetId: string | null;
   armyOrderSourceId: string | null;
@@ -95,6 +97,7 @@ export interface GameStoreState {
   moveRatio: number;
   aiCommanderEnabled: boolean;
   aiCommanderStance: AiCommanderStance;
+  aiCommanderScope: AiCommanderDomainScope;
   soundEnabled: boolean;
   settings: GameSettings;
   toastMessage: string | null;
@@ -131,6 +134,7 @@ export interface GameStoreState {
   setMapMode: (mode: MapMode) => void;
   setActiveTab: (tab: BottomDrawerTab) => void;
   setSelectedTerritoryId: (id: string | null) => void;
+  setSelectedArmyStackId: (stackId: string | null) => void;
   setSelectedSeaArmyId: (id: string | null) => void;
   setSelectedNavalFleetId: (id: string | null) => void;
   setArmyOrderSourceId: (id: string | null) => void;
@@ -144,6 +148,7 @@ export interface GameStoreState {
   setMoveRatio: (ratio: number) => void;
   toggleAiCommander: () => void;
   setAiCommanderStance: (stance: AiCommanderStance) => void;
+  setAiCommanderScope: (scope: AiCommanderDomainScope) => void;
   toggleSound: () => void;
   updateSettings: (partial: Partial<GameSettings>) => void;
   showToast: (msg: string | null) => void;
@@ -247,6 +252,8 @@ export interface GameStoreState {
     ratioOverride?: number
   ) => void;
   mergeNeighborArmies: (targetTerritoryId: string) => void;
+  mergeProvinceArmies: (territoryId: string) => void;
+  splitProvinceArmy: (territoryId: string, armyStackId?: string | null) => void;
   gatherAllArmies: (targetTerritoryId: string, moveRatio?: number) => void;
   disbandArmy: (territoryId: string, ratio: 0.5 | 1) => void;
   modernizeNationalArmy: () => void;
@@ -270,6 +277,7 @@ export interface GameStoreState {
   upgradeTechAdvantage: (advantageId: TechAdvantageId) => void;
   unlockCivilizationLegacy: (legacyId: CivilizationLegacyId) => void;
   investInProvinceEconomy: (territoryId?: string) => void;
+  investInProvinceManpower: (territoryId?: string) => void;
   upgradeNationalTaxInfrastructure: () => void;
   investInResearchAcademy: () => void;
   investInMilitaryAcademy: () => void;
@@ -289,6 +297,12 @@ export interface GameStoreState {
     targetNationId: string,
     action: DiplomaticActionType
   ) => void;
+  sendMilitaryAid: (params: {
+    targetNationId: string;
+    sourceTerritoryId: string;
+    armyStackId?: string | null;
+    troopsToSend: number;
+  }) => void;
   respondToDiplomaticOffer: (accept: boolean, offerId?: string) => void;
   offerLandPurchase: (territoryId: string) => void;
   issueProvinceUltimatum: (territoryId: string) => void;

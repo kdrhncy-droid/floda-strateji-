@@ -19,7 +19,8 @@ import {
   relationKey,
 } from '../core/diplomacyHelpers';
 import {
-  calculateAheadOfTimePenalty,
+  computeTechResearchCost,
+  isTechTooFarAheadForAi,
   computeTechPrerequisiteChain,
   spendTechAdvantagePoint,
   TECH_ADVANTAGES,
@@ -173,7 +174,13 @@ export function startResearchDomain(params: {
     return { toastMessage: `${tech.name} zaten aktif olarak araştırılıyor!` };
   }
 
-  const aot = calculateAheadOfTimePenalty({ tech, tick, gameMode });
+  const aot = computeTechResearchCost({
+    tech,
+    tick,
+    gameMode,
+    unlockedTechs: p.unlockedTechs,
+    techTree: getTechTreeForMode(gameMode),
+  });
   const effectiveTotalCost = aot.effectiveCost;
 
   const researchProgressByTech = { ...(p.researchProgressByTech ?? {}) };
@@ -197,8 +204,15 @@ export function startResearchDomain(params: {
 
   sound.playClick();
   const penaltyNote =
-    aot.penaltyPct > 0
-      ? ` (Çağ Ötesi +%${aot.penaltyPct} maliyet: ${effectiveTotalCost} RP)`
+    aot.penaltyPct > 0 || aot.singleBranchMultiplier > 1
+      ? ` (${[
+          aot.penaltyPct > 0 ? `Çağ Ötesi +%${aot.penaltyPct}` : null,
+          aot.singleBranchMultiplier > 1
+            ? `Tek-Dal Yükü +%${Math.round((aot.singleBranchMultiplier - 1) * 100)}`
+            : null,
+        ]
+          .filter(Boolean)
+          .join(' + ')} maliyet: ${effectiveTotalCost} RP)`
       : '';
   return {
     nations: {
@@ -277,7 +291,13 @@ export function startResearchRouteDomain(params: {
     };
   }
 
-  const aot = calculateAheadOfTimePenalty({ tech: firstTech, tick, gameMode });
+  const aot = computeTechResearchCost({
+    tech: firstTech,
+    tick,
+    gameMode,
+    unlockedTechs: p.unlockedTechs,
+    techTree,
+  });
   const effectiveTotalCost = aot.effectiveCost;
   const researchProgressByTech = { ...(p.researchProgressByTech ?? {}) };
   if (p.activeResearch) {
@@ -342,12 +362,20 @@ export function pickNextAutoResearchTech(
   const tree = getTechTreeForMode(gameMode);
   const unlocked = nation.unlockedTechs || [];
   const saved = nation.researchProgressByTech || {};
-  const available = tree.filter(
+  const allAvailable = tree.filter(
     (tech) =>
       !unlocked.includes(tech.id) &&
       (!tech.prerequisite || unlocked.includes(tech.prerequisite))
   );
-  if (available.length === 0) return null;
+  if (allAvailable.length === 0) return null;
+
+  // v1.7.0 Tek-Dal Önlemi: auto-research keeps the branches balanced — it skips technologies that would
+  // push one branch more than AI_SINGLE_BRANCH_MAX_LEAD_TIERS ahead of the others, unless nothing else
+  // is available (then the player simply pays the single-branch surcharge).
+  const balanced = allAvailable.filter(
+    (tech) => !isTechTooFarAheadForAi({ tech, unlockedTechs: unlocked, techTree: tree })
+  );
+  const available = balanced.length > 0 ? balanced : allAvailable;
 
   // Prefer any partially researched available tech first, then lowest tier, then cheapest RP cost
   return [...available].sort((a, b) => {
@@ -378,7 +406,13 @@ export function toggleAutoResearchDomain(params: {
   if (nextEnabled && !nextActive) {
     const nextTech = pickNextAutoResearchTech(p, gameMode);
     if (nextTech) {
-      const aot = calculateAheadOfTimePenalty({ tech: nextTech, tick, gameMode });
+      const aot = computeTechResearchCost({
+        tech: nextTech,
+        tick,
+        gameMode,
+        unlockedTechs: p.unlockedTechs,
+        techTree: getTechTreeForMode(gameMode),
+      });
       const savedProg = Number.isFinite(researchProgressByTech[nextTech.id])
         ? Math.min(aot.effectiveCost, Math.max(0, researchProgressByTech[nextTech.id]))
         : 0;

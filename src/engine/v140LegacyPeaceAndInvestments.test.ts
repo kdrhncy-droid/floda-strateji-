@@ -35,6 +35,7 @@ import {
 import { computeCombatStrength } from './core/combatAndNavalCalc';
 import {
   calculateProvincePeaceScoreCost,
+  calculateWarPeaceBudget,
   resolvePeaceConferenceDomain,
   resolvePeaceDealDomain,
 } from './diplomacyAndWarActions';
@@ -134,7 +135,7 @@ test('v1.4.0: Civilization Legacy buildings generate monthly Legacy, Lv.2+ build
   assert.ok(modsAfter.buildDurationMult < 1.0 && modsAfter.buildCostMult < 1.0);
 });
 
-test('v1.4.0: AoH3 Peace Warscore Cap prevents 100/100 single-war full annexation of Greece (300) while allowing 1-2 province microstates', () => {
+test('v1.7.0 Hibrit Barış: 100% occupation lets Turkey fully annex 11-province Greece (<=32 provinces) in ONE war via Peace Conference or quick deal, huge empires stay chunked', () => {
   const world = initializeWorld2026('WW2_1934');
   const greIds = Object.values(world.territories)
     .filter((t) => t.ownerId === '300')
@@ -166,7 +167,29 @@ test('v1.4.0: AoH3 Peace Warscore Cap prevents 100/100 single-war full annexatio
     casualtiesDefender: 12000,
   };
 
-  // 1. Full annexation via Peace Conference MUST be rejected (exceeds 100 budget!)
+  // 0. Hybrid budget info: Greece is 100% occupied with <= 32 provinces -> unconditional full annexation unlocked,
+  //    and the WW2_1934 era capacity exceeds the classic 100-point wall.
+  const hybridBudget = calculateWarPeaceBudget(
+    warGre,
+    '792',
+    occupiedTerrs,
+    '300',
+    { nations: world.nations, gameMode: 'WW2_1934' }
+  );
+  assert.equal(hybridBudget.allEnemyOccupied, true);
+  assert.equal(hybridBudget.canFullAnnexUnconditionally, true);
+  assert.equal(hybridBudget.enemyTotalProvinceCount, greIds.length);
+  assert.ok(
+    hybridBudget.maxBudgetCapacity >= 160 && hybridBudget.availableBudget === hybridBudget.maxBudgetCapacity,
+    `1934 full-occupation budget should use the era capacity (>=160), got capacity ${hybridBudget.maxBudgetCapacity} / budget ${hybridBudget.availableBudget}`
+  );
+  // Legacy call signature (no nations/gameMode) keeps the classic 100 budget at 100% occupation
+  assert.equal(
+    calculateWarPeaceBudget(warGre, '792', occupiedTerrs, '300').availableBudget,
+    100
+  );
+
+  // 1. Full annexation via Peace Conference at 100% occupation is ALLOWED for a <=32-province nation (Kayıtsız Şartsız Teslimiyet)
   const fullAnnexAttempt = resolvePeaceConferenceDomain({
     request: {
       warId: warGre.id,
@@ -185,13 +208,19 @@ test('v1.4.0: AoH3 Peace Warscore Cap prevents 100/100 single-war full annexatio
     movements: [],
     newsEvents: [],
   });
+  assert.ok(fullAnnexAttempt.nations, 'Full annexation of 11-province Greece at 100% occupation must be accepted');
   assert.equal(
-    fullAnnexAttempt.nations,
-    undefined,
-    'Full annexation of 11-province Greece in a single war must be rejected even at 100/100 warscore'
+    fullAnnexAttempt.nations?.['300'].isEliminated,
+    true,
+    'Greece must be eliminated by the single-war full annexation'
+  );
+  assert.equal(
+    greIds.every((gid) => fullAnnexAttempt.territories?.[gid].ownerId === '792'),
+    true,
+    'Every Greek province must transfer to Turkey'
   );
 
-  // 2. Quick Peace (`ANNEX_OCCUPIED`) ALSO respects the 100 warscore budget and leaves Greece alive!
+  // 2. Quick Peace (`ANNEX_OCCUPIED`) at 100% occupation annexes the whole <=32-province nation too.
   const quickDealRes = resolvePeaceDealDomain({
     warId: warGre.id,
     dealType: 'ANNEX_OCCUPIED',
@@ -204,17 +233,18 @@ test('v1.4.0: AoH3 Peace Warscore Cap prevents 100/100 single-war full annexatio
     wars: [warGre],
     newsEvents: [],
   });
-  assert.equal(
-    quickDealRes.nations?.['300'].isEliminated,
-    false,
-    'ANNEX_OCCUPIED quick deal must not eliminate 11-province Greece in one war'
-  );
   const annexedByTur = greIds.filter(
     (gid) => quickDealRes.territories?.[gid].ownerId === '792'
   );
-  assert.ok(
-    annexedByTur.length >= 4 && annexedByTur.length <= 7,
-    `Turkey should annex 4..7 Greek provinces at 100 warscore (got ${annexedByTur.length}/${greIds.length})`
+  assert.equal(
+    annexedByTur.length,
+    greIds.length,
+    `ANNEX_OCCUPIED quick deal must annex all ${greIds.length} Greek provinces at 100% occupation (got ${annexedByTur.length})`
+  );
+  assert.equal(
+    quickDealRes.nations?.['300'].isEliminated,
+    true,
+    'Greece must be eliminated by the hybrid quick deal'
   );
 
   // 3. Unlocking CONQUEST_CLAIMS Tier 3 discounts province peace warscore cost

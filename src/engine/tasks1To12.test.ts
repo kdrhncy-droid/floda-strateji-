@@ -384,16 +384,28 @@ test('Task 11 & 12: AI attacks undefended 0-garrison player province and Enemy P
     'Wartime AI must attack undefended (0 garrison) enemy/player border provinces'
   );
 
-  // 2. Enemy Peace Dictate build + apply cleanly annexes provinces & ends war
+  // 2. Enemy Peace Dictate build + apply cleanly annexes provinces & ends war once >=90% player territory is occupied
+  const occupiedDictateTerritories = { ...territories };
+  for (const [tid, prov] of Object.entries(occupiedDictateTerritories)) {
+    if (prov && prov.ownerId === playerId) {
+      occupiedDictateTerritories[tid] = {
+        ...prov,
+        ownerId: enemyId,
+        isOccupied: true,
+        occupiedById: enemyId,
+        occupiedFromId: playerId,
+      };
+    }
+  }
   const offer = buildEnemyPeaceDictateOffer({
     war,
     winnerNationId: enemyId,
     playerNationId: playerId,
     nextTick: 25,
     nations: init.nations,
-    territories,
+    territories: occupiedDictateTerritories,
   });
-  assert.ok(offer, 'Enemy peace dictate offer must be built when player loses');
+  assert.ok(offer, 'Enemy peace dictate offer must be built when player loses >=90% homeland');
   assert.ok(
     offer!.annexedTerritoryIds.length >= 1,
     'Dictate offer must demand at least 1 province'
@@ -405,7 +417,7 @@ test('Task 11 & 12: AI attacks undefended 0-garrison player province and Enemy P
     tick: 25,
     gameMode: 'EMPIRES_1440',
     nations: init.nations,
-    territories,
+    territories: occupiedDictateTerritories,
     relations: init.relations,
     wars: [war],
     movements: spawnedMovements,

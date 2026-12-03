@@ -1,21 +1,53 @@
 import { Nation, Territory } from '../../types/game';
 import { adjustOccupiedUnrestDrift } from '../simulationEngine';
 import { RebellionCheckResult, scaleUnitComp } from './aiSharedUtils';
+import {
+  REBEL_SPREAD_UNREST_THRESHOLD,
+  REBEL_WEEKLY_GROWTH,
+  REBELLION_CRUSH_GARRISON,
+  REBELLION_UNREST_THRESHOLD,
+  applyRebelTakeover,
+  computeRebelMilitiaSize,
+  isRebelHeld,
+  rebelMilitiaUnits,
+} from '../core/rebelHelpers';
 
 /**
  * Evaluates weekly unrest drift and triggers authentic rebellions in
  * unassimilated territories with unrest >= 85%.
+ *
+ * v1.7.0 Ülkesiz / Barışsız İsyan Sistemi: an uprising does NOT resurrect an old state and does NOT
+ * open a war. The province is simply flagged `rebelHeld` (legal owner unchanged) and its garrison turns
+ * into the rebel militia. Insurgents grow weekly and may spread to neighbouring high-unrest provinces of
+ * the same sovereign until the sovereign marches in and crushes them (suppression siege, no peace talks).
  */
 export function evaluateWeeklyUnrestAndRebellions(
   territories: Record<string, Territory>,
-  nations: Record<string, Nation>
+  nations: Record<string, Nation>,
+  tick = 0
 ): RebellionCheckResult {
   const nextTerrs: Record<string, Territory> = { ...territories };
   const rebellionEvents: RebellionCheckResult['rebellionEvents'] = [];
 
+  const uprisingOwnerIds = new Set<string>();
+
   Object.values(nextTerrs).forEach((t) => {
     const owner = nations[t.ownerId];
     if (!owner) return;
+
+    // 0. Insurgent-held provinces: militia grows weekly, no domestic unrest drift while they hold it
+    if (isRebelHeld(t)) {
+      const { cap } = computeRebelMilitiaSize(t);
+      const grown = Math.min(cap, Math.round(t.garrison * (1 + REBEL_WEEKLY_GROWTH)));
+      if (grown !== t.garrison) {
+        nextTerrs[t.id] = {
+          ...t,
+          garrison: grown,
+          units: rebelMilitiaUnits(grown),
+        };
+      }
+      return;
+    }
 
     const isCore = t.coreOwnerId === t.ownerId;
     const welfareRelief = Math.max(0, ((owner.budget?.welfare ?? 15) - 20) * 0.08);
@@ -38,8 +70,8 @@ export function evaluateWeeklyUnrestAndRebellions(
     }
 
     // Wartime-occupied provinces (`isOccupied`) accumulate unrest, but NEVER secede into a separate peacetime rebellion before peace!
-    if (!isCore && !t.isOccupied && nextUnrest >= 85) {
-      if (t.garrison >= 15000) {
+    if (!isCore && !t.isOccupied && nextUnrest >= REBELLION_UNREST_THRESHOLD) {
+      if (t.garrison >= REBELLION_CRUSH_GARRISON) {
         const loss = 2500;
         const survivingRatio = Math.max(0.5, (t.garrison - loss) / t.garrison);
         nextTerrs[t.id] = {
@@ -52,41 +84,18 @@ export function evaluateWeeklyUnrestAndRebellions(
           territoryId: t.id,
           territoryName: t.name,
           ownerId: t.ownerId,
-          restoredOwnerId: t.coreOwnerId,
+          restoredOwnerId: t.ownerId,
           crushed: true,
         });
       } else {
-        const restoredId = nations[t.coreOwnerId] ? t.coreOwnerId : t.ownerId;
-        const rebelGarrison = Math.max(
-          4500,
-          Math.min(10000, Math.round((t.population || 600_000) * 0.008))
-        );
-        const rebelInf = Math.round(rebelGarrison * 0.8);
-        const rebelArm = rebelGarrison - rebelInf;
-        nextTerrs[t.id] = {
-          ...t,
-          ownerId: restoredId,
-          isCapital: false,
-          fiefLordId: undefined,
-          constructionQueue: [],
-          recruitmentQueue: [],
-          missionary: null,
-          isAssimilating: false,
-          stationedArmies: undefined,
-          isOccupied: false,
-          occupiedById: undefined,
-          occupiedFromId: undefined,
-          rebelledFromOwnerId: restoredId !== t.ownerId ? t.ownerId : undefined,
-          siege: null,
-          garrison: rebelGarrison,
-          units: { infantry: rebelInf, armor: rebelArm, airDrone: 0 },
-          unrest: 12,
-        };
+        // Ülkesiz isyan: the province stays legally the sovereign's; insurgents take physical control.
+        nextTerrs[t.id] = applyRebelTakeover(t, tick);
+        uprisingOwnerIds.add(t.ownerId);
         rebellionEvents.push({
           territoryId: t.id,
           territoryName: t.name,
           ownerId: t.ownerId,
-          restoredOwnerId: restoredId,
+          restoredOwnerId: t.ownerId,
           crushed: false,
         });
       }
@@ -97,6 +106,45 @@ export function evaluateWeeklyUnrestAndRebellions(
       };
     }
   });
+
+  // Contagion: an uprising spreads into adjacent non-core provinces of the same sovereign that are
+  // already seething (unrest >= REBEL_SPREAD_UNREST_THRESHOLD), unless a strong garrison keeps them down.
+  const spreadCandidates = new Set<string>();
+  Object.values(nextTerrs).forEach((t) => {
+    if (!isRebelHeld(t)) return;
+    for (const nbId of t.neighbors || []) {
+      if (spreadCandidates.has(nbId)) continue;
+      const nb = nextTerrs[nbId];
+      if (
+        !nb ||
+        isRebelHeld(nb) ||
+        nb.ownerId !== t.ownerId ||
+        nb.coreOwnerId === nb.ownerId ||
+        nb.isOccupied ||
+        nb.siege ||
+        nb.unrest < REBEL_SPREAD_UNREST_THRESHOLD ||
+        nb.garrison >= REBELLION_CRUSH_GARRISON * 0.6
+      ) {
+        continue;
+      }
+      spreadCandidates.add(nbId);
+    }
+  });
+  for (const id of spreadCandidates) {
+    const nb = nextTerrs[id];
+    if (!nb) continue;
+    // The local garrison defects / is driven out; the militia is sized from the province itself.
+    nextTerrs[id] = applyRebelTakeover(nb, tick);
+    uprisingOwnerIds.add(nb.ownerId);
+    rebellionEvents.push({
+      territoryId: id,
+      territoryName: nb.name,
+      ownerId: nb.ownerId,
+      restoredOwnerId: nb.ownerId,
+      crushed: false,
+      spread: true,
+    });
+  }
 
   return {
     updatedTerritories: nextTerrs,

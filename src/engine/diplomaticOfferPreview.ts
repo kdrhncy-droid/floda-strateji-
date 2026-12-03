@@ -28,6 +28,7 @@ export const OFFER_KIND_LABEL: Record<IncomingDiplomaticOffer['kind'], string> =
   TRADE: 'Ticaret Anlaşması Teklifi',
   NON_AGGRESSION: 'Saldırmazlık Paktı Teklifi',
   DEFENSIVE_PACT: 'Savunma Paktı Teklifi',
+  OFFENSIVE_PACT: 'Tam İttifak Teklifi',
   MILITARY_ACCESS: 'Askerî Geçiş Talebi',
   TRIBUTE_GIFT: 'Diplomatik İyi Niyet Hediyesi',
   CALL_TO_ARMS_DEFENSIVE: 'Müttefik Savunma Savaşı Çağrısı',
@@ -38,6 +39,7 @@ export const OFFER_KIND_SHORT_TAG: Record<IncomingDiplomaticOffer['kind'], strin
   TRADE: 'Ticaret',
   NON_AGGRESSION: 'Saldırmazlık',
   DEFENSIVE_PACT: 'Savunma Paktı',
+  OFFENSIVE_PACT: 'Tam İttifak',
   MILITARY_ACCESS: 'Askerî Geçiş',
   TRIBUTE_GIFT: 'Hediye Altın',
   CALL_TO_ARMS_DEFENSIVE: 'Savaş Çağrısı',
@@ -139,6 +141,31 @@ export function getDiplomaticOfferAcceptPreview(params: {
           { label: '+15 İlişki puanı', tone: 'positive' },
           { label: '5 Yıl (1.825 gün) Karşılıklı Savunma Paktı', tone: 'positive' },
           { label: 'Karşılıklı Askerî Geçiş İzni açılır', tone: 'positive' },
+        ],
+      };
+    }
+
+    case 'OFFENSIVE_PACT': {
+      let quotaBlockedReason: string | undefined;
+      if (!rel.isAllied && !rel.allianceType) {
+        const quotas = computeNationDiplomaticQuotas(player, territories);
+        const counts = countActiveDiplomaticPacts(
+          playerNationId,
+          nations,
+          relations
+        );
+        if (counts.activeAlliances >= quotas.maxAlliances) {
+          quotaBlockedReason = `İttifak kontenjanınız dolu (${counts.activeAlliances}/${quotas.maxAlliances})`;
+        }
+      }
+      return {
+        title: 'Kabul Ederseniz Elde Edecekleriniz',
+        headline: `${senderName} ile 5 Yıllık Tam Askerî İttifak kurulur`,
+        quotaBlockedReason,
+        effects: [
+          { label: '+20 İlişki puanı', tone: 'positive' },
+          { label: '5 Yıl (1.825 gün) Savunma ve Taarruz İttifakı', tone: 'positive' },
+          { label: 'Karşılıklı Askerî Geçiş ve Ortak Sefer Desteği', tone: 'positive' },
         ],
       };
     }

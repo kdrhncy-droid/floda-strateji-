@@ -160,6 +160,7 @@ export async function computeGameTickInWorker(
       speed: input.speed,
       aiCommanderEnabled: input.aiCommanderEnabled,
       aiCommanderStance: input.aiCommanderStance,
+      aiCommanderScope: input.aiCommanderScope,
       activeIncomingOffer: input.activeIncomingOffer,
       activeIncomingOffers: input.activeIncomingOffers,
       activeEnemyPeaceDictate: input.activeEnemyPeaceDictate,

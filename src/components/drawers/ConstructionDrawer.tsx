@@ -42,7 +42,13 @@ import {
 } from './buildingArtwork';
 import { TechArtworkAsset } from './techArtwork';
 
-type ConstructionCategory = 'ALL' | 'ECONOMY' | 'SCIENCE' | 'DIPLOMACY' | 'MILITARY';
+type ConstructionCategory =
+  | 'ALL'
+  | 'ECONOMY'
+  | 'MILITARY'
+  | 'SCIENCE'
+  | 'DIPLOMACY'
+  | 'RESOURCES';
 
 type ConstructionCatalogItem =
   | {
@@ -78,24 +84,24 @@ type ConstructionCatalogItem =
 
 const BUILDING_CATEGORY_MAP: Record<BuildingType, Exclude<ConstructionCategory, 'ALL'>[]> = {
   factory: ['ECONOMY'],
-  tradeHub: ['ECONOMY', 'DIPLOMACY'],
-  supplyDepot: ['ECONOMY', 'MILITARY'],
-  shipyard: ['ECONOMY', 'DIPLOMACY'],
   mint: ['ECONOMY'],
+  tradeHub: ['ECONOMY'],
   granary: ['ECONOMY'],
-  school: ['SCIENCE'],
-  highSchool: ['SCIENCE'],
-  university: ['SCIENCE'],
-  capitalPalace: ['DIPLOMACY'],
+  shipyard: ['ECONOMY'],
+  roadNetwork: ['ECONOMY'],
   barracks: ['MILITARY'],
   armyHearth: ['MILITARY'],
   fortress: ['MILITARY'],
-  artilleryFoundry: ['MILITARY', 'ECONOMY'],
-  courthouse: ['DIPLOMACY', 'ECONOMY'],
-  roadNetwork: ['ECONOMY', 'MILITARY'],
+  artilleryFoundry: ['MILITARY'],
+  supplyDepot: ['MILITARY'],
+  school: ['SCIENCE'],
+  highSchool: ['SCIENCE'],
+  university: ['SCIENCE'],
   observatory: ['SCIENCE'],
-  monument: ['DIPLOMACY', 'ECONOMY'],
-  nationalMuseum: ['DIPLOMACY', 'SCIENCE'],
+  courthouse: ['DIPLOMACY'],
+  monument: ['DIPLOMACY'],
+  nationalMuseum: ['DIPLOMACY'],
+  capitalPalace: ['DIPLOMACY'],
 };
 
 const BUILDING_GLYPH_MAP: Record<BuildingType, AoH3GlyphName> = {
@@ -108,45 +114,46 @@ const BUILDING_GLYPH_MAP: Record<BuildingType, AoH3GlyphName> = {
   roadNetwork: 'speed',
   observatory: 'science',
   school: 'book',
-  highSchool: 'crown',
+  highSchool: 'book',
   university: 'science',
-  capitalPalace: 'star',
-  tradeHub: 'handshake',
-  supplyDepot: 'scale',
+  capitalPalace: 'crown',
+  tradeHub: 'caravan',
+  supplyDepot: 'shield',
   shipyard: 'anchor',
   mint: 'gold',
-  granary: 'shield',
-  monument: 'crown',
-  nationalMuseum: 'book',
+  granary: 'users',
+  monument: 'star',
+  nationalMuseum: 'scroll',
 };
 
 const BUILDING_NUMERIC_BONUSES: Record<BuildingType, string[]> = {
-  factory: ['Üretim Geliri: +%13', 'Aylık Gelir: +9 Altın'],
-  tradeHub: ['Ticaret Geliri: +%12', 'Vergi Verimi: +%5'],
-  supplyDepot: ['İkmal Limiti: +12.000', 'Bakım Maliyeti: -%8'],
-  shipyard: ['Deniz Ticareti: +%14', 'Filo Hızı: +%12'],
-  mint: ['Vergi Verimi: +%10', 'Enflasyon: -%0.4/ay'],
-  granary: ['Nüfus Artışı: +%14', 'İnsan Gücü: +180/ay'],
-  school: ['Günlük Bilim: +1.4 RP', 'Tek. Tavanı: +0.25'],
-  highSchool: ['Günlük Bilim: +2.6 RP', 'Üretim: +%4'],
-  university: ['Günlük Bilim: +4.5 RP', 'Miras: +0.20/ay'],
-  capitalPalace: ['Miras: +1.85/ay', 'Vergi: +%8 · Bilim: +3.5'],
-  monument: ['Miras: +0.35/ay', 'İstikrar & Prestij: +4'],
-  nationalMuseum: ['Miras: +1.65/ay', 'Günlük Bilim: +1.2 RP'],
-  barracks: ['İnsan Gücü: +320/ay', 'Garnizon Kapasitesi: +%15'],
-  armyHearth: ['Asker Bakımı: -%12', 'Eğitim Süresi: -%15'],
-  fortress: ['Savunma Bonusu: +%25', 'Kuşatma Direnci: +%30'],
-  artilleryFoundry: ['Topçu Gücü: +%14', 'Kuşatma Hızı: +%12'],
-  courthouse: ['Huzursuzluk: -%18', 'Asimilasyon Hızı: +%15'],
-  roadNetwork: ['Yürüyüş Hızı: +%18', 'Ticaret Akışı: +%10'],
-  observatory: ['Günlük Bilim: +3.8 RP', 'Miras: +0.20/ay'],
+  factory: ['Şehir Üretimi: +%13', 'Aylık Gelir: +9 Altın'],
+  mint: ['Vergi Geliri: +%14', 'Enflasyon: -%0.45/ay'],
+  tradeHub: ['Ticaret Geliri: +%18', 'Kervan Payı: +16'],
+  granary: ['İnsan Gücü: +180/gün', 'Havuz Tavanı: +5.500'],
+  shipyard: ['Gemi İnşası Açılır', 'Deniz Ticareti: +%20'],
+  roadNetwork: ['Ordu Hızı: +%12', 'Ticaret & İkmal: +1.500'],
+  barracks: ['İnsan Gücü: +280/gün', 'Asker Havuzu: +4.500'],
+  armyHearth: ['Ordu Maaşı: -%12', 'Eğitim Süresi: -%15'],
+  fortress: ['Şehir Savunması: +%16', 'Kuşatma Direnci: +%30'],
+  artilleryFoundry: ['Topçu Ateşi: +%14', 'Kuşatma Hızı: +%14'],
+  supplyDepot: ['Ordu İkmal Limiti: +2.500', 'Huzursuzluk: -0.15/g'],
+  school: ['Günlük Bilim: +1.4 RP', 'Asimilasyon: +%10'],
+  highSchool: ['Günlük Bilim: +2.2 RP', 'Üretim Verimi: +%8'],
+  university: ['Günlük Bilim: +3.2 RP', 'Tek. Tavanı: +0.75'],
+  observatory: ['Günlük Bilim: +3.0 RP', 'Tek. Tavanı: +0.65'],
+  courthouse: ['İsyan Riski: -0.20/g', 'Asimilasyon: +%22'],
+  monument: ['Medeniyet Mirası: +0.45/ay', 'Prestij: +4'],
+  nationalMuseum: ['Medeniyet Mirası: +1.95/ay', 'Günlük Bilim: +1.2 RP'],
+  capitalPalace: ['Medeniyet Mirası: +2.15/ay', 'Başkent Sv: +1'],
 };
 
 const CATEGORY_LABEL_MAP: Record<Exclude<ConstructionCategory, 'ALL'>, string> = {
   ECONOMY: 'Ekonomi',
+  MILITARY: 'Askerî',
   SCIENCE: 'Bilim',
   DIPLOMACY: 'İdare',
-  MILITARY: 'Askeri',
+  RESOURCES: 'Kaynak Tesisi',
 };
 
 function getCityBeforeAfterGain(
@@ -331,7 +338,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
           `Üretim Değeri: +${opt.gdpBonus}`,
           `Aylık Gelir: +${Math.round(opt.gdpBonus * 1.4)} Altın`,
         ],
-        categories: ['ECONOMY'],
+        categories: ['RESOURCES'],
         baseCost: opt.costGold,
         baseBuildDays: opt.buildDays,
         maxLevel: 5,
@@ -719,15 +726,16 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
             <div
               role="tablist"
               aria-label="İnşaat kategorileri"
-              className="grid grid-cols-5 gap-1 bg-[#100d09] p-1 rounded-xl border border-[#caa15a]/30"
+              className="grid grid-cols-6 gap-1 bg-[#100d09] p-1 rounded-xl border border-[#caa15a]/30"
             >
               {(
                 [
                   { id: 'ALL', label: 'Tümü' },
                   { id: 'ECONOMY', label: 'Ekonomi' },
+                  { id: 'MILITARY', label: 'Askerî' },
                   { id: 'SCIENCE', label: 'Bilim' },
                   { id: 'DIPLOMACY', label: 'İdare' },
-                  { id: 'MILITARY', label: 'Askeri' },
+                  { id: 'RESOURCES', label: 'Kaynak' },
                 ] as const
               ).map((tab) => {
                 const active = category === tab.id;

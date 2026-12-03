@@ -21,6 +21,7 @@ const OFFER_KIND_LABEL: Record<IncomingDiplomaticOffer['kind'], string> = {
   TRADE: 'Ticaret Anlaşması Teklifi',
   NON_AGGRESSION: 'Saldırmazlık Paktı Teklifi',
   DEFENSIVE_PACT: 'Savunma Paktı Teklifi',
+  OFFENSIVE_PACT: 'Tam İttifak Teklifi',
   MILITARY_ACCESS: 'Askerî Geçiş Talebi',
   TRIBUTE_GIFT: 'Diplomatik İyi Niyet Hediyesi',
   CALL_TO_ARMS_DEFENSIVE: 'Müttefik Savunma Savaşı Çağrısı',

@@ -115,7 +115,7 @@ test('buildTechUnlockPreview reveals concrete land units & army tier deltas for 
   assert.equal(preview2.unlockedBuildings[0].id, 'artilleryFoundry');
   assert.equal(
     preview2.unlockedBuildings[0].name,
-    'Tophane-i Âmire & Baruthane'
+    'Tophane & Barut Dökümhanesi'
   );
   assert.deepEqual(
     preview2.unlockedLandUnits.map((u) => u.id).sort(),

@@ -14,10 +14,12 @@ import { AiAggressivenessLevel } from '../gameSettings';
 import { computeCivilizationLegacyModifiers } from '../civilizationLegacyEngine';
 import {
   ALLIANCE_DURATION_TICKS,
+  BROKEN_ALLIANCE_TRUCE_TICKS,
   computeNationDiplomaticQuotas,
   countActiveDiplomaticPacts,
   evaluatePactGeopoliticalAcceptance,
 } from '../diplomaticRealismEngine';
+import { evacuateInvalidStationedArmies } from '../core/stationedArmyHelpers';
 import { AI_PERSONALITY_META } from '../seasonSupplyAndAiProfile';
 import {
   getEmbargoingNationIds,
@@ -621,6 +623,22 @@ export function evaluateAiDiplomacyAndOffers(params: {
     );
 
     if (
+      relWithPlayer.allianceType !== 'OFFENSIVE' &&
+      relWithPlayer.score >= 62 &&
+      hasStrongerOrHighAeNeighbor &&
+      (relWithPlayer.isAllied ||
+        (actorAllianceCount < actorQuotas.maxAlliances &&
+          playerPactCounts.activeAlliances < playerQuotas.maxAlliances))
+    ) {
+      incomingOffer = {
+        id: `offer_${nextTick}_${actorId}`,
+        fromNationId: actorId,
+        kind: 'OFFENSIVE_PACT',
+        createdTick: nextTick,
+        expiresTick: nextTick + 21,
+        message: `${actorNation.name} elçisi, yüksek dostluk ve ortak çıkarlar doğrultusunda 5 yıllık Tam Askerî İttifak teklif ediyor.`,
+      };
+    } else if (
       !relWithPlayer.isAllied &&
       !relWithPlayer.allianceType &&
       relWithPlayer.score >= 25 &&
@@ -691,6 +709,246 @@ export function evaluateAiDiplomacyAndOffers(params: {
 }
 
 /**
+ * Evaluates whether `actorNation` should unilaterally expel (`KICK_ALLY`) an existing
+ * AI or Player ally due to severe relation collapse, embargo, AE pariah status, core occupation,
+ * or betrayal (allying with `actorNation`'s active war enemy).
+ */
+export function evaluateAiAllyExpulsion(params: {
+  actorId: string;
+  actorNation: Nation;
+  playerNationId: string;
+  activeTerrs: Record<string, Territory>;
+  nations: Record<string, Nation>;
+  relations: Record<string, DiplomaticRelation>;
+  wars: ActiveWar[];
+  nextTick: number;
+}): {
+  updatedRelations: Record<string, DiplomaticRelation>;
+  updatedTerritories?: Record<string, Territory>;
+  updatedWars?: ActiveWar[];
+  newsItem: AiTurnResult['newsItem'];
+  playerAlert?: string;
+} | null {
+  const {
+    actorId,
+    actorNation,
+    playerNationId,
+    activeTerrs,
+    nations,
+    relations,
+    wars,
+    nextTick,
+  } = params;
+
+  // Fast O(N_nations) check: collect active allies first before scanning 3,080 territories!
+  const activeAllyPeers: Array<{ peer: Nation; rel: DiplomaticRelation }> = [];
+  for (const peer of Object.values(nations)) {
+    if (!peer || peer.id === actorId || peer.isEliminated) continue;
+    const rel = getOrCreateRelation(relations, actorId, peer.id);
+    if (!rel.isAllied && !rel.allianceType) continue;
+    if (isAtWar(wars, actorId, peer.id)) continue;
+    activeAllyPeers.push({ peer, rel });
+  }
+  if (activeAllyPeers.length === 0) return null;
+
+  const actorEnemies = new Set<string>();
+  for (const w of wars) {
+    if (w.attackers.includes(actorId)) {
+      w.defenders.forEach((id) => actorEnemies.add(id));
+    } else if (w.defenders.includes(actorId)) {
+      w.attackers.forEach((id) => actorEnemies.add(id));
+    }
+  }
+
+  let coreHolders: Set<string> | null = null;
+
+  for (const { peer, rel } of activeAllyPeers) {
+    const alliedWithActorEnemy = Array.from(actorEnemies).some((enemyId) => {
+      const peerRelEnemy = getOrCreateRelation(relations, peer.id, enemyId);
+      return Boolean(peerRelEnemy.isAllied || peerRelEnemy.allianceType);
+    });
+    const hasEmbargo =
+      Boolean(rel.hasEmbargo) || getEmbargoingNationIds(rel).length > 0;
+    const severeRelationCollapse = rel.score <= -15;
+    const aePariah = (peer.aggressiveExpansion || 0) >= 68 && rel.score < 18;
+    let coreGrievance = false;
+    if (
+      !severeRelationCollapse &&
+      !hasEmbargo &&
+      !alliedWithActorEnemy &&
+      !aePariah &&
+      rel.score < 5
+    ) {
+      if (!coreHolders) {
+        coreHolders = new Set<string>();
+        for (const t of Object.values(activeTerrs)) {
+          if (t && t.coreOwnerId === actorId && t.ownerId !== actorId) {
+            coreHolders.add(t.ownerId);
+          }
+        }
+      }
+      coreGrievance = coreHolders.has(peer.id);
+    }
+
+    if (
+      !severeRelationCollapse &&
+      !hasEmbargo &&
+      !alliedWithActorEnemy &&
+      !aePariah &&
+      !coreGrievance
+    ) {
+      continue;
+    }
+
+    const rKey = relationKey(actorId, peer.id);
+    const updatedRelations: Record<string, DiplomaticRelation> = {
+      ...relations,
+      [rKey]: {
+        ...rel,
+        isAllied: false,
+        allianceType: null,
+        allianceExpiresAtTick: undefined,
+        hasMilitaryAccess: false,
+        militaryAccessExpiresAtTick: undefined,
+        truceUntilTick: Math.max(
+          rel.truceUntilTick || 0,
+          nextTick + BROKEN_ALLIANCE_TRUCE_TICKS
+        ),
+        score: Math.max(-100, rel.score - 20),
+      },
+    };
+
+    let warsModified = false;
+    const nextWars = wars.map((w) => {
+      if (
+        w.attackerId === actorId &&
+        peer.id !== w.defenderId &&
+        w.attackers.includes(peer.id)
+      ) {
+        warsModified = true;
+        return {
+          ...w,
+          attackers: w.attackers.filter((id) => id !== peer.id),
+        };
+      }
+      if (
+        w.defenderId === actorId &&
+        peer.id !== w.attackerId &&
+        w.defenders.includes(peer.id)
+      ) {
+        warsModified = true;
+        return {
+          ...w,
+          defenders: w.defenders.filter((id) => id !== peer.id),
+        };
+      }
+      return w;
+    });
+
+    const clonedTerrs = { ...activeTerrs };
+    const evac = evacuateInvalidStationedArmies({
+      territories: clonedTerrs,
+      nations,
+      relations: updatedRelations,
+      wars: warsModified ? nextWars : wars,
+      playerNationId,
+    });
+
+    const reasonText = alliedWithActorEnemy
+      ? 'savaş düşmanlarıyla işbirliği'
+      : hasEmbargo
+      ? 'ticaret ambargosu krizi'
+      : aePariah
+      ? 'aşırı agresif genişleme'
+      : coreGrievance
+      ? 'öz vatan toprakları anlaşmazlığı'
+      : 'çöken diplomatik ilişkiler';
+
+    return {
+      updatedRelations,
+      ...(evac.evacuatedCount > 0 ? { updatedTerritories: clonedTerrs } : {}),
+      ...(warsModified ? { updatedWars: nextWars } : {}),
+      newsItem: {
+        title: `İttifaktan Çıkarma: ${actorNation.name} ✕ ${peer.name}`,
+        description: `${actorNation.name}, ${reasonText} nedeniyle ${peer.name} devletini tek taraflı olarak ittifaktan çıkardı!`,
+        type: 'COALITION',
+      },
+      ...(peer.id === playerNationId
+        ? {
+            playerAlert: `⚠️ İTTİFAKTAN KOVULDUK: ${actorNation.name}, ${reasonText} nedeniyle devletimizi ittifaktan çıkardı!`,
+          }
+        : {}),
+    };
+  }
+
+  return null;
+}
+
+/**
+ * v1.7.0 Fırsatçı Yapay Zekâ (Opportunistic AI): how weak or distracted a potential target is right now.
+ * The returned multiplier (<1 = easier prey) relaxes BOTH the empire-coalition and the border-garrison
+ * thresholds. A healthy, peaceful, stable target yields exactly 1.0 — opportunism never makes a strong
+ * neighbour more attractive, it only rewards striking while the iron is hot.
+ */
+export const OPPORTUNISTIC_MIN_MULT = 0.5;
+export const OPPORTUNISTIC_LOW_STABILITY = 45;
+export const OPPORTUNISTIC_WAR_EXHAUSTION = 35;
+
+export function computeOpportunisticWeaknessMultiplier(params: {
+  targetNation: Nation;
+  targetActiveWarCount: number;
+  targetRebelProvinceCount: number;
+  targetSiegedProvinceCount: number;
+  /** 0..1 — target manpower relative to its cap (optional) */
+  targetManpowerRatio?: number;
+}): { multiplier: number; reasons: string[] } {
+  const {
+    targetNation,
+    targetActiveWarCount,
+    targetRebelProvinceCount,
+    targetSiegedProvinceCount,
+    targetManpowerRatio,
+  } = params;
+  let mult = 1;
+  const reasons: string[] = [];
+  if (targetActiveWarCount > 0) {
+    mult *= Math.max(0.6, 1 - targetActiveWarCount * 0.15);
+    reasons.push(`${targetActiveWarCount} aktif savaş`);
+  }
+  if (targetRebelProvinceCount > 0) {
+    mult *= Math.max(0.76, 1 - targetRebelProvinceCount * 0.08);
+    reasons.push(`${targetRebelProvinceCount} isyancı eyaleti`);
+  }
+  if (targetSiegedProvinceCount > 0) {
+    mult *= Math.max(0.8, 1 - targetSiegedProvinceCount * 0.07);
+    reasons.push(`${targetSiegedProvinceCount} kuşatma altındaki şehir`);
+  }
+  const stability = targetNation.stability ?? 50;
+  if (stability < OPPORTUNISTIC_LOW_STABILITY) {
+    mult *=
+      1 -
+      Math.min(
+        0.2,
+        ((OPPORTUNISTIC_LOW_STABILITY - stability) / OPPORTUNISTIC_LOW_STABILITY) * 0.2
+      );
+    reasons.push(`istikrarsızlık (%${Math.round(stability)})`);
+  }
+  const we = targetNation.warExhaustion ?? 0;
+  if (we >= OPPORTUNISTIC_WAR_EXHAUSTION) {
+    mult *= 1 - Math.min(0.25, ((we - OPPORTUNISTIC_WAR_EXHAUSTION) / 65) * 0.25);
+    reasons.push(`savaş yorgunluğu (%${Math.round(we)})`);
+  }
+  if (targetManpowerRatio !== undefined && targetManpowerRatio < 0.3) {
+    mult *= 0.88;
+    reasons.push('tükenmiş insan gücü');
+  }
+  return {
+    multiplier: Math.max(OPPORTUNISTIC_MIN_MULT, Math.min(1, mult)),
+    reasons,
+  };
+}
+
+/**
  * Step 5: Strategic coalition-aware war evaluation and declaration.
  */
 export function evaluateAiOffensiveWarDeclaration(params: {
@@ -744,14 +1002,19 @@ export function evaluateAiOffensiveWarDeclaration(params: {
   const isMasterAiDifficulty =
     aiAggressiveness === 'AGGRESSIVE' || aiAggressiveness === 'CHAOS';
 
+  // v1.7.0 Fırsatçı YZ: the global war cap grows with the number of living AI states so a 3000-province
+  // world is not limited to three concurrent wars, while tiny scenarios stay calm.
+  const livingAiNationCount = Object.values(nations).filter(
+    (n) => n && !n.isEliminated && !humanSet.has(n.id)
+  ).length;
   const maxAllowedGlobalWars =
-    aiAggressiveness === 'PASSIVE'
+    (aiAggressiveness === 'PASSIVE'
       ? 1
       : aiAggressiveness === 'NORMAL'
       ? 3
       : aiAggressiveness === 'AGGRESSIVE'
       ? 3
-      : 4;
+      : 4) + Math.floor(livingAiNationCount / 30);
 
   const localRatioThreshold =
     aiAggressiveness === 'PASSIVE'
@@ -784,6 +1047,22 @@ export function evaluateAiOffensiveWarDeclaration(params: {
 
   if (!actorReadyForOffensiveWar) return null;
 
+  // v1.7.0 Fırsatçı YZ: domestic pressure per owner (rebel-held provinces + cities under siege), built lazily
+  let pressureByOwner: Map<string, { rebels: number; sieged: number }> | null = null;
+  const getPressureByOwner = (): Map<string, { rebels: number; sieged: number }> => {
+    if (pressureByOwner) return pressureByOwner;
+    const map = new Map<string, { rebels: number; sieged: number }>();
+    for (const t of Object.values(activeTerrs)) {
+      if (!t) continue;
+      const entry = map.get(t.ownerId) ?? { rebels: 0, sieged: 0 };
+      if (t.rebelHeld) entry.rebels += 1;
+      if (t.siege && t.siege.attackerId !== t.ownerId) entry.sieged += 1;
+      map.set(t.ownerId, entry);
+    }
+    pressureByOwner = map;
+    return map;
+  };
+
   const candidateProvs =
     worldSeed !== undefined
       ? seededShuffle(
@@ -806,6 +1085,10 @@ export function evaluateAiOffensiveWarDeclaration(params: {
           )
         : currProv.neighbors;
 
+    // (holder object: TS cannot see assignments made inside the `find` callback below)
+    const opportunityHolder: {
+      value: { multiplier: number; reasons: string[] } | null;
+    } = { value: null };
     const candidateTargetId = candidateNeighbors.find((nId) => {
       const nTerr = activeTerrs[nId];
       if (!nTerr || nTerr.ownerId === actorId) return false;
@@ -854,10 +1137,19 @@ export function evaluateAiOffensiveWarDeclaration(params: {
           w.attackers.includes(targetOwner.id) ||
           w.defenders.includes(targetOwner.id)
       ).length;
-      const distractionDiscount = Math.max(
-        0.65,
-        1 - targetDistractedWars * 0.16
-      );
+      const targetPressure = getPressureByOwner().get(targetOwner.id) ?? {
+        rebels: 0,
+        sieged: 0,
+      };
+      // v1.7.0 Fırsatçı YZ: distracted / unstable / exhausted / rebellion-ridden targets need far
+      // less superiority before the AI strikes.
+      const opportunity = computeOpportunisticWeaknessMultiplier({
+        targetNation: targetOwner,
+        targetActiveWarCount: targetDistractedWars,
+        targetRebelProvinceCount: targetPressure.rebels,
+        targetSiegedProvinceCount: targetPressure.sieged,
+      });
+      const distractionDiscount = opportunity.multiplier;
 
       const isRevanchistCoreClaim =
         actorPersonality === 'REVANCHIST' && nTerr.coreOwnerId === actorId;
@@ -885,11 +1177,17 @@ export function evaluateAiOffensiveWarDeclaration(params: {
           distractionDiscount *
           pWarMod;
       const hasBorderAdvantage =
-        currProv.garrison >= nTerr.garrison * localRatioThreshold * pWarMod;
+        currProv.garrison >=
+        nTerr.garrison * localRatioThreshold * distractionDiscount * pWarMod;
 
+      if (isHighAeCoalition || (hasEmpireAdvantage && hasBorderAdvantage)) {
+        opportunityHolder.value =
+          opportunity.multiplier < 0.92 && opportunity.reasons.length > 0 ? opportunity : null;
+      }
       return isHighAeCoalition || (hasEmpireAdvantage && hasBorderAdvantage);
     });
 
+    const candidateOpportunity = opportunityHolder.value;
     if (candidateTargetId) {
       const targetTerr = activeTerrs[candidateTargetId];
       const targetOwner = nations[targetTerr.ownerId];
@@ -938,10 +1236,16 @@ export function evaluateAiOffensiveWarDeclaration(params: {
             startWarJustification: justification,
             newsItem: {
               title: `Savaş Tehdidi: ${actorNation.name}`,
-              description: `İstihbarat raporları ${actorNation.name} devletinin ${targetOwner.name} sınırında savaş sebebi hazırladığını tespit etti. Yaklaşık ${durationDays} gün içinde savaş ilan edebilir!`,
+              description: `İstihbarat raporları ${actorNation.name} devletinin ${targetOwner.name} sınırında savaş sebebi hazırladığını tespit etti. Yaklaşık ${durationDays} gün içinde savaş ilan edebilir!${
+                candidateOpportunity
+                  ? ` Bizi zayıf gördüler: ${candidateOpportunity.reasons.join(', ')}.`
+                  : ''
+              }`,
               type: 'WAR',
             },
-            playerAlert: `SAVAŞ TEHDİDİ: ${actorNation.name} bize karşı savaş sebebi arıyor! Yaklaşık ${durationDays} gün içinde savaş açabilir.`,
+            playerAlert: `SAVAŞ TEHDİDİ: ${actorNation.name} bize karşı savaş sebebi arıyor! Yaklaşık ${durationDays} gün içinde savaş açabilir.${
+              candidateOpportunity ? ` (Fırsatçı değerlendirme: ${candidateOpportunity.reasons.join(', ')})` : ''
+            }`,
           };
         }
 
@@ -1051,6 +1355,9 @@ export function evaluateAiOffensiveWarDeclaration(params: {
               (isCoalition
                 ? `${actorNation.name}, aşırı genişleyen ${targetOwner.name} devletine karşı Koalisyon Savaşı başlattı!`
                 : `${actorNation.name}, sınır komşusu ${targetOwner.name} devletine (${targetTerr.name} cephesinden) savaş ilan etti.`) +
+              (candidateOpportunity
+                ? ` Fırsatçı saldırı: ${targetOwner.name} şu anda zayıf (${candidateOpportunity.reasons.join(', ')}).`
+                : '') +
               allyDesc,
             type: isCoalition ? 'COALITION' : 'WAR',
           },

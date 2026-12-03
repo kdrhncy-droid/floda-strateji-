@@ -28,6 +28,7 @@ import {
 import {
   calculateProvincePeaceScoreCost,
   calculateWarPeaceBudget,
+  HYBRID_PEACE_FULL_ANNEX_MAX_PROVINCES,
   PEACE_TERRITORY_DEMAND_MIN_SCORE,
   type PeaceConferenceRequest,
 } from "./peaceBudgetCalculator";
@@ -64,12 +65,21 @@ export function resolvePeaceConferenceDomain(params: {
   const playerNation = nations[playerNationId];
   if (!war || !playerNation) return {};
 
-  const budgetInfo = calculateWarPeaceBudget(war, playerNationId, territories);
+  const budgetInfo = calculateWarPeaceBudget(
+    war,
+    playerNationId,
+    territories,
+    undefined,
+    { nations, gameMode }
+  );
   const {
     signedWarScore,
     warBalanceScore,
     claimableEnemyProvinces,
     availableBudget,
+    maxBudgetCapacity,
+    enemyTotalProvinceCount,
+    canFullAnnexUnconditionally,
     enemyNationId,
     isPlayerAttackerSide,
     isPlayerWarLeader,
@@ -340,6 +350,22 @@ export function resolvePeaceConferenceDomain(params: {
   const isFullAnnex =
     claimableEnemyProvinces.length > 0 &&
     demandedIds.length === claimableEnemyProvinces.length;
+  // True whole-nation annexation (every homeland province of the primary enemy), not just
+  // "everything the junior partner personally occupied".
+  const annexesWholeEnemyNation =
+    isFullAnnex && demandedIds.length >= enemyTotalProvinceCount;
+
+  // Hibrit Barış: huge (>32 province) empires can NEVER be swallowed in a single war - their
+  // provinces are annexed in budget-sized chunks (2-3 wars) instead of ~10 nibbled wars.
+  if (
+    annexesWholeEnemyNation &&
+    enemyTotalProvinceCount > HYBRID_PEACE_FULL_ANNEX_MAX_PROVINCES
+  ) {
+    sound.playClick();
+    return {
+      toast: `${enemy.name} ${enemyTotalProvinceCount} iledir; yalnızca ${HYBRID_PEACE_FULL_ANNEX_MAX_PROVINCES} ile kadar olan devletler tek savaşta komple ilhak edilebilir. Büyük imparatorlukların toprakları parça parça (Barış Puanı bütçesiyle) alınır.`,
+    };
+  }
 
   const victorProvinceCount = Object.values(territories).filter(
     (t) =>
@@ -394,10 +420,20 @@ export function resolvePeaceConferenceDomain(params: {
     };
   }
 
-  if (totalCost > availableBudget) {
+  // Hibrit Barış "Komple İlhak Et": at 100% occupation a <=32-province nation is annexed whole
+  // with a single click, ignoring the peace budget wall. The bypass applies ONLY to a pure
+  // whole-nation annexation - stacking vassal/tribute/reparations on top is budget-checked normally.
+  const unconditionalFullAnnex =
+    canFullAnnexUnconditionally &&
+    annexesWholeEnemyNation &&
+    !wantVassal &&
+    !request.demandTribute &&
+    !request.demandReparations;
+
+  if (!unconditionalFullAnnex && totalCost > availableBudget) {
     sound.playClick();
     return {
-      toast: `Barış Puanı Bütçesi Aşıldı! Seçilen talepler ${totalCost} Puan tutuyor ancak mevcut bütçeniz ${availableBudget} Puan.`,
+      toast: `Barış Puanı Bütçesi Aşıldı! Seçilen talepler ${totalCost} Puan tutuyor ancak mevcut bütçeniz ${availableBudget} Puan (Kapasite: ${maxBudgetCapacity}).`,
     };
   }
 

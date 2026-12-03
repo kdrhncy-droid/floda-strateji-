@@ -183,10 +183,13 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
 
   const eraTechTree = useMemo(() => getTechTreeForMode(gameMode), [gameMode]);
 
+  // Strictly hide locked/unresearched land units until their military technology is unlocked
   const unitGroups = useMemo(() => {
-    return LAND_UNIT_CATALOG.map((def) => {
+    return LAND_UNIT_CATALOG.filter((def) =>
+      isLandUnitUnlocked(def.id, playerNation)
+    ).map((def) => {
       const stats = getLandUnitStats(def.id, modernizedTier, gameMode);
-      const isUnlocked = isLandUnitUnlocked(def.id, playerNation);
+      const isUnlocked = true;
       const reqTech = def.requiredTechId
         ? eraTechTree.find((tc) => tc.id === def.requiredTechId)
         : undefined;

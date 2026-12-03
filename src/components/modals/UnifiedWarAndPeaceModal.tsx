@@ -19,6 +19,7 @@ import {
   ActiveWar,
   ArmyMovement,
   DiplomaticRelation,
+  GameModeId,
   Nation,
   SeaArmy,
   Territory,
@@ -57,6 +58,8 @@ export interface UnifiedWarAndPeaceModalProps {
   battles?: ActiveBattle[];
   seaArmies?: SeaArmy[];
   tick: number;
+  /** Era context for the Hibrit Barış era/tech scaled peace budget capacity. */
+  gameMode?: GameModeId;
   onSelectWar: (warId: string) => void;
   onCallAllyToWar: (warId: string, allyNationId: string) => void;
   onResolvePeaceConference: (request: PeaceConferenceRequest) => void;
@@ -75,6 +78,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
   battles = [],
   seaArmies = [],
   tick,
+  gameMode,
   onSelectWar,
   onCallAllyToWar,
   onResolvePeaceConference,
@@ -83,8 +87,12 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
   const dialogRef = useAccessibleDialog(Boolean(war), onClose);
 
   const budgetInfo = useMemo(
-    () => calculateWarPeaceBudget(war, playerNationId, territories),
-    [war, playerNationId, territories]
+    () =>
+      calculateWarPeaceBudget(war, playerNationId, territories, undefined, {
+        nations,
+        gameMode,
+      }),
+    [war, playerNationId, territories, nations, gameMode]
   );
 
   const {
@@ -94,6 +102,8 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
     playerOccupiedEnemyProvinces,
     claimableEnemyProvinces,
     availableBudget,
+    maxBudgetCapacity,
+    canFullAnnexUnconditionally,
     enemyNationId,
     isPlayerAttackerSide,
     isPlayerWarLeader,
@@ -438,7 +448,16 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
   const totalSpentPoints =
     rawTerritoryCost + vassalCost + tributeCost + reparationsCost;
 
-  const isOverBudget = totalSpentPoints > availableBudget;
+  // Hibrit Barış "Komple İlhak Et": %100 işgal + <=32 il -> tam ilhak bütçe duvarını aşmaz (tek tık).
+  // Yalnızca SAF tam ilhak için geçerli; vassal/haraç/tazminat eklenirse normal bütçe uygulanır.
+  const unconditionalFullAnnexSelected =
+    canFullAnnexUnconditionally &&
+    isFullAnnexSelected &&
+    !demandVassal &&
+    !demandTribute &&
+    !demandReparations;
+  const isOverBudget =
+    !unconditionalFullAnnexSelected && totalSpentPoints > availableBudget;
   const hasTerritoryDemand = validSelectedIds.length > 0;
   const canSignDemands =
     totalSpentPoints > 0 &&
@@ -534,7 +553,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
       return;
     }
     sound.playClick();
-    if (fullEnemyCost <= availableBudget) {
+    if (canFullAnnexUnconditionally || fullEnemyCost <= availableBudget) {
       setSelectedTerritoryIds(provinceEntries.map((p) => p.territory.id));
       setDemandVassal(false);
     } else {
@@ -576,7 +595,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/82 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 [@media(max-height:540px)_and_(orientation:landscape)]:p-1 bg-black/82 backdrop-blur-sm"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -587,10 +606,10 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
         aria-modal="true"
         aria-labelledby="unified-war-modal-title"
         tabIndex={-1}
-        className="w-full max-w-5xl max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] bg-[#14110e] border border-[#caa15a]/50 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[#f3ead7]"
+        className="w-full max-w-5xl max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] [@media(max-height:540px)_and_(orientation:landscape)]:max-w-none [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[calc(100dvh-0.5rem)] [@media(max-height:540px)_and_(orientation:landscape)]:h-[calc(100dvh-0.5rem)] [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#14110e] border border-[#caa15a]/50 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[#f3ead7]"
       >
         {/* Top Header + Active War Switcher */}
-        <div className="px-3.5 sm:px-5 py-2.5 sm:py-3 bg-[#17120d] border-b border-[#caa15a]/35 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="px-3.5 sm:px-5 py-2.5 sm:py-3 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 [@media(max-height:540px)_and_(orientation:landscape)]:flex-nowrap [@media(max-height:540px)_and_(orientation:landscape)]:gap-1.5 bg-[#17120d] border-b border-[#caa15a]/35 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-[#100d09] border border-[#caa15a]/35">
               <NationFlagCanvasBadge
@@ -612,11 +631,11 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
             <div className="min-w-0">
               <h2
                 id="unified-war-modal-title"
-                className="font-display font-bold text-sm sm:text-base text-[#faf3e3] truncate"
+                className="font-display font-bold text-sm sm:text-base [@media(max-height:540px)_and_(orientation:landscape)]:text-xs [@media(max-height:540px)_and_(orientation:landscape)]:leading-tight text-[#faf3e3] truncate"
               >
                 {war.name.replace(/\s*\((1440|2026)\)\s*/g, "")}
               </h2>
-              <p className="text-[11px] text-[#c5b79e]">
+              <p className="text-[11px] text-[#c5b79e] [@media(max-height:540px)_and_(orientation:landscape)]:hidden">
                 Barış Konferansı · Savaş Skoru yalnızca alınan toprağa göre hesaplanır (%90+ şartı)
               </p>
             </div>
@@ -644,7 +663,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
               type="button"
               onClick={onClose}
               aria-label="Savaş masasını kapat"
-              className="w-8 h-8 rounded-xl bg-[#100d09] hover:bg-[#241c13] border border-[#caa15a]/30 flex items-center justify-center text-[#d8cbb5] hover:text-white cursor-pointer"
+              className="w-8 h-8 [@media(max-height:540px)_and_(orientation:landscape)]:w-7 [@media(max-height:540px)_and_(orientation:landscape)]:h-7 [@media(max-height:540px)_and_(orientation:landscape)]:rounded-lg bg-[#100d09] hover:bg-[#241c13] border border-[#caa15a]/30 flex items-center justify-center text-[#d8cbb5] hover:text-white cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -652,7 +671,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
         </div>
 
         {/* Live Power Balance & Territory-Only War Score Strip */}
-        <div className="px-4 py-2.5 bg-[#1b1510] border-b border-[#caa15a]/25 space-y-1.5 shrink-0">
+        <div className="px-4 py-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-1 bg-[#1b1510] border-b border-[#caa15a]/25 space-y-1.5 shrink-0">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-bold text-[#e0b86e] inline-flex items-center gap-1.5">
               <AoH3GlyphSvg name="shield" className="w-3.5 h-3.5 shrink-0" />
@@ -674,7 +693,8 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
               }`}
             >
               Toprak Skoru: {displayScore > 0 ? `+${displayScore}%` : `${displayScore}%`} · İşgal:{" "}
-              {occupiedEnemyProvinces.length}/{claimableEnemyProvinces.length} Şehir (Toprak Şartı: %90+)
+              {occupiedEnemyProvinces.length}/{claimableEnemyProvinces.length} Şehir
+              <span className="[@media(max-height:540px)_and_(orientation:landscape)]:hidden"> (Toprak Şartı: %90+)</span>
             </span>
             <span className="font-bold text-rose-300 inline-flex items-center gap-1.5">
               <AoH3GlyphSvg name="sword" className="w-3.5 h-3.5 shrink-0" />
@@ -684,7 +704,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
               </span>
             </span>
           </div>
-          <div className="w-full h-2.5 rounded-md bg-rose-900/70 overflow-hidden flex border border-black/50">
+          <div className="w-full h-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:h-1.5 rounded-md bg-rose-900/70 overflow-hidden flex border border-black/50">
             <div
               className="h-full bg-gradient-to-r from-[#8f6a34] to-[#e0b86e] transition-all duration-300"
               style={{ width: `${ourBarWidthPct}%` }}
@@ -696,8 +716,15 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
           </div>
         </div>
 
-        {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-4 text-xs">
+        {/* Scrollable Content — portrait: one column. Landscape (AoH3 Barış Konferansı): two independently
+            scrolling panes — left: cephe özeti + teklif/bütçe, right: harita + toprak seçimi + şartlar. */}
+        <div
+          data-testid="peace-conference-body"
+          className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-5 flex flex-col gap-4 text-xs [@media(max-height:540px)_and_(orientation:landscape)]:grid [@media(max-height:540px)_and_(orientation:landscape)]:grid-cols-[minmax(0,46fr)_minmax(0,54fr)] [@media(max-height:540px)_and_(orientation:landscape)]:gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:p-2 [@media(max-height:540px)_and_(orientation:landscape)]:overflow-hidden"
+        >
+          {/* Left pane: war overview + peace offer builder */}
+          <div className="flex flex-col gap-4 min-w-0 [@media(max-height:540px)_and_(orientation:landscape)]:min-h-0 [@media(max-height:540px)_and_(orientation:landscape)]:gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:overflow-y-auto [@media(max-height:540px)_and_(orientation:landscape)]:pr-0.5">
+          <div className="[@media(max-height:540px)_and_(orientation:landscape)]:hidden">
           <AoH3MenuBanner
             artKey="FORTRESS"
             branch="MILITARY"
@@ -705,10 +732,11 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
             subtitle={`Alınan Toprak Skoru ${displayScore > 0 ? `+${displayScore}%` : `${displayScore}%`} · İşgal ${occupiedEnemyProvinces.length}/${claimableEnemyProvinces.length}`}
             icon="sword"
           />
+          </div>
 
           {/* 1. War Coalitions & Call Ally Bar */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="p-3 rounded-xl bg-[#1b1510] border border-[#caa15a]/40 space-y-2.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 [@media(max-height:540px)_and_(orientation:landscape)]:grid-cols-1 gap-3 [@media(max-height:540px)_and_(orientation:landscape)]:gap-2">
+            <div className="p-3 [@media(max-height:540px)_and_(orientation:landscape)]:p-2 rounded-xl bg-[#1b1510] border border-[#caa15a]/40 space-y-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-1.5">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-[#e0b86e] flex items-center gap-1.5">
                   <Shield className="w-3.5 h-3.5" />
@@ -814,8 +842,8 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
             </div>
           </div>
 
-          {/* 2. Point-Budget Peace Conference Builder */}
-          <div className="p-3.5 rounded-2xl bg-[#1b1510] border border-[#caa15a]/40 space-y-3">
+          {/* 2a. Point-Budget Peace Conference Builder (budget, offers, coalition preview) */}
+          <div className="p-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:p-2.5 rounded-2xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#1b1510] border border-[#caa15a]/40 space-y-3 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="font-display font-bold text-sm text-[#e0b86e] flex items-center gap-1.5">
@@ -858,7 +886,10 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
               >
                 <span>
                   Harcanan: <strong>{totalSpentPoints}</strong> / Bütçe:{" "}
-                  <strong>{availableBudget}</strong>
+                  <strong>{unconditionalFullAnnexSelected ? "∞" : availableBudget}</strong>
+                  {maxBudgetCapacity !== availableBudget && !unconditionalFullAnnexSelected && (
+                    <span className="font-semibold opacity-75"> (Kapasite {maxBudgetCapacity})</span>
+                  )}
                 </span>
               </div>
             </div>
@@ -887,6 +918,8 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                 <span>
                   {!canDemandTerritory
                     ? `Toprak Talebi Kilitli: Alınan topraklara göre Savaş Skorunuz %${displayScore}. Herhangi bir ülkenin toprak talep edebilmesi için en az %${PEACE_TERRITORY_DEMAND_MIN_SCORE} toprak skoru gerekir.`
+                    : unconditionalFullAnnexSelected
+                    ? `Kayıtsız Şartsız Teslimiyet: ${enemyNation.name} (${provinceEntries.length} il) %100 işgal altında — tek savaşta KOMPLE İLHAK edilebilir!`
                     : isOverBudget
                     ? `Puan Bütçesi Aşıldı (+${totalSpentPoints - availableBudget} Puan fazla). Talepleri azaltın.`
                     : totalSpentPoints > 0
@@ -895,6 +928,36 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                 </span>
               </div>
             </div>
+
+            {/* Hibrit Barış: Kayıtsız Şartsız Teslimiyet -> Komple İlhak (tek tık) */}
+            {canFullAnnexUnconditionally && canDemandTerritory && (
+              <div
+                data-testid="peace-full-annex-unconditional-banner"
+                className="px-3 py-2 rounded-xl border border-[#e0b86e]/70 bg-gradient-to-r from-[#2a1f12] to-[#1b150e] flex flex-wrap items-center justify-between gap-2"
+              >
+                <div className="flex items-center gap-2 text-xs text-[#f3ead7] min-w-0">
+                  <Crown className="w-4 h-4 text-[#e0b86e] shrink-0" />
+                  <span>
+                    <strong className="text-[#e0b86e]">Kayıtsız Şartsız Teslimiyet!</strong>{" "}
+                    {enemyNation.name} tamamen işgal edildi ({provinceEntries.length} il &le; 32). Tek
+                    savaşta komple ilhak edebilirsiniz.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  data-testid="peace-full-annex-unconditional-btn"
+                  onClick={selectFullAnnexation}
+                  className={`min-h-[36px] px-3 py-1.5 rounded-lg text-[11px] font-extrabold cursor-pointer inline-flex items-center gap-1.5 shadow ${
+                    unconditionalFullAnnexSelected
+                      ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e]"
+                      : "bg-gradient-to-r from-[#8c2f2f] to-[#c0392b] hover:from-[#a33a3a] hover:to-[#d2463a] text-[#fff3e0]"
+                  }`}
+                >
+                  <Flag className="w-3.5 h-3.5" />
+                  <span>Komple İlhak Et</span>
+                </button>
+              </div>
+            )}
 
             {/* Explicit Ally Distribution Control Bar (shown whenever player has war allies!) */}
             {warAllies.length > 0 && isPlayerWarLeader && (
@@ -953,6 +1016,13 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
               </div>
             )}
 
+          </div>
+          </div>
+
+          {/* Right pane: theater map + territory picker + treaty clauses */}
+          <div className="flex flex-col gap-4 min-w-0 [@media(max-height:540px)_and_(orientation:landscape)]:min-h-0 [@media(max-height:540px)_and_(orientation:landscape)]:gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:overflow-y-auto [@media(max-height:540px)_and_(orientation:landscape)]:pl-0.5">
+          {/* 2b. Territory Demand & Treaty Clauses */}
+          <div className="p-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:p-2.5 rounded-2xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#1b1510] border border-[#caa15a]/40 space-y-3 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-2">
             {/* Interactive SVG Theater Map for Direct Touch / Click Territory Selection */}
             {features.length > 0 && claimableEnemyProvinces.length > 0 && (
               <PeaceTheaterMap
@@ -1054,7 +1124,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
             </div>
 
             {/* Territory Demand Toolbar + Search + Province List */}
-            <div className="space-y-2">
+            <div className="space-y-2 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-bold text-[#f3ead7] inline-flex items-center gap-1.5">
                   <AoH3GlyphSvg name="pin" className="w-3.5 h-3.5 text-[#e0b86e]" />
@@ -1101,7 +1171,9 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                   >
                     <AoH3GlyphSvg name="flag" className="w-3 h-3" />
                     <span>
-                      {fullEnemyCost <= availableBudget
+                      {canFullAnnexUnconditionally
+                        ? `Komple İlhak Et (${provinceEntries.length} il · Tek Tık)`
+                        : fullEnemyCost <= availableBudget
                         ? `Tam İlhak (${fullEnemyCost}P)`
                         : `Maksimum Seç (${fullEnemyCost}P)`}
                     </span>
@@ -1136,7 +1208,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-1.5 max-h-52 overflow-y-auto p-1.5 rounded-xl bg-[#0e0b08] border border-[#caa15a]/20">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 [@media(max-height:540px)_and_(orientation:landscape)]:grid-cols-2 [@media(max-height:540px)_and_(orientation:landscape)]:lg:grid-cols-3 gap-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:gap-1 max-h-52 [@media(max-height:540px)_and_(orientation:landscape)]:max-h-40 overflow-y-auto p-1.5 rounded-xl bg-[#0e0b08] border border-[#caa15a]/20">
                 {filteredProvinceEntries.map(
                   ({
                     territory,
@@ -1246,7 +1318,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
             </div>
 
             {/* Strategic Treaty Clauses (Vassalize / Tribute / Reparations) */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-3 [@media(max-height:540px)_and_(orientation:landscape)]:gap-1.5 gap-2 pt-1">
               <button
                 type="button"
                 disabled={isFullAnnexSelected}
@@ -1333,10 +1405,11 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
               </button>
             </div>
           </div>
+          </div>
         </div>
 
         {/* Bottom Unified Action Bar: Peace Demand / White Peace / Surrender */}
-        <div className="px-3.5 sm:px-5 py-3 bg-[#17120d] border-t border-[#caa15a]/35 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="px-3.5 sm:px-5 py-3 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:flex-nowrap bg-[#17120d] border-t border-[#caa15a]/35 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -1359,9 +1432,10 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                   demandVassal: demandVassal && !isFullAnnexSelected,
                   demandTribute,
                   demandReparations,
+                  fullAnnexation: unconditionalFullAnnexSelected,
                 })
               }
-              className="min-h-[40px] px-4 py-2 rounded-xl bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:from-[#d9b26b] hover:to-[#ecc77f] disabled:opacity-45 disabled:cursor-not-allowed text-[#14110e] font-extrabold text-xs shadow-lg flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[40px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[32px] px-4 [@media(max-height:540px)_and_(orientation:landscape)]:px-3 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 rounded-xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-lg bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:from-[#d9b26b] hover:to-[#ecc77f] disabled:opacity-45 disabled:cursor-not-allowed text-[#14110e] font-extrabold text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] shadow-lg flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <AoH3GlyphSvg
                 name={
@@ -1376,6 +1450,8 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                   ? `Toprak Talebi için %${PEACE_TERRITORY_DEMAND_MIN_SCORE}+ Şartı`
                   : effectivePeaceScore < 25
                   ? "Barış İmzala (+25% Skor Şartı)"
+                  : unconditionalFullAnnexSelected
+                  ? `Komple İlhak Et (${validSelectedIds.length} il · ${enemyNation.name} haritadan silinir)`
                   : `Barış Talebini İmzala (${totalSpentPoints}/${availableBudget} Puan)`}
               </span>
             </button>
@@ -1390,7 +1466,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                     mode: "SEPARATE_PEACE",
                   })
                 }
-                className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#211a12] hover:bg-[#2c2318] border border-[#caa15a]/45 text-[#f3ead7] font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[40px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[32px] px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 rounded-xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-lg bg-[#211a12] hover:bg-[#2c2318] border border-[#caa15a]/45 text-[#f3ead7] font-bold text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <AoH3GlyphSvg
                   name="dove"
@@ -1413,7 +1489,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                     mode: "WHITE_PEACE",
                   })
                 }
-                className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#211a12] hover:bg-[#2c2318] disabled:opacity-45 disabled:cursor-not-allowed border border-[#caa15a]/35 text-[#f3ead7] font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[40px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[32px] px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 rounded-xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-lg bg-[#211a12] hover:bg-[#2c2318] disabled:opacity-45 disabled:cursor-not-allowed border border-[#caa15a]/35 text-[#f3ead7] font-bold text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <AoH3GlyphSvg
                   name={effectivePeaceScore < 25 ? "lock" : "dove"}
@@ -1435,7 +1511,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                   mode: "SURRENDER",
                 })
               }
-              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-rose-950/80 hover:bg-rose-900 border border-rose-500/50 text-rose-200 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[40px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[32px] px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 rounded-xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-500/50 text-rose-200 font-bold text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <AoH3GlyphSvg name="flag" className="w-3.5 h-3.5 shrink-0" />
               <span>Teslim Ol</span>
@@ -1445,7 +1521,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#120e0b] hover:bg-[#1e1813] border border-[#caa15a]/30 text-[#d8cbb5] font-semibold text-xs cursor-pointer"
+            className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#120e0b] hover:bg-[#1e1813] border border-[#caa15a]/30 text-[#d8cbb5] font-semibold text-xs cursor-pointer [@media(max-height:540px)_and_(orientation:landscape)]:hidden"
           >
             Haritaya Dön
           </button>

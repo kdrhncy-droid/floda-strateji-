@@ -64,6 +64,7 @@ workerScope.onmessage = (ev: MessageEvent<SimulationWorkerRequest>) => {
         settings: activeState.settings,
         aiCommanderEnabled: stepParams.aiCommanderEnabled,
         aiCommanderStance: stepParams.aiCommanderStance,
+        aiCommanderScope: stepParams.aiCommanderScope,
         activeIncomingOffer: stepParams.activeIncomingOffer,
         activeIncomingOffers: stepParams.activeIncomingOffers,
         activeEnemyPeaceDictate: stepParams.activeEnemyPeaceDictate,

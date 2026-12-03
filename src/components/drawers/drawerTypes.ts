@@ -1,6 +1,7 @@
 import {
   ActiveBattle,
   ActiveWar,
+  AiCommanderDomainScope,
   AiCommanderStance,
   ArmyMovement,
   BottomDrawerTab,
@@ -54,6 +55,14 @@ export interface CommandDrawersProps {
   selectedNavalFleetId?: string | null;
   aiCommanderEnabled?: boolean;
   aiCommanderStance?: AiCommanderStance;
+  aiCommanderScope?: AiCommanderDomainScope;
+  selectedArmyStackId?: string | null;
+  onSelectArmyStack?: (stackId: string | null) => void;
+  onMergeProvinceArmies?: (territoryId: string) => void;
+  onSplitProvinceArmy?: (
+    territoryId: string,
+    armyStackId?: string | null
+  ) => void;
   moveRatio: number;
   onSetMoveRatio: (ratio: number) => void;
   onStartArmyOrderMode: (sourceTerritoryId: string) => void;
@@ -71,6 +80,7 @@ export interface CommandDrawersProps {
   onGatherAllArmies?: (territoryId: string, moveRatio?: number) => void;
   onToggleAiCommander?: () => void;
   onSetAiCommanderStance?: (stance: AiCommanderStance) => void;
+  onSetAiCommanderScope?: (scope: AiCommanderDomainScope) => void;
   onExecuteArmyMove: (fromId: string, toId: string) => void;
   onRecruitUnit: (
     territoryId: string,

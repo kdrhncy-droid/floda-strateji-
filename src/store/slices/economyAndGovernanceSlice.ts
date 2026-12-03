@@ -15,6 +15,7 @@ import {
   investInLogisticsMobilizationDomain,
   investInMilitaryAcademyDomain,
   investInProvinceEconomyDomain,
+  investInProvinceManpowerDomain,
   investInResearchAcademyDomain,
   investSpecialtyProductionDomain,
   resolveCrisisDomain,
@@ -69,6 +70,7 @@ type EconomyAndGovernanceSliceKeys =
   | 'upgradeTechAdvantage'
   | 'unlockCivilizationLegacy'
   | 'investInProvinceEconomy'
+  | 'investInProvinceManpower'
   | 'upgradeNationalTaxInfrastructure'
   | 'investInResearchAcademy'
   | 'investInMilitaryAcademy'
@@ -498,6 +500,27 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
     }
     set((s) =>
       investInProvinceEconomyDomain({
+        territoryId: territoryId || s.selectedTerritoryId || undefined,
+        territories: s.territories,
+        nations: s.nations,
+        playerNationId: s.playerNationId,
+      })
+    );
+  },
+
+  investInProvinceManpower: (territoryId) => {
+    const cur = get();
+    if (
+      tryDispatchOnlineAction({
+        type: 'INVEST_PROVINCE_MANPOWER',
+        territoryId: territoryId || cur.selectedTerritoryId || undefined,
+      })
+    ) {
+      sound.playCoin();
+      return;
+    }
+    set((s) =>
+      investInProvinceManpowerDomain({
         territoryId: territoryId || s.selectedTerritoryId || undefined,
         territories: s.territories,
         nations: s.nations,

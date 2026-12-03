@@ -20,6 +20,7 @@ import {
   computeNationManpowerCap,
 } from './engine/simulationEngine';
 import {
+  finalizeVerifiedAutoSave,
   getMostRecentSaveRecord,
   initSaveStorage,
 } from './engine/saveManager';
@@ -29,6 +30,7 @@ import { sound } from './utils/soundEngine';
 import { TopHudBar } from './components/hud/TopHudBar';
 import { computeWorldPowerRankings } from './engine/worldRankings';
 import { countUnreadNewsEvents } from './engine/newsNotifications';
+import { detectThreatenedPlayerSupplyChokepoint } from './engine/supplyLineEngine';
 import { AoH3SelectionChips } from './components/hud/AoH3SelectionChips';
 import { DiplomaticAlertRibbon } from './components/hud/DiplomaticAlertRibbon';
 import { MapModePillBar } from './components/hud/MapModePillBar';
@@ -42,7 +44,10 @@ import { LiveWarHudBadges } from './components/hud/AoH3OutlinerWidget';
 import { EnvoyHudOverlay } from './components/hud/EnvoyHudOverlay';
 import { WarJustificationBanner } from './components/hud/WarJustificationBanner';
 import { CivilizationLegacyReadyBanner } from './components/hud/CivilizationLegacyReadyBanner';
+import { MissingAdvisorsHudAlert } from './components/hud/MissingAdvisorsHudAlert';
 import { ProductionQueueHudWidget } from './components/hud/ProductionQueueHudWidget';
+import { ManpowerInvestmentModal } from './components/modals/ManpowerInvestmentModal';
+import { AutoSaveSplashOverlay } from './components/modals/AutoSaveSplashOverlay';
 import { MehterhaneDock } from './components/hud/MehterhaneDock';
 import { QuickOnboardingOverlay } from './components/hud/QuickOnboardingOverlay';
 import { TitleMenuModal } from './components/TitleMenuModal';
@@ -104,6 +109,7 @@ function GameAppInner() {
     mapMode,
     activeTab,
     selectedTerritoryId,
+    selectedArmyStackId,
     selectedSeaArmyId,
     selectedNavalFleetId,
     armyOrderSourceId,
@@ -141,6 +147,7 @@ function GameAppInner() {
     pendingEnemyPeaceDictate,
     aiCommanderEnabled,
     aiCommanderStance,
+    aiCommanderScope,
   } = useGameStore(
     useShallow((s) => ({
       screenState: s.screenState,
@@ -165,6 +172,7 @@ function GameAppInner() {
       mapMode: s.mapMode,
       activeTab: s.activeTab,
       selectedTerritoryId: s.selectedTerritoryId,
+      selectedArmyStackId: s.selectedArmyStackId,
       selectedSeaArmyId: s.selectedSeaArmyId,
       selectedNavalFleetId: s.selectedNavalFleetId,
       armyOrderSourceId: s.armyOrderSourceId,
@@ -202,6 +210,7 @@ function GameAppInner() {
       pendingEnemyPeaceDictate: s.pendingEnemyPeaceDictate,
       aiCommanderEnabled: s.aiCommanderEnabled,
       aiCommanderStance: s.aiCommanderStance,
+      aiCommanderScope: s.aiCommanderScope,
     }))
   );
 
@@ -254,6 +263,10 @@ function GameAppInner() {
   const [showTechTreeModal, setShowTechTreeModal] = useState<boolean>(false);
   const [showWorldRankingsModal, setShowWorldRankingsModal] =
     useState<boolean>(false);
+  const [showManpowerModal, setShowManpowerModal] = useState<boolean>(false);
+  const [isAutoSaving, setIsAutoSaving] = useState<boolean>(false);
+  const [autoSaveVerified, setAutoSaveVerified] = useState<boolean>(false);
+  const lastAutoSavedTickRef = useRef<number>(0);
   const [showCouncilModal, setShowCouncilModal] = useState<boolean>(false);
   const [councilInitialTab, setCouncilInitialTab] = useState<
     'COUNCIL' | 'INVESTMENTS' | 'MORE'
@@ -590,15 +603,39 @@ function GameAppInner() {
     return () => clearTimeout(t);
   }, [toastMessage, actions]);
 
-  // Automatic Save to IndexedDB at user-configured interval (only once when day tick changes)
+  // Automatic Save to IndexedDB at user-configured interval with ~3.8s oil-painting screen & verified dual backup
   useEffect(() => {
+    if (screenState !== 'PLAYING' || tick === 0) {
+      lastAutoSavedTickRef.current = 0;
+      return;
+    }
     if (
-      screenState === 'PLAYING' &&
       settings.autoSaveIntervalDays > 0 &&
       tick > 0 &&
-      tick % settings.autoSaveIntervalDays === 0
+      tick % settings.autoSaveIntervalDays === 0 &&
+      lastAutoSavedTickRef.current !== tick
     ) {
-      actions.saveToSlot('AUTOSAVE');
+      lastAutoSavedTickRef.current = tick;
+      setIsAutoSaving(true);
+      setAutoSaveVerified(false);
+      const meta = actions.saveToSlot('AUTOSAVE');
+      let cancelled = false;
+      const minDisplayPromise = new Promise<void>((resolve) => {
+        window.setTimeout(resolve, 3800);
+      });
+      const verifyPromise = finalizeVerifiedAutoSave(meta).then((ok) => {
+        if (!cancelled) {
+          setAutoSaveVerified(ok);
+        }
+      });
+      Promise.all([minDisplayPromise, verifyPromise]).finally(() => {
+        if (!cancelled) {
+          setIsAutoSaving(false);
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
     }
   }, [screenState, tick, settings.autoSaveIntervalDays, actions]);
 
@@ -662,7 +699,8 @@ function GameAppInner() {
     screenState,
     speed,
     isPausedByModal: Boolean(
-      activeCrisis ||
+      isAutoSaving ||
+        activeCrisis ||
         activeSuccession ||
         showAnnualNewspaperModal ||
         pendingWarMove ||
@@ -758,6 +796,30 @@ function GameAppInner() {
         : null,
     [navalBattles, selectedNavalFleet]
   );
+
+  const supplyLineThreat = useMemo(() => {
+    if (screenState !== 'PLAYING' || wars.length === 0) return null;
+    return detectThreatenedPlayerSupplyChokepoint({
+      playerNationId,
+      territories,
+      nations,
+      relations,
+      wars,
+      movements,
+      battles,
+      seaArmies,
+    });
+  }, [
+    screenState,
+    playerNationId,
+    territories,
+    nations,
+    relations,
+    wars,
+    movements,
+    battles,
+    seaArmies,
+  ]);
 
   const handleQuickBuildTerritory = useMemo(() => {
     if (activeTab !== 'CONSTRUCTION' || !activeConstructionSelection) {
@@ -890,6 +952,7 @@ function GameAppInner() {
         soundEnabled={soundEnabled}
         aiCommanderEnabled={aiCommanderEnabled}
         aiCommanderStance={aiCommanderStance}
+        aiCommanderScope={aiCommanderScope}
         activeCrisis={activeCrisis}
         showNewsDrawer={showNewsDrawer}
         latestAnnualNewspaper={latestAnnualNewspaper}
@@ -955,6 +1018,7 @@ function GameAppInner() {
           onOpenPlayerInvestments={handleOpenPlayerInvestments}
           onOpenLegacyModal={handleOpenLegacyModal}
           onOpenTechTree={handleOpenTechTreeModal}
+          onOpenManpowerModal={() => setShowManpowerModal(true)}
           playerWorldRank={playerWorldRank}
           onOpenWorldRankings={handleOpenWorldRankings}
           showZoomControls={settings.showZoomControls}
@@ -1113,6 +1177,39 @@ function GameAppInner() {
               onDismissEnemyAlert={actions.dismissEnemyWarJustificationAlert}
             />
 
+            {supplyLineThreat &&
+              screenState === 'PLAYING' &&
+              activeTab === 'NONE' &&
+              !activeCrisis &&
+              !activeSuccession &&
+              !showSystemModal &&
+              !showLegacyModal &&
+              !showTechTreeModal &&
+              !activeWarModalId &&
+              !inspectedNationId && (
+                <div className="fixed top-[58px] left-1/2 -translate-x-1/2 z-30 pointer-events-auto px-2 max-w-[94vw]">
+                  <button
+                    type="button"
+                    data-testid="supply-line-threat-alert"
+                    onClick={() => {
+                      actions.selectTerritory(supplyLineThreat.territoryId);
+                      const terr = territories[supplyLineThreat.territoryId];
+                      if (terr?.centroid) {
+                        setFocusCoordsSignal((prev) => ({
+                          coords: terr.centroid,
+                          seq: (prev?.seq ?? 0) + 1,
+                        }));
+                      }
+                    }}
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-gradient-to-r from-[#3a1212]/95 via-[#2c150e]/95 to-[#3a1212]/95 border border-amber-400/75 text-[#fde68a] shadow-lg hover:border-amber-300 transition-colors cursor-pointer text-[11px] font-bold"
+                    title="Tehdit altındaki ikmal koridoruna odaklanmak için tıklayın"
+                  >
+                    <span className="inline-block w-2 h-2 rounded-full bg-red-400 animate-pulse shrink-0" />
+                    <span className="truncate">{supplyLineThreat.warningText}</span>
+                  </button>
+                </div>
+              )}
+
             <CivilizationLegacyReadyBanner
               playerNation={playerNation}
               hidden={Boolean(
@@ -1187,6 +1284,40 @@ function GameAppInner() {
               onSelectTerritory={actions.selectTerritory}
             />
 
+            {playerNation && (
+              <ManpowerInvestmentModal
+                open={showManpowerModal && screenState === 'PLAYING'}
+                playerNation={playerNation}
+                playerEconomy={playerEconomy}
+                playerManpowerCap={playerManpowerCap}
+                territories={territories}
+                onClose={() => setShowManpowerModal(false)}
+                onInvestInProvinceManpower={actions.investInProvinceManpower}
+                onFocusTerritory={(territoryId) => {
+                  const t = territories[territoryId];
+                  actions.selectTerritory(territoryId);
+                  if (t?.centroid) {
+                    setFocusCoordsSignal((prev) => ({
+                      coords: t.centroid,
+                      seq: (prev?.seq ?? 0) + 1,
+                    }));
+                  }
+                  setShowManpowerModal(false);
+                }}
+              />
+            )}
+
+            {playerNation && (
+              <AutoSaveSplashOverlay
+                open={isAutoSaving && screenState === 'PLAYING'}
+                playerNation={playerNation}
+                tick={tick}
+                gameMode={gameMode}
+                durationMs={3800}
+                verified={autoSaveVerified}
+              />
+            )}
+
             <MapModePillBar
           mapMode={mapMode}
           gameMode={gameMode}
@@ -1256,6 +1387,33 @@ function GameAppInner() {
                   onRespondOffer={actions.respondToDiplomaticOffer}
                   onInspectNation={handleInspectNation}
                 />
+                <MissingAdvisorsHudAlert
+                  playerNation={playerNation}
+                  gameMode={gameMode}
+                  hidden={Boolean(
+                    showBootSplash ||
+                      isTimelapseActive ||
+                      activeTab !== 'NONE' ||
+                      activeCrisis ||
+                      activeSuccession ||
+                      showSystemModal ||
+                      showLegacyModal ||
+                      showTechTreeModal ||
+                      showManpowerModal ||
+                      showWorldRankingsModal ||
+                      showCouncilModal ||
+                      showAssimilationModal ||
+                      activeWarModalId ||
+                      inspectedNationId ||
+                      pendingWarMove ||
+                      pendingWarDeclarationTargetId ||
+                      activeCasusBelliJustificationId
+                  )}
+                  onOpenCouncilAdvisors={() => {
+                    setCouncilInitialTab('COUNCIL');
+                    setShowCouncilModal(true);
+                  }}
+                />
                 <LiveWarHudBadges
                   playerNationId={playerNationId}
                   nations={nations}
@@ -1307,8 +1465,10 @@ function GameAppInner() {
             gameMode={gameMode}
             fogOfWarEnabled={settings.fogOfWarEnabled}
             armyOrderSourceId={armyOrderSourceId}
+            selectedArmyStackId={selectedArmyStackId}
             moveRatio={moveRatio}
             onSetMoveRatio={actions.setMoveRatio}
+            onSelectArmyStack={actions.setSelectedArmyStackId}
             onStartArmyOrder={actions.setArmyOrderSourceId}
             onQuickRecruitInfantry={(tId) =>
               actions.recruitUnit(tId, 'infantry', 1000, 280)
@@ -1317,6 +1477,8 @@ function GameAppInner() {
             onBatchRecruitUnits={actions.batchRecruitUnits}
             onAssimilateTerritory={actions.assimilateTerritory}
             onMergeArmies={actions.mergeNeighborArmies}
+            onMergeProvinceArmies={actions.mergeProvinceArmies}
+            onSplitProvinceArmy={actions.splitProvinceArmy}
             onGatherAllArmies={actions.gatherAllArmies}
             onDisbandArmy={actions.disbandArmy}
             onLaunchNuclearStrike={actions.launchNuclearStrike}
@@ -1436,6 +1598,11 @@ function GameAppInner() {
               selectedNavalFleetId={selectedNavalFleetId}
               aiCommanderEnabled={aiCommanderEnabled}
               aiCommanderStance={aiCommanderStance}
+              aiCommanderScope={aiCommanderScope}
+              selectedArmyStackId={selectedArmyStackId}
+              onSelectArmyStack={actions.setSelectedArmyStackId}
+              onMergeProvinceArmies={actions.mergeProvinceArmies}
+              onSplitProvinceArmy={actions.splitProvinceArmy}
               moveRatio={moveRatio}
               onSetMoveRatio={actions.setMoveRatio}
               onStartArmyOrderMode={actions.setArmyOrderSourceId}
@@ -1487,6 +1654,7 @@ function GameAppInner() {
               onGatherAllArmies={actions.gatherAllArmies}
               onToggleAiCommander={actions.toggleAiCommander}
               onSetAiCommanderStance={actions.setAiCommanderStance}
+              onSetAiCommanderScope={actions.setAiCommanderScope}
               onExecuteArmyMove={actions.executeArmyMove}
               onRecruitUnit={actions.recruitUnit}
               onBatchRecruitUnits={actions.batchRecruitUnits}

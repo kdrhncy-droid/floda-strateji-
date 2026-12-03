@@ -40,6 +40,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
   selectedNavalFleetId = null,
   aiCommanderEnabled = false,
   aiCommanderStance = "BALANCED",
+  aiCommanderScope = "BOTH",
   onRecruitUnit,
   onBatchRecruitUnits,
   onHireMercenary,
@@ -57,6 +58,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
   onGatherAllArmies,
   onToggleAiCommander,
   onSetAiCommanderStance,
+  onSetAiCommanderScope,
   onClose,
   tick = 0,
   gameMode = "EMPIRES_1440",
@@ -391,6 +393,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           totalStandingArmy={totalStandingArmy}
           aiCommanderEnabled={aiCommanderEnabled}
           aiCommanderStance={aiCommanderStance}
+          aiCommanderScope={aiCommanderScope}
           onSelectTerritory={onSelectTerritory}
           onSelectSeaArmy={onSelectSeaArmy}
           onStartArmyOrderMode={onStartArmyOrderMode}
@@ -399,6 +402,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           onGatherAllArmies={onGatherAllArmies}
           onToggleAiCommander={onToggleAiCommander}
           onSetAiCommanderStance={onSetAiCommanderStance}
+          onSetAiCommanderScope={onSetAiCommanderScope}
           onOpenRecruitTab={() => setMilitaryTab("RECRUIT")}
           onClose={onClose}
         />

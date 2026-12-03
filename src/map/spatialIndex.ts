@@ -10,6 +10,21 @@ export interface SpatialFeatureItem {
   maxY: number;
   id: string;
   feature: GeoCountryFeature;
+  /** screen-space bbox area — used for deterministic painter's order & smallest-polygon hit-testing */
+  area?: number;
+}
+
+/** Deterministic painter's order: big polygons first, so enclaves / overlapping small provinces (e.g.
+ *  Gibraltar `292` inside the coarse Cádiz polygon, injected islands) are always drawn ON TOP and
+ *  can always be clicked. */
+export function sortFeaturesForPainting(items: SpatialFeatureItem[]): SpatialFeatureItem[] {
+  return items
+    .map((item) => ({
+      item,
+      area: item.area ?? Math.abs((item.maxX - item.minX) * (item.maxY - item.minY)),
+    }))
+    .sort((a, b) => b.area - a.area)
+    .map((x) => x.item);
 }
 
 export interface MapGeometryCache {
@@ -179,6 +194,7 @@ export async function prewarmMapGeometryCacheChunked(params: {
           maxY: bounds[1][1],
           id: feat.id,
           feature: feat,
+          area: Math.abs((bounds[1][0] - bounds[0][0]) * (bounds[1][1] - bounds[0][1])),
         });
       }
     }
@@ -241,6 +257,7 @@ export function buildMapGeometryCache(
         maxY: bounds[1][1],
         id: feat.id,
         feature: feat,
+        area: Math.abs((bounds[1][0] - bounds[0][0]) * (bounds[1][1] - bounds[0][1])),
       });
     }
   });
@@ -275,14 +292,14 @@ export function queryVisibleFeatures(
   const viewMaxX = (width - transform.x) / transform.k + pad;
   const viewMaxY = (height - transform.y) / transform.k + pad;
 
-  return cache.spatialTree
-    .search({
+  return sortFeaturesForPainting(
+    cache.spatialTree.search({
       minX: viewMinX,
       minY: viewMinY,
       maxX: viewMaxX,
       maxY: viewMaxY,
     })
-    .map((item) => item.feature);
+  ).map((item) => item.feature);
 }
 
 export function hitTestTerritoryAtPoint(params: {
@@ -311,13 +328,17 @@ export function hitTestTerritoryAtPoint(params: {
     return null;
   }
 
-  // 1. O(log N) RBush spatial query for candidate polygons containing [mapX, mapY]
-  const candidates = cache.spatialTree.search({
-    minX: mapX - 2,
-    minY: mapY - 2,
-    maxX: mapX + 2,
-    maxY: mapY + 2,
-  });
+  // 1. O(log N) RBush spatial query for candidate polygons containing [mapX, mapY].
+  //    When several polygons contain the point (a small province nested in a coarse neighbour, e.g.
+  //    Gibraltar inside Cádiz) the SMALLEST polygon wins — same rule the painter uses for stacking.
+  const candidates = sortFeaturesForPainting(
+    cache.spatialTree.search({
+      minX: mapX - 2,
+      minY: mapY - 2,
+      maxX: mapX + 2,
+      maxY: mapY + 2,
+    })
+  ).reverse();
 
   for (const item of candidates) {
     if (geoContains(item.feature, coords)) {

@@ -30,10 +30,10 @@ import europeanMarshal1934 from '../../assets/images/ruler_1934_european_marshal
 import eastAsianLeader1934 from '../../assets/images/ruler_1934_east_asian_leader.jpg';
 import mideastMonarch1934 from '../../assets/images/ruler_1934_mideast_monarch.jpg';
 import reichChancellor1934 from '../../assets/images/ruler_1934_reich_chancellor.jpg';
-import era1Infantry from '../../assets/images/unit_era1_medieval_infantry_1795830738797.jpg';
-import era2Sipahi from '../../assets/images/unit_era2_gunpowder_sipahi_1795830740837.jpg';
-import era3Infantry from '../../assets/images/unit_era3_industrial_infantry_1795830743151.jpg';
-import era4Commando from '../../assets/images/unit_era4_modern_commando_clean_1795830770768.jpg';
+import adv11 from '../../assets/images/advisors/advisor_portrait_11.jpg';
+import adv12 from '../../assets/images/advisors/advisor_portrait_12.jpg';
+import adv13 from '../../assets/images/advisors/advisor_portrait_13.jpg';
+import adv14 from '../../assets/images/advisors/advisor_portrait_14.jpg';
 
 export interface AdvisorPortraitSpec {
   id: string;
@@ -132,33 +132,33 @@ export const ADVISOR_PORTRAIT_GALLERY: readonly AdvisorPortraitSpec[] = [
   },
   {
     id: 'sipahi_commandant',
-    src: era2Sipahi,
-    objectPosition: '50% 18%',
-    scaleClass: 'scale-[1.18]',
+    src: adv11,
+    objectPosition: '50% 20%',
+    scaleClass: 'scale-[1.08]',
     preferredSlots: ['MILITARY'],
     culturalSphere: 'ISLAMIC_EAST',
   },
   {
     id: 'medieval_knight_marshal',
-    src: era1Infantry,
-    objectPosition: '50% 18%',
-    scaleClass: 'scale-[1.18]',
+    src: adv12,
+    objectPosition: '50% 20%',
+    scaleClass: 'scale-[1.08]',
     preferredSlots: ['MILITARY'],
     culturalSphere: 'EUROPEAN_SLAVIC',
   },
   {
     id: 'industrial_staff_general',
-    src: era3Infantry,
-    objectPosition: '50% 18%',
-    scaleClass: 'scale-[1.16]',
+    src: adv13,
+    objectPosition: '50% 20%',
+    scaleClass: 'scale-[1.08]',
     preferredSlots: ['MILITARY'],
     culturalSphere: 'MODERN_GLOBAL',
   },
   {
     id: 'modern_special_commander',
-    src: era4Commando,
-    objectPosition: '50% 18%',
-    scaleClass: 'scale-[1.16]',
+    src: adv14,
+    objectPosition: '50% 20%',
+    scaleClass: 'scale-[1.08]',
     preferredSlots: ['MILITARY'],
     culturalSphere: 'MODERN_GLOBAL',
   },

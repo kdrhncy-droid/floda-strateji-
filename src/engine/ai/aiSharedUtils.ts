@@ -129,5 +129,7 @@ export interface RebellionCheckResult {
     ownerId: string;
     restoredOwnerId: string;
     crushed: boolean;
+    /** v1.7.0: insurgents also took over a neighbouring province of the same sovereign */
+    spread?: boolean;
   }[];
 }

@@ -348,7 +348,7 @@ export const PeaceTheaterMap: React.FC<PeaceTheaterMapProps> = ({
 
       {/* Interactive SVG Map */}
       <div
-        className="relative w-full h-48 sm:h-60 overflow-hidden cursor-grab active:cursor-grabbing bg-[#091019]"
+        className="relative w-full h-48 sm:h-60 [@media(max-height:540px)_and_(orientation:landscape)]:h-[7.25rem] overflow-hidden cursor-grab active:cursor-grabbing bg-[#091019]"
         onMouseDown={(e) => {
           dragRef.current = {
             active: true,

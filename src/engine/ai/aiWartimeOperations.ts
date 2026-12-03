@@ -31,6 +31,11 @@ import {
   resolveNationAiPersonality,
 } from '../seasonSupplyAndAiProfile';
 import { isTerritoryCoastal } from '../worldBuilder';
+import { computeNavalBlockadedTerritoryIds } from '../core/combatAndNavalCalc';
+import {
+  computeSupplyChokepointImpactMap,
+  SupplyChokepointImpact,
+} from '../supplyLineEngine';
 import {
   STRATEGIC_STRAIT_SHORE_SET,
   WartimeAiBatchResult,
@@ -203,6 +208,38 @@ export function evaluateWartimeAiOperations(params: {
       lostCoreOwnerIds.add(t.coreOwnerId);
     }
   }
+
+  let sharedBlockadedPortIds: Set<string> | null = null;
+  const supplyChokepointCache = new Map<
+    string,
+    Record<string, SupplyChokepointImpact>
+  >();
+  const getCachedSupplyChokepoints = (
+    targetNationId: string
+  ): Record<string, SupplyChokepointImpact> => {
+    const cached = supplyChokepointCache.get(targetNationId);
+    if (cached) return cached;
+    if (!sharedBlockadedPortIds) {
+      sharedBlockadedPortIds = computeNavalBlockadedTerritoryIds(
+        territories,
+        wars,
+        seaArmies
+      );
+    }
+    const computed = computeSupplyChokepointImpactMap({
+      nationId: targetNationId,
+      territories: nextTerritories,
+      nations: nextNations,
+      relations: nextRelations,
+      wars,
+      seaArmies,
+      precomputedOwnedProvs: provsByOwner.get(targetNationId),
+      precomputedBlockadedIds: sharedBlockadedPortIds,
+      frontlineOnly: true,
+    });
+    supplyChokepointCache.set(targetNationId, computed);
+    return computed;
+  };
 
   // Single O(M) pass over movements to pre-index active counts, origins, targets, naval flags, and incoming attacks
   const activeMoveCountByOwner = new Map<string, number>();
@@ -406,9 +443,12 @@ export function evaluateWartimeAiOperations(params: {
           : 1
       );
 
+      // Allow wartime AI to forward-mobilize & stage levies inside newly captured frontline cities (unrest < 75)
       const isEligibleForQueue = (p: Territory) =>
         !p.siege &&
-        !p.isOccupied &&
+        (!p.isOccupied ||
+          ((p.occupiedById === actorId || p.ownerId === actorId) &&
+            (p.unrest || 0) < 75)) &&
         (!p.recruitmentQueue || p.recruitmentQueue.length === 0);
 
       const unbesiegedThreatened = threatenedProvs.filter(isEligibleForQueue);
@@ -426,7 +466,12 @@ export function evaluateWartimeAiOperations(params: {
         unbesiegedThreatened[0] &&
         getProvinceThreatScore(unbesiegedThreatened[0]) > 3000
           ? unbesiegedThreatened[0]
-          : [...unbesiegedFrontline].sort((a, b) => b.garrison - a.garrison)[0] ||
+          : [...unbesiegedFrontline].sort((a, b) => {
+              // Prioritize bolstering newly captured frontline spearhead cities that need garrison build-up
+              const occBonusA = a.isOccupied ? 4500 : 0;
+              const occBonusB = b.isOccupied ? 4500 : 0;
+              return b.garrison + occBonusB - (a.garrison + occBonusA);
+            })[0] ||
             fallbackAllyLevyTarget;
       if (primaryTarget && maxLevyFronts >= 1) levyTargets.push(primaryTarget);
       if (maxLevyFronts > 1) {
@@ -439,8 +484,15 @@ export function evaluateWartimeAiOperations(params: {
       for (const bolsterTarget of levyTargets) {
         const liveTarget = nextTerritories[bolsterTarget.id] || bolsterTarget;
         const maxGarrisonCap = Math.min(46000, 26000 + ownedProvs.length * 1800);
+        const enemyOccupiedAgainstUs =
+          Boolean(
+            liveTarget.isOccupied &&
+              liveTarget.occupiedById &&
+              liveTarget.occupiedById !== actorId &&
+              liveTarget.ownerId !== actorId
+          );
         if (
-          liveTarget.isOccupied ||
+          enemyOccupiedAgainstUs ||
           liveTarget.siege ||
           (liveTarget.recruitmentQueue?.length || 0) > 0 ||
           liveTarget.garrison >= maxGarrisonCap ||
@@ -632,6 +684,15 @@ export function evaluateWartimeAiOperations(params: {
     const strategicEnemyWarProvs =
       primaryEnemyWarProvs.length > 0 ? primaryEnemyWarProvs : allEnemyWarProvs;
 
+    // Precompute enemy supply-corridor bottlenecks so AI prioritizes severing enemy supply lines!
+    const enemySupplyChokepoints = new Map<string, SupplyChokepointImpact>();
+    for (const enemyId of actorPrimaryEnemies) {
+      const impactMap = getCachedSupplyChokepoints(enemyId);
+      for (const [provId, imp] of Object.entries(impactMap)) {
+        enemySupplyChokepoints.set(provId, imp);
+      }
+    }
+
     const scoreEnemyTarget = (
       enemyTerr: Territory,
       refCoords?: [number, number]
@@ -648,6 +709,29 @@ export function evaluateWartimeAiOperations(params: {
         priority += isPrimary ? 5200 : 1200;
       }
       if (straitShoreSet.has(enemyTerr.id)) priority += 2400;
+
+      // Strategic supply-line cutting: prioritize chokepoints that encircle enemy armies or sever capital corridors
+      const supplyCut = enemySupplyChokepoints.get(enemyTerr.id);
+      if (supplyCut) {
+        if (supplyCut.severedSupplyProvinces > 0) {
+          priority +=
+            5400 +
+            Math.min(
+              6800,
+              supplyCut.severedSupplyProvinces * 1800 +
+                supplyCut.severedSupplyTroops * 0.22
+            );
+        } else if (supplyCut.severedCapitalLandProvinces > 0) {
+          priority +=
+            3600 +
+            Math.min(
+              4800,
+              supplyCut.severedCapitalLandProvinces * 1300 +
+                supplyCut.severedCapitalLandTroops * 0.15
+            );
+        }
+      }
+
       if ((enemyTerr.unsuppliedDays || 0) > 0) {
         priority += (enemyTerr.unsuppliedDays || 0) > 5 ? 4800 : 2500;
       }
@@ -697,8 +781,20 @@ export function evaluateWartimeAiOperations(params: {
       ? 3200
       : 6500;
     const sortieCandidates = refreshedOwned
-      .filter((p) => p && p.garrison >= minCandidateGarrison && !p.siege)
-      .sort((a, b) => b.garrison - a.garrison);
+      .filter((p) => {
+        if (!p || p.siege) return false;
+        // Newly captured frontline spearhead cities (`isOccupied`) keep pushing forward with smaller surviving forces!
+        const effectiveMin =
+          p.isOccupied && p.ownerId === actorId
+            ? Math.min(minCandidateGarrison, 2200)
+            : minCandidateGarrison;
+        return p.garrison >= effectiveMin;
+      })
+      .sort((a, b) => {
+        const spearheadA = a.isOccupied ? 2400 : 0;
+        const spearheadB = b.isOccupied ? 2400 : 0;
+        return b.garrison + spearheadB - (a.garrison + spearheadA);
+      });
 
     for (const srcProv of sortieCandidates) {
       if (marchingFromKeys.has(`${actorId}|${srcProv.id}`)) continue;
@@ -736,10 +832,15 @@ export function evaluateWartimeAiOperations(params: {
       // Never strip our capital bare if multiple strong enemies border it
       const isSrcCapital =
         srcProv.isCapital || srcProv.id === actorNation.capitalTerritoryId;
+      const isCapturedSpearhead = Boolean(
+        srcProv.isOccupied && srcProv.ownerId === actorId && !isSrcCapital
+      );
       const sendRatio = aggressiveCleanupMode
         ? isSrcCapital
           ? 0.68
           : 0.8
+        : isCapturedSpearhead
+        ? 0.76
         : isPlayerWarAlly
         ? isSrcCapital
           ? 0.62
@@ -752,6 +853,8 @@ export function evaluateWartimeAiOperations(params: {
       const dispatchable = Math.round(srcProv.garrison * sendRatio);
       const minDispatchFloor = aggressiveCleanupMode
         ? 600
+        : isCapturedSpearhead
+        ? 1400
         : isPlayerWarAlly
         ? 1600
         : 3500;
@@ -764,6 +867,7 @@ export function evaluateWartimeAiOperations(params: {
         if (alreadyTargetedByUs && !aggressiveCleanupMode) return false;
 
         const isWeakTarget = enemyTerr.garrison <= 800;
+        const isSupplyCutTarget = enemySupplyChokepoints.has(enemyTerr.id);
         const baseMinRatio =
           aiAggressiveness === 'PASSIVE'
             ? 1.2
@@ -772,6 +876,10 @@ export function evaluateWartimeAiOperations(params: {
             : aiAggressiveness === 'AGGRESSIVE'
             ? 0.82
             : 0.68;
+
+        const effectiveRatio = isSupplyCutTarget
+          ? baseMinRatio * 0.88
+          : baseMinRatio;
 
         const terrainFortFactor =
           1 +
@@ -784,9 +892,13 @@ export function evaluateWartimeAiOperations(params: {
         const requiredTroops = isWeakTarget
           ? Math.max(600, Math.round(enemyTerr.garrison * 1.1))
           : Math.max(
-              isEnemyMopUp ? 800 : isPlayerWarAlly ? 1600 : 2600,
+              isEnemyMopUp || isCapturedSpearhead
+                ? 800
+                : isPlayerWarAlly
+                ? 1600
+                : 2600,
               enemyTerr.garrison *
-                (isEnemyMopUp ? baseMinRatio * 0.85 : baseMinRatio) *
+                (isEnemyMopUp ? effectiveRatio * 0.85 : effectiveRatio) *
                 terrainFortFactor
             );
 
@@ -799,7 +911,13 @@ export function evaluateWartimeAiOperations(params: {
       if (viableTarget) {
         const sendUnits = scaleUnitComp(srcProv.units, sendRatio);
         const remainingGarrison = Math.max(
-          aggressiveCleanupMode ? 500 : srcProv.garrison >= 5000 ? 2000 : 1000,
+          aggressiveCleanupMode
+            ? 500
+            : isCapturedSpearhead
+            ? 600
+            : srcProv.garrison >= 5000
+            ? 2000
+            : 1000,
           srcProv.garrison - dispatchable
         );
         writeTerritory(srcProv.id, {
@@ -824,14 +942,32 @@ export function evaluateWartimeAiOperations(params: {
         });
 
         if (viableTarget.ownerId === playerNationId) {
-          playerAlerts.push(
-            `DÜŞMAN TAARRUZU: ${actorNation.name} ordusu (${dispatchable.toLocaleString('tr-TR')} asker) ${srcProv.name} üzerinden ${viableTarget.name} eyaletimize saldırıya geçti!`
+          const threatenedPlayerChoke = enemySupplyChokepoints.get(
+            viableTarget.id
           );
-          newsItems.push({
-            title: `${actorNation.name} Karşı Taarruzu: ${viableTarget.name}`,
-            description: `${actorNation.name} komutanlığı ${srcProv.name} cephesinden ${viableTarget.name} eyaletimize ${dispatchable.toLocaleString('tr-TR')} kişilik orduyla taarruz başlattı!`,
-            type: 'WAR',
-          });
+          if (threatenedPlayerChoke) {
+            const sevCount = Math.max(
+              threatenedPlayerChoke.severedSupplyProvinces,
+              threatenedPlayerChoke.severedCapitalLandProvinces
+            );
+            playerAlerts.push(
+              `İkmal Hattı Tehlikede! ${actorNation.name} ordusu (${dispatchable.toLocaleString('tr-TR')} asker) ${viableTarget.name} koridoruna yürüyor — düşerse ${sevCount} eyaletimizin ikmal bağlantısı kesilecek!`
+            );
+            newsItems.push({
+              title: `İkmal Hattı Tehlikede: ${viableTarget.name}`,
+              description: `${actorNation.name} komutanlığı, ${sevCount} eyaletimizin başkent ikmal bağlantısını kesmek için ${viableTarget.name} koridoruna taarruz başlattı!`,
+              type: 'WAR',
+            });
+          } else {
+            playerAlerts.push(
+              `DÜŞMAN TAARRUZU: ${actorNation.name} ordusu (${dispatchable.toLocaleString('tr-TR')} asker) ${srcProv.name} üzerinden ${viableTarget.name} eyaletimize saldırıya geçti!`
+            );
+            newsItems.push({
+              title: `${actorNation.name} Karşı Taarruzu: ${viableTarget.name}`,
+              description: `${actorNation.name} komutanlığı ${srcProv.name} cephesinden ${viableTarget.name} eyaletimize ${dispatchable.toLocaleString('tr-TR')} kişilik orduyla taarruz başlattı!`,
+              type: 'WAR',
+            });
+          }
         }
 
         actionsCount++;
@@ -936,7 +1072,12 @@ export function evaluateWartimeAiOperations(params: {
         (isPlayerWarAlly && enemyTerritories[0] ? enemyTerritories[0] : null) ||
         (undefendedEnemyProv && srcRear.garrison >= 1800 ? undefendedEnemyProv : null) ||
         (isEnemyMopUp && enemyTerritories[0] ? enemyTerritories[0] : null) ||
-        [...preferredFrontline].sort((a, b) => a.garrison - b.garrison)[0] ||
+        [...preferredFrontline].sort((a, b) => {
+          // Prioritize reinforcing newly captured frontline spearhead cities (`isOccupied`) so offensives sustain momentum
+          const effA = a.garrison - (a.isOccupied ? 4500 : 0);
+          const effB = b.garrison - (b.isOccupied ? 4500 : 0);
+          return effA - effB;
+        })[0] ||
         enemyTerritories[0];
 
       if (targetDest && targetDest.id !== srcRear.id) {

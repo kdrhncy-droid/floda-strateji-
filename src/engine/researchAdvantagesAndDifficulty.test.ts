@@ -545,9 +545,11 @@ test('AI nations research lowest-tier technologies across branches instead of tu
     id: 'P1',
     unlockedTechs: ['mil_1', 'mil_1b'],
     activeResearch: {
-      techId: 'mil_2', // Base cost 760, expected year 1460 -> 894 RP at tick 0, decays to 760 RP by year 1458
+      // Base cost 760 → v1.7.0 Uzun Araştırma lengthened base 1026 (×1.35). Started while 17.6%
+      // ahead-of-time → 1206 RP, decays to the lengthened base 1026 RP once the era arrives.
+      techId: 'mil_2',
       progress: 10,
-      totalCost: 894,
+      totalCost: 1206,
       startedTick: 0,
     },
   });
@@ -596,12 +598,12 @@ test('AI nations research lowest-tier technologies across branches instead of tu
     campaignDifficulty: 'NORMAL',
   });
 
-  // 1. Player's active `mil_2` totalCost must decay from 894 down to base cost 760 without penalty
+  // 1. Player's active `mil_2` totalCost must decay from 1206 down to the lengthened base cost 1026 without penalty
   const updatedPlayer = out.nations.P1;
   assert.equal(
     updatedPlayer.activeResearch?.totalCost,
-    760,
-    `Expected Ahead-of-Time totalCost to decay to base 760 as historical era arrived, got ${updatedPlayer.activeResearch?.totalCost}`
+    1026,
+    `Expected Ahead-of-Time totalCost to decay to lengthened base 1026 as historical era arrived, got ${updatedPlayer.activeResearch?.totalCost}`
   );
 
   // 2. Merchant AI with Tier-1 military already unlocked must pick Tier-1 Economy (`eco_1`) rather than Tier-2 Military (`mil_2`)

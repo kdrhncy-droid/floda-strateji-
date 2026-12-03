@@ -85,7 +85,13 @@ export type ResourceType =
   | 'TICARET_BOGAZI'
   | 'FINANS_MERKEZI'
   | 'YARI_ILETKEN'
-  | 'NADIR_TOPRAK';
+  | 'NADIR_TOPRAK'
+  | 'KOMUR'
+  | 'BAKIR'
+  | 'IPEK_BAHARAT'
+  | 'ZEYTIN_MEYVE'
+  | 'BALIK_DENIZ'
+  | 'MERMER_TAS';
 
 export type BuildingType =
   | 'factory'
@@ -403,6 +409,8 @@ export interface FormableEmpireDefinition {
 
 export type AiCommanderStance = 'BALANCED' | 'AGGRESSIVE' | 'DEFENSIVE';
 
+export type AiCommanderDomainScope = 'LAND_ONLY' | 'NAVAL_ONLY' | 'BOTH';
+
 export type AiPersonality =
   | 'CONQUEROR'
   | 'MERCHANT'
@@ -430,6 +438,7 @@ export type DiplomaticOfferKind =
   | 'TRADE'
   | 'NON_AGGRESSION'
   | 'DEFENSIVE_PACT'
+  | 'OFFENSIVE_PACT'
   | 'MILITARY_ACCESS'
   | 'TRIBUTE_GIFT'
   | 'CALL_TO_ARMS_DEFENSIVE'
@@ -475,12 +484,37 @@ export interface StationedArmy {
   units: UnitComposition;
   /** Consecutive days this stationed detachment has been cut off from its owner's supply network */
   unsuppliedDays?: number;
+  /** Donor nation ID when received via Military Aid */
+  donorNationId?: string;
+  /** Preserved military technology multiplier from donor nation */
+  techMultiplierOverride?: number;
+  /** Preserved modernized army tier from donor nation */
+  modernizedTierOverride?: number;
+}
+
+export interface ProvinceArmyStack {
+  id: string;
+  name?: string;
+  troops: number;
+  units: UnitComposition;
+  /**
+   * v1.7.0 AoH3 Alay Toparlanması: when set, this regrouping stack refills from national
+   * manpower every day until it reaches this size (set after a retreat), then the marker clears.
+   */
+  recoverTargetTroops?: number;
+  /** Donor nation ID when received via Military Aid */
+  donorNationId?: string;
+  /** Preserved military technology multiplier from donor nation */
+  techMultiplierOverride?: number;
+  /** Preserved modernized army tier from donor nation */
+  modernizedTierOverride?: number;
 }
 
 export interface PendingWarMoveRequest {
   fromId: string;
   sourceTerritoryIds?: string[];
   sourceSeaArmyId?: string;
+  armyStackId?: string | null;
   moveRatio?: number;
   toId: string;
   targetNationId: string;
@@ -537,12 +571,16 @@ export interface Territory {
   baseGdp: number; // daily base economic output
   /** Cumulative AoH3-style "Invest in Economy" bonus added to this province (bounded by urban/population cap) */
   economyInvested?: number;
+  /** Cumulative province Manpower Investment levels boosting monthly manpower & pool cap */
+  manpowerInvested?: number;
   resource: ResourceType;
   buildings: TerritoryBuildings;
   garrison: number; // total stationed troops in this territory
   units: UnitComposition;
   /** Consecutive days this province's garrison has been cut off from its owner's supply network */
   unsuppliedDays?: number;
+  /** Separate non-merged army stacks belonging to the province owner (sum of troops === garrison) */
+  ownArmies?: ProvinceArmyStack[];
   /** Allied or friendly military-access armies stationed inside this province */
   stationedArmies?: StationedArmy[];
   unrest: number; // 0-100
@@ -552,6 +590,14 @@ export interface Territory {
   occupiedFromId?: string;
   /** Nation from which this province seceded in a domestic rebellion so reconquest restores ownership cleanly */
   rebelledFromOwnerId?: string;
+  /**
+   * v1.7.0 nation-less rebellion (Ülkesiz / Barışsız İsyan): insurgents hold this province. The legal owner
+   * (`ownerId`) never changes — no old state is restored, no war is declared and no peace conference exists.
+   * The garrison is the rebel militia; the sovereign's army marching in starts a suppression siege.
+   */
+  rebelHeld?: boolean;
+  /** Game day (tick) the insurgents took over, for "X gündür isyanda" readouts and rebel growth. */
+  rebelHeldSinceTick?: number;
   centroid: [number, number]; // [lon, lat]
   neighbors: string[]; // adjacent territory IDs
   siege?: ActiveSiege | null;
@@ -649,6 +695,7 @@ export interface ActiveSiege {
   defenderId: string;
   attackerTroops: number;
   attackerUnits?: UnitComposition;
+  attackerTechMultiplierOverride?: number;
   progress: number; // 0 to 100%
   wallIntegrity: number; // 0 to 100
   startedTick: number;
@@ -855,6 +902,7 @@ export interface Nation {
   aiPersonality?: AiPersonality;
   prestige?: number;
   lastInsultTickByNation?: Record<string, number>;
+  lastMilitaryAidSentTick?: number;
   warExhaustion?: number; // 0-100 wartime economic/military fatigue
   lastNuclearStrikeTick?: number;
   ruler?: NationRuler;
@@ -935,6 +983,8 @@ export interface ActiveBattle {
   defenderBackline?: number;
   attackerCommanderName?: string;
   defenderCommanderName?: string;
+  attackerTechMultiplierOverride?: number;
+  defenderTechMultiplierOverride?: number;
 }
 
 export interface SeaArmy {
@@ -964,6 +1014,23 @@ export interface ArmyMovement {
   targetSeaName?: string;
   sourceSeaArmyId?: string;
   targetSeaArmyId?: string;
+  /** Only true for explicit merge/gather actions; normal movements stay as separate stacks on arrival */
+  mergeOnArrival?: boolean;
+  /** Preserved donor nation ID if this army originated from Military Aid */
+  donorNationId?: string;
+  /** Preserved military technology multiplier from donor nation */
+  techMultiplierOverride?: number;
+  /** Preserved modernized army tier from donor nation */
+  modernizedTierOverride?: number;
+  /**
+   * v1.7.0 AoH3 Geri Çekilme: true while this stack is a beaten army retreating to friendly soil.
+   * A retreating army caught in another field battle is destroyed completely.
+   */
+  isRetreating?: boolean;
+  /** Pre-battle strength of a retreating army (regiment recovery target = 55-60% of it). */
+  retreatOriginalTroops?: number;
+  /** Reinforcement ceiling refilled from national manpower while retreating / regrouping. */
+  retreatRecoverTarget?: number;
 }
 
 export interface WorldNewsEvent {
@@ -1156,6 +1223,7 @@ export type DiplomaticActionType =
   | 'DEFENSIVE_PACT'
   | 'OFFENSIVE_PACT'
   | 'RENEW_ALLIANCE'
+  | 'KICK_ALLY'
   | 'NON_AGGRESSION'
   | 'MILITARY_ACCESS'
   | 'OFFER_MILITARY_ACCESS'

@@ -40,6 +40,7 @@ import {
   investInLogisticsMobilizationDomain,
   investInMilitaryAcademyDomain,
   investInProvinceEconomyDomain,
+  investInProvinceManpowerDomain,
   investInResearchAcademyDomain,
   investSpecialtyProductionDomain,
   launchNuclearStrikeDomain,
@@ -528,6 +529,17 @@ export function dispatchOnlineGameAction(params: {
       case 'INVEST_PROVINCE_ECONOMY': {
         applyPatch(
           investInProvinceEconomyDomain({
+            territoryId: action.territoryId,
+            territories: w.territories,
+            nations: w.nations,
+            playerNationId,
+          })
+        );
+        break;
+      }
+      case 'INVEST_PROVINCE_MANPOWER': {
+        applyPatch(
+          investInProvinceManpowerDomain({
             territoryId: action.territoryId,
             territories: w.territories,
             nations: w.nations,

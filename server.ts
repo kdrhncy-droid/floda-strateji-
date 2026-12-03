@@ -33,6 +33,14 @@ function isAllowedWebSocketOrigin(req: http.IncomingMessage): boolean {
     originHostname === 'localhost' ||
     originHostname === '127.0.0.1' ||
     originHostname === '0.0.0.0' ||
+    originHostname.endsWith('.e2b.app') ||
+    originHostname.endsWith('.vercel.app') ||
+    originHostname.endsWith('.railway.app') ||
+    originHostname.endsWith('.up.railway.app') ||
+    originHostname.endsWith('.onrender.com') ||
+    originHostname.endsWith('.render.com') ||
+    originHostname.endsWith('.fly.dev') ||
+    originHostname.endsWith('.koyeb.app') ||
     originHostname.endsWith('.run.app') ||
     originHostname.endsWith('.googleusercontent.com') ||
     originHostname.endsWith('.google.com') ||
