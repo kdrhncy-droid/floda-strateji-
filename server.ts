@@ -1,0 +1,327 @@
+import crypto from 'node:crypto';
+import http from 'node:http';
+import path from 'node:path';
+import express from 'express';
+import { WebSocket, WebSocketServer } from 'ws';
+import type { ClientToServerMessage, ServerToClientMessage } from './src/multiplayer/protocol';
+import {
+  ClientConnection,
+  MultiplayerRoomManager,
+} from './src/server/multiplayerRoomManager';
+
+const PORT = Number(process.env.PORT || 3000);
+const IS_PROD = process.env.NODE_ENV === 'production';
+const MAX_WS_PAYLOAD_BYTES = 64 * 1024;
+const HEARTBEAT_INTERVAL_MS = 45_000;
+
+function isAllowedWebSocketOrigin(req: http.IncomingMessage): boolean {
+  const originHeader = req.headers.origin;
+  if (!originHeader || originHeader === 'null') {
+    return true;
+  }
+  let originUrl: URL;
+  try {
+    originUrl = new URL(originHeader);
+  } catch {
+    return false;
+  }
+  const originHost = originUrl.host.toLowerCase();
+  const originHostname = originUrl.hostname.toLowerCase();
+
+  // Always allow local development and cloud preview / container proxy origins
+  if (
+    originHostname === 'localhost' ||
+    originHostname === '127.0.0.1' ||
+    originHostname === '0.0.0.0' ||
+    originHostname.endsWith('.run.app') ||
+    originHostname.endsWith('.googleusercontent.com') ||
+    originHostname.endsWith('.google.com') ||
+    originHostname.endsWith('.aistudio.google.com') ||
+    originHostname.endsWith('.github.dev') ||
+    originHostname.endsWith('.app.github.dev')
+  ) {
+    return true;
+  }
+
+  const candidateHosts = new Set<string>();
+  const candidateHostnames = new Set<string>();
+  const addCandidate = (raw: string) => {
+    const cleaned = raw.trim().toLowerCase();
+    if (!cleaned) return;
+    candidateHosts.add(cleaned);
+    candidateHostnames.add(cleaned.split(':')[0]);
+  };
+
+  const rawHost = req.headers.host;
+  if (typeof rawHost === 'string') {
+    addCandidate(rawHost);
+  }
+  // If reverse proxy rewrote Host to localhost/127.0.0.1, accept the browser's Origin
+  if (
+    candidateHostnames.has('localhost') ||
+    candidateHostnames.has('127.0.0.1') ||
+    candidateHostnames.has('0.0.0.0')
+  ) {
+    return true;
+  }
+
+  const forwardedHost = req.headers['x-forwarded-host'];
+  if (typeof forwardedHost === 'string') {
+    for (const part of forwardedHost.split(',')) {
+      addCandidate(part);
+    }
+  }
+  if (candidateHosts.size === 0) return true;
+  return (
+    candidateHosts.has(originHost) || candidateHostnames.has(originHostname)
+  );
+}
+
+interface HttpVirtualConnection {
+  conn: ClientConnection;
+  outbox: ServerToClientMessage[];
+  lastSeenAt: number;
+}
+
+async function startServer(): Promise<void> {
+  const app = express();
+  app.disable('x-powered-by');
+  const roomManager = new MultiplayerRoomManager({ autoTickEnabled: true });
+  const httpConnections = new Map<string, HttpVirtualConnection>();
+
+  const pruneHttpConnections = setInterval(() => {
+    const now = Date.now();
+    for (const [id, entry] of httpConnections.entries()) {
+      if (now - entry.lastSeenAt > 45_000) {
+        httpConnections.delete(id);
+        roomManager.handleDisconnect(entry.conn);
+      }
+    }
+  }, 15_000);
+  pruneHttpConnections.unref?.();
+
+  app.post(
+    '/api/multiplayer/prepare-save',
+    express.json({ limit: '6mb' }),
+    (req, res) => {
+      const result = roomManager.registerPreparedSave(req.body);
+      if (!result.ok) {
+        res.status(400).json(result);
+        return;
+      }
+      res.status(200).json(result);
+    }
+  );
+
+  app.use(express.json({ limit: '64kb' }));
+
+  app.post('/api/multiplayer/rpc', (req, res) => {
+    const body = (req.body || {}) as {
+      connId?: unknown;
+      messages?: unknown;
+      disconnect?: unknown;
+    };
+    const requestedId =
+      typeof body.connId === 'string' && /^[a-zA-Z0-9_-]{8,64}$/.test(body.connId)
+        ? body.connId
+        : `http_${crypto.randomBytes(12).toString('hex')}`;
+
+    let entry = httpConnections.get(requestedId);
+    if (body.disconnect === true) {
+      if (entry) {
+        httpConnections.delete(requestedId);
+        roomManager.handleDisconnect(entry.conn);
+      }
+      res.json({ ok: true, connId: requestedId, messages: [] });
+      return;
+    }
+
+    if (!entry) {
+      const outbox: ServerToClientMessage[] = [];
+      const conn: ClientConnection = {
+        id: requestedId,
+        send(msg: ServerToClientMessage) {
+          outbox.push(msg);
+          if (outbox.length > 120) {
+            outbox.splice(0, outbox.length - 120);
+          }
+        },
+      };
+      entry = { conn, outbox, lastSeenAt: Date.now() };
+      httpConnections.set(requestedId, entry);
+    } else {
+      entry.lastSeenAt = Date.now();
+    }
+
+    const incoming = Array.isArray(body.messages) ? body.messages : [];
+    for (const rawMsg of incoming) {
+      if (
+        rawMsg &&
+        typeof rawMsg === 'object' &&
+        typeof (rawMsg as { type?: unknown }).type === 'string'
+      ) {
+        roomManager.handleMessage(entry.conn, rawMsg as ClientToServerMessage);
+      }
+    }
+
+    const drained = entry.outbox.splice(0, entry.outbox.length);
+    res.json({
+      ok: true,
+      connId: requestedId,
+      messages: drained,
+    });
+  });
+
+  app.get('/api/health', (_req, res) => {
+    res.json({
+      ok: true,
+      mode: IS_PROD ? 'production' : 'development',
+      uptimeSec: Math.round(process.uptime()),
+    });
+  });
+
+  app.get('/api/multiplayer/status', (_req, res) => {
+    res.json({
+      ok: true,
+      ...roomManager.getStats(),
+    });
+  });
+
+  const server = http.createServer(app);
+
+  // Authoritative 2-Player Multiplayer WebSocket endpoint at /ws
+  const wss = new WebSocketServer({
+    noServer: true,
+    maxPayload: MAX_WS_PAYLOAD_BYTES,
+  });
+
+  const aliveMap = new WeakMap<WebSocket, boolean>();
+
+  server.on('upgrade', (req, socket, head) => {
+    let pathname = '';
+    try {
+      pathname = new URL(req.url || '/', 'http://localhost').pathname;
+    } catch {
+      socket.destroy();
+      return;
+    }
+
+    if (pathname !== '/ws') {
+      // Let any other upgrade (e.g. Vite HMR if ever enabled) pass through or close cleanly
+      return;
+    }
+
+    if (!isAllowedWebSocketOrigin(req)) {
+      socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      wss.emit('connection', ws, req);
+    });
+  });
+
+  wss.on('connection', (ws) => {
+    aliveMap.set(ws, true);
+    const connId = crypto.randomBytes(12).toString('hex');
+
+    const clientConn: ClientConnection = {
+      id: connId,
+      send(msg: ServerToClientMessage) {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify(msg));
+        }
+      },
+    };
+
+    ws.on('pong', () => {
+      aliveMap.set(ws, true);
+    });
+
+    ws.on('message', (rawData) => {
+      aliveMap.set(ws, true);
+      let parsed: unknown;
+      try {
+        const text =
+          typeof rawData === 'string' ? rawData : rawData.toString('utf8');
+        parsed = JSON.parse(text);
+      } catch {
+        clientConn.send({
+          type: 'error',
+          code: 'INVALID_JSON',
+          message: 'Geçersiz mesaj formatı.',
+        });
+        return;
+      }
+
+      if (!parsed || typeof parsed !== 'object' || typeof (parsed as { type?: unknown }).type !== 'string') {
+        clientConn.send({
+          type: 'error',
+          code: 'INVALID_PAYLOAD',
+          message: 'Eksik mesaj tipi.',
+        });
+        return;
+      }
+
+      roomManager.handleMessage(clientConn, parsed as ClientToServerMessage);
+    });
+
+    ws.on('close', () => {
+      roomManager.handleDisconnect(clientConn);
+    });
+
+    ws.on('error', () => {
+      roomManager.handleDisconnect(clientConn);
+    });
+  });
+
+  const heartbeat = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (aliveMap.get(ws) === false) {
+        ws.terminate();
+        continue;
+      }
+      aliveMap.set(ws, false);
+      ws.ping();
+    }
+  }, HEARTBEAT_INTERVAL_MS);
+  heartbeat.unref?.();
+
+  if (!IS_PROD) {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(process.cwd(), 'dist');
+    app.use(express.static(distDir));
+    app.get(/^\/(?!api\/|ws\b).*/, (_req, res) => {
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
+
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(
+      `[Floda Server] Listening on http://0.0.0.0:${PORT} (${
+        IS_PROD ? 'prod' : 'dev'
+      }) · WS /ws ready`
+    );
+  });
+
+  const shutdown = () => {
+    clearInterval(heartbeat);
+    roomManager.dispose();
+    wss.close();
+    server.close();
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+}
+
+startServer().catch((err) => {
+  console.error('[Floda Server] Fatal startup error:', err);
+  process.exit(1);
+});

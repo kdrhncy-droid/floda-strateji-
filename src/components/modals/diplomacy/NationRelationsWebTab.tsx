@@ -217,13 +217,60 @@ export const NationRelationsWebTab: React.FC<NationRelationsWebTabProps> = ({
       accentClass: 'text-rose-300',
       emptyText: 'Hasım ülke yok.',
     },
+    {
+      key: 'embargoes',
+      title: 'Ticaret Ambargoları',
+      emblemId: 'trade',
+      fallbackIcon: <Ban className="w-3.5 h-3.5 text-rose-400" />,
+      entries: summary.embargoes,
+      accentClass: 'text-rose-300',
+      emptyText: 'Aktif ambargo yok.',
+      formatTooltipDetail: (entry) =>
+        entry.embargoDirection === 'MUTUAL'
+          ? 'Karşılıklı Ambargo'
+          : entry.embargoDirection === 'OUTGOING'
+          ? 'Ambargo Uyguluyor'
+          : 'Ambargoya Maruz',
+    },
   ];
 
-  const nonEmptyCards = diplomacyCards.filter((c) => c.entries.length > 0);
-  const emptyCards = diplomacyCards.filter((c) => c.entries.length === 0);
+  const orderedCards = [
+    ...diplomacyCards.filter((c) => c.entries.length > 0),
+    ...diplomacyCards.filter((c) => c.entries.length === 0),
+  ];
 
   return (
     <div data-testid="nation-relations-web-tab" className="space-y-3">
+      {summary.overlord && (
+        <section className="rounded-xl bg-[#16110c] border border-[#c89d54]/45 p-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-bold text-[#e0b86e]">
+            <AoH3PaintedEmblem
+              id="vassal"
+              size="sm"
+              fallback={<Crown className="w-3.5 h-3.5 text-amber-400" />}
+            />
+            <span>Bağlı Olduğu Üst Devlet (Metbu)</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              sound.playClick();
+              onSelectInspectedNation(summary.overlord!.id);
+            }}
+            className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#1d1812] hover:bg-[#2a2219] border border-[#45392a] text-xs font-bold text-[#fbf4e4] cursor-pointer"
+          >
+            <NationFlagCanvasBadge
+              nationId={summary.overlord.id}
+              flagCode={summary.overlord.flagCode}
+              color={summary.overlord.color}
+              width={26}
+              height={17}
+            />
+            <span>{cleanNationName(summary.overlord.name)}</span>
+          </button>
+        </section>
+      )}
+
       {/* Conquered & Annexed Nations Ledger */}
       <section className="rounded-xl bg-[#16110c] border border-[#c89d54]/30 p-3 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
@@ -271,71 +318,23 @@ export const NationRelationsWebTab: React.FC<NationRelationsWebTabProps> = ({
         )}
       </section>
 
-      {/* Non-empty diplomatic relations first */}
-      {nonEmptyCards.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-          {nonEmptyCards.map((card) => (
-            <DiplomacySectionCard
-              key={card.key}
-              sectionKey={card.key}
-              title={card.title}
-              emblemId={card.emblemId}
-              fallbackIcon={card.fallbackIcon}
-              entries={card.entries}
-              accentClass={card.accentClass}
-              emptyText={card.emptyText}
-              onSelectNation={onSelectInspectedNation}
-              formatTooltipDetail={card.formatTooltipDetail}
-            />
-          ))}
-        </div>
-      )}
-
-      {summary.embargoes.length > 0 && (
-        <DiplomacySectionCard
-          sectionKey="embargoes"
-          title="Ticaret Ambargoları"
-          emblemId="trade"
-          fallbackIcon={<Ban className="w-3.5 h-3.5 text-rose-400" />}
-          entries={summary.embargoes}
-          accentClass="text-rose-300"
-          emptyText="Aktif ambargo yok."
-          onSelectNation={onSelectInspectedNation}
-          formatTooltipDetail={(entry) =>
-            entry.embargoDirection === 'MUTUAL'
-              ? 'Karşılıklı Ambargo'
-              : entry.embargoDirection === 'OUTGOING'
-              ? 'Ambargo Uyguluyor'
-              : 'Ambargoya Maruz'
-          }
-        />
-      )}
-
-      {/* Empty Categories Collapsible Summary */}
-      {emptyCards.length > 0 && (
-        <details className="rounded-xl bg-[#13110e] border border-[#2d261e] p-2.5 text-xs">
-          <summary className="cursor-pointer font-semibold text-[#9b8e78] hover:text-[#cfc3ae] select-none flex items-center justify-between">
-            <span>Diğer Kategoriler ({emptyCards.length} boş)</span>
-            <span className="text-[10px] opacity-75">Göster / Gizle</span>
-          </summary>
-          <div className="mt-2.5 grid grid-cols-1 md:grid-cols-2 gap-2">
-            {emptyCards.map((card) => (
-              <DiplomacySectionCard
-                key={card.key}
-                sectionKey={card.key}
-                title={card.title}
-                emblemId={card.emblemId}
-                fallbackIcon={card.fallbackIcon}
-                entries={card.entries}
-                accentClass={card.accentClass}
-                emptyText={card.emptyText}
-                onSelectNation={onSelectInspectedNation}
-                formatTooltipDetail={card.formatTooltipDetail}
-              />
-            ))}
-          </div>
-        </details>
-      )}
+      {/* All diplomatic status categories visible immediately (non-empty first, then empty) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+        {orderedCards.map((card) => (
+          <DiplomacySectionCard
+            key={card.key}
+            sectionKey={card.key}
+            title={card.title}
+            emblemId={card.emblemId}
+            fallbackIcon={card.fallbackIcon}
+            entries={card.entries}
+            accentClass={card.accentClass}
+            emptyText={card.emptyText}
+            onSelectNation={onSelectInspectedNation}
+            formatTooltipDetail={card.formatTooltipDetail}
+          />
+        ))}
+      </div>
     </div>
   );
 };

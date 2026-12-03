@@ -23,6 +23,7 @@ import {
   WarJustification,
   WorldNewsEvent,
 } from '../../types/game';
+import type { GeoCountryFeature } from '../../engine/core/worldTypes';
 import { NationEconomyBreakdown } from '../../engine/simulationEngine';
 import { GameSettings } from '../../engine/gameSettings';
 import { WarAnnouncementBanner } from '../hud/WarAnnouncementBanner';
@@ -67,6 +68,7 @@ interface GameModalsLayerProps {
   playerNationId: string;
   nations: Record<string, Nation>;
   territories: Record<string, Territory>;
+  features?: GeoCountryFeature[];
   relations: Record<string, DiplomaticRelation>;
   wars: ActiveWar[];
   playerWars: ActiveWar[];
@@ -83,6 +85,7 @@ interface GameModalsLayerProps {
   activeCrisis: CrisisEventDefinition | null;
   showNewsDrawer: boolean;
   latestAnnualNewspaper?: AnnualNewspaperEdition | null;
+  viewingAnnualNewspapers?: AnnualNewspaperEdition[];
   showAnnualNewspaperModal?: boolean;
   newsEvents: WorldNewsEvent[];
   activeSuccession: SuccessionEvent | null;
@@ -119,6 +122,8 @@ interface GameModalsLayerProps {
   onOpenLegacyModal: () => void;
   onOpenAdvantages?: () => void;
   onSetActiveTab: (tab: BottomDrawerTab) => void;
+  toastMessage?: string | null;
+  onDismissToast?: () => void;
 }
 
 export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
@@ -131,6 +136,7 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
   playerNationId,
   nations,
   territories,
+  features = [],
   relations,
   wars,
   playerWars,
@@ -147,6 +153,7 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
   activeCrisis,
   showNewsDrawer,
   latestAnnualNewspaper = null,
+  viewingAnnualNewspapers = [],
   showAnnualNewspaperModal = false,
   newsEvents,
   activeSuccession,
@@ -180,6 +187,8 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
   onOpenLegacyModal,
   onOpenAdvantages,
   onSetActiveTab,
+  toastMessage,
+  onDismissToast,
 }) => {
   const handleReturnToTitleMenu = () => {
     actions.setSpeed(0);
@@ -233,6 +242,7 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
           latestAnnualNewspaper && (
             <AnnualNewspaperModal
               edition={latestAnnualNewspaper}
+              editions={viewingAnnualNewspapers}
               isOpen={showAnnualNewspaperModal}
               playerNationId={playerNationId}
               nations={nations}
@@ -288,6 +298,8 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
             playerNation={playerNation}
             nations={nations}
             territories={territories}
+            relations={relations}
+            wars={wars}
             movements={movements}
             playerEconomy={playerEconomy}
             tick={tick}
@@ -313,6 +325,7 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
               actions.investInLogisticsMobilization
             }
             onInvestInCapitalDevelopment={actions.investInCapitalDevelopment}
+            onInvestInJusticePalace={actions.investInJusticePalace}
             onOpenTechTree={() => setShowTechTreeModal(true)}
             onOpenLegacyModal={onOpenLegacyModal}
             onOpenAdvantages={() => {
@@ -327,6 +340,13 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
             onFocusTerritory={(tid) => {
               setShowCouncilModal?.(false);
               actions.selectTerritory(tid);
+            }}
+            onInspectNation={onInspectNation}
+            onOpenWarModal={actions.setActiveWarModalId}
+            onOpenDiplomacyDrawer={() => onSetActiveTab('DIPLOMACY')}
+            onOpenPlayerDiplomacyModal={() => {
+              setShowCouncilModal?.(false);
+              setInspectedNationId(playerNation.id);
             }}
           />
         )}
@@ -366,8 +386,11 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
               actions.investInLogisticsMobilization
             }
             onInvestInCapitalDevelopment={actions.investInCapitalDevelopment}
+            onInvestInJusticePalace={actions.investInJusticePalace}
             onOpenLegacyModal={onOpenLegacyModal}
             seaArmies={seaArmies}
+            toastMessage={toastMessage}
+            onDismissToast={onDismissToast}
           />
         )}
 
@@ -431,6 +454,7 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
               playerNationId={playerNationId}
               nations={nations}
               territories={territories}
+              features={features}
               relations={relations}
               movements={movements}
               battles={battles}

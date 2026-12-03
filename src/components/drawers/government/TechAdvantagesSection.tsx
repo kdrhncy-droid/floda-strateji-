@@ -3,13 +3,16 @@ import {
   Award,
   Check,
   Coins,
+  Crown,
   FlaskConical,
   Hammer,
   Handshake,
   Info,
   Landmark,
+  Scale,
   Shield,
   Swords,
+  Truck,
   Users,
 } from 'lucide-react';
 import { Nation, TechAdvantageId } from '../../../types/game';
@@ -21,6 +24,7 @@ import {
 import { sound } from '../../../utils/soundEngine';
 import { TECH_ARTWORK_MAP, TechArtworkAsset } from '../techArtwork';
 import { BUILDING_ARTWORK_MAP } from '../buildingArtwork';
+import { INVESTMENT_ARTWORK_ASSETS } from '../../../assets/aoh3MediaCatalog';
 
 interface TechAdvantagesSectionProps {
   playerNation: Nation;
@@ -39,6 +43,31 @@ const ADVANTAGE_ICONS: Record<
   ASSIMILATION_SPEED: Landmark,
   DIPLOMATIC_REPUTATION: Handshake,
   RESEARCH_CAP: FlaskConical,
+  MAX_CAPITAL_LEVEL: Crown,
+  MAX_MILITARY_ACADEMY_LEVEL: Swords,
+  MAX_LOGISTICS_LEVEL: Truck,
+  MAX_JUSTICE_PALACE_LEVEL: Scale,
+};
+
+const INVEST_ART_CAPITAL: TechArtworkAsset = {
+  src: INVESTMENT_ARTWORK_ASSETS.capitalCity,
+  objectPosition: 'center center',
+  fallbackGradient: 'linear-gradient(135deg, #2d2113 0%, #16110c 100%)',
+};
+const INVEST_ART_MILITARY: TechArtworkAsset = {
+  src: INVESTMENT_ARTWORK_ASSETS.militaryAcademy,
+  objectPosition: 'center center',
+  fallbackGradient: 'linear-gradient(135deg, #2d1614 0%, #130f0c 100%)',
+};
+const INVEST_ART_LOGISTICS: TechArtworkAsset = {
+  src: INVESTMENT_ARTWORK_ASSETS.logisticsSupply,
+  objectPosition: 'center center',
+  fallbackGradient: 'linear-gradient(135deg, #16261a 0%, #130f0c 100%)',
+};
+const INVEST_ART_JUSTICE: TechArtworkAsset = {
+  src: INVESTMENT_ARTWORK_ASSETS.justicePalace,
+  objectPosition: 'center center',
+  fallbackGradient: 'linear-gradient(135deg, #2c2214 0%, #15100c 100%)',
 };
 
 // Curated 5-tier oil-painting progressions per advantage (zero text clutter, museum-grade art)
@@ -99,6 +128,34 @@ const ADVANTAGE_TIER_ARTWORKS: Record<TechAdvantageId, TechArtworkAsset[]> = {
     TECH_ARTWORK_MAP.COURT,
     TECH_ARTWORK_MAP.NAVAL,
   ],
+  MAX_CAPITAL_LEVEL: [
+    INVEST_ART_CAPITAL,
+    TECH_ARTWORK_MAP.COURT,
+    TECH_ARTWORK_MAP.TREASURY,
+    TECH_ARTWORK_MAP.TRADE,
+    INVEST_ART_CAPITAL,
+  ],
+  MAX_MILITARY_ACADEMY_LEVEL: [
+    INVEST_ART_MILITARY,
+    BUILDING_ARTWORK_MAP.barracks,
+    TECH_ARTWORK_MAP.INFANTRY,
+    TECH_ARTWORK_MAP.ARTILLERY,
+    INVEST_ART_MILITARY,
+  ],
+  MAX_LOGISTICS_LEVEL: [
+    INVEST_ART_LOGISTICS,
+    TECH_ARTWORK_MAP.TRADE,
+    TECH_ARTWORK_MAP.ENGINEERING,
+    BUILDING_ARTWORK_MAP.granary,
+    INVEST_ART_LOGISTICS,
+  ],
+  MAX_JUSTICE_PALACE_LEVEL: [
+    INVEST_ART_JUSTICE,
+    TECH_ARTWORK_MAP.COURT,
+    BUILDING_ARTWORK_MAP.school,
+    TECH_ARTWORK_MAP.TREASURY,
+    INVEST_ART_JUSTICE,
+  ],
 };
 
 function getTierEmeraldBonusLabel(id: TechAdvantageId, tier: number): string {
@@ -121,6 +178,11 @@ function getTierEmeraldBonusLabel(id: TechAdvantageId, tier: number): string {
       return `+%${tier * 12}`;
     case 'RESEARCH_CAP':
       return `+${tier * 18}`;
+    case 'MAX_CAPITAL_LEVEL':
+    case 'MAX_MILITARY_ACADEMY_LEVEL':
+    case 'MAX_LOGISTICS_LEVEL':
+    case 'MAX_JUSTICE_PALACE_LEVEL':
+      return `+${tier * 2} Sv`;
     default:
       return `+${tier}`;
   }

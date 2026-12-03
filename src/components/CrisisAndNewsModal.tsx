@@ -75,7 +75,7 @@ export const CrisisAndNewsModal: React.FC<CrisisAndNewsModalProps> = ({
   newsEvents,
   gameMode = 'EMPIRES_1440',
 }) => {
-  const is1440 = gameMode === 'EMPIRES_1440';
+  const is1440 = gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512' || gameMode === 'SICK_MAN_1876';
   const crisisDialogRef = useAccessibleDialog(
     Boolean(activeCrisis),
     () => undefined,

@@ -1,6 +1,7 @@
 import { Nation, ReformDefinition, TechDefinition, Territory } from "../../types/game";
 import { TECH_TREE } from "./techTree2026Data";
 import { TECH_TREE_1934 } from "./techTree1934Data";
+import { TECH_TREE_1876 } from "./techTree1876Data";
 import { TECH_TREE_1440 } from "./techTree1440Data";
 
 export interface NationTechMetrics {
@@ -42,6 +43,9 @@ export function computeNationTechMetrics(
   dailyResearch: number = 4.5
 ): NationTechMetrics {
   const is1440 = gameMode === 'EMPIRES_1440';
+  const is1512 = gameMode === 'EMPIRES_1512';
+  const isEarlyEmpire = is1440 || is1512;
+  const is1876 = gameMode === 'SICK_MAN_1876';
   const is1934 = gameMode === 'WW2_1934';
   const unlocked = nation.unlockedTechs || [];
   const reforms = nation.enactedReforms || [];
@@ -129,29 +133,29 @@ export function computeNationTechMetrics(
     (unlocked.includes('sci_9') ? 4.5 : 0) +
     (unlocked.includes('sci_10') ? 6.0 : 0);
 
-  const baseMax = is1440 ? 4.4 : is1934 ? 9.6 : 13.5;
+  const baseMax = isEarlyEmpire ? 4.8 : is1876 ? 8.2 : is1934 ? 9.6 : 13.5;
   const maxTechLevel = Number(
     Math.min(
-      is1440 ? 36.0 : is1934 ? 32.0 : 44.0,
+      isEarlyEmpire ? 36.0 : is1876 ? 34.0 : is1934 ? 32.0 : 44.0,
       baseMax +
-        capitalLevel * (is1440 ? 0.85 : is1934 ? 0.95 : 1.15) +
+        capitalLevel * (isEarlyEmpire ? 0.85 : is1876 ? 0.9 : is1934 ? 0.95 : 1.15) +
         eduCapBonus +
         sciCapBonus
     ).toFixed(1)
   );
 
-  const baseTech = is1440 ? 1.1 : is1934 ? 4.8 : 6.6;
-  const perTechGain = is1440 ? 0.28 : is1934 ? 0.30 : 0.36;
+  const baseTech = is1440 ? 1.1 : is1512 ? 1.6 : is1876 ? 3.5 : is1934 ? 4.8 : 6.6;
+  const perTechGain = isEarlyEmpire ? 0.28 : is1876 ? 0.29 : is1934 ? 0.30 : 0.36;
   const rawTechLevel =
     baseTech +
     unlocked.length * perTechGain +
     reforms.length * 0.18 +
-    Math.min(is1440 ? 3.2 : is1934 ? 4.4 : 5.5, eduLevelBonus) +
+    Math.min(isEarlyEmpire ? 3.2 : is1876 ? 3.8 : is1934 ? 4.4 : 5.5, eduLevelBonus) +
     Math.min(0.45, (nation.researchPoints || 0) / 1800);
 
   const techLevel = Number(Math.min(maxTechLevel, rawTechLevel).toFixed(2));
   const monthlyTechGrowth = Number(
-    Math.max(0.08, dailyResearch * (is1440 ? 0.032 : is1934 ? 0.038 : 0.045)).toFixed(2)
+    Math.max(0.08, dailyResearch * (isEarlyEmpire ? 0.032 : is1876 ? 0.035 : is1934 ? 0.038 : 0.045)).toFixed(2)
   );
 
   const dampedOwnedPrestige =
@@ -173,7 +177,7 @@ export function computeNationTechMetrics(
   );
 
   const hasNuclearTech = unlocked.includes('mil_10');
-  const eraLabel = is1440
+  const eraLabel = isEarlyEmpire
     ? hasNuclearTech || techLevel >= 18
       ? '2026 Nükleer & Uzay Süper Gücü'
       : techLevel >= 14
@@ -186,26 +190,38 @@ export function computeNationTechMetrics(
               ? 'Barut & Kalyon İmparatorluğu'
               : techLevel >= 2.5
                 ? 'Rönesans & Topçu Çağı'
-                : 'Erken Barut & Beylik Çağı (1440)'
-    : is1934
+                : is1512
+                  ? 'Cihan İhtişamı & Barut Çağı (1512)'
+                  : 'Erken Barut & Beylik Çağı (1440)'
+    : is1876
       ? hasNuclearTech || techLevel >= 22
-        ? 'Atom Çağı & Küresel Süper Güç (1945+)'
+        ? 'Modern Süper Güç Çağı'
         : techLevel >= 15
-          ? 'Jet, Radar & Ağır Zırhlı Çağı (1943)'
-          : techLevel >= 11
-            ? 'Yıldırım Harbi & Topyekûn Savaş (1940)'
-            : techLevel >= 8.2
-              ? 'Motorize & Hava Doktrini (1937)'
-              : 'İki Savaş Arası Silahlanma (1934)'
-      : hasNuclearTech || techLevel >= 24
-        ? '2026 Nükleer & Kuantum Süper Gücü'
-        : techLevel >= 16
-          ? 'Kuantum & Uzay Medeniyeti'
-          : techLevel >= 11.5
-            ? 'Otonom Sürü & Yapay Zekâ Çağı'
-            : techLevel >= 8.5
-              ? 'Endüstri 5.0 & Dijital Çağ'
-              : 'Modern Küresel Çağ (2026)';
+          ? 'Zırhlı, Tayyare & İlk Tank Çağı (1918)'
+          : techLevel >= 10.5
+            ? 'Drednot & Ağır Çelik Çağı (1905)'
+            : techLevel >= 6.8
+              ? 'Elektrik, Telgraf & Mavzer Çağı (1890)'
+              : 'Tanzimat & Buharlı Çelik Çağı (1876)'
+      : is1934
+        ? hasNuclearTech || techLevel >= 22
+          ? 'Atom Çağı & Küresel Süper Güç (1945+)'
+          : techLevel >= 15
+            ? 'Jet, Radar & Ağır Zırhlı Çağı (1943)'
+            : techLevel >= 11
+              ? 'Yıldırım Harbi & Topyekûn Savaş (1940)'
+              : techLevel >= 8.2
+                ? 'Motorize & Hava Doktrini (1937)'
+                : 'İki Savaş Arası Silahlanma (1934)'
+        : hasNuclearTech || techLevel >= 24
+          ? '2026 Nükleer & Kuantum Süper Gücü'
+          : techLevel >= 16
+            ? 'Kuantum & Uzay Medeniyeti'
+            : techLevel >= 11.5
+              ? 'Otonom Sürü & Yapay Zekâ Çağı'
+              : techLevel >= 8.5
+                ? 'Endüstri 5.0 & Dijital Çağ'
+                : 'Modern Küresel Çağ (2026)';
 
   return {
     techLevel,
@@ -606,8 +622,132 @@ export const ARMY_GENERATIONS_1934: ArmyGenerationMetadata[] = [
   },
 ];
 
+export const ARMY_GENERATIONS_1876: ArmyGenerationMetadata[] = [
+  {
+    tier: 0,
+    generationLabel: 'Nesil I',
+    eraTitle: '1876 Asâkir-i Nizâmiye & Süngülü Ordu',
+    infantryName: 'Nizâmiye Süngülü Piyade Alayı',
+    infantryShort: 'Nizâmiye',
+    infantryClassLabel: '1876 Piyadesi',
+    armorName: 'Hassa Mızraklı Süvari Tugayı',
+    armorShort: 'Mızraklı Süvari',
+    armorClassLabel: 'İmparatorluk Süvarisi',
+    airArtilleryName: 'Yivli Tunç & Sahra Topu Bataryası',
+    airArtilleryShort: 'Sahra Topu',
+    airArtilleryClassLabel: 'Sahra Topçusu',
+    combatBonusPct: 0,
+  },
+  {
+    tier: 1,
+    generationLabel: 'Nesil II',
+    eraTitle: '1878 Martini-Henry & Telgraf Ordusu',
+    infantryName: 'Martini-Henry Yivli Piyade Tümeni',
+    infantryShort: 'Martini Piyade',
+    infantryClassLabel: 'Kuyruktan Dolma Piyade',
+    armorName: 'Hamidiye & Zırhlı Keşif Süvarisi',
+    armorShort: 'Keşif Süvarisi',
+    armorClassLabel: 'Hızlı Süvari',
+    airArtilleryName: 'Krupp Çelik Sahra Bataryası',
+    airArtilleryShort: 'Krupp Topu',
+    airArtilleryClassLabel: 'Çelik Topçu',
+    combatBonusPct: 12,
+  },
+  {
+    tier: 2,
+    generationLabel: 'Nesil III',
+    eraTitle: '1885 Krupp Topçusu & Tabya Doktrini',
+    infantryName: 'Redif & İstihkâm Tabur Piyadesi',
+    infantryShort: 'İstihkâm Piyade',
+    infantryClassLabel: 'Tabya Piyadesi',
+    armorName: 'Ağır Dragun & Süvari Alayı',
+    armorShort: 'Dragun Süvari',
+    armorClassLabel: 'Ağır Süvari',
+    airArtilleryName: 'Ağır Krupp Kale & Kuşatma Obüsü',
+    airArtilleryShort: 'Krupp Obüs',
+    airArtilleryClassLabel: 'Ağır Çelik Topçu',
+    combatBonusPct: 26,
+  },
+  {
+    tier: 3,
+    generationLabel: 'Nesil IV',
+    eraTitle: '1892 Şimendifer Seferberlik Ordusu',
+    infantryName: 'Şarjörlü Mavzer Piyade Tümeni',
+    infantryShort: 'Mavzer Piyade',
+    infantryClassLabel: 'Tekrarlı Tüfek Piyadesi',
+    armorName: 'Hafif Zırhlı Otomobil & Süvari Kolordusu',
+    armorShort: 'Zırhlı Süvari',
+    armorClassLabel: 'Demiryolu Süvarisi',
+    airArtilleryName: 'Seri Ateşli Hidrolik Obüs Bataryası',
+    airArtilleryShort: 'Seri Obüs',
+    airArtilleryClassLabel: 'Seri Sahra Topçusu',
+    combatBonusPct: 42,
+  },
+  {
+    tier: 4,
+    generationLabel: 'Nesil V',
+    eraTitle: '1900 Dumansız Barut & Makineli Tüfek',
+    infantryName: 'Makineli Tüfekli Hücum Alayı',
+    infantryShort: 'Makineli Piyade',
+    infantryClassLabel: 'Modern Siper Piyadesi',
+    armorName: 'Zırhlı Tren & Otomobil Müfrezesi',
+    armorShort: 'Zırhlı Tren',
+    armorClassLabel: 'Mekanize Öncü',
+    airArtilleryName: 'Uzun Menzilli Kuşatma Havanı & Drednot',
+    airArtilleryShort: 'Kuşatma Havanı',
+    airArtilleryClassLabel: 'Ağır Ateş Desteği',
+    combatBonusPct: 60,
+  },
+  {
+    tier: 5,
+    generationLabel: 'Nesil VI',
+    eraTitle: '1914 Siper, Tayyare & Zırhlı Otomobil',
+    infantryName: 'Seçkin Hücum & Çelik Miğferli Piyade',
+    infantryShort: 'Hücum Piyadesi',
+    infantryClassLabel: 'Büyük Savaş Piyadesi',
+    armorName: 'İlk Paletli Taarruz Tankı Bölüğü',
+    armorShort: 'Erken Tank',
+    armorClassLabel: 'İlk Zırhlı Tank',
+    airArtilleryName: 'Keşif Tayyare Bölüğü & Ağır Topçu',
+    airArtilleryShort: 'Tayyare & Topçu',
+    airArtilleryClassLabel: 'Erken Hava & Topçu',
+    combatBonusPct: 78,
+  },
+  {
+    tier: 6,
+    generationLabel: 'Nesil VII',
+    eraTitle: '1918 Mekanize Kolordu & Telsiz Ateş İdaresi',
+    infantryName: 'Tam Teçhizatlı Mekanize Kolordu',
+    infantryShort: 'Mekanize Kolordu',
+    infantryClassLabel: 'Mekanize Piyade',
+    armorName: 'Hızlı Kruvazör & Orta Zırhlı Tank',
+    armorShort: 'Orta Tank',
+    armorClassLabel: 'Zırhlı Tugay',
+    airArtilleryName: 'Çift Kanatlı Bombardıman & Roket Topçu',
+    airArtilleryShort: 'Bombardıman Filosu',
+    airArtilleryClassLabel: 'Hava & Roket Gücü',
+    combatBonusPct: 96,
+  },
+  {
+    tier: 7,
+    generationLabel: 'Nesil VIII',
+    eraTitle: 'İmparatorluk Stratejik Süper Güç Ordusu',
+    infantryName: 'Elit Modern Muhafız Kolordusu',
+    infantryShort: 'Elit Muhafız',
+    infantryClassLabel: 'Süper Güç Piyadesi',
+    armorName: 'Ağır Ana Muharebe Zırhlı Ordusu',
+    armorShort: 'Ağır Zırhlı',
+    armorClassLabel: 'Ana Muharebe Tankı',
+    airArtilleryName: 'Stratejik Hava & Balistik Batarya',
+    airArtilleryShort: 'Stratejik Güç',
+    airArtilleryClassLabel: 'Stratejik Kuvvet',
+    combatBonusPct: 115,
+  },
+];
+
 export function getTechTreeForMode(gameMode?: string): TechDefinition[] {
-  if (gameMode === 'EMPIRES_1440') return TECH_TREE_1440;
+  if (gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512') return TECH_TREE_1440;
+  if (gameMode === 'SICK_MAN_1876') return TECH_TREE_1876;
   if (gameMode === 'WW2_1934') return TECH_TREE_1934;
   return TECH_TREE;
 }
@@ -637,8 +777,10 @@ export function getArmyGenerationInfo(
   tier: number = 0
 ): ArmyGenerationMetadata {
   const list =
-    gameMode === 'EMPIRES_1440'
+    gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512'
       ? ARMY_GENERATIONS_1440
+      : gameMode === 'SICK_MAN_1876'
+      ? ARMY_GENERATIONS_1876
       : gameMode === 'WW2_1934'
       ? ARMY_GENERATIONS_1934
       : ARMY_GENERATIONS_2026;
@@ -773,8 +915,66 @@ export const REFORMS_1934: ReformDefinition[] = [
   },
 ];
 
+export const REFORMS_1876: ReformDefinition[] = [
+  {
+    id: 'ref_central_bank',
+    name: 'Düyûn-ı Umûmiye Tasfiyesi & Islah-ı Maliye',
+    category: 'Maliye',
+    costGold: 1150,
+    costResearch: 120,
+    description: 'Dış borç ve kaime krizini dizginleyerek her gün enflasyon değişimini 0,025 puan azaltır.',
+    effectLabel: 'Günlük enflasyon değişimi −0,025 puan',
+  },
+  {
+    id: 'ref_professional_army',
+    name: 'Asâkir-i Nizâmiye & Erkân-ı Harbiye Islahatı',
+    category: 'Askeriye',
+    costGold: 1450,
+    costResearch: 140,
+    description: 'Prusya usulü kurmay eğitimi ve Krupp topçu talimiyle ordu vuruş gücünü artırır, bakım yükünü azaltır.',
+    effectLabel: '+%15 Ordu Gücü & -%10 Ordu Bakımı',
+  },
+  {
+    id: 'ref_free_trade_zones',
+    name: 'Şimendifer İmtiyazları & Millî Gümrük Tarifesi',
+    category: 'Ticaret',
+    costGold: 1250,
+    costResearch: 130,
+    description: 'Anadolu-Bağdat demiryolları ve gümrük reformu vergi gelirini ve yurt içi ticareti artırır.',
+    effectLabel: '+%20 Vergi Geliri · +%20 İç Pazar Ticareti',
+  },
+  {
+    id: 'ref_national_defense_industry',
+    name: 'Tophane-i Âmire Çelik Döküm & Tersane Islahı',
+    category: 'Savunma',
+    costGold: 1650,
+    costResearch: 160,
+    description: 'Yerli mühimmat, tüfek ve buharlı gemi tezgâhları asker toplama maliyetini azaltır.',
+    effectLabel: '-%20 Asker Toplama Maliyeti',
+  },
+  {
+    id: 'ref_welfare_state',
+    name: 'Kânûn-ı Esâsî & Maarif-i Umûmiye Reformu',
+    category: 'Toplum',
+    costGold: 1200,
+    costResearch: 125,
+    description: 'Anayasal meşrutiyet ve rüştiye/idadi okulları ulusal istikrarı 12 puan ve günlük araştırmayı 5 puan artırır.',
+    effectLabel: '+12 Ulusal İstikrar & +5 Araştırma/Gün',
+  },
+  {
+    id: 'ref_imperial_diplomacy',
+    name: 'Düvel-i Muazzama Denge & Sefaret Diplomasisi',
+    category: 'Diplomasi',
+    costGold: 1100,
+    costResearch: 115,
+    description: 'Yürürlüğe girdiğinde agresif genişlemeyi 15 puan azaltır ve diğer ülkelerle ilişkiyi en çok 15 puan artırır.',
+    effectLabel: 'Bir kez −15 AE · Diğer ülkelerle +15 ilişki',
+  },
+];
+
 export function getReformsForMode(gameMode?: string): ReformDefinition[] {
-  if (gameMode === 'EMPIRES_1440') return REFORMS_1440;
+  if (gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512') return REFORMS_1440;
+  if (gameMode === 'SICK_MAN_1876') return REFORMS_1876;
   if (gameMode === 'WW2_1934') return REFORMS_1934;
   return REFORMS;
 }

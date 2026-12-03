@@ -1,10 +1,11 @@
 {
   "name": "floda-strategy",
   "private": true,
-  "version": "1.6.0",
+  "version": "1.6.4",
   "type": "module",
   "scripts": {
-    "dev": "vite --port=3000 --host=0.0.0.0",
+    "dev": "tsx server.ts",
+    "start": "tsx server.ts",
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist",
@@ -15,7 +16,10 @@
     "smoke:ui": "node scripts/smoke-ui.mjs"
   },
   "dependencies": {
+    "@types/express": "^5.0.6",
+    "@types/ws": "^8.18.2",
     "d3-geo": "^3.1.2",
+    "express": "^5.3.0",
     "idb-keyval": "^6.3.0",
     "lucide-react": "^0.546.0",
     "rbush": "^4.0.1",
@@ -23,6 +27,7 @@
     "react-dom": "^19.0.1",
     "topojson-client": "^3.1.0",
     "world-atlas": "^2.0.2",
+    "ws": "^8.23.1",
     "zustand": "^5.1.0"
   },
   "devDependencies": {

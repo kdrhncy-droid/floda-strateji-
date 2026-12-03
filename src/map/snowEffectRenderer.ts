@@ -28,13 +28,13 @@ let cachedCrystalFlakeSprite: HTMLCanvasElement | null = null;
  * Major real-world mountain chains ([lon, lat] polylines + ridge width in degrees + peak weight)
  * producing authentic AoH3-style continuous mountain snow & relief across borders.
  */
-interface MountainChainDef {
+export interface MountainChainDef {
   widthDeg: number;
   height: number;
   pts: ReadonlyArray<readonly [number, number]>;
 }
 
-const WORLD_MOUNTAIN_CHAINS: readonly MountainChainDef[] = [
+export const WORLD_MOUNTAIN_CHAINS: readonly MountainChainDef[] = [
   // Pontic / North Anatolian Mountains
   { widthDeg: 1.9, height: 0.92, pts: [[31.2, 41.2], [35.5, 40.9], [39.6, 40.7], [42.4, 41.3]] },
   // Taurus & Anti-Taurus -> Eastern Anatolia / Ararat
@@ -109,7 +109,7 @@ function valueNoise2D(x: number, y: number): number {
   return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
 }
 
-function fbm4(x: number, y: number): number {
+export function fbm4(x: number, y: number): number {
   let sum = 0;
   let amp = 0.52;
   let freq = 1;
@@ -142,7 +142,7 @@ function distSqToSegment(
   return dx * dx + dy * dy;
 }
 
-function sampleMountainElevation(lon: number, lat: number): number {
+export function sampleMountainElevation(lon: number, lat: number): number {
   let maxElev = 0;
   for (let c = 0; c < WORLD_MOUNTAIN_CHAINS.length; c++) {
     const chain = WORLD_MOUNTAIN_CHAINS[c];
@@ -193,7 +193,7 @@ function sampleMountainElevation(lon: number, lat: number): number {
   return maxElev;
 }
 
-function isHotAridZone(lon: number, lat: number): boolean {
+export function isHotAridZone(lon: number, lat: number): boolean {
   // Sahara, Arabian Peninsula, Thar & central Australian interior
   if (lat >= 13 && lat <= 30.2 && lon >= -16 && lon <= 57) return true;
   if (lat >= -29 && lat <= -19 && lon >= 118 && lon <= 142) return true;

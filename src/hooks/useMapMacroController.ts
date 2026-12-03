@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { BatchRecruitUnitMode } from '../engine/empireAndArmyActions';
+import { MIN_MARCH_TROOPS } from '../engine/actions/armyMovementActions';
 import { useGameStore } from '../store/useGameStore';
 import { MapMacroMode } from '../components/hud/MapModePillBar';
 
@@ -39,10 +40,10 @@ export function useMapMacroController() {
     const ids = Object.values(territories)
       .filter((t) => {
         if (!t || t.siege || battleIds.has(t.id)) return false;
-        if (t.ownerId === playerNationId) return t.garrison >= 300;
+        if (t.ownerId === playerNationId) return t.garrison >= MIN_MARCH_TROOPS;
         return Boolean(
           t.stationedArmies?.some(
-            (st) => st.ownerId === playerNationId && st.troops >= 300
+            (st) => st.ownerId === playerNationId && st.troops >= MIN_MARCH_TROOPS
           )
         );
       })
@@ -141,7 +142,7 @@ export function useMapMacroController() {
           }
           const hasStationed = Boolean(
             terr.stationedArmies?.some(
-              (st) => st.ownerId === s.playerNationId && st.troops >= 300
+              (st) => st.ownerId === s.playerNationId && st.troops >= MIN_MARCH_TROOPS
             )
           );
           if (terr.ownerId !== s.playerNationId && !hasStationed) {

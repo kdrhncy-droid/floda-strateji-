@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bell,
   Building2,
   Crown,
   Handshake,
@@ -52,6 +53,13 @@ import { NationOverviewTab } from './diplomacy/NationOverviewTab';
 import { NationRelationsWebTab } from './diplomacy/NationRelationsWebTab';
 import { NationEconomyTab } from './diplomacy/NationEconomyTab';
 import { NationPermanentInvestmentsTab } from './diplomacy/NationPermanentInvestmentsTab';
+import { DiplomaticProposalModal } from './diplomacy/DiplomaticProposalModal';
+import {
+  DiplomaticProposalActionKind,
+  evaluateDiplomaticProposal,
+  isDiplomaticProposalAction,
+} from '../../engine/diplomaticProposalEngine';
+import { useMultiplayerStore } from '../../store/useMultiplayerStore';
 
 export type NationDiplomacyModalTabId =
   | 'INVESTMENTS'
@@ -92,8 +100,11 @@ interface NationDiplomacyModalProps {
   onInvestInMilitaryAcademy?: () => void;
   onInvestInLogisticsMobilization?: () => void;
   onInvestInCapitalDevelopment?: () => void;
+  onInvestInJusticePalace?: () => void;
   onOpenLegacyModal?: () => void;
   seaArmies?: SeaArmy[];
+  toastMessage?: string | null;
+  onDismissToast?: () => void;
 }
 
 function computeMonthlyPopGrowthPct(
@@ -160,33 +171,33 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
   onInvestInMilitaryAcademy,
   onInvestInLogisticsMobilization,
   onInvestInCapitalDevelopment,
+  onInvestInJusticePalace,
   onOpenLegacyModal,
   seaArmies = [],
+  toastMessage,
+  onDismissToast,
 }) => {
   const dialogRef = useAccessibleDialog(isOpen, onClose);
   const modalBackdropPressedRef = useRef(false);
   const targetId = inspectedNationId || playerNationId;
-  const isTargetPlayer = targetId === playerNationId;
   const resolvedDefaultTab: NationDiplomacyModalTabId =
-    initialTab === 'INVESTMENTS' && isTargetPlayer
-      ? 'INVESTMENTS'
-      : initialTab && initialTab !== 'INVESTMENTS'
-      ? initialTab
-      : 'OVERVIEW';
+    initialTab || 'OVERVIEW';
   const [modalTab, setModalTab] =
     useState<NationDiplomacyModalTabId>(resolvedDefaultTab);
   const [showEconomyPopover, setShowEconomyPopover] = useState(false);
+  const [pendingProposalAction, setPendingProposalAction] =
+    useState<DiplomaticProposalActionKind | null>(null);
 
   useEffect(() => {
-    if (!isOpen) return;
-    if (initialTab === 'INVESTMENTS' && isTargetPlayer) {
-      setModalTab('INVESTMENTS');
-    } else if (!isTargetPlayer) {
-      setModalTab((prev) => (prev === 'INVESTMENTS' ? 'OVERVIEW' : prev));
-    } else if (initialTab) {
+    if (!isOpen) {
+      setPendingProposalAction(null);
+      return;
+    }
+    setPendingProposalAction(null);
+    if (initialTab) {
       setModalTab(initialTab);
     }
-  }, [isOpen, targetId, isTargetPlayer, initialTab]);
+  }, [isOpen, targetId, initialTab]);
 
   const economyLongPress = useLongPress(() => {
     sound.playClick();
@@ -235,9 +246,69 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
     return { livingNations: alive, worldRankings: ranked };
   }, [isOpen, nations, territories, movements, gameMode]);
 
+  const playerNation = nations[playerNationId];
+  const playerTotalArmy = useMemo(() => {
+    if (!isOpen) return 0;
+    let total = 0;
+    for (const t of Object.values(territories)) {
+      if (!t) continue;
+      if (t.ownerId === playerNationId) total += t.garrison || 0;
+      if (t.stationedArmies) {
+        for (const st of t.stationedArmies) {
+          if (st?.ownerId === playerNationId) total += st.troops || 0;
+        }
+      }
+    }
+    for (const mv of movements) {
+      if (mv?.ownerId === playerNationId) total += mv.troops || 0;
+    }
+    return total;
+  }, [isOpen, territories, movements, playerNationId]);
+
+  const proposalEvaluation = useMemo(() => {
+    if (
+      !isOpen ||
+      !pendingProposalAction ||
+      !summary ||
+      !playerNation ||
+      summary.nation.id === playerNationId
+    ) {
+      return null;
+    }
+    return evaluateDiplomaticProposal({
+      action: pendingProposalAction,
+      actor: playerNation,
+      peer: summary.nation,
+      nations,
+      territories,
+      relations,
+      wars,
+      gameMode,
+      totalActorArmyOverride: playerTotalArmy,
+    });
+  }, [
+    isOpen,
+    pendingProposalAction,
+    summary,
+    playerNation,
+    playerNationId,
+    nations,
+    territories,
+    relations,
+    wars,
+    gameMode,
+    playerTotalArmy,
+  ]);
+
+  const isInOnlineMatch = useMultiplayerStore((s) => s.isInOnlineMatch);
+  const partnerNationId = useMultiplayerStore((s) => s.partnerNationId);
+
   if (!isOpen || !summary) return null;
 
   const isPlayerNation = summary.nation.id === playerNationId;
+  const isHumanPartner = Boolean(
+    isInOnlineMatch && partnerNationId && summary.nation.id === partnerNationId
+  );
   const cleanName = cleanNationName(summary.nation.name);
 
   const econ = calculateNationEconomy(
@@ -336,6 +407,22 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
     }
   };
 
+  const handleDiplomaticActionFromTab = (
+    targetNationId: string,
+    action: DiplomaticActionType
+  ) => {
+    if (
+      !isPlayerNation &&
+      targetNationId === summary.nation.id &&
+      isDiplomaticProposalAction(action)
+    ) {
+      sound.playClick();
+      setPendingProposalAction(action);
+      return;
+    }
+    onDiplomaticAction(targetNationId, action);
+  };
+
   const totalActiveDiplomacyCount =
     summary.activeWars.length +
     summary.offensiveAllies.length +
@@ -348,7 +435,7 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
   return (
     <>
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/80 overscroll-contain"
+        className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 [@media(max-height:520px)]:p-1.5 bg-black/80 overscroll-contain"
         onPointerDown={(e) => {
           modalBackdropPressedRef.current = e.target === e.currentTarget;
         }}
@@ -365,12 +452,13 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
           aria-modal="true"
           aria-labelledby="nation-diplomacy-modal-title"
           tabIndex={-1}
-          className="w-full max-w-4xl max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] bg-[#17130f] border border-[#c89d54]/50 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[#f0e6d2]"
+          data-testid="nation-diplomacy-dialog"
+          className="w-full max-w-4xl max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] [@media(max-height:520px)]:max-h-[calc(100dvh-0.75rem)] [@media(max-height:520px)]:h-[calc(100dvh-0.75rem)] bg-[#17130f] border border-[#c89d54]/50 rounded-2xl shadow-2xl flex flex-col [@media(max-height:520px)]:flex-row overflow-hidden text-[#f0e6d2]"
         >
-          {/* Slim Phone-Friendly Header */}
-          <div className="px-3 sm:px-5 py-2.5 bg-[#120f0c] border-b border-[#c89d54]/30 flex flex-col gap-2 shrink-0">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
+          {/* Header (Top bar on portrait/desktop, compact Left Navigation Rail on landscape phones) */}
+          <div className="px-3 sm:px-5 py-2.5 [@media(max-height:520px)]:px-2.5 [@media(max-height:520px)]:py-2 bg-[#120f0c] border-b [@media(max-height:520px)]:border-b-0 [@media(max-height:520px)]:border-r border-[#c89d54]/30 flex flex-col gap-2 [@media(max-height:520px)]:w-[198px] [@media(max-height:520px)]:justify-between [@media(max-height:520px)]:overflow-y-auto shrink-0">
+            <div className="flex items-center justify-between gap-2 [@media(max-height:520px)]:items-start">
+              <div className="flex items-center gap-2.5 [@media(max-height:520px)]:gap-2 min-w-0">
                 <div className="rounded-lg p-0.5 bg-[#241d15] border border-[#c89d54]/45 shrink-0">
                   <NationFlagCanvasBadge
                     nationId={summary.nation.id}
@@ -384,16 +472,20 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <h2
                       id="nation-diplomacy-modal-title"
-                      className="font-display font-bold text-sm sm:text-base text-[#f6ecd7] truncate"
+                      className="font-display font-bold text-sm sm:text-base [@media(max-height:520px)]:text-[13px] text-[#f6ecd7] truncate"
                     >
                       {cleanName}
                     </h2>
                     {isPlayerNation ? (
-                      <span className="px-1.5 py-0.5 rounded-md bg-[#c89d54] text-[#110f0d] text-[10px] font-black tracking-wide">
+                      <span className="px-1.5 py-0.5 rounded-md bg-[#c89d54] text-[#110f0d] text-[10px] [@media(max-height:520px)]:text-[9px] font-black tracking-wide">
                         DEVLETİNİZ
                       </span>
+                    ) : isHumanPartner ? (
+                      <span className="px-1.5 py-0.5 rounded-md bg-emerald-800/90 border border-emerald-400/50 text-emerald-100 text-[10px] [@media(max-height:520px)]:text-[9px] font-bold tracking-wide">
+                        CANLI PARTNER
+                      </span>
                     ) : activePlayerWar ? (
-                      <span className="px-1.5 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-bold inline-flex items-center gap-1">
+                      <span className="px-1.5 py-0.5 rounded-md bg-rose-600 text-white text-[10px] [@media(max-height:520px)]:text-[9px] font-bold inline-flex items-center gap-1">
                         <AoH3PaintedEmblem
                           id="war"
                           size="2xs"
@@ -404,7 +496,7 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
                       </span>
                     ) : playerRel ? (
                       <span
-                        className={`px-1.5 py-0.5 rounded-md border font-mono-num text-[10px] font-bold ${
+                        className={`px-1.5 py-0.5 rounded-md border font-mono-num text-[10px] [@media(max-height:520px)]:text-[9px] font-bold ${
                           playerRel.score >= 25
                             ? 'bg-[#211a11] border-[#e0b86e]/50 text-[#e0b86e]'
                             : playerRel.score <= -25
@@ -420,27 +512,27 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
                     ) : null}
                   </div>
 
-                  <div className="text-[11px] text-[#cfc3ae] flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                    <span className="text-[#e0bc78] font-semibold inline-flex items-center gap-1">
+                  <div className="text-[11px] [@media(max-height:520px)]:text-[10px] text-[#cfc3ae] flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-0.5">
+                    <span className="text-[#e0bc78] font-semibold inline-flex items-center gap-1 min-w-0">
                       <AoH3PaintedEmblem
                         id="vassal"
                         size="2xs"
                         className="w-3.5 h-3.5"
                         fallback={<Crown className="w-3 h-3 text-[#c89d54] shrink-0" />}
                       />
-                      <span className="truncate max-w-[140px] sm:max-w-none">
+                      <span className="truncate max-w-[140px] sm:max-w-none [@media(max-height:520px)]:max-w-[96px]">
                         {summary.rulerName}
                       </span>
                     </span>
-                    <span className="text-[#5d5243]">·</span>
-                    <span>
+                    <span className="text-[#5d5243] [@media(max-height:520px)]:hidden">·</span>
+                    <span className="[@media(max-height:520px)]:hidden">
                       {IDEOLOGIES[summary.nation.ideology]?.name ?? 'Monarşi'}
                     </span>
                     {inspectedPersonalityMeta && (
                       <>
-                        <span className="text-[#5d5243]">·</span>
+                        <span className="text-[#5d5243] [@media(max-height:520px)]:hidden">·</span>
                         <span
-                          className="text-[#e0b86e] font-semibold"
+                          className="text-[#e0b86e] font-semibold [@media(max-height:520px)]:hidden"
                           title={inspectedPersonalityMeta.description}
                           data-testid="modal-ai-personality"
                         >
@@ -461,45 +553,41 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
                     onClose();
                   }}
                   aria-label="Ülke penceresini kapat"
-                  className="w-10 h-10 rounded-xl bg-[#211c16] hover:bg-[#2c251d] border border-[#42382b] flex items-center justify-center text-[#cfc3ae] hover:text-white cursor-pointer"
+                  className="w-10 h-10 [@media(max-height:520px)]:w-8 [@media(max-height:520px)]:h-8 rounded-xl bg-[#211c16] hover:bg-[#2c251d] border border-[#42382b] flex items-center justify-center text-[#cfc3ae] hover:text-white cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
             </div>
 
-            {/* Segmented Tab Switcher */}
-            <div className="flex flex-col sm:flex-row sm:items-center gap-1.5">
+            {/* Segmented Tab Switcher (Horizontal 4-col bar on portrait/desktop, Vertical Rail on landscape phones) */}
+            <div className="flex flex-col sm:flex-row sm:items-center [@media(max-height:520px)]:flex-col [@media(max-height:520px)]:flex-1 [@media(max-height:520px)]:justify-start gap-1.5">
               <div
                 role="tablist"
                 aria-label="Ülke inceleme sekmeleri"
-                className={`grid ${
-                  isPlayerNation ? 'grid-cols-4' : 'grid-cols-3'
-                } gap-1 w-full bg-[#1d1813] p-1 rounded-xl border border-[#342d24]`}
+                className="grid grid-cols-4 [@media(max-height:520px)]:grid-cols-1 gap-1 w-full bg-[#1d1813] p-1 rounded-xl border border-[#342d24]"
               >
                 {(
                   [
-                    ...(isPlayerNation
-                      ? [
-                          {
-                            id: 'INVESTMENTS' as const,
-                            shortLabel: 'Yatırım',
-                            label: 'Kalıcı Yatırımlar',
-                            icon: (
-                              <AoH3PaintedEmblem
-                                id="nav_construction"
-                                size="xs"
-                                fallback={<Building2 className="w-3.5 h-3.5 shrink-0" />}
-                              />
-                            ),
-                          },
-                        ]
-                      : []),
+                    {
+                      id: 'INVESTMENTS' as const,
+                      shortLabel: 'Yatırım',
+                      label: isPlayerNation
+                        ? 'Kalıcı Yatırımlar'
+                        : 'Devlet Yatırımları',
+                      icon: (
+                        <AoH3PaintedEmblem
+                          id="nav_construction"
+                          size="xs"
+                          fallback={<Building2 className="w-3.5 h-3.5 shrink-0" />}
+                        />
+                      ),
+                    },
                     {
                       id: 'OVERVIEW' as const,
                       shortLabel: 'Özet',
                       label: isPlayerNation
-                        ? 'Özet & Paktlar'
+                        ? 'Devlet Özeti'
                         : 'Özet & Eylemler',
                       icon: (
                         <AoH3PaintedEmblem
@@ -575,28 +663,62 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
                           ? 'Ekonomi kaynakları için basılı tutabilirsiniz'
                           : undefined
                       }
-                      className={`min-h-[38px] px-1.5 sm:px-2 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 transition-colors cursor-pointer select-none whitespace-nowrap ${
+                      className={`min-h-[38px] [@media(max-height:520px)]:min-h-[34px] px-1.5 sm:px-2 [@media(max-height:520px)]:px-2 py-1.5 [@media(max-height:520px)]:py-1 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center [@media(max-height:520px)]:justify-start gap-1 sm:gap-1.5 transition-colors cursor-pointer select-none whitespace-nowrap ${
                         active
                           ? 'bg-[#c89d54] text-[#14100c] shadow'
                           : 'text-[#cfc3ae] hover:text-white hover:bg-[#272019]'
                       }`}
                     >
                       {tab.icon}
-                      <span className="sm:hidden truncate">
+                      <span className="sm:hidden [@media(max-height:520px)]:hidden truncate">
                         {tab.shortLabel}
                       </span>
-                      <span className="hidden sm:inline truncate">
+                      <span className="hidden sm:inline [@media(max-height:520px)]:inline truncate">
                         {tab.label}
                       </span>
                     </button>
                   );
                 })}
               </div>
+
+              {/* Compact Landscape Rank & Province Pill at bottom of rail */}
+              <div className="hidden [@media(max-height:520px)]:flex items-center justify-between gap-1 px-2 py-1 rounded-lg bg-[#19140f] border border-[#342d24] text-[10px] font-mono-num text-[#cfc3ae]">
+                <span>#{worldRank} Güç</span>
+                <span>·</span>
+                <span>{summary.provinceCount} Eyalet</span>
+              </div>
             </div>
           </div>
 
-          {/* Single Unified Scrollable Body */}
-          <div className="p-3 sm:p-4 overflow-y-auto overscroll-contain flex-1 space-y-3">
+          {/* Right Pane (Inline Feedback + Full-Height Scrollable Content) */}
+          <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+            {/* Inline Modal Feedback Ribbon (prevents diplomacy action results from hiding behind the modal) */}
+            {toastMessage && (
+              <div
+                role="status"
+                aria-live="polite"
+                data-testid="nation-modal-inline-feedback"
+                className="px-3 sm:px-5 py-2 [@media(max-height:520px)]:py-1.5 bg-[#231b12] border-b border-[#e0b86e]/45 flex items-center justify-between gap-2 text-xs text-[#faf1de] shrink-0"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <Bell className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+                  <span className="leading-snug break-words">{toastMessage}</span>
+                </div>
+                {onDismissToast && (
+                  <button
+                    type="button"
+                    onClick={() => onDismissToast()}
+                    aria-label="Bildirimi kapat"
+                    className="w-7 h-7 rounded-lg text-[#cfc3ae] hover:text-white hover:bg-black/40 flex items-center justify-center shrink-0 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Single Unified Scrollable Body */}
+            <div className="p-3 sm:p-4 [@media(max-height:520px)]:p-2.5 overflow-y-auto overscroll-contain flex-1 space-y-3 [@media(max-height:520px)]:space-y-2">
             <AoH3MenuBanner
               artKey={activePlayerWar ? 'FORTRESS' : 'COURT'}
               branch={activePlayerWar ? 'MILITARY' : 'ADMINISTRATION'}
@@ -633,20 +755,36 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
               </div>
             )}
 
-            {modalTab === 'INVESTMENTS' && isPlayerNation && (
+            {modalTab === 'INVESTMENTS' && (
               <NationPermanentInvestmentsTab
                 nation={summary.nation}
+                territories={territories}
                 monthlyLegacyGain={econ.monthlyLegacyGain ?? 1.5}
+                crimeGoldLoss={econ.crimeGoldLoss}
                 capitalName={capitalName}
                 capitalLevel={techMetrics.capitalLevel}
+                readOnly={!isPlayerNation}
                 onUpgradeNationalTaxInfrastructure={
-                  onUpgradeNationalTaxInfrastructure
+                  isPlayerNation ? onUpgradeNationalTaxInfrastructure : undefined
                 }
-                onInvestInResearchAcademy={onInvestInResearchAcademy}
-                onInvestInMilitaryAcademy={onInvestInMilitaryAcademy}
-                onInvestInLogisticsMobilization={onInvestInLogisticsMobilization}
-                onInvestInCapitalDevelopment={onInvestInCapitalDevelopment}
-                onOpenLegacyModal={onOpenLegacyModal}
+                onInvestInResearchAcademy={
+                  isPlayerNation ? onInvestInResearchAcademy : undefined
+                }
+                onInvestInMilitaryAcademy={
+                  isPlayerNation ? onInvestInMilitaryAcademy : undefined
+                }
+                onInvestInLogisticsMobilization={
+                  isPlayerNation ? onInvestInLogisticsMobilization : undefined
+                }
+                onInvestInCapitalDevelopment={
+                  isPlayerNation ? onInvestInCapitalDevelopment : undefined
+                }
+                onInvestInJusticePalace={
+                  isPlayerNation ? onInvestInJusticePalace : undefined
+                }
+                onOpenLegacyModal={
+                  isPlayerNation ? onOpenLegacyModal : undefined
+                }
               />
             )}
 
@@ -685,7 +823,7 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
                 onFocusCapital={focusNationCapital}
                 onOpenEconomyTab={() => setModalTab('ECONOMY')}
                 onOpenDiplomacyTab={() => setModalTab('DIPLOMACY')}
-                onDiplomaticAction={onDiplomaticAction}
+                onDiplomaticAction={handleDiplomaticActionFromTab}
                 onPeaceDeal={onPeaceDeal}
                 onOpenWarModal={onOpenWarModal}
                 onClose={onClose}
@@ -718,9 +856,26 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
                 onSelectInspectedNation={onSelectInspectedNation}
               />
             )}
+            </div>
           </div>
         </div>
       </div>
+
+      {playerNation && !isPlayerNation && (
+        <DiplomaticProposalModal
+          isOpen={Boolean(pendingProposalAction && proposalEvaluation)}
+          actorNation={playerNation}
+          peerNation={summary.nation}
+          evaluation={proposalEvaluation}
+          isHumanPartner={isHumanPartner}
+          onConfirm={() => {
+            if (!pendingProposalAction) return;
+            onDiplomaticAction(summary.nation.id, pendingProposalAction);
+            setPendingProposalAction(null);
+          }}
+          onClose={() => setPendingProposalAction(null)}
+        />
+      )}
 
       <EconomySourcesPopover
         nation={showEconomyPopover ? summary.nation : null}

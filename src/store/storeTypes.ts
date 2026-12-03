@@ -5,6 +5,7 @@ import {
   AnnualNewspaperEdition,
   ArmyMovement,
   ActiveBattle,
+  ActiveNavalBattle,
   ActiveWar,
   BattleDoctrineId,
   BottomDrawerTab,
@@ -19,12 +20,16 @@ import {
   DiplomaticEnvoy,
   DiplomaticRelation,
   EnemyPeaceDictateOffer,
+  EnemyWarJustificationAlert,
   GameModeId,
   GameScreenState,
   IdeologyId,
   IncomingDiplomaticOffer,
   MapMode,
   Nation,
+  NavalBlockadeDisasterAlert,
+  NavalFleet,
+  NavalShipClass,
   PeaceDealType,
   PendingWarMoveRequest,
   PostPeaceAssimilationPrompt,
@@ -34,6 +39,7 @@ import {
   SpeedLevel,
   SuccessionChoiceOption,
   SuccessionEvent,
+  SupplyOverflowAlert,
   TacticalBattleState,
   TechAdvantageId,
   Territory,
@@ -65,6 +71,8 @@ export interface GameStoreState {
   battles: ActiveBattle[];
   movements: ArmyMovement[];
   seaArmies: SeaArmy[];
+  navalFleets: NavalFleet[];
+  navalBattles: ActiveNavalBattle[];
   newsEvents: WorldNewsEvent[];
   lastSeenNewsId: string | null;
   tick: number;
@@ -76,8 +84,13 @@ export interface GameStoreState {
   activeTab: BottomDrawerTab;
   selectedTerritoryId: string | null;
   selectedSeaArmyId: string | null;
+  selectedNavalFleetId: string | null;
   armyOrderSourceId: string | null;
   seaArmyOrderSourceId: string | null;
+  navalFleetOrderSourceId: string | null;
+  activeNavalBlockadeAlert: NavalBlockadeDisasterAlert | null;
+  activeSupplyOverflowAlert: SupplyOverflowAlert | null;
+  activeEnemyWarJustificationAlert: EnemyWarJustificationAlert | null;
   pendingWarMove: PendingWarMoveRequest | null;
   moveRatio: number;
   aiCommanderEnabled: boolean;
@@ -88,6 +101,7 @@ export interface GameStoreState {
   activeCrisis: CrisisEventDefinition | null;
   activeSuccession: SuccessionEvent | null;
   incomingDiplomaticOffer: IncomingDiplomaticOffer | null;
+  incomingDiplomaticOffers: IncomingDiplomaticOffer[];
   pendingEnemyPeaceDictate: EnemyPeaceDictateOffer | null;
   postPeaceAssimilationPrompt: PostPeaceAssimilationPrompt | null;
   showAssimilationModal: boolean;
@@ -102,6 +116,8 @@ export interface GameStoreState {
   recentRecruitFeedback: RecruitFeedbackEvent | null;
   showNewsDrawer: boolean;
   latestAnnualNewspaper: AnnualNewspaperEdition | null;
+  unreadAnnualNewspapers: AnnualNewspaperEdition[];
+  viewingAnnualNewspapers: AnnualNewspaperEdition[];
   showAnnualNewspaperModal: boolean;
   showSystemModal: boolean;
   campaignOutcome: 'VICTORY' | 'DEFEAT' | null;
@@ -116,8 +132,13 @@ export interface GameStoreState {
   setActiveTab: (tab: BottomDrawerTab) => void;
   setSelectedTerritoryId: (id: string | null) => void;
   setSelectedSeaArmyId: (id: string | null) => void;
+  setSelectedNavalFleetId: (id: string | null) => void;
   setArmyOrderSourceId: (id: string | null) => void;
   setSeaArmyOrderSourceId: (id: string | null) => void;
+  setNavalFleetOrderSourceId: (id: string | null) => void;
+  dismissNavalBlockadeAlert: () => void;
+  dismissSupplyOverflowAlert: () => void;
+  dismissEnemyWarJustificationAlert: () => void;
   setPendingWarMove: (req: PendingWarMoveRequest | null) => void;
   confirmPendingWarMove: () => void;
   setMoveRatio: (ratio: number) => void;
@@ -147,6 +168,7 @@ export interface GameStoreState {
   ) => void;
 
   selectScenarioMode: (nextMode: GameModeId) => void;
+  selectScenarioModeAsync: (nextMode: GameModeId) => Promise<void>;
   setCampaignDifficulty: (difficulty: CampaignDifficulty) => void;
   selectPlayerNation: (nationId: string) => void;
   startNewGame: () => void;
@@ -155,6 +177,7 @@ export interface GameStoreState {
   loadRecord: (record: SaveSlotRecord) => void;
   loadMostRecentSave: () => void;
   advanceGameTick: () => void;
+  advanceGameTickAsync: () => Promise<'APPLIED' | 'SKIPPED' | 'STALE'>;
 
   selectTerritory: (territoryId: string) => void;
   selectTerritoryOnMap: (territoryId: string | null) => void;
@@ -204,6 +227,20 @@ export interface GameStoreState {
     toTerritoryId: string
   ) => void;
   disbandSeaArmy: (seaArmyId: string, ratio: 0.5 | 1) => void;
+  buildNavalShip: (
+    territoryId: string,
+    shipClass: NavalShipClass,
+    count?: number
+  ) => void;
+  orderNavalFleetMove: (
+    fleetId: string,
+    targetCoords: [number, number],
+    isTargetLand?: boolean,
+    targetTerritoryId?: string | null
+  ) => void;
+  returnNavalFleetToHomePort: (fleetId: string) => void;
+  disbandNavalFleet: (fleetId: string, ratio: 0.5 | 1) => void;
+  modernizeNationalNavy: () => void;
   executeBatchArmyMove: (
     sourceIds: string[],
     toId: string,
@@ -238,6 +275,7 @@ export interface GameStoreState {
   investInMilitaryAcademy: () => void;
   investInLogisticsMobilization: () => void;
   investInCapitalDevelopment: () => void;
+  investInJusticePalace: () => void;
   enactReform: (reformId: string) => void;
   hireCourtAdvisor: (advisor: CourtAdvisor) => void;
   promoteCourtAdvisor: (slot: AdvisorSlotId) => void;
@@ -251,7 +289,7 @@ export interface GameStoreState {
     targetNationId: string,
     action: DiplomaticActionType
   ) => void;
-  respondToDiplomaticOffer: (accept: boolean) => void;
+  respondToDiplomaticOffer: (accept: boolean, offerId?: string) => void;
   offerLandPurchase: (territoryId: string) => void;
   issueProvinceUltimatum: (territoryId: string) => void;
   applyBattleOutcome: (finalBattle: TacticalBattleState) => void;

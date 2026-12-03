@@ -2,6 +2,9 @@ import { geoArea } from 'd3-geo';
 import type { Feature, Geometry, Polygon, Position } from 'geojson';
 import { DISTRICT_PROVINCE_SEEDS } from './districtSeeds';
 import { AOH3_DENSE_PROVINCE_SEEDS } from './aoh3DenseSeeds';
+import { DENSE_3000_EUROPE_SEEDS } from './dense3000/europeAndMedSeeds';
+import { DENSE_3000_EURASIA_SEEDS } from './dense3000/eurasiaAndMenaSeeds';
+import { DENSE_3000_AMERICAS_AFRICA_SEEDS } from './dense3000/americasAfricaOceaniaSeeds';
 import type { ProvinceSubSeed } from './core/provinceSeedTypes';
 
 export type { ProvinceSubSeed } from './core/provinceSeedTypes';
@@ -709,12 +712,59 @@ function mergeProvinceSeeds(
   return merged;
 }
 
-/** Global seed table: original 448-map seeds + tier-3 districts + AoH3 global high-density seeds. */
+function mergeDense3000Expansions(
+  base: Record<string, ProvinceSubSeed[]>,
+  ...expansions: Record<string, ProvinceSubSeed[]>[]
+): Record<string, ProvinceSubSeed[]> {
+  const merged: Record<string, ProvinceSubSeed[]> = {};
+  Object.keys(base).forEach((countryId) => {
+    merged[countryId] = [...base[countryId]];
+  });
+  for (const expansion of expansions) {
+    Object.entries(expansion).forEach(([countryId, seeds]) => {
+      const existing = merged[countryId] ?? [];
+      const usedSuffixes = new Set(existing.map((s) => s.suffixId));
+      seeds.forEach((seed) => {
+        if (seed.isCapital && existing.length > 0) return;
+        if (existing.some((ex) => ex.name.toLowerCase() === seed.name.toLowerCase())) {
+          return;
+        }
+        const tooClose = existing.some(
+          (ex) => Math.hypot(seed.lon - ex.lon, seed.lat - ex.lat) < 0.105
+        );
+        if (tooClose) return;
+        let resolvedSuffix = seed.suffixId;
+        if (usedSuffixes.has(resolvedSuffix)) {
+          resolvedSuffix = `D${seed.suffixId}`;
+          if (usedSuffixes.has(resolvedSuffix)) {
+            resolvedSuffix = `X${seed.suffixId}`;
+            if (usedSuffixes.has(resolvedSuffix)) return;
+          }
+        }
+        usedSuffixes.add(resolvedSuffix);
+        existing.push(
+          resolvedSuffix === seed.suffixId
+            ? seed
+            : { ...seed, suffixId: resolvedSuffix }
+        );
+      });
+      merged[countryId] = existing;
+    });
+  }
+  return merged;
+}
+
+/** Global seed table: original 448-map seeds + tier-3 districts + AoH3 dense seeds + 3,000-band global expansion. */
 export const COUNTRY_PROVINCE_SEEDS: Record<string, ProvinceSubSeed[]> =
-  mergeProvinceSeeds(
-    CURATED_PROVINCE_SEEDS,
-    DISTRICT_PROVINCE_SEEDS,
-    AOH3_DENSE_PROVINCE_SEEDS
+  mergeDense3000Expansions(
+    mergeProvinceSeeds(
+      CURATED_PROVINCE_SEEDS,
+      DISTRICT_PROVINCE_SEEDS,
+      AOH3_DENSE_PROVINCE_SEEDS
+    ),
+    DENSE_3000_EUROPE_SEEDS,
+    DENSE_3000_EURASIA_SEEDS,
+    DENSE_3000_AMERICAS_AFRICA_SEEDS
   );
 
 /**
@@ -734,6 +784,66 @@ export function getNormalizedProvinceShares(
     return seeds.map(() => 1 / seeds.length);
   }
   return raw.map((v) => v / total);
+}
+
+/**
+ * Distributes an exact integer national budget (e.g. GDP) across provinces via
+ * Hamilton largest-remainder apportionment so adding sub-districts never inflates
+ * a nation's total power via per-province rounding floors.
+ */
+export function apportionIntegerTotals(
+  weights: number[],
+  targetTotal: number,
+  desiredMins?: number[]
+): number[] {
+  const n = weights.length;
+  if (n === 0) return [];
+  const total = Math.max(n, Math.round(targetTotal));
+  const out = new Array<number>(n).fill(1);
+  if (desiredMins && desiredMins.length === n) {
+    const cleanMins = desiredMins.map((m) => Math.max(1, Math.round(m)));
+    const minSum = cleanMins.reduce((acc, v) => acc + v, 0);
+    if (minSum <= total) {
+      for (let i = 0; i < n; i++) out[i] = cleanMins[i];
+    } else if (total > n) {
+      const excessBudget = total - n;
+      const desiredExcessSum = cleanMins.reduce((acc, v) => acc + (v - 1), 0);
+      if (desiredExcessSum > 0) {
+        for (let i = 0; i < n; i++) {
+          out[i] =
+            1 + Math.floor(((cleanMins[i] - 1) * excessBudget) / desiredExcessSum);
+        }
+      }
+    }
+  }
+  const used = out.reduce((acc, v) => acc + v, 0);
+  const remBudget = Math.max(0, total - used);
+  if (remBudget === 0) return out;
+
+  const safeW = weights.map((w) => (Number.isFinite(w) && w > 0 ? w : 0));
+  const wSum = safeW.reduce((acc, v) => acc + v, 0);
+  const targets = safeW.map((w, i) => {
+    const share = wSum > 0 ? w / wSum : 1 / n;
+    return Math.max(0, total * share - out[i]);
+  });
+  const tSum = targets.reduce((acc, v) => acc + v, 0);
+  const rawExtras =
+    tSum > 0
+      ? targets.map((t) => (t / tSum) * remBudget)
+      : safeW.map((w) => (wSum > 0 ? w / wSum : 1 / n) * remBudget);
+
+  let allocated = 0;
+  const remainders = rawExtras.map((val, idx) => {
+    const fl = Math.floor(val);
+    out[idx] += fl;
+    allocated += fl;
+    return { idx, rem: val - fl };
+  });
+  remainders.sort((a, b) => b.rem - a.rem);
+  for (let i = 0; i < remBudget - allocated; i++) {
+    out[remainders[i % n].idx] += 1;
+  }
+  return out;
 }
 
 /**
@@ -1389,6 +1499,32 @@ function buildFallbackCell(
   return null;
 }
 
+function computeRingsBBox(rings: Position[][]): {
+  minLon: number;
+  maxLon: number;
+  minLat: number;
+  maxLat: number;
+} | null {
+  let minLon = Infinity;
+  let maxLon = -Infinity;
+  let minLat = Infinity;
+  let maxLat = -Infinity;
+  let hasPts = false;
+  for (let r = 0; r < rings.length; r++) {
+    const ring = rings[r];
+    for (let k = 0; k < ring.length; k++) {
+      const x = ring[k][0];
+      const y = ring[k][1];
+      if (x < minLon) minLon = x;
+      if (x > maxLon) maxLon = x;
+      if (y < minLat) minLat = y;
+      if (y > maxLat) maxLat = y;
+      hasPts = true;
+    }
+  }
+  return hasPts ? { minLon, maxLon, minLat, maxLat } : null;
+}
+
 export function subdivideCountryGeometry(
   geometry: Geometry,
   seeds: ProvinceSubSeed[]
@@ -1427,11 +1563,41 @@ export function subdivideCountryGeometry(
     return snappedSeeds.map((s) => ({ seed: s, geometry: safeBaseGeometry }));
   }
 
+  const baseBBox = computeRingsBBox(activeOuterRings);
+  const n = snappedSeeds.length;
+  const neighborOrder = new Int32Array(Math.max(0, n - 1));
+  const neighborDistSq = new Float64Array(Math.max(0, n - 1));
+
   return snappedSeeds.map((seedI, i) => {
     let currentRings = activeOuterRings.map((r) => [...r]);
+    let bbox = baseBBox;
 
-    snappedSeeds.forEach((seedJ, j) => {
-      if (i === j) return;
+    // Sort half-planes by nearest seed first so currentRings shrinks to the local Voronoi cell
+    // within the first ~6-8 clips, letting distant seeds short-circuit via O(1) AABB checks.
+    let idx = 0;
+    for (let j = 0; j < n; j++) {
+      if (i === j) continue;
+      const seedJ = snappedSeeds[j];
+      const dx = seedJ.lon - seedI.lon;
+      const dy = seedJ.lat - seedI.lat;
+      neighborOrder[idx] = j;
+      neighborDistSq[idx] = dx * dx + dy * dy;
+      idx++;
+    }
+    const indices = Array.from(neighborOrder);
+    indices.sort((u, v) => {
+      const du =
+        (snappedSeeds[u].lon - seedI.lon) ** 2 +
+        (snappedSeeds[u].lat - seedI.lat) ** 2;
+      const dv =
+        (snappedSeeds[v].lon - seedI.lon) ** 2 +
+        (snappedSeeds[v].lat - seedI.lat) ** 2;
+      return du - dv;
+    });
+
+    for (let k = 0; k < indices.length; k++) {
+      if (!bbox || currentRings.length === 0) break;
+      const seedJ = snappedSeeds[indices[k]];
       const a = 2 * (seedJ.lon - seedI.lon);
       const b = 2 * (seedJ.lat - seedI.lat);
       const c =
@@ -1439,17 +1605,41 @@ export function subdivideCountryGeometry(
         seedJ.lat * seedJ.lat -
         (seedI.lon * seedI.lon + seedI.lat * seedI.lat);
 
+      // Exact linear AABB test for half-plane a*x + b*y <= c
+      const maxVal =
+        (a >= 0 ? a * bbox.maxLon : a * bbox.minLon) +
+        (b >= 0 ? b * bbox.maxLat : b * bbox.minLat) -
+        c;
+      if (maxVal <= 1e-9) {
+        continue; // Entire cell bbox is already strictly inside this half-plane
+      }
+      const minVal =
+        (a >= 0 ? a * bbox.minLon : a * bbox.maxLon) +
+        (b >= 0 ? b * bbox.minLat : b * bbox.maxLat) -
+        c;
+      if (minVal > 1e-9) {
+        currentRings = [];
+        bbox = null;
+        break; // Entire cell bbox is strictly outside
+      }
+
       const nextRings: Position[][] = [];
-      currentRings.forEach((ring) => {
-        const clippedList = clipRingWithHalfPlaneSplit(ring, a, b, c);
-        for (const clipped of clippedList) {
-          if (clipped.length >= 4) {
-            nextRings.push(clipped);
+      for (let r = 0; r < currentRings.length; r++) {
+        const clippedList = clipRingWithHalfPlaneSplit(
+          currentRings[r],
+          a,
+          b,
+          c
+        );
+        for (let cl = 0; cl < clippedList.length; cl++) {
+          if (clippedList[cl].length >= 4) {
+            nextRings.push(clippedList[cl]);
           }
         }
-      });
+      }
       currentRings = nextRings;
-    });
+      bbox = computeRingsBBox(currentRings);
+    }
 
     // Normalize spherical winding order on every clipped ring so d3-geo never inverts the polygon to fill the ocean
     const normalizedRings = currentRings

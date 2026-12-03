@@ -16,8 +16,15 @@ import {
 } from '../pathfindingEngine';
 import { checkStraitMilitaryBlockade } from '../straitsAndTradeEngine';
 import { scaleUnits } from '../core/unitHelpers';
-import { stationArmyInTerritory } from '../core/stationedArmyHelpers';
+import {
+  evacuateInvalidStationedArmies,
+  stationArmyInTerritory,
+} from '../core/stationedArmyHelpers';
 import { getProvinceWeather } from '../seasonalWeatherEngine';
+import {
+  computeBlockadeLandingDevastation,
+  findBlockadingEnemyFleetForCoast,
+} from '../navalFleetEngine';
 import { computeUnitWeightedPower, TickContext } from './tickContext';
 
 /**
@@ -27,6 +34,33 @@ import { computeUnitWeightedPower, TickContext } from './tickContext';
  */
 export function runMovementTickPhase(ctx: TickContext): void {
   const { input, isSubDayMode, hoursStep, nextTick, playerNationId } = ctx;
+
+  // Withdraw any idle AI ally stationed armies parked in the player's (or another ally's) provinces
+  const hasIdleAiStationed = Object.values(ctx.nextTerritories).some((t) =>
+    Boolean(
+      t?.stationedArmies &&
+        t.stationedArmies.some(
+          (st) => st && st.ownerId !== playerNationId && st.ownerId !== t.ownerId
+        ) &&
+        !t.siege
+    )
+  );
+  if (hasIdleAiStationed) {
+    if (!ctx.territoriesCloned) {
+      ctx.nextTerritories = { ...ctx.nextTerritories };
+      ctx.territoriesCloned = true;
+    }
+    const activeBattleIds = new Set(ctx.nextBattles.map((b) => b.territoryId));
+    evacuateInvalidStationedArmies({
+      territories: ctx.nextTerritories,
+      nations: ctx.nextNations,
+      relations: ctx.nextRelations,
+      wars: ctx.nextWars,
+      playerNationId,
+      activeBattleTerritoryIds: activeBattleIds,
+    });
+  }
+
   if (input.movements.length === 0) return;
 
   const arrived: ArmyMovement[] = [];
@@ -157,14 +191,21 @@ export function runMovementTickPhase(ctx: TickContext): void {
       if (mvA.ownerId === mvB.ownerId) continue;
       if (!isAtWar(ctx.nextWars, mvA.ownerId, mvB.ownerId)) continue;
 
-      const anyNaval = Boolean(
-        mvA.isNaval || mvB.isNaval || mvA.toCoords || mvB.toCoords
-      );
+      const isNavalMove = (mv: ArmyMovement): boolean =>
+        Boolean(
+          mv.isNaval ||
+            (mv.toCoords &&
+              (!mv.toTerritoryId || !ctx.nextTerritories[mv.toTerritoryId]))
+        );
+      const anyNaval = isNavalMove(mvA) || isNavalMove(mvB);
+      // Embarked land armies crossing open water NEVER fight each other or warships at sea!
+      // Naval battles occur exclusively between dedicated NavalFleets in navalTickPhase.ts.
+      if (anyNaval) continue;
       const isOppositeSameEdge =
         Boolean(mvA.fromTerritoryId && mvA.toTerritoryId) &&
         mvA.fromTerritoryId === mvB.toTerritoryId &&
         mvA.toTerritoryId === mvB.fromTerritoryId &&
-        mvA.progress + mvB.progress >= (anyNaval ? 50 : 65);
+        mvA.progress + mvB.progress >= 65;
 
       const isSameDestinationConvergence =
         Boolean(mvA.toTerritoryId) &&
@@ -225,33 +266,14 @@ export function runMovementTickPhase(ctx: TickContext): void {
       // Resolve Field / Open-Sea Interception Battle (Meydan veya Deniz Muharebesi) between mvA and mvB!
       const natA = ctx.nextNations[mvA.ownerId];
       const natB = ctx.nextNations[mvB.ownerId];
-      const cmdA = natA?.activeGeneralId
-        ? COMMANDERS.find((c) => c.id === natA.activeGeneralId)
-        : null;
-      const cmdB = natB?.activeGeneralId
-        ? COMMANDERS.find((c) => c.id === natB.activeGeneralId)
-        : null;
       const navalMultA = anyNaval
         ? computeNationNavalBonus(mvA.ownerId, ctx.nextTerritories, natA)
         : 1;
       const navalMultB = anyNaval
         ? computeNationNavalBonus(mvB.ownerId, ctx.nextTerritories, natB)
         : 1;
-      const multA =
-        (1 +
-          ((cmdA?.attackBonus || 0) +
-            (natA?.unlockedTechs.includes('mil_6') ? 15 : 0)) /
-            100) *
-        navalMultA;
-      const multB =
-        (1 +
-          ((cmdB?.attackBonus || 0) +
-            (natB?.unlockedTechs.includes('mil_6') ? 15 : 0)) /
-            100) *
-        navalMultB;
-
-      const powA = computeUnitWeightedPower(mvA.units, mvA.troops, natA) * multA;
-      const powB = computeUnitWeightedPower(mvB.units, mvB.troops, natB) * multB;
+      const powA = computeUnitWeightedPower(mvA.units, mvA.troops, natA) * navalMultA;
+      const powB = computeUnitWeightedPower(mvB.units, mvB.troops, natB) * navalMultB;
 
       const aWins = powA >= powB;
       const winner = aWins ? mvA : mvB;
@@ -259,9 +281,10 @@ export function runMovementTickPhase(ctx: TickContext): void {
       const winPow = aWins ? powA : powB;
       const losePow = aWins ? powB : powA;
 
+      const powerRatioLoseToWin = losePow / Math.max(1, winPow);
       const winLossRatio = Math.min(
-        0.66,
-        (losePow / Math.max(1, winPow)) * 0.54
+        0.58,
+        Math.pow(powerRatioLoseToWin, 1.35) * 0.46
       );
       const winSurvivors = Math.max(
         400,
@@ -384,177 +407,9 @@ export function runMovementTickPhase(ctx: TickContext): void {
     }
   }
 
-  // 1.0B Mid-Voyage Naval Movement vs Anchored Hostile SeaArmy Interception:
-  // If a naval movement (embarking fleet, sailing fleet, or amphibious invasion) passes within 5.0° of an anchored hostile SeaArmy mid-voyage, they clash immediately at sea!
-  if (ctx.nextSeaArmies.length > 0) {
-    for (let i = 0; i < steppedMovements.length; i++) {
-      const mv = steppedMovements[i];
-      if (!mv || mv.troops <= 0) continue;
-      // Movements reaching an open-sea coordinate destination on this step are resolved in the arrival block below (which stations/merges the fleet)
-      if (mv.progress >= 100 && mv.toCoords) continue;
-      const isNavalMove = Boolean(mv.isNaval || mv.toCoords || mv.fromCoords);
-      if (!isNavalMove) continue;
-
-      const ep = getMovementEndpoints(mv);
-      if (!ep) continue;
-      const p0 = Math.max(
-        0,
-        Math.min(1, (prevProgressMap.get(mv.id) ?? mv.progress) / 100)
-      );
-      const p1 = Math.max(0, Math.min(1, mv.progress / 100));
-
-      let interceptedFleetIdx = -1;
-      for (let fIdx = 0; fIdx < ctx.nextSeaArmies.length; fIdx++) {
-        const fleet = ctx.nextSeaArmies[fIdx];
-        if (!fleet || fleet.troops <= 0 || fleet.ownerId === mv.ownerId) continue;
-        if (!isAtWar(ctx.nextWars, mv.ownerId, fleet.ownerId)) continue;
-
-        for (const s of [0, 0.25, 0.5, 0.75, 1]) {
-          const t = p0 + (p1 - p0) * s;
-          const lon = ep.start[0] + (ep.end[0] - ep.start[0]) * t;
-          const lat = ep.start[1] + (ep.end[1] - ep.start[1]) * t;
-          if (Math.hypot(lon - fleet.coords[0], lat - fleet.coords[1]) <= 5.0) {
-            interceptedFleetIdx = fIdx;
-            break;
-          }
-        }
-        if (interceptedFleetIdx !== -1) break;
-      }
-
-      if (interceptedFleetIdx === -1) continue;
-
-      const enemyFleet = ctx.nextSeaArmies[interceptedFleetIdx];
-      const attNationName = ctx.nextNations[mv.ownerId]?.name || mv.ownerId;
-      const defNationName =
-        ctx.nextNations[enemyFleet.ownerId]?.name || enemyFleet.ownerId;
-      const attNavalMult = computeNationNavalBonus(
-        mv.ownerId,
-        ctx.nextTerritories,
-        ctx.nextNations[mv.ownerId]
-      );
-      const defNavalMult = computeNationNavalBonus(
-        enemyFleet.ownerId,
-        ctx.nextTerritories,
-        ctx.nextNations[enemyFleet.ownerId]
-      );
-      const attPow =
-        computeUnitWeightedPower(
-          mv.units,
-          mv.troops,
-          ctx.nextNations[mv.ownerId]
-        ) * attNavalMult;
-      const defPow =
-        computeUnitWeightedPower(
-          enemyFleet.units,
-          enemyFleet.troops,
-          ctx.nextNations[enemyFleet.ownerId]
-        ) * defNavalMult;
-
-      const attWon = attPow >= defPow;
-      let attLosses = 0;
-      let defLosses = 0;
-      const seaZoneName =
-        enemyFleet.name ||
-        mv.targetSeaName ||
-        resolveSeaRegionName(enemyFleet.coords);
-
-      if (attWon) {
-        const lossRatio = Math.min(0.65, (defPow / Math.max(1, attPow)) * 0.52);
-        const survivors = Math.max(400, Math.round(mv.troops * (1 - lossRatio)));
-        attLosses = Math.max(0, mv.troops - survivors);
-        defLosses = enemyFleet.troops;
-        const prevMvTroops = mv.troops;
-        mv.troops = survivors;
-        mv.units = scaleUnits(mv.units, survivors / Math.max(1, prevMvTroops));
-        ctx.nextSeaArmies.splice(interceptedFleetIdx, 1);
-
-        if (mv.ownerId === playerNationId) {
-          ctx.sounds.push('SELECT_TERRITORY');
-          ctx.toasts.push(
-            `Deniz Muharebesi (${seaZoneName}): Seyir halindeki donanmamız yolunu kesen ${defNationName} filosunu batırdı ve rotasına devam ediyor!`
-          );
-          ctx.appendNews(
-            `Açık Deniz Zaferi: ${seaZoneName}`,
-            `${attNationName} donanması seyir halindeyken karşılaştığı ${defNationName} filosunu (${enemyFleet.troops.toLocaleString('tr-TR')} asker) batırdı.`,
-            'WAR'
-          );
-        } else if (enemyFleet.ownerId === playerNationId) {
-          ctx.toasts.push(
-            `Deniz Yenilgisi: ${enemyFleet.name} yanından geçen ${attNationName} donanmasıyla girdiği çatışmada batırıldı!`
-          );
-          ctx.appendNews(
-            `Donanma Kaybı: ${enemyFleet.name}`,
-            `${attNationName} filosu açık denizde ${enemyFleet.name} donanmamızı imha etti.`,
-            'WAR'
-          );
-        }
-      } else {
-        const lossRatio = Math.min(0.65, (attPow / Math.max(1, defPow)) * 0.52);
-        const defSurvivors = Math.max(
-          400,
-          Math.round(enemyFleet.troops * (1 - lossRatio))
-        );
-        attLosses = mv.troops;
-        defLosses = Math.max(0, enemyFleet.troops - defSurvivors);
-        ctx.nextSeaArmies[interceptedFleetIdx] = {
-          ...enemyFleet,
-          troops: defSurvivors,
-          units: scaleUnits(
-            enemyFleet.units,
-            defSurvivors / Math.max(1, enemyFleet.troops)
-          ),
-        };
-        mv.troops = 0;
-        mv.units = { infantry: 0, armor: 0, airDrone: 0 };
-
-        if (mv.ownerId === playerNationId) {
-          ctx.toasts.push(
-            `Deniz Muharebesi (${seaZoneName}): Donanmamız yol üzerindeki ${defNationName} (${enemyFleet.name}) filosu tarafından durduruldu ve batırıldı!`
-          );
-          ctx.appendNews(
-            `Deniz Harekatı Durduruldu: ${seaZoneName}`,
-            `${defNationName} donanması, seyir halindeki ${attNationName} filosunu açık denizde imha etti.`,
-            'WAR'
-          );
-        } else if (enemyFleet.ownerId === playerNationId) {
-          ctx.sounds.push('SELECT_TERRITORY');
-          ctx.toasts.push(
-            `Deniz Savunma Zaferi: ${enemyFleet.name}, yanından geçen ${attNationName} çıkarma filosunu batırdı!`
-          );
-          ctx.appendNews(
-            `Deniz Savunma Zaferi: ${enemyFleet.name}`,
-            `${enemyFleet.name}, yakınından geçen ${attNationName} filosunu (${attLosses.toLocaleString('tr-TR')} asker) açık denizde imha etti.`,
-            'WAR'
-          );
-        }
-      }
-
-      const scoreShift = attWon ? 10 : -10;
-      ctx.nextWars = ctx.nextWars.map((w) => {
-        const attIsWarAtt =
-          w.attackers.includes(mv.ownerId) &&
-          w.defenders.includes(enemyFleet.ownerId);
-        const attIsWarDef =
-          w.defenders.includes(mv.ownerId) &&
-          w.attackers.includes(enemyFleet.ownerId);
-        if (!attIsWarAtt && !attIsWarDef) return w;
-        return {
-          ...w,
-          attackerWarScore: Math.max(
-            -100,
-            Math.min(
-              100,
-              w.attackerWarScore + (attIsWarAtt ? scoreShift : -scoreShift)
-            )
-          ),
-          casualtiesAttacker:
-            w.casualtiesAttacker + (attIsWarAtt ? attLosses : defLosses),
-          casualtiesDefender:
-            w.casualtiesDefender + (attIsWarAtt ? defLosses : attLosses),
-        };
-      });
-    }
-  }
+  // 1.0B Embarked land armies (SeaArmy) are transport convoys, NOT warships — they NEVER battle at sea.
+  // Dedicated NavalFleet vs NavalFleet combat runs in navalTickPhase.ts, and hostile blockade interception
+  // happens upon attempting an amphibious landing onto a blockaded coastal province below.
 
   for (const mv of steppedMovements) {
     if (!mv || mv.troops <= 0) continue;
@@ -576,10 +431,11 @@ export function runMovementTickPhase(ctx: TickContext): void {
         : ctx.nextSeaArmies.findIndex(
             (s) =>
               s.ownerId === mv.ownerId &&
+              s.id !== mv.sourceSeaArmyId &&
               Math.hypot(
                 s.coords[0] - destCoords[0],
                 s.coords[1] - destCoords[1]
-              ) <= 3.8
+              ) <= (mv.sourceSeaArmyId ? 1.6 : 3.8)
           );
 
       if (mergeTargetIdx !== -1) {
@@ -602,155 +458,7 @@ export function runMovementTickPhase(ctx: TickContext): void {
         continue;
       }
 
-      // Check for hostile fleet interception at destination coordinates (5.5 deg sea zone)
-      const enemyFleetIdx = ctx.nextSeaArmies.findIndex(
-        (s) =>
-          s.ownerId !== mv.ownerId &&
-          Boolean(isAtWar(ctx.nextWars, mv.ownerId, s.ownerId)) &&
-          Math.hypot(
-            s.coords[0] - destCoords[0],
-            s.coords[1] - destCoords[1]
-          ) <= 5.5
-      );
-
-      if (enemyFleetIdx !== -1) {
-        const enemyFleet = ctx.nextSeaArmies[enemyFleetIdx];
-        const attNationName = ctx.nextNations[mv.ownerId]?.name || mv.ownerId;
-        const defNationName =
-          ctx.nextNations[enemyFleet.ownerId]?.name || enemyFleet.ownerId;
-        const attNavalMult = computeNationNavalBonus(
-          mv.ownerId,
-          ctx.nextTerritories,
-          ctx.nextNations[mv.ownerId]
-        );
-        const defNavalMult = computeNationNavalBonus(
-          enemyFleet.ownerId,
-          ctx.nextTerritories,
-          ctx.nextNations[enemyFleet.ownerId]
-        );
-        const attPow =
-          computeUnitWeightedPower(
-            mv.units,
-            mv.troops,
-            ctx.nextNations[mv.ownerId]
-          ) * attNavalMult;
-        const defPow =
-          computeUnitWeightedPower(
-            enemyFleet.units,
-            enemyFleet.troops,
-            ctx.nextNations[enemyFleet.ownerId]
-          ) * defNavalMult;
-
-        const attWon = attPow >= defPow;
-        let attLosses = 0;
-        let defLosses = 0;
-        const seaZoneName =
-          mv.targetSeaName ||
-          enemyFleet.name ||
-          resolveSeaRegionName(destCoords);
-
-        if (attWon) {
-          const lossRatio = Math.min(0.65, (defPow / Math.max(1, attPow)) * 0.52);
-          const survivors = Math.max(400, Math.round(mv.troops * (1 - lossRatio)));
-          attLosses = Math.max(0, mv.troops - survivors);
-          defLosses = enemyFleet.troops;
-          ctx.nextSeaArmies.splice(enemyFleetIdx, 1);
-          ctx.nextSeaArmies.push({
-            id: `sea_${nextTick}_${Math.random().toString(36).slice(2, 7)}`,
-            ownerId: mv.ownerId,
-            name: seaZoneName,
-            coords: destCoords,
-            troops: survivors,
-            units: scaleUnits(mv.units, survivors / Math.max(1, mv.troops)),
-            anchorCoastId: mv.fromTerritoryId,
-          });
-          if (mv.ownerId === playerNationId) {
-            ctx.sounds.push('SELECT_TERRITORY');
-            ctx.toasts.push(
-              `Deniz Zaferi (${seaZoneName}): ${defNationName} donanması batırıldı (${(survivors / 1000).toFixed(1)}B asker hayatta).`
-            );
-            ctx.appendNews(
-              `Deniz Muharebesi Zaferi: ${seaZoneName}`,
-              `${attNationName} donanması açık denizde ${defNationName} filosunu (${enemyFleet.troops.toLocaleString('tr-TR')} asker) imha etti.`,
-              'WAR'
-            );
-          } else if (enemyFleet.ownerId === playerNationId) {
-            ctx.toasts.push(
-              `Deniz Yenilgisi: ${enemyFleet.name} düşman ${attNationName} donanması tarafından batırıldı!`
-            );
-            ctx.appendNews(
-              `Donanma Kaybı: ${enemyFleet.name}`,
-              `${attNationName} filosu açık deniz muharebesinde ${enemyFleet.name} birliğimizi imha etti.`,
-              'WAR'
-            );
-          }
-        } else {
-          const lossRatio = Math.min(0.65, (attPow / Math.max(1, defPow)) * 0.52);
-          const defSurvivors = Math.max(
-            400,
-            Math.round(enemyFleet.troops * (1 - lossRatio))
-          );
-          attLosses = mv.troops;
-          defLosses = Math.max(0, enemyFleet.troops - defSurvivors);
-          ctx.nextSeaArmies[enemyFleetIdx] = {
-            ...enemyFleet,
-            troops: defSurvivors,
-            units: scaleUnits(
-              enemyFleet.units,
-              defSurvivors / Math.max(1, enemyFleet.troops)
-            ),
-          };
-          if (mv.ownerId === playerNationId) {
-            ctx.toasts.push(
-              `Donanma taarruzu ${defNationName} (${enemyFleet.name}) karşısında püskürtüldü!`
-            );
-            ctx.appendNews(
-              `Deniz Taarruzu Başarısız: ${seaZoneName}`,
-              `${defNationName} donanması, ${attNationName} filosunun saldırısını püskürttü.`,
-              'WAR'
-            );
-          } else if (enemyFleet.ownerId === playerNationId) {
-            ctx.sounds.push('SELECT_TERRITORY');
-            ctx.toasts.push(
-              `${enemyFleet.name}, ${attNationName} donanmasının saldırısını püskürttü!`
-            );
-            ctx.appendNews(
-              `Deniz Savunma Zaferi: ${enemyFleet.name}`,
-              `${enemyFleet.name}, ${attNationName} filosunu (${mv.troops.toLocaleString('tr-TR')} asker) açık denizde imha etti.`,
-              'WAR'
-            );
-          }
-        }
-
-        // Update active war casualties and naval war score (+/- 8)
-        const scoreShift = attWon ? 8 : -8;
-        ctx.nextWars = ctx.nextWars.map((w) => {
-          const attIsWarAtt =
-            w.attackers.includes(mv.ownerId) &&
-            w.defenders.includes(enemyFleet.ownerId);
-          const attIsWarDef =
-            w.defenders.includes(mv.ownerId) &&
-            w.attackers.includes(enemyFleet.ownerId);
-          if (!attIsWarAtt && !attIsWarDef) return w;
-          return {
-            ...w,
-            attackerWarScore: Math.max(
-              -100,
-              Math.min(
-                100,
-                w.attackerWarScore + (attIsWarAtt ? scoreShift : -scoreShift)
-              )
-            ),
-            casualtiesAttacker:
-              w.casualtiesAttacker + (attIsWarAtt ? attLosses : defLosses),
-            casualtiesDefender:
-              w.casualtiesDefender + (attIsWarAtt ? defLosses : attLosses),
-          };
-        });
-        continue;
-      }
-
-      // Station new SeaArmy peacefully on open water!
+      // Station new embarked land transport (SeaArmy) peacefully on open water — land troops do NOT fight at sea!
       const seaLabel = mv.targetSeaName || resolveSeaRegionName(destCoords);
       ctx.nextSeaArmies.push({
         id: `sea_${nextTick}_${Math.random().toString(36).slice(2, 7)}`,
@@ -772,6 +480,92 @@ export function runMovementTickPhase(ctx: TickContext): void {
 
     const target = ctx.nextTerritories[mv.toTerritoryId];
     if (!target) continue;
+
+    // Coastal Blockade Landing Devastation:
+    // If ANY army (player or AI) lands by sea onto a coastal province currently blockaded by a hostile NavalFleet,
+    // 70%-80% of the landing army is annihilated within seconds under warship bombardment!
+    if (mv.isNaval && mv.troops > 0) {
+      const blockadingFleet = findBlockadingEnemyFleetForCoast({
+        territory: target,
+        landerNationId: mv.ownerId,
+        navalFleets: ctx.nextNavalFleets,
+        wars: ctx.nextWars,
+      });
+      if (blockadingFleet) {
+        const initialLandingTroops = mv.troops;
+        const dev = computeBlockadeLandingDevastation(
+          initialLandingTroops,
+          blockadingFleet
+        );
+        const enemyNation = ctx.nextNations[blockadingFleet.ownerId];
+        const enemyName = enemyNation?.name || blockadingFleet.ownerId;
+        const landerName = ctx.nextNations[mv.ownerId]?.name || mv.ownerId;
+
+        mv.troops = dev.survivingTroops;
+        mv.units = scaleUnits(
+          mv.units || { infantry: initialLandingTroops, armor: 0, airDrone: 0 },
+          dev.survivingTroops / Math.max(1, initialLandingTroops)
+        );
+
+        // Record landing massacre casualties on the active war
+        ctx.nextWars = ctx.nextWars.map((w) => {
+          const landerIsAtt =
+            w.attackers.includes(mv.ownerId) &&
+            w.defenders.includes(blockadingFleet.ownerId);
+          const landerIsDef =
+            w.defenders.includes(mv.ownerId) &&
+            w.attackers.includes(blockadingFleet.ownerId);
+          if (!landerIsAtt && !landerIsDef) return w;
+          return {
+            ...w,
+            casualtiesAttacker:
+              w.casualtiesAttacker + (landerIsAtt ? dev.troopsLost : 0),
+            casualtiesDefender:
+              w.casualtiesDefender + (landerIsDef ? dev.troopsLost : 0),
+          };
+        });
+
+        if (mv.ownerId === playerNationId) {
+          ctx.sounds.push('WAR_HORN');
+          ctx.navalBlockadeDisasterAlert = {
+            id: `blk_${nextTick}_${Math.random().toString(36).slice(2, 6)}`,
+            territoryId: target.id,
+            territoryName: target.name,
+            enemyNationId: blockadingFleet.ownerId,
+            enemyNationName: enemyName,
+            enemyFlagCode: enemyNation?.flagCode || blockadingFleet.ownerId,
+            enemyFleetName: blockadingFleet.name,
+            troopsLost: dev.troopsLost,
+            initialTroops: initialLandingTroops,
+            survivingTroops: dev.survivingTroops,
+            lossPct: dev.lossPct,
+            createdAtMs: Date.now(),
+          };
+          ctx.toasts.push(
+            `ABLUKA FELAKETİ (${target.name}): ${enemyName} savaş gemileri çıkarma yapan ordumuzun %${dev.lossPct}'ini (${dev.troopsLost.toLocaleString('tr-TR')} asker) saniyeler içinde yok etti!`
+          );
+          ctx.appendNews(
+            `Abluka Kıyımı: ${target.name}`,
+            `${enemyName} donanması (${blockadingFleet.name}), ${target.name} kıyısına çıkarma yapmaya çalışan ${landerName} ordusunun %${dev.lossPct}'ini (${dev.troopsLost.toLocaleString('tr-TR')} asker) batırdı!`,
+            'WAR'
+          );
+        } else if (blockadingFleet.ownerId === playerNationId) {
+          ctx.sounds.push('COMBAT_CLASH');
+          ctx.toasts.push(
+            `Abluka İmhası (${target.name}): Donanmamız (${blockadingFleet.name}) kıyıya çıkmaya çalışan ${landerName} ordusunun %${dev.lossPct}'ini (${dev.troopsLost.toLocaleString('tr-TR')} asker) yok etti!`
+          );
+          ctx.appendNews(
+            `Kıyı Ablukası Zaferi: ${target.name}`,
+            `Donanmamız ${target.name} kıyısına çıkarma yapan ${landerName} birliklerinin %${dev.lossPct}'ini (${dev.troopsLost.toLocaleString('tr-TR')} asker) saniyeler içinde imha etti.`,
+            'WAR'
+          );
+        }
+
+        if (mv.troops < 50) {
+          continue;
+        }
+      }
+    }
 
     const hasMoreHops = Boolean(mv.routeQueue && mv.routeQueue.length > 0);
     const targetAccess = classifyTerritoryTraversal({
@@ -877,9 +671,9 @@ export function runMovementTickPhase(ctx: TickContext): void {
           toTerritoryId: nextHopId,
           routeQueue: restQueue,
           progress: 0,
-          isNaval: nextHopIsLandNeighbor ? false : Boolean(mv.isNaval),
-          fromCoords: nextHopIsLandNeighbor ? undefined : target.centroid,
-          toCoords: nextHopIsLandNeighbor ? undefined : nextHopTerr.centroid,
+          isNaval: !nextHopIsLandNeighbor,
+          fromCoords: undefined,
+          toCoords: undefined,
           isAttack:
             nextHopTerr.ownerId !== mv.ownerId &&
             Boolean(isAtWar(ctx.nextWars, mv.ownerId, nextHopTerr.ownerId)),
@@ -1083,6 +877,18 @@ export function runMovementTickPhase(ctx: TickContext): void {
             `${moverName} ordusu ${target.name} kuşatmasını kırmak için düşmanla çarpışmaya girdi!`
           );
         }
+        continue;
+      }
+
+      if (mv.ownerId !== playerNationId) {
+        // AI allies never stay parked in the player's (or another ally's) territory when no battle or siege is active there
+        ctx.returnAttackerTroopsHome({
+          attackerId: mv.ownerId,
+          troops: mv.troops,
+          units: arrivalUnits,
+          fromTerritoryId: mv.fromTerritoryId,
+          nearTerritoryId: target.id,
+        });
         continue;
       }
 

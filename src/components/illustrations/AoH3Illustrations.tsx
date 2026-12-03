@@ -5,6 +5,7 @@ import {
   TechArtKey,
   TechBranch,
   TerrainType,
+  UnitType,
 } from '../../types/game';
 import { getTechArtwork } from '../drawers/techArtwork';
 import {
@@ -498,7 +499,7 @@ export const AoH3MenuBanner: React.FC<{
   subtitle,
   icon = 'crown',
   rightSlot,
-  className = 'h-16 sm:h-[72px] [@media(max-height:500px)]:hidden',
+  className = 'h-16 sm:h-[72px] [@media(max-height:540px)]:hidden',
 }) => {
   const artwork = getTechArtwork(artKey, branch);
   const paintedEmblemId = GLYPH_TO_PAINTED_EMBLEM[icon] ?? 'nav_government';
@@ -720,13 +721,24 @@ export const TerrainPanoramaSvg: React.FC<{
  * AoH3-Style Unit Illustration Card Artwork — Unified Obsidian & Antique Gold Palette
  */
 export const UnitTypeIllustrationSvg: React.FC<{
-  unitType: 'infantry' | 'armor' | 'airDrone';
+  unitType: UnitType;
   modeId?: GameModeId;
   className?: string;
 }> = ({ unitType, modeId = 'EMPIRES_1440', className = 'w-12 h-12' }) => {
-  const isHistorical = modeId === 'EMPIRES_1440';
+  const isHistorical =
+    modeId === 'EMPIRES_1440' ||
+    modeId === 'EMPIRES_1512' ||
+    modeId === 'SICK_MAN_1876';
+  const archetype =
+    unitType === 'armor' ||
+    unitType === 'lightCavalry' ||
+    unitType === 'heavyCavalry'
+      ? 'armor'
+      : unitType === 'airDrone' || unitType === 'siegeEngine'
+      ? 'airDrone'
+      : 'infantry';
 
-  if (unitType === 'infantry') {
+  if (archetype === 'infantry') {
     return (
       <svg viewBox="0 0 64 64" className={className}>
         <rect width="64" height="64" rx="10" fill="#18120c" stroke="#caa15a" strokeWidth="1.5" />
@@ -744,7 +756,7 @@ export const UnitTypeIllustrationSvg: React.FC<{
     );
   }
 
-  if (unitType === 'armor') {
+  if (archetype === 'armor') {
     return (
       <svg viewBox="0 0 64 64" className={className}>
         <rect width="64" height="64" rx="10" fill="#18120c" stroke="#caa15a" strokeWidth="1.5" />

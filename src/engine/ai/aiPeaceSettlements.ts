@@ -15,7 +15,11 @@ import {
   calculateProjectedPeaceAE,
   purgeEliminatedNationDiplomacy,
 } from '../core/diplomacyHelpers';
-import { calculateProvincePeaceScoreCost } from '../actions/peaceBudgetCalculator';
+import {
+  calculateProvincePeaceScoreCost,
+  calculateWarPeaceBudget,
+  PEACE_TERRITORY_DEMAND_MIN_SCORE,
+} from '../actions/peaceBudgetCalculator';
 import { evacuateInvalidStationedArmies } from '../core/stationedArmyHelpers';
 import { resolveNationAiPersonality } from '../seasonSupplyAndAiProfile';
 import { formatGameDate, getOrCreateRelation } from '../simulationEngine';
@@ -155,22 +159,34 @@ export function evaluateAiVsAiPeaceSettlement(params: {
       }
     }
 
+    const winnerTerrBalance = calculateWarPeaceBudget(
+      aiLedWar,
+      winner.id,
+      territories,
+      loser.id
+    ).warBalanceScore;
+
     const maxProvsByScore =
-      absScore >= 95
+      winnerTerrBalance >= 95
         ? uniqueCandidates.length
-        : absScore >= 70
-        ? Math.min(4, uniqueCandidates.length)
-        : absScore >= 50
-        ? Math.min(2, uniqueCandidates.length)
-        : 1;
+        : winnerTerrBalance >= PEACE_TERRITORY_DEMAND_MIN_SCORE
+        ? Math.min(6, uniqueCandidates.length)
+        : 0;
 
     const winnerProvCount = Object.values(territories).filter(
       (t) => t && t.ownerId === winner.id && !t.isOccupied
     ).length;
-    const availablePeaceBudget = Math.min(100, Math.max(20, Math.round(absScore)));
+    const availablePeaceBudget =
+      winnerTerrBalance >= PEACE_TERRITORY_DEMAND_MIN_SCORE
+        ? Math.min(100, Math.max(PEACE_TERRITORY_DEMAND_MIN_SCORE, winnerTerrBalance))
+        : 0;
     let spentPeaceScore = 0;
 
-    if (absScore >= 45 && uniqueCandidates.length > 0) {
+    // Strict 90% territory rule: NO nation (AI or player) may annex territory below 90% occupied balance
+    if (
+      winnerTerrBalance >= PEACE_TERRITORY_DEMAND_MIN_SCORE &&
+      uniqueCandidates.length > 0
+    ) {
       for (const cand of uniqueCandidates) {
         if (demandedIds.length >= maxProvsByScore) break;
         const isOccByWinnerSide =
@@ -528,6 +544,23 @@ export function buildEnemyPeaceDictateOffer(params: {
   const winner = nations[winnerNationId];
   const player = nations[playerNationId];
   if (!winner || !player) return null;
+
+  const winnerTerrBalance = calculateWarPeaceBudget(
+    war,
+    winnerNationId,
+    territories,
+    playerNationId
+  ).warBalanceScore;
+  const winnerWarScoreFromWar =
+    war.attackerId === winnerNationId || war.attackers?.includes(winnerNationId)
+      ? war.attackerWarScore
+      : -war.attackerWarScore;
+  if (
+    Math.max(winnerTerrBalance, winnerWarScoreFromWar) <
+    PEACE_TERRITORY_DEMAND_MIN_SCORE
+  ) {
+    return null;
+  }
 
   const winnerPersonality = resolveNationAiPersonality(winner, territories);
   const winningSideIds = new Set<string>(

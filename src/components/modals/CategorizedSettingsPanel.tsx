@@ -336,15 +336,15 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
             <button
               type="button"
               data-testid="toggle-annual-newspaper-btn"
-              aria-pressed={settings.autoOpenAnnualNewspaper ?? true}
+              aria-pressed={settings.autoOpenAnnualNewspaper ?? false}
               onClick={() => {
                 sound.playClick();
                 onUpdateSettings({
-                  autoOpenAnnualNewspaper: !(settings.autoOpenAnnualNewspaper ?? true),
+                  autoOpenAnnualNewspaper: !(settings.autoOpenAnnualNewspaper ?? false),
                 });
               }}
               className={`w-full min-h-[50px] p-3 rounded-xl border text-left flex items-center justify-between gap-3 transition-colors cursor-pointer ${
-                (settings.autoOpenAnnualNewspaper ?? true)
+                (settings.autoOpenAnnualNewspaper ?? false)
                   ? 'bg-[#26211a] border-[#c89d54]/60 text-[#f0e6d2]'
                   : 'bg-[#1c1814] border-[#342d24] text-[#b2a58f]'
               }`}
@@ -355,19 +355,19 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
                   <span>{t('settings.annualNewspaperTitle')}</span>
                 </div>
                 <div className="text-[11px] text-[#b2a58f] mt-0.5">
-                  {(settings.autoOpenAnnualNewspaper ?? true)
+                  {(settings.autoOpenAnnualNewspaper ?? false)
                     ? t('settings.annualNewspaperOnDesc')
                     : t('settings.annualNewspaperOffDesc')}
                 </div>
               </div>
               <span
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 ${
-                  (settings.autoOpenAnnualNewspaper ?? true)
+                  (settings.autoOpenAnnualNewspaper ?? false)
                     ? 'bg-[#c89d54] text-[#110f0d]'
                     : 'bg-[#2b251e] text-[#cfc3ae]'
                 }`}
               >
-                {(settings.autoOpenAnnualNewspaper ?? true)
+                {(settings.autoOpenAnnualNewspaper ?? false)
                   ? t('common.on')
                   : t('common.off')}
               </span>

@@ -1401,7 +1401,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.6.0 button opens VersionAndRoadmapMod
     '../engine/core/terrainAndRulerHelpers'
   );
 
-  assert.equal(APP_VERSION, '1.6.2');
+  assert.equal(APP_VERSION, '1.6.4');
   assert.equal(APP_CREATOR, 'Kadir');
   assert.ok(
     getNationRulerName('792', 'WW2_1934').includes('Atatürk'),
@@ -1430,8 +1430,8 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.6.0 button opens VersionAndRoadmapMod
   ) as HTMLButtonElement | null;
   assert.ok(versionBtn, 'Main menu (i) version button must render');
   assert.ok(
-    versionBtn.textContent?.includes('v1.6.2'),
-    'Main menu (i) button must display v1.6.2'
+    versionBtn.textContent?.includes('v1.6.4'),
+    'Main menu (i) button must display v1.6.4'
   );
 
   await act(async () => {
@@ -1976,7 +1976,7 @@ test('E2E UI Flow 11 (v1.5.0): AoH3 1-click country flag shortcuts open NationDi
     '[data-testid="modal-quota-strip"]'
   );
   assert.ok(modalQuota, 'NationDiplomacyModal must render quota strip');
-  assert.match(modalQuota.textContent || '', /Müttefik\s+\d+\/\d+/);
+  assert.match(modalQuota.textContent || '', /(Müttefik|İttifak)\s+\d+\/\d+/);
 
   const renewBtn = modalView.container.querySelector(
     '[data-testid="modal-renew-alliance-btn"]'
@@ -1984,6 +1984,16 @@ test('E2E UI Flow 11 (v1.5.0): AoH3 1-click country flag shortcuts open NationDi
   assert.ok(renewBtn, 'Allied NationDiplomacyModal must render Paktı Uzat (+5y) button');
   await act(async () => {
     renewBtn.click();
+  });
+  const proposalSubmitBtn = modalView.container.querySelector(
+    '[data-testid="proposal-submit-btn"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(
+    proposalSubmitBtn,
+    'Clicking Paktı Uzat must open DiplomaticProposalModal with acceptance bar'
+  );
+  await act(async () => {
+    proposalSubmitBtn.click();
   });
   assert.equal(renewedTarget, '300');
   await modalView.unmount();
@@ -2133,7 +2143,7 @@ test('E2E UI Flow 12: FullScreenTechTreeModal renders all 12 eras (96 techs), SV
   await viewWithActive.unmount();
 });
 
-test('E2E UI Flow 13 (v1.6.0): LegacyFullscreenModal renders 4 AoH3 panoramic branch strips × 4 slices (16 legacies, X/48) with higher costs', async () => {
+test('E2E UI Flow 13 (v1.6.3): LegacyFullscreenModal renders 4 panoramic branch strips × 4 slices (16 legacies × 5 tiers = X/80) with 5-tier progression', async () => {
   ensureHappyDomInstalled();
   const { useGameStore } = await import('../store/useGameStore');
   const { LegacyFullscreenModal } = await import(
@@ -2171,7 +2181,7 @@ test('E2E UI Flow 13 (v1.6.0): LegacyFullscreenModal renders 4 AoH3 panoramic br
   assert.equal(slices.length, 16, 'LegacyFullscreenModal must render 16 legacy panoramic slices');
   assert.match(
     modal.container.querySelector('[data-testid="legacy-fullscreen-unlocked-total"]')?.textContent || '',
-    /0\/48/
+    /0\/80/
   );
 
   const unlockBtn = modal.container.querySelector(
@@ -2187,3 +2197,748 @@ test('E2E UI Flow 13 (v1.6.0): LegacyFullscreenModal renders 4 AoH3 panoramic br
   assert.equal(afterNation.legacyPoints, 45);
   await modal.unmount();
 });
+
+test('E2E UI Flow 14 (v1.6.3): VersionModal offline cache guard + DiplomaticAlertRibbon side-by-side flags & press-and-hold previews', async () => {
+  ensureHappyDomInstalled();
+  const { useGameStore } = await import('../store/useGameStore');
+  const { VersionAndRoadmapModal } = await import(
+    '../components/modals/VersionAndRoadmapModal'
+  );
+  const { DiplomaticAlertRibbon } = await import(
+    '../components/hud/DiplomaticAlertRibbon'
+  );
+
+  // 1. Offline guard inside VersionAndRoadmapModal
+  const originalOnlineDescriptor = Object.getOwnPropertyDescriptor(
+    globalThis.navigator,
+    'onLine'
+  );
+  Object.defineProperty(globalThis.navigator, 'onLine', {
+    value: false,
+    configurable: true,
+  });
+
+  try {
+    const verModal = await mountComponent(
+      React.createElement(VersionAndRoadmapModal, {
+        isOpen: true,
+        onClose: () => {},
+      })
+    );
+    const refreshBtn = verModal.container.querySelector(
+      '[data-testid="version-cache-refresh-btn"]'
+    ) as HTMLButtonElement | null;
+    assert.ok(refreshBtn, 'Cache refresh button must render');
+    assert.equal(
+      refreshBtn.disabled,
+      true,
+      'Cache refresh button must be disabled offline to prevent PWA lockout'
+    );
+    const guardAlert = verModal.container.querySelector(
+      '[data-testid="version-offline-guard-alert"]'
+    );
+    assert.ok(guardAlert, 'Offline guard warning banner must appear when offline');
+    assert.doesNotMatch(
+      verModal.container.textContent || '',
+      /AoH3|Age of History/i,
+      'Visible changelog modal must contain zero AoH3 references'
+    );
+    await verModal.unmount();
+  } finally {
+    if (originalOnlineDescriptor) {
+      Object.defineProperty(
+        globalThis.navigator,
+        'onLine',
+        originalOnlineDescriptor
+      );
+    } else {
+      Object.defineProperty(globalThis.navigator, 'onLine', {
+        value: true,
+        configurable: true,
+      });
+    }
+  }
+
+  // 2. DiplomaticAlertRibbon side-by-side accumulation + press-and-hold previews
+  useGameStore.getState().selectScenarioMode('WW2_1934');
+  useGameStore.getState().selectPlayerNation('792');
+  useGameStore.getState().startNewGame();
+  const s = useGameStore.getState();
+
+  const responded: Array<{ accept: boolean; id: string }> = [];
+  let inspectedNation: string | null = null;
+
+  const ribbonView = await mountComponent(
+    React.createElement(DiplomaticAlertRibbon, {
+      playerNationId: '792',
+      nations: s.nations,
+      territories: s.territories,
+      relations: s.relations,
+      wars: s.wars,
+      tick: s.tick + 10,
+      justifications: [
+        {
+          id: 'threat-rus-792',
+          attackerId: '643',
+          targetNationId: '792',
+          startedTick: s.tick,
+          durationDays: 30,
+          readyTick: s.tick + 30,
+          status: 'PREPARING',
+          calledAllyIds: [],
+        },
+      ],
+      offers: [
+        {
+          id: 'offer-deu-trade',
+          fromNationId: '276',
+          kind: 'TRADE',
+          message: 'Ticaret antlaşması öneriyor.',
+          createdTick: s.tick,
+          expiresTick: s.tick + 90,
+        },
+        {
+          id: 'offer-gbr-gift',
+          fromNationId: '826',
+          kind: 'TRIBUTE_GIFT',
+          message: 'İyi niyet altını gönderiyor.',
+          goldGift: 320,
+          createdTick: s.tick,
+          expiresTick: s.tick + 90,
+        },
+      ],
+      onRespondOffer: (accept, offerId) => {
+        responded.push({ accept, id: offerId });
+      },
+      onInspectNation: (nid) => {
+        inspectedNation = nid;
+      },
+    })
+  );
+
+  const threatFlag = ribbonView.container.querySelector(
+    '[data-testid="incoming-war-threat-643"]'
+  ) as HTMLButtonElement | null;
+  const offerFlagDeu = ribbonView.container.querySelector(
+    '[data-testid="diplomatic-offer-flag-276"]'
+  ) as HTMLButtonElement | null;
+  const offerFlagGbr = ribbonView.container.querySelector(
+    '[data-testid="diplomatic-offer-flag-826"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(threatFlag && offerFlagDeu && offerFlagGbr, 'All 3 flag badges must accumulate side-by-side');
+
+  // Press-and-hold on war threat flag shows "Savaşa Hazırlan"
+  await act(async () => {
+    threatFlag.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 290));
+  });
+  const holdTooltip = ribbonView.container.querySelector(
+    '[data-testid="war-threat-hold-tooltip-643"]'
+  );
+  assert.ok(holdTooltip, 'Hold on war-threat flag must reveal tooltip');
+  assert.match(holdTooltip.textContent || '', /Savaşa Hazırlan/);
+
+  await act(async () => {
+    threatFlag.dispatchEvent(new window.Event('pointerup', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 80));
+    threatFlag.click();
+  });
+
+  const threatCard = ribbonView.container.querySelector(
+    '[data-testid="war-threat-hud-card"]'
+  );
+  assert.ok(threatCard, 'Clicking threat flag must open War Threat HUD card');
+  assert.match(
+    threatCard.textContent || '',
+    /size karşı savaş sebebi aramaya başladı! Komutanım hazırlanmalıyız!/
+  );
+
+  // Click diplomatic offer flag -> opens offer card, press-and-hold on Kabul Et shows concrete reward
+  await act(async () => {
+    offerFlagGbr.click();
+  });
+  const offerBanner = ribbonView.container.querySelector(
+    '[data-testid="diplomatic-offer-banner"]'
+  );
+  assert.ok(offerBanner, 'Clicking offer flag must open Diplomatic Offer HUD card');
+
+  const acceptBtn = ribbonView.container.querySelector(
+    '[data-testid="diplomatic-offer-accept"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(acceptBtn);
+
+  await act(async () => {
+    acceptBtn.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 290));
+  });
+  const previewBox = ribbonView.container.querySelector(
+    '[data-testid="accept-offer-preview-tooltip"]'
+  );
+  assert.ok(previewBox, 'Hold on Kabul Et must reveal reward preview box');
+  assert.match(previewBox.textContent || '', /320 Altın/);
+  assert.match(previewBox.textContent || '', /\+12 İlişki/);
+
+  // Clear hold ref cleanly after pointerup then single-click Kabul Et
+  await act(async () => {
+    acceptBtn.dispatchEvent(new window.Event('pointerup', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 80));
+    acceptBtn.click();
+  });
+  assert.deepEqual(responded, [{ accept: true, id: 'offer-gbr-gift' }]);
+  assert.equal(inspectedNation, null);
+
+  await ribbonView.unmount();
+});
+
+test('E2E UI Flow 15 (Adım 2): Minimap Annual Newspaper Notification Badge + Province Army Composition Strip + Nation Overview Painted Emblems', async () => {
+  ensureHappyDomInstalled();
+  const { useGameStore } = await import('../store/useGameStore');
+  const { WorldEventToastStack } = await import(
+    '../components/hud/WorldEventToastStack'
+  );
+  const { SelectedProvinceBar } = await import(
+    '../components/hud/SelectedProvinceBar'
+  );
+  const { NationDiplomacyModal } = await import(
+    '../components/modals/NationDiplomacyModal'
+  );
+
+  useGameStore.getState().selectScenarioMode('EMPIRES_1440');
+  useGameStore.getState().selectPlayerNation('792');
+  useGameStore.getState().startNewGame();
+
+  // 1. Annual Newspaper badge above minimap renders unread count and opens AnnualNewspaperModal on click
+  const s0 = useGameStore.getState();
+  assert.equal(s0.settings.autoOpenAnnualNewspaper, false);
+
+  const stackView = await mountComponent(
+    React.createElement(WorldEventToastStack, {
+      newsEvents: s0.newsEvents,
+      toastMessage: null,
+      unreadNewspaperCount: 2,
+      latestNewspaperYear: 1442,
+      onOpenNewsFeed: () => {},
+      onOpenAnnualNewspaper: () => useGameStore.getState().openAnnualNewspaperModal(),
+    })
+  );
+  const badgeBtn = stackView.container.querySelector(
+    '[data-testid="minimap-newspaper-badge"]'
+  ) as HTMLButtonElement | null;
+  const countSpan = stackView.container.querySelector(
+    '[data-testid="minimap-newspaper-unread-count"]'
+  );
+  assert.ok(badgeBtn && countSpan, 'Minimap annual newspaper badge and unread counter must render');
+  assert.equal(countSpan.textContent, '2');
+  await act(async () => {
+    badgeBtn.click();
+  });
+  assert.equal(useGameStore.getState().showAnnualNewspaperModal, true);
+  await stackView.unmount();
+
+  // 2. SelectedProvinceBar renders 3-card visual army composition strip (Infantry, Cavalry/Armor, Siege/Artillery)
+  const capTerr = s0.territories['792'];
+  const barView = await mountComponent(
+    React.createElement(SelectedProvinceBar, {
+      territory: capTerr,
+      playerNationId: '792',
+      nations: s0.nations,
+      territories: s0.territories,
+      relations: s0.relations,
+      wars: s0.wars,
+      tick: s0.tick,
+      gameMode: s0.gameMode,
+      fogOfWarEnabled: false,
+      armyOrderSourceId: null,
+      moveRatio: 1,
+      onSetMoveRatio: () => {},
+      onStartArmyOrder: () => {},
+      onQuickRecruitInfantry: () => {},
+      onSelectTerritory: () => {},
+      onOpenFullDrawer: () => {},
+      onInspectNation: () => {},
+      onClear: () => {},
+    })
+  );
+  const compStrip = barView.container.querySelector(
+    '[data-testid="province-army-composition-strip"]'
+  );
+  assert.ok(compStrip, 'SelectedProvinceBar must render 3-card province army composition strip');
+  assert.ok(barView.container.querySelector('[data-testid="province-unit-card-infantry"]'));
+  assert.ok(barView.container.querySelector('[data-testid="province-unit-card-armor"]'));
+  assert.ok(barView.container.querySelector('[data-testid="province-unit-card-air_drone"]'));
+  await barView.unmount();
+
+  // 3. NationDiplomacyModal Overview tab shows painted emblem tiles for Legacy (X/80) and Aggressive Expansion (%X)
+  useGameStore.setState((st) => ({
+    nations: {
+      ...st.nations,
+      '300': {
+        ...st.nations['300'],
+        aggressiveExpansion: 34,
+        civilizationLegacies: { IMPERIAL_PROSPERITY: 4, DIPLOMATIC_CORPS: 2 },
+      },
+    },
+  }));
+  const st1 = useGameStore.getState();
+  const diploModal = await mountComponent(
+    React.createElement(NationDiplomacyModal, {
+      isOpen: true,
+      inspectedNationId: '300',
+      playerNationId: '792',
+      nations: st1.nations,
+      territories: st1.territories,
+      relations: st1.relations,
+      wars: st1.wars,
+      movements: st1.movements,
+      tick: st1.tick,
+      gameMode: st1.gameMode,
+      onClose: () => {},
+      onSelectInspectedNation: () => {},
+      onSelectTerritory: () => {},
+      onSetActiveTab: () => {},
+      onDiplomaticAction: () => {},
+      onPeaceDeal: () => {},
+    })
+  );
+  const legacyEmblem = diploModal.container.querySelector(
+    '[data-testid="emblem-stat-legacy"]'
+  );
+  const aeEmblem = diploModal.container.querySelector(
+    '[data-testid="emblem-stat-ae"]'
+  );
+  assert.ok(legacyEmblem, 'NationOverviewTab must render legacy count emblem (6/80)');
+  assert.match(legacyEmblem.textContent || '', /6\/80/);
+  assert.ok(aeEmblem, 'NationOverviewTab must render Aggressive Expansion emblem (%34)');
+  assert.match(aeEmblem.textContent || '', /%34/);
+  await diploModal.unmount();
+});
+
+test('E2E UI Flow 16: UnifiedWarAndPeaceModal renders SVG PeaceTheaterMap, locks <90% territory demands, suggests border-nearest on "Öner", and controls ally sharing', async () => {
+  ensureHappyDomInstalled();
+  const { UnifiedWarAndPeaceModal } = await import(
+    '../components/modals/UnifiedWarAndPeaceModal'
+  );
+
+  const nations: Record<string, any> = {
+    PLR: { id: 'PLR', name: 'Türkiye', color: '#dc2626', flagCode: 'TR', treasury: 2000, stability: 80, aggressiveExpansion: 0, unlockedTechs: [], enactedReforms: [], capitalTerritoryId: 'P1' },
+    ALLY: { id: 'ALLY', name: 'Azerbaycan', color: '#0284c7', flagCode: 'AZ', treasury: 1000, stability: 80, aggressiveExpansion: 0, unlockedTechs: [], enactedReforms: [], capitalTerritoryId: 'A1' },
+    IRN: { id: 'IRN', name: 'İran', color: '#16a34a', flagCode: 'IR', treasury: 900, stability: 75, aggressiveExpansion: 0, unlockedTechs: [], enactedReforms: [], capitalTerritoryId: 'I1' },
+  };
+  const makeTerr = (id: string, name: string, ownerId: string, neighbors: string[], coords: [number, number], opts?: Record<string, any>) => ({
+    id,
+    name,
+    ownerId,
+    coreOwnerId: opts?.coreOwnerId ?? ownerId,
+    neighbors,
+    centroid: coords,
+    baseGdp: 10,
+    population: 100,
+    garrison: 2500,
+    unrest: 5,
+    assimilation: 100,
+    isCapital: Boolean(opts?.isCapital),
+    isOccupied: Boolean(opts?.isOccupied),
+    occupiedFromId: opts?.occupiedFromId,
+    buildings: { farm: 0, market: 0, barrack: 0, university: 0, fort: 0, arsenal: 0, factory: 0, port: 0, monument: 0, nationalMuseum: 0 },
+  });
+
+  const features: any[] = [
+    { id: 'P1', geometry: { type: 'Polygon', coordinates: [[[42, 38], [44, 38], [44, 40], [42, 40], [42, 38]]] } },
+    { id: 'I1', geometry: { type: 'Polygon', coordinates: [[[44, 38], [46, 38], [46, 40], [44, 40], [44, 38]]] } },
+    { id: 'I2', geometry: { type: 'Polygon', coordinates: [[[46, 38], [48, 38], [48, 40], [46, 40], [46, 38]]] } },
+    { id: 'I3', geometry: { type: 'Polygon', coordinates: [[[48, 38], [50, 38], [50, 40], [48, 40], [48, 38]]] } },
+  ];
+
+  // 1. At 2/3 occupied (67% < 90%): locked despite high war.attackerWarScore (85)
+  const terr67: Record<string, any> = {
+    P1: makeTerr('P1', 'Van', 'PLR', ['I1'], [43, 39], { isCapital: true }),
+    A1: makeTerr('A1', 'Bakü', 'ALLY', ['I3'], [49, 41], { isCapital: true }),
+    I1: makeTerr('I1', 'Tebriz', 'PLR', ['P1', 'I2'], [45, 39], { coreOwnerId: 'IRN', isOccupied: true, occupiedFromId: 'IRN' }),
+    I2: makeTerr('I2', 'Tahran', 'ALLY', ['I1', 'I3'], [47, 39], { coreOwnerId: 'IRN', isOccupied: true, occupiedFromId: 'IRN', isCapital: true }),
+    I3: makeTerr('I3', 'Meşhed', 'IRN', ['I2', 'A1'], [49, 39]),
+  };
+  const war: any = {
+    id: 'w_ui_peace',
+    name: 'Türkiye - İran Savaşı',
+    attackerId: 'PLR',
+    defenderId: 'IRN',
+    attackers: ['PLR', 'ALLY'],
+    defenders: ['IRN'],
+    startedTick: 1,
+    attackerWarScore: 85,
+    casualtiesAttacker: 500,
+    casualtiesDefender: 8000,
+  };
+
+  let submittedReq: any = null;
+  const lockedModal = await mountComponent(
+    React.createElement(UnifiedWarAndPeaceModal, {
+      war,
+      playerWars: [war],
+      playerNationId: 'PLR',
+      nations,
+      territories: terr67,
+      features,
+      relations: {},
+      movements: [],
+      tick: 25,
+      onSelectWar: () => {},
+      onCallAllyToWar: () => {},
+      onResolvePeaceConference: (req) => {
+        submittedReq = req;
+      },
+      onClose: () => {},
+    })
+  );
+
+  assert.ok(lockedModal.container.querySelector('[data-testid="peace-theater-map"]'), 'SVG PeaceTheaterMap must render');
+  const thresholdBanner = lockedModal.container.querySelector('[data-testid="peace-threshold-banner"]');
+  assert.match(thresholdBanner?.textContent || '', /%90/);
+  const suggestBtnLocked = lockedModal.container.querySelector('[data-testid="peace-suggest-btn"]') as HTMLButtonElement | null;
+  assert.equal(suggestBtnLocked?.disabled, true, '"Öner" must be disabled below 90% territory score');
+  const provBtnLocked = lockedModal.container.querySelector('[data-testid="peace-province-btn-I1"]') as HTMLButtonElement | null;
+  assert.equal(provBtnLocked?.disabled, true, 'Manual province buttons must be disabled below 90%');
+  await lockedModal.unmount();
+
+  // 2. At 3/3 occupied (100% >= 90%): "Öner" selects Tebriz (I1) first, ally toggles work, and submits clean PeaceConferenceRequest
+  const terr100: Record<string, any> = {
+    ...terr67,
+    I3: makeTerr('I3', 'Meşhed', 'ALLY', ['I2', 'A1'], [49, 39], { coreOwnerId: 'IRN', isOccupied: true, occupiedFromId: 'IRN' }),
+  };
+  const openModal = await mountComponent(
+    React.createElement(UnifiedWarAndPeaceModal, {
+      war,
+      playerWars: [war],
+      playerNationId: 'PLR',
+      nations,
+      territories: terr100,
+      features,
+      relations: {},
+      movements: [],
+      tick: 30,
+      onSelectWar: () => {},
+      onCallAllyToWar: () => {},
+      onResolvePeaceConference: (req) => {
+        submittedReq = req;
+      },
+      onClose: () => {},
+    })
+  );
+
+  const suggestBtn = openModal.container.querySelector('[data-testid="peace-suggest-btn"]') as HTMLButtonElement;
+  assert.equal(suggestBtn.disabled, false);
+  await act(async () => {
+    suggestBtn.click();
+  });
+
+  // Switch ally sharing toggle off/on and verify clicking peace-recipient-I2 cycles recipient
+  const recipI2 = openModal.container.querySelector('[data-testid="peace-recipient-I2"]') as HTMLButtonElement;
+  assert.match(recipI2.textContent || '', /Bana/, 'Default recipient must be player ("Bana")');
+  await act(async () => {
+    recipI2.click();
+  });
+  assert.match(recipI2.textContent || '', /Azerbaycan/, 'Clicking recipient button must assign province to ally');
+
+  const signBtn = openModal.container.querySelector('[data-testid="peace-sign-demands-btn"]') as HTMLButtonElement;
+  assert.equal(signBtn.disabled, false);
+  await act(async () => {
+    signBtn.click();
+  });
+
+  assert.ok(submittedReq, 'Signing peace conference must invoke onResolvePeaceConference');
+  assert.equal(submittedReq.mode, 'PEACE_DEMANDS');
+  assert.ok(submittedReq.demandedTerritoryIds.includes('I1'), '"Öner" must include border-adjacent Tebriz (I1)');
+  assert.equal(submittedReq.grantAllyOccupationsToAllies, false);
+  assert.equal(submittedReq.recipientByTerritoryId?.I2, 'ALLY');
+  await openModal.unmount();
+});
+
+test('E2E UI Flow 17: WorldRankingsSection displays 8 sort tabs and multi-pillar breakdown (Legacies, Tech Advantages, 6 Institutions, Buildings, Regiment Limit, Monthly Science)', async () => {
+  ensureHappyDomInstalled();
+  const { WorldRankingsSection } = await import(
+    '../components/drawers/military/WorldRankingsSection'
+  );
+
+  const playerNation: any = {
+    id: '792',
+    name: 'Türkiye',
+    color: '#dc2626',
+    flagCode: 'TR',
+    treasury: 2500,
+    stability: 82,
+    aggressiveExpansion: 14,
+    unlockedTechs: ['adm_1', 'eco_1', 'sci_1'],
+    enactedReforms: ['ref_welfare_state'],
+    capitalTerritoryId: '792',
+    manpower: 28000,
+  };
+  const rivalNation: any = {
+    id: '276',
+    name: 'Almanya',
+    color: '#374151',
+    flagCode: 'DE',
+    treasury: 4800,
+    stability: 85,
+    aggressiveExpansion: 25,
+    unlockedTechs: ['adm_1', 'eco_1', 'sci_1', 'mil_1'],
+    enactedReforms: [],
+    capitalTerritoryId: '276',
+    manpower: 42000,
+  };
+
+  const rankedList: any[] = [
+    {
+      nation: playerNation,
+      ownedCount: 12,
+      army: 32000,
+      manpower: 28000,
+      currentRegiments: 32,
+      regimentLimit: 45,
+      limitTroops: 45000,
+      gdp: 420,
+      totalEconomy: 510,
+      totalProvinceEconomyInvested: 14,
+      totalNationalInvestmentTiers: 9,
+      investmentBreakdown: {
+        capitalInvestmentTier: 2,
+        justicePalaceTier: 1,
+        economyInvestmentTier: 2,
+        researchInvestmentTier: 2,
+        militaryAcademyTier: 1,
+        logisticsInvestmentTier: 1,
+      },
+      totalBuildings: 27,
+      scienceBuildingLevels: 8,
+      economyBuildingLevels: 11,
+      militaryBuildingLevels: 8,
+      techLevel: 3.4,
+      maxTechLevel: 12,
+      unlockedTechCount: 3,
+      totalTechCount: 28,
+      monthlyResearch: 19.5,
+      maxMonthlyResearchCap: 35,
+      unlockedLegacyTiers: 6,
+      maxLegacyTiers: 80,
+      unlockedLegacies: [
+        {
+          id: 'CENTRALIZED_COMMAND',
+          name: 'Merkezi Komuta',
+          branch: 'ADMINISTRATION',
+          tier: 3,
+          maxTier: 5,
+        },
+        {
+          id: 'INNOVATION_HUBS',
+          name: 'Yenilik Merkezleri',
+          branch: 'ECONOMY',
+          tier: 3,
+          maxTier: 5,
+        },
+      ],
+      monthlyLegacyGain: 4.5,
+      techAdvantageTiers: 4,
+      maxTechAdvantageTiers: 60,
+      techAdvantagePoints: 2,
+      unlockedAdvantages: [
+        {
+          id: 'RESEARCH_EFFICIENCY',
+          name: 'Araştırma Verimliliği',
+          shortLabel: 'Bilim Verimi',
+          category: 'SCIENCE',
+          tier: 4,
+          maxTier: 12,
+        },
+      ],
+      enactedReformsCount: 1,
+      capitalLevel: 2,
+      prestige: 185,
+      score: 940,
+    },
+    {
+      nation: rivalNation,
+      ownedCount: 16,
+      army: 40000,
+      manpower: 42000,
+      currentRegiments: 40,
+      regimentLimit: 55,
+      limitTroops: 55000,
+      gdp: 560,
+      totalEconomy: 620,
+      totalProvinceEconomyInvested: 10,
+      totalNationalInvestmentTiers: 6,
+      investmentBreakdown: {
+        capitalInvestmentTier: 1,
+        justicePalaceTier: 1,
+        economyInvestmentTier: 1,
+        researchInvestmentTier: 1,
+        militaryAcademyTier: 1,
+        logisticsInvestmentTier: 1,
+      },
+      totalBuildings: 22,
+      scienceBuildingLevels: 6,
+      economyBuildingLevels: 9,
+      militaryBuildingLevels: 7,
+      techLevel: 4.0,
+      maxTechLevel: 12,
+      unlockedTechCount: 4,
+      totalTechCount: 28,
+      monthlyResearch: 22.0,
+      maxMonthlyResearchCap: 40,
+      unlockedLegacyTiers: 2,
+      maxLegacyTiers: 80,
+      unlockedLegacies: [],
+      monthlyLegacyGain: 3.0,
+      techAdvantageTiers: 1,
+      maxTechAdvantageTiers: 60,
+      techAdvantagePoints: 0,
+      unlockedAdvantages: [],
+      enactedReformsCount: 0,
+      capitalLevel: 1,
+      prestige: 170,
+      score: 880,
+    },
+  ];
+
+  let activeSort = 'SCORE';
+  const mounted = await mountComponent(
+    React.createElement(WorldRankingsSection, {
+      playerNation,
+      territories: {},
+      gameMode: 'WW2_1934',
+      rankedList,
+      playerRankIndex: 0,
+      rankingSortBy: 'SCORE',
+      onChangeRankingSortBy: (s) => {
+        activeSort = s;
+      },
+      onSelectTerritory: () => {},
+    })
+  );
+
+  // Verify new sort tabs (Miras / İnşaat) exist and fire change callback
+  const legacyTab = mounted.container.querySelector('[data-testid="power-rank-sort-LEGACY"]') as HTMLButtonElement | null;
+  const buildingsTab = mounted.container.querySelector('[data-testid="power-rank-sort-BUILDINGS"]') as HTMLButtonElement | null;
+  assert.ok(legacyTab, 'WorldRankingsSection must render Miras sort tab');
+  assert.ok(buildingsTab, 'WorldRankingsSection must render İnşaat sort tab');
+  await act(async () => {
+    legacyTab.click();
+  });
+  assert.equal(activeSort, 'LEGACY');
+
+  // Verify player breakdown panel is expanded by default and renders every requested metric
+  const detailsPanel = mounted.container.querySelector('[data-testid="power-rank-details-792"]');
+  assert.ok(detailsPanel, 'Player breakdown panel must render');
+  const txt = detailsPanel.textContent || '';
+  assert.match(txt, /Merkezi Komuta/, 'Must display unlocked Civilization Legacy name');
+  assert.match(txt, /Araştırma Verimliliği|Bilim Verimi/, 'Must display unlocked Tech Advantage name');
+  assert.match(txt, /Alay:\s*32\/45/, 'Must display Regiment Limit usage');
+  assert.match(txt, /\+19\.5\/35|\+20\/ay/, 'Must display monthly research output');
+  assert.match(txt, /27 Bina/, 'Must display total constructed buildings');
+  assert.match(txt, /9 Kurum Sv\./, 'Must display 6 permanent national investments total tiers');
+  await mounted.unmount();
+});
+
+test('E2E UI Flow 18: AoH3CouncilModal shows Aggressive Expansion meter and renders Religion SVG without raw Unicode emoji', async () => {
+  ensureHappyDomInstalled();
+  const { AoH3CouncilModal } = await import(
+    '../components/modals/AoH3CouncilModal'
+  );
+
+  const playerNation: any = {
+    id: '792',
+    name: 'Türkiye',
+    color: '#dc2626',
+    flagCode: 'TR',
+    treasury: 3200,
+    stability: 78,
+    aggressiveExpansion: 78,
+    prestige: 140,
+    legacyPoints: 45,
+    researchPoints: 30,
+    manpower: 24000,
+    ideology: 'DEMOCRACY',
+    religion: 'SUNNI',
+    unlockedTechs: ['adm_1'],
+    enactedReforms: [],
+    capitalTerritoryId: '792',
+    advisors: {},
+  };
+
+  const mounted = await mountComponent(
+    React.createElement(AoH3CouncilModal, {
+      playerNation,
+      nations: { '792': playerNation },
+      territories: {
+        '792': {
+          id: '792',
+          name: 'Ankara',
+          ownerId: '792',
+          coreOwnerId: '792',
+          neighbors: [],
+          centroid: [32.8, 39.9],
+          baseGdp: 60,
+          population: 200,
+          garrison: 8000,
+          unrest: 0,
+          assimilation: 100,
+          isCapital: true,
+          buildings: {
+            factory: 1,
+            tradeHub: 0,
+            supplyDepot: 0,
+            shipyard: 0,
+            mint: 0,
+            granary: 0,
+            school: 0,
+            highSchool: 0,
+            university: 0,
+            observatory: 0,
+            capitalPalace: 0,
+            monument: 0,
+            nationalMuseum: 0,
+            barracks: 0,
+            armyHearth: 0,
+            fortress: 0,
+            artilleryFoundry: 0,
+            courthouse: 0,
+            roadNetwork: 0,
+          },
+        } as any,
+      },
+      tick: 40,
+      gameMode: 'WW2_1934',
+      playerWorldRank: 9,
+      onClose: () => {},
+      onHireCourtAdvisor: () => {},
+      onPromoteCourtAdvisor: () => {},
+      onDismissCourtAdvisor: () => {},
+      onSetBattleDoctrine: () => {},
+      onChangeStateReligion: () => {},
+      onChangeIdeology: () => {},
+      onEnactReform: () => {},
+      onFormEmpire: () => {},
+      onUpgradeNationalTaxInfrastructure: () => {},
+      onInvestInResearchAcademy: () => {},
+      onInvestInMilitaryAcademy: () => {},
+      onInvestInLogisticsMobilization: () => {},
+      onInvestInCapitalDevelopment: () => {},
+      onOpenTechTree: () => {},
+      onOpenLegacyModal: () => {},
+      onOpenAdvantages: () => {},
+      onOpenReformsDrawer: () => {},
+      onOpenWorldRankings: () => {},
+    })
+  );
+
+  const aeWidget = mounted.container.querySelector('[data-testid="council-aggressive-expansion"]');
+  assert.ok(aeWidget, 'Council modal must display Aggressive Expansion card');
+  assert.match(aeWidget.textContent || '', /Agresif Genişleme/);
+  assert.match(aeWidget.textContent || '', /78\/100/);
+  assert.match(aeWidget.textContent || '', /Koalisyon Tehlikesi/);
+  assert.ok(mounted.container.querySelector('svg'), 'Council religion & vector glyphs must render SVGs');
+  await mounted.unmount();
+});
+
+
+
+

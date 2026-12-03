@@ -3,6 +3,10 @@ import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
 import './index.css';
 import { checkAndAutoApplyRemoteVersion } from './utils/pwaUpdateManager';
+import { installSafeDomMutationGuard } from './utils/safeDomMutationGuard';
+
+// Guard against Safari/Chrome page translation or extensions mutating React-managed text nodes
+installSafeDomMutationGuard();
 
 // Check live /version.json when online so stale PWA caches self-heal automatically
 void checkAndAutoApplyRemoteVersion();

@@ -19,6 +19,7 @@ import { cleanNationName } from '../../utils/formatters';
 import { applyEnemyPeaceDictateDomain } from '../../engine/ai/aiPeaceSettlements';
 import { recordTimelapseProgress } from '../../engine/timelapseEngine';
 import { sound } from '../../utils/soundEngine';
+import { tryDispatchOnlineAction } from '../../multiplayer/multiplayerBridge';
 import {
   evaluateCampaignOutcome,
   GameStoreSlice,
@@ -27,6 +28,7 @@ import {
 
 type DiplomacyAndWarSliceKeys =
   | 'incomingDiplomaticOffer'
+  | 'incomingDiplomaticOffers'
   | 'pendingEnemyPeaceDictate'
   | 'postPeaceAssimilationPrompt'
   | 'showAssimilationModal'
@@ -59,6 +61,7 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
   Pick<GameStoreState, DiplomacyAndWarSliceKeys>
 > = (set, get) => ({
   incomingDiplomaticOffer: null,
+  incomingDiplomaticOffers: [],
   pendingEnemyPeaceDictate: null,
   postPeaceAssimilationPrompt: null,
   showAssimilationModal: false,
@@ -102,6 +105,16 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
     }),
 
   confirmWarDeclaration: (targetNationId, calledAllyIds) => {
+    if (
+      tryDispatchOnlineAction({
+        type: 'CONFIRM_WAR_DECLARATION',
+        targetNationId,
+        calledAllyIds,
+      })
+    ) {
+      set({ pendingWarDeclarationTargetId: null });
+      return;
+    }
     const s = get();
     const totalPlayerGarrison = Object.values(s.territories)
       .filter((t) => t.ownerId === s.playerNationId)
@@ -267,6 +280,9 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
     });
 
     const warStarted = Boolean(patch.wars && patch.wars.length > s.wars.length);
+    const remainingOffersAfterWar = warStarted
+      ? s.incomingDiplomaticOffers.filter((o) => o.fromNationId !== just.targetNationId)
+      : s.incomingDiplomaticOffers;
     set({
       ...(warStarted
         ? {
@@ -274,6 +290,8 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
               (j) => j.id !== justificationId
             ),
             activeCasusBelliJustificationId: null,
+            incomingDiplomaticOffers: remainingOffersAfterWar,
+            incomingDiplomaticOffer: remainingOffersAfterWar[0] ?? null,
           }
         : {}),
       ...(patch.nations ? { nations: patch.nations } : {}),
@@ -293,6 +311,16 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
     if (action === 'DECLARE_WAR') {
       sound.playClick();
       set({ pendingWarDeclarationTargetId: targetNationId });
+      return;
+    }
+    if (
+      tryDispatchOnlineAction({
+        type: 'DIPLOMATIC_ACTION',
+        targetNationId,
+        action,
+      })
+    ) {
+      sound.playClick();
       return;
     }
     const s = get();
@@ -411,11 +439,21 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
     }
   },
 
-  respondToDiplomaticOffer: (accept) => {
+  respondToDiplomaticOffer: (accept, offerId) => {
     const s = get();
-    if (!s.incomingDiplomaticOffer) return;
+    const queue =
+      s.incomingDiplomaticOffers.length > 0
+        ? s.incomingDiplomaticOffers
+        : s.incomingDiplomaticOffer
+        ? [s.incomingDiplomaticOffer]
+        : [];
+    const targetOffer = offerId
+      ? queue.find((o) => o.id === offerId)
+      : queue[0] ?? s.incomingDiplomaticOffer;
+    if (!targetOffer) return;
+
     const patch = respondToDiplomaticOfferDomain({
-      offer: s.incomingDiplomaticOffer,
+      offer: targetOffer,
       accept,
       playerNationId: s.playerNationId,
       tick: s.tick,
@@ -426,8 +464,10 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       wars: s.wars,
       newsEvents: s.newsEvents,
     });
+    const remaining = queue.filter((o) => o.id !== targetOffer.id);
     set({
-      incomingDiplomaticOffer: null,
+      incomingDiplomaticOffers: remaining,
+      incomingDiplomaticOffer: remaining[0] ?? null,
       ...(patch.nations ? { nations: patch.nations } : {}),
       ...(patch.territories ? { territories: patch.territories } : {}),
       ...(patch.relations ? { relations: patch.relations } : {}),
@@ -438,6 +478,9 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
   },
 
   offerLandPurchase: (territoryId) => {
+    if (tryDispatchOnlineAction({ type: 'OFFER_LAND_PURCHASE', territoryId })) {
+      return;
+    }
     const s = get();
     const patch = evaluateLandPurchaseDomain({
       territoryId,
@@ -473,6 +516,9 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
   },
 
   issueProvinceUltimatum: (territoryId) => {
+    if (tryDispatchOnlineAction({ type: 'ISSUE_ULTIMATUM', territoryId })) {
+      return;
+    }
     const s = get();
     const patch = issueProvinceUltimatumDomain({
       territoryId,
@@ -512,6 +558,10 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
   },
 
   peaceDeal: (warId, dealType) => {
+    if (tryDispatchOnlineAction({ type: 'PEACE_DEAL', warId, dealType })) {
+      set({ activeWarModalId: null });
+      return;
+    }
     const s = get();
     const patch = resolvePeaceDealDomain({
       warId,
@@ -578,6 +628,15 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
   },
 
   callAllyToWar: (warId, allyNationId) => {
+    if (
+      tryDispatchOnlineAction({
+        type: 'CALL_ALLY_TO_WAR',
+        warId,
+        allyId: allyNationId,
+      })
+    ) {
+      return;
+    }
     const s = get();
     const patch = callAllyToWarDomain({
       warId,
@@ -599,6 +658,10 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
   },
 
   resolvePeaceConference: (request) => {
+    if (tryDispatchOnlineAction({ type: 'PEACE_CONFERENCE', request })) {
+      set({ activeWarModalId: null });
+      return;
+    }
     const s = get();
     const patch = resolvePeaceConferenceDomain({
       request,

@@ -44,7 +44,7 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
   gameMode = "EMPIRES_1440",
 }) => {
   const [activeTab, setActiveTab] = useState<EconomyTab>("BUDGET");
-  const is1440 = gameMode === "EMPIRES_1440";
+  const is1440 = gameMode === "EMPIRES_1440" || gameMode === "EMPIRES_1512" || gameMode === "SICK_MAN_1876";
   const tradeDetails = playerEconomy.tradeDetails;
   const domesticTrade = Math.max(
     0,
@@ -402,7 +402,7 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
                       name="gold"
                       className="w-3.5 h-3.5 text-[#e0b86e]"
                     />
-                    <span>Kalkınma &amp; Ekonomi Yatırımı (AoH3)</span>
+                    <span>Kalkınma &amp; Ekonomi Yatırımı</span>
                   </h3>
                   <span className="font-mono-num text-[10.5px] font-bold text-[#e0b86e]">
                     {availLegacy.toFixed(1)} Miras

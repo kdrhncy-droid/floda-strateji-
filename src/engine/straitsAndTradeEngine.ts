@@ -38,8 +38,12 @@ export function getStraitEraNote(
   strait: StrategicStraitDef,
   gameMode: GameModeId | string = 'EMPIRES_1440'
 ): string {
-  if (gameMode === 'EMPIRES_1440') return strait.eraNote1440;
-  if (gameMode === 'WW2_1934') return strait.eraNote1934;
+  if (gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512') {
+    return strait.eraNote1440;
+  }
+  if (gameMode === 'SICK_MAN_1876' || gameMode === 'WW2_1934') {
+    return strait.eraNote1934;
+  }
   return strait.eraNote2026;
 }
 
@@ -47,8 +51,12 @@ export function getTradeCorridorName(
   corridor: TradeCorridorDef,
   gameMode: GameModeId | string = 'EMPIRES_1440'
 ): string {
-  if (gameMode === 'EMPIRES_1440') return corridor.name1440;
-  if (gameMode === 'WW2_1934') return corridor.name1934;
+  if (gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512') {
+    return corridor.name1440;
+  }
+  if (gameMode === 'SICK_MAN_1876' || gameMode === 'WW2_1934') {
+    return corridor.name1934;
+  }
   return corridor.name2026;
 }
 
@@ -97,8 +105,8 @@ export const STRATEGIC_STRAITS: StrategicStraitDef[] = [
     eraNote1440: 'Basra – Hint İpek ve İnci Geçidi',
     eraNote1934: 'Basra Körfezi Petrol & Buharlı Hat Geçidi',
     eraNote2026: 'Küresel Petrol ve LNG Enerji Boğazı',
-    shoreIds: ['364_ISF', '682_DMM'],
-    crossingEdges: [['364_ISF', '682_DMM']],
+    shoreIds: ['364_BND', '682_DMM'],
+    crossingEdges: [['364_BND', '682_DMM']],
     baseDailyToll: 72,
     anchorCoord: [56.45, 26.4],
   },
@@ -705,7 +713,7 @@ export function executeWartimeTradeRaidDomain(params: {
   }
 
   // Pick richest enemy province on a trade corridor (or richest enemy border/coastal province)
-  const is1440 = gameMode === 'EMPIRES_1440';
+  const is1440 = gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512';
   let targetTerr: Territory | null = null;
   let matchedCorridorName = is1440
     ? 'Büyük Ticaret Kervan Yolu'

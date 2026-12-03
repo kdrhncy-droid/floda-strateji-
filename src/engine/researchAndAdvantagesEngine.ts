@@ -111,6 +111,50 @@ export const TECH_ADVANTAGES: TechAdvantageDefinition[] = [
       'Bilim kurulları ve imparatorluk akademileri kurarak ülkenin ulaşabileceği maksimum aylık araştırma tavanını kalıcı olarak yükseltir.',
     iconKey: 'flask',
   },
+  {
+    id: 'MAX_CAPITAL_LEVEL',
+    name: 'Azami Başkent Seviyesi',
+    shortLabel: 'Maks. Başkent',
+    category: 'ADMINISTRATION',
+    maxTier: TECH_ADVANTAGE_MAX_TIER,
+    perTierSummary: '+2 Maks. Başkent Yatırım Seviyesi',
+    description:
+      'İmparatorluk şehircilik tüzüğünü genişleterek Başkent Gelişimi kalıcı yatırımının üst sınırını (10 -> 20) kalıcı olarak yükseltir.',
+    iconKey: 'crown',
+  },
+  {
+    id: 'MAX_MILITARY_ACADEMY_LEVEL',
+    name: 'Azami Askerî Akademi Seviyesi',
+    shortLabel: 'Maks. Askerî Akademi',
+    category: 'MILITARY',
+    maxTier: TECH_ADVANTAGE_MAX_TIER,
+    perTierSummary: '+2 Maks. Askerî Akademi Seviyesi',
+    description:
+      'Harbiye kurmay okulunun kapasitesini büyüterek Askerî Akademi yatırımının ulaşabileceği azami kademeyi (10 -> 20) kalıcı olarak yükseltir.',
+    iconKey: 'sword',
+  },
+  {
+    id: 'MAX_LOGISTICS_LEVEL',
+    name: 'Azami Lojistik Seviyesi',
+    shortLabel: 'Maks. Lojistik',
+    category: 'ECONOMY',
+    maxTier: TECH_ADVANTAGE_MAX_TIER,
+    perTierSummary: '+2 Maks. Lojistik Seviyesi',
+    description:
+      'İkmal, demiryolu ve menzil ağlarını modernize ederek Lojistik ve Seferberlik yatırımının üst sınırını (10 -> 20) kalıcı olarak yükseltir.',
+    iconKey: 'truck',
+  },
+  {
+    id: 'MAX_JUSTICE_PALACE_LEVEL',
+    name: 'Azami Adalet Sarayı Seviyesi',
+    shortLabel: 'Maks. Adalet Sarayı',
+    category: 'ADMINISTRATION',
+    maxTier: TECH_ADVANTAGE_MAX_TIER,
+    perTierSummary: '+2 Maks. Adalet Sarayı Seviyesi',
+    description:
+      'Yüksek yargı teşkilatını ve adliye ağını genişleterek Adalet Sarayı yatırımının üst sınırını (10 -> 20) yükseltir ve suç oranıyla mücadelede üstünlük sağlar.',
+    iconKey: 'scale',
+  },
 ];
 
 export interface TechAdvantageModifiers {
@@ -126,6 +170,10 @@ export interface TechAdvantageModifiers {
   diplomaticRelationAcceptanceBonus: number; // e.g., 0 .. 20
   aeDecayMult: number; // e.g., 1.0 .. 1.60
   researchCapBonus: number; // e.g., 0 .. 90
+  maxCapitalLevelBonus: number; // e.g., 0 .. 10 (+2 per tier)
+  maxMilitaryAcademyLevelBonus: number; // e.g., 0 .. 10 (+2 per tier)
+  maxLogisticsLevelBonus: number; // e.g., 0 .. 10 (+2 per tier)
+  maxJusticePalaceLevelBonus: number; // e.g., 0 .. 10 (+2 per tier)
   totalSpentTiers: number;
 }
 
@@ -149,6 +197,10 @@ export function computeTechAdvantageModifiers(
   const assimTier = getTechAdvantageTier(nation, 'ASSIMILATION_SPEED');
   const dipTier = getTechAdvantageTier(nation, 'DIPLOMATIC_REPUTATION');
   const capTier = getTechAdvantageTier(nation, 'RESEARCH_CAP');
+  const maxCapLvlTier = getTechAdvantageTier(nation, 'MAX_CAPITAL_LEVEL');
+  const maxMilLvlTier = getTechAdvantageTier(nation, 'MAX_MILITARY_ACADEMY_LEVEL');
+  const maxLogLvlTier = getTechAdvantageTier(nation, 'MAX_LOGISTICS_LEVEL');
+  const maxJustLvlTier = getTechAdvantageTier(nation, 'MAX_JUSTICE_PALACE_LEVEL');
 
   return {
     taxProductionMult: Number((1 + taxTier * 0.04).toFixed(3)),
@@ -163,6 +215,10 @@ export function computeTechAdvantageModifiers(
     diplomaticRelationAcceptanceBonus: dipTier * 4,
     aeDecayMult: Number((1 + dipTier * 0.12).toFixed(3)),
     researchCapBonus: capTier * 18,
+    maxCapitalLevelBonus: maxCapLvlTier * 2,
+    maxMilitaryAcademyLevelBonus: maxMilLvlTier * 2,
+    maxLogisticsLevelBonus: maxLogLvlTier * 2,
+    maxJusticePalaceLevelBonus: maxJustLvlTier * 2,
     totalSpentTiers:
       taxTier +
       discTier +
@@ -171,7 +227,11 @@ export function computeTechAdvantageModifiers(
       mpTier +
       assimTier +
       dipTier +
-      capTier,
+      capTier +
+      maxCapLvlTier +
+      maxMilLvlTier +
+      maxLogLvlTier +
+      maxJustLvlTier,
   };
 }
 
@@ -221,6 +281,10 @@ const AI_PERSONALITY_ADVANTAGE_WEIGHTS: Record<
     TAX_PRODUCTION: 55,
     CONSTRUCTION_EFFICIENCY: 46,
     DIPLOMATIC_REPUTATION: 38,
+    MAX_MILITARY_ACADEMY_LEVEL: 64,
+    MAX_LOGISTICS_LEVEL: 52,
+    MAX_CAPITAL_LEVEL: 44,
+    MAX_JUSTICE_PALACE_LEVEL: 42,
   },
   MERCHANT: {
     TAX_PRODUCTION: 100,
@@ -231,6 +295,10 @@ const AI_PERSONALITY_ADVANTAGE_WEIGHTS: Record<
     ARMY_DISCIPLINE: 52,
     ASSIMILATION_SPEED: 48,
     SIEGE_SPEED: 38,
+    MAX_CAPITAL_LEVEL: 66,
+    MAX_JUSTICE_PALACE_LEVEL: 62,
+    MAX_LOGISTICS_LEVEL: 50,
+    MAX_MILITARY_ACADEMY_LEVEL: 40,
   },
   DEFENDER: {
     ARMY_DISCIPLINE: 92,
@@ -241,6 +309,10 @@ const AI_PERSONALITY_ADVANTAGE_WEIGHTS: Record<
     RESEARCH_CAP: 70,
     ASSIMILATION_SPEED: 52,
     SIEGE_SPEED: 44,
+    MAX_JUSTICE_PALACE_LEVEL: 60,
+    MAX_CAPITAL_LEVEL: 56,
+    MAX_LOGISTICS_LEVEL: 54,
+    MAX_MILITARY_ACADEMY_LEVEL: 52,
   },
   REVANCHIST: {
     ARMY_DISCIPLINE: 98,
@@ -251,6 +323,10 @@ const AI_PERSONALITY_ADVANTAGE_WEIGHTS: Record<
     RESEARCH_CAP: 58,
     CONSTRUCTION_EFFICIENCY: 48,
     DIPLOMATIC_REPUTATION: 40,
+    MAX_MILITARY_ACADEMY_LEVEL: 66,
+    MAX_LOGISTICS_LEVEL: 58,
+    MAX_JUSTICE_PALACE_LEVEL: 44,
+    MAX_CAPITAL_LEVEL: 42,
   },
 };
 
@@ -353,6 +429,21 @@ const EXPECTED_TIER_YEARS_2026: Record<number, number> = {
   12: 2103,
 };
 
+const EXPECTED_TIER_YEARS_1876: Record<number, number> = {
+  1: 1876,
+  2: 1880,
+  3: 1885,
+  4: 1891,
+  5: 1897,
+  6: 1903,
+  7: 1909,
+  8: 1914,
+  9: 1918,
+  10: 1924,
+  11: 1930,
+  12: 1936,
+};
+
 export interface AheadOfTimePenaltyInfo {
   currentYear: number;
   expectedYear: number;
@@ -370,27 +461,42 @@ export function calculateAheadOfTimePenalty(params: {
 }): AheadOfTimePenaltyInfo {
   const { tech, tick, gameMode } = params;
   const is1440 = gameMode === 'EMPIRES_1440';
+  const is1512 = gameMode === 'EMPIRES_1512';
+  const isEarlyEmpire = is1440 || is1512;
+  const is1876 = gameMode === 'SICK_MAN_1876';
   const is1934 = gameMode === 'WW2_1934';
-  const startYear = is1440 ? 1440 : is1934 ? 1934 : 2026;
+  const startYear = is1440
+    ? 1440
+    : is1512
+    ? 1512
+    : is1876
+    ? 1876
+    : is1934
+    ? 1934
+    : 2026;
   const currentYear = startYear + Math.max(0, tick) / 365;
-  const yearTable = is1440
+  const yearTable = isEarlyEmpire
     ? EXPECTED_TIER_YEARS_1440
+    : is1876
+    ? EXPECTED_TIER_YEARS_1876
     : is1934
     ? EXPECTED_TIER_YEARS_1934
     : EXPECTED_TIER_YEARS_2026;
   const expectedYear =
     yearTable[tech.tier] ??
-    (is1440
-      ? 1440 + (tech.tier - 1) * 52
+    (isEarlyEmpire
+      ? startYear + (tech.tier - 1) * 52
+      : is1876
+      ? 1876 + (tech.tier - 1) * 5.5
       : is1934
       ? 1934 + (tech.tier - 1) * 1.4
       : 2026 + (tech.tier - 1) * 7);
 
   const rawAhead = expectedYear - currentYear;
-  const graceYears = is1440 ? 4 : 1;
+  const graceYears = isEarlyEmpire ? 4 : is1876 ? 2 : 1;
   const effectiveAhead = Math.max(0, rawAhead - graceYears);
-  const perYearRate = is1440 ? 0.032 : 0.12;
-  const maxPenalty = is1440 ? 3.8 : 3.2;
+  const perYearRate = isEarlyEmpire ? 0.032 : is1876 ? 0.075 : 0.12;
+  const maxPenalty = isEarlyEmpire ? 3.8 : 3.2;
 
   const penaltyRatio =
     effectiveAhead > 0 ? Math.min(maxPenalty, effectiveAhead * perYearRate) : 0;
@@ -437,6 +543,7 @@ export interface NationResearchProfile {
 export function calculateNationResearchProfile(params: {
   nation: Nation;
   territories: Record<string, Territory>;
+  pregroupedOwnedTerritories?: Territory[];
   gameMode?: GameModeId;
   tick?: number;
   campaignDifficulty?: CampaignDifficulty;
@@ -445,15 +552,18 @@ export function calculateNationResearchProfile(params: {
   const {
     nation,
     territories,
+    pregroupedOwnedTerritories,
     gameMode = 'EMPIRES_1440',
     tick = 0,
     campaignDifficulty = 'NORMAL',
     isPlayer = true,
   } = params;
 
-  const ownedTerritories = Object.values(territories).filter(
-    (t) => t && t.ownerId === nation.id && !t.isOccupied
-  );
+  const ownedTerritories =
+    pregroupedOwnedTerritories ??
+    Object.values(territories).filter(
+      (t) => t && t.ownerId === nation.id && !t.isOccupied
+    );
   const ownedCount = ownedTerritories.length;
 
   let rawBuildingOutput = 0;
@@ -655,7 +765,12 @@ export function calculateNationResearchProfile(params: {
     id.startsWith('sci_')
   ).length;
 
-  const baseCap = gameMode === 'EMPIRES_1440' ? 90 : 115;
+  const baseCap =
+    gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512'
+      ? 90
+      : gameMode === 'SICK_MAN_1876'
+      ? 105
+      : 115;
   const capitalLevelBonus = capitalLevel * 12;
   const buildingsAndReformsBonus = Number(
     (

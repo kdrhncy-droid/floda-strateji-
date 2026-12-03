@@ -32,15 +32,14 @@ import {
 } from '../seasonSupplyAndAiProfile';
 import { sound } from '../../utils/soundEngine';
 import { computeTechAdvantageModifiers } from '../researchAndAdvantagesEngine';
-import { computeCivilizationLegacyModifiers } from '../civilizationLegacyEngine';
 import {
   ALLIANCE_DURATION_TICKS,
   BROKEN_ALLIANCE_TRUCE_TICKS,
   BROKEN_NAP_TRUCE_TICKS,
-  evaluatePactGeopoliticalAcceptance,
   formatRemainingDurationShort,
   MILITARY_ACCESS_DURATION_TICKS,
 } from '../diplomaticRealismEngine';
+import { evaluateDiplomaticProposal } from '../diplomaticProposalEngine';
 import {
   DomainActionPatch,
   DIPLOMACY_POINT_COSTS,
@@ -199,11 +198,6 @@ export function executeDiplomaticActionDomain(params: {
   const key = relationKey(playerNationId, targetNationId);
   const currentRel = getOrCreateRelation(relations, playerNationId, targetNationId);
   const playerAdvMods = computeTechAdvantageModifiers(playerNation);
-  const playerLegMods = computeCivilizationLegacyModifiers(playerNation);
-  const effectiveRelScore =
-    currentRel.score +
-    playerAdvMods.diplomaticRelationAcceptanceBonus +
-    playerLegMods.diplomaticAcceptanceBonus;
 
   if (action === 'IMPROVE') {
     if (isAtWar(wars, playerNationId, targetNationId)) {
@@ -330,10 +324,21 @@ export function executeDiplomaticActionDomain(params: {
   }
 
   if (action === 'NON_AGGRESSION') {
-    if (!currentRel.hasNonAggression && currentRel.score < -10) {
-      return {
-        toast: `${target.name} ile Saldırmazlık Paktı için ilişkinin en az -10 olması gerekir.`,
-      };
+    if (!currentRel.hasNonAggression) {
+      const napEval = evaluateDiplomaticProposal({
+        action: 'NON_AGGRESSION',
+        actor: playerNation,
+        peer: target,
+        nations,
+        territories,
+        relations,
+        wars,
+        gameMode,
+        totalActorArmyOverride: totalPlayerGarrison,
+      });
+      if (!napEval.willAccept) {
+        return { toast: napEval.summaryReason };
+      }
     }
     const spent = currentRel.hasNonAggression
       ? { nation: playerNation }
@@ -373,10 +378,21 @@ export function executeDiplomaticActionDomain(params: {
         toast: `${target.name} ile savaş halindeyken askeri geçiş anlaşması imzalanamaz!`,
       };
     }
-    if (!currentRel.hasMilitaryAccess && currentRel.score < 5) {
-      return {
-        toast: `${target.name} normal askeri geçiş izni için en az +5 ilişki istiyor (Altın Teklifi veya güçsüzse Geçiş Ültimatomu kullanabilirsiniz).`,
-      };
+    if (!currentRel.hasMilitaryAccess) {
+      const accessEval = evaluateDiplomaticProposal({
+        action: 'MILITARY_ACCESS',
+        actor: playerNation,
+        peer: target,
+        nations,
+        territories,
+        relations,
+        wars,
+        gameMode,
+        totalActorArmyOverride: totalPlayerGarrison,
+      });
+      if (!accessEval.willAccept) {
+        return { toast: accessEval.summaryReason };
+      }
     }
     const spent = currentRel.hasMilitaryAccess
       ? { nation: playerNation }
@@ -431,10 +447,19 @@ export function executeDiplomaticActionDomain(params: {
         toast: `${target.name} ile zaten aktif Askerî Geçiş İzniniz var.`,
       };
     }
-    if (currentRel.hasEmbargo || effectiveRelScore < -35) {
-      return {
-        toast: `${target.name} ambargo veya aşırı düşmanlık nedeniyle altın karşılığı geçiş teklifini reddediyor (Güçsüzse Ültimatom gönderebilirsiniz).`,
-      };
+    const offerAccessEval = evaluateDiplomaticProposal({
+      action: 'OFFER_MILITARY_ACCESS',
+      actor: playerNation,
+      peer: target,
+      nations,
+      territories,
+      relations,
+      wars,
+      gameMode,
+      totalActorArmyOverride: totalPlayerGarrison,
+    });
+    if (!offerAccessEval.willAccept) {
+      return { toast: offerAccessEval.summaryReason };
     }
     const goldCost = calculateMilitaryAccessOfferCost(
       targetNationId,
@@ -574,24 +599,19 @@ export function executeDiplomaticActionDomain(params: {
       return { toast: 'Savaş halindeki bir devletle ticaret anlaşması imzalanamaz!' };
     }
     if (!currentRel.hasTradeAgreement) {
-      if (currentRel.score < 5) {
-        return {
-          toast: `${target.name} ile Serbest Ticaret Anlaşması için en az +5 ilişki puanı gerekir (Mevcut: ${currentRel.score}).`,
-        };
-      }
-      const tradeEval = evaluatePactGeopoliticalAcceptance({
-        pactKind: 'TRADE',
+      const tradeEval = evaluateDiplomaticProposal({
+        action: 'TRADE',
         actor: playerNation,
         peer: target,
-        rel: currentRel,
         nations,
         territories,
         relations,
         wars,
         gameMode,
+        totalActorArmyOverride: totalPlayerGarrison,
       });
-      if (!tradeEval.allowed) {
-        return { toast: tradeEval.reason };
+      if (!tradeEval.willAccept) {
+        return { toast: tradeEval.summaryReason };
       }
     }
     const spent = currentRel.hasTradeAgreement
@@ -625,10 +645,19 @@ export function executeDiplomaticActionDomain(params: {
     if (!currentRel.isAllied && !currentRel.allianceType) {
       return { toast: `${target.name} ile yenilenecek aktif bir ittifak bulunmuyor.` };
     }
-    if (effectiveRelScore < 30) {
-      return {
-        toast: `${target.name} ile ittifakı 5 yıl uzatmak için en az +30 güven/ilişki gerekir (Mevcut: ${currentRel.score}).`,
-      };
+    const renewEval = evaluateDiplomaticProposal({
+      action: 'RENEW_ALLIANCE',
+      actor: playerNation,
+      peer: target,
+      nations,
+      territories,
+      relations,
+      wars,
+      gameMode,
+      totalActorArmyOverride: totalPlayerGarrison,
+    });
+    if (!renewEval.willAccept) {
+      return { toast: renewEval.summaryReason };
     }
     const spent = spendDiplomacyPoints(
       playerNation,
@@ -695,19 +724,19 @@ export function executeDiplomaticActionDomain(params: {
       };
     }
 
-    const defEval = evaluatePactGeopoliticalAcceptance({
-      pactKind: 'DEFENSIVE_PACT',
+    const defEval = evaluateDiplomaticProposal({
+      action: 'DEFENSIVE_PACT',
       actor: playerNation,
       peer: target,
-      rel: currentRel,
       nations,
       territories,
       relations,
       wars,
       gameMode,
+      totalActorArmyOverride: totalPlayerGarrison,
     });
-    if (!defEval.allowed) {
-      return { toast: defEval.reason };
+    if (!defEval.willAccept) {
+      return { toast: defEval.summaryReason };
     }
 
     const spent = spendDiplomacyPoints(
@@ -785,19 +814,19 @@ export function executeDiplomaticActionDomain(params: {
       };
     }
 
-    const offEval = evaluatePactGeopoliticalAcceptance({
-      pactKind: 'OFFENSIVE_PACT',
+    const offEval = evaluateDiplomaticProposal({
+      action: 'OFFENSIVE_PACT',
       actor: playerNation,
       peer: target,
-      rel: currentRel,
       nations,
       territories,
       relations,
       wars,
       gameMode,
+      totalActorArmyOverride: totalPlayerGarrison,
     });
-    if (!offEval.allowed) {
-      return { toast: offEval.reason };
+    if (!offEval.willAccept) {
+      return { toast: offEval.summaryReason };
     }
 
     const spent = spendDiplomacyPoints(
@@ -935,10 +964,19 @@ export function executeDiplomaticActionDomain(params: {
 
   if (action === 'ANNEX_VASSAL') {
     if (target.vassalOf !== playerNationId) return {};
-    if (currentRel.score < 20) {
-      return {
-        toast: `${target.name} vasalını barışçıl ilhak etmek için ilişkinin en az +20 olması gerekir (Mevcut: ${currentRel.score}).`,
-      };
+    const annexEval = evaluateDiplomaticProposal({
+      action: 'ANNEX_VASSAL',
+      actor: playerNation,
+      peer: target,
+      nations,
+      territories,
+      relations,
+      wars,
+      gameMode,
+      totalActorArmyOverride: totalPlayerGarrison,
+    });
+    if (!annexEval.willAccept) {
+      return { toast: annexEval.summaryReason };
     }
     const annexCost = calculateVassalAnnexCost(targetNationId, territories);
     if (playerNation.treasury < annexCost) {

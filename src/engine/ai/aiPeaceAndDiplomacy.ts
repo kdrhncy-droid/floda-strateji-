@@ -697,6 +697,7 @@ export function evaluateAiOffensiveWarDeclaration(params: {
   actorId: string;
   actorNation: Nation;
   playerNationId: string;
+  humanNationIds?: string[];
   ownedProvinces: Territory[];
   activeTerrs: Record<string, Territory>;
   nations: Record<string, Nation>;
@@ -717,6 +718,7 @@ export function evaluateAiOffensiveWarDeclaration(params: {
     actorId,
     actorNation,
     playerNationId,
+    humanNationIds,
     ownedProvinces,
     activeTerrs,
     nations,
@@ -733,6 +735,10 @@ export function evaluateAiOffensiveWarDeclaration(params: {
     worldSeed,
     warJustifications,
   } = params;
+
+  const humanSet = new Set<string>(
+    [playerNationId, ...(humanNationIds ?? [])].filter(Boolean)
+  );
 
   const personalityMeta = AI_PERSONALITY_META[actorPersonality];
   const isMasterAiDifficulty =
@@ -890,16 +896,17 @@ export function evaluateAiOffensiveWarDeclaration(params: {
       if (targetOwner) {
         const isCoalition = targetOwner.aggressiveExpansion >= 55;
 
-        // When AI prepares to attack the human player (non-coalition), start a 2-month War Justification
-        // so the player receives an intelligence warning and has time to prepare defenses or diplomacy!
+        // When AI prepares to attack a human player (non-coalition), start a 2-month War Justification
+        // so the player receives an intelligence warning, the game auto-pauses, and they have time to prepare defenses or diplomacy!
         if (
-          targetOwner.id === playerNationId &&
+          humanSet.has(targetOwner.id) &&
           !isCoalition &&
           warJustifications !== undefined
         ) {
+          const targetHumanId = targetOwner.id;
           const alreadyJustifying = warJustifications.some(
             (j) =>
-              j.attackerId === actorId && j.targetNationId === playerNationId
+              j.attackerId === actorId && j.targetNationId === targetHumanId
           );
           if (alreadyJustifying) {
             return null;
@@ -907,7 +914,7 @@ export function evaluateAiOffensiveWarDeclaration(params: {
           const relToPlayer = getOrCreateRelation(
             updatedRelations || relations,
             actorId,
-            playerNationId
+            targetHumanId
           );
           const durationDays = computeJustificationDurationDays({
             attacker: actorNation,
@@ -915,9 +922,9 @@ export function evaluateAiOffensiveWarDeclaration(params: {
             isAi: true,
           });
           const justification: WarJustification = {
-            id: `ai_just_${nextTick}_${actorId}_${playerNationId}`,
+            id: `ai_just_${nextTick}_${actorId}_${targetHumanId}`,
             attackerId: actorId,
-            targetNationId: playerNationId,
+            targetNationId: targetHumanId,
             startedTick: nextTick,
             durationDays,
             readyTick: nextTick + durationDays,
@@ -931,7 +938,7 @@ export function evaluateAiOffensiveWarDeclaration(params: {
             startWarJustification: justification,
             newsItem: {
               title: `Savaş Tehdidi: ${actorNation.name}`,
-              description: `İstihbarat raporları ${actorNation.name} devletinin sınırda savaş sebebi hazırladığını tespit etti. Yaklaşık ${durationDays} gün içinde savaş ilan edebilir!`,
+              description: `İstihbarat raporları ${actorNation.name} devletinin ${targetOwner.name} sınırında savaş sebebi hazırladığını tespit etti. Yaklaşık ${durationDays} gün içinde savaş ilan edebilir!`,
               type: 'WAR',
             },
             playerAlert: `SAVAŞ TEHDİDİ: ${actorNation.name} bize karşı savaş sebebi arıyor! Yaklaşık ${durationDays} gün içinde savaş açabilir.`,

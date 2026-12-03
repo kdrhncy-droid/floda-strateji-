@@ -11,6 +11,7 @@ import {
   WorldNewsEvent,
 } from '../../types/game';
 import { STRATEGIC_STRAITS } from '../straitsAndTradeEngine';
+import { scaleUnits } from '../core/unitHelpers';
 
 export const STRATEGIC_STRAIT_SHORE_SET: ReadonlySet<string> = new Set(
   STRATEGIC_STRAITS.flatMap((s) => s.shoreIds)
@@ -20,11 +21,7 @@ export function scaleUnitComp(
   units: UnitComposition,
   ratio: number
 ): UnitComposition {
-  return {
-    infantry: Math.max(0, Math.round(units.infantry * ratio)),
-    armor: Math.max(0, Math.round(units.armor * ratio)),
-    airDrone: Math.max(0, Math.round(units.airDrone * ratio)),
-  };
+  return scaleUnits(units, ratio);
 }
 
 /**

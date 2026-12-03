@@ -265,6 +265,34 @@ test('AoH3CouncilModal UI Flow: renders left-docked Council, hires advisor, and 
     const modal = container.querySelector('[data-testid="aoh3-council-modal"]');
     assert.ok(modal, 'Expected AoH3CouncilModal to mount');
 
+    // Verify Diplomatic Status & Treaties panel renders directly underneath Council with all 12 categories
+    const diploBoard = container.querySelector(
+      '[data-testid="council-diplomacy-overview"]'
+    );
+    assert.ok(
+      diploBoard,
+      'Expected Diplomatic Status & Treaties board under Council tab'
+    );
+    for (const grpKey of [
+      'wars',
+      'offensive',
+      'defensive',
+      'vassals',
+      'truce',
+      'nap',
+      'access',
+      'trade',
+      'friendly',
+      'hostile',
+      'embargoes',
+      'conquered',
+    ]) {
+      assert.ok(
+        container.querySelector(`[data-testid="council-diplo-group-${grpKey}"]`),
+        `Expected diplomatic status category ${grpKey} under Council`
+      );
+    }
+
     // Open Economic advisor candidate picker and hire candidate 0
     const econSlot = container.querySelector(
       '[data-testid="council-slot-economic"]'

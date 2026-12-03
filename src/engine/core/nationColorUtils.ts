@@ -21,15 +21,62 @@ export function rgbColorDistance(hexA: string, hexB: string): number {
 }
 
 const DECONFLICT_PALETTE = [
-  '#2563EB', '#16A34A', '#D97706', '#DC2626', '#7C3AED', '#0891B2',
-  '#EA580C', '#059669', '#DB2777', '#4F46E5', '#CA8A04', '#0D9488',
-  '#9333EA', '#E11D48', '#65A30D', '#0284C7', '#B45309', '#4338CA',
-  '#3B82F6', '#10B981', '#F59E0B', '#EC4899', '#6366F1', '#14B8A6',
+  '#2E6B9E', '#3A7D56', '#C68B3C', '#B84A4A', '#5C6F8C', '#2E868C',
+  '#C96B3B', '#4A7C59', '#9E5A6B', '#6A5B8C', '#B89B3B', '#3E7A74',
+  '#8C5A4A', '#4B7B9E', '#768C4A', '#A86442', '#526B8A', '#8A6B8C',
+  '#3D856E', '#C47D44', '#5A84A8', '#9C4D5C', '#6B8258', '#7D6A52',
 ];
 
 /**
+ * Iconic major powers whose historical/modern map colors must NEVER be overwritten
+ * when a smaller neighbor has a similar color (the minor neighbor recolors instead).
+ */
+const PRIORITY_ICONIC_NATION_IDS: readonly string[] = [
+  '792', // Turkey / Ottoman Empire
+  '643', // USSR / Russia / Muscovy
+  '276', // Germany / HRE
+  '826', // UK / England
+  '250', // France
+  '380', // Italy / Venice
+  '392', // Japan
+  '840', // USA
+  '156', // China / Ming
+  '356', // India / Raj / Delhi
+  '724', // Spain / Castile
+  '616', // Poland
+  '040', // Austria
+  '818', // Egypt / Mamluks
+  '364', // Iran / Timurid
+  '528', // Netherlands
+  '682', // Saudi Arabia
+  '076', // Brazil / Inca
+  '300', // Greece / Byzantium
+  '752', // Sweden
+  '620', // Portugal
+  '586', // Pakistan
+  '360', // Indonesia / Majapahit
+  '804', // Ukraine
+  '484', // Mexico / Aztec
+  '032', // Argentina
+  '124', // Canada
+  '036', // Australia
+  '410', // South Korea / Joseon
+  '348', // Hungary
+  '440', // Lithuania
+];
+
+const PRIORITY_RANK_MAP = new Map<string, number>(
+  PRIORITY_ICONIC_NATION_IDS.map((id, idx) => [id, idx])
+);
+
+function getColorPriorityRank(nationId: string): number {
+  const rank = PRIORITY_RANK_MAP.get(nationId);
+  return rank !== undefined ? rank : 1000;
+}
+
+/**
  * Ensures neighboring countries maintain clear perceptual contrast (RGB distance >= 58)
- * so borders like Mamluk vs Nejd / Funj / Tunis never visually blend together.
+ * while strictly preserving iconic major-power map colors (minor neighbors recolor instead).
  */
 export function deconflictNeighborColors(
   nations: Record<string, Nation>,
@@ -52,14 +99,14 @@ export function deconflictNeighborColors(
     }
   }
 
-  // Keep player/key iconic empires stable by processing smaller / higher-ID countries later
   const sortedNationIds = Object.keys(nations).sort((a, b) => {
-    if (a === '792') return -1;
-    if (b === '792') return 1;
-    if (a === '818') return -1;
-    if (b === '818') return 1;
+    const rankDiff = getColorPriorityRank(a) - getColorPriorityRank(b);
+    if (rankDiff !== 0) return rankDiff;
     return a.localeCompare(b);
   });
+
+  const orderIndex = new Map<string, number>();
+  sortedNationIds.forEach((id, idx) => orderIndex.set(id, idx));
 
   for (const nid of sortedNationIds) {
     const nation = nations[nid];
@@ -67,17 +114,17 @@ export function deconflictNeighborColors(
     const nbOwners = neighborOwnersMap.get(nid);
     if (!nbOwners || nbOwners.size === 0) continue;
 
+    const myOrder = orderIndex.get(nid) ?? 9999;
     const neighborColors: string[] = [];
     let hasClash = false;
     for (const nbOwnerId of nbOwners) {
       const nbColor = nations[nbOwnerId]?.color;
       if (!nbColor) continue;
       neighborColors.push(nbColor);
+      const nbOrder = orderIndex.get(nbOwnerId) ?? 9999;
       if (
         rgbColorDistance(nation.color, nbColor) < minDistance &&
-        (nbOwnerId === '792' ||
-          nbOwnerId === '818' ||
-          (nid !== '792' && nid !== '818' && nbOwnerId < nid))
+        nbOrder < myOrder
       ) {
         hasClash = true;
       }

@@ -1,6 +1,7 @@
 import { del, get, set } from 'idb-keyval';
 import {
   ActiveBattle,
+  ActiveNavalBattle,
   ActiveWar,
   ArmyMovement,
   CampaignDifficulty,
@@ -10,12 +11,15 @@ import {
   DiplomaticRelation,
   GameModeId,
   Nation,
+  NavalEraTier,
+  NavalFleet,
   SeaArmy,
   TechAdvantageId,
   Territory,
   WarJustification,
   WorldNewsEvent,
 } from '../types/game';
+import { generateStartingNavalFleets } from './navalFleetEngine';
 import { formatGameDate } from './simulationEngine';
 import { validateCampaignTimelapse } from './timelapseEngine';
 import { getNationTagForMode } from '../data/nationTagRegistry';
@@ -25,8 +29,10 @@ import {
   CIVILIZATION_LEGACIES,
   CIVILIZATION_LEGACY_MAX_TIER,
   computeProvinceMaxEconomyInvestment,
+  getNationInvestmentMaxTier,
   MAX_NATIONAL_INVESTMENT_TIER,
 } from './civilizationLegacyEngine';
+import { evacuateInvalidStationedArmies } from './core/stationedArmyHelpers';
 
 export type SaveSlotId = 'AUTOSAVE' | 'SLOT_1' | 'SLOT_2' | 'SLOT_3';
 
@@ -46,6 +52,8 @@ export interface SaveGamePayload {
   battles: ActiveBattle[];
   movements: ArmyMovement[];
   seaArmies?: SeaArmy[];
+  navalFleets?: NavalFleet[];
+  navalBattles?: ActiveNavalBattle[];
   diplomaticEnvoys?: DiplomaticEnvoy[];
   warJustifications?: WarJustification[];
   newsEvents: WorldNewsEvent[];
@@ -505,7 +513,10 @@ export function hydrateSavedPayload(
           ? Math.max(
               0,
               Math.min(
-                MAX_NATIONAL_INVESTMENT_TIER,
+                getNationInvestmentMaxTier(
+                  { techAdvantages: sanitizedAdvantages },
+                  'military'
+                ),
                 Math.floor(merged.militaryAcademyTier)
               )
             )
@@ -516,7 +527,10 @@ export function hydrateSavedPayload(
           ? Math.max(
               0,
               Math.min(
-                MAX_NATIONAL_INVESTMENT_TIER,
+                getNationInvestmentMaxTier(
+                  { techAdvantages: sanitizedAdvantages },
+                  'logistics'
+                ),
                 Math.floor(merged.logisticsInvestmentTier)
               )
             )
@@ -527,11 +541,28 @@ export function hydrateSavedPayload(
           ? Math.max(
               0,
               Math.min(
-                MAX_NATIONAL_INVESTMENT_TIER,
+                getNationInvestmentMaxTier(
+                  { techAdvantages: sanitizedAdvantages },
+                  'capital'
+                ),
                 Math.floor(merged.capitalInvestmentTier)
               )
             )
           : baseN?.capitalInvestmentTier ?? 0,
+      justicePalaceTier:
+        typeof merged.justicePalaceTier === 'number' &&
+        Number.isFinite(merged.justicePalaceTier)
+          ? Math.max(
+              0,
+              Math.min(
+                getNationInvestmentMaxTier(
+                  { techAdvantages: sanitizedAdvantages },
+                  'justice'
+                ),
+                Math.floor(merged.justicePalaceTier)
+              )
+            )
+          : baseN?.justicePalaceTier ?? 0,
       startingResearchCapBonus:
         typeof merged.startingResearchCapBonus === 'number' &&
         Number.isFinite(merged.startingResearchCapBonus)
@@ -557,6 +588,11 @@ export function hydrateSavedPayload(
       bannerCalledLordIds: Array.isArray(merged.bannerCalledLordIds)
         ? merged.bannerCalledLordIds
         : [],
+      modernizedNavalTier:
+        typeof merged.modernizedNavalTier === 'number' &&
+        Number.isFinite(merged.modernizedNavalTier)
+          ? (Math.max(0, Math.min(3, Math.floor(merged.modernizedNavalTier))) as NavalEraTier)
+          : baseN?.modernizedNavalTier,
     };
   });
 
@@ -604,6 +640,12 @@ export function hydrateSavedPayload(
               infantry: Math.max(0, Math.round(st.units.infantry || 0)),
               armor: Math.max(0, Math.round(st.units.armor || 0)),
               airDrone: Math.max(0, Math.round(st.units.airDrone || 0)),
+              ...(st.units.pikeGuard ? { pikeGuard: Math.max(0, Math.round(st.units.pikeGuard)) } : {}),
+              ...(st.units.skirmisher ? { skirmisher: Math.max(0, Math.round(st.units.skirmisher)) } : {}),
+              ...(st.units.lightCavalry ? { lightCavalry: Math.max(0, Math.round(st.units.lightCavalry)) } : {}),
+              ...(st.units.heavyCavalry ? { heavyCavalry: Math.max(0, Math.round(st.units.heavyCavalry)) } : {}),
+              ...(st.units.siegeEngine ? { siegeEngine: Math.max(0, Math.round(st.units.siegeEngine)) } : {}),
+              ...(st.units.fieldMedic ? { fieldMedic: Math.max(0, Math.round(st.units.fieldMedic)) } : {}),
             }
           : { infantry: Math.round(st.troops), armor: 0, airDrone: 0 },
       }));
@@ -615,6 +657,7 @@ export function hydrateSavedPayload(
         ownerId: safeOwnerId,
         coreOwnerId: safeCoreId,
         isCoastal: baseT.isCoastal ?? savedT.isCoastal,
+        portAnchor: baseT.portAnchor ?? savedT.portAnchor,
         garrison: Number.isFinite(savedT.garrison)
           ? Math.max(0, savedT.garrison)
           : baseT.garrison,
@@ -646,6 +689,9 @@ export function hydrateSavedPayload(
         },
         recruitmentQueue: Array.isArray(savedT.recruitmentQueue)
           ? savedT.recruitmentQueue
+          : [],
+        navalBuildQueue: Array.isArray(savedT.navalBuildQueue)
+          ? savedT.navalBuildQueue
           : [],
         stationedArmies: safeStationed.length > 0 ? safeStationed : undefined,
         units: {
@@ -713,22 +759,36 @@ export function hydrateSavedPayload(
     };
   }
 
+  const sanitizedWars = (rawPayload.wars || []).filter(
+    (w) => w && mergedNations[w.attackerId] && mergedNations[w.defenderId]
+  );
+  const sanitizedBattles = (rawPayload.battles || []).filter(
+    (b) =>
+      b &&
+      mergedTerritories[b.territoryId] &&
+      mergedNations[b.attackerId] &&
+      mergedNations[b.defenderId]
+  );
+  const activeBattleTerritoryIds = new Set<string>(
+    sanitizedBattles.map((b) => b.territoryId)
+  );
+  evacuateInvalidStationedArmies({
+    territories: mergedTerritories,
+    nations: mergedNations,
+    relations: sanitizedRelations,
+    wars: sanitizedWars,
+    playerNationId: fallbackNationId,
+    activeBattleTerritoryIds,
+  });
+
   return {
     gameMode: rawPayload.gameMode || 'EMPIRES_1440',
     playerNationId: fallbackNationId,
     nations: mergedNations,
     territories: mergedTerritories,
     relations: sanitizedRelations,
-    wars: (rawPayload.wars || []).filter(
-      (w) => w && mergedNations[w.attackerId] && mergedNations[w.defenderId]
-    ),
-    battles: (rawPayload.battles || []).filter(
-      (b) =>
-        b &&
-        mergedTerritories[b.territoryId] &&
-        mergedNations[b.attackerId] &&
-        mergedNations[b.defenderId]
-    ),
+    wars: sanitizedWars,
+    battles: sanitizedBattles,
     movements: (rawPayload.movements || []).filter(
       (mv) =>
         mv &&
@@ -745,6 +805,57 @@ export function hydrateSavedPayload(
         s.coords.length === 2 &&
         Number.isFinite(s.troops) &&
         s.troops > 0
+    ),
+    navalFleets: (() => {
+      const coastalNationIds = new Set<string>();
+      for (const t of Object.values(mergedTerritories)) {
+        if (t && t.ownerId && t.isCoastal) {
+          coastalNationIds.add(t.ownerId);
+        }
+      }
+      if (!Array.isArray(rawPayload.navalFleets)) {
+        return generateStartingNavalFleets(
+          mergedNations,
+          mergedTerritories,
+          rawPayload.gameMode || 'EMPIRES_1440'
+        );
+      }
+      return rawPayload.navalFleets
+        .filter(
+          (f) =>
+            f &&
+            mergedNations[f.ownerId] &&
+            !mergedNations[f.ownerId].isEliminated &&
+            coastalNationIds.has(f.ownerId) &&
+            Array.isArray(f.coords) &&
+            f.coords.length === 2 &&
+            f.ships &&
+            (f.ships.heavy || 0) + (f.ships.ranged || 0) + (f.ships.fast || 0) > 0
+        )
+        .map((f) => {
+          const homePort = f.homePortTerritoryId
+            ? mergedTerritories[f.homePortTerritoryId]
+            : undefined;
+          if (
+            !f.movingToCoords &&
+            homePort?.isCoastal &&
+            homePort.portAnchor
+          ) {
+            return {
+              ...f,
+              coords: [homePort.portAnchor[0], homePort.portAnchor[1]] as [number, number],
+            };
+          }
+          return f;
+        });
+    })(),
+    navalBattles: (rawPayload.navalBattles || []).filter(
+      (nb) =>
+        nb &&
+        mergedNations[nb.attackerId] &&
+        mergedNations[nb.defenderId] &&
+        Array.isArray(nb.coords) &&
+        nb.coords.length === 2
     ),
     diplomaticEnvoys: (rawPayload.diplomaticEnvoys || []).filter(
       (env) =>

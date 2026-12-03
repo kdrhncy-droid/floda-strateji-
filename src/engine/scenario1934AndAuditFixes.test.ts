@@ -297,13 +297,25 @@ test('Audit Bugfixes: map selection keeps Military/Economy/Territory drawers ope
   );
 
   // Applying vassalize dictate normalizes overlord-vassal relation >= +25 and removes junior partner from war cleanly
+  const vTerrs = { ...world.territories };
+  for (const t of Object.values(vTerrs)) {
+    if (t.ownerId === '792') {
+      vTerrs[t.id] = {
+        ...t,
+        ownerId: '688',
+        isOccupied: true,
+        occupiedById: '688',
+        occupiedFromId: '792',
+      };
+    }
+  }
   const vOffer = buildEnemyPeaceDictateOffer({
     war: coalitionWar,
     winnerNationId: '688',
     playerNationId: '792',
     nextTick: 15,
     nations: world.nations,
-    territories: world.territories,
+    territories: vTerrs,
   });
   assert.ok(vOffer);
   const relKey = relationKey('792', '688');

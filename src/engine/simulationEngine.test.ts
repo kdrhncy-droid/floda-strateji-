@@ -511,7 +511,7 @@ test('gameClockConfig enforces brisk responsive pacing across 1x-5x speeds', asy
 
   const secPerYear5x = getRealSecondsPerGameYear(5);
   assert.ok(
-    secPerYear5x >= 45 && secPerYear5x <= 180,
+    secPerYear5x >= 25 && secPerYear5x <= 180,
     `5x should feel genuinely fast while staying playable (got ${secPerYear5x.toFixed(1)}s/year)`
   );
 });

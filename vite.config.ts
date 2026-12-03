@@ -52,11 +52,12 @@ export default defineConfig(() => {
           skipWaiting: true,
           navigateFallback: '/index.html',
           navigateFallbackAllowlist: [/^\/($|\?)/, /^\/[^.]*$/],
-          navigateFallbackDenylist: [/^\/api\//, /^\/version\.json$/],
+          navigateFallbackDenylist: [/^\/api\//, /^\/ws\b/, /^\/version\.json$/],
           ignoreURLParametersMatching: [/.*/],
           globPatterns: [
             '**/*.{js,css,html,ico,svg,json,woff,woff2}',
             'pwa-*.png',
+            'assets/audio/music/*.mp3',
           ],
           globIgnores: [
             '**/version.json',
@@ -135,6 +136,9 @@ export default defineConfig(() => {
         'topojson-client',
         'idb-keyval',
       ],
+    },
+    worker: {
+      format: 'es',
     },
     build: {
       outDir: 'dist',

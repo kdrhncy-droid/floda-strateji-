@@ -72,16 +72,19 @@ export function getAdvisorSlotTitle(
   slot: AdvisorSlotId,
   gameMode: GameModeId
 ): string {
-  const is1440 = gameMode === 'EMPIRES_1440';
+  const isImperial =
+    gameMode === 'EMPIRES_1440' ||
+    gameMode === 'EMPIRES_1512' ||
+    gameMode === 'SICK_MAN_1876';
   switch (slot) {
     case 'ADMINISTRATIVE':
-      return is1440 ? 'İdari Danışman (Sadrazam)' : 'İdari Danışman';
+      return isImperial ? 'İdari Danışman (Sadrazam)' : 'İdari Danışman';
     case 'ECONOMIC':
-      return is1440 ? 'Ekonomi Danışmanı (Başdefterdar)' : 'Ekonomi Danışmanı';
+      return isImperial ? 'Ekonomi Danışmanı (Başdefterdar)' : 'Ekonomi Danışmanı';
     case 'INNOVATION':
-      return is1440 ? 'İnovasyon Danışmanı (Kazasker)' : 'İnovasyon Danışmanı';
+      return isImperial ? 'İnovasyon Danışmanı (Kazasker)' : 'İnovasyon Danışmanı';
     case 'MILITARY':
-      return is1440 ? 'Askerî Danışman (Serasker)' : 'Askerî Danışman';
+      return isImperial ? 'Askerî Danışman (Serasker)' : 'Askerî Danışman';
   }
 }
 

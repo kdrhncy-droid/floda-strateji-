@@ -1,6 +1,6 @@
 import React from "react";
 import { Check, Lock, Shield, Swords, Zap } from "lucide-react";
-import { GameModeId, Nation, Territory } from "../../../types/game";
+import { GameModeId, Nation, Territory, UnitType } from "../../../types/game";
 import { NationEconomyBreakdown } from "../../../engine/simulationEngine";
 import { ArmyModernizationCard } from "../ArmyModernizationCard";
 import { ARMY_GENERATIONS_1440 } from "../../../data/world2026Data";
@@ -21,7 +21,7 @@ export interface UnitTreeSectionProps {
   onModernizeNationalArmy: () => void;
   onRecruitUnit: (
     territoryId: string,
-    unitType: "infantry" | "armor" | "airDrone",
+    unitType: UnitType,
     amount: number,
     goldCost: number
   ) => void;
@@ -170,7 +170,9 @@ export const UnitTreeSection: React.FC<UnitTreeSectionProps> = ({
             {
               unitType: "airDrone" as const,
               rowLabel:
-                gameMode === "EMPIRES_1440"
+                gameMode === "EMPIRES_1440" ||
+                gameMode === "EMPIRES_1512" ||
+                gameMode === "SICK_MAN_1876"
                   ? "2. Hat · Topçu & Kuşatma"
                   : gameMode === "WW2_1934"
                     ? "2. Hat · Topçu & Hava Gücü"

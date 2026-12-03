@@ -241,7 +241,11 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
                     {IDEOLOGIES[selectedOwner.ideology]?.name ?? "Monarşi"}
                     {selectedTerritory.isDistrict && (
                       <span className="ml-1.5 rounded border border-[#cbd5e1]/40 px-1 py-px text-[9.5px] font-semibold uppercase tracking-wide text-[#cbd5e1]">
-                        {gameMode === "EMPIRES_1440" ? "Sancak" : "İlçe"}
+                        {gameMode === "EMPIRES_1440" ||
+                        gameMode === "EMPIRES_1512" ||
+                        gameMode === "SICK_MAN_1876"
+                          ? "Sancak"
+                          : "İlçe"}
                       </span>
                     )}
                   </div>

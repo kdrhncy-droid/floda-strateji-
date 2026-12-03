@@ -104,6 +104,10 @@ export const NationEconomyTab: React.FC<NationEconomyTabProps> = ({
               {[
                 { label: 'Ordu Bakımı', val: econ.militaryUpkeep },
                 { label: 'Enflasyon Kaybı', val: econ.inflationPenalty },
+                {
+                  label: `Suç Oranı Kaybı (%${econ.crimeRatePct.toFixed(1)})`,
+                  val: econ.crimeGoldLoss,
+                },
                 { label: 'Ödenen Vasal Haracı', val: econ.vassalTributeOut },
                 { label: 'Abluka Kesintisi', val: econ.blockadePenaltyLoss },
               ].map((row) => (
@@ -145,7 +149,8 @@ export const NationEconomyTab: React.FC<NationEconomyTabProps> = ({
             </div>
             <div className="text-[11px] text-[#b2a58f] mt-0.5">
               {economySummary.provinceCount} Eyalet · Ort. Yatırım ×
-              {economySummary.avgInvestmentMult.toFixed(2)}
+              {economySummary.avgInvestmentMult.toFixed(2)} · Suç %
+              {econ.crimeRatePct.toFixed(1)}
             </div>
           </div>
           <button

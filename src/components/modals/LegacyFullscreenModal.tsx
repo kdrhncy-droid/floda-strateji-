@@ -19,6 +19,7 @@ import {
 } from '../../types/game';
 import {
   CIVILIZATION_LEGACIES,
+  CIVILIZATION_LEGACY_MAX_TIER,
   computeCivilizationLegacyModifiers,
   computeNationLegacyBreakdown,
   getCivilizationLegacyTier,
@@ -133,7 +134,7 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
 
   const availableLegacy = getNationLegacyPoints(playerNation);
   const cleanName = cleanNationName(playerNation.name);
-  const maxTotalTiers = CIVILIZATION_LEGACIES.length * 3;
+  const maxTotalTiers = CIVILIZATION_LEGACIES.length * CIVILIZATION_LEGACY_MAX_TIER;
   const markFailed = (key: string) =>
     setFailedImages((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
 
@@ -167,7 +168,7 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
         tabIndex={-1}
         className="flex flex-col w-full h-full overflow-hidden focus:outline-none"
       >
-        {/* Compact Hero Oil-Painting Header (AoH3 Medeniyet Mirası Salonu) */}
+        {/* Compact Hero Oil-Painting Header (Medeniyet Mirası Salonu) */}
         <header className="relative shrink-0 h-24 sm:h-28 [@media(max-height:540px)]:h-11 border-b border-[#c89d54]/35 overflow-hidden bg-[#120e0a]">
           {!failedImages.hero ? (
             <img
@@ -198,7 +199,7 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                 </div>
                 <div className="min-w-0 flex flex-col [@media(max-height:540px)]:flex-row [@media(max-height:540px)]:items-baseline [@media(max-height:540px)]:gap-2">
                   <p className="text-[11px] font-medium text-[#d8b471] truncate [@media(max-height:540px)]:hidden">
-                    {cleanName} · 16 Medeniyet Mirası ({BRANCH_CONFIGS.length} Dal × 4)
+                    {cleanName} · 16 Medeniyet Mirası ({BRANCH_CONFIGS.length} Dal × 4 · Maks Sv.{CIVILIZATION_LEGACY_MAX_TIER})
                   </p>
                   <h1
                     id="legacy-fullscreen-title"
@@ -314,7 +315,7 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
           </div>
         </header>
 
-        {/* Main 4 Stacked AoH3 Panoramic Strips (4 Slices Each = 16 Total Legacies) */}
+        {/* Main 4 Stacked Panoramic Strips (4 Slices Each = 16 Total Legacies) */}
         <main className="flex-1 overflow-y-auto overscroll-contain px-3 sm:px-6 [@media(max-height:540px)]:px-2.5 py-2 [@media(max-height:540px)]:py-1.5">
           <div className="max-w-[1440px] mx-auto space-y-2 [@media(max-height:540px)]:space-y-1.5">
             {BRANCH_CONFIGS.map((branch) => {
@@ -326,7 +327,7 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                   acc + getCivilizationLegacyTier(playerNation, item.id),
                 0
               );
-              const branchMax = items.length * 3;
+              const branchMax = items.length * CIVILIZATION_LEGACY_MAX_TIER;
               const imgFailed = Boolean(failedImages[branch.id]);
 
               return (
@@ -335,7 +336,7 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                   data-testid={`legacy-branch-${branch.id.toLowerCase()}`}
                   className={`rounded-xl [@media(max-height:540px)]:rounded-lg bg-[#14100c] border ${branch.borderAccent} overflow-hidden shadow-lg`}
                 >
-                  {/* Slim AoH3 Branch Bar Header: Icon + Name | Açılan: X/12 */}
+                  {/* Slim Branch Bar Header: Icon + Name | Açılan: X/20 */}
                   <div className="px-3.5 [@media(max-height:540px)]:px-2.5 py-1.5 [@media(max-height:540px)]:py-1 bg-[#1a1510] border-b border-[#caa15a]/25 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2 [@media(max-height:540px)]:gap-1.5 min-w-0">
                       {branch.icon}
@@ -420,15 +421,15 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                               }`}
                             />
 
-                            {/* Top Row Over Slice: 3 Tier Pips + Sv X/3 */}
+                            {/* Top Row Over Slice: 5 Tier Pips + Sv X/5 */}
                             <div className="absolute top-2 [@media(max-height:540px)]:top-1 inset-x-2.5 [@media(max-height:540px)]:inset-x-1.5 flex items-center justify-between gap-2 z-10">
                               <div className="flex items-center gap-1 [@media(max-height:540px)]:gap-0.5">
-                                {[1, 2, 3].map((pip) => {
+                                {[1, 2, 3, 4, 5].map((pip) => {
                                   const pipLit = pip <= currentTier;
                                   return (
                                     <span
                                       key={pip}
-                                      className={`w-4 [@media(max-height:540px)]:w-2.5 h-1.5 [@media(max-height:540px)]:h-1 rounded-[2px] border ${
+                                      className={`w-3 [@media(max-height:540px)]:w-2 h-1.5 [@media(max-height:540px)]:h-1 rounded-[2px] border ${
                                         pipLit
                                           ? 'bg-[#e8c277] border-[#faf2e0] shadow-[0_0_6px_rgba(232,194,119,0.65)]'
                                           : 'bg-black/60 border-[#caa15a]/35'
@@ -463,7 +464,13 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                                 }`}
                               >
                                 {leg.tierSummaries[
-                                  Math.max(0, Math.min(2, currentTier > 0 ? currentTier - 1 : 0))
+                                  Math.max(
+                                    0,
+                                    Math.min(
+                                      leg.maxTier - 1,
+                                      currentTier > 0 ? currentTier - 1 : 0
+                                    )
+                                  )
                                 ]}
                               </p>
                             </div>

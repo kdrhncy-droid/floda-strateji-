@@ -2,36 +2,33 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUpCircle,
-  Award,
-  BookOpen,
-  Building2,
-  Coins,
-  Compass,
   Crown,
-  FlaskConical,
-  Landmark,
   RefreshCw,
-  Scale,
-  ScrollText,
-  Shield,
   Sparkles,
-  Swords,
   UserPlus,
   UserX,
-  Users,
   X,
 } from 'lucide-react';
+import { ReligionSvg } from '../illustrations/AoH3Illustrations';
 import {
+  ActiveWar,
   AdvisorSlotId,
   ArmyMovement,
   BattleDoctrineId,
   CourtAdvisor,
+  DiplomaticRelation,
   GameModeId,
   IdeologyId,
   Nation,
   ReligionId,
   Territory,
 } from '../../types/game';
+import { buildNationDiplomacySummary } from '../../engine/nationDiplomacySummary';
+import { formatRemainingDurationShort } from '../../engine/diplomaticRealismEngine';
+import {
+  AoH3PaintedEmblem,
+  AoH3PaintedEmblemId,
+} from '../common/AoH3PaintedEmblem';
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import {
   ensureNationRulerState,
@@ -80,6 +77,7 @@ import {
 } from '../../engine/courtAdvisorsEngine';
 import { NationPermanentInvestmentsTab } from './diplomacy/NationPermanentInvestmentsTab';
 import {
+  cleanNationName,
   cleanProvinceName,
   formatNumber,
   formatPopulation,
@@ -98,6 +96,8 @@ interface AoH3CouncilModalProps {
   playerNation: Nation;
   nations: Record<string, Nation>;
   territories: Record<string, Territory>;
+  relations?: Record<string, DiplomaticRelation>;
+  wars?: ActiveWar[];
   movements?: ArmyMovement[];
   playerEconomy?: ReturnType<typeof calculateNationEconomy> | null;
   tick: number;
@@ -119,25 +119,32 @@ interface AoH3CouncilModalProps {
   onInvestInMilitaryAcademy: () => void;
   onInvestInLogisticsMobilization: () => void;
   onInvestInCapitalDevelopment: () => void;
+  onInvestInJusticePalace?: () => void;
   onOpenTechTree: () => void;
   onOpenLegacyModal: () => void;
   onOpenAdvantages: () => void;
   onOpenReformsDrawer: () => void;
   onOpenWorldRankings: () => void;
   onFocusTerritory?: (territoryId: string) => void;
+  onInspectNation?: (nationId: string) => void;
+  onOpenWarModal?: (warId: string) => void;
+  onOpenDiplomacyDrawer?: () => void;
+  onOpenPlayerDiplomacyModal?: () => void;
 }
 
 const SLOT_ICON_MAP: Record<AdvisorSlotId, React.ReactNode> = {
-  ADMINISTRATIVE: <Building2 className="w-3.5 h-3.5 text-amber-300 shrink-0" />,
-  ECONOMIC: <Coins className="w-3.5 h-3.5 text-emerald-300 shrink-0" />,
-  INNOVATION: <FlaskConical className="w-3.5 h-3.5 text-sky-300 shrink-0" />,
-  MILITARY: <Swords className="w-3.5 h-3.5 text-rose-300 shrink-0" />,
+  ADMINISTRATIVE: <AoH3PaintedEmblem id="nav_construction" size="2xs" />,
+  ECONOMIC: <AoH3PaintedEmblem id="gold" size="2xs" />,
+  INNOVATION: <AoH3PaintedEmblem id="tech" size="2xs" />,
+  MILITARY: <AoH3PaintedEmblem id="army" size="2xs" />,
 };
 
 export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
   playerNation,
   nations,
   territories,
+  relations = {},
+  wars = [],
   movements = [],
   playerEconomy = null,
   tick,
@@ -159,12 +166,17 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
   onInvestInMilitaryAcademy,
   onInvestInLogisticsMobilization,
   onInvestInCapitalDevelopment,
+  onInvestInJusticePalace,
   onOpenTechTree,
   onOpenLegacyModal,
   onOpenAdvantages,
   onOpenReformsDrawer,
   onOpenWorldRankings,
   onFocusTerritory,
+  onInspectNation,
+  onOpenWarModal,
+  onOpenDiplomacyDrawer,
+  onOpenPlayerDiplomacyModal,
 }) => {
   const [activeTab, setActiveTab] = useState<CouncilMainTab>(initialTab);
   const [subPicker, setSubPicker] = useState<CouncilSubPicker>(null);
@@ -276,6 +288,30 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
   const techMetrics = useMemo(
     () => computeNationTechMetrics(playerNation, territories, gameMode),
     [playerNation, territories, gameMode]
+  );
+
+  const diplomacySummary = useMemo(
+    () =>
+      buildNationDiplomacySummary({
+        targetNationId: playerNation.id,
+        nations,
+        territories,
+        relations,
+        wars,
+        movements,
+        tick,
+        gameMode,
+      }),
+    [
+      playerNation.id,
+      nations,
+      territories,
+      relations,
+      wars,
+      movements,
+      tick,
+      gameMode,
+    ]
   );
   const totalTechNodes = useMemo(
     () => getTechTreeForMode(gameMode).length,
@@ -674,8 +710,8 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                   }`}
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-base leading-none shrink-0">
-                      {rel.symbol}
+                    <span className="w-6 h-6 rounded-lg bg-[#120e0a] border border-[#c89d54]/35 flex items-center justify-center text-[#e0b86e] shrink-0">
+                      <ReligionSvg religionId={rel.id} className="w-4 h-4" />
                     </span>
                     <div className="min-w-0">
                       <div className="text-xs font-bold truncate">{rel.name}</div>
@@ -773,10 +809,11 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
         <section
           role="dialog"
           aria-label={`${playerNation.name} Konseyi`}
-          className="pointer-events-auto w-full sm:w-[405px] [@media(max-height:540px)_and_(orientation:landscape)]:w-[min(420px,56vw)] max-h-[calc(100dvh-4rem-env(safe-area-inset-bottom,0px))] [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[calc(100dvh-3rem-env(safe-area-inset-bottom,0px))] rounded-2xl bg-[#16120e]/98 border border-[#c89d54]/55 shadow-[0_20px_55px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden touch-manipulation"
+          data-testid="council-modal-dialog"
+          className="pointer-events-auto w-full sm:w-[405px] [@media(max-height:540px)_and_(orientation:landscape)]:w-[min(350px,44vw)] max-h-[calc(100dvh-4rem-env(safe-area-inset-bottom,0px))] [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[calc(100dvh-2.75rem-env(safe-area-inset-bottom,0px))] rounded-2xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#16120e]/98 border border-[#c89d54]/55 shadow-[0_20px_55px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden touch-manipulation"
         >
           {/* 1. Slim AoH3 Mahogany Header Bar (Zero Duplicate Banners) */}
-          <header className="px-3 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1.5 bg-gradient-to-r from-[#241b12] via-[#1b150e] to-[#241b12] border-b border-[#c89d54]/40 flex items-center justify-between gap-2 shrink-0">
+          <header className="px-3 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 bg-gradient-to-r from-[#241b12] via-[#1b150e] to-[#241b12] border-b border-[#c89d54]/40 flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <NationFlagCanvasBadge
                 nationId={playerNation.id}
@@ -786,10 +823,14 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                 height={18}
               />
               <div className="min-w-0">
-                <h2 className="font-display font-bold text-xs sm:text-sm text-[#fbf4e4] truncate leading-tight">
+                <h2 className="font-display font-bold text-xs sm:text-sm [@media(max-height:540px)_and_(orientation:landscape)]:text-xs text-[#fbf4e4] truncate leading-tight">
                   {playerNation.name} ·{' '}
                   <span className="text-[#e0b86e]">
-                    {gameMode === 'EMPIRES_1440' ? 'Divan' : 'Konsey'}
+                    {gameMode === 'EMPIRES_1440' ||
+                    gameMode === 'EMPIRES_1512' ||
+                    gameMode === 'SICK_MAN_1876'
+                      ? 'Divan'
+                      : 'Konsey'}
                   </span>
                 </h2>
               </div>
@@ -804,9 +845,13 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                   onOpenWorldRankings();
                 }}
                 title="Dünya Sıralaması"
-                className="min-h-[30px] px-2 rounded-lg bg-[#120e0a] hover:bg-[#292016] border border-[#c89d54]/35 text-[11px] font-mono-num font-bold text-[#f0ca7d] inline-flex items-center gap-1 cursor-pointer"
+                className="min-h-[30px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[26px] px-2 rounded-lg bg-[#120e0a] hover:bg-[#292016] border border-[#c89d54]/35 text-[11px] font-mono-num font-bold text-[#f0ca7d] inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <Crown className="w-3 h-3 text-[#e0b86e]" />
+                <AoH3PaintedEmblem
+                  id="trophy_rank"
+                  size="2xs"
+                  fallback={<Crown className="w-3 h-3 text-[#e0b86e]" />}
+                />
                 <span>#{playerWorldRank}</span>
               </button>
               <button
@@ -817,9 +862,9 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                   sound.playClick();
                   onClose();
                 }}
-                className="min-w-[34px] min-h-[34px] rounded-lg bg-[#120e0a] hover:bg-[#2a2016] border border-[#c89d54]/35 text-[#e8dcc7] flex items-center justify-center cursor-pointer"
+                className="min-w-[34px] min-h-[34px] [@media(max-height:540px)_and_(orientation:landscape)]:min-w-[26px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[26px] rounded-lg bg-[#120e0a] hover:bg-[#2a2016] border border-[#c89d54]/35 text-[#e8dcc7] flex items-center justify-center cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4 [@media(max-height:540px)_and_(orientation:landscape)]:w-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:h-3.5" />
               </button>
             </div>
           </header>
@@ -838,8 +883,8 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
             } flex-col flex-1 min-h-0 overflow-hidden`}
           >
             {/* 2. Compact AoH3 Ruler Strip + 3 Interactive Tiles (Religion, Gov, Trait) */}
-            <div className="px-3 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1.5 bg-[#120e0b] border-b border-[#c89d54]/25 flex items-center gap-2.5 shrink-0">
-              <div className="relative w-14 h-14 [@media(max-height:540px)_and_(orientation:landscape)]:w-11 [@media(max-height:540px)_and_(orientation:landscape)]:h-11 rounded-xl overflow-hidden border-2 border-[#c89d54]/65 bg-[#0c0906] shrink-0 shadow-md">
+            <div className="px-3 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:px-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 bg-[#120e0b] border-b border-[#c89d54]/25 flex items-center gap-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:gap-1.5 shrink-0">
+              <div className="relative w-14 h-14 [@media(max-height:540px)_and_(orientation:landscape)]:w-9 [@media(max-height:540px)_and_(orientation:landscape)]:h-9 rounded-xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-lg overflow-hidden border-2 [@media(max-height:540px)_and_(orientation:landscape)]:border border-[#c89d54]/65 bg-[#0c0906] shrink-0 shadow-md">
                 {rulerPortrait && (
                   <img
                     src={rulerPortrait.src}
@@ -850,15 +895,15 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                 )}
               </div>
 
-              <div className="min-w-0 flex-1 space-y-1">
+              <div className="min-w-0 flex-1 space-y-1 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-0.5">
                 <div className="flex items-center justify-between gap-1.5">
-                  <div className="text-xs font-display font-bold text-[#fbf4e4] truncate">
+                  <div className="text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] font-display font-bold text-[#fbf4e4] truncate">
                     <span className="text-[#e0b86e]">{ruler.title}</span>{' '}
                     {ruler.name}
                   </div>
-                  <span className="text-[10px] font-mono-num text-[#b8a990] shrink-0">
+                  <span className="text-[10px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[9px] font-mono-num text-[#b8a990] shrink-0">
                     {rulerAge} Yaş
-                    {heir ? ` · Veliaht ${heir.name.split(' ')[0]}` : ''}
+                    {heir ? ` · ${heir.name.split(' ')[0]}` : ''}
                   </span>
                 </div>
 
@@ -873,17 +918,18 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                         cur?.kind === 'RELIGION' ? null : { kind: 'RELIGION' }
                       );
                     }}
-                    className={`min-h-[36px] px-1.5 py-1 rounded-lg border text-left transition-colors cursor-pointer ${
+                    className={`min-h-[36px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[26px] px-1.5 py-1 [@media(max-height:540px)_and_(orientation:landscape)]:py-0.5 rounded-lg border text-left transition-colors cursor-pointer ${
                       subPicker?.kind === 'RELIGION'
                         ? 'bg-[#271e14] border-[#e0b86e]'
                         : 'bg-[#19140e] hover:bg-[#231b13] border-[#c89d54]/30'
                     }`}
                   >
-                    <div className="text-[9px] text-[#a79982] leading-none">
+                    <div className="text-[9px] text-[#a79982] leading-none [@media(max-height:540px)_and_(orientation:landscape)]:hidden">
                       Din
                     </div>
-                    <div className="text-[10.5px] font-bold text-[#fbf4e4] truncate mt-0.5">
-                      {stateReligion.symbol} {stateReligion.name}
+                    <div className="text-[10.5px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[9.5px] font-bold text-[#fbf4e4] truncate mt-0.5 [@media(max-height:540px)_and_(orientation:landscape)]:mt-0 inline-flex items-center gap-1 max-w-full">
+                      <ReligionSvg religionId={stateReligionId} className="w-3 h-3 text-[#e0b86e] shrink-0" />
+                      <span className="truncate">{stateReligion.name}</span>
                     </div>
                   </button>
 
@@ -898,25 +944,25 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                           : { kind: 'GOVERNMENT' }
                       );
                     }}
-                    className={`min-h-[36px] px-1.5 py-1 rounded-lg border text-left transition-colors cursor-pointer ${
+                    className={`min-h-[36px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[26px] px-1.5 py-1 [@media(max-height:540px)_and_(orientation:landscape)]:py-0.5 rounded-lg border text-left transition-colors cursor-pointer ${
                       subPicker?.kind === 'GOVERNMENT'
                         ? 'bg-[#271e14] border-[#e0b86e]'
                         : 'bg-[#19140e] hover:bg-[#231b13] border-[#c89d54]/30'
                     }`}
                   >
-                    <div className="text-[9px] text-[#a79982] leading-none">
+                    <div className="text-[9px] text-[#a79982] leading-none [@media(max-height:540px)_and_(orientation:landscape)]:hidden">
                       Hükümet
                     </div>
-                    <div className="text-[10.5px] font-bold text-[#fbf4e4] truncate mt-0.5">
+                    <div className="text-[10.5px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[9.5px] font-bold text-[#fbf4e4] truncate mt-0.5 [@media(max-height:540px)_and_(orientation:landscape)]:mt-0">
                       {currentIdeology?.name || 'Monarşi'}
                     </div>
                   </button>
 
-                  <div className="min-h-[36px] px-1.5 py-1 rounded-lg bg-[#19140e] border border-[#c89d54]/25 flex flex-col justify-center">
-                    <div className="text-[9px] text-[#a79982] leading-none truncate">
+                  <div className="min-h-[36px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[26px] px-1.5 py-1 [@media(max-height:540px)_and_(orientation:landscape)]:py-0.5 rounded-lg bg-[#19140e] border border-[#c89d54]/25 flex flex-col justify-center">
+                    <div className="text-[9px] text-[#a79982] leading-none truncate [@media(max-height:540px)_and_(orientation:landscape)]:hidden">
                       {rulerTraitDef.name}
                     </div>
-                    <div className="text-[10.5px] font-mono-num font-bold text-emerald-300 truncate mt-0.5">
+                    <div className="text-[10.5px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[9.5px] font-mono-num font-bold text-emerald-300 truncate mt-0.5 [@media(max-height:540px)_and_(orientation:landscape)]:mt-0">
                       {rulerTraitSummary}
                     </div>
                   </div>
@@ -924,8 +970,8 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
               </div>
             </div>
 
-            {/* 2B. Pure Visual Painted-Emblem National Stat Strip (Tap any icon to reveal its name & details!) */}
-            <div className="px-2.5 py-1.5 bg-[#100c08] border-b border-[#c89d54]/25 shrink-0">
+            {/* 2B. Pure Visual Painted-Emblem National Stat Strip (Hidden on short landscape phones where the top HUD already shows all 6 stats!) */}
+            <div className="px-2.5 py-1.5 bg-[#100c08] border-b border-[#c89d54]/25 shrink-0 [@media(max-height:540px)_and_(orientation:landscape)]:hidden">
               <AoH3StatEmblemStrip
                 items={councilStatItems}
                 compact
@@ -934,7 +980,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
             </div>
 
             {/* 3. AoH3 3-Tab Switch + 4-Icon Quick Launcher Bar */}
-            <div className="px-2.5 py-1.5 bg-[#17120d] border-b border-[#c89d54]/25 flex items-center justify-between gap-1.5 shrink-0">
+            <div className="px-2.5 py-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 bg-[#17120d] border-b border-[#c89d54]/25 flex items-center justify-between gap-1.5 shrink-0">
               <div
                 role="tablist"
                 className="grid grid-cols-3 gap-1 bg-[#0f0c09] p-0.5 rounded-xl border border-[#c89d54]/25 flex-1"
@@ -970,7 +1016,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                         sound.playClick();
                         setActiveTab(t.id);
                       }}
-                      className={`min-h-[34px] px-2 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer truncate ${
+                      className={`min-h-[34px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[26px] px-2 [@media(max-height:540px)_and_(orientation:landscape)]:px-1.5 py-1 [@media(max-height:540px)_and_(orientation:landscape)]:py-0.5 rounded-lg text-[11px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[10px] font-bold transition-colors cursor-pointer truncate ${
                         active
                           ? 'bg-gradient-to-b from-[#d8ae64] to-[#b98c42] text-[#14100c] shadow'
                           : 'text-[#d8cbb5] hover:text-[#fbf4e4]'
@@ -992,9 +1038,9 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                     onClose();
                     onOpenTechTree();
                   }}
-                  className="min-w-[34px] min-h-[34px] rounded-lg bg-[#120e0a] hover:bg-[#251d14] border border-[#c89d54]/30 text-sky-300 flex items-center justify-center cursor-pointer"
+                  className="min-w-[34px] min-h-[34px] [@media(max-height:540px)_and_(orientation:landscape)]:min-w-[26px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[26px] rounded-lg bg-[#120e0a] hover:bg-[#251d14] border border-[#c89d54]/30 flex items-center justify-center cursor-pointer"
                 >
-                  <FlaskConical className="w-3.5 h-3.5" />
+                  <AoH3PaintedEmblem id="tech" size="xs" className="w-5 h-5 [@media(max-height:540px)_and_(orientation:landscape)]:w-4 [@media(max-height:540px)_and_(orientation:landscape)]:h-4" />
                 </button>
                 <button
                   type="button"
@@ -1004,9 +1050,9 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                     onClose();
                     onOpenLegacyModal();
                   }}
-                  className="min-w-[34px] min-h-[34px] rounded-lg bg-[#120e0a] hover:bg-[#251d14] border border-[#c89d54]/30 text-[#e0b86e] flex items-center justify-center cursor-pointer"
+                  className="min-w-[34px] min-h-[34px] [@media(max-height:540px)_and_(orientation:landscape)]:min-w-[26px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[26px] rounded-lg bg-[#120e0a] hover:bg-[#251d14] border border-[#c89d54]/30 flex items-center justify-center cursor-pointer"
                 >
-                  <Landmark className="w-3.5 h-3.5" />
+                  <AoH3PaintedEmblem id="legacy" size="xs" className="w-5 h-5 [@media(max-height:540px)_and_(orientation:landscape)]:w-4 [@media(max-height:540px)_and_(orientation:landscape)]:h-4" />
                 </button>
                 <button
                   type="button"
@@ -1016,9 +1062,9 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                     onClose();
                     onOpenAdvantages();
                   }}
-                  className="relative min-w-[34px] min-h-[34px] rounded-lg bg-[#120e0a] hover:bg-[#251d14] border border-[#c89d54]/30 text-amber-300 flex items-center justify-center cursor-pointer"
+                  className="relative min-w-[34px] min-h-[34px] [@media(max-height:540px)_and_(orientation:landscape)]:min-w-[26px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[26px] rounded-lg bg-[#120e0a] hover:bg-[#251d14] border border-[#c89d54]/30 flex items-center justify-center cursor-pointer"
                 >
-                  <Award className="w-3.5 h-3.5" />
+                  <AoH3PaintedEmblem id="advantages_crest" size="xs" className="w-5 h-5 [@media(max-height:540px)_and_(orientation:landscape)]:w-4 [@media(max-height:540px)_and_(orientation:landscape)]:h-4" />
                   {unspentAdvPoints > 0 && (
                     <span className="absolute -top-1 -right-1 min-w-[15px] h-[15px] px-0.5 rounded-full bg-amber-400 text-[#14100c] text-[9px] font-mono-num font-extrabold flex items-center justify-center">
                       {unspentAdvPoints}
@@ -1033,15 +1079,15 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                     onClose();
                     onOpenReformsDrawer();
                   }}
-                  className="min-w-[34px] min-h-[34px] rounded-lg bg-[#120e0a] hover:bg-[#251d14] border border-[#c89d54]/30 text-[#d8cbb5] flex items-center justify-center cursor-pointer"
+                  className="min-w-[34px] min-h-[34px] [@media(max-height:540px)_and_(orientation:landscape)]:min-w-[26px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[26px] rounded-lg bg-[#120e0a] hover:bg-[#251d14] border border-[#c89d54]/30 flex items-center justify-center cursor-pointer"
                 >
-                  <Scale className="w-3.5 h-3.5" />
+                  <AoH3PaintedEmblem id="reforms_edict" size="xs" className="w-5 h-5 [@media(max-height:540px)_and_(orientation:landscape)]:w-4 [@media(max-height:540px)_and_(orientation:landscape)]:h-4" />
                 </button>
               </div>
             </div>
 
             {/* 4. Scrollable Tab Body (iOS/Android smooth touch scroll + overscroll-contain) */}
-            <div className="p-2.5 overflow-y-auto overscroll-contain flex-1 min-h-0 space-y-2">
+            <div className="p-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:p-1.5 overflow-y-auto overscroll-contain flex-1 min-h-0 space-y-2 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-1.5">
               {activeTab === 'COUNCIL' && (
                 <>
                   {/* Live Gold & Legacy Micro-Bar */}
@@ -1056,6 +1102,69 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                       </span>
                     </span>
                   </div>
+
+                  {/* Aggressive Expansion (AE) & Coalition Risk Tracker (Visible in Portrait, Desktop & Landscape) */}
+                  {(() => {
+                    const aeScore = Math.min(
+                      100,
+                      Math.max(0, Math.round(playerNation.aggressiveExpansion || 0))
+                    );
+                    const isDanger = aeScore >= 75;
+                    const isWarn = aeScore >= 45 && aeScore < 75;
+                    return (
+                      <div
+                        data-testid="council-aggressive-expansion"
+                        className={`px-2.5 py-1.5 rounded-lg border space-y-1 ${
+                          isDanger
+                            ? 'bg-rose-950/35 border-rose-500/45'
+                            : isWarn
+                            ? 'bg-amber-950/25 border-amber-500/35'
+                            : 'bg-[#110d0a] border-[#c89d54]/20'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 text-[11px]">
+                          <span className="font-bold text-[#f3ead7] inline-flex items-center gap-1.5">
+                            <AoH3PaintedEmblem id="aggressive_threat" size="2xs" />
+                            <span>Agresif Genişleme</span>
+                          </span>
+                          <div className="flex items-center gap-1.5 font-mono-num">
+                            <span
+                              className={`text-[10px] font-bold ${
+                                isDanger
+                                  ? 'text-rose-300'
+                                  : isWarn
+                                  ? 'text-amber-300'
+                                  : 'text-emerald-300'
+                              }`}
+                            >
+                              {aeScore >= 100
+                                ? 'Koalisyon Aktif!'
+                                : isDanger
+                                ? 'Koalisyon Tehlikesi'
+                                : isWarn
+                                ? 'Gözlem Altında'
+                                : 'Düşük Risk'}
+                            </span>
+                            <span className="font-extrabold text-[#fbf4e4]">
+                              {aeScore}/100
+                            </span>
+                          </div>
+                        </div>
+                        <div className="w-full h-1.5 rounded-full bg-[#090705] border border-[#322920] overflow-hidden">
+                          <div
+                            className={`h-full transition-all duration-300 ${
+                              isDanger
+                                ? 'bg-rose-500'
+                                : isWarn
+                                ? 'bg-amber-400'
+                                : 'bg-emerald-500'
+                            }`}
+                            style={{ width: `${aeScore}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   {/* 4 Authentic AoH3 Court Advisor Slots */}
                   <div className="space-y-1.5">
@@ -1216,7 +1325,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                   <div className="rounded-xl bg-[#120e0b] border border-[#c89d54]/25 p-2 space-y-1.5">
                     <div className="flex items-center justify-between text-[11px]">
                       <span className="font-display font-bold text-[#e0b86e] flex items-center gap-1.5">
-                        <Shield className="w-3.5 h-3.5" />
+                        <AoH3PaintedEmblem id="doctrine_seal" size="xs" />
                         <span>Muharebe Doktrini</span>
                       </span>
                       <span className="text-[10px] font-mono-num text-[#b8a990]">
@@ -1244,13 +1353,367 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                       })}
                     </div>
                   </div>
+
+                  {/* Diplomatic Status & Treaties Board Directly Under Council */}
+                  {diplomacySummary && (
+                    <div
+                      data-testid="council-diplomacy-overview"
+                      className="rounded-xl bg-[#120e0b] border border-[#c89d54]/30 p-2.5 space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <div className="flex items-center gap-1.5 text-xs font-display font-bold text-[#e0b86e]">
+                          <AoH3PaintedEmblem id="nav_diplomacy" size="xs" />
+                          <span>Diplomatik Durum &amp; Antlaşmalar</span>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          {onOpenPlayerDiplomacyModal && (
+                            <button
+                              type="button"
+                              data-testid="council-open-diplomacy-btn"
+                              onClick={() => {
+                                sound.playClick();
+                                onClose();
+                                onOpenPlayerDiplomacyModal();
+                              }}
+                              className="px-2 py-0.5 rounded-md bg-[#231b12] hover:bg-[#2f2418] border border-[#c89d54]/45 text-[10px] font-bold text-[#f0ca7d] cursor-pointer"
+                            >
+                              İlişki Ağı →
+                            </button>
+                          )}
+                          {onOpenDiplomacyDrawer && (
+                            <button
+                              type="button"
+                              data-testid="council-open-diplomacy-drawer-btn"
+                              onClick={() => {
+                                sound.playClick();
+                                onClose();
+                                onOpenDiplomacyDrawer();
+                              }}
+                              className="px-2 py-0.5 rounded-md bg-[#1a140e] hover:bg-[#271e14] border border-[#c89d54]/35 text-[10px] font-bold text-[#d8cbb5] cursor-pointer"
+                            >
+                              Diplomasi Listesi
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Diplomatic Quotas Strip */}
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 px-2 py-1 rounded-lg bg-[#18130e] border border-[#c89d54]/20 text-[10px] font-mono-num text-[#d8cbb5]">
+                        <span>
+                          Müttefik{' '}
+                          <strong className="text-[#e0b86e]">
+                            {diplomacySummary.pactCounts.activeAlliances}/
+                            {diplomacySummary.quotas.maxAlliances}
+                          </strong>
+                        </span>
+                        <span>·</span>
+                        <span>
+                          Savunma{' '}
+                          <strong className="text-[#e0b86e]">
+                            {diplomacySummary.defensivePacts.length}
+                          </strong>
+                        </span>
+                        <span>·</span>
+                        <span>
+                          Ticaret{' '}
+                          <strong className="text-[#e0b86e]">
+                            {diplomacySummary.pactCounts.activeTradePacts}/
+                            {diplomacySummary.quotas.maxTradePacts}
+                          </strong>
+                        </span>
+                      </div>
+
+                      {/* Overlord Banner if Player is a Vassal */}
+                      {diplomacySummary.overlord && (
+                        <div className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-[#1b1510] border border-[#caa15a]/45 text-[10.5px]">
+                          <span className="font-bold text-[#e0b86e]">
+                            Bağlı Olduğumuz Üst Devlet (Metbu):
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              sound.playClick();
+                              onClose();
+                              onInspectNation?.(diplomacySummary.overlord!.id);
+                            }}
+                            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#251d14] hover:bg-[#31261a] border border-[#caa15a]/40 text-[#fbf4e4] font-bold cursor-pointer"
+                          >
+                            <NationFlagCanvasBadge
+                              nationId={diplomacySummary.overlord.id}
+                              flagCode={diplomacySummary.overlord.flagCode}
+                              color={diplomacySummary.overlord.color}
+                              width={18}
+                              height={12}
+                            />
+                            <span>
+                              {cleanNationName(diplomacySummary.overlord.name)}
+                            </span>
+                          </button>
+                        </div>
+                      )}
+
+                      {/* 11 Standard Diplomatic Categories + Conquered Nations */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                        {(
+                          [
+                            {
+                              key: 'wars',
+                              label: 'Savaşlar',
+                              emblemId: 'war' as AoH3PaintedEmblemId,
+                              emptyText: 'Aktif savaş yok',
+                              colorClass:
+                                'border-rose-500/50 bg-rose-950/35 hover:border-rose-400',
+                              entries: diplomacySummary.activeWars,
+                            },
+                            {
+                              key: 'offensive',
+                              label: 'Müttefikler',
+                              emblemId: 'offensive_pact' as AoH3PaintedEmblemId,
+                              emptyText: 'Tam ittifak yok',
+                              colorClass:
+                                'border-[#caa15a]/50 bg-[#1b1510] hover:border-[#e0b86e]',
+                              entries: diplomacySummary.offensiveAllies,
+                            },
+                            {
+                              key: 'defensive',
+                              label: 'Savunma Paktları',
+                              emblemId: 'defensive_pact' as AoH3PaintedEmblemId,
+                              emptyText: 'Savunma paktı yok',
+                              colorClass:
+                                'border-[#caa15a]/45 bg-[#1b1510] hover:border-[#e0b86e]',
+                              entries: diplomacySummary.defensivePacts,
+                            },
+                            {
+                              key: 'vassals',
+                              label: 'Vasallar',
+                              emblemId: 'vassal' as AoH3PaintedEmblemId,
+                              emptyText: 'Bağlı vasal yok',
+                              colorClass:
+                                'border-[#caa15a]/50 bg-[#1b1510] hover:border-[#e0b86e]',
+                              entries: diplomacySummary.vassals,
+                            },
+                            {
+                              key: 'truce',
+                              label: 'Barış Anlaşmaları',
+                              emblemId: 'non_aggression' as AoH3PaintedEmblemId,
+                              emptyText: 'Aktif ateşkes yok',
+                              colorClass:
+                                'border-[#caa15a]/40 bg-[#1b1510] hover:border-[#e0b86e]',
+                              entries: diplomacySummary.activeTruces,
+                            },
+                            {
+                              key: 'nap',
+                              label: 'Saldırmazlık Paktları',
+                              emblemId: 'non_aggression' as AoH3PaintedEmblemId,
+                              emptyText: 'Saldırmazlık paktı yok',
+                              colorClass:
+                                'border-[#caa15a]/35 bg-[#1b1510] hover:border-[#e0b86e]',
+                              entries: diplomacySummary.nonAggressionPacts,
+                            },
+                            {
+                              key: 'access',
+                              label: 'Askerî Geçiş Paktı',
+                              emblemId: 'army' as AoH3PaintedEmblemId,
+                              emptyText: 'Geçiş izni yok',
+                              colorClass:
+                                'border-[#caa15a]/35 bg-[#1b1510] hover:border-[#e0b86e]',
+                              entries: diplomacySummary.militaryAccess,
+                            },
+                            {
+                              key: 'trade',
+                              label: 'Ticaret Anlaşmaları',
+                              emblemId: 'trade' as AoH3PaintedEmblemId,
+                              emptyText: 'Ticaret anlaşması yok',
+                              colorClass:
+                                'border-[#caa15a]/45 bg-[#1b1510] hover:border-[#e0b86e]',
+                              entries: diplomacySummary.tradePartners,
+                            },
+                            {
+                              key: 'friendly',
+                              label: 'Dost Ülkeler (≥ +25)',
+                              emblemId: 'non_aggression' as AoH3PaintedEmblemId,
+                              emptyText: 'Dost ülke yok',
+                              colorClass:
+                                'border-emerald-500/40 bg-emerald-950/20 hover:border-emerald-400',
+                              entries: diplomacySummary.friendlyNations,
+                            },
+                            {
+                              key: 'hostile',
+                              label: 'Düşmanlar (≤ -25)',
+                              emblemId: 'war' as AoH3PaintedEmblemId,
+                              emptyText: 'Hasım ülke yok',
+                              colorClass:
+                                'border-rose-500/40 bg-rose-950/25 hover:border-rose-400',
+                              entries: diplomacySummary.hostileNations,
+                            },
+                            {
+                              key: 'embargoes',
+                              label: 'Ticaret Ambargoları',
+                              emblemId: 'trade' as AoH3PaintedEmblemId,
+                              emptyText: 'Aktif ambargo yok',
+                              colorClass:
+                                'border-rose-500/40 bg-rose-950/25 hover:border-rose-400',
+                              entries: diplomacySummary.embargoes,
+                            },
+                          ] as const
+                        ).map((grp) => (
+                          <div
+                            key={grp.key}
+                            data-testid={`council-diplo-group-${grp.key}`}
+                            className="rounded-lg bg-[#17120d] border border-[#c89d54]/20 p-2 space-y-1"
+                          >
+                            <div className="flex items-center justify-between gap-1 text-[10.5px] font-bold text-[#e2d6c1]">
+                              <div className="flex items-center gap-1 min-w-0">
+                                <AoH3PaintedEmblem id={grp.emblemId} size="2xs" />
+                                <span className="truncate">{grp.label}</span>
+                              </div>
+                              <span className="font-mono-num text-[10px] text-[#9b8e78] shrink-0">
+                                {grp.entries.length}
+                              </span>
+                            </div>
+
+                            {grp.entries.length === 0 ? (
+                              <div className="text-[10px] text-[#7f7361] italic">
+                                {grp.emptyText}
+                              </div>
+                            ) : (
+                              <div className="flex flex-wrap gap-1">
+                                {grp.entries.map((entry) => {
+                                  const entryName = cleanNationName(
+                                    entry.nation.name
+                                  );
+                                  const badgeText =
+                                    grp.key === 'wars'
+                                      ? `${
+                                          (entry.warScore || 0) > 0
+                                            ? `+${entry.warScore}`
+                                            : entry.warScore || 0
+                                        }%`
+                                      : grp.key === 'truce' &&
+                                        entry.truceDaysRemaining
+                                      ? formatRemainingDurationShort(
+                                          entry.truceDaysRemaining
+                                        )
+                                      : grp.key === 'friendly' ||
+                                        grp.key === 'hostile'
+                                      ? `${
+                                          entry.relationScore > 0
+                                            ? `+${entry.relationScore}`
+                                            : entry.relationScore
+                                        }`
+                                      : grp.key === 'embargoes'
+                                      ? entry.embargoDirection === 'MUTUAL'
+                                        ? 'Karşılıklı'
+                                        : entry.embargoDirection === 'OUTGOING'
+                                        ? 'Giden'
+                                        : 'Gelen'
+                                      : entry.allianceDaysRemaining
+                                      ? formatRemainingDurationShort(
+                                          entry.allianceDaysRemaining
+                                        )
+                                      : null;
+                                  return (
+                                    <button
+                                      key={entry.nation.id}
+                                      type="button"
+                                      data-testid={`council-diplo-flag-${grp.key}-${entry.nation.id}`}
+                                      title={`${entryName}${
+                                        badgeText ? ` · ${badgeText}` : ''
+                                      }`}
+                                      onClick={() => {
+                                        sound.playClick();
+                                        onClose();
+                                        if (
+                                          grp.key === 'wars' &&
+                                          entry.warId &&
+                                          onOpenWarModal
+                                        ) {
+                                          onOpenWarModal(entry.warId);
+                                        } else {
+                                          onInspectNation?.(entry.nation.id);
+                                        }
+                                      }}
+                                      className={`px-1 py-0.5 rounded-md border flex items-center gap-1 transition-transform hover:scale-105 cursor-pointer ${grp.colorClass}`}
+                                    >
+                                      <NationFlagCanvasBadge
+                                        nationId={entry.nation.id}
+                                        flagCode={entry.nation.flagCode}
+                                        color={entry.nation.color}
+                                        width={22}
+                                        height={14}
+                                      />
+                                      {badgeText && (
+                                        <span className="text-[9px] font-mono-num font-bold text-[#f3ead7]">
+                                          {badgeText}
+                                        </span>
+                                      )}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+
+                        {/* 12th Category: Conquered & Annexed Nations */}
+                        <div
+                          data-testid="council-diplo-group-conquered"
+                          className="rounded-lg bg-[#17120d] border border-[#c89d54]/20 p-2 space-y-1"
+                        >
+                          <div className="flex items-center justify-between gap-1 text-[10.5px] font-bold text-[#e2d6c1]">
+                            <div className="flex items-center gap-1 min-w-0">
+                              <AoH3PaintedEmblem id="vassal" size="2xs" />
+                              <span className="truncate">
+                                Fethedilen Devletler
+                              </span>
+                            </div>
+                            <span className="font-mono-num text-[10px] text-[#9b8e78] shrink-0">
+                              {diplomacySummary.conqueredNations.length}
+                            </span>
+                          </div>
+                          {diplomacySummary.conqueredNations.length === 0 ? (
+                            <div className="text-[10px] text-[#7f7361] italic">
+                              Henüz fethedilen devlet yok
+                            </div>
+                          ) : (
+                            <div className="flex flex-wrap gap-1">
+                              {diplomacySummary.conqueredNations.map((item) => (
+                                <div
+                                  key={item.nation.id}
+                                  title={`${cleanNationName(item.nation.name)} · ${
+                                    item.isEliminated
+                                      ? `İlhak (${item.capturedProvinceCount} eyalet)`
+                                      : `+${item.capturedProvinceCount} eyalet`
+                                  }`}
+                                  className="px-1 py-0.5 rounded-md border border-[#caa15a]/35 bg-[#1b1510] flex items-center gap-1"
+                                >
+                                  <NationFlagCanvasBadge
+                                    nationId={item.nation.id}
+                                    flagCode={item.nation.flagCode}
+                                    color={item.nation.color}
+                                    width={22}
+                                    height={14}
+                                  />
+                                  <span className="text-[9px] font-mono-num font-bold text-[#e0b86e]">
+                                    +{item.capturedProvinceCount}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </>
               )}
 
               {activeTab === 'INVESTMENTS' && (
                 <NationPermanentInvestmentsTab
                   nation={playerNation}
+                  territories={territories}
                   monthlyLegacyGain={legacyBreakdown.totalMonthlyLegacy}
+                  crimeGoldLoss={playerEconomy?.crimeGoldLoss}
                   capitalName={
                     capitalTerritory
                       ? cleanProvinceName(capitalTerritory.name)
@@ -1267,6 +1730,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                     onInvestInLogisticsMobilization
                   }
                   onInvestInCapitalDevelopment={onInvestInCapitalDevelopment}
+                  onInvestInJusticePalace={onInvestInJusticePalace}
                   onOpenLegacyModal={() => {
                     onClose();
                     onOpenLegacyModal();
@@ -1295,7 +1759,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                           Haritada başkente odaklan ve imar durumunu aç
                         </div>
                       </div>
-                      <Compass className="w-4 h-4 text-[#e0b86e] shrink-0" />
+                      <AoH3PaintedEmblem id="nav_province" size="sm" />
                     </button>
                   )}
 
@@ -1303,7 +1767,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                   <div className="rounded-xl bg-[#130f0c] border border-[#c89d54]/25 p-2.5 space-y-1.5">
                     <div className="text-xs font-display font-bold text-[#e0b86e] flex items-center justify-between">
                       <span className="inline-flex items-center gap-1.5">
-                        <Users className="w-3.5 h-3.5" />
+                        <AoH3PaintedEmblem id="vassal" size="2xs" />
                         <span>Bağlı Vasallar</span>
                       </span>
                       <span className="font-mono-num text-[11px] text-[#b8a990]">
@@ -1346,7 +1810,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                   <div className="rounded-xl bg-[#130f0c] border border-[#c89d54]/25 p-2.5 space-y-1.5">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-display font-bold text-[#e0b86e] inline-flex items-center gap-1.5">
-                        <ScrollText className="w-3.5 h-3.5" />
+                        <AoH3PaintedEmblem id="reforms_edict" size="2xs" />
                         <span>Devlet Fermanları &amp; Yasalar</span>
                       </span>
                       <span className="text-[10.5px] font-mono-num text-[#b8a990]">
@@ -1402,7 +1866,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                   {getRiseErasForNation(playerNation.id).length > 0 && (
                     <div className="rounded-xl bg-[#130f0c] border border-[#c89d54]/25 p-2.5 space-y-1.5">
                       <div className="text-xs font-display font-bold text-[#e0b86e] inline-flex items-center gap-1.5">
-                        <BookOpen className="w-3.5 h-3.5" />
+                        <AoH3PaintedEmblem id="trophy_rank" size="2xs" />
                         <span>Tarihî Yükseliş Hedefleri</span>
                       </div>
                       {getRiseErasForNation(playerNation.id)

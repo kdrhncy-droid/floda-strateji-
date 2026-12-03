@@ -29,6 +29,7 @@ import {
 import { resolvePeaceConferenceDomain } from "./peaceConferenceAction";
 import {
   calculateWarPeaceBudget,
+  PEACE_TERRITORY_DEMAND_MIN_SCORE,
   pickBudgetFittingPeaceProvinces,
 } from "./peaceBudgetCalculator";
 import { evacuateInvalidStationedArmies } from "../core/stationedArmyHelpers";
@@ -122,12 +123,21 @@ export function resolvePeaceDealDomain(params: {
     Math.round(Math.max(0, playerWarScore) + occupiedPrimaryEnemyProvs.length * 14)
   );
 
-  // Enforce realistic AoH3 +25 War Score threshold before accepting peace demands or white peace!
+  const dealBudgetInfo = calculateWarPeaceBudget(
+    war,
+    playerNationId,
+    territories,
+    enemyId
+  );
+  const territoryBalanceScore = dealBudgetInfo.warBalanceScore;
+
+  // Enforce strict 90% territory control for territory annexation (`ANNEX_OCCUPIED`),
+  // while keeping +25/+50 warscore thresholds for non-territorial treaties.
   if (dealType === 'ANNEX_OCCUPIED') {
-    if (effectiveDealScore < 25) {
+    if (territoryBalanceScore < PEACE_TERRITORY_DEMAND_MIN_SCORE) {
       sound.playClick();
       return {
-        toast: `${enemy?.name || 'Düşman'} barış masasına oturmuyor! Barış anlaşması için Savaş Skorunda en az +25 önde olmalısınız (Mevcut: %${effectiveDealScore}).`,
+        toast: `${enemy?.name || 'Düşman'} toprak vermeyi kabul etmiyor! Toprak talep edebilmek için alınan topraklara göre Savaş Skorunun en az %${PEACE_TERRITORY_DEMAND_MIN_SCORE} olması gerekir (Mevcut: %${territoryBalanceScore}).`,
       };
     }
   } else if (dealType === 'VASSALIZE') {

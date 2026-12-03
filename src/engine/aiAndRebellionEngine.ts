@@ -60,6 +60,7 @@ export function evaluateMultiProvinceAiTurn(params: {
   nextTick: number;
   gameMode?: GameModeId;
   playerNationId: string;
+  humanNationIds?: string[];
   nations: Record<string, Nation>;
   territories: Record<string, Territory>;
   relations: Record<string, DiplomaticRelation>;
@@ -75,6 +76,7 @@ export function evaluateMultiProvinceAiTurn(params: {
     nextTick,
     gameMode = 'EMPIRES_1440',
     playerNationId,
+    humanNationIds,
     nations,
     territories,
     relations,
@@ -87,13 +89,17 @@ export function evaluateMultiProvinceAiTurn(params: {
     warJustifications,
   } = params;
 
-  // Include all active neighbors of the player, all nations in wars, all multi-province realms, and major presets
+  const humanSet = new Set<string>(
+    [playerNationId, ...(humanNationIds ?? [])].filter(Boolean)
+  );
+
+  // Include all active neighbors of any human player, all nations in wars, all multi-province realms, and major presets
   const playerNeighborNationIds = new Set<string>();
   Object.values(territories).forEach((t) => {
-    if (t && t.ownerId === playerNationId) {
+    if (t && humanSet.has(t.ownerId)) {
       t.neighbors.forEach((nbId) => {
         const nbOwner = territories[nbId]?.ownerId;
-        if (nbOwner && nbOwner !== playerNationId) {
+        if (nbOwner && !humanSet.has(nbOwner)) {
           playerNeighborNationIds.add(nbOwner);
         }
       });
@@ -101,7 +107,7 @@ export function evaluateMultiProvinceAiTurn(params: {
   });
 
   const majorAiIds = Object.keys(nations).filter((id) => {
-    if (id === playerNationId) return false;
+    if (humanSet.has(id)) return false;
     const nat = nations[id];
     if (!nat || nat.isEliminated) return false;
     if (playerNeighborNationIds.has(id)) return true;
@@ -234,6 +240,7 @@ export function evaluateMultiProvinceAiTurn(params: {
     actorId,
     actorNation,
     playerNationId,
+    humanNationIds,
     ownedProvinces,
     activeTerrs,
     nations,

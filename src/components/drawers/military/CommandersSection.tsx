@@ -27,7 +27,9 @@ export const CommandersSection: React.FC<CommandersSectionProps> = ({
         <h3 className="text-sm font-display font-bold text-[#f3ead7] flex items-center gap-2">
           <AoH3GlyphSvg name="crown" className="w-4 h-4 text-[#e0b86e]" />
           <span>
-            {gameMode === "EMPIRES_1440"
+            {gameMode === "EMPIRES_1440" ||
+            gameMode === "EMPIRES_1512" ||
+            gameMode === "SICK_MAN_1876"
               ? "Paşalar & Serdarlar Divanı"
               : "Komutanlar & Kurmay Heyeti"}
           </span>
@@ -125,7 +127,11 @@ export const CommandersSection: React.FC<CommandersSectionProps> = ({
                     </>
                   ) : isRecruited ? (
                     <span>
-                      {gameMode === "EMPIRES_1440" ? "Serdar Ata" : "Başkomutan Ata"}
+                      {gameMode === "EMPIRES_1440" ||
+                      gameMode === "EMPIRES_1512" ||
+                      gameMode === "SICK_MAN_1876"
+                        ? "Serdar Ata"
+                        : "Başkomutan Ata"}
                     </span>
                   ) : (
                     <span>Göreve Al ({cmd.costGold}A)</span>

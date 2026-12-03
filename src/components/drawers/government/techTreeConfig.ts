@@ -86,6 +86,21 @@ export const ERA_COLUMNS_1440 = [
   { tier: 12, title: "ÇAĞ XII", subtitle: "Medeniyet Zirvesi" },
 ];
 
+export const ERA_COLUMNS_1876 = [
+  { tier: 1, title: "ÇAĞ I", subtitle: "1876 Tanzimat & Islahat" },
+  { tier: 2, title: "ÇAĞ II", subtitle: "1882 Demiryolu & Telgraf" },
+  { tier: 3, title: "ÇAĞ III", subtitle: "1890 Seri Ateşli Topçu" },
+  { tier: 4, title: "ÇAĞ IV", subtitle: "1898 Zırhlı Kruvazör" },
+  { tier: 5, title: "ÇAĞ V", subtitle: "1905 Erkân-ı Harbiye" },
+  { tier: 6, title: "ÇAĞ VI", subtitle: "1910 Drednot & Tayyare" },
+  { tier: 7, title: "ÇAĞ VII", subtitle: "1914 Cihan Harbi" },
+  { tier: 8, title: "ÇAĞ VIII", subtitle: "1918 Zırhlı & Mekanize" },
+  { tier: 9, title: "ÇAĞ IX", subtitle: "1925 Milli Sanayi" },
+  { tier: 10, title: "ÇAĞ X", subtitle: "1935 Hava & Radar" },
+  { tier: 11, title: "ÇAĞ XI", subtitle: "1945 Atom Çağı" },
+  { tier: 12, title: "ÇAĞ XII", subtitle: "Medeniyet Zirvesi" },
+];
+
 export const ERA_COLUMNS_1934 = [
   { tier: 1, title: "ÇAĞ I", subtitle: "1934 Silahlanma" },
   { tier: 2, title: "ÇAĞ II", subtitle: "1935 Motorize Ordu" },

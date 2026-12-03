@@ -33,7 +33,10 @@ type CueCategory =
   | 'warHorn'
   | 'warDrum'
   | 'victory'
-  | 'defeat';
+  | 'defeat'
+  | 'newspaper'
+  | 'diplomaticAlert'
+  | 'navalHorn';
 
 export type TickCueType =
   | 'SELECT_TERRITORY'
@@ -69,6 +72,9 @@ class SoundEngine {
     warDrum: 0,
     victory: 0,
     defeat: 0,
+    newspaper: 0,
+    diplomaticAlert: 0,
+    navalHorn: 0,
   };
   private lastTickCueAtMs = 0;
   public enabled: boolean = true;
@@ -657,6 +663,85 @@ class SoundEngine {
       osc.start(now + 0.03 + idx * 0.055);
       osc.stop(now + 0.03 + idx * 0.055 + 0.18);
     });
+  }
+
+  /**
+   * Warm parchment unfold & soft press-bell chime for Annual Newspaper edition delivery and opening.
+   */
+  public playNewspaper() {
+    if (!this.enabled || !this.canPlayCue('newspaper', 600)) return;
+    this.vibrate(10);
+    this.init();
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const filter = this.createWarmFilter(640);
+    [349.23, 523.25].forEach((freq, i) => {
+      if (!this.ctx) return;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + i * 0.045);
+      gain.gain.setValueAtTime(0.001, now + i * 0.045);
+      gain.gain.linearRampToValueAtTime(0.028, now + i * 0.045 + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + i * 0.045 + 0.16);
+      osc.connect(gain);
+      gain.connect(filter || this.ctx.destination);
+      osc.start(now + i * 0.045);
+      osc.stop(now + i * 0.045 + 0.18);
+    });
+  }
+
+  /**
+   * Subtle diplomatic courier chime for incoming flag notifications and envoy dispatches.
+   */
+  public playDiplomaticAlert() {
+    if (!this.enabled || !this.canPlayCue('diplomaticAlert', 900)) return;
+    this.vibrate([8, 14]);
+    this.init();
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const filter = this.createWarmFilter(720);
+    [392.0, 493.88].forEach((freq, i) => {
+      if (!this.ctx) return;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + i * 0.055);
+      gain.gain.setValueAtTime(0.001, now + i * 0.055);
+      gain.gain.linearRampToValueAtTime(0.03, now + i * 0.055 + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + i * 0.055 + 0.18);
+      osc.connect(gain);
+      gain.connect(filter || this.ctx.destination);
+      osc.start(now + i * 0.055);
+      osc.stop(now + i * 0.055 + 0.2);
+    });
+  }
+
+  /**
+   * Deep maritime brass & rigging cadence for naval fleet movement and blockade orders.
+   */
+  public playNavalHorn() {
+    if (!this.enabled || !this.canPlayCue('navalHorn', 550)) return;
+    this.vibrate(12);
+    this.init();
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const filter = this.createWarmFilter(420);
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(164.81, now);
+    osc.frequency.exponentialRampToValueAtTime(196.0, now + 0.16);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.042, now + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.24);
+    osc.connect(gain);
+    gain.connect(filter || this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.26);
   }
 }
 

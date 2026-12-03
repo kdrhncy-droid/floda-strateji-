@@ -2,724 +2,57 @@ import { geoArea, geoCentroid } from 'd3-geo';
 import { feature, neighbors } from 'topojson-client';
 import type { FeatureCollection, Geometry } from 'geojson';
 import worldData from 'world-atlas/countries-110m.json';
-import {
-  buildSeedForFeature,
-  GAME_MODES,
-} from '../data/world2026Data';
+import { buildSeedForFeature, GAME_MODES } from '../data/world2026Data';
 import { getNationTag } from '../data/nationTagRegistry';
+import { GameModeId, Nation, Territory } from '../types/game';
 import {
-  DiplomaticRelation,
-  GameModeId,
-  Nation,
-  ResourceType,
-  TerrainType,
-  Territory,
-} from '../types/game';
-import {
+  apportionIntegerTotals,
   COUNTRY_PROVINCE_SEEDS,
   getNormalizedProvinceShares,
   sanitizeGeoGeometry,
   subdivideCountryGeometry,
 } from './polygonSubdivider';
 import { determineProvinceTerrain } from './core/terrainAndRulerHelpers';
-import { transformBundleTo1440Scenario } from './scenario1440Builder';
-import { transformBundleTo1934Scenario } from './scenario1934Builder';
-import { ensureAllNationsHaveRulers } from './dynastyAndSuccessionEngine';
-import { STRATEGIC_STRAITS } from './straitsAndTradeEngine';
 import type { GeoCountryFeature, InitialWorldBundle } from './core/worldTypes';
 import { relationKey } from './core/diplomacyHelpers';
 import {
   deconflictNeighborColors,
   rgbColorDistance,
 } from './core/nationColorUtils';
-import { normalizeInitialScenarioDiplomacy } from './diplomaticRealismEngine';
+import {
+  buildPolygonAdjacencyNeighbors,
+  findGuaranteedInteriorPoint,
+  isPointInGeometry,
+  resolveProvinceCentroid,
+} from './world/worldGeometryHelpers';
+import {
+  CoastalGeographyResult,
+  assignStartingCoastalShipyards,
+  computeCoastalGeography,
+  computeCoastalTerritoryIds,
+  isEnclosedInlandWater,
+  isTerritoryCoastal,
+} from './world/coastalGeography';
+import { injectStrategicWorldIslands } from './world/strategicIslandsInjector';
+import {
+  buildDefault2026Relations,
+  diversifyProvinceResource,
+  linkWorldProvinceGraph,
+} from './world/provinceTopologyLinker';
+import { finalizeWorldForScenario } from './world/scenarioRegistry';
 
-export type { GeoCountryFeature, InitialWorldBundle };
-export { relationKey, deconflictNeighborColors, rgbColorDistance };
-
-const STRAIT_SHORE_ID_SET = new Set<string>(
-  STRATEGIC_STRAITS.flatMap((s) => s.shoreIds)
-);
-
-/** Backward-compatible coastal check that also handles legacy saves lacking Territory.isCoastal. */
-export function isTerritoryCoastal(
-  territory: Pick<Territory, 'id' | 'isCoastal' | 'resource'> | null | undefined
-): boolean {
-  if (!territory) return false;
-  if (typeof territory.isCoastal === 'boolean') {
-    return territory.isCoastal;
-  }
-  return STRAIT_SHORE_ID_SET.has(territory.id) || territory.resource === 'TICARET_BOGAZI';
-}
-
-function diversifyProvinceResource(
-  provId: string,
-  baseResource: ResourceType,
-  terrain: TerrainType,
-  isCapital: boolean,
-  lon: number,
-  lat: number,
-  isCuratedSubSeed: boolean
-): ResourceType {
-  // Keep explicitly curated sub-province resources for Türkiye/Balkans or special hubs
-  if (
-    isCuratedSubSeed &&
-    (baseResource === 'KERESTE' ||
-      baseResource === 'SIGIR' ||
-      baseResource === 'PAMUK' ||
-      baseResource === 'ALTIN' ||
-      baseResource === 'TICARET_BOGAZI' ||
-      baseResource === 'FINANS_MERKEZI' ||
-      baseResource === 'YARI_ILETKEN' ||
-      baseResource === 'PETROL')
-  ) {
-    return baseResource;
-  }
-
-  let hash = 0;
-  for (let i = 0; i < provId.length; i++) {
-    hash = (hash * 31 + provId.charCodeAt(i)) >>> 0;
-  }
-
-  if (terrain === 'ORMAN') {
-    const forestPool: ResourceType[] = ['KERESTE', 'KERESTE', 'SIGIR', 'PAMUK'];
-    return forestPool[hash % forestPool.length];
-  }
-  if (terrain === 'DAGLIK') {
-    const mountainPool: ResourceType[] = [
-      'DEMIR_CELIK',
-      'ALTIN',
-      'SIGIR',
-      'DEMIR_CELIK',
-      'NADIR_TOPRAK',
-    ];
-    return mountainPool[hash % mountainPool.length];
-  }
-  if (terrain === 'COL') {
-    const desertPool: ResourceType[] = [
-      'PETROL',
-      'PETROL',
-      'DOGALGAZ',
-      'ALTIN',
-      'PAMUK',
-    ];
-    return desertPool[hash % desertPool.length];
-  }
-  if (terrain === 'METROPOL' || isCapital) {
-    if (
-      baseResource === 'FINANS_MERKEZI' ||
-      baseResource === 'TICARET_BOGAZI' ||
-      baseResource === 'YARI_ILETKEN' ||
-      baseResource === 'PETROL'
-    ) {
-      return baseResource;
-    }
-  }
-
-  // OVA (Plains): mix of Grain, Cotton (warmer latitudes), Livestock, and Timber
-  const isWarmBelt = Math.abs(lat) < 40 || (lon > 25 && lon < 95 && lat < 44);
-  const plainsPool: ResourceType[] = isWarmBelt
-    ? ['PAMUK', 'TAHIL', 'SIGIR', 'PAMUK', 'KERESTE', 'ALTIN']
-    : ['TAHIL', 'SIGIR', 'KERESTE', 'TAHIL', 'DEMIR_CELIK', 'SIGIR'];
-  return plainsPool[hash % plainsPool.length];
-}
-
-interface RingBBox {
-  ring: [number, number][];
-  minLon: number;
-  maxLon: number;
-  minLat: number;
-  maxLat: number;
-}
-
-function extractOuterRingBBoxes(geometry: Geometry | null | undefined): RingBBox[] {
-  if (!geometry) return [];
-  const rawOuterRings: number[][][] =
-    geometry.type === 'Polygon'
-      ? geometry.coordinates[0]
-        ? [geometry.coordinates[0]]
-        : []
-      : geometry.type === 'MultiPolygon'
-      ? geometry.coordinates.map((p) => p[0]).filter((r): r is number[][] => Boolean(r))
-      : [];
-
-  const out: RingBBox[] = [];
-  for (const raw of rawOuterRings) {
-    if (raw.length < 3) continue;
-    const ring: [number, number][] = [];
-    let minLon = Infinity;
-    let maxLon = -Infinity;
-    let minLat = Infinity;
-    let maxLat = -Infinity;
-    const limit =
-      raw.length > 3 &&
-      raw[0][0] === raw[raw.length - 1][0] &&
-      raw[0][1] === raw[raw.length - 1][1]
-        ? raw.length - 1
-        : raw.length;
-    for (let i = 0; i < limit; i++) {
-      const lon = raw[i][0];
-      const lat = raw[i][1];
-      if (!Number.isFinite(lon) || !Number.isFinite(lat)) continue;
-      ring.push([lon, lat]);
-      if (lon < minLon) minLon = lon;
-      if (lon > maxLon) maxLon = lon;
-      if (lat < minLat) minLat = lat;
-      if (lat > maxLat) maxLat = lat;
-    }
-    if (ring.length >= 3) {
-      out.push({ ring, minLon, maxLon, minLat, maxLat });
-    }
-  }
-  return out;
-}
-
-function pointToSegmentDistSq(
-  px: number,
-  py: number,
-  ax: number,
-  ay: number,
-  bx: number,
-  by: number
-): number {
-  const dx = bx - ax;
-  const dy = by - ay;
-  if (Math.abs(dx) > 30) return Infinity;
-  const lenSq = dx * dx + dy * dy;
-  if (lenSq <= 1e-12) {
-    const ex = px - ax;
-    const ey = py - ay;
-    return ex * ex + ey * ey;
-  }
-  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
-  const projX = ax + t * dx;
-  const projY = ay + t * dy;
-  const ddx = px - projX;
-  const ddy = py - projY;
-  return ddx * ddx + ddy * ddy;
-}
-
-function ringsTouchAtBoundary(
-  boxA: RingBBox,
-  boxB: RingBBox,
-  thresholdDegSq: number
-): boolean {
-  const ringA = boxA.ring;
-  const ringB = boxB.ring;
-  const lenA = ringA.length;
-  const lenB = ringB.length;
-
-  for (let i = 0; i < lenA; i++) {
-    const p = ringA[i];
-    if (
-      p[0] < boxB.minLon - 0.1 ||
-      p[0] > boxB.maxLon + 0.1 ||
-      p[1] < boxB.minLat - 0.1 ||
-      p[1] > boxB.maxLat + 0.1
-    ) {
-      continue;
-    }
-    for (let j = 0; j < lenB; j++) {
-      const a = ringB[j];
-      const b = ringB[(j + 1) % lenB];
-      if (pointToSegmentDistSq(p[0], p[1], a[0], a[1], b[0], b[1]) <= thresholdDegSq) {
-        return true;
-      }
-    }
-  }
-
-  for (let i = 0; i < lenB; i++) {
-    const p = ringB[i];
-    if (
-      p[0] < boxA.minLon - 0.1 ||
-      p[0] > boxA.maxLon + 0.1 ||
-      p[1] < boxA.minLat - 0.1 ||
-      p[1] > boxA.maxLat + 0.1
-    ) {
-      continue;
-    }
-    for (let j = 0; j < lenA; j++) {
-      const a = ringA[j];
-      const b = ringA[(j + 1) % lenA];
-      if (pointToSegmentDistSq(p[0], p[1], a[0], a[1], b[0], b[1]) <= thresholdDegSq) {
-        return true;
-      }
-    }
-  }
-
-  return false;
-}
-
-/**
- * Links every pair of province polygons whose boundaries physically touch or share an edge
- * (tolerance 0.055° ≈ 6 km), preventing artificial centroid-slice detours across newly added cities.
- */
-export function buildPolygonAdjacencyNeighbors(
-  features: GeoCountryFeature[],
-  territories: Record<string, Territory>,
-  linkFn: (idA: string, idB: string) => void
-): Set<string> {
-  const thresholdDeg = 0.055;
-  const thresholdSq = thresholdDeg * thresholdDeg;
-  const pad = 0.08;
-
-  const entries: {
-    id: string;
-    boxes: RingBBox[];
-    minLon: number;
-    maxLon: number;
-    minLat: number;
-    maxLat: number;
-  }[] = [];
-
-  for (const feat of features) {
-    if (!territories[feat.id]) continue;
-    const boxes = extractOuterRingBBoxes(feat.geometry);
-    if (boxes.length === 0) continue;
-    let minLon = Infinity;
-    let maxLon = -Infinity;
-    let minLat = Infinity;
-    let maxLat = -Infinity;
-    for (const b of boxes) {
-      if (b.minLon < minLon) minLon = b.minLon;
-      if (b.maxLon > maxLon) maxLon = b.maxLon;
-      if (b.minLat < minLat) minLat = b.minLat;
-      if (b.maxLat > maxLat) maxLat = b.maxLat;
-    }
-    entries.push({ id: feat.id, boxes, minLon, maxLon, minLat, maxLat });
-  }
-
-  const linkedCountryPairs = new Set<string>();
-  const CELL_DEG = 5;
-  const bucketMap = new Map<string, number[]>();
-  for (let i = 0; i < entries.length; i++) {
-    const e = entries[i];
-    const gx0 = Math.floor((e.minLon - pad) / CELL_DEG);
-    const gx1 = Math.floor((e.maxLon + pad) / CELL_DEG);
-    const gy0 = Math.floor((e.minLat - pad) / CELL_DEG);
-    const gy1 = Math.floor((e.maxLat + pad) / CELL_DEG);
-    for (let gx = gx0; gx <= gx1; gx++) {
-      for (let gy = gy0; gy <= gy1; gy++) {
-        const key = `${gx}_${gy}`;
-        let list = bucketMap.get(key);
-        if (!list) {
-          list = [];
-          bucketMap.set(key, list);
-        }
-        list.push(i);
-      }
-    }
-  }
-
-  const testedPair = new Set<number>();
-  const nEntries = entries.length;
-
-  for (let i = 0; i < nEntries; i++) {
-    const eA = entries[i];
-    const gx0 = Math.floor((eA.minLon - pad) / CELL_DEG);
-    const gx1 = Math.floor((eA.maxLon + pad) / CELL_DEG);
-    const gy0 = Math.floor((eA.minLat - pad) / CELL_DEG);
-    const gy1 = Math.floor((eA.maxLat + pad) / CELL_DEG);
-
-    for (let gx = gx0; gx <= gx1; gx++) {
-      for (let gy = gy0; gy <= gy1; gy++) {
-        const bucket = bucketMap.get(`${gx}_${gy}`);
-        if (!bucket) continue;
-        for (let bi = 0; bi < bucket.length; bi++) {
-          const j = bucket[bi];
-          if (j <= i) continue;
-          const pairId = i * nEntries + j;
-          if (testedPair.has(pairId)) continue;
-          testedPair.add(pairId);
-
-          const eB = entries[j];
-          if (
-            eB.maxLon < eA.minLon - pad ||
-            eB.minLon > eA.maxLon + pad ||
-            eB.maxLat < eA.minLat - pad ||
-            eB.minLat > eA.maxLat + pad
-          ) {
-            continue;
-          }
-
-          let touches = false;
-          for (const bA of eA.boxes) {
-            for (const bB of eB.boxes) {
-              if (
-                bB.maxLon < bA.minLon - pad ||
-                bB.minLon > bA.maxLon + pad ||
-                bB.maxLat < bA.minLat - pad ||
-                bB.minLat > bA.maxLat + pad
-              ) {
-                continue;
-              }
-              if (ringsTouchAtBoundary(bA, bB, thresholdSq)) {
-                touches = true;
-                break;
-              }
-            }
-            if (touches) break;
-          }
-
-          if (touches) {
-            linkFn(eA.id, eB.id);
-            const cA = eA.id.split('_')[0];
-            const cB = eB.id.split('_')[0];
-            if (cA !== cB) {
-              linkedCountryPairs.add(relationKey(cA, cB));
-            }
-          }
-        }
-      }
-    }
-  }
-
-  return linkedCountryPairs;
-}
-
-/**
- * Classifies provinces touching open sea/coastline (edges not shared with any adjacent land polygon)
- * so only true coastal cities can build coastal harbors & shipyards.
- */
-const INLAND_VORONOI_OVERRIDES = new Set<string>([
-  '792',     // Ankara
-  '792_KNY', // Konya
-  '792_ERZ', // Erzurum
-  '643',     // Moskova
-  '643_SMO', // Smolensk
-  '643_GOJ', // Nijni Novgorod
-  '643_KZN', // Kazan
-  '643_KUF', // Samara
-  '643_SVX', // Yekaterinburg
-  '643_OMS', // Omsk
-  '643_OVB', // Novosibirsk
-  '643_KJA', // Krasnoyarsk
-  '643_IKT', // İrkutsk
-  '840_DET', // Detroit
-  '840_MSP', // Minneapolis
-  '840_DAL', // Dallas
-  '840_DEN', // Denver
-  '840_PHX', // Phoenix
-  '156_WUH', // Vuhan
-  '156_CKG', // Çongçing
-  '156_HRB', // Harbin
-  '156_KMG', // Kunming
-  '156_LHW', // Lanzhou
-  '356_JAI', // Jaipur
-  '356_LKO', // Luknov
-  '124_YWG', // Winnipeg
-  '124_YYC', // Calgary
-  '250',     // Paris
-  '276',     // Berlin
-  '724',     // Madrid / Toledo
-  '724_ZAZ', // Zaragoza
-  '724_VLL', // Valladolid
-  '380_MIL', // Milano
-  '616_POZ', // Poznań
-  '804_HRK', // Harkiv
-]);
-
-export function computeCoastalTerritoryIds(
-  features: GeoCountryFeature[],
-  territories: Record<string, Territory>
-): Set<string> {
-  const entries: {
-    id: string;
-    boxes: RingBBox[];
-    minLon: number;
-    maxLon: number;
-    minLat: number;
-    maxLat: number;
-  }[] = [];
-
-  for (const feat of features) {
-    if (!territories[feat.id]) continue;
-    const boxes = extractOuterRingBBoxes(feat.geometry);
-    if (boxes.length === 0) continue;
-    let minLon = Infinity;
-    let maxLon = -Infinity;
-    let minLat = Infinity;
-    let maxLat = -Infinity;
-    for (const b of boxes) {
-      if (b.minLon < minLon) minLon = b.minLon;
-      if (b.maxLon > maxLon) maxLon = b.maxLon;
-      if (b.minLat < minLat) minLat = b.minLat;
-      if (b.maxLat > maxLat) maxLat = b.maxLat;
-    }
-    entries.push({ id: feat.id, boxes, minLon, maxLon, minLat, maxLat });
-  }
-
-  const coastalIds = new Set<string>();
-  const seaGapThresholdDeg = 0.24;
-  const seaGapSq = seaGapThresholdDeg * seaGapThresholdDeg;
-  const bboxPad = 0.3;
-
-  for (let i = 0; i < entries.length; i++) {
-    const eA = entries[i];
-    if (INLAND_VORONOI_OVERRIDES.has(eA.id)) {
-      continue;
-    }
-    if (STRAIT_SHORE_ID_SET.has(eA.id) || territories[eA.id]?.resource === 'TICARET_BOGAZI') {
-      coastalIds.add(eA.id);
-      continue;
-    }
-
-    const nearbyNeighbors = entries.filter(
-      (eB, idx) =>
-        idx !== i &&
-        !(
-          eB.maxLon < eA.minLon - bboxPad ||
-          eB.minLon > eA.maxLon + bboxPad ||
-          eB.maxLat < eA.minLat - bboxPad ||
-          eB.minLat > eA.maxLat + bboxPad
-        )
-    );
-
-    if (nearbyNeighbors.length === 0) {
-      // Pure island province
-      coastalIds.add(eA.id);
-      continue;
-    }
-
-    let exposedCoastScore = 0;
-    for (const bA of eA.boxes) {
-      const ringA = bA.ring;
-      const lenA = ringA.length;
-      for (let k = 0; k < lenA; k++) {
-        const p1 = ringA[k];
-        const p2 = ringA[(k + 1) % lenA];
-        const segDx = p2[0] - p1[0];
-        const segDy = p2[1] - p1[1];
-        if (Math.abs(segDx) > 30) continue;
-        const segLenSq = segDx * segDx + segDy * segDy;
-        if (segLenSq < 0.0025) continue; // skip tiny <0.05° vertex jitters
-
-        const mx = (p1[0] + p2[0]) * 0.5;
-        const my = (p1[1] + p2[1]) * 0.5;
-
-        let touchesAnyLand = false;
-        for (const nb of nearbyNeighbors) {
-          for (const bB of nb.boxes) {
-            if (
-              mx < bB.minLon - bboxPad ||
-              mx > bB.maxLon + bboxPad ||
-              my < bB.minLat - bboxPad ||
-              my > bB.maxLat + bboxPad
-            ) {
-              continue;
-            }
-            const ringB = bB.ring;
-            const lenB = ringB.length;
-            for (let m = 0; m < lenB; m++) {
-              const a = ringB[m];
-              const b = ringB[(m + 1) % lenB];
-              if (pointToSegmentDistSq(mx, my, a[0], a[1], b[0], b[1]) <= seaGapSq) {
-                touchesAnyLand = true;
-                break;
-              }
-            }
-            if (touchesAnyLand) break;
-          }
-          if (touchesAnyLand) break;
-        }
-
-        if (!touchesAnyLand) {
-          exposedCoastScore += Math.sqrt(segLenSq);
-          if (exposedCoastScore >= 0.25) {
-            coastalIds.add(eA.id);
-            break;
-          }
-        }
-      }
-      if (coastalIds.has(eA.id)) break;
-    }
-  }
-
-  return coastalIds;
-}
-
-function pointInOuterRing(
-  lon: number,
-  lat: number,
-  ring: number[][]
-): boolean {
-  const n = ring.length;
-  if (n < 3) return false;
-  let inside = false;
-  for (let i = 0, j = n - 1; i < n; j = i++) {
-    const xi = ring[i][0];
-    const yi = ring[i][1];
-    const xj = ring[j][0];
-    const yj = ring[j][1];
-    if (
-      yi > lat !== yj > lat &&
-      lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi
-    ) {
-      inside = !inside;
-    }
-  }
-  return inside;
-}
-
-/**
- * Locks a multi-polygon province's label anchor (centroid) to the polygon that
- * actually contains its seed — i.e. the nearest mainland polygon — so a
- * district name can never drift into the ocean or onto a far-away island.
- */
-function resolveProvinceCentroid(
-  provFeature: GeoCountryFeature,
-  seedLon: number,
-  seedLat: number
-): [number, number] {
-  const geometry = provFeature.geometry;
-  if (geometry.type === 'Polygon') {
-    const c = geoCentroid(provFeature) as [number, number];
-    return Number.isFinite(c[0]) && Number.isFinite(c[1])
-      ? c
-      : [seedLon, seedLat];
-  }
-  if (geometry.type !== 'MultiPolygon') {
-    return [seedLon, seedLat];
-  }
-
-  const polys = geometry.coordinates;
-  const candidates: {
-    centroid: [number, number];
-    area: number;
-    dist: number;
-    contains: boolean;
-  }[] = [];
-
-  polys.forEach((polyCoords) => {
-    if (!polyCoords[0]) return;
-    const subFeat: GeoCountryFeature = {
-      type: 'Feature',
-      id: provFeature.id,
-      properties: provFeature.properties,
-      geometry: { type: 'Polygon', coordinates: polyCoords },
-    };
-    const c = geoCentroid(subFeat) as [number, number];
-    if (!Number.isFinite(c[0]) || !Number.isFinite(c[1])) return;
-    candidates.push({
-      centroid: c,
-      area: geoArea(subFeat),
-      dist: Math.hypot(c[0] - seedLon, c[1] - seedLat),
-      contains: pointInOuterRing(seedLon, seedLat, polyCoords[0]),
-    });
-  });
-
-  if (candidates.length === 0) return [seedLon, seedLat];
-
-  const containing = candidates.filter((c) => c.contains);
-  if (containing.length > 0) {
-    // Mainland = largest polygon containing the seed (ignores tiny islets).
-    containing.sort((a, b) => b.area - a.area);
-    return containing[0].centroid;
-  }
-
-  const maxArea = Math.max(...candidates.map((c) => c.area));
-  const mainland = candidates.filter((c) => c.area >= maxArea * 0.05);
-  const pool = mainland.length > 0 ? mainland : candidates;
-  pool.sort((a, b) => a.dist - b.dist);
-  return pool[0].centroid;
-}
-
-function isPointInGeometry(
-  geometry: Geometry,
-  lon: number,
-  lat: number
-): boolean {
-  if (geometry.type === 'Polygon') {
-    return geometry.coordinates[0]
-      ? pointInOuterRing(lon, lat, geometry.coordinates[0])
-      : false;
-  }
-  if (geometry.type === 'MultiPolygon') {
-    return geometry.coordinates.some(
-      (poly) => poly[0] && pointInOuterRing(lon, lat, poly[0])
-    );
-  }
-  return false;
-}
-
-/**
- * Scanline interior-point finder: guarantees a strictly interior land coordinate
- * even for concave / crescent coastal Voronoi cells where both `geoCentroid` and
- * the original seed lie across a narrow bay.
- */
-function findGuaranteedInteriorPoint(
-  geometry: Geometry,
-  fallbackLon: number,
-  fallbackLat: number
-): [number, number] {
-  const rings: number[][][] =
-    geometry.type === 'Polygon'
-      ? geometry.coordinates[0]
-        ? [geometry.coordinates[0]]
-        : []
-      : geometry.type === 'MultiPolygon'
-      ? geometry.coordinates
-          .map((poly) => poly[0])
-          .filter((r): r is number[][] => Boolean(r && r.length >= 4))
-      : [];
-
-  if (rings.length === 0) return [fallbackLon, fallbackLat];
-
-  let bestRing = rings[0];
-  let bestBBoxArea = -1;
-  for (const r of rings) {
-    let minX = Infinity,
-      maxX = -Infinity,
-      minY = Infinity,
-      maxY = -Infinity;
-    for (const pt of r) {
-      if (pt[0] < minX) minX = pt[0];
-      if (pt[0] > maxX) maxX = pt[0];
-      if (pt[1] < minY) minY = pt[1];
-      if (pt[1] > maxY) maxY = pt[1];
-    }
-    const a = (maxX - minX) * (maxY - minY);
-    if (a > bestBBoxArea) {
-      bestBBoxArea = a;
-      bestRing = r;
-    }
-  }
-
-  let minLat = Infinity,
-    maxLat = -Infinity;
-  for (const pt of bestRing) {
-    if (pt[1] < minLat) minLat = pt[1];
-    if (pt[1] > maxLat) maxLat = pt[1];
-  }
-
-  for (const frac of [0.5, 0.42, 0.58, 0.33, 0.67, 0.25, 0.75]) {
-    const scanLat = minLat + (maxLat - minLat) * frac;
-    const xs: number[] = [];
-    for (let i = 0, j = bestRing.length - 1; i < bestRing.length; j = i++) {
-      const [xi, yi] = bestRing[i];
-      const [xj, yj] = bestRing[j];
-      if ((yi > scanLat) !== (yj > scanLat)) {
-        xs.push(((xj - xi) * (scanLat - yi)) / (yj - yi) + xi);
-      }
-    }
-    xs.sort((a, b) => a - b);
-    let bestMidLon: number | null = null;
-    let bestSpan = -1;
-    for (let k = 0; k + 1 < xs.length; k += 2) {
-      const span = xs[k + 1] - xs[k];
-      const mid = (xs[k] + xs[k + 1]) * 0.5;
-      if (span > bestSpan && pointInOuterRing(mid, scanLat, bestRing)) {
-        bestSpan = span;
-        bestMidLon = mid;
-      }
-    }
-    if (bestMidLon !== null) {
-      return [bestMidLon, scanLat];
-    }
-  }
-
-  return [bestRing[0][0], bestRing[0][1]];
-}
+export type { GeoCountryFeature, InitialWorldBundle, CoastalGeographyResult };
+export {
+  relationKey,
+  deconflictNeighborColors,
+  rgbColorDistance,
+  isTerritoryCoastal,
+  buildPolygonAdjacencyNeighbors,
+  isEnclosedInlandWater,
+  computeCoastalGeography,
+  computeCoastalTerritoryIds,
+  assignStartingCoastalShipyards,
+};
 
 export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
   const mode = GAME_MODES.find((m) => m.id === modeId) || GAME_MODES[0];
@@ -833,10 +166,7 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
       unlockedTechs: startingUnlockedTechs,
       modernizedArmyTier: 0,
       enactedReforms: [],
-      recruitedGeneralIds:
-        cf.id === '792'
-          ? ['cmd_mete', 'cmd_selim']
-          : [],
+      recruitedGeneralIds: cf.id === '792' ? ['cmd_mete', 'cmd_selim'] : [],
       activeGeneralId: cf.id === '792' ? 'cmd_mete' : null,
       clanInfluence: modeId === 'SANDBOX_EMPIRE' ? 350 : isMajorPower ? 140 : 90,
       bannerCalledLordIds: [],
@@ -852,6 +182,11 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
       // Normalize shares to 1.00 so adding districts never changes the
       // country's total population, GDP or starting army.
       const normalizedShares = getNormalizedProvinceShares(subSeeds);
+      const apportionedGdps = apportionIntegerTotals(
+        pieces.map((_, idx) => normalizedShares[idx] ?? 1 / pieces.length),
+        Math.round(seed.baseGdp * 1.15),
+        pieces.map((p) => (p.seed.isDenseSubDistrict ? 1 : 2))
+      );
       countryToProvinces[cf.id] = [];
 
       pieces.forEach((piece, pieceIndex) => {
@@ -905,10 +240,7 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
           }
         }
 
-        const provGdp = Math.max(
-          piece.seed.isDenseSubDistrict ? 1 : 2,
-          Math.round(seed.baseGdp * share * 1.15)
-        );
+        const provGdp = apportionedGdps[pieceIndex] ?? 1;
         const terrain = determineProvinceTerrain(
           provId,
           piece.seed.name,
@@ -1083,189 +415,27 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
     }
   });
 
-  const linkProvinces = (idA: string, idB: string) => {
-    if (!idA || !idB || idA === idB) return;
-    if (!territories[idA] || !territories[idB]) return;
-    if (!territories[idA].neighbors.includes(idB)) {
-      territories[idA].neighbors.push(idB);
-    }
-    if (!territories[idB].neighbors.includes(idA)) {
-      territories[idB].neighbors.push(idA);
-    }
-  };
-
-  // 1. Link ALL physically touching sister & cross-border province polygons
-  const linkedCountryPairs = buildPolygonAdjacencyNeighbors(
-    provinceFeatures,
+  // Inject strategic world islands omitted by 110m TopoJSON
+  const injectedIslandMaritimeLinks = injectStrategicWorldIslands({
+    nations,
     territories,
-    linkProvinces
-  );
-
-  // 1B. Mark geometric open-sea coastlines so only coastal provinces can construct harbors/shipyards
-  const coastalTerritoryIds = computeCoastalTerritoryIds(
     provinceFeatures,
-    territories
-  );
-  Object.keys(territories).forEach((tId) => {
-    territories[tId].isCoastal = coastalTerritoryIds.has(tId);
+    countryToProvinces,
   });
 
-  // 2. Ensure internal sister-province connectivity if a country has island/detached sub-provinces
-  Object.values(countryToProvinces).forEach((provList) => {
-    if (provList.length <= 1) return;
-    const provSet = new Set(provList);
-    const visited = new Set<string>([provList[0]]);
-    const queue = [provList[0]];
-    while (queue.length > 0) {
-      const cur = queue.shift()!;
-      for (const nb of territories[cur]?.neighbors || []) {
-        if (provSet.has(nb) && !visited.has(nb)) {
-          visited.add(nb);
-          queue.push(nb);
-        }
-      }
-    }
-    while (visited.size < provList.length) {
-      let bestA = '';
-      let bestB = '';
-      let bestDistSq = Infinity;
-      for (const pA of provList) {
-        if (visited.has(pA)) continue;
-        const cA = territories[pA].centroid;
-        for (const pB of visited) {
-          const cB = territories[pB].centroid;
-          const distSq = (cA[0] - cB[0]) ** 2 + (cA[1] - cB[1]) ** 2;
-          if (distSq < bestDistSq) {
-            bestDistSq = distSq;
-            bestA = pA;
-            bestB = pB;
-          }
-        }
-      }
-      if (!bestA || !bestB) break;
-      linkProvinces(bestA, bestB);
-      visited.add(bestA);
-      const q2 = [bestA];
-      while (q2.length > 0) {
-        const cur = q2.shift()!;
-        for (const nb of territories[cur]?.neighbors || []) {
-          if (provSet.has(nb) && !visited.has(nb)) {
-            visited.add(nb);
-            q2.push(nb);
-          }
-        }
-      }
-    }
+  // Build neighbor graph, open-ocean coastal flags, port anchors, and strait corridors
+  linkWorldProvinceGraph({
+    provinceFeatures,
+    countryFeatures,
+    territories,
+    countryToProvinces,
+    indexMap,
+    topoNeighbors,
+    rawIdxToCountryId,
+    injectedIslandMaritimeLinks,
   });
 
-  // 3. Fallback for any TopoJSON country pair whose boundaries lacked shared points at 110m scale
-  countryFeatures.forEach((cf, idx) => {
-    const rawIdx = indexMap[idx];
-    const neighborCountryIds = (topoNeighbors[rawIdx] || [])
-      .map((nRaw) => rawIdxToCountryId[nRaw])
-      .filter((id): id is string => Boolean(id && id !== cf.id));
-
-    const provsA = countryToProvinces[cf.id] || [cf.id];
-    neighborCountryIds.forEach((otherCountryId) => {
-      if (linkedCountryPairs.has(relationKey(cf.id, otherCountryId))) return;
-      const provsB = countryToProvinces[otherCountryId] || [otherCountryId];
-      let bestPair: { a: string; b: string; distSq: number } | null = null;
-      for (const pA of provsA) {
-        const cA = territories[pA].centroid;
-        for (const pB of provsB) {
-          const cB = territories[pB].centroid;
-          const distSq = (cA[0] - cB[0]) ** 2 + (cA[1] - cB[1]) ** 2;
-          if (!bestPair || distSq < bestPair.distSq) {
-            bestPair = { a: pA, b: pB, distSq };
-          }
-        }
-      }
-      if (bestPair) {
-        linkProvinces(bestPair.a, bestPair.b);
-      }
-    });
-  });
-
-  // 4. Explicit Strategic World Straits + Maritime fallback so every island province has >=2 neighbors
-  STRATEGIC_STRAITS.forEach((st) => {
-    st.crossingEdges.forEach(([a, b]) => linkProvinces(a, b));
-  });
-
-  const allProvIds = Object.keys(territories);
-  allProvIds.forEach((pId) => {
-    if (territories[pId].neighbors.length < 2) {
-      const cA = territories[pId].centroid;
-      allProvIds
-        .filter((otherId) => otherId !== pId)
-        .map((otherId) => {
-          const cB = territories[otherId].centroid;
-          return {
-            otherId,
-            distSq: (cA[0] - cB[0]) ** 2 + (cA[1] - cB[1]) ** 2,
-          };
-        })
-        .sort((a, b) => a.distSq - b.distSq)
-        .slice(0, 3)
-        .forEach((item) => linkProvinces(pId, item.otherId));
-    }
-  });
-
-
-  // Initialize key diplomatic relations
-  const relations: Record<string, DiplomaticRelation> = {};
-  const setPresetRelation = (
-    a: string,
-    b: string,
-    partial: Partial<DiplomaticRelation>
-  ) => {
-    if (!nations[a] || !nations[b]) return;
-    const key = relationKey(a, b);
-    const nationA = a < b ? a : b;
-    const nationB = a < b ? b : a;
-    const embargoingNationIds =
-      partial.embargoingNationIds ??
-      (partial.hasEmbargo ? [nationA] : []);
-    relations[key] = {
-      nationA,
-      nationB,
-      score: partial.score ?? 0,
-      isAllied: partial.isAllied ?? false,
-      allianceType:
-        partial.allianceType ?? (partial.isAllied ? 'DEFENSIVE' : null),
-      hasNonAggression: partial.hasNonAggression ?? false,
-      hasTradeAgreement: partial.hasTradeAgreement ?? false,
-      hasEmbargo: embargoingNationIds.length > 0,
-      embargoingNationIds,
-      hasMilitaryAccess: partial.hasMilitaryAccess ?? false,
-      truceUntilTick: 0,
-    };
-  };
-
-  setPresetRelation('792', '031', {
-    score: 90,
-    isAllied: true,
-    allianceType: 'OFFENSIVE',
-    hasTradeAgreement: true,
-    hasMilitaryAccess: true,
-  });
-  setPresetRelation('840', '826', {
-    score: 85,
-    isAllied: true,
-    allianceType: 'DEFENSIVE',
-    hasTradeAgreement: true,
-  });
-  setPresetRelation('276', '250', {
-    score: 80,
-    isAllied: true,
-    allianceType: 'DEFENSIVE',
-    hasTradeAgreement: true,
-  });
-  setPresetRelation('643', '156', {
-    score: 70,
-    hasNonAggression: true,
-    hasTradeAgreement: true,
-  });
-
+  const relations = buildDefault2026Relations(nations);
   deconflictNeighborColors(nations, territories);
 
   const baseBundle: InitialWorldBundle = {
@@ -1275,59 +445,5 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
     relations,
   };
 
-  if (modeId === 'EMPIRES_1440') {
-    const bundle1440 = transformBundleTo1440Scenario(baseBundle);
-    const nations1440 = ensureAllNationsHaveRulers(
-      bundle1440.nations,
-      'EMPIRES_1440',
-      0,
-      1440
-    );
-    return {
-      ...bundle1440,
-      nations: nations1440,
-      relations: normalizeInitialScenarioDiplomacy({
-        nations: nations1440,
-        territories: bundle1440.territories,
-        relations: bundle1440.relations,
-      }),
-    };
-  }
-
-  if (modeId === 'WW2_1934') {
-    const bundle1934 = transformBundleTo1934Scenario(baseBundle);
-    const nations1934 = ensureAllNationsHaveRulers(
-      bundle1934.nations,
-      'WW2_1934',
-      0,
-      1934
-    );
-    return {
-      ...bundle1934,
-      nations: nations1934,
-      relations: normalizeInitialScenarioDiplomacy({
-        nations: nations1934,
-        territories: bundle1934.territories,
-        relations: bundle1934.relations,
-      }),
-    };
-  }
-
-  const nations2026 = ensureAllNationsHaveRulers(
-    baseBundle.nations,
-    modeId,
-    0,
-    2026
-  );
-  return {
-    ...baseBundle,
-    nations: nations2026,
-    relations: normalizeInitialScenarioDiplomacy({
-      nations: nations2026,
-      territories: baseBundle.territories,
-      relations: baseBundle.relations,
-    }),
-  };
+  return finalizeWorldForScenario(baseBundle, modeId);
 }
-
-

@@ -2,7 +2,10 @@ import { DiplomaticRelation, IdeologyId, Nation, Territory } from '../types/game
 import { STRATEGIC_STRAITS } from './straitsAndTradeEngine';
 import { GeoCountryFeature, InitialWorldBundle } from './core/worldTypes';
 import { relationKey } from './core/diplomacyHelpers';
-import { getHistoricProvinceNames } from './polygonSubdivider';
+import {
+  apportionIntegerTotals,
+  getHistoricProvinceNames,
+} from './polygonSubdivider';
 import { deconflictNeighborColors } from './core/nationColorUtils';
 import scenario1440Data from '../data/json/scenario1440.json';
 import { resolveNationRuntimeId } from '../data/nationTagRegistry';
@@ -176,8 +179,9 @@ export function transformBundleTo1440Scenario(
   Object.keys(PROVINCE_OWNER_OVERRIDES_1440).forEach((pid) => {
     partitionedCountries.add(pid.split('_')[0]);
   });
+  const isolatedEnclaveIds1440 = new Set(['792_IST']);
   Object.values(baseBundle.territories).forEach((t) => {
-    if (t.isDenseSubDistrict) return;
+    if (t.isDenseSubDistrict || isolatedEnclaveIds1440.has(t.id)) return;
     const cid = t.id.split('_')[0];
     if (!legacySiblingsByCountry[cid]) legacySiblingsByCountry[cid] = [];
     legacySiblingsByCountry[cid].push(t);
@@ -270,8 +274,6 @@ export function transformBundleTo1440Scenario(
   Object.entries(provsByEmpire).forEach(([empId, provs]) => {
     if (provs.length === 0) return;
     const scaleTarget = TARGET_1440_EMPIRE_SCALE[empId];
-    const currentGdp = provs.reduce((s, p) => s + p.baseGdp, 0) || 1;
-    const gdpFactor = scaleTarget ? scaleTarget.targetGdp / currentGdp : 1;
 
     // Ensure exactly one capital province receives the starting standing army
     let capitalProv = provs.find((p) => p.isCapital);
@@ -283,7 +285,17 @@ export function transformBundleTo1440Scenario(
       ? Math.max(4000, Math.round(scaleTarget.targetArmy * 0.16))
       : Math.max(3500, Math.round(capitalProv.garrison || 5000));
 
-    provs.forEach((p) => {
+    const apportioned1440Gdps = scaleTarget
+      ? apportionIntegerTotals(
+          provs.map((p) => p.baseGdp),
+          scaleTarget.targetGdp,
+          provs.map((p) =>
+            p.id === capitalProv!.id ? 35 : p.isDenseSubDistrict ? 2 : 5
+          )
+        )
+      : null;
+
+    provs.forEach((p, idx) => {
       if (p.id === capitalProv!.id) {
         const armor = Math.round(capitalArmy * 0.18);
         const airDrone = Math.round(capitalArmy * 0.08);
@@ -294,11 +306,8 @@ export function transformBundleTo1440Scenario(
         p.garrison = 0;
         p.units = { infantry: 0, armor: 0, airDrone: 0 };
       }
-      if (scaleTarget) {
-        p.baseGdp = Math.max(
-          p.isCapital ? 55 : p.isDenseSubDistrict ? 8 : 16,
-          Math.round(p.baseGdp * gdpFactor)
-        );
+      if (apportioned1440Gdps) {
+        p.baseGdp = apportioned1440Gdps[idx];
       }
     });
   });

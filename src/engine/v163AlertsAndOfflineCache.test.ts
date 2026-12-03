@@ -1,0 +1,216 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  APP_VERSION,
+  UPCOMING_ROADMAP,
+  VERSION_RELEASES,
+} from '../data/versionAndChangelog';
+import {
+  getDiplomaticOfferAcceptPreview,
+  getWarThreatHoldTooltip,
+  getWarThreatHudBriefing,
+} from './diplomaticOfferPreview';
+import { forceRefreshAppCache } from '../utils/pwaUpdateManager';
+import { useGameStore } from '../store/useGameStore';
+import type { IncomingDiplomaticOffer } from '../types/game';
+
+test('version metadata and user-visible changelog match APP_VERSION and contain zero AoH3 references', () => {
+  assert.equal(APP_VERSION, '1.6.4');
+  assert.equal(VERSION_RELEASES[0]?.version, '1.6.4');
+  assert.equal(VERSION_RELEASES[0]?.isCurrent, true);
+
+  for (const rel of VERSION_RELEASES) {
+    assert.doesNotMatch(rel.title, /AoH3|Age of History/i);
+    for (const h of rel.highlights) {
+      assert.doesNotMatch(h, /AoH3|Age of History/i);
+    }
+  }
+  for (const item of UPCOMING_ROADMAP) {
+    assert.doesNotMatch(item.title, /AoH3|Age of History/i);
+    for (const line of item.items) {
+      assert.doesNotMatch(line, /AoH3|Age of History/i);
+    }
+  }
+});
+
+test('forceRefreshAppCache refuses to unregister SW or clear CacheStorage when offline or server unreachable', async () => {
+  let unregisterCount = 0;
+  let clearCacheCount = 0;
+  const replacedUrls: string[] = [];
+
+  const offlineRes = await forceRefreshAppCache({
+    isNavigatorOnline: () => false,
+    fetchImpl: (async () => {
+      throw new Error('should not fetch while offline');
+    }) as unknown as typeof fetch,
+    unregisterServiceWorkers: async () => {
+      unregisterCount += 1;
+    },
+    clearCacheBuckets: async () => {
+      clearCacheCount += 1;
+    },
+    replaceLocation: (url) => {
+      replacedUrls.push(url);
+    },
+  });
+
+  assert.deepEqual(offlineRes, { ok: false, reason: 'OFFLINE' });
+  assert.equal(unregisterCount, 0);
+  assert.equal(clearCacheCount, 0);
+  assert.equal(replacedUrls.length, 0);
+
+  // Also block when navigator.onLine lies (captive portal / unreachable server 503 or network error)
+  const unreachableRes = await forceRefreshAppCache({
+    isNavigatorOnline: () => true,
+    fetchImpl: (async () =>
+      new Response('offline', { status: 503 })) as unknown as typeof fetch,
+    unregisterServiceWorkers: async () => {
+      unregisterCount += 1;
+    },
+    clearCacheBuckets: async () => {
+      clearCacheCount += 1;
+    },
+    replaceLocation: (url) => {
+      replacedUrls.push(url);
+    },
+  });
+
+  assert.deepEqual(unreachableRes, { ok: false, reason: 'UNREACHABLE' });
+  assert.equal(unregisterCount, 0);
+  assert.equal(clearCacheCount, 0);
+  assert.equal(replacedUrls.length, 0);
+
+  // Online + reachable server -> performs clean cache clear + reload
+  const onlineRes = await forceRefreshAppCache({
+    isNavigatorOnline: () => true,
+    fetchImpl: (async () =>
+      new Response(JSON.stringify({ version: '1.6.4' }), {
+        status: 200,
+      })) as unknown as typeof fetch,
+    unregisterServiceWorkers: async () => {
+      unregisterCount += 1;
+    },
+    clearCacheBuckets: async () => {
+      clearCacheCount += 1;
+    },
+    replaceLocation: (url) => {
+      replacedUrls.push(url);
+    },
+    currentHref: 'https://floda.app/',
+  });
+
+  assert.deepEqual(onlineRes, { ok: true });
+  assert.equal(unregisterCount, 1);
+  assert.equal(clearCacheCount, 1);
+  assert.equal(replacedUrls.length, 1);
+  assert.ok(replacedUrls[0]?.includes('v=1.6.4-'));
+});
+
+test('diplomaticOfferPreview returns Savaşa Hazırlan, briefing text, and exact Kabul Et gains', () => {
+  assert.equal(getWarThreatHoldTooltip(), 'Savaşa Hazırlan');
+  assert.match(
+    getWarThreatHudBriefing('Rusya'),
+    /Rusya size karşı savaş sebebi aramaya başladı! Komutanım hazırlanmalıyız!/
+  );
+
+  useGameStore.getState().selectScenarioMode('WW2_1934');
+  useGameStore.getState().selectPlayerNation('792');
+  useGameStore.getState().startNewGame();
+  const s = useGameStore.getState();
+
+  const giftOffer: IncomingDiplomaticOffer = {
+    id: 'test-gift',
+    fromNationId: '276',
+    kind: 'TRIBUTE_GIFT',
+    message: 'Dostluk hediyesi',
+    goldGift: 400,
+    createdTick: s.tick,
+    expiresTick: s.tick + 90,
+  };
+  const giftPreview = getDiplomaticOfferAcceptPreview({
+    offer: giftOffer,
+    playerNationId: '792',
+    nations: s.nations,
+    territories: s.territories,
+    relations: s.relations,
+    wars: s.wars,
+  });
+  assert.ok(
+    giftPreview.effects.some((e) => e.label.includes('400 Altın')),
+    'Gift offer preview must reveal exact gold gained'
+  );
+  assert.ok(
+    giftPreview.effects.some((e) => e.label.includes('+12 İlişki')),
+    'Gift offer preview must reveal relation bonus'
+  );
+
+  const pactOffer: IncomingDiplomaticOffer = {
+    id: 'test-pact',
+    fromNationId: '826',
+    kind: 'DEFENSIVE_PACT',
+    message: 'Savunma paktı',
+    createdTick: s.tick,
+    expiresTick: s.tick + 90,
+  };
+  const pactPreview = getDiplomaticOfferAcceptPreview({
+    offer: pactOffer,
+    playerNationId: '792',
+    nations: s.nations,
+    territories: s.territories,
+    relations: s.relations,
+    wars: s.wars,
+  });
+  assert.ok(
+    pactPreview.effects.some((e) => e.label.includes('5 Yıl')),
+    'Defensive pact preview must state 5-year mutual defense'
+  );
+  assert.ok(
+    pactPreview.effects.some((e) => e.label.includes('+15 İlişki')),
+    'Defensive pact preview must reveal +15 relation gain'
+  );
+});
+
+test('multi-offer diplomatic queue accumulates multiple flags and respondToDiplomaticOffer removes only targeted offerId', () => {
+  useGameStore.getState().selectScenarioMode('WW2_1934');
+  useGameStore.getState().selectPlayerNation('792');
+  useGameStore.getState().startNewGame();
+  const s = useGameStore.getState();
+  const startTreasury = s.nations['792'].treasury;
+
+  const offer1: IncomingDiplomaticOffer = {
+    id: 'offer-276-gift',
+    fromNationId: '276',
+    kind: 'TRIBUTE_GIFT',
+    message: 'Almanya hediye gönderdi.',
+    goldGift: 350,
+    createdTick: s.tick,
+    expiresTick: s.tick + 90,
+  };
+  const offer2: IncomingDiplomaticOffer = {
+    id: 'offer-826-trade',
+    fromNationId: '826',
+    kind: 'TRADE',
+    message: 'Birleşik Krallık ticaret teklif ediyor.',
+    createdTick: s.tick,
+    expiresTick: s.tick + 90,
+  };
+
+  useGameStore.setState({
+    incomingDiplomaticOffers: [offer1, offer2],
+    incomingDiplomaticOffer: offer1,
+  });
+
+  // Accept specifically offer2 first while offer1 remains queued
+  useGameStore.getState().respondToDiplomaticOffer(true, 'offer-826-trade');
+  let next = useGameStore.getState();
+  assert.equal(next.incomingDiplomaticOffers.length, 1);
+  assert.equal(next.incomingDiplomaticOffers[0]?.id, 'offer-276-gift');
+  assert.equal(next.incomingDiplomaticOffer?.id, 'offer-276-gift');
+
+  // Accept offer1 and confirm treasury increases + queue empties cleanly
+  useGameStore.getState().respondToDiplomaticOffer(true, 'offer-276-gift');
+  next = useGameStore.getState();
+  assert.equal(next.incomingDiplomaticOffers.length, 0);
+  assert.equal(next.incomingDiplomaticOffer, null);
+  assert.equal(next.nations['792'].treasury, startTreasury + 350);
+});

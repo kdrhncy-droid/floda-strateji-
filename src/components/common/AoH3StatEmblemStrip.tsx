@@ -41,7 +41,7 @@ interface AoH3StatEmblemStripProps {
 }
 
 /**
- * Pure AoH3 visual emblem telemetry strip:
+ * Pure visual emblem telemetry strip:
  * Displays ONLY custom oil-painted visual icons (`AoH3PaintedEmblem`) with their numeric quantity
  * directly underneath (`56`, `42/85`, `18`, etc.) — zero text clutter!
  * Tapping/clicking any icon reveals its full name and breakdown right below the strip.
@@ -60,7 +60,7 @@ export const AoH3StatEmblemStrip: React.FC<AoH3StatEmblemStripProps> = ({
         className={
           compact
             ? 'grid grid-cols-6 gap-1'
-            : 'grid grid-cols-4 sm:grid-cols-8 gap-1.5'
+            : 'grid grid-cols-5 sm:grid-cols-5 gap-1.5'
         }
       >
         {items.map((item) => {

@@ -4,12 +4,14 @@ import {
   DiplomaticRelation,
   GameModeId,
   Nation,
+  NavalFleet,
   SeaArmy,
   SpeedLevel,
   Territory,
   WarAnnouncement,
   WorldNewsEvent,
 } from '../../types/game';
+import { findHostileSeaControlFleet } from '../navalFleetEngine';
 import {
   adjustAggressiveExpansionGain,
   formatGameDate,
@@ -25,7 +27,7 @@ import {
 } from '../core/diplomacyHelpers';
 import { isTerritoryCoastal } from '../worldBuilder';
 import { canCrossBySeaWithoutViolatingNeutralLand } from '../pathfindingEngine';
-import { scaleUnits } from '../core/unitHelpers';
+import { scaleUnits, subtractUnitCompositions } from '../core/unitHelpers';
 import { sound } from '../../utils/soundEngine';
 import { EmpireActionPatch } from './empireActionTypes';
 
@@ -43,6 +45,7 @@ export function executeEmbarkToSeaDomain(params: {
   wars?: ActiveWar[];
   movements: ArmyMovement[];
   seaArmies: SeaArmy[];
+  navalFleets?: NavalFleet[];
   playerNationId: string;
   moveRatio: number;
   speed: SpeedLevel;
@@ -58,6 +61,7 @@ export function executeEmbarkToSeaDomain(params: {
     wars = [],
     movements,
     seaArmies,
+    navalFleets = [],
     playerNationId,
     moveRatio,
     speed,
@@ -80,6 +84,18 @@ export function executeEmbarkToSeaDomain(params: {
     if (targetSeaArmyId && targetSeaArmyId === fleet.id) {
       return { seaArmyOrderSourceId: null };
     }
+    const seaBlocker = findHostileSeaControlFleet({
+      fromCoords: fleet.coords,
+      toCoords: targetCoords,
+      moverNationId: playerNationId,
+      navalFleets,
+      wars,
+    });
+    if (seaBlocker) {
+      return {
+        toastMessage: `${seaBlocker.name} deniz hâkimiyetini tutuyor! Önce kendi savaş donanmanızı gönderip düşman gemilerini yok edin.`,
+      };
+    }
     if (
       !canCrossBySeaWithoutViolatingNeutralLand({
         fromCoords: fleet.coords,
@@ -89,6 +105,7 @@ export function executeEmbarkToSeaDomain(params: {
         nations,
         relations,
         wars,
+        navalFleets,
       })
     ) {
       return {
@@ -100,32 +117,34 @@ export function executeEmbarkToSeaDomain(params: {
     const sendTroops =
       normalizedRatio >= 0.99
         ? fleet.troops
-        : Math.max(500, Math.round(fleet.troops * normalizedRatio));
-    if (sendTroops < 500 || sendTroops > fleet.troops) {
+        : Math.min(
+            fleet.troops,
+            Math.max(100, Math.round(fleet.troops * normalizedRatio))
+          );
+    if (sendTroops < 100 || sendTroops > fleet.troops) {
       return {
-        toastMessage: 'Denizde hareket için en az 500 askerlik filo gerekli.',
+        toastMessage: 'Denizde hareket için en az 100 askerlik filo gerekli.',
       };
     }
 
-    const sendRatio = sendTroops / Math.max(1, fleet.troops);
-    const sentUnits = scaleUnits(fleet.units, sendRatio);
-    const remainingTroops = fleet.troops - sendTroops;
-    const nextSeaArmies =
-      remainingTroops < 300
-        ? seaArmies.filter((s) => s.id !== fleet.id)
-        : seaArmies.map((s) =>
-            s.id === fleet.id
-              ? {
-                  ...s,
-                  troops: remainingTroops,
-                  units: {
-                    infantry: Math.max(0, s.units.infantry - sentUnits.infantry),
-                    armor: Math.max(0, s.units.armor - sentUnits.armor),
-                    airDrone: Math.max(0, s.units.airDrone - sentUnits.airDrone),
-                  },
-                }
-              : s
-          );
+    const rawRemaining = Math.max(0, fleet.troops - sendTroops);
+    const sendWholeFleet = rawRemaining < 100;
+    const actualSentTroops = sendWholeFleet ? fleet.troops : sendTroops;
+    const sendRatio = actualSentTroops / Math.max(1, fleet.troops);
+    const sentUnits = sendWholeFleet
+      ? fleet.units
+      : scaleUnits(fleet.units, sendRatio);
+    const nextSeaArmies = sendWholeFleet
+      ? seaArmies.filter((s) => s.id !== fleet.id)
+      : seaArmies.map((s) =>
+          s.id === fleet.id
+            ? {
+                ...s,
+                troops: rawRemaining,
+                units: subtractUnitCompositions(s.units, sentUnits),
+              }
+            : s
+        );
 
     const anchorId =
       fleet.anchorCoastId && territories[fleet.anchorCoastId]
@@ -148,13 +167,13 @@ export function executeEmbarkToSeaDomain(params: {
           targetSeaArmyId: targetSeaArmyId || undefined,
           sourceSeaArmyId: fleet.id,
           isNaval: true,
-          troops: remainingTroops < 300 ? fleet.troops : sendTroops,
-          units: remainingTroops < 300 ? fleet.units : sentUnits,
+          troops: actualSentTroops,
+          units: sentUnits,
           progress: 0,
           isAttack: false,
         },
       ],
-      selectedSeaArmyId: remainingTroops < 300 ? null : fleet.id,
+      selectedSeaArmyId: sendWholeFleet ? null : fleet.id,
       seaArmyOrderSourceId: null,
       armyOrderSourceId: null,
       ...(speed === 0 ? { speed: 1 as SpeedLevel } : {}),
@@ -175,6 +194,19 @@ export function executeEmbarkToSeaDomain(params: {
       toastMessage: `${fromT.name} kara içi bir şehirdir; denize açılmak için kıyı (sahil) şehri seçin.`,
     };
   }
+  const seaEmbarkBlocker = findHostileSeaControlFleet({
+    fromCoords: fromT.centroid,
+    toCoords: targetCoords,
+    fromTerritory: fromT,
+    moverNationId: playerNationId,
+    navalFleets,
+    wars,
+  });
+  if (seaEmbarkBlocker) {
+    return {
+      toastMessage: `${seaEmbarkBlocker.name} kıyı sularını ve denizi tutuyor! Önce kendi savaş donanmanızı gönderip düşman gemilerini yok etmeden buradan denize asker çıkaramazsınız.`,
+    };
+  }
   if (
     !canCrossBySeaWithoutViolatingNeutralLand({
       fromCoords: fromT.centroid,
@@ -185,6 +217,7 @@ export function executeEmbarkToSeaDomain(params: {
       nations,
       relations,
       wars,
+      navalFleets,
     })
   ) {
     return {
@@ -214,11 +247,7 @@ export function executeEmbarkToSeaDomain(params: {
     sourceUnits,
     sendTroops / Math.max(1, fromT.garrison)
   );
-  const remainingUnits = {
-    infantry: Math.max(0, sourceUnits.infantry - sentUnits.infantry),
-    armor: Math.max(0, sourceUnits.armor - sentUnits.armor),
-    airDrone: Math.max(0, sourceUnits.airDrone - sentUnits.airDrone),
-  };
+  const remainingUnits = subtractUnitCompositions(sourceUnits, sentUnits);
 
   sound.playMarch();
   return {
@@ -376,31 +405,30 @@ export function executeDisembarkFromSeaDomain(params: {
   const normalizedRatio = Number.isFinite(moveRatio)
     ? Math.max(0.1, Math.min(1, moveRatio))
     : 1;
-  const sendTroops =
+  const requestedSend =
     normalizedRatio >= 0.99
       ? fleet.troops
-      : Math.max(500, Math.round(fleet.troops * normalizedRatio));
-  const sentUnits =
-    normalizedRatio >= 0.99
-      ? fleet.units
-      : scaleUnits(fleet.units, sendTroops / Math.max(1, fleet.troops));
-  const remainingTroops = fleet.troops - sendTroops;
-  const nextSeaArmies =
-    remainingTroops < 300
-      ? seaArmies.filter((s) => s.id !== fleet.id)
-      : seaArmies.map((s) =>
-          s.id === fleet.id
-            ? {
-                ...s,
-                troops: remainingTroops,
-                units: {
-                  infantry: Math.max(0, s.units.infantry - sentUnits.infantry),
-                  armor: Math.max(0, s.units.armor - sentUnits.armor),
-                  airDrone: Math.max(0, s.units.airDrone - sentUnits.airDrone),
-                },
-              }
-            : s
+      : Math.min(
+          fleet.troops,
+          Math.max(100, Math.round(fleet.troops * normalizedRatio))
         );
+  const rawRemaining = Math.max(0, fleet.troops - requestedSend);
+  const sendWholeFleet = rawRemaining < 100;
+  const actualSentTroops = sendWholeFleet ? fleet.troops : requestedSend;
+  const sentUnits = sendWholeFleet
+    ? fleet.units
+    : scaleUnits(fleet.units, actualSentTroops / Math.max(1, fleet.troops));
+  const nextSeaArmies = sendWholeFleet
+    ? seaArmies.filter((s) => s.id !== fleet.id)
+    : seaArmies.map((s) =>
+        s.id === fleet.id
+          ? {
+              ...s,
+              troops: rawRemaining,
+              units: subtractUnitCompositions(s.units, sentUnits),
+            }
+          : s
+      );
 
   let nextWars = wars;
   let nextNations = nations;
@@ -539,15 +567,15 @@ export function executeDisembarkFromSeaDomain(params: {
         fromCoords: fleet.coords,
         sourceSeaArmyId: fleet.id,
         isNaval: true,
-        troops: remainingTroops < 300 ? fleet.troops : sendTroops,
-        units: remainingTroops < 300 ? fleet.units : sentUnits,
+        troops: actualSentTroops,
+        units: sentUnits,
         progress: 0,
         isAttack: Boolean(
           isForeign && isAtWar(nextWars, playerNationId, toT.ownerId)
         ),
       },
     ],
-    selectedSeaArmyId: remainingTroops < 300 ? null : fleet.id,
+    selectedSeaArmyId: sendWholeFleet ? null : fleet.id,
     seaArmyOrderSourceId: null,
     armyOrderSourceId: null,
     ...(speed === 0 ? { speed: 1 as SpeedLevel } : {}),

@@ -1,0 +1,838 @@
+import { RESOURCE_INFO } from '../../data/world2026Data';
+import {
+  DiplomaticRelation,
+  GameModeId,
+  MapMode,
+  Nation,
+  Territory,
+} from '../../types/game';
+import { calculateProvinceDevelopment } from '../../engine/simulationEngine';
+import { TERRAIN_INFO } from '../../engine/core/terrainAndRulerHelpers';
+import {
+  computeSupplyMoraleAndCombatPenalty,
+  getTerritorySupplyGraceDays,
+} from '../../engine/supplyLineEngine';
+import { drawCachedNationFlagOnCanvas } from '../flagSpriteCache';
+import { formatTroopsShort } from '../../utils/formatters';
+import {
+  computeProductionBadgeLayout,
+  drawOnMapProductionBadge,
+  resolveBuildingProductionImageUrl,
+  resolveRecruitProductionImageUrl,
+} from '../productionBadgeRenderer';
+import {
+  ArmyVisibilityZoomThresholds,
+  MapLabelThresholds,
+  PlacedBox,
+  boxesCollide,
+  formatProvinceMapLabel,
+  formatTroopBadgeNumber,
+  isNationPlayerOrAlly,
+  measureCachedTextWidth,
+  shouldRenderConstructionBadgeOnMap,
+  shouldRenderProductionQueueBadge,
+} from './mapLabelPolicy';
+
+export interface DrawProvinceNameLabelResult {
+  namePlaced: boolean;
+  placedNameBox: { y1: number; y2: number } | null;
+}
+
+export function drawProvinceNameLabel(params: {
+  ctx: CanvasRenderingContext2D;
+  territory: Territory;
+  sx: number;
+  sy: number;
+  zoomK: number;
+  isSelected: boolean;
+  isPlayerTerritory: boolean;
+  isEnemy: boolean;
+  isCapital: boolean;
+  isDistrictTier: boolean;
+  isMobileViewport: boolean;
+  mapLabelScaleMultiplier: number;
+  placedBoxes: PlacedBox[];
+}): DrawProvinceNameLabelResult {
+  const {
+    ctx,
+    territory: t,
+    sx,
+    sy,
+    zoomK,
+    isSelected,
+    isPlayerTerritory,
+    isEnemy,
+    isCapital,
+    isDistrictTier,
+    isMobileViewport,
+    mapLabelScaleMultiplier,
+    placedBoxes,
+  } = params;
+
+  const { lines } = formatProvinceMapLabel(
+    t.name,
+    isCapital,
+    isSelected,
+    zoomK,
+    isMobileViewport
+  );
+
+  const mobileScale = (isMobileViewport ? 0.87 : 1.0) * mapLabelScaleMultiplier;
+  const baseFontSize = isSelected
+    ? 10.2
+    : isCapital
+    ? Math.min(10.4, Math.max(7.8, 7.4 + Math.min(12, zoomK) * 0.22))
+    : isDistrictTier
+    ? Math.min(8.2, Math.max(6.4, 6.0 + Math.min(12, zoomK) * 0.17))
+    : Math.min(9.2, Math.max(7.1, 6.7 + Math.min(12, zoomK) * 0.19));
+  const fontSize = baseFontSize * mobileScale;
+  const labelWeight: '500' | '600' | '700' =
+    isCapital || isSelected ? '700' : isDistrictTier ? '500' : '600';
+  const labelFont = `${labelWeight} ${fontSize.toFixed(1)}px "Plus Jakarta Sans", system-ui, sans-serif`;
+
+  const lineHeight = fontSize + 1.8;
+  const widestLine = lines.reduce((maxW, ln) => {
+    const mW = measureCachedTextWidth(ctx, labelFont, ln);
+    return Math.max(maxW, mW, ln.length * (fontSize * 0.52));
+  }, 0);
+  const estW = widestLine + 8;
+  const estH = lines.length * lineHeight + 3;
+  const baseCenterY = lines.length > 1 ? sy - 14 : sy - 10;
+
+  // Try primary position + gentle vertical/horizontal nudges so dense city clusters never overlap
+  const candidateOffsets: [number, number][] = isSelected
+    ? [[0, 0]]
+    : [
+        [0, 0],
+        [0, -11],
+        [0, 14],
+        [-14, -6],
+        [14, -6],
+      ];
+
+  let chosenX = sx;
+  let chosenY = baseCenterY;
+  let chosenBox: PlacedBox | null = null;
+
+  for (const [ox, oy] of candidateOffsets) {
+    const cx = sx + ox;
+    const cy = baseCenterY + oy;
+    const box: PlacedBox = {
+      x1: cx - estW / 2,
+      y1: cy - estH / 2,
+      x2: cx + estW / 2,
+      y2: cy + estH / 2,
+    };
+    if (isSelected || !boxesCollide(box, placedBoxes)) {
+      chosenX = cx;
+      chosenY = cy;
+      chosenBox = box;
+      break;
+    }
+  }
+
+  if (!chosenBox) {
+    return { namePlaced: false, placedNameBox: null };
+  }
+
+  placedBoxes.push(chosenBox);
+
+  ctx.font = labelFont;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = isSelected ? 2.7 : isDistrictTier ? 1.9 : 2.25;
+  ctx.strokeStyle = 'rgba(2, 6, 20, 0.94)';
+  ctx.fillStyle = isSelected
+    ? '#FDE68A'
+    : isPlayerTerritory
+    ? '#E2FBE8'
+    : isEnemy
+    ? '#FECDD3'
+    : isCapital
+    ? '#FEF3C7'
+    : isDistrictTier
+    ? '#CBD5E1'
+    : '#F1F5F9';
+
+  const startY = chosenY - ((lines.length - 1) * lineHeight) / 2;
+  for (let idx = 0; idx < lines.length; idx++) {
+    const ly = startY + idx * lineHeight;
+    ctx.strokeText(lines[idx], chosenX, ly);
+    ctx.fillText(lines[idx], chosenX, ly);
+  }
+
+  return {
+    namePlaced: true,
+    placedNameBox: { y1: chosenBox.y1, y2: chosenBox.y2 },
+  };
+}
+
+export function drawProvinceSiegePlate(params: {
+  ctx: CanvasRenderingContext2D;
+  territory: Territory;
+  nations: Record<string, Nation>;
+  playerNationId: string;
+  sx: number;
+  sy: number;
+  namePlaced: boolean;
+  placedBoxes: PlacedBox[];
+}): void {
+  const {
+    ctx,
+    territory: t,
+    nations,
+    playerNationId,
+    sx,
+    sy,
+    namePlaced,
+    placedBoxes,
+  } = params;
+  const siege = t.siege;
+  if (!siege) return;
+
+  const siegeAttacker = nations[siege.attackerId];
+  const isPlayerBesieging = siege.attackerId === playerNationId;
+  const siegePct = Math.max(0, Math.min(100, Math.round(siege.progress)));
+  const siegeBadgeY = namePlaced ? sy + 11 : sy;
+  const plateW = 68;
+  const plateH = 18;
+  const barH = 4;
+  const barGap = 2.5;
+  const totalH = plateH + barGap + barH;
+  const sBox: PlacedBox = {
+    x1: sx - plateW / 2 - 2,
+    y1: siegeBadgeY - totalH / 2 - 2,
+    x2: sx + plateW / 2 + 2,
+    y2: siegeBadgeY + totalH / 2 + 2,
+  };
+
+  placedBoxes.push(sBox);
+
+  const bx = sx - plateW / 2;
+  const by = siegeBadgeY - totalH / 2;
+
+  // Besieging army plate (attacker flag + troop count, matching normal map army badges)
+  ctx.fillStyle = 'rgba(13, 18, 28, 0.94)';
+  ctx.strokeStyle = isPlayerBesieging
+    ? 'rgba(245, 158, 11, 0.9)'
+    : 'rgba(244, 63, 94, 0.85)';
+  ctx.lineWidth = 1.25;
+  ctx.beginPath();
+  ctx.roundRect(bx, by, plateW, plateH, 4);
+  ctx.fill();
+  ctx.stroke();
+
+  drawCachedNationFlagOnCanvas(
+    ctx,
+    bx + 2,
+    by + 2,
+    18,
+    plateH - 4,
+    siege.attackerId,
+    (siegeAttacker?.flagCode || 'ORD').slice(0, 3),
+    siegeAttacker?.color || '#DC2626'
+  );
+
+  const troopText = formatTroopsShort(siege.attackerTroops, 1);
+  ctx.font = '800 9.5px "JetBrains Mono", monospace';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#F8FAFC';
+  ctx.fillText(troopText, bx + 22 + (plateW - 24) / 2, by + plateH / 2 + 0.5);
+
+  // Crossed rifles / sabers siege crest badge directly above the besieging army plate
+  const crestX = bx + plateW / 2;
+  const crestY = by - 5.5;
+  ctx.save();
+  ctx.fillStyle = 'rgba(20, 15, 11, 0.96)';
+  ctx.strokeStyle = isPlayerBesieging ? '#FBBF24' : '#FB7185';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.arc(crestX, crestY, 5.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.strokeStyle = isPlayerBesieging ? '#FDE68A' : '#FFE4E6';
+  ctx.lineWidth = 1.25;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(crestX - 2.7, crestY + 2.5);
+  ctx.lineTo(crestX + 2.7, crestY - 2.5);
+  ctx.moveTo(crestX + 2.7, crestY + 2.5);
+  ctx.lineTo(crestX - 2.7, crestY - 2.5);
+  ctx.stroke();
+  ctx.restore();
+
+  // Simple slim siege progress bar directly underneath the besieging army plate
+  const barX = bx;
+  const barY = by + plateH + barGap;
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
+  ctx.strokeStyle = 'rgba(71, 85, 105, 0.7)';
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.roundRect(barX, barY, plateW, barH, 2);
+  ctx.fill();
+  ctx.stroke();
+
+  const fillW = Math.max(siegePct > 0 ? 3 : 0, (plateW * siegePct) / 100);
+  if (fillW > 0) {
+    const grad = ctx.createLinearGradient(barX, 0, barX + plateW, 0);
+    if (isPlayerBesieging) {
+      grad.addColorStop(0, '#D97706');
+      grad.addColorStop(1, '#FACC15');
+    } else {
+      grad.addColorStop(0, '#BE123C');
+      grad.addColorStop(1, '#FB7185');
+    }
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, fillW, barH, 2);
+    ctx.fill();
+  }
+}
+
+export function drawProvinceResourceBadge(params: {
+  ctx: CanvasRenderingContext2D;
+  territory: Territory;
+  owner: Nation | undefined;
+  mapMode: MapMode;
+  sx: number;
+  sy: number;
+  zoomK: number;
+  namePlaced: boolean;
+  isSelected: boolean;
+  placedBoxes: PlacedBox[];
+}): void {
+  const {
+    ctx,
+    territory: t,
+    owner,
+    mapMode,
+    sx,
+    sy,
+    zoomK,
+    namePlaced,
+    isSelected,
+    placedBoxes,
+  } = params;
+
+  const resMeta = RESOURCE_INFO[t.resource] || RESOURCE_INFO.TAHIL;
+  const dev = calculateProvinceDevelopment(t, owner);
+  const resY = namePlaced ? sy + 8 : sy;
+  const showDetailText = isSelected || zoomK >= 2.25;
+  const pillText =
+    mapMode === 'RESOURCES'
+      ? showDetailText
+        ? `${resMeta.shortName} ${dev.effectiveResourceValue}A`
+        : `${resMeta.shortName.slice(0, 3).toUpperCase()} ${dev.effectiveResourceValue}A`
+      : showDetailText
+      ? `${dev.developmentScore}P · ${resMeta.shortName} ${dev.effectiveResourceValue}A`
+      : `${dev.developmentScore}P`;
+
+  const fontPx = isSelected ? 10 : zoomK >= 1.8 ? 9.2 : 8.4;
+  const pillFont = `700 ${fontPx}px "JetBrains Mono", "Plus Jakarta Sans", sans-serif`;
+  const textW = measureCachedTextWidth(ctx, pillFont, pillText);
+  const dotReserve = 9;
+  const pillW = Math.max(38, textW + 10 + dotReserve);
+  const pillH = isSelected ? 17 : 15;
+  const rBox: PlacedBox = {
+    x1: sx - pillW / 2 - 1,
+    y1: resY - pillH / 2 - 1,
+    x2: sx + pillW / 2 + 1,
+    y2: resY + pillH / 2 + 1,
+  };
+
+  if (!isSelected && boxesCollide(rBox, placedBoxes)) {
+    return;
+  }
+
+  placedBoxes.push(rBox);
+  const rx = sx - pillW / 2;
+  const ry = resY - pillH / 2;
+
+  ctx.save();
+  ctx.font = pillFont;
+  ctx.fillStyle = 'rgba(7, 12, 24, 0.92)';
+  ctx.strokeStyle =
+    mapMode === 'RESOURCES'
+      ? resMeta.color
+      : dev.developmentScore >= 68
+      ? '#34D399'
+      : '#F59E0B';
+  ctx.lineWidth = isSelected ? 1.6 : 1.15;
+  ctx.beginPath();
+  ctx.roundRect(rx, ry, pillW, pillH, 5);
+  ctx.fill();
+  ctx.stroke();
+
+  // Crisp colored resource indicator dot
+  ctx.fillStyle = resMeta.color;
+  ctx.beginPath();
+  ctx.arc(rx + 6.5, resY, 2.7, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = isSelected ? '#FEF08A' : '#F8FAFC';
+  ctx.fillText(pillText, sx + 4, resY + 0.5);
+  ctx.restore();
+}
+
+export function drawProvinceArmyPlates(params: {
+  ctx: CanvasRenderingContext2D;
+  territory: Territory;
+  nations: Record<string, Nation>;
+  relations: Record<string, DiplomaticRelation>;
+  playerNationId: string;
+  mapMode: MapMode;
+  sx: number;
+  sy: number;
+  zoomK: number;
+  namePlaced: boolean;
+  isSelected: boolean;
+  isPlayerTerritory: boolean;
+  isEnemy: boolean;
+  isAlliedOrVassal: boolean;
+  hasIntel: boolean;
+  armyThresholds: ArmyVisibilityZoomThresholds;
+  isAlliedNation: (ownerId: string) => boolean;
+  garrisonPulseUntilMs?: Record<string, number>;
+  nowMs?: number;
+  placedBoxes: PlacedBox[];
+}): { y1: number; y2: number } | null {
+  const {
+    ctx,
+    territory: t,
+    nations,
+    relations,
+    playerNationId,
+    mapMode,
+    sx,
+    sy,
+    zoomK,
+    namePlaced,
+    isSelected,
+    isPlayerTerritory,
+    isEnemy,
+    isAlliedOrVassal,
+    hasIntel,
+    armyThresholds,
+    isAlliedNation,
+    garrisonPulseUntilMs,
+    nowMs,
+    placedBoxes,
+  } = params;
+
+  const garrison = t.garrison || 0;
+  const stationedList = (t.stationedArmies || []).filter(
+    (st) =>
+      st &&
+      st.troops > 0 &&
+      (hasIntel ||
+        st.ownerId === playerNationId ||
+        isAlliedNation(st.ownerId))
+  );
+  const hasStationedArmies = stationedList.length > 0;
+  if (!(garrison > 0 || isSelected || hasStationedArmies)) {
+    return null;
+  }
+
+  const isCompactZoom = zoomK < 1.55 && !isSelected;
+  const badgeH = isCompactZoom ? 16 : 18;
+  const flagBoxW = isCompactZoom ? 21 : 24;
+  const baseBadgeY = namePlaced ? sy + 9 : sy + 2;
+  let placedArmyBox: { y1: number; y2: number } | null = null;
+
+  interface StackPlate {
+    ownerId: string;
+    troops: number;
+    units?: Territory['units'];
+    unsuppliedDays: number;
+    isPlayer: boolean;
+    isEnemyPlate: boolean;
+    isAlliedPlate: boolean;
+    isLocalGarrison: boolean;
+  }
+
+  const platesToDraw: StackPlate[] = [];
+  const canShowLocalGarrison =
+    isPlayerTerritory ||
+    isAlliedOrVassal ||
+    (hasIntel &&
+      (isSelected ||
+        (isEnemy && zoomK >= armyThresholds.enemyBorderArmyMinZoom) ||
+        zoomK >= armyThresholds.foreignArmyMinZoom));
+  if (
+    canShowLocalGarrison &&
+    (garrison > 0 || (isSelected && !hasStationedArmies))
+  ) {
+    platesToDraw.push({
+      ownerId: t.ownerId,
+      troops: garrison,
+      units: t.units,
+      unsuppliedDays: t.unsuppliedDays || 0,
+      isPlayer: isPlayerTerritory,
+      isEnemyPlate: isEnemy,
+      isAlliedPlate: isAlliedOrVassal,
+      isLocalGarrison: true,
+    });
+  }
+  for (const st of stationedList) {
+    const stIsPlayer = st.ownerId === playerNationId;
+    const stIsAllied =
+      stIsPlayer ||
+      isNationPlayerOrAlly(st.ownerId, playerNationId, nations, relations);
+    platesToDraw.push({
+      ownerId: st.ownerId,
+      troops: st.troops,
+      units: st.units,
+      unsuppliedDays: st.unsuppliedDays || 0,
+      isPlayer: stIsPlayer,
+      isEnemyPlate: !stIsAllied && isEnemy,
+      isAlliedPlate: stIsAllied && !stIsPlayer,
+      isLocalGarrison: false,
+    });
+  }
+
+  // Never hide player, player stationed, or allied armies behind label collision boxes!
+  const allowForcePlace =
+    isSelected || isPlayerTerritory || isAlliedOrVassal || hasStationedArmies;
+  const nowStamp = nowMs ?? Date.now();
+  const pulseUntil = garrisonPulseUntilMs?.[t.id] || 0;
+  const pulseRemaining = Math.max(0, pulseUntil - nowStamp);
+  const pulseRatio =
+    pulseRemaining > 0 ? Math.min(1, pulseRemaining / 1400) : 0;
+
+  platesToDraw.forEach((plate, stackIdx) => {
+    const plateOwner = nations[plate.ownerId];
+    const plateY = baseBadgeY - stackIdx * (badgeH + 3);
+    const troopStr =
+      hasIntel || plate.isPlayer || plate.isAlliedPlate
+        ? formatTroopBadgeNumber(plate.troops, zoomK)
+        : '?';
+    const flagCode = (plateOwner?.flagCode || '??').slice(0, 3);
+    const numBoxW = Math.max(
+      isCompactZoom ? 28 : 34,
+      troopStr.length * (isCompactZoom ? 5.6 : 6.2) + 8
+    );
+    const badgeW = flagBoxW + numBoxW;
+
+    const badgeBox: PlacedBox = {
+      x1: sx - badgeW / 2 - 2,
+      y1: plateY - badgeH / 2 - 2,
+      x2: sx + badgeW / 2 + 2,
+      y2: plateY + badgeH / 2 + 2,
+    };
+
+    if (allowForcePlace || stackIdx > 0 || !boxesCollide(badgeBox, placedBoxes)) {
+      placedBoxes.push(badgeBox);
+      placedArmyBox = placedArmyBox
+        ? {
+            y1: Math.min(placedArmyBox.y1, badgeBox.y1),
+            y2: Math.max(placedArmyBox.y2, badgeBox.y2),
+          }
+        : { y1: badgeBox.y1, y2: badgeBox.y2 };
+
+      const bx = sx - badgeW / 2;
+      const by = plateY - badgeH / 2;
+
+      // Subtle animated gold pulse glow when troops were recruited or garrison grew!
+      if (plate.isLocalGarrison && plate.isPlayer && pulseRatio > 0) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(251, 191, 36, ${(0.85 * pulseRatio).toFixed(2)})`;
+        ctx.lineWidth = 2.4 + (1 - pulseRatio) * 1.4;
+        ctx.shadowColor = 'rgba(251, 191, 36, 0.75)';
+        ctx.shadowBlur = 10 * pulseRatio;
+        ctx.beginPath();
+        ctx.roundRect(bx - 1.5, by - 1.5, badgeW + 3, badgeH + 3, 5);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.fillStyle = plate.isPlayer
+        ? 'rgba(15, 34, 28, 0.96)'
+        : plate.isEnemyPlate
+        ? 'rgba(80, 18, 24, 0.95)'
+        : plate.isAlliedPlate
+        ? 'rgba(14, 46, 72, 0.96)'
+        : 'rgba(18, 22, 30, 0.94)';
+
+      ctx.strokeStyle =
+        plate.isLocalGarrison && plate.isPlayer && pulseRatio > 0
+          ? '#FBBF24'
+          : isSelected && stackIdx === 0
+          ? '#F8FAFC'
+          : plate.isPlayer
+          ? 'rgba(110, 231, 183, 0.65)'
+          : plate.isEnemyPlate
+          ? '#F87171'
+          : plate.isAlliedPlate
+          ? '#38BDF8'
+          : 'rgba(148, 163, 184, 0.55)';
+      ctx.lineWidth = isSelected && stackIdx === 0 ? 1.45 : 1.05;
+
+      ctx.beginPath();
+      ctx.roundRect(bx, by, badgeW, badgeH, 3.5);
+      ctx.fill();
+      ctx.stroke();
+
+      drawCachedNationFlagOnCanvas(
+        ctx,
+        bx + 1.5,
+        by + 1.5,
+        flagBoxW - 2,
+        badgeH - 3,
+        plate.ownerId,
+        flagCode,
+        plateOwner?.color || '#475569'
+      );
+
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(bx + flagBoxW, by + 1.5);
+      ctx.lineTo(bx + flagBoxW, by + badgeH - 1.5);
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `700 ${isCompactZoom ? '9px' : '10px'} "JetBrains Mono", monospace`;
+      ctx.fillStyle =
+        !hasIntel && !plate.isPlayer && !plate.isAlliedPlate
+          ? '#94A3B8'
+          : plate.isEnemyPlate
+          ? '#FFE4E6'
+          : plate.isPlayer && pulseRatio > 0
+          ? '#FDE68A'
+          : '#F8FAFC';
+      ctx.fillText(
+        troopStr,
+        bx + flagBoxW + numBoxW / 2,
+        plateY - (hasIntel || plate.isPlayer ? 1.0 : 0)
+      );
+
+      if ((hasIntel || plate.isPlayer) && plate.troops > 0) {
+        const barX = bx + flagBoxW + 2;
+        const barY = by + badgeH - 3.0;
+        const fullBarW = Math.max(4, numBoxW - 6);
+
+        // Vertical morale/supply status bar on the right inner edge of the army plate
+        const supplyProf =
+          plate.unsuppliedDays > 0
+            ? computeSupplyMoraleAndCombatPenalty(
+                plate.unsuppliedDays,
+                getTerritorySupplyGraceDays(t)
+              )
+            : null;
+        const moraleFrac = supplyProf
+          ? Math.max(0.18, Math.min(1, supplyProf.moraleCap / 100))
+          : 1;
+        const vBarX = bx + badgeW - 3.1;
+        const vBarTop = by + 2;
+        const vBarFullH = Math.max(4, badgeH - 4);
+        const vBarFillH = Math.max(2, vBarFullH * moraleFrac);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+        ctx.fillRect(vBarX, vBarTop, 1.8, vBarFullH);
+        ctx.fillStyle = !supplyProf
+          ? '#10B981'
+          : supplyProf.status === 'STARVING'
+          ? '#EF4444'
+          : '#F59E0B';
+        ctx.fillRect(
+          vBarX,
+          vBarTop + (vBarFullH - vBarFillH),
+          1.8,
+          vBarFillH
+        );
+
+        if (plate.unsuppliedDays > 0 && supplyProf) {
+          // Out-of-Supply Morale Bar + Corner `!` Alert Dot
+          const isStarving = supplyProf.status === 'STARVING';
+          const moraleW = Math.max(
+            2,
+            fullBarW * (supplyProf.moraleCap / 100)
+          );
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+          ctx.fillRect(barX, barY, fullBarW, 2.0);
+          ctx.fillStyle = isStarving ? '#EF4444' : '#F59E0B';
+          ctx.fillRect(barX, barY, moraleW, 2.0);
+
+          // Crisp corner supply-cut alert dot (`!`)
+          const dotX = bx + badgeW - 2;
+          const dotY = by + 1.5;
+          ctx.beginPath();
+          ctx.arc(dotX, dotY, 4.2, 0, Math.PI * 2);
+          ctx.fillStyle = isStarving ? '#DC2626' : '#D97706';
+          ctx.fill();
+          ctx.lineWidth = 0.9;
+          ctx.strokeStyle = '#FEF2F2';
+          ctx.stroke();
+          ctx.font = '800 6.5px Inter, sans-serif';
+          ctx.fillStyle = '#FFFBEB';
+          ctx.fillText('!', dotX, dotY + 0.4);
+        } else if (plate.units) {
+          const totalU = Math.max(
+            1,
+            (plate.units.infantry || 0) +
+              (plate.units.armor || 0) +
+              (plate.units.airDrone || 0)
+          );
+          const infW = ((plate.units.infantry || 0) / totalU) * fullBarW;
+          const armW = ((plate.units.armor || 0) / totalU) * fullBarW;
+          const airW = Math.max(0, fullBarW - infW - armW);
+
+          ctx.fillStyle = '#34D399';
+          ctx.fillRect(barX, barY, infW, 1.8);
+          ctx.fillStyle = '#FBBF24';
+          ctx.fillRect(barX + infW, barY, armW, 1.8);
+          ctx.fillStyle = '#38BDF8';
+          ctx.fillRect(barX + infW + armW, barY, airW, 1.8);
+        }
+      }
+
+      if (
+        stackIdx === 0 &&
+        (mapMode === 'TERRAIN' || isSelected) &&
+        zoomK >= 2.2
+      ) {
+        const tMeta = TERRAIN_INFO[t.terrain || 'OVA'] || TERRAIN_INFO.OVA;
+        const wallHp = t.castleWallHp ?? 100;
+        const subTag = `${tMeta.name}${wallHp < 100 ? ` %${wallHp}` : ''}`;
+        ctx.font = '600 8px Inter, sans-serif';
+        ctx.fillStyle = '#CBD5E1';
+        ctx.strokeStyle = 'rgba(2, 6, 23, 0.9)';
+        ctx.lineWidth = 2.2;
+        ctx.strokeText(subTag, sx, plateY + badgeH / 2 + 11);
+        ctx.fillText(subTag, sx, plateY + badgeH / 2 + 11);
+      }
+    }
+  });
+
+  return placedArmyBox;
+}
+
+export function drawProvinceProductionBadges(params: {
+  ctx: CanvasRenderingContext2D;
+  territory: Territory;
+  nations: Record<string, Nation>;
+  playerNationId: string;
+  gameMode: GameModeId;
+  sx: number;
+  sy: number;
+  zoomK: number;
+  timelapseMode: boolean;
+  isPlayerTerritory: boolean;
+  showConstructionBadgesOnMap: boolean;
+  labelThresholds: MapLabelThresholds;
+  armyThresholds: ArmyVisibilityZoomThresholds;
+  placedNameBox: { y1: number; y2: number } | null;
+  placedArmyBox: { y1: number; y2: number } | null;
+  placedBoxes: PlacedBox[];
+  onAssetReady?: () => void;
+}): void {
+  const {
+    ctx,
+    territory: t,
+    nations,
+    playerNationId,
+    gameMode,
+    sx,
+    sy,
+    zoomK,
+    timelapseMode,
+    isPlayerTerritory,
+    showConstructionBadgesOnMap,
+    labelThresholds,
+    armyThresholds,
+    placedNameBox,
+    placedArmyBox,
+    placedBoxes,
+    onAssetReady,
+  } = params;
+
+  const canShowBuildNow = shouldRenderConstructionBadgeOnMap(
+    zoomK,
+    showConstructionBadgesOnMap
+  );
+  const canShowRecruitNow = shouldRenderProductionQueueBadge(
+    zoomK,
+    labelThresholds,
+    armyThresholds
+  );
+  const activeBuild =
+    isPlayerTerritory && canShowBuildNow ? t.constructionQueue?.[0] : undefined;
+  const activeRecruit =
+    isPlayerTerritory && canShowRecruitNow
+      ? t.recruitmentQueue?.[0]
+      : undefined;
+
+  if (timelapseMode || !isPlayerTerritory || (!activeBuild && !activeRecruit)) {
+    return;
+  }
+
+  const queueItems: Array<{
+    kind: 'BUILD' | 'RECRUIT';
+    progressRatio: number;
+    imageUrl: string;
+  }> = [];
+
+  if (activeBuild) {
+    queueItems.push({
+      kind: 'BUILD',
+      progressRatio: Math.max(
+        0.05,
+        Math.min(1, activeBuild.progressDays / Math.max(1, activeBuild.totalDays))
+      ),
+      imageUrl: resolveBuildingProductionImageUrl(
+        activeBuild.building,
+        activeBuild.specialtyName
+      ),
+    });
+  }
+  if (activeRecruit) {
+    const playerTier = nations[playerNationId]?.modernizedArmyTier ?? 0;
+    queueItems.push({
+      kind: 'RECRUIT',
+      progressRatio: Math.max(
+        0.05,
+        Math.min(
+          1,
+          activeRecruit.progressDays / Math.max(1, activeRecruit.totalDays)
+        )
+      ),
+      imageUrl: resolveRecruitProductionImageUrl(
+        activeRecruit,
+        gameMode,
+        playerTier
+      ),
+    });
+  }
+
+  const layout = computeProductionBadgeLayout({
+    sx,
+    sy,
+    count: queueItems.length,
+    zoomK,
+    nameBox: placedNameBox,
+    armyBox: placedArmyBox,
+  });
+
+  placedBoxes.push(layout.bounds);
+
+  queueItems.forEach((qi, qIdx) => {
+    const qx = layout.startX + qIdx * (layout.size + layout.itemGap);
+    drawOnMapProductionBadge({
+      ctx,
+      x: qx,
+      y: layout.y,
+      size: layout.size,
+      barH: layout.barH,
+      barGap: layout.barGap,
+      kind: qi.kind,
+      progressRatio: qi.progressRatio,
+      imageUrl: qi.imageUrl,
+      onAssetReady,
+    });
+  });
+}

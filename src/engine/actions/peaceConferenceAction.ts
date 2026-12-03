@@ -28,6 +28,7 @@ import {
 import {
   calculateProvincePeaceScoreCost,
   calculateWarPeaceBudget,
+  PEACE_TERRITORY_DEMAND_MIN_SCORE,
   type PeaceConferenceRequest,
 } from "./peaceBudgetCalculator";
 import { evacuateInvalidStationedArmies } from "../core/stationedArmyHelpers";
@@ -65,6 +66,7 @@ export function resolvePeaceConferenceDomain(params: {
 
   const budgetInfo = calculateWarPeaceBudget(war, playerNationId, territories);
   const {
+    signedWarScore,
     warBalanceScore,
     claimableEnemyProvinces,
     availableBudget,
@@ -95,7 +97,7 @@ export function resolvePeaceConferenceDomain(params: {
   let workingRelations = { ...relations };
   let nextNews = newsEvents;
 
-  const effectivePeaceScore = warBalanceScore;
+  const effectivePeaceScore = Math.max(warBalanceScore, signedWarScore);
 
   // 0. SEPARATE_PEACE (Savaştan Çekil / Ayrı Ateşkes — when player is a junior war partner in an AI ally's war)
   if (
@@ -307,7 +309,9 @@ export function resolvePeaceConferenceDomain(params: {
     };
   }
 
-  // 3. PEACE_DEMANDS (Savaş Puanı Bütçeli Barış Konferansı — requires +25 effective war score)
+  // 3. PEACE_DEMANDS (Savaş Puanı Bütçeli Barış Konferansı)
+  // - Non-territorial demands require +25 effective war score
+  // - ANY territory demand requires strictly >= 90% territory-based war balance score (`warBalanceScore >= 90`)
   if (effectivePeaceScore < 25) {
     sound.playClick();
     return {
@@ -322,6 +326,16 @@ export function resolvePeaceConferenceDomain(params: {
   const demandedIds = request.fullAnnexation
     ? claimableEnemyProvinces.map((t) => t.id)
     : (request.demandedTerritoryIds || []).filter((id) => claimableMap.has(id));
+
+  if (
+    (demandedIds.length > 0 || Boolean(request.fullAnnexation)) &&
+    warBalanceScore < PEACE_TERRITORY_DEMAND_MIN_SCORE
+  ) {
+    sound.playClick();
+    return {
+      toast: `Toprak talep edebilmek için alınan topraklara göre Savaş Skorunun en az %${PEACE_TERRITORY_DEMAND_MIN_SCORE} olması gerekir (Mevcut: %${warBalanceScore}).`,
+    };
+  }
 
   const isFullAnnex =
     claimableEnemyProvinces.length > 0 &&
@@ -391,10 +405,13 @@ export function resolvePeaceConferenceDomain(params: {
 
   const demandedSet = new Set(demandedIds);
   const playerDemandedIds: string[] = [];
+  let allyGrantedCount = 0;
 
   // Transfer demanded provinces:
-  // - If an allied co-belligerent (`t.ownerId !== playerNationId`) personally occupied `t`, award `t` to that ally!
-  // - Otherwise award `t` to `playerNationId` (or to `allyWarLeaderId` if player is junior partner and didn't occupy `t`).
+  // - When the player is War Leader: respect explicit `recipientByTerritoryId[id]` first,
+  //   then optional `grantAllyOccupationsToAllies` toggle; by DEFAULT, the player keeps all
+  //   conquered provinces instead of silently gifting everything to occupying allies.
+  // - When an AI ally is War Leader (`!isPlayerWarLeader`), junior partner only receives what they occupied.
   for (const id of demandedIds) {
     const t = nextTerritories[id];
     if (!t) continue;
@@ -402,11 +419,33 @@ export function resolvePeaceConferenceDomain(params: {
       t.isOccupied &&
       t.ownerId !== playerNationId &&
       playerSideIds.includes(t.ownerId);
-    const recipientId = occupiedByAlly
-      ? t.ownerId
-      : !isPlayerWarLeader && allyWarLeaderId && t.ownerId !== playerNationId
-      ? allyWarLeaderId
-      : playerNationId;
+    const requestedRecip = request.recipientByTerritoryId?.[id];
+    const validExplicitAllyRecip =
+      requestedRecip &&
+      requestedRecip !== playerNationId &&
+      playerSideIds.includes(requestedRecip) &&
+      !nextNations[requestedRecip]?.isEliminated
+        ? requestedRecip
+        : undefined;
+
+    let recipientId = playerNationId;
+    if (!isPlayerWarLeader && allyWarLeaderId) {
+      recipientId =
+        t.ownerId === playerNationId ? playerNationId : allyWarLeaderId;
+    } else if (requestedRecip === playerNationId) {
+      recipientId = playerNationId;
+    } else if (validExplicitAllyRecip) {
+      recipientId = validExplicitAllyRecip;
+    } else if (
+      request.grantAllyOccupationsToAllies &&
+      occupiedByAlly &&
+      !nextNations[t.ownerId]?.isEliminated
+    ) {
+      recipientId = t.ownerId;
+    } else {
+      recipientId = playerNationId;
+    }
+
     const isCore = t.coreOwnerId === recipientId;
     nextTerritories[id] = {
       ...t,
@@ -423,6 +462,8 @@ export function resolvePeaceConferenceDomain(params: {
     };
     if (recipientId === playerNationId) {
       playerDemandedIds.push(id);
+    } else {
+      allyGrantedCount++;
     }
   }
 
@@ -498,11 +539,15 @@ export function resolvePeaceConferenceDomain(params: {
   const clauseLabels: string[] = [];
 
   if (demandedIds.length > 0) {
-    clauseLabels.push(
-      fullAnnexationAchieved
-        ? `Komple İlhak (${demandedIds.length} Şehir)`
-        : `${demandedIds.length} Şehir İlhakı`
-    );
+    if (fullAnnexationAchieved) {
+      clauseLabels.push(`Komple İlhak (${demandedIds.length} Şehir)`);
+    } else if (allyGrantedCount > 0) {
+      clauseLabels.push(
+        `${playerDemandedIds.length} Şehir Sana · ${allyGrantedCount} Şehir Müttefike`
+      );
+    } else {
+      clauseLabels.push(`${demandedIds.length} Şehir İlhakı`);
+    }
   }
 
   if (wantVassal && !fullAnnexationAchieved) {

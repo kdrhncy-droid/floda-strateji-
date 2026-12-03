@@ -12,6 +12,8 @@ import {
   GameModeId,
   IdeologyId,
   Nation,
+  NavalFleet,
+  NavalShipClass,
   PeaceDealType,
   SeaArmy,
   TechAdvantageId,
@@ -48,6 +50,8 @@ export interface CommandDrawersProps {
   movements: ArmyMovement[];
   seaArmies?: SeaArmy[];
   selectedSeaArmyId?: string | null;
+  navalFleets?: NavalFleet[];
+  selectedNavalFleetId?: string | null;
   aiCommanderEnabled?: boolean;
   aiCommanderStance?: AiCommanderStance;
   moveRatio: number;
@@ -55,6 +59,14 @@ export interface CommandDrawersProps {
   onStartArmyOrderMode: (sourceTerritoryId: string) => void;
   onSelectSeaArmy?: (id: string) => void;
   onStartSeaArmyOrder?: (id: string) => void;
+  onSelectNavalFleet?: (id: string) => void;
+  onStartNavalFleetOrder?: (id: string) => void;
+  onBuildNavalShip?: (
+    territoryId: string,
+    shipClass: NavalShipClass,
+    count?: number
+  ) => void;
+  onModernizeNationalNavy?: () => void;
   onStartBatchMarch?: () => void;
   onGatherAllArmies?: (territoryId: string, moveRatio?: number) => void;
   onToggleAiCommander?: () => void;

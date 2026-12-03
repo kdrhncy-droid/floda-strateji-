@@ -1,0 +1,297 @@
+import type { ActiveWar } from '../../types/game';
+import { evaluateWorldCoalitionAt100AE } from '../simulationEngine';
+import { buildEnemyPeaceDictateOffer } from '../ai/aiPeaceSettlements';
+import { evacuateInvalidStationedArmies } from '../core/stationedArmyHelpers';
+import { getGameSeason } from '../seasonSupplyAndAiProfile';
+import { evaluateMonthlyDynastySuccession } from '../dynastyAndSuccessionEngine';
+import { advanceDailySupplyLineCounters } from '../supplyLineEngine';
+import {
+  generateAnnualNewspaperEdition,
+  isNewYearDayTick,
+} from '../annualNewspaperEngine';
+import { pickEligibleCrisisEvent, TickContext } from './tickContext';
+
+/**
+ * End-of-day world integrity & narrative events phase:
+ * - 100-AE World Coalition checks
+ * - Zombie war pruning, 100% occupation warscore clamp, and Enemy Peace Dictate trigger
+ * - Stranded stationed army evacuation & daily supply-line connectivity counters
+ * - January 1 Annual Newspaper, Monthly Dynasty Succession, and Periodic Cabinet Crisis events
+ */
+export function runDailyWarsSupplyAndEventsPhase(ctx: TickContext): void {
+  const { input, nextTick, gameMode, playerNationId, settings } = ctx;
+
+  // Daily World Coalition Check: any living nation (player or AI) at 100 AE faces a World Coalition War
+  // (Automatic annexation / capitulation has been intentionally removed — all conquests are decided at the Peace Table.)
+  for (const n of Object.values(ctx.nextNations)) {
+    if (!n || n.isEliminated || (n.aggressiveExpansion || 0) < 100) continue;
+    const coalitionRes = evaluateWorldCoalitionAt100AE({
+      targetNationId: n.id,
+      nations: ctx.nextNations,
+      territories: ctx.nextTerritories,
+      relations: ctx.nextRelations,
+      wars: ctx.nextWars,
+      tick: nextTick,
+      gameMode,
+      newsEvents: ctx.nextNewsEvents,
+      playerNationId,
+    });
+    if (coalitionRes.triggered) {
+      ctx.nextWars = coalitionRes.wars;
+      ctx.nextRelations = coalitionRes.relations;
+      ctx.nextNewsEvents = coalitionRes.newsEvents;
+      if (coalitionRes.toast) {
+        ctx.toasts.push(coalitionRes.toast);
+      }
+      if (coalitionRes.warAnnouncement) {
+        ctx.warAnnouncements.push(coalitionRes.warAnnouncement);
+      }
+    }
+  }
+
+  // Prune Zombie Wars only where an entire side is truly eliminated (preserve 100%-occupied nations until Peace Treaty!)
+  if (ctx.nextWars.length > 0) {
+    const livingOwners = new Set<string>();
+    const occupiedCoreOwners = new Set<string>();
+    for (const t of Object.values(ctx.nextTerritories)) {
+      if (t?.ownerId) livingOwners.add(t.ownerId);
+      if (t?.isOccupied) {
+        if (t.coreOwnerId) occupiedCoreOwners.add(t.coreOwnerId);
+        if (t.occupiedFromId) occupiedCoreOwners.add(t.occupiedFromId);
+      }
+    }
+    const isAlive = (nId: string) =>
+      Boolean(
+        ctx.nextNations[nId] &&
+          !ctx.nextNations[nId].isEliminated &&
+          (livingOwners.has(nId) || occupiedCoreOwners.has(nId))
+      );
+
+    const concludedWars: ActiveWar[] = [];
+    const activeWars: ActiveWar[] = [];
+    let warScoreUpdated = false;
+    for (const w of ctx.nextWars) {
+      const attackersList = w.attackers?.length ? w.attackers : [w.attackerId];
+      const defendersList = w.defenders?.length ? w.defenders : [w.defenderId];
+      const hasLivingAttacker = attackersList.some(isAlive);
+      const hasLivingDefender = defendersList.some(isAlive);
+      if (hasLivingAttacker && hasLivingDefender) {
+        const primaryAttackerOwnsAny = w.attackerId
+          ? livingOwners.has(w.attackerId)
+          : attackersList.some((id) => livingOwners.has(id));
+        const primaryDefenderOwnsAny = w.defenderId
+          ? livingOwners.has(w.defenderId)
+          : defendersList.some((id) => livingOwners.has(id));
+        if (
+          !primaryDefenderOwnsAny &&
+          primaryAttackerOwnsAny &&
+          w.attackerWarScore < 100
+        ) {
+          activeWars.push({ ...w, attackerWarScore: 100 });
+          warScoreUpdated = true;
+        } else if (
+          !primaryAttackerOwnsAny &&
+          primaryDefenderOwnsAny &&
+          w.attackerWarScore > -100
+        ) {
+          activeWars.push({ ...w, attackerWarScore: -100 });
+          warScoreUpdated = true;
+        } else {
+          activeWars.push(w);
+        }
+      } else {
+        concludedWars.push(w);
+      }
+    }
+
+    if (concludedWars.length > 0 || warScoreUpdated) {
+      ctx.nextWars = activeWars;
+    }
+    if (concludedWars.length > 0) {
+      ctx.nextBattles = ctx.nextBattles.filter(
+        (b) => isAlive(b.attackerId) && isAlive(b.defenderId)
+      );
+      ctx.nextMovements = ctx.nextMovements.filter((m) => isAlive(m.ownerId));
+      for (const cw of concludedWars) {
+        const playerInConcludedWar =
+          cw.attackerId === playerNationId ||
+          cw.defenderId === playerNationId ||
+          cw.attackers.includes(playerNationId) ||
+          cw.defenders.includes(playerNationId);
+        // Suppress foreign internal rebellion war conclusions from spamming the player's news feed
+        if (cw.isRebellionWar && !playerInConcludedWar) {
+          continue;
+        }
+        ctx.appendNews(
+          `Savaş Sona Erdi: ${cw.name}`,
+          `${cw.name}, taraflardan birinin tüm topraklarını kaybetmesiyle kesin olarak sonuçlandı.`,
+          'PEACE'
+        );
+      }
+    }
+
+    // Check for 100/100 Enemy Victory against the Player -> Trigger AoH3 Enemy Peace Dictate Modal!
+    // Covers BOTH wars where the player is the primary war leader AND coalition wars where the player has lost all homeland provinces!
+    if (!input.activeEnemyPeaceDictate && !ctx.triggeredEnemyPeaceDictate) {
+      const playerOwnsAny = livingOwners.has(playerNationId);
+      const playerTotalDefeatWar = ctx.nextWars.find((w) => {
+        const playerOnAttackerSide =
+          w.attackerId === playerNationId || w.attackers.includes(playerNationId);
+        const playerOnDefenderSide =
+          w.defenderId === playerNationId || w.defenders.includes(playerNationId);
+        if (!playerOnAttackerSide && !playerOnDefenderSide) return false;
+        const playerIsLeader =
+          w.attackerId === playerNationId || w.defenderId === playerNationId;
+        const playerBalance = playerOnAttackerSide
+          ? w.attackerWarScore
+          : -w.attackerWarScore;
+        if (!playerOwnsAny) return true;
+        return playerIsLeader && playerBalance <= -100;
+      });
+      if (playerTotalDefeatWar) {
+        const playerOnAttackerSide =
+          playerTotalDefeatWar.attackerId === playerNationId ||
+          playerTotalDefeatWar.attackers.includes(playerNationId);
+        const winnerNationId = playerOnAttackerSide
+          ? playerTotalDefeatWar.defenderId
+          : playerTotalDefeatWar.attackerId;
+        const dictateOffer = buildEnemyPeaceDictateOffer({
+          war: playerTotalDefeatWar,
+          winnerNationId,
+          playerNationId,
+          nextTick,
+          nations: ctx.nextNations,
+          territories: ctx.nextTerritories,
+        });
+        if (dictateOffer) {
+          ctx.triggeredEnemyPeaceDictate = dictateOffer;
+          ctx.shouldPause = true;
+          ctx.sounds.push('DEFEAT');
+        }
+      }
+    }
+  }
+
+  // Safely evacuate any stranded stationed armies whose host province no longer grants access
+  const hasAnyStationed = Object.values(ctx.nextTerritories).some(
+    (t) => Boolean(t?.stationedArmies && t.stationedArmies.length > 0)
+  );
+  if (hasAnyStationed) {
+    if (!ctx.territoriesCloned) {
+      ctx.nextTerritories = { ...ctx.nextTerritories };
+      ctx.territoriesCloned = true;
+    }
+    evacuateInvalidStationedArmies({
+      territories: ctx.nextTerritories,
+      nations: ctx.nextNations,
+      relations: ctx.nextRelations,
+      wars: ctx.nextWars,
+      playerNationId,
+      activeBattleTerritoryIds: new Set(
+        ctx.nextBattles.map((b) => b.territoryId)
+      ),
+    });
+  }
+
+  // Daily Supply-Line Connectivity & 5-Day Grace / Starvation Morale Progression
+  const supplyAdvance = advanceDailySupplyLineCounters({
+    territories: ctx.nextTerritories,
+    nations: ctx.nextNations,
+    relations: ctx.nextRelations,
+    wars: ctx.nextWars,
+    seaArmies: ctx.nextSeaArmies,
+    playerNationId,
+  });
+  if (supplyAdvance.changed) {
+    ctx.nextTerritories = supplyAdvance.territories;
+    ctx.territoriesCloned = true;
+  }
+  if (
+    supplyAdvance.playerStarvingCount > 0 &&
+    ctx.nextWars.length > 0 &&
+    nextTick % 4 === 0
+  ) {
+    ctx.toasts.push(
+      `⚠️ İkmal Hattı Çöktü: ${supplyAdvance.playerStarvingCount} cephe birliğimiz erzak tolerans süresini aştı (-moral / yıpranma)!`
+    );
+  }
+
+  // January 1 Annual World & Local Newspaper Edition (Conquerors 3.1 New Year Press)
+  if (isNewYearDayTick(nextTick, gameMode)) {
+    const edition = generateAnnualNewspaperEdition({
+      tick: nextTick,
+      gameMode,
+      playerNationId,
+      nations: ctx.nextNations,
+      territories: ctx.nextTerritories,
+      relations: ctx.nextRelations,
+      wars: ctx.nextWars,
+      movements: ctx.nextMovements,
+      newsEvents: ctx.nextNewsEvents,
+      previousEdition: input.previousAnnualNewspaper ?? null,
+    });
+    ctx.triggeredAnnualNewspaper = edition;
+    const topLeader = edition.topPowers[0];
+    ctx.appendNews(
+      `${edition.year} Yılbaşı Cihan & Yerel Gazetesi Yayımlandı`,
+      topLeader
+        ? `Yeni yıl bülteni hazırlandı: ${topLeader.nationName} küresel güç sıralamasında 1. sırada yer alırken komşu cephe raporları güncellendi.`
+        : `${edition.year} yılı Dünya ve Yerel Basın özel sayısı yayımlandı.`,
+      'ECONOMY'
+    );
+  }
+
+  // Monthly Dynamic Ruler Mortality & Election Succession Check (Every 30 days — zero FPS overhead)
+  if (nextTick > 0 && nextTick % 30 === 0) {
+    const currentSeason = getGameSeason(nextTick);
+    const succRes = evaluateMonthlyDynastySuccession({
+      nextTick,
+      gameMode,
+      playerNationId,
+      nations: ctx.nextNations,
+      territories: ctx.nextTerritories,
+      wars: ctx.nextWars,
+      movements: ctx.nextMovements,
+      isWinter: currentSeason.id === 'WINTER',
+      worldSeed: input.worldSeed ?? 1440,
+      suppressPlayerModal: Boolean(ctx.triggeredCrisis),
+    });
+
+    if (succRes.updatedNations) {
+      ctx.nextNations = succRes.updatedNations;
+      ctx.nationsCloned = true;
+    }
+    for (const item of succRes.newsItems) {
+      ctx.appendNews(item.title, item.description, item.type);
+    }
+    for (const alert of succRes.playerAlerts) {
+      ctx.toasts.push(alert);
+    }
+    if (succRes.playerSuccessionEvent) {
+      ctx.triggeredSuccession = succRes.playerSuccessionEvent;
+      ctx.shouldPause = true;
+      ctx.sounds.push('WAR_DRUM');
+    }
+  }
+
+  // Periodic Interactive Cabinet Crisis / Opportunity Event
+  const latestPlayer = ctx.nextNations[playerNationId];
+  const hasChallenges =
+    latestPlayer &&
+    (latestPlayer.treasury < 2500 ||
+      latestPlayer.inflation > 12 ||
+      ctx.nextWars.length > 0 ||
+      latestPlayer.stability < 80);
+
+  if (
+    !ctx.triggeredSuccession &&
+    settings.crisisFrequencyDays > 0 &&
+    nextTick > 0 &&
+    nextTick % settings.crisisFrequencyDays === 0 &&
+    (hasChallenges || Math.random() < 0.4)
+  ) {
+    ctx.triggeredCrisis = pickEligibleCrisisEvent(gameMode);
+    ctx.shouldPause = true;
+    ctx.sounds.push('WAR_DRUM');
+  }
+}

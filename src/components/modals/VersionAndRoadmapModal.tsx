@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   Compass,
   Crown,
   History,
   Info,
   RefreshCw,
+  WifiOff,
   X,
 } from 'lucide-react';
 import {
@@ -34,6 +36,30 @@ export const VersionAndRoadmapModal: React.FC<VersionAndRoadmapModalProps> = ({
     'CHANGELOG'
   );
   const [isRefreshingCache, setIsRefreshingCache] = useState(false);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+  const [refreshError, setRefreshError] = useState<'OFFLINE' | 'UNREACHABLE' | null>(
+    null
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncOnline = () => {
+      const online = typeof navigator !== 'undefined' ? navigator.onLine : true;
+      setIsOnline(online);
+      if (online) {
+        setRefreshError((prev) => (prev === 'OFFLINE' ? null : prev));
+      }
+    };
+    syncOnline();
+    window.addEventListener('online', syncOnline);
+    window.addEventListener('offline', syncOnline);
+    return () => {
+      window.removeEventListener('online', syncOnline);
+      window.removeEventListener('offline', syncOnline);
+    };
+  }, [isOpen]);
 
   const dialogRef = useAccessibleDialog(isOpen, onClose);
 
@@ -41,8 +67,17 @@ export const VersionAndRoadmapModal: React.FC<VersionAndRoadmapModalProps> = ({
 
   const handleForceRefresh = async () => {
     sound.playClick();
+    if (!isOnline) {
+      setRefreshError('OFFLINE');
+      return;
+    }
+    setRefreshError(null);
     setIsRefreshingCache(true);
-    await forceRefreshAppCache();
+    const res = await forceRefreshAppCache();
+    if (!res.ok) {
+      setIsRefreshingCache(false);
+      setRefreshError(res.reason);
+    }
   };
 
   return (
@@ -228,27 +263,60 @@ export const VersionAndRoadmapModal: React.FC<VersionAndRoadmapModalProps> = ({
         </div>
 
         {/* Footer Cache Refresh Utility */}
-        <div className="px-4 py-3 sm:px-5 bg-[#1b1510] border-t border-[#caa15a]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div className="text-[11px] text-[#b9aa92]">
-            {t('version.footerNote')}
-          </div>
-          <button
-            type="button"
-            disabled={isRefreshingCache}
-            onClick={handleForceRefresh}
-            className="min-h-[42px] px-3.5 py-2 rounded-xl bg-[#271e15] hover:bg-[#33271b] border border-[#caa15a]/50 text-xs font-bold text-[#f3ead7] flex items-center justify-center gap-2 shrink-0 transition-colors cursor-pointer"
-          >
-            <RefreshCw
-              className={`w-3.5 h-3.5 text-[#e0b86e] ${
-                isRefreshingCache ? 'animate-spin' : ''
+        <div className="px-4 py-3 sm:px-5 bg-[#1b1510] border-t border-[#caa15a]/30 space-y-2">
+          {(!isOnline || refreshError) && (
+            <div
+              role="alert"
+              data-testid="version-offline-guard-alert"
+              className="px-3 py-2 rounded-xl bg-amber-950/55 border border-amber-500/45 text-[11px] text-amber-200 flex items-center gap-2"
+            >
+              {refreshError === 'UNREACHABLE' ? (
+                <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+              ) : (
+                <WifiOff className="w-4 h-4 text-amber-400 shrink-0" />
+              )}
+              <span>
+                {refreshError === 'UNREACHABLE'
+                  ? t('version.unreachableError')
+                  : refreshError === 'OFFLINE'
+                  ? t('version.offlineBlockedError')
+                  : t('version.offlineNote')}
+              </span>
+            </div>
+          )}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="text-[11px] text-[#b9aa92]">
+              {!isOnline ? t('version.offlineNote') : t('version.footerNote')}
+            </div>
+            <button
+              type="button"
+              data-testid="version-cache-refresh-btn"
+              disabled={isRefreshingCache || !isOnline}
+              onClick={handleForceRefresh}
+              className={`min-h-[42px] px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 shrink-0 transition-colors ${
+                !isOnline
+                  ? 'bg-[#1a1510] border-[#caa15a]/25 text-[#8f826d] cursor-not-allowed opacity-75'
+                  : 'bg-[#271e15] hover:bg-[#33271b] border-[#caa15a]/50 text-[#f3ead7] cursor-pointer disabled:opacity-60'
               }`}
-            />
-            <span>
-              {isRefreshingCache
-                ? t('version.refreshingBtn')
-                : t('version.refreshBtn')}
-            </span>
-          </button>
+            >
+              {!isOnline ? (
+                <WifiOff className="w-3.5 h-3.5 text-amber-400/80" />
+              ) : (
+                <RefreshCw
+                  className={`w-3.5 h-3.5 text-[#e0b86e] ${
+                    isRefreshingCache ? 'animate-spin' : ''
+                  }`}
+                />
+              )}
+              <span>
+                {!isOnline
+                  ? t('version.refreshOfflineBtn')
+                  : isRefreshingCache
+                  ? t('version.refreshingBtn')
+                  : t('version.refreshBtn')}
+              </span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

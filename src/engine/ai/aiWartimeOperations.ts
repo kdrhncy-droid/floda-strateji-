@@ -5,9 +5,15 @@ import {
   DiplomaticRelation,
   IncomingDiplomaticOffer,
   Nation,
+  NavalFleet,
+  QueuedArmyRecruitment,
   SeaArmy,
   Territory,
 } from '../../types/game';
+import {
+  calculateRecruitGoldCost,
+  calculateRecruitmentDurationDays,
+} from '../actions/recruitmentActions';
 import {
   getOrCreateRelation,
   relationKey,
@@ -40,6 +46,7 @@ import {
 export function evaluateWartimeAiOperations(params: {
   nextTick: number;
   playerNationId: string;
+  humanNationIds?: string[];
   nations: Record<string, Nation>;
   territories: Record<string, Territory>;
   relations: Record<string, DiplomaticRelation>;
@@ -47,6 +54,7 @@ export function evaluateWartimeAiOperations(params: {
   battles?: ActiveBattle[];
   movements: ArmyMovement[];
   seaArmies?: SeaArmy[];
+  navalFleets?: NavalFleet[];
   aiAggressiveness: AiAggressivenessLevel;
   maxActionsPerPass?: number;
   maxActorsScanned?: number;
@@ -55,6 +63,7 @@ export function evaluateWartimeAiOperations(params: {
   const {
     nextTick,
     playerNationId,
+    humanNationIds,
     nations,
     territories,
     relations,
@@ -62,6 +71,7 @@ export function evaluateWartimeAiOperations(params: {
     battles = [],
     movements,
     seaArmies = [],
+    navalFleets = [],
     aiAggressiveness,
     maxActionsPerPass = 5,
     maxActorsScanned,
@@ -69,6 +79,9 @@ export function evaluateWartimeAiOperations(params: {
   } = params;
 
   if (wars.length === 0) return null;
+  const humanSet = new Set<string>(
+    [playerNationId, ...(humanNationIds ?? [])].filter(Boolean)
+  );
 
   // Build O(1) enemy lookup sets and distinguish primary war leaders from secondary co-belligerent allies
   const warAiSet = new Set<string>();
@@ -96,7 +109,7 @@ export function evaluateWartimeAiOperations(params: {
     const attSide = w.attackers.length > 0 ? w.attackers : [w.attackerId];
     const defSide = w.defenders.length > 0 ? w.defenders : [w.defenderId];
     for (const a of attSide) {
-      if (a && a !== playerNationId && nations[a] && !nations[a].isEliminated) {
+      if (a && !humanSet.has(a) && nations[a] && !nations[a].isEliminated) {
         warAiSet.add(a);
       }
       if (w.defenderId) {
@@ -108,7 +121,7 @@ export function evaluateWartimeAiOperations(params: {
       }
     }
     for (const d of defSide) {
-      if (d && d !== playerNationId && nations[d] && !nations[d].isEliminated) {
+      if (d && !humanSet.has(d) && nations[d] && !nations[d].isEliminated) {
         warAiSet.add(d);
       }
       if (w.attackerId) {
@@ -119,14 +132,14 @@ export function evaluateWartimeAiOperations(params: {
       addEnemyEdge(w.attackerId, w.defenderId, true);
       addEnemyEdge(w.defenderId, w.attackerId, true);
       if (
-        w.attackerId !== playerNationId &&
+        !humanSet.has(w.attackerId) &&
         nations[w.attackerId] &&
         !nations[w.attackerId].isEliminated
       ) {
         warAiSet.add(w.attackerId);
       }
       if (
-        w.defenderId !== playerNationId &&
+        !humanSet.has(w.defenderId) &&
         nations[w.defenderId] &&
         !nations[w.defenderId].isEliminated
       ) {
@@ -347,108 +360,147 @@ export function evaluateWartimeAiOperations(params: {
       (a, b) => getProvinceThreatScore(b) - getProvinceThreatScore(a)
     );
 
-    // Step 1: Proportional Multi-Front Wartime Mobilization scaled by empire size, treasury & AI personality
-    // Borderless belligerents and player war allies also mobilize at their capital/coast so expeditionary armies can march!
+    // Step 1: Fair Wartime Mobilization — AI pays player-parity gold & war-exhaustion costs and trains troops via recruitmentQueue
+    const activeTrainingProvCount = ownedProvs.filter(
+      (p) => (p.recruitmentQueue?.length || 0) > 0
+    ).length;
+    const maxConcurrentTraining = ownedProvs.length >= 8 ? 2 : 1;
+    const minUnitGoldCost = calculateRecruitGoldCost('MIXED', 1000, actorNation);
+
     if (
-      actorNation.treasury >= 200 &&
-      actorNation.manpower >= 2200
+      activeTrainingProvCount < maxConcurrentTraining &&
+      actorNation.treasury >= minUnitGoldCost &&
+      actorNation.manpower >= 1200
     ) {
       const personality = resolveNationAiPersonality(
         actorNation,
         nextTerritories,
         lostCoreOwnerIds
       );
-      const scaleBonus = Math.min(8500, Math.max(0, ownedProvs.length - 1) * 1250);
+      const scaleBonus = Math.min(2200, Math.max(0, ownedProvs.length - 1) * 300);
       const personalityLevyMult =
         personality === 'CONQUEROR' || personality === 'REVANCHIST'
-          ? 1.18
+          ? 1.12
           : personality === 'DEFENDER'
-          ? 1.05
+          ? 1.02
           : 0.92;
       const baseLevyCap = Math.round(
         ((aiAggressiveness === 'CHAOS' || aiAggressiveness === 'AGGRESSIVE'
-          ? 7000
-          : 5200) +
+          ? 2400
+          : 1800) +
           scaleBonus) *
           personalityLevyMult
       );
 
-      // Large wealthy empires can reinforce up to 2 distinct frontlines per wartime pass
-      const maxLevyFronts =
-        ownedProvs.length >= 4 &&
-        actorNation.treasury >= 950 &&
-        actorNation.manpower >= 12000
+      // Only large wealthy empires can queue a 2nd concurrent training province at once
+      const remainingQueueSlots = Math.max(
+        0,
+        maxConcurrentTraining - activeTrainingProvCount
+      );
+      const maxLevyFronts = Math.min(
+        remainingQueueSlots,
+        ownedProvs.length >= 8 &&
+          actorNation.treasury >= minUnitGoldCost * 4 &&
+          actorNation.manpower >= 10000
           ? 2
-          : 1;
+          : 1
+      );
 
-      const unbesiegedThreatened = threatenedProvs.filter((p) => !p.siege);
-      const unbesiegedFrontline = frontlineProvs.filter((p) => !p.siege);
+      const isEligibleForQueue = (p: Territory) =>
+        !p.siege &&
+        !p.isOccupied &&
+        (!p.recruitmentQueue || p.recruitmentQueue.length === 0);
+
+      const unbesiegedThreatened = threatenedProvs.filter(isEligibleForQueue);
+      const unbesiegedFrontline = frontlineProvs.filter(isEligibleForQueue);
       const levyTargets: Territory[] = [];
       const fallbackAllyLevyTarget =
         ownedProvs.find(
           (p) =>
-            !p.siege &&
+            isEligibleForQueue(p) &&
             (p.isCapital || p.id === actorNation.capitalTerritoryId)
         ) ||
-        ownedProvs.find((p) => !p.siege && isTerritoryCoastal(p)) ||
-        ownedProvs.find((p) => !p.siege);
+        ownedProvs.find((p) => isEligibleForQueue(p) && isTerritoryCoastal(p)) ||
+        ownedProvs.find(isEligibleForQueue);
       const primaryTarget =
         unbesiegedThreatened[0] &&
         getProvinceThreatScore(unbesiegedThreatened[0]) > 3000
           ? unbesiegedThreatened[0]
           : [...unbesiegedFrontline].sort((a, b) => b.garrison - a.garrison)[0] ||
             fallbackAllyLevyTarget;
-      if (primaryTarget) levyTargets.push(primaryTarget);
+      if (primaryTarget && maxLevyFronts >= 1) levyTargets.push(primaryTarget);
       if (maxLevyFronts > 1) {
         const secondaryTarget = unbesiegedThreatened.find(
-          (p) => p.id !== primaryTarget?.id && p.garrison < 38000
+          (p) => p.id !== primaryTarget?.id && p.garrison < 30000
         );
         if (secondaryTarget) levyTargets.push(secondaryTarget);
       }
 
       for (const bolsterTarget of levyTargets) {
         const liveTarget = nextTerritories[bolsterTarget.id] || bolsterTarget;
-        const maxGarrisonCap = Math.min(54000, 32000 + ownedProvs.length * 2200);
+        const maxGarrisonCap = Math.min(46000, 26000 + ownedProvs.length * 1800);
         if (
           liveTarget.isOccupied ||
           liveTarget.siege ||
+          (liveTarget.recruitmentQueue?.length || 0) > 0 ||
           liveTarget.garrison >= maxGarrisonCap ||
-          actorNation.treasury < 200 ||
-          actorNation.manpower < 2200
+          actorNation.manpower < 1200
         ) {
           continue;
         }
-        const reserveFloor = liveTarget.isCapital ? 0 : 1800;
+        const reserveFloor = liveTarget.isCapital ? 0 : 1200;
         const availableMp = Math.max(0, actorNation.manpower - reserveFloor);
-        const levyTroops = Math.min(
+        const targetBatch = Math.min(
           availableMp,
-          Math.max(2000, Math.round(baseLevyCap / levyTargets.length))
+          Math.max(1000, Math.round(baseLevyCap / levyTargets.length))
         );
-        const goldCost = Math.min(
-          actorNation.treasury,
-          Math.max(160, Math.round(levyTroops * 0.036))
+        const costPer1k = Math.max(
+          100,
+          calculateRecruitGoldCost('MIXED', 1000, actorNation)
         );
-        if (levyTroops >= 1500 && actorNation.treasury >= goldCost) {
+        const maxAffordableByGold =
+          Math.floor(((actorNation.treasury / costPer1k) * 1000) / 500) * 500;
+        const levyTroops = Math.min(targetBatch, maxAffordableByGold);
+        const goldCost =
+          levyTroops >= 1000
+            ? calculateRecruitGoldCost('MIXED', levyTroops, actorNation)
+            : Infinity;
+
+        if (levyTroops >= 1000 && actorNation.treasury >= goldCost) {
           actorNation = {
             ...actorNation,
             treasury: Math.max(0, actorNation.treasury - goldCost),
             manpower: Math.max(0, actorNation.manpower - levyTroops),
           };
           writeNation(actorId, actorNation);
+
+          const infCount = Math.round(levyTroops * 0.62);
+          const armCount = Math.round(levyTroops * 0.25);
+          const airCount = Math.max(0, levyTroops - infCount - armCount);
+          const totalDays = calculateRecruitmentDurationDays(
+            levyTroops,
+            'MIXED',
+            liveTarget,
+            actorNation
+          );
+          const queuedItem: QueuedArmyRecruitment = {
+            id: `ai_war_rec_${nextTick}_${liveTarget.id}`,
+            unitType: 'MIXED',
+            label: 'Savaş Seferberliği',
+            troops: levyTroops,
+            units: {
+              infantry: infCount,
+              armor: armCount,
+              airDrone: airCount,
+            },
+            progressDays: 0,
+            totalDays,
+            goldCost,
+          };
+
           const updatedTarget: Territory = {
             ...liveTarget,
-            garrison: liveTarget.garrison + levyTroops,
-            units: {
-              infantry:
-                (liveTarget.units?.infantry ?? liveTarget.garrison) +
-                Math.round(levyTroops * 0.62),
-              armor:
-                (liveTarget.units?.armor || 0) +
-                Math.round(levyTroops * 0.25),
-              airDrone:
-                (liveTarget.units?.airDrone || 0) +
-                Math.round(levyTroops * 0.13),
-            },
+            recruitmentQueue: [...(liveTarget.recruitmentQueue || []), queuedItem],
           };
           writeTerritory(liveTarget.id, updatedTarget);
         }
@@ -694,9 +746,9 @@ export function evaluateWartimeAiOperations(params: {
           : 0.78
         : isSrcCapital
         ? 0.52
-        : srcProv.garrison >= 18000
-        ? 0.64
-        : 0.56;
+        : srcProv.garrison >= 14000
+        ? 0.72
+        : 0.6;
       const dispatchable = Math.round(srcProv.garrison * sendRatio);
       const minDispatchFloor = aggressiveCleanupMode
         ? 600
@@ -943,13 +995,21 @@ export function evaluateWartimeAiOperations(params: {
             );
 
             if (bufferId === playerNationId) {
+              const accessCooldownUntil =
+                relBuf.militaryAccessOfferCooldownUntilTick ?? 0;
               if (
                 !hasActiveIncomingOffer &&
                 !incomingOffer &&
                 !relBuf.hasMilitaryAccess &&
                 !relBuf.hasEmbargo &&
+                relBuf.score >= -40 &&
+                nextTick >= accessCooldownUntil &&
                 actorNation.treasury >= offerGold + 180
               ) {
+                writeRelation(rKeyBuf, {
+                  ...relBuf,
+                  militaryAccessOfferCooldownUntilTick: nextTick + 90,
+                });
                 incomingOffer = {
                   id: `offer_acc_${nextTick}_${actorId}`,
                   fromNationId: actorId,
@@ -1225,7 +1285,7 @@ export function evaluateWartimeAiOperations(params: {
     const maxAmphibRange = hasPrimaryLandFront ? 7.5 : 26;
     const coastalEnemyPool =
       primaryEnemyWarProvs.length > 0 ? actorPrimaryEnemies : actorEnemies;
-    const enemyCoastalTargets: Territory[] = [];
+    const candidateCoastalTargets: Territory[] = [];
     for (const enemyId of coastalEnemyPool) {
       const eCoast = coastalProvsByOwner.get(enemyId);
       if (!eCoast) continue;
@@ -1239,30 +1299,38 @@ export function evaluateWartimeAiOperations(params: {
         );
         if (
           dist <= maxAmphibRange &&
-          navalTroops >= Math.max(3000, t.garrison * 1.05) &&
-          canCrossBySeaWithoutViolatingNeutralLand({
-            fromCoords: srcCoast.centroid,
-            toCoords: t.centroid,
-            fromId: srcCoast.id,
-            toId: t.id,
-            moverNationId: actorId,
-            territories: nextTerritories,
-            nations: nextNations,
-            relations: nextRelations,
-            wars,
-          })
+          navalTroops >= Math.max(3000, t.garrison * 1.05)
         ) {
-          enemyCoastalTargets.push(t);
+          candidateCoastalTargets.push(t);
         }
       }
     }
-    enemyCoastalTargets.sort(
+    candidateCoastalTargets.sort(
       (a, b) =>
         scoreEnemyTarget(b, srcCoast.centroid) -
         scoreEnemyTarget(a, srcCoast.centroid)
     );
 
-    const amphibTarget = enemyCoastalTargets[0];
+    let amphibTarget: Territory | undefined;
+    for (const t of candidateCoastalTargets) {
+      if (
+        canCrossBySeaWithoutViolatingNeutralLand({
+          fromCoords: srcCoast.centroid,
+          toCoords: t.centroid,
+          fromId: srcCoast.id,
+          toId: t.id,
+          moverNationId: actorId,
+          territories: nextTerritories,
+          nations: nextNations,
+          relations: nextRelations,
+          wars,
+          navalFleets,
+        })
+      ) {
+        amphibTarget = t;
+        break;
+      }
+    }
     if (amphibTarget) {
       const remainingGarrison = Math.max(2500, srcCoast.garrison - navalTroops);
       writeTerritory(srcCoast.id, {
@@ -1305,6 +1373,8 @@ export function evaluateWartimeAiOperations(params: {
     newMovements.length === 0 &&
     playerAlerts.length === 0 &&
     !relationsCloned &&
+    !nationsCloned &&
+    !territoriesCloned &&
     !incomingOffer
   ) {
     return null;

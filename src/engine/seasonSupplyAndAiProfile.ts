@@ -19,6 +19,7 @@ import {
 } from './core/diplomacyHelpers';
 import { isTerritoryCoastal } from './worldBuilder';
 import { getProvinceWeather } from './seasonalWeatherEngine';
+import { scaleUnits } from './core/unitHelpers';
 
 export interface GameSeasonInfo {
   id: SeasonId;
@@ -169,7 +170,15 @@ export function getGameSeason(
   gameMode?: GameModeId
 ): GameSeasonInfo {
   const startYear =
-    gameMode === 'EMPIRES_1440' ? 1440 : gameMode === 'WW2_1934' ? 1934 : 2026;
+    gameMode === 'EMPIRES_1440'
+      ? 1440
+      : gameMode === 'EMPIRES_1512'
+      ? 1512
+      : gameMode === 'SICK_MAN_1876'
+      ? 1876
+      : gameMode === 'WW2_1934'
+      ? 1934
+      : 2026;
   const safeTick = Number.isFinite(tick) ? Math.max(0, Math.floor(tick)) : 0;
   const d = new Date(Date.UTC(startYear, 0, 1));
   d.setUTCDate(d.getUTCDate() + safeTick);
@@ -301,11 +310,7 @@ function scaleUnitComposition(
   if (!units) {
     return { infantry: fallbackTroops, armor: 0, airDrone: 0 };
   }
-  return {
-    infantry: Math.max(0, Math.round(units.infantry * ratio)),
-    armor: Math.max(0, Math.round(units.armor * ratio)),
-    airDrone: Math.max(0, Math.round(units.airDrone * ratio)),
-  };
+  return scaleUnits(units, ratio);
 }
 
 export interface SupplyAttritionResult {
@@ -527,9 +532,12 @@ export function evaluateWeeklySupplyAndSeasonAttrition(params: {
       ownerAtWar &&
       t.garrison > Math.max(2500, Math.round(supplyLimit * 0.65));
 
-    // 1. Oversized garrison exceeding local supply limit, encircled wartime pocket, or severe-weather wartime exposure
+    // 1. Supplied non-besieged garrisons do NOT silently melt just for stacking above supplyLimit;
+    //    only active sieges above supply capacity, encircled wartime pockets, or severe-weather wartime fronts suffer attrition.
+    const isBesiegedOverSupply =
+      Boolean(t.siege) && t.garrison > supplyLimit && t.garrison > 1500;
     if (
-      (t.garrison > supplyLimit && t.garrison > 1500) ||
+      isBesiegedOverSupply ||
       (isEncircled && ownerAtWar && t.garrison > 1000) ||
       severeExposedGarrison
     ) {

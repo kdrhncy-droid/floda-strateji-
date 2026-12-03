@@ -5,7 +5,6 @@ import {
   adjustOccupiedUnrestDrift,
   calculateNationEconomy,
   computeNationNavalBonus,
-  computeNavalBlockadedTerritoryIds,
   getOrCreateRelation,
   getWarScoreForNation,
   isAtWar,
@@ -35,10 +34,12 @@ import {
   evaluateMilitaryAccessUltimatumStrength,
   executeDiplomaticActionDomain,
   issueProvinceUltimatumDomain,
+  PEACE_TERRITORY_DEMAND_MIN_SCORE,
   resolvePeaceConferenceDomain,
   resolvePeaceDealDomain,
   resolveTacticalBattleOutcomeDomain,
   respondToDiplomaticOfferDomain,
+  suggestBorderNearestPeaceProvinces,
 } from './diplomacyAndWarActions';
 import {
   MILITARY_ACCESS_DURATION_TICKS,
@@ -56,12 +57,15 @@ import { DEFAULT_GAME_SETTINGS } from './gameSettings';
 import { useGameStore } from '../store/useGameStore';
 import {
   ActiveBattle,
+  ActiveNavalBattle,
   ActiveWar,
   ArmyMovement,
   DiplomaticRelation,
   Nation,
+  NavalFleet,
   SeaArmy,
   Territory,
+  WorldNewsEvent,
 } from '../types/game';
 import { mkFaz3Nation, mkFaz3Territory } from '../testHelpers/mockWorldFactories';
 
@@ -406,7 +410,7 @@ test('resolvePeaceDealDomain blocks Day-1 zero-warscore peace exploits and allow
     newsEvents: [],
   });
   assert.equal(blockedAnnex.wars, undefined);
-  assert.ok(blockedAnnex.toast?.includes('+25'));
+  assert.ok(blockedAnnex.toast?.includes('90'));
 
   // At +56% warscore, VASSALIZE succeeds
   const wonWar: ActiveWar = { ...warZeroScore, attackerWarScore: 56 };
@@ -1015,6 +1019,17 @@ test('buildNationDiplomacySummary categorizes all treaties, wars, truces, vassal
       centroid: [0, 0],
     } as unknown as Territory;
   }
+  territories['VEN_2'] = {
+    id: 'VEN_2',
+    name: 'Kandiye',
+    ownerId: 'OSM',
+    coreOwnerId: 'VEN',
+    occupiedFromId: 'VEN',
+    isOccupied: true,
+    garrison: 3000,
+    neighbors: [],
+    centroid: [25, 35],
+  } as unknown as Territory;
 
   const mkRel = (
     a: string,
@@ -1092,7 +1107,7 @@ test('buildNationDiplomacySummary categorizes all treaties, wars, truces, vassal
   assert.ok(osmSummary);
   assert.equal(osmSummary.activeWars.length, 1);
   assert.equal(osmSummary.activeWars[0].nation.id, 'VEN');
-  assert.equal(osmSummary.activeWars[0].warScore, 32);
+  assert.equal(osmSummary.activeWars[0].warScore, 50);
   assert.deepEqual(osmSummary.offensiveAllies.map((e) => e.nation.id), ['FRA']);
   assert.deepEqual(osmSummary.defensivePacts.map((e) => e.nation.id), ['POL']);
   assert.deepEqual(osmSummary.tradePartners.map((e) => e.nation.id), ['FRA']);
@@ -1112,7 +1127,7 @@ test('buildNationDiplomacySummary categorizes all treaties, wars, truces, vassal
   assert.ok(osmSummary.friendlyNations.some((e) => e.nation.id === 'FRA'));
   assert.ok(osmSummary.hostileNations.some((e) => e.nation.id === 'MAM'));
 
-  // Cross-inspecting Venice flips war score perspective to -32 and inspecting Wallachia reveals Overlord
+  // Cross-inspecting Venice flips territory war score perspective to -50 and inspecting Wallachia reveals Overlord
   const venSummary = buildNationDiplomacySummary({
     targetNationId: 'VEN',
     nations,
@@ -1123,7 +1138,7 @@ test('buildNationDiplomacySummary categorizes all treaties, wars, truces, vassal
     tick: 50,
     gameMode: 'EMPIRES_1440',
   });
-  assert.equal(venSummary?.activeWars[0].warScore, -32);
+  assert.equal(venSummary?.activeWars[0].warScore, -50);
 
   const walSummary = buildNationDiplomacySummary({
     targetNationId: 'WAL',
@@ -1331,17 +1346,60 @@ test('Faz 3.3: Unified War Table ally calling and point-budget Peace Conference 
   assert.ok(callAllyRes.wars, 'Ally should join war');
   assert.ok(callAllyRes.wars![0].attackers.includes('642'));
 
-  // 2. Peace budget & province cost calculation
-  const budget = calculateWarPeaceBudget(
+  // 2. Partial occupation (1/3 = 33%) MUST block territory demands under 90% rule despite +48 battle warscore
+  const partialBudget = calculateWarPeaceBudget(
     callAllyRes.wars![0],
     '792',
     territories,
     '300'
   );
-  assert.ok(
-    budget.availableBudget >= 58,
-    'Peace budget should include war score + occupied province bonus'
+  assert.equal(
+    partialBudget.warBalanceScore,
+    33,
+    'War balance score must depend strictly on captured territory ratio (1/3 = 33%)'
   );
+  const below90TerritoryRes = resolvePeaceConferenceDomain({
+    request: {
+      warId: war.id,
+      mode: 'PEACE_DEMANDS',
+      demandedTerritoryIds: ['300_sel'],
+      fullAnnexation: false,
+      vassalizeEnemy: false,
+      demandTribute: false,
+      demandReparations: false,
+    },
+    playerNationId: '792',
+    tick: 8,
+    gameMode: 'EMPIRES_1440',
+    nations,
+    territories,
+    relations,
+    wars: callAllyRes.wars!,
+    battles: [],
+    movements: [],
+    newsEvents: [],
+  });
+  assert.equal(
+    below90TerritoryRes.wars,
+    undefined,
+    'Territory demand below 90% territory war score must be rejected'
+  );
+
+  // Advance occupation to all 3 Byzantium provinces (3/3 = 100%)
+  const fullyOccupiedTerrs: Record<string, Territory> = {
+    ...territories,
+    '300_ist': { ...istanbul, ownerId: '792', occupiedFromId: '300', isOccupied: true },
+    '300_mor': { ...mora, ownerId: '792', occupiedFromId: '300', isOccupied: true },
+  };
+  const budget = calculateWarPeaceBudget(
+    callAllyRes.wars![0],
+    '792',
+    fullyOccupiedTerrs,
+    '300'
+  );
+  assert.equal(budget.warBalanceScore, 100);
+  assert.equal(budget.availableBudget, 100);
+
   const occupiedSelanikCost = calculateProvincePeaceScoreCost(
     selanik,
     ottoman,
@@ -1357,13 +1415,13 @@ test('Faz 3.3: Unified War Table ally calling and point-budget Peace Conference 
     'Occupied non-capital province must cost fewer peace points than unoccupied enemy capital'
   );
 
-  // 3. Over-budget peace demand should be rejected
+  // 3. Over-budget peace demand (demanding 2 provinces + vassalize remaining + tribute + reparations > 100) should be rejected
   const overBudgetRes = resolvePeaceConferenceDomain({
     request: {
       warId: war.id,
       mode: 'PEACE_DEMANDS',
-      demandedTerritoryIds: ['300_sel', '300_ist', '300_mor'],
-      fullAnnexation: true,
+      demandedTerritoryIds: ['300_sel', '300_ist'],
+      fullAnnexation: false,
       vassalizeEnemy: true,
       demandTribute: true,
       demandReparations: true,
@@ -1372,7 +1430,7 @@ test('Faz 3.3: Unified War Table ally calling and point-budget Peace Conference 
     tick: 8,
     gameMode: 'EMPIRES_1440',
     nations,
-    territories,
+    territories: fullyOccupiedTerrs,
     relations,
     wars: callAllyRes.wars!,
     battles: [],
@@ -1381,7 +1439,7 @@ test('Faz 3.3: Unified War Table ally calling and point-budget Peace Conference 
   });
   assert.equal(overBudgetRes.wars, undefined, 'Over-budget demand must be rejected');
 
-  // 4. Valid point-budget peace conference (claim occupied Selanik + Mora + war reparations)
+  // 4. Valid point-budget peace conference (claim Selanik + Mora + war reparations at 100% territory score)
   const validPeaceRes = resolvePeaceConferenceDomain({
     request: {
       warId: war.id,
@@ -1396,7 +1454,7 @@ test('Faz 3.3: Unified War Table ally calling and point-budget Peace Conference 
     tick: 8,
     gameMode: 'EMPIRES_1440',
     nations,
-    territories,
+    territories: fullyOccupiedTerrs,
     relations,
     wars: callAllyRes.wars!,
     battles: [],
@@ -1457,19 +1515,28 @@ test('executeBatchArmyMoveDomain coordinates multi-city dispatch, gates neutral 
       neighbors: ['kon'],
       centroid: [29.9, 40.7],
     } as unknown as Territory,
+    empty: {
+      id: 'empty',
+      name: 'Gelibolu',
+      ownerId: '792',
+      garrison: 0,
+      units: { infantry: 0, armor: 0, airDrone: 0 },
+      neighbors: ['kon'],
+      centroid: [26.6, 40.4],
+    } as unknown as Territory,
     kon: {
       id: 'kon',
       name: 'Konstantiniyye',
       ownerId: '300',
       garrison: 4000,
       units: { infantry: 3500, armor: 500, airDrone: 0 },
-      neighbors: ['edi', 'bur', 'low'],
+      neighbors: ['edi', 'bur', 'low', 'empty'],
       centroid: [28.9, 41.0],
     } as unknown as Territory,
   };
 
   const blocked = executeBatchArmyMoveDomain({
-    sourceIds: ['edi', 'bur', 'low'],
+    sourceIds: ['edi', 'bur', 'low', 'empty'],
     toId: 'kon',
     playerNationId: '792',
     nations,
@@ -1487,14 +1554,14 @@ test('executeBatchArmyMoveDomain coordinates multi-city dispatch, gates neutral 
   assert.equal(blocked.movements, undefined);
   assert.deepEqual(blocked.pendingWarMove, {
     fromId: 'edi',
-    sourceTerritoryIds: ['edi', 'bur'],
+    sourceTerritoryIds: ['edi', 'bur', 'low'],
     moveRatio: 0.5,
     toId: 'kon',
     targetNationId: '300',
   });
 
   const confirmed = executeBatchArmyMoveDomain({
-    sourceIds: ['edi', 'bur', 'low'],
+    sourceIds: ['edi', 'bur', 'low', 'empty'],
     toId: 'kon',
     playerNationId: '792',
     nations,
@@ -1512,11 +1579,12 @@ test('executeBatchArmyMoveDomain coordinates multi-city dispatch, gates neutral 
   assert.equal(confirmed.wars?.length, 1);
   assert.equal(
     confirmed.movements?.filter((m) => m.ownerId === '792').length,
-    2
+    3
   );
   assert.equal(confirmed.territories?.edi.garrison, 4250);
   assert.equal(confirmed.territories?.bur.garrison, 3250);
-  assert.equal(confirmed.territories?.low.garrison, 250);
+  assert.equal(confirmed.territories?.low.garrison, 125);
+  assert.equal(confirmed.territories?.empty.garrison, 0);
 });
 
 test('Faz 4.4: pruneDeadAlliances clears alliances of eliminated states, warring pairs, and hostile relations while preserving healthy pacts', () => {
@@ -2265,17 +2333,21 @@ test('Naval warfare: coastal blockade cuts economy and increases daily unrest wh
   assert.equal(computeNationNavalBonus('792', territories), 1.16);
   assert.equal(computeNationNavalBonus('300', territories), 1);
 
-  const enemyBlockadingFleet: SeaArmy = {
-    id: 'sea_venice_1',
+  const { computeNavalFleetBlockadedTerritoryIds } = await import('./navalFleetEngine');
+  const enemyWarshipFleet: NavalFleet = {
+    id: 'nf_venice_1',
     ownerId: '300',
-    name: 'Venedik Abluka Filosu',
-    coords: [25.5, 38.0], // ~1.65° from Izmir (within 4.5° blockade radius)
-    troops: 4500,
-    units: { infantry: 3500, armor: 1000, airDrone: 0 },
+    name: 'Venedik Abluka Donanması',
+    homePortTerritoryId: 'venedik',
+    coords: [25.5, 38.0], // ~1.65° from Izmir (within warship blockade radius)
+    eraTier: 0,
+    ships: { heavy: 2, ranged: 2, fast: 1 },
+    hpPct: 100,
+    morale: 100,
   };
 
-  const blockadedIds = computeNavalBlockadedTerritoryIds(territories, wars, [
-    enemyBlockadingFleet,
+  const blockadedIds = computeNavalFleetBlockadedTerritoryIds(territories, wars, [
+    enemyWarshipFleet,
   ]);
   assert.equal(blockadedIds.has('izmir'), true);
   assert.equal(blockadedIds.has('venedik'), false);
@@ -2288,7 +2360,8 @@ test('Naval warfare: coastal blockade cuts economy and increases daily unrest wh
     [],
     wars,
     'EMPIRES_1440',
-    []
+    [],
+    { navalFleets: [] }
   );
   const econBlockaded = calculateNationEconomy(
     nations['792'],
@@ -2298,15 +2371,16 @@ test('Naval warfare: coastal blockade cuts economy and increases daily unrest wh
     [],
     wars,
     'EMPIRES_1440',
-    [enemyBlockadingFleet]
+    [],
+    { navalFleets: [enemyWarshipFleet] }
   );
   assert.ok(
     econBlockaded.taxIncome + econBlockaded.tradeIncome <
       econFree.taxIncome + econFree.tradeIncome,
-    'Naval blockade should reduce coastal tax and trade income'
+    'NavalFleet blockade should reduce coastal tax and trade income'
   );
 
-  // Full day wrap adds +1.5 unrest pressure on blockaded coastal province
+  // Full day wrap adds +1.5 unrest pressure on coastal province blockaded by enemy NavalFleet
   const tickOut = computeGameTick({
     tick: 5,
     hour: 20,
@@ -2320,7 +2394,8 @@ test('Naval warfare: coastal blockade cuts economy and increases daily unrest wh
     wars,
     battles: [],
     movements: [],
-    seaArmies: [enemyBlockadingFleet],
+    seaArmies: [],
+    navalFleets: [enemyWarshipFleet],
     newsEvents: [],
     settings: DEFAULT_GAME_SETTINGS,
   });
@@ -2433,63 +2508,88 @@ test('Naval warfare: open-sea interception applies shipyard bonus, updates war c
     },
   ];
 
-  // Equal troop counts (5,000 vs 5,000), but Ottoman 4 shipyards give decisive naval victory
-  const enemyFleet: SeaArmy = {
-    id: 'sea_enemy_1',
-    ownerId: '300',
-    name: 'Venedik Kadırga Filosu',
-    coords: [24.0, 37.5],
-    troops: 5000,
-    units: { infantry: 4000, armor: 1000, airDrone: 0 },
-  };
-
-  const arrivingFleetMove: ArmyMovement = {
-    id: 'mv_naval_attack',
+  // Equal warship compositions (3-2-2 vs 3-2-2), but Ottoman 4 shipyards grant decisive naval advantage over prolonged battle
+  const ottomanFleet: NavalFleet = {
+    id: 'nf_ott_1',
     ownerId: '792',
-    fromTerritoryId: 'izmir',
-    toTerritoryId: 'SEA_AEGEAN',
-    toCoords: [24.2, 37.6], // Within 5.5° interception radius of enemyFleet
-    targetSeaName: 'Ege Açıkları',
-    troops: 5000,
-    units: { infantry: 4000, armor: 1000, airDrone: 0 },
-    progress: 98,
-    isAttack: true,
-    isNaval: true,
+    name: 'Osmanlı Ege Donanması',
+    homePortTerritoryId: 'izmir',
+    coords: [24.2, 37.6],
+    eraTier: 0,
+    ships: { heavy: 3, ranged: 2, fast: 2 },
+    hpPct: 100,
+    morale: 100,
+  };
+  const venetianFleet: NavalFleet = {
+    id: 'nf_ven_1',
+    ownerId: '300',
+    name: 'Venedik Kadırga Donanması',
+    homePortTerritoryId: 'venedik',
+    coords: [24.0, 37.5], // Within naval engagement range
+    eraTier: 0,
+    ships: { heavy: 3, ranged: 2, fast: 2 },
+    hpPct: 100,
+    morale: 100,
   };
 
-  const out = computeGameTick({
-    tick: 12,
-    hour: 10,
-    hoursStep: 4,
-    speed: 3,
-    gameMode: 'EMPIRES_1440',
-    playerNationId: '792',
-    nations,
-    territories,
-    relations: {},
-    wars,
-    battles: [],
-    movements: [arrivingFleetMove],
-    seaArmies: [enemyFleet],
-    newsEvents: [],
-    settings: DEFAULT_GAME_SETTINGS,
-  });
+  let curNations = nations;
+  let curTerritories = territories;
+  let curWars = wars;
+  let curFleets: NavalFleet[] = [ottomanFleet, venetianFleet];
+  let curNavalBattles: ActiveNavalBattle[] = [];
+  let allNews: WorldNewsEvent[] = [];
+  let observedProlongedBattle = false;
 
-  // Enemy fleet sunk, Ottoman victorious fleet anchored on sea
-  assert.equal(out.seaArmies.length, 1);
-  assert.equal(out.seaArmies[0].ownerId, '792');
-  assert.ok(out.seaArmies[0].troops > 0 && out.seaArmies[0].troops < 5000);
+  for (let day = 0; day < 24; day++) {
+    const out = computeGameTick({
+      tick: 12 + day,
+      hour: 20,
+      hoursStep: 4,
+      speed: 3,
+      gameMode: 'EMPIRES_1440',
+      playerNationId: '792',
+      nations: curNations,
+      territories: curTerritories,
+      relations: {},
+      wars: curWars,
+      battles: [],
+      movements: [],
+      seaArmies: [],
+      navalFleets: curFleets,
+      navalBattles: curNavalBattles,
+      newsEvents: [],
+      settings: DEFAULT_GAME_SETTINGS,
+    });
+    curNations = out.nations;
+    curTerritories = out.territories;
+    curWars = out.wars;
+    curFleets = out.navalFleets;
+    curNavalBattles = out.navalBattles;
+    allNews.push(...out.newsEvents);
+    if (curNavalBattles.length > 0) observedProlongedBattle = true;
+    if (observedProlongedBattle && curNavalBattles.length === 0) break;
+  }
+
+  // Naval battle lasts multiple days before resolving with Ottoman shipyard advantage
+  assert.equal(observedProlongedBattle, true, 'Naval battles must be prolonged multi-day engagements');
+  assert.equal(curNavalBattles.length, 0, 'Naval battle must conclude after multiple days');
+  const ottFleet = curFleets.find((f) => f.ownerId === '792');
+  const venFleet = curFleets.find((f) => f.ownerId === '300');
+  assert.ok(ottFleet, 'Ottoman fleet with 4 shipyards must survive victorious');
+  if (venFleet) {
+    assert.ok(Boolean(venFleet.movingToCoords), 'Defeated surviving Venetian ships must retreat toward home port');
+  }
 
   // War score and casualties updated
-  const updatedWar = out.wars.find((w) => w.id === 'war_naval_1')!;
-  assert.equal(updatedWar.attackerWarScore, 8);
-  assert.equal(updatedWar.casualtiesDefender, 5000);
+  const updatedWar = curWars.find((w) => w.id === 'war_naval_1')!;
+  assert.ok(updatedWar.attackerWarScore > 0);
+  assert.ok(updatedWar.casualtiesDefender > 0);
   assert.ok(updatedWar.casualtiesAttacker > 0);
 
   // Turkish naval victory news emitted
   assert.ok(
-    out.newsEvents.some((e) => e.title.includes('Deniz Muharebesi Zaferi')),
-    'Expected Deniz Muharebesi Zaferi news event'
+    allNews.some((e) => e.title.includes('Deniz Zaferi') || e.title.includes('Deniz Muharebesi')),
+    'Expected Turkish naval victory news event'
   );
 });
 
@@ -3027,7 +3127,7 @@ test('batchRecruitUnitsDomain supports recruiting infantry, armor, airDrone, and
   );
 });
 
-test('opposing naval fleets passing at sea and moving fleets passing anchored SeaArmies clash mid-voyage', () => {
+test('embarked land armies never battle at sea, while amphibious landing onto a NavalFleet-blockaded coast loses 70-80% immediately', () => {
   const world = initializeWorld2026('EMPIRES_1440');
   const war: ActiveWar = {
     id: 'war_naval_clash',
@@ -3042,8 +3142,8 @@ test('opposing naval fleets passing at sea and moving fleets passing anchored Se
     casualtiesDefender: 0,
   };
 
-  // Case A: Two moving naval fleets crossing paths in the Aegean Sea
-  const fleetOtt: ArmyMovement = {
+  // Case A: Two embarked land armies crossing paths at sea do NOT fight each other
+  const embarkedOtt: ArmyMovement = {
     id: 'fleet_ott_1',
     ownerId: '792',
     fromTerritoryId: '792_3',
@@ -3056,7 +3156,7 @@ test('opposing naval fleets passing at sea and moving fleets passing anchored Se
     isAttack: true,
     isNaval: true,
   };
-  const fleetByz: ArmyMovement = {
+  const embarkedByz: ArmyMovement = {
     id: 'fleet_byz_1',
     ownerId: '300',
     fromTerritoryId: '300_1',
@@ -3082,51 +3182,53 @@ test('opposing naval fleets passing at sea and moving fleets passing anchored Se
     relations: world.relations,
     wars: [war],
     battles: [],
-    movements: [fleetOtt, fleetByz],
+    movements: [embarkedOtt, embarkedByz],
     seaArmies: [],
+    navalFleets: [],
     newsEvents: [],
     settings: DEFAULT_GAME_SETTINGS,
   });
 
-  const survivingMovingFleets = outA.movements.filter(
+  const survivingTransports = outA.movements.filter(
     (m) => m.id === 'fleet_ott_1' || m.id === 'fleet_byz_1'
   );
   assert.equal(
-    survivingMovingFleets.length,
-    1,
-    'Passing hostile naval fleets must intercept each other mid-voyage so only the victor continues'
+    survivingTransports.length,
+    2,
+    'Embarked land armies at sea must NEVER fight each other'
   );
-  assert.equal(survivingMovingFleets[0].ownerId, '792');
-  assert.ok(
-    survivingMovingFleets[0].troops < 11000,
-    'Winning fleet must take combat casualties during open-sea clash'
-  );
-  assert.ok(
-    outA.newsEvents.some((ev) => ev.title.includes('Deniz Muharebesi')),
-    'Open-sea clash must log a Deniz Muharebesi news event'
-  );
+  assert.equal(survivingTransports.find((m) => m.id === 'fleet_ott_1')?.troops, 11000);
+  assert.equal(survivingTransports.find((m) => m.id === 'fleet_byz_1')?.troops, 4500);
 
-  // Case B: An amphibious invasion / moving fleet passing within 5.0° of an anchored hostile SeaArmy
-  const movingInvasion: ArmyMovement = {
+  // Case B: Amphibious landing onto a coast blockaded by an enemy NavalFleet loses 70%-80% immediately
+  const targetCoast = Object.values(world.territories).find(
+    (t) => t.ownerId === '300' && t.isCoastal
+  ) || Object.values(world.territories).find((t) => t.isCoastal)!;
+  const patchedTerrs = {
+    ...world.territories,
+    [targetCoast.id]: { ...targetCoast, ownerId: '300', garrison: 0, isCoastal: true },
+  };
+  const landingMove: ArmyMovement = {
     id: 'amph_ott_1',
     ownerId: '792',
     fromTerritoryId: '792_3',
-    toTerritoryId: '300_1',
-    fromCoords: [27.0, 39.0],
-    toCoords: [23.5, 38.0],
-    troops: 12000,
-    units: { infantry: 9000, armor: 2000, airDrone: 1000 },
-    progress: 35,
+    toTerritoryId: targetCoast.id,
+    troops: 10000,
+    units: { infantry: 8000, armor: 2000, airDrone: 0 },
+    progress: 96,
     isAttack: true,
     isNaval: true,
   };
-  const anchoredBlockade = {
-    id: 'sea_byz_guard',
+  const enemyBlockadingWarships: NavalFleet = {
+    id: 'nf_byz_guard',
     ownerId: '300',
-    name: 'Bizans Ege Filosu',
-    coords: [25.2, 38.5] as [number, number],
-    troops: 4000,
-    units: { infantry: 3500, armor: 500, airDrone: 0 },
+    name: 'Bizans Ege Donanması',
+    homePortTerritoryId: targetCoast.id,
+    coords: [targetCoast.centroid[0] - 0.8, targetCoast.centroid[1] - 0.5],
+    eraTier: 0,
+    ships: { heavy: 2, ranged: 2, fast: 1 },
+    hpPct: 100,
+    morale: 100,
   };
 
   const outB = computeGameTick({
@@ -3137,25 +3239,25 @@ test('opposing naval fleets passing at sea and moving fleets passing anchored Se
     gameMode: 'EMPIRES_1440',
     playerNationId: '792',
     nations: world.nations,
-    territories: world.territories,
+    territories: patchedTerrs,
     relations: world.relations,
     wars: [war],
     battles: [],
-    movements: [movingInvasion],
-    seaArmies: [anchoredBlockade],
+    movements: [landingMove],
+    seaArmies: [],
+    navalFleets: [enemyBlockadingWarships],
     newsEvents: [],
     settings: DEFAULT_GAME_SETTINGS,
   });
 
-  assert.equal(
-    outB.seaArmies?.some((s) => s.id === 'sea_byz_guard'),
-    false,
-    'Weaker anchored hostile SeaArmy in the path of a stronger fleet must be intercepted and sunk mid-voyage'
-  );
-  const survInvasion = outB.movements.find((m) => m.id === 'amph_ott_1');
+  assert.ok(outB.navalBlockadeDisasterAlert, 'Player must receive blockade disaster alert on landing into hostile warship blockade');
   assert.ok(
-    survInvasion && survInvasion.troops < 12000,
-    'Victorious moving fleet must continue its voyage after defeating the anchored blockade fleet'
+    outB.navalBlockadeDisasterAlert.lossPct >= 70 && outB.navalBlockadeDisasterAlert.lossPct <= 80,
+    `Expected 70%-80% landing loss, got ${outB.navalBlockadeDisasterAlert.lossPct}%`
+  );
+  assert.ok(
+    outB.newsEvents.some((ev) => ev.title.includes('Abluka Kıyımı')),
+    'Blockade landing massacre must log Abluka Kıyımı news'
   );
 });
 
@@ -3387,12 +3489,12 @@ test('covert espionage operations (sabotage fort, incite revolt, siphon treasury
   );
 });
 
-test('Siege mechanic: small armies (>=300) can march and any army arriving at a 0-garrison unfortified enemy city runs a 0->100 siege bar, accepts reinforcements, and triggers relief battles', async () => {
+test('Siege mechanic: small armies (>=1) can march and any army arriving at a 0-garrison unfortified enemy city runs a 0->100 siege bar, accepts reinforcements, and triggers relief battles', async () => {
   const { executeArmyMoveDomain, MIN_MARCH_TROOPS } = await import('./actions/armyMovementActions');
   const { computeGameTick } = await import('./tickEngine');
   const { DEFAULT_GAME_SETTINGS } = await import('./gameSettings');
 
-  assert.equal(MIN_MARCH_TROOPS, 300);
+  assert.equal(MIN_MARCH_TROOPS, 1);
 
   const nations: Record<string, Nation> = {
     '792': {
@@ -4564,7 +4666,7 @@ test('War balance percentage (`warBalanceScore`) starts at 0%, scales proportion
   const startInfo = calculateWarPeaceBudget(baseWar, 'PLR', territories);
   assert.equal(startInfo.warBalanceScore, 0);
 
-  // 2. Occupying 1 of 10 primary enemy provinces (with proportional siege score +8) yields ~+9..+12%, NOT +39%!
+  // 2. Occupying 1 of 10 primary enemy provinces yields exact +10%, completely unaffected by battle warscore (+75)
   const oneOccTerrs: Record<string, Territory> = {
     ...territories,
     E_1: {
@@ -4575,16 +4677,17 @@ test('War balance percentage (`warBalanceScore`) starts at 0%, scales proportion
     },
   };
   const oneOccInfo = calculateWarPeaceBudget(
-    { ...baseWar, attackerWarScore: 8 },
+    { ...baseWar, attackerWarScore: 75 },
     'PLR',
     oneOccTerrs
   );
-  assert.ok(
-    oneOccInfo.warBalanceScore >= 8 && oneOccInfo.warBalanceScore <= 15,
-    `1/10 occupied should give ~9..15% warBalanceScore, got ${oneOccInfo.warBalanceScore}%`
+  assert.equal(
+    oneOccInfo.warBalanceScore,
+    10,
+    `1/10 occupied must give exact 10% warBalanceScore regardless of battle casualties, got ${oneOccInfo.warBalanceScore}%`
   );
 
-  // 3. Symmetric when enemy occupies 1 of 10 player provinces (-8 war score)
+  // 3. Symmetric when enemy occupies 1 of 10 player provinces (-75 battle war score)
   const oneLostTerrs: Record<string, Territory> = {
     ...territories,
     P_1: {
@@ -4595,7 +4698,7 @@ test('War balance percentage (`warBalanceScore`) starts at 0%, scales proportion
     },
   };
   const oneLostInfo = calculateWarPeaceBudget(
-    { ...baseWar, attackerWarScore: -8 },
+    { ...baseWar, attackerWarScore: -75 },
     'PLR',
     oneLostTerrs
   );
@@ -4605,7 +4708,7 @@ test('War balance percentage (`warBalanceScore`) starts at 0%, scales proportion
     'War balance percentage must be 100% symmetric between winning and losing'
   );
 
-  // 4. Occupying a secondary ally's sole province does NOT trigger +100% war score against primary enemy
+  // 4. Occupying a secondary ally's sole province does NOT alter primary territory warBalanceScore
   const allyOccTerrs: Record<string, Territory> = {
     ...territories,
     ALLY_1: {
@@ -4616,11 +4719,11 @@ test('War balance percentage (`warBalanceScore`) starts at 0%, scales proportion
     },
   };
   const allyOccInfo = calculateWarPeaceBudget(
-    { ...baseWar, attackerWarScore: 5 },
+    { ...baseWar, attackerWarScore: 45 },
     'PLR',
     allyOccTerrs
   );
-  assert.equal(allyOccInfo.warBalanceScore, 5);
+  assert.equal(allyOccInfo.warBalanceScore, 0);
 
   // 5. Occupying all 10 of 10 primary enemy provinces reaches +100% even while secondary ally still holds ALLY_1
   const allEnemyOccTerrs: Record<string, Territory> = { ...territories };
@@ -5298,6 +5401,54 @@ test('AI wartime corridor diplomacy: borderless AI coerces weaker AI buffer via 
     acceptRes.relations?.AI1_PLR?.militaryAccessExpiresAtTick,
     41 + MILITARY_ACCESS_DURATION_TICKS
   );
+
+  // Declining the AI's MILITARY_ACCESS offer imposes a 240-day cooldown so the AI never spams repeated requests!
+  const declineRes = respondToDiplomaticOfferDomain({
+    offer: aiBatchPlayerOffer!.incomingOffer!,
+    accept: false,
+    playerNationId: 'PLR',
+    tick: 41,
+    gameMode: 'EMPIRES_1440',
+    nations,
+    territories: playerBufferTerrs,
+    relations: aiBatchPlayerOffer!.updatedRelations || {},
+    wars: [aiWar],
+    newsEvents: [],
+  });
+  assert.equal(
+    declineRes.relations?.AI1_PLR?.militaryAccessOfferCooldownUntilTick,
+    41 + 240
+  );
+  const repeatAttemptDuringCooldown = evaluateWartimeAiOperations({
+    nextTick: 42,
+    playerNationId: 'PLR',
+    nations,
+    territories: playerBufferTerrs,
+    relations: declineRes.relations || {},
+    wars: [aiWar],
+    movements: [],
+    aiAggressiveness: 'NORMAL',
+  });
+  assert.equal(
+    repeatAttemptDuringCooldown?.incomingOffer ?? null,
+    null,
+    'AI must NOT resend MILITARY_ACCESS offer immediately after player rejects it'
+  );
+  const retryAfterCooldown = evaluateWartimeAiOperations({
+    nextTick: 41 + 240,
+    playerNationId: 'PLR',
+    nations,
+    territories: playerBufferTerrs,
+    relations: declineRes.relations || {},
+    wars: [aiWar],
+    movements: [],
+    aiAggressiveness: 'NORMAL',
+  });
+  assert.equal(
+    retryAfterCooldown?.incomingOffer?.kind,
+    'MILITARY_ACCESS',
+    'AI may politely retry MILITARY_ACCESS only after cooldown expires'
+  );
 });
 
 test('Conquerors 3.1 Supply Line System: naval blockades sever coastal pockets, military-access corridors carry supply, and 5+2*depot day grace precedes starvation', async () => {
@@ -5587,6 +5738,270 @@ test('Conquerors 3.1 Annual Newspaper: detects Jan 1 across leap/non-leap years,
   useGameStore.getState().closeAnnualNewspaperModal();
   assert.equal(useGameStore.getState().showAnnualNewspaperModal, false);
 });
+
+test('Peace Overhaul: territory-only score, strict >=90% territory gate (player & AI), border-nearest "Öner", and explicit ally share controls', async () => {
+  const { evaluateAiVsAiPeaceSettlement, buildEnemyPeaceDictateOffer } = await import('./ai/aiPeaceSettlements');
+
+  assert.equal(PEACE_TERRITORY_DEMAND_MIN_SCORE, 90);
+
+  const nations: Record<string, Nation> = {
+    PLR: mkFaz3Nation('PLR', { name: 'Türkiye', capitalTerritoryId: 'P_1', treasury: 2000 }),
+    ALLY: mkFaz3Nation('ALLY', { name: 'Azerbaycan', capitalTerritoryId: 'A_1', treasury: 1000 }),
+    IRN: mkFaz3Nation('IRN', { name: 'İran', capitalTerritoryId: 'I_1', treasury: 900 }),
+    AI_W: mkFaz3Nation('AI_W', { name: 'Almanya', capitalTerritoryId: 'W_1', treasury: 2500 }),
+    AI_L: mkFaz3Nation('AI_L', { name: 'Polonya', capitalTerritoryId: 'L_1', treasury: 700 }),
+  };
+
+  // Build chain topology: P_1 (player border) -- I_1 -- I_2 -- ... -- I_10 (distant)
+  const territories: Record<string, Territory> = {
+    P_1: mkFaz3Territory('P_1', {
+      name: 'Van',
+      ownerId: 'PLR',
+      coreOwnerId: 'PLR',
+      isCapital: true,
+      neighbors: ['I_1', 'A_1'],
+      centroid: [43.4, 38.5],
+      baseGdp: 30,
+    }),
+    A_1: mkFaz3Territory('A_1', {
+      name: 'Nahçıvan',
+      ownerId: 'ALLY',
+      coreOwnerId: 'ALLY',
+      isCapital: true,
+      neighbors: ['P_1', 'I_10'],
+      centroid: [45.4, 39.2],
+      baseGdp: 20,
+    }),
+    W_1: mkFaz3Territory('W_1', {
+      name: 'Berlin',
+      ownerId: 'AI_W',
+      coreOwnerId: 'AI_W',
+      isCapital: true,
+      neighbors: ['L_1'],
+      centroid: [13.4, 52.5],
+      baseGdp: 40,
+    }),
+  };
+  for (let i = 1; i <= 10; i++) {
+    const prev = i === 1 ? 'P_1' : `I_${i - 1}`;
+    const next = i < 10 ? `I_${i + 1}` : 'A_1';
+    territories[`I_${i}`] = mkFaz3Territory(`I_${i}`, {
+      name: `İran-${i}`,
+      ownerId: 'IRN',
+      coreOwnerId: 'IRN',
+      isCapital: i === 5,
+      neighbors: [prev, next],
+      centroid: [44 + i * 1.2, 36],
+      baseGdp: 12,
+    });
+  }
+  for (let i = 1; i <= 10; i++) {
+    territories[`L_${i}`] = mkFaz3Territory(`L_${i}`, {
+      name: `Leh-${i}`,
+      ownerId: 'AI_L',
+      coreOwnerId: 'AI_L',
+      isCapital: i === 1,
+      neighbors: i === 1 ? ['W_1', 'L_2'] : i < 10 ? [`L_${i - 1}`, `L_${i + 1}`] : ['L_9'],
+      centroid: [15 + i * 0.5, 52],
+      baseGdp: 14,
+    });
+  }
+
+  const iranWar: ActiveWar = {
+    id: 'war_plr_irn',
+    name: 'Türkiye - İran Savaşı',
+    attackerId: 'PLR',
+    defenderId: 'IRN',
+    attackers: ['PLR', 'ALLY'],
+    defenders: ['IRN'],
+    startedTick: 1,
+    attackerWarScore: 88, // high battle score must NOT inflate warBalanceScore!
+    casualtiesAttacker: 1000,
+    casualtiesDefender: 18000,
+  };
+
+  // 1. High battle score with 0 occupied provinces gives 0% territory warBalanceScore
+  assert.equal(calculateWarPeaceBudget(iranWar, 'PLR', territories).warBalanceScore, 0);
+
+  // 2. 8/10 Iran provinces occupied = 80% (< 90%) -> Player & Quick Deal MUST reject territory demand!
+  const terr80 = { ...territories };
+  for (let i = 1; i <= 8; i++) {
+    terr80[`I_${i}`] = {
+      ...terr80[`I_${i}`],
+      ownerId: i <= 4 ? 'PLR' : 'ALLY',
+      occupiedFromId: 'IRN',
+      isOccupied: true,
+    };
+  }
+  const b80 = calculateWarPeaceBudget(iranWar, 'PLR', terr80);
+  assert.equal(b80.warBalanceScore, 80);
+
+  const rejectBelow90 = resolvePeaceConferenceDomain({
+    request: {
+      warId: iranWar.id,
+      mode: 'PEACE_DEMANDS',
+      demandedTerritoryIds: ['I_1'],
+    },
+    playerNationId: 'PLR',
+    tick: 50,
+    gameMode: 'STANDARD_2026',
+    nations,
+    territories: terr80,
+    relations: {},
+    wars: [iranWar],
+    newsEvents: [],
+  });
+  assert.equal(rejectBelow90.wars, undefined, 'Peace conference must block territory demands below 90%');
+
+  const rejectQuickBelow90 = resolvePeaceDealDomain({
+    warId: iranWar.id,
+    dealType: 'ANNEX_OCCUPIED',
+    playerNationId: 'PLR',
+    tick: 50,
+    gameMode: 'STANDARD_2026',
+    nations,
+    territories: terr80,
+    relations: {},
+    wars: [iranWar],
+    newsEvents: [],
+  });
+  assert.equal(rejectQuickBelow90.wars, undefined, 'Quick deal ANNEX_OCCUPIED must block territory below 90%');
+
+  // Enemy dictate offer against player also gated below 90%
+  const dictBlocked = buildEnemyPeaceDictateOffer({
+    war: {
+      id: 'w_dict',
+      name: 'Test',
+      attackerId: 'IRN',
+      defenderId: 'PLR',
+      attackers: ['IRN'],
+      defenders: ['PLR'],
+      startedTick: 1,
+      attackerWarScore: 100,
+      casualtiesAttacker: 0,
+      casualtiesDefender: 0,
+    },
+    winnerNationId: 'IRN',
+    playerNationId: 'PLR',
+    nextTick: 40,
+    nations,
+    territories,
+  });
+  assert.equal(dictBlocked, null, 'Enemy peace dictate must be blocked below 90% territory score');
+
+  // 3. AI-vs-AI peace settlement below 90% (8/10 occupied) cannot take ANY territory
+  const aiTerr80 = { ...territories };
+  for (let i = 1; i <= 8; i++) {
+    aiTerr80[`L_${i}`] = {
+      ...aiTerr80[`L_${i}`],
+      ownerId: 'AI_W',
+      occupiedFromId: 'AI_L',
+      isOccupied: true,
+    };
+  }
+  const aiWar: ActiveWar = {
+    id: 'war_ai',
+    name: 'Almanya - Polonya',
+    attackerId: 'AI_W',
+    defenderId: 'AI_L',
+    attackers: ['AI_W'],
+    defenders: ['AI_L'],
+    startedTick: 1,
+    attackerWarScore: 70,
+    casualtiesAttacker: 500,
+    casualtiesDefender: 9000,
+  };
+  const aiSettleBelow90 = evaluateAiVsAiPeaceSettlement({
+    actorId: 'AI_W',
+    playerNationId: 'PLR',
+    nextTick: 70,
+    nations,
+    territories: aiTerr80,
+    relations: {},
+    wars: [aiWar],
+  });
+  assert.ok(aiSettleBelow90, 'Decisive AI war should conclude');
+  const aiAnnexedBelow90 = Object.values(aiSettleBelow90!.updatedTerritories || {}).filter(
+    (t) => t.id.startsWith('L_') && t.ownerId === 'AI_W'
+  );
+  assert.equal(aiAnnexedBelow90.length, 0, 'AI must NOT annex territory below 90% territory score');
+
+  // 4. 10/10 Iran conquered (5 by player, 5 by ally ALLY) -> 100% territory score!
+  const terr100 = { ...territories };
+  for (let i = 1; i <= 10; i++) {
+    terr100[`I_${i}`] = {
+      ...terr100[`I_${i}`],
+      ownerId: i <= 5 ? 'PLR' : 'ALLY',
+      occupiedFromId: 'IRN',
+      isOccupied: true,
+    };
+  }
+  const b100 = calculateWarPeaceBudget(iranWar, 'PLR', terr100);
+  assert.equal(b100.warBalanceScore, 100);
+  assert.equal(b100.playerOccupiedEnemyProvinces.length, 5);
+  assert.equal(b100.allyOccupiedEnemyProvinces.length, 5);
+
+  // Default behavior: ally CANNOT steal player's Iran conquest when grantAllyOccupationsToAllies is omitted/false!
+  const defaultKeepRes = resolvePeaceConferenceDomain({
+    request: {
+      warId: iranWar.id,
+      mode: 'PEACE_DEMANDS',
+      demandedTerritoryIds: ['I_1', 'I_8', 'I_9'], // I_8 & I_9 were occupied by ALLY!
+    },
+    playerNationId: 'PLR',
+    tick: 60,
+    gameMode: 'STANDARD_2026',
+    nations,
+    territories: terr100,
+    relations: {},
+    wars: [iranWar],
+    newsEvents: [],
+  });
+  assert.equal(defaultKeepRes.territories?.I_1.ownerId, 'PLR');
+  assert.equal(
+    defaultKeepRes.territories?.I_8.ownerId,
+    'PLR',
+    'Ally-occupied enemy territory must default to player unless explicitly granted to ally'
+  );
+  assert.equal(defaultKeepRes.territories?.I_9.ownerId, 'PLR');
+
+  // Explicit per-province recipient: give I_9 to ALLY while keeping I_8 for PLR
+  const splitAllyRes = resolvePeaceConferenceDomain({
+    request: {
+      warId: iranWar.id,
+      mode: 'PEACE_DEMANDS',
+      demandedTerritoryIds: ['I_1', 'I_8', 'I_9'],
+      recipientByTerritoryId: { I_9: 'ALLY' },
+    },
+    playerNationId: 'PLR',
+    tick: 60,
+    gameMode: 'STANDARD_2026',
+    nations,
+    territories: terr100,
+    relations: {},
+    wars: [iranWar],
+    newsEvents: [],
+  });
+  assert.equal(splitAllyRes.territories?.I_8.ownerId, 'PLR');
+  assert.equal(splitAllyRes.territories?.I_9.ownerId, 'ALLY');
+
+  // 5. Border-nearest suggestion ("Öner") picks provinces contiguous from player's border P_1 (I_1 -> I_2 -> I_3...)
+  const suggestedIds = suggestBorderNearestPeaceProvinces({
+    claimableEnemyProvinces: b100.claimableEnemyProvinces,
+    allTerritories: terr100,
+    playerNationId: 'PLR',
+    playerSideIds: ['PLR', 'ALLY'],
+    victorNation: nations.PLR,
+    enemyNation: nations.IRN,
+    availableBudget: 45,
+    victorProvinceCount: 1,
+    onlyOccupied: false,
+  });
+  assert.ok(suggestedIds.length >= 2, `Should suggest at least 2 border provinces (got ${suggestedIds.join(',')})`);
+  assert.equal(suggestedIds[0], 'I_1', 'First suggested province must directly border player homeland P_1');
+  assert.equal(suggestedIds[1], 'I_2', 'Second suggested province must expand contiguously from border frontier');
+});
+
 
 
 

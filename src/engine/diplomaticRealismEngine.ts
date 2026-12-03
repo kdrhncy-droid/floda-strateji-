@@ -128,20 +128,17 @@ export function computeNationDiplomaticQuotas(
     provinceCount = 8;
   }
 
-  let baseAlliances = 1;
+  const baseAlliances = 1;
   let baseTrade = 2;
   let tierLabel = 'Küçük Devlet';
 
   if (provinceCount >= 35) {
-    baseAlliances = 4;
     baseTrade = 8;
     tierLabel = 'Büyük Güç';
   } else if (provinceCount >= 15) {
-    baseAlliances = 3;
     baseTrade = 6;
     tierLabel = 'Bölgesel Güç';
   } else if (provinceCount >= 5) {
-    baseAlliances = 2;
     baseTrade = 4;
     tierLabel = 'Orta Ölçekli Devlet';
   }
@@ -154,11 +151,16 @@ export function computeNationDiplomaticQuotas(
 
   const bonusAlliances =
     (dipLegacyTier >= 2 ? 1 : 0) +
+    (dipLegacyTier >= 4 ? 1 : 0) +
     legMods.bonusAlliances +
-    (techs.includes('adm_6') || techs.includes('adm_8') ? 1 : 0);
+    (techs.includes('adm_4') ? 1 : 0) +
+    (techs.includes('adm_6') || techs.includes('adm_8') ? 1 : 0) +
+    (techs.includes('adm_10') ? 1 : 0);
   const bonusTrade =
     (merchLegacyTier >= 2 ? 1 : 0) +
+    (merchLegacyTier >= 4 ? 1 : 0) +
     (dipLegacyTier >= 3 ? 1 : 0) +
+    (dipLegacyTier >= 5 ? 1 : 0) +
     legMods.bonusTradePacts +
     (techs.includes('eco_4') || techs.includes('eco_7') ? 1 : 0);
 
@@ -337,7 +339,7 @@ export function computeIdeologyDiplomaticModifier(
   peer: Nation,
   gameMode: GameModeId
 ): IdeologyDiplomaticInfo {
-  if (gameMode === 'EMPIRES_1440') {
+  if (gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512') {
     if (actor.stateReligion && peer.stateReligion) {
       if (actor.stateReligion === peer.stateReligion) {
         return {

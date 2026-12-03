@@ -20,6 +20,7 @@ import {
 import {
   getArmyVisibilityZoomThresholds,
   getMapLabelThresholds,
+  shouldRenderConstructionBadgeOnMap,
   shouldRenderProductionQueueBadge,
 } from './mapLabelsAndUnitsRenderer';
 import {
@@ -245,25 +246,33 @@ test('productionBadgeRenderer centers badges squarely on city coordinates and re
   assert.ok(armorUrl.includes('tank'), 'WW2 armor recruitment uses tank artwork');
 });
 
-test('shouldRenderProductionQueueBadge & army thresholds hide armies/badges across zoomed-out country overview (including 2.45x regional view) and show country names', () => {
+test('shouldRenderProductionQueueBadge & army thresholds hide armies/badges across zoomed-out and regional views and show them only when zoomed in closer', () => {
   const desktopLabels = getMapLabelThresholds('BALANCED', false);
   const desktopArmy = getArmyVisibilityZoomThresholds(desktopLabels, 'POLITICAL');
 
-  // Regional/country overview (e.g. 1.0x..3.09x, including default 2.45x camera) keeps country names ON and armies/badges OFF
-  assert.ok(desktopLabels.nationNameMaxZoom >= 3.05);
+  // Regional/country overview (e.g. 1.0x..4.24x) keeps country names ON and armies/badges OFF until zoomed in closer (>= 4.25x)
+  assert.ok(desktopLabels.nationNameMaxZoom >= 4.2);
   assert.equal(desktopArmy.playerArmyMinZoom, desktopLabels.nationNameMaxZoom);
   assert.equal(shouldRenderProductionQueueBadge(1.0, desktopLabels, desktopArmy), false);
   assert.equal(shouldRenderProductionQueueBadge(2.45, desktopLabels, desktopArmy), false);
-  assert.equal(shouldRenderProductionQueueBadge(3.09, desktopLabels, desktopArmy), false);
-  assert.equal(shouldRenderProductionQueueBadge(3.1, desktopLabels, desktopArmy), true);
-  assert.equal(shouldRenderProductionQueueBadge(3.8, desktopLabels, desktopArmy), true);
+  assert.equal(shouldRenderProductionQueueBadge(3.8, desktopLabels, desktopArmy), false);
+  assert.equal(shouldRenderProductionQueueBadge(4.2, desktopLabels, desktopArmy), false);
+  assert.equal(shouldRenderProductionQueueBadge(4.25, desktopLabels, desktopArmy), true);
+  assert.equal(shouldRenderProductionQueueBadge(4.8, desktopLabels, desktopArmy), true);
 
-  // DETAILED density threshold = 2.8: hidden at country overview (< 2.8), shown at tactical zoom (>= 2.8)
+  // DETAILED density threshold = 3.85: hidden at country/regional overview (< 3.85), shown at tactical zoom (>= 3.85)
   const detailedLabels = getMapLabelThresholds('DETAILED', false);
   const detailedArmy = getArmyVisibilityZoomThresholds(detailedLabels, 'POLITICAL');
-  assert.equal(shouldRenderProductionQueueBadge(1.85, detailedLabels, detailedArmy), false);
-  assert.equal(shouldRenderProductionQueueBadge(2.79, detailedLabels, detailedArmy), false);
-  assert.equal(shouldRenderProductionQueueBadge(2.8, detailedLabels, detailedArmy), true);
+  assert.equal(shouldRenderProductionQueueBadge(2.45, detailedLabels, detailedArmy), false);
+  assert.equal(shouldRenderProductionQueueBadge(3.84, detailedLabels, detailedArmy), false);
+  assert.equal(shouldRenderProductionQueueBadge(3.85, detailedLabels, detailedArmy), true);
+
+  // Construction badges on cities are visible ONLY while the Construction Menu is open and disappear when exiting
+  assert.equal(shouldRenderConstructionBadgeOnMap(1.2, true), true);
+  assert.equal(shouldRenderConstructionBadgeOnMap(3.5, true), true);
+  assert.equal(shouldRenderConstructionBadgeOnMap(5.0, true), true);
+  assert.equal(shouldRenderConstructionBadgeOnMap(1.2, false), false);
+  assert.equal(shouldRenderConstructionBadgeOnMap(5.0, false), false);
 });
 
 test('snowEffectRenderer activates realistic winter snowfall over cold/alpine latitudes and excludes deserts & summer hemispheres', () => {

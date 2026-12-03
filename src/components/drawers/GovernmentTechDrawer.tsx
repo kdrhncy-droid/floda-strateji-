@@ -1,13 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
-import {
-  Award,
-  Building2,
-  ChevronRight,
-  Crown,
-  FlaskConical,
-  Landmark,
-  ScrollText,
-} from "lucide-react";
+import { ChevronRight } from "lucide-react";
+import { AoH3PaintedEmblem } from "../common/AoH3PaintedEmblem";
 import { CommandDrawersProps } from "./drawerTypes";
 import {
   computeNationTechMetrics,
@@ -116,7 +109,7 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
                 : "text-[#d8cbb5] hover:text-white"
             }`}
           >
-            <Crown className="w-3.5 h-3.5 shrink-0" />
+            <AoH3PaintedEmblem id="nav_government" size="2xs" />
             <span>Divan</span>
           </button>
 
@@ -135,7 +128,7 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
                 : "text-[#d8cbb5] hover:text-white"
             }`}
           >
-            <ScrollText className="w-3.5 h-3.5 shrink-0" />
+            <AoH3PaintedEmblem id="reforms_edict" size="2xs" />
             <span>Reformlar</span>
           </button>
 
@@ -154,7 +147,7 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
                 : "text-[#d8cbb5] hover:text-white"
             }`}
           >
-            <Award className="w-3.5 h-3.5 shrink-0" />
+            <AoH3PaintedEmblem id="advantages_crest" size="2xs" />
             <span>Avantajlar</span>
             {unspentAdvantagePoints > 0 && (
               <span
@@ -184,7 +177,7 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
               className="min-h-[38px] px-2.5 py-1.5 rounded-xl bg-[#1b1510] hover:bg-[#251d15] border border-[#caa15a]/40 hover:border-[#e0b86e] flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
             >
               <span className="inline-flex items-center gap-1.5 min-w-0">
-                <FlaskConical className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+                <AoH3PaintedEmblem id="tech" size="xs" />
                 <span className="text-[11px] font-bold text-[#f3ead7] truncate">
                   Teknoloji Ağacı
                 </span>
@@ -209,7 +202,7 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
               className="min-h-[38px] px-2.5 py-1.5 rounded-xl bg-[#1b1510] hover:bg-[#251d15] border border-[#caa15a]/40 hover:border-[#e0b86e] flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
             >
               <span className="inline-flex items-center gap-1.5 min-w-0">
-                <Landmark className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+                <AoH3PaintedEmblem id="legacy" size="xs" />
                 <span className="text-[11px] font-bold text-[#f3ead7] truncate">
                   Medeniyet Mirası
                 </span>
@@ -232,7 +225,7 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
               className="min-h-[38px] px-2.5 py-1.5 rounded-xl bg-[#1b1510] hover:bg-[#251d15] border border-[#caa15a]/40 hover:border-[#e0b86e] flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
             >
               <span className="inline-flex items-center gap-1.5 min-w-0">
-                <Building2 className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+                <AoH3PaintedEmblem id="nav_economy" size="xs" />
                 <span className="text-[11px] font-bold text-[#f3ead7] truncate">
                   Kalıcı Yatırımlar
                 </span>

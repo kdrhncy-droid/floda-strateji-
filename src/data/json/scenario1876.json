@@ -1,0 +1,1136 @@
+{
+  "states": [
+    {
+      "id": "792",
+      "tag": "OTT",
+      "name": "Osmanlı İmparatorluğu",
+      "flagCode": "OSM",
+      "color": "#991B1B",
+      "ideology": "MONARCHY",
+      "capitalTerritoryId": "792_IST",
+      "treasury": 1180,
+      "manpower": 335000,
+      "targetArmy": 225000,
+      "targetGdp": 820,
+      "startingCommanderId": "cmd_1876_osman",
+      "absorbedCountryIds": [
+        "792",
+        "100",
+        "807",
+        "008",
+        "070",
+        "383",
+        "196",
+        "760",
+        "422",
+        "400",
+        "376",
+        "275",
+        "368",
+        "788",
+        "434",
+        "887",
+        "90160",
+        "90174",
+        "414",
+        "634"
+      ],
+      "provinceRenames": {
+        "100": "Sofya",
+        "196": "Kıbrıs (Lefkoşa)",
+        "368": "Bağdat",
+        "376": "Kudüs",
+        "414": "Kuveyt Kazası",
+        "434": "Trablusgarp",
+        "634": "Katar",
+        "760": "Şam",
+        "788": "Tunus Eyaleti",
+        "807": "Üsküp",
+        "90160": "Girne & Magosa (Kıbrıs)",
+        "90174": "Priştine (Kosova)",
+        "792_IST": "★ Dersaadet (İstanbul)",
+        "792_EDR": "Edirne",
+        "792_GLB": "Çanakkale",
+        "792_URF": "Urfa",
+        "792_GZP": "Ayıntab",
+        "100_PDV": "Filibe",
+        "100_PLV": "Plevne",
+        "100_VAR": "Varna",
+        "807_BIT": "Manastır",
+        "008": "İşkodra",
+        "070": "Saraybosna",
+        "300_SKG": "Selanik",
+        "300_IOA": "Yanya",
+        "300_LRS": "Yenişehir (Teselya)",
+        "300_CRT": "Girit (Kandiye)",
+        "300_RHO": "Rodos",
+        "642_CND": "Köstence (Dobruca)",
+        "688_NIS": "Niş",
+        "688_NPZ": "Yenipazar",
+        "682_JED": "Mekke (Hicaz)",
+        "682_MED": "Medine",
+        "268_BUS": "Batum"
+      }
+    },
+    {
+      "id": "818",
+      "tag": "EGY",
+      "name": "Mısır Hidivliği",
+      "flagCode": "EGP",
+      "color": "#B89242",
+      "ideology": "MONARCHY",
+      "capitalTerritoryId": "818",
+      "vassalOf": "792",
+      "treasury": 1450,
+      "manpower": 135000,
+      "targetArmy": 64000,
+      "targetGdp": 460,
+      "absorbedCountryIds": [
+        "818",
+        "729",
+        "728",
+        "232"
+      ],
+      "provinceRenames": {
+        "729": "Hartum (Sudan)",
+        "818": "★ Kahire",
+        "818_ALY": "İskenderiye"
+      }
+    },
+    {
+      "id": "642",
+      "tag": "ROM",
+      "name": "Romanya Prensliği",
+      "flagCode": "RO19",
+      "color": "#3A6396",
+      "ideology": "MONARCHY",
+      "capitalTerritoryId": "642",
+      "vassalOf": "792",
+      "treasury": 1120,
+      "manpower": 95000,
+      "targetArmy": 52000,
+      "targetGdp": 340,
+      "absorbedCountryIds": [
+        "642"
+      ],
+      "provinceRenames": {
+        "642": "★ Bükreş",
+        "642_IAS": "Yaş",
+        "804_IZM2": "İsmail"
+      }
+    },
+    {
+      "id": "688",
+      "tag": "SER",
+      "name": "Sırbistan Prensliği",
+      "flagCode": "SR19",
+      "color": "#91463A",
+      "ideology": "MONARCHY",
+      "capitalTerritoryId": "688",
+      "vassalOf": "792",
+      "treasury": 880,
+      "manpower": 72000,
+      "targetArmy": 42000,
+      "targetGdp": 240,
+      "absorbedCountryIds": [
+        "688"
+      ],
+      "provinceRenames": {
+        "688": "★ Belgrad"
+      }
+    },
+    {
+      "id": "499",
+      "tag": "MNE",
+      "name": "Karadağ Prensliği",
+      "flagCode": "MN19",
+      "color": "#7B2C32",
+      "ideology": "MONARCHY",
+      "capitalTerritoryId": "499",
+      "vassalOf": "792",
+      "treasury": 640,
+      "manpower": 38000,
+      "targetArmy": 24000,
+      "targetGdp": 150,
+      "absorbedCountryIds": [
+        "499"
+      ],
+      "provinceRenames": {
+        "499": "★ Çetinye"
+      }
+    },
+    {
+      "id": "276",
+      "tag": "GER",
+      "name": "Alman İmparatorluğu",
+      "flagCode": "DE71",
+      "color": "#4B535D",
+      "ideology": "MONARCHY",
+      "capitalTerritoryId": "276",
+      "treasury": 5400,
+      "manpower": 460000,
+      "targetArmy": 295000,
+      "targetGdp": 1740,
+      "startingCommanderId": "cmd_1876_moltke",
+      "absorbedCountryIds": [
+        "276"
+      ],
+      "provinceRenames": {
+        "276": "★ Berlin",
+        "250_SXB": "Strassburg (Elsass)",
+        "250_MET": "Metz (Lothringen)",
+        "643_KGD": "Königsberg",
+        "616_GDN": "Danzig",
+        "616_POZ": "Posen",
+        "616_WRO": "Breslau",
+        "616_SZZ": "Stettin",
+        "616_OLS": "Allenstein",
+        "440_KLP": "Memel"
+      }
+    },
+    {
+      "id": "040",
+      "tag": "AUH",
+      "name": "Avusturya-Macaristan İmparatorluğu",
+      "flagCode": "AHE",
+      "color": "#C2953B",
+      "ideology": "MONARCHY",
+      "capitalTerritoryId": "040",
+      "treasury": 4200,
+      "manpower": 390000,
+      "targetArmy": 245000,
+      "targetGdp": 1340,
+      "absorbedCountryIds": [
+        "040",
+        "348",
+        "203",
+        "703",
+        "191",
+        "705"
+      ],
+      "provinceRenames": {
+        "203": "Prag",
+        "348": "Budapeşte",
+        "040": "★ Viyana",
+        "804_LVV": "Lemberg (Galiçya)",
+        "616_KRK": "Krakau",
+        "380_TRS": "Trieste",
+        "642_CLJ": "Kolozsvár (Erdel)",
+        "688_NSD": "Újvidék (Voyvodina)"
+      }
+    },
+    {
+      "id": "643",
+      "tag": "RUS",
+      "name": "Rus Çarlığı",
+      "flagCode": "RU76",
+      "color": "#2E6F40",
+      "ideology": "MONARCHY",
+      "capitalTerritoryId": "643_LED",
+      "treasury": 4700,
+      "manpower": 590000,
+      "targetArmy": 345000,
+      "targetGdp": 1480,
+      "startingCommanderId": "cmd_1876_skobelev",
+      "absorbedCountryIds": [
+        "643",
+        "804",
+        "112",
+        "498",
+        "268",
+        "031",
+        "051",
+        "398",
+        "860",
+        "795",
+        "417",
+        "762",
+        "246",
+        "233",
+        "428",
+        "440",
+        "616"
+      ],
+      "provinceRenames": {
+        "246": "Helsingfors (Finlandiya)",
+        "616": "Varşova (Polonya Çarlığı)",
+        "643": "Moskova",
+        "643_LED": "★ Sankt-Peterburg",
+        "643_VOG": "Çaritsın",
+        "643_SVX": "Yekaterinburg"
+      }
+    },
+    {
+      "id": "826",
+      "tag": "GBR",
+      "name": "Britanya İmparatorluğu",
+      "flagCode": "GB",
+      "color": "#D46A7E",
+      "ideology": "MONARCHY",
+      "capitalTerritoryId": "826",
+      "treasury": 6400,
+      "manpower": 350000,
+      "targetArmy": 255000,
+      "targetGdp": 1960,
+      "startingCommanderId": "cmd_1876_wolseley",
+      "absorbedCountryIds": [
+        "826",
+        "372",
+        "470",
+        "292",
+        "048",
+        "702",
+        "728",
+        "90167",
+        "288",
+        "694",
+        "270",
+        "404",
+        "800",
+        "894",
+        "716",
+        "454",
+        "072",
+        "426",
+        "748",
+        "458",
+        "096",
+        "144",
+        "328",
+        "084",
+        "388",
+        "044",
+        "780",
+        "238",
+        "090",
+        "242",
+        "598",
+        "548",
+        "784"
+      ],
+      "provinceRenames": {
+        "292": "Cebelitarık",
+        "372": "Dublin",
+        "470": "Malta",
+        "702": "Singapur",
+        "826": "★ Londra",
+        "887_ADE": "Aden (Britanya)"
+      }
+    },
+    {
+      "id": "356",
+      "tag": "RAJ",
+      "name": "Britanya Hindistanı (Raj)",
+      "flagCode": "RAJ",
+      "color": "#C96450",
+      "ideology": "MONARCHY",
+      "capitalTerritoryId": "356_CCU",
+      "vassalOf": "826",
+      "treasury": 2800,
+      "manpower": 460000,
+      "targetArmy": 175000,
+      "targetGdp": 940,
+      "absorbedCountryIds": [
+        "356",
+        "586",
+        "050",
+        "104",
+        "524",
+        "064"
+      ],
+      "provinceRenames": {
+        "356": "Delhi",
+        "356_CCU": "★ Kalküta"
+      }
+    },
+    {
+      "id": "124",
+      "tag": "CAN",
+      "name": "Kanada Dominyonu",
+      "flagCode": "CA",
+      "color": "#B55050",
+      "ideology": "DEMOCRACY",
+      "capitalTerritoryId": "124",
+      "vassalOf": "826",
+      "treasury": 1950,
+      "manpower": 110000,
+      "targetArmy": 55000,
+      "targetGdp": 540,
+      "absorbedCountryIds": [
+        "124"
+      ]
+    },
+    {
+      "id": "036",
+      "tag": "AST",
+      "name": "Avustralya Kolonileri",
+      "flagCode": "AU",
+      "color": "#BA7745",
+      "ideology": "DEMOCRACY",
+      "capitalTerritoryId": "036",
+      "vassalOf": "826",
+      "treasury": 1750,
+      "manpower": 95000,
+      "targetArmy": 48000,
+      "targetGdp": 490,
+      "absorbedCountryIds": [
+        "036"
+      ]
+    },
+    {
+      "id": "554",
+      "tag": "NZL",
+      "name": "Yeni Zelanda Kolonisi",
+      "flagCode": "NZ",
+      "color": "#4B7496",
+      "ideology": "DEMOCRACY",
+      "capitalTerritoryId": "554",
+      "vassalOf": "826",
+      "treasury": 1100,
+      "manpower": 52000,
+      "targetArmy": 28000,
+      "targetGdp": 270,
+      "absorbedCountryIds": [
+        "554"
+      ]
+    },
+    {
+      "id": "710",
+      "tag": "SAF",
+      "name": "Kap Kolonisi & Boer Cumhuriyetleri",
+      "flagCode": "ZA",
+      "color": "#C48447",
+      "ideology": "DEMOCRACY",
+      "capitalTerritoryId": "710",
+      "vassalOf": "826",
+      "treasury": 1450,
+      "manpower": 78000,
+      "targetArmy": 44000,
+      "targetGdp": 390,
+      "absorbedCountryIds": [
+        "710",
+        "516"
+      ]
+    },
+    {
+      "id": "250",
+      "tag": "FRA",
+      "name": "Fransa Üçüncü Cumhuriyeti",
+      "flagCode": "FR",
+      "color": "#3B6DB3",
+      "ideology": "DEMOCRACY",
+      "capitalTerritoryId": "250",
+      "treasury": 4800,
+      "manpower": 350000,
+      "targetArmy": 225000,
+      "targetGdp": 1520,
+      "absorbedCountryIds": [
+        "250",
+        "012",
+        "686",
+        "466",
+        "324",
+        "384",
+        "562",
+        "204",
+        "148",
+        "704",
+        "116",
+        "418",
+        "540",
+        "260",
+        "262",
+        "266",
+        "140",
+        "178"
+      ],
+      "provinceRenames": {
+        "250": "★ Paris",
+        "012": "Cezayir"
+      }
+    },
+    {
+      "id": "380",
+      "tag": "ITA",
+      "name": "İtalya Krallığı",
+      "flagCode": "IT34",
+      "color": "#22A06B",
+      "ideology": "MONARCHY",
+      "capitalTerritoryId": "380",
+      "treasury": 3100,
+      "manpower": 260000,
+      "targetArmy": 155000,
+      "targetGdp": 980,
+      "absorbedCountryIds": [
+        "380"
+      ],
+      "provinceRenames": {
+        "380": "★ Roma"
+      }
+    },
+    {
+      "id": "840",
+      "tag": "USA",
+      "name": "Amerika Birleşik Devletleri",
+      "flagCode": "US",
+      "color": "#32589C",
+      "ideology": "DEMOCRACY",
+      "capitalTerritoryId": "840",
+      "treasury": 5600,
+      "manpower": 380000,
+      "targetArmy": 195000,
+      "targetGdp": 1850,
+      "absorbedCountryIds": [
+        "840"
+      ]
+    },
+    {
+      "id": "156",
+      "tag": "QNG",
+      "name": "Büyük Çing İmparatorluğu",
+      "flagCode": "QNG",
+      "color": "#D4A017",
+      "ideology": "MONARCHY",
+      "capitalTerritoryId": "156",
+      "treasury": 3600,
+      "manpower": 580000,
+      "targetArmy": 280000,
+      "targetGdp": 1220,
+      "absorbedCountryIds": [
+        "156",
+        "496",
+        "158"
+      ],
+      "provinceRenames": {
+        "156": "★ Pekin (Büyük Çing)",
+        "158": "Formoza (Tayvan)"
+      }
+    },
+    {
+      "id": "392",
+      "tag": "JAP",
+      "name": "Meiji Japonya İmparatorluğu",
+      "flagCode": "JP34",
+      "color": "#DC2626",
+      "ideology": "MONARCHY",
+      "capitalTerritoryId": "392",
+      "treasury": 2800,
+      "manpower": 245000,
+      "targetArmy": 135000,
+      "targetGdp": 840,
+      "absorbedCountryIds": [
+        "392"
+      ],
+      "provinceRenames": {
+        "392": "★ Tokyo"
+      }
+    },
+    {
+      "id": "364",
+      "tag": "PER",
+      "name": "Kaçar İran Devleti",
+      "flagCode": "QAJ",
+      "color": "#1F7A63",
+      "ideology": "MONARCHY",
+      "capitalTerritoryId": "364",
+      "treasury": 1450,
+      "manpower": 140000,
+      "targetArmy": 72000,
+      "targetGdp": 410,
+      "absorbedCountryIds": [
+        "364"
+      ],
+      "provinceRenames": {
+        "364": "★ Tahran"
+      }
+    },
+    {
+      "id": "724",
+      "tag": "SPA",
+      "name": "İspanya Krallığı",
+      "flagCode": "ES",
+      "color": "#D99B26",
+      "ideology": "MONARCHY",
+      "capitalTerritoryId": "724",
+      "treasury": 2300,
+      "manpower": 195000,
+      "targetArmy": 108000,
+      "targetGdp": 720,
+      "absorbedCountryIds": [
+        "724",
+        "192",
+        "630",
+        "608",
+        "226"
+      ]
+    },
+    {
+      "id": "620",
+      "tag": "POR",
+      "name": "Portekiz Krallığı",
+      "flagCode": "PT",
+      "color": "#24618A",
+      "ideology": "MONARCHY",
+      "capitalTerritoryId": "620",
+      "treasury": 1650,
+      "manpower": 115000,
+      "targetArmy": 66000,
+      "targetGdp": 490,
+      "absorbedCountryIds": [
+        "620",
+        "024",
+        "508",
+        "624",
+        "626"
+      ]
+    },
+    {
+      "id": "528",
+      "tag": "HOL",
+      "name": "Hollanda Krallığı",
+      "flagCode": "NL",
+      "color": "#D97724",
+      "ideology": "MONARCHY",
+      "capitalTerritoryId": "528",
+      "treasury": 2450,
+      "manpower": 165000,
+      "targetArmy": 88000,
+      "targetGdp": 740,
+      "absorbedCountryIds": [
+        "528",
+        "360",
+        "740"
+      ]
+    },
+    {
+      "id": "056",
+      "tag": "BEL",
+      "name": "Belçika Krallığı",
+      "flagCode": "BE",
+      "color": "#B4922B",
+      "ideology": "MONARCHY",
+      "capitalTerritoryId": "056",
+      "treasury": 1950,
+      "manpower": 98000,
+      "targetArmy": 58000,
+      "targetGdp": 620,
+      "absorbedCountryIds": [
+        "056",
+        "442"
+      ]
+    },
+    {
+      "id": "752",
+      "tag": "SWE",
+      "name": "İsveç-Norveç Birliği",
+      "flagCode": "SE",
+      "color": "#2563EB",
+      "ideology": "MONARCHY",
+      "capitalTerritoryId": "752",
+      "treasury": 1900,
+      "manpower": 115000,
+      "targetArmy": 68000,
+      "targetGdp": 590,
+      "absorbedCountryIds": [
+        "752",
+        "578"
+      ]
+    },
+    {
+      "id": "208",
+      "tag": "DEN",
+      "name": "Danimarka Krallığı",
+      "flagCode": "DK",
+      "color": "#BE123C",
+      "ideology": "MONARCHY",
+      "capitalTerritoryId": "208",
+      "treasury": 1350,
+      "manpower": 72000,
+      "targetArmy": 42000,
+      "targetGdp": 410,
+      "absorbedCountryIds": [
+        "208",
+        "352",
+        "304"
+      ]
+    },
+    {
+      "id": "756",
+      "tag": "SWI",
+      "name": "İsviçre Konfederasyonu",
+      "flagCode": "CH",
+      "color": "#EF4444",
+      "ideology": "DEMOCRACY",
+      "capitalTerritoryId": "756",
+      "treasury": 1650,
+      "manpower": 68000,
+      "targetArmy": 48000,
+      "targetGdp": 490,
+      "absorbedCountryIds": [
+        "756"
+      ]
+    },
+    {
+      "id": "300",
+      "tag": "GRE",
+      "name": "Yunanistan Krallığı",
+      "flagCode": "GR",
+      "color": "#38BDF8",
+      "ideology": "MONARCHY",
+      "capitalTerritoryId": "300",
+      "treasury": 1050,
+      "manpower": 74000,
+      "targetArmy": 44000,
+      "targetGdp": 290,
+      "absorbedCountryIds": [
+        "300"
+      ]
+    },
+    {
+      "id": "076",
+      "tag": "BRA",
+      "name": "Brezilya İmparatorluğu",
+      "flagCode": "BR19",
+      "color": "#16A34A",
+      "ideology": "MONARCHY",
+      "capitalTerritoryId": "076_GIG",
+      "treasury": 2150,
+      "manpower": 195000,
+      "targetArmy": 96000,
+      "targetGdp": 640,
+      "absorbedCountryIds": [
+        "076"
+      ],
+      "provinceRenames": {
+        "076_GIG": "★ Rio de Janeiro"
+      }
+    },
+    {
+      "id": "410",
+      "tag": "KOR",
+      "name": "Joseon Kore Krallığı",
+      "flagCode": "KR19",
+      "color": "#4F6BA8",
+      "ideology": "MONARCHY",
+      "capitalTerritoryId": "410",
+      "treasury": 1250,
+      "manpower": 135000,
+      "targetArmy": 64000,
+      "targetGdp": 360,
+      "absorbedCountryIds": [
+        "410",
+        "408"
+      ],
+      "provinceRenames": {
+        "410": "★ Hanseong (Seul)"
+      }
+    },
+    {
+      "id": "170",
+      "tag": "COL",
+      "name": "Kolombiya Birleşik Devletleri",
+      "flagCode": "CO",
+      "color": "#CA8A04",
+      "ideology": "DEMOCRACY",
+      "capitalTerritoryId": "170",
+      "treasury": 1150,
+      "manpower": 96000,
+      "targetArmy": 48000,
+      "targetGdp": 330,
+      "absorbedCountryIds": [
+        "170",
+        "591"
+      ]
+    },
+    {
+      "id": "682",
+      "tag": "NAJ",
+      "name": "Cebel Şammar & Necid Emirliği",
+      "flagCode": "NEC",
+      "color": "#15803D",
+      "ideology": "MONARCHY",
+      "capitalTerritoryId": "682",
+      "treasury": 780,
+      "manpower": 65000,
+      "targetArmy": 34000,
+      "targetGdp": 210,
+      "absorbedCountryIds": [
+        "682"
+      ],
+      "provinceRenames": {
+        "682": "★ Riyad & Hail"
+      }
+    },
+    {
+      "id": "231",
+      "tag": "ETH",
+      "name": "Habeşistan İmparatorluğu",
+      "flagCode": "ET",
+      "color": "#2E7D32",
+      "ideology": "MONARCHY",
+      "capitalTerritoryId": "231",
+      "treasury": 920,
+      "manpower": 135000,
+      "targetArmy": 72000,
+      "targetGdp": 270,
+      "absorbedCountryIds": [
+        "231"
+      ]
+    },
+    {
+      "id": "504",
+      "tag": "MOR",
+      "name": "Fas Sultanlığı",
+      "flagCode": "MA",
+      "color": "#991B1B",
+      "ideology": "MONARCHY",
+      "capitalTerritoryId": "504",
+      "treasury": 950,
+      "manpower": 92000,
+      "targetArmy": 46000,
+      "targetGdp": 280,
+      "absorbedCountryIds": [
+        "504",
+        "732"
+      ]
+    },
+    {
+      "id": "764",
+      "tag": "SIA",
+      "name": "Siyam Krallığı",
+      "flagCode": "TH",
+      "color": "#4338CA",
+      "ideology": "MONARCHY",
+      "capitalTerritoryId": "764",
+      "treasury": 1250,
+      "manpower": 110000,
+      "targetArmy": 58000,
+      "targetGdp": 340,
+      "absorbedCountryIds": [
+        "764"
+      ]
+    },
+    {
+      "id": "004",
+      "tag": "AFG",
+      "name": "Afganistan Emirliği",
+      "flagCode": "AF",
+      "color": "#64748B",
+      "ideology": "MONARCHY",
+      "capitalTerritoryId": "004",
+      "treasury": 820,
+      "manpower": 88000,
+      "targetArmy": 44000,
+      "targetGdp": 240,
+      "absorbedCountryIds": [
+        "004"
+      ]
+    },
+    {
+      "id": "566",
+      "tag": "SOK",
+      "name": "Sokoto Halifeliği & Batı Afrika",
+      "flagCode": "MAL",
+      "color": "#15803D",
+      "ideology": "MONARCHY",
+      "capitalTerritoryId": "566",
+      "treasury": 860,
+      "manpower": 105000,
+      "targetArmy": 52000,
+      "targetGdp": 260,
+      "absorbedCountryIds": [
+        "566"
+      ]
+    },
+    {
+      "id": "834",
+      "tag": "ZAN",
+      "name": "Zanzibar Sultanlığı",
+      "flagCode": "KLV",
+      "color": "#0F766E",
+      "ideology": "MONARCHY",
+      "capitalTerritoryId": "834",
+      "treasury": 740,
+      "manpower": 62000,
+      "targetArmy": 34000,
+      "targetGdp": 210,
+      "absorbedCountryIds": [
+        "834"
+      ]
+    }
+  ],
+  "provinceOwnerOverrides": {
+    "300_SKG": "792",
+    "300_IOA": "792",
+    "300_CRT": "792",
+    "300_LRS": "792",
+    "300_VOL": "792",
+    "300_TRK": "792",
+    "300_KVA": "792",
+    "300_AXD": "792",
+    "300_FLR": "792",
+    "300_KOZ": "792",
+    "300_SER": "792",
+    "300_DRM": "792",
+    "300_KOM": "792",
+    "300_CNI": "792",
+    "300_RET": "792",
+    "300_RHO": "792",
+    "300_LES": "792",
+    "300_CHI": "792",
+    "642_CND": "792",
+    "642_TUL": "792",
+    "688_NIS": "792",
+    "688_NPZ": "792",
+    "688_LES": "792",
+    "688_VRN": "792",
+    "682_JED": "792",
+    "682_MED": "792",
+    "682_TBK": "792",
+    "682_TIF": "792",
+    "682_YNB": "792",
+    "682_DMM": "792",
+    "268_BUS": "792",
+    "887_ADE": "826",
+    "804_IZM2": "642",
+    "498_CAH": "642",
+    "250_SXB": "276",
+    "250_MET": "276",
+    "250_COL": "276",
+    "250_MUL": "276",
+    "643_KGD": "276",
+    "440_KLP": "276",
+    "616_OLS": "276",
+    "616_WRO": "276",
+    "616_SZZ": "276",
+    "616_GDN": "276",
+    "616_POZ": "276",
+    "616_TOR": "276",
+    "616_KTW": "276",
+    "616_BYD": "276",
+    "616_OPO": "276",
+    "616_WLB": "276",
+    "616_LEG": "276",
+    "616_ZGO": "276",
+    "616_GOR": "276",
+    "616_PIL": "276",
+    "616_KOS": "276",
+    "616_SLP": "276",
+    "616_ELB": "276",
+    "616_LSZ": "276",
+    "804_LVV": "040",
+    "804_IVF": "040",
+    "804_TRN": "040",
+    "804_CHV": "040",
+    "804_UZH": "040",
+    "804_MUK": "040",
+    "616_KRK": "040",
+    "616_RZE": "040",
+    "616_PRZ": "040",
+    "616_TAR2": "040",
+    "616_NSZ": "040",
+    "642_CLJ": "040",
+    "642_TSR": "040",
+    "642_SBI": "040",
+    "642_ORA": "040",
+    "642_BRV": "040",
+    "642_ARW": "040",
+    "642_BMR": "040",
+    "642_SAT": "040",
+    "642_BIS": "040",
+    "642_TAR3": "040",
+    "642_ALB2": "040",
+    "642_DEV": "040",
+    "642_RES": "040",
+    "688_NSD": "040",
+    "688_SUB": "040",
+    "688_SOM": "040",
+    "688_ZRN": "040",
+    "688_VRS": "040",
+    "380_TRS": "040",
+    "380_TTN": "040"
+  },
+  "coreOwnerOverrides": {
+    "100": "100",
+    "246": "246",
+    "372": "372",
+    "616": "616",
+    "300_SKG": "300",
+    "300_IOA": "300",
+    "300_CRT": "300",
+    "300_LRS": "300",
+    "070": "070",
+    "008": "008",
+    "250_SXB": "250",
+    "250_MET": "250",
+    "616_POZ": "616",
+    "642_CLJ": "642"
+  },
+  "diplomacy": [
+    {
+      "a": "276",
+      "b": "040",
+      "score": 82,
+      "isAllied": true,
+      "hasTradeAgreement": true,
+      "hasNonAggression": true
+    },
+    {
+      "a": "276",
+      "b": "643",
+      "score": 62,
+      "hasNonAggression": true,
+      "hasTradeAgreement": true
+    },
+    {
+      "a": "040",
+      "b": "643",
+      "score": 45,
+      "hasNonAggression": true
+    },
+    {
+      "a": "792",
+      "b": "818",
+      "score": 58,
+      "isAllied": true,
+      "hasTradeAgreement": true,
+      "hasMilitaryAccess": true
+    },
+    {
+      "a": "792",
+      "b": "642",
+      "score": 25,
+      "hasTradeAgreement": true
+    },
+    {
+      "a": "792",
+      "b": "688",
+      "score": -65
+    },
+    {
+      "a": "792",
+      "b": "499",
+      "score": -72
+    },
+    {
+      "a": "792",
+      "b": "643",
+      "score": -85
+    },
+    {
+      "a": "792",
+      "b": "300",
+      "score": -55
+    },
+    {
+      "a": "792",
+      "b": "826",
+      "score": 54,
+      "hasTradeAgreement": true,
+      "hasNonAggression": true
+    },
+    {
+      "a": "792",
+      "b": "250",
+      "score": 42,
+      "hasTradeAgreement": true
+    },
+    {
+      "a": "643",
+      "b": "688",
+      "score": 82,
+      "isAllied": true,
+      "hasMilitaryAccess": true
+    },
+    {
+      "a": "643",
+      "b": "499",
+      "score": 84,
+      "isAllied": true,
+      "hasMilitaryAccess": true
+    },
+    {
+      "a": "643",
+      "b": "642",
+      "score": 55,
+      "hasNonAggression": true
+    },
+    {
+      "a": "826",
+      "b": "356",
+      "score": 85,
+      "isAllied": true,
+      "hasTradeAgreement": true,
+      "hasMilitaryAccess": true
+    },
+    {
+      "a": "826",
+      "b": "124",
+      "score": 88,
+      "isAllied": true,
+      "hasTradeAgreement": true,
+      "hasMilitaryAccess": true
+    },
+    {
+      "a": "826",
+      "b": "036",
+      "score": 88,
+      "isAllied": true,
+      "hasTradeAgreement": true,
+      "hasMilitaryAccess": true
+    },
+    {
+      "a": "826",
+      "b": "554",
+      "score": 88,
+      "isAllied": true,
+      "hasTradeAgreement": true,
+      "hasMilitaryAccess": true
+    },
+    {
+      "a": "826",
+      "b": "710",
+      "score": 75,
+      "isAllied": true,
+      "hasTradeAgreement": true,
+      "hasMilitaryAccess": true
+    },
+    {
+      "a": "826",
+      "b": "620",
+      "score": 74,
+      "isAllied": true,
+      "hasTradeAgreement": true
+    },
+    {
+      "a": "826",
+      "b": "643",
+      "score": -60
+    },
+    {
+      "a": "276",
+      "b": "250",
+      "score": -80
+    },
+    {
+      "a": "380",
+      "b": "040",
+      "score": -45
+    },
+    {
+      "a": "643",
+      "b": "156",
+      "score": -42
+    },
+    {
+      "a": "392",
+      "b": "156",
+      "score": -45
+    },
+    {
+      "a": "392",
+      "b": "410",
+      "score": -35
+    }
+  ]
+}

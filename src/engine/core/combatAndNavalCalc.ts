@@ -20,6 +20,7 @@ import { computeTechAdvantageModifiers } from "../researchAndAdvantagesEngine";
 import { computeCivilizationLegacyModifiers } from "../civilizationLegacyEngine";
 import { isAtWar } from "./diplomacyHelpers";
 import { computeCompletedRiseEraBonuses } from "./riseAndAssimilationHelpers";
+import { getUnitCompositionTotal } from "./unitHelpers";
 
 export function resolveSeaRegionName(coords: [number, number]): string {
   const [lon, lat] = coords;
@@ -170,20 +171,36 @@ export function computeCombatStrength(
   const terrainMeta =
     TERRAIN_INFO[territory?.terrain || 'OVA'] || TERRAIN_INFO.OVA;
 
-  // Unit composition bonuses (Armor & Air/Drone + Terrain Armor synergy)
+  // Unit composition bonuses across all 9 land unit classes
   const comp = unitComp || territory?.units;
   if (comp) {
-    const total = Math.max(
-      1,
-      (comp.infantry || 0) + (comp.armor || 0) + (comp.airDrone || 0)
-    );
+    const total = Math.max(1, getUnitCompositionTotal(comp));
     const armorShare = (comp.armor || 0) / total;
     const airShare = (comp.airDrone || 0) / total;
+    const pikeShare = (comp.pikeGuard || 0) / total;
+    const skirmShare = (comp.skirmisher || 0) / total;
+    const lightCavShare = (comp.lightCavalry || 0) / total;
+    const heavyCavShare = (comp.heavyCavalry || 0) / total;
+    const siegeShare = (comp.siegeEngine || 0) / total;
+    const medicShare = (comp.fieldMedic || 0) / total;
+
+    const terrainKey = territory?.terrain || 'OVA';
+    const isRoughTerrain =
+      terrainKey === 'DAGLIK' || terrainKey === 'ORMAN';
+    const hasFortress = (territory?.buildings?.fortress || 0) > 0;
     const terrainArmorMod = !isDefender
       ? terrainMeta.armorAttackBonusPct / 100
       : 0;
+
     mult +=
-      armorShare * (0.4 + terrainArmorMod) + airShare * 0.35;
+      armorShare * (0.4 + terrainArmorMod) +
+      airShare * 0.35 +
+      pikeShare * (isDefender ? 0.34 : 0.14) +
+      skirmShare * (isRoughTerrain ? 0.35 : 0.16) +
+      lightCavShare * (!isDefender ? 0.32 : 0.14) +
+      heavyCavShare * (0.58 + terrainArmorMod) +
+      siegeShare * (!isDefender && hasFortress ? 0.82 : 0.45) +
+      medicShare * (isDefender ? 0.2 : 0.12);
   }
 
   if (isDefender) {
@@ -219,13 +236,261 @@ export function computeCombatStrength(
   return Math.max(0.4, mult);
 }
 
+export interface ArmyCombatQualityProfile {
+  /** Combined military technology & army modernization multiplier (1.0 base, up to ~3.5x) */
+  techMultiplier: number;
+  /** Army modernization tier (0..4) */
+  modernizedTier: number;
+  /** Number of unlocked military/combat technologies */
+  militaryTechCount: number;
+  /** Combined discipline multiplier (1.0 = 100% base, up to ~2.1x) */
+  disciplineMultiplier: number;
+  /** Display discipline percentage (e.g. 100, 125, 148) */
+  disciplinePct: number;
+  /** Tactical combat power multiplier (commanders, ruler, legacies, academy, ideology, unit composition, war exhaustion) */
+  combatPowerMultiplier: number;
+  /** Effective morale multiplier (0.35 at 0 morale -> 1.0 at 100 morale, up to 1.15 with high stability/discipline) */
+  moraleMultiplier: number;
+  /** Commander casualty reduction fraction (0..0.35) */
+  casualtyReduction: number;
+  /** Total per-soldier combat quality multiplier (tech * discipline * combatPower * morale) */
+  totalQualityMultiplier: number;
+}
+
+const MILITARY_TECH_BONUSES: Record<string, number> = {
+  mil_1: 0.12,
+  mil_2: 0.18,
+  mil_3: 0.25,
+  mil_5: 0.2,
+  mil_6: 0.25,
+  mil_7: 0.25,
+  mil_8: 0.3,
+  mil_9: 0.3,
+  mil_10: 0.4,
+  mil_11: 0.22,
+  mil_12: 0.28,
+  sci_5b: 0.15,
+};
+
+/**
+ * Computes a comprehensive breakdown of an army's quality:
+ * - Technology (`techMultiplier`: unlocked military techs + modernized army generation)
+ * - Discipline (`disciplineMultiplier`: tech advantages, imperial doctrine legacy, professional army reform, military academy, budget)
+ * - Combat Power (`combatPowerMultiplier`: general, ruler, ideology, unit composition, court advisors, war exhaustion)
+ * - Morale (`moraleMultiplier`: current battle morale & national stability)
+ */
+export function computeArmyCombatQualityProfile(params: {
+  nation: Nation | undefined;
+  units?: UnitComposition;
+  territory?: Territory;
+  isDefender?: boolean;
+  morale?: number;
+}): ArmyCombatQualityProfile {
+  const {
+    nation,
+    units,
+    territory,
+    isDefender = false,
+    morale = 100,
+  } = params;
+
+  if (!nation) {
+    const clampedM = Math.max(0, Math.min(100, morale));
+    const moraleMult = 0.38 + 0.62 * (clampedM / 100);
+    return {
+      techMultiplier: 1,
+      modernizedTier: 0,
+      militaryTechCount: 0,
+      disciplineMultiplier: 1,
+      disciplinePct: 100,
+      combatPowerMultiplier: 1,
+      moraleMultiplier: Number(moraleMult.toFixed(3)),
+      casualtyReduction: 0,
+      totalQualityMultiplier: Number(moraleMult.toFixed(3)),
+    };
+  }
+
+  // 1. Technology & Modernization
+  const unlockedTechs = nation.unlockedTechs || [];
+  let techBonus = 0;
+  let militaryTechCount = 0;
+  for (const tId of unlockedTechs) {
+    if (MILITARY_TECH_BONUSES[tId]) {
+      techBonus += MILITARY_TECH_BONUSES[tId];
+      militaryTechCount += 1;
+    } else if (tId.startsWith('mil_')) {
+      militaryTechCount += 1;
+    }
+  }
+  if (!isDefender && unlockedTechs.includes('mil_5b')) techBonus += 0.2;
+  if (isDefender) {
+    if (unlockedTechs.includes('mil_2b')) techBonus += 0.15;
+    if (unlockedTechs.includes('mil_4')) techBonus += 0.28;
+    if (unlockedTechs.includes('mil_10b')) techBonus += 0.28;
+    if (unlockedTechs.includes('sci_11b')) techBonus += 0.15;
+    if (unlockedTechs.includes('mil_12b')) techBonus += 0.25;
+  }
+
+  const modernizedTier = getNationModernizedTier(nation);
+  if (modernizedTier > 0) {
+    const genInfo = getArmyGenerationInfo(undefined, modernizedTier);
+    techBonus += genInfo.combatBonusPct / 100 + modernizedTier * 0.12;
+  }
+  const techMultiplier = Number(Math.max(0.85, 1 + techBonus).toFixed(3));
+
+  // 2. Discipline
+  const advMods = computeTechAdvantageModifiers(nation);
+  const legMods = computeCivilizationLegacyModifiers(nation);
+  const enactedReforms = nation.enactedReforms || [];
+  const milBudgetDelta = ((nation.budget?.military ?? 25) - 25) * 0.004;
+  const milAcademyDisc = Math.min(0.25, (nation.militaryAcademyTier || 0) * 0.015);
+  const reformDisc = enactedReforms.includes('ref_professional_army') ? 0.15 : 0;
+  const tacticDisc =
+    nation.battleTacticId === 'IRON_DEFENSE' && isDefender
+      ? 0.08
+      : nation.battleTacticId === 'SHOCK_ASSAULT' && !isDefender
+      ? 0.08
+      : nation.battleTacticId === 'CAREFUL_ADVANCE'
+      ? 0.06
+      : 0;
+
+  const disciplineMultiplier = Number(
+    Math.max(
+      0.8,
+      Math.min(
+        2.35,
+        1 +
+          advMods.combatDisciplineDelta +
+          legMods.disciplineDelta +
+          reformDisc +
+          milAcademyDisc +
+          tacticDisc +
+          milBudgetDelta
+      )
+    ).toFixed(3)
+  );
+  const disciplinePct = Math.round(disciplineMultiplier * 100);
+
+  // 3. Tactical Combat Power (Commanders, Ruler, Ideology, Legacies, Unit Composition, Exhaustion)
+  const ideology = IDEOLOGIES[nation.ideology] || IDEOLOGIES.MONARCHY;
+  const rulerMods = getRulerModifiers(nation);
+  const riseBonuses = computeCompletedRiseEraBonuses(nation);
+
+  let powerBonus =
+    ideology.militaryAttackBonus / 100 +
+    riseBonuses.militaryPct / 100 +
+    (isDefender ? legMods.combatDefenseDelta : legMods.combatAttackDelta) +
+    (isDefender ? rulerMods.combatDefenseDelta : rulerMods.combatAttackDelta);
+
+  if (territory?.buildings?.artilleryFoundry) {
+    powerBonus += Math.min(0.35, (territory.buildings.artilleryFoundry || 0) * 0.07);
+  }
+
+  let casualtyReduction = 0;
+  if (nation.activeGeneralId) {
+    const cmd = COMMANDERS.find((c) => c.id === nation.activeGeneralId);
+    if (cmd) {
+      powerBonus += (isDefender ? cmd.defenseBonus : cmd.attackBonus) / 100;
+      casualtyReduction = Math.min(0.35, Math.max(0, (cmd.casualtyReduction || 0) / 100));
+    }
+  }
+
+  if (!isDefender && nation.bannerCalledLordIds?.length) {
+    powerBonus += nation.bannerCalledLordIds.length * 0.12;
+  }
+
+  const terrainMeta =
+    TERRAIN_INFO[territory?.terrain || 'OVA'] || TERRAIN_INFO.OVA;
+  const comp = units || territory?.units;
+  if (comp) {
+    const total = Math.max(1, getUnitCompositionTotal(comp));
+    const armorShare = (comp.armor || 0) / total;
+    const airShare = (comp.airDrone || 0) / total;
+    const pikeShare = (comp.pikeGuard || 0) / total;
+    const skirmShare = (comp.skirmisher || 0) / total;
+    const lightCavShare = (comp.lightCavalry || 0) / total;
+    const heavyCavShare = (comp.heavyCavalry || 0) / total;
+    const siegeShare = (comp.siegeEngine || 0) / total;
+    const medicShare = (comp.fieldMedic || 0) / total;
+
+    const terrainKey = territory?.terrain || 'OVA';
+    const isRoughTerrain =
+      terrainKey === 'DAGLIK' || terrainKey === 'ORMAN';
+    const hasFortress = (territory?.buildings?.fortress || 0) > 0;
+    const terrainArmorMod = !isDefender
+      ? terrainMeta.armorAttackBonusPct / 100
+      : 0;
+    powerBonus +=
+      armorShare * (0.45 + terrainArmorMod) +
+      airShare * 0.55 +
+      pikeShare * (isDefender ? 0.36 : 0.15) +
+      skirmShare * (isRoughTerrain ? 0.36 : 0.18) +
+      lightCavShare * (!isDefender ? 0.34 : 0.15) +
+      heavyCavShare * (0.62 + terrainArmorMod) +
+      siegeShare * (!isDefender && hasFortress ? 0.85 : 0.48) +
+      medicShare * 0.16;
+
+    // Field Medics / Logistics reduce battle casualties up to +18% (capped total at 42%)
+    if (medicShare > 0) {
+      casualtyReduction = Math.min(0.42, casualtyReduction + Math.min(0.18, medicShare * 0.6));
+    }
+  }
+
+  let combatPowerMultiplier = Math.max(0.55, 1 + powerBonus);
+  const warEx = Math.max(0, Math.min(100, nation.warExhaustion || 0));
+  if (warEx > 0) {
+    combatPowerMultiplier *= Math.max(0.58, 1 - (warEx / 100) * 0.42);
+  }
+  combatPowerMultiplier = Number(combatPowerMultiplier.toFixed(3));
+
+  // 4. Battle Morale & Stability Cohesion
+  const clampedMorale = Math.max(0, Math.min(100, morale));
+  const stabilityDelta = ((nation.stability ?? 70) - 70) * 0.002;
+  const moraleMultiplier = Number(
+    Math.max(
+      0.32,
+      Math.min(1.2, 0.35 + 0.65 * (clampedMorale / 100) + stabilityDelta)
+    ).toFixed(3)
+  );
+
+  const totalQualityMultiplier = Number(
+    Math.max(
+      0.35,
+      techMultiplier *
+        disciplineMultiplier *
+        combatPowerMultiplier *
+        moraleMultiplier
+    ).toFixed(3)
+  );
+
+  return {
+    techMultiplier,
+    modernizedTier,
+    militaryTechCount,
+    disciplineMultiplier,
+    disciplinePct,
+    combatPowerMultiplier,
+    moraleMultiplier,
+    casualtyReduction,
+    totalQualityMultiplier,
+  };
+}
+
 export function formatGameDate(
   tick: number,
   modeId?: string,
   hour?: number
 ): string {
   const startYear =
-    modeId === 'EMPIRES_1440' ? 1440 : modeId === 'WW2_1934' ? 1934 : 2026;
+    modeId === 'EMPIRES_1440'
+      ? 1440
+      : modeId === 'EMPIRES_1512'
+      ? 1512
+      : modeId === 'SICK_MAN_1876'
+      ? 1876
+      : modeId === 'WW2_1934'
+      ? 1934
+      : 2026;
   const safeTick = Number.isFinite(tick) ? Math.max(0, Math.floor(tick)) : 0;
   const start = new Date(Date.UTC(startYear, 0, 1));
   start.setUTCDate(start.getUTCDate() + safeTick);

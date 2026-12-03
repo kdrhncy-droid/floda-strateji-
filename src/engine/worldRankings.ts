@@ -1,20 +1,93 @@
-import { ArmyMovement, GameModeId, Nation, Territory } from '../types/game';
-import { computeNationTechMetrics } from '../data/world2026Data';
-import { computeNationEconomySummary } from './simulationEngine';
-import { computeTechAdvantageModifiers } from './researchAndAdvantagesEngine';
 import {
+  ArmyMovement,
+  BuildingType,
+  CivilizationLegacyId,
+  GameModeId,
+  Nation,
+  TechAdvantageId,
+  Territory,
+} from '../types/game';
+import {
+  computeNationTechMetrics,
+  getTechTreeForMode,
+} from '../data/world2026Data';
+import {
+  computeNationEconomySummary,
+  computeNationRegimentStats,
+} from './simulationEngine';
+import {
+  TECH_ADVANTAGES,
+  TECH_ADVANTAGE_MAX_TIER,
+  calculateNationResearchProfile,
+  computeTechAdvantageModifiers,
+  getTechAdvantageTier,
+} from './researchAndAdvantagesEngine';
+import {
+  CIVILIZATION_LEGACIES,
+  CIVILIZATION_LEGACY_MAX_TIER,
   computeCivilizationLegacyModifiers,
   computeNationLegacyBreakdown,
+  getCivilizationLegacyTier,
 } from './civilizationLegacyEngine';
+
+export interface RankingLegacyItem {
+  id: CivilizationLegacyId;
+  name: string;
+  branch: 'ADMINISTRATION' | 'ECONOMY' | 'MILITARY' | 'DIPLOMACY';
+  tier: number;
+  maxTier: number;
+}
+
+export interface RankingAdvantageItem {
+  id: TechAdvantageId;
+  name: string;
+  shortLabel: string;
+  category: 'ECONOMY' | 'MILITARY' | 'ADMINISTRATION' | 'SCIENCE';
+  tier: number;
+  maxTier: number;
+}
+
+export interface NationInvestmentBreakdown {
+  capitalInvestmentTier: number;
+  justicePalaceTier: number;
+  economyInvestmentTier: number;
+  researchInvestmentTier: number;
+  militaryAcademyTier: number;
+  logisticsInvestmentTier: number;
+}
 
 export interface NationPowerRankingEntry {
   nation: Nation;
   ownedCount: number;
   army: number;
+  manpower: number;
+  currentRegiments: number;
+  regimentLimit: number;
+  limitTroops: number;
   gdp: number;
   totalEconomy: number;
+  totalProvinceEconomyInvested: number;
+  totalNationalInvestmentTiers: number;
+  investmentBreakdown: NationInvestmentBreakdown;
+  totalBuildings: number;
+  scienceBuildingLevels: number;
+  economyBuildingLevels: number;
+  militaryBuildingLevels: number;
   techLevel: number;
   maxTechLevel: number;
+  unlockedTechCount: number;
+  totalTechCount: number;
+  monthlyResearch: number;
+  maxMonthlyResearchCap: number;
+  unlockedLegacyTiers: number;
+  maxLegacyTiers: number;
+  unlockedLegacies: RankingLegacyItem[];
+  monthlyLegacyGain: number;
+  techAdvantageTiers: number;
+  maxTechAdvantageTiers: number;
+  techAdvantagePoints: number;
+  unlockedAdvantages: RankingAdvantageItem[];
+  enactedReformsCount: number;
   capitalLevel: number;
   prestige: number;
   score: number;
@@ -26,7 +99,31 @@ export type PowerRankingSortKey =
   | 'ARMY'
   | 'TECH'
   | 'PRESTIGE'
-  | 'CAPITAL';
+  | 'CAPITAL'
+  | 'LEGACY'
+  | 'BUILDINGS';
+
+const BUILDING_KEYS: readonly BuildingType[] = [
+  'factory',
+  'tradeHub',
+  'supplyDepot',
+  'shipyard',
+  'mint',
+  'granary',
+  'school',
+  'highSchool',
+  'university',
+  'observatory',
+  'capitalPalace',
+  'monument',
+  'nationalMuseum',
+  'barracks',
+  'armyHearth',
+  'fortress',
+  'artilleryFoundry',
+  'courthouse',
+  'roadNetwork',
+];
 
 /**
  * Single source of truth for Global Power Rankings used by both the
@@ -41,18 +138,42 @@ export function computeWorldPowerRankings(
 ): NationPowerRankingEntry[] {
   const statsByNation = new Map<
     string,
-    { ownedCount: number; effectiveProvs: number; army: number; gdp: number }
+    {
+      ownedCount: number;
+      effectiveProvs: number;
+      army: number;
+      gdp: number;
+      totalBuildings: number;
+      scienceBuildingLevels: number;
+      economyBuildingLevels: number;
+      militaryBuildingLevels: number;
+      totalProvinceEconomyInvested: number;
+    }
   >();
+  const ensureStat = (nationId: string) => {
+    let st = statsByNation.get(nationId);
+    if (!st) {
+      st = {
+        ownedCount: 0,
+        effectiveProvs: 0,
+        army: 0,
+        gdp: 0,
+        totalBuildings: 0,
+        scienceBuildingLevels: 0,
+        economyBuildingLevels: 0,
+        militaryBuildingLevels: 0,
+        totalProvinceEconomyInvested: 0,
+      };
+      statsByNation.set(nationId, st);
+    }
+    return st;
+  };
   const ownedTerrsByNation = new Map<string, Record<string, Territory>>();
+  const ownedTerrListByNation = new Map<string, Territory[]>();
 
   for (const t of Object.values(territories)) {
     if (!t) continue;
-    const prev = statsByNation.get(t.ownerId) || {
-      ownedCount: 0,
-      effectiveProvs: 0,
-      army: 0,
-      gdp: 0,
-    };
+    const prev = ensureStat(t.ownerId);
     prev.ownedCount += 1;
     prev.effectiveProvs += t.isDenseSubDistrict ? 0.15 : 1;
     prev.army += t.garrison || 0;
@@ -62,29 +183,70 @@ export function computeWorldPowerRankings(
         (t.buildings.factory || 0) * 0.16 +
         (t.buildings.capitalPalace || 0) * 0.15 +
         (t.buildings.nationalMuseum || 0) * 0.1);
-    statsByNation.set(t.ownerId, prev);
+    prev.totalProvinceEconomyInvested += Math.max(0, t.economyInvested || 0);
+
+    const b = t.buildings || {};
+    let provBldSum = 0;
+    for (const k of BUILDING_KEYS) {
+      provBldSum += b[k] || 0;
+    }
+    prev.totalBuildings += provBldSum;
+    prev.scienceBuildingLevels +=
+      (b.school || 0) +
+      (b.highSchool || 0) +
+      (b.university || 0) +
+      (b.observatory || 0);
+    prev.economyBuildingLevels +=
+      (b.factory || 0) +
+      (b.tradeHub || 0) +
+      (b.mint || 0) +
+      (b.granary || 0) +
+      (b.shipyard || 0);
+    prev.militaryBuildingLevels +=
+      (b.barracks || 0) +
+      (b.armyHearth || 0) +
+      (b.fortress || 0) +
+      (b.artilleryFoundry || 0) +
+      (b.supplyDepot || 0);
+
+    if (t.siege?.attackerId && t.siege.attackerTroops > 0) {
+      ensureStat(t.siege.attackerId).army += t.siege.attackerTroops;
+    }
+    if (t.stationedArmies && t.stationedArmies.length > 0) {
+      for (const sa of t.stationedArmies) {
+        if (sa && sa.troops > 0) {
+          ensureStat(sa.ownerId).army += sa.troops;
+        }
+      }
+    }
 
     let bucket = ownedTerrsByNation.get(t.ownerId);
+    let listBucket = ownedTerrListByNation.get(t.ownerId);
     if (!bucket) {
       bucket = {};
       ownedTerrsByNation.set(t.ownerId, bucket);
     }
+    if (!listBucket) {
+      listBucket = [];
+      ownedTerrListByNation.set(t.ownerId, listBucket);
+    }
     bucket[t.id] = t;
+    if (!t.isOccupied) {
+      listBucket.push(t);
+    }
   }
 
   for (const mv of movements) {
     if (!mv) continue;
-    const prev = statsByNation.get(mv.ownerId) || {
-      ownedCount: 0,
-      effectiveProvs: 0,
-      army: 0,
-      gdp: 0,
-    };
-    prev.army += mv.troops || 0;
-    statsByNation.set(mv.ownerId, prev);
+    ensureStat(mv.ownerId).army += mv.troops || 0;
   }
 
   const emptyTerritories: Record<string, Territory> = {};
+  const totalTechCount = getTechTreeForMode(gameMode).length;
+  const maxLegacyTiers =
+    CIVILIZATION_LEGACIES.length * CIVILIZATION_LEGACY_MAX_TIER;
+  const maxTechAdvantageTiers =
+    TECH_ADVANTAGES.length * TECH_ADVANTAGE_MAX_TIER;
 
   return Object.values(nations)
     .filter((n) => !n.isEliminated)
@@ -94,50 +256,158 @@ export function computeWorldPowerRankings(
         effectiveProvs: 0,
         army: 0,
         gdp: 0,
+        totalBuildings: 0,
+        scienceBuildingLevels: 0,
+        economyBuildingLevels: 0,
+        militaryBuildingLevels: 0,
+        totalProvinceEconomyInvested: 0,
       };
       const nationTerrs = ownedTerrsByNation.get(n.id) || emptyTerritories;
-      const metrics = computeNationTechMetrics(n, nationTerrs, gameMode);
+      const nationTerrList = ownedTerrListByNation.get(n.id) || [];
+
+      const researchProfile = calculateNationResearchProfile({
+        nation: n,
+        territories,
+        pregroupedOwnedTerritories: nationTerrList,
+        gameMode,
+      });
+      const metrics = computeNationTechMetrics(
+        n,
+        nationTerrs,
+        gameMode,
+        researchProfile.dailyResearch
+      );
       const econSum = computeNationEconomySummary(n, nationTerrs);
       const advMods = computeTechAdvantageModifiers(n);
       const legMods = computeCivilizationLegacyModifiers(n);
       const legBreak = computeNationLegacyBreakdown(n, nationTerrs);
-      // Pure industrial & trade output (no idle treasury inflation!)
-      const economyScore = Math.round(econSum.totalEconomy * 2.15);
-      const armyScore = Math.round(st.army / 155 + (n.manpower || 0) / 1600);
+      const regStats = computeNationRegimentStats(n, nationTerrs, st.army);
+
+      const unlockedLegacies: RankingLegacyItem[] = CIVILIZATION_LEGACIES.map(
+        (leg) => ({
+          id: leg.id,
+          name: leg.name,
+          branch: leg.branch,
+          tier: getCivilizationLegacyTier(n, leg.id),
+          maxTier: leg.maxTier,
+        })
+      )
+        .filter((item) => item.tier > 0)
+        .sort((a, b) => b.tier - a.tier || a.name.localeCompare(b.name, 'tr'));
+
+      const unlockedAdvantages: RankingAdvantageItem[] = TECH_ADVANTAGES.map(
+        (adv) => ({
+          id: adv.id,
+          name: adv.name,
+          shortLabel: adv.shortLabel,
+          category: adv.category,
+          tier: getTechAdvantageTier(n, adv.id),
+          maxTier: adv.maxTier,
+        })
+      )
+        .filter((item) => item.tier > 0)
+        .sort((a, b) => b.tier - a.tier || a.name.localeCompare(b.name, 'tr'));
+
+      const investmentBreakdown: NationInvestmentBreakdown = {
+        capitalInvestmentTier: Math.max(0, Math.floor(n.capitalInvestmentTier ?? 0)),
+        justicePalaceTier: Math.max(0, Math.floor(n.justicePalaceTier ?? 0)),
+        economyInvestmentTier: Math.max(0, Math.floor(n.economyInvestmentTier ?? 0)),
+        researchInvestmentTier: Math.max(0, Math.floor(n.researchInvestmentTier ?? 0)),
+        militaryAcademyTier: Math.max(0, Math.floor(n.militaryAcademyTier ?? 0)),
+        logisticsInvestmentTier: Math.max(0, Math.floor(n.logisticsInvestmentTier ?? 0)),
+      };
+      const totalNationalInvestmentTiers =
+        investmentBreakdown.capitalInvestmentTier +
+        investmentBreakdown.justicePalaceTier +
+        investmentBreakdown.economyInvestmentTier +
+        investmentBreakdown.researchInvestmentTier +
+        investmentBreakdown.militaryAcademyTier +
+        investmentBreakdown.logisticsInvestmentTier;
+
+      const unlockedTechCount = (n.unlockedTechs || []).length;
+      const enactedReformsCount = (n.enactedReforms || []).length;
+
+      // Multi-pillar Global Power Score:
+      // 1. Economy & Provincial Investments
+      const economyScore = Math.round(
+        econSum.totalEconomy * 2.1 + st.totalProvinceEconomyInvested * 1.4
+      );
+      // 2. All 6 Permanent National Institutions
+      const investmentScore = Math.round(totalNationalInvestmentTiers * 42);
+      // 3. Constructed Infrastructure (all building levels built across provinces)
+      const buildingsScore = Math.round(
+        st.totalBuildings * 16 + Math.sqrt(st.totalBuildings) * 18
+      );
+      // 4. Standing Army, Reserve Manpower & Regiment Limit
+      const armyScore = Math.round(
+        st.army / 155 + (n.manpower || 0) / 1600 + regStats.regimentLimit * 1.8
+      );
+      // 5. Technology Level, Unlocked Research, Monthly Research Output & Tech Advantage Points
       const techScore = Math.round(
-        metrics.techLevel * 145 +
-          advMods.totalSpentTiers * 48 +
+        metrics.techLevel * 135 +
+          unlockedTechCount * 22 +
+          researchProfile.effectiveMonthlyResearch * 2.2 +
+          advMods.totalSpentTiers * 52 +
           Math.max(0, n.startingResearchCapBonus ?? 0) * 4.5
       );
+      // 6. Civilization Legacies, Monthly Legacy Income & State Reforms
       const legacyScore = Math.round(
-        legMods.totalUnlockedLegacyTiers * 65 +
-          legBreak.monthlyLegacyGain * 45 +
-          (n.economyInvestmentTier || 0) * 35 +
-          (n.researchInvestmentTier || 0) * 35
+        legMods.totalUnlockedLegacyTiers * 68 +
+          legBreak.totalMonthlyLegacy * 45 +
+          enactedReformsCount * 32
       );
-      const prestigeScore = Math.round(metrics.prestige * 1.1);
-      // Dampen sprawling empty colonial province counts above 24 provinces
+      // 7. Prestige
+      const prestigeScore = Math.round(metrics.prestige * 1.0);
+      // 8. Capital Tier & Dampened Territory Count
       const dampedTerritoryScore =
         Math.min(24, st.effectiveProvs) * 34 +
         Math.sqrt(Math.max(0, st.effectiveProvs - 24)) * 90;
       const capitalTerritoryScore = Math.round(
-        metrics.capitalLevel * 105 + dampedTerritoryScore
+        metrics.capitalLevel * 100 + dampedTerritoryScore
       );
+
       const score =
         economyScore +
+        investmentScore +
+        buildingsScore +
         armyScore +
         techScore +
         legacyScore +
         prestigeScore +
         capitalTerritoryScore;
+
       return {
         nation: n,
         ownedCount: st.ownedCount,
         army: st.army,
+        manpower: Math.round(n.manpower || 0),
+        currentRegiments: regStats.currentRegiments,
+        regimentLimit: regStats.regimentLimit,
+        limitTroops: regStats.limitTroops,
         gdp: st.gdp,
         totalEconomy: econSum.totalEconomy,
+        totalProvinceEconomyInvested: Math.round(st.totalProvinceEconomyInvested),
+        totalNationalInvestmentTiers,
+        investmentBreakdown,
+        totalBuildings: st.totalBuildings,
+        scienceBuildingLevels: st.scienceBuildingLevels,
+        economyBuildingLevels: st.economyBuildingLevels,
+        militaryBuildingLevels: st.militaryBuildingLevels,
         techLevel: metrics.techLevel,
         maxTechLevel: metrics.maxTechLevel,
+        unlockedTechCount,
+        totalTechCount,
+        monthlyResearch: researchProfile.effectiveMonthlyResearch,
+        maxMonthlyResearchCap: researchProfile.maxMonthlyResearchCap,
+        unlockedLegacyTiers: legMods.totalUnlockedLegacyTiers,
+        maxLegacyTiers,
+        unlockedLegacies,
+        monthlyLegacyGain: legBreak.totalMonthlyLegacy,
+        techAdvantageTiers: advMods.totalSpentTiers,
+        maxTechAdvantageTiers,
+        techAdvantagePoints: Math.max(0, Math.floor(n.techAdvantagePoints ?? 0)),
+        unlockedAdvantages,
+        enactedReformsCount,
         capitalLevel: metrics.capitalLevel,
         prestige: metrics.prestige,
         score,
@@ -146,16 +416,34 @@ export function computeWorldPowerRankings(
     .sort((a, b) => {
       if (sortBy === 'GDP')
         return b.totalEconomy - a.totalEconomy || b.score - a.score;
-      if (sortBy === 'ARMY') return b.army - a.army;
+      if (sortBy === 'ARMY')
+        return b.army - a.army || b.regimentLimit - a.regimentLimit || b.score - a.score;
       if (sortBy === 'TECH')
-        return b.techLevel - a.techLevel || b.score - a.score;
+        return (
+          b.techLevel - a.techLevel ||
+          b.monthlyResearch - a.monthlyResearch ||
+          b.techAdvantageTiers - a.techAdvantageTiers ||
+          b.score - a.score
+        );
       if (sortBy === 'PRESTIGE')
         return b.prestige - a.prestige || b.score - a.score;
       if (sortBy === 'CAPITAL')
         return (
-          b.capitalLevel * 10 +
-            b.ownedCount -
-            (a.capitalLevel * 10 + a.ownedCount) || b.score - a.score
+          b.ownedCount - a.ownedCount ||
+          b.capitalLevel - a.capitalLevel ||
+          b.score - a.score
+        );
+      if (sortBy === 'LEGACY')
+        return (
+          b.unlockedLegacyTiers - a.unlockedLegacyTiers ||
+          b.techAdvantageTiers - a.techAdvantageTiers ||
+          b.score - a.score
+        );
+      if (sortBy === 'BUILDINGS')
+        return (
+          b.totalBuildings - a.totalBuildings ||
+          b.totalNationalInvestmentTiers - a.totalNationalInvestmentTiers ||
+          b.score - a.score
         );
       return b.score - a.score;
     });

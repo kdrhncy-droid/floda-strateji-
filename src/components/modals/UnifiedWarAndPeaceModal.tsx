@@ -10,6 +10,9 @@ import {
   Users,
   CheckCircle2,
   AlertTriangle,
+  Compass,
+  Search,
+  UserCheck,
 } from "lucide-react";
 import {
   ActiveBattle,
@@ -20,6 +23,7 @@ import {
   SeaArmy,
   Territory,
 } from "../../types/game";
+import type { GeoCountryFeature } from "../../engine/core/worldTypes";
 import { NationFlagCanvasBadge } from "../../map/nationFlagRenderer";
 import {
   calculateProjectedPeaceAE,
@@ -29,13 +33,17 @@ import {
 import {
   calculateProvincePeaceScoreCost,
   calculateWarPeaceBudget,
+  computeBorderProximities,
+  PEACE_TERRITORY_DEMAND_MIN_SCORE,
   PeaceConferenceRequest,
   pickBudgetFittingPeaceProvinces,
+  suggestBorderNearestPeaceProvinces,
 } from "../../engine/diplomacyAndWarActions";
 import { sound } from "../../utils/soundEngine";
 import { formatTroopsShort } from "../../utils/formatters";
 import { useAccessibleDialog } from "../../hooks/useAccessibleDialog";
 import { AoH3GlyphSvg, AoH3MenuBanner } from "../illustrations/AoH3Illustrations";
+import { PeaceTheaterMap } from "./PeaceTheaterMap";
 
 export interface UnifiedWarAndPeaceModalProps {
   war: ActiveWar;
@@ -43,6 +51,7 @@ export interface UnifiedWarAndPeaceModalProps {
   playerNationId: string;
   nations: Record<string, Nation>;
   territories: Record<string, Territory>;
+  features?: GeoCountryFeature[];
   relations: Record<string, DiplomaticRelation>;
   movements: ArmyMovement[];
   battles?: ActiveBattle[];
@@ -60,6 +69,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
   playerNationId,
   nations,
   territories,
+  features = [],
   relations,
   movements,
   battles = [],
@@ -78,8 +88,10 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
   );
 
   const {
+    signedWarScore,
     warBalanceScore,
     occupiedEnemyProvinces,
+    playerOccupiedEnemyProvinces,
     claimableEnemyProvinces,
     availableBudget,
     enemyNationId,
@@ -102,6 +114,14 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
     [playerNationId, isPlayerAttackerSide, war.attackers, war.defenders]
   );
 
+  const warAllies = useMemo(
+    () =>
+      playerSideIds
+        .filter((id) => id !== playerNationId && nations[id] && !nations[id].isEliminated)
+        .map((id) => nations[id]),
+    [playerSideIds, playerNationId, nations]
+  );
+
   const victorProvinceCount = useMemo(
     () =>
       Object.values(territories).filter(
@@ -114,21 +134,19 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
     [territories, playerNationId]
   );
 
-  // Default selection: pre-select occupied enemy provinces that fit within `availableBudget`
-  const [selectedTerritoryIds, setSelectedTerritoryIds] = useState<string[]>(() =>
-    pickBudgetFittingPeaceProvinces({
-      claimableEnemyProvinces,
-      playerSideIds,
-      victorNation: playerNation,
-      enemyNation,
-      availableBudget,
-      victorProvinceCount,
-      onlyOccupied: true,
-    })
-  );
+  // Start clean so player chooses either hand-picked provinces or clicks "Öner"
+  const [selectedTerritoryIds, setSelectedTerritoryIds] = useState<string[]>([]);
+  // Default FALSE so conquering alongside an ally never silently hands everything to the ally
+  const [grantAllyOccupationsToAllies, setGrantAllyOccupationsToAllies] =
+    useState<boolean>(false);
+  const [recipientByTerritoryId, setRecipientByTerritoryId] = useState<
+    Record<string, string>
+  >({});
+  const [provinceSearch, setProvinceSearch] = useState<string>("");
   const [demandVassal, setDemandVassal] = useState<boolean>(false);
   const [demandTribute, setDemandTribute] = useState<boolean>(false);
   const [demandReparations, setDemandReparations] = useState<boolean>(false);
+
   const enemySideIds = useMemo(
     () =>
       Array.from(
@@ -140,7 +158,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
     [enemyNationId, isPlayerAttackerSide, war.attackers, war.defenders]
   );
 
-  // Sum ALL active forces per nation: garrisons, marching armies, besieging armies, field battle attackers, and fleets!
+  // Sum ALL active forces per nation: garrisons, marching armies, besieging armies, field battle attackers, and fleets
   const armyByNation = useMemo(() => {
     const map: Record<string, number> = {};
     const battleTerrIds = new Set(battles.map((b) => b.territoryId));
@@ -244,12 +262,31 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
     tick,
   ]);
 
-  // Enrich claimable enemy provinces with development score & AoH3 relative warscore point cost
+  // Border proximities from player homeland so border-adjacent provinces clearly stand out
+  const borderProximities = useMemo(() => {
+    const anchorIds = Object.values(territories)
+      .filter((t) => t && t.ownerId === playerNationId && !t.isOccupied)
+      .map((t) => t.id);
+    return computeBorderProximities(anchorIds, territories);
+  }, [territories, playerNationId]);
+
+  const borderHopMap = useMemo(() => {
+    const map: Record<string, number> = {};
+    borderProximities.forEach((v, k) => {
+      map[k] = v.hopDist;
+    });
+    return map;
+  }, [borderProximities]);
+
+  // Enrich claimable enemy provinces with border distance, occupier, dev score & peace point cost
   const provinceEntries = useMemo(() => {
     return claimableEnemyProvinces
       .map((terr) => {
         const isOccupiedByUs =
           playerSideIds.includes(terr.ownerId) && Boolean(terr.isOccupied);
+        const isOccupiedByPlayer =
+          terr.ownerId === playerNationId && Boolean(terr.isOccupied);
+        const isOccupiedByAlly = isOccupiedByUs && !isOccupiedByPlayer;
         const dev = calculateProvinceDevelopment(terr, enemyNation);
         const pointCost = calculateProvincePeaceScoreCost(
           terr,
@@ -261,31 +298,106 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
             defeatedProvinceCount: claimableEnemyProvinces.length,
           }
         );
+        const prox = borderProximities.get(terr.id) ?? {
+          hopDist: Number.POSITIVE_INFINITY,
+          minGeoDist: Number.POSITIVE_INFINITY,
+        };
         return {
           territory: terr,
           isOccupiedByUs,
+          isOccupiedByPlayer,
+          isOccupiedByAlly,
           devScore: dev.developmentScore,
           pointCost,
+          hopDist: prox.hopDist,
+          minGeoDist: prox.minGeoDist,
         };
       })
       .sort((a, b) => {
-        if (a.isOccupiedByUs !== b.isOccupiedByUs) {
-          return a.isOccupiedByUs ? -1 : 1;
+        if (a.hopDist !== b.hopDist) return a.hopDist - b.hopDist;
+        if (Math.abs(a.minGeoDist - b.minGeoDist) > 1e-4) {
+          return a.minGeoDist - b.minGeoDist;
+        }
+        if (a.isOccupiedByPlayer !== b.isOccupiedByPlayer) {
+          return a.isOccupiedByPlayer ? -1 : 1;
         }
         return a.pointCost - b.pointCost;
       });
   }, [
     claimableEnemyProvinces,
     playerSideIds,
+    playerNationId,
     enemyNation,
     playerNation,
     victorProvinceCount,
+    borderProximities,
   ]);
 
+  const provinceCostMap = useMemo(() => {
+    const m: Record<string, number> = {};
+    for (const item of provinceEntries) {
+      m[item.territory.id] = item.pointCost;
+    }
+    return m;
+  }, [provinceEntries]);
+
+  const canDemandTerritory = warBalanceScore >= PEACE_TERRITORY_DEMAND_MIN_SCORE;
+  const effectivePeaceScore = Math.max(warBalanceScore, signedWarScore);
+
   const validSelectedIds = useMemo(() => {
+    if (!canDemandTerritory) return [];
     const validSet = new Set(provinceEntries.map((p) => p.territory.id));
     return selectedTerritoryIds.filter((id) => validSet.has(id));
-  }, [selectedTerritoryIds, provinceEntries]);
+  }, [selectedTerritoryIds, provinceEntries, canDemandTerritory]);
+
+  const resolveRecipientForProvince = (terr: Territory): string => {
+    if (!isPlayerWarLeader && allyWarLeaderId) {
+      return terr.ownerId === playerNationId ? playerNationId : allyWarLeaderId;
+    }
+    const requested = recipientByTerritoryId[terr.id];
+    if (requested === playerNationId) return playerNationId;
+    if (
+      requested &&
+      playerSideIds.includes(requested) &&
+      nations[requested] &&
+      !nations[requested].isEliminated
+    ) {
+      return requested;
+    }
+    if (
+      grantAllyOccupationsToAllies &&
+      terr.isOccupied &&
+      terr.ownerId !== playerNationId &&
+      playerSideIds.includes(terr.ownerId) &&
+      !nations[terr.ownerId]?.isEliminated
+    ) {
+      return terr.ownerId;
+    }
+    return playerNationId;
+  };
+
+  const { playerAssignedIds, allyAssignedCount } = useMemo(() => {
+    const pIds: string[] = [];
+    let aCount = 0;
+    for (const id of validSelectedIds) {
+      const t = territories[id];
+      if (!t) continue;
+      if (resolveRecipientForProvince(t) === playerNationId) {
+        pIds.push(id);
+      } else {
+        aCount++;
+      }
+    }
+    return { playerAssignedIds: pIds, allyAssignedCount: aCount };
+  }, [
+    validSelectedIds,
+    territories,
+    recipientByTerritoryId,
+    grantAllyOccupationsToAllies,
+    playerNationId,
+    isPlayerWarLeader,
+    allyWarLeaderId,
+  ]);
 
   const isFullAnnexSelected =
     provinceEntries.length > 0 &&
@@ -327,27 +439,44 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
     rawTerritoryCost + vassalCost + tributeCost + reparationsCost;
 
   const isOverBudget = totalSpentPoints > availableBudget;
-  const canSignDemands = totalSpentPoints > 0 && !isOverBudget;
+  const hasTerritoryDemand = validSelectedIds.length > 0;
+  const canSignDemands =
+    totalSpentPoints > 0 &&
+    !isOverBudget &&
+    effectivePeaceScore >= 25 &&
+    (!hasTerritoryDemand || canDemandTerritory);
 
   const peaceAE = useMemo(
     () =>
       calculateProjectedPeaceAE({
         territories,
-        demandedTerritoryIds: validSelectedIds,
-        isFullAnnex: isFullAnnexSelected,
+        demandedTerritoryIds: playerAssignedIds,
+        isFullAnnex: isFullAnnexSelected && playerAssignedIds.length > 0,
         demandVassal: demandVassal && !isFullAnnexSelected,
         conquerorNation: playerNation,
       }),
     [
       territories,
-      validSelectedIds,
+      playerAssignedIds,
       isFullAnnexSelected,
       demandVassal,
       playerNation,
     ]
   );
 
+  const filteredProvinceEntries = useMemo(() => {
+    const q = provinceSearch.trim().toLocaleLowerCase("tr-TR");
+    if (!q) return provinceEntries;
+    return provinceEntries.filter((e) =>
+      e.territory.name.toLocaleLowerCase("tr-TR").includes(q)
+    );
+  }, [provinceEntries, provinceSearch]);
+
   const toggleProvinceDemand = (territoryId: string) => {
+    if (!canDemandTerritory) {
+      sound.playClick();
+      return;
+    }
     sound.playClick();
     setSelectedTerritoryIds((prev) =>
       prev.includes(territoryId)
@@ -356,12 +485,40 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
     );
   };
 
-  const selectAllOccupied = () => {
+  const handleSuggestNearest = () => {
+    if (!canDemandTerritory) {
+      sound.playClick();
+      return;
+    }
+    sound.playClick();
+    const suggested = suggestBorderNearestPeaceProvinces({
+      claimableEnemyProvinces,
+      allTerritories: territories,
+      playerNationId,
+      playerSideIds,
+      victorNation: playerNation,
+      enemyNation,
+      availableBudget,
+      victorProvinceCount,
+      onlyOccupied: false,
+    });
+    setSelectedTerritoryIds(suggested);
+    setDemandVassal(false);
+  };
+
+  const selectPlayerOccupied = () => {
+    if (!canDemandTerritory) {
+      sound.playClick();
+      return;
+    }
     sound.playClick();
     setSelectedTerritoryIds(
       pickBudgetFittingPeaceProvinces({
-        claimableEnemyProvinces,
-        playerSideIds,
+        claimableEnemyProvinces:
+          playerOccupiedEnemyProvinces.length > 0
+            ? playerOccupiedEnemyProvinces
+            : claimableEnemyProvinces,
+        playerSideIds: [playerNationId],
         victorNation: playerNation,
         enemyNation,
         availableBudget,
@@ -372,14 +529,20 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
   };
 
   const selectFullAnnexation = () => {
+    if (!canDemandTerritory) {
+      sound.playClick();
+      return;
+    }
     sound.playClick();
     if (fullEnemyCost <= availableBudget) {
       setSelectedTerritoryIds(provinceEntries.map((p) => p.territory.id));
       setDemandVassal(false);
     } else {
       setSelectedTerritoryIds(
-        pickBudgetFittingPeaceProvinces({
+        suggestBorderNearestPeaceProvinces({
           claimableEnemyProvinces,
+          allTerritories: territories,
+          playerNationId,
           playerSideIds,
           victorNation: playerNation,
           enemyNation,
@@ -389,6 +552,21 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
         })
       );
       setDemandVassal(false);
+    }
+  };
+
+  const cycleProvinceRecipient = (terr: Territory) => {
+    if (!isPlayerWarLeader || warAllies.length === 0) return;
+    sound.playClick();
+    const options = [playerNationId, ...warAllies.map((a) => a.id)];
+    const current = resolveRecipientForProvince(terr);
+    const idx = options.indexOf(current);
+    const nextRecip = options[(idx + 1) % options.length];
+    setRecipientByTerritoryId((prev) => ({ ...prev, [terr.id]: nextRecip }));
+    if (canDemandTerritory && !validSelectedIds.includes(terr.id)) {
+      setSelectedTerritoryIds((prev) =>
+        prev.includes(terr.id) ? prev : [...prev, terr.id]
+      );
     }
   };
 
@@ -409,7 +587,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
         aria-modal="true"
         aria-labelledby="unified-war-modal-title"
         tabIndex={-1}
-        className="w-full max-w-4xl max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] bg-[#14110e] border border-[#caa15a]/50 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[#f3ead7]"
+        className="w-full max-w-5xl max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] bg-[#14110e] border border-[#caa15a]/50 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[#f3ead7]"
       >
         {/* Top Header + Active War Switcher */}
         <div className="px-3.5 sm:px-5 py-2.5 sm:py-3 bg-[#17120d] border-b border-[#caa15a]/35 flex flex-wrap items-center justify-between gap-2 shrink-0">
@@ -436,10 +614,10 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                 id="unified-war-modal-title"
                 className="font-display font-bold text-sm sm:text-base text-[#faf3e3] truncate"
               >
-                {war.name.replace(/\s*\((1440|2026)\)\s*/g, '')}
+                {war.name.replace(/\s*\((1440|2026)\)\s*/g, "")}
               </h2>
               <p className="text-[11px] text-[#c5b79e]">
-                Tek Merkezli Savaş Masası & Savaş Puanı Bütçeli Barış Konferansı
+                Barış Konferansı · Savaş Skoru yalnızca alınan toprağa göre hesaplanır (%90+ şartı)
               </p>
             </div>
           </div>
@@ -473,37 +651,40 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
           </div>
         </div>
 
-        {/* Live Power Balance & War Score Strip */}
+        {/* Live Power Balance & Territory-Only War Score Strip */}
         <div className="px-4 py-2.5 bg-[#1b1510] border-b border-[#caa15a]/25 space-y-1.5 shrink-0">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-bold text-[#e0b86e] inline-flex items-center gap-1.5">
               <AoH3GlyphSvg name="shield" className="w-3.5 h-3.5 shrink-0" />
               <span>
-                Bizim Cephe: {formatTroopsShort(ourTotalArmy)} Asker · Kayıp:{' '}
+                Bizim Cephe: {formatTroopsShort(ourTotalArmy)} Asker · Kayıp:{" "}
                 {formatTroopsShort(ourCasualties)}
               </span>
             </span>
             <span
+              data-testid="war-balance-score-badge"
               className={`px-2.5 py-0.5 rounded-lg font-mono-num font-extrabold text-xs border ${
-                displayScore > 0
-                  ? 'bg-[#241c13] border-[#caa15a]/55 text-[#e0b86e]'
+                displayScore >= PEACE_TERRITORY_DEMAND_MIN_SCORE
+                  ? "bg-emerald-950/80 border-emerald-500/60 text-emerald-200"
+                  : displayScore > 0
+                  ? "bg-[#241c13] border-[#caa15a]/55 text-[#e0b86e]"
                   : displayScore < 0
-                  ? 'bg-rose-950/75 border-rose-500/55 text-rose-200'
-                  : 'bg-[#14100c] border-[#caa15a]/40 text-[#f3ead7]'
+                  ? "bg-rose-950/75 border-rose-500/55 text-rose-200"
+                  : "bg-[#14100c] border-[#caa15a]/40 text-[#f3ead7]"
               }`}
             >
-              Savaş Skoru: {displayScore > 0 ? `+${displayScore}%` : `${displayScore}%`} · İşgalimiz:{' '}
-              {occupiedEnemyProvinces.length}/{claimableEnemyProvinces.length} Şehir
+              Toprak Skoru: {displayScore > 0 ? `+${displayScore}%` : `${displayScore}%`} · İşgal:{" "}
+              {occupiedEnemyProvinces.length}/{claimableEnemyProvinces.length} Şehir (Toprak Şartı: %90+)
             </span>
             <span className="font-bold text-rose-300 inline-flex items-center gap-1.5">
               <AoH3GlyphSvg name="sword" className="w-3.5 h-3.5 shrink-0" />
               <span>
-                Karşı Cephe: {formatTroopsShort(enemyTotalArmy)} Asker · Kayıp:{' '}
+                Karşı Cephe: {formatTroopsShort(enemyTotalArmy)} Asker · Kayıp:{" "}
                 {formatTroopsShort(enemyCasualties)}
               </span>
             </span>
           </div>
-          <div className="w-full h-2.5 rounded-full bg-rose-900/70 overflow-hidden flex border border-black/50">
+          <div className="w-full h-2.5 rounded-md bg-rose-900/70 overflow-hidden flex border border-black/50">
             <div
               className="h-full bg-gradient-to-r from-[#8f6a34] to-[#e0b86e] transition-all duration-300"
               style={{ width: `${ourBarWidthPct}%` }}
@@ -515,24 +696,23 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
           </div>
         </div>
 
-        {/* Scrollable Content: Coalitions, Call Allies, and Point-Budget Peace Conference */}
+        {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-4 text-xs">
           <AoH3MenuBanner
             artKey="FORTRESS"
             branch="MILITARY"
-            title={war.name.replace(/\s*\((1440|2026)\)\s*/g, '')}
-            subtitle={`Savaş Skoru ${displayScore > 0 ? `+${displayScore}%` : `${displayScore}%`} · İşgal ${occupiedEnemyProvinces.length}/${claimableEnemyProvinces.length}`}
+            title={war.name.replace(/\s*\((1440|2026)\)\s*/g, "")}
+            subtitle={`Alınan Toprak Skoru ${displayScore > 0 ? `+${displayScore}%` : `${displayScore}%`} · İşgal ${occupiedEnemyProvinces.length}/${claimableEnemyProvinces.length}`}
             icon="sword"
           />
 
           {/* 1. War Coalitions & Call Ally Bar */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {/* Our Coalition + Call Ally */}
             <div className="p-3 rounded-xl bg-[#1b1510] border border-[#caa15a]/40 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-[#e0b86e] flex items-center gap-1.5">
                   <Shield className="w-3.5 h-3.5" />
-                  <span>Bizim Cephe & Müttefikler ({playerSideIds.length})</span>
+                  <span>Bizim Cephe &amp; Müttefikler ({playerSideIds.length})</span>
                 </span>
                 <span className="text-[11px] font-mono-num text-[#f3ead7]">
                   Güç Oranı: %{ourPowerPct}
@@ -555,7 +735,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                         height={12}
                       />
                       <span className="font-bold text-[#f3ead7] text-[11px]">
-                        {nat.name.replace(/\s*\((1440|2026)\)\s*$/, '')}
+                        {nat.name.replace(/\s*\((1440|2026)\)\s*$/, "")}
                       </span>
                       <span className="text-[10px] font-mono-num text-[#e0b86e]">
                         {formatTroopsShort(armyByNation[nId] || 0)}
@@ -587,7 +767,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                           height={11}
                         />
                         <AoH3GlyphSvg name="horn" className="w-3 h-3 text-[#e0b86e]" />
-                        <span>{ally.name.replace(/\s*\((1440|2026)\)\s*$/, '')} Çağır</span>
+                        <span>{ally.name.replace(/\s*\((1440|2026)\)\s*$/, "")} Çağır</span>
                       </button>
                     ))}
                   </div>
@@ -595,12 +775,11 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
               )}
             </div>
 
-            {/* Enemy Coalition */}
             <div className="p-3 rounded-xl bg-rose-950/20 border border-rose-500/35 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-rose-300 flex items-center gap-1.5">
                   <Swords className="w-3.5 h-3.5" />
-                  <span>Karşı Cephe & Müttefikleri ({enemySideIds.length})</span>
+                  <span>Karşı Cephe &amp; Müttefikleri ({enemySideIds.length})</span>
                 </span>
                 <span className="text-[11px] font-mono-num text-rose-200">
                   Güç Oranı: %{100 - ourPowerPct}
@@ -623,7 +802,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                         height={12}
                       />
                       <span className="font-bold text-white text-[11px]">
-                        {nat.name.replace(/\s*\((1440|2026)\)\s*$/, '')}
+                        {nat.name.replace(/\s*\((1440|2026)\)\s*$/, "")}
                       </span>
                       <span className="text-[10px] font-mono-num text-rose-300">
                         {formatTroopsShort(armyByNation[nId] || 0)}
@@ -643,92 +822,168 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                   <Handshake className="w-4 h-4 text-[#caa15a]" />
                   <span>
                     {isPlayerWarLeader
-                      ? 'Savaş Puanı Bütçeli Barış Konferansı'
+                      ? "Barış Konferansı & Toprak Paylaşımı"
                       : `Müttefik Koalisyon Savaşı (Lider: ${
                           (allyWarLeaderId &&
                             nations[allyWarLeaderId]?.name.replace(
                               /\s*\((1440|2026)\)\s*$/,
-                              ''
+                              ""
                             )) ||
-                          'Müttefik'
+                          "Müttefik"
                         })`}
                   </span>
                 </h3>
                 <p className="text-[11px] text-[#c5b79e]">
                   {isPlayerWarLeader ? (
                     <>
-                      Savaş puanı bütçeniz kadar ana hedef{' '}
-                      <strong className="text-[#f3ead7]">
-                        {enemyNation.name.replace(/\s*\((1440|2026)\)\s*$/, '')}
-                      </strong>{' '}
-                      şehirlerini talep edebilirsiniz (müttefiklerin işgal ettiği şehirler ilgili müttefike verilir).
+                      İstediğiniz toprakları haritadan/listeden tek tek seçebilir veya{" "}
+                      <strong className="text-[#e0b86e]">Öner</strong> ile sınırınıza en yakın eyaletleri seçebilirsiniz. Müttefike toprak verilip verilmeyeceğini siz belirlersiniz.
                     </>
                   ) : (
                     <>
-                      Bu savaşın lideri müttefikinizdir ve barış antlaşmasını müttefik lider sonuçlandırır. Dilerseniz yalnızca bizzat işgal ettiğiniz şehirleri talep edebilir veya istediğiniz an <strong>Ayrı Ateşkes</strong> ile savaştan çekilebilirsiniz.
+                      Bu savaşın lideri müttefikinizdir. İsterseniz kendi işgal ettiğiniz şehirleri talep edebilir veya <strong>Ayrı Ateşkes</strong> ile çıkabilirsiniz.
                     </>
                   )}
                 </p>
               </div>
 
-              {/* Spent / Available War Score Budget Pill */}
               <div
                 className={`px-3 py-1.5 rounded-xl border font-mono-num font-bold text-xs flex items-center gap-2 ${
                   isOverBudget
-                    ? 'bg-rose-950/90 border-rose-500 text-rose-200'
+                    ? "bg-rose-950/90 border-rose-500 text-rose-200"
                     : totalSpentPoints > 0
-                    ? 'bg-[#251d14] border-[#e0b86e] text-[#e0b86e]'
-                    : 'bg-[#120e0b] border-[#caa15a]/40 text-[#f3ead7]'
+                    ? "bg-[#251d14] border-[#e0b86e] text-[#e0b86e]"
+                    : "bg-[#120e0b] border-[#caa15a]/40 text-[#f3ead7]"
                 }`}
               >
                 <span>
-                  Harcanan Puan: <strong>{totalSpentPoints}</strong> / Kazanılan Bütçe:{' '}
+                  Harcanan: <strong>{totalSpentPoints}</strong> / Bütçe:{" "}
                   <strong>{availableBudget}</strong>
                 </span>
               </div>
             </div>
 
-            {/* Live Acceptance Status Banner (+25 War Score Requirement) */}
+            {/* Strict 90% Territory Gate Banner */}
             <div
+              data-testid="peace-threshold-banner"
               className={`px-3 py-2 rounded-xl border flex items-center justify-between gap-2 text-xs ${
-                displayScore < 25
-                  ? 'bg-[#14100c] border-[#caa15a]/45 text-[#e0b86e]'
+                !canDemandTerritory
+                  ? "bg-rose-950/45 border-rose-500/50 text-rose-100"
                   : isOverBudget
-                  ? 'bg-rose-950/60 border-rose-500/60 text-rose-200'
+                  ? "bg-rose-950/60 border-rose-500/60 text-rose-200"
                   : totalSpentPoints > 0
-                  ? 'bg-[#221a12] border-[#e0b86e]/60 text-[#f3ead7]'
-                  : 'bg-[#120e0b] border-[#caa15a]/25 text-[#d8cbb5]'
+                  ? "bg-[#221a12] border-[#e0b86e]/60 text-[#f3ead7]"
+                  : "bg-[#120e0b] border-[#caa15a]/25 text-[#d8cbb5]"
               }`}
             >
               <div className="flex items-center gap-2">
-                {displayScore < 25 ? (
-                  <AoH3GlyphSvg name="lock" className="w-4 h-4 text-[#e0b86e] shrink-0" />
+                {!canDemandTerritory ? (
+                  <AoH3GlyphSvg name="lock" className="w-4 h-4 text-rose-300 shrink-0" />
                 ) : isOverBudget ? (
                   <AlertTriangle className="w-4 h-4 text-rose-300 shrink-0" />
                 ) : (
                   <CheckCircle2 className="w-4 h-4 text-[#e0b86e] shrink-0" />
                 )}
                 <span>
-                  {displayScore < 25
-                    ? `Savaş ilan edildikten hemen sonra barış yapılamaz! Barış antlaşması imzalayabilmek için Savaş Skorunda en az +25% önde olmalısınız (Mevcut: ${displayScore > 0 ? `+${displayScore}%` : `${displayScore}%`}).`
+                  {!canDemandTerritory
+                    ? `Toprak Talebi Kilitli: Alınan topraklara göre Savaş Skorunuz %${displayScore}. Herhangi bir ülkenin toprak talep edebilmesi için en az %${PEACE_TERRITORY_DEMAND_MIN_SCORE} toprak skoru gerekir.`
                     : isOverBudget
-                    ? `Puan Bütçesi Aşıldı (+${totalSpentPoints - availableBudget} Puan fazla). Daha fazla şehir işgal edin veya talepleri azaltın.`
+                    ? `Puan Bütçesi Aşıldı (+${totalSpentPoints - availableBudget} Puan fazla). Talepleri azaltın.`
                     : totalSpentPoints > 0
                     ? `${enemyNation.name} seçilen barış şartlarını (${totalSpentPoints} Puan) kabul ediyor!`
-                    : 'Aşağıdan talep edeceğiniz şehirleri veya antlaşma şartlarını seçin.'}
+                    : "Toprak talebi açık (%90+ sağlandı): Haritadan/listeden tek tek seçin veya Öner'e basın."}
                 </span>
               </div>
             </div>
 
+            {/* Explicit Ally Distribution Control Bar (shown whenever player has war allies!) */}
+            {warAllies.length > 0 && isPlayerWarLeader && (
+              <div
+                data-testid="peace-ally-sharing-panel"
+                className="p-2.5 rounded-xl bg-[#12161d] border border-sky-500/40 flex flex-wrap items-center justify-between gap-2"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <UserCheck className="w-4 h-4 text-sky-300 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="font-bold text-sky-200 text-xs">
+                      Müttefiklere Toprak Paylaşımı ({warAllies.length} Müttefik)
+                    </div>
+                    <div className="text-[10.5px] text-sky-200/75">
+                      Varsayılan olarak tüm toprakları <strong>siz</strong> alırsınız; isterseniz tek tek şehirden veya buradan müttefike pay verebilirsiniz.
+                    </div>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="peace-allies-keep-all-btn"
+                    onClick={() => {
+                      sound.playClick();
+                      setGrantAllyOccupationsToAllies(false);
+                      setRecipientByTerritoryId({});
+                    }}
+                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
+                      !grantAllyOccupationsToAllies &&
+                      Object.values(recipientByTerritoryId).every(
+                        (r) => r === playerNationId
+                      )
+                        ? "bg-emerald-700/80 border-emerald-400 text-white"
+                        : "bg-[#1a1e26] hover:bg-[#242a35] border-sky-500/35 text-sky-200"
+                    }`}
+                  >
+                    Tümünü Ben Al
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="peace-allies-give-occ-btn"
+                    onClick={() => {
+                      sound.playClick();
+                      setGrantAllyOccupationsToAllies(true);
+                      setRecipientByTerritoryId({});
+                    }}
+                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
+                      grantAllyOccupationsToAllies
+                        ? "bg-sky-600 border-sky-300 text-white"
+                        : "bg-[#1a1e26] hover:bg-[#242a35] border-sky-500/35 text-sky-200"
+                    }`}
+                  >
+                    Müttefik İşgallerini Müttefike Ver
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Interactive SVG Theater Map for Direct Touch / Click Territory Selection */}
+            {features.length > 0 && claimableEnemyProvinces.length > 0 && (
+              <PeaceTheaterMap
+                features={features}
+                territories={territories}
+                nations={nations}
+                claimableEnemyProvinces={claimableEnemyProvinces}
+                playerNationId={playerNationId}
+                playerSideIds={playerSideIds}
+                selectedTerritoryIds={validSelectedIds}
+                recipientByTerritoryId={recipientByTerritoryId}
+                grantAllyOccupationsToAllies={grantAllyOccupationsToAllies}
+                isPlayerWarLeader={isPlayerWarLeader}
+                allyWarLeaderId={allyWarLeaderId}
+                canDemandTerritory={canDemandTerritory}
+                warBalanceScore={warBalanceScore}
+                provinceCostMap={provinceCostMap}
+                borderHopMap={borderHopMap}
+                onToggleProvince={toggleProvinceDemand}
+              />
+            )}
+
             {/* Live Aggressive Expansion & World Coalition Preview */}
             <div
               data-testid="peace-conference-ae-banner"
-              className={`rounded-xl px-3 py-2.5 border text-xs space-y-1.5 ${
+              className={`rounded-xl px-3 py-2 border text-xs space-y-1.5 ${
                 peaceAE.triggersCoalition
-                  ? 'bg-rose-950/75 border-rose-500/80 text-rose-100'
+                  ? "bg-rose-950/75 border-rose-500/80 text-rose-100"
                   : peaceAE.projectedTotal >= 75
-                  ? 'bg-amber-950/55 border-amber-500/60 text-amber-100'
-                  : 'bg-[#17120d] border-[#caa15a]/30 text-[#e8dcc8]'
+                  ? "bg-amber-950/55 border-amber-500/60 text-amber-100"
+                  : "bg-[#17120d] border-[#caa15a]/30 text-[#e8dcc8]"
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -736,31 +991,31 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                   <AlertTriangle
                     className={`w-3.5 h-3.5 shrink-0 ${
                       peaceAE.triggersCoalition
-                        ? 'text-rose-300'
+                        ? "text-rose-300"
                         : peaceAE.projectedTotal >= 75
-                        ? 'text-amber-300'
-                        : 'text-[#e0b86e]'
+                        ? "text-amber-300"
+                        : "text-[#e0b86e]"
                     }`}
                   />
                   <span>Agresiflik &amp; Dünya Koalisyonu Etkisi</span>
                 </span>
                 <span className="font-mono-num text-[11px] font-extrabold">
-                  Mevcut {Math.round(peaceAE.currentAE)} + Talep{' '}
+                  Mevcut {Math.round(peaceAE.currentAE)} + Talep{" "}
                   <span
                     className={
                       peaceAE.adjustedGain > 0
                         ? peaceAE.triggersCoalition
-                          ? 'text-rose-300'
-                          : 'text-amber-300'
-                        : 'text-[#c5b79e]'
+                          ? "text-rose-300"
+                          : "text-amber-300"
+                        : "text-[#c5b79e]"
                     }
                   >
                     +{Math.round(peaceAE.adjustedGain)}
-                  </span>{' '}
+                  </span>{" "}
                   = {Math.round(peaceAE.projectedTotal)} / 100
                 </span>
               </div>
-              <div className="w-full h-2 rounded-full bg-[#0c0907] border border-[#caa15a]/25 overflow-hidden flex">
+              <div className="w-full h-2 rounded-md bg-[#0c0907] border border-[#caa15a]/25 overflow-hidden flex">
                 <div
                   className="h-full bg-[#caa15a] transition-all duration-200"
                   style={{ width: `${Math.min(100, peaceAE.currentAE)}%` }}
@@ -768,10 +1023,10 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                 <div
                   className={`h-full transition-all duration-200 ${
                     peaceAE.triggersCoalition
-                      ? 'bg-rose-500'
+                      ? "bg-rose-500"
                       : peaceAE.projectedTotal >= 75
-                      ? 'bg-amber-400'
-                      : 'bg-emerald-400'
+                      ? "bg-amber-400"
+                      : "bg-emerald-400"
                   }`}
                   style={{
                     width: `${Math.max(
@@ -788,58 +1043,73 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                   </span>
                 ) : peaceAE.projectedTotal >= 75 ? (
                   <span className="text-amber-200">
-                    Dikkat: Koalisyon sınırına ({Math.round(100 - peaceAE.projectedTotal)} puan) yaklaşıyorsunuz. Talepleri azaltmayı düşünün.
+                    Dikkat: Koalisyon sınırına ({Math.round(100 - peaceAE.projectedTotal)} puan) yaklaşıyorsunuz.
                   </span>
                 ) : (
                   <span className="text-[#b8a990]">
-                    100 puana ulaşan ülkeye karşı Dünya Koalisyonu savaş açar. Agresiflik zamanla azalır.
+                    100 puana ulaşan ülkeye karşı Dünya Koalisyonu savaş açar.
                   </span>
                 )}
               </div>
             </div>
 
-            {/* Territory Demand Section with Quick Buttons (Select Occupied / Full Annexation / Clear) */}
+            {/* Territory Demand Toolbar + Search + Province List */}
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-bold text-[#f3ead7] inline-flex items-center gap-1.5">
                   <AoH3GlyphSvg name="pin" className="w-3.5 h-3.5 text-[#e0b86e]" />
                   <span>
-                    Şehir & Toprak Talepleri ({validSelectedIds.length}/{provinceEntries.length} Şehir Seçili · {rawTerritoryCost} Puan)
+                    Toprak Seçimi ({validSelectedIds.length}/{provinceEntries.length} Seçili · {rawTerritoryCost}P
+                    {warAllies.length > 0 && validSelectedIds.length > 0
+                      ? ` · Sana: ${playerAssignedIds.length} · Müttefike: ${allyAssignedCount}`
+                      : ""}
+                    )
                   </span>
                 </span>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={selectAllOccupied}
-                    className="px-2.5 py-1 rounded-lg bg-[#241c13] hover:bg-[#31261a] border border-[#caa15a]/55 text-[#e0b86e] text-[11px] font-bold cursor-pointer inline-flex items-center gap-1"
+                    data-testid="peace-suggest-btn"
+                    disabled={!canDemandTerritory || availableBudget <= 0}
+                    onClick={handleSuggestNearest}
+                    title="Eyalet sınırınıza en yakın toprakları bütçenize göre otomatik önerir"
+                    className="px-3 py-1 rounded-lg bg-gradient-to-r from-[#b8893a] to-[#e0b86e] hover:from-[#cca04f] hover:to-[#f0c778] disabled:opacity-40 disabled:cursor-not-allowed text-[#14100c] text-[11px] font-extrabold cursor-pointer inline-flex items-center gap-1 shadow"
                   >
-                    <AoH3GlyphSvg name="bolt" className="w-3 h-3" />
-                    <span>İşgal Edilenleri Seç ({occupiedEnemyProvinces.length})</span>
+                    <Compass className="w-3.5 h-3.5" />
+                    <span>Öner (Sınıra En Yakın)</span>
                   </button>
                   <button
                     type="button"
+                    data-testid="peace-select-player-occupied-btn"
+                    disabled={!canDemandTerritory || playerOccupiedEnemyProvinces.length === 0}
+                    onClick={selectPlayerOccupied}
+                    className="px-2.5 py-1 rounded-lg bg-[#241c13] hover:bg-[#31261a] disabled:opacity-40 disabled:cursor-not-allowed border border-[#caa15a]/55 text-[#e0b86e] text-[11px] font-bold cursor-pointer inline-flex items-center gap-1"
+                  >
+                    <AoH3GlyphSvg name="bolt" className="w-3 h-3" />
+                    <span>Senin İşgalin ({playerOccupiedEnemyProvinces.length})</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="peace-select-max-btn"
+                    disabled={!canDemandTerritory || availableBudget <= 0}
                     onClick={selectFullAnnexation}
-                    title={
-                      fullEnemyCost > availableBudget
-                        ? `Tüm ülkeyi tek savaşta ilhak etmek ${fullEnemyCost} Puan gerektirir (AoH3 Bütçe Sınırı: ${availableBudget}). Bütçenizin yettiği azami eyaleti seçer.`
-                        : 'Tüm düşman şehirlerini seç'
-                    }
-                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer inline-flex items-center gap-1 ${
+                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1 ${
                       isFullAnnexSelected
-                        ? 'bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] border-[#f3ead7]/60'
-                        : 'bg-[#1d1710] hover:bg-[#2a2117] border-[#caa15a]/45 text-[#f3ead7]'
+                        ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] border-[#f3ead7]/60"
+                        : "bg-[#1d1710] hover:bg-[#2a2117] border-[#caa15a]/45 text-[#f3ead7]"
                     }`}
                   >
                     <AoH3GlyphSvg name="flag" className="w-3 h-3" />
                     <span>
                       {fullEnemyCost <= availableBudget
-                        ? `Komple İlhak Et (${fullEnemyCost}P)`
-                        : `Bütçe Kadar Seç (Tam İlhak: ${fullEnemyCost}P)`}
+                        ? `Tam İlhak (${fullEnemyCost}P)`
+                        : `Maksimum Seç (${fullEnemyCost}P)`}
                     </span>
                   </button>
                   {validSelectedIds.length > 0 && (
                     <button
                       type="button"
+                      data-testid="peace-clear-selection-btn"
                       onClick={() => {
                         sound.playClick();
                         setSelectedTerritoryIds([]);
@@ -852,48 +1122,126 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5 max-h-44 overflow-y-auto p-1 rounded-xl bg-[#0e0b08] border border-[#caa15a]/20">
-                {provinceEntries.map(({ territory, isOccupiedByUs, devScore, pointCost }) => {
-                  const isSelected = validSelectedIds.includes(territory.id);
-                  return (
-                    <button
-                      key={territory.id}
-                      type="button"
-                      onClick={() => toggleProvinceDemand(territory.id)}
-                      className={`p-2 rounded-lg border text-left transition-all flex items-center justify-between gap-1.5 cursor-pointer ${
-                        isSelected
-                          ? 'bg-[#2a2013] border-[#e0b86e] text-[#f3ead7] shadow'
-                          : isOccupiedByUs
-                          ? 'bg-[#1d1710] border-[#caa15a]/50 text-[#f3ead7] hover:border-[#e0b86e]'
-                          : 'bg-[#120e0b] border-[#caa15a]/20 text-[#c5b79e] hover:border-[#caa15a]/45'
-                      }`}
-                    >
-                      <div className="min-w-0">
-                        <div className="font-bold text-[11px] truncate">
-                          {territory.name.replace(/^★\s*/, '')}
-                        </div>
-                        <div className="text-[10px] text-[#c5b79e] flex items-center gap-1">
-                          <span className="inline-flex items-center gap-0.5">
-                            <AoH3GlyphSvg name="star" className="w-2.5 h-2.5 text-[#caa15a]" />
-                            <span>{devScore}</span>
-                          </span>
-                          {isOccupiedByUs && (
-                            <span className="text-[#e0b86e] font-semibold">· İşgalde</span>
-                          )}
-                        </div>
-                      </div>
-                      <span
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-mono-num font-extrabold shrink-0 ${
+              {/* Search bar for large maps */}
+              {provinceEntries.length > 8 && (
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-[#a9987a] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={provinceSearch}
+                    onChange={(e) => setProvinceSearch(e.target.value)}
+                    placeholder="Eyalet veya şehir adıyla ara..."
+                    className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-[#0e0b08] border border-[#caa15a]/30 text-xs text-[#f3ead7] placeholder:text-[#7f715a] focus:outline-none focus:border-[#e0b86e]"
+                  />
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-1.5 max-h-52 overflow-y-auto p-1.5 rounded-xl bg-[#0e0b08] border border-[#caa15a]/20">
+                {filteredProvinceEntries.map(
+                  ({
+                    territory,
+                    isOccupiedByPlayer,
+                    isOccupiedByAlly,
+                    devScore,
+                    pointCost,
+                    hopDist,
+                  }) => {
+                    const isSelected = validSelectedIds.includes(territory.id);
+                    const recipId = resolveRecipientForProvince(territory);
+                    const isForAlly = recipId !== playerNationId;
+                    const recipName =
+                      recipId === playerNationId
+                        ? "Bana"
+                        : (nations[recipId]?.name.replace(/\s*\((1440|2026)\)\s*$/, "") ||
+                            "Müttefik");
+                    const occAllyName = isOccupiedByAlly
+                      ? nations[territory.ownerId]?.name.replace(
+                          /\s*\((1440|2026)\)\s*$/,
+                          ""
+                        ) || "Müttefik"
+                      : "";
+
+                    return (
+                      <div
+                        key={territory.id}
+                        className={`rounded-lg border transition-all flex flex-col justify-between gap-1 p-2 ${
                           isSelected
-                            ? 'bg-[#e0b86e] text-[#14100c]'
-                            : 'bg-[#14100c] text-[#e0b86e] border border-[#caa15a]/30'
-                        }`}
+                            ? isForAlly
+                              ? "bg-[#152436] border-sky-400 text-[#f3ead7] shadow"
+                              : "bg-[#192b22] border-[#e0b86e] text-[#f3ead7] shadow"
+                            : isOccupiedByPlayer
+                            ? "bg-[#1d1710] border-[#caa15a]/50 text-[#f3ead7]"
+                            : isOccupiedByAlly
+                            ? "bg-[#141a22] border-sky-500/35 text-[#d7e6f7]"
+                            : "bg-[#120e0b] border-[#caa15a]/20 text-[#c5b79e]"
+                        } ${!canDemandTerritory ? "opacity-65" : ""}`}
                       >
-                        {pointCost}P
-                      </span>
-                    </button>
-                  );
-                })}
+                        <button
+                          type="button"
+                          data-testid={`peace-province-btn-${territory.id}`}
+                          disabled={!canDemandTerritory}
+                          onClick={() => toggleProvinceDemand(territory.id)}
+                          className="w-full text-left flex items-start justify-between gap-1.5 cursor-pointer disabled:cursor-not-allowed"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-bold text-[11px] truncate flex items-center gap-1">
+                              <span>{territory.name.replace(/^★\s*/, "")}</span>
+                            </div>
+                            <div className="text-[10px] text-[#c5b79e] flex flex-wrap items-center gap-1 mt-0.5">
+                              {hopDist === 1 && (
+                                <span className="text-emerald-300 font-bold">
+                                  Sınırda ·
+                                </span>
+                              )}
+                              <span className="inline-flex items-center gap-0.5">
+                                <AoH3GlyphSvg
+                                  name="star"
+                                  className="w-2.5 h-2.5 text-[#caa15a]"
+                                />
+                                <span>{devScore}</span>
+                              </span>
+                              {isOccupiedByPlayer && (
+                                <span className="text-[#e0b86e] font-semibold">
+                                  · İşgalimiz
+                                </span>
+                              )}
+                              {isOccupiedByAlly && (
+                                <span className="text-sky-300 font-semibold truncate max-w-[90px]">
+                                  · {occAllyName}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-mono-num font-extrabold shrink-0 ${
+                              isSelected
+                                ? "bg-[#e0b86e] text-[#14100c]"
+                                : "bg-[#14100c] text-[#e0b86e] border border-[#caa15a]/30"
+                            }`}
+                          >
+                            {pointCost}P
+                          </span>
+                        </button>
+
+                        {warAllies.length > 0 && isPlayerWarLeader && (
+                          <button
+                            type="button"
+                            data-testid={`peace-recipient-${territory.id}`}
+                            disabled={!canDemandTerritory}
+                            onClick={() => cycleProvinceRecipient(territory)}
+                            className={`w-full px-1.5 py-0.5 rounded text-[10px] font-bold border text-center cursor-pointer disabled:cursor-not-allowed truncate ${
+                              isForAlly
+                                ? "bg-sky-900/60 hover:bg-sky-800/70 border-sky-400/55 text-sky-200"
+                                : "bg-[#241c13] hover:bg-[#31261a] border-[#caa15a]/40 text-[#e0b86e]"
+                            }`}
+                          >
+                            Verilecek: {recipName}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  }
+                )}
               </div>
             </div>
 
@@ -908,8 +1256,8 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                 }}
                 className={`p-2.5 rounded-xl border text-left transition-all flex items-center justify-between gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                   demandVassal && !isFullAnnexSelected
-                    ? 'bg-[#281f13] border-[#e0b86e] text-[#f3ead7]'
-                    : 'bg-[#120e0b] border-[#caa15a]/25 text-[#d8cbb5] hover:border-[#caa15a]/50'
+                    ? "bg-[#281f13] border-[#e0b86e] text-[#f3ead7]"
+                    : "bg-[#120e0b] border-[#caa15a]/25 text-[#d8cbb5] hover:border-[#caa15a]/50"
                 }`}
               >
                 <div className="min-w-0">
@@ -922,7 +1270,13 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                   </div>
                 </div>
                 <span className="px-2 py-0.5 rounded bg-[#caa15a]/20 border border-[#caa15a]/45 font-mono-num font-bold text-[11px] text-[#e0b86e] shrink-0">
-                  {remainingProvincesCount <= 3 ? '35P' : '45P'}
+                  {remainingProvincesCount <= 3
+                    ? "35P"
+                    : remainingProvincesCount <= 7
+                    ? "50P"
+                    : remainingProvincesCount <= 11
+                    ? "78P"
+                    : "115P"}
                 </span>
               </button>
 
@@ -934,8 +1288,8 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                 }}
                 className={`p-2.5 rounded-xl border text-left transition-all flex items-center justify-between gap-2 cursor-pointer ${
                   demandTribute
-                    ? 'bg-[#281f13] border-[#e0b86e] text-[#f3ead7]'
-                    : 'bg-[#120e0b] border-[#caa15a]/25 text-[#d8cbb5] hover:border-[#caa15a]/50'
+                    ? "bg-[#281f13] border-[#e0b86e] text-[#f3ead7]"
+                    : "bg-[#120e0b] border-[#caa15a]/25 text-[#d8cbb5] hover:border-[#caa15a]/50"
                 }`}
               >
                 <div className="min-w-0">
@@ -960,8 +1314,8 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                 }}
                 className={`p-2.5 rounded-xl border text-left transition-all flex items-center justify-between gap-2 cursor-pointer ${
                   demandReparations
-                    ? 'bg-[#281f13] border-[#e0b86e] text-[#f3ead7]'
-                    : 'bg-[#120e0b] border-[#caa15a]/25 text-[#d8cbb5] hover:border-[#caa15a]/50'
+                    ? "bg-[#281f13] border-[#e0b86e] text-[#f3ead7]"
+                    : "bg-[#120e0b] border-[#caa15a]/25 text-[#d8cbb5] hover:border-[#caa15a]/50"
                 }`}
               >
                 <div className="min-w-0">
@@ -986,17 +1340,22 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              disabled={!canSignDemands || displayScore < 25}
+              data-testid="peace-sign-demands-btn"
+              disabled={!canSignDemands}
               title={
-                displayScore < 25
-                  ? `Barış antlaşması için en az +25% Savaş Skoru gereklidir (Mevcut: ${displayScore}%)`
+                hasTerritoryDemand && !canDemandTerritory
+                  ? `Toprak talep edebilmek için en az %${PEACE_TERRITORY_DEMAND_MIN_SCORE} toprak skoru gerekir (Mevcut: %${displayScore})`
+                  : effectivePeaceScore < 25
+                  ? `Barış antlaşması için en az +25% Savaş Skoru gereklidir`
                   : undefined
               }
               onClick={() =>
                 onResolvePeaceConference({
                   warId: war.id,
-                  mode: 'PEACE_DEMANDS',
+                  mode: "PEACE_DEMANDS",
                   demandedTerritoryIds: validSelectedIds,
+                  recipientByTerritoryId,
+                  grantAllyOccupationsToAllies,
                   demandVassal: demandVassal && !isFullAnnexSelected,
                   demandTribute,
                   demandReparations,
@@ -1005,12 +1364,18 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
               className="min-h-[40px] px-4 py-2 rounded-xl bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:from-[#d9b26b] hover:to-[#ecc77f] disabled:opacity-45 disabled:cursor-not-allowed text-[#14110e] font-extrabold text-xs shadow-lg flex items-center gap-1.5 cursor-pointer"
             >
               <AoH3GlyphSvg
-                name={displayScore < 25 ? 'lock' : 'scroll'}
+                name={
+                  effectivePeaceScore < 25 || (hasTerritoryDemand && !canDemandTerritory)
+                    ? "lock"
+                    : "scroll"
+                }
                 className="w-3.5 h-3.5 shrink-0"
               />
               <span>
-                {displayScore < 25
-                  ? 'Barış İmzala (+25% Skor Şartı)'
+                {!canDemandTerritory && hasTerritoryDemand
+                  ? `Toprak Talebi için %${PEACE_TERRITORY_DEMAND_MIN_SCORE}+ Şartı`
+                  : effectivePeaceScore < 25
+                  ? "Barış İmzala (+25% Skor Şartı)"
                   : `Barış Talebini İmzala (${totalSpentPoints}/${availableBudget} Puan)`}
               </span>
             </button>
@@ -1022,7 +1387,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                 onClick={() =>
                   onResolvePeaceConference({
                     warId: war.id,
-                    mode: 'SEPARATE_PEACE',
+                    mode: "SEPARATE_PEACE",
                   })
                 }
                 className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#211a12] hover:bg-[#2c2318] border border-[#caa15a]/45 text-[#f3ead7] font-bold text-xs flex items-center gap-1.5 cursor-pointer"
@@ -1036,28 +1401,28 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
             ) : (
               <button
                 type="button"
-                disabled={displayScore < 25}
+                disabled={effectivePeaceScore < 25}
                 title={
-                  displayScore < 25
-                    ? `Beyaz barış için en az +25% Savaş Skoru gereklidir (Mevcut: ${displayScore}%)`
+                  effectivePeaceScore < 25
+                    ? `Beyaz barış için en az +25% Savaş Skoru gereklidir (Mevcut: %${displayScore})`
                     : undefined
                 }
                 onClick={() =>
                   onResolvePeaceConference({
                     warId: war.id,
-                    mode: 'WHITE_PEACE',
+                    mode: "WHITE_PEACE",
                   })
                 }
                 className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#211a12] hover:bg-[#2c2318] disabled:opacity-45 disabled:cursor-not-allowed border border-[#caa15a]/35 text-[#f3ead7] font-bold text-xs flex items-center gap-1.5 cursor-pointer"
               >
                 <AoH3GlyphSvg
-                  name={displayScore < 25 ? 'lock' : 'dove'}
+                  name={effectivePeaceScore < 25 ? "lock" : "dove"}
                   className="w-3.5 h-3.5 text-[#e0b86e] shrink-0"
                 />
                 <span>
-                  {displayScore < 25
-                    ? 'Galipsiz Barış (+25% Şart)'
-                    : 'Galipsiz Barış (Beyaz Barış)'}
+                  {effectivePeaceScore < 25
+                    ? "Galipsiz Barış (+25% Şart)"
+                    : "Galipsiz Barış (Beyaz Barış)"}
                 </span>
               </button>
             )}
@@ -1067,7 +1432,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
               onClick={() =>
                 onResolvePeaceConference({
                   warId: war.id,
-                  mode: 'SURRENDER',
+                  mode: "SURRENDER",
                 })
               }
               className="min-h-[40px] px-3.5 py-2 rounded-xl bg-rose-950/80 hover:bg-rose-900 border border-rose-500/50 text-rose-200 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
@@ -1089,4 +1454,3 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
     </div>
   );
 };
-

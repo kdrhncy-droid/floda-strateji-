@@ -4,7 +4,7 @@
 
 export function cleanNationName(name: string | undefined | null): string {
   if (!name) return '';
-  return name.replace(/\s*\((1440|1934|2026)\)\s*$/g, '').trim();
+  return name.replace(/\s*\((1440|1512|1876|1934|2026)\)\s*$/g, '').trim();
 }
 
 export function cleanProvinceName(name: string | undefined | null): string {

@@ -230,8 +230,8 @@
     bottom: 0.75rem !important;
     left: 5.15rem !important;
     right: auto !important;
-    width: min(396px, 42vw) !important;
-    max-width: min(396px, 42vw) !important;
+    width: min(436px, 42vw) !important;
+    max-width: min(436px, 42vw) !important;
     margin: 0 !important;
     padding: 0 !important;
     display: flex !important;
@@ -252,6 +252,12 @@
 
   .hud-drawer-wrapper .hud-drawer-body {
     padding: 0.7rem !important;
+  }
+
+  .hud-drawer-wrapper[data-drawer-tab="CONSTRUCTION"] .hud-drawer-body {
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
   }
 
   .hud-drawer-wrapper .hud-drawer-size-btn {
@@ -277,13 +283,18 @@
     max-width: 100% !important;
   }
 
-  /* Compact bottom-left SelectedProvinceBar never approaches bottom-right Minimap */
+  /* Compact bottom-left SelectedProvinceBar / SelectedNavalFleetBar never approaches bottom-right Minimap */
   .hud-province-quickbar {
     left: 5.15rem !important;
     right: auto !important;
     bottom: 0.75rem !important;
-    width: min(432px, calc(100vw - 21rem)) !important;
-    max-width: 440px !important;
+    width: min(488px, calc(100vw - 21rem)) !important;
+    max-width: 492px !important;
+  }
+
+  /* Expanded war-threat / diplomatic-offer cards clear the vertical left nav rail cleanly */
+  .hud-diplomatic-alert-card {
+    margin-left: 4.65rem;
   }
 }
 
@@ -525,7 +536,7 @@
     bottom: max(0.35rem, env(safe-area-inset-bottom, 0px)) !important;
     left: calc(4.45rem + env(safe-area-inset-left, 0px)) !important;
     right: auto !important;
-    width: clamp(300px, 42vw, 390px) !important;
+    width: clamp(340px, 47vw, 432px) !important;
     max-width: calc(100vw - 4.95rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) !important;
     height: auto !important;
     margin: 0 !important;
@@ -561,14 +572,14 @@
   }
 
   .hud-drawer-wrapper[data-drawer-tab] .hud-drawer-header {
-    padding: 0.38rem 0.65rem !important;
-    min-height: 2.45rem !important;
+    padding: 0.34rem 0.6rem !important;
+    min-height: 2.35rem !important;
     flex-wrap: nowrap !important;
     align-items: center !important;
   }
 
   .hud-drawer-wrapper[data-drawer-tab] .hud-drawer-header-title h2 {
-    font-size: 0.86rem !important;
+    font-size: 0.85rem !important;
     line-height: 1.15 !important;
   }
 
@@ -577,20 +588,27 @@
   }
 
   .hud-drawer-wrapper[data-drawer-tab] .hud-drawer-body {
-    padding: 0.5rem 0.65rem 0.75rem !important;
+    padding: 0.45rem 0.6rem 0.65rem !important;
     overflow-y: auto !important;
     overflow-x: hidden !important;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
   }
 
+  .hud-drawer-wrapper[data-drawer-tab="CONSTRUCTION"] .hud-drawer-body {
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+    padding: 0.45rem 0.55rem 0.5rem !important;
+  }
+
   .hud-drawer-wrapper[data-drawer-tab] .landscape-left-sticky-tabs {
     position: sticky !important;
-    top: -0.5rem !important;
+    top: -0.45rem !important;
     z-index: 20 !important;
     background: rgba(15, 13, 10, 0.98) !important;
-    padding-top: 0.25rem !important;
-    padding-bottom: 0.35rem !important;
+    padding-top: 0.2rem !important;
+    padding-bottom: 0.3rem !important;
     margin-left: -0.1rem !important;
     margin-right: -0.1rem !important;
     border-bottom: 1px solid rgba(200, 157, 84, 0.25) !important;

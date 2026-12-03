@@ -7,6 +7,10 @@ import {
   UnitComposition,
 } from '../../types/game';
 import { getOrCreateRelation, isAtWar } from './diplomacyHelpers';
+import {
+  addUnitCompositions,
+  normalizeUnitComposition,
+} from './unitHelpers';
 
 /**
  * Stations an army inside a friendly/allied territory, merging with any existing
@@ -21,24 +25,17 @@ export function stationArmyInTerritory(
   const safeTroops = Math.max(0, Math.round(troops));
   if (safeTroops <= 0) return territory;
   const addUnits: UnitComposition = units
-    ? {
-        infantry: Math.max(0, Math.round(units.infantry || 0)),
-        armor: Math.max(0, Math.round(units.armor || 0)),
-        airDrone: Math.max(0, Math.round(units.airDrone || 0)),
-      }
+    ? normalizeUnitComposition(units, 0)
     : { infantry: safeTroops, armor: 0, airDrone: 0 };
 
   if (territory.ownerId === ownerId) {
+    const existingUnits: UnitComposition = territory.units
+      ? normalizeUnitComposition(territory.units, 0)
+      : { infantry: territory.garrison ?? 0, armor: 0, airDrone: 0 };
     return {
       ...territory,
       garrison: (territory.garrison || 0) + safeTroops,
-      units: {
-        infantry:
-          (territory.units?.infantry ?? territory.garrison ?? 0) +
-          addUnits.infantry,
-        armor: (territory.units?.armor || 0) + addUnits.armor,
-        airDrone: (territory.units?.airDrone || 0) + addUnits.airDrone,
-      },
+      units: addUnitCompositions(existingUnits, addUnits),
     };
   }
 
@@ -49,11 +46,7 @@ export function stationArmyInTerritory(
     existingList[idx] = {
       ...prev,
       troops: prev.troops + safeTroops,
-      units: {
-        infantry: (prev.units?.infantry || 0) + addUnits.infantry,
-        armor: (prev.units?.armor || 0) + addUnits.armor,
-        airDrone: (prev.units?.airDrone || 0) + addUnits.airDrone,
-      },
+      units: addUnitCompositions(prev.units, addUnits),
     };
   } else {
     existingList.push({
@@ -131,8 +124,17 @@ export function evacuateInvalidStationedArmies(params: {
   nations: Record<string, Nation>;
   relations: Record<string, DiplomaticRelation>;
   wars: ActiveWar[];
+  playerNationId?: string;
+  activeBattleTerritoryIds?: Set<string>;
 }): { evacuatedCount: number } {
-  const { territories, nations, relations, wars } = params;
+  const {
+    territories,
+    nations,
+    relations,
+    wars,
+    playerNationId,
+    activeBattleTerritoryIds,
+  } = params;
   let evacuatedCount = 0;
 
   const findNearestHomeTerritory = (
@@ -195,7 +197,15 @@ export function evacuateInvalidStationedArmies(params: {
         wars,
       });
 
-      if (permitted) {
+      // AI allies must withdraw their armies from the player's (or any foreign ally's) territory
+      // once any active siege or battle on that province is over, so allied AI armies never stay parked in the player's country.
+      const isAiArmyIdleInForeignTerritory =
+        Boolean(playerNationId) &&
+        st.ownerId !== playerNationId &&
+        !updatedTerr.siege &&
+        !(activeBattleTerritoryIds && activeBattleTerritoryIds.has(updatedTerr.id));
+
+      if (permitted && !isAiArmyIdleInForeignTerritory) {
         kept.push(st);
       } else {
         changed = true;
