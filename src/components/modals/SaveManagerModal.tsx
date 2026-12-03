@@ -1,7 +1,7 @@
+import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Calendar,
-  Coins,
   Download,
   Film,
   History,
@@ -243,7 +243,7 @@ export const SaveManagerModal: React.FC<SaveManagerModalProps> = ({
                             {meta.gameDateStr}
                           </span>
                           <span className="flex items-center gap-1 font-mono-num tabular-nums">
-                            <Coins className="w-3 h-3 text-[#c89d54]" />
+                            <AoH3PaintedEmblem id="gold" size="2xs" />
                             {meta.treasury.toLocaleString('tr-TR')} Altın
                           </span>
                           <span className="font-mono-num tabular-nums text-[#6eb887]">

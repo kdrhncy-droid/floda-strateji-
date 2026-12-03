@@ -477,3 +477,10 @@ test('landscape action feedback remains readable after dismissal and can open wo
   assert.match(css, /\.hud-action-feedback-panel\s*\{[^}]*100dvh[^}]*safe-area-inset-bottom/s);
   assert.match(css, /\.hud-action-feedback-panel\s*\{[^}]*safe-area-inset-left/s);
 });
+
+test('landscape long confirmation and install dialogs remain scrollable', () => {
+  const warMove = fs.readFileSync(path.resolve('src/components/modals/WarMoveConfirmationModal.tsx'), 'utf8');
+  const install = fs.readFileSync(path.resolve('src/components/PWAInstallButton.tsx'), 'utf8');
+  assert.equal((warMove.match(/max-h-\[calc\(100dvh-1\.5rem\)\] overflow-y-auto/g) || []).length, 2);
+  assert.match(install, /max-h-\[calc\(100dvh-2rem\)\] overflow-y-auto/);
+});

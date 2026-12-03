@@ -1,7 +1,7 @@
+import { AoH3PaintedEmblem } from '../../common/AoH3PaintedEmblem';
 import React, { useMemo } from 'react';
 import {
   Check,
-  Coins,
   Crown,
   Landmark,
   Lock,
@@ -349,7 +349,7 @@ export const NationFormablesTab: React.FC<NationFormablesTabProps> = ({
                       ev.progress.hasGold ? 'text-emerald-300' : 'text-amber-300'
                     }`}
                   >
-                    <Coins className="w-3 h-3 shrink-0" />
+                    <AoH3PaintedEmblem id="gold" size="2xs" />
                     <span>{(civ.goldCost || 0).toLocaleString('tr-TR')} Altın</span>
                   </span>
                   <span className="text-[#4a3e30]">·</span>

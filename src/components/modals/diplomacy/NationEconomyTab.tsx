@@ -1,5 +1,6 @@
+import { AoH3PaintedEmblem } from '../../common/AoH3PaintedEmblem';
 import React from 'react';
-import { BookOpen, Coins, TrendingUp, Trophy } from 'lucide-react';
+import { BookOpen, TrendingUp, Trophy } from 'lucide-react';
 import { Nation } from '../../../types/game';
 import { computeNationTechMetrics } from '../../../data/world2026Data';
 import {
@@ -93,7 +94,7 @@ export const NationEconomyTab: React.FC<NationEconomyTabProps> = ({
           <section className="rounded-xl bg-[#13110e] border border-[#342d24] p-3 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-rose-300 inline-flex items-center gap-1.5">
-                <Coins className="w-3.5 h-3.5" />
+                <AoH3PaintedEmblem id="gold" size="2xs" />
                 <span>Günlük Giderler &amp; Denge</span>
               </span>
               <span className="font-mono-num text-xs font-extrabold text-rose-300">

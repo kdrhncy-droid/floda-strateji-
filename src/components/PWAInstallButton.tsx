@@ -131,7 +131,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
               aria-labelledby="pwa-guide-title"
               aria-describedby="pwa-guide-description"
               tabIndex={-1}
-              className="w-full max-w-md rounded-xl bg-[#191612] border border-[#c89d54]/45 p-5 shadow-2xl text-[#f0e6d2] space-y-4"
+              className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-xl bg-[#191612] border border-[#c89d54]/45 p-5 shadow-2xl text-[#f0e6d2] space-y-4"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
