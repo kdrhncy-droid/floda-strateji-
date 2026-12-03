@@ -1425,7 +1425,7 @@ test('Faz 3.3: Unified War Table ally calling and point-budget Peace Conference 
   // 3. Hibrit Barış (v1.7.0): the cheaper per-province scale (~3x) means the former "over-budget" stack
   //    (2 provinces + vassalize the capital + tribute + reparations) now FITS the budget and is accepted:
   //    Selanik + Konstantiniyye are annexed and the remaining Byzantium (Mora) becomes an Ottoman vassal.
-  //    (Budget-overflow rejection for huge empires is covered in step5HybridPeaceMapPickerFormables.test.ts.)
+  //    (Budget-overflow rejection for huge empires is covered by the Mamluk full-annexation test below.)
   const stackedRes = resolvePeaceConferenceDomain({
     request: {
       warId: war.id,

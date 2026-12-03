@@ -31,7 +31,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
       'Fırsatçı Yapay Zekâ: YZ devletler savaşta, isyanda, kuşatma altında, istikrarsız ya da savaş yorgunu komşularını çok daha düşük üstünlük eşikleriyle hedefler; haberlerde saldırının gerekçesi ("savaş yorgunluğu, 2 isyancı eyaleti…") açıklanır.',
       'Uzun Araştırma & Tek-Dal Ordu Teknolojisi Önlemi: Tüm teknolojiler %35 daha uzun araştırılır; tek bir dalı diğerlerinden uzaklaştıran koşu (ör. sadece ordu teknolojisi) kademeli olarak pahalılaşır, otomatik araştırma ve YZ dalları dengede tutar.',
       'Yatay Ekran (844×390 / 667×375) Desteği: Barış Konferansı iki bağımsız kayan bölme (46/54), sabit yükseklikte tiyatro haritası, iki sütunlu eyalet listesi ve 32px butonlar; HUD tek satıra iner, çekmece paneli haritanın yanına sabitlenir, başlık menüsü yan yana düzenleme geçer.',
-      'Harita & Formable Medeniyetler: Ege adaları, Türkiye sınırları ve 24 stratejik ada düzeltmesi, 44 deniz bölgesi adı, Bayrak menüsünden Formable Medeniyetler (Haritada Göster, YZ kuruluşu, barış konferansında otomatik eyalet seçimi) ve Yeni Sefer haritalı ülke seçici; Cebelitarık gibi ana kara parçasının içinde kalan küçük eyaletler artık her zaman üstte çizilir ve tıklanabilir.',
+      'Dünya Haritası Düzeltmeleri: Ege adaları, Türkiye sınırları ve 24 stratejik ada gerçek kıyı çizgisiyle eklendi, 44 deniz bölgesi adı yazıldı, senaryo sahiplikleri düzeltildi; Cebelitarık gibi ana kara parçasının içinde kalan küçük eyaletler artık her zaman üstte çizilir ve tıklanabilir.',
     ],
   },
   {
