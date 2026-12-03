@@ -299,16 +299,24 @@ export function getMercenaryCompanyDisplayName(
 }
 
 export function calculateMercenaryGoldCostForTroops(
-  company: { troops: number; costGold: number },
+  company: { troops: number; costGold: number; composition?: { infantry: number; armor: number; airDrone: number } },
   requestedTroops: number,
   warExhaustion: number = 0
 ): number {
   const safeTroops = Math.max(500, Math.round(requestedTroops));
   const unitRatio = safeTroops / Math.max(1, company.troops);
   const warEx = Math.max(0, Math.min(100, warExhaustion));
+  // Mercenaries bypass manpower, so compare like-for-like unit compositions
+  // against normal base recruitment and charge at least a 25% premium.
+  const c = company.composition;
+  const compositionBase = c
+    ? (c.infantry * RECRUIT_GOLD_PER_1K.infantry +
+        c.armor * RECRUIT_GOLD_PER_1K.armor +
+        c.airDrone * RECRUIT_GOLD_PER_1K.airDrone) / 1000
+    : company.troops * RECRUIT_GOLD_PER_1K.infantry / 1000;
   return Math.max(
     80,
-    Math.round(company.costGold * unitRatio * (1 + warEx * 0.008))
+    Math.ceil(Math.max(company.costGold, compositionBase * 1.25) * unitRatio * (1 + warEx * 0.008))
   );
 }
 

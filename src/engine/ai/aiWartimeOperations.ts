@@ -311,7 +311,7 @@ export function evaluateWartimeAiOperations(params: {
   let actorsScanned = 0;
 
   const recordNewMovement = (mv: ArmyMovement) => {
-    newMovements.push(mv);
+    newMovements.push({ ...mv, aiConsolidateSmallOnArrival: true });
     activeMoveCountByOwner.set(
       mv.ownerId,
       (activeMoveCountByOwner.get(mv.ownerId) || 0) + 1
@@ -850,7 +850,13 @@ export function evaluateWartimeAiOperations(params: {
         : srcProv.garrison >= 14000
         ? 0.72
         : 0.6;
-      const dispatchable = Math.round(srcProv.garrison * sendRatio);
+      // Keep the chosen defensive reserve without creating troops: older code
+      // applied a reserve floor after dispatching, duplicating that difference.
+      const reserve = aggressiveCleanupMode ? 500 : isCapturedSpearhead ? 600 : srcProv.garrison >= 5000 ? 2000 : 1000;
+      const dispatchable = Math.max(0, Math.min(
+        Math.round(srcProv.garrison * sendRatio),
+        Math.floor(srcProv.garrison - reserve)
+      ));
       const minDispatchFloor = aggressiveCleanupMode
         ? 600
         : isCapturedSpearhead
@@ -909,17 +915,8 @@ export function evaluateWartimeAiOperations(params: {
       });
 
       if (viableTarget) {
-        const sendUnits = scaleUnitComp(srcProv.units, sendRatio);
-        const remainingGarrison = Math.max(
-          aggressiveCleanupMode
-            ? 500
-            : isCapturedSpearhead
-            ? 600
-            : srcProv.garrison >= 5000
-            ? 2000
-            : 1000,
-          srcProv.garrison - dispatchable
-        );
+        const sendUnits = scaleUnitComp(srcProv.units, dispatchable / Math.max(1, srcProv.garrison));
+        const remainingGarrison = srcProv.garrison - dispatchable;
         writeTerritory(srcProv.id, {
           ...srcProv,
           garrison: remainingGarrison,

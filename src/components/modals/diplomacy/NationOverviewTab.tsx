@@ -653,7 +653,7 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
               type="button"
               data-testid="modal-improve-relations-btn"
               onClick={() => onDiplomaticAction(summary.nation.id, 'IMPROVE')}
-              title="Diplomatik elçi gönder (+3/gün · 10 gün)"
+              title="Diplomatik elçi gönder (+1–2/gün · 30 gün)"
               className="min-h-[58px] px-2 py-1.5 rounded-xl bg-[#1b1510] hover:bg-[#271f17] border border-[#caa15a]/40 text-[#f3ead7] text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer"
             >
               <AoH3PaintedEmblem
@@ -671,7 +671,7 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
               type="button"
               data-testid="modal-damage-relations-btn"
               onClick={() => onDiplomaticAction(summary.nation.id, 'DAMAGE')}
-              title="İlişki bozma elçisi gönder (-3/gün · 10 gün)"
+              title="İlişki bozma elçisi gönder (-1/gün · 30 gün)"
               className="min-h-[58px] px-2 py-1.5 rounded-xl bg-rose-950/40 hover:bg-rose-900/55 border border-rose-500/40 text-rose-200 text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer"
             >
               <AoH3PaintedEmblem

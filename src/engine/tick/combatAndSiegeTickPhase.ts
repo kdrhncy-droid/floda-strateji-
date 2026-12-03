@@ -14,6 +14,7 @@ import {
 } from '../nationalSupplyEngine';
 import { evaluatePlayerAiCommander } from '../playerAiCommander';
 import { scaleUnits } from '../core/unitHelpers';
+import { appendOwnArmyStackToTerritory, markBattleSurvivorsForRecovery } from '../core/separateArmiesHelpers';
 import { stationArmyInTerritory } from '../core/stationedArmyHelpers';
 import { getProvinceWeather } from '../seasonalWeatherEngine';
 import { getRulerModifiers } from '../dynastyAndSuccessionEngine';
@@ -28,7 +29,6 @@ import {
 } from '../core/rebelHelpers';
 import {
   RETREAT_MIN_SURVIVORS,
-  computeRetreatSurvivorRatio,
   createRetreatMovement,
   findRetreatDestination,
 } from '../core/armyRetreatHelpers';
@@ -391,7 +391,7 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
         } else {
           ctx.writeTerritory(target.id, {
             ...target,
-            garrison: Math.max(400, defTroops),
+            garrison: defTroops,
             units: defUnits,
             castleWallHp: wallHp,
           });
@@ -431,29 +431,56 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
       const attInitial = btl.attackerInitialTroops || btl.attackerTroops;
       const defInitial = btl.defenderInitialTroops || btl.defenderTroops;
       const attLosses = Math.max(0, attInitial - attTroops);
-      const defLosses = Math.max(0, defInitial - defTroops);
+      let defLosses = Math.max(0, defInitial - defTroops);
 
       if (attackerWon) {
         const previousOwnerId = target.ownerId;
-        const survivors = Math.max(900, attTroops);
+        const survivors = Math.max(0, attTroops);
         const scaledAttUnits = scaleUnits(
           attUnits,
           survivors / Math.max(1, attTroops)
         );
 
+        if (!isRebelBattle && btl.defenderId === target.ownerId && defTroops > 0) {
+          const reliefShare = btl.defenderReliefOwnerId && btl.defenderReliefOwnerId !== target.ownerId
+            ? Math.min(1, (btl.defenderReliefInitialTroops || 0) / Math.max(1, defInitial)) : 0;
+          const localSurvivors = Math.max(0, defTroops - Math.round(defTroops * reliefShare));
+          const retreatDest = findRetreatDestination({
+            ownerId: btl.defenderId, territories: ctx.nextTerritories, nation: defenderNation,
+            battleTerritoryId: target.id,
+          });
+          // The battle province is being lost and must never be its own destination.
+          const safeDest = retreatDest?.id === target.id ? findRetreatDestination({
+            ownerId: btl.defenderId, territories: { ...ctx.nextTerritories, [target.id]: { ...target, isOccupied: true } },
+            nation: defenderNation, battleTerritoryId: target.id,
+          }) : retreatDest;
+          const retreat = safeDest && localSurvivors > 0 ? createRetreatMovement({
+            beaten: { ownerId: btl.defenderId, troops: localSurvivors,
+              units: scaleUnits(defUnits, localSurvivors / Math.max(1, defTroops)),
+              originalTroops: Math.max(localSurvivors, defInitial - (btl.defenderReliefInitialTroops || 0)) },
+            destination: safeDest, fromTerritoryId: target.id, id: `mv_retreat_def_${nextTick}_${btl.id}`,
+          }) : null;
+          if (retreat) ctx.nextMovements.push(retreat);
+          else defLosses += localSurvivors; // trapped without a safe destination
+          const reliefSurvivors = defTroops - localSurvivors;
+          if (reliefSurvivors > 0 && btl.defenderReliefOwnerId) {
+            const reliefDest = findRetreatDestination({ ownerId: btl.defenderReliefOwnerId,
+              territories: ctx.nextTerritories, nation: ctx.nextNations[btl.defenderReliefOwnerId], battleTerritoryId: target.id });
+            const relief = reliefDest && createRetreatMovement({ beaten: { ownerId: btl.defenderReliefOwnerId,
+              troops: reliefSurvivors, units: scaleUnits(defUnits, reliefSurvivors / Math.max(1, defTroops)),
+              originalTroops: Math.max(reliefSurvivors, btl.defenderReliefInitialTroops || 0) },
+              destination: reliefDest, fromTerritoryId: target.id, id: `mv_retreat_relief_${nextTick}_${btl.id}` });
+            if (relief) ctx.nextMovements.push(relief);
+            else defLosses += reliefSurvivors;
+          }
+        }
+
         if (target.ownerId === btl.attackerId && !isRebelBattle) {
           // Besieger had already taken the city or same owner -> merge victorious survivors into garrison (never drop!)
-          ctx.writeTerritory(target.id, {
-            ...target,
-            garrison: target.garrison + survivors,
-            units: {
-              infantry: (target.units?.infantry || 0) + (scaledAttUnits.infantry || 0),
-              armor: (target.units?.armor || 0) + (scaledAttUnits.armor || 0),
-              airDrone: (target.units?.airDrone || 0) + (scaledAttUnits.airDrone || 0),
-            },
-            castleWallHp: wallHp,
-            siege: null,
-          });
+          ctx.writeTerritory(target.id, appendOwnArmyStackToTerritory(
+            { ...target, castleWallHp: wallHp, siege: null },
+            { troops: survivors, units: scaledAttUnits, recoverTargetTroops: Math.min(1000, attInitial) }
+          ));
         } else {
           // Garrison defeated! Transition victorious army straight into city siege (0 -> 100/100 bar)
           const existingSiege =
@@ -478,6 +505,7 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
               defenderId: isRebelBattle ? REBEL_DEFENDER_ID : previousOwnerId,
               attackerTroops: survivors,
               attackerUnits: scaledAttUnits,
+              attackerRecoverTargetTroops: Math.min(1000, attInitial),
               ...(btl.attackerTechMultiplierOverride
                 ? { attackerTechMultiplierOverride: btl.attackerTechMultiplierOverride }
                 : {}),
@@ -529,7 +557,7 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
         });
       } else {
         // Defender repulsed the attack! Clear any active siege on target.
-        const defSurvivors = Math.max(800, defTroops);
+        const defSurvivors = Math.max(0, defTroops);
         const scaledDefUnits = scaleUnits(
           defUnits,
           defSurvivors / Math.max(1, defTroops)
@@ -555,13 +583,13 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
             armor: Math.max(0, scaledDefUnits.armor - reliefUnits.armor),
             airDrone: Math.max(0, scaledDefUnits.airDrone - reliefUnits.airDrone),
           };
-          const baseTerr = {
+          const baseTerr = markBattleSurvivorsForRecovery({
             ...target,
             garrison: localSurvivors,
             units: localUnits,
             castleWallHp: wallHp,
             siege: null,
-          };
+          }, Math.max(0, defInitial - (btl.defenderReliefInitialTroops || 0)));
           if (
             reliefSurvivors > 0 &&
             btl.defenderReliefOwnerId !== playerNationId &&
@@ -587,29 +615,21 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
             ctx.writeTerritory(target.id, updatedTerr);
           }
         } else {
-          ctx.writeTerritory(target.id, {
+          ctx.writeTerritory(target.id, markBattleSurvivorsForRecovery({
             ...target,
             garrison: defSurvivors,
             units: scaledDefUnits,
             castleWallHp: wallHp,
             siege: null,
-          });
+          }, defInitial));
         }
 
-        // v1.7.0 AoH3 Geri Çekilme: repulsed attackers keep 20–25% of their pre-battle strength and
-        // physically retreat to the nearest friendly province, regrouping from manpower up to 55–60%.
+        // Repulsed attackers retreat with the troops actually left by combat.
         let retreatProvName: string | null = null;
         let retreatSurvivors = 0;
         let retreatRecoverTarget = 0;
         if (attTroops >= RETREAT_MIN_SURVIVORS) {
-          const survivorRatio = computeRetreatSurvivorRatio(
-            attPowerFinal,
-            defPowerFinal
-          );
-          const candidateSurvivors = Math.min(
-            attTroops,
-            Math.round(Math.max(attTroops, attInitial) * survivorRatio)
-          );
+          const candidateSurvivors = attTroops;
           if (candidateSurvivors >= RETREAT_MIN_SURVIVORS) {
             const retreatDest = findRetreatDestination({
               ownerId: btl.attackerId,
@@ -825,7 +845,7 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
     if (nextProgress >= 100) {
       // Siege 100/100 WON! City capitulates to besieger (or returns to liberated ally!)
       const previousOwnerId = terr.ownerId;
-      const survivors = Math.max(800, siege.attackerTroops);
+      const survivors = Math.max(0, siege.attackerTroops);
       const rawSiegeUnits = siege.attackerUnits || {
         infantry: siege.attackerTroops,
         armor: 0,
@@ -843,6 +863,7 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
         conquerorId: siege.attackerId,
         survivors,
         survivingUnits: siegeUnits,
+        recoverTargetTroops: siege.attackerRecoverTargetTroops,
         techMultiplierOverride: siege.attackerTechMultiplierOverride,
         originTerritoryId: siege.fromTerritoryId,
         unrestSpike: 22,

@@ -295,8 +295,7 @@ export function runMovementTickPhase(ctx: TickContext): void {
         0.58,
         Math.pow(powerRatioLoseToWin, 1.35) * 0.46
       );
-      const winSurvivors = Math.max(
-        400,
+      const winSurvivors = Math.max(0,
         Math.round(winner.troops * (1 - winLossRatio))
       );
       const winLosses = Math.max(0, winner.troops - winSurvivors);
@@ -304,11 +303,11 @@ export function runMovementTickPhase(ctx: TickContext): void {
       // v1.7.0 AoH3 Geri Çekilme & Alay Toparlanması:
       // A beaten LAND army keeps 20–25% of its strength and physically retreats to the nearest friendly
       // province, regrouping from national manpower up to 55–60% of its pre-battle strength on the way.
-      // A retreating army that is caught in a second field battle is destroyed completely.
+      // A retreating army caught again suffers further combat casualties, not automatic annihilation.
       const loserWasRetreating = Boolean(loser.isRetreating);
       let loserRetreatSurvivors = 0;
       let loserRetreatDestName: string | null = null;
-      if (!anyNaval && !isNavalMove(loser) && !loserWasRetreating) {
+      if (!anyNaval && !isNavalMove(loser)) {
         const survivorRatio = computeRetreatSurvivorRatio(losePow, winPow);
         const candidateSurvivors = Math.round(loser.troops * survivorRatio);
         if (candidateSurvivors >= RETREAT_MIN_SURVIVORS) {
@@ -337,7 +336,7 @@ export function runMovementTickPhase(ctx: TickContext): void {
                       loser.units,
                       candidateSurvivors / Math.max(1, loser.troops)
                     ),
-                    originalTroops: loser.troops,
+                    originalTroops: loser.retreatOriginalTroops ?? loser.troops,
                   },
                   destination: retreatDest,
                   fromTerritoryId: retreatStartId,
@@ -345,6 +344,7 @@ export function runMovementTickPhase(ctx: TickContext): void {
                 })
               : null;
           if (retreatMv) {
+            if (loser.retreatRecoverTarget !== undefined) retreatMv.retreatRecoverTarget = loser.retreatRecoverTarget;
             retreatMovements.push(retreatMv);
             loserRetreatSurvivors = retreatMv.troops;
             loserRetreatDestName = retreatDest?.name ?? null;
@@ -356,6 +356,9 @@ export function runMovementTickPhase(ctx: TickContext): void {
       const prevWinnerTroops = winner.troops;
       const prevLoserTroops = loser.troops;
       winner.troops = winSurvivors;
+      if (!anyNaval && winSurvivors > 0 && winSurvivors < Math.min(1000, prevWinnerTroops)) {
+        winner.recoverTargetTroops = Math.max(winner.recoverTargetTroops ?? 0, Math.min(1000, prevWinnerTroops));
+      }
       winner.units = scaleUnits(
         winner.units,
         winSurvivors / Math.max(1, prevWinnerTroops)
@@ -381,7 +384,7 @@ export function runMovementTickPhase(ctx: TickContext): void {
         : 'Meydan Muharebesi';
 
       const loserCaughtRetreating =
-        !anyNaval && loserWasRetreating ? ' Ricat eden düşman ordusu yakalanarak tamamen imha edildi!' : '';
+        !anyNaval && loserWasRetreating ? ' Ricat eden ordu yeniden muharebeye girdi.' : '';
       if (winner.ownerId === playerNationId) {
         ctx.sounds.push('SELECT_TERRITORY');
         ctx.toasts.push(
@@ -393,19 +396,12 @@ export function runMovementTickPhase(ctx: TickContext): void {
           'WAR'
         );
       } else if (loser.ownerId === playerNationId) {
-        if (loserWasRetreating && !anyNaval) {
+        if (loserWasRetreating && !anyNaval && loserRetreatSurvivors === 0) {
           ctx.sounds.push('DEFEAT');
-          ctx.toasts.push(
-            `${battleKindLabel} (${fieldLabel}): Ricat eden ordumuz ${winNationName} kuvvetleri tarafından yakalandı ve tamamen imha edildi!`
-          );
-          ctx.appendNews(
-            `${battleKindLabel} Kaybı: ${fieldLabel}`,
-            `Ricat eden kuvvetlerimiz ${fieldLabel} üzerinde ${winNationName} ordusu tarafından yakalanarak imha edildi.`,
-            'WAR'
-          );
+          ctx.toasts.push(`${battleKindLabel} (${fieldLabel}): Ricat eden ordumuz kaçış yolu bulamadı ve imha edildi.`);
         } else {
           ctx.toasts.push(
-            `${battleKindLabel} (${fieldLabel}): Seyir halindeki ${anyNaval ? 'donanmamız' : 'ordumuz'} (${prevLoserTroops.toLocaleString('tr-TR')} asker) ${winNationName} kuvvetleriyle çarpışarak bozguna uğradı!${loserRetreatDestName ? ` Kalan ${(loserRetreatSurvivors / 1000).toFixed(1)}B asker ${loserRetreatDestName} şehrine ricat ediyor (yolda yakalanırsa imha edilir).` : ''}`
+            `${battleKindLabel} (${fieldLabel}): Seyir halindeki ${anyNaval ? 'donanmamız' : 'ordumuz'} (${prevLoserTroops.toLocaleString('tr-TR')} asker) ${winNationName} kuvvetleriyle çarpışarak bozguna uğradı!${loserRetreatDestName ? ` Kalan ${(loserRetreatSurvivors / 1000).toFixed(1)}B asker ${loserRetreatDestName} şehrine ricat ediyor (yolda yeniden saldırıya uğrayabilir).` : ''}`
           );
           ctx.appendNews(
             `${battleKindLabel} Kaybı: ${fieldLabel}`,
@@ -529,15 +525,27 @@ export function runMovementTickPhase(ctx: TickContext): void {
     const target = ctx.nextTerritories[mv.toTerritoryId];
     if (!target) continue;
 
-    // v1.7.0 AoH3 ricat: the retreating stack regroups on friendly soil as a separate army that refills
-    // from manpower (→ 55–60% of its pre-battle strength). If the destination fell to the enemy
-    // meanwhile, the remnants are caught and destroyed.
+    // A retreating stack regroups on friendly soil and refills from manpower.
+    // If its destination fell, try a neighbouring safe province before capture.
     if (mv.isRetreating) {
       const destLost =
         target.ownerId !== mv.ownerId ||
         Boolean(target.isOccupied) ||
         Boolean(target.siege && target.siege.attackerId !== mv.ownerId);
       if (destLost) {
+        // The destination may have fallen while the army was marching. Prefer a
+        // neighbouring safe province instead of deleting survivors on arrival.
+        const alternative = target.neighbors.map((id) => ctx.nextTerritories[id]).find(
+          (t) => t && t.ownerId === mv.ownerId && !t.isOccupied && !t.siege && !t.rebelHeld
+        );
+        if (alternative) {
+          ctx.nextMovements.push({ ...mv, fromTerritoryId: target.id, toTerritoryId: alternative.id,
+            routeQueue: undefined, finalDestinationId: undefined, progress: 0 });
+          if (mv.ownerId === playerNationId) ctx.toasts.push(
+            `Ricat hedefi ${target.name} düştü; birlik ${alternative.name} yönüne çekiliyor.`
+          );
+          continue;
+        }
         if (mv.ownerId === playerNationId) {
           ctx.sounds.push('DEFEAT');
           ctx.toasts.push(
@@ -980,7 +988,16 @@ export function runMovementTickPhase(ctx: TickContext): void {
         donorNationId: mv.donorNationId,
         techMultiplierOverride: mv.techMultiplierOverride,
         modernizedTierOverride: mv.modernizedTierOverride,
-        mergeIntoExisting: Boolean(mv.mergeOnArrival),
+        recoverTargetTroops: mv.recoverTargetTroops,
+        // Never collapse named, donated, specialised or recovering player stacks.
+        mergeIntoExisting: (!mv.recoverTargetTroops && Boolean(mv.mergeOnArrival)) || Boolean(
+          mv.aiConsolidateSmallOnArrival && !mv.recoverTargetTroops && mv.troops < 1000 && target.garrison > 0 &&
+          !mv.donorNationId && !mv.techMultiplierOverride && !mv.modernizedTierOverride &&
+          (!target.ownArmies || (target.ownArmies.length === 1 && target.ownArmies.every(
+            (stack) => !stack.name && !stack.donorNationId && !stack.techMultiplierOverride &&
+              !stack.modernizedTierOverride && !stack.recoverTargetTroops
+          )))
+        ),
       });
       const nextGarrison = updatedTarget.garrison;
       const nextDefUnits = updatedTarget.units;

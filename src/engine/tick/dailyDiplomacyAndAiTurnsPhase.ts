@@ -329,7 +329,7 @@ export function runDailyDiplomacyAndAiTurnsPhase(ctx: TickContext): void {
       }
     }
     for (const item of batchRes.newsItems) {
-      ctx.appendNews(item.title, item.description, item.type);
+      ctx.appendNews(item.title, item.description, item.type, item.diplomaticIncident);
     }
     for (const msg of batchRes.playerAlerts) {
       ctx.toasts.push(msg);

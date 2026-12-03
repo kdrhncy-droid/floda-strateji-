@@ -705,6 +705,8 @@ export interface ActiveSiege {
   defenderId: string;
   attackerTroops: number;
   attackerUnits?: UnitComposition;
+  /** Post-battle recovery entitlement, applied after the siege ends. */
+  attackerRecoverTargetTroops?: number;
   attackerTechMultiplierOverride?: number;
   progress: number; // 0 to 100%
   wallIntegrity: number; // 0 to 100
@@ -1028,6 +1030,10 @@ export interface ArmyMovement {
   targetSeaArmyId?: string;
   /** Only true for explicit merge/gather actions; normal movements stay as separate stacks on arrival */
   mergeOnArrival?: boolean;
+  /** Automated movements may consolidate a small, unmarked local stack. */
+  aiConsolidateSmallOnArrival?: boolean;
+  /** Recovery target earned by combat; applied when this movement reaches owned soil. */
+  recoverTargetTroops?: number;
   /** Preserved donor nation ID if this army originated from Military Aid */
   donorNationId?: string;
   /** Preserved military technology multiplier from donor nation */
@@ -1036,13 +1042,19 @@ export interface ArmyMovement {
   modernizedTierOverride?: number;
   /**
    * v1.7.0 AoH3 Geri Çekilme: true while this stack is a beaten army retreating to friendly soil.
-   * A retreating army caught in another field battle is destroyed completely.
+   * A retreating army caught in another field battle takes further casualties.
    */
   isRetreating?: boolean;
   /** Pre-battle strength of a retreating army (regiment recovery target = 55-60% of it). */
   retreatOriginalTroops?: number;
   /** Reinforcement ceiling refilled from national manpower while retreating / regrouping. */
   retreatRecoverTarget?: number;
+}
+
+export interface DiplomaticIncident {
+  kind: 'RELATION_DAMAGE' | 'INSULT';
+  actorId: string;
+  targetId: string;
 }
 
 export interface WorldNewsEvent {
@@ -1052,6 +1064,7 @@ export interface WorldNewsEvent {
   title: string;
   description: string;
   type: 'WAR' | 'PEACE' | 'COALITION' | 'ECONOMY' | 'REFORM';
+  diplomaticIncident?: DiplomaticIncident;
 }
 
 export interface CrisisOptionEffect {

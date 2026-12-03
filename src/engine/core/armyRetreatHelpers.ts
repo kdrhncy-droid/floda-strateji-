@@ -6,9 +6,9 @@ import type { ArmyMovement, Nation, Territory, UnitComposition } from '../../typ
  * A beaten land army no longer teleports home. It turns into a *retreating* stack that
  * physically marches back to the nearest friendly province while being rebuilt from the
  * nation's Manpower pool:
- *   - survivors after the defeat ........ 20–25% of the pre-battle strength
+ *   - survivors after the defeat ........ the actual remaining combat troops
  *   - regiment recovery ceiling .......... 55–60% of the pre-battle strength
- *   - caught while retreating (field) .... complete destruction (no second retreat)
+ *   - caught while retreating (field) .... a further battle causes casualties
  *   - destination lost before arrival .... complete destruction
  */
 export const RETREAT_SURVIVOR_RATIO_MIN = 0.2;
@@ -17,8 +17,8 @@ export const RETREAT_RECOVER_TARGET_RATIO = 0.575; // mid of 55–60%
 /** Share of the remaining recovery gap refilled per day (plus a flat share of the target). */
 export const RETREAT_RECOVER_GAP_RATE_PER_DAY = 0.34;
 export const RETREAT_RECOVER_FLAT_RATE_PER_DAY = 0.05;
-/** Armies below this size cannot regroup: the remnants simply dissolve. */
-export const RETREAT_MIN_SURVIVORS = 250;
+/** Zero troops means annihilation; any positive survivor can retreat. */
+export const RETREAT_MIN_SURVIVORS = 1;
 /** Fraction of the nation's manpower pool a single retreating stack may drain per day at most. */
 export const RETREAT_MAX_MANPOWER_SHARE_PER_DAY = 0.08;
 
@@ -31,7 +31,9 @@ export function computeRetreatSurvivorRatio(loserPower: number, winnerPower: num
 }
 
 export function computeRetreatRecoverTarget(originalTroops: number): number {
-  return Math.max(RETREAT_MIN_SURVIVORS, Math.round(originalTroops * RETREAT_RECOVER_TARGET_RATIO));
+  // A surviving regiment can rebuild to 1,000, but never beyond its original size.
+  return Math.max(RETREAT_MIN_SURVIVORS, Math.min(Math.round(originalTroops),
+    Math.max(1000, Math.round(originalTroops * RETREAT_RECOVER_TARGET_RATIO))));
 }
 
 /**
@@ -130,9 +132,10 @@ export function applyRegimentRecoveryDay(params: {
   if (gap <= 0 || !nation) {
     return { troops, units, consumedManpower: 0, recovered: false };
   }
-  const dailyManpowerCap = Math.floor(
-    Math.max(0, nation.manpower || 0) * RETREAT_MAX_MANPOWER_SHARE_PER_DAY
-  );
+  const availableManpower = Math.floor(Math.max(0, nation.manpower || 0));
+  const dailyManpowerCap = availableManpower > 0
+    ? Math.max(1, Math.floor(availableManpower * RETREAT_MAX_MANPOWER_SHARE_PER_DAY))
+    : 0;
   let reinforcement = Math.round(
     Math.max(gap * RETREAT_RECOVER_GAP_RATE_PER_DAY, recoverTarget * RETREAT_RECOVER_FLAT_RATE_PER_DAY)
   );
@@ -145,6 +148,7 @@ export function applyRegimentRecoveryDay(params: {
   return {
     troops: troops + reinforcement,
     units: {
+      ...units,
       infantry: Math.max(0, units.infantry || 0) + reinforcement,
       armor: units.armor || 0,
       airDrone: units.airDrone || 0,

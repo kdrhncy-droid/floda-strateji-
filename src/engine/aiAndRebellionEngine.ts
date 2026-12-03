@@ -290,6 +290,10 @@ export function evaluateMultiProvinceAiTurn(params: {
         worldSeed,
       });
 
+  if (diploStep.updatedNation) {
+    updatedNations = { ...(updatedNations || nations), [actorId]: diploStep.updatedNation };
+  }
+
   // 5. Strategic Coalition-Aware War Declaration
   const warDeclResult = evaluateAiOffensiveWarDeclaration({
     actorId,

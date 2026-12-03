@@ -511,7 +511,12 @@ export function advanceWarJustificationsOnTick(params: {
     if (!attacker || !target || attacker.isEliminated || target.isEliminated) {
       continue;
     }
-    if (isAtWar(wars, j.attackerId, j.targetNationId)) {
+    // Earlier preparations in this same pass may already have pulled the
+    // attacker into war as an ally. Do not open a duplicate war for the pair.
+    if (
+      isAtWar(wars, j.attackerId, j.targetNationId) ||
+      isAtWar(newWars, j.attackerId, j.targetNationId)
+    ) {
       continue;
     }
     const rel = getOrCreateRelation(relations, j.attackerId, j.targetNationId);

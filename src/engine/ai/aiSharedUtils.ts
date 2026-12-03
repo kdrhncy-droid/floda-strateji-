@@ -103,6 +103,7 @@ export interface AiTurnResult {
     title: string;
     description: string;
     type: WorldNewsEvent['type'];
+    diplomaticIncident?: WorldNewsEvent['diplomaticIncident'];
   };
   playerAlert?: string;
 }

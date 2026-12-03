@@ -605,10 +605,15 @@ export function evaluatePlayerAiCommander(
     const src = workingTerritories[fromId];
     if (!src || troops < MIN_AI_MARCH_TROOPS || hops.length === 0) return;
 
-    const sendTroops = Math.min(
+    let sendTroops = Math.min(
       Math.floor(troops),
       Math.max(0, Math.floor(src.garrison))
     );
+    // Consolidate a tiny remainder only where no defensive reserve is required.
+    const remainder = Math.floor(src.garrison) - sendTroops;
+    if (remainder > 0 && remainder < 1000 && getReserveForProvince(src) === 0) {
+      sendTroops = Math.floor(src.garrison);
+    }
     if (sendTroops < MIN_AI_MARCH_TROOPS) return;
 
     const sentUnits = scaleUnitComposition(src.units, src.garrison, sendTroops);
@@ -632,6 +637,7 @@ export function evaluatePlayerAiCommander(
     const firstHopTerr = workingTerritories[firstHop];
     newMovements.push({
       id: `mv_ai_cmd_${tick}_${fromId}_${toId}_${newMovements.length}`,
+      aiConsolidateSmallOnArrival: true,
       ownerId: playerNationId,
       fromTerritoryId: fromId,
       toTerritoryId: firstHop,

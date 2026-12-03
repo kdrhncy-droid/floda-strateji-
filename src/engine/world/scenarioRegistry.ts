@@ -1,4 +1,4 @@
-import type { GameModeId } from '../../types/game';
+import type { DiplomaticRelation, GameModeId } from '../../types/game';
 import type { InitialWorldBundle } from '../core/worldTypes';
 import { transformBundleTo1440Scenario } from '../scenario1440Builder';
 import { transformBundleTo1512Scenario } from '../scenario1512Builder';
@@ -53,14 +53,34 @@ export const SCENARIO_PIPELINE_REGISTRY: Partial<
   },
 };
 
+/** Relax negative starting opinions by 50 points, without turning hostility into friendship.
+ * This applies only when creating a scenario; loaded saves and later diplomacy are untouched.
+ */
+export function softenStartingRelations(
+  relations: Record<string, DiplomaticRelation>
+): Record<string, DiplomaticRelation> {
+  return Object.fromEntries(
+    Object.entries(relations).map(([key, relation]) => [
+      key,
+      relation.score < 0
+        ? { ...relation, score: Math.min(0, relation.score + 50) }
+        : relation,
+    ])
+  );
+}
+
 export function finalizeWorldForScenario(
   baseBundle: InitialWorldBundle,
   modeId: GameModeId
 ): InitialWorldBundle {
   const entry = SCENARIO_PIPELINE_REGISTRY[modeId] ?? DEFAULT_2026_PIPELINE;
   const transformed = entry.transform ? entry.transform(baseBundle) : baseBundle;
+  // New scenarios start independent; saves and treaties created during play are unaffected.
+  const independentNations = Object.fromEntries(Object.entries(transformed.nations).map(
+    ([id, nation]) => [id, { ...nation, vassalOf: null }]
+  ));
   const nationsWithRulers = ensureAllNationsHaveRulers(
-    transformed.nations,
+    independentNations,
     modeId,
     0,
     entry.rulerSeed
@@ -75,10 +95,12 @@ export function finalizeWorldForScenario(
   return {
     ...transformed,
     nations: nationsWithRulers,
-    relations: normalizeInitialScenarioDiplomacy({
-      nations: nationsWithRulers,
-      territories: transformed.territories,
-      relations: transformed.relations,
-    }),
+    relations: Object.fromEntries(Object.entries(softenStartingRelations(
+      normalizeInitialScenarioDiplomacy({
+        nations: nationsWithRulers,
+        territories: transformed.territories,
+        relations: transformed.relations,
+      })
+    )).map(([key, relation]) => [key, { ...relation, isAllied: false, allianceType: null, allianceExpiresAtTick: undefined }])),
   };
 }

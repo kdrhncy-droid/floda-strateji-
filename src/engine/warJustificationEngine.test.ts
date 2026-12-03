@@ -380,3 +380,29 @@ test('AI war justification against player backs down if relations improve >= +10
     'AI war execution must trigger WarAnnouncement'
   );
 });
+
+test('same-day war preparations do not create duplicate wars when an attacker already joined as an ally', () => {
+  const nations = { TUR: makeNation('TUR'), A: makeNation('A'), B: makeNation('B'), C: makeNation('C') };
+  const relations: Record<string, DiplomaticRelation> = {
+    [relationKey('A', 'B')]: {
+      nationA: 'A', nationB: 'B', score: 60, isAllied: true,
+      allianceType: 'OFFENSIVE', hasNonAggression: false, hasTradeAgreement: false,
+      hasEmbargo: false, hasMilitaryAccess: false, truceUntilTick: 0,
+    },
+  };
+  const makeJustification = (attackerId: string): WarJustification => ({
+    id: `just_${attackerId}`, attackerId, targetNationId: 'TUR',
+    startedTick: 0, readyTick: 60, durationDays: 60,
+    status: 'PREPARING', calledAllyIds: [],
+  });
+  const result = advanceWarJustificationsOnTick({
+    justifications: ['A', 'B', 'C'].map(makeJustification),
+    nextTick: 60, playerNationId: 'TUR', gameMode: 'STANDARD_2026',
+    nations, relations, wars: [],
+  });
+  assert.equal(result.newWars.length, 2, 'independent C can still declare a separate war');
+  assert.deepEqual(result.newWars.map(w => w.attackerId), ['A', 'C']);
+  assert.ok(result.newWars[0].attackers.includes('B'));
+  assert.equal(result.warAnnouncements.length, 2);
+  assert.equal(result.justifications.length, 0);
+});

@@ -223,6 +223,9 @@ function GameAppInner() {
   const [idbReadyVersion, setIdbReadyVersion] = useState<number>(0);
   const [openAdvantagesSignal, setOpenAdvantagesSignal] = useState<number>(0);
   const [showParchmentHub, setShowParchmentHub] = useState<boolean>(false);
+  const [dismissedIncidents, setDismissedIncidents] = useState<Record<string, number>>({});
+  const incidentWorldSeed = useGameStore((state) => state.worldSeed);
+  useEffect(() => { setDismissedIncidents({}); }, [incidentWorldSeed, playerNationId]);
   const [activeConstructionSelection, setActiveConstructionSelection] =
     useState<ConstructionSelectionTarget>(null);
   const [acknowledgedPlayerWarIds, setAcknowledgedPlayerWarIds] = useState<
@@ -978,6 +981,8 @@ function GameAppInner() {
       incomingOffers: mergedOffers,
       warJustifications,
       postPeaceAssimilationPrompt,
+      newsEvents,
+      dismissedIncidents,
     });
   }, [
     screenState,
@@ -999,6 +1004,8 @@ function GameAppInner() {
     incomingDiplomaticOffer,
     warJustifications,
     postPeaceAssimilationPrompt,
+    newsEvents,
+    dismissedIncidents,
   ]);
 
   const handleQuickBuildTerritory = useMemo(() => {
@@ -1388,6 +1395,8 @@ function GameAppInner() {
                 actions.dismissEnemyWarJustificationAlert
               }
               onInspectNation={handleInspectNation}
+              onOpenWarForIncident={(nationId) => actions.openWarDeclarationModal(nationId)}
+              onDismissIncident={(key) => setDismissedIncidents((prev) => ({ ...prev, [key]: tick }))}
               onRespondOffer={actions.respondToDiplomaticOffer}
               onOpenCasusBelliChoice={actions.openCasusBelliChoice}
               onCancelWarJustification={actions.cancelWarJustification}
