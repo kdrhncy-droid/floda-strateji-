@@ -6,7 +6,7 @@ import {
   buildSmoothSpherePath2D,
   getBaseProjectionScale,
 } from '../../map/spatialIndex';
-import { MapMode, Nation, Territory } from '../../types/game';
+import { ActiveWar, MapMode, Nation, Territory } from '../../types/game';
 import { sound } from '../../utils/soundEngine';
 import {
   AoH3GlyphName,
@@ -39,9 +39,9 @@ const MINIMAP_MODE_ICONS: ReadonlyArray<{
 }> = [
   { id: 'POLITICAL', label: 'Siyasi', glyph: 'crown', emblemId: 'vassal', tone: 'text-[#e0b86e]' },
   { id: 'ECONOMIC', label: 'Ekonomi', glyph: 'gold', emblemId: 'gold', tone: 'text-[#e0b86e]' },
-  { id: 'RESOURCES', label: 'Kaynaklar', glyph: 'hammer', emblemId: 'nav_construction', tone: 'text-[#e0b86e]' },
+  { id: 'WARS', label: 'Savaşlar', glyph: 'sword', emblemId: 'war', tone: 'text-rose-400' },
   { id: 'DIPLOMATIC', label: 'Diplomasi', glyph: 'scale', emblemId: 'trade', tone: 'text-[#e0b86e]' },
-  { id: 'MILITARY', label: 'Askeri', glyph: 'sword', emblemId: 'war', tone: 'text-rose-300' },
+  { id: 'MILITARY', label: 'Askeri', glyph: 'shield', emblemId: 'army', tone: 'text-[#e0b86e]' },
   { id: 'RELIGION', label: 'Din', glyph: 'fleur', emblemId: 'map_religion', tone: 'text-[#e0b86e]' },
   { id: 'CULTURE', label: 'Kültür', glyph: 'flag', emblemId: 'map_culture', tone: 'text-[#e0b86e]' },
   { id: 'ASSIMILATION', label: 'Asimilasyon', glyph: 'globe', emblemId: 'nav_province', tone: 'text-[#e0b86e]' },
@@ -75,6 +75,7 @@ interface AoH3MinimapProps {
   features: GeoCountryFeature[];
   territories: Record<string, Territory>;
   nations: Record<string, Nation>;
+  wars?: ActiveWar[];
   playerNationId: string;
   mapMode: MapMode;
   transform: { k: number; x: number; y: number };
@@ -91,6 +92,7 @@ export const AoH3Minimap: React.FC<AoH3MinimapProps> = ({
   features,
   territories,
   nations,
+  wars = [],
   playerNationId,
   mapMode,
   transform,
@@ -158,6 +160,16 @@ export const AoH3Minimap: React.FC<AoH3MinimapProps> = ({
     [nations]
   );
 
+  const warKey = useMemo(() => {
+    if (mapMode !== 'WARS') return '';
+    return wars
+      .map((w) => `${w.id}:${w.attackers.join(',')}/${w.defenders.join(',')}`)
+      .join('|');
+  }, [mapMode, wars]);
+
+  const warsRef = useRef(wars);
+  warsRef.current = wars;
+
   // Re-project every province once per feature-set; the paths never change.
   const ensurePaths = useCallback(() => {
     const key = `${features.length}:${MINI_WIDTH}x${MINI_HEIGHT}`;
@@ -197,16 +209,50 @@ export const AoH3Minimap: React.FC<AoH3MinimapProps> = ({
     const paths = ensurePaths();
     const liveTerritories = territoriesRef.current;
     const liveNations = nationsRef.current;
+    const isWarsMode = mapMode === 'WARS';
+    let playerInWar = false;
+    const playerEnemies = new Set<string>();
+    const allAtWar = new Set<string>();
+    if (isWarsMode) {
+      for (const w of warsRef.current) {
+        const pAtt = w.attackers.includes(playerNationId);
+        const pDef = w.defenders.includes(playerNationId);
+        if (pAtt || pDef) playerInWar = true;
+        for (const a of w.attackers) {
+          allAtWar.add(a);
+          if (pDef) playerEnemies.add(a);
+        }
+        for (const d of w.defenders) {
+          allAtWar.add(d);
+          if (pAtt) playerEnemies.add(d);
+        }
+      }
+    }
+
     for (const feat of features) {
       const path = paths[feat.id];
       if (!path) continue;
       const territory = liveTerritories[feat.id];
-      const ownerColor = territory
-        ? liveNations[territory.ownerId]?.color
-        : undefined;
-      ctx.fillStyle = ownerColor
-        ? darkenHexColor(ownerColor, 0.16)
-        : 'rgba(126, 114, 92, 0.45)';
+      if (isWarsMode && territory) {
+        if (territory.rebelHeld) {
+          ctx.fillStyle = '#991b1b';
+        } else if (playerEnemies.has(territory.ownerId)) {
+          ctx.fillStyle = '#ef4444';
+        } else if (territory.ownerId === playerNationId && playerInWar) {
+          ctx.fillStyle = '#3b82f6';
+        } else if (allAtWar.has(territory.ownerId)) {
+          ctx.fillStyle = '#ea580c';
+        } else {
+          ctx.fillStyle = '#27313f';
+        }
+      } else {
+        const ownerColor = territory
+          ? liveNations[territory.ownerId]?.color
+          : undefined;
+        ctx.fillStyle = ownerColor
+          ? darkenHexColor(ownerColor, 0.16)
+          : 'rgba(126, 114, 92, 0.45)';
+      }
       ctx.fill(path);
     }
 
@@ -239,7 +285,7 @@ export const AoH3Minimap: React.FC<AoH3MinimapProps> = ({
     ctx.fillRect(0, 0, MINI_WIDTH, MINI_HEIGHT);
 
     setBaseRevision((v) => v + 1);
-  }, [features, ensurePaths, ownershipKey, nationColorKey]);
+  }, [features, ensurePaths, ownershipKey, nationColorKey, mapMode, warKey, playerNationId]);
 
   // Composite base + live viewport rectangle.
   useEffect(() => {

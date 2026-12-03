@@ -5,15 +5,24 @@ import {
   QueuedBuildingConstruction,
   UnitType,
 } from '../types/game';
+import { computeMapUnitScale } from './labels/mapLabelPolicy';
 
 /**
  * Pure URL registry using `import.meta.url` so both Vite asset bundling
  * and Node `tsx --test` unit tests import cleanly without loader hooks.
  */
 const PRODUCTION_ART_URLS = {
-  // Hand-painted AoH3 soldier emblem for infantry / general troop recruitment
-  soldierEmblem: new URL(
-    '../assets/images/hud_icon_army_1796004350447.jpg',
+  // Era-specific infantry & standard land unit oil paintings (never generic hud_icon_army emblem)
+  infantryEra1: new URL(
+    '../assets/images/unit_era1_medieval_infantry_1795830738797.jpg',
+    import.meta.url
+  ).href,
+  infantryEra3: new URL(
+    '../assets/images/unit_era3_industrial_infantry_1795830743151.jpg',
+    import.meta.url
+  ).href,
+  infantryEra4: new URL(
+    '../assets/images/unit_era4_modern_commando_clean_1795830770768.jpg',
     import.meta.url
   ).href,
   // Specialized unit era paintings
@@ -47,6 +56,47 @@ const PRODUCTION_ART_URLS = {
   ).href,
   ucavEra4: new URL(
     '../assets/images/unit_era4_modern_ucav_1795830747226.jpg',
+    import.meta.url
+  ).href,
+  // Bespoke specialized unit class oil paintings
+  pikeGuardHistorical: new URL(
+    '../assets/images/units/unit_pikeguard_halberd.jpg',
+    import.meta.url
+  ).href,
+  pikeGuardModern: new URL(
+    '../assets/images/units/unit_pikeguard_antitank.jpg',
+    import.meta.url
+  ).href,
+  skirmisherHistorical: new URL(
+    '../assets/images/units/unit_skirmisher_archers.jpg',
+    import.meta.url
+  ).href,
+  lightCavalryHistorical: new URL(
+    '../assets/images/units/unit_light_cavalry_akinci.jpg',
+    import.meta.url
+  ).href,
+  lightArmorModern: new URL(
+    '../assets/images/units/unit_light_armor_recon.jpg',
+    import.meta.url
+  ).href,
+  heavyCavalryHistorical: new URL(
+    '../assets/images/units/unit_heavy_cavalry_cuirassier.jpg',
+    import.meta.url
+  ).href,
+  heavyArmorModern: new URL(
+    '../assets/images/units/unit_heavy_armor_breakthrough.jpg',
+    import.meta.url
+  ).href,
+  siegeCannonHistorical: new URL(
+    '../assets/images/units/unit_siege_cannon_sahi.jpg',
+    import.meta.url
+  ).href,
+  siegeRocketModern: new URL(
+    '../assets/images/units/unit_siege_rocket_mlrs.jpg',
+    import.meta.url
+  ).href,
+  fieldMedicSupport: new URL(
+    '../assets/images/units/unit_field_medic_logistics.jpg',
     import.meta.url
   ).href,
 
@@ -170,7 +220,7 @@ export function resolveRecruitProductionImageUrl(
   gameMode: GameModeId = 'EMPIRES_1440',
   modernizedTier: number = 0
 ): string {
-  const mode: UnitType | 'MIXED' = job?.unitMode ?? job?.unitType ?? 'infantry';
+  const mode: UnitType | 'MIXED' = job?.unitType ?? job?.unitMode ?? 'infantry';
   const safeTier = Math.max(0, Math.min(7, Math.floor(modernizedTier || 0)));
   const eraIdx =
     gameMode === 'SICK_MAN_1876'
@@ -195,6 +245,36 @@ export function resolveRecruitProductionImageUrl(
       ? 2
       : 3;
 
+  const isModern = eraIdx >= 2;
+
+  if (mode === 'pikeGuard') {
+    return isModern
+      ? PRODUCTION_ART_URLS.pikeGuardModern
+      : PRODUCTION_ART_URLS.pikeGuardHistorical;
+  }
+  if (mode === 'skirmisher') {
+    if (eraIdx === 3) return PRODUCTION_ART_URLS.infantryEra4;
+    if (eraIdx === 2) return PRODUCTION_ART_URLS.infantryEra3;
+    return PRODUCTION_ART_URLS.skirmisherHistorical;
+  }
+  if (mode === 'lightCavalry') {
+    return isModern
+      ? PRODUCTION_ART_URLS.lightArmorModern
+      : PRODUCTION_ART_URLS.lightCavalryHistorical;
+  }
+  if (mode === 'heavyCavalry') {
+    return isModern
+      ? PRODUCTION_ART_URLS.heavyArmorModern
+      : PRODUCTION_ART_URLS.heavyCavalryHistorical;
+  }
+  if (mode === 'siegeEngine') {
+    return isModern
+      ? PRODUCTION_ART_URLS.siegeRocketModern
+      : PRODUCTION_ART_URLS.siegeCannonHistorical;
+  }
+  if (mode === 'fieldMedic') {
+    return PRODUCTION_ART_URLS.fieldMedicSupport;
+  }
   if (mode === 'armor') {
     if (eraIdx === 0) return PRODUCTION_ART_URLS.cavalryEra1;
     if (eraIdx === 1) return PRODUCTION_ART_URLS.sipahiEra2;
@@ -207,8 +287,10 @@ export function resolveRecruitProductionImageUrl(
     if (eraIdx === 2) return PRODUCTION_ART_URLS.artilleryEra3;
     return PRODUCTION_ART_URLS.ucavEra4;
   }
-  // Infantry & combined recruitment display the crisp painted AoH3 soldier emblem
-  return PRODUCTION_ART_URLS.soldierEmblem;
+  // Infantry & combined recruitment display the era-appropriate infantry oil painting (never generic army emblem)
+  if (eraIdx === 3) return PRODUCTION_ART_URLS.infantryEra4;
+  if (eraIdx === 2) return PRODUCTION_ART_URLS.infantryEra3;
+  return PRODUCTION_ART_URLS.infantryEra1;
 }
 
 export interface ProductionBadgeSlotInput {
@@ -233,6 +315,14 @@ export interface ProductionBadgeSlotLayout {
 }
 
 /**
+ * Base world-space square size for city construction & recruitment badges.
+ * Uses the exact same `computeMapUnitScale(zoomK)` curve as land armies & fleets so
+ * badges stay locked proportionally to province size when zooming out/in, at a compact
+ * footprint slightly smaller than before.
+ */
+export const BASE_PRODUCTION_BADGE_SIZE = 20;
+
+/**
  * Anchors construction and recruitment icons directly at the city's center (`sx, sy`),
  * vertically stacked with the city label and army plate so icons never drift off into
  * neighboring provinces or sea tiles.
@@ -241,10 +331,15 @@ export function computeProductionBadgeLayout(
   input: ProductionBadgeSlotInput
 ): ProductionBadgeSlotLayout {
   const count = Math.max(1, input.count);
-  const size = input.zoomK >= 2.2 ? 24 : input.zoomK >= 1.4 ? 21 : 19;
-  const barGap = 2;
-  const barH = 3.5;
-  const itemGap = 4;
+  const unitScale = computeMapUnitScale(input.zoomK);
+  const size = Math.max(
+    8,
+    Number((BASE_PRODUCTION_BADGE_SIZE * unitScale).toFixed(2))
+  );
+  const barGap = Math.max(1, Number((2.2 * unitScale).toFixed(2)));
+  const barH = Math.max(2, Number((3.8 * unitScale).toFixed(2)));
+  const itemGap = Math.max(2, Number((4.0 * unitScale).toFixed(2)));
+  const stackGap = Math.max(1.5, Number((3.0 * unitScale).toFixed(2)));
   const totalW = count * size + (count - 1) * itemGap;
   const totalH = size + barGap + barH;
   const startX = input.sx - totalW / 2;
@@ -255,14 +350,14 @@ export function computeProductionBadgeLayout(
     y = input.sy - totalH / 2;
   } else if (input.nameBox && !input.armyBox) {
     // City name is above city center, no army plate below -> place right at the city center spot below name
-    y = Math.max(input.sy - totalH / 2, input.nameBox.y2 + 3);
+    y = Math.max(input.sy - totalH / 2, input.nameBox.y2 + stackGap);
   } else {
     // Army plate (and possibly city name) occupies the center -> stack cleanly right above the top-most element on sx
     const topEdge = Math.min(
       input.nameBox ? input.nameBox.y1 : Infinity,
       input.armyBox ? input.armyBox.y1 : Infinity
     );
-    y = topEdge - totalH - 3;
+    y = topEdge - totalH - stackGap;
   }
 
   return {
@@ -377,21 +472,31 @@ export function drawOnMapProductionBadge(params: {
 
   ctx.save();
 
+  const radius = Math.max(1.5, Math.min(3.2, size * 0.17));
+  const haloPad = Math.max(0.7, Math.min(1.1, size * 0.06));
+  const borderWidth = Math.max(0.75, Math.min(1.25, size * 0.068));
+
   // Subtle dark drop halo so badge reads crisply over bright map colors
   ctx.fillStyle = 'rgba(12, 10, 8, 0.96)';
   ctx.beginPath();
-  ctx.roundRect(x - 1, y - 1, size + 2, size + 2, 4.5);
+  ctx.roundRect(
+    x - haloPad,
+    y - haloPad,
+    size + haloPad * 2,
+    size + haloPad * 2,
+    radius + 0.8
+  );
   ctx.fill();
 
   const loadedImg = getOrLoadProductionImage(imageUrl, onAssetReady);
   const sprite = loadedImg
-    ? getCroppedSquareSprite(imageUrl, loadedImg, size)
+    ? getCroppedSquareSprite(imageUrl, loadedImg, Math.max(16, size))
     : null;
 
   // Clip rounded interior and paint actual building / soldier artwork
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(x, y, size, size, 3.5);
+  ctx.roundRect(x, y, size, size, radius);
   ctx.clip();
 
   if (sprite) {
@@ -406,24 +511,31 @@ export function drawOnMapProductionBadge(params: {
 
   // AoH3 gold / emerald frame border
   ctx.strokeStyle = kind === 'BUILD' ? '#e0b86e' : '#34d399';
-  ctx.lineWidth = 1.35;
+  ctx.lineWidth = borderWidth;
   ctx.beginPath();
-  ctx.roundRect(x, y, size, size, 3.5);
+  ctx.roundRect(x, y, size, size, radius);
   ctx.stroke();
 
   // Progress bar directly underneath the icon
   const barY = y + size + barGap;
+  const barRadius = Math.max(0.8, Math.min(1.5, barH * 0.4));
   ctx.fillStyle = 'rgba(10, 12, 16, 0.95)';
   ctx.strokeStyle = 'rgba(202, 161, 90, 0.45)';
-  ctx.lineWidth = 0.7;
+  ctx.lineWidth = Math.max(0.5, borderWidth * 0.55);
   ctx.beginPath();
-  ctx.roundRect(x, barY, size, barH, 1.5);
+  ctx.roundRect(x, barY, size, barH, barRadius);
   ctx.fill();
   ctx.stroke();
 
   ctx.fillStyle = kind === 'BUILD' ? '#f59e0b' : '#10b981';
   ctx.beginPath();
-  ctx.roundRect(x, barY, Math.max(2.5, size * progressRatio), barH, 1.5);
+  ctx.roundRect(
+    x,
+    barY,
+    Math.max(Math.min(2.2, size * 0.2), size * progressRatio),
+    barH,
+    barRadius
+  );
   ctx.fill();
 
   ctx.restore();

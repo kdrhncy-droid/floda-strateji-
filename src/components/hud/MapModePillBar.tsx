@@ -105,6 +105,7 @@ export const MapModePillBar: React.FC<MapModePillBarProps> = ({
   const hasLegend =
     mapMode === 'ECONOMIC' ||
     mapMode === 'RESOURCES' ||
+    mapMode === 'WARS' ||
     mapMode === 'RELIGION' ||
     mapMode === 'CULTURE' ||
     mapMode === 'ASSIMILATION';
@@ -585,6 +586,7 @@ export const MapModePillBar: React.FC<MapModePillBarProps> = ({
               <span>
                 {mapMode === 'ECONOMIC' && 'Şehir Gelişim Puanı & Ekonomi'}
                 {mapMode === 'RESOURCES' && 'Üretim Kaynakları & Değerleri'}
+                {mapMode === 'WARS' && 'Dünyadaki Aktif Savaşlar'}
                 {mapMode === 'RELIGION' && 'Din Haritası Lejantı'}
                 {mapMode === 'CULTURE' && 'Kültür Haritası Lejantı'}
                 {mapMode === 'ASSIMILATION' && 'Asimilasyon (Core) Lejantı'}
@@ -649,6 +651,28 @@ export const MapModePillBar: React.FC<MapModePillBarProps> = ({
                   ))}
                 </div>
               )}
+              {mapMode === 'WARS' && (
+                <div className="flex flex-col gap-1.5">
+                  <p className="text-[10px] text-[#e0b86e] leading-snug">
+                    Dünya genelinde aktif savaşta olan devletler haritada ve minimapte anlık olarak vurgulanır:
+                  </p>
+                  {[
+                    { color: '#DC2626', title: 'Savaşta Olduğumuz Düşman', desc: 'Ülkemizle aktif cephe savaşında olan rakip devletler' },
+                    { color: '#2563EB', title: 'Kendi Devletimiz (Savaşta)', desc: 'Aktif bir savaşa dâhil olan kendi topraklarımız' },
+                    { color: '#EA580C', title: 'Dünyada Savaşan Ülkeler', desc: 'Farklı cephelerde savaş yürüten yabancı devletler' },
+                    { color: '#334155', title: 'Barış Halindeki Ülkeler', desc: 'Şu an herhangi bir savaşta yer almayan devletler' },
+                  ].map((tier) => (
+                    <div key={tier.title} className="flex items-center gap-2 p-1 rounded bg-[#1b1510]/80 border border-[#3a2f22]">
+                      <span className="w-3.5 h-3.5 rounded-sm shrink-0 border border-white/20" style={{ backgroundColor: tier.color }} />
+                      <div className="min-w-0">
+                        <span className="font-bold text-[#faf3e3] block truncate">{tier.title}</span>
+                        <span className="text-[9px] text-[#b8a990] block truncate">{tier.desc}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               {mapMode === 'RELIGION' &&
                 Object.values(RELIGIONS).map((r) => (
                   <div

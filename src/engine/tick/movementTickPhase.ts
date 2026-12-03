@@ -682,15 +682,17 @@ export function runMovementTickPhase(ctx: TickContext): void {
       });
       if (straitCheck.blocked) {
         if (target.ownerId === mv.ownerId) {
-          ctx.writeTerritory(target.id, {
-            ...target,
-            garrison: target.garrison + mv.troops,
-            units: {
-              infantry: (target.units?.infantry ?? target.garrison) + (mv.units?.infantry ?? mv.troops),
-              armor: (target.units?.armor || 0) + (mv.units?.armor || 0),
-              airDrone: (target.units?.airDrone || 0) + (mv.units?.airDrone || 0),
-            },
-          });
+          ctx.writeTerritory(
+            target.id,
+            appendOwnArmyStackToTerritory(target, {
+              troops: mv.troops,
+              units: mv.units,
+              donorNationId: mv.donorNationId,
+              techMultiplierOverride: mv.techMultiplierOverride,
+              modernizedTierOverride: mv.modernizedTierOverride,
+              mergeIntoExisting: false,
+            })
+          );
           if (mv.ownerId === playerNationId && straitCheck.reason) {
             ctx.toasts.push(straitCheck.reason);
           }

@@ -119,9 +119,9 @@ export const NationPermanentInvestmentsTab: React.FC<
       legacyCost: capitalCost.legacyCost,
       activeEffect:
         capitalCost.currentTier > 0
-          ? `+${(capitalCost.currentTier * 0.5).toFixed(1)}/ay Miras · +%${(capitalCost.currentTier * 1.5).toFixed(1)} Vergi`
+          ? `+${(capitalCost.currentTier * 0.5).toFixed(1)}/ay Miras · +%${(capitalCost.currentTier * 0.8).toFixed(1)} Vergi`
           : 'Miras, vergi ve bilim tavanı',
-      nextDelta: '+0.5/ay Miras · +%1.5 Vergi · +5 Tavan',
+      nextDelta: '+0.5/ay Miras · +%0.8 Vergi · +5 Tavan',
       expandableByTech: true,
       featured: true,
       onUpgrade: readOnly ? undefined : onInvestInCapitalDevelopment,
@@ -163,9 +163,9 @@ export const NationPermanentInvestmentsTab: React.FC<
       legacyCost: taxCost.legacyCost,
       activeEffect:
         taxCost.currentTier > 0
-          ? `+%${(taxCost.currentTier * 2.5).toFixed(1)} Vergi · +%${taxCost.currentTier * 2} Üretim`
+          ? `+%${(taxCost.currentTier * 1.2).toFixed(1)} Vergi · +%${(taxCost.currentTier * 1.0).toFixed(1)} Üretim`
           : 'Vergi tahsilatı ve üretim',
-      nextDelta: '+%2.5 Vergi · +%2 Üretim',
+      nextDelta: '+%1.2 Vergi · +%1.0 Üretim',
       onUpgrade: readOnly ? undefined : onUpgradeNationalTaxInfrastructure,
     },
     {

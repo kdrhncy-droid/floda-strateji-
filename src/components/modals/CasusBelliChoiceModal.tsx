@@ -1,14 +1,22 @@
-import React from 'react';
-import { AlertTriangle, CheckCircle2, Scale, Swords, X } from 'lucide-react';
-import { Nation, WarJustification } from '../../types/game';
+import React, { useMemo } from 'react';
+import { AlertTriangle, CheckCircle2, Scale, Shield, Swords, X } from 'lucide-react';
+import {
+  DiplomaticRelation,
+  Nation,
+  Territory,
+  WarJustification,
+} from '../../types/game';
+import { computeTargetDefensiveCoalition } from '../../engine/core/diplomacyHelpers';
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
-import { cleanNationName } from '../../utils/formatters';
+import { cleanNationName, formatTroopsShort } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
 import { useAccessibleDialog } from '../../hooks/useAccessibleDialog';
 
 interface CasusBelliChoiceModalProps {
   justification: WarJustification | null;
   nations: Record<string, Nation>;
+  relations?: Record<string, DiplomaticRelation>;
+  territories?: Record<string, Territory>;
   onSelectOption: (justificationId: string, optionId: string) => void;
   onDefer: () => void;
   onCancelJustification: (justificationId: string) => void;
@@ -17,11 +25,24 @@ interface CasusBelliChoiceModalProps {
 export const CasusBelliChoiceModal: React.FC<CasusBelliChoiceModalProps> = ({
   justification,
   nations,
+  relations = {},
+  territories,
   onSelectOption,
   onDefer,
   onCancelJustification,
 }) => {
   const target = justification ? nations[justification.targetNationId] : null;
+  const targetDefenders = useMemo(
+    () =>
+      computeTargetDefensiveCoalition({
+        targetNationId: target?.id,
+        attackerNationId: justification?.attackerId || '',
+        nations,
+        relations,
+        territories,
+      }),
+    [target?.id, justification?.attackerId, nations, relations, territories]
+  );
   const options = justification?.options ?? [];
   const isOpen = Boolean(
     justification &&
@@ -92,6 +113,54 @@ export const CasusBelliChoiceModal: React.FC<CasusBelliChoiceModalProps> = ({
             yine savaş ilan edebilirsiniz, ancak komşu ve bölge devletleriyle
             ilişkileriniz zedelenir.
           </p>
+
+          <section
+            data-testid="casus-belli-target-allies"
+            className="rounded-xl bg-[#18120e] border border-[#caa15a]/30 p-3 space-y-2"
+          >
+            <div className="flex items-center justify-between text-xs font-bold text-[#e0b86e]">
+              <span className="inline-flex items-center gap-1.5">
+                <Shield className="w-3.5 h-3.5" />
+                <span>Müttefikler &amp; Savunma Paktı (Hedefin Yanında Katılacaklar)</span>
+              </span>
+              <span className="font-mono-num text-[11px]">
+                {targetDefenders.length} Ülke
+              </span>
+            </div>
+            {targetDefenders.length === 0 ? (
+              <div className="text-[11px] text-[#9b8e78]">
+                Hedef ülkenin savaşa katılacak aktif müttefiki veya savunma paktı yok.
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {targetDefenders.map((entry) => (
+                  <div
+                    key={entry.nation.id}
+                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-950/45 border border-rose-500/40 text-[11px]"
+                  >
+                    <NationFlagCanvasBadge
+                      nationId={entry.nation.id}
+                      flagCode={entry.nation.flagCode}
+                      color={entry.nation.color}
+                      width={20}
+                      height={14}
+                    />
+                    <span className="font-bold text-rose-100">
+                      {cleanNationName(entry.nation.name)}
+                    </span>
+                    <span className="text-[9.5px] text-rose-300">
+                      ({entry.reason})
+                    </span>
+                    {entry.troops > 0 && (
+                      <span className="font-mono-num text-[10px] font-bold text-amber-300">
+                        · {formatTroopsShort(entry.troops)}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {options.map((opt) => {

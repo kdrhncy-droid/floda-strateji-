@@ -182,6 +182,363 @@ function drawUnionJackCanton(
   ctx.fillRect(x, cy - h * 0.1, w, h * 0.2);
 }
 
+function drawFormableCivilizationFlag(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  code: string
+): boolean {
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  const minDim = Math.min(w, h);
+
+  if (code === 'ROM') {
+    // Roman Empire: Imperial Crimson with Golden Laurel Wreath & SPQR bar
+    ctx.fillStyle = '#8B0000';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#FACC15';
+    ctx.lineWidth = Math.max(1.2, minDim * 0.08);
+    ctx.strokeRect(x + w * 0.07, y + h * 0.1, w * 0.86, h * 0.8);
+    ctx.beginPath();
+    ctx.arc(cx, cy, minDim * 0.27, 0.25 * Math.PI, 2.75 * Math.PI);
+    ctx.stroke();
+    drawEightPointStar(ctx, cx, cy, minDim * 0.16, '#FDE047');
+    return true;
+  }
+  if (code === 'BYZ') {
+    // Byzantine Empire: Imperial Purple-Crimson with Golden Palaiologos Cross & 4 Betas
+    ctx.fillStyle = '#7C1D3A';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#FACC15';
+    ctx.fillRect(cx - w * 0.08, y, w * 0.16, h);
+    ctx.fillRect(x, cy - h * 0.12, w, h * 0.24);
+    const qx = [x + w * 0.22, x + w * 0.78];
+    const qy = [y + h * 0.22, y + h * 0.78];
+    ctx.strokeStyle = '#FACC15';
+    ctx.lineWidth = Math.max(1.0, minDim * 0.075);
+    for (const px of qx) {
+      for (const py of qy) {
+        ctx.beginPath();
+        ctx.arc(px, py, minDim * 0.1, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    return true;
+  }
+  if (code === 'SLJ') {
+    // Great Seljuk Empire: Turquoise field with golden double-headed eagle emblem
+    ctx.fillStyle = '#0284C7';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#0369A1';
+    ctx.fillRect(x, y, w, h * 0.14);
+    ctx.fillRect(x, y + h * 0.86, w, h * 0.14);
+    // Stylized double-headed Seljuk eagle silhouette
+    ctx.fillStyle = '#FDE047';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - minDim * 0.28);
+    ctx.lineTo(cx + w * 0.28, cy - minDim * 0.08);
+    ctx.lineTo(cx + w * 0.16, cy + minDim * 0.26);
+    ctx.lineTo(cx, cy + minDim * 0.12);
+    ctx.lineTo(cx - w * 0.16, cy + minDim * 0.26);
+    ctx.lineTo(cx - w * 0.28, cy - minDim * 0.08);
+    ctx.closePath();
+    ctx.fill();
+    drawEightPointStar(ctx, cx, cy - minDim * 0.02, minDim * 0.13, '#0284C7');
+    return true;
+  }
+  if (code === 'TIM') {
+    // Timurid Empire: Obsidian black banner with three golden Tamga rings
+    ctx.fillStyle = '#0F172A';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#F59E0B';
+    ctx.lineWidth = Math.max(1.2, minDim * 0.09);
+    const r = minDim * 0.13;
+    const pts: [number, number][] = [
+      [cx + w * 0.12, cy],
+      [cx - w * 0.1, cy - h * 0.18],
+      [cx - w * 0.1, cy + h * 0.18],
+    ];
+    for (const [px, py] of pts) {
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    return true;
+  }
+  if (code === 'PER') {
+    // Persian Empire (Achaemenid / Safavid / Sassanid): Imperial Teal-Green & Gold Sun-Lion emblem
+    ctx.fillStyle = '#0F766E';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#F59E0B';
+    ctx.fillRect(x, y, w, h * 0.14);
+    ctx.fillRect(x, y + h * 0.86, w, h * 0.14);
+    drawEightPointStar(ctx, cx, cy, minDim * 0.29, '#FDE047');
+    ctx.fillStyle = '#B45309';
+    ctx.beginPath();
+    ctx.arc(cx, cy, minDim * 0.13, 0, Math.PI * 2);
+    ctx.fill();
+    return true;
+  }
+  if (code === 'MAM') {
+    // Mamluk Sultanate: Golden-Ochre banner with white crescent & sword emblem
+    ctx.fillStyle = '#D97706';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#92400E';
+    ctx.fillRect(x, y, w * 0.14, h);
+    drawCrescentAndStar(ctx, cx + w * 0.04, cy, minDim * 0.28, '#FFFBEB', '#D97706', 8);
+    return true;
+  }
+  if (code === 'ABB') {
+    // Abbasid Caliphate: Classic black banner with golden geometric border & star
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#FACC15';
+    ctx.lineWidth = Math.max(1, minDim * 0.07);
+    ctx.strokeRect(x + w * 0.08, y + h * 0.12, w * 0.84, h * 0.76);
+    drawEightPointStar(ctx, cx, cy, minDim * 0.24, '#FACC15');
+    return true;
+  }
+  if (code === 'UMA') {
+    // Umayyad Caliphate: Classic white banner with emerald hoist & golden crescent
+    ctx.fillStyle = '#F8FAFC';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#15803D';
+    ctx.fillRect(x, y, w * 0.18, h);
+    drawCrescentAndStar(ctx, cx + w * 0.06, cy, minDim * 0.26, '#15803D', '#F8FAFC', 8);
+    return true;
+  }
+  if (code === 'AND') {
+    // Al-Andalus (Cordoba): Deep Andalusian emerald with white-and-gold Rub el Hizb star
+    ctx.fillStyle = '#15803D';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(x, y + h * 0.36, w, h * 0.28);
+    drawEightPointStar(ctx, cx, cy, minDim * 0.28, '#D97706');
+    drawEightPointStar(ctx, cx, cy, minDim * 0.15, '#15803D');
+    return true;
+  }
+  if (code === 'HRE') {
+    // Holy Roman Empire: Imperial Gold with Black Imperial Double Eagle
+    ctx.fillStyle = '#FACC15';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#111827';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - minDim * 0.3);
+    ctx.lineTo(cx + w * 0.28, cy - minDim * 0.1);
+    ctx.lineTo(cx + w * 0.18, cy + minDim * 0.28);
+    ctx.lineTo(cx, cy + minDim * 0.14);
+    ctx.lineTo(cx - w * 0.18, cy + minDim * 0.28);
+    ctx.lineTo(cx - w * 0.28, cy - minDim * 0.1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#DC2626';
+    ctx.beginPath();
+    ctx.arc(cx, cy, minDim * 0.09, 0, Math.PI * 2);
+    ctx.fill();
+    return true;
+  }
+  if (code === 'KSR') {
+    // German Empire (Kaiserreich): Black-White-Red tricolor with Iron Cross
+    drawHorizontalTricolor(ctx, x, y, w, h, '#111827', '#F8FAFC', '#DC2626');
+    const cr = minDim * 0.17;
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(cx - cr * 0.38, cy - cr, cr * 0.76, cr * 2);
+    ctx.fillRect(cx - cr, cy - cr * 0.38, cr * 2, cr * 0.76);
+    ctx.fillStyle = '#F8FAFC';
+    ctx.fillRect(cx - cr * 0.18, cy - cr * 0.75, cr * 0.36, cr * 1.5);
+    ctx.fillRect(cx - cr * 0.75, cy - cr * 0.18, cr * 1.5, cr * 0.36);
+    return true;
+  }
+  if (code === 'AUH') {
+    // Austria-Hungary: Red-White top, Red-Green split bottom with dual crowned shields
+    ctx.fillStyle = '#DC2626';
+    ctx.fillRect(x, y, w, h * 0.34);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(x, y + h * 0.34, w, h * 0.32);
+    ctx.fillStyle = '#DC2626';
+    ctx.fillRect(x, y + h * 0.66, w / 2, h * 0.34);
+    ctx.fillStyle = '#15803D';
+    ctx.fillRect(x + w / 2, y + h * 0.66, w / 2, h * 0.34);
+    ctx.fillStyle = '#FACC15';
+    ctx.fillRect(x + w * 0.24, cy - h * 0.14, w * 0.14, h * 0.28);
+    ctx.fillRect(x + w * 0.62, cy - h * 0.14, w * 0.14, h * 0.28);
+    return true;
+  }
+  if (code === 'BRI') {
+    // British Empire: Imperial Union Jack with subtle golden imperial crown center
+    drawUnionJackCanton(ctx, x, y, w, h);
+    drawFivePointStar(ctx, cx, cy, minDim * 0.14, minDim * 0.06, '#FACC15');
+    return true;
+  }
+  if (code === 'FRP') {
+    // French Empire (Napoleonic): Blue-White-Red tricolor with golden Imperial Eagle
+    drawVerticalTricolor(ctx, x, y, w, h, '#1D4ED8', '#F8FAFC', '#DC2626');
+    drawEightPointStar(ctx, cx, cy, minDim * 0.19, '#CA8A04');
+    return true;
+  }
+  if (code === 'HIS') {
+    // Spanish Empire: White field with red Cross of Burgundy saltire
+    ctx.fillStyle = '#FFFBEB';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#B91C1C';
+    ctx.lineWidth = Math.max(2, minDim * 0.19);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + w, y + h);
+    ctx.moveTo(x + w, y);
+    ctx.lineTo(x, y + h);
+    ctx.stroke();
+    ctx.fillStyle = '#FACC15';
+    ctx.beginPath();
+    ctx.arc(cx, cy, minDim * 0.12, 0, Math.PI * 2);
+    ctx.fill();
+    return true;
+  }
+  if (code === 'ITK') {
+    // Kingdom of Italy: Green-White-Red tricolor with Savoy blue-bordered red cross shield
+    drawVerticalTricolor(ctx, x, y, w, h, '#15803D', '#F8FAFC', '#DC2626');
+    ctx.fillStyle = '#1D4ED8';
+    ctx.fillRect(cx - w * 0.11, cy - h * 0.22, w * 0.22, h * 0.44);
+    ctx.fillStyle = '#DC2626';
+    ctx.fillRect(cx - w * 0.08, cy - h * 0.17, w * 0.16, h * 0.34);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(cx - w * 0.02, cy - h * 0.15, w * 0.04, h * 0.3);
+    ctx.fillRect(cx - w * 0.07, cy - h * 0.03, w * 0.14, h * 0.06);
+    return true;
+  }
+  if (code === 'PLC') {
+    // Polish-Lithuanian Commonwealth: Red-White-Red banner with crowned royal shield
+    drawHorizontalTricolor(ctx, x, y, w, h, '#BE123C', '#FFFFFF', '#BE123C');
+    ctx.fillStyle = '#991B1B';
+    ctx.fillRect(cx - w * 0.14, cy - h * 0.24, w * 0.28, h * 0.48);
+    ctx.strokeStyle = '#FACC15';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(cx - w * 0.14, cy - h * 0.24, w * 0.28, h * 0.48);
+    drawFivePointStar(ctx, cx, cy, minDim * 0.13, minDim * 0.055, '#FFFFFF');
+    return true;
+  }
+  if (code === 'KLM') {
+    // Kalmar Union: Golden field with Nordic crimson cross
+    ctx.fillStyle = '#FACC15';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#DC2626';
+    ctx.fillRect(x + w * 0.29, y, w * 0.15, h);
+    ctx.fillRect(x, cy - h * 0.11, w, h * 0.22);
+    return true;
+  }
+  if (code === 'TSR') {
+    // Russian Empire (Romanov): Black-Gold-White imperial tricolor
+    drawHorizontalTricolor(ctx, x, y, w, h, '#111827', '#F59E0B', '#F8FAFC');
+    return true;
+  }
+  if (code === 'SOV') {
+    // Soviet Union: Crimson banner with golden star and emblem in canton
+    ctx.fillStyle = '#B91C1C';
+    ctx.fillRect(x, y, w, h);
+    drawFivePointStar(ctx, x + w * 0.22, y + h * 0.24, minDim * 0.13, minDim * 0.055, '#FACC15');
+    ctx.strokeStyle = '#FACC15';
+    ctx.lineWidth = Math.max(1.2, minDim * 0.085);
+    ctx.beginPath();
+    ctx.arc(x + w * 0.22, y + h * 0.5, minDim * 0.14, -Math.PI * 0.35, Math.PI * 0.85);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x + w * 0.15, y + h * 0.62);
+    ctx.lineTo(x + w * 0.3, y + h * 0.38);
+    ctx.stroke();
+    return true;
+  }
+  if (code === 'MGE') {
+    // Mongol Empire: Deep Eternal Blue Sky banner with golden sun, crescent & steppe emblem
+    ctx.fillStyle = '#1E3A8A';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#B91C1C';
+    ctx.fillRect(x, y, w * 0.18, h);
+    ctx.fillRect(x + w * 0.82, y, w * 0.18, h);
+    ctx.fillStyle = '#FACC15';
+    ctx.beginPath();
+    ctx.arc(cx, cy - minDim * 0.06, minDim * 0.18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1E3A8A';
+    ctx.beginPath();
+    ctx.arc(cx, cy - minDim * 0.13, minDim * 0.14, 0, Math.PI * 2);
+    ctx.fill();
+    drawFivePointStar(ctx, cx, cy - minDim * 0.18, minDim * 0.1, minDim * 0.045, '#FDE047');
+    return true;
+  }
+  if (code === 'QNG') {
+    // Great Qing Empire: Imperial Yellow banner with crimson sun & azure dragon silhouette
+    ctx.fillStyle = '#FACC15';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#DC2626';
+    ctx.beginPath();
+    ctx.arc(x + w * 0.24, y + h * 0.28, minDim * 0.14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#1E3A8A';
+    ctx.lineWidth = Math.max(2, minDim * 0.18);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x + w * 0.28, y + h * 0.72);
+    ctx.quadraticCurveTo(cx, y + h * 0.24, x + w * 0.78, y + h * 0.52);
+    ctx.stroke();
+    return true;
+  }
+  if (code === 'MUG') {
+    // Mughal Empire: Emerald green banner with rising golden sun
+    ctx.fillStyle = '#047857';
+    ctx.fillRect(x, y, w, h);
+    drawEightPointStar(ctx, cx, cy, minDim * 0.3, '#FACC15');
+    ctx.fillStyle = '#FEF08A';
+    ctx.beginPath();
+    ctx.arc(cx, cy, minDim * 0.14, 0, Math.PI * 2);
+    ctx.fill();
+    return true;
+  }
+  if (code === 'JPE') {
+    // Empire of Japan: Rising Sun rays
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#BC002D';
+    const sunX = x + w * 0.44;
+    const sunY = cy;
+    const rays = 16;
+    for (let i = 0; i < rays; i++) {
+      const a1 = (i * Math.PI * 2) / rays;
+      const a2 = a1 + Math.PI / rays;
+      ctx.beginPath();
+      ctx.moveTo(sunX, sunY);
+      ctx.lineTo(sunX + Math.cos(a1) * w * 1.4, sunY + Math.sin(a1) * w * 1.4);
+      ctx.lineTo(sunX + Math.cos(a2) * w * 1.4, sunY + Math.sin(a2) * w * 1.4);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, minDim * 0.24, 0, Math.PI * 2);
+    ctx.fill();
+    return true;
+  }
+  if (code === 'YUG') {
+    // Yugoslavia: Blue-White-Red horizontal tricolor with gold-bordered crimson star
+    drawHorizontalTricolor(ctx, x, y, w, h, '#1D4ED8', '#FFFFFF', '#DC2626');
+    drawFivePointStar(ctx, cx, cy, minDim * 0.25, minDim * 0.1, '#FACC15');
+    drawFivePointStar(ctx, cx, cy, minDim * 0.2, minDim * 0.08, '#DC2626');
+    return true;
+  }
+  if (code === 'GCO') {
+    // Gran Colombia: Wide Yellow over Blue & Red with golden emblem
+    ctx.fillStyle = '#FACC15';
+    ctx.fillRect(x, y, w, h * 0.5);
+    ctx.fillStyle = '#1D4ED8';
+    ctx.fillRect(x, y + h * 0.5, w, h * 0.25);
+    ctx.fillStyle = '#DC2626';
+    ctx.fillRect(x, y + h * 0.75, w, h * 0.25);
+    drawEightPointStar(ctx, cx, cy, minDim * 0.17, '#FFFFFF');
+    return true;
+  }
+  return false;
+}
+
 /**
  * Draws an authentic graphical flag for any nation, formable empire, or 1440 historical realm on a 2D Canvas.
  */
@@ -202,6 +559,52 @@ export function drawNationFlagOnCanvas(
   ctx.beginPath();
   ctx.rect(x, y, w, h);
   ctx.clip();
+
+  // Unknown / Insurgent Rebel Banner (`rebels` / `REB` / `???`)
+  if (baseId === 'rebels' || code === 'REB' || code === '???') {
+    const minDim = Math.min(w, h);
+    const cx = x + w / 2;
+    const cy = y + h / 2;
+    ctx.fillStyle = '#18181B';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#7F1D1D';
+    ctx.beginPath();
+    ctx.moveTo(x, y + h);
+    ctx.lineTo(x + w, y);
+    ctx.lineTo(x + w, y + h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(248, 113, 113, 0.45)';
+    ctx.lineWidth = Math.max(0.8, minDim * 0.08);
+    ctx.beginPath();
+    ctx.moveTo(x, y + h);
+    ctx.lineTo(x + w, y);
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `900 ${Math.max(8, Math.round(minDim * 0.78))}px "Inter", system-ui, sans-serif`;
+    ctx.lineWidth = Math.max(1.2, minDim * 0.14);
+    ctx.strokeStyle = 'rgba(9, 9, 11, 0.9)';
+    ctx.strokeText('?', cx, cy + minDim * 0.05);
+    ctx.fillStyle = '#F8FAFC';
+    ctx.fillText('?', cx, cy + minDim * 0.05);
+
+    ctx.strokeStyle = 'rgba(248, 113, 113, 0.45)';
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(x + 0.4, y + 0.4, w - 0.8, h - 0.8);
+    ctx.restore();
+    return;
+  }
+
+  // Highest precedence: explicit Formable Civilization flags ALWAYS override base country IDs
+  if (drawFormableCivilizationFlag(ctx, x, y, w, h, code)) {
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(x + 0.4, y + 0.4, w - 0.8, h - 0.8);
+    ctx.restore();
+    return;
+  }
 
   const cx = x + w / 2;
   const cy = y + h / 2;
@@ -362,7 +765,7 @@ export function drawNationFlagOnCanvas(
     ctx.moveTo(x + w * 0.15, y + h * 0.62);
     ctx.lineTo(x + w * 0.3, y + h * 0.38);
     ctx.stroke();
-  } else if (code === 'DE34') {
+  } else if (code === 'DE34' || code === 'NZI') {
     // 1933–1935 German Reich Black-White-Red tricolor with centered Reichswehr Iron Cross
     drawHorizontalTricolor(ctx, x, y, w, h, '#111827', '#F8FAFC', '#DC2626');
     const cr = minDim * 0.16;

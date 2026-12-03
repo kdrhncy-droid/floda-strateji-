@@ -130,6 +130,7 @@ interface AoH3CouncilModalProps {
   onOpenWarModal?: (warId: string) => void;
   onOpenDiplomacyDrawer?: () => void;
   onOpenPlayerDiplomacyModal?: () => void;
+  onOpenFormableCivilizations?: () => void;
 }
 
 const SLOT_ICON_MAP: Record<AdvisorSlotId, React.ReactNode> = {
@@ -177,6 +178,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
   onOpenWarModal,
   onOpenDiplomacyDrawer,
   onOpenPlayerDiplomacyModal,
+  onOpenFormableCivilizations,
 }) => {
   const [activeTab, setActiveTab] = useState<CouncilMainTab>(initialTab);
   const [subPicker, setSubPicker] = useState<CouncilSubPicker>(null);
@@ -379,8 +381,8 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
           councilRegiments.currentRegiments > councilRegiments.regimentLimit
             ? 'text-amber-300'
             : 'text-[#fbf4e4]',
-        label: 'Alay Sınırı ve Mevcut Ordu',
-        detail: `${councilRegiments.currentRegiments} / ${councilRegiments.regimentLimit} Alay (Sınır: ${formatTroops(councilRegiments.limitTroops)})`,
+        label: 'Alay Sınırı (Toprak · Nüfus · İnsan Gücü)',
+        detail: `${councilRegiments.currentRegiments}/${councilRegiments.regimentLimit} Alay (${formatTroops(councilRegiments.limitTroops)}) · Toprak (${councilRegiments.ownedTerritoryCount}): +${councilRegiments.territoryRegiments} · Nüfus: +${councilRegiments.populationRegiments} · İG: +${councilRegiments.manpowerRegiments} · Altyapı: +${councilRegiments.infrastructureRegiments}`,
         actionLabel: 'Yatırım',
         onAction: () => setActiveTab('INVESTMENTS'),
       },
@@ -1740,6 +1742,30 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
 
               {activeTab === 'MORE' && (
                 <div className="space-y-2">
+                  {/* Formable Civilizations Direct Shortcut (AoH3 Flag Menu) */}
+                  {onOpenFormableCivilizations && (
+                    <button
+                      type="button"
+                      data-testid="council-open-formables-btn"
+                      onClick={() => {
+                        sound.playClick();
+                        onOpenFormableCivilizations();
+                      }}
+                      className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-gradient-to-r from-[#261d12] to-[#1a140d] hover:from-[#322618] hover:to-[#241b11] border border-[#e0b86e]/60 flex items-center justify-between gap-2 text-left cursor-pointer shadow"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-display font-bold text-[#f6ecd7] flex items-center gap-1.5">
+                          <Crown className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+                          <span>Şekillendirilebilir Medeniyetler</span>
+                        </div>
+                        <div className="text-[10.5px] text-[#d5b374] truncate">
+                          Tarihî imparatorluk sınırlarını haritada gör, bayrak ve kimliğini dönüştür
+                        </div>
+                      </div>
+                      <Sparkles className="w-4 h-4 text-[#e0b86e] shrink-0" />
+                    </button>
+                  )}
+
                   {/* Capital Quick Focus */}
                   {capitalTerritory && onFocusTerritory && (
                     <button

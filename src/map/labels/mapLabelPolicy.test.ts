@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  MAP_UNIT_MAX_SCALE,
+  MAP_UNIT_MIN_SCALE,
   boxesCollide,
   buildWarEnemySet,
+  computeMapUnitScale,
   formatProvinceMapLabel,
   formatTroopBadgeNumber,
   getArmyVisibilityZoomThresholds,
@@ -109,4 +112,167 @@ test('boxesCollide and buildWarEnemySet detect overlaps and enemy nations accura
   ] as unknown as ActiveWar[];
   const enemies = buildWarEnemySet(wars, 'TUR');
   assert.deepEqual([...enemies].sort(), ['HUN', 'POL', 'VEN']);
+});
+
+test('computeMapUnitScale keeps army and fleet plaques proportional across mid zoom and gently shrinks on deep close-up', () => {
+  // Across normal/mid tactical zoom (4.25x -> 11.5x), scale/zoomK stays constant (world-anchored)
+  const midZooms = [4.25, 5.5, 7.0, 9.0, 11.5];
+  const baseRatio = computeMapUnitScale(midZooms[0]) / midZooms[0];
+  for (const z of midZooms) {
+    const ratio = computeMapUnitScale(z) / z;
+    assert.ok(
+      Math.abs(ratio - baseRatio) < 1e-9,
+      `Expected constant world-space size ratio at zoom ${z}, got ${ratio} vs ${baseRatio}`
+    );
+  }
+
+  // Deep close-up zoom (> 11.5x) gently shrinks slightly instead of bloating, and returns seamlessly on zoom-out
+  const scaleAtKnee = computeMapUnitScale(11.5);
+  const scaleAt16 = computeMapUnitScale(16.0);
+  const scaleAt24 = computeMapUnitScale(24.0);
+  assert.ok(scaleAt16 < scaleAtKnee, `Expected gentle shrink at 16x (${scaleAt16}) vs 11.5x (${scaleAtKnee})`);
+  assert.ok(scaleAt24 < scaleAt16, `Expected slightly smaller plaque at 24x (${scaleAt24}) vs 16x (${scaleAt16})`);
+  assert.ok(scaleAt24 >= 0.45, `Deep zoom scale (${scaleAt24}) must remain crisp and legible`);
+
+  // Extremes clamp cleanly and invalid zoom falls back safely
+  assert.equal(computeMapUnitScale(1.0), MAP_UNIT_MIN_SCALE);
+  assert.ok(computeMapUnitScale(100) <= MAP_UNIT_MAX_SCALE);
+  assert.ok(Number.isFinite(computeMapUnitScale(Number.NaN)));
+});
+
+test('findMarchingArmyAtScreenPoint and findProvinceArmyPlateAtScreenPoint detect direct clicks on armies without needing a province polygon beneath', async () => {
+  const { geoNaturalEarth1 } = await import('d3-geo');
+  const { findMarchingArmyAtScreenPoint, findProvinceArmyPlateAtScreenPoint } =
+    await import('../armyHitTest');
+  const projection = geoNaturalEarth1().scale(220).translate([500, 300]);
+  const transform = { k: 6.0, x: -1200, y: -700 };
+
+  const fromCoords: [number, number] = [28.0, 41.0];
+  const toCoords: [number, number] = [30.0, 41.0];
+  const p1 = projection(fromCoords)!;
+  const p2 = projection(toCoords)!;
+  const midX = (p1[0] + (p2[0] - p1[0]) * 0.5) * transform.k + transform.x;
+  const midY = (p1[1] + (p2[1] - p1[1]) * 0.5) * transform.k + transform.y;
+
+  const nations = {
+    TUR: { id: 'TUR', name: 'Osmanlı', color: '#b91c1c', flagCode: 'TR', capitalTerritoryId: 'P1' },
+  } as unknown as Record<string, import('../../types/game').Nation>;
+  const territories = {
+    P1: {
+      id: 'P1',
+      name: 'İstanbul',
+      ownerId: 'TUR',
+      garrison: 25000,
+      units: { infantry: 25000, armor: 0, airDrone: 0 },
+      ownArmies: [
+        { id: 'st1', troops: 15000, units: { infantry: 15000, armor: 0, airDrone: 0 } },
+        { id: 'st2', troops: 10000, units: { infantry: 10000, armor: 0, airDrone: 0 } },
+      ],
+      centroid: fromCoords,
+      neighbors: ['P2'],
+    },
+    P2: {
+      id: 'P2',
+      name: 'İzmit',
+      ownerId: 'TUR',
+      garrison: 0,
+      units: { infantry: 0, armor: 0, airDrone: 0 },
+      centroid: toCoords,
+      neighbors: ['P1'],
+    },
+  } as unknown as Record<string, import('../../types/game').Territory>;
+
+  const hitMv = findMarchingArmyAtScreenPoint({
+    clickX: midX,
+    clickY: midY,
+    movements: [
+      {
+        id: 'mv-1',
+        ownerId: 'TUR',
+        fromTerritoryId: 'P1',
+        toTerritoryId: 'P2',
+        fromCoords,
+        toCoords,
+        troops: 12000,
+        units: { infantry: 12000, armor: 0, airDrone: 0 },
+        progress: 50,
+        isAttack: false,
+      },
+    ],
+    territories,
+    nations,
+    relations: {},
+    projection,
+    transform,
+    playerNationId: 'TUR',
+    fogOfWarEnabled: false,
+    minArmyZoom: 4.25,
+  });
+  assert.equal(hitMv?.id, 'mv-1', 'Direct tap on a marching army mid-route must select it');
+
+  // Stationary vertically stacked upper plate (st2) positioned above centroid
+  const unitScale = computeMapUnitScale(transform.k);
+  const p1ScreenX = p1[0] * transform.k + transform.x;
+  const p1ScreenY = p1[1] * transform.k + transform.y;
+  const baseBadgeY = p1ScreenY + Math.max(8, (18 * 0.5 + 1.5) * unitScale);
+  const lowerPlateY = baseBadgeY + (18 + 2.5) * unitScale;
+
+  const th = getMapLabelThresholds('BALANCED', false);
+  const armyTh = { playerArmyMinZoom: 4.25, enemyBorderArmyMinZoom: 4.25, foreignArmyMinZoom: 4.65 };
+  const hitLower = findProvinceArmyPlateAtScreenPoint({
+    clickX: p1ScreenX,
+    clickY: lowerPlateY,
+    territories,
+    nations,
+    relations: {},
+    warEnemySet: new Set(),
+    projection,
+    transform,
+    playerNationId: 'TUR',
+    selectedTerritoryId: null,
+    mapMode: 'POLITICAL',
+    fogOfWarEnabled: false,
+    labelThresholds: th,
+    armyThresholds: armyTh,
+  });
+  assert.equal(hitLower?.territoryId, 'P1');
+  assert.equal(hitLower?.stackId, 'st2', 'Clicking lower downward-stacked plate must target st2 directly');
+
+  // Enlarged unit scale remains crisp across tactical zoom
+  assert.ok(computeMapUnitScale(6.0) >= 0.45, 'Mid-zoom army scale should be comfortably larger');
+  assert.ok(computeMapUnitScale(11.5) > 0.85, 'Close-zoom knee army scale should be prominent');
+
+  // Rebel-held province plate reports REBEL_DEFENDER_ID ('rebels') rather than the legal sovereign
+  const { REBEL_DEFENDER_ID } = await import('../../engine/core/rebelHelpers');
+  const rebelTerrs = {
+    ...territories,
+    P2: {
+      ...territories.P2,
+      rebelHeld: true,
+      garrison: 6000,
+      units: { infantry: 4800, armor: 1200, airDrone: 0 },
+    },
+  } as unknown as Record<string, import('../../types/game').Territory>;
+  const p2ScreenX = p2[0] * transform.k + transform.x;
+  const p2ScreenY = p2[1] * transform.k + transform.y;
+  const p2PlateY = p2ScreenY + Math.max(8, (18 * 0.5 + 1.5) * unitScale);
+  const hitRebel = findProvinceArmyPlateAtScreenPoint({
+    clickX: p2ScreenX,
+    clickY: p2PlateY,
+    territories: rebelTerrs,
+    nations,
+    relations: {},
+    warEnemySet: new Set(),
+    projection,
+    transform,
+    playerNationId: 'TUR',
+    selectedTerritoryId: null,
+    mapMode: 'POLITICAL',
+    fogOfWarEnabled: false,
+    labelThresholds: th,
+    armyThresholds: armyTh,
+  });
+  assert.equal(hitRebel?.territoryId, 'P2');
+  assert.equal(hitRebel?.ownerId, REBEL_DEFENDER_ID, 'Rebel army plate must belong to REBEL_DEFENDER_ID');
+  assert.equal(hitRebel?.troops, 6000);
 });

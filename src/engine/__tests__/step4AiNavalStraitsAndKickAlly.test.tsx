@@ -299,7 +299,7 @@ test('Step 4.2: Strait Control (Boğaz Kontrolü) blocks hostile fleets at Bosph
     wars,
   });
   assert.equal(straitBlocked.allowed, false);
-  assert.ok(straitBlocked.reason?.includes('İstanbul & Çanakkale Boğazları'));
+  assert.ok(straitBlocked.reason?.includes('İstanbul Boğazı'));
 
   // 2) Full route from Black Sea -> Aegean is null for RUS during war with OTT
   const blockedRoute = findNavalSeaRoute({
@@ -382,7 +382,7 @@ test('Step 4.2: Strait Control (Boğaz Kontrolü) blocks hostile fleets at Bosph
     'AI Black Sea fleet must not jump overland to Aegean when Bosphorus is hostile'
   );
 
-  // 5) Once RUS occupies Kostantiniyye (792_IST), Bosphorus/Dardanelles shore control opens passage!
+  // 5) Occupying Kostantiniyye (792_IST) opens İstanbul Boğazı into Marmara, while Çanakkale still requires Dardanelles shore (792_BUR)
   const territoriesWithOccupiedIst: Record<string, Territory> = {
     ...territories,
     '792_IST': {
@@ -391,11 +391,30 @@ test('Step 4.2: Strait Control (Boğaz Kontrolü) blocks hostile fleets at Bosph
       occupiedById: 'RUS',
     },
   };
+  const marmaraRoute = findNavalSeaRoute({
+    fromCoords: [30.5, 44.2],
+    toCoords: [27.9, 40.75],
+    moverNationId: 'RUS',
+    territories: territoriesWithOccupiedIst,
+    nations,
+    relations: {},
+    wars,
+  });
+  assert.ok(marmaraRoute && marmaraRoute.length >= 1);
+
+  const territoriesWithBothStraits: Record<string, Territory> = {
+    ...territoriesWithOccupiedIst,
+    '792_BUR': {
+      ...territories['792_BUR'],
+      isOccupied: true,
+      occupiedById: 'RUS',
+    },
+  };
   const openedRoute = findNavalSeaRoute({
     fromCoords: [30.5, 44.2],
     toCoords: [25.2, 38.5],
     moverNationId: 'RUS',
-    territories: territoriesWithOccupiedIst,
+    territories: territoriesWithBothStraits,
     nations,
     relations: {},
     wars,

@@ -289,6 +289,25 @@ export function validateAndPrepareOnlineSave(
     const c = candidate as Record<string, unknown>;
     nations[nid] = {
       ...baseNat,
+      name:
+        typeof c.name === 'string' && c.name.trim().length > 0
+          ? c.name.trim().slice(0, 64)
+          : baseNat.name,
+      flagCode:
+        typeof c.flagCode === 'string' && c.flagCode.trim().length > 0
+          ? c.flagCode.trim().slice(0, 6)
+          : baseNat.flagCode,
+      color:
+        typeof c.color === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(c.color.trim())
+          ? c.color.trim()
+          : baseNat.color,
+      formedCivilizationId:
+        typeof c.formedCivilizationId === 'string' && c.formedCivilizationId.trim().length > 0
+          ? c.formedCivilizationId.trim().slice(0, 48)
+          : baseNat.formedCivilizationId,
+      completedCivilizationIds: Array.isArray(c.completedCivilizationIds)
+        ? c.completedCivilizationIds.filter((x): x is string => typeof x === 'string')
+        : baseNat.completedCivilizationIds,
       treasury: clampNum(c.treasury, baseNat.treasury, 0, 1_000_000_000),
       manpower: Math.round(
         clampNum(c.manpower, baseNat.manpower, 0, 1_000_000_000)

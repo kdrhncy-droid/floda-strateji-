@@ -131,6 +131,8 @@ export function canTraverseSupplyThroughTerritory(params: {
 }): boolean {
   const { nationId, territory, nations, relations, wars } = params;
 
+  if (territory.rebelHeld) return false;
+
   if (territory.isOccupied && territory.occupiedById) {
     if (territory.occupiedById === nationId) return true;
     if (isAtWar(wars, nationId, territory.occupiedById)) return false;
@@ -174,6 +176,7 @@ export function computeNationSupplyNetwork(params: {
   seaArmies?: SeaArmy[];
   precomputedBlockadedIds?: Set<string>;
   precomputedOwnedProvs?: Territory[];
+  onlyNeedOwnProvinces?: boolean;
 }): NationSupplyNetwork {
   const {
     nationId,
@@ -184,6 +187,7 @@ export function computeNationSupplyNetwork(params: {
     seaArmies = [],
     precomputedBlockadedIds,
     precomputedOwnedProvs,
+    onlyNeedOwnProvinces = false,
   } = params;
 
   const blockadedPortIds =
@@ -235,8 +239,10 @@ export function computeNationSupplyNetwork(params: {
   }
 
   // 1. Primary Supply Roots: Owned & un-occupied Capital + Owned, un-occupied & UNBLOCKADED coastal ports
+  let eligibleOwnCount = 0;
   for (const p of ownedProvs) {
     if (p.isOccupied && p.occupiedById && p.occupiedById !== nationId) continue;
+    eligibleOwnCount += 1;
     const isCap = Boolean(
       p.isCapital || (nation?.capitalTerritoryId && p.id === nation.capitalTerritoryId)
     );
@@ -266,11 +272,85 @@ export function computeNationSupplyNetwork(params: {
     }
   }
 
-  // 3. Multi-source BFS across friendly / corridor / controlled territory
+  // 3a. Fast internal BFS across the nation's own non-enemy-occupied provinces
+  const queue = [...supplyRootIds];
+  const foreignBoundaryQueue: string[] = [];
+  let head = 0;
+  let suppliedOwnCount = supplyRootIds.length;
+
+  while (head < queue.length) {
+    const curId = queue[head++];
+    const curTerr = territories[curId];
+    if (!curTerr) continue;
+
+    let hasForeignNeighbor = false;
+    for (const nbId of curTerr.neighbors) {
+      if (suppliedTerritoryIds.has(nbId)) continue;
+      const nbTerr = territories[nbId];
+      if (!nbTerr) continue;
+      if (
+        nbTerr.ownerId === nationId &&
+        (!nbTerr.isOccupied || nbTerr.occupiedById === nationId)
+      ) {
+        suppliedTerritoryIds.add(nbId);
+        parentMap[nbId] = curId;
+        queue.push(nbId);
+        suppliedOwnCount += 1;
+      } else {
+        hasForeignNeighbor = true;
+      }
+    }
+    if (hasForeignNeighbor) {
+      foreignBoundaryQueue.push(curId);
+    }
+  }
+
+  // If the caller only needs to know whether own provinces are supplied and all own provinces are already supplied, skip foreign traversal!
+  if (onlyNeedOwnProvinces && suppliedOwnCount >= eligibleOwnCount) {
+    return {
+      nationId,
+      suppliedTerritoryIds,
+      supplyRootIds,
+      parentMap,
+      blockadedPortIds,
+    };
+  }
+
+  // 3b. Multi-source BFS across friendly / corridor / controlled territory
   const controllerAllowedCache = new Map<string, boolean>();
   controllerAllowedCache.set(nationId, true);
-  const queue = [...supplyRootIds];
-  let head = 0;
+  for (const boundaryId of foreignBoundaryQueue) {
+    const curTerr = territories[boundaryId];
+    if (!curTerr) continue;
+    for (const nbId of curTerr.neighbors) {
+      if (suppliedTerritoryIds.has(nbId)) continue;
+      const nbTerr = territories[nbId];
+      if (!nbTerr) continue;
+
+      const controllerId =
+        nbTerr.isOccupied && nbTerr.occupiedById
+          ? nbTerr.occupiedById
+          : nbTerr.ownerId;
+      let canPass = controllerAllowedCache.get(controllerId);
+      if (canPass === undefined) {
+        canPass = canTraverseSupplyThroughTerritory({
+          nationId,
+          territory: nbTerr,
+          nations,
+          relations,
+          wars,
+        });
+        controllerAllowedCache.set(controllerId, canPass);
+      }
+
+      if (canPass) {
+        suppliedTerritoryIds.add(nbId);
+        parentMap[nbId] = boundaryId;
+        queue.push(nbId);
+      }
+    }
+  }
+
   while (head < queue.length) {
     const curId = queue[head++];
     const curTerr = territories[curId];
@@ -456,6 +536,7 @@ export function advanceDailySupplyLineCounters(params: {
   }
 
   const ownedProvsByNation = new Map<string, Territory[]>();
+  const nationsWithStationedArmies = new Set<string>();
   const allTerritoriesList = Object.values(territories);
   for (const t of allTerritoriesList) {
     if (!t || !t.ownerId) continue;
@@ -465,6 +546,13 @@ export function advanceDailySupplyLineCounters(params: {
       ownedProvsByNation.set(t.ownerId, list);
     }
     list.push(t);
+    if (t.stationedArmies && t.stationedArmies.length > 0) {
+      for (const st of t.stationedArmies) {
+        if (st && st.ownerId && st.troops > 0) {
+          nationsWithStationedArmies.add(st.ownerId);
+        }
+      }
+    }
   }
 
   const networkCache = new Map<string, NationSupplyNetwork>();
@@ -480,6 +568,7 @@ export function advanceDailySupplyLineCounters(params: {
         seaArmies,
         precomputedBlockadedIds: blockadedPortIds,
         precomputedOwnedProvs: ownedProvsByNation.get(nationId) ?? [],
+        onlyNeedOwnProvinces: !nationsWithStationedArmies.has(nationId),
       });
       networkCache.set(nationId, net);
     }

@@ -342,11 +342,11 @@ test('1444 scenario distributes historical city counts, borders, and capitals ac
 
   assert.equal(countByOwner('818').length, 86, 'Mamluk Sultanate should have 86 provinces');
   assert.equal(countByOwner('156').length, 115, 'Ming Dynasty should have 115 provinces (Tarim belongs to Chagatai)');
-  assert.equal(countByOwner('276').length, 53, 'Holy Roman Empire should have 53 provinces');
-  assert.equal(countByOwner('250').length, 48, 'Kingdom of France should have 48 metropolitan provinces');
+  assert.equal(countByOwner('276').length, 67, 'Holy Roman Empire should have 67 provinces');
+  assert.equal(countByOwner('250').length, 62, 'Kingdom of France should have 62 metropolitan provinces');
   assert.equal(world1440.territories['250_CAY'].ownerId, '170', 'Guiana should belong to South America in 1444');
-  // v1.7.0: +Canarya (real coastline island ring)
-  assert.equal(countByOwner('724').length, 54, 'Castile & Aragon should have 54 provinces (including Malta, Gibraltar and Canarya)');
+  // v1.7.0: +Canarya (real coastline island ring) & expanded Iberian/Sicilian-Sardinian provinces
+  assert.equal(countByOwner('724').length, 69, 'Castile & Aragon should have 69 provinces (including Malta, Gibraltar, Sicily, Sardinia and Canarya)');
   assert.equal(world1440.territories['724_TFN'].ownerId, '724', 'Canarya should be Castilian in 1444');
   assert.equal(countByOwner('348').length, 47, 'Kingdom of Hungary should have 47 provinces');
   assert.equal(world1440.territories['642_CLJ'].ownerId, '348', 'Transylvania should belong to Hungary');

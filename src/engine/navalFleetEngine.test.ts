@@ -1097,3 +1097,47 @@ test('all starting naval fleets anchor strictly on open water off the coast and 
     }
   }
 });
+
+test('naval routes strictly refuse to cross dry Egypt/Sinai/Suez land and sail around open seas instead', async () => {
+  const { doesSeaLegIntersectLandMassBarrier, findNavalSeaRoute } = await import(
+    './pathfindingEngine'
+  );
+  const bundle = initializeWorld2026('EMPIRES_1440');
+
+  // Direct Mediterranean (off Alexandria/Cyprus) -> Red Sea (off Suez/Hurghada) MUST be flagged as land-crossing
+  const medStart: [number, number] = [30.5, 33.8];
+  const redSeaGoal: [number, number] = [34.9, 26.8];
+  assert.equal(
+    doesSeaLegIntersectLandMassBarrier(medStart, redSeaGoal),
+    true,
+    'Direct Med -> Red Sea leg across Egypt/Sinai must intersect a land-mass barrier'
+  );
+
+  const route = findNavalSeaRoute({
+    fromCoords: medStart,
+    toCoords: redSeaGoal,
+    moverNationId: '792',
+    territories: bundle.territories,
+    nations: bundle.nations,
+    relations: bundle.relations,
+    wars: [],
+  });
+  assert.ok(route && route.length >= 4, 'Fleet must find a multi-hop open-sea route via Gibraltar & Cape of Good Hope');
+
+  // Verify NO individual leg in the resulting route crosses any land-mass barrier
+  let prev = medStart;
+  for (const wp of route!) {
+    assert.equal(
+      doesSeaLegIntersectLandMassBarrier(prev, wp),
+      false,
+      `Naval route leg ${JSON.stringify(prev)} -> ${JSON.stringify(wp)} must never cross dry land`
+    );
+    prev = wp;
+  }
+
+  // Must pass around western Mediterranean / Atlantic (longitude < 0) rather than cutting across Suez
+  assert.ok(
+    route!.some(([lon]) => lon < 0),
+    `Expected open-sea detour via Gibraltar/Atlantic instead of overland Suez shortcut, got: ${JSON.stringify(route)}`
+  );
+});

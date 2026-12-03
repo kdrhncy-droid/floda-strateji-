@@ -52,6 +52,7 @@ export type MapMode =
   | 'POLITICAL'
   | 'ECONOMIC'
   | 'RESOURCES'
+  | 'WARS'
   | 'DIPLOMATIC'
   | 'MILITARY'
   | 'RELIGION'
@@ -384,12 +385,21 @@ export interface FormableEmpireDefinition {
   id: string;
   name: string;
   eraTitle1440?: string;
+  eraTitle1876?: string;
+  eraTitle1934?: string;
+  eraTitle2026?: string;
+  regionLabel?: string;
+  capitalTerritoryId?: string;
+  capitalName?: string;
+  requiresPeace?: boolean;
   stage?: 1 | 2 | 3;
   prerequisiteEmpireId?: string;
   keepIdentity?: boolean;
   newFlagCode: string;
   newColor: string;
   requiredProvinces: number;
+  requiredCountryPrefixes?: string[];
+  excludedTerritoryIds?: string[];
   requiredTerritoryIds?: string[];
   requiredTerritoryNames?: string[];
   requiredTechCount?: number;
@@ -898,6 +908,8 @@ export interface Nation {
   bannerCalledLordIds?: string[]; // Lords currently summoned to the Ruler's Banner Army
   formedEmpireId?: string | null;
   completedRiseEraIds?: string[]; // Completed country-specific historical rise eras
+  formedCivilizationId?: string | null;
+  completedCivilizationIds?: string[]; // Formed historical civilizations (AoH3-style)
   vassalOf?: string | null;
   aiPersonality?: AiPersonality;
   prestige?: number;

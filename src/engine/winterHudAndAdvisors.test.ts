@@ -274,3 +274,59 @@ test('Foreign AI internal rebellions do not pollute player newsEvents', async ()
   );
   assert.equal(foreignRebelNews.length, 0);
 });
+
+test('computeNationRegimentStats scales directly with owned territory count, population, and manpower', async () => {
+  const { computeNationRegimentStats } = await import('./simulationEngine');
+  const { useGameStore } = await import('../store/useGameStore');
+
+  const state = useGameStore.getState();
+  const playerId = state.playerNationId || Object.keys(state.nations)[0];
+  const baseNation = state.nations[playerId];
+  const playerTerrs = Object.values(state.territories).filter(
+    (t) => t.ownerId === playerId && !t.isOccupied && !t.rebelHeld
+  );
+  assert.ok(playerTerrs.length >= 3);
+
+  const oneProvinceStats = computeNationRegimentStats(
+    { ...baseNation, manpower: 8_000 },
+    [playerTerrs[0]],
+    10_000
+  );
+  const moreTerritoriesStats = computeNationRegimentStats(
+    { ...baseNation, manpower: 8_000 },
+    playerTerrs.slice(0, 3),
+    10_000
+  );
+  const higherPopStats = computeNationRegimentStats(
+    { ...baseNation, manpower: 8_000 },
+    playerTerrs.slice(0, 3).map((t) => ({
+      ...t,
+      population: (t.population || 300) + 1_500,
+    })),
+    10_000
+  );
+  const higherManpowerStats = computeNationRegimentStats(
+    { ...baseNation, manpower: 65_000 },
+    playerTerrs.slice(0, 3).map((t) => ({
+      ...t,
+      population: (t.population || 300) + 1_500,
+    })),
+    10_000
+  );
+
+  assert.equal(oneProvinceStats.ownedTerritoryCount, 1);
+  assert.equal(moreTerritoriesStats.ownedTerritoryCount, 3);
+  assert.ok(
+    moreTerritoriesStats.regimentLimit > oneProvinceStats.regimentLimit,
+    'Adding owned territories must raise regimentLimit'
+  );
+  assert.ok(
+    higherPopStats.regimentLimit > moreTerritoriesStats.regimentLimit,
+    'Increasing province population must raise regimentLimit'
+  );
+  assert.ok(
+    higherManpowerStats.regimentLimit > higherPopStats.regimentLimit,
+    'Increasing national manpower must raise regimentLimit'
+  );
+});
+

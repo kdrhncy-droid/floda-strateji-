@@ -81,6 +81,7 @@ export function runDailyProvinceQueuesPhase(ctx: TickContext): void {
 
     if (
       !t.isOccupied &&
+      nextUnrest > 0 &&
       ((buildings.supplyDepot || 0) > 0 ||
         (buildings.capitalPalace || 0) > 0 ||
         (buildings.courthouse || 0) > 0)
@@ -89,18 +90,24 @@ export function runDailyProvinceQueuesPhase(ctx: TickContext): void {
         (buildings.supplyDepot || 0) * 0.12 +
         (buildings.capitalPalace || 0) * 0.15 +
         (buildings.courthouse || 0) * 0.2;
-      nextUnrest = Math.max(0, Number((nextUnrest - bldCalm).toFixed(2)));
-      tModified = true;
+      const updatedUnrest = Math.max(0, Number((nextUnrest - bldCalm).toFixed(2)));
+      if (updatedUnrest !== nextUnrest) {
+        nextUnrest = updatedUnrest;
+        tModified = true;
+      }
     }
 
     // High war exhaustion triggers gradual domestic unrest across owned provinces
     const ownerWarEx = ownerNation?.warExhaustion || 0;
-    if (ownerWarEx >= 45 && !t.isOccupied) {
+    if (ownerWarEx >= 45 && !t.isOccupied && nextUnrest < 100) {
       const weUnrest = Number(
         (0.15 + ((ownerWarEx - 45) / 55) * 0.3).toFixed(2)
       );
-      nextUnrest = Math.min(100, Number((nextUnrest + weUnrest).toFixed(2)));
-      tModified = true;
+      const updatedUnrest = Math.min(100, Number((nextUnrest + weUnrest).toFixed(2)));
+      if (updatedUnrest !== nextUnrest) {
+        nextUnrest = updatedUnrest;
+        tModified = true;
+      }
     }
 
     const ownerHasAdm5 = ownerTechs.includes('adm_5');
@@ -115,11 +122,14 @@ export function runDailyProvinceQueuesPhase(ctx: TickContext): void {
       (ownerTechs.includes('adm_10b') ? 0.3 : 0) +
       (ownerTechs.includes('adm_12') ? 0.35 : 0);
     if (techUnrestCalm > 0 && nextUnrest > 0) {
-      nextUnrest = Math.max(
+      const updatedUnrest = Math.max(
         0,
         Number((nextUnrest - techUnrestCalm).toFixed(2))
       );
-      tModified = true;
+      if (updatedUnrest !== nextUnrest) {
+        nextUnrest = updatedUnrest;
+        tModified = true;
+      }
     }
 
     if (t.constructionQueue && t.constructionQueue.length > 0) {

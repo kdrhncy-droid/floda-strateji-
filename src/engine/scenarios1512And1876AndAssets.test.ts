@@ -132,15 +132,15 @@ test('GAME_MODES and scenarioRegistry register all 5 scenarios including 1512 an
   assert.equal(cleanNationName('Osmanlı İmparatorluğu (1876)'), 'Osmanlı İmparatorluğu');
 });
 
-test('EMPIRES_1512 world builds with 3,095 territories, authentic borders, vassals, and rulers', () => {
+test('EMPIRES_1512 world builds with 3,153 territories, authentic borders, vassals, and rulers', () => {
   const world = initializeWorld2026('EMPIRES_1512');
   const territories = Object.values(world.territories);
   const nations = Object.values(world.nations);
 
   assert.equal(
     territories.length,
-    3095,
-    `Expected 3095 territories in EMPIRES_1512, got ${territories.length}`
+    3153,
+    `Expected 3153 territories in EMPIRES_1512, got ${territories.length}`
   );
   assert.ok(
     nations.length >= 70,
@@ -210,15 +210,15 @@ test('EMPIRES_1512 world builds with 3,095 territories, authentic borders, vassa
   assert.ok(world.nations['004']?.ruler?.name.includes('Babür'), 'Babur should rule Kabul (004) in 1512');
 });
 
-test('SICK_MAN_1876 world builds with 3,095 territories, 1876 borders, vassals, debt/unrest, and rulers', () => {
+test('SICK_MAN_1876 world builds with 3,153 territories, 1876 borders, vassals, debt/unrest, and rulers', () => {
   const world = initializeWorld2026('SICK_MAN_1876');
   const territories = Object.values(world.territories);
   const nations = Object.values(world.nations);
 
   assert.equal(
     territories.length,
-    3095,
-    `Expected 3095 territories in SICK_MAN_1876, got ${territories.length}`
+    3153,
+    `Expected 3153 territories in SICK_MAN_1876, got ${territories.length}`
   );
   assert.ok(
     nations.length >= 45,

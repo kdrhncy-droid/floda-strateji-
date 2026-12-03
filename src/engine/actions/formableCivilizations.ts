@@ -1,0 +1,474 @@
+import {
+  ActiveWar,
+  FormableEmpireDefinition,
+  GameModeId,
+  Nation,
+  Territory,
+  WorldNewsEvent,
+} from '../../types/game';
+import { FORMABLE_CIVILIZATIONS } from '../../data/formableCivilizationsData';
+import { formatGameDate } from '../core/combatAndNavalCalc';
+import { sound } from '../../utils/soundEngine';
+import { EmpireActionPatch } from './empireActionTypes';
+
+export interface FormableCityStatus {
+  id: string;
+  name: string;
+  owned: boolean;
+  occupiedByEnemy: boolean;
+}
+
+export interface FormableCivilizationEvaluation {
+  ok: boolean;
+  alreadyFormed: boolean;
+  alreadyExistsElsewhere: boolean;
+  missing: string[];
+  cityStatuses: FormableCityStatus[];
+  progress: {
+    citiesOwned: number;
+    citiesRequired: number;
+    provincesOwned: number;
+    provincesRequired: number;
+    isAtPeace: boolean;
+    isIndependent: boolean;
+    hasGold: boolean;
+    hasStability: boolean;
+    hasTech: boolean;
+  };
+}
+
+/**
+ * Returns all historical formable civilizations eligible for `nationId`.
+ */
+export function listFormableCivilizationsFor(
+  nationId: string,
+  _gameMode?: GameModeId
+): FormableEmpireDefinition[] {
+  if (!nationId) return [];
+  return FORMABLE_CIVILIZATIONS.filter(
+    (civ) =>
+      !civ.allowedNationIds ||
+      civ.allowedNationIds.length === 0 ||
+      civ.allowedNationIds.includes(nationId)
+  );
+}
+
+/**
+ * Returns ALL exact territory IDs that belong to this civilization's full historical borders
+ * on the current map (combining key `requiredTerritoryIds` + every territory matching
+ * `requiredCountryPrefixes`, excluding any `excludedTerritoryIds`).
+ * Used for "Haritada Göster", Peace Conference border previews, and strict formation checks.
+ */
+export function resolveFormableHighlightTerritoryIds(
+  civ: FormableEmpireDefinition,
+  territories: Record<string, Territory>
+): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const excluded = new Set<string>(civ.excludedTerritoryIds || []);
+  const pushIfPresent = (id?: string) => {
+    if (!id || seen.has(id) || excluded.has(id) || !territories[id]) return;
+    seen.add(id);
+    out.push(id);
+  };
+  pushIfPresent(civ.capitalTerritoryId);
+  for (const id of civ.requiredTerritoryIds || []) {
+    pushIfPresent(id);
+  }
+  const prefixes = civ.requiredCountryPrefixes || [];
+  if (prefixes.length > 0) {
+    const prefixSet = new Set(prefixes);
+    for (const id of Object.keys(territories)) {
+      const base = id.split('_')[0];
+      if (prefixSet.has(base)) {
+        pushIfPresent(id);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Collects all unowned required territory IDs across the player's unformed eligible civilizations,
+ * optionally filtered to a single targeted civilization.
+ */
+export function getFormablePriorityTerritoryIds(params: {
+  nationId: string;
+  nation?: Nation | null;
+  territories: Record<string, Territory>;
+  gameMode?: GameModeId;
+  targetCivId?: string | null;
+}): {
+  priorityTerritoryIds: string[];
+  targetedCivs: FormableEmpireDefinition[];
+} {
+  const { nationId, nation, territories, gameMode, targetCivId } = params;
+  if (!nationId || !nation) {
+    return { priorityTerritoryIds: [], targetedCivs: [] };
+  }
+  const completed = new Set<string>(nation.completedCivilizationIds || []);
+  if (nation.formedCivilizationId) completed.add(nation.formedCivilizationId);
+
+  const eligible = listFormableCivilizationsFor(nationId, gameMode).filter(
+    (civ) => !completed.has(civ.id)
+  );
+  const selected = targetCivId
+    ? eligible.filter((civ) => civ.id === targetCivId)
+    : eligible;
+
+  const idSet = new Set<string>();
+  for (const civ of selected) {
+    for (const tid of resolveFormableHighlightTerritoryIds(civ, territories)) {
+      const terr = territories[tid];
+      if (!terr) continue;
+      if (terr.ownerId !== nationId || terr.isOccupied) {
+        idSet.add(tid);
+      }
+    }
+  }
+  return {
+    priorityTerritoryIds: Array.from(idSet),
+    targetedCivs: selected,
+  };
+}
+
+/**
+ * Pure AoH3-style evaluation of whether `nation` currently meets every requirement
+ * to form `civ` (ALL required historical provinces unoccupied, province count, peace, independence, gold, stability).
+ */
+export function evaluateCivilizationFormation(params: {
+  civ: FormableEmpireDefinition;
+  nation: Nation;
+  nations: Record<string, Nation>;
+  territories: Record<string, Territory>;
+  wars?: ActiveWar[];
+  gameMode?: GameModeId;
+}): FormableCivilizationEvaluation {
+  const { civ, nation, nations, territories, wars = [] } = params;
+  const completed = nation.completedCivilizationIds || [];
+  const alreadyFormed =
+    nation.formedCivilizationId === civ.id || completed.includes(civ.id);
+
+  const alreadyExistsElsewhere = Object.values(nations).some(
+    (other) =>
+      other &&
+      !other.isEliminated &&
+      other.id !== nation.id &&
+      other.formedCivilizationId === civ.id
+  );
+
+  const permanentOwnedCount = Object.values(territories).filter(
+    (t) => t && t.ownerId === nation.id && !t.isOccupied
+  ).length;
+
+  const isAtPeace = !wars.some(
+    (w) => w.attackers.includes(nation.id) || w.defenders.includes(nation.id)
+  );
+  const isIndependent = !nation.vassalOf;
+
+  // Map friendly labels for explicit key cities
+  const explicitNameMap = new Map<string, string>();
+  (civ.requiredTerritoryIds || []).forEach((reqId, idx) => {
+    const customName = civ.requiredTerritoryNames?.[idx];
+    if (customName) explicitNameMap.set(reqId, customName);
+  });
+
+  const fullRequiredIds = resolveFormableHighlightTerritoryIds(civ, territories);
+  const cityStatuses: FormableCityStatus[] = [];
+  const missingCityNames: string[] = [];
+  for (const reqId of fullRequiredIds) {
+    const terr = territories[reqId];
+    if (!terr) continue;
+    const label = explicitNameMap.get(reqId) || terr.name.replace(/^★\s*/, '');
+    const owned = terr.ownerId === nation.id && !terr.isOccupied;
+    const occupiedByEnemy = terr.ownerId === nation.id && Boolean(terr.isOccupied);
+    cityStatuses.push({ id: reqId, name: label, owned, occupiedByEnemy });
+    if (!owned) missingCityNames.push(label);
+  }
+
+  const citiesOwned = cityStatuses.filter((c) => c.owned).length;
+  const citiesRequired = cityStatuses.length;
+  const effectiveRequiredProvinces = Math.max(civ.requiredProvinces, citiesRequired);
+
+  const requiredStability = civ.requiredStability || 0;
+  const hasStability = nation.stability >= requiredStability;
+
+  const requiredTechCount = civ.requiredTechCount || 0;
+  const hasTech = (nation.unlockedTechs?.length || 0) >= requiredTechCount;
+
+  const goldCost = civ.goldCost || 0;
+  const hasGold = nation.treasury >= goldCost;
+
+  const missing: string[] = [];
+  if (alreadyFormed) {
+    missing.push(`${civ.name} zaten kuruldu`);
+  }
+  if (alreadyExistsElsewhere) {
+    missing.push(`${civ.name} haritada zaten mevcut`);
+  }
+  if (!isIndependent) {
+    missing.push('Bağımsız devlet olmalısınız (vassal iken kurulamaz)');
+  }
+  if (civ.requiresPeace && !isAtPeace) {
+    missing.push('Barış halinde olmalısınız');
+  }
+  if (permanentOwnedCount < effectiveRequiredProvinces) {
+    missing.push(
+      `En az ${effectiveRequiredProvinces} kalıcı eyalet gerekli (${permanentOwnedCount}/${effectiveRequiredProvinces})`
+    );
+  }
+  if (missingCityNames.length > 0) {
+    const preview = missingCityNames.slice(0, 5).join(', ');
+    const more =
+      missingCityNames.length > 5
+        ? ` (+${missingCityNames.length - 5} toprak)`
+        : '';
+    missing.push(`Eksik topraklar (${missingCityNames.length}): ${preview}${more}`);
+  }
+  if (!hasStability) {
+    missing.push(
+      `İstikrar en az %${requiredStability} olmalı (Mevcut: %${Math.round(nation.stability)})`
+    );
+  }
+  if (!hasTech) {
+    missing.push(
+      `En az ${requiredTechCount} teknoloji gerekli (${nation.unlockedTechs?.length || 0}/${requiredTechCount})`
+    );
+  }
+  if (!hasGold) {
+    missing.push(
+      `Hazine en az ${goldCost.toLocaleString('tr-TR')} Altın olmalı`
+    );
+  }
+
+  return {
+    ok: missing.length === 0,
+    alreadyFormed,
+    alreadyExistsElsewhere,
+    missing,
+    cityStatuses,
+    progress: {
+      citiesOwned,
+      citiesRequired,
+      provincesOwned: permanentOwnedCount,
+      provincesRequired: civ.requiredProvinces,
+      isAtPeace,
+      isIndependent,
+      hasGold,
+      hasStability,
+      hasTech,
+    },
+  };
+}
+
+function buildFormedNationAndTerritories(params: {
+  civ: FormableEmpireDefinition;
+  nation: Nation;
+  nations: Record<string, Nation>;
+  territories: Record<string, Territory>;
+}): {
+  updatedNation: Nation;
+  updatedNations: Record<string, Nation>;
+  updatedTerritories?: Record<string, Territory>;
+} {
+  const { civ, nation, nations, territories } = params;
+  const goldCost = civ.goldCost || 0;
+  const nextCompleted = Array.from(
+    new Set([...(nation.completedCivilizationIds || []), civ.id])
+  );
+
+  // Move capital to historical capital if permanently owned by this nation
+  let nextCapitalId = nation.capitalTerritoryId;
+  let updatedTerritories: Record<string, Territory> | undefined;
+  const targetCap =
+    civ.capitalTerritoryId ? territories[civ.capitalTerritoryId] : undefined;
+  if (
+    targetCap &&
+    targetCap.ownerId === nation.id &&
+    !targetCap.isOccupied &&
+    targetCap.id !== nation.capitalTerritoryId
+  ) {
+    nextCapitalId = targetCap.id;
+    updatedTerritories = { ...territories };
+    if (nation.capitalTerritoryId && updatedTerritories[nation.capitalTerritoryId]) {
+      updatedTerritories[nation.capitalTerritoryId] = {
+        ...updatedTerritories[nation.capitalTerritoryId],
+        isCapital: false,
+      };
+    }
+    updatedTerritories[targetCap.id] = {
+      ...targetCap,
+      isCapital: true,
+    };
+  }
+
+  const updatedNation: Nation = {
+    ...nation,
+    name: civ.name,
+    flagCode: civ.newFlagCode,
+    color: civ.newColor,
+    capitalTerritoryId: nextCapitalId,
+    formedCivilizationId: civ.id,
+    completedCivilizationIds: nextCompleted,
+    prestige: (nation.prestige ?? 0) + 75,
+    treasury: Math.max(0, nation.treasury - goldCost) + civ.treasuryReward,
+    manpower: nation.manpower + civ.manpowerReward,
+    stability: Math.min(100, nation.stability + civ.stabilityReward),
+  };
+
+  return {
+    updatedNation,
+    updatedNations: {
+      ...nations,
+      [nation.id]: updatedNation,
+    },
+    updatedTerritories,
+  };
+}
+
+/**
+ * Player domain action: transforms the player's nation into the selected Formable Civilization
+ * (name, flag, map color, historical capital, permanent modifiers, news event, toast).
+ */
+export function formCivilizationDomain(params: {
+  civId: string;
+  nations: Record<string, Nation>;
+  territories: Record<string, Territory>;
+  wars?: ActiveWar[];
+  playerNationId: string;
+  tick: number;
+  gameMode: GameModeId;
+  newsEvents: WorldNewsEvent[];
+}): EmpireActionPatch {
+  const {
+    civId,
+    nations,
+    territories,
+    wars = [],
+    playerNationId,
+    tick,
+    gameMode,
+    newsEvents,
+  } = params;
+
+  const nation = nations[playerNationId];
+  const civ = FORMABLE_CIVILIZATIONS.find((c) => c.id === civId);
+  if (!nation || !civ) return {};
+
+  if (
+    civ.allowedNationIds &&
+    civ.allowedNationIds.length > 0 &&
+    !civ.allowedNationIds.includes(playerNationId)
+  ) {
+    return {
+      toastMessage: `${nation.name} bu medeniyeti şekillendiremez.`,
+    };
+  }
+
+  const evaluation = evaluateCivilizationFormation({
+    civ,
+    nation,
+    nations,
+    territories,
+    wars,
+    gameMode,
+  });
+
+  if (!evaluation.ok) {
+    return {
+      toastMessage: `${civ.name}: ${evaluation.missing[0] || 'Koşullar sağlanmadı.'}`,
+    };
+  }
+
+  const oldName = nation.name;
+  const { updatedNations, updatedTerritories } = buildFormedNationAndTerritories({
+    civ,
+    nation,
+    nations,
+    territories,
+  });
+
+  sound.playWarHorn();
+  return {
+    nations: updatedNations,
+    ...(updatedTerritories ? { territories: updatedTerritories } : {}),
+    newsEvents: [
+      {
+        id: `news_${Date.now()}_civ_${civ.id}`,
+        tick,
+        dateStr: formatGameDate(tick, gameMode),
+        title: `YENİ MEDENİYET: ${civ.name}!`,
+        description: `${oldName}, tarihî topraklarını birleştirerek ${civ.name} medeniyetini yeniden kurdu! (${civ.bonusSummary})`,
+        type: 'REFORM',
+      },
+      ...newsEvents.slice(0, 39),
+    ],
+    toastMessage: `${civ.name} resmen şekillendirildi! Bayrak, isim ve renk güncellendi.`,
+  };
+}
+
+/**
+ * AI evaluation step: if an AI nation satisfies every requirement for an unformed eligible
+ * civilization and holds at least 1.2× its gold cost, it forms the civilization and broadcasts a news event.
+ */
+export function evaluateAiCivilizationFormation(params: {
+  actorId: string;
+  actorNation: Nation;
+  nations: Record<string, Nation>;
+  territories: Record<string, Territory>;
+  wars: ActiveWar[];
+  tick: number;
+  gameMode: GameModeId;
+}): {
+  formed: boolean;
+  actorNation: Nation;
+  updatedNations: Record<string, Nation>;
+  updatedTerritories?: Record<string, Territory>;
+  newsEvent?: WorldNewsEvent;
+} {
+  const { actorId, actorNation, nations, territories, wars, tick, gameMode } = params;
+  const eligible = listFormableCivilizationsFor(actorId, gameMode);
+  if (eligible.length === 0) {
+    return { formed: false, actorNation, updatedNations: nations };
+  }
+
+  for (const civ of eligible) {
+    const minTreasury = Math.round((civ.goldCost || 0) * 1.2);
+    if (actorNation.treasury < minTreasury) continue;
+    const ev = evaluateCivilizationFormation({
+      civ,
+      nation: actorNation,
+      nations,
+      territories,
+      wars,
+      gameMode,
+    });
+    if (!ev.ok) continue;
+
+    const oldName = actorNation.name;
+    const { updatedNation, updatedNations, updatedTerritories } =
+      buildFormedNationAndTerritories({
+        civ,
+        nation: actorNation,
+        nations,
+        territories,
+      });
+
+    return {
+      formed: true,
+      actorNation: updatedNation,
+      updatedNations,
+      updatedTerritories,
+      newsEvent: {
+        id: `news_ai_civ_${actorId}_${civ.id}_${tick}`,
+        tick,
+        dateStr: formatGameDate(tick, gameMode),
+        title: `MEDENİYET KURULDU: ${civ.name}!`,
+        description: `${oldName}, ${civ.name} medeniyetini yeniden kurdu!`,
+        type: 'REFORM',
+      },
+    };
+  }
+
+  return { formed: false, actorNation, updatedNations: nations };
+}

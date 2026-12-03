@@ -19,8 +19,8 @@ import {
   getMapLabelThresholds,
   isNationPlayerOrAlly,
   shouldRenderConstructionBadgeOnMap,
-  shouldRenderProductionQueueBadge,
   shouldRenderProvinceLabel,
+  shouldRenderRecruitmentBadgeOnMap,
 } from './labels/mapLabelPolicy';
 import { renderDynamicNationRealmLabels } from './labels/nationRealmLabelRenderer';
 import {
@@ -39,9 +39,14 @@ export type {
   ProvinceLabelTier,
 } from './labels/mapLabelPolicy';
 export {
+  MAP_UNIT_REF_ZOOM,
+  MAP_UNIT_MIN_SCALE,
+  MAP_UNIT_MAX_SCALE,
+  computeMapUnitScale,
   getArmyVisibilityZoomThresholds,
   shouldRenderProductionQueueBadge,
   shouldRenderConstructionBadgeOnMap,
+  shouldRenderRecruitmentBadgeOnMap,
   getMapLabelThresholds,
   formatProvinceMapLabel,
   shouldRenderProvinceLabel,
@@ -71,6 +76,7 @@ export interface RenderLabelsParams {
   mapLabelScaleMultiplier?: number;
   playerNationId: string;
   selectedTerritoryId: string | null;
+  selectedArmyStackId?: string | null;
   armyOrderSourceId?: string | null;
   fogOfWarEnabled: boolean;
   visibleTerritoryIds: Set<string>;
@@ -88,6 +94,8 @@ export interface RenderLabelsParams {
   isMobileViewportOverride?: boolean;
   /** When true (Construction menu is active), shows active building construction badges over player cities on the map; when false, hides them. */
   showConstructionBadgesOnMap?: boolean;
+  /** When true (Military/Recruitment mode is active), shows active unit recruitment badges over player cities on the map; when false, hides them. */
+  showRecruitmentBadgesOnMap?: boolean;
 }
 
 interface PreparedLabelItem {
@@ -124,6 +132,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
     mapMode,
     playerNationId,
     selectedTerritoryId,
+    selectedArmyStackId = null,
     fogOfWarEnabled,
     visibleTerritoryIds,
     mapLabelDensity = 'BALANCED',
@@ -136,6 +145,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
     skipNationNames = false,
     isMobileViewportOverride,
     showConstructionBadgesOnMap = false,
+    showRecruitmentBadgesOnMap = false,
   } = params;
 
   const isMobileViewport =
@@ -299,10 +309,9 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
       (st) => st.ownerId !== playerNationId && !isAlliedNation(st.ownerId)
     );
     const hasStationedArmies = stationedList.length > 0;
-    const canShowRecruitAtZoom = shouldRenderProductionQueueBadge(
+    const canShowRecruitOnMap = shouldRenderRecruitmentBadgeOnMap(
       transform.k,
-      labelThresholds,
-      armyThresholds
+      showRecruitmentBadgesOnMap
     );
     const canShowBuildOnMap = shouldRenderConstructionBadgeOnMap(
       transform.k,
@@ -315,7 +324,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
         (canShowBuildOnMap &&
           t.constructionQueue &&
           t.constructionQueue.length > 0) ||
-          (canShowRecruitAtZoom &&
+          (canShowRecruitOnMap &&
             t.recruitmentQueue &&
             t.recruitmentQueue.length > 0)
       );
@@ -329,7 +338,12 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
       !canSeeSiege &&
       transform.k >= armyThresholds.playerArmyMinZoom &&
       (garrison > 0 || isSelected || hasStationedArmies) &&
-      ((isSelected && (isPlayerTerritory || isAlliedOrVassal || hasIntel)) ||
+      ((t.rebelHeld &&
+        garrison > 0 &&
+        (isPlayerTerritory ||
+          (hasIntel &&
+            (isSelected || transform.k >= armyThresholds.enemyBorderArmyMinZoom)))) ||
+        (isSelected && (isPlayerTerritory || isAlliedOrVassal || hasIntel)) ||
         hasFriendlyStationed ||
         (hasIntel &&
           ((garrison > 0 && (isPlayerTerritory || isAlliedOrVassal)) ||
@@ -449,6 +463,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
         playerNationId,
         sx,
         sy,
+        zoomK: transform.k,
         namePlaced,
         placedBoxes,
       });
@@ -484,6 +499,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
           zoomK: transform.k,
           namePlaced,
           isSelected,
+          selectedArmyStackId,
           isPlayerTerritory,
           isEnemy,
           isAlliedOrVassal,
@@ -509,6 +525,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
       timelapseMode,
       isPlayerTerritory,
       showConstructionBadgesOnMap,
+      showRecruitmentBadgesOnMap,
       labelThresholds,
       armyThresholds,
       placedNameBox,

@@ -22,6 +22,7 @@ import {
   getMapLabelThresholds,
   shouldRenderConstructionBadgeOnMap,
   shouldRenderProductionQueueBadge,
+  shouldRenderRecruitmentBadgeOnMap,
 } from './mapLabelsAndUnitsRenderer';
 import {
   buildSmoothSphereSvgPath,
@@ -237,12 +238,19 @@ test('productionBadgeRenderer centers badges squarely on city coordinates and re
   const barracksUrl = resolveBuildingProductionImageUrl('barracks');
   const shipyardUrl = resolveBuildingProductionImageUrl('shipyard');
   const fortressUrl = resolveBuildingProductionImageUrl('fortress');
-  const infantryUrl = resolveRecruitProductionImageUrl({ unitMode: 'infantry' }, 'EMPIRES_1440', 0);
+  const infantryUrl = resolveRecruitProductionImageUrl({ unitType: 'infantry', unitMode: 'infantry' }, 'EMPIRES_1440', 0);
+  const pikeUrl = resolveRecruitProductionImageUrl({ unitType: 'pikeGuard', unitMode: 'infantry' }, 'EMPIRES_1440', 0);
+  const lightCavUrl = resolveRecruitProductionImageUrl({ unitType: 'lightCavalry', unitMode: 'armor' }, 'EMPIRES_1440', 0);
+  const siegeUrl = resolveRecruitProductionImageUrl({ unitType: 'siegeEngine', unitMode: 'airDrone' }, 'EMPIRES_1440', 0);
   const armorUrl = resolveRecruitProductionImageUrl({ unitMode: 'armor' }, 'WW2_1934', 4);
 
   assert.notEqual(barracksUrl, shipyardUrl);
   assert.notEqual(barracksUrl, fortressUrl);
-  assert.ok(infantryUrl.includes('hud_icon_army'), 'Infantry recruitment uses painted AoH3 soldier emblem');
+  assert.ok(!infantryUrl.includes('hud_icon_army'), 'Recruitment badge must use exact unit oil painting instead of generic hud_icon_army emblem');
+  assert.ok(infantryUrl.includes('unit_era1_medieval_infantry'), '1440 infantry recruitment uses medieval infantry portrait');
+  assert.ok(pikeUrl.includes('unit_pikeguard_halberd'), 'PikeGuard recruitment uses halberdier portrait');
+  assert.ok(lightCavUrl.includes('unit_light_cavalry_akinci'), 'LightCavalry recruitment uses Akinci portrait');
+  assert.ok(siegeUrl.includes('unit_siege_cannon_sahi'), 'SiegeEngine recruitment uses Shahi cannon portrait');
   assert.ok(armorUrl.includes('tank'), 'WW2 armor recruitment uses tank artwork');
 });
 
@@ -273,6 +281,13 @@ test('shouldRenderProductionQueueBadge & army thresholds hide armies/badges acro
   assert.equal(shouldRenderConstructionBadgeOnMap(5.0, true), true);
   assert.equal(shouldRenderConstructionBadgeOnMap(1.2, false), false);
   assert.equal(shouldRenderConstructionBadgeOnMap(5.0, false), false);
+
+  // Recruitment badges on cities are visible ONLY while Military/Recruitment mode is open and disappear when exiting
+  assert.equal(shouldRenderRecruitmentBadgeOnMap(1.2, true), true);
+  assert.equal(shouldRenderRecruitmentBadgeOnMap(3.5, true), true);
+  assert.equal(shouldRenderRecruitmentBadgeOnMap(5.0, true), true);
+  assert.equal(shouldRenderRecruitmentBadgeOnMap(1.2, false), false);
+  assert.equal(shouldRenderRecruitmentBadgeOnMap(5.0, false), false);
 });
 
 test('snowEffectRenderer activates realistic winter snowfall over cold/alpine latitudes and excludes deserts & summer hemispheres', () => {

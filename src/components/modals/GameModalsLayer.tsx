@@ -95,7 +95,12 @@ interface GameModalsLayerProps {
   showTimelapseArchiveModal: boolean;
   setShowTimelapseArchiveModal: (show: boolean) => void;
   inspectedNationId: string | null;
-  inspectedNationInitialTab?: 'INVESTMENTS' | 'OVERVIEW' | 'DIPLOMACY' | 'ECONOMY';
+  inspectedNationInitialTab?:
+    | 'INVESTMENTS'
+    | 'OVERVIEW'
+    | 'DIPLOMACY'
+    | 'ECONOMY'
+    | 'FORMABLES';
   setInspectedNationId: (id: string | null) => void;
   showLegacyModal: boolean;
   setShowLegacyModal: (show: boolean) => void;
@@ -124,6 +129,12 @@ interface GameModalsLayerProps {
   onOpenLegacyModal: () => void;
   onOpenAdvantages?: () => void;
   onSetActiveTab: (tab: BottomDrawerTab) => void;
+  onOpenFormableCivilizations?: () => void;
+  onShowFormableOnMap?: (
+    territoryIds: string[],
+    label: string,
+    focusTerritoryId?: string
+  ) => void;
   toastMessage?: string | null;
   onDismissToast?: () => void;
 }
@@ -190,6 +201,8 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
   onOpenLegacyModal,
   onOpenAdvantages,
   onSetActiveTab,
+  onOpenFormableCivilizations,
+  onShowFormableOnMap,
   toastMessage,
   onDismissToast,
 }) => {
@@ -351,6 +364,7 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
               setShowCouncilModal?.(false);
               setInspectedNationId(playerNation.id);
             }}
+            onOpenFormableCivilizations={onOpenFormableCivilizations}
           />
         )}
 
@@ -395,6 +409,8 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
             onInvestInCapitalDevelopment={actions.investInCapitalDevelopment}
             onInvestInJusticePalace={actions.investInJusticePalace}
             onOpenLegacyModal={onOpenLegacyModal}
+            onFormCivilization={actions.formCivilization}
+            onShowFormableOnMap={onShowFormableOnMap}
             seaArmies={seaArmies}
             toastMessage={toastMessage}
             onDismissToast={onDismissToast}
@@ -503,6 +519,8 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
             ) ?? null
           }
           nations={nations}
+          relations={relations}
+          territories={territories}
           onSelectOption={actions.executeJustifiedWarDeclaration}
           onDefer={() => actions.openCasusBelliChoice(null)}
           onCancelJustification={actions.cancelWarJustification}

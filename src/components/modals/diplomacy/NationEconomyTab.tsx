@@ -102,7 +102,13 @@ export const NationEconomyTab: React.FC<NationEconomyTabProps> = ({
             </div>
             <div className="space-y-1.5 text-xs">
               {[
-                { label: 'Ordu Bakımı', val: econ.militaryUpkeep },
+                {
+                  label:
+                    econ.nationalSupply && econ.nationalSupply.upkeepSurchargePct > 0
+                      ? `Ordu Bakımı (+%${econ.nationalSupply.upkeepSurchargePct} İkmal Aşımı)`
+                      : 'Ordu Bakımı',
+                  val: econ.militaryUpkeep,
+                },
                 { label: 'Bina & Altyapı Bakımı', val: econ.buildingMaintenanceUpkeep },
                 { label: 'Eyalet Yönetimi', val: econ.governanceUpkeep },
                 { label: 'Enflasyon Kaybı', val: econ.inflationPenalty },

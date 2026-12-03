@@ -4,10 +4,6 @@ import { REBEL_DISPLAY_NAME } from '../core/rebelHelpers';
 import { evaluateRebelSuppressionAi } from '../ai/rebelSuppressionAi';
 import { evaluateWeeklyUnrestAndRebellions } from '../aiAndRebellionEngine';
 import {
-  calculateInfrastructureUpkeep,
-  computeAdminCostMult,
-} from '../simulationEngine';
-import {
   evaluateAntiHegemonCoalitions,
   evaluateWeeklySupplyAndSeasonAttrition,
   getGameSeason,
@@ -33,6 +29,12 @@ import {
   getEarlyGameDifficultyMultiplier,
 } from '../campaignDifficulty';
 import { applyAiAdvisorsAndReforms } from '../ai/aiDomesticAndEconomy';
+import {
+  computeAiManpowerCap,
+  computeAiWeeklyEconomyNet,
+} from '../ai/aiEconomyBalance';
+import { computeNavalBlockadedTerritoryIds } from '../core/combatAndNavalCalc';
+import { computeNationalSupplyCapacity } from '../nationalSupplyEngine';
 import type { TickContext } from './tickContext';
 
 /**
@@ -48,25 +50,34 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
 
   const allTerrsList = Object.values(ctx.nextTerritories);
   const liveStraits = evaluateActiveStraits(ctx.nextTerritories, ctx.nextWars);
-  // Precompute province counts, GDP, garrisons, strait tolls, and active war counts in single linear passes
-  const aiGdpByOwner: Record<string, number> = {};
-  const aiCountByOwner: Record<string, number> = {};
+  // Precompute province lists, garrisons, strait tolls, and active war counts in single linear passes
   const aiGarrisonByOwner: Record<string, number> = {};
+  const aiAllHeldByOwner: Record<string, Territory[]> = {};
   const aiOwnedByOwner: Record<string, Territory[]> = {};
   const aiCourthouseDiscountByOwner: Record<string, number> = {};
   const aiPalaceLevelsByOwner: Record<string, number> = {};
   for (const t of allTerrsList) {
     if (!t) continue;
+    let heldList = aiAllHeldByOwner[t.ownerId];
+    if (!heldList) {
+      heldList = [];
+      aiAllHeldByOwner[t.ownerId] = heldList;
+    }
+    heldList.push(t);
+    if (t.stationedArmies && t.stationedArmies.length > 0) {
+      for (const st of t.stationedArmies) {
+        if (st && st.ownerId && st.troops > 0) {
+          aiGarrisonByOwner[st.ownerId] =
+            (aiGarrisonByOwner[st.ownerId] || 0) + st.troops;
+        }
+      }
+    }
     // v1.7.0 Ülkesiz isyan: insurgent-held provinces pay nothing and their militia is NOT the sovereign's army
     if (t.rebelHeld) continue;
     aiGarrisonByOwner[t.ownerId] =
       (aiGarrisonByOwner[t.ownerId] || 0) + (t.garrison || 0);
     // Wartime-occupied provinces do NOT grant AI economy, province count, or manpower before peace!
     if (!t.isOccupied) {
-      aiCountByOwner[t.ownerId] = (aiCountByOwner[t.ownerId] || 0) + 1;
-      aiGdpByOwner[t.ownerId] =
-        (aiGdpByOwner[t.ownerId] || 0) +
-        t.baseGdp * (1 + (t.buildings.factory || 0) * 0.14);
       let list = aiOwnedByOwner[t.ownerId];
       if (!list) {
         list = [];
@@ -80,6 +91,23 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
         (aiPalaceLevelsByOwner[t.ownerId] || 0) + (t.buildings?.capitalPalace || 0);
     }
   }
+  for (const mv of ctx.nextMovements) {
+    if (mv && mv.ownerId && mv.troops > 0) {
+      aiGarrisonByOwner[mv.ownerId] =
+        (aiGarrisonByOwner[mv.ownerId] || 0) + mv.troops;
+    }
+  }
+  for (const fleet of ctx.nextSeaArmies) {
+    if (fleet && fleet.ownerId && fleet.troops > 0) {
+      aiGarrisonByOwner[fleet.ownerId] =
+        (aiGarrisonByOwner[fleet.ownerId] || 0) + fleet.troops;
+    }
+  }
+  const weeklyBlockadedPortIds = computeNavalBlockadedTerritoryIds(
+    ctx.nextTerritories,
+    ctx.nextWars,
+    ctx.nextSeaArmies
+  );
 
   const weeklyStraitTollsByOwner: Record<string, number> = {};
   for (const st of liveStraits) {
@@ -99,6 +127,14 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
     ]);
     for (const pId of participants) {
       activeWarCountByOwner[pId] = (activeWarCountByOwner[pId] || 0) + 1;
+    }
+  }
+
+  const vassalCountByOwner: Record<string, number> = {};
+  for (const n of Object.values(ctx.nextNations)) {
+    if (n && !n.isEliminated && n.vassalOf) {
+      vassalCountByOwner[n.vassalOf] =
+        (vassalCountByOwner[n.vassalOf] || 0) + 1;
     }
   }
 
@@ -132,44 +168,39 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
         ).toFixed(2)
       )
     );
-    const provCount = aiCountByOwner[nId] || 0;
-    const totalAiGdp = aiGdpByOwner[nId] || 0;
+    const ownedTerrs = aiOwnedByOwner[nId] || [];
     const totalAiGarrison = aiGarrisonByOwner[nId] || 0;
     const weeklyStraitTolls = weeklyStraitTollsByOwner[nId] || 0;
-    const aiCrime = computeNationCrimeProfile(ai, aiOwnedByOwner[nId] || []);
-    const aiLegacyEconMult =
-      (aiLegMods.taxMult + aiLegMods.productionMult) * 0.5;
-    const grossWeeklyGain =
-      (Math.max(60, totalAiGdp * 0.92) + weeklyStraitTolls) *
-      aiAdvMods.taxProductionMult *
-      aiLegacyEconMult *
-      aiCrime.economyMultiplier *
-      aiDiffIncomeMult;
-    // Realistic military maintenance so large & wartime AI armies drain treasury instead of printing endless troops
     const aiWarCount = activeWarCountByOwner[nId] || 0;
-    const weeklyUpkeepPerTroop = aiWarCount > 0 ? 0.022 : 0.016;
-    const weeklyAiUpkeep = Math.round(
-      totalAiGarrison * weeklyUpkeepPerTroop * aiLegMods.armyUpkeepMult
-    );
-    // v1.7.0 Gerçekçi Giderler: buildings, forts, roads and provincial governance cost the AI treasury too
-    const weeklyAiInfrastructureUpkeep =
-      calculateInfrastructureUpkeep(
-        aiOwnedByOwner[nId] || [],
-        computeAdminCostMult({
-          courthouseDiscountSum: aiCourthouseDiscountByOwner[nId] || 0,
-          capitalPalaceLevels: aiPalaceLevelsByOwner[nId] || 0,
-          nation: ai,
-        })
-      ).totalGold * 7;
-    let netWeeklyGain = Math.round(
-      grossWeeklyGain - weeklyAiUpkeep - weeklyAiInfrastructureUpkeep
-    );
-    if (netWeeklyGain > 0 && ai.treasury > 45_000) {
-      netWeeklyGain = Math.round(netWeeklyGain * 0.28);
-    } else if (netWeeklyGain > 0 && ai.treasury > 22_000) {
-      netWeeklyGain = Math.round(netWeeklyGain * 0.55);
-    }
-    const nextAiTreasury = Math.max(0, ai.treasury + netWeeklyGain);
+    const aiCrime = computeNationCrimeProfile(ai, ownedTerrs);
+    const aiSupplyProfile = computeNationalSupplyCapacity({
+      nation: ai,
+      territories: ctx.nextTerritories,
+      nations: ctx.nextNations,
+      relations: ctx.nextRelations,
+      wars: ctx.nextWars,
+      seaArmies: ctx.nextSeaArmies,
+      movements: ctx.nextMovements,
+      totalActiveTroops: totalAiGarrison,
+      precomputedBlockadedIds: weeklyBlockadedPortIds,
+      precomputedOwnedProvs: aiAllHeldByOwner[nId] || [],
+    });
+    const econOut = computeAiWeeklyEconomyNet({
+      nation: ai,
+      ownedTerrs,
+      totalAiGarrison,
+      weeklyStraitTolls,
+      activeWarCount: aiWarCount,
+      vassalCount: vassalCountByOwner[nId] || 0,
+      courthouseDiscountSum: aiCourthouseDiscountByOwner[nId] || 0,
+      capitalPalaceLevels: aiPalaceLevelsByOwner[nId] || 0,
+      crimeEconomyMultiplier: aiCrime.economyMultiplier,
+      advMods: aiAdvMods,
+      legMods: aiLegMods,
+      aiDiffIncomeMult,
+      nationalSupplyProfile: aiSupplyProfile,
+    });
+    const nextAiTreasury = econOut.nextTreasury;
 
     // Investment-based & capped monthly research parity for every AI nation
     const aiResearchProfile = calculateNationResearchProfile({
@@ -265,11 +296,11 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
       }
     }
 
-    const aiMpCap = Math.round(
-      Math.max(40_000, provCount * 11_000 + 25_000) * aiAdvMods.manpowerCapMult
-    );
+    const aiMpCap = computeAiManpowerCap(ownedTerrs, aiAdvMods.manpowerCapMult);
+    let effMpProvs = 0;
+    for (const t of ownedTerrs) effMpProvs += t.isDenseSubDistrict ? 0.35 : 1;
     const aiWeeklyManpowerGain = Math.round(
-      (450 + provCount * 220) *
+      (420 + effMpProvs * 210) *
         aiAdvMods.manpowerGrowthMult *
         aiLegMods.manpowerRecoveryMult *
         aiDiffManpowerMult

@@ -46,11 +46,8 @@ import {
   computeTechResearchCost,
   isTechTooFarAheadForAi,
 } from '../researchAndAdvantagesEngine';
-import {
-  AI_PERSONALITY_META,
-  calculateProvinceSupplyLimit,
-  getGameSeason,
-} from '../seasonSupplyAndAiProfile';
+import { AI_PERSONALITY_META } from '../seasonSupplyAndAiProfile';
+import { computeNationalSupplyCapacity } from '../nationalSupplyEngine';
 import {
   calculateProvinceDevelopment,
   getOrCreateRelation,
@@ -335,6 +332,8 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
   aiAggressiveness: AiAggressivenessLevel;
   actorPersonality: AiPersonality;
   actorInAnyWar: boolean;
+  precomputedBlockadedIds?: Set<string>;
+  precomputedTotalActiveTroops?: number;
 }): {
   actorNation: Nation;
   updatedNations?: Record<string, Nation>;
@@ -349,10 +348,12 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
     wars,
     nextTick,
     stepIndex,
-    gameMode,
+    gameMode: _gameMode,
     aiAggressiveness,
     actorPersonality,
     actorInAnyWar,
+    precomputedBlockadedIds,
+    precomputedTotalActiveTroops,
   } = params;
 
   let actorNation = params.actorNation;
@@ -429,13 +430,25 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
 
   if (preferEconTurn) {
     const straitShoreSet = STRATEGIC_STRAIT_SHORE_SET;
-    const currentSeason = getGameSeason(nextTick, gameMode);
-    const overSupplyProv = ownedProvinces.find(
-      (p) =>
-        p.garrison >=
-          calculateProvinceSupplyLimit(p, actorNation, currentSeason) * 0.9 &&
-        (p.buildings.supplyDepot || 0) < 4
-    );
+    const aiNationalSupply = computeNationalSupplyCapacity({
+      nation: actorNation,
+      territories,
+      nations,
+      relations,
+      wars,
+      totalActiveTroops: precomputedTotalActiveTroops,
+      precomputedBlockadedIds,
+      precomputedOwnedProvs: ownedProvinces,
+    });
+    const needsNationalSupplyExpansion =
+      aiNationalSupply.utilizationRatio >= 0.88;
+    const supplyBuildCandidate = needsNationalSupplyExpansion
+      ? ownedProvinces.find(
+          (p) =>
+            (!p.constructionQueue || p.constructionQueue.length === 0) &&
+            ((p.buildings.supplyDepot || 0) < 4 || (p.buildings.granary || 0) < 4)
+        )
+      : undefined;
     const lowManpower = actorNation.manpower < 18000;
     const behindInTech =
       actorNation.unlockedTechs.length < (isMasterAiDifficulty ? 6 : 3);
@@ -454,7 +467,7 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
     const idleProvinces = ownedProvinces.filter(
       (p) => !p.constructionQueue || p.constructionQueue.length === 0
     );
-    const legBreakdown = computeNationLegacyBreakdown(actorNation, territories);
+    const legBreakdown = computeNationLegacyBreakdown(actorNation, ownedProvinces);
     const desiredMonthlyLegacy =
       ownedProvinces.length >= 20 ? 11.5 : ownedProvinces.length >= 8 ? 7.0 : 4.2;
     const needsMoreLegacyIncome =
@@ -462,14 +475,14 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
       getNationLegacyPoints(actorNation) < 14;
 
     if (
-      overSupplyProv &&
-      (!overSupplyProv.constructionQueue ||
-        overSupplyProv.constructionQueue.length === 0)
+      supplyBuildCandidate &&
+      (!supplyBuildCandidate.constructionQueue ||
+        supplyBuildCandidate.constructionQueue.length === 0)
     ) {
-      econTarget = overSupplyProv;
+      econTarget = supplyBuildCandidate;
       chosenBuilding =
-        (overSupplyProv.buildings.supplyDepot || 0) <=
-        (overSupplyProv.buildings.granary || 0)
+        (supplyBuildCandidate.buildings.supplyDepot || 0) <=
+        (supplyBuildCandidate.buildings.granary || 0)
           ? 'supplyDepot'
           : 'granary';
     } else if (
@@ -929,26 +942,57 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
   }
 
   // Peacetime border garrison recruitment only (wartime mobilization is handled exclusively by aiWartimeOperations to prevent double-spawning)
-  const targetBorderGarrison =
+  const aiSupplyCheck = computeNationalSupplyCapacity({
+    nation: actorNation,
+    territories,
+    nations,
+    relations,
+    wars,
+    totalActiveTroops: precomputedTotalActiveTroops,
+    precomputedBlockadedIds,
+    precomputedOwnedProvs: ownedProvinces,
+  });
+  const isAlreadyOverNationalSupply = aiSupplyCheck.utilizationRatio >= 1.0;
+  const baseTargetBorderGarrison =
     actorPersonality === 'CONQUEROR' || actorPersonality === 'REVANCHIST'
-      ? 24000
+      ? 22000
       : actorPersonality === 'DEFENDER'
-      ? 21000
-      : 16000;
+      ? 18000
+      : 15000;
+  const targetStandingRatio =
+    actorPersonality === 'CONQUEROR' || actorPersonality === 'REVANCHIST'
+      ? 0.78
+      : actorPersonality === 'DEFENDER'
+      ? 0.7
+      : 0.62;
+  const supplyScaledTargetGarrison = Math.max(
+    baseTargetBorderGarrison,
+    Math.round(
+      (aiSupplyCheck.totalCapacity * targetStandingRatio) /
+        Math.max(1, Math.min(4, ownedProvinces.length))
+    )
+  );
   const needsGarrison =
     !actorInAnyWar &&
+    !isAlreadyOverNationalSupply &&
     (hasThreatenedBorder ||
       !weakestBorder ||
-      weakestBorder.garrison < targetBorderGarrison);
-  const alreadyTrainingInPeace = ownedProvinces.some(
-    (p) => (p.recruitmentQueue?.length || 0) > 0
+      weakestBorder.garrison < supplyScaledTargetGarrison ||
+      (actorNation.treasury >= 3200 &&
+        actorNation.manpower >= 8000 &&
+        aiSupplyCheck.utilizationRatio < targetStandingRatio));
+  const activePeaceRecruitCount = ownedProvinces.reduce(
+    (cnt, p) => cnt + ((p.recruitmentQueue?.length || 0) > 0 ? 1 : 0),
+    0
   );
+  const maxConcurrentPeaceQueues =
+    actorNation.treasury >= 9000 ? 3 : actorNation.treasury >= 4200 ? 2 : 1;
   const peaceMinUnitCost = calculateRecruitGoldCost('MIXED', 1000, actorNation);
 
   if (
     needsGarrison &&
-    !alreadyTrainingInPeace &&
-    actorNation.treasury >= peaceMinUnitCost + 250 &&
+    activePeaceRecruitCount < maxConcurrentPeaceQueues &&
+    actorNation.treasury >= peaceMinUnitCost + 220 &&
     actorNation.manpower >= 2000
   ) {
     const targetProv = [weakestBorder, ...ownedProvinces].find(
@@ -959,15 +1003,26 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
         (!p.recruitmentQueue || p.recruitmentQueue.length === 0)
     );
     if (targetProv) {
+      const wealthBoost =
+        actorNation.treasury >= 10000
+          ? 3500
+          : actorNation.treasury >= 5000
+          ? 1800
+          : 0;
       const empireScale = Math.min(
-        2000,
-        Math.max(0, ownedProvinces.length - 1) * 300
+        3500,
+        Math.max(0, ownedProvinces.length - 1) * 350
+      );
+      const supplyHeadroom = Math.max(
+        1000,
+        aiSupplyCheck.totalCapacity - aiSupplyCheck.activeTroops
       );
       const desiredTroops = Math.min(
         actorNation.manpower,
-        (aiAggressiveness === 'CHAOS' ? 2500 : 2000) + empireScale
+        supplyHeadroom,
+        (aiAggressiveness === 'CHAOS' ? 3200 : 2500) + empireScale + wealthBoost
       );
-      const spendableTreasury = Math.max(0, actorNation.treasury - 250);
+      const spendableTreasury = Math.max(0, actorNation.treasury - 220);
       const maxAffordableTroops =
         Math.floor(((spendableTreasury / Math.max(100, peaceMinUnitCost)) * 1000) / 500) *
         500;
@@ -1011,7 +1066,7 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
           goldCost: levyCost,
         };
         updatedTerritories = {
-          ...territories,
+          ...(updatedTerritories || territories),
           [targetProv.id]: {
             ...targetProv,
             recruitmentQueue: [
@@ -1064,7 +1119,7 @@ export function evaluateAiBorderOffensiveOrBuildup(params: {
   // 3. Tactical War Offensives — Only attack when dispatched army can realistically win
   for (const prov of ownedProvinces) {
     const currentProv = activeTerrs[prov.id];
-    if (!currentProv || currentProv.garrison < 12000) continue;
+    if (!currentProv || currentProv.garrison < 4000) continue;
 
     const enemyCandidates = currentProv.neighbors
       .map((nId) => activeTerrs[nId])
@@ -1087,18 +1142,18 @@ export function evaluateAiBorderOffensiveOrBuildup(params: {
       });
 
     const viableTarget = enemyCandidates.find((enemyTerr) => {
-      const dispatchable = Math.round(currentProv.garrison * 0.62);
+      const dispatchable = Math.round(currentProv.garrison * 0.65);
       const terrainPenalty =
         enemyTerr.terrain === 'DAGLIK' || (enemyTerr.buildings.fortress || 0) >= 2
           ? 1.12
           : 0.88;
       return (
-        dispatchable >= Math.max(2500, enemyTerr.garrison * terrainPenalty)
+        dispatchable >= Math.max(1800, enemyTerr.garrison * terrainPenalty)
       );
     });
 
     if (viableTarget) {
-      const sendRatio = 0.62;
+      const sendRatio = 0.65;
       const sendTroops = Math.round(currentProv.garrison * sendRatio);
       const sendUnits = scaleUnitComp(currentProv.units, sendRatio);
       return {
@@ -1129,8 +1184,8 @@ export function evaluateAiBorderOffensiveOrBuildup(params: {
   if (ownedProvinces.length > 1) {
     const minInteriorThreshold =
       actorPersonality === 'CONQUEROR' || actorPersonality === 'REVANCHIST'
-        ? 14000
-        : 19000;
+        ? 7000
+        : 9500;
     const scoreBorderUrgency = (p: Territory): number => {
       let urgency = -p.garrison;
       for (const nId of p.neighbors) {
@@ -1158,19 +1213,25 @@ export function evaluateAiBorderOffensiveOrBuildup(params: {
       .sort((a, b) => scoreBorderUrgency(b) - scoreBorderUrgency(a));
 
     const destFront = frontlineTargets[0];
+    const destUrgency = destFront ? scoreBorderUrgency(destFront) : -Infinity;
+    const shouldStageToFront =
+      Boolean(destFront) &&
+      (actorInAnyWar || destUrgency > 0 || (destFront.garrison || 0) < 3500);
     const interiorRichProv =
-      ownedProvinces.find(
-        (p) =>
-          (activeTerrs[p.id]?.garrison || 0) >= minInteriorThreshold &&
-          p.neighbors.every((nId) => activeTerrs[nId]?.ownerId === actorId)
-      ) ||
-      (destFront && destFront.garrison < 4500
+      shouldStageToFront
         ? ownedProvinces.find(
             (p) =>
-              p.id !== destFront.id &&
-              (activeTerrs[p.id]?.garrison || 0) >= 12000
-          )
-        : undefined);
+              (activeTerrs[p.id]?.garrison || 0) >= minInteriorThreshold &&
+              p.neighbors.every((nId) => activeTerrs[nId]?.ownerId === actorId)
+          ) ||
+          (destFront && destFront.garrison < 6500
+            ? ownedProvinces.find(
+                (p) =>
+                  p.id !== destFront.id &&
+                  (activeTerrs[p.id]?.garrison || 0) >= 7500
+              )
+            : undefined)
+        : undefined;
 
     if (interiorRichProv && destFront && interiorRichProv.id !== destFront.id) {
       const route = findArmyRouteAStar({

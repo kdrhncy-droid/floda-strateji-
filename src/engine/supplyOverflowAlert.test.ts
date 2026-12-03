@@ -191,11 +191,16 @@ test('detectPlayerSupplyOverflowTransition triggers only when player garrison ri
   });
 
   assert.equal(out.territories.ANK.garrison, 55_000);
-  assert.equal(out.shouldPause, true, 'Game must auto-pause when stack exceeds supply limit');
-  assert.ok(out.supplyOverflowAlert, 'SupplyOverflowAlert must be emitted');
-  assert.equal(out.supplyOverflowAlert.territoryId, 'ANK');
-  assert.equal(out.supplyOverflowAlert.currentTroops, 55_000);
-  assert.ok(out.supplyOverflowAlert.excessTroops > 0);
+  assert.equal(
+    Boolean(out.shouldPause),
+    false,
+    'Game must NEVER auto-pause when troops are stacked in one city'
+  );
+  assert.equal(
+    out.supplyOverflowAlert,
+    undefined,
+    'Blocking SupplyOverflowAlert popup must NOT be emitted'
+  );
 
   // Weekly supply tick on supplied homeland stack must NOT silently melt soldiers
   const weekly = evaluateWeeklySupplyAndSeasonAttrition({
@@ -210,26 +215,24 @@ test('detectPlayerSupplyOverflowTransition triggers only when player garrison ri
   assert.equal(weekly.playerTotalLoss, 0);
   assert.equal(weekly.updatedTerritories.ANK.garrison, 55_000);
 
-  // Verify SupplyOverflowBanner renders exact troop count, supply limit, pause badge, and upgradeable buildings
+  // Verify SupplyOverflowBanner remains backward-compatible if ever rendered directly
+  const sampleAlert = buildSupplyOverflowAlert({
+    territory: ankOverflowed,
+    ownerNation: owner,
+    tick: 120,
+    gameMode: 'EMPIRES_1440',
+  });
   const React = await import('react');
   const { renderToStaticMarkup } = await import('react-dom/server');
   const { SupplyOverflowBanner } = await import('../components/hud/SupplyOverflowBanner');
   const html = renderToStaticMarkup(
     React.createElement(SupplyOverflowBanner, {
-      alert: out.supplyOverflowAlert,
+      alert: sampleAlert,
       onDismiss: () => {},
       onFocusProvince: () => {},
       onOpenConstruction: () => {},
     })
   );
   assert.ok(html.includes('data-testid="supply-overflow-alert"'));
-  assert.ok(html.includes('Oyun Duraklatıldı'));
   assert.ok(html.includes('55.000'));
-  assert.ok(html.includes(out.supplyOverflowAlert.supplyLimit.toLocaleString('tr-TR')));
-  assert.ok(html.includes('İkmal Deposu'));
-  assert.ok(html.includes('+14.000 / sv'));
-  assert.ok(html.includes('Tahıl Ambarı'));
-  assert.ok(html.includes('+9.000 / sv'));
-  assert.ok(html.includes('Kışla'));
-  assert.ok(html.includes('Kale'));
 });

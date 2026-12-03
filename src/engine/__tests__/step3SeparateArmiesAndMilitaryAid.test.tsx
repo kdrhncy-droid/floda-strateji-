@@ -216,8 +216,8 @@ test('Separate Armies: Transit marches never merge in intermediate cities, and a
   );
   assert.equal(p3Stacks[1].units.heavyCavalry, 5000);
 
-  // Verify canvas map plate draws the ×2 multi-army badge!
-  const drawnTexts: string[] = [];
+  // Verify canvas map plate draws TWO vertically stacked AoH3 plates (20B & 15B at distinct Y coords) plus ×2 badge!
+  const drawnEntries: Array<{ text: string; x: number; y: number }> = [];
   const mockCtx = {
     save: () => {},
     restore: () => {},
@@ -245,8 +245,8 @@ test('Separate Armies: Transit marches never merge in intermediate cities, and a
     createRadialGradient: () => ({ addColorStop: () => {} }),
     measureText: (txt: string) => ({ width: txt.length * 6 }),
     strokeText: () => {},
-    fillText: (txt: string) => {
-      drawnTexts.push(txt);
+    fillText: (txt: string, x = 0, y = 0) => {
+      drawnEntries.push({ text: txt, x, y });
     },
     fillStyle: '',
     strokeStyle: '',
@@ -283,10 +283,89 @@ test('Separate Armies: Transit marches never merge in intermediate cities, and a
     isAlliedNation: () => false,
     placedBoxes: [],
   });
+  const drawnTexts = drawnEntries.map((e) => e.text);
   assert.ok(
-    drawnTexts.includes('×2'),
-    `Map renderer must draw '×2' badge for 2 separate armies, got: ${JSON.stringify(drawnTexts)}`
+    !drawnTexts.includes('×2'),
+    `Map renderer must NOT draw cluttered '×2' badge next to stacked armies, got: ${JSON.stringify(drawnTexts)}`
   );
+  const plate20 = drawnEntries.find((e) => e.text.includes('20'));
+  const plate15 = drawnEntries.find((e) => e.text.includes('15'));
+  assert.ok(
+    plate20 && plate15,
+    `Two separate armies must render as two individual stacked plates (20 & 15), not one merged 35 plate: ${JSON.stringify(drawnEntries)}`
+  );
+  assert.ok(
+    plate15!.y < plate20!.y - 10,
+    `Second stacked army plate (y=${plate15!.y}) must stand vertically above first plate (y=${plate20!.y})`
+  );
+
+  // 1b) Two friendly armies marching in opposite directions (P1 -> P2 and P2 -> P1) pass right through each other without merging!
+  const crossTerrs: Record<string, Territory> = {
+    A: makeTerritory({ id: 'A', name: 'Edirne', ownerId: 'TUR', garrison: 12000, centroid: [26.5, 41.6], neighbors: ['B'] }),
+    B: makeTerritory({ id: 'B', name: 'İstanbul', ownerId: 'TUR', garrison: 18000, centroid: [28.9, 41.0], neighbors: ['A'] }),
+  };
+  const m1 = executeArmyMoveDomain({
+    fromId: 'A',
+    toId: 'B',
+    territories: crossTerrs,
+    nations: curNations,
+    relations: {},
+    wars: [],
+    movements: [],
+    playerNationId: 'TUR',
+    moveRatio: 1,
+    tick: 1,
+    gameMode: 'EMPIRES_1440',
+    newsEvents: [],
+    speed: 1,
+  });
+  const m2 = executeArmyMoveDomain({
+    fromId: 'B',
+    toId: 'A',
+    territories: m1.territories!,
+    nations: curNations,
+    relations: {},
+    wars: [],
+    movements: m1.movements!,
+    playerNationId: 'TUR',
+    moveRatio: 1,
+    tick: 1,
+    gameMode: 'EMPIRES_1440',
+    newsEvents: [],
+    speed: 1,
+  });
+  let cTerrs = m2.territories!;
+  let cMoves = m2.movements!;
+  let cTick = 1;
+  let cHour = 8;
+  assert.equal(cMoves.length, 2);
+  for (let step = 0; step < 30 && cMoves.length > 0; step++) {
+    const out = computeGameTick({
+      tick: cTick,
+      hour: cHour,
+      speed: 3,
+      gameMode: 'EMPIRES_1440',
+      playerNationId: 'TUR',
+      nations: curNations,
+      territories: cTerrs,
+      relations: {},
+      wars: [],
+      battles: [],
+      movements: cMoves,
+      seaArmies: [],
+      navalFleets: [],
+      navalBattles: [],
+      newsEvents: [],
+      settings: DEFAULT_GAME_SETTINGS,
+    });
+    cTerrs = out.territories;
+    cMoves = out.movements;
+    cTick = out.nextTick;
+    cHour = out.nextHour;
+  }
+  assert.equal(cMoves.length, 0);
+  assert.equal(cTerrs.A.garrison, 18000, 'Army from B must pass through army from A without merging and arrive at A intact');
+  assert.equal(cTerrs.B.garrison, 12000, 'Army from A must pass through army from B without merging and arrive at B intact');
 
   // 2) Selecting ONLY stack #1 (15B) and marching it back to P2 leaves the 20B stack untouched in P3!
   const moveSingleStack = executeArmyMoveDomain({

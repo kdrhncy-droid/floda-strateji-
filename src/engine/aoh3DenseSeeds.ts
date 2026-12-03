@@ -217,7 +217,7 @@ export const AOH3_DENSE_PROVINCE_SEEDS: Record<string, ProvinceSubSeed[]> = {
   ],
   '499': [
     cap('TGD', 'Podgorica', 19.26, 42.44, 0.46, 'İşkodra Gölü', 'Podgorica'),
-    s('CET', 'Çetinye', 18.92, 42.39, 0.28, 'Karadağ'),
+    s('CET', 'Çetinye', 18.92, 42.39, 0.28, 'Çetinye'),
     s('PLJ', 'Taşlıca', 19.36, 43.36, 0.26, 'Taşlıca'),
   ],
   '807': [

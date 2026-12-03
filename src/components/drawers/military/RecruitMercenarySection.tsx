@@ -21,9 +21,10 @@ import {
   NationEconomyBreakdown,
 } from "../../../engine/simulationEngine";
 import {
-  calculateProvinceSupplyLimit,
-  getGameSeason,
-} from "../../../engine/seasonSupplyAndAiProfile";
+  computeProvinceSupplyContribution,
+  getFoodResourceSupplyLabel,
+} from "../../../engine/nationalSupplyEngine";
+import { NationalSupplyPoolCard } from "./NationalSupplyPoolCard";
 import { ArmyModernizationCard } from "../ArmyModernizationCard";
 import {
   getArmyGenerationInfo,
@@ -63,6 +64,8 @@ export interface RecruitMercenarySectionProps {
   setRecruitCityId: (id: string) => void;
   modernizedTier: number;
   activeArmyGen: ReturnType<typeof getArmyGenerationInfo>;
+  capitalName?: string;
+  onOpenLogisticsInvestment?: () => void;
   onSelectTerritory: (territoryId: string) => void;
   onRecruitUnit: (
     territoryId: string,
@@ -95,13 +98,15 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
   playerEconomy,
   territories = {},
   wars = [],
-  tick = 0,
+  tick: _tick = 0,
   gameMode,
   ownedProvinces,
   activeRecruitCity,
   setRecruitCityId,
   modernizedTier,
   activeArmyGen,
+  capitalName = "Başkent",
+  onOpenLogisticsInvestment,
   onSelectTerritory,
   onRecruitUnit,
   onBatchRecruitUnits,
@@ -118,22 +123,28 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
     useState<BatchRecruitUnitMode>("MIXED");
   const [customMercTroops, setCustomMercTroops] = useState<number>(3000);
 
-  const seasonInfo = useMemo(
-    () => getGameSeason(tick, gameMode),
-    [tick, gameMode]
-  );
+  const nationalSupply = playerEconomy.nationalSupply;
 
-  // Compute per-province supply limit & adjacent enemy border threat
+  // Compute per-province national supply contribution & adjacent enemy border threat
   const provinceThreatRows = useMemo(() => {
     return ownedProvinces
       .map((prov) => {
-        const supplyLimit = calculateProvinceSupplyLimit(
-          prov,
-          playerNation,
-          seasonInfo,
-          tick,
-          gameMode
+        const isCapitalRoot =
+          Boolean(nationalSupply) &&
+          prov.id === nationalSupply?.capitalTerritoryId &&
+          !nationalSupply?.capitalFallen;
+        const isBlockaded = Boolean(
+          nationalSupply &&
+            !nationalSupply.connectedProvinceIds.has(prov.id) &&
+            prov.isCoastal
         );
+        const supplyContrib = computeProvinceSupplyContribution(prov, {
+          isCapitalRoot,
+          isBlockaded,
+        });
+        const isConnectedToCapital = nationalSupply
+          ? nationalSupply.connectedProvinceIds.has(prov.id)
+          : !prov.rebelHeld && !prov.isOccupied;
         let enemyBorderTroops = 0;
         let warBorderTroops = 0;
         for (const nId of prov.neighbors) {
@@ -146,7 +157,8 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
         }
         return {
           prov,
-          supplyLimit,
+          supplyContribution: supplyContrib.rawTotal,
+          isConnectedToCapital,
           warBorderTroops,
           enemyBorderTroops,
           threatTroops:
@@ -160,26 +172,18 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
           b.threatTroops - a.threatTroops ||
           Number(b.prov.isCapital) - Number(a.prov.isCapital)
       );
-  }, [
-    ownedProvinces,
-    playerNation,
-    seasonInfo,
-    tick,
-    gameMode,
-    territories,
-    wars,
-  ]);
+  }, [ownedProvinces, playerNation.id, territories, wars, nationalSupply]);
 
-  const activeCitySupplyLimit = useMemo(() => {
-    if (!activeRecruitCity) return 15000;
-    return calculateProvinceSupplyLimit(
-      activeRecruitCity,
-      playerNation,
-      seasonInfo,
-      tick,
-      gameMode
-    );
-  }, [activeRecruitCity, playerNation, seasonInfo, tick, gameMode]);
+  const activeCitySupplyContribution = useMemo(() => {
+    if (!activeRecruitCity) return 0;
+    const isCapitalRoot =
+      Boolean(nationalSupply) &&
+      activeRecruitCity.id === nationalSupply?.capitalTerritoryId &&
+      !nationalSupply?.capitalFallen;
+    return computeProvinceSupplyContribution(activeRecruitCity, {
+      isCapitalRoot,
+    }).rawTotal;
+  }, [activeRecruitCity, nationalSupply]);
 
   const eraTechTree = useMemo(() => getTechTreeForMode(gameMode), [gameMode]);
 
@@ -251,20 +255,24 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
   const barracksLvl = activeRecruitCity?.buildings?.barracks ?? 0;
   const hearthLvl = activeRecruitCity?.buildings?.armyHearth ?? 0;
   const foundryLvl = activeRecruitCity?.buildings?.artilleryFoundry ?? 0;
-  const supplyRatioPct = activeRecruitCity
-    ? Math.min(
-        100,
-        Math.round(
-          (activeRecruitCity.garrison / Math.max(1, activeCitySupplyLimit)) * 100
-        )
-      )
-    : 0;
-  const isCityOverSupply =
+  const activeCityConnected =
     Boolean(activeRecruitCity) &&
-    (activeRecruitCity?.garrison ?? 0) > activeCitySupplyLimit;
+    (nationalSupply
+      ? nationalSupply.connectedProvinceIds.has(activeRecruitCity!.id)
+      : true);
+  const activeFoodLabel = getFoodResourceSupplyLabel(activeRecruitCity?.resource);
 
   return (
     <div className="space-y-3" data-testid="army-recruit-section">
+      {nationalSupply && (
+        <NationalSupplyPoolCard
+          supply={nationalSupply}
+          logisticsTier={playerNation.logisticsInvestmentTier ?? 0}
+          capitalName={capitalName}
+          compact
+          onOpenLogisticsInvestment={onOpenLogisticsInvestment}
+        />
+      )}
       {activeRecruitCity && (
         <div className="space-y-2.5">
           {/* Top Treasury, Manpower & Regular/Mercenary Selector */}
@@ -344,38 +352,28 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                 </button>
               </div>
 
-              <div className="space-y-1">
-                <div className="flex items-center justify-between gap-2 text-[10px] font-mono-num tabular-nums">
-                  <span className="text-[#c5b79e] truncate">
-                    {barracksLvl > 0 || hearthLvl > 0 || foundryLvl > 0
-                      ? [
-                          barracksLvl > 0 ? `Kışla Sv.${barracksLvl}` : null,
-                          hearthLvl > 0 ? `Ocak Sv.${hearthLvl}` : null,
-                          foundryLvl > 0 ? `Tophâne Sv.${foundryLvl}` : null,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")
-                      : "Standart Garnizon Eğitimi"}
-                  </span>
-                  <span
-                    className={`font-extrabold shrink-0 ${
-                      isCityOverSupply ? "text-rose-400" : "text-emerald-400"
-                    }`}
-                  >
-                    {formatTroopsShort(activeRecruitCity.garrison)} / İkmal{" "}
-                    {formatTroopsShort(activeCitySupplyLimit)}
-                  </span>
-                </div>
-                <div className="w-full h-1.5 rounded-full bg-[#1a140e] border border-[#caa15a]/25 overflow-hidden">
-                  <div
-                    className={`h-full origin-left transition-transform duration-300 ${
-                      isCityOverSupply
-                        ? "bg-gradient-to-r from-amber-500 to-rose-500"
-                        : "bg-gradient-to-r from-[#caa15a] to-emerald-400"
-                    }`}
-                    style={{ transform: `scaleX(${Math.max(0.04, supplyRatioPct / 100)})` }}
-                  />
-                </div>
+              <div className="flex items-center justify-between gap-2 text-[10px] font-mono-num tabular-nums px-0.5">
+                <span className="text-[#c5b79e] truncate">
+                  {barracksLvl > 0 || hearthLvl > 0 || foundryLvl > 0
+                    ? [
+                        barracksLvl > 0 ? `Kışla Sv.${barracksLvl}` : null,
+                        hearthLvl > 0 ? `Ocak Sv.${hearthLvl}` : null,
+                        foundryLvl > 0 ? `Tophâne Sv.${foundryLvl}` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")
+                    : "Standart Garnizon Eğitimi"}
+                  {activeFoodLabel ? ` · ${activeFoodLabel}` : ""}
+                </span>
+                <span
+                  className={`font-extrabold shrink-0 ${
+                    activeCityConnected ? "text-emerald-400" : "text-rose-400"
+                  }`}
+                >
+                  {activeCityConnected
+                    ? `Ulusal Katkı +${formatTroopsShort(activeCitySupplyContribution)}`
+                    : "Başkent Bağı Kesik (0 Katkı)"}
+                </span>
               </div>
 
               {Array.isArray(activeRecruitCity.recruitmentQueue) &&
@@ -897,20 +895,19 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
         </div>
       )}
 
-      {/* Province Garrison, Supply Cap & Border Threat List */}
+      {/* Province Garrison, Capital Supply Contribution & Border Threat List */}
       <div className="bg-[#14100c] border border-[#caa15a]/35 rounded-2xl p-2.5 space-y-1.5">
         <div className="flex items-center justify-between px-1">
           <span className="text-[11px] font-bold text-[#e0b86e]">
             Eyaletler &amp; Sınır Tehdidi
           </span>
           <span className="text-[10px] font-mono-num text-[#b8a990]">
-            Garnizon / İkmal
+            Garnizon / İkmal Katkısı
           </span>
         </div>
         <div className="space-y-1 max-h-[175px] overflow-y-auto pr-0.5">
           {provinceThreatRows.map((row) => {
             const selected = activeRecruitCity?.id === row.prov.id;
-            const overSupply = row.prov.garrison > row.supplyLimit;
             return (
               <button
                 key={row.prov.id}
@@ -944,15 +941,19 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                   )}
                 </div>
                 <div className="text-right font-mono-num tabular-nums shrink-0">
-                  <div
-                    className={`text-[11px] font-extrabold ${
-                      overSupply ? "text-rose-400" : "text-emerald-400"
-                    }`}
-                  >
+                  <div className="text-[11px] font-extrabold text-[#f3ead7]">
                     {formatTroopsShort(row.prov.garrison)}
                   </div>
-                  <div className="text-[9.5px] text-[#a5967e]">
-                    İkmal {formatTroopsShort(row.supplyLimit)}
+                  <div
+                    className={`text-[9.5px] ${
+                      row.isConnectedToCapital
+                        ? "text-emerald-400"
+                        : "text-rose-400 font-bold"
+                    }`}
+                  >
+                    {row.isConnectedToCapital
+                      ? `+${formatTroopsShort(row.supplyContribution)} İkmal`
+                      : "Bağ Kesik"}
                   </div>
                 </div>
               </button>

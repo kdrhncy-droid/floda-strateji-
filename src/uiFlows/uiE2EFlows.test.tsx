@@ -2939,6 +2939,348 @@ test('E2E UI Flow 18: AoH3CouncilModal shows Aggressive Expansion meter and rend
   await mounted.unmount();
 });
 
+test('E2E UI Flow 17: Clicking flag opens NationDiplomacyModal where Özet and İlişki tabs are distinct with bilateral details', async () => {
+  ensureHappyDomInstalled();
+  const { useGameStore } = await import('../store/useGameStore');
+  const { NationDiplomacyModal } = await import(
+    '../components/modals/NationDiplomacyModal'
+  );
 
+  useGameStore.getState().selectScenarioMode('EMPIRES_1440');
+  useGameStore.getState().selectPlayerNation('792');
+  useGameStore.getState().startNewGame();
+  const s = useGameStore.getState();
 
+  const inspectedId = Object.keys(s.nations).find((id) => id !== '792')!;
+  const modalView = await mountComponent(
+    React.createElement(NationDiplomacyModal, {
+      isOpen: true,
+      inspectedNationId: inspectedId,
+      playerNationId: '792',
+      nations: s.nations,
+      territories: s.territories,
+      relations: s.relations,
+      wars: s.wars,
+      movements: s.movements,
+      tick: s.tick,
+      gameMode: s.gameMode,
+      onClose: () => {},
+      onSelectInspectedNation: () => {},
+      onSelectTerritory: () => {},
+      onSetActiveTab: () => {},
+      onDiplomaticAction: () => {},
+      onPeaceDeal: () => {},
+    })
+  );
+
+  // 1. Default Özet tab renders overview & actions without duplicating the relation web button/summary
+  assert.ok(
+    modalView.container.querySelector('[data-testid="nation-overview-tab"]'),
+    'Default tab must render NationOverviewTab'
+  );
+  assert.equal(
+    modalView.container.querySelector('[data-testid="overview-open-relations-web-btn"]'),
+    null,
+    'Özet tab must not duplicate the İlişki Ağı card from the İlişki tab'
+  );
+  assert.equal(
+    modalView.container.querySelector('[data-testid="nation-relations-web-tab"]'),
+    null
+  );
+
+  // 2. Switching to İlişki tab renders distinct bilateral score/treaties + non-empty diplomatic network
+  const diploTabBtn = modalView.container.querySelector(
+    '[data-testid="modal-tab-diplomacy"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(diploTabBtn, 'Modal must have İlişki tab button');
+  await act(async () => {
+    diploTabBtn.click();
+  });
+
+  assert.equal(
+    modalView.container.querySelector('[data-testid="nation-overview-tab"]'),
+    null,
+    'Özet tab content must unmount when İlişki tab is active'
+  );
+  assert.ok(
+    modalView.container.querySelector('[data-testid="nation-relations-web-tab"]'),
+    'İlişki tab must render NationRelationsWebTab'
+  );
+  const bilateralCard = modalView.container.querySelector(
+    '[data-testid="relations-bilateral-card"]'
+  );
+  assert.ok(
+    bilateralCard,
+    'İlişki tab must display bilateral relation & treaty status card for foreign nation'
+  );
+  assert.match(bilateralCard.textContent || '', /Devletimiz ile İkili İlişkiler/);
+
+  await modalView.unmount();
+});
+
+test('E2E UI Flow 19: New Game Step 3 Harita/Liste toggle with search highlighting and Pre-War Defense Pact / Allies preview across war modals', async () => {
+  ensureHappyDomInstalled();
+  const { TitleMenuModal } = await import('../components/TitleMenuModal');
+  const { WarDeclarationModal } = await import(
+    '../components/modals/WarDeclarationModal'
+  );
+  const { WarMoveConfirmationModal } = await import(
+    '../components/modals/WarMoveConfirmationModal'
+  );
+  const { CasusBelliChoiceModal } = await import(
+    '../components/modals/CasusBelliChoiceModal'
+  );
+  const { DEFAULT_GAME_SETTINGS } = await import('../engine/gameSettings');
+  const { relationKey } = await import('../engine/core/diplomacyHelpers');
+
+  const nations: Record<string, any> = {
+    '792': {
+      id: '792',
+      name: 'Osmanlı Devleti',
+      color: '#dc2626',
+      flagCode: 'TR',
+      treasury: 5000,
+      manpower: 40000,
+      stability: 80,
+      ideology: 'MONARCHY',
+      unlockedTechs: [],
+      enactedReforms: [],
+      capitalTerritoryId: '792',
+    },
+    '300': {
+      id: '300',
+      name: 'Bizans',
+      color: '#7c3aed',
+      flagCode: 'GR',
+      treasury: 2500,
+      manpower: 15000,
+      stability: 70,
+      ideology: 'MONARCHY',
+      unlockedTechs: [],
+      enactedReforms: [],
+      capitalTerritoryId: '300',
+    },
+    '380': {
+      id: '380',
+      name: 'Venedik',
+      color: '#0284c7',
+      flagCode: 'IT',
+      treasury: 4000,
+      manpower: 22000,
+      stability: 75,
+      ideology: 'DEMOCRACY',
+      unlockedTechs: [],
+      enactedReforms: [],
+      capitalTerritoryId: '380',
+    },
+  };
+
+  const makeTerr = (id: string, name: string, ownerId: string, lon: number, lat: number, garrison: number) => ({
+    id,
+    name,
+    ownerId,
+    coreOwnerId: ownerId,
+    neighbors: [],
+    centroid: [lon, lat] as [number, number],
+    baseGdp: 70,
+    population: 220,
+    garrison,
+    units: { infantry: garrison, armor: 0, airDrone: 0 },
+    unrest: 0,
+    assimilation: 100,
+    isCapital: true,
+    resource: 'GRAIN',
+    terrain: 'METROPOL',
+    buildings: {
+      factory: 1,
+      tradeHub: 0,
+      supplyDepot: 0,
+      shipyard: 0,
+      mint: 0,
+      granary: 1,
+      school: 0,
+      highSchool: 0,
+      university: 0,
+      observatory: 0,
+      capitalPalace: 0,
+      monument: 0,
+      nationalMuseum: 0,
+      barracks: 1,
+      armyHearth: 0,
+      fortress: 1,
+      artilleryFoundry: 0,
+      courthouse: 0,
+      roadNetwork: 0,
+    },
+  });
+
+  const territories: Record<string, any> = {
+    '792': makeTerr('792', 'Edirne', '792', 26.5, 41.6, 28000),
+    '300': makeTerr('300', 'Konstantinopolis', '300', 28.9, 41.0, 12000),
+    '380': makeTerr('380', 'Venedik', '380', 12.3, 45.4, 19500),
+  };
+
+  let pickedNationId = '792';
+  const menuView = await mountComponent(
+    React.createElement(TitleMenuModal, {
+      nations,
+      territories,
+      selectedMode: 'EMPIRES_1440',
+      selectedNationId: pickedNationId,
+      hasSavedGame: false,
+      settings: DEFAULT_GAME_SETTINGS,
+      onUpdateSettings: () => {},
+      onSelectMode: () => {},
+      onSelectNation: (nId: string) => {
+        pickedNationId = nId;
+      },
+      onStartNewGame: () => {},
+      onLoadSavedGame: () => {},
+    })
+  );
+
+  // Open New Game Setup screen
+  const openNewGameBtn = menuView.container.querySelector(
+    '[data-testid="menu-new-game-btn"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(openNewGameBtn, 'Title menu must have Yeni Sefer button');
+  await act(async () => {
+    openNewGameBtn.click();
+  });
+
+  const mapToggleBtn = menuView.container.querySelector(
+    '[data-testid="new-game-view-map"]'
+  ) as HTMLButtonElement | null;
+  const listToggleBtn = menuView.container.querySelector(
+    '[data-testid="new-game-view-list"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(mapToggleBtn && listToggleBtn, 'Step 3 must render Harita / Liste toggle buttons');
+
+  await act(async () => {
+    mapToggleBtn.click();
+  });
+  assert.ok(
+    menuView.container.querySelector('[data-testid="new-game-interactive-map-selector"]'),
+    'Clicking Harita must render the interactive world map selector'
+  );
+
+  await menuView.unmount();
+
+  // Verify Defense Pact ally ('380' Venedik defending '300' Bizans) appears in all 3 pre-war screens
+  const rKey = relationKey('300', '380');
+  const relations: Record<string, any> = {
+    [rKey]: {
+      nationA: '300',
+      nationB: '380',
+      score: 65,
+      isAllied: false,
+      allianceType: 'DEFENSIVE',
+      hasNonAggression: true,
+      hasTradeAgreement: true,
+      hasEmbargo: false,
+      hasMilitaryAccess: false,
+      truceUntilTick: 0,
+    },
+  };
+
+  // 1. WarDeclarationModal
+  const warDecl = await mountComponent(
+    React.createElement(WarDeclarationModal, {
+      targetNationId: '300',
+      playerNationId: '792',
+      nations,
+      territories,
+      relations,
+      wars: [],
+      warJustifications: [],
+      tick: 10,
+      onClose: () => {},
+      onStartWarJustification: () => {},
+      onOpenCasusBelliChoice: () => {},
+      onCancelWarJustification: () => {},
+    })
+  );
+  const declAlliesBox = warDecl.container.querySelector(
+    '[data-testid="war-decl-target-allies"]'
+  );
+  assert.ok(declAlliesBox, 'WarDeclarationModal must render target allies section');
+  assert.match(declAlliesBox.textContent || '', /Venedik/);
+  assert.match(declAlliesBox.textContent || '', /Savunma Paktı/);
+  await warDecl.unmount();
+
+  // 2. WarMoveConfirmationModal
+  const warMove = await mountComponent(
+    React.createElement(WarMoveConfirmationModal, {
+      pendingWarMove: {
+        fromId: '792',
+        toId: '300',
+        targetNationId: '300',
+      },
+      playerNationId: '792',
+      nations,
+      territories,
+      relations,
+      seaArmies: [],
+      onConfirmWarMove: () => {},
+      onRequestMilitaryAccess: () => {},
+      onDismiss: () => {},
+    })
+  );
+  const moveAlliesBox = warMove.container.querySelector(
+    '[data-testid="war-move-target-allies"]'
+  );
+  assert.ok(moveAlliesBox, 'WarMoveConfirmationModal must render target allies section');
+  assert.match(moveAlliesBox.textContent || '', /Venedik/);
+  assert.match(moveAlliesBox.textContent || '', /Savunma Paktı/);
+  await warMove.unmount();
+
+  // 3. CasusBelliChoiceModal
+  const cbModal = await mountComponent(
+    React.createElement(CasusBelliChoiceModal, {
+      justification: {
+        id: 'wj_1',
+        attackerId: '792',
+        targetNationId: '300',
+        startedTick: 1,
+        readyTick: 10,
+        durationDays: 9,
+        status: 'READY',
+        calledAllyIds: [],
+        options: [
+          {
+            id: 'opt_1',
+            kind: 'LEGITIMATE',
+            tagLabel: 'Meşru Hak',
+            title: 'Tarihi Sınır İddiası',
+            description: 'Sınır güvenliği gerekçesi.',
+            aeDelta: 4,
+            thirdPartyRelationPenalty: 0,
+          },
+          {
+            id: 'opt_2',
+            kind: 'ABSURD',
+            tagLabel: 'Bahane',
+            title: 'Keyfi Sefer',
+            description: 'Doğrudan fetih.',
+            aeDelta: 10,
+            thirdPartyRelationPenalty: -15,
+          },
+        ],
+      },
+      nations,
+      relations,
+      territories,
+      onSelectOption: () => {},
+      onDefer: () => {},
+      onCancelJustification: () => {},
+    })
+  );
+  const cbAlliesBox = cbModal.container.querySelector(
+    '[data-testid="casus-belli-target-allies"]'
+  );
+  assert.ok(cbAlliesBox, 'CasusBelliChoiceModal must render target allies section');
+  assert.match(cbAlliesBox.textContent || '', /Venedik/);
+  assert.match(cbAlliesBox.textContent || '', /Savunma Paktı/);
+  await cbModal.unmount();
+});
 

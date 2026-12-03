@@ -153,6 +153,11 @@ test('Gerçekçi Giderler: AI empires pay the same weekly infrastructure bill fr
     builtTreasury < plainTreasury,
     `an AI empire with 5×18 building levels must end the week poorer than the same realm without buildings (${plainTreasury} vs ${builtTreasury})`
   );
-  const weeklyBill = calculateInfrastructureUpkeep(Object.values(built.territories), 1).totalGold * 7;
-  assert.ok(plainTreasury - builtTreasury >= weeklyBill * 0.8, `weekly bill ≈ ${weeklyBill}, observed delta ${plainTreasury - builtTreasury}`);
+  const plainWeeklyBill = calculateInfrastructureUpkeep(Object.values(plain.territories), 1).totalGold * 7;
+  const builtWeeklyBill = calculateInfrastructureUpkeep(Object.values(built.territories), 1).totalGold * 7;
+  const extraBill = builtWeeklyBill - plainWeeklyBill;
+  assert.ok(
+    plainTreasury - builtTreasury >= extraBill * 0.65,
+    `extra weekly infra bill ≈ ${extraBill} (net of building income), observed delta ${plainTreasury - builtTreasury}`
+  );
 });

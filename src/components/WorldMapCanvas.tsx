@@ -4,6 +4,7 @@ import { Crosshair } from 'lucide-react';
 import { computeVisibleTerritoryIds } from '../engine/fogOfWarEngine';
 import { GeoCountryFeature } from '../engine/worldBuilder';
 import {
+  computeMapUnitScale,
   computeNationRealmLabelLayouts,
   getArmyVisibilityZoomThresholds,
   getMapLabelThresholds,
@@ -20,6 +21,11 @@ import {
   findNavalFleetAtScreenPoint,
   renderNavalFleetsLayer,
 } from '../map/navalFleetsRenderer';
+import {
+  findMarchingArmyAtScreenPoint,
+  findProvinceArmyPlateAtScreenPoint,
+} from '../map/armyHitTest';
+import { buildWarEnemySet } from '../map/labels/mapLabelPolicy';
 import {
   isSnowfallSeasonActive,
   renderFallingSnowOverlay,
@@ -101,9 +107,12 @@ interface WorldMapCanvasProps {
   navalBattles?: ActiveNavalBattle[];
   playerNationId: string;
   selectedTerritoryId: string | null;
+  selectedArmyStackId?: string | null;
+  selectedMovementId?: string | null;
   selectedSeaArmyId?: string | null;
   selectedNavalFleetId?: string | null;
   multiSelectedTerritoryIds?: string[];
+  highlightTerritoryIds?: string[];
   armyOrderSourceId: string | null;
   seaArmyOrderSourceId?: string | null;
   navalFleetOrderSourceId?: string | null;
@@ -136,6 +145,10 @@ interface WorldMapCanvasProps {
   onQuickBuildTerritory?: ((territoryId: string) => boolean) | null;
   /** True when the player has the Construction Menu open so city construction badges render on the map and disappear when closed. */
   showConstructionBadgesOnMap?: boolean;
+  /** True when the player has the Military/Recruitment mode open so city recruitment badges render on the map and disappear when closed. */
+  showRecruitmentBadgesOnMap?: boolean;
+  onSelectMarchingArmy?: (movementId: string | null) => void;
+  onSelectProvinceArmy?: (territoryId: string, stackId: string | null) => void;
   onSelectSeaArmy?: (seaArmyId: string | null) => void;
   onSelectNavalFleet?: (fleetId: string | null) => void;
   onOrderNavalFleetMove?: (
@@ -170,9 +183,12 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
   navalBattles = [],
   playerNationId,
   selectedTerritoryId,
+  selectedArmyStackId = null,
+  selectedMovementId = null,
   selectedSeaArmyId = null,
   selectedNavalFleetId = null,
   multiSelectedTerritoryIds,
+  highlightTerritoryIds,
   armyOrderSourceId,
   seaArmyOrderSourceId = null,
   navalFleetOrderSourceId = null,
@@ -199,6 +215,9 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
   onSelectTerritory,
   onQuickBuildTerritory = null,
   showConstructionBadgesOnMap = false,
+  showRecruitmentBadgesOnMap = false,
+  onSelectMarchingArmy,
+  onSelectProvinceArmy,
   onSelectSeaArmy,
   onSelectNavalFleet,
   onOrderNavalFleetMove,
@@ -250,6 +269,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     playerNationId: string;
     selectedTerritoryId: string | null;
     multiSelectedTerritoryIds?: string[];
+    highlightTerritoryIds?: string[];
     armyOrderSourceId: string | null;
     fogOfWarEnabled: boolean;
     borderThickness: BorderThicknessOption;
@@ -317,10 +337,16 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
   const clickContextRef = useRef({
     features,
     territories,
+    nations,
+    relations,
+    wars,
+    movements,
     seaArmies,
     navalFleets,
+    speed,
     playerNationId,
     selectedTerritoryId,
+    selectedMovementId,
     selectedSeaArmyId,
     selectedNavalFleetId,
     armyOrderSourceId,
@@ -334,6 +360,8 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     onExecuteArmyMove,
     onSelectTerritory,
     onQuickBuildTerritory,
+    onSelectMarchingArmy,
+    onSelectProvinceArmy,
     onSelectSeaArmy,
     onSelectNavalFleet,
     onOrderNavalFleetMove,
@@ -409,7 +437,8 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
 
     // 1. Hit-test anchored SeaArmies (embarked land armies) in screen space before land polygons
     let hitFleet: SeaArmy | null = null;
-    let bestFleetDistSq = 30 * 30;
+    const seaHitRadius = Math.max(18, 30 * computeMapUnitScale(k));
+    let bestFleetDistSq = seaHitRadius * seaHitRadius;
     if (k >= tapArmyThresholds.playerArmyMinZoom) {
       for (const fleet of ctxState.seaArmies) {
         if (
@@ -463,6 +492,70 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       }
       ctxState.onSelectSeaArmy?.(hitFleet.id);
       return;
+    }
+
+    // 1B. Direct screen-space hit-test for marching land armies AND stacked province army plates
+    // (allows clicking armies directly anywhere on the map — even floating over borders/water or stacked above provinces)
+    if (
+      !ctxState.armyOrderSourceId &&
+      !ctxState.seaArmyOrderSourceId &&
+      !ctxState.navalFleetOrderSourceId &&
+      !ctxState.onQuickBuildTerritory
+    ) {
+      const tapInterpolatedProgress = computeInterpolatedProgressMap(
+        movementTweensRef.current,
+        ctxState.movements,
+        ctxState.speed,
+        performance.now()
+      );
+      const hitMarchingArmy = findMarchingArmyAtScreenPoint({
+        clickX,
+        clickY,
+        movements: ctxState.movements,
+        territories: ctxState.territories,
+        nations: ctxState.nations,
+        relations: ctxState.relations,
+        projection,
+        transform: ctxState.transform,
+        playerNationId: ctxState.playerNationId,
+        fogOfWarEnabled: ctxState.fogOfWarEnabled,
+        visibleTerritoryIds: ctxState.visibleTerritoryIds,
+        minArmyZoom: tapArmyThresholds.playerArmyMinZoom,
+        interpolatedProgress: tapInterpolatedProgress,
+      });
+      if (hitMarchingArmy && ctxState.onSelectMarchingArmy) {
+        ctxState.onSelectMarchingArmy(hitMarchingArmy.id);
+        return;
+      }
+
+      const tapLabelThresholds = getMapLabelThresholds(
+        ctxState.mapLabelDensity,
+        isMobileViewport
+      );
+      const hitProvincePlate = findProvinceArmyPlateAtScreenPoint({
+        clickX,
+        clickY,
+        territories: ctxState.territories,
+        nations: ctxState.nations,
+        relations: ctxState.relations,
+        warEnemySet: buildWarEnemySet(ctxState.wars, ctxState.playerNationId),
+        projection,
+        transform: ctxState.transform,
+        playerNationId: ctxState.playerNationId,
+        selectedTerritoryId: ctxState.selectedTerritoryId,
+        mapMode: ctxState.mapMode,
+        fogOfWarEnabled: ctxState.fogOfWarEnabled,
+        visibleTerritoryIds: ctxState.visibleTerritoryIds,
+        labelThresholds: tapLabelThresholds,
+        armyThresholds: tapArmyThresholds,
+      });
+      if (hitProvincePlate && ctxState.onSelectProvinceArmy) {
+        ctxState.onSelectProvinceArmy(
+          hitProvincePlate.territoryId,
+          hitProvincePlate.stackId
+        );
+        return;
+      }
     }
 
     // 2. O(log N) RBush hit-test for province polygon — instant AoH3 response!
@@ -716,10 +809,16 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
   clickContextRef.current = {
     features,
     territories,
+    nations,
+    relations,
+    wars,
+    movements,
     seaArmies,
     navalFleets,
+    speed,
     playerNationId,
     selectedTerritoryId,
+    selectedMovementId,
     selectedSeaArmyId,
     selectedNavalFleetId,
     armyOrderSourceId,
@@ -733,6 +832,8 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     onExecuteArmyMove,
     onSelectTerritory,
     onQuickBuildTerritory,
+    onSelectMarchingArmy,
+    onSelectProvinceArmy,
     onSelectSeaArmy,
     onSelectNavalFleet,
     onOrderNavalFleetMove,
@@ -971,6 +1072,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         playerNationId,
         selectedTerritoryId,
         multiSelectedTerritoryIds,
+        highlightTerritoryIds,
         armyOrderSourceId,
         fogOfWarEnabled,
         borderThickness,
@@ -1006,6 +1108,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
             playerNationId,
             selectedTerritoryId,
             multiSelectedTerritoryIds,
+            highlightTerritoryIds,
             armyOrderSourceId,
             fogOfWarEnabled,
             visibleTerritoryIds,
@@ -1102,6 +1205,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         prevDeps.playerNationId === playerNationId &&
         prevDeps.selectedTerritoryId === selectedTerritoryId &&
         prevDeps.multiSelectedTerritoryIds === multiSelectedTerritoryIds &&
+        prevDeps.highlightTerritoryIds === highlightTerritoryIds &&
         prevDeps.armyOrderSourceId === armyOrderSourceId &&
         prevDeps.fogOfWarEnabled === fogOfWarEnabled &&
         prevDeps.borderThickness === borderThickness &&
@@ -1146,6 +1250,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
             playerNationId,
             selectedTerritoryId,
             multiSelectedTerritoryIds,
+            highlightTerritoryIds,
             armyOrderSourceId,
             fogOfWarEnabled,
             visibleTerritoryIds,
@@ -1169,6 +1274,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
             playerNationId,
             selectedTerritoryId,
             multiSelectedTerritoryIds,
+            highlightTerritoryIds,
             armyOrderSourceId,
             fogOfWarEnabled,
             borderThickness,
@@ -1186,6 +1292,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       useAtlasForSettled &&
       (Boolean(selectedTerritoryId) ||
         showConstructionBadgesOnMap ||
+        showRecruitmentBadgesOnMap ||
         (mapMode === 'MILITARY' &&
           transform.k >= frameArmyThresholds.playerArmyMinZoom) ||
         (mapMode === 'RESOURCES' && transform.k >= 1.9));
@@ -1201,6 +1308,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       const labelFeatures = useAtlasForSettled
         ? selectedTerritoryId &&
           !showConstructionBadgesOnMap &&
+          !showRecruitmentBadgesOnMap &&
           !((mapMode === 'MILITARY' &&
             transform.k >= frameArmyThresholds.playerArmyMinZoom) ||
             (mapMode === 'RESOURCES' && transform.k >= 1.9))
@@ -1229,6 +1337,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         mapLabelScaleMultiplier: getMapLabelScaleMultiplier(mapLabelScale),
         playerNationId,
         selectedTerritoryId,
+        selectedArmyStackId,
         armyOrderSourceId,
         fogOfWarEnabled,
         visibleTerritoryIds,
@@ -1239,6 +1348,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         gameMode,
         skipNationNames: true,
         showConstructionBadgesOnMap,
+        showRecruitmentBadgesOnMap,
         onAssetReady: () => setViewportRevision((v) => v + 1),
       });
       lCtx.restore();
@@ -1420,6 +1530,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         movements,
         pendingWarMove,
         selectedTerritoryId,
+        selectedMovementId,
         armyOrderSourceId,
         projection,
         playerNationId,
@@ -1558,6 +1669,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       !timelapseMode &&
       seasonalSnowEnabled &&
       graphicsQuality !== 'LOW' &&
+      speed < 5 &&
       (mapMode === 'POLITICAL' || mapMode === 'WEATHER') &&
       transform.k <= 7.5 &&
       isSnowfallSeasonActive(tick, gameMode);
@@ -1571,7 +1683,8 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
           (until) => until > Date.now()
         );
         const needs60Fps = hasSmoothMarch || stillPulsing;
-        const minFrameIntervalMs = needs60Fps ? 0 : 40;
+        const minFrameIntervalMs =
+          speed === 5 ? 32 : needs60Fps ? 0 : 40;
         if (ts - lastDrawTs >= minFrameIntervalMs) {
           lastDrawTs = ts;
           drawCompositeFrame(
@@ -1610,11 +1723,14 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     navalFleets,
     navalBattles,
     seasonalSnowEnabled,
+    selectedArmyStackId,
+    selectedMovementId,
     selectedSeaArmyId,
     selectedNavalFleetId,
     navalFleetOrderSourceId,
     selectedTerritoryId,
     multiSelectedTerritoryIds,
+    highlightTerritoryIds,
     smoothArmyAnimations,
     speed,
     territories,
@@ -1628,6 +1744,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     visibleTerritoryIds,
     wars,
     showConstructionBadgesOnMap,
+    showRecruitmentBadgesOnMap,
   ]);
 
   return (
@@ -1716,6 +1833,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
             features={features}
             territories={territories}
             nations={nations}
+            wars={wars}
             playerNationId={playerNationId}
             mapMode={mapMode}
             transform={transform}

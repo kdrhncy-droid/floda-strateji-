@@ -20,7 +20,10 @@ import {
   calculateMilitaryAccessOfferCost,
   evaluateMilitaryAccessUltimatumStrength,
 } from '../../engine/diplomacyAndWarActions';
-import { getOrCreateRelation } from '../../engine/core/diplomacyHelpers';
+import {
+  computeTargetDefensiveCoalition,
+  getOrCreateRelation,
+} from '../../engine/core/diplomacyHelpers';
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import {
   cleanNationName,
@@ -133,6 +136,14 @@ export const WarMoveConfirmationModal: React.FC<WarMoveConfirmationModalProps> =
     !relWithBlocking.allianceType &&
     !relWithBlocking.hasNonAggression &&
     pendingBlockingNation.vassalOf !== playerNationId;
+
+  const targetDefenders = computeTargetDefensiveCoalition({
+    targetNationId: effectiveDiplomacyNationId,
+    attackerNationId: playerNationId,
+    nations,
+    relations,
+    territories,
+  });
 
   if (isCorridorPrompt) {
     return (
@@ -409,6 +420,49 @@ export const WarMoveConfirmationModal: React.FC<WarMoveConfirmationModalProps> =
             toprağına yürütmek üzeresiniz. Aranızda resmi bir savaş veya askeri
             geçiş antlaşması bulunmuyor.
           </p>
+
+          <div
+            data-testid="war-move-target-allies"
+            className="rounded-xl bg-[#18120e] border border-[#caa15a]/30 p-3 space-y-2"
+          >
+            <div className="flex items-center justify-between text-[11px] font-bold text-[#e0b86e]">
+              <span>Müttefikler &amp; Savunma Paktı (Karşı Cephede Savaşa Girecekler)</span>
+              <span className="font-mono-num">{targetDefenders.length} Ülke</span>
+            </div>
+            {targetDefenders.length === 0 ? (
+              <div className="text-[11px] text-[#9b8e78]">
+                Hedef ülkenin savaşa katılacak aktif müttefiki veya savunma paktı yok.
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {targetDefenders.map((entry) => (
+                  <div
+                    key={entry.nation.id}
+                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-950/45 border border-rose-500/40 text-[11px]"
+                  >
+                    <NationFlagCanvasBadge
+                      nationId={entry.nation.id}
+                      flagCode={entry.nation.flagCode}
+                      color={entry.nation.color}
+                      width={20}
+                      height={14}
+                    />
+                    <span className="font-bold text-rose-100">
+                      {cleanNationName(entry.nation.name)}
+                    </span>
+                    <span className="text-[9.5px] text-rose-300">
+                      ({entry.reason})
+                    </span>
+                    {entry.troops > 0 && (
+                      <span className="font-mono-num text-[10px] font-bold text-amber-300">
+                        · {formatTroopsShort(entry.troops)}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
 
           <div className="space-y-2 pt-1">
             <button

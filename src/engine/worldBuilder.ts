@@ -378,9 +378,18 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
         false
       );
 
+      const SINGLE_PROVINCE_CITY_NAME_OVERRIDES: Record<string, string> = {
+        '90160': 'Girne',
+        '442': 'Lüksemburg',
+        '634': 'Doha',
+        '048': 'Manama',
+        '548': 'Port Vila',
+        '238': 'Stanley',
+        '260': 'Port-aux-Français',
+      };
       territories[cf.id] = {
         id: cf.id,
-        name: seed.name,
+        name: SINGLE_PROVINCE_CITY_NAME_OVERRIDES[cf.id] || seed.name,
         ownerId: cf.id,
         coreOwnerId: cf.id,
         isCapital: true,

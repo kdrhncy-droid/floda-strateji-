@@ -185,11 +185,14 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
           w.attackers.includes(s.playerNationId) ||
           w.defenders.includes(s.playerNationId)
       );
-      if (!inWar) {
+      const hasRebels = Object.values(s.territories).some(
+        (t) => t && t.ownerId === s.playerNationId && Boolean(t.rebelHeld)
+      );
+      if (!inWar && !hasRebels) {
         return {
           aiCommanderEnabled: true,
           toastMessage:
-            'Yapay Zekâ Komutanı hazır! Barıştasınız — yeni bir savaşta savunma ve taarruzu otomatik yönetecek.',
+            'Yapay Zekâ Komutanı hazır! Barıştasınız — yeni bir savaşta veya isyanda orduları otomatik yönetecek.',
         };
       }
       const immediateRes = evaluatePlayerAiCommander({

@@ -26,6 +26,10 @@ import {
   computeNationLegacyBreakdown,
 } from "./civilizationLegacyEngine";
 import {
+  computeNationalSupplyCapacity,
+  NationalSupplyCapacityProfile,
+} from "./nationalSupplyEngine";
+import {
   getCampaignDifficultyProfile,
   getEarlyGameDifficultyMultiplier,
 } from "./campaignDifficulty";
@@ -130,6 +134,7 @@ export interface NationEconomyBreakdown {
   crimeRatePct: number;
   crimeEconomyPenaltyPct: number;
   crimeGoldLoss: number;
+  nationalSupply?: NationalSupplyCapacityProfile;
 }
 
 // v1.7.0 Gerçekçi Giderler (Realistic Expenses)
@@ -553,9 +558,9 @@ export function calculateNationEconomy(
     ownedTerritories.reduce((sum, t) => sum + (t.isDenseSubDistrict ? 0.12 : 1), 0)
   );
   const empireScale =
-    effectiveEmpireProvs <= 3
+    effectiveEmpireProvs <= 2
       ? 1.0
-      : Math.max(0.18, 1.88 / Math.pow(effectiveEmpireProvs, 0.68));
+      : Math.max(0.18, 1.56 / Math.pow(effectiveEmpireProvs, 0.68));
   const mintTaxBase = mintTaxBoost * empireScale;
   baseProduction = baseProduction * empireScale;
 
@@ -809,20 +814,23 @@ export function calculateNationEconomy(
   }
   upkeepPerThousand *= legMods.armyUpkeepMult;
 
-  // Force-limit overage surcharge: prevents fielding huge infinite armies to conquer the world in 8 years!
-  const forceLimitMult = unlockedTechs.includes('mil_12') ? 1.2 : 1.0;
-  const forceLimit = Math.round(
-    (35_000 + ownedTerritories.length * 4_200) * forceLimitMult
-  );
-  const overForceLimitMult =
-    totalTroops > forceLimit
-      ? 1 + Math.min(1.6, ((totalTroops - forceLimit) / Math.max(1, forceLimit)) * 0.85)
-      : 1.0;
+  const nationalSupply = computeNationalSupplyCapacity({
+    nation,
+    territories,
+    nations,
+    relations,
+    wars,
+    seaArmies,
+    movements: activeMovements,
+    totalActiveTroops: totalTroops,
+    precomputedBlockadedIds: navalBlockadedSet,
+    precomputedOwnedProvs: allHeldTerritories,
+  });
 
-  // Multi-front war mobilization + war exhaustion + overextension administrative burden
+  // Multi-front war mobilization + war exhaustion + national supply capacity overage surcharge
   const warUpkeepMult =
     (1 + activeWarCount * 0.26 + (warExhaustion / 100) * 0.72) *
-    overForceLimitMult;
+    nationalSupply.upkeepSurchargeMult;
   const adminCostMult = computeAdminCostMult({
     courthouseDiscountSum: courthouseAdminDiscountSum,
     capitalPalaceLevels,
@@ -962,6 +970,7 @@ export function calculateNationEconomy(
     buildingMaintenanceUpkeep: infrastructure.buildingMaintenanceGold,
     governanceUpkeep: infrastructure.governanceGold,
     infrastructureUpkeep,
+    nationalSupply,
   };
 }
 
@@ -1008,32 +1017,152 @@ export function computeNationManpowerCap(
   );
 }
 
-/**
- * Computes AoH3-style National Regiment Count & Regiment Limit (1 Alay = 1,000 soldiers).
- */
-export function computeNationRegimentStats(
-  nation: Nation,
-  territories: Record<string, Territory>,
-  totalActiveTroops: number
-): {
+export interface NationRegimentStats {
   currentRegiments: number;
   regimentLimit: number;
   limitTroops: number;
-} {
-  const mpCap = computeNationManpowerCap(nation, territories);
-  const logisticsBonusTroops = Math.max(
-    0,
-    Math.floor(nation.logisticsInvestmentTier ?? 0) * 4_000 +
-      Math.floor(nation.militaryAcademyTier ?? 0) * 3_000
+  ownedTerritoryCount: number;
+  totalPopulation: number;
+  activeManpower: number;
+  manpowerCap: number;
+  territoryRegiments: number;
+  populationRegiments: number;
+  manpowerRegiments: number;
+  infrastructureRegiments: number;
+}
+
+/**
+ * Computes AoH3-style National Regiment Count & Regiment Limit (1 Alay = 1,000 soldiers)
+ * dynamically scaled by:
+ * 1. Owned Territory Count (`ownedTerritoryCount` — non-occupied, non-rebel owned provinces),
+ * 2. Total Owned Population (`totalPopulation` — population across owned provinces),
+ * 3. Manpower (`activeManpower` & `manpowerCap` — national manpower reserve and recruitment capacity),
+ * 4. Military & Logistics Infrastructure (Barracks, Army Hearths, Supply Depots, Academy & Logistics Tiers).
+ */
+export function computeNationRegimentStats(
+  nation: Nation,
+  territories: Record<string, Territory> | Territory[],
+  totalActiveTroops: number
+): NationRegimentStats {
+  const terrList = Array.isArray(territories)
+    ? territories
+    : Object.values(territories);
+  let ownedTerritoryCount = 0;
+  let effectiveOwnedCount = 0;
+  let totalPopulation = 0;
+  let effectivePopulation = 0;
+  let totalBarracks = 0;
+  let totalHearths = 0;
+  let totalGranaries = 0;
+  let totalSupplyDepots = 0;
+  let totalManpowerInvested = 0;
+
+  for (const t of terrList) {
+    if (t && t.ownerId === nation.id && !t.isOccupied && !t.rebelHeld) {
+      const assimEff = getTerritoryAssimilationEfficiency(t, nation.id);
+      const districtWeight = t.isDenseSubDistrict ? 0.25 : 1.0;
+      ownedTerritoryCount += 1;
+      effectiveOwnedCount += assimEff * districtWeight;
+
+      const rawPop = Math.max(0, t.population || 0);
+      const normPop = rawPop > 50_000 ? rawPop / 1000 : rawPop;
+      totalPopulation += Math.round(normPop);
+      effectivePopulation += normPop * assimEff;
+
+      totalBarracks += (t.buildings?.barracks || 0) * assimEff;
+      totalHearths += (t.buildings?.armyHearth || 0) * assimEff;
+      totalGranaries += (t.buildings?.granary || 0) * assimEff;
+      totalSupplyDepots += (t.buildings?.supplyDepot || 0) * assimEff;
+      totalManpowerInvested += (t.manpowerInvested || 0) * assimEff;
+    }
+  }
+
+  let techBonus = 1.0;
+  if (nation.unlockedTechs?.includes('adm_3')) techBonus += 0.25;
+  if (nation.unlockedTechs?.includes('adm_4b')) techBonus += 0.2;
+  if (nation.unlockedTechs?.includes('adm_7')) techBonus += 0.25;
+  if (nation.unlockedTechs?.includes('mil_12b')) techBonus += 0.2;
+  const popCapBonus = Math.min(200_000, Math.round(effectivePopulation * 0.65));
+  const rawMpCap =
+    effectiveOwnedCount * 6_500 +
+    totalBarracks * 9_000 +
+    totalHearths * 4_500 +
+    totalGranaries * 6_000 +
+    totalManpowerInvested * 3_000 +
+    popCapBonus;
+  const advMods = computeTechAdvantageModifiers(nation);
+  const legMods = computeCivilizationLegacyModifiers(nation);
+  const manpowerCap = Math.max(
+    50_000,
+    Math.round(
+      rawMpCap * techBonus * advMods.manpowerCapMult * legMods.manpowerCapMult
+    )
   );
-  const limitTroops = Math.max(15_000, mpCap + logisticsBonusTroops);
-  const regimentLimit = Math.max(15, Math.round(limitTroops / 1000));
+  const activeManpower = Math.max(0, Math.round(nation.manpower || 0));
+
+  // 1. Owned Territory Count contribution (+2,200 troops / 2.2 regiments per effective owned province)
+  const territoryTroops = Math.round(effectiveOwnedCount * 2_200);
+
+  // 2. Population contribution (scales with province population + demographic density, capped for balance)
+  const populationTroops = Math.min(
+    85_000,
+    Math.round(
+      effectivePopulation * 0.45 + Math.sqrt(Math.max(0, effectivePopulation)) * 75
+    )
+  );
+
+  // 3. Manpower & Manpower Capacity contribution (active manpower pool + national manpower capacity)
+  const effectiveMpBase = Math.max(
+    12_000,
+    Math.min(
+      manpowerCap,
+      rawMpCap * techBonus * advMods.manpowerCapMult * legMods.manpowerCapMult
+    )
+  );
+  const manpowerTroops = Math.round(
+    effectiveMpBase * 0.35 + Math.min(manpowerCap, activeManpower) * 0.22
+  );
+
+  // 4. National Command HQ & Military/Logistics Infrastructure contribution
+  const baseHqTroops = ownedTerritoryCount > 0 ? 6_000 : 3_000;
+  const infrastructureTroops = Math.round(
+    baseHqTroops +
+      Math.max(0, Math.floor(nation.logisticsInvestmentTier ?? 0)) * 4_000 +
+      Math.max(0, Math.floor(nation.militaryAcademyTier ?? 0)) * 3_500 +
+      totalBarracks * 2_200 +
+      totalHearths * 1_400 +
+      totalSupplyDepots * 1_200
+  );
+
+  const limitTroops = Math.max(
+    12_000,
+    territoryTroops + populationTroops + manpowerTroops + infrastructureTroops
+  );
+  const regimentLimit = Math.max(12, Math.round(limitTroops / 1000));
   const currentRegiments = Math.max(0, Math.round(totalActiveTroops / 1000));
+
+  const territoryRegiments = Math.max(0, Math.round(territoryTroops / 1000));
+  const populationRegiments = Math.max(0, Math.round(populationTroops / 1000));
+  const manpowerRegiments = Math.max(0, Math.round(manpowerTroops / 1000));
+  const infrastructureRegiments = Math.max(
+    0,
+    regimentLimit - (territoryRegiments + populationRegiments + manpowerRegiments)
+  );
+
   return {
     currentRegiments,
     regimentLimit,
     limitTroops,
+    ownedTerritoryCount,
+    totalPopulation,
+    activeManpower,
+    manpowerCap,
+    territoryRegiments,
+    populationRegiments,
+    manpowerRegiments,
+    infrastructureRegiments,
   };
 }
+
 
 

@@ -42,6 +42,7 @@ export interface WorldAtlasCacheDeps {
   playerNationId: string;
   selectedTerritoryId: string | null;
   multiSelectedTerritoryIds?: string[];
+  highlightTerritoryIds?: string[];
   armyOrderSourceId: string | null;
   fogOfWarEnabled: boolean;
   borderThickness: BorderThicknessOption;
@@ -209,6 +210,7 @@ export function canReuseWorldAtlasCache(
     prev.playerNationId === next.playerNationId &&
     prev.selectedTerritoryId === next.selectedTerritoryId &&
     prev.multiSelectedTerritoryIds === next.multiSelectedTerritoryIds &&
+    prev.highlightTerritoryIds === next.highlightTerritoryIds &&
     prev.armyOrderSourceId === next.armyOrderSourceId &&
     prev.fogOfWarEnabled === next.fogOfWarEnabled &&
     prev.borderThickness === next.borderThickness &&

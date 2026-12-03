@@ -283,6 +283,7 @@ export function suggestBorderNearestPeaceProvinces(params: {
   availableBudget: number;
   victorProvinceCount?: number;
   onlyOccupied?: boolean;
+  priorityTerritoryIds?: string[];
 }): string[] {
   const {
     claimableEnemyProvinces,
@@ -294,7 +295,9 @@ export function suggestBorderNearestPeaceProvinces(params: {
     availableBudget,
     victorProvinceCount,
     onlyOccupied = false,
+    priorityTerritoryIds = [],
   } = params;
+  const prioritySet = new Set<string>(priorityTerritoryIds);
 
   const anchorIds = Object.values(allTerritories)
     .filter((t) => t && t.ownerId === playerNationId && !t.isOccupied)
@@ -362,6 +365,10 @@ export function suggestBorderNearestPeaceProvinces(params: {
     if (candidates.length === 0) break;
 
     candidates.sort((a, b) => {
+      const aPrio = prioritySet.has(a.terr.id) ? 1 : 0;
+      const bPrio = prioritySet.has(b.terr.id) ? 1 : 0;
+      if (aPrio !== bPrio) return bPrio - aPrio;
+
       const aAdj = a.terr.neighbors?.some((n) => frontierSet.has(n)) ? 1 : 0;
       const bAdj = b.terr.neighbors?.some((n) => frontierSet.has(n)) ? 1 : 0;
       if (aAdj !== bAdj) return bAdj - aAdj;
@@ -404,6 +411,7 @@ export function pickBudgetFittingPeaceProvinces(params: {
   availableBudget: number;
   victorProvinceCount?: number;
   onlyOccupied?: boolean;
+  priorityTerritoryIds?: string[];
 }): string[] {
   const {
     claimableEnemyProvinces,
@@ -413,7 +421,9 @@ export function pickBudgetFittingPeaceProvinces(params: {
     availableBudget,
     victorProvinceCount,
     onlyOccupied = true,
+    priorityTerritoryIds = [],
   } = params;
+  const prioritySet = new Set<string>(priorityTerritoryIds);
 
   const defeatedProvinceCount = claimableEnemyProvinces.length;
   const scored = claimableEnemyProvinces
@@ -440,6 +450,9 @@ export function pickBudgetFittingPeaceProvinces(params: {
     })
     .filter((item) => (!onlyOccupied ? true : item.isOccupiedByUs))
     .sort((a, b) => {
+      const aPrio = prioritySet.has(a.terr.id) ? 1 : 0;
+      const bPrio = prioritySet.has(b.terr.id) ? 1 : 0;
+      if (aPrio !== bPrio) return bPrio - aPrio;
       if (a.isOccupiedByPlayer !== b.isOccupiedByPlayer) {
         return a.isOccupiedByPlayer ? -1 : 1;
       }

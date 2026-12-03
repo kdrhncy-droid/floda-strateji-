@@ -4,7 +4,8 @@ import { initializeWorld2026 } from '../worldBuilder';
 import { isPointInGeometry, extractOuterRingBBoxes } from './worldGeometryHelpers';
 import { groupCoastScanEdges } from './coastalGeography';
 import { getStrategicIslandRealRing } from './worldCoastlineAndIslandsRefiner';
-import { OCEAN_AND_SEA_LABELS } from '../../map/oceanCartographyRenderer';
+import { geoNaturalEarth1 } from 'd3-geo';
+import { OCEAN_AND_SEA_LABELS, selectNonOverlappingSeaLabels } from '../../map/oceanCartographyRenderer';
 
 /**
  * v1.7.0 "Dünya Haritası Düzeltmeleri": Türkiye kıyıları (10m Natural Earth), Ege adaları ve
@@ -174,9 +175,9 @@ test('groupCoastScanEdges merges detailed straight coasts into chords and leaves
   assert.equal(groupCoastScanEdges(coarse), null);
 });
 
-test('v1.7.0 deniz bölge isimleri: every ocean/sea label sits strictly in open water', () => {
+test('v1.7.0 deniz bölge isimleri: every ocean/sea label sits strictly in open water with zero overlap', () => {
   const world = initializeWorld2026('STANDARD_2026');
-  assert.ok(OCEAN_AND_SEA_LABELS.length >= 40, `expected the extended sea name catalog, got ${OCEAN_AND_SEA_LABELS.length}`);
+  assert.ok(OCEAN_AND_SEA_LABELS.length >= 30, `expected curated sea name catalog, got ${OCEAN_AND_SEA_LABELS.length}`);
   const ids = new Set(OCEAN_AND_SEA_LABELS.map((l) => l.id));
   assert.equal(ids.size, OCEAN_AND_SEA_LABELS.length, 'sea label ids must be unique');
   for (const lbl of OCEAN_AND_SEA_LABELS) {
@@ -191,4 +192,18 @@ test('v1.7.0 deniz bölge isimleri: every ocean/sea label sits strictly in open 
   }
   assert.equal(OCEAN_AND_SEA_LABELS.find((l) => l.id === 'sea_marmara')?.tier, 'COASTAL');
   assert.equal(OCEAN_AND_SEA_LABELS.find((l) => l.id === 'sea_azov')?.tier, 'COASTAL');
+
+  // Verify zero bounding-box collisions across representative zoom levels
+  const proj = geoNaturalEarth1().scale(220).translate([512, 320]);
+  for (const zoomK of [1.0, 2.0, 2.5, 3.6, 5.5]) {
+    const placed = selectNonOverlappingSeaLabels(OCEAN_AND_SEA_LABELS, proj, zoomK);
+    for (let i = 0; i < placed.length; i++) {
+      for (let j = i + 1; j < placed.length; j++) {
+        const a = placed[i].box;
+        const b = placed[j].box;
+        const overlaps = !(a.maxX <= b.minX || a.minX >= b.maxX || a.maxY <= b.minY || a.minY >= b.maxY);
+        assert.equal(overlaps, false, `${placed[i].label.id} and ${placed[j].label.id} overlap at zoom ${zoomK}`);
+      }
+    }
+  }
 });

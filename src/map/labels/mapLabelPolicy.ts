@@ -73,6 +73,37 @@ export function formatTroopBadgeNumber(garrison: number, zoomK: number): string 
 }
 
 /**
+ * Reference zoom level for map-anchored land army & naval fleet plaques.
+ * Across normal/mid tactical zoom (<= MAP_UNIT_DEEP_ZOOM_START), plaques stay strictly proportional
+ * to map zoom (`zoomK / MAP_UNIT_REF_ZOOM`) so they remain physically locked to province size.
+ * When zoomed in very close (`> MAP_UNIT_DEEP_ZOOM_START`), plaques gently shrink slightly so city
+ * names, borders, and neighboring units stay uncluttered, then smoothly return to normal size on zoom-out.
+ */
+export const MAP_UNIT_REF_ZOOM = 12.6;
+export const MAP_UNIT_DEEP_ZOOM_START = 11.5;
+export const MAP_UNIT_MIN_SCALE = 0.28;
+export const MAP_UNIT_MAX_SCALE = 2.05;
+
+export function computeMapUnitScale(zoomK: number): number {
+  const safeK = Number.isFinite(zoomK) && zoomK > 0 ? zoomK : MAP_UNIT_REF_ZOOM;
+  if (safeK <= MAP_UNIT_DEEP_ZOOM_START) {
+    return Math.max(
+      MAP_UNIT_MIN_SCALE,
+      Math.min(MAP_UNIT_MAX_SCALE, safeK / MAP_UNIT_REF_ZOOM)
+    );
+  }
+  const kneeScale = MAP_UNIT_DEEP_ZOOM_START / MAP_UNIT_REF_ZOOM;
+  const deepZoomT =
+    Math.log(safeK / MAP_UNIT_DEEP_ZOOM_START) /
+    Math.log(28 / MAP_UNIT_DEEP_ZOOM_START);
+  const shrinkFactor = Math.max(0.76, 1 - 0.22 * Math.min(1.1, deepZoomT));
+  return Math.max(
+    MAP_UNIT_MIN_SCALE,
+    Math.min(MAP_UNIT_MAX_SCALE, kneeScale * shrinkFactor)
+  );
+}
+
+/**
  * Pure zoom-LOD thresholds for army/fleet visibility on the map:
  * - Below `nationNameMaxZoom` (Strategic Country Overview where country names are drawn),
  *   ALL army/fleet badges are hidden so viewing countries from afar stays completely clean.
@@ -128,6 +159,20 @@ export function shouldRenderConstructionBadgeOnMap(
   showConstructionBadgesOnMap: boolean
 ): boolean {
   if (!showConstructionBadgesOnMap) return false;
+  return zoomK >= 0.85;
+}
+
+/**
+ * Pure gate for on-map city unit recruitment badges (`RECRUIT`):
+ * Visible over player cities ONLY while the player is inside the Military/Recruitment mode
+ * (`showRecruitmentBadgesOnMap === true`), and hidden immediately upon exiting recruitment mode
+ * just like Construction mode.
+ */
+export function shouldRenderRecruitmentBadgeOnMap(
+  zoomK: number,
+  showRecruitmentBadgesOnMap: boolean
+): boolean {
+  if (!showRecruitmentBadgesOnMap) return false;
   return zoomK >= 0.85;
 }
 

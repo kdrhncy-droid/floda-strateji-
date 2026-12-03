@@ -1024,6 +1024,92 @@ test('Faz 3.1 & 3.2: City Development Score darkens ECONOMIC map color and build
     selectedTerritoryId: null,
   });
   assert.equal(resColor, '#34D399', 'RESOURCES map mode must color by resource palette');
+
+  const warsNations = {
+    ...nations,
+    ENE_NAT: mkFaz3Nation('ENE_NAT', { name: 'Düşman' }),
+    OTH_WAR_A: mkFaz3Nation('OTH_WAR_A', { name: 'Üçüncü Savaşan A' }),
+    OTH_WAR_B: mkFaz3Nation('OTH_WAR_B', { name: 'Üçüncü Savaşan B' }),
+    PEACE_NAT: mkFaz3Nation('PEACE_NAT', { name: 'Barışçıl Devlet' }),
+  };
+  const sampleWars = [
+    {
+      id: 'w_ply',
+      name: 'Oyuncu Savaşı',
+      attackerId: 'COT_NAT',
+      defenderId: 'ENE_NAT',
+      attackers: ['COT_NAT'],
+      defenders: ['ENE_NAT'],
+      startedTick: 1,
+      casualtiesAttacker: 0,
+      casualtiesDefender: 0,
+      attackerWarScore: 0,
+    },
+    {
+      id: 'w_other',
+      name: 'Uzak Savaş',
+      attackerId: 'OTH_WAR_A',
+      defenderId: 'OTH_WAR_B',
+      attackers: ['OTH_WAR_A'],
+      defenders: ['OTH_WAR_B'],
+      startedTick: 1,
+      casualtiesAttacker: 0,
+      casualtiesDefender: 0,
+      attackerWarScore: 0,
+    },
+  ];
+  assert.equal(
+    resolveTerritoryFillColor({
+      territory: { ...investedCottonCity, ownerId: 'ENE_NAT' },
+      mapMode: 'WARS',
+      nations: warsNations,
+      territories,
+      relations: {},
+      wars: sampleWars,
+      playerNationId: 'COT_NAT',
+      selectedTerritoryId: null,
+    }),
+    '#DC2626'
+  );
+  assert.equal(
+    resolveTerritoryFillColor({
+      territory: investedCottonCity,
+      mapMode: 'WARS',
+      nations: warsNations,
+      territories,
+      relations: {},
+      wars: sampleWars,
+      playerNationId: 'COT_NAT',
+      selectedTerritoryId: null,
+    }),
+    '#2563EB'
+  );
+  assert.equal(
+    resolveTerritoryFillColor({
+      territory: { ...investedCottonCity, ownerId: 'OTH_WAR_A' },
+      mapMode: 'WARS',
+      nations: warsNations,
+      territories,
+      relations: {},
+      wars: sampleWars,
+      playerNationId: 'COT_NAT',
+      selectedTerritoryId: null,
+    }),
+    '#EA580C'
+  );
+  assert.equal(
+    resolveTerritoryFillColor({
+      territory: { ...investedCottonCity, ownerId: 'PEACE_NAT' },
+      mapMode: 'WARS',
+      nations: warsNations,
+      territories,
+      relations: {},
+      wars: sampleWars,
+      playerNationId: 'COT_NAT',
+      selectedTerritoryId: null,
+    }),
+    '#334155'
+  );
 });
 
 test('Faz 3.25: Specialty production investment, conquest diplomatic penalty, conquered nations ledger, and post-war assimilation work end-to-end', () => {
@@ -1202,7 +1288,9 @@ test('Faz 3.25: Specialty production investment, conquest diplomatic penalty, co
   });
   assert.equal(maxedRes.territories, undefined, 'Specialty build at maxLevel 5/5 must be rejected');
 
-  // 1c. Multi-city AUTO_NATURAL queues each city's own natural resource facility (TAHIL: 340 + PAMUK: 420 = 760 Gold)
+  // 1c. Multi-city AUTO_NATURAL queues each city's own natural resource facility (TAHIL + PAMUK)
+  const tahilOpt = SPECIALTY_PRODUCTION_OPTIONS.find((o) => o.id === 'TAHIL_GRANARY')!;
+  const expectedAutoCost = tahilOpt.costGold + pamukOpt.costGold;
   const investRes = investSpecialtyProductionDomain({
     territoryIds: ['792_edi', '792_ada'],
     specialtyId: 'AUTO_NATURAL',
@@ -1213,7 +1301,7 @@ test('Faz 3.25: Specialty production investment, conquest diplomatic penalty, co
   assert.ok(investRes.territories, 'AUTO_NATURAL specialty production should queue on all selected territories');
   assert.equal(investRes.territories!['792_edi'].resource, 'TAHIL');
   assert.equal(investRes.territories!['792_ada'].resource, 'PAMUK');
-  assert.equal(investRes.nations!['792'].treasury, 1500 - 760);
+  assert.equal(investRes.nations!['792'].treasury, 1500 - expectedAutoCost);
   assert.equal(investRes.territories!['792_edi'].constructionQueue?.length, 1);
 
   // 1d. Mercenary hiring consumes gold (0 manpower) and queues timed muster

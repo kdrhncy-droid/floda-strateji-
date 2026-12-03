@@ -9,6 +9,7 @@ import {
   changeIdeologyDomain,
   clearResearchQueueDomain,
   enactReformDomain,
+  formCivilizationDomain,
   formEmpireDomain,
   investInCapitalDevelopmentDomain,
   investInJusticePalaceDomain,
@@ -56,6 +57,7 @@ type EconomyAndGovernanceSliceKeys =
   | 'batchUpgradeBuilding'
   | 'startMissionary'
   | 'formEmpire'
+  | 'formCivilization'
   | 'updateTaxRate'
   | 'updateBudget'
   | 'centralBankIntervention'
@@ -262,6 +264,41 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
           : s.timelapse;
       return {
         ...patch,
+        timelapse: nextTimelapse,
+      };
+    });
+  },
+
+  formCivilization: (civId) => {
+    set((s) => {
+      const patch = formCivilizationDomain({
+        civId,
+        nations: s.nations,
+        territories: s.territories,
+        wars: s.wars,
+        playerNationId: s.playerNationId,
+        tick: s.tick,
+        gameMode: s.gameMode,
+        newsEvents: s.newsEvents,
+      });
+      const nextNations = patch.nations || s.nations;
+      const nextTerritories = patch.territories || s.territories;
+      const nextNews = patch.newsEvents || s.newsEvents;
+      const nextTimelapse =
+        patch.nations || patch.newsEvents
+          ? recordTimelapseProgress(s.timelapse, {
+              nextTick: s.tick,
+              gameMode: s.gameMode,
+              playerNationId: s.playerNationId,
+              nations: nextNations,
+              territories: nextTerritories,
+              newsEvents: nextNews,
+            })
+          : s.timelapse;
+      return {
+        ...patch,
+        mapHighlightTerritoryIds: patch.nations ? [] : s.mapHighlightTerritoryIds,
+        mapHighlightLabel: patch.nations ? null : s.mapHighlightLabel,
         timelapse: nextTimelapse,
       };
     });

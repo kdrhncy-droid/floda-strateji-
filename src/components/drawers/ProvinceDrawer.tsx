@@ -41,11 +41,10 @@ import {
 } from "../../engine/simulationEngine";
 import {
   AI_PERSONALITY_META,
-  calculateProvinceSupplyLimit,
-  getGameSeason,
   isTerritoryEncircled,
   resolveNationAiPersonality,
 } from "../../engine/seasonSupplyAndAiProfile";
+import { computeProvinceSupplyContribution } from "../../engine/nationalSupplyEngine";
 import {
   calculateProvincePurchasePrice,
   calculateWarPeaceBudget,
@@ -86,6 +85,7 @@ import {
 export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
   onSetActiveTab,
   playerNation,
+  playerEconomy,
   selectedTerritory,
   territories,
   nations,
@@ -166,19 +166,19 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
     selectedTerritory,
     selectedOwner
   );
-  const seasonInfo = getGameSeason(tick, gameMode);
   const provinceWeather = getProvinceWeather(selectedTerritory, tick, gameMode);
-  const supplyLimit = Math.round(
-    calculateProvinceSupplyLimit(
-      selectedTerritory,
-      selectedOwner,
-      seasonInfo,
-      tick,
-      gameMode
-    ) * (isEncircled ? 0.65 : 1.0)
-  );
-  const isOverSupply =
-    hasSelectedIntel && selectedTerritory.garrison > supplyLimit;
+  const provSupplyContrib = computeProvinceSupplyContribution(
+    selectedTerritory,
+    {
+      isCapitalRoot:
+        Boolean(selectedTerritory.isCapital) &&
+        !selectedTerritory.isOccupied &&
+        !selectedTerritory.rebelHeld,
+    }
+  ).rawTotal;
+  const isCapitalSupplyConnected = isSelectedPlayerOwned && playerEconomy?.nationalSupply
+    ? playerEconomy.nationalSupply.connectedProvinceIds.has(selectedTerritory.id)
+    : !isEncircled && !selectedTerritory.rebelHeld;
   const supplyGraceDays = getTerritorySupplyGraceDays(selectedTerritory);
   const unsuppliedDays = Math.max(0, selectedTerritory.unsuppliedDays ?? 0);
 
@@ -400,21 +400,28 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
 
               <div
                 className="bg-[#1b1510] border border-[#caa15a]/25 rounded-xl p-2 min-w-0"
-                title={`${provinceWeather.label} · İkmal Toleransı: ${supplyGraceDays} gün`}
+                title={
+                  unsuppliedDays > 0
+                    ? `Cephe hattı kesik (${unsuppliedDays}/${supplyGraceDays} gün erzak)`
+                    : isSelectedPlayerOwned && !isCapitalSupplyConnected
+                    ? `Başkent ikmal bağı kesik · Havuza katkı yok (Potansiyel +${provSupplyContrib.toLocaleString("tr-TR")})`
+                    : `Başkent Ulusal İkmal Katkısı: +${provSupplyContrib.toLocaleString("tr-TR")} · Erzak Toleransı: ${supplyGraceDays} gün`
+                }
               >
                 <div className="text-[9.5px] text-[#a79880] flex items-center gap-1 truncate">
                   <Truck className="w-3 h-3 text-[#e0b86e] shrink-0" />
-                  <span>İkmal</span>
+                  <span>İkmal Katkısı</span>
                 </div>
                 <div
                   className={`font-mono-num text-xs font-bold mt-0.5 truncate ${
-                    isOverSupply || unsuppliedDays > 0
+                    unsuppliedDays > 0 || (isSelectedPlayerOwned && !isCapitalSupplyConnected)
                       ? "text-rose-400"
-                      : "text-[#f3ead7]"
+                      : "text-emerald-300"
                   }`}
                 >
-                  {formatTroopsShort(supplyLimit, 0)}
-                  {isOverSupply ? "!" : ""}
+                  {isSelectedPlayerOwned && !isCapitalSupplyConnected
+                    ? "Bağ Kesik"
+                    : `+${formatTroopsShort(provSupplyContrib)}`}
                 </div>
               </div>
             </div>

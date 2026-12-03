@@ -302,3 +302,129 @@ test('Ülkesiz isyan: AI sovereigns dispatch a garrison to retake rebel-held pro
   });
   assert.equal(playerRes, null);
 });
+
+test('Oto Yapay Zekâ (evaluatePlayerAiCommander) attacks and stops rebellions even during peacetime and over multiple hops', async () => {
+  const { evaluatePlayerAiCommander } = await import('./playerAiCommander');
+  const nations: Record<string, Nation> = {
+    PLR: mkFaz3Nation('PLR', { name: 'Osmanlı', capitalTerritoryId: 'CAP', manpower: 100000 }),
+  };
+  // CAP (18k army) -> MID (empty) -> REB (5k rebelHeld militia), no wars!
+  const territories: Record<string, Territory> = {
+    CAP: mkTerr('CAP', {
+      isCapital: true,
+      garrison: 18000,
+      units: INF(18000),
+      neighbors: ['MID'],
+      centroid: [29.0, 41.0],
+    }),
+    MID: mkTerr('MID', {
+      garrison: 0,
+      units: INF(0),
+      neighbors: ['CAP', 'REB'],
+      centroid: [30.0, 41.0],
+    }),
+    REB: mkTerr('REB', {
+      coreOwnerId: 'OLD',
+      rebelHeld: true,
+      rebelHeldSinceTick: 10,
+      garrison: 5000,
+      units: INF(5000),
+      unrest: 60,
+      neighbors: ['MID'],
+      centroid: [31.0, 41.0],
+    }),
+  };
+
+  const res = evaluatePlayerAiCommander({
+    tick: 15,
+    playerNationId: 'PLR',
+    stance: 'BALANCED',
+    nations,
+    territories,
+    relations: {},
+    wars: [],
+    movements: [],
+  });
+  assert.ok(res, 'Auto-AI must mobilize during peacetime when a rebellion exists');
+  assert.equal(res!.newMovements.length, 1);
+  const mv = res!.newMovements[0];
+  assert.equal(mv.fromTerritoryId, 'CAP');
+  assert.equal(mv.toTerritoryId, 'MID');
+  assert.equal(mv.finalDestinationId, 'REB');
+  assert.deepEqual(mv.routeQueue, ['REB']);
+  assert.equal(mv.troops, 18000);
+
+  // Simulate daily ticks until the Auto-AI expedition arrives and finishes crushing the rebels
+  let curTerr = res!.updatedTerritories;
+  let curMoves = res!.newMovements;
+  let curBattles: ActiveBattle[] = [];
+  for (let d = 0; d < 60 && curTerr.REB.rebelHeld; d++) {
+    const out = computeGameTick({
+      tick: 16 + d,
+      hour: 8,
+      hoursStep: 24,
+      speed: 1,
+      gameMode: 'EMPIRES_1440',
+      playerNationId: 'PLR',
+      aiCommanderEnabled: true,
+      nations,
+      territories: curTerr,
+      relations: {},
+      wars: [],
+      battles: curBattles,
+      movements: curMoves,
+      seaArmies: [],
+      newsEvents: [],
+      settings: { ...DEFAULT_GAME_SETTINGS, crisisFrequencyDays: 0 as const },
+    });
+    curTerr = out.territories;
+    curMoves = out.movements;
+    curBattles = out.battles;
+  }
+  assert.equal(curTerr.REB.rebelHeld, undefined, 'Auto-AI expedition must recapture the rebel-held province');
+});
+
+test('toggleAiCommander immediately dispatches rebel suppression during peacetime if player has a rebellion', async () => {
+  const { useGameStore } = await import('../store/useGameStore');
+  useGameStore.getState().selectScenarioMode('EMPIRES_1440');
+  useGameStore.getState().selectPlayerNation('792');
+  useGameStore.getState().startNewGame();
+
+  // Disable Auto-AI, pick two adjacent player provinces: anchor garrison in one, flag the neighbor as rebelHeld
+  const s0 = useGameStore.getState();
+  const capId = s0.nations['792'].capitalTerritoryId;
+  const cap = s0.territories[capId];
+  const adjId = cap.neighbors.find((nId) => s0.territories[nId]?.ownerId === '792');
+  assert.ok(adjId, 'Player capital must have an adjacent owned territory');
+
+  useGameStore.setState((s) => ({
+    aiCommanderEnabled: false,
+    wars: [],
+    movements: [],
+    territories: {
+      ...s.territories,
+      [capId]: {
+        ...s.territories[capId],
+        garrison: 22000,
+        units: INF(22000),
+      },
+      [adjId!]: {
+        ...s.territories[adjId!],
+        rebelHeld: true,
+        rebelHeldSinceTick: s.tick,
+        garrison: 5000,
+        units: INF(5000),
+      },
+    },
+  }));
+
+  useGameStore.getState().toggleAiCommander();
+  const after = useGameStore.getState();
+  assert.equal(after.aiCommanderEnabled, true);
+  assert.ok(
+    after.movements.some(
+      (m) => m.ownerId === '792' && (m.finalDestinationId === adjId || m.toTerritoryId === adjId)
+    ),
+    'Enabling Auto-AI during peacetime must immediately launch rebel suppression movement'
+  );
+});

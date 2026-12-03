@@ -9,9 +9,12 @@ import {
   getNationModernizedTier,
   getNationUnlockedMilTier,
 } from "../../data/world2026Data";
-import { computeNationManpowerCap } from "../../engine/simulationEngine";
+import {
+  computeNationManpowerCap,
+  computeNationRegimentStats,
+} from "../../engine/simulationEngine";
 import { sound } from "../../utils/soundEngine";
-import { formatTroopsShort } from "../../utils/formatters";
+import { cleanProvinceName, formatTroopsShort } from "../../utils/formatters";
 import {
   AoH3GlyphName,
   AoH3GlyphSvg,
@@ -59,6 +62,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
   onToggleAiCommander,
   onSetAiCommanderStance,
   onSetAiCommanderScope,
+  onOpenPlayerInvestments,
   onClose,
   tick = 0,
   gameMode = "EMPIRES_1440",
@@ -194,6 +198,26 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
     () => computeNationNavalUpkeep(playerNation.id, navalFleets),
     [playerNation.id, navalFleets]
   );
+
+  const playerRegimentStats = useMemo(
+    () =>
+      computeNationRegimentStats(
+        playerNation,
+        ownedProvinces,
+        totalStandingArmy
+      ),
+    [playerNation, ownedProvinces, totalStandingArmy]
+  );
+
+  const nationalSupply = playerEconomy.nationalSupply;
+  const capitalDisplayName = useMemo(() => {
+    const capT =
+      (playerNation.capitalTerritoryId
+        ? territories[playerNation.capitalTerritoryId]
+        : undefined) ||
+      ownedProvinces.find((p) => p.isCapital);
+    return capT ? cleanProvinceName(capT.name) : "Başkent";
+  }, [playerNation.capitalTerritoryId, territories, ownedProvinces]);
 
   const bannerCfg =
     militaryTab === "TREE"
@@ -348,6 +372,44 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
             </strong>
           </span>
           <span className="text-[#caa15a]/40">·</span>
+          <span
+            data-testid="military-strip-regiments"
+            title={`Alay Sınırı (${formatTroopsShort(playerRegimentStats.limitTroops)}): Toprak (${playerRegimentStats.ownedTerritoryCount}): +${playerRegimentStats.territoryRegiments} · Nüfus: +${playerRegimentStats.populationRegiments} · İnsan Gücü: +${playerRegimentStats.manpowerRegiments} · Altyapı: +${playerRegimentStats.infrastructureRegiments}`}
+          >
+            Alay{" "}
+            <strong
+              className={
+                playerRegimentStats.currentRegiments >
+                playerRegimentStats.regimentLimit
+                  ? "text-amber-300"
+                  : "text-emerald-300"
+              }
+            >
+              {playerRegimentStats.currentRegiments}/
+              {playerRegimentStats.regimentLimit}
+            </strong>
+          </span>
+          {nationalSupply && (
+            <>
+              <span className="text-[#caa15a]/40">·</span>
+              <span data-testid="military-strip-supply">
+                İkmal{" "}
+                <strong
+                  className={
+                    nationalSupply.status === "CRITICAL"
+                      ? "text-rose-400"
+                      : nationalSupply.status === "WARNING"
+                      ? "text-amber-300"
+                      : "text-emerald-300"
+                  }
+                >
+                  {formatTroopsShort(nationalSupply.activeTroops)} /{" "}
+                  {formatTroopsShort(nationalSupply.totalCapacity)}
+                </strong>
+              </span>
+            </>
+          )}
+          <span className="text-[#caa15a]/40">·</span>
           <span>
             İG{" "}
             <strong className="text-[#e0b86e]">
@@ -391,6 +453,9 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           relevantBattles={relevantBattles}
           relevantMovements={relevantMovements}
           totalStandingArmy={totalStandingArmy}
+          nationalSupply={nationalSupply}
+          capitalName={capitalDisplayName}
+          onOpenLogisticsInvestment={onOpenPlayerInvestments}
           aiCommanderEnabled={aiCommanderEnabled}
           aiCommanderStance={aiCommanderStance}
           aiCommanderScope={aiCommanderScope}
@@ -421,6 +486,8 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           setRecruitCityId={setRecruitCityId}
           modernizedTier={modernizedTier}
           activeArmyGen={activeArmyGen}
+          capitalName={capitalDisplayName}
+          onOpenLogisticsInvestment={onOpenPlayerInvestments}
           onSelectTerritory={onSelectTerritory}
           onRecruitUnit={onRecruitUnit}
           onBatchRecruitUnits={onBatchRecruitUnits}

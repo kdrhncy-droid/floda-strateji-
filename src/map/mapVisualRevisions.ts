@@ -53,6 +53,18 @@ export class OwnershipRevisionTracker {
  * This prevents redrawing all 1,300+ province polygons on daily simulation ticks
  * that only change treasury, manpower, garrisons, or unrelated diplomatic scores.
  */
+let lastVisualHashInputs: {
+  mapMode: MapMode;
+  territories: Record<string, Territory>;
+  nations: Record<string, Nation>;
+  relations: Record<string, DiplomaticRelation>;
+  wars: ActiveWar[];
+  playerNationId: string;
+  fogOfWarEnabled: boolean;
+  visibleTerritoryIds: Set<string>;
+  hash: number;
+} | null = null;
+
 export function computeBaseLayerVisualHash(params: {
   mapMode: MapMode;
   territories: Record<string, Territory>;
@@ -73,6 +85,21 @@ export function computeBaseLayerVisualHash(params: {
     fogOfWarEnabled,
     visibleTerritoryIds,
   } = params;
+
+  if (
+    lastVisualHashInputs &&
+    lastVisualHashInputs.mapMode === mapMode &&
+    lastVisualHashInputs.territories === territories &&
+    lastVisualHashInputs.nations === nations &&
+    lastVisualHashInputs.relations === relations &&
+    lastVisualHashInputs.wars === wars &&
+    lastVisualHashInputs.playerNationId === playerNationId &&
+    lastVisualHashInputs.fogOfWarEnabled === fogOfWarEnabled &&
+    (!fogOfWarEnabled ||
+      lastVisualHashInputs.visibleTerritoryIds === visibleTerritoryIds)
+  ) {
+    return lastVisualHashInputs.hash;
+  }
 
   // FNV-1a 32-bit rolling hash (zero string allocation on hot path)
   let h = 2166136261;
@@ -136,13 +163,17 @@ export function computeBaseLayerVisualHash(params: {
     }
   }
 
-  // Wars affect border/occupation overlays and diplomatic mode
+  // Wars affect border/occupation overlays, diplomatic mode, and WARS map mode
   mixInt(wars.length);
   for (let i = 0; i < wars.length; i++) {
     const w = wars[i];
     mixStr(w.id);
     mixInt(w.attackers.length);
     mixInt(w.defenders.length);
+    if (mapMode === 'WARS') {
+      for (const a of w.attackers) mixStr(a);
+      for (const d of w.defenders) mixStr(d);
+    }
   }
 
   // Diplomatic relations only change base fills in DIPLOMATIC mode
@@ -159,5 +190,17 @@ export function computeBaseLayerVisualHash(params: {
     }
   }
 
-  return h >>> 0;
+  const finalHash = h >>> 0;
+  lastVisualHashInputs = {
+    mapMode,
+    territories,
+    nations,
+    relations,
+    wars,
+    playerNationId,
+    fogOfWarEnabled,
+    visibleTerritoryIds,
+    hash: finalHash,
+  };
+  return finalHash;
 }

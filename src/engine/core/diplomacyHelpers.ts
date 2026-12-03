@@ -685,3 +685,96 @@ export function ensureRebellionWarAndClearTruce(params: {
   };
 }
 
+export interface TargetDefensiveAllyEntry {
+  nation: Nation;
+  reason: 'Savunma Paktı' | 'Tam İttifak' | 'Vasal Devlet';
+  troops: number;
+}
+
+/**
+ * Computes all living nations that are pledged to defend `targetNationId` against `attackerNationId`
+ * via a Defense Pact (`DEFENSIVE`), Full Alliance (`OFFENSIVE` / `isAllied`), or Vassalage (`vassalOf`).
+ */
+export function computeTargetDefensiveCoalition(params: {
+  targetNationId: string | null | undefined;
+  attackerNationId: string;
+  nations: Record<string, Nation>;
+  relations: Record<string, DiplomaticRelation>;
+  territories?: Record<string, Territory>;
+}): TargetDefensiveAllyEntry[] {
+  const {
+    targetNationId,
+    attackerNationId,
+    nations,
+    relations,
+    territories,
+  } = params;
+  if (!targetNationId || !nations[targetNationId]) return [];
+
+  const troopsByOwner = new Map<string, number>();
+  if (territories) {
+    for (const t of Object.values(territories)) {
+      if (!t || !t.ownerId) continue;
+      troopsByOwner.set(
+        t.ownerId,
+        (troopsByOwner.get(t.ownerId) || 0) + Math.max(0, t.garrison || 0)
+      );
+      if (t.stationedArmies) {
+        for (const st of t.stationedArmies) {
+          if (st && st.ownerId && st.troops > 0) {
+            troopsByOwner.set(
+              st.ownerId,
+              (troopsByOwner.get(st.ownerId) || 0) + st.troops
+            );
+          }
+        }
+      }
+    }
+  }
+
+  const seen = new Set<string>();
+  const list: TargetDefensiveAllyEntry[] = [];
+
+  for (const rel of Object.values(relations)) {
+    if (!rel) continue;
+    if (rel.nationA !== targetNationId && rel.nationB !== targetNationId) continue;
+    const otherId: string =
+      rel.nationA === targetNationId ? rel.nationB : rel.nationA;
+    if (otherId === attackerNationId || otherId === targetNationId) continue;
+    const other = nations[otherId];
+    if (!other || other.isEliminated || seen.has(otherId)) continue;
+    if (
+      rel.allianceType === 'DEFENSIVE' ||
+      rel.allianceType === 'OFFENSIVE' ||
+      (rel.isAllied && !rel.allianceType)
+    ) {
+      seen.add(otherId);
+      list.push({
+        nation: other,
+        reason:
+          rel.allianceType === 'OFFENSIVE' ? 'Tam İttifak' : 'Savunma Paktı',
+        troops: troopsByOwner.get(otherId) || 0,
+      });
+    }
+  }
+
+  for (const n of Object.values(nations)) {
+    if (
+      n &&
+      !n.isEliminated &&
+      n.vassalOf === targetNationId &&
+      n.id !== attackerNationId &&
+      !seen.has(n.id)
+    ) {
+      seen.add(n.id);
+      list.push({
+        nation: n,
+        reason: 'Vasal Devlet',
+        troops: troopsByOwner.get(n.id) || 0,
+      });
+    }
+  }
+
+  return list;
+}
+

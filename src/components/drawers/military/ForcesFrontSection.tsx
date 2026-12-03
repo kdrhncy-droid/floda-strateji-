@@ -12,6 +12,8 @@ import {
 import { cleanProvinceName, formatTroopsShort } from "../../../utils/formatters";
 import { sound } from "../../../utils/soundEngine";
 import { AoH3GlyphSvg } from "../../illustrations/AoH3Illustrations";
+import { NationalSupplyCapacityProfile } from "../../../engine/nationalSupplyEngine";
+import { NationalSupplyPoolCard } from "./NationalSupplyPoolCard";
 
 export interface ForcesFrontSectionProps {
   playerNation: Nation;
@@ -24,6 +26,9 @@ export interface ForcesFrontSectionProps {
   relevantBattles: ActiveBattle[];
   relevantMovements: ArmyMovement[];
   totalStandingArmy: number;
+  nationalSupply?: NationalSupplyCapacityProfile;
+  capitalName?: string;
+  onOpenLogisticsInvestment?: () => void;
   aiCommanderEnabled: boolean;
   aiCommanderStance: AiCommanderStance;
   aiCommanderScope?: AiCommanderDomainScope;
@@ -51,6 +56,9 @@ export const ForcesFrontSection: React.FC<ForcesFrontSectionProps> = ({
   relevantBattles,
   relevantMovements,
   totalStandingArmy,
+  nationalSupply,
+  capitalName,
+  onOpenLogisticsInvestment,
   aiCommanderEnabled,
   aiCommanderStance,
   aiCommanderScope = "BOTH",
@@ -68,6 +76,14 @@ export const ForcesFrontSection: React.FC<ForcesFrontSectionProps> = ({
 }) => {
   return (
     <div data-testid="military-forces-panel" className="space-y-3">
+      {nationalSupply && (
+        <NationalSupplyPoolCard
+          supply={nationalSupply}
+          logisticsTier={playerNation.logisticsInvestmentTier ?? 0}
+          capitalName={capitalName}
+          onOpenLogisticsInvestment={onOpenLogisticsInvestment}
+        />
+      )}
       {/* Header Action Strip + YZ Commander */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
         <div className="lg:col-span-6 rounded-2xl bg-[#14100c] border border-[#caa15a]/40 p-3.5 flex flex-wrap items-center justify-between gap-2">

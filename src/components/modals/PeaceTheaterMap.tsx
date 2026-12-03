@@ -19,6 +19,8 @@ export interface PeaceTheaterMapProps {
   warBalanceScore: number;
   provinceCostMap: Record<string, number>;
   borderHopMap: Record<string, number>;
+  formableHighlightTerritoryIds?: string[];
+  formableHighlightName?: string | null;
   onToggleProvince: (territoryId: string) => void;
 }
 
@@ -69,6 +71,8 @@ export const PeaceTheaterMap: React.FC<PeaceTheaterMapProps> = ({
   warBalanceScore,
   provinceCostMap,
   borderHopMap,
+  formableHighlightTerritoryIds = [],
+  formableHighlightName = null,
   onToggleProvince,
 }) => {
   const [zoom, setZoom] = useState(1);
@@ -98,6 +102,11 @@ export const PeaceTheaterMap: React.FC<PeaceTheaterMapProps> = ({
   const claimableSet = useMemo(
     () => new Set(claimableEnemyProvinces.map((t) => t.id)),
     [claimableEnemyProvinces]
+  );
+
+  const formableHighlightSet = useMemo(
+    () => new Set(formableHighlightTerritoryIds),
+    [formableHighlightTerritoryIds]
   );
 
   const theaterData = useMemo(() => {
@@ -150,7 +159,11 @@ export const PeaceTheaterMap: React.FC<PeaceTheaterMapProps> = ({
 
     const featureMap = new Map<string, GeoCountryFeature>();
     for (const f of features) {
-      if (claimableSet.has(f.id) || friendlyContextSet.has(f.id)) {
+      if (
+        claimableSet.has(f.id) ||
+        friendlyContextSet.has(f.id) ||
+        formableHighlightSet.has(f.id)
+      ) {
         featureMap.set(f.id, f);
       }
     }
@@ -254,6 +267,7 @@ export const PeaceTheaterMap: React.FC<PeaceTheaterMapProps> = ({
     features,
     claimableEnemyProvinces,
     claimableSet,
+    formableHighlightSet,
     territories,
     playerSideIds,
     playerNationId,
@@ -307,6 +321,15 @@ export const PeaceTheaterMap: React.FC<PeaceTheaterMapProps> = ({
             <span className="w-2.5 h-2.5 rounded-sm bg-[#22558f] border border-[#7cc4fa]" />
             Müttefike Seçili
           </span>
+          {formableHighlightSet.size > 0 && (
+            <span
+              data-testid="peace-map-formable-legend"
+              className="inline-flex items-center gap-1 text-amber-300 font-semibold"
+            >
+              <span className="w-2.5 h-2.5 rounded-sm bg-amber-400/25 border-2 border-amber-400" />
+              {formableHighlightName ? `${formableHighlightName} Sınırı` : "Medeniyet Sınırı"}
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-1">
@@ -479,6 +502,41 @@ export const PeaceTheaterMap: React.FC<PeaceTheaterMapProps> = ({
               </g>
             );
           })}
+
+          {/* Dedicated Top Overlay Pass: Target Formable Civilization Borders (Glowing Gold) */}
+          {formableHighlightSet.size > 0 &&
+            theaterData.polygons.map((poly) => {
+              if (!formableHighlightSet.has(poly.id)) return null;
+              const isSelected = poly.isClaimable && selectedSet.has(poly.id);
+              return (
+                <g key={`formable-hl-${poly.id}`} pointerEvents="none">
+                  {poly.isClaimable && !isSelected && (
+                    <path
+                      d={poly.d}
+                      fill="rgba(251, 191, 36, 0.16)"
+                      stroke="none"
+                    />
+                  )}
+                  <path
+                    data-testid={`peace-formable-highlight-${poly.id}`}
+                    d={poly.d}
+                    fill="none"
+                    stroke="#090704"
+                    strokeWidth={2.7 / Math.sqrt(zoom)}
+                    strokeLinejoin="round"
+                    opacity={0.75}
+                  />
+                  <path
+                    d={poly.d}
+                    fill="none"
+                    stroke="#FBBF24"
+                    strokeWidth={1.65 / Math.sqrt(zoom)}
+                    strokeLinejoin="round"
+                    strokeDasharray={isSelected ? undefined : `${3.4 / Math.sqrt(zoom)} ${2 / Math.sqrt(zoom)}`}
+                  />
+                </g>
+              );
+            })}
         </svg>
 
         {/* Bottom-left Live Hover Inspection Chip */}
@@ -494,6 +552,11 @@ export const PeaceTheaterMap: React.FC<PeaceTheaterMapProps> = ({
                 </span>
                 {hoveredHop === 1 && (
                   <span className="text-emerald-300 font-semibold">· Sınırda</span>
+                )}
+                {formableHighlightSet.has(hoveredTerr.id) && (
+                  <span className="text-amber-300 font-bold">
+                    · {formableHighlightName || "Medeniyet"} Sınırı
+                  </span>
                 )}
                 {hoveredTerr.isOccupied && (
                   <span className="text-[#c5b79e]">

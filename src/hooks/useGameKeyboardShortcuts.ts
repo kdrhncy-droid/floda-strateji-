@@ -210,7 +210,7 @@ export function useGameKeyboardShortcuts({
       if (e.code === 'KeyE') {
         e.preventDefault();
         sound.playClick();
-        setMapMode('RESOURCES');
+        setMapMode('WARS');
         return;
       }
       if (e.code === 'KeyR') {

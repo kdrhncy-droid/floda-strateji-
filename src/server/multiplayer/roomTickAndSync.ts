@@ -5,7 +5,6 @@ import { initializeWorld2026 } from '../../engine/worldBuilder';
 import { generateStartingNavalFleets } from '../../engine/navalFleetEngine';
 import { ensureAllNationsHaveRulers } from '../../engine/dynastyAndSuccessionEngine';
 import { computeGameTick } from '../../engine/tickEngine';
-import { detectPlayerSupplyOverflowTransition } from '../../engine/supplyOverflowAlert';
 import {
   DEFAULT_GAME_SETTINGS,
   getClockSpeedProfile,
@@ -212,19 +211,7 @@ export function executeAuthoritativeRoomTick(
       !prevJustIds.has(j.id)
   );
 
-  const anyHumanOverflow = humanNationIds.some((hid) =>
-    Boolean(
-      detectPlayerSupplyOverflowTransition({
-        prevTerritories,
-        nextTerritories: w.territories,
-        playerNationId: hid,
-        nations: w.nations,
-        tick: w.tick,
-        gameMode: room.gameMode,
-      })
-    )
-  );
-  if (anyHumanOverflow || anyHumanTargetedByNewJustification) {
+  if (anyHumanTargetedByNewJustification) {
     w.speed = 0;
   }
 

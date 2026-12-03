@@ -20,12 +20,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { feature } from 'topojson-client';
+import { feature, neighbors } from 'topojson-client';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
 
-function loadCountries(resolution) {
+function loadCountriesWithTopo(resolution) {
   const topo = JSON.parse(
     fs.readFileSync(
       path.join(root, 'node_modules/world-atlas', `countries-${resolution}.json`),
@@ -34,15 +34,26 @@ function loadCountries(resolution) {
   );
   const fc = feature(topo, topo.objects.countries);
   const map = new Map();
-  for (const f of fc.features) {
-    map.set(String(f.id).padStart(3, '0'), f);
-  }
-  return map;
+  const byIndex = [];
+  fc.features.forEach((f, idx) => {
+    const id = String(f.id || `90${idx}`).padStart(3, '0');
+    map.set(id, f);
+    byIndex.push({ id, f });
+  });
+  const nbIndices = neighbors(topo.objects.countries.geometries || []);
+  const neighborMap = new Map();
+  byIndex.forEach((entry, idx) => {
+    neighborMap.set(
+      entry.id,
+      (nbIndices[idx] || []).map((nIdx) => byIndex[nIdx]?.id).filter(Boolean)
+    );
+  });
+  return { map, neighborMap };
 }
 
-const C10 = loadCountries('10m');
-const C50 = loadCountries('50m');
-const C110 = loadCountries('110m');
+const { map: C10 } = loadCountriesWithTopo('10m');
+const { map: C50 } = loadCountriesWithTopo('50m');
+const { map: C110, neighborMap: NB110 } = loadCountriesWithTopo('110m');
 
 /* ------------------------------------------------------------------ geometry helpers */
 const roundPt = (p) => [
@@ -223,6 +234,80 @@ function polygonsWithArea(geometry) {
     .sort((a, b) => b.area - a.area);
 }
 
+function bboxOf(ring) {
+  return {
+    minLon: Math.min(...ring.map((p) => p[0])),
+    maxLon: Math.max(...ring.map((p) => p[0])),
+    minLat: Math.min(...ring.map((p) => p[1])),
+    maxLat: Math.max(...ring.map((p) => p[1])),
+  };
+}
+
+function bboxOverlapArea(a, b) {
+  const w = Math.max(0, Math.min(a.maxLon, b.maxLon) - Math.max(a.minLon, b.minLon));
+  const h = Math.max(0, Math.min(a.maxLat, b.maxLat) - Math.max(a.minLat, b.minLat));
+  return w * h;
+}
+
+/**
+ * Refines every 110m polygon of a country with its matching 50m coastline ring while strictly
+ * locking shared land-border vertices to its 110m topology neighbors.
+ */
+function refineCountryWith50m(countryId, threshold = 0.28) {
+  const f110 = C110.get(countryId);
+  const f50 = C50.get(countryId);
+  if (!f110 || !f50) return null;
+
+  const nbIds = NB110.get(countryId) || [];
+  const nbRings = nbIds.flatMap((id) => outerRings(C110.get(id)?.geometry));
+  const polys110 = polygonsWithArea(f110.geometry);
+  const polys50 = polygonsWithArea(f50.geometry);
+  const used50 = new Set();
+  const outRings = [];
+
+  for (const p110 of polys110) {
+    const b110 = bboxOf(p110.ring);
+    let bestIdx = -1;
+    let bestOverlap = 0;
+    for (let j = 0; j < polys50.length; j++) {
+      if (used50.has(j)) continue;
+      const ov = bboxOverlapArea(b110, bboxOf(polys50[j].ring));
+      if (ov > bestOverlap) {
+        bestOverlap = ov;
+        bestIdx = j;
+      }
+    }
+    if (bestIdx === -1) {
+      outRings.push(closeRing(p110.ring));
+      continue;
+    }
+    used50.add(bestIdx);
+    const p50 = polys50[bestIdx];
+    const hasLandNeighbor =
+      nbRings.length > 0 &&
+      p110.ring.some((pt) => minDistToRings(pt[0], pt[1], nbRings) < threshold + 0.08);
+    const refined = hasLandNeighbor
+      ? refineMainlandRing(closeRing(p50.ring), closeRing(p110.ring), nbRings, threshold)
+      : closeRing(p50.ring);
+    outRings.push(refined);
+
+    // If 110m merged two major islands (e.g. Japan Honshu+Kyushu), keep all additional major 50m islands too
+    for (let j = 0; j < polys50.length; j++) {
+      if (used50.has(j)) continue;
+      if (polys50[j].area < 0.35) continue;
+      const ov = bboxOverlapArea(b110, bboxOf(polys50[j].ring));
+      if (ov > 0.05) {
+        used50.add(j);
+        outRings.push(closeRing(polys50[j].ring));
+      }
+    }
+  }
+
+  return outRings.length === 1
+    ? { type: 'Polygon', coordinates: [outRings[0]] }
+    : { type: 'MultiPolygon', coordinates: outRings.map((r) => [r]) };
+}
+
 /**
  * Finds the polygon (of `countryId`, or of one of the island's own Natural Earth feature ids) that
  * contains `pt`; falls back to the nearest ring within `maxSnap` degrees.
@@ -246,16 +331,7 @@ function findIslandPolygon(countryMap, countryId, pt, maxSnap = 0.35, altCountry
   return null;
 }
 
-function bboxOf(ring) {
-  return {
-    minLon: Math.min(...ring.map((p) => p[0])),
-    maxLon: Math.max(...ring.map((p) => p[0])),
-    minLat: Math.min(...ring.map((p) => p[1])),
-    maxLat: Math.max(...ring.map((p) => p[1])),
-  };
-}
-
-/* ------------------------------------------------------------------ 1. Türkiye */
+/* ------------------------------------------------------------------ 1. Türkiye (10m) & Key Coastal Countries (50m) */
 const TURKEY_NEIGHBORS_110 = ['300', '100', '268', '051', '364', '368', '760'];
 const turkey110 = C110.get('792');
 const turkey10 = C10.get('792');
@@ -280,11 +356,40 @@ const turkeyGeometry = {
   coordinates: [turkeyAnatolia, turkeyThrace, ...turkeyIslands].map((ring) => [ring]),
 };
 
-/* ------------------------------------------------------------------ 2. Island attachments (snapped island seeds) */
+const countryGeometries = { '792': turkeyGeometry };
+
+// Refine major jagged 110m coastlines (Egypt/Sinai/Red Sea, Mediterranean, Europe, Arabian Peninsula, East Asia)
+// while keeping every shared 110m land-border arc locked so cross-border adjacency never breaks!
+const COASTAL_50M_COUNTRIES = [
+  '818', // Egypt (fixes jagged Sinai / Gulf of Suez / Red Sea coastline!)
+  '380', // Italy (Calabria, Apulia, Sicily, Sardinia)
+  '724', // Spain
+  '620', // Portugal
+  '826', // United Kingdom
+  '372', // Ireland
+  '208', // Denmark (Jutland, Zealand)
+  '682', // Saudi Arabia (Red Sea & Persian Gulf)
+  '887', // Yemen
+  '512', // Oman
+  '364', // Iran (Persian Gulf & Caspian)
+  '788', // Tunisia
+  '392', // Japan
+  '410', // South Korea
+];
+
+for (const cid of COASTAL_50M_COUNTRIES) {
+  const refined = refineCountryWith50m(cid);
+  if (refined) {
+    countryGeometries[cid] = refined;
+  }
+}
+
+/* ------------------------------------------------------------------ 2. Island attachments (snapped island seeds + missing real islands) */
 /** Natural Earth treats some islands as their own feature (Faroe = 234, Åland = 248). */
 const ISLAND_FEATURE_ALIASES = { '208_TOR': ['234', '208'], '246_MHQ': ['248', '246'] };
 
 const ISLAND_ATTACHMENTS = [
+  // Core island seeds that 110m omitted
   { countryId: '300', point: [19.85, 39.6], label: 'Korfu (300_CFU)' },
   { countryId: '300', point: [25.38, 37.1], label: 'Naxos (300_SYR2)' },
   { countryId: '752', point: [18.45, 57.45], label: 'Gotland (752_VIS)' },
@@ -298,13 +403,42 @@ const ISLAND_ATTACHMENTS = [
   { countryId: '450', point: [48.27, -13.32], label: 'Nosy Be (450_NOS)' },
   { countryId: '360', point: [128.18, -3.68], label: 'Ambon (360_AMQ)' },
   { countryId: '360', point: [117.63, 3.3], label: 'Tarakan (360_TRK2)' },
+  // Major missing Mediterranean, European, Middle Eastern & Asian real islands
+  { countryId: '300', point: [20.58, 38.25], label: 'Kefalonia (300)' },
+  { countryId: '300', point: [20.78, 37.78], label: 'Zakynthos (300)' },
+  { countryId: '300', point: [24.65, 40.68], label: 'Taşoz / Thassos (300)' },
+  { countryId: '300', point: [25.58, 40.46], label: 'Semadirek / Samothrace (300)' },
+  { countryId: '300', point: [27.14, 35.58], label: 'Kerpe / Karpathos (300)' },
+  { countryId: '724', point: [4.08, 39.96], label: 'Menorca (724)' },
+  { countryId: '724', point: [1.42, 38.98], label: 'Ibiza (724)' },
+  { countryId: '724', point: [-15.58, 27.95], label: 'Gran Canaria (724)' },
+  { countryId: '724', point: [-14.02, 28.42], label: 'Fuerteventura (724)' },
+  { countryId: '724', point: [-13.62, 29.04], label: 'Lanzarote (724)' },
+  { countryId: '380', point: [10.28, 42.78], label: 'Elba (380)' },
+  { countryId: '191', point: [14.6, 45.08], label: 'Krk (191)' },
+  { countryId: '191', point: [16.65, 43.32], label: 'Brač (191)' },
+  { countryId: '191', point: [16.68, 43.15], label: 'Hvar (191)' },
+  { countryId: '826', point: [-1.3, 50.67], label: 'Isle of Wight (826)' },
+  { countryId: '826', point: [-6.25, 57.3], label: 'Isle of Skye (826)' },
+  { countryId: '826', point: [-6.65, 58.15], label: 'Lewis & Harris (826)' },
+  { countryId: '826', point: [-3.05, 59.0], label: 'Orkney (826)' },
+  { countryId: '826', point: [-1.25, 60.35], label: 'Shetland (826)' },
+  { countryId: '208', point: [10.4, 55.35], label: 'Funen / Fyn (208)' },
+  { countryId: '208', point: [14.92, 55.13], label: 'Bornholm (208)' },
+  { countryId: '752', point: [16.65, 56.75], label: 'Öland (752)' },
+  { countryId: '233', point: [22.62, 58.92], label: 'Hiiumaa (233)' },
+  { countryId: '788', point: [10.88, 33.78], label: 'Cerbe / Djerba (788)' },
+  { countryId: '364', point: [55.9, 26.82], label: 'Keşm / Qeshm (364)' },
+  { countryId: '392', point: [138.38, 38.05], label: 'Sado (392)' },
+  { countryId: '392', point: [129.32, 34.4], label: 'Tsuşima / Tsushima (392)' },
+  { countryId: '392', point: [134.85, 34.38], label: 'Awaji (392)' },
 ];
 
 const islandRingsByCountry = {};
 for (const att of ISLAND_ATTACHMENTS) {
   const found =
-    findIslandPolygon(C10, att.countryId, att.point) ??
-    findIslandPolygon(C50, att.countryId, att.point);
+    findIslandPolygon(C50, att.countryId, att.point) ??
+    findIslandPolygon(C10, att.countryId, att.point);
   if (!found) {
     console.warn(`! island not found for ${att.label}`);
     continue;
@@ -364,7 +498,7 @@ for (const s of STRATEGIC_ISLAND_LOOKUPS) {
 const output = {
   generatedFrom: 'world-atlas@2 (Natural Earth 10m/50m/110m)',
   turkeyNeighbors110: TURKEY_NEIGHBORS_110,
-  countryGeometries: { '792': turkeyGeometry },
+  countryGeometries,
   islandRingsByCountry,
   crimeaTransfer: { fromCountryId: '643', toCountryId: '804', ring: crimeaRing },
   strategicIslandRings,
@@ -373,7 +507,8 @@ const output = {
 const outPath = path.join(root, 'src/data/json/refinedWorldGeometry.json');
 fs.writeFileSync(outPath, JSON.stringify(output));
 const kb = (fs.statSync(outPath).size / 1024).toFixed(1);
-console.log(`Turkey: Anatolia ${openRing(turkeyAnatolia).length} pts, Thrace ${openRing(turkeyThrace).length} pts, ${turkeyIslands.length} islands (${turkeyIslands.map((r) => openRing(r).length).join('/')} pts)`);
+console.log(`Refined countries: ${Object.keys(countryGeometries).length} (${Object.keys(countryGeometries).join(', ')})`);
+console.log(`Turkey: Anatolia ${openRing(turkeyAnatolia).length} pts, Thrace ${openRing(turkeyThrace).length} pts, ${turkeyIslands.length} islands`);
 console.log(`Island attachments: ${Object.values(islandRingsByCountry).flat().length}`);
 console.log(`Strategic island rings: ${Object.keys(strategicIslandRings).length}`);
 console.log(`Crimea ring: ${openRing(crimeaRing).length} pts`);

@@ -131,10 +131,16 @@ export function calculateProvinceDevelopment(
   );
 
   const baseGdp = territory.baseGdp || 40;
+  const rawInvested = Math.max(0, territory.economyInvested || 0);
+  const coreUninvestedGdp = Math.max(8, baseGdp - rawInvested);
+  const temperedInvestedGdp = Math.round(
+    Math.pow(rawInvested, 0.85) * 0.72
+  );
+  const effectiveBaseGdpForProd = coreUninvestedGdp + temperedInvestedGdp;
   const effectiveDailyGdp = Math.max(
     15,
     Math.round(
-      (baseGdp *
+      (effectiveBaseGdpForProd *
         resGdpMult *
         (1 +
           (bld.factory || 0) * 0.13 +

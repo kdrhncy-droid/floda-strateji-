@@ -285,10 +285,25 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
                 </div>
               )}
               <div className="flex justify-between py-1 border-b border-[#caa15a]/15">
-                <span className="text-[#d8cbb5]">
-                  Askerî Maaş &amp; Bakım ({formatTroopsShort(playerEconomy.totalGarrison)})
+                <span className="text-[#d8cbb5] flex items-center gap-1.5 flex-wrap">
+                  <span>
+                    Askerî Maaş &amp; Bakım ({formatTroopsShort(playerEconomy.totalGarrison)})
+                  </span>
+                  {playerEconomy.nationalSupply &&
+                    playerEconomy.nationalSupply.upkeepSurchargePct > 0 && (
+                      <span
+                        data-testid="economy-supply-surcharge-tag"
+                        className={`font-mono-num text-[10px] font-extrabold ${
+                          playerEconomy.nationalSupply.status === "CRITICAL"
+                            ? "text-rose-400"
+                            : "text-amber-300"
+                        }`}
+                      >
+                        (+%{playerEconomy.nationalSupply.upkeepSurchargePct} İkmal Aşımı)
+                      </span>
+                    )}
                 </span>
-                <span className="font-mono-num font-bold text-rose-400">
+                <span className="font-mono-num font-bold text-rose-400 shrink-0">
                   -{playerEconomy.militaryUpkeep} A
                 </span>
               </div>

@@ -55,6 +55,7 @@ import { NationOverviewTab } from './diplomacy/NationOverviewTab';
 import { NationRelationsWebTab } from './diplomacy/NationRelationsWebTab';
 import { NationEconomyTab } from './diplomacy/NationEconomyTab';
 import { NationPermanentInvestmentsTab } from './diplomacy/NationPermanentInvestmentsTab';
+import { NationFormablesTab } from './diplomacy/NationFormablesTab';
 import { DiplomaticProposalModal } from './diplomacy/DiplomaticProposalModal';
 import { MilitaryAidModal } from './diplomacy/MilitaryAidModal';
 import {
@@ -68,7 +69,8 @@ export type NationDiplomacyModalTabId =
   | 'INVESTMENTS'
   | 'OVERVIEW'
   | 'DIPLOMACY'
-  | 'ECONOMY';
+  | 'ECONOMY'
+  | 'FORMABLES';
 
 interface NationDiplomacyModalProps {
   isOpen: boolean;
@@ -114,6 +116,12 @@ interface NationDiplomacyModalProps {
   onInvestInCapitalDevelopment?: () => void;
   onInvestInJusticePalace?: () => void;
   onOpenLegacyModal?: () => void;
+  onFormCivilization?: (civId: string) => void;
+  onShowFormableOnMap?: (
+    territoryIds: string[],
+    label: string,
+    focusTerritoryId?: string
+  ) => void;
   seaArmies?: SeaArmy[];
   toastMessage?: string | null;
   onDismissToast?: () => void;
@@ -189,6 +197,8 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
   onInvestInCapitalDevelopment,
   onInvestInJusticePalace,
   onOpenLegacyModal,
+  onFormCivilization,
+  onShowFormableOnMap,
   seaArmies = [],
   toastMessage,
   onDismissToast,
@@ -596,7 +606,7 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
               <div
                 role="tablist"
                 aria-label="Ülke inceleme sekmeleri"
-                className="grid grid-cols-4 [@media(max-height:520px)]:grid-cols-1 gap-1 w-full bg-[#1d1813] p-1 rounded-xl border border-[#342d24]"
+                className="grid grid-cols-5 [@media(max-height:520px)]:grid-cols-1 gap-1 w-full bg-[#1d1813] p-1 rounded-xl border border-[#342d24]"
               >
                 {(
                   [
@@ -619,7 +629,7 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
                       shortLabel: 'Özet',
                       label: isPlayerNation
                         ? 'Devlet Özeti'
-                        : 'Özet & Eylemler',
+                        : 'Genel Özet',
                       icon: (
                         <AoH3PaintedEmblem
                           id="nav_government"
@@ -651,6 +661,12 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
                           fallback={<TrendingUp className="w-3.5 h-3.5 shrink-0" />}
                         />
                       ),
+                    },
+                    {
+                      id: 'FORMABLES' as const,
+                      shortLabel: 'Medeniyet',
+                      label: 'Medeniyetler',
+                      icon: <Crown className="w-3.5 h-3.5 shrink-0" />,
                     },
                   ]
                 ).map((tab) => {
@@ -755,9 +771,19 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
               branch={activePlayerWar ? 'MILITARY' : 'ADMINISTRATION'}
               icon={activePlayerWar ? 'sword' : 'crown'}
               title={`${cleanName} · ${summary.rulerName}`}
-              subtitle={`${
-                IDEOLOGIES[summary.nation.ideology]?.name ?? 'Monarşi'
-              } · ${summary.provinceCount} Eyalet · #${worldRank} Güç Sırası`}
+              subtitle={
+                modalTab === 'DIPLOMACY'
+                  ? `İlişki Ağı & Paktlar · ${totalActiveDiplomacyCount} Aktif Bağ`
+                  : modalTab === 'ECONOMY'
+                  ? `Ekonomi & Bilim · Sv.${techMetrics.techLevel} · ${netGoldLabel}/gün`
+                  : modalTab === 'INVESTMENTS'
+                  ? `Kalıcı Devlet Yatırımları · Başkent: ${capitalName}`
+                  : modalTab === 'FORMABLES'
+                  ? `Medeniyet Yükselişi & Şekillendirme`
+                  : `${
+                      IDEOLOGIES[summary.nation.ideology]?.name ?? 'Monarşi'
+                    } · ${summary.provinceCount} Eyalet · #${worldRank} Güç Sırası`
+              }
               className="hidden sm:block h-16 [@media(max-height:500px)]:hidden"
             />
 
@@ -871,7 +897,14 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
             {modalTab === 'DIPLOMACY' && (
               <NationRelationsWebTab
                 summary={summary}
+                isPlayerNation={isPlayerNation}
+                playerRel={playerRel}
+                activePlayerWar={activePlayerWar}
+                tick={tick}
+                personalityName={inspectedPersonalityMeta?.name ?? null}
+                personalityDesc={inspectedPersonalityMeta?.description ?? null}
                 onSelectInspectedNation={onSelectInspectedNation}
+                onOpenActionsTab={() => setModalTab('OVERVIEW')}
               />
             )}
 
@@ -892,6 +925,23 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
                 economyLongPress={economyLongPress}
                 onOpenEconomyPopover={() => setShowEconomyPopover(true)}
                 onSelectInspectedNation={onSelectInspectedNation}
+              />
+            )}
+
+            {modalTab === 'FORMABLES' && (
+              <NationFormablesTab
+                nation={summary.nation}
+                isPlayerNation={isPlayerNation}
+                nations={nations}
+                territories={territories}
+                wars={wars}
+                gameMode={gameMode}
+                onFormCivilization={isPlayerNation ? onFormCivilization : undefined}
+                onShowFormableOnMap={onShowFormableOnMap}
+                onFocusTerritory={(tid) => {
+                  onSelectTerritory(tid);
+                  onClose();
+                }}
               />
             )}
             </div>

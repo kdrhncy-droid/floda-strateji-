@@ -32,6 +32,13 @@ import {
 } from './ai/aiPeaceAndDiplomacy';
 import { evaluateAiVsAiPeaceSettlement } from './ai/aiPeaceSettlements';
 import { evaluateWeeklyUnrestAndRebellions } from './ai/rebellionEngine';
+import { evaluateAiCivilizationFormation } from './actions/formableCivilizations';
+import {
+  AiWorldIndex,
+  SimultaneousAiBatchResult,
+  buildAiWorldIndex,
+  evaluateSimultaneousAiTurnBatch,
+} from './ai/simultaneousAiEngine';
 
 export {
   seededHash,
@@ -40,6 +47,8 @@ export {
   evaluateAiAllyExpulsion,
   evaluateWartimeAiOperations,
   evaluateWeeklyUnrestAndRebellions,
+  buildAiWorldIndex,
+  evaluateSimultaneousAiTurnBatch,
 };
 
 export type {
@@ -47,6 +56,8 @@ export type {
   AiTurnResult,
   WartimeAiBatchResult,
   RebellionCheckResult,
+  AiWorldIndex,
+  SimultaneousAiBatchResult,
 };
 
 /**
@@ -178,6 +189,24 @@ export function evaluateMultiProvinceAiTurn(params: {
   });
   actorNation = techStep.actorNation;
   let updatedNations = techStep.updatedNations;
+
+  // 1b. AI Formable Civilization Formation (changes name, flag, color & capital when eligible)
+  const formableStep = evaluateAiCivilizationFormation({
+    actorId,
+    actorNation,
+    nations: updatedNations || nations,
+    territories,
+    wars,
+    tick: nextTick,
+    gameMode,
+  });
+  if (formableStep.formed) {
+    return {
+      updatedNations: formableStep.updatedNations,
+      updatedTerritories: formableStep.updatedTerritories,
+      newsItem: formableStep.newsEvent,
+    };
+  }
 
   // 2. Domestic Governance, Peacetime Economy & Border Levies
   const domesticStep = evaluateAiDomesticGovernanceAndBuild({

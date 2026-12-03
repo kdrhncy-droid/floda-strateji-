@@ -4,7 +4,7 @@ import {
   isAtWar,
   relationKey,
 } from '../simulationEngine';
-import { evaluateMultiProvinceAiTurn } from '../aiAndRebellionEngine';
+import { evaluateSimultaneousAiTurnBatch } from '../aiAndRebellionEngine';
 import { evacuateInvalidStationedArmies } from '../core/stationedArmyHelpers';
 import {
   evaluateDailyAllianceExpirations,
@@ -227,135 +227,126 @@ export function runDailyDiplomacyAndAiTurnsPhase(ctx: TickContext): void {
     }
   }
 
-  // Multi-Province Strategic AI Decisions (Every 3 days — 2 distinct seeded actors in live campaigns)
+  // Simultaneous Multi-Nation Strategic AI Decisions (Every 3 days — all living nations evaluated in one indexed pass)
   if (nextTick % 3 === 0) {
-    const slotPasses = input.worldSeed !== undefined ? [0, 1] : [0];
-    for (const slotOffset of slotPasses) {
-      const aiRes = evaluateMultiProvinceAiTurn({
-        nextTick,
-        gameMode,
-        playerNationId,
-        humanNationIds: ctx.humanNationIds,
-        nations: ctx.nextNations,
-        territories: ctx.nextTerritories,
-        relations: ctx.nextRelations,
-        wars: ctx.nextWars,
-        movements: ctx.nextMovements,
-        aiAggressiveness: settings.aiAggressiveness,
-        worldSeed: input.worldSeed,
-        actorSlotOffset: slotOffset,
-        warJustifications: ctx.nextWarJustifications,
-        hasActiveIncomingOffer: ctx.nextIncomingOffers.length >= 6,
-      });
+    const batchRes = evaluateSimultaneousAiTurnBatch({
+      nextTick,
+      gameMode,
+      playerNationId,
+      humanNationIds: ctx.humanNationIds,
+      nations: ctx.nextNations,
+      territories: ctx.nextTerritories,
+      relations: ctx.nextRelations,
+      wars: ctx.nextWars,
+      movements: ctx.nextMovements,
+      aiAggressiveness: settings.aiAggressiveness,
+      worldSeed: input.worldSeed,
+      warJustifications: ctx.nextWarJustifications,
+      hasActiveIncomingOffer: ctx.nextIncomingOffers.length >= 6,
+    });
 
-      if (aiRes) {
-        if (aiRes.updatedNations) {
-          ctx.nextNations = aiRes.updatedNations;
-          ctx.nationsCloned = true;
-        }
-        if (aiRes.updatedTerritories) {
-          ctx.nextTerritories = aiRes.updatedTerritories;
-          ctx.territoriesCloned = true;
-        }
-        if (aiRes.updatedWars) {
-          ctx.nextWars = aiRes.updatedWars;
-        }
-        if (aiRes.updatedRelations) {
-          ctx.nextRelations = aiRes.updatedRelations;
-        }
-        if (aiRes.newMovement) {
-          ctx.nextMovements = [...ctx.nextMovements, aiRes.newMovement];
-        }
-        if (aiRes.startWarJustification) {
-          const just = aiRes.startWarJustification;
-          const existing = ctx.nextWarJustifications || [];
-          const dup = existing.some(
-            (j) =>
-              j.attackerId === just.attackerId &&
-              j.targetNationId === just.targetNationId
-          );
-          if (!dup) {
-            ctx.nextWarJustifications = [...existing, just];
-            ctx.sounds.push('WAR_HORN');
-            if (ctx.humanNationIdSet.has(just.targetNationId)) {
-              ctx.shouldPause = true;
-              const attNat = ctx.nextNations[just.attackerId];
-              if (attNat && just.targetNationId === playerNationId) {
-                ctx.enemyWarJustificationAlert = {
-                  id: `enemy_wj_alert_${just.id}`,
-                  justificationId: just.id,
-                  attackerNationId: attNat.id,
-                  attackerNationName: attNat.name,
-                  attackerFlagCode: attNat.flagCode || attNat.id,
-                  attackerColor: attNat.color,
-                  targetNationId: just.targetNationId,
-                  startedTick: just.startedTick,
-                  readyTick: just.readyTick,
-                  durationDays: just.durationDays,
-                  createdAtMs: Date.now(),
-                };
-              }
-            }
-          }
-        }
-        if (aiRes.newWar) {
-          ctx.nextWars = [...ctx.nextWars, aiRes.newWar];
-          const involvesPlayer =
-            aiRes.newWar.attackers.includes(playerNationId) ||
-            aiRes.newWar.defenders.includes(playerNationId);
-          if (involvesPlayer) {
-            const attNat = ctx.nextNations[aiRes.newWar.attackerId];
-            const defNat = ctx.nextNations[aiRes.newWar.defenderId];
-            if (attNat && defNat) {
-              ctx.warAnnouncements.push({
-                id: `war_ann_${aiRes.newWar.id}`,
-                warId: aiRes.newWar.id,
-                attackerId: attNat.id,
-                defenderId: defNat.id,
-                attackerName: attNat.name,
-                defenderName: defNat.name,
-                isPlayerAttacker:
-                  aiRes.newWar.attackers.includes(playerNationId),
-                isPlayerDefender:
-                  aiRes.newWar.defenders.includes(playerNationId),
-                alliesJoinedNames: [
-                  ...aiRes.newWar.attackers,
-                  ...aiRes.newWar.defenders,
-                ]
-                  .filter((id) => id !== attNat.id && id !== defNat.id)
-                  .map((id) => ctx.nextNations[id]?.name)
-                  .filter((name): name is string => Boolean(name)),
+    if (batchRes.updatedNations) {
+      ctx.nextNations = batchRes.updatedNations;
+      ctx.nationsCloned = true;
+    }
+    if (batchRes.updatedTerritories) {
+      ctx.nextTerritories = batchRes.updatedTerritories;
+      ctx.territoriesCloned = true;
+    }
+    if (batchRes.updatedWars) {
+      ctx.nextWars = batchRes.updatedWars;
+    }
+    if (batchRes.updatedRelations) {
+      ctx.nextRelations = batchRes.updatedRelations;
+    }
+    if (batchRes.newMovements.length > 0) {
+      ctx.nextMovements = [...ctx.nextMovements, ...batchRes.newMovements];
+    }
+    if (batchRes.newWarJustifications.length > 0) {
+      const existing = ctx.nextWarJustifications || [];
+      const merged = [...existing];
+      let addedAny = false;
+      for (const just of batchRes.newWarJustifications) {
+        const dup = merged.some(
+          (j) =>
+            j.attackerId === just.attackerId &&
+            j.targetNationId === just.targetNationId
+        );
+        if (!dup) {
+          merged.push(just);
+          addedAny = true;
+          ctx.sounds.push('WAR_HORN');
+          if (ctx.humanNationIdSet.has(just.targetNationId)) {
+            ctx.shouldPause = true;
+            const attNat = ctx.nextNations[just.attackerId];
+            if (attNat && just.targetNationId === playerNationId) {
+              ctx.enemyWarJustificationAlert = {
+                id: `enemy_wj_alert_${just.id}`,
+                justificationId: just.id,
+                attackerNationId: attNat.id,
+                attackerNationName: attNat.name,
+                attackerFlagCode: attNat.flagCode || attNat.id,
+                attackerColor: attNat.color,
+                targetNationId: just.targetNationId,
+                startedTick: just.startedTick,
+                readyTick: just.readyTick,
+                durationDays: just.durationDays,
                 createdAtMs: Date.now(),
-              });
-              ctx.sounds.push('WAR_DRUM');
+              };
             }
           }
-        }
-        if (aiRes.newsItem) {
-          ctx.appendNews(
-            aiRes.newsItem.title,
-            aiRes.newsItem.description,
-            aiRes.newsItem.type
-          );
-        }
-        if (aiRes.playerAlert) {
-          ctx.toasts.push(aiRes.playerAlert);
-        }
-        if (aiRes.incomingOffer) {
-          if (ctx.enqueueIncomingOffer(aiRes.incomingOffer)) {
-            ctx.sounds.push('TREATY');
-            if (
-              aiRes.incomingOffer.kind === 'CALL_TO_ARMS_OFFENSIVE' ||
-              aiRes.incomingOffer.kind === 'CALL_TO_ARMS_DEFENSIVE'
-            ) {
-              ctx.shouldPause = true;
-            }
-          }
-        }
-        if (aiRes.postPeaceAssimilationPrompt) {
-          ctx.postPeaceAssimilationPrompt = aiRes.postPeaceAssimilationPrompt;
         }
       }
+      if (addedAny) {
+        ctx.nextWarJustifications = merged;
+      }
+    }
+    for (const newWar of batchRes.newWars) {
+      const involvesPlayer =
+        newWar.attackers.includes(playerNationId) ||
+        newWar.defenders.includes(playerNationId);
+      if (involvesPlayer) {
+        const attNat = ctx.nextNations[newWar.attackerId];
+        const defNat = ctx.nextNations[newWar.defenderId];
+        if (attNat && defNat) {
+          ctx.warAnnouncements.push({
+            id: `war_ann_${newWar.id}`,
+            warId: newWar.id,
+            attackerId: attNat.id,
+            defenderId: defNat.id,
+            attackerName: attNat.name,
+            defenderName: defNat.name,
+            isPlayerAttacker: newWar.attackers.includes(playerNationId),
+            isPlayerDefender: newWar.defenders.includes(playerNationId),
+            alliesJoinedNames: [...newWar.attackers, ...newWar.defenders]
+              .filter((id) => id !== attNat.id && id !== defNat.id)
+              .map((id) => ctx.nextNations[id]?.name)
+              .filter((name): name is string => Boolean(name)),
+            createdAtMs: Date.now(),
+          });
+          ctx.sounds.push('WAR_DRUM');
+        }
+      }
+    }
+    for (const item of batchRes.newsItems) {
+      ctx.appendNews(item.title, item.description, item.type);
+    }
+    for (const msg of batchRes.playerAlerts) {
+      ctx.toasts.push(msg);
+    }
+    for (const offer of batchRes.incomingOffers) {
+      if (ctx.enqueueIncomingOffer(offer)) {
+        ctx.sounds.push('TREATY');
+        if (
+          offer.kind === 'CALL_TO_ARMS_OFFENSIVE' ||
+          offer.kind === 'CALL_TO_ARMS_DEFENSIVE'
+        ) {
+          ctx.shouldPause = true;
+        }
+      }
+    }
+    if (batchRes.postPeaceAssimilationPrompt) {
+      ctx.postPeaceAssimilationPrompt = batchRes.postPeaceAssimilationPrompt;
     }
   }
 

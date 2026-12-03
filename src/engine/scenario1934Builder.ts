@@ -311,10 +311,20 @@ export function transformBundleTo1934Scenario(
               EFFICIENT_INFRASTRUCTURE: 2,
               EFFICIENT_TAXATION: 1,
               INNOVATION_HUBS: 1,
+              DIPLOMATIC_CORPS: 5,
+              ALLIANCE_HEGEMONY: 5,
+              MERCHANT_COUNCIL: 4,
             }
           : isRegionalPower
-          ? { EFFICIENT_INFRASTRUCTURE: 1 }
-          : {},
+          ? {
+              EFFICIENT_INFRASTRUCTURE: 1,
+              DIPLOMATIC_CORPS: 4,
+              ALLIANCE_HEGEMONY: 3,
+              MERCHANT_COUNCIL: 2,
+            }
+          : {
+              DIPLOMATIC_CORPS: 2,
+            },
         economyInvestmentTier:
           INDUSTRIAL_GIANTS_1934[ownerId]?.econTier ??
           (isRegionalPower ? 1 : 0),
@@ -343,8 +353,15 @@ export function transformBundleTo1934Scenario(
         researchPoints: 12,
         legacyPoints: isRegionalPower ? 30 : 20,
         civilizationLegacies: isRegionalPower
-          ? { EFFICIENT_INFRASTRUCTURE: 1 }
-          : {},
+          ? {
+              EFFICIENT_INFRASTRUCTURE: 1,
+              DIPLOMATIC_CORPS: 4,
+              ALLIANCE_HEGEMONY: 3,
+              MERCHANT_COUNCIL: 2,
+            }
+          : {
+              DIPLOMATIC_CORPS: 2,
+            },
         economyInvestmentTier: 0,
         researchInvestmentTier: 0,
         researchProgressByTech: {},

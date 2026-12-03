@@ -1,4 +1,4 @@
-import { FORMABLE_EMPIRES } from "../../data/world2026Data";
+import { FORMABLE_CIVILIZATIONS, FORMABLE_EMPIRES } from "../../data/world2026Data";
 import { Nation, Territory } from "../../types/game";
 import { computeCivilizationLegacyModifiers } from "../civilizationLegacyEngine";
 
@@ -8,16 +8,25 @@ type NationTechState =
   | undefined;
 
 export function computeCompletedRiseEraBonuses(
-  nation?: Pick<Nation, 'completedRiseEraIds' | 'formedEmpireId'> | null
+  nation?: Pick<
+    Nation,
+    'completedRiseEraIds' | 'formedEmpireId' | 'completedCivilizationIds' | 'formedCivilizationId'
+  > | null
 ): {
   taxPct: number;
   militaryPct: number;
   researchPct: number;
   assimilationPct: number;
 } {
-  const ids = new Set<string>(nation?.completedRiseEraIds || []);
+  const ids = new Set<string>([
+    ...(nation?.completedRiseEraIds || []),
+    ...(nation?.completedCivilizationIds || []),
+  ]);
   if (nation?.formedEmpireId) {
     ids.add(nation.formedEmpireId);
+  }
+  if (nation?.formedCivilizationId) {
+    ids.add(nation.formedCivilizationId);
   }
   let taxPct = 0;
   let militaryPct = 0;
@@ -26,7 +35,7 @@ export function computeCompletedRiseEraBonuses(
   if (ids.size === 0) {
     return { taxPct, militaryPct, researchPct, assimilationPct };
   }
-  for (const emp of FORMABLE_EMPIRES) {
+  for (const emp of [...FORMABLE_EMPIRES, ...FORMABLE_CIVILIZATIONS]) {
     if (!ids.has(emp.id)) continue;
     taxPct += emp.permanentTaxBonusPct || 0;
     militaryPct += emp.permanentMilitaryBonusPct || 0;

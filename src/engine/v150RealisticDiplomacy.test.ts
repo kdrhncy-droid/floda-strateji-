@@ -101,7 +101,7 @@ test('v1.5.0: Day-0 scenario diplomacy normalizes all nations within alliance/tr
   }
 });
 
-test('v1.5.0: Alliance & trade quotas start at baseAlliances = 1 for ALL nations and expand only via Legacies or Techs', () => {
+test('v1.5.0: Alliance & trade quotas scale by power tier and expand further via Legacies or Techs', () => {
   const territories: Record<string, Territory> = {
     A_1: mkTestProvince('A_1', 'A', [29, 41], true, ['B_1', 'C_1']),
     B_1: mkTestProvince('B_1', 'B', [30, 41], true, ['A_1']),
@@ -113,10 +113,10 @@ test('v1.5.0: Alliance & trade quotas start at baseAlliances = 1 for ALL nations
     C: mkTestNation('C', 'DEMOCRACY'),
   };
 
-  // Both 1-province minor power and 25-province empire start at maxAlliances = 1 without legacies/techs
+  // 1-province minor power starts at maxAlliances = 1, while 25-province regional power starts at maxAlliances = 3
   const baseQuotaA = computeNationDiplomaticQuotas(nations.A, territories);
   assert.equal(baseQuotaA.maxAlliances, 1);
-  assert.equal(baseQuotaA.maxTradePacts, 2);
+  assert.equal(baseQuotaA.maxTradePacts, 3);
 
   const bigTerrs: Record<string, Territory> = { ...territories };
   for (let i = 2; i <= 25; i++) {
@@ -125,8 +125,8 @@ test('v1.5.0: Alliance & trade quotas start at baseAlliances = 1 for ALL nations
   const bigQuotaA = computeNationDiplomaticQuotas(nations.A, bigTerrs);
   assert.equal(
     bigQuotaA.maxAlliances,
-    1,
-    'Even a 25-province empire must have maxAlliances = 1 before legacies/techs'
+    3,
+    'A 25-province regional power must have maxAlliances = 3 before legacies/techs'
   );
 
   // Techs adm_4, adm_6, adm_10 and Legacies DIPLOMATIC_CORPS / ALLIANCE_HEGEMONY expand alliance limit

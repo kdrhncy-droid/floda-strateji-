@@ -40,6 +40,11 @@ import {
   pickBudgetFittingPeaceProvinces,
   suggestBorderNearestPeaceProvinces,
 } from "../../engine/diplomacyAndWarActions";
+import {
+  getFormablePriorityTerritoryIds,
+  listFormableCivilizationsFor,
+  resolveFormableHighlightTerritoryIds,
+} from "../../engine/empireAndArmyActions";
 import { sound } from "../../utils/soundEngine";
 import { formatTroopsShort } from "../../utils/formatters";
 import { useAccessibleDialog } from "../../hooks/useAccessibleDialog";
@@ -156,6 +161,70 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
   const [demandVassal, setDemandVassal] = useState<boolean>(false);
   const [demandTribute, setDemandTribute] = useState<boolean>(false);
   const [demandReparations, setDemandReparations] = useState<boolean>(false);
+
+  // Eligible unformed historical civilizations for the player, sorted with those requiring enemy provinces in this war first
+  const formableOptions = useMemo(() => {
+    if (!playerNation) return [];
+    const completed = new Set<string>(playerNation.completedCivilizationIds || []);
+    if (playerNation.formedCivilizationId) {
+      completed.add(playerNation.formedCivilizationId);
+    }
+    const claimableIdSet = new Set(claimableEnemyProvinces.map((t) => t.id));
+    return listFormableCivilizationsFor(playerNationId, gameMode)
+      .filter((civ) => !completed.has(civ.id))
+      .map((civ) => {
+        const highlightIds = resolveFormableHighlightTerritoryIds(civ, territories);
+        const matchingEnemyIds = highlightIds.filter((id) => claimableIdSet.has(id));
+        return { civ, highlightIds, matchingEnemyIds };
+      })
+      .sort((a, b) => {
+        if (b.matchingEnemyIds.length !== a.matchingEnemyIds.length) {
+          return b.matchingEnemyIds.length - a.matchingEnemyIds.length;
+        }
+        return a.civ.name.localeCompare(b.civ.name, "tr");
+      });
+  }, [playerNation, playerNationId, gameMode, territories, claimableEnemyProvinces]);
+
+  const defaultFormableId = useMemo(() => {
+    const firstRelevant = formableOptions.find((o) => o.matchingEnemyIds.length > 0);
+    return firstRelevant ? firstRelevant.civ.id : null;
+  }, [formableOptions]);
+
+  const [selectedFormableId, setSelectedFormableId] = useState<string | null>(
+    () => defaultFormableId
+  );
+  const [showFormableBorders, setShowFormableBorders] = useState<boolean>(true);
+
+  const activeFormableOption = useMemo(() => {
+    if (selectedFormableId) {
+      const found = formableOptions.find((o) => o.civ.id === selectedFormableId);
+      if (found) return found;
+    }
+    return defaultFormableId
+      ? formableOptions.find((o) => o.civ.id === defaultFormableId) || null
+      : null;
+  }, [selectedFormableId, formableOptions, defaultFormableId]);
+
+  const activeFormableHighlightIds = useMemo(() => {
+    if (!showFormableBorders || !activeFormableOption) return [];
+    return activeFormableOption.highlightIds;
+  }, [showFormableBorders, activeFormableOption]);
+
+  const activeFormableHighlightSet = useMemo(
+    () => new Set(activeFormableHighlightIds),
+    [activeFormableHighlightIds]
+  );
+
+  const priorityTerritoryIds = useMemo(() => {
+    const { priorityTerritoryIds: ids } = getFormablePriorityTerritoryIds({
+      nationId: playerNationId,
+      nation: playerNation,
+      territories,
+      gameMode,
+      targetCivId: activeFormableOption?.civ.id ?? null,
+    });
+    return ids;
+  }, [playerNationId, playerNation, territories, gameMode, activeFormableOption]);
 
   const enemySideIds = useMemo(
     () =>
@@ -520,6 +589,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
       availableBudget,
       victorProvinceCount,
       onlyOccupied: false,
+      priorityTerritoryIds,
     });
     setSelectedTerritoryIds(suggested);
     setDemandVassal(false);
@@ -543,6 +613,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
         availableBudget,
         victorProvinceCount,
         onlyOccupied: true,
+        priorityTerritoryIds,
       })
     );
   };
@@ -568,6 +639,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
           availableBudget,
           victorProvinceCount,
           onlyOccupied: false,
+          priorityTerritoryIds,
         })
       );
       setDemandVassal(false);
@@ -1023,6 +1095,82 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
           <div className="flex flex-col gap-4 min-w-0 [@media(max-height:540px)_and_(orientation:landscape)]:min-h-0 [@media(max-height:540px)_and_(orientation:landscape)]:gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:overflow-y-auto [@media(max-height:540px)_and_(orientation:landscape)]:pl-0.5">
           {/* 2b. Territory Demand & Treaty Clauses */}
           <div className="p-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:p-2.5 rounded-2xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#1b1510] border border-[#caa15a]/40 space-y-3 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-2">
+            {/* Formable Civilization Border Preview Bar inside Peace Conference */}
+            {formableOptions.length > 0 && (
+              <div
+                data-testid="peace-formable-preview-bar"
+                className="px-2.5 py-2 rounded-xl bg-[#14100b] border border-[#e0b86e]/40 flex flex-wrap items-center justify-between gap-2 text-[11px]"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  {activeFormableOption ? (
+                    <NationFlagCanvasBadge
+                      nationId={activeFormableOption.civ.id}
+                      flagCode={activeFormableOption.civ.newFlagCode}
+                      color={activeFormableOption.civ.newColor}
+                      width={26}
+                      height={17}
+                    />
+                  ) : (
+                    <Crown className="w-4 h-4 text-[#e0b86e] shrink-0" />
+                  )}
+                  <div className="min-w-0">
+                    <div className="font-bold text-[#f3ead7] flex items-center gap-1.5 flex-wrap">
+                      <span>Hedef Medeniyet Sınırları</span>
+                      {activeFormableOption &&
+                        activeFormableOption.matchingEnemyIds.length > 0 && (
+                          <span className="font-mono-num text-[10px] text-amber-300 font-extrabold">
+                            · {activeFormableOption.matchingEnemyIds.length} kilit şehir bu savaşta
+                          </span>
+                        )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <select
+                    aria-label="Hedef medeniyet sınırı seç"
+                    data-testid="peace-formable-select"
+                    value={activeFormableOption?.civ.id ?? ""}
+                    onChange={(e) => {
+                      sound.playClick();
+                      const val = e.target.value || null;
+                      setSelectedFormableId(val);
+                      if (val) setShowFormableBorders(true);
+                    }}
+                    className="px-2 py-1 rounded-lg bg-[#0d0a07] border border-[#caa15a]/45 text-[11px] font-bold text-[#e0b86e] max-w-[180px]"
+                  >
+                    <option value="">Medeniyet Seç…</option>
+                    {formableOptions.map((opt) => (
+                      <option key={opt.civ.id} value={opt.civ.id}>
+                        {opt.civ.name}
+                        {opt.matchingEnemyIds.length > 0
+                          ? ` (${opt.matchingEnemyIds.length} şehir)`
+                          : ""}
+                      </option>
+                    ))}
+                  </select>
+
+                  {activeFormableOption && (
+                    <button
+                      type="button"
+                      data-testid="peace-toggle-formable-borders-btn"
+                      onClick={() => {
+                        sound.playClick();
+                        setShowFormableBorders((v) => !v);
+                      }}
+                      className={`px-2 py-1 rounded-lg border text-[10.5px] font-bold cursor-pointer ${
+                        showFormableBorders
+                          ? "bg-amber-500/20 border-amber-400 text-amber-200"
+                          : "bg-[#1c1610] border-[#caa15a]/30 text-[#c5b79e]"
+                      }`}
+                    >
+                      {showFormableBorders ? "Sınırlar Açık" : "Sınırları Göster"}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
             {/* Interactive SVG Theater Map for Direct Touch / Click Territory Selection */}
             {features.length > 0 && claimableEnemyProvinces.length > 0 && (
               <PeaceTheaterMap
@@ -1041,6 +1189,8 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                 warBalanceScore={warBalanceScore}
                 provinceCostMap={provinceCostMap}
                 borderHopMap={borderHopMap}
+                formableHighlightTerritoryIds={activeFormableHighlightIds}
+                formableHighlightName={activeFormableOption?.civ.name ?? null}
                 onToggleProvince={toggleProvinceDemand}
               />
             )}
@@ -1146,7 +1296,11 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                     className="px-3 py-1 rounded-lg bg-gradient-to-r from-[#b8893a] to-[#e0b86e] hover:from-[#cca04f] hover:to-[#f0c778] disabled:opacity-40 disabled:cursor-not-allowed text-[#14100c] text-[11px] font-extrabold cursor-pointer inline-flex items-center gap-1 shadow"
                   >
                     <Compass className="w-3.5 h-3.5" />
-                    <span>Öner (Sınıra En Yakın)</span>
+                    <span>
+                      {activeFormableOption && activeFormableOption.matchingEnemyIds.length > 0
+                        ? "Öner (Medeniyet + Sınır)"
+                        : "Öner (Sınıra En Yakın)"}
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -1219,6 +1373,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                     hopDist,
                   }) => {
                     const isSelected = validSelectedIds.includes(territory.id);
+                    const isFormableTarget = activeFormableHighlightSet.has(territory.id);
                     const recipId = resolveRecipientForProvince(territory);
                     const isForAlly = recipId !== playerNationId;
                     const recipName =
@@ -1241,6 +1396,8 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                             ? isForAlly
                               ? "bg-[#152436] border-sky-400 text-[#f3ead7] shadow"
                               : "bg-[#192b22] border-[#e0b86e] text-[#f3ead7] shadow"
+                            : isFormableTarget
+                            ? "bg-[#221a0f] border-amber-400/75 text-[#faf1de] shadow"
                             : isOccupiedByPlayer
                             ? "bg-[#1d1710] border-[#caa15a]/50 text-[#f3ead7]"
                             : isOccupiedByAlly
@@ -1257,6 +1414,12 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                         >
                           <div className="min-w-0">
                             <div className="font-bold text-[11px] truncate flex items-center gap-1">
+                              {isFormableTarget && (
+                                <Crown
+                                  className="w-3 h-3 text-amber-400 shrink-0"
+                                  aria-label="Hedef medeniyet kilit şehri"
+                                />
+                              )}
                               <span>{territory.name.replace(/^★\s*/, "")}</span>
                             </div>
                             <div className="text-[10px] text-[#c5b79e] flex flex-wrap items-center gap-1 mt-0.5">

@@ -1,15 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   CloudRain,
   CloudSun,
   Coins,
-  Flag,
   FlaskConical,
   Landmark,
   Minus,
   Pause,
   Play,
   Plus,
+  ScrollText,
   Shield,
   Snowflake,
   Star,
@@ -35,7 +36,7 @@ import { useTranslation } from '../../i18n/useTranslation';
 import { AoH3TopMenu } from './AoH3TopMenu';
 import { AOH3_EMBLEM_URLS } from '../common/AoH3PaintedEmblem';
 
-type HoldStatPopoverId = 'POPULATION' | 'RESEARCH' | 'MANPOWER';
+type HoldStatPopoverId = 'POPULATION' | 'RESEARCH' | 'MANPOWER' | 'ARMY';
 
 interface TopHudBarProps {
   playerNation: Nation;
@@ -67,6 +68,10 @@ interface TopHudBarProps {
   onOpenManpowerModal?: () => void;
   playerWorldRank?: number;
   onOpenWorldRankings?: () => void;
+  parchmentAlertCount?: number;
+  parchmentHasUrgent?: boolean;
+  isParchmentOpen?: boolean;
+  onToggleParchment?: () => void;
 }
 
 const HUD_EMBLEM_URLS = AOH3_EMBLEM_URLS;
@@ -133,6 +138,10 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
   onOpenManpowerModal,
   playerWorldRank,
   onOpenWorldRankings,
+  parchmentAlertCount = 0,
+  parchmentHasUrgent = false,
+  isParchmentOpen = false,
+  onToggleParchment,
 }) => {
   const { t, intlLocale } = useTranslation();
   const [visibleRecruitBadge, setVisibleRecruitBadge] =
@@ -230,11 +239,21 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
   ).length;
   const monthlyManpowerTotal = Math.round(playerEconomy.dailyManpower * 30);
 
+  const nationalSupply = playerEconomy.nationalSupply;
+  const supplyStatus = nationalSupply?.status ?? 'HEALTHY';
+  const activeTroopsCount = nationalSupply?.activeTroops ?? playerEconomy.totalGarrison;
+  const supplyCapK = nationalSupply
+    ? Math.max(1, Math.round(nationalSupply.totalCapacity / 1000))
+    : null;
+  const activeTroopsK = Math.round(activeTroopsCount / 1000);
   const populationLabel =
     playerEconomy.totalPopulation >= 1000
       ? `${(playerEconomy.totalPopulation / 1000).toFixed(1)}M`
       : `${Math.round(playerEconomy.totalPopulation)}B`;
-  const armyLabel = (playerEconomy.totalGarrison / 1000).toFixed(0);
+  const armyLabel =
+    supplyCapK !== null
+      ? `${activeTroopsK}B/${supplyCapK}B`
+      : (playerEconomy.totalGarrison / 1000).toFixed(0);
   const manpowerLabel = (playerNation.manpower / 1000).toFixed(1);
   const manpowerGrowthLabel =
     playerEconomy.dailyManpower >= 1000
@@ -293,14 +312,6 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
                 width={38}
                 height={26}
               />
-              {missingAdvisorCount > 0 && (
-                <span
-                  data-testid="hud-missing-advisor-dot"
-                  className="absolute -top-1 -right-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-amber-400 text-[#14100b] border border-[#14100b] text-[8px] font-mono-num font-extrabold flex items-center justify-center shadow"
-                >
-                  !
-                </span>
-              )}
             </button>
             <span className="aoh3-crest-ribbon">
               <button
@@ -315,17 +326,33 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
                 <span>{rankDisplay}</span>
               </button>
               <span className="aoh3-crest-ribbon-sep" />
-              <span
-                title={`${playerEconomy.territoryCount} ${t('common.provinces')}`}
-                className="inline-flex items-center gap-0.5"
+              <button
+                type="button"
+                data-testid="hud-parchment-btn"
+                aria-expanded={isParchmentOpen}
+                aria-label={`Devlet Parşömeni — ${parchmentAlertCount} bekleyen görev ve uyarı`}
+                title={`Devlet Parşömeni (${parchmentAlertCount} bildirim · ${playerEconomy.territoryCount} Eyalet)`}
+                onClick={() => {
+                  sound.playClick();
+                  onToggleParchment?.();
+                }}
+                className={`inline-flex items-center gap-1 px-1 -mr-0.5 rounded-[2px] transition-colors cursor-pointer ${
+                  isParchmentOpen
+                    ? 'bg-[#e0b86e]/25 text-[#fff1cb]'
+                    : parchmentHasUrgent
+                    ? 'text-rose-300 hover:text-rose-200'
+                    : parchmentAlertCount > 0
+                    ? 'text-[#f3d48c] hover:text-[#fff1cb]'
+                    : 'text-[#bfa882] hover:text-[#e0b86e]'
+                }`}
               >
-                <Flag className="h-2 w-2 text-[#d8b471] shrink-0" />
-                <span>{playerEconomy.territoryCount}</span>
-              </span>
+                <ScrollText className="h-3.5 w-3.5 shrink-0" />
+                <span>{parchmentAlertCount}</span>
+              </button>
             </span>
           </div>
 
-          {/* Short-landscape fallback star rank button (ribbon below flag is hidden under 540px height) */}
+          {/* Short-landscape fallback star rank + parchment buttons (ribbon below flag is hidden under 540px height) */}
           <button
             type="button"
             data-testid="hud-world-rank-landscape-btn"
@@ -336,6 +363,27 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
           >
             <Star className="h-2.5 w-2.5 fill-[#e0b86e] text-[#e0b86e] shrink-0" />
             <span>{rankDisplay}</span>
+          </button>
+          <button
+            type="button"
+            data-testid="hud-parchment-landscape-btn"
+            aria-expanded={isParchmentOpen}
+            aria-label={`Devlet Parşömeni — ${parchmentAlertCount} bekleyen görev ve uyarı`}
+            title={`Devlet Parşömeni (${parchmentAlertCount} bildirim)`}
+            onClick={() => {
+              sound.playClick();
+              onToggleParchment?.();
+            }}
+            className={`hidden [@media(max-height:540px)_and_(orientation:landscape)]:inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-mono-num font-bold cursor-pointer shrink-0 ${
+              isParchmentOpen
+                ? 'bg-[#3b2c17] border-[#f3d48c] text-[#fff1cb]'
+                : parchmentHasUrgent
+                ? 'bg-[#2a1214] border-rose-400/65 text-rose-200'
+                : 'bg-[#14100c] border-[#caa15a]/50 text-[#f3d48c] hover:border-[#e0b86e]'
+            }`}
+          >
+            <ScrollText className="h-3 w-3 shrink-0" />
+            <span>{parchmentAlertCount}</span>
           </button>
         </div>
 
@@ -570,16 +618,33 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
         <button
           type="button"
           data-testid="hud-military-btn"
+          {...makeHoldHandlers('ARMY')}
           onClick={() => {
+            if (didHoldRef.current) {
+              didHoldRef.current = false;
+              return;
+            }
             sound.playClick();
             onSetActiveTab(activeTab === 'MILITARY' ? 'NONE' : 'MILITARY');
           }}
-          title={`${Math.round(playerEconomy.totalGarrison).toLocaleString(
-            intlLocale
-          )} ${t('common.soldiers')} · ${signed(-playerEconomy.militaryUpkeep, 1, intlLocale)}`}
+          title={
+            nationalSupply
+              ? `${Math.round(activeTroopsCount).toLocaleString(intlLocale)} / ${nationalSupply.totalCapacity.toLocaleString(intlLocale)} Ulusal İkmal · ${signed(-playerEconomy.militaryUpkeep, 1, intlLocale)}${
+                  nationalSupply.upkeepSurchargePct > 0
+                    ? ` (+%${nationalSupply.upkeepSurchargePct} aşım bakımı)`
+                    : ''
+                }`
+              : `${Math.round(playerEconomy.totalGarrison).toLocaleString(
+                  intlLocale
+                )} ${t('common.soldiers')} · ${signed(-playerEconomy.militaryUpkeep, 1, intlLocale)}`
+          }
           className={`${cellClass('MILITARY')} aoh3-stat-army ${
             visibleRecruitBadge
               ? 'ring-1 ring-emerald-400/70 bg-emerald-500/15 animate-pulse'
+              : supplyStatus === 'CRITICAL'
+              ? 'bg-rose-500/10'
+              : supplyStatus === 'WARNING'
+              ? 'bg-amber-500/10'
               : ''
           }`}
         >
@@ -588,7 +653,18 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
             fallback={<Shield className="aoh3-stat-icon" />}
           />
           <span className="aoh3-stat-body">
-            <span className="aoh3-stat-value inline-flex items-center gap-1">
+            <span
+              className={`aoh3-stat-value inline-flex items-center gap-1 ${
+                supplyStatus === 'CRITICAL'
+                  ? 'is-danger'
+                  : supplyStatus === 'WARNING'
+                  ? 'is-warn'
+                  : ''
+              }`}
+            >
+              {supplyStatus !== 'HEALTHY' && (
+                <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />
+              )}
               <span>{armyLabel}</span>
               {visibleRecruitBadge && (
                 <span
@@ -599,8 +675,17 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
                 </span>
               )}
             </span>
-            <span className="aoh3-stat-sub is-down">
+            <span
+              className={`aoh3-stat-sub ${
+                supplyStatus === 'WARNING'
+                  ? 'is-warn'
+                  : 'is-down'
+              }`}
+            >
               {signed(-playerEconomy.militaryUpkeep, 1, intlLocale)}
+              {nationalSupply && nationalSupply.upkeepSurchargePct > 0
+                ? ` · +%${nationalSupply.upkeepSurchargePct}`
+                : ''}
             </span>
           </span>
         </button>
@@ -732,6 +817,47 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
               <p className="text-[11px] text-[#b9aa90] leading-snug pt-0.5 border-t border-[#2e251b]">
                 Yeni ordu kurmak ve muharebe kayıplarını yenilemek için gereken asker adaylarıdır. Dokunarak şehirlere yatırım yapabilirsiniz.
               </p>
+            </div>
+          )}
+
+          {activeHoldStat === 'ARMY' && nationalSupply && (
+            <div className="space-y-1">
+              <div className="font-display font-bold text-[#f3d47c] text-xs">
+                Başkent Merkezli Ulusal İkmal Kapasitesi
+              </div>
+              <div className="flex items-center justify-between font-mono-num">
+                <span className="text-[#c4b49a]">Ordu / İkmal Havuzu:</span>
+                <span
+                  className={`font-bold ${
+                    supplyStatus === 'CRITICAL'
+                      ? 'text-rose-300'
+                      : supplyStatus === 'WARNING'
+                      ? 'text-amber-300'
+                      : 'text-emerald-300'
+                  }`}
+                >
+                  {formatTroopsShort(nationalSupply.activeTroops)} /{' '}
+                  {formatTroopsShort(nationalSupply.totalCapacity)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between font-mono-num text-[11px]">
+                <span className="text-[#a8997f]">Bağlı Şehir Sayısı:</span>
+                <span className="text-[#dfd2bc]">
+                  {nationalSupply.connectedProvinceCount} şehir
+                  {nationalSupply.disconnectedProvinceCount > 0
+                    ? ` (${nationalSupply.disconnectedProvinceCount} kesik)`
+                    : ''}
+                </span>
+              </div>
+              {nationalSupply.overagePct > 0 ? (
+                <p className="text-[11px] text-amber-200 leading-snug pt-0.5 border-t border-[#2e251b]">
+                  %{nationalSupply.overagePct} kapasite aşımı: Ordu bakımına +%{nationalSupply.upkeepSurchargePct} ek gider ve savaşta moral tavanı %{nationalSupply.overCapacityMoraleCap}.
+                </p>
+              ) : (
+                <p className="text-[11px] text-[#b9aa90] leading-snug pt-0.5 border-t border-[#2e251b]">
+                  Başkente bağlı tüm şehirlerin erzağı tek havuzda toplanır; sınır içinde tek şehirde ordu toplamanın cezası yoktur.
+                </p>
+              )}
             </div>
           )}
         </div>

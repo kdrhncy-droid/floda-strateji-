@@ -64,7 +64,7 @@ export const DENSE_3000_EUROPE_SEEDS: Record<string, ProvinceSubSeed[]> = {
     s('SRN', 'Şırnak', 42.46, 37.52, 0.006, 'Cizre'),
   ],
 
-  // Almanya (+26 → 51)
+  // Almanya (+40 → 66)
   '276': [
     s('WUR', 'Würzburg', 9.95, 49.79, 0.012, 'Würzburg'),
     s('ULM', 'Ulm', 9.99, 48.40, 0.012, 'Ulm'),
@@ -92,9 +92,23 @@ export const DENSE_3000_EUROPE_SEEDS: Record<string, ProvinceSubSeed[]> = {
     s('HAL', 'Halle', 11.97, 51.48, 0.013, 'Halle'),
     s('CHE', 'Chemnitz', 12.92, 50.83, 0.013, 'Chemnitz'),
     s('JNA', 'Jena', 11.59, 50.93, 0.011, 'Jena'),
+    s('CUX', 'Cuxhaven', 8.70, 53.86, 0.010, 'Cuxhaven'),
+    s('EMD', 'Emden', 7.21, 53.37, 0.010, 'Doğu Frizya'),
+    s('LBG', 'Lüneburg', 10.41, 53.25, 0.011, 'Lüneburg'),
+    s('WBG', 'Wittenberge', 11.75, 53.00, 0.009, 'Prignitz'),
+    s('NBG', 'Neubrandenburg', 13.26, 53.56, 0.010, 'Stargard'),
+    s('BRB', 'Brandenburg', 12.56, 52.41, 0.011, 'Brandenburg'),
+    s('DTZ', 'Dessau', 12.24, 51.84, 0.010, 'Anhalt'),
+    s('NDH', 'Nordhausen', 10.79, 51.50, 0.009, 'Nordhausen'),
+    s('SGN', 'Siegen', 8.02, 50.87, 0.011, 'Siegen'),
+    s('KLN', 'Kaiserslautern', 7.77, 49.44, 0.011, 'Kaiserslautern'),
+    s('HBR', 'Heilbronn', 9.22, 49.14, 0.011, 'Heilbronn'),
+    s('ANS', 'Ansbach', 10.57, 49.30, 0.010, 'Ansbach'),
+    s('BTU', 'Bayreuth', 11.58, 49.95, 0.010, 'Bayreuth'),
+    s('STR3', 'Straubing', 12.57, 48.88, 0.010, 'Straubing'),
   ],
 
-  // Fransa (+26 → 52)
+  // Fransa (+42 → 68)
   '250': [
     s('AMI', 'Amiens', 2.30, 49.89, 0.012, 'Amiens'),
     s('CHR', 'Chartres', 1.49, 48.45, 0.011, 'Chartres'),
@@ -122,9 +136,25 @@ export const DENSE_3000_EUROPE_SEEDS: Record<string, ProvinceSubSeed[]> = {
     s('VAL', 'Valence', 4.89, 44.93, 0.011, 'Valence'),
     s('NIC', 'Nice', 7.26, 43.71, 0.018, 'Nizza'),
     s('NIM', 'Nîmes', 4.36, 43.84, 0.013, 'Nîmes'),
+    s('LEH', 'Le Havre', 0.11, 49.49, 0.011, 'Le Havre'),
+    s('VRS', 'Versailles', 2.13, 48.80, 0.012, 'Versailles'),
+    s('EVX', 'Évreux', 1.15, 49.02, 0.010, 'Évreux'),
+    s('ALN', 'Alençon', 0.09, 48.43, 0.010, 'Alençon'),
+    s('LAV', 'Laval', -0.77, 48.07, 0.010, 'Laval'),
+    s('BVA', 'Beauvais', 2.08, 49.43, 0.010, 'Beauvais'),
+    s('LAO', 'Laon', 3.62, 49.56, 0.010, 'Laon'),
+    s('BLI', 'Blois', 1.33, 47.59, 0.010, 'Blois'),
+    s('NEV', 'Nevers', 3.16, 46.99, 0.010, 'Nevers'),
+    s('MCN', 'Mâcon', 4.83, 46.31, 0.010, 'Mâcon'),
+    s('CHB', 'Chambéry', 5.92, 45.57, 0.011, 'Chambéry'),
+    s('GAP', 'Gap', 6.08, 44.56, 0.009, 'Gap'),
+    s('TLN', 'Toulon', 5.93, 43.12, 0.013, 'Toulon'),
+    s('CAR', 'Carcassonne', 2.35, 43.21, 0.011, 'Carcassonne'),
+    s('PGX', 'Périgueux', 0.72, 45.18, 0.010, 'Périgueux'),
+    s('EPN', 'Épinal', 6.45, 48.17, 0.010, 'Épinal'),
   ],
 
-  // İtalya (+24 → 48)
+  // İtalya (+38 → 62)
   '380': [
     s('AOS', 'Aosta', 7.32, 45.74, 0.008, 'Aosta'),
     s('CUN', 'Cuneo', 7.55, 44.39, 0.010, 'Cuneo'),
@@ -150,9 +180,23 @@ export const DENSE_3000_EUROPE_SEEDS: Record<string, ProvinceSubSeed[]> = {
     s('PTZ', 'Potenza', 15.80, 40.64, 0.009, 'Potenza'),
     s('COS', 'Cosenza', 16.25, 39.30, 0.010, 'Cosenza'),
     s('SYR', 'Siracusa', 15.29, 37.07, 0.011, 'Siracusa'),
+    s('NOI', 'Novara', 8.62, 45.45, 0.011, 'Novara'),
+    s('CMO', 'Como', 9.08, 45.81, 0.011, 'Como'),
+    s('PVI', 'Pavia', 9.16, 45.18, 0.011, 'Pavia'),
+    s('CRN', 'Cremona', 10.02, 45.13, 0.011, 'Cremona'),
+    s('VCZ', 'Vicenza', 11.55, 45.55, 0.012, 'Vicenza'),
+    s('TVS', 'Treviso', 12.24, 45.67, 0.012, 'Treviso'),
+    s('GRS', 'Grosseto', 11.11, 42.76, 0.010, 'Grosseto'),
+    s('VTB', 'Viterbo', 12.11, 42.42, 0.010, 'Viterbo'),
+    s('FRN', 'Frosinone', 13.35, 41.64, 0.010, 'Frosinone'),
+    s('SAL', 'Salerno', 14.76, 40.68, 0.012, 'Salerno'),
+    s('BRN', 'Brindisi', 17.94, 40.63, 0.011, 'Brindisi'),
+    s('MSN', 'Messina', 15.55, 38.19, 0.011, 'Messina'),
+    s('AGR', 'Agrigento', 13.58, 37.31, 0.010, 'Girgenti'),
+    s('NUO', 'Nuoro', 9.33, 40.32, 0.009, 'Nuoro'),
   ],
 
-  // İspanya (+24 → 45)
+  // İspanya (+38 → 59)
   '724': [
     s('VGO', 'Vigo', -8.72, 42.24, 0.013, 'Vigo'),
     s('OUR', 'Ourense', -7.86, 42.34, 0.009, 'Ourense'),
@@ -178,6 +222,20 @@ export const DENSE_3000_EUROPE_SEEDS: Record<string, ProvinceSubSeed[]> = {
     s('HUV', 'Huelva', -6.94, 37.26, 0.011, 'Huelva'),
     s('CAS', 'Castellón', -0.05, 39.99, 0.012, 'Castellón'),
     s('LUG', 'Lugo', -7.56, 43.01, 0.010, 'Lucus Augusti'),
+    s('PON', 'Pontevedra', -8.64, 42.43, 0.010, 'Pontevedra'),
+    s('GJN', 'Gijón', -5.66, 43.53, 0.011, 'Gijón'),
+    s('ZAM', 'Zamora', -5.74, 41.50, 0.010, 'Zamora'),
+    s('PAL', 'Palencia', -4.52, 42.01, 0.010, 'Palencia'),
+    s('SOR', 'Soria', -2.47, 41.76, 0.009, 'Soria'),
+    s('GUA', 'Guadalajara', -3.17, 40.63, 0.010, 'Guadalajara'),
+    s('TAL', 'Talavera', -4.83, 39.96, 0.010, 'Talavera'),
+    s('MER2', 'Mérida', -6.34, 38.92, 0.010, 'Mérida'),
+    s('CLC', 'Calatayud', -1.64, 41.35, 0.009, 'Calatayud'),
+    s('ELC', 'Elche', -0.70, 38.27, 0.011, 'Elx'),
+    s('CTG', 'Cartagena', -0.99, 37.60, 0.011, 'Cartagena'),
+    s('LIN', 'Linares', -3.63, 38.10, 0.010, 'Linares'),
+    s('JRY', 'Jerez', -6.14, 36.68, 0.011, 'Jerez'),
+    s('RND', 'Ronda', -5.17, 36.74, 0.009, 'Ronda'),
   ],
 
   // Birleşik Krallık (+18 → 37)

@@ -213,6 +213,8 @@ export function evaluateAiDiplomacyAndOffers(params: {
   actorPersonality: AiPersonality;
   hasActiveIncomingOffer: boolean;
   worldSeed?: number;
+  precomputedTotalTroopsByNation?: ReadonlyMap<string, number>;
+  precomputedCoreHoldersForActor?: ReadonlySet<string>;
 }): {
   updatedRelations?: Record<string, DiplomaticRelation>;
   diploNewsItem?: AiTurnResult['newsItem'];
@@ -234,6 +236,8 @@ export function evaluateAiDiplomacyAndOffers(params: {
     actorPersonality,
     hasActiveIncomingOffer,
     worldSeed,
+    precomputedTotalTroopsByNation,
+    precomputedCoreHoldersForActor,
   } = params;
 
   const personalityMeta = AI_PERSONALITY_META[actorPersonality];
@@ -259,15 +263,15 @@ export function evaluateAiDiplomacyAndOffers(params: {
     }
   }
 
-  const actorTotalTroops = computeRealmTotalTroops(
-    actorId,
-    activeTerrs,
-    movements
-  );
+  const actorTotalTroops =
+    precomputedTotalTroopsByNation?.get(actorId) ??
+    computeRealmTotalTroops(actorId, activeTerrs, movements);
   const threatNeighborIds = Array.from(neighborIds).filter((nId) => {
     const nbNat = nations[nId];
     if (!nbNat || nbNat.isEliminated) return false;
-    const nbTroops = computeRealmTotalTroops(nId, activeTerrs, movements);
+    const nbTroops =
+      precomputedTotalTroopsByNation?.get(nId) ??
+      computeRealmTotalTroops(nId, activeTerrs, movements);
     const nbRel = getOrCreateRelation(relations, actorId, nId);
     return (
       !nbRel.isAllied &&
@@ -293,11 +297,17 @@ export function evaluateAiDiplomacyAndOffers(params: {
       ? seededShuffle(rawAiPeers, worldSeed, `peers_${nextTick}_${actorId}`)
       : rawAiPeers;
 
-  const peersHoldingActorCore = new Set<string>();
-  for (const t of Object.values(activeTerrs)) {
-    if (t && t.coreOwnerId === actorId && t.ownerId !== actorId) {
-      peersHoldingActorCore.add(t.ownerId);
+  let peersHoldingActorCore: ReadonlySet<string>;
+  if (precomputedCoreHoldersForActor) {
+    peersHoldingActorCore = precomputedCoreHoldersForActor;
+  } else {
+    const set = new Set<string>();
+    for (const t of Object.values(activeTerrs)) {
+      if (t && t.coreOwnerId === actorId && t.ownerId !== actorId) {
+        set.add(t.ownerId);
+      }
     }
+    peersHoldingActorCore = set;
   }
 
   for (const peerId of aiPeers) {
@@ -606,11 +616,9 @@ export function evaluateAiDiplomacyAndOffers(params: {
       actorId,
       playerNationId
     );
-    const playerTotalTroops = computeRealmTotalTroops(
-      playerNationId,
-      activeTerrs,
-      movements
-    );
+    const playerTotalTroops =
+      precomputedTotalTroopsByNation?.get(playerNationId) ??
+      computeRealmTotalTroops(playerNationId, activeTerrs, movements);
 
     const playerNation = nations[playerNationId];
     const playerQuotas = playerNation
@@ -971,6 +979,9 @@ export function evaluateAiOffensiveWarDeclaration(params: {
   actorInAnyWar: boolean;
   worldSeed?: number;
   warJustifications?: WarJustification[];
+  precomputedTotalTroopsByNation?: ReadonlyMap<string, number>;
+  precomputedPressureByOwner?: Map<string, { rebels: number; sieged: number }>;
+  precomputedLivingAiNationCount?: number;
 }): AiTurnResult | null {
   const {
     actorId,
@@ -992,6 +1003,9 @@ export function evaluateAiOffensiveWarDeclaration(params: {
     actorInAnyWar,
     worldSeed,
     warJustifications,
+    precomputedTotalTroopsByNation,
+    precomputedPressureByOwner,
+    precomputedLivingAiNationCount,
   } = params;
 
   const humanSet = new Set<string>(
@@ -1002,41 +1016,43 @@ export function evaluateAiOffensiveWarDeclaration(params: {
   const isMasterAiDifficulty =
     aiAggressiveness === 'AGGRESSIVE' || aiAggressiveness === 'CHAOS';
 
-  // v1.7.0 Fırsatçı YZ: the global war cap grows with the number of living AI states so a 3000-province
-  // world is not limited to three concurrent wars, while tiny scenarios stay calm.
-  const livingAiNationCount = Object.values(nations).filter(
-    (n) => n && !n.isEliminated && !humanSet.has(n.id)
-  ).length;
+  // v1.7.0 Fırsatçı YZ: the global war cap grows smoothly with the number of living AI states so a 3095-province
+  // world supports natural simultaneous multi-regional wars while tiny scenarios stay calm.
+  const livingAiNationCount =
+    precomputedLivingAiNationCount ??
+    Object.values(nations).filter(
+      (n) => n && !n.isEliminated && !humanSet.has(n.id)
+    ).length;
   const maxAllowedGlobalWars =
     (aiAggressiveness === 'PASSIVE'
-      ? 1
+      ? 2
       : aiAggressiveness === 'NORMAL'
       ? 3
       : aiAggressiveness === 'AGGRESSIVE'
-      ? 3
-      : 4) + Math.floor(livingAiNationCount / 30);
+      ? 4
+      : 6) + Math.floor(livingAiNationCount / 22);
 
   const localRatioThreshold =
     aiAggressiveness === 'PASSIVE'
-      ? 1.9
+      ? 1.85
       : aiAggressiveness === 'NORMAL'
-      ? 1.35
+      ? 1.32
       : aiAggressiveness === 'AGGRESSIVE'
-      ? 1.25
-      : 1.18;
+      ? 1.22
+      : 1.15;
 
   const coalitionRatioThreshold =
     aiAggressiveness === 'PASSIVE'
-      ? 1.55
+      ? 1.5
       : aiAggressiveness === 'NORMAL'
-      ? 1.15
+      ? 1.1
       : aiAggressiveness === 'AGGRESSIVE'
-      ? 1.18
-      : 1.12;
+      ? 1.12
+      : 1.06;
 
-  const minWarStability = isMasterAiDifficulty ? 56 : 45;
-  const minWarManpower = isMasterAiDifficulty ? 9000 : 5000;
-  const minWarTreasury = isMasterAiDifficulty ? 750 : 350;
+  const minWarStability = isMasterAiDifficulty ? 52 : 42;
+  const minWarManpower = isMasterAiDifficulty ? 7000 : 3500;
+  const minWarTreasury = isMasterAiDifficulty ? 450 : 150;
 
   const actorReadyForOffensiveWar =
     !actorInAnyWar &&
@@ -1047,8 +1063,9 @@ export function evaluateAiOffensiveWarDeclaration(params: {
 
   if (!actorReadyForOffensiveWar) return null;
 
-  // v1.7.0 Fırsatçı YZ: domestic pressure per owner (rebel-held provinces + cities under siege), built lazily
-  let pressureByOwner: Map<string, { rebels: number; sieged: number }> | null = null;
+  // v1.7.0 Fırsatçı YZ: domestic pressure per owner (rebel-held provinces + cities under siege), built lazily or reused from world index
+  let pressureByOwner: Map<string, { rebels: number; sieged: number }> | null =
+    precomputedPressureByOwner ?? null;
   const getPressureByOwner = (): Map<string, { rebels: number; sieged: number }> => {
     if (pressureByOwner) return pressureByOwner;
     const map = new Map<string, { rebels: number; sieged: number }>();
@@ -1062,6 +1079,9 @@ export function evaluateAiOffensiveWarDeclaration(params: {
     pressureByOwner = map;
     return map;
   };
+  const troopLookup = (nationId: string): number =>
+    precomputedTotalTroopsByNation?.get(nationId) ??
+    computeRealmTotalTroops(nationId, activeTerrs, movements);
 
   const candidateProvs =
     worldSeed !== undefined
@@ -1074,7 +1094,7 @@ export function evaluateAiOffensiveWarDeclaration(params: {
 
   for (const prov of candidateProvs) {
     const currProv = activeTerrs[prov.id];
-    if (!currProv || currProv.garrison < 12000) continue;
+    if (!currProv || currProv.garrison < 4500) continue;
 
     const candidateNeighbors =
       worldSeed !== undefined
@@ -1124,11 +1144,11 @@ export function evaluateAiOffensiveWarDeclaration(params: {
         nations
       );
       const attackerCoalitionTroops = simParticipants.attackers.reduce(
-        (sum, id) => sum + computeRealmTotalTroops(id, activeTerrs, movements),
+        (sum, id) => sum + troopLookup(id),
         0
       );
       const defenderCoalitionTroops = simParticipants.defenders.reduce(
-        (sum, id) => sum + computeRealmTotalTroops(id, activeTerrs, movements),
+        (sum, id) => sum + troopLookup(id),
         0
       );
 

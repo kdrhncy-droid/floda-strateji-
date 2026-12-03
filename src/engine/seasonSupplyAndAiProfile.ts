@@ -529,15 +529,12 @@ export function evaluateWeeklySupplyAndSeasonAttrition(params: {
     const severeExposedGarrison =
       weather !== null &&
       weather.severity === 'SEVERE' &&
-      ownerAtWar &&
+      (ownerAtWar || Boolean(t.siege)) &&
       t.garrison > Math.max(2500, Math.round(supplyLimit * 0.65));
 
-    // 1. Supplied non-besieged garrisons do NOT silently melt just for stacking above supplyLimit;
-    //    only active sieges above supply capacity, encircled wartime pockets, or severe-weather wartime fronts suffer attrition.
-    const isBesiegedOverSupply =
-      Boolean(t.siege) && t.garrison > supplyLimit && t.garrison > 1500;
+    // 1. Supplied armies do NOT melt from single-province troop stacking (National Supply Pool governs capacity).
+    //    Only wartime encircled pockets or severe-weather wartime exposed garrisons suffer attrition.
     if (
-      isBesiegedOverSupply ||
       (isEncircled && ownerAtWar && t.garrison > 1000) ||
       severeExposedGarrison
     ) {
@@ -604,8 +601,7 @@ export function evaluateWeeklySupplyAndSeasonAttrition(params: {
         season.id === 'WINTER' ||
         harshWeatherSiege ||
         t.terrain === 'DAGLIK' ||
-        t.terrain === 'COL' ||
-        t.siege.attackerTroops > supplyLimit * 0.95;
+        t.terrain === 'COL';
       if (harshSiege) {
         const siegeRate = Math.min(
           0.068,

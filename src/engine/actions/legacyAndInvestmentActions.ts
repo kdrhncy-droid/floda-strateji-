@@ -236,7 +236,7 @@ export function upgradeNationalTaxInfrastructureDomain(params: {
         economyInvestmentTier: nextTier,
       },
     },
-    toastMessage: `Vergi Verimi & Altyapı Kademe ${nextTier}/${info.maxTier} tamamlandı (+%2,5 Vergi & +%2 Üretim · -${info.goldCost}A · -${info.legacyCost} Miras).`,
+    toastMessage: `Vergi Verimi & Altyapı Kademe ${nextTier}/${info.maxTier} tamamlandı (+%1,2 Vergi & +%1,0 Üretim · -${info.goldCost}A · -${info.legacyCost} Miras).`,
   };
 }
 

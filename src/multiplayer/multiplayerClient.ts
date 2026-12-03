@@ -15,7 +15,6 @@ import {
   initializeWorld2026,
 } from '../engine/worldBuilder';
 import { createInitialTimelapse } from '../engine/timelapseEngine';
-import { detectPlayerSupplyOverflowTransition } from '../engine/supplyOverflowAlert';
 import { sound } from '../utils/soundEngine';
 
 const STATIC_FEATURES_CACHE = new Map<GameModeId, GeoCountryFeature[]>();
@@ -390,17 +389,6 @@ class MultiplayerClient {
     }
     if (delta.territories) {
       patch.territories = { ...current.territories, ...delta.territories };
-      const overflowAlert = detectPlayerSupplyOverflowTransition({
-        prevTerritories: current.territories,
-        nextTerritories: patch.territories,
-        playerNationId: current.playerNationId,
-        nations: patch.nations || current.nations,
-        tick: delta.tick,
-        gameMode: current.gameMode,
-      });
-      if (overflowAlert) {
-        patch.activeSupplyOverflowAlert = overflowAlert;
-      }
     }
     if (delta.relations) {
       patch.relations = { ...current.relations, ...delta.relations };

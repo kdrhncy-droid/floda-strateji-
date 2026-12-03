@@ -1,7 +1,8 @@
 import { GeoProjection } from 'd3-geo';
 import { ActiveBattle, Nation, Territory } from '../../types/game';
+import { REBEL_DEFENDER_ID, REBEL_UI_NATION } from '../../engine/core/rebelHelpers';
 import { drawCachedNationFlagOnCanvas } from '../flagSpriteCache';
-import { formatTroopBadgeNumber } from './mapLabelPolicy';
+import { computeMapUnitScale, formatTroopBadgeNumber } from './mapLabelPolicy';
 
 /**
  * Renders AoH3-style live on-map battle widgets (dual flags, crossed swords,
@@ -26,6 +27,8 @@ export function renderLiveBattleWidgets(params: {
     playerNationId,
   } = params;
 
+  const unitScale = computeMapUnitScale(transform.k);
+
   for (const btl of visibleBattles) {
     const t = territories[btl.territoryId];
     if (!t) continue;
@@ -34,8 +37,12 @@ export function renderLiveBattleWidgets(params: {
     const sx = pt[0] * transform.k + transform.x;
     const sy = pt[1] * transform.k + transform.y;
 
-    const attNation = nations[btl.attackerId];
-    const defNation = nations[btl.defenderId];
+    const attNation =
+      nations[btl.attackerId] ??
+      (btl.attackerId === REBEL_DEFENDER_ID ? REBEL_UI_NATION : undefined);
+    const defNation =
+      nations[btl.defenderId] ??
+      (btl.defenderId === REBEL_DEFENDER_ID ? REBEL_UI_NATION : undefined);
     const attFlag = (attNation?.flagCode || 'SLD').slice(0, 3);
     const defFlag = (defNation?.flagCode || 'SVN').slice(0, 3);
     const attStr = formatTroopBadgeNumber(btl.attackerTroops, 2.5);
@@ -49,8 +56,12 @@ export function renderLiveBattleWidgets(params: {
 
     const pillW = 120;
     const pillH = 22;
-    const bx = sx - pillW / 2;
-    const by = sy - 8 - pillH / 2;
+    const bx = -pillW / 2;
+    const by = -8 - pillH / 2;
+
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.scale(unitScale, unitScale);
 
     // Main dark battle frame (clean crisp border, no yellow glow)
     ctx.fillStyle = 'rgba(14, 16, 22, 0.96)';
@@ -98,10 +109,10 @@ export function renderLiveBattleWidgets(params: {
     ctx.lineWidth = 1.35;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(sx - 3.6, cy + 3.4);
-    ctx.lineTo(sx + 3.6, cy - 3.4);
-    ctx.moveTo(sx + 3.6, cy + 3.4);
-    ctx.lineTo(sx - 3.6, cy - 3.4);
+    ctx.moveTo(-3.6, cy + 3.4);
+    ctx.lineTo(3.6, cy - 3.4);
+    ctx.moveTo(3.6, cy + 3.4);
+    ctx.lineTo(-3.6, cy - 3.4);
     ctx.stroke();
     ctx.restore();
 
@@ -122,5 +133,7 @@ export function renderLiveBattleWidgets(params: {
     ctx.fillStyle =
       btl.defenderId === playerNationId ? '#10B981' : '#3B82F6';
     ctx.fillRect(bx + 2 + attBarW, barY, barW - attBarW, 2.5);
+
+    ctx.restore();
   }
 }

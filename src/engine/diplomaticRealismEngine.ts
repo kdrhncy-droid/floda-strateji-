@@ -128,18 +128,25 @@ export function computeNationDiplomaticQuotas(
     provinceCount = 8;
   }
 
-  const baseAlliances = 1;
-  let baseTrade = 2;
+  let baseAlliances = 1;
+  let baseTrade = 3;
   let tierLabel = 'Küçük Devlet';
 
-  if (provinceCount >= 35) {
-    baseTrade = 8;
+  if (provinceCount >= 80) {
+    baseAlliances = 8;
+    baseTrade = 14;
+    tierLabel = 'Büyük Güç';
+  } else if (provinceCount >= 35) {
+    baseAlliances = 5;
+    baseTrade = 10;
     tierLabel = 'Büyük Güç';
   } else if (provinceCount >= 15) {
-    baseTrade = 6;
+    baseAlliances = 3;
+    baseTrade = 7;
     tierLabel = 'Bölgesel Güç';
   } else if (provinceCount >= 5) {
-    baseTrade = 4;
+    baseAlliances = 2;
+    baseTrade = 5;
     tierLabel = 'Orta Ölçekli Devlet';
   }
 
@@ -654,6 +661,7 @@ export function normalizeInitialScenarioDiplomacy(params: {
         if (usedA < quotaA && usedB < quotaB) {
           allianceUsed.set(natA.id, usedA + 1);
           allianceUsed.set(natB.id, usedB + 1);
+          keepNonAggression = true;
         } else {
           // Downgrade surplus Day-0 pacts into friendly Non-Aggression + Military Access guarantees
           keepAllied = false;

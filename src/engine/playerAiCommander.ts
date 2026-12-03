@@ -405,7 +405,21 @@ export function evaluatePlayerAiCommander(
     };
   }
 
-  if (enemyIds.size === 0) {
+  const allTerritoriesList = Object.values(territories).filter((t): t is Territory =>
+    Boolean(t)
+  );
+  const playerTerrIds = allTerritoriesList
+    .filter((t) => t.ownerId === playerNationId)
+    .map((t) => t.id);
+
+  if (playerTerrIds.length === 0) return null;
+
+  const rebelHeldPlayerProvinces = playerTerrIds
+    .map((id) => territories[id])
+    .filter((t): t is Territory => Boolean(t?.rebelHeld));
+  const hasRebelProvinces = rebelHeldPlayerProvinces.length > 0;
+
+  if (enemyIds.size === 0 && !hasRebelProvinces) {
     if (navalResult && navalResult.navalActionCount > 0) {
       return {
         updatedTerritories: territories,
@@ -417,15 +431,6 @@ export function evaluatePlayerAiCommander(
     }
     return null;
   }
-
-  const allTerritoriesList = Object.values(territories).filter((t): t is Territory =>
-    Boolean(t)
-  );
-  const playerTerrIds = allTerritoriesList
-    .filter((t) => t.ownerId === playerNationId)
-    .map((t) => t.id);
-
-  if (playerTerrIds.length === 0) return null;
 
   const primaryEnemyRemainingProvinces = allTerritoriesList.filter((t) =>
     primaryEnemyIds.has(t.ownerId)
@@ -580,6 +585,7 @@ export function evaluatePlayerAiCommander(
 
   const canProvideReinforcement = (terr: Territory): boolean => {
     if (terr.ownerId !== playerNationId) return false;
+    if (terr.rebelHeld) return false;
     if (busyOriginIds.has(terr.id)) return false;
     if (terr.siege || battleMap.has(terr.id)) return false;
     const reserve = getReserveForProvince(terr);
@@ -640,8 +646,10 @@ export function evaluatePlayerAiCommander(
         isAttack ||
         Boolean(
           firstHopTerr &&
-            firstHopTerr.ownerId !== playerNationId &&
-            enemyIds.has(firstHopTerr.ownerId)
+            ((firstHopTerr.ownerId !== playerNationId &&
+              enemyIds.has(firstHopTerr.ownerId)) ||
+              (firstHopTerr.ownerId === playerNationId &&
+                firstHopTerr.rebelHeld))
         ),
     });
   };
@@ -656,9 +664,10 @@ export function evaluatePlayerAiCommander(
   }
   const urgentTasks: UrgentDefenseTask[] = [];
 
+  if (enemyIds.size > 0) {
   for (const tId of playerTerrIds) {
     const t = workingTerritories[tId];
-    if (!t) continue;
+    if (!t || t.rebelHeld) continue;
     const activeBattle = battleMap.get(tId);
     const incoming = incomingPlayerTroopsByTarget[tId] || 0;
 
@@ -779,10 +788,256 @@ export function evaluatePlayerAiCommander(
       break;
     }
   }
+  }
+
+  // =========================================================================
+  // PRIORITY 1b (Ülkesiz/Barışsız İsyan Bastırma): Always crush rebel-held HOME provinces —
+  // runs in BOTH peacetime and wartime via adjacent, pincer, multi-hop inland A*, or amphibious assault.
+  // =========================================================================
+  if (hasRebelProvinces && newMovements.length < stanceProfile.maxTotalMoves) {
+    const sortedRebels = [...rebelHeldPlayerProvinces].sort(
+      (a, b) => (a.garrison || 0) - (b.garrison || 0)
+    );
+    for (const rebelTerr of sortedRebels) {
+      if (newMovements.length >= stanceProfile.maxTotalMoves) break;
+      const rebelId = rebelTerr.id;
+      const currentIncoming = incomingPlayerTroopsByTarget[rebelId] || 0;
+
+      // Skip if our suppression siege is already wrapping up an empty garrison
+      if (
+        rebelTerr.siege?.attackerId === playerNationId &&
+        rebelTerr.garrison <= 350 &&
+        rebelTerr.siege.attackerTroops >= 600
+      ) {
+        continue;
+      }
+      // Skip if we are already fighting an advantageous battle against the rebels
+      const activeRebelBattle = battleMap.get(rebelId);
+      if (
+        activeRebelBattle &&
+        activeRebelBattle.attackerId === playerNationId &&
+        activeRebelBattle.attackerTroops + currentIncoming >=
+          Math.max(1200, activeRebelBattle.defenderTroops * 1.15)
+      ) {
+        continue;
+      }
+
+      // Rebels fight at 0.72 quality vs regular troops; ensure decisive edge
+      const rebelEffDef =
+        Math.max(400, rebelTerr.garrison) *
+        computeTerrainDefenseMultiplier(rebelTerr) *
+        0.78;
+      const desiredTotal = Math.max(2000, Math.round(rebelEffDef * 1.2));
+      if (currentIncoming >= desiredTotal) {
+        continue;
+      }
+
+      // 1b-A: Check adjacent non-rebel player provinces first (single decisive strike or coordinated pincer)
+      const adjDonors = rebelTerr.neighbors
+        .map((nId) => workingTerritories[nId])
+        .filter((src): src is Territory => {
+          if (
+            !src ||
+            src.ownerId !== playerNationId ||
+            src.rebelHeld ||
+            busyOriginIds.has(src.id) ||
+            src.siege ||
+            battleMap.has(src.id)
+          ) {
+            return false;
+          }
+          const straitCheck = checkStraitMilitaryBlockade({
+            fromId: src.id,
+            toId: rebelId,
+            moverNationId: playerNationId,
+            territories: workingTerritories,
+            wars,
+          });
+          return !straitCheck.blocked;
+        })
+        .map((src) => ({
+          terr: src,
+          sendable: Math.floor(src.garrison - getReserveForProvince(src, rebelId)),
+        }))
+        .filter((d) => d.sendable >= Math.max(500, stanceProfile.minSendable))
+        .sort((a, b) => b.sendable - a.sendable);
+
+      const bestSingleAdj = adjDonors[0];
+      if (
+        bestSingleAdj &&
+        bestSingleAdj.sendable + currentIncoming >= Math.max(1200, Math.round(rebelEffDef * 1.05))
+      ) {
+        dispatchMovement({
+          fromId: bestSingleAdj.terr.id,
+          toId: rebelId,
+          troops: bestSingleAdj.sendable,
+          hops: [rebelId],
+          isAttack: true,
+        });
+        summaryLabels.push(`${rebelTerr.name} isyan bastırma`);
+        continue;
+      }
+
+      const adjCombined = adjDonors.reduce((sum, d) => sum + d.sendable, 0);
+      if (
+        adjDonors.length >= 2 &&
+        adjCombined + currentIncoming >= Math.max(1200, Math.round(rebelEffDef * 1.0))
+      ) {
+        let dispatched = 0;
+        for (const donor of adjDonors) {
+          if (newMovements.length >= stanceProfile.maxTotalMoves) break;
+          if ((incomingPlayerTroopsByTarget[rebelId] || 0) >= desiredTotal) break;
+          dispatchMovement({
+            fromId: donor.terr.id,
+            toId: rebelId,
+            troops: donor.sendable,
+            hops: [rebelId],
+            isAttack: true,
+          });
+          dispatched++;
+        }
+        if (dispatched > 0) {
+          summaryLabels.push(`${rebelTerr.name} kıskaçla isyan bastırma`);
+          continue;
+        }
+      }
+
+      // 1b-B: Multi-hop inland reinforcement via A* from nearest idle non-rebel player armies
+      const inlandDonors = playerTerrIds
+        .filter((id) => id !== rebelId)
+        .map((id) => workingTerritories[id])
+        .filter((src): src is Territory => {
+          if (
+            !src ||
+            src.rebelHeld ||
+            busyOriginIds.has(src.id) ||
+            src.siege ||
+            battleMap.has(src.id)
+          ) {
+            return false;
+          }
+          return (
+            Math.floor(src.garrison - getReserveForProvince(src)) >=
+            Math.max(500, stanceProfile.minSendable)
+          );
+        })
+        .map((src) => ({
+          terr: src,
+          sendable: Math.floor(src.garrison - getReserveForProvince(src)),
+          dist: sphericalDegDist(src.centroid, rebelTerr.centroid),
+        }))
+        .sort((a, b) => a.dist - b.dist || b.sendable - a.sendable);
+
+      const reachableInland: Array<{
+        terr: Territory;
+        sendable: number;
+        hops: string[];
+      }> = [];
+      let reachablePoolTroops = incomingPlayerTroopsByTarget[rebelId] || 0;
+      const minRequiredPool = Math.max(1200, Math.round(rebelEffDef * 1.0));
+
+      for (const d of inlandDonors.slice(0, 8)) {
+        const route = findArmyRouteAStar({
+          fromId: d.terr.id,
+          toId: rebelId,
+          moverNationId: playerNationId,
+          territories: workingTerritories,
+          nations,
+          relations,
+          wars,
+          navalFleets,
+          allowTargetWarDeclaration: false,
+        });
+        if (!route.reachable || route.hops.length === 0) continue;
+        reachableInland.push({
+          terr: d.terr,
+          sendable: d.sendable,
+          hops: route.hops,
+        });
+        reachablePoolTroops += d.sendable;
+        if (d.sendable >= minRequiredPool || reachablePoolTroops >= desiredTotal) {
+          break;
+        }
+      }
+
+      if (reachableInland.length > 0 && reachablePoolTroops >= minRequiredPool) {
+        let dispatched = 0;
+        for (const donor of reachableInland) {
+          if (newMovements.length >= stanceProfile.maxTotalMoves) break;
+          if ((incomingPlayerTroopsByTarget[rebelId] || 0) >= desiredTotal) break;
+          dispatchMovement({
+            fromId: donor.terr.id,
+            toId: rebelId,
+            troops: donor.sendable,
+            hops: donor.hops,
+            isAttack: true,
+          });
+          dispatched++;
+        }
+        if (dispatched > 0) {
+          summaryLabels.push(`${rebelTerr.name} isyan seferi`);
+          continue;
+        }
+      }
+
+      // 1b-C: Coastal / Overseas rebel suppression if rebel province is coastal & land-unreachable
+      if (isTerritoryCoastal(rebelTerr)) {
+        const coastalDonor = playerTerrIds
+          .filter((id) => id !== rebelId)
+          .map((id) => workingTerritories[id])
+          .filter((src): src is Territory => {
+            if (
+              !src ||
+              src.rebelHeld ||
+              busyOriginIds.has(src.id) ||
+              src.siege ||
+              battleMap.has(src.id) ||
+              !isTerritoryCoastal(src)
+            ) {
+              return false;
+            }
+            const sendable = Math.floor(src.garrison - getReserveForProvince(src));
+            if (sendable + currentIncoming < minRequiredPool) return false;
+            return canCrossBySeaWithoutViolatingNeutralLand({
+              fromCoords: src.centroid,
+              toCoords: rebelTerr.centroid,
+              fromId: src.id,
+              toId: rebelId,
+              moverNationId: playerNationId,
+              territories: workingTerritories,
+              nations,
+              relations,
+              wars,
+              navalFleets,
+            });
+          })
+          .map((src) => ({
+            terr: src,
+            sendable: Math.floor(src.garrison - getReserveForProvince(src)),
+            dist: sphericalDegDist(src.centroid, rebelTerr.centroid),
+          }))
+          .sort((a, b) => a.dist - b.dist || b.sendable - a.sendable)[0];
+
+        if (coastalDonor) {
+          dispatchMovement({
+            fromId: coastalDonor.terr.id,
+            toId: rebelId,
+            troops: coastalDonor.sendable,
+            hops: [rebelId],
+            isAttack: true,
+            isNaval: true,
+            fromCoords: coastalDonor.terr.centroid,
+          });
+          summaryLabels.push(`${rebelTerr.name} denizden isyan bastırma`);
+        }
+      }
+    }
+  }
 
   // =========================================================================
   // PRIORITY 2 & 3: Reclaim Lost Cores, Single-Province Offensives & Multi-Province Pincer Attacks (Kıskaç Harekatı)
   // =========================================================================
+  if (enemyIds.size > 0) {
   const playerTierMod = 1 + getNationModernizedTier(playerNation) * 0.1;
   const offensiveCandidates: {
     fromId: string;
@@ -791,46 +1046,9 @@ export function evaluatePlayerAiCommander(
     score: number;
   }[] = [];
 
-  // PRIORITY 1b (v1.7.0 Ülkesiz/Barışsız isyan): crush insurgent-held HOME provinces first —
-  // they are legally ours, so no war / enemy set is involved; the arrival opens a suppression siege.
-  for (const rebelId of playerTerrIds) {
-    const rebelTerr = workingTerritories[rebelId];
-    if (!rebelTerr?.rebelHeld) continue;
-    if (rebelTerr.siege?.attackerId === playerNationId || battleMap.has(rebelId)) continue;
-    const rebelEffDef =
-      Math.max(400, rebelTerr.garrison) * computeTerrainDefenseMultiplier(rebelTerr);
-    if (
-      (incomingPlayerTroopsByTarget[rebelId] || 0) >=
-      Math.max(2200, rebelEffDef * 1.3)
-    ) {
-      continue;
-    }
-    for (const srcId of rebelTerr.neighbors) {
-      const src = workingTerritories[srcId];
-      if (
-        !src ||
-        src.ownerId !== playerNationId ||
-        src.rebelHeld ||
-        busyOriginIds.has(srcId) ||
-        src.siege ||
-        battleMap.has(srcId)
-      ) {
-        continue;
-      }
-      const sendable = Math.floor(src.garrison - getReserveForProvince(src, rebelId));
-      if (sendable < Math.max(stanceProfile.minSendable, Math.round(rebelEffDef * 1.2))) continue;
-      offensiveCandidates.push({
-        fromId: srcId,
-        toId: rebelId,
-        sendTroops: sendable,
-        score: 40000 - sendable * 0.01,
-      });
-    }
-  }
-
   for (const srcId of playerTerrIds) {
     const src = workingTerritories[srcId];
-    if (!src || busyOriginIds.has(srcId) || src.siege || battleMap.has(srcId)) continue;
+    if (!src || src.rebelHeld || busyOriginIds.has(srcId) || src.siege || battleMap.has(srcId)) continue;
 
     for (const nbId of src.neighbors) {
       const enemyTerr = workingTerritories[nbId];
@@ -973,7 +1191,7 @@ export function evaluatePlayerAiCommander(
       const availableNeighborDonors = enemyTarget.neighbors
         .map((nId) => workingTerritories[nId])
         .filter((t): t is Territory => {
-          if (!t || t.ownerId !== playerNationId) return false;
+          if (!t || t.ownerId !== playerNationId || t.rebelHeld) return false;
           if (busyOriginIds.has(t.id) || t.siege || battleMap.has(t.id)) return false;
           const straitCheck = checkStraitMilitaryBlockade({
             fromId: t.id,
@@ -1065,7 +1283,7 @@ export function evaluatePlayerAiCommander(
     const idleInteriorReserves = playerTerrIds
       .map((id) => workingTerritories[id])
       .filter((t): t is Territory => {
-        if (!t || busyOriginIds.has(t.id) || t.siege || battleMap.has(t.id)) {
+        if (!t || t.rebelHeld || busyOriginIds.has(t.id) || t.siege || battleMap.has(t.id)) {
           return false;
         }
         const touchesRelevantEnemy = t.neighbors.some((nId) => {
@@ -1463,6 +1681,7 @@ export function evaluatePlayerAiCommander(
         .filter((t): t is Territory => {
           if (
             !t ||
+            t.rebelHeld ||
             busyOriginIds.has(t.id) ||
             t.siege ||
             battleMap.has(t.id) ||
@@ -1539,6 +1758,7 @@ export function evaluatePlayerAiCommander(
         }
       }
     }
+  }
   }
 
   const navalCount = navalResult?.navalActionCount || 0;

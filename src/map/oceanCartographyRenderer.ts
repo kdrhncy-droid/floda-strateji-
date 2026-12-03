@@ -13,6 +13,8 @@ export interface SeaLabelDef {
   angleDeg?: number;
   letterSpacing?: number;
   sizeScale?: number;
+  minZoom?: number;
+  maxZoom?: number;
 }
 
 export interface CompassRoseDef {
@@ -86,51 +88,56 @@ export const OCEAN_AND_SEA_LABELS: SeaLabelDef[] = [
     sizeScale: 0.86,
   },
 
-  // Regional Historic & Strategic Seas (Tier 2)
+  // Regional Historic & Strategic Seas (Tier 2 — curated non-overlapping basins)
   {
     id: 'sea_mediterranean',
     name: 'AKDENİZ',
-    coords: [17.8, 34.3],
+    coords: [15.4, 34.8],
     tier: 'SEA',
-    angleDeg: -5,
-    letterSpacing: 2.2,
-    sizeScale: 1.0,
+    angleDeg: -4,
+    letterSpacing: 2.0,
+    sizeScale: 0.94,
+    minZoom: 1.7,
   },
   {
     id: 'sea_black',
     name: 'KARADENİZ',
-    coords: [34.1, 43.2],
+    coords: [34.2, 43.3],
     tier: 'SEA',
     angleDeg: -2,
-    letterSpacing: 1.4,
-    sizeScale: 0.86,
+    letterSpacing: 1.2,
+    sizeScale: 0.78,
+    minZoom: 1.8,
   },
   {
     id: 'sea_aegean',
     name: 'EGE DENİZİ',
-    coords: [25.1, 38.0],
+    coords: [25.0, 37.7],
     tier: 'SEA',
     angleDeg: -10,
-    letterSpacing: 0.9,
-    sizeScale: 0.64,
+    letterSpacing: 0.75,
+    sizeScale: 0.56,
+    minZoom: 2.15,
   },
   {
     id: 'sea_adriatic',
     name: 'ADRİYATİK',
-    coords: [15.8, 42.5],
+    coords: [15.5, 43.2],
     tier: 'SEA',
     angleDeg: 35,
-    letterSpacing: 0.7,
-    sizeScale: 0.62,
+    letterSpacing: 0.65,
+    sizeScale: 0.54,
+    minZoom: 2.4,
   },
   {
     id: 'sea_red',
     name: 'KIZILDENİZ',
-    coords: [38.3, 20.6],
+    coords: [38.4, 20.5],
     tier: 'SEA',
     angleDeg: 58,
-    letterSpacing: 0.8,
-    sizeScale: 0.64,
+    letterSpacing: 0.75,
+    sizeScale: 0.58,
+    minZoom: 2.15,
   },
   {
     id: 'sea_persian',
@@ -138,8 +145,9 @@ export const OCEAN_AND_SEA_LABELS: SeaLabelDef[] = [
     coords: [51.3, 26.8],
     tier: 'SEA',
     angleDeg: 28,
-    letterSpacing: 0.8,
-    sizeScale: 0.62,
+    letterSpacing: 0.75,
+    sizeScale: 0.56,
+    minZoom: 2.25,
   },
   {
     id: 'sea_caspian',
@@ -147,8 +155,9 @@ export const OCEAN_AND_SEA_LABELS: SeaLabelDef[] = [
     coords: [51.0, 41.5],
     tier: 'SEA',
     angleDeg: -74,
-    letterSpacing: 0.9,
-    sizeScale: 0.68,
+    letterSpacing: 0.85,
+    sizeScale: 0.66,
+    minZoom: 1.85,
   },
   {
     id: 'sea_baltic',
@@ -156,8 +165,9 @@ export const OCEAN_AND_SEA_LABELS: SeaLabelDef[] = [
     coords: [19.5, 57.3],
     tier: 'SEA',
     angleDeg: -24,
-    letterSpacing: 1.0,
-    sizeScale: 0.68,
+    letterSpacing: 0.95,
+    sizeScale: 0.66,
+    minZoom: 1.85,
   },
   {
     id: 'sea_north',
@@ -165,8 +175,9 @@ export const OCEAN_AND_SEA_LABELS: SeaLabelDef[] = [
     coords: [3.2, 56.6],
     tier: 'SEA',
     angleDeg: -8,
-    letterSpacing: 1.1,
-    sizeScale: 0.76,
+    letterSpacing: 1.0,
+    sizeScale: 0.74,
+    minZoom: 1.75,
   },
   {
     id: 'sea_biscay',
@@ -174,26 +185,29 @@ export const OCEAN_AND_SEA_LABELS: SeaLabelDef[] = [
     coords: [-5.4, 45.4],
     tier: 'SEA',
     angleDeg: -8,
-    letterSpacing: 0.9,
-    sizeScale: 0.7,
+    letterSpacing: 0.85,
+    sizeScale: 0.68,
+    minZoom: 1.9,
   },
   {
     id: 'sea_arabian',
     name: 'ARAP DENİZİ',
-    coords: [64.0, 14.5],
+    coords: [64.5, 14.8],
     tier: 'SEA',
     angleDeg: -6,
-    letterSpacing: 1.9,
-    sizeScale: 0.95,
+    letterSpacing: 1.75,
+    sizeScale: 0.9,
+    minZoom: 1.75,
   },
   {
     id: 'sea_bengal',
     name: 'BENGAL KÖRFEZİ',
-    coords: [88.5, 13.5],
+    coords: [89.0, 13.5],
     tier: 'SEA',
     angleDeg: 0,
-    letterSpacing: 1.6,
-    sizeScale: 0.9,
+    letterSpacing: 1.5,
+    sizeScale: 0.86,
+    minZoom: 1.75,
   },
   {
     id: 'sea_south_china',
@@ -201,8 +215,9 @@ export const OCEAN_AND_SEA_LABELS: SeaLabelDef[] = [
     coords: [114.2, 12.6],
     tier: 'SEA',
     angleDeg: -22,
-    letterSpacing: 1.6,
-    sizeScale: 0.88,
+    letterSpacing: 1.5,
+    sizeScale: 0.84,
+    minZoom: 1.75,
   },
   {
     id: 'sea_japan',
@@ -210,8 +225,9 @@ export const OCEAN_AND_SEA_LABELS: SeaLabelDef[] = [
     coords: [135.5, 41.5],
     tier: 'SEA',
     angleDeg: -34,
-    letterSpacing: 1.2,
-    sizeScale: 0.78,
+    letterSpacing: 1.15,
+    sizeScale: 0.74,
+    minZoom: 1.85,
   },
   {
     id: 'sea_caribbean',
@@ -219,8 +235,9 @@ export const OCEAN_AND_SEA_LABELS: SeaLabelDef[] = [
     coords: [-75.5, 15.2],
     tier: 'SEA',
     angleDeg: -6,
-    letterSpacing: 1.6,
-    sizeScale: 0.88,
+    letterSpacing: 1.45,
+    sizeScale: 0.84,
+    minZoom: 1.75,
   },
   {
     id: 'sea_mexico',
@@ -228,10 +245,10 @@ export const OCEAN_AND_SEA_LABELS: SeaLabelDef[] = [
     coords: [-90.2, 25.1],
     tier: 'SEA',
     angleDeg: 0,
-    letterSpacing: 1.3,
-    sizeScale: 0.82,
+    letterSpacing: 1.25,
+    sizeScale: 0.78,
+    minZoom: 1.75,
   },
-  // ---- v1.7.0 Dünya Haritası Düzeltmeleri: tamamlayıcı deniz / körfez bölge isimleri ----
   {
     id: 'ocean_southern',
     name: 'GÜNEY OKYANUSU',
@@ -244,65 +261,22 @@ export const OCEAN_AND_SEA_LABELS: SeaLabelDef[] = [
   {
     id: 'sea_levant',
     name: 'LEVANT DENİZİ',
-    coords: [32.0, 33.3],
+    coords: [32.4, 33.4],
     tier: 'SEA',
-    angleDeg: -32,
-    letterSpacing: 1.6,
-    sizeScale: 0.8,
-  },
-  {
-    id: 'sea_tyrrhenian',
-    name: 'TİREN DENİZİ',
-    coords: [12.5, 39.8],
-    tier: 'SEA',
-    angleDeg: -18,
-    letterSpacing: 1.6,
+    angleDeg: -26,
+    letterSpacing: 1.25,
     sizeScale: 0.72,
-  },
-  {
-    id: 'sea_ionian',
-    name: 'İYON DENİZİ',
-    coords: [18.8, 36.6],
-    tier: 'SEA',
-    angleDeg: 70,
-    letterSpacing: 1.5,
-    sizeScale: 0.7,
-  },
-  {
-    id: 'sea_oman',
-    name: 'UMMAN DENİZİ',
-    coords: [61.5, 22.5],
-    tier: 'SEA',
-    angleDeg: -28,
-    letterSpacing: 1.8,
-    sizeScale: 0.85,
+    minZoom: 2.1,
   },
   {
     id: 'gulf_aden',
     name: 'ADEN KÖRFEZİ',
     coords: [47.5, 13.0],
     tier: 'SEA',
-    angleDeg: 48,
-    letterSpacing: 1.5,
-    sizeScale: 0.7,
-  },
-  {
-    id: 'sea_andaman',
-    name: 'ANDAMAN DENİZİ',
-    coords: [95.5, 13.0],
-    tier: 'SEA',
-    angleDeg: -30,
-    letterSpacing: 1.6,
-    sizeScale: 0.8,
-  },
-  {
-    id: 'sea_yellow',
-    name: 'SARI DENİZ',
-    coords: [123.5, 35.5],
-    tier: 'SEA',
-    angleDeg: 20,
-    letterSpacing: 1.6,
-    sizeScale: 0.75,
+    angleDeg: 32,
+    letterSpacing: 1.25,
+    sizeScale: 0.62,
+    minZoom: 2.25,
   },
   {
     id: 'sea_okhotsk',
@@ -310,8 +284,9 @@ export const OCEAN_AND_SEA_LABELS: SeaLabelDef[] = [
     coords: [148, 55],
     tier: 'SEA',
     angleDeg: -8,
-    letterSpacing: 1.8,
-    sizeScale: 0.85,
+    letterSpacing: 1.6,
+    sizeScale: 0.8,
+    minZoom: 1.85,
   },
   {
     id: 'sea_bering',
@@ -319,17 +294,19 @@ export const OCEAN_AND_SEA_LABELS: SeaLabelDef[] = [
     coords: [-178, 58],
     tier: 'SEA',
     angleDeg: 0,
-    letterSpacing: 1.8,
-    sizeScale: 0.85,
+    letterSpacing: 1.6,
+    sizeScale: 0.8,
+    minZoom: 1.85,
   },
   {
     id: 'sea_philippine',
     name: 'FİLİPİN DENİZİ',
     coords: [133, 17],
     tier: 'SEA',
-    angleDeg: 80,
-    letterSpacing: 1.7,
-    sizeScale: 0.8,
+    angleDeg: 75,
+    letterSpacing: 1.5,
+    sizeScale: 0.76,
+    minZoom: 1.9,
   },
   {
     id: 'gulf_guinea',
@@ -337,8 +314,9 @@ export const OCEAN_AND_SEA_LABELS: SeaLabelDef[] = [
     coords: [-2.0, 2.5],
     tier: 'SEA',
     angleDeg: 0,
-    letterSpacing: 1.8,
-    sizeScale: 0.85,
+    letterSpacing: 1.6,
+    sizeScale: 0.82,
+    minZoom: 1.8,
   },
   {
     id: 'gulf_hudson',
@@ -346,8 +324,9 @@ export const OCEAN_AND_SEA_LABELS: SeaLabelDef[] = [
     coords: [-85, 60],
     tier: 'SEA',
     angleDeg: 0,
-    letterSpacing: 1.5,
-    sizeScale: 0.72,
+    letterSpacing: 1.4,
+    sizeScale: 0.7,
+    minZoom: 1.85,
   },
   {
     id: 'sea_labrador',
@@ -355,8 +334,9 @@ export const OCEAN_AND_SEA_LABELS: SeaLabelDef[] = [
     coords: [-55, 57],
     tier: 'SEA',
     angleDeg: -40,
-    letterSpacing: 1.7,
-    sizeScale: 0.8,
+    letterSpacing: 1.5,
+    sizeScale: 0.76,
+    minZoom: 1.9,
   },
   {
     id: 'gulf_alaska',
@@ -364,8 +344,9 @@ export const OCEAN_AND_SEA_LABELS: SeaLabelDef[] = [
     coords: [-145, 56],
     tier: 'SEA',
     angleDeg: 25,
-    letterSpacing: 1.7,
-    sizeScale: 0.8,
+    letterSpacing: 1.5,
+    sizeScale: 0.76,
+    minZoom: 1.9,
   },
   {
     id: 'sea_coral',
@@ -373,8 +354,9 @@ export const OCEAN_AND_SEA_LABELS: SeaLabelDef[] = [
     coords: [155, -18],
     tier: 'SEA',
     angleDeg: 15,
-    letterSpacing: 1.8,
-    sizeScale: 0.85,
+    letterSpacing: 1.6,
+    sizeScale: 0.8,
+    minZoom: 1.85,
   },
   {
     id: 'sea_tasman',
@@ -382,44 +364,39 @@ export const OCEAN_AND_SEA_LABELS: SeaLabelDef[] = [
     coords: [160, -38],
     tier: 'SEA',
     angleDeg: -35,
-    letterSpacing: 1.7,
-    sizeScale: 0.8,
+    letterSpacing: 1.5,
+    sizeScale: 0.76,
+    minZoom: 1.85,
   },
   {
     id: 'sea_java',
     name: 'JAVA DENİZİ',
-    coords: [110, -5],
+    coords: [110.5, -5.2],
     tier: 'SEA',
-    angleDeg: -50,
-    letterSpacing: 1.5,
-    sizeScale: 0.7,
-  },
-  {
-    id: 'sea_argentina',
-    name: 'ARJANTİN DENİZİ',
-    coords: [-55, -40],
-    tier: 'SEA',
-    angleDeg: 60,
-    letterSpacing: 1.7,
-    sizeScale: 0.8,
+    angleDeg: -14,
+    letterSpacing: 1.25,
+    sizeScale: 0.62,
+    minZoom: 2.35,
   },
   {
     id: 'sea_marmara',
     name: 'MARMARA DENİZİ',
     coords: [28.0, 40.75],
     tier: 'COASTAL',
-    angleDeg: -14,
-    letterSpacing: 1.2,
-    sizeScale: 0.9,
+    angleDeg: -12,
+    letterSpacing: 0.9,
+    sizeScale: 0.76,
+    minZoom: 3.35,
   },
   {
     id: 'sea_azov',
     name: 'AZAK DENİZİ',
-    coords: [37.0, 46.4],
+    coords: [36.9, 46.2],
     tier: 'COASTAL',
     angleDeg: 0,
-    letterSpacing: 1.2,
-    sizeScale: 0.9,
+    letterSpacing: 0.9,
+    sizeScale: 0.78,
+    minZoom: 3.35,
   },
 ];
 
@@ -967,6 +944,103 @@ function strokeSoftCoastalShelfBands(
  *   (#2c475a -> #38586d) across the Aegean, Adriatic, Azov, Channel, Northern Caspian, and all coasts.
  * - Subtle winter polar ice shelf and understated low-contrast ocean watermarks.
  */
+export interface PlacedSeaLabel {
+  label: SeaLabelDef;
+  x: number;
+  y: number;
+  fontPx: number;
+  spacingPx: number;
+  alpha: number;
+  box: { minX: number; minY: number; maxX: number; maxY: number };
+}
+
+/**
+ * Selects & lays out ocean/sea watermarks with strict rotated bounding-box
+ * collision avoidance so no two sea labels ever overlap at any zoom level.
+ */
+export function selectNonOverlappingSeaLabels(
+  labels: ReadonlyArray<SeaLabelDef>,
+  projection: GeoProjection,
+  zoomK: number
+): PlacedSeaLabel[] {
+  const safeK = Math.max(0.5, zoomK);
+  const invK = 1 / safeK;
+  const padWorld = 3.5 * invK;
+
+  // Higher priority for regional/coastal basins once zoomed in so global ocean tags yield cleanly
+  const tierPriority = (t: SeaLabelDef['tier']) =>
+    safeK >= 2.5 ? (t === 'COASTAL' ? 0 : t === 'SEA' ? 1 : 2) : t === 'OCEAN' ? 0 : t === 'SEA' ? 1 : 2;
+
+  const candidates = [...labels].sort((a, b) => tierPriority(a.tier) - tierPriority(b.tier));
+  const placed: PlacedSeaLabel[] = [];
+
+  for (const lbl of candidates) {
+    const isOcean = lbl.tier === 'OCEAN';
+    const isCoastalSea = lbl.tier === 'COASTAL';
+    const minZ = lbl.minZoom ?? (isCoastalSea ? 3.2 : isOcean ? 0 : 1.75);
+    const maxZ = lbl.maxZoom ?? (isOcean ? 2.95 : 99);
+    if (safeK < minZ || safeK > maxZ) continue;
+
+    const pt = projection(lbl.coords);
+    if (!pt) continue;
+
+    const scale = lbl.sizeScale ?? 1.0;
+    const baseFontPx = isOcean
+      ? Math.max(6.0, Math.min(11.6, 10.2 * invK * Math.sqrt(safeK)))
+      : isCoastalSea
+      ? Math.max(2.6, Math.min(5.2, 6.4 * invK * Math.pow(safeK, 0.28) * 0.8))
+      : Math.max(3.2, Math.min(6.8, 6.8 * invK * Math.pow(safeK, 0.28)));
+    const fontPx = baseFontPx * scale;
+    const spacingPx = (lbl.letterSpacing || 1.2) * invK * (isOcean ? 1.05 : 0.62);
+
+    const alpha = isOcean
+      ? Math.max(0.09, Math.min(0.21, 0.25 - safeK * 0.036))
+      : isCoastalSea
+      ? Math.max(0.12, Math.min(0.25, (safeK - 3.0) * 0.14))
+      : Math.max(0.1, Math.min(0.22, (safeK - 1.55) * 0.16));
+
+    // Conservative rotated AABB around spaced serif text
+    const charCount = Math.max(1, lbl.name.length);
+    const textW = charCount * fontPx * 0.72 + Math.max(0, charCount - 1) * spacingPx;
+    const textH = fontPx * 1.25;
+    const rad = ((lbl.angleDeg || 0) * Math.PI) / 180;
+    const cos = Math.abs(Math.cos(rad));
+    const sin = Math.abs(Math.sin(rad));
+    const halfW = (textW * cos + textH * sin) * 0.5 + padWorld;
+    const halfH = (textW * sin + textH * cos) * 0.5 + padWorld;
+
+    const box = {
+      minX: pt[0] - halfW,
+      maxX: pt[0] + halfW,
+      minY: pt[1] - halfH,
+      maxY: pt[1] + halfH,
+    };
+
+    const collides = placed.some(
+      (p) =>
+        !(
+          box.maxX <= p.box.minX ||
+          box.minX >= p.box.maxX ||
+          box.maxY <= p.box.minY ||
+          box.minY >= p.box.maxY
+        )
+    );
+    if (collides) continue;
+
+    placed.push({
+      label: lbl,
+      x: pt[0],
+      y: pt[1],
+      fontPx,
+      spacingPx,
+      alpha,
+      box,
+    });
+  }
+
+  return placed;
+}
+
 export function renderCartographicOceanLayer(params: {
   ctx: CanvasRenderingContext2D;
   width: number;
@@ -1042,45 +1116,24 @@ export function renderCartographicOceanLayer(params: {
       );
     }
 
-    // 4. Understated Low-Contrast Sea & Ocean Watermark Labels (zero clutter)
+    // 4. Understated Low-Contrast Sea & Ocean Watermark Labels (zero overlaps enforced)
+    const placedLabels = selectNonOverlappingSeaLabels(
+      OCEAN_AND_SEA_LABELS,
+      projection,
+      transform.k
+    );
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    for (const lbl of OCEAN_AND_SEA_LABELS) {
-      const isOcean = lbl.tier === 'OCEAN';
-      const isCoastalSea = lbl.tier === 'COASTAL';
-      if (isCoastalSea ? transform.k < 3.0 : !isOcean && transform.k < 1.75) continue;
-      if (isOcean && transform.k > 3.6) continue;
-
-      const pt = projection(lbl.coords);
-      if (!pt) continue;
-
-      const scale = lbl.sizeScale ?? 1.0;
-      const baseFontPx = isOcean
-        ? Math.max(6.0, Math.min(11.6, 10.2 * invK * Math.sqrt(transform.k)))
-        : isCoastalSea
-        ? Math.max(3.2, Math.min(6.2, 7.2 * invK * Math.pow(transform.k, 0.3) * 0.82))
-        : Math.max(3.6, Math.min(7.6, 7.2 * invK * Math.pow(transform.k, 0.3)));
-      const fontPx = baseFontPx * scale;
-
-      const alpha = isOcean
-        ? Math.max(0.09, Math.min(0.21, 0.25 - transform.k * 0.036))
-        : isCoastalSea
-        ? Math.max(0.12, Math.min(0.26, (transform.k - 2.8) * 0.14))
-        : Math.max(0.1, Math.min(0.22, (transform.k - 1.6) * 0.16));
-
+    for (const item of placedLabels) {
       ctx.save();
-      ctx.translate(pt[0], pt[1]);
-      if (lbl.angleDeg) {
-        ctx.rotate((lbl.angleDeg * Math.PI) / 180);
+      ctx.translate(item.x, item.y);
+      if (item.label.angleDeg) {
+        ctx.rotate((item.label.angleDeg * Math.PI) / 180);
       }
-      ctx.font = `italic 600 ${fontPx}px "Cinzel", Georgia, "Times New Roman", serif`;
-      ctx.fillStyle = `rgba(162, 192, 214, ${alpha})`;
-      drawSpacedCenteredText(
-        ctx,
-        lbl.name,
-        (lbl.letterSpacing || 1.3) * invK * (isOcean ? 1.05 : 0.65)
-      );
+      ctx.font = `italic 600 ${item.fontPx}px "Cinzel", Georgia, "Times New Roman", serif`;
+      ctx.fillStyle = `rgba(162, 192, 214, ${item.alpha})`;
+      drawSpacedCenteredText(ctx, item.label.name, item.spacingPx);
       ctx.restore();
     }
     ctx.restore();

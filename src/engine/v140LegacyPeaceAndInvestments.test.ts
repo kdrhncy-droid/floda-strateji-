@@ -855,11 +855,11 @@ test('Unified Permanent Investments: Capital Development, Military Academy (Atta
   );
   assert.equal(
     postCapMods.taxEfficiencyBonusPct,
-    preCapMods.taxEfficiencyBonusPct + 1.5
+    Number((preCapMods.taxEfficiencyBonusPct + 0.8).toFixed(2))
   );
   assert.equal(
     postCapMods.productionTradeBonusPct,
-    preCapMods.productionTradeBonusPct + 1.5
+    Number((preCapMods.productionTradeBonusPct + 0.8).toFixed(2))
   );
   assert.equal(
     postCapMods.researchCapBonus,

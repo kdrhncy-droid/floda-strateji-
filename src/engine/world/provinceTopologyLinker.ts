@@ -360,7 +360,7 @@ export function linkWorldProvinceGraph(params: {
     });
   });
 
-  // 4. Explicit Strategic World Straits + Injected Island Sea Corridors + Maritime fallback
+  // 4. Explicit Strategic World Straits + Injected Island Sea Corridors + Major Island Maritime Bridges
   STRATEGIC_STRAITS.forEach((st) => {
     st.crossingEdges.forEach(([a, b]) => linkProvinces(a, b));
   });
@@ -370,6 +370,37 @@ export function linkWorldProvinceGraph(params: {
       territories[isl.id].isCoastal = true;
     }
   }
+
+  // Explicit maritime sea corridors for multi-province islands that have >= 2 internal neighbors
+  // (Cyprus, Iceland, Australia, New Zealand, Hispaniola, Jamaica, Puerto Rico)
+  const MAJOR_ISLAND_MARITIME_BRIDGES: ReadonlyArray<[string, string]> = [
+    // Cyprus <-> Anatolia, Rhodes, Levant
+    ['90160', '792_MER'],
+    ['90160', '792_ANT'],
+    ['196_LMS', '300_RHO'],
+    ['196', '760_LTK'],
+    // Iceland <-> Faroe Islands & Greenland
+    ['352_EGS', '208_TOR'],
+    ['352_ISA', '304_ITQ'],
+    // Australia <-> Papua New Guinea, Timor, New Zealand
+    ['036_WEI', '598_DAR3'],
+    ['036_WEI', '598'],
+    ['036_DRW', '626_LOS'],
+    ['036_DRW', '626'],
+    ['036', '554_AKL'],
+    // New Zealand <-> New Caledonia & Australia
+    ['554_WHG', '540'],
+    ['554_WHG', '036'],
+    // Caribbean: Hispaniola, Jamaica, Puerto Rico <-> Cuba & South America
+    ['332_JER', '192_GAO'],
+    ['332_JER', '388'],
+    ['388', '192_GRM'],
+    ['388_OCJ', '192_SCU'],
+    ['630_MAY', '214_LRM'],
+    ['630_MAY', '214'],
+    ['630_PSE', '862_COR2'],
+  ];
+  MAJOR_ISLAND_MARITIME_BRIDGES.forEach(([a, b]) => linkProvinces(a, b));
 
   const allProvIds = Object.keys(territories);
   allProvIds.forEach((pId) => {
@@ -389,6 +420,61 @@ export function linkWorldProvinceGraph(params: {
         .forEach((item) => linkProvinces(pId, item.otherId));
     }
   });
+
+  // 5. Final connected-component guarantee: ensure zero disconnected island clusters remain anywhere on the map
+  const visitedAll = new Set<string>();
+  const components: string[][] = [];
+  for (const pId of allProvIds) {
+    if (visitedAll.has(pId)) continue;
+    const comp: string[] = [];
+    const q = [pId];
+    visitedAll.add(pId);
+    while (q.length > 0) {
+      const cur = q.shift()!;
+      comp.push(cur);
+      for (const nb of territories[cur]?.neighbors || []) {
+        if (territories[nb] && !visitedAll.has(nb)) {
+          visitedAll.add(nb);
+          q.push(nb);
+        }
+      }
+    }
+    components.push(comp);
+  }
+  if (components.length > 1) {
+    components.sort((a, b) => b.length - a.length);
+    const mainSet = new Set(components[0]);
+    const mainCoastal = components[0].filter((id) => territories[id]?.isCoastal);
+    const mainPool = mainCoastal.length > 0 ? mainCoastal : components[0];
+    for (let i = 1; i < components.length; i++) {
+      const comp = components[i];
+      const compCoastal = comp.filter((id) => territories[id]?.isCoastal);
+      const compPool = compCoastal.length > 0 ? compCoastal : comp;
+      let bestA = '';
+      let bestB = '';
+      let bestDistSq = Infinity;
+      for (const a of compPool) {
+        const cA = territories[a].centroid;
+        for (const b of mainPool) {
+          if (mainSet.has(a)) continue;
+          const cB = territories[b].centroid;
+          const dSq = (cA[0] - cB[0]) ** 2 + (cA[1] - cB[1]) ** 2;
+          if (dSq < bestDistSq) {
+            bestDistSq = dSq;
+            bestA = a;
+            bestB = b;
+          }
+        }
+      }
+      if (bestA && bestB) {
+        linkProvinces(bestA, bestB);
+        for (const id of comp) {
+          mainSet.add(id);
+          if (territories[id]?.isCoastal) mainPool.push(id);
+        }
+      }
+    }
+  }
 }
 
 /**

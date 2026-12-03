@@ -1,0 +1,492 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as nodeModule from 'node:module';
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { Window } from 'happy-dom';
+import {
+  computeMapUnitScale,
+  getMapLabelThresholds,
+  shouldRenderConstructionBadgeOnMap,
+} from '../../map/labels/mapLabelPolicy';
+import { computeProductionBadgeLayout } from '../../map/productionBadgeRenderer';
+import {
+  findMarchingArmyAtScreenPoint,
+  findProvinceArmyPlateAtScreenPoint,
+} from '../../map/armyHitTest';
+import type { GeoProjection } from 'd3-geo';
+import {
+  ArmyMovement,
+  IncomingDiplomaticOffer,
+  Nation,
+  Territory,
+} from '../../types/game';
+
+function ensureDom() {
+  const g = globalThis as Record<string, unknown>;
+  if (g.__flodaParchmentDomReady) return;
+
+  const regHooks = (
+    nodeModule as unknown as {
+      registerHooks?: (hooks: {
+        load: (
+          url: string,
+          context: unknown,
+          nextLoad: (u: string, c: unknown) => unknown
+        ) => unknown;
+      }) => void;
+    }
+  ).registerHooks;
+  if (regHooks) {
+    regHooks({
+      load(url, context, nextLoad) {
+        if (
+          /\.(?:jpg|jpeg|png|webp|gif|svg|mp3|ogg|wav|css)(?:\?.*)?$/i.test(
+            url
+          )
+        ) {
+          return {
+            format: 'module',
+            shortCircuit: true,
+            source: `export default ${JSON.stringify(url)};`,
+          };
+        }
+        return nextLoad(url, context);
+      },
+    });
+  }
+
+  if (typeof globalThis.document === 'undefined') {
+    const win = new Window({
+      url: 'http://localhost:3000/',
+      width: 430,
+      height: 932,
+    });
+    g.window = win;
+    g.document = win.document;
+    Object.defineProperty(g, 'navigator', {
+      value: win.navigator,
+      configurable: true,
+      writable: true,
+    });
+    g.HTMLElement = win.HTMLElement;
+    g.HTMLInputElement = win.HTMLInputElement;
+    g.HTMLButtonElement = win.HTMLButtonElement;
+    g.SVGElement = win.SVGElement;
+    g.Node = win.Node;
+    g.Event = win.Event;
+    g.MouseEvent = win.MouseEvent;
+    g.KeyboardEvent = win.KeyboardEvent;
+    g.CustomEvent = win.CustomEvent;
+    g.localStorage = win.localStorage;
+  }
+
+  g.__flodaParchmentDomReady = true;
+}
+
+test('Construction map badges follow army computeMapUnitScale, are compact, and hide outside construction mode', () => {
+  const zFar = computeProductionBadgeLayout({
+    sx: 300,
+    sy: 200,
+    count: 1,
+    zoomK: 4.5,
+  });
+  const zMid = computeProductionBadgeLayout({
+    sx: 300,
+    sy: 200,
+    count: 1,
+    zoomK: 11.5,
+  });
+  const zDeep = computeProductionBadgeLayout({
+    sx: 300,
+    sy: 200,
+    count: 1,
+    zoomK: 24.0,
+  });
+
+  assert.ok(zMid.size < 20, `Expected mid-zoom badge size < 20, got ${zMid.size}`);
+  assert.ok(
+    zFar.size < zMid.size,
+    `Expected zoomed-out badge (${zFar.size}) < mid-zoom badge (${zMid.size})`
+  );
+  assert.ok(
+    computeMapUnitScale(24.0) < computeMapUnitScale(11.5),
+    'Army deep-zoom scale should gently shrink past knee'
+  );
+  assert.ok(
+    zDeep.size < zMid.size,
+    `Expected deep-zoom badge (${zDeep.size}) < mid-zoom badge (${zMid.size})`
+  );
+  assert.equal(shouldRenderConstructionBadgeOnMap(8.0, false), false);
+  assert.equal(shouldRenderConstructionBadgeOnMap(8.0, true), true);
+  assert.equal(shouldRenderConstructionBadgeOnMap(1.5, true), true);
+});
+
+test('Stacked province armies and marching armies stack downward (alt alta) in hit-testing', () => {
+  const projection = ((coords: [number, number]): [number, number] =>
+    coords) as unknown as GeoProjection;
+  const transform = { k: 10.0, x: 0, y: 0 };
+  const unitScale = computeMapUnitScale(transform.k);
+  const stackStepY = 20.5;
+  const labelThresholds = getMapLabelThresholds('BALANCED', false);
+  const armyThresholds = {
+    playerArmyMinZoom: 4.25,
+    enemyBorderArmyMinZoom: 4.25,
+    foreignArmyMinZoom: 4.65,
+  };
+
+  const playerNation: Nation = {
+    id: 'OTT',
+    name: 'Osmanlı',
+    flagCode: 'OTT',
+    color: '#b91c1c',
+    treasury: 5000,
+    stability: 80,
+    manpower: 20000,
+    researchPoints: 100,
+    unlockedTechs: [],
+    enactedReforms: [],
+    isPlayer: true,
+    capitalTerritoryId: 't1',
+    taxRate: 0.2,
+    warExhaustion: 0,
+    inflation: 0,
+    governmentType: 'MONARCHY',
+  } as unknown as Nation;
+
+  const t1: Territory = {
+    id: 't1',
+    name: 'Edirne',
+    ownerId: 'OTT',
+    population: 100000,
+    economyScore: 100,
+    garrison: 12000,
+    centroid: [50, 50],
+    neighbors: ['t2'],
+    isCoastal: false,
+    isCapital: true,
+    ownArmies: [
+      { id: 'army-top', troops: 6000, units: { infantry: 6000, armor: 0, airDrone: 0 } },
+      { id: 'army-below', troops: 6000, units: { infantry: 6000, armor: 0, airDrone: 0 } },
+    ],
+  } as unknown as Territory;
+
+  const t2: Territory = {
+    ...t1,
+    id: 't2',
+    name: 'Filibe',
+    garrison: 0,
+    isCapital: false,
+    centroid: [80, 50],
+    neighbors: ['t1'],
+    ownArmies: [],
+  };
+
+  const sx = 50 * transform.k;
+  const sy = 50 * transform.k;
+  const baseBadgeY = sy + Math.max(8, (18 * 0.5 + 1.5) * unitScale);
+  const belowStackY = baseBadgeY + stackStepY * unitScale;
+
+  const hitFirst = findProvinceArmyPlateAtScreenPoint({
+    clickX: sx,
+    clickY: baseBadgeY,
+    territories: { t1, t2 },
+    nations: { OTT: playerNation },
+    relations: {},
+    warEnemySet: new Set(),
+    playerNationId: 'OTT',
+    selectedTerritoryId: null,
+    mapMode: 'POLITICAL',
+    fogOfWarEnabled: false,
+    visibleTerritoryIds: new Set(['t1', 't2']),
+    projection,
+    transform,
+    labelThresholds,
+    armyThresholds,
+  });
+  assert.equal(hitFirst?.stackId, 'army-top');
+  assert.equal(hitFirst?.stackIndex, 0);
+
+  const hitSecond = findProvinceArmyPlateAtScreenPoint({
+    clickX: sx,
+    clickY: belowStackY,
+    territories: { t1, t2 },
+    nations: { OTT: playerNation },
+    relations: {},
+    warEnemySet: new Set(),
+    playerNationId: 'OTT',
+    selectedTerritoryId: null,
+    mapMode: 'POLITICAL',
+    fogOfWarEnabled: false,
+    visibleTerritoryIds: new Set(['t1', 't2']),
+    projection,
+    transform,
+    labelThresholds,
+    armyThresholds,
+  });
+  assert.equal(hitSecond?.stackId, 'army-below');
+  assert.equal(hitSecond?.stackIndex, 1);
+
+  const mv1: ArmyMovement = {
+    id: 'mv-1',
+    ownerId: 'OTT',
+    fromTerritoryId: 't1',
+    toTerritoryId: 't2',
+    troops: 4000,
+    units: { infantry: 4000, armor: 0, airDrone: 0 },
+    isAttack: false,
+    progress: 50,
+  };
+  const mv2: ArmyMovement = {
+    id: 'mv-2',
+    ownerId: 'OTT',
+    fromTerritoryId: 't1',
+    toTerritoryId: 't2',
+    troops: 5000,
+    units: { infantry: 5000, armor: 0, airDrone: 0 },
+    isAttack: false,
+    progress: 50,
+  };
+
+  const midScreenX = 65 * transform.k;
+  const midScreenY = 50 * transform.k;
+  const hitMarch2 = findMarchingArmyAtScreenPoint({
+    clickX: midScreenX,
+    clickY: midScreenY + 19 * unitScale,
+    movements: [mv1, mv2],
+    territories: { t1, t2 },
+    nations: { OTT: playerNation },
+    relations: {},
+    playerNationId: 'OTT',
+    fogOfWarEnabled: false,
+    visibleTerritoryIds: new Set(['t1', 't2']),
+    projection,
+    transform,
+    minArmyZoom: 4.25,
+  });
+  assert.equal(hitMarch2?.id, 'mv-2', 'Second marching army stacks downward below first');
+});
+
+test('ImperialParchmentHub consolidates advisors, legacy, advantages, supply threat, diplomacy, and treasury investments + triggers from TopHudBar', async () => {
+  ensureDom();
+
+  const { buildImperialParchmentAlerts, ImperialParchmentHub } = await import(
+    './ImperialParchmentHub'
+  );
+  const { TopHudBar } = await import('./TopHudBar');
+
+  const playerNation: Nation = {
+    id: 'OTT',
+    name: 'Osmanlı',
+    flagCode: 'OTT',
+    color: '#b91c1c',
+    treasury: 18500,
+    stability: 85,
+    manpower: 40000,
+    researchPoints: 500,
+    legacyPoints: 180,
+    techAdvantagePoints: 2,
+    unlockedTechs: ['tech_iron_arms'],
+    enactedReforms: [],
+    advisors: {},
+    isPlayer: true,
+    capitalTerritoryId: 't1',
+    taxRate: 0.2,
+    warExhaustion: 0,
+    inflation: 0,
+    governmentType: 'MONARCHY',
+  } as unknown as Nation;
+
+  const enemyNation: Nation = {
+    id: 'HUN',
+    name: 'Macaristan',
+    flagCode: 'HUN',
+    color: '#2563eb',
+    treasury: 3000,
+    stability: 70,
+    manpower: 15000,
+    researchPoints: 50,
+    unlockedTechs: [],
+    enactedReforms: [],
+    isPlayer: false,
+    capitalTerritoryId: 't2',
+    taxRate: 0.2,
+    warExhaustion: 0,
+    inflation: 0,
+    governmentType: 'MONARCHY',
+  } as unknown as Nation;
+
+  const t1: Territory = {
+    id: 't1',
+    name: 'Edirne',
+    ownerId: 'OTT',
+    population: 120000,
+    economyScore: 120,
+    garrison: 8000,
+    centroid: [26.5, 41.6],
+    neighbors: ['t2'],
+    isCoastal: false,
+    isCapital: true,
+  } as unknown as Territory;
+
+  const { calculateNationEconomy } = await import('../../engine/simulationEngine');
+  const playerEconomy = calculateNationEconomy(
+    playerNation,
+    { t1 },
+    { OTT: playerNation, HUN: enemyNation },
+    {},
+    []
+  );
+
+  const offer: IncomingDiplomaticOffer = {
+    id: 'offer-1',
+    fromNationId: 'HUN',
+    kind: 'TRADE',
+    message: 'Ticaret anlaşması teklif ediyor.',
+    createdTick: 45,
+    expiresTick: 120,
+  };
+
+  const summary = buildImperialParchmentAlerts({
+    playerNation,
+    playerNationId: 'OTT',
+    playerEconomy,
+    nations: { OTT: playerNation, HUN: enemyNation },
+    territories: { t1 },
+    relations: {},
+    wars: [],
+    navalFleets: [],
+    gameMode: 'EMPIRES_1440',
+    tick: 50,
+    supplyLineThreat: {
+      territoryId: 't1',
+      territoryName: 'Edirne',
+      severedProvincesCount: 3,
+      severedTroops: 9000,
+      isTrueSupplyCut: true,
+      warningText: 'Edirne ikmal hattı saldırı altında!',
+    },
+    activeNavalBlockadeAlert: null,
+    activeSupplyOverflowAlert: null,
+    activeEnemyWarJustificationAlert: null,
+    incomingOffers: [offer],
+    warJustifications: [],
+    postPeaceAssimilationPrompt: null,
+  });
+
+  const kinds = new Set(summary.items.map((i) => i.kind));
+  assert.ok(kinds.has('SUPPLY_LINE_THREAT'), 'Includes supply line threat');
+  assert.ok(kinds.has('DIPLOMATIC_OFFER'), 'Includes diplomatic offer');
+  assert.ok(kinds.has('MISSING_ADVISORS'), 'Includes missing advisors');
+  assert.ok(kinds.has('LEGACY_READY'), 'Includes ready civilization legacy');
+  assert.ok(kinds.has('TECH_ADVANTAGE_READY'), 'Includes tech advantage points');
+  assert.ok(kinds.has('IDLE_RESEARCH'), 'Includes idle research reminder');
+  assert.ok(kinds.has('PERMANENT_INVESTMENT'), 'Includes permanent national investment reminder');
+  assert.ok(kinds.has('TREASURY_DEVELOPMENT'), 'Includes rich-treasury development reminder');
+  assert.equal(summary.hasUrgent, true);
+
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+
+  let toggled = 0;
+  let openedAdvisors = 0;
+  let acceptedOfferId = '';
+
+  await act(async () => {
+    root.render(
+      React.createElement(
+        React.Fragment,
+        null,
+        React.createElement(TopHudBar, {
+          playerNation,
+          playerEconomy,
+          activeTab: 'NONE',
+          tick: 50,
+          speed: 1,
+          gameMode: 'EMPIRES_1440',
+          newsCount: 0,
+          isMusicPlaying: false,
+          onSetActiveTab: () => {},
+          onSetSpeed: () => {},
+          onTogglePause: () => {},
+          onOpenSystemModal: () => {},
+          onOpenNewsDrawer: () => {},
+          parchmentAlertCount: summary.totalCount,
+          parchmentHasUrgent: summary.hasUrgent,
+          isParchmentOpen: true,
+          onToggleParchment: () => {
+            toggled++;
+          },
+        }),
+        React.createElement(ImperialParchmentHub, {
+          open: true,
+          summary,
+          territoryCount: playerEconomy.territoryCount,
+          nations: { OTT: playerNation, HUN: enemyNation },
+          onClose: () => {},
+          onFocusTerritory: () => {},
+          onOpenConstructionForProvince: () => {},
+          onDismissNavalBlockade: () => {},
+          onDismissSupplyOverflow: () => {},
+          onDismissEnemyWarJustification: () => {},
+          onInspectNation: () => {},
+          onRespondOffer: (accept, id) => {
+            if (accept) acceptedOfferId = id;
+          },
+          onOpenCasusBelliChoice: () => {},
+          onCancelWarJustification: () => {},
+          onOpenAssimilationScreen: () => {},
+          onBatchAssimilateNow: () => {},
+          onOpenCouncilAdvisors: () => {
+            openedAdvisors++;
+          },
+          onOpenLegacyModal: () => {},
+          onOpenAdvantages: () => {},
+          onOpenTechTree: () => {},
+          onOpenFormables: () => {},
+          onOpenPlayerInvestments: () => {},
+          onOpenManpowerModal: () => {},
+          onSetActiveTab: () => {},
+        })
+      )
+    );
+  });
+
+  const parchmentBtn = container.querySelector(
+    '[data-testid="hud-parchment-btn"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(parchmentBtn, 'TopHudBar renders Parchment scroll button next to star rank');
+  assert.ok(
+    parchmentBtn.textContent?.includes(String(summary.totalCount)),
+    'Parchment button displays live count'
+  );
+
+  await act(async () => {
+    parchmentBtn.click();
+  });
+  assert.equal(toggled, 1);
+
+  const advisorsBtn = container.querySelector(
+    '[data-testid="parchment-open-advisors-btn"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(advisorsBtn, 'Parchment hub displays advisor action button');
+  await act(async () => {
+    advisorsBtn.click();
+  });
+  assert.equal(openedAdvisors, 1);
+
+  const acceptBtn = container.querySelector(
+    '[data-testid="parchment-offer-accept-offer-1"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(acceptBtn, 'Parchment hub displays inline diplomatic offer Accept button');
+  await act(async () => {
+    acceptBtn.click();
+  });
+  assert.equal(acceptedOfferId, 'offer-1');
+
+  await act(async () => {
+    root.unmount();
+  });
+  container.remove();
+});

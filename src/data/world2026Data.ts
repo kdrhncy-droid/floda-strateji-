@@ -620,6 +620,8 @@ export const RESOURCE_INFO: Record<ResourceType, ResourceMetadata> = {
   },
 };
 
+export { FORMABLE_CIVILIZATIONS } from './formableCivilizationsData';
+
 export const FORMABLE_EMPIRES: FormableEmpireDefinition[] = [
   // =========================================================================
   // OSMANLI İMPARATORLUĞU / TÜRKİYE (792) — 3 Kademeli Tarihi Yükseliş Dönemleri

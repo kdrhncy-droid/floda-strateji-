@@ -297,7 +297,7 @@ export const WorldRankingsSection: React.FC<WorldRankingsSectionProps> = ({
                         <div className="text-[10.5px] text-[#c5b79e] font-mono-num flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-0.5">
                           <span
                             className="inline-flex items-center gap-1 font-semibold text-[#f3ead7]"
-                            title="Ordu / Alay Sınırı"
+                            title="Mevcut Ordu ve Alay Sınırı (Toprak Sayısı + Nüfus + İnsan Gücü)"
                           >
                             <AoH3PaintedEmblem
                               id="army"

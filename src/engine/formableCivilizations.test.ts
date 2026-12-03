@@ -1,0 +1,325 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { FORMABLE_CIVILIZATIONS, FORMABLE_EMPIRES } from '../data/world2026Data';
+import { initializeWorld2026 } from './worldBuilder';
+import {
+  evaluateAiCivilizationFormation,
+  evaluateCivilizationFormation,
+  formCivilizationDomain,
+  listFormableCivilizationsFor,
+  resolveFormableHighlightTerritoryIds,
+} from './empireAndArmyActions';
+import {
+  pickBudgetFittingPeaceProvinces,
+  suggestBorderNearestPeaceProvinces,
+} from './diplomacyAndWarActions';
+import { ActiveWar, Nation, Territory } from '../types/game';
+
+test('FORMABLE_CIVILIZATIONS catalog integrity: strictly historical, unique IDs, valid territories & 3-char flags', () => {
+  const world2026 = initializeWorld2026('STANDARD_2026');
+  const world1440 = initializeWorld2026('EMPIRES_1440');
+
+  assert.ok(FORMABLE_CIVILIZATIONS.length >= 25, 'Should contain at least 25 historical civilizations');
+
+  const riseIds = new Set(FORMABLE_EMPIRES.map((e) => e.id));
+  const seenIds = new Set<string>();
+
+  for (const civ of FORMABLE_CIVILIZATIONS) {
+    assert.ok(!seenIds.has(civ.id), `Duplicate formable civ id: ${civ.id}`);
+    seenIds.add(civ.id);
+    assert.ok(!riseIds.has(civ.id), `Formable civ id collides with FORMABLE_EMPIRES: ${civ.id}`);
+
+    // Strictly historical: no fictional Turan union
+    assert.ok(
+      !/turan/i.test(civ.id) && !/turan/i.test(civ.name),
+      `Ahistorical civilization should not be present: ${civ.name}`
+    );
+
+    assert.equal(
+      civ.newFlagCode.length,
+      3,
+      `Flag code for ${civ.id} must be 3 chars so map plates never truncate: ${civ.newFlagCode}`
+    );
+    assert.match(civ.newColor, /^#[0-9A-Fa-f]{6}$/, `Invalid hex color for ${civ.id}`);
+    assert.ok(
+      civ.requiredTerritoryIds && civ.requiredTerritoryIds.length >= 3,
+      `${civ.id} should require at least 3 historical cities`
+    );
+
+    for (const tid of civ.requiredTerritoryIds || []) {
+      assert.ok(
+        world2026.territories[tid],
+        `Missing required territory ${tid} for ${civ.id} in STANDARD_2026`
+      );
+      assert.ok(
+        world1440.territories[tid],
+        `Missing required territory ${tid} for ${civ.id} in EMPIRES_1440`
+      );
+    }
+
+    if (civ.capitalTerritoryId) {
+      assert.ok(
+        world2026.territories[civ.capitalTerritoryId],
+        `Missing capitalTerritoryId ${civ.capitalTerritoryId} for ${civ.id}`
+      );
+    }
+  }
+});
+
+test('evaluateCivilizationFormation enforces required cities, unoccupied status, peace, independence, and treasury', () => {
+  const world = initializeWorld2026('STANDARD_2026');
+  const nations: Record<string, Nation> = { ...world.nations };
+  const territories: Record<string, Territory> = { ...world.territories };
+
+  // Italy (380) forming Roman Empire (civ_roman_empire)
+  const roman = FORMABLE_CIVILIZATIONS.find((c) => c.id === 'civ_roman_empire')!;
+  assert.ok(roman, 'Roman Empire must exist');
+  assert.ok(
+    listFormableCivilizationsFor('380').some((c) => c.id === 'civ_roman_empire'),
+    'Italy should be eligible for Roman Empire'
+  );
+
+  // Initially missing key cities
+  const initialEval = evaluateCivilizationFormation({
+    civ: roman,
+    nation: nations['380'],
+    nations,
+    territories,
+    wars: [],
+    gameMode: 'STANDARD_2026',
+  });
+  assert.equal(initialEval.ok, false);
+  assert.ok(initialEval.progress.citiesOwned < initialEval.progress.citiesRequired);
+
+  // Verify strict own-civilization scoping (Turkey/Ottoman cannot form Roman Empire, only Ottoman & Seljuk)
+  const ottoEligibleIds = listFormableCivilizationsFor('792').map((c) => c.id);
+  assert.ok(ottoEligibleIds.includes('civ_ottoman_empire'));
+  assert.ok(!ottoEligibleIds.includes('civ_roman_empire'), 'Ottoman/Turkey must not be eligible for Roman Empire');
+
+  const ottoCiv = FORMABLE_CIVILIZATIONS.find((c) => c.id === 'civ_ottoman_empire')!;
+  const ottoFullIds = resolveFormableHighlightTerritoryIds(ottoCiv, territories);
+  assert.ok(
+    ottoFullIds.length >= 200,
+    `Ottoman Empire must require all full historical territories across Anatolia/Balkans/Levant/Egypt/North Africa (got ${ottoFullIds.length})`
+  );
+
+  // Grant ALL required historical territories + gold + stability
+  const romanFullIds = resolveFormableHighlightTerritoryIds(roman, territories);
+  for (const reqId of romanFullIds) {
+    territories[reqId] = { ...territories[reqId], ownerId: '380', isOccupied: false };
+  }
+  nations['380'] = {
+    ...nations['380'],
+    treasury: 20_000,
+    stability: 85,
+    vassalOf: undefined,
+  };
+
+  // Occupied core city blocks formation
+  const occupiedCopy = {
+    ...territories,
+    [roman.requiredTerritoryIds![0]]: {
+      ...territories[roman.requiredTerritoryIds![0]],
+      isOccupied: true,
+    },
+  };
+  const occEval = evaluateCivilizationFormation({
+    civ: roman,
+    nation: nations['380'],
+    nations,
+    territories: occupiedCopy,
+    wars: [],
+  });
+  assert.equal(occEval.ok, false);
+
+  // Active war blocks formation when requiresPeace is true
+  const dummyWar: ActiveWar = {
+    id: 'war_test',
+    name: 'Test War',
+    attackerId: '380',
+    defenderId: '250',
+    attackers: ['380'],
+    defenders: ['250'],
+    startedTick: 1,
+    attackerWarScore: 0,
+    casualtiesAttacker: 0,
+    casualtiesDefender: 0,
+  };
+  const warEval = evaluateCivilizationFormation({
+    civ: roman,
+    nation: nations['380'],
+    nations,
+    territories,
+    wars: [dummyWar],
+  });
+  assert.equal(warEval.ok, false);
+  assert.equal(warEval.progress.isAtPeace, false);
+
+  // Vassal blocks formation
+  const vassalEval = evaluateCivilizationFormation({
+    civ: roman,
+    nation: { ...nations['380'], vassalOf: '276' },
+    nations,
+    territories,
+    wars: [],
+  });
+  assert.equal(vassalEval.ok, false);
+  assert.equal(vassalEval.progress.isIndependent, false);
+
+  // Clean state passes
+  const readyEval = evaluateCivilizationFormation({
+    civ: roman,
+    nation: nations['380'],
+    nations,
+    territories,
+    wars: [],
+  });
+  assert.equal(readyEval.ok, true);
+  assert.equal(readyEval.missing.length, 0);
+});
+
+test('formCivilizationDomain transforms name, flagCode, color, historical capital, rewards, and news', () => {
+  const world = initializeWorld2026('STANDARD_2026');
+  const nations: Record<string, Nation> = { ...world.nations };
+  const territories: Record<string, Territory> = { ...world.territories };
+
+  const byz = FORMABLE_CIVILIZATIONS.find((c) => c.id === 'civ_byzantine_empire')!;
+  assert.ok(byz);
+
+  for (const reqId of resolveFormableHighlightTerritoryIds(byz, territories)) {
+    territories[reqId] = { ...territories[reqId], ownerId: '300', isOccupied: false };
+  }
+  nations['300'] = {
+    ...nations['300'],
+    treasury: 10_000,
+    manpower: 20_000,
+    stability: 75,
+    prestige: 10,
+  };
+
+  const patch = formCivilizationDomain({
+    civId: byz.id,
+    nations,
+    territories,
+    wars: [],
+    playerNationId: '300',
+    tick: 42,
+    gameMode: 'STANDARD_2026',
+    newsEvents: [],
+  });
+
+  assert.ok(patch.nations);
+  const formed = patch.nations!['300'];
+  assert.equal(formed.name, byz.name);
+  assert.equal(formed.flagCode, byz.newFlagCode);
+  assert.equal(formed.color, byz.newColor);
+  assert.equal(formed.formedCivilizationId, byz.id);
+  assert.ok(formed.completedCivilizationIds?.includes(byz.id));
+  assert.equal(formed.capitalTerritoryId, byz.capitalTerritoryId);
+  assert.equal(
+    formed.treasury,
+    10_000 - (byz.goldCost || 0) + byz.treasuryReward
+  );
+  assert.equal(formed.manpower, 20_000 + byz.manpowerReward);
+  assert.equal(formed.prestige, 85);
+
+  assert.ok(patch.territories, 'Capital move should update territories');
+  assert.equal(patch.territories![byz.capitalTerritoryId!].isCapital, true);
+
+  assert.ok(patch.newsEvents && patch.newsEvents.length === 1);
+  assert.match(patch.newsEvents![0].title, new RegExp(byz.name));
+});
+
+test('evaluateAiCivilizationFormation forms civilization when treasury >= 1.2x cost and emits news', () => {
+  const world = initializeWorld2026('STANDARD_2026');
+  const nations: Record<string, Nation> = { ...world.nations };
+  const territories: Record<string, Territory> = { ...world.territories };
+
+  const kalmar = FORMABLE_CIVILIZATIONS.find((c) => c.id === 'civ_kalmar_union')!;
+  assert.ok(kalmar);
+
+  for (const reqId of resolveFormableHighlightTerritoryIds(kalmar, territories)) {
+    territories[reqId] = { ...territories[reqId], ownerId: '752', isOccupied: false };
+  }
+
+  // Below 1.2x treasury buffer -> AI waits
+  const exactCostNation: Nation = {
+    ...nations['752'],
+    treasury: kalmar.goldCost || 2200,
+    stability: 80,
+  };
+  const waitRes = evaluateAiCivilizationFormation({
+    actorId: '752',
+    actorNation: exactCostNation,
+    nations: { ...nations, '752': exactCostNation },
+    territories,
+    wars: [],
+    tick: 120,
+    gameMode: 'STANDARD_2026',
+  });
+  assert.equal(waitRes.formed, false);
+
+  // Above 1.2x buffer -> AI forms Kalmar Union
+  const richNation: Nation = {
+    ...nations['752'],
+    treasury: Math.round((kalmar.goldCost || 2200) * 1.5),
+    stability: 80,
+  };
+  const formRes = evaluateAiCivilizationFormation({
+    actorId: '752',
+    actorNation: richNation,
+    nations: { ...nations, '752': richNation },
+    territories,
+    wars: [],
+    tick: 120,
+    gameMode: 'STANDARD_2026',
+  });
+  assert.equal(formRes.formed, true);
+  assert.equal(formRes.actorNation.name, kalmar.name);
+  assert.equal(formRes.actorNation.flagCode, kalmar.newFlagCode);
+  assert.ok(formRes.newsEvent);
+});
+
+test('Peace budget helpers prioritize formable civilization core cities without exceeding budget', () => {
+  const world = initializeWorld2026('EMPIRES_1440');
+  const { nations, territories } = world;
+  const otto = nations['792'];
+  const mamluk = nations['818'];
+
+  const ottoCiv = FORMABLE_CIVILIZATIONS.find((c) => c.id === 'civ_ottoman_empire')!;
+  const highlightIds = resolveFormableHighlightTerritoryIds(ottoCiv, territories);
+  assert.ok(highlightIds.includes('818'), 'Cairo (818) should be in Ottoman formable highlight IDs');
+
+  const claimable = Object.values(territories).filter(
+    (t) => t.ownerId === '818'
+  );
+  assert.ok(claimable.length >= 4);
+
+  // Tight budget that can fit Cairo + maybe 1 more city, NOT all of Mamluks
+  const tightBudget = 25;
+  const suggested = suggestBorderNearestPeaceProvinces({
+    claimableEnemyProvinces: claimable,
+    allTerritories: territories,
+    playerNationId: '792',
+    playerSideIds: ['792'],
+    victorNation: otto,
+    enemyNation: mamluk,
+    availableBudget: tightBudget,
+    victorProvinceCount: 20,
+    onlyOccupied: false,
+    priorityTerritoryIds: ['818'],
+  });
+  assert.ok(suggested.includes('818'), 'Suggest should prioritize formable core city 818 (Cairo)');
+
+  const picked = pickBudgetFittingPeaceProvinces({
+    claimableEnemyProvinces: claimable,
+    playerSideIds: ['792'],
+    victorNation: otto,
+    enemyNation: mamluk,
+    availableBudget: tightBudget,
+    victorProvinceCount: 20,
+    onlyOccupied: false,
+    priorityTerritoryIds: ['818'],
+  });
+  assert.ok(picked.includes('818'), 'Budget picker should prioritize formable core city 818 (Cairo)');
+});

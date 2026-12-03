@@ -25,11 +25,9 @@ import {
   calculateProvinceDevelopment,
   getOrCreateRelation,
   isAtWar,
+  NationEconomyBreakdown,
 } from '../../engine/simulationEngine';
-import {
-  calculateProvinceSupplyLimit,
-  getGameSeason,
-} from '../../engine/seasonSupplyAndAiProfile';
+import { computeProvinceSupplyContribution } from '../../engine/nationalSupplyEngine';
 import {
   computeSupplyMoraleAndCombatPenalty,
   getTerritorySupplyGraceDays,
@@ -79,6 +77,7 @@ import { UnitEraArtworkThumb } from '../drawers/UnitEraArtworkThumb';
 interface SelectedProvinceBarProps {
   territory: Territory;
   playerNationId: string;
+  playerEconomy?: NationEconomyBreakdown;
   nations: Record<string, Nation>;
   territories: Record<string, Territory>;
   relations: Record<string, DiplomaticRelation>;
@@ -126,6 +125,7 @@ interface SelectedProvinceBarProps {
 export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
   territory,
   playerNationId,
+  playerEconomy,
   nations,
   territories,
   relations,
@@ -238,16 +238,17 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
     gameMode,
     getNationModernizedTier(owner)
   );
-  const seasonInfo = getGameSeason(tick, gameMode);
   const provinceWeather = getProvinceWeather(territory, tick, gameMode);
-  const supplyLimit = calculateProvinceSupplyLimit(
-    territory,
-    owner,
-    seasonInfo,
-    tick,
-    gameMode
-  );
-  const isOverSupply = hasIntel && territory.garrison > supplyLimit;
+  const nationalSupply = isPlayerOwned ? playerEconomy?.nationalSupply : undefined;
+  const provSupplyContrib = computeProvinceSupplyContribution(territory, {
+    isCapitalRoot:
+      Boolean(territory.isCapital) &&
+      !territory.isOccupied &&
+      !territory.rebelHeld,
+  }).rawTotal;
+  const isSupplyConnected = nationalSupply
+    ? nationalSupply.connectedProvinceIds.has(territory.id)
+    : !territory.rebelHeld && !territory.isOccupied;
   const ownArmyStacks = useMemo(
     () => (isPlayerOwned ? getProvinceOwnArmies(territory) : []),
     [isPlayerOwned, territory]
@@ -529,7 +530,10 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
                           .filter(Boolean)
                           .join(' · ')
                       : 'Standart Garnizon Eğitimi'}{' '}
-                    · İkmal {formatTroopsShort(territory.garrison)}/{formatTroopsShort(supplyLimit)}
+                    ·{' '}
+                    {nationalSupply
+                      ? `Ulusal İkmal ${formatTroopsShort(nationalSupply.activeTroops)}/${formatTroopsShort(nationalSupply.totalCapacity)}`
+                      : `Şehir Katkısı +${formatTroopsShort(provSupplyContrib)}`}
                   </div>
                 </div>
               </div>
@@ -908,14 +912,20 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
                     <span className="hidden sm:inline text-[#6e604c]">·</span>
                     <span
                       className={`hidden sm:inline shrink-0 ${
-                        isOverSupply
+                        isPlayerOwned && !isSupplyConnected
                           ? 'text-rose-400 font-bold'
                           : 'text-[#b8a990]'
                       }`}
-                      title={`${provinceWeather.label} İkmal Limiti: ${supplyLimit.toLocaleString('tr-TR')} asker (${isOverSupply ? 'Limit aşıldı — haftalık yıpranma riski!' : 'Güvenli ikmal'})`}
+                      title={
+                        isPlayerOwned && !isSupplyConnected
+                          ? 'Başkent ikmal bağı kesik: Bu şehrin ikmali ulusal havuza toplanamıyor.'
+                          : `${provinceWeather.label} · Başkent İkmal Havuzuna Katkı: +${provSupplyContrib.toLocaleString('tr-TR')}`
+                      }
                       data-testid="province-supply-status"
                     >
-                      İkmal {Math.round(territory.garrison / 1000)}B/{Math.round(supplyLimit / 1000)}B
+                      {isPlayerOwned && !isSupplyConnected
+                        ? 'İkmal Bağı Kesik'
+                        : `İkmal +${formatTroopsShort(provSupplyContrib)}`}
                     </span>
                   </>
                 )}

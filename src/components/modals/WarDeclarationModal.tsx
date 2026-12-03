@@ -21,6 +21,7 @@ import {
   getOrCreateRelation,
   isAtWar,
 } from '../../engine/simulationEngine';
+import { computeTargetDefensiveCoalition } from '../../engine/core/diplomacyHelpers';
 import { computeJustificationDurationDays } from '../../engine/warJustificationEngine';
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import { cleanNationName, formatTroopsShort } from '../../utils/formatters';
@@ -62,46 +63,17 @@ export const WarDeclarationModal: React.FC<WarDeclarationModalProps> = ({
   const dialogRef = useAccessibleDialog(isOpen, onClose);
 
   // Target's defensive coalition (Defensive pact + Offensive pact + Vassals)
-  const targetDefenders = useMemo(() => {
-    if (!target) return [];
-    const seen = new Set<string>();
-    const list: { nation: Nation; reason: string }[] = [];
-
-    for (const rel of Object.values(relations)) {
-      if (rel.nationA !== target.id && rel.nationB !== target.id) continue;
-      const otherId = rel.nationA === target.id ? rel.nationB : rel.nationA;
-      if (otherId === playerNationId || otherId === target.id) continue;
-      const other = nations[otherId];
-      if (!other || other.isEliminated || seen.has(otherId)) continue;
-      if (
-        rel.allianceType === 'DEFENSIVE' ||
-        rel.allianceType === 'OFFENSIVE' ||
-        (rel.isAllied && !rel.allianceType)
-      ) {
-        seen.add(otherId);
-        list.push({
-          nation: other,
-          reason:
-            rel.allianceType === 'OFFENSIVE'
-              ? 'Tam İttifak'
-              : 'Savunma Paktı',
-        });
-      }
-    }
-
-    for (const n of Object.values(nations)) {
-      if (
-        !n.isEliminated &&
-        n.vassalOf === target.id &&
-        n.id !== playerNationId &&
-        !seen.has(n.id)
-      ) {
-        seen.add(n.id);
-        list.push({ nation: n, reason: 'Vasal Devlet' });
-      }
-    }
-    return list;
-  }, [target, relations, nations, playerNationId]);
+  const targetDefenders = useMemo(
+    () =>
+      computeTargetDefensiveCoalition({
+        targetNationId: target?.id,
+        attackerNationId: playerNationId,
+        nations,
+        relations,
+        territories,
+      }),
+    [target?.id, playerNationId, nations, relations, territories]
+  );
 
   // Player's selectable allies (Offensive, Defensive, Allied, or Vassal)
   const playerAllies = useMemo(() => {
@@ -284,7 +256,7 @@ export const WarDeclarationModal: React.FC<WarDeclarationModalProps> = ({
             <div className="flex items-center justify-between text-xs font-bold text-[#e0b86e]">
               <span className="inline-flex items-center gap-1.5">
                 <Shield className="w-3.5 h-3.5" />
-                <span>İttifak — Hedefin Savunma Ortakları</span>
+                <span>Müttefikler &amp; Savunma Paktı (Hedefin Yanında Katılacaklar)</span>
               </span>
               <span className="font-mono-num text-[11px]">
                 {targetDefenders.length} Ülke
@@ -314,6 +286,11 @@ export const WarDeclarationModal: React.FC<WarDeclarationModalProps> = ({
                     <span className="text-[9.5px] text-rose-300">
                       ({entry.reason})
                     </span>
+                    {entry.troops > 0 && (
+                      <span className="font-mono-num text-[10px] font-bold text-amber-300">
+                        · {formatTroopsShort(entry.troops)}
+                      </span>
+                    )}
                   </div>
                 ))}
               </div>

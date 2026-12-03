@@ -51,6 +51,7 @@ import {
   renderTopographicReliefOverlay,
 } from './terrainCartographyRenderer';
 import { REBEL_TERRITORY_COLOR } from '../engine/core/rebelHelpers';
+import { computeMapUnitScale } from './labels/mapLabelPolicy';
 
 /** Deterministic 0..1 hash so each province keeps its shade between frames. */
 function hashStringToUnit(id: string): number {
@@ -165,6 +166,28 @@ export function resolveTerritoryFillColor(params: {
     return RESOURCE_INFO[t.resource]?.color || '#10B981';
   }
 
+  if (mapMode === 'WARS') {
+    if (t.rebelHeld) return '#991B1B';
+    let playerInWar = false;
+    let ownerAtWarWithPlayer = false;
+    let ownerInAnyWar = false;
+    for (const w of wars) {
+      const pAtt = w.attackers.includes(playerNationId);
+      const pDef = w.defenders.includes(playerNationId);
+      if (pAtt || pDef) playerInWar = true;
+      const oAtt = w.attackers.includes(t.ownerId);
+      const oDef = w.defenders.includes(t.ownerId);
+      if (oAtt || oDef) ownerInAnyWar = true;
+      if ((pAtt && oDef) || (pDef && oAtt)) {
+        ownerAtWarWithPlayer = true;
+      }
+    }
+    if (ownerAtWarWithPlayer) return '#DC2626'; // Oyuncuyla Savaşta (Kızıl)
+    if (t.ownerId === playerNationId && playerInWar) return '#2563EB'; // Savaştaki Oyuncu
+    if (ownerInAnyWar) return '#EA580C'; // Dünyada Aktif Savaşta (Ateş Turuncusu)
+    return '#334155'; // Barış Halindeki Ülke
+  }
+
   if (mapMode === 'IDEOLOGY') {
     return IDEOLOGIES[owner.ideology]?.color || '#64748B';
   }
@@ -214,6 +237,7 @@ export function renderOceanAndPolygons(params: {
   playerNationId: string;
   selectedTerritoryId: string | null;
   multiSelectedTerritoryIds?: string[];
+  highlightTerritoryIds?: string[];
   armyOrderSourceId: string | null;
   fogOfWarEnabled: boolean;
   visibleTerritoryIds: Set<string>;
@@ -240,6 +264,7 @@ export function renderOceanAndPolygons(params: {
     playerNationId,
     selectedTerritoryId,
     multiSelectedTerritoryIds = [],
+    highlightTerritoryIds = [],
     armyOrderSourceId,
     fogOfWarEnabled,
     visibleTerritoryIds,
@@ -296,7 +321,7 @@ export function renderOceanAndPolygons(params: {
 
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  const seamLineW = 1 / transform.k;
+  const seamLineW = 0.62 / transform.k;
 
   // 1C. Embossed Ocean-Side Coastal Shelf Drop-Shadow (lifts continents physically off the sea)
   if (cache.landUnionPath) {
@@ -588,16 +613,21 @@ export function renderOceanAndPolygons(params: {
       }
     }
 
-    // Layer 2: Sunlit inner shoreline bevel + crisp dark-ink coastline (#080c12)
+    // Layer 2: Sunlit inner shoreline bevel (clipped to land so narrow straits stay crisp!) + dark-ink coastline
     if (transform.k >= 1.25) {
-      ctx.lineWidth = (2.6 * zoomBorderScale) / transform.k;
-      ctx.strokeStyle = 'rgba(255, 246, 222, 0.18)';
+      ctx.save();
+      if (cache.landUnionPath) {
+        ctx.clip(cache.landUnionPath);
+      }
+      ctx.lineWidth = (2.2 * zoomBorderScale) / transform.k;
+      ctx.strokeStyle = 'rgba(255, 246, 222, 0.2)';
       for (const feat of visibleFeatures) {
         const b = classifiedBorders.get(feat.id);
         if (b?.coastline) ctx.stroke(b.coastline);
       }
+      ctx.restore();
     }
-    ctx.lineWidth = (1.1 * zoomBorderScale) / transform.k;
+    ctx.lineWidth = (0.9 * zoomBorderScale) / transform.k;
     ctx.strokeStyle = '#070b11';
     for (const feat of visibleFeatures) {
       const b = classifiedBorders.get(feat.id);
@@ -644,7 +674,32 @@ export function renderOceanAndPolygons(params: {
     ctx.restore();
   }
 
-  // 2b. Dedicated Top-Pass for Selected Province & Batch Multi-Selected Provinces
+  // 2b. Dedicated Top-Pass for Formable Civilization Highlights, Batch Multi-Selected, and Selected Province
+  if (highlightTerritoryIds.length > 0) {
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    for (const hId of highlightTerritoryIds) {
+      const hPath = cache.paths[hId];
+      if (!hPath) continue;
+      const hTerr = territories[hId];
+      const alreadyOwned = Boolean(
+        hTerr && hTerr.ownerId === playerNationId && !hTerr.isOccupied
+      );
+      ctx.fillStyle = alreadyOwned
+        ? 'rgba(16, 185, 129, 0.24)'
+        : 'rgba(245, 158, 11, 0.30)';
+      ctx.fill(hPath);
+      ctx.lineWidth = (3.4 * zoomBorderScale) / transform.k;
+      ctx.strokeStyle = 'rgba(10, 7, 4, 0.92)';
+      ctx.stroke(hPath);
+      ctx.lineWidth = (2.15 * zoomBorderScale) / transform.k;
+      ctx.strokeStyle = alreadyOwned ? '#34D399' : '#FBBF24';
+      ctx.stroke(hPath);
+    }
+    ctx.restore();
+  }
+
   if (multiSelectedTerritoryIds.length > 0) {
     ctx.save();
     ctx.lineJoin = 'round';
@@ -679,7 +734,7 @@ export function renderOceanAndPolygons(params: {
   }
 
   // 2c. Strategic Straits & Maritime Harbor Crests + Trade Corridors
-  if (mapMode === 'ECONOMIC' || transform.k >= 2.6) {
+  if (mapMode === 'ECONOMIC' || mapMode === 'WARS' || transform.k >= 1.95) {
     const activeStraits = evaluateActiveStraits(territories, wars);
 
     if (mapMode === 'ECONOMIC') {
@@ -864,6 +919,7 @@ export function renderArmyMovementsLayer(params: {
   movements: ArmyMovement[];
   pendingWarMove?: PendingWarMoveRequest | null;
   selectedTerritoryId?: string | null;
+  selectedMovementId?: string | null;
   armyOrderSourceId?: string | null;
   projection: GeoProjection;
   playerNationId: string;
@@ -884,6 +940,7 @@ export function renderArmyMovementsLayer(params: {
     movements,
     pendingWarMove = null,
     selectedTerritoryId = null,
+    selectedMovementId = null,
     armyOrderSourceId = null,
     projection,
     playerNationId,
@@ -1132,6 +1189,9 @@ export function renderArmyMovementsLayer(params: {
   }
 
   const renderedPlates: Array<{ sx: number; sy: number; edgeKey: string }> = [];
+  const unitScale = computeMapUnitScale(transform.k);
+  const worldUnitScale = unitScale / transform.k;
+  const overlapRadius = 14 * unitScale;
 
   movements.forEach((mv) => {
     const fromT = territories[mv.fromTerritoryId];
@@ -1180,27 +1240,31 @@ export function renderArmyMovementsLayer(params: {
     const nationArrowBase = mvOwner?.color || '#38BDF8';
     const nationArrowBright = shadeHexColor(nationArrowBase, 1.15);
 
-    // Vertical stacking offset for multiple marching armies sharing an edge or < 24px screen distance
+    // AoH3-style marching pass-through: armies crossing or passing each other in opposite directions
+    // glide smoothly right past/through each other without snapping or merging.
+    // Only armies marching together on the exact same directed leg at nearly identical screen coordinates
+    // stack vertically so both counters stay readable.
     const screenX = curX * transform.k + transform.x;
     const screenY = curY * transform.k + transform.y;
     const edgeKey = `${mv.fromTerritoryId}->${mv.toTerritoryId}`;
     let stackIndex = 0;
     for (const prev of renderedPlates) {
+      if (prev.edgeKey !== edgeKey) continue;
       const dx = screenX - prev.sx;
       const dy = screenY - prev.sy;
-      if (prev.edgeKey === edgeKey || dx * dx + dy * dy < 24 * 24) {
+      if (dx * dx + dy * dy < overlapRadius * overlapRadius) {
         stackIndex++;
       }
     }
     renderedPlates.push({ sx: screenX, sy: screenY, edgeKey });
-    const stackedCurY = curY - (stackIndex * 20) / transform.k;
+    const stackedCurY = curY + stackIndex * 19 * worldUnitScale;
 
     // Draw remaining multi-hop A* routeQueue trajectory ahead of current leg in the army's nation color!
     if (mv.routeQueue && mv.routeQueue.length > 0) {
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      ctx.setLineDash([4.5 / transform.k, 3.2 / transform.k]);
+      ctx.setLineDash([4.5 * worldUnitScale, 3.2 * worldUnitScale]);
       ctx.beginPath();
       ctx.moveTo(p2[0], p2[1]);
       let prevPt: [number, number] | null = p2;
@@ -1212,10 +1276,10 @@ export function renderArmyMovementsLayer(params: {
           prevPt = hopPt;
         }
       }
-      ctx.lineWidth = 3.5 / transform.k;
+      ctx.lineWidth = 3.5 * worldUnitScale;
       ctx.strokeStyle = 'rgba(5, 10, 18, 0.86)';
       ctx.stroke();
-      ctx.lineWidth = 2.0 / transform.k;
+      ctx.lineWidth = 2.0 * worldUnitScale;
       ctx.strokeStyle = nationArrowBright;
       ctx.stroke();
       ctx.restore();
@@ -1228,25 +1292,25 @@ export function renderArmyMovementsLayer(params: {
     // Main marching vector line (dark outer casing + nation.color inner arrow)
     ctx.save();
     ctx.lineCap = 'round';
-    if (isRetreatingStack) ctx.setLineDash([3.6 / transform.k, 3.0 / transform.k]);
+    if (isRetreatingStack) ctx.setLineDash([3.6 * worldUnitScale, 3.0 * worldUnitScale]);
     ctx.beginPath();
     ctx.moveTo(p1[0], p1[1]);
     ctx.lineTo(p2[0], p2[1]);
-    ctx.lineWidth = 4.6 / transform.k;
+    ctx.lineWidth = 4.6 * worldUnitScale;
     ctx.strokeStyle = 'rgba(5, 10, 18, 0.9)';
     ctx.stroke();
 
     ctx.beginPath();
     ctx.moveTo(p1[0], p1[1]);
     ctx.lineTo(p2[0], p2[1]);
-    ctx.lineWidth = 2.6 / transform.k;
+    ctx.lineWidth = 2.6 * worldUnitScale;
     ctx.strokeStyle = vectorColor;
     ctx.stroke();
     ctx.restore();
 
     // Directional Arrowhead at target end of current leg (nation.color + dark contrast rim)
     const angle = Math.atan2(p2[1] - p1[1], p2[0] - p1[0]);
-    const headLen = 8.0 / transform.k;
+    const headLen = 8.0 * worldUnitScale;
     const midX = p1[0] + (p2[0] - p1[0]) * 0.72;
     const midY = p1[1] + (p2[1] - p1[1]) * 0.72;
     ctx.beginPath();
@@ -1262,14 +1326,14 @@ export function renderArmyMovementsLayer(params: {
     ctx.closePath();
     ctx.fillStyle = vectorColor;
     ctx.fill();
-    ctx.lineWidth = 0.95 / transform.k;
+    ctx.lineWidth = 0.95 * worldUnitScale;
     ctx.strokeStyle = 'rgba(5, 10, 18, 0.92)';
     ctx.stroke();
 
     // Clean AoH3-Style Floating Marching Counter Plate at (curX, stackedCurY)
     ctx.save();
     ctx.translate(curX, stackedCurY);
-    ctx.scale(1 / transform.k, 1 / transform.k);
+    ctx.scale(worldUnitScale, worldUnitScale);
 
     const troopLabel = formatTroopsShort(mv.troops, 1);
     const flagStr = (mvOwner?.flagCode || 'ORD').slice(0, 3);
@@ -1277,13 +1341,20 @@ export function renderArmyMovementsLayer(params: {
     const pillH = 19;
 
     // Pill background: dark slate body (crimson tint when attacking, amber when retreating), framed in the army's nation color
+    const isSelectedMovement = Boolean(selectedMovementId && mv.id === selectedMovementId);
     ctx.fillStyle = isRetreatingStack
       ? 'rgba(58, 38, 8, 0.96)'
       : mv.isAttack
       ? 'rgba(72, 16, 22, 0.96)'
       : 'rgba(14, 20, 30, 0.95)';
-    ctx.strokeStyle = isRetreatingStack ? '#FBBF24' : mv.isAttack ? '#F87171' : nationArrowBright;
-    ctx.lineWidth = 1.25;
+    ctx.strokeStyle = isSelectedMovement
+      ? '#FBBF24'
+      : isRetreatingStack
+      ? '#FBBF24'
+      : mv.isAttack
+      ? '#F87171'
+      : nationArrowBright;
+    ctx.lineWidth = isSelectedMovement ? 2.0 : 1.25;
     ctx.beginPath();
     ctx.roundRect(-pillW / 2, -pillH / 2, pillW, pillH, 3.5);
     ctx.fill();
@@ -1399,6 +1470,9 @@ export function renderSeaArmiesLayer(params: {
     }
   }
 
+  const unitScale = computeMapUnitScale(transform.k);
+  const cullMargin = 60 * Math.max(1, unitScale);
+
   for (const fleet of seaArmies) {
     const isPlayer = fleet.ownerId === playerNationId;
     const isSelected = fleet.id === selectedSeaArmyId;
@@ -1424,7 +1498,14 @@ export function renderSeaArmiesLayer(params: {
     if (!pt) continue;
     const sx = pt[0] * transform.k + transform.x;
     const sy = pt[1] * transform.k + transform.y;
-    if (sx < -60 || sx > width + 60 || sy < -60 || sy > height + 60) continue;
+    if (
+      sx < -cullMargin ||
+      sx > width + cullMargin ||
+      sy < -cullMargin ||
+      sy > height + cullMargin
+    ) {
+      continue;
+    }
 
     const owner = nations[fleet.ownerId];
 
@@ -1478,14 +1559,16 @@ export function renderSeaArmiesLayer(params: {
     const troopStr = formatTroopsShort(fleet.troops, 1);
     const badgeW = 72;
     const badgeH = 22;
-    const bx = sx - badgeW / 2;
-    const by = sy - badgeH / 2;
+    const bx = -badgeW / 2;
+    const by = -badgeH / 2;
 
     ctx.save();
+    ctx.translate(sx, sy);
+    ctx.scale(unitScale, unitScale);
 
     // Subtle ocean ripple ring around anchored fleet
     ctx.beginPath();
-    ctx.ellipse(sx, sy + 11, 22, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 11, 22, 6, 0, 0, Math.PI * 2);
     ctx.strokeStyle = isSelected
       ? 'rgba(251, 191, 36, 0.7)'
       : 'rgba(56, 189, 248, 0.42)';
@@ -1501,17 +1584,17 @@ export function renderSeaArmiesLayer(params: {
       ? '#FCA5A5'
       : '#CBD5E1';
     ctx.beginPath();
-    ctx.moveTo(sx - 9, by - 2);
-    ctx.lineTo(sx + 9, by - 2);
-    ctx.lineTo(sx + 6, by + 1);
-    ctx.lineTo(sx - 6, by + 1);
+    ctx.moveTo(-9, by - 2);
+    ctx.lineTo(9, by - 2);
+    ctx.lineTo(6, by + 1);
+    ctx.lineTo(-6, by + 1);
     ctx.closePath();
     ctx.fill();
     // Sail triangle
     ctx.beginPath();
-    ctx.moveTo(sx, by - 10);
-    ctx.lineTo(sx + 6, by - 3);
-    ctx.lineTo(sx - 4, by - 3);
+    ctx.moveTo(0, by - 10);
+    ctx.lineTo(6, by - 3);
+    ctx.lineTo(-4, by - 3);
     ctx.closePath();
     ctx.fill();
 
@@ -1559,13 +1642,13 @@ export function renderSeaArmiesLayer(params: {
     ctx.textBaseline = 'middle';
     ctx.font = '700 10px "JetBrains Mono", monospace';
     ctx.fillStyle = isSelected ? '#FEF08A' : '#F0F9FF';
-    ctx.fillText(troopStr, bx + 26 + (badgeW - 26) / 2, sy);
+    ctx.fillText(troopStr, bx + 26 + (badgeW - 26) / 2, 0);
 
     // Compact ABLUKA tag below plate when blockading hostile coastal ports
     if (isBlockading) {
       const tagW = 48;
       const tagH = 12;
-      const tx = sx - tagW / 2;
+      const tx = -tagW / 2;
       const ty = by + badgeH + 2;
       ctx.fillStyle = 'rgba(127, 29, 29, 0.94)';
       ctx.strokeStyle = '#F87171';
@@ -1577,7 +1660,7 @@ export function renderSeaArmiesLayer(params: {
 
       ctx.font = '700 7.5px "Plus Jakarta Sans", sans-serif';
       ctx.fillStyle = '#FECACA';
-      ctx.fillText('ABLUKA', sx, ty + tagH / 2 + 0.5);
+      ctx.fillText('ABLUKA', 0, ty + tagH / 2 + 0.5);
     }
 
     ctx.restore();

@@ -8,6 +8,10 @@ import {
   computeSupplyMoraleAndCombatPenalty,
   getTerritorySupplyGraceDays,
 } from '../supplyLineEngine';
+import {
+  computeNationalSupplyCapacity,
+  NationalSupplyCapacityProfile,
+} from '../nationalSupplyEngine';
 import { evaluatePlayerAiCommander } from '../playerAiCommander';
 import { scaleUnits } from '../core/unitHelpers';
 import { stationArmyInTerritory } from '../core/stationedArmyHelpers';
@@ -64,6 +68,24 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
       ctx.nextWars,
       ctx.nextSeaArmies
     );
+    const battleNationalSupplyCache = new Map<string, NationalSupplyCapacityProfile>();
+    const getBattleNationalSupply = (nationId: string): NationalSupplyCapacityProfile | null => {
+      let cached = battleNationalSupplyCache.get(nationId);
+      if (cached) return cached;
+      const nat = ctx.nextNations[nationId];
+      if (!nat) return null;
+      cached = computeNationalSupplyCapacity({
+        nation: nat,
+        territories: ctx.nextTerritories,
+        nations: ctx.nextNations,
+        relations: ctx.nextRelations,
+        wars: ctx.nextWars,
+        seaArmies: ctx.nextSeaArmies,
+        movements: ctx.nextMovements,
+      });
+      battleNationalSupplyCache.set(nationId, cached);
+      return cached;
+    };
 
     for (const btl of ctx.nextBattles) {
       const target = ctx.nextTerritories[btl.territoryId];
@@ -141,12 +163,29 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
         getTerritorySupplyGraceDays(target)
       );
 
-      attMorale = Math.min(attMorale, attSupplyProfile.moraleCap);
-      defMorale = Math.min(defMorale, defSupplyProfile.moraleCap);
+      const attNationalSupply = getBattleNationalSupply(btl.attackerId);
+      const defNationalSupply = isRebelBattle
+        ? null
+        : getBattleNationalSupply(btl.defenderId);
+
+      attMorale = Math.min(
+        attMorale,
+        attSupplyProfile.moraleCap,
+        attNationalSupply?.overCapacityMoraleCap ?? 100
+      );
+      defMorale = Math.min(
+        defMorale,
+        defSupplyProfile.moraleCap,
+        defNationalSupply?.overCapacityMoraleCap ?? 100
+      );
 
       const encirclementDefMult =
-        (isDefEncircled ? 0.82 : 1.0) * defSupplyProfile.combatMultiplier;
-      const attSupplyMult = attSupplyProfile.combatMultiplier;
+        (isDefEncircled ? 0.82 : 1.0) *
+        defSupplyProfile.combatMultiplier *
+        (defNationalSupply?.overCapacityCombatMultiplier ?? 1.0);
+      const attSupplyMult =
+        attSupplyProfile.combatMultiplier *
+        (attNationalSupply?.overCapacityCombatMultiplier ?? 1.0);
       const terrainDefMult =
         target.terrain === 'DAGLIK'
           ? 1.25

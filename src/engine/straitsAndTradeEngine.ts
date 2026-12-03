@@ -63,19 +63,33 @@ export function getTradeCorridorName(
 export const STRATEGIC_STRAITS: StrategicStraitDef[] = [
   {
     id: 'strait_bosporus',
-    name: 'İstanbul & Çanakkale Boğazları',
-    eraNote1440: 'Karadeniz – Akdeniz İpek & Kürk Kilidi',
-    eraNote1934: 'Türk Boğazları Tahıl & Deniz İkmal Kilidi',
-    eraNote2026: 'Karadeniz – Akdeniz Enerji & Tahıl Koridoru',
-    shoreIds: ['792_IST', '792_BUR'],
+    name: 'İstanbul Boğazı',
+    eraNote1440: 'Karadeniz – Marmara İpek & Kürk Kilidi',
+    eraNote1934: 'Türk Boğazları Kuzey Tahıl & İkmal Kilidi',
+    eraNote2026: 'Karadeniz – Marmara Enerji & Tahıl Kilidi',
+    shoreIds: ['792_IST', '792_KOC'],
     crossingEdges: [
-      ['792_IST', '792_BUR'],
+      ['792_IST', '792_KOC'],
       ['792_IST', '100_VAR'],
       ['792_IST', '804_ODS'],
+    ],
+    baseDailyToll: 76,
+    anchorCoord: [29.07, 41.12],
+  },
+  {
+    id: 'strait_dardanelles',
+    name: 'Çanakkale Boğazı',
+    eraNote1440: 'Ege – Marmara Osmanlı Donanma Kapısı',
+    eraNote1934: 'Gelibolu – Ege Savunma & Geçiş Kilidi',
+    eraNote2026: 'Ege – Marmara Stratejik Deniz Geçidi',
+    shoreIds: ['792_GLB', '792_BUR'],
+    crossingEdges: [
+      ['792_GLB', '792_BUR'],
+      ['792_GLB', '300_LMN'],
       ['792_BUR', '300_SKG'],
     ],
-    baseDailyToll: 82,
-    anchorCoord: [28.78, 40.76],
+    baseDailyToll: 72,
+    anchorCoord: [26.42, 40.20],
   },
   {
     id: 'strait_gibraltar',
@@ -90,25 +104,50 @@ export const STRATEGIC_STRAITS: StrategicStraitDef[] = [
   },
   {
     id: 'strait_suez_redsea',
-    name: 'Süveyş & Kızıldeniz Geçidi',
-    eraNote1440: 'Memlük Baharat & Hicaz Deniz Yolu',
+    name: 'Süveyş Kanalı',
+    eraNote1440: 'Memlük Baharat & Kızıldeniz Geçidi',
     eraNote1934: 'Süveyş Kanalı & İmparatorluk İkmal Hattı',
-    eraNote2026: 'Süveyş Kanalı & Kızıldeniz Konteyner Hattı',
+    eraNote2026: 'Süveyş Kanalı & Akdeniz–Kızıldeniz Hattı',
     shoreIds: ['818_SUZ', '682_JED'],
     crossingEdges: [['818_SUZ', '682_JED']],
     baseDailyToll: 78,
-    anchorCoord: [33.88, 27.9],
+    anchorCoord: [32.55, 30.35],
+  },
+  {
+    id: 'strait_bab_el_mandeb',
+    name: "Bâbü'l-Mendeb Boğazı",
+    eraNote1440: 'Kızıldeniz – Hint Okyanusu Baharat Kilidi',
+    eraNote1934: 'Aden – Kızıldeniz Donanma Geçidi',
+    eraNote2026: 'Kızıldeniz – Aden Küresel Tanker Kilidi',
+    shoreIds: ['262', '887_ADE'],
+    crossingEdges: [['262', '887_ADE']],
+    baseDailyToll: 68,
+    anchorCoord: [43.35, 12.65],
   },
   {
     id: 'strait_hormuz',
-    name: 'Hürmüz & Basra Boğazı',
+    name: 'Hürmüz Boğazı',
     eraNote1440: 'Basra – Hint İpek ve İnci Geçidi',
     eraNote1934: 'Basra Körfezi Petrol & Buharlı Hat Geçidi',
     eraNote2026: 'Küresel Petrol ve LNG Enerji Boğazı',
-    shoreIds: ['364_BND', '682_DMM'],
-    crossingEdges: [['364_BND', '682_DMM']],
+    shoreIds: ['364_BND', '512_KHS', '682_DMM'],
+    crossingEdges: [
+      ['364_BND', '682_DMM'],
+      ['364_BND', '512_KHS'],
+    ],
     baseDailyToll: 72,
     anchorCoord: [56.45, 26.4],
+  },
+  {
+    id: 'strait_kerch',
+    name: 'Kerç Boğazı',
+    eraNote1440: 'Kırım – Azak Ceneviz & Tatar Geçidi',
+    eraNote1934: 'Karadeniz – Azak Deniz İkmal Boğazı',
+    eraNote2026: 'Kırım – Azak Stratejik Deniz Geçidi',
+    shoreIds: ['804_KRC', '643_KRR'],
+    crossingEdges: [['804_KRC', '643_KRR']],
+    baseDailyToll: 42,
+    anchorCoord: [36.6, 45.28],
   },
   {
     id: 'strait_sicily_otranto',
@@ -123,6 +162,17 @@ export const STRATEGIC_STRAITS: StrategicStraitDef[] = [
     ],
     baseDailyToll: 56,
     anchorCoord: [12.45, 37.35],
+  },
+  {
+    id: 'strait_messina',
+    name: 'Messina Boğazı',
+    eraNote1440: 'Sicilya – İtalya Kısa Deniz Geçidi',
+    eraNote1934: 'Tiren – İyon Askerî Deniz Geçidi',
+    eraNote2026: 'Güney İtalya İç Deniz Boğazı',
+    shoreIds: ['380_CTA', '380_REG'],
+    crossingEdges: [['380_CTA', '380_REG']],
+    baseDailyToll: 44,
+    anchorCoord: [15.63, 38.22],
   },
   {
     id: 'strait_danish_sund',
@@ -164,6 +214,17 @@ export const STRATEGIC_STRAITS: StrategicStraitDef[] = [
     anchorCoord: [129.68, 34.45],
   },
   {
+    id: 'strait_taiwan',
+    name: 'Tayvan (Formoza) Boğazı',
+    eraNote1440: 'Ming Kıyısı – Formoza Deniz Geçidi',
+    eraNote1934: 'Doğu Çin Denizi – Pasifik Donanma Geçidi',
+    eraNote2026: 'Küresel Yarı İletken & Deniz Ticaret Boğazı',
+    shoreIds: ['158', '156_XMN'],
+    crossingEdges: [['158', '156_XMN']],
+    baseDailyToll: 62,
+    anchorCoord: [119.65, 24.15],
+  },
+  {
     id: 'strait_malacca',
     name: 'Malakka Boğazı',
     eraNote1440: 'Güney Deniz Baharat Kapısı',
@@ -176,6 +237,50 @@ export const STRATEGIC_STRAITS: StrategicStraitDef[] = [
     ],
     baseDailyToll: 80,
     anchorCoord: [100.65, 3.15],
+  },
+  {
+    id: 'strait_sunda',
+    name: 'Sunda Boğazı',
+    eraNote1440: 'Cava – Sumatra Baharat Geçidi',
+    eraNote1934: 'Hint Okyanusu – Cava Denizi Geçidi',
+    eraNote2026: 'Güneydoğu Asya Alternatif Tanker Boğazı',
+    shoreIds: ['360', '360_BDL'],
+    crossingEdges: [['360', '360_BDL']],
+    baseDailyToll: 54,
+    anchorCoord: [105.78, -5.95],
+  },
+  {
+    id: 'strait_panama',
+    name: 'Panama Kanalı',
+    eraNote1440: 'İstmus Kara & Kıyı Aktarma Geçidi',
+    eraNote1934: 'Atlantik – Pasifik Stratejik Kanal Kilidi',
+    eraNote2026: 'Küresel Kıtalararası Konteyner Kanalı',
+    shoreIds: ['591', '591_ONX'],
+    crossingEdges: [['591', '591_ONX']],
+    baseDailyToll: 86,
+    anchorCoord: [-79.75, 9.1],
+  },
+  {
+    id: 'strait_magellan',
+    name: 'Macellan Boğazı',
+    eraNote1440: 'Patagonya Güney Okyanus Geçidi',
+    eraNote1934: 'Güney Amerika Atlantik – Pasifik Boğazı',
+    eraNote2026: 'Güney Koni Deniz Ticaret Geçidi',
+    shoreIds: ['152_PNT', '032_RGL'],
+    crossingEdges: [['152_PNT', '032_RGL']],
+    baseDailyToll: 46,
+    anchorCoord: [-70.25, -52.85],
+  },
+  {
+    id: 'strait_bering',
+    name: 'Bering Boğazı',
+    eraNote1440: 'Kuzey Pasifik – Arktik Buz Geçidi',
+    eraNote1934: 'Sibirya – Alaska Kuzey Deniz Geçidi',
+    eraNote2026: 'Arktik Kuzey Deniz Rotası Kapısı',
+    shoreIds: ['643_AND', '840_OME'],
+    crossingEdges: [['643_AND', '840_OME']],
+    baseDailyToll: 36,
+    anchorCoord: [-168.9, 65.7],
   },
 ];
 
@@ -817,15 +922,16 @@ export const NAVAL_STRAIT_GATES: NavalStraitGateDef[] = [
     waypointPairs: [
       ['bosphorus_n', 'bosphorus_strait'],
       ['bosphorus_strait', 'marmara_w'],
+    ],
+    gateSegments: [[28.45, 41.22, 29.65, 41.05]],
+  },
+  {
+    straitId: 'strait_dardanelles',
+    waypointPairs: [
       ['marmara_w', 'dardanelles'],
       ['dardanelles', 'aegean_n'],
     ],
-    gateSegments: [
-      // Bosphorus gate across Thrace - Kocaeli
-      [28.45, 41.22, 29.65, 41.05],
-      // Dardanelles gate across Gallipoli - Troas
-      [25.85, 40.38, 26.85, 39.75],
-    ],
+    gateSegments: [[25.85, 40.38, 26.85, 39.75]],
   },
   {
     straitId: 'strait_gibraltar',
@@ -838,17 +944,9 @@ export const NAVAL_STRAIT_GATES: NavalStraitGateDef[] = [
     gateSegments: [[-5.62, 36.28, -5.52, 35.65]],
   },
   {
-    straitId: 'strait_suez_redsea',
-    waypointPairs: [
-      ['suez_n', 'red_sea_n'],
-      ['red_sea_s', 'aden'],
-    ],
-    gateSegments: [
-      // Suez Isthmus / Canal gate
-      [31.8, 30.55, 34.4, 30.55],
-      // Bab-el-Mandeb gate
-      [42.95, 12.45, 43.75, 12.85],
-    ],
+    straitId: 'strait_bab_el_mandeb',
+    waypointPairs: [['red_sea_s', 'aden']],
+    gateSegments: [[42.95, 12.45, 43.75, 12.85]],
   },
   {
     straitId: 'strait_hormuz',
@@ -860,7 +958,10 @@ export const NAVAL_STRAIT_GATES: NavalStraitGateDef[] = [
   },
   {
     straitId: 'strait_danish_sund',
-    waypointPairs: [['skagerrak', 'baltic_w']],
+    waypointPairs: [
+      ['skagerrak', 'kattegat'],
+      ['kattegat', 'baltic_w'],
+    ],
     gateSegments: [[9.6, 54.6, 13.15, 56.35]],
   },
   {
@@ -873,17 +974,42 @@ export const NAVAL_STRAIT_GATES: NavalStraitGateDef[] = [
   },
   {
     straitId: 'strait_korea_tsushima',
-    waypointPairs: [['east_china', 'japan_sea']],
+    waypointPairs: [
+      ['east_china', 'korea_strait'],
+      ['korea_strait', 'japan_sea'],
+    ],
     gateSegments: [[128.8, 35.25, 131.05, 33.85]],
+  },
+  {
+    straitId: 'strait_taiwan',
+    waypointPairs: [['south_china', 'east_china']],
+    gateSegments: [[118.8, 24.75, 120.4, 23.6]],
   },
   {
     straitId: 'strait_malacca',
     waypointPairs: [
       ['bengal', 'malacca'],
-      ['malacca', 'south_china'],
-      ['malacca', 'java_sea'],
+      ['malacca', 'singapore_strait'],
+      ['singapore_strait', 'south_china'],
+      ['singapore_strait', 'java_sea'],
     ],
     gateSegments: [[100.85, 1.05, 104.25, 1.55]],
+  },
+  {
+    straitId: 'strait_sunda',
+    waypointPairs: [
+      ['indian_ocean', 'sunda_sw'],
+      ['sunda_sw', 'java_sea'],
+    ],
+    gateSegments: [[105.45, -6.25, 106.05, -5.65]],
+  },
+  {
+    straitId: 'strait_magellan',
+    waypointPairs: [
+      ['chile_w', 'magellan_w'],
+      ['magellan_w', 'cape_horn'],
+    ],
+    gateSegments: [[-71.2, -52.5, -69.2, -53.2]],
   },
 ];
 

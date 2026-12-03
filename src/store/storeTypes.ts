@@ -87,6 +87,8 @@ export interface GameStoreState {
   selectedArmyStackId: string | null;
   selectedSeaArmyId: string | null;
   selectedNavalFleetId: string | null;
+  mapHighlightTerritoryIds: string[];
+  mapHighlightLabel: string | null;
   armyOrderSourceId: string | null;
   seaArmyOrderSourceId: string | null;
   navalFleetOrderSourceId: string | null;
@@ -133,6 +135,7 @@ export interface GameStoreState {
   togglePause: () => void;
   setMapMode: (mode: MapMode) => void;
   setActiveTab: (tab: BottomDrawerTab) => void;
+  setMapHighlightTerritoryIds: (ids: string[], label?: string | null) => void;
   setSelectedTerritoryId: (id: string | null) => void;
   setSelectedArmyStackId: (stackId: string | null) => void;
   setSelectedSeaArmyId: (id: string | null) => void;
@@ -222,6 +225,7 @@ export interface GameStoreState {
   ) => void;
   startMissionary: (territoryId: string) => void;
   formEmpire: (empireId: string) => void;
+  formCivilization: (civId: string) => void;
   executeArmyMove: (fromId: string, toId: string) => void;
   executeEmbarkToSea: (
     targetCoords: [number, number],

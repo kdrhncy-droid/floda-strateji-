@@ -12,6 +12,7 @@ import {
 } from '../engine/navalFleetEngine';
 import { drawNationFlagOnCanvas } from './nationFlagRenderer';
 import { getFleetFlagshipArtworkUrl } from '../components/drawers/navalArtwork';
+import { computeMapUnitScale } from './labels/mapLabelPolicy';
 
 const shipThumbCache = new Map<string, HTMLImageElement | 'LOADING' | 'ERROR'>();
 
@@ -195,6 +196,7 @@ function computePositionedNavalFleets(params: {
   });
 
   // Screen-space de-overlap starting from highest priority anchors down so selected/player fleets stay centered on their sea point while neighboring plaques nudge cleanly out of the way
+  const unitScale = computeMapUnitScale(k);
   const placed: Array<{ sx: number; sy: number }> = [];
   const candidateOffsets: Array<[number, number]> = [
     [0, 0],
@@ -211,10 +213,12 @@ function computePositionedNavalFleets(params: {
     let chosenSx = item.trueSx;
     let chosenSy = item.trueSy;
     for (const [ox, oy] of candidateOffsets) {
-      const cx = item.trueSx + ox;
-      const cy = item.trueSy + oy;
+      const cx = item.trueSx + ox * unitScale;
+      const cy = item.trueSy + oy * unitScale;
       const collides = placed.some(
-        (p) => Math.abs(p.sx - cx) < 58 && Math.abs(p.sy - cy) < 20
+        (p) =>
+          Math.abs(p.sx - cx) < 58 * unitScale &&
+          Math.abs(p.sy - cy) < 20 * unitScale
       );
       if (!collides) {
         chosenSx = cx;
@@ -275,8 +279,9 @@ export function findNavalFleetAtScreenPoint(params: {
     selectedNavalFleetId,
   });
 
+  const hitRadius = Math.max(18, 34 * computeMapUnitScale(transform.k));
   let best: NavalFleet | null = null;
-  let bestDistSq = 34 * 34;
+  let bestDistSq = hitRadius * hitRadius;
 
   // Iterate topmost rendered fleets first so overlapping hits pick the visible top plaque
   for (let i = positioned.length - 1; i >= 0; i--) {
@@ -346,6 +351,9 @@ export function renderNavalFleetsLayer(params: {
   }
 
   const { k, x, y } = transform;
+  const unitScale = computeMapUnitScale(k);
+  const cullX = 90 * Math.max(1, unitScale);
+  const cullY = 60 * Math.max(1, unitScale);
   const activeBattleFleetIds = new Set<string>();
   for (const b of navalBattles) {
     activeBattleFleetIds.add(b.attackerFleetId);
@@ -373,7 +381,12 @@ export function renderNavalFleetsLayer(params: {
 
     const pt = projection(fleet.coords);
     if (!pt) continue;
-    if (trueSx < -90 || trueSx > width + 90 || trueSy < -60 || trueSy > height + 60) {
+    if (
+      trueSx < -cullX ||
+      trueSx > width + cullX ||
+      trueSy < -cullY ||
+      trueSy > height + cullY
+    ) {
       // Still draw sailing route if destination is visible
       if (!fleet.movingToCoords) continue;
     }
@@ -462,13 +475,15 @@ export function renderNavalFleetsLayer(params: {
     const flagW = isSelected ? 23 : 21;
     const countText = String(stats.totalShips);
     ctx.save();
+    ctx.translate(plaqueSx, plaqueSy);
+    ctx.scale(unitScale, unitScale);
     ctx.font = `700 ${isSelected ? 11.5 : 10.5}px ui-monospace, SFMono-Regular, Menlo, monospace`;
     const countTextW = ctx.measureText(countText).width;
     const countW = Math.max(22, Math.ceil(countTextW + 10));
     const barW = 4;
     const totalW = thumbW + flagW + countW + barW;
-    const left = Math.round(plaqueSx - totalW / 2);
-    const top = Math.round(plaqueSy - plaqueH / 2);
+    const left = Math.round(-totalW / 2);
+    const top = Math.round(-plaqueH / 2);
 
     // Subtle drop shadow
     ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
@@ -587,12 +602,16 @@ export function renderNavalFleetsLayer(params: {
     if (!pt) continue;
     const sx = pt[0] * k + x;
     const sy = pt[1] * k + y;
-    if (sx < -60 || sx > width + 60 || sy < -60 || sy > height + 60) continue;
+    if (sx < -cullY || sx > width + cullY || sy < -cullY || sy > height + cullY) {
+      continue;
+    }
 
     const pulse = 0.5 + 0.5 * Math.sin(nowMs * 0.008);
     ctx.save();
+    ctx.translate(sx, sy);
+    ctx.scale(unitScale, unitScale);
     ctx.beginPath();
-    ctx.arc(sx, sy - 20, 12 + pulse * 3, 0, Math.PI * 2);
+    ctx.arc(0, -20, 12 + pulse * 3, 0, Math.PI * 2);
     ctx.fillStyle = `rgba(249, 115, 22, ${0.18 + pulse * 0.14})`;
     ctx.fill();
 
@@ -600,7 +619,7 @@ export function renderNavalFleetsLayer(params: {
     ctx.strokeStyle = '#fb923c';
     ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.roundRect(sx - 28, sy - 29, 56, 17, 4);
+    ctx.roundRect(-28, -29, 56, 17, 4);
     ctx.fill();
     ctx.stroke();
 
@@ -608,7 +627,7 @@ export function renderNavalFleetsLayer(params: {
     ctx.fillStyle = '#fed7aa';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(`DENİZ R${Math.max(1, nb.round || 1)}`, sx, sy - 20);
+    ctx.fillText(`DENİZ R${Math.max(1, nb.round || 1)}`, 0, -20);
     ctx.restore();
   }
 }

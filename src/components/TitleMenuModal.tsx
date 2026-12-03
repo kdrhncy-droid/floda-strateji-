@@ -8,6 +8,8 @@ import {
   FlaskConical,
   FolderOpen,
   Info,
+  List,
+  Map as MapIcon,
   MapPin,
   MessageSquareWarning,
   Play,
@@ -24,6 +26,7 @@ import {
   PRESET_COUNTRIES_2026,
   RESOURCE_INFO,
 } from '../data/world2026Data';
+import type { GeoCountryFeature } from '../engine/core/worldTypes';
 import {
   CampaignDifficulty,
   CampaignTimelapse,
@@ -31,6 +34,7 @@ import {
   Nation,
   Territory,
 } from '../types/game';
+import { ScenarioNationMapSelector } from './modals/ScenarioNationMapSelector';
 import { formatTroopsShort } from '../utils/formatters';
 import {
   applyCampaignDifficultyToWorld,
@@ -86,6 +90,7 @@ import warRoomArt from '../assets/images/floda_main_menu_war_room_1795459892773.
 type TitleMenuView = 'HOME' | 'NEW_GAME' | 'MAP_PICKER';
 
 interface TitleMenuModalProps {
+  features?: GeoCountryFeature[];
   nations: Record<string, Nation>;
   territories: Record<string, Territory>;
   selectedMode: GameModeId;
@@ -107,6 +112,7 @@ interface TitleMenuModalProps {
 }
 
 export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
+  features = [],
   nations,
   territories,
   selectedMode,
@@ -130,6 +136,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
   const [menuView, setMenuView] = useState<TitleMenuView>('HOME');
   const [searchQuery, setSearchQuery] = useState('');
   const [filterTab, setFilterTab] = useState<'MAJOR' | 'ALL'>('MAJOR');
+  const [selectorViewMode, setSelectorViewMode] = useState<'LIST' | 'MAP'>('LIST');
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showTipsModal, setShowTipsModal] = useState(false);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
@@ -178,6 +185,18 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
       return true;
     });
   }, [nations, nationStatsMap, filterTab, searchQuery, selectedMode]);
+
+  const searchMatchedNationIds = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return new Set<string>();
+    const set = new Set<string>();
+    for (const n of Object.values(nations)) {
+      if (n && !n.isEliminated && n.name.toLowerCase().includes(q)) {
+        set.add(n.id);
+      }
+    }
+    return set;
+  }, [nations, searchQuery]);
 
   const activeNation = nations[selectedNationId];
   const activeCapId = activeNation?.capitalTerritoryId || selectedNationId;
@@ -1083,9 +1102,9 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                 )}
               </div>
 
-              {/* Right Column: Nation Roster */}
-              <section className="lg:col-span-7 aoh3-menu-panel rounded-xl p-4 sm:p-5 flex flex-col gap-3.5 max-h-[75vh] lg:max-h-none lg:h-0 lg:min-h-full">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              {/* Right Column: Nation Roster & Interactive World Map Selector */}
+              <section className="lg:col-span-7 aoh3-menu-panel rounded-xl p-4 sm:p-5 flex flex-col gap-3.5 max-h-[82vh] lg:max-h-none lg:h-0 lg:min-h-full">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div>
                     <h2 className="font-display text-lg sm:text-xl font-bold text-[#f0e6d2]">
                       {t('title.step3Title')}
@@ -1095,35 +1114,81 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-1 p-1 bg-[#14110e] rounded-lg border border-[#3a3228] self-start">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        sound.playClick();
-                        setFilterTab('MAJOR');
-                      }}
-                      className={`min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                        filterTab === 'MAJOR'
-                          ? 'bg-[#c89d54] text-[#110f0d] font-bold'
-                          : 'text-[#b2a58f] hover:text-[#f0e6d2]'
-                      }`}
+                  <div className="flex flex-wrap items-center gap-1.5 self-start">
+                    {/* Map / List Switcher */}
+                    <div
+                      role="group"
+                      aria-label="Ülke Seçici Görünümü"
+                      className="flex items-center gap-1 p-1 bg-[#14110e] rounded-lg border border-[#c89d54]/45"
                     >
-                      {t('title.filterMajor')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        sound.playClick();
-                        setFilterTab('ALL');
-                      }}
-                      className={`min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                        filterTab === 'ALL'
-                          ? 'bg-[#c89d54] text-[#110f0d] font-bold'
-                          : 'text-[#b2a58f] hover:text-[#f0e6d2]'
-                      }`}
-                    >
-                      {t('title.filterAll', { count: Object.keys(nations).length })}
-                    </button>
+                      <button
+                        type="button"
+                        data-testid="new-game-view-map"
+                        aria-pressed={selectorViewMode === 'MAP'}
+                        onClick={() => {
+                          sound.playClick();
+                          setSelectorViewMode('MAP');
+                        }}
+                        className={`min-h-[34px] px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer ${
+                          selectorViewMode === 'MAP'
+                            ? 'bg-[#c89d54] text-[#110f0d] font-bold shadow'
+                            : 'text-[#b2a58f] hover:text-[#f0e6d2]'
+                        }`}
+                      >
+                        <MapIcon className="w-3.5 h-3.5" />
+                        <span>Harita</span>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="new-game-view-list"
+                        aria-pressed={selectorViewMode === 'LIST'}
+                        onClick={() => {
+                          sound.playClick();
+                          setSelectorViewMode('LIST');
+                        }}
+                        className={`min-h-[34px] px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer ${
+                          selectorViewMode === 'LIST'
+                            ? 'bg-[#c89d54] text-[#110f0d] font-bold shadow'
+                            : 'text-[#b2a58f] hover:text-[#f0e6d2]'
+                        }`}
+                      >
+                        <List className="w-3.5 h-3.5" />
+                        <span>Liste</span>
+                      </button>
+                    </div>
+
+                    {selectorViewMode === 'LIST' && (
+                      <div className="flex items-center gap-1 p-1 bg-[#14110e] rounded-lg border border-[#3a3228]">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            sound.playClick();
+                            setFilterTab('MAJOR');
+                          }}
+                          className={`min-h-[34px] px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                            filterTab === 'MAJOR'
+                              ? 'bg-[#c89d54] text-[#110f0d] font-bold'
+                              : 'text-[#b2a58f] hover:text-[#f0e6d2]'
+                          }`}
+                        >
+                          {t('title.filterMajor')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            sound.playClick();
+                            setFilterTab('ALL');
+                          }}
+                          className={`min-h-[34px] px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                            filterTab === 'ALL'
+                              ? 'bg-[#c89d54] text-[#110f0d] font-bold'
+                              : 'text-[#b2a58f] hover:text-[#f0e6d2]'
+                          }`}
+                        >
+                          {t('title.filterAll', { count: Object.keys(nations).length })}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -1139,59 +1204,72 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 overflow-y-auto pr-1 flex-1 min-h-0 max-h-[480px] lg:max-h-none content-start">
-                  {nationList.map((nation) => {
-                    const nStats = nationStatsMap[nation.id] || {
-                      provinces: 1,
-                      totalGarrison: 15000,
-                      totalGdp: 70,
-                    };
-                    const isSelected = nation.id === selectedNationId;
-                    const ideo = IDEOLOGIES[nation.ideology] || IDEOLOGIES.MONARCHY;
-                    return (
-                      <button
-                        key={nation.id}
-                        type="button"
-                        onClick={() => {
-                          sound.playSelectTerritory();
-                          onSelectNation(nation.id);
-                        }}
-                        className={`flex items-center justify-between gap-3 p-3 rounded-lg border text-left transition-all min-h-[64px] cursor-pointer ${
-                          isSelected
-                            ? 'bg-[#c89d54]/18 border-[#e0bc78] text-[#f5ecd9] shadow-md'
-                            : 'bg-[#15120f]/90 border-[#3a3228] text-[#cfc3ae] hover:border-[#7a5e2f]'
-                        }`}
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <NationFlagCanvasBadge
-                            nationId={nation.id}
-                            flagCode={nation.flagCode}
-                            color={nation.color}
-                            width={38}
-                            height={26}
-                          />
-                          <div className="min-w-0">
-                            <div className="text-sm font-bold text-[#f0e6d2] truncate">
-                              {nation.name}
-                            </div>
-                            <div className="text-[11px] text-[#a89b86] truncate">
-                              {ideo.name} · {nStats.provinces} {t('common.provinces')}
+                {selectorViewMode === 'MAP' ? (
+                  <ScenarioNationMapSelector
+                    features={features}
+                    nations={nations}
+                    territories={territories}
+                    selectedNationId={selectedNationId}
+                    searchQuery={searchQuery}
+                    matchedNationIds={searchMatchedNationIds}
+                    nationStatsMap={nationStatsMap}
+                    onSelectNation={onSelectNation}
+                  />
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 overflow-y-auto pr-1 flex-1 min-h-0 max-h-[480px] lg:max-h-none content-start">
+                    {nationList.map((nation) => {
+                      const nStats = nationStatsMap[nation.id] || {
+                        provinces: 1,
+                        totalGarrison: 15000,
+                        totalGdp: 70,
+                      };
+                      const isSelected = nation.id === selectedNationId;
+                      const ideo = IDEOLOGIES[nation.ideology] || IDEOLOGIES.MONARCHY;
+                      return (
+                        <button
+                          key={nation.id}
+                          type="button"
+                          onClick={() => {
+                            sound.playSelectTerritory();
+                            onSelectNation(nation.id);
+                          }}
+                          className={`flex items-center justify-between gap-3 p-3 rounded-lg border text-left transition-all min-h-[64px] cursor-pointer ${
+                            isSelected
+                              ? 'bg-[#c89d54]/18 border-[#e0bc78] text-[#f5ecd9] shadow-md'
+                              : 'bg-[#15120f]/90 border-[#3a3228] text-[#cfc3ae] hover:border-[#7a5e2f]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <NationFlagCanvasBadge
+                              nationId={nation.id}
+                              flagCode={nation.flagCode}
+                              color={nation.color}
+                              width={38}
+                              height={26}
+                            />
+                            <div className="min-w-0">
+                              <div className="text-sm font-bold text-[#f0e6d2] truncate">
+                                {nation.name}
+                              </div>
+                              <div className="text-[11px] text-[#a89b86] truncate">
+                                {ideo.name} · {nStats.provinces} {t('common.provinces')}
+                              </div>
                             </div>
                           </div>
-                        </div>
 
-                        <div className="text-right shrink-0">
-                          <div className="font-mono-num tabular-nums text-xs font-semibold text-[#e0bc78]">
-                            {nStats.totalGdp} {t('common.gdp')}
+                          <div className="text-right shrink-0">
+                            <div className="font-mono-num tabular-nums text-xs font-semibold text-[#e0bc78]">
+                              {nStats.totalGdp} {t('common.gdp')}
+                            </div>
+                            <div className="font-mono-num tabular-nums text-[11px] text-[#6eb887]">
+                              {formatTroopsShort(nStats.totalGarrison)} {t('common.soldiers')}
+                            </div>
                           </div>
-                          <div className="font-mono-num tabular-nums text-[11px] text-[#6eb887]">
-                            {formatTroopsShort(nStats.totalGarrison)} {t('common.soldiers')}
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </section>
             </div>
           </main>

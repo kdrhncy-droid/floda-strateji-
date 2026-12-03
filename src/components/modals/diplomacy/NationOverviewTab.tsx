@@ -37,10 +37,8 @@ import {
   computeCivilizationLegacyModifiers,
 } from '../../../engine/civilizationLegacyEngine';
 import { useLongPress } from '../../common/EconomySourcesPopover';
-import { NationFlagCanvasBadge } from '../../../map/nationFlagRenderer';
 import { sound } from '../../../utils/soundEngine';
 import {
-  cleanNationName,
   formatNumber,
   formatTroopsShort,
 } from '../../../utils/formatters';
@@ -130,25 +128,16 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
   onToggleAiCommander,
   onSetAiCommanderStance,
   onSetAiCommanderScope,
-  onSelectInspectedNation,
+  onSelectInspectedNation: _onSelectInspectedNation,
   onFocusCapital,
   onOpenEconomyTab,
-  onOpenDiplomacyTab,
+  onOpenDiplomacyTab: _onOpenDiplomacyTab,
   onDiplomaticAction,
   onOpenMilitaryAidModal,
   onPeaceDeal,
   onOpenWarModal,
   onClose,
 }) => {
-  const totalActiveRelationsCount =
-    summary.activeWars.length +
-    summary.offensiveAllies.length +
-    summary.defensivePacts.length +
-    summary.tradePartners.length +
-    summary.nonAggressionPacts.length +
-    summary.activeTruces.length +
-    summary.vassals.length;
-
   const stabilityPct = Math.max(
     0,
     Math.min(100, Math.round(summary.nation.stability))
@@ -291,7 +280,7 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
     );
 
   return (
-    <>
+    <div data-testid="nation-overview-tab" className="space-y-3">
       {/* Live Reigning Ruler, Skills, Heir & Dynasty Chronicle */}
       <RulerDynastyCard
         nation={summary.nation}
@@ -406,123 +395,59 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
         </div>
       </section>
 
-      {/* Compact Diplomatic Status Summary Strip (Full 11-category Pact Matrix lives exclusively in the İlişki Ağı tab) */}
-      <section
-        data-testid="overview-diplomacy-summary-strip"
-        className="rounded-xl bg-[#120f0c] border border-[#342d24] p-2.5 space-y-2"
+      {/* Slim Treaty Quota Indicator (Full treaty & war network lives exclusively in the İlişki tab) */}
+      <div
+        data-testid="modal-quota-strip"
+        className="rounded-xl bg-[#120f0c] border border-[#342d24] px-3 py-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] font-mono-num tabular-nums font-bold"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div
-            data-testid="modal-quota-strip"
-            className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-mono-num tabular-nums font-bold"
-          >
-            <span className="text-rose-300 inline-flex items-center gap-1">
-              <AoH3PaintedEmblem
-                id="war"
-                size="xs"
-                fallback={<AoH3GlyphSvg name="sword" className="w-3 h-3 shrink-0" />}
-              />
-              <span>Savaş {summary.activeWars.length}</span>
-            </span>
-            <span className="text-[#5d5243]" aria-hidden="true">·</span>
-            <span
-              title={`${summary.quotas.tierLabel} İttifak Kontenjanı`}
-              className="text-[#e0b86e] inline-flex items-center gap-1"
-            >
-              <AoH3PaintedEmblem
-                id="offensive_pact"
-                size="xs"
-                fallback={<AoH3GlyphSvg name="handshake" className="w-3 h-3 shrink-0" />}
-              />
-              <span>
-                İttifak {summary.pactCounts.activeAlliances}/
-                {summary.quotas.maxAlliances}
-              </span>
-            </span>
-            <span className="text-[#5d5243]" aria-hidden="true">·</span>
-            <span
-              title="Aktif Savunma Paktları"
-              className="text-[#e0b86e] inline-flex items-center gap-1"
-            >
-              <AoH3PaintedEmblem
-                id="defensive_pact"
-                size="xs"
-                fallback={<AoH3GlyphSvg name="shield" className="w-3 h-3 shrink-0" />}
-              />
-              <span>Savunma {summary.defensivePacts.length}</span>
-            </span>
-            <span className="text-[#5d5243]" aria-hidden="true">·</span>
-            <span
-              title={`${summary.quotas.tierLabel} Ticaret Kontenjanı`}
-              className="text-[#e0b86e] inline-flex items-center gap-1"
-            >
-              <AoH3PaintedEmblem
-                id="trade"
-                size="xs"
-                fallback={<AoH3GlyphSvg name="gold" className="w-3 h-3 shrink-0" />}
-              />
-              <span>
-                Ticaret {summary.pactCounts.activeTradePacts}/
-                {summary.quotas.maxTradePacts}
-              </span>
-            </span>
-          </div>
-
-          <button
-            type="button"
-            data-testid="overview-open-relations-web-btn"
-            onClick={() => {
-              sound.playClick();
-              onOpenDiplomacyTab();
-            }}
-            className="min-h-[30px] px-2.5 py-1 rounded-lg bg-[#221a12] hover:bg-[#2e2318] border border-[#caa15a]/45 text-[11px] font-bold text-[#e0b86e] inline-flex items-center gap-1.5 cursor-pointer shrink-0"
-          >
-            <AoH3PaintedEmblem
-              id="nav_diplomacy"
-              size="2xs"
-              fallback={<Handshake className="w-3.5 h-3.5 shrink-0" />}
-            />
-            <span>İlişki Ağı ({totalActiveRelationsCount}) →</span>
-          </button>
-        </div>
-
-        {/* High-priority active war enemies inline (so war alerts are visible at a glance without repeating all 11 categories) */}
-        {summary.activeWars.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#2b241c]">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-rose-300 mr-1">
-              Savaşta:
-            </span>
-            {summary.activeWars.map((entry) => {
-              const entryName = cleanNationName(entry.nation.name);
-              const scoreLabel = `${(entry.warScore || 0) > 0 ? '+' : ''}${
-                entry.warScore || 0
-              }%`;
-              return (
-                <button
-                  key={entry.nation.id}
-                  type="button"
-                  onClick={() => {
-                    sound.playClick();
-                    onSelectInspectedNation(entry.nation.id);
-                  }}
-                  title={`${entryName} · Savaş Skoru ${scoreLabel}`}
-                  className="px-1.5 py-0.5 rounded-lg border border-rose-500/50 bg-rose-950/35 hover:border-rose-400 flex items-center gap-1.5 text-[10.5px] font-bold text-rose-100 cursor-pointer"
-                >
-                  <NationFlagCanvasBadge
-                    nationId={entry.nation.id}
-                    flagCode={entry.nation.flagCode}
-                    color={entry.nation.color}
-                    width={22}
-                    height={14}
-                  />
-                  <span className="truncate max-w-[110px]">{entryName}</span>
-                  <span className="font-mono-num text-rose-300">{scoreLabel}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </section>
+        <span className="text-rose-300 inline-flex items-center gap-1">
+          <AoH3PaintedEmblem
+            id="war"
+            size="xs"
+            fallback={<AoH3GlyphSvg name="sword" className="w-3 h-3 shrink-0" />}
+          />
+          <span>Savaş {summary.activeWars.length}</span>
+        </span>
+        <span
+          title={`${summary.quotas.tierLabel} İttifak Kontenjanı`}
+          className="text-[#e0b86e] inline-flex items-center gap-1"
+        >
+          <AoH3PaintedEmblem
+            id="offensive_pact"
+            size="xs"
+            fallback={<AoH3GlyphSvg name="handshake" className="w-3 h-3 shrink-0" />}
+          />
+          <span>
+            İttifak {summary.pactCounts.activeAlliances}/
+            {summary.quotas.maxAlliances}
+          </span>
+        </span>
+        <span
+          title="Aktif Savunma Paktları"
+          className="text-[#e0b86e] inline-flex items-center gap-1"
+        >
+          <AoH3PaintedEmblem
+            id="defensive_pact"
+            size="xs"
+            fallback={<AoH3GlyphSvg name="shield" className="w-3 h-3 shrink-0" />}
+          />
+          <span>Savunma {summary.defensivePacts.length}</span>
+        </span>
+        <span
+          title={`${summary.quotas.tierLabel} Ticaret Kontenjanı`}
+          className="text-[#e0b86e] inline-flex items-center gap-1"
+        >
+          <AoH3PaintedEmblem
+            id="trade"
+            size="xs"
+            fallback={<AoH3GlyphSvg name="gold" className="w-3 h-3 shrink-0" />}
+          />
+          <span>
+            Ticaret {summary.pactCounts.activeTradePacts}/
+            {summary.quotas.maxTradePacts}
+          </span>
+        </span>
+      </div>
 
       {/* Player Controls OR Grouped Foreign Diplomatic Actions */}
       {isPlayerNation ? (
@@ -1177,6 +1102,6 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
           </div>
         </section>
       )}
-    </>
+    </div>
   );
 };

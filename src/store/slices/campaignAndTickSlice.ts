@@ -93,6 +93,8 @@ type CampaignAndTickSliceKeys =
   | 'selectedArmyStackId'
   | 'selectedSeaArmyId'
   | 'selectedNavalFleetId'
+  | 'mapHighlightTerritoryIds'
+  | 'mapHighlightLabel'
   | 'armyOrderSourceId'
   | 'seaArmyOrderSourceId'
   | 'navalFleetOrderSourceId'
@@ -153,7 +155,8 @@ type CampaignAndTickSliceKeys =
   | 'advanceGameTick'
   | 'advanceGameTickAsync'
   | 'selectTerritory'
-  | 'selectTerritoryOnMap';
+  | 'selectTerritoryOnMap'
+  | 'setMapHighlightTerritoryIds';
 
 function canAdvanceSimulationState(s: GameStoreState): boolean {
   return !(
@@ -399,6 +402,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
   selectedArmyStackId: null,
   selectedSeaArmyId: null,
   selectedNavalFleetId: null,
+  mapHighlightTerritoryIds: [],
+  mapHighlightLabel: null,
   armyOrderSourceId: null,
   seaArmyOrderSourceId: null,
   navalFleetOrderSourceId: null,
@@ -430,6 +435,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
             selectedTerritoryId: null,
             selectedSeaArmyId: null,
             selectedNavalFleetId: null,
+            mapHighlightTerritoryIds: [],
+            mapHighlightLabel: null,
             armyOrderSourceId: null,
             seaArmyOrderSourceId: null,
             navalFleetOrderSourceId: null,
@@ -475,6 +482,11 @@ export const createCampaignAndTickSlice: GameStoreSlice<
     set((s) => ({ speed: (s.speed === 0 ? 1 : 0) as SpeedLevel }));
   },
   setMapMode: (mapMode) => set({ mapMode }),
+  setMapHighlightTerritoryIds: (ids, label = null) =>
+    set({
+      mapHighlightTerritoryIds: ids,
+      mapHighlightLabel: ids.length > 0 ? label : null,
+    }),
   setActiveTab: (activeTab) =>
     set((s) => {
       if (activeTab === 'TERRITORY' && !s.selectedTerritoryId) {
@@ -633,6 +645,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       navalBattles: [],
       selectedSeaArmyId: null,
       selectedNavalFleetId: null,
+      mapHighlightTerritoryIds: [],
+      mapHighlightLabel: null,
       seaArmyOrderSourceId: null,
       navalFleetOrderSourceId: null,
       activeNavalBlockadeAlert: null,
@@ -667,6 +681,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       navalBattles: [],
       selectedSeaArmyId: null,
       selectedNavalFleetId: null,
+      mapHighlightTerritoryIds: [],
+      mapHighlightLabel: null,
       seaArmyOrderSourceId: null,
       navalFleetOrderSourceId: null,
       activeNavalBlockadeAlert: null,
@@ -793,6 +809,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       selectedTerritoryId: null,
       selectedSeaArmyId: null,
       selectedNavalFleetId: null,
+      mapHighlightTerritoryIds: [],
+      mapHighlightLabel: null,
       armyOrderSourceId: null,
       seaArmyOrderSourceId: null,
       navalFleetOrderSourceId: null,
@@ -954,6 +972,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       selectedTerritoryId: validSelectedTerritoryId,
       selectedSeaArmyId: null,
       selectedNavalFleetId: null,
+      mapHighlightTerritoryIds: [],
+      mapHighlightLabel: null,
       armyOrderSourceId: null,
       seaArmyOrderSourceId: null,
       navalFleetOrderSourceId: null,

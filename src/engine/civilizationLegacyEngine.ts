@@ -606,8 +606,8 @@ export function computeCivilizationLegacyModifiers(
     (
       (taxMap[tax] ?? 0) +
       (agriTaxMap[agri] ?? 0) +
-      econInvTier * 2.5 +
-      capitalInvTier * 1.5 +
+      econInvTier * 1.2 +
+      capitalInvTier * 0.8 +
       courtMods.taxEfficiencyPct
     ).toFixed(2)
   );
@@ -615,8 +615,8 @@ export function computeCivilizationLegacyModifiers(
     (
       (merchMap[merch] ?? 0) +
       (boomProdMap[boom] ?? 0) +
-      econInvTier * 2 +
-      capitalInvTier * 1.5 +
+      econInvTier * 1.0 +
+      capitalInvTier * 0.8 +
       courtMods.productionIncomePct
     ).toFixed(2)
   );
@@ -847,14 +847,14 @@ export function computeInvestInProvinceEconomyCost(
   const maxCap = computeProvinceMaxEconomyInvestment(territory);
   const currentInvested = Math.max(0, territory.economyInvested ?? 0);
   const legMods = computeCivilizationLegacyModifiers(nation);
-  const stepIndex = Math.floor(currentInvested / 5);
-  const rawGold = 210 + stepIndex * 75;
+  const stepIndex = Math.floor(currentInvested / 2);
+  const rawGold = 360 + stepIndex * 140 + Math.floor(stepIndex * stepIndex * 16);
   const goldCost = Math.max(
-    120,
+    220,
     Math.round(rawGold * legMods.investEconomyCostMult)
   );
-  const legacyCost = Math.max(2, 3 + Math.floor(stepIndex * 1.2));
-  const gainGdp = territory.isCapital ? 6 : 5;
+  const legacyCost = Math.max(4, 5 + Math.floor(stepIndex * 1.6));
+  const gainGdp = territory.isCapital ? 2 : 1;
   return { goldCost, legacyCost, gainGdp, maxCap, currentInvested };
 }
 
@@ -973,9 +973,9 @@ export function computeNationalTaxInfrastructureCost(nation: Nation): {
   );
   const legMods = computeCivilizationLegacyModifiers(nation);
   const { goldCost, legacyCost } = computeSteepInvestmentCost(
-    1150,
-    320,
-    18,
+    1650,
+    480,
+    24,
     currentTier,
     legMods.investEconomyCostMult
   );
@@ -1313,7 +1313,7 @@ export function applyAiNationalInvestments(
           : kind === 'capital'
           ? [1400, 410, 22, costMult]
           : kind === 'economy'
-          ? [1150, 320, 18, costMult]
+          ? [1650, 480, 24, costMult]
           : kind === 'military'
           ? [1350, 380, 20, 1]
           : kind === 'logistics'
