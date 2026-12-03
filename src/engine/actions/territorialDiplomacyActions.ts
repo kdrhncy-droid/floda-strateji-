@@ -813,7 +813,8 @@ export function respondToDiplomaticOfferDomain(params: {
     };
   }
 
-  if (offer.kind === 'DEFENSIVE_PACT') {
+  if (offer.kind === 'DEFENSIVE_PACT' || offer.kind === 'OFFENSIVE_PACT') {
+    const isOffensivePact = offer.kind === 'OFFENSIVE_PACT';
     if (!rel.isAllied && !rel.allianceType && territories) {
       const playerQuotas = computeNationDiplomaticQuotas(player, territories);
       const playerCounts = countActiveDiplomaticPacts(
@@ -833,21 +834,27 @@ export function respondToDiplomaticOfferDomain(params: {
         [key]: {
           ...rel,
           isAllied: true,
-          allianceType: 'DEFENSIVE',
+          allianceType: isOffensivePact ? 'OFFENSIVE' : 'DEFENSIVE',
           allianceExpiresAtTick: tick + ALLIANCE_DURATION_TICKS,
           hasMilitaryAccess: true,
-          score: Math.min(100, rel.score + 15),
+          score: Math.min(100, rel.score + (isOffensivePact ? 20 : 15)),
         },
       },
       newsEvents: prependNews(
         newsEvents,
         tick,
         gameMode,
-        `Savunma Paktı: ${player.name} - ${sender.name}`,
-        `${player.name} ve ${sender.name} ortak tehditlere karşı 5 yıllık Karşılıklı Savunma Paktı kurdu.`,
+        isOffensivePact
+          ? `Tam İttifak: ${player.name} - ${sender.name}`
+          : `Savunma Paktı: ${player.name} - ${sender.name}`,
+        isOffensivePact
+          ? `${player.name} ve ${sender.name} 5 yıllık Tam Askerî İttifak antlaşması imzaladı.`
+          : `${player.name} ve ${sender.name} ortak tehditlere karşı 5 yıllık Karşılıklı Savunma Paktı kurdu.`,
         'PEACE'
       ),
-      toast: `${sender.name} ile 5 Yıllık Savunma Paktı imzalandı (+15 İlişki)!`,
+      toast: isOffensivePact
+        ? `${sender.name} ile 5 Yıllık Tam İttifak imzalandı (+20 İlişki)!`
+        : `${sender.name} ile 5 Yıllık Savunma Paktı imzalandı (+15 İlişki)!`,
     };
   }
 

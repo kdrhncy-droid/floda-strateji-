@@ -1,4 +1,4 @@
-import { ActiveWar, Nation, Territory } from "../../types/game";
+import { ActiveWar, GameModeId, Nation, Territory } from "../../types/game";
 import { computeCivilizationLegacyModifiers } from "../civilizationLegacyEngine";
 import { calculateProvinceDevelopment } from "../simulationEngine";
 
@@ -13,6 +13,112 @@ export type PeaceConferenceMode =
  * (player or AI) may demand territory in a peace treaty.
  */
 export const PEACE_TERRITORY_DEMAND_MIN_SCORE = 90;
+
+/**
+ * Minimum war score percentage required before ANY nation (player or AI)
+ * may propose or conclude a White Peace (Galipsiz Barış).
+ */
+export const PEACE_WHITE_PEACE_MIN_SCORE = 25;
+
+/* =====================================================================================
+ * HİBRİT BARIŞ & İLHAK SİSTEMİ (v1.7.0)
+ * =====================================================================================
+ * Sorun: 3.080 illik haritada 100 puanlık sabit barış bütçesi + 13..38 puan arası il maliyeti,
+ * bir savaştan yalnızca 4-5 il alınabilmesına ve bir devletin ilhakı için ~10 savaş yapılmasına
+ * yol açıyordu.
+ *
+ * Çözüm (hibrit):
+ *  1) İl başına barış puanı maliyeti ~3x ucuzlatıldı (standart iller 3..10 puan, büyük şehirler /
+ *     başkentler 11..16 puan). Büyük devlet cezası tersine çevrildi: çok illik imparatorlukların
+ *     kırsal illeri artık DAHA UCUZ (0.85x / 0.75x / 0.65x). Öz Vatan (Core) indirimi 0.42x.
+ *  2) Barış bütçesi kapasitesi çağa ve teknolojiye göre ölçeklenir (`computeMaxPeaceBudgetCapacity`):
+ *     1440/1512: 100..150, 1876: 130..180, 1934/2026/Sandbox: 160..220 (+ adm/eco teknolojileri).
+ *  3) %100 işgal ("Kayıtsız Şartsız Teslimiyet") durumunda:
+ *      - <= 32 illi küçük/orta devletler tek tıkla KOMPLE İLHAK edilebilir (`canFullAnnexUnconditionally`).
+ *      - > 32 illi dev imparatorluklar için bütçe 250..280'e yükselir (savaş başına ~25-45 il) ancak
+ *        tek savaşta tam ilhak yine mümkün değildir (parça parça ilhak; AE/unrest ile dengelenir).
+ * ===================================================================================== */
+
+/**
+ * Kaç ile kadar olan devletler %100 işgalde tek savaşta / tek tıkla komple ilhak edilebilir?
+ */
+export const HYBRID_PEACE_FULL_ANNEX_MAX_PROVINCES = 32;
+
+/** Çağ bazlı barış bütçesi kapasitesi (teknoloji bonusu öncesi taban ve tavan). */
+const ERA_PEACE_BUDGET_BASE: Record<GameModeId, number> = {
+  EMPIRES_1440: 100,
+  EMPIRES_1512: 100,
+  SICK_MAN_1876: 130,
+  WW2_1934: 160,
+  STANDARD_2026: 160,
+  GLOBAL_COALITION_CRISIS: 160,
+  ECONOMIC_HEGEMONY: 160,
+  SANDBOX_EMPIRE: 160,
+};
+const ERA_PEACE_BUDGET_MAX: Record<GameModeId, number> = {
+  EMPIRES_1440: 150,
+  EMPIRES_1512: 150,
+  SICK_MAN_1876: 180,
+  WW2_1934: 220,
+  STANDARD_2026: 220,
+  GLOBAL_COALITION_CRISIS: 220,
+  ECONOMIC_HEGEMONY: 220,
+  SANDBOX_EMPIRE: 220,
+};
+
+export function isModernEraGameMode(gameMode: GameModeId | undefined): boolean {
+  return (
+    gameMode === 'WW2_1934' ||
+    gameMode === 'STANDARD_2026' ||
+    gameMode === 'GLOBAL_COALITION_CRISIS' ||
+    gameMode === 'ECONOMIC_HEGEMONY' ||
+    gameMode === 'SANDBOX_EMPIRE'
+  );
+}
+
+export interface PeaceBudgetCapacityContext {
+  gameMode?: GameModeId;
+  victorNation?: Nation;
+  /** Enemy homeland is 100% occupied by the victor's side (unconditional surrender). */
+  allEnemyOccupied?: boolean;
+  defeatedProvinceCount?: number;
+}
+
+/**
+ * Era + technology scaled maximum peace budget capacity.
+ * - Base per era (1440/1512: 100, 1876: 130, 1934/2026/Sandbox: 160)
+ * - Each unlocked Administrative tech +4, Economic tech +2 (clamped to the era ceiling)
+ * - At 100% occupation against a HUGE (>32 province) empire the capacity floor rises to 250 (1440/1512)
+ *   or 280 (modern eras) so ~25-45 provinces can be taken per war instead of 4-5.
+ */
+export function computeMaxPeaceBudgetCapacity(
+  ctx: PeaceBudgetCapacityContext = {}
+): number {
+  const era: GameModeId = ctx.gameMode ?? 'EMPIRES_1440';
+  const base = ERA_PEACE_BUDGET_BASE[era] ?? 100;
+  const max = ERA_PEACE_BUDGET_MAX[era] ?? 150;
+
+  const techs = ctx.victorNation?.unlockedTechs;
+  let techBonus = 0;
+  if (Array.isArray(techs)) {
+    for (const techId of techs) {
+      if (!techId) continue;
+      if (techId.startsWith('adm_')) techBonus += 4;
+      else if (techId.startsWith('eco_')) techBonus += 2;
+    }
+  }
+  let capacity = Math.min(max, base + techBonus);
+
+  const defeatedProvs = ctx.defeatedProvinceCount ?? 0;
+  if (
+    ctx.allEnemyOccupied &&
+    defeatedProvs > HYBRID_PEACE_FULL_ANNEX_MAX_PROVINCES
+  ) {
+    const hugeEmpireFloor = isModernEraGameMode(era) ? 280 : 250;
+    capacity = Math.max(capacity, Math.min(280, hugeEmpireFloor));
+  }
+  return capacity;
+}
 
 export interface PeaceConferenceRequest {
   warId: string;
@@ -43,12 +149,14 @@ export interface PeaceScoreCostContext {
 }
 
 /**
- * AoH3 `GV_Peace`-inspired Province Peace Score Cost:
+ * AoH3 `GV_Peace`-inspired Province Peace Score Cost (Hibrit Barış scale, v1.7.0):
  * - Scales with local province development & urbanization (`dev.developmentScore`)
- * - Scales with defeated nation's sovereign size vs victor's size so medium/large countries
- *   (like 11-province Greece) CANNOT be 100% annexed in a single war even at 100/100 warscore,
- *   while 1–3 province microstates still fit within 100 points.
- * - Discounts reconquest of Core (`Öz Vatan`) provinces (-30%) and `CONQUEST_CLAIMS` Civilization Legacy (-6%..-18%).
+ * - Standard (rural) provinces cost ~3..10 points, capitals / major cities ~11..16 points.
+ * - `sovereigntyScale` is INVERTED vs. the old 100-point cap: the larger the victor empire is
+ *   relative to the defeated nation, the CHEAPER its rural provinces become (0.85x / 0.75x / 0.65x)
+ *   so multi-province empires can be dismantled in 2-3 wars instead of ~10 nibbled wars.
+ * - Occupied provinces -24%, unoccupied +12%.
+ * - Strong Core (`Öz Vatan`) / reconquest discount (-58%) and `CONQUEST_CLAIMS` Civilization Legacy (-6%..-18%).
  */
 export function calculateProvincePeaceScoreCost(
   territory: Territory,
@@ -57,36 +165,36 @@ export function calculateProvincePeaceScoreCost(
   context?: PeaceScoreCostContext
 ): number {
   const dev = calculateProvinceDevelopment(territory, ownerNation);
-  const baseDevCost = Math.round(
-    Math.max(13, Math.min(38, 12 + dev.developmentScore * 0.28))
-  );
+  const baseDevCost = Math.max(6, Math.min(16, 6 + dev.developmentScore * 0.12));
 
   const defeatedProvs = Math.max(1, context?.defeatedProvinceCount ?? 5);
   const victorProvs = Math.max(1, context?.victorProvinceCount ?? 10);
   const sizeRatio = victorProvs / defeatedProvs;
 
+  // Capitals / major cities: 11..16 pts after multipliers
   const capitalBonus = territory.isCapital
     ? defeatedProvs <= 3
-      ? 8
+      ? 5
       : defeatedProvs <= 7
-      ? 15
-      : 22
+      ? 7
+      : 9
     : 0;
 
+  // Inverted sovereignty scale: big multi-province empires have cheaper rural provinces.
   let sovereigntyScale = 1.0;
   if (defeatedProvs <= 3) {
-    sovereigntyScale = sizeRatio >= 4 ? 0.84 : 0.9;
+    sovereigntyScale = 1.0;
   } else if (defeatedProvs <= 6) {
-    sovereigntyScale = sizeRatio >= 5 ? 0.96 : 1.08;
+    sovereigntyScale = 0.9;
   } else {
-    sovereigntyScale = sizeRatio >= 6 ? 1.1 : 1.22;
+    sovereigntyScale = sizeRatio >= 6 ? 0.65 : sizeRatio >= 3 ? 0.75 : 0.85;
   }
 
   const rawCost = (baseDevCost + capitalBonus) * sovereigntyScale;
   let adjusted = isOccupiedByUs ? rawCost * 0.76 : rawCost * 1.12;
 
   if (context?.victorNation && territory.coreOwnerId === context.victorNation.id) {
-    adjusted *= 0.7;
+    adjusted *= 0.42;
   }
 
   if (context?.victorNation) {
@@ -97,7 +205,7 @@ export function calculateProvincePeaceScoreCost(
     }
   }
 
-  return Math.max(6, Math.min(48, Math.round(adjusted)));
+  return Math.max(2, Math.min(24, Math.round(adjusted)));
 }
 
 export interface ProvinceBorderProximity {
@@ -368,17 +476,35 @@ export interface WarPeaceBudgetInfo {
   claimableEnemyProvinces: Territory[];
   occupiedPlayerProvinces: Territory[];
   availableBudget: number;
+  /** Era/tech scaled maximum peace budget capacity (100..280). */
+  maxBudgetCapacity: number;
+  /** All homeland provinces of the primary enemy (claimed or not). */
+  enemyTotalProvinceCount: number;
+  /** Enemy homeland is 100% occupied by the player's side (unconditional surrender). */
+  allEnemyOccupied: boolean;
+  /**
+   * Hibrit Barış: at 100% occupation a nation with <= `HYBRID_PEACE_FULL_ANNEX_MAX_PROVINCES`
+   * homeland provinces can be fully annexed in ONE war ("Komple İlhak Et") ignoring the budget wall.
+   */
+  canFullAnnexUnconditionally: boolean;
   enemyNationId: string;
   isPlayerAttackerSide: boolean;
   isPlayerWarLeader: boolean;
   allyWarLeaderId?: string;
 }
 
+export interface WarPeaceBudgetOptions {
+  /** Used for era/technology peace budget capacity scaling. Omitted -> 1440 base capacity (100). */
+  nations?: Record<string, Nation>;
+  gameMode?: GameModeId;
+}
+
 export function calculateWarPeaceBudget(
   war: ActiveWar,
   playerNationId: string,
   territories: Record<string, Territory>,
-  explicitEnemyId?: string
+  explicitEnemyId?: string,
+  options?: WarPeaceBudgetOptions
 ): WarPeaceBudgetInfo {
   const isPlayerAttackerSide =
     war.attackerId === playerNationId || war.attackers.includes(playerNationId);
@@ -491,9 +617,25 @@ export function calculateWarPeaceBudget(
     warBalanceScore = Math.max(-99, Math.min(99, rawPct));
   }
 
+  // Hibrit Barış: available budget = territory war-balance % of the era/tech scaled capacity.
+  // (When no nations/gameMode context is supplied the capacity is the classic 100.)
+  const victorNation = options?.nations?.[playerNationId];
+  const maxBudgetCapacity = computeMaxPeaceBudgetCapacity({
+    gameMode: options?.gameMode,
+    victorNation,
+    allEnemyOccupied,
+    defeatedProvinceCount: allPrimaryEnemyProvinces.length,
+  });
+  const balancePct = Math.max(0, Math.min(100, warBalanceScore));
   const availableBudget = allEnemyOccupied
-    ? 100
-    : Math.max(0, Math.min(100, warBalanceScore));
+    ? maxBudgetCapacity
+    : Math.round((balancePct * maxBudgetCapacity) / 100);
+
+  const enemyTotalProvinceCount = allPrimaryEnemyProvinces.length;
+  const canFullAnnexUnconditionally =
+    allEnemyOccupied &&
+    enemyTotalProvinceCount > 0 &&
+    enemyTotalProvinceCount <= HYBRID_PEACE_FULL_ANNEX_MAX_PROVINCES;
 
   return {
     signedWarScore,
@@ -504,6 +646,10 @@ export function calculateWarPeaceBudget(
     claimableEnemyProvinces,
     occupiedPlayerProvinces,
     availableBudget,
+    maxBudgetCapacity,
+    enemyTotalProvinceCount,
+    allEnemyOccupied,
+    canFullAnnexUnconditionally,
     enemyNationId,
     isPlayerAttackerSide,
     isPlayerWarLeader,

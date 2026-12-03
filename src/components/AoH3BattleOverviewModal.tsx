@@ -21,6 +21,7 @@ import { sound } from '../utils/soundEngine';
 import { formatTroopsShort } from '../utils/formatters';
 import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
 import { getProvinceWeather } from '../engine/seasonalWeatherEngine';
+import { REBEL_DEFENDER_ID, REBEL_UI_NATION } from '../engine/core/rebelHelpers';
 import { getTechArtwork } from './drawers/techArtwork';
 import { AoH3GlyphSvg } from './illustrations/AoH3Illustrations';
 
@@ -53,7 +54,10 @@ export const AoH3BattleOverviewModal: React.FC<AoH3BattleOverviewModalProps> = (
   const attackerId = battle ? battle.attackerId : siege!.attackerId;
   const defenderId = battle ? battle.defenderId : siege!.defenderId;
   const attackerNation = nations[attackerId];
-  const defenderNation = nations[defenderId];
+  // v1.7.0 Ülkesiz isyan: insurgent militia has no state — render the rebel stand-in card
+  const isRebelSuppression = defenderId === REBEL_DEFENDER_ID;
+  const defenderNation =
+    nations[defenderId] ?? (isRebelSuppression ? REBEL_UI_NATION : undefined);
   if (!attackerNation || !defenderNation) return null;
 
   const isPlayerAttacker = attackerId === playerNationId;
@@ -61,9 +65,10 @@ export const AoH3BattleOverviewModal: React.FC<AoH3BattleOverviewModalProps> = (
   const isPlayerInvolved = isPlayerAttacker || isPlayerDefender;
   const canBombardSiegeWalls =
     !battle && Boolean(siege && siege.attackerId === playerNationId);
-  const hasTacticalOrders = Boolean(
-    (battle && isPlayerInvolved) || canBombardSiegeWalls
-  );
+  // Suppression sieges / battles auto-resolve (irregulars have no tactical doctrine to counter)
+  const hasTacticalOrders =
+    !isRebelSuppression &&
+    Boolean((battle && isPlayerInvolved) || canBombardSiegeWalls);
   const turanAlreadyUsed = Boolean(
     battle && (isPlayerAttacker ? battle.attackerTuranUsed : battle.defenderTuranUsed)
   );

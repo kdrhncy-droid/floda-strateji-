@@ -225,6 +225,13 @@ export function validateAndPrepareOnlineSave(
         baselineNations[c.rebelledFromOwnerId]
           ? c.rebelledFromOwnerId
           : undefined,
+      // v1.7.0 Ülkesiz isyan: insurgent-held flag must survive prepared-save hydration
+      rebelHeld:
+        typeof c.rebelHeld === 'boolean' ? c.rebelHeld : baseTerr.rebelHeld,
+      rebelHeldSinceTick:
+        typeof c.rebelHeldSinceTick === 'number'
+          ? clampNum(c.rebelHeldSinceTick, baseTerr.rebelHeldSinceTick ?? 0, 0, 10_000_000)
+          : baseTerr.rebelHeldSinceTick,
       fiefLordId:
         typeof c.fiefLordId === 'string' || c.fiefLordId === null
           ? (c.fiefLordId as string | null)
@@ -251,6 +258,9 @@ export function validateAndPrepareOnlineSave(
         c.siege && typeof c.siege === 'object'
           ? (c.siege as Territory['siege'])
           : undefined,
+      ownArmies: Array.isArray(c.ownArmies)
+        ? (c.ownArmies as Territory['ownArmies'])
+        : baseTerr.ownArmies,
       stationedArmies: Array.isArray(c.stationedArmies)
         ? (c.stationedArmies as Territory['stationedArmies'])
         : baseTerr.stationedArmies,

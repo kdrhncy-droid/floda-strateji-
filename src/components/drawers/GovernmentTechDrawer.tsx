@@ -11,6 +11,9 @@ import {
 } from "../../data/world2026Data";
 import { getNationLegacyPoints } from "../../engine/civilizationLegacyEngine";
 import { sound } from "../../utils/soundEngine";
+import {
+  AoH3GlyphSvg,
+} from "../illustrations/AoH3Illustrations";
 import { TechAdvantagesSection } from "./government/TechAdvantagesSection";
 import { DivanCapitalSection } from "./government/DivanCapitalSection";
 import { StateReformsSection } from "./government/StateReformsSection";
@@ -23,6 +26,8 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
   onEnactReform,
   onFormEmpire,
   onUpgradeTechAdvantage,
+  onBatchAssimilate,
+  onBatchStabilityFestival,
   onOpenLegacyModal,
   onOpenFullScreenTechTree,
   onOpenPlayerInvestments,
@@ -276,17 +281,99 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
           onUpgradeTechAdvantage={onUpgradeTechAdvantage}
         />
       ) : drawerSection === "DIVAN" ? (
-        <DivanCapitalSection
-          playerNation={playerNation}
-          playerEconomy={playerEconomy}
-          capitalTerritory={capitalTerritory}
-          techMetrics={techMetrics}
-          modernizedMilTier={modernizedMilTier}
-          gameMode={gameMode}
-          tick={tick}
-          playerWorldRank={playerWorldRank}
-          onSelectTerritory={onSelectTerritory}
-        />
+        <div className="space-y-2.5">
+          <DivanCapitalSection
+            playerNation={playerNation}
+            playerEconomy={playerEconomy}
+            capitalTerritory={capitalTerritory}
+            techMetrics={techMetrics}
+            modernizedMilTier={modernizedMilTier}
+            gameMode={gameMode}
+            tick={tick}
+            playerWorldRank={playerWorldRank}
+            onSelectTerritory={onSelectTerritory}
+          />
+          {(onBatchAssimilate || onBatchStabilityFestival) &&
+            (() => {
+              const ownedList = Object.values(territories).filter(
+                (t) => t && t.ownerId === playerNation.id
+              );
+              const nonCoreCount = ownedList.filter(
+                (t) =>
+                  !t.isAssimilating &&
+                  (t.coreOwnerId !== playerNation.id ||
+                    t.isOccupied ||
+                    (t.assimilation ?? 100) < 100)
+              ).length;
+              const restlessCount = ownedList.filter(
+                (t) => (t.unrest || 0) >= 10
+              ).length;
+              return (
+                <div
+                  data-testid="gov-domestic-decrees-card"
+                  className="bg-[#14100c] border border-[#caa15a]/35 rounded-xl p-3 space-y-2"
+                >
+                  <h4 className="text-xs font-display font-bold text-[#f3ead7]">
+                    İç İdare &amp; Asayiş Kararnameleri
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    {onBatchAssimilate && (
+                      <button
+                        type="button"
+                        data-testid="batch-assimilate-btn"
+                        disabled={
+                          nonCoreCount === 0 || playerNation.treasury < 180
+                        }
+                        onClick={onBatchAssimilate}
+                        className="min-h-[46px] px-2.5 py-1.5 rounded-xl bg-[#1b1510] hover:bg-[#241c13] border border-[#caa15a]/35 hover:border-[#e0b86e] text-left flex items-center justify-between gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-bold text-[#f3ead7] flex items-center gap-1">
+                            <AoH3GlyphSvg
+                              name="globe"
+                              className="w-3 h-3 text-[#e0b86e] shrink-0"
+                            />
+                            <span className="truncate">Toplu Asimilasyon</span>
+                          </div>
+                          <div className="text-[9.5px] font-mono-num text-emerald-400">
+                            {nonCoreCount > 0
+                              ? `${nonCoreCount} Eyalet · 180A/Ş`
+                              : "Tümü Öz Vatan"}
+                          </div>
+                        </div>
+                      </button>
+                    )}
+                    {onBatchStabilityFestival && (
+                      <button
+                        type="button"
+                        data-testid="batch-festival-btn"
+                        disabled={
+                          restlessCount === 0 || playerNation.treasury < 140
+                        }
+                        onClick={onBatchStabilityFestival}
+                        className="min-h-[46px] px-2.5 py-1.5 rounded-xl bg-[#1b1510] hover:bg-[#241c13] border border-[#caa15a]/35 hover:border-[#e0b86e] text-left flex items-center justify-between gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-bold text-[#f3ead7] flex items-center gap-1">
+                            <AoH3GlyphSvg
+                              name="festival"
+                              className="w-3 h-3 text-[#e0b86e] shrink-0"
+                            />
+                            <span className="truncate">Asayiş &amp; Şenlik</span>
+                          </div>
+                          <div className="text-[9.5px] font-mono-num text-emerald-400">
+                            {restlessCount > 0
+                              ? `${restlessCount} Şehir · -%15 İsyan`
+                              : "Asayiş Yerinde"}
+                          </div>
+                        </div>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
+        </div>
       ) : (
         <StateReformsSection
           playerNation={playerNation}

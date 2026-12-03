@@ -57,6 +57,8 @@ function renderOfferCornerIcon(kind: IncomingDiplomaticOffer['kind']) {
       return <Coins className="w-2.5 h-2.5 text-[#f6d992]" />;
     case 'DEFENSIVE_PACT':
       return <Shield className="w-2.5 h-2.5 text-emerald-300" />;
+    case 'OFFENSIVE_PACT':
+      return <Swords className="w-2.5 h-2.5 text-amber-300" />;
     case 'NON_AGGRESSION':
       return <Handshake className="w-2.5 h-2.5 text-sky-300" />;
     case 'MILITARY_ACCESS':
@@ -71,7 +73,7 @@ function getOfferCornerStyle(kind: IncomingDiplomaticOffer['kind']): string {
   if (kind === 'CALL_TO_ARMS_DEFENSIVE' || kind === 'CALL_TO_ARMS_OFFENSIVE') {
     return 'bg-[#5c191c] border-rose-400/80';
   }
-  if (kind === 'DEFENSIVE_PACT') {
+  if (kind === 'DEFENSIVE_PACT' || kind === 'OFFENSIVE_PACT') {
     return 'bg-[#17301e] border-emerald-400/70';
   }
   if (kind === 'MILITARY_ACCESS' || kind === 'NON_AGGRESSION') {

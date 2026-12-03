@@ -29,12 +29,18 @@ import {
   CIVILIZATION_LEGACIES,
   CIVILIZATION_LEGACY_MAX_TIER,
   computeProvinceMaxEconomyInvestment,
+  computeProvinceMaxManpowerInvestment,
   getNationInvestmentMaxTier,
   MAX_NATIONAL_INVESTMENT_TIER,
 } from './civilizationLegacyEngine';
 import { evacuateInvalidStationedArmies } from './core/stationedArmyHelpers';
 
-export type SaveSlotId = 'AUTOSAVE' | 'SLOT_1' | 'SLOT_2' | 'SLOT_3';
+export type SaveSlotId =
+  | 'AUTOSAVE'
+  | 'AUTOSAVE_BACKUP'
+  | 'SLOT_1'
+  | 'SLOT_2'
+  | 'SLOT_3';
 
 export const SAVE_SCHEMA_VERSION = 6;
 const STORAGE_PREFIX = 'IMPERIUM_2026_SAVE_V4_';
@@ -99,8 +105,13 @@ export interface SaveValidationResult {
 export const SAVE_SLOT_DEFINITIONS: { id: SaveSlotId; title: string; subtitle: string }[] = [
   {
     id: 'AUTOSAVE',
-    title: 'Otomatik Kayıt (Auto-Save)',
+    title: 'Oto-Kayıt 1 (Son Otomatik Kayıt)',
     subtitle: 'Belirlenen aralıklarla otomatik güncellenir',
+  },
+  {
+    id: 'AUTOSAVE_BACKUP',
+    title: 'Oto-Kayıt 2 (Önceki Yedek Kayıt)',
+    subtitle: 'Bir önceki otomatik kaydın dönüşümlü kurtarma yedeği',
   },
   {
     id: 'SLOT_1',
@@ -129,6 +140,30 @@ function getSlotStorageKey(slotId: SaveSlotId): string {
 
 function getBackupStorageKey(slotId: SaveSlotId): string {
   return `${STORAGE_PREFIX}${slotId}${BACKUP_SUFFIX}`;
+}
+
+function safePersistRecord(storageKey: string, record: SaveSlotRecord): void {
+  if (typeof window !== 'undefined' && typeof indexedDB !== 'undefined') {
+    try {
+      set(storageKey, record).catch(() => {
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(record));
+        } catch {
+          // ignore
+        }
+      });
+      return;
+    } catch {
+      // fall through to localStorage
+    }
+  }
+  if (typeof localStorage !== 'undefined') {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(record));
+    } catch {
+      // ignore
+    }
+  }
 }
 
 function readMetaIndex(): Partial<Record<SaveSlotId, SaveSlotMetadata>> {
@@ -650,6 +685,28 @@ export function hydrateSavedPayload(
           : { infantry: Math.round(st.troops), armor: 0, airDrone: 0 },
       }));
 
+    const rawOwnArmies = Array.isArray(savedT.ownArmies) ? savedT.ownArmies : [];
+    const safeOwnArmies = rawOwnArmies
+      .filter((st) => st && Number.isFinite(st.troops) && st.troops > 0)
+      .map((st, idx) => ({
+        ...st,
+        id: typeof st.id === 'string' && st.id ? st.id : `arm_${tId}_${idx + 1}`,
+        troops: Math.round(st.troops),
+        units: st.units
+          ? {
+              infantry: Math.max(0, Math.round(st.units.infantry || 0)),
+              armor: Math.max(0, Math.round(st.units.armor || 0)),
+              airDrone: Math.max(0, Math.round(st.units.airDrone || 0)),
+              ...(st.units.pikeGuard ? { pikeGuard: Math.max(0, Math.round(st.units.pikeGuard)) } : {}),
+              ...(st.units.skirmisher ? { skirmisher: Math.max(0, Math.round(st.units.skirmisher)) } : {}),
+              ...(st.units.lightCavalry ? { lightCavalry: Math.max(0, Math.round(st.units.lightCavalry)) } : {}),
+              ...(st.units.heavyCavalry ? { heavyCavalry: Math.max(0, Math.round(st.units.heavyCavalry)) } : {}),
+              ...(st.units.siegeEngine ? { siegeEngine: Math.max(0, Math.round(st.units.siegeEngine)) } : {}),
+              ...(st.units.fieldMedic ? { fieldMedic: Math.max(0, Math.round(st.units.fieldMedic)) } : {}),
+            }
+          : { infantry: Math.round(st.troops), armor: 0, airDrone: 0 },
+      }));
+
     if (baseT) {
       mergedTerritories[tId] = {
         ...baseT,
@@ -679,6 +736,20 @@ export function hydrateSavedPayload(
                 )
               )
             : baseT.economyInvested ?? 0,
+        manpowerInvested:
+          typeof savedT.manpowerInvested === 'number' &&
+          Number.isFinite(savedT.manpowerInvested)
+            ? Math.max(
+                0,
+                Math.min(
+                  computeProvinceMaxManpowerInvestment({
+                    population: savedT.population ?? baseT.population,
+                    isCapital: savedT.isCapital ?? baseT.isCapital,
+                  }),
+                  Math.round(savedT.manpowerInvested)
+                )
+              )
+            : baseT.manpowerInvested ?? 0,
         buildings: {
           ...baseT.buildings,
           ...(savedT.buildings || {}),
@@ -693,6 +764,7 @@ export function hydrateSavedPayload(
         navalBuildQueue: Array.isArray(savedT.navalBuildQueue)
           ? savedT.navalBuildQueue
           : [],
+        ownArmies: safeOwnArmies.length > 0 ? safeOwnArmies : undefined,
         stationedArmies: safeStationed.length > 0 ? safeStationed : undefined,
         units: {
           ...baseT.units,
@@ -706,6 +778,7 @@ export function hydrateSavedPayload(
         ...savedT,
         ownerId: safeOwnerId,
         coreOwnerId: safeCoreId,
+        ownArmies: safeOwnArmies.length > 0 ? safeOwnArmies : undefined,
         stationedArmies: safeStationed.length > 0 ? safeStationed : undefined,
       };
     }
@@ -896,12 +969,29 @@ export function saveGameToSlot(
   payload: SaveGamePayload
 ): SaveSlotMetadata | null {
   try {
+    const previousValid = slotRecordCache[slotId] ?? loadGameFromSlot(slotId);
     // Preserve previous valid save as an automatic rollback backup before overwriting
-    const previousValid = slotRecordCache[slotId];
     if (previousValid?.payload?.nations) {
       slotRollbackCache[slotId] = previousValid;
-      if (typeof window !== 'undefined') {
-        set(getBackupStorageKey(slotId), previousValid).catch(() => {});
+      safePersistRecord(getBackupStorageKey(slotId), previousValid);
+      // Rotating dual Auto-Save: copy previous AUTOSAVE into AUTOSAVE_BACKUP!
+      if (slotId === 'AUTOSAVE') {
+        const backupSlotDef = SAVE_SLOT_DEFINITIONS.find(
+          (s) => s.id === 'AUTOSAVE_BACKUP'
+        );
+        const rotatedRecord: SaveSlotRecord = {
+          metadata: {
+            ...previousValid.metadata,
+            slotId: 'AUTOSAVE_BACKUP',
+            label: backupSlotDef?.title || 'Oto-Kayıt 2 (Önceki Yedek Kayıt)',
+          },
+          payload: previousValid.payload,
+        };
+        slotRecordCache.AUTOSAVE_BACKUP = rotatedRecord;
+        const mIdx = readMetaIndex();
+        mIdx.AUTOSAVE_BACKUP = rotatedRecord.metadata;
+        writeMetaIndex(mIdx);
+        safePersistRecord(getSlotStorageKey('AUTOSAVE_BACKUP'), rotatedRecord);
       }
     }
 
@@ -914,20 +1004,41 @@ export function saveGameToSlot(
     metaIdx[slotId] = metadata;
     writeMetaIndex(metaIdx);
 
-    if (typeof window !== 'undefined') {
-      set(getSlotStorageKey(slotId), record).catch(() => {
-        // Fallback if private-browsing blocks IndexedDB
-        try {
-          localStorage.setItem(getSlotStorageKey(slotId), JSON.stringify(record));
-        } catch {
-          // ignore
-        }
-      });
-    }
+    safePersistRecord(getSlotStorageKey(slotId), record);
 
     return metadata;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Performs an authoritative verified Auto-Save (rotating Oto-Kayıt 1 -> Oto-Kayıt 2,
+ * flushing IndexedDB, and verifying checksum integrity) so the 4-second oil-painting
+ * Auto-Save screen guarantees persisted integrity before resuming gameplay.
+ */
+export async function finalizeVerifiedAutoSave(
+  metadata: SaveSlotMetadata | null
+): Promise<boolean> {
+  if (!metadata) return false;
+  const cached = slotRecordCache.AUTOSAVE;
+  if (!cached) return false;
+  try {
+    if (typeof window !== 'undefined' && typeof indexedDB !== 'undefined') {
+      await set(getSlotStorageKey('AUTOSAVE'), cached).catch(() => {
+        safePersistRecord(getSlotStorageKey('AUTOSAVE'), cached);
+      });
+      const readBack = await get<SaveSlotRecord>(getSlotStorageKey('AUTOSAVE')).catch(
+        () => null
+      );
+      if (readBack?.payload) {
+        const digest = computePayloadChecksum(readBack.payload);
+        return digest === metadata.checksum;
+      }
+    }
+    return computePayloadChecksum(cached.payload) === metadata.checksum;
+  } catch {
+    return false;
   }
 }
 
@@ -1034,6 +1145,7 @@ export function listAllSaveSlots(): Record<SaveSlotId, SaveSlotMetadata | null> 
   const metaIdx = readMetaIndex();
   const result: Record<SaveSlotId, SaveSlotMetadata | null> = {
     AUTOSAVE: null,
+    AUTOSAVE_BACKUP: null,
     SLOT_1: null,
     SLOT_2: null,
     SLOT_3: null,

@@ -3,6 +3,7 @@ import { GameStoreState } from '../../store/storeTypes';
 import {
   ActiveBattle,
   ActiveWar,
+  AiCommanderDomainScope,
   AiCommanderStance,
   AnnualNewspaperEdition,
   ArmyMovement,
@@ -82,6 +83,7 @@ interface GameModalsLayerProps {
   soundEnabled: boolean;
   aiCommanderEnabled: boolean;
   aiCommanderStance: AiCommanderStance;
+  aiCommanderScope?: AiCommanderDomainScope;
   activeCrisis: CrisisEventDefinition | null;
   showNewsDrawer: boolean;
   latestAnnualNewspaper?: AnnualNewspaperEdition | null;
@@ -150,6 +152,7 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
   soundEnabled,
   aiCommanderEnabled,
   aiCommanderStance,
+  aiCommanderScope = 'BOTH',
   activeCrisis,
   showNewsDrawer,
   latestAnnualNewspaper = null,
@@ -361,20 +364,24 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
             territories={territories}
             relations={relations}
             wars={wars}
+            battles={battles}
             movements={movements}
             tick={tick}
             gameMode={gameMode}
             campaignDifficulty={campaignDifficulty}
             aiCommanderEnabled={aiCommanderEnabled}
             aiCommanderStance={aiCommanderStance}
+            aiCommanderScope={aiCommanderScope}
             isPlayerAtWar={playerWars.length > 0}
             onToggleAiCommander={actions.toggleAiCommander}
             onSetAiCommanderStance={actions.setAiCommanderStance}
+            onSetAiCommanderScope={actions.setAiCommanderScope}
             onClose={() => setInspectedNationId(null)}
             onSelectInspectedNation={onInspectNation}
             onSelectTerritory={actions.selectTerritory}
             onSetActiveTab={onSetActiveTab}
             onDiplomaticAction={actions.diplomaticAction}
+            onSendMilitaryAid={actions.sendMilitaryAid}
             onPeaceDeal={actions.peaceDeal}
             onOpenWarModal={actions.setActiveWarModalId}
             onUpgradeNationalTaxInfrastructure={
@@ -460,6 +467,7 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
               battles={battles}
               seaArmies={seaArmies}
               tick={tick}
+              gameMode={gameMode}
               onSelectWar={actions.setActiveWarModalId}
               onClose={() => actions.setActiveWarModalId(null)}
               onCallAllyToWar={actions.callAllyToWar}

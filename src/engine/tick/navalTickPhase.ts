@@ -15,7 +15,12 @@ import {
   resolveSeaRegionName,
 } from '../simulationEngine';
 import { isTerritoryCoastal } from '../worldBuilder';
-import { sphericalDegDist } from '../pathfindingEngine';
+import {
+  doesSeaLegIntersectLandMassBarrier,
+  findNavalSeaRoute,
+  sphericalDegDist,
+} from '../pathfindingEngine';
+import { checkNavalStraitPassage } from '../straitsAndTradeEngine';
 import { TickContext } from './tickContext';
 
 /**
@@ -51,6 +56,59 @@ export function runNavalTickPhase(ctx: TickContext): void {
     const stats = computeFleetStats(fleet, 1);
     const start = fleet.moveFromCoords || fleet.coords;
     const end = fleet.movingToCoords;
+
+    // Guard every active leg against mid-voyage strait capture or legacy overland coordinates
+    if (
+      doesSeaLegIntersectLandMassBarrier(start, end) ||
+      !checkNavalStraitPassage({
+        fromCoords: start,
+        toCoords: end,
+        moverNationId: fleet.ownerId,
+        territories: ctx.nextTerritories,
+        nations: ctx.nextNations,
+        relations: ctx.nextRelations,
+        wars: ctx.nextWars,
+      }).allowed
+    ) {
+      const finalGoal =
+        fleet.seaWaypoints && fleet.seaWaypoints.length > 0
+          ? fleet.seaWaypoints[fleet.seaWaypoints.length - 1]
+          : end;
+      const reroute = findNavalSeaRoute({
+        fromCoords: fleet.coords,
+        toCoords: finalGoal,
+        moverNationId: fleet.ownerId,
+        territories: ctx.nextTerritories,
+        nations: ctx.nextNations,
+        relations: ctx.nextRelations,
+        wars: ctx.nextWars,
+      });
+      if (reroute && reroute.length > 0) {
+        updatedFleets.push({
+          ...fleet,
+          moveFromCoords: [...fleet.coords] as [number, number],
+          movingToCoords: [...reroute[0]] as [number, number],
+          seaWaypoints: reroute.length > 1 ? reroute.slice(1) : undefined,
+          moveProgress: 0,
+        });
+      } else {
+        if (fleet.ownerId === playerNationId) {
+          ctx.toasts.push(
+            `${fleet.name} düşman boğaz kontrolü / kapalı su yolu nedeniyle açık denizde durdu!`
+          );
+        }
+        updatedFleets.push({
+          ...fleet,
+          movingToCoords: undefined,
+          moveFromCoords: undefined,
+          moveProgress: undefined,
+          targetSeaName: undefined,
+          seaWaypoints: undefined,
+        });
+      }
+      continue;
+    }
+
     const distDeg = Math.max(1.0, sphericalDegDist(start, end));
     const distScale = Math.max(0.25, Math.min(2.1, 5.2 / distDeg));
     const progressStep = Math.max(
@@ -529,28 +587,46 @@ function runAiNavalManagement(
         Math.hypot(a.centroid[0] - fleet.coords[0], a.centroid[1] - fleet.coords[1]) -
         Math.hypot(b.centroid[0] - fleet.coords[0], b.centroid[1] - fleet.coords[1])
     );
-    const nearestEnemyPort = enemyCoastal[0];
-    const distToEnemy = Math.hypot(
-      nearestEnemyPort.centroid[0] - fleet.coords[0],
-      nearestEnemyPort.centroid[1] - fleet.coords[1]
-    );
-    // Only deploy within realistic regional maritime theater (<= 22°) and if not already blockading it
-    if (distToEnemy > 3.2 && distToEnemy <= 22) {
+
+    // Pick the nearest enemy coastal port within regional range (<= 22°) that has a valid water-only sea route
+    for (const candidatePort of enemyCoastal.slice(0, 6)) {
+      const distToEnemy = Math.hypot(
+        candidatePort.centroid[0] - fleet.coords[0],
+        candidatePort.centroid[1] - fleet.coords[1]
+      );
+      if (distToEnemy <= 3.2 || distToEnemy > 22) continue;
+
       const blockadeAnchor = computeOffshorePortAnchor(
-        nearestEnemyPort,
+        candidatePort,
         ctx.nextTerritories
       );
+      const seaRoute = findNavalSeaRoute({
+        fromCoords: fleet.coords,
+        toCoords: blockadeAnchor,
+        fromId: fleet.homePortTerritoryId,
+        toId: candidatePort.id,
+        moverNationId: nation.id,
+        territories: ctx.nextTerritories,
+        nations: ctx.nextNations,
+        relations: ctx.nextRelations,
+        wars: ctx.nextWars,
+      });
+      if (!seaRoute || seaRoute.length === 0) continue;
+
+      const [firstLeg, ...restWaypoints] = seaRoute;
       ctx.nextNavalFleets = ctx.nextNavalFleets.map((f) =>
         f.id === fleet.id
           ? {
               ...f,
               moveFromCoords: [...f.coords] as [number, number],
-              movingToCoords: blockadeAnchor,
+              movingToCoords: [...firstLeg] as [number, number],
+              seaWaypoints: restWaypoints.length > 0 ? restWaypoints : undefined,
               moveProgress: 0,
-              targetSeaName: `${nearestEnemyPort.name} Ablukası`,
+              targetSeaName: `${candidatePort.name} Ablukası`,
             }
           : f
       );
+      break;
     }
   }
 }

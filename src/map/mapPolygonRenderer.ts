@@ -50,6 +50,7 @@ import {
   renderCoastalElevationShadow,
   renderTopographicReliefOverlay,
 } from './terrainCartographyRenderer';
+import { REBEL_TERRITORY_COLOR } from '../engine/core/rebelHelpers';
 
 /** Deterministic 0..1 hash so each province keeps its shade between frames. */
 function hashStringToUnit(id: string): number {
@@ -119,6 +120,10 @@ export function resolveTerritoryFillColor(params: {
   const owner = nations[t.ownerId];
   if (!owner) return '#334155';
 
+  // v1.7.0 Ülkesiz isyan: insurgent-held provinces show the AoH3 rebel slate on political / diplomatic maps
+  if (t.rebelHeld && (mapMode === 'POLITICAL' || mapMode === 'DIPLOMATIC' || mapMode === 'IDEOLOGY')) {
+    return REBEL_TERRITORY_COLOR;
+  }
   if (mapMode === 'POLITICAL') return provinceTint(owner.color, t.id);
   if (mapMode === 'TERRAIN') {
     return TERRAIN_INFO[t.terrain || 'OVA']?.color || '#4ADE80';
@@ -1216,9 +1221,14 @@ export function renderArmyMovementsLayer(params: {
       ctx.restore();
     }
 
+    // v1.7.0 AoH3 ricat: retreating stacks march home along a dashed amber vector
+    const isRetreatingStack = Boolean(mv.isRetreating);
+    const vectorColor = isRetreatingStack ? '#F59E0B' : nationArrowBright;
+
     // Main marching vector line (dark outer casing + nation.color inner arrow)
     ctx.save();
     ctx.lineCap = 'round';
+    if (isRetreatingStack) ctx.setLineDash([3.6 / transform.k, 3.0 / transform.k]);
     ctx.beginPath();
     ctx.moveTo(p1[0], p1[1]);
     ctx.lineTo(p2[0], p2[1]);
@@ -1230,7 +1240,7 @@ export function renderArmyMovementsLayer(params: {
     ctx.moveTo(p1[0], p1[1]);
     ctx.lineTo(p2[0], p2[1]);
     ctx.lineWidth = 2.6 / transform.k;
-    ctx.strokeStyle = nationArrowBright;
+    ctx.strokeStyle = vectorColor;
     ctx.stroke();
     ctx.restore();
 
@@ -1250,7 +1260,7 @@ export function renderArmyMovementsLayer(params: {
       midY - headLen * Math.sin(angle + Math.PI / 6)
     );
     ctx.closePath();
-    ctx.fillStyle = nationArrowBright;
+    ctx.fillStyle = vectorColor;
     ctx.fill();
     ctx.lineWidth = 0.95 / transform.k;
     ctx.strokeStyle = 'rgba(5, 10, 18, 0.92)';
@@ -1266,16 +1276,30 @@ export function renderArmyMovementsLayer(params: {
     const pillW = 62;
     const pillH = 19;
 
-    // Pill background: dark slate body (crimson tint when attacking), framed in the army's nation color
-    ctx.fillStyle = mv.isAttack
+    // Pill background: dark slate body (crimson tint when attacking, amber when retreating), framed in the army's nation color
+    ctx.fillStyle = isRetreatingStack
+      ? 'rgba(58, 38, 8, 0.96)'
+      : mv.isAttack
       ? 'rgba(72, 16, 22, 0.96)'
       : 'rgba(14, 20, 30, 0.95)';
-    ctx.strokeStyle = mv.isAttack ? '#F87171' : nationArrowBright;
+    ctx.strokeStyle = isRetreatingStack ? '#FBBF24' : mv.isAttack ? '#F87171' : nationArrowBright;
     ctx.lineWidth = 1.25;
     ctx.beginPath();
     ctx.roundRect(-pillW / 2, -pillH / 2, pillW, pillH, 3.5);
     ctx.fill();
     ctx.stroke();
+
+    if (isRetreatingStack) {
+      // AoH3 "RICAT" tag above the plate (recovery target shown alongside the current strength)
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.font = '800 8px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#FCD34D';
+      const recoverK = mv.retreatRecoverTarget
+        ? `→${formatTroopsShort(mv.retreatRecoverTarget, 1)}`
+        : '';
+      ctx.fillText(`RICAT ${recoverK}`.trim(), 0, -pillH / 2 - 2.5);
+    }
 
     // Graphical National Flag on Left of Marching Pill (cached sprite)
     drawCachedNationFlagOnCanvas(

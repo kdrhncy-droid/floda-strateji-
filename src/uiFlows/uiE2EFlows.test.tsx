@@ -1129,8 +1129,8 @@ test('E2E UI Flow 7: WW2_1934 WorldRankingsSection, CampaignOutcomeModal, ArmyMo
     } as unknown as Parameters<typeof ConstructionDrawer>[0])
   );
   const conText = conView.container.textContent || '';
-  assert.ok(conText.includes('Devlet Demiryolları & Şose Ağı'));
-  assert.ok(!conText.includes('Otoyol & Lojistik Hattı'));
+  assert.ok(conText.includes('Demiryolu & Karayolu Ulaşım Ağı'));
+  assert.ok(!conText.includes('Karayolu & Demiryolu Ağı (Hız)'));
   await conView.unmount();
 
   // 5. RecruitMercenarySection uses 1934 interwar mercenary titles (no SİHA)
@@ -1233,7 +1233,7 @@ test('E2E UI Flow 8: ConstructionDrawer category switch syncs city list, hides 0
 
   const conTextAfterScience = conView.container.textContent || '';
   assert.ok(
-    conTextAfterScience.includes('Darülfünun & İlim Külliyesi · Haritadan tıkla') ||
+    conTextAfterScience.includes('Darülfünun & İlim Akademisi · Haritadan tıkla') ||
       conTextAfterScience.includes('Medrese · Haritadan tıkla') ||
       conTextAfterScience.includes('Rasathane · Haritadan tıkla') ||
       conTextAfterScience.includes('Mektep · Haritadan tıkla'),
@@ -1258,7 +1258,7 @@ test('E2E UI Flow 8: ConstructionDrawer category switch syncs city list, hides 0
   useGameStore.getState().upgradeBuilding(capId, 'factory');
   const toastAfterUpgrade = useGameStore.getState().toastMessage || '';
   assert.ok(
-    toastAfterUpgrade.includes('İmalathane & Dokuma Tezgâhı'),
+    toastAfterUpgrade.includes('Üretim Atölyesi & İmalathane'),
     `upgradeBuilding toast should use 1440 localized title, got: ${toastAfterUpgrade}`
   );
 
@@ -1401,7 +1401,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.6.0 button opens VersionAndRoadmapMod
     '../engine/core/terrainAndRulerHelpers'
   );
 
-  assert.equal(APP_VERSION, '1.6.4');
+  assert.equal(APP_VERSION, '1.7.0');
   assert.equal(APP_CREATOR, 'Kadir');
   assert.ok(
     getNationRulerName('792', 'WW2_1934').includes('Atatürk'),
@@ -1430,8 +1430,8 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.6.0 button opens VersionAndRoadmapMod
   ) as HTMLButtonElement | null;
   assert.ok(versionBtn, 'Main menu (i) version button must render');
   assert.ok(
-    versionBtn.textContent?.includes('v1.6.4'),
-    'Main menu (i) button must display v1.6.4'
+    versionBtn.textContent?.includes('v1.7.0'),
+    'Main menu (i) button must display v1.7.0'
   );
 
   await act(async () => {
@@ -2187,14 +2187,14 @@ test('E2E UI Flow 13 (v1.6.3): LegacyFullscreenModal renders 4 panoramic branch 
   const unlockBtn = modal.container.querySelector(
     '[data-testid="fullscreen-legacy-unlock-IMPERIAL_PROSPERITY"]'
   ) as HTMLButtonElement | null;
-  assert.ok(unlockBtn && !unlockBtn.disabled, 'IMPERIAL_PROSPERITY (cost 75) must be unlockable with 120 Legacy');
+  assert.ok(unlockBtn && !unlockBtn.disabled, 'IMPERIAL_PROSPERITY (cost 100) must be unlockable with 120 Legacy');
   await act(async () => {
     unlockBtn.click();
   });
 
   const afterNation = useGameStore.getState().nations['792'];
   assert.equal(afterNation.civilizationLegacies?.IMPERIAL_PROSPERITY, 1);
-  assert.equal(afterNation.legacyPoints, 45);
+  assert.equal(afterNation.legacyPoints, 20);
   await modal.unmount();
 });
 

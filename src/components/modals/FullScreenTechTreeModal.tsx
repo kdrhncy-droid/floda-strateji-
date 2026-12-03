@@ -19,8 +19,8 @@ import {
 import { NationEconomyBreakdown } from '../../engine/simulationEngine';
 import { getTechTreeForMode } from '../../data/world2026Data';
 import {
-  calculateAheadOfTimePenalty,
   computeTechPrerequisiteChain,
+  computeTechResearchCost,
   estimateResearchCompletion,
   estimateTechRouteSummary,
 } from '../../engine/researchAndAdvantagesEngine';
@@ -468,10 +468,12 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
     const prereqMet =
       !inspectedTech.prerequisite ||
       unlockedTechs.includes(inspectedTech.prerequisite);
-    const aot = calculateAheadOfTimePenalty({
+    const aot = computeTechResearchCost({
       tech: inspectedTech,
       tick,
       gameMode,
+      unlockedTechs,
+      techTree: activeTechTree,
     });
     const savedProg = Math.max(
       0,
@@ -913,10 +915,12 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
 
               const prereqMet =
                 !tech.prerequisite || unlockedTechs.includes(tech.prerequisite);
-              const aot = calculateAheadOfTimePenalty({
+              const aot = computeTechResearchCost({
                 tech,
                 tick,
                 gameMode,
+                unlockedTechs,
+                techTree: activeTechTree,
               });
               const savedProg = Math.max(
                 0,
@@ -1054,8 +1058,10 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                         ? 'Açık'
                         : isActive
                         ? `%${pct}`
-                        : aot.penaltyPct > 0
-                        ? `${totalCost}(+${aot.penaltyPct}%)`
+                        : aot.penaltyPct > 0 || aot.singleBranchMultiplier > 1
+                        ? `${totalCost}(+%${Math.round(
+                            (totalCost / Math.max(1, aot.lengthenedBaseCost) - 1) * 100
+                          )})`
                         : `${totalCost}`}
                     </span>
                   </div>
@@ -1204,6 +1210,24 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                   </span>
                 )}
               </div>
+
+              {/* v1.7.0 Uzun Araştırma / Çağ Ötesi / Tek-Dal cost breakdown */}
+              {!inspectedMeta.isUnlocked &&
+                (inspectedMeta.aot.penaltyPct > 0 || inspectedMeta.aot.singleBranchMultiplier > 1) && (
+                  <div
+                    data-testid="fs-tech-cost-breakdown"
+                    className="text-[10px] leading-snug text-amber-200/90"
+                  >
+                    Maliyet: {inspectedMeta.aot.baseCost} temel ×1.35 Uzun Araştırma
+                    {inspectedMeta.aot.penaltyPct > 0
+                      ? ` ×${inspectedMeta.aot.costMultiplier.toFixed(2)} Çağ Ötesi`
+                      : ''}
+                    {inspectedMeta.aot.singleBranchMultiplier > 1
+                      ? ` ×${inspectedMeta.aot.singleBranchMultiplier.toFixed(2)} Tek-Dal Yükü (diğer dallardan ${inspectedMeta.aot.singleBranchLead} kademe önde)`
+                      : ''}{' '}
+                    = {inspectedMeta.totalCost} RP
+                  </div>
+                )}
 
               {/* Concrete Buildings, Land Units, Army Comparison & Warships */}
               <TechUnlockPreviewPanel

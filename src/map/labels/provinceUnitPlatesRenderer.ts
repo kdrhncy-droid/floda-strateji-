@@ -14,6 +14,8 @@ import {
 } from '../../engine/supplyLineEngine';
 import { drawCachedNationFlagOnCanvas } from '../flagSpriteCache';
 import { formatTroopsShort } from '../../utils/formatters';
+import { getProvinceOwnArmyCount } from '../../engine/core/separateArmiesHelpers';
+import { addUnitCompositions } from '../../engine/core/unitHelpers';
 import {
   computeProductionBadgeLayout,
   drawOnMapProductionBadge,
@@ -447,6 +449,7 @@ export function drawProvinceArmyPlates(params: {
   interface StackPlate {
     ownerId: string;
     troops: number;
+    stackCount: number;
     units?: Territory['units'];
     unsuppliedDays: number;
     isPlayer: boolean;
@@ -470,6 +473,7 @@ export function drawProvinceArmyPlates(params: {
     platesToDraw.push({
       ownerId: t.ownerId,
       troops: garrison,
+      stackCount: Math.max(1, getProvinceOwnArmyCount(t)),
       units: t.units,
       unsuppliedDays: t.unsuppliedDays || 0,
       isPlayer: isPlayerTerritory,
@@ -478,16 +482,47 @@ export function drawProvinceArmyPlates(params: {
       isLocalGarrison: true,
     });
   }
+  const groupedStationedByOwner = new Map<
+    string,
+    {
+      ownerId: string;
+      troops: number;
+      stackCount: number;
+      units: Territory['units'];
+      unsuppliedDays: number;
+    }
+  >();
   for (const st of stationedList) {
-    const stIsPlayer = st.ownerId === playerNationId;
+    const prev = groupedStationedByOwner.get(st.ownerId);
+    if (prev) {
+      prev.troops += st.troops;
+      prev.stackCount += 1;
+      prev.units = addUnitCompositions(prev.units, st.units);
+      prev.unsuppliedDays = Math.max(
+        prev.unsuppliedDays,
+        st.unsuppliedDays || 0
+      );
+    } else {
+      groupedStationedByOwner.set(st.ownerId, {
+        ownerId: st.ownerId,
+        troops: st.troops,
+        stackCount: 1,
+        units: st.units,
+        unsuppliedDays: st.unsuppliedDays || 0,
+      });
+    }
+  }
+  for (const stGroup of groupedStationedByOwner.values()) {
+    const stIsPlayer = stGroup.ownerId === playerNationId;
     const stIsAllied =
       stIsPlayer ||
-      isNationPlayerOrAlly(st.ownerId, playerNationId, nations, relations);
+      isNationPlayerOrAlly(stGroup.ownerId, playerNationId, nations, relations);
     platesToDraw.push({
-      ownerId: st.ownerId,
-      troops: st.troops,
-      units: st.units,
-      unsuppliedDays: st.unsuppliedDays || 0,
+      ownerId: stGroup.ownerId,
+      troops: stGroup.troops,
+      stackCount: stGroup.stackCount,
+      units: stGroup.units,
+      unsuppliedDays: stGroup.unsuppliedDays,
       isPlayer: stIsPlayer,
       isEnemyPlate: !stIsAllied && isEnemy,
       isAlliedPlate: stIsAllied && !stIsPlayer,
@@ -518,10 +553,18 @@ export function drawProvinceArmyPlates(params: {
     );
     const badgeW = flagBoxW + numBoxW;
 
+    const showMultiStackPill =
+      (hasIntel || plate.isPlayer || plate.isAlliedPlate) &&
+      plate.stackCount >= 2;
+    const multiStackLabel = showMultiStackPill ? `×${plate.stackCount}` : '';
+    const multiPillW = showMultiStackPill
+      ? Math.max(17, multiStackLabel.length * 5.8 + 7)
+      : 0;
+
     const badgeBox: PlacedBox = {
       x1: sx - badgeW / 2 - 2,
       y1: plateY - badgeH / 2 - 2,
-      x2: sx + badgeW / 2 + 2,
+      x2: sx + badgeW / 2 + 2 + (showMultiStackPill ? multiPillW + 3 : 0),
       y2: plateY + badgeH / 2 + 2,
     };
 
@@ -689,6 +732,26 @@ export function drawProvinceArmyPlates(params: {
           ctx.fillStyle = '#38BDF8';
           ctx.fillRect(barX + infW + armW, barY, airW, 1.8);
         }
+      }
+
+      if (showMultiStackPill) {
+        const pillH = Math.max(13, badgeH - 2);
+        const pillX = bx + badgeW + 2.5;
+        const pillY = plateY - pillH / 2;
+        ctx.save();
+        ctx.fillStyle = 'rgba(120, 53, 15, 0.96)';
+        ctx.strokeStyle = '#FBBF24';
+        ctx.lineWidth = 1.15;
+        ctx.beginPath();
+        ctx.roundRect(pillX, pillY, multiPillW, pillH, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = `800 ${isCompactZoom ? '8.5px' : '9.5px'} "JetBrains Mono", monospace`;
+        ctx.fillStyle = '#FEF3C7';
+        ctx.fillText(multiStackLabel, pillX + multiPillW / 2, plateY + 0.2);
+        ctx.restore();
       }
 
       if (

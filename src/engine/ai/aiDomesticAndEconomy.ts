@@ -43,6 +43,10 @@ import {
 import { AiAggressivenessLevel } from '../gameSettings';
 import { findArmyRouteAStar } from '../pathfindingEngine';
 import {
+  computeTechResearchCost,
+  isTechTooFarAheadForAi,
+} from '../researchAndAdvantagesEngine';
+import {
   AI_PERSONALITY_META,
   calculateProvinceSupplyLimit,
   getGameSeason,
@@ -70,6 +74,7 @@ export function evaluateAiTechAndModernization(params: {
   gameMode: GameModeId;
   aiAggressiveness: AiAggressivenessLevel;
   actorPersonality: AiPersonality;
+  tick?: number;
 }): {
   actorNation: Nation;
   updatedNations?: Record<string, Nation>;
@@ -81,6 +86,7 @@ export function evaluateAiTechAndModernization(params: {
     gameMode,
     aiAggressiveness,
     actorPersonality,
+    tick = 0,
   } = params;
 
   let actorNation = params.actorNation;
@@ -104,24 +110,41 @@ export function evaluateAiTechAndModernization(params: {
 
   const activeTechTree = getTechTreeForMode(gameMode);
   const techDiscount = isMasterAiDifficulty ? 0.88 : 1.0;
-  const availableTechs = activeTechTree.filter(
-    (tech) =>
-      !actorNation.unlockedTechs.includes(tech.id) &&
-      (!tech.prerequisite ||
-        actorNation.unlockedTechs.includes(tech.prerequisite)) &&
-      actorNation.researchPoints >= Math.round(tech.cost * techDiscount)
-  );
+  // v1.7.0 Uzun Araştırma & Tek-Dal Önlemi: the AI direct purchase pays the SAME effective cost as the
+  // player (tree × lengthening × ahead-of-time × single-branch surcharge) and never deepens a
+  // single-branch rush. Previously it paid the raw tree cost with no era penalty at all.
+  const costByTechId = new Map<string, number>();
+  const availableTechs = activeTechTree.filter((tech) => {
+    if (
+      actorNation.unlockedTechs.includes(tech.id) ||
+      (tech.prerequisite && !actorNation.unlockedTechs.includes(tech.prerequisite)) ||
+      isTechTooFarAheadForAi({ tech, unlockedTechs: actorNation.unlockedTechs, techTree: activeTechTree })
+    ) {
+      return false;
+    }
+    const effectiveCost = Math.round(
+      computeTechResearchCost({
+        tech,
+        tick,
+        gameMode,
+        unlockedTechs: actorNation.unlockedTechs,
+        techTree: activeTechTree,
+      }).finalCost * techDiscount
+    );
+    costByTechId.set(tech.id, effectiveCost);
+    return actorNation.researchPoints >= effectiveCost;
+  });
 
   const nextAiTech = availableTechs.sort((a, b) => {
     const aIdx = personalityMeta.techPriority.indexOf(a.branch);
     const bIdx = personalityMeta.techPriority.indexOf(b.branch);
     const prioA = aIdx === -1 ? 4 : aIdx;
     const prioB = bIdx === -1 ? 4 : bIdx;
-    return prioA - prioB || a.cost - b.cost;
+    return prioA - prioB || (costByTechId.get(a.id) ?? a.cost) - (costByTechId.get(b.id) ?? b.cost);
   })[0];
 
   if (nextAiTech) {
-    const effectiveCost = Math.round(nextAiTech.cost * techDiscount);
+    const effectiveCost = costByTechId.get(nextAiTech.id) ?? Math.round(nextAiTech.cost * techDiscount);
     actorNation = {
       ...actorNation,
       researchPoints: Math.max(0, actorNation.researchPoints - effectiveCost),

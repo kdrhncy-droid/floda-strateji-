@@ -8,6 +8,8 @@ import {
   Globe,
   Hammer,
   Landmark,
+  Layers,
+  Scissors,
   ScrollText,
   Shield,
   Swords,
@@ -57,6 +59,7 @@ import { getTerritorySupplyGraceDays } from "../../engine/supplyLineEngine";
 import { getProvinceWeather } from "../../engine/seasonalWeatherEngine";
 import { computeVisibleTerritoryIds } from "../../engine/fogOfWarEngine";
 import { TERRAIN_INFO } from "../../engine/core/terrainAndRulerHelpers";
+import { getProvinceOwnArmies } from "../../engine/core/separateArmiesHelpers";
 import {
   getProvinceCorridorNames,
   getProvinceStraitBadge,
@@ -93,6 +96,13 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
   onInvestInProvinceEconomy,
   onOfferLandPurchase,
   onIssueProvinceUltimatum,
+  selectedArmyStackId = null,
+  onSelectArmyStack,
+  onMergeProvinceArmies,
+  onSplitProvinceArmy,
+  battles = [],
+  onStartArmyOrderMode,
+  onSetMoveRatio,
   onInspectNation,
   onOpenWarModal,
   onSiegeBombardment,
@@ -481,6 +491,114 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
                 )}
               </div>
             )}
+
+            {/* Separate Province Armies Card (Birleştir / İkiye Böl / Ordu Seç) */}
+            {isSelectedPlayerOwned &&
+              selectedTerritory.garrison > 0 &&
+              (() => {
+                const drawerStacks = getProvinceOwnArmies(selectedTerritory);
+                const drawerUnderCombat = Boolean(
+                  selectedTerritory.siege ||
+                    battles.some((b) => b.territoryId === selectedTerritory.id)
+                );
+                return (
+                  <div
+                    data-testid="province-drawer-armies-card"
+                    className="p-2.5 rounded-xl bg-[#1b1510] border border-[#caa15a]/35 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold text-[#f3ead7] inline-flex items-center gap-1.5">
+                        <Swords className="w-3.5 h-3.5 text-[#e0b86e]" />
+                        <span>Şehirdeki Ordular</span>
+                        {drawerStacks.length >= 2 && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-900/75 border border-amber-400/70 text-[10px] font-mono-num text-amber-200">
+                            ×{drawerStacks.length}
+                          </span>
+                        )}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {!drawerUnderCombat &&
+                          selectedTerritory.garrison >= 2 &&
+                          onSplitProvinceArmy && (
+                            <button
+                              type="button"
+                              data-testid="province-drawer-split-half-btn"
+                              onClick={() =>
+                                onSplitProvinceArmy(
+                                  selectedTerritory.id,
+                                  selectedArmyStackId
+                                )
+                              }
+                              className="px-2 py-1 rounded-lg bg-[#241c14] hover:bg-[#31261b] border border-[#e0b86e]/45 text-[10.5px] font-bold text-[#f3ead7] inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Scissors className="w-3 h-3 text-[#e0b86e]" />
+                              <span>İkiye Böl</span>
+                            </button>
+                          )}
+                        {!drawerUnderCombat &&
+                          drawerStacks.length >= 2 &&
+                          onMergeProvinceArmies && (
+                            <button
+                              type="button"
+                              data-testid="province-drawer-merge-local-btn"
+                              onClick={() =>
+                                onMergeProvinceArmies(selectedTerritory.id)
+                              }
+                              className="px-2 py-1 rounded-lg bg-amber-950/75 hover:bg-amber-900/75 border border-amber-400/70 text-[10.5px] font-extrabold text-amber-100 inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Layers className="w-3 h-3 text-amber-300" />
+                              <span>Birleştir</span>
+                            </button>
+                          )}
+                      </div>
+                    </div>
+                    {drawerStacks.length >= 2 && (
+                      <div className="grid grid-cols-1 gap-1.5">
+                        {drawerStacks.map((st, idx) => {
+                          const isSel = selectedArmyStackId === st.id;
+                          return (
+                            <div
+                              key={st.id}
+                              className={`px-2.5 py-1.5 rounded-lg border flex items-center justify-between gap-2 text-[11px] ${
+                                isSel
+                                  ? "bg-[#2a2014] border-[#e0b86e]"
+                                  : "bg-[#14100c] border-[#caa15a]/25"
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  sound.playClick();
+                                  onSelectArmyStack?.(isSel ? null : st.id);
+                                }}
+                                className="flex-1 text-left font-bold text-[#f3ead7] truncate cursor-pointer"
+                              >
+                                {st.name || `${idx + 1}. Ordu`} ·{" "}
+                                <span className="font-mono-num text-[#e0b86e]">
+                                  {st.troops.toLocaleString("tr-TR")}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  sound.playClick();
+                                  onSelectArmyStack?.(st.id);
+                                  onSetMoveRatio?.(1);
+                                  onSetActiveTab?.("NONE");
+                                  onStartArmyOrderMode?.(selectedTerritory.id);
+                                }}
+                                className="px-2 py-0.5 rounded bg-[#caa15a] hover:bg-[#e0b86e] text-[#14100c] text-[10px] font-extrabold cursor-pointer shrink-0"
+                              >
+                                Sevk Et
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
             {/* Assimilate Non-Core Province Card */}
             {isSelectedPlayerOwned &&

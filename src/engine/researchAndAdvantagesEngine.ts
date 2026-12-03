@@ -5,6 +5,7 @@ import {
   Nation,
   TechAdvantageDefinition,
   TechAdvantageId,
+  TechBranch,
   TechDefinition,
   Territory,
 } from '../types/game';
@@ -452,6 +453,114 @@ export interface AheadOfTimePenaltyInfo {
   costMultiplier: number;
   baseCost: number;
   effectiveCost: number;
+}
+
+/* ───────────────────────── v1.7.0 Uzun Araştırma & Tek-Dal Önlemi ───────────────────────── */
+
+/**
+ * "Uzun Araştırma": every technology costs this much more than its tree base cost. Applied once, in
+ * `computeTechResearchCost`, which all research paths (player daily research, AI weekly research, AI
+ * direct purchase, auto-research, UI estimates) go through.
+ */
+export const TECH_RESEARCH_LENGTHEN_MULT = 1.35;
+
+/** A branch may run this many tiers ahead of every other branch before the single-branch surcharge kicks in. */
+export const SINGLE_BRANCH_FREE_LEAD_TIERS = 2;
+export const SINGLE_BRANCH_SURCHARGE_PER_TIER = 0.4;
+export const SINGLE_BRANCH_SURCHARGE_MAX = 2.6;
+/** AI never picks a technology that leads the other branches by this many tiers (it self-balances instead). */
+export const AI_SINGLE_BRANCH_MAX_LEAD_TIERS = 3;
+
+export interface SingleBranchSurchargeInfo {
+  /** 1.0 when balanced; up to SINGLE_BRANCH_SURCHARGE_MAX for a deep single-branch rush */
+  multiplier: number;
+  /** tiers this tech's branch is ahead of the best-developed *other* branch */
+  lead: number;
+  /** highest tier already unlocked in each of the other branches */
+  otherBranchMaxTiers: Partial<Record<TechBranch, number>>;
+}
+
+/**
+ * "Tek-Dal Ordu Teknolojisi Önlemi": racing one branch (e.g. mil_1 → mil_8 while economy/administration/
+ * science stay at tier 1) is penalised. The surcharge grows with every tier the branch leads the best
+ * other branch by. Balanced research is never penalised (multiplier 1).
+ */
+export function computeSingleBranchSurcharge(params: {
+  tech: Pick<TechDefinition, 'branch' | 'tier'>;
+  unlockedTechs: ReadonlyArray<string>;
+  /** Full tree so unlocked ids can be mapped to tiers; when omitted only the tech itself is considered. */
+  techTree?: ReadonlyArray<Pick<TechDefinition, 'id' | 'branch' | 'tier'>>;
+}): SingleBranchSurchargeInfo {
+  const { tech, unlockedTechs, techTree } = params;
+  const unlocked = new Set(unlockedTechs || []);
+  const otherBranchMaxTiers: Partial<Record<TechBranch, number>> = {};
+  if (techTree) {
+    for (const t of techTree) {
+      if (t.branch === tech.branch || !unlocked.has(t.id)) continue;
+      const prev = otherBranchMaxTiers[t.branch] ?? 0;
+      if (t.tier > prev) otherBranchMaxTiers[t.branch] = t.tier;
+    }
+  }
+  const bestOther = Math.max(0, ...Object.values(otherBranchMaxTiers));
+  const lead = Math.max(0, tech.tier - bestOther);
+  const multiplier =
+    lead <= SINGLE_BRANCH_FREE_LEAD_TIERS
+      ? 1
+      : Math.min(
+          SINGLE_BRANCH_SURCHARGE_MAX,
+          Number(
+            (1 + (lead - SINGLE_BRANCH_FREE_LEAD_TIERS) * SINGLE_BRANCH_SURCHARGE_PER_TIER).toFixed(2)
+          )
+        );
+  return { multiplier, lead, otherBranchMaxTiers };
+}
+
+export interface TechResearchCostInfo extends AheadOfTimePenaltyInfo {
+  /** `baseCost` after the Uzun Araştırma lengthening, before era / branch multipliers */
+  lengthenedBaseCost: number;
+  lengthenPct: number;
+  singleBranchMultiplier: number;
+  singleBranchLead: number;
+  /** final cost = round(tech.cost × lengthen × AoT × singleBranch) */
+  finalCost: number;
+}
+
+/**
+ * Single source of truth for what a technology costs right now for a given nation: tree cost ×
+ * Uzun Araştırma lengthening × ahead-of-time era penalty × tek-dal (single-branch) surcharge.
+ */
+export function computeTechResearchCost(params: {
+  tech: Pick<TechDefinition, 'branch' | 'tier' | 'cost'>;
+  tick: number;
+  gameMode: GameModeId;
+  unlockedTechs: ReadonlyArray<string>;
+  techTree?: ReadonlyArray<Pick<TechDefinition, 'id' | 'branch' | 'tier'>>;
+}): TechResearchCostInfo {
+  const { tech, tick, gameMode, unlockedTechs, techTree } = params;
+  const lengthenedBaseCost = Math.round(tech.cost * TECH_RESEARCH_LENGTHEN_MULT);
+  const aot = calculateAheadOfTimePenalty({ tech: { tier: tech.tier, cost: lengthenedBaseCost }, tick, gameMode });
+  const branch = computeSingleBranchSurcharge({ tech, unlockedTechs, techTree });
+  const finalCost = Math.round(lengthenedBaseCost * aot.costMultiplier * branch.multiplier);
+  return {
+    ...aot,
+    baseCost: tech.cost,
+    lengthenedBaseCost,
+    lengthenPct: Math.round((TECH_RESEARCH_LENGTHEN_MULT - 1) * 100),
+    singleBranchMultiplier: branch.multiplier,
+    singleBranchLead: branch.lead,
+    effectiveCost: finalCost,
+    finalCost,
+  };
+}
+
+/** True when an AI should refuse this technology because it would deepen a single-branch rush. */
+export function isTechTooFarAheadForAi(params: {
+  tech: Pick<TechDefinition, 'branch' | 'tier'>;
+  unlockedTechs: ReadonlyArray<string>;
+  techTree: ReadonlyArray<Pick<TechDefinition, 'id' | 'branch' | 'tier'>>;
+}): boolean {
+  const { lead } = computeSingleBranchSurcharge(params);
+  return lead > AI_SINGLE_BRANCH_MAX_LEAD_TIERS;
 }
 
 export function calculateAheadOfTimePenalty(params: {

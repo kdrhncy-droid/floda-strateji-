@@ -480,7 +480,8 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
               <div className="grid grid-cols-1 gap-3">
                 {SAVE_SLOT_DEFINITIONS.map((def) => {
                   const meta = slots[def.id];
-                  const isAuto = def.id === 'AUTOSAVE';
+                  const isAuto =
+                    def.id === 'AUTOSAVE' || def.id === 'AUTOSAVE_BACKUP';
 
                   return (
                     <div

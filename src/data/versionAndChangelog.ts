@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.6.4';
+export const APP_VERSION = '1.7.0';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,37 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.7.0',
+    title: 'Hibrit Barış & Tam İlhak, Geri Çekilme & Alay Toparlanması, Ülkesiz İsyanlar, Gerçekçi Giderler, Fırsatçı YZ & Uzun Araştırma',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Hibrit Barış & Tam İlhak Sistemi: 100 puanlık barış bütçosü ile tek masada 4–5 eyaletlik adil paylaşımlar; büyük devlet indirimleri, Çekirdek/Hak iddiası indirimi, %100 işgalde 32 eyalete kadar olan devletleri tek tıkla ilhak etme ve devasa imparatorluklara karşı taban tavanları.',
+      'Geri Çekilme & İnsan Gücüyle Alay Toparlanması: Yenilen ordular savaşın şiddetine göre askerlerinin %20–25’i hayatta kalarak ricat eder, insan gücünden takviyeyle güçlerinin %55–60’ını geri kazanıncaya kadar toparlanır; yolda yakalanan ricat birlikleri tamamen imha edilir.',
+      'Ülkesiz Yeni İsyan Sistemi: İsyanlar eski bir devleti diriltmez, barış ya da ateşkes beklemez — eyalet hukuken sahibinde kalır, gri "İsyancılar" bayrağıyla yönetilir ve yalnızca bastırma kuşatmasıyla geri alınır; YZ devletler isyanları otomatik bastırmaya ordu gönderir.',
+      'Gerçekçi Giderler: Her bina seviyesi için günlük bakım gideri ve 12 ücretsiz eyaletin üzerindeki her eyalet için yönetim gideri; mahkeme ve başkent sarayı bu giderleri düşürür, eyalet ve ulus ekonomi ekranlarında ayrı satırlar halinde görünür.',
+      'Fırsatçı Yapay Zekâ: YZ devletler savaşta, isyanda, kuşatma altında, istikrarsız ya da savaş yorgunu komşularını çok daha düşük üstünlük eşikleriyle hedefler; haberlerde saldırının gerekçesi ("savaş yorgunluğu, 2 isyancı eyaleti…") açıklanır.',
+      'Uzun Araştırma & Tek-Dal Ordu Teknolojisi Önlemi: Tüm teknolojiler %35 daha uzun araştırılır; tek bir dalı diğerlerinden uzaklaştıran koşu (ör. sadece ordu teknolojisi) kademeli olarak pahalılaşır, otomatik araştırma ve YZ dalları dengede tutar.',
+      'Yatay Ekran (844×390 / 667×375) Desteği: Barış Konferansı iki bağımsız kayan bölme (46/54), sabit yükseklikte tiyatro haritası, iki sütunlu eyalet listesi ve 32px butonlar; HUD tek satıra iner, çekmece paneli haritanın yanına sabitlenir, başlık menüsü yan yana düzenleme geçer.',
+      'Harita & Formable Medeniyetler: Ege adaları, Türkiye sınırları ve 24 stratejik ada düzeltmesi, 44 deniz bölgesi adı, Bayrak menüsünden Formable Medeniyetler (Haritada Göster, YZ kuruluşu, barış konferansında otomatik eyalet seçimi) ve Yeni Sefer haritalı ülke seçici; Cebelitarık gibi ana kara parçasının içinde kalan küçük eyaletler artık her zaman üstte çizilir ve tıklanabilir.',
+    ],
+  },
+  {
+    version: '1.6.5',
+    title: '1512 & 1876 Senaryoları, Donanma Sistemi, Dünya Atlası 60 FPS Motoru & Antlaşma Masası',
+    dateLabel: 'Aralık 2026',
+    highlights: [
+      '1512 ve 1876 Tarihsel Senaryoları: "1512: Yavuz Selim & Cihan İhtişamı" ile "1876: Osmanlı’nın Hasta Adamı Yılları" dönemleri, özgün hükümdar portreleri, dönem bayrakları ve teknoloji ağaçlarıyla eklendi.',
+      'Donanma, Tersane & Deniz Ablukası Sistemi: Çağlara özel hızlı, menzilli ve ağır savaş gemileri, açık deniz muharebeleri ve kıyı/boğaz abluka mekanikleri devreye alındı.',
+      'Dünya Atlası Harita Önbelleği, Batimetrik Deniz & Web Worker Motoru: Uzaktan sıfır kasmalı 60 FPS harita kaydırma, kıyı derinliğini takip eden batimetrik okyanus dokusu ve arka plan çekirdeğinde çalışan delta simülasyon motoru kuruldu.',
+      'Diplomatik Antlaşma Masası & Barış Tiyatro Haritası: Kabul puanı ve jeopolitik gerekçeleri gösteren etkileşimli teklif penceresi, Tam İttifak teklifleri, haritalı barış masası ve akıllı ikmal/miras uyarıları eklendi.',
+      'Görsel Paket Sıkıştırması & Bulut Bağlantı Uyumluluğu: Gemi, amblem, yatırım ve hükümdar görselleri optimize edilerek önbellek boyutu ~14 MB küçültüldü; çok oyunculu sunucu bağlantı güvenliği genişletildi.',
+    ],
+  },
+  {
     version: '1.6.4',
     title: 'Çevrimiçi Çok Oyunculu (1v1), Zorluk Seviyeleri, Ordu Savaş Kalitesi & Savaş Zamanı YZ Dengesi',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
     highlights: [
       'Çevrimiçi Çok Oyunculu (1v1) & Oda Sistemi: Oda koduyla eşleşme, senaryo ve ülke seçimi, canlı senkronizasyon ve çevrimiçi kampanya kaydı kaydetme/yükleme desteği eklendi.',
       '4 Kademeli Kampanya Zorluğu: Kolay, Normal, Zor ve Efsanevi zorluk profilleri eklendi; başlangıç hazinesi, erken oyun geliri, insan gücü ve araştırma hızları zorluğa göre dengelendi.',
@@ -125,7 +152,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
 
 export const UPCOMING_ROADMAP: RoadmapMilestone[] = [
   {
-    targetVersion: '1.7.0',
+    targetVersion: '1.8.0',
     title: 'Başkent Taşıma, Eyalet Net Geliri & Taksitli Kredi Sistemi',
     statusLabel: 'Sıradaki Güncelleme',
     items: [
@@ -135,7 +162,7 @@ export const UPCOMING_ROADMAP: RoadmapMilestone[] = [
     ],
   },
   {
-    targetVersion: '1.8.0+',
+    targetVersion: '1.9.0+',
     title: 'Tarihsel Görev Ağaçları, Ticaret Filoları & Dinamik Koalisyon Antlaşmaları',
     statusLabel: 'Planlanan',
     items: [

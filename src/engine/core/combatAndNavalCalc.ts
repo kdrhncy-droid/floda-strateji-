@@ -21,6 +21,7 @@ import { computeCivilizationLegacyModifiers } from "../civilizationLegacyEngine"
 import { isAtWar } from "./diplomacyHelpers";
 import { computeCompletedRiseEraBonuses } from "./riseAndAssimilationHelpers";
 import { getUnitCompositionTotal } from "./unitHelpers";
+import { computeWeightedProvinceTechMultiplier } from "./separateArmiesHelpers";
 
 export function resolveSeaRegionName(coords: [number, number]): string {
   const [lon, lat] = coords;
@@ -101,7 +102,8 @@ export function computeCombatStrength(
   isDefender: boolean,
   unitComp?: UnitComposition,
   tick?: number,
-  gameMode?: GameModeId
+  gameMode?: GameModeId,
+  techMultiplierOverride?: number
 ): number {
   const ideology = IDEOLOGIES[nation?.ideology] || IDEOLOGIES.MONARCHY;
   const rulerMods = getRulerModifiers(nation);
@@ -128,31 +130,42 @@ export function computeCombatStrength(
   // Tech bonuses
   const unlockedTechs = nation?.unlockedTechs || [];
   const enactedReforms = nation?.enactedReforms || [];
-  if (unlockedTechs.includes('mil_1')) mult += 0.12;
-  if (unlockedTechs.includes('mil_2')) mult += 0.18;
-  if (unlockedTechs.includes('mil_3')) mult += 0.25;
-  if (unlockedTechs.includes('mil_5')) mult += 0.2;
-  if (unlockedTechs.includes('mil_6')) mult += 0.25;
-  if (unlockedTechs.includes('mil_7')) mult += 0.25;
-  if (unlockedTechs.includes('mil_8')) mult += 0.3;
-  if (unlockedTechs.includes('mil_9')) mult += 0.3;
-  if (unlockedTechs.includes('mil_10')) mult += 0.4;
-  if (unlockedTechs.includes('mil_11')) mult += 0.22;
-  if (unlockedTechs.includes('mil_12')) mult += 0.28;
-  if (unlockedTechs.includes('sci_5b')) mult += 0.15;
-  if (!isDefender && unlockedTechs.includes('mil_5b')) mult += 0.2;
-  if (isDefender && unlockedTechs.includes('mil_10b')) mult += 0.3;
-  if (isDefender && unlockedTechs.includes('sci_11b')) mult += 0.15;
-  if (isDefender && unlockedTechs.includes('mil_12b')) mult += 0.25;
-  if (enactedReforms.includes('ref_professional_army')) mult += 0.15;
-  if (territory?.buildings?.artilleryFoundry) {
-    mult += Math.min(0.35, (territory.buildings.artilleryFoundry || 0) * 0.07);
-  }
+  let ownTechDelta = 0;
+  if (unlockedTechs.includes('mil_1')) ownTechDelta += 0.12;
+  if (unlockedTechs.includes('mil_2')) ownTechDelta += 0.18;
+  if (unlockedTechs.includes('mil_3')) ownTechDelta += 0.25;
+  if (unlockedTechs.includes('mil_5')) ownTechDelta += 0.2;
+  if (unlockedTechs.includes('mil_6')) ownTechDelta += 0.25;
+  if (unlockedTechs.includes('mil_7')) ownTechDelta += 0.25;
+  if (unlockedTechs.includes('mil_8')) ownTechDelta += 0.3;
+  if (unlockedTechs.includes('mil_9')) ownTechDelta += 0.3;
+  if (unlockedTechs.includes('mil_10')) ownTechDelta += 0.4;
+  if (unlockedTechs.includes('mil_11')) ownTechDelta += 0.22;
+  if (unlockedTechs.includes('mil_12')) ownTechDelta += 0.28;
+  if (unlockedTechs.includes('sci_5b')) ownTechDelta += 0.15;
+  if (!isDefender && unlockedTechs.includes('mil_5b')) ownTechDelta += 0.2;
+  if (isDefender && unlockedTechs.includes('mil_10b')) ownTechDelta += 0.3;
+  if (isDefender && unlockedTechs.includes('sci_11b')) ownTechDelta += 0.15;
+  if (isDefender && unlockedTechs.includes('mil_12b')) ownTechDelta += 0.25;
 
   // National Army Modernization Generation Bonus (applied once standing armies are modernized to unlocked tech!)
   const modernizedTier = getNationModernizedTier(nation);
   if (modernizedTier > 0) {
-    mult += getArmyGenerationInfo(undefined, modernizedTier).combatBonusPct / 100;
+    ownTechDelta += getArmyGenerationInfo(undefined, modernizedTier).combatBonusPct / 100;
+  }
+
+  const baseTechMult = 1 + ownTechDelta;
+  let effectiveTechMult = baseTechMult;
+  if (typeof techMultiplierOverride === 'number' && techMultiplierOverride > effectiveTechMult) {
+    effectiveTechMult = techMultiplierOverride;
+  } else if (isDefender && territory?.ownArmies && territory.ownArmies.length > 0) {
+    effectiveTechMult = computeWeightedProvinceTechMultiplier(territory, baseTechMult);
+  }
+  mult += Math.max(ownTechDelta, effectiveTechMult - 1);
+
+  if (enactedReforms.includes('ref_professional_army')) mult += 0.15;
+  if (territory?.buildings?.artilleryFoundry) {
+    mult += Math.min(0.35, (territory.buildings.artilleryFoundry || 0) * 0.07);
   }
 
   // Active Commander (General) bonus
@@ -285,6 +298,7 @@ export function computeArmyCombatQualityProfile(params: {
   territory?: Territory;
   isDefender?: boolean;
   morale?: number;
+  techMultiplierOverride?: number;
 }): ArmyCombatQualityProfile {
   const {
     nation,
@@ -292,6 +306,7 @@ export function computeArmyCombatQualityProfile(params: {
     territory,
     isDefender = false,
     morale = 100,
+    techMultiplierOverride,
   } = params;
 
   if (!nation) {
@@ -336,7 +351,25 @@ export function computeArmyCombatQualityProfile(params: {
     const genInfo = getArmyGenerationInfo(undefined, modernizedTier);
     techBonus += genInfo.combatBonusPct / 100 + modernizedTier * 0.12;
   }
-  const techMultiplier = Number(Math.max(0.85, 1 + techBonus).toFixed(3));
+  const rawTechMultiplier = Math.max(0.85, 1 + techBonus);
+  let effectiveTechMultiplier = rawTechMultiplier;
+  if (
+    typeof techMultiplierOverride === 'number' &&
+    techMultiplierOverride > effectiveTechMultiplier
+  ) {
+    effectiveTechMultiplier = techMultiplierOverride;
+  } else if (
+    isDefender &&
+    territory?.ownArmies &&
+    territory.ownArmies.length > 0 &&
+    territory.ownerId === nation.id
+  ) {
+    effectiveTechMultiplier = computeWeightedProvinceTechMultiplier(
+      territory,
+      rawTechMultiplier
+    );
+  }
+  const techMultiplier = Number(effectiveTechMultiplier.toFixed(3));
 
   // 2. Discipline
   const advMods = computeTechAdvantageModifiers(nation);

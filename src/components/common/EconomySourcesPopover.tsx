@@ -6,7 +6,9 @@ import { RESOURCE_INFO } from '../../data/world2026Data';
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import { useAccessibleDialog } from '../../hooks/useAccessibleDialog';
 import { cleanNationName } from '../../utils/formatters';
-import { ResourceSvg } from '../illustrations/AoH3Illustrations';
+import {
+  ResourceIllustratedBadge,
+} from '../illustrations/AoH3Illustrations';
 
 export function useLongPress(
   onLongPress: () => void,
@@ -185,10 +187,11 @@ export const EconomySourcesPopover: React.FC<EconomySourcesPopoverProps> = ({
                       className="rounded-xl bg-[#19140f] border border-[#caa15a]/25 px-3 py-2 space-y-1"
                     >
                       <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="flex items-center gap-1.5 font-bold text-[#f3ead7] truncate">
-                          <ResourceSvg
+                        <span className="flex items-center gap-2 font-bold text-[#f3ead7] truncate">
+                          <ResourceIllustratedBadge
                             resource={src.resource}
-                            className="w-3.5 h-3.5 text-[#e0b86e] shrink-0"
+                            color={resMeta?.color || '#e0b86e'}
+                            sizeClass="w-7 h-7 rounded-md"
                           />
                           <span className="truncate">
                             {resMeta?.name || src.label}

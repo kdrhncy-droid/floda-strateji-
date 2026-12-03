@@ -38,10 +38,15 @@ import {
   getCampaignDifficultyProfile,
 } from '../engine/campaignDifficulty';
 import { computeWorldPowerRankings } from '../engine/worldRankings';
-import { GameSettings } from '../engine/gameSettings';
+import {
+  AI_AGGRESSIVENESS_OPTIONS,
+  CRISIS_FREQUENCY_OPTIONS,
+  GameSettings,
+} from '../engine/gameSettings';
 import { SaveSlotMetadata, SaveSlotRecord } from '../engine/saveManager';
 import { NationFlagCanvasBadge } from '../map/nationFlagRenderer';
 import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
+import { TranslationKey } from '../i18n/translations';
 import { useTranslation } from '../i18n/useTranslation';
 import { sound } from '../utils/soundEngine';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -904,6 +909,67 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                         </li>
                       ))}
                     </ul>
+                  </div>
+
+                  {/* Pre-Campaign AI Aggressiveness & Crisis Rules (Selectable only when starting a New Game) */}
+                  <div className="pt-2 border-t border-[#2d261d] grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div className="space-y-1">
+                      <div className="text-[11px] font-bold text-[#e0bc78]">
+                        {t('settings.aiAggressivenessTitle')}
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {AI_AGGRESSIVENESS_OPTIONS.map((opt) => {
+                          const active = settings.aiAggressiveness === opt.value;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => {
+                                sound.playClick();
+                                onUpdateSettings({ aiAggressiveness: opt.value });
+                              }}
+                              className={`min-h-[34px] px-2 py-1 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-[#c89d54]/25 border-[#c89d54] text-[#f5ead4]'
+                                  : 'bg-[#15120f] border-[#342d24] text-[#b9aa90] hover:border-[#7a5e2f]'
+                              }`}
+                            >
+                              {t(`settings.ai.${opt.value}.label` as TranslationKey)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="text-[11px] font-bold text-[#e0bc78]">
+                        {t('settings.crisisFrequencyTitle')}
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {CRISIS_FREQUENCY_OPTIONS.map((opt) => {
+                          const active = settings.crisisFrequencyDays === opt.value;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => {
+                                sound.playClick();
+                                onUpdateSettings({ crisisFrequencyDays: opt.value });
+                              }}
+                              className={`min-h-[34px] px-2 py-1 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-[#c89d54]/25 border-[#c89d54] text-[#f5ead4]'
+                                  : 'bg-[#15120f] border-[#342d24] text-[#b9aa90] hover:border-[#7a5e2f]'
+                              }`}
+                            >
+                              {t(`settings.crisis.${opt.value}` as TranslationKey)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                   </div>
                 </section>
 

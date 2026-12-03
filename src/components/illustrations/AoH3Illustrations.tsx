@@ -2,11 +2,13 @@ import React from 'react';
 import {
   BuildingType,
   GameModeId,
+  ResourceType,
   TechArtKey,
   TechBranch,
   TerrainType,
   UnitType,
 } from '../../types/game';
+import { getResourceArtwork } from '../drawers/buildingArtwork';
 import { getTechArtwork } from '../drawers/techArtwork';
 import {
   AoH3PaintedEmblem,
@@ -400,6 +402,52 @@ export const ResourceSvg: React.FC<{
       );
     case 'YARI_ILETKEN':
       return <AoH3GlyphSvg name="science" className={className} />;
+    case 'KOMUR':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+          <polygon points="4,17 7,9 13,7 19,11 20,18 9,20" />
+          <path d="M7 9L12 14L19 11M12 14L9 20" />
+        </svg>
+      );
+    case 'BAKIR':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+          <path d="M5 17L8 11H16L19 17H5Z" />
+          <path d="M12 4V11M8.5 6.5L15.5 6.5" />
+        </svg>
+      );
+    case 'IPEK_BAHARAT':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+          <path d="M6 7C6 5.3 7.5 4 9.5 4H16.5C18 4 19 5.2 19 6.7V16.5C19 18.4 17.4 20 15.5 20H8.5C6.8 20 5.5 18.7 5.5 17V7Z" />
+          <path d="M6 9.5C9.5 8 14.5 11 19 9.5M6 14.5C9.5 13 14.5 16 19 14.5" />
+        </svg>
+      );
+    case 'ZEYTIN_MEYVE':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+          <path d="M4.5 19.5C9.5 15.5 14 11 19.5 4.5" />
+          <ellipse cx="9.5" cy="11.5" rx="2.3" ry="3.2" transform="rotate(-25 9.5 11.5)" />
+          <ellipse cx="15" cy="14" rx="2.3" ry="3.2" transform="rotate(28 15 14)" />
+          <path d="M14 6.5C14 4.5 16.5 4 18 5.5" />
+        </svg>
+      );
+    case 'BALIK_DENIZ':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+          <path d="M3.5 12C6.5 7.5 13.5 7.5 17.5 12C13.5 16.5 6.5 16.5 3.5 12Z" />
+          <path d="M17.5 12L21 8.5V15.5L17.5 12Z" />
+          <circle cx="8" cy="11.5" r="0.9" fill="currentColor" />
+        </svg>
+      );
+    case 'MERMER_TAS':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+          <rect x="4.5" y="5" width="15" height="3.5" rx="1" />
+          <path d="M7.5 8.5V18.5M12 8.5V18.5M16.5 8.5V18.5" />
+          <rect x="4" y="18.5" width="16" height="2.5" rx="0.8" />
+        </svg>
+      );
     case 'NADIR_TOPRAK':
     default:
       return (
@@ -409,6 +457,45 @@ export const ResourceSvg: React.FC<{
         </svg>
       );
   }
+};
+
+/**
+ * Oil-painted framed Resource Badge combining bespoke historical resource canvas art
+ * with the crisp custom vector resource glyph for instant visual recognition.
+ */
+export const ResourceIllustratedBadge: React.FC<{
+  resource: ResourceType;
+  color?: string;
+  sizeClass?: string;
+}> = ({ resource, color = '#e0b86e', sizeClass = 'w-9 h-9 rounded-lg' }) => {
+  const art = getResourceArtwork(resource);
+  return (
+    <div
+      data-testid={`resource-art-badge-${resource}`}
+      className={`relative overflow-hidden border border-[#caa15a]/50 shadow-inner shrink-0 select-none ${sizeClass}`}
+      style={{ background: art.fallbackGradient }}
+    >
+      <img
+        src={art.src}
+        alt={resource}
+        loading="eager"
+        decoding="sync"
+        draggable={false}
+        style={{ objectPosition: art.objectPosition }}
+        className="w-full h-full object-cover brightness-75 contrast-110"
+      />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/35 to-black/25 pointer-events-none"
+      />
+      <div
+        className="absolute inset-0 flex items-center justify-center drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)] pointer-events-none"
+        style={{ color }}
+      >
+        <ResourceSvg resource={resource} className="w-4 h-4" />
+      </div>
+    </div>
+  );
 };
 
 /**

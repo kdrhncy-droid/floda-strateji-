@@ -275,7 +275,13 @@ export type SpecialtyProductionId =
   | 'TICARET_PORT'
   | 'FINANS_EXCHANGE'
   | 'YARI_ILETKEN_FAB'
-  | 'NADIR_TOPRAK_MINE';
+  | 'NADIR_TOPRAK_MINE'
+  | 'KOMUR_MINE'
+  | 'BAKIR_SMELTER'
+  | 'IPEK_CARAVANSERAI'
+  | 'ZEYTIN_ORCHARD'
+  | 'BALIK_FISHERY'
+  | 'MERMER_QUARRY';
 
 export interface SpecialtyProductionOption {
   id: Exclude<SpecialtyProductionId, 'AUTO_NATURAL'>;
@@ -434,6 +440,78 @@ export const SPECIALTY_PRODUCTION_OPTIONS: ReadonlyArray<SpecialtyProductionOpti
     gdpBonus: 23,
     buildDays: 165,
     description: '+1 Cevher/Sanayi seviyesi ve +23 üretim kazandırır (165 gün).',
+  },
+  {
+    id: 'KOMUR_MINE',
+    name: 'Kömür Madeni & Kok Fırını',
+    shortName: 'Kömür Ocağı',
+    icon: '🪨',
+    resource: 'KOMUR',
+    buildingBoost: 'factory',
+    costGold: 430,
+    gdpBonus: 20,
+    buildDays: 140,
+    description: '+1 Üretim Fabrikası seviyesi ve +20 üretim kazandırır (140 gün).',
+  },
+  {
+    id: 'BAKIR_SMELTER',
+    name: 'Bakır Madeni & Tunç İzabehanesi',
+    shortName: 'Bakır İzabehanesi',
+    icon: '🥉',
+    resource: 'BAKIR',
+    buildingBoost: 'artilleryFoundry',
+    costGold: 440,
+    gdpBonus: 19,
+    buildDays: 145,
+    description: '+1 Tophane/İmalat seviyesi ve +19 üretim kazandırır (145 gün).',
+  },
+  {
+    id: 'IPEK_CARAVANSERAI',
+    name: 'İpek Dokuma Hanı & Baharat Çarşısı',
+    shortName: 'İpek Hanı',
+    icon: '🧣',
+    resource: 'IPEK_BAHARAT',
+    buildingBoost: 'tradeHub',
+    costGold: 470,
+    gdpBonus: 22,
+    buildDays: 150,
+    description: '+1 Ticaret Merkezi seviyesi ve +22 üretim kazandırır (150 gün).',
+  },
+  {
+    id: 'ZEYTIN_ORCHARD',
+    name: 'Zeytinlik, Bağ & Yağhane Tesisi',
+    shortName: 'Zeytin Yağhanesi',
+    icon: '🫒',
+    resource: 'ZEYTIN_MEYVE',
+    buildingBoost: 'granary',
+    costGold: 370,
+    gdpBonus: 16,
+    buildDays: 120,
+    description: '+1 Tahıl/Ziraat seviyesi ve +16 üretim kazandırır (120 gün).',
+  },
+  {
+    id: 'BALIK_FISHERY',
+    name: 'Balıkçı Limanı & Tuzlama İskelesi',
+    shortName: 'Balıkçı İskelesi',
+    icon: '🐟',
+    resource: 'BALIK_DENIZ',
+    buildingBoost: 'granary',
+    costGold: 360,
+    gdpBonus: 15,
+    buildDays: 115,
+    description: '+1 Gıda/Erzak seviyesi ve +15 üretim kazandırır (115 gün).',
+  },
+  {
+    id: 'MERMER_QUARRY',
+    name: 'Mermer & Mimari Taş Ocağı',
+    shortName: 'Mermer Ocağı',
+    icon: '🏛️',
+    resource: 'MERMER_TAS',
+    buildingBoost: 'monument',
+    costGold: 410,
+    gdpBonus: 18,
+    buildDays: 135,
+    description: '+1 Anıt/Mimari seviyesi ve +18 üretim kazandırır (135 gün).',
   },
 ];
 

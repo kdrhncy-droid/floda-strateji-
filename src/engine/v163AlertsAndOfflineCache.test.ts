@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   APP_VERSION,
   UPCOMING_ROADMAP,
@@ -15,8 +17,8 @@ import { useGameStore } from '../store/useGameStore';
 import type { IncomingDiplomaticOffer } from '../types/game';
 
 test('version metadata and user-visible changelog match APP_VERSION and contain zero AoH3 references', () => {
-  assert.equal(APP_VERSION, '1.6.4');
-  assert.equal(VERSION_RELEASES[0]?.version, '1.6.4');
+  assert.equal(APP_VERSION, '1.7.0');
+  assert.equal(VERSION_RELEASES[0]?.version, '1.7.0');
   assert.equal(VERSION_RELEASES[0]?.isCurrent, true);
 
   for (const rel of VERSION_RELEASES) {
@@ -84,7 +86,7 @@ test('forceRefreshAppCache refuses to unregister SW or clear CacheStorage when o
   const onlineRes = await forceRefreshAppCache({
     isNavigatorOnline: () => true,
     fetchImpl: (async () =>
-      new Response(JSON.stringify({ version: '1.6.4' }), {
+      new Response(JSON.stringify({ version: '1.7.0' }), {
         status: 200,
       })) as unknown as typeof fetch,
     unregisterServiceWorkers: async () => {
@@ -103,7 +105,7 @@ test('forceRefreshAppCache refuses to unregister SW or clear CacheStorage when o
   assert.equal(unregisterCount, 1);
   assert.equal(clearCacheCount, 1);
   assert.equal(replacedUrls.length, 1);
-  assert.ok(replacedUrls[0]?.includes('v=1.6.4-'));
+  assert.ok(replacedUrls[0]?.includes('v=1.7.0-'));
 });
 
 test('diplomaticOfferPreview returns Savaşa Hazırlan, briefing text, and exact Kabul Et gains', () => {
@@ -214,3 +216,44 @@ test('multi-offer diplomatic queue accumulates multiple flags and respondToDiplo
   assert.equal(next.incomingDiplomaticOffer, null);
   assert.equal(next.nations['792'].treasury, startTreasury + 350);
 });
+
+test('OFFENSIVE_PACT incoming offer preview and acceptance establish 5-year OFFENSIVE alliance and all bundled JPEGs stay optimized (<260 KB)', () => {
+  const s = useGameStore.getState();
+  const offensiveOffer: IncomingDiplomaticOffer = {
+    id: 'offer-276-offensive',
+    fromNationId: '276',
+    kind: 'OFFENSIVE_PACT',
+    message: 'Almanya Tam İttifak teklif ediyor.',
+    createdTick: s.tick,
+    expiresTick: s.tick + 21,
+  };
+
+  const preview = getDiplomaticOfferAcceptPreview({
+    offer: offensiveOffer,
+    playerNationId: '792',
+    nations: s.nations,
+    territories: s.territories,
+    relations: s.relations,
+    wars: s.wars,
+  });
+  assert.match(preview.headline, /5 Yıllık Tam Askerî İttifak/);
+  assert.ok(preview.effects.some((e) => e.label.includes('+20 İlişki')));
+
+  const imgRoot = path.resolve(process.cwd(), 'src/assets/images');
+  const checkDir = (dir: string) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        checkDir(full);
+      } else if (entry.name.endsWith('.jpg') || entry.name.endsWith('.jpeg')) {
+        const stat = fs.statSync(full);
+        assert.ok(
+          stat.size <= 260 * 1024,
+          `Oversized JPEG detected: ${entry.name} is ${Math.round(stat.size / 1024)} KB (must be <= 260 KB)`
+        );
+      }
+    }
+  };
+  checkDir(imgRoot);
+});
+

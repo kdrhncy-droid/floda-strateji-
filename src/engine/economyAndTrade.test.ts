@@ -903,7 +903,7 @@ test('vassal tribute is an explicit expense that reconciles to the displayed net
     economy.netDailyGold,
     economy.taxIncome + economy.productionIncome + economy.tradeIncome +
       economy.vassalIncome - economy.vassalTributeOut -
-      economy.militaryUpkeep - economy.inflationPenalty
+      economy.militaryUpkeep - economy.infrastructureUpkeep - economy.inflationPenalty
   );
 });
 

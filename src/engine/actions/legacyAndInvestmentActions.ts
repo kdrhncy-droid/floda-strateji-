@@ -7,6 +7,7 @@ import {
   CIVILIZATION_LEGACIES,
   computeCapitalInvestmentCost,
   computeInvestInProvinceEconomyCost,
+  computeInvestInProvinceManpowerCost,
   computeJusticePalaceInvestmentCost,
   computeLogisticsInvestmentCost,
   computeMilitaryAcademyInvestmentCost,
@@ -123,6 +124,77 @@ export function investInProvinceEconomyDomain(params: {
       },
     },
     toastMessage: `${cleanProvinceName(target.name)} ekonomisine yatırım yapıldı (+${actualDelta} Üretim · -${info.goldCost}A · -${info.legacyCost} Miras).`,
+  };
+}
+
+export function investInProvinceManpowerDomain(params: {
+  territoryId?: string;
+  territories: Record<string, Territory>;
+  nations: Record<string, Nation>;
+  playerNationId: string;
+}): EmpireActionPatch {
+  const { territoryId, territories, nations, playerNationId } = params;
+  const p = nations[playerNationId];
+  if (!p) return {};
+
+  let target: Territory | undefined = territoryId
+    ? territories[territoryId]
+    : undefined;
+
+  if (!target || target.ownerId !== playerNationId || target.isOccupied) {
+    const candidates = Object.values(territories)
+      .filter((t) => t && t.ownerId === playerNationId && !t.isOccupied)
+      .map((t) => ({
+        t,
+        info: computeInvestInProvinceManpowerCost(t, p),
+      }))
+      .filter((x) => x.info.currentLevel < x.info.maxLevel)
+      .sort(
+        (a, b) =>
+          a.info.goldCost - b.info.goldCost ||
+          Number(b.t.isCapital) - Number(a.t.isCapital)
+      );
+    target = candidates[0]?.t;
+  }
+
+  if (!target) {
+    return {
+      toastMessage:
+        'Tüm şehirleriniz nüfuslarına göre azami İnsan Gücü Yatırım kademesine ulaştı!',
+    };
+  }
+
+  const info = computeInvestInProvinceManpowerCost(target, p);
+  if (info.currentLevel >= info.maxLevel) {
+    return {
+      toastMessage: `${cleanProvinceName(target.name)} şehri azami İnsan Gücü Yatırım kademesine (${info.maxLevel}) ulaştı!`,
+    };
+  }
+
+  if (p.treasury < info.goldCost) {
+    return {
+      toastMessage: `İnsan gücü yatırımı için yetersiz hazine! (${info.goldCost} Altın gerekli)`,
+    };
+  }
+
+  const nextLevel = info.currentLevel + 1;
+  sound.playBuild();
+  return {
+    nations: {
+      ...nations,
+      [playerNationId]: {
+        ...p,
+        treasury: p.treasury - info.goldCost,
+      },
+    },
+    territories: {
+      ...territories,
+      [target.id]: {
+        ...target,
+        manpowerInvested: nextLevel,
+      },
+    },
+    toastMessage: `${cleanProvinceName(target.name)} insan gücüne yatırım yapıldı (Kademe ${nextLevel}/${info.maxLevel} · +${info.monthlyManpowerGain}/ay · -${info.goldCost}A).`,
   };
 }
 

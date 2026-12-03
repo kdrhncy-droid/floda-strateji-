@@ -11,6 +11,7 @@ import {
   NavalFleet,
   SeaArmy,
   Territory,
+  TerritoryBuildings,
   ResourceType,
   UnitComposition,
 } from "../types/game";
@@ -104,6 +105,12 @@ export interface NationEconomyBreakdown {
   vassalIncome: number;
   vassalTributeOut: number;
   militaryUpkeep: number;
+  /** v1.7.0 Gerçekçi Giderler: daily maintenance of every building level (forts, roads, schools, ports...) */
+  buildingMaintenanceUpkeep: number;
+  /** v1.7.0 Gerçekçi Giderler: daily provincial governance cost (governors, tax collectors, couriers) */
+  governanceUpkeep: number;
+  /** v1.7.0 Gerçekçi Giderler: building maintenance + governance (already reduced by courthouse / palace / admin techs) */
+  infrastructureUpkeep: number;
   navalUpkeep?: number;
   totalWarships?: number;
   inflationPenalty: number;
@@ -123,6 +130,94 @@ export interface NationEconomyBreakdown {
   crimeRatePct: number;
   crimeEconomyPenaltyPct: number;
   crimeGoldLoss: number;
+}
+
+// v1.7.0 Gerçekçi Giderler (Realistic Expenses)
+// Every built level costs daily gold maintenance — a fortress needs engineers, a road network needs
+// repair gangs, a university needs stipends — and every province costs a base governance fee. Both are
+// reduced by courthouses / capital palace (−) and adm_10 / adm_11 (−), so administration tech pays off.
+export const BUILDING_MAINTENANCE_GOLD_PER_LEVEL: Record<keyof TerritoryBuildings, number> = {
+  factory: 0.7,
+  barracks: 0.5,
+  fortress: 1.2,
+  university: 1.3,
+  tradeHub: 0.9,
+  supplyDepot: 0.4,
+  shipyard: 1.4,
+  mint: 1.2,
+  granary: 0.4,
+  school: 0.4,
+  highSchool: 0.65,
+  capitalPalace: 2.8,
+  armyHearth: 0.65,
+  artilleryFoundry: 1.4,
+  courthouse: 0.6,
+  roadNetwork: 0.8,
+  observatory: 1.2,
+  monument: 1.0,
+  nationalMuseum: 1.3,
+};
+/** Provinces a court administers directly without extra bureaucracy. */
+export const FREE_GOVERNED_PROVINCES = 12;
+export const PROVINCE_GOVERNANCE_GOLD_PER_DAY = 2.4;
+export const DENSE_DISTRICT_GOVERNANCE_FACTOR = 0.25;
+
+/** Administrative efficiency multiplier shared by overextension + infrastructure upkeep. */
+export function computeAdminCostMult(params: {
+  courthouseDiscountSum: number;
+  capitalPalaceLevels: number;
+  nation: Nation | undefined;
+}): number {
+  const { courthouseDiscountSum, capitalPalaceLevels, nation } = params;
+  const techs = nation?.unlockedTechs || [];
+  let mult = Math.max(
+    0.45,
+    1 -
+      Math.min(0.35, courthouseDiscountSum * 0.08) -
+      Math.min(0.24, capitalPalaceLevels * 0.08)
+  );
+  if (techs.includes('adm_10')) mult *= 0.8;
+  if (techs.includes('adm_11')) mult *= 0.8;
+  return mult;
+}
+
+/**
+ * Daily infrastructure bill of a list of owned (non-occupied, non-rebel) provinces.
+ * Returns raw building maintenance, governance cost and the admin-adjusted total (rounded).
+ */
+export function calculateInfrastructureUpkeep(
+  ownedTerritories: Territory[],
+  adminCostMult: number
+): {
+  totalBuildingLevels: number;
+  buildingMaintenanceGold: number;
+  governanceGold: number;
+  totalGold: number;
+} {
+  let totalBuildingLevels = 0;
+  let buildingMaintenanceGold = 0;
+  let effectiveProvinces = 0;
+  for (const t of ownedTerritories) {
+    if (!t) continue;
+    const bld = (t.buildings || {}) as Partial<TerritoryBuildings>;
+    for (const key of Object.keys(BUILDING_MAINTENANCE_GOLD_PER_LEVEL) as (keyof TerritoryBuildings)[]) {
+      const lvl = Math.max(0, Math.floor(bld[key] || 0));
+      if (lvl <= 0) continue;
+      totalBuildingLevels += lvl;
+      buildingMaintenanceGold += lvl * BUILDING_MAINTENANCE_GOLD_PER_LEVEL[key];
+    }
+    effectiveProvinces += t.isDenseSubDistrict ? DENSE_DISTRICT_GOVERNANCE_FACTOR : 1;
+  }
+  // Every province beyond the directly-governed allowance needs a provincial bureaucracy
+  const governanceGold =
+    Math.max(0, effectiveProvinces - FREE_GOVERNED_PROVINCES) * PROVINCE_GOVERNANCE_GOLD_PER_DAY;
+  const totalGold = Math.round((buildingMaintenanceGold + governanceGold) * adminCostMult);
+  return {
+    totalBuildingLevels,
+    buildingMaintenanceGold: Number((buildingMaintenanceGold * adminCostMult).toFixed(1)),
+    governanceGold: Number((governanceGold * adminCostMult).toFixed(1)),
+    totalGold,
+  };
 }
 
 type ResourceEconomicEffect = {
@@ -151,6 +246,12 @@ const RESOURCE_ECONOMIC_EFFECTS: Partial<
   TICARET_BOGAZI: { tradePct: 12 },
   NADIR_TOPRAK: { productionPct: 4, researchFlat: 1.5 },
   FINANS_MERKEZI: { taxPct: 12 },
+  KOMUR: { productionPct: 7 },
+  BAKIR: { productionPct: 5, militaryUpkeepReductionPct: 4 },
+  IPEK_BAHARAT: { tradePct: 10, taxPct: 4 },
+  ZEYTIN_MEYVE: { manpowerPct: 5, tradePct: 5 },
+  BALIK_DENIZ: { manpowerPct: 6, tradePct: 4 },
+  MERMER_TAS: { productionPct: 5, taxPct: 3 },
 };
 
 import {
@@ -315,7 +416,8 @@ export function calculateNationEconomy(
   );
   // Wartime-occupied enemy provinces (`isOccupied === true`) NEVER yield domestic tax, production,
   // trade, research, population, or manpower until permanently annexed in a Peace Treaty!
-  const ownedTerritories = allHeldTerritories.filter((t) => !t.isOccupied);
+  // v1.7.0 Ülkesiz isyan: insurgent-held (`rebelHeld`) provinces yield nothing until retaken.
+  const ownedTerritories = allHeldTerritories.filter((t) => !t.isOccupied && !t.rebelHeld);
 
   const ideology = IDEOLOGIES[nation.ideology] || IDEOLOGIES.MONARCHY;
   const riseBonuses = computeCompletedRiseEraBonuses(nation);
@@ -328,6 +430,7 @@ export function calculateNationEconomy(
   let universityOutput = 0;
   let barracksManpower = 0;
   let granaryManpower = 0;
+  let manpowerInvestmentDailyBonus = 0;
   let tradeHubBonus = 0;
   let shipyardBonus = 0;
   let tradeHubLevels = 0;
@@ -416,6 +519,7 @@ export function calculateNationEconomy(
       assimEff;
     barracksManpower += (bld.barracks || 0) * 115 * assimEff;
     granaryManpower += (bld.granary || 0) * 90 * assimEff;
+    manpowerInvestmentDailyBonus += (t.manpowerInvested || 0) * 18 * assimEff;
     tradeHubBonus +=
       ((bld.tradeHub || 0) * (isBlockadedByFleet ? 0.1 : 0.18) +
         (bld.roadNetwork || 0) * 0.08) *
@@ -719,18 +823,15 @@ export function calculateNationEconomy(
   const warUpkeepMult =
     (1 + activeWarCount * 0.26 + (warExhaustion / 100) * 0.72) *
     overForceLimitMult;
-  let adminCostMult = Math.max(
-    0.45,
-    1 -
-      Math.min(0.35, courthouseAdminDiscountSum * 0.08) -
-      Math.min(0.24, capitalPalaceLevels * 0.08)
-  );
-  if (unlockedTechs.includes('adm_10')) adminCostMult *= 0.8;
-  if (unlockedTechs.includes('adm_11')) adminCostMult *= 0.8;
-  const overextensionUpkeep = Math.round(
-    unassimilatedProvinceCount * 4.5 * adminCostMult +
-      Math.max(0, ownedTerritories.length - 36) * 2.8 * adminCostMult
-  );
+  const adminCostMult = computeAdminCostMult({
+    courthouseDiscountSum: courthouseAdminDiscountSum,
+    capitalPalaceLevels,
+    nation,
+  });
+  // v1.7.0 Gerçekçi Giderler: the opaque ">36 provinces" surcharge is replaced by an itemised,
+  // transparent bill — every province pays governance and every building level pays maintenance.
+  const overextensionUpkeep = Math.round(unassimilatedProvinceCount * 4.5 * adminCostMult);
+  const infrastructure = calculateInfrastructureUpkeep(ownedTerritories, adminCostMult);
   const navalUpkeepInfo = computeNationNavalUpkeep(
     nation.id,
     options?.navalFleets || []
@@ -742,6 +843,7 @@ export function calculateNationEconomy(
     ) +
     overextensionUpkeep +
     navalUpkeep;
+  const infrastructureUpkeep = infrastructure.totalGold;
 
   const grossIncome = taxIncome + productionIncome + tradeIncome + vassalIncome;
   const incomeAfterTribute = grossIncome - vassalTributeOut;
@@ -749,7 +851,8 @@ export function calculateNationEconomy(
     incomeAfterTribute * Math.min(0.65, (nation.inflation || 0) / 120)
   );
 
-  const netDailyGold = incomeAfterTribute - militaryUpkeep - inflationPenalty;
+  const netDailyGold =
+    incomeAfterTribute - militaryUpkeep - infrastructureUpkeep - inflationPenalty;
 
   const researchProfile = calculateNationResearchProfile({
     nation,
@@ -771,7 +874,8 @@ export function calculateNationEconomy(
   const manpowerBase =
     75 +
     popDailyManpower +
-    Math.round((barracksManpower + granaryManpower) * empireScale);
+    Math.round((barracksManpower + granaryManpower) * empireScale) +
+    Math.round(manpowerInvestmentDailyBonus);
   let manpowerMult =
     1 +
     ideology.manpowerGrowthBonus / 100 +
@@ -855,6 +959,9 @@ export function calculateNationEconomy(
     crimeRatePct: crimeProfile.crimeRatePct,
     crimeEconomyPenaltyPct: crimeProfile.crimeEconomyPenaltyPct,
     crimeGoldLoss,
+    buildingMaintenanceUpkeep: infrastructure.buildingMaintenanceGold,
+    governanceUpkeep: infrastructure.governanceGold,
+    infrastructureUpkeep,
   };
 }
 
@@ -866,15 +973,17 @@ export function computeNationManpowerCap(
   let totalBarracks = 0;
   let totalHearths = 0;
   let totalGranaries = 0;
+  let totalManpowerInvested = 0;
   let totalPop = 0;
   for (const t of Object.values(territories)) {
-    // Wartime-occupied enemy provinces NEVER raise manpower cap before peace!
-    if (t && t.ownerId === nation.id && !t.isOccupied) {
+    // Wartime-occupied enemy provinces NEVER raise manpower cap before peace; neither do insurgent-held ones!
+    if (t && t.ownerId === nation.id && !t.isOccupied && !t.rebelHeld) {
       const assimEff = getTerritoryAssimilationEfficiency(t, nation.id);
       ownedCount += assimEff * (t.isDenseSubDistrict ? 0.15 : 1);
       totalBarracks += (t.buildings?.barracks || 0) * assimEff;
       totalHearths += (t.buildings?.armyHearth || 0) * assimEff;
       totalGranaries += (t.buildings?.granary || 0) * assimEff;
+      totalManpowerInvested += (t.manpowerInvested || 0) * assimEff;
       totalPop += (t.population || 0) * assimEff;
     }
   }
@@ -889,6 +998,7 @@ export function computeNationManpowerCap(
     totalBarracks * 9_000 +
     totalHearths * 4_500 +
     totalGranaries * 6_000 +
+    totalManpowerInvested * 3_000 +
     popCapBonus;
   const advMods = computeTechAdvantageModifiers(nation);
   const legMods = computeCivilizationLegacyModifiers(nation);

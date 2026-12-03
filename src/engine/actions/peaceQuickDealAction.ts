@@ -127,7 +127,8 @@ export function resolvePeaceDealDomain(params: {
     war,
     playerNationId,
     territories,
-    enemyId
+    enemyId,
+    { nations, gameMode }
   );
   const territoryBalanceScore = dealBudgetInfo.warBalanceScore;
 
@@ -177,7 +178,8 @@ export function resolvePeaceDealDomain(params: {
       war,
       playerNationId,
       territories,
-      enemyId
+      enemyId,
+      { nations, gameMode }
     );
     const victorProvinceCount = Object.values(territories).filter(
       (t) =>
@@ -186,17 +188,21 @@ export function resolvePeaceDealDomain(params: {
           (t.isOccupied && (t.occupiedFromId ?? t.coreOwnerId) === playerNationId))
     ).length;
 
-    // Respect AoH3 Warscore Peace Budget (`availableBudget`) so quick-deal cannot annex all of Greece/Mamluks in 1 war!
+    // Hibrit Barış: at 100% occupation a <=32-province nation is annexed whole in one quick deal;
+    // huge empires respect the era/tech scaled peace budget (`availableBudget`, up to 250..280)
+    // so a quick deal takes a large chunk instead of nibbling 4-5 provinces.
     const allowedIds = new Set(
-      pickBudgetFittingPeaceProvinces({
-        claimableEnemyProvinces: budgetInfo.claimableEnemyProvinces,
-        playerSideIds,
-        victorNation: nations[playerNationId],
-        enemyNation: enemy,
-        availableBudget: Math.max(25, budgetInfo.availableBudget),
-        victorProvinceCount,
-        onlyOccupied: false,
-      })
+      budgetInfo.canFullAnnexUnconditionally
+        ? budgetInfo.claimableEnemyProvinces.map((t) => t.id)
+        : pickBudgetFittingPeaceProvinces({
+            claimableEnemyProvinces: budgetInfo.claimableEnemyProvinces,
+            playerSideIds,
+            victorNation: nations[playerNationId],
+            enemyNation: enemy,
+            availableBudget: Math.max(25, budgetInfo.availableBudget),
+            victorProvinceCount,
+            onlyOccupied: false,
+          })
     );
 
     let annexedCount = 0;

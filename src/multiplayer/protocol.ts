@@ -260,6 +260,7 @@ export type OnlineGameAction =
   | { type: 'BATCH_STABILITY_FESTIVAL' }
   | { type: 'START_MISSIONARY'; territoryId: string }
   | { type: 'INVEST_PROVINCE_ECONOMY'; territoryId?: string }
+  | { type: 'INVEST_PROVINCE_MANPOWER'; territoryId?: string }
   | { type: 'UPGRADE_TAX_INFRA' }
   | { type: 'INVEST_RESEARCH_ACADEMY' }
   | { type: 'INVEST_MILITARY_ACADEMY' }

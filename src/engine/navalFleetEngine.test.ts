@@ -1023,12 +1023,12 @@ test('shipyard build time is reduced to 125 days and civilization legacy gain re
     bundle.territories
   );
   assert.ok(
-    breakdown.baseMonthly >= 1.55,
-    `Buffed base monthly legacy should be >= 1.55 (got ${breakdown.baseMonthly})`
+    breakdown.baseMonthly >= 1.2,
+    `Rebalanced base monthly legacy should be >= 1.2 (got ${breakdown.baseMonthly})`
   );
   assert.ok(
-    breakdown.totalMonthlyLegacy >= 2.0,
-    `Total monthly legacy gain for Turkey should reflect gentle buff (got ${breakdown.totalMonthlyLegacy})`
+    breakdown.totalMonthlyLegacy >= 1.55,
+    `Total monthly legacy gain for Turkey should reflect rebalanced yield (got ${breakdown.totalMonthlyLegacy})`
   );
 });
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CloudRain,
   CloudSun,
@@ -26,14 +26,16 @@ import {
 } from '../../types/game';
 import { formatGameDate, NationEconomyBreakdown } from '../../engine/simulationEngine';
 import { getNationLegacyPoints } from '../../engine/civilizationLegacyEngine';
+import { ADVISOR_SLOTS } from '../../engine/courtAdvisorsEngine';
 import { getGlobalSeasonalWeatherHeadline } from '../../engine/seasonalWeatherEngine';
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import { cleanNationName, formatTroopsShort } from '../../utils/formatters';
-import { getTechTreeForMode } from '../../data/world2026Data';
 import { sound } from '../../utils/soundEngine';
 import { useTranslation } from '../../i18n/useTranslation';
 import { AoH3TopMenu } from './AoH3TopMenu';
 import { AOH3_EMBLEM_URLS } from '../common/AoH3PaintedEmblem';
+
+type HoldStatPopoverId = 'POPULATION' | 'RESEARCH' | 'MANPOWER';
 
 interface TopHudBarProps {
   playerNation: Nation;
@@ -62,6 +64,7 @@ interface TopHudBarProps {
   onOpenPlayerInvestments?: () => void;
   onOpenLegacyModal?: () => void;
   onOpenTechTree?: () => void;
+  onOpenManpowerModal?: () => void;
   playerWorldRank?: number;
   onOpenWorldRankings?: () => void;
 }
@@ -127,12 +130,55 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
   onOpenPlayerInvestments,
   onOpenLegacyModal,
   onOpenTechTree,
+  onOpenManpowerModal,
   playerWorldRank,
   onOpenWorldRankings,
 }) => {
   const { t, intlLocale } = useTranslation();
   const [visibleRecruitBadge, setVisibleRecruitBadge] =
     useState<RecruitFeedbackEvent | null>(null);
+  const [activeHoldStat, setActiveHoldStat] =
+    useState<HoldStatPopoverId | null>(null);
+  const holdTimerRef = useRef<number | null>(null);
+  const didHoldRef = useRef(false);
+
+  const clearHoldTimer = () => {
+    if (holdTimerRef.current !== null) {
+      window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => () => clearHoldTimer(), []);
+
+  const makeHoldHandlers = (statId: HoldStatPopoverId) => ({
+    onMouseEnter: () => setActiveHoldStat(statId),
+    onMouseLeave: () => {
+      clearHoldTimer();
+      setActiveHoldStat((cur) => (cur === statId ? null : cur));
+    },
+    onPointerDown: () => {
+      clearHoldTimer();
+      didHoldRef.current = false;
+      holdTimerRef.current = window.setTimeout(() => {
+        didHoldRef.current = true;
+        setActiveHoldStat(statId);
+      }, 220);
+    },
+    onPointerUp: () => {
+      clearHoldTimer();
+      if (didHoldRef.current) {
+        window.setTimeout(() => {
+          setActiveHoldStat((cur) => (cur === statId ? null : cur));
+          didHoldRef.current = false;
+        }, 1600);
+      }
+    },
+    onPointerCancel: () => {
+      clearHoldTimer();
+      setActiveHoldStat((cur) => (cur === statId ? null : cur));
+    },
+  });
 
   useEffect(() => {
     if (!recentRecruitFeedback) return;
@@ -175,27 +221,14 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
         )
       )
     : 0;
-  const researchDays = playerNation.activeResearch
-    ? Math.max(
-        1,
-        Math.ceil(
-          (playerNation.activeResearch.totalCost -
-            playerNation.activeResearch.progress) /
-            Math.max(0.1, playerEconomy.dailyResearch)
-        )
-      )
-    : 0;
-  const activeTechNode = playerNation.activeResearch
-    ? getTechTreeForMode(gameMode).find(
-        (t) => t.id === playerNation.activeResearch?.techId
-      ) ?? null
-    : null;
-  const activeTechShortLabel =
-    activeTechNode?.shortTitle || activeTechNode?.name || null;
   const unspentAdvPoints = Math.max(
     0,
     Math.floor(playerNation.techAdvantagePoints ?? 0)
   );
+  const missingAdvisorCount = ADVISOR_SLOTS.filter(
+    (slot) => !playerNation.advisors?.[slot]
+  ).length;
+  const monthlyManpowerTotal = Math.round(playerEconomy.dailyManpower * 30);
 
   const populationLabel =
     playerEconomy.totalPopulation >= 1000
@@ -246,8 +279,12 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
                 }
               }}
               aria-label={t('hud.flagAria')}
-              title={`${nationTitle} · Konsey & Danışmanlar (F1)`}
-              className="aoh3-crest block rounded-[3px] transition-colors hover:brightness-110 cursor-pointer"
+              title={`${nationTitle} · Konsey & Danışmanlar (F1)${
+                missingAdvisorCount > 0
+                  ? ` · ${missingAdvisorCount} Danışman Koltuğu Boş!`
+                  : ''
+              }`}
+              className="aoh3-crest relative block rounded-[3px] transition-colors hover:brightness-110 cursor-pointer"
             >
               <NationFlagCanvasBadge
                 nationId={playerNation.id}
@@ -256,6 +293,14 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
                 width={38}
                 height={26}
               />
+              {missingAdvisorCount > 0 && (
+                <span
+                  data-testid="hud-missing-advisor-dot"
+                  className="absolute -top-1 -right-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-amber-400 text-[#14100b] border border-[#14100b] text-[8px] font-mono-num font-extrabold flex items-center justify-center shadow"
+                >
+                  !
+                </span>
+              )}
             </button>
             <span className="aoh3-crest-ribbon">
               <button
@@ -405,11 +450,25 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
 
         <button
           type="button"
+          data-testid="hud-population-btn"
+          {...makeHoldHandlers('POPULATION')}
           onClick={() => {
+            if (didHoldRef.current) {
+              didHoldRef.current = false;
+              return;
+            }
             sound.playClick();
             onSetActiveTab(activeTab === 'ECONOMY' ? 'NONE' : 'ECONOMY');
           }}
-          title={`${Math.round(playerEconomy.totalPopulation).toLocaleString(intlLocale)}K · ${signed(playerEconomy.taxIncome, 1, intlLocale)}`}
+          title={`Toplam Nüfus: ${Math.round(
+            playerEconomy.totalPopulation
+          ).toLocaleString(intlLocale)} Bin (${
+            playerEconomy.territoryCount
+          } Vilayet) · Vergi Geliri: ${signed(
+            playerEconomy.taxIncome,
+            1,
+            intlLocale
+          )}/gün`}
           className={cellClass('ECONOMY')}
         >
           <HudResourceEmblem
@@ -427,7 +486,12 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
         <button
           type="button"
           data-testid="hud-research-btn"
+          {...makeHoldHandlers('RESEARCH')}
           onClick={() => {
+            if (didHoldRef.current) {
+              didHoldRef.current = false;
+              return;
+            }
             sound.playClick();
             if (onOpenTechTree) {
               onOpenTechTree();
@@ -435,21 +499,13 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
               onSetActiveTab(activeTab === 'GOVERNMENT' ? 'NONE' : 'GOVERNMENT');
             }
           }}
-          title={
-            `${
-              playerNation.activeResearch
-                ? `${
-                    activeTechShortLabel ? `${activeTechShortLabel} · ` : ''
-                  }%${researchPct} · ${researchDays}d`
-                : '0%'
-            } · +${playerEconomy.effectiveMonthlyResearch.toFixed(
-              1
-            )}/${t('common.monthShort')} / ${playerEconomy.maxMonthlyResearchCap.toFixed(1)}${
-              unspentAdvPoints > 0
-                ? ` · +${unspentAdvPoints}`
-                : ''
-            }`
-          }
+          title={`Aylık Araştırma: +${playerEconomy.effectiveMonthlyResearch.toFixed(
+            1
+          )}/${t(
+            'common.monthShort'
+          )} · Maksimum Araştırma Dengesi: ${playerEconomy.maxMonthlyResearchCap.toFixed(
+            1
+          )}/${t('common.monthShort')}`}
           className={`${cellClass('GOVERNMENT')} ${
             unspentAdvPoints > 0 ? 'ring-1 ring-amber-400/60 bg-amber-500/10' : ''
           }`}
@@ -551,18 +607,34 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
 
         <button
           type="button"
+          data-testid="hud-manpower-btn"
+          {...makeHoldHandlers('MANPOWER')}
           onClick={() => {
+            if (didHoldRef.current) {
+              didHoldRef.current = false;
+              return;
+            }
             sound.playClick();
-            onSetActiveTab(activeTab === 'MILITARY' ? 'NONE' : 'MILITARY');
+            if (onOpenManpowerModal) {
+              onOpenManpowerModal();
+            }
           }}
           title={
             typeof playerManpowerCap === 'number'
-              ? `${Math.round(playerNation.manpower).toLocaleString(
+              ? `İnsan Gücü: ${Math.round(playerNation.manpower).toLocaleString(
                   intlLocale
-                )} / ${playerManpowerCap.toLocaleString(intlLocale)}`
-              : `${Math.round(playerNation.manpower).toLocaleString(intlLocale)}`
+                )} / ${playerManpowerCap.toLocaleString(
+                  intlLocale
+                )} · Aylık Artış: +${monthlyManpowerTotal.toLocaleString(
+                  intlLocale
+                )}/ay (Şehir yatırımı için dokunun)`
+              : `İnsan Gücü: ${Math.round(playerNation.manpower).toLocaleString(
+                  intlLocale
+                )} · Aylık Artış: +${monthlyManpowerTotal.toLocaleString(
+                  intlLocale
+                )}/ay`
           }
-          className={cellClass('MILITARY')}
+          className="aoh3-stat"
         >
           <HudResourceEmblem
             src={HUD_EMBLEM_URLS.manpower}
@@ -580,6 +652,90 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
           </span>
         </button>
       </div>
+
+      {/* Hold / Hover Explanatory Stat Card (Mobile Touch + Desktop Hover) */}
+      {activeHoldStat && (
+        <div
+          data-testid={`hud-hold-tooltip-${activeHoldStat.toLowerCase()}`}
+          role="tooltip"
+          className="fixed top-14 left-1/2 -translate-x-1/2 z-[95] w-[min(92vw,340px)] rounded-xl bg-[#15110c]/96 border border-[#d4aa60]/60 shadow-[0_16px_40px_rgba(0,0,0,0.88)] px-3.5 py-2.5 text-xs text-[#f2e7d3] pointer-events-none"
+        >
+          {activeHoldStat === 'RESEARCH' && (
+            <div className="space-y-1">
+              <div className="font-display font-bold text-[#f3d47c] text-xs">
+                Teknoloji & Araştırma Dengesi
+              </div>
+              <div className="flex items-center justify-between font-mono-num">
+                <span className="text-[#c4b49a]">Aylık Etkin Araştırma:</span>
+                <span className="font-bold text-emerald-300">
+                  +{playerEconomy.effectiveMonthlyResearch.toFixed(1)} / ay
+                </span>
+              </div>
+              <div className="flex items-center justify-between font-mono-num">
+                <span className="text-[#c4b49a]">Maksimum Araştırma Dengesi:</span>
+                <span className="font-bold text-[#f0cb75]">
+                  {playerEconomy.maxMonthlyResearchCap.toFixed(1)} / ay
+                </span>
+              </div>
+              <div className="flex items-center justify-between font-mono-num text-[11px]">
+                <span className="text-[#a8997f]">Ham Araştırma Üretimi:</span>
+                <span className="text-[#dfd2bc]">
+                  +{playerEconomy.monthlyResearchGain.toFixed(1)} / ay
+                </span>
+              </div>
+            </div>
+          )}
+
+          {activeHoldStat === 'POPULATION' && (
+            <div className="space-y-1">
+              <div className="font-display font-bold text-[#f3d47c] text-xs">
+                Ülke Nüfusu ({playerEconomy.territoryCount} Vilayet)
+              </div>
+              <div className="flex items-center justify-between font-mono-num">
+                <span className="text-[#c4b49a]">Toplam Halk:</span>
+                <span className="font-bold text-[#f5ecd8]">
+                  {Math.round(playerEconomy.totalPopulation).toLocaleString(intlLocale)} Bin
+                </span>
+              </div>
+              <div className="flex items-center justify-between font-mono-num">
+                <span className="text-[#c4b49a]">Günlük Vergi Katkısı:</span>
+                <span className="font-bold text-emerald-300">
+                  {signed(playerEconomy.taxIncome, 1, intlLocale)} Altın/gün
+                </span>
+              </div>
+              <p className="text-[11px] text-[#b9aa90] leading-snug pt-0.5 border-t border-[#2e251b]">
+                Şehirlerinizde yaşayan toplam nüfustur; vergi gelirini, şehir yatırım tavanını ve askerlik havuzunu büyütür.
+              </p>
+            </div>
+          )}
+
+          {activeHoldStat === 'MANPOWER' && (
+            <div className="space-y-1">
+              <div className="font-display font-bold text-[#f3d47c] text-xs">
+                İnsan Gücü (Askerlik Havuzu)
+              </div>
+              <div className="flex items-center justify-between font-mono-num">
+                <span className="text-[#c4b49a]">Mevcut / Azami Havuz:</span>
+                <span className="font-bold text-[#f5ecd8]">
+                  {Math.round(playerNation.manpower).toLocaleString(intlLocale)}
+                  {typeof playerManpowerCap === 'number'
+                    ? ` / ${playerManpowerCap.toLocaleString(intlLocale)}`
+                    : ''}
+                </span>
+              </div>
+              <div className="flex items-center justify-between font-mono-num">
+                <span className="text-[#c4b49a]">Aylık İnsan Gücü Artışı:</span>
+                <span className="font-bold text-emerald-300">
+                  +{monthlyManpowerTotal.toLocaleString(intlLocale)} / ay
+                </span>
+              </div>
+              <p className="text-[11px] text-[#b9aa90] leading-snug pt-0.5 border-t border-[#2e251b]">
+                Yeni ordu kurmak ve muharebe kayıplarını yenilemek için gereken asker adaylarıdır. Dokunarak şehirlere yatırım yapabilirsiniz.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
     </header>
   );
 };

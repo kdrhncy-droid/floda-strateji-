@@ -2,6 +2,7 @@ import type {
   ActiveBattle,
   ActiveNavalBattle,
   ActiveWar,
+  AiCommanderDomainScope,
   AiCommanderStance,
   AnnualNewspaperEdition,
   ArmyMovement,
@@ -152,6 +153,7 @@ export interface SimulationTickStepParams {
   speed: SpeedLevel;
   aiCommanderEnabled?: boolean;
   aiCommanderStance?: AiCommanderStance;
+  aiCommanderScope?: AiCommanderDomainScope;
   activeIncomingOffer?: IncomingDiplomaticOffer | null;
   activeIncomingOffers?: IncomingDiplomaticOffer[];
   activeEnemyPeaceDictate?: EnemyPeaceDictateOffer | null;

@@ -1,6 +1,8 @@
 import {
   ActiveBattle,
+  ActiveNavalBattle,
   ActiveWar,
+  AiCommanderDomainScope,
   AiCommanderStance,
   ArmyMovement,
   DiplomaticRelation,
@@ -11,10 +13,16 @@ import {
   UnitComposition,
 } from '../types/game';
 import { getNationModernizedTier } from '../data/world2026Data';
-import { isAtWar } from './simulationEngine';
+import { isAtWar, resolveSeaRegionName } from './simulationEngine';
+import {
+  computeFleetStats,
+  computeOffshorePortAnchor,
+  getTotalShipCount,
+} from './navalFleetEngine';
 import {
   canCrossBySeaWithoutViolatingNeutralLand,
   findArmyRouteAStar,
+  findNavalSeaRoute,
   sphericalDegDist,
 } from './pathfindingEngine';
 import { checkStraitMilitaryBlockade, STRATEGIC_STRAITS } from './straitsAndTradeEngine';
@@ -30,15 +38,18 @@ export interface PlayerAiCommanderInput {
   relations: Record<string, DiplomaticRelation>;
   wars: ActiveWar[];
   battles?: ActiveBattle[];
+  navalBattles?: ActiveNavalBattle[];
   movements: ArmyMovement[];
   seaArmies?: SeaArmy[];
   navalFleets?: NavalFleet[];
   stance?: AiCommanderStance;
+  scope?: AiCommanderDomainScope;
 }
 
 export interface PlayerAiCommanderOutput {
   updatedTerritories: Record<string, Territory>;
   updatedSeaArmies?: SeaArmy[];
+  updatedNavalFleets?: NavalFleet[];
   newMovements: ArmyMovement[];
   actionCount: number;
   summaryToast?: string;
@@ -118,6 +129,201 @@ function computeTerrainDefenseMultiplier(terr: Territory): number {
  * - Priority 4: Advance 100% of idle rear/newly-recruited interior reserves toward the active frontline.
  * - Priority 5: Amphibious Coastal Landings & Anchored SeaArmy Disembarkation onto overseas/island primary enemy pockets.
  */
+function evaluatePlayerNavalAiCommander(params: {
+  playerNationId: string;
+  nations: Record<string, Nation>;
+  territories: Record<string, Territory>;
+  relations: Record<string, DiplomaticRelation>;
+  wars: ActiveWar[];
+  navalFleets: NavalFleet[];
+  navalBattles: ActiveNavalBattle[];
+  enemyIds: Set<string>;
+  primaryEnemyIds: Set<string>;
+  stance: AiCommanderStance;
+}): {
+  updatedFleets: NavalFleet[];
+  navalActionCount: number;
+  navalLabels: string[];
+} {
+  const {
+    playerNationId,
+    nations,
+    territories,
+    relations,
+    wars,
+    navalFleets,
+    navalBattles,
+    enemyIds,
+    primaryEnemyIds,
+    stance,
+  } = params;
+
+  const engagedIds = new Set<string>();
+  for (const nb of navalBattles) {
+    engagedIds.add(nb.attackerFleetId);
+    engagedIds.add(nb.defenderFleetId);
+  }
+
+  const ownedCoastal = Object.values(territories).filter(
+    (t): t is Territory =>
+      Boolean(t && t.ownerId === playerNationId && isTerritoryCoastal(t))
+  );
+  const enemyCoastal = Object.values(territories).filter(
+    (t): t is Territory =>
+      Boolean(
+        t &&
+          (primaryEnemyIds.has(t.ownerId) || enemyIds.has(t.ownerId)) &&
+          isTerritoryCoastal(t)
+      )
+  );
+  const enemyFleets = navalFleets.filter(
+    (f) => enemyIds.has(f.ownerId) && getTotalShipCount(f.ships) > 0
+  );
+
+  let navalActionCount = 0;
+  const navalLabels: string[] = [];
+
+  const updatedFleets = navalFleets.map((fleet) => {
+    if (
+      fleet.ownerId !== playerNationId ||
+      fleet.movingToCoords ||
+      engagedIds.has(fleet.id) ||
+      getTotalShipCount(fleet.ships) <= 0
+    ) {
+      return fleet;
+    }
+
+    const myStats = computeFleetStats(fleet, 1);
+
+    // 1. Damaged fleet (< 42% hull): retreat to nearest reachable owned shipyard/coastal port for repair
+    if (fleet.hpPct < 42 && ownedCoastal.length > 0) {
+      const sortedPorts = [...ownedCoastal].sort((a, b) => {
+        const syA = (a.buildings?.shipyard || 0) >= 1 ? 0 : 1;
+        const syB = (b.buildings?.shipyard || 0) >= 1 ? 0 : 1;
+        if (syA !== syB) return syA - syB;
+        return (
+          sphericalDegDist(fleet.coords, a.centroid) -
+          sphericalDegDist(fleet.coords, b.centroid)
+        );
+      });
+      for (const port of sortedPorts.slice(0, 5)) {
+        const anchor = computeOffshorePortAnchor(port, territories);
+        if (sphericalDegDist(fleet.coords, anchor) <= 1.6) return fleet;
+        const route = findNavalSeaRoute({
+          fromCoords: fleet.coords,
+          toCoords: anchor,
+          fromId: fleet.homePortTerritoryId,
+          toId: port.id,
+          moverNationId: playerNationId,
+          territories,
+          nations,
+          relations,
+          wars,
+        });
+        if (route && route.length > 0) {
+          navalActionCount++;
+          navalLabels.push(`${port.name} tersane onarımı`);
+          return {
+            ...fleet,
+            homePortTerritoryId: port.id,
+            moveFromCoords: [...fleet.coords] as [number, number],
+            movingToCoords: [...route[0]] as [number, number],
+            seaWaypoints: route.length > 1 ? route.slice(1) : undefined,
+            moveProgress: 0,
+            targetSeaName: `${resolveSeaRegionName(anchor)} (${port.name})`,
+          };
+        }
+      }
+      return fleet;
+    }
+
+    if (enemyIds.size === 0) return fleet;
+
+    // 2. Intercept winnable enemy fleets threatening home waters (or broader theater in BALANCED/AGGRESSIVE)
+    const maxInterceptDist = stance === 'DEFENSIVE' ? 10 : 18;
+    const strengthRatioReq = stance === 'AGGRESSIVE' ? 0.85 : stance === 'DEFENSIVE' ? 1.15 : 0.95;
+    const sortedEnemyFleets = [...enemyFleets].sort(
+      (a, b) =>
+        sphericalDegDist(fleet.coords, a.coords) -
+        sphericalDegDist(fleet.coords, b.coords)
+    );
+    for (const ef of sortedEnemyFleets) {
+      const dist = sphericalDegDist(fleet.coords, ef.coords);
+      if (dist <= 1.5 || dist > maxInterceptDist) continue;
+      const efStats = computeFleetStats(ef, 1);
+      if (myStats.attackPower < efStats.defensePower * strengthRatioReq) continue;
+      const route = findNavalSeaRoute({
+        fromCoords: fleet.coords,
+        toCoords: ef.coords,
+        fromId: fleet.homePortTerritoryId,
+        moverNationId: playerNationId,
+        territories,
+        nations,
+        relations,
+        wars,
+      });
+      if (route && route.length > 0) {
+        navalActionCount++;
+        navalLabels.push(`${ef.name} önleme`);
+        return {
+          ...fleet,
+          moveFromCoords: [...fleet.coords] as [number, number],
+          movingToCoords: [...route[0]] as [number, number],
+          seaWaypoints: route.length > 1 ? route.slice(1) : undefined,
+          moveProgress: 0,
+          targetSeaName: `${resolveSeaRegionName(ef.coords)} Deniz Önlemesi`,
+        };
+      }
+    }
+
+    // 3. Blockade primary enemy coastal ports (skip in pure DEFENSIVE if already guarding home coast)
+    if (stance !== 'DEFENSIVE' && enemyCoastal.length > 0) {
+      const sortedPorts = [...enemyCoastal].sort((a, b) => {
+        const primA = primaryEnemyIds.has(a.ownerId) ? 0 : 1;
+        const primB = primaryEnemyIds.has(b.ownerId) ? 0 : 1;
+        if (primA !== primB) return primA - primB;
+        return (
+          sphericalDegDist(fleet.coords, a.centroid) -
+          sphericalDegDist(fleet.coords, b.centroid)
+        );
+      });
+      for (const ep of sortedPorts.slice(0, 6)) {
+        const dist = sphericalDegDist(fleet.coords, ep.centroid);
+        if (dist > 26) continue;
+        const anchor = computeOffshorePortAnchor(ep, territories);
+        if (sphericalDegDist(fleet.coords, anchor) <= 1.15) continue;
+        const route = findNavalSeaRoute({
+          fromCoords: fleet.coords,
+          toCoords: anchor,
+          fromId: fleet.homePortTerritoryId,
+          toId: ep.id,
+          moverNationId: playerNationId,
+          territories,
+          nations,
+          relations,
+          wars,
+        });
+        if (route && route.length > 0) {
+          navalActionCount++;
+          navalLabels.push(`${ep.name} ablukası`);
+          return {
+            ...fleet,
+            moveFromCoords: [...fleet.coords] as [number, number],
+            movingToCoords: [...route[0]] as [number, number],
+            seaWaypoints: route.length > 1 ? route.slice(1) : undefined,
+            moveProgress: 0,
+            targetSeaName: `${ep.name} Ablukası`,
+          };
+        }
+      }
+    }
+
+    return fleet;
+  });
+
+  return { updatedFleets, navalActionCount, navalLabels };
+}
+
 export function evaluatePlayerAiCommander(
   input: PlayerAiCommanderInput
 ): PlayerAiCommanderOutput | null {
@@ -129,10 +335,12 @@ export function evaluatePlayerAiCommander(
     relations,
     wars,
     battles = [],
+    navalBattles = [],
     movements,
     seaArmies = [],
     navalFleets = [],
     stance = 'BALANCED',
+    scope = 'BOTH',
   } = input;
 
   const playerNation = nations[playerNationId];
@@ -163,13 +371,51 @@ export function evaluatePlayerAiCommander(
     }
   }
 
-  if (enemyIds.size === 0) {
-    return null;
-  }
-
   // Fallback: if primaryEnemyIds is somehow empty, treat enemyIds as primary
   if (primaryEnemyIds.size === 0) {
     enemyIds.forEach((id) => primaryEnemyIds.add(id));
+  }
+
+  const navalResult =
+    scope === 'NAVAL_ONLY' || scope === 'BOTH'
+      ? evaluatePlayerNavalAiCommander({
+          playerNationId,
+          nations,
+          territories,
+          relations,
+          wars,
+          navalFleets,
+          navalBattles,
+          enemyIds,
+          primaryEnemyIds,
+          stance,
+        })
+      : null;
+
+  if (scope === 'NAVAL_ONLY') {
+    if (!navalResult || navalResult.navalActionCount === 0) {
+      return null;
+    }
+    return {
+      updatedTerritories: territories,
+      updatedNavalFleets: navalResult.updatedFleets,
+      newMovements: [],
+      actionCount: navalResult.navalActionCount,
+      summaryToast: `YZ Donanma Komutanı ${navalResult.navalActionCount} filoya rota verdi (${navalResult.navalLabels.slice(0, 2).join(', ')})`,
+    };
+  }
+
+  if (enemyIds.size === 0) {
+    if (navalResult && navalResult.navalActionCount > 0) {
+      return {
+        updatedTerritories: territories,
+        updatedNavalFleets: navalResult.updatedFleets,
+        newMovements: [],
+        actionCount: navalResult.navalActionCount,
+        summaryToast: `YZ Donanma Komutanı ${navalResult.navalActionCount} filoyu limana yönlendirdi`,
+      };
+    }
+    return null;
   }
 
   const allTerritoriesList = Object.values(territories).filter((t): t is Territory =>
@@ -544,6 +790,43 @@ export function evaluatePlayerAiCommander(
     sendTroops: number;
     score: number;
   }[] = [];
+
+  // PRIORITY 1b (v1.7.0 Ülkesiz/Barışsız isyan): crush insurgent-held HOME provinces first —
+  // they are legally ours, so no war / enemy set is involved; the arrival opens a suppression siege.
+  for (const rebelId of playerTerrIds) {
+    const rebelTerr = workingTerritories[rebelId];
+    if (!rebelTerr?.rebelHeld) continue;
+    if (rebelTerr.siege?.attackerId === playerNationId || battleMap.has(rebelId)) continue;
+    const rebelEffDef =
+      Math.max(400, rebelTerr.garrison) * computeTerrainDefenseMultiplier(rebelTerr);
+    if (
+      (incomingPlayerTroopsByTarget[rebelId] || 0) >=
+      Math.max(2200, rebelEffDef * 1.3)
+    ) {
+      continue;
+    }
+    for (const srcId of rebelTerr.neighbors) {
+      const src = workingTerritories[srcId];
+      if (
+        !src ||
+        src.ownerId !== playerNationId ||
+        src.rebelHeld ||
+        busyOriginIds.has(srcId) ||
+        src.siege ||
+        battleMap.has(srcId)
+      ) {
+        continue;
+      }
+      const sendable = Math.floor(src.garrison - getReserveForProvince(src, rebelId));
+      if (sendable < Math.max(stanceProfile.minSendable, Math.round(rebelEffDef * 1.2))) continue;
+      offensiveCandidates.push({
+        fromId: srcId,
+        toId: rebelId,
+        sendTroops: sendable,
+        score: 40000 - sendable * 0.01,
+      });
+    }
+  }
 
   for (const srcId of playerTerrIds) {
     const src = workingTerritories[srcId];
@@ -1258,15 +1541,24 @@ export function evaluatePlayerAiCommander(
     }
   }
 
-  if (newMovements.length === 0) {
+  const navalCount = navalResult?.navalActionCount || 0;
+  if (newMovements.length === 0 && navalCount === 0) {
     return null;
   }
+
+  const combinedLabels = [
+    ...summaryLabels,
+    ...(navalResult?.navalLabels || []),
+  ];
 
   return {
     updatedTerritories: workingTerritories,
     ...(seaArmiesModified ? { updatedSeaArmies: workingSeaArmies } : {}),
+    ...(navalCount > 0 && navalResult
+      ? { updatedNavalFleets: navalResult.updatedFleets }
+      : {}),
     newMovements,
-    actionCount: newMovements.length,
-    summaryToast: `YZ Komutanı ${newMovements.length} birlik sevk etti (${summaryLabels.slice(0, 2).join(', ')})`,
+    actionCount: newMovements.length + navalCount,
+    summaryToast: `YZ Komutanı ${newMovements.length + navalCount} emir verdi (${combinedLabels.slice(0, 2).join(', ')})`,
   };
 }

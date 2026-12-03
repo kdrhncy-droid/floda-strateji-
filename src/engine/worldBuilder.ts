@@ -34,6 +34,7 @@ import {
   isTerritoryCoastal,
 } from './world/coastalGeography';
 import { injectStrategicWorldIslands } from './world/strategicIslandsInjector';
+import { refineWorldCoastlinesAndIslands } from './world/worldCoastlineAndIslandsRefiner';
 import {
   buildDefault2026Relations,
   diversifyProvinceResource,
@@ -95,6 +96,10 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
   countryFeatures.forEach((cf, idx) => {
     rawIdxToCountryId[indexMap[idx]] = cf.id;
   });
+
+  // v1.7.0 Dünya Haritası Düzeltmeleri: patch coarse 110m country polygons (Türkiye coastline +
+  // Marmara islands, snapped-island seeds, Crimea) with Natural Earth 10m detail BEFORE subdivision.
+  refineWorldCoastlinesAndIslands(countryFeatures);
 
   const nations: Record<string, Nation> = {};
   const territories: Record<string, Territory> = {};

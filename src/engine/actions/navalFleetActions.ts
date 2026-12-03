@@ -18,7 +18,10 @@ import {
   getTotalShipCount,
 } from '../navalFleetEngine';
 import { isTerritoryCoastal } from '../worldBuilder';
-import { findNavalSeaRoute } from '../pathfindingEngine';
+import {
+  explainNavalRouteBlockReason,
+  findNavalSeaRoute,
+} from '../pathfindingEngine';
 import { isAtWar } from '../core/diplomacyHelpers';
 import { resolveSeaRegionName } from '../core/combatAndNavalCalc';
 import { sound } from '../../utils/soundEngine';
@@ -236,6 +239,7 @@ export function orderNavalFleetMoveDomain(params: {
   const route = findNavalSeaRoute({
     fromCoords: fleet.coords,
     toCoords: resolvedTargetCoords,
+    fromId: fleet.homePortTerritoryId,
     toId: resolvedToId,
     moverNationId: playerNationId,
     territories,
@@ -245,9 +249,19 @@ export function orderNavalFleetMoveDomain(params: {
   });
 
   if (!route || route.length === 0) {
+    const blockReason = explainNavalRouteBlockReason({
+      fromCoords: fleet.coords,
+      toCoords: resolvedTargetCoords,
+      fromId: fleet.homePortTerritoryId,
+      toId: resolvedToId,
+      moverNationId: playerNationId,
+      territories,
+      nations,
+      relations,
+      wars,
+    });
     return {
-      toastMessage:
-        'Donanma kara parçalarının üzerinden atlayamaz! Açık deniz rotasından ilerleyin.',
+      toastMessage: blockReason,
     };
   }
 
@@ -310,40 +324,81 @@ export function returnNavalFleetToHomePortDomain(params: {
   );
   if (!fleet) return {};
 
-  let portTerr = territories[fleet.homePortTerritoryId];
-  if (!portTerr || portTerr.ownerId !== playerNationId || !isTerritoryCoastal(portTerr)) {
-    const ownedCoastal = Object.values(territories).filter(
-      (t) => t && t.ownerId === playerNationId && isTerritoryCoastal(t)
-    );
-    if (ownedCoastal.length === 0) {
-      return {
-        toastMessage: 'Donanmanın dönebileceği bir kıyı limanınız kalmadı!',
-      };
-    }
-    const withShipyard = ownedCoastal.filter((t) => (t.buildings?.shipyard || 0) >= 1);
-    const pool = withShipyard.length > 0 ? withShipyard : ownedCoastal;
-    pool.sort(
-      (a, b) =>
-        Math.hypot(a.centroid[0] - fleet.coords[0], a.centroid[1] - fleet.coords[1]) -
-        Math.hypot(b.centroid[0] - fleet.coords[0], b.centroid[1] - fleet.coords[1])
-    );
-    portTerr = pool[0];
+  const ownedCoastal = Object.values(territories).filter(
+    (t) => t && t.ownerId === playerNationId && isTerritoryCoastal(t)
+  );
+  if (ownedCoastal.length === 0) {
+    return {
+      toastMessage: 'Donanmanın dönebileceği bir kıyı limanınız kalmadı!',
+    };
   }
 
-  const anchorCoords = computeOffshorePortAnchor(portTerr, territories);
-  const route =
-    findNavalSeaRoute({
+  const candidatePorts: Territory[] = [];
+  const preferredHome = territories[fleet.homePortTerritoryId];
+  if (
+    preferredHome &&
+    preferredHome.ownerId === playerNationId &&
+    isTerritoryCoastal(preferredHome)
+  ) {
+    candidatePorts.push(preferredHome);
+  }
+  const restCoastal = ownedCoastal
+    .filter((t) => t.id !== preferredHome?.id)
+    .sort((a, b) => {
+      const syA = (a.buildings?.shipyard || 0) >= 1 ? 0 : 1;
+      const syB = (b.buildings?.shipyard || 0) >= 1 ? 0 : 1;
+      if (syA !== syB) return syA - syB;
+      return (
+        Math.hypot(a.centroid[0] - fleet.coords[0], a.centroid[1] - fleet.coords[1]) -
+        Math.hypot(b.centroid[0] - fleet.coords[0], b.centroid[1] - fleet.coords[1])
+      );
+    });
+  candidatePorts.push(...restCoastal);
+
+  let chosenPort: Territory | null = null;
+  let chosenAnchor: [number, number] | null = null;
+  let chosenRoute: [number, number][] | null = null;
+
+  for (const cand of candidatePorts) {
+    const anchor = computeOffshorePortAnchor(cand, territories);
+    const r = findNavalSeaRoute({
       fromCoords: fleet.coords,
-      toCoords: anchorCoords,
-      toId: portTerr.id,
+      toCoords: anchor,
+      toId: cand.id,
       moverNationId: playerNationId,
       territories,
       nations,
       relations,
       wars,
-    }) || [anchorCoords];
-  const firstLeg = route[0] || anchorCoords;
-  const remainingWaypoints = route.length > 1 ? route.slice(1) : undefined;
+    });
+    if (r && r.length > 0) {
+      chosenPort = cand;
+      chosenAnchor = anchor;
+      chosenRoute = r;
+      break;
+    }
+  }
+
+  if (!chosenPort || !chosenAnchor || !chosenRoute) {
+    const fallbackPort = candidatePorts[0];
+    const fallbackAnchor = computeOffshorePortAnchor(fallbackPort, territories);
+    return {
+      toastMessage: explainNavalRouteBlockReason({
+        fromCoords: fleet.coords,
+        toCoords: fallbackAnchor,
+        toId: fallbackPort.id,
+        moverNationId: playerNationId,
+        territories,
+        nations,
+        relations,
+        wars,
+      }),
+    };
+  }
+
+  const firstLeg = chosenRoute[0];
+  const remainingWaypoints =
+    chosenRoute.length > 1 ? chosenRoute.slice(1) : undefined;
 
   sound.playMarch();
   return {
@@ -351,18 +406,18 @@ export function returnNavalFleetToHomePortDomain(params: {
       f.id === fleet.id
         ? {
             ...f,
-            homePortTerritoryId: portTerr.id,
+            homePortTerritoryId: chosenPort.id,
             moveFromCoords: [...f.coords] as [number, number],
             movingToCoords: [...firstLeg] as [number, number],
             seaWaypoints: remainingWaypoints,
             moveProgress: 0,
-            targetSeaName: `${resolveSeaRegionName(anchorCoords)} (${portTerr.name})`,
+            targetSeaName: `${resolveSeaRegionName(chosenAnchor)} (${chosenPort.name})`,
           }
         : f
     ),
     navalFleetOrderSourceId: null,
     ...(speed === 0 ? { speed: 1 as SpeedLevel } : {}),
-    toastMessage: `${fleet.name}, ana üssü ${portTerr.name} limanına dönüyor.`,
+    toastMessage: `${fleet.name}, ana üssü ${chosenPort.name} limanına dönüyor.`,
   };
 }
 

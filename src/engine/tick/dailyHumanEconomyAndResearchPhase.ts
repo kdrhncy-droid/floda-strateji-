@@ -14,8 +14,8 @@ import {
   getNationLegacyPoints,
 } from '../civilizationLegacyEngine';
 import {
-  calculateAheadOfTimePenalty,
   computeTechAdvantageModifiers,
+  computeTechResearchCost,
 } from '../researchAndAdvantagesEngine';
 import type { TickContext } from './tickContext';
 
@@ -110,10 +110,12 @@ export function runDailyHumanEconomyAndResearchPhase(ctx: TickContext): void {
           continue;
         }
         nextResearchQueue = nextResearchQueue.slice(1);
-        const aot = calculateAheadOfTimePenalty({
+        const aot = computeTechResearchCost({
           tech: queuedDef,
           tick: nextTick,
           gameMode,
+          unlockedTechs,
+          techTree: modeTechTree,
         });
         const saved = Math.max(
           0,
@@ -154,10 +156,12 @@ export function runDailyHumanEconomyAndResearchPhase(ctx: TickContext): void {
         gameMode
       );
       if (autoNext) {
-        const aot = calculateAheadOfTimePenalty({
+        const aot = computeTechResearchCost({
           tech: autoNext,
           tick: nextTick,
           gameMode,
+          unlockedTechs,
+          techTree: modeTechTree,
         });
         const saved = Math.max(
           0,
@@ -181,10 +185,14 @@ export function runDailyHumanEconomyAndResearchPhase(ctx: TickContext): void {
         (t) => t.id === activeProj!.techId
       );
       if (activeTechDef) {
-        const liveAot = calculateAheadOfTimePenalty({
+        // v1.7.0: live re-check — the tek-dal surcharge can only raise the cost, so we take the min
+        // (same as the old live-AoT behaviour: never punish an already-started project).
+        const liveAot = computeTechResearchCost({
           tech: activeTechDef,
           tick: nextTick,
           gameMode,
+          unlockedTechs,
+          techTree: modeTechTree,
         });
         activeProj.totalCost = Math.min(
           activeProj.totalCost,
@@ -231,10 +239,12 @@ export function runDailyHumanEconomyAndResearchPhase(ctx: TickContext): void {
             gameMode
           );
           if (nextTech) {
-            const nextAot = calculateAheadOfTimePenalty({
+            const nextAot = computeTechResearchCost({
               tech: nextTech,
               tick: nextTick,
               gameMode,
+              unlockedTechs,
+              techTree: modeTechTree,
             });
             const saved = Math.max(
               0,

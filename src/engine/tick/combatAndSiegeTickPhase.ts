@@ -17,6 +17,17 @@ import { computeTechAdvantageModifiers } from '../researchAndAdvantagesEngine';
 import { computeCivilizationLegacyModifiers } from '../civilizationLegacyEngine';
 import { computeArmyCombatQualityProfile } from '../core/combatAndNavalCalc';
 import { computeUnitWeightedPower, TickContext } from './tickContext';
+import {
+  REBEL_COMBAT_QUALITY_MULT,
+  REBEL_DEFENDER_ID,
+  REBEL_RECAPTURE_UNREST,
+} from '../core/rebelHelpers';
+import {
+  RETREAT_MIN_SURVIVORS,
+  computeRetreatSurvivorRatio,
+  createRetreatMovement,
+  findRetreatDestination,
+} from '../core/armyRetreatHelpers';
 
 /**
  * Phase 1A, 1B, 1C:
@@ -57,12 +68,20 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
     for (const btl of ctx.nextBattles) {
       const target = ctx.nextTerritories[btl.territoryId];
       const attackerNation = ctx.nextNations[btl.attackerId];
-      const defenderNation = ctx.nextNations[btl.defenderId];
+      // v1.7.0 Ülkesiz/Barışsız isyan: the insurgent militia of a rebel-held province defends for nobody.
+      // It borrows the sovereign's tech profile (irregulars) and is penalised via REBEL_COMBAT_QUALITY_MULT.
+      const isRebelBattle =
+        Boolean(target?.rebelHeld) &&
+        btl.defenderId === REBEL_DEFENDER_ID &&
+        btl.attackerId === target.ownerId;
+      const defenderNation = isRebelBattle
+        ? attackerNation
+        : ctx.nextNations[btl.defenderId];
 
       if (!target || !attackerNation || !defenderNation) continue;
 
-      // Cease battle immediately if peace was signed between the two sides
-      if (!isAtWar(ctx.nextWars, btl.attackerId, btl.defenderId)) {
+      // Cease battle immediately if peace was signed between the two sides (never for an insurgency)
+      if (!isRebelBattle && !isAtWar(ctx.nextWars, btl.attackerId, btl.defenderId)) {
         ctx.returnAttackerTroopsHome({
           attackerId: btl.attackerId,
           troops: btl.attackerTroops,
@@ -175,6 +194,7 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
           territory: target,
           isDefender: false,
           morale: attMorale,
+          techMultiplierOverride: btl.attackerTechMultiplierOverride,
         });
         const defQuality = computeArmyCombatQualityProfile({
           nation: defenderNation,
@@ -182,6 +202,7 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
           territory: target,
           isDefender: true,
           morale: defMorale,
+          techMultiplierOverride: btl.defenderTechMultiplierOverride,
         });
 
         const attEffectiveQuality =
@@ -196,6 +217,7 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
           terrainDefMult *
           fortBonus *
           encirclementDefMult *
+          (isRebelBattle ? REBEL_COMBAT_QUALITY_MULT : 1) *
           (1 + defTuranPowerBonus / 100);
 
         const attFireBase =
@@ -380,7 +402,7 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
           survivors / Math.max(1, attTroops)
         );
 
-        if (target.ownerId === btl.attackerId) {
+        if (target.ownerId === btl.attackerId && !isRebelBattle) {
           // Besieger had already taken the city or same owner -> merge victorious survivors into garrison (never drop!)
           ctx.writeTerritory(target.id, {
             ...target,
@@ -406,6 +428,7 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
           ctx.writeTerritory(target.id, {
             ...target,
             garrison: 0,
+            ownArmies: undefined,
             units: { infantry: 0, armor: 0, airDrone: 0 },
             castleWallHp: wallHp,
             siege: {
@@ -413,9 +436,12 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
               fromTerritoryId:
                 btl.fromTerritoryId || existingSiege?.fromTerritoryId,
               attackerId: btl.attackerId,
-              defenderId: previousOwnerId,
+              defenderId: isRebelBattle ? REBEL_DEFENDER_ID : previousOwnerId,
               attackerTroops: survivors,
               attackerUnits: scaledAttUnits,
+              ...(btl.attackerTechMultiplierOverride
+                ? { attackerTechMultiplierOverride: btl.attackerTechMultiplierOverride }
+                : {}),
               progress: breachMomentum,
               wallIntegrity: wallHp,
               startedTick: existingSiege?.startedTick ?? nextTick,
@@ -531,24 +557,61 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
           });
         }
 
-        // Retreat surviving attackers (>= 250) back to origin, adjacent friendly province, or capital (never vanish!)
+        // v1.7.0 AoH3 Geri Çekilme: repulsed attackers keep 20–25% of their pre-battle strength and
+        // physically retreat to the nearest friendly province, regrouping from manpower up to 55–60%.
         let retreatProvName: string | null = null;
-        if (attTroops >= 250) {
-          retreatProvName = ctx.returnAttackerTroopsHome({
-            attackerId: btl.attackerId,
-            troops: attTroops,
-            units: attUnits,
-            fromTerritoryId: btl.fromTerritoryId,
-            nearTerritoryId: target.id,
-          });
+        let retreatSurvivors = 0;
+        let retreatRecoverTarget = 0;
+        if (attTroops >= RETREAT_MIN_SURVIVORS) {
+          const survivorRatio = computeRetreatSurvivorRatio(
+            attPowerFinal,
+            defPowerFinal
+          );
+          const candidateSurvivors = Math.min(
+            attTroops,
+            Math.round(Math.max(attTroops, attInitial) * survivorRatio)
+          );
+          if (candidateSurvivors >= RETREAT_MIN_SURVIVORS) {
+            const retreatDest = findRetreatDestination({
+              ownerId: btl.attackerId,
+              territories: ctx.nextTerritories,
+              nation: ctx.nextNations[btl.attackerId],
+              fromTerritoryId: btl.fromTerritoryId,
+              battleTerritoryId: target.id,
+            });
+            const retreatMv = retreatDest
+              ? createRetreatMovement({
+                  beaten: {
+                    ownerId: btl.attackerId,
+                    troops: candidateSurvivors,
+                    units: scaleUnits(
+                      attUnits,
+                      candidateSurvivors / Math.max(1, attTroops)
+                    ),
+                    originalTroops: Math.max(attTroops, attInitial),
+                  },
+                  destination: retreatDest,
+                  fromTerritoryId: target.id,
+                  id: `mv_retreat_${nextTick}_${btl.id}`,
+                })
+              : null;
+            if (retreatMv) {
+              ctx.nextMovements.push(retreatMv);
+              retreatSurvivors = retreatMv.troops;
+              retreatRecoverTarget = retreatMv.retreatRecoverTarget ?? retreatSurvivors;
+              retreatProvName = retreatDest?.name ?? null;
+            }
+          }
         }
+        // Everything that did not make it onto the retreat column is written off as casualties.
+        const repulseAttLosses = Math.max(0, attInitial - retreatSurvivors);
 
         if (btl.defenderId === playerNationId) {
           ctx.toasts.push(`${target.name} savunması başarılı`);
         } else if (btl.attackerId === playerNationId) {
           if (retreatProvName) {
             ctx.toasts.push(
-              `${target.name} taarruzu püskürtüldü! Hayatta kalan ${(attTroops / 1000).toFixed(1)}B asker ${retreatProvName} şehrine çekildi.`
+              `${target.name} taarruzu püskürtüldü! Kalan ${(retreatSurvivors / 1000).toFixed(1)}B asker ${retreatProvName} şehrine ricat ediyor (insan gücüyle ${(retreatRecoverTarget / 1000).toFixed(1)}B'e kadar toparlanır; yolda yakalanırsa imha edilir).`
             );
           } else {
             ctx.toasts.push(
@@ -559,7 +622,7 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
 
         const defScoreGain = Math.max(
           4,
-          Math.min(16, Math.round(5 + (attLosses + defLosses) / 1100))
+          Math.min(16, Math.round(5 + (repulseAttLosses + defLosses) / 1100))
         );
         ctx.nextWars = ctx.nextWars.map((w) => {
           const involvesBoth =
@@ -580,9 +643,11 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
               )
             ),
             casualtiesAttacker:
-              w.casualtiesAttacker + (isAttackerSide ? attLosses : defLosses),
+              w.casualtiesAttacker +
+              (isAttackerSide ? repulseAttLosses : defLosses),
             casualtiesDefender:
-              w.casualtiesDefender + (isAttackerSide ? defLosses : attLosses),
+              w.casualtiesDefender +
+              (isAttackerSide ? defLosses : repulseAttLosses),
           };
         });
       }
@@ -601,11 +666,19 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
     const siege = terr.siege;
     const attackerNation = ctx.nextNations[siege.attackerId];
     const defenderNation = ctx.nextNations[siege.defenderId];
+    // v1.7.0 Ülkesiz isyan: a suppression siege is valid only while the province is insurgent-held
+    // and the besieger is its legal owner — no war object, no peace, no truce involved.
+    const isRebelSiege =
+      Boolean(terr.rebelHeld) && siege.defenderId === REBEL_DEFENDER_ID;
+    const rebelSiegeInvalid =
+      isRebelSiege && siege.attackerId !== terr.ownerId;
     if (
       !attackerNation ||
-      !defenderNation ||
-      terr.ownerId === siege.attackerId ||
-      !isAtWar(ctx.nextWars, siege.attackerId, terr.ownerId)
+      rebelSiegeInvalid ||
+      (!isRebelSiege &&
+        (!defenderNation ||
+          terr.ownerId === siege.attackerId ||
+          !isAtWar(ctx.nextWars, siege.attackerId, terr.ownerId)))
     ) {
       if (
         attackerNation &&
@@ -626,7 +699,7 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
     // If defending garrison somehow exceeds threshold while besieged, contest with a battle first
     if (terr.garrison > 350) {
       const attNation = ctx.nextNations[siege.attackerId];
-      const defNation = ctx.nextNations[terr.ownerId];
+      const defNation = isRebelSiege ? undefined : ctx.nextNations[terr.ownerId];
       const attCmd = attNation?.activeGeneralId
         ? COMMANDERS.find((c) => c.id === attNation.activeGeneralId)
         : null;
@@ -648,7 +721,7 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
         territoryId: terr.id,
         fromTerritoryId: siege.fromTerritoryId,
         attackerId: siege.attackerId,
-        defenderId: terr.ownerId,
+        defenderId: isRebelSiege ? REBEL_DEFENDER_ID : terr.ownerId,
         attackerTroops: siege.attackerTroops,
         attackerInitialTroops: siege.attackerTroops,
         attackerUnits: attU,
@@ -731,6 +804,7 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
         conquerorId: siege.attackerId,
         survivors,
         survivingUnits: siegeUnits,
+        techMultiplierOverride: siege.attackerTechMultiplierOverride,
         originTerritoryId: siege.fromTerritoryId,
         unrestSpike: 22,
         wallHp: Math.max(15, Math.round(nextWall)),
@@ -744,7 +818,26 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
       const wasCapitalOfPrev = Boolean(
         terr.isCapital || prevNation?.capitalTerritoryId === terr.id
       );
-      if (prevNation) {
+      if (isRebelSiege) {
+        // Ülkesiz isyan bastırıldı: the province never left the sovereign — only the insurgents leave.
+        if (siege.attackerId === playerNationId) {
+          ctx.sounds.push('SIEGE_FALL');
+          ctx.toasts.push(
+            `İsyan Bastırıldı: ${terr.name} yeniden kontrolümüz altına alındı (huzursuzluk %${REBEL_RECAPTURE_UNREST}).`
+          );
+          ctx.appendNews(
+            `İsyan Bastırıldı: ${terr.name}`,
+            `${prevNation?.name || 'Devlet'} ordusu ${terr.name}'ndeki isyancıları yenerek eyaleti kontrol altına aldı.`,
+            'WAR'
+          );
+        } else if (ctx.nextNations[playerNationId]?.vassalOf === previousOwnerId) {
+          ctx.appendNews(
+            `İsyan Bastırıldı: ${terr.name}`,
+            `${prevNation?.name || 'Devlet'} ordusu ${terr.name}'ndeki isyancıları yendi.`,
+            'WAR'
+          );
+        }
+      } else if (prevNation && previousOwnerId !== siege.attackerId) {
         if (remainingPrevProvs.length === 0) {
           // Do NOT auto-annex or eliminate a nation while it is still fighting an active war!
           // Only set ±100% war score on wars where previousOwnerId is a PRIMARY war leader (attackerId / defenderId),
@@ -829,7 +922,9 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
         }
       }
 
-      if (siege.attackerId === playerNationId) {
+      if (isRebelSiege) {
+        // Ülkesiz isyan bastırıldı — dedicated toasts above; no conquest news / AE / war score for an internal uprising.
+      } else if (siege.attackerId === playerNationId) {
         const pNat = ctx.nextNations[playerNationId];
         if (pNat) {
           ctx.writeNation(playerNationId, {
@@ -874,10 +969,11 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
       const allTerrsAfterSiege = Object.values(ctx.nextTerritories);
       ctx.nextWars = ctx.nextWars.map((w) => {
         const involvesBoth =
-          (w.attackers.includes(siege.attackerId) &&
+          !isRebelSiege &&
+          ((w.attackers.includes(siege.attackerId) &&
             w.defenders.includes(previousOwnerId)) ||
-          (w.attackers.includes(previousOwnerId) &&
-            w.defenders.includes(siege.attackerId));
+            (w.attackers.includes(previousOwnerId) &&
+              w.defenders.includes(siege.attackerId)));
         if (!involvesBoth) return w;
         const isAttackerSide = w.attackers.includes(siege.attackerId);
         const isPrimaryVictim =
@@ -1000,18 +1096,25 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
         relations: ctx.nextRelations,
         wars: ctx.nextWars,
         battles: ctx.nextBattles,
+        navalBattles: ctx.nextNavalBattles,
         movements: ctx.nextMovements,
         seaArmies: ctx.nextSeaArmies,
         navalFleets: ctx.nextNavalFleets,
         stance: input.aiCommanderStance || 'BALANCED',
+        scope: input.aiCommanderScope || 'BOTH',
       });
-      if (playerAiRes && playerAiRes.newMovements.length > 0) {
-        ctx.nextTerritories = playerAiRes.updatedTerritories;
-        ctx.territoriesCloned = true;
-        if (playerAiRes.updatedSeaArmies) {
-          ctx.nextSeaArmies = playerAiRes.updatedSeaArmies;
+      if (playerAiRes) {
+        if (playerAiRes.newMovements.length > 0) {
+          ctx.nextTerritories = playerAiRes.updatedTerritories;
+          ctx.territoriesCloned = true;
+          if (playerAiRes.updatedSeaArmies) {
+            ctx.nextSeaArmies = playerAiRes.updatedSeaArmies;
+          }
+          ctx.nextMovements = [...ctx.nextMovements, ...playerAiRes.newMovements];
         }
-        ctx.nextMovements = [...ctx.nextMovements, ...playerAiRes.newMovements];
+        if (playerAiRes.updatedNavalFleets) {
+          ctx.nextNavalFleets = playerAiRes.updatedNavalFleets;
+        }
       }
     }
   }

@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   AlertTriangle,
+  Anchor,
   Bot,
   Coins,
   Compass,
@@ -12,9 +13,11 @@ import {
   Swords,
   Timer,
   TrendingDown,
+  UserMinus,
 } from 'lucide-react';
 import {
   ActiveWar,
+  AiCommanderDomainScope,
   AiCommanderStance,
   DiplomaticRelation,
   GameModeId,
@@ -75,10 +78,12 @@ export interface NationOverviewTabProps {
   vassalAnnexCost: number;
   aiCommanderEnabled: boolean;
   aiCommanderStance: AiCommanderStance;
+  aiCommanderScope?: AiCommanderDomainScope;
   isPlayerAtWar: boolean;
   economyLongPress: ReturnType<typeof useLongPress>;
   onToggleAiCommander?: () => void;
   onSetAiCommanderStance?: (stance: AiCommanderStance) => void;
+  onSetAiCommanderScope?: (scope: AiCommanderDomainScope) => void;
   onSelectInspectedNation: (nationId: string) => void;
   onFocusCapital: () => void;
   onOpenEconomyTab: () => void;
@@ -87,6 +92,7 @@ export interface NationOverviewTabProps {
     targetNationId: string,
     action: DiplomaticActionType
   ) => void;
+  onOpenMilitaryAidModal?: () => void;
   onPeaceDeal: (warId: string, dealType: PeaceDealType) => void;
   onOpenWarModal?: (warId: string) => void;
   onClose: () => void;
@@ -118,15 +124,18 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
   vassalAnnexCost,
   aiCommanderEnabled,
   aiCommanderStance,
+  aiCommanderScope = 'BOTH',
   isPlayerAtWar,
   economyLongPress,
   onToggleAiCommander,
   onSetAiCommanderStance,
+  onSetAiCommanderScope,
   onSelectInspectedNation,
   onFocusCapital,
   onOpenEconomyTab,
   onOpenDiplomacyTab,
   onDiplomaticAction,
+  onOpenMilitaryAidModal,
   onPeaceDeal,
   onOpenWarModal,
   onClose,
@@ -566,6 +575,53 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
             )}
           </div>
 
+          {onSetAiCommanderScope && (
+            <div className="space-y-1">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#9b8e78] px-0.5">
+                Komuta Kapsamı
+              </div>
+              <div
+                className="grid grid-cols-3 gap-1.5 bg-[#1b1611] border border-[#2f2820] rounded-xl p-1"
+                data-testid="modal-ai-scope-group"
+              >
+                {(
+                  [
+                    { id: 'LAND_ONLY', label: 'Sadece Kara' },
+                    { id: 'NAVAL_ONLY', label: 'Sadece Donanma' },
+                    { id: 'BOTH', label: 'Her İkisi' },
+                  ] as const
+                ).map((sc) => {
+                  const active = aiCommanderScope === sc.id;
+                  return (
+                    <button
+                      key={sc.id}
+                      type="button"
+                      data-testid={`modal-ai-scope-${sc.id.toLowerCase()}`}
+                      aria-pressed={active}
+                      onClick={() => {
+                        sound.playClick();
+                        onSetAiCommanderScope(sc.id);
+                      }}
+                      className={`min-h-[36px] px-2 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer flex items-center justify-center gap-1 ${
+                        active
+                          ? 'bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14100c] shadow'
+                          : 'text-[#cfc3ae] hover:text-white hover:bg-[#272019]'
+                      }`}
+                    >
+                      {sc.id === 'NAVAL_ONLY' && (
+                        <Anchor className="w-3 h-3 shrink-0" />
+                      )}
+                      {sc.id === 'LAND_ONLY' && (
+                        <Swords className="w-3 h-3 shrink-0" />
+                      )}
+                      <span className="truncate">{sc.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {onSetAiCommanderStance && (
             <div className="grid grid-cols-3 gap-1.5 bg-[#1b1611] border border-[#2f2820] rounded-xl p-1">
               {(
@@ -810,32 +866,52 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
             </button>
 
             {(playerRel?.isAllied || playerRel?.allianceType) && (
-              <button
-                type="button"
-                data-testid="modal-renew-alliance-btn"
-                onClick={() =>
-                  onDiplomaticAction(summary.nation.id, 'RENEW_ALLIANCE')
-                }
-                title="15 DP · Aktif ittifakı 5 yıl daha uzat (+8 İlişki)"
-                className="min-h-[58px] px-2 py-1.5 rounded-xl bg-[#251d14] hover:bg-[#31261a] border border-[#e0b86e]/65 text-[#e0b86e] text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer"
-              >
-                <AoH3PaintedEmblem
-                  id="reforms_edict"
-                  size="sm"
-                  fallback={<Timer className="w-4 h-4 shrink-0 text-[#e0b86e]" />}
-                />
-                <span className="leading-tight truncate max-w-full">
-                  Paktı Uzat
-                </span>
-                <span className="text-[9px] text-[#f3ead7] font-mono-num">
-                  {typeof playerRel.allianceExpiresAtTick === 'number' &&
-                  playerRel.allianceExpiresAtTick > tick
-                    ? `${formatRemainingDurationShort(
-                        playerRel.allianceExpiresAtTick - tick
-                      )} → +5y`
-                    : '+5 Yıl'}
-                </span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  data-testid="modal-renew-alliance-btn"
+                  onClick={() =>
+                    onDiplomaticAction(summary.nation.id, 'RENEW_ALLIANCE')
+                  }
+                  title="15 DP · Aktif ittifakı 5 yıl daha uzat (+8 İlişki)"
+                  className="min-h-[58px] px-2 py-1.5 rounded-xl bg-[#251d14] hover:bg-[#31261a] border border-[#e0b86e]/65 text-[#e0b86e] text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer"
+                >
+                  <AoH3PaintedEmblem
+                    id="reforms_edict"
+                    size="sm"
+                    fallback={<Timer className="w-4 h-4 shrink-0 text-[#e0b86e]" />}
+                  />
+                  <span className="leading-tight truncate max-w-full">
+                    Paktı Uzat
+                  </span>
+                  <span className="text-[9px] text-[#f3ead7] font-mono-num">
+                    {typeof playerRel.allianceExpiresAtTick === 'number' &&
+                    playerRel.allianceExpiresAtTick > tick
+                      ? `${formatRemainingDurationShort(
+                          playerRel.allianceExpiresAtTick - tick
+                        )} → +5y`
+                      : '+5 Yıl'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="modal-kick-ally-btn"
+                  onClick={() =>
+                    onDiplomaticAction(summary.nation.id, 'KICK_ALLY')
+                  }
+                  title="0 DP · Müttefiki tek taraflı olarak ittifaktan kov (-25 İlişki, 180 gün zorunlu ateşkes)"
+                  className="min-h-[58px] px-2 py-1.5 rounded-xl bg-[#291414] hover:bg-[#381b1b] border border-red-400/55 text-red-200 text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer"
+                >
+                  <UserMinus className="w-4 h-4 shrink-0 text-red-300" />
+                  <span className="leading-tight truncate max-w-full">
+                    Müttefiki Kov
+                  </span>
+                  <span className="text-[9px] text-red-300/90 font-mono-num">
+                    0 DP · -25 İlişki
+                  </span>
+                </button>
+              </>
             )}
 
             <button
@@ -996,6 +1072,28 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
                 </span>
               </button>
             ) : null}
+
+            {!activePlayerWar && onOpenMilitaryAidModal && (
+              <button
+                type="button"
+                data-testid="modal-send-military-aid-btn"
+                onClick={() => {
+                  sound.playClick();
+                  onOpenMilitaryAidModal();
+                }}
+                title="Bekleme süresi olmadan mevcut ordularınızdan seçerek askerî destek gönderin (Her 1.000 Asker = +1 İlişki, teknoloji kalitesi korunur)"
+                className="min-h-[58px] px-2 py-1.5 rounded-xl bg-gradient-to-b from-[#292015] to-[#1b150e] hover:from-[#352a1b] hover:to-[#241c13] border border-[#e0b86e]/60 text-[#f8f0df] text-[11px] font-extrabold flex flex-col items-center justify-center gap-1 text-center cursor-pointer shadow-sm"
+              >
+                <AoH3PaintedEmblem
+                  id="army"
+                  size="sm"
+                  fallback={<Swords className="w-4 h-4 text-[#e0b86e] shrink-0" />}
+                />
+                <span className="leading-tight truncate max-w-full text-[#e0b86e]">
+                  Askerî Destek
+                </span>
+              </button>
+            )}
 
             <button
               type="button"

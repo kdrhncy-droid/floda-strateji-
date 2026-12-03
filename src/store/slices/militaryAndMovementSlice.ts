@@ -19,10 +19,12 @@ import {
   hireMercenaryDomain,
   launchNuclearStrikeDomain,
   mergeNeighborArmiesDomain,
+  mergeProvinceArmiesDomain,
   modernizeNationalArmyDomain,
   recruitOrAssignGeneralDomain,
   recruitUnitDomain,
   siegeBombardmentDomain,
+  splitProvinceArmyDomain,
 } from '../../engine/empireAndArmyActions';
 import {
   buildNavalShipDomain,
@@ -45,12 +47,14 @@ type MilitaryAndMovementSliceKeys =
   | 'pendingWarMove'
   | 'aiCommanderEnabled'
   | 'aiCommanderStance'
+  | 'aiCommanderScope'
   | 'activeTacticalBattle'
   | 'recentRecruitFeedback'
   | 'setPendingWarMove'
   | 'confirmPendingWarMove'
   | 'toggleAiCommander'
   | 'setAiCommanderStance'
+  | 'setAiCommanderScope'
   | 'applyTacticalOrder'
   | 'recruitUnit'
   | 'hireMercenary'
@@ -69,6 +73,8 @@ type MilitaryAndMovementSliceKeys =
   | 'disbandNavalFleet'
   | 'modernizeNationalNavy'
   | 'mergeNeighborArmies'
+  | 'mergeProvinceArmies'
+  | 'splitProvinceArmy'
   | 'gatherAllArmies'
   | 'disbandArmy'
   | 'modernizeNationalArmy'
@@ -82,6 +88,7 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
   pendingWarMove: null,
   aiCommanderEnabled: false,
   aiCommanderStance: 'BALANCED',
+  aiCommanderScope: 'BOTH',
   activeTacticalBattle: null,
   recentRecruitFeedback: null,
 
@@ -144,11 +151,13 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
             ...s,
             fromId: s.pendingWarMove.fromId,
             toId: s.pendingWarMove.toId,
+            armyStackId: s.pendingWarMove.armyStackId ?? null,
             forceDeclareWar: true,
           });
       return {
         ...patch,
         pendingWarMove: patch.pendingWarMove ?? null,
+        selectedArmyStackId: patch.movements ? null : s.selectedArmyStackId,
         moveRatio: patch.pendingWarMove ? s.pendingWarMove.moveRatio ?? s.moveRatio : 1,
         ...(patch.warAnnouncement
           ? { activeWarAnnouncement: patch.warAnnouncement }
@@ -191,16 +200,24 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         relations: s.relations,
         wars: s.wars,
         battles: s.battles,
+        navalBattles: s.navalBattles,
         movements: s.movements,
         seaArmies: s.seaArmies,
         navalFleets: s.navalFleets,
         stance: s.aiCommanderStance,
+        scope: s.aiCommanderScope,
       });
       if (immediateRes) {
         sound.playMarch();
         return {
           aiCommanderEnabled: true,
           territories: immediateRes.updatedTerritories,
+          ...(immediateRes.updatedSeaArmies
+            ? { seaArmies: immediateRes.updatedSeaArmies }
+            : {}),
+          ...(immediateRes.updatedNavalFleets
+            ? { navalFleets: immediateRes.updatedNavalFleets }
+            : {}),
           movements: [...s.movements, ...immediateRes.newMovements],
           toastMessage:
             immediateRes.summaryToast ||
@@ -228,6 +245,23 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         toastMessage: s.aiCommanderEnabled
           ? `YZ Cephe Duruşu güncellendi: ${stanceName}`
           : `YZ Cephe Duruşu seçildi: ${stanceName}`,
+      };
+    }),
+
+  setAiCommanderScope: (scope) =>
+    set((s) => {
+      sound.playClick();
+      const scopeLabel =
+        scope === 'LAND_ONLY'
+          ? 'Sadece Kara Orduları'
+          : scope === 'NAVAL_ONLY'
+          ? 'Sadece Donanma Filoları'
+          : 'Her İkisi (Kara & Donanma)';
+      return {
+        aiCommanderScope: scope,
+        toastMessage: s.aiCommanderEnabled
+          ? `YZ Komuta Kapsamı güncellendi: ${scopeLabel}`
+          : `YZ Komuta Kapsamı seçildi: ${scopeLabel}`,
       };
     }),
 
@@ -433,6 +467,8 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
 
   executeArmyMove: (fromId, toId) => {
     const cur = get();
+    const activeStackId =
+      cur.selectedTerritoryId === fromId ? cur.selectedArmyStackId : null;
     if (
       tryDispatchOnlineAction({
         type: 'ARMY_MOVE',
@@ -442,17 +478,24 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
       })
     ) {
       sound.playMarch();
-      set({ armyOrderSourceId: null, moveRatio: 1 });
+      set({ armyOrderSourceId: null, selectedArmyStackId: null, moveRatio: 1 });
       return;
     }
     set((s) => {
-      const patch = executeArmyMoveDomain({ ...s, fromId, toId });
+      const stackId =
+        s.selectedTerritoryId === fromId ? s.selectedArmyStackId : activeStackId;
+      const patch = executeArmyMoveDomain({
+        ...s,
+        fromId,
+        toId,
+        armyStackId: stackId,
+      });
       return {
         ...patch,
         ...(patch.warAnnouncement
           ? { activeWarAnnouncement: patch.warAnnouncement }
           : {}),
-        ...(patch.movements ? { moveRatio: 1 } : {}),
+        ...(patch.movements ? { moveRatio: 1, selectedArmyStackId: null } : {}),
         ...(patch.movements && s.speed === 0 ? { speed: 1 as SpeedLevel } : {}),
       };
     });
@@ -727,6 +770,40 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
     );
   },
 
+  mergeProvinceArmies: (territoryId) => {
+    set((s) => {
+      const patch = mergeProvinceArmiesDomain({
+        territoryId,
+        territories: s.territories,
+        battles: s.battles,
+        playerNationId: s.playerNationId,
+      });
+      return {
+        ...patch,
+        ...(patch.territories ? { selectedArmyStackId: null } : {}),
+      };
+    });
+  },
+
+  splitProvinceArmy: (territoryId, armyStackId = null) => {
+    set((s) => {
+      const targetStackId =
+        armyStackId ??
+        (s.selectedTerritoryId === territoryId ? s.selectedArmyStackId : null);
+      const patch = splitProvinceArmyDomain({
+        territoryId,
+        armyStackId: targetStackId,
+        territories: s.territories,
+        battles: s.battles,
+        playerNationId: s.playerNationId,
+      });
+      return {
+        ...patch,
+        ...(patch.territories ? { selectedArmyStackId: null } : {}),
+      };
+    });
+  },
+
   gatherAllArmies: (targetTerritoryId, moveRatio = 1) => {
     if (
       tryDispatchOnlineAction({
@@ -847,6 +924,7 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
       relations: s.relations,
       wars: s.wars,
       newsEvents: s.newsEvents,
+      movements: s.movements,
     });
 
     const nextTerritories = patch.territories || s.territories;
@@ -862,6 +940,7 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
       ...(patch.territories ? { territories: patch.territories } : {}),
       ...(patch.relations ? { relations: patch.relations } : {}),
       ...(patch.wars ? { wars: patch.wars } : {}),
+      ...(patch.movements ? { movements: patch.movements } : {}),
       ...(patch.newsEvents ? { newsEvents: patch.newsEvents } : {}),
       ...(patch.toast ? { toastMessage: patch.toast } : {}),
       ...(outcome

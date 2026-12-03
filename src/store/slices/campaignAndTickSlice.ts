@@ -31,6 +31,7 @@ import {
   resetSimulationWorker,
 } from '../../workers/simulationWorkerClient';
 import { getClockSpeedProfile } from '../../engine/gameSettings';
+import { getTechTreeForMode } from '../../data/world2026Data';
 import { pickNextAutoResearchTech } from '../../engine/empireAndArmyActions';
 import { seededHash } from '../../engine/aiAndRebellionEngine';
 import {
@@ -38,7 +39,7 @@ import {
   getCampaignDifficultyProfile,
   normalizeCampaignDifficulty,
 } from '../../engine/campaignDifficulty';
-import { calculateAheadOfTimePenalty } from '../../engine/researchAndAdvantagesEngine';
+import { computeTechResearchCost } from '../../engine/researchAndAdvantagesEngine';
 import { music } from '../../engine/musicEngine';
 import { ensureAllNationsHaveRulers } from '../../engine/dynastyAndSuccessionEngine';
 import {
@@ -89,6 +90,7 @@ type CampaignAndTickSliceKeys =
   | 'mapMode'
   | 'activeTab'
   | 'selectedTerritoryId'
+  | 'selectedArmyStackId'
   | 'selectedSeaArmyId'
   | 'selectedNavalFleetId'
   | 'armyOrderSourceId'
@@ -119,6 +121,7 @@ type CampaignAndTickSliceKeys =
   | 'setMapMode'
   | 'setActiveTab'
   | 'setSelectedTerritoryId'
+  | 'setSelectedArmyStackId'
   | 'setSelectedSeaArmyId'
   | 'setSelectedNavalFleetId'
   | 'setArmyOrderSourceId'
@@ -189,6 +192,7 @@ function buildTickInputFromStoreState(
     settings: s.settings,
     aiCommanderEnabled: s.aiCommanderEnabled,
     aiCommanderStance: s.aiCommanderStance,
+    aiCommanderScope: s.aiCommanderScope,
     activeIncomingOffer: s.incomingDiplomaticOffer,
     activeIncomingOffers: s.incomingDiplomaticOffers,
     activeEnemyPeaceDictate: s.pendingEnemyPeaceDictate,
@@ -392,6 +396,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
   mapMode: 'POLITICAL',
   activeTab: 'NONE',
   selectedTerritoryId: null,
+  selectedArmyStackId: null,
   selectedSeaArmyId: null,
   selectedNavalFleetId: null,
   armyOrderSourceId: null,
@@ -480,8 +485,10 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       return { activeTab };
     }),
   setSelectedTerritoryId: (selectedTerritoryId) =>
-    set({
+    set((s) => ({
       selectedTerritoryId,
+      selectedArmyStackId:
+        selectedTerritoryId === s.selectedTerritoryId ? s.selectedArmyStackId : null,
       ...(selectedTerritoryId
         ? {
             selectedSeaArmyId: null,
@@ -489,7 +496,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
             navalFleetOrderSourceId: null,
           }
         : {}),
-    }),
+    })),
+  setSelectedArmyStackId: (selectedArmyStackId) => set({ selectedArmyStackId }),
   setSelectedSeaArmyId: (selectedSeaArmyId) =>
     set({
       selectedSeaArmyId,
@@ -701,10 +709,12 @@ export const createCampaignAndTickSlice: GameStoreSlice<
 
     const starterTech = pickNextAutoResearchTech(currentPlayerNation, gameMode);
     const starterAot = starterTech
-      ? calculateAheadOfTimePenalty({
+      ? computeTechResearchCost({
           tech: starterTech,
           tick: 0,
           gameMode,
+          unlockedTechs: currentPlayerNation.unlockedTechs,
+          techTree: getTechTreeForMode(gameMode),
         })
       : null;
     const starterActiveResearch =
@@ -1051,20 +1061,23 @@ export const createCampaignAndTickSlice: GameStoreSlice<
 
   selectTerritory: (territoryId) => {
     sound.playSelectTerritory();
-    set({
+    set((s) => ({
       selectedTerritoryId: territoryId,
+      selectedArmyStackId:
+        territoryId === s.selectedTerritoryId ? s.selectedArmyStackId : null,
       selectedSeaArmyId: null,
       selectedNavalFleetId: null,
       seaArmyOrderSourceId: null,
       navalFleetOrderSourceId: null,
       activeTab: 'TERRITORY',
-    });
+    }));
   },
 
   selectTerritoryOnMap: (territoryId) => {
     if (!territoryId) {
       set({
         selectedTerritoryId: null,
+        selectedArmyStackId: null,
         selectedSeaArmyId: null,
         selectedNavalFleetId: null,
         armyOrderSourceId: null,
@@ -1086,6 +1099,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
         ((s.activeTab === 'MILITARY' || s.activeTab === 'ECONOMY') && isOwnedByPlayer);
       return {
         selectedTerritoryId: territoryId,
+        selectedArmyStackId:
+          territoryId === s.selectedTerritoryId ? s.selectedArmyStackId : null,
         selectedSeaArmyId: null,
         selectedNavalFleetId: null,
         seaArmyOrderSourceId: null,

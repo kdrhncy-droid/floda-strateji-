@@ -11,6 +11,7 @@ import {
   evaluateDailyMilitaryAccessExpirations,
 } from '../diplomaticRealismEngine';
 import { advanceWarJustificationsOnTick } from '../warJustificationEngine';
+import { evaluateAiMilitaryAidOnTick } from '../actions/militaryAidActions';
 import type { TickContext } from './tickContext';
 
 /**
@@ -149,6 +150,33 @@ export function runDailyDiplomacyAndAiTurnsPhase(ctx: TickContext): void {
         `${expiredName} ile imzalanan 5 yıllık askeri ittifak antlaşmasının süresi doldu.`,
         'PEACE'
       );
+    }
+  }
+
+  // Periodic AI Military Aid dispatch (every 5 days during active wars)
+  if (nextTick > 0 && nextTick % 5 === 0 && ctx.nextWars.length > 0) {
+    const aiAidRes = evaluateAiMilitaryAidOnTick({
+      nextTick,
+      gameMode,
+      playerNationId,
+      nations: ctx.nextNations,
+      territories: ctx.nextTerritories,
+      relations: ctx.nextRelations,
+      wars: ctx.nextWars,
+      battles: ctx.nextBattles,
+      newsEvents: ctx.nextNewsEvents,
+    });
+    if (aiAidRes.changed) {
+      ctx.nextNations = aiAidRes.nations;
+      ctx.nationsCloned = true;
+      ctx.nextTerritories = aiAidRes.territories;
+      ctx.territoriesCloned = true;
+      ctx.nextRelations = aiAidRes.relations;
+      ctx.nextNewsEvents = aiAidRes.newsEvents;
+      for (const msg of aiAidRes.playerToasts) {
+        ctx.toasts.push(msg);
+        ctx.sounds.push('TREATY');
+      }
     }
   }
 

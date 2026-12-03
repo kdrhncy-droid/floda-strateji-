@@ -1,7 +1,12 @@
 import type { ActiveResearchProject, Territory } from '../../types/game';
 import { getTechTreeForMode } from '../../data/world2026Data';
-import { ensureRebellionWarAndClearTruce } from '../core/diplomacyHelpers';
+import { REBEL_DISPLAY_NAME } from '../core/rebelHelpers';
+import { evaluateRebelSuppressionAi } from '../ai/rebelSuppressionAi';
 import { evaluateWeeklyUnrestAndRebellions } from '../aiAndRebellionEngine';
+import {
+  calculateInfrastructureUpkeep,
+  computeAdminCostMult,
+} from '../simulationEngine';
 import {
   evaluateAntiHegemonCoalitions,
   evaluateWeeklySupplyAndSeasonAttrition,
@@ -18,7 +23,8 @@ import {
 } from '../civilizationLegacyEngine';
 import {
   applyAiTechAdvantageSpending,
-  calculateAheadOfTimePenalty,
+  computeTechResearchCost,
+  isTechTooFarAheadForAi,
   calculateNationResearchProfile,
   computeTechAdvantageModifiers,
 } from '../researchAndAdvantagesEngine';
@@ -47,8 +53,12 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
   const aiCountByOwner: Record<string, number> = {};
   const aiGarrisonByOwner: Record<string, number> = {};
   const aiOwnedByOwner: Record<string, Territory[]> = {};
+  const aiCourthouseDiscountByOwner: Record<string, number> = {};
+  const aiPalaceLevelsByOwner: Record<string, number> = {};
   for (const t of allTerrsList) {
     if (!t) continue;
+    // v1.7.0 Ülkesiz isyan: insurgent-held provinces pay nothing and their militia is NOT the sovereign's army
+    if (t.rebelHeld) continue;
     aiGarrisonByOwner[t.ownerId] =
       (aiGarrisonByOwner[t.ownerId] || 0) + (t.garrison || 0);
     // Wartime-occupied provinces do NOT grant AI economy, province count, or manpower before peace!
@@ -63,6 +73,11 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
         aiOwnedByOwner[t.ownerId] = list;
       }
       list.push(t);
+      aiCourthouseDiscountByOwner[t.ownerId] =
+        (aiCourthouseDiscountByOwner[t.ownerId] || 0) +
+        Math.min(0.6, (t.buildings?.courthouse || 0) * 0.12);
+      aiPalaceLevelsByOwner[t.ownerId] =
+        (aiPalaceLevelsByOwner[t.ownerId] || 0) + (t.buildings?.capitalPalace || 0);
     }
   }
 
@@ -136,7 +151,19 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
     const weeklyAiUpkeep = Math.round(
       totalAiGarrison * weeklyUpkeepPerTroop * aiLegMods.armyUpkeepMult
     );
-    let netWeeklyGain = Math.round(grossWeeklyGain - weeklyAiUpkeep);
+    // v1.7.0 Gerçekçi Giderler: buildings, forts, roads and provincial governance cost the AI treasury too
+    const weeklyAiInfrastructureUpkeep =
+      calculateInfrastructureUpkeep(
+        aiOwnedByOwner[nId] || [],
+        computeAdminCostMult({
+          courthouseDiscountSum: aiCourthouseDiscountByOwner[nId] || 0,
+          capitalPalaceLevels: aiPalaceLevelsByOwner[nId] || 0,
+          nation: ai,
+        })
+      ).totalGold * 7;
+    let netWeeklyGain = Math.round(
+      grossWeeklyGain - weeklyAiUpkeep - weeklyAiInfrastructureUpkeep
+    );
     if (netWeeklyGain > 0 && ai.treasury > 45_000) {
       netWeeklyGain = Math.round(netWeeklyGain * 0.28);
     } else if (netWeeklyGain > 0 && ai.treasury > 22_000) {
@@ -170,10 +197,12 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
         (t) => t.id === aiActiveProj!.techId
       );
       if (aiTechDef) {
-        const liveAiAot = calculateAheadOfTimePenalty({
+        const liveAiAot = computeTechResearchCost({
           tech: aiTechDef,
           tick: nextTick,
           gameMode,
+          unlockedTechs: aiUnlocked,
+          techTree: modeTechTree,
         });
         aiActiveProj.totalCost = Math.min(
           aiActiveProj.totalCost,
@@ -194,7 +223,9 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
       const availableAiTechs = modeTechTree.filter(
         (t) =>
           !aiUnlocked.includes(t.id) &&
-          (!t.prerequisite || aiUnlocked.includes(t.prerequisite))
+          (!t.prerequisite || aiUnlocked.includes(t.prerequisite)) &&
+          // v1.7.0 Tek-Dal Önlemi: the AI does not rush a single branch far ahead of the others.
+          !isTechTooFarAheadForAi({ tech: t, unlockedTechs: aiUnlocked, techTree: modeTechTree })
       );
       const branchPriority: Record<string, number> =
         ai.aiPersonality === 'CONQUEROR' || ai.aiPersonality === 'REVANCHIST'
@@ -210,10 +241,12 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
         return a.cost - b.cost;
       })[0];
       if (nextAiTech) {
-        const aot = calculateAheadOfTimePenalty({
+        const aot = computeTechResearchCost({
           tech: nextAiTech,
           tick: nextTick,
           gameMode,
+          unlockedTechs: aiUnlocked,
+          techTree: modeTechTree,
         });
         const savedAiProg = Math.max(
           0,
@@ -325,10 +358,11 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
     ctx.nationsCloned = true;
   }
 
-  // Weekly Unrest Drift & Provincial Rebellions
+  // Weekly Unrest Drift & Provincial Rebellions (v1.7.0 Ülkesiz / Barışsız İsyan Sistemi)
   const rebResult = evaluateWeeklyUnrestAndRebellions(
     ctx.nextTerritories,
-    ctx.nextNations
+    ctx.nextNations,
+    nextTick
   );
 
   ctx.nextTerritories = rebResult.updatedTerritories;
@@ -336,11 +370,8 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
 
   rebResult.rebellionEvents.forEach((ev) => {
     const ownerName = ctx.nextNations[ev.ownerId]?.name || 'Devlet';
-    const restoredName =
-      ctx.nextNations[ev.restoredOwnerId]?.name || 'Bağımsız Güçler';
     const isPlayerRelevantRebellion =
       ev.ownerId === playerNationId ||
-      ev.restoredOwnerId === playerNationId ||
       ctx.nextNations[ev.ownerId]?.vassalOf === playerNationId;
 
     if (ev.crushed) {
@@ -357,60 +388,62 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
         );
       }
     } else {
-      // If rebellion revived a previously eliminated nation, mark it alive again and assign its capital
-      const revivedNat = ctx.nextNations[ev.restoredOwnerId];
-      if (revivedNat) {
-        const capValid =
-          revivedNat.capitalTerritoryId &&
-          ctx.nextTerritories[revivedNat.capitalTerritoryId]?.ownerId ===
-            ev.restoredOwnerId;
-        const nextCapId = capValid
-          ? revivedNat.capitalTerritoryId
-          : ev.territoryId || revivedNat.capitalTerritoryId;
-        ctx.writeNation(ev.restoredOwnerId, {
-          ...revivedNat,
-          isEliminated: false,
-          ...(nextCapId ? { capitalTerritoryId: nextCapId } : {}),
-        });
-        if (!capValid && nextCapId && ctx.nextTerritories[nextCapId]) {
-          ctx.writeTerritory(nextCapId, {
-            ...ctx.nextTerritories[nextCapId],
-            isCapital: true,
+      // v1.7.0: NO old state is resurrected and NO war / truce is touched — the province simply stays
+      // legally the sovereign's while the insurgents hold it. If the capital itself rose up, the court
+      // relocates to the most valuable remaining province.
+      const sovereign = ctx.nextNations[ev.ownerId];
+      if (sovereign && sovereign.capitalTerritoryId === ev.territoryId) {
+        const remaining = Object.values(ctx.nextTerritories)
+          .filter((t) => t && t.ownerId === ev.ownerId && !t.rebelHeld)
+          .sort((a, b) => (b.baseGdp || 0) - (a.baseGdp || 0));
+        if (remaining.length > 0) {
+          const newCap = remaining[0];
+          ctx.writeNation(ev.ownerId, {
+            ...sovereign,
+            capitalTerritoryId: newCap.id,
           });
+          ctx.writeTerritory(newCap.id, { ...newCap, isCapital: true });
         }
       }
 
-      // Immediately clear any peace truce / NAP and open an active Rebellion Suppression War
-      // so both the player and AI Commander can retake the rebelled province without a truce block!
-      const rebWarPatch = ensureRebellionWarAndClearTruce({
-        sovereignNationId: ev.ownerId,
-        rebelNationId: ev.restoredOwnerId,
-        territoryName: ev.territoryName,
-        nations: ctx.nextNations,
-        relations: ctx.nextRelations,
-        wars: ctx.nextWars,
-        tick: nextTick,
-      });
-      ctx.nextRelations = rebWarPatch.relations;
-      ctx.nextWars = rebWarPatch.wars;
-
       if (isPlayerRelevantRebellion) {
         ctx.appendNews(
-          `İSYAN: ${ev.territoryName} Ayrıldı!`,
-          `Asimile edilmeyen ${ev.territoryName} eyaleti ayaklanarak ${restoredName} kontrolüne geçti! Derhal bastırma harekâtı başlatıldı.`,
+          ev.spread
+            ? `İSYAN YAYILIYOR: ${ev.territoryName}`
+            : `İSYAN: ${ev.territoryName} Ayaklandı!`,
+          `Asimile edilmeyen ${ev.territoryName} eyaleti${
+            ev.spread
+              ? ' de komşu eyaletlerdeki ayaklanmaya katıldı'
+              : ' ayaklanarak isyancıların kontrolüne geçti'
+          }. ${ownerName} toprağı hâlâ yasal olarak elinde: ordu gönderip bastırabilir — savaş ilan etmesi veya barış masasına oturması gerekmez.`,
           'WAR'
         );
       }
-      if (
-        ev.ownerId === playerNationId ||
-        ev.restoredOwnerId === playerNationId
-      ) {
+      if (ev.ownerId === playerNationId) {
+        ctx.sounds.push('DEFEAT');
         ctx.toasts.push(
-          `İSYAN! ${ev.territoryName} ayaklanarak ${restoredName} eline geçti — ordularınız doğrudan geri alabilir!`
+          `İSYAN! ${ev.territoryName} ${ev.spread ? 'de ayaklanma yayıldı' : 'isyancıların kontrolüne geçti'} — ordu göndererek bastırın (savaş ilanı / barış gerekmez; haritada gri, ${REBEL_DISPLAY_NAME.toLowerCase()} garnizonlu görünür).`
         );
       }
     }
   });
+
+  // AI sovereigns immediately dispatch a garrison toward each rebel-held province
+  const suppression = evaluateRebelSuppressionAi({
+    nextTick,
+    humanNationIds: ctx.humanNationIds,
+    nations: ctx.nextNations,
+    territories: ctx.nextTerritories,
+    relations: ctx.nextRelations,
+    wars: ctx.nextWars,
+    movements: ctx.nextMovements,
+    battles: ctx.nextBattles,
+  });
+  if (suppression) {
+    ctx.nextTerritories = suppression.updatedTerritories;
+    ctx.territoriesCloned = true;
+    ctx.nextMovements = [...ctx.nextMovements, ...suppression.newMovements];
+  }
 
   // Weekly Supply Limit, Encirclement & Seasonal Weather (Winter / Monsoon / Heatwave) Attrition
   const seasonInfo = getGameSeason(nextTick, gameMode);

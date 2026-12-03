@@ -1,9 +1,14 @@
-import React from "react";
-import { Check, Lock, Shield, Swords, Zap } from "lucide-react";
+import React, { useMemo } from "react";
+import { Check, Shield, Swords, Zap } from "lucide-react";
 import { GameModeId, Nation, Territory, UnitType } from "../../../types/game";
 import { NationEconomyBreakdown } from "../../../engine/simulationEngine";
 import { ArmyModernizationCard } from "../ArmyModernizationCard";
 import { ARMY_GENERATIONS_1440 } from "../../../data/world2026Data";
+import {
+  LAND_UNIT_CATALOG,
+  getLandUnitStats,
+  isLandUnitUnlocked,
+} from "../../../data/landUnitCatalog";
 import { calculateRecruitGoldCost } from "../../../engine/empireAndArmyActions";
 import { cleanProvinceName, formatTroopsShort } from "../../../utils/formatters";
 import { UnitEraArtworkThumb } from "../UnitEraArtworkThumb";
@@ -42,6 +47,29 @@ export const UnitTreeSection: React.FC<UnitTreeSectionProps> = ({
   onRecruitUnit,
   onOpenRecruitTab,
 }) => {
+  // Strictly hide locked future military tiers — show ONLY unlocked generations
+  const unlockedGenerations = useMemo(
+    () => generationList.filter((gen) => gen.tier <= unlockedMilTier),
+    [generationList, unlockedMilTier]
+  );
+
+  // Show ONLY unlocked specialized land units (each with its own dedicated oil painting)
+  const unlockedSpecializedUnits = useMemo(
+    () =>
+      LAND_UNIT_CATALOG.filter(
+        (u) =>
+          u.id !== "infantry" &&
+          u.id !== "armor" &&
+          u.id !== "airDrone" &&
+          isLandUnitUnlocked(u.id, playerNation)
+      ).map((u) => ({
+        def: u,
+        stats: getLandUnitStats(u.id, modernizedTier, gameMode),
+        goldCost: calculateRecruitGoldCost(u.id, 1000, playerNation),
+      })),
+    [playerNation, modernizedTier, gameMode]
+  );
+
   return (
     <div data-testid="military-unit-tree" className="space-y-3">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
@@ -90,34 +118,33 @@ export const UnitTreeSection: React.FC<UnitTreeSectionProps> = ({
         )}
       </div>
 
-      {/* Horizontal Multi-Era Visual Unit Progression Grid (1444 -> 2026) */}
+      {/* Horizontal Unlocked Era Unit Progression Grid (Locked Tiers Hidden) */}
       <div className="rounded-2xl bg-[#110d0a] border border-[#caa15a]/35 p-3 overflow-x-auto">
         <div
           className="space-y-2.5"
-          style={{ minWidth: `${110 + generationList.length * 145}px` }}
+          style={{
+            minWidth: `${110 + unlockedGenerations.length * 145}px`,
+          }}
         >
           {/* Tier Headers */}
           <div
             className="grid gap-2 items-center"
             style={{
-              gridTemplateColumns: `110px repeat(${generationList.length}, minmax(135px, 1fr))`,
+              gridTemplateColumns: `110px repeat(${unlockedGenerations.length}, minmax(135px, 1fr))`,
             }}
           >
             <div className="text-[10px] font-bold uppercase tracking-wider text-[#9b8e78] px-1">
-              Sınıf / Nesil
+              Açık Nesiller
             </div>
-            {generationList.map((gen) => {
+            {unlockedGenerations.map((gen) => {
               const isCurrent = gen.tier === modernizedTier;
-              const isUnlocked = gen.tier <= unlockedMilTier;
               return (
                 <div
                   key={gen.tier}
                   className={`rounded-xl px-2.5 py-1.5 border text-center ${
                     isCurrent
                       ? "bg-[#261d12] border-[#e0b86e]"
-                      : isUnlocked
-                      ? "bg-[#1a150f] border-[#caa15a]/45"
-                      : "bg-[#14100d] border-[#2e261d] opacity-75"
+                      : "bg-[#1a150f] border-[#caa15a]/45"
                   }`}
                 >
                   <div className="flex items-center justify-center gap-1 text-[11px] font-display font-extrabold text-[#f3ead7]">
@@ -134,16 +161,14 @@ export const UnitTreeSection: React.FC<UnitTreeSectionProps> = ({
                   <div className="text-[9px] font-mono-num text-[#e0b86e] mt-0.5">
                     {gen.tier === 0
                       ? "Başlangıç"
-                      : isUnlocked
-                      ? `Açık (+%${gen.combatBonusPct} Güç)`
-                      : `Kilitli · Tek.`}
+                      : `Açık (+%${gen.combatBonusPct} Güç)`}
                   </div>
                 </div>
               );
             })}
           </div>
 
-          {/* 3 Visual Unit Rows */}
+          {/* 3 Core Visual Unit Rows */}
           {[
             {
               unitType: "infantry" as const,
@@ -191,7 +216,7 @@ export const UnitTreeSection: React.FC<UnitTreeSectionProps> = ({
               key={line.unitType}
               className="grid gap-2 items-stretch"
               style={{
-                gridTemplateColumns: `110px repeat(${generationList.length}, minmax(135px, 1fr))`,
+                gridTemplateColumns: `110px repeat(${unlockedGenerations.length}, minmax(135px, 1fr))`,
               }}
             >
               <div className="rounded-xl bg-[#18130e] border border-[#caa15a]/25 p-2 flex flex-col items-center justify-center text-center gap-1.5">
@@ -207,11 +232,9 @@ export const UnitTreeSection: React.FC<UnitTreeSectionProps> = ({
                 </span>
               </div>
 
-              {generationList.map((gen) => {
-                const unlocked = gen.tier <= unlockedMilTier;
+              {unlockedGenerations.map((gen) => {
                 const isCurrent = gen.tier === modernizedTier;
                 const canQuickRecruit =
-                  unlocked &&
                   Boolean(activeRecruitCity) &&
                   playerNation.treasury >= line.goldCost &&
                   playerNation.manpower >= 1000;
@@ -223,9 +246,7 @@ export const UnitTreeSection: React.FC<UnitTreeSectionProps> = ({
                     className={`relative rounded-xl p-2 border flex flex-col justify-between gap-1.5 transition-all group ${
                       isCurrent
                         ? "bg-gradient-to-b from-[#2b2013] to-[#1a140d] border-[#e0b86e] shadow-md"
-                        : unlocked
-                        ? "bg-[#1a1510] border-[#caa15a]/45"
-                        : "bg-[#13100c] border-[#2d251d] opacity-65"
+                        : "bg-[#1a1510] border-[#caa15a]/45"
                     }`}
                   >
                     <div className="relative">
@@ -238,11 +259,7 @@ export const UnitTreeSection: React.FC<UnitTreeSectionProps> = ({
                         className="w-full h-14 rounded-lg"
                       />
                       <span className="absolute top-1 right-1 p-0.5 rounded bg-black/75 border border-[#caa15a]/35">
-                        {unlocked ? (
-                          <Check className="w-3 h-3 text-emerald-400 shrink-0" />
-                        ) : (
-                          <Lock className="w-3 h-3 text-[#7c6f5b] shrink-0" />
-                        )}
+                        <Check className="w-3 h-3 text-emerald-400 shrink-0" />
                       </span>
                     </div>
                     <div className="min-w-0">
@@ -290,8 +307,8 @@ export const UnitTreeSection: React.FC<UnitTreeSectionProps> = ({
                         +1.000 Bas ({line.goldCost}A)
                       </button>
                     ) : (
-                      <div className="text-center text-[9px] font-semibold text-[#9b8e78]">
-                        {unlocked ? "Açıldı" : `Teknoloji Gerekli`}
+                      <div className="text-center text-[9px] font-semibold text-emerald-400/90">
+                        Açıldı
                       </div>
                     )}
                   </div>
@@ -301,6 +318,81 @@ export const UnitTreeSection: React.FC<UnitTreeSectionProps> = ({
           ))}
         </div>
       </div>
+
+      {/* Unlocked Specialized Units Showcase (Locked Units Hidden) */}
+      {unlockedSpecializedUnits.length > 0 && (
+        <div
+          data-testid="unlocked-specialized-units-panel"
+          className="rounded-2xl bg-[#14100c] border border-[#caa15a]/35 p-3 space-y-2"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="text-xs font-display font-bold text-[#f3ead7]">
+              Açık Özel Kara Birlikleri ({unlockedSpecializedUnits.length})
+            </h4>
+            <span className="text-[10px] text-[#b8a990]">
+              Aktif Nesil Sv.{modernizedTier + 1}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {unlockedSpecializedUnits.map(({ def, stats, goldCost }) => {
+              const canRecruit =
+                Boolean(activeRecruitCity) &&
+                !activeRecruitCity?.isOccupied &&
+                playerNation.treasury >= goldCost &&
+                playerNation.manpower >= 1000;
+              return (
+                <div
+                  key={def.id}
+                  data-testid={`specialized-unit-card-${def.id}`}
+                  className="rounded-xl bg-[#1a140e] border border-[#caa15a]/35 p-2 flex items-center gap-2.5"
+                >
+                  <UnitEraArtworkThumb
+                    unitType={def.id}
+                    gameMode={gameMode}
+                    tier={modernizedTier}
+                    alt={stats.name}
+                    className="w-16 h-14 rounded-lg"
+                  />
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="text-[11px] font-bold text-[#faf3e3] truncate">
+                      {stats.name}
+                    </div>
+                    <div className="text-[9.5px] text-[#e0b86e] truncate">
+                      {stats.counterBadge}
+                    </div>
+                    <div className="flex items-center gap-2 text-[9.5px] font-mono-num text-[#d8cbb5]">
+                      <span>Sal {stats.attack}</span>
+                      <span>Sav {stats.defense}</span>
+                      <span>Hız {stats.speed}</span>
+                    </div>
+                  </div>
+                  {activeRecruitCity && (
+                    <button
+                      type="button"
+                      disabled={!canRecruit}
+                      onClick={() =>
+                        onRecruitUnit(
+                          activeRecruitCity.id,
+                          def.id,
+                          1000,
+                          goldCost
+                        )
+                      }
+                      className={`min-h-[34px] px-2.5 rounded-lg text-[10px] font-extrabold font-mono-num shrink-0 transition-colors ${
+                        canRecruit
+                          ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14100c] cursor-pointer"
+                          : "bg-[#120e0a] text-[#6e624f] border border-[#caa15a]/15 cursor-not-allowed"
+                      }`}
+                    >
+                      +1B ({goldCost}A)
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -4,7 +4,10 @@ import { buildEnemyPeaceDictateOffer } from '../ai/aiPeaceSettlements';
 import { evacuateInvalidStationedArmies } from '../core/stationedArmyHelpers';
 import { getGameSeason } from '../seasonSupplyAndAiProfile';
 import { evaluateMonthlyDynastySuccession } from '../dynastyAndSuccessionEngine';
-import { advanceDailySupplyLineCounters } from '../supplyLineEngine';
+import {
+  advanceDailySupplyLineCounters,
+  detectThreatenedPlayerSupplyChokepoint,
+} from '../supplyLineEngine';
 import {
   generateAnnualNewspaperEdition,
   isNewYearDayTick,
@@ -162,6 +165,7 @@ export function runDailyWarsSupplyAndEventsPhase(ctx: TickContext): void {
           nextTick,
           nations: ctx.nextNations,
           territories: ctx.nextTerritories,
+          gameMode,
         });
         if (dictateOffer) {
           ctx.triggeredEnemyPeaceDictate = dictateOffer;
@@ -214,6 +218,23 @@ export function runDailyWarsSupplyAndEventsPhase(ctx: TickContext): void {
     ctx.toasts.push(
       `⚠️ İkmal Hattı Çöktü: ${supplyAdvance.playerStarvingCount} cephe birliğimiz erzak tolerans süresini aştı (-moral / yıpranma)!`
     );
+  } else if (ctx.nextWars.length > 0 && nextTick % 5 === 0) {
+    const supplyThreat = detectThreatenedPlayerSupplyChokepoint({
+      playerNationId,
+      territories: ctx.nextTerritories,
+      nations: ctx.nextNations,
+      relations: ctx.nextRelations,
+      wars: ctx.nextWars,
+      movements: ctx.nextMovements,
+      battles: ctx.nextBattles,
+      seaArmies: ctx.nextSeaArmies,
+    });
+    if (
+      supplyThreat &&
+      !ctx.toasts.some((msg) => msg.includes('İkmal Hattı Tehlikede'))
+    ) {
+      ctx.toasts.push(`⚠️ ${supplyThreat.warningText}`);
+    }
   }
 
   // January 1 Annual World & Local Newspaper Edition (Conquerors 3.1 New Year Press)
