@@ -1,5 +1,8 @@
 import { FormableEmpireDefinition } from '../types/game';
 
+export const OTTOMAN_FORMED_FLAG = 'OS3';
+export const OTTOMAN_FORMED_COLOR = '#A5000D';
+
 /**
  * Strictly historical Formable Civilizations (Şekillendirilebilir Medeniyetler).
  * Each civilization requires conquering ALL of its historical territories on the map
@@ -15,8 +18,8 @@ export const FORMABLE_CIVILIZATIONS: FormableEmpireDefinition[] = [
     name: 'Osmanlı İmparatorluğu',
     regionLabel: 'Anadolu, Balkanlar, Levant & Kuzey Afrika',
     keepIdentity: false,
-    newFlagCode: 'OSM',
-    newColor: '#065F46',
+    newFlagCode: OTTOMAN_FORMED_FLAG,
+    newColor: OTTOMAN_FORMED_COLOR,
     capitalTerritoryId: '792_IST',
     capitalName: 'İstanbul',
     requiredProvinces: 180,

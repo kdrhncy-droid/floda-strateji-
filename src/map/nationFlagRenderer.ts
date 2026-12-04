@@ -194,6 +194,29 @@ function drawFormableCivilizationFlag(
   const cy = y + h / 2;
   const minDim = Math.min(w, h);
 
+  if (code === 'OS3') {
+    // Formed Ottoman Empire: red field, green roundel, three gold crescents.
+    // Dimensions are relative to flag height so the roundel stays circular.
+    ctx.fillStyle = '#A5000D';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#008000';
+    ctx.beginPath();
+    ctx.arc(cx, cy, minDim * 0.415, 0, Math.PI * 2);
+    ctx.fill();
+    for (const [dx, dy] of [[-0.105, -0.175], [-0.105, 0.175], [0.18, 0]]) {
+      const moonX = cx + minDim * dx;
+      const moonY = cy + minDim * dy;
+      ctx.fillStyle = '#FFD800';
+      ctx.beginPath();
+      ctx.arc(moonX, moonY, minDim * 0.145, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#008000';
+      ctx.beginPath();
+      ctx.arc(moonX + minDim * 0.045, moonY, minDim * 0.125, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    return true;
+  }
   if (code === 'ROM') {
     // Roman Empire: Imperial Crimson with Golden Laurel Wreath & SPQR bar
     ctx.fillStyle = '#8B0000';

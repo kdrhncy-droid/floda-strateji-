@@ -1,3 +1,4 @@
+import { OTTOMAN_FORMED_COLOR, OTTOMAN_FORMED_FLAG } from '../data/formableCivilizationsData';
 import { repairOrphanedOccupations } from './core/orphanedOccupation';
 import { del, get, set } from 'idb-keyval';
 import {
@@ -497,8 +498,16 @@ export function hydrateSavedPayload(
         )
       : [];
 
+    // Migrate only the old formed-Ottoman identity. Preserve explicitly chosen map colors.
+    const oldFormedOttoman = merged.formedCivilizationId === 'civ_ottoman_empire' && merged.flagCode === 'OSM';
+    const oldDefaultColor = '#065F46';
     mergedNations[nId] = {
       ...merged,
+      ...(oldFormedOttoman ? {
+        flagCode: OTTOMAN_FORMED_FLAG,
+        color: !merged.defaultMapColor && merged.color?.toUpperCase() === oldDefaultColor ? OTTOMAN_FORMED_COLOR : merged.color,
+        defaultMapColor: merged.defaultMapColor?.toUpperCase() === oldDefaultColor ? OTTOMAN_FORMED_COLOR : merged.defaultMapColor,
+      } : {}),
       tag: merged.tag || getNationTagForMode(nId, rawPayload.gameMode || 'EMPIRES_1440'),
       treasury: Number.isFinite(merged.treasury) ? merged.treasury : 1200,
       manpower: Number.isFinite(merged.manpower) ? merged.manpower : 50000,
