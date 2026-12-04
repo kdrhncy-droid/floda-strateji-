@@ -1,4 +1,5 @@
-import { armyPlateTone } from './armyPlateStyle';
+import { armyPlateBackground, armyPlateTone } from './armyPlateStyle';
+import { drawArmyFlagShield } from './armyFlagShield';
 import { RESOURCE_INFO } from '../../data/world2026Data';
 import {
   DiplomaticRelation,
@@ -13,7 +14,6 @@ import {
   computeSupplyMoraleAndCombatPenalty,
   getTerritorySupplyGraceDays,
 } from '../../engine/supplyLineEngine';
-import { drawCachedNationFlagOnCanvas } from '../flagSpriteCache';
 import { formatTroopsShort } from '../../utils/formatters';
 import { getProvinceOwnArmies } from '../../engine/core/separateArmiesHelpers';
 import { addUnitCompositions } from '../../engine/core/unitHelpers';
@@ -230,7 +230,7 @@ export function drawProvinceSiegePlate(params: {
   ctx.scale(unitScale, unitScale);
 
   // Besieging army plate (attacker flag + troop count, matching normal map army badges)
-  ctx.fillStyle = 'rgba(13, 18, 28, 0.94)';
+  ctx.fillStyle = armyPlateBackground(siegeAttacker?.color);
   ctx.strokeStyle = isPlayerBesieging
     ? 'rgba(245, 158, 11, 0.9)'
     : 'rgba(244, 63, 94, 0.85)';
@@ -240,14 +240,14 @@ export function drawProvinceSiegePlate(params: {
   ctx.fill();
   ctx.stroke();
 
-  drawCachedNationFlagOnCanvas(
+  drawArmyFlagShield(
     ctx,
     bx + 2,
     by + 2,
     18,
     plateH - 4,
     siege.attackerId,
-    (siegeAttacker?.flagCode || 'ORD').slice(0, 3),
+    siegeAttacker?.flagCode || 'ORD',
     siegeAttacker?.color || '#DC2626'
   );
 
@@ -255,7 +255,7 @@ export function drawProvinceSiegePlate(params: {
   ctx.font = '800 9.5px "JetBrains Mono", monospace';
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#F8FAFC';
+  ctx.fillStyle = '#FFFFFF';
   ctx.fillText(troopText, bx + 22 + (plateW - 24) / 2, by + plateH / 2 + 0.5);
 
   // Crossed rifles / sabers siege crest badge directly above the besieging army plate
@@ -654,7 +654,7 @@ export function drawProvinceArmyPlates(params: {
       : '?';
     const flagCode = isRebelPlate
       ? 'REB'
-      : (plateOwner?.flagCode || '??').slice(0, 3);
+      : plateOwner?.flagCode || '??';
     const flagBaseColor = isRebelPlate
       ? REBEL_TERRITORY_COLOR
       : plateOwner?.color || '#475569';
@@ -721,18 +721,8 @@ export function drawProvinceArmyPlates(params: {
         ctx.restore();
       }
 
-      ctx.fillStyle = isRebelPlate
-        ? 'rgba(46, 16, 22, 0.96)'
-        : plate.isPlayer
-        ? 'rgba(15, 34, 28, 0.96)'
-        : plate.isEnemyPlate
-        ? 'rgba(80, 18, 24, 0.95)'
-        : plate.isAlliedPlate
-        ? 'rgba(14, 46, 72, 0.96)'
-        : 'rgba(18, 22, 30, 0.94)';
-
       const relationTone = armyPlateTone(isRebelPlate ? 'rebel' : plate.isPlayer ? 'player' : plate.isEnemyPlate ? 'enemy' : plate.isAlliedPlate ? 'ally' : 'neutral');
-      ctx.fillStyle = relationTone.background;
+      ctx.fillStyle = armyPlateBackground(flagBaseColor);
 
       ctx.strokeStyle =
         isStackHighlighted
@@ -766,7 +756,7 @@ export function drawProvinceArmyPlates(params: {
       ctx.fillStyle = relationTone.accent;
       ctx.fillRect(bx + flagBoxW + 1, by + 2, 2, badgeH - 4);
 
-      drawCachedNationFlagOnCanvas(
+      drawArmyFlagShield(
         ctx,
         bx + 1.5,
         by + 1.5,
@@ -787,19 +777,16 @@ export function drawProvinceArmyPlates(params: {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.font = '700 10px "JetBrains Mono", monospace';
-      ctx.fillStyle =
-        !canSeeTroopCount
-          ? '#94A3B8'
-          : isRebelPlate || plate.isEnemyPlate
-          ? '#FFE4E6'
-          : plate.isPlayer && pulseRatio > 0
-          ? '#FDE68A'
-          : '#F8FAFC';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+      ctx.shadowBlur = 2;
       ctx.fillText(
         troopStr,
         bx + flagBoxW + numBoxW / 2,
         localPlateY - (canSeeTroopCount ? 1.0 : 0)
       );
+
+      ctx.shadowBlur = 0;
 
       if ((hasIntel || plate.isPlayer || isRebelPlate) && plate.troops > 0) {
         const barX = bx + flagBoxW + 2;

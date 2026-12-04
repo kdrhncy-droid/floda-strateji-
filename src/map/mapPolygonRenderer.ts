@@ -1,4 +1,5 @@
-import { armyPlateTone } from './labels/armyPlateStyle';
+import { armyPlateBackground, armyPlateTone } from './labels/armyPlateStyle';
+import { drawArmyFlagShield } from './labels/armyFlagShield';
 import { GeoProjection } from 'd3-geo';
 import { IDEOLOGIES, RESOURCE_INFO } from '../data/world2026Data';
 import {
@@ -1337,7 +1338,7 @@ export function renderArmyMovementsLayer(params: {
     ctx.scale(worldUnitScale, worldUnitScale);
 
     const troopLabel = formatTroopsShort(mv.troops, 1);
-    const flagStr = (mvOwner?.flagCode || 'ORD').slice(0, 3);
+    const flagStr = mv.isNaval ? (mvOwner?.flagCode || 'ORD').slice(0, 3) : (mvOwner?.flagCode || 'ORD');
     const pillW = 62;
     const pillH = 19;
 
@@ -1348,7 +1349,7 @@ export function renderArmyMovementsLayer(params: {
       (war.defenders.includes(playerNationId) && war.attackers.includes(mv.ownerId))
     );
     const relationTone = armyPlateTone(mv.ownerId === playerNationId ? 'player' : isEnemyMovement ? 'enemy' : isPlayerOrAlly(mv.ownerId) ? 'ally' : 'neutral');
-    ctx.fillStyle = relationTone.background;
+    ctx.fillStyle = mv.isNaval ? relationTone.background : armyPlateBackground(mvOwner?.color);
     ctx.strokeStyle = isSelectedMovement || isRetreatingStack ? '#FBBF24' : relationTone.accent;
     ctx.lineWidth = isSelectedMovement ? 2.0 : 1.25;
     ctx.beginPath();
@@ -1371,7 +1372,7 @@ export function renderArmyMovementsLayer(params: {
     }
 
     // Graphical National Flag on Left of Marching Pill (cached sprite)
-    drawCachedNationFlagOnCanvas(
+    (mv.isNaval ? drawCachedNationFlagOnCanvas : drawArmyFlagShield)(
       ctx,
       -pillW / 2 + 1.5,
       -pillH / 2 + 1.5,
@@ -1386,8 +1387,11 @@ export function renderArmyMovementsLayer(params: {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = '700 9px "JetBrains Mono", monospace';
-    ctx.fillStyle = '#F8FAFC';
+    ctx.fillStyle = mv.isNaval ? '#F8FAFC' : '#FFFFFF';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+    ctx.shadowBlur = mv.isNaval ? 0 : 2;
     ctx.fillText(troopLabel, 10, -1);
+    ctx.shadowBlur = 0;
 
     // 5. Live Progress bar at bottom of moving army pill (nation color)
     const progW = Math.max(

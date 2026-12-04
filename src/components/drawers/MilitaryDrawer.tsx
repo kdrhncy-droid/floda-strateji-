@@ -446,7 +446,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
 
       {militaryTab === "FORCES" && (
         <div className="text-[11px] text-[#d8cbb5] flex flex-wrap gap-x-3 gap-y-1" aria-label="Haritadaki ordu renkleri">
-          <span className="text-emerald-300">■ Kendi ordun</span><span className="text-sky-300">■ Müttefik</span><span className="text-rose-300">■ Düşman</span><span className="text-slate-300">■ Tarafsız</span><span className="text-amber-300">■ Seçili / ricat</span>
+          <span>Arka plan: ülke rengi · Çerçeve/şerit:</span><span className="text-emerald-300">■ Kendi ordun</span><span className="text-sky-300">■ Müttefik</span><span className="text-rose-300">■ Düşman</span><span className="text-slate-300">■ Tarafsız</span><span className="text-amber-300">■ Seçili / ricat</span>
         </div>
       )}
       {militaryTab === "FORCES" && (
