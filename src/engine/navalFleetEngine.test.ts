@@ -1141,3 +1141,18 @@ test('naval routes strictly refuse to cross dry Egypt/Sinai/Suez land and sail a
     `Expected open-sea detour via Gibraltar/Atlantic instead of overland Suez shortcut, got: ${JSON.stringify(route)}`
   );
 });
+
+test('all warship generations use the reduced upkeep in catalog, fleet and country totals', () => {
+  const oldRates = [[22, 17, 12], [32, 25, 18], [46, 36, 26], [68, 52, 38]];
+  for (const tier of [0, 1, 2, 3] as const) {
+    const defs = getNavalEraShips(tier);
+    for (let i = 0; i < defs.length; i++) {
+      assert.equal(defs[i].dailyUpkeepGold, Math.round(oldRates[tier][i] * 0.9));
+    }
+    const fleet: NavalFleet = { id: `fleet-${tier}`, ownerId: 'A', name: 'Filo', coords: [0, 0], homePortTerritoryId: 'port', eraTier: tier, ships: { heavy: 2, ranged: 3, fast: 4 }, morale: 100, hpPct: 100 };
+    const expected = 2 * defs[0].dailyUpkeepGold + 3 * defs[1].dailyUpkeepGold + 4 * defs[2].dailyUpkeepGold;
+    assert.equal(computeFleetStats(fleet).dailyUpkeepGold, expected);
+    assert.equal(computeNationNavalUpkeep('A', [fleet]).dailyUpkeepGold, expected);
+    assert.equal(computeNationNavalUpkeep('B', [fleet]).dailyUpkeepGold, 0);
+  }
+});
