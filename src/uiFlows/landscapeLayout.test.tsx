@@ -275,11 +275,19 @@ test('Landscape: AoH3 Barış Konferansı modal carries the two-pane 46/54 layou
     assert.ok(hooks.has(`${LANDSCAPE_HOOK}:text-xs`), 'header title compacted');
     assert.ok(hooks.has(`${LANDSCAPE_HOOK}:p-1`), 'outer padding collapsed to 4px');
 
-    // the AoH3 banner + the "(Toprak Şartı: %90+)" hint are among the hidden decorations
+    // Decorative banners can be hidden, but the actual territory-score requirement must remain visible.
     const hidden = Array.from(root.querySelectorAll('*')).filter((el) => hasClass(el, `${LANDSCAPE_HOOK}:hidden`));
     assert.ok(hidden.length >= 2, `expected ≥2 hidden decorations, got ${hidden.length}`);
 
-    // every action button is reachable: present in the DOM, non-zero footprint classes, not clipped by h-screen
+    const requirement = root.querySelector('[data-testid="peace-territory-score-requirement"]') as HTMLElement;
+    assert.ok(requirement.textContent?.includes('%90+'));
+    assert.ok(!hasClass(requirement, `${LANDSCAPE_HOOK}:hidden`));
+    const actions = root.querySelector('[data-testid="peace-action-scroll"]') as HTMLElement;
+    assert.ok(hasClass(actions, `${LANDSCAPE_HOOK}:overflow-x-auto`), 'long peace actions are horizontally scrollable in short landscape');
+    assert.ok(hasClass(actions, `${LANDSCAPE_HOOK}:flex-nowrap`));
+    assert.equal(actions.tabIndex, 0, 'keyboard users can focus the scroller');
+
+    // Buttons are kept in a scrollable row rather than being clipped at narrow widths.
     for (const id of ['peace-sign-demands-btn', 'peace-suggest-btn', 'peace-conference-body']) {
       assert.ok(root.querySelector(`[data-testid="${id}"]`), `${id} present at ${w}×${h}`);
     }

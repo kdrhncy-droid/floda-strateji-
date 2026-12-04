@@ -512,10 +512,10 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
               <span>Geri</span>
             </button>
             <div className="min-w-0 flex-1 text-center">
-              <div className="text-xs font-display font-bold text-[#fbf4e4] truncate">
+              <div className="text-xs font-display font-bold text-[#fbf4e4] break-words">
                 Danışman Seç
               </div>
-              <div className="text-[10px] text-[#c89d54] truncate">
+              <div className="text-[10px] text-[#c89d54] break-words">
                 {slotTitle}
               </div>
             </div>
@@ -546,7 +546,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                   <div className="text-[10px] uppercase tracking-wider text-[#c89d54] font-bold">
                     Mevcut Görevde (Sv.{currentAdv.skillLevel}/{maxAdvisorSkill})
                   </div>
-                  <div className="text-xs font-bold text-[#fbf4e4] truncate">
+                  <div className="text-xs font-bold text-[#fbf4e4] break-words">
                     {currentAdv.name}
                   </div>
                 </div>
@@ -600,13 +600,13 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                   </div>
 
                   <div className="min-w-0 flex-1 space-y-0.5">
-                    <div className="text-xs font-display font-bold text-[#fbf4e4] truncate">
+                    <div className="text-xs font-display font-bold text-[#fbf4e4] break-words">
                       {cand.name}
                     </div>
-                    <div className="text-[10.5px] font-mono-num text-emerald-300 truncate">
+                    <div className="text-[10.5px] font-mono-num text-emerald-300 break-words">
                       {b1.label}: <strong>{b1.valueText}</strong>
                     </div>
-                    <div className="text-[10.5px] font-mono-num text-amber-200 truncate">
+                    <div className="text-[10.5px] font-mono-num text-amber-200 break-words">
                       {b2.label}: <strong>{b2.valueText}</strong>
                     </div>
                   </div>
@@ -657,7 +657,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Geri</span>
             </button>
-            <div className="text-xs font-display font-bold text-[#fbf4e4] truncate">
+            <div className="text-xs font-display font-bold text-[#fbf4e4] break-words">
               Devlet Dini &amp; İnanç Birliği
             </div>
             <span className="w-8" />
@@ -674,10 +674,10 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                 className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-emerald-950/50 hover:bg-emerald-900/60 border border-emerald-500/40 text-left flex items-center justify-between gap-2 cursor-pointer"
               >
                 <div className="min-w-0">
-                  <div className="text-xs font-bold text-emerald-200 truncate">
+                  <div className="text-xs font-bold text-emerald-200 break-words">
                     Misyoner Gönder ({nonStateRelTerritories.length} Eyalet Farklı)
                   </div>
-                  <div className="text-[10px] text-emerald-300/80 truncate">
+                  <div className="text-[10px] text-emerald-300/80 break-words">
                     İlk hedef: {cleanProvinceName(nonStateRelTerritories[0].name)}
                   </div>
                 </div>
@@ -716,8 +716,8 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                       <ReligionSvg religionId={rel.id} className="w-4 h-4" />
                     </span>
                     <div className="min-w-0">
-                      <div className="text-xs font-bold truncate">{rel.name}</div>
-                      <div className="text-[10px] font-mono-num text-[#c89d54] truncate">
+                      <div className="text-xs font-bold break-words">{rel.name}</div>
+                      <div className="text-[10px] font-mono-num text-[#c89d54] break-words">
                         Moral +%{rel.moralBonus} · İstikrar +%{rel.stabilityBonus}
                       </div>
                     </div>
@@ -751,7 +751,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Geri</span>
           </button>
-          <div className="text-xs font-display font-bold text-[#fbf4e4] truncate">
+          <div className="text-xs font-display font-bold text-[#fbf4e4] break-words">
             Hükümet Biçimi Seç
           </div>
           <span className="w-8" />
@@ -777,8 +777,8 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                 }`}
               >
                 <div className="min-w-0">
-                  <div className="text-xs font-bold truncate">{ideo.name}</div>
-                  <div className="text-[10.5px] font-mono-num text-[#c89d54] truncate">
+                  <div className="text-xs font-bold break-words">{ideo.name}</div>
+                  <div className="text-[10.5px] font-mono-num text-[#c89d54] break-words">
                     Vergi {ideo.taxBonus >= 0 ? `+${ideo.taxBonus}%` : `${ideo.taxBonus}%`} ·
                     Ordu {ideo.militaryAttackBonus >= 0 ? `+${ideo.militaryAttackBonus}%` : `${ideo.militaryAttackBonus}%`}
                   </div>
@@ -812,7 +812,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
           role="dialog"
           aria-label={`${playerNation.name} Konseyi`}
           data-testid="council-modal-dialog"
-          className="pointer-events-auto w-full sm:w-[405px] [@media(max-height:540px)_and_(orientation:landscape)]:w-[min(400px,58vw)] max-h-[calc(100dvh-4rem-env(safe-area-inset-bottom,0px))] [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[calc(100dvh-2.75rem-env(safe-area-inset-bottom,0px))] rounded-2xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#16120e]/98 border border-[#c89d54]/55 shadow-[0_20px_55px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden touch-manipulation"
+          className="pointer-events-auto w-full sm:w-[405px] [@media(max-height:540px)_and_(orientation:landscape)]:w-[min(400px,58vw)] max-h-[calc(100dvh-3.85rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[calc(100dvh-3.1rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] rounded-2xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#16120e]/98 border border-[#c89d54]/55 shadow-[0_20px_55px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden touch-manipulation"
         >
           {/* 1. Slim AoH3 Mahogany Header Bar (Zero Duplicate Banners) */}
           <header className="px-3 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 bg-gradient-to-r from-[#241b12] via-[#1b150e] to-[#241b12] border-b border-[#c89d54]/40 flex items-center justify-between gap-2 shrink-0">
@@ -825,7 +825,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                 height={18}
               />
               <div className="min-w-0">
-                <h2 className="font-display font-bold text-xs sm:text-sm [@media(max-height:540px)_and_(orientation:landscape)]:text-xs text-[#fbf4e4] truncate leading-tight">
+                <h2 className="font-display font-bold text-xs sm:text-sm [@media(max-height:540px)_and_(orientation:landscape)]:text-xs text-[#fbf4e4] break-words leading-tight">
                   {playerNation.name} ·{' '}
                   <span className="text-[#e0b86e]">
                     {gameMode === 'EMPIRES_1440' ||
@@ -1972,7 +1972,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
 
         {/* Desktop & Wide-Tablet Adjacent AoH3 Sub-Picker Card (Opens Right Next to Council!) */}
         {subPicker && (
-          <aside className="hidden md:flex pointer-events-auto w-[315px] max-h-[calc(100dvh-4rem-env(safe-area-inset-bottom,0px))] [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[calc(100dvh-3rem-env(safe-area-inset-bottom,0px))] rounded-2xl bg-[#16120e]/98 border border-[#c89d54]/55 shadow-[0_20px_55px_rgba(0,0,0,0.85)] flex-col overflow-hidden">
+          <aside className="hidden md:flex pointer-events-auto w-[315px] max-h-[calc(100dvh-3.85rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[calc(100dvh-3.1rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] rounded-2xl bg-[#16120e]/98 border border-[#c89d54]/55 shadow-[0_20px_55px_rgba(0,0,0,0.85)] flex-col overflow-hidden">
             {renderSubPickerBody()}
           </aside>
         )}
