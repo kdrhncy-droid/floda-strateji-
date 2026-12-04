@@ -331,7 +331,7 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                   </span>
                   <span className="text-[#695c4a]" aria-hidden="true">·</span>
                   <span>
-                    Anıt &amp; Müze <strong className="text-[#e0b86e]">+{breakdown.buildingsMonthly.toFixed(2)}</strong>
+                    <span title="Bina üretiminde ilk 15 puan tam, üzerindeki bölüm %25 oranında sayılır. Başkent yatırımı etkilenmez.">Binalar &amp; Başkent <strong className="text-[#e0b86e]">+{breakdown.buildingsMonthly.toFixed(2)}</strong></span>
                   </span>
                   <span className="text-[#695c4a]" aria-hidden="true">·</span>
                   <span>
@@ -380,6 +380,12 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                 </button>
               </div>
             </div>
+
+            {breakdown.rawBuildingMonthly > 15 && (
+              <p data-testid="legacy-diminishing-note" className="text-[10px] leading-snug text-[#d8cbb5]">
+                Bina mirası: ilk 15/ay tam, üzeri %25 sayılır. Başkent yatırımı ve diğer kaynaklar etkilenmez.
+              </p>
+            )}
 
             {/* Branch Quick-Filter Pills (Especially Handy in Mobile Landscape!) */}
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">

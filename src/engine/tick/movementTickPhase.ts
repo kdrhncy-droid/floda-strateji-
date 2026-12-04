@@ -1113,13 +1113,17 @@ export function runMovementTickPhase(ctx: TickContext): void {
 
       if (mv.ownerId !== playerNationId) {
         // AI allies never stay parked in the player's (or another ally's) territory when no battle or siege is active there
-        ctx.returnAttackerTroopsHome({
+        const returnedTo = ctx.returnAttackerTroopsHome({
           attackerId: mv.ownerId,
           troops: mv.troops,
           units: arrivalUnits,
           fromTerritoryId: mv.fromTerritoryId,
           nearTerritoryId: target.id,
         });
+        if (target.ownerId === playerNationId && returnedTo) {
+          const name = ctx.nextNations[mv.ownerId]?.name || 'Yabancı';
+          ctx.toasts.push(`${name} ordusu (${(mv.troops / 1000).toFixed(1)}B), ${target.name} şehrindeki muharebe sona erdiğinden ${returnedTo} garnizonuna geri döndü.`);
+        }
         continue;
       }
 
@@ -1160,6 +1164,9 @@ export function runMovementTickPhase(ctx: TickContext): void {
         ctx.toasts.push(
           `${target.name} ile aktif savaş bulunmadığından ordunuz (${(mv.troops / 1000).toFixed(1)}B) ${retName} garnizonuna döndü.`
         );
+      } else if (target.ownerId === playerNationId && retName) {
+        const name = ctx.nextNations[mv.ownerId]?.name || 'Yabancı';
+        ctx.toasts.push(`${name} ordusu (${(mv.troops / 1000).toFixed(1)}B), ${target.name} için geçiş hakkı bulunmadığından ${retName} garnizonuna geri döndü.`);
       }
       continue;
     }

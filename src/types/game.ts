@@ -494,6 +494,8 @@ export interface StationedArmy {
   units: UnitComposition;
   /** Consecutive days this stationed detachment has been cut off from its owner's supply network */
   unsuppliedDays?: number;
+  /** Source recorded during the latest daily supply check. */
+  supplySource?: 'NAVAL';
   /** Donor nation ID when received via Military Aid */
   donorNationId?: string;
   /** Preserved military technology multiplier from donor nation */

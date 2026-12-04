@@ -850,3 +850,17 @@ test('Conquerors 3.1 visuals: seasonalSnowEnabled & borderGlowEnabled settings +
 });
 
 
+
+test('foreign troops arriving after peace return safely and visibly notify the host player', () => {
+  const home = makeNation('RUS', 'Sovyetler', 'r');
+  const player = makeNation('PLY', 'Oyuncu', 'p');
+  const r = makeTerritory('r', 'Moskova', 'RUS', ['p'], { isCapital: true, garrison: 1000 });
+  const p = makeTerritory('p', 'Lüksemburg', 'PLY', ['r'], { isCapital: true, garrison: 1000 });
+  for (const allied of [false, true]) {
+    const relation = makeRelation('PLY', 'RUS', { isAllied: allied, score: 30 });
+    const result = computeGameTick({ tick: 1, hour: 12, hoursStep: 1, speed: 1, gameMode: 'EMPIRES_1440', playerNationId: 'PLY', nations: { PLY: player, RUS: home }, territories: { p, r }, relations: { PLY_RUS: relation }, wars: [], battles: [], movements: [{ id: 'm', ownerId: 'RUS', fromTerritoryId: 'r', toTerritoryId: 'p', troops: 5000, units: { infantry: 5000, armor: 0, airDrone: 0 }, progress: 99, isAttack: true }], newsEvents: [], settings: DEFAULT_GAME_SETTINGS });
+    assert.ok(result.territories.r.garrison >= 5900, 'army returned without being deleted');
+    assert.equal(result.battles.length, 0);
+    assert.ok(result.toasts.some((message) => message.includes('Sovyetler') && message.includes('geri döndü')));
+  }
+});

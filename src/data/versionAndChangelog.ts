@@ -25,6 +25,9 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
     isCurrent: true,
     highlights: [
       'Başlangıçta Agresif Genişleme: Yeni senaryolarda devletler geçmiş fetih cezası eklenmeden sıfır agresif genişleme ile başlar. Savaş ilanı ve fetih gibi oyun içi eylemler artışa yol açmaya devam eder; eski kayıtlar değiştirilmez.',
+      'Denizaşırı İkmal: Dost/coğrafi olarak erişilebilir limanda duran donanma, güvenli deniz yolu ve başkente bağlı liman varsa dost eyaletlerde konuşlu orduyu destekler; düşman ablukası hattı keser. Ortak savaş cephesinde kara ikmali de mümkün.',
+      'Miras Dengesi: Aylık bina mirasının ilk 15 puanı tam, üzerindeki kısmı %25 oranında sayılır; başkent yatırımı ve bina dışı kaynaklar bu azalmadan etkilenmez.',
+      'Savaş Sonrası Destek: Sizin eyaletinize gelen yabancı ordu savaş veya geçiş hakkı sona erdiğinde geri gönderilirse bildirim gösterilir.',
       'Kongo Limanı: Haritanın sadeleştirilmiş kıyı çizgisinde denize kapalı görünen Matadi, Kongo ağzı üzerinden liman olarak tanımlandı.',
       'Donanma YZ: Filolar ulaştıkları düşman kıyısındaki ablukayı sürekli başka limana yönelmek yerine korur; onarım ve düşman filosunu önleme önceliklidir.',
       'İnşaat Bilgileri: Yapı kartlarının i bölümünde doğrulanmış etkiler, kurulma şartları, temel bakım ve seçili şehir için yerel üretim tahmini açıklanır.',
