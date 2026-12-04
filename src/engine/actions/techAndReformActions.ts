@@ -212,7 +212,7 @@ export function startResearchDomain(params: {
             : null,
         ]
           .filter(Boolean)
-          .join(' + ')} maliyet: ${effectiveTotalCost} RP)`
+          .join(' + ')} maliyet: ${effectiveTotalCost} araştırma puanı)`
       : '';
   return {
     nations: {

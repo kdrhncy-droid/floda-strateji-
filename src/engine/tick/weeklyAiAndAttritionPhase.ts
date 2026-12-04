@@ -409,7 +409,8 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
     ctx.nextTerritories,
     ctx.nextNations,
     nextTick,
-    REBELLIONS_ENABLED
+    REBELLIONS_ENABLED,
+    { battleTerritoryIds: new Set(ctx.nextBattles.map((battle) => battle.territoryId)) }
   );
 
   ctx.nextTerritories = rebResult.updatedTerritories;

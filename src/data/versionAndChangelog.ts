@@ -25,9 +25,10 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
     isCurrent: true,
     highlights: [
       'YZ Ordularında Parçalanma: Düşman YZ ve otomatik komutan 10 kara ordusunu katı sınır değil, yumuşak hedef olarak değerlendirir; güvenli iç bölgelerde uygun sevklerde ordunun tamamı gönderilebilir. Uygun YZ birlikleri kendi eyaletlerinde birleşir; savunma, özel ve toparlanan birlikler için istisnalar vardır. Farklı eyaletlerdeki garnizonlar görünmeye devam eder.',
-      'İsyanlar Geçici Olarak Kapalı: Yeni eyalet isyanları, mevcut isyanların büyümesi ve yayılması ile isyan kışkırtma kapatıldı. Huzursuzluk değişmeye devam eder; eski kayıtlardaki isyancı eyaletler silinmez ve bastırılabilir.',
+      'Seyrek İsyanlar: Çekirdek dışı ve işgal altında olmayan eyaletlerde %85 huzursuzluktan sonra haftalık en fazla %0,5 isyan olasılığı vardır. Ülke başına isyan veya yayılma arasında 180 gün beklenir. Mevcut birlikleri kaybetmemek için garnizonlu ve konuşlu ordulu eyaletlerde ele geçirme olmaz; güçlü garnizonlar nadiren girişimi bastırabilir. İsyan kışkırtma casusluğu şimdilik kapalıdır.',
       'Çatışmalar Listesi: Oyuncunun devam eden muharebe ve kuşatmaları listelenir; bir satıra dokunarak ilgili eyalete ve savaş paneline gidilebilir. Liste savaş yüzdesi göstergelerinin altında yer alır; uzun listeler kaydırılabilir. Toplu işlem paneli açıkken liste gizlenir.',
       'Teknoloji Avantaj Puanları: Tamamlanan her teknoloji 1 avantaj puanı verir; tamamlanan teknoloji sayısı 5’in katına ulaştığında 1 ek puan kazanılır. Daha önce tamamlanmış teknolojilere geriye dönük puan verilmez.',
+      'Kaynak Açıklamaları: Üst çubukta basılı tutunca araştırma, insan gücü, nüfus ve ikmal için tek açıklama açılır. Araştırma puanı adı ve aylık değerlerin birimleri açıkça gösterilir.',
       'Yeni Menü ve Kaynak İkonları: Üst kaynak çubuğu, ana menü ve diplomasi işlemlerinde daha belirgin görseller kullanılır.',
       'Asker Alma ve İkmal: 1.000 temel piyade 70, karma alım 85 altından başlar. Birliğin türü ve ordunun modernizasyonu fiyatı artırır; reformlar ve savaş yorgunluğu uygulanır. Ulusal ikmal kapasitesi %25 artar; sınır aşıldığında bakım ve muharebe cezaları korunur. Paralı şirketlerin fiyatı ayrı hesaplanır.',
       'Menü İkonları ve Küçük Ekran: Hazine ve maliyet göstergelerinde altın görseli tutarlı kullanılır; askerî geçiş/savaş onayı ve kurulum yönergesi kısa ekranlarda kaydırılabilir.',
@@ -39,7 +40,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
       'İnsan Gücüyle Toparlanma: Ricat alayları, savunmayı kazanan yerel birlikler ve kuşatma sonrasında yerleşen uygun saldırı birlikleri ulusal insan gücünden takviye alır. Savaş öncesi 1.000 veya daha büyük bir birliğin küçük kalıntısı 1.000’e toparlanabilir; daha küçük bir başlangıç birliği kendi eski büyüklüğünü aşmaz. Aynı insan gücü birden fazla ordu tarafından harcanamaz.',
       'Toparlanmanın Sınırları: Manuel bölünmüş birliklerin takviye hedefleri büyüklükleriyle sınırlıdır; takviye, aktif muharebe veya kuşatma sırasında yerel garnizona uygulanmaz. Müttefik toprağındaki ve art arda farklı savaşlara giren hareketli birliklerin tüm geçişlerinde toparlanma henüz garanti değildir.',
       'Ricat Yolu: Geri çekilen birliğin yeniden yakalanması otomatik imha değildir; yeni muharebe kayıp verir. Hedef eyalet düşerse komşu güvenli eyalet aranır; güvenli yer bulunamazsa birlik kaybedilebilir.',
-            'Paralı Asker Dengesi: Paralı şirketlerin ücreti, aynı birlik bileşiminin temel normal asker alım maliyetinin en az %25 üzerinde hesaplanır. Normal asker maliyeti reform ve teknolojiyle ayrıca değişebilir; paralı asker alımı insan gücü gerektirmez.',
+      'Paralı Asker Dengesi: Paralı şirketlerin ücreti, aynı birlik bileşiminin temel normal asker alım maliyetinin en az %25 üzerinde hesaplanır. Normal asker maliyeti reform ve teknolojiyle ayrıca değişebilir; paralı asker alımı insan gücü gerektirmez.',
       'Yavaş İlişki Görevleri: Yeni ilişki geliştirme ve düşürme elçilikleri 30 gün sürer; düşürme günde 1, geliştirme günde 1 veya diplomatik avantaja bağlı olarak 2 puandır. Önceden başlatılmış görevler kendi ayarlarıyla devam eder. Olağan YZ sınır gerilimi ve yakınlaşması da 1 puanlık adımlarla değişir; hakaret ayrı ve ani bir eylemdir.',
       'Diplomatik Olay Bildirimleri: Oyuncuya yönelik YZ sınır gerilimi ve nadir hakaretler üst bildirim alanında gösterilir; benzer olaylar gruplanır. Hakaret bildiriminden savaş ilanı penceresi açılabilir veya bildirim göz ardı edilebilir; göz ardı etme aynı tür olayı oturum içinde 60 oyun günü bastırır. Bu bildirimler tüm ilişki düşüşlerini kapsamaz.',
       'Güçlü Komşuya Temkinli Yaklaşım: Barış zamanında çok daha zayıf bir devlet, güçlü komşusuyla olumsuz ilişkilerini bazen birer puan iyileştirmeye çalışabilir. Bu davranış savaşları bitirmez ve kalıcı barış garantisi vermez.',
@@ -55,7 +56,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
     highlights: [
       'Hibrit Barış & Tam İlhak Sistemi: 100 puanlık barış bütçosü ile tek masada 4–5 eyaletlik adil paylaşımlar; büyük devlet indirimleri, Çekirdek/Hak iddiası indirimi, %100 işgalde 32 eyalete kadar olan devletleri tek tıkla ilhak etme ve devasa imparatorluklara karşı taban tavanları.',
       'Geri Çekilme & İnsan Gücüyle Alay Toparlanması: Yenilen orduların görünür biçimde geri çekilmesi ve insan gücüyle takviye edilmesi eklendi. Savaş sonrası kayıp ve yakalanma kuralları 1.7.1’de değiştirildi; güncel ayrıntılar üstteki sürüm notlarındadır.',
-      'Ülkesiz Yeni İsyan Sistemi (1.7.1’de geçici olarak kapalı): İsyanlar eski bir devleti diriltmez, barış ya da ateşkes beklemez — eyalet hukuken sahibinde kalır, gri "İsyancılar" bayrağıyla yönetilir ve yalnızca bastırma kuşatmasıyla geri alınır; YZ devletler isyanları otomatik bastırmaya ordu gönderir.',
+      'Ülkesiz Yeni İsyan Sistemi (güncel sıklık ve koşullar 1.7.1 notlarında): İsyanlar eski bir devleti diriltmez, barış ya da ateşkes beklemez — eyalet hukuken sahibinde kalır, gri "İsyancılar" bayrağıyla yönetilir ve yalnızca bastırma kuşatmasıyla geri alınır; YZ devletler isyanları otomatik bastırmaya ordu gönderir.',
       'Gerçekçi Giderler: Her bina seviyesi için günlük bakım gideri ve 12 ücretsiz eyaletin üzerindeki her eyalet için yönetim gideri; mahkeme ve başkent sarayı bu giderleri düşürür, eyalet ve ulus ekonomi ekranlarında ayrı satırlar halinde görünür.',
       'Fırsatçı Yapay Zekâ: YZ devletler savaşta, isyanda, kuşatma altında, istikrarsız ya da savaş yorgunu komşularını çok daha düşük üstünlük eşikleriyle hedefler; haberlerde saldırının gerekçesi ("savaş yorgunluğu, 2 isyancı eyaleti…") açıklanır.',
       'Uzun Araştırma & Tek-Dal Ordu Teknolojisi Önlemi: Tüm teknolojiler %35 daha uzun araştırılır; tek bir dalı diğerlerinden uzaklaştıran koşu (ör. sadece ordu teknolojisi) kademeli olarak pahalılaşır, otomatik araştırma ve YZ dalları dengede tutar.',
@@ -188,7 +189,7 @@ export const UPCOMING_ROADMAP: RoadmapMilestone[] = [
       'Ekonomi & İnşaat Dengesi: Geç oyunda bina ve teknoloji çarpanlarının birlikte aşırı büyümesi incelenecek; olası değişiklikler ayrıca değerlendirilecek.',
       'Teknoloji Açıklamaları: Araştırma hızı, ordu nesli maliyeti ve bina etkilerindeki önizlemelerin gerçek hesaplarla tutarlılığı gözden geçirilecek.',
       'Harita & Ordu Okunabilirliği: Çok sayıda farklı eyalet garnizonu bulunan cephelerde etiket yoğunluğunu azaltma seçenekleri değerlendirilecek.',
-      'İsyanların Gözden Geçirilmesi: Geçici kapatma sürerken mevcut isyan sistemi ve yeniden açma koşulları değerlendirilecek.',
+      'Seyrek İsyan Dengesi: Yeni olasılık ve yayılma sınırları, kayıtlardaki sonuçlara göre değerlendirilecek; casuslukla isyan kışkırtma şimdilik kapalı.',
     ],
   },
   {

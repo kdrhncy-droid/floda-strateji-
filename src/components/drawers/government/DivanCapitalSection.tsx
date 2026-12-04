@@ -85,7 +85,7 @@ export const DivanCapitalSection: React.FC<DivanCapitalSectionProps> = ({
           : "Bilim Bakanı",
       artKey: "OBSERVATORY" as const,
       branch: "SCIENCE" as const,
-      bonus1: `Günlük Bilim: +${playerEconomy.dailyResearch.toFixed(1)} RP`,
+      bonus1: `Günlük Bilim: +${playerEconomy.dailyResearch.toFixed(1)} araştırma puanı`,
       bonus2: `Teknoloji Tavanı: ${techMetrics.maxTechLevel.toFixed(1)}`,
     },
     {

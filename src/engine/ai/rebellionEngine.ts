@@ -1,6 +1,7 @@
 import { Nation, Territory } from '../../types/game';
 import { adjustOccupiedUnrestDrift } from '../simulationEngine';
 import { RebellionCheckResult, scaleUnitComp } from './aiSharedUtils';
+import { REBELLION_NATION_COOLDOWN_DAYS, REBELLION_WEEKLY_MAX_CHANCE } from '../rebellionSettings';
 import {
   REBEL_SPREAD_UNREST_THRESHOLD,
   REBEL_WEEKLY_GROWTH,
@@ -12,144 +13,103 @@ import {
   rebelMilitiaUnits,
 } from '../core/rebelHelpers';
 
-/**
- * Evaluates weekly unrest drift and triggers authentic rebellions in
- * unassimilated territories with unrest >= 85%.
- *
- * v1.7.0 Ülkesiz / Barışsız İsyan Sistemi: an uprising does NOT resurrect an old state and does NOT
- * open a war. The province is simply flagged `rebelHeld` (legal owner unchanged) and its garrison turns
- * into the rebel militia. Insurgents grow weekly and may spread to neighbouring high-unrest provinces of
- * the same sovereign until the sovereign marches in and crushes them (suppression siege, no peace talks).
- */
+/** Stable roll avoids multiplayer desynchronisation and does not depend on iteration order. */
+export function rebellionRoll(ownerId: string, territoryId: string, tick: number, kind: 'uprising' | 'spread'): number {
+  const input = `${ownerId}|${territoryId}|${tick}|${kind}`;
+  let hash = 2166136261;
+  for (let i = 0; i < input.length; i++) hash = Math.imul(hash ^ input.charCodeAt(i), 16777619);
+  hash ^= hash >>> 16; hash = Math.imul(hash, 0x7feb352d);
+  hash ^= hash >>> 15; hash = Math.imul(hash, 0x846ca68b); hash ^= hash >>> 16;
+  return (hash >>> 0) / 0x100000000;
+}
+
+/** Weekly unrest remains deterministic; new uprisings and spread are rare, bounded and save-safe. */
 export function evaluateWeeklyUnrestAndRebellions(
   territories: Record<string, Territory>,
   nations: Record<string, Nation>,
   tick = 0,
-  rebellionsEnabled = true
+  rebellionsEnabled = true,
+  options: { battleTerritoryIds?: ReadonlySet<string>; roll?: typeof rebellionRoll } = {},
 ): RebellionCheckResult {
   const nextTerrs: Record<string, Territory> = { ...territories };
   const rebellionEvents: RebellionCheckResult['rebellionEvents'] = [];
-
-  const uprisingOwnerIds = new Set<string>();
-
-  Object.values(nextTerrs).forEach((t) => {
-    const owner = nations[t.ownerId];
-    if (!owner) return;
-
-    // 0. Insurgent-held provinces: militia grows weekly, no domestic unrest drift while they hold it
-    if (isRebelHeld(t)) {
-      if (!rebellionsEnabled) return;
-      const { cap } = computeRebelMilitiaSize(t);
-      const grown = Math.min(cap, Math.round(t.garrison * (1 + REBEL_WEEKLY_GROWTH)));
-      if (grown !== t.garrison) {
-        nextTerrs[t.id] = {
-          ...t,
-          garrison: grown,
-          units: rebelMilitiaUnits(grown),
-        };
-      }
-      return;
+  const lastEvent = new Map<string, number>();
+  const roll = options.roll || rebellionRoll;
+  for (const t of Object.values(territories)) {
+    if (t.lastRebellionOwnerId === t.ownerId && typeof t.lastRebellionTick === 'number' && t.lastRebellionTick <= tick) {
+      lastEvent.set(t.ownerId, Math.max(lastEvent.get(t.ownerId) ?? -Infinity, t.lastRebellionTick));
     }
+    // Old saves did not have a cooldown marker; use the active uprising date when available.
+    if (t.rebelHeld && typeof t.rebelHeldSinceTick === 'number' && t.rebelHeldSinceTick <= tick) {
+      lastEvent.set(t.ownerId, Math.max(lastEvent.get(t.ownerId) ?? -Infinity, t.rebelHeldSinceTick));
+    }
+  }
+  const canAct = (t: Territory) => tick - (lastEvent.get(t.ownerId) ?? -Infinity) >= REBELLION_NATION_COOLDOWN_DAYS;
+  const safeToTrigger = (t: Territory) => !t.isOccupied && !t.siege && !options.battleTerritoryIds?.has(t.id) &&
+    !(t.stationedArmies || []).some((army) => army.troops > 0);
+  const markEvent = (t: Territory) => {
+    lastEvent.set(t.ownerId, tick);
+    return { lastRebellionTick: tick, lastRebellionOwnerId: t.ownerId };
+  };
 
+  for (const t of Object.values(territories)) {
+    const owner = nations[t.ownerId];
+    if (!owner) continue;
+    if (isRebelHeld(t)) {
+      if (rebellionsEnabled) {
+        const { cap } = computeRebelMilitiaSize(t);
+        const grown = Math.min(cap, Math.round(t.garrison * (1 + REBEL_WEEKLY_GROWTH)));
+        if (grown !== t.garrison) nextTerrs[t.id] = { ...t, garrison: grown, units: rebelMilitiaUnits(grown) };
+      }
+      continue;
+    }
     const isCore = t.coreOwnerId === t.ownerId;
     const welfareRelief = Math.max(0, ((owner.budget?.welfare ?? 15) - 20) * 0.08);
-    const depotRelief =
-      (t.buildings?.supplyDepot ?? 0) * 1.2 +
-      (t.buildings?.courthouse ?? 0) * 1.5;
+    const depotRelief = (t.buildings?.supplyDepot ?? 0) * 1.2 + (t.buildings?.courthouse ?? 0) * 1.5;
     const taxPressure = Math.max(0, ((owner.taxRate ?? 30) - 30) * 0.15);
-
-    let nextUnrest = t.unrest;
-    if (!isCore) {
-      const nonCoreDrift = 4.2 + taxPressure - depotRelief - welfareRelief;
-      const adjustedDrift = adjustOccupiedUnrestDrift(owner, nonCoreDrift);
-      nextUnrest = Math.max(
-        5,
-        Math.min(100, Math.round(t.unrest + adjustedDrift))
-      );
-    } else {
-      const coreDrift = taxPressure - depotRelief - welfareRelief - 2.0;
-      nextUnrest = Math.max(0, Math.min(100, Math.round(t.unrest + coreDrift)));
-    }
-
-    // Wartime-occupied provinces (`isOccupied`) accumulate unrest, but NEVER secede into a separate peacetime rebellion before peace!
-    if (rebellionsEnabled && !isCore && !t.isOccupied && nextUnrest >= REBELLION_UNREST_THRESHOLD) {
-      if (t.garrison >= REBELLION_CRUSH_GARRISON) {
-        const loss = 2500;
-        const survivingRatio = Math.max(0.5, (t.garrison - loss) / t.garrison);
-        nextTerrs[t.id] = {
-          ...t,
-          garrison: Math.max(2000, t.garrison - loss),
-          units: scaleUnitComp(t.units, survivingRatio),
-          unrest: 48,
-        };
-        rebellionEvents.push({
-          territoryId: t.id,
-          territoryName: t.name,
-          ownerId: t.ownerId,
-          restoredOwnerId: t.ownerId,
-          crushed: true,
-        });
-      } else {
-        // Ülkesiz isyan: the province stays legally the sovereign's; insurgents take physical control.
-        nextTerrs[t.id] = applyRebelTakeover(t, tick);
-        uprisingOwnerIds.add(t.ownerId);
-        rebellionEvents.push({
-          territoryId: t.id,
-          territoryName: t.name,
-          ownerId: t.ownerId,
-          restoredOwnerId: t.ownerId,
-          crushed: false,
-        });
-      }
-    } else if (nextUnrest !== t.unrest) {
-      nextTerrs[t.id] = {
-        ...t,
-        unrest: nextUnrest,
-      };
-    }
-  });
-
-  // Contagion: an uprising spreads into adjacent non-core provinces of the same sovereign that are
-  // already seething (unrest >= REBEL_SPREAD_UNREST_THRESHOLD), unless a strong garrison keeps them down.
-  const spreadCandidates = new Set<string>();
-  Object.values(nextTerrs).forEach((t) => {
-    if (!rebellionsEnabled || !isRebelHeld(t)) return;
-    for (const nbId of t.neighbors || []) {
-      if (spreadCandidates.has(nbId)) continue;
-      const nb = nextTerrs[nbId];
-      if (
-        !nb ||
-        isRebelHeld(nb) ||
-        nb.ownerId !== t.ownerId ||
-        nb.coreOwnerId === nb.ownerId ||
-        nb.isOccupied ||
-        nb.siege ||
-        nb.unrest < REBEL_SPREAD_UNREST_THRESHOLD ||
-        nb.garrison >= REBELLION_CRUSH_GARRISON * 0.6
-      ) {
-        continue;
-      }
-      spreadCandidates.add(nbId);
-    }
-  });
-  for (const id of spreadCandidates) {
-    const nb = nextTerrs[id];
-    if (!nb) continue;
-    // The local garrison defects / is driven out; the militia is sized from the province itself.
-    nextTerrs[id] = applyRebelTakeover(nb, tick);
-    uprisingOwnerIds.add(nb.ownerId);
-    rebellionEvents.push({
-      territoryId: id,
-      territoryName: nb.name,
-      ownerId: nb.ownerId,
-      restoredOwnerId: nb.ownerId,
-      crushed: false,
-      spread: true,
-    });
+    const drift = isCore ? taxPressure - depotRelief - welfareRelief - 2 :
+      adjustOccupiedUnrestDrift(owner, 4.2 + taxPressure - depotRelief - welfareRelief);
+    const nextUnrest = Math.max(isCore ? 0 : 5, Math.min(100, Math.round(t.unrest + drift)));
+    if (nextUnrest !== t.unrest) nextTerrs[t.id] = { ...t, unrest: nextUnrest };
   }
 
-  return {
-    updatedTerritories: nextTerrs,
-    rebellionEvents,
-  };
+  if (rebellionsEnabled) {
+    // Sort by stable random score, so object insertion order cannot favour a province.
+    const candidates = Object.values(nextTerrs).filter((t) => nations[t.ownerId] && !t.rebelHeld &&
+      t.coreOwnerId !== t.ownerId && t.unrest >= REBELLION_UNREST_THRESHOLD && safeToTrigger(t))
+      .map((t) => ({ t, score: roll(t.ownerId, t.id, tick, 'uprising') }))
+      .sort((a, b) => a.score - b.score || (a.t.id < b.t.id ? -1 : a.t.id > b.t.id ? 1 : 0));
+    for (const { t, score } of candidates) {
+      if (!canAct(t) || score >= REBELLION_WEEKLY_MAX_CHANCE) continue;
+      // Do not erase small surviving garrisons: an understrength force cannot safely be
+      // converted into rebels. A large force can still crush an attempted uprising.
+      if (t.garrison > 0 && t.garrison < REBELLION_CRUSH_GARRISON) continue;
+      const marker = markEvent(t);
+      const crushed = t.garrison >= REBELLION_CRUSH_GARRISON;
+      if (crushed) {
+        const ratio = (t.garrison - 2500) / t.garrison;
+        nextTerrs[t.id] = { ...t, ...marker, garrison: t.garrison - 2500, units: scaleUnitComp(t.units, ratio), unrest: 48 };
+      } else {
+        nextTerrs[t.id] = { ...applyRebelTakeover(t, tick), ...marker };
+      }
+      rebellionEvents.push({ territoryId: t.id, territoryName: t.name, ownerId: t.ownerId, restoredOwnerId: t.ownerId, crushed });
+    }
+
+    const spreadIds = new Set<string>();
+    for (const t of Object.values(nextTerrs)) {
+      if (!isRebelHeld(t)) continue;
+      for (const id of t.neighbors || []) spreadIds.add(id);
+    }
+    const candidatesForSpread = [...spreadIds].map((id) => nextTerrs[id]).filter((t): t is Territory => Boolean(t) &&
+      !t.rebelHeld && t.coreOwnerId !== t.ownerId && t.unrest >= Math.max(REBEL_SPREAD_UNREST_THRESHOLD, REBELLION_UNREST_THRESHOLD) &&
+      t.garrison <= 0 && safeToTrigger(t) && t.neighbors.some((id) => nextTerrs[id]?.rebelHeld && nextTerrs[id]?.ownerId === t.ownerId))
+      .map((t) => ({ t, score: roll(t.ownerId, t.id, tick, 'spread') }))
+      .sort((a, b) => a.score - b.score || (a.t.id < b.t.id ? -1 : a.t.id > b.t.id ? 1 : 0));
+    for (const { t, score } of candidatesForSpread) {
+      if (!canAct(t) || score >= REBELLION_WEEKLY_MAX_CHANCE) continue;
+      nextTerrs[t.id] = { ...applyRebelTakeover(t, tick), ...markEvent(t) };
+      rebellionEvents.push({ territoryId: t.id, territoryName: t.name, ownerId: t.ownerId, restoredOwnerId: t.ownerId, crushed: false, spread: true });
+    }
+  }
+  return { updatedTerritories: nextTerrs, rebellionEvents };
 }

@@ -608,6 +608,9 @@ export interface Territory {
   rebelHeld?: boolean;
   /** Game day (tick) the insurgents took over, for "X gündür isyanda" readouts and rebel growth. */
   rebelHeldSinceTick?: number;
+  /** Most recent uprising/spread/crushed event, scoped to its sovereign for cooldown and saves. */
+  lastRebellionTick?: number;
+  lastRebellionOwnerId?: string;
   centroid: [number, number]; // [lon, lat]
   neighbors: string[]; // adjacent territory IDs
   siege?: ActiveSiege | null;

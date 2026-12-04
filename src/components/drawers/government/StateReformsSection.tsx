@@ -183,7 +183,7 @@ export const StateReformsSection: React.FC<StateReformsSectionProps> = ({
                   >
                     {enacted
                       ? "Yürürlükte"
-                      : `${ref.costGold}G · ${ref.costResearch} RP`}
+                      : `${ref.costGold}G · ${ref.costResearch} araştırma puanı`}
                   </button>
                 </div>
               );

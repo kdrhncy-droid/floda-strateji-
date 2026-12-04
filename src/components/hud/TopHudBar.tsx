@@ -161,6 +161,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
   useEffect(() => () => clearHoldTimer(), []);
 
   const makeHoldHandlers = (statId: HoldStatPopoverId) => ({
+    'data-fulltext-ignore': '1',
     onMouseEnter: () => setActiveHoldStat(statId),
     onMouseLeave: () => {
       clearHoldTimer();
@@ -750,22 +751,23 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
               <div className="font-display font-bold text-[#f3d47c] text-xs">
                 Teknoloji & Araştırma Dengesi
               </div>
+              <p className="text-[11px] text-[#b9aa90]">Araştırma puanı, teknolojileri açmak için birikir.</p>
               <div className="flex items-center justify-between font-mono-num">
                 <span className="text-[#c4b49a]">Aylık Etkin Araştırma:</span>
                 <span className="font-bold text-emerald-300">
-                  +{playerEconomy.effectiveMonthlyResearch.toFixed(1)} / ay
+                  +{playerEconomy.effectiveMonthlyResearch.toFixed(1)} puan/ay
                 </span>
               </div>
               <div className="flex items-center justify-between font-mono-num">
                 <span className="text-[#c4b49a]">Maksimum Araştırma Dengesi:</span>
                 <span className="font-bold text-[#f0cb75]">
-                  {playerEconomy.maxMonthlyResearchCap.toFixed(1)} / ay
+                  {playerEconomy.maxMonthlyResearchCap.toFixed(1)} puan/ay
                 </span>
               </div>
               <div className="flex items-center justify-between font-mono-num text-[11px]">
                 <span className="text-[#a8997f]">Ham Araştırma Üretimi:</span>
                 <span className="text-[#dfd2bc]">
-                  +{playerEconomy.monthlyResearchGain.toFixed(1)} / ay
+                  +{playerEconomy.monthlyResearchGain.toFixed(1)} puan/ay
                 </span>
               </div>
             </div>
@@ -815,7 +817,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
                 </span>
               </div>
               <p className="text-[11px] text-[#b9aa90] leading-snug pt-0.5 border-t border-[#2e251b]">
-                Yeni ordu kurmak ve muharebe kayıplarını yenilemek için gereken asker adaylarıdır. Dokunarak şehirlere yatırım yapabilirsiniz.
+                Yeni ordu ve uygun birliklerin toparlanması için kullanılır. Aylık artış tahminidir; havuz tavanını aşamaz. Dokunarak şehirlere yatırım yapabilirsiniz.
               </p>
             </div>
           )}

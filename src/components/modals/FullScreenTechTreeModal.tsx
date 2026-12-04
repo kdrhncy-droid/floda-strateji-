@@ -1193,7 +1193,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                   {inspectedTech.name}
                 </h3>
                 <span className="font-mono-num text-[11px] font-extrabold text-amber-300 shrink-0">
-                  {inspectedMeta.totalCost} RP
+                  {inspectedMeta.totalCost} araştırma puanı
                 </span>
               </div>
             </div>
@@ -1225,7 +1225,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                     {inspectedMeta.aot.singleBranchMultiplier > 1
                       ? ` ×${inspectedMeta.aot.singleBranchMultiplier.toFixed(2)} Tek-Dal Yükü (diğer dallardan ${inspectedMeta.aot.singleBranchLead} kademe önde)`
                       : ''}{' '}
-                    = {inspectedMeta.totalCost} RP
+                    = {inspectedMeta.totalCost} araştırma puanı
                   </div>
                 )}
 
