@@ -31,6 +31,7 @@ import {
   resolveNationAiPersonality,
 } from '../seasonSupplyAndAiProfile';
 import { isTerritoryCoastal } from '../worldBuilder';
+import { AI_ARMY_SOFT_TARGET, countAiLandArmies } from './armyConsolidation';
 import { computeNavalBlockadedTerritoryIds } from '../core/combatAndNavalCalc';
 import {
   computeSupplyChokepointImpactMap,
@@ -311,7 +312,7 @@ export function evaluateWartimeAiOperations(params: {
   let actorsScanned = 0;
 
   const recordNewMovement = (mv: ArmyMovement) => {
-    newMovements.push({ ...mv, aiConsolidateSmallOnArrival: true });
+    newMovements.push({ ...mv, aiConsolidateOnArrival: 'all' });
     activeMoveCountByOwner.set(
       mv.ownerId,
       (activeMoveCountByOwner.get(mv.ownerId) || 0) + 1
@@ -1283,7 +1284,9 @@ export function evaluateWartimeAiOperations(params: {
         if (route.reachable && route.hops.length > 0) {
           const firstHopId = route.hops[0];
           const firstHopTerr = nextTerritories[firstHopId];
-          const moveRatio = isPlayerWarAlly
+          const safeInterior = !srcRear.isCapital && srcRear.neighbors.every((id) => nextTerritories[id]?.ownerId === actorId);
+          const overTarget = countAiLandArmies(actorId, Object.values(nextTerritories), [...movements, ...newMovements]) >= AI_ARMY_SOFT_TARGET;
+          const moveRatio = safeInterior && overTarget ? 1 : isPlayerWarAlly
             ? 0.82
             : aggressiveCleanupMode
             ? 0.78
@@ -1292,10 +1295,7 @@ export function evaluateWartimeAiOperations(params: {
 
           writeTerritory(srcRear.id, {
             ...srcRear,
-            garrison: Math.max(
-              isPlayerWarAlly || aggressiveCleanupMode ? 500 : 1200,
-              srcRear.garrison - moveTroops
-            ),
+            garrison: srcRear.garrison - moveTroops,
             units: scaleUnitComp(srcRear.units, 1 - moveRatio),
           });
 

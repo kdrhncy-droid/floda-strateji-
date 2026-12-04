@@ -215,7 +215,6 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
         atk: stats.attack,
         def: stats.defense,
         spd: stats.speed.toFixed(1),
-        dailyUpkeepPer1k: stats.dailyUpkeepPer1k,
         isUnlocked,
         requiredTechName: reqTech?.shortTitle ?? reqTech?.name ?? def.requiredTechId,
         stationed: stationedCount,
@@ -292,6 +291,10 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                 </span>
               </span>
             </div>
+
+            <p className="px-1 text-[10px] leading-tight text-[#cbb999]">
+              Fiyat tür ve ordu nesline göre değişir. Nizami askerler insan gücü harcar; günlük toplam askerî gider: {playerEconomy.militaryUpkeep.toLocaleString("tr-TR")} altın.
+            </p>
 
             {/* Regular vs Mercenary Toggle */}
             <div className="grid grid-cols-2 gap-1 p-0.5 rounded-xl bg-[#0e0b08] border border-[#caa15a]/30">
@@ -474,7 +477,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                         <UnitEraArtworkThumb unitType={row.unitType} gameMode={gameMode} tier={modernizedTier} alt={row.title} className="recruit-compact-art" />
                         <div className="recruit-compact-content">
                           <div className="recruit-compact-heading"><strong>{row.title}</strong><span>{row.groupTitle}</span></div>
-                          <div className="recruit-compact-stats" title={row.roleDesc}>Saldırı {row.atk} · Savunma {row.def} · Hız {row.spd} · Bakım {row.dailyUpkeepPer1k.toFixed(1)}A/g</div>
+                          <div className="recruit-compact-stats" title={row.roleDesc}>Saldırı {row.atk} · Savunma {row.def} · Hız {row.spd}</div>
                           <div className="recruit-compact-actions">
                             {row.regiments.map((reg) => {
                               const affordable = !activeRecruitCity.isOccupied && playerNation.treasury >= reg.gold && playerNation.manpower >= reg.amount;
@@ -561,10 +564,10 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                           <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center">
                             <span className="text-[9px] text-[#a89b84] flex items-center gap-0.5">
                               <Clock className="w-2.5 h-2.5 text-amber-300" />
-                              Eğitim · Bakım
+                              Eğitim
                             </span>
                             <strong className="text-amber-200 text-[10.5px]">
-                              {row.baseDays}g · {row.dailyUpkeepPer1k.toFixed(1)}A
+                              {row.baseDays}g
                             </strong>
                           </div>
                         </div>

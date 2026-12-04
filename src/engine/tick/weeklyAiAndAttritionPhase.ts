@@ -37,6 +37,10 @@ import {
 import { computeNavalBlockadedTerritoryIds } from '../core/combatAndNavalCalc';
 import { computeNationalSupplyCapacity } from '../nationalSupplyEngine';
 import type { TickContext } from './tickContext';
+import { mergeProvinceArmiesInPlace } from '../core/separateArmiesHelpers';
+import { isSimpleAiStack } from '../ai/armyConsolidation';
+
+import { REBELLIONS_ENABLED } from '../rebellionSettings';
 
 /**
  * Weekly (every 7 days) macro AI & world maintenance phase:
@@ -390,11 +394,22 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
     ctx.nationsCloned = true;
   }
 
+  // Consolidate ordinary AI stacks already stranded together, without touching human,
+  // combat, recovery, donated, or named armies. No soldiers are discarded.
+  const battleIds = new Set(ctx.nextBattles.map((battle) => battle.territoryId));
+  for (const territory of Object.values(ctx.nextTerritories)) {
+    if (ctx.humanNationIdSet.has(territory.ownerId) || territory.rebelHeld || territory.siege ||
+        battleIds.has(territory.id) || !territory.ownArmies || territory.ownArmies.length < 2 ||
+        !territory.ownArmies.every(isSimpleAiStack)) continue;
+    ctx.writeTerritory(territory.id, mergeProvinceArmiesInPlace(territory).updatedTerritory);
+  }
+
   // Weekly Unrest Drift & Provincial Rebellions (v1.7.0 Ülkesiz / Barışsız İsyan Sistemi)
   const rebResult = evaluateWeeklyUnrestAndRebellions(
     ctx.nextTerritories,
     ctx.nextNations,
-    nextTick
+    nextTick,
+    REBELLIONS_ENABLED
   );
 
   ctx.nextTerritories = rebResult.updatedTerritories;

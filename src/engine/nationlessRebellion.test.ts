@@ -141,7 +141,7 @@ test('Ülkesiz isyan: rebel-held provinces yield no tax/manpower to the sovereig
   assert.equal(fillColor, REBEL_TERRITORY_COLOR);
 });
 
-test('Ülkesiz isyan: the weekly phase opens no war, clears no truce and spawns no nation', () => {
+test('Geçici isyan yasağı: weekly phase keeps unrest but creates no uprising or war', () => {
   const nations: Record<string, Nation> = {
     PLR: mkFaz3Nation('PLR', { name: 'Osmanlı', capitalTerritoryId: 'CAP' }),
     BYZ: mkFaz3Nation('BYZ', { name: 'Bizans', capitalTerritoryId: 'B1' }),
@@ -169,13 +169,14 @@ test('Ülkesiz isyan: the weekly phase opens no war, clears no truce and spawns 
     newsEvents: [],
     settings: { ...DEFAULT_GAME_SETTINGS, crisisFrequencyDays: 0 as const },
   });
-  assert.equal(out.territories.R.rebelHeld, true);
+  assert.notEqual(out.territories.R.rebelHeld, true);
+  assert.ok(out.territories.R.unrest >= 88);
   assert.equal(out.territories.R.ownerId, 'PLR');
   assert.equal(out.wars.length, 0, 'barışsız: no suppression war object is created');
   assert.equal(out.relations.PLR_BYZ.truceUntilTick, 900, 'no truce is cleared');
   assert.deepEqual(Object.keys(out.nations).sort(), ['BYZ', 'PLR'], 'ülkesiz: no rebel nation appears');
-  assert.ok(out.toasts.some((t) => t.startsWith('İSYAN!') && t.includes('R')), out.toasts.join(' | '));
-  assert.ok(out.newsEvents.some((n) => n.title.startsWith('İSYAN')));
+  assert.ok(!out.toasts.some((t) => t.startsWith('İSYAN!')));
+  assert.ok(!out.newsEvents.some((n) => n.title.startsWith('İSYAN')));
 });
 
 test('Ülkesiz isyan: the sovereign marching in opens a suppression siege; the province returns without war or peace', () => {
@@ -427,4 +428,15 @@ test('toggleAiCommander immediately dispatches rebel suppression during peacetim
     ),
     'Enabling Auto-AI during peacetime must immediately launch rebel suppression movement'
   );
+});
+
+
+test('disabled rebellions do not grow or spread existing rebel provinces', () => {
+  const rebel = mkTerr('R', { rebelHeld: true, coreOwnerId: 'BYZ', garrison: 1000, units: INF(1000), neighbors: ['N'] });
+  const neighbor = mkTerr('N', { coreOwnerId: 'BYZ', unrest: 99, garrison: 100, units: INF(100), neighbors: ['R'] });
+  const result = evaluateWeeklyUnrestAndRebellions({ R: rebel, N: neighbor }, { PLR: mkFaz3Nation('PLR') }, 7, false);
+  assert.equal(result.updatedTerritories.R.garrison, 1000);
+  assert.equal(result.updatedTerritories.R.rebelHeld, true);
+  assert.notEqual(result.updatedTerritories.N.rebelHeld, true);
+  assert.equal(result.rebellionEvents.length, 0);
 });

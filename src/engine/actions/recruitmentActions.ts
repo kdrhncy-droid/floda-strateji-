@@ -44,12 +44,12 @@ export const RECRUIT_GOLD_PER_1K: Record<UnitType, number> =
     {} as Record<UnitType, number>
   );
 
-export const MIXED_2K_BASE_GOLD = 1150;
+export const MIXED_2K_BASE_GOLD = 170;
 
 export function calculateRecruitGoldCost(
   unitType: UnitType | 'MIXED',
   amount: number,
-  nation?: Pick<Nation, 'enactedReforms' | 'unlockedTechs' | 'warExhaustion' | 'civilizationLegacies'> | null,
+  nation?: Pick<Nation, 'enactedReforms' | 'unlockedTechs' | 'warExhaustion' | 'civilizationLegacies' | 'modernizedArmyTier'> | null,
   overrideBaseCost?: number
 ): number {
   const standardBase =
@@ -61,6 +61,8 @@ export function calculateRecruitGoldCost(
       ? overrideBaseCost
       : standardBase;
 
+  // Modernized armies have better equipment and cost more, for humans and AI alike.
+  const qualityMultiplier = 1 + getNationModernizedTier(nation) * 0.15;
   let mult = nation?.enactedReforms?.includes('ref_national_defense_industry')
     ? 0.8
     : 1.0;
@@ -74,7 +76,7 @@ export function calculateRecruitGoldCost(
   const warEx = Math.max(0, Math.min(100, nation?.warExhaustion || 0));
   mult *= 1 + warEx * 0.008;
 
-  return Math.max(60, Math.round(effectiveBase * mult));
+  return Math.max(10, Math.round(effectiveBase * mult * qualityMultiplier));
 }
 
 /**
@@ -119,7 +121,6 @@ export function recruitUnitDomain(params: {
     territoryId,
     unitType,
     amount,
-    baseGoldCost,
     territories,
     nations,
     playerNationId,
@@ -146,7 +147,8 @@ export function recruitUnitDomain(params: {
     };
   }
 
-  const goldCost = calculateRecruitGoldCost(unitType, amount, p, baseGoldCost);
+  // The caller's quote may already include modifiers; recalculate from current state.
+  const goldCost = calculateRecruitGoldCost(unitType, amount, p);
 
   if (p.treasury < goldCost) {
     return { toastMessage: `Yetersiz hazine! (${goldCost.toLocaleString('tr-TR')} Altın gerekli)` };

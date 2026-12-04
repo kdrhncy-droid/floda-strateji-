@@ -1,22 +1,26 @@
 import React, { useEffect, useState } from 'react';
 
-import hudIconGold from '../../assets/images/hud_icon_gold_1796004346601.jpg';
-import hudIconPopulation from '../../assets/images/hud_icon_population_1796004347582.jpg';
-import hudIconTech from '../../assets/images/hud_icon_tech_1796004349341.jpg';
-import hudIconLegacy from '../../assets/images/hud_icon_legacy_1796004348271.jpg';
-import hudIconArmy from '../../assets/images/hud_icon_army_1796004350447.jpg';
-import hudIconManpower from '../../assets/images/hud_icon_manpower_1796004350996.jpg';
+import hudIconGold from '../../assets/images/resource_treasury.jpg';
+import hudIconPopulation from '../../assets/images/resource_population.jpg';
+import hudIconTech from '../../assets/images/resource_research.jpg';
+import hudIconLegacy from '../../assets/images/resource_legacy.jpg';
+import hudIconArmy from '../../assets/images/resource_army.jpg';
+import hudIconManpower from '../../assets/images/resource_manpower.jpg';
+import diploImprove from '../../assets/images/diplomacy_improve.jpg';
+import diploDamage from '../../assets/images/diplomacy_damage.jpg';
+import diploInsult from '../../assets/images/diplomacy_insult.jpg';
+import diploEmbargo from '../../assets/images/diplomacy_embargo.jpg';
 import diploIconWar from '../../assets/images/diplo_icon_war_1796004672479.jpg';
 import diploIconOffensivePact from '../../assets/images/diplo_icon_offensive_pact_1796004672842.jpg';
 import diploIconDefensivePact from '../../assets/images/diplo_icon_defensive_pact_1796004674084.jpg';
 import diploIconTrade from '../../assets/images/diplo_icon_trade_1796004676020.jpg';
 import diploIconNonAggression from '../../assets/images/diplo_icon_non_aggression_1796004678959.jpg';
 import diploIconVassal from '../../assets/images/diplo_icon_vassal_1796004676378.jpg';
-import navIconProvince from '../../assets/images/nav_icon_province_1796005455278.jpg';
-import navIconEconomy from '../../assets/images/nav_icon_economy_1796005457501.jpg';
-import navIconConstruction from '../../assets/images/nav_icon_construction_1796005457917.jpg';
-import navIconDiplomacy from '../../assets/images/nav_icon_diplomacy_1796005460667.jpg';
-import navIconGovernment from '../../assets/images/nav_icon_government_1796005457690.jpg';
+import navIconProvince from '../../assets/images/menu_province.jpg';
+import navIconEconomy from '../../assets/images/menu_economy.jpg';
+import navIconConstruction from '../../assets/images/menu_construction.jpg';
+import navIconDiplomacy from '../../assets/images/menu_diplomacy.jpg';
+import navIconGovernment from '../../assets/images/menu_government.jpg';
 import mapIconReligion from '../../assets/images/map_icon_religion_1796005458881.jpg';
 import mapIconCulture from '../../assets/images/map_icon_culture_1796005463775.jpg';
 import mapIconTerrain from '../../assets/images/map_icon_terrain_1796005462203.jpg';
@@ -34,6 +38,10 @@ export type AoH3PaintedEmblemId =
   | 'legacy'
   | 'army'
   | 'manpower'
+  | 'improve_relations'
+  | 'damage_relations'
+  | 'insult'
+  | 'embargo'
   | 'war'
   | 'offensive_pact'
   | 'defensive_pact'
@@ -62,6 +70,10 @@ export const AOH3_EMBLEM_URLS: Record<AoH3PaintedEmblemId, string> = {
   legacy: hudIconLegacy,
   army: hudIconArmy,
   manpower: hudIconManpower,
+  improve_relations: diploImprove,
+  damage_relations: diploDamage,
+  insult: diploInsult,
+  embargo: diploEmbargo,
   war: diploIconWar,
   offensive_pact: diploIconOffensivePact,
   defensive_pact: diploIconDefensivePact,

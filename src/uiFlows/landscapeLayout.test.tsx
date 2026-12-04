@@ -383,6 +383,12 @@ test('Landscape: TopHudBar and SelectedProvinceBar expose the hooks the landscap
     assert.ok(header, '.hud-header renders (the landscape CSS targets it)');
     const strip = hud.container.querySelector('.hud-header > .aoh3-stat-strip') as HTMLElement | null;
     assert.ok(strip, 'stat strip is a direct child of the HUD header (CSS: display:contents on the first wrapper)');
+    const resourceIcons = Array.from(hud.container.querySelectorAll<HTMLImageElement>('.aoh3-stat-emblem'));
+    assert.equal(resourceIcons.length, 6, 'all six resource illustrations remain mounted');
+    for (const asset of ['treasury', 'population', 'research', 'legacy', 'army', 'manpower']) {
+      assert.ok(resourceIcons.some(icon => icon.src.includes(`resource_${asset}.jpg`)), `${asset} has its own resource icon`);
+    }
+    assert.ok(resourceIcons.every(icon => icon.getAttribute('aria-hidden') === 'true'), 'decorative resource illustrations remain hidden from screen readers');
     assert.ok(countClass(hud.container, 'aoh3-crest-ribbon') >= 1, 'crest ribbon present so the landscape hide rule has a target');
     assert.ok(hud.container.querySelectorAll('.aoh3-stat-sub').length >= 3, 'daily gold / manpower / research sub-labels remain (compact 0.5rem in landscape)');
     const topbtns = Array.from(hud.container.querySelectorAll('.aoh3-topbtn')) as HTMLElement[];

@@ -1,3 +1,4 @@
+import { REBELLIONS_ENABLED } from '../../../engine/rebellionSettings';
 import React from 'react';
 import {
   AlertTriangle,
@@ -657,7 +658,7 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
               className="min-h-[58px] px-2 py-1.5 rounded-xl bg-[#1b1510] hover:bg-[#271f17] border border-[#caa15a]/40 text-[#f3ead7] text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer"
             >
               <AoH3PaintedEmblem
-                id="non_aggression"
+                id="improve_relations"
                 size="sm"
                 fallback={<Handshake className="w-4 h-4 shrink-0 text-[#e0b86e]" />}
               />
@@ -675,7 +676,7 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
               className="min-h-[58px] px-2 py-1.5 rounded-xl bg-rose-950/40 hover:bg-rose-900/55 border border-rose-500/40 text-rose-200 text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer"
             >
               <AoH3PaintedEmblem
-                id="aggressive_threat"
+                id="damage_relations"
                 size="sm"
                 fallback={<TrendingDown className="w-4 h-4 shrink-0 text-rose-300" />}
               />
@@ -693,7 +694,7 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
               className="min-h-[58px] px-2 py-1.5 rounded-xl bg-rose-950/45 hover:bg-rose-900/55 border border-rose-500/40 text-rose-200 text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer"
             >
               <AoH3PaintedEmblem
-                id="war"
+                id="insult"
                 size="sm"
                 fallback={<Flame className="w-4 h-4 shrink-0 text-rose-300" />}
               />
@@ -1059,10 +1060,11 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
             <button
               type="button"
               data-testid={`diplo-spy-revolt-${summary.nation.id}`}
+              disabled={!REBELLIONS_ENABLED}
               onClick={() =>
                 onDiplomaticAction(summary.nation.id, 'ESPIONAGE_INCITE_REVOLT')
               }
-              title="İsyan Kışkırt (30 DP · 260 Altın)"
+              title={REBELLIONS_ENABLED ? 'İsyan Kışkırt (30 DP · 260 Altın)' : 'İsyanlar geçici olarak devre dışı'}
               className="min-h-[46px] px-2 py-1.5 rounded-xl bg-[#19130e] hover:bg-[#251c14] border border-[#c89d54]/30 text-[10.5px] font-bold text-[#f3ead7] flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer"
             >
               <span className="inline-flex items-center gap-1 truncate max-w-full">
@@ -1070,7 +1072,7 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
                   name="revolt"
                   className="w-3 h-3 text-[#e0b86e] shrink-0"
                 />
-                <span>İsyan Kışkırt</span>
+                <span>{REBELLIONS_ENABLED ? 'İsyan Kışkırt' : 'İsyan kapalı'}</span>
               </span>
               <span className="font-mono-num text-[9.5px] text-[#e0b86e]">
                 260A
