@@ -24,6 +24,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
     dateLabel: 'Aralık 2026',
     isCurrent: true,
     highlights: [
+      'Medeniyet Şartları: Geçici işgaller kalıcı sahiplikten ayrı gösterilir; şekillendirmeyi engelleyen hazine ve diğer tüm koşullar ekranda açıklanır.',
       'Başlangıçta Agresif Genişleme: Yeni senaryolarda devletler geçmiş fetih cezası eklenmeden sıfır agresif genişleme ile başlar. Savaş ilanı ve fetih gibi oyun içi eylemler artışa yol açmaya devam eder; eski kayıtlar değiştirilmez.',
       'Denizaşırı İkmal: Dost/coğrafi olarak erişilebilir limanda duran donanma, güvenli deniz yolu ve başkente bağlı liman varsa dost eyaletlerde konuşlu orduyu destekler; düşman ablukası hattı keser. Ortak savaş cephesinde kara ikmali de mümkün.',
       'Miras Dengesi: Aylık bina mirasının ilk 15 puanı tam, üzerindeki kısmı %25 oranında sayılır; başkent yatırımı ve bina dışı kaynaklar bu azalmadan etkilenmez.',
