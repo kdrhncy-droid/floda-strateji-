@@ -75,11 +75,11 @@ export const WarDeclarationModal: React.FC<WarDeclarationModalProps> = ({
     [target?.id, playerNationId, nations, relations, territories]
   );
 
-  // Player's selectable allies (Offensive, Defensive, Allied, or Vassal)
+  // Only offensive allies, legacy full alliances and vassals can join an attack.
   const playerAllies = useMemo(() => {
     if (!target) return [];
     const seen = new Set<string>();
-    const list: { nation: Nation; kind: 'OFFENSIVE' | 'DEFENSIVE' | 'VASSAL'; autoChecked: boolean }[] = [];
+    const list: { nation: Nation; kind: 'OFFENSIVE' | 'VASSAL'; autoChecked: boolean }[] = [];
 
     for (const rel of Object.values(relations)) {
       if (rel.nationA !== playerNationId && rel.nationB !== playerNationId) continue;
@@ -93,9 +93,6 @@ export const WarDeclarationModal: React.FC<WarDeclarationModalProps> = ({
       if (rel.allianceType === 'OFFENSIVE' || (rel.isAllied && !rel.allianceType)) {
         seen.add(otherId);
         list.push({ nation: other, kind: 'OFFENSIVE', autoChecked: true });
-      } else if (rel.allianceType === 'DEFENSIVE') {
-        seen.add(otherId);
-        list.push({ nation: other, kind: 'DEFENSIVE', autoChecked: false });
       }
     }
 
@@ -325,9 +322,7 @@ export const WarDeclarationModal: React.FC<WarDeclarationModalProps> = ({
                   const kindLabel =
                     entry.kind === 'VASSAL'
                       ? 'Vasal'
-                      : entry.kind === 'OFFENSIVE'
-                      ? 'Tam İttifak'
-                      : 'Savunma Paktı';
+                      : 'Tam İttifak';
                   return (
                     <label
                       key={entry.nation.id}

@@ -2443,7 +2443,7 @@ test('E2E UI Flow 15 (Adım 2): Minimap Annual Newspaper Notification Badge + Pr
   await stackView.unmount();
 
   // 2. SelectedProvinceBar renders 3-card visual army composition strip (Infantry, Cavalry/Armor, Siege/Artillery)
-  const capTerr = s0.territories['792'];
+  const capTerr = { ...s0.territories['792'], garrison: 1000, units: { infantry: 1000, armor: 0, airDrone: 0 } };
   const barView = await mountComponent(
     React.createElement(SelectedProvinceBar, {
       territory: capTerr,
@@ -2474,6 +2474,21 @@ test('E2E UI Flow 15 (Adım 2): Minimap Annual Newspaper Notification Badge + Pr
   assert.ok(barView.container.querySelector('[data-testid="province-unit-card-armor"]'));
   assert.ok(barView.container.querySelector('[data-testid="province-unit-card-air_drone"]'));
   await barView.unmount();
+
+  const emptyTerr = { ...capTerr, garrison: 0, units: { infantry: 0, armor: 0, airDrone: 0 }, stationedArmies: [] };
+  const emptyBarView = await mountComponent(
+    React.createElement(SelectedProvinceBar, {
+      territory: emptyTerr, playerNationId: '792', nations: s0.nations,
+      territories: { ...s0.territories, [emptyTerr.id]: emptyTerr }, relations: s0.relations,
+      wars: s0.wars, gameMode: s0.gameMode, fogOfWarEnabled: false,
+      armyOrderSourceId: null, moveRatio: 1, onSetMoveRatio: () => {},
+      onStartArmyOrder: () => {}, onQuickRecruitInfantry: () => {},
+      onSelectTerritory: () => {}, onOpenFullDrawer: () => {}, onClear: () => {},
+    })
+  );
+  assert.equal(emptyBarView.container.querySelector('[data-testid="province-army-composition-strip"]'), null);
+  assert.match(emptyBarView.container.textContent || '', /Asker yok/);
+  await emptyBarView.unmount();
 
   // 3. NationDiplomacyModal Overview tab shows painted emblem tiles for Legacy (X/80) and Aggressive Expansion (%X)
   useGameStore.setState((st) => ({
@@ -3214,6 +3229,26 @@ test('E2E UI Flow 19: New Game Step 3 Harita/Liste toggle with search highlighti
   assert.match(declAlliesBox.textContent || '', /Venedik/);
   assert.match(declAlliesBox.textContent || '', /Savunma Paktı/);
   await warDecl.unmount();
+
+  const attackerAllies = {
+    ...nations,
+    AZE: { ...nations['380'], id: 'AZE', name: 'Azerbaycan' },
+    OFF: { ...nations['380'], id: 'OFF', name: 'Taarruz Müttefiki' },
+  };
+  const attackerRelations = {
+    ...relations,
+    [relationKey('792', 'AZE')]: { ...relations[rKey], nationA: '792', nationB: 'AZE', isAllied: true },
+    [relationKey('792', 'OFF')]: { ...relations[rKey], nationA: '792', nationB: 'OFF', isAllied: true, allianceType: 'OFFENSIVE' },
+  };
+  const attackDecl = await mountComponent(React.createElement(WarDeclarationModal, {
+    targetNationId: '300', playerNationId: '792', nations: attackerAllies,
+    territories, relations: attackerRelations, wars: [], warJustifications: [], tick: 10,
+    onClose: () => {}, onStartWarJustification: () => {}, onOpenCasusBelliChoice: () => {},
+    onCancelWarJustification: () => {},
+  }));
+  assert.equal(attackDecl.container.querySelector('[data-testid="call-ally-checkbox-AZE"]'), null);
+  assert.ok(attackDecl.container.querySelector('[data-testid="call-ally-checkbox-OFF"]'));
+  await attackDecl.unmount();
 
   // 2. WarMoveConfirmationModal
   const warMove = await mountComponent(

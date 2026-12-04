@@ -345,6 +345,22 @@ test('ConstructionDrawer opens dedicated city picker on click and triggers batch
       'Bottom city list must be removed from Catalog view'
     );
 
+    // The info panel explains the real effects without opening construction or changing selection.
+    const infoBtn = factoryBtn.parentElement?.querySelector('button[aria-label$="detay bilgisi"]') as HTMLButtonElement | null;
+    assert.ok(infoBtn);
+    await act(async () => { infoBtn.click(); });
+    const info = container.querySelector('[data-testid="construction-info-bld:factory"]');
+    assert.ok(info);
+    assert.match(info.textContent || '', /Ne işe yarar/);
+    assert.match(info.textContent || '', /üretim hesabını/);
+    assert.match(info.textContent || '', /Şartlar/);
+    assert.match(info.textContent || '', /Bakım/);
+    assert.match(info.textContent || '', /Yerel üretim/);
+    assert.match(info.textContent || '', /net hazine geliri değildir/);
+    assert.equal(container.querySelector('[data-testid="construction-city-picker-view"]'), null);
+    await act(async () => { infoBtn.click(); });
+    assert.equal(container.querySelector('[data-testid="construction-info-bld:factory"]'), null);
+
     // 2. Normal click opens dedicated City Selection view
     await act(async () => {
       factoryBtn.click();

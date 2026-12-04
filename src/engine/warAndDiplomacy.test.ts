@@ -6087,3 +6087,34 @@ test('Peace Overhaul: territory-only score, strict >=90% territory gate (player 
 
 
 
+
+test('defensive pacts never join offensive wars even when explicitly selected, but defend against attacks', () => {
+  const nations: Record<string, Nation> = {
+    TUR: mkFaz3Nation('TUR'), AZE: mkFaz3Nation('AZE'), RUS: mkFaz3Nation('RUS'),
+    OFF: mkFaz3Nation('OFF'), VAS: mkFaz3Nation('VAS', { vassalOf: 'TUR' }),
+  };
+  const base = { score: 80, isAllied: true, hasNonAggression: false, hasTradeAgreement: false, hasEmbargo: false, hasMilitaryAccess: false, truceUntilTick: 0 };
+  const relations: Record<string, DiplomaticRelation> = {
+    TUR_AZE: { ...base, nationA: 'TUR', nationB: 'AZE', allianceType: 'DEFENSIVE' },
+    TUR_OFF: { ...base, nationA: 'TUR', nationB: 'OFF', allianceType: 'OFFENSIVE' },
+    TUR_VAS: { ...base, nationA: 'TUR', nationB: 'VAS', allianceType: 'DEFENSIVE' },
+  };
+  const attack = resolveWarParticipants('TUR', 'RUS', relations, nations, ['AZE', 'OFF', 'VAS']);
+  assert.deepEqual(attack.attackers.sort(), ['OFF', 'TUR', 'VAS']);
+  assert.ok(!attack.offensiveAlliesCalled.includes('AZE'));
+  const automaticAttack = resolveWarParticipants('TUR', 'RUS', relations, nations);
+  assert.ok(!automaticAttack.attackers.includes('AZE'));
+  const defense = resolveWarParticipants('RUS', 'TUR', relations, nations);
+  assert.ok(defense.defenders.includes('AZE'));
+  assert.ok(defense.defenders.includes('OFF'));
+  assert.ok(defense.defenders.includes('VAS'));
+  const warPatch = executeDiplomaticActionDomain({
+    targetNationId: 'RUS', action: 'DECLARE_WAR', playerNationId: 'TUR',
+    totalPlayerGarrison: 5000, tick: 200, gameMode: 'EMPIRES_1440', nations,
+    territories: {}, relations: { ...relations, RUS_TUR: { ...base, nationA: 'TUR', nationB: 'RUS', score: -80, isAllied: false } },
+    wars: [], movements: [], newsEvents: [], calledAllyIds: ['AZE', 'OFF'],
+  });
+  assert.ok(warPatch.wars?.[0], warPatch.toast);
+  assert.ok(!warPatch.wars[0].attackers.includes('AZE'));
+  assert.ok(warPatch.wars[0].attackers.includes('OFF'));
+});

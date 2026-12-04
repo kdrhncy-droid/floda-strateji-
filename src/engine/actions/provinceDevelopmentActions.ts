@@ -1,3 +1,4 @@
+import { calculateBuildingConstructionDays, getBuildingDurationMultiplier } from '../constructionDuration';
 import {
   BuildingType,
   CrisisEventDefinition,
@@ -208,8 +209,6 @@ export function upgradeBuildingDomain(params: {
     return { toastMessage: `Bu binanın inşası zaten devam ediyor (%${pct} tamamlandı).` };
   }
 
-  const advMods = computeTechAdvantageModifiers(p);
-  const legMods = computeCivilizationLegacyModifiers(p);
   const cost = computeBuildingUpgradeCost(def.baseCost, currentLvl, p);
   const legacyCost = computeBuildingLegacyCost(building, currentLvl);
   const availableLegacy = getNationLegacyPoints(p);
@@ -223,11 +222,7 @@ export function upgradeBuildingDomain(params: {
   }
 
   // Constructions are major multi-month / multi-hundred-day strategic projects (120–480+ days)
-  const baseBuildDays = Math.max(110, (def.baseBuildDays ?? 145) + currentLvl * 65);
-  let durationMult = advMods.buildDurationMult * legMods.buildDurationMult;
-  if (p.unlockedTechs?.includes('adm_3b')) durationMult *= 0.82;
-  if (p.unlockedTechs?.includes('eco_11b')) durationMult *= 0.9;
-  const totalDays = Math.max(60, Math.round(baseBuildDays * durationMult));
+  const totalDays = calculateBuildingConstructionDays(def.baseBuildDays, currentLvl, getBuildingDurationMultiplier(p));
 
   sound.playBuild();
   return {
@@ -1015,11 +1010,7 @@ export function batchUpgradeBuildingDomain(params: {
   let totalLegacySpent = 0;
   const nextTerritories = { ...territories };
   const ts = Date.now();
-  const advMods = computeTechAdvantageModifiers(p);
-  const legMods = computeCivilizationLegacyModifiers(p);
-  let durationMult = advMods.buildDurationMult * legMods.buildDurationMult;
-  if (p.unlockedTechs?.includes('adm_3b')) durationMult *= 0.82;
-  if (p.unlockedTechs?.includes('eco_11b')) durationMult *= 0.9;
+  const durationMult = getBuildingDurationMultiplier(p);
 
   for (let idx = 0; idx < eligible.length; idx++) {
     const t = eligible[idx];
@@ -1032,8 +1023,7 @@ export function batchUpgradeBuildingDomain(params: {
     totalSpent += cost;
     totalLegacySpent += legCost;
     startedCount++;
-    const baseBuildDays = Math.max(110, (def.baseBuildDays ?? 145) + currentLvl * 65);
-    const totalDays = Math.max(60, Math.round(baseBuildDays * durationMult));
+    const totalDays = calculateBuildingConstructionDays(def.baseBuildDays, currentLvl, durationMult);
     nextTerritories[t.id] = {
       ...t,
       constructionQueue: [

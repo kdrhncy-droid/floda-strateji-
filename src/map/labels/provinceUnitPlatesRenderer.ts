@@ -402,7 +402,7 @@ export function drawProvinceArmyPlates(params: {
         isAlliedNation(st.ownerId))
   );
   const hasStationedArmies = stationedList.length > 0;
-  if (!(garrison > 0 || isSelected || hasStationedArmies)) {
+  if (!(garrison > 0 || hasStationedArmies)) {
     return null;
   }
 
@@ -445,7 +445,7 @@ export function drawProvinceArmyPlates(params: {
           zoomK >= armyThresholds.foreignArmyMinZoom));
   if (
     canShowLocalGarrison &&
-    (garrison > 0 || (isSelected && !hasStationedArmies))
+    garrison > 0
   ) {
     if (isRebelProvince && garrison > 0) {
       platesToDraw.push({

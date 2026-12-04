@@ -307,7 +307,7 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
                   }`}
                 >
                   {hasSelectedIntel
-                    ? formatTroopsShort(selectedTerritory.garrison)
+                    ? selectedTerritory.garrison > 0 ? formatTroopsShort(selectedTerritory.garrison) : "Yok"
                     : "?"}
                 </div>
               </div>

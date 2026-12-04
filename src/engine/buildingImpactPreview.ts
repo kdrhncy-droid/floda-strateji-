@@ -42,3 +42,26 @@ export const BUILDING_PURPOSE: Record<BuildingType, string> = {
   nationalMuseum: 'Medeniyet mirası ve araştırma',
   capitalPalace: 'Başkent idaresi ve medeniyet mirası',
 };
+
+/** Player-facing descriptions based on active simulation effects, not legacy catalog effectSummary strings. */
+export const BUILDING_DETAILS: Record<BuildingType, string> = {
+  factory: 'Eyaletin üretim hesabını ve kaynak yatırım çarpanını yükseltir. Elde edilen değer doğrudan net hazine geliri değildir.',
+  barracks: 'Ülkenin insan gücü havuzu ve insan gücü kazanımına katkı sağlar. Katkı eyaletin asimilasyon durumundan ve ülke çarpanlarından etkilenir.',
+  armyHearth: 'Bu şehirdeki ordunun bakım indirimini ve asker eğitimi hızını artırır. Eğitim süresi ve bakım indirimleri ayrı üst sınırlara tabidir.',
+  fortress: 'Şehir savunmasına ve kuşatma direncine katkı sağlar. Savunma etkisi surların mevcut durumuna da bağlıdır.',
+  artilleryFoundry: 'Yerel üretime ve topçu gücüne katkı sağlar; ülkedeki dökümhaneler kuşatma hızını da artırır. Muharebe ve kuşatma bonuslarında üst sınırlar vardır.',
+  courthouse: 'İşgal altında olmayan eyalette huzursuzluğu azaltmaya ve asimilasyonu hızlandırmaya yardımcı olur. Ülkenin bina ve idare gideri hesabını da etkiler.',
+  roadNetwork: 'Eyaletin üretimine ve kaynak yatırımına katkı sağlar; ticaret koridoru ağırlığını ve orduların yürüyüşünü etkiler.',
+  school: 'Araştırma üretimine ve kaynak yatırımına katkı sağlar; şehirdeki asimilasyonu hızlandırır.',
+  highSchool: 'Araştırma üretimine, yerel üretime ve kaynak yatırımına katkı sağlar.',
+  university: 'Araştırma üretimine, kaynak yatırımına ve aylık medeniyet mirasına katkı sağlar.',
+  observatory: 'Araştırma üretimine, kaynak yatırımına ve aylık medeniyet mirasına katkı sağlar.',
+  capitalPalace: 'Başkentte medeniyet mirası üretir; araştırma, yerel kalkınma ve ülkenin idare gideri hesabına katkı sağlar.',
+  monument: 'Aylık medeniyet mirası ve araştırmaya katkı sağlar; işgal altında olmayan şehirde huzursuzluğun azalmasına yardımcı olur.',
+  nationalMuseum: 'Aylık medeniyet mirası, araştırma ve yerel üretime katkı sağlar.',
+  tradeHub: 'Kaynak yatırımına katkı sağlar ve ticaret koridorlarındaki pay hesabını etkiler.',
+  supplyDepot: 'İkmal kapasitesine katkı sağlar; seviyesi başına ikmal kesintisine dayanma süresini 2 gün uzatır. Huzursuzluk ve yerel kalkınmaya da katkısı vardır.',
+  shipyard: 'Kıyıda donanma gemisi üretimi için gereklidir; ticaret koridoruna, kaynak yatırımına ve kıyı savunmasına katkı sağlar.',
+  mint: 'Kaynak yatırımına ve ülkenin mali hesaplarına katkı sağlar; inşa sonrası net gelir diğer gider ve çarpanlara bağlıdır.',
+  granary: 'İnsan gücü havuzu, nüfus artışı ve kaynak yatırımına katkı sağlar. Gerçek katkı eyalet ve ülke koşullarına bağlıdır.',
+};

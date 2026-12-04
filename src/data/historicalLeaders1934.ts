@@ -40,7 +40,7 @@ export const HISTORICAL_LEADERS_1934: Record<string, HistoricalRulerTemplate[]> 
     {
       name: 'Adolf Hitler',
       title: 'Şansölye',
-      dynastyName: 'Nazi İmparatorluğu',
+      dynastyName: 'Nazi Almanyası',
       startAge: 44,
       admin: 4,
       diplomacy: 3,
@@ -50,7 +50,7 @@ export const HISTORICAL_LEADERS_1934: Record<string, HistoricalRulerTemplate[]> 
     {
       name: 'Karl Dönitz',
       title: 'Devlet Başkanı',
-      dynastyName: 'Nazi İmparatorluğu',
+      dynastyName: 'Nazi Almanyası',
       startAge: 48,
       admin: 4,
       diplomacy: 4,

@@ -581,7 +581,12 @@ function runAiNavalManagement(
     );
     if (enemyCoastal.length === 0) continue;
 
-    const fleet = myFleets[0];
+    // Keep fleets already on blockade in place, while allowing another idle
+    // fleet to deploy rather than letting the first one monopolize AI orders.
+    const fleet = myFleets.find((f) => !enemyCoastal.some((port) =>
+      Math.hypot(port.centroid[0] - f.coords[0], port.centroid[1] - f.coords[1]) <= 3.2
+    ));
+    if (!fleet) continue;
     enemyCoastal.sort(
       (a, b) =>
         Math.hypot(a.centroid[0] - fleet.coords[0], a.centroid[1] - fleet.coords[1]) -

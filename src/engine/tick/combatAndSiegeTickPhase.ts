@@ -724,6 +724,11 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
     if (!terr || !terr.siege) return;
     if (activeBattleTerritoryIds.has(terr.id)) return; // Paused while relief battle rages
     const siege = terr.siege;
+    // A depleted siege cannot capture a city or initiate a relief battle.
+    if (siege.attackerTroops <= 0) {
+      ctx.writeTerritory(terr.id, { ...terr, siege: null });
+      return;
+    }
     const attackerNation = ctx.nextNations[siege.attackerId];
     const defenderNation = ctx.nextNations[siege.defenderId];
     // v1.7.0 Ülkesiz isyan: a suppression siege is valid only while the province is insurgent-held

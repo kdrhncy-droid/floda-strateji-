@@ -12,7 +12,7 @@ import {
 import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
 import { BuildingType, Territory } from '../../types/game';
 import { CommandDrawersProps } from './drawerTypes';
-import { BUILDINGS, getBuildingDisplayName } from '../../data/world2026Data';
+import { BUILDINGS, getBuildingDisplayName, getTechTreeForMode } from '../../data/world2026Data';
 import {
   SPECIALTY_PRODUCTION_OPTIONS,
   SpecialtyProductionOption,
@@ -23,8 +23,9 @@ import {
   HOLD_BUILD_DURATION_MS,
 } from '../../engine/constructionBatchHelper';
 import { isTerritoryCoastal } from '../../engine/worldBuilder';
-import { BUILDING_PURPOSE, previewLocalBuildingImpact } from '../../engine/buildingImpactPreview';
+import { BUILDING_DETAILS, BUILDING_PURPOSE, previewLocalBuildingImpact } from '../../engine/buildingImpactPreview';
 import { BUILDING_MAINTENANCE_GOLD_PER_LEVEL } from '../../engine/simulationEngine';
+import { calculateBuildingConstructionDays, getBuildingDurationMultiplier } from '../../engine/constructionDuration';
 import { computeTechAdvantageModifiers } from '../../engine/researchAndAdvantagesEngine';
 import {
   computeBuildingLegacyCost,
@@ -152,6 +153,7 @@ function getCityBeforeAfterGain(
 
 export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
   playerNation,
+  selectedTerritory,
   territories,
   onUpgradeBuilding,
   onBatchUpgradeBuilding,
@@ -224,13 +226,10 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
     return m;
   }, [playerNation.unlockedTechs, advMods.buildCostMult, legMods.buildCostMult]);
 
-  const buildDurationMult = useMemo(() => {
-    let durMult = advMods.buildDurationMult * legMods.buildDurationMult;
-    const techs = playerNation.unlockedTechs || [];
-    if (techs.includes('adm_3b')) durMult *= 0.82;
-    if (techs.includes('eco_11b')) durMult *= 0.9;
-    return durMult;
-  }, [playerNation.unlockedTechs, advMods.buildDurationMult, legMods.buildDurationMult]);
+  const buildDurationMult = useMemo(
+    () => getBuildingDurationMultiplier(playerNation),
+    [playerNation]
+  );
 
   const getBuildingCostAndDays = (
     defBaseCost: number,
@@ -241,8 +240,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
       80,
       Math.round(defBaseCost * Math.pow(1.35, currentLvl) * buildCostMult)
     );
-    const baseBuildDays = Math.max(110, (defBaseBuildDays || 145) + currentLvl * 65);
-    const totalDays = Math.max(70, Math.round(baseBuildDays * buildDurationMult));
+    const totalDays = calculateBuildingConstructionDays(defBaseBuildDays, currentLvl, buildDurationMult);
     return { cost, totalDays };
   };
 
@@ -256,7 +254,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
       id: `bld:${b.id}`,
       buildingType: b.id,
       title: getBuildingDisplayName(b, gameMode) || b.id,
-      description: `${BUILDING_PURPOSE[b.id]}. Etkiler eyalet ve ülke koşullarına bağlıdır.`,
+      description: BUILDING_DETAILS[b.id],
       numericBonuses: [BUILDING_PURPOSE[b.id]],
       categories: BUILDING_CATEGORY_MAP[b.id] || ['ECONOMY'],
       baseCost: b.baseCost,
@@ -275,7 +273,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
         id: `spec:${opt.id}`,
         option: opt,
         title: opt.name,
-        description: opt.description,
+        description: `Tamamlandığında temel GSYİH +${opt.gdpBonus} ve ${getBuildingDisplayName(BUILDINGS.find((b) => b.id === opt.buildingBoost)!, gameMode)} için +1 seviye sağlar. Yerel üretimdeki değişim şehre bağlıdır.`,
         numericBonuses: [
           `Temel GSYİH: +${opt.gdpBonus}`,
           'Eyalet etkisi şehre göre değişir',
@@ -755,7 +753,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                   : item.baseCost;
               const displayDays =
                 item.kind === 'BUILDING'
-                  ? Math.max(70, Math.round(item.baseBuildDays * buildDurationMult))
+                  ? calculateBuildingConstructionDays(item.baseBuildDays, 0, buildDurationMult)
                   : item.baseBuildDays;
               const isInfoOpen = expandedInfoId === item.id;
               const isHoldingThis = holdState?.itemId === item.id;
@@ -960,8 +958,24 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                   </button>
 
                   {isInfoOpen && (
-                    <div className="px-3 py-2 border-t border-[#caa15a]/25 bg-[#100d09] text-[11px] text-[#d4c7b0] leading-snug">
-                      {item.description}
+                    <div data-testid={`construction-info-${item.id}`} className="px-3 py-2 border-t border-[#caa15a]/25 bg-[#100d09] text-[11px] text-[#d4c7b0] leading-snug space-y-1.5">
+                      <p><strong className="text-[#f3ead7]">Ne işe yarar: </strong>{item.description}</p>
+                      {item.kind === 'BUILDING' && (
+                        <>
+                          <p><strong className="text-[#f3ead7]">Şartlar: </strong>
+                            {item.requiresCapital ? 'Yalnızca başkent. ' : item.requiresCoastal ? 'Yalnızca kıyı eyaleti. ' : 'Uygun, işgal altında olmayan eyalet. '}
+                            {item.requiredTechId ? `Gerekli teknoloji: ${getTechTreeForMode(gameMode).find((tech) => tech.id === item.requiredTechId)?.name || item.requiredTechId}. ` : ''}
+                            Azami seviye {item.maxLevel}.
+                          </p>
+                          <p><strong className="text-[#f3ead7]">Bakım: </strong>Her yeni seviye için {BUILDING_MAINTENANCE_GOLD_PER_LEVEL[item.buildingType].toLocaleString('tr-TR')} A/gün temel bakım; ülke çapındaki indirimler nihai gideri değiştirir.</p>
+                          {selectedTerritory?.ownerId === playerNation.id && (
+                            <p><strong className="text-[#f3ead7]">{cleanProvinceName(selectedTerritory.name)} (tahmin): </strong>
+                              {getCityBeforeAfterGain(item, selectedTerritory, playerNation, (selectedTerritory.buildings?.[item.buildingType] || 0) >= item.maxLevel)}. Bu üretim, net hazine geliri değildir; kurulabilirlik şehir seçiminde kontrol edilir.
+                            </p>
+                          )}
+                        </>
+                      )}
+                      <p>Şehir seçimi ekranında ücret, süre ve varsa miras bedeli gösterilir.</p>
                     </div>
                   )}
                 </div>
@@ -1060,7 +1074,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
             >
             <div data-testid="construction-cost-explanation" className="text-[10px] leading-snug text-[#c7b9a2] px-1 space-y-1">
               <p>Tek seferlik bedel: altın (A), varsa miras puanı (M). İnşaat tamamlanınca her yeni seviye için temel bakım: <strong className="text-[#f3d285]">{BUILDING_MAINTENANCE_GOLD_PER_LEVEL[activeItem.kind === 'BUILDING' ? activeItem.buildingType : activeItem.option.buildingBoost].toLocaleString('tr-TR')} A/gün</strong>.</p>
-              <p>Bu bakım indirim öncesidir; adliye, saray ve idare teknolojileri ülke giderini değiştirebilir. Yerel üretim tahmini net altın geliri değildir; vergi, asimilasyon ve diğer etkiler dahil değildir.</p>
+              <p>Süre, sırada bekleme hariçtir. Bu bakım indirim öncesidir; adliye, saray ve idare teknolojileri ülke giderini değiştirebilir. Yerel üretim tahmini net altın geliri değildir; vergi, asimilasyon ve diğer etkiler dahil değildir.</p>
             </div>
               {cityRows.length === 0 ? (
                 <div className="p-4 rounded-xl bg-[#17120d] border border-[#caa15a]/25 text-center text-xs text-[#b8a990]">

@@ -70,3 +70,19 @@ test('1934 Germany stationary, marching and besieging armies use national color 
   drawProvinceSiegePlate({ ctx: siege.ctx, territory: besieged, nations: world.nations, playerNationId: '276', sx: 200, sy: 200, namePlaced: false, placedBoxes: [] });
   assertGermanPlate(siege);
 });
+
+test('selecting an empty province never draws a zero-soldier army counter', () => {
+  const world = initializeWorld2026('WW2_1934');
+  const capital = world.territories['276'];
+  const blank = { ...capital, garrison: 0, units: { infantry: 0, armor: 0, airDrone: 0 }, stationedArmies: [] };
+  const canvas = captureCanvas();
+  const result = drawProvinceArmyPlates({
+    ctx: canvas.ctx, territory: blank, nations: world.nations, relations: {}, playerNationId: '276',
+    mapMode: 'POLITICAL', sx: 200, sy: 200, zoomK: 8, namePlaced: false, isSelected: true,
+    isPlayerTerritory: true, isEnemy: false, isAlliedOrVassal: false, hasIntel: true,
+    armyThresholds: { playerArmyMinZoom: 1, enemyBorderArmyMinZoom: 1, foreignArmyMinZoom: 1 },
+    isAlliedNation: () => false, placedBoxes: [],
+  });
+  assert.equal(result, null);
+  assert.equal(canvas.text.length, 0);
+});
