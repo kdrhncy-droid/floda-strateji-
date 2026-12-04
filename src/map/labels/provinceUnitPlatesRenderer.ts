@@ -1,5 +1,5 @@
-import { armyPlateBackground, armyPlateTone } from './armyPlateStyle';
-import { drawArmyFlagShield } from './armyFlagShield';
+import { armyPlateTone } from './armyPlateStyle';
+import { drawArmyCounter } from './armyCounterRenderer';
 import { RESOURCE_INFO } from '../../data/world2026Data';
 import {
   DiplomaticRelation,
@@ -229,34 +229,14 @@ export function drawProvinceSiegePlate(params: {
   ctx.translate(sx, siegeBadgeY);
   ctx.scale(unitScale, unitScale);
 
-  // Besieging army plate (attacker flag + troop count, matching normal map army badges)
-  ctx.fillStyle = armyPlateBackground(siegeAttacker?.color);
-  ctx.strokeStyle = isPlayerBesieging
-    ? 'rgba(245, 158, 11, 0.9)'
-    : 'rgba(244, 63, 94, 0.85)';
-  ctx.lineWidth = 1.25;
-  ctx.beginPath();
-  ctx.roundRect(bx, by, plateW, plateH, 4);
-  ctx.fill();
-  ctx.stroke();
-
-  drawArmyFlagShield(
-    ctx,
-    bx + 2,
-    by + 2,
-    18,
-    plateH - 4,
-    siege.attackerId,
-    siegeAttacker?.flagCode || 'ORD',
-    siegeAttacker?.color || '#DC2626'
-  );
-
-  const troopText = formatTroopsShort(siege.attackerTroops, 1);
-  ctx.font = '800 9.5px "JetBrains Mono", monospace';
-  ctx.textBaseline = 'middle';
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fillText(troopText, bx + 22 + (plateW - 24) / 2, by + plateH / 2 + 0.5);
+  drawArmyCounter(ctx, {
+    x: bx, y: by, width: plateW, height: plateH,
+    nationId: siege.attackerId, flagCode: siegeAttacker?.flagCode || 'ORD',
+    nationColor: siegeAttacker?.color || '#DC2626',
+    text: formatTroopsShort(siege.attackerTroops, 1),
+    relationColor: isPlayerBesieging ? '#6ee7b7' : '#fb7185',
+    statusFraction: siegePct / 100,
+  });
 
   // Crossed rifles / sabers siege crest badge directly above the besieging army plate
   const crestX = bx + plateW / 2;
@@ -722,105 +702,22 @@ export function drawProvinceArmyPlates(params: {
       }
 
       const relationTone = armyPlateTone(isRebelPlate ? 'rebel' : plate.isPlayer ? 'player' : plate.isEnemyPlate ? 'enemy' : plate.isAlliedPlate ? 'ally' : 'neutral');
-      ctx.fillStyle = armyPlateBackground(flagBaseColor);
-
-      ctx.strokeStyle =
-        isStackHighlighted
-          ? '#FBBF24'
-          : plate.isLocalGarrison && plate.isPlayer && pulseRatio > 0
-          ? '#FBBF24'
-          : isSelected && !selectedArmyStackId && stackIdx === 0
-          ? '#F8FAFC'
-          : isRebelPlate
-          ? '#FB7185'
-          : plate.isPlayer
-          ? 'rgba(110, 231, 183, 0.65)'
-          : plate.isEnemyPlate
-          ? '#F87185'
-          : plate.isAlliedPlate
-          ? '#38BDF8'
-          : 'rgba(148, 163, 184, 0.55)';
-      ctx.lineWidth =
-        isStackHighlighted
-          ? 1.7
-          : isSelected && !selectedArmyStackId && stackIdx === 0
-          ? 1.45
-          : 1.05;
-
-      ctx.beginPath();
-      ctx.roundRect(bx, by, badgeW, badgeH, 3.5);
-      ctx.fill();
-      ctx.stroke();
-
-      // Relationship stripe remains visible alongside the flag and number.
-      ctx.fillStyle = relationTone.accent;
-      ctx.fillRect(bx + flagBoxW + 1, by + 2, 2, badgeH - 4);
-
-      drawArmyFlagShield(
-        ctx,
-        bx + 1.5,
-        by + 1.5,
-        flagBoxW - 2,
-        badgeH - 3,
-        plate.ownerId,
-        flagCode,
-        flagBaseColor
-      );
-
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(bx + flagBoxW, by + 1.5);
-      ctx.lineTo(bx + flagBoxW, by + badgeH - 1.5);
-      ctx.stroke();
-
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = '700 10px "JetBrains Mono", monospace';
-      ctx.fillStyle = '#FFFFFF';
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
-      ctx.shadowBlur = 2;
-      ctx.fillText(
-        troopStr,
-        bx + flagBoxW + numBoxW / 2,
-        localPlateY - (canSeeTroopCount ? 1.0 : 0)
-      );
-
-      ctx.shadowBlur = 0;
+      const supplyProf = plate.unsuppliedDays > 0
+        ? computeSupplyMoraleAndCombatPenalty(plate.unsuppliedDays, getTerritorySupplyGraceDays(t))
+        : null;
+      drawArmyCounter(ctx, {
+        x: bx, y: by, width: badgeW, height: badgeH,
+        nationId: plate.ownerId, flagCode, nationColor: flagBaseColor, text: troopStr,
+        relationColor: relationTone.accent,
+        highlighted: isStackHighlighted || (plate.isLocalGarrison && plate.isPlayer && pulseRatio > 0) || (isSelected && !selectedArmyStackId && stackIdx === 0),
+        statusFraction: canSeeTroopCount && plate.troops > 0 ? (supplyProf ? Math.max(0.18, Math.min(1, supplyProf.moraleCap / 100)) : 1) : undefined,
+        statusColor: supplyProf ? (supplyProf.status === 'STARVING' ? '#EF4444' : '#F59E0B') : '#d5ba42',
+      });
 
       if ((hasIntel || plate.isPlayer || isRebelPlate) && plate.troops > 0) {
         const barX = bx + flagBoxW + 2;
         const barY = by + badgeH - 3.0;
-        const fullBarW = Math.max(4, numBoxW - 6);
-
-        // Vertical morale/supply status bar on the right inner edge of the army plate
-        const supplyProf =
-          plate.unsuppliedDays > 0
-            ? computeSupplyMoraleAndCombatPenalty(
-                plate.unsuppliedDays,
-                getTerritorySupplyGraceDays(t)
-              )
-            : null;
-        const moraleFrac = supplyProf
-          ? Math.max(0.18, Math.min(1, supplyProf.moraleCap / 100))
-          : 1;
-        const vBarX = bx + badgeW - 3.1;
-        const vBarTop = by + 2;
-        const vBarFullH = Math.max(4, badgeH - 4);
-        const vBarFillH = Math.max(2, vBarFullH * moraleFrac);
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-        ctx.fillRect(vBarX, vBarTop, 1.8, vBarFullH);
-        ctx.fillStyle = !supplyProf
-          ? '#10B981'
-          : supplyProf.status === 'STARVING'
-          ? '#EF4444'
-          : '#F59E0B';
-        ctx.fillRect(
-          vBarX,
-          vBarTop + (vBarFullH - vBarFillH),
-          1.8,
-          vBarFillH
-        );
+        const fullBarW = Math.max(4, numBoxW - 12);
 
         if (plate.unsuppliedDays > 0 && supplyProf) {
           // Out-of-Supply Morale Bar + Corner `!` Alert Dot

@@ -1,5 +1,5 @@
-import { armyPlateBackground, armyPlateTone } from './labels/armyPlateStyle';
-import { drawArmyFlagShield } from './labels/armyFlagShield';
+import { armyPlateTone } from './labels/armyPlateStyle';
+import { drawArmyCounter } from './labels/armyCounterRenderer';
 import { GeoProjection } from 'd3-geo';
 import { IDEOLOGIES, RESOURCE_INFO } from '../data/world2026Data';
 import {
@@ -1349,15 +1349,26 @@ export function renderArmyMovementsLayer(params: {
       (war.defenders.includes(playerNationId) && war.attackers.includes(mv.ownerId))
     );
     const relationTone = armyPlateTone(mv.ownerId === playerNationId ? 'player' : isEnemyMovement ? 'enemy' : isPlayerOrAlly(mv.ownerId) ? 'ally' : 'neutral');
-    ctx.fillStyle = mv.isNaval ? relationTone.background : armyPlateBackground(mvOwner?.color);
-    ctx.strokeStyle = isSelectedMovement || isRetreatingStack ? '#FBBF24' : relationTone.accent;
-    ctx.lineWidth = isSelectedMovement ? 2.0 : 1.25;
-    ctx.beginPath();
-    ctx.roundRect(-pillW / 2, -pillH / 2, pillW, pillH, 3.5);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = relationTone.accent;
-    ctx.fillRect(-pillW / 2 + 24, -pillH / 2 + 2, 2, pillH - 5);
+    if (mv.isNaval) {
+      // Naval transports retain their previous appearance.
+      ctx.fillStyle = relationTone.background;
+      ctx.strokeStyle = isSelectedMovement || isRetreatingStack ? '#FBBF24' : relationTone.accent;
+      ctx.lineWidth = isSelectedMovement ? 2.0 : 1.25;
+      ctx.beginPath();
+      ctx.roundRect(-pillW / 2, -pillH / 2, pillW, pillH, 3.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = relationTone.accent;
+      ctx.fillRect(-pillW / 2 + 24, -pillH / 2 + 2, 2, pillH - 5);
+    } else {
+      drawArmyCounter(ctx, {
+        x: -pillW / 2, y: -pillH / 2, width: pillW, height: pillH,
+        nationId: mv.ownerId, flagCode: flagStr, nationColor: mvOwner?.color || '#183222',
+        text: troopLabel, relationColor: relationTone.accent,
+        highlighted: isSelectedMovement || isRetreatingStack,
+        statusFraction: displayProgress / 100,
+      });
+    }
 
     if (isRetreatingStack) {
       // AoH3 "RICAT" tag above the plate (recovery target shown alongside the current strength)
@@ -1371,35 +1382,25 @@ export function renderArmyMovementsLayer(params: {
       ctx.fillText(`RICAT ${recoverK}`.trim(), 0, -pillH / 2 - 2.5);
     }
 
-    // Graphical National Flag on Left of Marching Pill (cached sprite)
-    (mv.isNaval ? drawCachedNationFlagOnCanvas : drawArmyFlagShield)(
-      ctx,
-      -pillW / 2 + 1.5,
-      -pillH / 2 + 1.5,
-      22,
-      pillH - 3,
-      mv.ownerId,
-      flagStr,
-      mvOwner?.color || '#183222'
-    );
+    if (mv.isNaval) {
+      drawCachedNationFlagOnCanvas(ctx, -pillW / 2 + 1.5, -pillH / 2 + 1.5,
+        22, pillH - 3, mv.ownerId, flagStr, mvOwner?.color || '#183222');
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 9px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#F8FAFC';
+      ctx.fillText(troopLabel, 10, -1);
+    }
 
-    // Troop count on right
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = '700 9px "JetBrains Mono", monospace';
-    ctx.fillStyle = mv.isNaval ? '#F8FAFC' : '#FFFFFF';
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
-    ctx.shadowBlur = mv.isNaval ? 0 : 2;
-    ctx.fillText(troopLabel, 10, -1);
-    ctx.shadowBlur = 0;
-
-    // 5. Live Progress bar at bottom of moving army pill (nation color)
-    const progW = Math.max(
-      2,
-      ((pillW - 26) * Math.min(100, displayProgress)) / 100
-    );
-    ctx.fillStyle = nationArrowBright;
-    ctx.fillRect(-pillW / 2 + 24, pillH / 2 - 3, progW, 2);
+    if (mv.isNaval) {
+      // 5. Live Progress bar at bottom of moving army pill (nation color)
+      const progW = Math.max(
+        2,
+        ((pillW - 26) * Math.min(100, displayProgress)) / 100
+      );
+      ctx.fillStyle = nationArrowBright;
+      ctx.fillRect(-pillW / 2 + 24, pillH / 2 - 3, progW, 2);
+    }
 
     ctx.restore();
   });

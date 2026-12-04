@@ -24,7 +24,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
     dateLabel: 'Aralık 2026',
     isCurrent: true,
     highlights: [
-      'Kara Ordusu Plakaları: Ülke rengine uyumlu koyu arka plan, beyaz asker sayısı ve kalkan içindeki bayrak sabit, yürüyen ve kuşatma ordularında gösterilir; çerçeve ve şerit ilişki durumunu belirtir. Deniz birimleri değişmedi.',
+      'Kara Ordusu Plakaları: Ülke rengine uyumlu koyu arka plan, beyaz asker sayısı, metal çerçeveli kalkan bayrak ve sağda durum göstergesi sabit, yürüyen ve kuşatma ordularında gösterilir; ince şerit ilişki durumunu belirtir. Deniz birimleri değişmedi.',
       '1934 Almanya Görünümü: Yeni senaryolarda ülke harita rengi siyaha yakın koyu griye değiştirildi; Adolf Hitler için diğer hükümdarlardan ayrı yeni bir portre kullanılıyor.',
       'Kara Ordusu Bakımı: Temel asker başına bakım oranı %10 azaltıldı; ikmal aşımı, savaş ve diğer çarpanlar korunur. Donanma ve bina bakımı değişmedi.',
       'YZ Ordularında Parçalanma: Düşman YZ ve otomatik komutan 10 kara ordusunu katı sınır değil, yumuşak hedef olarak değerlendirir; güvenli iç bölgelerde uygun sevklerde ordunun tamamı gönderilebilir. Uygun YZ birlikleri kendi eyaletlerinde birleşir; savunma, özel ve toparlanan birlikler için istisnalar vardır. Farklı eyaletlerdeki garnizonlar görünmeye devam eder.',
@@ -35,7 +35,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
       'Yeni Menü ve Kaynak İkonları: Üst kaynak çubuğu, ana menü ve diplomasi işlemlerinde daha belirgin görseller kullanılır.',
       'Asker Alma ve İkmal: 1.000 temel piyade 70, karma alım 85 altından başlar. Birliğin türü ve ordunun modernizasyonu fiyatı artırır; reformlar ve savaş yorgunluğu uygulanır. Ulusal ikmal kapasitesi %25 artar; sınır aşıldığında bakım ve muharebe cezaları korunur. Paralı şirketlerin fiyatı ayrı hesaplanır.',
       'Menü İkonları ve Küçük Ekran: Hazine ve maliyet göstergelerinde altın görseli tutarlı kullanılır; askerî geçiş/savaş onayı ve kurulum yönergesi kısa ekranlarda kaydırılabilir.',
-      'Yatay Asker Alımı: Birlikler daha kısa resimli satırlar, maliyet ve süreleriyle gösterilir; harita yan panelin dışında açık kalır. Haritadaki kara ordusu plakalarında ülke rengi arka planda, ilişki renkleri ise çerçeve ve şeritte gösterilir; renk açıklaması Ordular sekmesindedir.',
+      'Yatay Asker Alımı: Birlikler daha kısa resimli satırlar, maliyet ve süreleriyle gösterilir; harita yan panelin dışında açık kalır. Haritadaki kara ordusu plakalarında ülke rengi arka planda, ilişki renkleri ince şeritte gösterilir; renk açıklaması Ordular sekmesindedir.',
       'Kuşatma ve Komşu İşgali: Kuşatma ilerlemesi %35 yavaşlar. Başarılı bir savaş kuşatmasından sonra aynı savunmacının doğrudan komşu, kendi çekirdeği olan savunmasız ve kalesiz eyaletleri işgal edilir; başkent, ordulu eyaletler ve başka muharebe veya kuşatma altındaki yerler etkilenmez. İşgal zincirleme yayılmaz ve barış şartı değişmez.',
       'Okunabilir İşlem Bildirimleri: Kısa süreli mesajlara dokunarak tam metni okuyabilir, son 10 işlem bildirimine oturum boyunca tekrar bakabilirsiniz. Panel yatay telefon ekranlarına uyum sağlar; dünya haberleri ayrı listede açılır.',
       'Daha Açık Diplomatik Olaylar: Yeni sınır gerilimi ve hakaret uyarıları, son olayın ilişkiye gerçek etkisini ve güncel ilişkiyi gösterir; ülkenin diplomasisini, savaş ilanı incelemesini veya görmezden gelmeyi seçebilirsiniz. Eski kayıtlarda olayın sayısal etkisi bulunmayabilir.',
