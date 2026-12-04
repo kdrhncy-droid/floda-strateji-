@@ -514,13 +514,8 @@ export function renderOceanAndPolygons(params: {
     });
   }
 
-  // 1D. Luminous Per-Country Inner Frontier Glow (renders AFTER relief & snow so every empire's
-  // border glows vividly inward in its own sunlit hue on regional and close zoom!)
-  if (
-    borderGlowEnabled &&
-    classifiedBorders &&
-    visibleFeatures.length <= 950
-  ) {
+  // 1D. Soft country-colored inner border light, clipped to each province.
+  if (borderGlowEnabled && classifiedBorders) {
     ctx.save();
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
@@ -535,9 +530,9 @@ export function renderOceanAndPolygons(params: {
       return c;
     };
 
-    const wideW = (12.0 * zoomBorderScale) / transform.k;
-    const coreW = (4.2 * zoomBorderScale) / transform.k;
-    const coastW = (5.4 * zoomBorderScale) / transform.k;
+    const wideW = (22.0 * zoomBorderScale) / transform.k;
+    const coreW = (5.0 * zoomBorderScale) / transform.k;
+    const coastW = (9.0 * zoomBorderScale) / transform.k;
 
     for (const feat of visibleFeatures) {
       const b = classifiedBorders.get(feat.id);
@@ -566,27 +561,43 @@ export function renderOceanAndPolygons(params: {
               gameMode,
             });
 
+      // A colored outer coastline halo remains visible against the dark sea,
+      // including in the world atlas at distant zoom levels.
+      if (b.coastline) {
+        ctx.globalAlpha = 0.32;
+        ctx.strokeStyle = getGlow(baseColor, 0.35);
+        ctx.lineWidth = (10 * zoomBorderScale) / transform.k;
+        ctx.stroke(b.coastline);
+        ctx.globalAlpha = 1;
+      }
+
       ctx.save();
       ctx.clip(path2d);
 
       if (b.international) {
         // Wide luminous country-tinted inner halo
-        ctx.globalAlpha = 0.36;
-        ctx.strokeStyle = getGlow(baseColor, 0.54);
+        ctx.globalAlpha = 0.16;
+        ctx.strokeStyle = getGlow(baseColor, 0.25);
         ctx.lineWidth = wideW;
         ctx.stroke(b.international);
 
-        // Crisp sunlit inner glow rim hugging every country frontier
-        ctx.globalAlpha = 0.68;
-        ctx.strokeStyle = getGlow(baseColor, 0.78);
+        // A second, narrower band gives the halo a gradual falloff without blur filters.
+        ctx.globalAlpha = 0.30;
+        ctx.strokeStyle = getGlow(baseColor, 0.36);
+        ctx.lineWidth = wideW * 0.5;
+        ctx.stroke(b.international);
+
+        // Bright inner rim preserves the owning country's hue on both sides.
+        ctx.globalAlpha = 0.65;
+        ctx.strokeStyle = getGlow(baseColor, 0.50);
         ctx.lineWidth = coreW;
         ctx.stroke(b.international);
       }
 
       if (b.coastline) {
         // Gentle sunlit inner coastline glow
-        ctx.globalAlpha = 0.26;
-        ctx.strokeStyle = getGlow(baseColor, 0.62);
+        ctx.globalAlpha = 0.22;
+        ctx.strokeStyle = getGlow(baseColor, 0.35);
         ctx.lineWidth = coastW;
         ctx.stroke(b.coastline);
       }
@@ -657,8 +668,8 @@ export function renderOceanAndPolygons(params: {
       ctx.lineWidth = (1.0 * zoomBorderScale) / transform.k;
       ctx.strokeStyle =
         visibleFeatures.length > 950
-          ? 'rgba(255, 249, 230, 0.34)'
-          : 'rgba(255, 249, 230, 0.26)';
+          ? 'rgba(255, 249, 230, 0.22)'
+          : 'rgba(255, 249, 230, 0.14)';
       for (const feat of visibleFeatures) {
         const b = classifiedBorders.get(feat.id);
         if (b?.international) ctx.stroke(b.international);

@@ -168,7 +168,7 @@ export function computeBackgroundAudioTransition(
   };
 }
 
-class NationalMusicEngine {
+export class NationalMusicEngine {
   private isPlayingState: boolean = false;
   private suspendedByBackground: boolean = false;
   private lifecycleBound: boolean = false;
@@ -179,10 +179,58 @@ class NationalMusicEngine {
   private bundledAudioEl: HTMLAudioElement | null = null;
   private bundledAudioSrc: string | null = null;
   private musicVolumeScale: number = 0.55;
+  private audioContext: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private elementGains = new WeakMap<HTMLAudioElement, GainNode>();
+  private elementLevels = new WeakMap<HTMLAudioElement, number>();
+
+  /** MediaElement.volume is not reliably adjustable on iOS; use a Web Audio gain when available. */
+  private prepareAudio(el: HTMLAudioElement) {
+    if (typeof window === 'undefined') return;
+    try {
+      if (!this.audioContext) {
+        const AudioCtx = window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (!AudioCtx) return;
+        this.audioContext = new AudioCtx();
+        this.masterGain = this.audioContext.createGain();
+        this.masterGain.gain.value = this.musicVolumeScale;
+        this.masterGain.connect(this.audioContext.destination);
+      }
+      if (!this.elementGains.has(el) && this.masterGain) {
+        const gain = this.audioContext.createGain();
+        gain.gain.value = this.elementLevels.get(el) ?? 1;
+        const source = this.audioContext.createMediaElementSource(el);
+        source.connect(gain);
+        gain.connect(this.masterGain);
+        this.elementGains.set(el, gain);
+        el.volume = 1;
+      }
+      if (this.audioContext.state === 'suspended') this.audioContext.resume().catch(() => {});
+    } catch {
+      // Fall back to the media element on browsers without a usable Web Audio graph.
+    }
+  }
+
+  private setElementLevel(el: HTMLAudioElement, level: number) {
+    const clamped = Math.max(0, Math.min(1, level));
+    this.elementLevels.set(el, clamped);
+    const gain = this.elementGains.get(el);
+    if (gain) {
+      gain.gain.value = clamped;
+    } else {
+      el.volume = clamped * this.musicVolumeScale;
+    }
+  }
+
+  private getElementLevel(el: HTMLAudioElement): number {
+    return this.elementLevels.get(el) ?? 1;
+  }
   private dynamicMoodEnabledState: boolean = true;
   private activeMoodState: MusicMood = 'PEACE';
   private manualOverrideMood: MusicMood | null = null;
   private fadeTimer: ReturnType<typeof setInterval> | null = null;
+  private playbackRevision = 0;
   private listeners: Set<() => void> = new Set();
 
   constructor() {
@@ -223,6 +271,7 @@ class NationalMusicEngine {
     );
     this.suspendedByBackground = transition.next.suspendedByBackground;
     if (transition.action === 'PAUSE') {
+      this.playbackRevision++;
       this.clearFadeTimer();
       this.isPlayingState = false;
       if (this.customAudioEl) {
@@ -275,10 +324,10 @@ class NationalMusicEngine {
     this.clearFadeTimer();
     const clampedFrom = Math.max(0, Math.min(1, fromVol));
     const clampedTo = Math.max(0, Math.min(1, toVol));
-    el.volume = clampedFrom;
+    this.setElementLevel(el, clampedFrom);
 
     if (durationMs <= 0 || typeof setInterval !== 'function' || Math.abs(clampedTo - clampedFrom) < 0.01) {
-      el.volume = clampedTo;
+      this.setElementLevel(el, clampedTo);
       onDone?.();
       return;
     }
@@ -289,13 +338,10 @@ class NationalMusicEngine {
     this.fadeTimer = setInterval(() => {
       step += 1;
       const ratio = Math.min(1, step / steps);
-      el.volume = Math.max(
-        0,
-        Math.min(1, clampedFrom + (clampedTo - clampedFrom) * ratio)
-      );
+      this.setElementLevel(el, clampedFrom + (clampedTo - clampedFrom) * ratio);
       if (step >= steps) {
         this.clearFadeTimer();
-        el.volume = clampedTo;
+        this.setElementLevel(el, clampedTo);
         onDone?.();
       }
     }, stepMs);
@@ -340,12 +386,10 @@ class NationalMusicEngine {
     const m = Math.max(0, Math.min(100, masterPct)) / 100;
     const mu = Math.max(0, Math.min(100, musicPct)) / 100;
     this.musicVolumeScale = Math.max(0, Math.min(1, m * mu));
-    this.clearFadeTimer();
-    if (this.customAudioEl) {
-      this.customAudioEl.volume = this.musicVolumeScale;
-    }
-    if (this.bundledAudioEl) {
-      this.bundledAudioEl.volume = this.musicVolumeScale;
+    if (this.masterGain) this.masterGain.gain.value = this.musicVolumeScale;
+    // Do not cancel an in-flight fade: doing so can prevent the track change.
+    for (const el of [this.customAudioEl, this.bundledAudioEl]) {
+      if (el && !this.elementGains.has(el)) this.setElementLevel(el, this.getElementLevel(el));
     }
   }
 
@@ -394,11 +438,13 @@ class NationalMusicEngine {
       return;
     }
 
+    const revision = ++this.playbackRevision;
+    this.currentTrack = nextTrack;
     const oldEl = this.bundledAudioEl;
-    const startVol = oldEl.volume;
-    this.rampElementVolume(oldEl, startVol, 0.02, 420, () => {
+    const startVol = this.getElementLevel(oldEl);
+    this.rampElementVolume(oldEl, startVol, 0, 420, () => {
+      if (revision !== this.playbackRevision) return;
       oldEl.pause();
-      this.currentTrack = nextTrack;
       const activeDef =
         MUSIC_TRACKS.find((t) => t.id === this.currentTrack) || MUSIC_TRACKS[0];
       if (!activeDef?.audioUrl) {
@@ -422,17 +468,19 @@ class NationalMusicEngine {
         this.notify();
         return;
       }
-      targetEl.volume = 0.02;
+      this.prepareAudio(targetEl);
+      this.setElementLevel(targetEl, 0);
       targetEl
         .play()
         .then(() => {
-          if (!this.isPlayingState || this.bundledAudioEl !== targetEl) {
-            targetEl.pause();
+          if (revision !== this.playbackRevision || !this.isPlayingState || this.bundledAudioEl !== targetEl) {
+            if (!this.isPlayingState || this.bundledAudioEl !== targetEl) targetEl.pause();
             return;
           }
-          this.rampElementVolume(targetEl, 0.02, this.musicVolumeScale, 520);
+          this.rampElementVolume(targetEl, this.getElementLevel(targetEl), 1, 520);
         })
         .catch(() => {
+          if (revision !== this.playbackRevision) return;
           this.isPlayingState = false;
           this.notify();
         });
@@ -449,7 +497,7 @@ class NationalMusicEngine {
     this.customTrackName = file.name.replace(/\.[^/.]+$/, '');
     this.customAudioEl = new Audio(this.customObjectUrl);
     this.customAudioEl.loop = true;
-    this.customAudioEl.volume = this.musicVolumeScale;
+    this.setElementLevel(this.customAudioEl, 1);
     this.currentTrack = 'CUSTOM_MP3';
     this.play();
   }
@@ -493,25 +541,28 @@ class NationalMusicEngine {
     this.suspendedByBackground = false;
     if (this.isPlayingState) return;
     this.isPlayingState = true;
+    const revision = ++this.playbackRevision;
 
     if (this.currentTrack === 'CUSTOM_MP3' && this.customAudioEl) {
       const customEl = this.customAudioEl;
-      customEl.volume = Math.min(0.05, this.musicVolumeScale);
+      this.prepareAudio(customEl);
+      this.setElementLevel(customEl, 0.05);
       customEl
         .play()
         .then(() => {
-          if (!this.isPlayingState || this.customAudioEl !== customEl) {
-            customEl.pause();
+          if (revision !== this.playbackRevision || !this.isPlayingState || this.customAudioEl !== customEl) {
+            if (!this.isPlayingState || this.customAudioEl !== customEl) customEl.pause();
             return;
           }
           this.rampElementVolume(
             customEl,
-            customEl.volume,
-            this.musicVolumeScale,
+            this.getElementLevel(customEl),
+            1,
             400
           );
         })
         .catch(() => {
+          if (revision !== this.playbackRevision) return;
           this.isPlayingState = false;
           this.notify();
         });
@@ -538,16 +589,18 @@ class NationalMusicEngine {
         this.bundledAudioSrc = activeDef.audioUrl;
       }
       const el = this.bundledAudioEl;
-      el.volume = Math.min(0.05, this.musicVolumeScale);
+      this.prepareAudio(el);
+      this.setElementLevel(el, 0.05);
       el.play()
         .then(() => {
-          if (!this.isPlayingState || this.bundledAudioEl !== el) {
-            el.pause();
+          if (revision !== this.playbackRevision || !this.isPlayingState || this.bundledAudioEl !== el) {
+            if (!this.isPlayingState || this.bundledAudioEl !== el) el.pause();
             return;
           }
-          this.rampElementVolume(el, el.volume, this.musicVolumeScale, 450);
+          this.rampElementVolume(el, this.getElementLevel(el), 1, 450);
         })
         .catch(() => {
+          if (revision !== this.playbackRevision) return;
           this.isPlayingState = false;
           this.notify();
         });
@@ -560,6 +613,7 @@ class NationalMusicEngine {
   }
 
   public stop() {
+    this.playbackRevision++;
     this.clearFadeTimer();
     this.suspendedByBackground = false;
     this.isPlayingState = false;

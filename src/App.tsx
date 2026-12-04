@@ -767,8 +767,11 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
 
   useEffect(() => {
     sound.setVolumes(settings.masterVolume, settings.sfxVolume);
+  }, [settings.masterVolume, settings.sfxVolume]);
+
+  useEffect(() => {
     music.setVolumes(settings.masterVolume, settings.musicVolume);
-  }, [settings.masterVolume, settings.musicVolume, settings.sfxVolume]);
+  }, [settings.masterVolume, settings.musicVolume]);
 
   useEffect(() => {
     const dynamicEnabled = settings.dynamicWarMusic ?? true;

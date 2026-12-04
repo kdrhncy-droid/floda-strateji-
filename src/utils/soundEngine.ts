@@ -77,13 +77,20 @@ class SoundEngine {
     navalHorn: 0,
   };
   private lastTickCueAtMs = 0;
-  public enabled: boolean = true;
+  private manuallyEnabled = true;
+
+  public get enabled(): boolean {
+    return this.manuallyEnabled && this.volumeScale > 0.005;
+  }
+
+  public set enabled(value: boolean) {
+    this.manuallyEnabled = value;
+  }
 
   public setVolumes(masterPct: number, sfxPct: number) {
     const m = Math.max(0, Math.min(100, masterPct)) / 100;
     const s = Math.max(0, Math.min(100, sfxPct)) / 100;
     this.volumeScale = m * s;
-    this.enabled = this.volumeScale > 0.005;
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(
         this.volumeScale,

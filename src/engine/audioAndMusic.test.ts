@@ -148,3 +148,66 @@ test('SoundEngine Faz 5.2 cues and volume clamping run safely in headless Node',
   sound.setVolumes(85, 80);
   assert.equal(sound.enabled, true);
 });
+
+test('effect toggle remains off when volume changes and recovers after zero volume', () => {
+  sound.enabled = false;
+  sound.setVolumes(100, 100);
+  assert.equal(sound.enabled, false);
+  sound.enabled = true;
+  sound.setVolumes(100, 0);
+  assert.equal(sound.enabled, false);
+  sound.setVolumes(100, 50);
+  assert.equal(sound.enabled, true);
+});
+
+test('music gain controls silence independently and volume changes do not interrupt transitions', async () => {
+  const { NationalMusicEngine } = await import('./musicEngine');
+  const originalAudio = globalThis.Audio;
+  const originalWindow = globalThis.window;
+  const instances: FakeAudio[] = [];
+  const gains: { gain: { value: number }; connect: () => void }[] = [];
+  class FakeAudio {
+    volume = 1;
+    loop = false;
+    onended: (() => void) | null = null;
+    paused = true;
+    constructor(public src: string) { instances.push(this); }
+    play() { this.paused = false; return Promise.resolve(); }
+    pause() { this.paused = true; }
+  }
+  class FakeContext {
+    state = 'running';
+    destination = {};
+    createGain() {
+      const gain = { gain: { value: 1 }, connect: () => {} };
+      gains.push(gain);
+      return gain;
+    }
+    createMediaElementSource() { return { connect: () => {} }; }
+    resume() { return Promise.resolve(); }
+  }
+  try {
+    globalThis.Audio = FakeAudio as unknown as typeof Audio;
+    globalThis.window = { AudioContext: FakeContext, addEventListener: () => {} } as unknown as Window & typeof globalThis;
+    const engine = new NationalMusicEngine();
+    engine.setVolumes(100, 0);
+    engine.play();
+    await Promise.resolve();
+    assert.equal(gains[0].gain.value, 0);
+    assert.equal(instances[0].volume, 1);
+    engine.syncCampaignMood({ isAtWar: true, gameMode: 'EMPIRES_1440', screenState: 'PLAYING' });
+    engine.setVolumes(100, 40);
+    assert.equal(gains[0].gain.value, 0.4);
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    assert.equal(engine.activeTrackId, 'OSS_WESNOTH_BATTLE_EPIC');
+    assert.equal(instances.length, 2);
+    assert.equal(instances[0].paused, true);
+    assert.equal(instances[1].paused, false);
+    engine.setVolumes(100, 0);
+    assert.equal(gains[0].gain.value, 0);
+    engine.stop();
+  } finally {
+    globalThis.Audio = originalAudio;
+    globalThis.window = originalWindow;
+  }
+});

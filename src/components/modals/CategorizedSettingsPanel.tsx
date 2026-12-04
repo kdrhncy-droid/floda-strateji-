@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Cpu,
   Eye,
@@ -77,6 +77,7 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
 }) => {
   const { language, t } = useTranslation(settings.language);
   const [activeCategory, setActiveCategory] = useState<SettingsCategoryId>('GRAPHICS');
+  const previousMusicVolume = useRef(settings.musicVolume > 0 ? settings.musicVolume : 65);
   const [localSoundEnabled, setLocalSoundEnabled] = useState<boolean>(() => sound.enabled);
 
   const isSoundEnabled =
@@ -667,6 +668,20 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
               />
             </label>
 
+            <button
+              type="button"
+              data-testid="toggle-music-volume"
+              aria-pressed={(settings.musicVolume ?? 65) > 0}
+              onClick={() => {
+                const current = settings.musicVolume ?? 65;
+                if (current > 0) previousMusicVolume.current = current;
+                onUpdateSettings({ musicVolume: current > 0 ? 0 : previousMusicVolume.current || 65 });
+              }}
+              className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#211d18] border border-[#c89d54]/40 text-xs font-semibold text-[#e0bc78] cursor-pointer"
+            >
+              {(settings.musicVolume ?? 65) > 0 ? t('settings.muteMusic') : t('settings.unmuteMusic')}
+            </button>
+
             {/* Music Volume */}
             <label className="block space-y-1.5">
               <div className="flex items-center justify-between text-xs">
@@ -682,9 +697,11 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
                 step={5}
                 data-testid="slider-music-volume"
                 value={settings.musicVolume ?? 65}
-                onChange={(e) =>
-                  onUpdateSettings({ musicVolume: Number(e.target.value) })
-                }
+                onChange={(e) => {
+                  const volume = Number(e.target.value);
+                  if (volume > 0) previousMusicVolume.current = volume;
+                  onUpdateSettings({ musicVolume: volume });
+                }}
                 className="w-full h-2 rounded-lg appearance-none bg-[#2b251e] accent-[#c89d54] cursor-pointer"
               />
             </label>
