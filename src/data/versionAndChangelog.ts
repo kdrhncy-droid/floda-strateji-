@@ -24,6 +24,8 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
     dateLabel: 'Aralık 2026',
     isCurrent: true,
     highlights: [
+      'Koalisyon Eşiği: YZ koalisyon müdahalesi ve koalisyon paktı artık 100 agresif genişleme eşiğini kullanır; 100 altında normal savaş tehdidi ve savaş sebebi kuralları geçerlidir.',
+      'Ordu ve Donanma Bakımı: Kara ordusunun temel günlük bakım oranı önceki değerden %10 daha azaltıldı; tüm gemi sınıflarının günlük bakım bedeli yaklaşık %10 azaltıldı (tam altına yuvarlanır). Savaş, ikmal aşımı ve diğer çarpanlar ile bina bakımı değişmedi.',
       'Barış Sonrası İşgal: Üçüncü bir devletin başka savaşta işgal ettiği topraklar yok sayılarak eski sahibinin erken ilhak edilmesi önlendi. Eski kayıtlarda önceki sahibi kesin kayıtlı ve elenmiş, iki tarafı da barışta olan sahipsiz işgaller kalıcı kontrol olarak onarılır; önceki sahibi yaşayan veya belirsiz işgaller otomatik ilhak edilmez.',
       'Denizden Ordu Sevki: Kıyıdan erişilemeyen kıyı veya iç bölge hedefine ordu güvenli deniz rotasını ve gerekirse dost limandan kara yolunu izleyebilir; düşman deniz hâkimiyeti veya kapanan boğaz ilerlemeyi durdurur, çıkarma ablukası kuralları korunur.',
       'Tam İlhakta Deniz Ganimeti: Tamamen ilhak edilen ülkenin ele geçirilen limanında hareketsiz ve muharebede olmayan filosunun gemilerinin yarısı (aşağı yuvarlanır) limanı alan ülkeye geçer, kalanlar dağıtılır. Açık denizdeki gemiler ganimet olmaz.',

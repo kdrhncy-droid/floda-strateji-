@@ -3437,7 +3437,7 @@ test('covert espionage operations (sabotage fort, incite revolt, siphon treasury
       treasury: 1200,
       diplomacyPoints: 95,
       researchPoints: 40,
-      aggressiveExpansion: 78,
+      aggressiveExpansion: 100,
     }),
     ENM: mkFaz3Nation('ENM', {
       name: 'Venedik',
@@ -3529,7 +3529,7 @@ test('covert espionage operations (sabotage fort, incite revolt, siphon treasury
     'ESPIONAGE_SIPHON_TREASURY must yield net positive gold and +35 research points'
   );
 
-  // 4. Anti-Hegemon Coalition forms between threatened neighbors NB1 and NB2 against high-AE PLR (AE=78)
+  // 4. Anti-Hegemon Coalition forms between threatened neighbors NB1 and NB2 against high-AE PLR (AE=100)
   const relationsWithThreat: Record<string, DiplomaticRelation> = {
     NB1_PLR: {
       nationA: 'NB1',
@@ -3554,6 +3554,12 @@ test('covert espionage operations (sabotage fort, incite revolt, siphon treasury
       truceUntilTick: 0,
     },
   };
+
+  const belowCoalition = evaluateAntiHegemonCoalitions({
+    nations: { ...nations, PLR: { ...nations.PLR, aggressiveExpansion: 99.9 } },
+    territories, relations: relationsWithThreat, wars: [], playerNationId: 'PLR',
+  });
+  assert.equal(belowCoalition.formedCoalitions.length, 0);
 
   const coalRes = evaluateAntiHegemonCoalitions({
     nations,

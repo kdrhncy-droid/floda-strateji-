@@ -311,3 +311,26 @@ test('AI border incidents report real relation damage and rare paid insults with
   });
   assert.notEqual(cooldown.diploNewsItem?.diplomaticIncident?.kind, 'INSULT');
 });
+
+test('Coalition exception against human targets starts only at 100 AE', () => {
+  const world = buildWorld();
+  const relation = { ...getOrCreateRelation({}, ATA, BYZ), score: -31 };
+  const attempt = (ae: number) => evaluateAiOffensiveWarDeclaration({
+    actorId: ATA, actorNation: world.nations[ATA], playerNationId: BYZ,
+    humanNationIds: [BYZ], ownedProvinces: [world.activeTerrs.A1, world.activeTerrs.A2],
+    activeTerrs: world.activeTerrs,
+    nations: { ...world.nations, [BYZ]: mkNation(BYZ, 'Bizans', { aggressiveExpansion: ae, warExhaustion: 90, stability: 10 }) },
+    relations: { [relationKey(ATA, BYZ)]: relation },
+    wars: [mkWar('w1', K1, BYZ), mkWar('w2', 'PLR', BYZ)], movements: [], nextTick: 100,
+    aiAggressiveness: 'NORMAL', actorPersonality: 'CONQUEROR', actorInAnyWar: false,
+    worldSeed: 7, warJustifications: [],
+  });
+  for (const ae of [55, 99.9]) {
+    const result = attempt(ae);
+    assert.ok(result?.startWarJustification, `${ae} AE must use normal warning`);
+    assert.ok(!result?.newWar, `${ae} AE must not bypass preparation`);
+  }
+  const result = attempt(100);
+  assert.ok(result?.newWar, '100 AE allows coalition intervention');
+  assert.ok(!result?.startWarJustification);
+});

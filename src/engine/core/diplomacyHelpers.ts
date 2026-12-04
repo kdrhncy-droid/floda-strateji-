@@ -11,6 +11,7 @@ import {
 } from '../../types/game';
 
 export const WAR_DECLARATION_BASE_AE = 8;
+export const COALITION_AE_THRESHOLD = 100;
 
 function getTechAeFactor(nation?: Pick<Nation, 'unlockedTechs'> | null): number {
   const techs = nation?.unlockedTechs || [];
@@ -76,7 +77,7 @@ export function calculateProjectedPeaceAE(params: {
     adjustedGain,
     currentAE,
     projectedTotal,
-    triggersCoalition: projectedTotal >= 100,
+    triggersCoalition: projectedTotal >= COALITION_AE_THRESHOLD,
   };
 }
 
@@ -118,7 +119,7 @@ export function evaluateWorldCoalitionAt100AE(params: {
   } = params;
 
   const target = nations[targetNationId];
-  if (!target || target.isEliminated || (target.aggressiveExpansion || 0) < 100) {
+  if (!target || target.isEliminated || (target.aggressiveExpansion || 0) < COALITION_AE_THRESHOLD) {
     return {
       triggered: false,
       wars,

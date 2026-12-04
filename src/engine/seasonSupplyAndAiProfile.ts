@@ -12,6 +12,7 @@ import {
 } from '../types/game';
 import { computeNavalBlockadedTerritoryIds } from './core/combatAndNavalCalc';
 import {
+  COALITION_AE_THRESHOLD,
   applyConquestDiplomaticPenalty,
   getOrCreateRelation,
   isAtWar,
@@ -1013,7 +1014,7 @@ export function evaluateAntiHegemonCoalitions(params: {
     (n) =>
       n &&
       !n.isEliminated &&
-      (n.aggressiveExpansion || 0) >= 68 &&
+      (n.aggressiveExpansion || 0) >= COALITION_AE_THRESHOLD &&
       (provCountByNation[n.id] || 0) >= 3
   );
 
