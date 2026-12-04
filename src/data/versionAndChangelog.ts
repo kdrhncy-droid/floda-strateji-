@@ -24,6 +24,8 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
     dateLabel: 'Aralık 2026',
     isCurrent: true,
     highlights: [
+      'Ülke Renginde Sınır Parlaması: Ülke sınırları ve kıyılarında ülke rengine uygun ışık uzak görünümde de gösterilir. Ayarlar → Grafik → Ülke Sınır Parlaması ile açılıp kapatılabilir; savaş sisi altındaki bölgelerde parlama gösterilmez.',
+      'Bağımsız Müzik ve Efekt Sesleri: Müzik seviyesi ve müziği açma/kapatma düğmesi efektlerden ayrıldı. Genel ses seviyesi her ikisini etkiler; ses değiştirirken parça geçişinin yarıda kalması düzeltildi. Tarayıcıların otomatik oynatma kuralları geçerlidir.',
       'Kara Ordusu Plakaları: Ülke rengine uyumlu koyu arka plan, beyaz asker sayısı, metal çerçeveli kalkan bayrak ve sağda durum göstergesi sabit, yürüyen ve kuşatma ordularında gösterilir; ince şerit ilişki durumunu belirtir. Deniz birimleri değişmedi.',
       '1934 Almanya Görünümü: Yeni senaryolarda ülke harita rengi siyaha yakın koyu griye değiştirildi; Adolf Hitler için diğer hükümdarlardan ayrı yeni bir portre kullanılıyor.',
       'Kara Ordusu Bakımı: Temel asker başına bakım oranı %10 azaltıldı; ikmal aşımı, savaş ve diğer çarpanlar korunur. Donanma ve bina bakımı değişmedi.',

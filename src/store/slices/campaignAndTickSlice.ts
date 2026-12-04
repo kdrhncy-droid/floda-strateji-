@@ -700,7 +700,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
     set({ playerNationId: nationId, selectedTerritoryId: nationId }),
 
   startNewGame: () => {
-    const { gameMode, playerNationId, soundEnabled, campaignDifficulty } = get();
+    const { gameMode, playerNationId, campaignDifficulty } = get();
     const resolvedDifficulty = normalizeCampaignDifficulty(campaignDifficulty);
     resetSimulationWorker();
     const bundle = getOrBuildWorldBundleSync(gameMode);
@@ -776,7 +776,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       }
     }
 
-    if (soundEnabled && !music.isPlaying) {
+    if (!music.isPlaying) {
       music.setTrack(
         gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512'
           ? 'OSS_WESNOTH_LOYALISTS'
