@@ -20,11 +20,8 @@ import {
   computeNationManpowerCap,
 } from './engine/simulationEngine';
 import {
-  finalizeVerifiedAutoSave,
   getMostRecentSaveRecord,
-  initSaveStorage,
 } from './engine/saveManager';
-import { initTimelapseArchiveStorage } from './engine/timelapseArchive';
 import { music } from './engine/musicEngine';
 import { sound } from './utils/soundEngine';
 import { TopHudBar } from './components/hud/TopHudBar';
@@ -62,6 +59,8 @@ import { useSimulationLoop } from './hooks/useSimulationLoop';
 import { useMapMacroController } from './hooks/useMapMacroController';
 import { useArmyInspection } from './hooks/useArmyInspection';
 import { useDiplomacyNotifications } from './hooks/useDiplomacyNotifications';
+import { useCampaignBootstrap } from './hooks/useCampaignBootstrap';
+import { useVerifiedAutosave } from './hooks/useVerifiedAutosave';
 import { BottomDrawerTab, GameModeId } from './types/game';
 
 import { CommandDrawers } from './components/CommandDrawers';
@@ -77,7 +76,6 @@ import { LoadingSplashScreen } from './components/LoadingSplashScreen';
 import { MultiplayerLobbyModal } from './components/modals/MultiplayerLobbyModal';
 import { MultiplayerPartnerHud } from './components/hud/MultiplayerPartnerHud';
 import { useMultiplayerStore } from './store/useMultiplayerStore';
-import { normalizeRoomCode } from './multiplayer/protocol';
 import { prewarmScenarioWorldsInWorker } from './workers/worldWorkerClient';
 
 function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
@@ -220,7 +218,6 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
   const [isMusicPlaying, setIsMusicPlaying] = useState<boolean>(
     music.isPlaying
   );
-  const [idbReadyVersion, setIdbReadyVersion] = useState<number>(0);
   const [openAdvantagesSignal, setOpenAdvantagesSignal] = useState<number>(0);
   const [showParchmentHub, setShowParchmentHub] = useState<boolean>(false);
   const [dismissedIncidents, setDismissedIncidents] = useState<Record<string, number>>({});
@@ -265,9 +262,6 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
   const [showWorldRankingsModal, setShowWorldRankingsModal] =
     useState<boolean>(false);
   const [showManpowerModal, setShowManpowerModal] = useState<boolean>(false);
-  const [isAutoSaving, setIsAutoSaving] = useState<boolean>(false);
-  const [autoSaveVerified, setAutoSaveVerified] = useState<boolean>(false);
-  const lastAutoSavedTickRef = useRef<number>(0);
   const [showCouncilModal, setShowCouncilModal] = useState<boolean>(false);
   const [councilInitialTab, setCouncilInitialTab] = useState<
     'COUNCIL' | 'INVESTMENTS' | 'MORE'
@@ -510,39 +504,7 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
     [newsEvents, lastSeenNewsId]
   );
 
-  // Warm up IndexedDB (idb-keyval) save payloads & timelapse archives once on boot
-  useEffect(() => {
-    Promise.all([initSaveStorage(), initTimelapseArchiveStorage()]).then(() => {
-      setIdbReadyVersion((v) => v + 1);
-    });
-    const params = new URLSearchParams(window.location.search);
-    const roomParam = params.get('room');
-    if (roomParam) {
-      const normalized = normalizeRoomCode(roomParam);
-      openMultiplayerLobby(normalized || roomParam.trim().toUpperCase());
-    } else if (params.get('autostart') === '1') {
-      const modeParam = params.get('mode');
-      if (
-        modeParam === 'EMPIRES_1440' ||
-        modeParam === 'EMPIRES_1512' ||
-        modeParam === 'SICK_MAN_1876' ||
-        modeParam === 'WW2_1934' ||
-        modeParam === 'STANDARD_2026'
-      ) {
-        if (useGameStore.getState().gameMode !== modeParam) {
-          useGameStore.getState().selectScenarioMode(modeParam);
-        }
-      }
-      const nationParam = params.get('nation');
-      if (nationParam && useGameStore.getState().nations[nationParam]) {
-        useGameStore.getState().selectPlayerNation(nationParam);
-      }
-      useGameStore.getState().startNewGame();
-      if (params.get('paused') === '1') {
-        useGameStore.getState().setSpeed(0);
-      }
-    }
-  }, [openMultiplayerLobby]);
+  const { idbReadyVersion, setIdbReadyVersion } = useCampaignBootstrap(openMultiplayerLobby);
 
   useEffect(() => {
     if (!mpFocusCoordsSignal) return;
@@ -595,41 +557,9 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
     return () => clearTimeout(t);
   }, [toastMessage, actions]);
 
-  // Automatic Save to IndexedDB at user-configured interval with ~3.8s oil-painting screen & verified dual backup
-  useEffect(() => {
-    if (screenState !== 'PLAYING' || tick === 0) {
-      lastAutoSavedTickRef.current = 0;
-      return;
-    }
-    if (
-      settings.autoSaveIntervalDays > 0 &&
-      tick > 0 &&
-      tick % settings.autoSaveIntervalDays === 0 &&
-      lastAutoSavedTickRef.current !== tick
-    ) {
-      lastAutoSavedTickRef.current = tick;
-      setIsAutoSaving(true);
-      setAutoSaveVerified(false);
-      const meta = actions.saveToSlot('AUTOSAVE');
-      let cancelled = false;
-      const minDisplayPromise = new Promise<void>((resolve) => {
-        window.setTimeout(resolve, 3800);
-      });
-      const verifyPromise = finalizeVerifiedAutoSave(meta).then((ok) => {
-        if (!cancelled) {
-          setAutoSaveVerified(ok);
-        }
-      });
-      Promise.all([minDisplayPromise, verifyPromise]).finally(() => {
-        if (!cancelled) {
-          setIsAutoSaving(false);
-        }
-      });
-      return () => {
-        cancelled = true;
-      };
-    }
-  }, [screenState, tick, settings.autoSaveIntervalDays, actions]);
+  const { isAutoSaving, autoSaveVerified } = useVerifiedAutosave({
+    screenState, tick, intervalDays: settings.autoSaveIntervalDays, saveToSlot: actions.saveToSlot,
+  });
 
   useEffect(() => {
     sound.setVolumes(settings.masterVolume, settings.sfxVolume);
