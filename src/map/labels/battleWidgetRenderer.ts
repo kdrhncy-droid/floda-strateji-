@@ -43,8 +43,8 @@ export function renderLiveBattleWidgets(params: {
     const defNation =
       nations[btl.defenderId] ??
       (btl.defenderId === REBEL_DEFENDER_ID ? REBEL_UI_NATION : undefined);
-    const attFlag = (attNation?.flagCode || 'SLD').slice(0, 3);
-    const defFlag = (defNation?.flagCode || 'SVN').slice(0, 3);
+    const attFlag = attNation?.flagCode || 'SLD';
+    const defFlag = defNation?.flagCode || 'SVN';
     const attStr = formatTroopBadgeNumber(btl.attackerTroops, 2.5);
     const defStr = formatTroopBadgeNumber(btl.defenderTroops, 2.5);
 
