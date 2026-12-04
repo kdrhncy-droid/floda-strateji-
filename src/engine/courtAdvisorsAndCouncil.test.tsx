@@ -265,6 +265,16 @@ test('AoH3CouncilModal UI Flow: renders left-docked Council, hires advisor, and 
     const modal = container.querySelector('[data-testid="aoh3-council-modal"]');
     assert.ok(modal, 'Expected AoH3CouncilModal to mount');
 
+    const religionTile = container.querySelector('[data-testid="council-tile-religion"]');
+    const governmentTile = container.querySelector('[data-testid="council-tile-government"]');
+    assert.ok(religionTile?.textContent?.includes('Din'));
+    assert.ok(governmentTile?.textContent?.includes('Hükümet'));
+    assert.ok(!religionTile?.firstElementChild?.className.includes(']:hidden'));
+    assert.ok(!governmentTile?.firstElementChild?.className.includes(']:hidden'));
+    const stats = container.querySelector('[data-testid="council-stat-emblem-strip"]');
+    assert.ok(stats && !stats.parentElement?.className.includes(']:hidden'));
+    assert.ok(stats.closest('.overflow-y-auto'), 'Council details should share a scrollable container');
+
     // Verify Diplomatic Status & Treaties panel renders directly underneath Council with all 12 categories
     const diploBoard = container.querySelector(
       '[data-testid="council-diplomacy-overview"]'
