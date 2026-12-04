@@ -75,3 +75,31 @@ test('conference tribute and reparations cannot create money from an empty treas
     assert.ok(received >= 0 && received <= Math.max(0, treasury));
   }
 });
+
+test('peace does not eliminate an enemy whose other province is occupied in another war', async () => {
+  const { calculateWarPeaceBudget } = await import('./actions/peaceBudgetCalculator');
+  const input = fixture();
+  const third = mkFaz3Nation('O', { capitalTerritoryId: 'O1' });
+  const nations = { ...input.nations, O: third };
+  const territories = { ...input.territories,
+    O1: mkFaz3Territory('O1', { ownerId: 'O', coreOwnerId: 'O' }),
+    E2: mkFaz3Territory('E2', { ownerId: 'O', coreOwnerId: 'E', occupiedFromId: 'E', occupiedById: 'O', isOccupied: true }),
+  };
+  const otherWar: ActiveWar = { id: 'W2', name: 'Other war', attackerId: 'O', defenderId: 'E', attackers: ['O'], defenders: ['E'], startedTick: 0, attackerWarScore: 80, casualtiesAttacker: 0, casualtiesDefender: 0 };
+  const wars = [...input.wars, otherWar];
+  const budget = calculateWarPeaceBudget(input.wars[0], 'P', territories, 'E', { nations, gameMode: 'EMPIRES_1440' });
+  assert.equal(budget.enemyTotalProvinceCount, 2);
+  assert.equal(budget.warBalanceScore, 50);
+  assert.equal(budget.canFullAnnexUnconditionally, false);
+  assert.ok(!budget.claimableEnemyProvinces.some((t) => t.id === 'E2'));
+  const conference = resolvePeaceConferenceDomain({ ...input, nations, territories, wars, request: { warId: 'W', mode: 'PEACE_DEMANDS', demandedTerritoryIds: ['E1'] } });
+  assert.ok(conference.nations, conference.toast);
+  assert.equal(conference.nations.E.isEliminated, false);
+  assert.equal(conference.territories?.E2.ownerId, 'O');
+  assert.ok(conference.wars?.some((w) => w.id === 'W2'));
+  const quick = resolvePeaceDealDomain({ ...input, nations, territories, wars });
+  assert.ok(quick.nations, quick.toast);
+  assert.equal(quick.nations.E.isEliminated, false);
+  assert.equal(quick.territories?.E2.isOccupied, true);
+  assert.ok(quick.wars?.some((w) => w.id === 'W2'));
+});

@@ -180,7 +180,9 @@ export function evaluateAiVsAiPeaceSettlement(params: {
 
     // `uniqueCandidates` == every homeland province the loser still holds (occupied or not),
     // so its length is the loser's total province count for the Hibrit Barış rules.
-    const loserTotalProvinces = uniqueCandidates.length;
+    const loserTotalProvinces = Object.values(territories).filter((t) =>
+      (!t.isOccupied && t.ownerId === loser.id) || (t.isOccupied && (t.occupiedFromId ?? t.coreOwnerId) === loser.id)
+    ).length;
     const winnerBudgetInfo = calculateWarPeaceBudget(
       aiLedWar,
       winner.id,
@@ -394,7 +396,9 @@ export function evaluateAiVsAiPeaceSettlement(params: {
     const stillOwnedByLoser = Object.values(workingTerrs).filter(
       (t) => t && t.ownerId === loser.id
     );
-    const loserEliminated = stillOwnedByLoser.length === 0;
+    const loserEliminated = stillOwnedByLoser.length === 0 && !Object.values(workingTerrs).some((t) =>
+      t.isOccupied && (t.occupiedFromId ?? t.coreOwnerId) === loser.id
+    );
     let loserCapId = loser.capitalTerritoryId;
     if (
       !loserEliminated &&

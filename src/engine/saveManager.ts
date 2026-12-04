@@ -1,3 +1,4 @@
+import { repairOrphanedOccupations } from './core/orphanedOccupation';
 import { del, get, set } from 'idb-keyval';
 import {
   ActiveBattle,
@@ -835,6 +836,9 @@ export function hydrateSavedPayload(
   const sanitizedWars = (rawPayload.wars || []).filter(
     (w) => w && mergedNations[w.attackerId] && mergedNations[w.defenderId]
   );
+  const occupationRepair = repairOrphanedOccupations({ territories: mergedTerritories, nations: mergedNations, wars: sanitizedWars });
+  if (occupationRepair.repairedIds.length) Object.assign(mergedTerritories, occupationRepair.territories);
+
   const sanitizedBattles = (rawPayload.battles || []).filter(
     (b) =>
       b &&
