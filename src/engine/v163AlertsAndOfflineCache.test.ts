@@ -29,8 +29,13 @@ test('version metadata and user-visible changelog match APP_VERSION and contain 
   assert.equal(lockVersion.version, APP_VERSION);
   assert.equal(lockVersion.packages[''].version, APP_VERSION);
   const latestNotes = VERSION_RELEASES[0].highlights.join('\n');
-  for (const topic of ['Savaş Sonrası Sağ Kalanlar', 'İnsan Gücüyle Toparlanma', 'Yavaş İlişki Görevleri', 'Diplomatik Olay Bildirimleri', 'Yeni Senaryo Başlangıçları', 'Paralı Asker Dengesi']) {
+  for (const topic of ['Savaş Sonrası Sağ Kalanlar', 'İnsan Gücüyle Toparlanma', 'Yavaş İlişki Görevleri', 'Diplomatik Olay Bildirimleri', 'Yeni Senaryo Başlangıçları', 'Paralı Asker Dengesi', 'YZ Ordularında Parçalanma', 'İsyanlar Geçici Olarak Kapalı', 'Çatışmalar Listesi', 'Teknoloji Avantaj Puanları']) {
     assert.ok(latestNotes.includes(topic), `Latest release should describe ${topic}`);
+  }
+
+  const roadmap = UPCOMING_ROADMAP.flatMap((milestone) => milestone.items).join('\n');
+  for (const topic of ['Ekonomi & İnşaat Dengesi', 'Teknoloji Açıklamaları', 'Harita & Ordu Okunabilirliği', 'İsyanların Gözden Geçirilmesi']) {
+    assert.ok(roadmap.includes(topic), `Roadmap should describe ${topic}`);
   }
 
   for (const rel of VERSION_RELEASES) {
