@@ -78,3 +78,26 @@ test('Belgian army can sail to a friendly port and continue inland to Kikwit', (
   assert.equal(movements.length, 0);
   assert.ok(terrs[destination].garrison >= world.territories[destination].garrison + 5500, JSON.stringify({original: world.territories[destination].garrison, current: terrs[destination].garrison, route: patch.movements![0].routeQueue, landing: patch.movements![0].toTerritoryId}));
 });
+
+test('a redirected expedition keeps its sea waypoints and continues inland after landing', async () => {
+  const { redirectMarchingArmy } = await import('./actions/redirectMarchingArmy');
+  const world = initializeWorld2026('WW2_1934');
+  const origin = '056_BRG3', port = '180_MAT3', destination = '180_KKW';
+  const territories = { ...world.territories, [origin]: { ...world.territories[origin], garrison: 6000, units: { infantry: 6000, armor: 0, airDrone: 0 } } };
+  const patch = executeArmyMoveDomain({ fromId: origin, toId: port, territories, nations: world.nations, relations: {}, wars: [], movements: [], playerNationId: '056', moveRatio: 1, tick: 1, gameMode: 'WW2_1934', newsEvents: [], speed: 1 });
+  const original = patch.movements![0];
+  const redirected = redirectMarchingArmy({ movement: original, ownerId: '056', targetId: destination, territories: patch.territories!, nations: world.nations, relations: {}, wars: [], navalFleets: [] });
+  assert.ok(redirected.movement, redirected.error);
+  assert.deepEqual(redirected.movement.expeditionWaypoints, original.expeditionWaypoints);
+  assert.equal(redirected.movement.progress, original.progress);
+  let movements = [redirected.movement];
+  let terrs = patch.territories!;
+  for (let i = 0; i < 500 && movements.length; i++) {
+    const ctx = createTickContext({ tick: i + 1, speed: 1, gameMode: 'WW2_1934', playerNationId: '056', nations: world.nations, territories: terrs, relations: {}, wars: [], battles: [], movements, newsEvents: [], settings: DEFAULT_GAME_SETTINGS });
+    runMovementTickPhase(ctx);
+    movements = ctx.nextMovements; terrs = ctx.nextTerritories;
+    assert.equal(ctx.nextSeaArmies.length, 0);
+  }
+  assert.equal(movements.length, 0);
+  assert.ok(terrs[destination].garrison >= world.territories[destination].garrison + 5500);
+});

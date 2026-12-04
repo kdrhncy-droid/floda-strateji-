@@ -1,4 +1,5 @@
-import { geoNaturalEarth1, GeoProjection } from 'd3-geo';
+import { resolveMapGeometry } from '../map/resolveMapGeometry';
+import { GeoProjection } from 'd3-geo';
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { computeVisibleTerritoryIds } from '../engine/fogOfWarEngine';
 import {
@@ -43,9 +44,6 @@ import {
   renderFallingSnowOverlay,
 } from '../map/snowEffectRenderer';
 import {
-  buildMapGeometryCache,
-  getBaseProjectionScale,
-  getPrewarmedMapGeometryCache,
   MapGeometryCache,
   queryVisibleFeatures,
 } from '../map/spatialIndex';
@@ -368,43 +366,9 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const sizeKey = `${width}x${height}`;
-    let projection: GeoProjection;
-    if (projectionCacheRef.current?.dimsKey === sizeKey) {
-      projection = projectionCacheRef.current.projection;
-    } else {
-      const baseScale = getBaseProjectionScale(width, height);
-      projection = geoNaturalEarth1()
-        .scale(baseScale)
-        .translate([width / 2, height / 2]);
-      projectionCacheRef.current = { dimsKey: sizeKey, projection };
-    }
-
-    const dimsKey = `${sizeKey}_${features.length}`;
-    if (
-      !geometryCacheRef.current ||
-      geometryCacheRef.current.dimsKey !== dimsKey
-    ) {
-      geometryCacheRef.current =
-        getPrewarmedMapGeometryCache(dimsKey) ||
-        buildMapGeometryCache(dimsKey, features, projection);
-      centroidCacheRef.current = null;
-    }
-
-    if (
-      !centroidCacheRef.current ||
-      centroidCacheRef.current.dimsKey !== dimsKey
-    ) {
-      const centroids: Record<string, [number, number]> = {};
-      for (const id in territories) {
-        const pt = projection(territories[id].centroid);
-        if (pt) centroids[id] = pt;
-      }
-      centroidCacheRef.current = { dimsKey, centroids };
-    }
-    const projectedCentroids = centroidCacheRef.current.centroids;
-
-    const cache = geometryCacheRef.current;
+    const { dimsKey, projection, projectedCentroids, cache } = resolveMapGeometry({
+      width, height, features, territories, projectionCacheRef, geometryCacheRef, centroidCacheRef,
+    });
     const isMobileViewport = width < 768 || height < 540;
     const labelThresholds = getMapLabelThresholds(
       mapLabelDensity,

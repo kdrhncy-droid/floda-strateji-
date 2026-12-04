@@ -26,3 +26,17 @@ test('authoritative multiplayer redirects only the owner and synchronizes a lega
   assert.equal(world.movements[0].progress, 33);
   assert.equal(world.movements[0].troops, 2000);
 });
+
+test('multiplayer preserves naval leg while broadcasting the queued landing route', () => {
+  const city = (id: string, neighbors: string[]) => mkFaz3Territory(id, { ownerId: 'A', coreOwnerId: 'A', neighbors });
+  const movement = { id: 'ship', ownerId: 'A', fromTerritoryId: 'X', toTerritoryId: 'Y', troops: 2000, units: { infantry: 2000, armor: 0, airDrone: 0 }, progress: 37, isAttack: false, isNaval: true, fromCoords: [1, 2] as [number, number], toCoords: [2, 3] as [number, number], expeditionWaypoints: [[3, 4]] as [number, number][] };
+  const world = { tick: 1, hour: 0, speed: 0, pausedReason: null, nations: { A: mkFaz3Nation('A') }, territories: { X: city('X', []), Y: city('Y', ['Z']), Z: city('Z', ['Y']) }, relations: {}, wars: [], battles: [], seaArmies: [], navalFleets: [], newsEvents: [], movements: [movement] } as unknown as RoomWorldState;
+  const room = { world, gameMode: 'STANDARD_2026' } as RoomRecord;
+  const result = dispatchOnlineGameAction({ room, playerNationId: 'A', action: { type: 'REDIRECT_MARCH', movementId: 'ship', targetId: 'Z' } });
+  assert.equal(result.error, undefined);
+  const updated = result.delta?.movements?.[0];
+  assert.equal(updated?.progress, 37);
+  assert.deepEqual(updated?.expeditionWaypoints, movement.expeditionWaypoints);
+  assert.deepEqual(updated?.toCoords, movement.toCoords);
+  assert.deepEqual(updated?.routeQueue, ['Z']);
+});
