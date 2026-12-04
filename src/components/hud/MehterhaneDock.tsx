@@ -4,12 +4,14 @@ import { music, MUSIC_TRACKS } from '../../engine/musicEngine';
 
 interface MehterhaneDockProps {
   hideCompactOnMobile?: boolean;
+  yieldToArmyHud?: boolean;
   dynamicWarMusic?: boolean;
   onToggleDynamicWarMusic?: () => void;
 }
 
 export const MehterhaneDock: React.FC<MehterhaneDockProps> = ({
   hideCompactOnMobile = false,
+  yieldToArmyHud = false,
   dynamicWarMusic,
   onToggleDynamicWarMusic,
 }) => {
@@ -27,7 +29,7 @@ export const MehterhaneDock: React.FC<MehterhaneDockProps> = ({
       : music.dynamicMoodEnabled;
   const isWarMood = music.activeMood === 'WAR';
 
-  if (!isPlaying && !isExpanded) {
+  if (yieldToArmyHud || (!isPlaying && !isExpanded)) {
     return null;
   }
 

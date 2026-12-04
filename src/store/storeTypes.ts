@@ -227,6 +227,7 @@ export interface GameStoreState {
   formEmpire: (empireId: string) => void;
   formCivilization: (civId: string) => void;
   executeArmyMove: (fromId: string, toId: string) => void;
+  redirectMarchingArmy: (movementId: string, targetId: string) => void;
   executeEmbarkToSea: (
     targetCoords: [number, number],
     targetSeaArmyId?: string | null

@@ -1,3 +1,4 @@
+import { redirectMarchingArmy } from '../../engine/actions/redirectMarchingArmy';
 import {
   GameScreenState,
   SpeedLevel,
@@ -63,6 +64,7 @@ type MilitaryAndMovementSliceKeys =
   | 'batchBorderMobilization'
   | 'batchRecruitUnits'
   | 'executeArmyMove'
+  | 'redirectMarchingArmy'
   | 'executeBatchArmyMove'
   | 'executeEmbarkToSea'
   | 'executeDisembarkFromSea'
@@ -465,6 +467,17 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
           ? { recentRecruitFeedback: patch.recruitFeedback }
           : {}),
       };
+    });
+  },
+
+  redirectMarchingArmy: (movementId, targetId) => {
+    if (tryDispatchOnlineAction({ type: 'REDIRECT_MARCH', movementId, targetId })) return;
+    set((s) => {
+      const movement = s.movements.find((m) => m.id === movementId);
+      if (!movement) return { toastMessage: 'Ordu artık hareket halinde değil.' };
+      const result = redirectMarchingArmy({ ...s, movement, ownerId: s.playerNationId, targetId });
+      if (!result.movement) return { toastMessage: result.error };
+      return { movements: s.movements.map((m) => m.id === movementId ? result.movement! : m), toastMessage: 'Yeni rota, mevcut geçiş tamamlandıktan sonra uygulanacak.' };
     });
   },
 
