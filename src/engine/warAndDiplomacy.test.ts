@@ -5821,7 +5821,7 @@ test('Conquerors 3.1 Annual Newspaper: detects Jan 1 across leap/non-leap years,
   assert.equal(useGameStore.getState().showAnnualNewspaperModal, false);
 });
 
-test('Peace Overhaul: territory-only score, strict >=90% territory gate (player & AI), border-nearest "Öner", and explicit ally share controls', async () => {
+test('Peace Overhaul: territory score, mainland alternative (player & AI), border-nearest "Öner", and explicit ally share controls', async () => {
   const { evaluateAiVsAiPeaceSettlement, buildEnemyPeaceDictateOffer } = await import('./ai/aiPeaceSettlements');
 
   assert.equal(PEACE_TERRITORY_DEMAND_MIN_SCORE, 90);
@@ -5905,7 +5905,7 @@ test('Peace Overhaul: territory-only score, strict >=90% territory gate (player 
   // 1. High battle score with 0 occupied provinces gives 0% territory warBalanceScore
   assert.equal(calculateWarPeaceBudget(iranWar, 'PLR', territories).warBalanceScore, 0);
 
-  // 2. 8/10 Iran provinces occupied = 80% (< 90%) -> Player & Quick Deal MUST reject territory demand!
+  // 2. 8/10 with the capital occupied meets the mainland alternative despite <90% score.
   const terr80 = { ...territories };
   for (let i = 1; i <= 8; i++) {
     terr80[`I_${i}`] = {
@@ -5933,7 +5933,7 @@ test('Peace Overhaul: territory-only score, strict >=90% territory gate (player 
     wars: [iranWar],
     newsEvents: [],
   });
-  assert.equal(rejectBelow90.wars, undefined, 'Peace conference must block territory demands below 90%');
+  assert.equal(rejectBelow90.wars?.length, 0, 'Conference allows capital plus 75% mainland');
 
   const rejectQuickBelow90 = resolvePeaceDealDomain({
     warId: iranWar.id,
@@ -5947,7 +5947,7 @@ test('Peace Overhaul: territory-only score, strict >=90% territory gate (player 
     wars: [iranWar],
     newsEvents: [],
   });
-  assert.equal(rejectQuickBelow90.wars, undefined, 'Quick deal ANNEX_OCCUPIED must block territory below 90%');
+  assert.equal(rejectQuickBelow90.wars?.length, 0, 'Quick deal allows capital plus 75% mainland');
 
   // Enemy dictate offer against player also gated below 90%
   const dictBlocked = buildEnemyPeaceDictateOffer({
@@ -5971,7 +5971,7 @@ test('Peace Overhaul: territory-only score, strict >=90% territory gate (player 
   });
   assert.equal(dictBlocked, null, 'Enemy peace dictate must be blocked below 90% territory score');
 
-  // 3. AI-vs-AI peace settlement below 90% (8/10 occupied) cannot take ANY territory
+  // 3. AI may also demand territory with its opponent’s capital and 75% mainland.
   const aiTerr80 = { ...territories };
   for (let i = 1; i <= 8; i++) {
     aiTerr80[`L_${i}`] = {
@@ -6006,7 +6006,7 @@ test('Peace Overhaul: territory-only score, strict >=90% territory gate (player 
   const aiAnnexedBelow90 = Object.values(aiSettleBelow90!.updatedTerritories || {}).filter(
     (t) => t.id.startsWith('L_') && t.ownerId === 'AI_W'
   );
-  assert.equal(aiAnnexedBelow90.length, 0, 'AI must NOT annex territory below 90% territory score');
+  assert.ok(aiAnnexedBelow90.length > 0, 'AI may annex within budget under the mainland rule');
 
   // 4. 10/10 Iran conquered (5 by player, 5 by ally ALLY) -> 100% territory score!
   const terr100 = { ...territories };

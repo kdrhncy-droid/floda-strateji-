@@ -73,30 +73,20 @@ export function evaluateAiVsAiPeaceSettlement(params: {
   if (!aiLedWar) return null;
 
   const warDuration = nextTick - aiLedWar.startedTick;
-  const attTerrScore = calculateWarPeaceBudget(
-    aiLedWar,
-    aiLedWar.attackerId,
-    territories,
-    aiLedWar.defenderId,
-    { nations, gameMode }
-  ).warBalanceScore;
-  const defTerrScore = calculateWarPeaceBudget(
-    aiLedWar,
-    aiLedWar.defenderId,
-    territories,
-    aiLedWar.attackerId,
-    { nations, gameMode }
-  ).warBalanceScore;
+  const attBudget = calculateWarPeaceBudget(aiLedWar, aiLedWar.attackerId, territories, aiLedWar.defenderId, { nations, gameMode });
+  const defBudget = calculateWarPeaceBudget(aiLedWar, aiLedWar.defenderId, territories, aiLedWar.attackerId, { nations, gameMode });
+  const attTerrScore = attBudget.warBalanceScore;
+  const defTerrScore = defBudget.warBalanceScore;
   const maxTerrScore = Math.max(attTerrScore, defTerrScore);
   const absScore = Math.max(Math.abs(aiLedWar.attackerWarScore), maxTerrScore);
 
   // Strict >=25/100 White Peace rule: NO nation may conclude White Peace or peace below 25/100!
-  if (absScore < PEACE_WHITE_PEACE_MIN_SCORE) {
+  if (absScore < PEACE_WHITE_PEACE_MIN_SCORE && !attBudget.capitalMainlandControlled && !defBudget.capitalMainlandControlled) {
     return null;
   }
 
   const isDecisive =
-    (warDuration >= 40 && maxTerrScore >= PEACE_TERRITORY_DEMAND_MIN_SCORE) ||
+    (warDuration >= 40 && (attBudget.canDemandTerritory || defBudget.canDemandTerritory)) ||
     (warDuration >= 40 && absScore >= 45) ||
     (warDuration >= 95 && absScore >= PEACE_WHITE_PEACE_MIN_SCORE);
   const isExhaustedStalemate =
@@ -130,7 +120,8 @@ export function evaluateAiVsAiPeaceSettlement(params: {
   const defNation = nations[aiLedWar.defenderId];
 
   if (isDecisive && attNation && defNation) {
-    const attackerWon = aiLedWar.attackerWarScore >= 0;
+    const attackerWon = attBudget.canDemandTerritory !== defBudget.canDemandTerritory
+      ? attBudget.canDemandTerritory : aiLedWar.attackerWarScore >= 0;
     const winner = attackerWon ? attNation : defNation;
     const loser = attackerWon ? defNation : attNation;
     const winningSideIds = attackerWon ? attSideIds : defSideIds;
@@ -198,6 +189,12 @@ export function evaluateAiVsAiPeaceSettlement(params: {
       { nations, gameMode }
     );
     const winnerTerrBalance = winnerBudgetInfo.warBalanceScore;
+    if (winnerBudgetInfo.capitalMainlandControlled && winnerTerrBalance < PEACE_TERRITORY_DEMAND_MIN_SCORE) {
+      const homelandIds = new Set(winnerBudgetInfo.enemyMainlandTerritoryIds);
+      for (let i = uniqueCandidates.length - 1; i >= 0; i--) {
+        if (!homelandIds.has(uniqueCandidates[i].id)) uniqueCandidates.splice(i, 1);
+      }
+    }
 
     // Hibrit Barış: at 100% occupation the AI may swallow a <=32-province nation whole; huge
     // empires are only ever taken in budget-sized chunks (never whole in a single war).
@@ -209,13 +206,13 @@ export function evaluateAiVsAiPeaceSettlement(params: {
         ? aiMayFullAnnex
           ? uniqueCandidates.length
           : Math.min(uniqueCandidates.length - 1, Math.floor(uniqueCandidates.length * 0.6))
-        : winnerTerrBalance >= PEACE_TERRITORY_DEMAND_MIN_SCORE
+        : winnerBudgetInfo.canDemandTerritory
         ? Math.min(6, uniqueCandidates.length)
         : 0;
 
     const availablePeaceBudget =
-      winnerTerrBalance >= PEACE_TERRITORY_DEMAND_MIN_SCORE
-        ? Math.max(PEACE_TERRITORY_DEMAND_MIN_SCORE, winnerBudgetInfo.availableBudget)
+      winnerBudgetInfo.canDemandTerritory
+        ? winnerBudgetInfo.availableBudget
         : 0;
     const winnerProvCount = Object.values(territories).filter(
       (t) => t && t.ownerId === winner.id && !t.isOccupied
@@ -224,7 +221,7 @@ export function evaluateAiVsAiPeaceSettlement(params: {
 
     // Strict 90% territory rule: NO nation (AI or player) may annex territory below 90% occupied balance
     if (
-      winnerTerrBalance >= PEACE_TERRITORY_DEMAND_MIN_SCORE &&
+      winnerBudgetInfo.canDemandTerritory &&
       uniqueCandidates.length > 0
     ) {
       for (const cand of uniqueCandidates) {
@@ -238,14 +235,14 @@ export function evaluateAiVsAiPeaceSettlement(params: {
           {
             victorNation: winner,
             victorProvinceCount: Math.max(1, winnerProvCount),
-            defeatedProvinceCount: Math.max(1, uniqueCandidates.length),
+            defeatedProvinceCount: Math.max(1, loserTotalProvinces),
           }
         );
         if (spentPeaceScore + provPeaceCost > availablePeaceBudget) {
           continue;
         }
         const trialIds = [...demandedIds, cand.id];
-        const trialFullAnnex = trialIds.length >= uniqueCandidates.length;
+        const trialFullAnnex = trialIds.length >= loserTotalProvinces;
         const aeTrial = calculateProjectedPeaceAE({
           territories,
           demandedTerritoryIds: trialIds,
@@ -266,8 +263,8 @@ export function evaluateAiVsAiPeaceSettlement(params: {
 
     const demandedSet = new Set(demandedIds);
     const isFullAnnex =
-      uniqueCandidates.length > 0 &&
-      demandedIds.length >= uniqueCandidates.length;
+      loserTotalProvinces > 0 &&
+      demandedIds.length >= loserTotalProvinces;
     const workingTerrs: Record<string, Territory> = { ...territories };
     let terrsChanged = false;
     const playerGainedNonCoreIds: string[] = [];

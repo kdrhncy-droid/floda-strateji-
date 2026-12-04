@@ -330,7 +330,7 @@ export function resolvePeaceConferenceDomain(params: {
   // 3. PEACE_DEMANDS (Savaş Puanı Bütçeli Barış Konferansı)
   // - Non-territorial demands require +25 effective war score
   // - ANY territory demand requires strictly >= 90% territory-based war balance score (`warBalanceScore >= 90`)
-  if (effectivePeaceScore < 25) {
+  if (effectivePeaceScore < 25 && !(budgetInfo.canDemandTerritory && (request.fullAnnexation || (request.demandedTerritoryIds?.length ?? 0) > 0))) {
     sound.playClick();
     return {
       toast: `Barış antlaşması imzalamak için Savaş Skorunda en az +25 önde olmalısınız (Mevcut: %${warBalanceScore}).`,
@@ -347,11 +347,11 @@ export function resolvePeaceConferenceDomain(params: {
 
   if (
     (demandedIds.length > 0 || Boolean(request.fullAnnexation)) &&
-    warBalanceScore < PEACE_TERRITORY_DEMAND_MIN_SCORE
+    !budgetInfo.canDemandTerritory
   ) {
     sound.playClick();
     return {
-      toast: `Toprak talep edebilmek için alınan topraklara göre Savaş Skorunun en az %${PEACE_TERRITORY_DEMAND_MIN_SCORE} olması gerekir (Mevcut: %${warBalanceScore}).`,
+      toast: `Toprak talep edebilmek için alınan topraklara göre Savaş Skorunun en az %${PEACE_TERRITORY_DEMAND_MIN_SCORE} olması veya başkent ile ana karanın %75’inin kontrol edilmesi gerekir (Mevcut: %${warBalanceScore}).`,
     };
   }
 

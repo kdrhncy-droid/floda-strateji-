@@ -1,3 +1,4 @@
+import { isMaritimeNeighborHop } from '../pathfindingEngine';
 import { ActiveWar, GameModeId, Nation, Territory } from "../../types/game";
 import { computeCivilizationLegacyModifiers } from "../civilizationLegacyEngine";
 import { calculateProvinceDevelopment } from "../simulationEngine";
@@ -481,6 +482,9 @@ export function pickBudgetFittingPeaceProvinces(params: {
 
 export interface WarPeaceBudgetInfo {
   signedWarScore: number;
+  canDemandTerritory: boolean;
+  capitalMainlandControlled: boolean;
+  enemyMainlandTerritoryIds: string[];
   /** Strictly territory-occupation-based symmetric balance percentage (-100 to +100) */
   warBalanceScore: number;
   occupiedEnemyProvinces: Territory[];
@@ -630,6 +634,30 @@ export function calculateWarPeaceBudget(
     warBalanceScore = Math.max(-99, Math.min(99, rawPct));
   }
 
+  // Reconstruct the enemy's connected pre-war homeland using ownership before
+  // occupation. Islands connected only by maritime/strait edges remain separate.
+  // On older saves without a recorded capital, only use the current capital; do
+  // not guess at a lost one and award a false victory.
+  const capitalId = war.originalCapitalIds?.[enemyNationId] ?? options?.nations?.[enemyNationId]?.capitalTerritoryId;
+  const homeland = new Map(allPrimaryEnemyProvinces.map((t) => [t.id, t]));
+  const mainland = new Set<string>();
+  if (capitalId && homeland.has(capitalId)) {
+    const queue = [capitalId];
+    mainland.add(capitalId);
+    for (let i = 0; i < queue.length; i++) {
+      for (const nextId of homeland.get(queue[i])!.neighbors || []) {
+        if (!homeland.has(nextId) || mainland.has(nextId) || isMaritimeNeighborHop(queue[i], nextId)) continue;
+        mainland.add(nextId);
+        queue.push(nextId);
+      }
+    }
+  }
+  const capital = capitalId ? homeland.get(capitalId) : undefined;
+  const controlled = (t: Territory | undefined) => Boolean(t?.isOccupied && playerSideIds.includes(t.ownerId));
+  const mainlandOccupied = [...mainland].filter((id) => controlled(homeland.get(id))).length;
+  const capitalMainlandControlled = Boolean(controlled(capital) && mainland.size > 0 && mainlandOccupied / mainland.size >= 0.75);
+  const canDemandTerritory = warBalanceScore >= PEACE_TERRITORY_DEMAND_MIN_SCORE || capitalMainlandControlled;
+
   // Hibrit Barış: available budget = territory war-balance % of the era/tech scaled capacity.
   // (When no nations/gameMode context is supplied the capacity is the classic 100.)
   const victorNation = options?.nations?.[playerNationId];
@@ -652,6 +680,9 @@ export function calculateWarPeaceBudget(
 
   return {
     signedWarScore,
+    canDemandTerritory,
+    capitalMainlandControlled,
+    enemyMainlandTerritoryIds: [...mainland],
     warBalanceScore,
     occupiedEnemyProvinces,
     playerOccupiedEnemyProvinces,

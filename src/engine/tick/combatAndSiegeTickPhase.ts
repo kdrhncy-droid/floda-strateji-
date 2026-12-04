@@ -996,6 +996,13 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
           }
         } else if (prevNation.capitalTerritoryId === terr.id) {
           const newCap = remainingPrevProvs[0];
+          // Preserve the capital lost in this war before relocating it. Never replace
+          // an earlier snapshot if another temporary capital subsequently falls.
+          ctx.nextWars = ctx.nextWars.map((war) => {
+            const involved = war.attackers.includes(previousOwnerId) || war.defenders.includes(previousOwnerId);
+            if (!involved || war.originalCapitalIds?.[previousOwnerId]) return war;
+            return { ...war, originalCapitalIds: { ...war.originalCapitalIds, [previousOwnerId]: terr.id } };
+          });
           ctx.writeNation(previousOwnerId, {
             ...prevNation,
             capitalTerritoryId: newCap.id,

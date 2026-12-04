@@ -964,6 +964,8 @@ export interface ActiveWar {
   attackers: string[];
   defenders: string[];
   startedTick: number;
+  /** Capital before a wartime relocation, per nation. */
+  originalCapitalIds?: Record<string, string>;
   attackerWarScore: number; // -100 to +100
   casualtiesAttacker: number;
   casualtiesDefender: number;

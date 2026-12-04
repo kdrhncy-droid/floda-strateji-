@@ -13,7 +13,7 @@ import {
 } from './straitsAndTradeEngine';
 import { findHostileSeaControlFleet } from './navalFleetEngine';
 
-function isMaritimeNeighborHop(fromId: string, toId: string): boolean {
+export function isMaritimeNeighborHop(fromId: string, toId: string): boolean {
   if (findStraitForCrossingEdge(fromId, toId)) return true;
   return fromId.startsWith('isl_') !== toId.startsWith('isl_');
 }

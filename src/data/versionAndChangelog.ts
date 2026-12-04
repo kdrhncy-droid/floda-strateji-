@@ -24,6 +24,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
     dateLabel: 'Aralık 2026',
     isCurrent: true,
     highlights: [
+      'Ana Kara Barışı: %90 toprak skoruna alternatif olarak düşman başkenti ve bağlı ana karasının en az %75’i kontrol edildiğinde bütçeyle sınırlı toprak talebi açılır. Hızlı ve YZ taleplerinde bu alternatif sömürgeleri otomatik seçmez; tam ilhak için mevcut koşullar geçerlidir. Eski kayıtlarda önceden taşınmış başkent tespit edilemeyebilir.',
       'Medeniyet Şartları: Geçici işgaller kalıcı sahiplikten ayrı gösterilir; şekillendirmeyi engelleyen hazine ve diğer tüm koşullar ekranda açıklanır.',
       'Başlangıçta Agresif Genişleme: Yeni senaryolarda devletler geçmiş fetih cezası eklenmeden sıfır agresif genişleme ile başlar. Savaş ilanı ve fetih gibi oyun içi eylemler artışa yol açmaya devam eder; eski kayıtlar değiştirilmez.',
       'Denizaşırı İkmal: Dost/coğrafi olarak erişilebilir limanda duran donanma, güvenli deniz yolu ve başkente bağlı liman varsa dost eyaletlerde konuşlu orduyu destekler; düşman ablukası hattı keser. Ortak savaş cephesinde kara ikmali de mümkün.',

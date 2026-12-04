@@ -139,10 +139,10 @@ export function resolvePeaceDealDomain(params: {
   // Enforce strict 90% territory control for territory annexation (`ANNEX_OCCUPIED`),
   // while keeping +25/+50 warscore thresholds for non-territorial treaties.
   if (dealType === 'ANNEX_OCCUPIED') {
-    if (territoryBalanceScore < PEACE_TERRITORY_DEMAND_MIN_SCORE) {
+    if (!dealBudgetInfo.canDemandTerritory) {
       sound.playClick();
       return {
-        toast: `${enemy?.name || 'Düşman'} toprak vermeyi kabul etmiyor! Toprak talep edebilmek için alınan topraklara göre Savaş Skorunun en az %${PEACE_TERRITORY_DEMAND_MIN_SCORE} olması gerekir (Mevcut: %${territoryBalanceScore}).`,
+        toast: `${enemy?.name || 'Düşman'} toprak vermeyi kabul etmiyor! Toprak talep edebilmek için alınan topraklara göre Savaş Skorunun en az %${PEACE_TERRITORY_DEMAND_MIN_SCORE} olması veya başkent ile ana karanın %75’inin kontrol edilmesi gerekir (Mevcut: %${territoryBalanceScore}).`,
       };
     }
   } else if (dealType === 'VASSALIZE') {
@@ -197,11 +197,13 @@ export function resolvePeaceDealDomain(params: {
       budgetInfo.canFullAnnexUnconditionally
         ? budgetInfo.claimableEnemyProvinces.map((t) => t.id)
         : pickBudgetFittingPeaceProvinces({
-            claimableEnemyProvinces: budgetInfo.claimableEnemyProvinces,
+            claimableEnemyProvinces: budgetInfo.capitalMainlandControlled && budgetInfo.warBalanceScore < PEACE_TERRITORY_DEMAND_MIN_SCORE
+              ? budgetInfo.claimableEnemyProvinces.filter((t) => budgetInfo.enemyMainlandTerritoryIds.includes(t.id))
+              : budgetInfo.claimableEnemyProvinces,
             playerSideIds,
             victorNation: nations[playerNationId],
             enemyNation: enemy,
-            availableBudget: Math.max(25, budgetInfo.availableBudget),
+            availableBudget: budgetInfo.availableBudget,
             victorProvinceCount,
             onlyOccupied: false,
           })
