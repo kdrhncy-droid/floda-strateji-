@@ -288,7 +288,10 @@ export function resolvePeaceDealDomain(params: {
     const stillOwned = Object.values(nextTerritories).filter(
       (t) => t && t.ownerId === enemyId
     );
-    const fullAnnex = stillOwned.length === 0;
+    const stillOccupiedByOthers = Object.values(nextTerritories).some((t) =>
+      t.isOccupied && (t.occupiedFromId ?? t.coreOwnerId) === enemyId
+    );
+    const fullAnnex = stillOwned.length === 0 && !stillOccupiedByOthers;
     if (fullAnnex && nextNations[enemyId]) {
       nextNations[enemyId] = {
         ...nextNations[enemyId],

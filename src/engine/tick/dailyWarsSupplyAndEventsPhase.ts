@@ -1,3 +1,4 @@
+import { repairOrphanedOccupations } from '../core/orphanedOccupation';
 import { createNavalExpeditionSupplyChecker } from './navalExpeditionSupply';
 import type { ActiveWar } from '../../types/game';
 import { evaluateWorldCoalitionAt100AE } from '../simulationEngine';
@@ -175,6 +176,16 @@ export function runDailyWarsSupplyAndEventsPhase(ctx: TickContext): void {
         }
       }
     }
+  }
+
+  // Recover legacy orphaned occupations after war pruning without touching
+  // territories whose original owner is alive or whose occupier is still at war.
+  const occupationRepair = repairOrphanedOccupations({ territories: ctx.nextTerritories, nations: ctx.nextNations, wars: ctx.nextWars });
+  if (occupationRepair.repairedIds.length) {
+    ctx.nextTerritories = occupationRepair.territories;
+    ctx.territoriesCloned = true;
+    const playerRepairs = occupationRepair.repairedIds.filter((id) => ctx.nextTerritories[id].ownerId === playerNationId);
+    if (playerRepairs.length) ctx.toasts.push(`Barış sonrası kalmış ${playerRepairs.length} geçici işgal düzeltildi: ${playerRepairs.map((id) => ctx.nextTerritories[id].name).join(', ')} artık kalıcı toprağınız.`);
   }
 
   // Safely evacuate any stranded stationed armies whose host province no longer grants access

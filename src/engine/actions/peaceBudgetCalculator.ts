@@ -557,23 +557,19 @@ export function calculateWarPeaceBudget(
     if (!t) return false;
     if (!t.isOccupied && t.ownerId === enemyNationId) return true;
     const preOccOwner = t.occupiedFromId ?? t.coreOwnerId;
-    if (
-      playerSideIds.includes(t.ownerId) &&
-      t.isOccupied &&
-      preOccOwner === enemyNationId
-    ) {
-      return true;
-    }
+    // Third-party occupations still belong to the enemy until settled, even
+    // though this coalition cannot claim or count them as its own conquests.
+    if (t.isOccupied && preOccOwner === enemyNationId) return true;
     return false;
   });
 
   // When player is a junior war partner (an AI ally is war leader), player can only claim provinces
   // that `playerNationId` personally occupied — never the AI war leader's conquests!
-  const claimableEnemyProvinces = isPlayerWarLeader
-    ? allPrimaryEnemyProvinces
-    : allPrimaryEnemyProvinces.filter(
-        (t) => t.isOccupied && t.ownerId === playerNationId
-      );
+  const claimableEnemyProvinces = allPrimaryEnemyProvinces.filter((t) =>
+    isPlayerWarLeader
+      ? (!t.isOccupied || playerSideIds.includes(t.ownerId))
+      : (t.isOccupied && t.ownerId === playerNationId)
+  );
 
   const occupiedEnemyProvinces = allPrimaryEnemyProvinces.filter(
     (t) => playerSideIds.includes(t.ownerId) && Boolean(t.isOccupied)

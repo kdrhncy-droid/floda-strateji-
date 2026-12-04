@@ -554,7 +554,10 @@ export function resolvePeaceConferenceDomain(params: {
   const stillOwnedByEnemy = Object.values(nextTerritories).filter(
     (t) => t && t.ownerId === enemyNationId
   );
-  const fullAnnexationAchieved = stillOwnedByEnemy.length === 0;
+  const stillOccupiedByOthers = Object.values(nextTerritories).some((t) =>
+    t.isOccupied && (t.occupiedFromId ?? t.coreOwnerId) === enemyNationId
+  );
+  const fullAnnexationAchieved = stillOwnedByEnemy.length === 0 && !stillOccupiedByOthers;
 
   if (fullAnnexationAchieved) {
     nextNations[enemyNationId] = {
