@@ -1201,7 +1201,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
             <div className="p-2.5 space-y-2 overflow-y-auto overscroll-contain flex-1 min-h-0">
               {/* Effect & Est Time */}
               <div className="flex items-center justify-between gap-2 text-[10.5px]">
-                <span className="font-semibold text-emerald-400 truncate">
+                <span className="font-semibold text-emerald-400 leading-snug break-words min-w-0">
                   {inspectedTech.effectLabel}
                 </span>
                 {!inspectedMeta.isUnlocked && (

@@ -23,6 +23,7 @@ import {
   HOLD_BUILD_DURATION_MS,
 } from '../../engine/constructionBatchHelper';
 import { isTerritoryCoastal } from '../../engine/worldBuilder';
+import { BUILDING_PURPOSE, previewLocalBuildingImpact } from '../../engine/buildingImpactPreview';
 import { computeTechAdvantageModifiers } from '../../engine/researchAndAdvantagesEngine';
 import {
   computeBuildingLegacyCost,
@@ -126,28 +127,6 @@ const BUILDING_GLYPH_MAP: Record<BuildingType, AoH3GlyphName> = {
   nationalMuseum: 'scroll',
 };
 
-const BUILDING_NUMERIC_BONUSES: Record<BuildingType, string[]> = {
-  factory: ['Şehir Üretimi: +%13', 'Aylık Gelir: +9 Altın'],
-  mint: ['Vergi Geliri: +%14', 'Enflasyon: -%0.45/ay'],
-  tradeHub: ['Ticaret Geliri: +%18', 'Kervan Payı: +16'],
-  granary: ['İnsan Gücü: +180/gün', 'Havuz Tavanı: +5.500'],
-  shipyard: ['Gemi İnşası Açılır', 'Deniz Ticareti: +%20'],
-  roadNetwork: ['Ordu Hızı: +%12', 'Ticaret & İkmal: +1.500'],
-  barracks: ['İnsan Gücü: +280/gün', 'Asker Havuzu: +4.500'],
-  armyHearth: ['Ordu Maaşı: -%12', 'Eğitim Süresi: -%15'],
-  fortress: ['Şehir Savunması: +%16', 'Kuşatma Direnci: +%30'],
-  artilleryFoundry: ['Topçu Ateşi: +%14', 'Kuşatma Hızı: +%14'],
-  supplyDepot: ['Ordu İkmal Limiti: +2.500', 'Huzursuzluk: -0.15/g'],
-  school: ['Günlük Bilim: +1.4 RP', 'Asimilasyon: +%10'],
-  highSchool: ['Günlük Bilim: +2.2 RP', 'Üretim Verimi: +%8'],
-  university: ['Günlük Bilim: +3.2 RP', 'Tek. Tavanı: +0.75'],
-  observatory: ['Günlük Bilim: +3.0 RP', 'Tek. Tavanı: +0.65'],
-  courthouse: ['İsyan Riski: -0.20/g', 'Asimilasyon: +%22'],
-  monument: ['Medeniyet Mirası: +0.45/ay', 'Prestij: +4'],
-  nationalMuseum: ['Medeniyet Mirası: +1.95/ay', 'Günlük Bilim: +1.2 RP'],
-  capitalPalace: ['Medeniyet Mirası: +2.15/ay', 'Başkent Sv: +1'],
-};
-
 const CATEGORY_LABEL_MAP: Record<Exclude<ConstructionCategory, 'ALL'>, string> = {
   ECONOMY: 'Ekonomi',
   MILITARY: 'Askerî',
@@ -159,53 +138,15 @@ const CATEGORY_LABEL_MAP: Record<Exclude<ConstructionCategory, 'ALL'>, string> =
 function getCityBeforeAfterGain(
   item: ConstructionCatalogItem,
   t: Territory,
-  currentLvl: number
+  nation: CommandDrawersProps['playerNation'],
+  isMaxed: boolean,
 ): string {
-  if (item.kind === 'SPECIALTY') {
-    return `+${item.option.gdpBonus} Üretim`;
-  }
-  switch (item.buildingType) {
-    case 'factory':
-      return `+${Math.round(Math.max(8, t.baseGdp * 0.16))}A/ay`;
-    case 'tradeHub':
-      return `+${Math.round(Math.max(10, t.baseGdp * 0.18))}A/ay`;
-    case 'mint':
-      return `Vergi +%${(currentLvl + 1) * 12}`;
-    case 'granary':
-      return `+${(currentLvl + 1) * 180} İG/ay`;
-    case 'barracks':
-      return `+${(currentLvl + 1) * 320} İG/ay`;
-    case 'armyHearth':
-      return `Bakım -%${Math.min(60, (currentLvl + 1) * 12)}`;
-    case 'fortress':
-      return `Sav. +%${(currentLvl + 1) * 25}`;
-    case 'school':
-      return `+1.4 RP/g`;
-    case 'highSchool':
-      return `+2.6 RP/g`;
-    case 'university':
-      return `+4.5 RP/g`;
-    case 'observatory':
-      return `+3.8 RP/g`;
-    case 'capitalPalace':
-      return `+1.85 Miras/ay`;
-    case 'monument':
-      return `+0.35 Miras/ay`;
-    case 'nationalMuseum':
-      return `+1.65 Miras/ay`;
-    case 'roadNetwork':
-      return `Hız +%${(currentLvl + 1) * 18}`;
-    case 'supplyDepot':
-      return `İkmal +12B`;
-    case 'shipyard':
-      return `Tic. +%${(currentLvl + 1) * 22}`;
-    case 'courthouse':
-      return `Huzur +%18`;
-    case 'artilleryFoundry':
-      return `Topçu +%14`;
-    default:
-      return `Sv.${currentLvl} → ${currentLvl + 1}`;
-  }
+  if (isMaxed) return 'Azami seviye';
+  const building = item.kind === 'BUILDING' ? item.buildingType : item.option.buildingBoost;
+  const extraBaseGdp = item.kind === 'SPECIALTY' ? item.option.gdpBonus : 0;
+  const { before, after } = previewLocalBuildingImpact(t, nation, building, extraBaseGdp);
+  const formatMult = (value: number) => value.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `Yerel üretim ${before.effectiveDailyGdp} → ${after.effectiveDailyGdp} · Bina çarpanı ${formatMult(before.buildingInvestmentMult)} → ${formatMult(after.buildingInvestmentMult)}`;
 }
 
 export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
@@ -314,8 +255,8 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
       id: `bld:${b.id}`,
       buildingType: b.id,
       title: getBuildingDisplayName(b, gameMode) || b.id,
-      description: b.description,
-      numericBonuses: BUILDING_NUMERIC_BONUSES[b.id] || [b.effectSummary],
+      description: `${BUILDING_PURPOSE[b.id]}. Etkiler eyalet ve ülke koşullarına bağlıdır.`,
+      numericBonuses: [BUILDING_PURPOSE[b.id]],
       categories: BUILDING_CATEGORY_MAP[b.id] || ['ECONOMY'],
       baseCost: b.baseCost,
       baseBuildDays: b.baseBuildDays ?? 145,
@@ -335,8 +276,8 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
         title: opt.name,
         description: opt.description,
         numericBonuses: [
-          `Üretim Değeri: +${opt.gdpBonus}`,
-          `Aylık Gelir: +${Math.round(opt.gdpBonus * 1.4)} Altın`,
+          `Temel GSYİH: +${opt.gdpBonus}`,
+          'Eyalet etkisi şehre göre değişir',
         ],
         categories: ['RESOURCES'],
         baseCost: opt.costGold,
@@ -637,7 +578,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
               (activeItem.requiresCoastal && !isTerritoryCoastal(t)),
             eligible: !disabledReason,
             disabledReason,
-            gainLabel: getCityBeforeAfterGain(activeItem, t, currentLvl),
+            gainLabel: getCityBeforeAfterGain(activeItem, t, playerNation, currentLvl >= activeItem.maxLevel),
           };
         } else {
           const opt = activeItem.option;
@@ -674,7 +615,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
             isHiddenIncompatible: wrongResource,
             eligible: !disabledReason,
             disabledReason,
-            gainLabel: getCityBeforeAfterGain(activeItem, t, elig.currentLvl),
+            gainLabel: getCityBeforeAfterGain(activeItem, t, playerNation, elig.reason === 'MAXED'),
           };
         }
       })
@@ -1108,6 +1049,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
               </div>
             </div>
 
+            <p className="text-[10px] leading-snug text-[#c7b9a2] px-1">Tahmin: inşaat tamamlandığında diğer koşullar değişmezse. Yerel üretim göstergesidir; net altın geliri değildir. Bakım, vergi, asimilasyon ve diğer etkiler dahil değildir.</p>
             {/* Full-Height Eligible Cities List */}
             <div
               data-testid="construction-city-list"
@@ -1150,7 +1092,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                           <div className="text-xs font-bold text-[#faf3e3] truncate">
                             {cleanProvinceName(row.territory.name)}
                           </div>
-                          <div className="text-[10.5px] font-mono-num tabular-nums flex items-center gap-1.5 truncate">
+                          <div className="text-[10.5px] font-mono-num tabular-nums flex flex-wrap items-center gap-1.5">
                             <span className="text-[#b8a990]">
                               Sv.{row.currentLvl}/{row.maxLvl}
                             </span>

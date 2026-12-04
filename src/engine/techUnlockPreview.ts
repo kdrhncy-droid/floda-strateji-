@@ -160,10 +160,19 @@ export function buildTechUnlockPreview(
       ? Math.max(targetTier, currentArmyTier)
       : currentArmyTier;
 
+  // Research unlocks the tier; the separate modernization action must still be performed.
+  const previewNation = {
+    ...playerNation,
+    enactedReforms: playerNation?.enactedReforms || [],
+    warExhaustion: playerNation?.warExhaustion || 0,
+    unlockedTechs: Array.from(new Set([...(playerNation?.unlockedTechs || []), tech.id])),
+    modernizedArmyTier: effectivePreviewTier,
+  };
+
   let armyGenerationUpgrade: TechArmyGenerationComparison | null = null;
   if (typeof targetTier === 'number') {
     const curGen = getArmyGenerationInfo(gameMode, currentArmyTier);
-    const nextGen = getArmyGenerationInfo(gameMode, targetTier);
+    const nextGen = getArmyGenerationInfo(gameMode, effectivePreviewTier);
     const coreTypes: Array<'infantry' | 'armor' | 'airDrone'> = [
       'infantry',
       'armor',
@@ -172,7 +181,7 @@ export function buildTechUnlockPreview(
     const unitComparisons: TechArmyTierUnitComparison[] = coreTypes.map(
       (uType) => {
         const curStats = getLandUnitStats(uType, currentArmyTier, gameMode);
-        const nextStats = getLandUnitStats(uType, targetTier, gameMode);
+        const nextStats = getLandUnitStats(uType, effectivePreviewTier, gameMode);
         return {
           unitType: uType,
           currentName: curStats.shortName,
@@ -186,7 +195,7 @@ export function buildTechUnlockPreview(
           currentSpd: curStats.speed,
           nextSpd: nextStats.speed,
           spdDelta: Number((nextStats.speed - curStats.speed).toFixed(1)),
-          goldCostPer1k: calculateRecruitGoldCost(uType, 1000, playerNation),
+          goldCostPer1k: calculateRecruitGoldCost(uType, 1000, previewNation),
           dailyUpkeepPer1k: nextStats.dailyUpkeepPer1k,
         };
       }
@@ -194,7 +203,7 @@ export function buildTechUnlockPreview(
 
     armyGenerationUpgrade = {
       currentTier: currentArmyTier,
-      targetTier,
+      targetTier: effectivePreviewTier,
       currentGenLabel: curGen.generationLabel,
       targetGenLabel: nextGen.generationLabel,
       targetEraTitle: nextGen.eraTitle,
@@ -214,7 +223,7 @@ export function buildTechUnlockPreview(
         currentArmyTier,
         gameMode
       );
-      const unitGold = calculateRecruitGoldCost(def.id, 1000, playerNation);
+      const unitGold = calculateRecruitGoldCost(def.id, 1000, previewNation);
       const baselineGold = calculateRecruitGoldCost(
         def.archetype,
         1000,
