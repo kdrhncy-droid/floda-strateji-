@@ -16,11 +16,11 @@ import diploIconDefensivePact from '../../assets/images/diplo_icon_defensive_pac
 import diploIconTrade from '../../assets/images/diplo_icon_trade_1796004676020.jpg';
 import diploIconNonAggression from '../../assets/images/diplo_icon_non_aggression_1796004678959.jpg';
 import diploIconVassal from '../../assets/images/diplo_icon_vassal_1796004676378.jpg';
-import navIconProvince from '../../assets/images/nav_icon_province_1796005455278.jpg';
-import navIconEconomy from '../../assets/images/nav_icon_economy_1796005457501.jpg';
-import navIconConstruction from '../../assets/images/nav_icon_construction_1796005457917.jpg';
-import navIconDiplomacy from '../../assets/images/nav_icon_diplomacy_1796005460667.jpg';
-import navIconGovernment from '../../assets/images/nav_icon_government_1796005457690.jpg';
+import navIconProvince from '../../assets/images/menu_province.jpg';
+import navIconEconomy from '../../assets/images/menu_economy.jpg';
+import navIconConstruction from '../../assets/images/menu_construction.jpg';
+import navIconDiplomacy from '../../assets/images/menu_diplomacy.jpg';
+import navIconGovernment from '../../assets/images/menu_government.jpg';
 import mapIconReligion from '../../assets/images/map_icon_religion_1796005458881.jpg';
 import mapIconCulture from '../../assets/images/map_icon_culture_1796005463775.jpg';
 import mapIconTerrain from '../../assets/images/map_icon_terrain_1796005462203.jpg';

@@ -35,16 +35,18 @@ import { getTechTreeForMode } from '../../data/tech/armyTiersAndReforms';
 import { createSingleUnitComposition } from '../core/unitHelpers';
 import { EmpireActionPatch } from './empireActionTypes';
 
+// Shared by human and AI recruitment, previews, and the mercenary price floor.
+export const RECRUIT_BASE_COST_MULTIPLIER = 0.8;
 export const RECRUIT_GOLD_PER_1K: Record<UnitType, number> =
   ALL_LAND_UNIT_TYPES.reduce(
     (acc, id) => {
-      acc[id] = LAND_UNIT_BY_ID[id].baseGoldPer1k;
+      acc[id] = Math.round(LAND_UNIT_BY_ID[id].baseGoldPer1k * RECRUIT_BASE_COST_MULTIPLIER);
       return acc;
     },
     {} as Record<UnitType, number>
   );
 
-export const MIXED_2K_BASE_GOLD = 1150;
+export const MIXED_2K_BASE_GOLD = Math.round(1150 * RECRUIT_BASE_COST_MULTIPLIER);
 
 export function calculateRecruitGoldCost(
   unitType: UnitType | 'MIXED',
@@ -119,7 +121,6 @@ export function recruitUnitDomain(params: {
     territoryId,
     unitType,
     amount,
-    baseGoldCost,
     territories,
     nations,
     playerNationId,
@@ -146,7 +147,8 @@ export function recruitUnitDomain(params: {
     };
   }
 
-  const goldCost = calculateRecruitGoldCost(unitType, amount, p, baseGoldCost);
+  // The caller's quote may already include modifiers; recalculate from current state.
+  const goldCost = calculateRecruitGoldCost(unitType, amount, p);
 
   if (p.treasury < goldCost) {
     return { toastMessage: `Yetersiz hazine! (${goldCost.toLocaleString('tr-TR')} Altın gerekli)` };
