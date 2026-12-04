@@ -713,7 +713,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0 shrink">
             {playerWars.length > 1 && (
               <select
                 value={war.id}
@@ -722,7 +722,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                   onSelectWar(e.target.value);
                 }}
                 aria-label="Aktif savaş seç"
-                className="px-2.5 py-1.5 rounded-xl bg-[#100d09] border border-[#caa15a]/40 text-xs font-bold text-[#e0b86e]"
+                className="min-w-0 max-w-[min(15rem,35vw)] px-2.5 py-1.5 rounded-xl bg-[#100d09] border border-[#caa15a]/40 text-xs font-bold text-[#e0b86e]"
               >
                 {playerWars.map((w) => (
                   <option key={w.id} value={w.id}>
@@ -735,7 +735,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
               type="button"
               onClick={onClose}
               aria-label="Savaş masasını kapat"
-              className="w-8 h-8 [@media(max-height:540px)_and_(orientation:landscape)]:w-7 [@media(max-height:540px)_and_(orientation:landscape)]:h-7 [@media(max-height:540px)_and_(orientation:landscape)]:rounded-lg bg-[#100d09] hover:bg-[#241c13] border border-[#caa15a]/30 flex items-center justify-center text-[#d8cbb5] hover:text-white cursor-pointer"
+              className="shrink-0 w-8 h-8 [@media(max-height:540px)_and_(orientation:landscape)]:w-7 [@media(max-height:540px)_and_(orientation:landscape)]:h-7 [@media(max-height:540px)_and_(orientation:landscape)]:rounded-lg bg-[#100d09] hover:bg-[#241c13] border border-[#caa15a]/30 flex items-center justify-center text-[#d8cbb5] hover:text-white cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -766,7 +766,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
             >
               Toprak Skoru: {displayScore > 0 ? `+${displayScore}%` : `${displayScore}%`} · İşgal:{" "}
               {occupiedEnemyProvinces.length}/{claimableEnemyProvinces.length} Şehir
-              <span className="[@media(max-height:540px)_and_(orientation:landscape)]:hidden"> (Toprak Şartı: %90+)</span>
+              <span data-testid="peace-territory-score-requirement"> (Toprak Şartı: %{PEACE_TERRITORY_DEMAND_MIN_SCORE}+)</span>
             </span>
             <span className="font-bold text-rose-300 inline-flex items-center gap-1.5">
               <AoH3GlyphSvg name="sword" className="w-3.5 h-3.5 shrink-0" />
@@ -1573,7 +1573,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
 
         {/* Bottom Unified Action Bar: Peace Demand / White Peace / Surrender */}
         <div className="px-3.5 sm:px-5 py-3 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:flex-nowrap bg-[#17120d] border-t border-[#caa15a]/35 flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <div className="flex flex-wrap items-center gap-2">
+          <div data-testid="peace-action-scroll" role="group" aria-label="Barış işlemleri; yatay kaydırılabilir" tabIndex={0} className="flex flex-wrap items-center gap-2 min-w-0 [@media(max-height:540px)_and_(orientation:landscape)]:w-full [@media(max-height:540px)_and_(orientation:landscape)]:flex-nowrap [@media(max-height:540px)_and_(orientation:landscape)]:overflow-x-auto [@media(max-height:540px)_and_(orientation:landscape)]:overscroll-x-contain">
             <button
               type="button"
               data-testid="peace-sign-demands-btn"
@@ -1598,7 +1598,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                   fullAnnexation: unconditionalFullAnnexSelected,
                 })
               }
-              className="min-h-[40px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[32px] px-4 [@media(max-height:540px)_and_(orientation:landscape)]:px-3 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 rounded-xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-lg bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:from-[#d9b26b] hover:to-[#ecc77f] disabled:opacity-45 disabled:cursor-not-allowed text-[#14110e] font-extrabold text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] shadow-lg flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="min-h-[40px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[32px] px-4 [@media(max-height:540px)_and_(orientation:landscape)]:px-3 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 rounded-xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-lg bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:from-[#d9b26b] hover:to-[#ecc77f] disabled:opacity-45 disabled:cursor-not-allowed text-[#14110e] font-extrabold text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] shadow-lg flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
             >
               <AoH3GlyphSvg
                 name={
@@ -1629,7 +1629,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                     mode: "SEPARATE_PEACE",
                   })
                 }
-                className="min-h-[40px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[32px] px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 rounded-xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-lg bg-[#211a12] hover:bg-[#2c2318] border border-[#caa15a]/45 text-[#f3ead7] font-bold text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="min-h-[40px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[32px] px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 rounded-xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-lg bg-[#211a12] hover:bg-[#2c2318] border border-[#caa15a]/45 text-[#f3ead7] font-bold text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
               >
                 <AoH3GlyphSvg
                   name="dove"
@@ -1652,7 +1652,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                     mode: "WHITE_PEACE",
                   })
                 }
-                className="min-h-[40px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[32px] px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 rounded-xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-lg bg-[#211a12] hover:bg-[#2c2318] disabled:opacity-45 disabled:cursor-not-allowed border border-[#caa15a]/35 text-[#f3ead7] font-bold text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="min-h-[40px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[32px] px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 rounded-xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-lg bg-[#211a12] hover:bg-[#2c2318] disabled:opacity-45 disabled:cursor-not-allowed border border-[#caa15a]/35 text-[#f3ead7] font-bold text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
               >
                 <AoH3GlyphSvg
                   name={effectivePeaceScore < 25 ? "lock" : "dove"}
@@ -1674,7 +1674,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                   mode: "SURRENDER",
                 })
               }
-              className="min-h-[40px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[32px] px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 rounded-xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-500/50 text-rose-200 font-bold text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="min-h-[40px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[32px] px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 rounded-xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-500/50 text-rose-200 font-bold text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
             >
               <AoH3GlyphSvg name="flag" className="w-3.5 h-3.5 shrink-0" />
               <span>Teslim Ol</span>

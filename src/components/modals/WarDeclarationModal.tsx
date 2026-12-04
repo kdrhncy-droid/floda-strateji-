@@ -212,7 +212,7 @@ export const WarDeclarationModal: React.FC<WarDeclarationModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="p-4 space-y-3 overflow-y-auto">
+        <div data-testid="war-declaration-scroll" className="p-4 space-y-3 overflow-y-auto overscroll-contain flex-1 min-h-0">
           {/* Target Overview Strip */}
           <div className="rounded-xl bg-[#1a140f] border border-[#caa15a]/35 p-3 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">

@@ -513,7 +513,7 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <h2
                       id="nation-diplomacy-modal-title"
-                      className="font-display font-bold text-sm sm:text-base [@media(max-height:520px)]:text-[13px] text-[#f6ecd7] truncate"
+                      className="font-display font-bold text-sm sm:text-base [@media(max-height:520px)]:text-[13px] text-[#f6ecd7] break-words leading-tight"
                     >
                       {cleanName}
                     </h2>
@@ -561,7 +561,7 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
                         className="w-3.5 h-3.5"
                         fallback={<Crown className="w-3 h-3 text-[#c89d54] shrink-0" />}
                       />
-                      <span className="truncate max-w-[140px] sm:max-w-none [@media(max-height:520px)]:max-w-[96px]">
+                      <span className="break-words min-w-0">
                         {summary.rulerName}
                       </span>
                     </span>
