@@ -21,6 +21,10 @@ export function drawArmyFlagShield(
   ctx.restore();
   ctx.save();
   shieldPath();
+  ctx.strokeStyle = '#2c251d';
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+  shieldPath();
   ctx.strokeStyle = '#d0c4a4';
   ctx.lineWidth = 1;
   ctx.stroke();
