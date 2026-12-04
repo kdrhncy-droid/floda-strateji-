@@ -39,8 +39,12 @@ export function syncMovementTweens(
       // Newly spawned movement or transitioned to next multi-hop leg:
       // Always start cleanly from 0 on new legs so there is never an instant visual jump!
       const isLegTransition = Boolean(existing);
-      const startProg =
-        isLegTransition || mv.progress <= 22 ? 0 : Math.max(0, mv.progress - 6);
+      const isReversal = existing &&
+        existing.fromTerritoryId === mv.toTerritoryId &&
+        existing.toTerritoryId === mv.fromTerritoryId;
+      const startProg = isReversal
+        ? 100 - sampleMovementProgress(existing, nowMs, speed)
+        : isLegTransition || mv.progress <= 22 ? 0 : Math.max(0, mv.progress - 6);
       tweenMap.set(mv.id, {
         fromProgress: startProg,
         toProgress: mv.progress,

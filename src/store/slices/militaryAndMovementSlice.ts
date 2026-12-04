@@ -477,7 +477,7 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
       if (!movement) return { toastMessage: 'Ordu artık hareket halinde değil.' };
       const result = redirectMarchingArmy({ ...s, movement, ownerId: s.playerNationId, targetId });
       if (!result.movement) return { toastMessage: result.error };
-      return { movements: s.movements.map((m) => m.id === movementId ? result.movement! : m), toastMessage: 'Yeni rota, mevcut geçiş tamamlandıktan sonra uygulanacak.' };
+      return { movements: s.movements.map((m) => m.id === movementId ? result.movement! : m), toastMessage: 'Orduya yeni rota verildi.' };
     });
   },
 
