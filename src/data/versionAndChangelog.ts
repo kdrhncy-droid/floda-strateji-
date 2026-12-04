@@ -24,6 +24,8 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
     dateLabel: 'Aralık 2026',
     isCurrent: true,
     highlights: [
+      '1934 Almanya Görünümü: Yeni senaryolarda ülke harita rengi siyaha yakın koyu griye değiştirildi; Adolf Hitler için diğer hükümdarlardan ayrı yeni bir portre kullanılıyor.',
+      'Kara Ordusu Bakımı: Temel asker başına bakım oranı %10 azaltıldı; ikmal aşımı, savaş ve diğer çarpanlar korunur. Donanma ve bina bakımı değişmedi.',
       'YZ Ordularında Parçalanma: Düşman YZ ve otomatik komutan 10 kara ordusunu katı sınır değil, yumuşak hedef olarak değerlendirir; güvenli iç bölgelerde uygun sevklerde ordunun tamamı gönderilebilir. Uygun YZ birlikleri kendi eyaletlerinde birleşir; savunma, özel ve toparlanan birlikler için istisnalar vardır. Farklı eyaletlerdeki garnizonlar görünmeye devam eder.',
       'Seyrek İsyanlar: Çekirdek dışı ve işgal altında olmayan eyaletlerde %85 huzursuzluktan sonra haftalık en fazla %0,5 isyan olasılığı vardır. Ülke başına isyan veya yayılma arasında 180 gün beklenir. Mevcut birlikleri kaybetmemek için garnizonlu ve konuşlu ordulu eyaletlerde ele geçirme olmaz; güçlü garnizonlar nadiren girişimi bastırabilir. İsyan kışkırtma casusluğu şimdilik kapalıdır.',
       'Çatışmalar Listesi: Oyuncunun devam eden muharebe ve kuşatmaları listelenir; bir satıra dokunarak ilgili eyalete ve savaş paneline gidilebilir. Liste savaş yüzdesi göstergelerinin altında yer alır; uzun listeler kaydırılabilir. Toplu işlem paneli açıkken liste gizlenir.',
@@ -186,6 +188,7 @@ export const UPCOMING_ROADMAP: RoadmapMilestone[] = [
     title: 'Denge ve Arayüz İncelemeleri',
     statusLabel: 'Sıradaki Güncelleme',
     items: [
+      'Oyuncu Ayarları: Oyuncuların kendi tercihlerine göre değiştirmek isteyeceği arayüz, harita, bildirim, ses ve oynanış seçenekleri mevcut ayarlar incelenerek değerlendirilecek; kapsam ve çevrim içi uyumluluk ayrıca belirlenecek.',
       'Ekonomi & İnşaat Dengesi: Geç oyunda bina ve teknoloji çarpanlarının birlikte aşırı büyümesi incelenecek; olası değişiklikler ayrıca değerlendirilecek.',
       'Teknoloji Açıklamaları: Araştırma hızı, ordu nesli maliyeti ve bina etkilerindeki önizlemelerin gerçek hesaplarla tutarlılığı gözden geçirilecek.',
       'Harita & Ordu Okunabilirliği: Çok sayıda farklı eyalet garnizonu bulunan cephelerde etiket yoğunluğunu azaltma seçenekleri değerlendirilecek.',

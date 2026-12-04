@@ -34,7 +34,7 @@ test('version metadata and user-visible changelog match APP_VERSION and contain 
   }
 
   const roadmap = UPCOMING_ROADMAP.flatMap((milestone) => milestone.items).join('\n');
-  for (const topic of ['Ekonomi & İnşaat Dengesi', 'Teknoloji Açıklamaları', 'Harita & Ordu Okunabilirliği', 'Seyrek İsyan Dengesi']) {
+  for (const topic of ['Oyuncu Ayarları', 'Ekonomi & İnşaat Dengesi', 'Teknoloji Açıklamaları', 'Harita & Ordu Okunabilirliği', 'Seyrek İsyan Dengesi']) {
     assert.ok(roadmap.includes(topic), `Roadmap should describe ${topic}`);
   }
 
