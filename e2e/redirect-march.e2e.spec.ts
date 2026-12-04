@@ -67,7 +67,7 @@ test('player selects a marching army on the map and assigns a new destination', 
     if (!candidates.length) throw new Error('No visible reachable destination');
     const target = candidates[0];
     useGameStore.setState({ movements: [{ id: 'browser-march', ownerId: player, fromTerritoryId: cap.id, toTerritoryId: cap.id, fromCoords: cap.centroid, toCoords: cap.centroid, troops: 4000, units: { infantry: 3000, armor: 1000, airDrone: 0 }, progress: 35, isAttack: false }] });
-    return { start, end: toScreen(target.centroid), targetId: target.id };
+    return { start, end: toScreen(target.centroid), targetId: target.id, currentStopId: cap.id };
   }, info.player);
   await page.mouse.click(coords.start.x, coords.start.y);
   await expect(page.getByTestId('army-hud-redirect-btn')).toBeVisible();
@@ -81,4 +81,15 @@ test('player selects a marching army on the map and assigns a new destination', 
   expect(result.finalDestinationId).toBe(coords.targetId);
   expect(result.progress).toBe(35);
   expect(result.troops).toBe(4000);
+
+  // A subsequent right-click must use the latest selection and cancel the queued route.
+  await page.mouse.click(coords.start.x, coords.start.y, { button: 'right' });
+  const afterRightClick = await page.evaluate(async () => {
+    const path = '/src/store/useGameStore.ts';
+    const { useGameStore } = await import(/* @vite-ignore */ path);
+    return useGameStore.getState().movements.find((m: { id: string }) => m.id === 'browser-march');
+  });
+  expect(afterRightClick.finalDestinationId).toBe(coords.currentStopId);
+  expect(afterRightClick.routeQueue).toEqual([]);
+  expect(afterRightClick.progress).toBe(35);
 });
