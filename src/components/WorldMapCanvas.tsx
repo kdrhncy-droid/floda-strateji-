@@ -147,6 +147,8 @@ interface WorldMapCanvasProps {
   showConstructionBadgesOnMap?: boolean;
   /** True when the player has the Military/Recruitment mode open so city recruitment badges render on the map and disappear when closed. */
   showRecruitmentBadgesOnMap?: boolean;
+  redirectMovementId?: string | null;
+  onRedirectMarchingArmy?: (movementId: string, targetId: string) => void;
   onSelectMarchingArmy?: (movementId: string | null) => void;
   onSelectProvinceArmy?: (territoryId: string, stackId: string | null) => void;
   onSelectSeaArmy?: (seaArmyId: string | null) => void;
@@ -216,6 +218,8 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
   onQuickBuildTerritory = null,
   showConstructionBadgesOnMap = false,
   showRecruitmentBadgesOnMap = false,
+  redirectMovementId = null,
+  onRedirectMarchingArmy,
   onSelectMarchingArmy,
   onSelectProvinceArmy,
   onSelectSeaArmy,
@@ -357,6 +361,8 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     fogOfWarEnabled,
     visibleTerritoryIds,
     timelapseMode,
+    redirectMovementId,
+    onRedirectMarchingArmy,
     onExecuteArmyMove,
     onSelectTerritory,
     onQuickBuildTerritory,
@@ -401,6 +407,12 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
 
     const coords = projection.invert?.([mapX, mapY]) as [number, number] | null;
     if (!coords) return;
+
+    if (ctxState.redirectMovementId) {
+      const hitId = hitTestTerritoryAtPoint({ cache, features: ctxState.features, territories: ctxState.territories, projection, mapX, mapY, coords, zoomK: k });
+      if (hitId) ctxState.onRedirectMarchingArmy?.(ctxState.redirectMovementId, hitId);
+      return;
+    }
 
     // 0. Hit-test true Warship NavalFleets first so clicking a fleet always selects or engages it cleanly
     const hitNavalFleet = findNavalFleetAtScreenPoint({
@@ -641,6 +653,13 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       const coords = projection.invert?.([mapX, mapY]) as [number, number] | null;
       if (!coords) return;
 
+      const selectedMarch = ctxState.movements.find(m => m.id === ctxState.selectedMovementId && m.ownerId === ctxState.playerNationId && !m.isNaval && !m.isRetreating);
+      if (selectedMarch && ctxState.onRedirectMarchingArmy) {
+        const hitId = hitTestTerritoryAtPoint({ cache, features: ctxState.features, territories: ctxState.territories, projection, mapX, mapY, coords, zoomK: k });
+        if (hitId) ctxState.onRedirectMarchingArmy(selectedMarch.id, hitId);
+        return;
+      }
+
       const selectedFleet = ctxState.selectedNavalFleetId
         ? ctxState.navalFleets.find(
             (f) =>
@@ -829,6 +848,8 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     fogOfWarEnabled,
     visibleTerritoryIds,
     timelapseMode,
+    redirectMovementId,
+    onRedirectMarchingArmy,
     onExecuteArmyMove,
     onSelectTerritory,
     onQuickBuildTerritory,

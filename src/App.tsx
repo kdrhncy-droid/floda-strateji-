@@ -304,6 +304,7 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
     handleMapSelectTerritory,
   } = useMapMacroController();
 
+  const [redirectMovementId, setRedirectMovementId] = useState<string | null>(null);
   const [selectedArmyInspect, setSelectedArmyInspect] = useState<
     | { kind: 'MARCHING'; movementId: string }
     | { kind: 'PROVINCE_STACK'; territoryId: string; stackId: string | null }
@@ -354,6 +355,7 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
 
   const handleSelectMarchingArmy = useCallback(
     (movementId: string | null) => {
+      setRedirectMovementId(null);
       if (!movementId) {
         setSelectedArmyInspect(null);
         return;
@@ -1332,6 +1334,11 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
                 activeTab === 'MILITARY' || macroMode === 'RECRUIT_INFANTRY'
               }
               onSelectTerritory={handleMapSelectTerritoryWithArmyClear}
+              redirectMovementId={inspectedLandArmy?.kind === 'MARCHING' && inspectedLandArmy.movement.id === redirectMovementId ? redirectMovementId : null}
+              onRedirectMarchingArmy={(movementId, targetId) => {
+                actions.redirectMarchingArmy(movementId, targetId);
+                setRedirectMovementId(null);
+              }}
               onSelectMarchingArmy={handleSelectMarchingArmy}
               onSelectProvinceArmy={handleSelectProvinceArmy}
               onSelectSeaArmy={handleSelectSeaArmyWithArmyClear}
@@ -1631,6 +1638,8 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
             territories={territories}
             gameMode={gameMode}
             armyOrderSourceId={armyOrderSourceId}
+            redirectOrderActive={inspectedLandArmy.kind === 'MARCHING' && redirectMovementId === inspectedLandArmy.movement.id}
+            onToggleRedirect={() => setRedirectMovementId(inspectedLandArmy.kind === 'MARCHING' && redirectMovementId !== inspectedLandArmy.movement.id ? inspectedLandArmy.movement.id : null)}
             onStartArmyOrder={(tId, stackId) => {
               if (stackId !== undefined) {
                 actions.setSelectedArmyStackId(stackId);
@@ -1651,6 +1660,7 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
             }
             onClear={() => {
               setSelectedArmyInspect(null);
+              setRedirectMovementId(null);
               actions.setArmyOrderSourceId(null);
             }}
           />
@@ -1903,6 +1913,7 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
       {!showBootSplash && !isTimelapseActive && screenState !== 'TITLE_MENU' && (
         <>
           <MehterhaneDock
+            yieldToArmyHud={Boolean(inspectedLandArmy && activeTab === 'NONE' && macroMode === 'NONE')}
             hideCompactOnMobile={Boolean(
               activeTab !== 'NONE' ||
                 ((selectedTerritory || selectedSeaArmy || selectedNavalFleet) &&

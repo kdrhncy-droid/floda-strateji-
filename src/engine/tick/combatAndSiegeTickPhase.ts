@@ -1,3 +1,4 @@
+import { redirectAiSiegeRelief } from '../ai/redirectSiegeRelief';
 import { ActiveBattle } from '../../types/game';
 import { computeSiegeStep, getSiegeOccupationNeighbors } from './siegeOccupation';
 import { COMMANDERS } from '../../data/world2026Data';
@@ -1134,6 +1135,7 @@ export function runCombatAndSiegeTickPhase(ctx: TickContext): void {
   const shouldRunWartimeAi = dayWrapped || (crossedMidDay && !isMaxSpeed);
   if ((dayWrapped || crossedMidDay) && ctx.nextWars.length > 0) {
     if (shouldRunWartimeAi) {
+      ctx.nextMovements = redirectAiSiegeRelief({ movements: ctx.nextMovements, territories: ctx.nextTerritories, nations: ctx.nextNations, relations: ctx.nextRelations, wars: ctx.nextWars, navalFleets: ctx.nextNavalFleets, humanNationIds: [playerNationId, ...(ctx.humanNationIds || [])] });
       const wartimeAi = evaluateWartimeAiOperations({
         nextTick,
         playerNationId,

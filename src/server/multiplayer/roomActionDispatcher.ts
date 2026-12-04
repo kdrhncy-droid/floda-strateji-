@@ -1,3 +1,4 @@
+import { redirectMarchingArmy } from '../../engine/actions/redirectMarchingArmy';
 import { withPlayerNationColor } from '../../engine/core/playerNationColor';
 import { captureAnnexedPortFleets } from '../../engine/annexedNavalSpoils';
 import crypto from 'node:crypto';
@@ -147,6 +148,14 @@ export function dispatchOnlineGameAction(params: {
       case 'SET_PLAYER_COLOR': {
         const nation = w.nations[playerNationId];
         if (nation) w.nations = { ...w.nations, [playerNationId]: withPlayerNationColor(nation, action.color) };
+        break;
+      }
+      case 'REDIRECT_MARCH': {
+        const movement = w.movements.find(m => m.id === action.movementId);
+        if (!movement) return { error: 'Ordu artık hareket halinde değil.' };
+        const result = redirectMarchingArmy({ movement, ownerId: playerNationId, targetId: action.targetId, territories: w.territories, nations: w.nations, relations: w.relations, wars: w.wars, navalFleets: w.navalFleets });
+        if (!result.movement) return { error: result.error };
+        applyPatch({ movements: w.movements.map(m => m.id === movement.id ? result.movement! : m), toast: 'Yeni rota mevcut geçişten sonra uygulanacak.' });
         break;
       }
       case 'ARMY_MOVE': {

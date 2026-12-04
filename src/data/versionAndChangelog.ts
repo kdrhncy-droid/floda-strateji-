@@ -24,6 +24,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
     dateLabel: 'Aralık 2026',
     isCurrent: true,
     highlights: [
+      'Yürüyen Kara Orduları: Kendi ordunuzu seçip Rotayı Değiştir ile hedef seçebilir veya hedefe sağ tıklayabilirsiniz. Mevcut geçiş tamamlanır, sonra yeni rota izlenir; yeni savaş açılmaz. Ricat ve deniz sevki değiştirilemez. YZ, yeterli yakındaki yürüyen birlikleri kuşatma yardımına yönlendirebilir.',
       'YZ Savunması: Düşman tarafından kuşatılan şehirlerde YZ saldırı yerine önce ulaşılabilir ve yeterli kurtarma gücü arar; uygun takviye yoldayken tekrar göndermez. Stratejik YZ de kuşatma sürerken yeni saldırı başlatmaz. Ulaşım veya yeterli kuvvet yoksa kurtarma garanti değildir.',
       'Küçük YZ Birlikleri: Savaşta güvenli iç bölgelerdeki 1.000 veya daha az kişilik sıradan birlikler uygun komşu birliklerde toplanabilir; sınır, başkent, muharebe ve özel birlikler korunur.',
       'Yenilgi Barışı: Oyuncu savaş lideriyken savaş skoru -100 olursa, toprak talebi için gerekli kontrol yoksa dahi yalnızca mevcut hazinenin %25’iyle (en fazla 1.000 altın) sınırlı, toprak veya vasallık içermeyen yenilgi anlaşması açılır; oyuncu anlaşmayı onaylayınca savaş biter. Toprak taleplerinin mevcut koşulları korunur.',

@@ -53,6 +53,8 @@ interface SelectedArmyHudBarProps {
   territories: Record<string, Territory>;
   gameMode: GameModeId;
   armyOrderSourceId: string | null;
+  redirectOrderActive?: boolean;
+  onToggleRedirect?: () => void;
   onStartArmyOrder: (territoryId: string | null, stackId?: string | null) => void;
   onSplitProvinceArmy: (territoryId: string, stackId?: string | null) => void;
   onMergeProvinceArmies: (territoryId: string) => void;
@@ -94,6 +96,8 @@ export const SelectedArmyHudBar: React.FC<SelectedArmyHudBarProps> = ({
   territories,
   gameMode,
   armyOrderSourceId,
+  redirectOrderActive = false,
+  onToggleRedirect,
   onStartArmyOrder,
   onSplitProvinceArmy,
   onMergeProvinceArmies,
@@ -270,16 +274,17 @@ export const SelectedArmyHudBar: React.FC<SelectedArmyHudBarProps> = ({
       data-testid="selected-army-hud-bar"
       className="hud-province-quickbar absolute bottom-2.5 left-2.5 right-2.5 sm:right-auto sm:w-[540px] sm:max-w-[calc(100vw-8rem)] z-20 rounded-2xl bg-[#14100c]/96 border border-[#caa15a]/60 shadow-2xl px-2.5 sm:px-3 py-2 flex flex-col gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:gap-1.5"
     >
-      {isOrderActive && (
+      {(isOrderActive || redirectOrderActive) && (
         <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[#241c13]/95 border border-[#e0b86e]/60 text-[11px]">
           <span className="font-bold text-[#faf3e3] truncate">
-            Bu orduyu sevk etmek istediğiniz hedef eyalete veya denize tıklayın
+            {redirectOrderActive ? 'Yeni rota için hedef eyalete tıklayın' : 'Bu orduyu sevk etmek istediğiniz hedef eyalete veya denize tıklayın'}
           </span>
           <button
             type="button"
             onClick={() => {
               sound.playClick();
-              onStartArmyOrder(null);
+              if (redirectOrderActive) onToggleRedirect?.();
+              else onStartArmyOrder(null);
             }}
             className="px-2 py-0.5 rounded-lg bg-[#14100c] hover:bg-[#32271b] text-[#f3ead7] text-[10px] font-bold border border-[#caa15a]/40 whitespace-nowrap shrink-0 cursor-pointer"
           >
@@ -453,6 +458,11 @@ export const SelectedArmyHudBar: React.FC<SelectedArmyHudBarProps> = ({
 
       {/* Action Buttons */}
       <div className="hud-province-actions flex items-center gap-1.5 shrink-0 overflow-x-auto no-scrollbar">
+        {inspected.kind === 'MARCHING' && inspected.movement.ownerId === playerNationId && !inspected.movement.isNaval && !inspected.movement.isRetreating && (
+          <button type="button" data-testid="army-hud-redirect-btn" onClick={onToggleRedirect} className="min-h-[34px] px-3 rounded-xl text-[11px] font-bold bg-[#caa15a] text-[#14100c] cursor-pointer">
+            {redirectOrderActive ? 'Hedef Seç' : 'Rotayı Değiştir'}
+          </button>
+        )}
         {armyView.canMove && armyView.territoryId && (
           <button
             type="button"
