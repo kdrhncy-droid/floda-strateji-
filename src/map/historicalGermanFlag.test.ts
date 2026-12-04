@@ -33,3 +33,12 @@ test('1934 German tricolor is unadorned, including the army flag cache fallback'
     { ...expected[0] }, { ...expected[1], color: '#DD0000' }, { ...expected[2], color: '#FFCE00' },
   ]);
 });
+
+test('formed flag is separate from 1934 tricolor and naval display remains unchanged', async () => {
+  const { getNavalFlagCode } = await import('./nationFlagRenderer');
+  const rects = captureFlag(drawNationFlagOnCanvas, 'NZI');
+  assert.equal(rects[0].color, '#D71920');
+  assert.ok(rects.some((rect) => rect.color === '#000000'));
+  assert.equal(getNavalFlagCode('NZI'), 'DE34');
+  assert.equal(getNavalFlagCode('TR'), 'TR');
+});

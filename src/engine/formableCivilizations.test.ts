@@ -323,3 +323,18 @@ test('Peace budget helpers prioritize formable civilization core cities without 
   });
   assert.ok(picked.includes('818'), 'Budget picker should prioritize formable core city 818 (Cairo)');
 });
+
+test('forming German civilization adopts its distinct flag and dark country color', () => {
+  const world = initializeWorld2026('STANDARD_2026');
+  const civ = FORMABLE_CIVILIZATIONS.find((item) => item.id === 'civ_german_empire')!;
+  assert.equal(civ.newFlagCode, 'NZI');
+  assert.equal(civ.newColor, '#252A2E');
+  const territories = { ...world.territories };
+  for (const id of resolveFormableHighlightTerritoryIds(civ, territories)) {
+    territories[id] = { ...territories[id], ownerId: '276', isOccupied: false, rebelHeld: false };
+  }
+  const nations = { ...world.nations, '276': { ...world.nations['276'], treasury: 100000, stability: 100, vassalOf: undefined } };
+  const patch = formCivilizationDomain({ civId: civ.id, nations, territories, wars: [], playerNationId: '276', tick: 1, gameMode: 'STANDARD_2026', newsEvents: [] });
+  assert.equal(patch.nations?.['276'].flagCode, 'NZI');
+  assert.equal(patch.nations?.['276'].color, '#252A2E');
+});

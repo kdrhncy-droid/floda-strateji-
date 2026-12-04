@@ -1,3 +1,4 @@
+import { getNavalFlagCode } from './nationFlagRenderer';
 import { armyPlateTone } from './labels/armyPlateStyle';
 import { drawArmyCounter } from './labels/armyCounterRenderer';
 import { GeoProjection } from 'd3-geo';
@@ -1349,7 +1350,7 @@ export function renderArmyMovementsLayer(params: {
     ctx.scale(worldUnitScale, worldUnitScale);
 
     const troopLabel = formatTroopsShort(mv.troops, 1);
-    const flagStr = mv.isNaval ? (mvOwner?.flagCode || 'ORD').slice(0, 3) : (mvOwner?.flagCode || 'ORD');
+    const flagStr = mv.isNaval ? getNavalFlagCode((mvOwner?.flagCode || 'ORD').slice(0, 3)) : (mvOwner?.flagCode || 'ORD');
     const pillW = 62;
     const pillH = 19;
 
@@ -1375,9 +1376,8 @@ export function renderArmyMovementsLayer(params: {
       drawArmyCounter(ctx, {
         x: -pillW / 2, y: -pillH / 2, width: pillW, height: pillH,
         nationId: mv.ownerId, flagCode: flagStr, nationColor: mvOwner?.color || '#183222',
-        text: troopLabel, relationColor: relationTone.accent,
+        text: troopLabel,
         highlighted: isSelectedMovement || isRetreatingStack,
-        statusFraction: displayProgress / 100,
       });
     }
 
@@ -1639,7 +1639,7 @@ export function renderSeaArmiesLayer(params: {
       22,
       badgeH - 4,
       fleet.ownerId,
-      (owner?.flagCode || 'DNZ').slice(0, 3),
+      getNavalFlagCode((owner?.flagCode || 'DNZ').slice(0, 3)),
       owner?.color || '#0284C7'
     );
 

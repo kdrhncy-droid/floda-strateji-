@@ -14,7 +14,7 @@ import {
   respondToDiplomaticOfferDomain,
 } from '../../engine/diplomacyAndWarActions';
 import { sendMilitaryAidDomain } from '../../engine/actions/militaryAidActions';
-import { computeJustificationDurationDays } from '../../engine/warJustificationEngine';
+import { canStartWarJustification, computeJustificationDurationDays } from '../../engine/warJustificationEngine';
 import { getOrCreateRelation, isAtWar } from '../../engine/simulationEngine';
 import { cleanNationName } from '../../utils/formatters';
 import { applyEnemyPeaceDictateDomain } from '../../engine/ai/aiPeaceSettlements';
@@ -202,6 +202,11 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
           toastMessage: `${cleanNationName(target.name)} için savaş sebebi zaten hazırlanıyor (${rem} gün kaldı).`,
         });
       }
+      return;
+    }
+
+    if (!canStartWarJustification(rel.score)) {
+      set({ toastMessage: `Savaş sebebi araştırmak için ilişkiler -30'un altında olmalı (şu an ${rel.score}).` });
       return;
     }
 

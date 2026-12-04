@@ -167,7 +167,7 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
         research: 20,
         welfare: 20,
       },
-      aggressiveExpansion: mode.startingTension,
+      aggressiveExpansion: 0,
       unlockedTechs: startingUnlockedTechs,
       modernizedArmyTier: 0,
       enactedReforms: [],

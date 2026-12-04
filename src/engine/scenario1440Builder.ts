@@ -123,7 +123,7 @@ export function transformBundleTo1440Scenario(
         researchPoints: 135,
         taxRate: 25,
         budget: { military: 35, economy: 30, research: 15, welfare: 20 },
-        aggressiveExpansion: 15,
+        aggressiveExpansion: 0,
         unlockedTechs: ['eco_1'],
         modernizedArmyTier: 0,
         enactedReforms: [],

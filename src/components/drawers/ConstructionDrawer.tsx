@@ -24,6 +24,7 @@ import {
 } from '../../engine/constructionBatchHelper';
 import { isTerritoryCoastal } from '../../engine/worldBuilder';
 import { BUILDING_PURPOSE, previewLocalBuildingImpact } from '../../engine/buildingImpactPreview';
+import { BUILDING_MAINTENANCE_GOLD_PER_LEVEL } from '../../engine/simulationEngine';
 import { computeTechAdvantageModifiers } from '../../engine/researchAndAdvantagesEngine';
 import {
   computeBuildingLegacyCost,
@@ -461,7 +462,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
 
       const flashMsg =
         plan && plan.affordableCount > 0
-          ? `${plan.affordableCount} Şehirde Başlatıldı (-${plan.totalGoldCost.toLocaleString('tr-TR')}A)`
+          ? `${plan.affordableCount} Şehirde Başlatıldı (-${plan.totalGoldCost.toLocaleString('tr-TR')}A${plan.totalLegacyCost > 0 ? ` · ${plan.totalLegacyCost.toLocaleString('tr-TR')}M` : ''})`
           : 'Bütçe / Uygun Şehir Yetersiz';
       setCompletedFlash({ itemId: item.id, label: flashMsg });
       if (flashTimerRef.current !== null) {
@@ -717,7 +718,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
 
             <div className="flex items-center justify-between gap-2 px-1 text-[10px] text-[#c5b79e]">
               <span className="truncate">
-                Dokun: Şehir seç · Basılı tut (1.3sn): Tüm parayla inşa et
+                Dokun: Şehir seç · Basılı tut: Toplu inşa · Fiyat ve süre ilk seviye içindir
               </span>
               <span className="font-mono-num tabular-nums text-[#e0b86e] shrink-0">
                 {filteredItems.length} Yapı
@@ -840,7 +841,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                             </span>
                             <span className="text-[11px] font-extrabold text-[#faf3e3] bg-black/75 px-2.5 py-0.5 rounded-lg border border-[#e0b86e]/60 mt-1">
                               {stats.batchPlan.affordableCount > 0
-                                ? `Tüm Parayla Kur · ${stats.batchPlan.affordableCount} Şehir (-${stats.batchPlan.totalGoldCost.toLocaleString('tr-TR')}A)`
+                                ? `Tüm Parayla Kur · ${stats.batchPlan.affordableCount} Şehir (-${stats.batchPlan.totalGoldCost.toLocaleString('tr-TR')}A${stats.batchPlan.totalLegacyCost > 0 ? ` · ${stats.batchPlan.totalLegacyCost.toLocaleString('tr-TR')}M` : ''})`
                                 : 'Yetersiz Altın / Uygun Şehir Yok'}
                             </span>
                           </div>
@@ -886,7 +887,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                           <div className="flex items-center gap-2 text-[10.5px] font-mono-num tabular-nums text-[#e5d8c0] mt-0.5">
                             <span className="inline-flex items-center gap-1 text-[#f3d285] font-extrabold">
                               <AoH3PaintedEmblem id="gold" size="2xs" />
-                              <span>{displayCost}A</span>
+                              <span>{item.kind === 'BUILDING' ? 'Sv.1: ' : ''}{displayCost}A</span>
                             </span>
                             <span aria-hidden="true">·</span>
                             <span>{displayDays}g</span>
@@ -1003,7 +1004,10 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                   <Layers className="w-3.5 h-3.5 shrink-0" />
                   <span>
                     Hepsini Kur ({activeItemStats.batchPlan.affordableCount} · -
-                    {activeItemStats.batchPlan.totalGoldCost.toLocaleString('tr-TR')}A)
+                    {activeItemStats.batchPlan.totalGoldCost.toLocaleString('tr-TR')}A
+                    {activeItemStats.batchPlan.totalLegacyCost > 0
+                      ? ` · ${activeItemStats.batchPlan.totalLegacyCost.toLocaleString('tr-TR')}M`
+                      : ''})
                   </span>
                 </button>
               )}
@@ -1049,12 +1053,15 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
               </div>
             </div>
 
-            <p className="text-[10px] leading-snug text-[#c7b9a2] px-1">Tahmin: inşaat tamamlandığında diğer koşullar değişmezse. Yerel üretim göstergesidir; net altın geliri değildir. Bakım, vergi, asimilasyon ve diğer etkiler dahil değildir.</p>
             {/* Full-Height Eligible Cities List */}
             <div
               data-testid="construction-city-list"
               className="space-y-1.5 flex-1 min-h-0 overflow-y-auto pr-0.5 pb-1"
             >
+            <div data-testid="construction-cost-explanation" className="text-[10px] leading-snug text-[#c7b9a2] px-1 space-y-1">
+              <p>Tek seferlik bedel: altın (A), varsa miras puanı (M). İnşaat tamamlanınca her yeni seviye için temel bakım: <strong className="text-[#f3d285]">{BUILDING_MAINTENANCE_GOLD_PER_LEVEL[activeItem.kind === 'BUILDING' ? activeItem.buildingType : activeItem.option.buildingBoost].toLocaleString('tr-TR')} A/gün</strong>.</p>
+              <p>Bu bakım indirim öncesidir; adliye, saray ve idare teknolojileri ülke giderini değiştirebilir. Yerel üretim tahmini net altın geliri değildir; vergi, asimilasyon ve diğer etkiler dahil değildir.</p>
+            </div>
               {cityRows.length === 0 ? (
                 <div className="p-4 rounded-xl bg-[#17120d] border border-[#caa15a]/25 text-center text-xs text-[#b8a990]">
                   Bu yapı için uygun şehir bulunmuyor.

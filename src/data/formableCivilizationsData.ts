@@ -326,7 +326,7 @@ export const FORMABLE_CIVILIZATIONS: FormableEmpireDefinition[] = [
     regionLabel: 'Orta Avrupa',
     keepIdentity: false,
     newFlagCode: 'NZI',
-    newColor: '#334155',
+    newColor: '#252A2E',
     capitalTerritoryId: '276',
     capitalName: 'Berlin',
     requiredProvinces: 45,

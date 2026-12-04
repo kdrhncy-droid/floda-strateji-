@@ -9,7 +9,7 @@ import {
   Territory,
   WarJustification,
 } from '../../types/game';
-import { computeJustificationDurationDays } from '../warJustificationEngine';
+import { canStartWarJustification, computeJustificationDurationDays } from '../warJustificationEngine';
 import { AiAggressivenessLevel } from '../gameSettings';
 import { computeCivilizationLegacyModifiers } from '../civilizationLegacyEngine';
 import {
@@ -1177,6 +1177,12 @@ export function evaluateAiOffensiveWarDeclaration(params: {
         rel.truceUntilTick > nextTick ||
         rel.score > 25
       ) {
+        return false;
+      }
+
+      // Human-targeted non-coalition attacks require a justification first.
+      if (humanSet.has(targetOwner.id) && targetOwner.aggressiveExpansion < 55 &&
+          warJustifications !== undefined && !canStartWarJustification(rel.score)) {
         return false;
       }
 

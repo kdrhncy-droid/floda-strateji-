@@ -10,9 +10,8 @@ export interface ArmyCounterOptions {
   flagCode: string;
   nationColor: string;
   text: string;
-  relationColor: string;
   highlighted?: boolean;
-  /** 0–1; undefined means the status is unknown. */
+  /** Supply status: 1 connected, 0 cut off; undefined when not tracked. */
   statusFraction?: number;
   statusColor?: string;
 }
@@ -46,13 +45,9 @@ export function drawArmyCounter(ctx: CanvasRenderingContext2D, p: ArmyCounterOpt
   ctx.beginPath();
   ctx.roundRect(bodyX + 1, bodyY + 1, Math.max(1, bodyW - 2), Math.max(1, bodyH - 2), 1);
   ctx.fill();
-  // Relation cue without replacing the national fill.
-  ctx.fillStyle = p.relationColor;
-  ctx.fillRect(bodyX + 1, bodyY + bodyH - 1.4, Math.max(1, bodyW - 2), 0.75);
-
-  // Small metal-cased status at the right: morale/supply when known, progress in movement/siege.
+  // Right-side supply indicator; grey means the game does not track this army’s supply.
   ctx.fillStyle = '#242019';
-  ctx.strokeStyle = '#a99b77';
+  ctx.strokeStyle = p.statusFraction === 0 ? (p.statusColor || '#ef4444') : '#a99b77';
   ctx.lineWidth = 0.8;
   ctx.beginPath();
   ctx.roundRect(statusX, y + height * 0.08, statusW - 0.5, height * 0.84, 1.4);

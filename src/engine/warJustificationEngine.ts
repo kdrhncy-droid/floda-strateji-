@@ -1,3 +1,9 @@
+export const WAR_JUSTIFICATION_RELATION_LIMIT = -30;
+
+export function canStartWarJustification(relationScore: number): boolean {
+  return relationScore < WAR_JUSTIFICATION_RELATION_LIMIT;
+}
+
 import {
   ActiveWar,
   CasusBelliOption,

@@ -136,7 +136,7 @@ export function transformBundleTo1512Scenario(
         researchPoints: 40,
         taxRate: 25,
         budget: { military: 36, economy: 29, research: 15, welfare: 20 },
-        aggressiveExpansion: isOttoman ? 18 : 10,
+        aggressiveExpansion: 0,
         unlockedTechs: startingTechs1512,
         modernizedArmyTier: isOttoman || isScienceLeader || isMajorEmpire ? 1 : 0,
         enactedReforms: [],
