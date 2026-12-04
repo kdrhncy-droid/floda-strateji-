@@ -225,7 +225,7 @@ export const NationRelationsWebTab: React.FC<NationRelationsWebTabProps> = ({
     {
       key: 'embargoes',
       title: 'Ticaret Ambargoları',
-      emblemId: 'trade',
+      emblemId: 'embargo',
       fallbackIcon: <Ban className="w-3.5 h-3.5 text-rose-400" />,
       entries: summary.embargoes,
       accentClass: 'text-rose-300',

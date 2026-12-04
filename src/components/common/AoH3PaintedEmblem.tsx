@@ -1,11 +1,15 @@
 import React, { useEffect, useState } from 'react';
 
-import hudIconGold from '../../assets/images/hud_icon_gold_1796004346601.jpg';
-import hudIconPopulation from '../../assets/images/hud_icon_population_1796004347582.jpg';
-import hudIconTech from '../../assets/images/hud_icon_tech_1796004349341.jpg';
-import hudIconLegacy from '../../assets/images/hud_icon_legacy_1796004348271.jpg';
-import hudIconArmy from '../../assets/images/hud_icon_army_1796004350447.jpg';
-import hudIconManpower from '../../assets/images/hud_icon_manpower_1796004350996.jpg';
+import hudIconGold from '../../assets/images/resource_treasury.jpg';
+import hudIconPopulation from '../../assets/images/resource_population.jpg';
+import hudIconTech from '../../assets/images/resource_research.jpg';
+import hudIconLegacy from '../../assets/images/resource_legacy.jpg';
+import hudIconArmy from '../../assets/images/resource_army.jpg';
+import hudIconManpower from '../../assets/images/resource_manpower.jpg';
+import diploImprove from '../../assets/images/diplomacy_improve.jpg';
+import diploDamage from '../../assets/images/diplomacy_damage.jpg';
+import diploInsult from '../../assets/images/diplomacy_insult.jpg';
+import diploEmbargo from '../../assets/images/diplomacy_embargo.jpg';
 import diploIconWar from '../../assets/images/diplo_icon_war_1796004672479.jpg';
 import diploIconOffensivePact from '../../assets/images/diplo_icon_offensive_pact_1796004672842.jpg';
 import diploIconDefensivePact from '../../assets/images/diplo_icon_defensive_pact_1796004674084.jpg';
@@ -34,6 +38,10 @@ export type AoH3PaintedEmblemId =
   | 'legacy'
   | 'army'
   | 'manpower'
+  | 'improve_relations'
+  | 'damage_relations'
+  | 'insult'
+  | 'embargo'
   | 'war'
   | 'offensive_pact'
   | 'defensive_pact'
@@ -62,6 +70,10 @@ export const AOH3_EMBLEM_URLS: Record<AoH3PaintedEmblemId, string> = {
   legacy: hudIconLegacy,
   army: hudIconArmy,
   manpower: hudIconManpower,
+  improve_relations: diploImprove,
+  damage_relations: diploDamage,
+  insult: diploInsult,
+  embargo: diploEmbargo,
   war: diploIconWar,
   offensive_pact: diploIconOffensivePact,
   defensive_pact: diploIconDefensivePact,

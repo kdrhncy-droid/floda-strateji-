@@ -1513,20 +1513,18 @@
   width: 1.7rem;
   height: 1.7rem;
   flex-shrink: 0;
-  border-radius: 5px;
-  object-fit: cover;
-  background: #130f0c;
-  border: 1px solid rgba(200, 157, 84, 0.36);
-  box-shadow:
-    0 1px 3px rgba(0, 0, 0, 0.72),
-    inset 0 0 0 1px rgba(255, 226, 158, 0.08);
-  transition: transform 140ms ease, border-color 140ms ease;
+  border-radius: 3px;
+  object-fit: contain;
+  background: #100d09;
+  border: 0;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
+  transition: transform 140ms ease, filter 140ms ease;
   pointer-events: none;
 }
 
 .aoh3-stat:hover .aoh3-stat-emblem,
 .aoh3-stat.is-active .aoh3-stat-emblem {
-  border-color: rgba(232, 194, 122, 0.75);
+  filter: drop-shadow(0 0 3px rgba(232, 194, 122, 0.5));
   transform: scale(1.05);
 }
 

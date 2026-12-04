@@ -657,7 +657,7 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
               className="min-h-[58px] px-2 py-1.5 rounded-xl bg-[#1b1510] hover:bg-[#271f17] border border-[#caa15a]/40 text-[#f3ead7] text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer"
             >
               <AoH3PaintedEmblem
-                id="non_aggression"
+                id="improve_relations"
                 size="sm"
                 fallback={<Handshake className="w-4 h-4 shrink-0 text-[#e0b86e]" />}
               />
@@ -675,7 +675,7 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
               className="min-h-[58px] px-2 py-1.5 rounded-xl bg-rose-950/40 hover:bg-rose-900/55 border border-rose-500/40 text-rose-200 text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer"
             >
               <AoH3PaintedEmblem
-                id="aggressive_threat"
+                id="damage_relations"
                 size="sm"
                 fallback={<TrendingDown className="w-4 h-4 shrink-0 text-rose-300" />}
               />
@@ -693,7 +693,7 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
               className="min-h-[58px] px-2 py-1.5 rounded-xl bg-rose-950/45 hover:bg-rose-900/55 border border-rose-500/40 text-rose-200 text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer"
             >
               <AoH3PaintedEmblem
-                id="war"
+                id="insult"
                 size="sm"
                 fallback={<Flame className="w-4 h-4 shrink-0 text-rose-300" />}
               />
