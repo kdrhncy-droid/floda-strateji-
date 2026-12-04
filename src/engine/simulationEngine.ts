@@ -299,7 +299,8 @@ export function resolveWarParticipants(
   defenderId: string,
   relations: Record<string, DiplomaticRelation>,
   nations: Record<string, Nation>,
-  calledAllyIds?: string[]
+  calledAllyIds?: string[],
+  tick?: number
 ): WarParticipantsResolution {
   const attackers = new Set<string>([attackerId]);
   const defenders = new Set<string>([defenderId]);
@@ -382,11 +383,24 @@ export function resolveWarParticipants(
     }
   });
 
+  // A peace truce also prevents re-entry through an ally's new war.
+  if (tick !== undefined) {
+    for (const id of attackers) {
+      if (id !== attackerId && getOrCreateRelation(relations, id, defenderId).truceUntilTick > tick) {
+        attackers.delete(id);
+      }
+    }
+    for (const id of defenders) {
+      if (id !== defenderId && Array.from(attackers).some(a => getOrCreateRelation(relations, a, id).truceUntilTick > tick)) {
+        defenders.delete(id);
+      }
+    }
+  }
   return {
     attackers: Array.from(attackers),
     defenders: Array.from(defenders),
-    offensiveAlliesCalled,
-    defensiveAlliesCalled,
+    offensiveAlliesCalled: offensiveAlliesCalled.filter(id => attackers.has(id)),
+    defensiveAlliesCalled: defensiveAlliesCalled.filter(id => defenders.has(id)),
   };
 }
 

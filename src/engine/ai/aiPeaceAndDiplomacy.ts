@@ -1191,7 +1191,9 @@ export function evaluateAiOffensiveWarDeclaration(params: {
         actorId,
         targetOwner.id,
         updatedRelations || relations,
-        nations
+        nations,
+        undefined,
+        nextTick
       );
       const attackerCoalitionTroops = simParticipants.attackers.reduce(
         (sum, id) => sum + troopLookup(id),
@@ -1323,7 +1325,9 @@ export function evaluateAiOffensiveWarDeclaration(params: {
           actorId,
           targetOwner.id,
           updatedRelations || relations,
-          nations
+          nations,
+          undefined,
+          nextTick
         );
 
         const playerNation = nations[playerNationId];

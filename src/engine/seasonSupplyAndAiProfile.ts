@@ -13,6 +13,7 @@ import {
 import { computeNavalBlockadedTerritoryIds } from './core/combatAndNavalCalc';
 import {
   COALITION_AE_THRESHOLD,
+  PEACE_TRUCE_TICKS,
   applyConquestDiplomaticPenalty,
   getOrCreateRelation,
   isAtWar,
@@ -859,7 +860,7 @@ export function evaluateAutomaticCapitulations(params: {
       const curRel = getOrCreateRelation(nextRelations, winnerId, loserId);
       nextRelations[rKey] = {
         ...curRel,
-        truceUntilTick: nextTick + 120,
+        truceUntilTick: Math.max(curRel.truceUntilTick || 0, nextTick + PEACE_TRUCE_TICKS),
       };
 
       newsItems.push({

@@ -1,0 +1,61 @@
+import { expect, test } from '@playwright/test';
+
+test('defensive peace, three-year truce and war preparation in Chromium', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('/');
+  const skip = page.getByTestId('skip-boot-splash');
+  if (await skip.isVisible({ timeout: 4000 }).catch(() => false)) await skip.click().catch(() => {});
+  const result = await page.evaluate(async () => {
+    const storePath = '/src/store/useGameStore.ts';
+    const diplomacyPath = '/src/engine/core/diplomacyHelpers.ts';
+    const peacePath = '/src/engine/actions/peaceQuickDealAction.ts';
+    const mockPath = '/src/testHelpers/mockWorldFactories.ts';
+    const { useGameStore } = await import(/* @vite-ignore */ storePath);
+    const { relationKey, getOrCreateRelation, calculateProjectedPeaceAE } = await import(/* @vite-ignore */ diplomacyPath);
+    const { resolvePeaceDealDomain } = await import(/* @vite-ignore */ peacePath);
+    const { mkFaz3Nation, mkFaz3Territory } = await import(/* @vite-ignore */ mockPath);
+    useGameStore.getState().startNewGame();
+    useGameStore.getState().setSpeed(0);
+    const s = useGameStore.getState();
+    const player = s.playerNationId;
+    const enemy = Object.keys(s.nations).find(id => id !== player && !s.nations[id].isEliminated)!;
+    const key = relationKey(player, enemy);
+    const rel = { ...getOrCreateRelation(s.relations, player, enemy), score: -80, isAllied: false, allianceType: null, hasNonAggression: false, truceUntilTick: 0 };
+    const war = { id: 'browser-war', name: 'Test', attackerId: enemy, defenderId: player, attackers: [enemy], defenders: [player], startedTick: 0, attackerWarScore: -100, casualtiesAttacker: 0, casualtiesDefender: 0 };
+    const peace = resolvePeaceDealDomain({ warId: war.id, dealType: 'WHITE_PEACE', playerNationId: player, tick: 100, gameMode: s.gameMode, nations: s.nations, territories: s.territories, relations: { ...s.relations, [key]: rel }, wars: [war], newsEvents: [] });
+    const province = Object.values(s.territories as Record<string, { id: string; ownerId: string }>).find(t => t.ownerId === enemy)!;
+    const args = { territories: s.territories, demandedTerritoryIds: [province.id], isFullAnnex: false, conquerorNation: { ...s.nations[player], aggressiveExpansion: 0, unlockedTechs: [] } };
+    const offensive = calculateProjectedPeaceAE(args).adjustedGain;
+    const defensive = calculateProjectedPeaceAE({ ...args, isDefensiveWar: true }).adjustedGain;
+    const testNations = { P: mkFaz3Nation('P', { capitalTerritoryId: 'P1', aggressiveExpansion: 0 }), E: mkFaz3Nation('E', { capitalTerritoryId: 'E1' }) };
+    const testTerritories = { P1: mkFaz3Territory('P1', { ownerId: 'P', coreOwnerId: 'P', isCapital: true }), E1: mkFaz3Territory('E1', { ownerId: 'P', coreOwnerId: 'E', occupiedFromId: 'E', occupiedById: 'P', isOccupied: true, isCapital: true }) };
+    const fixture = { warId: 'W', dealType: 'ANNEX_OCCUPIED', playerNationId: 'P', tick: 100, gameMode: s.gameMode, nations: testNations, territories: testTerritories, relations: {}, newsEvents: [] };
+    const testWar = { ...war, id: 'W', attackerId: 'E', defenderId: 'P', attackers: ['E'], defenders: ['P'] };
+    const defensiveSettlement = resolvePeaceDealDomain({ ...fixture, wars: [testWar] }).nations.P.aggressiveExpansion;
+    const offensiveSettlement = resolvePeaceDealDomain({ ...fixture, wars: [{ ...testWar, attackerId: 'P', defenderId: 'E', attackers: ['P'], defenders: ['E'], attackerWarScore: 100 }] }).nations.P.aggressiveExpansion;
+    useGameStore.setState({ tick: 100, relations: peace.relations, wars: [], warJustifications: [] });
+    useGameStore.getState().startWarJustification(enemy, []);
+    const blocked = useGameStore.getState().warJustifications.length;
+    useGameStore.getState().openWarDeclarationModal(enemy);
+    return { enemy, truce: peace.relations[key].truceUntilTick, blocked, offensive, defensive, offensiveSettlement, defensiveSettlement };
+  });
+  expect(result.truce).toBe(1195);
+  expect(result.blocked).toBe(0);
+  expect(result.defensive).toBeCloseTo(result.offensive / 2, 1);
+  expect(result.defensiveSettlement).toBeCloseTo(result.offensiveSettlement / 2, 1);
+  const confirm = page.getByTestId('confirm-war-declaration-btn');
+  await expect(confirm).toBeDisabled();
+  await expect(page.getByText(/Aktif barış ateşkesi sürüyor \(1095 gün kaldı\)/)).toBeVisible();
+  await page.evaluate(async ({ enemy, truce }) => {
+    const storePath = '/src/store/useGameStore.ts';
+    const { useGameStore } = await import(/* @vite-ignore */ storePath);
+    useGameStore.setState({ tick: truce });
+    useGameStore.getState().startWarJustification(enemy, []);
+  }, result);
+  const after = await page.evaluate(async () => {
+    const storePath = '/src/store/useGameStore.ts';
+    const { useGameStore } = await import(/* @vite-ignore */ storePath);
+    return useGameStore.getState().warJustifications.length;
+  });
+  expect(after).toBe(1);
+});
