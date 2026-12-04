@@ -13,7 +13,8 @@
     "test:e2e": "playwright test",
     "lint": "tsc --noEmit && node scripts/check-circular-deps.mjs",
     "check:arch": "node scripts/check-circular-deps.mjs",
-    "smoke:ui": "node scripts/smoke-ui.mjs"
+    "smoke:ui": "node scripts/smoke-ui.mjs",
+    "test:e2e:offline": "npm run build && playwright test -c playwright.offline.config.ts"
   },
   "dependencies": {
     "@types/express": "^5.0.6",
