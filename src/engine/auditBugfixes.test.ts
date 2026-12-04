@@ -925,3 +925,20 @@ test('Allied AI armies stationed in player territory automatically withdraw home
   assert.equal(next.territories['A1'].stationedArmies?.[0].troops, 4000);
 });
 
+
+test('AI soft army target sends the whole interior reserve without discarding troops', () => {
+  const nations = { AI: mkFaz3Nation('AI', { capitalTerritoryId: 'CAP' }), P: mkFaz3Nation('P') };
+  const src = mkFaz3Territory('INT', { ownerId: 'AI', neighbors: ['FR'], garrison: 20000, units: { infantry: 15000, armor: 5000, airDrone: 0 } });
+  const front = mkFaz3Territory('FR', { ownerId: 'AI', neighbors: ['INT', 'EN'], garrison: 2000 });
+  const extra = Object.fromEntries(Array.from({ length: 8 }, (_, i) => {
+    const id = `X${i}`; return [id, mkFaz3Territory(id, { ownerId: 'AI', garrison: 1000 })];
+  }));
+  const territories = { INT: src, FR: front, EN: mkFaz3Territory('EN', { ownerId: 'P', neighbors: ['FR'], garrison: 5000 }), ...extra };
+  const res = evaluateAiBorderOffensiveOrBuildup({ actorId: 'AI', actorNation: nations.AI, playerNationId: 'P',
+    ownedProvinces: [src, front, ...Object.values(extra)], activeTerrs: territories, nations, relations: {}, wars: [],
+    nextTick: 10, actorPersonality: 'CONQUEROR', actorInAnyWar: false });
+  assert.equal(res?.newMovement?.troops, 20000);
+  assert.deepEqual(res?.newMovement?.units, src.units);
+  assert.equal(res?.updatedTerritories?.INT.garrison, 0);
+  assert.equal(res?.newMovement?.aiConsolidateOnArrival, 'all');
+});

@@ -1,3 +1,4 @@
+import { AI_ARMY_SOFT_TARGET, countAiLandArmies } from './armyConsolidation';
 import {
   BUILDINGS,
   getNationModernizedTier,
@@ -1168,6 +1169,7 @@ export function evaluateAiBorderOffensiveOrBuildup(params: {
         },
         newMovement: {
           id: `ai_mv_${nextTick}_${currentProv.id}`,
+          aiConsolidateOnArrival: 'all',
           ownerId: actorId,
           fromTerritoryId: currentProv.id,
           toTerritoryId: viableTarget.id,
@@ -1246,7 +1248,9 @@ export function evaluateAiBorderOffensiveOrBuildup(params: {
 
       if (route.reachable && route.hops.length >= 1) {
         const srcCurr = activeTerrs[interiorRichProv.id];
-        const moveTroops = Math.round(srcCurr.garrison * 0.42);
+        const safeInterior = !srcCurr.isCapital && srcCurr.neighbors.every((id) => activeTerrs[id]?.ownerId === actorId);
+        const moveRatio = safeInterior && countAiLandArmies(actorId, Object.values(activeTerrs)) >= AI_ARMY_SOFT_TARGET ? 1 : 0.42;
+        const moveTroops = Math.round(srcCurr.garrison * moveRatio);
         const bordersPlayerHostilely =
           !actorInAnyWar &&
           destFront.neighbors.some((nId) => {
@@ -1273,7 +1277,7 @@ export function evaluateAiBorderOffensiveOrBuildup(params: {
             [srcCurr.id]: {
               ...srcCurr,
               garrison: srcCurr.garrison - moveTroops,
-              units: scaleUnitComp(srcCurr.units, 0.58),
+              units: scaleUnitComp(srcCurr.units, 1 - moveRatio),
             },
           },
           newMovement: {
@@ -1284,7 +1288,8 @@ export function evaluateAiBorderOffensiveOrBuildup(params: {
             finalDestinationId: destFront.id,
             routeQueue: route.hops.slice(1),
             troops: moveTroops,
-            units: scaleUnitComp(srcCurr.units, 0.42),
+            units: scaleUnitComp(srcCurr.units, moveRatio),
+            aiConsolidateOnArrival: 'all',
             progress: 0,
             isAttack: false,
           },

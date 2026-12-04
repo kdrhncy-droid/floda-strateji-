@@ -1,3 +1,4 @@
+import { REBELLIONS_ENABLED } from '../rebellionSettings';
 import {
   ActiveWar,
   ArmyMovement,
@@ -1467,6 +1468,7 @@ export function executeDiplomaticActionDomain(params: {
   }
 
   if (action === 'ESPIONAGE_INCITE_REVOLT') {
+    if (!REBELLIONS_ENABLED) return { toast: 'İsyanlar geçici olarak devre dışı.' };
     const goldCost = 260;
     if (playerNation.treasury < goldCost) {
       return {

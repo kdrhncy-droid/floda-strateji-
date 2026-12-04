@@ -1,3 +1,4 @@
+import { AI_ARMY_SOFT_TARGET, countAiLandArmies } from './ai/armyConsolidation';
 import {
   ActiveBattle,
   ActiveNavalBattle,
@@ -611,7 +612,9 @@ export function evaluatePlayerAiCommander(
     );
     // Consolidate a tiny remainder only where no defensive reserve is required.
     const remainder = Math.floor(src.garrison) - sendTroops;
-    if (remainder > 0 && remainder < 1000 && getReserveForProvince(src) === 0) {
+    if (remainder > 0 && getReserveForProvince(src) === 0 &&
+      (remainder < 1000 || ((src.ownArmies?.length || 0) <= 1 &&
+        countAiLandArmies(playerNationId, Object.values(workingTerritories), [...movements, ...newMovements]) >= AI_ARMY_SOFT_TARGET))) {
       sendTroops = Math.floor(src.garrison);
     }
     if (sendTroops < MIN_AI_MARCH_TROOPS) return;
@@ -637,7 +640,7 @@ export function evaluatePlayerAiCommander(
     const firstHopTerr = workingTerritories[firstHop];
     newMovements.push({
       id: `mv_ai_cmd_${tick}_${fromId}_${toId}_${newMovements.length}`,
-      aiConsolidateSmallOnArrival: true,
+      aiConsolidateOnArrival: 'single',
       ownerId: playerNationId,
       fromTerritoryId: fromId,
       toTerritoryId: firstHop,

@@ -576,3 +576,45 @@ test('tactical battle preserves the reported survivors of winner and loser witho
   assert.equal(loss.territories?.B1.ownArmies?.[0].recoverTargetTroops, 1000);
   assert.equal(loss.movements?.find(m => m.ownerId === 'A')?.troops, 300);
 });
+
+test('AI arrivals consolidate ordinary stacks without merging player splits or special armies', () => {
+  const units = (n: number) => ({ infantry: n, armor: 0, airDrone: 0 });
+  const run = (mode: 'all' | 'single' | undefined, special = false) => {
+    const target = mkFaz3Territory('P1', { ownerId: 'TUR', garrison: 3000, units: units(3000), ownArmies: [
+      { id: 'a', troops: 1000, units: units(1000), ...(special ? { name: 'Özel' } : {}) },
+      { id: 'b', troops: 2000, units: units(2000) },
+    ] });
+    const mv: ArmyMovement = { id: 'm', ownerId: 'TUR', fromTerritoryId: 'P2', toTerritoryId: 'P1', troops: 1500,
+      units: units(1500), progress: 99, isAttack: false, aiConsolidateOnArrival: mode };
+    return computeGameTick({ tick: 1, hour: 8, hoursStep: 4, speed: 1, gameMode: 'EMPIRES_1440', playerNationId: 'TUR',
+      nations: { TUR: mkFaz3Nation('TUR') }, territories: { P1: target, P2: mkFaz3Territory('P2', { ownerId: 'TUR' }) },
+      relations: {}, wars: [], battles: [], movements: [mv], newsEvents: [], settings: DEFAULT_GAME_SETTINGS }).territories.P1;
+  };
+  const merged = run('all');
+  assert.equal(merged.garrison, 4500);
+  assert.equal(merged.units.infantry, 4500);
+  assert.ok(!merged.ownArmies || merged.ownArmies.length === 1);
+  assert.equal(run('single').ownArmies?.length, 3);
+  assert.equal(run(undefined).ownArmies?.length, 3);
+  assert.equal(run('all', true).ownArmies?.length, 3);
+});
+
+test('weekly AI consolidation preserves troops and leaves human and recovering armies alone', () => {
+  const unit = (n: number) => ({ infantry: n, armor: 0, airDrone: 0 });
+  const stacks = (special = false) => [
+    { id: 'a', troops: 1000, units: unit(1000), ...(special ? { recoverTargetTroops: 1500 } : {}) },
+    { id: 'b', troops: 2000, units: unit(2000) },
+  ];
+  const territory = (id: string, ownerId: string, special = false) => mkFaz3Territory(id, {
+    ownerId, coreOwnerId: ownerId, garrison: 3000, units: unit(3000), ownArmies: stacks(special), neighbors: [],
+  });
+  const out = computeGameTick({ tick: 6, hour: 8, hoursStep: 24, speed: 1, gameMode: 'EMPIRES_1440', playerNationId: 'P',
+    nations: { P: mkFaz3Nation('P'), A: mkFaz3Nation('A') },
+    territories: { P: territory('P', 'P'), A: territory('A', 'A'), B: territory('B', 'A', true) },
+    relations: {}, wars: [], battles: [], movements: [], newsEvents: [], settings: DEFAULT_GAME_SETTINGS });
+  assert.equal(out.territories.A.garrison, 3000);
+  assert.equal(out.territories.A.units.infantry, 3000);
+  assert.ok(!out.territories.A.ownArmies || out.territories.A.ownArmies.length === 1);
+  assert.equal(out.territories.P.ownArmies?.length, 2);
+  assert.equal(out.territories.B.ownArmies?.length, 2);
+});

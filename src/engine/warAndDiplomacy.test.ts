@@ -3505,10 +3505,9 @@ test('covert espionage operations (sabotage fort, incite revolt, siphon treasury
     wars: [],
     newsEvents: [],
   });
-  assert.ok(
-    (revRes.territories?.E1.unrest ?? 0) >= 60,
-    'ESPIONAGE_INCITE_REVOLT must spike target province unrest by +42'
-  );
+  assert.match(revRes.toast ?? '', /geçici olarak devre dışı/);
+  assert.equal(revRes.territories, undefined);
+  assert.equal(revRes.nations, undefined);
 
   // 3. Siphon Treasury & Science
   const sipRes = executeDiplomaticActionDomain({
@@ -3518,14 +3517,14 @@ test('covert espionage operations (sabotage fort, incite revolt, siphon treasury
     totalPlayerGarrison: 10000,
     tick: 22,
     gameMode: 'EMPIRES_1440',
-    nations: revRes.nations!,
-    territories: revRes.territories!,
-    relations: revRes.relations!,
+    nations: sabRes.nations!,
+    territories: sabRes.territories!,
+    relations: sabRes.relations!,
     wars: [],
     newsEvents: [],
   });
   assert.ok(
-    (sipRes.nations?.PLR.treasury ?? 0) > (revRes.nations?.PLR.treasury ?? 0) &&
+    (sipRes.nations?.PLR.treasury ?? 0) > (sabRes.nations?.PLR.treasury ?? 0) &&
       (sipRes.nations?.PLR.researchPoints ?? 0) === 75,
     'ESPIONAGE_SIPHON_TREASURY must yield net positive gold and +35 research points'
   );

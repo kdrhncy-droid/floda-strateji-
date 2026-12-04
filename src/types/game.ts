@@ -1032,6 +1032,8 @@ export interface ArmyMovement {
   mergeOnArrival?: boolean;
   /** Automated movements may consolidate a small, unmarked local stack. */
   aiConsolidateSmallOnArrival?: boolean;
+  /** AI-owned arrivals can merge ordinary stacks; player automation preserves manually separated stacks. */
+  aiConsolidateOnArrival?: 'single' | 'all';
   /** Recovery target earned by combat; applied when this movement reaches owned soil. */
   recoverTargetTroops?: number;
   /** Preserved donor nation ID if this army originated from Military Aid */

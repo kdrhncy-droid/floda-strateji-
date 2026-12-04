@@ -24,7 +24,8 @@ import {
 export function evaluateWeeklyUnrestAndRebellions(
   territories: Record<string, Territory>,
   nations: Record<string, Nation>,
-  tick = 0
+  tick = 0,
+  rebellionsEnabled = true
 ): RebellionCheckResult {
   const nextTerrs: Record<string, Territory> = { ...territories };
   const rebellionEvents: RebellionCheckResult['rebellionEvents'] = [];
@@ -37,6 +38,7 @@ export function evaluateWeeklyUnrestAndRebellions(
 
     // 0. Insurgent-held provinces: militia grows weekly, no domestic unrest drift while they hold it
     if (isRebelHeld(t)) {
+      if (!rebellionsEnabled) return;
       const { cap } = computeRebelMilitiaSize(t);
       const grown = Math.min(cap, Math.round(t.garrison * (1 + REBEL_WEEKLY_GROWTH)));
       if (grown !== t.garrison) {
@@ -70,7 +72,7 @@ export function evaluateWeeklyUnrestAndRebellions(
     }
 
     // Wartime-occupied provinces (`isOccupied`) accumulate unrest, but NEVER secede into a separate peacetime rebellion before peace!
-    if (!isCore && !t.isOccupied && nextUnrest >= REBELLION_UNREST_THRESHOLD) {
+    if (rebellionsEnabled && !isCore && !t.isOccupied && nextUnrest >= REBELLION_UNREST_THRESHOLD) {
       if (t.garrison >= REBELLION_CRUSH_GARRISON) {
         const loss = 2500;
         const survivingRatio = Math.max(0.5, (t.garrison - loss) / t.garrison);
@@ -111,7 +113,7 @@ export function evaluateWeeklyUnrestAndRebellions(
   // already seething (unrest >= REBEL_SPREAD_UNREST_THRESHOLD), unless a strong garrison keeps them down.
   const spreadCandidates = new Set<string>();
   Object.values(nextTerrs).forEach((t) => {
-    if (!isRebelHeld(t)) return;
+    if (!rebellionsEnabled || !isRebelHeld(t)) return;
     for (const nbId of t.neighbors || []) {
       if (spreadCandidates.has(nbId)) continue;
       const nb = nextTerrs[nbId];

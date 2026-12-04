@@ -991,9 +991,9 @@ export function runMovementTickPhase(ctx: TickContext): void {
         recoverTargetTroops: mv.recoverTargetTroops,
         // Never collapse named, donated, specialised or recovering player stacks.
         mergeIntoExisting: (!mv.recoverTargetTroops && Boolean(mv.mergeOnArrival)) || Boolean(
-          mv.aiConsolidateSmallOnArrival && !mv.recoverTargetTroops && mv.troops < 1000 && target.garrison > 0 &&
+          (mv.aiConsolidateOnArrival || (mv.aiConsolidateSmallOnArrival && mv.troops < 1000)) && !mv.recoverTargetTroops && target.garrison > 0 &&
           !mv.donorNationId && !mv.techMultiplierOverride && !mv.modernizedTierOverride &&
-          (!target.ownArmies || (target.ownArmies.length === 1 && target.ownArmies.every(
+          (!target.ownArmies || ((mv.aiConsolidateOnArrival === 'all' || target.ownArmies.length === 1) && target.ownArmies.every(
             (stack) => !stack.name && !stack.donorNationId && !stack.techMultiplierOverride &&
               !stack.modernizedTierOverride && !stack.recoverTargetTroops
           )))
