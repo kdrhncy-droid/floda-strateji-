@@ -1,7 +1,23 @@
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { geoNaturalEarth1, GeoProjection } from 'd3-geo';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { computeVisibleTerritoryIds } from '../engine/fogOfWarEngine';
-import { GeoCountryFeature } from '../engine/worldBuilder';
+import {
+  BorderThicknessOption,
+  getBorderThicknessMultiplier,
+  getGraphicsMaxDpr,
+  getMapLabelScaleMultiplier
+} from '../engine/gameSettings';
+import { getCalendarMonthForTick } from '../engine/seasonalWeatherEngine';
+import {
+  computeInterpolatedProgressMap,
+  computeMarchAnimPhase,
+  MovementTweenMap,
+  syncMovementTweens,
+} from '../map/armyInterpolation';
+import {
+  buildClassifiedBorderPaths,
+  ClassifiedBorderMap,
+} from '../map/borderClassifier';
 import {
   computeNationRealmLabelLayouts,
   getArmyVisibilityZoomThresholds,
@@ -16,6 +32,10 @@ import {
   renderSeaArmiesLayer,
 } from '../map/mapPolygonRenderer';
 import {
+  computeBaseLayerVisualHash,
+  OwnershipRevisionTracker,
+} from '../map/mapVisualRevisions';
+import {
   renderNavalFleetsLayer,
 } from '../map/navalFleetsRenderer';
 import {
@@ -29,36 +49,10 @@ import {
   MapGeometryCache,
   queryVisibleFeatures,
 } from '../map/spatialIndex';
-import { useMapGestures } from '../map/useMapGestures';
-import { useMapClickHandlers } from '../map/useMapClickHandlers';
 import { useMapCameraEffects } from '../map/useMapCameraEffects';
-import { AoH3Minimap } from './hud/AoH3Minimap';
-import { MapOrderHints } from './hud/MapOrderHints';
-import { performanceTelemetry } from '../utils/performanceTelemetry';
-import {
-  BorderThicknessOption,
-  getBorderThicknessMultiplier,
-  getGraphicsMaxDpr,
-  getMapLabelScaleMultiplier,
-  GraphicsQualityOption,
-  MapLabelDensityOption,
-  MapLabelScaleOption,
-} from '../engine/gameSettings';
-import {
-  buildClassifiedBorderPaths,
-  ClassifiedBorderMap,
-} from '../map/borderClassifier';
-import {
-  computeInterpolatedProgressMap,
-  computeMarchAnimPhase,
-  MovementTweenMap,
-  syncMovementTweens,
-} from '../map/armyInterpolation';
-import { getCalendarMonthForTick } from '../engine/seasonalWeatherEngine';
-import {
-  computeBaseLayerVisualHash,
-  OwnershipRevisionTracker,
-} from '../map/mapVisualRevisions';
+import { useGarrisonPulses } from '../map/useGarrisonPulses';
+import { useMapClickHandlers } from '../map/useMapClickHandlers';
+import { useMapGestures } from '../map/useMapGestures';
 import {
   BASE_CANVAS_OVERSCAN_PX,
   canReuseWorldAtlasCache,
@@ -72,98 +66,13 @@ import {
   WorldAtlasMetrics,
 } from '../map/worldAtlasViewport';
 import {
-  ActiveBattle,
-  ActiveNavalBattle,
-  ActiveWar,
-  ArmyMovement,
-  DiplomaticRelation,
-  GameModeId,
-  MapMode,
-  Nation,
-  NavalFleet,
-  PendingWarMoveRequest,
-  SeaArmy,
-  SpeedLevel,
-  Territory,
+  MapMode
 } from '../types/game';
+import { performanceTelemetry } from '../utils/performanceTelemetry';
+import { AoH3Minimap } from './hud/AoH3Minimap';
+import { MapOrderHints } from './hud/MapOrderHints';
 
-interface WorldMapCanvasProps {
-  features: GeoCountryFeature[];
-  territories: Record<string, Territory>;
-  nations: Record<string, Nation>;
-  relations: Record<string, DiplomaticRelation>;
-  wars: ActiveWar[];
-  battles: ActiveBattle[];
-  movements: ArmyMovement[];
-  pendingWarMove?: PendingWarMoveRequest | null;
-  seaArmies?: SeaArmy[];
-  navalFleets?: NavalFleet[];
-  navalBattles?: ActiveNavalBattle[];
-  playerNationId: string;
-  selectedTerritoryId: string | null;
-  selectedArmyStackId?: string | null;
-  selectedMovementId?: string | null;
-  selectedSeaArmyId?: string | null;
-  selectedNavalFleetId?: string | null;
-  multiSelectedTerritoryIds?: string[];
-  highlightTerritoryIds?: string[];
-  armyOrderSourceId: string | null;
-  seaArmyOrderSourceId?: string | null;
-  navalFleetOrderSourceId?: string | null;
-  mapMode: MapMode;
-  mapLabelDensity?: MapLabelDensityOption;
-  mapLabelScale?: MapLabelScaleOption;
-  borderThickness?: BorderThicknessOption;
-  graphicsQuality?: GraphicsQualityOption;
-  smoothArmyAnimations?: boolean;
-  seasonalSnowEnabled?: boolean;
-  borderGlowEnabled?: boolean;
-  fogOfWarEnabled?: boolean;
-  speed?: SpeedLevel;
-  tick?: number;
-  gameMode?: GameModeId;
-  focusCapitalSignal?: number;
-  focusCoordsSignal?: { coords: [number, number]; seq: number } | null;
-  /** Imperative zoom from the AoH3 top-bar `-` / `+` plaque. */
-  zoomCommand?: { factor: number; seq: number } | null;
-  /** Bottom-right AoH3 world plate (visible on all viewports with minimize button). */
-  showMinimap?: boolean;
-  /** True when SelectedProvinceBar or SeaArmyBar is visible on mobile portrait so Minimap avoids overlapping it. */
-  hasBottomSelection?: boolean;
-  /** Optional HUD stack (notifications / chronicle) pinned directly above the bottom-right minimap. */
-  minimapTopSlot?: React.ReactNode;
-  timelapseMode?: boolean;
-  onSetMapMode?: (mode: MapMode) => void;
-  onSelectTerritory: (territoryId: string | null) => void;
-  /** Optional direct-build map click handler when Construction drawer has an active building/specialty selected. Returns true if consumed. */
-  onQuickBuildTerritory?: ((territoryId: string) => boolean) | null;
-  /** True when the player has the Construction Menu open so city construction badges render on the map and disappear when closed. */
-  showConstructionBadgesOnMap?: boolean;
-  /** True when the player has the Military/Recruitment mode open so city recruitment badges render on the map and disappear when closed. */
-  showRecruitmentBadgesOnMap?: boolean;
-  redirectMovementId?: string | null;
-  onRedirectMarchingArmy?: (movementId: string, targetId: string) => void;
-  onSelectMarchingArmy?: (movementId: string | null) => void;
-  onSelectProvinceArmy?: (territoryId: string, stackId: string | null) => void;
-  onSelectSeaArmy?: (seaArmyId: string | null) => void;
-  onSelectNavalFleet?: (fleetId: string | null) => void;
-  onOrderNavalFleetMove?: (
-    fleetId: string,
-    targetCoords: [number, number],
-    isTargetLand?: boolean,
-    targetTerritoryId?: string | null
-  ) => void;
-  onExecuteArmyMove: (fromId: string, toId: string) => void;
-  onEmbarkToSea?: (
-    coords: [number, number],
-    targetSeaArmyId?: string | null
-  ) => void;
-  onDisembarkFromSea?: (
-    sourceSeaArmyId: string,
-    toTerritoryId: string
-  ) => void;
-  onCancelArmyOrder: () => void;
-}
+import type { WorldMapCanvasProps } from './WorldMapCanvasProps';
 
 const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
   features,
@@ -302,30 +211,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     return () => performanceTelemetry.stop();
   }, []);
 
-  const prevPlayerGarrisonsRef = useRef<Map<string, number>>(new Map());
-  const garrisonPulseUntilRef = useRef<Record<string, number>>({});
-
-  useEffect(() => {
-    const now = Date.now();
-    const prevMap = prevPlayerGarrisonsRef.current;
-    const nextMap = new Map<string, number>();
-    for (const t of Object.values(territories)) {
-      if (!t || t.ownerId !== playerNationId) continue;
-      const g = t.garrison || 0;
-      nextMap.set(t.id, g);
-      const prevG = prevMap.get(t.id);
-      if (prevG !== undefined && g > prevG + 50) {
-        garrisonPulseUntilRef.current[t.id] = now + 1400;
-      }
-    }
-    prevPlayerGarrisonsRef.current = nextMap;
-    // Prune expired pulses
-    for (const [id, until] of Object.entries(garrisonPulseUntilRef.current)) {
-      if (until <= now) {
-        delete garrisonPulseUntilRef.current[id];
-      }
-    }
-  }, [territories, playerNationId]);
+  const garrisonPulseUntilRef = useGarrisonPulses(territories, playerNationId);
 
   // Latest click context ref so gesture callback never goes stale across renders
   const clickContextRef = useRef({
