@@ -38,10 +38,7 @@ import {
 } from './components/hud/ImperialParchmentHub';
 import { MapModePillBar } from './components/hud/MapModePillBar';
 import { SelectedProvinceBar } from './components/hud/SelectedProvinceBar';
-import {
-  InspectedLandArmy,
-  SelectedArmyHudBar,
-} from './components/hud/SelectedArmyHudBar';
+import { SelectedArmyHudBar } from './components/hud/SelectedArmyHudBar';
 import { SelectedSeaArmyBar } from './components/hud/SelectedSeaArmyBar';
 import { SelectedNavalFleetBar } from './components/hud/SelectedNavalFleetBar';
 import { BottomNavBar } from './components/hud/BottomNavBar';
@@ -63,6 +60,8 @@ import { useTimelapsePlayback } from './hooks/useTimelapsePlayback';
 import { useGameKeyboardShortcuts } from './hooks/useGameKeyboardShortcuts';
 import { useSimulationLoop } from './hooks/useSimulationLoop';
 import { useMapMacroController } from './hooks/useMapMacroController';
+import { useArmyInspection } from './hooks/useArmyInspection';
+import { useDiplomacyNotifications } from './hooks/useDiplomacyNotifications';
 import { BottomDrawerTab, GameModeId } from './types/game';
 
 import { CommandDrawers } from './components/CommandDrawers';
@@ -229,12 +228,6 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
   useEffect(() => { setDismissedIncidents({}); }, [incidentWorldSeed, playerNationId]);
   const [activeConstructionSelection, setActiveConstructionSelection] =
     useState<ConstructionSelectionTarget>(null);
-  const [acknowledgedPlayerWarIds, setAcknowledgedPlayerWarIds] = useState<
-    string[]
-  >([]);
-  const [acknowledgedOfferId, setAcknowledgedOfferId] = useState<string | null>(
-    null
-  );
   const [showBootSplash, setShowBootSplash] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     const params = new URLSearchParams(window.location.search);
@@ -304,35 +297,25 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
     handleMapSelectTerritory,
   } = useMapMacroController();
 
-  const [redirectMovementId, setRedirectMovementId] = useState<string | null>(null);
-  const [selectedArmyInspect, setSelectedArmyInspect] = useState<
-    | { kind: 'MARCHING'; movementId: string }
-    | { kind: 'PROVINCE_STACK'; territoryId: string; stackId: string | null }
-    | null
-  >(null);
-
-  const inspectedLandArmy = useMemo<InspectedLandArmy | null>(() => {
-    if (!selectedArmyInspect) return null;
-    if (selectedArmyInspect.kind === 'MARCHING') {
-      const mv = movements.find((m) => m.id === selectedArmyInspect.movementId);
-      if (!mv || mv.troops <= 0) return null;
-      return { kind: 'MARCHING', movement: mv };
-    }
-    const terr = territories[selectedArmyInspect.territoryId];
-    if (!terr) return null;
-    const hasStationed = Boolean(
-      selectedArmyInspect.stackId &&
-        (terr.stationedArmies || []).some(
-          (s) => s.id === selectedArmyInspect.stackId && s.troops > 0
-        )
-    );
-    if ((terr.garrison || 0) <= 0 && !hasStationed) return null;
-    return {
-      kind: 'PROVINCE_STACK',
-      territory: terr,
-      stackId: selectedArmyInspect.stackId,
-    };
-  }, [selectedArmyInspect, movements, territories]);
+  const {
+    redirectMovementId,
+    setRedirectMovementId,
+    setSelectedArmyInspect,
+    inspectedLandArmy,
+    handleMapSelectTerritoryWithArmyClear,
+    handleSelectMarchingArmy,
+    handleSelectProvinceArmy,
+    handleSelectSeaArmyWithArmyClear,
+    handleSelectNavalFleetWithArmyClear,
+  } = useArmyInspection({
+    movements,
+    territories,
+    activeTab,
+    macroMode,
+    setMacroMode,
+    handleMapSelectTerritory,
+    actions,
+  });
 
   const handleSetActiveTab = useCallback(
     (tab: BottomDrawerTab) => {
@@ -341,69 +324,6 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
         setSelectedArmyInspect(null);
       }
       actions.setActiveTab(tab);
-    },
-    [actions]
-  );
-
-  const handleMapSelectTerritoryWithArmyClear = useCallback(
-    (territoryId: string | null) => {
-      setSelectedArmyInspect(null);
-      handleMapSelectTerritory(territoryId);
-    },
-    [handleMapSelectTerritory]
-  );
-
-  const handleSelectMarchingArmy = useCallback(
-    (movementId: string | null) => {
-      setRedirectMovementId(null);
-      if (!movementId) {
-        setSelectedArmyInspect(null);
-        return;
-      }
-      if (activeTab !== 'NONE' || macroMode !== 'NONE') {
-        actions.setActiveTab('NONE');
-        setMacroMode('NONE');
-      }
-      actions.setSelectedSeaArmyId(null);
-      actions.setSelectedNavalFleetId(null);
-      actions.selectTerritoryOnMap(null);
-      setSelectedArmyInspect({ kind: 'MARCHING', movementId });
-    },
-    [activeTab, macroMode, actions, setMacroMode]
-  );
-
-  const handleSelectProvinceArmy = useCallback(
-    (territoryId: string, stackId: string | null) => {
-      // Keep macro recruit/build/batch-march map taps working normally over cities with armies
-      if (activeTab !== 'NONE' || macroMode !== 'NONE') {
-        handleMapSelectTerritory(territoryId);
-        return;
-      }
-      actions.setSelectedSeaArmyId(null);
-      actions.setSelectedNavalFleetId(null);
-      actions.selectTerritoryOnMap(territoryId);
-      actions.setSelectedArmyStackId(stackId);
-      setSelectedArmyInspect({
-        kind: 'PROVINCE_STACK',
-        territoryId,
-        stackId,
-      });
-    },
-    [activeTab, macroMode, actions, handleMapSelectTerritory]
-  );
-
-  const handleSelectSeaArmyWithArmyClear = useCallback(
-    (seaArmyId: string | null) => {
-      setSelectedArmyInspect(null);
-      actions.setSelectedSeaArmyId(seaArmyId);
-    },
-    [actions]
-  );
-
-  const handleSelectNavalFleetWithArmyClear = useCallback(
-    (fleetId: string | null) => {
-      setSelectedArmyInspect(null);
-      actions.setSelectedNavalFleetId(fleetId);
     },
     [actions]
   );
@@ -546,47 +466,10 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
   );
   const handleNoop = useCallback(() => {}, []);
 
-  const playerWars = useMemo(
-    () =>
-      wars.filter(
-        (w) =>
-          w.attackerId === playerNationId ||
-          w.defenderId === playerNationId ||
-          w.attackers.includes(playerNationId) ||
-          w.defenders.includes(playerNationId)
-      ),
-    [wars, playerNationId]
-  );
-
-  // Reset diplomacy unread acknowledgment when switching campaigns or returning to title menu
-  useEffect(() => {
-    if (screenState === 'TITLE_MENU' || tick === 0) {
-      setAcknowledgedPlayerWarIds([]);
-      setAcknowledgedOfferId(null);
-    }
-  }, [screenState, playerNationId, gameMode, tick]);
-
-  // Clear unread Diplomacy badge when player opens the Diplomacy drawer
-  useEffect(() => {
-    if (activeTab === 'DIPLOMACY') {
-      if (playerWars.length > 0) {
-        setAcknowledgedPlayerWarIds((prev) => {
-          const merged = new Set(prev);
-          let changed = false;
-          for (const w of playerWars) {
-            if (!merged.has(w.id)) {
-              merged.add(w.id);
-              changed = true;
-            }
-          }
-          return changed ? Array.from(merged) : prev;
-        });
-      }
-      if (incomingDiplomaticOffer?.id) {
-        setAcknowledgedOfferId(incomingDiplomaticOffer.id);
-      }
-    }
-  }, [activeTab, playerWars, incomingDiplomaticOffer]);
+  const { playerWars, diplomacyUnreadCount } = useDiplomacyNotifications({
+    wars, playerNationId, screenState, gameMode, tick, activeTab,
+    incomingDiplomaticOffer, incomingDiplomaticOffers,
+  });
 
   // Clear open-map construction cursor when leaving Construction drawer
   useEffect(() => {
@@ -594,25 +477,6 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
       setActiveConstructionSelection(null);
     }
   }, [activeTab]);
-
-  const diplomacyUnreadCount = useMemo(() => {
-    const ackSet = new Set(acknowledgedPlayerWarIds);
-    const unseenWars = playerWars.filter((w) => !ackSet.has(w.id)).length;
-    const queuedCount =
-      incomingDiplomaticOffers.length > 0
-        ? incomingDiplomaticOffers.filter((o) => o.id !== acknowledgedOfferId).length
-        : incomingDiplomaticOffer &&
-          incomingDiplomaticOffer.id !== acknowledgedOfferId
-        ? 1
-        : 0;
-    return unseenWars + queuedCount;
-  }, [
-    playerWars,
-    acknowledgedPlayerWarIds,
-    incomingDiplomaticOffer,
-    incomingDiplomaticOffers,
-    acknowledgedOfferId,
-  ]);
 
   const {
     activeTimelapsePlayback,
