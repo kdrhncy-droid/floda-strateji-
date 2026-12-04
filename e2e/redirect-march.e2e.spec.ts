@@ -25,7 +25,8 @@ test('march redirect through the real store and simulation preserves soldiers in
   expect(result).toEqual({ route: ['Z'], progress: 99, nextTo: 'Z', troops: 4000, infantry: 3000, armor: 1000 });
 });
 
-test('player selects a marching army on the map and assigns a new destination', async ({ page, isMobile }) => {
+for (const isNaval of [false, true]) {
+test(`player redirects a ${isNaval ? 'naval landing' : 'land march'} on the map`, async ({ page, isMobile }) => {
   await page.goto('/');
   await rotateToPlayIfNeeded(page);
   const skip = page.getByTestId('skip-boot-splash');
@@ -44,7 +45,7 @@ test('player selects a marching army on the map and assigns a new destination', 
   const zoom = page.getByTestId('aoh3-minimap-hud').getByRole('button', { name: 'Haritayı yakınlaştır' });
   await expect(zoom).toBeVisible();
   for (let i = 0; i < 3; i++) await zoom.click();
-  const coords = await page.evaluate(async (player) => {
+  const coords = await page.evaluate(async ({ player, isNaval }) => {
     const storePath = '/src/store/useGameStore.ts';
     const geoPath = '/node_modules/.vite/deps/d3-geo.js';
     const spatialPath = '/src/map/spatialIndex.ts';
@@ -69,9 +70,9 @@ test('player selects a marching army on the map and assigns a new destination', 
     });
     if (!candidates.length) throw new Error('No visible reachable destination');
     const target = candidates[0];
-    useGameStore.setState({ movements: [{ id: 'browser-march', ownerId: player, fromTerritoryId: cap.id, toTerritoryId: cap.id, fromCoords: cap.centroid, toCoords: cap.centroid, troops: 4000, units: { infantry: 3000, armor: 1000, airDrone: 0 }, progress: 35, isAttack: false }] });
+    useGameStore.setState({ movements: [{ id: 'browser-march', ownerId: player, fromTerritoryId: cap.id, toTerritoryId: cap.id, fromCoords: cap.centroid, toCoords: cap.centroid, troops: 4000, units: { infantry: 3000, armor: 1000, airDrone: 0 }, progress: 35, isAttack: false, ...(isNaval ? { isNaval: true, expeditionWaypoints: [] } : {}) }] });
     return { start, end: toScreen(target.centroid), targetId: target.id, currentStopId: cap.id };
-  }, info.player);
+  }, { player: info.player, isNaval });
   if (isMobile) await page.touchscreen.tap(coords.start.x, coords.start.y);
   else await page.mouse.click(coords.start.x, coords.start.y);
   await expect(page.getByTestId('army-hud-redirect-btn')).toBeVisible();
@@ -99,3 +100,5 @@ test('player selects a marching army on the map and assigns a new destination', 
   expect(afterRightClick.routeQueue).toEqual([]);
   expect(afterRightClick.progress).toBe(35);
 });
+
+}

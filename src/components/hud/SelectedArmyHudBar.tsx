@@ -1,3 +1,4 @@
+import { isNavalLandingMovement } from '../../engine/actions/redirectMarchingArmy';
 import React, { useMemo } from 'react';
 import {
   AlertTriangle,
@@ -458,7 +459,7 @@ export const SelectedArmyHudBar: React.FC<SelectedArmyHudBarProps> = ({
 
       {/* Action Buttons */}
       <div className="hud-province-actions flex items-center gap-1.5 shrink-0 overflow-x-auto no-scrollbar">
-        {inspected.kind === 'MARCHING' && inspected.movement.ownerId === playerNationId && !inspected.movement.isNaval && !inspected.movement.isRetreating && (
+        {inspected.kind === 'MARCHING' && inspected.movement.ownerId === playerNationId && (!inspected.movement.isNaval || isNavalLandingMovement(inspected.movement)) && !inspected.movement.isRetreating && (
           <button type="button" data-testid="army-hud-redirect-btn" onClick={onToggleRedirect} className="min-h-[34px] px-3 rounded-xl text-[11px] font-bold bg-[#caa15a] text-[#14100c] cursor-pointer">
             {redirectOrderActive ? 'Hedef Seç' : 'Rotayı Değiştir'}
           </button>

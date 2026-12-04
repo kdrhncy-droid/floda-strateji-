@@ -4,6 +4,7 @@ import type { ActiveWar, ArmyMovement } from '../types/game';
 import { mkFaz3Nation, mkFaz3Territory } from '../testHelpers/mockWorldFactories';
 import { redirectMarchingArmy } from './actions/redirectMarchingArmy';
 import { redirectAiSiegeRelief } from './ai/redirectSiegeRelief';
+import { repairAiMarchRoutes } from './ai/repairMarchRoutes';
 
 const nations = { A: mkFaz3Nation('A'), B: mkFaz3Nation('B'), N: mkFaz3Nation('N') };
 const city = (id: string, ownerId: string, neighbors: string[]) => mkFaz3Territory(id, { ownerId, coreOwnerId: ownerId, neighbors });
@@ -17,7 +18,7 @@ test('redirect preserves leg, progress, army and legal enemy target', () => {
   assert.equal(redirectMarchingArmy({ ...base, targetId: 'N' }).movement, undefined);
   assert.equal(redirectMarchingArmy({ ...base, ownerId: 'B', targetId: 'E' }).movement, undefined);
   assert.equal(redirectMarchingArmy({ ...base, movement: { ...movement, isRetreating: true }, targetId: 'E' }).movement, undefined);
-  assert.equal(redirectMarchingArmy({ ...base, movement: { ...movement, isNaval: true }, targetId: 'E' }).movement, undefined);
+  assert.equal(redirectMarchingArmy({ ...base, movement: { ...movement, isNaval: true, toCoords: [2, 3] }, targetId: 'E' }).movement, undefined);
   assert.deepEqual(redirectMarchingArmy({ ...base, targetId: 'Y' }).movement?.routeQueue, []);
 });
 test('AI redirects sufficient nearby marching army to homeland siege, never human or retreat', () => {
@@ -68,4 +69,36 @@ test('AI can turn an attacking army around to defend a nearby besieged city', ()
   assert.equal(result[0].progress, 70);
   assert.deepEqual(result[0].routeQueue, ['Z']);
   assert.equal(result[0].finalDestinationId, 'Z');
+});
+
+
+test('naval crossing queues a land route after landing without changing the current sea leg', () => {
+  const crossing = { ...movement, isNaval: true, fromCoords: [1, 1] as [number, number], toCoords: [2, 2] as [number, number], expeditionWaypoints: [[3, 3]] as [number, number][] };
+  const result = redirectMarchingArmy({ ...base, movement: crossing, targetId: 'Z' }).movement!;
+  assert.equal(result.progress, crossing.progress);
+  assert.equal(result.toTerritoryId, crossing.toTerritoryId);
+  assert.deepEqual(result.toCoords, crossing.toCoords);
+  assert.deepEqual(result.expeditionWaypoints, crossing.expeditionWaypoints);
+  assert.deepEqual(result.routeQueue, ['Z']);
+  assert.equal(redirectMarchingArmy({ ...base, movement: { ...crossing, isRetreating: true }, targetId: 'Z' }).movement, undefined);
+  assert.equal(redirectMarchingArmy({ ...base, movement: { ...crossing, expeditionWaypoints: undefined }, targetId: 'Z' }).movement, undefined);
+  assert.equal(redirectMarchingArmy({ ...base, movement: crossing, targetId: 'N' }).movement, undefined);
+  assert.equal(redirectMarchingArmy({ ...base, movement: { ...crossing, toTerritoryId: 'E' }, targetId: 'Z' }).movement, undefined);
+});
+
+
+test('AI repairs blocked queued transit without changing objectives, humans, or retreats', () => {
+  const t = { ...territories, Y: city('Y', 'A', ['X', 'N', 'D']), N: city('N', 'N', ['Y', 'Z']), D: city('D', 'A', ['Y', 'Z']), Z: city('Z', 'A', ['N', 'D']) };
+  const blocked = { ...movement, routeQueue: ['N', 'Z'], finalDestinationId: 'Z' };
+  const args = { movements: [blocked], territories: t, nations, relations: {}, wars: [war], navalFleets: [], humanNationIds: ['B'] };
+  const repaired = repairAiMarchRoutes(args)[0];
+  assert.deepEqual(repaired.routeQueue, ['D', 'Z']);
+  assert.equal(repaired.finalDestinationId, 'Z');
+  assert.equal(repaired.progress, blocked.progress);
+  assert.deepEqual(repaired.units, blocked.units);
+  assert.equal(repairAiMarchRoutes({ ...args, humanNationIds: ['A'] })[0], blocked);
+  const retreat = { ...blocked, isRetreating: true };
+  assert.equal(repairAiMarchRoutes({ ...args, movements: [retreat] })[0], retreat);
+  const noAlternative = { ...t, Y: city('Y', 'A', ['X', 'N']) };
+  assert.equal(repairAiMarchRoutes({ ...args, territories: noAlternative })[0], blocked);
 });
