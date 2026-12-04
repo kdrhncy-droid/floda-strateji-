@@ -607,7 +607,23 @@ export function buildEnemyPeaceDictateOffer(params: {
     { nations, gameMode }
   ).warBalanceScore;
   if (winnerTerrBalance < PEACE_TERRITORY_DEMAND_MIN_SCORE) {
-    return null;
+    // A -100 battle score is not permission to annex land. Still surface a
+    // non-territorial defeat treaty so this war does not remain stuck forever.
+    const winnerIsAttacker = war.attackerId === winnerNationId && war.defenderId === playerNationId;
+    const winnerIsDefender = war.defenderId === winnerNationId && war.attackerId === playerNationId;
+    const winnerScore = winnerIsAttacker ? war.attackerWarScore : winnerIsDefender ? -war.attackerWarScore : 0;
+    const playerOwned = Object.values(territories).filter(t => t.ownerId === playerNationId && !t.isOccupied);
+    if (winnerScore < 100 || playerOwned.length === 0) return null;
+    const playerHomelandCount = Object.values(territories).filter(t =>
+      (t.ownerId === playerNationId && !t.isOccupied) ||
+      (t.isOccupied && (t.occupiedFromId ?? t.coreOwnerId) === playerNationId)
+    ).length;
+    return {
+      id: `enemy_dictate_${nextTick}_${war.id}`, warId: war.id, warName: war.name,
+      winnerNationId, annexedTerritoryIds: [], annexedTerritoryNames: [],
+      goldReparations: Math.max(0, Math.min(1000, Math.round(player.treasury * 0.25))),
+      vassalizePlayer: false, playerRemainingProvincesAfter: playerHomelandCount, createdTick: nextTick,
+    };
   }
 
   const winnerPersonality = resolveNationAiPersonality(winner, territories);
@@ -925,7 +941,9 @@ export function applyEnemyPeaceDictateDomain(params: {
   const remainingPlayerProvs = Object.values(nextTerritories).filter(
     (t) => t && t.ownerId === playerNationId
   );
-  const playerEliminated = remainingPlayerProvs.length === 0;
+  const playerEliminated = remainingPlayerProvs.length === 0 && !Object.values(nextTerritories).some(
+    t => t.isOccupied && (t.occupiedFromId ?? t.coreOwnerId) === playerNationId
+  );
   let nextPlayerCapId = player?.capitalTerritoryId || '';
   if (
     !playerEliminated &&

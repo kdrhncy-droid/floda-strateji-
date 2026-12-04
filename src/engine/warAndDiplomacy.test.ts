@@ -5955,7 +5955,7 @@ test('Peace Overhaul: territory score, mainland alternative (player & AI), borde
   });
   assert.equal(rejectQuickBelow90.wars?.length, 0, 'Quick deal allows capital plus 75% mainland');
 
-  // Enemy dictate offer against player also gated below 90%
+  // Enemy territorial demands remain gated below 90%, even at 100 battle score
   const dictBlocked = buildEnemyPeaceDictateOffer({
     war: {
       id: 'w_dict',
@@ -5975,7 +5975,9 @@ test('Peace Overhaul: territory score, mainland alternative (player & AI), borde
     nations,
     territories,
   });
-  assert.equal(dictBlocked, null, 'Enemy peace dictate must be blocked below 90% territory score');
+  assert.ok(dictBlocked, 'A defeated player is offered non-territorial peace');
+  assert.deepEqual(dictBlocked.annexedTerritoryIds, [], 'Battle score alone must never permit annexation');
+  assert.equal(dictBlocked.vassalizePlayer, false);
 
   // 3. AI may also demand territory with its opponent’s capital and 75% mainland.
   const aiTerr80 = { ...territories };
