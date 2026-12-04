@@ -1,7 +1,7 @@
+import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
 import React, { useMemo, useState } from 'react';
 import {
   ArrowUpRight,
-  Coins,
   Crown,
   Search,
   Sparkles,
@@ -134,7 +134,7 @@ export const ManpowerInvestmentModal: React.FC<ManpowerInvestmentModalProps> = (
 
             <div className="flex items-center gap-2 shrink-0">
               <span className="px-2.5 py-1 rounded-lg bg-[#1c1610]/90 border border-[#c89d54]/40 text-xs font-mono-num font-bold text-[#f3d47c] inline-flex items-center gap-1">
-                <Coins className="w-3.5 h-3.5 text-[#e0b86e]" />
+                <AoH3PaintedEmblem id="gold" size="2xs" />
                 {Math.round(playerNation.treasury).toLocaleString('tr-TR')}
               </span>
               <button
@@ -302,7 +302,7 @@ export const ManpowerInvestmentModal: React.FC<ManpowerInvestmentModalProps> = (
                     <span>Azami</span>
                   ) : (
                     <>
-                      <Coins className="w-3.5 h-3.5 shrink-0" />
+                      <AoH3PaintedEmblem id="gold" size="2xs" />
                       <span className="font-mono-num">{row.goldCost}</span>
                       <span>Yatırım Yap</span>
                     </>

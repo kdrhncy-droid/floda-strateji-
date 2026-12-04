@@ -1,7 +1,7 @@
+import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
 import React from 'react';
 import {
   AlertTriangle,
-  Coins,
   Compass,
   Route,
   ShieldAlert,
@@ -155,7 +155,7 @@ export const WarMoveConfirmationModal: React.FC<WarMoveConfirmationModalProps> =
           aria-labelledby="corridor-access-title"
           aria-describedby="corridor-access-description"
           tabIndex={-1}
-          className="w-full max-w-md bg-[#14100c] border border-[#caa15a]/65 rounded-2xl shadow-2xl overflow-hidden text-[#f3ead7]"
+          className="w-full max-w-md bg-[#14100c] border border-[#caa15a]/65 rounded-2xl shadow-2xl max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain text-[#f3ead7]"
         >
           <div className="px-4 py-3 bg-gradient-to-r from-[#281f12] via-[#1b1510] to-[#14100c] border-b border-[#caa15a]/35 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
@@ -260,7 +260,7 @@ export const WarMoveConfirmationModal: React.FC<WarMoveConfirmationModalProps> =
                 disabled={!canPaidOffer}
                 className="w-full py-2.5 px-4 rounded-xl bg-[#caa15a]/20 hover:bg-[#caa15a]/30 disabled:opacity-45 disabled:cursor-not-allowed border border-[#caa15a]/50 text-[#e0b86e] font-bold text-xs flex items-center justify-center gap-2 cursor-pointer"
               >
-                <Coins className="w-4 h-4 text-[#e0b86e]" />
+                <AoH3PaintedEmblem id="gold" size="2xs" />
                 <span>
                   Altın Teklifli Geçiş İzni Al ve Yürü (-{offerGoldCost} Altın · 10 DP)
                 </span>
@@ -327,7 +327,7 @@ export const WarMoveConfirmationModal: React.FC<WarMoveConfirmationModalProps> =
         aria-labelledby="war-confirmation-title"
         aria-describedby="war-confirmation-description"
         tabIndex={-1}
-        className="w-full max-w-md bg-[#14100c] border border-rose-500/60 rounded-2xl shadow-2xl overflow-hidden text-[#f3ead7]"
+        className="w-full max-w-md bg-[#14100c] border border-rose-500/60 rounded-2xl shadow-2xl max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain text-[#f3ead7]"
       >
         <div className="px-4 py-3 bg-gradient-to-r from-[#281214] via-[#1b1510] to-[#14100c] border-b border-rose-500/35 flex items-center justify-between">
           <div className="flex items-center gap-2.5">

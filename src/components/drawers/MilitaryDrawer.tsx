@@ -280,6 +280,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
   return (
     <div className="space-y-3">
       {/* Illustrated Oil-Painting Header Banner */}
+      <div className={militaryTab === "RECRUIT" ? "military-recruit-banner" : ""}>
       <AoH3MenuBanner
         artKey={bannerCfg.artKey}
         branch={bannerCfg.branch}
@@ -292,6 +293,8 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           </div>
         }
       />
+
+      </div>
 
       {/* 5-Tab Switcher: Ağaç · Ordular · Ordu Bas · Donanma · Paşalar */}
       <div className="landscape-left-sticky-tabs flex flex-col gap-1.5 pb-1.5 border-b border-[#caa15a]/25">
@@ -315,13 +318,13 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
             },
             {
               id: "RECRUIT" as const,
-              label: "Ordu Bas",
+              label: "Asker Al",
               icon: "sword" as AoH3GlyphName,
               testId: "mil-tab-recruit",
             },
             {
               id: "NAVY" as const,
-              label: "Donanma",
+              label: "Deniz",
               icon: "anchor" as AoH3GlyphName,
               testId: "mil-tab-navy",
             },
@@ -441,6 +444,11 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
         />
       )}
 
+      {militaryTab === "FORCES" && (
+        <div className="text-[11px] text-[#d8cbb5] flex flex-wrap gap-x-3 gap-y-1" aria-label="Haritadaki ordu renkleri">
+          <span className="text-emerald-300">■ Kendi ordun</span><span className="text-sky-300">■ Müttefik</span><span className="text-rose-300">■ Düşman</span><span className="text-slate-300">■ Tarafsız</span><span className="text-amber-300">■ Seçili / ricat</span>
+        </div>
+      )}
       {militaryTab === "FORCES" && (
         <ForcesFrontSection
           playerNation={playerNation}

@@ -1,9 +1,9 @@
+import { AoH3PaintedEmblem } from '../../common/AoH3PaintedEmblem';
 import React, { useMemo, useState } from 'react';
 import {
   Anchor,
   ArrowUpCircle,
   Compass,
-  Coins,
   Crosshair,
   Gauge,
   Navigation,
@@ -324,7 +324,7 @@ export const NavalDockyardSection: React.FC<NavalDockyardSectionProps> = ({
                   {/* Cost & Build Buttons */}
                   <div className="flex items-center justify-between gap-2 pt-0.5">
                     <span className="text-[11px] font-mono-num text-[#e0b86e] font-bold flex items-center gap-1 whitespace-nowrap">
-                      <Coins className="w-3.5 h-3.5 shrink-0" />
+                      <AoH3PaintedEmblem id="gold" size="2xs" />
                       {cost1.toLocaleString('tr-TR')} Altın
                     </span>
                     <div className="flex items-center gap-1.5">

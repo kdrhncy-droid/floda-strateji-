@@ -33,6 +33,7 @@ import {
   SupplyOverflowAlert,
   Territory,
   WarJustification,
+  WorldNewsEvent,
 } from '../../types/game';
 import {
   CIVILIZATION_LEGACY_MAX_TIER,
@@ -80,6 +81,7 @@ export type ParchmentAlertKind =
   | 'NAVAL_BLOCKADE'
   | 'SUPPLY_OVERFLOW'
   | 'ENEMY_WAR_JUSTIFICATION'
+  | 'DIPLOMATIC_INCIDENT'
   | 'DIPLOMATIC_OFFER'
   | 'PLAYER_WAR_JUSTIFICATION'
   | 'POST_PEACE_ASSIMILATION'
@@ -109,6 +111,7 @@ export interface ParchmentAlertItem {
   territoryCoords?: [number, number];
   suggestedBuilding?: BuildingType;
   nationId?: string;
+  incidentTick?: number;
 }
 
 export interface BuildParchmentAlertsInput {
@@ -129,6 +132,8 @@ export interface BuildParchmentAlertsInput {
   incomingOffers: IncomingDiplomaticOffer[];
   warJustifications: WarJustification[];
   postPeaceAssimilationPrompt: PostPeaceAssimilationPrompt | null;
+  newsEvents?: WorldNewsEvent[];
+  dismissedIncidents?: Record<string, number>;
 }
 
 export interface ParchmentAlertSummary {
@@ -158,6 +163,9 @@ export function buildImperialParchmentAlerts(
     incomingOffers,
     warJustifications,
     postPeaceAssimilationPrompt,
+    newsEvents = [],
+    dismissedIncidents = {},
+    relations,
   } = input;
 
   if (!playerNation) {
@@ -317,6 +325,33 @@ export function buildImperialParchmentAlerts(
       flagNationId: sender.id,
       nationId: sender.id,
       offer,
+    });
+  }
+
+  // One latest incident per country/type; never infer hostile intent from a score alone.
+  const seenIncidents = new Set<string>();
+  for (const event of newsEvents) {
+    const incident = event.diplomaticIncident;
+    if (!incident || incident.targetId !== playerNationId || incident.actorId === playerNationId) continue;
+    const actor = nations[incident.actorId];
+    if (!actor || actor.isEliminated || event.tick > tick || tick - event.tick > 60) continue;
+    const key = `${incident.kind}:${incident.actorId}`;
+    if (seenIncidents.has(key)) continue;
+    seenIncidents.add(key);
+    const dismissedAt = dismissedIncidents[key];
+    if (dismissedAt !== undefined && event.tick <= dismissedAt + 60) continue;
+    const rel = Object.values(relations).find(r =>
+      (r.nationA === playerNationId && r.nationB === actor.id) ||
+      (r.nationB === playerNationId && r.nationA === actor.id));
+    const deltaText = typeof incident.relationDelta === 'number'
+      ? `Son olay: ${incident.relationDelta > 0 ? '+' : ''}${incident.relationDelta} ilişki. `
+      : '';
+    items.push({
+      id: `incident:${key}`, category: 'DIPLOMACY', kind: 'DIPLOMATIC_INCIDENT',
+      title: incident.kind === 'INSULT' ? `${cleanNationName(actor.name)} Hakaret Etti` : `${cleanNationName(actor.name)} ile Sınır Gerilimi`,
+      subtitle: deltaText + (incident.kind === 'INSULT' ? 'Hakaret içeren nota gönderildi. Diplomasiye bakabilir veya savaş koşullarını inceleyebilirsiniz.' : 'Sınır gerilimi yaşandı; bu savaş ilanı veya kesin savaş hazırlığı değildir.'),
+      meta: rel ? `İlişki ${rel.score > 0 ? '+' : ''}${rel.score}` : undefined,
+      flagNationId: actor.id, nationId: actor.id, incidentTick: event.tick,
     });
   }
 
@@ -581,6 +616,8 @@ interface ImperialParchmentHubProps {
   onDismissSupplyOverflow: () => void;
   onDismissEnemyWarJustification: () => void;
   onInspectNation: (nationId: string) => void;
+  onOpenWarForIncident: (nationId: string) => void;
+  onDismissIncident: (key: string, tick: number) => void;
   onRespondOffer: (accept: boolean, offerId: string) => void;
   onOpenCasusBelliChoice: (justificationId: string) => void;
   onCancelWarJustification: (justificationId: string) => void;
@@ -620,6 +657,8 @@ function renderItemIcon(kind: ParchmentAlertKind) {
       return <ShieldAlert className="w-4 h-4 text-rose-300 shrink-0" />;
     case 'NAVAL_BLOCKADE':
       return <Anchor className="w-4 h-4 text-rose-300 shrink-0" />;
+    case 'DIPLOMATIC_INCIDENT':
+      return <ShieldAlert className="w-4 h-4 text-amber-300 shrink-0" />;
     case 'DIPLOMATIC_OFFER':
       return <Handshake className="w-4 h-4 text-[#f3d48c] shrink-0" />;
     case 'PLAYER_WAR_JUSTIFICATION':
@@ -661,6 +700,8 @@ export const ImperialParchmentHub: React.FC<ImperialParchmentHubProps> = ({
   onDismissSupplyOverflow,
   onDismissEnemyWarJustification,
   onInspectNation,
+  onOpenWarForIncident,
+  onDismissIncident,
   onRespondOffer,
   onOpenCasusBelliChoice,
   onCancelWarJustification,
@@ -985,6 +1026,26 @@ export const ImperialParchmentHub: React.FC<ImperialParchmentHubProps> = ({
                                     )}
                                   </>
                                 )}
+
+                              {item.kind === 'DIPLOMATIC_INCIDENT' && item.nationId && (
+                                <>
+                                  <button type="button" data-testid={`parchment-incident-diplomacy-${item.nationId}`}
+                                    onClick={() => { sound.playClick(); onInspectNation(item.nationId!); onClose(); }}
+                                    className="min-h-9 px-2.5 py-1 rounded-md bg-[#3a2b19] hover:bg-[#513b20] text-[#f5e3bf] text-[11px] font-bold cursor-pointer">
+                                    Diplomasiyi Aç
+                                  </button>
+                                  <button type="button" data-testid={`parchment-incident-war-${item.nationId}`}
+                                    onClick={() => { sound.playClick(); onOpenWarForIncident(item.nationId!); onClose(); }}
+                                    className="min-h-9 px-2.5 py-1 rounded-md bg-rose-700/85 hover:bg-rose-600 text-white text-[11px] font-bold cursor-pointer">
+                                    Savaş İlanını İncele
+                                  </button>
+                                  <button type="button" data-testid={`parchment-incident-dismiss-${item.nationId}`}
+                                    onClick={() => { sound.playClick(); onDismissIncident(item.id.slice('incident:'.length), item.incidentTick!); }}
+                                    className="min-h-9 px-2.5 py-1 rounded-md bg-white/8 hover:bg-white/15 text-[#e5d8c2] text-[11px] cursor-pointer">
+                                    Görmezden Gel
+                                  </button>
+                                </>
+                              )}
 
                               {item.kind === 'DIPLOMATIC_OFFER' && item.offer && (
                                 <>

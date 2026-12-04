@@ -283,7 +283,7 @@ test('AoH3 ricat: a retreating stack reaching friendly soil regroups there and r
   );
 });
 
-test('AoH3 ricat: a retreating army caught in a field battle is destroyed completely, for either side', () => {
+test('a retreating army caught in a field battle suffers casualties without automatic annihilation', () => {
   const nations: Record<string, Nation> = {
     TUR: mkFaz3Nation('TUR', { name: 'Osmanlı', manpower: 200000, capitalTerritoryId: 'P1' }),
     BYZ: mkFaz3Nation('BYZ', { name: 'Bizans', manpower: 200000, capitalTerritoryId: 'E1' }),
@@ -341,14 +341,12 @@ test('AoH3 ricat: a retreating army caught in a field battle is destroyed comple
       },
     ],
   });
-  assert.equal(caught.movements.filter((m) => m.ownerId === 'TUR').length, 0, 'Caught retreating army must not survive in any form');
-  assert.equal(caught.movements.length, 1);
-  assert.equal(caught.movements[0].id, 'mv_byz_atk');
-  assert.ok(
-    caught.toasts.some((t) => t.includes('Ricat eden ordumuz') && t.includes('tamamen imha')),
-    `Player must be told the retreating army was annihilated (toasts: ${caught.toasts.join(' | ')})`
-  );
-  assert.equal(caught.wars[0].casualtiesDefender, 2000, 'Whole retreating stack counts as casualties');
+  const turRetreat = caught.movements.find((m) => m.ownerId === 'TUR' && m.isRetreating);
+  const turStack = caught.territories.P1.ownArmies?.find(s => s.recoverTargetTroops === 4600);
+  const turSurvivors = turRetreat?.troops ?? turStack?.troops ?? 0;
+  assert.ok(turSurvivors > 0 && turSurvivors < 2000);
+  assert.equal(turRetreat?.retreatRecoverTarget ?? turStack?.recoverTargetTroops, 4600);
+  assert.equal(caught.wars[0].casualtiesDefender, 2000 - turSurvivors);
 
   // Mirror: the player catches an enemy retreating stack
   const hunter = computeGameTick({
@@ -370,15 +368,14 @@ test('AoH3 ricat: a retreating army caught in a field battle is destroyed comple
       },
     ],
   });
-  assert.equal(hunter.movements.length, 1);
-  assert.equal(hunter.movements[0].id, 'mv_tur_atk');
-  assert.ok(
-    hunter.toasts.some((t) => t.includes('Ricat eden düşman ordusu yakalanarak tamamen imha edildi')),
-    `Player must hear about annihilating the fleeing enemy (toasts: ${hunter.toasts.join(' | ')})`
-  );
+  const byzRetreat = hunter.movements.find((m) => m.ownerId === 'BYZ' && m.isRetreating);
+  const byzStack = hunter.territories.E1.ownArmies?.find(s => s.recoverTargetTroops === 4600);
+  const byzSurvivors = byzRetreat?.troops ?? byzStack?.troops ?? 0;
+  assert.ok(byzSurvivors > 0 && byzSurvivors < 2000);
+  assert.equal(byzRetreat?.retreatRecoverTarget ?? byzStack?.recoverTargetTroops, 4600);
 });
 
-test('AoH3 ricat: when the retreat destination falls to the enemy before arrival the remnants are destroyed', () => {
+test('a fallen retreat destination reroutes survivors to an adjacent safe province', () => {
   const nations: Record<string, Nation> = {
     TUR: mkFaz3Nation('TUR', { name: 'Osmanlı', manpower: 200000, capitalTerritoryId: 'P2' }),
     BYZ: mkFaz3Nation('BYZ', { name: 'Bizans', capitalTerritoryId: 'E1' }),
@@ -406,12 +403,176 @@ test('AoH3 ricat: when the retreat destination falls to the enemy before arrival
     newsEvents: [],
     settings: { ...DEFAULT_GAME_SETTINGS, crisisFrequencyDays: 0 },
   });
-  assert.equal(out.movements.length, 0);
+  assert.equal(out.movements.length, 1);
+  assert.equal(out.movements[0].toTerritoryId, 'P2');
+  assert.equal(out.movements[0].troops, 2000);
+  assert.equal(out.movements[0].retreatRecoverTarget, 4600);
   assert.equal(out.territories.P1.garrison, 3000, 'Remnants must not be added to the enemy-held province');
   assert.equal(out.territories.P1.ownerId, 'BYZ');
-  assert.ok(
-    out.toasts.some((t) => t.includes('tamamen imha')),
-    `Player must be told the remnants were lost (toasts: ${out.toasts.join(' | ')})`
-  );
-  assert.ok(out.newsEvents.some((n) => n.title.includes('Ricat Birliği İmha Edildi')));
+  assert.ok(out.toasts.some((t) => t.includes('yönüne çekiliyor')));
+});
+
+test('survivors of a 1,200-strong army can recover to 1,000 but genuinely smaller original armies cannot grow beyond their original size', () => {
+  assert.equal(computeRetreatRecoverTarget(1200), 1000);
+  assert.equal(computeRetreatRecoverTarget(700), 700);
+  const mv = createRetreatMovement({
+    beaten: { ownerId: 'TUR', troops: 100, units: { infantry: 100, armor: 0, airDrone: 0 }, originalTroops: 1200 },
+    destination: mkFaz3Territory('P1'), fromTerritoryId: 'E1', id: 'survivor',
+  });
+  assert.equal(mv?.retreatRecoverTarget, 1000);
+  assert.equal(mv?.troops, 100);
+});
+
+test('multiple recovering armies cannot consume more manpower than the nation has', async () => {
+  const { createTickContext } = await import('./tick/tickContext');
+  const { runRegimentRecoveryPhase } = await import('./tick/regimentRecoveryPhase');
+  const stacks = Array.from({ length: 40 }, (_, i) => ({
+    id: `s${i}`, troops: 700, units: { infantry: 700, armor: 0, airDrone: 0 }, recoverTargetTroops: 1000,
+  }));
+  const territory = mkFaz3Territory('P1', { ownerId: 'TUR', garrison: 28000, units: { infantry: 28000, armor: 0, airDrone: 0 }, ownArmies: stacks });
+  const ctx = createTickContext({
+    tick: 1, hour: 8, hoursStep: 24, speed: 1, gameMode: 'EMPIRES_1440', playerNationId: 'TUR',
+    nations: { TUR: mkFaz3Nation('TUR', { manpower: 100 }) }, territories: { P1: territory },
+    relations: {}, wars: [], battles: [], movements: [], newsEvents: [], settings: DEFAULT_GAME_SETTINGS,
+  });
+  runRegimentRecoveryPhase(ctx);
+  const gained = ctx.nextTerritories.P1.garrison - 28000;
+  assert.ok(gained > 0 && gained <= 100);
+  assert.equal(ctx.nextNations.TUR.manpower, 100 - gained);
+});
+
+test('only automated small arrivals consolidate simple stacks; manual and recovery stacks remain separate', () => {
+  const units = { infantry: 700, armor: 0, airDrone: 0 };
+  const run = (ai: boolean, recovering: boolean) => {
+    const target = mkFaz3Territory('P1', {
+      ownerId: 'TUR', garrison: 700, units,
+      ownArmies: [{ id: 'original', troops: 700, units, ...(recovering ? { recoverTargetTroops: 1000 } : {}) }],
+    });
+    const mv: ArmyMovement = { id: 'm', ownerId: 'TUR', fromTerritoryId: 'P2', toTerritoryId: 'P1', troops: 500,
+      units: { infantry: 500, armor: 0, airDrone: 0 }, progress: 99, isAttack: false, aiConsolidateSmallOnArrival: ai };
+    return computeGameTick({ tick: 1, hour: 8, hoursStep: 4, speed: 1, gameMode: 'EMPIRES_1440', playerNationId: 'TUR',
+      nations: { TUR: mkFaz3Nation('TUR') }, territories: { P1: target, P2: mkFaz3Territory('P2', { ownerId: 'TUR' }) },
+      relations: {}, wars: [], battles: [], movements: [mv], newsEvents: [], settings: DEFAULT_GAME_SETTINGS }).territories.P1;
+  };
+  const merged = run(true, false);
+  assert.equal(merged.garrison, 1200);
+  assert.ok(!merged.ownArmies || merged.ownArmies.length === 1);
+  assert.equal(run(false, false).ownArmies?.length, 2);
+  const retained = run(true, true);
+  assert.equal(retained.ownArmies?.length, 2);
+  assert.equal(retained.ownArmies?.[0].recoverTargetTroops, 1000);
+});
+
+test('battle recovery honours individual pre-battle stack sizes and does not resurrect annihilated troops', async () => {
+  const { markBattleSurvivorsForRecovery } = await import('./core/separateArmiesHelpers');
+  const units = (n: number) => ({ infantry: n, armor: 0, airDrone: 0 });
+  const split = mkFaz3Territory('P', { garrison: 700, units: units(700), ownArmies: [
+    { id: 'a', troops: 500, units: units(500) }, { id: 'b', troops: 500, units: units(500) },
+  ] });
+  const marked = markBattleSurvivorsForRecovery(split, 1000);
+  assert.deepEqual(marked.ownArmies?.map(s => s.recoverTargetTroops), [500, 500]);
+  assert.equal(marked.ownArmies?.reduce((n, s) => n + (s.recoverTargetTroops ?? s.troops), 0), 1000);
+  const empty = markBattleSurvivorsForRecovery({ ...split, garrison: 0, units: units(0) }, 1000);
+  assert.equal(empty.ownArmies, undefined);
+});
+
+test('on-map battle keeps all calculated survivors on either side and marks a winning defender to recover', async () => {
+  const { createTickContext } = await import('./tick/tickContext');
+  const { runCombatAndSiegeTickPhase } = await import('./tick/combatAndSiegeTickPhase');
+  const { mkFaz3Nation: nation, mkFaz3Territory: terr } = await import('../testHelpers/mockWorldFactories');
+  const units = (n: number) => ({ infantry: n, armor: 0, airDrone: 0 });
+  const war = { id: 'w', name: 'war', attackerId: 'A', defenderId: 'B', attackers: ['A'], defenders: ['B'],
+    startedTick: 0, attackerWarScore: 0, casualtiesAttacker: 0, casualtiesDefender: 0 };
+  const run = (att: number, def: number) => {
+    const ctx = createTickContext({ tick: 1, hour: 8, hoursStep: 4, speed: 1, gameMode: 'EMPIRES_1440', playerNationId: 'A',
+      nations: { A: nation('A', { capitalTerritoryId: 'A1' }), B: nation('B', { capitalTerritoryId: 'B2' }) },
+      territories: { A1: terr('A1', { ownerId: 'A', neighbors: ['B1'] }),
+        B1: terr('B1', { ownerId: 'B', garrison: def, units: units(def), neighbors: ['A1', 'B2'] }),
+        B2: terr('B2', { ownerId: 'B', neighbors: ['B1'] }) }, relations: {}, wars: [war],
+      battles: [{ id: 'battle', territoryId: 'B1', fromTerritoryId: 'A1', attackerId: 'A', defenderId: 'B',
+        attackerTroops: att, attackerInitialTroops: 2000, attackerUnits: units(att),
+        defenderTroops: def, defenderInitialTroops: 1000, defenderUnits: units(def), round: 5 }],
+      movements: [], newsEvents: [], settings: DEFAULT_GAME_SETTINGS });
+    runCombatAndSiegeTickPhase(ctx);
+    return ctx;
+  };
+  const defenderWins = run(300, 700);
+  assert.equal(defenderWins.nextTerritories.B1.garrison, 700);
+  assert.equal(defenderWins.nextTerritories.B1.ownArmies?.[0].recoverTargetTroops, 1000);
+  assert.equal(defenderWins.nextMovements.find(m => m.ownerId === 'A')?.troops, 300);
+  const attackerWins = run(700, 300);
+  assert.equal(attackerWins.nextTerritories.B1.siege?.attackerTroops, 700);
+  assert.equal(attackerWins.nextTerritories.B1.siege?.attackerRecoverTargetTroops, 1000);
+  assert.equal(attackerWins.nextMovements.find(m => m.ownerId === 'B')?.troops, 300);
+});
+
+test('winning army recovery survives a siege and uses manpower after capture', async () => {
+  const { createTickContext } = await import('./tick/tickContext');
+  const { runCombatAndSiegeTickPhase } = await import('./tick/combatAndSiegeTickPhase');
+  const { runRegimentRecoveryPhase } = await import('./tick/regimentRecoveryPhase');
+  const a = mkFaz3Nation('A', { manpower: 10000, capitalTerritoryId: 'A1' });
+  const b = mkFaz3Nation('B', { manpower: 10000, capitalTerritoryId: 'B2' });
+  const siege = { territoryId: 'B1', fromTerritoryId: 'A1', attackerId: 'A', defenderId: 'B',
+    attackerTroops: 700, attackerUnits: { infantry: 500, armor: 100, airDrone: 0, lightCavalry: 100 },
+    attackerRecoverTargetTroops: 1000, progress: 99, wallIntegrity: 20, startedTick: 1 };
+  const ctx = createTickContext({ tick: 2, hour: 8, hoursStep: 24, speed: 1, gameMode: 'EMPIRES_1440', playerNationId: 'A',
+    nations: { A: a, B: b }, territories: {
+      A1: mkFaz3Territory('A1', { ownerId: 'A', neighbors: ['B1'] }),
+      B1: mkFaz3Territory('B1', { ownerId: 'B', coreOwnerId: 'B', garrison: 0, siege, neighbors: ['A1', 'B2'] }),
+      B2: mkFaz3Territory('B2', { ownerId: 'B', neighbors: ['B1'] }),
+    }, relations: {}, wars: [{ id: 'w', name: 'w', attackerId: 'A', defenderId: 'B', attackers: ['A'], defenders: ['B'],
+      startedTick: 0, attackerWarScore: 0, casualtiesAttacker: 0, casualtiesDefender: 0 }],
+    battles: [], movements: [], newsEvents: [], settings: DEFAULT_GAME_SETTINGS });
+  runCombatAndSiegeTickPhase(ctx);
+  assert.equal(ctx.nextTerritories.B1.ownerId, 'A');
+  assert.equal(ctx.nextTerritories.B1.garrison, 700, 'capture does not invent a minimum garrison');
+  assert.equal(ctx.nextTerritories.B1.ownArmies?.[0].recoverTargetTroops, 1000);
+  runRegimentRecoveryPhase(ctx);
+  assert.ok(ctx.nextTerritories.B1.garrison > 700 && ctx.nextTerritories.B1.garrison <= 1000);
+  assert.equal(ctx.nextNations.A.manpower, 10000 - (ctx.nextTerritories.B1.garrison - 700));
+  assert.equal(ctx.nextTerritories.B1.units?.lightCavalry, 100, 'reinforcements must not erase specialised units');
+});
+
+test('recovery respects zero manpower and reconciles casualties before adding reinforcements', async () => {
+  const { createTickContext } = await import('./tick/tickContext');
+  const { runRegimentRecoveryPhase } = await import('./tick/regimentRecoveryPhase');
+  const mk = (manpower: number) => {
+    const ctx = createTickContext({ tick: 1, hour: 8, hoursStep: 24, speed: 1, gameMode: 'EMPIRES_1440', playerNationId: 'TUR',
+      nations: { TUR: mkFaz3Nation('TUR', { manpower }) }, territories: { P: mkFaz3Territory('P', {
+        ownerId: 'TUR', garrison: 600, units: { infantry: 600, armor: 0, airDrone: 0 },
+        ownArmies: [{ id: 's', troops: 700, units: { infantry: 700, armor: 0, airDrone: 0 }, recoverTargetTroops: 1000 }],
+      }) }, relations: {}, wars: [], battles: [], movements: [], newsEvents: [], settings: DEFAULT_GAME_SETTINGS });
+    runRegimentRecoveryPhase(ctx);
+    return ctx;
+  };
+  assert.equal(mk(0).nextTerritories.P.garrison, 600);
+  const one = mk(1);
+  assert.equal(one.nextTerritories.P.garrison, 601);
+  assert.equal(one.nextNations.TUR.manpower, 0);
+});
+
+test('tactical battle preserves the reported survivors of winner and loser without a troop floor', async () => {
+  const { resolveTacticalBattleOutcomeDomain } = await import('./actions/warActions');
+  const nations = { A: mkFaz3Nation('A', { capitalTerritoryId: 'A1' }), B: mkFaz3Nation('B', { capitalTerritoryId: 'B2' }) };
+  const territories = { A1: mkFaz3Territory('A1', { ownerId: 'A', neighbors: ['B1'] }),
+    B1: mkFaz3Territory('B1', { ownerId: 'B', coreOwnerId: 'B', garrison: 1000, neighbors: ['A1', 'B2'] }),
+    B2: mkFaz3Territory('B2', { ownerId: 'B', neighbors: ['B1'] }) };
+  const base = { battleId: 'tac', territoryId: 'B1', attackerNationId: 'A', defenderNationId: 'B',
+    attackerMaxTroops: 1000, defenderMaxTroops: 1000, attackerUnits: { infantry: 600, armor: 100, airDrone: 0 },
+    defenderUnits: { infantry: 300, armor: 0, airDrone: 0 }, castleWallHp: 80 };
+  const run = (win: boolean) => resolveTacticalBattleOutcomeDomain({
+    finalBattle: { ...base, outcome: { winnerId: win ? 'A' : 'B', loserId: win ? 'B' : 'A',
+      attackerSurvivingTroops: win ? 700 : 300, defenderSurvivingTroops: win ? 300 : 700,
+      attackerTotalLosses: win ? 300 : 700, defenderTotalLosses: win ? 700 : 300,
+      territoryConquered: win, earnedResearch: 0, earnedInfluence: 0 } } as import('../types/game').TacticalBattleState,
+    playerNationId: 'A', tick: 2, gameMode: 'EMPIRES_1440', nations, territories, relations: {}, wars: [], newsEvents: [],
+  });
+  const win = run(true);
+  assert.equal(win.territories?.B1.garrison, 700);
+  assert.equal(win.territories?.B1.ownArmies?.[0].recoverTargetTroops, 1000);
+  assert.equal(win.movements?.find(m => m.ownerId === 'B')?.troops, 300);
+  const loss = run(false);
+  assert.equal(loss.territories?.B1.garrison, 700);
+  assert.equal(loss.territories?.B1.ownArmies?.[0].recoverTargetTroops, 1000);
+  assert.equal(loss.movements?.find(m => m.ownerId === 'A')?.troops, 300);
 });

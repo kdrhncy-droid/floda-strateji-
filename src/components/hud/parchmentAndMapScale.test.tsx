@@ -347,7 +347,7 @@ test('ImperialParchmentHub consolidates advisors, legacy, advantages, supply thr
     expiresTick: 120,
   };
 
-  const summary = buildImperialParchmentAlerts({
+  const parchmentInput = {
     playerNation,
     playerNationId: 'OTT',
     playerEconomy,
@@ -372,11 +372,23 @@ test('ImperialParchmentHub consolidates advisors, legacy, advantages, supply thr
     incomingOffers: [offer],
     warJustifications: [],
     postPeaceAssimilationPrompt: null,
-  });
+    newsEvents: [
+      { id: 'incident-new', tick: 49, dateStr: '', title: '', description: '', type: 'COALITION', diplomaticIncident: { kind: 'RELATION_DAMAGE', actorId: 'HUN', targetId: 'OTT', relationDelta: -1 } },
+      { id: 'incident-old', tick: 45, dateStr: '', title: '', description: '', type: 'COALITION', diplomaticIncident: { kind: 'RELATION_DAMAGE', actorId: 'HUN', targetId: 'OTT' } },
+      { id: 'other-target', tick: 49, dateStr: '', title: '', description: '', type: 'COALITION', diplomaticIncident: { kind: 'INSULT', actorId: 'OTT', targetId: 'HUN' } },
+    ],
+  } satisfies Parameters<typeof buildImperialParchmentAlerts>[0];
+  const summary = buildImperialParchmentAlerts(parchmentInput);
+  const dismissed = buildImperialParchmentAlerts({ ...parchmentInput, dismissedIncidents: { 'RELATION_DAMAGE:HUN': 50 } });
+  assert.equal(dismissed.items.filter(i => i.kind === 'DIPLOMATIC_INCIDENT').length, 0);
 
   const kinds = new Set(summary.items.map((i) => i.kind));
   assert.ok(kinds.has('SUPPLY_LINE_THREAT'), 'Includes supply line threat');
   assert.ok(kinds.has('DIPLOMATIC_OFFER'), 'Includes diplomatic offer');
+  assert.equal(summary.items.filter(i => i.kind === 'DIPLOMATIC_INCIDENT').length, 1, 'repeated incidents coalesce and unrelated targets are ignored');
+  assert.match(summary.items.find(i => i.kind === 'DIPLOMATIC_INCIDENT')?.subtitle ?? '', /Son olay: -1 ilişki/);
+  const oldSaveSummary = buildImperialParchmentAlerts({ ...parchmentInput, newsEvents: parchmentInput.newsEvents.slice(1) });
+  assert.doesNotMatch(oldSaveSummary.items.find(i => i.kind === 'DIPLOMATIC_INCIDENT')?.subtitle ?? '', /Son olay:/);
   assert.ok(kinds.has('MISSING_ADVISORS'), 'Includes missing advisors');
   assert.ok(kinds.has('LEGACY_READY'), 'Includes ready civilization legacy');
   assert.ok(kinds.has('TECH_ADVANTAGE_READY'), 'Includes tech advantage points');
@@ -392,6 +404,9 @@ test('ImperialParchmentHub consolidates advisors, legacy, advantages, supply thr
   let toggled = 0;
   let openedAdvisors = 0;
   let acceptedOfferId = '';
+  let warTarget = '';
+  let inspectedIncidentNation = '';
+  let dismissedKey = '';
 
   await act(async () => {
     root.render(
@@ -430,7 +445,9 @@ test('ImperialParchmentHub consolidates advisors, legacy, advantages, supply thr
           onDismissNavalBlockade: () => {},
           onDismissSupplyOverflow: () => {},
           onDismissEnemyWarJustification: () => {},
-          onInspectNation: () => {},
+          onInspectNation: (id) => { inspectedIncidentNation = id; },
+          onOpenWarForIncident: (id) => { warTarget = id; },
+          onDismissIncident: (key) => { dismissedKey = key; },
           onRespondOffer: (accept, id) => {
             if (accept) acceptedOfferId = id;
           },
@@ -466,6 +483,15 @@ test('ImperialParchmentHub consolidates advisors, legacy, advantages, supply thr
     parchmentBtn.click();
   });
   assert.equal(toggled, 1);
+
+  const incidentWar = container.querySelector('[data-testid="parchment-incident-war-HUN"]') as HTMLButtonElement;
+  const incidentDiplomacy = container.querySelector('[data-testid="parchment-incident-diplomacy-HUN"]') as HTMLButtonElement;
+  const incidentDismiss = container.querySelector('[data-testid="parchment-incident-dismiss-HUN"]') as HTMLButtonElement;
+  assert.ok(incidentWar && incidentDiplomacy && incidentDismiss);
+  await act(async () => { incidentDiplomacy.click(); incidentWar.click(); incidentDismiss.click(); });
+  assert.equal(inspectedIncidentNation, 'HUN');
+  assert.equal(warTarget, 'HUN');
+  assert.equal(dismissedKey, 'RELATION_DAMAGE:HUN');
 
   const advisorsBtn = container.querySelector(
     '[data-testid="parchment-open-advisors-btn"]'

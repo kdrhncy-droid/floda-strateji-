@@ -1,7 +1,7 @@
 import type { ArmyMovement, ProvinceArmyStack, Territory, UnitComposition } from '../../types/game';
 
 import { applyRegimentRecoveryDay } from '../core/armyRetreatHelpers';
-import { fitUnitsToTargetTroops } from '../core/separateArmiesHelpers';
+import { fitUnitsToTargetTroops, getProvinceOwnArmies } from '../core/separateArmiesHelpers';
 import { addUnitCompositions } from '../core/unitHelpers';
 import type { TickContext } from './tickContext';
 
@@ -22,6 +22,14 @@ export function runRegimentRecoveryPhase(ctx: TickContext): void {
     manpowerSpentByNation.set(nationId, (manpowerSpentByNation.get(nationId) ?? 0) + amount);
   };
 
+  // Each recovery sees only manpower not already consumed by earlier stacks.
+  const availableNation = (nationId: string) => {
+    const nation = ctx.nextNations[nationId];
+    if (!nation) return undefined;
+    const remaining = Math.max(0, nation.manpower - (manpowerSpentByNation.get(nationId) ?? 0));
+    return { ...nation, manpower: remaining };
+  };
+
   // 1. Retreating stacks still on the road
   const nextMovements: ArmyMovement[] = [];
   let movementsChanged = false;
@@ -34,7 +42,7 @@ export function runRegimentRecoveryPhase(ctx: TickContext): void {
       troops: mv.troops,
       units: mv.units,
       recoverTarget: mv.retreatRecoverTarget,
-      nation: ctx.nextNations[mv.ownerId],
+      nation: availableNation(mv.ownerId),
     });
     if (!res.recovered) {
       nextMovements.push(mv);
@@ -46,21 +54,23 @@ export function runRegimentRecoveryPhase(ctx: TickContext): void {
   }
   if (movementsChanged) ctx.nextMovements = nextMovements;
 
+  // Do not refill a stack that is still engaged, besieged, or rebel-held.
+  const battleTerritories = new Set(ctx.nextBattles.map((b) => b.territoryId));
   // 2. Regrouping stacks stationed in own provinces
   for (const terr of Object.values(ctx.nextTerritories)) {
-    if (!terr || !Array.isArray(terr.ownArmies) || terr.ownArmies.length === 0) continue;
+    if (!terr || terr.siege || terr.rebelHeld || battleTerritories.has(terr.id) || !Array.isArray(terr.ownArmies) || terr.ownArmies.length === 0) continue;
     if (!terr.ownArmies.some((st) => (st.recoverTargetTroops ?? 0) > st.troops)) continue;
 
     let changed = false;
     let anyReached = false;
-    const nextStacks: ProvinceArmyStack[] = terr.ownArmies.map((st) => {
+    const nextStacks: ProvinceArmyStack[] = getProvinceOwnArmies(terr).map((st) => {
       const target = st.recoverTargetTroops ?? 0;
       if (target <= st.troops) return st;
       const res = applyRegimentRecoveryDay({
         troops: st.troops,
         units: st.units,
         recoverTarget: target,
-        nation: ctx.nextNations[terr.ownerId],
+        nation: availableNation(terr.ownerId),
       });
       if (!res.recovered) return st;
       changed = true;

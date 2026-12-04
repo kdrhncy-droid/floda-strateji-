@@ -1,3 +1,4 @@
+import { armyPlateTone } from './armyPlateStyle';
 import { RESOURCE_INFO } from '../../data/world2026Data';
 import {
   DiplomaticRelation,
@@ -730,6 +731,9 @@ export function drawProvinceArmyPlates(params: {
         ? 'rgba(14, 46, 72, 0.96)'
         : 'rgba(18, 22, 30, 0.94)';
 
+      const relationTone = armyPlateTone(isRebelPlate ? 'rebel' : plate.isPlayer ? 'player' : plate.isEnemyPlate ? 'enemy' : plate.isAlliedPlate ? 'ally' : 'neutral');
+      ctx.fillStyle = relationTone.background;
+
       ctx.strokeStyle =
         isStackHighlighted
           ? '#FBBF24'
@@ -757,6 +761,10 @@ export function drawProvinceArmyPlates(params: {
       ctx.roundRect(bx, by, badgeW, badgeH, 3.5);
       ctx.fill();
       ctx.stroke();
+
+      // Relationship stripe remains visible alongside the flag and number.
+      ctx.fillStyle = relationTone.accent;
+      ctx.fillRect(bx + flagBoxW + 1, by + 2, 2, badgeH - 4);
 
       drawCachedNationFlagOnCanvas(
         ctx,

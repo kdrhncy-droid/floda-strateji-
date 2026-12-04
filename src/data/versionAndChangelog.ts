@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.7.0';
+export const APP_VERSION = '1.7.1';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,13 +19,37 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
-    version: '1.7.0',
-    title: 'Hibrit Barış & Tam İlhak, Geri Çekilme & Alay Toparlanması, Ülkesiz İsyanlar, Gerçekçi Giderler, Fırsatçı YZ & Uzun Araştırma',
+    version: '1.7.1',
+    title: 'Ordu Toparlanması, Yavaş Diplomasi & Senaryo Dengesi',
     dateLabel: 'Aralık 2026',
     isCurrent: true,
     highlights: [
+      'Menü İkonları ve Küçük Ekran: Hazine ve maliyet göstergelerinde altın görseli tutarlı kullanılır; askerî geçiş/savaş onayı ve kurulum yönergesi kısa ekranlarda kaydırılabilir.',
+      'Yatay Asker Alımı: Birlikler daha kısa resimli satırlar, maliyet ve süreleriyle gösterilir; harita yan panelin dışında açık kalır. Haritadaki ordu plakaları kendi, müttefik ve düşman birliklerini ayrı renklerle ayırt eder; renk açıklaması Ordular sekmesindedir.',
+      'Kuşatma ve Komşu İşgali: Kuşatma ilerlemesi %35 yavaşlar. Başarılı bir savaş kuşatmasından sonra aynı savunmacının doğrudan komşu, kendi çekirdeği olan savunmasız ve kalesiz eyaletleri işgal edilir; başkent, ordulu eyaletler ve başka muharebe veya kuşatma altındaki yerler etkilenmez. İşgal zincirleme yayılmaz ve barış şartı değişmez.',
+      'Okunabilir İşlem Bildirimleri: Kısa süreli mesajlara dokunarak tam metni okuyabilir, son 10 işlem bildirimine oturum boyunca tekrar bakabilirsiniz. Panel yatay telefon ekranlarına uyum sağlar; dünya haberleri ayrı listede açılır.',
+      'Daha Açık Diplomatik Olaylar: Yeni sınır gerilimi ve hakaret uyarıları, son olayın ilişkiye gerçek etkisini ve güncel ilişkiyi gösterir; ülkenin diplomasisini, savaş ilanı incelemesini veya görmezden gelmeyi seçebilirsiniz. Eski kayıtlarda olayın sayısal etkisi bulunmayabilir.',
+      'Savaş Sonrası Sağ Kalanlar: Harita ve taktik savaşlarında hesaplanan sağ kalanlar, sonuç uygulanırken bir kez daha azaltılmaz veya asker alt sınırıyla yapay olarak artırılmaz. Kaybeden taraftan sağ kalanlar uygun bir dost eyalete çekilebilir.',
+      'İnsan Gücüyle Toparlanma: Ricat alayları, savunmayı kazanan yerel birlikler ve kuşatma sonrasında yerleşen uygun saldırı birlikleri ulusal insan gücünden takviye alır. Savaş öncesi 1.000 veya daha büyük bir birliğin küçük kalıntısı 1.000’e toparlanabilir; daha küçük bir başlangıç birliği kendi eski büyüklüğünü aşmaz. Aynı insan gücü birden fazla ordu tarafından harcanamaz.',
+      'Toparlanmanın Sınırları: Manuel bölünmüş birliklerin takviye hedefleri büyüklükleriyle sınırlıdır; takviye, aktif muharebe veya kuşatma sırasında yerel garnizona uygulanmaz. Müttefik toprağındaki ve art arda farklı savaşlara giren hareketli birliklerin tüm geçişlerinde toparlanma henüz garanti değildir.',
+      'Ricat Yolu: Geri çekilen birliğin yeniden yakalanması otomatik imha değildir; yeni muharebe kayıp verir. Hedef eyalet düşerse komşu güvenli eyalet aranır; güvenli yer bulunamazsa birlik kaybedilebilir.',
+      'Daha Az Ordu Parçalanması: Düşman YZ ve oyuncunun YZ komutanı bazı gereksiz küçük kalıntıları önler; uygun küçük otomatik birlikler varışta basit yerel birliklerle birleşir. Manuel emirler, adlandırılmış ve toparlanan birlikler bu otomatik birleştirmeden korunur.',
+      'Paralı Asker Dengesi: Paralı şirketlerin ücreti, aynı birlik bileşiminin temel normal asker alım maliyetinin en az %25 üzerinde hesaplanır. Normal asker maliyeti reform ve teknolojiyle ayrıca değişebilir; paralı asker alımı insan gücü gerektirmez.',
+      'Yavaş İlişki Görevleri: Yeni ilişki geliştirme ve düşürme elçilikleri 30 gün sürer; düşürme günde 1, geliştirme günde 1 veya diplomatik avantaja bağlı olarak 2 puandır. Önceden başlatılmış görevler kendi ayarlarıyla devam eder. Olağan YZ sınır gerilimi ve yakınlaşması da 1 puanlık adımlarla değişir; hakaret ayrı ve ani bir eylemdir.',
+      'Diplomatik Olay Bildirimleri: Oyuncuya yönelik YZ sınır gerilimi ve nadir hakaretler üst bildirim alanında gösterilir; benzer olaylar gruplanır. Hakaret bildiriminden savaş ilanı penceresi açılabilir veya bildirim göz ardı edilebilir; göz ardı etme aynı tür olayı oturum içinde 60 oyun günü bastırır. Bu bildirimler tüm ilişki düşüşlerini kapsamaz.',
+      'Güçlü Komşuya Temkinli Yaklaşım: Barış zamanında çok daha zayıf bir devlet, güçlü komşusuyla olumsuz ilişkilerini bazen birer puan iyileştirmeye çalışabilir. Bu davranış savaşları bitirmez ve kalıcı barış garantisi vermez.',
+      'Yeni Senaryo Başlangıçları: Devletler başlangıç ittifakı ve vasallığı olmadan başlar. Negatif başlangıç ilişkileri 50 puan iyileştirilir ve bu işlem tek başına sıfırın üzerine çıkarmaz; oyun başlangıcındaki rastgele değişim son skoru etkileyebilir. Mevcut kayıtlar ve oyun sırasında kurulan anlaşmalar korunur.',
+      'Savaş & YZ Düzeltmeleri: Aynı gün müttefik olarak zaten katılınan bir savaşın yeniden açılması engellendi; savaş YZ sevkinde asker çoğalmasına yol açabilen hesap düzeltildi. Diplomasi değerlendirmesindeki gereksiz tekrarların bir kısmı azaltıldı.',
+      '1934 Almanya Bayrağı: Haritadaki bayrak çiziminde hatalı haç kaldırıldı. Ordu üzerindeki görünüm ayrıca tarayıcıda görsel olarak doğrulanmayı bekliyor.',
+    ],
+  },
+  {
+    version: '1.7.0',
+    title: 'Hibrit Barış & Tam İlhak, Geri Çekilme & Alay Toparlanması, Ülkesiz İsyanlar, Gerçekçi Giderler, Fırsatçı YZ & Uzun Araştırma',
+    dateLabel: 'Aralık 2026',
+    highlights: [
       'Hibrit Barış & Tam İlhak Sistemi: 100 puanlık barış bütçosü ile tek masada 4–5 eyaletlik adil paylaşımlar; büyük devlet indirimleri, Çekirdek/Hak iddiası indirimi, %100 işgalde 32 eyalete kadar olan devletleri tek tıkla ilhak etme ve devasa imparatorluklara karşı taban tavanları.',
-      'Geri Çekilme & İnsan Gücüyle Alay Toparlanması: Yenilen ordular savaşın şiddetine göre askerlerinin %20–25’i hayatta kalarak ricat eder, insan gücünden takviyeyle güçlerinin %55–60’ını geri kazanıncaya kadar toparlanır; yolda yakalanan ricat birlikleri tamamen imha edilir.',
+      'Geri Çekilme & İnsan Gücüyle Alay Toparlanması: Yenilen orduların görünür biçimde geri çekilmesi ve insan gücüyle takviye edilmesi eklendi. Savaş sonrası kayıp ve yakalanma kuralları 1.7.1’de değiştirildi; güncel ayrıntılar üstteki sürüm notlarındadır.',
       'Ülkesiz Yeni İsyan Sistemi: İsyanlar eski bir devleti diriltmez, barış ya da ateşkes beklemez — eyalet hukuken sahibinde kalır, gri "İsyancılar" bayrağıyla yönetilir ve yalnızca bastırma kuşatmasıyla geri alınır; YZ devletler isyanları otomatik bastırmaya ordu gönderir.',
       'Gerçekçi Giderler: Her bina seviyesi için günlük bakım gideri ve 12 ücretsiz eyaletin üzerindeki her eyalet için yönetim gideri; mahkeme ve başkent sarayı bu giderleri düşürür, eyalet ve ulus ekonomi ekranlarında ayrı satırlar halinde görünür.',
       'Fırsatçı Yapay Zekâ: YZ devletler savaşta, isyanda, kuşatma altında, istikrarsız ya da savaş yorgunu komşularını çok daha düşük üstünlük eşikleriyle hedefler; haberlerde saldırının gerekçesi ("savaş yorgunluğu, 2 isyancı eyaleti…") açıklanır.',

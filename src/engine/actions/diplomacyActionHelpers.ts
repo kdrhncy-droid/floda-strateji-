@@ -68,7 +68,8 @@ export function prependNews(
   gameMode: GameModeId,
   title: string,
   description: string,
-  type: WorldNewsEvent['type']
+  type: WorldNewsEvent['type'],
+  diplomaticIncident?: WorldNewsEvent['diplomaticIncident']
 ): WorldNewsEvent[] {
   return [
     {
@@ -78,6 +79,7 @@ export function prependNews(
       title,
       description,
       type,
+      ...(diplomaticIncident ? { diplomaticIncident } : {}),
     },
     ...newsEvents.slice(0, 39),
   ];

@@ -92,7 +92,7 @@ export interface WorldCoalitionCheckResult {
 
 /**
  * When any nation (player or AI) reaches 100 Aggressive Expansion (Agresiflik),
- * all independent living nations across the world unite in a World Coalition War against them.
+ * nearby independent nations may join, provided treaties and existing wars permit it.
  */
 export function evaluateWorldCoalitionAt100AE(params: {
   targetNationId: string;
@@ -144,6 +144,24 @@ export function evaluateWorldCoalitionAt100AE(params: {
     };
   }
 
+  // Two adjacency steps from the target's controlled land: regional, not global.
+  const regionalTerritories = new Set<string>();
+  const frontier: string[] = [];
+  for (const t of Object.values(territories)) {
+    if (t?.ownerId === targetNationId) { regionalTerritories.add(t.id); frontier.push(t.id); }
+  }
+  let current = frontier;
+  for (let step = 0; step < 2; step++) {
+    const next: string[] = [];
+    for (const id of current) for (const neighbor of territories[id]?.neighbors || []) {
+      if (territories[neighbor] && !regionalTerritories.has(neighbor)) {
+        regionalTerritories.add(neighbor); next.push(neighbor);
+      }
+    }
+    current = next;
+  }
+  const regionalNationIds = new Set([...regionalTerritories].map((id) => territories[id]?.ownerId).filter(Boolean));
+
   const targetDefenders = new Set<string>([targetNationId]);
   const eligibleCoalition: string[] = [];
 
@@ -152,16 +170,23 @@ export function evaluateWorldCoalitionAt100AE(params: {
     if ((ownedCountByNation.get(n.id) || 0) === 0) continue;
 
     if (n.vassalOf === targetNationId) {
-      targetDefenders.add(n.id);
+      if (!isAtWar(wars, targetNationId, n.id)) targetDefenders.add(n.id);
       continue;
     }
 
     const rel = getOrCreateRelation(relations, targetNationId, n.id);
     if (rel.isAllied || rel.allianceType) {
-      targetDefenders.add(n.id);
+      if (!isAtWar(wars, targetNationId, n.id)) targetDefenders.add(n.id);
       continue;
     }
 
+    // Vassals must not independently declare against their liege's interests.
+    if (n.vassalOf || !regionalNationIds.has(n.id) || rel.truceUntilTick > tick) continue;
+    // Never create duplicate wars or put two existing co-belligerents on opposite sides.
+    if (wars.some((w) =>
+      (w.attackers.includes(targetNationId) && (w.attackers.includes(n.id) || w.defenders.includes(n.id))) ||
+      (w.defenders.includes(targetNationId) && (w.defenders.includes(n.id) || w.attackers.includes(n.id)))
+    )) continue;
     eligibleCoalition.push(n.id);
   }
 
@@ -214,7 +239,7 @@ export function evaluateWorldCoalitionAt100AE(params: {
     const leaderId = eligibleCoalition[0];
     activeCoalitionWar = {
       id: `war_coalition_${targetNationId}_${tick}`,
-      name: `Dünya Koalisyonu — ${target.name} Seferi`,
+      name: `Bölgesel Koalisyon — ${target.name} Seferi`,
       attackerId: leaderId,
       defenderId: targetNationId,
       attackers: eligibleCoalition,
@@ -240,7 +265,6 @@ export function evaluateWorldCoalitionAt100AE(params: {
       hasNonAggression: false,
       hasTradeAgreement: false,
       hasMilitaryAccess: false,
-      truceUntilTick: 0,
     };
   }
 
@@ -256,7 +280,7 @@ export function evaluateWorldCoalitionAt100AE(params: {
     id: `news_coalition_${targetNationId}_${tick}_${Math.random().toString(36).slice(2, 6)}`,
     tick,
     dateStr,
-    title: `DÜNYA KOALİSYONU SAVAŞI: ${target.name} Hedef Alındı!`,
+    title: `BÖLGESEL KOALİSYON SAVAŞI: ${target.name} Hedef Alındı!`,
     description: `${target.name} agresifliği 100 seviyesine ulaştı! ${leader?.name || 'Büyük Güçler'} öncülüğündeki ${activeCoalitionWar.attackers.length} devlet, dünya düzenini korumak için topluca savaş ilan etti!`,
     type: 'WAR',
   };
@@ -273,7 +297,7 @@ export function evaluateWorldCoalitionAt100AE(params: {
         warId: activeCoalitionWar.id,
         warName: activeCoalitionWar.name,
         attackerId: activeCoalitionWar.attackerId,
-        attackerName: `Dünya Koalisyonu (${activeCoalitionWar.attackers.length} Devlet)`,
+        attackerName: `Bölgesel Koalisyon (${activeCoalitionWar.attackers.length} Devlet)`,
         attackerFlagCode: leader?.flagCode || 'UN',
         attackerColor: '#DC2626',
         defenderId: targetNationId,
@@ -294,8 +318,8 @@ export function evaluateWorldCoalitionAt100AE(params: {
 
   const toast =
     targetNationId === playerNationId
-      ? `AGRESİFLİK 100! ${activeCoalitionWar.attackers.length} devletten oluşan Dünya Koalisyonu size savaş ilan etti!`
-      : `${target.name} agresifliği 100'e ulaştı — ${activeCoalitionWar.attackers.length} devletlik Dünya Koalisyonu savaş açtı!`;
+      ? `AGRESİFLİK 100! ${activeCoalitionWar.attackers.length} devletten oluşan Bölgesel Koalisyon size savaş ilan etti!`
+      : `${target.name} agresifliği 100'e ulaştı — ${activeCoalitionWar.attackers.length} devletlik Bölgesel Koalisyon savaş açtı!`;
 
   return {
     triggered: true,

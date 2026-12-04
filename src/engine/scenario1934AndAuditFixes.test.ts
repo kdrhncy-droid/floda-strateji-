@@ -140,10 +140,10 @@ test('WW2_1934 scenario builds authentic 1 Jan 1934 world borders, leaders, colo
   assert.equal(world1934.territories['410'].ownerId, '392', 'Korea is under Japanese rule in 1934');
   assert.equal(world1934.territories['158'].ownerId, '392', 'Taiwan is under Japanese rule in 1934');
   assert.equal(world1934.nations['934'].name, 'Mançukuo İmparatorluğu');
-  assert.equal(world1934.nations['934'].vassalOf, '392');
+  assert.equal(world1934.nations['934'].vassalOf, null);
   assert.equal(world1934.nations['156'].capitalTerritoryId, '156_NKG');
   assert.equal(world1934.nations['156'].ruler?.name, 'Çan Kay-şek');
-  assert.equal(world1934.nations['356'].vassalOf, '826');
+  assert.equal(world1934.nations['356'].vassalOf, null);
   assert.equal(world1934.territories['104'].ownerId, '356', 'Burma is part of British Raj in 1934');
 
   // Unique city names within every 1934 realm & capital-only starting armies

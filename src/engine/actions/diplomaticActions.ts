@@ -212,7 +212,7 @@ export function executeDiplomaticActionDomain(params: {
     );
     if ('error' in spent) return { toast: spent.error };
     sound.playTreaty();
-    const dailyImprove = Math.min(5, 3 + Math.floor(playerAdvMods.diplomaticRelationAcceptanceBonus / 8));
+    const dailyImprove = 1 + Math.min(1, Math.floor(playerAdvMods.diplomaticRelationAcceptanceBonus / 8));
     return {
       nations: {
         ...nations,
@@ -222,11 +222,11 @@ export function executeDiplomaticActionDomain(params: {
         targetNationId,
         mission: 'IMPROVE',
         dailyDelta: dailyImprove,
-        daysRemaining: 10,
-        totalDays: 10,
+        daysRemaining: 30,
+        totalDays: 30,
         startScore: currentRel.score,
       },
-      toast: `${target.name} başkentine Elçi Heyeti gönderildi (10 gün boyunca günde +${dailyImprove} İlişki).`,
+      toast: `${target.name} başkentine Elçi Heyeti gönderildi (30 gün boyunca günde +${dailyImprove} İlişki).`,
     };
   }
 
@@ -248,12 +248,12 @@ export function executeDiplomaticActionDomain(params: {
       startEnvoy: {
         targetNationId,
         mission: 'DAMAGE',
-        dailyDelta: -3,
-        daysRemaining: 10,
-        totalDays: 10,
+        dailyDelta: -1,
+        daysRemaining: 30,
+        totalDays: 30,
         startScore: currentRel.score,
       },
-      toast: `${target.name} ile ilişkileri düşürme süreci başlatıldı (10 gün boyunca günde -3 İlişki).`,
+      toast: `${target.name} ile ilişkileri düşürme süreci başlatıldı (30 gün boyunca günde -1 İlişki).`,
     };
   }
 
@@ -317,7 +317,8 @@ export function executeDiplomaticActionDomain(params: {
         gameMode,
         `Diplomatik Gerilim: ${playerNation.name} - ${target.name}`,
         `${playerNation.name} Dışişleri, ${target.name} sarayına ağır hakaret içeren bir nota gönderdi (-30 İlişki).`,
-        'WAR'
+        'WAR',
+        { kind: 'INSULT', actorId: playerNationId, targetId: targetNationId }
       ),
       toast: `${target.name} hükümetine sert diplomatik hakaret gönderildi (-30 İlişki, +1 Prestij).`,
     };

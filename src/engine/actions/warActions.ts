@@ -16,9 +16,9 @@ import {
 import { adjustAggressiveExpansionGain } from '../simulationEngine';
 import { autoResolveTacticalBattle } from '../tacticalBattleEngine';
 import { scaleUnits } from '../core/unitHelpers';
+import { appendOwnArmyStackToTerritory, markBattleSurvivorsForRecovery, fitUnitsToTargetTroops } from '../core/separateArmiesHelpers';
 import {
   RETREAT_MIN_SURVIVORS,
-  computeRetreatSurvivorRatio,
   createRetreatMovement,
   findRetreatDestination,
 } from '../core/armyRetreatHelpers';
@@ -77,6 +77,19 @@ export function resolveTacticalBattleOutcomeDomain(params: {
   if (cur) {
     if (isAttackerWinner) {
       const previousOwnerId = cur.ownerId;
+      const defenders = Math.max(0, outcome.defenderSurvivingTroops);
+      if (defenders > 0 && previousOwnerId === finalBattle.defenderNationId) {
+        const retreatDest = findRetreatDestination({ ownerId: previousOwnerId,
+          territories: { ...nextTerrs, [cur.id]: { ...cur, isOccupied: true } },
+          nation: nextNations[previousOwnerId], battleTerritoryId: cur.id });
+        const retreat = retreatDest && createRetreatMovement({
+          beaten: { ownerId: previousOwnerId, troops: defenders,
+            units: fitUnitsToTargetTroops(finalBattle.defenderUnits, defenders),
+            originalTroops: Math.max(defenders, finalBattle.defenderMaxTroops) },
+          destination: retreatDest, fromTerritoryId: cur.id, id: `mv_retreat_tac_def_${tick}_${finalBattle.battleId}`,
+        });
+        if (retreat) nextMovements = [...movements, retreat];
+      }
       const coreId =
         cur.isOccupied && cur.occupiedFromId
           ? cur.occupiedFromId
@@ -113,6 +126,7 @@ export function resolveTacticalBattleOutcomeDomain(params: {
           ownerId: allyBeneficiary,
           isCapital: allyWasEliminated || allyNation?.capitalTerritoryId === finalBattle.territoryId,
           garrison: 1200,
+          ownArmies: undefined,
           units: { infantry: 1000, armor: 200, airDrone: 0 },
           unrest: Math.max(0, cur.unrest - 15),
           assimilation: 100,
@@ -122,7 +136,7 @@ export function resolveTacticalBattleOutcomeDomain(params: {
           occupiedFromId: undefined,
           castleWallHp: finalBattle.castleWallHp,
         };
-        const surviving = Math.max(1000, outcome.attackerSurvivingTroops);
+        const surviving = Math.max(0, outcome.attackerSurvivingTroops);
         const returnNeighborId = cur.neighbors.find(
           (nId) => nextTerrs[nId]?.ownerId === finalBattle.attackerNationId
         );
@@ -132,15 +146,10 @@ export function resolveTacticalBattleOutcomeDomain(params: {
           (capId && nextTerrs[capId]?.ownerId === finalBattle.attackerNationId ? capId : null);
         if (returnDestId && nextTerrs[returnDestId]) {
           const rd = nextTerrs[returnDestId];
-          nextTerrs[returnDestId] = {
-            ...rd,
-            garrison: rd.garrison + surviving,
-            units: {
-              infantry: (rd.units?.infantry ?? rd.garrison) + Math.round(surviving * 0.7),
-              armor: (rd.units?.armor ?? 0) + Math.round(surviving * 0.2),
-              airDrone: (rd.units?.airDrone ?? 0) + Math.round(surviving * 0.1),
-            },
-          };
+          nextTerrs[returnDestId] = appendOwnArmyStackToTerritory(rd, {
+            troops: surviving, units: fitUnitsToTargetTroops(finalBattle.attackerUnits, surviving),
+            recoverTargetTroops: Math.min(1000, finalBattle.attackerMaxTroops),
+          });
         }
       } else {
         const preOccOwnerId =
@@ -152,10 +161,8 @@ export function resolveTacticalBattleOutcomeDomain(params: {
           isCoreForConqueror ||
           preOccOwnerId === finalBattle.attackerNationId ||
           cur.rebelledFromOwnerId === finalBattle.attackerNationId;
-        const conqueredGarrison = Math.max(1000, outcome.attackerSurvivingTroops);
-        const conqueredInf = Math.round(conqueredGarrison * 0.7);
-        const conqueredArm = Math.round(conqueredGarrison * 0.2);
-        const conqueredAir = Math.max(0, conqueredGarrison - conqueredInf - conqueredArm);
+        const conqueredGarrison = Math.max(0, outcome.attackerSurvivingTroops);
+        const conqueredUnits = fitUnitsToTargetTroops(finalBattle.attackerUnits, conqueredGarrison);
         nextTerrs[finalBattle.territoryId] = {
           ...cur,
           ownerId: finalBattle.attackerNationId,
@@ -167,11 +174,12 @@ export function resolveTacticalBattleOutcomeDomain(params: {
           siege: null,
           stationedArmies: undefined,
           garrison: conqueredGarrison,
-          units: {
-            infantry: conqueredInf,
-            armor: conqueredArm,
-            airDrone: conqueredAir,
-          },
+          ownArmies: conqueredGarrison > 0 && conqueredGarrison < Math.min(1000, finalBattle.attackerMaxTroops)
+            ? [{ id: `arm_${cur.id}_tactical`, troops: conqueredGarrison,
+                units: conqueredUnits,
+                recoverTargetTroops: Math.min(1000, finalBattle.attackerMaxTroops) }]
+            : undefined,
+          units: conqueredUnits,
           unrest: isRightfulOwner ? Math.max(0, cur.unrest - 10) : Math.min(80, cur.unrest + 25),
           assimilation: isCoreForConqueror ? 100 : isRightfulOwner ? Math.max(30, cur.assimilation ?? 45) : 25,
           isAssimilating: false,
@@ -228,29 +236,20 @@ export function resolveTacticalBattleOutcomeDomain(params: {
         }
       }
     } else {
-      const defSurvivors = Math.max(800, outcome.defenderSurvivingTroops);
-      nextTerrs[finalBattle.territoryId] = {
+      const defSurvivors = Math.max(0, outcome.defenderSurvivingTroops);
+      nextTerrs[finalBattle.territoryId] = markBattleSurvivorsForRecovery({
         ...cur,
         garrison: defSurvivors,
         units: scaleUnits(cur.units, defSurvivors / Math.max(1, cur.garrison)),
         castleWallHp: finalBattle.castleWallHp,
-      };
+      }, finalBattle.defenderMaxTroops);
 
-      // v1.7.0 AoH3 Geri Çekilme: the beaten attacker keeps 20–25% of its pre-battle strength and
-      // retreats as a visible stack toward the nearest friendly province, regrouping from manpower
-      // (55–60%) on the way — instead of teleporting its survivors into a friendly garrison.
+      // The reported survivors retreat as a visible stack, without an extra post-battle loss.
       const originalTroops = Math.max(
         0,
         finalBattle.attackerMaxTroops || outcome.attackerSurvivingTroops
       );
-      const survivorRatio = computeRetreatSurvivorRatio(
-        outcome.attackerSurvivingTroops,
-        Math.max(1, outcome.defenderSurvivingTroops)
-      );
-      const retreatTroops = Math.min(
-        Math.max(0, outcome.attackerSurvivingTroops),
-        Math.round(originalTroops * survivorRatio)
-      );
+      const retreatTroops = Math.max(0, outcome.attackerSurvivingTroops);
       if (retreatTroops >= RETREAT_MIN_SURVIVORS) {
         const retreatDest = findRetreatDestination({
           ownerId: finalBattle.attackerNationId,
@@ -264,11 +263,7 @@ export function resolveTacticalBattleOutcomeDomain(params: {
               beaten: {
                 ownerId: finalBattle.attackerNationId,
                 troops: retreatTroops,
-                units: {
-                  infantry: Math.round(retreatTroops * 0.7),
-                  armor: Math.round(retreatTroops * 0.2),
-                  airDrone: Math.round(retreatTroops * 0.1),
-                },
+                units: fitUnitsToTargetTroops(finalBattle.attackerUnits, retreatTroops),
                 originalTroops,
               },
               destination: retreatDest,

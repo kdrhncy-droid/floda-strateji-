@@ -766,12 +766,8 @@ export function drawNationFlagOnCanvas(
     ctx.lineTo(x + w * 0.3, y + h * 0.38);
     ctx.stroke();
   } else if (code === 'DE34' || code === 'NZI') {
-    // 1933–1935 German Reich Black-White-Red tricolor with centered Reichswehr Iron Cross
-    drawHorizontalTricolor(ctx, x, y, w, h, '#111827', '#F8FAFC', '#DC2626');
-    const cr = minDim * 0.16;
-    ctx.fillStyle = '#111827';
-    ctx.fillRect(cx - cr * 0.36, cy - cr, cr * 0.72, cr * 2);
-    ctx.fillRect(cx - cr, cy - cr * 0.36, cr * 2, cr * 0.72);
+    // The black-white-red national tricolor used in 1933–1935 had no central cross.
+    drawHorizontalTricolor(ctx, x, y, w, h, '#000000', '#FFFFFF', '#DD0000');
   } else if (code === 'ES34') {
     // Second Spanish Republic (1931–1939): Red - Yellow - Murrey Purple horizontal tricolor
     drawHorizontalTricolor(ctx, x, y, w, h, '#CE1126', '#FACC15', '#6B21A8');

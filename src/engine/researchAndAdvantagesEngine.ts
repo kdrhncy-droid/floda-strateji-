@@ -23,6 +23,14 @@ import { computeCivilizationLegacyModifiers } from './civilizationLegacyEngine';
 
 export const TECH_ADVANTAGE_MAX_TIER = 5;
 
+/** One regular point per tech, plus one at each five-tech milestone.
+ * Counts previously unlocked technologies but never grants retroactive rewards on load.
+ */
+export function getTechCompletionAdvantageReward(unlockedCountAfterCompletion: number): number {
+  const count = Math.floor(unlockedCountAfterCompletion);
+  return 1 + (count > 0 && count % 5 === 0 ? 1 : 0);
+}
+
 export const TECH_ADVANTAGES: TechAdvantageDefinition[] = [
   {
     id: 'TAX_PRODUCTION',

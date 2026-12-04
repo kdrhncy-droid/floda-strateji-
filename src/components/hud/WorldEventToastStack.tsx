@@ -88,6 +88,26 @@ export const WorldEventToastStack: React.FC<WorldEventToastStackProps> = ({
   const seenIdsRef = useRef<Set<string>>(new Set());
   const initializedRef = useRef(false);
   const [liveToasts, setLiveToasts] = useState<ActiveLiveToast[]>([]);
+  // Action feedback is transient in the game store. Keep a short, session-only
+  // copy so a message that disappears or is truncated can still be read.
+  const [recentMessages, setRecentMessages] = useState<string[]>([]);
+  const [historyOpen, setHistoryOpen] = useState(false);
+
+  useEffect(() => {
+    if (!toastMessage) return;
+    setRecentMessages((previous) =>
+      previous[0] === toastMessage ? previous : [toastMessage, ...previous].slice(0, 10)
+    );
+  }, [toastMessage]);
+
+  useEffect(() => {
+    if (!historyOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setHistoryOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [historyOpen]);
 
   // Seed initial events without spamming on campaign load
   useEffect(() => {
@@ -137,7 +157,7 @@ export const WorldEventToastStack: React.FC<WorldEventToastStackProps> = ({
   // When a direct toastMessage is active, suppress redundant simultaneous liveToast so only ONE compact notification renders on the right
   const visibleNewsToasts = toastMessage ? [] : liveToasts;
 
-  if (!toastMessage && visibleNewsToasts.length === 0 && unreadNewspaperCount <= 0) {
+  if (!toastMessage && visibleNewsToasts.length === 0 && unreadNewspaperCount <= 0 && recentMessages.length === 0) {
     return null;
   }
 
@@ -202,33 +222,88 @@ export const WorldEventToastStack: React.FC<WorldEventToastStackProps> = ({
         </button>
       )}
 
-      {/* Unified Horizontal Action / War Toast Ribbon (sits directly above Minimap, always under open menus) */}
+      {/* Tap the compact preview to read the complete action feedback. */}
       {toastMessage && (
         <div
           role="status"
           aria-live="polite"
           aria-atomic="true"
-          onClick={() => onDismissToast?.()}
-          className="hud-toast-banner pointer-events-auto w-full rounded-lg bg-[#14110e]/95 border border-[#caa15a]/65 shadow-xl px-2.5 py-1.5 text-[10px] font-semibold text-[#f5ecd9] flex items-center gap-1.5 cursor-pointer backdrop-blur-sm"
+          className="hud-toast-banner pointer-events-auto w-full rounded-lg bg-[#14110e]/95 border border-[#caa15a]/65 shadow-xl text-[#f5ecd9] flex items-center backdrop-blur-sm"
         >
-          <Bell className="w-3 h-3 text-amber-400 shrink-0" />
-          <span className="flex-1 min-w-0 leading-tight line-clamp-2 break-words">
-            {toastMessage}
-          </span>
+          <button
+            type="button"
+            data-testid="action-toast-open-details"
+            aria-label="Bildirimin tamamını oku"
+            aria-expanded={historyOpen}
+            onClick={() => setHistoryOpen(true)}
+            className="min-w-0 flex-1 flex items-center gap-1.5 px-2.5 py-2 text-left cursor-pointer"
+          >
+            <Bell className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <span className="flex-1 min-w-0 text-[11px] font-semibold leading-snug line-clamp-2 break-words">
+              {toastMessage}
+            </span>
+            <span className="text-[10px] font-bold text-[#e0b86e] shrink-0">Oku</span>
+          </button>
           {onDismissToast && (
             <button
               type="button"
               aria-label="Bildirimi kapat"
-              onClick={(e) => {
-                e.stopPropagation();
-                onDismissToast();
-              }}
-              className="w-4 h-4 rounded text-[#c5b79e] hover:text-white hover:bg-black/50 flex items-center justify-center shrink-0 cursor-pointer"
+              onClick={onDismissToast}
+              className="w-9 h-9 rounded text-[#c5b79e] hover:text-white hover:bg-black/50 flex items-center justify-center shrink-0 cursor-pointer"
             >
-              <X className="w-2.5 h-2.5" />
+              <X className="w-3.5 h-3.5" />
             </button>
           )}
         </div>
+      )}
+
+      {recentMessages.length > 0 && (
+        <button
+          type="button"
+          data-testid="recent-action-messages-button"
+          aria-expanded={historyOpen}
+          onClick={() => setHistoryOpen((open) => !open)}
+          className="pointer-events-auto min-h-9 rounded-lg border border-[#caa15a]/45 bg-[#17120e]/95 px-2.5 text-[11px] font-bold text-[#f2dfb8] shadow-lg flex items-center gap-1.5"
+        >
+          <Bell className="w-3.5 h-3.5" /> Son bildirimler
+        </button>
+      )}
+
+      {historyOpen && recentMessages.length > 0 && (
+        <section
+          role="dialog"
+          aria-label="Son işlem bildirimleri"
+          data-testid="recent-action-messages-panel"
+          className="hud-action-feedback-panel pointer-events-auto fixed z-[60] top-[max(3.75rem,env(safe-area-inset-top,0px))] right-[max(0.5rem,env(safe-area-inset-right,0px))] w-[min(400px,calc(100vw-1rem))] max-h-[calc(100dvh-4.5rem-env(safe-area-inset-bottom,0px))] flex flex-col overflow-hidden rounded-xl border border-[#caa15a]/70 bg-[#17120e]/[0.98] shadow-2xl text-[#f5ecd9]"
+        >
+          <div className="flex items-center justify-between gap-2 border-b border-[#caa15a]/30 px-3 py-2 shrink-0">
+            <div className="min-w-0">
+              <h2 className="text-sm font-bold">Son işlem bildirimleri</h2>
+              <p className="text-[11px] text-[#c7b89e]">Son 10 mesaj · yalnızca bu oturumda</p>
+            </div>
+            <button type="button" aria-label="Bildirim geçmişini kapat" onClick={() => setHistoryOpen(false)}
+              className="w-9 h-9 flex items-center justify-center rounded-lg border border-[#caa15a]/30 shrink-0">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <ol className="overflow-y-auto overscroll-contain min-h-0 px-3 py-2 space-y-2 text-xs leading-relaxed">
+            {recentMessages.map((message, index) => (
+              <li key={`${index}:${message}`} className="rounded-lg bg-[#261d14] border border-[#caa15a]/20 px-3 py-2 break-words">
+                {message}
+              </li>
+            ))}
+          </ol>
+          <div className="flex items-center justify-between gap-2 border-t border-[#caa15a]/25 px-3 py-2 shrink-0">
+            <button type="button" onClick={() => { setHistoryOpen(false); onOpenNewsFeed(); }}
+              className="min-h-9 rounded-md px-2 text-[11px] font-bold text-[#e0b86e] hover:bg-[#302316]">
+              Dünya haberlerini aç
+            </button>
+            <button type="button" onClick={() => { setRecentMessages([]); setHistoryOpen(false); }}
+              className="min-h-9 rounded-md px-2 text-[11px] font-semibold text-[#d4c6b0] hover:bg-[#302316]">
+              Listeyi temizle
+            </button>
+          </div>
+        </section>
       )}
 
       {/* Compact AoH3 Horizontal World Event Ribbon */}

@@ -266,6 +266,7 @@ test('Step 2B: Military Recruit & Unit Tree strictly hide locked/unresearched un
     'EMPIRES_1440'
   );
 
+  const recruited: unknown[][] = [];
   const recruitView = mount(
     React.createElement(RecruitMercenarySection, {
       playerNation: nation,
@@ -280,11 +281,19 @@ test('Step 2B: Military Recruit & Unit Tree strictly hide locked/unresearched un
       modernizedTier: 0,
       activeArmyGen: getArmyGenerationInfo('EMPIRES_1440', 0),
       onSelectTerritory: () => undefined,
-      onRecruitUnit: () => undefined,
+      onRecruitUnit: (...args) => recruited.push(args),
       onModernizeNationalArmy: () => undefined,
     })
   );
 
+  const compact = recruitView.queryByTestId('recruit-compact-infantry');
+  assert.ok(compact, 'landscape row is rendered');
+  const compactButton = compact.querySelector('button') as HTMLButtonElement;
+  assert.ok(compactButton && !compactButton.disabled);
+  act(() => compactButton.click());
+  assert.equal(recruited[0]?.[0], '792_IST');
+  assert.equal(recruited[0]?.[1], 'infantry');
+  assert.equal(recruited[0]?.[2], 1000);
   assert.ok(recruitView.queryByTestId('recruit-unit-card-infantry'));
   assert.ok(recruitView.queryByTestId('recruit-unit-card-pikeGuard'));
   assert.ok(recruitView.queryByTestId('recruit-unit-card-skirmisher'));

@@ -6,6 +6,7 @@ import {
   Territory,
 } from '../../types/game';
 import { getUnitCompositionTotal, scaleUnits } from '../core/unitHelpers';
+import { appendOwnArmyStackToTerritory, markBattleSurvivorsForRecovery } from '../core/separateArmiesHelpers';
 import { evaluateCampaignOutcome } from '../../store/storeTypes';
 
 export type TacticalOrderKind = 'TURAN' | 'BOMBARD' | 'RETREAT';
@@ -165,23 +166,20 @@ export function executeTacticalOrderDomain(params: {
     const updatedBattles = battles.filter((_, idx) => idx !== btlIdx);
     const updatedTerritories: Record<string, Territory> = { ...territories };
     if (fallbackTerr && survivingTroops > 0) {
-      const stationedUnits = fallbackTerr.units || {
-        infantry: fallbackTerr.garrison,
-        armor: 0,
-        airDrone: 0,
-      };
-      updatedTerritories[fallbackTerr.id] = {
-        ...fallbackTerr,
-        garrison: fallbackTerr.garrison + survivingTroops,
-        units: {
-          infantry: stationedUnits.infantry + survivingUnits.infantry,
-          armor: stationedUnits.armor + survivingUnits.armor,
-          airDrone: stationedUnits.airDrone + survivingUnits.airDrone,
-        },
-      };
+      updatedTerritories[fallbackTerr.id] = appendOwnArmyStackToTerritory(fallbackTerr, {
+        troops: survivingTroops, units: survivingUnits,
+        recoverTargetTroops: Math.min(1000, isAttacker
+          ? (btl.attackerInitialTroops ?? survivingTroops)
+          : (btl.defenderInitialTroops ?? survivingTroops)),
+      });
     }
 
     let updatedNations = nations;
+    if (isAttacker && btl.defenderId === terr.ownerId) {
+      updatedTerritories[territoryId] = markBattleSurvivorsForRecovery({
+        ...terr, garrison: btl.defenderTroops, units: btl.defenderUnits,
+      }, btl.defenderInitialTroops ?? btl.defenderTroops);
+    }
     if (!isAttacker) {
       const attackerSurvivors = Math.max(0, btl.attackerTroops);
       const occupyingUnits = normalizeBattleUnits(
@@ -200,6 +198,10 @@ export function executeTacticalOrderDomain(params: {
           attackerSurvivors > 0 ? occupiedFromId : terr.occupiedFromId,
         isCapital: attackerSurvivors > 0 ? false : terr.isCapital,
         garrison: attackerSurvivors,
+        ownArmies: attackerSurvivors > 0 && attackerSurvivors < Math.min(1000, btl.attackerInitialTroops ?? attackerSurvivors)
+          ? [{ id: `arm_${terr.id}_retreat_victor`, troops: attackerSurvivors, units: occupyingUnits,
+              recoverTargetTroops: Math.min(1000, btl.attackerInitialTroops ?? attackerSurvivors) }]
+          : undefined,
         units: occupyingUnits,
         ...(attackerSurvivors > 0
           ? {

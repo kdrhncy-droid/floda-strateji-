@@ -783,3 +783,24 @@ export function splitProvinceArmyInHalf(
     totalStacksAfter: nextStacks.length,
   };
 }
+
+/** Mark actual post-combat local survivors for a limited, manpower-funded refill.
+ * Pre-battle stack sizes cap each target, so an intentional small split cannot
+ * turn into a fresh 1,000-man regiment. Never marks an annihilated stack.
+ */
+export function markBattleSurvivorsForRecovery(
+  territory: Territory,
+  preBattleTroops: number
+): Territory {
+  if (territory.garrison <= 0) return { ...territory, ownArmies: undefined };
+  const prior = territory.ownArmies;
+  const stacks = getProvinceOwnArmies(territory);
+  const updated = stacks.map((stack, index) => {
+    const previousSize = prior && prior.length > 1
+      ? Math.max(stack.troops, prior[index]?.troops ?? stack.troops)
+      : Math.max(stack.troops, preBattleTroops);
+    const target = Math.max(stack.recoverTargetTroops ?? 0, Math.min(1000, previousSize));
+    return target > stack.troops ? { ...stack, recoverTargetTroops: target } : stack;
+  });
+  return { ...territory, ownArmies: serializeOwnArmiesField(updated) };
+}

@@ -1,3 +1,4 @@
+import { AoH3PaintedEmblem } from './common/AoH3PaintedEmblem';
 import React, { useRef, useState } from 'react';
 import {
   X,
@@ -10,7 +11,6 @@ import {
   Volume2,
   VolumeX,
   Globe,
-  Coins,
   Calendar,
   CheckCircle2,
   Settings,
@@ -532,7 +532,7 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
                               </span>
                               <span className="text-[#5d5243]">·</span>
                               <span className="flex items-center gap-1 font-mono-num">
-                                <Coins className="w-3 h-3 text-[#c89d54]" />
+                                <AoH3PaintedEmblem id="gold" size="2xs" />
                                 {meta.treasury.toLocaleString(intlLocale)} {t('common.gold')}
                               </span>
                               <span className="text-[#5d5243]">·</span>

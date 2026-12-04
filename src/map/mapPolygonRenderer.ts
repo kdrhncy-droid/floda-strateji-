@@ -1,3 +1,4 @@
+import { armyPlateTone } from './labels/armyPlateStyle';
 import { GeoProjection } from 'd3-geo';
 import { IDEOLOGIES, RESOURCE_INFO } from '../data/world2026Data';
 import {
@@ -1340,25 +1341,22 @@ export function renderArmyMovementsLayer(params: {
     const pillW = 62;
     const pillH = 19;
 
-    // Pill background: dark slate body (crimson tint when attacking, amber when retreating), framed in the army's nation color
+    // Relation, rather than attack order or flag color, identifies the army.
     const isSelectedMovement = Boolean(selectedMovementId && mv.id === selectedMovementId);
-    ctx.fillStyle = isRetreatingStack
-      ? 'rgba(58, 38, 8, 0.96)'
-      : mv.isAttack
-      ? 'rgba(72, 16, 22, 0.96)'
-      : 'rgba(14, 20, 30, 0.95)';
-    ctx.strokeStyle = isSelectedMovement
-      ? '#FBBF24'
-      : isRetreatingStack
-      ? '#FBBF24'
-      : mv.isAttack
-      ? '#F87171'
-      : nationArrowBright;
+    const isEnemyMovement = wars.some((war) =>
+      (war.attackers.includes(playerNationId) && war.defenders.includes(mv.ownerId)) ||
+      (war.defenders.includes(playerNationId) && war.attackers.includes(mv.ownerId))
+    );
+    const relationTone = armyPlateTone(mv.ownerId === playerNationId ? 'player' : isEnemyMovement ? 'enemy' : isPlayerOrAlly(mv.ownerId) ? 'ally' : 'neutral');
+    ctx.fillStyle = relationTone.background;
+    ctx.strokeStyle = isSelectedMovement || isRetreatingStack ? '#FBBF24' : relationTone.accent;
     ctx.lineWidth = isSelectedMovement ? 2.0 : 1.25;
     ctx.beginPath();
     ctx.roundRect(-pillW / 2, -pillH / 2, pillW, pillH, 3.5);
     ctx.fill();
     ctx.stroke();
+    ctx.fillStyle = relationTone.accent;
+    ctx.fillRect(-pillW / 2 + 24, -pillH / 2 + 2, 2, pillH - 5);
 
     if (isRetreatingStack) {
       // AoH3 "RICAT" tag above the plate (recovery target shown alongside the current strength)

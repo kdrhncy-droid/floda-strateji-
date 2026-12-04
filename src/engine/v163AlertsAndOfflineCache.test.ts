@@ -17,9 +17,21 @@ import { useGameStore } from '../store/useGameStore';
 import type { IncomingDiplomaticOffer } from '../types/game';
 
 test('version metadata and user-visible changelog match APP_VERSION and contain zero AoH3 references', () => {
-  assert.equal(APP_VERSION, '1.7.0');
-  assert.equal(VERSION_RELEASES[0]?.version, '1.7.0');
+  assert.equal(APP_VERSION, '1.7.1');
+  assert.equal(VERSION_RELEASES[0]?.version, APP_VERSION);
   assert.equal(VERSION_RELEASES[0]?.isCurrent, true);
+  assert.equal(VERSION_RELEASES.filter((release) => release.isCurrent).length, 1);
+  const publicVersion = JSON.parse(fs.readFileSync(path.resolve('public/version.json'), 'utf8'));
+  const packageVersion = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8'));
+  const lockVersion = JSON.parse(fs.readFileSync(path.resolve('package-lock.json'), 'utf8'));
+  assert.equal(publicVersion.version, APP_VERSION);
+  assert.equal(packageVersion.version, APP_VERSION);
+  assert.equal(lockVersion.version, APP_VERSION);
+  assert.equal(lockVersion.packages[''].version, APP_VERSION);
+  const latestNotes = VERSION_RELEASES[0].highlights.join('\n');
+  for (const topic of ['Savaş Sonrası Sağ Kalanlar', 'İnsan Gücüyle Toparlanma', 'Yavaş İlişki Görevleri', 'Diplomatik Olay Bildirimleri', 'Yeni Senaryo Başlangıçları', 'Paralı Asker Dengesi']) {
+    assert.ok(latestNotes.includes(topic), `Latest release should describe ${topic}`);
+  }
 
   for (const rel of VERSION_RELEASES) {
     assert.doesNotMatch(rel.title, /AoH3|Age of History/i);
@@ -105,7 +117,7 @@ test('forceRefreshAppCache refuses to unregister SW or clear CacheStorage when o
   assert.equal(unregisterCount, 1);
   assert.equal(clearCacheCount, 1);
   assert.equal(replacedUrls.length, 1);
-  assert.ok(replacedUrls[0]?.includes('v=1.7.0-'));
+  assert.ok(replacedUrls[0]?.includes(`v=${APP_VERSION}-`));
 });
 
 test('diplomaticOfferPreview returns Savaşa Hazırlan, briefing text, and exact Kabul Et gains', () => {

@@ -20,6 +20,7 @@ import {
 import {
   applyAiTechAdvantageSpending,
   computeTechResearchCost,
+  getTechCompletionAdvantageReward,
   isTechTooFarAheadForAi,
   calculateNationResearchProfile,
   computeTechAdvantageModifiers,
@@ -248,7 +249,7 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
         aiUnlocked.push(aiActiveProj.techId);
         delete aiResearchProgressByTech[aiActiveProj.techId];
         aiActiveProj = null;
-        aiTechAdvantagePoints += 1;
+        aiTechAdvantagePoints += getTechCompletionAdvantageReward(aiUnlocked.length);
       }
     } else {
       const availableAiTechs = modeTechTree.filter(

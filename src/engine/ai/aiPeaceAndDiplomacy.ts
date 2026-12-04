@@ -219,6 +219,7 @@ export function evaluateAiDiplomacyAndOffers(params: {
   updatedRelations?: Record<string, DiplomaticRelation>;
   diploNewsItem?: AiTurnResult['newsItem'];
   incomingOffer?: IncomingDiplomaticOffer;
+  updatedNation?: Nation;
 } {
   const {
     actorId,
@@ -243,6 +244,7 @@ export function evaluateAiDiplomacyAndOffers(params: {
   const personalityMeta = AI_PERSONALITY_META[actorPersonality];
   let updatedRelations: Record<string, DiplomaticRelation> | undefined;
   let diploNewsItem: AiTurnResult['newsItem'] | undefined;
+  let updatedNation: Nation | undefined;
   let incomingOffer: IncomingDiplomaticOffer | undefined;
 
   const neighborIds = new Set<string>();
@@ -330,30 +332,31 @@ export function evaluateAiDiplomacyAndOffers(params: {
       peerOwnsActorCore: peersHoldingActorCore.has(peerId),
     });
 
-    const defGeo = evaluatePactGeopoliticalAcceptance({
-      pactKind: 'DEFENSIVE_PACT',
-      actor: actorNation,
-      peer,
-      rel,
-      nations,
-      territories: activeTerrs,
-      relations,
-      wars,
-      gameMode,
-    });
-
-    // 1) Form 5-year Defensive Pact when geopolitically compatible, within both quotas, and facing threats
-    const allianceReady =
+    // Skip the costly geography and quota checks when this pair cannot form a
+    // defensive pact anyway. These checks are pure and the decision is unchanged.
+    const allianceCandidate =
       !compat.blocked &&
-      defGeo.allowed &&
       !rel.isAllied &&
       !rel.allianceType &&
-      ((hasStrongerOrHighAeNeighbor ||
+      (hasStrongerOrHighAeNeighbor ||
         compat.sharesCommonThreat ||
         compat.sharesCommonWarEnemy) &&
-        (compat.score >= 28 ||
-          (compat.sharesCommonThreat && rel.score >= 15) ||
-          rel.score >= 25));
+      (compat.score >= 28 ||
+        (compat.sharesCommonThreat && rel.score >= 15) ||
+        rel.score >= 25);
+    const allianceReady =
+      allianceCandidate &&
+      evaluatePactGeopoliticalAcceptance({
+        pactKind: 'DEFENSIVE_PACT',
+        actor: actorNation,
+        peer,
+        rel,
+        nations,
+        territories: activeTerrs,
+        relations,
+        wars,
+        gameMode,
+      }).allowed;
 
     if (allianceReady) {
       updatedRelations = {
@@ -413,15 +416,14 @@ export function evaluateAiDiplomacyAndOffers(params: {
     }
 
     // 2) Sign Trade Agreement between peaceful non-hostile peers within trade quotas
-    const peerTradeQuotas = computeNationDiplomaticQuotas(peer, activeTerrs);
-    const peerPactCounts = countActiveDiplomaticPacts(peerId, nations, relations);
     if (
       !compat.blocked &&
       !rel.hasTradeAgreement &&
       !rel.hasEmbargo &&
       actorPactCounts.activeTradePacts < actorQuotas.maxTradePacts &&
-      peerPactCounts.activeTradePacts < peerTradeQuotas.maxTradePacts &&
-      rel.score >= (actorPersonality === 'MERCHANT' ? 0 : 6)
+      rel.score >= (actorPersonality === 'MERCHANT' ? 0 : 6) &&
+      countActiveDiplomaticPacts(peerId, nations, relations).activeTradePacts <
+        computeNationDiplomaticQuotas(peer, activeTerrs).maxTradePacts
     ) {
       updatedRelations = {
         ...relations,
@@ -474,10 +476,28 @@ export function evaluateAiDiplomacyAndOffers(params: {
         ...relations,
         [rKey]: {
           ...rel,
-          score: Math.min(100, rel.score + 12),
+          score: Math.min(100, rel.score + 1),
         },
       };
       break;
+    }
+  }
+
+  // A much weaker neighbour may cautiously seek accommodation, but never ends
+  // a war or overrides treaties; the same relation is still free to deteriorate.
+  if (!updatedRelations && worldSeed !== undefined && nextTick >= 12 &&
+      seededHash(worldSeed, `appease_gate_${nextTick}_${actorId}`) < 0.2) {
+    const stronger = Array.from(neighborIds).find((id) => {
+      const peer = nations[id];
+      const rel = getOrCreateRelation(relations, actorId, id);
+      const strength = precomputedTotalTroopsByNation?.get(id) ?? computeRealmTotalTroops(id, activeTerrs, movements);
+      return peer && !peer.isEliminated && !isAtWar(wars, actorId, id) &&
+        rel.score < 0 && strength >= Math.max(5000, actorTotalTroops * 3);
+    });
+    if (stronger) {
+      const key = relationKey(actorId, stronger);
+      const rel = getOrCreateRelation(relations, actorId, stronger);
+      updatedRelations = { ...relations, [key]: { ...rel, score: Math.min(0, rel.score + 1) } };
     }
   }
 
@@ -522,13 +542,36 @@ export function evaluateAiDiplomacyAndOffers(params: {
     ) {
       const rel = getOrCreateRelation(relations, actorId, frictionTargetId);
       const rKey = relationKey(actorId, frictionTargetId);
+      // Rare explicit insult rather than an extra event/action: pay the same
+      // diplomacy cost and apply the same relation penalty as the player action.
+      const lastInsult = actorNation.lastInsultTickByNation?.[frictionTargetId];
+      const isInsult = frictionTargetId === playerNationId &&
+        (actorNation.diplomacyPoints ?? 0) >= 10 &&
+        (lastInsult === undefined || nextTick - lastInsult >= 90) &&
+        seededHash(worldSeed, `fric_insult_${nextTick}_${actorId}`) < 0.12;
+      if (isInsult) {
+        updatedNation = {
+          ...actorNation,
+          diplomacyPoints: (actorNation.diplomacyPoints ?? 0) - 10,
+          prestige: Math.min(100, Number(((actorNation.prestige ?? 10) + 1).toFixed(1))),
+          lastInsultTickByNation: { ...actorNation.lastInsultTickByNation, [frictionTargetId]: nextTick },
+        };
+      }
+      const newScore = Math.max(-100, rel.score - (isInsult ? 30 : 1));
       updatedRelations = {
         ...relations,
-        [rKey]: {
-          ...rel,
-          score: Math.max(-100, rel.score - 12),
-        },
+        [rKey]: { ...rel, score: newScore },
       };
+      if (frictionTargetId === playerNationId) {
+        diploNewsItem = {
+          title: isInsult ? `Diplomatik Hakaret: ${actorNation.name}` : `Sınır Gerilimi: ${actorNation.name}`,
+          description: isInsult
+            ? `${actorNation.name} devletimize hakaret içeren bir nota gönderdi.`
+            : `${actorNation.name} ile sınır gerilimi ilişkileri düşürdü; bu tek başına savaş ilanı değildir.`,
+          type: 'COALITION',
+          diplomaticIncident: { kind: isInsult ? 'INSULT' : 'RELATION_DAMAGE', actorId, targetId: playerNationId, relationDelta: newScore - rel.score },
+        };
+      }
     }
   }
 
@@ -713,7 +756,7 @@ export function evaluateAiDiplomacyAndOffers(params: {
     }
   }
 
-  return { updatedRelations, diploNewsItem, incomingOffer };
+  return { updatedRelations, diploNewsItem, incomingOffer, updatedNation };
 }
 
 /**

@@ -39,6 +39,7 @@ import {
 } from '../simulationEngine';
 import { computeArmyCombatQualityProfile } from '../core/combatAndNavalCalc';
 import { REBEL_RECAPTURE_UNREST } from '../core/rebelHelpers';
+import { appendOwnArmyStackToTerritory } from '../core/separateArmiesHelpers';
 import { GameSettings } from '../gameSettings';
 import { normalizeCampaignDifficulty } from '../campaignDifficulty';
 
@@ -295,13 +296,15 @@ export interface TickContext {
   appendNews(
     title: string,
     description: string,
-    type: WorldNewsEvent['type']
+    type: WorldNewsEvent['type'],
+    diplomaticIncident?: WorldNewsEvent['diplomaticIncident']
   ): void;
   applyTerritoryCaptureOrLiberation(args: {
     target: Territory;
     conquerorId: string;
     survivors: number;
     survivingUnits: UnitComposition;
+    recoverTargetTroops?: number;
     techMultiplierOverride?: number;
     originTerritoryId?: string;
     unrestSpike: number;
@@ -440,7 +443,8 @@ export function createTickContext(input: GameTickInput): TickContext {
     appendNews(
       title: string,
       description: string,
-      type: WorldNewsEvent['type']
+      type: WorldNewsEvent['type'],
+      diplomaticIncident?: WorldNewsEvent['diplomaticIncident']
     ) {
       ctx.nextNewsEvents = [
         {
@@ -450,8 +454,16 @@ export function createTickContext(input: GameTickInput): TickContext {
           title,
           description,
           type,
+          ...(diplomaticIncident ? { diplomaticIncident } : {}),
         },
-        ...ctx.nextNewsEvents.slice(0, 39),
+        ...ctx.nextNewsEvents.filter((event) => {
+          const previous = event.diplomaticIncident;
+          return !diplomaticIncident || !previous ||
+            previous.actorId !== diplomaticIncident.actorId ||
+            previous.targetId !== diplomaticIncident.targetId ||
+            previous.kind !== diplomaticIncident.kind ||
+            ctx.nextTick - event.tick > 60;
+        }).slice(0, 39),
       ];
     },
 
@@ -461,6 +473,7 @@ export function createTickContext(input: GameTickInput): TickContext {
         conquerorId,
         survivors,
         survivingUnits,
+        recoverTargetTroops,
         techMultiplierOverride,
         originTerritoryId,
         unrestSpike,
@@ -531,20 +544,9 @@ export function createTickContext(input: GameTickInput): TickContext {
           );
 
         if (fallbackOwned) {
-          ctx.writeTerritory(fallbackOwned.id, {
-            ...fallbackOwned,
-            garrison: fallbackOwned.garrison + survivors,
-            units: {
-              infantry:
-                (fallbackOwned.units?.infantry || 0) +
-                (survivingUnits.infantry || 0),
-              armor:
-                (fallbackOwned.units?.armor || 0) + (survivingUnits.armor || 0),
-              airDrone:
-                (fallbackOwned.units?.airDrone || 0) +
-                (survivingUnits.airDrone || 0),
-            },
-          });
+          ctx.writeTerritory(fallbackOwned.id, appendOwnArmyStackToTerritory(fallbackOwned, {
+            troops: survivors, units: survivingUnits, techMultiplierOverride, recoverTargetTroops,
+          }));
         }
 
         return {
@@ -573,13 +575,15 @@ export function createTickContext(input: GameTickInput): TickContext {
         rebelHeldSinceTick: undefined,
         garrison: survivors,
         ownArmies:
-          typeof techMultiplierOverride === 'number' && techMultiplierOverride > 0
+          survivors > 0 && ((typeof techMultiplierOverride === 'number' && techMultiplierOverride > 0) ||
+            (recoverTargetTroops ?? 0) > survivors)
             ? [
                 {
                   id: `arm_${target.id}_conq`,
                   troops: survivors,
                   units: survivingUnits,
-                  techMultiplierOverride,
+                  ...(techMultiplierOverride ? { techMultiplierOverride } : {}),
+                  ...((recoverTargetTroops ?? 0) > survivors ? { recoverTargetTroops } : {}),
                 },
               ]
             : undefined,

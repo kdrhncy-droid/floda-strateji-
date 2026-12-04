@@ -16,7 +16,7 @@ import { pickEligibleCrisisEvent, TickContext } from './tickContext';
 
 /**
  * End-of-day world integrity & narrative events phase:
- * - 100-AE World Coalition checks
+ * - 100-AE regional coalition checks
  * - Zombie war pruning, 100% occupation warscore clamp, and Enemy Peace Dictate trigger
  * - Stranded stationed army evacuation & daily supply-line connectivity counters
  * - January 1 Annual Newspaper, Monthly Dynasty Succession, and Periodic Cabinet Crisis events
@@ -24,7 +24,7 @@ import { pickEligibleCrisisEvent, TickContext } from './tickContext';
 export function runDailyWarsSupplyAndEventsPhase(ctx: TickContext): void {
   const { input, nextTick, gameMode, playerNationId, settings } = ctx;
 
-  // Daily World Coalition Check: any living nation (player or AI) at 100 AE faces a World Coalition War
+  // Daily coalition check: eligible nearby nations may oppose any living nation at 100 AE
   // (Automatic annexation / capitulation has been intentionally removed — all conquests are decided at the Peace Table.)
   for (const n of Object.values(ctx.nextNations)) {
     if (!n || n.isEliminated || (n.aggressiveExpansion || 0) < 100) continue;

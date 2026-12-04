@@ -352,8 +352,8 @@ test('diplomacy blocks war above the AOH3 relation threshold and spends points o
   });
   assert.equal(improved.nations?.P?.diplomacyPoints, 5);
   assert.equal(improved.startEnvoy?.mission, 'IMPROVE');
-  assert.equal(improved.startEnvoy?.dailyDelta, 3);
-  assert.equal(improved.startEnvoy?.daysRemaining, 10);
+  assert.equal(improved.startEnvoy?.dailyDelta, 1);
+  assert.equal(improved.startEnvoy?.daysRemaining, 30);
 });
 
 test('resolvePeaceDealDomain blocks Day-1 zero-warscore peace exploits and allows peace once warscore is earned', () => {
@@ -501,13 +501,13 @@ test('resolveTacticalBattleOutcomeDomain returns surviving attacker troops to ad
   });
 
   // v1.7.0 AoH3 ricat: survivors are no longer teleported into Edirne's garrison; they march home
-  // as a visible retreating stack (20–25% of 8000 = 1600–2000 survivors) that regroups from manpower.
+  // as a visible retreating stack containing all 4000 combat survivors.
   assert.equal(patch.territories?.['792']?.garrison, 5000);
   const retreatMv = patch.movements?.find((m) => m.isRetreating);
   assert.ok(retreatMv);
   assert.equal(retreatMv?.ownerId, '792');
   assert.equal(retreatMv?.toTerritoryId, '792');
-  assert.ok((retreatMv?.troops ?? 0) >= 1600 && (retreatMv?.troops ?? 0) <= 2000);
+  assert.equal(retreatMv?.troops, 4000);
   assert.ok((retreatMv?.retreatRecoverTarget ?? 0) >= 4400 && (retreatMv?.retreatRecoverTarget ?? 0) <= 5500);
 });
 
@@ -3915,8 +3915,8 @@ test('time-based IMPROVE and DAMAGE envoys progress daily, auto-complete, and wi
   });
   assert.ok(improvePatch.startEnvoy);
   assert.equal(improvePatch.startEnvoy.mission, 'IMPROVE');
-  assert.equal(improvePatch.startEnvoy.dailyDelta, 3);
-  assert.equal(improvePatch.startEnvoy.daysRemaining, 10);
+  assert.equal(improvePatch.startEnvoy.dailyDelta, 1);
+  assert.equal(improvePatch.startEnvoy.daysRemaining, 30);
 
   let envoys = [
     {
@@ -3928,7 +3928,7 @@ test('time-based IMPROVE and DAMAGE envoys progress daily, auto-complete, and wi
   let rels: Record<string, DiplomaticRelation> = {};
   let curNations = improvePatch.nations || nations;
   let curTerrs = territories;
-  for (let day = 0; day < 10; day++) {
+  for (let day = 0; day < 30; day++) {
     const step = computeGameTick({
       tick: day + 1,
       hour: 8,
@@ -3951,8 +3951,8 @@ test('time-based IMPROVE and DAMAGE envoys progress daily, auto-complete, and wi
     curTerrs = step.territories;
     envoys = step.diplomaticEnvoys || [];
   }
-  assert.equal(getOrCreateRelation(rels, 'A', 'B').score, 30, '10 days of +3/day envoy adds +30 score');
-  assert.equal(envoys.length, 0, 'Envoy auto-stops after completing 10 days');
+  assert.equal(getOrCreateRelation(rels, 'A', 'B').score, 30, '30 days of +1/day envoy adds +30 score');
+  assert.equal(envoys.length, 0, 'Envoy auto-stops after completing 30 days');
 
   const damagePatch = executeDiplomaticActionDomain({
     targetNationId: 'B',
@@ -3970,7 +3970,7 @@ test('time-based IMPROVE and DAMAGE envoys progress daily, auto-complete, and wi
   });
   assert.ok(damagePatch.startEnvoy);
   assert.equal(damagePatch.startEnvoy.mission, 'DAMAGE');
-  assert.equal(damagePatch.startEnvoy.dailyDelta, -3);
+  assert.equal(damagePatch.startEnvoy.dailyDelta, -1);
 
   const stepDamage = computeGameTick({
     tick: 12,
@@ -3989,8 +3989,8 @@ test('time-based IMPROVE and DAMAGE envoys progress daily, auto-complete, and wi
     diplomaticEnvoys: [{ ...damagePatch.startEnvoy, id: 'envoy_dmg_1', startedTick: 12 }],
     settings: DEFAULT_GAME_SETTINGS,
   });
-  assert.equal(getOrCreateRelation(stepDamage.relations, 'A', 'B').score, 27);
-  assert.equal(stepDamage.diplomaticEnvoys?.[0]?.daysRemaining, 9);
+  assert.equal(getOrCreateRelation(stepDamage.relations, 'A', 'B').score, 29);
+  assert.equal(stepDamage.diplomaticEnvoys?.[0]?.daysRemaining, 29);
 
   // If war breaks out while IMPROVE envoy is active, envoy auto-withdraws
   const warStep = computeGameTick({

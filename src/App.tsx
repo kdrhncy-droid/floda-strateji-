@@ -72,6 +72,7 @@ const AoH3BattleOverviewModal = lazy(() =>
   }))
 );
 import { WorldEventToastStack } from './components/hud/WorldEventToastStack';
+import { ActiveBattleList } from './components/hud/ActiveBattleList';
 import { FullTextTooltipOverlay } from './components/hud/FullTextTooltipOverlay';
 import { LoadingSplashScreen } from './components/LoadingSplashScreen';
 import { MultiplayerLobbyModal } from './components/modals/MultiplayerLobbyModal';
@@ -223,6 +224,9 @@ function GameAppInner() {
   const [idbReadyVersion, setIdbReadyVersion] = useState<number>(0);
   const [openAdvantagesSignal, setOpenAdvantagesSignal] = useState<number>(0);
   const [showParchmentHub, setShowParchmentHub] = useState<boolean>(false);
+  const [dismissedIncidents, setDismissedIncidents] = useState<Record<string, number>>({});
+  const incidentWorldSeed = useGameStore((state) => state.worldSeed);
+  useEffect(() => { setDismissedIncidents({}); }, [incidentWorldSeed, playerNationId]);
   const [activeConstructionSelection, setActiveConstructionSelection] =
     useState<ConstructionSelectionTarget>(null);
   const [acknowledgedPlayerWarIds, setAcknowledgedPlayerWarIds] = useState<
@@ -978,6 +982,8 @@ function GameAppInner() {
       incomingOffers: mergedOffers,
       warJustifications,
       postPeaceAssimilationPrompt,
+      newsEvents,
+      dismissedIncidents,
     });
   }, [
     screenState,
@@ -999,6 +1005,8 @@ function GameAppInner() {
     incomingDiplomaticOffer,
     warJustifications,
     postPeaceAssimilationPrompt,
+    newsEvents,
+    dismissedIncidents,
   ]);
 
   const handleQuickBuildTerritory = useMemo(() => {
@@ -1033,6 +1041,7 @@ function GameAppInner() {
     () =>
       screenState !== 'TITLE_MENU' ? (
         <WorldEventToastStack
+          key={`${incidentWorldSeed}:${playerNationId}:${gameMode}`}
           newsEvents={newsEvents}
           toastMessage={toastMessage}
           isDrawerOpen={activeTab !== 'NONE'}
@@ -1048,6 +1057,9 @@ function GameAppInner() {
       ) : null,
     [
       screenState,
+      incidentWorldSeed,
+      playerNationId,
+      gameMode,
       newsEvents,
       toastMessage,
       activeTab,
@@ -1351,6 +1363,16 @@ function GameAppInner() {
           />
         )}
 
+        {!showBootSplash && !isTimelapseActive && screenState === 'PLAYING' && activeTab === 'NONE' && (
+          <ActiveBattleList battles={battles} territories={territories} nations={nations} playerNationId={playerNationId} onOpen={(territoryId) => {
+            const territory = territories[territoryId];
+            if (!territory) return;
+            actions.selectTerritory(territoryId);
+            if (territory.centroid) setFocusCoordsSignal((prev) => ({ coords: territory.centroid, seq: (prev?.seq ?? 0) + 1 }));
+            actions.setActiveBattleOverviewTerritoryId(territoryId);
+          }} />
+        )}
+
         {!showBootSplash && !isTimelapseActive && screenState !== 'TITLE_MENU' && (
           <>
             <ImperialParchmentHub
@@ -1388,6 +1410,8 @@ function GameAppInner() {
                 actions.dismissEnemyWarJustificationAlert
               }
               onInspectNation={handleInspectNation}
+              onOpenWarForIncident={(nationId) => actions.openWarDeclarationModal(nationId)}
+              onDismissIncident={(key) => setDismissedIncidents((prev) => ({ ...prev, [key]: tick }))}
               onRespondOffer={actions.respondToDiplomaticOffer}
               onOpenCasusBelliChoice={actions.openCasusBelliChoice}
               onCancelWarJustification={actions.cancelWarJustification}

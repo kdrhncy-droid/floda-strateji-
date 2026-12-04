@@ -3,13 +3,13 @@ import {
   ArrowLeft,
   Check,
   ChevronRight,
-  Coins,
   Hammer,
   Info,
   Layers,
   MapPin,
   Star,
 } from 'lucide-react';
+import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
 import { BuildingType, Territory } from '../../types/game';
 import { CommandDrawersProps } from './drawerTypes';
 import { BUILDINGS, getBuildingDisplayName } from '../../data/world2026Data';
@@ -944,7 +944,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                           </h3>
                           <div className="flex items-center gap-2 text-[10.5px] font-mono-num tabular-nums text-[#e5d8c0] mt-0.5">
                             <span className="inline-flex items-center gap-1 text-[#f3d285] font-extrabold">
-                              <Coins className="w-3 h-3 shrink-0" />
+                              <AoH3PaintedEmblem id="gold" size="2xs" />
                               <span>{displayCost}A</span>
                             </span>
                             <span aria-hidden="true">·</span>
@@ -1189,7 +1189,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                           </span>
                         ) : (
                           <>
-                            <Coins className="w-3.5 h-3.5" />
+                            <AoH3PaintedEmblem id="gold" size="2xs" />
                             <span>
                               {row.cost}A
                               {row.legacyCost > 0 ? ` · ${row.legacyCost}M` : ''}

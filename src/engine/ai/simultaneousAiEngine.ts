@@ -148,6 +148,7 @@ export interface SimultaneousAiBatchResult {
     title: string;
     description: string;
     type: WorldNewsEvent['type'];
+    diplomaticIncident?: WorldNewsEvent['diplomaticIncident'];
   }>;
   playerAlerts: string[];
   incomingOffers: IncomingDiplomaticOffer[];
@@ -553,6 +554,10 @@ export function evaluateSimultaneousAiTurnBatch(params: {
         precomputedTotalTroopsByNation: index.totalTroopsByNation,
         precomputedCoreHoldersForActor: index.coreHoldersByOwner.get(actorId),
       });
+      if (diploStep.updatedNation) {
+        applyNationPatch({ [actorId]: diploStep.updatedNation });
+        actorNation = diploStep.updatedNation;
+      }
       applyRelationPatch(diploStep.updatedRelations);
       if (diploStep.diploNewsItem) result.newsItems.push(diploStep.diploNewsItem);
       if (diploStep.incomingOffer) {

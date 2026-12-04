@@ -261,3 +261,36 @@ test('Fırsatçı YZ: allies, NAP partners and truce-bound neighbours are never 
   const nap = evaluateAiOffensiveWarDeclaration({ ...base, relations: rel({ hasNonAggression: true }) });
   assert.ok(!nap?.newWar && !nap?.startWarJustification, 'NAP is honoured');
 });
+
+test('AI border incidents report real relation damage and rare paid insults without bypassing cooldown', async () => {
+  const { evaluateAiDiplomacyAndOffers } = await import('./ai/aiPeaceAndDiplomacy');
+  const world = buildWorld();
+  const actor = { ...world.nations[ATA], diplomacyPoints: 30 };
+  const nations = { ...world.nations, [ATA]: actor };
+  const params = {
+    actorId: ATA, actorNation: actor, playerNationId: BYZ,
+    ownedProvinces: [world.activeTerrs.A1, world.activeTerrs.A2],
+    activeTerrs: world.activeTerrs, nations, relations: {}, wars: [], movements: [],
+    nextTick: 100, stepIndex: 1, gameMode: 'EMPIRES_1440' as const,
+    actorPersonality: 'CONQUEROR' as const, hasActiveIncomingOffer: true,
+  };
+  let insult: ReturnType<typeof evaluateAiDiplomacyAndOffers> | undefined;
+  let friction: ReturnType<typeof evaluateAiDiplomacyAndOffers> | undefined;
+  let insultSeed = 0;
+  for (let seed = 0; seed < 3000 && (!insult || !friction); seed++) {
+    const res = evaluateAiDiplomacyAndOffers({ ...params, worldSeed: seed });
+    if (res.diploNewsItem?.diplomaticIncident?.kind === 'INSULT') { insult = res; insultSeed = seed; }
+    if (res.diploNewsItem?.diplomaticIncident?.kind === 'RELATION_DAMAGE') friction = res;
+  }
+  assert.ok(insult && friction, 'both real incident types must be possible');
+  assert.equal(insult.updatedNation?.diplomacyPoints, 20);
+  assert.equal(insult.updatedRelations?.[relationKey(ATA, BYZ)].score, -30);
+  assert.equal(insult.diploNewsItem?.diplomaticIncident?.relationDelta, -30);
+  assert.equal(friction.updatedRelations?.[relationKey(ATA, BYZ)].score, -1);
+  assert.equal(friction.diploNewsItem?.diplomaticIncident?.relationDelta, -1);
+  const cooldown = evaluateAiDiplomacyAndOffers({
+    ...params, worldSeed: insultSeed,
+    actorNation: { ...actor, lastInsultTickByNation: { [BYZ]: 99 } },
+  });
+  assert.notEqual(cooldown.diploNewsItem?.diplomaticIncident?.kind, 'INSULT');
+});

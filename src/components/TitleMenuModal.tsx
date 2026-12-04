@@ -1,9 +1,9 @@
+import { AoH3PaintedEmblem } from './common/AoH3PaintedEmblem';
 import React, { Suspense, lazy, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Award,
   BookOpen,
-  Coins,
   Film,
   FlaskConical,
   FolderOpen,
@@ -1037,7 +1037,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                         <div className="grid grid-cols-2 gap-2.5">
                           <div className="bg-[#14110e] border border-[#3a3228] rounded-lg p-2.5">
                             <div className="flex items-center gap-1.5 text-[11px] text-[#9e927d]">
-                              <Coins className="w-3.5 h-3.5 text-[#c89d54]" />
+                              <AoH3PaintedEmblem id="gold" size="2xs" />
                               <span>{t('title.startingTreasury')}</span>
                             </div>
                             <div className="font-mono-num tabular-nums text-base font-bold text-[#e0bc78] mt-0.5">
