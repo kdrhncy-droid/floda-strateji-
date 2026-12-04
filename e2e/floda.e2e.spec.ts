@@ -38,6 +38,19 @@ test.describe('Floda: Çağların Hükümdarı — Tarayıcı & iPhone E2E Paket
     expect(runtimeErrors).toEqual([]);
   });
 
+  test('Bilgi düğmesi güncel sürüm notlarını ve yol haritasını gösterir', async ({ page }) => {
+    await prepareMenu(page);
+    await expect(page.getByTestId('open-version-info-btn')).toContainText('v1.7.2');
+    await page.getByTestId('open-version-info-btn').click();
+    const info = page.getByTestId('version-roadmap-modal');
+    await expect(info).toBeVisible();
+    await expect(info.getByText('Ordu Rotaları, YZ ve Çevrimdışı İyileştirmeleri')).toBeVisible();
+    await expect(info.getByText(/Deniz Sevki: Limana giden/)).toBeVisible();
+    await expect(info.getByText(/Çevrimdışı Oynanış: Oyun görselleri/)).toBeVisible();
+    await info.getByRole('button', { name: /Yol Haritası/i }).click();
+    await expect(info.getByText('Denge ve Arayüz İncelemeleri')).toBeVisible();
+  });
+
   test('2. 1440 seferi başlatma, harita canvas çizimi ve üst HUD günlük gelir görünürlüğü', async ({
     page,
   }) => {

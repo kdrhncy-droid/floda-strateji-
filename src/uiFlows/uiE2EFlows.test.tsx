@@ -1401,7 +1401,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.6.0 button opens VersionAndRoadmapMod
     '../engine/core/terrainAndRulerHelpers'
   );
 
-  assert.equal(APP_VERSION, '1.7.1');
+  assert.equal(APP_VERSION, '1.7.2');
   assert.equal(APP_CREATOR, 'Kadir');
   assert.ok(
     getNationRulerName('792', 'WW2_1934').includes('Atatürk'),
@@ -1443,6 +1443,9 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.6.0 button opens VersionAndRoadmapMod
     '[data-testid="version-roadmap-modal"]'
   );
   assert.ok(modal, 'VersionAndRoadmapModal must open on (i) click');
+  assert.ok(modal.textContent?.includes('Ordu Rotaları, YZ ve Çevrimdışı İyileştirmeleri'));
+  assert.ok(modal.textContent?.includes('Deniz Sevki'));
+  assert.ok(modal.textContent?.includes('Çevrimdışı Oynanış'));
   assert.ok(modal.textContent?.includes('Ordu Toparlanması, Yavaş Diplomasi'));
   assert.ok(modal.textContent?.includes('Diplomatik Olay Bildirimleri'));
   assert.ok(modal.textContent?.includes('Yeni Senaryo Başlangıçları'));

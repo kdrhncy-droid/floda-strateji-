@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.7.1';
+export const APP_VERSION = '1.7.2';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,24 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.7.2',
+    title: 'Ordu Rotaları, YZ ve Çevrimdışı İyileştirmeleri',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Yürüyen Kara Orduları: Kendi hareket halindeki ordunuzu seçip Rotayı Değiştir ile yeni hedef verebilirsiniz. Güvenli bir geri dönüş mümkünse ordu konumunu koruyarak döner; diğer rotalar mevcut geçişten sonra uygulanır. Yeni savaş açılmaz ve ricat eden birliklerin rotası değiştirilemez.',
+      'Deniz Sevki: Limana giden orduya çıkarma sonrası kara hedefi verilebilir. Mevcut deniz geçişi ve ara noktalar korunur; rota güvenli çıkarmadan sonra başlar. Denizdeyken çıkarma noktası veya açık deniz hedefi değiştirilemez.',
+      'YZ Rotaları: Yeterli ve yakındaki yürüyen birlikler kuşatılan dost eyaletlere yardım edebilir. Planlı geçiş kapandığında YZ, mevcut hedefi için güvenli bir alternatif arar; uygun yol veya kuvvet bulunması garanti değildir.',
+      'Çok Oyunculu: Rota komutları sunucuda ordu sahibine göre doğrulanır ve iki oyuncuya eşit şekilde gönderilir.',
+      'Çevrimdışı Oynanış: Oyun görselleri ve ses efektleri de ilk çevrimiçi yüklemede önbelleğe alınır. Hazır olmasını bekledikten sonra tek oyunculu sefer açılabilir, kaydedilebilir ve yüklenebilir. İlk önbellek yaklaşık 19 MB’tır; çok oyunculu oyun bağlantı gerektirir.',
+      'Telefon Ekranı: Oyun yatay kullanım için tasarlanmıştır; telefon dikey konumdayken yataya çevirme uyarısı gösterilir.',
+      'Altyapı ve Güvenlik: Ordu hareketleri, harita, kayıt ve YZ kodunun bazı bölümleri ayrıştırıldı; bağımlılıklar güncellendi.',
+    ],
+  },
+  {
     version: '1.7.1',
     title: 'Ordu Toparlanması, Yavaş Diplomasi & Senaryo Dengesi',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
     highlights: [
       'Yürüyen Kara Orduları: Kendi ordunuzu seçip Rotayı Değiştir ile hedef seçebilir veya hedefe sağ tıklayabilirsiniz. Geri dönüş mümkünse ordu konumunu koruyarak hemen yön değiştirir; diğer rotalar mevcut geçişten sonra izlenir. Yeni savaş açılmaz. Ricat değiştirilemez; limana yönelen deniz sevkleri için çıkarma sonrası kara rotası seçilebilir. YZ yakın kuşatmalara yardım edebilir ve kapanan geçişlerde güvenli alternatif arar.',
       'YZ Savunması: Düşman tarafından kuşatılan şehirlerde YZ saldırı yerine önce ulaşılabilir ve yeterli kurtarma gücü arar; uygun takviye yoldayken tekrar göndermez. Stratejik YZ de kuşatma sürerken yeni saldırı başlatmaz. Ulaşım veya yeterli kuvvet yoksa kurtarma garanti değildir.',
