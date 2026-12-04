@@ -379,3 +379,20 @@ test('German formation reports a temporarily occupied Eisenstadt and insufficien
   const wealthy = { ...nation, treasury: 1100 };
   assert.equal(evaluateCivilizationFormation({ civ, nation: wealthy, nations: { ...world.nations, '276': wealthy }, territories, wars: [] }).ok, true);
 });
+
+test('forming the Ottoman Empire changes its flag and country color without changing scenario starting identities', () => {
+  const world = initializeWorld2026('STANDARD_2026');
+  const civ = FORMABLE_CIVILIZATIONS.find((item) => item.id === 'civ_ottoman_empire')!;
+  assert.equal(civ.newFlagCode, 'OS3');
+  assert.equal(civ.newColor, '#A5000D');
+  assert.notEqual(world.nations['792'].flagCode, civ.newFlagCode);
+  const territories = { ...world.territories };
+  for (const id of resolveFormableHighlightTerritoryIds(civ, territories)) {
+    territories[id] = { ...territories[id], ownerId: '792', isOccupied: false, rebelHeld: false };
+  }
+  const nations = { ...world.nations, '792': { ...world.nations['792'], treasury: 100000, stability: 100, vassalOf: undefined } };
+  const result = formCivilizationDomain({ civId: civ.id, nations, territories, wars: [], playerNationId: '792', tick: 1, gameMode: 'STANDARD_2026', newsEvents: [] });
+  assert.equal(result.nations?.['792'].flagCode, 'OS3', result.toastMessage);
+  assert.equal(result.nations?.['792'].color, '#A5000D');
+  assert.equal(result.nations?.['792'].formedCivilizationId, civ.id);
+});
