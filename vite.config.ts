@@ -55,9 +55,9 @@ export default defineConfig(() => {
           navigateFallbackDenylist: [/^\/api\//, /^\/ws\b/, /^\/version\.json$/],
           ignoreURLParametersMatching: [/.*/],
           globPatterns: [
-            '**/*.{js,css,html,ico,svg,json,woff,woff2}',
+            '**/*.{js,css,html,ico,svg,json,woff,woff2,jpg,jpeg,png,webp,avif}',
             'pwa-*.png',
-            'assets/audio/music/*.mp3',
+            'assets/audio/**/*.mp3',
           ],
           globIgnores: [
             '**/version.json',
