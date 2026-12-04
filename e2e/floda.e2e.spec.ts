@@ -1,35 +1,24 @@
 import { expect, test, type Page } from '@playwright/test';
+import { rotateToPlayIfNeeded } from './helpers/orientation';
 
-async function enter1440Campaign(page: Page) {
+async function prepareMenu(page: Page) {
   await page.goto('/');
-
-  // Skip boot splash if visible
+  await rotateToPlayIfNeeded(page);
   const skipSplash = page.getByTestId('skip-boot-splash');
   if (await skipSplash.isVisible({ timeout: 2500 }).catch(() => false)) {
     await skipSplash.click();
   }
-
-  // Verify brand title and subtitle on Title Menu
   await expect(page).toHaveTitle(/Floda: Çağların Hükümdarı/);
-  await expect(page.getByText('Çağların Hükümdarı').first()).toBeVisible();
+  const menu = page.getByRole('dialog', { name: 'FLODA' });
+  await expect(menu.getByText('Çağların Hükümdarı', { exact: true }).locator('visible=true')).toBeVisible();
+}
 
-  // Advance from Title Menu -> New Game -> Start Campaign
-  for (let step = 0; step < 4; step++) {
-    const mapCanvas = page.locator('canvas').first();
-    if (await mapCanvas.isVisible().catch(() => false)) {
-      const box = await mapCanvas.boundingBox();
-      if (box && box.width >= 280 && box.height >= 250) break;
-    }
-
-    const startBtn = page
-      .locator('button:not([disabled])')
-      .filter({ hasText: /Yeni Oyun|Seferi Başlat/i })
-      .first();
-    if (await startBtn.isVisible().catch(() => false)) {
-      await startBtn.click();
-      await page.waitForTimeout(400);
-    }
-  }
+async function enter1440Campaign(page: Page) {
+  await prepareMenu(page);
+  await page.getByTestId('menu-new-game-btn').click();
+  await page.locator('button[data-start="true"]').first().click();
+  await expect(page.getByTestId('hud-player-flag-btn')).toBeVisible({ timeout: 30000 });
+  await expect(page.getByTestId('world-map-container').locator(':scope > canvas')).toBeVisible();
 }
 
 test.describe('Floda: Çağların Hükümdarı — Tarayıcı & iPhone E2E Paketi', () => {
@@ -39,14 +28,8 @@ test.describe('Floda: Çağların Hükümdarı — Tarayıcı & iPhone E2E Paket
     const runtimeErrors: string[] = [];
     page.on('pageerror', (err) => runtimeErrors.push(err.message));
 
-    await page.goto('/');
-    const skipSplash = page.getByTestId('skip-boot-splash');
-    if (await skipSplash.isVisible({ timeout: 2500 }).catch(() => false)) {
-      await skipSplash.click();
-    }
-
+    await prepareMenu(page);
     await expect(page).toHaveTitle('Floda: Çağların Hükümdarı');
-    await expect(page.getByText('Çağların Hükümdarı').first()).toBeVisible();
 
     const overflowX = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth
@@ -63,7 +46,7 @@ test.describe('Floda: Çağların Hükümdarı — Tarayıcı & iPhone E2E Paket
 
     await enter1440Campaign(page);
 
-    const mapCanvas = page.locator('canvas').first();
+    const mapCanvas = page.getByTestId('world-map-container').locator(':scope > canvas');
     await expect(mapCanvas).toBeVisible();
 
     // Daily net gold sub-row (.aoh3-stat-sub) must remain visible even in iPhone Landscape (852x393)
@@ -82,7 +65,7 @@ test.describe('Floda: Çağların Hükümdarı — Tarayıcı & iPhone E2E Paket
     expect(runtimeErrors).toEqual([]);
   });
 
-  test('3. Tüm yönetim çekmecelerinin açılıp kapanması, 96 teknoloji ve özel paralı asker sayısı', async ({
+  test('3. Yönetim çekmecelerinin açılıp kapanması', async ({
     page,
   }) => {
     await enter1440Campaign(page);
@@ -94,6 +77,8 @@ test.describe('Floda: Çağların Hükümdarı — Tarayıcı & iPhone E2E Paket
         .filter({ hasText: label })
         .first();
       await btn.click();
+      await expect(btn).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('drawer-close-btn')).toBeVisible();
 
       if (label === 'Yönetim') {
         // Ensure removed "Hızlandır" gold-boost button does not exist anywhere in Tech Tree
@@ -109,14 +94,15 @@ test.describe('Floda: Çağların Hükümdarı — Tarayıcı & iPhone E2E Paket
           const countInput = page.getByTestId('mercenary-custom-count-input');
           await expect(countInput).toBeVisible();
           await countInput.fill('3500');
+          await expect(countInput).toHaveValue('3500');
         }
       }
     }
 
     // Close active drawer cleanly
     const closeBtn = page.getByRole('button', { name: /Paneli kapat/i });
-    if (await closeBtn.isVisible().catch(() => false)) {
-      await closeBtn.click();
-    }
+    await expect(closeBtn).toBeVisible();
+    await closeBtn.click();
+    await expect(closeBtn).toBeHidden();
   });
 });

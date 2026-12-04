@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { rotateToPlayIfNeeded } from './helpers/orientation';
 
 test('border glow can be switched off and persists after reload', async ({ page }) => {
   await page.goto('/');
+  await rotateToPlayIfNeeded(page);
   const skip = page.getByTestId('skip-boot-splash');
   if (await skip.isVisible({ timeout: 4000 }).catch(() => false)) {
     await skip.click({ timeout: 2000 }).catch(() => {});
