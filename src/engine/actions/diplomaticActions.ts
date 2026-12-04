@@ -1177,7 +1177,8 @@ export function executeDiplomaticActionDomain(params: {
       targetNationId,
       relations,
       nations,
-      calledAllyIds
+      calledAllyIds,
+      tick
     );
 
     const defAllyNames = resolution.defensiveAlliesCalled

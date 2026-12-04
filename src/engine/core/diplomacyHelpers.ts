@@ -12,6 +12,16 @@ import {
 
 export const WAR_DECLARATION_BASE_AE = 8;
 export const COALITION_AE_THRESHOLD = 100;
+// Three game years after a peace treaty, symmetric for all opposing participants.
+export const PEACE_TRUCE_TICKS = 365 * 3;
+export const DEFENSIVE_PEACE_AE_FACTOR = 0.5;
+
+export function isDefensivePeaceWinner(war: ActiveWar | undefined, nationId: string): boolean {
+  if (!war) return false;
+  const onDefenderSide = war.defenderId === nationId || war.defenders.includes(nationId);
+  const onAttackerSide = war.attackerId === nationId || war.attackers.includes(nationId);
+  return onDefenderSide && !onAttackerSide;
+}
 
 function getTechAeFactor(nation?: Pick<Nation, 'unlockedTechs'> | null): number {
   const techs = nation?.unlockedTechs || [];
@@ -42,6 +52,7 @@ export function calculateProjectedPeaceAE(params: {
   demandedTerritoryIds: string[];
   isFullAnnex: boolean;
   demandVassal?: boolean;
+  isDefensiveWar?: boolean;
   conquerorNation?: Pick<Nation, 'aggressiveExpansion' | 'unlockedTechs'> | null;
 }): ProjectedPeaceAEResult {
   const {
@@ -49,6 +60,7 @@ export function calculateProjectedPeaceAE(params: {
     demandedTerritoryIds,
     isFullAnnex,
     demandVassal = false,
+    isDefensiveWar = false,
     conquerorNation,
   } = params;
 
@@ -67,7 +79,7 @@ export function calculateProjectedPeaceAE(params: {
     (count * 2.1 + totalGdp / 55 + fullAnnexBonus + vassalBonus).toFixed(1)
   );
   const adjustedGain = Number(
-    (rawGain * getTechAeFactor(conquerorNation)).toFixed(1)
+    (rawGain * getTechAeFactor(conquerorNation) * (isDefensiveWar ? DEFENSIVE_PEACE_AE_FACTOR : 1)).toFixed(1)
   );
   const currentAE = Number((conquerorNation?.aggressiveExpansion || 0).toFixed(1));
   const projectedTotal = Math.min(100, Number((currentAE + adjustedGain).toFixed(1)));

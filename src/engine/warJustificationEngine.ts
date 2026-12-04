@@ -20,6 +20,7 @@ import {
   resolveWarParticipants,
 } from './simulationEngine';
 import { relationKey } from './worldBuilder';
+import { COALITION_AE_THRESHOLD } from './core/diplomacyHelpers';
 import { cleanNationName } from '../utils/formatters';
 
 interface CasusBelliTemplate {
@@ -586,9 +587,11 @@ export function advanceWarJustificationsOnTick(params: {
         j.attackerId,
         j.targetNationId,
         relations,
-        nations
+        nations,
+        undefined,
+        nextTick
       );
-      const isCoalition = (target.aggressiveExpansion || 0) >= 55;
+      const isCoalition = (target.aggressiveExpansion || 0) >= COALITION_AE_THRESHOLD;
       const newWar: ActiveWar = {
         id: `ai_cb_war_${nextTick}_${j.attackerId}_${j.targetNationId}`,
         name: isCoalition

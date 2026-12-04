@@ -448,7 +448,9 @@ export function executeDisembarkFromSeaDomain(params: {
       playerNationId,
       toT.ownerId,
       relations,
-      nations
+      nations,
+      undefined,
+      tick
     );
     const newWar: ActiveWar = {
       id: `war_${Date.now()}`,

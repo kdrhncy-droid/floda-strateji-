@@ -676,7 +676,7 @@ test('Faz 4.4: evaluateAutomaticCapitulations forces AI collapse at >=75% occupi
   assert.equal(aiCapRes.updatedWars.length, 0);
   assert.equal(aiCapRes.updatedTerritories.p1.isOccupied, false);
   assert.ok(aiCapRes.updatedNations['792'].treasury > 1000);
-  assert.ok(aiCapRes.updatedRelations['300_792'].truceUntilTick === 160);
+  assert.equal(aiCapRes.updatedRelations['300_792'].truceUntilTick, 40 + 365 * 3);
 
   // If human player is '300', must NOT auto-capitulate
   const humanSafeRes = evaluateAutomaticCapitulations({

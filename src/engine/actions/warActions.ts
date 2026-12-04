@@ -448,6 +448,9 @@ export function callAllyToWarDomain(params: {
     };
   }
 
+  if (enemySide.some(id => getOrCreateRelation(relations, allyNationId, id).truceUntilTick > tick)) {
+    return { toast: `${ally.name} karşı tarafla ateşkes yaptığı için savaşa katılamaz.` };
+  }
   sound.playWarHorn();
 
   const nextWars = wars.map((w) => {

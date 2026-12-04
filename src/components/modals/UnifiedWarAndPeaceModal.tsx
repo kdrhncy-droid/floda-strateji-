@@ -542,6 +542,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
         isFullAnnex: isFullAnnexSelected && playerAssignedIds.length > 0,
         demandVassal: demandVassal && !isFullAnnexSelected,
         conquerorNation: playerNation,
+        isDefensiveWar: !isPlayerAttackerSide,
       }),
     [
       territories,
@@ -549,6 +550,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
       isFullAnnexSelected,
       demandVassal,
       playerNation,
+      isPlayerAttackerSide,
     ]
   );
 
@@ -1223,7 +1225,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                         : "text-[#e0b86e]"
                     }`}
                   />
-                  <span>Agresiflik &amp; Bölgesel Koalisyon Etkisi</span>
+                  <span>Agresiflik &amp; Bölgesel Koalisyon Etkisi{!isPlayerAttackerSide ? " (savunma indirimi %50)" : ""}</span>
                 </span>
                 <span className="font-mono-num text-[11px] font-extrabold">
                   Mevcut {Math.round(peaceAE.currentAE)} + Talep{" "}

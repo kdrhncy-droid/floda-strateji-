@@ -24,6 +24,8 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
     dateLabel: 'Aralık 2026',
     isCurrent: true,
     highlights: [
+      'Barış Sonrası Ateşkes: Yeni barış anlaşmalarında karşı taraflar arasında 3 yıl (1095 gün) ateşkes uygulanır; bu süre boyunca yeniden savaş sebebi hazırlanamaz veya savaş açılamaz. Önceden imzalanmış anlaşmaların süresi değişmez.',
+      'Savunma Savaşı: Saldırıya uğrayan tarafın barışta aldığı toprak ve vasallık için agresif genişleme kazanımı %50 azaltıldı; barış ekranı indirimi gösterir. Saldıran tarafın maliyeti değişmedi.',
       'Koalisyon Eşiği: YZ koalisyon müdahalesi ve koalisyon paktı artık 100 agresif genişleme eşiğini kullanır; 100 altında normal savaş tehdidi ve savaş sebebi kuralları geçerlidir.',
       'Ordu ve Donanma Bakımı: Kara ordusunun temel günlük bakım oranı önceki değerden %10 daha azaltıldı; tüm gemi sınıflarının günlük bakım bedeli yaklaşık %10 azaltıldı (tam altına yuvarlanır). Savaş, ikmal aşımı ve diğer çarpanlar ile bina bakımı değişmedi.',
       'Barış Sonrası İşgal: Üçüncü bir devletin başka savaşta işgal ettiği topraklar yok sayılarak eski sahibinin erken ilhak edilmesi önlendi. Eski kayıtlarda önceki sahibi kesin kayıtlı ve elenmiş, iki tarafı da barışta olan sahipsiz işgaller kalıcı kontrol olarak onarılır; önceki sahibi yaşayan veya belirsiz işgaller otomatik ilhak edilmez.',

@@ -103,3 +103,73 @@ test('peace does not eliminate an enemy whose other province is occupied in anot
   assert.equal(quick.territories?.E2.isOccupied, true);
   assert.ok(quick.wars?.some((w) => w.id === 'W2'));
 });
+
+test('peace truces last three years and protect every opposing participant without shortening existing truces', async () => {
+  const { PEACE_TRUCE_TICKS, getOrCreateRelation, relationKey } = await import('./core/diplomacyHelpers');
+  const input = fixture();
+  const key = relationKey('P', 'E');
+  const relations = { [key]: { ...getOrCreateRelation({}, 'P', 'E'), truceUntilTick: input.tick + PEACE_TRUCE_TICKS + 20 } };
+  for (const result of [
+    resolvePeaceDealDomain({ ...input, relations, dealType: 'WHITE_PEACE' }),
+    resolvePeaceConferenceDomain({ ...input, relations, request: { warId: 'W', mode: 'WHITE_PEACE' } }),
+  ]) {
+    assert.equal(result.relations?.[key].truceUntilTick, input.tick + PEACE_TRUCE_TICKS + 20);
+    assert.equal(result.relations?.[relationKey('A', 'E')].truceUntilTick, input.tick + PEACE_TRUCE_TICKS);
+  }
+});
+
+test('defensive peace halves aggressive expansion consistently for quick and conference annexations', () => {
+  const input = fixture();
+  const defensiveWar = { ...input.wars[0], attackerId: 'E', defenderId: 'P', attackers: ['E'], defenders: ['P', 'A'], attackerWarScore: -100 };
+  const offensiveWar = input.wars[0];
+  const play = (war: ActiveWar, conference: boolean) => conference
+    ? resolvePeaceConferenceDomain({ ...input, wars: [war], request: { warId: 'W', mode: 'PEACE_DEMANDS', demandedTerritoryIds: ['E1'] } })
+    : resolvePeaceDealDomain({ ...input, wars: [war] });
+  for (const conference of [false, true]) {
+    const attack = play(offensiveWar, conference);
+    const defense = play(defensiveWar, conference);
+    assert.ok(attack.nations, attack.toast);
+    assert.ok(defense.nations, defense.toast);
+    assert.ok(attack.nations.P.aggressiveExpansion > 0);
+    assert.equal(defense.nations.P.aggressiveExpansion, Number((attack.nations.P.aggressiveExpansion * 0.5).toFixed(1)));
+  }
+});
+
+test('truce blocks allies from rejoining against their former opponents', async () => {
+  const { getOrCreateRelation, relationKey, PEACE_TRUCE_TICKS } = await import('./core/diplomacyHelpers');
+  const { resolveWarParticipants } = await import('./simulationEngine');
+  const { callAllyToWarDomain } = await import('./actions/warActions');
+  const input = fixture();
+  const pk = relationKey('P', 'A');
+  const ae = relationKey('A', 'E');
+  const relations = {
+    [pk]: { ...getOrCreateRelation({}, 'P', 'A'), isAllied: true, allianceType: 'OFFENSIVE' as const },
+    [ae]: { ...getOrCreateRelation({}, 'A', 'E'), truceUntilTick: input.tick + PEACE_TRUCE_TICKS },
+  };
+  const blocked = resolveWarParticipants('P', 'E', relations, input.nations, ['A'], input.tick);
+  assert.deepEqual(blocked.attackers, ['P']);
+  const allowed = resolveWarParticipants('P', 'E', relations, input.nations, ['A'], input.tick + PEACE_TRUCE_TICKS);
+  assert.ok(allowed.attackers.includes('A'));
+  const war = { ...input.wars[0], attackers: ['P'] };
+  const result = callAllyToWarDomain({ warId: 'W', allyNationId: 'A', playerNationId: 'P', tick: input.tick, gameMode: input.gameMode, nations: input.nations, relations, wars: [war], newsEvents: [] });
+  assert.equal(result.wars, undefined);
+  assert.match(result.toast || '', /ateşkes/);
+});
+
+test('forced land orders cannot bypass an active peace truce', async () => {
+  const { getOrCreateRelation, relationKey } = await import('./core/diplomacyHelpers');
+  const { executeArmyMoveDomain, executeBatchArmyMoveDomain } = await import('./actions/armyMovementActions');
+  const input = fixture();
+  const key = relationKey('P', 'E');
+  const territories = { ...input.territories,
+    P1: { ...input.territories.P1, garrison: 5000, neighbors: ['E1'] },
+    E1: { ...input.territories.E1, ownerId: 'E', isOccupied: false, neighbors: ['P1'] },
+  };
+  const params = { territories, nations: input.nations, relations: { [key]: { ...getOrCreateRelation({}, 'P', 'E'), truceUntilTick: 200 } }, wars: [], movements: [], playerNationId: 'P', moveRatio: 1, tick: 20, gameMode: input.gameMode, newsEvents: [], speed: 0 as const, forceDeclareWar: true };
+  const single = executeArmyMoveDomain({ ...params, fromId: 'P1', toId: 'E1' });
+  const batch = executeBatchArmyMoveDomain({ ...params, sourceIds: ['P1'], toId: 'E1' });
+  assert.match(single.toastMessage || '', /ateşkes/i);
+  assert.match(batch.toastMessage || '', /ateşkes/i);
+  assert.equal(single.wars, undefined);
+  assert.equal(batch.wars, undefined);
+});

@@ -13,6 +13,8 @@ import {
 import {
   applyConquestDiplomaticPenalty,
   calculateProjectedPeaceAE,
+  isDefensivePeaceWinner,
+  PEACE_TRUCE_TICKS,
   evaluateWorldCoalitionAt100AE,
   purgeEliminatedNationDiplomacy,
 } from "../core/diplomacyHelpers";
@@ -319,6 +321,7 @@ export function resolvePeaceDealDomain(params: {
       isFullAnnex: fullAnnex,
       demandVassal: false,
       conquerorNation: nextNations[playerNationId],
+      isDefensiveWar: isDefensivePeaceWinner(war, playerNationId),
     });
     if (aeCalc.adjustedGain > 0 && nextNations[playerNationId]) {
       nextNations[playerNationId] = {
@@ -382,6 +385,7 @@ export function resolvePeaceDealDomain(params: {
       isFullAnnex: false,
       demandVassal: true,
       conquerorNation: nextNations[playerNationId],
+      isDefensiveWar: isDefensivePeaceWinner(war, playerNationId),
     });
     if (aeCalc.adjustedGain > 0 && nextNations[playerNationId]) {
       nextNations[playerNationId] = {
@@ -450,7 +454,7 @@ export function resolvePeaceDealDomain(params: {
   }
 
   sound.playTreaty();
-  applyCoalitionTruces(workingRelations, playerSideIds, enemySideIds, tick + 90);
+  applyCoalitionTruces(workingRelations, playerSideIds, enemySideIds, tick + PEACE_TRUCE_TICKS);
 
   const remainingWars = wars.filter((w) => w.id !== warId);
   const { nextMovements, nextBattles } = cancelPostPeaceHostileOperations(

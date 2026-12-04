@@ -127,6 +127,9 @@ export function executeArmyMoveDomain(params: {
   const alreadyAtWarWithTarget = Boolean(
     isForeign && isAtWar(wars, playerNationId, toT.ownerId)
   );
+  if (forceDeclareWar && isForeign && !alreadyAtWarWithTarget && (relWithTarget?.truceUntilTick ?? 0) > tick) {
+    return { toastMessage: `Ateşkes devam ediyor (${relWithTarget!.truceUntilTick - tick} gün kaldı); savaş açılamaz.` };
+  }
 
   // AoH3 Rule: Cannot march into a neutral foreign nation's territory without declaring war first!
   if (
@@ -279,7 +282,9 @@ export function executeArmyMoveDomain(params: {
       playerNationId,
       toT.ownerId,
       relations,
-      nations
+      nations,
+      undefined,
+      tick
     );
 
     const defAllyNames = resolution.defensiveAlliesCalled
@@ -652,6 +657,9 @@ export function executeBatchArmyMoveDomain(params: {
   const alreadyAtWarWithTarget = Boolean(
     isForeign && isAtWar(wars, playerNationId, toT.ownerId)
   );
+  if (forceDeclareWar && isForeign && !alreadyAtWarWithTarget && (relWithTarget?.truceUntilTick ?? 0) > tick) {
+    return { toastMessage: `Ateşkes devam ediyor (${relWithTarget!.truceUntilTick - tick} gün kaldı); savaş açılamaz.` };
+  }
 
   const allowRouteWar = alreadyAtWarWithTarget || forceDeclareWar;
   const destIsCoastal = Boolean(toT.isCoastal || isTerritoryCoastal(toT));
@@ -843,7 +851,9 @@ export function executeBatchArmyMoveDomain(params: {
       playerNationId,
       toT.ownerId,
       relations,
-      nations
+      nations,
+      undefined,
+      tick
     );
     const defAllyNames = resolution.defensiveAlliesCalled
       .map((id) => nations[id]?.name)

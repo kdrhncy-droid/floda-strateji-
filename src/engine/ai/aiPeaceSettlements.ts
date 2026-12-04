@@ -13,6 +13,8 @@ import {
 import {
   applyConquestDiplomaticPenalty,
   calculateProjectedPeaceAE,
+  isDefensivePeaceWinner,
+  PEACE_TRUCE_TICKS,
   purgeEliminatedNationDiplomacy,
 } from '../core/diplomacyHelpers';
 import {
@@ -111,7 +113,7 @@ export function evaluateAiVsAiPeaceSettlement(params: {
       const exRel = getOrCreateRelation(nextRelations, aId, dId);
       nextRelations[tKey] = {
         ...exRel,
-        truceUntilTick: Math.max(exRel.truceUntilTick || 0, nextTick + 140),
+        truceUntilTick: Math.max(exRel.truceUntilTick || 0, nextTick + PEACE_TRUCE_TICKS),
       };
     }
   }
@@ -250,6 +252,7 @@ export function evaluateAiVsAiPeaceSettlement(params: {
           demandedTerritoryIds: trialIds,
           isFullAnnex: trialFullAnnex,
           conquerorNation: winner,
+          isDefensiveWar: isDefensivePeaceWinner(aiLedWar, winner.id),
         });
         if (
           aeTrial.projectedTotal <= maxDesiredAE ||
@@ -391,6 +394,7 @@ export function evaluateAiVsAiPeaceSettlement(params: {
       demandedTerritoryIds: winnerDemandedIds,
       isFullAnnex,
       conquerorNation: winner,
+      isDefensiveWar: isDefensivePeaceWinner(aiLedWar, winner.id),
     });
 
     const stillOwnedByLoser = Object.values(workingTerrs).filter(
@@ -678,6 +682,7 @@ export function buildEnemyPeaceDictateOffer(params: {
       demandedTerritoryIds: trialIds,
       isFullAnnex: isTrialFull,
       conquerorNation: winner,
+      isDefensiveWar: isDefensivePeaceWinner(war, winnerNationId),
     });
     if (annexedIds.length === 0 || aeCalc.projectedTotal <= maxDesiredAE) {
       annexedIds.push(cand.id);
@@ -955,6 +960,7 @@ export function applyEnemyPeaceDictateDomain(params: {
         isFullAnnex: playerEliminated,
         demandVassal: !playerEliminated && offer.vassalizePlayer,
         conquerorNation: winner,
+        isDefensiveWar: isDefensivePeaceWinner(war, offer.winnerNationId),
       });
       nextNations[offer.winnerNationId] = {
         ...winner,
@@ -979,7 +985,7 @@ export function applyEnemyPeaceDictateDomain(params: {
         const exRel = getOrCreateRelation(nextRelations, aId, dId);
         nextRelations[tKey] = {
           ...exRel,
-          truceUntilTick: Math.max(exRel.truceUntilTick || 0, tick + 120),
+          truceUntilTick: Math.max(exRel.truceUntilTick || 0, tick + PEACE_TRUCE_TICKS),
         };
       }
     }
@@ -991,7 +997,7 @@ export function applyEnemyPeaceDictateDomain(params: {
       const exRel = getOrCreateRelation(nextRelations, playerNationId, eId);
       nextRelations[tKey] = {
         ...exRel,
-        truceUntilTick: Math.max(exRel.truceUntilTick || 0, tick + 120),
+        truceUntilTick: Math.max(exRel.truceUntilTick || 0, tick + PEACE_TRUCE_TICKS),
       };
     }
   }
@@ -1009,7 +1015,7 @@ export function applyEnemyPeaceDictateDomain(params: {
       hasMilitaryAccess: true,
       hasEmbargo: false,
       embargoingNationIds: [],
-      truceUntilTick: Math.max(exOvRel.truceUntilTick || 0, tick + 180),
+      truceUntilTick: Math.max(exOvRel.truceUntilTick || 0, tick + PEACE_TRUCE_TICKS),
     };
   }
 

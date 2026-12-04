@@ -664,7 +664,10 @@ export function respondToDiplomaticOfferDomain(params: {
       ? targetWar.defenders
       : targetWar.attackers;
 
-    // Clear truces/NAP/trade with opposing war members when joining ally's war
+    if (enemySideIds.some(id => getOrCreateRelation(relations, playerNationId, id).truceUntilTick > tick)) {
+      return { toast: 'Karşı taraftaki bir devletle ateşkes devam ediyor; bu savaşa katılamazsınız.' };
+    }
+    // Clear NAP/trade with opposing war members when joining ally's war
     const nextRelations: Record<string, DiplomaticRelation> = {
       ...relations,
       [key]: {

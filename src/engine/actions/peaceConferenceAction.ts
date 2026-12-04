@@ -12,6 +12,8 @@ import {
 import {
   applyConquestDiplomaticPenalty,
   calculateProjectedPeaceAE,
+  isDefensivePeaceWinner,
+  PEACE_TRUCE_TICKS,
   evaluateWorldCoalitionAt100AE,
   purgeEliminatedNationDiplomacy,
 } from "../core/diplomacyHelpers";
@@ -131,7 +133,7 @@ export function resolvePeaceConferenceDomain(params: {
       enemySideIds,
       new Set<string>()
     );
-    applyCoalitionTruces(workingRelations, [playerNationId], enemySideIds, tick + 90);
+    applyCoalitionTruces(workingRelations, [playerNationId], enemySideIds, tick + PEACE_TRUCE_TICKS);
 
     const updatedWarList = wars
       .map((w) => {
@@ -203,7 +205,7 @@ export function resolvePeaceConferenceDomain(params: {
       enemySideIds,
       new Set<string>()
     );
-    applyCoalitionTruces(workingRelations, playerSideIds, enemySideIds, tick + 90);
+    applyCoalitionTruces(workingRelations, playerSideIds, enemySideIds, tick + PEACE_TRUCE_TICKS);
 
     const remainingWars = wars.filter((w) => w.id !== war.id);
     const { nextMovements, nextBattles } = cancelPostPeaceHostileOperations(
@@ -287,7 +289,7 @@ export function resolvePeaceConferenceDomain(params: {
       treasury: nextNations[enemyNationId].treasury + indemnity,
     };
 
-    applyCoalitionTruces(workingRelations, playerSideIds, enemySideIds, tick + 120);
+    applyCoalitionTruces(workingRelations, playerSideIds, enemySideIds, tick + PEACE_TRUCE_TICKS);
 
     const remainingWars = wars.filter((w) => w.id !== war.id);
     const { nextMovements, nextBattles } = cancelPostPeaceHostileOperations(
@@ -649,6 +651,7 @@ export function resolvePeaceConferenceDomain(params: {
     isFullAnnex: fullAnnexationAchieved && playerDemandedIds.length > 0,
     demandVassal: wantVassal,
     conquerorNation: updatedPlayer,
+    isDefensiveWar: isDefensivePeaceWinner(war, playerNationId),
   });
   if (aeCalc.adjustedGain > 0) {
     updatedPlayer = {
@@ -672,7 +675,7 @@ export function resolvePeaceConferenceDomain(params: {
     workingRelations = penaltyRes.updatedRelations;
   }
 
-  applyCoalitionTruces(workingRelations, playerSideIds, enemySideIds, tick + 120);
+  applyCoalitionTruces(workingRelations, playerSideIds, enemySideIds, tick + PEACE_TRUCE_TICKS);
 
   let remainingWars = wars.filter((w) => w.id !== war.id);
   if (fullAnnexationAchieved) {
