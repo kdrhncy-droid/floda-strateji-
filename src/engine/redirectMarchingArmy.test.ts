@@ -41,3 +41,31 @@ test('neutral access is required for transit and enemy provinces cannot be cross
   assert.equal(redirectMarchingArmy({ ...base, territories: hostileT, targetId: 'F' }).movement, undefined);
   assert.equal(redirectMarchingArmy({ ...base, movement: { ...movement, toTerritoryId: 'E', isAttack: true }, targetId: 'Z' }).movement, undefined);
 });
+
+test('reversal preserves the exact position, army identity and legal return path', () => {
+  const reversed = redirectMarchingArmy({ ...base, targetId: 'X' }).movement!;
+  assert.equal(reversed.fromTerritoryId, 'Y');
+  assert.equal(reversed.toTerritoryId, 'X');
+  assert.equal(reversed.progress, 55);
+  assert.equal(reversed.finalDestinationId, 'X');
+  assert.deepEqual(reversed.routeQueue, []);
+  assert.equal(reversed.id, movement.id);
+  assert.equal(reversed.troops, movement.troops);
+  assert.deepEqual(reversed.units, movement.units);
+  const t = { ...territories, E: city('E', 'B', ['X']), X: city('X', 'A', ['Y', 'E']) };
+  const attack = { ...movement, toTerritoryId: 'E', progress: 30, isAttack: true };
+  const escape = redirectMarchingArmy({ ...base, movement: attack, territories: t, targetId: 'X' }).movement!;
+  assert.equal(escape.progress, 70); assert.equal(escape.toTerritoryId, 'X'); assert.equal(escape.isAttack, false);
+  assert.equal(redirectMarchingArmy({ ...base, movement: { ...attack, fromCoords: [0, 0] }, territories: t, targetId: 'X' }).movement, undefined);
+});
+
+test('AI can turn an attacking army around to defend a nearby besieged city', () => {
+  const siege = { territoryId: 'Z', attackerId: 'B', defenderId: 'A', attackerTroops: 3000, attackerUnits: { infantry: 3000, armor: 0, airDrone: 0 }, progress: 30, wallIntegrity: 80, startedTick: 1 };
+  const t = { ...territories, X: city('X', 'A', ['Y', 'Z', 'E']), E: city('E', 'B', ['X']), Z: { ...city('Z', 'A', ['X']), siege } };
+  const attack = { ...movement, toTerritoryId: 'E', progress: 30, isAttack: true, finalDestinationId: 'E', routeQueue: [] };
+  const result = redirectAiSiegeRelief({ movements: [attack], territories: t, nations, relations: {}, wars: [war], navalFleets: [], humanNationIds: ['B'] });
+  assert.equal(result[0].toTerritoryId, 'X');
+  assert.equal(result[0].progress, 70);
+  assert.deepEqual(result[0].routeQueue, ['Z']);
+  assert.equal(result[0].finalDestinationId, 'Z');
+});

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Territory } from '../src/types/game';
+import { rotateToPlayIfNeeded } from './helpers/orientation';
 
 test('march redirect through the real store and simulation preserves soldiers in Chromium', async ({ page }) => {
   await page.goto('/');
@@ -25,8 +26,8 @@ test('march redirect through the real store and simulation preserves soldiers in
 });
 
 test('player selects a marching army on the map and assigns a new destination', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'Desktop map geometry and mouse interaction are covered here.');
   await page.goto('/');
+  await rotateToPlayIfNeeded(page);
   const skip = page.getByTestId('skip-boot-splash');
   if (await skip.isVisible({ timeout: 4000 }).catch(() => false)) await skip.click();
   const info = await page.evaluate(async () => {
@@ -36,6 +37,8 @@ test('player selects a marching army on the map and assigns a new destination', 
     useGameStore.getState().setSpeed(0);
     return { player: useGameStore.getState().playerNationId };
   });
+  const guide = page.getByRole('button', { name: 'Rehberi kapat' });
+  if (await guide.isVisible().catch(() => false)) await guide.click();
   const canvas = page.getByTestId('world-map-container').locator('canvas').first();
   await expect(canvas).toBeVisible({ timeout: 30000 });
   const zoom = page.getByTestId('aoh3-minimap-hud').getByRole('button', { name: 'Haritayı yakınlaştır' });
@@ -69,10 +72,12 @@ test('player selects a marching army on the map and assigns a new destination', 
     useGameStore.setState({ movements: [{ id: 'browser-march', ownerId: player, fromTerritoryId: cap.id, toTerritoryId: cap.id, fromCoords: cap.centroid, toCoords: cap.centroid, troops: 4000, units: { infantry: 3000, armor: 1000, airDrone: 0 }, progress: 35, isAttack: false }] });
     return { start, end: toScreen(target.centroid), targetId: target.id, currentStopId: cap.id };
   }, info.player);
-  await page.mouse.click(coords.start.x, coords.start.y);
+  if (isMobile) await page.touchscreen.tap(coords.start.x, coords.start.y);
+  else await page.mouse.click(coords.start.x, coords.start.y);
   await expect(page.getByTestId('army-hud-redirect-btn')).toBeVisible();
   await page.getByTestId('army-hud-redirect-btn').click();
-  await page.mouse.click(coords.end.x, coords.end.y);
+  if (isMobile) await page.touchscreen.tap(coords.end.x, coords.end.y);
+  else await page.mouse.click(coords.end.x, coords.end.y);
   const result = await page.evaluate(async () => {
     const path = '/src/store/useGameStore.ts';
     const { useGameStore } = await import(/* @vite-ignore */ path);
@@ -82,7 +87,8 @@ test('player selects a marching army on the map and assigns a new destination', 
   expect(result.progress).toBe(35);
   expect(result.troops).toBe(4000);
 
-  // A subsequent right-click must use the latest selection and cancel the queued route.
+  // Right-click is desktop-only; mobile uses the explicit target-selection button.
+  if (isMobile) return;
   await page.mouse.click(coords.start.x, coords.start.y, { button: 'right' });
   const afterRightClick = await page.evaluate(async () => {
     const path = '/src/store/useGameStore.ts';

@@ -155,7 +155,7 @@ export function dispatchOnlineGameAction(params: {
         if (!movement) return { error: 'Ordu artık hareket halinde değil.' };
         const result = redirectMarchingArmy({ movement, ownerId: playerNationId, targetId: action.targetId, territories: w.territories, nations: w.nations, relations: w.relations, wars: w.wars, navalFleets: w.navalFleets });
         if (!result.movement) return { error: result.error };
-        applyPatch({ movements: w.movements.map(m => m.id === movement.id ? result.movement! : m), toast: 'Yeni rota mevcut geçişten sonra uygulanacak.' });
+        applyPatch({ movements: w.movements.map(m => m.id === movement.id ? result.movement! : m), toast: 'Orduya yeni rota verildi.' });
         break;
       }
       case 'ARMY_MOVE': {
