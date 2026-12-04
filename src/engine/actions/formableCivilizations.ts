@@ -310,6 +310,7 @@ function buildFormedNationAndTerritories(params: {
     name: civ.name,
     flagCode: civ.newFlagCode,
     color: civ.newColor,
+    defaultMapColor: undefined,
     capitalTerritoryId: nextCapitalId,
     formedCivilizationId: civ.id,
     completedCivilizationIds: nextCompleted,

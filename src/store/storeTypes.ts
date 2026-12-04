@@ -311,6 +311,7 @@ export interface GameStoreState {
   offerLandPurchase: (territoryId: string) => void;
   issueProvinceUltimatum: (territoryId: string) => void;
   applyBattleOutcome: (finalBattle: TacticalBattleState) => void;
+  setPlayerNationColor: (color: string | null) => void;
   peaceDeal: (warId: string, dealType: PeaceDealType) => void;
   callAllyToWar: (warId: string, allyNationId: string) => void;
   resolvePeaceConference: (request: PeaceConferenceRequest) => void;

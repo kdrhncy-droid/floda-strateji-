@@ -11,7 +11,7 @@ import {
   WarAnnouncement,
   WorldNewsEvent,
 } from '../../types/game';
-import { findHostileSeaControlFleet } from '../navalFleetEngine';
+import { computeOffshorePortAnchor, findHostileSeaControlFleet } from '../navalFleetEngine';
 import {
   adjustAggressiveExpansionGain,
   formatGameDate,
@@ -27,6 +27,7 @@ import {
 import {
   canCrossBySeaWithoutViolatingNeutralLand,
   findArmyRouteAStar,
+  findNavalSeaRoute,
   findCorridorTransitNationsAStar,
   sphericalDegDist,
 } from '../pathfindingEngine';
@@ -146,7 +147,7 @@ export function executeArmyMoveDomain(params: {
     };
   }
 
-  const route = findArmyRouteAStar({
+  let route = findArmyRouteAStar({
     fromId,
     toId,
     moverNationId: playerNationId,
@@ -157,6 +158,34 @@ export function executeArmyMoveDomain(params: {
     navalFleets,
     allowTargetWarDeclaration: alreadyAtWarWithTarget || forceDeclareWar,
   });
+
+  let expeditionWaypoints: [number, number][] | undefined;
+  if ((!route.reachable || route.hops.length === 0) && isTerritoryCoastal(fromT)) {
+    const start = computeOffshorePortAnchor(fromT, territories);
+    const departureBlocked = Boolean(findHostileSeaControlFleet({ fromCoords: fromT.centroid, toCoords: start, fromTerritory: fromT, moverNationId: playerNationId, navalFleets, wars }));
+    const ports = isTerritoryCoastal(toT) ? [toT] : Object.values(territories)
+      .filter((t) => t.id !== fromId && !t.rebelHeld && isTerritoryCoastal(t) && canMaintainStationedArmy({ armyOwnerId: playerNationId, hostOwnerId: t.ownerId, nations, relations, wars }))
+      .sort((a, b) => sphericalDegDist(a.centroid, toT.centroid) - sphericalDegDist(b.centroid, toT.centroid))
+      .slice(0, 16);
+    if (!departureBlocked) for (const port of ports) {
+      const onward = port.id === toId ? [] : findArmyRouteAStar({ fromId: port.id, toId, moverNationId: playerNationId, territories, nations, relations, wars, navalFleets, allowTargetWarDeclaration: alreadyAtWarWithTarget || forceDeclareWar }).hops;
+      if (port.id !== toId && (!onward.length || onward[onward.length - 1] !== toId)) continue;
+      const end = computeOffshorePortAnchor(port, territories);
+      const seaRoute = findNavalSeaRoute({ fromCoords: start, toCoords: end, fromId, toId: port.id, moverNationId: playerNationId, territories, nations, relations, wars });
+      if (!seaRoute?.length) continue;
+      let previous = start;
+      const blocked = seaRoute.some((point) => {
+        const enemy = findHostileSeaControlFleet({ fromCoords: previous, toCoords: point, moverNationId: playerNationId, navalFleets, wars });
+        previous = point;
+        return Boolean(enemy);
+      });
+      if (!blocked) {
+        expeditionWaypoints = [start, ...seaRoute];
+        route = { reachable: true, hops: [port.id, ...onward] };
+        break;
+      }
+    }
+  }
 
   if (!route.reachable || route.hops.length === 0) {
     if (isForeign) {
@@ -405,7 +434,7 @@ export function executeArmyMoveDomain(params: {
     [fromId]: updatedFromTerritory,
   };
 
-  const firstHopIsNaval = !(fromT.neighbors || []).includes(firstHopId);
+  const firstHopIsNaval = Boolean(expeditionWaypoints) || !(fromT.neighbors || []).includes(firstHopId);
 
   let workingMovements: ArmyMovement[] = [
     ...movements,
@@ -417,6 +446,7 @@ export function executeArmyMoveDomain(params: {
       routeQueue: remainingHops,
       finalDestinationId: toId,
       isNaval: firstHopIsNaval,
+      ...(expeditionWaypoints ? { fromCoords: fromT.centroid, toCoords: expeditionWaypoints[0], expeditionWaypoints: expeditionWaypoints.slice(1) } : {}),
       troops: sendTroops,
       units: sentUnits,
       progress: 0,

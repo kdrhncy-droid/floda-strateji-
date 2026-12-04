@@ -573,6 +573,10 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
     );
   };
 
+  const automaticCandidates = budgetInfo.capitalMainlandControlled && warBalanceScore < PEACE_TERRITORY_DEMAND_MIN_SCORE
+    ? claimableEnemyProvinces.filter((t) => budgetInfo.enemyMainlandTerritoryIds.includes(t.id))
+    : claimableEnemyProvinces;
+
   const handleSuggestNearest = () => {
     if (!canDemandTerritory) {
       sound.playClick();
@@ -580,7 +584,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
     }
     sound.playClick();
     const suggested = suggestBorderNearestPeaceProvinces({
-      claimableEnemyProvinces,
+      claimableEnemyProvinces: automaticCandidates,
       allTerritories: territories,
       playerNationId,
       playerSideIds,
@@ -605,8 +609,8 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
       pickBudgetFittingPeaceProvinces({
         claimableEnemyProvinces:
           playerOccupiedEnemyProvinces.length > 0
-            ? playerOccupiedEnemyProvinces
-            : claimableEnemyProvinces,
+            ? playerOccupiedEnemyProvinces.filter((t) => automaticCandidates.some((candidate) => candidate.id === t.id))
+            : automaticCandidates,
         playerSideIds: [playerNationId],
         victorNation: playerNation,
         enemyNation,
@@ -624,13 +628,13 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
       return;
     }
     sound.playClick();
-    if (canFullAnnexUnconditionally || fullEnemyCost <= availableBudget) {
+    if (canFullAnnexUnconditionally || (automaticCandidates.length === claimableEnemyProvinces.length && fullEnemyCost <= availableBudget)) {
       setSelectedTerritoryIds(provinceEntries.map((p) => p.territory.id));
       setDemandVassal(false);
     } else {
       setSelectedTerritoryIds(
         suggestBorderNearestPeaceProvinces({
-          claimableEnemyProvinces,
+          claimableEnemyProvinces: automaticCandidates,
           allTerritories: territories,
           playerNationId,
           playerSideIds,

@@ -24,6 +24,9 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
     dateLabel: 'Aralık 2026',
     isCurrent: true,
     highlights: [
+      'Denizden Ordu Sevki: Kıyıdan erişilemeyen kıyı veya iç bölge hedefine ordu güvenli deniz rotasını ve gerekirse dost limandan kara yolunu izleyebilir; düşman deniz hâkimiyeti veya kapanan boğaz ilerlemeyi durdurur, çıkarma ablukası kuralları korunur.',
+      'Tam İlhakta Deniz Ganimeti: Tamamen ilhak edilen ülkenin ele geçirilen limanında hareketsiz ve muharebede olmayan filosunun gemilerinin yarısı (aşağı yuvarlanır) limanı alan ülkeye geçer, kalanlar dağıtılır. Açık denizdeki gemiler ganimet olmaz.',
+      'Ülke Rengi: Devlet özeti üzerinden kendi harita renginizi seçebilir veya varsayılan kimlik rengine dönebilirsiniz; seçim kayıtta saklanır.',
       'Ana Kara Barışı: %90 toprak skoruna alternatif olarak düşman başkenti ve bağlı ana karasının en az %75’i kontrol edildiğinde bütçeyle sınırlı toprak talebi açılır. Hızlı ve YZ taleplerinde bu alternatif sömürgeleri otomatik seçmez; tam ilhak için mevcut koşullar geçerlidir. Eski kayıtlarda önceden taşınmış başkent tespit edilemeyebilir.',
       'Medeniyet Şartları: Geçici işgaller kalıcı sahiplikten ayrı gösterilir; şekillendirmeyi engelleyen hazine ve diğer tüm koşullar ekranda açıklanır.',
       'Başlangıçta Agresif Genişleme: Yeni senaryolarda devletler geçmiş fetih cezası eklenmeden sıfır agresif genişleme ile başlar. Savaş ilanı ve fetih gibi oyun içi eylemler artışa yol açmaya devam eder; eski kayıtlar değiştirilmez.',

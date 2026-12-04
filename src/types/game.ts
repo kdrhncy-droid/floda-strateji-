@@ -867,6 +867,8 @@ export interface Nation {
   name: string;
   flagCode: string;
   color: string;
+  /** Identity color before player customization, stored in saves. */
+  defaultMapColor?: string;
   capitalTerritoryId: string;
   ideology: IdeologyId;
   treasury: number;
@@ -1033,6 +1035,8 @@ export interface ArmyMovement {
   fromCoords?: [number, number];
   toCoords?: [number, number];
   targetSeaName?: string;
+  /** Remaining open-water points for a port-to-port land army expedition. */
+  expeditionWaypoints?: [number, number][];
   sourceSeaArmyId?: string;
   targetSeaArmyId?: string;
   /** Only true for explicit merge/gather actions; normal movements stay as separate stacks on arrival */

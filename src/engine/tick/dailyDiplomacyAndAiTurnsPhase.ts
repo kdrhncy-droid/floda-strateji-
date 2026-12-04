@@ -1,3 +1,4 @@
+import { captureAnnexedPortFleets } from '../annexedNavalSpoils';
 import type { DiplomaticEnvoy } from '../../types/game';
 import {
   getOrCreateRelation,
@@ -245,6 +246,9 @@ export function runDailyDiplomacyAndAiTurnsPhase(ctx: TickContext): void {
       hasActiveIncomingOffer: ctx.nextIncomingOffers.length >= 6,
     });
 
+    if (batchRes.updatedNations && batchRes.updatedTerritories) {
+      ctx.nextNavalFleets = captureAnnexedPortFleets({ beforeNations: ctx.nextNations, afterNations: batchRes.updatedNations, beforeTerritories: ctx.nextTerritories, afterTerritories: batchRes.updatedTerritories, fleets: ctx.nextNavalFleets, battles: ctx.nextNavalBattles });
+    }
     if (batchRes.updatedNations) {
       ctx.nextNations = batchRes.updatedNations;
       ctx.nationsCloned = true;

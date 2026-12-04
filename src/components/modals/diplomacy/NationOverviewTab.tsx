@@ -1,3 +1,4 @@
+import { useGameStore } from '../../../store/useGameStore';
 import { INCITE_REBELLION_ENABLED } from '../../../engine/rebellionSettings';
 import React from 'react';
 import {
@@ -148,6 +149,7 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
     Math.min(100, Math.round(summary.nation.aggressiveExpansion))
   );
 
+  const setPlayerNationColor = useGameStore((s) => s.setPlayerNationColor);
   const estRegiments = Math.max(0, Math.round(summary.totalArmy / 1000));
   const estRegimentCap = Math.max(
     15,
@@ -282,6 +284,14 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
 
   return (
     <div data-testid="nation-overview-tab" className="space-y-3">
+      {isPlayerNation && (
+        <section className="flex flex-wrap items-center gap-3 rounded-xl border border-[#483a29] bg-[#17120e] p-2.5 text-xs text-[#e8d7b5]">
+          <label className="flex items-center gap-2 font-bold">Ülke harita rengi
+            <input aria-label="Ülke harita rengi" type="color" value={/^#[0-9a-f]{6}$/i.test(summary.nation.color) ? summary.nation.color : '#777777'} onChange={(event) => setPlayerNationColor(event.target.value)} className="h-8 w-12 cursor-pointer rounded border border-[#caa15a] bg-transparent" />
+          </label>
+          <button type="button" onClick={() => setPlayerNationColor(null)} className="min-h-[34px] rounded-lg border border-[#705b3c] px-3 font-bold hover:bg-[#30251a]">Varsayılana dön</button>
+        </section>
+      )}
       {/* Live Reigning Ruler, Skills, Heir & Dynasty Chronicle */}
       <RulerDynastyCard
         nation={summary.nation}

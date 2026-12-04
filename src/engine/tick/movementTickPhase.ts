@@ -14,7 +14,7 @@ import {
   classifyTerritoryTraversal,
   sphericalDegDist,
 } from '../pathfindingEngine';
-import { checkStraitMilitaryBlockade } from '../straitsAndTradeEngine';
+import { checkNavalStraitPassage, checkStraitMilitaryBlockade } from '../straitsAndTradeEngine';
 import { addUnitCompositions, scaleUnits } from '../core/unitHelpers';
 import {
   evacuateInvalidStationedArmies,
@@ -32,6 +32,7 @@ import { getProvinceWeather } from '../seasonalWeatherEngine';
 import {
   computeBlockadeLandingDevastation,
   findBlockadingEnemyFleetForCoast,
+  findHostileSeaControlFleet,
 } from '../navalFleetEngine';
 import { computeUnitWeightedPower, TickContext } from './tickContext';
 
@@ -465,6 +466,23 @@ export function runMovementTickPhase(ctx: TickContext): void {
   }
 
   for (const mv of arrived) {
+    if (mv.expeditionWaypoints && mv.toCoords) {
+      const [nextPoint, ...remaining] = mv.expeditionWaypoints;
+      if (nextPoint) {
+        const blocker = findHostileSeaControlFleet({ fromCoords: mv.toCoords, toCoords: nextPoint, moverNationId: mv.ownerId, navalFleets: ctx.nextNavalFleets, wars: ctx.nextWars });
+        const strait = checkNavalStraitPassage({ fromCoords: mv.toCoords, toCoords: nextPoint, moverNationId: mv.ownerId, territories: ctx.nextTerritories, nations: ctx.nextNations, relations: ctx.nextRelations, wars: ctx.nextWars });
+        if (blocker || !strait.allowed) {
+          ctx.nextSeaArmies.push({ id: `sea_${mv.id}`, ownerId: mv.ownerId, name: resolveSeaRegionName(mv.toCoords), coords: mv.toCoords, troops: mv.troops, units: mv.units, anchorCoastId: mv.fromTerritoryId });
+          if (mv.ownerId === playerNationId) ctx.toasts.push(`${blocker?.name || 'Boğaz kontrolü'} deniz yolunu kapattı; ordu denizde bekliyor.`);
+        } else {
+          ctx.nextMovements.push({ ...mv, fromCoords: mv.toCoords, toCoords: nextPoint, expeditionWaypoints: remaining, progress: 0 });
+        }
+        continue;
+      }
+      // The last open-water point is followed by the actual coastal landing.
+      ctx.nextMovements.push({ ...mv, fromCoords: mv.toCoords, toCoords: undefined, expeditionWaypoints: undefined, progress: 0 });
+      continue;
+    }
     // Naval arrival onto open sea coordinates -> Station / merge SeaArmy or resolve naval clash!
     if (mv.toCoords) {
       const destCoords = mv.toCoords;
