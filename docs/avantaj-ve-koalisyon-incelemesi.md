@@ -1,5 +1,7 @@
 # Avantaj puanı ve koalisyon incelemesi
 
+> Güncelleme: Aşağıdaki inceleme önceki durumu anlatır. Yeni uygulamada oyuncu ve YZ her tamamlanan teknoloji için 1, açık teknolojilerin toplamı 5’in katına ulaştığında 1 ek puan alır; eski teknolojilere geriye dönük puan verilmez. 100 agresiflikte uygun bağımsız devletler en fazla iki eyalet komşuluk adımı içinde bölgesel koalisyona katılabilir; ateşkesler korunur ve hedefle aynı mevcut savaşta bulunanlar yeni karşıt savaşa eklenmez. Uygun üye yoksa savaş açılmaz; günlük kontrolde yeniden değerlendirilir. Bu denge tercihleri uzun süreli simülasyonla henüz doğrulanmamıştır.
+
 Kod incelemesidir; uzun süreli simülasyon veya gerçek cihazda oynanış testi yapılmamıştır.
 
 ## Teknoloji avantajları

@@ -1217,7 +1217,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                         : "text-[#e0b86e]"
                     }`}
                   />
-                  <span>Agresiflik &amp; Dünya Koalisyonu Etkisi</span>
+                  <span>Agresiflik &amp; Bölgesel Koalisyon Etkisi</span>
                 </span>
                 <span className="font-mono-num text-[11px] font-extrabold">
                   Mevcut {Math.round(peaceAE.currentAE)} + Talep{" "}
@@ -1259,7 +1259,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
               <div className="text-[10.5px] leading-snug">
                 {peaceAE.triggersCoalition ? (
                   <span className="font-extrabold text-rose-200">
-                    TEHLİKE: Bu barış talebi agresifliği 100&apos;e ulaştırır — DÜNYA KOALİSYONU tüm devletlerle size savaş ilan eder!
+                    TEHLİKE: Agresiflik 100’e ulaşırsa yakın ve uygun devletler koalisyon savaşı açabilir; ateşkesler korunur.
                   </span>
                 ) : peaceAE.projectedTotal >= 75 ? (
                   <span className="text-amber-200">
@@ -1267,7 +1267,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                   </span>
                 ) : (
                   <span className="text-[#b8a990]">
-                    100 puana ulaşan ülkeye karşı Dünya Koalisyonu savaş açar.
+                    100 puanda uygun yakın devletler koalisyon kurabilir; ateşkesi olanlar katılmaz.
                   </span>
                 )}
               </div>

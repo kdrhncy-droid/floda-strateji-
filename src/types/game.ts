@@ -880,7 +880,7 @@ export interface Nation {
   budget: BudgetAllocation;
   aggressiveExpansion: number; // 0-100 (triggers coalitions > 50)
   unlockedTechs: string[];
-  techAdvantagePoints?: number; // Unspent civilization/technology advantage points (+1 per completed tech)
+  techAdvantagePoints?: number; // Unspent civilization/technology advantage points (+1 per completed tech, +1 extra at every fifth unlocked tech)
   techAdvantages?: Partial<Record<TechAdvantageId, number>>; // 0..5 tier per advantage
   /** AoH3 Civilization Legacy Points (Medeniyet Mirası Puanı) accumulated monthly from monuments, museums, palace & prestige */
   legacyPoints?: number;

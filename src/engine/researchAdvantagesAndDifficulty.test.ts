@@ -685,3 +685,16 @@ test('computeTechPrerequisiteChain, startResearchRouteDomain, and computeGameTic
   assert.equal(clearedPatch.nations!.PLAYER.activeResearch?.techId, 'mil_3');
 });
 
+
+test('technology advantage milestone rewards are shared and not retroactive', async () => {
+  const { getTechCompletionAdvantageReward } = await import('./researchAndAdvantagesEngine');
+  assert.deepEqual([1, 4, 5, 6, 10].map(getTechCompletionAdvantageReward), [1, 1, 2, 1, 2]);
+  const prior = ['mil_2', 'mil_3', 'adm_1', 'dip_1'];
+  const research = { techId: 'eco_1', progress: 219.9, totalCost: 220, startedTick: 0 };
+  const player = makeTestNation({ id: 'PLAYER', unlockedTechs: prior, activeResearch: research });
+  const ai = makeTestNation({ id: 'AI', capitalTerritoryId: 'P2', unlockedTechs: prior, activeResearch: { ...research, techId: 'mil_1' } });
+  const result = computeGameTick({ tick: 6, hour: 23, speed: 1, settings: DEFAULT_GAME_SETTINGS, gameMode: 'EMPIRES_1440', campaignDifficulty: 'NORMAL', playerNationId: 'PLAYER', nations: { PLAYER: player, AI: ai }, territories: { P1: makeTestTerritory({ id: 'P1', ownerId: 'PLAYER' }), P2: makeTestTerritory({ id: 'P2', ownerId: 'AI' }) }, relations: {}, wars: [], battles: [], movements: [], seaArmies: [], newsEvents: [], diplomaticEnvoys: [] });
+  assert.equal(result.nations.PLAYER.techAdvantagePoints, 2);
+  assert.match(result.newsEvents.find(e => e.title.includes('Bilimsel Atılım'))?.description || '', /\+2 Teknoloji Avantaj Puanı/);
+  assert.equal((result.nations.AI.techAdvantagePoints ?? 0) + Object.values(result.nations.AI.techAdvantages || {}).reduce((a, b) => a + (b || 0), 0), 2);
+});

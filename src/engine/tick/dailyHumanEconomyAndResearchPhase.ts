@@ -16,6 +16,7 @@ import {
 import {
   computeTechAdvantageModifiers,
   computeTechResearchCost,
+  getTechCompletionAdvantageReward,
 } from '../researchAndAdvantagesEngine';
 import type { TickContext } from './tickContext';
 
@@ -213,7 +214,8 @@ export function runDailyHumanEconomyAndResearchPhase(ctx: TickContext): void {
         );
         delete researchProgressByTech[activeProj.techId];
         activeProj = null;
-        nextTechAdvantagePoints += 1;
+        const advantageReward = getTechCompletionAdvantageReward(unlockedTechs.length);
+        nextTechAdvantagePoints += advantageReward;
         if (humanId === playerNationId) {
           ctx.sounds.push('TREATY');
         }
@@ -265,14 +267,14 @@ export function runDailyHumanEconomyAndResearchPhase(ctx: TickContext): void {
         }
 
         const completionMsg = routeChainedName
-          ? `Araştırma Tamamlandı: ${techName}! Rota devam ediyor → Sıradaki: ${routeChainedName}.`
+          ? `Araştırma Tamamlandı: ${techName}! +${advantageReward} Teknoloji Avantaj Puanı. Rota devam ediyor → Sıradaki: ${routeChainedName}.`
           : techDef?.branch === 'MILITARY'
           ? autoChainedName
-            ? `Araştırma Tamamlandı: ${techName}! +1 Teknoloji Avantaj Puanı kazandınız. Sıradaki proje otomatik başladı: ${autoChainedName}.`
-            : `Araştırma Tamamlandı: ${techName}! +1 Teknoloji Avantaj Puanı kazandınız ve yeni askeri birlikler açıldı.`
+            ? `Araştırma Tamamlandı: ${techName}! +${advantageReward} Teknoloji Avantaj Puanı kazandınız. Sıradaki proje otomatik başladı: ${autoChainedName}.`
+            : `Araştırma Tamamlandı: ${techName}! +${advantageReward} Teknoloji Avantaj Puanı kazandınız ve yeni askeri birlikler açıldı.`
           : autoChainedName
-          ? `Araştırma Tamamlandı: ${techName}! +1 Teknoloji Avantaj Puanı kazandınız. Sıradaki proje otomatik başladı: ${autoChainedName}.`
-          : `Araştırma Tamamlandı: ${techName}! +1 Teknoloji Avantaj Puanı kazandınız.`;
+          ? `Araştırma Tamamlandı: ${techName}! +${advantageReward} Teknoloji Avantaj Puanı kazandınız. Sıradaki proje otomatik başladı: ${autoChainedName}.`
+          : `Araştırma Tamamlandı: ${techName}! +${advantageReward} Teknoloji Avantaj Puanı kazandınız.`;
         if (humanId === playerNationId) {
           ctx.toasts.push(completionMsg);
         }
@@ -283,7 +285,7 @@ export function runDailyHumanEconomyAndResearchPhase(ctx: TickContext): void {
             dateStr: formatGameDate(nextTick, gameMode),
             type: 'REFORM' as const,
             title: `Bilimsel Atılım: ${techName}`,
-            description: `${pNation.name}, "${techName}" araştırmasını tamamladı ve +1 Teknoloji Avantaj Puanı kazandı.`,
+            description: `${pNation.name}, "${techName}" araştırmasını tamamladı ve +${advantageReward} Teknoloji Avantaj Puanı kazandı.`,
           },
           ...ctx.nextNewsEvents,
         ].slice(0, 60);

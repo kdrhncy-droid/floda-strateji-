@@ -202,6 +202,7 @@ export const TechAdvantagesSection: React.FC<TechAdvantagesSectionProps> = ({
 
   return (
     <div className="space-y-2" data-testid="tech-advantages-section">
+      <p className="text-[10px] text-[#b8a990]">Her teknoloji +1 puan; tamamlanan her 5. teknolojide +1 ek puan.</p>
       {/* Compact Header Plaque */}
       <div className="rounded-lg bg-[#14100c] border border-[#caa15a]/40 px-3 py-2 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">

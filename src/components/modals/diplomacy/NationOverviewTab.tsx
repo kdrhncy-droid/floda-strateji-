@@ -344,10 +344,10 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
           </div>
           <div className="text-[10px] text-[#b2a58f] leading-snug">
             {coalitionActive
-              ? 'DÜNYA KOALİSYONU AKTİF! Agresiflik 100 eşiğine ulaştı.'
+              ? 'Agresiflik 100 eşiğinde: uygun yakın devletler koalisyon kurabilir.'
               : aeVal >= 75
               ? `Koalisyon tehlikesi yüksek! ${100 - aeVal} puan sonra tüm dünya savaş açar.`
-              : "Agresiflik 100'e ulaşırsa bütün dünya koalisyon kurup savaş açar."}
+              : "Agresiflik 100'e ulaşırsa uygun yakın devletler koalisyon kurabilir; ateşkesler korunur."}
           </div>
         </div>
 
