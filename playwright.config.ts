@@ -25,6 +25,7 @@ export default defineConfig({
       name: 'iphone-15-pro-landscape',
       use: {
         ...devices['iPhone 15 Pro landscape'],
+        ...(process.env.CHROMIUM_EXECUTABLE_PATH ? { browserName: 'chromium' as const } : {}),
         viewport: { width: 852, height: 393 },
       },
     },
@@ -32,6 +33,7 @@ export default defineConfig({
       name: 'iphone-15-pro-portrait',
       use: {
         ...devices['iPhone 15 Pro'],
+        ...(process.env.CHROMIUM_EXECUTABLE_PATH ? { browserName: 'chromium' as const } : {}),
         viewport: { width: 393, height: 852 },
       },
     },
