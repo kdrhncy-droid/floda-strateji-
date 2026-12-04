@@ -25,6 +25,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
     isCurrent: true,
     highlights: [
       'Başlangıçta Agresif Genişleme: Yeni senaryolarda devletler geçmiş fetih cezası eklenmeden sıfır agresif genişleme ile başlar. Savaş ilanı ve fetih gibi oyun içi eylemler artışa yol açmaya devam eder; eski kayıtlar değiştirilmez.',
+      'Kongo Limanı: Haritanın sadeleştirilmiş kıyı çizgisinde denize kapalı görünen Matadi, Kongo ağzı üzerinden liman olarak tanımlandı.',
       'Donanma YZ: Filolar ulaştıkları düşman kıyısındaki ablukayı sürekli başka limana yönelmek yerine korur; onarım ve düşman filosunu önleme önceliklidir.',
       'İnşaat Bilgileri: Yapı kartlarının i bölümünde doğrulanmış etkiler, kurulma şartları, temel bakım ve seçili şehir için yerel üretim tahmini açıklanır.',
       'Savunma Paktı: Yalnızca saldırıya uğrayan tarafın savunmasında geçerlidir; saldırı savaşında çağrı listesine eklenemez ve eski seçimlerle de taarruza katılmaz.',

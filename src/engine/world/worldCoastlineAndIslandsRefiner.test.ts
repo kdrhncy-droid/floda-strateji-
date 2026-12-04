@@ -207,3 +207,14 @@ test('v1.7.0 deniz bölge isimleri: every ocean/sea label sits strictly in open 
     }
   }
 });
+
+
+test('Matadi is a reachable coastal port for the Congo estuary even under simplified map geometry', () => {
+  const world = initializeWorld2026('WW2_1934');
+  const matadi = world.territories['180_MAT3'];
+  assert.equal(matadi.ownerId, '056');
+  assert.equal(matadi.isCoastal, true);
+  assert.ok(matadi.portAnchor, 'Matadi must have an offshore anchor');
+  assert.ok(matadi.portAnchor[0] < matadi.centroid[0], 'anchor is toward the Atlantic');
+  assert.equal(world.territories['180_KKW'].isCoastal, false, 'inland Kikwit remains inland');
+});
