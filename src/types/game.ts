@@ -494,6 +494,8 @@ export interface StationedArmy {
   units: UnitComposition;
   /** Consecutive days this stationed detachment has been cut off from its owner's supply network */
   unsuppliedDays?: number;
+  /** Source recorded during the latest daily supply check. */
+  supplySource?: 'NAVAL';
   /** Donor nation ID when received via Military Aid */
   donorNationId?: string;
   /** Preserved military technology multiplier from donor nation */
@@ -865,6 +867,8 @@ export interface Nation {
   name: string;
   flagCode: string;
   color: string;
+  /** Identity color before player customization, stored in saves. */
+  defaultMapColor?: string;
   capitalTerritoryId: string;
   ideology: IdeologyId;
   treasury: number;
@@ -962,6 +966,8 @@ export interface ActiveWar {
   attackers: string[];
   defenders: string[];
   startedTick: number;
+  /** Capital before a wartime relocation, per nation. */
+  originalCapitalIds?: Record<string, string>;
   attackerWarScore: number; // -100 to +100
   casualtiesAttacker: number;
   casualtiesDefender: number;
@@ -1029,6 +1035,8 @@ export interface ArmyMovement {
   fromCoords?: [number, number];
   toCoords?: [number, number];
   targetSeaName?: string;
+  /** Remaining open-water points for a port-to-port land army expedition. */
+  expeditionWaypoints?: [number, number][];
   sourceSeaArmyId?: string;
   targetSeaArmyId?: string;
   /** Only true for explicit merge/gather actions; normal movements stay as separate stacks on arrival */

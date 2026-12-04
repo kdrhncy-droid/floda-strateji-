@@ -129,6 +129,7 @@ export function formEmpireDomain(params: {
         name: shouldAdoptImperialIdentity ? emp.name : p.name,
         flagCode: shouldAdoptImperialIdentity ? emp.newFlagCode : p.flagCode,
         color: shouldAdoptImperialIdentity ? emp.newColor : p.color,
+        defaultMapColor: shouldAdoptImperialIdentity ? undefined : p.defaultMapColor,
         formedEmpireId: emp.id,
         completedRiseEraIds: nextCompleted,
         prestige: (p.prestige ?? 0) + (emp.stage ?? 1) * 35,

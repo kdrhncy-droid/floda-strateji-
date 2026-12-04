@@ -148,7 +148,7 @@ export function buildTechUnlockPreview(
     id: b.id,
     name: resolveBuildingEraName(b, gameMode),
     baseCost: b.baseCost,
-    baseBuildDays: b.baseBuildDays ?? 25,
+    baseBuildDays: Math.max(110, b.baseBuildDays ?? 145),
     effectSummary: b.effectSummary,
     requiresCapital: Boolean(b.requiresCapital),
   }));

@@ -14,7 +14,7 @@ import {
   classifyTerritoryTraversal,
   sphericalDegDist,
 } from '../pathfindingEngine';
-import { checkStraitMilitaryBlockade } from '../straitsAndTradeEngine';
+import { checkNavalStraitPassage, checkStraitMilitaryBlockade } from '../straitsAndTradeEngine';
 import { addUnitCompositions, scaleUnits } from '../core/unitHelpers';
 import {
   evacuateInvalidStationedArmies,
@@ -32,6 +32,7 @@ import { getProvinceWeather } from '../seasonalWeatherEngine';
 import {
   computeBlockadeLandingDevastation,
   findBlockadingEnemyFleetForCoast,
+  findHostileSeaControlFleet,
 } from '../navalFleetEngine';
 import { computeUnitWeightedPower, TickContext } from './tickContext';
 
@@ -465,6 +466,23 @@ export function runMovementTickPhase(ctx: TickContext): void {
   }
 
   for (const mv of arrived) {
+    if (mv.expeditionWaypoints && mv.toCoords) {
+      const [nextPoint, ...remaining] = mv.expeditionWaypoints;
+      if (nextPoint) {
+        const blocker = findHostileSeaControlFleet({ fromCoords: mv.toCoords, toCoords: nextPoint, moverNationId: mv.ownerId, navalFleets: ctx.nextNavalFleets, wars: ctx.nextWars });
+        const strait = checkNavalStraitPassage({ fromCoords: mv.toCoords, toCoords: nextPoint, moverNationId: mv.ownerId, territories: ctx.nextTerritories, nations: ctx.nextNations, relations: ctx.nextRelations, wars: ctx.nextWars });
+        if (blocker || !strait.allowed) {
+          ctx.nextSeaArmies.push({ id: `sea_${mv.id}`, ownerId: mv.ownerId, name: resolveSeaRegionName(mv.toCoords), coords: mv.toCoords, troops: mv.troops, units: mv.units, anchorCoastId: mv.fromTerritoryId });
+          if (mv.ownerId === playerNationId) ctx.toasts.push(`${blocker?.name || 'Boğaz kontrolü'} deniz yolunu kapattı; ordu denizde bekliyor.`);
+        } else {
+          ctx.nextMovements.push({ ...mv, fromCoords: mv.toCoords, toCoords: nextPoint, expeditionWaypoints: remaining, progress: 0 });
+        }
+        continue;
+      }
+      // The last open-water point is followed by the actual coastal landing.
+      ctx.nextMovements.push({ ...mv, fromCoords: mv.toCoords, toCoords: undefined, expeditionWaypoints: undefined, progress: 0 });
+      continue;
+    }
     // Naval arrival onto open sea coordinates -> Station / merge SeaArmy or resolve naval clash!
     if (mv.toCoords) {
       const destCoords = mv.toCoords;
@@ -1113,13 +1131,17 @@ export function runMovementTickPhase(ctx: TickContext): void {
 
       if (mv.ownerId !== playerNationId) {
         // AI allies never stay parked in the player's (or another ally's) territory when no battle or siege is active there
-        ctx.returnAttackerTroopsHome({
+        const returnedTo = ctx.returnAttackerTroopsHome({
           attackerId: mv.ownerId,
           troops: mv.troops,
           units: arrivalUnits,
           fromTerritoryId: mv.fromTerritoryId,
           nearTerritoryId: target.id,
         });
+        if (target.ownerId === playerNationId && returnedTo) {
+          const name = ctx.nextNations[mv.ownerId]?.name || 'Yabancı';
+          ctx.toasts.push(`${name} ordusu (${(mv.troops / 1000).toFixed(1)}B), ${target.name} şehrindeki muharebe sona erdiğinden ${returnedTo} garnizonuna geri döndü.`);
+        }
         continue;
       }
 
@@ -1160,6 +1182,9 @@ export function runMovementTickPhase(ctx: TickContext): void {
         ctx.toasts.push(
           `${target.name} ile aktif savaş bulunmadığından ordunuz (${(mv.troops / 1000).toFixed(1)}B) ${retName} garnizonuna döndü.`
         );
+      } else if (target.ownerId === playerNationId && retName) {
+        const name = ctx.nextNations[mv.ownerId]?.name || 'Yabancı';
+        ctx.toasts.push(`${name} ordusu (${(mv.troops / 1000).toFixed(1)}B), ${target.name} için geçiş hakkı bulunmadığından ${retName} garnizonuna geri döndü.`);
       }
       continue;
     }

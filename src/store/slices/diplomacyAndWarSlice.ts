@@ -1,3 +1,5 @@
+import { withPlayerNationColor } from '../../engine/core/playerNationColor';
+import { captureAnnexedPortFleets } from '../../engine/annexedNavalSpoils';
 import {
   DiplomaticEnvoy,
   GameScreenState,
@@ -54,6 +56,7 @@ type DiplomacyAndWarSliceKeys =
   | 'respondToDiplomaticOffer'
   | 'offerLandPurchase'
   | 'issueProvinceUltimatum'
+  | 'setPlayerNationColor'
   | 'peaceDeal'
   | 'callAllyToWar'
   | 'resolvePeaceConference'
@@ -602,6 +605,16 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
     });
   },
 
+  setPlayerNationColor: (color) => {
+    if (color !== null && !/^#[0-9a-f]{6}$/i.test(color)) return;
+    if (tryDispatchOnlineAction({ type: 'SET_PLAYER_COLOR', color })) return;
+    set((s) => {
+      const nation = s.nations[s.playerNationId];
+      if (!nation) return {};
+      return { nations: { ...s.nations, [nation.id]: withPlayerNationColor(nation, color) } };
+    });
+  },
+
   peaceDeal: (warId, dealType) => {
     if (tryDispatchOnlineAction({ type: 'PEACE_DEAL', warId, dealType })) {
       set({ activeWarModalId: null });
@@ -636,6 +649,7 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
     );
 
     set({
+      ...(patch.nations && patch.territories ? { navalFleets: captureAnnexedPortFleets({ beforeNations: s.nations, afterNations: patch.nations, beforeTerritories: s.territories, afterTerritories: patch.territories, fleets: s.navalFleets, battles: s.navalBattles }) } : {}),
       ...(patch.nations ? { nations: patch.nations } : {}),
       ...(patch.territories ? { territories: patch.territories } : {}),
       ...(patch.relations ? { relations: patch.relations } : {}),
@@ -735,6 +749,7 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
     );
 
     set({
+      ...(patch.nations && patch.territories ? { navalFleets: captureAnnexedPortFleets({ beforeNations: s.nations, afterNations: patch.nations, beforeTerritories: s.territories, afterTerritories: patch.territories, fleets: s.navalFleets, battles: s.navalBattles }) } : {}),
       ...(patch.nations ? { nations: patch.nations } : {}),
       ...(patch.territories ? { territories: patch.territories } : {}),
       ...(patch.relations ? { relations: patch.relations } : {}),
@@ -800,6 +815,7 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
     set({
       pendingEnemyPeaceDictate: null,
       activeWarModalId: null,
+      navalFleets: captureAnnexedPortFleets({ beforeNations: s.nations, afterNations: res.nations, beforeTerritories: s.territories, afterTerritories: res.territories, fleets: s.navalFleets, battles: s.navalBattles }),
       nations: res.nations,
       territories: res.territories,
       relations: res.relations,

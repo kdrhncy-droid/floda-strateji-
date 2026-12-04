@@ -278,8 +278,9 @@ export function computeCoastalGeography(
   const edgeBboxPad = 0.3;
   const probeBboxPad = 3.0;
 
-  // Narrow-gulf historical ports where 110m simplified coastlines pinch across the bay (e.g. Gulf of Finland)
-  const narrowBayPortIds = new Set<string>(['643_LED']);
+  // Historical ports obscured by simplified coastlines: Gulf of Finland and
+  // Matadi, reached through the Congo estuary (the nearby offshore anchor is water-checked).
+  const narrowBayPortIds = new Set<string>(['643_LED', '180_MAT3']);
 
   // Preferred coastal hugging distances (deg): close to the port city's shore yet strictly on water
   const shoreProbeDists = [0.24, 0.34, 0.16, 0.48, 0.68];

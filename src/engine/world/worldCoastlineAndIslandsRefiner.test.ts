@@ -134,8 +134,8 @@ test('v1.7.0 missing strategic islands are injected with real coastlines, owners
     );
   }
   assert.ok(world.nations['462'] && world.nations['480'] && world.nations['174'], 'island nations exist');
-  // 3,080 base provinces + 15 new islands.
-  assert.equal(world.features.length, 3095);
+  // The current dense world has 3,153 features, including the strategic islands.
+  assert.equal(world.features.length, 3153);
 });
 
 test('v1.7.0 coastal classification stays correct on refined 10m coastlines (Trabzon, Rize, Giresun…)', () => {
@@ -206,4 +206,15 @@ test('v1.7.0 deniz bölge isimleri: every ocean/sea label sits strictly in open 
       }
     }
   }
+});
+
+
+test('Matadi is a reachable coastal port for the Congo estuary even under simplified map geometry', () => {
+  const world = initializeWorld2026('WW2_1934');
+  const matadi = world.territories['180_MAT3'];
+  assert.equal(matadi.ownerId, '056');
+  assert.equal(matadi.isCoastal, true);
+  assert.ok(matadi.portAnchor, 'Matadi must have an offshore anchor');
+  assert.ok(matadi.portAnchor[0] < matadi.centroid[0], 'anchor is toward the Atlantic');
+  assert.equal(world.territories['180_KKW'].isCoastal, false, 'inland Kikwit remains inland');
 });

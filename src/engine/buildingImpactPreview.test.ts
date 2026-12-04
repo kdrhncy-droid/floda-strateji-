@@ -18,3 +18,13 @@ test('local building preview matches development calculator without changing the
   assert.deepEqual(specialty.after, calculateProvinceDevelopment({ ...t, baseGdp: 168, buildings: { ...t.buildings, factory: (t.buildings.factory || 0) + 1 } }, nation));
   assert.deepEqual(t, original);
 });
+
+
+test('every building has a useful detail description distinct from the compact purpose', async () => {
+  const { BUILDINGS } = await import('../data/world2026Data');
+  const { BUILDING_DETAILS, BUILDING_PURPOSE } = await import('./buildingImpactPreview');
+  for (const building of BUILDINGS) {
+    assert.ok(BUILDING_DETAILS[building.id].length > BUILDING_PURPOSE[building.id].length, building.id);
+    assert.ok(!BUILDING_DETAILS[building.id].includes(building.effectSummary), building.id);
+  }
+});

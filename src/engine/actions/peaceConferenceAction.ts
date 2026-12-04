@@ -64,6 +64,10 @@ export function resolvePeaceConferenceDomain(params: {
   const war = wars.find((w) => w.id === request.warId);
   const playerNation = nations[playerNationId];
   if (!war || !playerNation) return {};
+  if (!war.attackers.includes(playerNationId) && !war.defenders.includes(playerNationId) &&
+      war.attackerId !== playerNationId && war.defenderId !== playerNationId) {
+    return { toast: 'Katılmadığınız bir savaş için barış imzalayamazsınız.' };
+  }
 
   const budgetInfo = calculateWarPeaceBudget(
     war,
@@ -108,6 +112,10 @@ export function resolvePeaceConferenceDomain(params: {
   let nextNews = newsEvents;
 
   const effectivePeaceScore = Math.max(warBalanceScore, signedWarScore);
+
+  if (request.mode === 'SEPARATE_PEACE' && isPlayerWarLeader) {
+    return { toast: 'Savaş lideri ayrı ateşkesle savaştan çekilemez; genel barış yapmalıdır.' };
+  }
 
   // 0. SEPARATE_PEACE (Savaştan Çekil / Ayrı Ateşkes — when player is a junior war partner in an AI ally's war)
   if (
@@ -322,7 +330,7 @@ export function resolvePeaceConferenceDomain(params: {
   // 3. PEACE_DEMANDS (Savaş Puanı Bütçeli Barış Konferansı)
   // - Non-territorial demands require +25 effective war score
   // - ANY territory demand requires strictly >= 90% territory-based war balance score (`warBalanceScore >= 90`)
-  if (effectivePeaceScore < 25) {
+  if (effectivePeaceScore < 25 && !(budgetInfo.canDemandTerritory && (request.fullAnnexation || (request.demandedTerritoryIds?.length ?? 0) > 0))) {
     sound.playClick();
     return {
       toast: `Barış antlaşması imzalamak için Savaş Skorunda en az +25 önde olmalısınız (Mevcut: %${warBalanceScore}).`,
@@ -339,11 +347,11 @@ export function resolvePeaceConferenceDomain(params: {
 
   if (
     (demandedIds.length > 0 || Boolean(request.fullAnnexation)) &&
-    warBalanceScore < PEACE_TERRITORY_DEMAND_MIN_SCORE
+    !budgetInfo.canDemandTerritory
   ) {
     sound.playClick();
     return {
-      toast: `Toprak talep edebilmek için alınan topraklara göre Savaş Skorunun en az %${PEACE_TERRITORY_DEMAND_MIN_SCORE} olması gerekir (Mevcut: %${warBalanceScore}).`,
+      toast: `Toprak talep edebilmek için alınan topraklara göre Savaş Skorunun en az %${PEACE_TERRITORY_DEMAND_MIN_SCORE} olması veya başkent ile ana karanın %75’inin kontrol edilmesi gerekir (Mevcut: %${warBalanceScore}).`,
     };
   }
 
@@ -596,8 +604,9 @@ export function resolvePeaceConferenceDomain(params: {
 
   if (request.demandTribute) {
     const tributeGold = Math.min(
+      Math.max(0, updatedEnemy.treasury),
       650,
-      Math.max(250, Math.round((updatedEnemy.treasury || 500) * 0.3))
+      Math.max(250, Math.round(updatedEnemy.treasury * 0.3))
     );
     updatedPlayer = {
       ...updatedPlayer,
@@ -605,7 +614,7 @@ export function resolvePeaceConferenceDomain(params: {
     };
     updatedEnemy = {
       ...updatedEnemy,
-      treasury: Math.max(0, updatedEnemy.treasury - tributeGold),
+      treasury: updatedEnemy.treasury - tributeGold,
       vassalOf:
         !fullAnnexationAchieved && !updatedEnemy.vassalOf
           ? playerNationId
@@ -616,8 +625,9 @@ export function resolvePeaceConferenceDomain(params: {
 
   if (request.demandReparations) {
     const repGold = Math.min(
+      Math.max(0, updatedEnemy.treasury),
       1100,
-      Math.max(350, Math.round((updatedEnemy.treasury || 650) * 0.45))
+      Math.max(350, Math.round(updatedEnemy.treasury * 0.45))
     );
     updatedPlayer = {
       ...updatedPlayer,
@@ -625,7 +635,7 @@ export function resolvePeaceConferenceDomain(params: {
     };
     updatedEnemy = {
       ...updatedEnemy,
-      treasury: Math.max(0, updatedEnemy.treasury - repGold),
+      treasury: updatedEnemy.treasury - repGold,
     };
     clauseLabels.push(`Tazminat (+${repGold} Altın)`);
   }

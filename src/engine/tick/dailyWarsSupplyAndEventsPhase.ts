@@ -1,3 +1,4 @@
+import { createNavalExpeditionSupplyChecker } from './navalExpeditionSupply';
 import type { ActiveWar } from '../../types/game';
 import { evaluateWorldCoalitionAt100AE } from '../simulationEngine';
 import { buildEnemyPeaceDictateOffer } from '../ai/aiPeaceSettlements';
@@ -205,6 +206,7 @@ export function runDailyWarsSupplyAndEventsPhase(ctx: TickContext): void {
     wars: ctx.nextWars,
     seaArmies: ctx.nextSeaArmies,
     playerNationId,
+    isNavalExpeditionSupplied: createNavalExpeditionSupplyChecker({ territories: ctx.nextTerritories, nations: ctx.nextNations, relations: ctx.nextRelations, wars: ctx.nextWars, navalFleets: ctx.nextNavalFleets, seaArmies: ctx.nextSeaArmies }),
   });
   if (supplyAdvance.changed) {
     ctx.nextTerritories = supplyAdvance.territories;

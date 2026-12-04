@@ -307,7 +307,7 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
                   }`}
                 >
                   {hasSelectedIntel
-                    ? formatTroopsShort(selectedTerritory.garrison)
+                    ? selectedTerritory.garrison > 0 ? formatTroopsShort(selectedTerritory.garrison) : "Yok"
                     : "?"}
                 </div>
               </div>
@@ -622,7 +622,7 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
                   {selectedTerritory.isOccupied ? (
                     <div className="w-full px-3 py-2 rounded-xl bg-[#1b1510] border border-[#caa15a]/30 text-[#e0b86e] text-[11px] flex items-center gap-1.5 font-semibold">
                       <Globe className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
-                      <span>Geçici İşgal (Barış sonrası asimile edilir)</span>
+                      <span>Geçici işgal: Barış anlaşmasında ilhak edilmedikçe kalıcı toprağınız sayılmaz.</span>
                     </div>
                   ) : selectedTerritory.isAssimilating ? (
                     <div className="w-full p-2.5 rounded-xl bg-[#1b1510] border border-[#caa15a]/45 space-y-1.5">

@@ -165,7 +165,7 @@ export const SelectedArmyHudBar: React.FC<SelectedArmyHudBarProps> = ({
           ? ('CRITICAL' as const)
           : ('LOW' as const),
         supplyText: !supplyProf
-          ? 'Tam İkmal'
+          ? stationedMatch.supplySource === 'NAVAL' ? 'Denizden İkmal' : 'Tam İkmal'
           : supplyProf.status === 'STARVING'
           ? `Çemberde / İkmal Kesik (${unsup} gün)`
           : `İkmal Kesik · Erzak (${unsup}/${grace} gün)`,

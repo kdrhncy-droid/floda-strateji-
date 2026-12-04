@@ -330,6 +330,7 @@ export function getCivilizationLegacyTier(
 export interface NationLegacyBreakdown {
   baseMonthly: number;
   buildingsMonthly: number;
+  rawBuildingMonthly: number;
   resourcesMonthly: number;
   advantageMonthly: number;
   totalMonthlyLegacy: number;
@@ -358,6 +359,7 @@ export function computeNationLegacyBreakdown(
     return {
       baseMonthly: 0,
       buildingsMonthly: 0,
+      rawBuildingMonthly: 0,
       resourcesMonthly: 0,
       advantageMonthly: 0,
       totalMonthlyLegacy: 0,
@@ -410,15 +412,16 @@ export function computeNationLegacyBreakdown(
     0,
     Math.min(capitalInvMax, Math.floor(nation.capitalInvestmentTier ?? 0))
   );
-  const buildingsMonthly = Number(
-    (
-      monumentLevels * 0.45 +
-      museumLevels * 1.95 +
-      palaceLevels * 2.15 +
-      academicLevels * 0.25 +
-      capitalInvTier * 0.6
-    ).toFixed(2)
-  );
+  // Preserve early progress; only output above 15/month from buildings has diminishing returns.
+  // Capital investment is not a building and keeps its original contribution.
+  const rawBuildingMonthly = Number((
+    monumentLevels * 0.45 + museumLevels * 1.95 +
+    palaceLevels * 2.15 + academicLevels * 0.25
+  ).toFixed(2));
+  const buildingsMonthly = Number((
+    Math.min(15, rawBuildingMonthly) +
+    Math.max(0, rawBuildingMonthly - 15) * 0.25 + capitalInvTier * 0.6
+  ).toFixed(2));
 
   const dipAdv = nation.techAdvantages?.DIPLOMATIC_REPUTATION ?? 0;
   const capAdv = nation.techAdvantages?.RESEARCH_CAP ?? 0;
@@ -448,6 +451,7 @@ export function computeNationLegacyBreakdown(
   return {
     baseMonthly: Number(baseMonthly.toFixed(2)),
     buildingsMonthly,
+    rawBuildingMonthly,
     resourcesMonthly: Number(resourcesMonthly.toFixed(2)),
     advantageMonthly,
     totalMonthlyLegacy,

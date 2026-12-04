@@ -16,6 +16,8 @@ export interface FormableCityStatus {
   name: string;
   owned: boolean;
   occupiedByEnemy: boolean;
+  /** This nation controls the province only temporarily, pending a treaty. */
+  temporarilyOccupied: boolean;
 }
 
 export interface FormableCivilizationEvaluation {
@@ -181,8 +183,9 @@ export function evaluateCivilizationFormation(params: {
     if (!terr) continue;
     const label = explicitNameMap.get(reqId) || terr.name.replace(/^★\s*/, '');
     const owned = terr.ownerId === nation.id && !terr.isOccupied;
-    const occupiedByEnemy = terr.ownerId === nation.id && Boolean(terr.isOccupied);
-    cityStatuses.push({ id: reqId, name: label, owned, occupiedByEnemy });
+    const temporarilyOccupied = terr.ownerId === nation.id && Boolean(terr.isOccupied);
+    const occupiedByEnemy = Boolean(terr.isOccupied && terr.occupiedFromId === nation.id && terr.ownerId !== nation.id);
+    cityStatuses.push({ id: reqId, name: label, owned, occupiedByEnemy, temporarilyOccupied });
     if (!owned) missingCityNames.push(label);
   }
 
@@ -307,6 +310,7 @@ function buildFormedNationAndTerritories(params: {
     name: civ.name,
     flagCode: civ.newFlagCode,
     color: civ.newColor,
+    defaultMapColor: undefined,
     capitalTerritoryId: nextCapitalId,
     formedCivilizationId: civ.id,
     completedCivilizationIds: nextCompleted,

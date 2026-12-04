@@ -325,7 +325,9 @@ export function resolveWarParticipants(
     if (selectiveAllySet) {
       if (
         selectiveAllySet.has(partnerId) &&
-        (rel.isAllied || Boolean(rel.allianceType) || partnerNation.vassalOf === attackerId)
+        (rel.allianceType === 'OFFENSIVE' ||
+          (rel.isAllied && !rel.allianceType) ||
+          partnerNation.vassalOf === attackerId)
       ) {
         attackers.add(partnerId);
         offensiveAlliesCalled.push(partnerId);

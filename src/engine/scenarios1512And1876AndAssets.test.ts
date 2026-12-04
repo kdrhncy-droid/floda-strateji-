@@ -132,7 +132,7 @@ test('GAME_MODES and scenarioRegistry register all 5 scenarios including 1512 an
   assert.equal(cleanNationName('Osmanlı İmparatorluğu (1876)'), 'Osmanlı İmparatorluğu');
 });
 
-test('EMPIRES_1512 world builds with 3,153 territories, authentic borders, vassals, and rulers', () => {
+test('EMPIRES_1512 world builds with 3,153 territories, authentic borders, independent starts, and rulers', () => {
   const world = initializeWorld2026('EMPIRES_1512');
   const territories = Object.values(world.territories);
   const nations = Object.values(world.nations);
@@ -183,10 +183,11 @@ test('EMPIRES_1512 world builds with 3,153 territories, authentic borders, vassa
   assert.equal(ott.ruler?.name, 'Yavuz Sultan Selim');
   assert.equal(ott.ruler?.dynastyName, 'Osmanoğulları');
 
-  // Ottoman vassals in 1512: Crimea (804), Wallachia (642), Moldavia (498)
-  assert.equal(world.nations['804']?.vassalOf, '792', 'Crimea (804) should be Ottoman vassal in 1512');
-  assert.equal(world.nations['642']?.vassalOf, '792', 'Wallachia (642) should be Ottoman vassal in 1512');
-  assert.equal(world.nations['498']?.vassalOf, '792', 'Moldavia (498) should be Ottoman vassal in 1512');
+  // Scenario policy: all countries begin independent, including historical vassals.
+  for (const id of ['804', '642', '498']) {
+    assert.ok(world.nations[id], `Nation ${id} must exist`);
+    assert.equal(world.nations[id].vassalOf, null, `${id} starts independent`);
+  }
 
   // Safavid Empire (364) holds Eastern Anatolia pre-Çaldıran (Erzurum/Diyarbakır/Van) & Tebriz
   const saf = world.nations['364'];
@@ -210,7 +211,7 @@ test('EMPIRES_1512 world builds with 3,153 territories, authentic borders, vassa
   assert.ok(world.nations['004']?.ruler?.name.includes('Babür'), 'Babur should rule Kabul (004) in 1512');
 });
 
-test('SICK_MAN_1876 world builds with 3,153 territories, 1876 borders, vassals, debt/unrest, and rulers', () => {
+test('SICK_MAN_1876 world builds with 3,153 territories, 1876 borders, independent starts, debt/unrest, and rulers', () => {
   const world = initializeWorld2026('SICK_MAN_1876');
   const territories = Object.values(world.territories);
   const nations = Object.values(world.nations);
@@ -272,11 +273,11 @@ test('SICK_MAN_1876 world builds with 3,153 territories, 1876 borders, vassals, 
   // Southern Greece (Athens/Peloponnese) is independent Kingdom of Greece (300)
   assert.equal(world.territories['300']?.ownerId, '300', 'Athens (300) must belong to Kingdom of Greece in 1876');
 
-  // Ottoman 1876 vassals: Khedivate of Egypt (818), Romania (642), Serbia (688), Montenegro (499)
-  assert.equal(world.nations['818']?.vassalOf, '792', 'Khedivate of Egypt (818) must be Ottoman vassal in 1876');
-  assert.equal(world.nations['642']?.vassalOf, '792', 'Romania (642) must be Ottoman vassal in 1876');
-  assert.equal(world.nations['688']?.vassalOf, '792', 'Serbia (688) must be Ottoman vassal in 1876');
-  assert.equal(world.nations['499']?.vassalOf, '792', 'Montenegro (499) must be Ottoman vassal in 1876');
+  // Historical vassals also start independent under the scenario policy.
+  for (const id of ['818', '642', '688', '499']) {
+    assert.ok(world.nations[id], `Nation ${id} must exist`);
+    assert.equal(world.nations[id].vassalOf, null, `${id} starts independent`);
+  }
 
   // Russian Empire capital in 1876 is St. Petersburg (643_LED)
   assert.equal(world.nations['643']?.capitalTerritoryId, '643_LED', 'Russian Empire capital in 1876 must be St. Petersburg (643_LED)');

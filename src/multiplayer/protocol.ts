@@ -166,6 +166,7 @@ export interface SyncedWorldDelta {
 }
 
 export type OnlineGameAction =
+  | { type: 'SET_PLAYER_COLOR'; color: string | null }
   | { type: 'SET_SPEED'; speed: SpeedLevel }
   | { type: 'TOGGLE_PAUSE' }
   | {

@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { initializeWorld2026 } from '../worldBuilder';
+import { createNavalExpeditionSupplyChecker } from './navalExpeditionSupply';
+import type { ActiveWar, DiplomaticRelation, NavalFleet } from '../../types/game';
+import { advanceDailySupplyLineCounters, reconstructSupplyLinePath } from '../supplyLineEngine';
+
+test('overseas expedition supply requires an accessible port, stationary warship, open route and no blockade', () => {
+  const world = initializeWorld2026('WW2_1934');
+  const port = world.territories['180_MAT3'];
+  assert.ok(port.portAnchor);
+  const territories = { ...world.territories, '056_BRG3': { ...world.territories['056_BRG3'], ownerId: '276', isOccupied: false, isCapital: true }, '180_MAT3': { ...port, stationedArmies: [{ id: 'army', ownerId: '276', troops: 1000, units: { infantry: 1000, armor: 0, airDrone: 0 }, unsuppliedDays: 3 }] } };
+  const nations = { ...world.nations, '276': { ...world.nations['276'], capitalTerritoryId: '056_BRG3' } };
+  const relation: DiplomaticRelation = { nationA: '056', nationB: '276', score: 70, isAllied: true, allianceType: 'OFFENSIVE', hasNonAggression: false, hasTradeAgreement: false, hasEmbargo: false, hasMilitaryAccess: false, truceUntilTick: 0 };
+  const relations: Record<string, DiplomaticRelation> = { '056_276': relation };
+  const fleet: NavalFleet = { id: 'f', ownerId: '276', name: 'Filo', homePortTerritoryId: '056_BRG3', coords: port.portAnchor!, eraTier: 0, ships: { heavy: 1, ranged: 0, fast: 0 }, morale: 100, hpPct: 100 };
+  const check = (fleets: NavalFleet[], wars: ActiveWar[] = [], rels = relations) => createNavalExpeditionSupplyChecker({ territories, nations, relations: rels, wars, navalFleets: fleets });
+  assert.equal(check([])('276', port.id), false);
+  assert.equal(check([{ ...fleet, movingToCoords: [0, 0] }])('276', port.id), false);
+  assert.equal(check([fleet])('276', port.id), true);
+  const step = advanceDailySupplyLineCounters({ territories, nations, relations, wars: [], playerNationId: '276', isNavalExpeditionSupplied: check([fleet]) });
+  assert.equal(step.territories[port.id].stationedArmies?.[0].unsuppliedDays, 0);
+  assert.equal(step.territories[port.id].stationedArmies?.[0].supplySource, 'NAVAL');
+  const trace = reconstructSupplyLinePath({ nationId: '276', targetTerritoryId: port.id, territories: step.territories, nations, relations, wars: [] });
+  assert.equal(trace?.isSupplied, true);
+  assert.deepEqual(trace?.hops, [port.id], 'do not draw a false land path across the sea');
+  const war: ActiveWar = { id: 'w', name: 'w', attackerId: '276', defenderId: '250', attackers: ['276'], defenders: ['250'], startedTick: 0, attackerWarScore: 0, casualtiesAttacker: 0, casualtiesDefender: 0 };
+  const hostile = { ...fleet, id: 'hostile', ownerId: '250' };
+  assert.equal(check([fleet, hostile], [war])('276', port.id), false);
+  assert.equal(check([fleet], [], {})('276', port.id), false);
+  const sharedWar: ActiveWar = { ...war, attackers: ['276', '056'] };
+  assert.equal(check([fleet], [sharedWar], {})('276', port.id), true, 'co-belligerent port is permitted during the shared war');
+});

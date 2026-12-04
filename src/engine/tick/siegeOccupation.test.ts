@@ -54,3 +54,18 @@ test('completed siege occupies only eligible neighbors, keeps army intact and co
   assert.ok(ctx.nextWars[0].attackerWarScore > 0);
   assert.ok(ctx.toasts.some((s) => s.includes('savunmasız komşu')));
 });
+
+test('an empty siege is lifted instead of capturing a province or starting a battle', () => {
+  for (const garrison of [0, 500]) {
+    const target = province('target', { garrison, siege: { territoryId: 'target', attackerId: 'ATT', defenderId: 'DEF', attackerTroops: 0, attackerUnits: empty, progress: 99, wallIntegrity: 50, startedTick: 0 } });
+    const territories = { target, cap: province('cap', { isCapital: true }), home: province('home', { ownerId: 'ATT', coreOwnerId: 'ATT' }) };
+    const war: ActiveWar = { id: 'w', name: 'war', attackerId: 'ATT', defenderId: 'DEF', attackers: ['ATT'], defenders: ['DEF'], startedTick: 0, attackerWarScore: 0, casualtiesAttacker: 0, casualtiesDefender: 0 };
+    const ctx = createTickContext({ tick: 1, hour: 1, hoursStep: 4, speed: 1, gameMode: 'EMPIRES_1440', playerNationId: 'ATT', nations: { ATT: mkFaz3Nation('ATT', { capitalTerritoryId: 'home' }), DEF: mkFaz3Nation('DEF', { capitalTerritoryId: 'cap' }) }, territories, relations: {}, wars: [war], battles: [], movements: [], newsEvents: [], settings: DEFAULT_GAME_SETTINGS });
+    runCombatAndSiegeTickPhase(ctx);
+    assert.equal(ctx.nextTerritories.target.ownerId, 'DEF');
+    assert.equal(ctx.nextTerritories.target.siege, null);
+    assert.equal(ctx.nextTerritories.target.garrison, garrison);
+    assert.equal(ctx.nextBattles.length, 0);
+    assert.equal(ctx.nextWars[0].attackerWarScore, 0);
+  }
+});

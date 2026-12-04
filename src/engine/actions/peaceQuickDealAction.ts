@@ -66,6 +66,10 @@ export function resolvePeaceDealDomain(params: {
   const war = wars.find((w) => w.id === warId);
   const playerNation = nations[playerNationId];
   if (!war || !playerNation) return {};
+  if (!war.attackers.includes(playerNationId) && !war.defenders.includes(playerNationId) &&
+      war.attackerId !== playerNationId && war.defenderId !== playerNationId) {
+    return { toast: 'Katılmadığınız bir savaş için barış imzalayamazsınız.' };
+  }
 
   if (dealType === 'SEPARATE_PEACE') {
     return resolvePeaceConferenceDomain({
@@ -135,10 +139,10 @@ export function resolvePeaceDealDomain(params: {
   // Enforce strict 90% territory control for territory annexation (`ANNEX_OCCUPIED`),
   // while keeping +25/+50 warscore thresholds for non-territorial treaties.
   if (dealType === 'ANNEX_OCCUPIED') {
-    if (territoryBalanceScore < PEACE_TERRITORY_DEMAND_MIN_SCORE) {
+    if (!dealBudgetInfo.canDemandTerritory) {
       sound.playClick();
       return {
-        toast: `${enemy?.name || 'Düşman'} toprak vermeyi kabul etmiyor! Toprak talep edebilmek için alınan topraklara göre Savaş Skorunun en az %${PEACE_TERRITORY_DEMAND_MIN_SCORE} olması gerekir (Mevcut: %${territoryBalanceScore}).`,
+        toast: `${enemy?.name || 'Düşman'} toprak vermeyi kabul etmiyor! Toprak talep edebilmek için alınan topraklara göre Savaş Skorunun en az %${PEACE_TERRITORY_DEMAND_MIN_SCORE} olması veya başkent ile ana karanın %75’inin kontrol edilmesi gerekir (Mevcut: %${territoryBalanceScore}).`,
       };
     }
   } else if (dealType === 'VASSALIZE') {
@@ -163,8 +167,6 @@ export function resolvePeaceDealDomain(params: {
       };
     }
   }
-
-  sound.playTreaty();
 
   const nextNations = { ...nations };
   const nextTerritories = { ...territories };
@@ -195,11 +197,13 @@ export function resolvePeaceDealDomain(params: {
       budgetInfo.canFullAnnexUnconditionally
         ? budgetInfo.claimableEnemyProvinces.map((t) => t.id)
         : pickBudgetFittingPeaceProvinces({
-            claimableEnemyProvinces: budgetInfo.claimableEnemyProvinces,
+            claimableEnemyProvinces: budgetInfo.capitalMainlandControlled && budgetInfo.warBalanceScore < PEACE_TERRITORY_DEMAND_MIN_SCORE
+              ? budgetInfo.claimableEnemyProvinces.filter((t) => budgetInfo.enemyMainlandTerritoryIds.includes(t.id))
+              : budgetInfo.claimableEnemyProvinces,
             playerSideIds,
             victorNation: nations[playerNationId],
             enemyNation: enemy,
-            availableBudget: Math.max(25, budgetInfo.availableBudget),
+            availableBudget: budgetInfo.availableBudget,
             victorProvinceCount,
             onlyOccupied: false,
           })
@@ -213,7 +217,9 @@ export function resolvePeaceDealDomain(params: {
       if (
         t &&
         allowedIds.has(t.id) &&
-        t.ownerId === playerNationId &&
+        (t.ownerId === playerNationId ||
+          ((isPlayerAttackerSide ? war.attackerId : war.defenderId) === playerNationId &&
+            playerSideIds.includes(t.ownerId))) &&
         t.isOccupied &&
         (t.occupiedFromId ?? t.coreOwnerId) === enemyId
       ) {
@@ -223,6 +229,8 @@ export function resolvePeaceDealDomain(params: {
         annexedSet.add(t.id);
         nextTerritories[t.id] = {
           ...t,
+          ownerId: playerNationId,
+          isCapital: false,
           isOccupied: false,
           occupiedById: undefined,
           occupiedFromId: undefined,
@@ -261,6 +269,12 @@ export function resolvePeaceDealDomain(params: {
         unrest: isCore ? Math.max(0, t.unrest - 10) : Math.min(75, t.unrest + 20),
       };
     });
+
+    // A junior partner may have no personally occupied provinces even when the
+    // coalition controls the enemy. Do not end the war or report a fake annexation.
+    if (annexedCount === 0) {
+      return { toast: 'İlhak edebileceğiniz uygun bir düşman eyaleti bulunmuyor.' };
+    }
 
     // Restore any occupied secondary-ally territories (and any occupied player-side territories)
     settleRemainingWarOccupationsAndSieges(
@@ -313,7 +327,7 @@ export function resolvePeaceDealDomain(params: {
     const penaltyRes = applyConquestDiplomaticPenalty({
       conquerorId: playerNationId,
       victimId: enemyId,
-      provincesTakenCount: Math.max(1, annexedCount),
+      provincesTakenCount: annexedCount,
       isFullAnnexation: fullAnnex,
       nations: nextNations,
       relations: workingRelations,
@@ -340,10 +354,10 @@ export function resolvePeaceDealDomain(params: {
       tick,
       gameMode,
       `${war.name} Sona Erdi`,
-      `${playerNation.name} ve ${enemy?.name} arasında imzalanan barış antlaşmasıyla ${Math.max(1, annexedCount)} eyalet resmen ilhak edildi (+${aeCalc.adjustedGain} Agresiflik).${diploSuffix}`,
+      `${playerNation.name} ve ${enemy?.name} arasında imzalanan barış antlaşmasıyla ${annexedCount} eyalet resmen ilhak edildi (+${aeCalc.adjustedGain} Agresiflik).${diploSuffix}`,
       'PEACE'
     );
-    toast = `${enemy?.name} ile Barış: ${Math.max(1, annexedCount)} eyalet ilhak edildi (+${aeCalc.adjustedGain} Agresiflik).${diploSuffix}`;
+    toast = `${enemy?.name} ile Barış: ${annexedCount} eyalet ilhak edildi (+${aeCalc.adjustedGain} Agresiflik).${diploSuffix}`;
   } else if (dealType === 'VASSALIZE') {
     settleRemainingWarOccupationsAndSieges(
       nextTerritories,
@@ -400,8 +414,9 @@ export function resolvePeaceDealDomain(params: {
       annexedSet
     );
     const indemnity = Math.min(
+      Math.max(0, enemy?.treasury ?? 0),
       1100,
-      Math.max(400, Math.round((enemy?.treasury || 700) * 0.45))
+      Math.max(400, Math.round((enemy?.treasury ?? 0) * 0.45))
     );
     nextNations[playerNationId] = {
       ...nextNations[playerNationId],
@@ -410,7 +425,7 @@ export function resolvePeaceDealDomain(params: {
     if (nextNations[enemyId]) {
       nextNations[enemyId] = {
         ...nextNations[enemyId],
-        treasury: Math.max(0, nextNations[enemyId].treasury - indemnity),
+        treasury: nextNations[enemyId].treasury - indemnity,
       };
     }
     toast = `${enemy?.name} devletinden +${indemnity} Altın savaş tazminatı tahsil edildi!`;
@@ -431,6 +446,7 @@ export function resolvePeaceDealDomain(params: {
     }
   }
 
+  sound.playTreaty();
   applyCoalitionTruces(workingRelations, playerSideIds, enemySideIds, tick + 90);
 
   const remainingWars = wars.filter((w) => w.id !== warId);

@@ -376,6 +376,12 @@ export const NationFormablesTab: React.FC<NationFormablesTabProps> = ({
                   )}
                 </div>
 
+                {isPlayerNation && !ev.ok && ev.missing.length > 0 && (
+                  <div data-testid={`civ-missing-${civ.id}`} className="text-[11px] text-amber-200 leading-snug space-y-0.5">
+                    {ev.missing.map((reason) => <div key={reason}>• {reason}</div>)}
+                  </div>
+                )}
+
                 {/* Scrollable Required Territories Checklist (Missing territories prioritized) */}
                 <div className="space-y-1.5">
                   <div className="max-h-36 overflow-y-auto pr-1 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5">
@@ -387,11 +393,11 @@ export const NationFormablesTab: React.FC<NationFormablesTabProps> = ({
                           sound.playClick();
                           onFocusTerritory?.(city.id);
                         }}
-                        title={`${city.name} eyaletini haritada incele`}
+                        title={city.temporarilyOccupied ? `${city.name}: Geçici işgal; kalıcı ilhak için barış anlaşması gerekir.` : city.occupiedByEnemy ? `${city.name}: Düşman işgalinde.` : `${city.name} eyaletini haritada incele`}
                         className={`px-2 py-1 rounded-lg border text-left text-[11px] flex items-center gap-1.5 transition-colors cursor-pointer ${
                           city.owned
                             ? 'bg-emerald-950/35 border-emerald-500/40 text-emerald-200 hover:bg-emerald-950/55'
-                            : city.occupiedByEnemy
+                            : city.temporarilyOccupied || city.occupiedByEnemy
                             ? 'bg-amber-950/35 border-amber-500/40 text-amber-200 hover:bg-amber-950/55'
                             : 'bg-[#110d0a] border-[#2f271e] text-[#c5b79e] hover:border-[#caa15a]/45 hover:text-[#f3ead7]'
                         }`}
@@ -401,7 +407,7 @@ export const NationFormablesTab: React.FC<NationFormablesTabProps> = ({
                         ) : (
                           <X className="w-3 h-3 text-rose-400/80 shrink-0" />
                         )}
-                        <span className="truncate font-medium">{city.name}</span>
+                        <span className="truncate font-medium">{city.name}{city.temporarilyOccupied ? ' (Geçici işgal)' : city.occupiedByEnemy ? ' (İşgal altında)' : ''}</span>
                       </button>
                     ))}
                   </div>

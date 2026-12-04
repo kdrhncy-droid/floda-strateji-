@@ -45,6 +45,7 @@ import {
   evaluateWartimeAiOperations,
 } from '../aiAndRebellionEngine';
 import { evaluatePlayerAiCommander } from '../playerAiCommander';
+import { computeOffshorePortAnchor } from '../navalFleetEngine';
 import { executeDiplomaticActionDomain } from '../actions/diplomaticActions';
 import { BROKEN_ALLIANCE_TRUCE_TICKS } from '../diplomaticRealismEngine';
 import { relationKey } from '../worldBuilder';
@@ -635,6 +636,15 @@ test('Step 4.4: AI Commander Domain Scope (LAND_ONLY / NAVAL_ONLY / BOTH) strict
   assert.equal(navalOnly!.newMovements.length, 0);
   assert.equal(navalOnly!.updatedTerritories.P1.garrison, 18000);
   assert.ok(navalOnly!.updatedNavalFleets?.[0]?.movingToCoords);
+
+  // A fleet that has arrived at an enemy coast holds the blockade even if another port is available.
+  const otherPort = makeTerritory('E2', 'ENM', [24.9, 37.3], { name: 'İkinci Liman' });
+  const blockTerritories = { ...territories, E2: otherPort };
+  const anchor = computeOffshorePortAnchor(territories.E1, blockTerritories);
+  const holding = evaluatePlayerAiCommander({ tick: 11, playerNationId: 'PLY', nations,
+    territories: blockTerritories, relations: {}, wars, movements: [],
+    navalFleets: [{ ...idlePlayerFleet, coords: anchor }], stance: 'BALANCED', scope: 'NAVAL_ONLY' });
+  assert.equal(holding, null, 'Fleet already blockading a port must not be sent to another one');
 
   // C) BOTH: moves BOTH land army AND NavalFleet simultaneously
   const bothOut = evaluatePlayerAiCommander({

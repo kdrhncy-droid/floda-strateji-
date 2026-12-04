@@ -337,7 +337,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
       !inBattle &&
       !canSeeSiege &&
       transform.k >= armyThresholds.playerArmyMinZoom &&
-      (garrison > 0 || isSelected || hasStationedArmies) &&
+      (garrison > 0 || hasStationedArmies) &&
       ((t.rebelHeld &&
         garrison > 0 &&
         (isPlayerTerritory ||

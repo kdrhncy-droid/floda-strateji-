@@ -133,6 +133,10 @@ export function canTraverseSupplyThroughTerritory(params: {
 
   if (territory.rebelHeld) return false;
 
+  const coBelligerent = (otherId: string) => wars.some((w) =>
+    (w.attackers.includes(nationId) && w.attackers.includes(otherId)) ||
+    (w.defenders.includes(nationId) && w.defenders.includes(otherId))
+  );
   if (territory.isOccupied && territory.occupiedById) {
     if (territory.occupiedById === nationId) return true;
     if (isAtWar(wars, nationId, territory.occupiedById)) return false;
@@ -140,7 +144,8 @@ export function canTraverseSupplyThroughTerritory(params: {
     const occNat = nations[territory.occupiedById];
     const myNat = nations[nationId];
     return Boolean(
-      occRel.isAllied ||
+      coBelligerent(territory.occupiedById) ||
+        occRel.isAllied ||
         occRel.allianceType ||
         occRel.hasMilitaryAccess ||
         occNat?.vassalOf === nationId ||
@@ -155,7 +160,8 @@ export function canTraverseSupplyThroughTerritory(params: {
   const ownerNat = nations[territory.ownerId];
   const myNat = nations[nationId];
   return Boolean(
-    rel.isAllied ||
+    coBelligerent(territory.ownerId) ||
+      rel.isAllied ||
       rel.allianceType ||
       rel.hasMilitaryAccess ||
       ownerNat?.vassalOf === nationId ||
@@ -439,6 +445,12 @@ export function reconstructSupplyLinePath(params: {
       : stationed?.unsuppliedDays || 0;
   const graceDays = getTerritorySupplyGraceDays(target);
 
+  if (stationed?.supplySource === 'NAVAL' && rawUnsupplied === 0 && !network.suppliedTerritoryIds.has(targetTerritoryId)) {
+    const profile = computeSupplyMoraleAndCombatPenalty(0, graceDays);
+    // No fake straight-line land route is drawn for a sea lane.
+    return { isSupplied: true, status: profile.status, hops: [targetTerritoryId], unsuppliedDays: 0, graceDays, moraleCap: profile.moraleCap, combatMultiplier: profile.combatMultiplier };
+  }
+
   if (network.suppliedTerritoryIds.has(targetTerritoryId)) {
     const hops: string[] = [];
     let cur: string | null | undefined = targetTerritoryId;
@@ -511,6 +523,7 @@ export function advanceDailySupplyLineCounters(params: {
   wars: ActiveWar[];
   seaArmies?: SeaArmy[];
   playerNationId: string;
+  isNavalExpeditionSupplied?: (nationId: string, territoryId: string) => boolean;
 }): DailySupplyAdvanceResult {
   const {
     territories,
@@ -519,6 +532,7 @@ export function advanceDailySupplyLineCounters(params: {
     wars,
     seaArmies = [],
     playerNationId,
+    isNavalExpeditionSupplied,
   } = params;
 
   const blockadedPortIds = computeNavalBlockadedTerritoryIds(
@@ -656,13 +670,16 @@ export function advanceDailySupplyLineCounters(params: {
       const updatedList = t.stationedArmies.map((st) => {
         if (!st || st.troops <= 0) return st;
         const stNet = getNetwork(st.ownerId);
-        const stSupplied = stNet.suppliedTerritoryIds.has(t.id);
+        const landSupplied = stNet.suppliedTerritoryIds.has(t.id);
+        const navalSupplied = !landSupplied && Boolean(isNavalExpeditionSupplied?.(st.ownerId, t.id));
+        const stSupplied = landSupplied || navalSupplied;
         const prevDays = st.unsuppliedDays || 0;
 
         if (stSupplied) {
-          if (prevDays === 0) return st;
+          const source = navalSupplied ? 'NAVAL' as const : undefined;
+          if (prevDays === 0 && st.supplySource === source) return st;
           stationedChanged = true;
-          return { ...st, unsuppliedDays: 0 };
+          return { ...st, unsuppliedDays: 0, supplySource: source };
         }
 
         const newDays = prevDays + 1;
@@ -699,6 +716,7 @@ export function advanceDailySupplyLineCounters(params: {
           troops: stTroops,
           units: stUnits,
           unsuppliedDays: newDays,
+          supplySource: undefined,
         };
       });
 

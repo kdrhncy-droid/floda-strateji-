@@ -420,7 +420,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
     return m;
   }, [provinceEntries]);
 
-  const canDemandTerritory = warBalanceScore >= PEACE_TERRITORY_DEMAND_MIN_SCORE;
+  const canDemandTerritory = budgetInfo.canDemandTerritory;
   const effectivePeaceScore = Math.max(warBalanceScore, signedWarScore);
 
   const validSelectedIds = useMemo(() => {
@@ -531,7 +531,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
   const canSignDemands =
     totalSpentPoints > 0 &&
     !isOverBudget &&
-    effectivePeaceScore >= 25 &&
+    (effectivePeaceScore >= 25 || (hasTerritoryDemand && canDemandTerritory)) &&
     (!hasTerritoryDemand || canDemandTerritory);
 
   const peaceAE = useMemo(
@@ -573,6 +573,10 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
     );
   };
 
+  const automaticCandidates = budgetInfo.capitalMainlandControlled && warBalanceScore < PEACE_TERRITORY_DEMAND_MIN_SCORE
+    ? claimableEnemyProvinces.filter((t) => budgetInfo.enemyMainlandTerritoryIds.includes(t.id))
+    : claimableEnemyProvinces;
+
   const handleSuggestNearest = () => {
     if (!canDemandTerritory) {
       sound.playClick();
@@ -580,7 +584,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
     }
     sound.playClick();
     const suggested = suggestBorderNearestPeaceProvinces({
-      claimableEnemyProvinces,
+      claimableEnemyProvinces: automaticCandidates,
       allTerritories: territories,
       playerNationId,
       playerSideIds,
@@ -605,8 +609,8 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
       pickBudgetFittingPeaceProvinces({
         claimableEnemyProvinces:
           playerOccupiedEnemyProvinces.length > 0
-            ? playerOccupiedEnemyProvinces
-            : claimableEnemyProvinces,
+            ? playerOccupiedEnemyProvinces.filter((t) => automaticCandidates.some((candidate) => candidate.id === t.id))
+            : automaticCandidates,
         playerSideIds: [playerNationId],
         victorNation: playerNation,
         enemyNation,
@@ -624,13 +628,13 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
       return;
     }
     sound.playClick();
-    if (canFullAnnexUnconditionally || fullEnemyCost <= availableBudget) {
+    if (canFullAnnexUnconditionally || (automaticCandidates.length === claimableEnemyProvinces.length && fullEnemyCost <= availableBudget)) {
       setSelectedTerritoryIds(provinceEntries.map((p) => p.territory.id));
       setDemandVassal(false);
     } else {
       setSelectedTerritoryIds(
         suggestBorderNearestPeaceProvinces({
-          claimableEnemyProvinces,
+          claimableEnemyProvinces: automaticCandidates,
           allTerritories: territories,
           playerNationId,
           playerSideIds,
@@ -708,7 +712,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                 {war.name.replace(/\s*\((1440|2026)\)\s*/g, "")}
               </h2>
               <p className="text-[11px] text-[#c5b79e] [@media(max-height:540px)_and_(orientation:landscape)]:hidden">
-                Barış Konferansı · Savaş Skoru yalnızca alınan toprağa göre hesaplanır (%90+ şartı)
+                Barış Konferansı · Toprak skoru veya başkent ve ana kara kontrolü
               </p>
             </div>
           </div>
@@ -989,13 +993,15 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                 )}
                 <span>
                   {!canDemandTerritory
-                    ? `Toprak Talebi Kilitli: Alınan topraklara göre Savaş Skorunuz %${displayScore}. Herhangi bir ülkenin toprak talep edebilmesi için en az %${PEACE_TERRITORY_DEMAND_MIN_SCORE} toprak skoru gerekir.`
+                    ? `Toprak Talebi Kilitli: Alınan topraklara göre Savaş Skorunuz %${displayScore}. Herhangi bir ülkenin toprak talep edebilmesi için en az %${PEACE_TERRITORY_DEMAND_MIN_SCORE} toprak skoru ya da başkent ve ana karanın %75 kontrolü gerekir.`
                     : unconditionalFullAnnexSelected
                     ? `Kayıtsız Şartsız Teslimiyet: ${enemyNation.name} (${provinceEntries.length} il) %100 işgal altında — tek savaşta KOMPLE İLHAK edilebilir!`
                     : isOverBudget
                     ? `Puan Bütçesi Aşıldı (+${totalSpentPoints - availableBudget} Puan fazla). Talepleri azaltın.`
                     : totalSpentPoints > 0
                     ? `${enemyNation.name} seçilen barış şartlarını (${totalSpentPoints} Puan) kabul ediyor!`
+                    : budgetInfo.capitalMainlandControlled && warBalanceScore < PEACE_TERRITORY_DEMAND_MIN_SCORE
+                    ? "Toprak talebi açık: Başkent ve ana karanın en az %75’i kontrol ediliyor. Talepler bütçeyle sınırlıdır."
                     : "Toprak talebi açık (%90+ sağlandı): Haritadan/listeden tek tek seçin veya Öner'e basın."}
                 </span>
               </div>
@@ -1581,7 +1587,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
               title={
                 hasTerritoryDemand && !canDemandTerritory
                   ? `Toprak talep edebilmek için en az %${PEACE_TERRITORY_DEMAND_MIN_SCORE} toprak skoru gerekir (Mevcut: %${displayScore})`
-                  : effectivePeaceScore < 25
+                  : effectivePeaceScore < 25 && !(hasTerritoryDemand && canDemandTerritory)
                   ? `Barış antlaşması için en az +25% Savaş Skoru gereklidir`
                   : undefined
               }
@@ -1602,7 +1608,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
             >
               <AoH3GlyphSvg
                 name={
-                  effectivePeaceScore < 25 || (hasTerritoryDemand && !canDemandTerritory)
+                  (effectivePeaceScore < 25 && !(hasTerritoryDemand && canDemandTerritory)) || (hasTerritoryDemand && !canDemandTerritory)
                     ? "lock"
                     : "scroll"
                 }
@@ -1611,7 +1617,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
               <span>
                 {!canDemandTerritory && hasTerritoryDemand
                   ? `Toprak Talebi için %${PEACE_TERRITORY_DEMAND_MIN_SCORE}+ Şartı`
-                  : effectivePeaceScore < 25
+                  : effectivePeaceScore < 25 && !(hasTerritoryDemand && canDemandTerritory)
                   ? "Barış İmzala (+25% Skor Şartı)"
                   : unconditionalFullAnnexSelected
                   ? `Komple İlhak Et (${validSelectedIds.length} il · ${enemyNation.name} haritadan silinir)`

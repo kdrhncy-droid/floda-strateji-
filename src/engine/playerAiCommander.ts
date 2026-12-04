@@ -277,6 +277,12 @@ function evaluatePlayerNavalAiCommander(params: {
       }
     }
 
+    // Stay on an established blockade instead of bouncing to the next port every time
+    // a route completes. Interception and emergency repairs above remain higher priority.
+    if (stance !== 'DEFENSIVE' && enemyCoastal.some((port) =>
+      sphericalDegDist(fleet.coords, computeOffshorePortAnchor(port, territories)) <= 1.15
+    )) return fleet;
+
     // 3. Blockade primary enemy coastal ports (skip in pure DEFENSIVE if already guarding home coast)
     if (stance !== 'DEFENSIVE' && enemyCoastal.length > 0) {
       const sortedPorts = [...enemyCoastal].sort((a, b) => {

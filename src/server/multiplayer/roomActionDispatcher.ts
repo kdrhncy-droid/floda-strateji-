@@ -1,3 +1,5 @@
+import { withPlayerNationColor } from '../../engine/core/playerNationColor';
+import { captureAnnexedPortFleets } from '../../engine/annexedNavalSpoils';
 import crypto from 'node:crypto';
 import {
   ActiveBattle,
@@ -142,6 +144,11 @@ export function dispatchOnlineGameAction(params: {
 
   try {
     switch (action.type) {
+      case 'SET_PLAYER_COLOR': {
+        const nation = w.nations[playerNationId];
+        if (nation) w.nations = { ...w.nations, [playerNationId]: withPlayerNationColor(nation, action.color) };
+        break;
+      }
       case 'ARMY_MOVE': {
         applyPatch(
           executeArmyMoveDomain({
@@ -861,6 +868,8 @@ export function dispatchOnlineGameAction(params: {
         break;
       }
       case 'PEACE_DEAL': {
+        const beforeNations = w.nations;
+        const beforeTerritories = w.territories;
         applyPatch(
           resolvePeaceDealDomain({
             warId: action.warId,
@@ -877,9 +886,12 @@ export function dispatchOnlineGameAction(params: {
             newsEvents: w.newsEvents,
           })
         );
+        w.navalFleets = captureAnnexedPortFleets({ beforeNations, afterNations: w.nations, beforeTerritories, afterTerritories: w.territories, fleets: w.navalFleets, battles: w.navalBattles });
         break;
       }
       case 'PEACE_CONFERENCE': {
+        const beforeNations = w.nations;
+        const beforeTerritories = w.territories;
         applyPatch(
           resolvePeaceConferenceDomain({
             request: action.request,
@@ -895,6 +907,7 @@ export function dispatchOnlineGameAction(params: {
             newsEvents: w.newsEvents,
           })
         );
+        w.navalFleets = captureAnnexedPortFleets({ beforeNations, afterNations: w.nations, beforeTerritories, afterTerritories: w.territories, fleets: w.navalFleets, battles: w.navalBattles });
         break;
       }
       case 'CALL_ALLY_TO_WAR': {

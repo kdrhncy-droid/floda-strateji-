@@ -863,13 +863,15 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
                       : 'text-[#d8cbb5]'
                   }`}
                 >
-                  {hasIntel ? (
+                  {hasIntel ? territory.garrison > 0 ? (
                     <>
                       {formatTroopsShort(territory.garrison)}
                       <span className="hud-landscape-hide text-[10px] text-[#d8cbb5] font-sans">
                         {' '}· {armyGen.infantryShort}: {infK}B · {armyGen.armorShort}: {armK}B · {armyGen.airArtilleryShort}: {airK}B
                       </span>
                     </>
+                  ) : (
+                    'Asker yok'
                   ) : (
                     '? İstihbarat'
                   )}
@@ -968,6 +970,7 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
             !isPlayerOwned && playerStationedArmy
               ? playerStationedArmy.troops
               : territory.garrison;
+          if (activeTotalTroops <= 0) return null;
           const activeArmyOwner =
             !isPlayerOwned && playerStationedArmy
               ? nations[playerNationId] || owner
