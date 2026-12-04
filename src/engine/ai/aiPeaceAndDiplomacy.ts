@@ -9,6 +9,7 @@ import {
   Territory,
   WarJustification,
 } from '../../types/game';
+import { COALITION_AE_THRESHOLD } from '../core/diplomacyHelpers';
 import { canStartWarJustification, computeJustificationDurationDays } from '../warJustificationEngine';
 import { AiAggressivenessLevel } from '../gameSettings';
 import { computeCivilizationLegacyModifiers } from '../civilizationLegacyEngine';
@@ -1181,7 +1182,7 @@ export function evaluateAiOffensiveWarDeclaration(params: {
       }
 
       // Human-targeted non-coalition attacks require a justification first.
-      if (humanSet.has(targetOwner.id) && targetOwner.aggressiveExpansion < 55 &&
+      if (humanSet.has(targetOwner.id) && targetOwner.aggressiveExpansion < COALITION_AE_THRESHOLD &&
           warJustifications !== undefined && !canStartWarJustification(rel.score)) {
         return false;
       }
@@ -1237,7 +1238,7 @@ export function evaluateAiOffensiveWarDeclaration(params: {
       const pWarMod = baseWarMod * seedJitter;
 
       const isHighAeCoalition =
-        targetOwner.aggressiveExpansion >= 55 &&
+        targetOwner.aggressiveExpansion >= COALITION_AE_THRESHOLD &&
         attackerCoalitionTroops >= defenderCoalitionTroops * 0.75;
       const hasEmpireAdvantage =
         attackerCoalitionTroops >=
@@ -1261,7 +1262,7 @@ export function evaluateAiOffensiveWarDeclaration(params: {
       const targetTerr = activeTerrs[candidateTargetId];
       const targetOwner = nations[targetTerr.ownerId];
       if (targetOwner) {
-        const isCoalition = targetOwner.aggressiveExpansion >= 55;
+        const isCoalition = targetOwner.aggressiveExpansion >= COALITION_AE_THRESHOLD;
 
         // When AI prepares to attack a human player (non-coalition), start a 2-month War Justification
         // so the player receives an intelligence warning, the game auto-pauses, and they have time to prepare defenses or diplomacy!
