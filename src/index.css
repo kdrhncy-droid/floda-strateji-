@@ -1727,7 +1727,7 @@
 }
 
 /* Player engagements: independently scrollable, without concealing the map. */
-.hud-active-battles { position: fixed; z-index: 25; top: 4rem; left: max(5rem, calc(4.6rem + env(safe-area-inset-left, 0px))); width: min(205px, 30vw); padding: 4px; background: rgba(15, 13, 10, .93); border: 1px solid #8d713e; border-radius: 8px; color: #f3ead7; }
+.hud-active-battles { pointer-events: auto; width: min(205px, 40vw); max-width: 100%; padding: 4px; background: rgba(15, 13, 10, .93); border: 1px solid #8d713e; border-radius: 8px; color: #f3ead7; }
 .hud-active-battles-title { padding: 1px 4px 3px; color: #dcb96e; font-size: 10px; font-weight: 800; }
 .hud-active-battles-scroll { max-height: min(30dvh, 190px); overflow-y: auto; overscroll-behavior: contain; }
 .hud-active-battle-row { width: 100%; min-height: 40px; padding: 3px 5px; display: flex; flex-direction: column; align-items: stretch; border-top: 1px solid #6f5a36; cursor: pointer; }
@@ -1735,7 +1735,7 @@
 .hud-active-battle-name { text-align: left; font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hud-active-battle-counts { display: flex; align-items: center; justify-content: space-between; gap: 3px; font-size: 11px; font-variant-numeric: tabular-nums; }
 @media (max-height: 540px) and (orientation: landscape) {
-  .hud-active-battles { top: 3.1rem; width: min(180px, 27vw); }
+  .hud-active-battles { width: min(180px, 40vw); }
   .hud-active-battles-scroll { max-height: 28dvh; }
   .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .military-recruit-banner { display: none; }
   .hud-drawer-wrapper[data-drawer-tab="MILITARY"] [data-testid="army-recruit-section"] .recruit-unit-art { height: 64px !important; }

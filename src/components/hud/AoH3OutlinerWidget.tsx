@@ -138,7 +138,7 @@ export const LiveWarHudBadges: React.FC<{
   return (
     <div
       data-testid="live-war-hud-badges"
-      className="flex flex-wrap items-start gap-1.5 sm:gap-2 pointer-events-none max-w-full"
+      className="flex flex-wrap items-start gap-1.5 sm:gap-2 pointer-events-auto max-w-full max-h-[min(25dvh,120px)] overflow-y-auto overscroll-contain"
     >
       {playerWars.map((war) => {
         const isAttacker =

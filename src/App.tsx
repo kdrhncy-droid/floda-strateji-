@@ -1363,16 +1363,6 @@ function GameAppInner() {
           />
         )}
 
-        {!showBootSplash && !isTimelapseActive && screenState === 'PLAYING' && activeTab === 'NONE' && (
-          <ActiveBattleList battles={battles} territories={territories} nations={nations} playerNationId={playerNationId} onOpen={(territoryId) => {
-            const territory = territories[territoryId];
-            if (!territory) return;
-            actions.selectTerritory(territoryId);
-            if (territory.centroid) setFocusCoordsSignal((prev) => ({ coords: territory.centroid, seq: (prev?.seq ?? 0) + 1 }));
-            actions.setActiveBattleOverviewTerritoryId(territoryId);
-          }} />
-        )}
-
         {!showBootSplash && !isTimelapseActive && screenState !== 'TITLE_MENU' && (
           <>
             <ImperialParchmentHub
@@ -1590,6 +1580,15 @@ function GameAppInner() {
                   onSetActiveTab={handleSetActiveTab}
                   onOpenWarModal={actions.setActiveWarModalId}
                 />
+                {!showBootSplash && !isTimelapseActive && activeTab === 'NONE' && macroMode === 'NONE' && (
+                  <ActiveBattleList battles={battles} territories={territories} nations={nations} playerNationId={playerNationId} onOpen={(territoryId) => {
+                    const territory = territories[territoryId];
+                    if (!territory) return;
+                    actions.selectTerritory(territoryId);
+                    if (territory.centroid) setFocusCoordsSignal((prev) => ({ coords: territory.centroid, seq: (prev?.seq ?? 0) + 1 }));
+                    actions.setActiveBattleOverviewTerritoryId(territoryId);
+                  }} />
+                )}
               </div>
             ) : null
           }
