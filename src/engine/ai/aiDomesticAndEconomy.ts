@@ -1117,6 +1117,14 @@ export function evaluateAiBorderOffensiveOrBuildup(params: {
   } = params;
   const personalityMeta = AI_PERSONALITY_META[actorPersonality];
 
+  // The dedicated daily wartime controller handles siege relief first. The
+  // strategic AI must not issue an independent offensive while home is besieged.
+  if (actorInAnyWar && ownedProvinces.some(prov => {
+    const p = activeTerrs[prov.id];
+    return p?.ownerId === actorId && p.siege && p.siege.attackerTroops > 0 &&
+      isAtWar(wars, actorId, p.siege.attackerId);
+  })) return null;
+
   // 3. Tactical War Offensives — Only attack when dispatched army can realistically win
   for (const prov of ownedProvinces) {
     const currentProv = activeTerrs[prov.id];

@@ -31,7 +31,8 @@ import {
   resolveNationAiPersonality,
 } from '../seasonSupplyAndAiProfile';
 import { isTerritoryCoastal } from '../worldBuilder';
-import { AI_ARMY_SOFT_TARGET, countAiLandArmies } from './armyConsolidation';
+import { AI_ARMY_SOFT_TARGET, countAiLandArmies, isSimpleAiStack } from './armyConsolidation';
+import { deductFromProvinceOwnArmy } from '../core/separateArmiesHelpers';
 import { computeNavalBlockadedTerritoryIds } from '../core/combatAndNavalCalc';
 import {
   computeSupplyChokepointImpactMap,
@@ -563,103 +564,129 @@ export function evaluateWartimeAiOperations(params: {
     // Refresh ownedProvs after potential levy
     const refreshedOwned = ownedProvs.map((p) => nextTerritories[p.id]);
 
-    // Step 1B: Capital, Siege & Allied Player-Front Emergency Relief March
-    let criticalDefenseProv: Territory | undefined = refreshedOwned
-      .filter(
-        (p) =>
-          p &&
-          (Boolean(p.siege) ||
-            ((p.isCapital || p.id === actorNation.capitalTerritoryId) &&
-              getProvinceThreatScore(p) > 7500))
-      )
-      .sort((a, b) => getProvinceThreatScore(b) - getProvinceThreatScore(a))[0];
+    // Defend besieged owned cities before ordering any new invasion. Include
+    // allied player cities only when our own homeland is not under siege.
+    const activeBattleIds = new Set(battles.map((battle) => battle.territoryId));
+    const ownSieges = refreshedOwned.filter(p => p.siege && p.siege.attackerTroops > 0 && actorEnemies.has(p.siege.attackerId));
+    const alliedSieges = isPlayerWarAlly
+      ? (provsByOwner.get(playerNationId) || []).map(p => nextTerritories[p.id])
+          .filter(p => p?.siege && p.siege.attackerTroops > 0 && actorEnemies.has(p.siege.attackerId))
+      : [];
+    const reliefTargets = [...ownSieges, ...alliedSieges].sort((a, b) => {
+      const score = (p: Territory) => (p.ownerId === actorId ? 100000 : 0) +
+        (p.isCapital || p.id === nextNations[p.ownerId]?.capitalTerritoryId ? 10000 : 0) +
+        (p.siege?.progress || 0) * 100;
+      return score(b) - score(a);
+    });
+    let launchedRelief = false;
+    for (const target of reliefTargets) {
+      if (!target.siege) continue;
+      const reliefBattle = battles.find(b => b.territoryId === target.id && b.attackerId === target.siege?.attackerId);
+      if (activeBattleIds.has(target.id) && !reliefBattle) continue;
+      const defenders = reliefBattle?.defenderTroops ?? target.garrison;
+      const besiegers = reliefBattle?.attackerTroops ?? target.siege.attackerTroops;
+      const incoming = [...movements, ...newMovements].filter(m =>
+        m.ownerId === actorId && !m.isAttack && !m.isNaval &&
+        (m.finalDestinationId || m.toTerritoryId) === target.id
+      ).reduce((sum, m) => sum + m.troops, 0);
+      const required = Math.max(351, Math.ceil(besiegers * 0.8));
+      if (defenders + incoming >= required) continue;
+      const donors = refreshedOwned.filter(p => p && p.id !== target.id &&
+        !p.siege && !p.rebelHeld && !activeBattleIds.has(p.id) &&
+        !marchingFromKeys.has(`${actorId}|${p.id}`) && p.garrison >= 600 &&
+        (!p.ownArmies || p.ownArmies.every(isSimpleAiStack)));
+      const options = donors.flatMap(p => {
+        const exposed = p.isCapital || p.id === actorNation.capitalTerritoryId ||
+          p.neighbors.some(id => actorEnemies.has(nextTerritories[id]?.ownerId));
+        const reserve = exposed ? Math.min(500, p.garrison) : 0;
+        const send = Math.max(0, Math.floor(p.garrison - reserve));
+        if (send < 351) return [];
+        const route = findArmyRouteAStar({ fromId: p.id, toId: target.id, moverNationId: actorId,
+          territories: nextTerritories, nations: nextNations, relations: nextRelations, wars });
+        return route.reachable && route.hops.length ? [{ p, send, route }] : [];
+      }).sort((a, b) => a.route.hops.length - b.route.hops.length || b.send - a.send);
+      // Several nearby detachments can jointly relieve a siege, but do not
+      // start feeding small armies into a battle they cannot collectively win.
+      if (defenders + incoming + options.reduce((sum, option) => sum + option.send, 0) < required) continue;
+      const option = options[0];
+      if (!option) continue;
+      const detachment = deductFromProvinceOwnArmy(option.p, option.send);
+      if (detachment.movedTroops < 351) continue;
+      writeTerritory(option.p.id, detachment.updatedTerritory);
+      recordNewMovement({
+        id: `ai_relief_${nextTick}_${option.p.id}_${target.id}`,
+        ownerId: actorId, fromTerritoryId: option.p.id, toTerritoryId: option.route.hops[0],
+        finalDestinationId: target.id, routeQueue: option.route.hops.slice(1),
+        troops: detachment.movedTroops, units: detachment.sentUnits, progress: 0, isAttack: false,
+      });
+      actionsCount++;
+      launchedRelief = true;
+      break;
+    }
+    if (launchedRelief || ownSieges.length > 0) continue;
 
-    let isRelievingPlayerProv = false;
-    if (!criticalDefenseProv && isPlayerWarAlly) {
-      const playerProvs = (provsByOwner.get(playerNationId) || [])
-        .map((p) => nextTerritories[p.id])
-        .filter((p): p is Territory => Boolean(p && p.ownerId === playerNationId));
-      const playerBattleTerrIds = new Set(
-        battles
-          .filter(
-            (b) =>
-              b.defenderId === playerNationId ||
-              b.attackerId === playerNationId
-          )
-          .map((b) => b.territoryId)
-      );
-      criticalDefenseProv = playerProvs
-        .filter(
-          (p) =>
-            Boolean(p.siege) ||
-            playerBattleTerrIds.has(p.id) ||
-            ((p.isCapital || p.id === nextNations[playerNationId]?.capitalTerritoryId) &&
-              p.neighbors.some((nbId) => {
-                const nb = nextTerritories[nbId];
-                return Boolean(nb && actorEnemies.has(nb.ownerId) && nb.garrison >= 2000);
-              }))
-        )
-        .sort((a, b) => {
-          const aScore = (a.siege ? 20000 : 0) + (playerBattleTerrIds.has(a.id) ? 18000 : 0) + (a.isCapital ? 10000 : 0);
-          const bScore = (b.siege ? 20000 : 0) + (playerBattleTerrIds.has(b.id) ? 18000 : 0) + (b.isCapital ? 10000 : 0);
-          return bScore - aScore;
-        })[0];
-      if (criticalDefenseProv) {
-        isRelievingPlayerProv = true;
+    // Retain emergency support for threatened capitals and allied player battles
+    // when no homeland siege is demanding the available armies.
+    const ownThreatenedCapital = refreshedOwned.find(p => !p.siege &&
+      (p.isCapital || p.id === actorNation.capitalTerritoryId) && getProvinceThreatScore(p) > 7500);
+    const alliedThreat = isPlayerWarAlly ? (provsByOwner.get(playerNationId) || [])
+      .map(p => nextTerritories[p.id]).find(p => !p.siege &&
+        (activeBattleIds.has(p.id) || ((p.isCapital || p.id === nextNations[playerNationId]?.capitalTerritoryId) &&
+          p.neighbors.some(id => actorEnemies.has(nextTerritories[id]?.ownerId) && (nextTerritories[id]?.garrison || 0) >= 2000)))) : undefined;
+    const emergencyTarget = ownThreatenedCapital || alliedThreat;
+    if (emergencyTarget && ![...movements, ...newMovements].some(m => m.ownerId === actorId &&
+        !m.isAttack && (m.finalDestinationId || m.toTerritoryId) === emergencyTarget.id)) {
+      const candidates = refreshedOwned.filter(p => p.id !== emergencyTarget.id && !p.siege &&
+        !p.rebelHeld && !activeBattleIds.has(p.id) && p.garrison >= (emergencyTarget.ownerId === actorId ? 8500 : 2600) &&
+        !marchingFromKeys.has(`${actorId}|${p.id}`) && (!p.ownArmies || p.ownArmies.every(isSimpleAiStack)))
+        .sort((a, b) => b.garrison - a.garrison);
+      for (const donor of candidates) {
+        const route = findArmyRouteAStar({ fromId: donor.id, toId: emergencyTarget.id, moverNationId: actorId,
+          territories: nextTerritories, nations: nextNations, relations: nextRelations, wars });
+        if (!route.reachable || !route.hops.length) continue;
+        const detachment = deductFromProvinceOwnArmy(donor, Math.round(donor.garrison * (emergencyTarget.ownerId === actorId ? 0.65 : 0.78)));
+        if (!detachment.movedTroops) continue;
+        writeTerritory(donor.id, detachment.updatedTerritory);
+        recordNewMovement({ id: `ai_relief_${nextTick}_${donor.id}_${emergencyTarget.id}`,
+          ownerId: actorId, fromTerritoryId: donor.id, toTerritoryId: route.hops[0],
+          finalDestinationId: emergencyTarget.id, routeQueue: route.hops.slice(1),
+          troops: detachment.movedTroops, units: detachment.sentUnits, progress: 0, isAttack: false });
+        actionsCount++;
+        launchedRelief = true;
+        break;
       }
     }
+    if (launchedRelief) continue;
 
-    if (criticalDefenseProv) {
-      const reliefMinGarrison = isRelievingPlayerProv ? 2600 : 8500;
-      const reliefDonor = refreshedOwned
-        .filter(
-          (p) =>
-            p &&
-            p.id !== criticalDefenseProv!.id &&
-            p.garrison >= reliefMinGarrison &&
-            !p.siege &&
-            !marchingFromKeys.has(`${actorId}|${p.id}`)
-        )
-        .sort((a, b) => b.garrison - a.garrison)[0];
-
-      if (reliefDonor) {
-        const reliefRoute = findArmyRouteAStar({
-          fromId: reliefDonor.id,
-          toId: criticalDefenseProv.id,
-          moverNationId: actorId,
-          territories: nextTerritories,
-          nations: nextNations,
-          relations,
-          wars,
-        });
-        if (reliefRoute.reachable && reliefRoute.hops.length > 0) {
-          const reliefRatio = isRelievingPlayerProv ? 0.78 : 0.65;
-          const reliefTroops = Math.round(reliefDonor.garrison * reliefRatio);
-          writeTerritory(reliefDonor.id, {
-            ...reliefDonor,
-            garrison: Math.max(
-              isRelievingPlayerProv ? 600 : 1500,
-              reliefDonor.garrison - reliefTroops
-            ),
-            units: scaleUnitComp(reliefDonor.units, 1 - reliefRatio),
-          });
-          recordNewMovement({
-            id: `ai_relief_${nextTick}_${reliefDonor.id}`,
-            ownerId: actorId,
-            fromTerritoryId: reliefDonor.id,
-            toTerritoryId: reliefRoute.hops[0],
-            finalDestinationId: criticalDefenseProv.id,
-            routeQueue: reliefRoute.hops.slice(1),
-            troops: reliefTroops,
-            units: scaleUnitComp(reliefDonor.units, reliefRatio),
-            progress: 0,
-            isAttack: false,
-          });
-          actionsCount++;
-          continue;
-        }
-      }
+    // Gather small, ordinary units in safe rear cities instead of leaving
+    // scattered fractions forever. Never touch combat/recovery/special stacks.
+    const safeRear = (p: Territory) => !p.isCapital && p.id !== actorNation.capitalTerritoryId &&
+      !p.isOccupied && !p.rebelHeld && !p.siege && !activeBattleIds.has(p.id) &&
+      p.neighbors.length > 0 && p.neighbors.every(id => nextTerritories[id]?.ownerId === actorId);
+    let gathered = false;
+    for (const source of refreshedOwned) {
+      if (!safeRear(source) || source.garrison < 1 || source.garrison > 1000 ||
+          marchingFromKeys.has(`${actorId}|${source.id}`) ||
+          (source.ownArmies && !source.ownArmies.every(isSimpleAiStack))) continue;
+      const destination = source.neighbors.map(id => nextTerritories[id]).filter((p): p is Territory =>
+        Boolean(p && p.ownerId === actorId && safeRear(p) && p.garrison > 0 &&
+          !marchingFromKeys.has(`${actorId}|${p.id}`) &&
+          (!p.ownArmies || p.ownArmies.every(isSimpleAiStack)) &&
+          (p.garrison > source.garrison || (p.garrison === source.garrison && p.id < source.id))))
+        .sort((a, b) => b.garrison - a.garrison || a.id.localeCompare(b.id))[0];
+      if (!destination) continue;
+      const detachment = deductFromProvinceOwnArmy(source, source.garrison);
+      if (!detachment.movedTroops) continue;
+      writeTerritory(source.id, detachment.updatedTerritory);
+      recordNewMovement({ id: `ai_gather_${nextTick}_${source.id}_${destination.id}`,
+        ownerId: actorId, fromTerritoryId: source.id, toTerritoryId: destination.id,
+        finalDestinationId: destination.id, troops: detachment.movedTroops,
+        units: detachment.sentUnits, progress: 0, isAttack: false });
+      actionsCount++;
+      gathered = true;
+      break;
     }
+    if (gathered) continue;
 
     // Step 2: Strategic Border Counter-Attack / Offensive Sortie
     const actorPrimaryEnemies =

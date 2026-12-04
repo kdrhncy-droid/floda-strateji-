@@ -24,6 +24,9 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
     dateLabel: 'Aralık 2026',
     isCurrent: true,
     highlights: [
+      'YZ Savunması: Düşman tarafından kuşatılan şehirlerde YZ saldırı yerine önce ulaşılabilir ve yeterli kurtarma gücü arar; uygun takviye yoldayken tekrar göndermez. Stratejik YZ de kuşatma sürerken yeni saldırı başlatmaz. Ulaşım veya yeterli kuvvet yoksa kurtarma garanti değildir.',
+      'Küçük YZ Birlikleri: Savaşta güvenli iç bölgelerdeki 1.000 veya daha az kişilik sıradan birlikler uygun komşu birliklerde toplanabilir; sınır, başkent, muharebe ve özel birlikler korunur.',
+      'Yenilgi Barışı: Oyuncu savaş lideriyken savaş skoru -100 olursa, toprak talebi için gerekli kontrol yoksa dahi yalnızca mevcut hazinenin %25’iyle (en fazla 1.000 altın) sınırlı, toprak veya vasallık içermeyen yenilgi anlaşması açılır; oyuncu anlaşmayı onaylayınca savaş biter. Toprak taleplerinin mevcut koşulları korunur.',
       'Şekillendirilebilir Osmanlı İmparatorluğu: Kırmızı zemin, yeşil daire ve üç altın hilalli bayrak kullanılır; şekillendirildiğinde ülke rengi kırmızı olur ve ordu bayrakları yeni kimliği gösterir. Eski şekillendirilmiş kayıtlarda özel seçilmiş harita rengi korunur.',
       'Barış Sonrası Ateşkes: Yeni barış anlaşmalarında karşı taraflar arasında 3 yıl (1095 gün) ateşkes uygulanır; bu süre boyunca yeniden savaş sebebi hazırlanamaz veya savaş açılamaz. Önceden imzalanmış anlaşmaların süresi değişmez.',
       'Savunma Savaşı: Saldırıya uğrayan tarafın barışta aldığı toprak ve vasallık için agresif genişleme kazanımı %50 azaltıldı; barış ekranı indirimi gösterir. Saldıran tarafın maliyeti değişmedi.',
