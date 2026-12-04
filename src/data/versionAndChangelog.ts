@@ -24,7 +24,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
     dateLabel: 'Aralık 2026',
     isCurrent: true,
     highlights: [
-      'Asker Alma Ücreti: Normal kara birliği ve karma alımların temel altın bedeli oyuncu ve YZ için %20 düşürüldü. Reformlar, teknoloji, savaş yorgunluğu ve asgari maliyet uygulanmaya devam eder; paralı asker şirketlerinin fiyatı kendi tabanları nedeniyle aynı oranda düşmeyebilir.',
+      'Asker Alma ve İkmal: 1.000 temel piyade 70, karma alım 85 altından başlar. Birliğin türü ve ordunun modernizasyonu fiyatı artırır; reformlar ve savaş yorgunluğu uygulanır. Ulusal ikmal kapasitesi %25 artar; sınır aşıldığında bakım ve muharebe cezaları korunur. Paralı şirketlerin fiyatı ayrı hesaplanır.',
       'Menü İkonları ve Küçük Ekran: Hazine ve maliyet göstergelerinde altın görseli tutarlı kullanılır; askerî geçiş/savaş onayı ve kurulum yönergesi kısa ekranlarda kaydırılabilir.',
       'Yatay Asker Alımı: Birlikler daha kısa resimli satırlar, maliyet ve süreleriyle gösterilir; harita yan panelin dışında açık kalır. Haritadaki ordu plakaları kendi, müttefik ve düşman birliklerini ayrı renklerle ayırt eder; renk açıklaması Ordular sekmesindedir.',
       'Kuşatma ve Komşu İşgali: Kuşatma ilerlemesi %35 yavaşlar. Başarılı bir savaş kuşatmasından sonra aynı savunmacının doğrudan komşu, kendi çekirdeği olan savunmasız ve kalesiz eyaletleri işgal edilir; başkent, ordulu eyaletler ve başka muharebe veya kuşatma altındaki yerler etkilenmez. İşgal zincirleme yayılmaz ve barış şartı değişmez.',

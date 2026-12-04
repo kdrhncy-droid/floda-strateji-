@@ -83,6 +83,18 @@ function mkTerritory(
   } as Territory;
 }
 
+test('national supply capacity grows by 25% while overage remains costly', () => {
+  const nation = mkNation('OTT', 'IST');
+  const capital = mkTerritory('IST', 'OTT', { isCapital: true });
+  const contribution = computeProvinceSupplyContribution(capital, { isCapitalRoot: true });
+  const profile = computeNationalSupplyCapacity({ nation, nations: { OTT: nation }, territories: { IST: capital }, totalActiveTroops: 50_000 });
+  const expected = Math.round(((12_000 + contribution.rawTotal) * 1.25) / 500) * 500;
+  assert.equal(profile.totalCapacity, expected);
+  assert.ok(profile.overageTroops > 0);
+  assert.ok(profile.upkeepSurchargeMult > 1);
+  assert.ok(profile.overCapacityCombatMultiplier < 1);
+});
+
 test('National supply aggregates Capital + connected cities, granary, supply depot, food resources, and logistics investment', () => {
   const ottBase = mkNation('OTT', 'IST', { logisticsInvestmentTier: 0 });
   const ottLog = mkNation('OTT', 'IST', { logisticsInvestmentTier: 2 });
@@ -571,6 +583,7 @@ test('Encircled frontline army loses morale/combat power while well-supplied rea
     casualtiesDefender: 0,
   };
 
+  // A modest attacker keeps both battles active long enough to compare supply effects.
   const out = computeGameTick({
     tick: 100,
     hour: 6,
@@ -594,11 +607,11 @@ test('Encircled frontline army loses morale/combat power while well-supplied rea
         territoryId: 'POCKET',
         attackerId: 'HUN',
         defenderId: 'OTT',
-        attackerTroops: 10_000,
+        attackerTroops: 8_000,
         defenderTroops: 10_000,
-        attackerUnits: { infantry: 10_000, armor: 0, airDrone: 0 },
+        attackerUnits: { infantry: 8_000, armor: 0, airDrone: 0 },
         defenderUnits: { infantry: 10_000, armor: 0, airDrone: 0 },
-        attackerInitialTroops: 10_000,
+        attackerInitialTroops: 8_000,
         defenderInitialTroops: 10_000,
         attackerMorale: 100,
         defenderMorale: 100,
@@ -610,11 +623,11 @@ test('Encircled frontline army loses morale/combat power while well-supplied rea
         territoryId: 'FRONT_SUPPLIED',
         attackerId: 'HUN',
         defenderId: 'OTT',
-        attackerTroops: 10_000,
+        attackerTroops: 8_000,
         defenderTroops: 10_000,
-        attackerUnits: { infantry: 10_000, armor: 0, airDrone: 0 },
+        attackerUnits: { infantry: 8_000, armor: 0, airDrone: 0 },
         defenderUnits: { infantry: 10_000, armor: 0, airDrone: 0 },
-        attackerInitialTroops: 10_000,
+        attackerInitialTroops: 8_000,
         defenderInitialTroops: 10_000,
         attackerMorale: 100,
         defenderMorale: 100,

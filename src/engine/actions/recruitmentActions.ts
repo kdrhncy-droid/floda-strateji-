@@ -35,23 +35,21 @@ import { getTechTreeForMode } from '../../data/tech/armyTiersAndReforms';
 import { createSingleUnitComposition } from '../core/unitHelpers';
 import { EmpireActionPatch } from './empireActionTypes';
 
-// Shared by human and AI recruitment, previews, and the mercenary price floor.
-export const RECRUIT_BASE_COST_MULTIPLIER = 0.8;
 export const RECRUIT_GOLD_PER_1K: Record<UnitType, number> =
   ALL_LAND_UNIT_TYPES.reduce(
     (acc, id) => {
-      acc[id] = Math.round(LAND_UNIT_BY_ID[id].baseGoldPer1k * RECRUIT_BASE_COST_MULTIPLIER);
+      acc[id] = LAND_UNIT_BY_ID[id].baseGoldPer1k;
       return acc;
     },
     {} as Record<UnitType, number>
   );
 
-export const MIXED_2K_BASE_GOLD = Math.round(1150 * RECRUIT_BASE_COST_MULTIPLIER);
+export const MIXED_2K_BASE_GOLD = 170;
 
 export function calculateRecruitGoldCost(
   unitType: UnitType | 'MIXED',
   amount: number,
-  nation?: Pick<Nation, 'enactedReforms' | 'unlockedTechs' | 'warExhaustion' | 'civilizationLegacies'> | null,
+  nation?: Pick<Nation, 'enactedReforms' | 'unlockedTechs' | 'warExhaustion' | 'civilizationLegacies' | 'modernizedArmyTier'> | null,
   overrideBaseCost?: number
 ): number {
   const standardBase =
@@ -63,6 +61,8 @@ export function calculateRecruitGoldCost(
       ? overrideBaseCost
       : standardBase;
 
+  // Modernized armies have better equipment and cost more, for humans and AI alike.
+  const qualityMultiplier = 1 + getNationModernizedTier(nation) * 0.15;
   let mult = nation?.enactedReforms?.includes('ref_national_defense_industry')
     ? 0.8
     : 1.0;
@@ -76,7 +76,7 @@ export function calculateRecruitGoldCost(
   const warEx = Math.max(0, Math.min(100, nation?.warExhaustion || 0));
   mult *= 1 + warEx * 0.008;
 
-  return Math.max(60, Math.round(effectiveBase * mult));
+  return Math.max(10, Math.round(effectiveBase * mult * qualityMultiplier));
 }
 
 /**

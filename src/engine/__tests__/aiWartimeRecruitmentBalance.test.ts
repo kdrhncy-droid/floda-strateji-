@@ -155,7 +155,7 @@ test('Wartime AI queues recruitment with fair player-parity gold cost instead of
 test('Poor wartime AI (< 1k troop gold cost) cannot spawn troops anymore', () => {
   const nations: Record<string, Nation> = {
     PLR: mkNation('PLR'),
-    AI_POOR: mkNation('AI_POOR', { treasury: 250, manpower: 20000 }),
+    AI_POOR: mkNation('AI_POOR', { treasury: 50, manpower: 20000 }),
   };
   const territories: Record<string, Territory> = {
     PLR_1: mkTerritory('PLR_1', 'PLR', ['AI_POOR_1'], { garrison: 12000 }),
@@ -191,7 +191,7 @@ test('Poor wartime AI (< 1k troop gold cost) cannot spawn troops anymore', () =>
   const aiAfter = res ? res.updatedNations['AI_POOR'] : nations['AI_POOR'];
   assert.equal(provAfter.garrison, 3000);
   assert.equal(provAfter.recruitmentQueue?.length ?? 0, 0);
-  assert.equal(aiAfter.treasury, 250);
+  assert.equal(aiAfter.treasury, 50);
 });
 
 test('Domestic AI skips garrison recruitment during war and uses recruitmentQueue with fair cost in peacetime', () => {

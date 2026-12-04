@@ -65,6 +65,8 @@ export interface NationalSupplyCapacityProfile {
   breakdown: NationalSupplyBreakdown;
 }
 
+// More accessible recruitment permits larger armies, but over-cap penalties still apply.
+export const NATIONAL_SUPPLY_CAPACITY_MULTIPLIER = 1.25;
 export const NATIONAL_SUPPLY_CAPITAL_HQ_BASE = 12_000;
 export const NATIONAL_SUPPLY_PROVISIONAL_HQ_BASE = 4_000;
 export const NATIONAL_SUPPLY_CAPITAL_DEPOT_HUB_BONUS = 5_500;
@@ -503,6 +505,8 @@ export function computeNationalSupplyCapacity(params: {
   if (unlockedTechs.includes('mil_6b')) techMult += 0.1;
   if (unlockedTechs.includes('eco_4b')) techMult += 0.08;
   if (unlockedTechs.includes('mil_12')) techMult += 0.15;
+
+  techMult *= NATIONAL_SUPPLY_CAPACITY_MULTIPLIER;
 
   const rawPool =
     capitalHqBase +
