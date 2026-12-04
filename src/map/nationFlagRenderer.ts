@@ -542,6 +542,11 @@ function drawFormableCivilizationFlag(
 /**
  * Draws an authentic graphical flag for any nation, formable empire, or 1440 historical realm on a 2D Canvas.
  */
+/** Keep the existing naval depiction when this formed land/national flag changes. */
+export function getNavalFlagCode(flagCode: string): string {
+  return normalizeFlagCode(flagCode) === 'NZI' ? 'DE34' : flagCode;
+}
+
 export function drawNationFlagOnCanvas(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -765,9 +770,29 @@ export function drawNationFlagOnCanvas(
     ctx.moveTo(x + w * 0.15, y + h * 0.62);
     ctx.lineTo(x + w * 0.3, y + h * 0.38);
     ctx.stroke();
-  } else if (code === 'DE34' || code === 'NZI') {
-    // The black-white-red national tricolor used in 1933–1935 had no central cross.
+  } else if (code === 'DE34') {
+    // Germany's 1933–1935 black-white-red national tricolor.
     drawHorizontalTricolor(ctx, x, y, w, h, '#000000', '#FFFFFF', '#DD0000');
+  } else if (code === 'NZI') {
+    // Historical state flag, shown for the explicitly formed civilization only.
+    ctx.fillStyle = '#D71920';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(cx, cy, minDim * 0.36, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(Math.PI / 4);
+    const unit = minDim * 0.07;
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(-unit / 2, -unit * 2.5, unit, unit * 5);
+    ctx.fillRect(-unit * 2.5, -unit / 2, unit * 5, unit);
+    ctx.fillRect(-unit / 2, -unit * 2.5, unit * 2.5, unit);
+    ctx.fillRect(unit * 1.5, -unit / 2, unit, unit * 2.5);
+    ctx.fillRect(-unit * 2.5, unit * 1.5, unit * 2.5, unit);
+    ctx.fillRect(-unit * 2.5, -unit * 2.5, unit, unit * 2.5);
+    ctx.restore();
   } else if (code === 'ES34') {
     // Second Spanish Republic (1931–1939): Red - Yellow - Murrey Purple horizontal tricolor
     drawHorizontalTricolor(ctx, x, y, w, h, '#CE1126', '#FACC15', '#6B21A8');

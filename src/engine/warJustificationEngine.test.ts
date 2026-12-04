@@ -9,6 +9,7 @@ import {
 } from '../types/game';
 import {
   advanceWarJustificationsOnTick,
+  canStartWarJustification,
   computeJustificationDurationDays,
   generateCasusBelliPair,
 } from './warJustificationEngine';
@@ -405,4 +406,37 @@ test('same-day war preparations do not create duplicate wars when an attacker al
   assert.ok(result.newWars[0].attackers.includes('B'));
   assert.equal(result.warAnnouncements.length, 2);
   assert.equal(result.justifications.length, 0);
+});
+
+
+test('war justification requires relations strictly below minus thirty', () => {
+  assert.equal(canStartWarJustification(0), false);
+  assert.equal(canStartWarJustification(-29), false);
+  assert.equal(canStartWarJustification(-30), false);
+  assert.equal(canStartWarJustification(-31), true);
+});
+
+
+test('store blocks new preparations at -30 and allows -31 without invalidating old preparations', async () => {
+  const { useGameStore } = await import('../store/useGameStore');
+  const { getOrCreateRelation } = await import('./simulationEngine');
+  const before = useGameStore.getState();
+  const player = makeNation('TUR');
+  const target = makeNation('VEN');
+  const key = relationKey(player.id, target.id);
+  try {
+    useGameStore.setState({ playerNationId: player.id, nations: { TUR: player, VEN: target }, wars: [], tick: 10, warJustifications: [], relations: { [key]: { ...getOrCreateRelation({}, player.id, target.id), score: -30 } } });
+    useGameStore.getState().startWarJustification(target.id, []);
+    assert.equal(useGameStore.getState().warJustifications.length, 0);
+    assert.match(useGameStore.getState().toastMessage || '', /-30'un altında/);
+    useGameStore.setState({ relations: { [key]: { ...getOrCreateRelation({}, player.id, target.id), score: -31 } } });
+    useGameStore.getState().startWarJustification(target.id, []);
+    assert.equal(useGameStore.getState().warJustifications.length, 1);
+    useGameStore.setState({ relations: { [key]: { ...getOrCreateRelation({}, player.id, target.id), score: 0 } } });
+    useGameStore.getState().startWarJustification(target.id, []);
+    assert.equal(useGameStore.getState().warJustifications.length, 1);
+    assert.match(useGameStore.getState().toastMessage || '', /zaten hazırlanıyor/);
+  } finally {
+    useGameStore.setState(before);
+  }
 });

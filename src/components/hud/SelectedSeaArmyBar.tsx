@@ -5,7 +5,7 @@ import {
   getNationModernizedTier,
 } from '../../data/world2026Data';
 import { GameModeId, Nation, SeaArmy } from '../../types/game';
-import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
+import { getNavalFlagCode, NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import { cleanNationName, formatTroopsShort } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
 
@@ -160,7 +160,7 @@ export const SelectedSeaArmyBar: React.FC<SelectedSeaArmyBarProps> = ({
             <div className="absolute -bottom-1 -right-1">
               <NationFlagCanvasBadge
                 nationId={owner.id}
-                flagCode={owner.flagCode}
+                flagCode={getNavalFlagCode(owner.flagCode)}
                 color={owner.color}
                 width={20}
                 height={13}

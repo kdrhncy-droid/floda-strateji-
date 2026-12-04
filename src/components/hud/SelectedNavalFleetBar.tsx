@@ -26,7 +26,7 @@ import {
   getFleetFlagshipArtworkUrl,
   getNavalShipArtworkUrl,
 } from '../drawers/navalArtwork';
-import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
+import { getNavalFlagCode, NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import { cleanNationName } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
 
@@ -153,7 +153,7 @@ export const SelectedNavalFleetBar: React.FC<SelectedNavalFleetBarProps> = ({
             <div className="absolute -bottom-0.5 -right-0.5">
               <NationFlagCanvasBadge
                 nationId={owner.id}
-                flagCode={owner.flagCode}
+                flagCode={getNavalFlagCode(owner.flagCode)}
                 color={owner.color}
                 width={20}
                 height={13}

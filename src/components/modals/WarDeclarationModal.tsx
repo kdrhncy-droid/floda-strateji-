@@ -22,7 +22,7 @@ import {
   isAtWar,
 } from '../../engine/simulationEngine';
 import { computeTargetDefensiveCoalition } from '../../engine/core/diplomacyHelpers';
-import { computeJustificationDurationDays } from '../../engine/warJustificationEngine';
+import { canStartWarJustification, computeJustificationDurationDays } from '../../engine/warJustificationEngine';
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import { cleanNationName, formatTroopsShort } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
@@ -157,6 +157,8 @@ export const WarDeclarationModal: React.FC<WarDeclarationModalProps> = ({
     blockReason = 'Aktif Saldırmazlık Paktı var. Önce Diplomasi ekranından feshedin.';
   } else if (rel.isAllied || rel.allianceType === 'OFFENSIVE' || rel.allianceType === 'DEFENSIVE') {
     blockReason = 'Aktif ittifak veya savunma paktı var. Önce Diplomasi ekranından feshedin.';
+  } else if (!existingJustification && !canStartWarJustification(rel.score)) {
+    blockReason = `Savaş sebebi araştırmak için ilişkiler -30'un altında olmalı (şu an ${rel.score}).`;
   }
 
   const toggleAlly = (allyId: string) => {

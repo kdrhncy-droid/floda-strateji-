@@ -210,7 +210,7 @@ test('Fırsatçı YZ: the human player is only ever threatened (justification), 
       ...world.nations,
       [BYZ]: mkNation(BYZ, 'Bizans', { warExhaustion: 90, stability: 10 }),
     },
-    relations: {},
+    relations: { [relationKey(ATA, BYZ)]: { ...getOrCreateRelation({}, ATA, BYZ), score: -31 } },
     wars: [mkWar('w1', K1, BYZ), mkWar('w2', 'PLR', BYZ)],
     movements: [],
     nextTick: 100,
@@ -225,6 +225,23 @@ test('Fırsatçı YZ: the human player is only ever threatened (justification), 
   assert.equal(res?.startWarJustification?.targetNationId, BYZ);
   assert.match(res?.playerAlert ?? '', /SAVAŞ TEHDİDİ/);
   assert.match(res?.newsItem?.description ?? '', /Bizi zayıf gördüler/);
+});
+
+test('AI cannot start a human-targeted justification at -30 but can at -31', () => {
+  const world = buildWorld();
+  const setup = {
+    actorId: ATA, actorNation: world.nations[ATA], playerNationId: BYZ,
+    humanNationIds: [BYZ], ownedProvinces: [world.activeTerrs.A1, world.activeTerrs.A2],
+    activeTerrs: world.activeTerrs,
+    nations: { ...world.nations, [BYZ]: mkNation(BYZ, 'Bizans', { warExhaustion: 90, stability: 10 }) },
+    wars: [mkWar('w1', K1, BYZ), mkWar('w2', 'PLR', BYZ)], movements: [], nextTick: 100,
+    aiAggressiveness: 'NORMAL' as const, actorPersonality: 'CONQUEROR' as const,
+    actorInAnyWar: false, worldSeed: 7, warJustifications: [],
+  };
+  const relation = getOrCreateRelation({}, ATA, BYZ);
+  const attempt = (score: number) => evaluateAiOffensiveWarDeclaration({ ...setup, relations: { [relationKey(ATA, BYZ)]: { ...relation, score } } });
+  assert.ok(!attempt(-30)?.startWarJustification);
+  assert.ok(attempt(-31)?.startWarJustification);
 });
 
 test('Fırsatçı YZ: allies, NAP partners and truce-bound neighbours are never opportunist targets', () => {

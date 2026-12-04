@@ -276,7 +276,7 @@ export function transformBundleTo1934Scenario(
           researchPoints: 35,
           taxRate: 25,
           budget: { military: 35, economy: 30, research: 15, welfare: 20 },
-          aggressiveExpansion: 8,
+          aggressiveExpansion: 0,
           unlockedTechs: startingTechs,
           modernizedArmyTier: 0,
           enactedReforms: [],

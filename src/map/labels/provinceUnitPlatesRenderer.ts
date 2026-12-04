@@ -1,4 +1,3 @@
-import { armyPlateTone } from './armyPlateStyle';
 import { drawArmyCounter } from './armyCounterRenderer';
 import { RESOURCE_INFO } from '../../data/world2026Data';
 import {
@@ -203,13 +202,10 @@ export function drawProvinceSiegePlate(params: {
 
   const siegeAttacker = nations[siege.attackerId];
   const isPlayerBesieging = siege.attackerId === playerNationId;
-  const siegePct = Math.max(0, Math.min(100, Math.round(siege.progress)));
   const unitScale = computeMapUnitScale(zoomK);
   const plateW = 68;
   const plateH = 18;
-  const barH = 4;
-  const barGap = 2.5;
-  const totalH = plateH + barGap + barH;
+  const totalH = plateH;
   const siegeBadgeY = namePlaced
     ? sy + Math.max(10, (totalH * 0.5 + 2) * unitScale)
     : sy;
@@ -234,8 +230,6 @@ export function drawProvinceSiegePlate(params: {
     nationId: siege.attackerId, flagCode: siegeAttacker?.flagCode || 'ORD',
     nationColor: siegeAttacker?.color || '#DC2626',
     text: formatTroopsShort(siege.attackerTroops, 1),
-    relationColor: isPlayerBesieging ? '#6ee7b7' : '#fb7185',
-    statusFraction: siegePct / 100,
   });
 
   // Crossed rifles / sabers siege crest badge directly above the besieging army plate
@@ -260,33 +254,6 @@ export function drawProvinceSiegePlate(params: {
   ctx.lineTo(crestX - 2.7, crestY - 2.5);
   ctx.stroke();
   ctx.restore();
-
-  // Simple slim siege progress bar directly underneath the besieging army plate
-  const barX = bx;
-  const barY = by + plateH + barGap;
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
-  ctx.strokeStyle = 'rgba(71, 85, 105, 0.7)';
-  ctx.lineWidth = 0.8;
-  ctx.beginPath();
-  ctx.roundRect(barX, barY, plateW, barH, 2);
-  ctx.fill();
-  ctx.stroke();
-
-  const fillW = Math.max(siegePct > 0 ? 3 : 0, (plateW * siegePct) / 100);
-  if (fillW > 0) {
-    const grad = ctx.createLinearGradient(barX, 0, barX + plateW, 0);
-    if (isPlayerBesieging) {
-      grad.addColorStop(0, '#D97706');
-      grad.addColorStop(1, '#FACC15');
-    } else {
-      grad.addColorStop(0, '#BE123C');
-      grad.addColorStop(1, '#FB7185');
-    }
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.roundRect(barX, barY, fillW, barH, 2);
-    ctx.fill();
-  }
 
   ctx.restore();
 }
@@ -701,68 +668,16 @@ export function drawProvinceArmyPlates(params: {
         ctx.restore();
       }
 
-      const relationTone = armyPlateTone(isRebelPlate ? 'rebel' : plate.isPlayer ? 'player' : plate.isEnemyPlate ? 'enemy' : plate.isAlliedPlate ? 'ally' : 'neutral');
       const supplyProf = plate.unsuppliedDays > 0
         ? computeSupplyMoraleAndCombatPenalty(plate.unsuppliedDays, getTerritorySupplyGraceDays(t))
         : null;
       drawArmyCounter(ctx, {
         x: bx, y: by, width: badgeW, height: badgeH,
         nationId: plate.ownerId, flagCode, nationColor: flagBaseColor, text: troopStr,
-        relationColor: relationTone.accent,
         highlighted: isStackHighlighted || (plate.isLocalGarrison && plate.isPlayer && pulseRatio > 0) || (isSelected && !selectedArmyStackId && stackIdx === 0),
-        statusFraction: canSeeTroopCount && plate.troops > 0 ? (supplyProf ? Math.max(0.18, Math.min(1, supplyProf.moraleCap / 100)) : 1) : undefined,
+        statusFraction: !isRebelPlate && canSeeTroopCount && plate.troops > 0 ? (supplyProf ? 0 : 1) : undefined,
         statusColor: supplyProf ? (supplyProf.status === 'STARVING' ? '#EF4444' : '#F59E0B') : '#d5ba42',
       });
-
-      if ((hasIntel || plate.isPlayer || isRebelPlate) && plate.troops > 0) {
-        const barX = bx + flagBoxW + 2;
-        const barY = by + badgeH - 3.0;
-        const fullBarW = Math.max(4, numBoxW - 12);
-
-        if (plate.unsuppliedDays > 0 && supplyProf) {
-          // Out-of-Supply Morale Bar + Corner `!` Alert Dot
-          const isStarving = supplyProf.status === 'STARVING';
-          const moraleW = Math.max(
-            2,
-            fullBarW * (supplyProf.moraleCap / 100)
-          );
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-          ctx.fillRect(barX, barY, fullBarW, 2.0);
-          ctx.fillStyle = isStarving ? '#EF4444' : '#F59E0B';
-          ctx.fillRect(barX, barY, moraleW, 2.0);
-
-          // Crisp corner supply-cut alert dot (`!`)
-          const dotX = bx + badgeW - 2;
-          const dotY = by + 1.5;
-          ctx.beginPath();
-          ctx.arc(dotX, dotY, 4.2, 0, Math.PI * 2);
-          ctx.fillStyle = isStarving ? '#DC2626' : '#D97706';
-          ctx.fill();
-          ctx.lineWidth = 0.9;
-          ctx.strokeStyle = '#FEF2F2';
-          ctx.stroke();
-          ctx.font = '800 6.5px Inter, sans-serif';
-          ctx.fillStyle = '#FFFBEB';
-          ctx.fillText('!', dotX, dotY + 0.4);
-        } else if (plate.units) {
-          const totalU = Math.max(
-            1,
-            (plate.units.infantry || 0) +
-              (plate.units.armor || 0) +
-              (plate.units.airDrone || 0)
-          );
-          const infW = ((plate.units.infantry || 0) / totalU) * fullBarW;
-          const armW = ((plate.units.armor || 0) / totalU) * fullBarW;
-          const airW = Math.max(0, fullBarW - infW - armW);
-
-          ctx.fillStyle = '#34D399';
-          ctx.fillRect(barX, barY, infW, 1.8);
-          ctx.fillStyle = '#FBBF24';
-          ctx.fillRect(barX + infW, barY, armW, 1.8);
-          ctx.fillStyle = '#38BDF8';
-          ctx.fillRect(barX + infW + armW, barY, airW, 1.8);
-        }
-      }
 
       if (showMultiStackPill) {
         const pillH = Math.max(13, badgeH - 2);
