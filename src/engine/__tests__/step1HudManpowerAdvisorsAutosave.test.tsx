@@ -182,6 +182,7 @@ test('Step 1A: TopHudBar research tooltip hides active tech name, Population/Man
     '[data-testid="hud-research-btn"]'
   ) as HTMLButtonElement | null;
   assert.ok(researchBtn, 'Research HUD button must exist');
+  assert.equal(researchBtn!.getAttribute('data-fulltext-ignore'), '1');
   assert.match(researchBtn!.title, /Aylık Araştırma:/);
   assert.match(researchBtn!.title, /Maksimum Araştırma Dengesi:/);
   assert.ok(
@@ -200,6 +201,7 @@ test('Step 1A: TopHudBar research tooltip hides active tech name, Population/Man
   );
   assert.ok(researchTip, 'Research hover/hold tooltip must render');
   assert.match(researchTip!.textContent || '', /Aylık Etkin Araştırma/);
+  assert.match(researchTip!.textContent || '', /Araştırma puanı/);
   assert.match(researchTip!.textContent || '', /Maksimum Araştırma Dengesi/);
 
   // Hover over Population -> explanatory tooltip renders
@@ -393,4 +395,28 @@ test('Step 1B: investInProvinceManpower raises monthly manpower & pool cap, Miss
     root.unmount();
   });
   host.remove();
+});
+
+
+test('generic long-press inspector ignores dedicated HUD popovers but still works elsewhere', async () => {
+  const { FullTextTooltipOverlay } = await import('../../components/hud/FullTextTooltipOverlay');
+  const host = document.createElement('div'); document.body.appendChild(host);
+  const root = createRoot(host);
+  await act(async () => root.render(React.createElement(React.Fragment, null,
+    React.createElement('button', { 'data-fulltext-ignore': '1', title: 'Eski açıklama', id: 'dedicated' }, React.createElement('span', null, 'Araştırma')),
+    React.createElement('button', { title: 'Diğer açıklama', id: 'generic' }, 'Diğer'),
+    React.createElement(FullTextTooltipOverlay),
+  )));
+  const hold = async (el: Element) => {
+    await act(async () => {
+      el.dispatchEvent(new window.PointerEvent('pointerdown', { bubbles: true, clientX: 50, clientY: 50 }));
+      await new Promise((resolve) => setTimeout(resolve, 480));
+    });
+  };
+  await hold(host.querySelector('#dedicated span')!);
+  assert.equal(host.querySelector('[data-fulltext-popover="1"]'), null);
+  window.dispatchEvent(new window.PointerEvent('pointerup', { bubbles: true }));
+  await hold(host.querySelector('#generic')!);
+  assert.match(host.querySelector('[data-fulltext-popover="1"]')?.textContent || '', /Diğer açıklama/);
+  await act(async () => root.unmount()); host.remove();
 });

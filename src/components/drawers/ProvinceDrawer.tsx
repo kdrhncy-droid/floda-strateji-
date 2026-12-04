@@ -344,7 +344,7 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
               <div className="bg-[#1b1510] border border-[#caa15a]/25 rounded-xl p-2 min-w-0">
                 <div className="text-[9.5px] text-[#a79880] flex items-center gap-1 truncate">
                   <Flame className="w-3 h-3 text-[#e0b86e] shrink-0" />
-                  <span>İsyan</span>
+                  <span>Huzursuzluk</span>
                 </div>
                 <div
                   className={`font-mono-num text-xs font-bold mt-0.5 truncate ${
@@ -357,6 +357,12 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
                 >
                   %{selectedTerritory.unrest}
                 </div>
+                {!isCore && !selectedTerritory.isOccupied && selectedTerritory.unrest >= 70 && (
+                  <div className="text-[9px] text-amber-300 leading-tight mt-1" data-testid="province-unrest-warning"
+                    title="Çekirdek dışı eyaletlerde huzursuzluk %85’e ulaşınca en fazla haftalık %0,5 olasılıkla girişim olabilir. Birlikler, kuşatma ve ülke çapındaki bekleme süresi riski sınırlar.">
+                    {selectedTerritory.unrest >= 85 ? (selectedTerritory.garrison > 0 ? "Eşik aşıldı · garnizon var" : "İsyan eşiği aşıldı") : "İsyan eşiği yaklaşıyor: %85"}
+                  </div>
+                )}
               </div>
 
               <div

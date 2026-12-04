@@ -1,4 +1,4 @@
-import { REBELLIONS_ENABLED } from '../../../engine/rebellionSettings';
+import { INCITE_REBELLION_ENABLED } from '../../../engine/rebellionSettings';
 import React from 'react';
 import {
   AlertTriangle,
@@ -1060,11 +1060,11 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
             <button
               type="button"
               data-testid={`diplo-spy-revolt-${summary.nation.id}`}
-              disabled={!REBELLIONS_ENABLED}
+              disabled={!INCITE_REBELLION_ENABLED}
               onClick={() =>
                 onDiplomaticAction(summary.nation.id, 'ESPIONAGE_INCITE_REVOLT')
               }
-              title={REBELLIONS_ENABLED ? 'İsyan Kışkırt (30 DP · 260 Altın)' : 'İsyanlar geçici olarak devre dışı'}
+              title={INCITE_REBELLION_ENABLED ? 'İsyan Kışkırt (30 DP · 260 Altın)' : 'İsyan kışkırtma geçici olarak devre dışı'}
               className="min-h-[46px] px-2 py-1.5 rounded-xl bg-[#19130e] hover:bg-[#251c14] border border-[#c89d54]/30 text-[10.5px] font-bold text-[#f3ead7] flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer"
             >
               <span className="inline-flex items-center gap-1 truncate max-w-full">
@@ -1072,7 +1072,7 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
                   name="revolt"
                   className="w-3 h-3 text-[#e0b86e] shrink-0"
                 />
-                <span>{REBELLIONS_ENABLED ? 'İsyan Kışkırt' : 'İsyan kapalı'}</span>
+                <span>{INCITE_REBELLION_ENABLED ? 'İsyan Kışkırt' : 'İsyan kapalı'}</span>
               </span>
               <span className="font-mono-num text-[9.5px] text-[#e0b86e]">
                 260A

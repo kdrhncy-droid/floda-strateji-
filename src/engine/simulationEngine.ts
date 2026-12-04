@@ -1,3 +1,4 @@
+import { BASE_ARMY_UPKEEP_PER_THOUSAND } from './core/armyUpkeep';
 import {
   IDEOLOGIES,
 } from "../data/world2026Data";
@@ -788,7 +789,7 @@ export function calculateNationEconomy(
 
   const vassalTributeOut = nation.vassalOf ? Math.round(taxIncome * 0.25) : 0;
 
-  let upkeepPerThousand = 3.35 * (0.75 + (budget.military || 35) / 100);
+  let upkeepPerThousand = BASE_ARMY_UPKEEP_PER_THOUSAND * (0.75 + (budget.military || 35) / 100);
   upkeepPerThousand *=
     1 - Math.min(0.3, resourceEffects.militaryUpkeepReductionPct / 100);
   if (unlockedTechs.includes('mil_5')) {

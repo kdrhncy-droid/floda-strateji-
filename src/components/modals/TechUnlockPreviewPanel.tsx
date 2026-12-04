@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { GameModeId, Nation, TechDefinition } from '../../types/game';
 import { buildTechUnlockPreview } from '../../engine/techUnlockPreview';
+import { BUILDING_PURPOSE } from '../../engine/buildingImpactPreview';
 import {
   getBuildingArtwork,
   getRecruitUnitArtwork,
@@ -76,11 +77,11 @@ export const TechUnlockPreviewPanel: React.FC<TechUnlockPreviewPanelProps> = ({
                       {bld.name}
                     </span>
                     <span className="font-mono-num text-[9.5px] text-amber-300 shrink-0">
-                      {bld.baseCost}A · {bld.baseBuildDays}g
+                      Temel: {bld.baseCost}A · {bld.baseBuildDays}g
                     </span>
                   </div>
                   <div className="text-[9.5px] text-emerald-300 leading-snug">
-                    {bld.effectSummary}
+                    {BUILDING_PURPOSE[bld.id]} · Etkiler eyalet ve koşullara bağlıdır.
                   </div>
                 </div>
               </div>
@@ -89,6 +90,9 @@ export const TechUnlockPreviewPanel: React.FC<TechUnlockPreviewPanelProps> = ({
         </div>
       )}
 
+      {(preview.unlockedLandUnits.length > 0 || preview.armyGenerationUpgrade) && (
+        <p className="text-[10px] text-[#c7b9a2] leading-snug">Fiyatlar, teknoloji açıldıktan ve varsa ordu modernizasyonu yapıldıktan sonraki 1.000 asker içindir; modernizasyon ayrıca yapılır. Mevcut reformlar ve savaş yorgunluğu esas alınır.</p>
+      )}
       {/* 2. Unlocked Specialized Land Units (with Live Comparison against Player's Baseline Unit) */}
       {preview.unlockedLandUnits.length > 0 && (
         <div className="space-y-1">

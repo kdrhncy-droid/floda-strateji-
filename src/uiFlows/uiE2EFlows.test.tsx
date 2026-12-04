@@ -1736,6 +1736,10 @@ test('E2E UI Flow 10 (v1.4.0): TopHudBar Legacy badge, Government Miras tab & Re
     '../components/common/rulerPortraitArtwork'
   );
   const nations1934 = useGameStore.getState().nations;
+  assert.equal(getRulerPortraitAsset({ nationId: '276', rulerName: 'Adolf Hitler', gameMode: 'WW2_1934' })?.id, 'HITLER_1934');
+  assert.notEqual(getRulerPortraitAsset({ nationId: '276', rulerName: 'Karl Dönitz', gameMode: 'WW2_1934' })?.id, 'HITLER_1934');
+  assert.notEqual(getRulerPortraitAsset({ nationId: '380', rulerName: 'Benito Mussolini', ideology: 'AUTHORITARIAN', gameMode: 'WW2_1934' })?.id, 'HITLER_1934');
+
   assert.equal(
     getRulerPortraitAsset({
       nationId: '792',

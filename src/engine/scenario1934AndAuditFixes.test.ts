@@ -104,6 +104,8 @@ test('WW2_1934 scenario builds authentic 1 Jan 1934 world borders, leaders, colo
 
   // Germany (East Prussia, Breslau, Stettin) + independent Austria & unified Czechoslovakia
   assert.equal(world1934.nations['276'].ruler?.name, 'Adolf Hitler');
+  assert.equal(world1934.nations['276'].color, '#252A2E');
+  assert.notEqual(world2026.nations['276'].color, '#252A2E');
   assert.equal(world1934.territories['643_KGD'].ownerId, '276', 'Königsberg (East Prussia) belongs to Germany in 1934');
   assert.equal(world1934.territories['616_WRO'].ownerId, '276', 'Breslau belongs to Germany in 1934');
   assert.equal(world1934.territories['616_SZZ'].ownerId, '276', 'Stettin belongs to Germany in 1934');

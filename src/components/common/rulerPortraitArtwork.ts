@@ -16,6 +16,7 @@ import ataturkRepublic1934Portrait from '../../assets/images/ruler_1934_ataturk_
 import westernPresident1934Portrait from '../../assets/images/ruler_1934_western_president.jpg';
 import britishMonarch1934Portrait from '../../assets/images/ruler_1934_british_monarch.jpg';
 import sovietPremier1934Portrait from '../../assets/images/ruler_1934_soviet_premier.jpg';
+import hitler1934Portrait from '../../assets/images/ruler_1934_hitler.jpg';
 import reichChancellor1934Portrait from '../../assets/images/ruler_1934_reich_chancellor.jpg';
 import europeanMarshal1934Portrait from '../../assets/images/ruler_1934_european_marshal.jpg';
 import eastAsianLeader1934Portrait from '../../assets/images/ruler_1934_east_asian_leader.jpg';
@@ -38,6 +39,7 @@ export type RulerPortraitArchetypeId =
   | 'WESTERN_PRESIDENT_1934'
   | 'BRITISH_MONARCH_1934'
   | 'SOVIET_PREMIER_1934'
+  | 'HITLER_1934'
   | 'REICH_CHANCELLOR_1934'
   | 'EUROPEAN_MARSHAL_1934'
   | 'EAST_ASIAN_LEADER_1934'
@@ -129,6 +131,12 @@ const PORTRAIT_ASSETS: Record<RulerPortraitArchetypeId, RulerPortraitAsset> = {
     objectPosition: '50% 18%',
     imageClassName: 'scale-[1.04]',
     caption: '1934 Sovyet Lideri',
+  },
+  HITLER_1934: {
+    id: 'HITLER_1934',
+    src: hitler1934Portrait,
+    objectPosition: '50% 25%',
+    caption: 'Adolf Hitler',
   },
   REICH_CHANCELLOR_1934: {
     id: 'REICH_CHANCELLOR_1934',
@@ -289,6 +297,11 @@ function resolve1934RulerPortrait(
   } = params;
   const lowerName = rulerName.toLocaleLowerCase('tr-TR');
   const lowerTitle = rulerTitle.toLocaleLowerCase('tr-TR');
+
+  // The specific portrait must never be used for other rulers or successors.
+  if (nationId === '276' && lowerName.includes('adolf hitler')) {
+    return PORTRAIT_ASSETS.HITLER_1934;
+  }
 
   // 1. Republic of Turkey: Mustafa Kemal Atatürk & historical successors
   if (nationId === '792') {

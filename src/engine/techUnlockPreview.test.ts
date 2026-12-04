@@ -387,3 +387,48 @@ test('Specialized land units apply fortress siege, rough-terrain, and fieldMedic
     'Field medics must increase army casualty reduction'
   );
 });
+
+test('technology army preview uses the post-unlock and post-modernization recruitment cost', () => {
+  const nation = makeNation({ unlockedTechs: ['mil_4b'], modernizedArmyTier: 0, warExhaustion: 20 });
+  const tech = TECH_TREE_1440.find((t) => t.id === 'mil_1')!;
+  const result = buildTechUnlockPreview(tech, nation, 'EMPIRES_1440');
+  const projected = { ...nation, unlockedTechs: [...nation.unlockedTechs, 'mil_1'], modernizedArmyTier: 1 };
+  for (const row of result.armyGenerationUpgrade!.unitComparisons) {
+    assert.equal(row.goldCostPer1k, calculateRecruitGoldCost(row.unitType, 1000, projected));
+  }
+  for (const unit of result.unlockedLandUnits) {
+    assert.equal(unit.goldCostPer1k, calculateRecruitGoldCost(unit.id, 1000, projected));
+    const baseType = LAND_UNIT_CATALOG.find((def) => def.id === unit.id)!.archetype;
+    assert.equal(unit.comparison.goldDelta, unit.goldCostPer1k - calculateRecruitGoldCost(baseType, 1000, nation));
+  }
+  assert.equal(nation.modernizedArmyTier, 0);
+  assert.ok(!nation.unlockedTechs.includes('mil_1'));
+});
+
+test('already modernized higher tier is not previewed as a downgrade', () => {
+  const nation = makeNation({ unlockedTechs: ['mil_4'], modernizedArmyTier: 4 });
+  const tech = TECH_TREE_1440.find((t) => t.id === 'mil_1')!;
+  const result = buildTechUnlockPreview(tech, nation, 'EMPIRES_1440');
+  assert.equal(result.armyGenerationUpgrade!.targetTier, 4);
+  assert.equal(result.armyGenerationUpgrade!.unitComparisons[0].goldCostPer1k, calculateRecruitGoldCost('infantry', 1000, nation));
+});
+
+test('research multiplier labels match the research engine in every scenario', async () => {
+  const { calculateNationResearchProfile } = await import('./researchAndAdvantagesEngine');
+  const { getTechTreeForMode } = await import('../data/world2026Data');
+  const expected: Record<string, number> = { sci_1: .18, sci_2b: .18, sci_3: .22, sci_5: .26, sci_5b: .32, sci_6: .28,
+    sci_6b: .22, sci_7: .28, sci_8: .30, sci_9: .32, sci_9b: 0, sci_10: .36, sci_10b: .18, sci_11: .25, sci_12: .30, sci_12b: .18 };
+  const nation = makeNation();
+  const research = (id?: string) => calculateNationResearchProfile({ nation: { ...nation, unlockedTechs: id ? [id] : [] }, territories: {} }).monthlyResearchGain;
+  const baseline = research();
+  const scale = (research('sci_1') - baseline) / .18;
+  assert.ok(scale > 0);
+  for (const mode of ['EMPIRES_1440', 'EMPIRES_1512', 'SICK_MAN_1876', 'WW2_1934', 'STANDARD_2026'] as const) {
+    for (const [id, amount] of Object.entries(expected)) {
+      const tech = getTechTreeForMode(mode).find((t) => t.id === id)!;
+      assert.ok(tech, `${mode} ${id}`);
+      assert.ok(tech.effectLabel.includes(amount ? `Araştırma çarpanı +0,${String(Math.round(amount * 100)).padStart(2, '0')}` : 'Araştırma çarpanına katkı yok'), `${mode} ${id}: ${tech.effectLabel}`);
+      assert.ok(Math.abs((research(id) - baseline) - scale * amount) < 0.2, `${id}: display disagrees with engine`);
+    }
+  }
+});

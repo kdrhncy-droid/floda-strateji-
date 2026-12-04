@@ -88,7 +88,11 @@ export const FullTextTooltipOverlay: React.FC = () => {
 
     const handlePointerDown = (e: PointerEvent) => {
       const target = e.target as HTMLElement | null;
-      if (!target || target.closest('[data-fulltext-popover="1"]')) return;
+      if (!target || target.closest('[data-fulltext-popover="1"], [data-fulltext-ignore="1"]')) {
+        clearTimer();
+        setPopup(null);
+        return;
+      }
       if (target.tagName === 'CANVAS') {
         setPopup(null);
         return;

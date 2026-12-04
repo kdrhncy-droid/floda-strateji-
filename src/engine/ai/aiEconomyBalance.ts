@@ -1,3 +1,4 @@
+import { BASE_ARMY_UPKEEP_PER_THOUSAND } from '../core/armyUpkeep';
 import { Nation, Territory } from '../../types/game';
 import { calculateProvinceDevelopment } from '../core/provinceDevelopmentCalc';
 import { getTerritoryAssimilationEfficiency } from '../core/riseAndAssimilationHelpers';
@@ -160,7 +161,7 @@ export function computeAiWeeklyEconomyNet(
     });
   }
 
-  let upkeepRate = 3.35 * (0.75 + (nation.budget?.military || 35) / 100);
+  let upkeepRate = BASE_ARMY_UPKEEP_PER_THOUSAND * (0.75 + (nation.budget?.military || 35) / 100);
   if (unlockedTechs.includes('mil_5')) upkeepRate *= 0.88;
   if (unlockedTechs.includes('mil_5b')) upkeepRate *= 0.9;
   if (enactedReforms.includes('ref_professional_army')) upkeepRate *= 0.9;

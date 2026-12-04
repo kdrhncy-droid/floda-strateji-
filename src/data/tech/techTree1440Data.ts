@@ -439,7 +439,7 @@ export const TECH_TREE_1440: TechDefinition[] = [
     cost: 360,
     description:
       'Büyük ilim merkezleri ve medreseler kurarak matematik, tıp ve mühendislik bilimini hızlandırır.',
-    effectLabel: '+%20 Araştırma Hızı',
+    effectLabel: 'Araştırma çarpanı +0,18',
   },
   {
     id: 'sci_2',
@@ -467,7 +467,7 @@ export const TECH_TREE_1440: TechDefinition[] = [
     prerequisite: 'sci_2',
     description:
       'Haritacılık ve rasathaneler araştırma hızını artırır; haritadaki tüm bölgeleri görünür kılar.',
-    effectLabel: '+%25 Araştırma · Tüm Harita Görünür',
+    effectLabel: 'Araştırma çarpanı +0,22 · Tüm Harita Görünür',
   },
   {
     id: 'sci_4',
@@ -495,7 +495,7 @@ export const TECH_TREE_1440: TechDefinition[] = [
     prerequisite: 'sci_4',
     description:
       'İleri astronomi, haritacılık ve mühendislik mektepleriyle araştırma hızını, üretimi ve şehir gelişimini zirveye taşır.',
-    effectLabel: '+%30 Araştırma · +%20 Üretim · +%0,20 Yatırım',
+    effectLabel: 'Araştırma çarpanı +0,26 · +%20 Üretim · +%0,20 Yatırım',
   },
 
   // SCIENCE SPECIALIST (1440: Tıp, Matbaa & Seyrüsefer)
@@ -524,7 +524,7 @@ export const TECH_TREE_1440: TechDefinition[] = [
     prerequisite: 'sci_1b',
     description:
       'Basılı eserlerin ve kâğıthanelerin yayılmasıyla devlet genelinde bilimsel araştırma hızını ciddi ölçüde artırır.',
-    effectLabel: '+%18 Araştırma Hızı',
+    effectLabel: 'Araştırma çarpanı +0,18',
   },
   {
     id: 'sci_3b',
@@ -566,7 +566,7 @@ export const TECH_TREE_1440: TechDefinition[] = [
     prerequisite: 'sci_4b',
     description:
       'Çağın en büyük alimlerini bir araya getirerek araştırma hızında ve askeri teknolojide tartışmasız üstünlük kurar.',
-    effectLabel: '+%35 Araştırma Hızı · +%15 Muharebe Gücü',
+    effectLabel: 'Araştırma çarpanı +0,32 · +%15 Muharebe Gücü',
   },
   // TIER 6 (Çağ VI - 1440 Cihan İmparatorluğu Zirvesi)
   {
@@ -658,7 +658,7 @@ export const TECH_TREE_1440: TechDefinition[] = [
     cost: 3520,
     prerequisite: 'sci_5',
     description: 'Başkent ve eyaletlerdeki darülfünun ile medrese ağını birleştirerek araştırma hızını ve maksimum teknoloji tavanını yükseltir.',
-    effectLabel: '+%35 Araştırma Hızı · +3,0 Maks Teknoloji Tavanı',
+    effectLabel: 'Araştırma çarpanı +0,28 · +3,0 Maks Teknoloji Tavanı',
   },
   {
     id: 'sci_6b',
@@ -671,7 +671,7 @@ export const TECH_TREE_1440: TechDefinition[] = [
     cost: 3440,
     prerequisite: 'sci_5b',
     description: 'Mekanik buhar gücü ve modern metalürjiyle hem bilimsel araştırmada hem de sanayi üretiminde yeni bir çağ başlatır.',
-    effectLabel: '+%25 Araştırma · +%20 Üretim · -%10 İnşa Maliyeti',
+    effectLabel: 'Araştırma çarpanı +0,22 · +%20 Üretim · -%10 İnşa Maliyeti',
   },
   // TIER 7 (Çağ VII - 1800-1910: Endüstri Devrimi, Demiryolu & Modern Topçu)
   {
@@ -763,7 +763,7 @@ export const TECH_TREE_1440: TechDefinition[] = [
     cost: 4580,
     prerequisite: 'sci_6',
     description: 'Elektrik şebekesi ve modern laboratuvarlarla bilim çağını hızlandırır, teknoloji tavanını açar.',
-    effectLabel: '+%35 Araştırma Hızı · +3,5 Maks Tek. Tavanı',
+    effectLabel: 'Araştırma çarpanı +0,28 · +3,5 Maks Tek. Tavanı',
   },
   {
     id: 'sci_7b',
@@ -868,7 +868,7 @@ export const TECH_TREE_1440: TechDefinition[] = [
     cost: 5760,
     prerequisite: 'sci_7',
     description: 'İlk bilgisayar sistemleri ve jet motorlarıyla bilimsel araştırmayı yeni bir çağa taşır.',
-    effectLabel: '+%40 Araştırma Hızı · +4,0 Maks Tek. Tavanı',
+    effectLabel: 'Araştırma çarpanı +0,30 · +4,0 Maks Tek. Tavanı',
   },
   {
     id: 'sci_8b',
@@ -973,7 +973,7 @@ export const TECH_TREE_1440: TechDefinition[] = [
     cost: 7280,
     prerequisite: 'sci_8',
     description: 'Yörünge uyduları ve yapay zekâ enstitüleriyle bilimsel ilerlemeyi olağanüstü hızlandırır.',
-    effectLabel: '+%45 Araştırma Hızı · +4,5 Maks Tek. Tavanı',
+    effectLabel: 'Araştırma çarpanı +0,32 · +4,5 Maks Tek. Tavanı',
   },
   {
     id: 'sci_9b',
@@ -986,7 +986,7 @@ export const TECH_TREE_1440: TechDefinition[] = [
     cost: 7060,
     prerequisite: 'sci_8b',
     description: 'Uranyum zenginleştirme ve atom enerjisi reaktörleriyle stratejik üstünlüğün bilimsel temelini kurar.',
-    effectLabel: '+%25 Araştırma · +%20 Muharebe Gücü',
+    effectLabel: 'Araştırma çarpanına katkı yok · Sonraki teknolojiler için ön koşul',
   },
   // TIER 10 (Çağ X - 2026 Zirvesi: Nükleer Füze, SİHA Sürüsü & Kuantum Medeniyeti)
   {
@@ -1039,7 +1039,7 @@ export const TECH_TREE_1440: TechDefinition[] = [
     cost: 8940,
     prerequisite: 'sci_9',
     description: '1444’te başlayan ilim yolculuğunun 2026 zirvesi: kuantum bilgisayarlar ve füzyonla sınırsız bilimsel kudret.',
-    effectLabel: '+%50 Araştırma · +6,0 Maks Tek. Tavanı · +%20 Güç',
+    effectLabel: 'Araştırma çarpanı +0,36 · +6,0 Maks Tek. Tavanı · +%20 Güç',
   },
   {
     id: 'eco_10b',
@@ -1091,7 +1091,7 @@ export const TECH_TREE_1440: TechDefinition[] = [
     cost: 8580,
     prerequisite: 'sci_9b',
     description: 'Salgınları sona erdirip toplum sağlığını yükselterek insan gücü yenilenmesini ve ilmi hızlandırır.',
-    effectLabel: '+%20 İnsan Gücü Artışı · +%18 Araştırma',
+    effectLabel: '+%20 İnsan Gücü Artışı · Araştırma çarpanı +0,18',
   },
   // TIER 11 (Çağ XI - Uzay & Hipersonik Çağ)
   {
@@ -1183,7 +1183,7 @@ export const TECH_TREE_1440: TechDefinition[] = [
     cost: 10460,
     prerequisite: 'sci_10',
     description: 'Tüm rasathane ve darülfünunların bilimsel üretimini üst kademeye taşır.',
-    effectLabel: '+%28 Araştırma · +3,0 Maks Tek. Tavanı',
+    effectLabel: 'Araştırma çarpanı +0,25 · +3,0 Maks Tek. Tavanı',
   },
   {
     id: 'sci_11b',
@@ -1288,7 +1288,7 @@ export const TECH_TREE_1440: TechDefinition[] = [
     cost: 12340,
     prerequisite: 'sci_11',
     description: 'İlim ağacının son basamağı; araştırma hızını ve teknoloji tavanını en üst noktaya çıkarır.',
-    effectLabel: '+%35 Araştırma · +4,0 Maks Tek. Tavanı',
+    effectLabel: 'Araştırma çarpanı +0,30 · +4,0 Maks Tek. Tavanı',
   },
   {
     id: 'sci_12b',
@@ -1301,7 +1301,7 @@ export const TECH_TREE_1440: TechDefinition[] = [
     cost: 11980,
     prerequisite: 'sci_11b',
     description: 'Bilim ve sanayi kurumlarının verimini kalıcı olarak taçlandırır.',
-    effectLabel: '+%20 Araştırma · +%15 Üretim',
+    effectLabel: 'Araştırma çarpanı +0,18 · +%15 Üretim',
   },
 ];
 

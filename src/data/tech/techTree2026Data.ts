@@ -408,7 +408,7 @@ export const TECH_TREE: TechDefinition[] = [
     artKey: 'OBSERVATORY',
     cost: 300,
     description: 'Üniversite ve araştırma merkezlerinin bilimsel çıktısını artırır.',
-    effectLabel: '+%20 Araştırma Hızı',
+    effectLabel: 'Araştırma çarpanı +0,18',
   },
   {
     id: 'sci_2',
@@ -434,7 +434,7 @@ export const TECH_TREE: TechDefinition[] = [
     cost: 1180,
     prerequisite: 'sci_2',
     description: 'Araştırma hızını artırır ve haritadaki tüm bölgeleri görünür kılar.',
-    effectLabel: '+%25 Araştırma · Tüm Harita Görünür',
+    effectLabel: 'Araştırma çarpanı +0,22 · Tüm Harita Görünür',
   },
   {
     id: 'sci_4',
@@ -460,7 +460,7 @@ export const TECH_TREE: TechDefinition[] = [
     cost: 2640,
     prerequisite: 'sci_4',
     description: 'İleri mühendislik üsleriyle bilimsel araştırmayı, ulusal üretimi ve şehir yatırım çarpanını zirveye taşır.',
-    effectLabel: '+%30 Araştırma · +%20 Üretim · +%0,20 Yatırım',
+    effectLabel: 'Araştırma çarpanı +0,26 · +%20 Üretim · +%0,20 Yatırım',
   },
 
   // SCIENCE SPECIALIST (Tıp, Veri & Enerji)
@@ -487,7 +487,7 @@ export const TECH_TREE: TechDefinition[] = [
     cost: 620,
     prerequisite: 'sci_1b',
     description: 'Ulusal veri merkezleri ve araştırma otomasyonu sayesinde günlük bilim üretimini hızlandırır.',
-    effectLabel: '+%18 Araştırma Hızı',
+    effectLabel: 'Araştırma çarpanı +0,18',
   },
   {
     id: 'sci_3b',
@@ -526,7 +526,7 @@ export const TECH_TREE: TechDefinition[] = [
     cost: 2700,
     prerequisite: 'sci_4b',
     description: 'İnsanlığın bilimsel sınırlarını aşarak araştırma hızında ve askeri doktrinde rakipsiz üstünlük kurar.',
-    effectLabel: '+%35 Araştırma Hızı · +%15 Muharebe Gücü',
+    effectLabel: 'Araştırma çarpanı +0,32 · +%15 Muharebe Gücü',
   },
   // TIER 6 (Çağ VI - Modern Zirve Doktrinleri)
   {
@@ -618,7 +618,7 @@ export const TECH_TREE: TechDefinition[] = [
     cost: 3480,
     prerequisite: 'sci_5',
     description: 'Üniversite ve araştırma enstitülerinin bilimsel çıktısını katlayarak maksimum teknoloji tavanını yükseltir.',
-    effectLabel: '+%35 Araştırma Hızı · +3,0 Maks Teknoloji Tavanı',
+    effectLabel: 'Araştırma çarpanı +0,28 · +3,0 Maks Teknoloji Tavanı',
   },
   {
     id: 'sci_6b',
@@ -631,7 +631,7 @@ export const TECH_TREE: TechDefinition[] = [
     cost: 3380,
     prerequisite: 'sci_5b',
     description: 'Bilim, sanayi ve savunma ekosistemini tek çatı altında birleştirerek üretime ve araştırmaya kalıcı ivme kazandırır.',
-    effectLabel: '+%25 Araştırma · +%20 Üretim · -%10 İnşa Maliyeti',
+    effectLabel: 'Araştırma çarpanı +0,22 · +%20 Üretim · -%10 İnşa Maliyeti',
   },
   // TIER 7..10 (Çağ VII -> Çağ X: 2026 Stratejik & Nükleer Füze Zirvesi)
   {
@@ -723,7 +723,7 @@ export const TECH_TREE: TechDefinition[] = [
     cost: 4340,
     prerequisite: 'sci_6',
     description: 'Bilimsel keşif süreçlerini otonom modellemeyle hızlandırarak teknoloji tavanını yukarı taşır.',
-    effectLabel: '+%35 Araştırma Hızı · +3,5 Maks Tek. Tavanı',
+    effectLabel: 'Araştırma çarpanı +0,28 · +3,5 Maks Tek. Tavanı',
   },
   {
     id: 'sci_7b',
@@ -827,7 +827,7 @@ export const TECH_TREE: TechDefinition[] = [
     cost: 5520,
     prerequisite: 'sci_7',
     description: 'Temiz ve kesintisiz füzyon enerjisiyle bilim merkezlerini ve yüksek teknoloji sanayisini şaha kaldırır.',
-    effectLabel: '+%40 Araştırma Hızı · +4,0 Maks Tek. Tavanı',
+    effectLabel: 'Araştırma çarpanı +0,30 · +4,0 Maks Tek. Tavanı',
   },
   {
     id: 'sci_8b',
@@ -931,7 +931,7 @@ export const TECH_TREE: TechDefinition[] = [
     cost: 6940,
     prerequisite: 'sci_8',
     description: 'Kuantum simülasyonlarıyla araştırma hızını olağanüstü düzeye çıkarır ve son çağ teknolojilerinin kapısını açar.',
-    effectLabel: '+%45 Araştırma Hızı · +4,5 Maks Tek. Tavanı',
+    effectLabel: 'Araştırma çarpanı +0,32 · +4,5 Maks Tek. Tavanı',
   },
   {
     id: 'sci_9b',
@@ -944,7 +944,7 @@ export const TECH_TREE: TechDefinition[] = [
     cost: 6700,
     prerequisite: 'sci_8b',
     description: 'Yüksek enerjili atom çekirdeği araştırmalarıyla hem sivil enerjiyi hem stratejik caydırıcılık gücünü artırır.',
-    effectLabel: '+%25 Araştırma · +%20 Muharebe Gücü',
+    effectLabel: 'Araştırma çarpanına katkı yok · Sonraki teknolojiler için ön koşul',
   },
   {
     id: 'mil_10',
@@ -996,7 +996,7 @@ export const TECH_TREE: TechDefinition[] = [
     cost: 8700,
     prerequisite: 'sci_9',
     description: 'İnsanlığın bilimsel zirvesi: araştırma hızını, üretimi ve maksimum teknoloji tavanını en üst düzeye taşır.',
-    effectLabel: '+%50 Araştırma · +6,0 Maks Tek. Tavanı · +%20 Güç',
+    effectLabel: 'Araştırma çarpanı +0,36 · +6,0 Maks Tek. Tavanı · +%20 Güç',
   },
   {
     id: 'eco_10b',
@@ -1048,7 +1048,7 @@ export const TECH_TREE: TechDefinition[] = [
     cost: 8460,
     prerequisite: 'sci_9b',
     description: 'İleri tıp ve tarım bilimiyle seferberlik yenilenmesini ve bilimsel verimliliği yükseltir.',
-    effectLabel: '+%20 İnsan Gücü Artışı · +%18 Araştırma',
+    effectLabel: '+%20 İnsan Gücü Artışı · Araştırma çarpanı +0,18',
   },
   // TIER 11 (Çağ XI - Yörünge Lojistiği & İleri Medeniyet)
   {
@@ -1140,7 +1140,7 @@ export const TECH_TREE: TechDefinition[] = [
     cost: 10220,
     prerequisite: 'sci_10',
     description: 'Üniversite ve enstitülerin bilimsel çıktısını kalıcı olarak büyütür.',
-    effectLabel: '+%28 Araştırma · +3,0 Maks Tek. Tavanı',
+    effectLabel: 'Araştırma çarpanı +0,25 · +3,0 Maks Tek. Tavanı',
   },
   {
     id: 'sci_11b',
@@ -1245,7 +1245,7 @@ export const TECH_TREE: TechDefinition[] = [
     cost: 12100,
     prerequisite: 'sci_11',
     description: 'Bilim ağacının nihai zirvesi; araştırma ve üretim verimini çağlar ötesine taşır.',
-    effectLabel: '+%35 Araştırma · +4,0 Maks Tek. Tavanı',
+    effectLabel: 'Araştırma çarpanı +0,30 · +4,0 Maks Tek. Tavanı',
   },
   {
     id: 'sci_12b',
@@ -1258,7 +1258,7 @@ export const TECH_TREE: TechDefinition[] = [
     cost: 11760,
     prerequisite: 'sci_11b',
     description: 'Tüm eğitim ve üretim kurumlarında kalıcı bilimsel üstünlük sağlar.',
-    effectLabel: '+%20 Araştırma · +%15 Üretim',
+    effectLabel: 'Araştırma çarpanı +0,18 · +%15 Üretim',
   },
 ];
 

@@ -81,7 +81,7 @@ import { useMultiplayerStore } from './store/useMultiplayerStore';
 import { normalizeRoomCode } from './multiplayer/protocol';
 import { prewarmScenarioWorldsInWorker } from './workers/worldWorkerClient';
 
-function GameAppInner() {
+function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
   // Stable action references read once without subscribing to state changes
   const actions = useMemo(() => useGameStore.getState(), []);
 
@@ -825,7 +825,8 @@ function GameAppInner() {
     screenState,
     speed,
     isPausedByModal: Boolean(
-      isAutoSaving ||
+      portraitBlocked ||
+        isAutoSaving ||
         activeCrisis ||
         activeSuccession ||
         showAnnualNewspaperModal ||
@@ -1945,11 +1946,40 @@ function GameAppInner() {
   );
 }
 
+const PORTRAIT_TOUCH_QUERY = '(orientation: portrait) and (pointer: coarse)';
+
 export default function App() {
+  const [portraitBlocked, setPortraitBlocked] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(PORTRAIT_TOUCH_QUERY).matches
+  );
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const query = window.matchMedia(PORTRAIT_TOUCH_QUERY);
+    const update = () => setPortraitBlocked(query.matches);
+    update();
+    if (query.addEventListener) {
+      query.addEventListener('change', update);
+      return () => query.removeEventListener('change', update);
+    }
+    query.addListener(update);
+    return () => query.removeListener(update);
+  }, []);
+
   return (
     <GameErrorBoundary>
-      <GameAppInner />
-      <FullTextTooltipOverlay />
+      <div inert={portraitBlocked} aria-hidden={portraitBlocked || undefined}>
+        <GameAppInner portraitBlocked={portraitBlocked} />
+        <FullTextTooltipOverlay />
+      </div>
+      {portraitBlocked && (
+        <div role="alert" data-testid="rotate-device-screen" className="fixed inset-0 z-[9999] flex flex-col items-center justify-center gap-4 bg-[#100d09] px-8 text-center text-[#fbf4e4]">
+          <span aria-hidden="true" className="text-5xl">↻</span>
+          <h1 className="font-display text-xl font-bold text-[#e0b86e]">Telefonunuzu yatay çevirin</h1>
+          <p className="max-w-xs text-sm leading-relaxed">Floda yatay ekran için tasarlandı. Devam etmek için cihazınızı yan çevirin ve gerekirse ekran döndürme kilidini kapatın.</p>
+          <p className="max-w-xs text-xs text-[#b8a990]">Tek oyunculu oyun bu ekranda duraklar. Çevrim içi oyun devam eder.</p>
+        </div>
+      )}
     </GameErrorBoundary>
   );
 }

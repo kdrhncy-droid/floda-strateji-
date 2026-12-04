@@ -37,14 +37,14 @@ test('Ülkesiz isyan: an uprising flags the province rebelHeld, keeps the legal 
     R: mkTerr('R', {
       coreOwnerId: 'OLD', // non-core, formerly belonged to the eliminated OLD state
       unrest: 86,
-      garrison: 3000,
-      units: INF(3000),
+      garrison: 0,
+      units: INF(0),
       neighbors: ['CAP'],
       population: 1_000_000,
     }),
   };
   const before = JSON.stringify(nations);
-  const res = evaluateWeeklyUnrestAndRebellions(territories, nations, 100);
+  const res = evaluateWeeklyUnrestAndRebellions(territories, nations, 100, true, { roll: () => 0 });
 
   const r = res.updatedTerritories.R;
   assert.equal(r.rebelHeld, true, 'province must be flagged insurgent-held');
@@ -66,19 +66,19 @@ test('Ülkesiz isyan: an uprising flags the province rebelHeld, keeps the legal 
   const core = evaluateWeeklyUnrestAndRebellions(
     { ...territories, R: { ...territories.R, coreOwnerId: 'PLR' } },
     nations,
-    100
+    100, true, { roll: () => 0 }
   );
   assert.equal(core.updatedTerritories.R.rebelHeld, undefined);
   const occupied = evaluateWeeklyUnrestAndRebellions(
     { ...territories, R: { ...territories.R, isOccupied: true } },
     nations,
-    100
+    100, true, { roll: () => 0 }
   );
   assert.equal(occupied.updatedTerritories.R.rebelHeld, undefined);
   const crushed = evaluateWeeklyUnrestAndRebellions(
     { ...territories, R: { ...territories.R, garrison: 16000, units: INF(16000) } },
     nations,
-    100
+    100, true, { roll: () => 0 }
   );
   assert.equal(crushed.updatedTerritories.R.rebelHeld, undefined);
   assert.equal(crushed.rebellionEvents[0].crushed, true);
@@ -88,12 +88,12 @@ test('Ülkesiz isyan: insurgents grow weekly and spread only into seething, weak
   const nations: Record<string, Nation> = { PLR: mkFaz3Nation('PLR') };
   const territories: Record<string, Territory> = {
     R: mkTerr('R', { rebelHeld: true, rebelHeldSinceTick: 1, coreOwnerId: 'OLD', garrison: 5000, units: INF(5000), neighbors: ['A', 'B', 'C', 'D'], population: 1_000_000 }),
-    A: mkTerr('A', { coreOwnerId: 'OLD', unrest: REBEL_SPREAD_UNREST_THRESHOLD + 8, garrison: 3000, units: INF(3000), neighbors: ['R'] }), // spreads
+    A: mkTerr('A', { coreOwnerId: 'OLD', unrest: 90, garrison: 0, units: INF(0), neighbors: ['R'] }), // spreads
     B: mkTerr('B', { coreOwnerId: 'OLD', unrest: 30, garrison: 3000, units: INF(3000), neighbors: ['R'] }), // calm -> no
     C: mkTerr('C', { unrest: 90, garrison: 3000, units: INF(3000), neighbors: ['R'] }), // core -> never
     D: mkTerr('D', { coreOwnerId: 'OLD', unrest: REBEL_SPREAD_UNREST_THRESHOLD + 5, garrison: 12000, units: INF(12000), neighbors: ['R'] }), // strong garrison keeps it down
   };
-  const res = evaluateWeeklyUnrestAndRebellions(territories, nations, 50);
+  const res = evaluateWeeklyUnrestAndRebellions(territories, nations, 190, true, { roll: (_owner, _id, _tick, kind) => kind === 'spread' ? 0 : 1 });
   assert.equal(res.updatedTerritories.A.rebelHeld, true, 'seething weak neighbour joins the uprising');
   assert.equal(res.updatedTerritories.B.rebelHeld, undefined);
   assert.equal(res.updatedTerritories.C.rebelHeld, undefined, 'core provinces never secede');
@@ -141,7 +141,7 @@ test('Ülkesiz isyan: rebel-held provinces yield no tax/manpower to the sovereig
   assert.equal(fillColor, REBEL_TERRITORY_COLOR);
 });
 
-test('Geçici isyan yasağı: weekly phase keeps unrest but creates no uprising or war', () => {
+test('Seyrek isyan: weekly phase preserves garrison and does not create a war', () => {
   const nations: Record<string, Nation> = {
     PLR: mkFaz3Nation('PLR', { name: 'Osmanlı', capitalTerritoryId: 'CAP' }),
     BYZ: mkFaz3Nation('BYZ', { name: 'Bizans', capitalTerritoryId: 'B1' }),
@@ -439,4 +439,37 @@ test('disabled rebellions do not grow or spread existing rebel provinces', () =>
   assert.equal(result.updatedTerritories.R.rebelHeld, true);
   assert.notEqual(result.updatedTerritories.N.rebelHeld, true);
   assert.equal(result.rebellionEvents.length, 0);
+});
+
+test('rare rebellion respects threshold, probability, deterministic order, cooldown, saves, and never deletes small or stationed armies', async () => {
+  const { rebellionRoll } = await import('./ai/rebellionEngine');
+  const nation = mkFaz3Nation('PLR');
+  const empty = (id: string) => mkTerr(id, { coreOwnerId: 'OLD', unrest: 90, garrison: 0, units: INF(0), neighbors: [] });
+  const territories = { A: empty('A'), B: empty('B') };
+  const forced = { roll: () => 0 };
+  const never = { roll: () => 0.005 };
+  assert.equal(evaluateWeeklyUnrestAndRebellions(territories, { PLR: nation }, 7, true, never).rebellionEvents.length, 0);
+  const first = evaluateWeeklyUnrestAndRebellions(territories, { PLR: nation }, 7, true, forced);
+  assert.equal(first.rebellionEvents.length, 1);
+  assert.equal(first.rebellionEvents[0].territoryId, 'A');
+  assert.equal(first.updatedTerritories.A.lastRebellionTick, 7);
+  const saved = JSON.parse(JSON.stringify(first.updatedTerritories));
+  const later = evaluateWeeklyUnrestAndRebellions(saved, { PLR: nation }, 7 + 179, true, forced);
+  assert.equal(later.rebellionEvents.length, 0);
+  const after = evaluateWeeklyUnrestAndRebellions(saved, { PLR: nation }, 7 + 180, true, forced);
+  assert.equal(after.rebellionEvents.length, 1);
+  assert.equal(after.rebellionEvents[0].territoryId, 'B');
+  const protectedTerr = mkTerr('C', { coreOwnerId: 'OLD', unrest: 90, garrison: 700, units: INF(700) });
+  const protectedResult = evaluateWeeklyUnrestAndRebellions({ C: protectedTerr }, { PLR: nation }, 300, true, forced);
+  assert.equal(protectedResult.updatedTerritories.C.garrison, 700);
+  assert.equal(protectedResult.rebellionEvents.length, 0);
+  const ally = { id: 's', ownerId: 'ALLY', troops: 700, units: INF(700) };
+  assert.equal(evaluateWeeklyUnrestAndRebellions({ C: { ...empty('C'), stationedArmies: [ally] } }, { PLR: nation }, 300, true, forced).rebellionEvents.length, 0);
+  assert.equal(evaluateWeeklyUnrestAndRebellions({ C: empty('C') }, { PLR: nation }, 300, true, { ...forced, battleTerritoryIds: new Set(['C']) }).rebellionEvents.length, 0);
+  assert.equal(evaluateWeeklyUnrestAndRebellions({ C: { ...empty('C'), unrest: 60 } }, { PLR: nation }, 300, true, forced).rebellionEvents.length, 0);
+  assert.equal(rebellionRoll('PLR', 'A', 7, 'uprising'), rebellionRoll('PLR', 'A', 7, 'uprising'));
+  assert.notEqual(rebellionRoll('PLR', 'A', 7, 'uprising'), rebellionRoll('PLR', 'A', 14, 'uprising'));
+  const ordered = evaluateWeeklyUnrestAndRebellions(territories, { PLR: nation }, 700);
+  const reversed = evaluateWeeklyUnrestAndRebellions({ B: territories.B, A: territories.A }, { PLR: nation }, 700);
+  assert.deepEqual(ordered.rebellionEvents, reversed.rebellionEvents);
 });

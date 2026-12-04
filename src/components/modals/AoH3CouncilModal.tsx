@@ -812,7 +812,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
           role="dialog"
           aria-label={`${playerNation.name} Konseyi`}
           data-testid="council-modal-dialog"
-          className="pointer-events-auto w-full sm:w-[405px] [@media(max-height:540px)_and_(orientation:landscape)]:w-[min(350px,44vw)] max-h-[calc(100dvh-4rem-env(safe-area-inset-bottom,0px))] [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[calc(100dvh-2.75rem-env(safe-area-inset-bottom,0px))] rounded-2xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#16120e]/98 border border-[#c89d54]/55 shadow-[0_20px_55px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden touch-manipulation"
+          className="pointer-events-auto w-full sm:w-[405px] [@media(max-height:540px)_and_(orientation:landscape)]:w-[min(400px,58vw)] max-h-[calc(100dvh-4rem-env(safe-area-inset-bottom,0px))] [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[calc(100dvh-2.75rem-env(safe-area-inset-bottom,0px))] rounded-2xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#16120e]/98 border border-[#c89d54]/55 shadow-[0_20px_55px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden touch-manipulation"
         >
           {/* 1. Slim AoH3 Mahogany Header Bar (Zero Duplicate Banners) */}
           <header className="px-3 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 bg-gradient-to-r from-[#241b12] via-[#1b150e] to-[#241b12] border-b border-[#c89d54]/40 flex items-center justify-between gap-2 shrink-0">
@@ -882,7 +882,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
           <div
             className={`${
               subPicker ? 'hidden md:flex' : 'flex'
-            } flex-col flex-1 min-h-0 overflow-hidden`}
+            } flex-col flex-1 min-h-0 overflow-y-auto overscroll-contain`}
           >
             {/* 2. Compact AoH3 Ruler Strip + 3 Interactive Tiles (Religion, Gov, Trait) */}
             <div className="px-3 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:px-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 bg-[#120e0b] border-b border-[#c89d54]/25 flex items-center gap-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:gap-1.5 shrink-0">
@@ -899,7 +899,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
 
               <div className="min-w-0 flex-1 space-y-1 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-0.5">
                 <div className="flex items-center justify-between gap-1.5">
-                  <div className="text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] font-display font-bold text-[#fbf4e4] truncate">
+                  <div className="text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] font-display font-bold text-[#fbf4e4] break-words">
                     <span className="text-[#e0b86e]">{ruler.title}</span>{' '}
                     {ruler.name}
                   </div>
@@ -910,7 +910,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                 </div>
 
                 {/* 3 AoH3 Clickable Tiles: Religion | Government | Ruler Modifier */}
-                <div className="grid grid-cols-3 gap-1">
+                <div className="grid grid-cols-3 gap-1 *:min-w-0">
                   <button
                     type="button"
                     data-testid="council-tile-religion"
@@ -926,12 +926,12 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                         : 'bg-[#19140e] hover:bg-[#231b13] border-[#c89d54]/30'
                     }`}
                   >
-                    <div className="text-[9px] text-[#a79982] leading-none [@media(max-height:540px)_and_(orientation:landscape)]:hidden">
+                    <div className="text-[9px] text-[#a79982] leading-none">
                       Din
                     </div>
-                    <div className="text-[10.5px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[9.5px] font-bold text-[#fbf4e4] truncate mt-0.5 [@media(max-height:540px)_and_(orientation:landscape)]:mt-0 inline-flex items-center gap-1 max-w-full">
+                    <div className="text-[10.5px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[9.5px] font-bold text-[#fbf4e4] break-words mt-0.5 [@media(max-height:540px)_and_(orientation:landscape)]:mt-0 flex items-start gap-1 max-w-full">
                       <ReligionSvg religionId={stateReligionId} className="w-3 h-3 text-[#e0b86e] shrink-0" />
-                      <span className="truncate">{stateReligion.name}</span>
+                      <span className="break-words">{stateReligion.name}</span>
                     </div>
                   </button>
 
@@ -952,19 +952,19 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                         : 'bg-[#19140e] hover:bg-[#231b13] border-[#c89d54]/30'
                     }`}
                   >
-                    <div className="text-[9px] text-[#a79982] leading-none [@media(max-height:540px)_and_(orientation:landscape)]:hidden">
+                    <div className="text-[9px] text-[#a79982] leading-none">
                       Hükümet
                     </div>
-                    <div className="text-[10.5px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[9.5px] font-bold text-[#fbf4e4] truncate mt-0.5 [@media(max-height:540px)_and_(orientation:landscape)]:mt-0">
+                    <div className="text-[10.5px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[9.5px] font-bold text-[#fbf4e4] break-words mt-0.5 [@media(max-height:540px)_and_(orientation:landscape)]:mt-0">
                       {currentIdeology?.name || 'Monarşi'}
                     </div>
                   </button>
 
                   <div className="min-h-[36px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[26px] px-1.5 py-1 [@media(max-height:540px)_and_(orientation:landscape)]:py-0.5 rounded-lg bg-[#19140e] border border-[#c89d54]/25 flex flex-col justify-center">
-                    <div className="text-[9px] text-[#a79982] leading-none truncate [@media(max-height:540px)_and_(orientation:landscape)]:hidden">
+                    <div className="text-[9px] text-[#a79982] leading-none break-words">
                       {rulerTraitDef.name}
                     </div>
-                    <div className="text-[10.5px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[9.5px] font-mono-num font-bold text-emerald-300 truncate mt-0.5 [@media(max-height:540px)_and_(orientation:landscape)]:mt-0">
+                    <div className="text-[10.5px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[9.5px] font-mono-num font-bold text-emerald-300 break-words mt-0.5 [@media(max-height:540px)_and_(orientation:landscape)]:mt-0">
                       {rulerTraitSummary}
                     </div>
                   </div>
@@ -972,8 +972,8 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
               </div>
             </div>
 
-            {/* 2B. Pure Visual Painted-Emblem National Stat Strip (Hidden on short landscape phones where the top HUD already shows all 6 stats!) */}
-            <div className="px-2.5 py-1.5 bg-[#100c08] border-b border-[#c89d54]/25 shrink-0 [@media(max-height:540px)_and_(orientation:landscape)]:hidden">
+            {/* 2B. National statistics remain available in the scrollable panel. */}
+            <div className="px-2.5 py-1.5 bg-[#100c08] border-b border-[#c89d54]/25 shrink-0">
               <AoH3StatEmblemStrip
                 items={councilStatItems}
                 compact
@@ -1089,7 +1089,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
             </div>
 
             {/* 4. Scrollable Tab Body (iOS/Android smooth touch scroll + overscroll-contain) */}
-            <div className="p-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:p-1.5 overflow-y-auto overscroll-contain flex-1 min-h-0 space-y-2 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-1.5">
+            <div className="p-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:p-1.5 flex-1 space-y-2 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-1.5">
               {activeTab === 'COUNCIL' && (
                 <>
                   {/* Live Gold & Legacy Micro-Bar */}

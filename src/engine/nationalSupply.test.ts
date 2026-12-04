@@ -83,6 +83,23 @@ function mkTerritory(
   } as Territory;
 }
 
+test('land army base upkeep is reduced by 10% for both player and AI', () => {
+  const nation = mkNation('OTT', 'IST');
+  const capital = mkTerritory('IST', 'OTT', { isCapital: true, resource: 'TAHIL', garrison: 10000 });
+  const territories = { IST: capital };
+  const supply = computeNationalSupplyCapacity({ nation, nations: { OTT: nation }, territories, totalActiveTroops: 10000 });
+  const expected = 10 * 3.35 * 0.9 * 1.25 * supply.upkeepSurchargeMult;
+  const player = calculateNationEconomy(nation, territories, { OTT: nation }, {}, []);
+  assert.equal(player.militaryUpkeep, Math.round(expected));
+  const ai = computeAiWeeklyEconomyNet({
+    nation, ownedTerrs: [capital], totalAiGarrison: 10000, weeklyStraitTolls: 0,
+    activeWarCount: 0, vassalCount: 0, courthouseDiscountSum: 0, capitalPalaceLevels: 0,
+    crimeEconomyMultiplier: 1, advMods: computeTechAdvantageModifiers(nation),
+    legMods: computeCivilizationLegacyModifiers(nation), aiDiffIncomeMult: 1, nationalSupplyProfile: supply,
+  });
+  assert.equal(ai.weeklyMilitaryUpkeep, Math.round(expected * 7));
+});
+
 test('national supply capacity grows by 25% while overage remains costly', () => {
   const nation = mkNation('OTT', 'IST');
   const capital = mkTerritory('IST', 'OTT', { isCapital: true });
