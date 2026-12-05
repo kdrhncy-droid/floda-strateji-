@@ -1,7 +1,7 @@
 {
   "name": "floda-strategy",
   "private": true,
-  "version": "1.7.4",
+  "version": "1.7.5",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -17,6 +17,7 @@
     "test:e2e:offline": "npm run build && playwright test -c playwright.offline.config.ts"
   },
   "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
     "@types/express": "^5.0.6",
     "@types/ws": "^8.18.2",
     "d3-geo": "^3.1.2",

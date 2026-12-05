@@ -1,0 +1,246 @@
+# Floda Strateji — Kalan Görevler, Kod Kalitesi ve Öncelik Yol Haritası
+
+**Tarih:** 5 Aralık 2026
+**Dal:** `arena/f4532237-floda-strateji` (HEAD: v1.7.5 — Yunanistan 10m yaması + çift ada düzeltmesi)
+**Sürüm:** `1.7.5`
+**Amaç:** "Çok fazla iş var, önceliğimiz ne olmalı?" sorusuna ölçülmüş veriyle cevap vermek ve
+konuşmada geçen **tüm** kalan işleri tek yerde toplamak. Bu belge canlıdır; iş bittikçe satır
+işaretlenir, yeni iş geldikçe buraya eklenir.
+
+---
+
+## 0. Tek cümlelik özet
+
+Oyun "çalışmıyor" değil; **görsel inandırıcılık** ile **kod bakım maliyeti** aynı anda sınıra dayanmış
+durumda. Öncelik sırası: (1) kullanıcının gözüne batan üç görsel hata (kış sisi, denizde karşıya geçen
+eyalet sınırı çizgileri, araştırma görseli uyumsuzluğu), (2) kırmızı testlerin yeşile çevrilmesi,
+(3) büyük dosyaların mekanik bölünmesi, (4) performans katmanları (WebGL2), (5) v1.8 dünya 50m tabanı.
+
+---
+
+## 1. Neredeyiz?
+
+| Sürüm | İçerik | Durum |
+| --- | --- | --- |
+| **1.7.5** | Yunanistan 10m kıyı hattı, Ege/İyon adaları (55 halka), çift ada halkası hatasının giderilmesi, kara sınırlarının 110m'de bırakılması | ✅ Bu dalda |
+| 1.7.4 | 1x uzak görünüm akıcılığı, başkent bayrakları, siyah şehir etiketleri, tek fotoğraflı araştırma kartları | ✅ `main`'de |
+| 1.7.3 | 1683 Viyana senaryosu, FPS düzeltmeleri, iç sınır parlaması | ✅ `main`'de |
+
+Doğrulanmış durum (bu makinede ölçüldü):
+
+- `npx tsc --noEmit` → temiz.
+- `npm run check:arch` → **0 ihlal** (0 döngüsel bağımlılık, 0 katman ihlali), 4 dosyada borç azalmış.
+- Tam test paketi son çalıştırma: **581 / 587 geçti**. Kalan 6 kırmızı testin hepsi **bu değişikliklerden
+  önce de kırıktı** (bkz. §7).
+
+---
+
+## 2. Kod kalitesi: ölçüm ve değerlendirme
+
+### 2.1 Büyüklük
+
+| Ölçüm | Değer |
+| --- | --- |
+| Toplam satır (src) | **212.111** |
+| Üretim kodu | 170.071 |
+| Test kodu | 42.040 |
+| 500 satırdan büyük dosya | **157** |
+| 800 satırdan büyük dosya | **67** |
+| 1.200 satırdan büyük dosya | **29** |
+
+Dizin dağılımı:
+
+| Dizin | Dosya | Satır |
+| --- | --- | --- |
+| `src/engine` | 222 | 100.072 |
+| `src/components` | 123 | 55.338 |
+| `src/map` | 49 | 18.722 |
+| `src/data` | 31 | 12.697 |
+
+### 2.2 En büyük dosyalar
+
+| Dosya | Satır | Not |
+| --- | --- | --- |
+| `src/engine/warAndDiplomacy.test.ts` | 6.128 | test dosyası — bölünmesi en kolay ve en güvenli |
+| `src/uiFlows/uiE2EFlows.test.tsx` | 3.333 | test dosyası |
+| `src/map/nationFlagRenderer.ts` | 2.821 | bayrak atlası; çizim + veri karışık |
+| `src/engine/polygonSubdivider.ts` | 1.670 | Voronoi eyalet bölücü; bu turda sliver koruması ayrıldı (1.668 taban) |
+| `src/map/mapPolygonRenderer.ts` | 1.590 | ana harita çizimi |
+| `src/components/modals/UnifiedWarAndPeaceModal.tsx` | 1.648 | savaş + barış + diplomasi tek dosyada |
+| `src/components/modals/FullScreenTechTreeModal.tsx` | 1.426 | teknoloji ağacı |
+| `src/map/oceanCartographyRenderer.ts` | 1.076 | okyanus/deniz kartografyası |
+
+### 2.3 Değerlendirme (dürüst)
+
+**İyi olan:** mimari ratchet var (`scripts/check-circular-deps.mjs` + `architecture-baseline.json`):
+yeni dosya ≤ 650 satır, mevcut dosya taban + 15 satırdan fazla büyüyemez, döngüsel bağımlılık ve katman
+ihlali engelleniyor. Bu, "her şey tek dosyaya dolmasın" frenini gerçekten çalıştırıyor — bu turda
+`polygonSubdivider.ts` 39 satır büyüdüğü için otomatik olarak kırmızıya düştü ve kodu ayırmak zorunda
+kaldım. Beklenen davranış bu.
+
+**Riskli olan üç şey:**
+
+1. **Dev dosyaların "sahibi" yok.** 29 dosya > 1.200 satır. Bu dosyalarda her yeni özellik yeni bir
+   `if` bloğu demek; hata ayıklama süresi satır sayısıyla doğrusal değil, karesel artıyor.
+2. **Testler de dev.** En büyük iki dosya test. Tek bir test dosyasında 6.000 satır, "hangi test kırıldı"
+   sorusunu okunamaz hâle getiriyor ve 6 kırmızı testin aylarca fark edilmemesinin sebebi de bu:
+   gürültü içinde kayboluyorlar.
+3. **Görsel katman ile veri katmanı birbirine geçmiş.** `polygonSubdivider`, `mapPolygonRenderer` ve
+   `oceanCartographyRenderer` hem geometri hem boyama sorumluluğu taşıyor; bu yüzden "sadece kıyı
+   düzeltmesi" gibi küçük bir iş bile 1.600 satırlık dosyaya dokunmayı gerektiriyor.
+
+**Sonuç:** kod tabanı "batmış" değil, ama **bakım hızı düşmeye başlamış**. Doğru tepki büyük bir
+"refactor kampanyası" başlatmak değil; **her dokunuşta bir parçayı dışarı taşımak** (boyscout kuralı).
+Aşağıdaki plan tam olarak bunu yapıyor.
+
+---
+
+## 3. Öncelik sırası (P0 → P3)
+
+Sıralama iki kritere göre: **(A)** oyuncunun doğrudan gördüğü kusur mu, **(B)** sonraki işleri
+hızlandırıyor mu / yavaşlatıyor mu.
+
+| # | İş | Neden bu sırada | Dosya(lar) | Tahmin | Risk |
+| --- | --- | --- | --- | --- | --- |
+| **P0-1** | **Kış sisi (kar örtüsü)** — alfa/kontrast + doku + viewport çözünürlüğü | En görünür kusur; her kış turunda ekranın yarısı süt beyazı. Ayrıca tek dokunuşla 3 farklı kalite kazanımı var | `snowEffectRenderer.ts`, `mapPolygonRenderer.ts` | 1–2 gün | Düşük |
+| **P0-2** | **Eyalet sınır çizgilerinin denizde karşıya geçmesi** (bu turda bulundu) | Yunanistan yamasıyla Ege'de çok görünür hâle geldi: körfezlerin üzerinden düz çizgi geçiyor | `mapPolygonRenderer.ts` (sınır çizimi), `polygonSubdivider.ts` | 0,5–1 gün | Düşük |
+| **P0-3** | **Teknoloji görselleri anlamsız eşleşiyor** | Oyuncu "SİHA" kartında mızraklı asker görüyor; güven kaybı yüksek, düzeltme veri tablosu işi | `techTree*` görsel eşleme tablosu + modal | 1 gün | Düşük |
+| **P1-1** | **6 kırmızı testi yeşile çevir** | Refactor güvenlik ağı olmadan yapılmaz; ayrıca gerçek hatalar olabilir | bkz. §7 | 0,5–1 gün | Orta |
+| **P1-2** | **Dosya bölme — 1. dalga: yaprak dosyalar** | En büyük iki dosya test; bölmek mekanik ve risksiz | `warAndDiplomacy.test.ts`, `uiE2EFlows.test.tsx` | 1 gün | Çok düşük |
+| **P1-3** | **Dosya bölme — 2. dalga: tip/yardımcı ayrıştırma** | Üretim kodunda da aynı freni çalıştırmak | `nationFlagRenderer.ts`, `UnifiedWarAndPeaceModal.tsx`, `FullScreenTechTreeModal.tsx` | 1–2 gün | Orta |
+| **P1-4** | **Harita önizleme aracını geliştirici akışına bağla** (`npm run preview:map`) | Bu turda kuruldu, Chromium olmadan harita denetimi sağlıyor; her coğrafya işinde zaman kazandırır | `scripts/render-map-preview.ts` | 0,5 gün | Çok düşük |
+| **P2-1** | **WebGL2 kar/su katmanı** | P0-1 + P0-2 çözüldükten sonra kalan performans başlığı; erken başlamak boşa iş riski | yeni `src/map/webgl/*` | 3–5 gün | Yüksek |
+| **P2-2** | **Diğer kıyı ülkelerinin 10m'ye taşınması** (İtalya, Norveç, Hırvatistan, Japonya) | Yunanistan'la aynı boru hattı, aynı betik; artık tek komut | `scripts/generateRefinedWorldGeometry.mjs` | 0,5 gün/ülke | Düşük |
+| **P3-1** | **v1.8: dünya tabanının 50m'ye çıkarılması** | Global değişiklik; paket boyutu ve performans bütçesi kararı gerekiyor. **Şimdi yapılmıyor** | tüm dünya geometrisi | 3–5 gün | Yüksek |
+| **P3-2** | **v1.8 denge/UX paketi** | `UPCOMING_ROADMAP` içinde zaten listeli (oyuncu ayarları, ekonomi dengesi, isyan) | çok dosyalı | — | — |
+
+**Karar bekleyen iki nokta (senin onayın gerekiyor):**
+
+1. **P0-2 nasıl çözülsün?** (a) sınır çizimini kara maskesine kırp (hızlı, görsel olarak yeterli),
+   (b) eyalet poligonlarını ülke poligonuyla gerçek kesişimle üret (doğru ama üretim maliyeti var).
+   Önerim: **(a)** ile başla, (b)'yi v1.8 dünya 50m işiyle birlikte yap.
+2. **Kış sisi görsel dili:** kar *beyaz örtü* mü olsun, *ince taneli doku* mu? Önerim ikincisi
+   (aşağıdaki §4 bulgusu).
+
+---
+
+## 4. Kış sisi: teşhis değişti (önemli)
+
+İlk hipotez "doku 480×240 olduğu için bulanık" idi. Önizleme aracıyla **ölçtüm ve karşılaştırdım**
+(`--snow-res=game` vs `--snow-res=viewport`, `artifacts/previews/snow-side-by-side.png`):
+
+- 480×240 doku = 0,75° / piksel ≈ 80 km. Bu **gerçek** ve görünür: kıyı çizgisi boyunca 80 km'lik
+  kayma var.
+- **Ama** viewport ölçeğinde yeniden üretilen kar da "süt" gibi görünüyor. Yani bulanıklığın tek
+  sebebi çözünürlük değil: **(1)** maksimum alfa 0,88 → ülke renkleri ve sınır çizgileri neredeyse
+  tamamen kayboluyor, **(2)** yoğunluk alanı çok yumuşak (keskin bir "kar sınırı" yok), **(3)** doku
+  yok — düz renk katmanı olduğu için beyaz sis gibi okunuyor.
+
+**Düzeltilmiş plan (3 adım, artan maliyet):**
+
+1. **Alfa + kontrast:** maksimum alfa 0,88 → ~0,40; yoğunluğa `smoothstep(0.15, 0.75, x)` uygula.
+   Kar yalnızca gerçekten biriken bölgede görünür, sınır çizgileri okunur kalır. *(~2 saat)*
+2. **Doku:** 2–3 oktavlı prosedürel değer gürültüsü (grain) + kıyıya yakın hafif mavi-gri gölge.
+   Kar "boya" değil "tanecik" gibi okunur. *(~1 gün)*
+3. **Çözünürlük merdiveni:** 640×320 → 960×480 → 1280×640 → viewport. Kalite ayarına bağla, ölçümle
+   karar ver. *(~0,5 gün)*
+4. **WebGL2 katmanı:** ancak 1–3 bittikten sonra, ölçülen kazanç varsa. *(3–5 gün)*
+
+Önizlemeyi yeniden üretmek için:
+
+```bash
+npm i --no-save @napi-rs/canvas           # yalnızca geliştirme, package.json'a yazılmaz
+node --import tsx scripts/render-map-preview.ts --bbox=18,45,32,56 --w=1200 --h=800 --snow --month=0
+node --import tsx scripts/render-map-preview.ts --bbox=18,45,32,56 --w=1200 --h=800 --snow --snow-res=viewport
+```
+
+---
+
+## 5. Teknoloji görselleri: kök neden ve plan
+
+Gözlenen: `mil_2` (SİHA) → `unit_pikeguard_halberd`, `mil_4` (Gök Kubbe) → şahi, `mil_7` (ICBM) →
+`cuirassier`; ayrıca `adm_7..12` görselleri `adm_1..6` ile birebir aynı.
+
+Kök neden iki katmanlı:
+
+1. **Modal `gameMode`'u hiç geçmiyor** → çağ/dönem bilgisi görsel seçimine ulaşmıyor, yani
+   "modern çağ" kartı Orta Çağ görseli alabiliyor.
+2. **Eşleme sıra/indeks tabanlı** (kart sırası → görsel listesi) → yeni kart eklendiğinde tüm liste
+   kayıyor. Semantik anahtar (kart id'si) yok.
+
+**Plan:** (a) `gameMode` + çağ parametresini modal → görsel seçiciye taşı, (b) eşlemeyi `techId` →
+görsel anahtarı sözlüğüne çevir, (c) eksik anahtarlar için geliştirme modunda uyarı üret (sessiz
+kayma bir daha olmasın). Tahmin 1 gün.
+
+---
+
+## 6. Dosya bölme planı (mekanik sıra)
+
+Kural: **davranış değişmeyecek**, yalnızca taşıma. Her adımda `npx tsc --noEmit` + ilgili test dosyası.
+
+| Dalga | Dosya | Hedef |
+| --- | --- | --- |
+| 1 | `warAndDiplomacy.test.ts` (6.128) | savaş / barış / ittifak / vasallık / isyan olarak 5 dosya |
+| 1 | `uiE2EFlows.test.tsx` (3.333) | harita / modal / senaryo / kayıt akışları |
+| 2 | `nationFlagRenderer.ts` (2.821) | atlas üretimi + çizim + önbellek ayrı modüller |
+| 2 | `UnifiedWarAndPeaceModal.tsx` (1.648) | savaş sekmesi / barış sekmesi / diplomasi paneli |
+| 2 | `FullScreenTechTreeModal.tsx` (1.426) | ağaç düzeni / kart / detay paneli |
+| 3 | `mapPolygonRenderer.ts` (1.590), `oceanCartographyRenderer.ts` (1.076), `polygonSubdivider.ts` (1.670) | **önce profil** (hangi fonksiyon kare başına ne kadar yiyor), sonra bölme. Körlemesine bölmek FPS'i bozabilir |
+
+Not: ratchet "yeni dosya ≤ 650 satır" dediği için bölme sırasında **yeni dosyalar küçük doğar**, bu
+istenen sonuç.
+
+---
+
+## 7. Test sağlığı — 6 kırmızı test
+
+| Test | Belirti |
+| --- | --- |
+| `src/engine/mapAndScenario1440.test.ts:328` | Osmanlı eyalet sayısı 91 bekleniyor, gerçek 93 |
+| `isNavalFleetVisible` | zoom eşiğinde donanma görünürlüğü |
+| formable-civilizations kataloğu | katalog beklenen girdiyi içermiyor |
+| `quickPeaceAlliedOccupation` (2 test) | müttefik işgali altında hızlı barış |
+| kampanya zafer/yenilgi geçişleri | durum geçişi |
+
+Bunlar bu dalda **regresyon değil**; `4c502e3` tabanında da kırık. Yine de P1-1'de ele alınmalı:
+yeşil olmayan test paketi, refactor sırasında "gerçekten mi bozuldu, yoksa zaten mi kırıktı" sorusunu
+cevaplanamaz hâle getiriyor.
+
+---
+
+## 8. GitHub durumu — "güncel kod yok" yanılgısı
+
+`main` dalı: `4c502e3`. Bu dal (`arena/f4532237-floda-strateji`) onun üzerine kurulu ve tüm çalışma
+burada. Depoda **~40 adet `arena/<oturum-id>-floda-strateji` dalı** var; her biri `main`'in 30–159
+commit önünde ve hiçbiri birleştirilmemiş. Yani "gönderdiğim şeyler GitHub'da yok" hissinin sebebi
+kayıp commit değil, **çalışmaların `main`'e hiç merge edilmemiş ayrı dallarda durması**.
+
+Öneri: her turda çalışma dalından `main`'e PR aç, iş bitince merge et. Böylece hem "en güncel kod"
+tek yerde olur hem de hangi değişikliğin nerede olduğu kaybolmaz.
+
+---
+
+## 9. Senden bekleyenler
+
+Söylemediğin işleri de listeye ekleyeceğim; en hızlı yol şu üç bilgiyi vermen:
+
+1. **Ne:** tek cümle (ör. "donanma hareketi haritada takılıyor").
+2. **Nerede:** hangi ekran/senaryo/hız (ör. "1683, 3x hız, Ege").
+3. **Ne bekliyordun:** bir cümle (ör. "filo bir sonraki deniz bölgesine geçmeli").
+
+Bunları bu belgenin altına ekleyip P0–P3'e yerleştiririm. Sıra konusunda itirazın varsa söyle;
+aksi hâlde **P0-1 → P0-2 → P0-3** ile başlıyorum.
+
+---
+
+## 10. Bu turda yapılanlar (kayıt)
+
+- Yunanistan 10m kıyı + 55 ada halkası (`src/data/json/refinedWorldGeometry.json`, 300,4 KB / gzip ~94 kB).
+- **Çift ada halkası hatası:** 110m verisinin tek halkada birleştirdiği adaların hem kaba hem ince hâli
+  çıktıya giriyordu (Girit iki kez, üstüne düz kiriş). Eşleştirme iki geçişli hâle getirildi; tüm ülke
+  geometrilerinde yinelenen halka taraması temiz.
+- `polygonSubdivider.ts` içindeki sliver koruması `src/engine/subdivisionSliverGuard.ts` dosyasına
+  taşındı (mimari ratchet).
+- Tarayıcısız harita önizleme aracı: `scripts/render-map-preview.ts` (`--bbox --w --h --shade --snow
+  --snow-res --month`).
+- Sürüm 1.7.5 + changelog + `package.json` / `package-lock.json` / `public/version.json` uyumu.

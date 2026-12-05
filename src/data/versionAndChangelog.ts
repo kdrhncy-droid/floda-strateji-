@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.7.4';
+export const APP_VERSION = '1.7.5';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,21 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.7.5',
+    title: 'Yunanistan 10m Kıyıları, Ege & İyon Adaları ve Çift Ada Düzeltmesi',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Yunanistan Kıyıları (10m): Ülkenin ana kara halkası 10m Natural Earth verisiyle değiştirildi; Attika, Mora, Halkidiki parmakları ve Ege kıyısındaki girinti-çıkıntılar gerçek hattına oturdu.',
+      'Ege ve İyon Adaları: 10m veride ayrı halka olarak duran 55 ada (Girit, Eğriboz, Midilli, Sakız, Sisam, Kos, Rodos, Kerpe, Taşoz, Semadirek, İyon adaları, Kiklad ve Sporadlar) Yunanistan topraklarına bağlandı; adalar artık boş deniz olarak görünmüyor.',
+      'Çift Ada Hatası Giderildi: 110m verisinin tek halkada birleştirdiği adaların (Girit, Sicilya gibi) hem kaba hem ince hâli birlikte çizilip ada üzerinde düz kirişler oluşturuyordu; eşleştirme iki geçişe ayrıldı ve tüm dünyada yinelenen ada halkası kalmadı.',
+      'Sınır Bütünlüğü: Kara sınırı komşuları (Bulgaristan, Türkiye) 110m yaylarında bırakıldı; yalnızca kıyı halkaları inceltildi, ülke ve eyalet kimlikleri ile tohum sayıları değişmedi.',
+    ],
+  },
+  {
     version: '1.7.4',
     title: '1x Uzak Görünüm Akıcılığı, Başkent Bayrakları, Siyah Şehir Etiketleri & Özgün Araştırma Görselleri',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
     highlights: [
       '1x Uzak Görünüm Performansı: Haritadan tam uzaklaşıldığında yaşanan anlık kare düşüşleri giderildi; önbellek ve görünüm geçişleri akıcı hâle getirildi.',
       'Kademeli Harita Etiketleri & İç Sınırlar: Uzaklaşırken şehir isimleri daha erken gizlenip başkentlerin üzerinde ülkelerin kendi bayrakları belirir; orduların kaybolduğu uzaklıkta iç şehir sınırları ve bayraklar da gizlenerek yalnızca temiz ülke sınırları ve isimleri kalır.',

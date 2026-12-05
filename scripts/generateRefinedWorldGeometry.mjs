@@ -300,7 +300,11 @@ function refineCountryFromMap(countryId, sourceMap, opts = {}) {
     );
   };
 
-  for (const p110 of polys110) {
+  // Pass 1 — her 110m halkasını en iyi örtüşen yüksek çözünürlüklü halkayla eşleştir.
+  // Bu adım ayrı olmak ZORUNDA: aksi halde ana kara geçişi, kendisine sonradan eşleşecek bir
+  // "ek ada"yı (ör. Girit, Sicilya) önce tüketir ve o ülkenin 110m halkası kaba haliyle ikinci kez
+  // çıktıya girer (aynı adayı iki kez kaplayan, üstüne düz kirişler çizen çift poligon).
+  const matchedHi = polys110.map((p110) => {
     const b110 = bboxOf(p110.ring);
     let bestIdx = -1;
     let bestOverlap = 0;
@@ -312,11 +316,19 @@ function refineCountryFromMap(countryId, sourceMap, opts = {}) {
         bestIdx = j;
       }
     }
+    if (bestIdx >= 0) usedHi.add(bestIdx);
+    return bestIdx;
+  });
+
+  // Pass 2 — eşleşen halkaları incelt, sonra her 110m halkası için ek adaları topla.
+  for (let k = 0; k < polys110.length; k++) {
+    const p110 = polys110[k];
+    const b110 = bboxOf(p110.ring);
+    const bestIdx = matchedHi[k];
     if (bestIdx === -1) {
       outRings.push(closeRing(p110.ring));
       continue;
     }
-    usedHi.add(bestIdx);
     const pHi = polysHi[bestIdx];
     const hasLandNeighbor =
       nbRings.length > 0 &&

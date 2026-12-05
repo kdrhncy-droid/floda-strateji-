@@ -17,7 +17,7 @@ import { useGameStore } from '../store/useGameStore';
 import type { IncomingDiplomaticOffer } from '../types/game';
 
 test('version metadata and user-visible changelog match APP_VERSION and contain zero AoH3 references', () => {
-  assert.equal(APP_VERSION, '1.7.4');
+  assert.equal(APP_VERSION, '1.7.5');
   assert.equal(VERSION_RELEASES[0]?.version, APP_VERSION);
   assert.equal(VERSION_RELEASES[0]?.isCurrent, true);
   assert.equal(VERSION_RELEASES.filter((release) => release.isCurrent).length, 1);
@@ -29,8 +29,12 @@ test('version metadata and user-visible changelog match APP_VERSION and contain 
   assert.equal(lockVersion.version, APP_VERSION);
   assert.equal(lockVersion.packages[''].version, APP_VERSION);
   const latestNotes = VERSION_RELEASES[0].highlights.join('\n');
-  for (const topic of ['1x Uzak Görünüm Performansı', 'İç Sınırlar', 'Siyah ve Ölçülü Şehir İsimleri', 'Özgün Araştırma Kartları']) {
+  for (const topic of ['Yunanistan Kıyıları', 'Ege ve İyon Adaları', 'Çift Ada Hatası', 'Sınır Bütünlüğü']) {
     assert.ok(latestNotes.includes(topic), `Latest release should describe ${topic}`);
+  }
+  const v174Notes = VERSION_RELEASES.find(release => release.version === '1.7.4')!.highlights.join('\n');
+  for (const topic of ['1x Uzak Görünüm Performansı', 'İç Sınırlar', 'Siyah ve Ölçülü Şehir İsimleri', 'Özgün Araştırma Kartları']) {
+    assert.ok(v174Notes.includes(topic), `1.7.4 release should describe ${topic}`);
   }
   const v173Notes = VERSION_RELEASES.find(release => release.version === '1.7.3')!.highlights.join('\n');
   for (const topic of ['1683: II. Viyana Kuşatması Senaryosu', 'FPS Düzeltmesi', 'Ülke Renginde İç Sınır Parlaması', 'Temiz Senaryo Seçimi', 'Ordu ve Donanma Bakım İndirimi']) {

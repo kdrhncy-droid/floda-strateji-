@@ -13,3 +13,5 @@ dev-dist/
 playwright-report/
 test-results/
 
+
+artifacts/
