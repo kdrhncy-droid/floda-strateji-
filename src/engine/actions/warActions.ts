@@ -22,7 +22,6 @@ import {
   createRetreatMovement,
   findRetreatDestination,
 } from '../core/armyRetreatHelpers';
-import { sound } from '../../utils/soundEngine';
 import {
   DomainActionPatch,
   prependNews,
@@ -87,6 +86,7 @@ export function resolveTacticalBattleOutcomeDomain(params: {
             units: fitUnitsToTargetTroops(finalBattle.defenderUnits, defenders),
             originalTroops: Math.max(defenders, finalBattle.defenderMaxTroops) },
           destination: retreatDest, fromTerritoryId: cur.id, id: `mv_retreat_tac_def_${tick}_${finalBattle.battleId}`,
+          territories: nextTerrs,
         });
         if (retreat) nextMovements = [...movements, retreat];
       }
@@ -269,6 +269,7 @@ export function resolveTacticalBattleOutcomeDomain(params: {
               destination: retreatDest,
               fromTerritoryId: cur.id,
               id: `mv_retreat_tac_${tick}_${finalBattle.battleId}`,
+              territories: nextTerrs,
             })
           : null;
         if (retreatMv) {
@@ -340,8 +341,8 @@ export function resolveTacticalBattleOutcomeDomain(params: {
   let nextNews = newsEvents;
   let toast: string;
 
+  const soundCue = winnerId === playerNationId ? 'victory' : 'defeat';
   if (winnerId === playerNationId) {
-    sound.playVictory();
     nextNews = prependNews(
       newsEvents,
       tick,
@@ -352,7 +353,6 @@ export function resolveTacticalBattleOutcomeDomain(params: {
     );
     toast = `${finalBattle.territoryName} muharebesi kazanıldı (+${outcome.earnedResearch} Araştırma)`;
   } else {
-    sound.playDefeat();
     nextNews = prependNews(
       newsEvents,
       tick,
@@ -388,6 +388,7 @@ export function resolveTacticalBattleOutcomeDomain(params: {
   }
 
   return {
+    soundCue,
     territories: nextTerrs,
     wars: cleanedWars,
     nations: nextNations,
@@ -451,7 +452,6 @@ export function callAllyToWarDomain(params: {
   if (enemySide.some(id => getOrCreateRelation(relations, allyNationId, id).truceUntilTick > tick)) {
     return { toast: `${ally.name} karşı tarafla ateşkes yaptığı için savaşa katılamaz.` };
   }
-  sound.playWarHorn();
 
   const nextWars = wars.map((w) => {
     if (w.id !== warId) return w;
@@ -486,6 +486,7 @@ export function callAllyToWarDomain(params: {
   );
 
   return {
+    soundCue: 'warHorn',
     wars: nextWars,
     relations: nextRelations,
     newsEvents: nextNews,

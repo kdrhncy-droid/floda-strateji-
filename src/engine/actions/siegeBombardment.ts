@@ -4,7 +4,6 @@ import {
   Nation,
   Territory
 } from '../../types/game';
-import { sound } from '../../utils/soundEngine';
 import {
   isAtWar
 } from '../core/diplomacyHelpers';
@@ -61,7 +60,6 @@ export function siegeBombardmentDomain(params: {
         toastMessage: 'Kuşatma topçu bombardımanı için 180 Altın gerekli.',
       };
     }
-    sound.playWarHorn();
     const wallBefore = Math.max(0, Math.min(100, t.castleWallHp ?? 100));
     const wallAfter = Math.max(0, wallBefore - 35);
     const newGarrison = Math.max(0, Math.round(t.garrison * 0.9));
@@ -82,13 +80,14 @@ export function siegeBombardmentDomain(params: {
         },
       },
       toastMessage: `${t.name} Kalesi topçu ateşine tutuldu: surlar %${wallBefore} → %${wallAfter}; garnizon ${t.garrison.toLocaleString('tr-TR')} → ${newGarrison.toLocaleString('tr-TR')} asker (${garrisonLoss.toLocaleString('tr-TR')} kayıp).`,
+      soundCue: 'warHorn',
     };
   }
 
   if ((p.clanInfluence ?? 0) < 20 || p.treasury < 220) {
     return {
       toastMessage:
-        gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512'
+        gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512' || gameMode === 'EMPIRES_1683'
           ? 'Şahi Topu & Lağımcı Hücumu için 220 Altın ve 20 Klan Nüfuzu gerekli.'
           : gameMode === 'SICK_MAN_1876'
           ? 'Krupp Topçu & Tabya Hücumu için 220 Altın ve 20 Klan Nüfuzu gerekli.'
@@ -96,7 +95,6 @@ export function siegeBombardmentDomain(params: {
     };
   }
 
-  sound.playWarHorn();
   const wallBefore = Math.max(0, Math.min(100, t.castleWallHp ?? 100));
   const wallAfter = Math.max(0, wallBefore - 45);
   const newGarrison = Math.max(0, Math.round(t.garrison * 0.82));
@@ -121,11 +119,12 @@ export function siegeBombardmentDomain(params: {
       },
     },
     toastMessage:
-      gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512'
+      gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512' || gameMode === 'EMPIRES_1683'
         ? `${t.name} Kalesine Şahi & Lağımcı hücumu yapıldı: surlar %${wallBefore} → %${wallAfter}; garnizon ${t.garrison.toLocaleString('tr-TR')} → ${newGarrison.toLocaleString('tr-TR')} asker (${garrisonLoss.toLocaleString('tr-TR')} kayıp).`
         : gameMode === 'SICK_MAN_1876'
         ? `${t.name} Tabyasına Krupp kuşatma hücumu yapıldı: surlar %${wallBefore} → %${wallAfter}; garnizon ${t.garrison.toLocaleString('tr-TR')} → ${newGarrison.toLocaleString('tr-TR')} asker (${garrisonLoss.toLocaleString('tr-TR')} kayıp).`
         : `${t.name} Kalesine kuşatma baskını düzenlendi: surlar %${wallBefore} → %${wallAfter}; garnizon ${t.garrison.toLocaleString('tr-TR')} → ${newGarrison.toLocaleString('tr-TR')} asker (${garrisonLoss.toLocaleString('tr-TR')} kayıp).`,
+    soundCue: 'warHorn',
   };
 }
 

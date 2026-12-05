@@ -27,7 +27,7 @@ import {
   SaveSlotId,
   SaveSlotMetadata,
   SaveSlotRecord,
-} from '../../engine/saveManager';
+} from '../../services/saveManager';
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import { cleanNationName } from '../../utils/formatters';
 import { useAccessibleDialog } from '../../hooks/useAccessibleDialog';

@@ -830,6 +830,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                   <span className="text-[#e0b86e]">
                     {gameMode === 'EMPIRES_1440' ||
                     gameMode === 'EMPIRES_1512' ||
+                    gameMode === 'EMPIRES_1683' ||
                     gameMode === 'SICK_MAN_1876'
                       ? 'Divan'
                       : 'Konsey'}

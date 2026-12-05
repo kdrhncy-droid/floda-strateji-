@@ -108,6 +108,7 @@ export const SuccessionModal: React.FC<SuccessionModalProps> = ({
                   ? 'Genel Seçim & Görev Devri'
                   : gameMode === 'EMPIRES_1440' ||
                     gameMode === 'EMPIRES_1512' ||
+                    gameMode === 'EMPIRES_1683' ||
                     gameMode === 'SICK_MAN_1876'
                   ? 'Cülus-ı Hümâyûn · Taht Değişimi'
                   : 'Liderlik Değişimi'}

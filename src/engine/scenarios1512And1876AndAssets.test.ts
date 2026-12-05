@@ -111,11 +111,12 @@ function createMockFlagCanvasContext() {
   };
 }
 
-test('GAME_MODES and scenarioRegistry register all 5 scenarios including 1512 and 1876', () => {
-  const modeIds = GAME_MODES.slice(0, 5).map((m) => m.id);
+test('GAME_MODES and scenarioRegistry register all 6 scenarios including 1512, 1683, and 1876', () => {
+  const modeIds = GAME_MODES.slice(0, 6).map((m) => m.id);
   assert.deepEqual(modeIds, [
     'EMPIRES_1440',
     'EMPIRES_1512',
+    'EMPIRES_1683',
     'SICK_MAN_1876',
     'WW2_1934',
     'STANDARD_2026',
@@ -310,10 +311,11 @@ test('1876 tech tree, army generations, commanders, crises, and reforms are comp
   assert.ok(reforms1876.length >= 5, 'SICK_MAN_1876 must have reforms');
 });
 
-test('Every nation across all 5 scenarios (1440, 1512, 1876, 1934, 2026) renders an authentic flag and 0 hit Section 23 fallback', () => {
+test('Every nation across all 6 scenarios (1440, 1512, 1683, 1876, 1934, 2026) renders an authentic flag and 0 hit Section 23 fallback', () => {
   const modes: GameModeId[] = [
     'EMPIRES_1440',
     'EMPIRES_1512',
+    'EMPIRES_1683',
     'SICK_MAN_1876',
     'WW2_1934',
     'STANDARD_2026',

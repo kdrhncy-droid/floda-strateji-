@@ -122,7 +122,7 @@ function resolveBuildingEraName(
   b: (typeof BUILDINGS)[number],
   gameMode: GameModeId
 ): string {
-  if (gameMode === 'EMPIRES_1512') return b.eraName1512 || b.eraName1440 || b.name;
+  if (gameMode === 'EMPIRES_1512' || gameMode === 'EMPIRES_1683') return b.eraName1512 || b.eraName1440 || b.name;
   if (gameMode === 'EMPIRES_1440' && b.eraName1440) return b.eraName1440;
   if (gameMode === 'SICK_MAN_1876') return b.eraName1876 || b.eraName1934 || b.name;
   if (gameMode === 'WW2_1934' && b.eraName1934) return b.eraName1934;

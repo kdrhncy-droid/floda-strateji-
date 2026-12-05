@@ -157,7 +157,9 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
   );
 
   const eraColumns =
-    gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512'
+    gameMode === 'EMPIRES_1440' ||
+    gameMode === 'EMPIRES_1512' ||
+    gameMode === 'EMPIRES_1683'
       ? ERA_COLUMNS_1440
       : gameMode === 'SICK_MAN_1876'
       ? ERA_COLUMNS_1876

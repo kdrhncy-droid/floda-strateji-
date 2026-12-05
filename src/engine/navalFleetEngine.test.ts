@@ -1156,3 +1156,82 @@ test('all warship generations use the reduced upkeep in catalog, fleet and count
     assert.equal(computeNationNavalUpkeep('B', [fleet]).dailyUpkeepGold, 0);
   }
 });
+
+test('enemy warships holding Levant Sea block disembarkation and Player AI Commander sea crossings until defeated', async () => {
+  const { executeDisembarkFromSeaDomain } = await import('./actions/seaArmyActions');
+  const { evaluatePlayerAiCommander } = await import('./playerAiCommander');
+
+  const nations: Record<string, Nation> = {
+    TUR: { id: 'TUR', name: 'Osmanlı', capitalTerritoryId: 'ant', treasury: 5000, manpower: 50000, unlockedTechs: [] } as unknown as Nation,
+    MAM: { id: 'MAM', name: 'Memlük', capitalTerritoryId: 'alex', treasury: 5000, manpower: 50000, unlockedTechs: [] } as unknown as Nation,
+  };
+  const territories: Record<string, Territory> = {
+    ant: {
+      id: 'ant', name: 'Antalya', ownerId: 'TUR', coreOwnerId: 'TUR', isCoastal: true, isCapital: true,
+      garrison: 8000, units: { infantry: 8000, armor: 0, airDrone: 0 }, population: 20000, baseGdp: 50,
+      unrest: 0, buildings: { shipyard: 1 }, neighbors: [], centroid: [30.7, 36.8],
+    } as unknown as Territory,
+    alex: {
+      id: 'alex', name: 'İskenderiye', ownerId: 'MAM', coreOwnerId: 'MAM', isCoastal: true, isCapital: true,
+      garrison: 2000, units: { infantry: 2000, armor: 0, airDrone: 0 }, population: 20000, baseGdp: 50,
+      unrest: 0, buildings: { shipyard: 1 }, neighbors: [], centroid: [29.9, 31.2],
+    } as unknown as Territory,
+  };
+  const war: ActiveWar = {
+    id: 'war_levant', name: 'Levant Savaşı', attackerId: 'TUR', defenderId: 'MAM',
+    attackers: ['TUR'], defenders: ['MAM'], startedTick: 1, attackerWarScore: 0,
+    casualtiesAttacker: 0, casualtiesDefender: 0,
+  };
+  const mamlukFleet: NavalFleet = {
+    id: 'mam_levant_fleet', ownerId: 'MAM', name: 'Memlük Akdeniz Donanması',
+    coords: [32.8, 34.4], homePortTerritoryId: 'alex', eraTier: 0,
+    ships: { heavy: 2, ranged: 3, fast: 4 }, morale: 100, hpPct: 100,
+  };
+  const ottomanSeaArmy = {
+    id: 'sea_tur_1', ownerId: 'TUR', name: 'Osmanlı Çıkarma Filosu',
+    coords: [31.2, 34.8] as [number, number], troops: 5000,
+    units: { infantry: 5000, armor: 0, airDrone: 0 }, anchorCoastId: 'ant',
+  };
+
+  // 1. Disembarkation onto Alexandria is blocked while Mamluk warships control Levant Sea
+  const blockedDisembark = executeDisembarkFromSeaDomain({
+    sourceSeaArmyId: ottomanSeaArmy.id, toTerritoryId: 'alex', territories, nations,
+    relations: {}, wars: [war], movements: [], seaArmies: [ottomanSeaArmy],
+    navalFleets: [mamlukFleet], playerNationId: 'TUR', moveRatio: 1, tick: 10,
+    gameMode: 'EMPIRES_1440', newsEvents: [], speed: 1,
+  });
+  assert.equal(blockedDisembark.movements, undefined, 'Cannot disembark while enemy warships blockade Levant Sea');
+  assert.ok(blockedDisembark.toastMessage?.includes('donanmanızı gönderip'));
+
+  // 2. Player AI Commander must NOT send Antalya garrison OR anchored SeaArmy across blockaded Levant Sea
+  const blockedAi = evaluatePlayerAiCommander({
+    tick: 12, playerNationId: 'TUR', stance: 'AGGRESSIVE', nations, territories,
+    relations: {}, wars: [war], battles: [], movements: [], seaArmies: [ottomanSeaArmy],
+    navalFleets: [mamlukFleet],
+  });
+  assert.equal(
+    blockedAi?.newMovements.some((m) => m.isNaval) ?? false,
+    false,
+    'Player AI Commander must not cross Levant Sea while Mamluk warships control it'
+  );
+
+  // 3. Once Mamluk fleet is destroyed, both manual disembarkation and AI Commander can cross freely
+  const clearedDisembark = executeDisembarkFromSeaDomain({
+    sourceSeaArmyId: ottomanSeaArmy.id, toTerritoryId: 'alex', territories, nations,
+    relations: {}, wars: [war], movements: [], seaArmies: [ottomanSeaArmy],
+    navalFleets: [], playerNationId: 'TUR', moveRatio: 1, tick: 15,
+    gameMode: 'EMPIRES_1440', newsEvents: [], speed: 1,
+  });
+  assert.equal(clearedDisembark.movements?.length, 1, 'Disembarkation succeeds once enemy fleet is destroyed');
+
+  const clearedAi = evaluatePlayerAiCommander({
+    tick: 15, playerNationId: 'TUR', stance: 'AGGRESSIVE', nations, territories,
+    relations: {}, wars: [war], battles: [], movements: [], seaArmies: [ottomanSeaArmy],
+    navalFleets: [],
+  });
+  assert.ok(
+    clearedAi?.newMovements.some((m) => m.isNaval && m.toTerritoryId === 'alex'),
+    'Player AI Commander launches landing once Levant Sea is cleared of enemy warships'
+  );
+});
+

@@ -50,9 +50,10 @@ import {
   WorldNewsEvent,
 } from '../types/game';
 import { GeoCountryFeature } from '../engine/worldBuilder';
-import { SaveSlotId, SaveSlotMetadata, SaveSlotRecord } from '../engine/saveManager';
+import { SaveSlotId, SaveSlotMetadata, SaveSlotRecord } from '../services/saveManager';
 import { GameSettings } from '../engine/gameSettings';
 import {
+  BatchCustomUnitCounts,
   BatchRecruitScope,
   BatchRecruitUnitMode,
   SpecialtyProductionId,
@@ -221,7 +222,9 @@ export interface GameStoreState {
     scope: BatchRecruitScope,
     unitMode?: BatchRecruitUnitMode,
     territoryId?: string,
-    roundsPerCity?: number
+    roundsPerCity?: number,
+    spawnTerritoryId?: string,
+    customUnitCounts?: BatchCustomUnitCounts
   ) => void;
   startMissionary: (territoryId: string) => void;
   formEmpire: (empireId: string) => void;
@@ -325,51 +328,4 @@ export function generateWorldSeed(): number {
   return (Math.floor(Math.random() * 0x7fffffff) ^ (Date.now() & 0x7fffffff)) >>> 0 || 1337;
 }
 
-export function evaluateCampaignOutcome(
-  territories: Record<string, Territory>,
-  playerNationId: string,
-  dismissedVictoryBanner: boolean,
-  options?: {
-    hasPendingEnemyPeaceDictate?: boolean;
-    activeWars?: ActiveWar[];
-  }
-): 'VICTORY' | 'DEFEAT' | null {
-  const all = Object.values(territories);
-  if (all.length === 0) return null;
-  let ownedCount = 0;
-  let occupiedPlayerHomelandCount = 0;
-  for (let i = 0; i < all.length; i++) {
-    const t = all[i];
-    if (t.ownerId === playerNationId) {
-      ownedCount++;
-    } else if (
-      t.isOccupied &&
-      (t.occupiedFromId ?? t.coreOwnerId) === playerNationId
-    ) {
-      occupiedPlayerHomelandCount++;
-    }
-  }
-  if (ownedCount === 0) {
-    // Defer DEFEAT while Enemy Peace Dictate modal is pending OR player homeland is wartime-occupied in an active war
-    const hasActivePlayerWar = Boolean(
-      options?.activeWars?.some(
-        (w) =>
-          w.attackerId === playerNationId ||
-          w.defenderId === playerNationId ||
-          w.attackers.includes(playerNationId) ||
-          w.defenders.includes(playerNationId)
-      )
-    );
-    if (
-      options?.hasPendingEnemyPeaceDictate ||
-      (occupiedPlayerHomelandCount > 0 && hasActivePlayerWar)
-    ) {
-      return null;
-    }
-    return 'DEFEAT';
-  }
-  if (!dismissedVictoryBanner && ownedCount >= Math.ceil(all.length * 0.45)) {
-    return 'VICTORY';
-  }
-  return null;
-}
+export { evaluateCampaignOutcome } from '../engine/core/campaignOutcome';

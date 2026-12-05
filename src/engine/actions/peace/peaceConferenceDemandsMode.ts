@@ -1,0 +1,519 @@
+import {
+  PostPeaceAssimilationPrompt,
+  Territory,
+} from '../../../types/game';
+import {
+  applyConquestDiplomaticPenalty,
+  calculateProjectedPeaceAE,
+  evaluateWorldCoalitionAt100AE,
+  isDefensivePeaceWinner,
+  PEACE_TRUCE_TICKS,
+  purgeEliminatedNationDiplomacy,
+} from '../../core/diplomacyHelpers';
+import { evacuateInvalidStationedArmies } from '../../core/stationedArmyHelpers';
+import {
+  DomainActionPatch,
+  prependNews,
+} from '../diplomacyActionHelpers';
+import {
+  applyCoalitionTruces,
+  cancelPostPeaceHostileOperations,
+  settleRemainingWarOccupationsAndSieges,
+} from '../peaceSettlementHelpers';
+import {
+  calculateProvincePeaceScoreCost,
+  HYBRID_PEACE_FULL_ANNEX_MAX_PROVINCES,
+  PEACE_TERRITORY_DEMAND_MIN_SCORE,
+} from '../peaceBudgetCalculator';
+import type { PeaceConferenceContext } from './peaceConferenceSimpleModes';
+
+export function resolvePeaceDemandsMode(
+  ctx: PeaceConferenceContext
+): DomainActionPatch {
+  const {
+    request,
+    war,
+    playerNationId,
+    playerNation,
+    enemyNationId,
+    enemy,
+    tick,
+    gameMode,
+    nations,
+    territories,
+    relations,
+    wars,
+    battles,
+    movements,
+    newsEvents,
+    budgetInfo,
+    playerSideIds,
+    enemySideIds,
+    effectivePeaceScore,
+  } = ctx;
+
+  const {
+    warBalanceScore,
+    claimableEnemyProvinces,
+    availableBudget,
+    maxBudgetCapacity,
+    enemyTotalProvinceCount,
+    canFullAnnexUnconditionally,
+    isPlayerWarLeader,
+    allyWarLeaderId,
+  } = budgetInfo;
+
+  // - Non-territorial demands require +25 effective war score
+  // - ANY territory demand requires strictly >= 90% territory-based war balance score (`warBalanceScore >= 90`)
+  if (
+    effectivePeaceScore < 25 &&
+    !(
+      budgetInfo.canDemandTerritory &&
+      (request.fullAnnexation || (request.demandedTerritoryIds?.length ?? 0) > 0)
+    )
+  ) {
+    return {
+      soundCue: 'click',
+      toast: `Barış antlaşması imzalamak için Savaş Skorunda en az +25 önde olmalısınız (Mevcut: %${warBalanceScore}).`,
+    };
+  }
+  const claimableMap = new Map<string, Territory>();
+  for (const t of claimableEnemyProvinces) {
+    claimableMap.set(t.id, t);
+  }
+
+  const demandedIds = request.fullAnnexation
+    ? claimableEnemyProvinces.map((t) => t.id)
+    : (request.demandedTerritoryIds || []).filter((id) => claimableMap.has(id));
+
+  if (
+    (demandedIds.length > 0 || Boolean(request.fullAnnexation)) &&
+    !budgetInfo.canDemandTerritory
+  ) {
+    return {
+      soundCue: 'click',
+      toast: `Toprak talep edebilmek için alınan topraklara göre Savaş Skorunun en az %${PEACE_TERRITORY_DEMAND_MIN_SCORE} olması veya başkent ile ana karanın %75’inin kontrol edilmesi gerekir (Mevcut: %${warBalanceScore}).`,
+    };
+  }
+
+  const isFullAnnex =
+    claimableEnemyProvinces.length > 0 &&
+    demandedIds.length === claimableEnemyProvinces.length;
+  // True whole-nation annexation (every homeland province of the primary enemy), not just
+  // "everything the junior partner personally occupied".
+  const annexesWholeEnemyNation =
+    isFullAnnex && demandedIds.length >= enemyTotalProvinceCount;
+
+  // Hibrit Barış: huge (>32 province) empires can NEVER be swallowed in a single war - their
+  // provinces are annexed in budget-sized chunks (2-3 wars) instead of ~10 nibbled wars.
+  if (
+    annexesWholeEnemyNation &&
+    enemyTotalProvinceCount > HYBRID_PEACE_FULL_ANNEX_MAX_PROVINCES
+  ) {
+    return {
+      soundCue: 'click',
+      toast: `${enemy.name} ${enemyTotalProvinceCount} iledir; yalnızca ${HYBRID_PEACE_FULL_ANNEX_MAX_PROVINCES} ile kadar olan devletler tek savaşta komple ilhak edilebilir. Büyük imparatorlukların toprakları parça parça (Barış Puanı bütçesiyle) alınır.`,
+    };
+  }
+
+  const victorProvinceCount = Object.values(territories).filter(
+    (t) =>
+      t &&
+      ((t.ownerId === playerNationId && !t.isOccupied) ||
+        (t.isOccupied && (t.occupiedFromId ?? t.coreOwnerId) === playerNationId))
+  ).length;
+
+  let territoryPointCost = 0;
+  for (const id of demandedIds) {
+    const terr = claimableMap.get(id)!;
+    const isOccupiedByUs =
+      playerSideIds.includes(terr.ownerId) && Boolean(terr.isOccupied);
+    territoryPointCost += calculateProvincePeaceScoreCost(
+      terr,
+      enemy,
+      isOccupiedByUs,
+      {
+        victorNation: nations[playerNationId],
+        victorProvinceCount,
+        defeatedProvinceCount: claimableEnemyProvinces.length,
+      }
+    );
+  }
+
+  const remainingEnemyCount = Math.max(
+    0,
+    claimableEnemyProvinces.length - demandedIds.length
+  );
+  const wantVassal =
+    Boolean(request.demandVassal || request.vassalizeEnemy) && !isFullAnnex;
+  const vassalCost =
+    wantVassal && remainingEnemyCount > 0
+      ? remainingEnemyCount <= 3
+        ? 35
+        : remainingEnemyCount <= 7
+        ? 50
+        : remainingEnemyCount <= 11
+        ? 78
+        : 115
+      : 0;
+  const tributeCost = request.demandTribute ? 20 : 0;
+  const reparationsCost = request.demandReparations ? 15 : 0;
+
+  const totalCost =
+    territoryPointCost + vassalCost + tributeCost + reparationsCost;
+
+  if (totalCost <= 0) {
+    return {
+      soundCue: 'click',
+      toast: 'Lütfen barış konferansında en az bir şehir veya antlaşma şartı seçin.',
+    };
+  }
+
+  // Hibrit Barış "Komple İlhak Et": at 100% occupation a <=32-province nation is annexed whole
+  // with a single click, ignoring the peace budget wall. The bypass applies ONLY to a pure
+  // whole-nation annexation - stacking vassal/tribute/reparations on top is budget-checked normally.
+  const unconditionalFullAnnex =
+    canFullAnnexUnconditionally &&
+    annexesWholeEnemyNation &&
+    !wantVassal &&
+    !request.demandTribute &&
+    !request.demandReparations;
+
+  if (!unconditionalFullAnnex && totalCost > availableBudget) {
+    return {
+      soundCue: 'click',
+      toast: `Barış Puanı Bütçesi Aşıldı! Seçilen talepler ${totalCost} Puan tutuyor ancak mevcut bütçeniz ${availableBudget} Puan (Kapasite: ${maxBudgetCapacity}).`,
+    };
+  }
+
+  const nextNations = { ...nations };
+  const nextTerritories = { ...territories };
+  let workingRelations = { ...relations };
+
+  const demandedSet = new Set(demandedIds);
+  const playerDemandedIds: string[] = [];
+  let allyGrantedCount = 0;
+
+  // Transfer demanded provinces:
+  // - When the player is War Leader: respect explicit `recipientByTerritoryId[id]` first,
+  //   then optional `grantAllyOccupationsToAllies` toggle; by DEFAULT, the player keeps all
+  //   conquered provinces instead of silently gifting everything to occupying allies.
+  // - When an AI ally is War Leader (`!isPlayerWarLeader`), junior partner only receives what they occupied.
+  for (const id of demandedIds) {
+    const t = nextTerritories[id];
+    if (!t) continue;
+    const occupiedByAlly =
+      t.isOccupied &&
+      t.ownerId !== playerNationId &&
+      playerSideIds.includes(t.ownerId);
+    const requestedRecip = request.recipientByTerritoryId?.[id];
+    const validExplicitAllyRecip =
+      requestedRecip &&
+      requestedRecip !== playerNationId &&
+      playerSideIds.includes(requestedRecip) &&
+      !nextNations[requestedRecip]?.isEliminated
+        ? requestedRecip
+        : undefined;
+
+    let recipientId = playerNationId;
+    if (!isPlayerWarLeader && allyWarLeaderId) {
+      recipientId =
+        t.ownerId === playerNationId ? playerNationId : allyWarLeaderId;
+    } else if (requestedRecip === playerNationId) {
+      recipientId = playerNationId;
+    } else if (validExplicitAllyRecip) {
+      recipientId = validExplicitAllyRecip;
+    } else if (
+      request.grantAllyOccupationsToAllies &&
+      occupiedByAlly &&
+      !nextNations[t.ownerId]?.isEliminated
+    ) {
+      recipientId = t.ownerId;
+    } else {
+      recipientId = playerNationId;
+    }
+
+    const isCore = t.coreOwnerId === recipientId;
+    nextTerritories[id] = {
+      ...t,
+      ownerId: recipientId,
+      isCapital: false,
+      isOccupied: false,
+      occupiedById: undefined,
+      occupiedFromId: undefined,
+      rebelledFromOwnerId: undefined,
+      siege: null,
+      assimilation: isCore ? 100 : 25,
+      isAssimilating: false,
+      unrest: isCore ? Math.max(0, t.unrest - 10) : Math.min(75, t.unrest + 18),
+    };
+    if (recipientId === playerNationId) {
+      playerDemandedIds.push(id);
+    } else {
+      allyGrantedCount++;
+    }
+  }
+
+  // If an AI war leader led this war (`!isPlayerWarLeader && allyWarLeaderId`), also let the AI war leader keep
+  // enemy provinces that the AI war leader personally occupied!
+  if (!isPlayerWarLeader && allyWarLeaderId) {
+    Object.values(nextTerritories).forEach((t) => {
+      if (
+        t &&
+        !demandedSet.has(t.id) &&
+        t.isOccupied &&
+        t.ownerId === allyWarLeaderId &&
+        (t.occupiedFromId ?? t.coreOwnerId) === enemyNationId
+      ) {
+        const isAllyCore = t.coreOwnerId === allyWarLeaderId;
+        demandedSet.add(t.id);
+        nextTerritories[t.id] = {
+          ...t,
+          ownerId: allyWarLeaderId,
+          isCapital: false,
+          isOccupied: false,
+          occupiedById: undefined,
+          occupiedFromId: undefined,
+          rebelledFromOwnerId: undefined,
+          siege: null,
+          assimilation: isAllyCore ? 100 : 25,
+          isAssimilating: false,
+          unrest: isAllyCore
+            ? Math.max(0, t.unrest - 10)
+            : Math.min(70, t.unrest + 18),
+        };
+      }
+    });
+  }
+
+  // Restore ALL un-demanded primary enemy provinces AND ALL secondary-ally provinces (plus any enemy-occupied player/ally provinces),
+  // evacuating occupying troops safely back to their home nation!
+  settleRemainingWarOccupationsAndSieges(
+    nextTerritories,
+    nextNations,
+    playerSideIds,
+    enemySideIds,
+    demandedSet
+  );
+
+  const stillOwnedByEnemy = Object.values(nextTerritories).filter(
+    (t) => t && t.ownerId === enemyNationId
+  );
+  const stillOccupiedByOthers = Object.values(nextTerritories).some(
+    (t) => t.isOccupied && (t.occupiedFromId ?? t.coreOwnerId) === enemyNationId
+  );
+  const fullAnnexationAchieved =
+    stillOwnedByEnemy.length === 0 && !stillOccupiedByOthers;
+
+  if (fullAnnexationAchieved) {
+    nextNations[enemyNationId] = {
+      ...nextNations[enemyNationId],
+      isEliminated: true,
+    };
+  } else if (
+    nextTerritories[enemy.capitalTerritoryId]?.ownerId !== enemyNationId
+  ) {
+    const newCap = stillOwnedByEnemy[0];
+    if (newCap) {
+      nextNations[enemyNationId] = {
+        ...nextNations[enemyNationId],
+        isEliminated: false,
+        capitalTerritoryId: newCap.id,
+      };
+      nextTerritories[newCap.id] = {
+        ...newCap,
+        isCapital: true,
+      };
+    }
+  }
+
+  let updatedPlayer = { ...nextNations[playerNationId] };
+  let updatedEnemy = { ...nextNations[enemyNationId] };
+  const clauseLabels: string[] = [];
+
+  if (demandedIds.length > 0) {
+    if (fullAnnexationAchieved) {
+      clauseLabels.push(`Komple İlhak (${demandedIds.length} Şehir)`);
+    } else if (allyGrantedCount > 0) {
+      clauseLabels.push(
+        `${playerDemandedIds.length} Şehir Sana · ${allyGrantedCount} Şehir Müttefike`
+      );
+    } else {
+      clauseLabels.push(`${demandedIds.length} Şehir İlhakı`);
+    }
+  }
+
+  if (wantVassal && !fullAnnexationAchieved) {
+    updatedEnemy = {
+      ...updatedEnemy,
+      vassalOf: playerNationId,
+    };
+    clauseLabels.push('Vasallaştırma');
+  }
+
+  if (request.demandTribute) {
+    const tributeGold = Math.min(
+      Math.max(0, updatedEnemy.treasury),
+      650,
+      Math.max(250, Math.round(updatedEnemy.treasury * 0.3))
+    );
+    updatedPlayer = {
+      ...updatedPlayer,
+      treasury: updatedPlayer.treasury + tributeGold,
+    };
+    updatedEnemy = {
+      ...updatedEnemy,
+      treasury: updatedEnemy.treasury - tributeGold,
+      vassalOf:
+        !fullAnnexationAchieved && !updatedEnemy.vassalOf
+          ? playerNationId
+          : updatedEnemy.vassalOf,
+    };
+    clauseLabels.push(`Haraç (+${tributeGold} Altın)`);
+  }
+
+  if (request.demandReparations) {
+    const repGold = Math.min(
+      Math.max(0, updatedEnemy.treasury),
+      1100,
+      Math.max(350, Math.round(updatedEnemy.treasury * 0.45))
+    );
+    updatedPlayer = {
+      ...updatedPlayer,
+      treasury: updatedPlayer.treasury + repGold,
+    };
+    updatedEnemy = {
+      ...updatedEnemy,
+      treasury: updatedEnemy.treasury - repGold,
+    };
+    clauseLabels.push(`Tazminat (+${repGold} Altın)`);
+  }
+
+  const aeCalc = calculateProjectedPeaceAE({
+    territories: nextTerritories,
+    demandedTerritoryIds: playerDemandedIds,
+    isFullAnnex: fullAnnexationAchieved && playerDemandedIds.length > 0,
+    demandVassal: wantVassal,
+    conquerorNation: updatedPlayer,
+    isDefensiveWar: isDefensivePeaceWinner(war, playerNationId),
+  });
+  if (aeCalc.adjustedGain > 0) {
+    updatedPlayer = {
+      ...updatedPlayer,
+      aggressiveExpansion: aeCalc.projectedTotal,
+    };
+  }
+
+  nextNations[playerNationId] = updatedPlayer;
+  nextNations[enemyNationId] = updatedEnemy;
+
+  if (playerDemandedIds.length > 0 || wantVassal) {
+    const penaltyRes = applyConquestDiplomaticPenalty({
+      conquerorId: playerNationId,
+      victimId: enemyNationId,
+      provincesTakenCount: Math.max(1, playerDemandedIds.length),
+      isFullAnnexation: fullAnnexationAchieved,
+      nations: nextNations,
+      relations: workingRelations,
+    });
+    workingRelations = penaltyRes.updatedRelations;
+  }
+
+  applyCoalitionTruces(
+    workingRelations,
+    playerSideIds,
+    enemySideIds,
+    tick + PEACE_TRUCE_TICKS
+  );
+
+  let remainingWars = wars.filter((w) => w.id !== war.id);
+  if (fullAnnexationAchieved) {
+    const purged = purgeEliminatedNationDiplomacy({
+      eliminatedNationId: enemyNationId,
+      nations: nextNations,
+      relations: workingRelations,
+      wars: remainingWars,
+    });
+    Object.assign(nextNations, purged.nations);
+    workingRelations = purged.relations;
+    if (purged.wars) remainingWars = purged.wars;
+  }
+
+  const summaryStr = clauseLabels.join(', ');
+  const nextNews = prependNews(
+    newsEvents,
+    tick,
+    gameMode,
+    `${war.name} Barış Konferansı`,
+    `${playerNation.name} ile ${enemy.name} arasında barış antlaşması imzalandı: ${summaryStr}${aeCalc.adjustedGain > 0 ? ` (+${aeCalc.adjustedGain} Agresiflik)` : ''}.`,
+    'PEACE'
+  );
+
+  const { nextMovements, nextBattles } = cancelPostPeaceHostileOperations(
+    nextTerritories,
+    playerSideIds,
+    enemySideIds,
+    remainingWars,
+    movements,
+    battles
+  );
+
+  const coalitionRes = evaluateWorldCoalitionAt100AE({
+    targetNationId: playerNationId,
+    nations: nextNations,
+    territories: nextTerritories,
+    relations: workingRelations,
+    wars: remainingWars,
+    tick,
+    gameMode,
+    newsEvents: nextNews,
+    playerNationId,
+  });
+
+  const nonCorePlayerConquered = playerDemandedIds.filter((id) => {
+    const t = nextTerritories[id];
+    return Boolean(
+      t && t.ownerId === playerNationId && (t.assimilation ?? 100) < 100
+    );
+  });
+  const postPeaceAssimilationPrompt: PostPeaceAssimilationPrompt | undefined =
+    nonCorePlayerConquered.length > 0
+      ? {
+          id: `assim_prompt_${tick}_${enemyNationId}`,
+          enemyName: enemy.name,
+          territoryIds: nonCorePlayerConquered,
+          territoryNames: nonCorePlayerConquered
+            .map((id) => nextTerritories[id]?.name)
+            .filter((n): n is string => Boolean(n)),
+          createdTick: tick,
+        }
+      : undefined;
+
+  const baseToast = `${enemy.name} ile Barış İmzalandı: ${summaryStr}${aeCalc.adjustedGain > 0 ? ` (+${aeCalc.adjustedGain} Agresiflik)` : ''}`;
+
+  evacuateInvalidStationedArmies({
+    territories: nextTerritories,
+    nations: nextNations,
+    relations: coalitionRes.relations,
+    wars: coalitionRes.wars,
+  });
+
+  return {
+    soundCue: 'treaty',
+    nations: nextNations,
+    territories: nextTerritories,
+    relations: coalitionRes.relations,
+    wars: coalitionRes.wars,
+    ...(nextMovements ? { movements: nextMovements } : {}),
+    ...(nextBattles ? { battles: nextBattles } : {}),
+    newsEvents: coalitionRes.newsEvents,
+    ...(coalitionRes.warAnnouncement
+      ? { warAnnouncement: coalitionRes.warAnnouncement }
+      : {}),
+    ...(postPeaceAssimilationPrompt ? { postPeaceAssimilationPrompt } : {}),
+    toast:
+      coalitionRes.triggered && coalitionRes.toast
+        ? `${baseToast} · ${coalitionRes.toast}`
+        : baseToast,
+  };
+}

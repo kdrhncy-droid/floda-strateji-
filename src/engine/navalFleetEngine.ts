@@ -303,7 +303,7 @@ export function getNavalEraLabel(eraTier: NavalEraTier): string {
 }
 
 export function getNationStartingNavalTier(gameMode: GameModeId): NavalEraTier {
-  if (gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512') return 0;
+  if (gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512' || gameMode === 'EMPIRES_1683') return 0;
   if (gameMode === 'SICK_MAN_1876') return 1;
   if (gameMode === 'WW2_1934') return 2;
   return 3;
@@ -752,40 +752,48 @@ export function findHostileSeaControlFleet(params: {
   fromCoords: [number, number];
   toCoords: [number, number];
   fromTerritory?: Territory | null;
+  toTerritory?: Territory | null;
   moverNationId: string;
   navalFleets?: NavalFleet[];
   wars: ActiveWar[];
 }): NavalFleet | null {
-  const { fromCoords, toCoords, fromTerritory, moverNationId, navalFleets, wars } = params;
-  if (!navalFleets || navalFleets.length === 0 || !wars || wars.length === 0) {
-    return null;
+  const { fromCoords, toCoords, fromTerritory, toTerritory, moverNationId, navalFleets, wars } = params;
+  if (!navalFleets || navalFleets.length === 0 || !wars || wars.length === 0) return null;
+
+  for (const coast of [fromTerritory, toTerritory]) {
+    if (coast && isTerritoryCoastal(coast)) {
+      const portBlockader = findBlockadingEnemyFleetForCoast({
+        territory: coast, landerNationId: moverNationId, navalFleets, wars,
+      });
+      if (portBlockader) return portBlockader;
+    }
   }
 
-  if (fromTerritory && isTerritoryCoastal(fromTerritory)) {
-    const portBlockader = findBlockadingEnemyFleetForCoast({
-      territory: fromTerritory,
-      landerNationId: moverNationId,
-      navalFleets,
-      wars,
-    });
-    if (portBlockader) return portBlockader;
-  }
-
-  const sampleRatios = [0.1, 0.25, 0.45, 0.65, 0.85, 1.0];
+  const sampleRatios = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1.0];
+  const midPoint: [number, number] = [(fromCoords[0] + toCoords[0]) * 0.5, (fromCoords[1] + toCoords[1]) * 0.5];
+  const midRegion = resolveSeaRegionName(midPoint);
   let strongestFleet: NavalFleet | null = null;
   let strongestPower = -1;
 
   for (const fleet of navalFleets) {
     if (!fleet || fleet.ownerId === moverNationId || !fleet.coords) continue;
     const stats = computeFleetStats(fleet, 1);
-    if (stats.totalShips <= 0) continue;
-    if (!isAtWar(wars, moverNationId, fleet.ownerId)) continue;
+    if (stats.totalShips <= 0 || !isAtWar(wars, moverNationId, fleet.ownerId)) continue;
+    const denialRadius = Math.max(stats.blockadeRadiusDeg, 4.2);
+    const sameBasin =
+      midRegion !== 'Açık Deniz Filosu' &&
+      resolveSeaRegionName(fleet.coords) === midRegion &&
+      Math.hypot(fleet.coords[0] - midPoint[0], fleet.coords[1] - midPoint[1]) <= 6.2;
 
+    if (sameBasin && stats.combatPower > strongestPower) {
+      strongestPower = stats.combatPower;
+      strongestFleet = fleet;
+      continue;
+    }
     for (const u of sampleRatios) {
       const px = fromCoords[0] + (toCoords[0] - fromCoords[0]) * u;
       const py = fromCoords[1] + (toCoords[1] - fromCoords[1]) * u;
-      const dist = Math.hypot(fleet.coords[0] - px, fleet.coords[1] - py);
-      if (dist <= stats.blockadeRadiusDeg && stats.combatPower > strongestPower) {
+      if (Math.hypot(fleet.coords[0] - px, fleet.coords[1] - py) <= denialRadius && stats.combatPower > strongestPower) {
         strongestPower = stats.combatPower;
         strongestFleet = fleet;
         break;

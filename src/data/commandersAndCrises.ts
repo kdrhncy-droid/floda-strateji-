@@ -1,4 +1,5 @@
 import { Commander, CrisisEventDefinition } from "../types/game";
+import { COMMANDERS_1683, HISTORICAL_1683_COMMANDER_IDS, CRISES_1683 } from "./commandersAndCrises1683";
 
 export const COMMANDERS: Commander[] = [
   // 1440 Historical Ottoman Commanders & Lords
@@ -256,6 +257,7 @@ export const COMMANDERS: Commander[] = [
     defenseBonus: 15,
     casualtyReduction: 13,
   },
+  ...COMMANDERS_1683,
 ];
 
 const HISTORICAL_1440_COMMANDER_IDS = new Set([
@@ -297,6 +299,9 @@ export function getCommandersForMode(gameMode?: string): Commander[] {
   if (gameMode === 'EMPIRES_1512') {
     return COMMANDERS.filter((c) => HISTORICAL_1512_COMMANDER_IDS.has(c.id));
   }
+  if (gameMode === 'EMPIRES_1683') {
+    return COMMANDERS.filter((c) => HISTORICAL_1683_COMMANDER_IDS.has(c.id));
+  }
   if (gameMode === 'SICK_MAN_1876') {
     return COMMANDERS.filter((c) => HISTORICAL_1876_COMMANDER_IDS.has(c.id));
   }
@@ -307,12 +312,14 @@ export function getCommandersForMode(gameMode?: string): Commander[] {
     (c) =>
       !HISTORICAL_1440_COMMANDER_IDS.has(c.id) &&
       !HISTORICAL_1512_COMMANDER_IDS.has(c.id) &&
+      !HISTORICAL_1683_COMMANDER_IDS.has(c.id) &&
       !HISTORICAL_1876_COMMANDER_IDS.has(c.id) &&
       !HISTORICAL_1934_COMMANDER_IDS.has(c.id)
   );
 }
 
 export const CRISIS_EVENTS: CrisisEventDefinition[] = [
+  ...CRISES_1683,
   {
     id: 'crisis_1934_straits_convention',
     title: 'Boğazlar ve Deniz Silahlanması Konferansı',

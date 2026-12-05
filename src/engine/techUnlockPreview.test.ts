@@ -9,7 +9,7 @@ import {
 } from '../data/landUnitCatalog';
 import { Nation, Territory, UnitComposition } from '../types/game';
 import { buildTechUnlockPreview } from './techUnlockPreview';
-import { computeBackgroundAudioTransition } from './musicEngine';
+import { computeBackgroundAudioTransition } from '../services/musicEngine';
 import { shouldRunSimulationLoop } from '../hooks/useSimulationLoop';
 import {
   addUnitCompositions,
@@ -423,7 +423,7 @@ test('research multiplier labels match the research engine in every scenario', a
   const baseline = research();
   const scale = (research('sci_1') - baseline) / .18;
   assert.ok(scale > 0);
-  for (const mode of ['EMPIRES_1440', 'EMPIRES_1512', 'SICK_MAN_1876', 'WW2_1934', 'STANDARD_2026'] as const) {
+  for (const mode of ['EMPIRES_1440', 'EMPIRES_1512', 'EMPIRES_1683', 'SICK_MAN_1876', 'WW2_1934', 'STANDARD_2026'] as const) {
     for (const [id, amount] of Object.entries(expected)) {
       const tech = getTechTreeForMode(mode).find((t) => t.id === id)!;
       assert.ok(tech, `${mode} ${id}`);

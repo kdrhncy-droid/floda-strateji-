@@ -233,7 +233,7 @@ export function resolveRecruitProductionImageUrl(
       ? safeTier >= 7
         ? 3
         : 2
-      : gameMode !== 'EMPIRES_1440' && gameMode !== 'EMPIRES_1512'
+      : gameMode !== 'EMPIRES_1440' && gameMode !== 'EMPIRES_1512' && gameMode !== 'EMPIRES_1683'
       ? safeTier <= 1
         ? 2
         : 3

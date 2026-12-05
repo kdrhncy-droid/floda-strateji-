@@ -6,6 +6,7 @@ import {
   buildSmoothSpherePath2D,
   getBaseProjectionScale,
 } from '../../map/spatialIndex';
+import { OwnershipRevisionTracker } from '../../map/mapVisualRevisions';
 import { ActiveWar, MapMode, Nation, Territory } from '../../types/game';
 import { sound } from '../../utils/soundEngine';
 import {
@@ -143,14 +144,12 @@ export const AoH3Minimap: React.FC<AoH3MinimapProps> = ({
       .translate([MINI_WIDTH / 2, MINI_HEIGHT / 2]);
   }, []);
 
-  /** Cheap signature: only recompute when a province actually changes owner. */
-  const ownershipKey = useMemo(() => {
-    let key = '';
-    for (const id of Object.keys(territories)) {
-      key += `${id}:${territories[id].ownerId};`;
-    }
-    return key;
-  }, [territories]);
+  const ownershipTrackerRef = useRef<OwnershipRevisionTracker | null>(null);
+  if (!ownershipTrackerRef.current) {
+    ownershipTrackerRef.current = new OwnershipRevisionTracker();
+  }
+  /** Zero-allocation revision number: only bumps when any province ownerId actually changes. */
+  const ownershipRev = ownershipTrackerRef.current.getRevision(territories);
 
   const nationColorKey = useMemo(
     () =>
@@ -285,7 +284,7 @@ export const AoH3Minimap: React.FC<AoH3MinimapProps> = ({
     ctx.fillRect(0, 0, MINI_WIDTH, MINI_HEIGHT);
 
     setBaseRevision((v) => v + 1);
-  }, [features, ensurePaths, ownershipKey, nationColorKey, mapMode, warKey, playerNationId]);
+  }, [features, ensurePaths, ownershipRev, nationColorKey, mapMode, warKey, playerNationId]);
 
   // Composite base + live viewport rectangle.
   useEffect(() => {

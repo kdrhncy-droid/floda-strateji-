@@ -32,6 +32,8 @@ export function getGameCalendarParts(
       ? 1440
       : gameMode === 'EMPIRES_1512'
       ? 1512
+      : gameMode === 'EMPIRES_1683'
+      ? 1683
       : gameMode === 'SICK_MAN_1876'
       ? 1876
       : gameMode === 'WW2_1934'
@@ -149,6 +151,7 @@ export function generateAnnualNewspaperEdition(params: {
   const is1440 =
     gameMode === 'EMPIRES_1440' ||
     gameMode === 'EMPIRES_1512' ||
+    gameMode === 'EMPIRES_1683' ||
     gameMode === 'SICK_MAN_1876';
 
   const prevRankByNation = new Map<string, number>();

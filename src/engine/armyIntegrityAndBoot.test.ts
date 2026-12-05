@@ -4,7 +4,7 @@ import { geoNaturalEarth1 } from 'd3-geo';
 import { computeGameTick } from './tickEngine';
 import { DEFAULT_GAME_SETTINGS } from './gameSettings';
 import { evaluateMultiProvinceAiTurn } from './aiAndRebellionEngine';
-import { detectHardwareProfile } from './bootLoader';
+import { detectHardwareProfile } from '../services/bootLoader';
 import {
   clearPrewarmedMapGeometryCache,
   getBaseProjectionScale,
@@ -770,7 +770,8 @@ test('countUnreadNewsEvents and store lastSeenNewsId clear unread indicators whe
 });
 
 test('Conquerors 3.1 visuals: seasonalSnowEnabled & borderGlowEnabled settings + hemisphere-aware zoom-fading snow', async () => {
-  const { DEFAULT_GAME_SETTINGS, loadGameSettings } = await import('./gameSettings');
+  const { DEFAULT_GAME_SETTINGS } = await import('./gameSettings');
+  const { loadGameSettings } = await import('../services/settingsStorage');
   const { computeProvinceSnowOverlayOpacity } = await import('./seasonalWeatherEngine');
 
   // 1. Settings defaults and safe boolean fallback

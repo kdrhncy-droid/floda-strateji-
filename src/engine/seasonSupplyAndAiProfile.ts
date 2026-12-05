@@ -176,6 +176,8 @@ export function getGameSeason(
       ? 1440
       : gameMode === 'EMPIRES_1512'
       ? 1512
+      : gameMode === 'EMPIRES_1683'
+      ? 1683
       : gameMode === 'SICK_MAN_1876'
       ? 1876
       : gameMode === 'WW2_1934'

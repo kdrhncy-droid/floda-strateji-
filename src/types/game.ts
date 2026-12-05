@@ -41,12 +41,10 @@ export interface TechAdvantageDefinition {
 export type GameModeId =
   | 'EMPIRES_1440'
   | 'EMPIRES_1512'
+  | 'EMPIRES_1683'
   | 'SICK_MAN_1876'
   | 'WW2_1934'
-  | 'STANDARD_2026'
-  | 'GLOBAL_COALITION_CRISIS'
-  | 'ECONOMIC_HEGEMONY'
-  | 'SANDBOX_EMPIRE';
+  | 'STANDARD_2026';
 
 export type MapMode =
   | 'POLITICAL'
@@ -701,6 +699,8 @@ export interface QueuedArmyRecruitment {
   startedTick?: number;
   goldCost?: number;
   label: string;
+  /** Optional owned province ID where completed troops will spawn instead of the training province */
+  spawnTerritoryId?: string;
 }
 
 export interface ActiveSiege {

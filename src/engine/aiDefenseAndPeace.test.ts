@@ -128,3 +128,16 @@ test('small rear gathering does not merge into named armies or strip frontier ga
   assert.equal(result?.updatedTerritories.FRONT.garrison ?? 200, 200);
   assert.equal(result?.updatedTerritories.B.ownArmies?.[0].name ?? 'Özel', 'Özel');
 });
+
+test('player ahead on occupied territory can never be forced into enemy peace dictate even at -100 battle score', () => {
+  const territories = {
+    HOME: p('HOME', 'P', 3000, ['ENM_1'], { isCapital: true }),
+    ENM_1: p('ENM_1', 'P', 2500, ['HOME', 'ENM_2'], { coreOwnerId: 'AI', isOccupied: true, occupiedFromId: 'AI', occupiedById: 'P' }),
+    ENM_2: p('ENM_2', 'AI', 3000, ['ENM_1'], { isCapital: true }),
+  };
+  const nations2 = { P: { ...nations.P, capitalTerritoryId: 'HOME' }, AI: { ...nations.AI, capitalTerritoryId: 'ENM_2' } };
+  const staleScoreWar = { ...war, attackerId: 'P', defenderId: 'AI', attackers: ['P'], defenders: ['AI'], attackerWarScore: -100 };
+  const offer = buildEnemyPeaceDictateOffer({ war: staleScoreWar, winnerNationId: 'AI', playerNationId: 'P', nextTick: 20, nations: nations2, territories });
+  assert.equal(offer, null, 'enemy must not force defeat dictate while player holds occupied enemy territory');
+});
+

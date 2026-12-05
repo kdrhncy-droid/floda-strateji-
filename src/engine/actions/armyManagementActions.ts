@@ -9,7 +9,6 @@ import {
   Territory
 } from '../../types/game';
 import { cleanProvinceName } from '../../utils/formatters';
-import { sound } from '../../utils/soundEngine';
 import {
   isAtWar
 } from '../core/diplomacyHelpers';
@@ -119,10 +118,10 @@ export function mergeNeighborArmiesDomain(params: {
 
   if (addedMovements.length === 0) {
     if (localMerge.mergedCount >= 2) {
-      sound.playClick();
       return {
         territories: nextTerritories,
         toastMessage: `${target.name} şehrindeki ${localMerge.mergedCount} ayrı ordu tek komuta altında birleştirildi (${localMerge.totalTroops.toLocaleString('tr-TR')} asker).`,
+        soundCue: 'click',
       };
     }
     return {
@@ -131,12 +130,12 @@ export function mergeNeighborArmiesDomain(params: {
     };
   }
 
-  sound.playMarch();
   return {
     territories: nextTerritories,
     movements: [...movements, ...addedMovements],
     ...(speed === 0 ? { speed: 1 as SpeedLevel } : {}),
     toastMessage: `${mergedSourceCount} komşu şehirden ${totalMergedTroops.toLocaleString('tr-TR')} asker ${target.name} merkezinde birleşmek üzere harekete geçti!`,
+    soundCue: 'march',
   };
 }
 
@@ -347,13 +346,13 @@ export function gatherAllArmiesToTerritoryDomain(params: {
     };
   }
 
-  sound.playMarch();
   return {
     territories: nextTerritories,
     movements: [...movements, ...addedMovements],
     armyOrderSourceId: null,
     ...(speed === 0 ? { speed: 1 as SpeedLevel } : {}),
     toastMessage: `${gatheredSourceCount} bölgedeki toplam ${totalGatheredTroops.toLocaleString('tr-TR')} asker ${cleanProvinceName(target.name)} merkezinde tek orduda birleşmek üzere harekete geçti!`,
+    soundCue: 'march',
   };
 }
 
@@ -393,7 +392,6 @@ export function disbandArmyDomain(params: {
 
   const deducted = deductFromProvinceOwnArmy(terr, disbandedTroops);
   const refundedManpower = Math.round(deducted.movedTroops * 0.75);
-  sound.playClick();
 
   return {
     nations: {
@@ -408,6 +406,7 @@ export function disbandArmyDomain(params: {
       [territoryId]: deducted.updatedTerritory,
     },
     toastMessage: `${terr.name}: ${deducted.movedTroops.toLocaleString('tr-TR')} asker silindi/terhis edildi (+${refundedManpower.toLocaleString('tr-TR')} İnsan Gücü rezerve iade edildi).`,
+    soundCue: 'click',
   };
 }
 
@@ -437,13 +436,13 @@ export function mergeProvinceArmiesDomain(params: {
     };
   }
 
-  sound.playClick();
   return {
     territories: {
       ...territories,
       [territoryId]: res.updatedTerritory,
     },
     toastMessage: `${cleanProvinceName(terr.name)}: ${res.mergedCount} ayrı ordu tek komuta altında birleştirildi (${res.totalTroops.toLocaleString('tr-TR')} asker).`,
+    soundCue: 'click',
   };
 }
 
@@ -491,12 +490,12 @@ export function splitProvinceArmyDomain(params: {
     };
   }
 
-  sound.playClick();
   return {
     territories: {
       ...territories,
       [territoryId]: splitRes.updatedTerritory,
     },
     toastMessage: `${cleanProvinceName(terr.name)}: Ordu ikiye bölündü (${splitRes.firstTroops.toLocaleString('tr-TR')} + ${splitRes.secondTroops.toLocaleString('tr-TR')} asker · ×${splitRes.totalStacksAfter} Ordu).`,
+    soundCue: 'click',
   };
 }

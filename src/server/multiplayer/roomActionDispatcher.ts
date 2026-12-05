@@ -236,6 +236,7 @@ export function dispatchOnlineGameAction(params: {
             wars: w.wars,
             movements: w.movements,
             seaArmies: w.seaArmies,
+            navalFleets: w.navalFleets,
             playerNationId,
             moveRatio: action.moveRatio,
             tick: w.tick,
@@ -356,6 +357,8 @@ export function dispatchOnlineGameAction(params: {
             unitMode: action.unitMode ?? 'MIXED',
             territoryId: action.territoryId,
             roundsPerCity: action.roundsPerCity ?? 1,
+            spawnTerritoryId: action.spawnTerritoryId,
+            customUnitCounts: action.customUnitCounts,
             gameMode: room.gameMode,
             tick: w.tick,
           })
@@ -368,6 +371,7 @@ export function dispatchOnlineGameAction(params: {
             territories: w.territories,
             nations: w.nations,
             playerNationId,
+            gameMode: room.gameMode,
             tick: w.tick,
           })
         );

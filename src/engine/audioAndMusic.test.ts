@@ -4,7 +4,7 @@ import {
   music,
   MUSIC_TRACKS,
   resolveDynamicMoodTrack,
-} from './musicEngine';
+} from '../services/musicEngine';
 import { sound } from '../utils/soundEngine';
 import { DEFAULT_GAME_SETTINGS } from './gameSettings';
 
@@ -161,7 +161,7 @@ test('effect toggle remains off when volume changes and recovers after zero volu
 });
 
 test('music gain controls silence independently and volume changes do not interrupt transitions', async () => {
-  const { NationalMusicEngine } = await import('./musicEngine');
+  const { NationalMusicEngine } = await import('../services/musicEngine');
   const originalAudio = globalThis.Audio;
   const originalWindow = globalThis.window;
   const instances: FakeAudio[] = [];

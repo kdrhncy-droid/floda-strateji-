@@ -1,0 +1,350 @@
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
+import { BottomDrawerTab, GameModeId, GameScreenState, Territory } from '../types/game';
+import type { GameStoreState } from '../store/storeTypes';
+import { useGameStore } from '../store/useGameStore';
+import type { ConstructionSelectionTarget } from '../components/drawers/drawerTypes';
+import type { ArmyInspectionSelection } from './useArmyInspection';
+
+export interface FocusCoordsSignal {
+  coords: [number, number];
+  seq: number;
+}
+
+export interface ZoomCommandSignal {
+  factor: number;
+  seq: number;
+}
+
+export interface UseGameHudNavigationParams {
+  screenState: GameScreenState;
+  activeTab: BottomDrawerTab;
+  playerNationId: string;
+  territories: Record<string, Territory>;
+  incidentWorldSeed: number;
+  pendingWarDeclarationTargetId: string | null;
+  setSelectedArmyInspect: (selection: ArmyInspectionSelection) => void;
+  setDismissedIncidents: Dispatch<SetStateAction<Record<string, number>>>;
+  actions: Pick<
+    GameStoreState,
+    | 'setActiveTab'
+    | 'selectScenarioModeAsync'
+    | 'setShowSystemModal'
+    | 'setShowNewsDrawer'
+    | 'setMapHighlightTerritoryIds'
+    | 'setArmyOrderSourceId'
+    | 'setSeaArmyOrderSourceId'
+    | 'setNavalFleetOrderSourceId'
+    | 'showToast'
+  >;
+}
+
+/** Owns HUD modal/drawer navigation state, camera focus signals, and shortcut wiring. */
+export function useGameHudNavigation({
+  screenState,
+  activeTab,
+  playerNationId,
+  territories,
+  incidentWorldSeed,
+  pendingWarDeclarationTargetId,
+  setSelectedArmyInspect,
+  setDismissedIncidents,
+  actions,
+}: UseGameHudNavigationParams) {
+  const [openAdvantagesSignal, setOpenAdvantagesSignal] = useState<number>(0);
+  const [showParchmentHub, setShowParchmentHub] = useState<boolean>(false);
+  const [activeConstructionSelection, setActiveConstructionSelection] =
+    useState<ConstructionSelectionTarget>(null);
+  const [zoomCommand, setZoomCommand] = useState<ZoomCommandSignal | null>(null);
+  const [focusCapitalSignal, setFocusCapitalSignal] = useState<number>(0);
+  const [focusCoordsSignal, setFocusCoordsSignal] = useState<FocusCoordsSignal | null>(null);
+  const [inspectedNationId, setInspectedNationId] = useState<string | null>(null);
+  const [inspectedNationInitialTab, setInspectedNationInitialTab] = useState<
+    'INVESTMENTS' | 'OVERVIEW' | 'FORMABLES'
+  >('OVERVIEW');
+  const [showLegacyModal, setShowLegacyModal] = useState<boolean>(false);
+  const [showTechTreeModal, setShowTechTreeModal] = useState<boolean>(false);
+  const [showWorldRankingsModal, setShowWorldRankingsModal] = useState<boolean>(false);
+  const [showManpowerModal, setShowManpowerModal] = useState<boolean>(false);
+  const [showCouncilModal, setShowCouncilModal] = useState<boolean>(false);
+  const [councilInitialTab, setCouncilInitialTab] = useState<
+    'COUNCIL' | 'INVESTMENTS' | 'MORE'
+  >('COUNCIL');
+
+  const inspectedNationIdRef = useRef<string | null>(null);
+  inspectedNationIdRef.current = inspectedNationId;
+
+  useEffect(() => {
+    setDismissedIncidents({});
+  }, [incidentWorldSeed, playerNationId]);
+
+  useEffect(() => {
+    if (activeTab !== 'CONSTRUCTION') {
+      setActiveConstructionSelection(null);
+    }
+  }, [activeTab]);
+
+  // Ensure NationDiplomacyModal yields cleanly when WarDeclarationModal opens
+  useEffect(() => {
+    if (pendingWarDeclarationTargetId) {
+      setInspectedNationId(null);
+    }
+  }, [pendingWarDeclarationTargetId]);
+
+  const handleMapZoom = useCallback(
+    (factor: number) =>
+      setZoomCommand((prev) => ({ factor, seq: (prev?.seq ?? 0) + 1 })),
+    []
+  );
+  const handleZoomIn = useCallback(() => handleMapZoom(1.3), [handleMapZoom]);
+  const handleZoomOut = useCallback(() => handleMapZoom(0.77), [handleMapZoom]);
+  const handleFocusCapital = useCallback(
+    () => setFocusCapitalSignal((v) => v + 1),
+    []
+  );
+  const focusCoords = useCallback((coords: [number, number]) => {
+    setFocusCoordsSignal((prev) => ({
+      coords,
+      seq: (prev?.seq ?? 0) + 1,
+    }));
+  }, []);
+
+  const handleSetActiveTab = useCallback(
+    (tab: BottomDrawerTab) => {
+      if (tab !== 'NONE') {
+        setShowCouncilModal(false);
+        setSelectedArmyInspect(null);
+      }
+      actions.setActiveTab(tab);
+    },
+    [actions, setSelectedArmyInspect]
+  );
+
+  const handleSelectScenarioMode = useCallback(
+    (mode: GameModeId) => {
+      startTransition(() => {
+        void actions.selectScenarioModeAsync(mode);
+      });
+    },
+    [actions]
+  );
+
+  const handleOpenSystemModal = useCallback(
+    () => actions.setShowSystemModal(true),
+    [actions]
+  );
+  const handleOpenNewsDrawer = useCallback(
+    () => actions.setShowNewsDrawer(true),
+    [actions]
+  );
+
+  const handleInspectNation = useCallback(
+    (nId: string) => {
+      setShowLegacyModal(false);
+      setShowTechTreeModal(false);
+      setShowWorldRankingsModal(false);
+      if (
+        nId === playerNationId &&
+        activeTab !== 'DIPLOMACY' &&
+        inspectedNationId === null
+      ) {
+        setInspectedNationId(null);
+        setCouncilInitialTab('COUNCIL');
+        setShowCouncilModal(true);
+        actions.setActiveTab('NONE');
+        return;
+      }
+      setShowCouncilModal(false);
+      setInspectedNationInitialTab('OVERVIEW');
+      setInspectedNationId(nId);
+    },
+    [playerNationId, activeTab, inspectedNationId, actions]
+  );
+
+  const handleOpenCouncil = useCallback(() => {
+    setInspectedNationId(null);
+    setShowLegacyModal(false);
+    setShowTechTreeModal(false);
+    setShowWorldRankingsModal(false);
+    actions.setActiveTab('NONE');
+    setCouncilInitialTab('COUNCIL');
+    setShowCouncilModal((prev) => !prev);
+  }, [actions]);
+
+  const handleOpenPlayerInvestments = useCallback(() => {
+    setInspectedNationId(null);
+    setShowLegacyModal(false);
+    setShowTechTreeModal(false);
+    setShowWorldRankingsModal(false);
+    actions.setActiveTab('NONE');
+    setCouncilInitialTab('INVESTMENTS');
+    setShowCouncilModal(true);
+  }, [actions]);
+
+  const handleOpenFormableCivilizations = useCallback(() => {
+    setShowCouncilModal(false);
+    setShowLegacyModal(false);
+    setShowTechTreeModal(false);
+    setShowWorldRankingsModal(false);
+    actions.setActiveTab('NONE');
+    setInspectedNationInitialTab('FORMABLES');
+    setInspectedNationId(playerNationId);
+  }, [actions, playerNationId]);
+
+  const handleShowFormableOnMap = useCallback(
+    (territoryIds: string[], label: string, focusTerritoryId?: string) => {
+      actions.setMapHighlightTerritoryIds(territoryIds, label);
+      setInspectedNationId(null);
+      setShowCouncilModal(false);
+      actions.setActiveTab('NONE');
+      const targetId = focusTerritoryId || territoryIds[0];
+      const terr = targetId ? territories[targetId] : undefined;
+      if (terr?.centroid) {
+        focusCoords(terr.centroid);
+      }
+    },
+    [actions, territories, focusCoords]
+  );
+
+  const handleOpenLegacyModal = useCallback(() => {
+    setInspectedNationId(null);
+    setShowCouncilModal(false);
+    setShowTechTreeModal(false);
+    setShowWorldRankingsModal(false);
+    setShowLegacyModal(true);
+  }, []);
+
+  const handleOpenTechTreeModal = useCallback(() => {
+    setInspectedNationId(null);
+    setShowCouncilModal(false);
+    setShowLegacyModal(false);
+    setShowWorldRankingsModal(false);
+    setShowTechTreeModal(true);
+  }, []);
+
+  const handleOpenWorldRankings = useCallback(() => {
+    setInspectedNationId(null);
+    setShowCouncilModal(false);
+    setShowLegacyModal(false);
+    setShowTechTreeModal(false);
+    setShowWorldRankingsModal(true);
+  }, []);
+
+  const handleOpenAdvantages = useCallback(() => {
+    setShowCouncilModal(false);
+    setOpenAdvantagesSignal((v) => v + 1);
+    startTransition(() => {
+      actions.setActiveTab('GOVERNMENT');
+    });
+  }, [actions]);
+
+  useEffect(() => {
+    if (screenState !== 'PLAYING') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'F1') {
+        e.preventDefault();
+        handleOpenCouncil();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [screenState, handleOpenCouncil]);
+
+  const handleCancelArmyOrder = useCallback(() => {
+    actions.setArmyOrderSourceId(null);
+    actions.setSeaArmyOrderSourceId(null);
+    actions.setNavalFleetOrderSourceId(null);
+  }, [actions]);
+
+  const handleDismissToast = useCallback(
+    () => actions.showToast(null),
+    [actions]
+  );
+
+  const handleNoop = useCallback(() => {}, []);
+
+  const handleQuickBuildTerritory = useMemo(() => {
+    if (activeTab !== 'CONSTRUCTION' || !activeConstructionSelection) {
+      return null;
+    }
+    return (terrId: string) => {
+      const s = useGameStore.getState();
+      const terr = s.territories[terrId];
+      if (!terr || terr.ownerId !== s.playerNationId) {
+        s.showToast(
+          'İnşaat yalnızca kendi kontrolünüzdeki eyaletlerde yapılabilir.'
+        );
+        return true;
+      }
+      if (activeConstructionSelection.kind === 'BUILDING') {
+        s.upgradeBuilding(terrId, activeConstructionSelection.building);
+        return true;
+      }
+      if (activeConstructionSelection.kind === 'SPECIALTY') {
+        s.investSpecialtyProduction(
+          [terrId],
+          activeConstructionSelection.specialtyId
+        );
+        return true;
+      }
+      return false;
+    };
+  }, [activeTab, activeConstructionSelection]);
+
+  return {
+    openAdvantagesSignal,
+    showParchmentHub,
+    setShowParchmentHub,
+    activeConstructionSelection,
+    setActiveConstructionSelection,
+    zoomCommand,
+    handleZoomIn,
+    handleZoomOut,
+    focusCapitalSignal,
+    setFocusCapitalSignal,
+    handleFocusCapital,
+    focusCoordsSignal,
+    focusCoords,
+    inspectedNationId,
+    setInspectedNationId,
+    inspectedNationInitialTab,
+    inspectedNationIdRef,
+    showLegacyModal,
+    setShowLegacyModal,
+    showTechTreeModal,
+    setShowTechTreeModal,
+    showWorldRankingsModal,
+    setShowWorldRankingsModal,
+    showManpowerModal,
+    setShowManpowerModal,
+    showCouncilModal,
+    setShowCouncilModal,
+    councilInitialTab,
+    setCouncilInitialTab,
+    handleSetActiveTab,
+    handleSelectScenarioMode,
+    handleOpenSystemModal,
+    handleOpenNewsDrawer,
+    handleInspectNation,
+    handleOpenCouncil,
+    handleOpenPlayerInvestments,
+    handleOpenFormableCivilizations,
+    handleShowFormableOnMap,
+    handleOpenLegacyModal,
+    handleOpenTechTreeModal,
+    handleOpenWorldRankings,
+    handleOpenAdvantages,
+    handleCancelArmyOrder,
+    handleDismissToast,
+    handleNoop,
+    handleQuickBuildTerritory,
+  };
+}

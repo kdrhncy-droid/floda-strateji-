@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { SkipForward, X, Music, Volume2, VolumeX, Swords } from 'lucide-react';
-import { music, MUSIC_TRACKS } from '../../engine/musicEngine';
+import { music, MUSIC_TRACKS } from '../../services/musicEngine';
 
 interface MehterhaneDockProps {
   hideCompactOnMobile?: boolean;

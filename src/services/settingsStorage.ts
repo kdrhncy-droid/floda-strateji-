@@ -1,0 +1,55 @@
+import { normalizeLanguage } from '../i18n/translations';
+import { DEFAULT_GAME_SETTINGS, GameSettings } from '../engine/gameSettings';
+
+const SETTINGS_STORAGE_KEY = 'IMPERIUM_2026_SETTINGS_V1';
+
+function clampPct(value: unknown, fallback: number): number {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(0, Math.min(100, Math.round(n)));
+}
+
+export function loadGameSettings(): GameSettings {
+  try {
+    const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+    if (!raw) return DEFAULT_GAME_SETTINGS;
+    const parsed = JSON.parse(raw) as Partial<GameSettings>;
+    return {
+      ...DEFAULT_GAME_SETTINGS,
+      ...parsed,
+      language: normalizeLanguage(parsed.language),
+      masterVolume: clampPct(parsed.masterVolume, DEFAULT_GAME_SETTINGS.masterVolume),
+      musicVolume: clampPct(parsed.musicVolume, DEFAULT_GAME_SETTINGS.musicVolume),
+      sfxVolume: clampPct(parsed.sfxVolume, DEFAULT_GAME_SETTINGS.sfxVolume),
+      dynamicWarMusic:
+        typeof parsed.dynamicWarMusic === 'boolean'
+          ? parsed.dynamicWarMusic
+          : DEFAULT_GAME_SETTINGS.dynamicWarMusic,
+      seasonalSnowEnabled:
+        typeof parsed.seasonalSnowEnabled === 'boolean'
+          ? parsed.seasonalSnowEnabled
+          : DEFAULT_GAME_SETTINGS.seasonalSnowEnabled,
+      borderGlowEnabled:
+        typeof parsed.borderGlowEnabled === 'boolean'
+          ? parsed.borderGlowEnabled
+          : DEFAULT_GAME_SETTINGS.borderGlowEnabled,
+      autoOpenAnnualNewspaper:
+        typeof parsed.autoOpenAnnualNewspaper === 'boolean'
+          ? parsed.autoOpenAnnualNewspaper
+          : DEFAULT_GAME_SETTINGS.autoOpenAnnualNewspaper,
+    };
+  } catch {
+    return DEFAULT_GAME_SETTINGS;
+  }
+}
+
+export function saveGameSettings(settings: GameSettings): void {
+  try {
+    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    // ignore storage errors
+  }
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = normalizeLanguage(settings.language);
+  }
+}

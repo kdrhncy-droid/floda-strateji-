@@ -115,7 +115,7 @@ const LEGITIMATE_TEMPLATES: CasusBelliTemplate[] = [
     thirdPartyRelationPenalty: 0,
     aeDelta: -2,
     tagLabel: 'Hanedan Hakkı',
-    modes: ['EMPIRES_1440', 'EMPIRES_1512', 'SICK_MAN_1876'],
+    modes: ['EMPIRES_1440', 'EMPIRES_1512', 'EMPIRES_1683', 'SICK_MAN_1876'],
   },
   {
     id: 'security_zone_1934',
@@ -240,7 +240,7 @@ const ABSURD_TEMPLATES: CasusBelliTemplate[] = [
     aeDelta: 4,
     dpCostOverride: 0,
     tagLabel: 'Mantıksız Bahane',
-    modes: ['EMPIRES_1440', 'EMPIRES_1512', 'SICK_MAN_1876'],
+    modes: ['EMPIRES_1440', 'EMPIRES_1512', 'EMPIRES_1683', 'SICK_MAN_1876'],
   },
   {
     id: 'radio_static_1934',

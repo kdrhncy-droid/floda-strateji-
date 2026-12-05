@@ -133,6 +133,7 @@ export function computeReligionDiplomaticModifier(
   const isHistorical =
     gameMode === 'EMPIRES_1440' ||
     gameMode === 'EMPIRES_1512' ||
+    gameMode === 'EMPIRES_1683' ||
     gameMode === 'SICK_MAN_1876';
   const isTradeOrLight =
     pactKind === 'TRADE' ||
@@ -1080,6 +1081,7 @@ export function evaluateDiplomaticProposal(params: {
   if (
     gameMode !== 'EMPIRES_1440' &&
     gameMode !== 'EMPIRES_1512' &&
+    gameMode !== 'EMPIRES_1683' &&
     ideology.delta !== 0
   ) {
     const ideoDelta =

@@ -14,8 +14,8 @@ import {
   getMostRecentSaveRecord,
   hydrateSavedPayload,
   saveGameToSlot,
-} from '../../engine/saveManager';
-import { loadGameSettings, saveGameSettings } from '../../engine/gameSettings';
+} from '../../services/saveManager';
+import { loadGameSettings, saveGameSettings } from '../../services/settingsStorage';
 import {
   computeGameTick,
   GameTickInput,
@@ -40,7 +40,7 @@ import {
   normalizeCampaignDifficulty,
 } from '../../engine/campaignDifficulty';
 import { computeTechResearchCost } from '../../engine/researchAndAdvantagesEngine';
-import { music } from '../../engine/musicEngine';
+import { music } from '../../services/musicEngine';
 import { ensureAllNationsHaveRulers } from '../../engine/dynastyAndSuccessionEngine';
 import {
   buildLivePlaybackTimelapse,
@@ -217,15 +217,21 @@ function commitTickOutputToStore(
   const hasPendingDictate = Boolean(
     out.triggeredEnemyPeaceDictate || s.pendingEnemyPeaceDictate
   );
-  const outcome = evaluateCampaignOutcome(
-    out.territories,
-    s.playerNationId,
-    s.dismissedVictoryBanner,
-    {
-      hasPendingEnemyPeaceDictate: hasPendingDictate,
-      activeWars: out.wars,
-    }
-  );
+  const outcome =
+    out.territories === s.territories &&
+    out.wars === s.wars &&
+    !hasPendingDictate &&
+    s.campaignOutcome === null
+      ? null
+      : evaluateCampaignOutcome(
+          out.territories,
+          s.playerNationId,
+          s.dismissedVictoryBanner,
+          {
+            hasPendingEnemyPeaceDictate: hasPendingDictate,
+            activeWars: out.wars,
+          }
+        );
 
   const stillSelectedSea =
     s.selectedSeaArmyId &&
@@ -778,7 +784,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
 
     if (!music.isPlaying) {
       music.setTrack(
-        gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512'
+        gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512' || gameMode === 'EMPIRES_1683'
           ? 'OSS_WESNOTH_LOYALISTS'
           : 'OSS_WESNOTH_KINGDOM'
       );
@@ -862,6 +868,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
               ? `1440 İmparatorluklar Çağı senaryosu (${getCampaignDifficultyProfile(resolvedDifficulty).label} zorluk) aktif: Yatırım Tabanlı Araştırma, Teknoloji Avantajları ve Tımar Paşaları.`
               : gameMode === 'EMPIRES_1512'
               ? `1512 Yavuz Selim & Cihan İhtişamı senaryosu (${getCampaignDifficultyProfile(resolvedDifficulty).label} zorluk) aktif: Çaldıran ve Mısır seferleri arifesinde barut imparatorlukları ve keşifler.`
+              : gameMode === 'EMPIRES_1683'
+              ? `1683 Viyana & Kutsal İttifak senaryosu (${getCampaignDifficultyProfile(resolvedDifficulty).label} zorluk) aktif: II. Viyana Kuşatması eşiğinde Osmanlı, Habsburg, Lehistan ve Cihan devletleri.`
               : gameMode === 'SICK_MAN_1876'
               ? `1876 Osmanlı’nın Hasta Adamı Yılları senaryosu (${getCampaignDifficultyProfile(resolvedDifficulty).label} zorluk) aktif: 93 Harbi ve Düyûn-ı Umûmiye buhranında sanayi, demiryolu ve diplomasi mücadelesi.`
               : gameMode === 'WW2_1934'

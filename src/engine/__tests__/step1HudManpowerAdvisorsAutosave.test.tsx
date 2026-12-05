@@ -254,7 +254,7 @@ test('Step 1B: investInProvinceManpower raises monthly manpower & pool cap, Miss
   const { CategorizedSettingsPanel } = await import(
     '../../components/modals/CategorizedSettingsPanel'
   );
-  const { saveGameToSlot, loadGameFromSlot } = await import('../saveManager');
+  const { saveGameToSlot, loadGameFromSlot } = await import('../../services/saveManager');
 
   // 1. Advisor portrait gallery must never reference landscape battlefield unit scenes
   assert.equal(ADVISOR_PORTRAIT_GALLERY.length, 28);

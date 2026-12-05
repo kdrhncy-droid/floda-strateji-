@@ -231,36 +231,31 @@ export function computeLuminousBorderGlowColor(
 
   if (clean.startsWith('#')) {
     const hex = clean.slice(1);
-    const full =
-      hex.length === 3
-        ? hex
-            .split('')
-            .map((c) => c + c)
-            .join('')
-        : hex;
+    const full = hex.length === 3 ? hex.split('').map((c) => c + c).join('') : hex;
     if (full.length === 6) {
       const num = Number.parseInt(full, 16);
-      if (Number.isFinite(num)) {
-        r = (num >> 16) & 255;
-        g = (num >> 8) & 255;
-        b = num & 255;
-      }
+      if (Number.isFinite(num)) { r = (num >> 16) & 255; g = (num >> 8) & 255; b = num & 255; }
     }
   } else {
     const m = clean.match(/rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/i);
-    if (m) {
-      r = Number(m[1]);
-      g = Number(m[2]);
-      b = Number(m[3]);
-    }
+    if (m) { r = Number(m[1]); g = Number(m[2]); b = Number(m[3]); }
   }
 
-  // Lift country hue cleanly toward warm sunlit ivory so even dark realms glow vividly
+  // Lift country luminance while strictly preserving its own hue chroma (no beige/ivory washout)
   const t = Math.max(0, Math.min(1, liftAmount));
-  const outR = Math.min(255, Math.round(r + (255 - r) * t));
-  const outG = Math.min(255, Math.round(g + (250 - g) * t));
-  const outB = Math.min(255, Math.round(b + (232 - b) * t));
-  return `rgb(${outR}, ${outG}, ${outB})`;
+  const maxCh = Math.max(r, g, b);
+  let scaledR = r, scaledG = g, scaledB = b;
+  if (maxCh <= 8) {
+    scaledR = scaledG = scaledB = Math.round(90 + 100 * t);
+  } else {
+    const baseFloor = Math.max(maxCh, 110);
+    const scale = Math.min(255, baseFloor + (255 - baseFloor) * Math.min(1, t * 1.15)) / maxCh;
+    scaledR = Math.min(255, r * scale);
+    scaledG = Math.min(255, g * scale);
+    scaledB = Math.min(255, b * scale);
+  }
+  const spec = t * 0.2;
+  return `rgb(${Math.min(255, Math.round(scaledR + (255 - scaledR) * spec))}, ${Math.min(255, Math.round(scaledG + (252 - scaledG) * spec))}, ${Math.min(255, Math.round(scaledB + (245 - scaledB) * spec))})`;
 }
 
 /**

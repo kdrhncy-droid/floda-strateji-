@@ -38,7 +38,7 @@ export function getStraitEraNote(
   strait: StrategicStraitDef,
   gameMode: GameModeId | string = 'EMPIRES_1440'
 ): string {
-  if (gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512') {
+  if (gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512' || gameMode === 'EMPIRES_1683') {
     return strait.eraNote1440;
   }
   if (gameMode === 'SICK_MAN_1876' || gameMode === 'WW2_1934') {
@@ -51,7 +51,7 @@ export function getTradeCorridorName(
   corridor: TradeCorridorDef,
   gameMode: GameModeId | string = 'EMPIRES_1440'
 ): string {
-  if (gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512') {
+  if (gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512' || gameMode === 'EMPIRES_1683') {
     return corridor.name1440;
   }
   if (gameMode === 'SICK_MAN_1876' || gameMode === 'WW2_1934') {
@@ -818,7 +818,7 @@ export function executeWartimeTradeRaidDomain(params: {
   }
 
   // Pick richest enemy province on a trade corridor (or richest enemy border/coastal province)
-  const is1440 = gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512';
+  const is1440 = gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512' || gameMode === 'EMPIRES_1683';
   let targetTerr: Territory | null = null;
   let matchedCorridorName = is1440
     ? 'Büyük Ticaret Kervan Yolu'

@@ -18,7 +18,6 @@ import {
   unlockCivilizationLegacyTier,
 } from '../civilizationLegacyEngine';
 import { cleanProvinceName } from '../../utils/formatters';
-import { sound } from '../../utils/soundEngine';
 import { EmpireActionPatch } from './empireActionTypes';
 
 export function unlockCivilizationLegacyDomain(params: {
@@ -35,8 +34,8 @@ export function unlockCivilizationLegacyDomain(params: {
     return { toastMessage: res.error };
   }
   const def = CIVILIZATION_LEGACIES.find((l) => l.id === legacyId);
-  sound.playBuild();
   return {
+    soundCue: 'build',
     nations: {
       ...nations,
       [playerNationId]: res.nation,
@@ -105,8 +104,8 @@ export function investInProvinceEconomyDomain(params: {
   const nextInvested = Math.min(info.maxCap, info.currentInvested + info.gainGdp);
   const actualDelta = Math.max(1, nextInvested - info.currentInvested);
 
-  sound.playBuild();
   return {
+    soundCue: 'build',
     nations: {
       ...nations,
       [playerNationId]: {
@@ -178,8 +177,8 @@ export function investInProvinceManpowerDomain(params: {
   }
 
   const nextLevel = info.currentLevel + 1;
-  sound.playBuild();
   return {
+    soundCue: 'build',
     nations: {
       ...nations,
       [playerNationId]: {
@@ -225,8 +224,8 @@ export function upgradeNationalTaxInfrastructureDomain(params: {
   }
 
   const nextTier = info.currentTier + 1;
-  sound.playBuild();
   return {
+    soundCue: 'build',
     nations: {
       ...nations,
       [playerNationId]: {
@@ -267,8 +266,8 @@ export function investInResearchAcademyDomain(params: {
   }
 
   const nextTier = info.currentTier + 1;
-  sound.playBuild();
   return {
+    soundCue: 'build',
     nations: {
       ...nations,
       [playerNationId]: {
@@ -312,8 +311,8 @@ export function investInMilitaryAcademyDomain(params: {
   }
 
   const nextTier = info.currentTier + 1;
-  sound.playBuild();
   return {
+    soundCue: 'build',
     nations: {
       ...nations,
       [playerNationId]: {
@@ -357,8 +356,8 @@ export function investInLogisticsMobilizationDomain(params: {
   }
 
   const nextTier = info.currentTier + 1;
-  sound.playBuild();
   return {
+    soundCue: 'build',
     nations: {
       ...nations,
       [playerNationId]: {
@@ -414,9 +413,9 @@ export function investInCapitalDevelopmentDomain(params: {
 
   const nextTier = info.currentTier + 1;
   const capLabel = capitalTerr ? cleanProvinceName(capitalTerr.name) : 'Başkent';
-  sound.playBuild();
 
   return {
+    soundCue: 'build',
     nations: {
       ...nations,
       [playerNationId]: {
@@ -499,9 +498,9 @@ export function investInJusticePalaceDomain(params: {
   }
 
   const nextCrime = computeNationCrimeProfile(nextNation, nextTerritories);
-  sound.playBuild();
 
   return {
+    soundCue: 'build',
     nations: {
       ...nations,
       [playerNationId]: nextNation,

@@ -10,8 +10,8 @@ import {
 } from './simulationEngine';
 import { computeGameTick } from './tickEngine';
 import { calculateBlockadedCorridorIncome, calculateNationTradeAndStraits } from './straitsAndTradeEngine';
-import { hydrateSavedPayload } from './saveManager';
-import type { SaveGamePayload } from './saveManager';
+import { hydrateSavedPayload } from '../services/saveManager';
+import type { SaveGamePayload } from '../services/saveManager';
 import { buildNationDiplomacySummary } from './nationDiplomacySummary';
 import {
   assimilateTerritoryDomain,

@@ -7,7 +7,7 @@ import {
 import {
   extractTimelapseFromImportedObject,
   validateCampaignTimelapse,
-} from './timelapseEngine';
+} from '../engine/timelapseEngine';
 
 const ARCHIVE_STORAGE_PREFIX = 'FLODA_TIMELAPSE_ARCHIVE_V1_';
 const ARCHIVE_META_INDEX_KEY = 'FLODA_TIMELAPSE_META_INDEX_V1';

@@ -25,13 +25,13 @@ import {
   loadTimelapseArchive,
   renameTimelapseArchive,
   saveTimelapseToArchive,
-} from '../../engine/timelapseArchive';
+} from '../../services/timelapseArchive';
 import {
   listAllSaveSlots,
   loadGameFromSlot,
   SAVE_SLOT_DEFINITIONS,
   SaveSlotId,
-} from '../../engine/saveManager';
+} from '../../services/saveManager';
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import { cleanNationName } from '../../utils/formatters';
 import { useAccessibleDialog } from '../../hooks/useAccessibleDialog';
@@ -472,6 +472,8 @@ export const TimelapseArchiveModal: React.FC<TimelapseArchiveModalProps> = ({
                                   ? '1440'
                                   : meta.gameMode === 'EMPIRES_1512'
                                   ? '1512'
+                                  : meta.gameMode === 'EMPIRES_1683'
+                                  ? '1683'
                                   : meta.gameMode === 'SICK_MAN_1876'
                                   ? '1876'
                                   : meta.gameMode === 'WW2_1934'

@@ -44,7 +44,8 @@ export function computeNationTechMetrics(
 ): NationTechMetrics {
   const is1440 = gameMode === 'EMPIRES_1440';
   const is1512 = gameMode === 'EMPIRES_1512';
-  const isEarlyEmpire = is1440 || is1512;
+  const is1683 = gameMode === 'EMPIRES_1683';
+  const isEarlyEmpire = is1440 || is1512 || is1683;
   const is1876 = gameMode === 'SICK_MAN_1876';
   const is1934 = gameMode === 'WW2_1934';
   const unlocked = nation.unlockedTechs || [];
@@ -511,7 +512,7 @@ export const ARMY_GENERATIONS_1934: ArmyGenerationMetadata[] = [
     armorShort: 'Hafif Tank',
     armorClassLabel: 'Hafif Zırhlı',
     airArtilleryName: 'Sahra Topçusu & Çift Kanatlı Avcı',
-    airArtilleryShort: 'Sahra Topu',
+    airArtilleryShort: 'Sahra Topçusu',
     airArtilleryClassLabel: 'Topçu & Çift Kanat',
     combatBonusPct: 0,
   },
@@ -746,7 +747,7 @@ export const ARMY_GENERATIONS_1876: ArmyGenerationMetadata[] = [
 ];
 
 export function getTechTreeForMode(gameMode?: string): TechDefinition[] {
-  if (gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512') return TECH_TREE_1440;
+  if (gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512' || gameMode === 'EMPIRES_1683') return TECH_TREE_1440;
   if (gameMode === 'SICK_MAN_1876') return TECH_TREE_1876;
   if (gameMode === 'WW2_1934') return TECH_TREE_1934;
   return TECH_TREE;
@@ -777,7 +778,7 @@ export function getArmyGenerationInfo(
   tier: number = 0
 ): ArmyGenerationMetadata {
   const list =
-    gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512'
+    gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512' || gameMode === 'EMPIRES_1683'
       ? ARMY_GENERATIONS_1440
       : gameMode === 'SICK_MAN_1876'
       ? ARMY_GENERATIONS_1876
@@ -973,7 +974,7 @@ export const REFORMS_1876: ReformDefinition[] = [
 ];
 
 export function getReformsForMode(gameMode?: string): ReformDefinition[] {
-  if (gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512') return REFORMS_1440;
+  if (gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512' || gameMode === 'EMPIRES_1683') return REFORMS_1440;
   if (gameMode === 'SICK_MAN_1876') return REFORMS_1876;
   if (gameMode === 'WW2_1934') return REFORMS_1934;
   return REFORMS;

@@ -81,18 +81,21 @@ export function computeVisibleTerritoryIds(
 
   // If player unlocked Quantum & Satellite Intelligence (sci_3), all territories are visible
   if (playerNation?.unlockedTechs?.includes('sci_3')) {
-    Object.keys(territories).forEach((id) => visible.add(id));
+    for (const id in territories) {
+      visible.add(id);
+    }
     return visible;
   }
 
   // Step 1: Collect friendly territories (player + allies + vassals)
   const friendlyTerritories: Territory[] = [];
 
-  Object.values(territories).forEach((t) => {
+  for (const id in territories) {
+    const t = territories[id];
     if (t.ownerId === playerNationId) {
       visible.add(t.id);
       friendlyTerritories.push(t);
-      return;
+      continue;
     }
 
     const owner = nations[t.ownerId];
@@ -105,31 +108,56 @@ export function computeVisibleTerritoryIds(
       visible.add(t.id);
       friendlyTerritories.push(t);
     }
-  });
+  }
 
   // Step 2: Add 1-hop border neighbors of all friendly territories (Border Recon)
-  friendlyTerritories.forEach((ft) => {
-    ft.neighbors.forEach((neighborId) => {
-      visible.add(neighborId);
-    });
-  });
+  for (let i = 0; i < friendlyTerritories.length; i++) {
+    const neighbors = friendlyTerritories[i].neighbors;
+    for (let j = 0; j < neighbors.length; j++) {
+      visible.add(neighbors[j]);
+    }
+  }
 
   // Step 3: Add territories where player armies are marching or fighting
-  movements.forEach((mv) => {
+  for (let i = 0; i < movements.length; i++) {
+    const mv = movements[i];
     if (mv.ownerId === playerNationId) {
       visible.add(mv.fromTerritoryId);
       visible.add(mv.toTerritoryId);
     }
-  });
+  }
 
-  battles.forEach((b) => {
+  for (let i = 0; i < battles.length; i++) {
+    const b = battles[i];
     if (
       b.attackerId === playerNationId ||
       b.defenderId === playerNationId
     ) {
       visible.add(b.territoryId);
     }
-  });
+  }
 
   return visible;
+}
+
+export function stabilizeVisibleTerritorySet(
+  prev: Set<string>,
+  fogOfWarEnabled: boolean,
+  territories: Record<string, Territory>,
+  nations: Record<string, Nation>,
+  relations: Record<string, DiplomaticRelation>,
+  movements: ArmyMovement[],
+  battles: ActiveBattle[],
+  playerNationId: string
+): Set<string> {
+  if (!fogOfWarEnabled) return prev;
+  const next = computeVisibleTerritoryIds(territories, nations, relations, movements, battles, playerNationId);
+  if (prev.size === next.size) {
+    let identical = true;
+    for (const id of next) {
+      if (!prev.has(id)) { identical = false; break; }
+    }
+    if (identical) return prev;
+  }
+  return next;
 }

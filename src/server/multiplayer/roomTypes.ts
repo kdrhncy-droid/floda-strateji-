@@ -136,12 +136,10 @@ export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const DEFAULT_NATIONS_BY_MODE: Record<GameModeId, [string, string]> = {
   EMPIRES_1440: ['792', '250'], // Osmanlı / Fransa
   EMPIRES_1512: ['792', '031'], // Osmanlı / Safevi
+  EMPIRES_1683: ['792', '040'], // Osmanlı / Habsburg Avusturya
   SICK_MAN_1876: ['792', '643'], // Osmanlı / Rus İmparatorluğu
   WW2_1934: ['792', '826'], // Türkiye / Birleşik Krallık
   STANDARD_2026: ['792', '276'], // Türkiye / Almanya
-  GLOBAL_COALITION_CRISIS: ['792', '276'],
-  ECONOMIC_HEGEMONY: ['792', '276'],
-  SANDBOX_EMPIRE: ['792', '276'],
 };
 
 const VALID_NATION_IDS_CACHE = new Map<GameModeId, Set<string>>();

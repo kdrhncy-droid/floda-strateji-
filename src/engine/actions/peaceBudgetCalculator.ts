@@ -49,32 +49,22 @@ export const HYBRID_PEACE_FULL_ANNEX_MAX_PROVINCES = 32;
 const ERA_PEACE_BUDGET_BASE: Record<GameModeId, number> = {
   EMPIRES_1440: 100,
   EMPIRES_1512: 100,
+  EMPIRES_1683: 115,
   SICK_MAN_1876: 130,
   WW2_1934: 160,
   STANDARD_2026: 160,
-  GLOBAL_COALITION_CRISIS: 160,
-  ECONOMIC_HEGEMONY: 160,
-  SANDBOX_EMPIRE: 160,
 };
 const ERA_PEACE_BUDGET_MAX: Record<GameModeId, number> = {
   EMPIRES_1440: 150,
   EMPIRES_1512: 150,
+  EMPIRES_1683: 165,
   SICK_MAN_1876: 180,
   WW2_1934: 220,
   STANDARD_2026: 220,
-  GLOBAL_COALITION_CRISIS: 220,
-  ECONOMIC_HEGEMONY: 220,
-  SANDBOX_EMPIRE: 220,
 };
 
 export function isModernEraGameMode(gameMode: GameModeId | undefined): boolean {
-  return (
-    gameMode === 'WW2_1934' ||
-    gameMode === 'STANDARD_2026' ||
-    gameMode === 'GLOBAL_COALITION_CRISIS' ||
-    gameMode === 'ECONOMIC_HEGEMONY' ||
-    gameMode === 'SANDBOX_EMPIRE'
-  );
+  return gameMode === 'WW2_1934' || gameMode === 'STANDARD_2026';
 }
 
 export interface PeaceBudgetCapacityContext {
@@ -87,7 +77,7 @@ export interface PeaceBudgetCapacityContext {
 
 /**
  * Era + technology scaled maximum peace budget capacity.
- * - Base per era (1440/1512: 100, 1876: 130, 1934/2026/Sandbox: 160)
+ * - Base per era (1440/1512: 100, 1683: 115, 1876: 130, 1934/2026: 160)
  * - Each unlocked Administrative tech +4, Economic tech +2 (clamped to the era ceiling)
  * - At 100% occupation against a HUGE (>32 province) empire the capacity floor rises to 250 (1440/1512)
  *   or 280 (modern eras) so ~25-45 provinces can be taken per war instead of 4-5.

@@ -10,7 +10,6 @@ import {
   WarAnnouncement,
   WorldNewsEvent
 } from '../../types/game';
-import { sound } from '../../utils/soundEngine';
 import { evaluateWartimeAiOperations } from '../aiAndRebellionEngine';
 import {
   evaluateWorldCoalitionAt100AE,
@@ -285,6 +284,7 @@ export function executeBatchArmyMoveDomain(params: {
             fromCoords: eligibleSources[0].terr.centroid,
             toCoords: toT.centroid,
             fromTerritory: eligibleSources[0].terr,
+            toTerritory: toT,
             moverNationId: playerNationId,
             navalFleets,
             wars,
@@ -411,13 +411,10 @@ export function executeBatchArmyMoveDomain(params: {
       },
       ...newsEvents.slice(0, 39),
     ];
-    sound.playWarHorn();
     warNotice =
       defAllyNames.length > 0
         ? ` Savaş ilan edildi (Savunma Paktı: ${defAllyNames.join(', ')})!`
         : ' Savaş ilan edildi!';
-  } else {
-    sound.playMarch();
   }
 
   let workingNations: Record<string, Nation> = {
@@ -580,6 +577,7 @@ export function executeBatchArmyMoveDomain(params: {
     ...(speed === 0 ? { speed: 1 as SpeedLevel } : {}),
     ...(warAnnouncement ? { warAnnouncement } : {}),
     toastMessage: toast,
+    soundCue: declaredNewWar ? 'warHorn' : 'march',
   };
 }
 

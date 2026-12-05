@@ -332,7 +332,11 @@ export function isMechanizedArmorEra(
   tier: number = 0
 ): boolean {
   const safeTier = Math.max(0, Math.min(7, Math.floor(tier || 0)));
-  if (gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512') {
+  if (
+    gameMode === 'EMPIRES_1440' ||
+    gameMode === 'EMPIRES_1512' ||
+    gameMode === 'EMPIRES_1683'
+  ) {
     return safeTier >= 6;
   }
   if (gameMode === 'SICK_MAN_1876') {
@@ -355,7 +359,11 @@ export function resolveUnitVisualEraIndex(
     if (safeTier <= 6) return 2;
     return 3;
   }
-  if (gameMode !== 'EMPIRES_1440' && gameMode !== 'EMPIRES_1512') {
+  if (
+    gameMode !== 'EMPIRES_1440' &&
+    gameMode !== 'EMPIRES_1512' &&
+    gameMode !== 'EMPIRES_1683'
+  ) {
     return safeTier <= 1 ? 2 : 3;
   }
   // 1440 & 1512: Tiers 0..1 = Klasik Çağ, Tiers 2..5 = Barut/Nizamiye Süvari Çağı, Tier 6 = Mekanize, Tier 7 = Modern

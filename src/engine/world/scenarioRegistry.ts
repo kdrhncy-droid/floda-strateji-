@@ -2,6 +2,7 @@ import type { DiplomaticRelation, GameModeId } from '../../types/game';
 import type { InitialWorldBundle } from '../core/worldTypes';
 import { transformBundleTo1440Scenario } from '../scenario1440Builder';
 import { transformBundleTo1512Scenario } from '../scenario1512Builder';
+import { transformBundleTo1683Scenario } from '../scenario1683Builder';
 import { transformBundleTo1876Scenario } from '../scenario1876Builder';
 import { transformBundleTo1934Scenario } from '../scenario1934Builder';
 import { ensureAllNationsHaveRulers } from '../dynastyAndSuccessionEngine';
@@ -25,7 +26,7 @@ const DEFAULT_2026_PIPELINE: ScenarioPipelineEntry = {
 
 /**
  * Data-driven scenario finalization registry.
- * Adding a new historical scenario (e.g. 1815, 1914, Cold War) only requires
+ * Adding a new historical scenario (e.g. 1683, 1815, 1914, Cold War) only requires
  * registering a single entry here without branching inside worldBuilder.ts.
  */
 export const SCENARIO_PIPELINE_REGISTRY: Partial<
@@ -40,6 +41,11 @@ export const SCENARIO_PIPELINE_REGISTRY: Partial<
     transform: transformBundleTo1512Scenario,
     rulerSeed: 1512,
     religionMode: 'EMPIRES_1512',
+  },
+  EMPIRES_1683: {
+    transform: transformBundleTo1683Scenario,
+    rulerSeed: 1683,
+    religionMode: 'EMPIRES_1683',
   },
   SICK_MAN_1876: {
     transform: transformBundleTo1876Scenario,

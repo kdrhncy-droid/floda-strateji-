@@ -210,19 +210,15 @@ const EUROPEAN_1440_IDS = new Set([
   '528', // Hollanda / Burgundiya
   '756', // İsviçre
   '203', // Bohemya
+  '470', // Malta
+  '498', // Boğdan
+  '642', // Eflak
+  '268', // Gürcistan
 ]);
 
 const ISLAMIC_EAST_1440_IDS = new Set([
-  '818', // Memlük
-  '364', // Timur / İran
-  '356', // Delhi / Babür
-  '050', // Bengal
-  '012', // Mağrip
-  '504', // Fas / Merînî
-  '788', // Tunus
-  '682', // Necid & Hürmüz
-  '887', // Yemen
-  '904', // Vijayanagara
+  '818', '364', '356', '050', '012', '504', '788', '682', '887', '904',
+  '360', '458', '608', '466', '566', '706', '716', '729', '834', '004',
 ]);
 
 export interface ResolvePortraitParams {
@@ -511,7 +507,7 @@ export function getRulerPortraitAsset(
   }
 
   // 1c. 2026 Modern Scenario
-  if (gameMode !== 'EMPIRES_1440' && gameMode !== 'EMPIRES_1512') {
+  if (gameMode !== 'EMPIRES_1440' && gameMode !== 'EMPIRES_1512' && gameMode !== 'EMPIRES_1683') {
     if (ideology === 'MONARCHY' && !isElected) {
       if (
         primaryCulture === 'ARABIC_LEVANT' ||
@@ -561,13 +557,12 @@ export function getRulerPortraitAsset(
     return null;
   }
 
-  // 2c. East Asia (Ming, Japan, Joseon)
+  // 2c. East & Southeast Asia (Qing/Ming, Japan, Joseon, Siam, Dai Viet, Burma, Khmer, Kandy)
   if (
-    nationId === '156' ||
-    nationId === '392' ||
-    nationId === '410' ||
-    primaryCulture === 'SINIC_HAN' ||
-    primaryCulture === 'JAPANESE_YAMATO' ||
+    nationId === '156' || nationId === '392' || nationId === '410' ||
+    nationId === '764' || nationId === '704' || nationId === '104' ||
+    nationId === '116' || nationId === '144' ||
+    primaryCulture === 'SINIC_HAN' || primaryCulture === 'JAPANESE_YAMATO' ||
     stateReligion === 'BUDDHISM_EAST'
   ) {
     return PORTRAIT_ASSETS.EAST_ASIAN_EMPEROR;
@@ -604,13 +599,12 @@ export function getRulerPortraitAsset(
     return PORTRAIT_ASSETS.EUROPEAN_MONARCH;
   }
 
-  // 2g. Steppe Turco-Mongol Khanates (Crimea, Golden Horde, Uzbek, Sibir)
+  // 2g. Steppe Turco-Mongol Khanates (Crimea, Golden Horde, Uzbek, Kazakh, Dzungar)
   if (
     primaryCulture === 'MONGOL_STEPPE' ||
-    nationId === '804' ||
-    nationId === '902' ||
-    nationId === '860' ||
-    nationId === '903'
+    stateReligion === 'TENGERISM_STEPPE' ||
+    nationId === '804' || nationId === '902' || nationId === '860' ||
+    nationId === '903' || nationId === '496' || nationId === '398'
   ) {
     return PORTRAIT_ASSETS.OTTOMAN_SULTAN;
   }

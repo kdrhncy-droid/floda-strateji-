@@ -27,7 +27,10 @@ import type {
   WorldNewsEvent,
 } from '../types/game';
 import type { PeaceConferenceRequest } from '../engine/actions/peaceBudgetCalculator';
-import type { BatchRecruitScope } from '../engine/actions/recruitmentActions';
+import type {
+  BatchCustomUnitCounts,
+  BatchRecruitScope,
+} from '../engine/actions/recruitmentActions';
 import type { SpecialtyProductionId } from '../engine/actions/provinceDevelopmentActions';
 
 export type MultiplayerSeat = 'HOST' | 'GUEST';
@@ -229,6 +232,8 @@ export type OnlineGameAction =
       unitMode?: UnitType | 'MIXED';
       territoryId?: string;
       roundsPerCity?: number;
+      spawnTerritoryId?: string;
+      customUnitCounts?: BatchCustomUnitCounts;
     }
   | { type: 'BATCH_BORDER_MOBILIZATION' }
   | {
@@ -433,12 +438,10 @@ export type ServerToClientMessage =
 export const VALID_GAME_MODES: readonly GameModeId[] = [
   'EMPIRES_1440',
   'EMPIRES_1512',
+  'EMPIRES_1683',
   'SICK_MAN_1876',
   'WW2_1934',
   'STANDARD_2026',
-  'GLOBAL_COALITION_CRISIS',
-  'ECONOMIC_HEGEMONY',
-  'SANDBOX_EMPIRE',
 ] as const;
 
 export function isValidGameMode(value: unknown): value is GameModeId {

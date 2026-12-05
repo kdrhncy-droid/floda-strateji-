@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { BookOpen, Compass, Keyboard, X } from 'lucide-react';
-import { STRATEGY_LOADING_TIPS } from '../../engine/bootLoader';
+import { STRATEGY_LOADING_TIPS } from '../../services/bootLoader';
 import { useAccessibleDialog } from '../../hooks/useAccessibleDialog';
 import { sound } from '../../utils/soundEngine';
 

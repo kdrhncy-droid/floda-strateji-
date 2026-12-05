@@ -19,7 +19,7 @@ import { computeGameTick } from './tickEngine';
 import { computeWorldPowerRankings } from './worldRankings';
 import { computeCombatStrength } from './core/combatAndNavalCalc';
 import { upgradeBuildingDomain } from './actions/provinceDevelopmentActions';
-import { hydrateSavedPayload, SaveGamePayload } from './saveManager';
+import { hydrateSavedPayload, SaveGamePayload } from '../services/saveManager';
 import { initializeWorld2026 } from './worldBuilder';
 import { DEFAULT_GAME_SETTINGS } from './gameSettings';
 import { mkFaz3Nation, mkFaz3Territory } from '../testHelpers/mockWorldFactories';

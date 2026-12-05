@@ -65,6 +65,7 @@ export const AnnualNewspaperModal: React.FC<AnnualNewspaperModalProps> = ({
   const is1440 =
     edition.gameMode === 'EMPIRES_1440' ||
     edition.gameMode === 'EMPIRES_1512' ||
+    edition.gameMode === 'EMPIRES_1683' ||
     edition.gameMode === 'SICK_MAN_1876';
   const mastheadTitle = is1440
     ? 'CİHAN VE YEREL VAKAYİNÂME'

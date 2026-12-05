@@ -4,6 +4,7 @@ import {
   HISTORICAL_RULERS_1512,
   HISTORICAL_RULERS_1876,
 } from '../../data/historicalRulers1512And1876';
+import { HISTORICAL_RULERS_1683 } from '../../data/historicalRulers1683';
 
 export interface TerrainMetadata {
   id: TerrainType;
@@ -122,6 +123,11 @@ export function getNationRulerName(
   if (gameMode === 'EMPIRES_1512') {
     const preset1512 = HISTORICAL_RULERS_1512[nationId]?.[0];
     if (preset1512) return `${preset1512.title} ${preset1512.name}`.trim();
+    return 'Hükümdar';
+  }
+  if (gameMode === 'EMPIRES_1683') {
+    const preset1683 = HISTORICAL_RULERS_1683[nationId]?.[0];
+    if (preset1683) return `${preset1683.title} ${preset1683.name}`.trim();
     return 'Hükümdar';
   }
   if (gameMode === 'SICK_MAN_1876') {

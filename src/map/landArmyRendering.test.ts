@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { initializeWorld2026 } from '../engine/worldBuilder';
+import { getTerritorySupplyGraceDays } from '../engine/supplyLineEngine';
 import { drawProvinceArmyPlates, drawProvinceSiegePlate } from './labels/provinceUnitPlatesRenderer';
 import { renderArmyMovementsLayer } from './mapPolygonRenderer';
 import type { ArmyMovement, Territory } from '../types/game';
@@ -58,6 +59,19 @@ test('1934 Germany stationary, marching and besieging armies use national color 
     nations: world.nations, movements: [movement], projection: ((p: [number, number]) => p) as GeoProjection,
     playerNationId: '276', fogOfWarEnabled: false, visibleTerritoryIds: new Set() });
   assertGermanPlate(marching);
+  assert.ok(marching.rects.includes('#d5ba42'), 'supplied marching land army must display the yellow supply bar instead of empty grey');
+  assert.ok(!marching.rects.includes('#5f6059'), 'marching land army must not fall back to unknown grey supply bar');
+
+  const unsuppliedTerrs = {
+    ...world.territories,
+    [capital.id]: { ...capital, unsuppliedDays: getTerritorySupplyGraceDays(capital) + 2 },
+  };
+  const starvingMarch = captureCanvas();
+  renderArmyMovementsLayer({ ctx: starvingMarch.ctx, transform: { x: 0, y: 0, k: 8 }, territories: unsuppliedTerrs,
+    nations: world.nations, movements: [movement], projection: ((p: [number, number]) => p) as GeoProjection,
+    playerNationId: '276', fogOfWarEnabled: false, visibleTerritoryIds: new Set() });
+  assert.ok(starvingMarch.rects.includes('#EF4444'), 'unsupplied marching army must reflect drained red supply status');
+
   const naval = captureCanvas();
   renderArmyMovementsLayer({ ctx: naval.ctx, transform: { x: 0, y: 0, k: 8 }, territories: world.territories,
     nations: world.nations, movements: [{ ...movement, isNaval: true }], projection: ((p: [number, number]) => p) as GeoProjection,
@@ -69,6 +83,7 @@ test('1934 Germany stationary, marching and besieging armies use national color 
   const besieged = { ...capital, siege: { attackerId: '276', attackerTroops: 10000, progress: 50 } } as Territory;
   drawProvinceSiegePlate({ ctx: siege.ctx, territory: besieged, nations: world.nations, playerNationId: '276', sx: 200, sy: 200, namePlaced: false, placedBoxes: [] });
   assertGermanPlate(siege);
+  assert.ok(siege.rects.includes('#d5ba42'), 'besieging army counter displays supply indicator');
 });
 
 test('selecting an empty province never draws a zero-soldier army counter', () => {

@@ -8,7 +8,6 @@ import {
 } from '../../types/game';
 import { FORMABLE_CIVILIZATIONS } from '../../data/formableCivilizationsData';
 import { formatGameDate } from '../core/combatAndNavalCalc';
-import { sound } from '../../utils/soundEngine';
 import { EmpireActionPatch } from './empireActionTypes';
 
 export interface FormableCityStatus {
@@ -392,8 +391,8 @@ export function formCivilizationDomain(params: {
     territories,
   });
 
-  sound.playWarHorn();
   return {
+    soundCue: 'warHorn',
     nations: updatedNations,
     ...(updatedTerritories ? { territories: updatedTerritories } : {}),
     newsEvents: [

@@ -320,7 +320,7 @@ export const LAND_UNIT_CATALOG: ReadonlyArray<LandUnitDefinition> = [
     counterBadge: 'Ateş Desteği',
     era1440: {
       name: 'Sahra Topçu Bataryası',
-      shortName: 'Sahra Topu',
+      shortName: 'Sahra Topçusu',
       roleLabel: 'Sahra Topçusu',
     },
     era1876: {
@@ -491,7 +491,7 @@ export function getLandUnitStats(
     }
   } else {
     const eraLabels =
-      gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512'
+      gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512' || gameMode === 'EMPIRES_1683'
         ? def.era1440
         : gameMode === 'SICK_MAN_1876'
         ? def.era1876 || def.era1934

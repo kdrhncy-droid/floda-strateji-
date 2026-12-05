@@ -38,6 +38,8 @@ import {
   isLandUnitUnlocked,
 } from "../../../data/landUnitCatalog";
 import {
+  BatchCustomUnitCounts,
+  BatchRecruitScope,
   BatchRecruitUnitMode,
   calculateMercenaryGoldCostForTroops,
   calculateRecruitGoldCost,
@@ -46,11 +48,9 @@ import {
   MERCENARY_COMPANIES,
 } from "../../../engine/empireAndArmyActions";
 import { cleanProvinceName, formatTroopsShort } from "../../../utils/formatters";
-import {
-  AoH3GlyphName,
-  AoH3GlyphSvg,
-} from "../../illustrations/AoH3Illustrations";
+import { AoH3GlyphSvg } from "../../illustrations/AoH3Illustrations";
 import { UnitEraArtworkThumb } from "../UnitEraArtworkThumb";
+import { BatchMobilizationCard } from "./BatchMobilizationCard";
 
 export interface RecruitMercenarySectionProps {
   playerNation: Nation;
@@ -74,10 +74,12 @@ export interface RecruitMercenarySectionProps {
     goldCost: number
   ) => void;
   onBatchRecruitUnits?: (
-    scope: "BORDER" | "ALL" | "SINGLE_MAX",
-    unitMode: BatchRecruitUnitMode,
+    scope: BatchRecruitScope,
+    unitMode?: BatchRecruitUnitMode,
     targetTerritoryId?: string,
-    regimentsPerProvince?: number
+    regimentsPerProvince?: number,
+    spawnTerritoryId?: string,
+    customUnitCounts?: BatchCustomUnitCounts
   ) => void;
   onHireMercenary?: (
     territoryId: string,
@@ -119,8 +121,6 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
   const [unitLineFilter, setUnitLineFilter] = useState<"ALL" | LandUnitLine>(
     "ALL"
   );
-  const [batchUnitMode, setBatchUnitMode] =
-    useState<BatchRecruitUnitMode>("MIXED");
   const [customMercTroops, setCustomMercTroops] = useState<number>(3000);
 
   const nationalSupply = playerEconomy.nationalSupply;
@@ -397,9 +397,14 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                           name="sword"
                           className="w-3 h-3 text-[#e0b86e] shrink-0"
                         />
-                        <span className="truncate">
-                          Eğitimde: {firstJob.label} (+{formatTroopsShort(totalQueued)})
-                        </span>
+                      <span className="truncate">
+                        Eğitimde: {firstJob.label} (+{formatTroopsShort(totalQueued)})
+                        {firstJob.spawnTerritoryId &&
+                        firstJob.spawnTerritoryId !== activeRecruitCity.id &&
+                        territories[firstJob.spawnTerritoryId]
+                          ? ` → ${cleanProvinceName(territories[firstJob.spawnTerritoryId].name)}`
+                          : ""}
+                      </span>
                       </span>
                       <span className="font-mono-num tabular-nums font-bold text-[#e0b86e] shrink-0">
                         {remDays}g kaldı
@@ -413,7 +418,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
           {/* Large Illustrated Unit Cards (9 Land Unit Classes grouped by Tactical Line) */}
           {recruitmentTab === "REGULAR" ? (
             <div className="space-y-2.5">
-              {/* Compact Line Filter Strip (keeps 9 units super clean on mobile & desktop) */}
+              {/* Compact Line Filter Strip (keeps unlocked units super clean on mobile & desktop) */}
               <div
                 role="tablist"
                 aria-label="Kara birimi hat filtresi"
@@ -422,9 +427,18 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                 {(
                   [
                     { id: "ALL" as const, label: `Tümü (${unitGroups.length})` },
-                    { id: "FRONTLINE" as const, label: "1. Hat (3)" },
-                    { id: "FLANK" as const, label: "Kanat (3)" },
-                    { id: "SUPPORT" as const, label: "Destek (3)" },
+                    {
+                      id: "FRONTLINE" as const,
+                      label: `1. Hat (${unitGroups.filter((u) => u.line === "FRONTLINE").length})`,
+                    },
+                    {
+                      id: "FLANK" as const,
+                      label: `Kanat (${unitGroups.filter((u) => u.line === "FLANK").length})`,
+                    },
+                    {
+                      id: "SUPPORT" as const,
+                      label: `Destek (${unitGroups.filter((u) => u.line === "SUPPORT").length})`,
+                    },
                   ]
                 ).map((flt) => {
                   const active = unitLineFilter === flt.id;
@@ -436,7 +450,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                       aria-selected={active}
                       data-testid={`recruit-line-filter-${flt.id.toLowerCase()}`}
                       onClick={() => setUnitLineFilter(flt.id)}
-                      className={`min-h-[30px] px-1.5 py-1 rounded-lg text-[10.5px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                      className={`min-h-[30px] min-w-0 px-1 py-1 rounded-lg text-[10px] font-bold transition-colors cursor-pointer truncate ${
                         active
                           ? "bg-[#c89d54] text-[#14100c] shadow"
                           : "text-[#cfc3ae] hover:text-white hover:bg-[#231b13]"
@@ -798,118 +812,19 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
             </div>
           )}
 
-          {/* Fast Batch Mobilization Bar (Sınırlara / Tüm Ülke / Şehir Maks) */}
+          {/* Fast Batch Mobilization & Custom Multi-Unit Spawn Card */}
           {onBatchRecruitUnits && (
-            <div
-              data-testid="military-batch-recruit-panel"
-              className="p-2.5 rounded-2xl bg-[#14100c] border border-[#caa15a]/35 space-y-2"
-            >
-              <div className="flex items-center justify-between px-0.5">
-                <span className="text-[11px] font-extrabold text-[#e0b86e] flex items-center gap-1">
-                  <AoH3GlyphSvg name="bolt" className="w-3.5 h-3.5 shrink-0" />
-                  <span>Hızlı Toplu Seferberlik</span>
-                </span>
-                <span className="text-[10px] text-[#b8a990]">
-                  Birlik Sınıfı &amp; Kapsam
-                </span>
-              </div>
-
-              <div className="grid grid-cols-4 gap-1">
-                {[
-                  {
-                    id: "MIXED" as const,
-                    label: "Karma",
-                    icon: "sword" as AoH3GlyphName,
-                  },
-                  {
-                    id: "infantry" as const,
-                    label: activeArmyGen.infantryShort,
-                    icon: "shield" as AoH3GlyphName,
-                  },
-                  {
-                    id: "armor" as const,
-                    label: activeArmyGen.armorShort,
-                    icon: "cavalry" as AoH3GlyphName,
-                  },
-                  {
-                    id: "airDrone" as const,
-                    label: activeArmyGen.airArtilleryShort,
-                    icon: "artillery" as AoH3GlyphName,
-                  },
-                ].map((u) => (
-                  <button
-                    key={u.id}
-                    type="button"
-                    data-testid={`military-batch-mode-${u.id}`}
-                    onClick={() => setBatchUnitMode(u.id)}
-                    className={`min-h-[34px] px-1 rounded-lg border text-[10px] font-extrabold flex items-center justify-center gap-1 truncate cursor-pointer transition-colors ${
-                      batchUnitMode === u.id
-                        ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14100c] border-[#e0b86e] shadow"
-                        : "bg-[#1b1510] text-[#d8cbb5] border-[#caa15a]/25 hover:border-[#caa15a]/55"
-                    }`}
-                  >
-                    <AoH3GlyphSvg name={u.icon} className="w-3 h-3 shrink-0" />
-                    <span className="truncate">{u.label}</span>
-                  </button>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-3 gap-1.5">
-                <button
-                  type="button"
-                  data-testid="military-batch-border-btn"
-                  onClick={() =>
-                    onBatchRecruitUnits(
-                      "BORDER",
-                      batchUnitMode,
-                      activeRecruitCity.id,
-                      1
-                    )
-                  }
-                  className="min-h-[36px] px-1.5 rounded-xl bg-[#1b1510] hover:bg-[#261d14] border border-[#caa15a]/45 text-[#f3ead7] text-[10.5px] font-extrabold cursor-pointer flex items-center justify-center gap-1 whitespace-nowrap"
-                >
-                  <AoH3GlyphSvg
-                    name="shield"
-                    className="w-3 h-3 text-[#e0b86e] shrink-0"
-                  />
-                  <span>Sınırlara</span>
-                </button>
-                <button
-                  type="button"
-                  data-testid="military-batch-all-btn"
-                  onClick={() =>
-                    onBatchRecruitUnits(
-                      "ALL",
-                      batchUnitMode,
-                      activeRecruitCity.id,
-                      1
-                    )
-                  }
-                  className="min-h-[36px] px-1.5 rounded-xl bg-[#1b1510] hover:bg-[#261d14] border border-[#caa15a]/45 text-[#f3ead7] text-[10.5px] font-extrabold cursor-pointer flex items-center justify-center gap-1 whitespace-nowrap"
-                >
-                  <AoH3GlyphSvg
-                    name="globe"
-                    className="w-3 h-3 text-[#e0b86e] shrink-0"
-                  />
-                  <span>Tüm Ülke</span>
-                </button>
-                <button
-                  type="button"
-                  data-testid="military-batch-single-max-btn"
-                  onClick={() =>
-                    onBatchRecruitUnits(
-                      "SINGLE_MAX",
-                      batchUnitMode,
-                      activeRecruitCity.id
-                    )
-                  }
-                  className="min-h-[36px] px-1.5 rounded-xl bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:brightness-105 text-[#14100c] text-[10.5px] font-extrabold cursor-pointer flex items-center justify-center gap-1 whitespace-nowrap shadow"
-                >
-                  <AoH3GlyphSvg name="bolt" className="w-3 h-3 shrink-0" />
-                  <span>Şehir Maks</span>
-                </button>
-              </div>
-            </div>
+            <BatchMobilizationCard
+              playerNation={playerNation}
+              gameMode={gameMode}
+              modernizedTier={modernizedTier}
+              activeArmyGen={activeArmyGen}
+              ownedProvinces={ownedProvinces}
+              activeRecruitCity={activeRecruitCity}
+              unlockedUnits={unitGroups}
+              onModernizeNationalArmy={onModernizeNationalArmy}
+              onBatchRecruitUnits={onBatchRecruitUnits}
+            />
           )}
         </div>
       )}

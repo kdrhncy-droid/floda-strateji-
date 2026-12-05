@@ -163,17 +163,35 @@ export function computeBaseLayerVisualHash(params: {
     }
   }
 
-  // Wars affect border/occupation overlays, diplomatic mode, and WARS map mode
-  mixInt(wars.length);
-  for (let i = 0; i < wars.length; i++) {
-    const w = wars[i];
-    mixStr(w.id);
-    mixInt(w.attackers.length);
-    mixInt(w.defenders.length);
-    if (mapMode === 'WARS') {
-      for (const a of w.attackers) mixStr(a);
-      for (const d of w.defenders) mixStr(d);
+  // Wars affect border/occupation fills in WARS & DIPLOMATIC modes, and only player-involved wars tint enemies in POLITICAL/other modes.
+  if (mapMode === 'WARS' || mapMode === 'DIPLOMATIC') {
+    mixInt(wars.length);
+    for (let i = 0; i < wars.length; i++) {
+      const w = wars[i];
+      mixStr(w.id);
+      mixInt(w.attackers.length);
+      mixInt(w.defenders.length);
+      if (mapMode === 'WARS') {
+        for (const a of w.attackers) mixStr(a);
+        for (const d of w.defenders) mixStr(d);
+      }
     }
+  } else {
+    let playerWarCount = 0;
+    for (let i = 0; i < wars.length; i++) {
+      const w = wars[i];
+      if (
+        !w.attackers.includes(playerNationId) &&
+        !w.defenders.includes(playerNationId)
+      ) {
+        continue;
+      }
+      playerWarCount += 1;
+      mixStr(w.id);
+      mixInt(w.attackers.length);
+      mixInt(w.defenders.length);
+    }
+    mixInt(playerWarCount);
   }
 
   // Diplomatic relations only change base fills in DIPLOMATIC mode

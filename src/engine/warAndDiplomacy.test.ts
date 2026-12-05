@@ -4436,7 +4436,7 @@ test('1444 -> 2026 Nuclear Missile doctrine (mil_10) unlocks devastating nuclear
 test('Peacetime ends active battles & sieges returning troops home, and save hydration preserves envoys & sanitizes state', async () => {
   const { computeGameTick } = await import('./tickEngine');
   const { DEFAULT_GAME_SETTINGS } = await import('./gameSettings');
-  const { hydrateSavedPayload } = await import('./saveManager');
+  const { hydrateSavedPayload } = await import('../services/saveManager');
 
   const nations: Record<string, Nation> = {
     '792': mkFaz3Nation('792', {

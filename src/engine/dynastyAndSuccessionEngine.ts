@@ -26,6 +26,7 @@ import {
   HISTORICAL_RULERS_1512,
   HISTORICAL_RULERS_1876,
 } from '../data/historicalRulers1512And1876';
+import { HISTORICAL_RULERS_1683 } from '../data/historicalRulers1683';
 import {
   getScenarioEraBucket,
   getScenarioStartYear,
@@ -40,6 +41,7 @@ function getHistoricalRulerQueue(
 ): HistoricalRulerTemplate[] | undefined {
   if (gameMode === 'EMPIRES_1440') return HISTORICAL_DYNASTIES_1440[nationId];
   if (gameMode === 'EMPIRES_1512') return HISTORICAL_RULERS_1512[nationId] ?? HISTORICAL_DYNASTIES_1440[nationId];
+  if (gameMode === 'EMPIRES_1683') return HISTORICAL_RULERS_1683[nationId] ?? HISTORICAL_DYNASTIES_1440[nationId];
   if (gameMode === 'SICK_MAN_1876') return HISTORICAL_RULERS_1876[nationId];
   if (gameMode === 'WW2_1934') return HISTORICAL_LEADERS_1934[nationId];
   return undefined;
@@ -196,9 +198,13 @@ const NATION_ID_CULTURE_FALLBACK: Record<string, CultureId> = {
   '170': 'AMERINDIAN',
   '604': 'AMERINDIAN',
   '804_KHAN': 'MONGOL_STEPPE',
-  '902': 'MONGOL_STEPPE',
-  '903': 'MONGOL_STEPPE',
-  '496': 'MONGOL_STEPPE',
+  '902': 'MONGOL_STEPPE', '903': 'MONGOL_STEPPE', '496': 'MONGOL_STEPPE',
+  '268': 'GREEK_BYZANTINE', '498': 'SLAVIC_EAST_SOUTH',
+  '904': 'PERSIAN_IRANIC', '360': 'ARABIC_LEVANT', '458': 'ARABIC_LEVANT',
+  '608': 'ARABIC_LEVANT', '466': 'ARABIC_LEVANT', '566': 'ARABIC_LEVANT',
+  '706': 'ARABIC_LEVANT', '716': 'ARABIC_LEVANT', '729': 'ARABIC_LEVANT', '834': 'ARABIC_LEVANT',
+  '104': 'SINIC_HAN', '116': 'SINIC_HAN', '144': 'SINIC_HAN', '704': 'SINIC_HAN', '764': 'SINIC_HAN',
+  '906': 'AMERINDIAN', '907': 'AMERINDIAN', '710': 'AMERINDIAN',
 };
 
 function resolveCulturePool(nation: Pick<Nation, 'primaryCulture' | 'id'>) {

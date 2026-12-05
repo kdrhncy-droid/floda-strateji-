@@ -1,6 +1,6 @@
 import { GameModeId } from '../types/game';
 
-export type ScenarioEraBucket = '1440' | '1512' | '1876' | '1934' | '2026';
+export type ScenarioEraBucket = '1440' | '1512' | '1683' | '1876' | '1934' | '2026';
 
 export interface ScenarioConfig {
   id: GameModeId;
@@ -28,6 +28,14 @@ export const SCENARIO_CONFIGS: Record<GameModeId, ScenarioConfig> = {
     rankingsTitle: '1512 Cihan Devletleri Güç Sıralaması',
     campaignBadge: '1512: Yavuz Sultan Selim Çağı',
   },
+  EMPIRES_1683: {
+    id: 'EMPIRES_1683',
+    eraBucket: '1683',
+    startYear: 1683,
+    title: '1683: Viyana & Kutsal İttifak',
+    rankingsTitle: '1683 Cihan Devletleri Güç Sıralaması',
+    campaignBadge: '1683: II. Viyana Kuşatması',
+  },
   SICK_MAN_1876: {
     id: 'SICK_MAN_1876',
     eraBucket: '1876',
@@ -52,34 +60,14 @@ export const SCENARIO_CONFIGS: Record<GameModeId, ScenarioConfig> = {
     rankingsTitle: '2026 Küresel Güç Sıralaması',
     campaignBadge: '2026: Modern Dünya',
   },
-  GLOBAL_COALITION_CRISIS: {
-    id: 'GLOBAL_COALITION_CRISIS',
-    eraBucket: '2026',
-    startYear: 2026,
-    title: 'Küresel Koalisyon Savaşı',
-    rankingsTitle: '2026 Küresel Güç Sıralaması',
-    campaignBadge: '2026: Küresel Koalisyon',
-  },
-  ECONOMIC_HEGEMONY: {
-    id: 'ECONOMIC_HEGEMONY',
-    eraBucket: '2026',
-    startYear: 2026,
-    title: 'Ekonomik Süper Güç',
-    rankingsTitle: '2026 Küresel Güç Sıralaması',
-    campaignBadge: '2026: Ekonomik Süper Güç',
-  },
-  SANDBOX_EMPIRE: {
-    id: 'SANDBOX_EMPIRE',
-    eraBucket: '2026',
-    startYear: 2026,
-    title: 'Sandbox İmparatorluk',
-    rankingsTitle: '2026 Küresel Güç Sıralaması',
-    campaignBadge: '2026: Sandbox İmparatorluk',
-  },
 };
 
 export function isEarlyEmpireMode(gameMode?: GameModeId | string): boolean {
-  return gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512';
+  return (
+    gameMode === 'EMPIRES_1440' ||
+    gameMode === 'EMPIRES_1512' ||
+    gameMode === 'EMPIRES_1683'
+  );
 }
 
 export function is1876Mode(gameMode?: GameModeId | string): boolean {
@@ -90,6 +78,7 @@ export function isOttomanHeritageMode(gameMode?: GameModeId | string): boolean {
   return (
     gameMode === 'EMPIRES_1440' ||
     gameMode === 'EMPIRES_1512' ||
+    gameMode === 'EMPIRES_1683' ||
     gameMode === 'SICK_MAN_1876'
   );
 }
@@ -98,6 +87,7 @@ export function isHistoricalScenarioMode(gameMode?: GameModeId | string): boolea
   return (
     gameMode === 'EMPIRES_1440' ||
     gameMode === 'EMPIRES_1512' ||
+    gameMode === 'EMPIRES_1683' ||
     gameMode === 'SICK_MAN_1876' ||
     gameMode === 'WW2_1934'
   );

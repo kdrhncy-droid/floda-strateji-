@@ -24,7 +24,7 @@ import {
 } from '../pathfindingEngine';
 import { isAtWar } from '../core/diplomacyHelpers';
 import { resolveSeaRegionName } from '../core/combatAndNavalCalc';
-import { sound } from '../../utils/soundEngine';
+import type { EmpireSoundCue } from './empireActionTypes';
 
 export interface NavalActionPatch {
   nations?: Record<string, Nation>;
@@ -34,6 +34,7 @@ export interface NavalActionPatch {
   navalFleetOrderSourceId?: string | null;
   speed?: SpeedLevel;
   toastMessage?: string;
+  soundCue?: EmpireSoundCue;
 }
 
 /**
@@ -147,7 +148,6 @@ export function buildNavalShipDomain(params: {
     nextFleets = [...navalFleets, newFleet];
   }
 
-  sound.playBuild();
   return {
     nations: {
       ...nations,
@@ -159,6 +159,7 @@ export function buildNavalShipDomain(params: {
     navalFleets: nextFleets,
     selectedNavalFleetId: selectedFleetId,
     toastMessage: `${portTerr.name} tersanesinden ${safeCount}x ${shipDef.name} denize indirildi (-${totalGoldCost.toLocaleString('tr-TR')} Altın · Bakım: ${shipDef.dailyUpkeepGold * safeCount} A/g).`,
+    soundCue: 'build',
   };
 }
 
@@ -273,7 +274,6 @@ export function orderNavalFleetMoveDomain(params: {
     : seaName;
   const stats = computeFleetStats(fleet, 1);
 
-  sound.playMarch();
   return {
     navalFleets: navalFleets.map((f) =>
       f.id === fleet.id
@@ -293,6 +293,7 @@ export function orderNavalFleetMoveDomain(params: {
     toastMessage: destinationLabel
       ? `${fleet.name} (${stats.totalShips} savaş gemisi · Hız ${stats.speedMult}x) ${destinationLabel} mevkiine yelken açtı.`
       : `${fleet.name} (${stats.totalShips} savaş gemisi · Hız ${stats.speedMult}x) ${seaName} mevkiine yelken açtı.`,
+    soundCue: 'march',
   };
 }
 
@@ -400,7 +401,6 @@ export function returnNavalFleetToHomePortDomain(params: {
   const remainingWaypoints =
     chosenRoute.length > 1 ? chosenRoute.slice(1) : undefined;
 
-  sound.playMarch();
   return {
     navalFleets: navalFleets.map((f) =>
       f.id === fleet.id
@@ -418,6 +418,7 @@ export function returnNavalFleetToHomePortDomain(params: {
     navalFleetOrderSourceId: null,
     ...(speed === 0 ? { speed: 1 as SpeedLevel } : {}),
     toastMessage: `${fleet.name}, ana üssü ${chosenPort.name} limanına dönüyor.`,
+    soundCue: 'march',
   };
 }
 
@@ -465,7 +466,6 @@ export function disbandNavalFleetDomain(params: {
           f.id === fleet.id ? { ...f, ships: nextShips } : f
         );
 
-  sound.playClick();
   return {
     nations: {
       ...nations,
@@ -481,6 +481,7 @@ export function disbandNavalFleetDomain(params: {
       remTotal <= 0
         ? `${fleet.name} hizmet dışına çıkarıldı (+${salvageGold.toLocaleString('tr-TR')} Altın hurda iadesi).`
         : `${fleet.name} filosu küçültüldü (${remTotal} gemi kaldı · +${salvageGold.toLocaleString('tr-TR')} Altın iade).`,
+    soundCue: 'click',
   };
 }
 
@@ -522,7 +523,6 @@ export function modernizeNationalNavyDomain(params: {
       : f
   );
 
-  sound.playBuild();
   return {
     nations: {
       ...nations,
@@ -534,5 +534,6 @@ export function modernizeNationalNavyDomain(params: {
     },
     navalFleets: nextFleets,
     toastMessage: `Donanma Modernize Edildi! Tüm 3 savaş gemisi sınıfı ${getNavalEraLabel(info.targetTier)} seviyesine yükseltildi.`,
+    soundCue: 'build',
   };
 }

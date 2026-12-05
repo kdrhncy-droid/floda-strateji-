@@ -277,11 +277,11 @@ const IDEOLOGY_1934_FALLBACK_OVERRIDES: Record<string, Nation['ideology']> = {
  * across all three scenarios (1440, 1934, 2026) so no scenario inherits mismatched era defaults.
  */
 export function assignHistoricalReligionsAndIdeologies(
-  modeId: 'EMPIRES_1440' | 'EMPIRES_1512' | 'SICK_MAN_1876' | 'WW2_1934' | 'STANDARD_2026' | string,
+  modeId: 'EMPIRES_1440' | 'EMPIRES_1512' | 'EMPIRES_1683' | 'SICK_MAN_1876' | 'WW2_1934' | 'STANDARD_2026' | string,
   nations: Record<string, Nation>,
   territories: Record<string, Territory>
 ): void {
-  if (modeId === 'EMPIRES_1440' || modeId === 'EMPIRES_1512') {
+  if (modeId === 'EMPIRES_1440' || modeId === 'EMPIRES_1512' || modeId === 'EMPIRES_1683') {
     const religionEarlyById: Record<string, ReligionId> = {
       '792': 'ISLAM_SUNNI', '818': 'ISLAM_SUNNI', '682': 'ISLAM_SUNNI',
       '887': 'ISLAM_SUNNI', '788': 'ISLAM_SUNNI', '012': 'ISLAM_SUNNI',
@@ -291,7 +291,7 @@ export function assignHistoricalReligionsAndIdeologies(
       '566': 'ISLAM_SUNNI', '729': 'ISLAM_SUNNI', '706': 'ISLAM_SUNNI',
       '834': 'ISLAM_SUNNI', '004': 'ISLAM_SUNNI',
       '031': 'ISLAM_SHIA',
-      '364': modeId === 'EMPIRES_1512' ? 'ISLAM_SHIA' : 'ISLAM_SUNNI',
+      '364': modeId === 'EMPIRES_1512' || modeId === 'EMPIRES_1683' ? 'ISLAM_SHIA' : 'ISLAM_SUNNI',
       '496': 'TENGERISM_STEPPE', '903': 'TENGERISM_STEPPE',
       '300': 'CHRISTIAN_ORTHODOX', '268': 'CHRISTIAN_ORTHODOX',
       '643': 'CHRISTIAN_ORTHODOX', '642': 'CHRISTIAN_ORTHODOX',
@@ -307,9 +307,11 @@ export function assignHistoricalReligionsAndIdeologies(
       '440': 'CHRISTIAN_CATHOLIC', '752': 'CHRISTIAN_CATHOLIC',
       '372': 'CHRISTIAN_CATHOLIC', '196': 'CHRISTIAN_CATHOLIC',
       '070': 'CHRISTIAN_CATHOLIC', '470': 'CHRISTIAN_CATHOLIC',
+      '208': 'CHRISTIAN_CATHOLIC',
+      '180': modeId === 'EMPIRES_1512' || modeId === 'EMPIRES_1683' ? 'CHRISTIAN_CATHOLIC' : 'ISLAM_SUNNI',
       '156': 'BUDDHISM_EAST', '392': 'BUDDHISM_EAST', '410': 'BUDDHISM_EAST',
       '764': 'BUDDHISM_EAST', '704': 'BUDDHISM_EAST', '104': 'BUDDHISM_EAST',
-      '116': 'BUDDHISM_EAST',
+      '116': 'BUDDHISM_EAST', '144': 'BUDDHISM_EAST',
       '904': 'HINDUISM_VEDIC', '360': 'HINDUISM_VEDIC',
       '484': 'INDIGENOUS_AMERICAN', '076': 'INDIGENOUS_AMERICAN',
       '604': 'INDIGENOUS_AMERICAN', '840': 'INDIGENOUS_AMERICAN',

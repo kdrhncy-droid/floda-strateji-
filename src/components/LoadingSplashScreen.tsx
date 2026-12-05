@@ -8,9 +8,9 @@ import {
   detectHardwareProfile,
   HardwareProfile,
   STRATEGY_LOADING_TIPS,
-} from '../engine/bootLoader';
-import { initSaveStorage } from '../engine/saveManager';
-import { initTimelapseArchiveStorage } from '../engine/timelapseArchive';
+} from '../services/bootLoader';
+import { initSaveStorage } from '../services/saveManager';
+import { initTimelapseArchiveStorage } from '../services/timelapseArchive';
 import { GeoCountryFeature } from '../engine/worldBuilder';
 import { Nation } from '../types/game';
 import { drawNationFlagOnCanvas } from '../map/nationFlagRenderer';

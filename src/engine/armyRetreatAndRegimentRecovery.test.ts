@@ -618,3 +618,97 @@ test('weekly AI consolidation preserves troops and leaves human and recovering a
   assert.equal(out.territories.P.ownArmies?.length, 2);
   assert.equal(out.territories.B.ownArmies?.length, 2);
 });
+
+test('beaten army in occupied Levant retreats via physical land hops to nearby safe Anatolia rear province (not distant capital) and rests until recovered', async () => {
+  const { evaluatePlayerAiCommander } = await import('./playerAiCommander');
+  const nations: Record<string, Nation> = {
+    TUR: mkFaz3Nation('TUR', { name: 'Osmanlı', manpower: 150000, capitalTerritoryId: 'EDIRNE' }),
+    MAM: mkFaz3Nation('MAM', { name: 'Memlük', manpower: 150000, capitalTerritoryId: 'KUDUS' }),
+  };
+  const territories: Record<string, Territory> = {
+    EDIRNE: mkFaz3Territory('EDIRNE', { ownerId: 'TUR', isCapital: true, garrison: 0, neighbors: ['ANKARA'], centroid: [26.5, 41.6] }),
+    ANKARA: mkFaz3Territory('ANKARA', { ownerId: 'TUR', garrison: 0, neighbors: ['EDIRNE', 'ADANA'], centroid: [32.8, 39.9] }),
+    ADANA: mkFaz3Territory('ADANA', { ownerId: 'TUR', garrison: 0, neighbors: ['ANKARA', 'HALEP'], centroid: [35.3, 37.0] }),
+    HALEP: mkFaz3Territory('HALEP', { ownerId: 'TUR', isOccupied: true, garrison: 0, neighbors: ['ADANA', 'BEYRUT'], centroid: [37.1, 36.2] }),
+    BEYRUT: mkFaz3Territory('BEYRUT', { ownerId: 'TUR', isOccupied: true, garrison: 0, neighbors: ['HALEP', 'KUDUS'], centroid: [35.5, 33.9] }),
+    KUDUS: mkFaz3Territory('KUDUS', { ownerId: 'MAM', isCapital: true, garrison: 1500, neighbors: ['BEYRUT'], centroid: [35.2, 31.8] }),
+  };
+  const war = {
+    id: 'w_levant', name: 'Osmanlı-Memlük Savaşı', attackerId: 'TUR', defenderId: 'MAM',
+    attackers: ['TUR'], defenders: ['MAM'], startedTick: 1, attackerWarScore: 20,
+    casualtiesAttacker: 0, casualtiesDefender: 0,
+  };
+
+  // 1. Retreating from battle at Kudüs (via occupied Beyrut) picks nearby safe homeland ADANA, NOT distant capital EDIRNE
+  const dest = findRetreatDestination({
+    ownerId: 'TUR', territories, nation: nations.TUR,
+    fromTerritoryId: 'BEYRUT', battleTerritoryId: 'KUDUS',
+  });
+  assert.equal(dest?.id, 'ADANA', 'Should pick nearby safe rear province ADANA instead of distant capital EDIRNE');
+
+  // 2. Physical land route marches step-by-step BEYRUT -> HALEP -> ADANA (never teleporting across sea)
+  const mv = createRetreatMovement({
+    beaten: { ownerId: 'TUR', troops: 2000, units: { infantry: 2000, armor: 0, airDrone: 0 }, originalTroops: 8000 },
+    destination: dest!,
+    fromTerritoryId: 'KUDUS',
+    id: 'mv_levant_ret',
+    territories,
+  });
+  assert.ok(mv);
+  assert.equal(mv.toTerritoryId, 'BEYRUT');
+  assert.deepEqual(mv.routeQueue, ['HALEP', 'ADANA']);
+  assert.equal(mv.finalDestinationId, 'ADANA');
+
+  // 3. Step through arrivals along occupied friendly BEYRUT -> HALEP -> ADANA; arrives intact & starts recovery in ADANA
+  let curTerrs = territories;
+  let curNations = nations;
+  let curMovements: ArmyMovement[] = [{ ...mv, progress: 99 }];
+  for (let step = 0; step < 3; step++) {
+    const out = computeGameTick({
+      tick: 10 + step, hour: 8, hoursStep: 4, speed: 1, gameMode: 'EMPIRES_1440',
+      playerNationId: 'TUR', nations: curNations, territories: curTerrs,
+      relations: {}, wars: [war], battles: [], movements: curMovements,
+      seaArmies: [], newsEvents: [], settings: { ...DEFAULT_GAME_SETTINGS, crisisFrequencyDays: 0 },
+    });
+    curTerrs = out.territories;
+    curNations = out.nations;
+    curMovements = out.movements.map((m) => ({ ...m, progress: 99 }));
+  }
+  assert.equal(curMovements.length, 0, 'Retreating army should finish its 3-hop land march in ADANA');
+  assert.equal(curTerrs.ADANA.garrison, 2000);
+  const restingStack = curTerrs.ADANA.ownArmies?.[0];
+  assert.ok(restingStack && (restingStack.recoverTargetTroops ?? 0) > restingStack.troops);
+
+  // 4. While recovering in ADANA, Player AI Commander lets the battered regiment rest instead of throwing it straight back into battle
+  const whileResting = evaluatePlayerAiCommander({
+    tick: 20, playerNationId: 'TUR', stance: 'AGGRESSIVE', nations: curNations,
+    territories: curTerrs, relations: {}, wars: [war], battles: [], movements: [],
+    seaArmies: [], navalFleets: [],
+  });
+  assert.equal(
+    whileResting?.newMovements.some((m) => m.fromTerritoryId === 'ADANA') ?? false,
+    false,
+    'Recovering regiment in safe rear province must rest until recovery finishes'
+  );
+
+  // 5. Once recovery finishes (recoverTargetTroops cleared), AI Commander automatically mobilizes the rested army back to the front!
+  const restedTerrs: Record<string, Territory> = {
+    ...curTerrs,
+    ADANA: {
+      ...curTerrs.ADANA,
+      garrison: 4600,
+      units: { infantry: 4600, armor: 0, airDrone: 0 },
+      ownArmies: [{ id: restingStack.id, name: 'Ricat Alayı', troops: 4600, units: { infantry: 4600, armor: 0, airDrone: 0 } }],
+    },
+  };
+  const afterRest = evaluatePlayerAiCommander({
+    tick: 26, playerNationId: 'TUR', stance: 'AGGRESSIVE', nations: curNations,
+    territories: restedTerrs, relations: {}, wars: [war], battles: [], movements: [],
+    seaArmies: [], navalFleets: [],
+  });
+  assert.ok(
+    afterRest?.newMovements.some((m) => m.fromTerritoryId === 'ADANA'),
+    'Once rested and recovered, the army should march back toward the war front'
+  );
+});
+

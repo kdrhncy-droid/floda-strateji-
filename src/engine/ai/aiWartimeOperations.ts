@@ -43,6 +43,11 @@ import {
   WartimeAiBatchResult,
   scaleUnitComp,
 } from './aiSharedUtils';
+import {
+  computeAiWartimeMobilizationLimits,
+  computeAiWartimePerFrontBatch,
+  selectAiWartimeLevyTargets,
+} from './aiMobilizationScale';
 
 /**
  * Evaluates active wartime operations for AI nations currently in a war.
@@ -403,11 +408,20 @@ export function evaluateWartimeAiOperations(params: {
     const activeTrainingProvCount = ownedProvs.filter(
       (p) => (p.recruitmentQueue?.length || 0) > 0
     ).length;
-    const maxConcurrentTraining = ownedProvs.length >= 8 ? 2 : 1;
     const minUnitGoldCost = calculateRecruitGoldCost('MIXED', 1000, actorNation);
+    const { maxConcurrentTraining, maxLevyFronts } =
+      computeAiWartimeMobilizationLimits({
+        provinceCount: ownedProvs.length,
+        activeTrainingProvCount,
+        treasury: actorNation.treasury,
+        manpower: actorNation.manpower,
+        minUnitGoldCost,
+        aiAggressiveness,
+      });
 
     if (
       activeTrainingProvCount < maxConcurrentTraining &&
+      maxLevyFronts > 0 &&
       actorNation.treasury >= minUnitGoldCost &&
       actorNation.manpower >= 1200
     ) {
@@ -431,20 +445,6 @@ export function evaluateWartimeAiOperations(params: {
           personalityLevyMult
       );
 
-      // Only large wealthy empires can queue a 2nd concurrent training province at once
-      const remainingQueueSlots = Math.max(
-        0,
-        maxConcurrentTraining - activeTrainingProvCount
-      );
-      const maxLevyFronts = Math.min(
-        remainingQueueSlots,
-        ownedProvs.length >= 8 &&
-          actorNation.treasury >= minUnitGoldCost * 4 &&
-          actorNation.manpower >= 10000
-          ? 2
-          : 1
-      );
-
       // Allow wartime AI to forward-mobilize & stage levies inside newly captured frontline cities (unrest < 75)
       const isEligibleForQueue = (p: Territory) =>
         !p.siege &&
@@ -455,33 +455,16 @@ export function evaluateWartimeAiOperations(params: {
 
       const unbesiegedThreatened = threatenedProvs.filter(isEligibleForQueue);
       const unbesiegedFrontline = frontlineProvs.filter(isEligibleForQueue);
-      const levyTargets: Territory[] = [];
-      const fallbackAllyLevyTarget =
-        ownedProvs.find(
-          (p) =>
-            isEligibleForQueue(p) &&
-            (p.isCapital || p.id === actorNation.capitalTerritoryId)
-        ) ||
-        ownedProvs.find((p) => isEligibleForQueue(p) && isTerritoryCoastal(p)) ||
-        ownedProvs.find(isEligibleForQueue);
-      const primaryTarget =
-        unbesiegedThreatened[0] &&
-        getProvinceThreatScore(unbesiegedThreatened[0]) > 3000
-          ? unbesiegedThreatened[0]
-          : [...unbesiegedFrontline].sort((a, b) => {
-              // Prioritize bolstering newly captured frontline spearhead cities that need garrison build-up
-              const occBonusA = a.isOccupied ? 4500 : 0;
-              const occBonusB = b.isOccupied ? 4500 : 0;
-              return b.garrison + occBonusB - (a.garrison + occBonusA);
-            })[0] ||
-            fallbackAllyLevyTarget;
-      if (primaryTarget && maxLevyFronts >= 1) levyTargets.push(primaryTarget);
-      if (maxLevyFronts > 1) {
-        const secondaryTarget = unbesiegedThreatened.find(
-          (p) => p.id !== primaryTarget?.id && p.garrison < 30000
-        );
-        if (secondaryTarget) levyTargets.push(secondaryTarget);
-      }
+      const levyTargets = selectAiWartimeLevyTargets({
+        maxLevyFronts,
+        unbesiegedThreatened,
+        unbesiegedFrontline,
+        ownedProvs,
+        capitalTerritoryId: actorNation.capitalTerritoryId,
+        isEligibleForQueue,
+        getProvinceThreatScore,
+        isCoastal: isTerritoryCoastal,
+      });
 
       for (const bolsterTarget of levyTargets) {
         const liveTarget = nextTerritories[bolsterTarget.id] || bolsterTarget;
@@ -504,9 +487,10 @@ export function evaluateWartimeAiOperations(params: {
         }
         const reserveFloor = liveTarget.isCapital ? 0 : 1200;
         const availableMp = Math.max(0, actorNation.manpower - reserveFloor);
-        const targetBatch = Math.min(
-          availableMp,
-          Math.max(1000, Math.round(baseLevyCap / levyTargets.length))
+        const targetBatch = computeAiWartimePerFrontBatch(
+          baseLevyCap,
+          levyTargets.length,
+          availableMp
         );
         const costPer1k = Math.max(
           100,
@@ -602,7 +586,7 @@ export function evaluateWartimeAiOperations(params: {
         const send = Math.max(0, Math.floor(p.garrison - reserve));
         if (send < 351) return [];
         const route = findArmyRouteAStar({ fromId: p.id, toId: target.id, moverNationId: actorId,
-          territories: nextTerritories, nations: nextNations, relations: nextRelations, wars });
+          territories: nextTerritories, nations: nextNations, relations: nextRelations, wars, navalFleets });
         return route.reachable && route.hops.length ? [{ p, send, route }] : [];
       }).sort((a, b) => a.route.hops.length - b.route.hops.length || b.send - a.send);
       // Several nearby detachments can jointly relieve a siege, but do not
@@ -642,7 +626,7 @@ export function evaluateWartimeAiOperations(params: {
         .sort((a, b) => b.garrison - a.garrison);
       for (const donor of candidates) {
         const route = findArmyRouteAStar({ fromId: donor.id, toId: emergencyTarget.id, moverNationId: actorId,
-          territories: nextTerritories, nations: nextNations, relations: nextRelations, wars });
+          territories: nextTerritories, nations: nextNations, relations: nextRelations, wars, navalFleets });
         if (!route.reachable || !route.hops.length) continue;
         const detachment = deductFromProvinceOwnArmy(donor, Math.round(donor.garrison * (emergencyTarget.ownerId === actorId ? 0.65 : 0.78)));
         if (!detachment.movedTroops) continue;
@@ -1114,6 +1098,7 @@ export function evaluateWartimeAiOperations(params: {
           nations: nextNations,
           relations: nextRelations,
           wars,
+          navalFleets,
           allowTargetWarDeclaration: false,
         });
 
@@ -1297,6 +1282,7 @@ export function evaluateWartimeAiOperations(params: {
                   nations: nextNations,
                   relations: nextRelations,
                   wars,
+                  navalFleets,
                   allowTargetWarDeclaration: false,
                 });
                 if (!route.reachable) {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { finalizeVerifiedAutoSave } from '../engine/saveManager';
+import { finalizeVerifiedAutoSave } from '../services/saveManager';
 import { useGameStore } from '../store/useGameStore';
 
 type GameState = ReturnType<typeof useGameStore.getState>;

@@ -346,7 +346,7 @@ export function computeIdeologyDiplomaticModifier(
   peer: Nation,
   gameMode: GameModeId
 ): IdeologyDiplomaticInfo {
-  if (gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512') {
+  if (gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512' || gameMode === 'EMPIRES_1683') {
     if (actor.stateReligion && peer.stateReligion) {
       if (actor.stateReligion === peer.stateReligion) {
         return {

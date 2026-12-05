@@ -446,7 +446,9 @@ export function validateAndPrepareOnlineSave(
           : baseNat.lastNuclearStrikeTick,
       modernizedArmyTier:
         typeof c.modernizedArmyTier === 'number' &&
-        [0, 1, 2, 3, 4].includes(c.modernizedArmyTier)
+        Number.isInteger(c.modernizedArmyTier) &&
+        c.modernizedArmyTier >= 0 &&
+        c.modernizedArmyTier <= 7
           ? c.modernizedArmyTier
           : baseNat.modernizedArmyTier,
       modernizedNavalTier:

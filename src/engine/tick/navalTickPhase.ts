@@ -358,8 +358,8 @@ export function runNavalTickPhase(ctx: TickContext): void {
       return {
         ...w,
         attackerWarScore: Math.max(
-          -100,
-          Math.min(100, w.attackerWarScore + (winnerIsAtt ? 8 : -8))
+          -99,
+          Math.min(99, w.attackerWarScore + (winnerIsAtt ? 8 : -8))
         ),
         casualtiesAttacker:
           w.casualtiesAttacker +

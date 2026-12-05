@@ -25,7 +25,6 @@ import {
   spendTechAdvantagePoint,
   TECH_ADVANTAGES,
 } from '../researchAndAdvantagesEngine';
-import { sound } from '../../utils/soundEngine';
 import { EmpireActionPatch } from './empireActionTypes';
 
 export function formEmpireDomain(params: {
@@ -120,8 +119,8 @@ export function formEmpireDomain(params: {
   const nextCompleted = Array.from(new Set([...completedEras, emp.id]));
   const shouldAdoptImperialIdentity = !emp.keepIdentity;
 
-  sound.playWarHorn();
   return {
+    soundCue: 'warHorn',
     nations: {
       ...nations,
       [playerNationId]: {
@@ -203,7 +202,6 @@ export function startResearchDomain(params: {
   const nextResearchQueue =
     existingQueue[0] === techId ? existingQueue.slice(1) : [];
 
-  sound.playClick();
   const penaltyNote =
     aot.penaltyPct > 0 || aot.singleBranchMultiplier > 1
       ? ` (${[
@@ -216,6 +214,7 @@ export function startResearchDomain(params: {
           .join(' + ')} maliyet: ${effectiveTotalCost} araştırma puanı)`
       : '';
   return {
+    soundCue: 'click',
     nations: {
       ...nations,
       [playerNationId]: {
@@ -277,8 +276,8 @@ export function startResearchRouteDomain(params: {
   const queuedIds = chain.slice(1).map((t) => t.id);
 
   if (p.activeResearch?.techId === firstTech.id) {
-    sound.playClick();
     return {
+      soundCue: 'click',
       nations: {
         ...nations,
         [playerNationId]: {
@@ -313,8 +312,8 @@ export function startResearchRouteDomain(params: {
     : 0;
   researchProgressByTech[firstTech.id] = resumedProgress;
 
-  sound.playClick();
   return {
+    soundCue: 'click',
     nations: {
       ...nations,
       [playerNationId]: {
@@ -342,8 +341,8 @@ export function clearResearchQueueDomain(params: {
   const { nations, playerNationId } = params;
   const p = nations[playerNationId];
   if (!p || !(p.researchQueue && p.researchQueue.length > 0)) return {};
-  sound.playClick();
   return {
+    soundCue: 'click',
     nations: {
       ...nations,
       [playerNationId]: {
@@ -428,8 +427,8 @@ export function toggleAutoResearchDomain(params: {
     }
   }
 
-  sound.playClick();
   return {
+    soundCue: 'click',
     nations: {
       ...nations,
       [playerNationId]: {
@@ -501,7 +500,6 @@ export function enactReformDomain(params: {
     };
   }
 
-  sound.playTreaty();
   let nextRelations: Record<string, DiplomaticRelation> | undefined;
   if (reformId === 'ref_imperial_diplomacy') {
     nextRelations = { ...relations };
@@ -521,6 +519,7 @@ export function enactReformDomain(params: {
   }
 
   return {
+    soundCue: 'treaty',
     nations: {
       ...nations,
       [playerNationId]: {
@@ -559,8 +558,8 @@ export function upgradeTechAdvantageDomain(params: {
     return { toastMessage: spent.error };
   }
 
-  sound.playTreaty();
   return {
+    soundCue: 'treaty',
     nations: {
       ...nations,
       [playerNationId]: spent.nation,
@@ -577,8 +576,8 @@ export function changeIdeologyDomain(params: {
   const { newIdeology, nations, playerNationId } = params;
   const p = nations[playerNationId];
   if (!p || p.ideology === newIdeology) return {};
-  sound.playTreaty();
   return {
+    soundCue: 'treaty',
     nations: {
       ...nations,
       [playerNationId]: { ...p, ideology: newIdeology },

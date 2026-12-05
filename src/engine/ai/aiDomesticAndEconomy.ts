@@ -1,4 +1,5 @@
 import { AI_ARMY_SOFT_TARGET, countAiLandArmies } from './armyConsolidation';
+import { computeAiPeacetimeMaxQueues } from './aiMobilizationScale';
 import {
   BUILDINGS,
   getNationModernizedTier,
@@ -986,8 +987,10 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
     (cnt, p) => cnt + ((p.recruitmentQueue?.length || 0) > 0 ? 1 : 0),
     0
   );
-  const maxConcurrentPeaceQueues =
-    actorNation.treasury >= 9000 ? 3 : actorNation.treasury >= 4200 ? 2 : 1;
+  const maxConcurrentPeaceQueues = computeAiPeacetimeMaxQueues(
+    ownedProvinces.length,
+    actorNation.treasury
+  );
   const peaceMinUnitCost = calculateRecruitGoldCost('MIXED', 1000, actorNation);
 
   if (

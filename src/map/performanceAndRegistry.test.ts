@@ -172,11 +172,11 @@ test('drawCachedNationFlagOnCanvas falls back safely in headless Node without th
 test('scenarioRegistry covers every GameModeId with period-authentic metadata', () => {
   const allModes: GameModeId[] = [
     'EMPIRES_1440',
+    'EMPIRES_1512',
+    'EMPIRES_1683',
+    'SICK_MAN_1876',
     'WW2_1934',
     'STANDARD_2026',
-    'GLOBAL_COALITION_CRISIS',
-    'ECONOMIC_HEGEMONY',
-    'SANDBOX_EMPIRE',
   ];
 
   for (const mode of allModes) {

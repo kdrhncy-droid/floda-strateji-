@@ -20,9 +20,9 @@ import {
   loadFeedbackDrafts,
   saveFeedbackDraft,
   validateFeedbackInput,
-} from '../../engine/feedbackStorage';
-import { detectHardwareProfile } from '../../engine/bootLoader';
-import { SAVE_SCHEMA_VERSION } from '../../engine/saveManager';
+} from '../../services/feedbackStorage';
+import { detectHardwareProfile } from '../../services/bootLoader';
+import { SAVE_SCHEMA_VERSION } from '../../services/saveManager';
 import { useAccessibleDialog } from '../../hooks/useAccessibleDialog';
 import { sound } from '../../utils/soundEngine';
 

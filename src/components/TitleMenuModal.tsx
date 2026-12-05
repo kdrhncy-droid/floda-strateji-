@@ -47,7 +47,7 @@ import {
   CRISIS_FREQUENCY_OPTIONS,
   GameSettings,
 } from '../engine/gameSettings';
-import { SaveSlotMetadata, SaveSlotRecord } from '../engine/saveManager';
+import { SaveSlotMetadata, SaveSlotRecord } from '../services/saveManager';
 import { NationFlagCanvasBadge } from '../map/nationFlagRenderer';
 import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
 import { TranslationKey } from '../i18n/translations';
@@ -417,6 +417,8 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                       ? '1440'
                       : activeScenarioDef.id === 'EMPIRES_1512'
                       ? '1512'
+                      : activeScenarioDef.id === 'EMPIRES_1683'
+                      ? '1683'
                       : activeScenarioDef.id === 'SICK_MAN_1876'
                       ? '1876'
                       : activeScenarioDef.id === 'WW2_1934'

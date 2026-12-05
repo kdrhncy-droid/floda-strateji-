@@ -39,6 +39,15 @@ export const GAME_MODES: {
     startingTension: 28,
   },
   {
+    id: 'EMPIRES_1683',
+    name: '1683: Viyana & Kutsal İttifak',
+    subtitle: '57 Devlet · II. Viyana Kuşatması & Barok İmparatorluklar',
+    description:
+      'IV. Mehmed Osmanlısı Viyana kapılarında: I. Leopold Avusturyası, III. Jan Sobieski Lehistanı, XIV. Louis Fransası, Çarlık Rusyası ve Çing Çini.',
+    startingGoldMultiplier: 1.2,
+    startingTension: 34,
+  },
+  {
     id: 'SICK_MAN_1876',
     name: '1876: Osmanlı’nın Hasta Adamı Yılları',
     subtitle: '93 Harbi Öncesi · Düyûn-ı Umûmiye & Balkan Buhranı',
@@ -64,33 +73,6 @@ export const GAME_MODES: {
       '2026 yılı tüm dünya ülkeleri, modern ekonomiler ve küresel sınırlarla tam dünya haritası senaryosu.',
     startingGoldMultiplier: 1.0,
     startingTension: 15,
-  },
-  {
-    id: 'GLOBAL_COALITION_CRISIS',
-    name: 'Küresel Koalisyon Savaşı',
-    subtitle: 'Yüksek Askeri Gerilim & Bloklaşma',
-    description:
-      'Dünya güçleri arasında diplomatik ilişkiler gergin başlar. Koalisyonlar ve sınır savaşları her an patlak verebilir.',
-    startingGoldMultiplier: 1.35,
-    startingTension: 55,
-  },
-  {
-    id: 'ECONOMIC_HEGEMONY',
-    name: 'Ekonomik Süper Güç',
-    subtitle: 'Ticaret Savaşları & Ambargo Odaklı',
-    description:
-      'Enflasyon, üretim binaları ve ticaret anlaşmalarının belirleyici olduğu ekonomik hegemonya mücadelesi.',
-    startingGoldMultiplier: 1.5,
-    startingTension: 10,
-  },
-  {
-    id: 'SANDBOX_EMPIRE',
-    name: 'Sandbox İmparatorluk',
-    subtitle: 'Serbest Kaynak & Hızlı Genişleme',
-    description:
-      'Yüksek hazine, insan gücü ve araştırma puanı ile kendi alternatif dünya haritanızı hızla şekillendirin.',
-    startingGoldMultiplier: 4.0,
-    startingTension: 5,
   },
 ];
 
@@ -435,8 +417,8 @@ export function getBuildingDisplayName(
   def: BuildingDefinition,
   gameMode: string = 'EMPIRES_1440'
 ): string {
-  if (gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512') {
-    return def.eraName1512 && gameMode === 'EMPIRES_1512'
+  if (gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512' || gameMode === 'EMPIRES_1683') {
+    return def.eraName1512 && (gameMode === 'EMPIRES_1512' || gameMode === 'EMPIRES_1683')
       ? def.eraName1512
       : def.eraName1440 || def.name;
   }

@@ -50,6 +50,7 @@ export const DivanCapitalSection: React.FC<DivanCapitalSectionProps> = ({
   const isImperialDivan =
     gameMode === "EMPIRES_1440" ||
     gameMode === "EMPIRES_1512" ||
+    gameMode === "EMPIRES_1683" ||
     gameMode === "SICK_MAN_1876";
 
   const ministers = [

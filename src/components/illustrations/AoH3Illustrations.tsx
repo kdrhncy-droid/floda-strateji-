@@ -815,6 +815,7 @@ export const UnitTypeIllustrationSvg: React.FC<{
   const isHistorical =
     modeId === 'EMPIRES_1440' ||
     modeId === 'EMPIRES_1512' ||
+    modeId === 'EMPIRES_1683' ||
     modeId === 'SICK_MAN_1876';
   const archetype =
     unitType === 'armor' ||

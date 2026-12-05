@@ -519,6 +519,8 @@ export function formatGameDate(
       ? 1440
       : modeId === 'EMPIRES_1512'
       ? 1512
+      : modeId === 'EMPIRES_1683'
+      ? 1683
       : modeId === 'SICK_MAN_1876'
       ? 1876
       : modeId === 'WW2_1934'

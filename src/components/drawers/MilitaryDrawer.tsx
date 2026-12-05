@@ -124,7 +124,9 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
   const modernizedTier = getNationModernizedTier(playerNation);
   const activeArmyGen = getArmyGenerationInfo(gameMode, modernizedTier);
   const generationList =
-    gameMode === "EMPIRES_1440" || gameMode === "EMPIRES_1512"
+    gameMode === "EMPIRES_1440" ||
+    gameMode === "EMPIRES_1512" ||
+    gameMode === "EMPIRES_1683"
       ? ARMY_GENERATIONS_1440
       : gameMode === "SICK_MAN_1876"
       ? ARMY_GENERATIONS_1876
@@ -268,6 +270,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           title:
             gameMode === "EMPIRES_1440" ||
             gameMode === "EMPIRES_1512" ||
+            gameMode === "EMPIRES_1683" ||
             gameMode === "SICK_MAN_1876"
               ? "Paşalar & Serdarlar Divanı"
               : "Komutanlar & Kurmay Heyeti",
@@ -333,6 +336,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
               label:
                 gameMode === "EMPIRES_1440" ||
                 gameMode === "EMPIRES_1512" ||
+                gameMode === "EMPIRES_1683" ||
                 gameMode === "SICK_MAN_1876"
                   ? "Paşalar"
                   : "Subay",
@@ -446,7 +450,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
 
       {militaryTab === "FORCES" && (
         <div className="text-[11px] text-[#d8cbb5] flex flex-wrap gap-x-3 gap-y-1" aria-label="Haritadaki ordu renkleri">
-          <span>Arka plan: ülke rengi</span><span className="text-amber-300">■ Seçili / ricat çerçevesi</span><span className="basis-full text-[#b8a990]">Sağ gösterge: sarı dolu = ikmal bağlantısı var; boş uyarı rengi = bağlantı kesik. Gri = ikmal bilgisi izlenmiyor. Kuşatma ilerlemesi eyalet panelindedir.</span>
+          <span>Arka plan: ülke rengi</span><span className="text-amber-300">■ Seçili / ricat çerçevesi</span><span className="basis-full text-[#b8a990]">Sağ sarı çubuk: ikmal göstergesi — bağlantı varken doludur; ikmal kesilirse gün geçtikçe yavaşça düşer ve açlıkta kırmızıya döner. Gri = izlenmiyor.</span>
         </div>
       )}
       {militaryTab === "FORCES" && (

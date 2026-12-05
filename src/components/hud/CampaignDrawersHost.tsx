@@ -1,0 +1,255 @@
+import { Suspense, lazy } from 'react';
+import type {
+  ActiveBattle,
+  ActiveWar,
+  AiCommanderDomainScope,
+  AiCommanderStance,
+  ArmyMovement,
+  BottomDrawerTab,
+  CampaignDifficulty,
+  DiplomaticRelation,
+  GameModeId,
+  Nation,
+  NavalFleet,
+  SeaArmy,
+  Territory,
+} from '../../types/game';
+import type { NationEconomyBreakdown } from '../../engine/simulationEngine';
+import type { GameStoreState } from '../../store/storeTypes';
+import type { ConstructionSelectionTarget } from '../drawers/drawerTypes';
+import { CommandDrawers } from '../CommandDrawers';
+
+const AoH3BattleOverviewModal = lazy(() =>
+  import('../AoH3BattleOverviewModal').then((m) => ({
+    default: m.AoH3BattleOverviewModal,
+  }))
+);
+
+export interface CampaignDrawersHostProps {
+  activeBattleOverviewTerritoryId: string | null;
+  activeTab: BottomDrawerTab;
+  openAdvantagesSignal: number;
+  playerNation: Nation;
+  playerNationId: string;
+  playerEconomy: NationEconomyBreakdown;
+  playerWorldRank: number;
+  selectedTerritory: Territory | null;
+  territories: Record<string, Territory>;
+  nations: Record<string, Nation>;
+  relations: Record<string, DiplomaticRelation>;
+  wars: ActiveWar[];
+  battles: ActiveBattle[];
+  movements: ArmyMovement[];
+  seaArmies: SeaArmy[];
+  selectedSeaArmyId: string | null;
+  navalFleets: NavalFleet[];
+  selectedNavalFleetId: string | null;
+  aiCommanderEnabled: boolean;
+  aiCommanderStance: AiCommanderStance;
+  aiCommanderScope: AiCommanderDomainScope;
+  selectedArmyStackId: string | null;
+  moveRatio: number;
+  activeConstructionSelection: ConstructionSelectionTarget;
+  fogOfWarEnabled: boolean;
+  tick: number;
+  gameMode: GameModeId;
+  campaignDifficulty: CampaignDifficulty;
+  onSetActiveTab: (tab: BottomDrawerTab) => void;
+  onChangeConstructionSelection: (selection: ConstructionSelectionTarget) => void;
+  onStartBatchMarch: () => void;
+  onFocusCoords: (coords: [number, number]) => void;
+  onInspectNation: (nationId: string) => void;
+  onOpenLegacyModal: () => void;
+  onOpenTechTreeModal: () => void;
+  onOpenPlayerInvestments: () => void;
+  actions: GameStoreState;
+}
+
+/** Lazy-mounts AoH3BattleOverviewModal and CommandDrawers inside a Suspense boundary. */
+export function CampaignDrawersHost({
+  activeBattleOverviewTerritoryId,
+  activeTab,
+  openAdvantagesSignal,
+  playerNation,
+  playerNationId,
+  playerEconomy,
+  playerWorldRank,
+  selectedTerritory,
+  territories,
+  nations,
+  relations,
+  wars,
+  battles,
+  movements,
+  seaArmies,
+  selectedSeaArmyId,
+  navalFleets,
+  selectedNavalFleetId,
+  aiCommanderEnabled,
+  aiCommanderStance,
+  aiCommanderScope,
+  selectedArmyStackId,
+  moveRatio,
+  activeConstructionSelection,
+  fogOfWarEnabled,
+  tick,
+  gameMode,
+  campaignDifficulty,
+  onSetActiveTab,
+  onChangeConstructionSelection,
+  onStartBatchMarch,
+  onFocusCoords,
+  onInspectNation,
+  onOpenLegacyModal,
+  onOpenTechTreeModal,
+  onOpenPlayerInvestments,
+  actions,
+}: CampaignDrawersHostProps) {
+  return (
+    <Suspense fallback={null}>
+      {activeBattleOverviewTerritoryId &&
+        territories[activeBattleOverviewTerritoryId] && (
+          <AoH3BattleOverviewModal
+            battle={battles.find(
+              (b) => b.territoryId === activeBattleOverviewTerritoryId
+            )}
+            siege={territories[activeBattleOverviewTerritoryId]?.siege}
+            territory={territories[activeBattleOverviewTerritoryId]}
+            playerNationId={playerNationId}
+            nations={nations}
+            tick={tick}
+            gameMode={gameMode}
+            onClose={() => actions.setActiveBattleOverviewTerritoryId(null)}
+            onApplyTacticalOrder={(tactic) =>
+              actions.applyTacticalOrder(activeBattleOverviewTerritoryId, tactic)
+            }
+          />
+        )}
+
+      {activeTab !== 'NONE' && (
+        <CommandDrawers
+          activeTab={activeTab}
+          onSetActiveTab={onSetActiveTab}
+          onClose={() => onSetActiveTab('NONE')}
+          openAdvantagesSignal={openAdvantagesSignal}
+          playerNation={playerNation}
+          playerEconomy={playerEconomy}
+          playerWorldRank={playerWorldRank}
+          selectedTerritory={selectedTerritory}
+          territories={territories}
+          nations={nations}
+          relations={relations}
+          wars={wars}
+          battles={battles}
+          movements={movements}
+          seaArmies={seaArmies}
+          selectedSeaArmyId={selectedSeaArmyId}
+          navalFleets={navalFleets}
+          selectedNavalFleetId={selectedNavalFleetId}
+          aiCommanderEnabled={aiCommanderEnabled}
+          aiCommanderStance={aiCommanderStance}
+          aiCommanderScope={aiCommanderScope}
+          selectedArmyStackId={selectedArmyStackId}
+          onSelectArmyStack={actions.setSelectedArmyStackId}
+          onMergeProvinceArmies={actions.mergeProvinceArmies}
+          onSplitProvinceArmy={actions.splitProvinceArmy}
+          moveRatio={moveRatio}
+          onSetMoveRatio={actions.setMoveRatio}
+          onStartArmyOrderMode={actions.setArmyOrderSourceId}
+          onSelectSeaArmy={(id) => {
+            actions.setSelectedSeaArmyId(id);
+            const fleet = seaArmies.find((s) => s.id === id);
+            if (fleet) {
+              onFocusCoords(fleet.coords);
+            }
+          }}
+          onStartSeaArmyOrder={(id) => {
+            actions.setSelectedSeaArmyId(id);
+            actions.setSeaArmyOrderSourceId(id);
+            const fleet = seaArmies.find((s) => s.id === id);
+            if (fleet) {
+              onFocusCoords(fleet.coords);
+            }
+          }}
+          onSelectNavalFleet={(id) => {
+            actions.setSelectedNavalFleetId(id);
+            const fleet = navalFleets.find((f) => f.id === id);
+            if (fleet) {
+              onFocusCoords(fleet.coords);
+            }
+          }}
+          onStartNavalFleetOrder={(id) => {
+            actions.setSelectedNavalFleetId(id);
+            actions.setNavalFleetOrderSourceId(id);
+            const fleet = navalFleets.find((f) => f.id === id);
+            if (fleet) {
+              onFocusCoords(fleet.coords);
+            }
+          }}
+          onBuildNavalShip={actions.buildNavalShip}
+          onModernizeNationalNavy={actions.modernizeNationalNavy}
+          onStartBatchMarch={onStartBatchMarch}
+          onGatherAllArmies={actions.gatherAllArmies}
+          onToggleAiCommander={actions.toggleAiCommander}
+          onSetAiCommanderStance={actions.setAiCommanderStance}
+          onSetAiCommanderScope={actions.setAiCommanderScope}
+          onExecuteArmyMove={actions.executeArmyMove}
+          onRecruitUnit={actions.recruitUnit}
+          onBatchRecruitUnits={actions.batchRecruitUnits}
+          onHireMercenary={actions.hireMercenary}
+          onRecruitOrAssignGeneral={actions.recruitOrAssignGeneral}
+          onUpgradeBuilding={actions.upgradeBuilding}
+          onInvestSpecialtyProduction={actions.investSpecialtyProduction}
+          activeConstructionSelection={activeConstructionSelection}
+          onChangeConstructionSelection={onChangeConstructionSelection}
+          onAssimilateTerritory={actions.assimilateTerritory}
+          onBatchAssimilate={actions.batchAssimilate}
+          onBatchStabilityFestival={actions.batchStabilityFestival}
+          onBatchUpgradeBuilding={actions.batchUpgradeBuilding}
+          onBatchBorderMobilization={actions.batchBorderMobilization}
+          onStartMissionary={actions.startMissionary}
+          onFormEmpire={actions.formEmpire}
+          onUpdateTaxRate={actions.updateTaxRate}
+          onUpdateBudget={actions.updateBudget}
+          onCentralBankIntervention={actions.centralBankIntervention}
+          onIssueWarBonds={actions.issueWarBonds}
+          onChangeIdeology={actions.changeIdeology}
+          onStartResearch={actions.startResearch}
+          onStartResearchRoute={actions.startResearchRoute}
+          onClearResearchQueue={actions.clearResearchQueue}
+          onCancelResearch={actions.cancelResearch}
+          onToggleAutoResearch={actions.toggleAutoResearch}
+          onUpgradeTechAdvantage={actions.upgradeTechAdvantage}
+          onUnlockCivilizationLegacy={actions.unlockCivilizationLegacy}
+          onInvestInProvinceEconomy={actions.investInProvinceEconomy}
+          onUpgradeNationalTaxInfrastructure={
+            actions.upgradeNationalTaxInfrastructure
+          }
+          onInvestInResearchAcademy={actions.investInResearchAcademy}
+          onOpenLegacyModal={onOpenLegacyModal}
+          onOpenFullScreenTechTree={onOpenTechTreeModal}
+          onOpenPlayerInvestments={onOpenPlayerInvestments}
+          onOpenAssimilationModal={() => actions.setShowAssimilationModal(true)}
+          onUnlockTech={actions.unlockTech}
+          onEnactReform={actions.enactReform}
+          onDiplomaticAction={actions.diplomaticAction}
+          onOfferLandPurchase={actions.offerLandPurchase}
+          onIssueProvinceUltimatum={actions.issueProvinceUltimatum}
+          onPeaceDeal={actions.peaceDeal}
+          onSelectTerritory={actions.selectTerritory}
+          onInspectNation={onInspectNation}
+          onOpenWarModal={actions.setActiveWarModalId}
+          onCallAllyToWar={actions.callAllyToWar}
+          fogOfWarEnabled={fogOfWarEnabled}
+          onModernizeNationalArmy={actions.modernizeNationalArmy}
+          onRaidEnemyTradeRoutes={actions.raidEnemyTradeRoutes}
+          onSiegeBombardment={actions.siegeBombardment}
+          onLaunchNuclearStrike={actions.launchNuclearStrike}
+          tick={tick}
+          gameMode={gameMode}
+          campaignDifficulty={campaignDifficulty}
+        />
+      )}
+    </Suspense>
+  );
+}

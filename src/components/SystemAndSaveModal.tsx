@@ -34,9 +34,9 @@ import {
   SaveSlotId,
   SaveSlotMetadata,
   SaveSlotRecord,
-} from '../engine/saveManager';
+} from '../services/saveManager';
 import { GameSettings } from '../engine/gameSettings';
-import { music, MUSIC_TRACKS } from '../engine/musicEngine';
+import { music, MUSIC_TRACKS } from '../services/musicEngine';
 import { PWAInstallButton } from './PWAInstallButton';
 import { CategorizedSettingsPanel } from './modals/CategorizedSettingsPanel';
 import { NationFlagCanvasBadge } from '../map/nationFlagRenderer';

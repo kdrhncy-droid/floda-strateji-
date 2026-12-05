@@ -108,7 +108,7 @@ export function resolveDynamicMoodTrack(
     return currentTrackId;
   }
 
-  return gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512'
+  return gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512' || gameMode === 'EMPIRES_1683'
     ? 'OSS_WESNOTH_LOYALISTS'
     : 'OSS_WESNOTH_KINGDOM';
 }

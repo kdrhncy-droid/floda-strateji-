@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { initSaveStorage } from '../engine/saveManager';
-import { initTimelapseArchiveStorage } from '../engine/timelapseArchive';
+import { initSaveStorage } from '../services/saveManager';
+import { initTimelapseArchiveStorage } from '../services/timelapseArchive';
 import { normalizeRoomCode } from '../multiplayer/protocol';
 import { useGameStore } from '../store/useGameStore';
 
@@ -21,6 +21,7 @@ export function useCampaignBootstrap(openMultiplayerLobby: (roomCode?: string) =
       if (
         modeParam === 'EMPIRES_1440' ||
         modeParam === 'EMPIRES_1512' ||
+        modeParam === 'EMPIRES_1683' ||
         modeParam === 'SICK_MAN_1876' ||
         modeParam === 'WW2_1934' ||
         modeParam === 'STANDARD_2026'

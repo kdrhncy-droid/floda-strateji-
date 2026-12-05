@@ -1,4 +1,5 @@
 import { drawArmyCounter } from './armyCounterRenderer';
+import { computeArmySupplyBarStatus } from './armySupplyStatus';
 import { RESOURCE_INFO } from '../../data/world2026Data';
 import {
   DiplomaticRelation,
@@ -9,10 +10,7 @@ import {
 } from '../../types/game';
 import { calculateProvinceDevelopment } from '../../engine/simulationEngine';
 import { TERRAIN_INFO } from '../../engine/core/terrainAndRulerHelpers';
-import {
-  computeSupplyMoraleAndCombatPenalty,
-  getTerritorySupplyGraceDays,
-} from '../../engine/supplyLineEngine';
+import { getTerritorySupplyGraceDays } from '../../engine/supplyLineEngine';
 import { formatTroopsShort } from '../../utils/formatters';
 import { getProvinceOwnArmies } from '../../engine/core/separateArmiesHelpers';
 import { addUnitCompositions } from '../../engine/core/unitHelpers';
@@ -225,11 +223,20 @@ export function drawProvinceSiegePlate(params: {
   ctx.translate(sx, siegeBadgeY);
   ctx.scale(unitScale, unitScale);
 
+  const siegeStationedUnsupplied = (t.stationedArmies || [])
+    .filter((s) => s.ownerId === siege.attackerId)
+    .reduce((max, s) => Math.max(max, s.unsuppliedDays || 0), 0);
+  const siegeSupplyBar = computeArmySupplyBarStatus(
+    siegeStationedUnsupplied,
+    getTerritorySupplyGraceDays(t)
+  );
   drawArmyCounter(ctx, {
     x: bx, y: by, width: plateW, height: plateH,
     nationId: siege.attackerId, flagCode: siegeAttacker?.flagCode || 'ORD',
     nationColor: siegeAttacker?.color || '#DC2626',
     text: formatTroopsShort(siege.attackerTroops, 1),
+    statusFraction: siegeSupplyBar.fraction,
+    statusColor: siegeSupplyBar.color,
   });
 
   // Crossed rifles / sabers siege crest badge directly above the besieging army plate
@@ -668,15 +675,16 @@ export function drawProvinceArmyPlates(params: {
         ctx.restore();
       }
 
-      const supplyProf = plate.unsuppliedDays > 0
-        ? computeSupplyMoraleAndCombatPenalty(plate.unsuppliedDays, getTerritorySupplyGraceDays(t))
-        : null;
+      const supplyBar = computeArmySupplyBarStatus(
+        plate.unsuppliedDays,
+        getTerritorySupplyGraceDays(t)
+      );
       drawArmyCounter(ctx, {
         x: bx, y: by, width: badgeW, height: badgeH,
         nationId: plate.ownerId, flagCode, nationColor: flagBaseColor, text: troopStr,
         highlighted: isStackHighlighted || (plate.isLocalGarrison && plate.isPlayer && pulseRatio > 0) || (isSelected && !selectedArmyStackId && stackIdx === 0),
-        statusFraction: !isRebelPlate && canSeeTroopCount && plate.troops > 0 ? (supplyProf ? 0 : 1) : undefined,
-        statusColor: supplyProf ? (supplyProf.status === 'STARVING' ? '#EF4444' : '#F59E0B') : '#d5ba42',
+        statusFraction: !isRebelPlate && canSeeTroopCount && plate.troops > 0 ? supplyBar.fraction : undefined,
+        statusColor: supplyBar.color,
       });
 
       if (showMultiStackPill) {

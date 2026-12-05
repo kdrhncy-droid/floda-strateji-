@@ -211,7 +211,7 @@ test('Step 2A: All 9 land units have distinct historical oil paintings and Caval
     'Every one of the 9 land unit classes must have its own distinct oil painting'
   );
 
-  for (const mode of ['EMPIRES_1440', 'EMPIRES_1512'] as const) {
+  for (const mode of ['EMPIRES_1440', 'EMPIRES_1512', 'EMPIRES_1683'] as const) {
     for (let tier = 0; tier <= 5; tier++) {
       assert.equal(isMechanizedArmorEra(mode, tier), false);
       for (const cav of ['armor', 'lightCavalry', 'heavyCavalry'] as const) {

@@ -407,6 +407,7 @@ const EXPECTED_TIER_YEARS_1440: Record<number, number> = {
   11: 1975,
   12: 2010,
 };
+const EXPECTED_TIER_YEARS_1683: Record<number, number> = { 1: 1683, 2: 1692, 3: 1705, 4: 1722, 5: 1745, 6: 1772, 7: 1805, 8: 1840, 9: 1876, 10: 1920, 11: 1968, 12: 2010 };
 
 const EXPECTED_TIER_YEARS_1934: Record<number, number> = {
   1: 1934,
@@ -579,20 +580,15 @@ export function calculateAheadOfTimePenalty(params: {
   const { tech, tick, gameMode } = params;
   const is1440 = gameMode === 'EMPIRES_1440';
   const is1512 = gameMode === 'EMPIRES_1512';
-  const isEarlyEmpire = is1440 || is1512;
+  const is1683 = gameMode === 'EMPIRES_1683';
+  const isEarlyEmpire = is1440 || is1512 || is1683;
   const is1876 = gameMode === 'SICK_MAN_1876';
   const is1934 = gameMode === 'WW2_1934';
-  const startYear = is1440
-    ? 1440
-    : is1512
-    ? 1512
-    : is1876
-    ? 1876
-    : is1934
-    ? 1934
-    : 2026;
+  const startYear = is1440 ? 1440 : is1512 ? 1512 : is1683 ? 1683 : is1876 ? 1876 : is1934 ? 1934 : 2026;
   const currentYear = startYear + Math.max(0, tick) / 365;
-  const yearTable = isEarlyEmpire
+  const yearTable = is1683
+    ? EXPECTED_TIER_YEARS_1683
+    : isEarlyEmpire
     ? EXPECTED_TIER_YEARS_1440
     : is1876
     ? EXPECTED_TIER_YEARS_1876
@@ -885,6 +881,8 @@ export function calculateNationResearchProfile(params: {
   const baseCap =
     gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512'
       ? 90
+      : gameMode === 'EMPIRES_1683'
+      ? 98
       : gameMode === 'SICK_MAN_1876'
       ? 105
       : 115;

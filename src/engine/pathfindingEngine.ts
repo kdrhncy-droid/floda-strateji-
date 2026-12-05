@@ -176,6 +176,7 @@ export function findArmyRouteAStar(params: {
               fromCoords: start.centroid,
               toCoords: goal.centroid,
               fromTerritory: start,
+              toTerritory: goal,
               moverNationId,
               navalFleets,
               wars,
@@ -282,6 +283,7 @@ export function findArmyRouteAStar(params: {
           fromCoords: curTerr.centroid,
           toCoords: nbTerr.centroid,
           fromTerritory: curTerr,
+          toTerritory: nbTerr,
           moverNationId,
           navalFleets,
           wars,
@@ -350,11 +352,12 @@ export function canCrossBySeaWithoutViolatingNeutralLand(params: {
     isNavalWarship = false,
   } = params;
 
-  if (navalFleets && navalFleets.length > 0) {
+  if (!isNavalWarship && navalFleets && navalFleets.length > 0) {
     const seaBlocker = findHostileSeaControlFleet({
       fromCoords,
       toCoords,
       fromTerritory: fromId ? territories[fromId] : null,
+      toTerritory: toId ? territories[toId] : null,
       moverNationId,
       navalFleets,
       wars,
@@ -445,8 +448,9 @@ export function canCrossBySeaWithoutViolatingNeutralLand(params: {
       return false;
     }
 
-    // Embarked land convoys cannot skim neutral non-allied coastlines; warships navigate open waters freely.
-    if (!isNavalWarship && perpDist <= 1.15) {
+    // Embarked land convoys cannot cut through neutral mainland territory,
+    // but narrow seas past small islands or distant coasts remain navigable.
+    if (!isNavalWarship && !t.id.startsWith('isl_') && perpDist <= 0.62) {
       const traversal = classifyTerritoryTraversal({
         terr: t,
         toId: toId || '',

@@ -273,6 +273,10 @@ export function evaluatePlayerAiCommander(
     terr: Territory,
     targetToExcludeId?: string
   ): number => {
+    const recoveringReserve = (terr.ownArmies || []).reduce(
+      (sum, st) => sum + ((st.recoverTargetTroops ?? 0) > st.troops ? st.troops : 0),
+      0
+    );
     const allEnemyNeighbors = terr.neighbors
       .map((nId) => workingTerritories[nId])
       .filter(
@@ -280,47 +284,44 @@ export function evaluatePlayerAiCommander(
           Boolean(nb && nb.ownerId !== playerNationId && enemyIds.has(nb.ownerId))
       );
 
-    if (allEnemyNeighbors.length === 0) {
-      return 0;
-    }
+    if (allEnemyNeighbors.length === 0) return recoveringReserve;
 
     if (stance === 'DEFENSIVE') {
       const maxAdjEnemyGarrison = allEnemyNeighbors.reduce(
         (maxG, nb) => Math.max(maxG, nb.garrison || 0),
         0
       );
-      if (maxAdjEnemyGarrison <= 0) return 0;
-      return terr.isCapital
-        ? stanceProfile.capitalReserve
-        : stanceProfile.borderReserve;
+      if (maxAdjEnemyGarrison <= 0) return recoveringReserve;
+      return Math.max(
+        recoveringReserve,
+        terr.isCapital ? stanceProfile.capitalReserve : stanceProfile.borderReserve
+      );
     }
 
     const otherEnemyNeighbors = targetToExcludeId
       ? allEnemyNeighbors.filter((nb) => nb.id !== targetToExcludeId)
       : allEnemyNeighbors;
 
-    if (otherEnemyNeighbors.length === 0) {
-      return 0;
-    }
+    if (otherEnemyNeighbors.length === 0) return recoveringReserve;
 
     const maxOtherEnemyGarrison = otherEnemyNeighbors.reduce(
       (maxG, nb) => Math.max(maxG, nb.garrison || 0),
       0
     );
 
-    // Never leave phantom soldiers behind against empty (0-garrison) enemy provinces!
-    if (maxOtherEnemyGarrison <= 0) {
-      return 0;
-    }
+    if (maxOtherEnemyGarrison <= 0) return recoveringReserve;
 
     const baseReserve = terr.isCapital
       ? stanceProfile.capitalReserve
       : stanceProfile.borderReserve;
 
-    if (baseReserve <= 0) return 0;
+    if (baseReserve <= 0) return recoveringReserve;
 
     const flankFactor = stance === 'AGGRESSIVE' ? 0.25 : 0.45;
-    return Math.min(baseReserve, Math.round(maxOtherEnemyGarrison * flankFactor));
+    return Math.max(
+      recoveringReserve,
+      Math.min(baseReserve, Math.round(maxOtherEnemyGarrison * flankFactor))
+    );
   };
 
   const canProvideReinforcement = (terr: Territory): boolean => {
@@ -512,7 +513,7 @@ export function evaluatePlayerAiCommander(
         territories: workingTerritories,
         nations,
         relations,
-        wars,
+        wars, navalFleets,
         allowTargetWarDeclaration: false,
       });
       if (!route.reachable || route.hops.length === 0) continue;
@@ -1042,13 +1043,13 @@ export function evaluatePlayerAiCommander(
           if (primaryEnemyIds.has(nb.ownerId)) return true;
           return nb.garrison > 0 || primaryEnemyRemainingProvinces.length === 0;
         });
-        return !touchesRelevantEnemy && t.garrison >= stanceProfile.rearThreshold;
+        return !touchesRelevantEnemy && t.garrison - getReserveForProvince(t) >= stanceProfile.rearThreshold;
       })
       .sort((a, b) => b.garrison - a.garrison);
 
     for (const rear of idleInteriorReserves.slice(0, stance === 'AGGRESSIVE' ? 5 : 4)) {
       if (newMovements.length >= stanceProfile.maxTotalMoves) break;
-      const moveTroops = Math.floor(rear.garrison);
+      const moveTroops = Math.floor(rear.garrison - getReserveForProvince(rear));
       if (moveTroops < MIN_AI_MARCH_TROOPS) continue;
 
       // First try: during Mop-Up or when rear army is strong, route directly onto the nearest PRIMARY enemy province via A*!
@@ -1076,7 +1077,7 @@ export function evaluatePlayerAiCommander(
             territories: workingTerritories,
             nations,
             relations,
-            wars,
+            wars, navalFleets,
             allowTargetWarDeclaration: false,
           });
           if (routeToEnemy.reachable && routeToEnemy.hops.length > 0) {
@@ -1112,7 +1113,7 @@ export function evaluatePlayerAiCommander(
             territories: workingTerritories,
             nations,
             relations,
-            wars,
+            wars, navalFleets,
             allowTargetWarDeclaration: false,
           });
           if (route.reachable && route.hops.length > 0) {
@@ -1154,7 +1155,7 @@ export function evaluatePlayerAiCommander(
                 territories: workingTerritories,
                 nations,
                 relations,
-                wars,
+                wars, navalFleets,
               })
           )
           .sort(
@@ -1199,7 +1200,7 @@ export function evaluatePlayerAiCommander(
             territories: workingTerritories,
             nations,
             relations,
-            wars,
+            wars, navalFleets,
             allowTargetWarDeclaration: false,
           });
           if (portRoute.reachable && portRoute.hops.length > 0) {
@@ -1274,7 +1275,7 @@ export function evaluatePlayerAiCommander(
           territories: workingTerritories,
           nations,
           relations,
-          wars,
+          wars, navalFleets,
           allowTargetWarDeclaration: false,
         });
         if (rt.reachable && rt.hops.length > 0) {
@@ -1299,7 +1300,7 @@ export function evaluatePlayerAiCommander(
             territories: workingTerritories,
             nations,
             relations,
-            wars,
+            wars, navalFleets,
             allowTargetWarDeclaration: false,
           });
           if (rt.reachable && rt.hops.length > 0) {
@@ -1387,7 +1388,7 @@ export function evaluatePlayerAiCommander(
                 territories: workingTerritories,
                 nations,
                 relations,
-                wars,
+                wars, navalFleets,
               })
             );
           })

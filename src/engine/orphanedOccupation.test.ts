@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { repairOrphanedOccupations } from './core/orphanedOccupation';
-import { hydrateSavedPayload, type SaveGamePayload } from './saveManager';
+import { hydrateSavedPayload, type SaveGamePayload } from '../services/saveManager';
 import { mkFaz3Nation, mkFaz3Territory } from '../testHelpers/mockWorldFactories';
 import type { ActiveWar } from '../types/game';
 

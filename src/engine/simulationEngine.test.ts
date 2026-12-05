@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { formatGameDate } from './simulationEngine';
 import { computeGameTick } from './tickEngine';
-import { hydrateSavedPayload } from './saveManager';
-import type { SaveGamePayload } from './saveManager';
+import { hydrateSavedPayload } from '../services/saveManager';
+import type { SaveGamePayload } from '../services/saveManager';
 import { initializeWorld2026 } from './worldBuilder';
 import { DEFAULT_GAME_SETTINGS } from './gameSettings';
 import { useGameStore } from '../store/useGameStore';
@@ -562,7 +562,7 @@ test('armyInterpolation produces smooth 60 FPS sub-tick positions and freezes cl
 
 test('bootLoader classifies device hardware tiers and computes monotonic stage progress', async () => {
   const { detectHardwareProfile, computeBootProgress, BOOT_STAGES } = await import(
-    './bootLoader'
+    '../services/bootLoader'
   );
 
   const high = detectHardwareProfile({ cores: 8, memoryGb: 16, dpr: 2 });
@@ -595,7 +595,7 @@ test('feedbackStorage enforces strict validation and formats offline report & ma
     buildFeedbackDiagnostics,
     formatFeedbackReport,
     buildFeedbackMailtoHref,
-  } = await import('./feedbackStorage');
+  } = await import('../services/feedbackStorage');
 
   assert.equal(validateFeedbackInput('', 'Yeterince uzun açıklama metni').valid, false);
   assert.equal(validateFeedbackInput('Başlık', 'kısa').valid, false);
@@ -641,7 +641,7 @@ test('saveManager v6 validates checksums, migrates legacy saves, and preserves r
     hasRollbackBackup,
     restoreRollbackBackup,
     deleteSaveSlot,
-  } = await import('./saveManager');
+  } = await import('../services/saveManager');
 
   const st = useGameStore.getState();
   const basePayload: SaveGamePayload = {

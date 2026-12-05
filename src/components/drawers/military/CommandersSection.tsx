@@ -29,6 +29,7 @@ export const CommandersSection: React.FC<CommandersSectionProps> = ({
           <span>
             {gameMode === "EMPIRES_1440" ||
             gameMode === "EMPIRES_1512" ||
+            gameMode === "EMPIRES_1683" ||
             gameMode === "SICK_MAN_1876"
               ? "Paşalar & Serdarlar Divanı"
               : "Komutanlar & Kurmay Heyeti"}
@@ -129,6 +130,7 @@ export const CommandersSection: React.FC<CommandersSectionProps> = ({
                     <span>
                       {gameMode === "EMPIRES_1440" ||
                       gameMode === "EMPIRES_1512" ||
+                      gameMode === "EMPIRES_1683" ||
                       gameMode === "SICK_MAN_1876"
                         ? "Serdar Ata"
                         : "Başkomutan Ata"}

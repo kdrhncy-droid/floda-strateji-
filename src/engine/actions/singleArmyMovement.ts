@@ -10,7 +10,6 @@ import {
   WarAnnouncement,
   WorldNewsEvent
 } from '../../types/game';
-import { sound } from '../../utils/soundEngine';
 import { evaluateWartimeAiOperations } from '../aiAndRebellionEngine';
 import {
   evaluateWorldCoalitionAt100AE,
@@ -164,8 +163,8 @@ export function executeArmyMoveDomain(params: {
       const seaRoute = findNavalSeaRoute({ fromCoords: start, toCoords: end, fromId, toId: port.id, moverNationId: playerNationId, territories, nations, relations, wars });
       if (!seaRoute?.length) continue;
       let previous = start;
-      const blocked = seaRoute.some((point) => {
-        const enemy = findHostileSeaControlFleet({ fromCoords: previous, toCoords: point, moverNationId: playerNationId, navalFleets, wars });
+      const blocked = seaRoute.some((point, idx) => {
+        const enemy = findHostileSeaControlFleet({ fromCoords: previous, toCoords: point, toTerritory: idx === seaRoute.length - 1 ? port : null, moverNationId: playerNationId, navalFleets, wars });
         previous = point;
         return Boolean(enemy);
       });
@@ -257,6 +256,7 @@ export function executeArmyMoveDomain(params: {
   let nextNews = newsEvents;
   let toast: string | undefined;
   let warAnnouncement: WarAnnouncement | undefined;
+  let soundCue: EmpireActionPatch['soundCue'] = 'march';
 
   if (
     isForeign &&
@@ -330,13 +330,12 @@ export function executeArmyMoveDomain(params: {
       },
       ...newsEvents.slice(0, 39),
     ];
-    sound.playWarDrum();
+    soundCue = 'warDrum';
     toast =
       defAllyNames.length > 0
         ? `${targetNation?.name} hedefine hareket başladı! Savunma Paktı (${defAllyNames.join(', ')}) savaşa dahil oldu!`
         : `${targetNation?.name} hedefine hareket başlatıldı ve savaş ilan edildi!`;
   } else {
-    sound.playMarch();
     if (route.hops.length > 1) {
       toast = `Ordu ${route.hops.length} eyaletlik güzergâh üzerinden ${toT.name} hedefine harekete geçti!`;
     }
@@ -539,6 +538,7 @@ export function executeArmyMoveDomain(params: {
     ...(speed === 0 ? { speed: 1 as SpeedLevel } : {}),
     ...(warAnnouncement ? { warAnnouncement } : {}),
     ...(toast ? { toastMessage: toast } : {}),
+    soundCue,
   };
 }
 

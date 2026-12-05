@@ -24,6 +24,8 @@ export function getGameYearForTick(
       ? 1440
       : gameMode === 'EMPIRES_1512'
       ? 1512
+      : gameMode === 'EMPIRES_1683'
+      ? 1683
       : gameMode === 'SICK_MAN_1876'
       ? 1876
       : gameMode === 'WW2_1934'
@@ -620,20 +622,22 @@ export function projectTimelapseToWorldState(
 const VALID_GAME_MODE_IDS: ReadonlySet<string> = new Set<GameModeId>([
   'EMPIRES_1440',
   'EMPIRES_1512',
+  'EMPIRES_1683',
   'SICK_MAN_1876',
   'WW2_1934',
   'STANDARD_2026',
-  'GLOBAL_COALITION_CRISIS',
-  'ECONOMIC_HEGEMONY',
-  'SANDBOX_EMPIRE',
 ]);
 
 export function validateCampaignTimelapse(raw: unknown): CampaignTimelapse | null {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Partial<CampaignTimelapse>;
+  const rawMode: string = typeof obj.gameMode === 'string' ? obj.gameMode : '';
+  const mappedMode =
+    rawMode === 'GLOBAL_COALITION_CRISIS' || rawMode === 'ECONOMIC_HEGEMONY' || rawMode === 'SANDBOX_EMPIRE'
+      ? 'STANDARD_2026'
+      : rawMode;
   if (
-    typeof obj.gameMode !== 'string' ||
-    !VALID_GAME_MODE_IDS.has(obj.gameMode) ||
+    !VALID_GAME_MODE_IDS.has(mappedMode) ||
     typeof obj.playerNationId !== 'string' ||
     !obj.initialOwners ||
     typeof obj.initialOwners !== 'object' ||
@@ -644,6 +648,7 @@ export function validateCampaignTimelapse(raw: unknown): CampaignTimelapse | nul
   ) {
     return null;
   }
+  const normalizedGameMode = mappedMode as GameModeId;
 
   const validFrames: TimelapseDeltaFrame[] = [];
   for (let i = 0; i < obj.frames.length; i++) {
@@ -656,11 +661,11 @@ export function validateCampaignTimelapse(raw: unknown): CampaignTimelapse | nul
       tick: Number.isFinite(f.tick) ? Math.max(0, f.tick) : 0,
       year: Number.isFinite(f.year)
         ? f.year
-        : getGameYearForTick(f.tick || 0, obj.gameMode),
+        : getGameYearForTick(f.tick || 0, normalizedGameMode),
       dateStr:
         typeof f.dateStr === 'string' && f.dateStr
           ? f.dateStr
-          : formatGameDate(f.tick || 0, obj.gameMode),
+          : formatGameDate(f.tick || 0, normalizedGameMode),
       ownerDeltas: { ...f.ownerDeltas },
       ...(f.nationUpdates && typeof f.nationUpdates === 'object'
         ? { nationUpdates: { ...f.nationUpdates } }
@@ -690,11 +695,11 @@ export function validateCampaignTimelapse(raw: unknown): CampaignTimelapse | nul
           tick: Number.isFinite(m.tick) ? Math.max(0, m.tick) : 0,
           year: Number.isFinite(m.year)
             ? m.year
-            : getGameYearForTick(m.tick || 0, obj.gameMode!),
+            : getGameYearForTick(m.tick || 0, normalizedGameMode),
           dateStr:
             typeof m.dateStr === 'string'
               ? m.dateStr
-              : formatGameDate(m.tick || 0, obj.gameMode!),
+              : formatGameDate(m.tick || 0, normalizedGameMode),
           title: sanitizeMilestoneTitle(m.title),
           type: m.type || 'WAR',
         }))
@@ -709,7 +714,7 @@ export function validateCampaignTimelapse(raw: unknown): CampaignTimelapse | nul
       typeof obj.id === 'string' && obj.id
         ? obj.id
         : `tl_imp_${Date.now().toString(36)}`,
-    gameMode: obj.gameMode,
+    gameMode: normalizedGameMode,
     playerNationId: obj.playerNationId,
     playerNationName:
       typeof obj.playerNationName === 'string' && obj.playerNationName

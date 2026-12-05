@@ -4,6 +4,7 @@ import { computeCompletedRiseEraBonuses } from '../simulationEngine';
 import { computeCivilizationLegacyModifiers } from '../civilizationLegacyEngine';
 import { computeTechAdvantageModifiers } from '../researchAndAdvantagesEngine';
 import { addUnitCompositions } from '../core/unitHelpers';
+import type { UnitComposition } from '../../types/game';
 import type { TickContext } from './tickContext';
 
 /**
@@ -20,6 +21,14 @@ export function runDailyProvinceQueuesPhase(ctx: TickContext): void {
     string,
     ReturnType<typeof computeCivilizationLegacyModifiers> | null
   >();
+  const pendingSpawnDeliveries: Array<{
+    fromTerritoryName: string;
+    ownerId: string;
+    spawnTerritoryId: string;
+    troops: number;
+    units: UnitComposition;
+    label: string;
+  }> = [];
 
   for (const t of Object.values(ctx.nextTerritories)) {
     if (!t) continue;
@@ -177,17 +186,38 @@ export function runDailyProvinceQueuesPhase(ctx: TickContext): void {
       };
       const nextDays = activeRecruit.progressDays + 1;
       if (nextDays >= activeRecruit.totalDays) {
-        nextGarrison += activeRecruit.troops;
-        curUnits = addUnitCompositions(curUnits, activeRecruit.units);
-        nextUnits = curUnits;
+        const rallyId = activeRecruit.spawnTerritoryId;
+        const rallyTarget =
+          rallyId && rallyId !== t.id ? ctx.nextTerritories[rallyId] : undefined;
+        const canDeliverToRally = Boolean(
+          rallyTarget &&
+            rallyTarget.ownerId === t.ownerId &&
+            !rallyTarget.isOccupied &&
+            !rallyTarget.rebelHeld
+        );
+
+        if (canDeliverToRally && rallyId) {
+          pendingSpawnDeliveries.push({
+            fromTerritoryName: t.name,
+            ownerId: t.ownerId,
+            spawnTerritoryId: rallyId,
+            troops: activeRecruit.troops,
+            units: activeRecruit.units,
+            label: activeRecruit.label,
+          });
+        } else {
+          nextGarrison += activeRecruit.troops;
+          curUnits = addUnitCompositions(curUnits, activeRecruit.units);
+          nextUnits = curUnits;
+          if (t.ownerId === playerNationId) {
+            ctx.sounds.push('RECRUIT');
+            ctx.toasts.push(
+              `${t.name}: +${activeRecruit.troops.toLocaleString('tr-TR')} ${activeRecruit.label} eğitimini tamamlayıp garnizona katıldı!`
+            );
+          }
+        }
         nextRecruitQueue = waitingRecruit;
         tModified = true;
-        if (t.ownerId === playerNationId) {
-          ctx.sounds.push('RECRUIT');
-          ctx.toasts.push(
-            `${t.name}: +${activeRecruit.troops.toLocaleString('tr-TR')} ${activeRecruit.label} eğitimini tamamlayıp garnizona katıldı!`
-          );
-        }
       } else {
         nextRecruitQueue = [
           { ...activeRecruit, progressDays: nextDays },
@@ -284,6 +314,34 @@ export function runDailyProvinceQueuesPhase(ctx: TickContext): void {
         religion: nextReligion,
         missionary: nextMissionary,
       });
+    }
+  }
+
+  for (const delivery of pendingSpawnDeliveries) {
+    const rallyTerr = ctx.nextTerritories[delivery.spawnTerritoryId];
+    if (
+      !rallyTerr ||
+      rallyTerr.ownerId !== delivery.ownerId ||
+      rallyTerr.isOccupied ||
+      rallyTerr.rebelHeld
+    ) {
+      continue;
+    }
+    const baseUnits: UnitComposition = rallyTerr.units || {
+      infantry: rallyTerr.garrison,
+      armor: 0,
+      airDrone: 0,
+    };
+    ctx.writeTerritory(rallyTerr.id, {
+      ...rallyTerr,
+      garrison: rallyTerr.garrison + delivery.troops,
+      units: addUnitCompositions(baseUnits, delivery.units),
+    });
+    if (delivery.ownerId === playerNationId) {
+      ctx.sounds.push('RECRUIT');
+      ctx.toasts.push(
+        `${delivery.fromTerritoryName} eğitimi tamamlandı: +${delivery.troops.toLocaleString('tr-TR')} ${delivery.label} → ${rallyTerr.name} eyaletinde konuşlandı!`
+      );
     }
   }
 }

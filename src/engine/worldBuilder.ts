@@ -111,9 +111,7 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
     const isSuperPower = seed.baseGdp >= 500;
     const isMajorPower = seed.baseGdp >= 180;
     const isRegionalPower = seed.baseGdp >= 75;
-    const totalCountryGarrison = Math.round(
-      seed.garrison * (modeId === 'SANDBOX_EMPIRE' ? 1.5 : 1)
-    );
+    const totalCountryGarrison = Math.round(seed.garrison);
     const startingUnlockedTechs = isSuperPower
       ? ['eco_1', 'sci_1']
       : isMajorPower || isRegionalPower
@@ -136,19 +134,13 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
       capitalTerritoryId: cf.id,
       ideology: seed.ideology,
       treasury: Math.round(
-        seed.treasury *
-          mode.startingGoldMultiplier *
-          (modeId === 'SANDBOX_EMPIRE' ? 1 : 0.72)
+        seed.treasury * mode.startingGoldMultiplier * 0.72
       ),
-      manpower: Math.round(
-        seed.manpower * (modeId === 'SANDBOX_EMPIRE' ? 2.0 : 0.58)
-      ),
+      manpower: Math.round(seed.manpower * 0.58),
       stability: 78,
       inflation: 4.2,
-      researchPoints:
-        modeId === 'SANDBOX_EMPIRE' ? 400 : isSuperPower ? 24 : isMajorPower ? 18 : 10,
-      legacyPoints:
-        modeId === 'SANDBOX_EMPIRE' ? 180 : isSuperPower ? 58 : isMajorPower ? 38 : 24,
+      researchPoints: isSuperPower ? 24 : isMajorPower ? 18 : 10,
+      legacyPoints: isSuperPower ? 58 : isMajorPower ? 38 : 24,
       civilizationLegacies: isSuperPower
         ? { EFFICIENT_INFRASTRUCTURE: 2, INNOVATION_HUBS: 1 }
         : isMajorPower
@@ -173,7 +165,7 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
       enactedReforms: [],
       recruitedGeneralIds: cf.id === '792' ? ['cmd_mete', 'cmd_selim'] : [],
       activeGeneralId: cf.id === '792' ? 'cmd_mete' : null,
-      clanInfluence: modeId === 'SANDBOX_EMPIRE' ? 350 : isMajorPower ? 140 : 90,
+      clanInfluence: isMajorPower ? 140 : 90,
       bannerCalledLordIds: [],
       formedEmpireId: null,
       vassalOf: null,

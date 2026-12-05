@@ -23,6 +23,7 @@ import {
 } from '../../types/game';
 import { NationEconomyBreakdown } from '../../engine/simulationEngine';
 import {
+  BatchCustomUnitCounts,
   BatchRecruitScope,
   BatchRecruitUnitMode,
   SpecialtyProductionId,
@@ -92,7 +93,9 @@ export interface CommandDrawersProps {
     scope: BatchRecruitScope,
     unitMode?: BatchRecruitUnitMode,
     territoryId?: string,
-    roundsPerCity?: number
+    roundsPerCity?: number,
+    spawnTerritoryId?: string,
+    customUnitCounts?: BatchCustomUnitCounts
   ) => void;
   onHireMercenary?: (
     territoryId: string,

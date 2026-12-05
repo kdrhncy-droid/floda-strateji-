@@ -24,7 +24,7 @@ test('starting hostility is reduced by 50 points without changing other relation
 });
 
 test('all scenarios initialize with softened negative relations', () => {
-  const modes: GameModeId[] = ['EMPIRES_1440', 'EMPIRES_1512', 'SICK_MAN_1876', 'WW2_1934', 'STANDARD_2026', 'GLOBAL_COALITION_CRISIS', 'ECONOMIC_HEGEMONY', 'SANDBOX_EMPIRE'];
+  const modes: GameModeId[] = ['EMPIRES_1440', 'EMPIRES_1512', 'EMPIRES_1683', 'SICK_MAN_1876', 'WW2_1934', 'STANDARD_2026'];
   for (const mode of modes) {
     const world = initializeWorld2026(mode);
     for (const nation of Object.values(world.nations)) {

@@ -14,6 +14,8 @@ import {
 } from '../../types/game';
 import { formatGameDate } from '../simulationEngine';
 
+export type DomainSoundCue = 'treaty' | 'click' | 'warHorn' | 'warDrum' | 'coin' | 'defeat' | 'victory';
+
 export interface DomainActionPatch {
   nations?: Record<string, Nation>;
   territories?: Record<string, Territory>;
@@ -26,6 +28,7 @@ export interface DomainActionPatch {
   startEnvoy?: Omit<DiplomaticEnvoy, 'id' | 'startedTick'>;
   warAnnouncement?: WarAnnouncement;
   postPeaceAssimilationPrompt?: PostPeaceAssimilationPrompt;
+  soundCue?: DomainSoundCue;
   toast?: string;
 }
 

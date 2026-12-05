@@ -197,6 +197,7 @@ export const UnitTreeSection: React.FC<UnitTreeSectionProps> = ({
               rowLabel:
                 gameMode === "EMPIRES_1440" ||
                 gameMode === "EMPIRES_1512" ||
+                gameMode === "EMPIRES_1683" ||
                 gameMode === "SICK_MAN_1876"
                   ? "2. Hat · Topçu & Kuşatma"
                   : gameMode === "WW2_1934"

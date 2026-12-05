@@ -12,7 +12,7 @@ import {
   getNormalizedProvinceShares,
 } from './polygonSubdivider';
 import { EMPIRES_1440_DEFS } from './scenario1440Builder';
-import { MUSIC_TRACKS } from './musicEngine';
+import { MUSIC_TRACKS } from '../services/musicEngine';
 import { buildSeedForFeature } from '../data/world2026Data';
 import {
   getNationTag,
@@ -23,7 +23,7 @@ import {
   HISTORICAL_DYNASTIES_1440,
   MODERN_2026_FIRST_NAMES,
 } from '../data/historicalDynasties';
-import { hydrateSavedPayload } from './saveManager';
+import { hydrateSavedPayload } from '../services/saveManager';
 import {
   cleanNationName,
   cleanProvinceName,

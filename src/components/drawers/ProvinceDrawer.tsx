@@ -253,6 +253,7 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
                       <span className="ml-1.5 rounded border border-[#cbd5e1]/40 px-1 py-px text-[9.5px] font-semibold uppercase tracking-wide text-[#cbd5e1]">
                         {gameMode === "EMPIRES_1440" ||
                         gameMode === "EMPIRES_1512" ||
+                        gameMode === "EMPIRES_1683" ||
                         gameMode === "SICK_MAN_1876"
                           ? "Sancak"
                           : "İlçe"}
@@ -1178,7 +1179,9 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
                           className="min-h-[42px] px-3 py-2 rounded-xl bg-[#221a12] hover:bg-[#2c2217] border border-[#caa15a]/45 text-left transition-colors cursor-pointer"
                         >
                           <div className="text-xs font-bold text-[#f3ead7]">
-                            {gameMode === "EMPIRES_1440"
+                            {gameMode === "EMPIRES_1440" ||
+                            gameMode === "EMPIRES_1512" ||
+                            gameMode === "EMPIRES_1683"
                               ? "Darbzen Topçu Ateşi"
                               : "Topçu Bombardımanı"}
                           </div>
@@ -1197,7 +1200,9 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
                           className="min-h-[42px] px-3 py-2 rounded-xl bg-[#221a12] hover:bg-[#2c2217] border border-[#caa15a]/45 text-left transition-colors cursor-pointer"
                         >
                           <div className="text-xs font-bold text-[#f3ead7]">
-                            {gameMode === "EMPIRES_1440"
+                            {gameMode === "EMPIRES_1440" ||
+                            gameMode === "EMPIRES_1512" ||
+                            gameMode === "EMPIRES_1683"
                               ? "Şahi Topu & Lağımcı"
                               : gameMode === "WW2_1934"
                               ? "Ağır Obüs & Hava Akını"

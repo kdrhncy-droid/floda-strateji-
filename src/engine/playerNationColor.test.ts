@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withPlayerNationColor } from './core/playerNationColor';
 import { mkFaz3Nation } from '../testHelpers/mockWorldFactories';
-import { hydrateSavedPayload } from './saveManager';
-import type { SaveGamePayload } from './saveManager';
+import { hydrateSavedPayload } from '../services/saveManager';
+import type { SaveGamePayload } from '../services/saveManager';
 
 test('nation color is validated, restored to identity default and survives save hydration', () => {
   const base = mkFaz3Nation('A', { color: '#123456' });

@@ -613,7 +613,7 @@ export function buildEnemyPeaceDictateOffer(params: {
     const winnerIsDefender = war.defenderId === winnerNationId && war.attackerId === playerNationId;
     const winnerScore = winnerIsAttacker ? war.attackerWarScore : winnerIsDefender ? -war.attackerWarScore : 0;
     const playerOwned = Object.values(territories).filter(t => t.ownerId === playerNationId && !t.isOccupied);
-    if (winnerScore < 100 || playerOwned.length === 0) return null;
+    if (winnerScore < 100 || playerOwned.length === 0 || winnerTerrBalance < 0) return null;
     const playerHomelandCount = Object.values(territories).filter(t =>
       (t.ownerId === playerNationId && !t.isOccupied) ||
       (t.isOccupied && (t.occupiedFromId ?? t.coreOwnerId) === playerNationId)

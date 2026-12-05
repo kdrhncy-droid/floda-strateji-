@@ -1,7 +1,7 @@
 import { resolveMapGeometry } from '../map/resolveMapGeometry';
 import { GeoProjection } from 'd3-geo';
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import { computeVisibleTerritoryIds } from '../engine/fogOfWarEngine';
+import { stabilizeVisibleTerritorySet } from '../engine/fogOfWarEngine';
 import {
   BorderThicknessOption,
   getBorderThicknessMultiplier,
@@ -191,18 +191,12 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     centroids: Record<string, [number, number]>;
   } | null>(null);
 
-  const visibleTerritoryIds = useMemo(
-    () =>
-      computeVisibleTerritoryIds(
-        territories,
-        nations,
-        relations,
-        movements,
-        battles,
-        playerNationId
-      ),
-    [territories, nations, relations, movements, battles, playerNationId]
-  );
+  const prevVisibleSetRef = useRef<Set<string>>(new Set());
+  const visibleTerritoryIds = useMemo(() => {
+    const stabilized = stabilizeVisibleTerritorySet(prevVisibleSetRef.current, fogOfWarEnabled, territories, nations, relations, movements, battles, playerNationId);
+    prevVisibleSetRef.current = stabilized;
+    return stabilized;
+  }, [fogOfWarEnabled, territories, nations, relations, movements, battles, playerNationId]);
 
   useEffect(() => {
     performanceTelemetry.start();
@@ -438,7 +432,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
             minY: Math.min(pTop[1], pBot[1]),
             maxY: Math.max(pTop[1], pBot[1]),
             dpr,
-            maxCanvasDim: graphicsQuality === 'LOW' ? 2048 : 3840,
+            maxCanvasDim: isMobileViewport ? (graphicsQuality === 'LOW' ? 1600 : 2560) : (graphicsQuality === 'LOW' ? 2048 : 3840),
           })
         : null;
     worldAtlasMetricsRef.current = atlasMetrics;
@@ -786,7 +780,8 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
           frameTransform
         );
         ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
+        ctx.imageSmoothingQuality =
+          isInteracting || speed >= 4 || isMobileViewport ? 'medium' : 'high';
         ctx.drawImage(
           currentAtlasCanvas,
           0,
@@ -817,6 +812,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
             frameTransform
           );
           ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = isMobileViewport ? 'medium' : 'high';
           ctx.drawImage(
             currentAtlasCanvas,
             0,
@@ -877,6 +873,8 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
             frameTransform
           );
           ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality =
+            isInteracting || speed >= 4 || isMobileViewport ? 'medium' : 'high';
           ctx.drawImage(
             currentAtlasCanvas,
             0,
@@ -1061,7 +1059,8 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       (until) => until > Date.now()
     );
     const hasSmoothMarch =
-      smoothArmyAnimations && movements.length > 0 && speed > 0;
+      smoothArmyAnimations && movements.length > 0 && speed > 0 &&
+      (transform.k >= frameArmyThresholds.playerArmyMinZoom || Boolean(pendingWarMove));
     const hasActiveSnowfall =
       !timelapseMode &&
       seasonalSnowEnabled &&
@@ -1071,7 +1070,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       transform.k <= 7.5 &&
       isSnowfallSeasonActive(tick, gameMode);
 
-    // Run ultra-lightweight (<0.25ms/frame) overlay animation while armies march, pulses glow, or winter snow falls
+    // Run ultra-lightweight (<0.25ms/frame) overlay animation while visible armies march, pulses glow, or winter snow falls
     if (hasSmoothMarch || hasActivePulses || hasActiveSnowfall) {
       let rafId = 0;
       let lastDrawTs = performance.now();
@@ -1080,8 +1079,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
           (until) => until > Date.now()
         );
         const needs60Fps = hasSmoothMarch || stillPulsing;
-        const minFrameIntervalMs =
-          speed === 5 ? 32 : needs60Fps ? 0 : 40;
+        const minFrameIntervalMs = speed === 5 ? 50 : speed === 4 ? (isMobileViewport ? 42 : 32) : isMobileViewport && speed >= 3 ? 33 : needs60Fps ? 0 : 45;
         if (ts - lastDrawTs >= minFrameIntervalMs) {
           lastDrawTs = ts;
           drawCompositeFrame(

@@ -7,7 +7,7 @@ import {
 } from '../../types/game';
 import { getUnitCompositionTotal, scaleUnits } from '../core/unitHelpers';
 import { appendOwnArmyStackToTerritory, markBattleSurvivorsForRecovery } from '../core/separateArmiesHelpers';
-import { evaluateCampaignOutcome } from '../../store/storeTypes';
+import { evaluateCampaignOutcome } from '../core/campaignOutcome';
 
 export type TacticalOrderKind = 'TURAN' | 'BOMBARD' | 'RETREAT';
 export type TacticalCampaignOutcome = 'VICTORY' | 'DEFEAT';
@@ -279,8 +279,8 @@ export function executeTacticalOrderDomain(params: {
       return {
         ...war,
         attackerWarScore: Math.max(
-          -100,
-          Math.min(100, (war.attackerWarScore ?? 0) + scoreDelta)
+          -99,
+          Math.min(99, (war.attackerWarScore ?? 0) + scoreDelta)
         ),
         casualtiesAttacker:
           (war.casualtiesAttacker ?? 0) +

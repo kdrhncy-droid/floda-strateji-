@@ -18,7 +18,6 @@ import {
   evaluateWorldCoalitionAt100AE,
   purgeEliminatedNationDiplomacy,
 } from "../core/diplomacyHelpers";
-import { sound } from "../../utils/soundEngine";
 import {
   DomainActionPatch,
   prependNews,
@@ -142,29 +141,29 @@ export function resolvePeaceDealDomain(params: {
   // while keeping +25/+50 warscore thresholds for non-territorial treaties.
   if (dealType === 'ANNEX_OCCUPIED') {
     if (!dealBudgetInfo.canDemandTerritory) {
-      sound.playClick();
       return {
+        soundCue: 'click',
         toast: `${enemy?.name || 'Düşman'} toprak vermeyi kabul etmiyor! Toprak talep edebilmek için alınan topraklara göre Savaş Skorunun en az %${PEACE_TERRITORY_DEMAND_MIN_SCORE} olması veya başkent ile ana karanın %75’inin kontrol edilmesi gerekir (Mevcut: %${territoryBalanceScore}).`,
       };
     }
   } else if (dealType === 'VASSALIZE') {
     if (playerWarScore < 50 && !enemy?.isEliminated) {
-      sound.playClick();
       return {
+        soundCue: 'click',
         toast: `${enemy?.name || 'Düşman'} bağımsızlığından vazgeçmiyor! Vasallaştırmak için Savaş Skorunun en az +%50 olması gerekir (Mevcut: %${playerWarScore}).`,
       };
     }
   } else if (dealType === 'REPARATIONS') {
     if (effectiveDealScore < 25) {
-      sound.playClick();
       return {
+        soundCue: 'click',
         toast: `${enemy?.name || 'Düşman'} savaş tazminatı ödemeyi reddediyor! En az +25 Savaş Skoru gerekli (Mevcut: %${effectiveDealScore}).`,
       };
     }
   } else if (dealType === 'WHITE_PEACE') {
     if (effectiveDealScore < 25) {
-      sound.playClick();
       return {
+        soundCue: 'click',
         toast: `Savaş ilan edildikten hemen sonra barış yapılamaz! Barış imzalamak için Savaş Skorunda en az +25 önde olmalısınız (Mevcut: %${effectiveDealScore}).`,
       };
     }
@@ -453,7 +452,6 @@ export function resolvePeaceDealDomain(params: {
     }
   }
 
-  sound.playTreaty();
   applyCoalitionTruces(workingRelations, playerSideIds, enemySideIds, tick + PEACE_TRUCE_TICKS);
 
   const remainingWars = wars.filter((w) => w.id !== warId);
@@ -503,6 +501,7 @@ export function resolvePeaceDealDomain(params: {
   });
 
   return {
+    soundCue: 'treaty',
     nations: nextNations,
     territories: nextTerritories,
     relations: coalitionRes.relations,

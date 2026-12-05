@@ -11,7 +11,7 @@ export interface ArmyCounterOptions {
   nationColor: string;
   text: string;
   highlighted?: boolean;
-  /** Supply status: 1 connected, 0 cut off; undefined when not tracked. */
+  /** Supply status: 1 connected, gradually drops toward 0 when cut off; undefined when not tracked. */
   statusFraction?: number;
   statusColor?: string;
 }
@@ -46,9 +46,11 @@ export function drawArmyCounter(ctx: CanvasRenderingContext2D, p: ArmyCounterOpt
   ctx.roundRect(bodyX + 1, bodyY + 1, Math.max(1, bodyW - 2), Math.max(1, bodyH - 2), 1);
   ctx.fill();
   // Right-side supply indicator; grey means the game does not track this army’s supply.
+  const isCriticalSupply =
+    p.statusFraction !== undefined && p.statusFraction <= 0.35;
   ctx.fillStyle = '#242019';
-  ctx.strokeStyle = p.statusFraction === 0 ? (p.statusColor || '#ef4444') : '#a99b77';
-  ctx.lineWidth = 0.8;
+  ctx.strokeStyle = isCriticalSupply ? (p.statusColor || '#ef4444') : '#a99b77';
+  ctx.lineWidth = isCriticalSupply ? 1.0 : 0.8;
   ctx.beginPath();
   ctx.roundRect(statusX, y + height * 0.08, statusW - 0.5, height * 0.84, 1.4);
   ctx.fill();

@@ -41,7 +41,7 @@ import {
 } from './diplomacyAndWarActions';
 import { evaluateAiDomesticGovernanceAndBuild, evaluateAiTechAndModernization } from './ai/aiDomesticAndEconomy';
 import { DEFAULT_GAME_SETTINGS } from './gameSettings';
-import { hydrateSavedPayload } from './saveManager';
+import { hydrateSavedPayload } from '../services/saveManager';
 import { computeGameTick } from './tickEngine';
 import { stationArmyInTerritory } from './core/stationedArmyHelpers';
 import { geoMercator } from 'd3-geo';

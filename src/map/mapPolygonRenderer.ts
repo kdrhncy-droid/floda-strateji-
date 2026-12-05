@@ -1,6 +1,7 @@
 import { getNavalFlagCode } from './nationFlagRenderer';
 import { armyPlateTone } from './labels/armyPlateStyle';
 import { drawArmyCounter } from './labels/armyCounterRenderer';
+import { computeArmySupplyBarStatus } from './labels/armySupplyStatus';
 import { GeoProjection } from 'd3-geo';
 import { IDEOLOGIES, RESOURCE_INFO } from '../data/world2026Data';
 import {
@@ -24,7 +25,9 @@ import {
   relationKey,
 } from '../engine/worldBuilder';
 import { findCorridorTransitNationsAStar } from '../engine/pathfindingEngine';
-import { reconstructSupplyLinePath } from '../engine/supplyLineEngine';
+import {
+  getTerritorySupplyGraceDays,
+} from '../engine/supplyLineEngine';
 import { getProvinceWeather } from '../engine/seasonalWeatherEngine';
 import {
   renderProvinceGroundSnow,
@@ -47,7 +50,6 @@ import { MapGeometryCache } from './spatialIndex';
 import { drawCachedNationFlagOnCanvas } from './flagSpriteCache';
 import { renderCartographicOceanLayer } from './oceanCartographyRenderer';
 import {
-  computeLuminousBorderGlowColor,
   harmonizePoliticalColor,
   renderCloseZoomTerrainDetails,
   renderCoastalElevationShadow,
@@ -55,6 +57,10 @@ import {
 } from './terrainCartographyRenderer';
 import { REBEL_TERRITORY_COLOR } from '../engine/core/rebelHelpers';
 import { computeMapUnitScale } from './labels/mapLabelPolicy';
+import {
+  getCachedSupplyLineTrace,
+  renderCountryInnerBorderGlowPass,
+} from './borderGlowGrouping';
 
 /** Deterministic 0..1 hash so each province keeps its shade between frames. */
 function hashStringToUnit(id: string): number {
@@ -515,98 +521,28 @@ export function renderOceanAndPolygons(params: {
     });
   }
 
-  // 1D. Soft country-colored inner border light, clipped to each province.
+  // 1D. Crisp country-colored inner border glow clipped once per owning nation polygon
   if (borderGlowEnabled && classifiedBorders) {
-    ctx.save();
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    const glowColorCache = new Map<string, string>();
-    const getGlow = (base: string, lift: number) => {
-      const key = `${base}|${lift}`;
-      let c = glowColorCache.get(key);
-      if (!c) {
-        c = computeLuminousBorderGlowColor(base, lift);
-        glowColorCache.set(key, c);
-      }
-      return c;
-    };
-
-    const wideW = (22.0 * zoomBorderScale) / transform.k;
-    const coreW = (5.0 * zoomBorderScale) / transform.k;
-    const coastW = (9.0 * zoomBorderScale) / transform.k;
-
-    for (const feat of visibleFeatures) {
-      const b = classifiedBorders.get(feat.id);
-      if (!b || (!b.international && !b.coastline)) continue;
-      const t = territories[feat.id];
-      if (!t) continue;
-      const hasIntel = !fogOfWarEnabled || visibleTerritoryIds.has(t.id);
-      if (!hasIntel) continue;
-      const path2d = cache.paths[feat.id];
-      const owner = nations[t.ownerId];
-      if (!path2d || !owner) continue;
-
-      const baseColor =
-        mapMode === 'POLITICAL'
-          ? owner.color
-          : resolveTerritoryFillColor({
-              territory: t,
-              mapMode,
-              nations,
-              territories,
-              relations,
-              wars,
-              playerNationId,
-              selectedTerritoryId,
-              tick,
-              gameMode,
-            });
-
-      // A colored outer coastline halo remains visible against the dark sea,
-      // including in the world atlas at distant zoom levels.
-      if (b.coastline) {
-        ctx.globalAlpha = 0.32;
-        ctx.strokeStyle = getGlow(baseColor, 0.35);
-        ctx.lineWidth = (10 * zoomBorderScale) / transform.k;
-        ctx.stroke(b.coastline);
-        ctx.globalAlpha = 1;
-      }
-
-      ctx.save();
-      ctx.clip(path2d);
-
-      if (b.international) {
-        // Wide luminous country-tinted inner halo
-        ctx.globalAlpha = 0.16;
-        ctx.strokeStyle = getGlow(baseColor, 0.25);
-        ctx.lineWidth = wideW;
-        ctx.stroke(b.international);
-
-        // A second, narrower band gives the halo a gradual falloff without blur filters.
-        ctx.globalAlpha = 0.30;
-        ctx.strokeStyle = getGlow(baseColor, 0.36);
-        ctx.lineWidth = wideW * 0.5;
-        ctx.stroke(b.international);
-
-        // Bright inner rim preserves the owning country's hue on both sides.
-        ctx.globalAlpha = 0.65;
-        ctx.strokeStyle = getGlow(baseColor, 0.50);
-        ctx.lineWidth = coreW;
-        ctx.stroke(b.international);
-      }
-
-      if (b.coastline) {
-        // Gentle sunlit inner coastline glow
-        ctx.globalAlpha = 0.22;
-        ctx.strokeStyle = getGlow(baseColor, 0.35);
-        ctx.lineWidth = coastW;
-        ctx.stroke(b.coastline);
-      }
-
-      ctx.restore();
-    }
-
-    ctx.restore();
+    renderCountryInnerBorderGlowPass({
+      ctx,
+      visibleFeatures,
+      classifiedBorders,
+      territories,
+      nations,
+      relations,
+      wars,
+      cache,
+      mapMode,
+      playerNationId,
+      selectedTerritoryId,
+      fogOfWarEnabled,
+      visibleTerritoryIds,
+      tick,
+      gameMode,
+      zoomK: transform.k,
+      zoomBorderScale,
+      resolveTerritoryFillColor,
+    });
   }
 
   // 2A. Cartographic Multi-Layer Borders (RBush Viewport-Culled for instant 60 FPS even at 28x zoom)
@@ -648,38 +584,26 @@ export function renderOceanAndPolygons(params: {
       if (b?.coastline) ctx.stroke(b.coastline);
     }
 
-    // Layer 3: Crisp sovereign ink frontier + luminous frontier shimmer for every country
+    // Layer 3: Crisp sovereign ink frontier dividing adjacent realms cleanly
     if (borderGlowEnabled) {
-      ctx.lineWidth = (4.8 * zoomBorderScale) / transform.k;
-      ctx.strokeStyle = 'rgba(10, 9, 8, 0.13)';
+      ctx.lineWidth = (4.2 * zoomBorderScale) / transform.k;
+      ctx.strokeStyle = 'rgba(10, 9, 8, 0.14)';
       for (const feat of visibleFeatures) {
         const b = classifiedBorders.get(feat.id);
         if (b?.international) ctx.stroke(b.international);
       }
     }
 
-    ctx.lineWidth = (1.95 * zoomBorderScale) / transform.k;
-    ctx.strokeStyle = 'rgba(8, 10, 14, 0.85)';
+    ctx.lineWidth = (1.85 * zoomBorderScale) / transform.k;
+    ctx.strokeStyle = 'rgba(8, 10, 14, 0.88)';
     for (const feat of visibleFeatures) {
       const b = classifiedBorders.get(feat.id);
       if (b?.international) ctx.stroke(b.international);
     }
 
-    if (borderGlowEnabled) {
-      ctx.lineWidth = (1.0 * zoomBorderScale) / transform.k;
-      ctx.strokeStyle =
-        visibleFeatures.length > 950
-          ? 'rgba(255, 249, 230, 0.22)'
-          : 'rgba(255, 249, 230, 0.14)';
-      for (const feat of visibleFeatures) {
-        const b = classifiedBorders.get(feat.id);
-        if (b?.international) ctx.stroke(b.international);
-      }
-    }
-
-    // Layer 4: Royal golden frontier accent around the player's empire
-    ctx.lineWidth = (1.2 * zoomBorderScale) / transform.k;
-    ctx.strokeStyle = 'rgba(246, 200, 100, 0.5)';
+    // Layer 4: Subtle royal frontier highlight without obscuring player's own country-colored inner glow
+    ctx.lineWidth = (1.0 * zoomBorderScale) / transform.k;
+    ctx.strokeStyle = 'rgba(246, 200, 100, 0.22)';
     for (const feat of visibleFeatures) {
       const b = classifiedBorders.get(feat.id);
       if (b?.playerFrontier) ctx.stroke(b.playerFrontier);
@@ -1017,7 +941,7 @@ export function renderArmyMovementsLayer(params: {
     const supplyOwnerId = playerDetachment
       ? playerNationId
       : supplyFocusTerr.ownerId;
-    const supplyTrace = reconstructSupplyLinePath({
+    const supplyTrace = getCachedSupplyLineTrace({
       targetTerritoryId: supplyFocusTerr.id,
       nationId: supplyOwnerId,
       territories,
@@ -1373,11 +1297,21 @@ export function renderArmyMovementsLayer(params: {
       ctx.fillStyle = relationTone.accent;
       ctx.fillRect(-pillW / 2 + 24, -pillH / 2 + 2, 2, pillH - 5);
     } else {
+      const marchUnsuppliedDays = Math.max(
+        fromT?.ownerId === mv.ownerId ? fromT.unsuppliedDays || 0 : 0,
+        toT?.ownerId === mv.ownerId ? toT.unsuppliedDays || 0 : 0
+      );
+      const marchSupplyBar = computeArmySupplyBarStatus(
+        marchUnsuppliedDays,
+        getTerritorySupplyGraceDays(toT || fromT)
+      );
       drawArmyCounter(ctx, {
         x: -pillW / 2, y: -pillH / 2, width: pillW, height: pillH,
         nationId: mv.ownerId, flagCode: flagStr, nationColor: mvOwner?.color || '#183222',
         text: troopLabel,
         highlighted: isSelectedMovement || isRetreatingStack,
+        statusFraction: marchSupplyBar.fraction,
+        statusColor: marchSupplyBar.color,
       });
     }
 

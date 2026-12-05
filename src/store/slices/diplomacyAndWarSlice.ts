@@ -22,6 +22,7 @@ import { cleanNationName } from '../../utils/formatters';
 import { applyEnemyPeaceDictateDomain } from '../../engine/ai/aiPeaceSettlements';
 import { recordTimelapseProgress } from '../../engine/timelapseEngine';
 import { sound } from '../../utils/soundEngine';
+import { playEmpireSoundCue as playDomainSoundCue } from '../playDomainSoundCue';
 import { tryDispatchOnlineAction } from '../../multiplayer/multiplayerBridge';
 import {
   evaluateCampaignOutcome,
@@ -140,6 +141,7 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       newsEvents: s.newsEvents,
       calledAllyIds,
     });
+    playDomainSoundCue(patch.soundCue);
 
     set({
       pendingWarDeclarationTargetId: null,
@@ -288,6 +290,7 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       calledAllyIds: just.calledAllyIds,
       casusBelli: chosenOption,
     });
+    playDomainSoundCue(patch.soundCue);
 
     const warStarted = Boolean(patch.wars && patch.wars.length > s.wars.length);
     const remainingOffersAfterWar = warStarted
@@ -366,6 +369,7 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       movements: s.movements,
       newsEvents: s.newsEvents,
     });
+    playDomainSoundCue(patch.soundCue);
 
     let nextEnvoys = s.diplomaticEnvoys;
     if (patch.startEnvoy) {
@@ -474,6 +478,7 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       wars: s.wars,
       newsEvents: s.newsEvents,
     });
+    playDomainSoundCue(patch.soundCue);
     const remaining = queue.filter((o) => o.id !== targetOffer.id);
     set({
       incomingDiplomaticOffers: remaining,
@@ -503,6 +508,7 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       wars: s.wars,
       newsEvents: s.newsEvents,
     });
+    playDomainSoundCue(patch.soundCue);
     const nextTerritories = patch.territories || s.territories;
     const outcome = evaluateCampaignOutcome(
       nextTerritories,
@@ -579,6 +585,7 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       wars: s.wars,
       newsEvents: s.newsEvents,
     });
+    playDomainSoundCue(patch.soundCue);
     const nextTerritories = patch.territories || s.territories;
     const outcome = evaluateCampaignOutcome(
       nextTerritories,
@@ -635,6 +642,7 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       battles: s.battles,
       newsEvents: s.newsEvents,
     });
+    playDomainSoundCue(patch.soundCue);
 
     const nextTerritories = patch.territories || s.territories;
     const outcome = evaluateCampaignOutcome(
@@ -708,6 +716,7 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       wars: s.wars,
       newsEvents: s.newsEvents,
     });
+    playDomainSoundCue(patch.soundCue);
     set({
       ...(patch.wars ? { wars: patch.wars } : {}),
       ...(patch.relations ? { relations: patch.relations } : {}),
@@ -735,6 +744,7 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       battles: s.battles,
       newsEvents: s.newsEvents,
     });
+    playDomainSoundCue(patch.soundCue);
 
     const nextTerritories = patch.territories || s.territories;
     const outcome = evaluateCampaignOutcome(

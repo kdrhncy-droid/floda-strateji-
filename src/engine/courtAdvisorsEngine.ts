@@ -10,8 +10,15 @@ import {
   ReligionId,
   Territory,
 } from '../types/game';
-import { sound } from '../utils/soundEngine';
+import type { EmpireSoundCue } from './actions/empireActionTypes';
 import { getGameYearFromTick } from './dynastyAndSuccessionEngine';
+
+type CourtAdvisorActionPatch = {
+  nations?: Record<string, Nation>;
+  territories?: Record<string, Territory>;
+  soundCue?: EmpireSoundCue;
+  toastMessage: string;
+};
 
 function readLegacyPoints(nation: Pick<Nation, 'legacyPoints'> | null | undefined): number {
   if (!nation) return 0;
@@ -75,6 +82,7 @@ export function getAdvisorSlotTitle(
   const isImperial =
     gameMode === 'EMPIRES_1440' ||
     gameMode === 'EMPIRES_1512' ||
+    gameMode === 'EMPIRES_1683' ||
     gameMode === 'SICK_MAN_1876';
   switch (slot) {
     case 'ADMINISTRATIVE':
@@ -442,7 +450,7 @@ export function hireCourtAdvisorDomain(params: {
   nations: Record<string, Nation>;
   playerNationId: string;
   advisor: CourtAdvisor;
-}): { nations?: Record<string, Nation>; toastMessage: string } {
+}): CourtAdvisorActionPatch {
   const { nations, playerNationId, advisor } = params;
   const p = nations[playerNationId];
   if (!p) return { toastMessage: 'Devlet bulunamadı.' };
@@ -450,32 +458,22 @@ export function hireCourtAdvisorDomain(params: {
   const cost = computeAdvisorHireCost(p);
   const availLegacy = readLegacyPoints(p);
   if (p.treasury < cost.goldCost) {
-    return {
-      toastMessage: `Danışman atamak için ${cost.goldCost} Altın gerekli.`,
-    };
+    return { toastMessage: `Danışman atamak için ${cost.goldCost} Altın gerekli.` };
   }
   if (availLegacy < cost.legacyCost) {
-    return {
-      toastMessage: `Danışman atamak için ${cost.legacyCost} Miras Puanı gerekli.`,
-    };
+    return { toastMessage: `Danışman atamak için ${cost.legacyCost} Miras Puanı gerekli.` };
   }
 
   const maxSkill = getMaxAdvisorSkillForNation(p);
-  sound.playCoin();
   return {
+    soundCue: 'coin',
     nations: {
       ...nations,
       [playerNationId]: {
         ...p,
         treasury: p.treasury - cost.goldCost,
         legacyPoints: Number((availLegacy - cost.legacyCost).toFixed(2)),
-        advisors: {
-          ...(p.advisors || {}),
-          [advisor.slot]: {
-            ...advisor,
-            maxSkill,
-          },
-        },
+        advisors: { ...(p.advisors || {}), [advisor.slot]: { ...advisor, maxSkill } },
       },
     },
     toastMessage: `${advisor.name} Divan'a atandı (-${cost.goldCost} Altın · -${cost.legacyCost} Miras).`,
@@ -486,46 +484,33 @@ export function promoteCourtAdvisorDomain(params: {
   nations: Record<string, Nation>;
   playerNationId: string;
   slot: AdvisorSlotId;
-}): { nations?: Record<string, Nation>; toastMessage: string } {
+}): CourtAdvisorActionPatch {
   const { nations, playerNationId, slot } = params;
   const p = nations[playerNationId];
   const current = p?.advisors?.[slot];
-  if (!p || !current) {
-    return { toastMessage: 'Terfi ettirilecek danışman bulunamadı.' };
-  }
+  if (!p || !current) return { toastMessage: 'Terfi ettirilecek danışman bulunamadı.' };
 
   const maxSkill = getMaxAdvisorSkillForNation(p);
   if (current.skillLevel >= maxSkill) {
-    return {
-      toastMessage: `${current.name} zaten azami uzmanlık seviyesinde (${current.skillLevel}/${maxSkill}).`,
-    };
+    return { toastMessage: `${current.name} zaten azami uzmanlık seviyesinde (${current.skillLevel}/${maxSkill}).` };
   }
 
   const cost = computeAdvisorPromoteCost(current, p);
   const availLegacy = readLegacyPoints(p);
   if (p.treasury < cost.goldCost || availLegacy < cost.legacyCost) {
-    return {
-      toastMessage: `Terfi için ${cost.goldCost} Altın ve ${cost.legacyCost} Miras gerekli.`,
-    };
+    return { toastMessage: `Terfi için ${cost.goldCost} Altın ve ${cost.legacyCost} Miras gerekli.` };
   }
 
   const nextLvl = current.skillLevel + 1;
-  sound.playCoin();
   return {
+    soundCue: 'coin',
     nations: {
       ...nations,
       [playerNationId]: {
         ...p,
         treasury: p.treasury - cost.goldCost,
         legacyPoints: Number((availLegacy - cost.legacyCost).toFixed(2)),
-        advisors: {
-          ...(p.advisors || {}),
-          [slot]: {
-            ...current,
-            skillLevel: nextLvl,
-            maxSkill,
-          },
-        },
+        advisors: { ...(p.advisors || {}), [slot]: { ...current, skillLevel: nextLvl, maxSkill } },
       },
     },
     toastMessage: `${current.name} Uzmanlık Sv.${nextLvl}/${maxSkill} seviyesine terfi etti!`,
@@ -536,7 +521,7 @@ export function dismissCourtAdvisorDomain(params: {
   nations: Record<string, Nation>;
   playerNationId: string;
   slot: AdvisorSlotId;
-}): { nations?: Record<string, Nation>; toastMessage: string } {
+}): CourtAdvisorActionPatch {
   const { nations, playerNationId, slot } = params;
   const p = nations[playerNationId];
   const current = p?.advisors?.[slot];
@@ -544,15 +529,9 @@ export function dismissCourtAdvisorDomain(params: {
 
   const nextAdvisors = { ...(p.advisors || {}) };
   delete nextAdvisors[slot];
-  sound.playClick();
   return {
-    nations: {
-      ...nations,
-      [playerNationId]: {
-        ...p,
-        advisors: nextAdvisors,
-      },
-    },
+    soundCue: 'click',
+    nations: { ...nations, [playerNationId]: { ...p, advisors: nextAdvisors } },
     toastMessage: `${current.name} görevden alındı.`,
   };
 }
@@ -561,21 +540,15 @@ export function setBattleDoctrineDomain(params: {
   nations: Record<string, Nation>;
   playerNationId: string;
   doctrineId: BattleDoctrineId;
-}): { nations?: Record<string, Nation>; toastMessage: string } {
+}): CourtAdvisorActionPatch {
   const { nations, playerNationId, doctrineId } = params;
   const p = nations[playerNationId];
   const def = BATTLE_DOCTRINES[doctrineId];
   if (!p || !def) return { toastMessage: 'Geçersiz muharebe doktrini.' };
 
-  sound.playClick();
   return {
-    nations: {
-      ...nations,
-      [playerNationId]: {
-        ...p,
-        battleTacticId: doctrineId,
-      },
-    },
+    soundCue: 'click',
+    nations: { ...nations, [playerNationId]: { ...p, battleTacticId: doctrineId } },
     toastMessage: `Muharebe Doktrini güncellendi: ${def.name} (${def.shortDesc}).`,
   };
 }
@@ -588,59 +561,40 @@ export function changeStateReligionDomain(params: {
   territories: Record<string, Territory>;
   playerNationId: string;
   newReligion: ReligionId;
-}): {
-  nations?: Record<string, Nation>;
-  territories?: Record<string, Territory>;
-  toastMessage: string;
-} {
+}): CourtAdvisorActionPatch {
   const { nations, territories, playerNationId, newReligion } = params;
   const p = nations[playerNationId];
   const relDef = RELIGIONS[newReligion];
   if (!p || !relDef) return { toastMessage: 'Geçersiz din seçimi.' };
 
   const capTerr = territories[p.capitalTerritoryId];
-  const curRel =
-    p.stateReligion ||
-    (capTerr ? resolveTerritoryReligion(capTerr, p) : 'ISLAM_SUNNI');
+  const curRel = p.stateReligion || (capTerr ? resolveTerritoryReligion(capTerr, p) : 'ISLAM_SUNNI');
   if (curRel === newReligion) {
     return { toastMessage: `${relDef.name} zaten devletinizin resmi inancıdır.` };
   }
 
   const availLegacy = readLegacyPoints(p);
   if (p.treasury < STATE_RELIGION_CHANGE_GOLD_COST) {
-    return {
-      toastMessage: `Devlet dinini değiştirmek için ${STATE_RELIGION_CHANGE_GOLD_COST} Altın gerekli.`,
-    };
+    return { toastMessage: `Devlet dinini değiştirmek için ${STATE_RELIGION_CHANGE_GOLD_COST} Altın gerekli.` };
   }
   if (availLegacy < STATE_RELIGION_CHANGE_LEGACY_COST) {
-    return {
-      toastMessage: `Devlet dinini değiştirmek için ${STATE_RELIGION_CHANGE_LEGACY_COST} Miras gerekli.`,
-    };
+    return { toastMessage: `Devlet dinini değiştirmek için ${STATE_RELIGION_CHANGE_LEGACY_COST} Miras gerekli.` };
   }
 
   // Convert capital immediately and update stateReligion
   const capId = p.capitalTerritoryId;
   const nextTerritories = capId && territories[capId] && territories[capId].ownerId === playerNationId
-    ? {
-        ...territories,
-        [capId]: {
-          ...territories[capId],
-          religion: newReligion,
-          missionary: null,
-        },
-      }
+    ? { ...territories, [capId]: { ...territories[capId], religion: newReligion, missionary: null } }
     : territories;
 
-  sound.playCoin();
   return {
+    soundCue: 'coin',
     nations: {
       ...nations,
       [playerNationId]: {
         ...p,
         treasury: p.treasury - STATE_RELIGION_CHANGE_GOLD_COST,
-        legacyPoints: Number(
-          (availLegacy - STATE_RELIGION_CHANGE_LEGACY_COST).toFixed(2)
-        ),
+        legacyPoints: Number((availLegacy - STATE_RELIGION_CHANGE_LEGACY_COST).toFixed(2)),
         stateReligion: newReligion,
         stability: Math.max(15, p.stability - 8),
       },

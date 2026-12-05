@@ -13,6 +13,18 @@ import {
   WorldNewsEvent,
 } from '../../types/game';
 
+export type EmpireSoundCue =
+  | 'build'
+  | 'treaty'
+  | 'recruit'
+  | 'warHorn'
+  | 'warDrum'
+  | 'march'
+  | 'click'
+  | 'coin'
+  | 'victory'
+  | 'defeat';
+
 export interface EmpireActionPatch {
   nations?: Record<string, Nation>;
   relations?: Record<string, DiplomaticRelation>;
@@ -29,5 +41,6 @@ export interface EmpireActionPatch {
   speed?: SpeedLevel;
   recruitFeedback?: RecruitFeedbackEvent;
   warAnnouncement?: WarAnnouncement;
+  soundCue?: EmpireSoundCue;
   toastMessage?: string;
 }

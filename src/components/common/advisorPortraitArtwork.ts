@@ -286,16 +286,14 @@ function resolveDesiredSphere(
   religion?: ReligionId,
   gameMode?: GameModeId
 ): AdvisorPortraitSpec['culturalSphere'] {
-  if (
-    gameMode === 'STANDARD_2026' ||
-    gameMode === 'WW2_1934' ||
-    gameMode === 'GLOBAL_COALITION_CRISIS' ||
-    gameMode === 'ECONOMIC_HEGEMONY' ||
-    gameMode === 'SANDBOX_EMPIRE'
-  ) {
+  if (gameMode === 'STANDARD_2026' || gameMode === 'WW2_1934') {
     return 'MODERN_GLOBAL';
   }
-  if (culture === 'SINIC_HAN' || culture === 'JAPANESE_YAMATO') {
+  if (
+    culture === 'SINIC_HAN' ||
+    culture === 'JAPANESE_YAMATO' ||
+    religion === 'BUDDHISM_EAST'
+  ) {
     return 'EAST_ASIAN';
   }
   if (
@@ -304,7 +302,9 @@ function resolveDesiredSphere(
     culture === 'ARABIC_LEVANT' ||
     culture === 'PERSIAN_IRANIC' ||
     religion === 'ISLAM_SUNNI' ||
-    religion === 'ISLAM_SHIA'
+    religion === 'ISLAM_SHIA' ||
+    religion === 'HINDUISM_VEDIC' ||
+    religion === 'TENGERISM_STEPPE'
   ) {
     return 'ISLAMIC_EAST';
   }
@@ -339,23 +339,13 @@ export function resolveAdvisorPortraitAsset(params: {
   );
   const pool = nonRulerPool.length > 0 ? nonRulerPool : ADVISOR_PORTRAIT_GALLERY;
 
-  const preferred = pool.filter(
-    (p) => p.culturalSphere === sphere && p.preferredSlots.includes(slot)
-  );
   const sphereAny = pool.filter((p) => p.culturalSphere === sphere);
-  const slotAny = pool.filter((p) => p.preferredSlots.includes(slot));
-
-  // Build deduplicated ordered candidate list across all 28 portraits
-  const seen = new Set<string>();
-  const ordered: AdvisorPortraitSpec[] = [];
-  for (const group of [preferred, sphereAny, slotAny, pool]) {
-    for (const item of group) {
-      if (!seen.has(item.id)) {
-        seen.add(item.id);
-        ordered.push(item);
-      }
-    }
-  }
+  const spherePool = sphereAny.length > 0 ? sphereAny : pool;
+  const preferred = spherePool.filter((p) => p.preferredSlots.includes(slot));
+  const ordered =
+    preferred.length > 0
+      ? [...preferred, ...spherePool.filter((p) => !p.preferredSlots.includes(slot))]
+      : spherePool;
 
   let hash = Math.max(0, Math.floor(portraitVariant || 0));
   for (let i = 0; i < advisorId.length; i++) {

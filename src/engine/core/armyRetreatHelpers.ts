@@ -36,10 +36,17 @@ export function computeRetreatRecoverTarget(originalTroops: number): number {
     Math.max(1000, Math.round(originalTroops * RETREAT_RECOVER_TARGET_RATIO))));
 }
 
+const isLandRetreatStep = (aId: string, bId: string): boolean =>
+  aId.startsWith('isl_') === bId.startsWith('isl_');
+
 /**
- * Picks the friendly province a beaten army retreats to: the origin if still ours, then an
- * owned neighbour of the origin / battle province, then the capital, then the closest own soil.
- * Besieged and occupied provinces are skipped so the remnants never march into a trap.
+ * Picks the nearest safe friendly rear province a beaten army retreats to:
+ * 1) Origin province if safe homeland
+ * 2) Immediate safe homeland neighbor of the battle/origin (preferring rear non-frontline)
+ * 3) Nearest land-connected safe homeland province via BFS (preferring rear provinces behind the front)
+ * 4) Nearest land-connected safe controlled rear province (including safely occupied rear cities)
+ * 5) Capital if safe homeland (when completely land-disconnected)
+ * 6) Closest safe homeland / controlled soil anywhere
  */
 export function findRetreatDestination(params: {
   ownerId: string;
@@ -50,39 +57,148 @@ export function findRetreatDestination(params: {
 }): Territory | null {
   const { ownerId, territories, nation, fromTerritoryId, battleTerritoryId } = params;
   if (!ownerId) return null;
-  const isSafeOwn = (t: Territory | undefined): t is Territory =>
-    Boolean(t && t.ownerId === ownerId && !t.isOccupied && !t.siege);
+  const isSafeHome = (t: Territory | undefined): t is Territory =>
+    Boolean(t && t.ownerId === ownerId && !t.isOccupied && !t.siege && !t.rebelHeld);
+  const isSafeControlled = (t: Territory | undefined): t is Territory =>
+    Boolean(t && t.ownerId === ownerId && !t.siege && !t.rebelHeld);
+  const hasForeignNeighbor = (t: Territory): boolean =>
+    (t.neighbors ?? []).some((nId) => {
+      const nb = territories[nId];
+      return Boolean(nb && nb.ownerId !== ownerId);
+    });
   const centroidOf = (t: Territory): [number, number] =>
     Array.isArray(t?.centroid) && t.centroid.length >= 2
       ? [t.centroid[0], t.centroid[1]]
       : [0, 0];
   const dist = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-  const closestTo = (anchor: Territory | undefined, pool: Territory[]): Territory =>
-    pool.length === 1
-      ? pool[0]
-      : (() => {
-          const ac = centroidOf(anchor as Territory);
-          return [...pool].sort((a, b) => dist(centroidOf(a), ac) - dist(centroidOf(b), ac))[0];
-        })();
+  const pickBest = (anchor: Territory | undefined, pool: Territory[]): Territory => {
+    if (pool.length === 1) return pool[0];
+    const ac = centroidOf(anchor as Territory);
+    const rear = pool.filter((t) => !hasForeignNeighbor(t));
+    const preferred = rear.length > 0 ? rear : pool;
+    return [...preferred].sort((a, b) => dist(centroidOf(a), ac) - dist(centroidOf(b), ac))[0];
+  };
 
   const origin = fromTerritoryId ? territories[fromTerritoryId] : undefined;
-  if (isSafeOwn(origin)) return origin;
+  if (isSafeHome(origin)) return origin;
 
   const battle = battleTerritoryId ? territories[battleTerritoryId] : undefined;
   const anchor = battle ?? origin;
-  const candidates: Territory[] = [];
+  const immediateHome: Territory[] = [];
   for (const nbId of anchor?.neighbors ?? []) {
     const nb = territories[nbId];
-    if (isSafeOwn(nb)) candidates.push(nb);
+    if (isSafeHome(nb)) immediateHome.push(nb);
   }
-  if (candidates.length > 0) return closestTo(anchor, candidates);
+  if (immediateHome.length > 0) return pickBest(anchor, immediateHome);
+
+  // Land-connected BFS through safe controlled provinces (e.g., Syria/Lebanon -> Adana/Ayintab)
+  if (anchor) {
+    const MAX_BFS_DEPTH = 8;
+    const visited = new Set<string>([anchor.id]);
+    const queue: Array<{ terr: Territory; depth: number }> = [];
+    for (const nbId of anchor.neighbors ?? []) {
+      const nb = territories[nbId];
+      if (!nb || visited.has(nb.id) || !isLandRetreatStep(anchor.id, nb.id)) continue;
+      if (isSafeControlled(nb)) {
+        visited.add(nb.id);
+        queue.push({ terr: nb, depth: 1 });
+      }
+    }
+    const homeReached: Array<{ terr: Territory; depth: number }> = [];
+    const rearControlled: Array<{ terr: Territory; depth: number }> = [];
+    let head = 0;
+    while (head < queue.length) {
+      const cur = queue[head++];
+      if (isSafeHome(cur.terr)) homeReached.push(cur);
+      else rearControlled.push(cur);
+      if (cur.depth >= MAX_BFS_DEPTH) continue;
+      for (const nbId of cur.terr.neighbors ?? []) {
+        const nb = territories[nbId];
+        if (!nb || visited.has(nb.id) || !isLandRetreatStep(cur.terr.id, nb.id)) continue;
+        if (isSafeControlled(nb)) {
+          visited.add(nb.id);
+          queue.push({ terr: nb, depth: cur.depth + 1 });
+        }
+      }
+    }
+    if (homeReached.length > 0) {
+      const minDepth = homeReached[0].depth;
+      const nearby = homeReached.filter((h) => h.depth <= minDepth + 1).map((h) => h.terr);
+      return pickBest(anchor, nearby);
+    }
+    if (rearControlled.length > 0) {
+      const safeBehindFront = rearControlled.filter((c) => !hasForeignNeighbor(c.terr));
+      if (safeBehindFront.length > 0) {
+        const minRearDepth = safeBehindFront[0].depth;
+        const nearbyRear = safeBehindFront
+          .filter((c) => c.depth <= minRearDepth + 1)
+          .map((c) => c.terr);
+        return pickBest(anchor, nearbyRear);
+      }
+      return pickBest(anchor, rearControlled.slice(0, 4).map((c) => c.terr));
+    }
+  }
 
   const capital = nation?.capitalTerritoryId ? territories[nation.capitalTerritoryId] : undefined;
-  if (isSafeOwn(capital)) return capital;
+  if (isSafeHome(capital)) return capital;
 
-  const own = Object.values(territories).filter(isSafeOwn);
-  if (own.length === 0) return null;
-  return closestTo(anchor, own);
+  const ownHome = Object.values(territories).filter(isSafeHome);
+  if (ownHome.length > 0) return pickBest(anchor, ownHome);
+
+  const ownControlled = Object.values(territories).filter(
+    (t) => isSafeControlled(t) && t.id !== battleTerritoryId
+  );
+  if (ownControlled.length === 0) return null;
+  return pickBest(anchor, ownControlled);
+}
+
+/** Finds a physical land-only hop path through safe controlled provinces for a retreating stack. */
+export function findRetreatLandRoute(params: {
+  fromTerritoryId: string;
+  destinationId: string;
+  ownerId: string;
+  territories: Record<string, Territory>;
+}): string[] | null {
+  const { fromTerritoryId, destinationId, ownerId, territories } = params;
+  if (!fromTerritoryId || !destinationId || fromTerritoryId === destinationId) return null;
+  const start = territories[fromTerritoryId];
+  const dest = territories[destinationId];
+  if (!start || !dest) return null;
+  if ((start.neighbors ?? []).includes(destinationId) && isLandRetreatStep(fromTerritoryId, destinationId)) {
+    return [destinationId];
+  }
+
+  const visited = new Set<string>([fromTerritoryId]);
+  const parent: Record<string, string> = {};
+  const queue: string[] = [fromTerritoryId];
+  let head = 0;
+  while (head < queue.length && visited.size < 200) {
+    const curId = queue[head++];
+    const cur = territories[curId];
+    if (!cur) continue;
+    for (const nbId of cur.neighbors ?? []) {
+      if (visited.has(nbId) || !isLandRetreatStep(curId, nbId)) continue;
+      const nb = territories[nbId];
+      if (!nb) continue;
+      const traversable =
+        nbId === destinationId || (nb.ownerId === ownerId && !nb.siege && !nb.rebelHeld);
+      if (!traversable) continue;
+      visited.add(nbId);
+      parent[nbId] = curId;
+      if (nbId === destinationId) {
+        const hops: string[] = [];
+        let node = destinationId;
+        while (node && node !== fromTerritoryId) {
+          hops.push(node);
+          node = parent[node];
+        }
+        hops.reverse();
+        return hops;
+      }
+      queue.push(nbId);
+    }
+  }
+  return null;
 }
 
 export interface RetreatStackDraft {
@@ -98,15 +214,27 @@ export function createRetreatMovement(params: {
   destination: Territory;
   fromTerritoryId: string;
   id: string;
+  territories?: Record<string, Territory>;
 }): ArmyMovement | null {
-  const { beaten, destination, fromTerritoryId, id } = params;
+  const { beaten, destination, fromTerritoryId, id, territories } = params;
   const survivors = Math.max(0, Math.round(beaten.troops));
   if (survivors < RETREAT_MIN_SURVIVORS) return null;
+  const landHops = territories
+    ? findRetreatLandRoute({
+        fromTerritoryId,
+        destinationId: destination.id,
+        ownerId: beaten.ownerId,
+        territories,
+      })
+    : null;
+  const firstHopId = landHops && landHops.length > 0 ? landHops[0] : destination.id;
+  const remainingQueue = landHops && landHops.length > 1 ? landHops.slice(1) : undefined;
   return {
     id,
     ownerId: beaten.ownerId,
     fromTerritoryId,
-    toTerritoryId: destination.id,
+    toTerritoryId: firstHopId,
+    ...(remainingQueue ? { routeQueue: remainingQueue, finalDestinationId: destination.id } : {}),
     troops: survivors,
     units: beaten.units,
     progress: 0,

@@ -28,7 +28,6 @@ import {
 import { isTerritoryCoastal } from '../worldBuilder';
 import { canCrossBySeaWithoutViolatingNeutralLand } from '../pathfindingEngine';
 import { scaleUnits, subtractUnitCompositions } from '../core/unitHelpers';
-import { sound } from '../../utils/soundEngine';
 import { EmpireActionPatch } from './empireActionTypes';
 
 /**
@@ -151,7 +150,6 @@ export function executeEmbarkToSeaDomain(params: {
         ? fleet.anchorCoastId
         : playerNation.capitalTerritoryId;
 
-    sound.playMarch();
     return {
       seaArmies: nextSeaArmies,
       movements: [
@@ -178,6 +176,7 @@ export function executeEmbarkToSeaDomain(params: {
       armyOrderSourceId: null,
       ...(speed === 0 ? { speed: 1 as SpeedLevel } : {}),
       toastMessage: `${fleet.name} yeni deniz mevkiine (${seaName}) yelken açtı.`,
+      soundCue: 'march',
     };
   }
 
@@ -231,10 +230,10 @@ export function executeEmbarkToSeaDomain(params: {
     sendableTroops,
     Math.round(sendableTroops * normalizedRatio)
   );
-  if (sendTroops < 1000) {
+  if (sendTroops < 100) {
     return {
       toastMessage:
-        'Denize açılmak için en az 1.000 asker sevk edilmelidir.',
+        'Denize açılmak için en az 100 asker sevk edilmelidir.',
     };
   }
 
@@ -249,7 +248,6 @@ export function executeEmbarkToSeaDomain(params: {
   );
   const remainingUnits = subtractUnitCompositions(sourceUnits, sentUnits);
 
-  sound.playMarch();
   return {
     territories: {
       ...territories,
@@ -281,6 +279,7 @@ export function executeEmbarkToSeaDomain(params: {
     seaArmyOrderSourceId: null,
     ...(speed === 0 ? { speed: 1 as SpeedLevel } : {}),
     toastMessage: `${fromT.name} limanından ${(sendTroops / 1000).toFixed(1)}B asker ${seaName} mevkiine denize açıldı.`,
+    soundCue: 'march',
   };
 }
 
@@ -296,6 +295,7 @@ export function executeDisembarkFromSeaDomain(params: {
   wars: ActiveWar[];
   movements: ArmyMovement[];
   seaArmies: SeaArmy[];
+  navalFleets?: NavalFleet[];
   playerNationId: string;
   moveRatio: number;
   tick: number;
@@ -305,50 +305,33 @@ export function executeDisembarkFromSeaDomain(params: {
   forceDeclareWar?: boolean;
 }): EmpireActionPatch {
   const {
-    sourceSeaArmyId,
-    toTerritoryId,
-    territories,
-    nations,
-    relations,
-    wars,
-    movements,
-    seaArmies,
-    playerNationId,
-    moveRatio,
-    tick,
-    gameMode,
-    newsEvents,
-    speed,
-    forceDeclareWar = false,
+    sourceSeaArmyId, toTerritoryId, territories, nations, relations, wars,
+    movements, seaArmies, navalFleets = [], playerNationId, moveRatio, tick,
+    gameMode, newsEvents, speed, forceDeclareWar = false,
   } = params;
 
-  const fleet = seaArmies.find(
-    (s) => s.id === sourceSeaArmyId && s.ownerId === playerNationId
-  );
+  const fleet = seaArmies.find((s) => s.id === sourceSeaArmyId && s.ownerId === playerNationId);
   const toT = territories[toTerritoryId];
   const playerNation = nations[playerNationId];
   if (!fleet || !toT || !playerNation) return {};
 
   if (!isTerritoryCoastal(toT)) {
-    return {
-      toastMessage: `${toT.name} kara içi bir şehirdir; deniz filosundan yalnızca kıyı şehirlerine çıkarma yapılabilir.`,
-    };
+    return { toastMessage: `${toT.name} kara içi bir şehirdir; deniz filosundan yalnızca kıyı şehirlerine çıkarma yapılabilir.` };
+  }
+  const seaBlocker = findHostileSeaControlFleet({
+    fromCoords: fleet.coords, toCoords: toT.centroid, toTerritory: toT,
+    moverNationId: playerNationId, navalFleets, wars,
+  });
+  if (seaBlocker) {
+    return { toastMessage: `${seaBlocker.name} deniz hâkimiyetini tutuyor! Önce kendi savaş donanmanızı gönderip düşman gemilerini yok etmeden çıkarma yapamazsınız.` };
   }
   if (
     !canCrossBySeaWithoutViolatingNeutralLand({
-      fromCoords: fleet.coords,
-      toCoords: toT.centroid,
-      toId: toTerritoryId,
-      moverNationId: playerNationId,
-      territories,
-      nations,
-      relations,
-      wars,
+      fromCoords: fleet.coords, toCoords: toT.centroid, toId: toTerritoryId,
+      moverNationId: playerNationId, territories, nations, relations, wars, navalFleets,
     })
   ) {
-    return {
-      toastMessage: `${fleet.name} ile ${toT.name} arasında kara engeli veya tarafsız ülke toprağı var; filo ülkelerin üstünden geçemez!`,
-    };
+    return { toastMessage: `${fleet.name} ile ${toT.name} arasında kara engeli veya tarafsız ülke toprağı var; filo ülkelerin üstünden geçemez!` };
   }
 
   const isForeign = toT.ownerId !== playerNationId;
@@ -436,6 +419,7 @@ export function executeDisembarkFromSeaDomain(params: {
   let nextNews = newsEvents;
   let toast = `${fleet.name}, ${toT.name} kıyısına çıkarma harekatı başlattı.`;
   let warAnnouncement: WarAnnouncement | undefined;
+  let soundCue: EmpireActionPatch['soundCue'] = 'march';
 
   if (
     isForeign &&
@@ -543,9 +527,7 @@ export function executeDisembarkFromSeaDomain(params: {
     } else {
       toast = `${targetNation?.name} devletine savaş ilan edildi ve ${toT.name} kıyısına çıkarma başlatıldı!`;
     }
-    sound.playWarHorn();
-  } else {
-    sound.playMarch();
+    soundCue = 'warHorn';
   }
 
   const anchorId =
@@ -583,6 +565,7 @@ export function executeDisembarkFromSeaDomain(params: {
     ...(speed === 0 ? { speed: 1 as SpeedLevel } : {}),
     ...(warAnnouncement ? { warAnnouncement } : {}),
     toastMessage: toast,
+    soundCue,
   };
 }
 
@@ -618,7 +601,6 @@ export function disbandSeaArmyDomain(params: {
             : s
         );
 
-  sound.playClick();
   return {
     nations: {
       ...nations,
@@ -631,6 +613,7 @@ export function disbandSeaArmyDomain(params: {
     selectedSeaArmyId: remaining < 200 ? null : fleet.id,
     seaArmyOrderSourceId: remaining < 200 ? null : undefined,
     toastMessage: `${fleet.name}: ${disbandTroops.toLocaleString('tr-TR')} asker terhis edildi (+${refundedMp.toLocaleString('tr-TR')} İnsan Gücü iade edildi).`,
+    soundCue: 'click',
   };
 }
 

@@ -392,7 +392,7 @@ export const MultiplayerLobbyModal: React.FC = () => {
                       Senaryo Dönemi
                     </label>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                      {GAME_MODES.slice(0, 5).map((m) => (
+                      {GAME_MODES.slice(0, 6).map((m) => (
                         <button
                           key={m.id}
                           type="button"
@@ -416,6 +416,8 @@ export const MultiplayerLobbyModal: React.FC = () => {
                               ? '1440'
                               : m.id === 'EMPIRES_1512'
                               ? '1512'
+                              : m.id === 'EMPIRES_1683'
+                              ? '1683'
                               : m.id === 'SICK_MAN_1876'
                               ? '1876'
                               : m.id === 'WW2_1934'
@@ -772,6 +774,7 @@ export const MultiplayerLobbyModal: React.FC = () => {
                           [
                             'EMPIRES_1440',
                             'EMPIRES_1512',
+                            'EMPIRES_1683',
                             'SICK_MAN_1876',
                             'WW2_1934',
                             'STANDARD_2026',
@@ -798,6 +801,8 @@ export const MultiplayerLobbyModal: React.FC = () => {
                               ? '1440'
                               : m === 'EMPIRES_1512'
                               ? '1512'
+                              : m === 'EMPIRES_1683'
+                              ? '1683'
                               : m === 'SICK_MAN_1876'
                               ? '1876'
                               : m === 'WW2_1934'

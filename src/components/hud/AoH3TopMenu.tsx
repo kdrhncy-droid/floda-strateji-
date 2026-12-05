@@ -10,7 +10,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { SpeedLevel } from '../../types/game';
-import { music } from '../../engine/musicEngine';
+import { music } from '../../services/musicEngine';
 import { useTranslation } from '../../i18n/useTranslation';
 import { sound } from '../../utils/soundEngine';
 
