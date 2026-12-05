@@ -2,6 +2,7 @@ import { getNavalFlagCode } from './nationFlagRenderer';
 import { armyPlateTone } from './labels/armyPlateStyle';
 import { drawArmyCounter } from './labels/armyCounterRenderer';
 import { computeArmySupplyBarStatus } from './labels/armySupplyStatus';
+import { computeInternalProvinceBorderAlpha } from './labels/mapLabelPolicy';
 import { GeoProjection } from 'd3-geo';
 import { IDEOLOGIES, RESOURCE_INFO } from '../data/world2026Data';
 import {
@@ -93,14 +94,65 @@ function shadeHexColor(hex: string, factor: number): string {
   return `rgb(${r}, ${g}, ${b})`;
 }
 
+const foggedColorCache = new Map<string, string>();
+
+/**
+ * Pre-composites a 62%-alpha territory fill over the Fog-of-War `#0B1D31` base into an opaque RGB string.
+ * Eliminates dark double-alpha overlap seams and navy strokes between adjacent fogged provinces.
+ */
+function blendFoggedSurfaceColor(cssColor: string): string {
+  const cached = foggedColorCache.get(cssColor);
+  if (cached) return cached;
+  let r = 51;
+  let g = 65;
+  let b = 85;
+  const rgbMatch = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(
+    cssColor.trim()
+  );
+  if (rgbMatch) {
+    r = Number(rgbMatch[1]);
+    g = Number(rgbMatch[2]);
+    b = Number(rgbMatch[3]);
+  } else {
+    const clean = cssColor.trim().replace('#', '');
+    const full =
+      clean.length === 3
+        ? clean
+            .split('')
+            .map((c) => c + c)
+            .join('')
+        : clean;
+    if (full.length === 6) {
+      const num = Number.parseInt(full, 16);
+      if (Number.isFinite(num)) {
+        r = (num >> 16) & 255;
+        g = (num >> 8) & 255;
+        b = num & 255;
+      }
+    }
+  }
+  const fr = Math.round(r * 0.62 + 11 * 0.38);
+  const fg = Math.round(g * 0.62 + 29 * 0.38);
+  const fb = Math.round(b * 0.62 + 49 * 0.38);
+  const out = `rgb(${fr}, ${fg}, ${fb})`;
+  if (foggedColorCache.size > 2000) foggedColorCache.clear();
+  foggedColorCache.set(cssColor, out);
+  return out;
+}
+
 /**
  * Paints every province with a subtly harmonized historical-atlas stroke of its
- * country colour. Deterministic ±3% brightness keeps realms rich and distinct.
+ * country colour. Deterministic ±3% brightness keeps realms rich and distinct when zoomed in,
+ * while macro overview uses a uniform harmonized tone per country.
  */
-function provinceTint(ownerColor: string, territoryId: string): string {
+function provinceTint(
+  ownerColor: string,
+  territoryId: string,
+  flat = false
+): string {
   return harmonizePoliticalColor(
     ownerColor,
-    0.97 + hashStringToUnit(territoryId) * 0.06
+    flat ? 1.0 : 0.97 + hashStringToUnit(territoryId) * 0.06
   );
 }
 
@@ -115,6 +167,7 @@ export function resolveTerritoryFillColor(params: {
   selectedTerritoryId: string | null;
   tick?: number;
   gameMode?: GameModeId;
+  flatPoliticalColor?: boolean;
 }): string {
   const {
     territory: t,
@@ -127,6 +180,7 @@ export function resolveTerritoryFillColor(params: {
     selectedTerritoryId,
     tick = 0,
     gameMode,
+    flatPoliticalColor = false,
   } = params;
 
   const owner = nations[t.ownerId];
@@ -136,7 +190,9 @@ export function resolveTerritoryFillColor(params: {
   if (t.rebelHeld && (mapMode === 'POLITICAL' || mapMode === 'DIPLOMATIC' || mapMode === 'IDEOLOGY')) {
     return REBEL_TERRITORY_COLOR;
   }
-  if (mapMode === 'POLITICAL') return provinceTint(owner.color, t.id);
+  if (mapMode === 'POLITICAL') {
+    return provinceTint(owner.color, t.id, flatPoliticalColor);
+  }
   if (mapMode === 'TERRAIN') {
     return TERRAIN_INFO[t.terrain || 'OVA']?.color || '#4ADE80';
   }
@@ -259,6 +315,7 @@ export function renderOceanAndPolygons(params: {
   tick?: number;
   gameMode?: GameModeId;
   lodZoomK?: number;
+  internalBorderMinZoom?: number;
 }): void {
   const {
     ctx,
@@ -287,6 +344,7 @@ export function renderOceanAndPolygons(params: {
     tick = 0,
     gameMode,
     lodZoomK,
+    internalBorderMinZoom = 4.45,
   } = params;
   const effectiveLodK = lodZoomK ?? transform.k;
 
@@ -355,6 +413,12 @@ export function renderOceanAndPolygons(params: {
     });
   }
 
+  const internalBorderAlpha = computeInternalProvinceBorderAlpha(
+    effectiveLodK,
+    internalBorderMinZoom
+  );
+  const flatMacroPolitical = internalBorderAlpha <= 0;
+
   // 2. Render RBush-culled visible province polygons (Streamlined single-pass border for 60 FPS)
   for (const feat of visibleFeatures) {
     const t = territories[feat.id];
@@ -378,28 +442,17 @@ export function renderOceanAndPolygons(params: {
       selectedTerritoryId,
       tick,
       gameMode,
+      flatPoliticalColor: flatMacroPolitical,
     });
-    // Seal land opaquely against ocean bathymetry/sea-lanes: fogged territories get a dark slate
-    // undercoat first so Fog of War darkens countries cleanly without letting ocean halos bleed inside land.
-    if (!hasIntel) {
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = '#0B1D31';
-      ctx.fill(path2d);
-      ctx.lineWidth = seamLineW;
-      ctx.strokeStyle = '#0B1D31';
-      ctx.stroke(path2d);
-    }
-    ctx.fillStyle = fillColor;
-    ctx.globalAlpha = hasIntel ? 1 : 0.62;
+    const surfaceColor = hasIntel ? fillColor : blendFoggedSurfaceColor(fillColor);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = surfaceColor;
     ctx.fill(path2d);
 
-    // Seal the sub-pixel seams between adjacent provinces by dilating each fill
-    // by half a screen pixel in its own colour before any border is drawn.
-    if (hasIntel) {
-      ctx.lineWidth = seamLineW;
-      ctx.strokeStyle = fillColor;
-      ctx.stroke(path2d);
-    }
+    // Seal sub-pixel seams between adjacent provinces using the exact opaque surface color
+    ctx.lineWidth = seamLineW;
+    ctx.strokeStyle = surfaceColor;
+    ctx.stroke(path2d);
 
     // Conquerors 3.1 Seasonal Snow: subtle province frost boost on high-mountain / severe winter cities
     // (main continuous AoH3 topographic snow & alpine relief blanket composites in 1 pass below!)
@@ -563,10 +616,10 @@ export function renderOceanAndPolygons(params: {
     ctx.lineJoin = useRoundJoins ? 'round' : 'bevel';
     ctx.lineCap = useRoundJoins ? 'round' : 'butt';
 
-    // Layer 1: Hairline internal province/sancak boundaries (skipped below 2.0x where sub-pixel)
-    if (effectiveLodK >= 2.0) {
+    // Layer 1: Hairline internal province/city boundaries (hidden once zoomed out past army threshold)
+    if (internalBorderAlpha > 0) {
       ctx.lineWidth = (0.55 * zoomBorderScale) / transform.k;
-      ctx.strokeStyle = 'rgba(18, 14, 10, 0.18)';
+      ctx.strokeStyle = `rgba(18, 14, 10, ${internalBorderAlpha})`;
       for (const feat of visibleFeatures) {
         const b = classifiedBorders.get(feat.id);
         if (b?.internal) ctx.stroke(b.internal);

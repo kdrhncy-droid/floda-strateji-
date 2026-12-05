@@ -137,6 +137,24 @@ export function getArmyVisibilityZoomThresholds(
 }
 
 /**
+ * Pure zoom-LOD alpha for internal province/city boundaries (`b.internal`).
+ * Matches the zoom level where armies appear (`internalBorderMinZoom === playerArmyMinZoom`):
+ * below that zoom (where armies are hidden), internal city/province lines vanish completely
+ * so realms read as clean, unified macro states; above it, lines fade smoothly in.
+ */
+export function computeInternalProvinceBorderAlpha(
+  zoomK: number,
+  internalBorderMinZoom: number
+): number {
+  if (!Number.isFinite(zoomK) || zoomK < internalBorderMinZoom) {
+    return 0;
+  }
+  const fadeBand = 0.45;
+  const t = Math.min(1, (zoomK - internalBorderMinZoom) / fadeBand);
+  return Number((0.045 + t * 0.135).toFixed(3));
+}
+
+/**
  * Pure zoom-LOD gate for on-map city construction (`BUILD`) and recruitment (`RECRUIT`) badges.
  * Hides production/recruitment icons whenever the map is zoomed out to Strategic Country Overview
  * (`zoomK < nationNameMaxZoom`), keeping the macro world map completely clean.
@@ -196,35 +214,35 @@ export function getMapLabelThresholds(
   isMobileViewport: boolean
 ): MapLabelThresholds {
   if (density === 'COMPACT') {
-    const capitalNameMinZoom = isMobileViewport ? 5.6 : 5.3;
+    const capitalNameMinZoom = isMobileViewport ? 6.5 : 6.2;
     return {
-      nationNameMaxZoom: isMobileViewport ? 4.15 : 3.85,
-      capitalFlagMinZoom: isMobileViewport ? 3.8 : 3.5,
+      nationNameMaxZoom: isMobileViewport ? 5.1 : 4.8,
+      capitalFlagMinZoom: isMobileViewport ? 4.55 : 4.25,
       capitalFlagMaxZoom: capitalNameMinZoom,
       capitalNameMinZoom,
-      provinceNameMinZoom: isMobileViewport ? 6.1 : 5.8,
-      districtNameMinZoom: isMobileViewport ? 6.9 : 6.6,
+      provinceNameMinZoom: isMobileViewport ? 7.1 : 6.8,
+      districtNameMinZoom: isMobileViewport ? 7.9 : 7.6,
     };
   }
   if (density === 'DETAILED') {
-    const capitalNameMinZoom = isMobileViewport ? 4.75 : 4.45;
+    const capitalNameMinZoom = isMobileViewport ? 5.7 : 5.4;
     return {
-      nationNameMaxZoom: isMobileViewport ? 3.45 : 3.15,
-      capitalFlagMinZoom: isMobileViewport ? 3.1 : 2.8,
+      nationNameMaxZoom: isMobileViewport ? 4.4 : 4.1,
+      capitalFlagMinZoom: isMobileViewport ? 3.85 : 3.55,
       capitalFlagMaxZoom: capitalNameMinZoom,
       capitalNameMinZoom,
-      provinceNameMinZoom: isMobileViewport ? 5.25 : 4.95,
-      districtNameMinZoom: isMobileViewport ? 6.0 : 5.7,
+      provinceNameMinZoom: isMobileViewport ? 6.3 : 6.0,
+      districtNameMinZoom: isMobileViewport ? 7.1 : 6.8,
     };
   }
-  const capitalNameMinZoom = isMobileViewport ? 5.2 : 4.9;
+  const capitalNameMinZoom = isMobileViewport ? 6.1 : 5.8;
   return {
-    nationNameMaxZoom: isMobileViewport ? 3.8 : 3.5,
-    capitalFlagMinZoom: isMobileViewport ? 3.45 : 3.15,
+    nationNameMaxZoom: isMobileViewport ? 4.75 : 4.45,
+    capitalFlagMinZoom: isMobileViewport ? 4.2 : 3.9,
     capitalFlagMaxZoom: capitalNameMinZoom,
     capitalNameMinZoom,
-    provinceNameMinZoom: isMobileViewport ? 5.7 : 5.4,
-    districtNameMinZoom: isMobileViewport ? 6.5 : 6.2,
+    provinceNameMinZoom: isMobileViewport ? 6.7 : 6.4,
+    districtNameMinZoom: isMobileViewport ? 7.5 : 7.2,
   };
 }
 

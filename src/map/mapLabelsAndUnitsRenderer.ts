@@ -224,6 +224,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
       isMobileViewport,
       nationNamesOnly,
       getProjPt,
+      featureWorldBounds,
       placedBoxes,
     });
   }

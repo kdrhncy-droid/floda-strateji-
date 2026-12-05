@@ -5,6 +5,7 @@ import {
   MAP_UNIT_MIN_SCALE,
   boxesCollide,
   buildWarEnemySet,
+  computeInternalProvinceBorderAlpha,
   computeMapUnitScale,
   computeWorldLockedCityLabelStyle,
   formatProvinceMapLabel,
@@ -21,6 +22,7 @@ import {
   computeNationCapitalFlagLayouts,
   resolvePlacedNationCapitalFlags,
 } from './nationCapitalFlagRenderer';
+import { computeNationRealmTypography, drawNationRealmTypography } from './nationRealmTypography';
 import type { ActiveWar } from '../../types/game';
 
 test('formatTroopBadgeNumber formats zero, small garrisons, and thousands accurately', () => {
@@ -61,6 +63,13 @@ test('getArmyVisibilityZoomThresholds reveals armies earlier in MILITARY lens th
   assert.equal(pol.foreignArmyMinZoom, labelTh.provinceNameMinZoom);
   assert.ok(mil.playerArmyMinZoom < pol.playerArmyMinZoom);
   assert.equal(mil.foreignArmyMinZoom, labelTh.nationNameMaxZoom);
+
+  // Internal province/city lines disappear below playerArmyMinZoom (where armies vanish)
+  assert.equal(computeInternalProvinceBorderAlpha(1.0, pol.playerArmyMinZoom), 0);
+  assert.equal(computeInternalProvinceBorderAlpha(2.45, pol.playerArmyMinZoom), 0);
+  assert.equal(computeInternalProvinceBorderAlpha(pol.playerArmyMinZoom - 0.01, pol.playerArmyMinZoom), 0);
+  assert.ok(computeInternalProvinceBorderAlpha(pol.playerArmyMinZoom, pol.playerArmyMinZoom) > 0);
+  assert.equal(computeInternalProvinceBorderAlpha(pol.playerArmyMinZoom + 0.6, pol.playerArmyMinZoom), 0.18);
 });
 
 test('production & construction badge gates respect zoom and construction menu flag', () => {
@@ -68,7 +77,15 @@ test('production & construction badge gates respect zoom and construction menu f
   const armyTh = getArmyVisibilityZoomThresholds(labelTh, 'POLITICAL');
 
   assert.equal(shouldRenderProductionQueueBadge(2.0, labelTh, armyTh), false);
+  assert.equal(shouldRenderProductionQueueBadge(4.2, labelTh, armyTh), false);
   assert.equal(shouldRenderProductionQueueBadge(4.5, labelTh, armyTh), true);
+
+  // New thresholds require closer zoom for cities/flags and hide armies & internal borders sooner on zoom-out
+  assert.ok(labelTh.nationNameMaxZoom >= 4.4);
+  assert.ok(labelTh.capitalFlagMinZoom >= 3.85);
+  assert.ok(labelTh.capitalNameMinZoom >= 5.75);
+  assert.ok(labelTh.provinceNameMinZoom >= 6.35);
+  assert.ok(labelTh.districtNameMinZoom >= 7.15);
 
   assert.equal(shouldRenderConstructionBadgeOnMap(3.0, false), false);
   assert.equal(shouldRenderConstructionBadgeOnMap(0.6, true), false);
@@ -257,7 +274,7 @@ test('findMarchingArmyAtScreenPoint and findProvinceArmyPlateAtScreenPoint detec
   const { findMarchingArmyAtScreenPoint, findProvinceArmyPlateAtScreenPoint } =
     await import('../armyHitTest');
   const projection = geoNaturalEarth1().scale(220).translate([500, 300]);
-  const transform = { k: 6.0, x: -1200, y: -700 };
+  const transform = { k: 6.6, x: -1200, y: -700 };
 
   const fromCoords: [number, number] = [28.0, 41.0];
   const toCoords: [number, number] = [30.0, 41.0];
@@ -532,3 +549,121 @@ test('computePolygonPoleOfInaccessibility finds thickest interior lobe of L-shap
     }
   }
 });
+
+test('computeNationRealmTypography scales country names proportionally to realm size, wraps compact multi-word titles, and spreads wide empires', () => {
+  const fakeCtx = {
+    font: '',
+    measureText: (txt: string) => {
+      const match = /(\d+(?:\.\d+)?)px/.exec(String(fakeCtx.font || '10px'));
+      const px = match ? parseFloat(match[1]) : 10;
+      return { width: txt.length * px * 0.56 };
+    },
+  } as unknown as CanvasRenderingContext2D;
+
+  const empire = computeNationRealmTypography({
+    ctx: fakeCtx,
+    spanW: 760,
+    spanH: 380,
+    worldSpanW: 220,
+    solidWorldArea: 14000,
+    coreCount: 45,
+    shortNameUpper: 'OSMANLI',
+    ultraShortNameUpper: 'OSMANLI',
+    isPlayer: true,
+    zoomK: 3.4,
+    isMobileViewport: false,
+    mapLabelScaleMultiplier: 1.0,
+  });
+  const medium = computeNationRealmTypography({
+    ctx: fakeCtx,
+    spanW: 165,
+    spanH: 105,
+    worldSpanW: 50,
+    solidWorldArea: 950,
+    coreCount: 8,
+    shortNameUpper: 'MACARİSTAN',
+    ultraShortNameUpper: 'MACARİSTAN',
+    isPlayer: false,
+    zoomK: 3.4,
+    isMobileViewport: false,
+    mapLabelScaleMultiplier: 1.0,
+  });
+  const small = computeNationRealmTypography({
+    ctx: fakeCtx,
+    spanW: 54,
+    spanH: 47,
+    worldSpanW: 15.8,
+    solidWorldArea: 97,
+    coreCount: 13,
+    shortNameUpper: 'DANİMARKA',
+    ultraShortNameUpper: 'DANİMARKA',
+    isPlayer: false,
+    zoomK: 3.4,
+    isMobileViewport: false,
+    mapLabelScaleMultiplier: 1.0,
+  });
+  const compactMultiWord = computeNationRealmTypography({
+    ctx: fakeCtx,
+    spanW: 115,
+    spanH: 135,
+    worldSpanW: 34,
+    solidWorldArea: 1200,
+    coreCount: 10,
+    shortNameUpper: 'BÜYÜK ORDA',
+    ultraShortNameUpper: 'BÜYÜK ORDA',
+    isPlayer: false,
+    zoomK: 3.4,
+    isMobileViewport: false,
+    mapLabelScaleMultiplier: 1.0,
+  });
+
+  assert.ok(empire !== null && medium !== null && small !== null && compactMultiWord !== null);
+  assert.ok(
+    empire!.fontSize > 17 && empire!.fontSize > medium!.fontSize,
+    `Giant empire fontSize (${empire!.fontSize}) should exceed old 12.5px cap and medium (${medium!.fontSize})`
+  );
+  assert.ok(
+    medium!.fontSize > small!.fontSize && small!.fontSize <= 8.5,
+    `Medium realm (${medium!.fontSize}) must exceed small coastal realm (${small!.fontSize}) contained inside borders`
+  );
+  assert.deepEqual(
+    empire!.lines,
+    ['O S M A N L I'],
+    'Wide empire earns cartographic letter spacing'
+  );
+  assert.deepEqual(
+    compactMultiWord!.lines,
+    ['BÜYÜK', 'ORDA'],
+    'Compact/tall multi-word country stacks into 2 balanced lines to fit its territory shape'
+  );
+
+  // Verify ALL country names (player + non-player) use semi-transparent blackish ink
+  const drawnFills: string[] = [];
+  const spyCtx = {
+    font: '',
+    textAlign: 'center',
+    textBaseline: 'middle',
+    lineJoin: 'round',
+    lineWidth: 1,
+    strokeStyle: '',
+    fillStyle: '',
+    globalAlpha: 1,
+    save: () => {},
+    restore: () => {},
+    translate: () => {},
+    rotate: () => {},
+    strokeText: () => {},
+    fillText: () => { drawnFills.push(String(spyCtx.fillStyle)); },
+  } as unknown as CanvasRenderingContext2D;
+
+  drawNationRealmTypography({
+    ctx: spyCtx, typography: empire!, x: 100, y: 100, angleRad: 0, alpha: 1, isPlayer: true, isAtWarWithPlayer: false,
+  });
+  drawNationRealmTypography({
+    ctx: spyCtx, typography: small!, x: 200, y: 200, angleRad: 0, alpha: 1, isPlayer: false, isAtWarWithPlayer: true,
+  });
+  assert.equal(drawnFills.length, 2);
+  assert.ok(/^rgba\((?:[0-9]|1[0-9]),\s*(?:[0-9]|1[0-9]),\s*(?:[0-9]|1[0-9]),\s*0\.7[0-9]\)$/.test(drawnFills[0]), `Expected semi-transparent blackish fill for player, got ${drawnFills[0]}`);
+  assert.ok(/^rgba\((?:[0-9]|1[0-9]),\s*(?:[0-9]|1[0-9]),\s*(?:[0-9]|1[0-9]),\s*0\.7[0-9]\)$/.test(drawnFills[1]), `Expected semi-transparent blackish fill for non-player, got ${drawnFills[1]}`);
+});
+

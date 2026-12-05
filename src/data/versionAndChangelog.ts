@@ -25,7 +25,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
     isCurrent: true,
     highlights: [
       '1x Uzak Görünüm Performansı: Haritadan tam uzaklaşıldığında yaşanan anlık kare düşüşleri giderildi; önbellek ve görünüm geçişleri akıcı hâle getirildi.',
-      'Kademeli Harita Etiketleri & Başkent Bayrakları: Uzaklaşırken şehir isimleri daha erken gizlenip başkentlerin üzerinde ülkelerin kendi bayrakları belirir; iyice uzaklaşıldığında bayraklar da kaybolarak yalnızca ülke isimleri kalır.',
+      'Kademeli Harita Etiketleri & İç Sınırlar: Uzaklaşırken şehir isimleri daha erken gizlenip başkentlerin üzerinde ülkelerin kendi bayrakları belirir; orduların kaybolduğu uzaklıkta iç şehir sınırları ve bayraklar da gizlenerek yalnızca temiz ülke sınırları ve isimleri kalır.',
       'Sabit ve Kompakt Bayraklar: Başkent bayrakları küçültüldü ve haritayı kaydırırken bazı bayrakların kaybolmasına yol açan yerleştirme ve atlas sorunu giderildi.',
       'Siyah ve Ölçülü Şehir İsimleri: Gereğinden büyük görünen şehir etiketleri eyalet boyutuna göre küçültüldü ve net siyah yazı stiline geçirildi.',
       'Tek Fotoğraflı & Özgün Araştırma Kartları: Teknoloji ağacı kartlarındaki üçlü görsel kaldırılarak tam oturan tek büyük tarihî görsele geçildi ve tekrar eden görseller farklı sanat eserleriyle yenilendi.',

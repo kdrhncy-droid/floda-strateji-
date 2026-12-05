@@ -116,7 +116,7 @@ function buildTheaterFixture() {
 }
 
 test('computeWorldLockedCityLabelStyle scales city fontSize 1:1 with zoomK and preserves line wrapping', () => {
-  const zooms = [5.0, 7.5, 11.0];
+  const zooms = [5.8, 7.8, 11.0];
   const styles = zooms.map((zoomK) =>
     computeWorldLockedCityLabelStyle({
       rawName: 'Bursa Sancağı',
@@ -190,7 +190,7 @@ test('distant naval battles, fleets, sea armies, allied movements, land battles,
   assert.equal(
     isNavalFleetVisible({
       fleet: nearbyFleet, playerNationId: 'TUR', territories, fogOfWarEnabled: false,
-      visibleTerritoryIds: allVisibleIds, zoomK: 6.0,
+      visibleTerritoryIds: allVisibleIds, zoomK: 6.6,
       minPlayerZoom: armyThresholds.playerArmyMinZoom,
       minForeignZoom: armyThresholds.foreignArmyMinZoom,
       selectedNavalFleetId: null,

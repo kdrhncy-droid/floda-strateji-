@@ -29,7 +29,7 @@ test('version metadata and user-visible changelog match APP_VERSION and contain 
   assert.equal(lockVersion.version, APP_VERSION);
   assert.equal(lockVersion.packages[''].version, APP_VERSION);
   const latestNotes = VERSION_RELEASES[0].highlights.join('\n');
-  for (const topic of ['1x Uzak Görünüm Performansı', 'Başkent Bayrakları', 'Siyah ve Ölçülü Şehir İsimleri', 'Özgün Araştırma Kartları']) {
+  for (const topic of ['1x Uzak Görünüm Performansı', 'İç Sınırlar', 'Siyah ve Ölçülü Şehir İsimleri', 'Özgün Araştırma Kartları']) {
     assert.ok(latestNotes.includes(topic), `Latest release should describe ${topic}`);
   }
   const v173Notes = VERSION_RELEASES.find(release => release.version === '1.7.3')!.highlights.join('\n');

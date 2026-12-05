@@ -118,9 +118,9 @@ test('World Atlas reuse gate: panning/zooming never invalidates atlas while owne
   // Zoomed-out frames without selection/badges/resource lens skip static label canvas rebuilds
   assert.equal(
     shouldSkipStaticLabelsBuffer({
-      transformK: 2.2,
-      capitalNameMinZoom: 4.9,
-      playerArmyMinZoom: 3.5,
+      transformK: 4.2,
+      capitalNameMinZoom: 5.8,
+      playerArmyMinZoom: 4.45,
       mapMode: 'POLITICAL',
       selectedTerritoryId: null,
       showConstructionBadgesOnMap: false,
@@ -131,8 +131,8 @@ test('World Atlas reuse gate: panning/zooming never invalidates atlas while owne
   assert.equal(
     shouldSkipStaticLabelsBuffer({
       transformK: 2.2,
-      capitalNameMinZoom: 4.9,
-      playerArmyMinZoom: 3.5,
+      capitalNameMinZoom: 5.8,
+      playerArmyMinZoom: 4.45,
       mapMode: 'POLITICAL',
       selectedTerritoryId: '792_IST',
       showConstructionBadgesOnMap: false,
@@ -142,9 +142,9 @@ test('World Atlas reuse gate: panning/zooming never invalidates atlas while owne
   );
   assert.equal(
     shouldSkipStaticLabelsBuffer({
-      transformK: 3.6,
-      capitalNameMinZoom: 4.9,
-      playerArmyMinZoom: 3.5,
+      transformK: 4.5,
+      capitalNameMinZoom: 5.8,
+      playerArmyMinZoom: 4.45,
       mapMode: 'POLITICAL',
       selectedTerritoryId: null,
       showConstructionBadgesOnMap: false,

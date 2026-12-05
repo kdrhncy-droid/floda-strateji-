@@ -286,6 +286,7 @@ export interface BaseCanvasCacheDeps {
   seasonalSnowEnabled: boolean;
   borderGlowEnabled: boolean;
   weatherMonth: number;
+  internalBorderMinZoom?: number;
 }
 
 export function isBackgroundTickAtlasChangeOnly(
@@ -333,7 +334,8 @@ export function canReuseBaseCanvasCache(
     prev.borderThickness === next.borderThickness &&
     prev.seasonalSnowEnabled === next.seasonalSnowEnabled &&
     prev.borderGlowEnabled === next.borderGlowEnabled &&
-    prev.weatherMonth === next.weatherMonth
+    prev.weatherMonth === next.weatherMonth &&
+    prev.internalBorderMinZoom === next.internalBorderMinZoom
   );
 }
 
@@ -361,7 +363,8 @@ export function isBackgroundTickBaseChangeOnly(
     prev.borderThickness === next.borderThickness &&
     prev.seasonalSnowEnabled === next.seasonalSnowEnabled &&
     prev.borderGlowEnabled === next.borderGlowEnabled &&
-    prev.weatherMonth === next.weatherMonth
+    prev.weatherMonth === next.weatherMonth &&
+    prev.internalBorderMinZoom === next.internalBorderMinZoom
   );
 }
 

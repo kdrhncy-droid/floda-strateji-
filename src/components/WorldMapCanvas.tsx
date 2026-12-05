@@ -518,6 +518,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
             tick,
             gameMode,
             lodZoomK: 1.15,
+            internalBorderMinZoom: frameArmyThresholds.playerArmyMinZoom,
           });
           atlasCtx.restore();
 
@@ -547,6 +548,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
           nations,
           projection,
           projectedCentroids,
+          featureWorldBounds: cache.featureWorldBounds,
           playerNationId,
         }),
       };
@@ -639,6 +641,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       seasonalSnowEnabled,
       borderGlowEnabled,
       weatherMonth,
+      internalBorderMinZoom: frameArmyThresholds.playerArmyMinZoom,
     };
     const canReuseBaseCanvas = canReuseBaseCanvasCache(
       prevDeps,
@@ -712,6 +715,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
           borderGlowEnabled,
           tick,
           gameMode,
+          internalBorderMinZoom: frameArmyThresholds.playerArmyMinZoom,
         });
 
         baseCtx.restore();
@@ -732,6 +736,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
           seasonalSnowEnabled,
           borderGlowEnabled,
           weatherMonth,
+          internalBorderMinZoom: frameArmyThresholds.playerArmyMinZoom,
         };
         baseBuildCountRef.current += 1;
         lastBaseBgRebuildMsRef.current = nowMs;

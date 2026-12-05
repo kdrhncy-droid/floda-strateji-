@@ -34,7 +34,7 @@ export interface MapGeometryCache {
   spherePath: Path2D | null;
   graticulePath: Path2D | null;
   spatialTree: RBush<SpatialFeatureItem>;
-  featureWorldBounds?: Record<string, { width: number; height: number }>;
+  featureWorldBounds?: Record<string, { width: number; height: number; area?: number }>;
 }
 
 function buildLandUnionPath2D(paths: Record<string, Path2D>): Path2D | null {
@@ -162,7 +162,7 @@ export async function prewarmMapGeometryCacheChunked(params: {
 
   const svgPathGen = geoPath(projection);
   const paths: Record<string, Path2D> = {};
-  const featureWorldBounds: Record<string, { width: number; height: number }> = {};
+  const featureWorldBounds: Record<string, { width: number; height: number; area?: number }> = {};
   const spatialTree = new RBush<SpatialFeatureItem>();
   const bulkItems: SpatialFeatureItem[] = [];
   const hasPath2D = typeof Path2D !== 'undefined';
@@ -191,7 +191,12 @@ export async function prewarmMapGeometryCacheChunked(params: {
       ) {
         const w = Math.abs(bounds[1][0] - bounds[0][0]);
         const h = Math.abs(bounds[1][1] - bounds[0][1]);
-        featureWorldBounds[feat.id] = { width: w, height: h };
+        const polyArea = svgPathGen.area(feat);
+        featureWorldBounds[feat.id] = {
+          width: w,
+          height: h,
+          area: Number.isFinite(polyArea) && polyArea > 0 ? polyArea : w * h * 0.6,
+        };
         bulkItems.push({
           minX: bounds[0][0],
           minY: bounds[0][1],
@@ -240,7 +245,7 @@ export function buildMapGeometryCache(
 
   const svgPathGen = geoPath(projection);
   const paths: Record<string, Path2D> = {};
-  const featureWorldBounds: Record<string, { width: number; height: number }> = {};
+  const featureWorldBounds: Record<string, { width: number; height: number; area?: number }> = {};
   const spatialTree = new RBush<SpatialFeatureItem>();
   const bulkItems: SpatialFeatureItem[] = [];
 
@@ -259,7 +264,12 @@ export function buildMapGeometryCache(
     ) {
       const w = Math.abs(bounds[1][0] - bounds[0][0]);
       const h = Math.abs(bounds[1][1] - bounds[0][1]);
-      featureWorldBounds[feat.id] = { width: w, height: h };
+      const polyArea = svgPathGen.area(feat);
+      featureWorldBounds[feat.id] = {
+        width: w,
+        height: h,
+        area: Number.isFinite(polyArea) && polyArea > 0 ? polyArea : w * h * 0.6,
+      };
       bulkItems.push({
         minX: bounds[0][0],
         minY: bounds[0][1],
