@@ -83,12 +83,12 @@ function mkTerritory(
   } as Territory;
 }
 
-test('land army base upkeep is reduced another 10% for both player and AI', () => {
+test('land army base upkeep is reduced another 15% for both player and AI', () => {
   const nation = mkNation('OTT', 'IST');
   const capital = mkTerritory('IST', 'OTT', { isCapital: true, resource: 'TAHIL', garrison: 10000 });
   const territories = { IST: capital };
   const supply = computeNationalSupplyCapacity({ nation, nations: { OTT: nation }, territories, totalActiveTroops: 10000 });
-  const expected = 10 * 3.015 * 0.9 * 1.25 * supply.upkeepSurchargeMult;
+  const expected = 10 * 2.3065 * 1.25 * supply.upkeepSurchargeMult;
   const player = calculateNationEconomy(nation, territories, { OTT: nation }, {}, []);
   assert.equal(player.militaryUpkeep, Math.round(expected));
   const ai = computeAiWeeklyEconomyNet({

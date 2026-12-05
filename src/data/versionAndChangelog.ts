@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.7.2';
+export const APP_VERSION = '1.7.3';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,22 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.7.3',
+    title: '1683 Viyana Senaryosu, 60 FPS Akıcılık, İç Sınır Parlaması & Bakım Dengesi',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      '1683: II. Viyana Kuşatması Senaryosu: 1683 yılına özel sınırlar, ittifak/vasallık olmadan dengeli başlangıç, 57 devletin tamamı için döneme özgü tarihî hükümdarlar, din tanımları ve kültürel yağlıboya hükümdar/danışman portreleri eklendi.',
+      'Savaş ve Hızlandırma Akıcılığı (FPS Düzeltmesi): Uzak görünümde ve 3x–5x hızlarda yaşanan kare düşüşlerini önlemek için ülke bazlı tek geçişli sınır parlaması, akıllı harita katman önbelleği, ikmal hattı önbelleği ve mobil tuval ölçeklendirmesi optimize edildi.',
+      'Ülke Renginde İç Sınır Parlaması: Sınırlardaki soluk krem parıltı kaldırıldı; her ülkenin kendi harita rengini canlı biçimde koruyan çok katmanlı iç sınır parlaması eklendi.',
+      'Temiz Senaryo Seçimi & Kayıt Uyumu: Sandbox, Ekonomik Hegemonya ve Küresel Koalisyon Krizi modları kaldırılarak yalnızca 6 ana senaryo bırakıldı; eski tarayıcı kayıtları açılışta otomatik olarak uyumlu senaryoya geçirilir.',
+      'Ordu ve Donanma Bakım İndirimi: Kara ordularının asker başı temel günlük bakım oranı %15 düşürüldü; tüm çağlardaki savaş gemilerinin günlük bakım giderleri yaklaşık %15 azaltıldı.',
+    ],
+  },
+  {
     version: '1.7.2',
     title: 'Ordu Rotaları, YZ ve Çevrimdışı İyileştirmeleri',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
     highlights: [
       'Yürüyen Kara Orduları: Kendi hareket halindeki ordunuzu seçip Rotayı Değiştir ile yeni hedef verebilirsiniz. Güvenli bir geri dönüş mümkünse ordu konumunu koruyarak döner; diğer rotalar mevcut geçişten sonra uygulanır. Yeni savaş açılmaz ve ricat eden birliklerin rotası değiştirilemez.',
       'Deniz Sevki: Limana giden orduya çıkarma sonrası kara hedefi verilebilir. Mevcut deniz geçişi ve ara noktalar korunur; rota güvenli çıkarmadan sonra başlar. Denizdeyken çıkarma noktası veya açık deniz hedefi değiştirilemez.',

@@ -1143,11 +1143,11 @@ test('naval routes strictly refuse to cross dry Egypt/Sinai/Suez land and sail a
 });
 
 test('all warship generations use the reduced upkeep in catalog, fleet and country totals', () => {
-  const oldRates = [[22, 17, 12], [32, 25, 18], [46, 36, 26], [68, 52, 38]];
+  const prevRates = [[20, 15, 11], [29, 23, 16], [41, 32, 23], [61, 47, 34]];
   for (const tier of [0, 1, 2, 3] as const) {
     const defs = getNavalEraShips(tier);
     for (let i = 0; i < defs.length; i++) {
-      assert.equal(defs[i].dailyUpkeepGold, Math.round(oldRates[tier][i] * 0.9));
+      assert.equal(defs[i].dailyUpkeepGold, Math.round(prevRates[tier][i] * 0.85));
     }
     const fleet: NavalFleet = { id: `fleet-${tier}`, ownerId: 'A', name: 'Filo', coords: [0, 0], homePortTerritoryId: 'port', eraTier: tier, ships: { heavy: 2, ranged: 3, fast: 4 }, morale: 100, hpPct: 100 };
     const expected = 2 * defs[0].dailyUpkeepGold + 3 * defs[1].dailyUpkeepGold + 4 * defs[2].dailyUpkeepGold;

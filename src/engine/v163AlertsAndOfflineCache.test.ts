@@ -17,7 +17,7 @@ import { useGameStore } from '../store/useGameStore';
 import type { IncomingDiplomaticOffer } from '../types/game';
 
 test('version metadata and user-visible changelog match APP_VERSION and contain zero AoH3 references', () => {
-  assert.equal(APP_VERSION, '1.7.2');
+  assert.equal(APP_VERSION, '1.7.3');
   assert.equal(VERSION_RELEASES[0]?.version, APP_VERSION);
   assert.equal(VERSION_RELEASES[0]?.isCurrent, true);
   assert.equal(VERSION_RELEASES.filter((release) => release.isCurrent).length, 1);
@@ -29,8 +29,12 @@ test('version metadata and user-visible changelog match APP_VERSION and contain 
   assert.equal(lockVersion.version, APP_VERSION);
   assert.equal(lockVersion.packages[''].version, APP_VERSION);
   const latestNotes = VERSION_RELEASES[0].highlights.join('\n');
-  for (const topic of ['Yürüyen Kara Orduları', 'Deniz Sevki', 'YZ Rotaları', 'Çok Oyunculu', 'Çevrimdışı Oynanış', 'Telefon Ekranı']) {
+  for (const topic of ['1683: II. Viyana Kuşatması Senaryosu', 'FPS Düzeltmesi', 'Ülke Renginde İç Sınır Parlaması', 'Temiz Senaryo Seçimi', 'Ordu ve Donanma Bakım İndirimi']) {
     assert.ok(latestNotes.includes(topic), `Latest release should describe ${topic}`);
+  }
+  const v172Notes = VERSION_RELEASES.find(release => release.version === '1.7.2')!.highlights.join('\n');
+  for (const topic of ['Yürüyen Kara Orduları', 'Deniz Sevki', 'YZ Rotaları', 'Çok Oyunculu', 'Çevrimdışı Oynanış', 'Telefon Ekranı']) {
+    assert.ok(v172Notes.includes(topic), `1.7.2 release should describe ${topic}`);
   }
   const previousNotes = VERSION_RELEASES.find(release => release.version === '1.7.1')!.highlights.join('\n');
   for (const topic of ['Ülke Renginde Sınır Parlaması', 'Bağımsız Müzik ve Efekt Sesleri', 'Savaş Sonrası Sağ Kalanlar', 'İnsan Gücüyle Toparlanma', 'Yavaş İlişki Görevleri', 'Diplomatik Olay Bildirimleri', 'Yeni Senaryo Başlangıçları', 'Paralı Asker Dengesi', 'YZ Ordularında Parçalanma', 'Seyrek İsyanlar', 'Çatışmalar Listesi', 'Teknoloji Avantaj Puanları']) {
