@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.7.3';
+export const APP_VERSION = '1.7.4';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,22 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.7.4',
+    title: '1x Uzak Görünüm Akıcılığı, Başkent Bayrakları, Siyah Şehir Etiketleri & Özgün Araştırma Görselleri',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      '1x Uzak Görünüm Performansı: Haritadan tam uzaklaşıldığında yaşanan anlık kare düşüşleri giderildi; önbellek ve görünüm geçişleri akıcı hâle getirildi.',
+      'Kademeli Harita Etiketleri & Başkent Bayrakları: Uzaklaşırken şehir isimleri daha erken gizlenip başkentlerin üzerinde ülkelerin kendi bayrakları belirir; iyice uzaklaşıldığında bayraklar da kaybolarak yalnızca ülke isimleri kalır.',
+      'Sabit ve Kompakt Bayraklar: Başkent bayrakları küçültüldü ve haritayı kaydırırken bazı bayrakların kaybolmasına yol açan yerleştirme ve atlas sorunu giderildi.',
+      'Siyah ve Ölçülü Şehir İsimleri: Gereğinden büyük görünen şehir etiketleri eyalet boyutuna göre küçültüldü ve net siyah yazı stiline geçirildi.',
+      'Tek Fotoğraflı & Özgün Araştırma Kartları: Teknoloji ağacı kartlarındaki üçlü görsel kaldırılarak tam oturan tek büyük tarihî görsele geçildi ve tekrar eden görseller farklı sanat eserleriyle yenilendi.',
+    ],
+  },
+  {
     version: '1.7.3',
     title: '1683 Viyana Senaryosu, 60 FPS Akıcılık, İç Sınır Parlaması & Bakım Dengesi',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
     highlights: [
       '1683: II. Viyana Kuşatması Senaryosu: 1683 yılına özel sınırlar, ittifak/vasallık olmadan dengeli başlangıç, 57 devletin tamamı için döneme özgü tarihî hükümdarlar, din tanımları ve kültürel yağlıboya hükümdar/danışman portreleri eklendi.',
       'Savaş ve Hızlandırma Akıcılığı (FPS Düzeltmesi): Uzak görünümde ve 3x–5x hızlarda yaşanan kare düşüşlerini önlemek için ülke bazlı tek geçişli sınır parlaması, akıllı harita katman önbelleği, ikmal hattı önbelleği ve mobil tuval ölçeklendirmesi optimize edildi.',
