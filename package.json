@@ -1,13 +1,14 @@
 {
   "name": "floda-strategy",
   "private": true,
-  "version": "1.7.8",
+  "version": "1.7.9",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
     "setup:chromium": "node scripts/setup-chromium.mjs",
     "shots": "node scripts/screenshot-app.mjs",
     "shots:gameplay": "node scripts/screenshot-gameplay.mjs",
+    "fps:probe": "node scripts/fps-probe.mjs",
     "start": "tsx server.ts",
     "build": "vite build",
     "preview": "vite preview",

@@ -616,7 +616,16 @@ test('weekly AI consolidation preserves troops and leaves human and recovering a
   assert.equal(out.territories.A.units.infantry, 3000);
   assert.ok(!out.territories.A.ownArmies || out.territories.A.ownArmies.length === 1);
   assert.equal(out.territories.P.ownArmies?.length, 2);
-  assert.equal(out.territories.B.ownArmies?.length, 2);
+  // v1.7.9: yaralı alay toparlanmasındaki (recoverTargetTroops) AI yığını artık
+  // birleşmeyi bloke etmiyor — asker sayısı korunur, hedef birleşik yığının
+  // altında kaldığı için dolum işareti düşer.
+  // Toparlanma fazı aynı tikte birkaç asker ekleyebilir; toplam korunmalı.
+  assert.ok(out.territories.B.garrison >= 3000, `beklenen >= 3000, gelen ${out.territories.B.garrison}`);
+  assert.equal(
+    out.territories.B.units.infantry + out.territories.B.units.armor + out.territories.B.units.airDrone,
+    out.territories.B.garrison
+  );
+  assert.ok(!out.territories.B.ownArmies || out.territories.B.ownArmies.length === 1);
 });
 
 test('beaten army in occupied Levant retreats via physical land hops to nearby safe Anatolia rear province (not distant capital) and rests until recovered', async () => {

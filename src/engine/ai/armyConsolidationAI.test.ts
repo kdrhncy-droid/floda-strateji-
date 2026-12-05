@@ -94,15 +94,23 @@ test('insan oyuncunun ve savaş altındaki eyaletlerin ordularına dokunulmaz', 
       { id: 'b', troops: 300, units: { infantry: 300, armor: 0, airDrone: 0 } },
     ],
   });
-  const namedTerritory = mkFaz3Territory('N1', {
+  // v1.7.9: askeri yardımla gelen (donorNationId) yığınlar korunur — birleştirme
+  // onların teknoloji override bonusunu kaybettirir.
+  const donatedTerritory = mkFaz3Territory('D1', {
     ownerId: 'AAA',
     garrison: 1_000,
     ownArmies: [
       { id: 'a', troops: 700, units: { infantry: 700, armor: 0, airDrone: 0 } },
-      { id: 'b', troops: 300, units: { infantry: 300, armor: 0, airDrone: 0 }, name: 'Muhafız Alayı' },
+      {
+        id: 'b',
+        troops: 300,
+        units: { infantry: 300, armor: 0, airDrone: 0 },
+        donorNationId: 'DON',
+        techMultiplierOverride: 1.4,
+      },
     ],
   });
-  const { territories } = world([humanTerritory, battleTerritory, namedTerritory], [mkFaz3Nation('AAA')]);
+  const { territories } = world([humanTerritory, battleTerritory, donatedTerritory], [mkFaz3Nation('AAA')]);
   const written: Territory[] = [];
 
   const result = executeSameProvinceMerges({
@@ -116,6 +124,82 @@ test('insan oyuncunun ve savaş altındaki eyaletlerin ordularına dokunulmaz', 
 
   assert.equal(result.mergedStacks, 0);
   assert.equal(written.length, 0);
+});
+
+test('v1.7.9: adlı ve dolum işaretli ricat alayları da ana orduya katılır (birleşmeyi bloke etmez)', () => {
+  // Gerçek oyunda savaş sonrası hayatta kalanlar "Ricat Alayı" adıyla ve
+  // recoverTargetTroops işaretiyle ayrı yığın olarak kalıyordu. Eski kural bu
+  // yığını "dokunulmaz" saydığı için eyaletteki TÜM birleştirmeyi bloke ediyor,
+  // ülke 20+ küçük orduyla kalıyordu.
+  const territory = mkFaz3Territory('R1', {
+    ownerId: 'AAA',
+    garrison: 2_400,
+    ownArmies: [
+      { id: 'a', troops: 1_200, units: { infantry: 1_200, armor: 0, airDrone: 0 } },
+      {
+        id: 'b',
+        troops: 700,
+        units: { infantry: 500, armor: 200, airDrone: 0 },
+        name: 'Ricat Alayı',
+        recoverTargetTroops: 1_000,
+      },
+      { id: 'c', troops: 500, units: { infantry: 500, armor: 0, airDrone: 0 } },
+    ],
+  });
+  const { territories } = world([territory], [mkFaz3Nation('AAA')]);
+  const written: Territory[] = [];
+
+  const result = executeSameProvinceMerges({
+    tick: 12,
+    territories,
+    nations: { AAA: mkFaz3Nation('AAA') },
+    humanNationIds: new Set(),
+    writeTerritory: (t) => written.push(t),
+  });
+
+  assert.equal(result.mergedStacks, 2, 'üç yığın tek orduya inmeli');
+  assert.equal(written.length, 1);
+  const merged = written[0];
+  assert.equal(merged.garrison, 2_400);
+  assert.equal(merged.ownArmies, undefined, 'tek ordu kaldığında ownArmies temizlenir');
+  assert.ok((merged.units.armor || 0) >= 200, 'zırhlı birlik korunmalı');
+});
+
+test('v1.7.9: adlı ricat alayı ana ordu seçimini ve yönlendirmeyi de bloke etmez', () => {
+  const main = mkFaz3Territory('M1', { ownerId: 'AAA', garrison: 30_000, centroid: [30, 39] });
+  const retreat = mkFaz3Territory('R2', {
+    ownerId: 'AAA',
+    garrison: 400,
+    centroid: [31, 39],
+    neighbors: ['M1'],
+    ownArmies: [
+      {
+        id: 'r',
+        troops: 400,
+        units: { infantry: 400, armor: 0, airDrone: 0 },
+        name: 'Ricat Alayı',
+        recoverTargetTroops: 1_000,
+      },
+    ],
+  });
+  const { territories, nations } = world([main, retreat], [mkFaz3Nation('AAA')]);
+  const written: Territory[] = [];
+
+  const result = assignAutoMergeOrders({
+    tick: 40,
+    territories,
+    nations,
+    movements: [],
+    relations: noRelations,
+    wars: noWars as never,
+    humanNationIds: new Set(),
+    writeTerritory: (t) => written.push(t),
+  });
+
+  assert.ok(
+    result.newMovements.some((m) => m.fromTerritoryId === 'R2' && m.aiMergeIntent),
+    'ricat alayı ana orduya MERGING emriyle yürümeli'
+  );
 });
 
 test('Ana Ordu dışındaki küçük ordular en yakın ana orduya MERGING emriyle yürür', () => {

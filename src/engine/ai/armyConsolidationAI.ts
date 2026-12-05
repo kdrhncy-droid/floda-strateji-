@@ -9,7 +9,7 @@ import type {
 } from '../../types/game';
 import { deductFromProvinceOwnArmy, mergeProvinceArmiesInPlace } from '../core/separateArmiesHelpers';
 import { findArmyRouteAStar, sphericalDegDist } from '../pathfindingEngine';
-import { isSimpleAiStack } from './armyConsolidation';
+import { isAiMergeableStack } from './armyConsolidation';
 
 /**
  * AoH3 tarzı "Ana Ordu (Main Stack) + Otomatik Birleşme" yapay zekâ katmanı.
@@ -137,7 +137,8 @@ export function executeSameProvinceMerges(params: {
     if (!nations[territory.ownerId] || nations[territory.ownerId].isEliminated) continue;
     const stacks = territory.ownArmies;
     if (!stacks || stacks.length < 2) continue;
-    if (!stacks.every((stack) => stack && stack.troops > 0 && isSimpleAiStack(stack))) continue;
+    // v1.7.9: adlı / dolum işaretli AI yığınları da birleşebilir (bkz. isAiMergeableStack).
+    if (!stacks.every((stack) => stack && isAiMergeableStack(stack))) continue;
 
     const before = stacks.length;
     const merged = mergeProvinceArmiesInPlace(territory);
@@ -230,7 +231,7 @@ export function assignAutoMergeOrders(params: {
       const troops = Math.max(0, Math.round(territory.garrison || 0));
       if (troops <= 0) continue;
       const stacks = territory.ownArmies;
-      const simpleOnly = !stacks || stacks.every((stack) => stack && isSimpleAiStack(stack));
+      const simpleOnly = !stacks || stacks.every((stack) => stack && isAiMergeableStack(stack));
       groups.push({
         territoryId: territory.id,
         troops,

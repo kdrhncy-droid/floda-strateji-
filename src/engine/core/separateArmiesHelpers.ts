@@ -622,12 +622,21 @@ export function mergeProvinceArmiesInPlace(
     0
   );
 
+  // v1.7.9: birleşen yığınlardan biri yaralı alay toparlanmasındaysa (Ricat Alayı),
+  // dolum hedefini kaybetmeyelim: birleşik yığın hâlâ hedefin altındaysa işareti taşı.
+  const mergedRecoveryTarget = stacks.reduce(
+    (sum, s) => sum + Math.max(0, s.recoverTargetTroops ?? 0),
+    0
+  );
   const mergedStack: ProvinceArmyStack = {
     id: `arm_${territory.id}_main`,
     troops: totalTroops,
     units: totalUnits,
     ...(mergedTechOverride ? { techMultiplierOverride: mergedTechOverride } : {}),
     ...(maxModTier > 0 ? { modernizedTierOverride: maxModTier } : {}),
+    ...(mergedRecoveryTarget > totalTroops
+      ? { recoverTargetTroops: Math.round(mergedRecoveryTarget) }
+      : {}),
   };
 
   return {

@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.7.8';
+export const APP_VERSION = '1.7.9';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,23 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.7.9',
+    title: 'Ordu Birleştirme Düzeltmesi, FPS Ölçüm Aracı ve 2026 Sıralama Doğrulaması',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Ricat Alayı Düzeltmesi: Savaştan sağ çıkan birlikler “Ricat Alayı” adıyla ve dolum işaretiyle ayrı yığın kalıyordu; eski kural bu yığını dokunulmaz saydığı için o eyaletteki TÜM birleştirmeyi bloke ediyordu. Artık adlı ve dolum işaretli AI yığınları da Ana Ordu’ya katılıyor.',
+      'Ölçülen Etki: 180 günlük savaş simülasyonunda en dağınık ülkenin ordu sayısı 25 → 9’a, isimli ayrı yığın sayısı 284 → 54’e, dolum işaretli yığın 77 → 6’ya indi.',
+      'FPS Ölçüm Aracı: `npm run fps:probe` gerçek oyunda (2026, Türkiye) kare sürelerini ölçüp `artifacts/shots/fps-report.json` yazar. İlk ölçüm: ortalama 50,5 FPS, p95 kare 16,8 ms, en kötü kare 466 ms, karelerin %1,7’si 100 ms üzeri.',
+      'Tick Profili: 6 savaşlı 2026 dünyasında tick ortalaması 92,6 ms (p95 654 ms). Yükün %80’i günlük diplomasi/AI turu fazında (ort. 202 ms, p95 704 ms); tick zaten Web Worker’da çalıştığı için bu süre doğrudan FPS düşüşü değil, kare atlamalarının kaynağı.',
+      'Sıralama Doğrulaması: 2026’da Türkiye 11. sıra (ABD · Çin · Hindistan · Japonya · Almanya · Rusya · BK · Fransa · İspanya · İtalya · Türkiye) oyun içi ekranda doğrulandı: “Küresel Sıranız: #11 / 182 Devlet”.',
+      'Test Aracı: `npm run shots:gameplay -- --scenario=2026 --rankings` ile 2026 senaryosu ve Dünya Güç Sıralaması ekranı doğrudan görüntülenebiliyor.',
+    ],
+  },
+  {
     version: '1.7.8',
     title: '2026 Güç Dengesi: Gerçek GSYH Ölçeği ve GSYH Merkezli Dünya Sıralaması',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
     highlights: [
       'Gerçek GSYH Ölçeği: 2026 senaryosunda büyük ekonomiler artık birbirine sıkışmış değil. ABD 460’tan 740’a, Çin 601’e çıktı; Almanya, Japonya, Hindistan, Birleşik Krallık ve Fransa Türkiye’nin belirgin şekilde önüne geçti.',
       'GSYH Merkezli Sıralama: Dünya Güç Sıralaması artık eyalet ve bina sayısıyla değil, eyalet GSYH toplamıyla belirleniyor. Prestij ve eyalet sayısı yalnızca küçük bir katkı yapıyor.',

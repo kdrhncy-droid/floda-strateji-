@@ -1,8 +1,8 @@
 # Floda Strateji — Kalan Görevler, Kod Kalitesi ve Öncelik Yol Haritası
 
 **Tarih:** 5 Aralık 2026
-**Dal:** `arena/f4532237-floda-strateji` (HEAD: v1.7.8 — 2026 güç dengesi)
-**Sürüm:** `1.7.8`
+**Dal:** `arena/f4532237-floda-strateji` (HEAD: v1.7.9 — ordu birleştirme + FPS ölçümü)
+**Sürüm:** `1.7.9`
 **Amaç:** "Çok fazla iş var, önceliğimiz ne olmalı?" sorusuna ölçülmüş veriyle cevap vermek ve
 konuşmada geçen **tüm** kalan işleri tek yerde toplamak. Bu belge canlıdır; iş bittikçe satır
 işaretlenir, yeni iş geldikçe buraya eklenir.
@@ -523,3 +523,96 @@ Devlet"**, listede 1 ABD (10.390) · 2 Çin (9.116) · 3 Hindistan (5.856) · 4 
   altını dengesi ayrı bir iş.
 - **Teknoloji aracı görselleri:** Kullanıcının belirttiği "teknoloji aracı kısmındaki görseller"
   düzenlemesi bu sürüme alınmadı; B dalgasında (görsel kimlik) ele alınacak.
+
+---
+
+## 16. "Askerler hâlâ bölünüyor" — gerçek sebep (v1.7.9)
+
+Kullanıcı geri bildirimi: *"Askerler hâlâ bölünüyor, birleştirme işlemini tam yapamıyor gibiler."*
+
+### Teşhis (180 günlük savaş simülasyonu, 2026)
+
+Simülasyonda 6 savaş açıp (RUS-UKR, TUR-GRC, IND-PAK, ISR-IRN, CHN-VNM, USA-MEX) 180 gün
+koşturduk. Bulgu:
+
+| Ölçüm | Değer |
+| --- | --- |
+| En dağınık ülkenin ordu sayısı | **25** (tavan) |
+| Ülke başına ortalama yığın | 16-25 (en kalabalık 8 ülke) |
+| **`name` alanlı yığın** ("Ricat Alayı") | **284** |
+| `recoverTargetTroops` işaretli yığın | 77 |
+
+Sebep: savaş sonrası hayatta kalanlar `warActions` / `tacticalOrderActions` içinde **"Ricat Alayı"**
+adıyla ve `recoverTargetTroops` (dolum hedefi) işaretiyle ayrı yığın olarak bırakılıyor.
+`isSimpleAiStack` bu iki alanı "dokunma" sayıyordu ve birleştirme kuralı **eyaletteki tüm
+yığınların sade olmasını** istiyordu. Tek bir ricat alayı, o eyaletteki 3-4 ordunun birleşmesini
+bloke ediyordu — üstelik o eyalet Ana Ordu seçimine de girmiyordu. Sonuç: ordu sayısı sürekli
+tavanında, birimler 0.6-1.1 büyüklüğünde dağınık kalıyordu.
+
+### Çözüm
+
+- `src/engine/ai/armyConsolidation.ts` → **`isAiMergeableStack`**: ad ve dolum işareti artık engel
+  değil. Bağış (`donorNationId`), teknoloji override ve modernize seviyesi override'ı **hâlâ**
+  korunuyor (birleştirme onların bonusunu kaybettirir).
+- `armyConsolidationAI.ts`: hem aynı-eyalet birleştirmesi hem Ana Ordu seçimi/yönlendirmesi bu
+  yeni tanımı kullanıyor. `isSimpleAiStack` savaş AI'sinde olduğu gibi bırakıldı (dar kapsam).
+
+### Ölçülen etki (aynı 180 günlük simülasyon)
+
+| Gösterge | Önce | Sonra |
+| --- | --- | --- |
+| En dağınık ülkenin ordu sayısı | 25 | **9** |
+| İsimli ayrı yığın | 284 | **54** |
+| Dolum işaretli yığın | 77 | **6** |
+
+Kalan 54 isimli yığın: kuşatma/çatışma altındaki eyaletlerde (birleştirme bilinçli olarak
+dokunmuyor) ve askeri yardımla gelen korumalı kolordular.
+
+---
+
+## 17. FPS ve tick performansı — ilk gerçek ölçüm (v1.7.9)
+
+Kullanıcı sorusu: *"FPS testi yaptın mı hiç, savaşlarda vs?"* — artık ölçülüyor.
+
+### Araç
+
+```
+npm run fps:probe                     # 2026 · Türkiye · 25 sn
+npm run fps:probe -- --seconds=40 --scenario=1440 --nation=Osmanlı
+```
+
+`scripts/fps-probe.mjs` oyunu gerçekten başlatır (Yeni Sefer → 2026 → Türkiye → Sefere Başla),
+`requestAnimationFrame` ile kare sürelerini toplar ve `artifacts/shots/fps-report.json` yazar.
+
+### Tarayıcı ölçümü (headless Chromium, yazılım render — gerçek GPU'da daha iyi)
+
+| Metrik | Değer |
+| --- | --- |
+| Ortalama FPS | **50,5** |
+| p95 kare süresi | **16,8 ms** (akıcı) |
+| p99 kare süresi | 116,7 ms |
+| En kötü kare | 466,6 ms |
+| 100 ms üzeri kare oranı | **%1,7** |
+
+Yani oyun genelde akıcı; sorun sürekli düşük FPS değil, **ara ara gelen 0,1-0,5 sn'lik takılmalar**.
+
+### Tick profili (Node, 2026, 6 savaş)
+
+| Faz | Ortalama | p95 | Maks |
+| --- | --- | --- | --- |
+| Hareket | 3,4 ms | 5,2 ms | 20,9 ms |
+| Deniz | 0,5 ms | 0,0 ms | 35,4 ms |
+| Savaş/kuşatma | 26,9 ms | 54,9 ms | 96,3 ms |
+| **Günlük ekonomi + diplomasi** | **61,7 ms** | **609 ms** | **942 ms** |
+| Toplam tick | 92,6 ms | 654,6 ms | 1.012 ms |
+
+Günlük faz kırılımı: **diplomasi/AI turları 202 ms (p95 704)** — tek başına günlük fazın %80'i;
+haftalık AI/attrition 25,5 ms (p95 207). Tick zaten Web Worker'da (`advanceGameTickAsync`)
+çalıştığı için bu süre doğrudan FPS düşüşü değil; takılmaların kaynağı büyük state delta'sının
+ana thread'de uygulanıp haritanın yeniden çizilmesi.
+
+### Sıradaki optimizasyon (v1.8 adayı)
+
+1. `runDailyDiplomacyAndAiTurnsPhase` içindeki 182 ülke turunu **tick'lere yaymak** (ülke başına
+   zaman bütçesi / round-robin) — p95 704 ms → hedef <150 ms.
+2. Büyük delta sonrası harita yeniden çizimini **dirty-rect** ile sınırlamak.
