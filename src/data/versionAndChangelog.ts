@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.7.7';
+export const APP_VERSION = '1.7.8';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,23 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.7.8',
+    title: '2026 Güç Dengesi: Gerçek GSYH Ölçeği ve GSYH Merkezli Dünya Sıralaması',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Gerçek GSYH Ölçeği: 2026 senaryosunda büyük ekonomiler artık birbirine sıkışmış değil. ABD 460’tan 740’a, Çin 601’e çıktı; Almanya, Japonya, Hindistan, Birleşik Krallık ve Fransa Türkiye’nin belirgin şekilde önüne geçti.',
+      'GSYH Merkezli Sıralama: Dünya Güç Sıralaması artık eyalet ve bina sayısıyla değil, eyalet GSYH toplamıyla belirleniyor. Prestij ve eyalet sayısı yalnızca küçük bir katkı yapıyor.',
+      'Türkiye 11. Sırada: 2026 senaryosunda sıralama ABD · Çin · Hindistan · Japonya · Almanya · Rusya · Birleşik Krallık · Fransa · İspanya · İtalya · Türkiye şeklinde. Türkiye’nin ekonomisi kalibre edilmiş hâliyle korundu, yalnızca rakiplerinin hak ettiği mesafe açıldı.',
+      'Tek Kaynak Veri: Ülke GSYH’ları artık countries2026.json içine elle yazılmıyor; gerçek 2026 GSYH tablosundan tek bir kuvvet yasasıyla türetiliyor (scripts/apply-2026-power-profiles.ts).',
+      'Kademe Tutarlılığı: Süper güç / büyük güç / bölgesel güç kademeleri tek bir fonksiyondan geliyor; ABD ve Çin artık gerçekten süper güç olarak başlıyor (başkent sarayı, ulusal müze, araştırma bonusu).',
+      'Geriye Dönük Uyum: 1440, 1683 ve 1934 sıralamaları kontrol edildi; ilk üç sıra değişmedi (1440: Ming, Osmanlı, Memlük).',
+    ],
+  },
+  {
     version: '1.7.7',
     title: 'Kış Sisi Düzeltmesi: Keskin Kar Sınırı ve Tanecik Dokusu',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
     highlights: [
       'Kış Sisi Giderildi: Kar örtüsünün tepe saydamlığı 0,88’den 0,46ya indirildi; harita artık kışın da süt beyazı bir perde altında kalmıyor.',
       'Keskin Kar Sınırı: Düşük yoğunluklu bölgeler tamamen şeffaf, yüksek yoğunluk doygun. Kar yalnızca gerçekten biriken kuzey enlemlerinde ve dağ sıralarında görünüyor.',

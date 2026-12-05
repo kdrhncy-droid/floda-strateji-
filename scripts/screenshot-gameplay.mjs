@@ -8,6 +8,9 @@
  *   --url=http://localhost:3000   --w=1440 --h=900
  *   --outdir=artifacts/shots      --wait=25000   (harita yüklenmesi için beklenecek süre)
  *   --nation=Osmanlı              (ülke adına göre seçmek için, isteğe bağlı)
+ *   --scenario=2026               (senaryo kartı metni; ör. 2026, 1440, 1683)
+ *   --prefix=game-                (çıktı dosya öneki)
+ *   --rankings                    (haritadan sonra Dünya Güç Sıralaması ekranını da çek)
  *
  * Not: Chromium `.chromium/` içinde olmalı → `npm run setup:chromium`.
  */
@@ -28,6 +31,9 @@ const height = Number(get('h', 900));
 const outDir = path.resolve(ROOT, get('outdir', 'artifacts/shots'));
 const mapWait = Number(get('wait', 25000));
 const nationQuery = get('nation', '');
+const scenarioQuery = get('scenario', '');
+const prefix = get('prefix', 'game-');
+const shotRankings = argv.includes('--rankings');
 
 const CHROME = path.join(ROOT, '.chromium', 'chromium');
 if (!fs.existsSync(CHROME)) {
@@ -76,11 +82,26 @@ try {
 
   await page.goto(url, { waitUntil: 'networkidle2', timeout: 90_000 });
   await sleep(6000);
-  await shot(page, 'game-1-title.png');
+  await shot(page, `${prefix}1-title.png`);
 
   await page.click('[data-testid="menu-new-game-btn"]');
   await sleep(2500);
-  await shot(page, 'game-2-setup.png');
+
+  if (scenarioQuery) {
+    const pickedScenario = await page.evaluate((q) => {
+      const cards = [...document.querySelectorAll('button')].filter((b) =>
+        (b.textContent || '').includes(q)
+      );
+      const card = cards[0];
+      if (!card) return null;
+      card.click();
+      return (card.textContent || '').split('\n')[0].slice(0, 60);
+    }, scenarioQuery);
+    console.log(`[gameplay] senaryo seçimi (${scenarioQuery}): ${pickedScenario}`);
+    await sleep(2500);
+  }
+
+  await shot(page, `${prefix}2-setup.png`);
 
   if (nationQuery) {
     const picked = await page.evaluate((q) => {
@@ -107,13 +128,25 @@ try {
   console.log(`[gameplay] Sefere Başla: ${started}`);
 
   await sleep(mapWait);
-  await shot(page, 'game-3-map.png');
+  await shot(page, `${prefix}3-map.png`);
 
   // Haritayı biraz uzaklaştır (fare tekerleği) → ülke isimleri/sınırların uzak görünümü
   await page.mouse.move(width / 2, height / 2);
   await page.mouse.wheel({ deltaY: 600 });
   await sleep(2500);
-  await shot(page, 'game-4-map-zoomout.png');
+  await shot(page, `${prefix}4-map-zoomout.png`);
+
+  if (shotRankings) {
+    const opened = await page.evaluate(() => {
+      const btn = document.querySelector('[data-testid="hud-world-rank-btn"]');
+      if (!btn) return false;
+      btn.click();
+      return true;
+    });
+    console.log(`[gameplay] Dünya Sıralaması: ${opened}`);
+    await sleep(2200);
+    await shot(page, `${prefix}5-rankings.png`);
+  }
 } finally {
   await browser.close().catch(() => {});
 }

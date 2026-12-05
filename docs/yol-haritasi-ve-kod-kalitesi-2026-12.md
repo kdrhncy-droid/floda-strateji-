@@ -1,8 +1,8 @@
 # Floda Strateji — Kalan Görevler, Kod Kalitesi ve Öncelik Yol Haritası
 
 **Tarih:** 5 Aralık 2026
-**Dal:** `arena/f4532237-floda-strateji` (HEAD: v1.7.7 — kış sisi düzeltmesi)
-**Sürüm:** `1.7.7`
+**Dal:** `arena/f4532237-floda-strateji` (HEAD: v1.7.8 — 2026 güç dengesi)
+**Sürüm:** `1.7.8`
 **Amaç:** "Çok fazla iş var, önceliğimiz ne olmalı?" sorusuna ölçülmüş veriyle cevap vermek ve
 konuşmada geçen **tüm** kalan işleri tek yerde toplamak. Bu belge canlıdır; iş bittikçe satır
 işaretlenir, yeni iş geldikçe buraya eklenir.
@@ -433,3 +433,93 @@ istenirse `SNOW_BLANKET_MAX_ALPHA` 0,46 → 0,55–0,60; daha seyrek istenirse `
 
 Kalan (istenirse): doku çözünürlüğü 480×240 → 640×320/960×480 (yılda bir kez üretildiği için
 maliyeti düşük) ve WebGL2 katmanı.
+
+---
+
+## 15. 2026 güç dengesi (v1.7.8) — uygulandı
+
+Kullanıcı geri bildirimi: *"2026 senaryosunda güçler dengeli değil; Fransa, İspanya, Almanya, Polonya,
+Rusya, ABD, İtalya, Japonya, Türkiye gibi ülkelerin eyaletleri eksik. Türkiye 2026'da güç bakımından
+11. olmalıydı ama 4."*
+
+### Teşhis
+
+Dünya kurulumu (`initializeWorld2026`) 110m Natural Earth ülkelerini `COUNTRY_PROVINCE_SEEDS`
+üzerinden eyaletlere bölüyor. Üç ayrı ölçüm sorunu birleşince sıralama bozuluyordu:
+
+| Ölçüm | Bulgu | Neden |
+| --- | --- | --- |
+| GSYH ölçeği | ABD 460 / Türkiye 185 → **2,5 kat** (gerçek 21,8 kat) | `countries2026.json` değerleri elle ve birbirine yakın yazılmış |
+| Başlangıç binaları | Türkiye **87 bina** (dünya 1.si), Almanya 51, ABD 71 | Eyalet başına düz `factory+barracks+fortress+supplyDepot`; ekabahalı Türkiye tohum seti daha çok "tam" eyalet üretiyor |
+| Sıralama ağırlıkları | Bina ×16, eyalet ×34, prestij ×1,0 | GSYH puanı `totalEconomy` üzerinden geliyordu ve o değer **eyalet başına en az 8 puan tabanı** ekliyor (81 eyalet = taban 648) |
+
+Sonuç: Türkiye 8.990 puanla 4., Almanya 7.461 ile 6., Japonya 6.657 ile 12. sırada.
+
+### Çözüm (üç parça, tek sürüm)
+
+1. **Tek kaynak GSYH profili** — `src/data/powerProfiles2026.ts`
+   Gerçek 2026 nominal GSYH tablosu (50 ülke) + belgelenmiş kuvvet yasası:
+   `oyun içi GSYH = 185 × (gerçek GSYH / 1400)^0,45`.
+   Türkiye referans alındığı için **Türkiye'nin ekonomisi hiç değişmiyor** (185), yalnızca büyük
+   ekonomiler hak ettikleri mesafeye açılıyor: ABD 740, Çin 601, Almanya 325, Japonya 310,
+   Hindistan 307, Birleşik Krallık 290, Fransa 272.
+2. **Veri senkronu** — `scripts/apply-2026-power-profiles.ts`
+   `countries2026.json` içindeki `baseGdp` değerlerini bu fonksiyondan üretir (idempotent).
+   Test (`powerBalance2026.test.ts`) JSON ile profilin ayrışmasını engeller.
+3. **GSYH merkezli sıralama** — `src/engine/worldRankings.ts` · `POWER_SCORE_WEIGHTS`
+   - Ekonomi puanı artık `st.gdp` (eyalet GSYH toplamı) üzerinden: ×7,4
+   - Bina ×4, ordu ×0,58, teknoloji ×0,78, legacy ×0,58, prestij ×0,15, başkent/eyalet ×0,7
+   - Eyalet sayısı terimi 34/90 → 10/26'ya indirildi
+   - Kademeler (`data/powerProfiles2026.ts`) tek fonksiyondan: `powerTierForGameGdp`
+4. **Yan etki (istenen):** ABD ve Çin artık gerçekten `SUPER` kademede başlıyor (başkent sarayı,
+   ulusal müze, araştırma kapasitesi bonusu). Önceden hiçbir ülke 500 eşiğini geçmediği için bu
+   kademe ölü koddu.
+
+### Sonuç (ölçüldü, `STANDARD_2026`)
+
+| # | Ülke | Puan | # | Ülke | Puan |
+| --- | --- | --- | --- | --- | --- |
+| 1 | ABD | 10.341 | 7 | Birleşik Krallık | 5.125 |
+| 2 | Çin | 9.066 | 8 | Fransa | 4.950 |
+| 3 | Hindistan | 5.801 | 9 | İspanya | 4.819 |
+| 4 | Japonya | 5.629 | 10 | İtalya | 4.563 |
+| 5 | Almanya | 5.426 | **11** | **Türkiye** | **4.556** |
+| 6 | Rusya | 5.137 | 12 | Brezilya | 4.499 |
+
+Diğer senaryolarda gerileme yok: 1440 ilk üç **Ming · Osmanlı · Memlük** (değişmedi), 1683 Osmanlı
+1., 1934 ABD 1.
+
+### Bekçi testler — `src/engine/powerBalance2026.test.ts` (7 test)
+
+- Profil tablosu gerçek GSYH sırasını koruyor mu, Türkiye referansı 185'te sabit mi, ABD/Türkiye
+  oranı 3–6 bandında mı
+- `countries2026.json` profil ile senkron mu (script'i çalıştırmayı unutmayı yakalar)
+- 2026 ilk 11 sırası ve Türkiye'nin 11.liği
+- Tüm puanlar sonlu, her ülkenin en az 1 binası var, en çok eyalete sahip ülke 1. değil
+- Yatırım kademesi artışı puanı artırıyor (sıralama hâlâ gelişmeye duyarlı)
+
+### Görsel doğrulama (gerçek oyun, Chromium)
+
+Screenshot hattına iki yeni seçenek eklendi (`scripts/screenshot-gameplay.mjs`):
+`--scenario=2026` ve `--rankings`.
+
+```
+npm run shots:gameplay -- --scenario=2026 --nation=Türkiye --prefix=game2026- --rankings
+```
+
+Çıktı: `artifacts/shots/game2026-5-rankings.png` → başlıkta **"Küresel Sıranız: #11 / 182
+Devlet"**, listede 1 ABD (10.390) · 2 Çin (9.116) · 3 Hindistan (5.856) · 4 Japonya (5.684) ·
+5 Almanya (5.476) · 6 Rusya (5.191). Yani sıralama motorda olduğu gibi arayüzde de doğru.
+
+### Kalan / sıradaki
+
+- **Eyalet sayıları:** Kullanıcının "eyaletleri eksik" dediği ülkeler için eyalet *sayısını* artırmak
+  ayrı bir iş (polygon alt bölme + kayıt kimlikleri değişir). v1.7.8'de sıralama, eyalet sayısından
+  bağımsız hâle getirildiği için bu artık **zorunlu değil**; istenirse D dalgasında (v1.9) yapılır.
+- **Başlangıç binaları:** Hâlâ eyalet başına düz dağıtılıyor (Türkiye 87, ABD 71). GSYH'ya göre
+  dağıtım (ABD ~120, Türkiye ~57) bir sonraki adım; sıralama artık buna bağlı değil ama ekonomi
+  hissini gerçekçileştirir.
+- **Para ile başlama:** Kullanıcının "para ile oyuna başlanıyor" notu incelenmedi; hazine/başlangıç
+  altını dengesi ayrı bir iş.
+- **Teknoloji aracı görselleri:** Kullanıcının belirttiği "teknoloji aracı kısmındaki görseller"
+  düzenlemesi bu sürüme alınmadı; B dalgasında (görsel kimlik) ele alınacak.
