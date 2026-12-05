@@ -1051,6 +1051,11 @@ export interface ArmyMovement {
   mergeOnArrival?: boolean;
   /** Automated movements may consolidate a small, unmarked local stack. */
   aiConsolidateSmallOnArrival?: boolean;
+  /**
+   * AoH3 Ana Ordu sistemi: true ise bu yürüyüş bir "MERGING" emridir — ordu kendi Ana Ordusuna
+   * katılmak için yürüyor. Savaş AI'ı bu hareketi devralmaz, kuşatma yardımına çevirmez.
+   */
+  aiMergeIntent?: boolean;
   /** AI-owned arrivals can merge ordinary stacks; player automation preserves manually separated stacks. */
   aiConsolidateOnArrival?: 'single' | 'all';
   /** Recovery target earned by combat; applied when this movement reaches owned soil. */

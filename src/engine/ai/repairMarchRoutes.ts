@@ -13,7 +13,7 @@ export function repairAiMarchRoutes(p: {
   const movements = p.movements.map(m => {
     const nextId = m.routeQueue?.[0];
     const destination = m.finalDestinationId;
-    if (attempts >= 8 || humans.has(m.ownerId) || m.isRetreating || m.isNaval || !nextId || !destination) return m;
+    if (attempts >= 8 || humans.has(m.ownerId) || m.isRetreating || m.isNaval || m.aiMergeIntent || !nextId || !destination) return m;
     const current = p.territories[m.toTerritoryId];
     const next = p.territories[nextId];
     if (!current) return m;

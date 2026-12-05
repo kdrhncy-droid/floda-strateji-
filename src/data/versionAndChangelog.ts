@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.7.5';
+export const APP_VERSION = '1.7.6';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,24 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.7.6',
+    title: 'AI Ana Ordu Sistemi, Otomatik Birleşme ve Kalkınma Yatırımları',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Ana Ordu (Main Stack) Sistemi: Yapay zekâ ordularını eyalet eyalet 0.1-0.7 birlikler hâlinde dağıtmayı bıraktı. Ülkenin toplam askerine göre dinamik ordu limiti (1-25) ve ideal ordu boyu (küçük devlet 20.0, büyük güç 50.0-80.0) hesaplanıyor.',
+      'Otomatik Birleşme: Aynı eyalette duran AI orduları tek orduya katılıyor; fazlalık ve küçük ordular "MERGING" niyetiyle en yakın Ana Ordu’nun eyaletine yürüyor ve varışta birleşiyor.',
+      'Savaş AI İzolasyonu: Birleşmek için yürüyen ordulara savaş AI’ı başka emir vermiyor; 2.000 askerin altındaki birlik tek başına saldırı, işgal veya devriye görevi almıyor.',
+      'AI Kalkınma Bütçesi: Barışta ordu payı kademeli olarak düşüp ekonomi, bilim ve nüfus payı yükseliyor; savaşta ordu önceliği korunuyor.',
+      'Yatırım Rezervi: AI hazinesini asker basmaya kadar boşaltmıyor; bina, araştırma ve medeniyet mirası yatırımlarına pay kalıyor.',
+      'AI Nüfus Yatırımı: Yapay zekâ artık en kalabalık eyaletlerine insan gücü kademesi yatırımı yapıyor (daha önce hiç yapmıyordu).',
+      'Cephe Koruması: Savaş sınırındaki eyalette 400 askerlik koruma garnizonu bırakılıyor, böylece ordu toplanırken sınır savunmasız kalmıyor.',
+    ],
+  },
+  {
     version: '1.7.5',
     title: 'Yunanistan 10m Kıyıları, Ege & İyon Adaları ve Çift Ada Düzeltmesi',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
     highlights: [
       'Yunanistan Kıyıları (10m): Ülkenin ana kara halkası 10m Natural Earth verisiyle değiştirildi; Attika, Mora, Halkidiki parmakları ve Ege kıyısındaki girinti-çıkıntılar gerçek hattına oturdu.',
       'Ege ve İyon Adaları: 10m veride ayrı halka olarak duran 55 ada (Girit, Eğriboz, Midilli, Sakız, Sisam, Kos, Rodos, Kerpe, Taşoz, Semadirek, İyon adaları, Kiklad ve Sporadlar) Yunanistan topraklarına bağlandı; adalar artık boş deniz olarak görünmüyor.',

@@ -1,8 +1,8 @@
 # Floda Strateji — Kalan Görevler, Kod Kalitesi ve Öncelik Yol Haritası
 
 **Tarih:** 5 Aralık 2026
-**Dal:** `arena/f4532237-floda-strateji` (HEAD: v1.7.5 — Yunanistan 10m yaması + çift ada düzeltmesi)
-**Sürüm:** `1.7.5`
+**Dal:** `arena/f4532237-floda-strateji` (HEAD: v1.7.6 — AI Ana Ordu + kalkınma yatırımları)
+**Sürüm:** `1.7.6`
 **Amaç:** "Çok fazla iş var, önceliğimiz ne olmalı?" sorusuna ölçülmüş veriyle cevap vermek ve
 konuşmada geçen **tüm** kalan işleri tek yerde toplamak. Bu belge canlıdır; iş bittikçe satır
 işaretlenir, yeni iş geldikçe buraya eklenir.
@@ -22,7 +22,8 @@ eyalet sınırı çizgileri, araştırma görseli uyumsuzluğu), (2) kırmızı 
 
 | Sürüm | İçerik | Durum |
 | --- | --- | --- |
-| **1.7.5** | Yunanistan 10m kıyı hattı, Ege/İyon adaları (55 halka), çift ada halkası hatasının giderilmesi, kara sınırlarının 110m'de bırakılması | ✅ Bu dalda |
+| **1.7.6** | AI Ana Ordu (Main Stack) sistemi, otomatik birleşme, savaş AI izolasyonu, AI kalkınma bütçesi ve nüfus yatırımı | ✅ Bu dalda |
+| 1.7.5 | Yunanistan 10m kıyı hattı, Ege/İyon adaları (55 halka), çift ada halkası hatasının giderilmesi, kara sınırlarının 110m'de bırakılması | ✅ Bu dalda |
 | 1.7.4 | 1x uzak görünüm akıcılığı, başkent bayrakları, siyah şehir etiketleri, tek fotoğraflı araştırma kartları | ✅ `main`'de |
 | 1.7.3 | 1683 Viyana senaryosu, FPS düzeltmeleri, iç sınır parlaması | ✅ `main`'de |
 
@@ -244,3 +245,103 @@ aksi hâlde **P0-1 → P0-2 → P0-3** ile başlıyorum.
 - Tarayıcısız harita önizleme aracı: `scripts/render-map-preview.ts` (`--bbox --w --h --shade --snow
   --snow-res --month`).
 - Sürüm 1.7.5 + changelog + `package.json` / `package-lock.json` / `public/version.json` uyumu.
+
+
+---
+
+## 11. Yeni istek listesi — dalga planı (5 Aralık 2026, ikinci parti)
+
+Kullanıcı bu turda 18 yeni başlık verdi. Her biri bir "dalga"ya yerleştirildi: aynı dalgadaki işler
+aynı dosyalara ve aynı test yüzeyine dokunduğu için birlikte yapılmalı, farklı dalgalar birbirini
+beklemeden ilerleyebilir.
+
+| # | İstek | Dalga / sürüm | Neden bu dalgada | Tahmin |
+| --- | --- | --- | --- | --- |
+| 1 | Oyun okunabilirliği (harita/etiket/sınır netliği) | **A · v1.7.7** | Oyuncunun her saniye baktığı yer; en düşük maliyetli memnuniyet | 1–2 gün |
+| 14 | Savaş efektleri: kara + donanma görselleştirme | **A · v1.7.7** | Okunabilirlikle aynı çizim katmanı; birlikte yapılmalı | 2–3 gün |
+| 6 | Barış yapma ekranı yenileme | **A · v1.7.7** | Sık kullanılan akış, tek modal | 1 gün |
+| 15 | Menülerdeki fazla metinlerin sadeleştirilmesi | **A · v1.7.7** | Aynı modal turunda ucuz | 0,5 gün |
+| 16 | Ekonomi/nüfus yatırım menüleri düzenleme | **A · v1.7.7** | v1.7.6'da AI tarafı yapıldı; oyuncu tarafı aynı veriyi kullanıyor | 1 gün |
+| 8 | Ses efektleri + müzikler | **B · v1.7.8** | Ayrı altyapı (asset + autoplay kuralları), tek başına ilerler | 1–2 gün |
+| 9 | Ayarlar ekranı güncellemesi | **B · v1.7.8** | Ses ayarlarıyla doğal eşleşme | 1 gün |
+| 7 | Eski HUD/UI'ların görselleştirilmesi | **B · v1.7.8** | Ayarlar/menü turuyla aynı CSS katmanı | 2–3 gün |
+| 17 | Ana menü değişimi | **B · v1.7.8** | Görsel kimlik işi, mekanik riski yok | 1 gün |
+| 18 | Yeni sefere başlama ekranı | **B · v1.7.8** | Ana menüyle aynı tur | 1–2 gün |
+| 3 | Köprüler / boğaz geçiş sistemi | **C · v1.8.0** | Yol bulma + savaş kuralları; 50m taban işiyle birlikte anlamlı | 3–5 gün |
+| 4 | Vassallık ve benzeri oyun içi sistemlerin düzenlenmesi | **C · v1.8.0** | Diplomasi çekirdeği; tek başına büyük | 3–5 gün |
+| 5 | Kendi devletini oluşturma | **C · v1.8.0** | Yeni sefer akışına bağlı (18) | 2–3 gün |
+| 12 | Başkent taşıma | **C · v1.8.0** | `UPCOMING_ROADMAP`'te v1.9 fikriydi, öne çekildi | 1 gün |
+| 13 | Kredi alma | **C · v1.8.0** | Ekonomi çekirdeği; yatırım menüleriyle uyumlu | 1–2 gün |
+| 11 | Şekillendirilebilir medeniyetler sistemi | **C · v1.8.0** | Vassallık/formable ile aynı veri modeli | 2–3 gün |
+| 2 | Yeni senaryolar | **D · v1.9** | İçerik üretimi; sistemler oturduktan sonra ucuz | 2–4 gün/senaryo |
+| 10 | Eyalet sayısının artırılması | **D · v1.9** | v1.8 dünya 50m tabanıyla birlikte yapılmalı, aksi hâlde iki kez iş | 3–5 gün |
+| — | AI kalkınma yatırımları (yalnızca ordu basma sorunu) | ✅ **v1.7.6** | Bu turda çözüldü | — |
+| — | AI ordularını 0.1'lik parçalara bölme sorunu | ✅ **v1.7.6** | Bu turda çözüldü | — |
+
+**Dalga kuralı:** A ve B dalgaları görsel/UX, C ve D dalgaları sistem. Aynı dalgada olmayan iki iş
+aynı dosyaya dokunuyorsa (ör. barış ekranı + vassallık), üstteki dalga bitmeden alttakine başlanmaz.
+
+---
+
+## 12. v1.7.6 — AI Ana Ordu ve kalkınma yatırımları (uygulandı)
+
+### 12.1 Neden
+
+Ülkeler yalnızca asker basıyor, hazine bitiyor, bina/teknoloji/nüfus yatırımı yapılmıyordu. Ölçülen
+kök neden iki taneydi:
+
+1. **Hazine boşaltma:** barışta eyalet garnizonu kuran AI, harcanabilir altını `hazine - 220` olarak
+   hesaplıyordu. Bina yatırımı `hazine >= bina maliyeti + 220` istediği için AI pratikte hiç bina
+   yapamıyordu. Aynı şekilde medeniyet mirası yatırımı `hazine >= 1500` istiyor, o eşiğe hiç
+   ulaşılamıyordu.
+2. **Ordu parçalanması:** savaş AI'ı her eyalette ayrı küçük yığın bırakıyor, hiçbiri diğerine
+   katılmıyordu. Sonuç: 0.1–0.7'lik artık ordular, tek tek yenilen birlikler.
+
+### 12.2 Yeni modüller
+
+| Dosya | Satır | Görev |
+| --- | --- | --- |
+| `src/engine/ai/armyConsolidationAI.ts` | 447 | Ana Ordu tespiti, aynı eyalette birleşme, MERGING emirleri, cephe koruması |
+| `src/engine/tick/armyConsolidationPhase.ts` | 43 | Günlük AI turunun en başında çağrılan ince adaptör |
+| `src/engine/ai/aiInvestmentPriority.ts` | 249 | Askerî harcama rezervi, barış bütçesi, AI nüfus yatırımı |
+
+### 12.3 Anahtar parametreler (tek yerden ayarlanır)
+
+| Sabit | Değer | Etki |
+| --- | --- | --- |
+| `AI_MIN_COMBAT_SIZE` | 2.000 | Bu boyun altındaki birlik tek başına görev almaz, ana orduya katılır |
+| `AI_MAX_ARMY_CAP` | 25 | Hiçbir ülke 25'ten fazla ana ordu yönetmez |
+| `AI_SMALL_STATE_STACK_SIZE` | 20.000 | Küçük/orta devletin ideal ordusu |
+| `AI_GREAT_POWER_SOLDIER_THRESHOLD` | 200.000 | Büyük güç eşiği |
+| `AI_GREAT_POWER_MIN/MAX_STACK_SIZE` | 50.000 / 80.000 | Büyük güç ordusu aralığı |
+| `AI_FRONTLINE_STAY_BEHIND` | 400 | Savaş sınırındaki eyalette bırakılan koruma |
+| `AI_MAX_MERGE_ORDERS_PER_NATION` | 4 | Ülke başına tur başına birleşme emri (performans) |
+| `AI_INVESTMENT_RESERVE_MIN/MAX` | 1.500 / 4.000 | Askerî harcamadan korunan hazine |
+| `AI_WARTIME_TREASURY_FLOOR` | 400 | Savaşta bile sıfırlanmayan taban |
+| `AI_BUDGET_SHIFT_PER_WEEK` | 6 | Bütçe dağılımının haftalık kayma sınırı |
+| `AI_POPULATION_INVESTMENTS_PER_WEEK` | 1 | AI'nın haftada yaptığı nüfus yatırımı |
+
+### 12.4 Formüller
+
+- `targetStackSize = totalSoldiers <= 200.000 ? 20.000 : 50.000 + (totalSoldiers - 200.000) / 800.000 * 30.000`
+  (80.000'de tavan)
+- `maxArmies = max(1, min(25, ceil(totalSoldiers / targetStackSize)))`
+- `reserve = min(min(hazine, 1500 + min(2500, (eyalet - 1) * 35)) * kişilik, 4000)`, savaşta `min(hazine, 400)`
+
+### 12.5 Ölçüm (gerçek dünya, 60 günlük headless simülasyon)
+
+| Metrik | Konsolidasyon kapalı | Açık |
+| --- | --- | --- |
+| AI ordusu (yığın) sayısı | 613 | 375 |
+| 2.000 altı mikro yığın | 51 | 37 |
+| Ülke başına ortalama yığın | 3,42 | 2,08 |
+| Birleşme yürüyüşü | 0 | 66 |
+
+Uyarı: iki koşu farklı savaşlara girdiği için mutlak sayılar birebir karşılaştırılamaz; oranlar
+(ülke başına yığın, mikro yığın) yön gösterir. Tam denge doğrulaması için oyun içi uzun oyun gerekir.
+
+### 12.6 Bilinen ödünleşim
+
+Ana orduya yürüyen eyaletler boşalır (AoH3 mantığı). Savaş sınırındaki eyalette `AI_FRONTLINE_STAY_BEHIND`
+kadar koruma bırakılır, ama barışta sınır eyaletleri de boşalabilir. Bu değer yükseltilirse savunma
+güçlenir, ordu toplanması yavaşlar.

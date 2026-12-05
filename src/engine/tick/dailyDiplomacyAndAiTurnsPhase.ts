@@ -13,6 +13,7 @@ import {
 } from '../diplomaticRealismEngine';
 import { advanceWarJustificationsOnTick } from '../warJustificationEngine';
 import { evaluateAiMilitaryAidOnTick } from '../actions/militaryAidActions';
+import { runArmyConsolidationPhase } from './armyConsolidationPhase';
 import type { TickContext } from './tickContext';
 
 /**
@@ -21,6 +22,10 @@ import type { TickContext } from './tickContext';
  */
 export function runDailyDiplomacyAndAiTurnsPhase(ctx: TickContext): void {
   const { input, nextTick, gameMode, playerNationId, settings } = ctx;
+
+  // 0. AoH3 Ana Ordu / Otomatik Birleşme: AI turunun en başında dağınık ordular toplanır,
+  //    böylece aşağıdaki tüm stratejik ve savaş kararları bütünleşmiş ordular üzerinden verilir.
+  runArmyConsolidationPhase(ctx);
 
   // Expire stale incoming diplomatic offer if player ignored it past expiry
   if (

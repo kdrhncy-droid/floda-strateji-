@@ -39,6 +39,10 @@ import { computeNationalSupplyCapacity } from '../nationalSupplyEngine';
 import type { TickContext } from './tickContext';
 import { mergeProvinceArmiesInPlace } from '../core/separateArmiesHelpers';
 import { isSimpleAiStack } from '../ai/armyConsolidation';
+import {
+  applyAiPopulationInvestments,
+  rebalanceAiPeacetimeBudget,
+} from '../ai/aiInvestmentPriority';
 
 import { REBELLIONS_ENABLED } from '../rebellionSettings';
 
@@ -392,6 +396,36 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
     })
   ) {
     ctx.nationsCloned = true;
+  }
+
+  // AI Kalkınma Bütçesi: barışta ordu payı düşürülür, ekonomi / bilim / nüfus payı yükseltilir.
+  // Böylece AI hazinesini yalnızca asker basmaya değil, ülkeyi kalkındırmaya da harcar.
+  const warNationIds = new Set<string>(Object.keys(activeWarCountByOwner));
+  for (const nId of Object.keys(ctx.nextNations).sort()) {
+    const nat = ctx.nextNations[nId];
+    if (!nat || nat.isEliminated || ctx.humanNationIdSet.has(nId)) continue;
+    const nextBudget = rebalanceAiPeacetimeBudget({
+      nation: nat,
+      atWar: warNationIds.has(nId),
+      provinceCount: (aiOwnedByOwner[nId] || []).length,
+      treasury: nat.treasury,
+    });
+    if (nextBudget) ctx.writeNation(nId, nextBudget);
+  }
+
+  // AI Nüfus (İnsan Gücü) Yatırımı — daha önce AI hiç yapmıyordu, yalnızca ordu basıyordu.
+  const aiPopulationInvestments = applyAiPopulationInvestments({
+    nations: ctx.nextNations,
+    territories: ctx.nextTerritories,
+    humanNationIds: ctx.humanNationIdSet,
+    atWarByNation: warNationIds,
+    ownedByOwner: aiOwnedByOwner,
+  });
+  if (aiPopulationInvestments.changed) {
+    ctx.nextNations = aiPopulationInvestments.nations;
+    ctx.nationsCloned = true;
+    ctx.nextTerritories = aiPopulationInvestments.territories;
+    ctx.territoriesCloned = true;
   }
 
   // Consolidate ordinary AI stacks already stranded together, without touching human,

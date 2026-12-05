@@ -1,5 +1,6 @@
 import { AI_ARMY_SOFT_TARGET, countAiLandArmies } from './armyConsolidation';
 import { computeAiPeacetimeMaxQueues } from './aiMobilizationScale';
+import { computeAiArmySpendableTreasury } from './aiInvestmentPriority';
 import {
   BUILDINGS,
   getNationModernizedTier,
@@ -1026,7 +1027,17 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
         supplyHeadroom,
         (aiAggressiveness === 'CHAOS' ? 3200 : 2500) + empireScale + wealthBoost
       );
-      const spendableTreasury = Math.max(0, actorNation.treasury - 220);
+      // Askerî harcama rezervi: AI hazinesini 220'ye kadar boşaltıp bina/bilim/nüfus
+      // yatırımına para bırakmıyordu. Rezerv, kalkınma yatırımlarına yer bırakır.
+      const spendableTreasury = Math.max(
+        0,
+        computeAiArmySpendableTreasury({
+          treasury: actorNation.treasury,
+          provinceCount: ownedProvinces.length,
+          atWar: actorInAnyWar,
+          aiPersonality: actorPersonality,
+        }) - 220
+      );
       const maxAffordableTroops =
         Math.floor(((spendableTreasury / Math.max(100, peaceMinUnitCost)) * 1000) / 500) *
         500;
