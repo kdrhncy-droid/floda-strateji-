@@ -13,6 +13,12 @@ import {
 import { drawNationFlagOnCanvas } from './nationFlagRenderer';
 import { getFleetFlagshipArtworkUrl } from '../components/drawers/navalArtwork';
 import { computeMapUnitScale } from './labels/mapLabelPolicy';
+import {
+  buildPlayerTheaterContext,
+  isCoordsNearPlayerTheater,
+  isNavalBattleVisibleToPlayer,
+  type PlayerTheaterContext,
+} from './localTheaterVisibility';
 
 const shipThumbCache = new Map<string, HTMLImageElement | 'LOADING' | 'ERROR'>();
 
@@ -62,27 +68,23 @@ export function isNavalFleetVisible(params: {
   minPlayerZoom: number;
   minForeignZoom: number;
   selectedNavalFleetId: string | null;
+  theaterContext?: PlayerTheaterContext;
 }): boolean {
   const {
-    fleet,
-    playerNationId,
-    territories,
-    fogOfWarEnabled,
-    visibleTerritoryIds,
-    zoomK,
-    minPlayerZoom,
-    minForeignZoom,
-    selectedNavalFleetId,
+    fleet, playerNationId, territories, fogOfWarEnabled, visibleTerritoryIds,
+    zoomK, minPlayerZoom, minForeignZoom, selectedNavalFleetId, theaterContext,
   } = params;
 
   if (getTotalShipCount(fleet.ships) <= 0) return false;
-
   const isSelected = fleet.id === selectedNavalFleetId;
   const isPlayer = fleet.ownerId === playerNationId;
-
-  // Match army zoom-LOD thresholds exactly so fleets & land armies appear/hide at the same zoom level
   const threshold = isPlayer ? minPlayerZoom : minForeignZoom;
   if (!isSelected && zoomK < threshold) return false;
+
+  if (!isPlayer && !isSelected) {
+    const theater = theaterContext ?? buildPlayerTheaterContext({ territories, playerNationId });
+    if (!isCoordsNearPlayerTheater(fleet.coords, theater)) return false;
+  }
 
   if (!isPlayer && fogOfWarEnabled && visibleTerritoryIds) {
     const reconRadiusSq = 7.5 * 7.5;
@@ -92,10 +94,7 @@ export function isNavalFleetVisible(params: {
       if (!t) continue;
       const dx = t.centroid[0] - fleet.coords[0];
       const dy = t.centroid[1] - fleet.coords[1];
-      if (dx * dx + dy * dy <= reconRadiusSq) {
-        seen = true;
-        break;
-      }
+      if (dx * dx + dy * dy <= reconRadiusSq) { seen = true; break; }
     }
     if (!seen) return false;
   }
@@ -136,36 +135,22 @@ function computePositionedNavalFleets(params: {
   minForeignZoom: number;
   selectedNavalFleetId: string | null;
   navalFleetOrderSourceId?: string | null;
+  theaterContext?: PlayerTheaterContext;
 }): PositionedNavalFleet[] {
   const {
-    navalFleets,
-    territories,
-    projection,
-    transform,
-    playerNationId,
-    fogOfWarEnabled,
-    visibleTerritoryIds,
-    minPlayerZoom,
-    minForeignZoom,
-    selectedNavalFleetId,
-    navalFleetOrderSourceId = null,
+    navalFleets, territories, projection, transform, playerNationId, fogOfWarEnabled,
+    visibleTerritoryIds, minPlayerZoom, minForeignZoom, selectedNavalFleetId,
+    navalFleetOrderSourceId = null, theaterContext,
   } = params;
-
+  const theater = theaterContext ?? buildPlayerTheaterContext({ territories, playerNationId, navalFleets });
   const { k, x, y } = transform;
   const visible: PositionedNavalFleet[] = [];
 
   for (const fleet of navalFleets) {
     if (
       !isNavalFleetVisible({
-        fleet,
-        playerNationId,
-        territories,
-        fogOfWarEnabled,
-        visibleTerritoryIds,
-        zoomK: k,
-        minPlayerZoom,
-        minForeignZoom,
-        selectedNavalFleetId,
+        fleet, playerNationId, territories, fogOfWarEnabled, visibleTerritoryIds,
+        zoomK: k, minPlayerZoom, minForeignZoom, selectedNavalFleetId, theaterContext: theater,
       })
     ) {
       continue;
@@ -360,18 +345,11 @@ export function renderNavalFleetsLayer(params: {
     activeBattleFleetIds.add(b.defenderFleetId);
   }
 
+  const theater = buildPlayerTheaterContext({ territories, playerNationId, navalFleets, navalBattles });
   const positioned = computePositionedNavalFleets({
-    navalFleets,
-    territories,
-    projection,
-    transform,
-    playerNationId,
-    fogOfWarEnabled,
-    visibleTerritoryIds,
-    minPlayerZoom,
-    minForeignZoom,
-    selectedNavalFleetId,
-    navalFleetOrderSourceId,
+    navalFleets, territories, projection, transform, playerNationId, fogOfWarEnabled,
+    visibleTerritoryIds, minPlayerZoom, minForeignZoom, selectedNavalFleetId,
+    navalFleetOrderSourceId, theaterContext: theater,
   });
 
   for (const item of positioned) {
@@ -596,8 +574,10 @@ export function renderNavalFleetsLayer(params: {
     ctx.restore();
   }
 
-  // 4. Prolonged ActiveNavalBattle sea-clash marker
+  // 4. Prolonged ActiveNavalBattle sea-clash marker (only in tactical zoom & player's local theater)
+  if (k < minPlayerZoom) return;
   for (const nb of navalBattles) {
+    if (!isNavalBattleVisibleToPlayer(nb, theater)) continue;
     const pt = projection(nb.coords);
     if (!pt) continue;
     const sx = pt[0] * k + x;

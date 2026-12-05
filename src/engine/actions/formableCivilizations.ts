@@ -7,6 +7,7 @@ import {
   WorldNewsEvent,
 } from '../../types/game';
 import { FORMABLE_CIVILIZATIONS } from '../../data/formableCivilizationsData';
+import { HISTORICAL_CONQUEST_DECISIONS } from '../../data/historicalConquestDecisionsData';
 import { formatGameDate } from '../core/combatAndNavalCalc';
 import { EmpireActionPatch } from './empireActionTypes';
 
@@ -147,16 +148,23 @@ export function evaluateCivilizationFormation(params: {
 }): FormableCivilizationEvaluation {
   const { civ, nation, nations, territories, wars = [] } = params;
   const completed = nation.completedCivilizationIds || [];
+  const completedEras = nation.completedRiseEraIds || [];
   const alreadyFormed =
-    nation.formedCivilizationId === civ.id || completed.includes(civ.id);
+    nation.formedCivilizationId === civ.id ||
+    completed.includes(civ.id) ||
+    nation.formedEmpireId === civ.id ||
+    completedEras.includes(civ.id);
 
-  const alreadyExistsElsewhere = Object.values(nations).some(
-    (other) =>
-      other &&
-      !other.isEliminated &&
-      other.id !== nation.id &&
-      other.formedCivilizationId === civ.id
-  );
+  const isConquestDecision = civ.category === 'CONQUEST_DECISION';
+  const alreadyExistsElsewhere =
+    !isConquestDecision &&
+    Object.values(nations).some(
+      (other) =>
+        other &&
+        !other.isEliminated &&
+        other.id !== nation.id &&
+        other.formedCivilizationId === civ.id
+    );
 
   const permanentOwnedCount = Object.values(territories).filter(
     (t) => t && t.ownerId === nation.id && !t.isOccupied
@@ -304,16 +312,28 @@ function buildFormedNationAndTerritories(params: {
     };
   }
 
+  const isConquestDecision = civ.category === 'CONQUEST_DECISION';
+  const preserveIdentity = Boolean(civ.keepIdentity);
+  const nextCompletedEras = isConquestDecision
+    ? Array.from(new Set([...(nation.completedRiseEraIds || []), civ.id]))
+    : nation.completedRiseEraIds;
+
   const updatedNation: Nation = {
     ...nation,
-    name: civ.name,
-    flagCode: civ.newFlagCode,
-    color: civ.newColor,
-    defaultMapColor: undefined,
+    name: preserveIdentity ? nation.name : civ.name,
+    flagCode: preserveIdentity ? nation.flagCode : civ.newFlagCode,
+    color: preserveIdentity ? nation.color : civ.newColor,
+    defaultMapColor: preserveIdentity ? nation.defaultMapColor : undefined,
     capitalTerritoryId: nextCapitalId,
-    formedCivilizationId: civ.id,
+    formedCivilizationId: isConquestDecision
+      ? nation.formedCivilizationId
+      : civ.id,
     completedCivilizationIds: nextCompleted,
-    prestige: (nation.prestige ?? 0) + 75,
+    ...(nextCompletedEras ? { completedRiseEraIds: nextCompletedEras } : {}),
+    ...(civ.imperialTitleReward
+      ? { imperialTitle: civ.imperialTitleReward }
+      : {}),
+    prestige: (nation.prestige ?? 0) + (civ.prestigeReward ?? 75),
     treasury: Math.max(0, nation.treasury - goldCost) + civ.treasuryReward,
     manpower: nation.manpower + civ.manpowerReward,
     stability: Math.min(100, nation.stability + civ.stabilityReward),
@@ -331,7 +351,7 @@ function buildFormedNationAndTerritories(params: {
 
 /**
  * Player domain action: transforms the player's nation into the selected Formable Civilization
- * (name, flag, map color, historical capital, permanent modifiers, news event, toast).
+ * or enacts a Historical Conquest Decision (Tarihî Fetih Fermanı).
  */
 export function formCivilizationDomain(params: {
   civId: string;
@@ -355,8 +375,12 @@ export function formCivilizationDomain(params: {
   } = params;
 
   const nation = nations[playerNationId];
-  const civ = FORMABLE_CIVILIZATIONS.find((c) => c.id === civId);
+  const civ =
+    FORMABLE_CIVILIZATIONS.find((c) => c.id === civId) ??
+    HISTORICAL_CONQUEST_DECISIONS.find((d) => d.id === civId);
   if (!nation || !civ) return {};
+
+  const isConquestDecision = civ.category === 'CONQUEST_DECISION';
 
   if (
     civ.allowedNationIds &&
@@ -364,7 +388,7 @@ export function formCivilizationDomain(params: {
     !civ.allowedNationIds.includes(playerNationId)
   ) {
     return {
-      toastMessage: `${nation.name} bu medeniyeti şekillendiremez.`,
+      toastMessage: `${nation.name} bu kararı uygulayamaz.`,
     };
   }
 
@@ -400,13 +424,19 @@ export function formCivilizationDomain(params: {
         id: `news_${Date.now()}_civ_${civ.id}`,
         tick,
         dateStr: formatGameDate(tick, gameMode),
-        title: `YENİ MEDENİYET: ${civ.name}!`,
-        description: `${oldName}, tarihî topraklarını birleştirerek ${civ.name} medeniyetini yeniden kurdu! (${civ.bonusSummary})`,
+        title: isConquestDecision
+          ? `TARİHÎ FETİH FERMANI: ${civ.name}!`
+          : `YENİ MEDENİYET: ${civ.name}!`,
+        description: isConquestDecision
+          ? `${oldName}, "${civ.name}" fermanını resmen ilan etti! (${civ.bonusSummary})`
+          : `${oldName}, tarihî topraklarını birleştirerek ${civ.name} medeniyetini yeniden kurdu! (${civ.bonusSummary})`,
         type: 'REFORM',
       },
       ...newsEvents.slice(0, 39),
     ],
-    toastMessage: `${civ.name} resmen şekillendirildi! Bayrak, isim ve renk güncellendi.`,
+    toastMessage: isConquestDecision
+      ? `Tarihî Fetih Fermanı İlan Edildi: ${civ.name}!`
+      : `${civ.name} resmen şekillendirildi! Bayrak, isim ve renk güncellendi.`,
   };
 }
 

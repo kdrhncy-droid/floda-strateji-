@@ -14,6 +14,11 @@ import {
   AoH3PaintedEmblem,
   AoH3PaintedEmblemId,
 } from '../common/AoH3PaintedEmblem';
+import {
+  isTutorialHighlightTarget,
+  type TutorialTargetId,
+  useGuidedTutorialState,
+} from '../../hooks/useGuidedTutorial';
 
 interface BottomNavBarProps {
   activeTab: BottomDrawerTab;
@@ -29,6 +34,7 @@ const BottomNavBarInner: React.FC<BottomNavBarProps> = ({
   onSetActiveTab,
 }) => {
   const { t } = useTranslation();
+  const tutorialState = useGuidedTutorialState();
   const unspentAdvPoints = Math.max(0, Math.floor(techAdvantagePoints));
   const tabs: ReadonlyArray<{
     id: Exclude<BottomDrawerTab, 'NONE'>;
@@ -99,6 +105,10 @@ const BottomNavBarInner: React.FC<BottomNavBarProps> = ({
               ? t('nav.advBadgeAria', { label: tab.label, count: tab.badge })
               : t('nav.warBadgeAria', { label: tab.label, count: tab.badge })
             : tab.label;
+        const isTutorialHighlighted = isTutorialHighlightTarget(
+          tutorialState,
+          `nav-${tab.id}` as TutorialTargetId
+        );
         return (
           <button
             key={tab.id}
@@ -112,7 +122,7 @@ const BottomNavBarInner: React.FC<BottomNavBarProps> = ({
               isActive
                 ? 'hud-nav-active'
                 : 'hud-nav-idle'
-            }`}
+            }${isTutorialHighlighted ? ' tutorial-spotlight-ring' : ''}`}
             aria-pressed={isActive}
           >
             <AoH3PaintedEmblem

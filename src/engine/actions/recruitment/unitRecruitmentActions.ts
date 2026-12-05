@@ -98,6 +98,34 @@ export function calculateRecruitmentDurationDays(
   return Math.max(1, Math.round(baseDays * hearthFactor * barracksFactor * techFactor));
 }
 
+export function getTreatyArmyCapViolation(
+  nation: Nation,
+  territories: Record<string, Territory>,
+  requestedTroops: number,
+  tick: number
+): string | null {
+  if (
+    !nation.treatyArmyCapUntilTick ||
+    tick >= nation.treatyArmyCapUntilTick ||
+    !nation.treatyMaxTroops ||
+    nation.treatyMaxTroops <= 0
+  ) {
+    return null;
+  }
+  let currentTotal = 0;
+  for (const t of Object.values(territories)) {
+    if (!t || t.ownerId !== nation.id) continue;
+    currentTotal += t.garrison || 0;
+    for (const q of t.recruitmentQueue || []) {
+      currentTotal += q.troops || 0;
+    }
+  }
+  if (currentTotal + requestedTroops > nation.treatyMaxTroops) {
+    return `Barış antlaşması ordu sınırlandırması yürürlükte! (Mevcut: ${currentTotal.toLocaleString('tr-TR')} / Sınır: ${nation.treatyMaxTroops.toLocaleString('tr-TR')} asker)`;
+  }
+  return null;
+}
+
 export function recruitUnitDomain(params: {
   territoryId: string;
   unitType: UnitType;
@@ -126,6 +154,10 @@ export function recruitUnitDomain(params: {
     return {
       toastMessage: `${t.name} geçici savaş işgalinde! Barış antlaşması imzalanmadan bu şehirde asker basılamaz.`,
     };
+  }
+  const capError = getTreatyArmyCapViolation(p, territories, amount, tick);
+  if (capError) {
+    return { toastMessage: capError };
   }
 
   const unitDef = LAND_UNIT_BY_ID[unitType];
@@ -223,6 +255,10 @@ export function batchRecruitUnitsDomain(params: {
   } = params;
   const p = nations[playerNationId];
   if (!p) return {};
+  const batchCapError = getTreatyArmyCapViolation(p, territories, 1000, tick);
+  if (batchCapError) {
+    return { toastMessage: batchCapError };
+  }
 
   const ownedCities = Object.values(territories).filter(
     (t) => t && t.ownerId === playerNationId && !t.isOccupied && !t.rebelHeld

@@ -111,6 +111,8 @@ export function computeMaxPeaceBudgetCapacity(
   return capacity;
 }
 
+export const PEACE_ARMY_CAP_COST = 25;
+
 export interface PeaceConferenceRequest {
   warId: string;
   mode: PeaceConferenceMode;
@@ -120,6 +122,7 @@ export interface PeaceConferenceRequest {
   vassalizeEnemy?: boolean;
   demandTribute?: boolean;
   demandReparations?: boolean;
+  demandArmyCap?: boolean;
   /**
    * Optional explicit per-province recipient override (territoryId -> recipientNationId on player's side).
    * When omitted and `grantAllyOccupationsToAllies` is false/undefined, conquered provinces go to the

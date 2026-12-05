@@ -29,6 +29,7 @@ import {
 } from '../../i18n/translations';
 import { useTranslation } from '../../i18n/useTranslation';
 import { sound } from '../../utils/soundEngine';
+import { resetAllTutorialProgress } from '../../hooks/useGuidedTutorial';
 
 export type SettingsCategoryId =
   | 'GRAPHICS'
@@ -843,6 +844,20 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
               className="rounded-lg bg-[#191510] border border-[#c89d54]/25 px-3 py-2 text-[11px] text-[#b9aa90]"
             >
               Sefer zorluğu, yapay zekâ saldırganlığı ve kriz kuralları yalnızca <strong>Yeni Sefer Oluştur</strong> ekranında başlangıçta belirlenir.
+            </div>
+            <div className="pt-2 border-t border-[#2a241d] flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-[#e0bc78]">Etkileşimli Başlangıç Rehberi</div>
+                <div className="text-[11px] text-[#b2a58f]">5 adımlı görev rehberini ve ilk sefer ipuçlarını yeniden başlatır.</div>
+              </div>
+              <button
+                type="button"
+                data-testid="reset-guided-tutorial-btn"
+                onClick={() => { sound.playClick(); resetAllTutorialProgress(); }}
+                className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#231f1a] hover:bg-[#2f2820] border border-[#c89d54]/45 text-xs font-bold text-[#e0bc78] cursor-pointer shrink-0"
+              >
+                Rehberi Başlat
+              </button>
             </div>
           </section>
         </div>

@@ -194,8 +194,8 @@ export function getMapLabelThresholds(
     return {
       nationNameMaxZoom: capitalNameMinZoom,
       capitalNameMinZoom,
-      provinceNameMinZoom: isMobileViewport ? 5.45 : 5.15,
-      districtNameMinZoom: isMobileViewport ? 6.2 : 5.9,
+      provinceNameMinZoom: isMobileViewport ? 5.0 : 4.7,
+      districtNameMinZoom: isMobileViewport ? 5.05 : 4.75,
     };
   }
   if (density === 'DETAILED') {
@@ -203,16 +203,16 @@ export function getMapLabelThresholds(
     return {
       nationNameMaxZoom: capitalNameMinZoom,
       capitalNameMinZoom,
-      provinceNameMinZoom: isMobileViewport ? 4.55 : 4.25,
-      districtNameMinZoom: isMobileViewport ? 5.1 : 4.8,
+      provinceNameMinZoom: isMobileViewport ? 4.2 : 3.9,
+      districtNameMinZoom: isMobileViewport ? 4.25 : 3.95,
     };
   }
   const capitalNameMinZoom = isMobileViewport ? 4.55 : 4.25;
   return {
     nationNameMaxZoom: capitalNameMinZoom,
     capitalNameMinZoom,
-    provinceNameMinZoom: isMobileViewport ? 4.95 : 4.65,
-    districtNameMinZoom: isMobileViewport ? 5.55 : 5.25,
+    provinceNameMinZoom: isMobileViewport ? 4.6 : 4.3,
+    districtNameMinZoom: isMobileViewport ? 4.65 : 4.35,
   };
 }
 
@@ -268,36 +268,33 @@ export function formatProvinceMapLabel(
 
   if (showFull) {
     const fullText = isCapital ? `★ ${cleanName}` : cleanName;
-    const singleLineLimit = zoomK >= 5.5 ? 28 : isMobileViewport ? 18 : 22;
+    const singleLineLimit = isMobileViewport ? 14 : 16;
 
-    if (fullText.length <= singleLineLimit) {
+    // Only wrap multi-word city names (never orphan the '★' prefix on its own line)
+    const nameWords = cleanName.split(/\s+/).filter(Boolean);
+    if (fullText.length <= singleLineLimit || nameWords.length < 2) {
       return { lines: [fullText], isFull: true };
     }
 
     // Wrap cleanly across 2 balanced lines at word / '&' boundaries without dropping any character
-    const words = fullText.split(/\s+/);
-    if (words.length >= 2) {
-      let bestSplit = 1;
-      let bestDiff = Infinity;
-      for (let i = 1; i < words.length; i++) {
-        const l1 = words.slice(0, i).join(' ');
-        const l2 = words.slice(i).join(' ');
-        const diff = Math.abs(l1.length - l2.length);
-        if (diff < bestDiff) {
-          bestDiff = diff;
-          bestSplit = i;
-        }
+    let bestSplit = 1;
+    let bestDiff = Infinity;
+    for (let i = 1; i < nameWords.length; i++) {
+      const l1 = (isCapital ? '★ ' : '') + nameWords.slice(0, i).join(' ');
+      const l2 = nameWords.slice(i).join(' ');
+      const diff = Math.abs(l1.length - l2.length);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestSplit = i;
       }
-      return {
-        lines: [
-          words.slice(0, bestSplit).join(' '),
-          words.slice(bestSplit).join(' '),
-        ],
-        isFull: true,
-      };
     }
-
-    return { lines: [fullText], isFull: true };
+    return {
+      lines: [
+        (isCapital ? '★ ' : '') + nameWords.slice(0, bestSplit).join(' '),
+        nameWords.slice(bestSplit).join(' '),
+      ],
+      isFull: true,
+    };
   }
 
   // Overview zoom (< 3.0): pure city label
@@ -309,6 +306,188 @@ export function formatProvinceMapLabel(
       : rawLabel;
 
   return { lines: [labelText], isFull: !labelText.endsWith('…') };
+}
+
+export interface WorldLockedCityLabelStyle {
+  lines: string[];
+  worldFontSize: number;
+  fontSize: number;
+  lineHeight: number;
+  strokeWidth: number;
+  screenOffsetY: number;
+  deOverlapScale: number;
+}
+
+/**
+ * Computes a world-locked city/province typography size anchored directly to the territory polygon
+ * (`fontSize = worldFontSize * zoomK`), where `worldFontSize` depends strictly on territory dimensions
+ * and tier — completely independent of `zoomK`.
+ * Consequently, city labels scale 1:1 with their territory on zoom gestures with zero screen-space resize snap.
+ */
+export function computeWorldLockedCityLabelStyle(params: {
+  rawName: string;
+  isCapital: boolean;
+  isDistrictTier: boolean;
+  isSelected: boolean;
+  zoomK: number;
+  isMobileViewport: boolean;
+  mapLabelScaleMultiplier: number;
+  worldBounds?: { width: number; height: number };
+}): WorldLockedCityLabelStyle {
+  const {
+    rawName,
+    isCapital,
+    isDistrictTier,
+    isSelected,
+    zoomK,
+    isMobileViewport,
+    mapLabelScaleMultiplier,
+    worldBounds,
+  } = params;
+
+  const safeK = Number.isFinite(zoomK) && zoomK > 0 ? zoomK : 6.0;
+  // Lock line-wrapping once zoomed past macro overview so lines never re-wrap mid-zoom
+  const wrapZoomK = isSelected || safeK >= 3.0 ? 5.5 : safeK;
+  const { lines } = formatProvinceMapLabel(
+    rawName,
+    isCapital,
+    isSelected,
+    wrapZoomK,
+    isMobileViewport
+  );
+
+  const longestLineLen = Math.max(
+    4,
+    lines.reduce((maxLen, ln) => Math.max(maxLen, ln.length), 0)
+  );
+  const minTierWorld = isCapital ? 0.38 : isDistrictTier ? 0.25 : 0.3;
+  const maxTierWorld = isCapital ? 1.18 : isDistrictTier ? 0.88 : 1.04;
+
+  let baseWorldSize: number;
+  if (
+    worldBounds &&
+    Number.isFinite(worldBounds.width) &&
+    Number.isFinite(worldBounds.height) &&
+    worldBounds.width > 0 &&
+    worldBounds.height > 0
+  ) {
+    // Fit strictly inside the territory's interior width/height so long city names
+    // (e.g. Konstantinopolis, Kırklareli, Diyarbakır) never spill across neighboring borders
+    const fitWidth = (worldBounds.width * 0.72) / (longestLineLen * 0.56);
+    const fitHeight = (worldBounds.height * 0.24) / Math.max(1, lines.length * 1.05);
+    const fitted = Math.min(fitWidth, fitHeight * 1.15);
+    baseWorldSize = Math.max(minTierWorld, Math.min(maxTierWorld, fitted));
+  } else {
+    baseWorldSize = isCapital ? 0.96 : isDistrictTier ? 0.68 : 0.82;
+  }
+
+  const worldFontSize =
+    baseWorldSize *
+    (isSelected ? 1.05 : 1.0) *
+    (isMobileViewport ? 0.92 : 1.0) *
+    mapLabelScaleMultiplier;
+
+  const minLegibleScreenPx = isSelected ? 5.5 : 3.2;
+  const fontSize = Math.min(22, Math.max(minLegibleScreenPx, worldFontSize * safeK));
+  const lineHeight = fontSize * 1.14;
+  const strokeWidth = Math.max(0.75, Math.min(1.65, fontSize * 0.11));
+  const worldOffsetY = worldFontSize * (lines.length > 1 ? 0.34 : 0.2);
+  const screenOffsetY = Math.max(fontSize * 0.18, worldOffsetY * safeK);
+  const deOverlapScale = Math.max(0.75, safeK / 6.0);
+
+  return {
+    lines,
+    worldFontSize,
+    fontSize,
+    lineHeight,
+    strokeWidth,
+    screenOffsetY,
+    deOverlapScale,
+  };
+}
+
+export interface ResolvedProvinceLabelPlacement {
+  fontSize: number;
+  lineHeight: number;
+  font: string;
+  strokeWidth: number;
+  chosenY: number;
+  box: PlacedBox;
+}
+
+/**
+ * Resolves a city/province label's exact screen placement with strict zero horizontal drift (`x === sx`):
+ * 1. Tries full polygon-fitted size at exact Polylabel center `(sx, sy - screenOffsetY)`.
+ * 2. On collision with a higher-priority label, tries in-place shrink (`0.84x`, `0.72x`).
+ * 3. If adjacent same-latitude provinces still touch (e.g. Konstantinopolis & Tekfurdağı),
+ *    tries gentle vertical clearance strictly within the province's own polygon height.
+ * 4. If still colliding, returns `null` so two city names never draw on top of each other.
+ */
+export function resolveProvinceNameLabelPlacement(params: {
+  ctx: CanvasRenderingContext2D;
+  style: WorldLockedCityLabelStyle;
+  labelWeight: '400' | '500' | '600';
+  sx: number;
+  sy: number;
+  zoomK: number;
+  isSelected: boolean;
+  isCapital: boolean;
+  worldBounds?: { width: number; height: number };
+  placedBoxes: PlacedBox[];
+}): ResolvedProvinceLabelPlacement | null {
+  const { ctx, style, labelWeight, sx, sy, zoomK, isSelected, isCapital, worldBounds, placedBoxes } = params;
+  const { lines, fontSize: baseFontSize, strokeWidth: baseStrokeWidth, screenOffsetY } = style;
+
+  const makeCandidate = (scale: number, dy: number): ResolvedProvinceLabelPlacement & { estH: number } => {
+    const fSize = baseFontSize * scale;
+    const lHeight = fSize * 1.14;
+    const font = `${labelWeight} ${fSize.toFixed(1)}px "Plus Jakarta Sans", system-ui, sans-serif`;
+    const widestLine = lines.reduce((maxW, ln) => {
+      const mW = measureCachedTextWidth(ctx, font, ln);
+      return Math.max(maxW, mW, ln.length * (fSize * 0.52));
+    }, 0);
+    const estW = widestLine + 5;
+    const estH = lines.length * lHeight + 3;
+    const chosenY = sy - screenOffsetY + dy;
+    return {
+      fontSize: fSize,
+      lineHeight: lHeight,
+      font,
+      strokeWidth: Math.max(0.7, Math.min(1.65, baseStrokeWidth * (fSize / Math.max(0.1, baseFontSize)))),
+      chosenY,
+      box: { x1: sx - estW / 2, y1: chosenY - estH / 2, x2: sx + estW / 2, y2: chosenY + estH / 2 },
+      estH,
+    };
+  };
+
+  const base = makeCandidate(1.0, 0);
+  if (isSelected || !boxesCollide(base.box, placedBoxes)) {
+    return base;
+  }
+
+  const minAdaptiveFontPx = isCapital ? 4.4 : 3.2;
+  const maxVerticalClearance =
+    worldBounds && worldBounds.height > 0
+      ? Math.min(base.estH * 1.15, worldBounds.height * zoomK * 0.34)
+      : 0;
+  const verticalSteps =
+    maxVerticalClearance >= base.estH * 0.6 ? [maxVerticalClearance, -maxVerticalClearance] : [];
+
+  const attempts = [
+    { scale: 0.84, dy: 0 },
+    { scale: 0.72, dy: 0 },
+    ...verticalSteps.map((dy) => ({ scale: 1.0, dy })),
+    ...verticalSteps.map((dy) => ({ scale: 0.84, dy })),
+  ];
+
+  for (const attempt of attempts) {
+    if (baseFontSize * attempt.scale < minAdaptiveFontPx) continue;
+    const cand = makeCandidate(attempt.scale, attempt.dy);
+    if (!boxesCollide(cand.box, placedBoxes)) {
+      return cand;
+    }
+  }
+  return null;
 }
 
 /**

@@ -54,7 +54,6 @@ import { useMapGestures } from '../map/useMapGestures';
 import {
   BASE_CANVAS_OVERSCAN_PX,
   canReuseWorldAtlasCache,
-  computeCachedCanvasOffsetRect,
   computeOverscanCanvasOffsetRect,
   computeWorldAtlasBlitRect,
   computeWorldAtlasMetrics,
@@ -432,7 +431,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
             minY: Math.min(pTop[1], pBot[1]),
             maxY: Math.max(pTop[1], pBot[1]),
             dpr,
-            maxCanvasDim: isMobileViewport ? (graphicsQuality === 'LOW' ? 1600 : 2560) : (graphicsQuality === 'LOW' ? 2048 : 3840),
+            maxCanvasDim: isMobileViewport ? (graphicsQuality === 'LOW' ? 1800 : graphicsQuality === 'BALANCED' ? 2600 : 3400) : (graphicsQuality === 'LOW' ? 2048 : 4096),
           })
         : null;
     worldAtlasMetricsRef.current = atlasMetrics;
@@ -510,6 +509,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
             borderGlowEnabled,
             tick,
             gameMode,
+            lodZoomK: 1.15,
           });
           atlasCtx.restore();
 
@@ -568,15 +568,20 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       labelsCanvasRef.current = document.createElement('canvas');
     }
     const labelsCanvas = labelsCanvasRef.current;
-    if (labelsCanvas.width !== pixelW || labelsCanvas.height !== pixelH) {
-      labelsCanvas.width = pixelW;
-      labelsCanvas.height = pixelH;
+    if (labelsCanvas.width !== basePixelW || labelsCanvas.height !== basePixelH) {
+      labelsCanvas.width = basePixelW;
+      labelsCanvas.height = basePixelH;
       labelsTransformRef.current = null;
       labelsReadyRef.current = false;
     }
 
+    const overscanTransform = {
+      k: transform.k,
+      x: transform.x + baseOverscan,
+      y: transform.y + baseOverscan,
+    };
     const visibleFeatures = !useAtlasForSettled
-      ? queryVisibleFeatures(cache, width, height, transform)
+      ? queryVisibleFeatures(cache, baseWidthCss, baseHeightCss, overscanTransform)
       : [];
 
     if (useAtlasForSettled) {
@@ -607,18 +612,6 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       if (!canReuseBaseCanvas) {
         const baseCtx = baseCanvas.getContext('2d');
         if (baseCtx) {
-          const overscanTransform = {
-            k: transform.k,
-            x: transform.x + baseOverscan,
-            y: transform.y + baseOverscan,
-          };
-          const baseVisibleFeatures = queryVisibleFeatures(
-            cache,
-            baseWidthCss,
-            baseHeightCss,
-            overscanTransform
-          );
-
           baseCtx.save();
           baseCtx.setTransform(1, 0, 0, 1, 0, 0);
           baseCtx.clearRect(0, 0, basePixelW, basePixelH);
@@ -630,7 +623,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
             height: baseHeightCss,
             transform: overscanTransform,
             cache,
-            visibleFeatures: baseVisibleFeatures,
+            visibleFeatures,
             territories,
             nations,
             relations,
@@ -704,18 +697,18 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
             transform.k >= frameArmyThresholds.playerArmyMinZoom) ||
             (mapMode === 'RESOURCES' && transform.k >= 1.9))
           ? features.filter((f) => f.id === selectedTerritoryId)
-          : queryVisibleFeatures(cache, width, height, transform)
+          : queryVisibleFeatures(cache, baseWidthCss, baseHeightCss, overscanTransform)
         : visibleFeatures;
 
       lCtx.save();
       lCtx.setTransform(1, 0, 0, 1, 0, 0);
-      lCtx.clearRect(0, 0, pixelW, pixelH);
+      lCtx.clearRect(0, 0, basePixelW, basePixelH);
       lCtx.scale(dpr, dpr);
       renderMapLabelsAndBattles({
         ctx: lCtx,
-        width,
-        height,
-        transform,
+        width: baseWidthCss,
+        height: baseHeightCss,
+        transform: overscanTransform,
         visibleFeatures: labelFeatures,
         territories,
         nations,
@@ -733,6 +726,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         fogOfWarEnabled,
         visibleTerritoryIds,
         projectedCentroids,
+        featureWorldBounds: cache.featureWorldBounds,
         timelapseMode,
         garrisonPulseUntilMs: garrisonPulseUntilRef.current,
         nowMs: pulseNowMs,
@@ -781,7 +775,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         );
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality =
-          isInteracting || speed >= 4 || isMobileViewport ? 'medium' : 'high';
+          isInteracting || speed >= 4 ? 'medium' : 'high';
         ctx.drawImage(
           currentAtlasCanvas,
           0,
@@ -874,7 +868,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
           );
           ctx.imageSmoothingEnabled = true;
           ctx.imageSmoothingQuality =
-            isInteracting || speed >= 4 || isMobileViewport ? 'medium' : 'high';
+            isInteracting || speed >= 4 ? 'medium' : 'high';
           ctx.drawImage(
             currentAtlasCanvas,
             0,
@@ -1014,22 +1008,33 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         ) {
           ctx.save();
           ctx.setTransform(1, 0, 0, 1, 0, 0);
-          ctx.drawImage(labelsCanvas, 0, 0);
+          ctx.drawImage(
+            labelsCanvas,
+            Math.round(baseOverscan * dpr),
+            Math.round(baseOverscan * dpr),
+            pixelW,
+            pixelH,
+            0,
+            0,
+            pixelW,
+            pixelH
+          );
           ctx.restore();
         } else if (!useAtlasNow || needsAtlasOverlayLabels) {
-          const rect = computeCachedCanvasOffsetRect(
+          const rect = computeOverscanCanvasOffsetRect(
             lt,
             frameTransform,
             width,
-            height
+            height,
+            baseOverscan
           );
           ctx.imageSmoothingEnabled = true;
           ctx.drawImage(
             labelsCanvas,
             0,
             0,
-            pixelW,
-            pixelH,
+            basePixelW,
+            basePixelH,
             rect.offsetX,
             rect.offsetY,
             rect.scaledW,

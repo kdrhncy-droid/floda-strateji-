@@ -23,6 +23,7 @@ import { useCampaignAudioAndLifecycle } from './hooks/useCampaignAudioAndLifecyc
 import { useCampaignSessionState } from './hooks/useCampaignSessionState';
 import { useCampaignRuntimeLoops } from './hooks/useCampaignRuntimeLoops';
 import { useMultiplayerStore } from './store/useMultiplayerStore';
+import { buildNotificationRelevanceContext } from './utils/notificationFilter';
 
 function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
   const [showBootSplash, setShowBootSplash] = useState<boolean>(() => {
@@ -226,12 +227,25 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
     onSetActiveTab: handleSetActiveTab,
   });
 
+  const notificationContext = useMemo(
+    () =>
+      buildNotificationRelevanceContext({
+        playerNationId: state.playerNationId,
+        nations: state.nations,
+        territories: state.territories,
+        wars: state.wars,
+        relations: state.relations,
+      }),
+    [state.playerNationId, state.nations, state.territories, state.wars, state.relations]
+  );
+
   const minimapTopSlot = useMemo(
     () =>
       state.screenState !== 'TITLE_MENU' ? (
         <WorldEventToastStack
           key={`${state.worldSeed}:${state.playerNationId}:${state.gameMode}`}
           newsEvents={state.newsEvents}
+          notificationContext={notificationContext}
           toastMessage={state.toastMessage}
           isDrawerOpen={state.activeTab !== 'NONE'}
           onDismissToast={handleDismissToast}
@@ -250,6 +264,7 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
       state.playerNationId,
       state.gameMode,
       state.newsEvents,
+      notificationContext,
       state.toastMessage,
       state.activeTab,
       handleDismissToast,
@@ -570,11 +585,19 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
           activeTab={state.activeTab}
           macroMode={macroMode}
           playerNation={playerNation}
+          playerNationId={state.playerNationId}
+          territories={state.territories}
+          wars={state.wars}
+          movements={state.movements}
+          speed={state.speed}
           diplomacyUnreadCount={diplomacyUnreadCount}
           inspectedLandArmy={inspectedLandArmy}
           selectedTerritory={selectedTerritory}
           selectedSeaArmy={selectedSeaArmy}
           selectedNavalFleet={selectedNavalFleet}
+          inspectedNationId={inspectedNationId}
+          supplyOveragePct={playerEconomy.nationalSupply?.overagePct ?? 0}
+          isInOnlineMatch={isInOnlineMatch}
           showSystemModal={state.showSystemModal}
           showTechTreeModal={showTechTreeModal}
           showWorldRankingsModal={showWorldRankingsModal}
@@ -585,6 +608,9 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
           dynamicWarMusic={state.settings.dynamicWarMusic ?? true}
           onUpdateSettings={actions.updateSettings}
           onSetActiveTab={handleSetActiveTab}
+          onSelectTerritory={handleMapSelectTerritoryWithArmyClear}
+          onFocusCapital={handleFocusCapital}
+          onSetSpeed={actions.setSpeed}
         />
       )}
     </div>

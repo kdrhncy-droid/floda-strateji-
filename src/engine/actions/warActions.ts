@@ -90,10 +90,9 @@ export function resolveTacticalBattleOutcomeDomain(params: {
         });
         if (retreat) nextMovements = [...movements, retreat];
       }
-      const coreId =
-        cur.isOccupied && cur.occupiedFromId
-          ? cur.occupiedFromId
-          : cur.coreOwnerId;
+      const coreId = cur.isOccupied
+        ? cur.occupiedFromId ?? cur.coreOwnerId
+        : null;
       const allyBeneficiary =
         coreId &&
         coreId !== finalBattle.attackerNationId &&
@@ -158,8 +157,9 @@ export function resolveTacticalBattleOutcomeDomain(params: {
             : previousOwnerId;
         const isCoreForConqueror = cur.coreOwnerId === finalBattle.attackerNationId;
         const isRightfulOwner =
-          isCoreForConqueror ||
-          preOccOwnerId === finalBattle.attackerNationId ||
+          (Boolean(cur.isOccupied) &&
+            (preOccOwnerId === finalBattle.attackerNationId || isCoreForConqueror)) ||
+          (Boolean(cur.rebelHeld) && previousOwnerId === finalBattle.attackerNationId) ||
           cur.rebelledFromOwnerId === finalBattle.attackerNationId;
         const conqueredGarrison = Math.max(0, outcome.attackerSurvivingTroops);
         const conqueredUnits = fitUnitsToTargetTroops(finalBattle.attackerUnits, conqueredGarrison);

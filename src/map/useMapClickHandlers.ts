@@ -16,6 +16,10 @@ import { findMarchingArmyAtScreenPoint, findProvinceArmyPlateAtScreenPoint } fro
 import { getBaseProjectionScale, hitTestTerritoryAtPoint, type MapGeometryCache } from './spatialIndex';
 import { computeInterpolatedProgressMap, type MovementTweenMap } from './armyInterpolation';
 import type { MapCameraTransform } from './worldAtlasViewport';
+import {
+  buildPlayerTheaterContext,
+  isCoordsNearPlayerTheater,
+} from './localTheaterVisibility';
 
 /** Snapshot of map state and callbacks used by pointer handlers. The ref is refreshed on every render. */
 export interface MapClickContext {
@@ -140,7 +144,19 @@ export function useMapClickHandlers({ clickContextRef, canvasRef, containerRef, 
     const seaHitRadius = Math.max(18, 30 * computeMapUnitScale(k));
     let bestFleetDistSq = seaHitRadius * seaHitRadius;
     if (k >= tapArmyThresholds.playerArmyMinZoom) {
+      const seaTheater = buildPlayerTheaterContext({
+        territories: ctxState.territories,
+        playerNationId: ctxState.playerNationId,
+        seaArmies: ctxState.seaArmies,
+      });
       for (const fleet of ctxState.seaArmies) {
+        if (
+          fleet.ownerId !== ctxState.playerNationId &&
+          fleet.id !== ctxState.selectedSeaArmyId &&
+          !isCoordsNearPlayerTheater(fleet.coords, seaTheater)
+        ) {
+          continue;
+        }
         if (
           fleet.ownerId !== ctxState.playerNationId &&
           ctxState.fogOfWarEnabled &&

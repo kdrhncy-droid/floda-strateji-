@@ -21,6 +21,7 @@ import {
   evaluatePactGeopoliticalAcceptance,
 } from '../diplomaticRealismEngine';
 import { evacuateInvalidStationedArmies } from '../core/stationedArmyHelpers';
+import { settleRemainingWarOccupationsAndSieges } from '../actions/peaceSettlementHelpers';
 import { AI_PERSONALITY_META } from '../seasonSupplyAndAiProfile';
 import {
   getEmbargoingNationIds,
@@ -871,36 +872,34 @@ export function evaluateAiAllyExpulsion(params: {
     };
 
     let warsModified = false;
+    const opposingSideIds = new Set<string>();
     const nextWars = wars.map((w) => {
-      if (
-        w.attackerId === actorId &&
-        peer.id !== w.defenderId &&
-        w.attackers.includes(peer.id)
-      ) {
+      if (w.attackerId === actorId && peer.id !== w.defenderId && w.attackers.includes(peer.id)) {
         warsModified = true;
-        return {
-          ...w,
-          attackers: w.attackers.filter((id) => id !== peer.id),
-        };
+        w.defenders.forEach((id) => opposingSideIds.add(id));
+        return { ...w, attackers: w.attackers.filter((id) => id !== peer.id) };
       }
-      if (
-        w.defenderId === actorId &&
-        peer.id !== w.attackerId &&
-        w.defenders.includes(peer.id)
-      ) {
+      if (w.defenderId === actorId && peer.id !== w.attackerId && w.defenders.includes(peer.id)) {
         warsModified = true;
-        return {
-          ...w,
-          defenders: w.defenders.filter((id) => id !== peer.id),
-        };
+        w.attackers.forEach((id) => opposingSideIds.add(id));
+        return { ...w, defenders: w.defenders.filter((id) => id !== peer.id) };
       }
       return w;
     });
 
     const clonedTerrs = { ...activeTerrs };
+    const clonedNations = { ...nations };
+    const occSettled = warsModified && opposingSideIds.size > 0 && Object.values(clonedTerrs).some((t) => {
+      if (!t?.isOccupied) return false;
+      const rOwner = t.occupiedFromId ?? t.coreOwnerId;
+      return Boolean((t.ownerId === peer.id && rOwner && opposingSideIds.has(rOwner)) || (rOwner === peer.id && opposingSideIds.has(t.ownerId)));
+    });
+    if (occSettled) {
+      settleRemainingWarOccupationsAndSieges(clonedTerrs, clonedNations, [peer.id], Array.from(opposingSideIds), new Set<string>(), nextWars);
+    }
     const evac = evacuateInvalidStationedArmies({
       territories: clonedTerrs,
-      nations,
+      nations: clonedNations,
       relations: updatedRelations,
       wars: warsModified ? nextWars : wars,
       playerNationId,
@@ -918,7 +917,7 @@ export function evaluateAiAllyExpulsion(params: {
 
     return {
       updatedRelations,
-      ...(evac.evacuatedCount > 0 ? { updatedTerritories: clonedTerrs } : {}),
+      ...(evac.evacuatedCount > 0 || occSettled ? { updatedTerritories: clonedTerrs } : {}),
       ...(warsModified ? { updatedWars: nextWars } : {}),
       newsItem: {
         title: `İttifaktan Çıkarma: ${actorNation.name} ✕ ${peer.name}`,

@@ -310,7 +310,12 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
       countryToProvinces[cf.id] = [cf.id];
       provinceFeatures.push(cf);
 
-      let validCentroid: [number, number] = geoCentroid(cf) as [number, number];
+      const fallbackGeoC = geoCentroid(cf) as [number, number];
+      let validCentroid: [number, number] = resolveProvinceCentroid(
+        cf,
+        Number.isFinite(fallbackGeoC[0]) ? fallbackGeoC[0] : 0,
+        Number.isFinite(fallbackGeoC[1]) ? fallbackGeoC[1] : 0
+      );
       if (
         !Number.isFinite(validCentroid[0]) ||
         !Number.isFinite(validCentroid[1]) ||

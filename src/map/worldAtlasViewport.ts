@@ -11,7 +11,7 @@ import { MapMode } from '../types/game';
  * Above this zoom, crisp viewport-local `baseCanvas` + `labelsCanvas` take over while
  * active drags still blit via pixel offsets until release / 80ms settle.
  */
-export const WORLD_ATLAS_MAX_ZOOM = 2.8;
+export const WORLD_ATLAS_MAX_ZOOM = 1.35;
 
 /** Idle settle delay (ms) after pointer/wheel motion stops before high-zoom buffers re-render. */
 export const MAP_INTERACTION_SETTLE_MS = 80;
@@ -82,7 +82,7 @@ export function computeWorldAtlasMetrics(params: {
   const worldW = Math.max(1, aMaxX - aMinX);
   const worldH = Math.max(1, aMaxY - aMinY);
 
-  const desiredScale = Math.min(2.5, Math.max(1.85, dpr * 1.45));
+  const desiredScale = Math.min(2.9, Math.max(2.0, dpr * 1.6));
   const safeScale = Math.max(
     0.5,
     Math.min(

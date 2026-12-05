@@ -12,6 +12,7 @@ import {
   prependNews,
   spendDiplomacyPoints,
 } from '../diplomacyActionHelpers';
+import { settleRemainingWarOccupationsAndSieges } from '../peaceSettlementHelpers';
 import type { DiplomaticActionContext } from './diplomacyActionContext';
 
 export function handlePactsAndTradeAction(
@@ -108,6 +109,7 @@ export function handlePactsAndTradeAction(
 
     // If player is a war leader sharing a coalition war with this kicked ally, remove them from our coalition side
     let warsModified = false;
+    const opposingSideIds = new Set<string>();
     const nextWars = wars.map((w) => {
       if (
         w.attackerId === playerNationId &&
@@ -116,6 +118,7 @@ export function handlePactsAndTradeAction(
         w.attackers.includes(targetNationId)
       ) {
         warsModified = true;
+        w.defenders.forEach((id) => opposingSideIds.add(id));
         return {
           ...w,
           attackers: w.attackers.filter((id) => id !== targetNationId),
@@ -128,6 +131,7 @@ export function handlePactsAndTradeAction(
         w.defenders.includes(targetNationId)
       ) {
         warsModified = true;
+        w.attackers.forEach((id) => opposingSideIds.add(id));
         return {
           ...w,
           defenders: w.defenders.filter((id) => id !== targetNationId),
@@ -137,16 +141,40 @@ export function handlePactsAndTradeAction(
     });
 
     const clonedTerrs = { ...territories };
+    const clonedNations = { ...nations };
+    let occSettled = false;
+    if (warsModified && opposingSideIds.size > 0) {
+      for (const t of Object.values(clonedTerrs)) {
+        if (!t?.isOccupied) continue;
+        const rOwner = t.occupiedFromId ?? t.coreOwnerId;
+        if ((t.ownerId === targetNationId && rOwner && opposingSideIds.has(rOwner)) ||
+            (rOwner === targetNationId && opposingSideIds.has(t.ownerId))) {
+          occSettled = true;
+          break;
+        }
+      }
+      if (occSettled) {
+        settleRemainingWarOccupationsAndSieges(
+          clonedTerrs,
+          clonedNations,
+          [targetNationId],
+          Array.from(opposingSideIds),
+          new Set<string>(),
+          nextWars
+        );
+      }
+    }
     const evac = evacuateInvalidStationedArmies({
       territories: clonedTerrs,
-      nations,
+      nations: clonedNations,
       relations: updatedRelations,
       wars: warsModified ? nextWars : wars,
       playerNationId,
     });
 
     return {
-      ...(evac.evacuatedCount > 0 ? { territories: clonedTerrs } : {}),
+      ...(evac.evacuatedCount > 0 || occSettled ? { territories: clonedTerrs } : {}),
+      ...(occSettled ? { nations: clonedNations } : {}),
       ...(warsModified ? { wars: nextWars } : {}),
       relations: updatedRelations,
       newsEvents: prependNews(

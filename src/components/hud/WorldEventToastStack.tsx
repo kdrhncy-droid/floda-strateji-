@@ -9,9 +9,14 @@ import {
   X,
 } from 'lucide-react';
 import { WorldNewsEvent } from '../../types/game';
+import {
+  isWorldNewsToastRelevant,
+  type NotificationRelevanceContext,
+} from '../../utils/notificationFilter';
 
 interface WorldEventToastStackProps {
   newsEvents: WorldNewsEvent[];
+  notificationContext?: NotificationRelevanceContext;
   toastMessage?: string | null;
   isDrawerOpen?: boolean;
   onDismissToast?: () => void;
@@ -78,6 +83,7 @@ function getEventAccent(type: WorldNewsEvent['type']): {
  */
 export const WorldEventToastStack: React.FC<WorldEventToastStackProps> = ({
   newsEvents,
+  notificationContext,
   toastMessage,
   onDismissToast,
   onOpenNewsFeed,
@@ -121,12 +127,7 @@ export const WorldEventToastStack: React.FC<WorldEventToastStackProps> = ({
     for (const ev of newsEvents) {
       if (seenIdsRef.current.has(ev.id)) break;
       seenIdsRef.current.add(ev.id);
-      if (
-        ev.type === 'WAR' ||
-        ev.type === 'PEACE' ||
-        ev.type === 'COALITION' ||
-        ev.type === 'REFORM'
-      ) {
+      if (isWorldNewsToastRelevant(ev, notificationContext)) {
         fresh.push(ev);
       }
     }
@@ -140,7 +141,7 @@ export const WorldEventToastStack: React.FC<WorldEventToastStackProps> = ({
         .map((event) => ({ event, shownAtMs: now }));
       return [...incoming, ...prev].slice(0, 1);
     });
-  }, [newsEvents]);
+  }, [newsEvents, notificationContext]);
 
   // Auto-dismiss expired notifications
   useEffect(() => {

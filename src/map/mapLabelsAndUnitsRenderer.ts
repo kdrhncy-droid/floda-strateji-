@@ -31,6 +31,11 @@ import {
   drawProvinceSiegePlate,
 } from './labels/provinceUnitPlatesRenderer';
 import { renderLiveBattleWidgets } from './labels/battleWidgetRenderer';
+import {
+  buildPlayerTheaterContext,
+  isLandBattleVisibleToPlayer,
+  isTerritoryInLocalTheater,
+} from './localTheaterVisibility';
 
 export type {
   PlacedBox,
@@ -81,6 +86,8 @@ export interface RenderLabelsParams {
   fogOfWarEnabled: boolean;
   visibleTerritoryIds: Set<string>;
   projectedCentroids?: Record<string, [number, number]>;
+  /** Precomputed world-space territory polygon bounds used for 1:1 world-locked city typography. */
+  featureWorldBounds?: Record<string, { width: number; height: number }>;
   timelapseMode?: boolean;
   garrisonPulseUntilMs?: Record<string, number>;
   nowMs?: number;
@@ -106,6 +113,7 @@ interface PreparedLabelItem {
   isPlayerTerritory: boolean;
   isEnemy: boolean;
   isAlliedOrVassal: boolean;
+  isInLocalTheater: boolean;
   isCapital: boolean;
   isDistrictTier: boolean;
   hasIntel: boolean;
@@ -138,6 +146,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
     mapLabelDensity = 'BALANCED',
     mapLabelScaleMultiplier = 1.0,
     projectedCentroids,
+    featureWorldBounds,
     timelapseMode = false,
     gameMode = 'EMPIRES_1440',
     onAssetReady,
@@ -164,19 +173,21 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
 
   // Precompute active war enemies of the player once per frame (O(W) instead of O(N*W))
   const warEnemySet = buildWarEnemySet(wars, playerNationId);
+  const playerTheater = buildPlayerTheaterContext({
+    territories,
+    playerNationId,
+    battles,
+  });
 
   const getProjPt = (t: Territory): [number, number] | null =>
     projectedCentroids?.[t.id] ?? projection(t.centroid);
 
-  // Only show battles when zoomed into tactical view (never in distant country overview) and involving player/ally
+  // Only show battles when zoomed into tactical view and involving player or player's immediate local theater
   const visibleBattles =
     transform.k < armyThresholds.playerArmyMinZoom
       ? []
-      : battles.filter(
-          (b) =>
-            isNationPlayerOrAlly(b.attackerId, playerNationId, nations, relations) ||
-            isNationPlayerOrAlly(b.defenderId, playerNationId, nations, relations) ||
-            territories[b.territoryId]?.ownerId === playerNationId
+      : battles.filter((b) =>
+          isLandBattleVisibleToPlayer(b, territories, playerTheater)
         );
 
   // Track provinces with visible active battles so stationary shield doesn't overlap the live battle widget
@@ -249,13 +260,16 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
     const isPlayerTerritory = t.ownerId === playerNationId;
     const isEnemy = !isPlayerTerritory && warEnemySet.has(t.ownerId);
     const isAlliedOrVassal = !isPlayerTerritory && isAlliedNation(t.ownerId);
+    const isInLocalTheater =
+      isPlayerTerritory || isTerritoryInLocalTheater(t.id, playerTheater);
     const ownerNation = nations[t.ownerId];
     const isCapital = Boolean(
       t.isCapital ||
         (ownerNation ? ownerNation.capitalTerritoryId === t.id : t.id === t.ownerId)
     );
     const isDistrictTier = Boolean(t.isDistrict) && !isCapital;
-    const hasIntel = !fogOfWarEnabled || visibleTerritoryIds.has(t.id);
+    const hasIntel =
+      isInLocalTheater && (!fogOfWarEnabled || visibleTerritoryIds.has(t.id));
     const inBattle = battleTerritorySet.has(t.id);
 
     const labelTier: ProvinceLabelTier = isCapital
@@ -272,16 +286,23 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
         isSelected
       );
 
+    const involvesPlayerInSiege = Boolean(
+      t.siege &&
+        (t.siege.attackerId === playerNationId ||
+          t.siege.defenderId === playerNationId)
+    );
     const canSeeSiege =
       !timelapseMode &&
       transform.k >= armyThresholds.playerArmyMinZoom &&
       Boolean(t.siege) &&
       !inBattle &&
-      (hasIntel ||
-        isPlayerTerritory ||
-        isAlliedOrVassal ||
-        isNationPlayerOrAlly(t.siege?.attackerId, playerNationId, nations, relations) ||
-        isNationPlayerOrAlly(t.siege?.defenderId, playerNationId, nations, relations));
+      (involvesPlayerInSiege ||
+        (isInLocalTheater &&
+          (hasIntel ||
+            isPlayerTerritory ||
+            isAlliedOrVassal ||
+            isNationPlayerOrAlly(t.siege?.attackerId, playerNationId, nations, relations) ||
+            isNationPlayerOrAlly(t.siege?.defenderId, playerNationId, nations, relations))));
 
     const wantsResourceBadge =
       !timelapseMode &&
@@ -298,9 +319,8 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
       (st) =>
         st &&
         st.troops > 0 &&
-        (hasIntel ||
-          st.ownerId === playerNationId ||
-          isAlliedNation(st.ownerId))
+        (st.ownerId === playerNationId ||
+          (isInLocalTheater && (hasIntel || isAlliedNation(st.ownerId))))
     );
     const hasFriendlyStationed = stationedList.some(
       (st) => st.ownerId === playerNationId || isAlliedNation(st.ownerId)
@@ -329,8 +349,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
             t.recruitmentQueue.length > 0)
       );
 
-    // Hide all armies when zoomed out to Country Overview (`transform.k < playerArmyMinZoom`)
-    // and strictly enforce Fog-of-War (`hasIntel`) + closer tactical zoom for foreign countries!
+    // Hide distant armies/garrisons outside the player's local theater (even with FoW off or distant allies)
     const wantsArmyShield =
       !timelapseMode &&
       !isResourceOrEcoLens &&
@@ -338,12 +357,15 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
       !canSeeSiege &&
       transform.k >= armyThresholds.playerArmyMinZoom &&
       (garrison > 0 || hasStationedArmies) &&
+      (isPlayerTerritory || hasFriendlyStationed || isInLocalTheater) &&
       ((t.rebelHeld &&
         garrison > 0 &&
         (isPlayerTerritory ||
           (hasIntel &&
             (isSelected || transform.k >= armyThresholds.enemyBorderArmyMinZoom)))) ||
-        (isSelected && (isPlayerTerritory || isAlliedOrVassal || hasIntel)) ||
+        (isSelected &&
+          (isPlayerTerritory ||
+            (isInLocalTheater && (isAlliedOrVassal || hasIntel)))) ||
         hasFriendlyStationed ||
         (hasIntel &&
           ((garrison > 0 && (isPlayerTerritory || isAlliedOrVassal)) ||
@@ -389,6 +411,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
       isPlayerTerritory,
       isEnemy,
       isAlliedOrVassal,
+      isInLocalTheater,
       isCapital,
       isDistrictTier,
       hasIntel,
@@ -406,7 +429,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
     return (b.t.garrison || 0) - (a.t.garrison || 0);
   });
 
-  const maxCityLabelsOnScreen = isMobileViewport ? 36 : 64;
+  const maxCityLabelsOnScreen = isMobileViewport ? 320 : 600;
   let placedCityLabelCount = 0;
 
   for (const item of labelCandidates) {
@@ -418,6 +441,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
       isPlayerTerritory,
       isEnemy,
       isAlliedOrVassal,
+      isInLocalTheater,
       isCapital,
       isDistrictTier,
       hasIntel,
@@ -445,6 +469,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
         isDistrictTier,
         isMobileViewport,
         mapLabelScaleMultiplier,
+        worldBounds: featureWorldBounds?.[t.id],
         placedBoxes,
       });
       namePlaced = nameRes.namePlaced;
@@ -503,6 +528,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
           isPlayerTerritory,
           isEnemy,
           isAlliedOrVassal,
+          isInLocalTheater,
           hasIntel,
           armyThresholds,
           isAlliedNation,

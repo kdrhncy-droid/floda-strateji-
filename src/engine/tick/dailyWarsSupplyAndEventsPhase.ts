@@ -1,7 +1,8 @@
 import { repairOrphanedOccupations } from '../core/orphanedOccupation';
+import { restoreOccupiedTerritoryToOwner } from '../actions/peaceSettlementHelpers';
 import { createNavalExpeditionSupplyChecker } from './navalExpeditionSupply';
 import type { ActiveWar } from '../../types/game';
-import { evaluateWorldCoalitionAt100AE } from '../simulationEngine';
+import { evaluateWorldCoalitionAt100AE, isAtWar } from '../simulationEngine';
 import { buildEnemyPeaceDictateOffer } from '../ai/aiPeaceSettlements';
 import { evacuateInvalidStationedArmies } from '../core/stationedArmyHelpers';
 import { getGameSeason } from '../seasonSupplyAndAiProfile';
@@ -186,6 +187,24 @@ export function runDailyWarsSupplyAndEventsPhase(ctx: TickContext): void {
     ctx.territoriesCloned = true;
     const playerRepairs = occupationRepair.repairedIds.filter((id) => ctx.nextTerritories[id].ownerId === playerNationId);
     if (playerRepairs.length) ctx.toasts.push(`Barış sonrası kalmış ${playerRepairs.length} geçici işgal düzeltildi: ${playerRepairs.map((id) => ctx.nextTerritories[id].name).join(', ')} artık kalıcı toprağınız.`);
+  }
+
+  // Also restore any wartime occupation over a living nation's territory (e.g. player territory held by a former enemy ally) when those two nations are no longer at war!
+  for (const t of Object.values(ctx.nextTerritories)) {
+    if (!t?.isOccupied) continue;
+    const rightfulOwner = t.occupiedFromId ?? t.coreOwnerId;
+    if (!rightfulOwner || rightfulOwner === t.ownerId) continue;
+    if (ctx.nextNations[rightfulOwner]?.isEliminated) continue;
+    if (isAtWar(ctx.nextWars, t.ownerId, rightfulOwner)) continue;
+    if (!ctx.territoriesCloned) {
+      ctx.nextTerritories = { ...ctx.nextTerritories };
+      ctx.territoriesCloned = true;
+    }
+    if (!ctx.nationsCloned) {
+      ctx.nextNations = { ...ctx.nextNations };
+      ctx.nationsCloned = true;
+    }
+    restoreOccupiedTerritoryToOwner(ctx.nextTerritories, ctx.nextNations, ctx.nextTerritories[t.id], rightfulOwner);
   }
 
   // Safely evacuate any stranded stationed armies whose host province no longer grants access

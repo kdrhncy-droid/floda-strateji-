@@ -169,10 +169,8 @@ export function findAlliedLiberationBeneficiary(params: {
   nations: Record<string, Nation>;
 }): string | null {
   const { target, conquerorId, previousOwnerId, wars, relations, nations } = params;
-  const coreId =
-    target.isOccupied && target.occupiedFromId
-      ? target.occupiedFromId
-      : target.coreOwnerId;
+  if (!target.isOccupied) return null;
+  const coreId = target.occupiedFromId ?? target.coreOwnerId;
   if (!coreId || coreId === conquerorId || coreId === previousOwnerId) return null;
   if (!nations[coreId]) return null;
   if (isAtWar(wars, conquerorId, coreId)) return null;
@@ -562,8 +560,9 @@ export function createTickContext(input: GameTickInput): TickContext {
           : previousOwnerId;
       const isCoreForConqueror = target.coreOwnerId === conquerorId;
       const isRightfulOwner =
-        isCoreForConqueror ||
-        preOccupationOwnerId === conquerorId ||
+        (Boolean(target.isOccupied) &&
+          (preOccupationOwnerId === conquerorId || isCoreForConqueror)) ||
+        (Boolean(target.rebelHeld) && previousOwnerId === conquerorId) ||
         target.rebelledFromOwnerId === conquerorId;
       // v1.7.0 Ülkesiz isyan: whoever takes the province ends the insurgency (militia is destroyed)
       const wasRebelHeld = Boolean(target.rebelHeld);

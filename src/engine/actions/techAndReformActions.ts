@@ -118,6 +118,34 @@ export function formEmpireDomain(params: {
 
   const nextCompleted = Array.from(new Set([...completedEras, emp.id]));
   const shouldAdoptImperialIdentity = !emp.keepIdentity;
+  const isConquestDecision = emp.category === 'CONQUEST_DECISION';
+
+  let nextCapitalId = p.capitalTerritoryId;
+  let updatedTerritories: Record<string, Territory> | undefined;
+  const targetCap = emp.capitalTerritoryId
+    ? territories[emp.capitalTerritoryId]
+    : undefined;
+  if (
+    targetCap &&
+    targetCap.ownerId === playerNationId &&
+    !targetCap.isOccupied &&
+    targetCap.id !== p.capitalTerritoryId
+  ) {
+    nextCapitalId = targetCap.id;
+    updatedTerritories = { ...territories };
+    if (p.capitalTerritoryId && updatedTerritories[p.capitalTerritoryId]) {
+      updatedTerritories[p.capitalTerritoryId] = {
+        ...updatedTerritories[p.capitalTerritoryId],
+        isCapital: false,
+      };
+    }
+    updatedTerritories[targetCap.id] = {
+      ...targetCap,
+      isCapital: true,
+    };
+  }
+
+  const prestigeBonus = emp.prestigeReward ?? (emp.stage ?? 1) * 35;
 
   return {
     soundCue: 'warHorn',
@@ -129,26 +157,35 @@ export function formEmpireDomain(params: {
         flagCode: shouldAdoptImperialIdentity ? emp.newFlagCode : p.flagCode,
         color: shouldAdoptImperialIdentity ? emp.newColor : p.color,
         defaultMapColor: shouldAdoptImperialIdentity ? undefined : p.defaultMapColor,
-        formedEmpireId: emp.id,
+        capitalTerritoryId: nextCapitalId,
+        formedEmpireId: isConquestDecision ? p.formedEmpireId : emp.id,
         completedRiseEraIds: nextCompleted,
-        prestige: (p.prestige ?? 0) + (emp.stage ?? 1) * 35,
+        ...(emp.imperialTitleReward
+          ? { imperialTitle: emp.imperialTitleReward }
+          : {}),
+        prestige: (p.prestige ?? 0) + prestigeBonus,
         treasury: Math.max(0, p.treasury - goldCost) + emp.treasuryReward,
         manpower: p.manpower + emp.manpowerReward,
         stability: Math.min(100, p.stability + emp.stabilityReward),
       },
     },
+    ...(updatedTerritories ? { territories: updatedTerritories } : {}),
     newsEvents: [
       {
         id: `news_${Date.now()}_empire`,
         tick,
         dateStr: formatGameDate(tick, gameMode),
-        title: `YÜKSELİŞ DÖNEMİ: ${emp.name}!`,
-        description: `${p.name}, "${emp.name}" yükseliş reformunu hayata geçirdi (${emp.bonusSummary}).`,
+        title: isConquestDecision
+          ? `TARİHÎ FETİH FERMANI: ${emp.name}!`
+          : `YÜKSELİŞ DÖNEMİ: ${emp.name}!`,
+        description: `${p.name}, "${emp.name}" fermanını ilan etti (${emp.bonusSummary}).`,
         type: 'REFORM',
       },
       ...newsEvents.slice(0, 39),
     ],
-    toastMessage: `${emp.name} yükseliş dönemi resmen başlatıldı!`,
+    toastMessage: isConquestDecision
+      ? `Tarihî Fetih Fermanı İlan Edildi: ${emp.name}!`
+      : `${emp.name} yükseliş dönemi resmen başlatıldı!`,
   };
 }
 

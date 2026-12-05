@@ -35,6 +35,10 @@ import { sound } from '../../utils/soundEngine';
 import { useTranslation } from '../../i18n/useTranslation';
 import { AoH3TopMenu } from './AoH3TopMenu';
 import { AOH3_EMBLEM_URLS } from '../common/AoH3PaintedEmblem';
+import {
+  isTutorialHighlightTarget,
+  useGuidedTutorialState,
+} from '../../hooks/useGuidedTutorial';
 
 type HoldStatPopoverId = 'POPULATION' | 'RESEARCH' | 'MANPOWER' | 'ARMY';
 
@@ -144,6 +148,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
   onToggleParchment,
 }) => {
   const { t, intlLocale } = useTranslation();
+  const tutorialState = useGuidedTutorialState();
   const [visibleRecruitBadge, setVisibleRecruitBadge] =
     useState<RecruitFeedbackEvent | null>(null);
   const [activeHoldStat, setActiveHoldStat] =
@@ -398,7 +403,11 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
             }}
             title={`${speed === 0 ? t('hud.resume') : t('hud.pause')} · ${hourLabel}`}
             aria-label={speed === 0 ? t('hud.resumeAria') : t('hud.pauseAria')}
-            className={`aoh3-topbtn ${speed === 0 ? 'is-paused' : ''}`}
+            className={`aoh3-topbtn ${speed === 0 ? 'is-paused' : ''}${
+              speed === 0 && isTutorialHighlightTarget(tutorialState, 'hud-pause')
+                ? ' tutorial-spotlight-ring'
+                : ''
+            }`}
           >
             {speed === 0 ? (
               <Play className="w-3.5 h-3.5 fill-current" />

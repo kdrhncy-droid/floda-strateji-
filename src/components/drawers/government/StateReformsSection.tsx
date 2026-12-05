@@ -10,6 +10,7 @@ import { NationEconomyBreakdown } from "../../../engine/simulationEngine";
 import { ArmyModernizationCard } from "../ArmyModernizationCard";
 import {
   FORMABLE_EMPIRES,
+  getHistoricalConquestDecisionsForNation,
   getReformsForMode,
   getRiseErasForNation,
   IDEOLOGIES,
@@ -191,12 +192,12 @@ export const StateReformsSection: React.FC<StateReformsSectionProps> = ({
           </div>
         </div>
 
-        {/* Country-Specific Historical Rise Eras (Yükseliş Dönemleri) */}
+        {/* Country-Specific Historical Rise Eras & Conquest Decisions (Yükseliş Dönemleri & Fetih Fermanları) */}
         <div className="bg-[#15110d] border border-[#caa15a]/45 rounded-2xl p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-display font-bold text-[#e0b86e] flex items-center gap-2">
               <Crown className="w-4 h-4 text-[#caa15a] shrink-0" />
-              <span>Tarihî Yükseliş Dönemleri</span>
+              <span>Tarihî Yükseliş Dönemleri & Fetih Fermanları</span>
             </h3>
             <span className="font-mono-num text-xs text-[#b8a990] whitespace-nowrap">
               {playerEconomy.territoryCount} Kalıcı Eyalet ·{" "}
@@ -204,11 +205,16 @@ export const StateReformsSection: React.FC<StateReformsSectionProps> = ({
             </span>
           </div>
           <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
-            {getRiseErasForNation(playerNation.id).map((emp) => {
+            {[
+              ...getRiseErasForNation(playerNation.id),
+              ...getHistoricalConquestDecisionsForNation(playerNation.id),
+            ].map((emp) => {
               const completedEras = playerNation.completedRiseEraIds || [];
+              const completedCivs = playerNation.completedCivilizationIds || [];
               const alreadyFormed =
                 playerNation.formedEmpireId === emp.id ||
-                completedEras.includes(emp.id);
+                completedEras.includes(emp.id) ||
+                completedCivs.includes(emp.id);
               const prereqMet =
                 !emp.prerequisiteEmpireId ||
                 completedEras.includes(emp.prerequisiteEmpireId) ||
@@ -248,6 +254,8 @@ export const StateReformsSection: React.FC<StateReformsSectionProps> = ({
                 hasGold &&
                 hasAllKeyCities;
 
+              const isDecision = emp.category === "CONQUEST_DECISION";
+
               return (
                 <div
                   key={emp.id}
@@ -260,11 +268,15 @@ export const StateReformsSection: React.FC<StateReformsSectionProps> = ({
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        {emp.stage && (
+                        {emp.stage ? (
                           <span className="px-1.5 py-0.5 rounded bg-[#2a2015] border border-[#caa15a]/45 font-mono-num text-[10px] font-bold text-[#e0b86e]">
                             {emp.stage}. Aşama
                           </span>
-                        )}
+                        ) : isDecision ? (
+                          <span className="px-1.5 py-0.5 rounded bg-[#2a2015] border border-[#e0b86e]/50 font-mono-num text-[10px] font-bold text-[#e0b86e]">
+                            Fetih Fermanı
+                          </span>
+                        ) : null}
                         <span className="text-xs font-bold text-[#faf3e3]">
                           {emp.name}
                         </span>
@@ -290,7 +302,9 @@ export const StateReformsSection: React.FC<StateReformsSectionProps> = ({
                         : !prereqMet
                         ? "Önceki Aşama Gerekli"
                         : canForm
-                        ? "Yükselişi Başlat"
+                        ? isDecision
+                          ? "Fermanı İlan Et"
+                          : "Yükselişi Başlat"
                         : "Şartlar Eksik"}
                     </button>
                   </div>

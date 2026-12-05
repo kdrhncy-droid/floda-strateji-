@@ -469,6 +469,13 @@
     margin: 0 !important;
     max-width: min(24rem, calc(100vw - 14.5rem)) !important;
   }
+  .hud-onboarding-card.is-top-docked {
+    top: max(2.65rem, env(safe-area-inset-top, 0px)) !important;
+    bottom: auto !important;
+    left: auto !important;
+    right: max(0.5rem, env(safe-area-inset-right, 0px)) !important;
+    max-width: min(20.5rem, calc(100vw - 14rem)) !important;
+  }
   .hud-onboarding-card > div {
     padding: 0.65rem 0.75rem !important;
   }
@@ -1776,4 +1783,10 @@
 }
 @media (max-height: 540px) and (orientation: landscape) {
   .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .landscape-left-sticky-tabs [role="tab"] svg { display: none !important; }
+}
+
+.tutorial-spotlight-ring {
+  outline: 2px solid #f3d48c !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(202, 161, 90, 0.28), 0 0 14px rgba(224, 184, 110, 0.42) !important;
 }

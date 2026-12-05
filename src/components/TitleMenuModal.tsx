@@ -35,6 +35,7 @@ import {
   Territory,
 } from '../types/game';
 import { ScenarioNationMapSelector } from './modals/ScenarioNationMapSelector';
+import { RecommendedStarterNationsRow } from './modals/RecommendedStarterNationsRow';
 import { formatTroopsShort } from '../utils/formatters';
 import {
   applyCampaignDifficultyToWorld,
@@ -822,6 +823,14 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
 
           {/* Setup Content Grid */}
           <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-5 space-y-4">
+            <RecommendedStarterNationsRow
+              selectedMode={selectedMode}
+              selectedNationId={selectedNationId}
+              nations={nations}
+              nationStatsMap={nationStatsMap}
+              language={settings.language}
+              onSelectNation={onSelectNation}
+            />
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
               {/* Left Column: Scenario & Nation Dossier */}
               <div className="lg:col-span-5 flex flex-col gap-4">

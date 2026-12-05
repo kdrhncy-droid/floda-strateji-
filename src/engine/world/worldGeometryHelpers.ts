@@ -3,6 +3,7 @@ import type { Geometry } from 'geojson';
 import type { Territory } from '../../types/game';
 import type { GeoCountryFeature } from '../core/worldTypes';
 import { relationKey } from '../core/diplomacyHelpers';
+import { computePolygonPoleOfInaccessibility } from './polylabel';
 
 export interface RingBBox {
   ring: [number, number][];
@@ -302,6 +303,10 @@ export function resolveProvinceCentroid(
 ): [number, number] {
   const geometry = provFeature.geometry;
   if (geometry.type === 'Polygon') {
+    const pole = computePolygonPoleOfInaccessibility(geometry.coordinates);
+    if (pole && Number.isFinite(pole.point[0]) && Number.isFinite(pole.point[1]) && pole.radius > 0) {
+      return pole.point;
+    }
     const c = geoCentroid(provFeature) as [number, number];
     return Number.isFinite(c[0]) && Number.isFinite(c[1])
       ? c
@@ -313,6 +318,7 @@ export function resolveProvinceCentroid(
 
   const polys = geometry.coordinates;
   const candidates: {
+    polyCoords: number[][][];
     centroid: [number, number];
     area: number;
     dist: number;
@@ -330,6 +336,7 @@ export function resolveProvinceCentroid(
     const c = geoCentroid(subFeat) as [number, number];
     if (!Number.isFinite(c[0]) || !Number.isFinite(c[1])) return;
     candidates.push({
+      polyCoords,
       centroid: c,
       area: geoArea(subFeat),
       dist: Math.hypot(c[0] - seedLon, c[1] - seedLat),
@@ -339,18 +346,25 @@ export function resolveProvinceCentroid(
 
   if (candidates.length === 0) return [seedLon, seedLat];
 
+  let chosen = candidates[0];
   const containing = candidates.filter((c) => c.contains);
   if (containing.length > 0) {
     // Mainland = largest polygon containing the seed (ignores tiny islets).
     containing.sort((a, b) => b.area - a.area);
-    return containing[0].centroid;
+    chosen = containing[0];
+  } else {
+    const maxArea = Math.max(...candidates.map((c) => c.area));
+    const mainland = candidates.filter((c) => c.area >= maxArea * 0.05);
+    const pool = mainland.length > 0 ? mainland : candidates;
+    pool.sort((a, b) => a.dist - b.dist);
+    chosen = pool[0];
   }
 
-  const maxArea = Math.max(...candidates.map((c) => c.area));
-  const mainland = candidates.filter((c) => c.area >= maxArea * 0.05);
-  const pool = mainland.length > 0 ? mainland : candidates;
-  pool.sort((a, b) => a.dist - b.dist);
-  return pool[0].centroid;
+  const pole = computePolygonPoleOfInaccessibility(chosen.polyCoords);
+  if (pole && Number.isFinite(pole.point[0]) && Number.isFinite(pole.point[1]) && pole.radius > 0) {
+    return pole.point;
+  }
+  return chosen.centroid;
 }
 
 export function isPointInGeometry(

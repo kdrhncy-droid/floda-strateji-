@@ -15,6 +15,11 @@ import {
   isNationPlayerOrAlly,
   shouldRenderProvinceLabel,
 } from './labels/mapLabelPolicy';
+import {
+  buildPlayerTheaterContext,
+  isMovementVisibleToPlayer,
+  isTerritoryInLocalTheater,
+} from './localTheaterVisibility';
 
 export interface HitProvinceArmyPlate {
   territoryId: string;
@@ -72,6 +77,11 @@ export function findMarchingArmyAtScreenPoint(params: {
 
   const isPlayerOrAlly = (nationId: string | undefined): boolean =>
     isNationPlayerOrAlly(nationId, playerNationId, nations, relations);
+  const playerTheater = buildPlayerTheaterContext({
+    territories,
+    playerNationId,
+    movements,
+  });
 
   const renderedPlates: Array<{
     mv: ArmyMovement;
@@ -91,7 +101,9 @@ export function findMarchingArmyAtScreenPoint(params: {
       isPlayerOrAlly(mv.ownerId) ||
       isPlayerOrAlly(fromT?.ownerId) ||
       isPlayerOrAlly(toT?.ownerId);
-    if (!involvesPlayerOrAlly) continue;
+    if (!involvesPlayerOrAlly || !isMovementVisibleToPlayer(mv, territories, playerTheater)) {
+      continue;
+    }
 
     if (
       fogOfWarEnabled &&
@@ -218,6 +230,10 @@ export function findProvinceArmyPlateAtScreenPoint(params: {
 
   let best: HitProvinceArmyPlate | null = null;
   let bestDistSq = Infinity;
+  const plateTheater = buildPlayerTheaterContext({
+    territories,
+    playerNationId,
+  });
 
   for (const t of Object.values(territories)) {
     if (!t || !t.centroid) continue;
@@ -226,7 +242,11 @@ export function findProvinceArmyPlateAtScreenPoint(params: {
     const isAlliedOrVassal =
       !isPlayerTerritory &&
       isNationPlayerOrAlly(t.ownerId, playerNationId, nations, relations);
-    const hasIntel = !fogOfWarEnabled || Boolean(visibleTerritoryIds?.has(t.id));
+    const isInLocalTheater =
+      isPlayerTerritory || isTerritoryInLocalTheater(t.id, plateTheater);
+    const hasIntel =
+      isInLocalTheater &&
+      (!fogOfWarEnabled || Boolean(visibleTerritoryIds?.has(t.id)));
     const isSelected = t.id === selectedTerritoryId;
 
     const garrison = t.garrison || 0;
@@ -234,23 +254,27 @@ export function findProvinceArmyPlateAtScreenPoint(params: {
       (st) =>
         st &&
         st.troops > 0 &&
-        (hasIntel ||
-          st.ownerId === playerNationId ||
-          isNationPlayerOrAlly(st.ownerId, playerNationId, nations, relations))
+        (st.ownerId === playerNationId ||
+          (isInLocalTheater &&
+            (hasIntel ||
+              isNationPlayerOrAlly(st.ownerId, playerNationId, nations, relations))))
     );
     if (garrison <= 0 && stationedList.length === 0) continue;
 
     const isRebelProvince = Boolean(t.rebelHeld);
-    const canShowLocalGarrison = isRebelProvince
-      ? isPlayerTerritory ||
-        (hasIntel &&
-          (isSelected || transform.k >= armyThresholds.enemyBorderArmyMinZoom))
-      : isPlayerTerritory ||
-        isAlliedOrVassal ||
-        (hasIntel &&
-          (isSelected ||
-            (isEnemy && transform.k >= armyThresholds.enemyBorderArmyMinZoom) ||
-            transform.k >= armyThresholds.foreignArmyMinZoom));
+    const canShowLocalGarrison =
+      (isPlayerTerritory || isInLocalTheater) &&
+      (isRebelProvince
+        ? isPlayerTerritory ||
+          (hasIntel &&
+            (isSelected || transform.k >= armyThresholds.enemyBorderArmyMinZoom))
+        : isPlayerTerritory ||
+          isAlliedOrVassal ||
+          (hasIntel &&
+            (isSelected ||
+              (isEnemy && transform.k >= armyThresholds.enemyBorderArmyMinZoom) ||
+              transform.k >= armyThresholds.foreignArmyMinZoom)));
+    if (!canShowLocalGarrison && stationedList.length === 0) continue;
 
     const pt = projection(t.centroid);
     if (!pt) continue;

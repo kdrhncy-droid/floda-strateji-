@@ -120,20 +120,35 @@ export function settleRemainingWarOccupationsAndSieges(
   nextNations: Record<string, Nation>,
   sideAIds: string[],
   sideBIds: string[],
-  annexedIdsSet: Set<string>
+  annexedIdsSet: Set<string>,
+  remainingWars?: ActiveWar[]
 ): void {
   const setA = new Set(sideAIds);
   const setB = new Set(sideBIds);
   const allWarIds = new Set([...sideAIds, ...sideBIds]);
+  const areStillAtWar = (x: string, y: string) =>
+    Boolean(
+      remainingWars?.some(
+        (w) =>
+          (w.attackers.includes(x) && w.defenders.includes(y)) ||
+          (w.defenders.includes(x) && w.attackers.includes(y))
+      )
+    );
 
   for (const t of Object.values(nextTerritories)) {
     if (!t || annexedIdsSet.has(t.id)) continue;
     const rightfulOwner = t.occupiedFromId ?? t.coreOwnerId;
 
-    if (t.isOccupied && rightfulOwner) {
+    if (t.isOccupied && rightfulOwner && t.ownerId !== rightfulOwner) {
       const aOccupiedB = setA.has(t.ownerId) && setB.has(rightfulOwner);
       const bOccupiedA = setB.has(t.ownerId) && setA.has(rightfulOwner);
-      if (aOccupiedB || bOccupiedA) {
+      const formerBelligerentOccupation =
+        (setA.has(rightfulOwner) || setB.has(rightfulOwner)) &&
+        !setA.has(t.ownerId) &&
+        !setB.has(t.ownerId) &&
+        !nextNations[rightfulOwner]?.isEliminated &&
+        !areStillAtWar(t.ownerId, rightfulOwner);
+      if ((aOccupiedB || bOccupiedA || formerBelligerentOccupation) && !areStillAtWar(t.ownerId, rightfulOwner)) {
         // First evacuate any active siege troops on this tile before restoring
         if (t.siege && t.siege.attackerTroops > 0) {
           const sAttId = t.siege.attackerId;

@@ -42,6 +42,7 @@ import {
 import { computeTechResearchCost } from '../../engine/researchAndAdvantagesEngine';
 import { music } from '../../services/musicEngine';
 import { ensureAllNationsHaveRulers } from '../../engine/dynastyAndSuccessionEngine';
+import { buildNotificationRelevanceContext, selectImportantTickToast } from '../../utils/notificationFilter';
 import {
   buildLivePlaybackTimelapse,
   createInitialTimelapse,
@@ -372,9 +373,14 @@ function commitTickOutputToStore(
     ...(out.postPeaceAssimilationPrompt
       ? { postPeaceAssimilationPrompt: out.postPeaceAssimilationPrompt }
       : {}),
-    ...(out.toasts.length > 0
-      ? { toastMessage: out.toasts[out.toasts.length - 1] }
-      : {}),
+    ...(() => {
+      const picked = selectImportantTickToast({
+        toasts: out.toasts,
+        currentToast: s.toastMessage,
+        context: buildNotificationRelevanceContext({ playerNationId: s.playerNationId, nations: out.nations, territories: out.territories, wars: out.wars, relations: out.relations }),
+      });
+      return picked ? { toastMessage: picked } : {};
+    })(),
   });
 }
 

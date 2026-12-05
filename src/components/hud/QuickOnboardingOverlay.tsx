@@ -1,128 +1,441 @@
-import React, { useEffect, useState } from 'react';
-import { ArrowRight, Check, Compass, Shield, Swords, X } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Anchor,
+  ArrowRight,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Compass,
+  Coins,
+  Handshake,
+  Hammer,
+  Navigation,
+  Swords,
+  X,
+} from 'lucide-react';
+import type {
+  ActiveWar,
+  ArmyMovement,
+  BottomDrawerTab,
+  Nation,
+  NavalFleet,
+  SpeedLevel,
+  Territory,
+} from '../../types/game';
+import {
+  CONTEXTUAL_TIPS,
+  GUIDED_TUTORIAL_STEPS,
+  advanceTutorialStepManually,
+  dismissCompletionBanner,
+  dismissContextualTip,
+  evaluateGuidedTutorialEffects,
+  skipGuidedTutorial,
+  toggleTutorialCollapsed,
+  useGuidedTutorialState,
+} from '../../hooks/useGuidedTutorial';
+import { useGameStore } from '../../store/useGameStore';
+import { sound } from '../../utils/soundEngine';
 
-const STORAGE_KEY = 'IMPERIUM_ONBOARDING_DONE_V1';
-
-interface QuickOnboardingOverlayProps {
+export interface QuickOnboardingOverlayProps {
   visible: boolean;
+  isTopDocked?: boolean;
+  isInOnlineMatch?: boolean;
+  playerNation: Nation | undefined;
+  playerNationId: string;
+  territories: Record<string, Territory>;
+  selectedTerritory: Territory | null;
+  selectedNavalFleet: NavalFleet | null;
+  activeTab: BottomDrawerTab;
+  speed: SpeedLevel;
+  wars: ActiveWar[];
+  movements: ArmyMovement[];
+  inspectedNationId?: string | null;
+  showTechTreeModal?: boolean;
+  supplyOveragePct?: number;
+  onSelectTerritory?: (territoryId: string) => void;
+  onFocusCapital?: () => void;
+  onSetActiveTab?: (tab: BottomDrawerTab) => void;
+  onSetSpeed?: (speed: SpeedLevel) => void;
 }
 
-const STEPS = [
-  {
-    icon: Compass,
-    title: '1/3 • Harita ve Eyalet Yönetimi',
-    body: 'Kendi eyaletlerine dokunarak asker basabilir, bina kurabilir ve garnizonu görebilirsin. Haritayı iki parmakla veya çift dokunarak yakınlaştırabilir, üstteki pusula simgesiyle başkente dönebilirsin.',
-  },
-  {
-    icon: Swords,
-    title: '2/3 • Ordu Yürüt ve Fethet',
-    body: 'Kendi eyaletini seçtikten sonra alt çubuktaki "Ordu Yürüt" düğmesine bas ve hedef komşu eyalete dokun. Tarafsız topraklara girerken savaş ilanı veya geçiş izni seçebilirsin.',
-  },
-  {
-    icon: Shield,
-    title: '3/3 • Diplomasi ve Çevrimdışı Kayıt',
-    body: 'Alt sekmeden Ekonomi, Diplomasi ve Ordugâh panellerini aç. Sol üst menüden (≡) oyununu cihazına kaydedip internetsiz olarak istediğin zaman devam edebilirsin.',
-  },
-];
+const STEP_ICONS = [Compass, Hammer, Swords, Navigation, Handshake] as const;
 
 export const QuickOnboardingOverlay: React.FC<QuickOnboardingOverlayProps> = ({
   visible,
+  isTopDocked = false,
+  isInOnlineMatch = false,
+  playerNation,
+  playerNationId,
+  territories,
+  selectedTerritory,
+  selectedNavalFleet,
+  activeTab,
+  speed,
+  wars,
+  movements,
+  inspectedNationId = null,
+  showTechTreeModal = false,
+  supplyOveragePct = 0,
+  onSelectTerritory,
+  onFocusCapital,
+  onSetActiveTab,
+  onSetSpeed,
 }) => {
-  const [dismissed, setDismissed] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return true;
-    try {
-      return window.localStorage.getItem(STORAGE_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
-  const [stepIdx, setStepIdx] = useState(0);
+  const tutorial = useGuidedTutorialState();
+  const [rewardBanner, setRewardBanner] = useState<string | null>(null);
+
+  const awardTutorialBonus = useCallback(
+    (gold: number, manpower: number, label: string) => {
+      if (isInOnlineMatch || (!gold && !manpower)) return;
+      useGameStore.setState((state) => {
+        const nation = state.nations[state.playerNationId];
+        if (!nation) return state;
+        return {
+          nations: {
+            ...state.nations,
+            [state.playerNationId]: {
+              ...nation,
+              treasury: nation.treasury + gold,
+              manpower: nation.manpower + manpower,
+            },
+          },
+        };
+      });
+      setRewardBanner(label);
+    },
+    [isInOnlineMatch]
+  );
 
   useEffect(() => {
-    if (dismissed) return;
-    try {
-      if (window.localStorage.getItem(STORAGE_KEY) === '1') {
-        setDismissed(true);
+    if (!rewardBanner) return;
+    const id = window.setTimeout(() => setRewardBanner(null), 2600);
+    return () => window.clearTimeout(id);
+  }, [rewardBanner]);
+
+  useEffect(() => {
+    evaluateGuidedTutorialEffects({
+      isPlaying: visible && !isInOnlineMatch,
+      isInOnlineMatch,
+      playerNation,
+      playerNationId,
+      territories,
+      selectedTerritory,
+      selectedNavalFleet,
+      activeTab,
+      speed,
+      wars,
+      movements,
+      inspectedNationId,
+      showTechTreeModal,
+      supplyOveragePct,
+      onAwardBonus: awardTutorialBonus,
+    });
+  }, [
+    visible,
+    isInOnlineMatch,
+    playerNation,
+    playerNationId,
+    territories,
+    selectedTerritory,
+    selectedNavalFleet,
+    activeTab,
+    speed,
+    wars,
+    movements,
+    inspectedNationId,
+    showTechTreeModal,
+    supplyOveragePct,
+    awardTutorialBonus,
+  ]);
+
+  if (!visible || isInOnlineMatch) return null;
+
+  const positionClass = isTopDocked
+    ? 'hud-onboarding-card is-top-docked fixed top-[62px] sm:top-[66px] left-3 sm:left-4 z-30 w-[calc(100vw-1.5rem)] max-w-sm pointer-events-none'
+    : 'hud-onboarding-card fixed bottom-[114px] sm:bottom-[86px] inset-x-0 mx-auto z-30 w-[calc(100vw-1.5rem)] max-w-md pointer-events-none';
+
+  // Completion Celebration Banner
+  if (tutorial.completionBannerVisible) {
+    return (
+      <div
+        data-testid="guided-tutorial-complete-card"
+        className={positionClass}
+      >
+        <div className="pointer-events-auto rounded-xl bg-[#14100c]/96 border border-[#caa15a]/60 shadow-2xl p-3.5 text-[#f3ead7] backdrop-blur-md">
+          <div className="flex items-start justify-between gap-2 mb-1.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-7 h-7 rounded-lg bg-emerald-500/18 border border-emerald-400/50 flex items-center justify-center shrink-0">
+                <Check className="w-4 h-4 text-emerald-300" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="font-display font-bold text-xs sm:text-sm text-[#e0b86e] truncate">
+                  Temel Eğitim Tamamlandı
+                </h3>
+                <div className="text-[11px] text-[#b8aa92]">
+                  Komutan göreve hazır · Önemli anlarda kısa ipuçları görünecek
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                sound.playClick();
+                dismissCompletionBanner();
+              }}
+              aria-label="Eğitim bildirimini kapat"
+              className="w-8 h-8 rounded-lg bg-[#1b1510] hover:bg-[#2a2117] border border-[#caa15a]/30 text-[#b8aa92] hover:text-[#f3ead7] flex items-center justify-center shrink-0 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <div className="flex justify-end pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                sound.playTreaty();
+                dismissCompletionBanner();
+              }}
+              className="min-h-[36px] px-4 py-1.5 rounded-lg bg-[#caa15a] hover:bg-[#e0b86e] text-[#14100c] font-bold text-xs cursor-pointer transition-colors"
+            >
+              Sefere Devam Et
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Contextual First-Time Tip
+  if (tutorial.status !== 'ACTIVE' && tutorial.activeContextualTip) {
+    const tip = CONTEXTUAL_TIPS[tutorial.activeContextualTip];
+    return (
+      <div
+        data-testid={`contextual-tip-${tip.id}`}
+        className={positionClass}
+      >
+        <div className="pointer-events-auto rounded-xl bg-[#14100c]/95 border border-[#caa15a]/50 shadow-2xl p-3 text-[#f3ead7] backdrop-blur-md">
+          <div className="flex items-start justify-between gap-2 mb-1">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-6 h-6 rounded-md bg-[#caa15a]/20 border border-[#caa15a]/45 flex items-center justify-center shrink-0">
+                {tip.id === 'FIRST_NAVAL_FLEET' ? (
+                  <Anchor className="w-3.5 h-3.5 text-[#e0b86e]" />
+                ) : (
+                  <Compass className="w-3.5 h-3.5 text-[#e0b86e]" />
+                )}
+              </div>
+              <h3 className="font-display font-bold text-xs text-[#e0b86e] truncate">
+                {tip.title}
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                sound.playClick();
+                dismissContextualTip(tip.id);
+              }}
+              aria-label="İpucunu kapat"
+              className="w-7 h-7 rounded-lg bg-[#1b1510] hover:bg-[#2a2117] border border-[#caa15a]/25 text-[#b8aa92] hover:text-[#f3ead7] flex items-center justify-center shrink-0 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <p className="text-[11px] text-[#d4c8b4] leading-relaxed mb-2">
+            {tip.body}
+          </p>
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => {
+                sound.playClick();
+                dismissContextualTip(tip.id);
+              }}
+              className="min-h-[32px] px-3 py-1 rounded-lg bg-[#caa15a] hover:bg-[#e0b86e] text-[#14100c] font-bold text-[11px] cursor-pointer"
+            >
+              Anladım
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (tutorial.status !== 'ACTIVE') return null;
+
+  const step = GUIDED_TUTORIAL_STEPS[tutorial.stepIndex] ?? GUIDED_TUTORIAL_STEPS[0];
+  const Icon = STEP_ICONS[tutorial.stepIndex] ?? Compass;
+
+  const handlePrimaryAction = () => {
+    sound.playClick();
+    if (tutorial.stepIndex === 0) {
+      onFocusCapital?.();
+      if (playerNation?.capitalTerritoryId) {
+        onSelectTerritory?.(playerNation.capitalTerritoryId);
       }
-    } catch {
-      // ignore storage errors
+      return;
     }
-  }, [dismissed]);
-
-  if (!visible || dismissed) return null;
-
-  const complete = () => {
-    setDismissed(true);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, '1');
-    } catch {
-      // ignore storage errors
+    if (tutorial.stepIndex === 1) {
+      onSetActiveTab?.('CONSTRUCTION');
+      return;
+    }
+    if (tutorial.stepIndex === 2) {
+      onSetActiveTab?.('MILITARY');
+      return;
+    }
+    if (tutorial.stepIndex === 3) {
+      if (speed === 0) {
+        onSetSpeed?.(2);
+      } else {
+        onSetActiveTab?.('NONE');
+        onFocusCapital?.();
+        if (playerNation?.capitalTerritoryId) {
+          onSelectTerritory?.(playerNation.capitalTerritoryId);
+        }
+      }
+      return;
+    }
+    if (tutorial.stepIndex === 4) {
+      onSetActiveTab?.('DIPLOMACY');
     }
   };
 
-  const step = STEPS[stepIdx];
-  const Icon = step.icon;
-  const isLast = stepIdx === STEPS.length - 1;
+  const primaryLabel =
+    tutorial.stepIndex === 3 && speed > 0 ? 'Başkenti Seç' : step.actionLabel;
+
+  if (tutorial.collapsed) {
+    return (
+      <div
+        data-testid="guided-tutorial-collapsed"
+        className="hud-onboarding-card fixed bottom-[114px] sm:bottom-[86px] left-3 sm:left-4 z-30 pointer-events-none"
+      >
+        <button
+          type="button"
+          onClick={() => {
+            sound.playClick();
+            toggleTutorialCollapsed();
+          }}
+          className="pointer-events-auto min-h-[38px] px-3 py-1.5 rounded-lg bg-[#14100c]/95 hover:bg-[#1e1711] border border-[#caa15a]/55 shadow-xl text-xs font-bold text-[#e0b86e] flex items-center gap-2 cursor-pointer"
+        >
+          <Icon className="w-3.5 h-3.5 shrink-0" />
+          <span>
+            Rehber · {tutorial.stepIndex + 1}/{GUIDED_TUTORIAL_STEPS.length}
+          </span>
+          <ChevronUp className="w-3.5 h-3.5 shrink-0" />
+        </button>
+      </div>
+    );
+  }
 
   return (
-    <div className="hud-onboarding-card fixed bottom-[114px] sm:bottom-[86px] inset-x-0 mx-auto z-30 w-[calc(100vw-1.5rem)] max-w-md pointer-events-auto">
-      <div className="rounded-2xl bg-[#14100c]/95 border border-[#caa15a]/50 shadow-2xl p-3.5 text-[#f3ead7] backdrop-blur-md">
-        <div className="flex items-start justify-between gap-2 mb-2">
+    <div
+      data-testid="guided-tutorial-card"
+      className={positionClass}
+    >
+      <div className="pointer-events-auto rounded-xl bg-[#14100c]/95 border border-[#caa15a]/55 shadow-2xl p-3 sm:p-3.5 text-[#f3ead7] backdrop-blur-md">
+        <div className="flex items-start justify-between gap-2 mb-1.5">
           <div className="flex items-center gap-2 min-w-0">
             <div className="w-7 h-7 rounded-lg bg-[#caa15a]/20 border border-[#caa15a]/45 flex items-center justify-center shrink-0">
               <Icon className="w-4 h-4 text-[#e0b86e]" />
             </div>
-            <h3 className="font-display font-bold text-xs sm:text-sm text-[#e0b86e] truncate">
-              {step.title}
-            </h3>
+            <div className="min-w-0">
+              <div className="text-[10.5px] font-mono-num text-[#b8aa92] flex items-center gap-1.5">
+                <span>
+                  Adım {tutorial.stepIndex + 1}/{GUIDED_TUTORIAL_STEPS.length}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className="text-[#e0b86e] font-semibold inline-flex items-center gap-1">
+                  <Coins className="w-3 h-3 shrink-0" />
+                  Ödül: {step.rewardLabel}
+                </span>
+              </div>
+              <h3 className="font-display font-bold text-xs sm:text-sm text-[#f3ead7] truncate">
+                {step.title}
+              </h3>
+            </div>
           </div>
-          <button
-            onClick={complete}
-            aria-label="Rehberi kapat"
-            className="w-7 h-7 rounded-lg bg-[#1b1510] hover:bg-[#2a2117] border border-[#caa15a]/25 text-[#9d8f76] hover:text-[#f3ead7] flex items-center justify-center shrink-0 cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
+
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                sound.playClick();
+                toggleTutorialCollapsed();
+              }}
+              aria-label="Rehberi küçült"
+              title="Küçült"
+              className="w-7 h-7 rounded-lg bg-[#1b1510] hover:bg-[#2a2117] border border-[#caa15a]/25 text-[#b8aa92] hover:text-[#f3ead7] flex items-center justify-center cursor-pointer"
+            >
+              <ChevronDown className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                sound.playClick();
+                skipGuidedTutorial();
+              }}
+              aria-label="Rehberi kapat"
+              title="Rehberi kapat"
+              className="w-7 h-7 rounded-lg bg-[#1b1510] hover:bg-[#2a2117] border border-[#caa15a]/25 text-[#b8aa92] hover:text-[#f3ead7] flex items-center justify-center cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
 
-        <p className="text-[11px] sm:text-xs text-[#d4c8b4] leading-relaxed mb-3">
+        {rewardBanner && (
+          <div className="mb-1.5 text-[11px] font-bold text-emerald-300">
+            Ödül kazanıldı: {rewardBanner}
+          </div>
+        )}
+
+        <p className="text-[11px] sm:text-xs text-[#d4c8b4] leading-relaxed mb-2.5">
           {step.body}
         </p>
 
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            {STEPS.map((_, idx) => (
+        {/* Step progress strip + real controls */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1">
+            {GUIDED_TUTORIAL_STEPS.map((s, idx) => (
               <span
-                key={idx}
-                className={`h-1.5 rounded-full transition-all ${
-                  idx === stepIdx
+                key={s.id}
+                className={`h-1.5 rounded-sm transition-all ${
+                  idx < tutorial.stepIndex
+                    ? 'w-3 bg-emerald-400/80'
+                    : idx === tutorial.stepIndex
                     ? 'w-5 bg-[#e0b86e]'
-                    : 'w-1.5 bg-[#2a2117]'
+                    : 'w-2 bg-[#2a2117]'
                 }`}
               />
             ))}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <button
-              onClick={complete}
-              className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#9d8f76] hover:text-[#f3ead7] cursor-pointer"
+              type="button"
+              onClick={() => {
+                sound.playClick();
+                skipGuidedTutorial();
+              }}
+              className="min-h-[32px] px-2 py-1 rounded-lg text-[11px] font-semibold text-[#9d8f76] hover:text-[#f3ead7] cursor-pointer"
             >
               Atla
             </button>
             <button
+              type="button"
               onClick={() => {
-                if (isLast) complete();
-                else setStepIdx((i) => Math.min(STEPS.length - 1, i + 1));
+                sound.playClick();
+                advanceTutorialStepManually(awardTutorialBonus, isInOnlineMatch);
               }}
-              className="px-3 py-1.5 rounded-lg bg-[#caa15a] hover:bg-[#e0b86e] text-[#14100c] font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+              className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#231b13] hover:bg-[#31261b] border border-[#caa15a]/35 text-[11px] font-semibold text-[#e0b86e] cursor-pointer"
             >
-              <span>{isLast ? 'Başla' : 'İleri'}</span>
-              {isLast ? (
-                <Check className="w-3.5 h-3.5" />
-              ) : (
-                <ArrowRight className="w-3.5 h-3.5" />
-              )}
+              Tamamla
+            </button>
+            <button
+              type="button"
+              onClick={handlePrimaryAction}
+              className="min-h-[32px] px-3 py-1 rounded-lg bg-[#caa15a] hover:bg-[#e0b86e] text-[#14100c] font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+            >
+              <span>{primaryLabel}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>

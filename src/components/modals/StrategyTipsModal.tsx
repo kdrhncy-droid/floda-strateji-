@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { BookOpen, Compass, Keyboard, X } from 'lucide-react';
 import { STRATEGY_LOADING_TIPS } from '../../services/bootLoader';
 import { useAccessibleDialog } from '../../hooks/useAccessibleDialog';
+import { resetAllTutorialProgress } from '../../hooks/useGuidedTutorial';
 import { sound } from '../../utils/soundEngine';
 
 interface StrategyTipsModalProps {
@@ -47,6 +48,7 @@ export const StrategyTipsModal: React.FC<StrategyTipsModalProps> = ({
   onClose,
 }) => {
   const [activeTab, setActiveTab] = useState<'TIPS' | 'CONTROLS'>('TIPS');
+  const [tutorialResetDone, setTutorialResetDone] = useState(false);
   const dialogRef = useAccessibleDialog(isOpen, onClose);
 
   if (!isOpen) return null;
@@ -137,7 +139,30 @@ export const StrategyTipsModal: React.FC<StrategyTipsModalProps> = ({
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-2.5">
           {activeTab === 'TIPS' ? (
-            STRATEGY_LOADING_TIPS.map((tip, idx) => (
+            <>
+              <div className="p-3.5 rounded-lg bg-[#241c13] border border-[#c89d54]/45 flex flex-wrap items-center justify-between gap-2.5">
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-[#e0bc78]">
+                    5 Adımlı Etkileşimli Başlangıç Rehberi
+                  </div>
+                  <p className="text-[11px] text-[#d6cbb8] mt-0.5">
+                    Sefere girdiğinde sırayla eyalet, ekonomi, ordu, yürüyüş ve diplomasi adımlarını ödüllü olarak gösterir.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  data-testid="tips-reset-tutorial-btn"
+                  onClick={() => {
+                    sound.playTreaty();
+                    resetAllTutorialProgress();
+                    setTutorialResetDone(true);
+                  }}
+                  className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#c89d54] hover:bg-[#d8b26e] text-[#110f0d] text-xs font-bold cursor-pointer shrink-0"
+                >
+                  {tutorialResetDone ? 'Rehber Etkinleştirildi' : 'Rehberi Etkinleştir'}
+                </button>
+              </div>
+              {STRATEGY_LOADING_TIPS.map((tip, idx) => (
               <article
                 key={tip.title}
                 className="p-3.5 rounded-lg bg-[#211d18] border border-[#3a3228] space-y-1"
@@ -152,7 +177,8 @@ export const StrategyTipsModal: React.FC<StrategyTipsModalProps> = ({
                   {tip.body}
                 </p>
               </article>
-            ))
+            ))}
+            </>
           ) : (
             CONTROL_GUIDES.map((item) => (
               <article

@@ -94,11 +94,11 @@ test('sanitizeCityLabelName and formatProvinceMapLabel strip dynasty suffixes an
 test('shouldRenderProvinceLabel always renders selected and gates tiers by zoom', () => {
   const th = getMapLabelThresholds('BALANCED', false);
   assert.equal(shouldRenderProvinceLabel('district', 1.0, th, true), true);
-  assert.equal(shouldRenderProvinceLabel('capital', 4.3, th, false), true);
-  assert.equal(shouldRenderProvinceLabel('city', 4.3, th, false), false);
-  assert.equal(shouldRenderProvinceLabel('city', 4.7, th, false), true);
-  assert.equal(shouldRenderProvinceLabel('district', 5.0, th, false), false);
-  assert.equal(shouldRenderProvinceLabel('district', 5.4, th, false), true);
+  assert.equal(shouldRenderProvinceLabel('capital', 4.26, th, false), true);
+  assert.equal(shouldRenderProvinceLabel('city', 4.26, th, false), false);
+  assert.equal(shouldRenderProvinceLabel('city', 4.31, th, false), true);
+  assert.equal(shouldRenderProvinceLabel('district', 4.31, th, false), false);
+  assert.equal(shouldRenderProvinceLabel('district', 4.36, th, false), true);
 });
 
 test('boxesCollide and buildWarEnemySet detect overlaps and enemy nations accurately', () => {
@@ -275,4 +275,144 @@ test('findMarchingArmyAtScreenPoint and findProvinceArmyPlateAtScreenPoint detec
   assert.equal(hitRebel?.territoryId, 'P2');
   assert.equal(hitRebel?.ownerId, REBEL_DEFENDER_ID, 'Rebel army plate must belong to REBEL_DEFENDER_ID');
   assert.equal(hitRebel?.troops, 6000);
+});
+
+test('computePolygonPoleOfInaccessibility finds thickest interior lobe of L-shaped polygon and drawProvinceNameLabel stays locked to sx with zero drift', async () => {
+  const { computePolygonPoleOfInaccessibility } = await import('../../engine/world/polylabel');
+  const { drawProvinceNameLabel } = await import('./provinceUnitPlatesRenderer');
+
+  // L-shaped polygon: thick main square [0..4, 0..4] + thin horizontal arm [4..10, 0..0.6]
+  const lShapeRing: number[][][] = [
+    [
+      [0, 0],
+      [10, 0],
+      [10, 0.6],
+      [4, 0.6],
+      [4, 4],
+      [0, 4],
+      [0, 0],
+    ],
+  ];
+  const pole = computePolygonPoleOfInaccessibility(lShapeRing);
+  assert.ok(pole !== null, 'Polylabel must return a valid interior point');
+  assert.ok(
+    pole.point[0] > 1.2 && pole.point[0] < 2.8 && pole.point[1] > 1.2 && pole.point[1] < 2.8,
+    `Expected Polylabel inside the thick [0..4, 0..4] belly, got [${pole.point[0]}, ${pole.point[1]}]`
+  );
+  assert.ok(pole.radius > 1.2, `Expected inscribed circle radius > 1.2, got ${pole.radius}`);
+
+  // 1. Horizontal overlap with vertical room inside polygon: keeps exact sx (zero horizontal drift)
+  //    and clears the higher-priority label cleanly without overlapping.
+  const drawnCoords: { text: string; x: number; y: number }[] = [];
+  const fakeCtx = {
+    font: '',
+    textAlign: 'center',
+    textBaseline: 'middle',
+    lineJoin: 'round',
+    lineWidth: 1,
+    strokeStyle: '',
+    fillStyle: '',
+    measureText: (txt: string) => {
+      const match = /(\d+(?:\.\d+)?)px/.exec(String(fakeCtx.font || '10px'));
+      const px = match ? parseFloat(match[1]) : 10;
+      return { width: txt.length * px * 0.54 };
+    },
+    strokeText: () => {},
+    fillText: (text: string, x: number, y: number) => {
+      drawnCoords.push({ text, x, y });
+    },
+  } as unknown as CanvasRenderingContext2D;
+
+  const placedBoxes = [{ x1: 280, y1: 192, x2: 340, y2: 204 }];
+  const clearedRes = drawProvinceNameLabel({
+    ctx: fakeCtx,
+    territory: { id: 'T1', name: 'Tekfurdağı' } as unknown as import('../../types/game').Territory,
+    sx: 300,
+    sy: 200,
+    zoomK: 8.0,
+    isSelected: false,
+    isPlayerTerritory: true,
+    isEnemy: false,
+    isCapital: false,
+    isDistrictTier: true,
+    isMobileViewport: false,
+    mapLabelScaleMultiplier: 1.0,
+    worldBounds: { width: 4.7, height: 5.6 },
+    placedBoxes,
+  });
+
+  assert.equal(clearedRes.namePlaced, true, 'Province with vertical polygon room clears higher-priority neighbor');
+  assert.equal(drawnCoords.length, 1);
+  assert.equal(drawnCoords[0].x, 300, 'Province name must never drift horizontally off its Polylabel sx');
+  assert.ok(
+    clearedRes.placedNameBox !== null &&
+      (clearedRes.placedNameBox.y1 >= 204 || clearedRes.placedNameBox.y2 <= 192),
+    'Placed box must not vertically overlap the higher-priority box'
+  );
+
+  // 2. Total overlap with zero room inside a tiny polygon: yields gracefully instead of drawing on top
+  const blockedBoxes = [{ x1: 260, y1: 160, x2: 340, y2: 240 }];
+  const yieldedRes = drawProvinceNameLabel({
+    ctx: fakeCtx,
+    territory: { id: 'T2', name: 'Kütahya' } as unknown as import('../../types/game').Territory,
+    sx: 300,
+    sy: 200,
+    zoomK: 5.0,
+    isSelected: false,
+    isPlayerTerritory: true,
+    isEnemy: false,
+    isCapital: false,
+    isDistrictTier: true,
+    isMobileViewport: false,
+    mapLabelScaleMultiplier: 1.0,
+    worldBounds: { width: 3.0, height: 2.0 },
+    placedBoxes: blockedBoxes,
+  });
+  assert.equal(yieldedRes.namePlaced, false, 'Lower-priority label must never draw on top of an existing city label');
+
+  // 3. Real 1440 Marmara geometry (Konstantinopolis + neighbors): zero overlapping boxes across zooms
+  const { initializeWorld2026 } = await import('../../engine/worldBuilder');
+  const { geoNaturalEarth1, geoPath } = await import('d3-geo');
+  const world = initializeWorld2026('EMPIRES_1440');
+  const projection = geoNaturalEarth1().scale(220).translate([500, 300]);
+  const pathGen = geoPath().projection(projection);
+  const featMap = new Map(world.features.map((f) => [f.id, f]));
+  const marmaraIds = ['792_IST', '792_EDR', '792_BUR', '792_TKD', '792_KRK', '792_KOC', '792_YLV', '792_SAK'];
+
+  for (const zoomK of [4.6, 7.0, 11.0, 16.0]) {
+    const boxes: import('./mapLabelPolicy').PlacedBox[] = [];
+    let istPlaced = false;
+    for (const id of marmaraIds) {
+      const t = world.territories[id];
+      const f = featMap.get(id)!;
+      const b = pathGen.bounds(f as unknown as import('d3-geo').GeoPermissibleObjects);
+      const p = projection(t.centroid)!;
+      const r = drawProvinceNameLabel({
+        ctx: fakeCtx,
+        territory: t,
+        sx: p[0] * zoomK,
+        sy: p[1] * zoomK,
+        zoomK,
+        isSelected: false,
+        isPlayerTerritory: t.ownerId === 'TUR',
+        isEnemy: false,
+        isCapital: Boolean(t.isCapital),
+        isDistrictTier: Boolean(t.isDistrict) && !t.isCapital,
+        isMobileViewport: false,
+        mapLabelScaleMultiplier: 1.0,
+        worldBounds: { width: b[1][0] - b[0][0], height: b[1][1] - b[0][1] },
+        placedBoxes: boxes,
+      });
+      if (id === '792_IST') istPlaced = r.namePlaced;
+    }
+    assert.equal(istPlaced, true, `Konstantinopolis must always be placed at zoom ${zoomK}`);
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i];
+        const b = boxes[j];
+        const overlaps = a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
+        assert.equal(overlaps, false, `Marmara city boxes ${i} and ${j} must never overlap at zoom ${zoomK}`);
+      }
+    }
+  }
 });

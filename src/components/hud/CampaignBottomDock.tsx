@@ -1,4 +1,6 @@
 import type {
+  ActiveWar,
+  ArmyMovement,
   BottomDrawerTab,
   CrisisEventDefinition,
   GameScreenState,
@@ -6,6 +8,7 @@ import type {
   NavalFleet,
   PendingWarMoveRequest,
   SeaArmy,
+  SpeedLevel,
   SuccessionEvent,
   Territory,
 } from '../../types/game';
@@ -22,11 +25,19 @@ export interface CampaignBottomDockProps {
   activeTab: BottomDrawerTab;
   macroMode: MapMacroMode;
   playerNation: Nation | undefined;
+  playerNationId: string;
+  territories: Record<string, Territory>;
+  wars: ActiveWar[];
+  movements: ArmyMovement[];
+  speed: SpeedLevel;
   diplomacyUnreadCount: number;
   inspectedLandArmy: InspectedLandArmy | null;
   selectedTerritory: Territory | null;
   selectedSeaArmy: SeaArmy | null;
   selectedNavalFleet: NavalFleet | null;
+  inspectedNationId: string | null;
+  supplyOveragePct: number;
+  isInOnlineMatch: boolean;
   showSystemModal: boolean;
   showTechTreeModal: boolean;
   showWorldRankingsModal: boolean;
@@ -37,6 +48,9 @@ export interface CampaignBottomDockProps {
   dynamicWarMusic: boolean;
   onUpdateSettings: (partial: Partial<GameSettings>) => void;
   onSetActiveTab: (tab: BottomDrawerTab) => void;
+  onSelectTerritory: (territoryId: string) => void;
+  onFocusCapital: () => void;
+  onSetSpeed: (speed: SpeedLevel) => void;
 }
 
 /** Renders the bottom navigation bar, Mehterhane audio dock, onboarding hint, and multiplayer partner HUD. */
@@ -45,11 +59,19 @@ export function CampaignBottomDock({
   activeTab,
   macroMode,
   playerNation,
+  playerNationId,
+  territories,
+  wars,
+  movements,
+  speed,
   diplomacyUnreadCount,
   inspectedLandArmy,
   selectedTerritory,
   selectedSeaArmy,
   selectedNavalFleet,
+  inspectedNationId,
+  supplyOveragePct,
+  isInOnlineMatch,
   showSystemModal,
   showTechTreeModal,
   showWorldRankingsModal,
@@ -60,7 +82,18 @@ export function CampaignBottomDock({
   dynamicWarMusic,
   onUpdateSettings,
   onSetActiveTab,
+  onSelectTerritory,
+  onFocusCapital,
+  onSetSpeed,
 }: CampaignBottomDockProps) {
+  const isBottomOccupied = Boolean(
+    activeTab !== 'NONE' ||
+      selectedTerritory ||
+      selectedSeaArmy ||
+      selectedNavalFleet ||
+      inspectedLandArmy
+  );
+
   return (
     <>
       <MehterhaneDock
@@ -83,19 +116,32 @@ export function CampaignBottomDock({
       <QuickOnboardingOverlay
         visible={
           screenState === 'PLAYING' &&
-          activeTab === 'NONE' &&
           macroMode === 'NONE' &&
-          !selectedTerritory &&
-          !selectedSeaArmy &&
-          !selectedNavalFleet &&
           !showSystemModal &&
-          !showTechTreeModal &&
           !showWorldRankingsModal &&
           !showCouncilModal &&
           !activeCrisis &&
           !activeSuccession &&
           !pendingWarMove
         }
+        isTopDocked={isBottomOccupied}
+        isInOnlineMatch={isInOnlineMatch}
+        playerNation={playerNation}
+        playerNationId={playerNationId}
+        territories={territories}
+        selectedTerritory={selectedTerritory}
+        selectedNavalFleet={selectedNavalFleet}
+        activeTab={activeTab}
+        speed={speed}
+        wars={wars}
+        movements={movements}
+        inspectedNationId={inspectedNationId}
+        showTechTreeModal={showTechTreeModal}
+        supplyOveragePct={supplyOveragePct}
+        onSelectTerritory={onSelectTerritory}
+        onFocusCapital={onFocusCapital}
+        onSetActiveTab={onSetActiveTab}
+        onSetSpeed={onSetSpeed}
       />
 
       <BottomNavBar

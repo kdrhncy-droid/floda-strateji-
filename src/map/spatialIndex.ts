@@ -34,6 +34,7 @@ export interface MapGeometryCache {
   spherePath: Path2D | null;
   graticulePath: Path2D | null;
   spatialTree: RBush<SpatialFeatureItem>;
+  featureWorldBounds?: Record<string, { width: number; height: number }>;
 }
 
 function buildLandUnionPath2D(paths: Record<string, Path2D>): Path2D | null {
@@ -161,6 +162,7 @@ export async function prewarmMapGeometryCacheChunked(params: {
 
   const svgPathGen = geoPath(projection);
   const paths: Record<string, Path2D> = {};
+  const featureWorldBounds: Record<string, { width: number; height: number }> = {};
   const spatialTree = new RBush<SpatialFeatureItem>();
   const bulkItems: SpatialFeatureItem[] = [];
   const hasPath2D = typeof Path2D !== 'undefined';
@@ -187,6 +189,9 @@ export async function prewarmMapGeometryCacheChunked(params: {
         Number.isFinite(bounds[1][0]) &&
         Number.isFinite(bounds[1][1])
       ) {
+        const w = Math.abs(bounds[1][0] - bounds[0][0]);
+        const h = Math.abs(bounds[1][1] - bounds[0][1]);
+        featureWorldBounds[feat.id] = { width: w, height: h };
         bulkItems.push({
           minX: bounds[0][0],
           minY: bounds[0][1],
@@ -194,7 +199,7 @@ export async function prewarmMapGeometryCacheChunked(params: {
           maxY: bounds[1][1],
           id: feat.id,
           feature: feat,
-          area: Math.abs((bounds[1][0] - bounds[0][0]) * (bounds[1][1] - bounds[0][1])),
+          area: w * h,
         });
       }
     }
@@ -216,6 +221,7 @@ export async function prewarmMapGeometryCacheChunked(params: {
     spherePath: hasPath2D && sphereStr ? new Path2D(sphereStr) : null,
     graticulePath: hasPath2D && gratStr ? new Path2D(gratStr) : null,
     spatialTree,
+    featureWorldBounds,
   };
 
   prewarmedGeometryCache = built;
@@ -234,6 +240,7 @@ export function buildMapGeometryCache(
 
   const svgPathGen = geoPath(projection);
   const paths: Record<string, Path2D> = {};
+  const featureWorldBounds: Record<string, { width: number; height: number }> = {};
   const spatialTree = new RBush<SpatialFeatureItem>();
   const bulkItems: SpatialFeatureItem[] = [];
 
@@ -250,6 +257,9 @@ export function buildMapGeometryCache(
       Number.isFinite(bounds[1][0]) &&
       Number.isFinite(bounds[1][1])
     ) {
+      const w = Math.abs(bounds[1][0] - bounds[0][0]);
+      const h = Math.abs(bounds[1][1] - bounds[0][1]);
+      featureWorldBounds[feat.id] = { width: w, height: h };
       bulkItems.push({
         minX: bounds[0][0],
         minY: bounds[0][1],
@@ -257,7 +267,7 @@ export function buildMapGeometryCache(
         maxY: bounds[1][1],
         id: feat.id,
         feature: feat,
-        area: Math.abs((bounds[1][0] - bounds[0][0]) * (bounds[1][1] - bounds[0][1])),
+        area: w * h,
       });
     }
   });
@@ -275,6 +285,7 @@ export function buildMapGeometryCache(
     spherePath: sphereStr ? new Path2D(sphereStr) : null,
     graticulePath: gratStr ? new Path2D(gratStr) : null,
     spatialTree,
+    featureWorldBounds,
   };
   prewarmedGeometryCache = built;
   return built;

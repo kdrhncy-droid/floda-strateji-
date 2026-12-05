@@ -29,7 +29,8 @@ test('World Atlas viewport math: maps world coordinates identically to camera tr
   });
 
   assert.ok(metrics.pixelW <= 3840 && metrics.pixelH <= 3840);
-  assert.ok(metrics.atlasScale >= 1.5 && metrics.atlasScale <= 2.5);
+  assert.ok(metrics.atlasScale >= 1.5 && metrics.atlasScale <= 3.0);
+  assert.ok(WORLD_ATLAS_MAX_ZOOM <= 1.45);
 
   const transform = { k: 1.85, x: -245.5, y: 112.25 };
   const blit = computeWorldAtlasBlitRect(metrics, transform);

@@ -73,6 +73,10 @@ import {
 } from '../illustrations/AoH3Illustrations';
 import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
 import { UnitEraArtworkThumb } from '../drawers/UnitEraArtworkThumb';
+import {
+  isTutorialHighlightTarget,
+  useGuidedTutorialState,
+} from '../../hooks/useGuidedTutorial';
 
 interface SelectedProvinceBarProps {
   territory: Territory;
@@ -156,6 +160,7 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
   onOpenBattleOverview,
   onClear,
 }) => {
+  const tutorialState = useGuidedTutorialState();
   const [splitOpen, setSplitOpen] = useState(false);
   const [disbandOpen, setDisbandOpen] = useState(false);
   const [recruitOpen, setRecruitOpen] = useState(false);
@@ -1266,6 +1271,10 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
                 isOrderActive
                   ? 'bg-[#f3ead7] text-[#14100c] animate-pulse'
                   : 'bg-[#caa15a] hover:bg-[#e0b86e] text-[#14100c]'
+              }${
+                isTutorialHighlightTarget(tutorialState, 'province-march')
+                  ? ' tutorial-spotlight-ring'
+                  : ''
               }`}
             >
               <Navigation className="w-3.5 h-3.5 shrink-0" />
@@ -1452,6 +1461,10 @@ export const SelectedProvinceBar: React.FC<SelectedProvinceBarProps> = ({
                 recruitOpen
                   ? 'bg-[#caa15a] text-[#14100c] border-[#f3ead7] shadow'
                   : 'bg-[#2a2117] hover:bg-[#382b1d] text-[#f3ead7] border-[#caa15a]/55'
+              }${
+                isTutorialHighlightTarget(tutorialState, 'province-recruit')
+                  ? ' tutorial-spotlight-ring'
+                  : ''
               }`}
             >
               <UserPlus className="w-3.5 h-3.5 shrink-0" />

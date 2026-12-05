@@ -5,7 +5,6 @@ import {
   X,
   Handshake,
   Crown,
-  Coins,
   Flag,
   Users,
   CheckCircle2,
@@ -49,7 +48,9 @@ import { sound } from "../../utils/soundEngine";
 import { formatTroopsShort } from "../../utils/formatters";
 import { useAccessibleDialog } from "../../hooks/useAccessibleDialog";
 import { AoH3GlyphSvg, AoH3MenuBanner } from "../illustrations/AoH3Illustrations";
+import { PEACE_ARMY_CAP_COST } from "../../engine/actions/peaceBudgetCalculator";
 import { PeaceTheaterMap } from "./PeaceTheaterMap";
+import { PeaceTreatyClausesStrip } from "./PeaceTreatyClausesStrip";
 
 export interface UnifiedWarAndPeaceModalProps {
   war: ActiveWar;
@@ -161,6 +162,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
   const [demandVassal, setDemandVassal] = useState<boolean>(false);
   const [demandTribute, setDemandTribute] = useState<boolean>(false);
   const [demandReparations, setDemandReparations] = useState<boolean>(false);
+  const [demandArmyCap, setDemandArmyCap] = useState<boolean>(false);
 
   // Eligible unformed historical civilizations for the player, sorted with those requiring enemy provinces in this war first
   const formableOptions = useMemo(() => {
@@ -514,8 +516,10 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
       : 0;
   const tributeCost = demandTribute ? 20 : 0;
   const reparationsCost = demandReparations ? 15 : 0;
+  const armyCapCost =
+    demandArmyCap && !isFullAnnexSelected ? PEACE_ARMY_CAP_COST : 0;
   const totalSpentPoints =
-    rawTerritoryCost + vassalCost + tributeCost + reparationsCost;
+    rawTerritoryCost + vassalCost + tributeCost + reparationsCost + armyCapCost;
 
   // Hibrit Barış "Komple İlhak Et": %100 işgal + <=32 il -> tam ilhak bütçe duvarını aşmaz (tek tık).
   // Yalnızca SAF tam ilhak için geçerli; vassal/haraç/tazminat eklenirse normal bütçe uygulanır.
@@ -524,7 +528,8 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
     isFullAnnexSelected &&
     !demandVassal &&
     !demandTribute &&
-    !demandReparations;
+    !demandReparations &&
+    !demandArmyCap;
   const isOverBudget =
     !unconditionalFullAnnexSelected && totalSpentPoints > availableBudget;
   const hasTerritoryDemand = validSelectedIds.length > 0;
@@ -1488,93 +1493,31 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
               </div>
             </div>
 
-            {/* Strategic Treaty Clauses (Vassalize / Tribute / Reparations) */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 [@media(max-height:540px)_and_(orientation:landscape)]:gap-1.5 gap-2 pt-1">
-              <button
-                type="button"
-                disabled={isFullAnnexSelected}
-                onClick={() => {
-                  sound.playClick();
-                  setDemandVassal((v) => !v);
-                }}
-                className={`p-2.5 rounded-xl border text-left transition-all flex items-center justify-between gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                  demandVassal && !isFullAnnexSelected
-                    ? "bg-[#281f13] border-[#e0b86e] text-[#f3ead7]"
-                    : "bg-[#120e0b] border-[#caa15a]/25 text-[#d8cbb5] hover:border-[#caa15a]/50"
-                }`}
-              >
-                <div className="min-w-0">
-                  <div className="font-bold text-xs flex items-center gap-1.5">
-                    <Crown className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
-                    <span>Vasal Yap</span>
-                  </div>
-                  <div className="text-[10px] text-[#b8a990]">
-                    Kalan topraklarıyla bağlı devlet olur
-                  </div>
-                </div>
-                <span className="px-2 py-0.5 rounded bg-[#caa15a]/20 border border-[#caa15a]/45 font-mono-num font-bold text-[11px] text-[#e0b86e] shrink-0">
-                  {remainingProvincesCount <= 3
-                    ? "35P"
-                    : remainingProvincesCount <= 7
-                    ? "50P"
-                    : remainingProvincesCount <= 11
-                    ? "78P"
-                    : "115P"}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  sound.playClick();
-                  setDemandTribute((v) => !v);
-                }}
-                className={`p-2.5 rounded-xl border text-left transition-all flex items-center justify-between gap-2 cursor-pointer ${
-                  demandTribute
-                    ? "bg-[#281f13] border-[#e0b86e] text-[#f3ead7]"
-                    : "bg-[#120e0b] border-[#caa15a]/25 text-[#d8cbb5] hover:border-[#caa15a]/50"
-                }`}
-              >
-                <div className="min-w-0">
-                  <div className="font-bold text-xs flex items-center gap-1.5">
-                    <Flag className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
-                    <span>Haraca Bağla</span>
-                  </div>
-                  <div className="text-[10px] text-[#b8a990]">
-                    Düzenli haraç ve gelir payı öder
-                  </div>
-                </div>
-                <span className="px-2 py-0.5 rounded bg-[#caa15a]/20 border border-[#caa15a]/45 font-mono-num font-bold text-[11px] text-[#e0b86e] shrink-0">
-                  20P
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  sound.playClick();
-                  setDemandReparations((v) => !v);
-                }}
-                className={`p-2.5 rounded-xl border text-left transition-all flex items-center justify-between gap-2 cursor-pointer ${
-                  demandReparations
-                    ? "bg-[#281f13] border-[#e0b86e] text-[#f3ead7]"
-                    : "bg-[#120e0b] border-[#caa15a]/25 text-[#d8cbb5] hover:border-[#caa15a]/50"
-                }`}
-              >
-                <div className="min-w-0">
-                  <div className="font-bold text-xs flex items-center gap-1.5">
-                    <Coins className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
-                    <span>Savaş Tazminatı</span>
-                  </div>
-                  <div className="text-[10px] text-[#b8a990]">
-                    Hazineden nakit altın tazminatı
-                  </div>
-                </div>
-                <span className="px-2 py-0.5 rounded bg-[#caa15a]/20 border border-[#caa15a]/45 font-mono-num font-bold text-[11px] text-[#e0b86e] shrink-0">
-                  15P
-                </span>
-              </button>
-            </div>
+            {/* Strategic Treaty Clauses (Vassalize / Tribute / Reparations / Army Cap) */}
+            <PeaceTreatyClausesStrip
+              isFullAnnexSelected={isFullAnnexSelected}
+              remainingProvincesCount={remainingProvincesCount}
+              demandVassal={demandVassal}
+              demandTribute={demandTribute}
+              demandReparations={demandReparations}
+              demandArmyCap={demandArmyCap}
+              onToggleVassal={() => {
+                sound.playClick();
+                setDemandVassal((v) => !v);
+              }}
+              onToggleTribute={() => {
+                sound.playClick();
+                setDemandTribute((v) => !v);
+              }}
+              onToggleReparations={() => {
+                sound.playClick();
+                setDemandReparations((v) => !v);
+              }}
+              onToggleArmyCap={() => {
+                sound.playClick();
+                setDemandArmyCap((v) => !v);
+              }}
+            />
           </div>
           </div>
         </div>
@@ -1603,6 +1546,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                   demandVassal: demandVassal && !isFullAnnexSelected,
                   demandTribute,
                   demandReparations,
+                  demandArmyCap: demandArmyCap && !isFullAnnexSelected,
                   fullAnnexation: unconditionalFullAnnexSelected,
                 })
               }

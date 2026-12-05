@@ -15,10 +15,7 @@ import {
   calculateProvinceDevelopment,
   isAtWar,
 } from '../engine/simulationEngine';
-import {
-  evaluateActiveStraits,
-  TRADE_CORRIDORS,
-} from '../engine/straitsAndTradeEngine';
+import { TRADE_CORRIDORS } from '../engine/straitsAndTradeEngine';
 import {
   GeoCountryFeature,
   isTerritoryCoastal,
@@ -61,6 +58,11 @@ import {
   getCachedSupplyLineTrace,
   renderCountryInnerBorderGlowPass,
 } from './borderGlowGrouping';
+import {
+  buildPlayerTheaterContext,
+  isCoordsNearPlayerTheater,
+  isMovementVisibleToPlayer,
+} from './localTheaterVisibility';
 
 /** Deterministic 0..1 hash so each province keeps its shade between frames. */
 function hashStringToUnit(id: string): number {
@@ -256,6 +258,7 @@ export function renderOceanAndPolygons(params: {
   borderGlowEnabled?: boolean;
   tick?: number;
   gameMode?: GameModeId;
+  lodZoomK?: number;
 }): void {
   const {
     ctx,
@@ -283,7 +286,9 @@ export function renderOceanAndPolygons(params: {
     borderGlowEnabled = true,
     tick = 0,
     gameMode,
+    lodZoomK,
   } = params;
+  const effectiveLodK = lodZoomK ?? transform.k;
 
   // 1. Clean Flat Conquerors Deep-Sea Backdrop & Shallow Coastal Shelf
   renderCartographicOceanLayer({
@@ -487,7 +492,7 @@ export function renderOceanAndPolygons(params: {
       landUnionPath: cache.landUnionPath,
       projection,
       mapMode,
-      zoomK: transform.k,
+      zoomK: effectiveLodK,
     });
   }
 
@@ -497,7 +502,7 @@ export function renderOceanAndPolygons(params: {
     visibleFeatures,
     territories,
     projection,
-    zoomK: transform.k,
+    zoomK: effectiveLodK,
     mapMode,
     fogOfWarEnabled,
     visibleTerritoryIds,
@@ -517,7 +522,7 @@ export function renderOceanAndPolygons(params: {
       projection,
       tick,
       gameMode,
-      zoomK: transform.k,
+      zoomK: effectiveLodK,
     });
   }
 
@@ -554,7 +559,7 @@ export function renderOceanAndPolygons(params: {
     ctx.lineCap = 'round';
 
     // Layer 1: Hairline internal province/sancak boundaries (skipped below 1.35x where sub-pixel)
-    if (transform.k >= 1.35) {
+    if (effectiveLodK >= 1.35) {
       ctx.lineWidth = (0.55 * zoomBorderScale) / transform.k;
       ctx.strokeStyle = 'rgba(18, 14, 10, 0.18)';
       for (const feat of visibleFeatures) {
@@ -564,7 +569,7 @@ export function renderOceanAndPolygons(params: {
     }
 
     // Layer 2: Sunlit inner shoreline bevel (clipped to land so narrow straits stay crisp!) + dark-ink coastline
-    if (transform.k >= 1.25) {
+    if (effectiveLodK >= 1.25) {
       ctx.save();
       if (cache.landUnionPath) {
         ctx.clip(cache.landUnionPath);
@@ -671,161 +676,52 @@ export function renderOceanAndPolygons(params: {
     ctx.restore();
   }
 
-  // 2c. Strategic Straits & Maritime Harbor Crests + Trade Corridors
-  if (mapMode === 'ECONOMIC' || mapMode === 'WARS' || transform.k >= 1.95) {
-    const activeStraits = evaluateActiveStraits(territories, wars);
-
-    if (mapMode === 'ECONOMIC') {
-      const caravanPhase = (Date.now() / 3400) % 1;
-      TRADE_CORRIDORS.forEach((corr, cIdx) => {
-        const pts: [number, number][] = [];
-        for (const hId of corr.hubIds) {
-          const hTerr = territories[hId];
-          if (!hTerr) continue;
-          const pt = projection(hTerr.centroid);
-          if (pt) pts.push(pt);
-        }
-        if (pts.length < 2) return;
-
-        ctx.save();
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.setLineDash([5 / transform.k, 4 / transform.k]);
-        ctx.beginPath();
-        ctx.moveTo(pts[0][0], pts[0][1]);
-        for (let i = 1; i < pts.length; i++) {
-          if (Math.abs(pts[i][0] - pts[i - 1][0]) > width * 0.45) {
-            ctx.moveTo(pts[i][0], pts[i][1]);
-          } else {
-            ctx.lineTo(pts[i][0], pts[i][1]);
-          }
-        }
-        ctx.lineWidth = 1.9 / transform.k;
-        ctx.strokeStyle = corr.color;
-        ctx.globalAlpha = 0.72;
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        for (let i = 0; i < pts.length - 1; i++) {
-          if (Math.abs(pts[i + 1][0] - pts[i][0]) > width * 0.45) continue;
-          const segPhase = (caravanPhase + i * 0.27 + cIdx * 0.13) % 1;
-          const cx = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * segPhase;
-          const cy = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * segPhase;
-          ctx.globalAlpha = 0.92;
-          ctx.beginPath();
-          ctx.arc(cx, cy, 2.7 / transform.k, 0, Math.PI * 2);
-          ctx.fillStyle = '#F3DFAC';
-          ctx.fill();
-          ctx.lineWidth = 0.9 / transform.k;
-          ctx.strokeStyle = '#14100C';
-          ctx.stroke();
-        }
-        ctx.restore();
-      });
-    }
-
-    // Draw AoH3 Cartographic Brass-and-Obsidian Octagonal Harbor Crests on Active Straits
-    const drawOctagon = (cx: number, cy: number, rad: number) => {
-      ctx.beginPath();
-      for (let i = 0; i < 8; i++) {
-        const ang = (Math.PI / 8) + (i * Math.PI) / 4;
-        const px = cx + Math.cos(ang) * rad;
-        const py = cy + Math.sin(ang) * rad;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
+  // 2c. Economic Trade Corridors (strait harbor anchor crests removed for cleaner map)
+  if (mapMode === 'ECONOMIC') {
+    const caravanPhase = (Date.now() / 3400) % 1;
+    TRADE_CORRIDORS.forEach((corr, cIdx) => {
+      const pts: [number, number][] = [];
+      for (const hId of corr.hubIds) {
+        const hTerr = territories[hId];
+        if (!hTerr) continue;
+        const pt = projection(hTerr.centroid);
+        if (pt) pts.push(pt);
       }
-      ctx.closePath();
-    };
-
-    activeStraits.forEach((st) => {
-      const anchorPt = projection(st.def.anchorCoord);
-      if (!anchorPt) return;
-
-      const playerControls = (st.ownerTollShares[playerNationId] || 0) > 0;
-      const radius = (mapMode === 'ECONOMIC' ? 6.8 : 5.4) / transform.k;
-      const ax = anchorPt[0];
-      const ay = anchorPt[1];
+      if (pts.length < 2) return;
 
       ctx.save();
-      // Subtle maritime drop halo so crest rests cleanly over sea tiles
-      drawOctagon(ax, ay + 0.45 / transform.k, radius * 1.18);
-      ctx.fillStyle = 'rgba(4, 8, 14, 0.56)';
-      ctx.fill();
-
-      // Main octagonal seal body
-      drawOctagon(ax, ay, radius);
-      ctx.fillStyle = st.isContestedByWar
-        ? '#2B1114'
-        : playerControls
-        ? '#112820'
-        : '#131820';
-      ctx.fill();
-
-      // Aged brass / antique gold outer rim
-      ctx.lineWidth = (mapMode === 'ECONOMIC' ? 1.15 : 0.95) / transform.k;
-      ctx.strokeStyle = st.isContestedByWar
-        ? '#C25B5B'
-        : playerControls
-        ? '#D9B266'
-        : '#9C8253';
-      ctx.stroke();
-
-      // Hairline inner bezel
-      drawOctagon(ax, ay, radius * 0.78);
-      ctx.lineWidth = Math.max(0.35 / transform.k, 0.55 / transform.k);
-      ctx.strokeStyle = st.isContestedByWar
-        ? 'rgba(248, 113, 113, 0.35)'
-        : playerControls
-        ? 'rgba(243, 223, 172, 0.42)'
-        : 'rgba(214, 198, 165, 0.28)';
-      ctx.stroke();
-
-      // Crisp miniature harbor anchor emblem
-      const s = radius * 0.54;
-      const glyphColor = st.isContestedByWar
-        ? '#F5B7B1'
-        : playerControls
-        ? '#F3DFAC'
-        : '#D8CCB4';
-
-      ctx.strokeStyle = glyphColor;
-      ctx.fillStyle = glyphColor;
-      ctx.lineWidth = Math.max(0.55 / transform.k, 0.9 / transform.k);
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-
-      // Top shackle ring
+      ctx.setLineDash([5 / transform.k, 4 / transform.k]);
       ctx.beginPath();
-      ctx.arc(ax, ay - s * 0.62, s * 0.2, 0, Math.PI * 2);
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) {
+        if (Math.abs(pts[i][0] - pts[i - 1][0]) > width * 0.45) {
+          ctx.moveTo(pts[i][0], pts[i][1]);
+        } else {
+          ctx.lineTo(pts[i][0], pts[i][1]);
+        }
+      }
+      ctx.lineWidth = 1.9 / transform.k;
+      ctx.strokeStyle = corr.color;
+      ctx.globalAlpha = 0.72;
       ctx.stroke();
+      ctx.setLineDash([]);
 
-      // Vertical shank & crossbar
-      ctx.beginPath();
-      ctx.moveTo(ax, ay - s * 0.42);
-      ctx.lineTo(ax, ay + s * 0.64);
-      ctx.moveTo(ax - s * 0.42, ay - s * 0.16);
-      ctx.lineTo(ax + s * 0.42, ay - s * 0.16);
-      ctx.stroke();
-
-      // Curved anchor arms
-      ctx.beginPath();
-      ctx.arc(ax, ay + s * 0.16, s * 0.54, 0.18 * Math.PI, 0.82 * Math.PI);
-      ctx.stroke();
-
-      // Small triangular fluke tips on left & right arms
-      const armR = s * 0.54;
-      const leftAngle = 0.82 * Math.PI;
-      const rightAngle = 0.18 * Math.PI;
-      const lx = ax + Math.cos(leftAngle) * armR;
-      const ly = ay + s * 0.16 + Math.sin(leftAngle) * armR;
-      const rx = ax + Math.cos(rightAngle) * armR;
-      const ry = ay + s * 0.16 + Math.sin(rightAngle) * armR;
-
-      ctx.beginPath();
-      ctx.arc(lx, ly, s * 0.11, 0, Math.PI * 2);
-      ctx.arc(rx, ry, s * 0.11, 0, Math.PI * 2);
-      ctx.fill();
-
+      for (let i = 0; i < pts.length - 1; i++) {
+        if (Math.abs(pts[i + 1][0] - pts[i][0]) > width * 0.45) continue;
+        const segPhase = (caravanPhase + i * 0.27 + cIdx * 0.13) % 1;
+        const cx = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * segPhase;
+        const cy = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * segPhase;
+        ctx.globalAlpha = 0.92;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 2.7 / transform.k, 0, Math.PI * 2);
+        ctx.fillStyle = '#F3DFAC';
+        ctx.fill();
+        ctx.lineWidth = 0.9 / transform.k;
+        ctx.strokeStyle = '#14100C';
+        ctx.stroke();
+      }
       ctx.restore();
     });
   }
@@ -1130,6 +1026,12 @@ export function renderArmyMovementsLayer(params: {
   const unitScale = computeMapUnitScale(transform.k);
   const worldUnitScale = unitScale / transform.k;
   const overlapRadius = 14 * unitScale;
+  const playerTheater = buildPlayerTheaterContext({
+    territories,
+    playerNationId,
+    movements,
+    seaArmies,
+  });
 
   movements.forEach((mv) => {
     const fromT = territories[mv.fromTerritoryId];
@@ -1137,13 +1039,13 @@ export function renderArmyMovementsLayer(params: {
     if (!mv.fromCoords && !fromT) return;
     if (!mv.toCoords && !toT) return;
 
-    // Hide distant war movements between non-allied foreign nations
+    // Hide distant war movements outside player's local theater (even involving allies or FoW off)
     const involvesPlayerOrAlly =
       isPlayerOrAlly(mv.ownerId) ||
       isPlayerOrAlly(fromT?.ownerId) ||
       isPlayerOrAlly(toT?.ownerId);
 
-    if (!involvesPlayerOrAlly) {
+    if (!involvesPlayerOrAlly || !isMovementVisibleToPlayer(mv, territories, playerTheater)) {
       return;
     }
 
@@ -1420,6 +1322,9 @@ export function renderSeaArmiesLayer(params: {
 
   const unitScale = computeMapUnitScale(transform.k);
   const cullMargin = 60 * Math.max(1, unitScale);
+  const seaTheater = territories
+    ? buildPlayerTheaterContext({ territories, playerNationId, seaArmies })
+    : null;
 
   for (const fleet of seaArmies) {
     const isPlayer = fleet.ownerId === playerNationId;
@@ -1428,6 +1333,15 @@ export function renderSeaArmiesLayer(params: {
       !isPlayer &&
       Boolean(isAtWar(wars, playerNationId, fleet.ownerId));
     const isAlliedFleet = !isPlayer && isPlayerOrAlly(fleet.ownerId);
+
+    if (
+      !isPlayer &&
+      !isSelected &&
+      seaTheater &&
+      !isCoordsNearPlayerTheater(fleet.coords, seaTheater)
+    ) {
+      continue;
+    }
 
     if (!isPlayer && !isAlliedFleet) {
       const reqZoom = isEnemy ? minArmyZoom : foreignArmyMinZoom;

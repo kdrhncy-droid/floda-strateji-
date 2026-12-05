@@ -413,6 +413,9 @@ export interface FormableEmpireDefinition {
   permanentMilitaryBonusPct?: number;
   permanentResearchBonusPct?: number;
   permanentAssimilationBonusPct?: number;
+  category?: 'RISE_ERA' | 'CONQUEST_DECISION';
+  prestigeReward?: number;
+  imperialTitleReward?: string;
 }
 
 export type AiCommanderStance = 'BALANCED' | 'AGGRESSIVE' | 'DEFENSIVE';
@@ -919,7 +922,12 @@ export interface Nation {
   completedRiseEraIds?: string[]; // Completed country-specific historical rise eras
   formedCivilizationId?: string | null;
   completedCivilizationIds?: string[]; // Formed historical civilizations (AoH3-style)
+  imperialTitle?: string;
   vassalOf?: string | null;
+  warReparationsTo?: string | null;
+  warReparationsUntilTick?: number;
+  treatyArmyCapUntilTick?: number;
+  treatyMaxTroops?: number;
   aiPersonality?: AiPersonality;
   prestige?: number;
   lastInsultTickByNation?: Record<string, number>;

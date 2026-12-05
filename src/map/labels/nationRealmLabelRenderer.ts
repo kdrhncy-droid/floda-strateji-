@@ -303,8 +303,8 @@ export function renderCachedNationRealmLabels(params: {
         )
       : 1;
 
-  const zoomFactor = Math.max(0.56, Math.min(1.85, transform.k * 0.78));
-  const maxFontGlobal = (isMobileViewport ? 20.0 : 25.0) * mapLabelScaleMultiplier;
+  const zoomFactor = Math.max(0.58, Math.min(1.08, 0.42 + transform.k * 0.18));
+  const maxFontGlobal = (isMobileViewport ? 10.5 : 12.5) * mapLabelScaleMultiplier;
 
   for (let i = 0; i < layouts.length; i++) {
     const lay = layouts[i];
@@ -316,52 +316,40 @@ export function renderCachedNationRealmLabels(params: {
 
     const spanW = lay.interiorSpanW * transform.k;
     const spanH = lay.interiorSpanH * transform.k;
-    const maxAllowedW = spanW * 0.86;
-    const maxAllowedH = Math.max(7.0, spanH * 0.66);
+    const maxAllowedW = spanW * 0.62;
+    const maxAllowedH = Math.max(4.5, spanH * 0.38);
 
-    if (maxAllowedW < (lay.isPlayer ? 22 : 26)) {
+    if (maxAllowedW < (lay.isPlayer ? 15 : 19)) {
       continue;
     }
 
     const maxFontCap = Math.min(maxAllowedH, maxFontGlobal);
     let fontSize = Math.min(
       maxFontCap,
-      (6.4 + Math.sqrt(lay.coreCount) * 1.85) * zoomFactor * mapLabelScaleMultiplier
+      (4.6 + Math.sqrt(lay.coreCount) * 1.05) * zoomFactor * mapLabelScaleMultiplier
     );
 
-    let displayLabel = maxAllowedW < 118 ? lay.shortNameUpper : lay.rawNameUpper;
-    let nationFont = `700 ${fontSize.toFixed(1)}px "Cinzel", "Georgia", serif`;
+    const baseLabel =
+      lay.interiorSpanW < 24 ? lay.ultraShortNameUpper : lay.shortNameUpper;
+    const displayLabel =
+      lay.coreCount >= 18 &&
+      lay.interiorSpanW >= 110 &&
+      baseLabel.length <= 11 &&
+      !baseLabel.includes(' ')
+        ? baseLabel.split('').join(' ')
+        : baseLabel;
+
+    const fontWeight = lay.isPlayer ? '600' : '500';
+    let nationFont = `${fontWeight} ${fontSize.toFixed(1)}px "Cinzel", "Georgia", serif`;
     let measuredW = measureCachedTextWidth(ctx, nationFont, displayLabel);
 
-    if (
-      lay.coreCount >= 10 &&
-      measuredW * 1.85 < maxAllowedW &&
-      displayLabel.length <= 16 &&
-      !displayLabel.includes('  ')
-    ) {
-      const spaced = displayLabel.split('').join(' ');
-      const spacedW = measureCachedTextWidth(ctx, nationFont, spaced);
-      if (spacedW <= maxAllowedW * 0.88) {
-        displayLabel = spaced;
-        measuredW = spacedW;
-      }
-    }
-
-    if (measuredW > maxAllowedW && displayLabel !== lay.shortNameUpper) {
-      displayLabel = lay.shortNameUpper;
-      measuredW = measureCachedTextWidth(ctx, nationFont, displayLabel);
-    }
-    if (measuredW > maxAllowedW && displayLabel !== lay.ultraShortNameUpper) {
-      displayLabel = lay.ultraShortNameUpper;
-      measuredW = measureCachedTextWidth(ctx, nationFont, displayLabel);
-    }
     if (measuredW > maxAllowedW && measuredW > 0) {
       fontSize = fontSize * (maxAllowedW / measuredW);
-      nationFont = `700 ${fontSize.toFixed(1)}px "Cinzel", "Georgia", serif`;
+      nationFont = `${fontWeight} ${fontSize.toFixed(1)}px "Cinzel", "Georgia", serif`;
       measuredW = measureCachedTextWidth(ctx, nationFont, displayLabel);
     }
 
-    const minReadableFont = lay.isPlayer ? 5.2 : 5.5;
+    const minReadableFont = lay.isPlayer ? 3.8 : 4.3;
     if (fontSize < minReadableFont || measuredW > maxAllowedW * 1.03) {
       continue;
     }
@@ -373,9 +361,7 @@ export function renderCachedNationRealmLabels(params: {
     const halfBoundH =
       Math.abs(measuredW * sinR) * 0.5 + Math.abs(fontSize * cosR) * 0.5;
 
-    const maxNudge = Math.min(6, spanH * 0.14);
-    const offsets: [number, number][] =
-      maxNudge < 2 ? [[0, 0]] : [[0, 0], [0, -maxNudge], [0, maxNudge]];
+    const offsets: [number, number][] = [[0, 0]];
 
     let chosenX = cx;
     let chosenY = cy;
@@ -411,15 +397,15 @@ export function renderCachedNationRealmLabels(params: {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
-    ctx.lineWidth = Math.max(1.8, fontSize * 0.21);
-    ctx.strokeStyle = 'rgba(6, 9, 16, 0.9)';
+    ctx.lineWidth = Math.max(0.95, Math.min(1.65, fontSize * 0.12));
+    ctx.strokeStyle = 'rgba(6, 9, 16, 0.72)';
     ctx.strokeText(displayLabel, 0, 0);
 
     ctx.fillStyle = lay.isPlayer
-      ? 'rgba(253, 230, 138, 0.98)'
+      ? 'rgba(253, 230, 138, 0.96)'
       : isAtWarWithPlayer
-      ? 'rgba(254, 202, 202, 0.96)'
-      : 'rgba(248, 243, 230, 0.94)';
+      ? 'rgba(254, 202, 202, 0.94)'
+      : 'rgba(248, 243, 230, 0.92)';
     ctx.fillText(displayLabel, 0, 0);
     ctx.restore();
   }
@@ -592,86 +578,62 @@ export function renderDynamicNationRealmLabels(params: {
       provRadiusPx * 1.35,
       maxV - minV + provRadiusPx * 1.4
     );
-    const maxAllowedW = interiorSpanW * 0.86;
-    const maxAllowedH = Math.max(7.0, interiorSpanH * 0.66);
+    const maxAllowedW = interiorSpanW * 0.62;
+    const maxAllowedH = Math.max(4.5, interiorSpanH * 0.38);
 
-    const { rawNameUpper, shortNameUpper, ultraShortNameUpper } =
+    const { shortNameUpper, ultraShortNameUpper } =
       computeRealmNameVariants(nat.name);
 
     const isPlayer = nationId === playerNationId;
     const isAtWarWithPlayer = warEnemySet.has(nationId);
 
     // Skip countries whose on-screen territory is still narrower than a readable interior label
-    if (maxAllowedW < (isPlayer ? 22 : 26)) {
+    if (maxAllowedW < (isPlayer ? 15 : 19)) {
       continue;
     }
 
     // Proportional AoH3 cartographic font size bounded strictly by both interior width & height
     const maxFontCap = Math.min(
       maxAllowedH,
-      (isMobileViewport ? 20.0 : 25.0) * mapLabelScaleMultiplier
+      (isMobileViewport ? 10.5 : 12.5) * mapLabelScaleMultiplier
     );
-    const zoomFactor = Math.max(0.56, Math.min(1.85, transform.k * 0.78));
+    const zoomFactor = Math.max(0.58, Math.min(1.08, 0.42 + transform.k * 0.18));
     let fontSize = Math.min(
       maxFontCap,
-      (6.4 + Math.sqrt(pts.length) * 1.85) *
+      (4.6 + Math.sqrt(pts.length) * 1.05) *
         zoomFactor *
         mapLabelScaleMultiplier
     );
 
-    let displayLabel = maxAllowedW < 118 ? shortNameUpper : rawNameUpper;
+    const worldSpanW = interiorSpanW / Math.max(0.1, transform.k);
+    const baseLabel = worldSpanW < 24 ? ultraShortNameUpper : shortNameUpper;
+    const displayLabel =
+      pts.length >= 18 &&
+      worldSpanW >= 110 &&
+      baseLabel.length <= 11 &&
+      !baseLabel.includes(' ')
+        ? baseLabel.split('').join(' ')
+        : baseLabel;
 
-    // Wide empires (like RUSYA / OSMANLI / ÇİN) get classic AoH3 spaced serif lettering when plenty of room exists
-    let nationFont = `700 ${fontSize.toFixed(1)}px "Cinzel", "Georgia", serif`;
+    const fontWeight = isPlayer ? '600' : '500';
+    let nationFont = `${fontWeight} ${fontSize.toFixed(1)}px "Cinzel", "Georgia", serif`;
     let measuredW = measureCachedTextWidth(ctx, nationFont, displayLabel);
-
-    if (
-      pts.length >= 10 &&
-      measuredW * 1.85 < maxAllowedW &&
-      displayLabel.length <= 16 &&
-      !displayLabel.includes('  ')
-    ) {
-      const spaced = displayLabel.split('').join(' ');
-      const spacedW = measureCachedTextWidth(ctx, nationFont, spaced);
-      if (spacedW <= maxAllowedW * 0.88) {
-        displayLabel = spaced;
-        measuredW = spacedW;
-      }
-    }
-
-    if (measuredW > maxAllowedW && displayLabel !== shortNameUpper) {
-      displayLabel = shortNameUpper;
-      measuredW = measureCachedTextWidth(ctx, nationFont, displayLabel);
-    }
-    if (measuredW > maxAllowedW && displayLabel !== ultraShortNameUpper) {
-      displayLabel = ultraShortNameUpper;
-      measuredW = measureCachedTextWidth(ctx, nationFont, displayLabel);
-    }
 
     // Shrink font size strictly so `measuredW <= maxAllowedW` (never overflowing country borders!)
     if (measuredW > maxAllowedW && measuredW > 0) {
       fontSize = fontSize * (maxAllowedW / measuredW);
-      nationFont = `700 ${fontSize.toFixed(1)}px "Cinzel", "Georgia", serif`;
+      nationFont = `${fontWeight} ${fontSize.toFixed(1)}px "Cinzel", "Georgia", serif`;
       measuredW = measureCachedTextWidth(ctx, nationFont, displayLabel);
     }
 
-    // If shrinking inside borders makes the text smaller than 5.2px, hide until zoomed in closer!
-    const minReadableFont = isPlayer ? 5.0 : 5.3;
+    const minReadableFont = isPlayer ? 3.8 : 4.3;
     if (fontSize < minReadableFont || measuredW > maxAllowedW * 1.03) {
       continue;
     }
 
     const boxPadX = 2;
     const boxPadY = 1.5;
-    const maxNudge = Math.min(6, interiorSpanH * 0.14);
-    const candidateOffsets: [number, number][] =
-      maxNudge < 2
-        ? [[0, 0]]
-        : [
-            [0, 0],
-            [0, -maxNudge],
-            [0, maxNudge],
-          ];
+    const candidateOffsets: [number, number][] = [[0, 0]];
 
     const halfBoundW =
       Math.abs(measuredW * Math.cos(angleRad)) * 0.5 +
@@ -727,15 +689,15 @@ export function renderDynamicNationRealmLabels(params: {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
-    ctx.lineWidth = Math.max(1.8, fontSize * 0.21);
-    ctx.strokeStyle = 'rgba(6, 9, 16, 0.88)';
+    ctx.lineWidth = Math.max(0.95, Math.min(1.65, fontSize * 0.12));
+    ctx.strokeStyle = 'rgba(6, 9, 16, 0.72)';
     ctx.strokeText(displayLabel, 0, 0);
 
     ctx.fillStyle = isPlayer
-      ? 'rgba(253, 230, 138, 0.96)'
+      ? 'rgba(253, 230, 138, 0.95)'
       : isAtWarWithPlayer
-      ? 'rgba(254, 202, 202, 0.95)'
-      : 'rgba(246, 240, 226, 0.92)';
+      ? 'rgba(254, 202, 202, 0.93)'
+      : 'rgba(246, 240, 226, 0.90)';
     ctx.fillText(displayLabel, 0, 0);
     ctx.restore();
   }

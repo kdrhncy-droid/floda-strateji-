@@ -9,8 +9,10 @@ import {
   isDefensivePeaceWinner,
   PEACE_TRUCE_TICKS,
   purgeEliminatedNationDiplomacy,
+  relationKey,
 } from '../../core/diplomacyHelpers';
 import { evacuateInvalidStationedArmies } from '../../core/stationedArmyHelpers';
+import { getUnitCompositionTotal, scaleUnits } from '../../core/unitHelpers';
 import {
   DomainActionPatch,
   prependNews,
@@ -23,6 +25,7 @@ import {
 import {
   calculateProvincePeaceScoreCost,
   HYBRID_PEACE_FULL_ANNEX_MAX_PROVINCES,
+  PEACE_ARMY_CAP_COST,
   PEACE_TERRITORY_DEMAND_MIN_SCORE,
 } from '../peaceBudgetCalculator';
 import type { PeaceConferenceContext } from './peaceConferenceSimpleModes';
@@ -158,9 +161,11 @@ export function resolvePeaceDemandsMode(
       : 0;
   const tributeCost = request.demandTribute ? 20 : 0;
   const reparationsCost = request.demandReparations ? 15 : 0;
+  const wantArmyCap = Boolean(request.demandArmyCap) && !isFullAnnex;
+  const armyCapCost = wantArmyCap ? PEACE_ARMY_CAP_COST : 0;
 
   const totalCost =
-    territoryPointCost + vassalCost + tributeCost + reparationsCost;
+    territoryPointCost + vassalCost + tributeCost + reparationsCost + armyCapCost;
 
   if (totalCost <= 0) {
     return {
@@ -177,7 +182,8 @@ export function resolvePeaceDemandsMode(
     annexesWholeEnemyNation &&
     !wantVassal &&
     !request.demandTribute &&
-    !request.demandReparations;
+    !request.demandReparations &&
+    !wantArmyCap;
 
   if (!unconditionalFullAnnex && totalCost > availableBudget) {
     return {
@@ -348,7 +354,11 @@ export function resolvePeaceDemandsMode(
       ...updatedEnemy,
       vassalOf: playerNationId,
     };
-    clauseLabels.push('Vasallaştırma');
+    updatedPlayer = {
+      ...updatedPlayer,
+      prestige: (updatedPlayer.prestige ?? 100) + 25,
+    };
+    clauseLabels.push('Vasallaştırma (+25 Prestij)');
   }
 
   if (request.demandTribute) {
@@ -373,20 +383,68 @@ export function resolvePeaceDemandsMode(
   }
 
   if (request.demandReparations) {
-    const repGold = Math.min(
+    const cashFromEnemy = Math.min(
       Math.max(0, updatedEnemy.treasury),
       1100,
-      Math.max(350, Math.round(updatedEnemy.treasury * 0.45))
+      Math.max(300, Math.round(updatedEnemy.treasury * 0.55))
     );
+    const bondBonus = Math.min(450, stillOwnedByEnemy.length * 40);
+    const totalRepGold = Math.max(400, Math.min(1250, cashFromEnemy + bondBonus));
     updatedPlayer = {
       ...updatedPlayer,
-      treasury: updatedPlayer.treasury + repGold,
+      treasury: updatedPlayer.treasury + totalRepGold,
     };
     updatedEnemy = {
       ...updatedEnemy,
-      treasury: updatedEnemy.treasury - repGold,
+      treasury: Math.max(0, updatedEnemy.treasury - cashFromEnemy),
+      warReparationsTo: !fullAnnexationAchieved ? playerNationId : null,
+      warReparationsUntilTick: !fullAnnexationAchieved
+        ? tick + PEACE_TRUCE_TICKS
+        : undefined,
     };
-    clauseLabels.push(`Tazminat (+${repGold} Altın)`);
+    clauseLabels.push(`Savaş Tazminatı (+${totalRepGold} Altın)`);
+  }
+
+  if (wantArmyCap && !fullAnnexationAchieved) {
+    const treatyMaxTroops = Math.max(4000, stillOwnedByEnemy.length * 1500);
+    for (const terr of stillOwnedByEnemy) {
+      const currentTerr = nextTerritories[terr.id];
+      if (!currentTerr || currentTerr.garrison <= 500) continue;
+      const targetGarrison = Math.max(500, Math.round(currentTerr.garrison * 0.45));
+      const ratio = targetGarrison / Math.max(1, currentTerr.garrison);
+      const scaledUnits = scaleUnits(currentTerr.units, ratio);
+      const scaledTotal = getUnitCompositionTotal(scaledUnits);
+      const diff = targetGarrison - scaledTotal;
+      if (diff !== 0) {
+        scaledUnits.infantry = Math.max(0, (scaledUnits.infantry || 0) + diff);
+      }
+      const scaledOwnArmies = currentTerr.ownArmies?.map((stack) => {
+        const stTroops = Math.max(100, Math.round(stack.troops * ratio));
+        const stUnits = scaleUnits(stack.units, stTroops / Math.max(1, stack.troops));
+        return { ...stack, troops: stTroops, units: stUnits };
+      });
+      nextTerritories[terr.id] = {
+        ...currentTerr,
+        garrison: targetGarrison,
+        units: scaledUnits,
+        ...(scaledOwnArmies ? { ownArmies: scaledOwnArmies } : {}),
+        recruitmentQueue: [],
+      };
+    }
+    updatedEnemy = {
+      ...updatedEnemy,
+      manpower: Math.round(updatedEnemy.manpower * 0.5),
+      treatyArmyCapUntilTick: tick + PEACE_TRUCE_TICKS,
+      treatyMaxTroops,
+    };
+    updatedPlayer = {
+      ...updatedPlayer,
+      treasury: updatedPlayer.treasury + 250,
+      prestige: (updatedPlayer.prestige ?? 100) + 15,
+    };
+    clauseLabels.push(
+      `Ordu Sınırlandırma (Max ${treatyMaxTroops.toLocaleString('tr-TR')} Asker)`
+    );
   }
 
   const aeCalc = calculateProjectedPeaceAE({
@@ -425,6 +483,22 @@ export function resolvePeaceDemandsMode(
     enemySideIds,
     tick + PEACE_TRUCE_TICKS
   );
+
+  if ((wantVassal || request.demandTribute) && !fullAnnexationAchieved) {
+    const k = relationKey(playerNationId, enemyNationId);
+    const existingRel = workingRelations[k];
+    if (existingRel) {
+      workingRelations[k] = {
+        ...existingRel,
+        score: Math.max(45, existingRel.score + 55),
+        hasNonAggression: true,
+        hasMilitaryAccess: true,
+        hasTradeAgreement: true,
+        hasEmbargo: false,
+        embargoingNationIds: [],
+      };
+    }
+  }
 
   let remainingWars = wars.filter((w) => w.id !== war.id);
   if (fullAnnexationAchieved) {

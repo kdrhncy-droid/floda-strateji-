@@ -603,6 +603,11 @@ export const RESOURCE_INFO: Record<ResourceType, ResourceMetadata> = {
 };
 
 export { FORMABLE_CIVILIZATIONS } from './formableCivilizationsData';
+import {
+  HISTORICAL_CONQUEST_DECISIONS,
+  getHistoricalConquestDecisionsForNation,
+} from './historicalConquestDecisionsData';
+export { HISTORICAL_CONQUEST_DECISIONS, getHistoricalConquestDecisionsForNation };
 
 export const FORMABLE_EMPIRES: FormableEmpireDefinition[] = [
   // =========================================================================
@@ -1798,6 +1803,7 @@ export const FORMABLE_EMPIRES: FormableEmpireDefinition[] = [
     permanentMilitaryBonusPct: 12,
     permanentResearchBonusPct: 12,
   },
+  ...HISTORICAL_CONQUEST_DECISIONS,
 ];
 
 /**
@@ -1806,12 +1812,15 @@ export const FORMABLE_EMPIRES: FormableEmpireDefinition[] = [
  */
 export function getRiseErasForNation(nationId: string): FormableEmpireDefinition[] {
   const bespoke = FORMABLE_EMPIRES.filter(
-    (e) => e.allowedNationIds && e.allowedNationIds.includes(nationId)
+    (e) =>
+      e.category !== 'CONQUEST_DECISION' &&
+      e.allowedNationIds &&
+      e.allowedNationIds.includes(nationId)
   );
   if (bespoke.length > 0) {
     return bespoke.sort((a, b) => (a.stage ?? 1) - (b.stage ?? 1));
   }
-  return FORMABLE_EMPIRES.filter((e) => !e.allowedNationIds).sort(
-    (a, b) => (a.stage ?? 1) - (b.stage ?? 1)
-  );
+  return FORMABLE_EMPIRES.filter(
+    (e) => e.category !== 'CONQUEST_DECISION' && !e.allowedNationIds
+  ).sort((a, b) => (a.stage ?? 1) - (b.stage ?? 1));
 }

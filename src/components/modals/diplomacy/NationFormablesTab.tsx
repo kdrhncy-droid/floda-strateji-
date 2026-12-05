@@ -18,7 +18,10 @@ import {
   Nation,
   Territory,
 } from '../../../types/game';
-import { FORMABLE_CIVILIZATIONS } from '../../../data/world2026Data';
+import {
+  FORMABLE_CIVILIZATIONS,
+  getHistoricalConquestDecisionsForNation,
+} from '../../../data/world2026Data';
 import {
   evaluateCivilizationFormation,
   listFormableCivilizationsFor,
@@ -58,7 +61,9 @@ export const NationFormablesTab: React.FC<NationFormablesTabProps> = ({
   onFocusTerritory,
 }) => {
   const visibleCivs = useMemo(() => {
-    const eligible = listFormableCivilizationsFor(nation.id, gameMode);
+    const eligibleCivs = listFormableCivilizationsFor(nation.id, gameMode);
+    const eligibleDecisions = getHistoricalConquestDecisionsForNation(nation.id);
+    const eligible = [...eligibleCivs, ...eligibleDecisions];
     return [...eligible].sort((a, b) => {
       const evA = evaluateCivilizationFormation({
         civ: a,
@@ -116,20 +121,25 @@ export const NationFormablesTab: React.FC<NationFormablesTabProps> = ({
       {/* Top header strip */}
       <div className="rounded-xl bg-[#1b1510] border border-[#caa15a]/35 px-3.5 py-2.5 [@media(max-height:520px)]:px-2.5 [@media(max-height:520px)]:py-2 flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <Crown className="w-4 h-4 text-[#e0b86e] shrink-0" />
             <h3 className="font-display font-bold text-sm [@media(max-height:520px)]:text-xs text-[#f6ecd7]">
-              Şekillendirilebilir Medeniyetler
+              Şekillendirilebilir Medeniyetler & Tarihî Fetih Fermanları
             </h3>
+            {nation.imperialTitle && (
+              <span className="px-2 py-0.5 rounded-md bg-[#2b2013] border border-[#e0b86e]/50 text-[10px] font-bold text-[#e0b86e]">
+                Unvan: {nation.imperialTitle}
+              </span>
+            )}
           </div>
           <p className="text-[11px] [@media(max-height:520px)]:text-[10px] text-[#c5b79e] mt-0.5 leading-snug">
-            {cleanNationName(nation.name)} yalnızca kendi tarihî medeniyetini şekillendirebilir. Gerekli{' '}
-            <strong className="text-[#f3ead7]">tüm tarihî toprakları</strong> fethedip barış halinde ilan ettiğinizde bayrak, isim, renk ve başkentiniz değişir.
+            {cleanNationName(nation.name)} için tarihî medeniyetler ve büyük fetih fermanları. Gerekli{' '}
+            <strong className="text-[#f3ead7]">kilit şehirleri</strong> kalıcı olarak fethederek imparatorluk dönüşümlerini veya kalıcı fetih fermanlarını ilan edebilirsiniz.
           </p>
         </div>
 
         <span className="font-mono-num text-[11px] font-bold text-[#e0b86e] shrink-0">
-          {cleanNationName(nation.name)} · {visibleCivs.length} Medeniyet
+          {cleanNationName(nation.name)} · {visibleCivs.length} Hedef
         </span>
       </div>
 
@@ -231,9 +241,14 @@ export const NationFormablesTab: React.FC<NationFormablesTabProps> = ({
                         <h4 className="font-display font-bold text-sm sm:text-[15px] text-[#faf1de] truncate">
                           {civ.name}
                         </h4>
+                        {civ.category === 'CONQUEST_DECISION' && (
+                          <span className="px-1.5 py-0.5 rounded bg-[#2a2014] border border-[#e0b86e]/40 text-[10px] font-bold text-[#e0b86e]">
+                            Fetih Fermanı
+                          </span>
+                        )}
                         {ev.alreadyFormed && (
                           <span className="text-[10px] font-extrabold text-emerald-300 tracking-wide uppercase">
-                            · Kuruldu
+                            · {civ.category === 'CONQUEST_DECISION' ? 'İlan Edildi' : 'Kuruldu'}
                           </span>
                         )}
                         {!ev.alreadyFormed && ev.alreadyExistsElsewhere && (
@@ -291,7 +306,9 @@ export const NationFormablesTab: React.FC<NationFormablesTabProps> = ({
                         }}
                         title={
                           canFormNow
-                            ? `${civ.name} medeniyetini kur (bayrak, isim, renk ve başkent değişir)`
+                            ? civ.category === 'CONQUEST_DECISION'
+                              ? `${civ.name} fermanını ilan et`
+                              : `${civ.name} medeniyetini kur (bayrak, isim, renk ve başkent değişir)`
                             : ev.missing[0] || 'Koşullar sağlanmadı'
                         }
                         className={`min-h-[34px] px-3 py-1.5 rounded-lg text-[11px] font-extrabold inline-flex items-center gap-1.5 transition-all ${
@@ -305,7 +322,11 @@ export const NationFormablesTab: React.FC<NationFormablesTabProps> = ({
                         ) : (
                           <Lock className="w-3.5 h-3.5 shrink-0" />
                         )}
-                        <span>Medeniyeti Şekillendir</span>
+                        <span>
+                          {civ.category === 'CONQUEST_DECISION'
+                            ? 'Fermanı İlan Et'
+                            : 'Medeniyeti Şekillendir'}
+                        </span>
                       </button>
                     )}
                   </div>

@@ -30,10 +30,11 @@ import {
   PlacedBox,
   boxesCollide,
   computeMapUnitScale,
-  formatProvinceMapLabel,
+  computeWorldLockedCityLabelStyle,
   formatTroopBadgeNumber,
   isNationPlayerOrAlly,
   measureCachedTextWidth,
+  resolveProvinceNameLabelPlacement,
   shouldRenderConstructionBadgeOnMap,
   shouldRenderRecruitmentBadgeOnMap,
 } from './mapLabelPolicy';
@@ -56,6 +57,7 @@ export function drawProvinceNameLabel(params: {
   isDistrictTier: boolean;
   isMobileViewport: boolean;
   mapLabelScaleMultiplier: number;
+  worldBounds?: { width: number; height: number };
   placedBoxes: PlacedBox[];
 }): DrawProvinceNameLabelResult {
   const {
@@ -71,83 +73,48 @@ export function drawProvinceNameLabel(params: {
     isDistrictTier,
     isMobileViewport,
     mapLabelScaleMultiplier,
+    worldBounds,
     placedBoxes,
   } = params;
 
-  const { lines } = formatProvinceMapLabel(
-    t.name,
+  const style = computeWorldLockedCityLabelStyle({
+    rawName: t.name,
     isCapital,
+    isDistrictTier,
     isSelected,
     zoomK,
-    isMobileViewport
-  );
-
-  const mobileScale = (isMobileViewport ? 0.87 : 1.0) * mapLabelScaleMultiplier;
-  const baseFontSize = isSelected
-    ? 10.2
-    : isCapital
-    ? Math.min(10.4, Math.max(7.8, 7.4 + Math.min(12, zoomK) * 0.22))
-    : isDistrictTier
-    ? Math.min(8.2, Math.max(6.4, 6.0 + Math.min(12, zoomK) * 0.17))
-    : Math.min(9.2, Math.max(7.1, 6.7 + Math.min(12, zoomK) * 0.19));
-  const fontSize = baseFontSize * mobileScale;
-  const labelWeight: '500' | '600' | '700' =
-    isCapital || isSelected ? '700' : isDistrictTier ? '500' : '600';
-  const labelFont = `${labelWeight} ${fontSize.toFixed(1)}px "Plus Jakarta Sans", system-ui, sans-serif`;
-
-  const lineHeight = fontSize + 1.8;
-  const widestLine = lines.reduce((maxW, ln) => {
-    const mW = measureCachedTextWidth(ctx, labelFont, ln);
-    return Math.max(maxW, mW, ln.length * (fontSize * 0.52));
-  }, 0);
-  const estW = widestLine + 8;
-  const estH = lines.length * lineHeight + 3;
-  const baseCenterY = lines.length > 1 ? sy - 14 : sy - 10;
-
-  // Try primary position + gentle vertical/horizontal nudges so dense city clusters never overlap
-  const candidateOffsets: [number, number][] = isSelected
-    ? [[0, 0]]
-    : [
-        [0, 0],
-        [0, -11],
-        [0, 14],
-        [-14, -6],
-        [14, -6],
-      ];
-
-  let chosenX = sx;
-  let chosenY = baseCenterY;
-  let chosenBox: PlacedBox | null = null;
-
-  for (const [ox, oy] of candidateOffsets) {
-    const cx = sx + ox;
-    const cy = baseCenterY + oy;
-    const box: PlacedBox = {
-      x1: cx - estW / 2,
-      y1: cy - estH / 2,
-      x2: cx + estW / 2,
-      y2: cy + estH / 2,
-    };
-    if (isSelected || !boxesCollide(box, placedBoxes)) {
-      chosenX = cx;
-      chosenY = cy;
-      chosenBox = box;
-      break;
-    }
-  }
-
-  if (!chosenBox) {
+    isMobileViewport,
+    mapLabelScaleMultiplier,
+    worldBounds,
+  });
+  const labelWeight: '400' | '500' | '600' =
+    isCapital || isSelected ? '600' : isDistrictTier ? '400' : '500';
+  const placed = resolveProvinceNameLabelPlacement({
+    ctx,
+    style,
+    labelWeight,
+    sx,
+    sy,
+    zoomK,
+    isSelected,
+    isCapital,
+    worldBounds,
+    placedBoxes,
+  });
+  if (!placed) {
     return { namePlaced: false, placedNameBox: null };
   }
 
-  placedBoxes.push(chosenBox);
+  const { lines } = style;
+  const { font, lineHeight, strokeWidth, chosenY, box } = placed;
+  placedBoxes.push(box);
 
-  ctx.font = labelFont;
+  ctx.font = font;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
-  ctx.lineWidth = isSelected ? 2.7 : isDistrictTier ? 1.9 : 2.25;
-  ctx.strokeStyle = 'rgba(2, 6, 20, 0.94)';
+  ctx.lineWidth = isSelected ? Math.max(1.25, strokeWidth * 1.1) : strokeWidth;
+  ctx.strokeStyle = 'rgba(2, 6, 20, 0.74)';
   ctx.fillStyle = isSelected
     ? '#FDE68A'
     : isPlayerTerritory
@@ -163,13 +130,13 @@ export function drawProvinceNameLabel(params: {
   const startY = chosenY - ((lines.length - 1) * lineHeight) / 2;
   for (let idx = 0; idx < lines.length; idx++) {
     const ly = startY + idx * lineHeight;
-    ctx.strokeText(lines[idx], chosenX, ly);
-    ctx.fillText(lines[idx], chosenX, ly);
+    ctx.strokeText(lines[idx], sx, ly);
+    ctx.fillText(lines[idx], sx, ly);
   }
 
   return {
     namePlaced: true,
-    placedNameBox: { y1: chosenBox.y1, y2: chosenBox.y2 },
+    placedNameBox: { y1: box.y1, y2: box.y2 },
   };
 }
 
@@ -368,6 +335,7 @@ export function drawProvinceArmyPlates(params: {
   isPlayerTerritory: boolean;
   isEnemy: boolean;
   isAlliedOrVassal: boolean;
+  isInLocalTheater?: boolean;
   hasIntel: boolean;
   armyThresholds: ArmyVisibilityZoomThresholds;
   isAlliedNation: (ownerId: string) => boolean;
@@ -391,6 +359,7 @@ export function drawProvinceArmyPlates(params: {
     isPlayerTerritory,
     isEnemy,
     isAlliedOrVassal,
+    isInLocalTheater = true,
     hasIntel,
     armyThresholds,
     isAlliedNation,
@@ -404,9 +373,8 @@ export function drawProvinceArmyPlates(params: {
     (st) =>
       st &&
       st.troops > 0 &&
-      (hasIntel ||
-        st.ownerId === playerNationId ||
-        isAlliedNation(st.ownerId))
+      (st.ownerId === playerNationId ||
+        (isInLocalTheater && (hasIntel || isAlliedNation(st.ownerId))))
   );
   const hasStationedArmies = stationedList.length > 0;
   if (!(garrison > 0 || hasStationedArmies)) {
@@ -440,16 +408,18 @@ export function drawProvinceArmyPlates(params: {
   const MAX_VISIBLE_TOTAL_PLATES = 5;
   const platesToDraw: StackPlate[] = [];
   const isRebelProvince = Boolean(t.rebelHeld);
-  const canShowLocalGarrison = isRebelProvince
-    ? isPlayerTerritory ||
-      (hasIntel &&
-        (isSelected || zoomK >= armyThresholds.enemyBorderArmyMinZoom))
-    : isPlayerTerritory ||
-      isAlliedOrVassal ||
-      (hasIntel &&
-        (isSelected ||
-          (isEnemy && zoomK >= armyThresholds.enemyBorderArmyMinZoom) ||
-          zoomK >= armyThresholds.foreignArmyMinZoom));
+  const canShowLocalGarrison =
+    (isPlayerTerritory || isInLocalTheater) &&
+    (isRebelProvince
+      ? isPlayerTerritory ||
+        (hasIntel &&
+          (isSelected || zoomK >= armyThresholds.enemyBorderArmyMinZoom))
+      : isPlayerTerritory ||
+        isAlliedOrVassal ||
+        (hasIntel &&
+          (isSelected ||
+            (isEnemy && zoomK >= armyThresholds.enemyBorderArmyMinZoom) ||
+            zoomK >= armyThresholds.foreignArmyMinZoom)));
   if (
     canShowLocalGarrison &&
     garrison > 0
