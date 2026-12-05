@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.7.6';
+export const APP_VERSION = '1.7.7';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,21 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.7.7',
+    title: 'Kış Sisi Düzeltmesi: Keskin Kar Sınırı ve Tanecik Dokusu',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Kış Sisi Giderildi: Kar örtüsünün tepe saydamlığı 0,88’den 0,46ya indirildi; harita artık kışın da süt beyazı bir perde altında kalmıyor.',
+      'Keskin Kar Sınırı: Düşük yoğunluklu bölgeler tamamen şeffaf, yüksek yoğunluk doygun. Kar yalnızca gerçekten biriken kuzey enlemlerinde ve dağ sıralarında görünüyor.',
+      'Tanecik Dokusu: Yüksek frekanslı gürültü katmanı eklendi; örtü boya lekesi değil kar tanesi gibi okunuyor.',
+      'Okunabilirlik: Ülke renkleri, eyalet sınırları ve isimler kar altında okunur kalıyor; dağ yarıklarının koyu gölgesi korundu.',
+    ],
+  },
+  {
     version: '1.7.6',
     title: 'AI Ana Ordu Sistemi, Otomatik Birleşme ve Kalkınma Yatırımları',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
     highlights: [
       'Ana Ordu (Main Stack) Sistemi: Yapay zekâ ordularını eyalet eyalet 0.1-0.7 birlikler hâlinde dağıtmayı bıraktı. Ülkenin toplam askerine göre dinamik ordu limiti (1-25) ve ideal ordu boyu (küçük devlet 20.0, büyük güç 50.0-80.0) hesaplanıyor.',
       'Otomatik Birleşme: Aynı eyalette duran AI orduları tek orduya katılıyor; fazlalık ve küçük ordular "MERGING" niyetiyle en yakın Ana Ordu’nun eyaletine yürüyor ve varışta birleşiyor.',

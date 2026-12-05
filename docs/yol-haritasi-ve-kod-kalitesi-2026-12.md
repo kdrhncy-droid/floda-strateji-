@@ -1,8 +1,8 @@
 # Floda Strateji — Kalan Görevler, Kod Kalitesi ve Öncelik Yol Haritası
 
 **Tarih:** 5 Aralık 2026
-**Dal:** `arena/f4532237-floda-strateji` (HEAD: v1.7.6 — AI Ana Ordu + kalkınma yatırımları)
-**Sürüm:** `1.7.6`
+**Dal:** `arena/f4532237-floda-strateji` (HEAD: v1.7.7 — kış sisi düzeltmesi)
+**Sürüm:** `1.7.7`
 **Amaç:** "Çok fazla iş var, önceliğimiz ne olmalı?" sorusuna ölçülmüş veriyle cevap vermek ve
 konuşmada geçen **tüm** kalan işleri tek yerde toplamak. Bu belge canlıdır; iş bittikçe satır
 işaretlenir, yeni iş geldikçe buraya eklenir.
@@ -22,7 +22,8 @@ eyalet sınırı çizgileri, araştırma görseli uyumsuzluğu), (2) kırmızı 
 
 | Sürüm | İçerik | Durum |
 | --- | --- | --- |
-| **1.7.6** | AI Ana Ordu (Main Stack) sistemi, otomatik birleşme, savaş AI izolasyonu, AI kalkınma bütçesi ve nüfus yatırımı | ✅ Bu dalda |
+| **1.7.7** | Kış sisi: tepe saydamlık 0,88 → 0,46, keskin kar sınırı + tanecik dokusu | ✅ Bu dalda |
+| 1.7.6 | AI Ana Ordu (Main Stack) sistemi, otomatik birleşme, savaş AI izolasyonu, AI kalkınma bütçesi ve nüfus yatırımı | ✅ Bu dalda |
 | 1.7.5 | Yunanistan 10m kıyı hattı, Ege/İyon adaları (55 halka), çift ada halkası hatasının giderilmesi, kara sınırlarının 110m'de bırakılması | ✅ Bu dalda |
 | 1.7.4 | 1x uzak görünüm akıcılığı, başkent bayrakları, siyah şehir etiketleri, tek fotoğraflı araştırma kartları | ✅ `main`'de |
 | 1.7.3 | 1683 Viyana senaryosu, FPS düzeltmeleri, iç sınır parlaması | ✅ `main`'de |
@@ -403,3 +404,32 @@ Bu sadece ekran görüntüsü ortamı içindir; oyuncunun tarayıcısında fontl
 - **Kış sisi doğrulandı:** 9 Ocak 1440 karesinde kar örtüsü Sibirya/Rusya üzerinde beyaz lekeler
   hâlinde duruyor; kıyıyla ilişkisi yok ve ülke renklerini yıkıyor (§4'teki teşhis doğru).
 - Başlık menüsü ve yeni sefer ekranı okunaklı; metin sadeleştirme işi için somut bir taban var.
+
+
+---
+
+## 14. Kış sisi düzeltmesi (v1.7.7) — uygulandı
+
+§4'te üç adımlı plan yazmıştım; **1. ve 2. adım** uygulandı, çözünürlük artırma (3) şimdilik
+gerekmedi.
+
+| Değişiklik | Önce | Sonra |
+| --- | --- | --- |
+| Tepe saydamlık (`SNOW_BLANKET_MAX_ALPHA`) | 0,88 | **0,46** |
+| Dağ yarığı saydamlığı (`SNOW_CREVICE_MAX_ALPHA`) | 0,86 | **0,50** |
+| Kar sınırı | yumuşak (0,12 eşiği + karekök) | **keskin `smoothstep(0.16, 0.72)`** |
+| Tanecik | yok | **yüksek frekanslı gürültü çarpanı 0,72–1,24** |
+
+Etki (aynı 9 Ocak 1440 karesi, `artifacts/shots/game-3-map.png`):
+
+- Önce: ülke renkleri ve sınır çizgileri beyaz perde altında kayboluyordu; kar kıyıyla ilişkisiz
+  lekeler hâlinde Sibirya'dan Balkanlar'a yayılıyordu.
+- Sonra: Lehistan/Kırım/Kazak renkleri okunur, sınırlar net, kar yalnızca kuzey enlemlerinde ve dağ
+  sıralarında **tanecikli** bir doku olarak duruyor. Dağ yarıklarının koyu gölgesi korunuyor.
+
+Sabitler `src/map/snowEffectRenderer.ts` başında ve tek yerden ayarlanabilir. Daha güçlü kar
+istenirse `SNOW_BLANKET_MAX_ALPHA` 0,46 → 0,55–0,60; daha seyrek istenirse `SNOW_EDGE_HIGH`
+0,72 → 0,82 yeterli.
+
+Kalan (istenirse): doku çözünürlüğü 480×240 → 640×320/960×480 (yılda bir kez üretildiği için
+maliyeti düşük) ve WebGL2 katmanı.

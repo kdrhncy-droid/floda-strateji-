@@ -30,6 +30,20 @@ interface SnowflakeSeed {
   layer: 0 | 1 | 2;
 }
 
+/**
+ * Kar örtüsünün tepe saydamlığı.
+ *
+ * v1.7.7 öncesi 0.88 idi: ülke renklerini ve sınır çizgilerini tamamen yıkayıp haritayı
+ * "süt/beyaz sis" gibi gösteriyordu (bkz. artifacts/shots). Doku + tanecikle birlikte
+ * ortalama ~0.40 kalacak şekilde düşürüldü.
+ */
+export const SNOW_BLANKET_MAX_ALPHA = 0.46;
+/** Dağ yarıklarında (kaya gölgesi) izin verilen en yüksek saydamlık. */
+export const SNOW_CREVICE_MAX_ALPHA = 0.5;
+/** Kar sınırının keskinliği: düşük yoğunluk kaybolur, yüksek yoğunluk doygunlaşır. */
+export const SNOW_EDGE_LOW = 0.16;
+export const SNOW_EDGE_HIGH = 0.72;
+
 const FLAKE_POOL_SIZE = 78;
 let cachedFlakeSeeds: SnowflakeSeed[] | null = null;
 let cachedSoftFlakeSprite: HTMLCanvasElement | null = null;
@@ -150,6 +164,8 @@ function getOrBuildSnowReliefLayer(
   // First pass: compute height/snow scalar grid for crisp NW-to-SE 3D ridge shading
   const snowField = new Float32Array(texW * texH);
   const ridgeField = new Float32Array(texW * texH);
+  // Tanecik (grain) alanı: düz beyaz örtü yerine kum/tanecik dokusu için yüksek frekanslı gürültü.
+  const grainField = new Float32Array(texW * texH);
 
   for (let py = 0; py < texH; py++) {
     const wy = minY + ((py + 0.5) / texH) * spanH;
@@ -183,6 +199,7 @@ function getOrBuildSnowReliefLayer(
       // Multi-scale FBM organic snow drift & alpine ridge crags
       const nMacro = fbm4(lon * 0.16 + 11.3, lat * 0.22 - 4.7);
       const nMicro = fbm4(lon * 0.68 - 3.1, lat * 0.82 + 9.4);
+      grainField[idx] = fbm4(lon * 2.35 + 7.1, lat * 2.9 - 2.3);
       const cragRidge = mtn * (0.62 + nMicro * 0.68);
       ridgeField[idx] = cragRidge;
 
@@ -235,10 +252,14 @@ function getOrBuildSnowReliefLayer(
       const slopeShade = -(dX * 2.6 + dY * 2.9);
 
       const p4 = idx * 4;
+      // Keskin kar sınırı: 0.16 altı tamamen şeffaf, 0.72 üstü tam yoğun.
+      const crisp = Math.min(1, Math.max(0, (s - SNOW_EDGE_LOW) / (SNOW_EDGE_HIGH - SNOW_EDGE_LOW)));
+      // Tanecik: 0.72–1.24 arası çarpan → örtü "boya" değil "tanecik" gibi okunur.
+      const grainMul = 0.72 + Math.max(0, Math.min(1, grainField[idx] * 0.5 + 0.5)) * 0.52;
       if (rHere > 0.24 && slopeShade < -0.055) {
         // Dark slate-grey alpine crevice shadow (gives dramatic 3D mountain depth like AoH3!)
         const rockWeight = Math.min(0.62, (-slopeShade - 0.04) * 2.2);
-        const snowAlpha = Math.min(0.86, s * 0.82);
+        const snowAlpha = Math.min(SNOW_CREVICE_MAX_ALPHA, crisp * SNOW_CREVICE_MAX_ALPHA * grainMul);
         data[p4] = Math.round(238 * (1 - rockWeight) + 64 * rockWeight);
         data[p4 + 1] = Math.round(244 * (1 - rockWeight) + 74 * rockWeight);
         data[p4 + 2] = Math.round(250 * (1 - rockWeight) + 84 * rockWeight);
@@ -246,7 +267,7 @@ function getOrBuildSnowReliefLayer(
       } else {
         // Crisp alabaster-white snow blanket with subtle sunlit highlight on crests
         const sunBoost = Math.max(0, Math.min(18, slopeShade * 65));
-        const alpha = Math.min(0.88, Math.pow(s, 0.86) * 0.86);
+        const alpha = Math.min(SNOW_BLANKET_MAX_ALPHA, crisp * SNOW_BLANKET_MAX_ALPHA * grainMul);
         data[p4] = Math.min(255, Math.round(234 + sunBoost));
         data[p4 + 1] = Math.min(255, Math.round(241 + sunBoost * 0.8));
         data[p4 + 2] = Math.min(255, Math.round(248 + sunBoost * 0.45));
