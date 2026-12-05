@@ -13,6 +13,11 @@ import refinedWorldGeometry from '../../data/json/refinedWorldGeometry.json';
  *  1. Türkiye (792) gets its 10m coastline (Bosphorus, Marmara, Dardanelles/Gelibolu, Hatay-İskenderun,
  *     Çeşme, Bodrum/Datça) with every land-border vertex kept on the shared 110m arcs, plus Gökçeada,
  *     Bozcaada, Marmara Adası and Avşa as extra rings (still 81 province seeds -> the islands join 792_GLB).
+ *  1b. Yunanistan (300) gets its 10m mainland (Attika, Peloponez, Halkidiki, Epir) with the same 110m
+ *     land-border lock against Albania/North Macedonia/Bulgaria/Türkiye, plus 55 Aegean/Ionian island
+ *     rings above ~10 km² (Eğriboz/Evia, Girit, Skiros, İkaria, Skiathos, Milos, Mikonos, Santorini,
+ *     Kithira, Lefkada…). Islands that exist as their own territory (Midilli, Sakız, Rodos, Kiklad,
+ *     Limni, Sisam, İstanköy) stay out so no province is generated twice on the same land.
  *  2. Real island rings are appended onto their parent country so island seeds (Corfu, Naxos, Gotland,
  *     Saaremaa, Jeju, Zanzibar, Lombok, Biak, Nassau, Munda, Nosy Be, Ambon, Tarakan) stop snapping onto
  *     the mainland and land on their actual islands.

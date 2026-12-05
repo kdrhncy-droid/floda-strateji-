@@ -910,23 +910,47 @@ test('polygon subdivision eliminates collinear sea bridges, keeps Chalkidiki ins
 
   // Selanik (300_SKG) must hold all of Chalkidiki cleanly as a single Polygon,
   // and Volos (300_VOL) must stay south on the Thessalian mainland without crossing the sea.
+  // 10m Ege kıyı çizgisiyle bir eyalet gerçek adaları ayrı parça olarak sahiplenebilir
+  // (Volos holds Skiathos/Sporades), so only sub-kilometre slivers are forbidden.
   const selanik = byId.get('300_SKG');
   const volos = byId.get('300_VOL');
+  type PolyRingCoords = number[][];
+  type PolyCoords = PolyRingCoords[];
+  const partsOf = (g: { type: string; coordinates: unknown }): PolyCoords[] =>
+    g.type === 'Polygon' ? [g.coordinates as PolyCoords] : (g.coordinates as PolyCoords[]);
+  const ringAreaDeg2 = (ring: PolyRingCoords): number => {
+    let sum = 0;
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i];
+      const b = ring[(i + 1) % ring.length];
+      sum += a[0] * b[1] - b[0] * a[1];
+    }
+    return Math.abs(sum) / 2;
+  };
   assert.equal(selanik?.geometry.type, 'Polygon', 'Selanik must be a single Polygon');
-  assert.equal(volos?.geometry.type, 'Polygon', 'Volos must be a single Polygon');
   assert.equal(
-    geometryContainsPointForTest(selanik!.geometry as unknown as { type: string; coordinates: unknown }, 23.6, 40.15),
+    geometryContainsPointForTest(selanik!.geometry as unknown as { type: string; coordinates: unknown }, 23.5, 40.3),
     true,
-    'Chalkidiki peninsula must stay inside Selanik'
+    'Chalkidiki isthmus must stay inside Selanik'
   );
   assert.equal(
-    geometryContainsPointForTest(volos!.geometry as unknown as { type: string; coordinates: unknown }, 23.6, 39.98),
+    geometryContainsPointForTest(volos!.geometry as unknown as { type: string; coordinates: unknown }, 23.7, 39.93),
     false,
     'Volos must not steal the tip of Chalkidiki across the sea'
   );
-  const volosMaxLat = Math.max(
-    ...((volos!.geometry as { coordinates: number[][][] }).coordinates[0].map((p) => p[1]))
+  const volosParts = partsOf(volos!.geometry as unknown as { type: string; coordinates: unknown });
+  const sliverParts = volosParts
+    .map((poly, i) => ({ i, area: ringAreaDeg2(poly[0]) }))
+    .filter((p) => p.area < 1e-4);
+  assert.deepEqual(
+    sliverParts.map((p) => p.i),
+    [],
+    'Volos must not carry sub-kilometre detached slivers'
   );
+  const volosMainland = volosParts.reduce((best, poly) =>
+    ringAreaDeg2(poly[0]) > ringAreaDeg2(best[0]) ? poly : best
+  );
+  const volosMaxLat = Math.max(...volosMainland[0].map((p) => p[1]));
   assert.ok(
     volosMaxLat < 39.85,
     `Volos northernmost latitude must stay below 39.85°, got ${volosMaxLat.toFixed(3)}`

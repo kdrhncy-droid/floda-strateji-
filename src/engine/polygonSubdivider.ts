@@ -1306,6 +1306,43 @@ function clipRingWithHalfPlaneSplit(
   return resultRings;
 }
 
+/** Shoelace area of a lon/lat ring in square degrees (absolute value). */
+function ringAreaDeg2(ring: Position[]): number {
+  let sum = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i];
+    const b = ring[(i + 1) % ring.length];
+    sum += a[0] * b[1] - b[0] * a[1];
+  }
+  return Math.abs(sum) / 2;
+}
+
+/**
+ * ~1 km²: below this a clipped fragment is smaller than a screen pixel even at maximum zoom.
+ * High-resolution coasts (10m Aegean/Balkan detail) can be peeled into such slivers when a Voronoi
+ * bisector runs almost parallel to the shoreline (e.g. the Sithonia coast of Selanik); they turn a
+ * clean province into a `MultiPolygon` with an invisible detached island. The largest part is always
+ * kept, so single-island provinces (Malta, Singapore, atolls) are never emptied.
+ */
+const MIN_DETACHED_SLIVER_AREA_DEG2 = 1e-4;
+
+function dropTinyDetachedSlivers(rings: Position[][]): Position[][] {
+  if (rings.length <= 1) return rings;
+  let largestIdx = 0;
+  let largestArea = -1;
+  const areas = rings.map((ring, i) => {
+    const area = ringAreaDeg2(ring);
+    if (area > largestArea) {
+      largestArea = area;
+      largestIdx = i;
+    }
+    return area;
+  });
+  return rings.filter(
+    (_ring, i) => i === largestIdx || areas[i] >= MIN_DETACHED_SLIVER_AREA_DEG2
+  );
+}
+
 function extractOuterRings(geometry: Geometry): Position[][] {
   if (geometry.type === 'Polygon') {
     return geometry.coordinates[0] ? [geometry.coordinates[0]] : [];
@@ -1642,9 +1679,11 @@ export function subdivideCountryGeometry(
     }
 
     // Normalize spherical winding order on every clipped ring so d3-geo never inverts the polygon to fill the ocean
-    const normalizedRings = currentRings
-      .map((r) => normalizeSphericalRing(r))
-      .filter((r): r is Position[] => Boolean(r));
+    const normalizedRings = dropTinyDetachedSlivers(
+      currentRings
+        .map((r) => normalizeSphericalRing(r))
+        .filter((r): r is Position[] => Boolean(r))
+    );
 
     const clippedGeom: Geometry =
       normalizedRings.length === 1

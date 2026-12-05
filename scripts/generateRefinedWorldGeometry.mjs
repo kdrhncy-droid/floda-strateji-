@@ -7,6 +7,13 @@
  *     Çeşme, Bodrum/Datça) while every LAND border vertex is kept exactly on the 110m arcs shared with
  *     Greece/Bulgaria/Georgia/Armenia/Iran/Iraq/Syria, so cross-border province adjacency never breaks.
  *     Gökçeada, Bozcaada, Marmara Adası and Avşa are attached as extra polygon rings.
+ *  1b. Yunanistan (300): 10m mainland (Attika, Peloponez, Halkidiki, Epir) with the same 110m
+ *     land-border lock against Albania/North Macedonia/Bulgaria/Türkiye, plus every 10m Aegean/Ionian
+ *     island above ~10 km² (Eğriboz/Evia, Girit, Skiros, İkaria, Kalimnos, Santorini, Milos, Mikonos,
+ *     Egina, Lefkada, İthaki, Kithira…). Islands that exist as their own territory (Midilli, Sakız,
+ *     Rodos, Kiklad, Limni, Sisam, İstanköy) or that are appended by the island-attachment pass
+ *     (Korfu, Naksos, Kefalonya, Zakintos, Taşoz, Semadirek, Kerpe) are excluded so no province is
+ *     generated twice on the same land.
  *  2. Island rings attached onto their parent country geometry so island seeds that 110m forced to
  *     snap onto the mainland (Corfu, Naxos, Gotland, Saaremaa, Jeju, Zanzibar, Lombok, Biak, Nassau,
  *     Munda, Nosy Be, Ambon, Tarakan) land on their real islands.
@@ -250,28 +257,56 @@ function bboxOverlapArea(a, b) {
 }
 
 /**
- * Refines every 110m polygon of a country with its matching 50m coastline ring while strictly
- * locking shared land-border vertices to its 110m topology neighbors.
+ * Refines every 110m polygon of a country with its matching high-resolution coastline ring (50m or
+ * 10m) while strictly locking shared land-border vertices to its 110m topology neighbors.
+ *
+ * - `extraIslandMinArea`: minimum ring area (deg²) for additional islands that 110m merged/omitted.
+ * - `extraIslandMinOverlap`: minimum bbox overlap (deg²) with the parent 110m ring.
+ * - `extraIslandMaxDistance`: when set, an island is kept if its centre is within this many degrees of
+ *   the parent ring (better than the bbox gate for archipelagos that spill outside the mainland bbox,
+ *   e.g. Kythira/Rhodes/Kastellorizo for Greece).
+ * - `excludePoints`: probe points (lon, lat) of islands that already exist as their own territory or
+ *   are appended by the island-attachment pass; those rings are skipped so no land is owned twice.
  */
-function refineCountryWith50m(countryId, threshold = 0.28) {
+function refineCountryFromMap(countryId, sourceMap, opts = {}) {
+  const {
+    threshold = 0.28,
+    extraIslandMinArea = 0.35,
+    extraIslandMinOverlap = 0.05,
+    extraIslandMaxDistance = null,
+    excludePoints = [],
+  } = opts;
   const f110 = C110.get(countryId);
-  const f50 = C50.get(countryId);
-  if (!f110 || !f50) return null;
+  const fHi = sourceMap.get(countryId);
+  if (!f110 || !fHi) return null;
 
   const nbIds = NB110.get(countryId) || [];
   const nbRings = nbIds.flatMap((id) => outerRings(C110.get(id)?.geometry));
   const polys110 = polygonsWithArea(f110.geometry);
-  const polys50 = polygonsWithArea(f50.geometry);
-  const used50 = new Set();
+  const polysHi = polygonsWithArea(fHi.geometry);
+  const usedHi = new Set();
   const outRings = [];
+
+  const isExcludedRing = (ring) => {
+    if (excludePoints.length === 0) return false;
+    const b = bboxOf(ring);
+    const cx = (b.minLon + b.maxLon) / 2;
+    const cy = (b.minLat + b.maxLat) / 2;
+    const closed = closeRing(ring);
+    return excludePoints.some(
+      ([lon, lat]) =>
+        pointInRing(lon, lat, closed) ||
+        (Math.abs(cx - lon) < 0.1 && Math.abs(cy - lat) < 0.1)
+    );
+  };
 
   for (const p110 of polys110) {
     const b110 = bboxOf(p110.ring);
     let bestIdx = -1;
     let bestOverlap = 0;
-    for (let j = 0; j < polys50.length; j++) {
-      if (used50.has(j)) continue;
-      const ov = bboxOverlapArea(b110, bboxOf(polys50[j].ring));
+    for (let j = 0; j < polysHi.length; j++) {
+      if (usedHi.has(j)) continue;
+      const ov = bboxOverlapArea(b110, bboxOf(polysHi[j].ring));
       if (ov > bestOverlap) {
         bestOverlap = ov;
         bestIdx = j;
@@ -281,25 +316,35 @@ function refineCountryWith50m(countryId, threshold = 0.28) {
       outRings.push(closeRing(p110.ring));
       continue;
     }
-    used50.add(bestIdx);
-    const p50 = polys50[bestIdx];
+    usedHi.add(bestIdx);
+    const pHi = polysHi[bestIdx];
     const hasLandNeighbor =
       nbRings.length > 0 &&
       p110.ring.some((pt) => minDistToRings(pt[0], pt[1], nbRings) < threshold + 0.08);
     const refined = hasLandNeighbor
-      ? refineMainlandRing(closeRing(p50.ring), closeRing(p110.ring), nbRings, threshold)
-      : closeRing(p50.ring);
+      ? refineMainlandRing(closeRing(pHi.ring), closeRing(p110.ring), nbRings, threshold)
+      : closeRing(pHi.ring);
     outRings.push(refined);
 
-    // If 110m merged two major islands (e.g. Japan Honshu+Kyushu), keep all additional major 50m islands too
-    for (let j = 0; j < polys50.length; j++) {
-      if (used50.has(j)) continue;
-      if (polys50[j].area < 0.35) continue;
-      const ov = bboxOverlapArea(b110, bboxOf(polys50[j].ring));
-      if (ov > 0.05) {
-        used50.add(j);
-        outRings.push(closeRing(polys50[j].ring));
-      }
+    // If 110m merged two major islands (e.g. Japan Honshu+Kyushu), keep all additional high-res
+    // islands that fall inside this 110m ring's bounding box too.
+    const parentRingClosed = closeRing(p110.ring);
+    for (let j = 0; j < polysHi.length; j++) {
+      if (usedHi.has(j)) continue;
+      const cand = polysHi[j];
+      if (cand.area < extraIslandMinArea) continue;
+      const cb = bboxOf(cand.ring);
+      const near = extraIslandMaxDistance != null
+        ? minDistToRings(
+            (cb.minLon + cb.maxLon) / 2,
+            (cb.minLat + cb.maxLat) / 2,
+            [parentRingClosed]
+          ) <= extraIslandMaxDistance
+        : bboxOverlapArea(b110, cb) > extraIslandMinOverlap;
+      if (!near) continue;
+      if (isExcludedRing(cand.ring)) continue;
+      usedHi.add(j);
+      outRings.push(closeRing(cand.ring));
     }
   }
 
@@ -307,6 +352,10 @@ function refineCountryWith50m(countryId, threshold = 0.28) {
     ? { type: 'Polygon', coordinates: [outRings[0]] }
     : { type: 'MultiPolygon', coordinates: outRings.map((r) => [r]) };
 }
+
+const refineCountryWith50m = (countryId, threshold = 0.28) =>
+  refineCountryFromMap(countryId, C50, { threshold });
+
 
 /**
  * Finds the polygon (of `countryId`, or of one of the island's own Natural Earth feature ids) that
@@ -436,9 +485,10 @@ const ISLAND_ATTACHMENTS = [
 
 const islandRingsByCountry = {};
 for (const att of ISLAND_ATTACHMENTS) {
+  // 10m önce denenir: Ege/Adriyatik adalarının gerçek kıyı çizgisi 50m'de fazla yuvarlatılmış.
   const found =
-    findIslandPolygon(C50, att.countryId, att.point) ??
-    findIslandPolygon(C10, att.countryId, att.point);
+    findIslandPolygon(C10, att.countryId, att.point) ??
+    findIslandPolygon(C50, att.countryId, att.point);
   if (!found) {
     console.warn(`! island not found for ${att.label}`);
     continue;
@@ -494,6 +544,29 @@ for (const s of STRATEGIC_ISLAND_LOOKUPS) {
   strategicIslandRings[s.id] = found.ring;
 }
 
+/* ------------------------------------------------------------------ 1b. Yunanistan (300) — 10m
+ * Nedeni: 110m verisinde Yunanistan yalnızca 2 halka / 54 köşe noktasıdır; Atina-Sparta-Peloponez
+ * hattı köşeli görünür ve Eğriboz (Evia) dahil Ege adalarının tamamı yoktur. 10m veride 74 halka /
+ * ~6.000 nokta vardır. Kara sınırları (Arnavutluk, Kuzey Makedonya, Bulgaristan, Türkiye) 110m
+ * yaylarına kilitlenir; böylece Türkiye'nin v1.7.0 yamasıyla paylaşılan sınır birebir aynı kalır.
+ * Kendi bölgesi olan adalar (Midilli, Sakız, Rodos, Kiklad, Limni, Sisam, İstanköy) ve ada-ekleme
+ * geçişinin ayrıca eklediği adalar (Korfu, Naksos, Kefalonya, Zakintos, Taşoz, Semadirek, Kerpe)
+ * hariç tutulur ki aynı toprak iki kez sahiplenilmesin.
+ */
+const GREECE_NEIGHBORS_110 = ['008', '100', '807', '792'];
+const GREECE_SEPARATE_ISLAND_POINTS = [
+  ...STRATEGIC_ISLAND_LOOKUPS.filter((s) => s.countryId === '300').map((s) => s.point),
+  ...ISLAND_ATTACHMENTS.filter((a) => a.countryId === '300').map((a) => a.point),
+];
+const greeceGeometry = refineCountryFromMap('300', C10, {
+  threshold: 0.3,
+  extraIslandMinArea: 0.0012, // ~10 km²: Santorini, Milos, Mikonos, Egina, İthaki… dahil
+  extraIslandMaxDistance: 8, // Girit/Kythira/Rodos/Kastellorizo anakara kutusunun dışına taşar
+  excludePoints: GREECE_SEPARATE_ISLAND_POINTS,
+});
+if (!greeceGeometry) throw new Error('Yunanistan (300) 10m geometrisi üretilemedi');
+countryGeometries['300'] = greeceGeometry;
+
 /* ------------------------------------------------------------------ output */
 const output = {
   generatedFrom: 'world-atlas@2 (Natural Earth 10m/50m/110m)',
@@ -509,6 +582,11 @@ fs.writeFileSync(outPath, JSON.stringify(output));
 const kb = (fs.statSync(outPath).size / 1024).toFixed(1);
 console.log(`Refined countries: ${Object.keys(countryGeometries).length} (${Object.keys(countryGeometries).join(', ')})`);
 console.log(`Turkey: Anatolia ${openRing(turkeyAnatolia).length} pts, Thrace ${openRing(turkeyThrace).length} pts, ${turkeyIslands.length} islands`);
+const greeceRings = greeceGeometry.coordinates;
+console.log(
+  `Greece (300): ${greeceRings.length} rings, ${greeceRings.reduce((s, r) => s + r[0].length, 0)} pts, ` +
+    `${greeceRings.length} islands+mainland (excluded separate-territory islands: ${GREECE_SEPARATE_ISLAND_POINTS.length})`
+);
 console.log(`Island attachments: ${Object.values(islandRingsByCountry).flat().length}`);
 console.log(`Strategic island rings: ${Object.keys(strategicIslandRings).length}`);
 console.log(`Crimea ring: ${openRing(crimeaRing).length} pts`);

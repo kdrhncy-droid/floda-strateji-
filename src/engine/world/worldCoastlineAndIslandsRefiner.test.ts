@@ -218,3 +218,52 @@ test('Matadi is a reachable coastal port for the Congo estuary even under simpli
   assert.ok(matadi.portAnchor[0] < matadi.centroid[0], 'anchor is toward the Atlantic');
   assert.equal(world.territories['180_KKW'].isCoastal, false, 'inland Kikwit remains inland');
 });
+
+test('Yunanistan 10m kıyı çizgisi: Attika/Peloponez keskinliği biter, Ege ve İyon adaları haritaya gelir', () => {
+  const world = initializeWorld2026('STANDARD_2026');
+
+  // 110m verisinde Yunanistan yalnızca 2 halka / 54 köşe noktasıydı ve Eğriboz (Evia) hiç yoktu.
+  const greekRingPoints = world.features
+    .filter((f) => String(f.id).startsWith('300'))
+    .reduce(
+      (sum, f) => sum + extractOuterRingBBoxes(f.geometry).reduce((s, b) => s + b.ring.length, 0),
+      0
+    );
+  assert.ok(greekRingPoints > 4000, `Yunanistan 10m detayı taşımalı, ${greekRingPoints} köşe bulundu`);
+
+  // Anakara ve 110m'in tamamen düşürdüğü adalar artık Yunan eyaletlerinin içinde.
+  const landProbes: [string, number, number][] = [
+    ['Atina', 23.72, 37.98],
+    ['Sparta', 22.43, 37.07],
+    ['Selanik', 22.94, 40.64],
+    ['Eğriboz / Evia', 24.0, 38.4],
+    ['Skiros', 24.57, 38.87],
+    ['Santorini (Thera)', 25.44, 36.36],
+    ['Milos', 24.44, 36.7],
+    ['Mikonos', 25.34, 37.44],
+    ['İkaria', 26.15, 37.6],
+    ['Kalimnos', 26.99, 37.0],
+    ['Kithira', 23.0, 36.28],
+    ['Lefkada', 20.66, 38.75],
+  ];
+  for (const [name, lon, lat] of landProbes) {
+    const owner = ownerAt(world, lon, lat);
+    assert.ok(owner && owner.startsWith('300'), `${name} bir Yunan eyaletine ait olmalı, bulunan: ${owner}`);
+  }
+
+  // Kendi bölgesi olan adalar iki kez sahiplenilmez: ada-ekleme/stratejik ada bölgeleri kendi toprağında kalır.
+  const separateIslands: [string, string, number, number][] = [
+    ['Midilli', '300_LES', 26.1, 39.25],
+    ['Sakız', '300_CHI', 26.0, 38.4],
+    ['Rodos', '300_RHO', 28.0, 36.2],
+    ['Kiklad (Paros)', '300_CYC', 25.17, 37.06],
+    ['Korfu', '300_CFU', 19.9, 39.6],
+  ];
+  for (const [name, id, lon, lat] of separateIslands) {
+    assert.equal(ownerAt(world, lon, lat), id, `${name} yalnız ${id} bölgesine ait olmalı`);
+  }
+
+  // Adalar eklenirken deniz deniz kalır: açık Ege ve Girit'in güneyi.
+  assert.equal(ownerAt(world, 25.0, 38.6), null, 'açık Ege su olmalı');
+  assert.equal(ownerAt(world, 25.0, 34.7), null, 'Girit güneyi su olmalı');
+});
