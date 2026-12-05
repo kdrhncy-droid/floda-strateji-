@@ -3,6 +3,7 @@ import { feature, neighbors } from 'topojson-client';
 import type { FeatureCollection, Geometry } from 'geojson';
 import worldData from 'world-atlas/countries-110m.json';
 import { buildSeedForFeature, GAME_MODES } from '../data/world2026Data';
+import { powerTierForGameGdp } from '../data/powerProfiles2026';
 import { getNationTag } from '../data/nationTagRegistry';
 import { GameModeId, Nation, Territory } from '../types/game';
 import {
@@ -108,9 +109,13 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
 
   countryFeatures.forEach((cf, idx) => {
     const seed = buildSeedForFeature(cf.id, cf.properties.name, idx);
-    const isSuperPower = seed.baseGdp >= 500;
-    const isMajorPower = seed.baseGdp >= 180;
-    const isRegionalPower = seed.baseGdp >= 75;
+    // v1.7.8: kademeler artık GSYH eşiklerinden tek bir yerden türetilir
+    // (data/powerProfiles2026). Böylece 2026 güç profilleri değiştiğinde
+    // başlangıç binaları/teknolojileri otomatik olarak tutarlı kalır.
+    const powerTier = powerTierForGameGdp(seed.baseGdp);
+    const isSuperPower = powerTier === 'SUPER';
+    const isMajorPower = powerTier === 'SUPER' || powerTier === 'MAJOR';
+    const isRegionalPower = powerTier === 'REGIONAL';
     const totalCountryGarrison = Math.round(seed.garrison);
     const startingUnlockedTechs = isSuperPower
       ? ['eco_1', 'sci_1']

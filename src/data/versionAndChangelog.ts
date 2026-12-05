@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.7.4';
+export const APP_VERSION = '1.7.9';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,72 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.7.9',
+    title: 'Ordu Birleştirme Düzeltmesi, FPS Ölçüm Aracı ve 2026 Sıralama Doğrulaması',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Ricat Alayı Düzeltmesi: Savaştan sağ çıkan birlikler “Ricat Alayı” adıyla ve dolum işaretiyle ayrı yığın kalıyordu; eski kural bu yığını dokunulmaz saydığı için o eyaletteki TÜM birleştirmeyi bloke ediyordu. Artık adlı ve dolum işaretli AI yığınları da Ana Ordu’ya katılıyor.',
+      'Ölçülen Etki: 180 günlük savaş simülasyonunda en dağınık ülkenin ordu sayısı 25 → 9’a, isimli ayrı yığın sayısı 284 → 54’e, dolum işaretli yığın 77 → 6’ya indi.',
+      'FPS Ölçüm Aracı: `npm run fps:probe` gerçek oyunda (2026, Türkiye) kare sürelerini ölçüp `artifacts/shots/fps-report.json` yazar. İlk ölçüm: ortalama 50,5 FPS, p95 kare 16,8 ms, en kötü kare 466 ms, karelerin %1,7’si 100 ms üzeri.',
+      'Tick Profili: 6 savaşlı 2026 dünyasında tick ortalaması 92,6 ms (p95 654 ms). Yükün %80’i günlük diplomasi/AI turu fazında (ort. 202 ms, p95 704 ms); tick zaten Web Worker’da çalıştığı için bu süre doğrudan FPS düşüşü değil, kare atlamalarının kaynağı.',
+      'Sıralama Doğrulaması: 2026’da Türkiye 11. sıra (ABD · Çin · Hindistan · Japonya · Almanya · Rusya · BK · Fransa · İspanya · İtalya · Türkiye) oyun içi ekranda doğrulandı: “Küresel Sıranız: #11 / 182 Devlet”.',
+      'Test Aracı: `npm run shots:gameplay -- --scenario=2026 --rankings` ile 2026 senaryosu ve Dünya Güç Sıralaması ekranı doğrudan görüntülenebiliyor.',
+    ],
+  },
+  {
+    version: '1.7.8',
+    title: '2026 Güç Dengesi: Gerçek GSYH Ölçeği ve GSYH Merkezli Dünya Sıralaması',
+    dateLabel: 'Aralık 2026',
+    highlights: [
+      'Gerçek GSYH Ölçeği: 2026 senaryosunda büyük ekonomiler artık birbirine sıkışmış değil. ABD 460’tan 740’a, Çin 601’e çıktı; Almanya, Japonya, Hindistan, Birleşik Krallık ve Fransa Türkiye’nin belirgin şekilde önüne geçti.',
+      'GSYH Merkezli Sıralama: Dünya Güç Sıralaması artık eyalet ve bina sayısıyla değil, eyalet GSYH toplamıyla belirleniyor. Prestij ve eyalet sayısı yalnızca küçük bir katkı yapıyor.',
+      'Türkiye 11. Sırada: 2026 senaryosunda sıralama ABD · Çin · Hindistan · Japonya · Almanya · Rusya · Birleşik Krallık · Fransa · İspanya · İtalya · Türkiye şeklinde. Türkiye’nin ekonomisi kalibre edilmiş hâliyle korundu, yalnızca rakiplerinin hak ettiği mesafe açıldı.',
+      'Tek Kaynak Veri: Ülke GSYH’ları artık countries2026.json içine elle yazılmıyor; gerçek 2026 GSYH tablosundan tek bir kuvvet yasasıyla türetiliyor (scripts/apply-2026-power-profiles.ts).',
+      'Kademe Tutarlılığı: Süper güç / büyük güç / bölgesel güç kademeleri tek bir fonksiyondan geliyor; ABD ve Çin artık gerçekten süper güç olarak başlıyor (başkent sarayı, ulusal müze, araştırma bonusu).',
+      'Geriye Dönük Uyum: 1440, 1683 ve 1934 sıralamaları kontrol edildi; ilk üç sıra değişmedi (1440: Ming, Osmanlı, Memlük).',
+    ],
+  },
+  {
+    version: '1.7.7',
+    title: 'Kış Sisi Düzeltmesi: Keskin Kar Sınırı ve Tanecik Dokusu',
+    dateLabel: 'Aralık 2026',
+    highlights: [
+      'Kış Sisi Giderildi: Kar örtüsünün tepe saydamlığı 0,88’den 0,46ya indirildi; harita artık kışın da süt beyazı bir perde altında kalmıyor.',
+      'Keskin Kar Sınırı: Düşük yoğunluklu bölgeler tamamen şeffaf, yüksek yoğunluk doygun. Kar yalnızca gerçekten biriken kuzey enlemlerinde ve dağ sıralarında görünüyor.',
+      'Tanecik Dokusu: Yüksek frekanslı gürültü katmanı eklendi; örtü boya lekesi değil kar tanesi gibi okunuyor.',
+      'Okunabilirlik: Ülke renkleri, eyalet sınırları ve isimler kar altında okunur kalıyor; dağ yarıklarının koyu gölgesi korundu.',
+    ],
+  },
+  {
+    version: '1.7.6',
+    title: 'AI Ana Ordu Sistemi, Otomatik Birleşme ve Kalkınma Yatırımları',
+    dateLabel: 'Aralık 2026',
+    highlights: [
+      'Ana Ordu (Main Stack) Sistemi: Yapay zekâ ordularını eyalet eyalet 0.1-0.7 birlikler hâlinde dağıtmayı bıraktı. Ülkenin toplam askerine göre dinamik ordu limiti (1-25) ve ideal ordu boyu (küçük devlet 20.0, büyük güç 50.0-80.0) hesaplanıyor.',
+      'Otomatik Birleşme: Aynı eyalette duran AI orduları tek orduya katılıyor; fazlalık ve küçük ordular "MERGING" niyetiyle en yakın Ana Ordu’nun eyaletine yürüyor ve varışta birleşiyor.',
+      'Savaş AI İzolasyonu: Birleşmek için yürüyen ordulara savaş AI’ı başka emir vermiyor; 2.000 askerin altındaki birlik tek başına saldırı, işgal veya devriye görevi almıyor.',
+      'AI Kalkınma Bütçesi: Barışta ordu payı kademeli olarak düşüp ekonomi, bilim ve nüfus payı yükseliyor; savaşta ordu önceliği korunuyor.',
+      'Yatırım Rezervi: AI hazinesini asker basmaya kadar boşaltmıyor; bina, araştırma ve medeniyet mirası yatırımlarına pay kalıyor.',
+      'AI Nüfus Yatırımı: Yapay zekâ artık en kalabalık eyaletlerine insan gücü kademesi yatırımı yapıyor (daha önce hiç yapmıyordu).',
+      'Cephe Koruması: Savaş sınırındaki eyalette 400 askerlik koruma garnizonu bırakılıyor, böylece ordu toplanırken sınır savunmasız kalmıyor.',
+    ],
+  },
+  {
+    version: '1.7.5',
+    title: 'Yunanistan 10m Kıyıları, Ege & İyon Adaları ve Çift Ada Düzeltmesi',
+    dateLabel: 'Aralık 2026',
+    highlights: [
+      'Yunanistan Kıyıları (10m): Ülkenin ana kara halkası 10m Natural Earth verisiyle değiştirildi; Attika, Mora, Halkidiki parmakları ve Ege kıyısındaki girinti-çıkıntılar gerçek hattına oturdu.',
+      'Ege ve İyon Adaları: 10m veride ayrı halka olarak duran 55 ada (Girit, Eğriboz, Midilli, Sakız, Sisam, Kos, Rodos, Kerpe, Taşoz, Semadirek, İyon adaları, Kiklad ve Sporadlar) Yunanistan topraklarına bağlandı; adalar artık boş deniz olarak görünmüyor.',
+      'Çift Ada Hatası Giderildi: 110m verisinin tek halkada birleştirdiği adaların (Girit, Sicilya gibi) hem kaba hem ince hâli birlikte çizilip ada üzerinde düz kirişler oluşturuyordu; eşleştirme iki geçişe ayrıldı ve tüm dünyada yinelenen ada halkası kalmadı.',
+      'Sınır Bütünlüğü: Kara sınırı komşuları (Bulgaristan, Türkiye) 110m yaylarında bırakıldı; yalnızca kıyı halkaları inceltildi, ülke ve eyalet kimlikleri ile tohum sayıları değişmedi.',
+    ],
+  },
+  {
     version: '1.7.4',
     title: '1x Uzak Görünüm Akıcılığı, Başkent Bayrakları, Siyah Şehir Etiketleri & Özgün Araştırma Görselleri',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
     highlights: [
       '1x Uzak Görünüm Performansı: Haritadan tam uzaklaşıldığında yaşanan anlık kare düşüşleri giderildi; önbellek ve görünüm geçişleri akıcı hâle getirildi.',
       'Kademeli Harita Etiketleri & İç Sınırlar: Uzaklaşırken şehir isimleri daha erken gizlenip başkentlerin üzerinde ülkelerin kendi bayrakları belirir; orduların kaybolduğu uzaklıkta iç şehir sınırları ve bayraklar da gizlenerek yalnızca temiz ülke sınırları ve isimleri kalır.',

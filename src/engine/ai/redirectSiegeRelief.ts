@@ -13,7 +13,7 @@ export function redirectAiSiegeRelief(p: {
     if (!siege || siege.attackerTroops <= 0 || p.humanNationIds.includes(target.ownerId) || !isAtWar(p.wars, target.ownerId, siege.attackerId)) continue;
     if (result.some(m => m.ownerId === target.ownerId && (m.finalDestinationId || m.toTerritoryId) === target.id)) continue;
     const candidates = result.filter(m =>
-      m.ownerId === target.ownerId && !m.isNaval && !m.isRetreating &&
+      m.ownerId === target.ownerId && !m.isNaval && !m.isRetreating && !m.aiMergeIntent &&
       m.troops >= Math.max(351, Math.ceil(siege.attackerTroops * 0.8)) &&
       (p.territories[m.toTerritoryId]?.neighbors.includes(target.id) ||
         p.territories[m.fromTerritoryId]?.neighbors.includes(target.id))

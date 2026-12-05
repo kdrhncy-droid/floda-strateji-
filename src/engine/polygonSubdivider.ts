@@ -6,6 +6,7 @@ import { DENSE_3000_EUROPE_SEEDS } from './dense3000/europeAndMedSeeds';
 import { DENSE_3000_EURASIA_SEEDS } from './dense3000/eurasiaAndMenaSeeds';
 import { DENSE_3000_AMERICAS_AFRICA_SEEDS } from './dense3000/americasAfricaOceaniaSeeds';
 import type { ProvinceSubSeed } from './core/provinceSeedTypes';
+import { dropTinyDetachedSlivers } from './subdivisionSliverGuard';
 
 export type { ProvinceSubSeed } from './core/provinceSeedTypes';
 
@@ -1642,9 +1643,11 @@ export function subdivideCountryGeometry(
     }
 
     // Normalize spherical winding order on every clipped ring so d3-geo never inverts the polygon to fill the ocean
-    const normalizedRings = currentRings
-      .map((r) => normalizeSphericalRing(r))
-      .filter((r): r is Position[] => Boolean(r));
+    const normalizedRings = dropTinyDetachedSlivers(
+      currentRings
+        .map((r) => normalizeSphericalRing(r))
+        .filter((r): r is Position[] => Boolean(r))
+    );
 
     const clippedGeom: Geometry =
       normalizedRings.length === 1

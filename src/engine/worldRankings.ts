@@ -126,6 +126,45 @@ const BUILDING_KEYS: readonly BuildingType[] = [
 ];
 
 /**
+ * Dünya Güç Sıralaması ağırlıkları (v1.7.8 — "2026 güç dengesi").
+ *
+ * Neden değişti: eski formülde bina sayısı, prestij ve eyalet sayısı baskındı.
+ * Eyalet sayısı ve binalar ülkenin *büyüklüğüyle* değil, seed tablosundaki
+ * yoğunlukla ölçeklendiği için Türkiye (81 eyalet, 87 bina) 2026 senaryosunda
+ * 4. sıraya çıkıyor, Almanya/Fransa/Japonya gibi ekonomiler geride kalıyordu.
+ *
+ * Yeni sıralama GSYH merkezlidir: ekonomi puanı doğrudan eyalet GSYH toplamından
+ * gelir, ordu/teknoloji/legacy ikincil ağırlıklara iner, prestij ve eyalet
+ * sayısı yalnızca küçük bir katkı yapar.
+ *
+ * Kalibrasyon: STANDARD_2026 senaryosunda sıralama
+ * ABD · Çin · Hindistan · Japonya · Almanya · Birleşik Krallık · Rusya ·
+ * Fransa · İspanya · İtalya · **Türkiye** olacak şekilde ayarlanmıştır.
+ * Değerleri değiştirirsen `src/engine/powerBalance2026.test.ts` kırılır —
+ * bu bilinçli bir uyarıdır; sıralama değişikliği testle birlikte yapılmalıdır.
+ */
+export const POWER_SCORE_WEIGHTS = {
+  /** Eyalet GSYH toplamı (st.gdp) başına puan. */
+  economy: 7.4,
+  /** Eyaletlere yapılmış ekonomi yatırımı başına puan. */
+  provinceInvestment: 1.4,
+  /** Ulusal kurum kademesi (6 kalıcı kurum) başına puan. */
+  nationalInvestment: 42,
+  /** Bina seviyesi başına puan. */
+  buildings: 4,
+  /** Ordu: asker/155 + insan gücü/1600 + alay limiti×1,8 çarpanı. */
+  army: 0.58,
+  /** Teknoloji: seviye, açılan teknoloji, aylık araştırma, avantaj kademeleri. */
+  tech: 0.78,
+  /** Medeniyet mirası kademeleri, aylık miras geliri ve reformlar. */
+  legacy: 0.58,
+  /** Prestij (kısmi: prestij hâlâ eyalet/bina sayısından beslenir). */
+  prestige: 0.15,
+  /** Başkent kademesi + sönümlemeli eyalet sayısı çarpanı. */
+  capital: 0.7,
+} as const;
+
+/**
  * Single source of truth for Global Power Rankings used by both the
  * top-left flag star badge and the World Power Rankings screen.
  */
@@ -327,43 +366,56 @@ export function computeWorldPowerRankings(
       const unlockedTechCount = (n.unlockedTechs || []).length;
       const enactedReformsCount = (n.enactedReforms || []).length;
 
-      // Multi-pillar Global Power Score:
-      // 1. Economy & Provincial Investments
+      // Multi-pillar Global Power Score (ağırlıklar: POWER_SCORE_WEIGHTS)
+      // 1. Economy — eyalet GSYH toplamı + eyalet ekonomi yatırımları.
+      //    NOT: Eski sürüm `econSum.totalEconomy` kullanıyordu; o değer her
+      //    eyalet için en az 8 puan tabanı eklediği için eyalet sayısını
+      //    ödüllendiriyordu (bkz. economySourcesSummary). GSYH toplamı,
+      //    ülke toplamına normalize edilmiş paylardan geldiği için dürüst ölçü.
       const economyScore = Math.round(
-        econSum.totalEconomy * 2.1 + st.totalProvinceEconomyInvested * 1.4
+        st.gdp * POWER_SCORE_WEIGHTS.economy +
+          st.totalProvinceEconomyInvested * POWER_SCORE_WEIGHTS.provinceInvestment
       );
       // 2. All 6 Permanent National Institutions
-      const investmentScore = Math.round(totalNationalInvestmentTiers * 42);
+      const investmentScore = Math.round(
+        totalNationalInvestmentTiers * POWER_SCORE_WEIGHTS.nationalInvestment
+      );
       // 3. Constructed Infrastructure (all building levels built across provinces)
       const buildingsScore = Math.round(
-        st.totalBuildings * 16 + Math.sqrt(st.totalBuildings) * 18
+        st.totalBuildings * POWER_SCORE_WEIGHTS.buildings
       );
       // 4. Standing Army, Reserve Manpower & Regiment Limit
       const armyScore = Math.round(
-        st.army / 155 + (n.manpower || 0) / 1600 + regStats.regimentLimit * 1.8
+        (st.army / 155 + (n.manpower || 0) / 1600 + regStats.regimentLimit * 1.8) *
+          POWER_SCORE_WEIGHTS.army
       );
       // 5. Technology Level, Unlocked Research, Monthly Research Output & Tech Advantage Points
       const techScore = Math.round(
-        metrics.techLevel * 135 +
+        (metrics.techLevel * 135 +
           unlockedTechCount * 22 +
           researchProfile.effectiveMonthlyResearch * 2.2 +
           advMods.totalSpentTiers * 52 +
-          Math.max(0, n.startingResearchCapBonus ?? 0) * 4.5
+          Math.max(0, n.startingResearchCapBonus ?? 0) * 4.5) *
+          POWER_SCORE_WEIGHTS.tech
       );
       // 6. Civilization Legacies, Monthly Legacy Income & State Reforms
       const legacyScore = Math.round(
-        legMods.totalUnlockedLegacyTiers * 68 +
+        (legMods.totalUnlockedLegacyTiers * 68 +
           legBreak.totalMonthlyLegacy * 45 +
-          enactedReformsCount * 32
+          enactedReformsCount * 32) *
+          POWER_SCORE_WEIGHTS.legacy
       );
       // 7. Prestige
-      const prestigeScore = Math.round(metrics.prestige * 1.0);
+      const prestigeScore = Math.round(
+        metrics.prestige * POWER_SCORE_WEIGHTS.prestige
+      );
       // 8. Capital Tier & Dampened Territory Count
       const dampedTerritoryScore =
-        Math.min(24, st.effectiveProvs) * 34 +
-        Math.sqrt(Math.max(0, st.effectiveProvs - 24)) * 90;
+        Math.min(24, st.effectiveProvs) * 10 +
+        Math.sqrt(Math.max(0, st.effectiveProvs - 24)) * 26;
       const capitalTerritoryScore = Math.round(
-        metrics.capitalLevel * 100 + dampedTerritoryScore
+        (metrics.capitalLevel * 45 + dampedTerritoryScore) *
+          POWER_SCORE_WEIGHTS.capital
       );
 
       const score =

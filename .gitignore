@@ -13,3 +13,8 @@ dev-dist/
 playwright-report/
 test-results/
 
+
+artifacts/
+
+# Chromium (npm run setup:chromium ile uretilir, ~230 MB - git'e girmez)
+.chromium/

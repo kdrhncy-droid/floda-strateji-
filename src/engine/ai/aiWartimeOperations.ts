@@ -30,6 +30,7 @@ import {
   AI_PERSONALITY_META,
   resolveNationAiPersonality,
 } from '../seasonSupplyAndAiProfile';
+import { AI_WARTIME_TREASURY_FLOOR } from './aiInvestmentPriority';
 import { isTerritoryCoastal } from '../worldBuilder';
 import { AI_ARMY_SOFT_TARGET, countAiLandArmies, isSimpleAiStack } from './armyConsolidation';
 import { deductFromProvinceOwnArmy } from '../core/separateArmiesHelpers';
@@ -496,8 +497,13 @@ export function evaluateWartimeAiOperations(params: {
           100,
           calculateRecruitGoldCost('MIXED', 1000, actorNation)
         );
+        // Savaşta da hazineyi sıfırlamayalım: acil bina/araştırma için küçük bir taban kalır.
+        const wartimeSpendable = Math.max(
+          0,
+          actorNation.treasury - AI_WARTIME_TREASURY_FLOOR
+        );
         const maxAffordableByGold =
-          Math.floor(((actorNation.treasury / costPer1k) * 1000) / 500) * 500;
+          Math.floor(((wartimeSpendable / costPer1k) * 1000) / 500) * 500;
         const levyTroops = Math.min(targetBatch, maxAffordableByGold);
         const goldCost =
           levyTroops >= 1000
