@@ -5,6 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
+    "setup:chromium": "node scripts/setup-chromium.mjs",
+    "shots": "node scripts/screenshot-app.mjs",
+    "shots:gameplay": "node scripts/screenshot-gameplay.mjs",
     "start": "tsx server.ts",
     "build": "vite build",
     "preview": "vite preview",

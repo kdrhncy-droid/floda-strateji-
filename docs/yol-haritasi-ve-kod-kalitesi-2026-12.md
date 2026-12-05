@@ -345,3 +345,61 @@ Uyarı: iki koşu farklı savaşlara girdiği için mutlak sayılar birebir kar�
 Ana orduya yürüyen eyaletler boşalır (AoH3 mantığı). Savaş sınırındaki eyalette `AI_FRONTLINE_STAY_BEHIND`
 kadar koruma bırakılır, ama barışta sınır eyaletleri de boşalabilir. Bu değer yükseltilirse savunma
 güçlenir, ordu toplanması yavaşlar.
+
+
+---
+
+## 13. Chromium artık deponun içinde (5 Aralık 2026)
+
+Önceki turda "bu ortamda tarayıcı imkânsız" demiştim: `cdn.playwright.dev` ve
+`storage.googleapis.com` TLS'te kesiliyor, `apt` depoları kapalı, sistemde hiç font ve `libnss3`
+yok. **Bu doğruydu ama eksikti:** `npm registry` açık ve `@sparticuz/chromium` paketi Chromium
+binary'sini brotli sıkıştırılmış olarak *paketin içinde* taşıyor. Yani indirme sunucusuna değil,
+npm'e ihtiyaç var.
+
+### 13.1 Kurulum (tek komut)
+
+```bash
+npm run setup:chromium
+```
+
+Yaptıkları:
+1. `@sparticuz/chromium` + `puppeteer-core` yoksa `npm install --no-save` ile kurar (registry'den).
+2. `chromium.br` → `.chromium/chromium` (217 MB, çalıştırılabilir, **Chromium 158**).
+3. `al2023.tar.br` → `.chromium/lib/` — Debian'da eksik olan `libnss3 / libnspr4 / libnssutil3`
+   buradan geliyor (`LD_LIBRARY_PATH` ile veriliyor).
+4. `fonts.tar.br` → `.chromium/fonts/` + fontconfig alias dosyası.
+5. `swiftshader.tar.br` → `.chromium/swiftshader/` (yazılım WebGL; WebGL2 işleri için).
+
+`.chromium/` toplam **229 MB** ve `.gitignore`'da: binary depo *klasöründe* duruyor, git geçmişine
+girmiyor (GitHub 100 MB üzeri dosyayı reddeder). Kurulum betiği commit'li olduğu için her makinede
+tek komutla yeniden üretilebilir.
+
+### 13.2 Ekran görüntüsü araçları
+
+| Komut | Ne yapar |
+| --- | --- |
+| `npm run shots` | Verilen URL'den tek kare (`--url --out --w --h --wait --click --full`) |
+| `npm run shots:gameplay` | Başlık menüsü → Yeni Sefer → Sefere Başla → harita + uzak görünüm |
+
+Çıktılar `artifacts/shots/` altında. Örnekler:
+
+```bash
+node scripts/screenshot-app.mjs --out=artifacts/shots/ui.png --w=1600 --h=900 --wait=8000
+npm run shots:gameplay
+node scripts/screenshot-gameplay.mjs --nation=Osmanlı --wait=30000
+```
+
+### 13.3 Font hilesi (yalnızca ekran görüntüsü ortamı için)
+
+Oyun `Cinzel`, `Plus Jakarta Sans`, `JetBrains Mono` fontlarını Google Fonts'tan çekiyor; bu ortamda
+Google kapalı ve sistemde hiç font yok → arayüzdeki **tüm yazılar görünmez** oluyordu (menü sadece
+ikonlarla çiziliyordu). `setup:chromium`, paketten gelen Open Sans'ı bu üç aileye alias'lıyor.
+Bu sadece ekran görüntüsü ortamı içindir; oyuncunun tarayıcısında fontlar normal yükleniyor.
+
+### 13.4 Bununla ilk kez ne gördük
+
+- Harita gerçekten çiziliyor: 1440 senaryosu, eyalet sınırları, ülke isimleri, HUD, mini harita.
+- **Kış sisi doğrulandı:** 9 Ocak 1440 karesinde kar örtüsü Sibirya/Rusya üzerinde beyaz lekeler
+  hâlinde duruyor; kıyıyla ilişkisi yok ve ülke renklerini yıkıyor (§4'teki teşhis doğru).
+- Başlık menüsü ve yeni sefer ekranı okunaklı; metin sadeleştirme işi için somut bir taban var.
