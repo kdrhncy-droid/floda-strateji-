@@ -6,15 +6,21 @@ import {
   boxesCollide,
   buildWarEnemySet,
   computeMapUnitScale,
+  computeWorldLockedCityLabelStyle,
   formatProvinceMapLabel,
   formatTroopBadgeNumber,
   getArmyVisibilityZoomThresholds,
   getMapLabelThresholds,
   sanitizeCityLabelName,
+  shouldRenderCapitalFlag,
   shouldRenderConstructionBadgeOnMap,
   shouldRenderProductionQueueBadge,
   shouldRenderProvinceLabel,
 } from './mapLabelPolicy';
+import {
+  computeNationCapitalFlagLayouts,
+  resolvePlacedNationCapitalFlags,
+} from './nationCapitalFlagRenderer';
 import type { ActiveWar } from '../../types/game';
 
 test('formatTroopBadgeNumber formats zero, small garrisons, and thousands accurately', () => {
@@ -38,6 +44,12 @@ test('getMapLabelThresholds orders COMPACT > BALANCED > DETAILED and mobile > de
   assert.ok(balancedMob.capitalNameMinZoom > balancedDesk.capitalNameMinZoom);
   assert.ok(balancedDesk.districtNameMinZoom > balancedDesk.provinceNameMinZoom);
   assert.ok(balancedDesk.provinceNameMinZoom > balancedDesk.capitalNameMinZoom);
+  assert.equal(balancedDesk.capitalFlagMaxZoom, balancedDesk.capitalNameMinZoom);
+  assert.ok(
+    balancedDesk.nationNameMaxZoom < balancedDesk.capitalFlagMaxZoom,
+    'Country names must appear further out than where city names vanish and capital flags appear'
+  );
+  assert.ok(balancedDesk.capitalFlagMinZoom < balancedDesk.nationNameMaxZoom);
 });
 
 test('getArmyVisibilityZoomThresholds reveals armies earlier in MILITARY lens than POLITICAL lens', () => {
@@ -91,14 +103,114 @@ test('sanitizeCityLabelName and formatProvinceMapLabel strip dynasty suffixes an
   assert.ok(overviewTruncated.lines[0].endsWith('…'));
 });
 
-test('shouldRenderProvinceLabel always renders selected and gates tiers by zoom', () => {
+test('shouldRenderProvinceLabel and shouldRenderCapitalFlag implement 4-stage zoom-out progression', () => {
   const th = getMapLabelThresholds('BALANCED', false);
+  // Selected province is always labelled regardless of zoom
   assert.equal(shouldRenderProvinceLabel('district', 1.0, th, true), true);
-  assert.equal(shouldRenderProvinceLabel('capital', 4.26, th, false), true);
-  assert.equal(shouldRenderProvinceLabel('city', 4.26, th, false), false);
-  assert.equal(shouldRenderProvinceLabel('city', 4.31, th, false), true);
-  assert.equal(shouldRenderProvinceLabel('district', 4.31, th, false), false);
-  assert.equal(shouldRenderProvinceLabel('district', 4.36, th, false), true);
+
+  // Close zoom: districts, cities, and capitals all visible; capital flags OFF
+  assert.equal(shouldRenderProvinceLabel('district', th.districtNameMinZoom + 0.05, th, false), true);
+  assert.equal(shouldRenderProvinceLabel('city', th.districtNameMinZoom + 0.05, th, false), true);
+  assert.equal(shouldRenderProvinceLabel('capital', th.districtNameMinZoom + 0.05, th, false), true);
+  assert.equal(shouldRenderCapitalFlag(th.districtNameMinZoom + 0.05, th), false);
+
+  // Early zoom-out: districts vanish first, then major cities, then capital names
+  assert.equal(shouldRenderProvinceLabel('district', th.provinceNameMinZoom + 0.05, th, false), false);
+  assert.equal(shouldRenderProvinceLabel('city', th.provinceNameMinZoom + 0.05, th, false), true);
+  assert.equal(shouldRenderProvinceLabel('city', th.capitalNameMinZoom + 0.05, th, false), false);
+  assert.equal(shouldRenderProvinceLabel('capital', th.capitalNameMinZoom + 0.05, th, false), true);
+  assert.equal(shouldRenderCapitalFlag(th.capitalNameMinZoom + 0.05, th), false);
+
+  // Mid zoom-out band (city names gone, before country names take over): capital flags ON, city names OFF
+  const midBandZoom = (th.nationNameMaxZoom + th.capitalNameMinZoom) * 0.5;
+  assert.equal(shouldRenderProvinceLabel('capital', midBandZoom, th, false), false);
+  assert.equal(shouldRenderCapitalFlag(midBandZoom, th), true);
+  assert.ok(midBandZoom >= th.nationNameMaxZoom, 'Country names must still be hidden in the mid capital-flag band');
+
+  // Further zoom-out: capital flags disappear completely so ONLY country names remain
+  assert.equal(shouldRenderCapitalFlag(th.capitalFlagMinZoom - 0.05, th), false);
+  assert.equal(shouldRenderCapitalFlag(2.45, th), false);
+  assert.equal(shouldRenderCapitalFlag(1.4, th), false);
+});
+
+test('computeNationCapitalFlagLayouts anchors every living country capital and prioritizes player first', async () => {
+  const { geoNaturalEarth1 } = await import('d3-geo');
+  const projection = geoNaturalEarth1().scale(220).translate([500, 300]);
+  const nations = {
+    TUR: { id: 'TUR', name: 'Osmanlı', color: '#b91c1c', flagCode: 'TR', capitalTerritoryId: 'P_IST' },
+    VEN: { id: 'VEN', name: 'Venedik', color: '#2563eb', flagCode: 'IT', capitalTerritoryId: 'P_VEN' },
+    DEAD: { id: 'DEAD', name: 'Yok', color: '#000', flagCode: 'XX', capitalTerritoryId: 'P_NONE' },
+  } as unknown as Record<string, import('../../types/game').Nation>;
+  const territories = {
+    P_IST: { id: 'P_IST', name: 'İstanbul', ownerId: 'TUR', isCapital: true, centroid: [28.97, 41.01], neighbors: [] },
+    P_VEN: { id: 'P_VEN', name: 'Venedik', ownerId: 'VEN', isCapital: true, centroid: [12.33, 45.44], neighbors: [] },
+    P_VEN2: { id: 'P_VEN2', name: 'Padova', ownerId: 'VEN', isCapital: false, centroid: [11.88, 45.41], neighbors: [] },
+  } as unknown as Record<string, import('../../types/game').Territory>;
+
+  const layouts = computeNationCapitalFlagLayouts({
+    territories,
+    nations,
+    projection,
+    playerNationId: 'TUR',
+  });
+  assert.equal(layouts.length, 2, 'Only living nations receive capital flags');
+  assert.equal(layouts[0].nationId, 'TUR', 'Player nation capital flag must be prioritized first');
+  assert.equal(layouts[0].capitalTerritoryId, 'P_IST');
+  assert.equal(layouts[1].nationId, 'VEN');
+  assert.equal(layouts[1].capitalTerritoryId, 'P_VEN');
+  assert.equal(layouts[1].coreCount, 2);
+
+  // Pan-invariant placement depends strictly on zoomK (never on viewport pan offsets)
+  const placedA = resolvePlacedNationCapitalFlags({
+    layouts,
+    zoomK: 4.1,
+    flagW: 12,
+    flagH: 8,
+  });
+  const placedB = resolvePlacedNationCapitalFlags({
+    layouts,
+    zoomK: 4.1,
+    flagW: 12,
+    flagH: 8,
+  });
+  assert.deepEqual(
+    placedA.map((p) => p.layout.nationId),
+    placedB.map((p) => p.layout.nationId)
+  );
+  assert.deepEqual(
+    placedA.map((p) => p.layout.nationId),
+    ['TUR', 'VEN']
+  );
+
+  // Oversized province city labels stay capped to refined readable sizes
+  const hugeCityStyle = computeWorldLockedCityLabelStyle({
+    rawName: 'Konya',
+    isCapital: false,
+    isDistrictTier: false,
+    isSelected: false,
+    zoomK: 14.0,
+    isMobileViewport: false,
+    mapLabelScaleMultiplier: 1.0,
+    worldBounds: { width: 80, height: 60 },
+  });
+  assert.ok(
+    hugeCityStyle.fontSize <= 13.0,
+    `Expected oversized city fontSize <= 13.0, got ${hugeCityStyle.fontSize}`
+  );
+  const hugeCapitalStyle = computeWorldLockedCityLabelStyle({
+    rawName: 'Kostantiniyye',
+    isCapital: true,
+    isDistrictTier: false,
+    isSelected: false,
+    zoomK: 14.0,
+    isMobileViewport: false,
+    mapLabelScaleMultiplier: 1.0,
+    worldBounds: { width: 80, height: 60 },
+  });
+  assert.ok(
+    hugeCapitalStyle.fontSize <= 14.5,
+    `Expected oversized capital fontSize <= 14.5, got ${hugeCapitalStyle.fontSize}`
+  );
 });
 
 test('boxesCollide and buildWarEnemySet detect overlaps and enemy nations accurately', () => {
@@ -344,6 +456,10 @@ test('computePolygonPoleOfInaccessibility finds thickest interior lobe of L-shap
   assert.equal(clearedRes.namePlaced, true, 'Province with vertical polygon room clears higher-priority neighbor');
   assert.equal(drawnCoords.length, 1);
   assert.equal(drawnCoords[0].x, 300, 'Province name must never drift horizontally off its Polylabel sx');
+  assert.ok(
+    fakeCtx.fillStyle === '#05070B' || fakeCtx.fillStyle === '#0D1117',
+    `Expected black cartographic ink fill for city names, got ${String(fakeCtx.fillStyle)}`
+  );
   assert.ok(
     clearedRes.placedNameBox !== null &&
       (clearedRes.placedNameBox.y1 >= 204 || clearedRes.placedNameBox.y2 <= 192),

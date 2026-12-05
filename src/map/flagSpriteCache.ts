@@ -1,63 +1,132 @@
 import { drawNationFlagOnCanvas } from './nationFlagRenderer';
 
-const MAX_FLAG_SPRITE_ENTRIES = 512;
+const ATLAS_WIDTH = 1024;
+const ATLAS_HEIGHT = 512;
+const ATLAS_PAD = 2;
 const SPRITE_SCALE = 2;
 
-const spriteCache = new Map<string, HTMLCanvasElement>();
+interface FlagAtlasSlot {
+  sx: number;
+  sy: number;
+  sw: number;
+  sh: number;
+}
+
+let atlasCanvas: HTMLCanvasElement | null = null;
+let atlasCtx: CanvasRenderingContext2D | null = null;
+let cursorX = ATLAS_PAD;
+let cursorY = ATLAS_PAD;
+let rowHeight = 0;
+
+const spriteSlots = new Map<string, FlagAtlasSlot>();
 let cacheHits = 0;
 let cacheMisses = 0;
 
 function canCreateOffscreenSprite(): boolean {
-  return typeof document !== 'undefined' && typeof document.createElement === 'function';
+  return (
+    typeof document !== 'undefined' &&
+    typeof document.createElement === 'function'
+  );
 }
 
-function getOrCreateFlagSprite(
+function ensureAtlasContext(): CanvasRenderingContext2D | null {
+  if (!canCreateOffscreenSprite()) return null;
+  if (atlasCanvas && atlasCtx) return atlasCtx;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = ATLAS_WIDTH;
+  canvas.height = ATLAS_HEIGHT;
+  const ctx = canvas.getContext('2d');
+  if (!ctx || typeof ctx.scale !== 'function') return null;
+
+  atlasCanvas = canvas;
+  atlasCtx = ctx;
+  cursorX = ATLAS_PAD;
+  cursorY = ATLAS_PAD;
+  rowHeight = 0;
+  return atlasCtx;
+}
+
+function resetAtlasSurface(): void {
+  spriteSlots.clear();
+  cursorX = ATLAS_PAD;
+  cursorY = ATLAS_PAD;
+  rowHeight = 0;
+  if (atlasCtx) {
+    atlasCtx.setTransform(1, 0, 0, 1, 0, 0);
+    atlasCtx.clearRect(0, 0, ATLAS_WIDTH, ATLAS_HEIGHT);
+  }
+}
+
+const CANONICAL_FLAG_W = 24;
+const CANONICAL_FLAG_H = 16;
+
+function getOrAllocateFlagSlot(
   nationId: string,
   flagCode: string,
-  baseColor: string,
-  w: number,
-  h: number
-): HTMLCanvasElement | null {
-  if (!canCreateOffscreenSprite()) return null;
+  baseColor: string
+): FlagAtlasSlot | null {
+  const ctx = ensureAtlasContext();
+  if (!ctx || !atlasCanvas) return null;
 
-  const rw = Math.max(1, Math.round(w));
-  const rh = Math.max(1, Math.round(h));
-  const key = `${nationId}|${flagCode}|${baseColor}|${rw}x${rh}`;
+  const sw = CANONICAL_FLAG_W * SPRITE_SCALE;
+  const sh = CANONICAL_FLAG_H * SPRITE_SCALE;
 
-  const existing = spriteCache.get(key);
+  // One canonical high-res slot per unique nation flag -> 1024x512 holds 300 flags permanently
+  // and never overflows/resets mid-frame during smooth zooming or panning.
+  const key = `${nationId}|${flagCode}|${baseColor}`;
+  const existing = spriteSlots.get(key);
   if (existing) {
     cacheHits += 1;
-    // Refresh insertion order for lightweight LRU eviction
-    spriteCache.delete(key);
-    spriteCache.set(key, existing);
     return existing;
   }
 
-  const offscreen = document.createElement('canvas');
-  offscreen.width = rw * SPRITE_SCALE;
-  offscreen.height = rh * SPRITE_SCALE;
-  const offCtx = offscreen.getContext('2d');
-  if (!offCtx) return null;
+  // Shelf-pack into the single 1024x512 atlas canvas (1 GPU texture, <=2 MB VRAM total!)
+  if (cursorX + sw + ATLAS_PAD > ATLAS_WIDTH) {
+    cursorX = ATLAS_PAD;
+    cursorY += rowHeight + ATLAS_PAD;
+    rowHeight = 0;
+  }
+  if (cursorY + sh + ATLAS_PAD > ATLAS_HEIGHT) {
+    // Graceful direct fallback instead of clearing the atlas mid-frame
+    return null;
+  }
 
-  // Verify real 2D canvas blit support (skip caching under stubbed test contexts)
-  if (typeof offCtx.scale !== 'function') return null;
+  const sx = cursorX;
+  const sy = cursorY;
+  cursorX += sw + ATLAS_PAD;
+  if (sh > rowHeight) rowHeight = sh;
 
   cacheMisses += 1;
-  offCtx.scale(SPRITE_SCALE, SPRITE_SCALE);
-  drawNationFlagOnCanvas(offCtx, 0, 0, rw, rh, nationId, flagCode, baseColor);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(sx, sy, sw, sh);
+  ctx.beginPath();
+  ctx.rect(sx, sy, sw, sh);
+  ctx.clip();
+  ctx.translate(sx, sy);
+  ctx.scale(SPRITE_SCALE, SPRITE_SCALE);
+  drawNationFlagOnCanvas(
+    ctx,
+    0,
+    0,
+    CANONICAL_FLAG_W,
+    CANONICAL_FLAG_H,
+    nationId,
+    flagCode,
+    baseColor
+  );
+  ctx.restore();
 
-  if (spriteCache.size >= MAX_FLAG_SPRITE_ENTRIES) {
-    const oldestKey = spriteCache.keys().next().value;
-    if (oldestKey !== undefined) {
-      spriteCache.delete(oldestKey);
-    }
-  }
-  spriteCache.set(key, offscreen);
-  return offscreen;
+  const slot: FlagAtlasSlot = { sx, sy, sw, sh };
+  spriteSlots.set(key, slot);
+  return slot;
 }
 
 /**
- * Draws a cached 2x-oversampled bitmap sprite of a nation's flag onto the target canvas.
+ * Draws a cached 2x-oversampled bitmap sprite of a nation's flag from a single
+ * shelf-packed sprite atlas canvas (prevents per-flag GPU backing-store bloat and
+ * avoids mid-frame atlas wipes while zooming or panning).
  * Falls back cleanly to direct vector drawing when offscreen canvases are unavailable.
  */
 export function drawCachedNationFlagOnCanvas(
@@ -71,9 +140,19 @@ export function drawCachedNationFlagOnCanvas(
   baseColor: string
 ): void {
   if (typeof ctx.drawImage === 'function') {
-    const sprite = getOrCreateFlagSprite(nationId, flagCode, baseColor, w, h);
-    if (sprite) {
-      ctx.drawImage(sprite, x, y, w, h);
+    const slot = getOrAllocateFlagSlot(nationId, flagCode, baseColor);
+    if (slot && atlasCanvas) {
+      ctx.drawImage(
+        atlasCanvas,
+        slot.sx,
+        slot.sy,
+        slot.sw,
+        slot.sh,
+        x,
+        y,
+        w,
+        h
+      );
       return;
     }
   }
@@ -81,7 +160,7 @@ export function drawCachedNationFlagOnCanvas(
 }
 
 export function clearFlagSpriteCache(): void {
-  spriteCache.clear();
+  resetAtlasSurface();
   cacheHits = 0;
   cacheMisses = 0;
 }
@@ -92,7 +171,7 @@ export function getFlagSpriteCacheStats(): {
   misses: number;
 } {
   return {
-    size: spriteCache.size,
+    size: spriteSlots.size,
     hits: cacheHits,
     misses: cacheMisses,
   };

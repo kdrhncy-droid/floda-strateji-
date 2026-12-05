@@ -1,0 +1,198 @@
+/**
+ * Shared procedural elevation, mountain-chain, arid-zone, and 2D FBM noise field
+ * used by both topographic relief and seasonal winter snow renderers.
+ */
+
+export interface MountainChainDef {
+  widthDeg: number;
+  height: number;
+  pts: ReadonlyArray<readonly [number, number]>;
+}
+
+export const WORLD_MOUNTAIN_CHAINS: readonly MountainChainDef[] = [
+  // Pontic / North Anatolian Mountains
+  { widthDeg: 1.9, height: 0.92, pts: [[31.2, 41.2], [35.5, 40.9], [39.6, 40.7], [42.4, 41.3]] },
+  // Taurus & Anti-Taurus -> Eastern Anatolia / Ararat
+  { widthDeg: 2.3, height: 0.98, pts: [[29.4, 36.8], [32.8, 37.0], [35.8, 37.7], [39.2, 39.1], [42.2, 39.5], [44.4, 39.7]] },
+  // Central-East Anatolian Highland bridge
+  { widthDeg: 2.8, height: 0.84, pts: [[36.5, 39.6], [39.8, 39.9], [43.5, 40.2]] },
+  // Greater Caucasus
+  { widthDeg: 2.1, height: 1.05, pts: [[39.2, 44.0], [42.8, 43.1], [45.8, 42.2], [48.6, 41.1]] },
+  // Zagros Mountains (Iran / Iraq frontier)
+  { widthDeg: 2.5, height: 0.95, pts: [[44.6, 37.2], [46.8, 34.8], [49.5, 32.4], [52.4, 29.8], [55.0, 28.2]] },
+  // Alborz / Elburz (Northern Iran)
+  { widthDeg: 1.8, height: 0.94, pts: [[48.8, 37.2], [51.8, 36.1], [54.8, 36.6], [57.8, 37.4]] },
+  // European Alps
+  { widthDeg: 2.2, height: 1.05, pts: [[5.8, 44.8], [7.8, 46.1], [10.4, 46.9], [13.4, 47.2], [15.8, 47.4]] },
+  // Dinaric Alps & Pindus (Balkans / Greece)
+  { widthDeg: 2.0, height: 0.88, pts: [[14.8, 45.2], [17.4, 43.6], [19.8, 42.1], [21.1, 40.2], [22.1, 38.6]] },
+  // Balkan / Stara Planina & Rhodope
+  { widthDeg: 1.9, height: 0.84, pts: [[22.6, 43.2], [24.8, 42.7], [27.2, 42.7]] },
+  // Carpathian Arc
+  { widthDeg: 2.2, height: 0.9, pts: [[18.4, 49.3], [21.5, 49.1], [24.6, 47.9], [26.2, 45.7], [24.2, 45.3], [22.2, 44.9]] },
+  // Pyrenees & Cantabrian
+  { widthDeg: 1.8, height: 0.9, pts: [[-6.5, 43.1], [-2.2, 42.9], [0.6, 42.7], [2.8, 42.4]] },
+  // Iberian Central / Sierra Nevada
+  { widthDeg: 1.9, height: 0.72, pts: [[-5.2, 40.4], [-2.5, 40.2], [-3.3, 37.1]] },
+  // Apennines (Italy)
+  { widthDeg: 1.5, height: 0.76, pts: [[9.4, 44.4], [11.8, 43.4], [13.6, 42.2], [15.8, 40.4]] },
+  // Atlas Mountains (Morocco / Algeria)
+  { widthDeg: 2.1, height: 0.82, pts: [[-8.4, 31.1], [-4.8, 32.4], [-1.2, 34.0], [3.5, 35.8], [7.2, 36.2]] },
+  // Scandinavian Mountains
+  { widthDeg: 3.2, height: 1.0, pts: [[6.4, 59.8], [9.6, 62.4], [13.8, 65.4], [18.2, 68.2], [22.5, 69.6]] },
+  // Ural Mountains
+  { widthDeg: 2.8, height: 0.88, pts: [[58.8, 52.2], [59.6, 56.8], [60.2, 61.5], [63.5, 65.8], [66.5, 67.8]] },
+  // Himalayas & Karakoram
+  { widthDeg: 3.4, height: 1.15, pts: [[73.2, 35.8], [77.5, 32.8], [82.5, 29.6], [88.5, 27.9], [94.8, 28.6]] },
+  // Hindu Kush & Pamirs
+  { widthDeg: 2.9, height: 1.05, pts: [[66.8, 34.4], [70.8, 36.2], [73.8, 38.6]] },
+  // Tian Shan & Altai
+  { widthDeg: 3.0, height: 0.98, pts: [[74.2, 41.2], [80.4, 42.4], [86.2, 43.6], [89.5, 48.6], [96.5, 47.2]] },
+  // Tibetan Plateau / Kunlun
+  { widthDeg: 4.5, height: 0.95, pts: [[79.0, 35.2], [86.5, 34.8], [94.5, 34.2], [100.5, 33.5]] },
+  // East Siberian / Verkhoyansk / Stanovoy
+  { widthDeg: 3.8, height: 0.95, pts: [[126.0, 56.0], [134.0, 60.5], [130.0, 66.5]] },
+  // Japanese Alps
+  { widthDeg: 1.6, height: 0.85, pts: [[136.8, 35.8], [138.4, 36.8], [140.2, 38.8], [142.5, 43.4]] },
+  // North American Rockies & Coast Ranges
+  { widthDeg: 3.8, height: 1.02, pts: [[-136.0, 60.5], [-124.5, 53.5], [-116.5, 48.0], [-110.5, 43.0], [-106.2, 38.5], [-105.5, 35.5]] },
+  // Appalachians
+  { widthDeg: 2.2, height: 0.72, pts: [[-83.5, 35.4], [-79.5, 38.4], [-75.5, 41.8], [-71.2, 44.6]] },
+  // South American Andes
+  { widthDeg: 2.6, height: 1.05, pts: [[-76.5, 2.0], [-76.0, -9.5], [-69.5, -18.0], [-69.8, -28.0], [-70.4, -36.0], [-72.2, -45.5], [-73.0, -51.5]] },
+];
+
+function hash2D(ix: number, iy: number): number {
+  let h = (Math.imul(ix, 374761393) + Math.imul(iy, 668265263)) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+}
+
+function valueNoise2D(x: number, y: number): number {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const fx = x - ix;
+  const fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uy = fy * fy * (3 - 2 * fy);
+
+  const a = hash2D(ix, iy);
+  const b = hash2D(ix + 1, iy);
+  const c = hash2D(ix, iy + 1);
+  const d = hash2D(ix + 1, iy + 1);
+
+  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+}
+
+export function fbm4(x: number, y: number): number {
+  let sum = 0;
+  let amp = 0.52;
+  let freq = 1;
+  for (let i = 0; i < 4; i++) {
+    sum += amp * valueNoise2D(x * freq, y * freq);
+    freq *= 2.07;
+    amp *= 0.5;
+  }
+  return sum;
+}
+
+function distSqToSegment(
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number
+): number {
+  const vx = bx - ax;
+  const vy = by - ay;
+  const wx = px - ax;
+  const wy = py - ay;
+  const lenSq = vx * vx + vy * vy;
+  let t = lenSq > 1e-6 ? (wx * vx + wy * vy) / lenSq : 0;
+  if (t < 0) t = 0;
+  else if (t > 1) t = 1;
+  const dx = px - (ax + t * vx);
+  const dy = py - (ay + t * vy);
+  return dx * dx + dy * dy;
+}
+
+interface PrecomputedMountainChain {
+  height: number;
+  maxR2: number;
+  invDecayDenom: number;
+  minLon: number;
+  maxLon: number;
+  minLat: number;
+  maxLat: number;
+  pts: ReadonlyArray<readonly [number, number]>;
+}
+
+const PRECOMPUTED_MOUNTAIN_CHAINS: readonly PrecomputedMountainChain[] =
+  WORLD_MOUNTAIN_CHAINS.map((chain) => {
+    let minLon = 180;
+    let maxLon = -180;
+    let minLat = 90;
+    let maxLat = -90;
+    for (let i = 0; i < chain.pts.length; i++) {
+      const p = chain.pts[i];
+      if (p[0] < minLon) minLon = p[0];
+      if (p[0] > maxLon) maxLon = p[0];
+      if (p[1] < minLat) minLat = p[1];
+      if (p[1] > maxLat) maxLat = p[1];
+    }
+    const w = chain.widthDeg;
+    const margin = w * 1.6;
+    return {
+      height: chain.height,
+      maxR2: w * w * 2.4,
+      invDecayDenom: 1 / (w * w * 0.85),
+      minLon: minLon - margin,
+      maxLon: maxLon + margin,
+      minLat: minLat - margin,
+      maxLat: maxLat + margin,
+      pts: chain.pts,
+    };
+  });
+
+export function sampleMountainElevation(lon: number, lat: number): number {
+  let maxElev = 0;
+  for (let c = 0; c < PRECOMPUTED_MOUNTAIN_CHAINS.length; c++) {
+    const chain = PRECOMPUTED_MOUNTAIN_CHAINS[c];
+    if (
+      lon < chain.minLon ||
+      lon > chain.maxLon ||
+      lat < chain.minLat ||
+      lat > chain.maxLat
+    ) {
+      continue;
+    }
+
+    const pts = chain.pts;
+    let bestD2 = Infinity;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const d2 = distSqToSegment(
+        lon,
+        lat,
+        pts[i][0],
+        pts[i][1],
+        pts[i + 1][0],
+        pts[i + 1][1]
+      );
+      if (d2 < bestD2) bestD2 = d2;
+    }
+    if (bestD2 < chain.maxR2) {
+      const falloff = Math.exp(-bestD2 * chain.invDecayDenom);
+      const e = falloff * chain.height;
+      if (e > maxElev) maxElev = e;
+    }
+  }
+  return maxElev;
+}
+
+export function isHotAridZone(lon: number, lat: number): boolean {
+  // Sahara, Arabian Peninsula, Thar & central Australian interior
+  if (lat >= 13 && lat <= 30.2 && lon >= -16 && lon <= 57) return true;
+  if (lat >= -29 && lat <= -19 && lon >= 118 && lon <= 142) return true;
+  return false;
+}

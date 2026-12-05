@@ -5,7 +5,14 @@ import {
   fbm4,
   isHotAridZone,
   sampleMountainElevation,
-} from './snowEffectRenderer';
+} from './terrainElevationField';
+import {
+  getOrBuildWorldLandMaskCanvas,
+  maskCanvasToWorldLand,
+  renderCoastalElevationShadow,
+} from './worldLandMaskCache';
+
+export { getOrBuildWorldLandMaskCanvas, renderCoastalElevationShadow };
 
 export interface WorldRiverDef {
   id: string;
@@ -337,6 +344,8 @@ interface CachedTerrainRelief {
   minY: number;
   spanW: number;
   spanH: number;
+  landMasked: boolean;
+  landMaskCanvas: HTMLCanvasElement | null;
 }
 
 let cachedRelief: CachedTerrainRelief | null = null;
@@ -349,10 +358,16 @@ function hashPixel(x: number, y: number): number {
 
 function getOrBuildTerrainRelief(
   dimsKey: string,
-  projection: GeoProjection
+  projection: GeoProjection,
+  paths?: Record<string, Path2D>
 ): CachedTerrainRelief | null {
   if (typeof document === 'undefined') return null;
-  if (cachedRelief && cachedRelief.key === dimsKey) {
+  const wantMasked = Boolean(paths);
+  if (
+    cachedRelief &&
+    cachedRelief.key === dimsKey &&
+    (!wantMasked || cachedRelief.landMasked)
+  ) {
     return cachedRelief;
   }
 
@@ -479,6 +494,20 @@ function getOrBuildTerrainRelief(
   multCtx.putImageData(multImg, 0, 0);
   hiCtx.putImageData(hiImg, 0, 0);
 
+  const landMaskCanvas = paths
+    ? maskCanvasToWorldLand({
+        targets: [multCtx, hiCtx],
+        dimsKey,
+        minX,
+        minY,
+        spanW,
+        spanH,
+        paths,
+        texW,
+        texH,
+      })
+    : null;
+
   cachedRelief = {
     key: dimsKey,
     multiplyCanvas: multCanvas,
@@ -487,35 +516,10 @@ function getOrBuildTerrainRelief(
     minY,
     spanW,
     spanH,
+    landMasked: Boolean(landMaskCanvas),
+    landMaskCanvas,
   };
   return cachedRelief;
-}
-
-/**
- * Renders the ocean-side embossed coastal shelf drop-shadow around continents
- * BEFORE land polygons fill, lifting continents cleanly off the ocean.
- */
-export function renderCoastalElevationShadow(params: {
-  ctx: CanvasRenderingContext2D;
-  landUnionPath: Path2D;
-  zoomK: number;
-}): void {
-  const { ctx, landUnionPath, zoomK } = params;
-  ctx.save();
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-
-  // Soft deep bathymetric drop-shadow hugging outer coastline
-  ctx.strokeStyle = 'rgba(4, 14, 28, 0.34)';
-  ctx.lineWidth = Math.min(11, 5.8 + Math.log2(Math.max(1, zoomK)) * 1.2) / zoomK;
-  ctx.stroke(landUnionPath);
-
-  // Secondary warm shallow-water coastal shelf glow
-  ctx.strokeStyle = 'rgba(130, 185, 210, 0.16)';
-  ctx.lineWidth = Math.min(5.5, 2.8 + Math.log2(Math.max(1, zoomK)) * 0.55) / zoomK;
-  ctx.stroke(landUnionPath);
-
-  ctx.restore();
 }
 
 /**
@@ -525,13 +529,15 @@ export function renderCoastalElevationShadow(params: {
 export function renderTopographicReliefOverlay(params: {
   ctx: CanvasRenderingContext2D;
   dimsKey: string;
-  landUnionPath: Path2D;
+  landUnionPath?: Path2D | null;
+  paths?: Record<string, Path2D>;
   projection: GeoProjection;
   mapMode: MapMode;
   zoomK: number;
+  skipClip?: boolean;
 }): void {
-  const { ctx, dimsKey, landUnionPath, projection, mapMode, zoomK } = params;
-  const relief = getOrBuildTerrainRelief(dimsKey, projection);
+  const { ctx, dimsKey, landUnionPath, paths, projection, mapMode, zoomK, skipClip } = params;
+  const relief = getOrBuildTerrainRelief(dimsKey, projection, paths);
   if (!relief) return;
 
   const isTerrainMode = mapMode === 'TERRAIN';
@@ -540,7 +546,9 @@ export function renderTopographicReliefOverlay(params: {
   const hiAlpha = isTerrainMode ? 0.56 : isPolitical ? 0.42 : 0.22;
 
   ctx.save();
-  ctx.clip(landUnionPath);
+  if (!skipClip && !relief.landMasked && landUnionPath) {
+    ctx.clip(landUnionPath);
+  }
   ctx.imageSmoothingEnabled = true;
 
   // 1. Multiply pass: sculpted mountain crevices, foothills, rolling elevation & warm parchment fiber
@@ -570,8 +578,18 @@ export function renderTopographicReliefOverlay(params: {
     const daylightLift = Math.min(0.085, ((zoomK - 2.2) / 3.8) * 0.085);
     ctx.globalCompositeOperation = 'screen';
     ctx.globalAlpha = daylightLift;
-    ctx.fillStyle = '#FFFDF5';
-    ctx.fillRect(relief.minX, relief.minY, relief.spanW, relief.spanH);
+    if (relief.landMasked && relief.landMaskCanvas) {
+      ctx.drawImage(
+        relief.landMaskCanvas,
+        relief.minX,
+        relief.minY,
+        relief.spanW,
+        relief.spanH
+      );
+    } else {
+      ctx.fillStyle = '#FFFDF5';
+      ctx.fillRect(relief.minX, relief.minY, relief.spanW, relief.spanH);
+    }
   }
 
   ctx.restore();

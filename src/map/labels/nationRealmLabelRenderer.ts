@@ -269,10 +269,11 @@ export function renderCachedNationRealmLabels(params: {
   layouts: NationRealmLabelLayout[];
   wars: ActiveWar[];
   playerNationId: string;
+  warEnemySet?: Set<string>;
   mapLabelDensity?: MapLabelDensityOption;
   mapLabelScaleMultiplier?: number;
   isMobileViewport?: boolean;
-}): void {
+}): PlacedBox[] {
   const {
     ctx,
     width,
@@ -281,6 +282,7 @@ export function renderCachedNationRealmLabels(params: {
     layouts,
     wars,
     playerNationId,
+    warEnemySet: precomputedWarEnemySet,
     mapLabelDensity = 'BALANCED',
     mapLabelScaleMultiplier = 1.0,
     isMobileViewport = width < 768 || height < 540,
@@ -288,10 +290,11 @@ export function renderCachedNationRealmLabels(params: {
 
   const labelThresholds = getMapLabelThresholds(mapLabelDensity, isMobileViewport);
   if (transform.k >= labelThresholds.nationNameMaxZoom || layouts.length === 0) {
-    return;
+    return [];
   }
 
-  const warEnemySet = buildWarEnemySet(wars, playerNationId);
+  const warEnemySet =
+    precomputedWarEnemySet ?? buildWarEnemySet(wars, playerNationId);
   const placedBoxes: PlacedBox[] = [];
 
   const fadeWindow = 0.25;
@@ -409,6 +412,7 @@ export function renderCachedNationRealmLabels(params: {
     ctx.fillText(displayLabel, 0, 0);
     ctx.restore();
   }
+  return placedBoxes;
 }
 
 /**

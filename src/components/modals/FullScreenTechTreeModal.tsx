@@ -24,8 +24,7 @@ import {
   estimateResearchCompletion,
   estimateTechRouteSummary,
 } from '../../engine/researchAndAdvantagesEngine';
-import { getTechArtwork } from '../drawers/techArtwork';
-import { getTechUnlockThumbnails } from '../drawers/techUnlockIcons';
+import { getTechCardArtwork } from '../drawers/techCardArtworkCatalog';
 import {
   BRANCH_CONFIGS,
   BRANCH_EMBLEM_MAP,
@@ -75,7 +74,7 @@ const MODAL_ZOOM_METRICS: Record<
     railW: 112,
     colW: 176,
     colGap: 34,
-    rowH: 78,
+    rowH: 88,
     rowGap: 12,
     branchGap: 20,
     titleCls: 'text-[10px]',
@@ -85,7 +84,7 @@ const MODAL_ZOOM_METRICS: Record<
     railW: 132,
     colW: 214,
     colGap: 44,
-    rowH: 92,
+    rowH: 106,
     rowGap: 14,
     branchGap: 24,
     titleCls: 'text-[11px]',
@@ -95,7 +94,7 @@ const MODAL_ZOOM_METRICS: Record<
     railW: 150,
     colW: 250,
     colGap: 52,
-    rowH: 108,
+    rowH: 124,
     rowGap: 16,
     branchGap: 28,
     titleCls: 'text-xs',
@@ -939,8 +938,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                     Math.round((currProg / Math.max(1, totalCost)) * 100)
                   );
               const isSelected = inspectedTech?.id === tech.id;
-              const artwork = getTechArtwork(tech.artKey, tech.branch);
-              const unlockThumbs = getTechUnlockThumbnails(tech, gameMode);
+              const artwork = getTechCardArtwork(tech);
 
               return (
                 <button
@@ -1068,56 +1066,40 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                     </span>
                   </div>
 
-                  {/* AoH3 Bottom Content: 2-3 Square Oil-Painting Unlock Thumbnails + Short Effect */}
-                  <div className="flex-1 px-2 py-1.5 flex items-center justify-between gap-2 min-h-0">
-                    <div className="flex items-center gap-1 shrink-0">
-                      {unlockThumbs.slice(0, 3).map((u) => (
-                        <div
-                          key={u.id}
-                          title={u.label}
-                          style={{ background: u.asset.fallbackGradient }}
-                          className={`rounded overflow-hidden border shrink-0 ${
-                            zoomLevel === 75
-                              ? 'w-7 h-7'
-                              : zoomLevel === 125
-                              ? 'w-10 h-10'
-                              : 'w-8 h-8'
-                          } ${
-                            isUnlocked || isActive || prereqMet
-                              ? 'border-[#caa15a]/45'
-                              : 'border-[#3d3226]'
-                          }`}
-                        >
-                          {!brokenArtworkIds[tech.id] && (
-                            <img
-                              src={u.asset.src}
-                              alt={u.label}
-                              loading="eager"
-                              decoding="sync"
-                              draggable={false}
-                              referrerPolicy="no-referrer"
-                              onError={() => markBroken(tech.id)}
-                              style={{
-                                objectPosition:
-                                  u.asset.objectPosition ?? artwork.objectPosition,
-                              }}
-                              className={`w-full h-full object-cover ${
-                                !prereqMet &&
-                                !isUnlocked &&
-                                !isActive &&
-                                !isInPreviewRoute &&
-                                queuePos === null
-                                  ? 'grayscale brightness-75'
-                                  : ''
-                              }`}
-                            />
-                          )}
-                        </div>
-                      ))}
-                    </div>
-
+                  {/* Single Large Full-Fit Technology Artwork + Crisp Bottom Effect Overlay */}
+                  <div
+                    className="relative flex-1 w-full min-h-0 overflow-hidden"
+                    style={{ background: artwork.fallbackGradient }}
+                  >
+                    {!brokenArtworkIds[tech.id] && (
+                      <img
+                        src={artwork.src}
+                        alt={tech.shortTitle ?? tech.name}
+                        loading="eager"
+                        decoding="sync"
+                        draggable={false}
+                        referrerPolicy="no-referrer"
+                        onError={() => markBroken(tech.id)}
+                        style={{
+                          objectPosition: artwork.objectPosition,
+                        }}
+                        className={`block w-full h-full object-cover ${
+                          !prereqMet &&
+                          !isUnlocked &&
+                          !isActive &&
+                          !isInPreviewRoute &&
+                          queuePos === null
+                            ? 'grayscale brightness-75'
+                            : ''
+                        }`}
+                      />
+                    )}
                     <div
-                      className={`${metrics.badgeCls} font-mono-num font-bold text-[#e0b86e] leading-tight text-right line-clamp-2 min-w-0 flex-1 overflow-hidden`}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-[#0c0906]/92 via-[#0c0906]/45 to-transparent"
+                    />
+                    <div
+                      className={`absolute inset-x-2 bottom-1.5 z-10 ${metrics.badgeCls} font-mono-num font-bold text-[#f3d48a] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] leading-tight text-right truncate`}
                     >
                       {formatShortTechBadge(tech)}
                     </div>
@@ -1150,18 +1132,12 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
             <div
               className="relative h-12 [@media(max-height:520px)]:h-10 shrink-0 overflow-hidden"
               style={{
-                background: getTechArtwork(
-                  inspectedTech.artKey,
-                  inspectedTech.branch
-                ).fallbackGradient,
+                background: getTechCardArtwork(inspectedTech).fallbackGradient,
               }}
             >
               {!brokenArtworkIds[inspectedTech.id] && (
                 <img
-                  src={
-                    getTechArtwork(inspectedTech.artKey, inspectedTech.branch)
-                      .src
-                  }
+                  src={getTechCardArtwork(inspectedTech).src}
                   alt={inspectedTech.name}
                   referrerPolicy="no-referrer"
                   onError={() => markBroken(inspectedTech.id)}

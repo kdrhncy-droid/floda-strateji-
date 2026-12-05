@@ -10,8 +10,12 @@ export interface PlacedBox {
 }
 
 export interface MapLabelThresholds {
-  /** Below this zoom only nation realm names are drawn (overview). */
+  /** Below this zoom country realm names appear (macro/continental overview). */
   nationNameMaxZoom: number;
+  /** Minimum zoom at which capital flags remain visible on the map. */
+  capitalFlagMinZoom: number;
+  /** Below this zoom (right after city/capital names vanish) every country's capital displays its nation flag. */
+  capitalFlagMaxZoom: number;
   /** Capitals (★) appear from here on. */
   capitalNameMinZoom: number;
   /** Major cities (Tier 2, legacy 448-map cities) appear from here on. */
@@ -116,7 +120,7 @@ export function getArmyVisibilityZoomThresholds(
 ): ArmyVisibilityZoomThresholds {
   if (mapMode === 'MILITARY') {
     const milMin = Math.max(
-      3.4,
+      2.6,
       Number((labelThresholds.nationNameMaxZoom - 0.35).toFixed(2))
     );
     return {
@@ -177,43 +181,67 @@ export function shouldRenderRecruitmentBadgeOnMap(
 }
 
 /**
- * Three-stage label LOD:
- *   1. Strategic Country Overview (`< nationNameMaxZoom`, up to ~4.25x desktop / 4.55x mobile) →
- *      Country realm names are prominently visible across all nations; armies & city clutter are hidden.
- *   2. Regional Tactical View (`>= capitalNameMinZoom` / `provinceNameMinZoom`) →
- *      Capitals, major cities, and armies appear cleanly only when zoomed in closer.
- *   3. Front / District View (`>= districtNameMinZoom`) →
- *      Sub-province districts appear.
+ * Four-stage zoom-out label LOD:
+ *   1. Close Tactical / District View (`>= districtNameMinZoom`) ->
+ *      All districts, cities, and capital names are visible.
+ *   2. Early Zoom-Out City Fade (`capitalNameMinZoom .. districtNameMinZoom`) ->
+ *      Districts vanish first, then cities, then capital names disappear early.
+ *   3. Regional Capital-Flag Band (`capitalFlagMinZoom .. capitalFlagMaxZoom`) ->
+ *      City names are gone; every country's capital displays its own compact nation flag.
+ *   4. Strategic Country Overview (`< capitalFlagMinZoom`) ->
+ *      Zoomed further out: capital flags fade away completely so ONLY country realm names remain.
  */
 export function getMapLabelThresholds(
   density: MapLabelDensityOption,
   isMobileViewport: boolean
 ): MapLabelThresholds {
   if (density === 'COMPACT') {
-    const capitalNameMinZoom = isMobileViewport ? 4.95 : 4.65;
+    const capitalNameMinZoom = isMobileViewport ? 5.6 : 5.3;
     return {
-      nationNameMaxZoom: capitalNameMinZoom,
+      nationNameMaxZoom: isMobileViewport ? 4.15 : 3.85,
+      capitalFlagMinZoom: isMobileViewport ? 3.8 : 3.5,
+      capitalFlagMaxZoom: capitalNameMinZoom,
       capitalNameMinZoom,
-      provinceNameMinZoom: isMobileViewport ? 5.0 : 4.7,
-      districtNameMinZoom: isMobileViewport ? 5.05 : 4.75,
+      provinceNameMinZoom: isMobileViewport ? 6.1 : 5.8,
+      districtNameMinZoom: isMobileViewport ? 6.9 : 6.6,
     };
   }
   if (density === 'DETAILED') {
-    const capitalNameMinZoom = isMobileViewport ? 4.15 : 3.85;
+    const capitalNameMinZoom = isMobileViewport ? 4.75 : 4.45;
     return {
-      nationNameMaxZoom: capitalNameMinZoom,
+      nationNameMaxZoom: isMobileViewport ? 3.45 : 3.15,
+      capitalFlagMinZoom: isMobileViewport ? 3.1 : 2.8,
+      capitalFlagMaxZoom: capitalNameMinZoom,
       capitalNameMinZoom,
-      provinceNameMinZoom: isMobileViewport ? 4.2 : 3.9,
-      districtNameMinZoom: isMobileViewport ? 4.25 : 3.95,
+      provinceNameMinZoom: isMobileViewport ? 5.25 : 4.95,
+      districtNameMinZoom: isMobileViewport ? 6.0 : 5.7,
     };
   }
-  const capitalNameMinZoom = isMobileViewport ? 4.55 : 4.25;
+  const capitalNameMinZoom = isMobileViewport ? 5.2 : 4.9;
   return {
-    nationNameMaxZoom: capitalNameMinZoom,
+    nationNameMaxZoom: isMobileViewport ? 3.8 : 3.5,
+    capitalFlagMinZoom: isMobileViewport ? 3.45 : 3.15,
+    capitalFlagMaxZoom: capitalNameMinZoom,
     capitalNameMinZoom,
-    provinceNameMinZoom: isMobileViewport ? 4.6 : 4.3,
-    districtNameMinZoom: isMobileViewport ? 4.65 : 4.35,
+    provinceNameMinZoom: isMobileViewport ? 5.7 : 5.4,
+    districtNameMinZoom: isMobileViewport ? 6.5 : 6.2,
   };
+}
+
+/**
+ * Pure LOD gate for per-country capital flags:
+ * Appears right as city/capital text labels vanish on zoom-out (`zoomK < capitalFlagMaxZoom`)
+ * and disappears completely on further zoom-out (`zoomK < capitalFlagMinZoom`) so only
+ * country realm names remain at strategic overview zoom.
+ */
+export function shouldRenderCapitalFlag(
+  zoomK: number,
+  thresholds: MapLabelThresholds
+): boolean {
+  return (
+    zoomK >= thresholds.capitalFlagMinZoom &&
+    zoomK < thresholds.capitalFlagMaxZoom
+  );
 }
 
 const DYNASTY_PREFIX_TO_CITY_MAP: Record<string, string> = {
@@ -360,8 +388,8 @@ export function computeWorldLockedCityLabelStyle(params: {
     4,
     lines.reduce((maxLen, ln) => Math.max(maxLen, ln.length), 0)
   );
-  const minTierWorld = isCapital ? 0.38 : isDistrictTier ? 0.25 : 0.3;
-  const maxTierWorld = isCapital ? 1.18 : isDistrictTier ? 0.88 : 1.04;
+  const minTierWorld = isCapital ? 0.3 : isDistrictTier ? 0.21 : 0.25;
+  const maxTierWorld = isCapital ? 0.72 : isDistrictTier ? 0.54 : 0.62;
 
   let baseWorldSize: number;
   if (
@@ -371,26 +399,30 @@ export function computeWorldLockedCityLabelStyle(params: {
     worldBounds.width > 0 &&
     worldBounds.height > 0
   ) {
-    // Fit strictly inside the territory's interior width/height so long city names
-    // (e.g. Konstantinopolis, Kırklareli, Diyarbakır) never spill across neighboring borders
-    const fitWidth = (worldBounds.width * 0.72) / (longestLineLen * 0.56);
-    const fitHeight = (worldBounds.height * 0.24) / Math.max(1, lines.length * 1.05);
-    const fitted = Math.min(fitWidth, fitHeight * 1.15);
+    // Fit strictly inside the territory's interior width/height so large provinces
+    // never render oversized city names and long names never spill across borders
+    const fitWidth = (worldBounds.width * 0.58) / (longestLineLen * 0.56);
+    const fitHeight = (worldBounds.height * 0.18) / Math.max(1, lines.length * 1.05);
+    const fitted = Math.min(fitWidth, fitHeight * 1.1);
     baseWorldSize = Math.max(minTierWorld, Math.min(maxTierWorld, fitted));
   } else {
-    baseWorldSize = isCapital ? 0.96 : isDistrictTier ? 0.68 : 0.82;
+    baseWorldSize = isCapital ? 0.66 : isDistrictTier ? 0.48 : 0.56;
   }
 
   const worldFontSize =
     baseWorldSize *
-    (isSelected ? 1.05 : 1.0) *
+    (isSelected ? 1.04 : 1.0) *
     (isMobileViewport ? 0.92 : 1.0) *
     mapLabelScaleMultiplier;
 
   const minLegibleScreenPx = isSelected ? 5.5 : 3.2;
-  const fontSize = Math.min(22, Math.max(minLegibleScreenPx, worldFontSize * safeK));
+  const maxLegibleScreenPx = isCapital ? 13.0 : isDistrictTier ? 10.5 : 11.5;
+  const fontSize = Math.min(
+    maxLegibleScreenPx,
+    Math.max(minLegibleScreenPx, worldFontSize * safeK)
+  );
   const lineHeight = fontSize * 1.14;
-  const strokeWidth = Math.max(0.75, Math.min(1.65, fontSize * 0.11));
+  const strokeWidth = Math.max(0.75, Math.min(1.65, fontSize * 0.12));
   const worldOffsetY = worldFontSize * (lines.length > 1 ? 0.34 : 0.2);
   const screenOffsetY = Math.max(fontSize * 0.18, worldOffsetY * safeK);
   const deOverlapScale = Math.max(0.75, safeK / 6.0);
@@ -426,7 +458,7 @@ export interface ResolvedProvinceLabelPlacement {
 export function resolveProvinceNameLabelPlacement(params: {
   ctx: CanvasRenderingContext2D;
   style: WorldLockedCityLabelStyle;
-  labelWeight: '400' | '500' | '600';
+  labelWeight: '400' | '500' | '600' | '700';
   sx: number;
   sy: number;
   zoomK: number;

@@ -174,8 +174,8 @@ export function renderCountryInnerBorderGlowPass(params: {
   } = params;
 
   ctx.save();
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
+  ctx.lineJoin = zoomK >= 3.0 ? 'round' : 'bevel';
+  ctx.lineCap = zoomK >= 3.0 ? 'round' : 'butt';
   const glowColorCache = new Map<string, string>();
   const getGlow = (base: string, lift: number) => {
     const key = `${base}|${lift}`;
@@ -215,15 +215,17 @@ export function renderCountryInnerBorderGlowPass(params: {
       ctx.save();
       ctx.clip(grp.clipPath);
       if (grp.intlPath) {
-        ctx.globalAlpha = 0.2;
+        ctx.globalAlpha = 0.22;
         ctx.strokeStyle = getGlow(grp.baseColor, 0.28);
         ctx.lineWidth = wideW;
         ctx.stroke(grp.intlPath);
 
-        ctx.globalAlpha = 0.36;
-        ctx.strokeStyle = getGlow(grp.baseColor, 0.42);
-        ctx.lineWidth = midW;
-        ctx.stroke(grp.intlPath);
+        if (zoomK > 2.2) {
+          ctx.globalAlpha = 0.36;
+          ctx.strokeStyle = getGlow(grp.baseColor, 0.42);
+          ctx.lineWidth = midW;
+          ctx.stroke(grp.intlPath);
+        }
 
         ctx.globalAlpha = 0.72;
         ctx.strokeStyle = getGlow(grp.baseColor, 0.56);

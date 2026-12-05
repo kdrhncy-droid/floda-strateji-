@@ -5,6 +5,17 @@ import {
 } from '../engine/seasonalWeatherEngine';
 import { GraphicsQualityOption } from '../engine/gameSettings';
 import { GameModeId, Territory } from '../types/game';
+import { getOrBuildWorldLandMaskCanvas } from './worldLandMaskCache';
+import {
+  fbm4,
+  isHotAridZone,
+  MountainChainDef,
+  sampleMountainElevation,
+  WORLD_MOUNTAIN_CHAINS,
+} from './terrainElevationField';
+
+export type { MountainChainDef };
+export { fbm4, isHotAridZone, sampleMountainElevation, WORLD_MOUNTAIN_CHAINS };
 
 interface SnowflakeSeed {
   u: number;
@@ -23,182 +34,6 @@ const FLAKE_POOL_SIZE = 78;
 let cachedFlakeSeeds: SnowflakeSeed[] | null = null;
 let cachedSoftFlakeSprite: HTMLCanvasElement | null = null;
 let cachedCrystalFlakeSprite: HTMLCanvasElement | null = null;
-
-/**
- * Major real-world mountain chains ([lon, lat] polylines + ridge width in degrees + peak weight)
- * producing authentic AoH3-style continuous mountain snow & relief across borders.
- */
-export interface MountainChainDef {
-  widthDeg: number;
-  height: number;
-  pts: ReadonlyArray<readonly [number, number]>;
-}
-
-export const WORLD_MOUNTAIN_CHAINS: readonly MountainChainDef[] = [
-  // Pontic / North Anatolian Mountains
-  { widthDeg: 1.9, height: 0.92, pts: [[31.2, 41.2], [35.5, 40.9], [39.6, 40.7], [42.4, 41.3]] },
-  // Taurus & Anti-Taurus -> Eastern Anatolia / Ararat
-  { widthDeg: 2.3, height: 0.98, pts: [[29.4, 36.8], [32.8, 37.0], [35.8, 37.7], [39.2, 39.1], [42.2, 39.5], [44.4, 39.7]] },
-  // Central-East Anatolian Highland bridge
-  { widthDeg: 2.8, height: 0.84, pts: [[36.5, 39.6], [39.8, 39.9], [43.5, 40.2]] },
-  // Greater Caucasus
-  { widthDeg: 2.1, height: 1.05, pts: [[39.2, 44.0], [42.8, 43.1], [45.8, 42.2], [48.6, 41.1]] },
-  // Zagros Mountains (Iran / Iraq frontier)
-  { widthDeg: 2.5, height: 0.95, pts: [[44.6, 37.2], [46.8, 34.8], [49.5, 32.4], [52.4, 29.8], [55.0, 28.2]] },
-  // Alborz / Elburz (Northern Iran)
-  { widthDeg: 1.8, height: 0.94, pts: [[48.8, 37.2], [51.8, 36.1], [54.8, 36.6], [57.8, 37.4]] },
-  // European Alps
-  { widthDeg: 2.2, height: 1.05, pts: [[5.8, 44.8], [7.8, 46.1], [10.4, 46.9], [13.4, 47.2], [15.8, 47.4]] },
-  // Dinaric Alps & Pindus (Balkans / Greece)
-  { widthDeg: 2.0, height: 0.88, pts: [[14.8, 45.2], [17.4, 43.6], [19.8, 42.1], [21.1, 40.2], [22.1, 38.6]] },
-  // Balkan / Stara Planina & Rhodope
-  { widthDeg: 1.9, height: 0.84, pts: [[22.6, 43.2], [24.8, 42.7], [27.2, 42.7]] },
-  // Carpathian Arc
-  { widthDeg: 2.2, height: 0.9, pts: [[18.4, 49.3], [21.5, 49.1], [24.6, 47.9], [26.2, 45.7], [24.2, 45.3], [22.2, 44.9]] },
-  // Pyrenees & Cantabrian
-  { widthDeg: 1.8, height: 0.9, pts: [[-6.5, 43.1], [-2.2, 42.9], [0.6, 42.7], [2.8, 42.4]] },
-  // Iberian Central / Sierra Nevada
-  { widthDeg: 1.9, height: 0.72, pts: [[-5.2, 40.4], [-2.5, 40.2], [-3.3, 37.1]] },
-  // Apennines (Italy)
-  { widthDeg: 1.5, height: 0.76, pts: [[9.4, 44.4], [11.8, 43.4], [13.6, 42.2], [15.8, 40.4]] },
-  // Atlas Mountains (Morocco / Algeria)
-  { widthDeg: 2.1, height: 0.82, pts: [[-8.4, 31.1], [-4.8, 32.4], [-1.2, 34.0], [3.5, 35.8], [7.2, 36.2]] },
-  // Scandinavian Mountains
-  { widthDeg: 3.2, height: 1.0, pts: [[6.4, 59.8], [9.6, 62.4], [13.8, 65.4], [18.2, 68.2], [22.5, 69.6]] },
-  // Ural Mountains
-  { widthDeg: 2.8, height: 0.88, pts: [[58.8, 52.2], [59.6, 56.8], [60.2, 61.5], [63.5, 65.8], [66.5, 67.8]] },
-  // Himalayas & Karakoram
-  { widthDeg: 3.4, height: 1.15, pts: [[73.2, 35.8], [77.5, 32.8], [82.5, 29.6], [88.5, 27.9], [94.8, 28.6]] },
-  // Hindu Kush & Pamirs
-  { widthDeg: 2.9, height: 1.05, pts: [[66.8, 34.4], [70.8, 36.2], [73.8, 38.6]] },
-  // Tian Shan & Altai
-  { widthDeg: 3.0, height: 0.98, pts: [[74.2, 41.2], [80.4, 42.4], [86.2, 43.6], [89.5, 48.6], [96.5, 47.2]] },
-  // Tibetan Plateau / Kunlun
-  { widthDeg: 4.5, height: 0.95, pts: [[79.0, 35.2], [86.5, 34.8], [94.5, 34.2], [100.5, 33.5]] },
-  // East Siberian / Verkhoyansk / Stanovoy
-  { widthDeg: 3.8, height: 0.95, pts: [[126.0, 56.0], [134.0, 60.5], [130.0, 66.5]] },
-  // Japanese Alps
-  { widthDeg: 1.6, height: 0.85, pts: [[136.8, 35.8], [138.4, 36.8], [140.2, 38.8], [142.5, 43.4]] },
-  // North American Rockies & Coast Ranges
-  { widthDeg: 3.8, height: 1.02, pts: [[-136.0, 60.5], [-124.5, 53.5], [-116.5, 48.0], [-110.5, 43.0], [-106.2, 38.5], [-105.5, 35.5]] },
-  // Appalachians
-  { widthDeg: 2.2, height: 0.72, pts: [[-83.5, 35.4], [-79.5, 38.4], [-75.5, 41.8], [-71.2, 44.6]] },
-  // South American Andes
-  { widthDeg: 2.6, height: 1.05, pts: [[-76.5, 2.0], [-76.0, -9.5], [-69.5, -18.0], [-69.8, -28.0], [-70.4, -36.0], [-72.2, -45.5], [-73.0, -51.5]] },
-];
-
-function hash2D(ix: number, iy: number): number {
-  let h = (Math.imul(ix, 374761393) + Math.imul(iy, 668265263)) >>> 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
-}
-
-function valueNoise2D(x: number, y: number): number {
-  const ix = Math.floor(x);
-  const iy = Math.floor(y);
-  const fx = x - ix;
-  const fy = y - iy;
-  const ux = fx * fx * (3 - 2 * fx);
-  const uy = fy * fy * (3 - 2 * fy);
-
-  const a = hash2D(ix, iy);
-  const b = hash2D(ix + 1, iy);
-  const c = hash2D(ix, iy + 1);
-  const d = hash2D(ix + 1, iy + 1);
-
-  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
-}
-
-export function fbm4(x: number, y: number): number {
-  let sum = 0;
-  let amp = 0.52;
-  let freq = 1;
-  for (let i = 0; i < 4; i++) {
-    sum += amp * valueNoise2D(x * freq, y * freq);
-    freq *= 2.07;
-    amp *= 0.5;
-  }
-  return sum;
-}
-
-function distSqToSegment(
-  px: number,
-  py: number,
-  ax: number,
-  ay: number,
-  bx: number,
-  by: number
-): number {
-  const vx = bx - ax;
-  const vy = by - ay;
-  const wx = px - ax;
-  const wy = py - ay;
-  const lenSq = vx * vx + vy * vy;
-  let t = lenSq > 1e-6 ? (wx * vx + wy * vy) / lenSq : 0;
-  if (t < 0) t = 0;
-  else if (t > 1) t = 1;
-  const dx = px - (ax + t * vx);
-  const dy = py - (ay + t * vy);
-  return dx * dx + dy * dy;
-}
-
-export function sampleMountainElevation(lon: number, lat: number): number {
-  let maxElev = 0;
-  for (let c = 0; c < WORLD_MOUNTAIN_CHAINS.length; c++) {
-    const chain = WORLD_MOUNTAIN_CHAINS[c];
-    const pts = chain.pts;
-    const w = chain.widthDeg;
-    const maxR2 = w * w * 2.4;
-
-    // Quick bounding-box reject
-    let minLon = 180;
-    let maxLon = -180;
-    let minLat = 90;
-    let maxLat = -90;
-    for (let i = 0; i < pts.length; i++) {
-      const p = pts[i];
-      if (p[0] < minLon) minLon = p[0];
-      if (p[0] > maxLon) maxLon = p[0];
-      if (p[1] < minLat) minLat = p[1];
-      if (p[1] > maxLat) maxLat = p[1];
-    }
-    const margin = w * 1.6;
-    if (
-      lon < minLon - margin ||
-      lon > maxLon + margin ||
-      lat < minLat - margin ||
-      lat > maxLat + margin
-    ) {
-      continue;
-    }
-
-    let bestD2 = Infinity;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const d2 = distSqToSegment(
-        lon,
-        lat,
-        pts[i][0],
-        pts[i][1],
-        pts[i + 1][0],
-        pts[i + 1][1]
-      );
-      if (d2 < bestD2) bestD2 = d2;
-    }
-    if (bestD2 < maxR2) {
-      const falloff = Math.exp(-bestD2 / (w * w * 0.85));
-      const e = falloff * chain.height;
-      if (e > maxElev) maxElev = e;
-    }
-  }
-  return maxElev;
-}
-
-export function isHotAridZone(lon: number, lat: number): boolean {
-  // Sahara, Arabian Peninsula, Thar & central Australian interior
-  if (lat >= 13 && lat <= 30.2 && lon >= -16 && lon <= 57) return true;
-  if (lat >= -29 && lat <= -19 && lon >= 118 && lon <= 142) return true;
-  return false;
-}
 
 /**
  * Seasonal snowfall intensity [0..1] for any geographic [lon, lat].
@@ -268,19 +103,23 @@ interface CachedSnowReliefLayer {
   minY: number;
   spanW: number;
   spanH: number;
+  landMasked: boolean;
 }
 
-let cachedSnowRelief: CachedSnowReliefLayer | null = null;
+const MAX_SNOW_RELIEF_CACHE_ENTRIES = 12;
+const snowReliefCache = new Map<string, CachedSnowReliefLayer>();
 
 function getOrBuildSnowReliefLayer(
   dimsKey: string,
   month: number,
-  projection: GeoProjection
+  projection: GeoProjection,
+  paths?: Record<string, Path2D>
 ): CachedSnowReliefLayer | null {
   if (typeof document === 'undefined') return null;
-  const cacheKey = `${dimsKey}:m${month}`;
-  if (cachedSnowRelief && cachedSnowRelief.key === cacheKey) {
-    return cachedSnowRelief;
+  const cacheKey = `${dimsKey}:m${month}:${paths ? 'm1' : 'm0'}`;
+  const existing = snowReliefCache.get(cacheKey);
+  if (existing) {
+    return existing;
   }
 
   const pLeft = projection([-180, 0]);
@@ -296,8 +135,9 @@ function getOrBuildSnowReliefLayer(
   const spanW = Math.max(1, maxX - minX);
   const spanH = Math.max(1, maxY - minY);
 
-  const texW = 960;
-  const texH = 480;
+  // 480x240 bilinear-smoothed topographic snow blanket (4x faster month switches, zero main-thread stutter)
+  const texW = 480;
+  const texH = 240;
   const canvas = document.createElement('canvas');
   canvas.width = texW;
   canvas.height = texH;
@@ -416,8 +256,43 @@ function getOrBuildSnowReliefLayer(
   }
 
   ctx.putImageData(img, 0, 0);
-  cachedSnowRelief = { key: cacheKey, canvas, minX, minY, spanW, spanH };
-  return cachedSnowRelief;
+
+  let landMasked = false;
+  if (paths) {
+    const landMask = getOrBuildWorldLandMaskCanvas({
+      dimsKey,
+      minX,
+      minY,
+      spanW,
+      spanH,
+      paths,
+      texW,
+      texH,
+    });
+    if (landMask) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-in';
+      ctx.drawImage(landMask, 0, 0, texW, texH);
+      ctx.restore();
+      landMasked = true;
+    }
+  }
+
+  const built: CachedSnowReliefLayer = {
+    key: cacheKey,
+    canvas,
+    minX,
+    minY,
+    spanW,
+    spanH,
+    landMasked,
+  };
+  if (snowReliefCache.size >= MAX_SNOW_RELIEF_CACHE_ENTRIES) {
+    const oldestKey = snowReliefCache.keys().next().value;
+    if (oldestKey !== undefined) snowReliefCache.delete(oldestKey);
+  }
+  snowReliefCache.set(cacheKey, built);
+  return built;
 }
 
 /**
@@ -427,27 +302,31 @@ function getOrBuildSnowReliefLayer(
 export function renderTopographicWinterBlanket(params: {
   ctx: CanvasRenderingContext2D;
   dimsKey: string;
-  landUnionPath: Path2D | null;
+  landUnionPath?: Path2D | null;
+  paths?: Record<string, Path2D>;
   projection: GeoProjection;
   tick: number;
   gameMode?: GameModeId;
   zoomK: number;
+  skipClip?: boolean;
 }): void {
-  const { ctx, dimsKey, landUnionPath, projection, tick, gameMode, zoomK } =
+  const { ctx, dimsKey, landUnionPath, paths, projection, tick, gameMode, zoomK, skipClip } =
     params;
-  if (!landUnionPath) return;
+  if (!landUnionPath && !paths && !skipClip) return;
   // Smoothly fade heavy ground blanket only at extreme tactical micro-zoom (> 8.5x)
   if (zoomK > 9.0) return;
 
   const month = getCalendarMonthForTick(tick, gameMode);
-  const layer = getOrBuildSnowReliefLayer(dimsKey, month, projection);
+  const layer = getOrBuildSnowReliefLayer(dimsKey, month, projection, paths);
   if (!layer) return;
 
   const zoomAlpha =
     zoomK <= 4.8 ? 1.0 : Math.max(0.22, 1 - (zoomK - 4.8) / 4.8);
 
   ctx.save();
-  ctx.clip(landUnionPath);
+  if (!skipClip && !layer.landMasked && landUnionPath) {
+    ctx.clip(landUnionPath);
+  }
   ctx.globalAlpha = zoomAlpha;
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(
@@ -629,13 +508,13 @@ function getCrystalFlakeSprite(): HTMLCanvasElement | null {
   return canvas;
 }
 
-const MASK_COLS = 64;
-const MASK_ROWS = 32;
+const MASK_COLS = 32;
+const MASK_ROWS = 16;
 let cachedViewportMaskKey = '';
 let cachedViewportMask: Uint8Array | null = null;
 
 /**
- * Pre-bakes a tiny 64x32 O(1) winter intensity lookup grid once per camera cell & month
+ * Pre-bakes a lightweight 32x16 O(1) winter intensity lookup grid once per camera cell & month
  * so animation frames NEVER call `projection.invert()` or `ctx.clip(spherePath)`!
  */
 function getViewportSnowMask(
@@ -647,9 +526,9 @@ function getViewportSnowMask(
   gameMode?: GameModeId
 ): Uint8Array {
   const month = getCalendarMonthForTick(tick, gameMode);
-  const qx = Math.round(transform.x / 12);
-  const qy = Math.round(transform.y / 12);
-  const qk = Math.round(transform.k * 40);
+  const qx = Math.round(transform.x / 20);
+  const qy = Math.round(transform.y / 20);
+  const qk = Math.round(transform.k * 20);
   const key = `${width}x${height}:${qk}:${qx}:${qy}:m${month}`;
   if (cachedViewportMask && cachedViewportMaskKey === key) {
     return cachedViewportMask;
@@ -671,7 +550,7 @@ function getViewportSnowMask(
         gameMode
       );
       if (intensity > 0.08) {
-        grid[(gy << 6) | gx] = Math.min(255, Math.round(intensity * 255));
+        grid[(gy << 5) | gx] = Math.min(255, Math.round(intensity * 255));
       }
     }
   }
@@ -744,7 +623,7 @@ export function renderFallingSnowOverlay(params: {
 
     const gx = Math.min(MASK_COLS - 1, Math.max(0, ((sx / width) * MASK_COLS) | 0));
     const gy = Math.min(MASK_ROWS - 1, Math.max(0, ((sy / height) * MASK_ROWS) | 0));
-    const maskByte = mask[(gy << 6) | gx];
+    const maskByte = mask[(gy << 5) | gx];
     if (maskByte < 24) continue;
 
     const finalAlpha = Math.min(

@@ -192,6 +192,52 @@ export function computeOverscanCanvasOffsetRect(
 }
 
 /**
+ * Value-based string array comparator so fresh empty arrays (`[]`) or identical
+ * selection/highlight lists never invalidate cached World Atlas or Base canvases.
+ */
+export function sameStringArray(
+  a: readonly string[] | undefined,
+  b: readonly string[] | undefined
+): boolean {
+  if (a === b) return true;
+  const lenA = a?.length ?? 0;
+  const lenB = b?.length ?? 0;
+  if (lenA !== lenB) return false;
+  if (lenA === 0) return true;
+  for (let i = 0; i < lenA; i++) {
+    if (a![i] !== b![i]) return false;
+  }
+  return true;
+}
+
+/**
+ * Determines whether the offscreen `labelsCanvas` (city labels, army plates, sieges,
+ * production badges, resource badges) has nothing to draw at the current zoom/mode.
+ * Skipping it when zoomed out eliminates per-tick full-canvas clears and 1,341-province scans at 1x speed.
+ */
+export function shouldSkipStaticLabelsBuffer(params: {
+  transformK: number;
+  capitalNameMinZoom: number;
+  playerArmyMinZoom: number;
+  mapMode: MapMode;
+  selectedTerritoryId: string | null;
+  showConstructionBadgesOnMap: boolean;
+  showRecruitmentBadgesOnMap: boolean;
+}): boolean {
+  if (params.selectedTerritoryId) return false;
+  if (params.showConstructionBadgesOnMap || params.showRecruitmentBadgesOnMap) {
+    return false;
+  }
+  if (params.mapMode === 'ECONOMIC' || params.mapMode === 'RESOURCES') {
+    return false;
+  }
+  return (
+    params.transformK < params.capitalNameMinZoom &&
+    params.transformK < params.playerArmyMinZoom
+  );
+}
+
+/**
  * Pure cache-reuse comparator for `worldAtlasCanvasRef`.
  * Critically NEVER checks `transform.x`, `transform.y`, or `transform.k` — panning and zooming
  * in world/regional view must NEVER rebuild the World Atlas!
@@ -209,8 +255,8 @@ export function canReuseWorldAtlasCache(
     prev.mapMode === next.mapMode &&
     prev.playerNationId === next.playerNationId &&
     prev.selectedTerritoryId === next.selectedTerritoryId &&
-    prev.multiSelectedTerritoryIds === next.multiSelectedTerritoryIds &&
-    prev.highlightTerritoryIds === next.highlightTerritoryIds &&
+    sameStringArray(prev.multiSelectedTerritoryIds, next.multiSelectedTerritoryIds) &&
+    sameStringArray(prev.highlightTerritoryIds, next.highlightTerritoryIds) &&
     prev.armyOrderSourceId === next.armyOrderSourceId &&
     prev.fogOfWarEnabled === next.fogOfWarEnabled &&
     prev.borderThickness === next.borderThickness &&
@@ -221,4 +267,240 @@ export function canReuseWorldAtlasCache(
     prev.mapLabelScale === next.mapLabelScale &&
     prev.timelapseMode === next.timelapseMode
   );
+}
+
+export interface BaseCanvasCacheDeps {
+  dimsKey: string;
+  k: number;
+  x: number;
+  y: number;
+  visualHash: number;
+  mapMode: MapMode;
+  playerNationId: string;
+  selectedTerritoryId: string | null;
+  multiSelectedTerritoryIds?: string[];
+  highlightTerritoryIds?: string[];
+  armyOrderSourceId: string | null;
+  fogOfWarEnabled: boolean;
+  borderThickness: BorderThicknessOption;
+  seasonalSnowEnabled: boolean;
+  borderGlowEnabled: boolean;
+  weatherMonth: number;
+}
+
+export function isBackgroundTickAtlasChangeOnly(
+  prev: WorldAtlasCacheDeps | null,
+  next: WorldAtlasCacheDeps,
+  speed: number
+): boolean {
+  if (!prev || speed <= 0) return false;
+  return (
+    prev.dimsKey === next.dimsKey &&
+    prev.atlasScale === next.atlasScale &&
+    prev.mapMode === next.mapMode &&
+    prev.playerNationId === next.playerNationId &&
+    prev.selectedTerritoryId === next.selectedTerritoryId &&
+    sameStringArray(prev.multiSelectedTerritoryIds, next.multiSelectedTerritoryIds) &&
+    sameStringArray(prev.highlightTerritoryIds, next.highlightTerritoryIds) &&
+    prev.armyOrderSourceId === next.armyOrderSourceId &&
+    prev.fogOfWarEnabled === next.fogOfWarEnabled &&
+    prev.borderThickness === next.borderThickness &&
+    prev.seasonalSnowEnabled === next.seasonalSnowEnabled &&
+    prev.borderGlowEnabled === next.borderGlowEnabled &&
+    prev.timelapseMode === next.timelapseMode
+  );
+}
+
+export function canReuseBaseCanvasCache(
+  prev: BaseCanvasCacheDeps | null,
+  next: BaseCanvasCacheDeps,
+  useAtlasForSettled: boolean
+): boolean {
+  if (useAtlasForSettled || !prev || next.mapMode === 'ECONOMIC') return false;
+  return (
+    prev.dimsKey === next.dimsKey &&
+    prev.k === next.k &&
+    prev.x === next.x &&
+    prev.y === next.y &&
+    prev.visualHash === next.visualHash &&
+    prev.mapMode === next.mapMode &&
+    prev.playerNationId === next.playerNationId &&
+    prev.selectedTerritoryId === next.selectedTerritoryId &&
+    sameStringArray(prev.multiSelectedTerritoryIds, next.multiSelectedTerritoryIds) &&
+    sameStringArray(prev.highlightTerritoryIds, next.highlightTerritoryIds) &&
+    prev.armyOrderSourceId === next.armyOrderSourceId &&
+    prev.fogOfWarEnabled === next.fogOfWarEnabled &&
+    prev.borderThickness === next.borderThickness &&
+    prev.seasonalSnowEnabled === next.seasonalSnowEnabled &&
+    prev.borderGlowEnabled === next.borderGlowEnabled &&
+    prev.weatherMonth === next.weatherMonth
+  );
+}
+
+export function isBackgroundTickBaseChangeOnly(
+  prev: BaseCanvasCacheDeps | null,
+  next: BaseCanvasCacheDeps,
+  useAtlasForSettled: boolean,
+  speed: number
+): boolean {
+  if (useAtlasForSettled || !prev || speed <= 0 || next.mapMode === 'ECONOMIC') {
+    return false;
+  }
+  return (
+    prev.dimsKey === next.dimsKey &&
+    prev.k === next.k &&
+    prev.x === next.x &&
+    prev.y === next.y &&
+    prev.mapMode === next.mapMode &&
+    prev.playerNationId === next.playerNationId &&
+    prev.selectedTerritoryId === next.selectedTerritoryId &&
+    sameStringArray(prev.multiSelectedTerritoryIds, next.multiSelectedTerritoryIds) &&
+    sameStringArray(prev.highlightTerritoryIds, next.highlightTerritoryIds) &&
+    prev.armyOrderSourceId === next.armyOrderSourceId &&
+    prev.fogOfWarEnabled === next.fogOfWarEnabled &&
+    prev.borderThickness === next.borderThickness &&
+    prev.seasonalSnowEnabled === next.seasonalSnowEnabled &&
+    prev.borderGlowEnabled === next.borderGlowEnabled &&
+    prev.weatherMonth === next.weatherMonth
+  );
+}
+
+export function isOnlySelectedLabelZoomedOut(params: {
+  selectedTerritoryId: string | null;
+  showConstructionBadgesOnMap: boolean;
+  showRecruitmentBadgesOnMap: boolean;
+  mapMode: MapMode;
+  transformK: number;
+  capitalNameMinZoom: number;
+  playerArmyMinZoom: number;
+}): boolean {
+  return (
+    Boolean(params.selectedTerritoryId) &&
+    !params.showConstructionBadgesOnMap &&
+    !params.showRecruitmentBadgesOnMap &&
+    params.mapMode !== 'ECONOMIC' &&
+    params.mapMode !== 'RESOURCES' &&
+    params.transformK < params.capitalNameMinZoom &&
+    params.transformK < params.playerArmyMinZoom
+  );
+}
+
+export function blitSettledMapLayer(params: {
+  ctx: CanvasRenderingContext2D;
+  frameTransform: MapCameraTransform;
+  isInteracting: boolean;
+  isMobileViewport: boolean;
+  speed: number;
+  mapMode: MapMode;
+  dimsKey: string;
+  width: number;
+  height: number;
+  pixelW: number;
+  pixelH: number;
+  dpr: number;
+  baseOverscan: number;
+  basePixelW: number;
+  basePixelH: number;
+  baseCanvas: HTMLCanvasElement;
+  baseDeps: BaseCanvasCacheDeps | null;
+  atlasCanvas: HTMLCanvasElement | null;
+  atlasMetrics: WorldAtlasMetrics | null;
+  atlasMapMode?: MapMode;
+}): boolean {
+  const {
+    ctx,
+    frameTransform,
+    isInteracting,
+    isMobileViewport,
+    speed,
+    mapMode,
+    dimsKey,
+    width,
+    height,
+    pixelW,
+    pixelH,
+    dpr,
+    baseOverscan,
+    basePixelW,
+    basePixelH,
+    baseCanvas,
+    baseDeps,
+    atlasCanvas,
+    atlasMetrics,
+    atlasMapMode,
+  } = params;
+
+  const drawAtlas = (quality: ImageSmoothingQuality) => {
+    if (!atlasCanvas || !atlasMetrics) return;
+    const blit = computeWorldAtlasBlitRect(atlasMetrics, frameTransform);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = quality;
+    ctx.drawImage(
+      atlasCanvas,
+      0,
+      0,
+      atlasMetrics.pixelW,
+      atlasMetrics.pixelH,
+      blit.destX,
+      blit.destY,
+      blit.destW,
+      blit.destH
+    );
+  };
+
+  if (atlasCanvas && atlasMetrics && shouldUseWorldAtlas(frameTransform.k, mapMode)) {
+    drawAtlas(isInteracting || speed >= 4 ? 'medium' : 'high');
+    return true;
+  }
+
+  const canOffsetBase = baseDeps !== null && baseDeps.dimsKey === dimsKey;
+  if (isInteracting && atlasCanvas && atlasMetrics && atlasMapMode === mapMode) {
+    drawAtlas(isMobileViewport ? 'medium' : 'high');
+  }
+
+  if (canOffsetBase && baseDeps) {
+    if (
+      baseDeps.k === frameTransform.k &&
+      baseDeps.x === frameTransform.x &&
+      baseDeps.y === frameTransform.y
+    ) {
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(
+        baseCanvas,
+        Math.round(baseOverscan * dpr),
+        Math.round(baseOverscan * dpr),
+        pixelW,
+        pixelH,
+        0,
+        0,
+        pixelW,
+        pixelH
+      );
+      ctx.restore();
+    } else {
+      const rect = computeOverscanCanvasOffsetRect(
+        { k: baseDeps.k, x: baseDeps.x, y: baseDeps.y },
+        frameTransform,
+        width,
+        height,
+        baseOverscan
+      );
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(
+        baseCanvas,
+        0,
+        0,
+        basePixelW,
+        basePixelH,
+        rect.offsetX,
+        rect.offsetY,
+        rect.scaledW,
+        rect.scaledH
+      );
+    }
+  } else if (atlasCanvas && atlasMetrics) {
+    drawAtlas(isInteracting || speed >= 4 ? 'medium' : 'high');
+  }
+  return false;
 }

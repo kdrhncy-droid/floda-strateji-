@@ -333,15 +333,24 @@ export function renderOceanAndPolygons(params: {
     }
   }
 
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
+  ctx.lineJoin = 'bevel';
+  ctx.lineCap = 'butt';
   const seamLineW = 0.62 / transform.k;
 
-  // 1C. Embossed Ocean-Side Coastal Shelf Drop-Shadow (lifts continents physically off the sea)
-  if (cache.landUnionPath) {
+  // 1C. Embossed Ocean-Side Coastal Shelf Drop-Shadow (visible coastlines only at close zoom; zoomed-out uses cached bathymetry)
+  if (transform.k >= 2.5) {
+    let visibleCoastlines: Path2D[] | undefined;
+    if (classifiedBorders) {
+      visibleCoastlines = [];
+      for (let i = 0; i < visibleFeatures.length; i++) {
+        const b = classifiedBorders.get(visibleFeatures[i].id);
+        if (b?.coastline) visibleCoastlines.push(b.coastline);
+      }
+    }
     renderCoastalElevationShadow({
       ctx,
       landUnionPath: cache.landUnionPath,
+      visibleCoastlines,
       zoomK: transform.k,
     });
   }
@@ -483,20 +492,17 @@ export function renderOceanAndPolygons(params: {
     }
   }
 
-  // 1A. Continuous Offscreen Topographic Mountain Relief + Antique Parchment Grain
-  // Composited in ONE single <0.2ms clipped drawImage pass over land polygons!
-  if (cache.landUnionPath) {
-    renderTopographicReliefOverlay({
-      ctx,
-      dimsKey: cache.dimsKey,
-      landUnionPath: cache.landUnionPath,
-      projection,
-      mapMode,
-      zoomK: effectiveLodK,
-    });
-  }
+  // 1A + 1B. Pre-masked offscreen topographic relief & winter snow blanket (zero landUnionPath stencil clips!)
+  renderTopographicReliefOverlay({
+    ctx,
+    dimsKey: cache.dimsKey,
+    landUnionPath: cache.landUnionPath,
+    paths: cache.paths,
+    projection,
+    mapMode,
+    zoomK: effectiveLodK,
+  });
 
-  // Subtle Zoom-LOD Micro-Terrain Marks (mountains, woodlands, dunes) & Imperial Road Links (zoom >= 3.0x)
   renderCloseZoomTerrainDetails({
     ctx,
     visibleFeatures,
@@ -508,17 +514,15 @@ export function renderOceanAndPolygons(params: {
     visibleTerritoryIds,
   });
 
-  // 1B. Continuous Topographic Mountain & Latitude Winter Snow Blanket
-  // Composited in ONE single <0.15ms drawImage pass across land before borders are stroked on top!
   if (
     seasonalSnowEnabled &&
-    (mapMode === 'POLITICAL' || mapMode === 'WEATHER') &&
-    cache.landUnionPath
+    (mapMode === 'POLITICAL' || mapMode === 'WEATHER')
   ) {
     renderTopographicWinterBlanket({
       ctx,
       dimsKey: cache.dimsKey,
       landUnionPath: cache.landUnionPath,
+      paths: cache.paths,
       projection,
       tick,
       gameMode,
@@ -553,13 +557,14 @@ export function renderOceanAndPolygons(params: {
   // 2A. Cartographic Multi-Layer Borders (RBush Viewport-Culled for instant 60 FPS even at 28x zoom)
   if (classifiedBorders) {
     ctx.save();
-    // Connected polylines + round joins: beveled joins used to leave a visible
-    // notch at every polygon vertex, which read as a "broken" border.
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
+    // Sub-pixel/zoomed-out borders (< 3.0x) use fast bevel/butt joins; close-up borders (>= 3.0x)
+    // enable smooth round joins so magnified vertices never show notches.
+    const useRoundJoins = effectiveLodK >= 3.0;
+    ctx.lineJoin = useRoundJoins ? 'round' : 'bevel';
+    ctx.lineCap = useRoundJoins ? 'round' : 'butt';
 
-    // Layer 1: Hairline internal province/sancak boundaries (skipped below 1.35x where sub-pixel)
-    if (effectiveLodK >= 1.35) {
+    // Layer 1: Hairline internal province/sancak boundaries (skipped below 2.0x where sub-pixel)
+    if (effectiveLodK >= 2.0) {
       ctx.lineWidth = (0.55 * zoomBorderScale) / transform.k;
       ctx.strokeStyle = 'rgba(18, 14, 10, 0.18)';
       for (const feat of visibleFeatures) {
@@ -568,19 +573,19 @@ export function renderOceanAndPolygons(params: {
       }
     }
 
-    // Layer 2: Sunlit inner shoreline bevel (clipped to land so narrow straits stay crisp!) + dark-ink coastline
-    if (effectiveLodK >= 1.25) {
-      ctx.save();
-      if (cache.landUnionPath) {
-        ctx.clip(cache.landUnionPath);
-      }
+    // Layer 2: Sunlit inner shoreline bevel at close zoom (>= 2.6x, clipped per visible coastal province) + dark-ink coastline
+    if (effectiveLodK >= 2.6) {
       ctx.lineWidth = (2.2 * zoomBorderScale) / transform.k;
       ctx.strokeStyle = 'rgba(255, 246, 222, 0.2)';
       for (const feat of visibleFeatures) {
         const b = classifiedBorders.get(feat.id);
-        if (b?.coastline) ctx.stroke(b.coastline);
+        const p2d = cache.paths[feat.id];
+        if (!b?.coastline || !p2d) continue;
+        ctx.save();
+        ctx.clip(p2d);
+        ctx.stroke(b.coastline);
+        ctx.restore();
       }
-      ctx.restore();
     }
     ctx.lineWidth = (0.9 * zoomBorderScale) / transform.k;
     ctx.strokeStyle = '#070b11';
@@ -590,7 +595,7 @@ export function renderOceanAndPolygons(params: {
     }
 
     // Layer 3: Crisp sovereign ink frontier dividing adjacent realms cleanly
-    if (borderGlowEnabled) {
+    if (borderGlowEnabled && effectiveLodK >= 2.8) {
       ctx.lineWidth = (4.2 * zoomBorderScale) / transform.k;
       ctx.strokeStyle = 'rgba(10, 9, 8, 0.14)';
       for (const feat of visibleFeatures) {

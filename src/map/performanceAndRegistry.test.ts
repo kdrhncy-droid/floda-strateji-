@@ -258,22 +258,21 @@ test('shouldRenderProductionQueueBadge & army thresholds hide armies/badges acro
   const desktopLabels = getMapLabelThresholds('BALANCED', false);
   const desktopArmy = getArmyVisibilityZoomThresholds(desktopLabels, 'POLITICAL');
 
-  // Regional/country overview (e.g. 1.0x..4.24x) keeps country names ON and armies/badges OFF until zoomed in closer (>= 4.25x)
-  assert.ok(desktopLabels.nationNameMaxZoom >= 4.2);
+  // Macro country overview (< nationNameMaxZoom = 3.5x desktop) keeps country names ON and armies/badges OFF until zoomed in closer (>= 3.5x)
+  assert.ok(desktopLabels.nationNameMaxZoom >= 3.4 && desktopLabels.nationNameMaxZoom < desktopLabels.capitalNameMinZoom);
   assert.equal(desktopArmy.playerArmyMinZoom, desktopLabels.nationNameMaxZoom);
   assert.equal(shouldRenderProductionQueueBadge(1.0, desktopLabels, desktopArmy), false);
   assert.equal(shouldRenderProductionQueueBadge(2.45, desktopLabels, desktopArmy), false);
-  assert.equal(shouldRenderProductionQueueBadge(3.8, desktopLabels, desktopArmy), false);
-  assert.equal(shouldRenderProductionQueueBadge(4.2, desktopLabels, desktopArmy), false);
-  assert.equal(shouldRenderProductionQueueBadge(4.25, desktopLabels, desktopArmy), true);
+  assert.equal(shouldRenderProductionQueueBadge(3.45, desktopLabels, desktopArmy), false);
+  assert.equal(shouldRenderProductionQueueBadge(3.5, desktopLabels, desktopArmy), true);
   assert.equal(shouldRenderProductionQueueBadge(4.8, desktopLabels, desktopArmy), true);
 
-  // DETAILED density threshold = 3.85: hidden at country/regional overview (< 3.85), shown at tactical zoom (>= 3.85)
+  // DETAILED density threshold = 3.15: hidden at country overview (< 3.15), shown at regional/tactical zoom (>= 3.15)
   const detailedLabels = getMapLabelThresholds('DETAILED', false);
   const detailedArmy = getArmyVisibilityZoomThresholds(detailedLabels, 'POLITICAL');
   assert.equal(shouldRenderProductionQueueBadge(2.45, detailedLabels, detailedArmy), false);
-  assert.equal(shouldRenderProductionQueueBadge(3.84, detailedLabels, detailedArmy), false);
-  assert.equal(shouldRenderProductionQueueBadge(3.85, detailedLabels, detailedArmy), true);
+  assert.equal(shouldRenderProductionQueueBadge(3.14, detailedLabels, detailedArmy), false);
+  assert.equal(shouldRenderProductionQueueBadge(3.15, detailedLabels, detailedArmy), true);
 
   // Construction badges on cities are visible ONLY while the Construction Menu is open and disappear when exiting
   assert.equal(shouldRenderConstructionBadgeOnMap(1.2, true), true);

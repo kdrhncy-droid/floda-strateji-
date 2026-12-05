@@ -52,6 +52,7 @@ export {
   shouldRenderProductionQueueBadge,
   shouldRenderConstructionBadgeOnMap,
   shouldRenderRecruitmentBadgeOnMap,
+  shouldRenderCapitalFlag,
   getMapLabelThresholds,
   formatProvinceMapLabel,
   shouldRenderProvinceLabel,
@@ -63,6 +64,11 @@ export {
   computeNationRealmLabelLayouts,
   renderCachedNationRealmLabels,
 } from './labels/nationRealmLabelRenderer';
+export type { NationCapitalFlagLayout } from './labels/nationCapitalFlagRenderer';
+export {
+  computeNationCapitalFlagLayouts,
+  renderCachedNationCapitalFlags,
+} from './labels/nationCapitalFlagRenderer';
 
 export interface RenderLabelsParams {
   ctx: CanvasRenderingContext2D;

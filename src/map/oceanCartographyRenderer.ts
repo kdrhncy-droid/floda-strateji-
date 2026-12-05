@@ -4,6 +4,7 @@ import { GeoCountryFeature } from '../engine/worldBuilder';
 import { GameModeId, MapMode } from '../types/game';
 import { ClassifiedBorderMap } from './borderClassifier';
 import { MapGeometryCache } from './spatialIndex';
+import { buildCoastalDistanceField } from './worldLandMaskCache';
 
 export interface SeaLabelDef {
   id: string;
@@ -636,114 +637,9 @@ interface CachedBathymetricOceanLayer {
   spanH: number;
 }
 
-let cachedBathymetricOcean: CachedBathymetricOceanLayer | null = null;
-
-/**
- * Computes a fast 2-pass Chamfer 3-4 distance transform from all land pixels in a compact
- * 320x160 world-space land mask so coastal shelves (Aegean, Adriatic, Azov, English Channel,
- * Northern Caspian, all continental rims) and deep abyssal basins emerge naturally.
- */
-function buildCoastalDistanceField(
-  maskW: number,
-  maskH: number,
-  minX: number,
-  minY: number,
-  spanW: number,
-  spanH: number,
-  cache: MapGeometryCache
-): Float32Array {
-  const dist = new Float32Array(maskW * maskH);
-  const INF = 1e6;
-  dist.fill(INF);
-
-  const maskCanvas = document.createElement('canvas');
-  maskCanvas.width = maskW;
-  maskCanvas.height = maskH;
-  const mCtx = maskCanvas.getContext('2d');
-  if (!mCtx) {
-    dist.fill(24);
-    return dist;
-  }
-
-  mCtx.save();
-  mCtx.scale(maskW / spanW, maskH / spanH);
-  mCtx.translate(-minX, -minY);
-  mCtx.fillStyle = '#ffffff';
-  if (cache.landUnionPath) {
-    mCtx.fill(cache.landUnionPath);
-  } else {
-    for (const id in cache.paths) {
-      const p = cache.paths[id];
-      if (p) mCtx.fill(p);
-    }
-  }
-  mCtx.restore();
-
-  const imgData = mCtx.getImageData(0, 0, maskW, maskH).data;
-  for (let i = 0; i < maskW * maskH; i++) {
-    if (imgData[i * 4 + 3] > 40) {
-      dist[i] = 0;
-    }
-  }
-
-  // Pass 1: top-left to bottom-right (Chamfer 1.0 / 1.414)
-  for (let y = 0; y < maskH; y++) {
-    const row = y * maskW;
-    for (let x = 0; x < maskW; x++) {
-      const idx = row + x;
-      let d = dist[idx];
-      if (d === 0) continue;
-      if (x > 0) {
-        const cand = dist[idx - 1] + 1;
-        if (cand < d) d = cand;
-      }
-      if (y > 0) {
-        const up = idx - maskW;
-        const cand = dist[up] + 1;
-        if (cand < d) d = cand;
-        if (x > 0) {
-          const candUL = dist[up - 1] + 1.414;
-          if (candUL < d) d = candUL;
-        }
-        if (x + 1 < maskW) {
-          const candUR = dist[up + 1] + 1.414;
-          if (candUR < d) d = candUR;
-        }
-      }
-      dist[idx] = d;
-    }
-  }
-
-  // Pass 2: bottom-right to top-left
-  for (let y = maskH - 1; y >= 0; y--) {
-    const row = y * maskW;
-    for (let x = maskW - 1; x >= 0; x--) {
-      const idx = row + x;
-      let d = dist[idx];
-      if (d === 0) continue;
-      if (x + 1 < maskW) {
-        const cand = dist[idx + 1] + 1;
-        if (cand < d) d = cand;
-      }
-      if (y + 1 < maskH) {
-        const dn = idx + maskW;
-        const cand = dist[dn] + 1;
-        if (cand < d) d = cand;
-        if (x > 0) {
-          const candDL = dist[dn - 1] + 1.414;
-          if (candDL < d) d = candDL;
-        }
-        if (x + 1 < maskW) {
-          const candDR = dist[dn + 1] + 1.414;
-          if (candDR < d) d = candDR;
-        }
-      }
-      dist[idx] = d;
-    }
-  }
-
-  return dist;
-}
+const MAX_OCEAN_TEXTURE_CACHE = 8;
+const oceanTextureCache = new Map<string, CachedBathymetricOceanLayer>();
+let cachedCoastalDistanceField: { key: string; dist: Float32Array } | null = null;
 
 function getOrBuildBathymetricOceanTexture(
   cache: MapGeometryCache,
@@ -753,9 +649,12 @@ function getOrBuildBathymetricOceanTexture(
 ): CachedBathymetricOceanLayer | null {
   if (typeof document === 'undefined') return null;
 
-  const cacheKey = `${cache.dimsKey}:m${month}:s${seasonalSnowEnabled ? 1 : 0}`;
-  if (cachedBathymetricOcean && cachedBathymetricOcean.key === cacheKey) {
-    return cachedBathymetricOcean;
+  const iceIntensity = seasonalSnowEnabled ? getArcticSeaIceIntensity(month) : 0;
+  const iceBucket = Math.round(iceIntensity * 20);
+  const cacheKey = `${cache.dimsKey}:ice${iceBucket}`;
+  const existingTex = oceanTextureCache.get(cacheKey);
+  if (existingTex) {
+    return existingTex;
   }
 
   const pLeft = projection([-180, 0]);
@@ -773,18 +672,25 @@ function getOrBuildBathymetricOceanTexture(
 
   const maskW = 320;
   const maskH = 160;
-  const distField = buildCoastalDistanceField(
-    maskW,
-    maskH,
-    minX,
-    minY,
-    spanW,
-    spanH,
-    cache
-  );
+  const distKey = `${cache.dimsKey}:${maskW}x${maskH}`;
+  let distField: Float32Array;
+  if (cachedCoastalDistanceField && cachedCoastalDistanceField.key === distKey) {
+    distField = cachedCoastalDistanceField.dist;
+  } else {
+    distField = buildCoastalDistanceField(
+      maskW,
+      maskH,
+      minX,
+      minY,
+      spanW,
+      spanH,
+      cache.paths
+    );
+    cachedCoastalDistanceField = { key: distKey, dist: distField };
+  }
 
-  const texW = 768;
-  const texH = 384;
+  const texW = 512;
+  const texH = 256;
   const canvas = document.createElement('canvas');
   canvas.width = texW;
   canvas.height = texH;
@@ -793,7 +699,6 @@ function getOrBuildBathymetricOceanTexture(
 
   const img = ctx.createImageData(texW, texH);
   const data = img.data;
-  const iceIntensity = seasonalSnowEnabled ? getArcticSeaIceIntensity(month) : 0;
 
   for (let py = 0; py < texH; py++) {
     const v = (py + 0.5) / texH;
@@ -859,7 +764,7 @@ function getOrBuildBathymetricOceanTexture(
   }
 
   ctx.putImageData(img, 0, 0);
-  cachedBathymetricOcean = {
+  const built: CachedBathymetricOceanLayer = {
     key: cacheKey,
     canvas,
     minX,
@@ -867,7 +772,12 @@ function getOrBuildBathymetricOceanTexture(
     spanW,
     spanH,
   };
-  return cachedBathymetricOcean;
+  if (oceanTextureCache.size >= MAX_OCEAN_TEXTURE_CACHE) {
+    const oldestKey = oceanTextureCache.keys().next().value;
+    if (oldestKey !== undefined) oceanTextureCache.delete(oldestKey);
+  }
+  oceanTextureCache.set(cacheKey, built);
+  return built;
 }
 
 /**
@@ -906,24 +816,32 @@ function strokeSoftCoastalShelfBands(
   const midShelfW = Math.min(7.4, Math.max(2.0, 5.4 / scalePow));
   const shallowShelfW = Math.min(3.2, Math.max(0.95, 2.3 / scalePow));
 
+  // At zoomed-out views (< 3.0x), the pre-baked bathymetric ocean texture already renders smooth
+  // coastal shelves across the entire globe in 0.15ms; avoid stroking 6,000+ thick rounded coast paths.
+  if (transformK < 3.0) {
+    return;
+  }
+
   ctx.save();
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 
-  // Soft outer mid-depth slope halo (#223849)
-  ctx.strokeStyle = 'rgba(34, 56, 73, 0.24)';
-  ctx.lineWidth = deepShelfW;
-  for (const feat of visibleFeatures) {
-    const coastPath = classifiedBorders.get(feat.id)?.coastline;
-    if (coastPath) ctx.stroke(coastPath);
-  }
+  if (transformK >= 4.0) {
+    // Soft outer mid-depth slope halo (#223849)
+    ctx.strokeStyle = 'rgba(34, 56, 73, 0.24)';
+    ctx.lineWidth = deepShelfW;
+    for (const feat of visibleFeatures) {
+      const coastPath = classifiedBorders.get(feat.id)?.coastline;
+      if (coastPath) ctx.stroke(coastPath);
+    }
 
-  // Soft layered coastal shelf (#2c475a)
-  ctx.strokeStyle = 'rgba(44, 71, 90, 0.28)';
-  ctx.lineWidth = midShelfW;
-  for (const feat of visibleFeatures) {
-    const coastPath = classifiedBorders.get(feat.id)?.coastline;
-    if (coastPath) ctx.stroke(coastPath);
+    // Soft layered coastal shelf (#2c475a)
+    ctx.strokeStyle = 'rgba(44, 71, 90, 0.28)';
+    ctx.lineWidth = midShelfW;
+    for (const feat of visibleFeatures) {
+      const coastPath = classifiedBorders.get(feat.id)?.coastline;
+      if (coastPath) ctx.stroke(coastPath);
+    }
   }
 
   // Delicate shallow-water turquoise-slate rim hugging coastlines (#38586d)

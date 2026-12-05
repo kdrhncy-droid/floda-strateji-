@@ -67,7 +67,6 @@ export function drawProvinceNameLabel(params: {
     sy,
     zoomK,
     isSelected,
-    isPlayerTerritory,
     isEnemy,
     isCapital,
     isDistrictTier,
@@ -87,8 +86,8 @@ export function drawProvinceNameLabel(params: {
     mapLabelScaleMultiplier,
     worldBounds,
   });
-  const labelWeight: '400' | '500' | '600' =
-    isCapital || isSelected ? '600' : isDistrictTier ? '400' : '500';
+  const labelWeight: '400' | '500' | '600' | '700' =
+    isCapital || isSelected ? '700' : '600';
   const placed = resolveProvinceNameLabelPlacement({
     ctx,
     style,
@@ -106,26 +105,20 @@ export function drawProvinceNameLabel(params: {
   }
 
   const { lines } = style;
-  const { font, lineHeight, strokeWidth, chosenY, box } = placed;
+  const { font, lineHeight, chosenY, box } = placed;
   placedBoxes.push(box);
 
   ctx.font = font;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
-  ctx.lineWidth = isSelected ? Math.max(1.25, strokeWidth * 1.1) : strokeWidth;
-  ctx.strokeStyle = 'rgba(2, 6, 20, 0.74)';
-  ctx.fillStyle = isSelected
-    ? '#FDE68A'
-    : isPlayerTerritory
-    ? '#E2FBE8'
+  ctx.lineWidth = isSelected ? 1.8 : 1.05;
+  ctx.strokeStyle = isSelected
+    ? 'rgba(254, 240, 138, 0.85)'
     : isEnemy
-    ? '#FECDD3'
-    : isCapital
-    ? '#FEF3C7'
-    : isDistrictTier
-    ? '#CBD5E1'
-    : '#F1F5F9';
+    ? 'rgba(254, 205, 211, 0.42)'
+    : 'rgba(255, 252, 242, 0.34)';
+  ctx.fillStyle = isDistrictTier ? '#0D1117' : '#05070B';
 
   const startY = chosenY - ((lines.length - 1) * lineHeight) / 2;
   for (let idx = 0; idx < lines.length; idx++) {

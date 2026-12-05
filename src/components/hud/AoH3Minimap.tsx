@@ -151,13 +151,25 @@ export const AoH3Minimap: React.FC<AoH3MinimapProps> = ({
   /** Zero-allocation revision number: only bumps when any province ownerId actually changes. */
   const ownershipRev = ownershipTrackerRef.current.getRevision(territories);
 
-  const nationColorKey = useMemo(
-    () =>
-      Object.keys(nations)
-        .map((id) => `${id}:${nations[id].color}`)
-        .join('|'),
-    [nations]
-  );
+  const nationColorHash = useMemo(() => {
+    let h = 2166136261;
+    for (const id in nations) {
+      const color = nations[id]?.color || '';
+      for (let i = 0; i < id.length; i++) {
+        h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+      }
+      for (let i = 0; i < color.length; i++) {
+        h = Math.imul(h ^ color.charCodeAt(i), 16777619);
+      }
+    }
+    return h >>> 0;
+  }, [nations]);
+
+  const playerCapitalId =
+    nations[playerNationId]?.capitalTerritoryId || playerNationId;
+  const playerCapitalCentroid = territories[playerCapitalId]?.centroid;
+  const playerCapitalLon = playerCapitalCentroid ? playerCapitalCentroid[0] : NaN;
+  const playerCapitalLat = playerCapitalCentroid ? playerCapitalCentroid[1] : NaN;
 
   const warKey = useMemo(() => {
     if (mapMode !== 'WARS') return '';
@@ -284,7 +296,7 @@ export const AoH3Minimap: React.FC<AoH3MinimapProps> = ({
     ctx.fillRect(0, 0, MINI_WIDTH, MINI_HEIGHT);
 
     setBaseRevision((v) => v + 1);
-  }, [features, ensurePaths, ownershipRev, nationColorKey, mapMode, warKey, playerNationId]);
+  }, [features, ensurePaths, ownershipRev, nationColorHash, mapMode, warKey, playerNationId]);
 
   // Composite base + live viewport rectangle.
   useEffect(() => {
@@ -350,11 +362,8 @@ export const AoH3Minimap: React.FC<AoH3MinimapProps> = ({
     }
 
     // Player capital diamond
-    const capitalId =
-      nations[playerNationId]?.capitalTerritoryId || playerNationId;
-    const capitalCentroid = territories[capitalId]?.centroid;
-    if (capitalCentroid) {
-      const pt = miniProjection(capitalCentroid);
+    if (Number.isFinite(playerCapitalLon) && Number.isFinite(playerCapitalLat)) {
+      const pt = miniProjection([playerCapitalLon, playerCapitalLat]);
       if (pt) {
         ctx.fillStyle = '#f6e6c6';
         ctx.strokeStyle = 'rgba(20, 12, 8, 0.9)';
@@ -375,9 +384,8 @@ export const AoH3Minimap: React.FC<AoH3MinimapProps> = ({
     viewportWidth,
     viewportHeight,
     baseRevision,
-    nations,
-    territories,
-    playerNationId,
+    playerCapitalLon,
+    playerCapitalLat,
     miniProjection,
   ]);
 

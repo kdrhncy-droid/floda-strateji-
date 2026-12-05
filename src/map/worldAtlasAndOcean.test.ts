@@ -7,6 +7,8 @@ import {
   computeOverscanCanvasOffsetRect,
   computeWorldAtlasBlitRect,
   computeWorldAtlasMetrics,
+  sameStringArray,
+  shouldSkipStaticLabelsBuffer,
   shouldUseWorldAtlas,
   WORLD_ATLAS_MAX_ZOOM,
   WorldAtlasCacheDeps,
@@ -97,6 +99,57 @@ test('World Atlas reuse gate: panning/zooming never invalidates atlas while owne
   );
   assert.equal(
     canReuseWorldAtlasCache(baseDeps, { ...baseDeps, selectedTerritoryId: 'TR_ANK' }),
+    false
+  );
+
+  // Fresh empty or identical string arrays must NEVER invalidate cached atlas
+  assert.equal(sameStringArray(undefined, []), true);
+  assert.equal(sameStringArray([], []), true);
+  assert.equal(sameStringArray(['A', 'B'], ['A', 'B']), true);
+  assert.equal(sameStringArray(['A'], ['B']), false);
+  assert.equal(
+    canReuseWorldAtlasCache(
+      { ...baseDeps, multiSelectedTerritoryIds: [], highlightTerritoryIds: [] },
+      { ...baseDeps, multiSelectedTerritoryIds: [], highlightTerritoryIds: [] }
+    ),
+    true
+  );
+
+  // Zoomed-out frames without selection/badges/resource lens skip static label canvas rebuilds
+  assert.equal(
+    shouldSkipStaticLabelsBuffer({
+      transformK: 2.2,
+      capitalNameMinZoom: 4.9,
+      playerArmyMinZoom: 3.5,
+      mapMode: 'POLITICAL',
+      selectedTerritoryId: null,
+      showConstructionBadgesOnMap: false,
+      showRecruitmentBadgesOnMap: false,
+    }),
+    true
+  );
+  assert.equal(
+    shouldSkipStaticLabelsBuffer({
+      transformK: 2.2,
+      capitalNameMinZoom: 4.9,
+      playerArmyMinZoom: 3.5,
+      mapMode: 'POLITICAL',
+      selectedTerritoryId: '792_IST',
+      showConstructionBadgesOnMap: false,
+      showRecruitmentBadgesOnMap: false,
+    }),
+    false
+  );
+  assert.equal(
+    shouldSkipStaticLabelsBuffer({
+      transformK: 3.6,
+      capitalNameMinZoom: 4.9,
+      playerArmyMinZoom: 3.5,
+      mapMode: 'POLITICAL',
+      selectedTerritoryId: null,
+      showConstructionBadgesOnMap: false,
+      showRecruitmentBadgesOnMap: false,
+    }),
     false
   );
 });
