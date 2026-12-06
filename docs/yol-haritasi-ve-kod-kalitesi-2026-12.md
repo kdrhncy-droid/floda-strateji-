@@ -1,8 +1,8 @@
 # Floda Strateji — Kalan Görevler, Kod Kalitesi ve Öncelik Yol Haritası
 
 **Tarih:** 5 Aralık 2026
-**Dal:** `arena/db4287bc-floda-strateji` (HEAD: v1.7.11 — kırmızı testler yeşil)
-**Sürüm:** `1.7.11`
+**Dal:** `arena/234ce3be-floda-strateji` (HEAD: v1.7.12 — medeniyet avantajları görsel yenilemesi)
+**Sürüm:** `1.7.12`
 **Amaç:** "Çok fazla iş var, önceliğimiz ne olmalı?" sorusuna ölçülmüş veriyle cevap vermek ve
 konuşmada geçen **tüm** kalan işleri tek yerde toplamak. Bu belge canlıdır; iş bittikçe satır
 işaretlenir, yeni iş geldikçe buraya eklenir.
@@ -722,3 +722,45 @@ Uzun süredir kırmızı olan 6 test tek tek incelendi. Sonuç: **3 gerçek hata
 | Filo görünürlüğü zoom eşiği | Bayat test | Test `territories: {}` veriyordu; oysa yabancı filo "yerel tiyatro" yakınında değilse zaten çizilmiyor (kara ordularıyla aynı kural) | Test tiyatro verisiyle yeniden yazıldı + "uzak filo gizli kalır" vakası eklendi |
 
 **Sonuç:** `619/619` test geçiyor. `tsc` temiz, `check:arch` 0 ihlal.
+
+---
+
+## 21. Medeniyet Avantajları görsel yenilemesi (v1.7.12)
+
+### Sorun
+
+Eski tasarım her avantajı **5 küçük kare fotoğrafla** gösteriyordu (12 avantaj × 5 = 60 görsel,
+her biri ~55 px). Sonuç: görsel gürültü, okunamayan kazanç etiketleri, hangi kademede olduğunun
+tek bakışta anlaşılmaması.
+
+### Yeni düzen
+
+```
+┌ Başlık: (halka 21/60)  Medeniyet Avantajları   12 avantaj · 60 kademe   [3 Puan] ┐
+│ ● İKTİSAT ────────────────────────────────────────────────────── 7/15           │
+│ ┃ [amblem] Vergi ve Üretim Verimi            (i)                                 │
+│ ┃  62px    +%12  sonraki +%16                                                    │
+│ ┃          ◆ ◆ ◆ ◇ ◇                       [+1 Puan]                             │
+│ ...                                                                              │
+│ ● ORDU ───────────────────────────────────────────────────────── 7/20            │
+└──────────────────────────────────────────────────────────────────────────────────┘
+```
+
+| Parça | Karar |
+| --- | --- |
+| Gruplama | `ECONOMY / MILITARY / ADMINISTRATION / SCIENCE` → İktisat · Ordu · Divan · İlim. Grup başlığında ailenin rengi ve `açılan/toplam` |
+| Amblem | Kademe başına 5 fotoğraf yerine **tek büyük amblem** (o anki kademenin tablosu). Kart başına görsel 5 → 1 (60 → 12) |
+| Kademe rayı | 5 elmas: dolu = açık, parlayan çerçeve = sıradaki, boş = kilitli. `advantage-tile-{id}-{tier}` testid'leri korunuyor |
+| Kazanç satırı | `güncel (yeşil) · sonraki +X (altın)` + "Kilitli" durumu |
+| Yükseltme | Tek düğme; içinde **satın alınacak kademenin minik görseli** var (sanat ilerlemesi kaybolmasın) |
+| Aile rengi | Kartın solunda 3 px'lik renk şeridi + ikon + pip dolgusu. Yükseltme düğmesi **her zaman altın** (tutarlı eylem rengi, kontrast) |
+
+### Dosyalar
+
+- **Yeni:** `TechAdvantageCard.tsx` (kart), `techAdvantageVisuals.ts` (aile renkleri + kademe etiketleri), `techAdvantageCard.test.ts` (6 test)
+- **Düzenlenen:** `TechAdvantagesSection.tsx` — eski 5'li galeri bloğu çıkarıldı, yerine gruplu kart listesi ve ilerleme halkalı başlık geldi
+
+### Doğrulama
+
+- Chromium (headless, 2× DPR) ile 360 px ve 430 px drawer genişliklerinde ekran görüntüsü: `artifacts/shots/tech-advantages-v1712.png`
+- `techAdvantageCard.test.ts` 6/6 · `uiE2EFlows` 20/20 (testid sözleşmesi korunuyor)

@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.7.11';
+export const APP_VERSION = '1.7.12';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,23 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.7.12',
+    title: 'Medeniyet Avantajları Yeniden Tasarlandı: Aile Grupları ve Kademe Rayı',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Yeni Görsel Dil: Medeniyet Avantajları artık 12 kartlık tek bir liste değil; İktisat, Ordu, Divan ve İlim olmak üzere dört aile grubuna ayrıldı. Her ailenin kendi rengi, her grubun kendi "açılan/toplam kademe" sayacı var.',
+      'Kademe Rayı: Avantaj başına 5 küçük fotoğraf yerine 5 elmaslık tek bir ray kullanılıyor. Açık kademeler dolu, sıradaki kademe parlayan çerçeveyle işaretli; böylece "ne kadar kaldı" tek bakışta okunuyor.',
+      'Büyük Kademe Amblemi: Solda o anki kademenin tablosu 62 px amblem olarak duruyor; açılmamış avantajlarda soluk ve kilitli görünüyor.',
+      'Anlaşılır Kazanç Satırı: "güncel kazanç (yeşil) · sonraki +X (altın)" biçiminde; yükseltme düğmesi satın alınacak kademenin küçük görselini taşıyor, yani neyi aldığınızı görüyorsunuz.',
+      'Hızlı Tarama: Başlıkta toplam ilerleme halkası ve puan sayacı; gruplar arasında ince altın ayırıcılar. Görsel sayısı kart başına 5’ten 1’e indi (60 → 12 amblem) — kaydırma ve render daha hafif.',
+      'Test Güvencesi: Yeni `techAdvantageCard.test.ts` (6 test) testid sözleşmesini, kademe etiketlerinin motor değerleriyle birebir eşleşmesini ve "puan yoksa buton yok" kuralını koruma altına alıyor.',
+    ],
+  },
+  {
     version: '1.7.11',
     title: 'Kırmızı Testler Yeşil: Para Basan Tazminat, Kurtarılan İşgal ve Zafer Ekranı',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
     highlights: [
       'Para Basan Tazminat Düzeltildi: Barış konferansında tazminat, düşmanın hazinesi boşken bile 400 altın ödüyordu (bond bonusu adıyla yoktan para). Artık yalnızca düşmanın elindeki altın ödenir; negatif hazine (borç) da barışla silinmez.',
       'Başka Savaştaki İşgal Korunuyor: Bir barış imzalandığında, düşmanın BAŞKA bir savaşta kaybettiği eyaletler yanlışlıkla eski sahibine iade ediliyordu. İşgal artık süren savaşlara saygı duyuyor — müttefikin kazandığı toprak barış masasında geri verilmiyor.',

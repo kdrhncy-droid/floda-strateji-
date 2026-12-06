@@ -17,7 +17,7 @@ import { useGameStore } from '../store/useGameStore';
 import type { IncomingDiplomaticOffer } from '../types/game';
 
 test('version metadata and user-visible changelog match APP_VERSION and contain zero AoH3 references', () => {
-  assert.equal(APP_VERSION, '1.7.11');
+  assert.equal(APP_VERSION, '1.7.12');
   assert.equal(VERSION_RELEASES[0]?.version, APP_VERSION);
   assert.equal(VERSION_RELEASES[0]?.isCurrent, true);
   assert.equal(VERSION_RELEASES.filter((release) => release.isCurrent).length, 1);
@@ -29,8 +29,12 @@ test('version metadata and user-visible changelog match APP_VERSION and contain 
   assert.equal(lockVersion.version, APP_VERSION);
   assert.equal(lockVersion.packages[''].version, APP_VERSION);
   const latestNotes = VERSION_RELEASES[0].highlights.join('\n');
-  for (const topic of ['Para Basan Tazminat', 'Başka Savaştaki İşgal', 'Zafer Ekranı', 'Büyük Turan']) {
+  for (const topic of ['Yeni Görsel Dil', 'Kademe Rayı', 'Büyük Kademe Amblemi', 'Anlaşılır Kazanç Satırı']) {
     assert.ok(latestNotes.includes(topic), `Latest release should describe ${topic}`);
+  }
+  const v1711Notes = VERSION_RELEASES.find(release => release.version === '1.7.11')!.highlights.join('\n');
+  for (const topic of ['Para Basan Tazminat', 'Başka Savaştaki İşgal', 'Zafer Ekranı', 'Büyük Turan']) {
+    assert.ok(v1711Notes.includes(topic), `1.7.11 release should describe ${topic}`);
   }
   const v1710Notes = VERSION_RELEASES.find(release => release.version === '1.7.10')!.highlights.join('\n');
   for (const topic of ['AI Turu Kovalama', 'Ölçülen Kazanç', 'Küçük Dünyalar Korundu', 'Yürüyüş Bütçesi']) {
