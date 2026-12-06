@@ -1401,7 +1401,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.6.0 button opens VersionAndRoadmapMod
     '../engine/core/terrainAndRulerHelpers'
   );
 
-  assert.equal(APP_VERSION, '1.7.15');
+  assert.equal(APP_VERSION, '1.7.16');
   assert.equal(APP_CREATOR, 'Kadir');
   assert.ok(
     getNationRulerName('792', 'WW2_1934').includes('Atatürk'),

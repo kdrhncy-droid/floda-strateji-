@@ -1,7 +1,7 @@
 {
   "name": "floda-strategy",
   "private": true,
-  "version": "1.7.15",
+  "version": "1.7.16",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -19,7 +19,8 @@
     "lint": "tsc --noEmit && node scripts/check-circular-deps.mjs",
     "check:arch": "node scripts/check-circular-deps.mjs",
     "smoke:ui": "node scripts/smoke-ui.mjs",
-    "test:e2e:offline": "npm run build && playwright test -c playwright.offline.config.ts"
+    "test:e2e:offline": "npm run build && playwright test -c playwright.offline.config.ts",
+    "fps:battle": "node scripts/fps-battle-probe.mjs"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1",
