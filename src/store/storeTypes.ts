@@ -275,6 +275,10 @@ export interface GameStoreState {
   updateBudget: (key: keyof Nation['budget'], value: number) => void;
   centralBankIntervention: () => void;
   issueWarBonds: () => void;
+  /** v1.7.18 — Kredi çek (yıllık gelir tahmini verilir, teklif motorda yeniden hesaplanır) */
+  takeLoan: (annualIncome: number, requestedAmount?: number) => void;
+  /** v1.7.18 — Borcu erken kapat (hazine yettiği kadar) */
+  repayLoan: () => void;
   changeIdeology: (newIdeology: IdeologyId) => void;
   startResearch: (techId: string) => void;
   startResearchRoute: (techId: string) => void;

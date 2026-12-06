@@ -32,6 +32,15 @@ import {
 } from '../../engine/empireAndArmyActions';
 import { resolveSuccessionChoiceDomain } from '../../engine/dynastyAndSuccessionEngine';
 import {
+  applyLoan,
+  applyManualRepayment,
+  annualizeIncome,
+  computeLoanOffer,
+  getPayoffAmount,
+  getTotalOutstanding,
+  refineLoanOffer,
+} from '../../engine/loanEngine';
+import {
   changeStateReligionDomain,
   dismissCourtAdvisorDomain,
   hireCourtAdvisorDomain,
@@ -63,6 +72,8 @@ type EconomyAndGovernanceSliceKeys =
   | 'updateBudget'
   | 'centralBankIntervention'
   | 'issueWarBonds'
+  | 'takeLoan'
+  | 'repayLoan'
   | 'changeIdeology'
   | 'startResearch'
   | 'startResearchRoute'
@@ -417,6 +428,59 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
       },
       toastMessage:
         'Sefer Akçesi / Tahvil ihraç edildi: +850 Altın hazineye eklendi (+%4.5 Enflasyon, -6 İstikrar).',
+    });
+  },
+
+  takeLoan: (annualIncome, requestedAmount) => {
+    const { nations, playerNationId, tick } = get();
+    const p = nations[playerNationId];
+    if (!p) return;
+    const baseOffer = computeLoanOffer(p, annualizeIncome(annualIncome));
+    const offer =
+      requestedAmount !== undefined ? refineLoanOffer(baseOffer, requestedAmount) : baseOffer;
+    if (!offer.eligible) {
+      const reasonText =
+        offer.reason === 'LOW_CREDIT'
+          ? 'Kredi notu düşük (25 altı) — banka yeni kredi vermiyor. Borç ödeyerek notu toparlayın.'
+          : offer.reason === 'LIMIT_REACHED'
+            ? 'Kredi limiti dolu — önce mevcut borcu azaltın.'
+            : 'Yeterli gelir görünmüyor — kredi limiti hesaplanamadı.';
+      set({ toastMessage: reasonText });
+      return;
+    }
+    const applied = applyLoan(p, offer, tick);
+    if (!applied.loan) return;
+    sound.playCoin();
+    set({
+      nations: { ...nations, [playerNationId]: applied.nation },
+      toastMessage: `Kredi alındı: +${offer.principal} Altın · %${offer.annualRatePct} yıllık faiz · günlük ${offer.dailyInstallment} Altın taksit (${offer.termDays} gün vade).`,
+    });
+  },
+
+  repayLoan: () => {
+    const { nations, playerNationId } = get();
+    const p = nations[playerNationId];
+    if (!p) return;
+    const outstanding = getPayoffAmount(p);
+    if (outstanding <= 0) {
+      set({ toastMessage: 'Ödenecek borç yok.' });
+      return;
+    }
+    const payAmount = Math.min(outstanding, Math.floor(p.treasury));
+    if (payAmount <= 0) {
+      set({ toastMessage: 'Hazinede borç ödemesi için altın yok.' });
+      return;
+    }
+    const result = applyManualRepayment(p, payAmount);
+    if (result.paid <= 0) return;
+    sound.playCoin();
+    const remaining = getTotalOutstanding(result.nation);
+    set({
+      nations: { ...nations, [playerNationId]: result.nation },
+      toastMessage:
+        remaining <= 0
+          ? `Borç kapandı: ${result.paid} Altın ödendi, kredi notu yükseldi.`
+          : `Erken ödeme: ${result.paid} Altın ödendi · kalan borç ${remaining} Altın.`,
     });
   },
 

@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.7.17';
+export const APP_VERSION = '1.7.18';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,24 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.7.18',
+    title: 'Banka Kredisi: Faizli Borç, Günlük Taksit ve Kredi Notu',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Kredi Artık Gerçek Bir Enstrüman: Hazinesi yetmeyen ülke bankadan borç alabiliyor. Kredi limiti yıllık gelire, faiz oranı kredi notuna ve enflasyona göre hesaplanıyor.',
+      'Dilimli Çekim: Ekonomi > Bütçe ekranındaki “Banka & Kredi” kartından 250 / 500 / 1.000 Altın veya tüm limit tek seferde çekilebiliyor; alınan kredi 90 gün vadeyle günlük taksite bölünüyor.',
+      'Günlük Taksit Otomatik: Taksit her oyun günü hazineden kesilir. Borç kapandığında kredi notu yükselir; not yükseldikçe limit artar, faiz düşer.',
+      'Temerrüt ve Yapılandırma: Üst üste 5 gün taksit ödenemezse borç yapılandırılır (yaklaşık %45’i silinir), taksit kalan borcun %1’ine indirilir ve kredi notu 8 puan düşer. Not 25’in altına inerse banka yeni kredi vermiyor.',
+      'Erken Kapama: Hazinedeki altınla borç istenildiği an kapatılabilir; kapanan her dilim kredi notunu toparlar.',
+      'Denge Notu: Kredi çekmek enflasyonu hafifçe artırır (+%0,6) ve notu 2 puan düşürür; yani “bedava para” değil, gerçek bir vadeli yükümlülük.',
+      'Gerçek Oyunda Doğrulandı: 2026 Türkiye seferinde 500 Altın kredi çekildi → borç 510 Altın, günlük taksit 6 Altın; 16 oyun günü sonunda borç 452 Altın’a indi, temerrüt yaşanmadı.',
+    ],
+  },
+  {
     version: '1.7.17',
     title: 'Savaşta FPS 32’den 51’e Çıktı: Deniz Ablukası Hesabı Yeniden Yazıldı',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
     highlights: [
       'Savaşta FPS Neredeyse İki Katı: Muharebe hâlinde ortalama 32 FPS ölçülüyordu; artık 51 FPS. Barışta da 39 → 55 FPS.',
       'Kare Takılmaları Bitti: Savaşta en yavaş %5 kare 150 ms’den 33 ms’ye, 100 ms’yi aşan kare payı %10,3’ten %0,5’e indi.',
@@ -434,7 +448,7 @@ export const UPCOMING_ROADMAP: RoadmapMilestone[] = [
     title: 'Daha Sonra Değerlendirilecek Fikirler',
     statusLabel: 'Planlanan',
     items: [
-      'Başkent Taşıma, Eyalet Net Geliri ve Taksitli Kredi: Önceden listelenen fikirler; kapsamı ve önceliği henüz kesinleşmedi.',
+      'Başkent Taşıma ve Eyalet Net Geliri: Önceden listelenen fikirler; kapsamı ve önceliği henüz kesinleşmedi. (Taksitli kredi v1.7.18’de eklendi.)',
       'Kurmay ve Uzman Generaller: Komutan bonusları ve savaş doktrinleri için önceki fikirler; uygulama tarihi kesin değil.',
       'Ülkelere Özel Tarihsel Görev Ağaçları: Osmanlı, Türkiye Cumhuriyeti ve büyük güçler için döneme özgü stratejik hedefler.',
       'Deniz Ticaret Filoları & Boğaz Abluka Doktrinleri: Açık deniz ticaret hatlarının korunması ve korsanlık/konvoy mekanikleri.',

@@ -213,6 +213,8 @@ export function CampaignDrawersHost({
           onUpdateBudget={actions.updateBudget}
           onCentralBankIntervention={actions.centralBankIntervention}
           onIssueWarBonds={actions.issueWarBonds}
+          onTakeLoan={actions.takeLoan}
+          onRepayLoan={actions.repayLoan}
           onChangeIdeology={actions.changeIdeology}
           onStartResearch={actions.startResearch}
           onStartResearchRoute={actions.startResearchRoute}

@@ -6,6 +6,7 @@ import {
   formatGameDate,
 } from '../simulationEngine';
 import { getNavalFleetBlockadedTerritoryIds } from '../navalBlockadeMemo';
+import { serviceLoans } from '../loanEngine';
 import { pickNextAutoResearchTech } from '../actions/techAndReformActions';
 import { getRulerModifiers } from '../dynastyAndSuccessionEngine';
 import {
@@ -384,9 +385,26 @@ export function runDailyHumanEconomyAndResearchPhase(ctx: TickContext): void {
       }
     }
 
+    // v1.7.18 — günlük kredi servisi: faiz işler, taksitler hazineden kesilir.
+    const treasuryAfterIncome = Math.max(0, pNation.treasury + econ.netDailyGold);
+    const loanService =
+      (pNation.loans?.length ?? 0) > 0
+        ? serviceLoans({ ...pNation, treasury: treasuryAfterIncome }, nextTick)
+        : null;
+
+    if (loanService?.defaulted) {
+      ctx.toasts.push(
+        `⚠️ Kredi Temerrüdü: ${pNation.name} borcunu ödeyemedi — ${Math.round(loanService.restructured)} Altın yeniden yapılandırıldı, kredi notu düştü.`
+      );
+      ctx.sounds.push('DEFEAT');
+    }
+
     ctx.writeNation(humanId, {
       ...pNation,
-      treasury: Math.max(0, pNation.treasury + econ.netDailyGold),
+      treasury: loanService ? loanService.nation.treasury : treasuryAfterIncome,
+      ...(loanService
+        ? { loans: loanService.nation.loans, creditScore: loanService.nation.creditScore }
+        : {}),
       legacyPoints: nextPlayerLegacyPoints,
       stability: nextStabilityWithRuler,
       diplomacyPoints: Math.min(

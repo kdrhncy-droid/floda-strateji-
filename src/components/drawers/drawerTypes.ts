@@ -124,6 +124,10 @@ export interface CommandDrawersProps {
   onUpdateBudget: (key: keyof Nation['budget'], value: number) => void;
   onCentralBankIntervention: () => void;
   onIssueWarBonds: () => void;
+  /** v1.7.18 — banka kredisi çek; yıllık gelir tahmini geçilir */
+  onTakeLoan?: (annualIncome: number) => void;
+  /** v1.7.18 — borcu erken kapat */
+  onRepayLoan?: () => void;
   onChangeIdeology: (newIdeology: IdeologyId) => void;
   onStartResearch?: (techId: string) => void;
   onStartResearchRoute?: (techId: string) => void;
