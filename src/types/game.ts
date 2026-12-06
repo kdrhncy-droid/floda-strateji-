@@ -14,7 +14,8 @@ export type TechAdvantageId =
   | 'MAX_CAPITAL_LEVEL'
   | 'MAX_MILITARY_ACADEMY_LEVEL'
   | 'MAX_LOGISTICS_LEVEL'
-  | 'MAX_JUSTICE_PALACE_LEVEL';
+  | 'MAX_JUSTICE_PALACE_LEVEL'
+  | 'DIPLOMATIC_CAPACITY';
 
 export interface TechAdvantageDefinition {
   id: TechAdvantageId;
@@ -35,7 +36,8 @@ export interface TechAdvantageDefinition {
     | 'flask'
     | 'crown'
     | 'scale'
-    | 'truck';
+    | 'truck'
+    | 'handshake';
 }
 
 export type GameModeId =

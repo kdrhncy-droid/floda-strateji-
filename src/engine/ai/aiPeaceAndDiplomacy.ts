@@ -22,6 +22,10 @@ import {
 } from '../diplomaticRealismEngine';
 import { evacuateInvalidStationedArmies } from '../core/stationedArmyHelpers';
 import { settleRemainingWarOccupationsAndSieges } from '../actions/peaceSettlementHelpers';
+import {
+  aiCanSignNonAggression,
+  hasNonAggressionCapacity,
+} from '../actions/diplomacy/pactCapacityRules';
 import { AI_PERSONALITY_META } from '../seasonSupplyAndAiProfile';
 import {
   getEmbargoingNationIds,
@@ -449,7 +453,8 @@ export function evaluateAiDiplomacyAndOffers(params: {
       const peerTroops = computeRealmTotalTroops(peerId, activeTerrs, movements);
       if (
         peerTroops >= actorTotalTroops * 0.7 &&
-        peerTroops <= actorTotalTroops * 1.45
+        peerTroops <= actorTotalTroops * 1.45 &&
+        aiCanSignNonAggression(actorNation, peer, nations, activeTerrs, relations)
       ) {
         updatedRelations = {
           ...relations,
@@ -726,7 +731,10 @@ export function evaluateAiDiplomacyAndOffers(params: {
       neighborIds.has(playerNationId) &&
       !relWithPlayer.hasNonAggression &&
       !relWithPlayer.isAllied &&
-      relWithPlayer.score >= 6
+      relWithPlayer.score >= 6 &&
+      // Oyuncunun saldırmazlık kapasitesi doluysa teklif hiç gönderilmez.
+      (!playerNation ||
+        hasNonAggressionCapacity(playerNation, nations, activeTerrs, relations))
     ) {
       incomingOffer = {
         id: `offer_${nextTick}_${actorId}`,

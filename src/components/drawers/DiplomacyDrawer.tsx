@@ -1,14 +1,14 @@
 import React, { useMemo, useState } from "react";
 import { ChevronRight, MapPin, Search, X } from "lucide-react";
 import { CommandDrawersProps } from "./drawerTypes";
+import { DiplomaticCapacityStrip } from "./diplomacy/DiplomaticCapacityStrip";
+import { describePactCapacity } from "../../engine/actions/diplomacy/pactCapacityRules";
 import {
   getOrCreateRelation,
   isAtWar,
 } from "../../engine/simulationEngine";
 import { calculateWarPeaceBudget } from "../../engine/diplomacyAndWarActions";
 import {
-  computeNationDiplomaticQuotas,
-  countActiveDiplomaticPacts,
   formatRemainingDurationShort,
 } from "../../engine/diplomaticRealismEngine";
 import { NationFlagCanvasBadge } from "../../map/nationFlagRenderer";
@@ -84,13 +84,15 @@ export const DiplomacyDrawer: React.FC<CommandDrawersProps> = ({
     };
   }, [territories, movements, playerNation.id]);
 
-  const playerQuotas = useMemo(
-    () => computeNationDiplomaticQuotas(playerNation, territories),
-    [playerNation, territories]
-  );
-  const playerPactCounts = useMemo(
-    () => countActiveDiplomaticPacts(playerNation.id, nations, relations),
-    [playerNation.id, nations, relations]
+  const playerCapacity = useMemo(
+    () =>
+      describePactCapacity({
+        nation: playerNation,
+        territories,
+        relations,
+        nations,
+      }),
+    [playerNation, territories, relations, nations]
   );
 
   const pactSummary = useMemo(() => {
@@ -253,9 +255,7 @@ export const DiplomacyDrawer: React.FC<CommandDrawersProps> = ({
             />
             <span>İttifak &amp; Kontenjan</span>
           </span>
-          <span className="text-[#e0b86e] font-bold">
-            Müttefik {playerPactCounts.activeAlliances}/{playerQuotas.maxAlliances} · Ticaret {playerPactCounts.activeTradePacts}/{playerQuotas.maxTradePacts}
-          </span>
+          <DiplomaticCapacityStrip capacity={playerCapacity} />
         </div>
 
         {/* Player Active Wars */}

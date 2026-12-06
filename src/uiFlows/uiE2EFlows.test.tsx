@@ -1401,7 +1401,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.6.0 button opens VersionAndRoadmapMod
     '../engine/core/terrainAndRulerHelpers'
   );
 
-  assert.equal(APP_VERSION, '1.7.12');
+  assert.equal(APP_VERSION, '1.7.13');
   assert.equal(APP_CREATOR, 'Kadir');
   assert.ok(
     getNationRulerName('792', 'WW2_1934').includes('Atatürk'),
@@ -1955,9 +1955,11 @@ test('E2E UI Flow 11 (v1.5.0): AoH3 1-click country flag shortcuts open NationDi
   const quotaStrip = diploView.container.querySelector(
     '[data-testid="diplomacy-quota-strip"]'
   );
-  assert.ok(quotaStrip, 'DiplomacyDrawer must display Müttefik/Ticaret quota strip');
-  assert.match(quotaStrip.textContent || '', /Müttefik\s+\d+\/\d+/);
-  assert.match(quotaStrip.textContent || '', /Ticaret\s+\d+\/\d+/);
+  assert.ok(quotaStrip, 'DiplomacyDrawer must display the pact capacity strip');
+  // v1.7.13: şerit artık ittifak + saldırmazlık + ticaret kapasitesini gösterir
+  assert.match(quotaStrip.textContent || '', /İttifak\s*\d+\/\d+/);
+  assert.match(quotaStrip.textContent || '', /Saldırmazlık\s*\d+\/\d+/);
+  assert.match(quotaStrip.textContent || '', /Ticaret\s*\d+\/\d+/);
   await diploView.unmount();
 
   // Mount NationDiplomacyModal for allied Greece ('300') and verify modal quota strip + Paktı Uzat button
@@ -1988,7 +1990,7 @@ test('E2E UI Flow 11 (v1.5.0): AoH3 1-click country flag shortcuts open NationDi
     '[data-testid="modal-quota-strip"]'
   );
   assert.ok(modalQuota, 'NationDiplomacyModal must render quota strip');
-  assert.match(modalQuota.textContent || '', /(Müttefik|İttifak)\s+\d+\/\d+/);
+  assert.match(modalQuota.textContent || '', /(Müttefik|İttifak)\s*\d+\/\d+/);
 
   const renewBtn = modalView.container.querySelector(
     '[data-testid="modal-renew-alliance-btn"]'

@@ -7,6 +7,7 @@ import {
   Territory,
   WorldNewsEvent,
 } from '../../../types/game';
+import { checkNonAggressionCapacity } from './pactCapacityRules';
 import {
   getOrCreateRelation,
   isAtWar,
@@ -272,6 +273,17 @@ export function respondToDiplomaticOfferDomain(params: {
   }
 
   if (offer.kind === 'NON_AGGRESSION') {
+    const napCapacity = checkNonAggressionCapacity({
+      actor: player,
+      peer: sender,
+      nations,
+      territories: territories ?? {},
+      relations,
+      actorOnly: true,
+    });
+    if (!napCapacity.allowed) {
+      return { soundCue: 'click', toast: napCapacity.reason };
+    }
     return {
       soundCue: 'treaty',
       relations: {

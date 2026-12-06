@@ -113,10 +113,11 @@ test('v1.5.0: Alliance & trade quotas scale by power tier and expand further via
     C: mkTestNation('C', 'DEMOCRACY'),
   };
 
-  // 1-province minor power starts at maxAlliances = 1, while 25-province regional power starts at maxAlliances = 3
+  // v1.7.13: temel ittifak hakkı 1-2. Küçük devlet 1, bölgesel güç 2.
   const baseQuotaA = computeNationDiplomaticQuotas(nations.A, territories);
   assert.equal(baseQuotaA.maxAlliances, 1);
-  assert.equal(baseQuotaA.maxTradePacts, 3);
+  assert.equal(baseQuotaA.maxNonAggression, 2);
+  assert.equal(baseQuotaA.maxTradePacts, 2);
 
   const bigTerrs: Record<string, Territory> = { ...territories };
   for (let i = 2; i <= 25; i++) {
@@ -125,22 +126,43 @@ test('v1.5.0: Alliance & trade quotas scale by power tier and expand further via
   const bigQuotaA = computeNationDiplomaticQuotas(nations.A, bigTerrs);
   assert.equal(
     bigQuotaA.maxAlliances,
-    3,
-    'A 25-province regional power must have maxAlliances = 3 before legacies/techs'
+    1,
+    'A 25-province regional power keeps the base maxAlliances = 1; capacity must be earned'
   );
 
-  // Techs adm_4, adm_6, adm_10 and Legacies DIPLOMATIC_CORPS / ALLIANCE_HEGEMONY expand alliance limit
+  // Diplomatik Kapasite avantajı: her kademe +1 ittifak ve +1 saldırmazlık
+  const capacityQuota = computeNationDiplomaticQuotas(
+    { ...nations.A, techAdvantages: { DIPLOMATIC_CAPACITY: 3 } },
+    territories
+  );
+  assert.equal(
+    capacityQuota.maxAlliances,
+    baseQuotaA.maxAlliances + 3,
+    'Diplomatik Kapasite 3. kademe +3 ittifak hakkı vermeli'
+  );
+  assert.equal(
+    capacityQuota.maxNonAggression,
+    baseQuotaA.maxNonAggression + 3,
+    'Diplomatik Kapasite 3. kademe +3 saldırmazlık hakkı vermeli'
+  );
+
+  // Miras + idari teknoloji de kapasiteyi büyütür ama sert tavan 8'dir
   const techAndLegacyQuota = computeNationDiplomaticQuotas(
     {
       ...nations.A,
-      unlockedTechs: ['adm_4', 'adm_6', 'adm_10'],
+      unlockedTechs: ['adm_4', 'adm_8', 'adm_10'],
       civilizationLegacies: { DIPLOMATIC_CORPS: 4, ALLIANCE_HEGEMONY: 5 },
+      techAdvantages: { DIPLOMATIC_CAPACITY: 3 },
     },
     bigTerrs
   );
   assert.ok(
-    techAndLegacyQuota.maxAlliances >= 7,
-    `Legacies + Admin Techs must expand maxAlliances (got ${techAndLegacyQuota.maxAlliances})`
+    techAndLegacyQuota.maxAlliances > bigQuotaA.maxAlliances,
+    `Legacies + Techs must expand maxAlliances (got ${techAndLegacyQuota.maxAlliances})`
+  );
+  assert.ok(
+    techAndLegacyQuota.maxAlliances <= 8,
+    `Alliance quota must stay capped at 8 (got ${techAndLegacyQuota.maxAlliances})`
   );
 
   const relAB: DiplomaticRelation = {

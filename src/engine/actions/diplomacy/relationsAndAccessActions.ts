@@ -4,6 +4,7 @@ import type {
   Territory,
 } from '../../../types/game';
 import { getOrCreateRelation, isAtWar } from '../../core/diplomacyHelpers';
+import { checkNonAggressionCapacity } from './pactCapacityRules';
 import { evacuateInvalidStationedArmies } from '../../core/stationedArmyHelpers';
 import {
   AI_PERSONALITY_META,
@@ -275,6 +276,16 @@ export function handleRelationsAndAccessAction(
 
   if (action === 'NON_AGGRESSION') {
     if (!currentRel.hasNonAggression) {
+      const napCapacity = checkNonAggressionCapacity({
+        actor: playerNation,
+        peer: target,
+        nations,
+        territories,
+        relations,
+      });
+      if (!napCapacity.allowed) {
+        return { toast: napCapacity.reason };
+      }
       const napEval = evaluateDiplomaticProposal({
         action: 'NON_AGGRESSION',
         actor: playerNation,
