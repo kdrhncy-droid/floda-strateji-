@@ -7,7 +7,7 @@ import { evaluateAiBorderOffensiveOrBuildup } from './ai/aiDomesticAndEconomy';
 import { buildEnemyPeaceDictateOffer, applyEnemyPeaceDictateDomain } from './ai/aiPeaceSettlements';
 import { computeGameTick } from './tickEngine';
 import { DEFAULT_GAME_SETTINGS } from './gameSettings';
-import { relationKey } from './core/diplomacyHelpers';
+import { PEACE_TRUCE_TICKS, relationKey } from './core/diplomacyHelpers';
 
 const nations = { AI: mkFaz3Nation('AI', { treasury: 0, manpower: 0, capitalTerritoryId: 'CAP' }), P: mkFaz3Nation('P', { treasury: 1000, manpower: 0, capitalTerritoryId: 'ENM' }) };
 const war: ActiveWar = { id: 'W', name: 'Defense', attackerId: 'P', defenderId: 'AI', attackers: ['P'], defenders: ['AI'], attackerWarScore: 0, startedTick: 0, casualtiesAttacker: 0, casualtiesDefender: 0 };
@@ -83,7 +83,10 @@ test('-100 battle score triggers a no-land peace dictate and accepting closes on
   assert.equal(result.territories.HOME.ownerId, 'P');
   assert.equal(result.nations.P.isEliminated, false);
   assert.equal(result.nations.P.treasury, 750);
-  assert.equal(result.relations[relationKey('P', 'AI')].truceUntilTick, 20 + 1095);
+  assert.equal(
+    result.relations[relationKey('P', 'AI')].truceUntilTick,
+    20 + PEACE_TRUCE_TICKS,
+  );
 });
 
 test('non-territorial defeat leaves third-party occupations and other wars intact', () => {

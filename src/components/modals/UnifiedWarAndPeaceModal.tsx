@@ -3,12 +3,8 @@ import {
   Swords,
   Shield,
   X,
-  Handshake,
   Crown,
-  Flag,
   Users,
-  CheckCircle2,
-  AlertTriangle,
   Compass,
   Search,
   UserCheck,
@@ -47,10 +43,10 @@ import {
 import { sound } from "../../utils/soundEngine";
 import { formatTroopsShort } from "../../utils/formatters";
 import { useAccessibleDialog } from "../../hooks/useAccessibleDialog";
-import { AoH3GlyphSvg, AoH3MenuBanner } from "../illustrations/AoH3Illustrations";
+import { AoH3GlyphSvg } from "../illustrations/AoH3Illustrations";
 import { PEACE_ARMY_CAP_COST } from "../../engine/actions/peaceBudgetCalculator";
 import { PeaceTheaterMap } from "./PeaceTheaterMap";
-import { PeaceTreatyClausesStrip } from "./PeaceTreatyClausesStrip";
+import { AoH3PeaceTreatyBoard } from "./diplomacy/AoH3PeaceTreatyBoard";
 
 export interface UnifiedWarAndPeaceModalProps {
   war: ActiveWar;
@@ -807,242 +803,60 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
         >
           {/* Left pane: war overview + peace offer builder */}
           <div className="flex flex-col gap-4 min-w-0 [@media(max-height:540px)_and_(orientation:landscape)]:min-h-0 [@media(max-height:540px)_and_(orientation:landscape)]:gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:overflow-y-auto [@media(max-height:540px)_and_(orientation:landscape)]:pr-0.5">
-          <div className="[@media(max-height:540px)_and_(orientation:landscape)]:hidden">
-          <AoH3MenuBanner
-            artKey="FORTRESS"
-            branch="MILITARY"
-            title={war.name.replace(/\s*\((1440|2026)\)\s*/g, "")}
-            subtitle={`Alınan Toprak Skoru ${displayScore > 0 ? `+${displayScore}%` : `${displayScore}%`} · İşgal ${occupiedEnemyProvinces.length}/${claimableEnemyProvinces.length}`}
-            icon="sword"
-          />
-          </div>
-
-          {/* 1. War Coalitions & Call Ally Bar */}
-          <div className="grid grid-cols-1 md:grid-cols-2 [@media(max-height:540px)_and_(orientation:landscape)]:grid-cols-1 gap-3 [@media(max-height:540px)_and_(orientation:landscape)]:gap-2">
-            <div className="p-3 [@media(max-height:540px)_and_(orientation:landscape)]:p-2 rounded-xl bg-[#1b1510] border border-[#caa15a]/40 space-y-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-[#e0b86e] flex items-center gap-1.5">
-                  <Shield className="w-3.5 h-3.5" />
-                  <span>Bizim Cephe &amp; Müttefikler ({playerSideIds.length})</span>
-                </span>
-                <span className="text-[11px] font-mono-num text-[#f3ead7]">
-                  Güç Oranı: %{ourPowerPct}
-                </span>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {playerSideIds.map((nId) => {
-                  const nat = nations[nId];
-                  if (!nat) return null;
-                  return (
-                    <div
-                      key={nId}
-                      className="px-2 py-1 rounded-lg bg-[#120e0b] border border-[#caa15a]/30 flex items-center gap-1.5"
-                    >
-                      <NationFlagCanvasBadge
-                        nationId={nat.id}
-                        flagCode={nat.flagCode}
-                        color={nat.color}
-                        width={18}
-                        height={12}
-                      />
-                      <span className="font-bold text-[#f3ead7] text-[11px]">
-                        {nat.name.replace(/\s*\((1440|2026)\)\s*$/, "")}
-                      </span>
-                      <span className="text-[10px] font-mono-num text-[#e0b86e]">
-                        {formatTroopsShort(armyByNation[nId] || 0)}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {callableAllies.length > 0 && (
-                <div className="pt-1.5 border-t border-[#caa15a]/20 space-y-1.5">
-                  <div className="text-[11px] font-bold text-[#e0b86e] flex items-center gap-1">
-                    <Users className="w-3.5 h-3.5" />
-                    <span>Savaşa Çağrılabilir Müttefikler ({callableAllies.length}):</span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {callableAllies.map((ally) => (
-                      <button
-                        key={ally.id}
-                        type="button"
-                        onClick={() => onCallAllyToWar(war.id, ally.id)}
-                        className="px-2.5 py-1 rounded-lg bg-[#241c13] hover:bg-[#31261a] border border-[#caa15a]/50 text-[#f3ead7] text-[11px] font-bold flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <NationFlagCanvasBadge
-                          nationId={ally.id}
-                          flagCode={ally.flagCode}
-                          color={ally.color}
-                          width={16}
-                          height={11}
-                        />
-                        <AoH3GlyphSvg name="horn" className="w-3 h-3 text-[#e0b86e]" />
-                        <span>{ally.name.replace(/\s*\((1440|2026)\)\s*$/, "")} Çağır</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="p-3 rounded-xl bg-rose-950/20 border border-rose-500/35 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-rose-300 flex items-center gap-1.5">
-                  <Swords className="w-3.5 h-3.5" />
-                  <span>Karşı Cephe &amp; Müttefikleri ({enemySideIds.length})</span>
-                </span>
-                <span className="text-[11px] font-mono-num text-rose-200">
-                  Güç Oranı: %{100 - ourPowerPct}
-                </span>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {enemySideIds.map((nId) => {
-                  const nat = nations[nId];
-                  if (!nat) return null;
-                  return (
-                    <div
-                      key={nId}
-                      className="px-2 py-1 rounded-lg bg-black/45 border border-rose-500/30 flex items-center gap-1.5"
-                    >
-                      <NationFlagCanvasBadge
-                        nationId={nat.id}
-                        flagCode={nat.flagCode}
-                        color={nat.color}
-                        width={18}
-                        height={12}
-                      />
-                      <span className="font-bold text-white text-[11px]">
-                        {nat.name.replace(/\s*\((1440|2026)\)\s*$/, "")}
-                      </span>
-                      <span className="text-[10px] font-mono-num text-rose-300">
-                        {formatTroopsShort(armyByNation[nId] || 0)}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          {/* 2a. Point-Budget Peace Conference Builder (budget, offers, coalition preview) */}
+          {/* 2a. AoH3 tarzı barış panosu: bayraklar, barış puanı, talep karoları */}
           <div className="p-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:p-2.5 rounded-2xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#1b1510] border border-[#caa15a]/40 space-y-3 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="font-display font-bold text-sm text-[#e0b86e] flex items-center gap-1.5">
-                  <Handshake className="w-4 h-4 text-[#caa15a]" />
-                  <span>
-                    {isPlayerWarLeader
-                      ? "Barış Konferansı & Toprak Paylaşımı"
-                      : `Müttefik Koalisyon Savaşı (Lider: ${
-                          (allyWarLeaderId &&
-                            nations[allyWarLeaderId]?.name.replace(
-                              /\s*\((1440|2026)\)\s*$/,
-                              ""
-                            )) ||
-                          "Müttefik"
-                        })`}
-                  </span>
-                </h3>
-                <p className="text-[11px] text-[#c5b79e]">
-                  {isPlayerWarLeader ? (
-                    <>
-                      İstediğiniz toprakları haritadan/listeden tek tek seçebilir veya{" "}
-                      <strong className="text-[#e0b86e]">Öner</strong> ile sınırınıza en yakın eyaletleri seçebilirsiniz. Müttefike toprak verilip verilmeyeceğini siz belirlersiniz.
-                    </>
-                  ) : (
-                    <>
-                      Bu savaşın lideri müttefikinizdir. İsterseniz kendi işgal ettiğiniz şehirleri talep edebilir veya <strong>Ayrı Ateşkes</strong> ile çıkabilirsiniz.
-                    </>
-                  )}
-                </p>
-              </div>
-
-              <div
-                className={`px-3 py-1.5 rounded-xl border font-mono-num font-bold text-xs flex items-center gap-2 ${
-                  isOverBudget
-                    ? "bg-rose-950/90 border-rose-500 text-rose-200"
-                    : totalSpentPoints > 0
-                    ? "bg-[#251d14] border-[#e0b86e] text-[#e0b86e]"
-                    : "bg-[#120e0b] border-[#caa15a]/40 text-[#f3ead7]"
-                }`}
-              >
-                <span>
-                  Harcanan: <strong>{totalSpentPoints}</strong> / Bütçe:{" "}
-                  <strong>{unconditionalFullAnnexSelected ? "∞" : availableBudget}</strong>
-                  {maxBudgetCapacity !== availableBudget && !unconditionalFullAnnexSelected && (
-                    <span className="font-semibold opacity-75"> (Kapasite {maxBudgetCapacity})</span>
-                  )}
-                </span>
-              </div>
-            </div>
-
-            {/* Strict 90% Territory Gate Banner */}
-            <div
-              data-testid="peace-threshold-banner"
-              className={`px-3 py-2 rounded-xl border flex items-center justify-between gap-2 text-xs ${
-                !canDemandTerritory
-                  ? "bg-rose-950/45 border-rose-500/50 text-rose-100"
-                  : isOverBudget
-                  ? "bg-rose-950/60 border-rose-500/60 text-rose-200"
-                  : totalSpentPoints > 0
-                  ? "bg-[#221a12] border-[#e0b86e]/60 text-[#f3ead7]"
-                  : "bg-[#120e0b] border-[#caa15a]/25 text-[#d8cbb5]"
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                {!canDemandTerritory ? (
-                  <AoH3GlyphSvg name="lock" className="w-4 h-4 text-rose-300 shrink-0" />
-                ) : isOverBudget ? (
-                  <AlertTriangle className="w-4 h-4 text-rose-300 shrink-0" />
-                ) : (
-                  <CheckCircle2 className="w-4 h-4 text-[#e0b86e] shrink-0" />
-                )}
-                <span>
-                  {!canDemandTerritory
-                    ? `Toprak Talebi Kilitli: Alınan topraklara göre Savaş Skorunuz %${displayScore}. Herhangi bir ülkenin toprak talep edebilmesi için en az %${PEACE_TERRITORY_DEMAND_MIN_SCORE} toprak skoru ya da başkent ve ana karanın %75 kontrolü gerekir.`
-                    : unconditionalFullAnnexSelected
-                    ? `Kayıtsız Şartsız Teslimiyet: ${enemyNation.name} (${provinceEntries.length} il) %100 işgal altında — tek savaşta KOMPLE İLHAK edilebilir!`
-                    : isOverBudget
-                    ? `Puan Bütçesi Aşıldı (+${totalSpentPoints - availableBudget} Puan fazla). Talepleri azaltın.`
-                    : totalSpentPoints > 0
-                    ? `${enemyNation.name} seçilen barış şartlarını (${totalSpentPoints} Puan) kabul ediyor!`
-                    : budgetInfo.capitalMainlandControlled && warBalanceScore < PEACE_TERRITORY_DEMAND_MIN_SCORE
-                    ? "Toprak talebi açık: Başkent ve ana karanın en az %75’i kontrol ediliyor. Talepler bütçeyle sınırlıdır."
-                    : "Toprak talebi açık (%90+ sağlandı): Haritadan/listeden tek tek seçin veya Öner'e basın."}
-                </span>
-              </div>
-            </div>
-
-            {/* Hibrit Barış: Kayıtsız Şartsız Teslimiyet -> Komple İlhak (tek tık) */}
-            {canFullAnnexUnconditionally && canDemandTerritory && (
-              <div
-                data-testid="peace-full-annex-unconditional-banner"
-                className="px-3 py-2 rounded-xl border border-[#e0b86e]/70 bg-gradient-to-r from-[#2a1f12] to-[#1b150e] flex flex-wrap items-center justify-between gap-2"
-              >
-                <div className="flex items-center gap-2 text-xs text-[#f3ead7] min-w-0">
-                  <Crown className="w-4 h-4 text-[#e0b86e] shrink-0" />
-                  <span>
-                    <strong className="text-[#e0b86e]">Kayıtsız Şartsız Teslimiyet!</strong>{" "}
-                    {enemyNation.name} tamamen işgal edildi ({provinceEntries.length} il &le; 32). Tek
-                    savaşta komple ilhak edebilirsiniz.
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  data-testid="peace-full-annex-unconditional-btn"
-                  onClick={selectFullAnnexation}
-                  className={`min-h-[36px] px-3 py-1.5 rounded-lg text-[11px] font-extrabold cursor-pointer inline-flex items-center gap-1.5 shadow ${
-                    unconditionalFullAnnexSelected
-                      ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e]"
-                      : "bg-gradient-to-r from-[#8c2f2f] to-[#c0392b] hover:from-[#a33a3a] hover:to-[#d2463a] text-[#fff3e0]"
-                  }`}
-                >
-                  <Flag className="w-3.5 h-3.5" />
-                  <span>Komple İlhak Et</span>
-                </button>
+            {!isPlayerWarLeader && (
+              <div className="px-3 py-2 rounded-xl border border-sky-500/40 bg-[#12161d] text-[11px] text-sky-100">
+                Bu savaşın lideri müttefikiniz:{" "}
+                <strong className="text-sky-200">
+                  {(allyWarLeaderId &&
+                    nations[allyWarLeaderId]?.name.replace(/\s*\((1440|2026)\)\s*$/, "")) ||
+                    "Müttefik"}
+                </strong>
+                . Kendi işgal ettiğiniz şehirleri talep edebilir veya <strong>Ayrı Ateşkes</strong> ile çıkabilirsiniz.
               </div>
             )}
+            <AoH3PeaceTreatyBoard
+              embedded
+              playerNation={playerNation}
+              enemyNation={enemyNation}
+              territories={territories}
+              warBalanceScore={warBalanceScore}
+              effectivePeaceScore={effectivePeaceScore}
+              availableBudget={availableBudget}
+              maxBudgetCapacity={maxBudgetCapacity}
+              spentPoints={totalSpentPoints}
+              canDemandTerritory={canDemandTerritory}
+              isOverBudget={isOverBudget}
+              selectedProvinceCount={validSelectedIds.length}
+              provincePointCost={rawTerritoryCost}
+              projectedAE={peaceAE.projectedTotal}
+              triggersCoalition={peaceAE.triggersCoalition}
+              remainingProvincesCount={remainingProvincesCount}
+              canFullAnnexUnconditionally={canFullAnnexUnconditionally}
+              unconditionalFullAnnexSelected={unconditionalFullAnnexSelected}
+              demandVassal={demandVassal}
+              demandTribute={demandTribute}
+              demandReparations={demandReparations}
+              demandArmyCap={demandArmyCap}
+              onToggleFullAnnex={selectFullAnnexation}
+              onToggleVassal={() => {
+                sound.playClick();
+                setDemandVassal((v) => !v);
+              }}
+              onToggleTribute={() => {
+                sound.playClick();
+                setDemandTribute((v) => !v);
+              }}
+              onToggleReparations={() => {
+                sound.playClick();
+                setDemandReparations((v) => !v);
+              }}
+              onToggleArmyCap={() => {
+                sound.playClick();
+                setDemandArmyCap((v) => !v);
+              }}
+            />
 
             {/* Explicit Ally Distribution Control Bar (shown whenever player has war allies!) */}
             {warAllies.length > 0 && isPlayerWarLeader && (
@@ -1207,84 +1021,6 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                 onToggleProvince={toggleProvinceDemand}
               />
             )}
-
-            {/* Live Aggressive Expansion & World Coalition Preview */}
-            <div
-              data-testid="peace-conference-ae-banner"
-              className={`rounded-xl px-3 py-2 border text-xs space-y-1.5 ${
-                peaceAE.triggersCoalition
-                  ? "bg-rose-950/75 border-rose-500/80 text-rose-100"
-                  : peaceAE.projectedTotal >= 75
-                  ? "bg-amber-950/55 border-amber-500/60 text-amber-100"
-                  : "bg-[#17120d] border-[#caa15a]/30 text-[#e8dcc8]"
-              }`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-bold flex items-center gap-1.5">
-                  <AlertTriangle
-                    className={`w-3.5 h-3.5 shrink-0 ${
-                      peaceAE.triggersCoalition
-                        ? "text-rose-300"
-                        : peaceAE.projectedTotal >= 75
-                        ? "text-amber-300"
-                        : "text-[#e0b86e]"
-                    }`}
-                  />
-                  <span>Agresiflik &amp; Bölgesel Koalisyon Etkisi{!isPlayerAttackerSide ? " (savunma indirimi %50)" : ""}</span>
-                </span>
-                <span className="font-mono-num text-[11px] font-extrabold">
-                  Mevcut {Math.round(peaceAE.currentAE)} + Talep{" "}
-                  <span
-                    className={
-                      peaceAE.adjustedGain > 0
-                        ? peaceAE.triggersCoalition
-                          ? "text-rose-300"
-                          : "text-amber-300"
-                        : "text-[#c5b79e]"
-                    }
-                  >
-                    +{Math.round(peaceAE.adjustedGain)}
-                  </span>{" "}
-                  = {Math.round(peaceAE.projectedTotal)} / 100
-                </span>
-              </div>
-              <div className="w-full h-2 rounded-md bg-[#0c0907] border border-[#caa15a]/25 overflow-hidden flex">
-                <div
-                  className="h-full bg-[#caa15a] transition-all duration-200"
-                  style={{ width: `${Math.min(100, peaceAE.currentAE)}%` }}
-                />
-                <div
-                  className={`h-full transition-all duration-200 ${
-                    peaceAE.triggersCoalition
-                      ? "bg-rose-500"
-                      : peaceAE.projectedTotal >= 75
-                      ? "bg-amber-400"
-                      : "bg-emerald-400"
-                  }`}
-                  style={{
-                    width: `${Math.max(
-                      0,
-                      Math.min(100 - peaceAE.currentAE, peaceAE.adjustedGain)
-                    )}%`,
-                  }}
-                />
-              </div>
-              <div className="text-[10.5px] leading-snug">
-                {peaceAE.triggersCoalition ? (
-                  <span className="font-extrabold text-rose-200">
-                    TEHLİKE: Agresiflik 100’e ulaşırsa yakın ve uygun devletler koalisyon savaşı açabilir; ateşkesler korunur.
-                  </span>
-                ) : peaceAE.projectedTotal >= 75 ? (
-                  <span className="text-amber-200">
-                    Dikkat: Koalisyon sınırına ({Math.round(100 - peaceAE.projectedTotal)} puan) yaklaşıyorsunuz.
-                  </span>
-                ) : (
-                  <span className="text-[#b8a990]">
-                    100 puanda uygun yakın devletler koalisyon kurabilir; ateşkesi olanlar katılmaz.
-                  </span>
-                )}
-              </div>
-            </div>
 
             {/* Territory Demand Toolbar + Search + Province List */}
             <div className="space-y-2 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-1.5">
@@ -1493,32 +1229,115 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
               </div>
             </div>
 
-            {/* Strategic Treaty Clauses (Vassalize / Tribute / Reparations / Army Cap) */}
-            <PeaceTreatyClausesStrip
-              isFullAnnexSelected={isFullAnnexSelected}
-              remainingProvincesCount={remainingProvincesCount}
-              demandVassal={demandVassal}
-              demandTribute={demandTribute}
-              demandReparations={demandReparations}
-              demandArmyCap={demandArmyCap}
-              onToggleVassal={() => {
-                sound.playClick();
-                setDemandVassal((v) => !v);
-              }}
-              onToggleTribute={() => {
-                sound.playClick();
-                setDemandTribute((v) => !v);
-              }}
-              onToggleReparations={() => {
-                sound.playClick();
-                setDemandReparations((v) => !v);
-              }}
-              onToggleArmyCap={() => {
-                sound.playClick();
-                setDemandArmyCap((v) => !v);
-              }}
-            />
           </div>
+          </div>
+
+          {/* 1. War Coalitions & Call Ally Bar */}
+          <div className="grid grid-cols-1 md:grid-cols-2 [@media(max-height:540px)_and_(orientation:landscape)]:grid-cols-1 gap-3 [@media(max-height:540px)_and_(orientation:landscape)]:gap-2">
+            <div className="p-3 [@media(max-height:540px)_and_(orientation:landscape)]:p-2 rounded-xl bg-[#1b1510] border border-[#caa15a]/40 space-y-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-[#e0b86e] flex items-center gap-1.5">
+                  <Shield className="w-3.5 h-3.5" />
+                  <span>Bizim Cephe &amp; Müttefikler ({playerSideIds.length})</span>
+                </span>
+                <span className="text-[11px] font-mono-num text-[#f3ead7]">
+                  Güç Oranı: %{ourPowerPct}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {playerSideIds.map((nId) => {
+                  const nat = nations[nId];
+                  if (!nat) return null;
+                  return (
+                    <div
+                      key={nId}
+                      className="px-2 py-1 rounded-lg bg-[#120e0b] border border-[#caa15a]/30 flex items-center gap-1.5"
+                    >
+                      <NationFlagCanvasBadge
+                        nationId={nat.id}
+                        flagCode={nat.flagCode}
+                        color={nat.color}
+                        width={18}
+                        height={12}
+                      />
+                      <span className="font-bold text-[#f3ead7] text-[11px]">
+                        {nat.name.replace(/\s*\((1440|2026)\)\s*$/, "")}
+                      </span>
+                      <span className="text-[10px] font-mono-num text-[#e0b86e]">
+                        {formatTroopsShort(armyByNation[nId] || 0)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {callableAllies.length > 0 && (
+                <div className="pt-1.5 border-t border-[#caa15a]/20 space-y-1.5">
+                  <div className="text-[11px] font-bold text-[#e0b86e] flex items-center gap-1">
+                    <Users className="w-3.5 h-3.5" />
+                    <span>Savaşa Çağrılabilir Müttefikler ({callableAllies.length}):</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {callableAllies.map((ally) => (
+                      <button
+                        key={ally.id}
+                        type="button"
+                        onClick={() => onCallAllyToWar(war.id, ally.id)}
+                        className="px-2.5 py-1 rounded-lg bg-[#241c13] hover:bg-[#31261a] border border-[#caa15a]/50 text-[#f3ead7] text-[11px] font-bold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <NationFlagCanvasBadge
+                          nationId={ally.id}
+                          flagCode={ally.flagCode}
+                          color={ally.color}
+                          width={16}
+                          height={11}
+                        />
+                        <AoH3GlyphSvg name="horn" className="w-3 h-3 text-[#e0b86e]" />
+                        <span>{ally.name.replace(/\s*\((1440|2026)\)\s*$/, "")} Çağır</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="p-3 rounded-xl bg-rose-950/20 border border-rose-500/35 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-rose-300 flex items-center gap-1.5">
+                  <Swords className="w-3.5 h-3.5" />
+                  <span>Karşı Cephe &amp; Müttefikleri ({enemySideIds.length})</span>
+                </span>
+                <span className="text-[11px] font-mono-num text-rose-200">
+                  Güç Oranı: %{100 - ourPowerPct}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {enemySideIds.map((nId) => {
+                  const nat = nations[nId];
+                  if (!nat) return null;
+                  return (
+                    <div
+                      key={nId}
+                      className="px-2 py-1 rounded-lg bg-black/45 border border-rose-500/30 flex items-center gap-1.5"
+                    >
+                      <NationFlagCanvasBadge
+                        nationId={nat.id}
+                        flagCode={nat.flagCode}
+                        color={nat.color}
+                        width={18}
+                        height={12}
+                      />
+                      <span className="font-bold text-white text-[11px]">
+                        {nat.name.replace(/\s*\((1440|2026)\)\s*$/, "")}
+                      </span>
+                      <span className="text-[10px] font-mono-num text-rose-300">
+                        {formatTroopsShort(armyByNation[nId] || 0)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </div>
 

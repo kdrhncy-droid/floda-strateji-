@@ -25,7 +25,7 @@
     "src/components/modals/MultiplayerLobbyModal.tsx": 1010,
     "src/components/modals/NationDiplomacyModal.tsx": 994,
     "src/components/modals/ScenarioNationMapSelector.tsx": 756,
-    "src/components/modals/UnifiedWarAndPeaceModal.tsx": 1648,
+    "src/components/modals/UnifiedWarAndPeaceModal.tsx": 1467,
     "src/components/SystemAndSaveModal.tsx": 655,
     "src/components/TitleMenuModal.tsx": 1342,
     "src/components/WorldMapCanvas.tsx": 1209,
