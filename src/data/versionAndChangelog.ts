@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.7.14';
+export const APP_VERSION = '1.7.15';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,21 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.7.15',
+    title: 'Başlangıç Kasası Artık Bir Servet Değil: ~3 Aylık İşletme Sermayesi',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Cep Harçlığı Dönemi: 2026 seferine Türkiye 1.955 altınla başlıyordu — bu, aylık net gelirin yaklaşık 22 katıydı. Artık 259 altınla (≈3 aylık gelir) başlıyorsunuz.',
+      'Yapay Zekâ da İstiflemiyor: Kasa küçültmesi tüm dünyaya aynı ölçekte uygulandı; ABD, Çin gibi devletler de yüzlerle değil, gelirleriyle orantılı küçük bir rezervle başlıyor.',
+      'Erken Oyun Planlaması: İlk turda ordu ve kent yatırımını aynı anda almak yerine öncelik seçmeniz gerekiyor; gelirle büyüme ilk 5-6 ayın ana kararı hâline geldi.',
+      'Askeri ve İnşaat Maliyetleri Değişmedi: Sadece başlangıç birikimi küçüldü; birim fiyatları, maaşlar ve inşaat bedelleri aynı kaldı.',
+    ],
+  },
+  {
     version: '1.7.14',
     title: 'Barış Ekranı Yenilendi: Barış Puanı ve Talep Karoları',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
     highlights: [
       'Barış Ekranı Yenilendi: Tek panolu barış penceresi — iki bayrak, düşmanın vilayet ve nüfus bilgisi, büyük “Barış Puanı” sayacı ve altında maliyeti üzerinde yazan talep karoları.',
       'Talep Karoları: Vilayet Talebi, Tam İlhak, Savaş Tazminatı, Haraca Bağla, Vasal Yap ve Ordu Sınırı tek bakışta görülüyor; seçilen talepler sepette toplanıp toplam puanı gösteriyor.',
