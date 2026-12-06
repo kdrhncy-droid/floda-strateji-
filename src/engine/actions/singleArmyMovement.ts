@@ -41,6 +41,7 @@ import {
   resolveWarParticipants,
 } from '../simulationEngine';
 import { isTerritoryCoastal } from '../worldBuilder';
+import { checkStraitCrossingBlock } from '../straitPolicyEngine';
 import { EmpireActionPatch } from './empireActionTypes';
 
 import { computeSendableTroops, MIN_MARCH_TROOPS } from './armyMarchLimits';
@@ -206,6 +207,24 @@ export function executeArmyMoveDomain(params: {
       toastMessage:
         route.blockedReason || 'Hedef bölgeye ulaşılabilir bir rota bulunamadı.',
     };
+  }
+
+  const routeNodes = [fromId, ...route.hops];
+  for (let i = 0; i < routeNodes.length - 1; i++) {
+    const block = checkStraitCrossingBlock({
+      fromId: routeNodes[i],
+      toId: routeNodes[i + 1],
+      movingNationId: playerNationId,
+      territories,
+      nations,
+      relations,
+      wars,
+    });
+    if (block.blocked) {
+      return {
+        toastMessage: `${block.straitName}, ${block.controllerName} tarafından kapatıldığı için bu boğazdan geçiş yapılamıyor!`,
+      };
+    }
   }
 
   const [firstHopId, ...remainingHops] = route.hops;

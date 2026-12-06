@@ -1,16 +1,9 @@
 import React from 'react';
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Landmark,
-  ShieldAlert,
-  Truck,
-  Unplug,
-  Wheat,
-} from 'lucide-react';
 import { NationalSupplyCapacityProfile } from '../../../engine/nationalSupplyEngine';
 import { formatTroopsShort } from '../../../utils/formatters';
 import { sound } from '../../../utils/soundEngine';
+import { AoH3GlyphSvg } from '../../illustrations/AoH3Illustrations';
+import { AoH3PaintedEmblem } from '../../common/AoH3PaintedEmblem';
 
 export interface NationalSupplyPoolCardProps {
   supply: NationalSupplyCapacityProfile;
@@ -46,17 +39,17 @@ export const NationalSupplyPoolCard: React.FC<NationalSupplyPoolCardProps> = ({
 
   const statusBadge = isCritical ? (
     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-950/90 border border-rose-400/60 text-rose-200 text-[10px] font-bold">
-      <ShieldAlert className="w-3 h-3 shrink-0" />
+      <AoH3GlyphSvg name="alert" className="w-3 h-3 shrink-0" />
       <span>Kritik Aşım (+%{supply.overagePct})</span>
     </span>
   ) : isWarning ? (
     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-950/90 border border-amber-400/60 text-amber-200 text-[10px] font-bold">
-      <AlertTriangle className="w-3 h-3 shrink-0" />
+      <AoH3GlyphSvg name="alert" className="w-3 h-3 shrink-0" />
       <span>Kapasite Aşımı (+%{supply.overagePct})</span>
     </span>
   ) : (
     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-950/80 border border-emerald-500/45 text-emerald-300 text-[10px] font-bold">
-      <CheckCircle2 className="w-3 h-3 shrink-0" />
+      <AoH3GlyphSvg name="check" className="w-3 h-3 shrink-0" />
       <span>Güvenli İkmal</span>
     </span>
   );
@@ -68,15 +61,7 @@ export const NationalSupplyPoolCard: React.FC<NationalSupplyPoolCardProps> = ({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <Truck
-            className={`w-4 h-4 shrink-0 ${
-              isCritical
-                ? 'text-rose-400'
-                : isWarning
-                ? 'text-amber-400'
-                : 'text-[#e0b86e]'
-            }`}
-          />
+          <AoH3PaintedEmblem id="army" size="xs" />
           <div className="min-w-0">
             <div className="text-xs font-display font-bold text-[#f3ead7] truncate">
               {capitalName} Merkezli Ulusal İkmal Havuzu
@@ -158,7 +143,7 @@ export const NationalSupplyPoolCard: React.FC<NationalSupplyPoolCardProps> = ({
           data-testid="national-supply-severed-notice"
           className="rounded-xl bg-[#241612] border border-rose-500/45 px-2.5 py-1.5 text-[11px] text-rose-200 flex items-center gap-2"
         >
-          <Unplug className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+          <AoH3GlyphSvg name="alert" className="w-3.5 h-3.5 text-rose-400 shrink-0" />
           <span>
             {supply.capitalFallen
               ? 'Başkent işgal altında: Geçici karargâh ile ikmal kapasitesi düştü! '
@@ -177,7 +162,7 @@ export const NationalSupplyPoolCard: React.FC<NationalSupplyPoolCardProps> = ({
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5 text-[10.5px] font-mono-num tabular-nums">
           <div className="rounded-lg bg-[#1a1510] border border-[#caa15a]/25 px-2 py-1.5">
             <div className="text-[9.5px] text-[#a79880] flex items-center gap-1 font-sans">
-              <Landmark className="w-3 h-3 text-[#e0b86e] shrink-0" />
+              <AoH3GlyphSvg name="crown" className="w-3 h-3 text-[#e0b86e] shrink-0" />
               <span className="truncate">Başkent &amp; Nüfus</span>
             </div>
             <div className="font-bold text-[#f3ead7] mt-0.5">
@@ -189,8 +174,9 @@ export const NationalSupplyPoolCard: React.FC<NationalSupplyPoolCardProps> = ({
           </div>
 
           <div className="rounded-lg bg-[#1a1510] border border-[#caa15a]/25 px-2 py-1.5">
-            <div className="text-[9.5px] text-[#a79880] truncate font-sans">
-              Tahıl Ambarı
+            <div className="text-[9.5px] text-[#a79880] flex items-center gap-1 font-sans">
+              <AoH3GlyphSvg name="users" className="w-3 h-3 text-emerald-400 shrink-0" />
+              <span className="truncate">Tahıl Ambarı</span>
             </div>
             <div className="font-bold text-emerald-300 mt-0.5">
               +{formatTroopsShort(supply.breakdown.granaries)}
@@ -198,8 +184,9 @@ export const NationalSupplyPoolCard: React.FC<NationalSupplyPoolCardProps> = ({
           </div>
 
           <div className="rounded-lg bg-[#1a1510] border border-[#caa15a]/25 px-2 py-1.5">
-            <div className="text-[9.5px] text-[#a79880] truncate font-sans">
-              İkmal Deposu
+            <div className="text-[9.5px] text-[#a79880] flex items-center gap-1 font-sans">
+              <AoH3GlyphSvg name="shield" className="w-3 h-3 text-emerald-400 shrink-0" />
+              <span className="truncate">İkmal Deposu</span>
             </div>
             <div className="font-bold text-emerald-300 mt-0.5">
               +{formatTroopsShort(supply.breakdown.supplyDepots)}
@@ -208,7 +195,7 @@ export const NationalSupplyPoolCard: React.FC<NationalSupplyPoolCardProps> = ({
 
           <div className="rounded-lg bg-[#1a1510] border border-[#caa15a]/25 px-2 py-1.5">
             <div className="text-[9.5px] text-[#a79880] flex items-center gap-1 font-sans">
-              <Wheat className="w-3 h-3 text-[#e0b86e] shrink-0" />
+              <AoH3GlyphSvg name="caravan" className="w-3 h-3 text-[#e0b86e] shrink-0" />
               <span className="truncate">Tahıl/Sığır/Balık</span>
             </div>
             <div className="font-bold text-[#e0b86e] mt-0.5">
@@ -218,8 +205,9 @@ export const NationalSupplyPoolCard: React.FC<NationalSupplyPoolCardProps> = ({
 
           <div className="rounded-lg bg-[#1a1510] border border-[#caa15a]/25 px-2 py-1.5 flex items-center justify-between gap-1">
             <div className="min-w-0">
-              <div className="text-[9.5px] text-[#a79880] truncate font-sans">
-                Lojistik (Sv.{logisticsTier})
+              <div className="text-[9.5px] text-[#a79880] flex items-center gap-1 font-sans">
+                <AoH3GlyphSvg name="speed" className="w-3 h-3 text-[#e0b86e] shrink-0" />
+                <span className="truncate">Lojistik (Sv.{logisticsTier})</span>
               </div>
               <div className="font-bold text-[#e0b86e] mt-0.5 truncate">
                 +{formatTroopsShort(supply.breakdown.logisticsInvestmentFlat)}

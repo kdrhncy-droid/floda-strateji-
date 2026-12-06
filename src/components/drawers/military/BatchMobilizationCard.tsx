@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { MapPin, Minus, Plus, RotateCcw } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import {
   GameModeId,
   Nation,
@@ -243,7 +243,7 @@ export const BatchMobilizationCard: React.FC<BatchMobilizationCardProps> = ({
       <div className="rounded-xl bg-[#1a140f] border border-[#caa15a]/25 p-1.5 space-y-1">
         <div className="flex items-center justify-between gap-1.5 text-[10px]">
           <span className="font-bold text-[#e0b86e] flex items-center gap-1 min-w-0">
-            <MapPin className="w-3 h-3 shrink-0" />
+            <AoH3GlyphSvg name="pin" className="w-3 h-3 shrink-0" />
             <span className="truncate">Çıkış (Spawn) Eyaleti</span>
           </span>
           <button
@@ -376,7 +376,7 @@ export const BatchMobilizationCard: React.FC<BatchMobilizationCardProps> = ({
                 onClick={() => setCustomMix({})}
                 className="inline-flex items-center gap-0.5 text-[#e0b86e] hover:text-white font-bold cursor-pointer shrink-0 ml-1"
               >
-                <RotateCcw className="w-2.5 h-2.5" />
+                <AoH3GlyphSvg name="speed" className="w-2.5 h-2.5" />
                 <span>Sıfırla</span>
               </button>
             )}

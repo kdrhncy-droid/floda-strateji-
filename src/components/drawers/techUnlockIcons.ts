@@ -1,5 +1,5 @@
 import { GameModeId, TechDefinition } from '../../types/game';
-import { TECH_ARTWORK_MAP, TechArtworkAsset } from './techArtwork';
+import { getTechArtwork, TechArtworkAsset } from './techArtwork';
 import {
   BUILDING_ARTWORK_MAP,
   UNIT_ERA_ARTWORK,
@@ -80,7 +80,7 @@ export function getTechUnlockThumbnails(
       combinedText.includes('tersane')
     ) {
       pushUnique('naval', 'Donanma & Tersane', BUILDING_ARTWORK_MAP.shipyard);
-      pushUnique('naval_armada', 'Deniz Hâkimiyeti', TECH_ARTWORK_MAP.NAVAL);
+      pushUnique('naval_armada', 'Deniz Hâkimiyeti', getTechArtwork('NAVAL', 'MILITARY', gameMode));
     } else if (
       combinedText.includes('süvari') ||
       combinedText.includes('sipahi') ||
@@ -172,18 +172,18 @@ export function getTechUnlockThumbnails(
     ],
     ADMINISTRATION: [
       { id: 'fb_court', label: 'Devlet Nizamı', asset: BUILDING_ARTWORK_MAP.courthouse },
-      { id: 'fb_palace', label: 'İdari Otorite', asset: TECH_ARTWORK_MAP.COURT },
+      { id: 'fb_palace', label: 'İdari Otorite', asset: getTechArtwork('COURT', 'ADMINISTRATION', gameMode) },
       { id: 'fb_road', label: 'Eyalet Ağı', asset: BUILDING_ARTWORK_MAP.roadNetwork },
     ],
     SCIENCE: [
-      { id: 'fb_obs', label: 'Bilim Kürsüsü', asset: TECH_ARTWORK_MAP.OBSERVATORY },
+      { id: 'fb_obs', label: 'Bilim Kürsüsü', asset: getTechArtwork('OBSERVATORY', 'SCIENCE', gameMode) },
       { id: 'fb_sch', label: 'Eğitim Kurumu', asset: BUILDING_ARTWORK_MAP.school },
-      { id: 'fb_eng', label: 'Mühendislik', asset: TECH_ARTWORK_MAP.ENGINEERING },
+      { id: 'fb_eng', label: 'Mühendislik', asset: getTechArtwork('ENGINEERING', 'SCIENCE', gameMode) },
     ],
   };
 
   // Start with primary artKey if not already added
-  const primary = TECH_ARTWORK_MAP[tech.artKey ?? 'OBSERVATORY'];
+  const primary = getTechArtwork(tech.artKey, tech.branch, gameMode);
   if (primary) {
     pushUnique(`art_${tech.artKey}`, tech.shortTitle ?? tech.name, primary);
   }

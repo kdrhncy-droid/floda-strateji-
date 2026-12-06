@@ -8,9 +8,11 @@ import {
   Landmark,
   Scale,
   Shield,
+  Sparkles,
   Swords,
   Truck,
   Users,
+  Zap,
 } from 'lucide-react';
 import { Nation, TechAdvantageId } from '../../../types/game';
 import {
@@ -49,6 +51,10 @@ const ADVANTAGE_ICONS: Record<
   MAX_LOGISTICS_LEVEL: Truck,
   MAX_JUSTICE_PALACE_LEVEL: Scale,
   DIPLOMATIC_CAPACITY: Handshake,
+  ENERGY_GRID_MASTERY: Zap,
+  ARMY_LOGISTICS_UPKEEP: Truck,
+  CONSTRUCTION_CAPACITY: Hammer,
+  RESEARCH_ACCELERATION: Sparkles,
 };
 
 const INVEST_ART_CAPITAL: TechArtworkAsset = {
@@ -164,6 +170,34 @@ const ADVANTAGE_TIER_ARTWORKS: Record<TechAdvantageId, TechArtworkAsset[]> = {
     TECH_ARTWORK_MAP.TREASURY,
     INVEST_ART_CAPITAL,
     TECH_ARTWORK_MAP.COURT,
+  ],
+  ENERGY_GRID_MASTERY: [
+    BUILDING_ARTWORK_MAP.powerPlant,
+    BUILDING_ARTWORK_MAP.industrialComplex,
+    BUILDING_ARTWORK_MAP.fusionReactor,
+    TECH_ARTWORK_MAP.ENGINEERING,
+    BUILDING_ARTWORK_MAP.fusionReactor,
+  ],
+  ARMY_LOGISTICS_UPKEEP: [
+    INVEST_ART_LOGISTICS,
+    BUILDING_ARTWORK_MAP.barracks,
+    BUILDING_ARTWORK_MAP.militaryAcademy,
+    TECH_ARTWORK_MAP.INFANTRY,
+    INVEST_ART_LOGISTICS,
+  ],
+  CONSTRUCTION_CAPACITY: [
+    BUILDING_ARTWORK_MAP.factory,
+    BUILDING_ARTWORK_MAP.industrialComplex,
+    TECH_ARTWORK_MAP.ENGINEERING,
+    BUILDING_ARTWORK_MAP.shipyard,
+    INVEST_ART_CAPITAL,
+  ],
+  RESEARCH_ACCELERATION: [
+    BUILDING_ARTWORK_MAP.school,
+    TECH_ARTWORK_MAP.OBSERVATORY,
+    BUILDING_ARTWORK_MAP.researchCenter,
+    TECH_ARTWORK_MAP.ENGINEERING,
+    BUILDING_ARTWORK_MAP.researchCenter,
   ],
 };
 

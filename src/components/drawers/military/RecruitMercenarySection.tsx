@@ -1,14 +1,5 @@
 import React, { useMemo, useState } from "react";
 import {
-  AlertTriangle,
-  Clock,
-  Gauge,
-  Lock,
-  MapPin,
-  Shield,
-  Swords,
-} from "lucide-react";
-import {
   ActiveWar,
   GameModeId,
   Nation,
@@ -292,9 +283,13 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
               </span>
             </div>
 
-            <p className="px-1 text-[10px] leading-tight text-[#cbb999]">
-              Fiyat tür ve ordu nesline göre değişir. Nizami askerler insan gücü harcar; günlük toplam askerî gider: {playerEconomy.militaryUpkeep.toLocaleString("tr-TR")} altın.
-            </p>
+            <div className="px-1 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono-num text-[#cbb999]">
+              <span className="inline-flex items-center gap-1">
+                <AoH3GlyphSvg name="gold" className="w-2.5 h-2.5 text-[#e0b86e] shrink-0" />
+                <span>Günlük Askerî Gider: <strong className="text-rose-300">-{playerEconomy.militaryUpkeep.toLocaleString("tr-TR")} A/g</strong></span>
+              </span>
+              <span className="text-[#9e907a]">Nesil · {activeArmyGen.generationLabel}</span>
+            </div>
 
             {/* Regular vs Mercenary Toggle */}
             <div className="grid grid-cols-2 gap-1 p-0.5 rounded-xl bg-[#0e0b08] border border-[#caa15a]/30">
@@ -350,7 +345,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                   title="Haritada Odaklan"
                   className="min-h-[32px] px-2.5 rounded-lg bg-[#1d1711] hover:bg-[#292017] border border-[#caa15a]/40 text-[11px] font-bold text-[#e0b86e] flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer"
                 >
-                  <MapPin className="w-3.5 h-3.5 shrink-0" />
+                  <AoH3GlyphSvg name="pin" className="w-3.5 h-3.5 shrink-0" />
                   <span>Odak</span>
                 </button>
               </div>
@@ -525,7 +520,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                           </span>
                           {!row.isUnlocked && (
                             <span className="text-[9.5px] font-bold text-amber-200 bg-rose-950/85 px-1.5 py-0.5 rounded-lg border border-rose-500/50 inline-flex items-center gap-1">
-                              <Lock className="w-2.5 h-2.5" />
+                              <AoH3GlyphSvg name="lock" className="w-2.5 h-2.5" />
                               {row.requiredTechName}
                             </span>
                           )}
@@ -550,7 +545,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                         <div className="grid grid-cols-4 gap-1 text-[10px] font-mono-num tabular-nums">
                           <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center">
                             <span className="text-[9px] text-[#a89b84] flex items-center gap-0.5">
-                              <Swords className="w-2.5 h-2.5 text-rose-400" />
+                              <AoH3GlyphSvg name="sword" className="w-2.5 h-2.5 text-rose-400" />
                               Saldırı
                             </span>
                             <strong className="text-[#f3ead7] text-[11.5px]">
@@ -559,7 +554,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                           </div>
                           <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center">
                             <span className="text-[9px] text-[#a89b84] flex items-center gap-0.5">
-                              <Shield className="w-2.5 h-2.5 text-sky-400" />
+                              <AoH3GlyphSvg name="shield" className="w-2.5 h-2.5 text-sky-400" />
                               Savunma
                             </span>
                             <strong className="text-[#f3ead7] text-[11.5px]">
@@ -568,7 +563,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                           </div>
                           <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center">
                             <span className="text-[9px] text-[#a89b84] flex items-center gap-0.5">
-                              <Gauge className="w-2.5 h-2.5 text-emerald-400" />
+                              <AoH3GlyphSvg name="speed" className="w-2.5 h-2.5 text-emerald-400" />
                               Hız
                             </span>
                             <strong className="text-emerald-300 text-[11.5px]">
@@ -577,7 +572,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                           </div>
                           <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center">
                             <span className="text-[9px] text-[#a89b84] flex items-center gap-0.5">
-                              <Clock className="w-2.5 h-2.5 text-amber-300" />
+                              <AoH3GlyphSvg name="hammer" className="w-2.5 h-2.5 text-amber-300" />
                               Eğitim
                             </span>
                             <strong className="text-amber-200 text-[10.5px]">
@@ -589,7 +584,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                         {!row.isUnlocked ? (
                           <div className="px-2.5 py-2 rounded-xl bg-[#120e0a] border border-rose-500/30 text-[10.5px] text-amber-200 flex items-center justify-between gap-2">
                             <span className="inline-flex items-center gap-1.5 font-semibold">
-                              <Lock className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                              <AoH3GlyphSvg name="lock" className="w-3.5 h-3.5 text-rose-400 shrink-0" />
                               <span>
                                 Teknoloji Gerekli: <strong>{row.requiredTechName}</strong>
                               </span>
@@ -866,7 +861,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                         row.isAtWarBorder ? "text-rose-400" : "text-amber-300"
                       }`}
                     >
-                      <AlertTriangle className="w-2.5 h-2.5 shrink-0" />
+                      <AoH3GlyphSvg name="alert" className="w-2.5 h-2.5 shrink-0" />
                       <span>
                         Sınır: {row.isAtWarBorder ? "Düşman" : "Komşu"}{" "}
                         {formatTroopsShort(row.threatTroops)}

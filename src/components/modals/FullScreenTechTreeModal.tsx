@@ -36,6 +36,7 @@ import {
 } from '../drawers/government/techTreeConfig';
 import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
 import { TechUnlockPreviewPanel } from './TechUnlockPreviewPanel';
+import { getTechNodeUnlockChips } from './techTreeUnlockChips';
 import { useAccessibleDialog } from '../../hooks/useAccessibleDialog';
 import { sound } from '../../utils/soundEngine';
 
@@ -938,7 +939,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                     Math.round((currProg / Math.max(1, totalCost)) * 100)
                   );
               const isSelected = inspectedTech?.id === tech.id;
-              const artwork = getTechCardArtwork(tech);
+              const artwork = getTechCardArtwork(tech, gameMode);
 
               return (
                 <button
@@ -1098,10 +1099,17 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                       aria-hidden="true"
                       className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-[#0c0906]/92 via-[#0c0906]/45 to-transparent"
                     />
-                    <div
-                      className={`absolute inset-x-2 bottom-1.5 z-10 ${metrics.badgeCls} font-mono-num font-bold text-[#f3d48a] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] leading-tight text-right truncate`}
-                    >
-                      {formatShortTechBadge(tech)}
+                    <div className="absolute inset-x-1.5 bottom-1 z-10 flex items-end justify-between gap-1">
+                      <div className="flex flex-wrap gap-0.5 min-w-0">
+                        {getTechNodeUnlockChips(tech.id).map((chip) => (
+                          <span key={chip.label} title={chip.title} className={`px-1 py-[1px] rounded text-[8px] font-bold leading-none border ${chip.cls}`}>
+                            {chip.label}
+                          </span>
+                        ))}
+                      </div>
+                      <span className={`${metrics.badgeCls} font-mono-num font-bold text-[#f3d48a] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] leading-tight text-right truncate shrink-0`}>
+                        {formatShortTechBadge(tech)}
+                      </span>
                     </div>
                   </div>
 
@@ -1129,52 +1137,58 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
             className="fixed right-3 bottom-11 z-30 w-[min(92vw,372px)] max-h-[calc(100dvh-5.75rem)] flex flex-col rounded-xl bg-[#15110d]/98 border border-[#caa15a]/75 shadow-[0_14px_36px_rgba(0,0,0,0.85)] overflow-hidden"
           >
             {/* Slim Painted Header Banner */}
-            <div
-              className="relative h-12 [@media(max-height:520px)]:h-10 shrink-0 overflow-hidden"
-              style={{
-                background: getTechCardArtwork(inspectedTech).fallbackGradient,
-              }}
-            >
-              {!brokenArtworkIds[inspectedTech.id] && (
-                <img
-                  src={getTechCardArtwork(inspectedTech).src}
-                  alt={inspectedTech.name}
-                  referrerPolicy="no-referrer"
-                  onError={() => markBroken(inspectedTech.id)}
-                  className="w-full h-full object-cover"
-                />
-              )}
-              <div className="absolute inset-0 bg-gradient-to-t from-[#15110d] via-[#15110d]/60 to-black/35" />
-
-              <div className="absolute top-1 left-2.5 right-1.5 flex items-center justify-between gap-1.5 text-[9.5px] font-mono-num">
-                <div className="flex items-center gap-1 min-w-0">
-                  <AoH3PaintedEmblem
-                    id={BRANCH_EMBLEM_MAP[inspectedTech.branch]}
-                    size="2xs"
-                  />
-                  <span className="font-sans font-extrabold text-[#e0b86e] uppercase tracking-wider truncate">
-                    {inspectedMeta.branchCfg.shortLabel} · Ç.{inspectedTech.tier}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  aria-label="İnceleme penceresini küçült"
-                  onClick={() => setIsInspectorOpen(false)}
-                  className="w-5 h-5 rounded bg-black/60 hover:bg-black/85 border border-[#caa15a]/35 text-[#e7dcc6] flex items-center justify-center cursor-pointer shrink-0"
+            {(() => {
+              const inspectedArtwork = getTechCardArtwork(inspectedTech, gameMode);
+              return (
+                <div
+                  className="relative h-12 [@media(max-height:520px)]:h-10 shrink-0 overflow-hidden"
+                  style={{
+                    background: inspectedArtwork.fallbackGradient,
+                  }}
                 >
-                  <X className="w-3 h-3" />
-                </button>
-              </div>
+                  {!brokenArtworkIds[inspectedTech.id] && (
+                    <img
+                      src={inspectedArtwork.src}
+                      alt={inspectedTech.name}
+                      referrerPolicy="no-referrer"
+                      onError={() => markBroken(inspectedTech.id)}
+                      style={{ objectPosition: inspectedArtwork.objectPosition }}
+                      className="w-full h-full object-cover"
+                    />
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#15110d] via-[#15110d]/60 to-black/35" />
 
-              <div className="absolute bottom-1 left-2.5 right-2.5 flex items-baseline justify-between gap-2">
-                <h3 className="font-display text-xs sm:text-[13px] font-extrabold text-[#faf3e3] leading-tight truncate">
-                  {inspectedTech.name}
-                </h3>
-                <span className="font-mono-num text-[11px] font-extrabold text-amber-300 shrink-0">
-                  {inspectedMeta.totalCost} araştırma puanı
-                </span>
-              </div>
-            </div>
+                  <div className="absolute top-1 left-2.5 right-1.5 flex items-center justify-between gap-1.5 text-[9.5px] font-mono-num">
+                    <div className="flex items-center gap-1 min-w-0">
+                      <AoH3PaintedEmblem
+                        id={BRANCH_EMBLEM_MAP[inspectedTech.branch]}
+                        size="2xs"
+                      />
+                      <span className="font-sans font-extrabold text-[#e0b86e] uppercase tracking-wider truncate">
+                        {inspectedMeta.branchCfg.shortLabel} · Ç.{inspectedTech.tier}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label="İnceleme penceresini küçült"
+                      onClick={() => setIsInspectorOpen(false)}
+                      className="w-5 h-5 rounded bg-black/60 hover:bg-black/85 border border-[#caa15a]/35 text-[#e7dcc6] flex items-center justify-center cursor-pointer shrink-0"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+
+                  <div className="absolute bottom-1 left-2.5 right-2.5 flex items-baseline justify-between gap-2">
+                    <h3 className="font-display text-xs sm:text-[13px] font-extrabold text-[#faf3e3] leading-tight truncate">
+                      {inspectedTech.name}
+                    </h3>
+                    <span className="font-mono-num text-[11px] font-extrabold text-amber-300 shrink-0">
+                      {inspectedMeta.totalCost} araştırma puanı
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
 
             <div className="p-2.5 space-y-2 overflow-y-auto overscroll-contain flex-1 min-h-0">
               {/* Effect & Est Time */}

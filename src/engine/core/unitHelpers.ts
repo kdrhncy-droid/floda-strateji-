@@ -8,6 +8,8 @@ const SPECIALIZED_KEYS: ReadonlyArray<Exclude<UnitType, CoreUnitType>> = [
   'heavyCavalry',
   'siegeEngine',
   'fieldMedic',
+  'commando',
+  'airDefenseUnit',
 ] as const;
 
 export function getCoreUnitArchetype(unitType: UnitType): CoreUnitType {
@@ -147,11 +149,15 @@ export function summarizeUnitsByArchetype(
       (units.infantry || 0) +
       (units.pikeGuard || 0) +
       (units.skirmisher || 0) +
-      (units.fieldMedic || 0),
+      (units.fieldMedic || 0) +
+      (units.commando || 0),
     armor:
       (units.armor || 0) +
       (units.lightCavalry || 0) +
       (units.heavyCavalry || 0),
-    airDrone: (units.airDrone || 0) + (units.siegeEngine || 0),
+    airDrone:
+      (units.airDrone || 0) +
+      (units.siegeEngine || 0) +
+      (units.airDefenseUnit || 0),
   };
 }

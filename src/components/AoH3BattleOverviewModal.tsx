@@ -1,12 +1,5 @@
 import React from 'react';
-import {
-  Swords,
-  X,
-  Zap,
-  Target,
-  Castle,
-  ArrowRight,
-} from 'lucide-react';
+import { X } from 'lucide-react';
 import {
   ActiveBattle,
   ActiveSiege,
@@ -24,6 +17,7 @@ import { getProvinceWeather } from '../engine/seasonalWeatherEngine';
 import { REBEL_DEFENDER_ID, REBEL_UI_NATION } from '../engine/core/rebelHelpers';
 import { getTechArtwork } from './drawers/techArtwork';
 import { AoH3GlyphSvg } from './illustrations/AoH3Illustrations';
+import { AoH3PaintedEmblem } from './common/AoH3PaintedEmblem';
 
 interface AoH3BattleOverviewModalProps {
   battle?: ActiveBattle | null;
@@ -190,8 +184,18 @@ export const AoH3BattleOverviewModal: React.FC<AoH3BattleOverviewModalProps> = (
           <div className="absolute inset-0 bg-gradient-to-r from-[#0e0b08]/95 via-[#14100c]/80 to-[#0e0b08]/92" />
 
           <div className="relative flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#14100c]/85 border border-[#caa15a]/50 flex items-center justify-center text-[#e0b86e] shrink-0 shadow">
-              {battle ? <Swords className="w-5 h-5" /> : <Castle className="w-5 h-5" />}
+            <div className="w-9 h-9 rounded-xl bg-[#14100c]/85 border border-[#caa15a]/50 flex items-center justify-center text-[#e0b86e] shrink-0 shadow overflow-hidden">
+              <AoH3PaintedEmblem
+                id={battle ? 'war' : 'nav_construction'}
+                size="lg"
+                className="w-full h-full rounded-[10px] border-0"
+                fallback={
+                  <AoH3GlyphSvg
+                    name={battle ? 'sword' : 'fortress'}
+                    className="w-5 h-5"
+                  />
+                }
+              />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
@@ -568,7 +572,7 @@ export const AoH3BattleOverviewModal: React.FC<AoH3BattleOverviewModalProps> = (
               <div className="p-3 rounded-xl bg-[#1b1510] border border-[#caa15a]/45 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <Castle className="w-5 h-5 text-[#e0b86e] shrink-0" />
+                    <AoH3GlyphSvg name="fortress" className="w-5 h-5 text-[#e0b86e] shrink-0" />
                     <div className="text-xs font-bold text-[#f3ead7] truncate">
                       Kuşatma İlerlemesi: {siegePct}/100 · Sur: %{wallHp}
                     </div>
@@ -609,7 +613,7 @@ export const AoH3BattleOverviewModal: React.FC<AoH3BattleOverviewModalProps> = (
                     }}
                     className="min-h-[44px] px-3.5 py-1.5 rounded-lg bg-[#241c13] hover:bg-[#32261a] disabled:opacity-50 disabled:cursor-not-allowed border border-[#caa15a]/50 text-[#f3ead7] text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
                   >
-                    <Zap className="w-3.5 h-3.5 text-[#e0b86e]" />
+                    <AoH3GlyphSvg name="bolt" className="w-3.5 h-3.5 text-[#e0b86e]" />
                     <span>
                       {turanAlreadyUsed
                         ? 'Hilal & Turan (Kullanıldı)'
@@ -634,7 +638,7 @@ export const AoH3BattleOverviewModal: React.FC<AoH3BattleOverviewModalProps> = (
                     }
                     className="min-h-[44px] px-3.5 py-1.5 rounded-lg bg-[#241c13] hover:bg-[#32261a] disabled:opacity-50 disabled:cursor-not-allowed border border-[#caa15a]/45 text-[#f3ead7] text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
                   >
-                    <Target className="w-3.5 h-3.5 text-[#e0b86e]" />
+                    <AoH3GlyphSvg name="artillery" className="w-3.5 h-3.5 text-[#e0b86e]" />
                     <span>
                       {battle
                         ? bombardAlreadyUsed
@@ -657,7 +661,7 @@ export const AoH3BattleOverviewModal: React.FC<AoH3BattleOverviewModalProps> = (
                     }}
                     className="min-h-[44px] px-3.5 py-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/45 text-rose-200 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
                   >
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    <AoH3GlyphSvg name="speed" className="w-3.5 h-3.5" />
                     <span>Geri Çekil</span>
                   </button>
                 )}

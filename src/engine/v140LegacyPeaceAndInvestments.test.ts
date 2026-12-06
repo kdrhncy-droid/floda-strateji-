@@ -124,7 +124,7 @@ test('v1.4.0: Civilization Legacy buildings generate monthly Legacy, Lv.2+ build
   );
 
   // 4. Unlocking EFFICIENT_INFRASTRUCTURE reduces construction duration & cost
-  const richTur = { ...tur, legacyPoints: 120 };
+  const richTur = { ...tur, legacyPoints: 200 };
   const unlock1 = unlockCivilizationLegacyDomain({
     legacyId: 'EFFICIENT_INFRASTRUCTURE',
     nations: { ...nations, '792': richTur },
@@ -339,7 +339,7 @@ test('v1.4.0: AoH3 Economy & Research investments enforce caps, and upgraded AI 
   const usa = {
     ...world.nations['840'],
     treasury: 6000,
-    legacyPoints: 95,
+    legacyPoints: 200,
     manpower: 90000,
   };
   const usaProvs = Object.values(world.territories)
@@ -361,7 +361,7 @@ test('v1.4.0: AoH3 Economy & Research investments enforce caps, and upgraded AI 
     computeCivilizationLegacyModifiers(techStep.actorNation)
       .totalUnlockedLegacyTiers >
       computeCivilizationLegacyModifiers(usa).totalUnlockedLegacyTiers,
-    'AI with 95 Legacy points must unlock a Civilization Legacy tier'
+    'AI with 200 Legacy points must unlock a Civilization Legacy tier'
   );
 
   const domStep = evaluateAiDomesticGovernanceAndBuild({
@@ -913,16 +913,18 @@ test('Unified Permanent Investments: Capital Development, Military Academy (Atta
   assert.equal(hydrated.nations['792'].logisticsInvestmentTier, 4);
 });
 
-test('v1.6.0: AoH3 16 Civilization Legacies (4 per branch), increased costs, and live modifier wiring', () => {
-  assert.equal(CIVILIZATION_LEGACIES.length, 16, 'Must define exactly 16 Civilization Legacies');
+test('v1.6.0: AoH3 20 Civilization Legacies (5 per branch), increased costs, and live modifier wiring', () => {
+  assert.equal(CIVILIZATION_LEGACIES.length, 20, 'Must define exactly 20 Civilization Legacies');
   for (const br of ['ADMINISTRATION', 'ECONOMY', 'MILITARY', 'DIPLOMACY'] as const) {
     const count = CIVILIZATION_LEGACIES.filter((l) => l.branch === br).length;
-    assert.equal(count, 4, `Branch ${br} must contain 4 legacies`);
+    assert.equal(count, 5, `Branch ${br} must contain 5 legacies`);
   }
   for (const leg of CIVILIZATION_LEGACIES) {
-    assert.ok(leg.tierCosts[0] >= 60, `${leg.id} Sv.1 cost must be >= 60 (got ${leg.tierCosts[0]})`);
-    assert.ok(leg.tierCosts[1] >= 125, `${leg.id} Sv.2 cost must be >= 125`);
-    assert.ok(leg.tierCosts[2] >= 210, `${leg.id} Sv.3 cost must be >= 210`);
+    assert.ok(leg.tierCosts[0] >= 150 && leg.tierCosts[0] <= 200, `${leg.id} Sv.1 cost must be 150-200 (got ${leg.tierCosts[0]})`);
+    assert.ok(leg.tierCosts[1] >= 450 && leg.tierCosts[1] <= 600, `${leg.id} Sv.2 cost must be 450-600 (got ${leg.tierCosts[1]})`);
+    assert.ok(leg.tierCosts[2] >= 1200 && leg.tierCosts[2] <= 1500, `${leg.id} Sv.3 cost must be 1200-1500 (got ${leg.tierCosts[2]})`);
+    assert.equal(leg.tierCosts[3], 2000, `${leg.id} Sv.4 cost must be 2000`);
+    assert.equal(leg.tierCosts[4], 2500, `${leg.id} Sv.5 cost must be 2500`);
   }
 
   const world = initializeWorld2026('EMPIRES_1440');
@@ -1306,8 +1308,8 @@ test('v1.6.4: computeWorldPowerRankings calculates legacies, tech advantages, 6 
   );
   const baseTur = baseRankings.find((r) => r.nation.id === turId)!;
   assert.ok(baseTur, 'Turkey must exist in WW2_1934 rankings');
-  assert.equal(baseTur.maxLegacyTiers, 80);
-  assert.equal(baseTur.maxTechAdvantageTiers, 63);
+  assert.equal(baseTur.maxLegacyTiers, 100);
+  assert.equal(baseTur.maxTechAdvantageTiers, 81);
   assert.ok(baseTur.regimentLimit >= 1, 'Regiment limit must be calculated');
   assert.ok(baseTur.monthlyResearch >= 0, 'Monthly research must be calculated');
 

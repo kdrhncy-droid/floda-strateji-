@@ -7,6 +7,8 @@ import {
   Territory,
 } from '../types/game';
 import { computeCourtAdvisorsModifiers } from './courtAdvisorsEngine';
+import { EXTENDED_CIVILIZATION_LEGACIES, computeExtendedLegacyBonuses } from './civilizationLegacyExtended';
+import { computeExtendedTechAdvantageBonuses } from './techAdvantageExtended';
 
 export const CIVILIZATION_LEGACY_MAX_TIER = 5;
 
@@ -19,7 +21,7 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     description:
       'Devlet mühendislik teşkilatını kurumsallaştırarak tüm eyaletlerdeki bina inşaat süresini hızlandırır ve altın maliyetini düşürür.',
     maxTier: 5,
-    tierCosts: [85, 195, 360, 590, 900],
+    tierCosts: [165, 490, 1300, 2000, 2500],
     tierSummaries: [
       'İnşaat Süresi -%8 · İnşaat Maliyeti -%5',
       'İnşaat Süresi -%16 · İnşaat Maliyeti -%10',
@@ -35,7 +37,7 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     description:
       'Nüfus ve tahrir kayıtlarını modernize ederek vergi verimini artırır ve eyalet ekonomisine yatırım maliyetini azaltır.',
     maxTier: 5,
-    tierCosts: [80, 185, 340, 560, 850],
+    tierCosts: [150, 450, 1200, 2000, 2500],
     tierSummaries: [
       'Vergi Verimi +%4 · Ekonomi Yatırımı -%6',
       'Vergi Verimi +%8 · Ekonomi Yatırımı -%12',
@@ -51,7 +53,7 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     description:
       'Eyalet kadılıklarını ve bürokrasiyi tek çatı altında toplayarak asimilasyonu hızlandırır ve fethedilen bölgelerdeki huzursuzluğu dizginler.',
     maxTier: 5,
-    tierCosts: [90, 210, 385, 630, 950],
+    tierCosts: [175, 525, 1350, 2000, 2500],
     tierSummaries: [
       'Asimilasyon +%10 · Huzursuzluk Artışı -%8',
       'Asimilasyon +%20 · Huzursuzluk Artışı -%16',
@@ -67,7 +69,7 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     description:
       'Saray teşrifatı ve şehircilik imtiyazlarıyla aylık Miras gelirine ölçülü katkı sağlar ve ülke genelinde istikrarın toparlanmasını destekler.',
     maxTier: 5,
-    tierCosts: [100, 230, 420, 680, 1020],
+    tierCosts: [185, 560, 1425, 2000, 2500],
     tierSummaries: [
       'Aylık Miras +%2 · Günlük İstikrar +0.03',
       'Aylık Miras +%4 · Günlük İstikrar +0.06',
@@ -85,7 +87,7 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     description:
       'Başkent ve büyük şehirlerde araştırma kürsüleri kurarak aylık araştırma üretimini ve bilim üst sınırını kalıcı olarak yükseltir.',
     maxTier: 5,
-    tierCosts: [90, 210, 385, 630, 950],
+    tierCosts: [175, 525, 1350, 2000, 2500],
     tierSummaries: [
       'Aylık Bilim +4 · Hız +%4 · Tavan +8',
       'Aylık Bilim +9 · Hız +%8 · Tavan +16',
@@ -101,7 +103,7 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     description:
       'Üretim ve dış ticaret şebekelerini destekleyerek sanayi üretimini ve ticaret gelirlerini güçlendirir.',
     maxTier: 5,
-    tierCosts: [85, 195, 360, 590, 900],
+    tierCosts: [165, 490, 1300, 2000, 2500],
     tierSummaries: [
       'Üretim & Ticaret Verimi +%4',
       'Üretim & Ticaret Verimi +%8',
@@ -117,7 +119,7 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     description:
       'Modern sulama kanalları ve ıslah edilmiş tahıl ambarlarıyla eyalet nüfus artışını ve kırsal vergi tabanını büyütür.',
     maxTier: 5,
-    tierCosts: [80, 185, 340, 560, 850],
+    tierCosts: [150, 450, 1200, 2000, 2500],
     tierSummaries: [
       'Nüfus Artışı +%12 · Vergi Verimi +%2',
       'Nüfus Artışı +%25 · Vergi Verimi +%4',
@@ -133,7 +135,7 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     description:
       'Sermaye piyasalarını ve ihracat tezgâhlarını teşvik ederek üretimi artırır ve kronik enflasyonu düşürür.',
     maxTier: 5,
-    tierCosts: [110, 250, 450, 730, 1100],
+    tierCosts: [200, 600, 1500, 2000, 2500],
     tierSummaries: [
       'Üretim & Ticaret +%3 · Enflasyon Düşüşü +0.015',
       'Üretim & Ticaret +%6 · Enflasyon Düşüşü +0.030',
@@ -151,7 +153,7 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     description:
       'Seferberlik ve ikmal hatlarını düzenleyerek insan gücü yenilenmesini hızlandırır ve ordu bakım giderini düşürür.',
     maxTier: 5,
-    tierCosts: [85, 195, 360, 590, 900],
+    tierCosts: [165, 490, 1300, 2000, 2500],
     tierSummaries: [
       'İnsan Gücü +%6 · Ordu Bakımı -%4',
       'İnsan Gücü +%12 · Ordu Bakımı -%8',
@@ -167,7 +169,7 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     description:
       'Subay kadrosunu ve kuşatma doktrinini geliştirerek meydan muharebesi disiplinini ve kuşatma hızını artırır.',
     maxTier: 5,
-    tierCosts: [100, 230, 420, 680, 1020],
+    tierCosts: [185, 560, 1425, 2000, 2500],
     tierSummaries: [
       'Disiplin +%3 · Kuşatma Hızı +%7',
       'Disiplin +%6 · Kuşatma Hızı +%14',
@@ -183,7 +185,7 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     description:
       'Harbiye erkânı ve tecrübeli serdarlarla orduların doğrudan taarruz vuruş gücünü ve savunma direncini yükseltir.',
     maxTier: 5,
-    tierCosts: [90, 210, 385, 630, 950],
+    tierCosts: [175, 525, 1350, 2000, 2500],
     tierSummaries: [
       'Ordu Taarruzu +%3 · Savunma +%2',
       'Ordu Taarruzu +%6 · Savunma +%5',
@@ -199,7 +201,7 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     description:
       'Nesilden nesile aktarılan kışla geleneğiyle toplam insan gücü kapasitesini genişletir ve alay eğitim maliyetini düşürür.',
     maxTier: 5,
-    tierCosts: [110, 250, 450, 730, 1100],
+    tierCosts: [200, 600, 1500, 2000, 2500],
     tierSummaries: [
       'İnsan Gücü Tavanı +%6 · Asker Basımı -%5',
       'İnsan Gücü Tavanı +%13 · Asker Basımı -%10',
@@ -217,7 +219,7 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     description:
       'Barış konferanslarında eyaletlerin savaş skoru bedelini düşürür ve fetihlerden kaynaklanan agresif genişlemeyi azaltır.',
     maxTier: 5,
-    tierCosts: [110, 250, 450, 730, 1100],
+    tierCosts: [200, 600, 1500, 2000, 2500],
     tierSummaries: [
       'Barış Eyalet Puanı -%6 · Agresif Genişleme -%5',
       'Barış Eyalet Puanı -%12 · Agresif Genişleme -%10',
@@ -233,7 +235,7 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     description:
       'Kalıcı elçilikler kurarak günlük diplomasi puanı üretimini, ittifak kapasitesini ve diplomatik teklif kabul şansını artırır.',
     maxTier: 5,
-    tierCosts: [80, 185, 340, 560, 850],
+    tierCosts: [150, 450, 1200, 2000, 2500],
     tierSummaries: [
       'Günlük Diplomasi +0.25 · Kabul +%3',
       'Günlük Diplomasi +0.50 · İttifak +1 · Kabul +%6',
@@ -249,7 +251,7 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     description:
       'Büyük güçler nezdinde ittifak ağını ve ticari ayrıcalık kotalarını genişleterek diplomatik nüfuzu pekiştirir.',
     maxTier: 5,
-    tierCosts: [100, 230, 420, 680, 1020],
+    tierCosts: [185, 560, 1425, 2000, 2500],
     tierSummaries: [
       'Ticaret Kotası +1 · Kabul +%2',
       'İttifak +1 · Ticaret +1 · Kabul +%4',
@@ -265,7 +267,7 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     description:
       'Uluslararası meşruiyet zemini kurarak agresif genişleme izini hızla siler ve aylık Medeniyet Mirasını besler.',
     maxTier: 5,
-    tierCosts: [90, 210, 385, 630, 950],
+    tierCosts: [175, 525, 1350, 2000, 2500],
     tierSummaries: [
       'Agresiflik Sönümü +%12 · Miras +%2',
       'Agresiflik Sönümü +%25 · Miras +%4',
@@ -274,6 +276,7 @@ export const CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
       'Agresiflik Sönümü +%78 · Miras +%10',
     ],
   },
+  ...EXTENDED_CIVILIZATION_LEGACIES,
 ];
 
 /** Buildings whose primary role is generating Civilization Legacy Points cost 0 Legacy to construct */
@@ -296,8 +299,8 @@ export function computeBuildingLegacyCost(
 ): number {
   if (LEGACY_GENERATOR_BUILDINGS.has(building)) return 0;
   if (currentLvl <= 0) return 0;
-  const tierCosts = [0, 5, 12, 22, 34];
-  const base = tierCosts[Math.min(currentLvl, tierCosts.length - 1)] ?? 34;
+  const tierCosts = [0, 5, 9, 14, 20];
+  const base = tierCosts[Math.min(currentLvl, tierCosts.length - 1)] ?? 20;
   if (
     building === 'factory' ||
     building === 'university' ||
@@ -306,7 +309,7 @@ export function computeBuildingLegacyCost(
   ) {
     return base;
   }
-  return Math.max(3, Math.round(base * 0.75));
+  return Math.max(2, Math.round(base * 0.7));
 }
 
 export function getNationLegacyPoints(
@@ -396,7 +399,7 @@ export function computeNationLegacyBreakdown(
     monumentLevels += b.monument || 0;
     museumLevels += b.nationalMuseum || 0;
     palaceLevels += b.capitalPalace || 0;
-    academicLevels += (b.university || 0) + (b.observatory || 0);
+    academicLevels += (b.university || 0) + (b.observatory || 0) + (b.researchCenter || 0) * 3 + (b.diplomaticEmbassy || 0) * 3.4;
 
     const resBonus = LEGACY_PRECIOUS_RESOURCES[t.resource];
     if (resBonus && !seenResources.has(t.resource)) {
@@ -426,8 +429,9 @@ export function computeNationLegacyBreakdown(
   const dipAdv = nation.techAdvantages?.DIPLOMATIC_REPUTATION ?? 0;
   const capAdv = nation.techAdvantages?.RESEARCH_CAP ?? 0;
   const courtMods = computeCourtAdvisorsModifiers(nation);
+  const extAdv = computeExtendedTechAdvantageBonuses(nation);
   const advantageMonthly = Number(
-    (dipAdv * 0.35 + capAdv * 0.25 + courtMods.monthlyLegacyBonus).toFixed(2)
+    (dipAdv * 0.35 + capAdv * 0.25 + courtMods.monthlyLegacyBonus + extAdv.monthlyLegacyBonus).toFixed(2)
   );
 
   const prosperityTier = getCivilizationLegacyTier(nation, 'IMPERIAL_PROSPERITY');
@@ -436,7 +440,8 @@ export function computeNationLegacyBreakdown(
   const detenteMultMap = [1, 1.02, 1.04, 1.06, 1.08, 1.1];
   const legacyGainMult =
     (prosperityMultMap[prosperityTier] ?? 1) *
-    (detenteMultMap[detenteTier] ?? 1);
+    (detenteMultMap[detenteTier] ?? 1) *
+    computeExtendedLegacyBonuses(nation).extraLegacyGainMult;
 
   const stabilityFactor = Math.max(0.65, 0.8 + (nation.stability || 70) / 350);
   const totalMonthlyLegacy = Number(
@@ -497,6 +502,7 @@ export interface CivilizationLegacyModifiers {
   diplomaticAcceptanceBonus: number;
   bonusAlliances: number;
   bonusTradePacts: number;
+  buildingMaintenanceMult: number;
   totalUnlockedTiers: number;
   totalUnlockedLegacyTiers: number;
 }
@@ -520,6 +526,7 @@ export function computeCivilizationLegacyModifiers(
     | undefined
 ): CivilizationLegacyModifiers {
   const courtMods = computeCourtAdvisorsModifiers(nation);
+  const extLeg = computeExtendedLegacyBonuses(nation);
   const infra = getCivilizationLegacyTier(nation, 'EFFICIENT_INFRASTRUCTURE');
   const tax = getCivilizationLegacyTier(nation, 'EFFICIENT_TAXATION');
   const bureau = getCivilizationLegacyTier(nation, 'UNIFIED_BUREAUCRACY');
@@ -621,7 +628,8 @@ export function computeCivilizationLegacyModifiers(
       (boomProdMap[boom] ?? 0) +
       econInvTier * 1.0 +
       capitalInvTier * 0.8 +
-      courtMods.productionIncomePct
+      courtMods.productionIncomePct +
+      extLeg.extraProductionPct
     ).toFixed(2)
   );
   const discDelta = Number((impDiscMap[imp] ?? 0).toFixed(4));
@@ -629,14 +637,16 @@ export function computeCivilizationLegacyModifiers(
     (
       milAcademyTier * 0.03 +
       (vetAtkMap[vet] ?? 0) +
-      courtMods.armyAttackPct / 100
+      courtMods.armyAttackPct / 100 +
+      extLeg.extraCombatAttackDelta
     ).toFixed(4)
   );
   const combatDefenseDelta = Number(
     (
       milAcademyTier * 0.03 +
       (vetDefMap[vet] ?? 0) +
-      courtMods.armyDefensePct / 100
+      courtMods.armyDefensePct / 100 +
+      extLeg.extraCombatDefenseDelta
     ).toFixed(4)
   );
   const siegeMult = Number((impSiegeMap[imp] ?? 1).toFixed(3));
@@ -658,22 +668,11 @@ export function computeCivilizationLegacyModifiers(
     ).toFixed(3)
   );
   const totalTiers =
-    infra +
-    tax +
-    bureau +
-    prosp +
-    inno +
-    merch +
-    agri +
-    boom +
-    cmd +
-    imp +
-    vet +
-    trad +
-    conq +
-    dip +
-    heg +
-    det;
+    infra + tax + bureau + prosp +
+    inno + merch + agri + boom +
+    cmd + imp + vet + trad +
+    conq + dip + heg + det +
+    extLeg.extendedTierSum;
 
   return {
     buildCostMult: Number(
@@ -684,15 +683,15 @@ export function computeCivilizationLegacyModifiers(
     ),
     buildDurationMult: Number(
       Math.max(
-        0.5,
-        1 - infra * 0.08 - courtMods.constructionSpeedDiscountPct / 100
+        0.48,
+        1 - infra * 0.08 - extLeg.buildDurationExtraDiscount - courtMods.constructionSpeedDiscountPct / 100
       ).toFixed(3)
     ),
     taxEfficiencyBonusPct: taxBonusPct,
     taxMult: Number((1 + taxBonusPct / 100).toFixed(4)),
     investEconomyCostMult: Number(
       Math.max(
-        0.6,
+        0.7,
         1 - tax * 0.06 - courtMods.economyInvestDiscountPct / 100
       ).toFixed(3)
     ),
@@ -702,9 +701,9 @@ export function computeCivilizationLegacyModifiers(
         courtMods.assimilationSpeedPct / 100
       ).toFixed(3)
     ),
-    unrestDriftMult: bureauUnrestMap[bureau] ?? 1,
+    unrestDriftMult: Number(((bureauUnrestMap[bureau] ?? 1) * extLeg.extraUnrestDriftMult).toFixed(3)),
     legacyGainMult: Number(
-      ((prospLegacyMap[prosp] ?? 1) * (detLegacyMap[det] ?? 1)).toFixed(3)
+      ((prospLegacyMap[prosp] ?? 1) * (detLegacyMap[det] ?? 1) * extLeg.extraLegacyGainMult).toFixed(3)
     ),
     stabilityRecoveryBonus: prospStabMap[prosp] ?? 0,
     monthlyResearchBonus: Number(
@@ -715,7 +714,7 @@ export function computeCivilizationLegacyModifiers(
       ).toFixed(2)
     ),
     researchSpeedMult: Number(
-      ((innoSpeedMap[inno] ?? 1) + courtMods.researchSpeedPct / 100).toFixed(3)
+      ((innoSpeedMap[inno] ?? 1) + extLeg.extraResearchSpeedDelta + courtMods.researchSpeedPct / 100).toFixed(3)
     ),
     researchCapBonus:
       (innoCapMap[inno] ?? 0) + resInvTier * 6 + capitalInvTier * 5,
@@ -736,11 +735,12 @@ export function computeCivilizationLegacyModifiers(
     peaceWarScoreCostMult: Number((1 - conq * 0.06).toFixed(3)),
     aeGainMult: Number((1 - conq * 0.05).toFixed(3)),
     aeDecayMult: detAeDecayMap[det] ?? 1,
-    dailyDiplomacyBonus: dipDailyMap[dip] ?? 0,
+    dailyDiplomacyBonus: Number(((dipDailyMap[dip] ?? 0) + extLeg.extraDailyDiplomacyBonus).toFixed(2)),
     diplomaticAcceptanceBonus:
       (dipAcceptMap[dip] ?? 0) + (hegAcceptMap[heg] ?? 0),
     bonusAlliances: hegAllianceMap[heg] ?? 0,
     bonusTradePacts: hegTradeMap[heg] ?? 0,
+    buildingMaintenanceMult: extLeg.buildingMaintenanceMult,
     totalUnlockedTiers: totalTiers,
     totalUnlockedLegacyTiers: totalTiers,
   };
@@ -852,12 +852,20 @@ export function computeInvestInProvinceEconomyCost(
   const currentInvested = Math.max(0, territory.economyInvested ?? 0);
   const legMods = computeCivilizationLegacyModifiers(nation);
   const stepIndex = Math.floor(currentInvested / 2);
-  const rawGold = 360 + stepIndex * 140 + Math.floor(stepIndex * stepIndex * 16);
+  const utilRatio = currentInvested / Math.max(1, maxCap);
+  const wealthSurcharge = Math.max(0, Math.floor((territory.baseGdp || 40) - 55) * 4);
+  const saturationSurcharge = utilRatio > 0.5 ? Math.round((utilRatio - 0.5) * 280) : 0;
+  const rawGold =
+    360 +
+    stepIndex * 140 +
+    Math.floor(stepIndex * stepIndex * 16) +
+    wealthSurcharge +
+    saturationSurcharge;
   const goldCost = Math.max(
-    220,
+    260,
     Math.round(rawGold * legMods.investEconomyCostMult)
   );
-  const legacyCost = Math.max(4, 5 + Math.floor(stepIndex * 1.6));
+  const legacyCost = Math.max(3, Math.min(24, 3 + Math.floor(stepIndex * 0.95)));
   const gainGdp = territory.isCapital ? 2 : 1;
   return { goldCost, legacyCost, gainGdp, maxCap, currentInvested };
 }
@@ -958,8 +966,9 @@ function computeSteepInvestmentCost(
   const expGold =
     baseGold * Math.pow(1.38, currentTier) + currentTier * stepGold;
   const goldCost = Math.round(expGold * discountMult);
-  const legacyCost = Math.round(
-    baseLegacy + currentTier * 7 + Math.floor(currentTier * currentTier * 0.9)
+  const legacyCost = Math.max(
+    6,
+    Math.round(baseLegacy * 0.75 + currentTier * 4 + Math.floor(currentTier * currentTier * 0.4))
   );
   return { goldCost, legacyCost };
 }
@@ -1157,6 +1166,7 @@ export function computeNationCrimeProfile(
   let ownedCount = 0;
   let unrestSum = 0;
   let courthouseSum = 0;
+  let policeStationSum = 0;
   let unassimilatedCount = 0;
 
   if (Array.isArray(territories)) {
@@ -1166,6 +1176,7 @@ export function computeNationCrimeProfile(
       ownedCount++;
       unrestSum += Math.max(0, Math.min(100, t.unrest || 0));
       courthouseSum += t.buildings?.courthouse || 0;
+      policeStationSum += t.buildings?.policeStation || 0;
       if ((t.assimilation ?? 100) < 95 && t.coreOwnerId !== nation.id) {
         unassimilatedCount++;
       }
@@ -1177,6 +1188,7 @@ export function computeNationCrimeProfile(
       ownedCount++;
       unrestSum += Math.max(0, Math.min(100, t.unrest || 0));
       courthouseSum += t.buildings?.courthouse || 0;
+      policeStationSum += t.buildings?.policeStation || 0;
       if ((t.assimilation ?? 100) < 95 && t.coreOwnerId !== nation.id) {
         unassimilatedCount++;
       }
@@ -1185,6 +1197,7 @@ export function computeNationCrimeProfile(
 
   const avgUnrest = ownedCount > 0 ? unrestSum / ownedCount : 0;
   const avgCourthouse = ownedCount > 0 ? courthouseSum / ownedCount : 0;
+  const avgPoliceStation = ownedCount > 0 ? policeStationSum / ownedCount : 0;
   const unassimilatedRatio =
     ownedCount > 0 ? unassimilatedCount / ownedCount : 0;
 
@@ -1215,7 +1228,7 @@ export function computeNationCrimeProfile(
   );
   const justiceReductionPct = Number((justicePalaceTier * 2.8).toFixed(1));
   const courthouseReductionPct = Number(
-    Math.min(9, avgCourthouse * 2.5).toFixed(1)
+    Math.min(18, avgCourthouse * 2.5 + avgPoliceStation * 4.2).toFixed(1)
   );
   const highStabilityRelief = Math.max(0, stability - 80) * 0.15;
 

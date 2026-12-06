@@ -49,6 +49,13 @@ import {
   WarJustification,
   WorldNewsEvent,
 } from '../types/game';
+import type {
+  PendingStraitTransitOrder,
+  StraitNationAccessRule,
+  StraitPolicyMode,
+  VassalAutonomyLevel,
+  VassalTributeRate,
+} from '../types/economy';
 import { GeoCountryFeature } from '../engine/worldBuilder';
 import { SaveSlotId, SaveSlotMetadata, SaveSlotRecord } from '../services/saveManager';
 import { GameSettings } from '../engine/gameSettings';
@@ -97,6 +104,7 @@ export interface GameStoreState {
   activeSupplyOverflowAlert: SupplyOverflowAlert | null;
   activeEnemyWarJustificationAlert: EnemyWarJustificationAlert | null;
   pendingWarMove: PendingWarMoveRequest | null;
+  pendingStraitTransit: PendingStraitTransitOrder | null;
   moveRatio: number;
   aiCommanderEnabled: boolean;
   aiCommanderStance: AiCommanderStance;
@@ -324,6 +332,23 @@ export interface GameStoreState {
   callAllyToWar: (warId: string, allyNationId: string) => void;
   resolvePeaceConference: (request: PeaceConferenceRequest) => void;
   acceptEnemyPeaceDictate: () => void;
+  relocateCapital: (territoryId: string) => void;
+  setVassalPolicy: (
+    vassalId: string,
+    policy: { tributeRate?: VassalTributeRate; autonomy?: VassalAutonomyLevel }
+  ) => void;
+  pacifyVassal: (vassalId: string) => void;
+  releaseVassal: (vassalId: string) => void;
+  setStraitPolicy: (straitId: string, policy: StraitPolicyMode) => void;
+  setStraitNationAccess: (
+    straitId: string,
+    targetNationId: string,
+    decision: StraitNationAccessRule | null
+  ) => void;
+  requestStraitPassage: (straitId: string) => void;
+  retaliateStraitBlock: (straitId: string) => void;
+  confirmPendingStraitTransit: () => void;
+  dismissPendingStraitTransit: () => void;
 }
 
 export type GameStoreSlice<T> = StateCreator<GameStoreState, [], [], T>;

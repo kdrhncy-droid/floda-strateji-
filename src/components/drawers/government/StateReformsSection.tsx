@@ -1,5 +1,4 @@
 import React from "react";
-import { Crown } from "lucide-react";
 import {
   GameModeId,
   IdeologyId,
@@ -16,6 +15,8 @@ import {
   IDEOLOGIES,
 } from "../../../data/world2026Data";
 import { AoH3GlyphName, AoH3GlyphSvg } from "../../illustrations/AoH3Illustrations";
+import { AoH3PaintedEmblem } from "../../common/AoH3PaintedEmblem";
+import { VisualEffectStrip } from "../../common/VisualEffectChips";
 
 const IDEOLOGY_GLYPHS: Record<string, AoH3GlyphName> = {
   DEMOCRACY: "scale",
@@ -70,8 +71,9 @@ export const StateReformsSection: React.FC<StateReformsSectionProps> = ({
         />
 
         <div className="bg-[#15110d] border border-[#caa15a]/30 rounded-2xl p-4 space-y-3">
-          <h3 className="text-sm font-display font-bold text-[#f3ead7]">
-            Devlet İdeolojisi ve Rejim Seçimi
+          <h3 className="text-sm font-display font-bold text-[#f3ead7] flex items-center gap-2">
+            <AoH3GlyphSvg name="scale" className="w-4 h-4 text-[#e0b86e] shrink-0" />
+            <span>Devlet İdeolojisi ve Rejim Seçimi</span>
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {Object.values(IDEOLOGIES).map((ideo) => {
@@ -103,29 +105,32 @@ export const StateReformsSection: React.FC<StateReformsSectionProps> = ({
                     <div className="text-xs font-bold text-[#faf3e3] truncate">
                       {ideo.name}
                     </div>
-                    <div className="text-[10px] font-mono-num text-[#d8cbb5] mt-1 flex items-center gap-1.5 flex-wrap">
-                      <span className="text-[#e0b86e]">
-                        Vergi{" "}
-                        {ideo.taxBonus >= 0 ? `+${ideo.taxBonus}` : ideo.taxBonus}
+                    <div className="text-[10px] font-mono-num text-[#d8cbb5] mt-1 flex items-center gap-2 flex-wrap">
+                      <span className="inline-flex items-center gap-1 text-[#e0b86e]">
+                        <AoH3GlyphSvg name="gold" className="w-2.5 h-2.5 shrink-0" />
+                        <span>
+                          {ideo.taxBonus >= 0 ? `+${ideo.taxBonus}` : ideo.taxBonus}
+                        </span>
                       </span>
-                      <span className="opacity-40">·</span>
                       <span
-                        className={
+                        className={`inline-flex items-center gap-1 ${
                           ideo.militaryAttackBonus < 0
                             ? "text-rose-300"
                             : "text-[#f3ead7]"
-                        }
+                        }`}
                       >
-                        Ordu{" "}
-                        {ideo.militaryAttackBonus >= 0
-                          ? `+${ideo.militaryAttackBonus}`
-                          : ideo.militaryAttackBonus}
+                        <AoH3GlyphSvg name="sword" className="w-2.5 h-2.5 shrink-0" />
+                        <span>
+                          {ideo.militaryAttackBonus >= 0
+                            ? `+${ideo.militaryAttackBonus}`
+                            : ideo.militaryAttackBonus}
+                        </span>
                       </span>
                       {isCurrent && (
-                        <>
-                          <span className="opacity-40">·</span>
-                          <span className="text-[#e0b86e] font-bold">Aktif</span>
-                        </>
+                        <span className="inline-flex items-center gap-0.5 text-emerald-300 font-bold">
+                          <AoH3GlyphSvg name="check" className="w-2.5 h-2.5 shrink-0" />
+                          <span>Aktif</span>
+                        </span>
                       )}
                     </div>
                   </div>
@@ -140,8 +145,9 @@ export const StateReformsSection: React.FC<StateReformsSectionProps> = ({
       <div className="lg:col-span-6 space-y-4">
         {/* National Reforms */}
         <div className="bg-[#15110d] border border-[#caa15a]/30 rounded-2xl p-4 space-y-3">
-          <h3 className="text-sm font-display font-bold text-[#f3ead7]">
-            Ulusal Reformlar ve Kanunlar
+          <h3 className="text-sm font-display font-bold text-[#f3ead7] flex items-center gap-2">
+            <AoH3PaintedEmblem id="reforms_edict" size="xs" />
+            <span>Ulusal Reformlar ve Kanunlar</span>
           </h3>
           <div className="space-y-2 max-h-[240px] overflow-y-auto pr-1">
             {activeReforms.map((ref, reformIndex) => {
@@ -165,16 +171,17 @@ export const StateReformsSection: React.FC<StateReformsSectionProps> = ({
                       <div className="text-xs font-bold text-[#faf3e3] truncate">
                         {ref.name}
                       </div>
-                      <div className="text-[10px] text-[#e0b86e] line-clamp-1">
-                        {ref.effectLabel}
-                      </div>
+                      <VisualEffectStrip
+                        summary={ref.effectLabel}
+                        className="mt-0.5"
+                      />
                     </div>
                   </div>
                   <button
                     type="button"
                     disabled={!canAfford}
                     onClick={() => onEnactReform(ref.id)}
-                    className={`min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 whitespace-nowrap cursor-pointer ${
+                    className={`min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
                       enacted
                         ? "bg-[#241c13] text-[#e0b86e] border border-[#e0b86e]/40 cursor-default"
                         : canAfford
@@ -182,9 +189,24 @@ export const StateReformsSection: React.FC<StateReformsSectionProps> = ({
                         : "bg-[#120f0c] text-[#7c6f5c] border border-[#352b20] cursor-not-allowed"
                     }`}
                   >
-                    {enacted
-                      ? "Yürürlükte"
-                      : `${ref.costGold}G · ${ref.costResearch} araştırma puanı`}
+                    {enacted ? (
+                      <>
+                        <AoH3GlyphSvg name="check" className="w-3 h-3 shrink-0" />
+                        <span>Yürürlükte</span>
+                      </>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 font-mono-num">
+                        <span className="inline-flex items-center gap-0.5">
+                          <AoH3GlyphSvg name="gold" className="w-3 h-3 shrink-0" />
+                          {ref.costGold}
+                        </span>
+                        <span className="opacity-45">·</span>
+                        <span className="inline-flex items-center gap-0.5">
+                          <AoH3GlyphSvg name="science" className="w-3 h-3 shrink-0" />
+                          {ref.costResearch}
+                        </span>
+                      </span>
+                    )}
                   </button>
                 </div>
               );
@@ -196,12 +218,19 @@ export const StateReformsSection: React.FC<StateReformsSectionProps> = ({
         <div className="bg-[#15110d] border border-[#caa15a]/45 rounded-2xl p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-display font-bold text-[#e0b86e] flex items-center gap-2">
-              <Crown className="w-4 h-4 text-[#caa15a] shrink-0" />
+              <AoH3PaintedEmblem id="doctrine_seal" size="xs" />
+              <AoH3GlyphSvg name="crown" className="w-3.5 h-3.5 text-[#caa15a] shrink-0" />
               <span>Tarihî Yükseliş Dönemleri & Fetih Fermanları</span>
             </h3>
-            <span className="font-mono-num text-xs text-[#b8a990] whitespace-nowrap">
-              {playerEconomy.territoryCount} Kalıcı Eyalet ·{" "}
-              {playerNation.unlockedTechs.length} Tek.
+            <span className="font-mono-num text-[11px] text-[#b8a990] whitespace-nowrap inline-flex items-center gap-2">
+              <span className="inline-flex items-center gap-1">
+                <AoH3GlyphSvg name="pin" className="w-3 h-3 text-[#e0b86e]" />
+                {playerEconomy.territoryCount}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <AoH3GlyphSvg name="science" className="w-3 h-3 text-emerald-300" />
+                {playerNation.unlockedTechs.length}
+              </span>
             </span>
           </div>
           <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
@@ -281,9 +310,10 @@ export const StateReformsSection: React.FC<StateReformsSectionProps> = ({
                           {emp.name}
                         </span>
                       </div>
-                      <div className="text-[11px] text-[#e0b86e] font-semibold mt-0.5">
-                        {emp.bonusSummary}
-                      </div>
+                      <VisualEffectStrip
+                        summary={emp.bonusSummary}
+                        className="mt-1"
+                      />
                     </div>
                     <button
                       type="button"

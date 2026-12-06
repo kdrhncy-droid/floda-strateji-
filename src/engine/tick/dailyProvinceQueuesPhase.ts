@@ -74,6 +74,7 @@ export function runDailyProvinceQueuesPhase(ctx: TickContext): void {
       (!t.isOccupied
         ? (buildings.supplyDepot || 0) * 0.00008 +
           (buildings.granary || 0) * 0.00018 +
+          (buildings.hospital || 0) * 0.00022 +
           (ownerTechs.includes('eco_1b') ? 0.00012 : 0) +
           (ownerTechs.includes('sci_1b') ? 0.00015 : 0)
         : 0) * (ownerLegMods?.popGrowthMult ?? 1);
@@ -93,12 +94,16 @@ export function runDailyProvinceQueuesPhase(ctx: TickContext): void {
       nextUnrest > 0 &&
       ((buildings.supplyDepot || 0) > 0 ||
         (buildings.capitalPalace || 0) > 0 ||
-        (buildings.courthouse || 0) > 0)
+        (buildings.courthouse || 0) > 0 ||
+        (buildings.policeStation || 0) > 0 ||
+        (buildings.diplomaticEmbassy || 0) > 0)
     ) {
       const bldCalm =
         (buildings.supplyDepot || 0) * 0.12 +
         (buildings.capitalPalace || 0) * 0.15 +
-        (buildings.courthouse || 0) * 0.2;
+        (buildings.courthouse || 0) * 0.2 +
+        (buildings.policeStation || 0) * 0.24 +
+        (buildings.diplomaticEmbassy || 0) * 0.14;
       const updatedUnrest = Math.max(0, Number((nextUnrest - bldCalm).toFixed(2)));
       if (updatedUnrest !== nextUnrest) {
         nextUnrest = updatedUnrest;
@@ -241,6 +246,8 @@ export function runDailyProvinceQueuesPhase(ctx: TickContext): void {
       if (ownerTechs.includes('adm_12')) assimMult += 0.3;
       assimMult += (buildings.school || 0) * 0.1;
       assimMult += (buildings.courthouse || 0) * 0.22;
+      assimMult += (buildings.policeStation || 0) * 0.08;
+      assimMult += (buildings.diplomaticEmbassy || 0) * 0.1;
       assimMult *= ownerAdvMods.assimilationSpeedMult;
       if (ownerLegMods) {
         assimMult *= ownerLegMods.assimilationSpeedMult;

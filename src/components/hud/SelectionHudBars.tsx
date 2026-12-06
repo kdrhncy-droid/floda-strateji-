@@ -156,6 +156,7 @@ export function SelectionHudBars({
         onRecruitUnit={actions.recruitUnit}
         onBatchRecruitUnits={actions.batchRecruitUnits}
         onAssimilateTerritory={actions.assimilateTerritory}
+        onInvestInProvinceEconomy={actions.investInProvinceEconomy}
         onMergeArmies={actions.mergeNeighborArmies}
         onMergeProvinceArmies={actions.mergeProvinceArmies}
         onSplitProvinceArmy={actions.splitProvinceArmy}

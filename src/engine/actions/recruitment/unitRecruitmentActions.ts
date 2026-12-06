@@ -7,6 +7,7 @@ import {
 } from '../../../types/game';
 import { getNationModernizedTier } from '../../../data/world2026Data';
 import { computeCivilizationLegacyModifiers } from '../../civilizationLegacyEngine';
+import { computeExtendedTechAdvantageBonuses } from '../../techAdvantageExtended';
 import {
   ALL_LAND_UNIT_TYPES,
   LAND_UNIT_BY_ID,
@@ -41,7 +42,7 @@ export const MIXED_2K_BASE_GOLD = 170;
 export function calculateRecruitGoldCost(
   unitType: UnitType | 'MIXED',
   amount: number,
-  nation?: Pick<Nation, 'enactedReforms' | 'unlockedTechs' | 'warExhaustion' | 'civilizationLegacies' | 'modernizedArmyTier'> | null,
+  nation?: Pick<Nation, 'enactedReforms' | 'unlockedTechs' | 'warExhaustion' | 'civilizationLegacies' | 'techAdvantages' | 'modernizedArmyTier'> | null,
   overrideBaseCost?: number
 ): number {
   const standardBase =
@@ -63,6 +64,9 @@ export function calculateRecruitGoldCost(
   }
   if (nation?.civilizationLegacies) {
     mult *= computeCivilizationLegacyModifiers(nation).recruitCostMult;
+  }
+  if (nation?.techAdvantages) {
+    mult *= computeExtendedTechAdvantageBonuses(nation).recruitCostMult;
   }
   // War exhaustion inflates recruitment cost up to +80% at 100% exhaustion
   const warEx = Math.max(0, Math.min(100, nation?.warExhaustion || 0));
@@ -91,11 +95,13 @@ export function calculateRecruitmentDurationDays(
 
   const hearthLvl = territory?.buildings?.armyHearth || 0;
   const barracksLvl = territory?.buildings?.barracks || 0;
+  const acadLvl = territory?.buildings?.militaryAcademy || 0;
   const hearthFactor = 1 - Math.min(0.6, hearthLvl * 0.15);
   const barracksFactor = 1 - Math.min(0.25, barracksLvl * 0.05);
+  const acadFactor = 1 - Math.min(0.24, acadLvl * 0.08);
   const techFactor = nation?.unlockedTechs?.includes('mil_7') ? 0.88 : 1.0;
 
-  return Math.max(1, Math.round(baseDays * hearthFactor * barracksFactor * techFactor));
+  return Math.max(1, Math.round(baseDays * hearthFactor * barracksFactor * acadFactor * techFactor));
 }
 
 export function getTreatyArmyCapViolation(

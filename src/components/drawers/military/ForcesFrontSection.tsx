@@ -1,5 +1,4 @@
 import React from "react";
-import { Anchor, Bot, Crosshair, Navigation } from "lucide-react";
 import {
   ActiveBattle,
   AiCommanderDomainScope,
@@ -12,6 +11,7 @@ import {
 import { cleanProvinceName, formatTroopsShort } from "../../../utils/formatters";
 import { sound } from "../../../utils/soundEngine";
 import { AoH3GlyphSvg } from "../../illustrations/AoH3Illustrations";
+import { AoH3PaintedEmblem } from "../../common/AoH3PaintedEmblem";
 import { NationalSupplyCapacityProfile } from "../../../engine/nationalSupplyEngine";
 import { NationalSupplyPoolCard } from "./NationalSupplyPoolCard";
 
@@ -87,14 +87,26 @@ export const ForcesFrontSection: React.FC<ForcesFrontSectionProps> = ({
       {/* Header Action Strip + YZ Commander */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
         <div className="lg:col-span-6 rounded-2xl bg-[#14100c] border border-[#caa15a]/40 p-3.5 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div className="text-xs font-display font-bold text-[#f3ead7]">
-              {formatTroopsShort(totalStandingArmy)} Toplam Kuvvet
-            </div>
-            <div className="text-[11px] text-[#b8a990] font-mono-num">
-              {allPlayerArmies.length} Konuşlu Garnizon ·{" "}
-              {playerSeaArmies.length} Deniz Filosu ·{" "}
-              {relevantMovements.length} Yürüyüş
+          <div className="flex items-center gap-2.5">
+            <AoH3PaintedEmblem id="army" size="sm" />
+            <div>
+              <div className="text-xs font-display font-bold text-[#f3ead7]">
+                {formatTroopsShort(totalStandingArmy)} Toplam Kuvvet
+              </div>
+              <div className="text-[10.5px] text-[#b8a990] font-mono-num flex flex-wrap items-center gap-x-2">
+                <span className="inline-flex items-center gap-1">
+                  <AoH3GlyphSvg name="shield" className="w-2.5 h-2.5 text-[#e0b86e]" />
+                  {allPlayerArmies.length} Garnizon
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <AoH3GlyphSvg name="anchor" className="w-2.5 h-2.5 text-sky-300" />
+                  {playerSeaArmies.length} Filo
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <AoH3GlyphSvg name="speed" className="w-2.5 h-2.5 text-emerald-300" />
+                  {relevantMovements.length} Yürüyüş
+                </span>
+              </div>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -116,7 +128,7 @@ export const ForcesFrontSection: React.FC<ForcesFrontSectionProps> = ({
                 title="Tüm eyaletlerdeki orduları seçili vilayette (veya Başkentte) tek orduda birleştir"
                 className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#241c13] hover:bg-[#31261a] border border-[#e0b86e]/60 text-xs font-extrabold text-[#f3ead7] inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <Crosshair className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+                <AoH3GlyphSvg name="pin" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
                 <span>
                   {selectedTerritory &&
                   selectedTerritory.ownerId === playerNation.id &&
@@ -157,7 +169,8 @@ export const ForcesFrontSection: React.FC<ForcesFrontSectionProps> = ({
           <div className="lg:col-span-6 rounded-2xl bg-[#14100c] border border-[#caa15a]/35 p-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-bold text-[#f3ead7]">
-                <Bot
+                <AoH3GlyphSvg
+                  name="crown"
                   className={`w-4 h-4 ${
                     aiCommanderEnabled ? "text-emerald-400" : "text-[#e0b86e]"
                   }`}
@@ -343,9 +356,9 @@ export const ForcesFrontSection: React.FC<ForcesFrontSectionProps> = ({
                           }`}
                         >
                           {mv.isNaval ? (
-                            <Anchor className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+                            <AoH3GlyphSvg name="anchor" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
                           ) : (
-                            <Navigation className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+                            <AoH3GlyphSvg name="speed" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
                           )}
                           <span className="truncate">
                             {fromName} → {toName}
@@ -402,7 +415,7 @@ export const ForcesFrontSection: React.FC<ForcesFrontSectionProps> = ({
                     }}
                     className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
                   >
-                    <Anchor className="w-4 h-4 text-[#e0b86e] shrink-0" />
+                    <AoH3GlyphSvg name="anchor" className="w-4 h-4 text-[#e0b86e] shrink-0" />
                     <div className="min-w-0 flex-1">
                       <div className="text-xs font-bold text-[#faf3e3] truncate">
                         {fleet.name}
@@ -422,7 +435,7 @@ export const ForcesFrontSection: React.FC<ForcesFrontSectionProps> = ({
                       }}
                       className="min-h-[36px] px-2.5 py-1 rounded-lg bg-[#caa15a] hover:bg-[#e0b86e] text-[#14100c] font-bold text-[11px] flex items-center gap-1 shrink-0 cursor-pointer"
                     >
-                      <Crosshair className="w-3.5 h-3.5" />
+                      <AoH3GlyphSvg name="pin" className="w-3.5 h-3.5" />
                       <span>Sevk</span>
                     </button>
                   )}
@@ -508,7 +521,7 @@ export const ForcesFrontSection: React.FC<ForcesFrontSectionProps> = ({
                     }}
                     className="min-h-[36px] px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] flex items-center gap-1 shrink-0 cursor-pointer"
                   >
-                    <Crosshair className="w-3.5 h-3.5" />
+                    <AoH3GlyphSvg name="pin" className="w-3.5 h-3.5" />
                     <span>Sevk</span>
                   </button>
                 </div>

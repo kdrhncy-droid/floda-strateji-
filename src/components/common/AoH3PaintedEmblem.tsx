@@ -30,6 +30,10 @@ import emblemAggressiveThreat from '../../assets/images/emblem_aggressive_threat
 import emblemReformsEdict from '../../assets/images/emblem_reforms_edict_1796247546483.jpg';
 import emblemAdvantagesCrest from '../../assets/images/emblem_advantages_crest_1796247546903.jpg';
 import emblemDoctrineSeal from '../../assets/images/emblem_doctrine_seal_1796247548276.jpg';
+import ecoStraitCustoms from '../../assets/images/eco_strait_customs_1796578108368.jpg';
+import ecoImperialBank from '../../assets/images/eco_imperial_bank_1796578108605.jpg';
+import ecoPowerGrid from '../../assets/images/eco_power_grid_1796578109181.jpg';
+import ecoInvestEmblem from '../../assets/images/eco_invest_emblem_1796582403813.jpg';
 
 export type AoH3PaintedEmblemId =
   | 'gold'
@@ -61,7 +65,11 @@ export type AoH3PaintedEmblemId =
   | 'aggressive_threat'
   | 'reforms_edict'
   | 'advantages_crest'
-  | 'doctrine_seal';
+  | 'doctrine_seal'
+  | 'strait_customs'
+  | 'bank_vault'
+  | 'power_grid'
+  | 'eco_invest';
 
 export const AOH3_EMBLEM_URLS: Record<AoH3PaintedEmblemId, string> = {
   gold: hudIconGold,
@@ -94,6 +102,10 @@ export const AOH3_EMBLEM_URLS: Record<AoH3PaintedEmblemId, string> = {
   reforms_edict: emblemReformsEdict,
   advantages_crest: emblemAdvantagesCrest,
   doctrine_seal: emblemDoctrineSeal,
+  strait_customs: ecoStraitCustoms,
+  bank_vault: ecoImperialBank,
+  power_grid: ecoPowerGrid,
+  eco_invest: ecoInvestEmblem,
 };
 
 // Eagerly preload and decode all HUD and navigation emblems at module load
@@ -127,6 +139,10 @@ const SIZE_CLASSES: Record<NonNullable<AoH3PaintedEmblemProps['size']>, string> 
 const EDGE_TRIM_IDS = new Set<AoH3PaintedEmblemId>([
   'reforms_edict',
   'doctrine_seal',
+  'strait_customs',
+  'bank_vault',
+  'power_grid',
+  'eco_invest',
 ]);
 
 export const AoH3PaintedEmblem: React.FC<AoH3PaintedEmblemProps> = ({
@@ -148,7 +164,7 @@ export const AoH3PaintedEmblem: React.FC<AoH3PaintedEmblemProps> = ({
 
   return (
     <img
-      src={src}
+      src={src || undefined}
       alt=""
       aria-hidden="true"
       loading="eager"

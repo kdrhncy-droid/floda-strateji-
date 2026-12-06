@@ -33,7 +33,7 @@ function readLegacyTier(
   id: NonNullable<keyof NonNullable<Nation['civilizationLegacies']>>
 ): number {
   const raw = nation?.civilizationLegacies?.[id] ?? 0;
-  return Math.max(0, Math.min(3, Math.floor(raw)));
+  return Math.max(0, Math.min(5, Math.floor(raw)));
 }
 
 export const ADVISOR_SLOTS: readonly AdvisorSlotId[] = [
@@ -260,7 +260,7 @@ export function computeAdvisorHireCost(
   const discount = 1 - boomTier * 0.1;
   return {
     goldCost: Math.max(60, Math.round(140 * discount)),
-    legacyCost: Math.max(5, Math.round(9 * discount)),
+    legacyCost: Math.max(4, Math.round(7 * discount)),
   };
 }
 
@@ -273,7 +273,7 @@ export function computeAdvisorPromoteCost(
   const nextLvl = advisor.skillLevel + 1;
   return {
     goldCost: Math.max(90, Math.round(160 * nextLvl * discount)),
-    legacyCost: Math.max(7, Math.round(10 * nextLvl * discount)),
+    legacyCost: Math.max(5, Math.round(8 * nextLvl * discount)),
   };
 }
 

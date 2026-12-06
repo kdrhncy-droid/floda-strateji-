@@ -1,15 +1,6 @@
 import { AoH3PaintedEmblem } from '../../common/AoH3PaintedEmblem';
 import React, { useMemo, useState } from 'react';
-import {
-  Anchor,
-  ArrowUpCircle,
-  Compass,
-  Crosshair,
-  Gauge,
-  Navigation,
-  Shield,
-  Swords,
-} from 'lucide-react';
+import { AoH3GlyphSvg } from '../../illustrations/AoH3Illustrations';
 import {
   GameModeId,
   Nation,
@@ -151,8 +142,9 @@ export const NavalDockyardSection: React.FC<NavalDockyardSectionProps> = ({
               Bakım: -{navalSummary.dailyUpkeepGold.toLocaleString('tr-TR')} Altın/g
             </span>
           </div>
-          <p className="text-[11px] text-[#c5b79e] mt-1 leading-snug">
-            Gemi inşası için kıyıda Tersane (Liman) şarttır. Gemiler kendi limanlarınıza veya açık denize gider; düşman gemileri yok edilmeden o denizden asker çıkarılamaz.
+          <p className="text-[10.5px] text-[#c5b79e] mt-1 leading-snug inline-flex items-center gap-1.5">
+            <AoH3GlyphSvg name="anchor" className="w-3 h-3 text-sky-300 shrink-0" />
+            <span>Kıyı tersanesinde inşa edilir · Düşman filosu temizlenmeden çıkarma yapılamaz.</span>
           </p>
         </div>
 
@@ -172,7 +164,7 @@ export const NavalDockyardSection: React.FC<NavalDockyardSectionProps> = ({
                   : 'bg-[#1f1913] text-[#8d7f68] border border-[#3a2f22] cursor-not-allowed'
               }`}
             >
-              <ArrowUpCircle className="w-4 h-4 shrink-0" />
+              <AoH3GlyphSvg name="star" className="w-4 h-4 shrink-0" />
               <span>
                 Donanmayı Yükselt ({getNavalEraLabel(modInfo.targetTier)} ·{' '}
                 {modInfo.goldCost.toLocaleString('tr-TR')} A)
@@ -191,7 +183,7 @@ export const NavalDockyardSection: React.FC<NavalDockyardSectionProps> = ({
       {/* Coastal Port Selector */}
       {coastalPorts.length === 0 ? (
         <div className="rounded-2xl bg-[#18120c] border border-rose-500/35 p-4 text-center">
-          <Anchor className="w-6 h-6 text-rose-400 mx-auto mb-1.5" />
+          <AoH3GlyphSvg name="anchor" className="w-6 h-6 text-rose-400 mx-auto mb-1.5" />
           <p className="text-xs font-bold text-[#f3ead7]">
             Kıyı Limanınız Bulunmuyor
           </p>
@@ -207,7 +199,7 @@ export const NavalDockyardSection: React.FC<NavalDockyardSectionProps> = ({
                 htmlFor="naval-port-select"
                 className="text-[11px] font-bold text-[#e0b86e] flex items-center gap-1.5"
               >
-                <Anchor className="w-3.5 h-3.5 shrink-0" />
+                <AoH3GlyphSvg name="anchor" className="w-3.5 h-3.5 shrink-0" />
                 <span>İnşa Tersanesi (Liman)</span>
               </label>
               {shipyardLvl > 0 && (
@@ -289,21 +281,21 @@ export const NavalDockyardSection: React.FC<NavalDockyardSectionProps> = ({
                   <div className="grid grid-cols-4 gap-1 text-[10px] font-mono-num">
                     <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center">
                       <span className="text-[9px] text-[#a89b84] flex items-center gap-0.5">
-                        <Swords className="w-2.5 h-2.5 text-rose-400" />
+                        <AoH3GlyphSvg name="sword" className="w-2.5 h-2.5 text-rose-400" />
                         Saldırı
                       </span>
                       <strong className="text-[#f3ead7] text-[11px]">{ship.attack}</strong>
                     </div>
                     <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center">
                       <span className="text-[9px] text-[#a89b84] flex items-center gap-0.5">
-                        <Shield className="w-2.5 h-2.5 text-sky-400" />
+                        <AoH3GlyphSvg name="shield" className="w-2.5 h-2.5 text-sky-400" />
                         Zırh
                       </span>
                       <strong className="text-[#f3ead7] text-[11px]">{ship.defense}</strong>
                     </div>
                     <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center">
                       <span className="text-[9px] text-[#a89b84] flex items-center gap-0.5">
-                        <Gauge className="w-2.5 h-2.5 text-emerald-400" />
+                        <AoH3GlyphSvg name="speed" className="w-2.5 h-2.5 text-emerald-400" />
                         Hız
                       </span>
                       <strong className="text-emerald-300 text-[11px]">
@@ -312,7 +304,7 @@ export const NavalDockyardSection: React.FC<NavalDockyardSectionProps> = ({
                     </div>
                     <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center">
                       <span className="text-[9px] text-[#a89b84] flex items-center gap-0.5">
-                        <Crosshair className="w-2.5 h-2.5 text-amber-300" />
+                        <AoH3GlyphSvg name="compass" className="w-2.5 h-2.5 text-amber-300" />
                         Abluka
                       </span>
                       <strong className="text-amber-200 text-[11px]">
@@ -377,7 +369,7 @@ export const NavalDockyardSection: React.FC<NavalDockyardSectionProps> = ({
       <div className="rounded-2xl bg-[#14100c] border border-[#caa15a]/25 p-3 space-y-2">
         <div className="flex items-center justify-between">
           <h4 className="text-xs font-extrabold text-[#f3ead7] flex items-center gap-1.5">
-            <Compass className="w-3.5 h-3.5 text-sky-400" />
+            <AoH3GlyphSvg name="compass" className="w-3.5 h-3.5 text-sky-400" />
             <span>Mevcut Donanma Filolarım ({playerFleets.length})</span>
           </h4>
           <span className="text-[10.5px] text-[#b8a990] font-mono-num">
@@ -454,7 +446,7 @@ export const NavalDockyardSection: React.FC<NavalDockyardSectionProps> = ({
                       }}
                       className="px-2 py-1 rounded-lg bg-sky-600/85 hover:bg-sky-500 text-[10px] font-bold text-white flex items-center justify-center gap-1 cursor-pointer"
                     >
-                      <Navigation className="w-2.5 h-2.5" />
+                      <AoH3GlyphSvg name="speed" className="w-2.5 h-2.5" />
                       <span>Sevk</span>
                     </button>
                   </div>

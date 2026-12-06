@@ -10,12 +10,15 @@ import {
   Star,
 } from 'lucide-react';
 import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
-import { BuildingType, Territory } from '../../types/game';
+import { Territory } from '../../types/game';
 import { CommandDrawersProps } from './drawerTypes';
-import { BUILDINGS, getBuildingDisplayName, getTechTreeForMode } from '../../data/world2026Data';
+import {
+  BUILDINGS,
+  getBuildingDisplayName,
+  getTechTreeForMode,
+} from '../../data/world2026Data';
 import {
   SPECIALTY_PRODUCTION_OPTIONS,
-  SpecialtyProductionOption,
   getSpecialtyTerritoryEligibility,
 } from '../../engine/empireAndArmyActions';
 import {
@@ -23,8 +26,21 @@ import {
   HOLD_BUILD_DURATION_MS,
 } from '../../engine/constructionBatchHelper';
 import { isTerritoryCoastal } from '../../engine/worldBuilder';
-import { BUILDING_DETAILS, BUILDING_PURPOSE, previewLocalBuildingImpact } from '../../engine/buildingImpactPreview';
+import {
+  BUILDING_CLEAR_HIGHLIGHTS,
+  BUILDING_DETAILS,
+  BUILDING_PURPOSE,
+  previewBuildingConcreteImpact,
+  previewLocalBuildingImpact,
+} from '../../engine/buildingImpactPreview';
 import { BUILDING_MAINTENANCE_GOLD_PER_LEVEL } from '../../engine/simulationEngine';
+import {
+  canAddBuildingToProvinceSlot,
+  computeNationConstructionCapacity,
+  computeNationEnergyProfile,
+  computeProvinceBuildingSlots,
+  getBuildingLevelTechRequirement,
+} from '../../engine/energyAndConstructionEngine';
 import { calculateBuildingConstructionDays, getBuildingDurationMultiplier } from '../../engine/constructionDuration';
 import { computeTechAdvantageModifiers } from '../../engine/researchAndAdvantagesEngine';
 import {
@@ -34,108 +50,18 @@ import {
 } from '../../engine/civilizationLegacyEngine';
 import { cleanProvinceName } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
+import { AoH3GlyphSvg, ResourceSvg } from '../illustrations/AoH3Illustrations';
+import { getBuildingArtwork, getSpecialtyArtwork } from './buildingArtwork';
 import {
-  AoH3GlyphName,
-  AoH3GlyphSvg,
-  ResourceSvg,
-} from '../illustrations/AoH3Illustrations';
-import {
-  getBuildingArtwork,
-  getSpecialtyArtwork,
-} from './buildingArtwork';
-import { TechArtworkAsset } from './techArtwork';
-
-type ConstructionCategory =
-  | 'ALL'
-  | 'ECONOMY'
-  | 'MILITARY'
-  | 'SCIENCE'
-  | 'DIPLOMACY'
-  | 'RESOURCES';
-
-type ConstructionCatalogItem =
-  | {
-      kind: 'BUILDING';
-      id: string;
-      buildingType: BuildingType;
-      title: string;
-      description: string;
-      numericBonuses: string[];
-      categories: Exclude<ConstructionCategory, 'ALL'>[];
-      baseCost: number;
-      baseBuildDays: number;
-      maxLevel: number;
-      requiresCoastal?: boolean;
-      requiresCapital?: boolean;
-      requiredTechId?: string;
-      glyph: AoH3GlyphName;
-      artwork: TechArtworkAsset;
-    }
-  | {
-      kind: 'SPECIALTY';
-      id: string;
-      option: SpecialtyProductionOption;
-      title: string;
-      description: string;
-      numericBonuses: string[];
-      categories: Exclude<ConstructionCategory, 'ALL'>[];
-      baseCost: number;
-      baseBuildDays: number;
-      maxLevel: number;
-      artwork: TechArtworkAsset;
-    };
-
-const BUILDING_CATEGORY_MAP: Record<BuildingType, Exclude<ConstructionCategory, 'ALL'>[]> = {
-  factory: ['ECONOMY'],
-  mint: ['ECONOMY'],
-  tradeHub: ['ECONOMY'],
-  granary: ['ECONOMY'],
-  shipyard: ['ECONOMY'],
-  roadNetwork: ['ECONOMY'],
-  barracks: ['MILITARY'],
-  armyHearth: ['MILITARY'],
-  fortress: ['MILITARY'],
-  artilleryFoundry: ['MILITARY'],
-  supplyDepot: ['MILITARY'],
-  school: ['SCIENCE'],
-  highSchool: ['SCIENCE'],
-  university: ['SCIENCE'],
-  observatory: ['SCIENCE'],
-  courthouse: ['DIPLOMACY'],
-  monument: ['DIPLOMACY'],
-  nationalMuseum: ['DIPLOMACY'],
-  capitalPalace: ['DIPLOMACY'],
-};
-
-const BUILDING_GLYPH_MAP: Record<BuildingType, AoH3GlyphName> = {
-  factory: 'hammer',
-  barracks: 'sword',
-  armyHearth: 'shield',
-  fortress: 'fortress',
-  artilleryFoundry: 'artillery',
-  courthouse: 'scale',
-  roadNetwork: 'speed',
-  observatory: 'science',
-  school: 'book',
-  highSchool: 'book',
-  university: 'science',
-  capitalPalace: 'crown',
-  tradeHub: 'caravan',
-  supplyDepot: 'shield',
-  shipyard: 'anchor',
-  mint: 'gold',
-  granary: 'users',
-  monument: 'star',
-  nationalMuseum: 'scroll',
-};
-
-const CATEGORY_LABEL_MAP: Record<Exclude<ConstructionCategory, 'ALL'>, string> = {
-  ECONOMY: 'Ekonomi',
-  MILITARY: 'Askerî',
-  SCIENCE: 'Bilim',
-  DIPLOMACY: 'İdare',
-  RESOURCES: 'Kaynak Tesisi',
-};
+  BUILDING_CATEGORY_MAP,
+  BUILDING_GLYPH_MAP,
+  BuildingCardEffectFooter,
+  CATEGORY_LABEL_MAP,
+  ConstructionCatalogItem,
+  ConstructionCategory,
+  ConstructionTelemetryStrip,
+  LockedResourcesSection,
+} from './ConstructionDrawerSubparts';
 
 function getCityBeforeAfterGain(
   item: ConstructionCatalogItem,
@@ -223,12 +149,22 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
     if (techs.includes('sci_4b')) m *= 0.85;
     if (techs.includes('sci_6b')) m *= 0.9;
     if (techs.includes('sci_11b')) m *= 0.88;
-    return m;
+    return Math.max(0.58, m);
   }, [playerNation.unlockedTechs, advMods.buildCostMult, legMods.buildCostMult]);
 
   const buildDurationMult = useMemo(
     () => getBuildingDurationMultiplier(playerNation),
     [playerNation]
+  );
+
+  const nationEnergyProfile = useMemo(
+    () => computeNationEnergyProfile(playerNation, ownedTerritories),
+    [playerNation, ownedTerritories]
+  );
+
+  const nationConstructionCap = useMemo(
+    () => computeNationConstructionCapacity(playerNation, territories),
+    [playerNation, territories]
   );
 
   const getBuildingCostAndDays = (
@@ -238,7 +174,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
   ) => {
     const cost = Math.max(
       80,
-      Math.round(defBaseCost * Math.pow(1.35, currentLvl) * buildCostMult)
+      Math.round(defBaseCost * Math.pow(1.6, currentLvl) * buildCostMult)
     );
     const totalDays = calculateBuildingConstructionDays(defBaseBuildDays, currentLvl, buildDurationMult);
     return { cost, totalDays };
@@ -255,7 +191,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
       buildingType: b.id,
       title: getBuildingDisplayName(b, gameMode) || b.id,
       description: BUILDING_DETAILS[b.id],
-      numericBonuses: [BUILDING_PURPOSE[b.id]],
+      numericBonuses: BUILDING_CLEAR_HIGHLIGHTS[b.id] || [BUILDING_PURPOSE[b.id]],
       categories: BUILDING_CATEGORY_MAP[b.id] || ['ECONOMY'],
       baseCost: b.baseCost,
       baseBuildDays: b.baseBuildDays ?? 145,
@@ -355,6 +291,15 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
     }
     return map;
   }, [catalogItems, ownedTerritories, playerNation]);
+
+  const lockedResourceItems = useMemo(() => {
+    if (ownedTerritories.length === 0) return [];
+    return catalogItems.filter(
+      (item): item is Extract<ConstructionCatalogItem, { kind: 'SPECIALTY' }> =>
+        item.kind === 'SPECIALTY' &&
+        (itemCountsAndStats[item.id]?.eligibleTotal ?? 0) === 0
+    );
+  }, [catalogItems, itemCountsAndStats, ownedTerritories.length]);
 
   const visibleCatalogItems = useMemo(() => {
     if (ownedTerritories.length === 0) return catalogItems;
@@ -539,6 +484,18 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
           );
           const legacyCost = computeBuildingLegacyCost(bType, currentLvl);
 
+          const requiredLevelTech = getBuildingLevelTechRequirement(
+            bType,
+            currentLvl + 1
+          );
+          const missingLevelTech = Boolean(
+            requiredLevelTech &&
+              !(playerNation.unlockedTechs || []).includes(requiredLevelTech)
+          );
+          const slotCheck = canAddBuildingToProvinceSlot(t, bType, playerNation);
+          const slotInfo = computeProvinceBuildingSlots(t, playerNation);
+          const concreteImpact = previewBuildingConcreteImpact(t, playerNation, bType, 0);
+
           let disabledReason: string | null = null;
           if (
             activeItem.requiresCapital &&
@@ -559,6 +516,12 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
             } else {
               disabledReason = `Sırada #${queueIdx + 1}`;
             }
+          } else if (missingLevelTech) {
+            disabledReason = `Teknoloji (Sv.${currentLvl + 1})`;
+          } else if (!slotCheck.allowed) {
+            disabledReason = `Slot Dolu (${slotInfo.usedSlots}/${slotInfo.maxSlots})`;
+          } else if (nationConstructionCap.remainingSlots <= 0) {
+            disabledReason = `Şantiye Dolu (${nationConstructionCap.activeCount}/${nationConstructionCap.maxConcurrent})`;
           }
 
           return {
@@ -577,7 +540,12 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
               (activeItem.requiresCoastal && !isTerritoryCoastal(t)),
             eligible: !disabledReason,
             disabledReason,
-            gainLabel: getCityBeforeAfterGain(activeItem, t, playerNation, currentLvl >= activeItem.maxLevel),
+            slotLabel: `Slot ${slotInfo.usedSlots}/${slotInfo.maxSlots}`,
+            energyDelta: concreteImpact.energyDelta,
+            gainLabel:
+              currentLvl >= activeItem.maxLevel
+                ? 'Azami seviye'
+                : concreteImpact.summaryText,
           };
         } else {
           const opt = activeItem.option;
@@ -585,6 +553,26 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
           const elig = getSpecialtyTerritoryEligibility(t, opt);
           const queueIdx = queue.findIndex((q) => q.building === opt.buildingBoost);
           const queueItem = queueIdx >= 0 ? queue[queueIdx] : undefined;
+          const requiredLevelTech = getBuildingLevelTechRequirement(
+            opt.buildingBoost,
+            elig.currentLvl + 1
+          );
+          const missingLevelTech = Boolean(
+            requiredLevelTech &&
+              !(playerNation.unlockedTechs || []).includes(requiredLevelTech)
+          );
+          const slotCheck = canAddBuildingToProvinceSlot(
+            t,
+            opt.buildingBoost,
+            playerNation
+          );
+          const slotInfo = computeProvinceBuildingSlots(t, playerNation);
+          const concreteImpact = previewBuildingConcreteImpact(
+            t,
+            playerNation,
+            opt.buildingBoost,
+            opt.gdpBonus
+          );
           let disabledReason: string | null = null;
           if (wrongResource) {
             disabledReason = 'Kaynak Uygun Değil';
@@ -601,6 +589,12 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
             } else {
               disabledReason = 'İnşada';
             }
+          } else if (missingLevelTech) {
+            disabledReason = `Teknoloji (Sv.${elig.currentLvl + 1})`;
+          } else if (!slotCheck.allowed) {
+            disabledReason = `Slot Dolu (${slotInfo.usedSlots}/${slotInfo.maxSlots})`;
+          } else if (nationConstructionCap.remainingSlots <= 0) {
+            disabledReason = `Şantiye Dolu (${nationConstructionCap.activeCount}/${nationConstructionCap.maxConcurrent})`;
           }
           return {
             territory: t,
@@ -614,7 +608,12 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
             isHiddenIncompatible: wrongResource,
             eligible: !disabledReason,
             disabledReason,
-            gainLabel: getCityBeforeAfterGain(activeItem, t, playerNation, elig.reason === 'MAXED'),
+            slotLabel: `Slot ${slotInfo.usedSlots}/${slotInfo.maxSlots}`,
+            energyDelta: concreteImpact.energyDelta,
+            gainLabel:
+              elig.reason === 'MAXED'
+                ? 'Azami seviye'
+                : `+${opt.gdpBonus} GSYİH · ${concreteImpact.summaryText}`,
           };
         }
       })
@@ -626,7 +625,16 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
           b.territory.baseGdp - a.territory.baseGdp
         );
       });
-  }, [activeItem, ownedTerritories, playerNation, buildCostMult, buildDurationMult]);
+  }, [
+    activeItem,
+    ownedTerritories,
+    playerNation,
+    buildCostMult,
+    buildDurationMult,
+    nationConstructionCap.activeCount,
+    nationConstructionCap.maxConcurrent,
+    nationConstructionCap.remainingSlots,
+  ]);
 
   const handleCityClick = (city: Territory) => {
     if (!activeItem) return;
@@ -646,17 +654,25 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
       data-testid="construction-drawer"
       data-construction-view={viewMode}
     >
-      {/* Top Bar: Active Build Sync Indicator & Treasury */}
-      <div className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-xl bg-[#19140e] border border-[#caa15a]/40 text-[11px] shrink-0">
-        <span className="inline-flex items-center gap-1.5 font-bold text-[#f3ead7] min-w-0">
-          <Hammer className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
-          <span className="truncate">
-            {activeItem ? `${activeItem.title} · Haritadan tıkla` : 'Yapı Seçin'}
+      {/* Top Bar: Active Build Sync Indicator, Construction Sites, Energy & Treasury */}
+      <div className="space-y-1 shrink-0">
+        <div className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-xl bg-[#19140e] border border-[#caa15a]/40 text-[11px]">
+          <span className="inline-flex items-center gap-1.5 font-bold text-[#f3ead7] min-w-0">
+            <Hammer className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+            <span className="truncate">
+              {activeItem ? `${activeItem.title} · Haritadan tıkla` : 'Yapı Seçin'}
+            </span>
           </span>
-        </span>
-        <span className="font-mono-num tabular-nums font-extrabold text-[#e0b86e] shrink-0">
-          {Math.floor(playerNation.treasury).toLocaleString('tr-TR')}A
-        </span>
+          <span className="font-mono-num tabular-nums font-extrabold text-[#e0b86e] shrink-0">
+            {Math.floor(playerNation.treasury).toLocaleString('tr-TR')}A
+          </span>
+        </div>
+
+        <ConstructionTelemetryStrip
+          cap={nationConstructionCap}
+          energy={nationEnergyProfile}
+          gameMode={gameMode}
+        />
       </div>
 
       {viewMode === 'CATALOG' ? (
@@ -919,21 +935,11 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                       )}
                     </div>
 
-                    {/* Clean Footer Strip: Emerald Numeric Bonuses + Affordable Batch Capacity */}
-                    <div className="px-3 py-2 flex items-center justify-between gap-2 bg-[#16110c]">
-                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10.5px] font-mono-num tabular-nums font-bold text-emerald-400 min-w-0">
-                        {item.numericBonuses.map((line, i) => (
-                          <span key={i} className="truncate">
-                            {line}
-                          </span>
-                        ))}
-                      </div>
-                      {stats.batchPlan.affordableCount > 0 && (
-                        <span className="text-[10px] font-mono-num tabular-nums font-bold text-[#e0b86e] whitespace-nowrap shrink-0">
-                          Basılı Tut: {stats.batchPlan.affordableCount} Şehir
-                        </span>
-                      )}
-                    </div>
+                    <BuildingCardEffectFooter
+                      item={item}
+                      energy={nationEnergyProfile}
+                      affordableCount={stats.batchPlan.affordableCount}
+                    />
                   </button>
 
                   {/* Top-Right Compact Info Button (stops propagation cleanly) */}
@@ -965,7 +971,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                           <p><strong className="text-[#f3ead7]">Şartlar: </strong>
                             {item.requiresCapital ? 'Yalnızca başkent. ' : item.requiresCoastal ? 'Yalnızca kıyı eyaleti. ' : 'Uygun, işgal altında olmayan eyalet. '}
                             {item.requiredTechId ? `Gerekli teknoloji: ${getTechTreeForMode(gameMode).find((tech) => tech.id === item.requiredTechId)?.name || item.requiredTechId}. ` : ''}
-                            Azami seviye {item.maxLevel}.
+                            Azami seviye {item.maxLevel} (Sv.3+ için dönem teknolojileri gerekir).
                           </p>
                           <p><strong className="text-[#f3ead7]">Bakım: </strong>Her yeni seviye için {BUILDING_MAINTENANCE_GOLD_PER_LEVEL[item.buildingType].toLocaleString('tr-TR')} A/gün temel bakım; ülke çapındaki indirimler nihai gideri değiştirir.</p>
                           {selectedTerritory?.ownerId === playerNation.id && (
@@ -975,12 +981,14 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                           )}
                         </>
                       )}
-                      <p>Şehir seçimi ekranında ücret, süre ve varsa miras bedeli gösterilir.</p>
+                      <p>Şehir seçimi ekranında ücret, süre, şehir slotu ve varsa miras bedeli gösterilir.</p>
                     </div>
                   )}
                 </div>
               );
             })}
+
+            <LockedResourcesSection items={category === 'RESOURCES' ? lockedResourceItems : []} category={category} unlockedTechs={playerNation.unlockedTechs} gameMode={gameMode} />
           </div>
         </>
       ) : (
@@ -1110,8 +1118,13 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                           <MapPin className="w-4 h-4 text-[#caa15a] shrink-0" />
                         )}
                         <div className="min-w-0">
-                          <div className="text-xs font-bold text-[#faf3e3] truncate">
-                            {cleanProvinceName(row.territory.name)}
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-bold text-[#faf3e3] truncate">
+                              {cleanProvinceName(row.territory.name)}
+                            </span>
+                            <span className="text-[9.5px] font-mono-num text-[#9b8e78] shrink-0">
+                              {row.slotLabel}
+                            </span>
                           </div>
                           <div className="text-[10.5px] font-mono-num tabular-nums flex flex-wrap items-center gap-1.5">
                             <span className="text-[#b8a990]">

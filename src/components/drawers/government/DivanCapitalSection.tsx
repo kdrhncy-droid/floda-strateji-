@@ -1,12 +1,13 @@
 import React from "react";
-import { Award, FlaskConical, Landmark } from "lucide-react";
 import { GameModeId, Nation, Territory } from "../../../types/game";
 import { NationEconomyBreakdown } from "../../../engine/simulationEngine";
 import { getTechArtwork } from "../techArtwork";
 import { BUILDINGS, computeNationTechMetrics } from "../../../data/world2026Data";
 import { cleanProvinceName, formatTroopsShort } from "../../../utils/formatters";
 import { AoH3GlyphSvg } from "../../illustrations/AoH3Illustrations";
+import { AoH3PaintedEmblem } from "../../common/AoH3PaintedEmblem";
 import { RulerDynastyCard } from "../../common/RulerDynastyCard";
+import { VisualEffectStrip } from "../../common/VisualEffectChips";
 
 export type NationTechMetrics = ReturnType<typeof computeNationTechMetrics>;
 
@@ -130,8 +131,8 @@ export const DivanCapitalSection: React.FC<DivanCapitalSectionProps> = ({
           data-testid="divan-world-rank-badge"
           className="mb-1.5 flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#261c10] to-[#16110c] border border-[#e0b86e]/55"
         >
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#f3ead7]">
-            <Award className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+          <span className="inline-flex items-center gap-2 text-[11px] font-bold text-[#f3ead7]">
+            <AoH3PaintedEmblem id="trophy_rank" size="xs" />
             <span>Dünya Sıralaması</span>
           </span>
           <span className="font-mono-num text-xs font-black text-emerald-400">
@@ -153,19 +154,28 @@ export const DivanCapitalSection: React.FC<DivanCapitalSectionProps> = ({
         className="grid grid-cols-4 gap-1.5 text-center"
       >
         <div className="rounded-xl bg-[#18130e] border border-[#caa15a]/30 px-1.5 py-2">
-          <div className="text-[9.5px] text-[#b8a990] truncate">Eyalet</div>
+          <div className="text-[9.5px] text-[#b8a990] truncate inline-flex items-center justify-center gap-1">
+            <AoH3GlyphSvg name="pin" className="w-2.5 h-2.5 text-[#caa15a] shrink-0" />
+            <span>Eyalet</span>
+          </div>
           <div className="font-mono-num text-xs font-extrabold text-[#f3ead7]">
             {playerEconomy.territoryCount}
           </div>
         </div>
         <div className="rounded-xl bg-[#18130e] border border-[#caa15a]/30 px-1.5 py-2">
-          <div className="text-[9.5px] text-[#b8a990] truncate">Ordu</div>
+          <div className="text-[9.5px] text-[#b8a990] truncate inline-flex items-center justify-center gap-1">
+            <AoH3GlyphSvg name="sword" className="w-2.5 h-2.5 text-[#e0b86e] shrink-0" />
+            <span>Ordu</span>
+          </div>
           <div className="font-mono-num text-xs font-extrabold text-[#e0b86e]">
             {formatTroopsShort(playerEconomy.totalGarrison)}
           </div>
         </div>
         <div className="rounded-xl bg-[#18130e] border border-[#caa15a]/30 px-1.5 py-2">
-          <div className="text-[9.5px] text-[#b8a990] truncate">Günlük Net</div>
+          <div className="text-[9.5px] text-[#b8a990] truncate inline-flex items-center justify-center gap-1">
+            <AoH3GlyphSvg name="gold" className="w-2.5 h-2.5 text-emerald-400 shrink-0" />
+            <span>Günlük Net</span>
+          </div>
           <div
             className={`font-mono-num text-xs font-extrabold ${
               playerEconomy.netDailyGold >= 0 ? "text-emerald-400" : "text-rose-400"
@@ -176,7 +186,10 @@ export const DivanCapitalSection: React.FC<DivanCapitalSectionProps> = ({
           </div>
         </div>
         <div className="rounded-xl bg-[#18130e] border border-[#caa15a]/30 px-1.5 py-2">
-          <div className="text-[9.5px] text-[#b8a990] truncate">Teknoloji</div>
+          <div className="text-[9.5px] text-[#b8a990] truncate inline-flex items-center justify-center gap-1">
+            <AoH3GlyphSvg name="science" className="w-2.5 h-2.5 text-sky-300 shrink-0" />
+            <span>Teknoloji</span>
+          </div>
           <div className="font-mono-num text-xs font-extrabold text-emerald-400">
             {techMetrics.techLevel.toFixed(1)}/{techMetrics.maxTechLevel.toFixed(0)}
           </div>
@@ -238,10 +251,19 @@ export const DivanCapitalSection: React.FC<DivanCapitalSectionProps> = ({
         </div>
 
         <div className="px-2.5 py-2 flex items-center justify-between gap-2 text-[10.5px] font-mono-num">
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 font-bold text-emerald-400">
-            <span>Bilim: +3.5/Sv</span>
-            <span>Vergi: +%8/Sv</span>
-            <span>İG: +300/Sv</span>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-bold text-emerald-400">
+            <span className="inline-flex items-center gap-1">
+              <AoH3GlyphSvg name="science" className="w-3 h-3 shrink-0" />
+              <span>Bilim: +3.5/Sv</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <AoH3GlyphSvg name="gold" className="w-3 h-3 shrink-0" />
+              <span>Vergi: +%8/Sv</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <AoH3GlyphSvg name="users" className="w-3 h-3 shrink-0" />
+              <span>İG: +300/Sv</span>
+            </span>
           </div>
           {palaceQueued && (
             <span className="text-[10px] font-bold text-amber-300 shrink-0">
@@ -254,7 +276,7 @@ export const DivanCapitalSection: React.FC<DivanCapitalSectionProps> = ({
       {/* Divan-ı Hümayun / Bakanlar Kurulu (2-Col Compact Oil-Painting Pasha Cards, Strictly 2 Emerald Bonus Lines) */}
       <div className="rounded-xl bg-[#15110d] border border-[#caa15a]/35 p-2.5 space-y-2">
         <h3 className="text-xs font-display font-bold text-[#f3ead7] flex items-center gap-1.5">
-          <Landmark className="w-3.5 h-3.5 text-[#e0b86e]" />
+          <AoH3GlyphSvg name="crown" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
           <span>
             {gameMode === "SICK_MAN_1876"
               ? "Heyet-i Vükelâ & Bâb-ı Âli"
@@ -291,9 +313,9 @@ export const DivanCapitalSection: React.FC<DivanCapitalSectionProps> = ({
                     </div>
                   </div>
                 </div>
-                <div className="px-2 py-1.5 space-y-0.5 font-mono-num text-[10px] font-bold text-emerald-400">
-                  <div className="truncate">{vizier.bonus1}</div>
-                  <div className="truncate">{vizier.bonus2}</div>
+                <div className="px-2 py-1.5 space-y-0.5">
+                  <VisualEffectStrip summary={vizier.bonus1} />
+                  <VisualEffectStrip summary={vizier.bonus2} />
                 </div>
               </div>
             );
@@ -305,7 +327,8 @@ export const DivanCapitalSection: React.FC<DivanCapitalSectionProps> = ({
       <div className="rounded-xl bg-[#15110d] border border-[#caa15a]/35 p-2.5 space-y-2">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-xs font-display font-bold text-[#f3ead7] flex items-center gap-1.5">
-            <FlaskConical className="w-3.5 h-3.5 text-[#e0b86e]" />
+            <AoH3PaintedEmblem id="tech" size="xs" />
+            <AoH3GlyphSvg name="science" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
             <span>
               {isImperialDivan
                 ? "Maarif & Medrese Ağı"
@@ -383,9 +406,7 @@ export const DivanCapitalSection: React.FC<DivanCapitalSectionProps> = ({
                     <div className="text-[11px] font-bold text-[#f3ead7] truncate">
                       {edu.title}
                     </div>
-                    <div className="text-[10px] font-mono-num font-bold text-emerald-400 truncate">
-                      {edu.bonus}
-                    </div>
+                    <VisualEffectStrip summary={edu.bonus} className="mt-0.5" />
                   </div>
                 </div>
                 <span className="px-1.5 py-0.5 rounded bg-[#14100c] border border-[#caa15a]/40 font-mono-num text-[10px] font-bold text-[#e0b86e] shrink-0">

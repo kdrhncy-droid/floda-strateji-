@@ -990,6 +990,7 @@ export const BuildingIllustrationSvg: React.FC<{
         </svg>
       );
     case 'courthouse':
+    case 'policeStation':
       return (
         <svg viewBox="0 0 56 56" className={className}>
           <rect width="56" height="56" rx="10" fill="#18120c" stroke="#caa15a" strokeWidth="1.5" />
@@ -999,6 +1000,14 @@ export const BuildingIllustrationSvg: React.FC<{
           <line x1="21" y1="30" x2="35" y2="30" stroke="#f3ead7" strokeWidth="1.4" />
         </svg>
       );
+    case 'hospital':
+      return (<svg viewBox="0 0 56 56" className={className}><rect width="56" height="56" rx="10" fill="#18120c" stroke="#caa15a" strokeWidth="1.5" /><rect x="14" y="16" width="28" height="28" rx="4" fill="#3a2c22" stroke="#e8c682" strokeWidth="1.2" /><rect x="25" y="21" width="6" height="18" rx="1.5" fill="#e05a5a" /><rect x="19" y="27" width="18" height="6" rx="1.5" fill="#e05a5a" /></svg>);
+    case 'powerPlant': case 'fusionReactor':
+      return (<svg viewBox="0 0 56 56" className={className}><rect width="56" height="56" rx="10" fill="#18120c" stroke="#caa15a" strokeWidth="1.5" /><polygon points="31,11 16,31 27,31 24,45 40,25 29,25" fill={buildingKey === 'fusionReactor' ? '#5eead4' : '#f3c95b'} stroke="#faf3e3" strokeWidth="1.2" /></svg>);
+    case 'airDefenseComplex': case 'militaryAcademy':
+      return (<svg viewBox="0 0 56 56" className={className}><rect width="56" height="56" rx="10" fill="#18120c" stroke="#caa15a" strokeWidth="1.5" /><polygon points="28,11 43,20 40,42 28,47 16,42 13,20" fill="#3f2620" stroke="#e8c682" strokeWidth="1.4" /><circle cx="28" cy="28" r="7" fill="none" stroke="#f3d285" strokeWidth="1.6" /></svg>);
+    case 'industrialComplex': case 'centralBankBranch': case 'researchCenter': case 'diplomaticEmbassy':
+      return (<svg viewBox="0 0 56 56" className={className}><rect width="56" height="56" rx="10" fill="#18120c" stroke="#caa15a" strokeWidth="1.5" /><polygon points="12,24 28,12 44,24" fill="#caa15a" stroke="#f3ead7" strokeWidth="1.2" /><rect x="15" y="24" width="26" height="20" fill="#3c2f1f" stroke="#e8c682" strokeWidth="1.1" /><circle cx="28" cy="34" r="5" fill="#e0b86e" /></svg>);
     case 'roadNetwork':
       return (
         <svg viewBox="0 0 56 56" className={className}>

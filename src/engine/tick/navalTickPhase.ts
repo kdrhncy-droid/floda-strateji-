@@ -21,6 +21,7 @@ import {
   sphericalDegDist,
 } from '../pathfindingEngine';
 import { checkNavalStraitPassage } from '../straitsAndTradeEngine';
+import { applyNavalStraitTransitTolls } from '../straitTransitToll';
 import { TickContext } from './tickContext';
 
 /**
@@ -57,31 +58,16 @@ export function runNavalTickPhase(ctx: TickContext): void {
     const start = fleet.moveFromCoords || fleet.coords;
     const end = fleet.movingToCoords;
 
-    // Guard every active leg against mid-voyage strait capture or legacy overland coordinates
-    if (
-      doesSeaLegIntersectLandMassBarrier(start, end) ||
-      !checkNavalStraitPassage({
-        fromCoords: start,
-        toCoords: end,
-        moverNationId: fleet.ownerId,
-        territories: ctx.nextTerritories,
-        nations: ctx.nextNations,
-        relations: ctx.nextRelations,
-        wars: ctx.nextWars,
-      }).allowed
-    ) {
-      const finalGoal =
-        fleet.seaWaypoints && fleet.seaWaypoints.length > 0
-          ? fleet.seaWaypoints[fleet.seaWaypoints.length - 1]
-          : end;
+    // Guard every active leg against mid-voyage strait capture, per-nation denial, or legacy overland coordinates
+    const straitCheck = checkNavalStraitPassage({
+      fromCoords: start, toCoords: end, moverNationId: fleet.ownerId,
+      territories: ctx.nextTerritories, nations: ctx.nextNations, relations: ctx.nextRelations, wars: ctx.nextWars,
+    });
+    if (doesSeaLegIntersectLandMassBarrier(start, end) || !straitCheck.allowed) {
+      const finalGoal = fleet.seaWaypoints?.length ? fleet.seaWaypoints[fleet.seaWaypoints.length - 1] : end;
       const reroute = findNavalSeaRoute({
-        fromCoords: fleet.coords,
-        toCoords: finalGoal,
-        moverNationId: fleet.ownerId,
-        territories: ctx.nextTerritories,
-        nations: ctx.nextNations,
-        relations: ctx.nextRelations,
-        wars: ctx.nextWars,
+        fromCoords: fleet.coords, toCoords: finalGoal, moverNationId: fleet.ownerId,
+        territories: ctx.nextTerritories, nations: ctx.nextNations, relations: ctx.nextRelations, wars: ctx.nextWars,
       });
       if (reroute && reroute.length > 0) {
         updatedFleets.push({
@@ -93,17 +79,11 @@ export function runNavalTickPhase(ctx: TickContext): void {
         });
       } else {
         if (fleet.ownerId === playerNationId) {
-          ctx.toasts.push(
-            `${fleet.name} düşman boğaz kontrolü / kapalı su yolu nedeniyle açık denizde durdu!`
-          );
+          ctx.toasts.push(straitCheck.reason || `${fleet.name} düşman boğaz kontrolü / kapalı su yolu nedeniyle açık denizde durdu!`);
         }
         updatedFleets.push({
           ...fleet,
-          movingToCoords: undefined,
-          moveFromCoords: undefined,
-          moveProgress: undefined,
-          targetSeaName: undefined,
-          seaWaypoints: undefined,
+          movingToCoords: undefined, moveFromCoords: undefined, moveProgress: undefined, targetSeaName: undefined, seaWaypoints: undefined,
         });
       }
       continue;
@@ -111,10 +91,7 @@ export function runNavalTickPhase(ctx: TickContext): void {
 
     const distDeg = Math.max(1.0, sphericalDegDist(start, end));
     const distScale = Math.max(0.25, Math.min(2.1, 5.2 / distDeg));
-    const progressStep = Math.max(
-      2,
-      Math.min(48, Math.round(baseStep * stats.speedMult * distScale))
-    );
+    const progressStep = Math.max(2, Math.min(48, Math.round(baseStep * stats.speedMult * distScale)));
     const nextProgress = Math.min(100, (fleet.moveProgress || 0) + progressStep);
     const frac = nextProgress / 100;
     const nextCoords: [number, number] = [
@@ -123,6 +100,14 @@ export function runNavalTickPhase(ctx: TickContext): void {
     ];
 
     if (nextProgress >= 100) {
+      if (straitCheck.crossedGates?.length) {
+        const tollRes = applyNavalStraitTransitTolls({
+          crossedGates: straitCheck.crossedGates, moverNationId: fleet.ownerId, unitLabel: fleet.name,
+          shipCount: getTotalShipCount(fleet.ships), nations: ctx.nextNations, relations: ctx.nextRelations,
+          wars: ctx.nextWars, playerNationId, writeNation: (id, nat) => ctx.writeNation(id, nat),
+        });
+        if (tollRes.toasts.length > 0) ctx.toasts.push(...tollRes.toasts);
+      }
       if (fleet.seaWaypoints && fleet.seaWaypoints.length > 0) {
         const [nextWaypoint, ...restWaypoints] = fleet.seaWaypoints;
         updatedFleets.push({

@@ -1,9 +1,35 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as nodeModule from 'node:module';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Nation } from '../../types/game';
 import { computeLoanOffer } from '../../engine/loanEngine';
-import { EconomyLoanCard } from './EconomyLoanCard';
+
+function installAssetLoaderHook(): void {
+  const regHooks = (
+    nodeModule as unknown as {
+      registerHooks?: (hooks: {
+        load: (
+          url: string,
+          context: unknown,
+          nextLoad: (u: string, c: unknown) => unknown
+        ) => unknown;
+      }) => void;
+    }
+  ).registerHooks;
+  if (!regHooks) return;
+  regHooks({
+    load(url, context, nextLoad) {
+      if (/\.(?:jpg|jpeg|png|webp|gif|svg|mp3|ogg|wav|css)(?:\?.*)?$/i.test(url)) {
+        return { format: 'module', shortCircuit: true, source: 'export default "";' };
+      }
+      return nextLoad(url, context);
+    },
+  });
+}
+
+installAssetLoaderHook();
+const { EconomyLoanCard } = await import('./EconomyLoanCard');
 
 function makeNation(overrides: Partial<Nation> = {}): Nation {
   return {

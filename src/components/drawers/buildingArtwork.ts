@@ -21,7 +21,16 @@ import investScienceAcademy from '../../assets/images/invest_science_academy_179
 import investJusticePalace from '../../assets/images/investment_justice_palace_1796085532361.jpg';
 import legacyHeroHall from '../../assets/images/legacy_hero_hall_1796002571916.jpg';
 import legacyBranchEconomy from '../../assets/images/legacy_branch_economy_1796002573846.jpg';
+import legacyBranchDiplomacy from '../../assets/images/legacy_branch_diplomacy_1796002574540.jpg';
 import flodaNavalArmada from '../../assets/images/floda_loading_naval_armada_1795459893134.jpg';
+import techModernFusionGrid from '../../assets/images/tech_modern_fusion_grid_1796569996267.jpg';
+import techModernAirDefense from '../../assets/images/tech_modern_air_defense_1796569993764.jpg';
+import techModernMegaIndustry from '../../assets/images/tech_modern_mega_industry_1796569996891.jpg';
+import techModernQuantumLab from '../../assets/images/tech_modern_quantum_lab_1796569994817.jpg';
+import bldHospitalClinic from '../../assets/images/bld_hospital_clinic_1796578109465.jpg';
+import bldPoliceWatch from '../../assets/images/bld_police_watch_1796578109364.jpg';
+import ecoImperialBank from '../../assets/images/eco_imperial_bank_1796578108605.jpg';
+import ecoPowerGrid from '../../assets/images/eco_power_grid_1796578109181.jpg';
 
 import unitEra1MedievalInfantry from '../../assets/images/unit_era1_medieval_infantry_1795830738797.jpg';
 import unitEra1MedievalCavalry from '../../assets/images/floda_loading_cavalry_charge_1795459893299.jpg';
@@ -176,6 +185,51 @@ const BESPOKE_BUILDING_ART = {
     src: flodaNavalArmada,
     fallbackGradient: 'linear-gradient(135deg, #102536 0%, #1f4868 55%, #0b141c 100%)',
     objectPosition: 'center 50%',
+  },
+  FUSION_REACTOR: {
+    src: techModernFusionGrid,
+    fallbackGradient: 'linear-gradient(135deg, #0d2b35 0%, #1f6478 55%, #091419 100%)',
+    objectPosition: 'center 48%',
+  },
+  AIR_DEFENSE: {
+    src: techModernAirDefense,
+    fallbackGradient: 'linear-gradient(135deg, #1b2232 0%, #3a4c6e 55%, #0d111a 100%)',
+    objectPosition: 'center 46%',
+  },
+  INDUSTRIAL_COMPLEX: {
+    src: techModernMegaIndustry,
+    fallbackGradient: 'linear-gradient(135deg, #332012 0%, #6d4320 55%, #16100b 100%)',
+    objectPosition: 'center 48%',
+  },
+  RESEARCH_CENTER: {
+    src: techModernQuantumLab,
+    fallbackGradient: 'linear-gradient(135deg, #14263b 0%, #2b5480 55%, #0c131e 100%)',
+    objectPosition: 'center 46%',
+  },
+  DIPLOMATIC_EMBASSY: {
+    src: legacyBranchDiplomacy,
+    fallbackGradient: 'linear-gradient(135deg, #1c2233 0%, #3d4868 55%, #0e1119 100%)',
+    objectPosition: 'center 46%',
+  },
+  HOSPITAL_CLINIC: {
+    src: bldHospitalClinic,
+    fallbackGradient: 'linear-gradient(135deg, #252028 0%, #52454c 55%, #121015 100%)',
+    objectPosition: 'center 46%',
+  },
+  POLICE_WATCH: {
+    src: bldPoliceWatch,
+    fallbackGradient: 'linear-gradient(135deg, #1a212e 0%, #3b465c 55%, #0e1218 100%)',
+    objectPosition: 'center 45%',
+  },
+  POWER_GRID: {
+    src: ecoPowerGrid,
+    fallbackGradient: 'linear-gradient(135deg, #1a2420 0%, #3a5244 55%, #0e1311 100%)',
+    objectPosition: 'center 48%',
+  },
+  IMPERIAL_BANK: {
+    src: ecoImperialBank,
+    fallbackGradient: 'linear-gradient(135deg, #2f2012 0%, #63421e 55%, #14100b 100%)',
+    objectPosition: 'center 48%',
   },
 } as const satisfies Record<string, TechArtworkAsset>;
 
@@ -415,6 +469,16 @@ export const BUILDING_ARTWORK_MAP: Record<BuildingType, TechArtworkAsset> = {
   shipyard: BESPOKE_BUILDING_ART.SHIPYARD,
   mint: TECH_ARTWORK_MAP.TREASURY,
   granary: TECH_ARTWORK_MAP.AGRICULTURE,
+  powerPlant: BESPOKE_BUILDING_ART.POWER_GRID,
+  hospital: BESPOKE_BUILDING_ART.HOSPITAL_CLINIC,
+  policeStation: BESPOKE_BUILDING_ART.POLICE_WATCH,
+  fusionReactor: BESPOKE_BUILDING_ART.FUSION_REACTOR,
+  airDefenseComplex: BESPOKE_BUILDING_ART.AIR_DEFENSE,
+  militaryAcademy: BESPOKE_BUILDING_ART.ARMY_HEARTH,
+  industrialComplex: BESPOKE_BUILDING_ART.INDUSTRIAL_COMPLEX,
+  centralBankBranch: BESPOKE_BUILDING_ART.IMPERIAL_BANK,
+  researchCenter: BESPOKE_BUILDING_ART.RESEARCH_CENTER,
+  diplomaticEmbassy: BESPOKE_BUILDING_ART.DIPLOMATIC_EMBASSY,
 };
 
 export const RESOURCE_ARTWORK_MAP: Record<ResourceType, TechArtworkAsset> = {
@@ -521,6 +585,14 @@ export function getRecruitUnitArtwork(
         : SPECIALIZED_UNIT_ARTWORK.siegeCannonHistorical;
     case 'fieldMedic':
       return SPECIALIZED_UNIT_ARTWORK.fieldMedicSupport;
+    case 'commando':
+      return eraIdx >= 2
+        ? UNIT_ERA_ARTWORK[3].infantry
+        : SPECIALIZED_UNIT_ARTWORK.lightCavalryHistorical;
+    case 'airDefenseUnit':
+      return mechanized
+        ? BESPOKE_BUILDING_ART.AIR_DEFENSE
+        : SPECIALIZED_UNIT_ARTWORK.siegeCannonHistorical;
     case 'armor':
       if (!mechanized) {
         return eraIdx === 0

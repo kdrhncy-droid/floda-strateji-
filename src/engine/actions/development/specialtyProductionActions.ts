@@ -4,6 +4,11 @@ import {
   Territory,
 } from '../../../types/game';
 import { BUILDINGS } from '../../../data/world2026Data';
+import {
+  canAddBuildingToProvinceSlot,
+  computeNationConstructionCapacity,
+  getBuildingLevelTechRequirement,
+} from '../../energyAndConstructionEngine';
 import { EmpireActionPatch } from '../empireActionTypes';
 
 export type SpecialtyProductionId =
@@ -332,6 +337,13 @@ export function investSpecialtyProductionDomain(params: {
     }));
   }
 
+  const constructionCap = computeNationConstructionCapacity(p, territories);
+  if (constructionCap.remainingSlots <= 0) {
+    return {
+      toastMessage: `Ulusal şantiye kapasitesi dolu (${constructionCap.activeCount}/${constructionCap.maxConcurrent})! Mevcut inşaatların bitmesini bekleyin veya Ekonomi/İdare teknolojileriyle kapasiteyi büyütün.`,
+    };
+  }
+
   const targetEntries: {
     territory: Territory;
     option: SpecialtyProductionOption;
@@ -339,6 +351,9 @@ export function investSpecialtyProductionDomain(params: {
   }[] = [];
   let maxedSkipCount = 0;
   let queuedSkipCount = 0;
+  let slotSkipCount = 0;
+  let techSkipCount = 0;
+  let capSkipCount = 0;
 
   for (const entry of candidateEntries) {
     const check = getSpecialtyTerritoryEligibility(entry.territory, entry.option);
@@ -347,13 +362,42 @@ export function investSpecialtyProductionDomain(params: {
       else queuedSkipCount += 1;
       continue;
     }
+    const nextLvl = Math.min(check.maxLvl, check.currentLvl + 1);
+    const reqLvlTech = getBuildingLevelTechRequirement(entry.option.buildingBoost, nextLvl);
+    if (reqLvlTech && !(p.unlockedTechs || []).includes(reqLvlTech)) {
+      techSkipCount += 1;
+      continue;
+    }
+    const slotCheck = canAddBuildingToProvinceSlot(
+      entry.territory,
+      entry.option.buildingBoost,
+      p
+    );
+    if (!slotCheck.allowed) {
+      slotSkipCount += 1;
+      continue;
+    }
+    if (targetEntries.length >= constructionCap.remainingSlots) {
+      capSkipCount += 1;
+      continue;
+    }
     targetEntries.push({
       ...entry,
-      targetLevel: Math.min(check.maxLvl, check.currentLvl + 1),
+      targetLevel: nextLvl,
     });
   }
 
   if (targetEntries.length === 0) {
+    if (techSkipCount > 0) {
+      return {
+        toastMessage: 'Bu tesisin üst seviyesi için ilgili Ekonomi/Bilim teknolojisini araştırmalısınız.',
+      };
+    }
+    if (slotSkipCount > 0) {
+      return {
+        toastMessage: 'Seçili şehirlerde yeni bina türü için boş şehir slotu kalmadı.',
+      };
+    }
     if (maxedSkipCount > 0 && queuedSkipCount === 0) {
       return {
         toastMessage: 'Seçili şehirlerdeki bu tesis türü azami seviyeye (5/5) ulaştı! Daha fazla inşa edilemez.',
@@ -414,9 +458,14 @@ export function investSpecialtyProductionDomain(params: {
       ? 'Doğal Kaynak Tesisleri'
       : firstOpt.name;
 
-  const skippedTotal = maxedSkipCount + queuedSkipCount;
+  const skippedTotal =
+    maxedSkipCount + queuedSkipCount + slotSkipCount + techSkipCount + capSkipCount;
   const skipSuffix =
-    skippedTotal > 0 ? ` (${skippedTotal} şehir sınır/inşaat nedeniyle atlandı)` : '';
+    capSkipCount > 0
+      ? ` (şantiye limiti ${constructionCap.maxConcurrent} nedeniyle ${capSkipCount} şehir bekledi)`
+      : skippedTotal > 0
+      ? ` (${skippedTotal} şehir sınır/inşaat nedeniyle atlandı)`
+      : '';
 
   return {
     nations: {

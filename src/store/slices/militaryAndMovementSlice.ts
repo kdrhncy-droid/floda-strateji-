@@ -664,9 +664,12 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         navalFleets: s.navalFleets,
         playerNationId: s.playerNationId,
         speed: s.speed,
+        requireTransitConfirmation: true,
       }));
       if (patch.navalFleets) {
         sound.playNavalHorn();
+      } else if (patch.pendingStraitTransit) {
+        sound.playClick();
       }
       return patch;
     });

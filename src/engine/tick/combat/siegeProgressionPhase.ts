@@ -8,6 +8,7 @@ import { computeTechAdvantageModifiers } from '../../researchAndAdvantagesEngine
 import { computeCivilizationLegacyModifiers } from '../../civilizationLegacyEngine';
 import { REBEL_DEFENDER_ID, REBEL_RECAPTURE_UNREST } from '../../core/rebelHelpers';
 import { computeSiegeStep, getSiegeOccupationNeighbors } from '../siegeOccupation';
+import { computeCapitalDefenseBonuses } from '../../capitalRelocationEngine';
 import type { TickContext } from '../tickContext';
 
 /**
@@ -137,13 +138,17 @@ export function runSiegeProgressionPhase(ctx: TickContext): void {
     const attackerRulerMods = getRulerModifiers(attackerNation);
     const attackerAdvMods = computeTechAdvantageModifiers(attackerNation);
     const attackerLegMods = computeCivilizationLegacyModifiers(attackerNation);
+    const capSiegeMult = !isRebelSiege
+      ? computeCapitalDefenseBonuses(defenderNation, terr, nextTick).siegeSpeedMultiplier
+      : 1;
     const baseDailyAdvance =
       (((18 + siegePower + artilleryBonus) * wallBreachMult) /
         fortressResistance) *
       siegeWeather.siegeProgressMultiplier *
       (1 + attackerRulerMods.siegeSpeedBonus) *
       attackerAdvMods.siegeSpeedMult *
-      attackerLegMods.siegeSpeedMult;
+      attackerLegMods.siegeSpeedMult *
+      capSiegeMult;
     const stepAdvance = computeSiegeStep(
       baseDailyAdvance,
       isSubDayMode ? hoursStep : 24

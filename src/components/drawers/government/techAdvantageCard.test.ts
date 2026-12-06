@@ -62,11 +62,11 @@ function renderNation(
   );
 }
 
-test('13 avantaj kartı ve 4 aile grubu render edilir', () => {
+test('17 avantaj kartı ve 4 aile grubu render edilir', () => {
   const html = renderNation({});
 
   const cardCount = (html.match(/data-testid="tech-advantage-card-/g) || []).length;
-  assert.equal(cardCount, 13, 'Tam olarak 13 medeniyet avantajı kartı olmalı');
+  assert.equal(cardCount, 17, 'Tam olarak 17 medeniyet avantajı kartı olmalı');
 
   for (const familyLabel of ['İktisat', 'Ordu', 'Divan', 'İlim']) {
     assert.ok(html.includes(familyLabel), `Aile başlığı eksik: ${familyLabel}`);

@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.7.19';
+export const APP_VERSION = '1.8.6';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,109 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.8.6',
+    title: 'Ekonomi Yatırım HUD’u, 5 Kademeli Miras Tarifesi ve Savaş Ekranları İkon Birliği',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Resimli Ekonomi Yatırım HUD’u & Kartopu Freni: Ekonomi ve Eyalet panellerindeki şehir yatırımları yeni lonca-hazine yağlıboya sahnesi, günlük çıktı, tahmini getiri, geri dönüş süresi ve nüfus tavanı çubuğuyla yenilendi; azalan verim ve ölçek katsayısıyla kartopu etkisi önlendi.',
+      '5 Kademeli Medeniyet Mirası Puan Tarifesi & Hızlı Şehir Yatırımı: Tüm mirasların bedelleri 150–200 / 450–600 / 1200–1500 / 2000 / 2500 olarak yeniden yapılandırıldı; miras salonuna açılabilir/en yakın kart vurgusu ve şehir alt çubuğuna tek tıkla +Yatırım düğmesi eklendi.',
+      'Muharebe & Barış Ekranları İkon Birliği: Muharebe-kuşatma görünümü, Birleşik Barış Konferansı ve yenilgi dayatma penceresindeki semantik ikonlar ortak obsidyen-altın vektör ikonlarla ve boyalı amblemlerle birleştirildi.',
+    ],
+  },
+  {
+    version: '1.8.5',
+    title: 'Şehir & Ordu HUD Yenilemesi ve Medeniyet Mirası Puan Dengesi',
+    dateLabel: 'Aralık 2026',
+    highlights: [
+      'Şehir Tıklama HUD’u & Eyalet Paneli İkon Birliği: Haritadan seçilen şehir alt çubuğu, Seferberlik kartı, Yabancı Eyalet incelemesi ve Eyalet çekmecesi ortak obsidyen-altın vektör ikonlar ve boyalı amblemlerle yenilendi.',
+      'Ordu, Çıkarma & Donanma Seçim Çubukları: Haritadaki yürüyen ordu, denizdeki birlik ve donanma seçim HUD’ları aynı ikon diliyle hizalandı; moral, ikmal ve rota komutları tek bakışta okunuyor.',
+      'Medeniyet Mirası Puanı Fiyatlandırma Dengesi: 20 medeniyet mirasının 5 kademeli puan maliyetleri (75–100 başlangıç bandı) ile bina yükseltme, eyalet yatırımı ve danışman miras bedelleri dengeli erken-orta oyun temposuna göre yeniden kalibre edildi.',
+    ],
+  },
+  {
+    version: '1.8.4',
+    title: 'Ordu, Diplomasi, Vasal & İnşaat Menüleri İkon ve Görsel Birliği',
+    dateLabel: 'Aralık 2026',
+    highlights: [
+      'Ordu Menüsü Görsel Birliği: Ulusal İkmal Havuzu, Toplu Seferberlik, Donanma Tersanesi, Kuvvetler Cephesi, Birlik Ağacı ve Paralı Asker kartları aynı obsidyen-altın vektör ikon dili ve boyalı ordu mührüyle yenilendi.',
+      'Diplomasi, Vasal & Başkent Doktrini Yenilemesi: Diplomatik Kapasite şeridi, Vasal Yönetimi kartları ve Başkent Savunma Doktrini/Taşıma panelleri sadeleştirildi; her metrik ve düğme kendi net ikonuyla eşleştirildi.',
+      'İnşaat Kartlarında İkonlu Etki Şeridi: İnşaat listesindeki yapı kartlarının sayısal kazanım satırları artık semantik ikonlu etki rozetleriyle ve şantiye/enerji ikonlarıyla tek bakışta okunuyor.',
+    ],
+  },
+  {
+    version: '1.8.3',
+    title: 'Menü Görsel & İkon Yenilemesi: Özgün Tablolar ve İkonlu Etki Kartları',
+    dateLabel: 'Aralık 2026',
+    highlights: [
+      'Yeni Özgün Tablo Kartları & Bina İllüstrasyonları: Boğaz Gümrüğü, İmparatorluk Bankası, Ulusal Enerji Şebekesi, Hastane ve Karakol binaları artık kendi dönem üslubunda yağlıboya kart görselleriyle görüntüleniyor.',
+      'Ekonomi Menüsü Görsel Sadeleştirmesi: Banka & Kredi, Ulusal Enerji Şebekesi, Ticaret Boğazları & Gümrükler ve Hazine Bilançosu bölümleri uzun paragraflar yerine ortak altın/obsidyen ikonlu özet göstergeler ve kontrol eden devlet bayraklarıyla yenilendi.',
+      'Yönetim & Reformlar İkonlu Etki Rozetleri: Divan & Başkent, Devlet İdeolojisi, Ulusal Reformlar ve Tarihî Yükseliş Dönemleri kartlarındaki metin kalabalığı semantik ikonlu etki şeritleriyle sadeleştirildi.',
+    ],
+  },
+  {
+    version: '1.8.2',
+    title: 'Boğaz Geçiş Ücreti Onay HUD’u, Misilleme & Savaş Sebebi ve Harita Rozetleri',
+    dateLabel: 'Aralık 2026',
+    highlights: [
+      'Boğaz Geçiş Ücreti Onay Ekranı (HUD): Yabancı bir ülkenin kontrolündeki boğazdan geçecek bir donanma seferi emrettiğinizde, rota üzerindeki her boğazı, kontrol eden ülkeyi, aktif Ticaret (-%35) veya Müttefik (-%50) indirimini, boğaz başı ücreti ve toplam geçiş maliyetini hazinenizle birlikte gösteren etkileşimli onay penceresi açılır.',
+      'Boğaz Engeline Misilleme & Serbest Geçiş Savaş Sebebi: Yabancı bir devlet boğaz geçişinizi kapattığında, yasakladığında veya ambargo uyguladığında Ekonomi panelindeki boğaz kartından "Misilleme & Savaş Sebebi" komutuyla karşılıklı geçiş yasağı ve ticaret ambargosu koyabilir, anında kullanıma hazır "Serbest Geçiş Hakkı" savaş sebebi açabilirsiniz.',
+      'Haritada Boğaz Durum ve Ücret Rozetleri: Ticaret & Ekonomi harita modunda açık, yüksek gümrüklü ve izinli boğazların tahmini 5 gemilik filo geçiş ücretleri doğrudan harita üzerinde görünür; kapalı boğazların üzerinde kilit simgesi veya yazı karmaşası olmadan sade harita görünümü korunur.',
+    ],
+  },
+  {
+    version: '1.8.1',
+    title: 'Ülke Bazlı Boğaz İzinleri, Donanma Geçiş Ücretleri ve Ticaret Sinerjisi',
+    dateLabel: 'Aralık 2026',
+    highlights: [
+      'Ülke Bazlı Boğaz Geçiş İzinleri (Oyuncu & Yapay Zekâ): Hakim olduğunuz her boğazda istediğiniz ülkelere özel İzin Ver, istemediklerinize Yasakla kuralı tanımlayabilirsiniz; özel yasaklar açık boğazlarda bile rakip donanma, kara geçişi ve ticaret koridorlarını engeller, özel izinler ise kapalı boğazları yalnızca seçili ülkelere açar.',
+      'Boğaz Başına Donanma Geçiş Ücreti: Yabancı bir ülkenin kontrolündeki boğazdan geçen her oyuncu veya yapay zekâ savaş filosu ve deniz konvoyu, filo büyüklüğü ve boğaz gümrük politikasına göre hesaplanan geçiş ücretini boğaz sahibinin hazinesine öder; sefer emrinde tahmini boğaz maliyeti önceden gösterilir.',
+      'Ticaret Anlaşması & Diplomasi İndirimi: Boğaz sahibiyle imzalanan Ticaret Anlaşması donanma geçiş ücretini %35 düşürür, Müttefiklik %50 indirim sağlar, Vasal/Efendi geçişleri ücretsizdir. Boğaz panelinden doğrudan Ticaret Anlaşması teklif edebilir veya kapalı/yasaklı boğazlar için Geçiş İzni İste komutuyla izin talep edebilirsiniz.',
+      'Aktif Yapay Zekâ Boğaz Diplomasisi: YZ devletleri haftalık strateji turunda düşman, ambargolu veya ilişkisi kötü ülkelere boğaz geçişini otomatik yasaklarken müttefiklerine ve ticaret ortaklarına özel geçiş izni tanır.',
+    ],
+  },
+  {
+    version: '1.8.0',
+    title: 'Strateji Sistemleri Paketi: Başkent Taşıma, Gelişmiş Vasallık ve Boğaz Kontrolü',
+    dateLabel: 'Aralık 2026',
+    highlights: [
+      'Başkent Taşıma & Başkent Savunma Doktrini: En az %70 asimile olmuş güvenli eyaletlerinize Altın ve Medeniyet Mirası karşılığında başkent taşıyabilirsiniz; mevcut Başkent Sarayı kademesi yeni merkeze aktarılır ve 2 yıllık bekleme süresiyle istismar engellenir.',
+      'Başkent Savunma Bonusu: Egemen başkentler +%15 muharebe savunması, -%10 savunan zayiatı ve +%20 kuşatma direnci kazanır; yeni taşınan başkentlerde bu koruma 90 gün içinde kademeli olarak tam güce ulaşır.',
+      'Gelişmiş Vasallık & Bağımsızlık İsteği: Vasallar artık göreli askerî güç, haraç yükü, özerklik statüsü, ilişkiler ve efendi yıpranmasına göre canlı %0–100 Bağımsızlık İsteği hesaplar; Diplomasi panelinden haraç oranını (%0/%10/%20/%35) ve statüyü (Özerk / Standart / Sıkı) anlık yönetebilirsiniz.',
+      'Vasal Yatıştırma, İlhak Eşiği & Bağımsızlık Savaşları: Huzursuz vasalları Yatıştır komutuyla sakinleştirebilir veya Özgür Bırak ile barışçıl ateşkes kurabilirsiniz; ilhak için bağımsızlık isteği %45 altında olmalı, %80 üzerine çıkan güçlü vasallar ise Bağımsızlık Savaşı açabilir.',
+      'Boğaz Geçiş Kontrolü: Hakim olduğunuz stratejik boğazları Ekonomi panelinden Açık, Yüksek Gümrük (+%45 gelir) veya Kapalı olarak ayarlayabilirsiniz; kapalı boğazlar müttefik olmayan ordu geçişlerini kilitler, rakip ticarete darbe vurur ve haritada kilit simgesiyle işaretlenir.',
+      'Yapay Zekâ Uyumu: YZ devletleri savaşta kendi boğazlarını kapatıp barışta açar, huzursuz vasallarını yatıştırır ve başkenti düşerse en güçlü güvenli şehrine yeni başkent kurar.',
+    ],
+  },
+  {
+    version: '1.7.21',
+    title: 'Teknolojiyle Açılan 7 İleri Yapı, 2 Seçkin Birlik, 20 Miras & 17 Avantaj',
+    dateLabel: 'Aralık 2026',
+    highlights: [
+      '7 Yeni İleri Bina: Araştırma ilerledikçe açılan Füzyon/Nükleer Santral, Hava Savunma Kompleksi, Harp Akademisi, Ağır Sanayi Kompleksi, Merkez Bankası Şubesi, İleri Araştırma Enstitüsü ve Dışişleri & Kültür Merkezi eklendi.',
+      '2 Yeni Seçkin Kara Birliği: Askerî araştırmalarla açılan Komando Tugayı (engebeli arazide yüksek taarruz ve hız) ile Hava Savunma Tugayı (hava ve İHA saldırılarına karşı zayiat kalkanı) ordu kadrosuna katıldı.',
+      'Teknoloji Kartlarında Açılım Rozetleri: Teknoloji ağacındaki her kart artık hangi araştırmanın bina (+Bina), birlik (+Birlik), gemi (+Gemi) veya yeni ordu nesli açtığını tek bakışta gösteriyor; inşaat panelinde ise henüz kilitli ileri yapılar da önizlenebiliyor.',
+      '4 Yeni Medeniyet Mirası (16 → 20): Enerji Egemenliği, Sanayi Sinerjisi, Seçkin Birlikler ve Kültürel Nüfuz dallarıyla toplam miras kademesi 100’e çıktı.',
+      '4 Yeni Teknoloji Avantajı (13 → 17): Enerji Şebekesi Verimi, Ordu İkmal & Bakım İndirimi, Ulusal Şantiye Kapasitesi ve Bilimsel Atılım & Miras Hızı eklendi.',
+      'Yapay Zekâ Uyumu: YZ devletleri teknolojiyi açtığında Füzyon Santrali ve yeni ileri binaları kuruyor, yeni mirasları ve avantajları kişiliklerine göre seçiyor.',
+    ],
+  },
+  {
+    version: '1.7.20',
+    title: 'Ulusal Enerji Şebekesi, Yeni Kamu Yapıları, Gerçekçi Kaynak Kısıtı ve YZ İnşaat Eşitliği',
+    dateLabel: 'Aralık 2026',
+    highlights: [
+      'Ulusal Enerji Sistemi: Fabrika, üniversite ve sanayi yapıları artık enerji tüketiyor; enerji açığı oluşursa üretim ve bilim verimi düşüyor. Enerji Santrali kurarak ve ilgili teknolojileri araştırarak şebekeyi büyütebilirsiniz.',
+      'Yeni Kamu Binaları & Net Etkiler: Nüfus büyümesini koruyan ve savaş yıpranmasını azaltan Hastane ile huzursuzluğu ve suçu düşüren Karakol eklendi; inşaat kartlarında her binanın ne kazandırdığı ve ne tükettiği açıkça yazıyor.',
+      'Gerçekçi Kaynak Bağımlılığı: Petrol rafinerisi gibi kaynağa bağlı özel tesisler artık yalnızca o kaynağa sahip eyaletlerde kurulabiliyor; örneğin petrolü olmayan bir şehirde rafineri basılamaz, petrol zengini bir şehir fethedildiğinde açılır.',
+      'Bina Gelir Dengesi & Eşzamanlı Şantiye Sınırı: Geç oyundaki aşırı altın birikmesini önlemek için bina gelirleri dengelendi ve oyuncu ile yapay zekâ için ortak eşzamanlı şantiye kapasitesi getirildi.',
+      'Yapay Zekâ İnşaat Eşitliği: YZ ülkeleri de oyuncuyla aynı kurallarla birden fazla şantiyede eşzamanlı inşaat yapabiliyor, enerji açığında santral önceliklendiriyor.',
+    ],
+  },
+  {
     version: '1.7.19',
     title: 'Yapay Zekâ Artık Kredi Çekiyor: Savaşta Köprü, Barışta Borç Kapanıyor',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
     highlights: [
       'YZ Artık Kredi Çekiyor: Savaşta hazinesi bir haftalık giderini bile karşılayamayan yapay zekâ ülkesi bankadan borç alıyor; hedef iki haftalık gider, kredi limitiyle sınırlı.',
       'Barışta Borç Birikmiyor: Hazinesi iki haftalık gideri aştığında YZ borcunu erken kapatıyor; yani borç savaş dönemine ait geçici bir köprü, kalıcı bir yük değil.',

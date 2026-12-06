@@ -1,5 +1,4 @@
 import React from 'react';
-import { Crown, Handshake, ShieldAlert, Skull } from 'lucide-react';
 import {
   EnemyPeaceDictateOffer,
   GameModeId,
@@ -17,6 +16,7 @@ import {
 } from '../../engine/dynastyAndSuccessionEngine';
 import { getRulerPortraitAsset } from '../common/rulerPortraitArtwork';
 import { AoH3GlyphSvg } from '../illustrations/AoH3Illustrations';
+import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
 import { sound } from '../../utils/soundEngine';
 
 interface EnemyPeaceDictateModalProps {
@@ -73,7 +73,11 @@ export const EnemyPeaceDictateModal: React.FC<EnemyPeaceDictateModalProps> = ({
         {/* Header Bar */}
         <div className="px-4 py-3 bg-gradient-to-r from-[#4b1818] via-[#2a1110] to-[#1a120d] border-b border-[#caa15a]/50 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <ShieldAlert className="w-5 h-5 text-rose-400 shrink-0" />
+            <AoH3PaintedEmblem
+              id="war"
+              size="sm"
+              fallback={<AoH3GlyphSvg name="alert" className="w-5 h-5 text-rose-400 shrink-0" />}
+            />
             <h2
               id="enemy-peace-dictate-title"
               className="font-display text-sm sm:text-base font-extrabold text-[#faf3e3] truncate"
@@ -180,9 +184,9 @@ export const EnemyPeaceDictateModal: React.FC<EnemyPeaceDictateModalProps> = ({
               <div className="rounded-xl bg-[#19140e] border border-[#caa15a]/30 p-2.5 flex items-center justify-between gap-2">
                 <span className="text-[11px] font-semibold text-[#c7b9a2] inline-flex items-center gap-1.5">
                   {isFullAnnexation ? (
-                    <Skull className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                    <AoH3GlyphSvg name="revolt" className="w-3.5 h-3.5 text-rose-400 shrink-0" />
                   ) : (
-                    <Crown className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+                    <AoH3GlyphSvg name="crown" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
                   )}
                   <span>Devlet Statüsü</span>
                 </span>
@@ -214,7 +218,7 @@ export const EnemyPeaceDictateModal: React.FC<EnemyPeaceDictateModalProps> = ({
             }}
             className="w-full min-h-[44px] rounded-xl bg-gradient-to-b from-[#d9ae62] to-[#ad7f37] hover:brightness-110 border border-[#f5dfa9] text-[#14100c] font-display font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg cursor-pointer transition-all"
           >
-            <Handshake className="w-4 h-4 shrink-0" />
+            <AoH3GlyphSvg name="handshake" className="w-4 h-4 shrink-0" />
             <span>Antlaşmayı İmzala (Şartları Kabul Et)</span>
           </button>
         </div>

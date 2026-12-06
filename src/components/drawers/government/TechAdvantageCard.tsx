@@ -1,7 +1,8 @@
 import React from 'react';
-import { Check, Info, Lock, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import type { TechAdvantageDefinition } from '../../../types/game';
 import type { TechArtworkAsset } from '../techArtwork';
+import { AoH3GlyphSvg } from '../../illustrations/AoH3Illustrations';
 import {
   getTierEmeraldBonusLabel,
   TECH_FAMILY_ACCENTS,
@@ -92,7 +93,7 @@ export const TechAdvantageCard: React.FC<TechAdvantageCardProps> = ({
           </span>
           {currentTier === 0 && (
             <span className="absolute left-1 top-1 rounded bg-black/55 p-0.5 text-[#d9cbb4]">
-              <Lock className="h-2.5 w-2.5" />
+              <AoH3GlyphSvg name="lock" className="h-2.5 w-2.5" />
             </span>
           )}
           {isMaxed && (
@@ -100,7 +101,7 @@ export const TechAdvantageCard: React.FC<TechAdvantageCardProps> = ({
               className="absolute right-1 top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full shadow"
               style={{ background: accent.fill, color: '#14100c' }}
             >
-              <Check className="h-2.5 w-2.5 stroke-[3]" />
+              <AoH3GlyphSvg name="check" className="h-2.5 w-2.5" />
             </span>
           )}
         </div>
@@ -142,7 +143,7 @@ export const TechAdvantageCard: React.FC<TechAdvantageCardProps> = ({
                   : 'border-[#caa15a]/25 bg-[#0f0c09] text-[#a5967e] hover:text-[#e0b86e]'
               }`}
             >
-              <Info className="h-3 w-3" />
+              <AoH3GlyphSvg name="book" className="h-3 w-3" />
             </button>
           </div>
 

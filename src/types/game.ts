@@ -1,4 +1,4 @@
-import type { NationLoan } from './economy';
+import type { NationLoan, NationStrategyFields } from './economy';
 export type GameScreenState = 'TITLE_MENU' | 'PLAYING' | 'VICTORY_SUMMARY';
 
 export type CampaignDifficulty = 'EASY' | 'NORMAL' | 'HARD' | 'LEGENDARY';
@@ -16,7 +16,7 @@ export type TechAdvantageId =
   | 'MAX_MILITARY_ACADEMY_LEVEL'
   | 'MAX_LOGISTICS_LEVEL'
   | 'MAX_JUSTICE_PALACE_LEVEL'
-  | 'DIPLOMATIC_CAPACITY';
+  | 'DIPLOMATIC_CAPACITY' | 'ENERGY_GRID_MASTERY' | 'ARMY_LOGISTICS_UPKEEP' | 'CONSTRUCTION_CAPACITY' | 'RESEARCH_ACCELERATION';
 
 export interface TechAdvantageDefinition {
   id: TechAdvantageId;
@@ -38,7 +38,7 @@ export interface TechAdvantageDefinition {
     | 'crown'
     | 'scale'
     | 'truck'
-    | 'handshake';
+    | 'handshake' | 'zap' | 'sparkles';
 }
 
 export type GameModeId =
@@ -113,8 +113,7 @@ export type BuildingType =
   | 'courthouse'
   | 'roadNetwork'
   | 'observatory'
-  | 'monument'
-  | 'nationalMuseum';
+  | 'monument' | 'nationalMuseum' | 'powerPlant' | 'hospital' | 'policeStation' | 'fusionReactor' | 'airDefenseComplex' | 'militaryAcademy' | 'industrialComplex' | 'centralBankBranch' | 'researchCenter' | 'diplomaticEmbassy';
 
 export type CivilizationLegacyBranch =
   | 'ADMINISTRATION'
@@ -138,7 +137,7 @@ export type CivilizationLegacyId =
   | 'CONQUEST_CLAIMS'
   | 'DIPLOMATIC_CORPS'
   | 'ALLIANCE_HEGEMONY'
-  | 'DIPLOMATIC_DETENTE';
+  | 'DIPLOMATIC_DETENTE' | 'ENERGY_SOVEREIGNTY' | 'INDUSTRIAL_SYNERGY' | 'ELITE_CORPS_TRADITION' | 'CULTURAL_SOFT_POWER';
 
 export interface CivilizationLegacyDefinition {
   id: CivilizationLegacyId;
@@ -158,7 +157,7 @@ export type SpecializedUnitType =
   | 'lightCavalry'
   | 'heavyCavalry'
   | 'siegeEngine'
-  | 'fieldMedic';
+  | 'fieldMedic' | 'commando' | 'airDefenseUnit';
 
 export type UnitType = CoreUnitType | SpecializedUnitType;
 
@@ -171,7 +170,7 @@ export interface UnitComposition {
   lightCavalry?: number;
   heavyCavalry?: number;
   siegeEngine?: number;
-  fieldMedic?: number;
+  fieldMedic?: number; commando?: number; airDefenseUnit?: number;
 }
 
 export type NavalShipClass = 'heavy' | 'ranged' | 'fast';
@@ -556,8 +555,8 @@ export interface TerritoryBuildings {
   courthouse?: number;
   roadNetwork?: number;
   observatory?: number;
-  monument?: number;
-  nationalMuseum?: number;
+  monument?: number; nationalMuseum?: number;
+  powerPlant?: number; hospital?: number; policeStation?: number; fusionReactor?: number; airDefenseComplex?: number; militaryAcademy?: number; industrialComplex?: number; centralBankBranch?: number; researchCenter?: number; diplomaticEmbassy?: number;
 }
 
 export interface Territory {
@@ -867,7 +866,7 @@ export type BattleDoctrineId =
   | 'SHOCK_ASSAULT'
   | 'IRON_DEFENSE';
 
-export interface Nation {
+export interface Nation extends NationStrategyFields {
   id: string;
   tag?: string;
   name: string;

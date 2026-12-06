@@ -179,6 +179,16 @@ const BUILDING_URL_MAP: Record<BuildingType, string> = {
   granary: PRODUCTION_ART_URLS.granary,
   monument: PRODUCTION_ART_URLS.courthouse,
   nationalMuseum: PRODUCTION_ART_URLS.madrasa,
+  powerPlant: PRODUCTION_ART_URLS.engineering,
+  hospital: PRODUCTION_ART_URLS.supply,
+  policeStation: PRODUCTION_ART_URLS.courthouse,
+  fusionReactor: PRODUCTION_ART_URLS.engineering,
+  airDefenseComplex: PRODUCTION_ART_URLS.fortress,
+  militaryAcademy: PRODUCTION_ART_URLS.barracks,
+  industrialComplex: PRODUCTION_ART_URLS.foundry,
+  centralBankBranch: PRODUCTION_ART_URLS.mint,
+  researchCenter: PRODUCTION_ART_URLS.observatory,
+  diplomaticEmbassy: PRODUCTION_ART_URLS.courthouse,
 };
 
 export function resolveBuildingProductionImageUrl(
@@ -274,6 +284,16 @@ export function resolveRecruitProductionImageUrl(
   }
   if (mode === 'fieldMedic') {
     return PRODUCTION_ART_URLS.fieldMedicSupport;
+  }
+  if (mode === 'commando') {
+    return isModern
+      ? PRODUCTION_ART_URLS.infantryEra4
+      : PRODUCTION_ART_URLS.skirmisherHistorical;
+  }
+  if (mode === 'airDefenseUnit') {
+    return isModern
+      ? PRODUCTION_ART_URLS.siegeRocketModern
+      : PRODUCTION_ART_URLS.siegeCannonHistorical;
   }
   if (mode === 'armor') {
     if (eraIdx === 0) return PRODUCTION_ART_URLS.cavalryEra1;

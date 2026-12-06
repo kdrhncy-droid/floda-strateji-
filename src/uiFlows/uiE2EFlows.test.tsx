@@ -1401,7 +1401,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.6.0 button opens VersionAndRoadmapMod
     '../engine/core/terrainAndRulerHelpers'
   );
 
-  assert.equal(APP_VERSION, '1.7.19');
+  assert.equal(APP_VERSION, '1.8.6');
   assert.equal(APP_CREATOR, 'Kadir');
   assert.ok(
     getNationRulerName('792', 'WW2_1934').includes('Atatürk'),
@@ -1669,6 +1669,10 @@ test('E2E UI Flow 10 (v1.4.0): TopHudBar Legacy badge, Government Miras tab & Re
     openPermBtn.click();
   });
   assert.equal(ecoTriggeredInvestments, true);
+  const ecoHudCard = econView.container.querySelector(
+    '[data-testid="aoh3-economy-invest-hud-card"]'
+  );
+  assert.ok(ecoHudCard, 'EconomyDrawer must render AoH3 Economy Investment HUD card');
   const provInvBtn = econView.container.querySelector(
     '[data-testid="aoh3-invest-province-economy-btn"]'
   ) as HTMLButtonElement | null;
@@ -2173,7 +2177,7 @@ test('E2E UI Flow 13 (v1.6.3): LegacyFullscreenModal renders 4 panoramic branch 
       ...s.nations,
       '792': {
         ...s.nations['792'],
-        legacyPoints: 120,
+        legacyPoints: 220,
         civilizationLegacies: {},
       },
     },
@@ -2192,23 +2196,27 @@ test('E2E UI Flow 13 (v1.6.3): LegacyFullscreenModal renders 4 panoramic branch 
   );
 
   const slices = modal.container.querySelectorAll('[data-testid^="legacy-slice-"]');
-  assert.equal(slices.length, 16, 'LegacyFullscreenModal must render 16 legacy panoramic slices');
+  assert.equal(slices.length, 20, 'LegacyFullscreenModal must render 20 legacy panoramic slices');
+  assert.ok(
+    modal.container.querySelector('[data-testid="legacy-spotlight-badge"]'),
+    'LegacyFullscreenModal must highlight next/affordable spotlight legacy'
+  );
   assert.match(
     modal.container.querySelector('[data-testid="legacy-fullscreen-unlocked-total"]')?.textContent || '',
-    /0\/80/
+    /0\/100/
   );
 
   const unlockBtn = modal.container.querySelector(
     '[data-testid="fullscreen-legacy-unlock-IMPERIAL_PROSPERITY"]'
   ) as HTMLButtonElement | null;
-  assert.ok(unlockBtn && !unlockBtn.disabled, 'IMPERIAL_PROSPERITY (cost 100) must be unlockable with 120 Legacy');
+  assert.ok(unlockBtn && !unlockBtn.disabled, 'IMPERIAL_PROSPERITY (cost 185) must be unlockable with 220 Legacy');
   await act(async () => {
     unlockBtn.click();
   });
 
   const afterNation = useGameStore.getState().nations['792'];
   assert.equal(afterNation.civilizationLegacies?.IMPERIAL_PROSPERITY, 1);
-  assert.equal(afterNation.legacyPoints, 20);
+  assert.equal(afterNation.legacyPoints, 35);
   await modal.unmount();
 });
 
@@ -2449,13 +2457,17 @@ test('E2E UI Flow 15 (Adım 2): Minimap Annual Newspaper Notification Badge + Pr
   assert.equal(useGameStore.getState().showAnnualNewspaperModal, true);
   await stackView.unmount();
 
-  // 2. SelectedProvinceBar renders 3-card visual army composition strip (Infantry, Cavalry/Armor, Siege/Artillery)
+  // 2. SelectedProvinceBar renders 3-card visual army composition strip + 1-click quick Economy Investment button
+  let quickInvestedId: string | null = null;
   const capTerr = { ...s0.territories['792'], garrison: 1000, units: { infantry: 1000, armor: 0, airDrone: 0 } };
   const barView = await mountComponent(
     React.createElement(SelectedProvinceBar, {
       territory: capTerr,
       playerNationId: '792',
-      nations: s0.nations,
+      nations: {
+        ...s0.nations,
+        '792': { ...s0.nations['792'], treasury: 5000, legacyPoints: 200 },
+      },
       territories: s0.territories,
       relations: s0.relations,
       wars: s0.wars,
@@ -2467,6 +2479,9 @@ test('E2E UI Flow 15 (Adım 2): Minimap Annual Newspaper Notification Badge + Pr
       onSetMoveRatio: () => {},
       onStartArmyOrder: () => {},
       onQuickRecruitInfantry: () => {},
+      onInvestInProvinceEconomy: (id) => {
+        quickInvestedId = id || null;
+      },
       onSelectTerritory: () => {},
       onOpenFullDrawer: () => {},
       onInspectNation: () => {},
@@ -2480,6 +2495,14 @@ test('E2E UI Flow 15 (Adım 2): Minimap Annual Newspaper Notification Badge + Pr
   assert.ok(barView.container.querySelector('[data-testid="province-unit-card-infantry"]'));
   assert.ok(barView.container.querySelector('[data-testid="province-unit-card-armor"]'));
   assert.ok(barView.container.querySelector('[data-testid="province-unit-card-air_drone"]'));
+  const quickInvestBtn = barView.container.querySelector(
+    '[data-testid="province-bar-invest-economy-btn"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(quickInvestBtn && !quickInvestBtn.disabled, 'SelectedProvinceBar must render 1-click +Yatırım shortcut');
+  await act(async () => {
+    quickInvestBtn.click();
+  });
+  assert.equal(quickInvestedId, capTerr.id);
   await barView.unmount();
 
   const emptyTerr = { ...capTerr, garrison: 0, units: { infantry: 0, armor: 0, airDrone: 0 }, stationedArmies: [] };
@@ -2535,8 +2558,8 @@ test('E2E UI Flow 15 (Adım 2): Minimap Annual Newspaper Notification Badge + Pr
   const aeEmblem = diploModal.container.querySelector(
     '[data-testid="emblem-stat-ae"]'
   );
-  assert.ok(legacyEmblem, 'NationOverviewTab must render legacy count emblem (6/80)');
-  assert.match(legacyEmblem.textContent || '', /6\/80/);
+  assert.ok(legacyEmblem, 'NationOverviewTab must render legacy count emblem (6/100)');
+  assert.match(legacyEmblem.textContent || '', /6\/100/);
   assert.ok(aeEmblem, 'NationOverviewTab must render Aggressive Expansion emblem (%34)');
   assert.match(aeEmblem.textContent || '', /%34/);
   await diploModal.unmount();

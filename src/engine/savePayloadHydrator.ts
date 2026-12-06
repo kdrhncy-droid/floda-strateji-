@@ -8,6 +8,7 @@ import {
   TechAdvantageId,
   Territory,
 } from '../types/game';
+import { hydrateNationStrategyFields } from './hydrateStrategyFields';
 import { normalizeCampaignDifficulty } from './campaignDifficulty';
 import {
   CIVILIZATION_LEGACIES,
@@ -259,6 +260,7 @@ export function hydrateSavedPayload(
         Number.isFinite(merged.modernizedNavalTier)
           ? (Math.max(0, Math.min(3, Math.floor(merged.modernizedNavalTier))) as NavalEraTier)
           : baseN?.modernizedNavalTier,
+      ...hydrateNationStrategyFields(merged),
     };
   });
 
@@ -312,6 +314,8 @@ export function hydrateSavedPayload(
               ...(st.units.heavyCavalry ? { heavyCavalry: Math.max(0, Math.round(st.units.heavyCavalry)) } : {}),
               ...(st.units.siegeEngine ? { siegeEngine: Math.max(0, Math.round(st.units.siegeEngine)) } : {}),
               ...(st.units.fieldMedic ? { fieldMedic: Math.max(0, Math.round(st.units.fieldMedic)) } : {}),
+              ...(st.units.commando ? { commando: Math.max(0, Math.round(st.units.commando)) } : {}),
+              ...(st.units.airDefenseUnit ? { airDefenseUnit: Math.max(0, Math.round(st.units.airDefenseUnit)) } : {}),
             }
           : { infantry: Math.round(st.troops), armor: 0, airDrone: 0 },
       }));
@@ -334,6 +338,8 @@ export function hydrateSavedPayload(
               ...(st.units.heavyCavalry ? { heavyCavalry: Math.max(0, Math.round(st.units.heavyCavalry)) } : {}),
               ...(st.units.siegeEngine ? { siegeEngine: Math.max(0, Math.round(st.units.siegeEngine)) } : {}),
               ...(st.units.fieldMedic ? { fieldMedic: Math.max(0, Math.round(st.units.fieldMedic)) } : {}),
+              ...(st.units.commando ? { commando: Math.max(0, Math.round(st.units.commando)) } : {}),
+              ...(st.units.airDefenseUnit ? { airDefenseUnit: Math.max(0, Math.round(st.units.airDefenseUnit)) } : {}),
             }
           : { infantry: Math.round(st.troops), armor: 0, airDrone: 0 },
       }));

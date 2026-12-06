@@ -39,6 +39,7 @@ import {
   NationTradeAndStraitsSummary,
 } from "./straitsAndTradeEngine";
 import { getRulerModifiers } from "./dynastyAndSuccessionEngine";
+import { computeOverlordVassalLedger } from "./vassalGovernanceEngine";
 import {
   adjustAggressiveExpansionGain,
   adjustOccupiedUnrestDrift,
@@ -55,6 +56,16 @@ import {
 import { addUnitCompositions } from "./core/unitHelpers";
 import { computeNationNavalUpkeep } from "./navalFleetEngine";
 import { getNavalFleetBlockadedTerritoryIds } from "./navalBlockadeMemo";
+import {
+  computeNationEnergyProfile,
+  type NationEnergyProfile,
+} from "./energyAndConstructionEngine";
+import {
+  ADVANCED_BUILDING_MAINTENANCE_PER_LEVEL,
+  computeAdvancedBuildingsManpowerCap,
+  computeAdvancedBuildingsProvinceEffects,
+} from "./core/techBuildingsCalc";
+import { computeExtendedTechAdvantageBonuses } from "./techAdvantageExtended";
 
 export {
   adjustAggressiveExpansionGain,
@@ -134,6 +145,7 @@ export interface NationEconomyBreakdown {
   crimeEconomyPenaltyPct: number;
   crimeGoldLoss: number;
   nationalSupply?: NationalSupplyCapacityProfile;
+  energyProfile?: NationEnergyProfile;
 }
 
 // v1.7.0 Gerçekçi Giderler (Realistic Expenses)
@@ -160,6 +172,7 @@ export const BUILDING_MAINTENANCE_GOLD_PER_LEVEL: Record<keyof TerritoryBuilding
   observatory: 1.2,
   monument: 1.0,
   nationalMuseum: 1.3,
+  powerPlant: 0.9, hospital: 0.85, policeStation: 0.75, ...ADVANCED_BUILDING_MAINTENANCE_PER_LEVEL,
 };
 /** Provinces a court administers directly without extra bureaucracy. */
 export const FREE_GOVERNED_PROVINCES = 12;
@@ -450,6 +463,7 @@ export function calculateNationEconomy(
   let universityOutput = 0;
   let barracksManpower = 0;
   let granaryManpower = 0;
+  let hospitalManpower = 0;
   let manpowerInvestmentDailyBonus = 0;
   let tradeHubBonus = 0;
   let shipyardBonus = 0;
@@ -489,11 +503,13 @@ export function calculateNationEconomy(
       : computeNavalBlockadedTerritoryIds(territories, wars, seaArmies);
 
   // Occupying armies stationed inside wartime-occupied cities still belong to `nation` and require upkeep!
+  let advancedInflationRelief = 0;
   allHeldTerritories.forEach((t) => {
     const provGarrison = t.garrison || 0;
     totalGarrison += provGarrison;
     const hearthLvl = !t.isOccupied ? t.buildings?.armyHearth || 0 : 0;
-    const hearthDiscount = Math.min(0.6, hearthLvl * 0.12);
+    const acadDisc = !t.isOccupied ? Math.min(0.24, (t.buildings?.militaryAcademy || 0) * 0.06) : 0;
+    const hearthDiscount = Math.min(0.68, hearthLvl * 0.12 + acadDisc);
     effectiveUpkeepGarrison += provGarrison * (1 - hearthDiscount);
 
     if (t.units) {
@@ -510,49 +526,29 @@ export function calculateNationEconomy(
     effectiveManpowerPop += (t.population || 0) * assimEff;
 
     const dev = calculateProvinceDevelopment(t, nation);
-    const bld = t.buildings || {
-      factory: 0,
-      barracks: 0,
-      armyHearth: 0,
-      fortress: 0,
-      university: 0,
-      tradeHub: 0,
-      supplyDepot: 0,
-      shipyard: 0,
-      mint: 0,
-      granary: 0,
-    };
+    const bld = t.buildings || { factory: 0, barracks: 0, armyHearth: 0, fortress: 0, university: 0, tradeHub: 0, supplyDepot: 0, shipyard: 0, mint: 0, granary: 0 };
+    const advBld = computeAdvancedBuildingsProvinceEffects(bld, assimEff, navalBlockadedSet.has(t.id));
 
     const isBlockadedByFleet = navalBlockadedSet.has(t.id);
-    const rawEffectiveProd = isBlockadedByFleet
-      ? dev.effectiveDailyGdp * 0.75
-      : dev.effectiveDailyGdp;
+    const rawEffectiveProd = isBlockadedByFleet ? dev.effectiveDailyGdp * 0.75 : dev.effectiveDailyGdp;
     const effectiveProd = rawEffectiveProd * assimEff;
     baseProduction += effectiveProd;
     universityOutput +=
-      ((bld.university || 0) * 2.1 +
-        (bld.observatory || 0) * 2.3 +
-        (bld.highSchool || 0) * 1.5 +
-        (bld.nationalMuseum || 0) * 1.2 +
-        (bld.school || 0) * 0.9 +
-        (bld.capitalPalace || 0) * 0.7) *
-      assimEff;
-    barracksManpower += (bld.barracks || 0) * 115 * assimEff;
+      ((bld.university || 0) * 2.1 + (bld.observatory || 0) * 2.3 + (bld.highSchool || 0) * 1.5 +
+        (bld.nationalMuseum || 0) * 1.2 + (bld.school || 0) * 0.9 + (bld.capitalPalace || 0) * 0.7) *
+        assimEff + advBld.extraResearchDaily;
+    barracksManpower += (bld.barracks || 0) * 115 * assimEff + advBld.extraManpowerDaily;
     granaryManpower += (bld.granary || 0) * 90 * assimEff;
+    hospitalManpower += (bld.hospital || 0) * 75 * assimEff;
     manpowerInvestmentDailyBonus += (t.manpowerInvested || 0) * 18 * assimEff;
-    tradeHubBonus +=
-      ((bld.tradeHub || 0) * (isBlockadedByFleet ? 0.1 : 0.18) +
-        (bld.roadNetwork || 0) * 0.08) *
-      assimEff;
-    shipyardBonus +=
-      (bld.shipyard || 0) * (isBlockadedByFleet ? 0.08 : 0.2) * assimEff;
+    tradeHubBonus += ((bld.tradeHub || 0) * (isBlockadedByFleet ? 0.1 : 0.18) + (bld.roadNetwork || 0) * 0.08) * assimEff + advBld.extraTradeWeight;
+    shipyardBonus += (bld.shipyard || 0) * (isBlockadedByFleet ? 0.08 : 0.2) * assimEff;
     tradeHubLevels += bld.tradeHub || 0;
     mintLevels += bld.mint || 0;
-    courthouseAdminDiscountSum += Math.min(0.6, (bld.courthouse || 0) * 0.12);
+    courthouseAdminDiscountSum += Math.min(0.6, (bld.courthouse || 0) * 0.12) + advBld.extraAdminDiscount;
     capitalPalaceLevels += bld.capitalPalace || 0;
-    mintTaxBoost +=
-      effectiveProd *
-      ((bld.mint || 0) * 0.14 + (bld.capitalPalace || 0) * 0.12);
+    advancedInflationRelief += advBld.extraInflationRelief;
+    mintTaxBoost += effectiveProd * ((bld.mint || 0) * 0.14 + (bld.capitalPalace || 0) * 0.12 + advBld.extraTaxFraction);
 
     const resourceEffect = RESOURCE_ECONOMIC_EFFECTS[t.resource];
     if (resourceEffect && !claimedResourceBonuses.has(t.resource)) {
@@ -693,14 +689,17 @@ export function calculateNationEconomy(
   if (unlockedTechs.includes('sci_10')) prodMult += 0.25;
   if (unlockedTechs.includes('sci_12b')) prodMult += 0.15;
 
+  const energyProfile = computeNationEnergyProfile(nation, ownedTerritories);
+
   const rawProductionIncome = Math.round(
     baseProduction *
-      0.37 *
+      0.34 *
       prodMult *
       legMods.productionMult *
       advMods.taxProductionMult *
       difficultyIncomeMult *
-      warEconomyDrag
+      warEconomyDrag *
+      energyProfile.productionMultiplier
   );
   const productionIncome = Math.round(
     rawProductionIncome * crimeProfile.economyMultiplier
@@ -787,12 +786,15 @@ export function calculateNationEconomy(
     caravanTradeIncome +
     seizedBlockadeIncome;
 
-  let vassalIncome = 0;
-  Object.values(nations).forEach((other) => {
-    if (other && other.vassalOf === nation.id && !other.isEliminated) {
-      vassalIncome += 55;
-    }
+  const vassalLedger = computeOverlordVassalLedger({
+    overlordId: nation.id,
+    nations,
+    territories,
+    relations,
+    wars,
+    currentTick: effectiveTick,
   });
+  let vassalIncome = vassalLedger.totalDailyTributeGold;
   let vassalTechMult = 1.0;
   if (unlockedTechs.includes('adm_4')) vassalTechMult += 0.5;
   if (unlockedTechs.includes('adm_5b')) vassalTechMult += 0.3;
@@ -801,7 +803,9 @@ export function calculateNationEconomy(
     vassalIncome = Math.round(vassalIncome * vassalTechMult);
   }
 
-  const vassalTributeOut = nation.vassalOf ? Math.round(taxIncome * 0.25) : 0;
+  const vassalTributeRatio =
+    typeof nation.vassalTributeRate === 'number' ? nation.vassalTributeRate / 100 : 0.25;
+  const vassalTributeOut = nation.vassalOf ? Math.round(taxIncome * vassalTributeRatio) : 0;
 
   let upkeepPerThousand = BASE_ARMY_UPKEEP_PER_THOUSAND * (0.75 + (budget.military || 35) / 100);
   upkeepPerThousand *=
@@ -827,7 +831,8 @@ export function calculateNationEconomy(
   if (nation.ideology === 'MILITARY_JUNTA') {
     upkeepPerThousand *= 0.82;
   }
-  upkeepPerThousand *= legMods.armyUpkeepMult;
+  const extAdv = computeExtendedTechAdvantageBonuses(nation);
+  upkeepPerThousand *= legMods.armyUpkeepMult * extAdv.armyUpkeepMult;
 
   const nationalSupply = computeNationalSupplyCapacity({
     nation,
@@ -854,7 +859,10 @@ export function calculateNationEconomy(
   // v1.7.0 Gerçekçi Giderler: the opaque ">36 provinces" surcharge is replaced by an itemised,
   // transparent bill — every province pays governance and every building level pays maintenance.
   const overextensionUpkeep = Math.round(unassimilatedProvinceCount * 4.5 * adminCostMult);
-  const infrastructure = calculateInfrastructureUpkeep(ownedTerritories, adminCostMult);
+  const rawInfra = calculateInfrastructureUpkeep(ownedTerritories, adminCostMult);
+  const infraMaint = Number((rawInfra.buildingMaintenanceGold * legMods.buildingMaintenanceMult * extAdv.buildingMaintenanceMult).toFixed(1));
+  const infraGov = Number((rawInfra.governanceGold * extAdv.adminGovernanceMult).toFixed(1));
+  const infrastructure = { ...rawInfra, buildingMaintenanceGold: infraMaint, governanceGold: infraGov, totalGold: Math.round(infraMaint + infraGov) };
   const navalUpkeepInfo = computeNationNavalUpkeep(
     nation.id,
     options?.navalFleets || []
@@ -885,7 +893,9 @@ export function calculateNationEconomy(
     campaignDifficulty: options?.campaignDifficulty,
     isPlayer: isPlayerNation,
   });
-  const dailyResearch = researchProfile.dailyResearch;
+  const dailyResearch = Number(
+    (researchProfile.dailyResearch * energyProfile.researchMultiplier).toFixed(2)
+  );
 
   // totalPopulation is stored in thousands (e.g. 86,500 = 86.5M). Use `effectiveManpowerPop` (scaled by assimilation & empireScale!)
   const popDailyManpower = Math.round(
@@ -897,7 +907,7 @@ export function calculateNationEconomy(
   const manpowerBase =
     75 +
     popDailyManpower +
-    Math.round((barracksManpower + granaryManpower) * empireScale) +
+    Math.round((barracksManpower + granaryManpower + hospitalManpower) * empireScale) +
     Math.round(manpowerInvestmentDailyBonus);
   let manpowerMult =
     1 +
@@ -923,14 +933,15 @@ export function calculateNationEconomy(
           1 - (warExhaustion / 100) * 0.45 - Math.max(0, activeWarCount - 1) * 0.14
         )
       : 1.0;
-  const dailyManpower = Math.round(
-    manpowerBase *
-      manpowerMult *
-      advMods.manpowerGrowthMult *
-      legMods.manpowerRecoveryMult *
-      difficultyManpowerMult *
-      warManpowerDrag
-  );
+  const dailyManpower =
+    Math.round(
+      manpowerBase *
+        manpowerMult *
+        advMods.manpowerGrowthMult *
+        legMods.manpowerRecoveryMult *
+        difficultyManpowerMult *
+        warManpowerDrag
+    ) + vassalLedger.totalDailyManpower;
 
   let techInflationRelief = 0;
   if (unlockedTechs.includes('eco_3b')) techInflationRelief += 0.02;
@@ -963,6 +974,7 @@ export function calculateNationEconomy(
       (
         Math.min(0.2, tradeHubLevels * 0.02) +
         Math.min(0.15, mintLevels * 0.015) +
+        Math.min(0.18, advancedInflationRelief) +
         techInflationRelief +
         legMods.inflationReliefBonus
       ).toFixed(3)
@@ -986,6 +998,7 @@ export function calculateNationEconomy(
     governanceUpkeep: infrastructure.governanceGold,
     infrastructureUpkeep,
     nationalSupply,
+    energyProfile,
   };
 }
 
@@ -1017,19 +1030,14 @@ export function computeNationManpowerCap(
   if (nation.unlockedTechs?.includes('adm_7')) techBonus += 0.25;
   if (nation.unlockedTechs?.includes('mil_12b')) techBonus += 0.2;
   const popCapBonus = Math.min(200_000, Math.round(totalPop * 0.65));
+  const ownedForCap = Object.values(territories).filter((t) => t && t.ownerId === nation.id && !t.isOccupied && !t.rebelHeld);
+  const advAcadCap = computeAdvancedBuildingsManpowerCap(ownedForCap, (t) => getTerritoryAssimilationEfficiency(t, nation.id));
   const rawCap =
-    ownedCount * 6_500 +
-    totalBarracks * 9_000 +
-    totalHearths * 4_500 +
-    totalGranaries * 6_000 +
-    totalManpowerInvested * 3_000 +
-    popCapBonus;
+    ownedCount * 6_500 + totalBarracks * 9_000 + totalHearths * 4_500 +
+    totalGranaries * 6_000 + totalManpowerInvested * 3_000 + popCapBonus + advAcadCap;
   const advMods = computeTechAdvantageModifiers(nation);
   const legMods = computeCivilizationLegacyModifiers(nation);
-  return Math.max(
-    50_000,
-    Math.round(rawCap * techBonus * advMods.manpowerCapMult * legMods.manpowerCapMult)
-  );
+  return Math.max(50_000, Math.round(rawCap * techBonus * advMods.manpowerCapMult * legMods.manpowerCapMult));
 }
 
 export interface NationRegimentStats {

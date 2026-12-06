@@ -22,6 +22,7 @@ import {
 import { isTerritoryCoastal } from './worldBuilder';
 import { getProvinceWeather } from './seasonalWeatherEngine';
 import { scaleUnits } from './core/unitHelpers';
+import { computeHospitalAttritionReduction } from './energyAndConstructionEngine';
 
 export interface GameSeasonInfo {
   id: SeasonId;
@@ -560,9 +561,10 @@ export function evaluateWeeklySupplyAndSeasonAttrition(params: {
           effAttritionMult *
           terrainHarshness
       );
+      const hospitalReduction = computeHospitalAttritionReduction(t);
       const rawLoss = Math.max(
-        isPeacefulHomeland ? 50 : 120,
-        Math.round(t.garrison * rate)
+        isPeacefulHomeland ? 40 : 90,
+        Math.round(t.garrison * rate * (1 - hospitalReduction))
       );
       const floor =
         isEncircled && ownerAtWar

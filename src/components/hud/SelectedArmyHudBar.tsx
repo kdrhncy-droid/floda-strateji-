@@ -1,17 +1,8 @@
 import { isNavalLandingMovement } from '../../engine/actions/redirectMarchingArmy';
 import React, { useMemo } from 'react';
-import {
-  AlertTriangle,
-  Crosshair,
-  HeartPulse,
-  Layers,
-  MapPin,
-  Navigation,
-  Scissors,
-  Shield,
-  Swords,
-  X,
-} from 'lucide-react';
+import { X } from 'lucide-react';
+import { AoH3GlyphSvg } from '../illustrations/AoH3Illustrations';
+import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
 import {
   ArmyMovement,
   GameModeId,
@@ -74,6 +65,8 @@ const ORDERED_UNIT_TYPES: UnitType[] = [
   'siegeEngine',
   'airDrone',
   'fieldMedic',
+  'commando',
+  'airDefenseUnit',
 ];
 
 function resolvePrimaryUnitType(units: UnitComposition | undefined): UnitType {
@@ -377,7 +370,8 @@ export const SelectedArmyHudBar: React.FC<SelectedArmyHudBarProps> = ({
       {/* Morale & Supply Strip */}
       <div className="flex items-center justify-between gap-2.5 px-2.5 py-1.5 rounded-xl bg-[#0e0b08]/90 border border-[#caa15a]/25 text-[11px]">
         <div className="flex items-center gap-2 min-w-0">
-          <HeartPulse
+          <AoH3GlyphSvg
+            name="heart"
             className={`w-3.5 h-3.5 shrink-0 ${
               armyView.moralePct >= 75
                 ? 'text-emerald-400'
@@ -402,7 +396,8 @@ export const SelectedArmyHudBar: React.FC<SelectedArmyHudBarProps> = ({
 
         <div className="flex items-center gap-1.5 min-w-0">
           {armyView.supplyStatus !== 'OK' ? (
-            <AlertTriangle
+            <AoH3GlyphSvg
+              name="alert"
               className={`w-3.5 h-3.5 shrink-0 ${
                 armyView.supplyStatus === 'CRITICAL'
                   ? 'text-rose-400'
@@ -410,7 +405,7 @@ export const SelectedArmyHudBar: React.FC<SelectedArmyHudBarProps> = ({
               }`}
             />
           ) : (
-            <Shield className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <AoH3GlyphSvg name="caravan" className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
           )}
           <span
             className={`text-[10.5px] font-bold truncate ${
@@ -460,8 +455,9 @@ export const SelectedArmyHudBar: React.FC<SelectedArmyHudBarProps> = ({
       {/* Action Buttons */}
       <div className="hud-province-actions flex items-center gap-1.5 shrink-0 overflow-x-auto no-scrollbar">
         {inspected.kind === 'MARCHING' && inspected.movement.ownerId === playerNationId && (!inspected.movement.isNaval || isNavalLandingMovement(inspected.movement)) && !inspected.movement.isRetreating && (
-          <button type="button" data-testid="army-hud-redirect-btn" onClick={onToggleRedirect} className="min-h-[34px] px-3 rounded-xl text-[11px] font-bold bg-[#caa15a] text-[#14100c] cursor-pointer">
-            {redirectOrderActive ? 'Hedef Seç' : 'Rotayı Değiştir'}
+          <button type="button" data-testid="army-hud-redirect-btn" onClick={onToggleRedirect} className="min-h-[34px] px-3 rounded-xl text-[11px] font-bold bg-[#caa15a] hover:bg-[#e0b86e] text-[#14100c] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer">
+            <AoH3GlyphSvg name="compass" className="w-3.5 h-3.5 shrink-0" />
+            <span>{redirectOrderActive ? 'Hedef Seç' : 'Rotayı Değiştir'}</span>
           </button>
         )}
         {armyView.canMove && armyView.territoryId && (
@@ -481,11 +477,7 @@ export const SelectedArmyHudBar: React.FC<SelectedArmyHudBarProps> = ({
                 : 'bg-[#caa15a] hover:bg-[#e0b86e] text-[#14100c]'
             }`}
           >
-            {isOrderActive ? (
-              <Swords className="w-3.5 h-3.5 shrink-0" />
-            ) : (
-              <Navigation className="w-3.5 h-3.5 shrink-0" />
-            )}
+            <AoH3GlyphSvg name={isOrderActive ? 'sword' : 'compass'} className="w-3.5 h-3.5 shrink-0" />
             <span>{isOrderActive ? 'Hedef Seç' : 'Hareket Ettir'}</span>
           </button>
         )}
@@ -499,7 +491,7 @@ export const SelectedArmyHudBar: React.FC<SelectedArmyHudBarProps> = ({
             }}
             className="min-h-[34px] px-2.5 rounded-xl bg-[#1b1510] hover:bg-[#2a2117] border border-[#caa15a]/35 text-[11px] font-bold text-[#f3ead7] flex items-center justify-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Scissors className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+            <AoH3GlyphSvg name="flag" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
             <span>İkiye Böl</span>
           </button>
         )}
@@ -513,7 +505,7 @@ export const SelectedArmyHudBar: React.FC<SelectedArmyHudBarProps> = ({
             }}
             className="min-h-[34px] px-2.5 rounded-xl bg-[#1b1510] hover:bg-[#2a2117] border border-[#caa15a]/35 text-[11px] font-bold text-[#f3ead7] flex items-center justify-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Layers className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+            <AoH3GlyphSvg name="users" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
             <span>Birleştir</span>
           </button>
         )}
@@ -527,7 +519,7 @@ export const SelectedArmyHudBar: React.FC<SelectedArmyHudBarProps> = ({
             }}
             className="min-h-[34px] px-2.5 rounded-xl bg-[#1b1510] hover:bg-[#2a2117] border border-[#caa15a]/35 text-[11px] font-bold text-[#f3ead7] flex items-center justify-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Crosshair className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+            <AoH3GlyphSvg name="pin" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
             <span>Hedefe Odaklan</span>
           </button>
         )}
@@ -539,9 +531,14 @@ export const SelectedArmyHudBar: React.FC<SelectedArmyHudBarProps> = ({
               sound.playClick();
               onOpenProvinceBar(armyView.territoryId!);
             }}
-            className="min-h-[34px] px-2.5 rounded-xl bg-[#1b1510] hover:bg-[#2a2117] border border-[#caa15a]/35 text-[11px] font-bold text-[#d8cbb5] hover:text-[#faf3e3] flex items-center justify-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[34px] px-2.5 rounded-xl bg-[#1b1510] hover:bg-[#2a2117] border border-[#caa15a]/35 text-[11px] font-bold text-[#d8cbb5] hover:text-[#faf3e3] flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <MapPin className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+            <AoH3PaintedEmblem
+              id="nav_province"
+              size="2xs"
+              className="w-3.5 h-3.5"
+              fallback={<AoH3GlyphSvg name="pin" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />}
+            />
             <span>Eyalet</span>
           </button>
         )}

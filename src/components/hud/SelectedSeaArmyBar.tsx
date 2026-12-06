@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Anchor, Navigation, Scissors, Trash2, X } from 'lucide-react';
+import { X } from 'lucide-react';
+import { AoH3GlyphSvg } from '../illustrations/AoH3Illustrations';
 import {
   getArmyGenerationInfo,
   getNationModernizedTier,
@@ -156,7 +157,7 @@ export const SelectedSeaArmyBar: React.FC<SelectedSeaArmyBarProps> = ({
       <div className="flex items-center justify-between gap-2 min-w-0">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <div className="relative w-11 h-9 rounded-xl bg-[#1b1510] border border-[#caa15a]/50 flex items-center justify-center shrink-0">
-            <Anchor className="w-4 h-4 text-[#e0b86e]" />
+            <AoH3GlyphSvg name="anchor" className="w-4 h-4 text-[#e0b86e]" />
             <div className="absolute -bottom-1 -right-1">
               <NationFlagCanvasBadge
                 nationId={owner.id}
@@ -223,7 +224,7 @@ export const SelectedSeaArmyBar: React.FC<SelectedSeaArmyBarProps> = ({
                 : 'bg-[#caa15a] hover:bg-[#e0b86e] text-[#14100c]'
             }`}
           >
-            <Navigation className="w-3.5 h-3.5 shrink-0" />
+            <AoH3GlyphSvg name="compass" className="w-3.5 h-3.5 shrink-0" />
             <span>
               {isOrderActive ? 'Hedef Seç' : 'Denizde Hareket / Çıkarma Yap'}
             </span>
@@ -243,7 +244,7 @@ export const SelectedSeaArmyBar: React.FC<SelectedSeaArmyBarProps> = ({
                   : 'bg-[#1b1510] hover:bg-[#261e16] border-[#caa15a]/35 text-[#f3ead7]'
               }`}
             >
-              <Scissors className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+              <AoH3GlyphSvg name="flag" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
               <span>Böl</span>
             </button>
           )}
@@ -261,7 +262,7 @@ export const SelectedSeaArmyBar: React.FC<SelectedSeaArmyBarProps> = ({
                 : 'bg-[#1b1510] hover:bg-rose-950/60 border-rose-500/40 text-rose-300'
             }`}
           >
-            <Trash2 className="w-3.5 h-3.5 shrink-0" />
+            <AoH3GlyphSvg name="ban" className="w-3.5 h-3.5 shrink-0" />
             <span>Asker Sil</span>
           </button>
         </div>

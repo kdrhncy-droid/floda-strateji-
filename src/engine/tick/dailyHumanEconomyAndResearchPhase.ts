@@ -19,6 +19,7 @@ import {
   computeTechResearchCost,
   getTechCompletionAdvantageReward,
 } from '../researchAndAdvantagesEngine';
+import { computeNationHospitalWarExhaustionFactor } from '../energyAndConstructionEngine';
 import type { TickContext } from './tickContext';
 
 /**
@@ -312,6 +313,10 @@ export function runDailyHumanEconomyAndResearchPhase(ctx: TickContext): void {
       (unlockedTechs.includes('adm_8') ? 0.8 : 1.0) *
       (unlockedTechs.includes('adm_9b') ? 0.8 : 1.0) *
       (unlockedTechs.includes('adm_12b') ? 0.75 : 1.0);
+    const humanOwnedForHospital = Object.values(ctx.nextTerritories).filter(
+      (t) => t && t.ownerId === humanId && !t.isOccupied && !t.rebelHeld
+    );
+    const hospitalWe = computeNationHospitalWarExhaustionFactor(humanOwnedForHospital);
     const nextPlayerWarExhaustion =
       playerActiveWarCount > 0
         ? Math.min(
@@ -319,13 +324,15 @@ export function runDailyHumanEconomyAndResearchPhase(ctx: TickContext): void {
             Number(
               (
                 (pNation.warExhaustion || 0) +
-                playerActiveWarCount * 1.15 * weTechFactor
+                playerActiveWarCount * 1.15 * weTechFactor * hospitalWe.buildupMult
               ).toFixed(2)
             )
           )
         : Math.max(
             0,
-            Number(((pNation.warExhaustion || 0) - 0.85).toFixed(2))
+            Number(
+              ((pNation.warExhaustion || 0) - (0.85 + hospitalWe.dailyDecayBonus)).toFixed(2)
+            )
           );
 
     const playerRulerMods = getRulerModifiers(pNation);

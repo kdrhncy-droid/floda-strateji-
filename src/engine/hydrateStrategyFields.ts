@@ -1,0 +1,86 @@
+import type { Nation } from '../types/game';
+import type {
+  NationStrategyFields,
+  StraitNationAccessRule,
+  StraitPolicyMode,
+} from '../types/economy';
+
+/**
+ * Sanitizes v1.8.0 / v1.8.1 optional strategy fields when hydrating a saved nation payload.
+ */
+export function hydrateNationStrategyFields(
+  merged: Partial<Nation>
+): NationStrategyFields {
+  let straitPolicies: Record<string, StraitPolicyMode> | undefined;
+  if (merged.straitPolicies && typeof merged.straitPolicies === 'object') {
+    const cleanPolicies = Object.entries(merged.straitPolicies).filter(
+      ([, v]) => v === 'OPEN' || v === 'HIGH_TOLL' || v === 'CLOSED'
+    );
+    if (cleanPolicies.length > 0) {
+      straitPolicies = Object.fromEntries(cleanPolicies) as Record<
+        string,
+        StraitPolicyMode
+      >;
+    }
+  }
+
+  let straitNationAccess:
+    | Record<string, Record<string, StraitNationAccessRule>>
+    | undefined;
+  if (merged.straitNationAccess && typeof merged.straitNationAccess === 'object') {
+    const cleanAccess: Record<string, Record<string, StraitNationAccessRule>> = {};
+    for (const [straitId, perNation] of Object.entries(merged.straitNationAccess)) {
+      if (!perNation || typeof perNation !== 'object') continue;
+      const entries = Object.entries(perNation).filter(
+        ([, rule]) => rule === 'ALLOW' || rule === 'DENY'
+      );
+      if (entries.length > 0) {
+        cleanAccess[straitId] = Object.fromEntries(entries) as Record<
+          string,
+          StraitNationAccessRule
+        >;
+      }
+    }
+    if (Object.keys(cleanAccess).length > 0) {
+      straitNationAccess = cleanAccess;
+    }
+  }
+
+  return {
+    capitalRelocatedTick:
+      typeof merged.capitalRelocatedTick === 'number' &&
+      Number.isFinite(merged.capitalRelocatedTick)
+        ? Math.max(0, Math.floor(merged.capitalRelocatedTick))
+        : undefined,
+    vassalTributeRate:
+      merged.vassalTributeRate === 0 ||
+      merged.vassalTributeRate === 10 ||
+      merged.vassalTributeRate === 20 ||
+      merged.vassalTributeRate === 35
+        ? merged.vassalTributeRate
+        : undefined,
+    vassalAutonomy:
+      merged.vassalAutonomy === 'AUTONOMOUS' ||
+      merged.vassalAutonomy === 'STANDARD' ||
+      merged.vassalAutonomy === 'STRICT'
+        ? merged.vassalAutonomy
+        : undefined,
+    libertyDesire:
+      typeof merged.libertyDesire === 'number' &&
+      Number.isFinite(merged.libertyDesire)
+        ? Math.max(0, Math.min(100, Math.round(merged.libertyDesire)))
+        : undefined,
+    vassalPacifyBonus:
+      typeof merged.vassalPacifyBonus === 'number' &&
+      Number.isFinite(merged.vassalPacifyBonus)
+        ? Math.max(0, Math.min(25, Number(merged.vassalPacifyBonus.toFixed(2))))
+        : undefined,
+    vassalLastPacifiedTick:
+      typeof merged.vassalLastPacifiedTick === 'number' &&
+      Number.isFinite(merged.vassalLastPacifiedTick)
+        ? Math.max(0, Math.floor(merged.vassalLastPacifiedTick))
+        : undefined,
+    straitPolicies,
+    straitNationAccess,
+  };
+}

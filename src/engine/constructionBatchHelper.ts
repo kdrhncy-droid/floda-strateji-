@@ -11,6 +11,11 @@ import {
   getSpecialtyTerritoryEligibility,
   SpecialtyProductionOption,
 } from './actions/provinceDevelopmentActions';
+import {
+  canAddBuildingToProvinceSlot,
+  computeNationConstructionCapacity,
+  getBuildingLevelTechRequirement,
+} from './energyAndConstructionEngine';
 
 /** Press-and-hold duration (ms) on a construction card to build in all affordable cities. */
 export const HOLD_BUILD_DURATION_MS = 1350;
@@ -22,6 +27,7 @@ export interface AffordableBatchBuildPlan {
   totalGoldCost: number;
   totalLegacyCost: number;
   firstCityCost: number;
+  remainingConstructionSlots: number;
 }
 
 function computeBuildingBuildCostMult(nation: Nation): number {
@@ -34,13 +40,13 @@ function computeBuildingBuildCostMult(nation: Nation): number {
   if (techs.includes('sci_4b')) m *= 0.85;
   if (techs.includes('sci_6b')) m *= 0.9;
   if (techs.includes('sci_11b')) m *= 0.88;
-  return m;
+  return Math.max(0.58, m);
 }
 
 /**
  * Pure planner that mirrors `batchUpgradeBuildingDomain` and `investSpecialtyProductionDomain`
- * affordability & eligibility order (highest baseGDP first) so press-and-hold UI shows exact
- * affordable city count and gold cost before executing.
+ * affordability, province slots, level tech gates, and national concurrent construction capacity
+ * (highest baseGDP first).
  */
 export function computeAffordableBatchPlan(params: {
   kind: 'BUILDING' | 'SPECIALTY';
@@ -55,6 +61,8 @@ export function computeAffordableBatchPlan(params: {
     .filter((t) => t && t.ownerId === playerNation.id && !t.isOccupied)
     .sort((a, b) => (b.baseGdp || 0) - (a.baseGdp || 0));
 
+  const constructionCap = computeNationConstructionCapacity(playerNation, sortedOwned);
+  let remainingSites = constructionCap.remainingSlots;
   let remainingGold = Math.max(0, playerNation.treasury || 0);
   let remainingLegacy = Math.max(0, getNationLegacyPoints(playerNation));
   const affordableTerritoryIds: string[] = [];
@@ -73,6 +81,7 @@ export function computeAffordableBatchPlan(params: {
         totalGoldCost: 0,
         totalLegacyCost: 0,
         firstCityCost: 0,
+        remainingConstructionSlots: remainingSites,
       };
     }
 
@@ -88,18 +97,22 @@ export function computeAffordableBatchPlan(params: {
       const currentLvl = t.buildings?.[buildingType] || 0;
       if (currentLvl >= def.maxLevel) continue;
       if ((t.constructionQueue || []).some((q) => q.building === buildingType)) continue;
+      const reqLvlTech = getBuildingLevelTechRequirement(buildingType, currentLvl + 1);
+      if (reqLvlTech && !(playerNation.unlockedTechs || []).includes(reqLvlTech)) continue;
+      if (!canAddBuildingToProvinceSlot(t, buildingType, playerNation).allowed) continue;
 
       eligibleCount += 1;
       const cost = Math.max(
         80,
-        Math.round(def.baseCost * Math.pow(1.35, currentLvl) * costMult)
+        Math.round(def.baseCost * Math.pow(1.6, currentLvl) * costMult)
       );
       const legCost = computeBuildingLegacyCost(buildingType, currentLvl);
       if (firstCityCost === 0 || cost < firstCityCost) {
         firstCityCost = cost;
       }
 
-      if (remainingGold >= cost && remainingLegacy >= legCost) {
+      if (remainingSites > 0 && remainingGold >= cost && remainingLegacy >= legCost) {
+        remainingSites -= 1;
         remainingGold -= cost;
         remainingLegacy -= legCost;
         totalGoldCost += cost;
@@ -112,6 +125,10 @@ export function computeAffordableBatchPlan(params: {
       if (t.resource !== specialtyOption.resource) continue;
       const elig = getSpecialtyTerritoryEligibility(t, specialtyOption);
       if (!elig.eligible) continue;
+      const nextLvl = Math.min(elig.maxLvl, elig.currentLvl + 1);
+      const reqLvlTech = getBuildingLevelTechRequirement(specialtyOption.buildingBoost, nextLvl);
+      if (reqLvlTech && !(playerNation.unlockedTechs || []).includes(reqLvlTech)) continue;
+      if (!canAddBuildingToProvinceSlot(t, specialtyOption.buildingBoost, playerNation).allowed) continue;
 
       eligibleCount += 1;
       const cost = specialtyOption.costGold;
@@ -119,7 +136,8 @@ export function computeAffordableBatchPlan(params: {
         firstCityCost = cost;
       }
 
-      if (remainingGold >= cost) {
+      if (remainingSites > 0 && remainingGold >= cost) {
+        remainingSites -= 1;
         remainingGold -= cost;
         totalGoldCost += cost;
         affordableTerritoryIds.push(t.id);
@@ -134,5 +152,6 @@ export function computeAffordableBatchPlan(params: {
     totalGoldCost,
     totalLegacyCost,
     firstCityCost,
+    remainingConstructionSlots: constructionCap.remainingSlots,
   };
 }

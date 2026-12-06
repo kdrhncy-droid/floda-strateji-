@@ -19,3 +19,67 @@ export interface NationLoan {
   /** Üst üste ödenemeyen gün sayısı */
   missedDays: number;
 }
+
+/** v1.8.0 — Vasal özerklik kademesi */
+export type VassalAutonomyLevel = 'AUTONOMOUS' | 'STANDARD' | 'STRICT';
+
+/** v1.8.0 — Vasal haraç oranı (%) */
+export type VassalTributeRate = 0 | 10 | 20 | 35;
+
+/** v1.8.0 — Stratejik boğaz geçiş politikası */
+export type StraitPolicyMode = 'OPEN' | 'HIGH_TOLL' | 'CLOSED';
+
+/** v1.8.1 — Boğaz başına ülke bazlı geçiş izni kuralı */
+export type StraitNationAccessRule = 'ALLOW' | 'DENY';
+
+/**
+ * v1.8.0 / v1.8.1 — Strateji sistemleri için devlet alanları (eski kayıtlarla %100 opsiyonel & uyumlu):
+ * - Başkent taşıma geçmişi (2 yıl bekleme + 90 gün geçiş süreci)
+ * - Vasal yönetimi (haraç oranı, özerklik, yatıştırma ve bağımsızlık isteği)
+ * - Boğaz geçiş kontrolü (Açık / Yüksek Gümrük / Kapalı Kilit + ülke bazlı geçiş izinleri)
+ */
+export interface NationStrategyFields {
+  /** Başkentin son taşındığı oyun günü (bekleme süresi ve 90 günlük geçiş için) */
+  capitalRelocatedTick?: number;
+  /** Bu devlet bir vasalsa efendisine ödediği haraç oranı (%) */
+  vassalTributeRate?: VassalTributeRate;
+  /** Bu devlet bir vasalsa efendisinin belirlediği özerklik statüsü */
+  vassalAutonomy?: VassalAutonomyLevel;
+  /** Hesaplanan güncel bağımsızlık isteği (0..100) */
+  libertyDesire?: number;
+  /** Efendinin yatıştırma hamlesinden kalan bağımsızlık isteği indirimi (0..25) */
+  vassalPacifyBonus?: number;
+  /** Son yatıştırma hamlesinin yapıldığı oyun günü */
+  vassalLastPacifiedTick?: number;
+  /** Kontrol edilen stratejik boğazlar için geçiş politikası */
+  straitPolicies?: Record<string, StraitPolicyMode>;
+  /** Boğaz başına ülke bazlı özel geçiş izinleri (`straitId -> targetNationId -> 'ALLOW' | 'DENY'`) */
+  straitNationAccess?: Record<string, Record<string, StraitNationAccessRule>>;
+}
+
+/** v1.8.2 — Donanma rotası üzerinde ücretli yabancı boğaz özeti */
+export interface PendingStraitTransitGate {
+  straitId: string;
+  straitName: string;
+  controllerId: string;
+  controllerName: string;
+  controllerFlagCode: string;
+  controllerColor: string;
+  policy: StraitPolicyMode;
+  tollGold: number;
+  discountLabel?: string;
+  hasTradeAgreement: boolean;
+}
+
+/** v1.8.2 — Oyuncu donanmasının yabancı boğazdan geçiş onayı bekleyen emri */
+export interface PendingStraitTransitOrder {
+  fleetId: string;
+  fleetName: string;
+  shipCount: number;
+  targetCoords: [number, number];
+  isTargetLand: boolean;
+  targetTerritoryId: string | null;
+  destinationLabel: string;
+  totalTollGold: number;
+  straits: PendingStraitTransitGate[];
+}

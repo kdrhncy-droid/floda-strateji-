@@ -37,7 +37,8 @@ export const ArmyModernizationCard: React.FC<ArmyModernizationCardProps> = ({
 
   const artwork = getTechArtwork(
     unlockedMilTier >= 3 ? 'ARTILLERY' : 'INFANTRY',
-    'MILITARY'
+    'MILITARY',
+    gameMode
   );
 
   const classCards = [

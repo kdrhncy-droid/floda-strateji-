@@ -1,14 +1,5 @@
 import React, { useMemo, useState } from "react";
-import {
-  Swords,
-  Shield,
-  X,
-  Crown,
-  Users,
-  Compass,
-  Search,
-  UserCheck,
-} from "lucide-react";
+import { X, Search } from "lucide-react";
 import {
   ActiveBattle,
   ActiveWar,
@@ -865,7 +856,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                 className="p-2.5 rounded-xl bg-[#12161d] border border-sky-500/40 flex flex-wrap items-center justify-between gap-2"
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <UserCheck className="w-4 h-4 text-sky-300 shrink-0" />
+                  <AoH3GlyphSvg name="users" className="w-4 h-4 text-sky-300 shrink-0" />
                   <div className="min-w-0">
                     <div className="font-bold text-sky-200 text-xs">
                       Müttefiklere Toprak Paylaşımı ({warAllies.length} Müttefik)
@@ -938,7 +929,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                       height={17}
                     />
                   ) : (
-                    <Crown className="w-4 h-4 text-[#e0b86e] shrink-0" />
+                    <AoH3GlyphSvg name="crown" className="w-4 h-4 text-[#e0b86e] shrink-0" />
                   )}
                   <div className="min-w-0">
                     <div className="font-bold text-[#f3ead7] flex items-center gap-1.5 flex-wrap">
@@ -1044,7 +1035,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                     title="Eyalet sınırınıza en yakın toprakları bütçenize göre otomatik önerir"
                     className="px-3 py-1 rounded-lg bg-gradient-to-r from-[#b8893a] to-[#e0b86e] hover:from-[#cca04f] hover:to-[#f0c778] disabled:opacity-40 disabled:cursor-not-allowed text-[#14100c] text-[11px] font-extrabold cursor-pointer inline-flex items-center gap-1 shadow"
                   >
-                    <Compass className="w-3.5 h-3.5" />
+                    <AoH3GlyphSvg name="compass" className="w-3.5 h-3.5" />
                     <span>
                       {activeFormableOption && activeFormableOption.matchingEnemyIds.length > 0
                         ? "Öner (Medeniyet + Sınır)"
@@ -1164,9 +1155,9 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                           <div className="min-w-0">
                             <div className="font-bold text-[11px] truncate flex items-center gap-1">
                               {isFormableTarget && (
-                                <Crown
+                                <AoH3GlyphSvg
+                                  name="crown"
                                   className="w-3 h-3 text-amber-400 shrink-0"
-                                  aria-label="Hedef medeniyet kilit şehri"
                                 />
                               )}
                               <span>{territory.name.replace(/^★\s*/, "")}</span>
@@ -1237,7 +1228,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
             <div className="p-3 [@media(max-height:540px)_and_(orientation:landscape)]:p-2 rounded-xl bg-[#1b1510] border border-[#caa15a]/40 space-y-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-1.5">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-[#e0b86e] flex items-center gap-1.5">
-                  <Shield className="w-3.5 h-3.5" />
+                  <AoH3GlyphSvg name="shield" className="w-3.5 h-3.5" />
                   <span>Bizim Cephe &amp; Müttefikler ({playerSideIds.length})</span>
                 </span>
                 <span className="text-[11px] font-mono-num text-[#f3ead7]">
@@ -1274,7 +1265,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
               {callableAllies.length > 0 && (
                 <div className="pt-1.5 border-t border-[#caa15a]/20 space-y-1.5">
                   <div className="text-[11px] font-bold text-[#e0b86e] flex items-center gap-1">
-                    <Users className="w-3.5 h-3.5" />
+                    <AoH3GlyphSvg name="users" className="w-3.5 h-3.5" />
                     <span>Savaşa Çağrılabilir Müttefikler ({callableAllies.length}):</span>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -1304,7 +1295,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
             <div className="p-3 rounded-xl bg-rose-950/20 border border-rose-500/35 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-rose-300 flex items-center gap-1.5">
-                  <Swords className="w-3.5 h-3.5" />
+                  <AoH3GlyphSvg name="sword" className="w-3.5 h-3.5" />
                   <span>Karşı Cephe &amp; Müttefikleri ({enemySideIds.length})</span>
                 </span>
                 <span className="text-[11px] font-mono-num text-rose-200">

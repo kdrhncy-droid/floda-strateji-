@@ -17,7 +17,7 @@ import { useGameStore } from '../store/useGameStore';
 import type { IncomingDiplomaticOffer } from '../types/game';
 
 test('version metadata and user-visible changelog match APP_VERSION and contain zero AoH3 references', () => {
-  assert.equal(APP_VERSION, '1.7.19');
+  assert.equal(APP_VERSION, '1.8.6');
   assert.equal(VERSION_RELEASES[0]?.version, APP_VERSION);
   assert.equal(VERSION_RELEASES[0]?.isCurrent, true);
   assert.equal(VERSION_RELEASES.filter((release) => release.isCurrent).length, 1);
@@ -29,8 +29,36 @@ test('version metadata and user-visible changelog match APP_VERSION and contain 
   assert.equal(lockVersion.version, APP_VERSION);
   assert.equal(lockVersion.packages[''].version, APP_VERSION);
   const latestNotes = VERSION_RELEASES[0].highlights.join('\n');
-  for (const topic of ['YZ Artık Kredi Çekiyor', 'Barışta Borç Birikmiyor', 'Taksitler Her Gün İşliyor', 'Hız Maliyeti Yok']) {
+  for (const topic of ['Resimli Ekonomi Yatırım HUD’u & Kartopu Freni', '5 Kademeli Medeniyet Mirası Puan Tarifesi & Hızlı Şehir Yatırımı', 'Muharebe & Barış Ekranları İkon Birliği']) {
     assert.ok(latestNotes.includes(topic), `Latest release should describe ${topic}`);
+  }
+  const v184Notes = VERSION_RELEASES.find(release => release.version === '1.8.4')!.highlights.join('\n');
+  for (const topic of ['Ordu Menüsü Görsel Birliği', 'Diplomasi, Vasal & Başkent Doktrini', 'İnşaat Kartlarında İkonlu Etki Şeridi']) {
+    assert.ok(v184Notes.includes(topic), `1.8.4 release should describe ${topic}`);
+  }
+  const v183Notes = VERSION_RELEASES.find(release => release.version === '1.8.3')!.highlights.join('\n');
+  for (const topic of ['Yeni Özgün Tablo Kartları', 'Ekonomi Menüsü Görsel Sadeleştirmesi', 'Yönetim & Reformlar İkonlu Etki Rozetleri']) {
+    assert.ok(v183Notes.includes(topic), `1.8.3 release should describe ${topic}`);
+  }
+  const v182Notes = VERSION_RELEASES.find(release => release.version === '1.8.2')!.highlights.join('\n');
+  for (const topic of ['Boğaz Geçiş Ücreti Onay Ekranı', 'Misilleme & Serbest Geçiş Savaş Sebebi', 'Haritada Boğaz Durum ve Ücret Rozetleri']) {
+    assert.ok(v182Notes.includes(topic), `1.8.2 release should describe ${topic}`);
+  }
+  const v181Notes = VERSION_RELEASES.find(release => release.version === '1.8.1')!.highlights.join('\n');
+  for (const topic of ['Ülke Bazlı Boğaz Geçiş İzinleri', 'Boğaz Başına Donanma Geçiş Ücreti', 'Ticaret Anlaşması', 'Yapay Zekâ Boğaz Diplomasisi']) {
+    assert.ok(v181Notes.includes(topic), `1.8.1 release should describe ${topic}`);
+  }
+  const v1721Notes = VERSION_RELEASES.find(release => release.version === '1.7.21')!.highlights.join('\n');
+  for (const topic of ['7 Yeni İleri Bina', '2 Yeni Seçkin Kara Birliği', '4 Yeni Medeniyet Mirası', '4 Yeni Teknoloji Avantajı']) {
+    assert.ok(v1721Notes.includes(topic), `1.7.21 release should describe ${topic}`);
+  }
+  const v1720Notes = VERSION_RELEASES.find(release => release.version === '1.7.20')!.highlights.join('\n');
+  for (const topic of ['Ulusal Enerji Sistemi', 'Gerçekçi Kaynak Bağımlılığı', 'Yapay Zekâ İnşaat Eşitliği']) {
+    assert.ok(v1720Notes.includes(topic), `1.7.20 release should describe ${topic}`);
+  }
+  const v1719Notes = VERSION_RELEASES.find(release => release.version === '1.7.19')!.highlights.join('\n');
+  for (const topic of ['YZ Artık Kredi Çekiyor', 'Barışta Borç Birikmiyor', 'Taksitler Her Gün İşliyor', 'Hız Maliyeti Yok']) {
+    assert.ok(v1719Notes.includes(topic), `1.7.19 release should describe ${topic}`);
   }
   const v1718Notes = VERSION_RELEASES.find(release => release.version === '1.7.18')!.highlights.join('\n');
   for (const topic of ['Kredi Artık Gerçek Bir Enstrüman', 'Temerrüt ve Yapılandırma']) {

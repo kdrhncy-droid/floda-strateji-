@@ -1,0 +1,115 @@
+import { RESOURCE_INFO } from '../../data/world2026Data';
+import type { Nation, Territory } from '../../types/game';
+import {
+  computeCivilizationLegacyModifiers,
+  computeInvestInProvinceEconomyCost,
+} from '../civilizationLegacyEngine';
+
+export interface ProvinceEconomyInvestmentRoi {
+  goldCost: number;
+  legacyCost: number;
+  gainGdp: number;
+  maxCap: number;
+  currentInvested: number;
+  remainingCap: number;
+  utilizationPct: number;
+  estimatedDailyGoldGain: number;
+  paybackDays: number;
+  empireScaleFactor: number;
+}
+
+/**
+ * Pure ROI & anti-snowball estimator for AoH3-style Province Economy Investment.
+ * Factors in:
+ * - Diminishing marginal GDP return: Math.pow(invested, 0.85) * 0.72
+ * - Progressive empire scale factor (large empires yield less marginal tax/prod per city)
+ * - Rising quadratic + wealth + saturation cost curve
+ */
+export function estimateProvinceEconomyInvestmentRoi(
+  territory: Territory,
+  nation: Nation,
+  territoriesOrOwnedCount?: Record<string, Territory> | number
+): ProvinceEconomyInvestmentRoi {
+  const costInfo = computeInvestInProvinceEconomyCost(territory, nation);
+  const { goldCost, legacyCost, gainGdp, maxCap, currentInvested } = costInfo;
+  const remainingCap = Math.max(0, maxCap - currentInvested);
+  const utilizationPct = Math.min(
+    100,
+    Math.round((currentInvested / Math.max(1, maxCap)) * 100)
+  );
+
+  let effectiveProvs = 1;
+  if (typeof territoriesOrOwnedCount === 'number') {
+    effectiveProvs = Math.max(1, territoriesOrOwnedCount);
+  } else if (territoriesOrOwnedCount) {
+    let sum = 0;
+    for (const t of Object.values(territoriesOrOwnedCount)) {
+      if (!t || t.ownerId !== nation.id || t.isOccupied || t.rebelHeld) continue;
+      sum += t.isDenseSubDistrict ? 0.12 : 1;
+    }
+    effectiveProvs = Math.max(1, sum);
+  }
+
+  const empireScaleFactor =
+    effectiveProvs <= 2
+      ? 1.0
+      : Math.max(0.18, 1.56 / Math.pow(effectiveProvs, 0.68));
+
+  const nextInvested = Math.min(maxCap, currentInvested + gainGdp);
+  const curTempered = Math.pow(Math.max(0, currentInvested), 0.85) * 0.72;
+  const nextTempered = Math.pow(Math.max(0, nextInvested), 0.85) * 0.72;
+  const marginalBaseProdDelta = Math.max(0, nextTempered - curTempered);
+
+  const resMeta = RESOURCE_INFO[territory.resource] || RESOURCE_INFO.TAHIL;
+  const resGdpMult = resMeta?.gdpMultiplier ?? 1.12;
+  const bld = territory.buildings || {};
+  const bldProdBoost =
+    1 +
+    (bld.factory || 0) * 0.1 +
+    (bld.industrialComplex || 0) * 0.18 +
+    (bld.fusionReactor || 0) * 0.06 +
+    (bld.artilleryFoundry || 0) * 0.06 +
+    (bld.roadNetwork || 0) * 0.06 +
+    (bld.highSchool || 0) * 0.05 +
+    (bld.nationalMuseum || 0) * 0.04;
+  const unrestPenalty = Math.max(0.35, 1 - (territory.unrest || 0) * 0.006);
+
+  const legMods = computeCivilizationLegacyModifiers(nation);
+  const taxRateFactor = (nation.taxRate || 25) / 25;
+  const mintTaxFrac =
+    (bld.mint || 0) * 0.14 +
+    (bld.capitalPalace || 0) * 0.12 +
+    (bld.centralBankBranch || 0) * 0.1;
+
+  const prodWeight = 0.42 * taxRateFactor * legMods.taxMult * (1 + mintTaxFrac) +
+    0.34 * legMods.productionMult +
+    0.16 * legMods.tradeMult;
+
+  const rawDailyGain =
+    marginalBaseProdDelta *
+    resGdpMult *
+    bldProdBoost *
+    unrestPenalty *
+    empireScaleFactor *
+    prodWeight;
+
+  const estimatedDailyGoldGain =
+    remainingCap <= 0 ? 0 : Number(Math.max(0.05, rawDailyGain).toFixed(2));
+  const paybackDays =
+    remainingCap <= 0 || estimatedDailyGoldGain <= 0
+      ? 0
+      : Math.max(1, Math.round(goldCost / estimatedDailyGoldGain));
+
+  return {
+    goldCost,
+    legacyCost,
+    gainGdp,
+    maxCap,
+    currentInvested,
+    remainingCap,
+    utilizationPct,
+    estimatedDailyGoldGain,
+    paybackDays,
+    empireScaleFactor: Number(empireScaleFactor.toFixed(3)),
+  };
+}

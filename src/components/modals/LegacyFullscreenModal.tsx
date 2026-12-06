@@ -1,16 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import {
-  Building2,
-  Check,
-  Coins,
-  Crown,
-  Handshake,
-  Landmark,
-  Lock,
-  Sparkles,
-  Swords,
-  X,
-} from 'lucide-react';
+import { X } from 'lucide-react';
+import { AoH3GlyphSvg } from '../illustrations/AoH3Illustrations';
+import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
 import {
   CivilizationLegacyBranch,
   CivilizationLegacyId,
@@ -37,6 +28,7 @@ import legacyBranchMilitaryImg from '../../assets/images/legacy_branch_military_
 import legacyBranchDiplomacyImg from '../../assets/images/legacy_branch_diplomacy_1796002574540.jpg';
 
 import { TECH_ARTWORK_MAP } from '../drawers/techArtwork';
+import { BUILDING_ARTWORK_MAP } from '../drawers/buildingArtwork';
 import investLogisticsSupplyImg from '../../assets/images/invest_logistics_supply_1796003930316.jpg';
 import investJusticePalaceImg from '../../assets/images/investment_justice_palace_1796085532361.jpg';
 import investCapitalCityImg from '../../assets/images/invest_capital_city_1796003926998.jpg';
@@ -140,6 +132,10 @@ export const LEGACY_CARD_ARTWORK: Record<
     src: legacyHeroHallImg,
     objectPosition: 'center 48%',
   },
+  ENERGY_SOVEREIGNTY: { src: BUILDING_ARTWORK_MAP.fusionReactor.src, objectPosition: 'center 48%' },
+  INDUSTRIAL_SYNERGY: { src: BUILDING_ARTWORK_MAP.industrialComplex.src, objectPosition: 'center 48%' },
+  ELITE_CORPS_TRADITION: { src: BUILDING_ARTWORK_MAP.airDefenseComplex.src, objectPosition: 'center 46%' },
+  CULTURAL_SOFT_POWER: { src: BUILDING_ARTWORK_MAP.researchCenter.src, objectPosition: 'center 46%' },
 };
 
 const BRANCH_CONFIGS: BranchVisualConfig[] = [
@@ -153,7 +149,7 @@ const BRANCH_CONFIGS: BranchVisualConfig[] = [
     fallbackGradient: 'from-[#2a1f12] via-[#1c140c] to-[#120e0a]',
     accentText: 'text-[#e0b86e]',
     borderAccent: 'border-[#caa15a]/45',
-    icon: <Building2 className="w-4 h-4 text-[#e0b86e] shrink-0" />,
+    icon: <AoH3PaintedEmblem id="nav_government" size="xs" fallback={<AoH3GlyphSvg name="crown" className="w-4 h-4 text-[#e0b86e] shrink-0" />} />,
   },
   {
     id: 'ECONOMY',
@@ -165,7 +161,7 @@ const BRANCH_CONFIGS: BranchVisualConfig[] = [
     fallbackGradient: 'from-[#1b281c] via-[#141911] to-[#100d0a]',
     accentText: 'text-emerald-300',
     borderAccent: 'border-emerald-500/35',
-    icon: <Coins className="w-4 h-4 text-emerald-300 shrink-0" />,
+    icon: <AoH3PaintedEmblem id="nav_economy" size="xs" fallback={<AoH3GlyphSvg name="gold" className="w-4 h-4 text-emerald-300 shrink-0" />} />,
   },
   {
     id: 'MILITARY',
@@ -177,7 +173,7 @@ const BRANCH_CONFIGS: BranchVisualConfig[] = [
     fallbackGradient: 'from-[#2c1513] via-[#1c110e] to-[#120e0a]',
     accentText: 'text-rose-300',
     borderAccent: 'border-rose-400/35',
-    icon: <Swords className="w-4 h-4 text-rose-300 shrink-0" />,
+    icon: <AoH3PaintedEmblem id="army" size="xs" fallback={<AoH3GlyphSvg name="sword" className="w-4 h-4 text-rose-300 shrink-0" />} />,
   },
   {
     id: 'DIPLOMACY',
@@ -189,7 +185,7 @@ const BRANCH_CONFIGS: BranchVisualConfig[] = [
     fallbackGradient: 'from-[#181f2a] via-[#13151a] to-[#120e0a]',
     accentText: 'text-sky-300',
     borderAccent: 'border-sky-400/35',
-    icon: <Handshake className="w-4 h-4 text-sky-300 shrink-0" />,
+    icon: <AoH3PaintedEmblem id="nav_diplomacy" size="xs" fallback={<AoH3GlyphSvg name="handshake" className="w-4 h-4 text-sky-300 shrink-0" />} />,
   },
 ];
 
@@ -252,6 +248,15 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
       objectPosition: 'center center',
     };
 
+  const spotlightLegacy = CIVILIZATION_LEGACIES.map((leg) => {
+    const tier = getCivilizationLegacyTier(playerNation, leg.id);
+    if (tier >= leg.maxTier) return null;
+    const cost = leg.tierCosts[tier];
+    return { id: leg.id, cost, deficit: Math.max(0, cost - availableLegacy), tier };
+  })
+    .filter((x): x is NonNullable<typeof x> => Boolean(x))
+    .sort((a, b) => a.deficit - b.deficit || a.cost - b.cost || a.tier - b.tier)[0] ?? null;
+
   const visibleBranches =
     activeBranchFilter === 'ALL'
       ? BRANCH_CONFIGS
@@ -302,7 +307,7 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                 </div>
                 <div className="min-w-0">
                   <p className="text-[11px] font-medium text-[#d8b471] truncate [@media(max-height:540px)]:hidden">
-                    {cleanName} · 16 Medeniyet Mirası ({BRANCH_CONFIGS.length} Dal × 4 · Maks Sv.{CIVILIZATION_LEGACY_MAX_TIER})
+                    {cleanName} · {CIVILIZATION_LEGACIES.length} Medeniyet Mirası ({BRANCH_CONFIGS.length} Dal × 5 · Maks Sv.{CIVILIZATION_LEGACY_MAX_TIER})
                   </p>
                   <div className="flex items-baseline gap-2">
                     <h1
@@ -341,9 +346,9 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
 
                 <span
                   data-testid="legacy-fullscreen-points"
-                  className="font-display font-bold text-lg sm:text-xl [@media(max-height:540px)]:text-sm text-[#e8c277] inline-flex items-center gap-1"
+                  className="font-display font-bold text-lg sm:text-xl [@media(max-height:540px)]:text-sm text-[#e8c277] inline-flex items-center gap-1.5"
                 >
-                  <Landmark className="w-4 h-4 [@media(max-height:540px)]:w-3.5 [@media(max-height:540px)]:h-3.5 text-[#c89d54] shrink-0" />
+                  <AoH3PaintedEmblem id="legacy" size="xs" fallback={<AoH3GlyphSvg name="scroll" className="w-4 h-4 text-[#c89d54] shrink-0" />} />
                   <span>{availableLegacy.toFixed(1)}</span>
                 </span>
                 <span className="text-xs [@media(max-height:540px)]:text-[10.5px] font-bold text-emerald-300">
@@ -360,7 +365,7 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                     }}
                     className="min-h-[32px] [@media(max-height:540px)]:min-h-[26px] px-2.5 [@media(max-height:540px)]:px-2 py-1 [@media(max-height:540px)]:py-0.5 rounded-lg bg-[#1d160f]/95 hover:bg-[#2a2016] border border-[#c89d54]/55 text-[#e0b86e] text-xs [@media(max-height:540px)]:text-[10.5px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                   >
-                    <Crown className="w-3.5 h-3.5 [@media(max-height:540px)]:w-3 [@media(max-height:540px)]:h-3 shrink-0" />
+                    <AoH3GlyphSvg name="crown" className="w-3.5 h-3.5 [@media(max-height:540px)]:w-3 [@media(max-height:540px)]:h-3 shrink-0" />
                     <span className="hidden sm:inline [@media(max-height:540px)]:hidden">Kalıcı Yatırımlar</span>
                     <span className="sm:hidden [@media(max-height:540px)]:inline">Yatırım</span>
                   </button>
@@ -402,7 +407,7 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                     : 'bg-[#17120d]/90 text-[#cfc3ae] border-[#3d3124] hover:border-[#caa15a]/50'
                 }`}
               >
-                Tüm Dallar (16)
+                Tüm Dallar ({CIVILIZATION_LEGACIES.length})
               </button>
               {BRANCH_CONFIGS.map((br) => {
                 const isActive = activeBranchFilter === br.id;
@@ -467,8 +472,8 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                     </span>
                   </div>
 
-                  {/* 4 Cards Per Branch — Full 16:9 Painting Visible on Every Screen & Orientation! */}
-                  <div className="grid grid-cols-2 lg:grid-cols-4 [@media(orientation:landscape)]:grid-cols-4 gap-2 [@media(max-height:540px)]:gap-1.5 p-2 [@media(max-height:540px)]:p-1.5 bg-[#100c09]">
+                  {/* 5 Cards Per Branch — Full 16:9 Painting Visible on Every Screen & Orientation! */}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 [@media(orientation:landscape)]:grid-cols-5 gap-2 [@media(max-height:540px)]:gap-1.5 p-2 [@media(max-height:540px)]:p-1.5 bg-[#100c09]">
                     {items.map((leg) => {
                       const currentTier = getCivilizationLegacyTier(
                         playerNation,
@@ -479,6 +484,7 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                       const nextCost = isMaxed ? 0 : leg.tierCosts[currentTier];
                       const canAfford = !isMaxed && availableLegacy >= nextCost;
                       const isSelected = inspectedLegacy.id === leg.id;
+                      const isSpotlight = spotlightLegacy?.id === leg.id;
                       const cardArt =
                         LEGACY_CARD_ARTWORK[leg.id] ?? {
                           src: branch.artworkSrc,
@@ -493,6 +499,8 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                           className={`flex flex-col rounded-lg overflow-hidden border bg-[#16110c] transition-all ${
                             isSelected
                               ? 'border-[#e8c277] ring-1 ring-[#e8c277]/80 shadow-[0_0_12px_rgba(232,194,119,0.22)]'
+                              : isSpotlight
+                              ? 'border-[#e0b86e]/80 ring-1 ring-emerald-400/45 shadow-[0_0_10px_rgba(224,184,110,0.18)]'
                               : 'border-[#33291e] hover:border-[#caa15a]/55'
                           }`}
                         >
@@ -547,17 +555,16 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                                     );
                                   })}
                                 </div>
-                                <span
-                                  className={`px-1.5 py-0.5 rounded font-mono-num text-[10px] [@media(max-height:540px)]:text-[9px] font-extrabold leading-none ${
-                                    isMaxed
-                                      ? 'bg-emerald-950/90 border border-emerald-400/50 text-emerald-300'
-                                      : isUnlocked
-                                      ? 'bg-[#2a2013]/90 border border-[#e0b86e]/60 text-[#e0b86e]'
-                                      : 'bg-black/75 border border-[#caa15a]/30 text-[#d8cbb5]'
-                                  }`}
-                                >
-                                  Sv.{currentTier}/{leg.maxTier}
-                                </span>
+                                <div className="flex items-center gap-1">
+                                  {isSpotlight && (
+                                    <span data-testid="legacy-spotlight-badge" className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold leading-none border ${canAfford ? 'bg-emerald-950/90 border-emerald-400/70 text-emerald-300' : 'bg-[#2a1f10]/95 border-[#e8c277]/70 text-[#e8c277]'}`}>
+                                      {canAfford ? 'Açılabilir' : 'En Yakın'}
+                                    </span>
+                                  )}
+                                  <span className={`px-1.5 py-0.5 rounded font-mono-num text-[10px] [@media(max-height:540px)]:text-[9px] font-extrabold leading-none ${isMaxed ? 'bg-emerald-950/90 border border-emerald-400/50 text-emerald-300' : isUnlocked ? 'bg-[#2a2013]/90 border border-[#e0b86e]/60 text-[#e0b86e]' : 'bg-black/75 border border-[#caa15a]/30 text-[#d8cbb5]'}`}>
+                                    Sv.{currentTier}/{leg.maxTier}
+                                  </span>
+                                </div>
                               </div>
                             </div>
 
@@ -608,19 +615,19 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
                             >
                               {isMaxed ? (
                                 <>
-                                  <Check className="w-3.5 h-3.5 [@media(max-height:540px)]:w-3 [@media(max-height:540px)]:h-3 shrink-0" />
+                                  <AoH3GlyphSvg name="check" className="w-3.5 h-3.5 [@media(max-height:540px)]:w-3 [@media(max-height:540px)]:h-3 shrink-0" />
                                   <span>Tamamlandı</span>
                                 </>
                               ) : canAfford ? (
                                 <>
-                                  <Sparkles className="w-3.5 h-3.5 [@media(max-height:540px)]:w-3 [@media(max-height:540px)]:h-3 shrink-0" />
+                                  <AoH3GlyphSvg name="star" className="w-3.5 h-3.5 [@media(max-height:540px)]:w-3 [@media(max-height:540px)]:h-3 shrink-0" />
                                   <span>
                                     Kademe {currentTier + 1} · {nextCost} Miras
                                   </span>
                                 </>
                               ) : (
                                 <>
-                                  <Lock className="w-3 h-3 [@media(max-height:540px)]:w-2.5 [@media(max-height:540px)]:h-2.5 shrink-0" />
+                                  <AoH3GlyphSvg name="lock" className="w-3 h-3 [@media(max-height:540px)]:w-2.5 [@media(max-height:540px)]:h-2.5 shrink-0" />
                                   <span>{nextCost} Miras Gerekli</span>
                                 </>
                               )}

@@ -21,6 +21,12 @@ import {
   Territory,
   UnitType,
 } from '../../types/game';
+import type {
+  StraitNationAccessRule,
+  StraitPolicyMode,
+  VassalAutonomyLevel,
+  VassalTributeRate,
+} from '../../types/economy';
 import { NationEconomyBreakdown } from '../../engine/simulationEngine';
 import {
   BatchCustomUnitCounts,
@@ -163,6 +169,21 @@ export interface CommandDrawersProps {
     method: 'ARTILLERY' | 'DRONE_RAID'
   ) => void;
   onLaunchNuclearStrike?: (territoryId: string) => void;
+  onRelocateCapital?: (territoryId: string) => void;
+  onSetVassalPolicy?: (
+    vassalId: string,
+    policy: { tributeRate?: VassalTributeRate; autonomy?: VassalAutonomyLevel }
+  ) => void;
+  onPacifyVassal?: (vassalId: string) => void;
+  onReleaseVassal?: (vassalId: string) => void;
+  onSetStraitPolicy?: (straitId: string, policy: StraitPolicyMode) => void;
+  onSetStraitNationAccess?: (
+    straitId: string,
+    targetNationId: string,
+    decision: StraitNationAccessRule | null
+  ) => void;
+  onRequestStraitPassage?: (straitId: string) => void;
+  onRetaliateStraitBlock?: (straitId: string) => void;
   tick?: number;
   gameMode?: GameModeId;
   campaignDifficulty?: CampaignDifficulty;

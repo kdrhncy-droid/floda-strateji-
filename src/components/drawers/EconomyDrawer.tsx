@@ -1,21 +1,23 @@
 import React, { useMemo, useState } from "react";
-import { Building2, ChevronRight, Hammer, MapPin } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { CommandDrawersProps } from "./drawerTypes";
 import { EconomyLoanCard } from "./EconomyLoanCard";
+import { EconomyEnergyCard } from "./EconomyEnergyCard";
+import { ProvinceEconomyInvestCard } from "./economy/ProvinceEconomyInvestCard";
+import { StraitPolicySection } from "./economy/StraitPolicySection";
 import { RESOURCE_INFO } from "../../data/world2026Data";
 import {
   calculateProvinceDevelopment,
   computeNationEconomySummary,
 } from "../../engine/simulationEngine";
+import { estimateProvinceEconomyInvestmentRoi } from "../../engine/core/economyInvestmentRoi";
 import {
-  computeInvestInProvinceEconomyCost,
   computeNationalTaxInfrastructureCost,
   getNationLegacyPoints,
 } from "../../engine/civilizationLegacyEngine";
 import { evaluateActiveStraits } from "../../engine/straitsAndTradeEngine";
 import { sound } from "../../utils/soundEngine";
 import {
-  cleanNationName,
   cleanProvinceName,
   formatTroopsShort,
 } from "../../utils/formatters";
@@ -25,6 +27,7 @@ import {
   AoH3MenuBanner,
   ResourceIllustratedBadge,
 } from "../illustrations/AoH3Illustrations";
+import { AoH3PaintedEmblem } from "../common/AoH3PaintedEmblem";
 
 type EconomyTab = "BUDGET" | "RESOURCES" | "CITIES";
 
@@ -35,6 +38,7 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
   selectedTerritory,
   territories,
   nations,
+  relations,
   wars,
   onCentralBankIntervention,
   onIssueWarBonds,
@@ -43,6 +47,11 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
   onInvestInProvinceEconomy,
   onOpenPlayerInvestments,
   onSelectTerritory,
+  onDiplomaticAction,
+  onSetStraitPolicy,
+  onSetStraitNationAccess,
+  onRequestStraitPassage,
+  onRetaliateStraitBlock,
   gameMode = "EMPIRES_1440",
 }) => {
   const [activeTab, setActiveTab] = useState<EconomyTab>("BUDGET");
@@ -84,7 +93,11 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
           territory: t,
           resMeta: RESOURCE_INFO[t.resource] || RESOURCE_INFO.TAHIL,
           dev: calculateProvinceDevelopment(t, playerNation),
-          econInvest: computeInvestInProvinceEconomyCost(t, playerNation),
+          econInvest: estimateProvinceEconomyInvestmentRoi(
+            t,
+            playerNation,
+            ownedTerritories.length
+          ),
         }))
         .sort((a, b) => b.dev.developmentScore - a.dev.developmentScore),
     [ownedTerritories, playerNation]
@@ -227,8 +240,8 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
         <div className="space-y-3">
           {/* Income & Expense Breakdown */}
           <div className="bg-[#14100c] border border-[#caa15a]/35 rounded-xl p-3 space-y-2">
-            <h3 className="text-xs font-display font-bold text-[#f3ead7] flex items-center gap-1.5">
-              <AoH3GlyphSvg name="scroll" className="w-3.5 h-3.5 text-[#e0b86e]" />
+            <h3 className="text-xs font-display font-bold text-[#f3ead7] flex items-center gap-2">
+              <AoH3PaintedEmblem id="gold" size="xs" />
               <span>Günlük Hazine Bilançosu</span>
             </h3>
 
@@ -358,38 +371,30 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
               </div>
             </div>
 
-            {/* Monetary Policy Actions */}
             <div className="grid grid-cols-2 gap-1.5 pt-1">
-              <button
-                type="button"
-                onClick={onCentralBankIntervention}
-                className="min-h-[42px] px-2 py-1.5 rounded-xl bg-[#1b1510] hover:bg-[#261d14] border border-[#caa15a]/45 text-[#f3ead7] text-[11px] font-bold flex flex-col items-center justify-center transition-colors cursor-pointer"
-              >
+              <button type="button" onClick={onCentralBankIntervention} className="min-h-[42px] px-2 py-1.5 rounded-xl bg-[#1b1510] hover:bg-[#261d14] border border-[#caa15a]/45 text-[#f3ead7] text-[11px] font-bold flex flex-col items-center justify-center transition-colors cursor-pointer">
                 <span>{is1440 ? "Sikke Tashihi" : "Enflasyon Düşür"}</span>
-                <span className="text-[9.5px] font-mono-num text-emerald-400">
-                  800A · -%2.5 Enf
-                </span>
+                <span className="text-[9.5px] font-mono-num text-emerald-400">800A · -%2.5 Enf</span>
               </button>
-              <button
-                type="button"
-                onClick={onIssueWarBonds}
-                className="min-h-[42px] px-2 py-1.5 rounded-xl bg-[#1b1510] hover:bg-[#261d14] border border-[#caa15a]/45 text-[#f3ead7] text-[11px] font-bold flex flex-col items-center justify-center transition-colors cursor-pointer"
-              >
+              <button type="button" onClick={onIssueWarBonds} className="min-h-[42px] px-2 py-1.5 rounded-xl bg-[#1b1510] hover:bg-[#261d14] border border-[#caa15a]/45 text-[#f3ead7] text-[11px] font-bold flex flex-col items-center justify-center transition-colors cursor-pointer">
                 <span>{is1440 ? "Hazine Tahvili" : "Devlet Tahvili"}</span>
-                <span className="text-[9.5px] font-mono-num text-[#e0b86e]">
-                  +850A · +%4.5 Enf
-                </span>
+                <span className="text-[9.5px] font-mono-num text-[#e0b86e]">+850A · +%4.5 Enf</span>
               </button>
             </div>
-
             <EconomyLoanCard
               nation={playerNation}
               dailyGrossIncome={playerEconomy.taxIncome + playerEconomy.productionIncome + playerEconomy.tradeIncome + playerEconomy.vassalIncome}
               onTakeLoan={onTakeLoan}
               onRepayLoan={onRepayLoan}
             />
-
           </div>
+          <EconomyEnergyCard
+            energyProfile={playerEconomy.energyProfile}
+            playerNation={playerNation}
+            ownedTerritories={ownedTerritories}
+            gameMode={gameMode}
+            onOpenConstruction={onSetActiveTab ? () => onSetActiveTab("CONSTRUCTION") : undefined}
+          />
 
           {/* Province Economy Investment + Permanent Fiscal Infrastructure */}
           {(onInvestInProvinceEconomy || onOpenPlayerInvestments) &&
@@ -407,16 +412,6 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
                           Number(b.isCapital) - Number(a.isCapital) ||
                           b.baseGdp - a.baseGdp
                       )[0];
-              const provInvest = focusProvince
-                ? computeInvestInProvinceEconomyCost(focusProvince, playerNation)
-                : null;
-              const canInvestProv = Boolean(
-                onInvestInProvinceEconomy &&
-                  provInvest &&
-                  provInvest.currentInvested < provInvest.maxCap &&
-                  playerNation.treasury >= provInvest.goldCost &&
-                  availLegacy >= provInvest.legacyCost
-              );
               const taxInfra = computeNationalTaxInfrastructureCost(playerNation);
 
               return (
@@ -426,10 +421,7 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-xs font-display font-bold text-[#f3ead7] flex items-center gap-1.5">
-                      <AoH3GlyphSvg
-                        name="gold"
-                        className="w-3.5 h-3.5 text-[#e0b86e]"
-                      />
+                      <AoH3PaintedEmblem id="eco_invest" size="2xs" fallback={<AoH3GlyphSvg name="gold" className="w-3.5 h-3.5 text-[#e0b86e]" />} />
                       <span>Kalkınma &amp; Ekonomi Yatırımı</span>
                     </h3>
                     <span className="font-mono-num text-[10.5px] font-bold text-[#e0b86e]">
@@ -437,59 +429,15 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
                     </span>
                   </div>
 
-                  {focusProvince && provInvest && onInvestInProvinceEconomy && (
-                    <div className="rounded-xl bg-[#1b1510] border border-[#caa15a]/30 p-2.5 space-y-1.5">
-                      <div className="flex items-center justify-between gap-2 text-[11px]">
-                        <span className="font-bold text-[#f3ead7] truncate">
-                          Ekonomiye Yatırım: {cleanProvinceName(focusProvince.name)}
-                        </span>
-                        <span className="font-mono-num text-[10px] text-[#e0b86e] shrink-0">
-                          Tavan {provInvest.currentInvested}/{provInvest.maxCap}
-                        </span>
-                      </div>
-                      <div className="h-1.5 rounded-full bg-[#0d0a07] border border-[#caa15a]/25 overflow-hidden">
-                        <div
-                          className="h-full bg-gradient-to-r from-[#8f6a34] to-[#e0b86e]"
-                          style={{
-                            width: `${Math.min(
-                              100,
-                              Math.round(
-                                (provInvest.currentInvested /
-                                  Math.max(1, provInvest.maxCap)) *
-                                  100
-                              )
-                            )}%`,
-                          }}
-                        />
-                      </div>
-                      <div className="flex items-center justify-between gap-2 pt-0.5">
-                        <span className="text-[10px] text-[#b8a990]">
-                          Üretim artışı:{" "}
-                          <strong className="text-emerald-400">
-                            +{provInvest.gainGdp} GSYİH
-                          </strong>
-                        </span>
-                        <button
-                          type="button"
-                          data-testid="aoh3-invest-province-economy-btn"
-                          disabled={!canInvestProv}
-                          onClick={() =>
-                            onInvestInProvinceEconomy(focusProvince.id)
-                          }
-                          className={`min-h-[34px] px-2.5 py-1 rounded-lg text-[10.5px] font-bold font-mono-num border transition-colors shrink-0 ${
-                            provInvest.currentInvested >= provInvest.maxCap
-                              ? "bg-[#1a140e] border-[#e0b86e]/35 text-[#e0b86e] cursor-default"
-                              : canInvestProv
-                              ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] border-[#f2d699] text-[#14100c] shadow cursor-pointer hover:brightness-105"
-                              : "bg-[#120e0a] border-[#caa15a]/20 text-[#7c6f5c] cursor-not-allowed"
-                          }`}
-                        >
-                          {provInvest.currentInvested >= provInvest.maxCap
-                            ? "Tavan Doldu"
-                            : `${provInvest.goldCost}A · ${provInvest.legacyCost}M`}
-                        </button>
-                      </div>
-                    </div>
+                  {focusProvince && onInvestInProvinceEconomy && (
+                    <ProvinceEconomyInvestCard
+                      territory={focusProvince}
+                      playerNation={playerNation}
+                      territories={territories}
+                      onInvestInProvinceEconomy={onInvestInProvinceEconomy}
+                      dataTestId="aoh3-invest-province-economy-btn"
+                      compact
+                    />
                   )}
 
                   {onOpenPlayerInvestments && (
@@ -502,13 +450,16 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
                       }}
                       className="w-full rounded-xl bg-[#1b1510] hover:bg-[#251d15] border border-[#caa15a]/35 hover:border-[#e0b86e] p-2.5 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
                     >
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="text-[11px] font-bold text-[#f3ead7] flex items-center gap-1.5">
-                          <Building2 className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
-                          <span>Vergi &amp; Ekonomi Yatırım Merkezi</span>
-                        </div>
-                        <div className="text-[10px] text-[#b8a990] font-mono-num">
-                          Vergi Altyapısı ({taxInfra.currentTier}/{taxInfra.maxTier}) · Başkent Kalkınması
+                      <div className="flex items-center gap-2 min-w-0">
+                        <AoH3PaintedEmblem id="bank_vault" size="xs" />
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="text-[11px] font-bold text-[#f3ead7] flex items-center gap-1.5">
+                            <AoH3GlyphSvg name="fortress" className="w-3 h-3 text-[#e0b86e] shrink-0" />
+                            <span>Vergi &amp; Ekonomi Yatırım Merkezi</span>
+                          </div>
+                          <div className="text-[10px] text-[#b8a990] font-mono-num">
+                            Vergi Altyapısı ({taxInfra.currentTier}/{taxInfra.maxTier}) · Başkent Kalkınması
+                          </div>
                         </div>
                       </div>
                       <ChevronRight className="w-4 h-4 text-[#e0b86e] shrink-0" />
@@ -575,66 +526,42 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
 
           {/* Trade Straits & Commercial Corridors (Pure Economic View) */}
           <div className="bg-[#14100c] border border-[#caa15a]/35 rounded-xl p-3 space-y-2.5">
-            <div className="flex items-center justify-between gap-2 border-b border-[#caa15a]/20 pb-1.5">
-              <h3 className="text-xs font-display font-bold text-[#f3ead7] flex items-center gap-1.5">
-                <AoH3GlyphSvg name="anchor" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
-                <span>Ticaret Boğazları &amp; Gümrükler</span>
+            <div className="flex items-center justify-between gap-2 border-b border-[#caa15a]/20 pb-2">
+              <h3 className="text-xs font-display font-bold text-[#f3ead7] flex items-center gap-2">
+                <AoH3PaintedEmblem id="strait_customs" size="sm" />
+                <div>
+                  <div>Ticaret Boğazları &amp; Gümrükler</div>
+                  <div className="text-[9.5px] font-sans font-normal text-[#b8a990]">
+                    Geçiş izni, donanma harcı &amp; ticaret hatları
+                  </div>
+                </div>
               </h3>
-              <span className="font-mono-num text-[11px] font-bold text-emerald-400">
+              <span className="font-mono-num text-[11px] font-bold text-emerald-400 shrink-0">
                 +{playerEconomy.straitTollIncome + playerEconomy.caravanTradeIncome} A/g
               </span>
             </div>
 
-            <div className="space-y-1 max-h-[160px] overflow-y-auto pr-0.5">
-              {allWorldStraits.map((st) => {
-                const myShare = st.ownerTollShares[playerNation.id] || 0;
-                const domNation = st.dominantOwnerId
-                  ? nations[st.dominantOwnerId]
-                  : null;
-                const firstShoreId = st.activeShoreIds[0];
-
-                return (
-                  <div
-                    key={st.def.id}
-                    className={`px-2 py-1.5 rounded-lg border flex items-center justify-between gap-2 text-[11px] ${
-                      myShare > 0
-                        ? "bg-[#211910] border-[#e0b86e]/65"
-                        : st.isContestedByWar
-                        ? "bg-rose-950/25 border-rose-500/45"
-                        : "bg-[#1b1510] border-[#caa15a]/25"
-                    }`}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="font-bold text-[#f3ead7] truncate">
-                        {st.def.name}
-                      </div>
-                      <div className="text-[10px] font-mono-num text-[#b8a990] truncate">
-                        {domNation ? cleanNationName(domNation.name) : "Paylaşımlı"} ·{" "}
-                        <span className="text-emerald-400 font-bold">
-                          +{myShare > 0 ? myShare : st.totalDailyToll}A/g
-                        </span>
-                      </div>
-                    </div>
-
-                    {firstShoreId && (
-                      <button
-                        type="button"
-                        onClick={() => onSelectTerritory(firstShoreId)}
-                        aria-label={`${st.def.name} boğazına odaklan`}
-                        className="min-h-[32px] px-2 py-1 rounded-lg bg-[#241c14] hover:bg-[#31261b] border border-[#caa15a]/35 text-[10.5px] font-semibold text-[#e0b86e] flex items-center gap-1 shrink-0 cursor-pointer"
-                      >
-                        <MapPin className="w-3 h-3" />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+            <StraitPolicySection
+              allWorldStraits={allWorldStraits}
+              playerNationId={playerNation.id}
+              nations={nations}
+              relations={relations}
+              wars={wars}
+              onSelectTerritory={onSelectTerritory}
+              onSetStraitPolicy={onSetStraitPolicy}
+              onSetStraitNationAccess={onSetStraitNationAccess}
+              onRequestStraitPassage={onRequestStraitPassage}
+              onRetaliateStraitBlock={onRetaliateStraitBlock}
+              onDiplomaticAction={onDiplomaticAction}
+            />
 
             {tradeDetails.activeCorridors.length > 0 && (
               <div className="space-y-1.5 pt-1 border-t border-[#caa15a]/15">
                 <div className="text-[11px] font-bold text-[#d8cbb5] flex items-center justify-between">
-                  <span>{is1440 ? "Kervan Hatları" : "Küresel Ticaret Koridorları"}</span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <AoH3GlyphSvg name={is1440 ? "caravan" : "globe"} className="w-3.5 h-3.5 text-[#e0b86e]" />
+                    <span>{is1440 ? "Kervan Hatları" : "Küresel Ticaret Koridorları"}</span>
+                  </span>
                   <span className="font-mono-num text-emerald-400">
                     +{playerEconomy.caravanTradeIncome} A/g
                   </span>
@@ -649,21 +576,29 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
                           : "bg-[#1b1510] border-[#caa15a]/25"
                       }`}
                     >
-                      <div className="min-w-0">
-                        <div className="font-bold text-[#f3ead7] truncate">
-                          {corr.name}
-                        </div>
-                        <div className="text-[10px] font-mono-num text-[#b8a990]">
-                          Kavşak {corr.ownedHubCount}/{corr.totalHubCount} ·{" "}
-                          {corr.isBlockadedByEnemy ? (
-                            <span className="text-rose-300 font-semibold">
-                              Ablukada
-                            </span>
-                          ) : (
-                            <span className="text-emerald-400 font-semibold">
-                              Açık
-                            </span>
-                          )}
+                      <div className="flex items-center gap-2 min-w-0">
+                        <AoH3GlyphSvg
+                          name={corr.isBlockadedByEnemy ? "ban" : is1440 ? "caravan" : "anchor"}
+                          className={`w-3.5 h-3.5 shrink-0 ${
+                            corr.isBlockadedByEnemy ? "text-rose-400" : "text-[#e0b86e]"
+                          }`}
+                        />
+                        <div className="min-w-0">
+                          <div className="font-bold text-[#f3ead7] truncate">
+                            {corr.name}
+                          </div>
+                          <div className="text-[10px] font-mono-num text-[#b8a990]">
+                            Kavşak {corr.ownedHubCount}/{corr.totalHubCount} ·{" "}
+                            {corr.isBlockadedByEnemy ? (
+                              <span className="text-rose-300 font-semibold">
+                                Ablukada
+                              </span>
+                            ) : (
+                              <span className="text-emerald-400 font-semibold">
+                                Açık
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
 
@@ -685,7 +620,7 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
           <div className="bg-[#14100c] border border-[#caa15a]/40 rounded-xl overflow-hidden">
             <div className="px-3 py-2 border-b border-[#caa15a]/25 flex items-center justify-between gap-2 bg-[#1a140f]">
               <h3 className="text-xs font-display font-bold text-[#f3ead7] flex items-center gap-1.5">
-                <AoH3GlyphSvg name="gold" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+                <AoH3PaintedEmblem id="eco_invest" size="2xs" fallback={<AoH3GlyphSvg name="gold" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />} />
                 <span>Eyalet Ekonomi Yatırımı</span>
               </h3>
               <div className="flex items-center gap-2">
@@ -699,7 +634,7 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
                     }}
                     className="px-2 py-0.5 rounded-lg bg-[#241c13] hover:bg-[#31261a] border border-[#caa15a]/40 text-[10.5px] font-bold text-[#e0b86e] inline-flex items-center gap-1 cursor-pointer"
                   >
-                    <Hammer className="w-3 h-3 shrink-0" />
+                    <AoH3GlyphSvg name="hammer" className="w-3 h-3 shrink-0" />
                     <span>İnşaat</span>
                   </button>
                 )}
@@ -772,7 +707,7 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
                                 style={{ width: `${fillPct}%` }}
                               />
                               <span className="relative z-10 font-mono-num text-[9px] font-extrabold text-[#faf3e3] drop-shadow">
-                                Gelişim {dev.developmentScore}
+                                Gelişim {dev.developmentScore} · Kota {econInvest.currentInvested}/{econInvest.maxCap}
                               </span>
                             </div>
                           </div>
@@ -786,8 +721,8 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
                           data-testid={`eco-city-invest-${t.id}`}
                           disabled={!canAffordInvest}
                           onClick={() => onInvestInProvinceEconomy(t.id)}
-                          title={`${cleanProvinceName(t.name)} ekonomisine yatırım yap (+${econInvest.gainGdp} GSYİH)`}
-                          className={`min-h-[38px] min-w-[74px] px-2 py-1 rounded-lg border font-mono-num text-center flex flex-col items-center justify-center shrink-0 transition-colors ${
+                          title={`${cleanProvinceName(t.name)}: +${econInvest.gainGdp} GSYİH (+${econInvest.estimatedDailyGoldGain.toFixed(1)}A/g, geri dönüş ~${econInvest.paybackDays}g)`}
+                          className={`min-h-[38px] min-w-[78px] px-2 py-1 rounded-lg border font-mono-num text-center flex flex-col items-center justify-center shrink-0 transition-colors ${
                             canAffordInvest
                               ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] border-[#f2d699] text-[#14100c] font-black shadow cursor-pointer hover:brightness-105"
                               : "bg-[#16120e] border-[#caa15a]/25 text-[#8a7d68] cursor-not-allowed"
@@ -805,7 +740,7 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
                                 : "text-emerald-400/70"
                             }`}
                           >
-                            +{econInvest.gainGdp} GSYİH
+                            +{econInvest.gainGdp} GSYİH · ~{econInvest.paybackDays}g
                           </span>
                         </button>
                       ) : (

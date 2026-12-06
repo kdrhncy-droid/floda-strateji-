@@ -219,10 +219,10 @@ test('getAffordableCivilizationLegacies returns affordable legacy tiers when pla
   const poorNation = { ...baseNation, legacyPoints: 30, civilizationLegacies: {} };
   assert.equal(getAffordableCivilizationLegacies(poorNation).length, 0);
 
-  const readyNation = { ...baseNation, legacyPoints: 85, civilizationLegacies: {} };
+  const readyNation = { ...baseNation, legacyPoints: 170, civilizationLegacies: {} };
   const affordable = getAffordableCivilizationLegacies(readyNation);
-  assert.ok(affordable.length >= 3, `Expected tier-1 legacies costing <= 85 to be affordable, got ${affordable.length}`);
-  assert.equal(affordable[0].cost, 80);
+  assert.ok(affordable.length >= 3, `Expected tier-1 legacies costing <= 170 to be affordable, got ${affordable.length}`);
+  assert.equal(affordable[0].cost, 150);
   assert.equal(affordable[0].nextTier, 1);
 });
 

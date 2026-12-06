@@ -17,6 +17,7 @@ import {
   isAtWar,
 } from '../engine/simulationEngine';
 import { TRADE_CORRIDORS } from '../engine/straitsAndTradeEngine';
+import { renderClosedStraitMarkers } from './closedStraitMarkerRenderer';
 import {
   GeoCountryFeature,
   isTerritoryCoastal,
@@ -783,6 +784,7 @@ export function renderOceanAndPolygons(params: {
       ctx.restore();
     });
   }
+  renderClosedStraitMarkers({ ctx, projection, transform, territories, nations, wars, relations, playerNationId, mapMode });
 
   // End Earth globe clip and draw crisp cartographic globe rim on top of any edge-touching land/borders
   ctx.restore();

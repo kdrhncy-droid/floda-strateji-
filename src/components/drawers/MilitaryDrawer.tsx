@@ -368,12 +368,13 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
 
         {/* Inline National Manpower & Army Strip (hidden on short landscape inside RECRUIT where RecruitMercenarySection already displays it) */}
         <div
-          className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] font-mono-num text-[#c5b79e] px-0.5 ${
+          className={`flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10.5px] font-mono-num text-[#c5b79e] px-0.5 ${
             militaryTab === "RECRUIT" ? "[@media(max-height:540px)]:hidden" : ""
           }`}
         >
-          <span>
-            Ordu{" "}
+          <span className="inline-flex items-center gap-1">
+            <AoH3GlyphSvg name="sword" className="w-3 h-3 text-[#e0b86e] shrink-0" />
+            <span>Ordu</span>
             <strong className="text-[#f3ead7]">
               {formatTroopsShort(playerEconomy.totalGarrison)}
             </strong>
@@ -381,9 +382,11 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           <span className="text-[#caa15a]/40">·</span>
           <span
             data-testid="military-strip-regiments"
+            className="inline-flex items-center gap-1"
             title={`Alay Sınırı (${formatTroopsShort(playerRegimentStats.limitTroops)}): Toprak (${playerRegimentStats.ownedTerritoryCount}): +${playerRegimentStats.territoryRegiments} · Nüfus: +${playerRegimentStats.populationRegiments} · İnsan Gücü: +${playerRegimentStats.manpowerRegiments} · Altyapı: +${playerRegimentStats.infrastructureRegiments}`}
           >
-            Alay{" "}
+            <AoH3GlyphSvg name="shield" className="w-3 h-3 text-sky-300 shrink-0" />
+            <span>Alay</span>
             <strong
               className={
                 playerRegimentStats.currentRegiments >
@@ -399,8 +402,9 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           {nationalSupply && (
             <>
               <span className="text-[#caa15a]/40">·</span>
-              <span data-testid="military-strip-supply">
-                İkmal{" "}
+              <span data-testid="military-strip-supply" className="inline-flex items-center gap-1">
+                <AoH3GlyphSvg name="caravan" className="w-3 h-3 text-[#caa15a] shrink-0" />
+                <span>İkmal</span>
                 <strong
                   className={
                     nationalSupply.status === "CRITICAL"
@@ -417,8 +421,9 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
             </>
           )}
           <span className="text-[#caa15a]/40">·</span>
-          <span>
-            İG{" "}
+          <span className="inline-flex items-center gap-1">
+            <AoH3GlyphSvg name="users" className="w-3 h-3 text-[#e0b86e] shrink-0" />
+            <span>İG</span>
             <strong className="text-[#e0b86e]">
               {(playerNation.manpower / 1000).toFixed(1)}B /{" "}
               {(manpowerCap / 1000).toFixed(0)}B
@@ -427,7 +432,10 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           <span className="text-[#caa15a]/40">·</span>
           <span>{activeArmyGen.generationLabel}</span>
           <span className="text-[#caa15a]/40">·</span>
-          <span>Donanma {navalUpkeepInfo.totalWarships}</span>
+          <span className="inline-flex items-center gap-1">
+            <AoH3GlyphSvg name="anchor" className="w-3 h-3 text-sky-300 shrink-0" />
+            <span>Donanma {navalUpkeepInfo.totalWarships}</span>
+          </span>
         </div>
       </div>
 
@@ -449,8 +457,25 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
       )}
 
       {militaryTab === "FORCES" && (
-        <div className="text-[11px] text-[#d8cbb5] flex flex-wrap gap-x-3 gap-y-1" aria-label="Haritadaki ordu renkleri">
-          <span>Arka plan: ülke rengi</span><span className="text-amber-300">■ Seçili / ricat çerçevesi</span><span className="basis-full text-[#b8a990]">Sağ sarı çubuk: ikmal göstergesi — bağlantı varken doludur; ikmal kesilirse gün geçtikçe yavaşça düşer ve açlıkta kırmızıya döner. Gri = izlenmiyor.</span>
+        <div
+          className="text-[10.5px] text-[#c5b79e] flex flex-wrap items-center gap-x-3 gap-y-1 px-0.5"
+          aria-label="Haritadaki ordu renkleri"
+        >
+          <span className="inline-flex items-center gap-1">
+            <AoH3GlyphSvg name="flag" className="w-3 h-3 text-[#e0b86e]" />
+            <span>Ülke Rengi</span>
+          </span>
+          <span className="inline-flex items-center gap-1 text-amber-300">
+            <AoH3GlyphSvg name="shield" className="w-3 h-3" />
+            <span>Seçili / Ricat</span>
+          </span>
+          <span
+            className="inline-flex items-center gap-1 text-[#b8a990]"
+            title="Sağ çubuk: bağlantı varken dolu sarı; ikmal kesilirse zamanla düşer ve kırmızıya döner."
+          >
+            <AoH3GlyphSvg name="caravan" className="w-3 h-3 text-emerald-400" />
+            <span>Sarı = İkmal Tam · Kırmızı = Kesik</span>
+          </span>
         </div>
       )}
       {militaryTab === "FORCES" && (

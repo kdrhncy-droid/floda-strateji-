@@ -146,7 +146,10 @@ test('computeAffordableBatchPlan selects highest-GDP affordable cities and respe
   assert.ok(!richPlan.affordableTerritoryIds.includes(occupiedId), 'Occupied city must be excluded');
   assert.ok(!richPlan.affordableTerritoryIds.includes(queuedId), 'Already queued city must be excluded');
   assert.ok(richPlan.eligibleCount >= 2);
-  assert.equal(richPlan.affordableCount, richPlan.eligibleCount);
+  assert.equal(
+    richPlan.affordableCount,
+    Math.min(richPlan.eligibleCount, richPlan.remainingConstructionSlots)
+  );
 
   // Now test partial budget: set treasury to cover first city + slightly more (less than all cities)
   const partialBudget = richPlan.firstCityCost * 2 + 5;

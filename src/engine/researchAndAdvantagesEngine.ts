@@ -21,6 +21,8 @@ import {
 } from './campaignDifficulty';
 import { computeCivilizationLegacyModifiers } from './civilizationLegacyEngine';
 import { DIPLOMATIC_CAPACITY_ADVANTAGE } from './techAdvantageDiplomaticCapacity';
+import { AI_EXTENDED_ADVANTAGE_WEIGHTS, computeExtendedTechAdvantageBonuses, EXTENDED_TECH_ADVANTAGES } from './techAdvantageExtended';
+import { computeAdvancedBuildingsResearchContrib } from './core/techBuildingsCalc';
 
 export const TECH_ADVANTAGE_MAX_TIER = 5;
 
@@ -165,7 +167,7 @@ export const TECH_ADVANTAGES: TechAdvantageDefinition[] = [
       'Yüksek yargı teşkilatını ve adliye ağını genişleterek Adalet Sarayı yatırımının üst sınırını (10 -> 20) yükseltir ve suç oranıyla mücadelede üstünlük sağlar.',
     iconKey: 'scale',
   },
-  DIPLOMATIC_CAPACITY_ADVANTAGE,
+  DIPLOMATIC_CAPACITY_ADVANTAGE, ...EXTENDED_TECH_ADVANTAGES,
 ];
 
 export interface TechAdvantageModifiers {
@@ -189,6 +191,7 @@ export interface TechAdvantageModifiers {
   bonusAlliances: number;
   /** Diplomatik Kapasite kademesi kadar ek saldırmazlık hakkı */
   bonusNonAggression: number;
+  researchSpeedMult: number;
   totalSpentTiers: number;
 }
 
@@ -217,6 +220,7 @@ export function computeTechAdvantageModifiers(
   const maxLogLvlTier = getTechAdvantageTier(nation, 'MAX_LOGISTICS_LEVEL');
   const maxJustLvlTier = getTechAdvantageTier(nation, 'MAX_JUSTICE_PALACE_LEVEL');
   const dipCapacityTier = getTechAdvantageTier(nation, 'DIPLOMATIC_CAPACITY');
+  const extAdv = computeExtendedTechAdvantageBonuses(nation);
 
   return {
     taxProductionMult: Number((1 + taxTier * 0.04).toFixed(3)),
@@ -237,20 +241,11 @@ export function computeTechAdvantageModifiers(
     maxJusticePalaceLevelBonus: maxJustLvlTier * 2,
     bonusAlliances: dipCapacityTier,
     bonusNonAggression: dipCapacityTier,
+    researchSpeedMult: extAdv.researchSpeedMult,
     totalSpentTiers:
-      taxTier +
-      discTier +
-      siegeTier +
-      buildTier +
-      mpTier +
-      assimTier +
-      dipTier +
-      capTier +
-      maxCapLvlTier +
-      maxMilLvlTier +
-      maxLogLvlTier +
-      maxJustLvlTier +
-      dipCapacityTier,
+      taxTier + discTier + siegeTier + buildTier + mpTier + assimTier + dipTier +
+      capTier + maxCapLvlTier + maxMilLvlTier + maxLogLvlTier + maxJustLvlTier +
+      dipCapacityTier + extAdv.extendedSpentTiers,
   };
 }
 
@@ -265,12 +260,11 @@ export function spendTechAdvantagePoint(
       error: 'Harcanabilir Teknoloji Avantaj Puanı bulunmuyor. Yeni bir teknoloji tamamlayın.',
     };
   }
+  const def = TECH_ADVANTAGES.find((a) => a.id === advantageId);
+  const maxTier = def?.maxTier ?? TECH_ADVANTAGE_MAX_TIER;
   const currentTier = getTechAdvantageTier(nation, advantageId);
-  if (currentTier >= TECH_ADVANTAGE_MAX_TIER) {
-    return {
-      ok: false,
-      error: 'Bu teknoloji avantajı zaten azami kademeye (5/5) ulaştı.',
-    };
+  if (currentTier >= maxTier) {
+    return { ok: false, error: `Bu teknoloji avantajı zaten azami kademeye (${maxTier}/${maxTier}) ulaştı.` };
   }
   const nextTier = currentTier + 1;
   return {
@@ -304,7 +298,7 @@ const AI_PERSONALITY_ADVANTAGE_WEIGHTS: Record<
     MAX_LOGISTICS_LEVEL: 52,
     MAX_CAPITAL_LEVEL: 44,
     MAX_JUSTICE_PALACE_LEVEL: 42,
-    DIPLOMATIC_CAPACITY: 28,
+    DIPLOMATIC_CAPACITY: 28, ...AI_EXTENDED_ADVANTAGE_WEIGHTS.CONQUEROR,
   },
   MERCHANT: {
     TAX_PRODUCTION: 100,
@@ -319,7 +313,7 @@ const AI_PERSONALITY_ADVANTAGE_WEIGHTS: Record<
     MAX_JUSTICE_PALACE_LEVEL: 62,
     MAX_LOGISTICS_LEVEL: 50,
     MAX_MILITARY_ACADEMY_LEVEL: 40,
-    DIPLOMATIC_CAPACITY: 74,
+    DIPLOMATIC_CAPACITY: 74, ...AI_EXTENDED_ADVANTAGE_WEIGHTS.MERCHANT,
   },
   DEFENDER: {
     ARMY_DISCIPLINE: 92,
@@ -334,7 +328,7 @@ const AI_PERSONALITY_ADVANTAGE_WEIGHTS: Record<
     MAX_CAPITAL_LEVEL: 56,
     MAX_LOGISTICS_LEVEL: 54,
     MAX_MILITARY_ACADEMY_LEVEL: 52,
-    DIPLOMATIC_CAPACITY: 80,
+    DIPLOMATIC_CAPACITY: 80, ...AI_EXTENDED_ADVANTAGE_WEIGHTS.DEFENDER,
   },
   REVANCHIST: {
     ARMY_DISCIPLINE: 98,
@@ -349,7 +343,7 @@ const AI_PERSONALITY_ADVANTAGE_WEIGHTS: Record<
     MAX_LOGISTICS_LEVEL: 58,
     MAX_JUSTICE_PALACE_LEVEL: 44,
     MAX_CAPITAL_LEVEL: 42,
-    DIPLOMATIC_CAPACITY: 36,
+    DIPLOMATIC_CAPACITY: 36, ...AI_EXTENDED_ADVANTAGE_WEIGHTS.REVANCHIST,
   },
 };
 
@@ -714,36 +708,21 @@ export function calculateNationResearchProfile(params: {
       supplyDepot: 0,
     };
 
+    const advBldRes = computeAdvancedBuildingsResearchContrib(bld, assimEff);
     rawBuildingOutput +=
-      ((bld.university || 0) * 26 +
-        (bld.observatory || 0) * 30 +
-        (bld.highSchool || 0) * 16 +
-        (bld.school || 0) * 10 +
-        (bld.nationalMuseum || 0) * 12 +
-        (bld.monument || 0) * 2 +
-        (bld.capitalPalace || 0) * 8) *
-      assimEff;
+      ((bld.university || 0) * 26 + (bld.observatory || 0) * 30 + (bld.highSchool || 0) * 16 +
+        (bld.school || 0) * 10 + (bld.nationalMuseum || 0) * 12 + (bld.monument || 0) * 2 +
+        (bld.capitalPalace || 0) * 8) * assimEff + advBldRes.rawOutput;
 
     advancedScienceBuildings +=
-      ((bld.university || 0) +
-        (bld.observatory || 0) +
-        (bld.nationalMuseum || 0) * 0.5 +
-        (bld.highSchool || 0) * 0.5) *
-      assimEff;
+      ((bld.university || 0) + (bld.observatory || 0) + (bld.nationalMuseum || 0) * 0.5 +
+        (bld.highSchool || 0) * 0.5) * assimEff + advBldRes.advancedCount;
 
     const totalBldLevels =
-      (bld.factory || 0) +
-      (bld.tradeHub || 0) +
-      (bld.university || 0) +
-      (bld.observatory || 0) +
-      (bld.highSchool || 0) +
-      (bld.school || 0) +
-      (bld.mint || 0) +
-      (bld.granary || 0) +
-      (bld.roadNetwork || 0) +
-      (bld.monument || 0) +
-      (bld.nationalMuseum || 0) +
-      (bld.capitalPalace || 0);
+      (bld.factory || 0) + (bld.tradeHub || 0) + (bld.university || 0) + (bld.observatory || 0) +
+      (bld.highSchool || 0) + (bld.school || 0) + (bld.mint || 0) + (bld.granary || 0) +
+      (bld.roadNetwork || 0) + (bld.monument || 0) + (bld.nationalMuseum || 0) +
+      (bld.capitalPalace || 0) + advBldRes.devLevels;
     devScoreSum += ((t.baseGdp || 20) * 0.42 + totalBldLevels * 8.5) * assimEff;
 
     if (!claimedResources.has(t.resource)) {
@@ -875,19 +854,20 @@ export function calculateNationResearchProfile(params: {
       resourceAndReformContribution +
       legMods.monthlyResearchBonus
   );
+  const advMods = computeTechAdvantageModifiers(nation);
   const monthlyResearchGain = Number(
     Math.max(
       18,
       rawBase *
         researchMult *
         legMods.researchSpeedMult *
+        advMods.researchSpeedMult *
         tallVsWideMultiplier *
         difficultyResearchMult
     ).toFixed(1)
   );
 
   // 7. Controlled Maximum Monthly Research Cap (prevents runaway tech snowballing)
-  const advMods = computeTechAdvantageModifiers(nation);
   const unlockedSciCount = unlockedTechs.filter((id) =>
     id.startsWith('sci_')
   ).length;

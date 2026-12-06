@@ -36,6 +36,7 @@ import {
   computeBuildingLegacyCost,
   computeCivilizationLegacyModifiers,
   computeInvestInProvinceEconomyCost,
+  computeNationCrimeProfile,
   computeNationLegacyBreakdown,
   computeNationalTaxInfrastructureCost,
   computeResearchAcademyInvestmentCost,
@@ -43,6 +44,13 @@ import {
   getNationLegacyPoints,
   unlockCivilizationLegacyTier,
 } from '../civilizationLegacyEngine';
+import {
+  canAddBuildingToProvinceSlot,
+  computeNationConstructionCapacity,
+  computeNationEnergyProfile,
+  getBuildingLevelTechRequirement,
+  POWER_PLANT_RESOURCE_MULT,
+} from '../energyAndConstructionEngine';
 import { AiAggressivenessLevel } from '../gameSettings';
 import { findArmyRouteAStar } from '../pathfindingEngine';
 import {
@@ -188,15 +196,18 @@ export function evaluateAiTechAndModernization(params: {
     CONQUEROR: [
       'CENTRALIZED_COMMAND',
       'VETERAN_GENERALS',
+      'ELITE_CORPS_TRADITION',
       'IMPERIAL_DOCTRINE',
       'ARMY_TRADITION',
       'EFFICIENT_INFRASTRUCTURE',
+      'ENERGY_SOVEREIGNTY',
       'CONQUEST_CLAIMS',
       'EFFICIENT_TAXATION',
       'UNIFIED_BUREAUCRACY',
     ],
     REVANCHIST: [
       'IMPERIAL_DOCTRINE',
+      'ELITE_CORPS_TRADITION',
       'VETERAN_GENERALS',
       'CENTRALIZED_COMMAND',
       'ARMY_TRADITION',
@@ -207,9 +218,13 @@ export function evaluateAiTechAndModernization(params: {
     ],
     DEFENDER: [
       'EFFICIENT_INFRASTRUCTURE',
+      'ENERGY_SOVEREIGNTY',
+      'INDUSTRIAL_SYNERGY',
       'EFFICIENT_TAXATION',
       'CENTRALIZED_COMMAND',
+      'ELITE_CORPS_TRADITION',
       'IMPERIAL_PROSPERITY',
+      'CULTURAL_SOFT_POWER',
       'INNOVATION_HUBS',
       'DIPLOMATIC_CORPS',
       'DIPLOMATIC_DETENTE',
@@ -415,24 +430,26 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
       })
   );
 
-  // Personality-calibrated balance between peacetime economy/development and military buildup
+  // Player-parity peacetime construction cadence: AI consistently develops its economy,
+  // energy grid, public services, and science using the exact same national site cap as the player.
   const preferEconByPersonality = isMasterAiDifficulty
-    ? stepIndex % 3 !== 2
-    : actorPersonality === 'MERCHANT'
-    ? stepIndex % 3 !== 2
-    : actorPersonality === 'DEFENDER'
-    ? stepIndex % 2 === 0
-    : stepIndex % 3 === 0;
+    ? true
+    : actorPersonality === 'MERCHANT' || actorPersonality === 'DEFENDER'
+    ? stepIndex % 4 !== 3
+    : stepIndex % 3 !== 2;
   const preferEconTurn =
     !actorInAnyWar &&
-    actorNation.treasury >= (isMasterAiDifficulty ? 620 : 760) &&
+    actorNation.treasury >= (isMasterAiDifficulty ? 480 : 560) &&
     (!weakestBorder ||
-      weakestBorder.garrison >= 8500 ||
-      actorNation.manpower < 14000) &&
-    (preferEconByPersonality || !hasThreatenedBorder);
+      weakestBorder.garrison >= 6500 ||
+      actorNation.manpower < 14000 ||
+      actorNation.treasury >= 1400) &&
+    (preferEconByPersonality || !hasThreatenedBorder || actorNation.treasury >= 2000);
 
   if (preferEconTurn) {
     const straitShoreSet = STRATEGIC_STRAIT_SHORE_SET;
+    const legMods = computeCivilizationLegacyModifiers(actorNation);
+    const effBuildCostMult = Math.max(0.58, legMods.buildCostMult);
     const aiNationalSupply = computeNationalSupplyCapacity({
       nation: actorNation,
       territories,
@@ -443,200 +460,285 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
       precomputedBlockadedIds,
       precomputedOwnedProvs: ownedProvinces,
     });
-    const needsNationalSupplyExpansion =
-      aiNationalSupply.utilizationRatio >= 0.88;
-    const supplyBuildCandidate = needsNationalSupplyExpansion
-      ? ownedProvinces.find(
-          (p) =>
-            (!p.constructionQueue || p.constructionQueue.length === 0) &&
-            ((p.buildings.supplyDepot || 0) < 4 || (p.buildings.granary || 0) < 4)
-        )
-      : undefined;
-    const lowManpower = actorNation.manpower < 18000;
-    const behindInTech =
-      actorNation.unlockedTechs.length < (isMasterAiDifficulty ? 6 : 3);
-    const highInflation = (actorNation.inflation || 0) >= 6;
+    const capitalProv = ownedProvinces.find(
+      (p) => p.isCapital || p.id === actorNation.capitalTerritoryId
+    );
     const hasSci1 = actorNation.unlockedTechs.includes('sci_1');
     const hasSci2 = actorNation.unlockedTechs.includes('sci_2');
     const hasSci3 = actorNation.unlockedTechs.includes('sci_3');
     const hasAdm1 = actorNation.unlockedTechs.includes('adm_1');
+    const behindInTech =
+      actorNation.unlockedTechs.length < (isMasterAiDifficulty ? 6 : 3);
+    const highInflation = (actorNation.inflation || 0) >= 6;
 
-    let chosenBuilding: BuildingType | undefined;
-    let econTarget: Territory | undefined;
+    // Equal construction capacity: AI queues up to the same national concurrent site limit as the player!
+    const workingTerrMap: Record<string, Territory> = { ...territories };
+    const getLiveOwned = (): Territory[] =>
+      ownedProvinces.map((p) => workingTerrMap[p.id] || p);
 
-    const capitalProv = ownedProvinces.find(
-      (p) => p.isCapital || p.id === actorNation.capitalTerritoryId
-    );
-    const idleProvinces = ownedProvinces.filter(
-      (p) => !p.constructionQueue || p.constructionQueue.length === 0
-    );
-    const legBreakdown = computeNationLegacyBreakdown(actorNation, ownedProvinces);
-    const desiredMonthlyLegacy =
-      ownedProvinces.length >= 20 ? 11.5 : ownedProvinces.length >= 8 ? 7.0 : 4.2;
-    const needsMoreLegacyIncome =
-      legBreakdown.monthlyLegacyGain < desiredMonthlyLegacy ||
-      getNationLegacyPoints(actorNation) < 14;
-
-    if (
-      supplyBuildCandidate &&
-      (!supplyBuildCandidate.constructionQueue ||
-        supplyBuildCandidate.constructionQueue.length === 0)
-    ) {
-      econTarget = supplyBuildCandidate;
-      chosenBuilding =
-        (supplyBuildCandidate.buildings.supplyDepot || 0) <=
-        (supplyBuildCandidate.buildings.granary || 0)
-          ? 'supplyDepot'
-          : 'granary';
-    } else if (
-      needsMoreLegacyIncome &&
-      capitalProv &&
-      (!capitalProv.constructionQueue ||
-        capitalProv.constructionQueue.length === 0) &&
-      ((hasSci1 && (capitalProv.buildings.nationalMuseum || 0) < 2) ||
-        (hasAdm1 && (capitalProv.buildings.capitalPalace || 0) < 3) ||
-        (capitalProv.buildings.monument || 0) < 2)
-    ) {
-      econTarget = capitalProv;
-      if ((capitalProv.buildings.monument || 0) < 1) {
-        chosenBuilding = 'monument';
-      } else if (
-        hasSci1 &&
-        (capitalProv.buildings.nationalMuseum || 0) < 2 &&
-        actorNation.treasury >= 760
-      ) {
-        chosenBuilding = 'nationalMuseum';
-      } else if (hasAdm1 && (capitalProv.buildings.capitalPalace || 0) < 3) {
-        chosenBuilding = 'capitalPalace';
-      } else {
-        chosenBuilding = 'monument';
+    const canAiBuildOnProvince = (
+      prov: Territory,
+      bKey: BuildingType
+    ): { ok: boolean; currentLvl: number; goldCost: number; legacyCost: number } => {
+      if (prov.constructionQueue && prov.constructionQueue.length > 0) {
+        return { ok: false, currentLvl: 0, goldCost: Infinity, legacyCost: Infinity };
       }
-    } else if (
-      needsMoreLegacyIncome &&
-      idleProvinces.some((p) => !p.isDistrict && (p.buildings.monument || 0) < 2)
-    ) {
-      econTarget = idleProvinces
-        .filter((p) => !p.isDistrict && (p.buildings.monument || 0) < 2)
-        .sort((a, b) => b.baseGdp - a.baseGdp)[0];
-      chosenBuilding =
-        econTarget &&
-        hasSci1 &&
-        econTarget.baseGdp >= 75 &&
-        (econTarget.buildings.nationalMuseum || 0) < 1 &&
-        actorNation.treasury >= 840
-          ? 'nationalMuseum'
-          : 'monument';
-    } else if (
-      capitalProv &&
-      (!capitalProv.constructionQueue ||
-        capitalProv.constructionQueue.length === 0) &&
-      hasAdm1 &&
-      (capitalProv.buildings.capitalPalace || 0) < 3 &&
-      stepIndex % 2 === 0
-    ) {
-      econTarget = capitalProv;
-      chosenBuilding = 'capitalPalace';
-    } else if (
-      (hasThreatenedBorder || actorPersonality === 'DEFENDER') &&
-      weakestBorder &&
-      (!weakestBorder.constructionQueue ||
-        weakestBorder.constructionQueue.length === 0) &&
-      (weakestBorder.buildings.fortress || 0) < 4
-    ) {
-      econTarget = weakestBorder;
-      chosenBuilding = 'fortress';
-    } else if (lowManpower && idleProvinces.length > 0) {
-      econTarget =
-        idleProvinces.find(
-          (p) =>
-            (p.buildings.barracks || 0) < 4 || (p.buildings.granary || 0) < 3
-        ) || idleProvinces[0];
-      chosenBuilding =
-        econTarget &&
-        (econTarget.buildings.granary || 0) <
-          (econTarget.buildings.barracks || 0)
-          ? 'granary'
-          : 'barracks';
-    } else if (highInflation && idleProvinces.length > 0) {
-      econTarget =
-        idleProvinces.find(
-          (p) => p.isCapital && (p.buildings.mint || 0) < 4
-        ) || [...idleProvinces].sort((a, b) => b.baseGdp - a.baseGdp)[0];
-      chosenBuilding = 'mint';
-    } else if (idleProvinces.length > 0) {
-      const rankedByDev = [...idleProvinces].sort((a, b) => {
-        const devA = calculateProvinceDevelopment(a, actorNation);
-        const devB = calculateProvinceDevelopment(b, actorNation);
-        return (
-          devB.effectiveResourceValue +
-          devB.developmentScore -
-          (devA.effectiveResourceValue + devA.developmentScore)
-        );
-      });
-      econTarget =
-        (actorPersonality === 'MERCHANT'
-          ? idleProvinces.find(
-              (p) =>
-                isTerritoryCoastal(p) &&
-                ((p.buildings.shipyard || 0) < 4 ||
-                  (p.buildings.tradeHub || 0) < 4)
-            )
-          : undefined) ||
-        idleProvinces.find(
-          (p) =>
-            straitShoreSet.has(p.id) &&
-            ((p.buildings.tradeHub || 0) < 4 ||
-              (p.buildings.shipyard || 0) < 3)
-        ) ||
-        rankedByDev[0];
+      if (bKey === 'shipyard' && !isTerritoryCoastal(prov)) {
+        return { ok: false, currentLvl: 0, goldCost: Infinity, legacyCost: Infinity };
+      }
+      const isCapProv =
+        Boolean(prov.isCapital) || prov.id === actorNation.capitalTerritoryId;
+      if (bKey === 'capitalPalace' && (!isCapProv || !hasAdm1)) {
+        return { ok: false, currentLvl: 0, goldCost: Infinity, legacyCost: Infinity };
+      }
+      if (bKey === 'school' && !hasSci1) {
+        return { ok: false, currentLvl: 0, goldCost: Infinity, legacyCost: Infinity };
+      }
+      if (bKey === 'highSchool' && !hasSci2) {
+        return { ok: false, currentLvl: 0, goldCost: Infinity, legacyCost: Infinity };
+      }
+      if ((bKey === 'university' || bKey === 'observatory') && !hasSci3) {
+        return { ok: false, currentLvl: 0, goldCost: Infinity, legacyCost: Infinity };
+      }
+      const bDef = BUILDINGS.find((b) => b.id === bKey);
+      const maxLvl = bDef?.maxLevel ?? 5;
+      const currentLvl = prov.buildings[bKey] || 0;
+      const maxUniLvl =
+        (prov.baseGdp || 40) >= 130 || ownedProvinces.length >= 4 ? 5 : 2;
+      const effectiveMax = bKey === 'university' ? Math.min(maxLvl, maxUniLvl) : maxLvl;
+      if (currentLvl >= effectiveMax) {
+        return { ok: false, currentLvl, goldCost: Infinity, legacyCost: Infinity };
+      }
+      const requiredLevelTech = getBuildingLevelTechRequirement(
+        bKey,
+        currentLvl + 1
+      );
+      if (requiredLevelTech && !actorNation.unlockedTechs.includes(requiredLevelTech)) {
+        return { ok: false, currentLvl, goldCost: Infinity, legacyCost: Infinity };
+      }
+      const slotCheck = canAddBuildingToProvinceSlot(prov, bKey, actorNation);
+      if (!slotCheck.allowed) {
+        return { ok: false, currentLvl, goldCost: Infinity, legacyCost: Infinity };
+      }
+      const legacyCost = computeBuildingLegacyCost(bKey, currentLvl);
+      if (getNationLegacyPoints(actorNation) < legacyCost) {
+        return { ok: false, currentLvl, goldCost: Infinity, legacyCost };
+      }
+      const baseCost = bDef?.baseCost ?? 380;
+      const goldCost = Math.round(
+        baseCost * Math.pow(1.6, currentLvl) * effBuildCostMult
+      );
+      const reserveFloor =
+        actorNation.treasury >= 2500 ? 280 : 180;
+      if (actorNation.treasury < goldCost + reserveFloor) {
+        return { ok: false, currentLvl, goldCost, legacyCost };
+      }
+      return { ok: true, currentLvl, goldCost, legacyCost };
+    };
 
-      if (econTarget) {
-        const isStraitProv = straitShoreSet.has(econTarget.id);
-        const isCoastalProv = isTerritoryCoastal(econTarget);
-        const isCapProv =
-          Boolean(econTarget.isCapital) ||
-          econTarget.id === actorNation.capitalTerritoryId;
+    const initialCap = computeNationConstructionCapacity(actorNation, workingTerrMap);
+    const maxBuildsThisTurn = Math.min(initialCap.remainingSlots, 6);
+    let anyBuilt = false;
+
+    for (let buildSlot = 0; buildSlot < maxBuildsThisTurn; buildSlot++) {
+      const liveOwned = getLiveOwned();
+      const idleProvinces = liveOwned.filter(
+        (p) => !p.constructionQueue || p.constructionQueue.length === 0
+      );
+      if (idleProvinces.length === 0) break;
+
+      const energyProfile = computeNationEnergyProfile(actorNation, liveOwned);
+      const crimeProfile = computeNationCrimeProfile(actorNation, liveOwned);
+      const legBreakdown = computeNationLegacyBreakdown(actorNation, liveOwned);
+      const desiredMonthlyLegacy =
+        ownedProvinces.length >= 20 ? 11.5 : ownedProvinces.length >= 8 ? 7.0 : 4.2;
+      const needsMoreLegacyIncome =
+        legBreakdown.monthlyLegacyGain < desiredMonthlyLegacy ||
+        getNationLegacyPoints(actorNation) < 14;
+      const needsEnergy =
+        energyProfile.hasDeficit || energyProfile.utilizationRatio >= 0.84;
+      const needsNationalSupplyExpansion =
+        aiNationalSupply.utilizationRatio >= 0.88;
+      const needsCrimeRelief =
+        crimeProfile.crimeRatePct >= 14 ||
+        idleProvinces.some((p) => p.unrest >= 30);
+      const needsHealth =
+        (actorNation.warExhaustion || 0) >= 18 ||
+        actorNation.manpower < 22000 ||
+        liveOwned.every((p) => (p.buildings.hospital || 0) === 0);
+
+      let chosenBuilding: BuildingType | undefined;
+      let econTarget: Territory | undefined;
+
+      const tryPick = (
+        provs: Territory[],
+        buildings: BuildingType[]
+      ): boolean => {
+        for (const prov of provs) {
+          for (const bKey of buildings) {
+            if (canAiBuildOnProvince(prov, bKey).ok) {
+              econTarget = prov;
+              chosenBuilding = bKey;
+              return true;
+            }
+          }
+        }
+        return false;
+      };
+
+      // Priority 1: Energy Grid — prefer fusionReactor once sci_4b is unlocked, else powerPlant (fuel-rich first!)
+      if (needsEnergy) {
+        const fuelRanked = [...idleProvinces].sort((a, b) => {
+          const bonusA = POWER_PLANT_RESOURCE_MULT[a.resource] ?? 1.0;
+          const bonusB = POWER_PLANT_RESOURCE_MULT[b.resource] ?? 1.0;
+          if (bonusB !== bonusA) return bonusB - bonusA;
+          return (b.baseGdp || 0) - (a.baseGdp || 0);
+        });
+        tryPick(
+          fuelRanked,
+          actorNation.unlockedTechs.includes('sci_4b')
+            ? ['fusionReactor', 'powerPlant']
+            : ['powerPlant']
+        );
+      }
+
+      // Priority 2: National Supply Expansion
+      if (!econTarget && needsNationalSupplyExpansion) {
+        const supplyRanked = [...idleProvinces].sort(
+          (a, b) =>
+            (a.buildings.supplyDepot || 0) +
+            (a.buildings.granary || 0) -
+            ((b.buildings.supplyDepot || 0) + (b.buildings.granary || 0))
+        );
+        tryPick(supplyRanked, ['supplyDepot', 'granary']);
+      }
+
+      // Priority 3: Crime & Public Order (Police Station / Courthouse)
+      if (!econTarget && needsCrimeRelief) {
+        const crimeRanked = [...idleProvinces].sort(
+          (a, b) => b.unrest - a.unrest || (b.baseGdp || 0) - (a.baseGdp || 0)
+        );
+        tryPick(crimeRanked, ['policeStation', 'courthouse']);
+      }
+
+      // Priority 4: Public Health & Manpower Recovery (Hospital)
+      if (!econTarget && needsHealth) {
+        const popRanked = [...idleProvinces].sort(
+          (a, b) => (b.population || 0) - (a.population || 0)
+        );
+        tryPick(popRanked, ['hospital', 'granary', 'barracks']);
+      }
+
+      // Priority 5: Civilization Legacy generators
+      if (!econTarget && needsMoreLegacyIncome) {
+        const liveCap = capitalProv ? workingTerrMap[capitalProv.id] || capitalProv : undefined;
+        const legacyProvs = [
+          ...(liveCap ? [liveCap] : []),
+          ...[...idleProvinces]
+            .filter((p) => !p.isDistrict && (!liveCap || p.id !== liveCap.id))
+            .sort((a, b) => (b.baseGdp || 0) - (a.baseGdp || 0)),
+        ];
+        tryPick(legacyProvs, ['monument', 'nationalMuseum', 'capitalPalace']);
+      }
+
+      // Priority 6: Threatened Border Fortification
+      if (
+        !econTarget &&
+        (hasThreatenedBorder || actorPersonality === 'DEFENDER') &&
+        weakestBorder
+      ) {
+        const liveBorder = workingTerrMap[weakestBorder.id] || weakestBorder;
+        if ((liveBorder.buildings.fortress || 0) < 4 || (liveBorder.buildings.airDefenseComplex || 0) < 3) {
+          tryPick([liveBorder], ['airDefenseComplex', 'fortress']);
+        }
+      }
+
+      // Priority 7: Anti-Inflation Mint / Central Bank Branch
+      if (!econTarget && highInflation) {
+        const mintRanked = [...idleProvinces].sort(
+          (a, b) => (b.isCapital ? 1 : 0) - (a.isCapital ? 1 : 0) || (b.baseGdp || 0) - (a.baseGdp || 0)
+        );
+        tryPick(mintRanked, ['centralBankBranch', 'mint']);
+      }
+
+      // Priority 8: Core Economy, Science & Infrastructure (with energy headroom awareness)
+      if (!econTarget) {
+        const rankedByDev = [...idleProvinces].sort((a, b) => {
+          const devA = calculateProvinceDevelopment(a, actorNation);
+          const devB = calculateProvinceDevelopment(b, actorNation);
+          return (
+            devB.effectiveResourceValue +
+            devB.developmentScore -
+            (devA.effectiveResourceValue + devA.developmentScore)
+          );
+        });
+        const preferredFirst: Territory[] = [];
+        const coastalOrStrait = rankedByDev.filter(
+          (p) =>
+            straitShoreSet.has(p.id) ||
+            (actorPersonality === 'MERCHANT' && isTerritoryCoastal(p))
+        );
+        for (const p of coastalOrStrait) preferredFirst.push(p);
+        for (const p of rankedByDev) {
+          if (!preferredFirst.includes(p)) preferredFirst.push(p);
+        }
+
         const candidateBuildings: BuildingType[] =
           actorPersonality === 'MERCHANT'
-            ? isCoastalProv
-              ? [
-                  'shipyard',
-                  'tradeHub',
-                  'mint',
-                  'factory',
-                  'highSchool',
-                  'school',
-                  'university',
-                  'granary',
-                ]
-              : [
-                  'tradeHub',
-                  'factory',
-                  'mint',
-                  'highSchool',
-                  'school',
-                  'university',
-                  'granary',
-                  'supplyDepot',
-                ]
+            ? [
+                'industrialComplex',
+                'centralBankBranch',
+                'tradeHub',
+                'shipyard',
+                'factory',
+                'mint',
+                'fusionReactor',
+                'powerPlant',
+                'researchCenter',
+                'school',
+                'highSchool',
+                'university',
+                'diplomaticEmbassy',
+                'hospital',
+                'policeStation',
+                'granary',
+                'roadNetwork',
+              ]
             : actorPersonality === 'CONQUEROR' ||
               actorPersonality === 'REVANCHIST'
             ? [
+                'militaryAcademy',
+                'airDefenseComplex',
+                'industrialComplex',
                 'factory',
                 'barracks',
+                'fusionReactor',
+                'powerPlant',
+                'hospital',
+                'researchCenter',
                 'school',
                 'highSchool',
                 'university',
                 'supplyDepot',
                 'fortress',
+                'policeStation',
                 'granary',
                 'shipyard',
                 'mint',
               ]
             : actorPersonality === 'DEFENDER'
             ? [
+                'airDefenseComplex',
                 'fortress',
+                'militaryAcademy',
+                'industrialComplex',
                 'factory',
+                'fusionReactor',
+                'powerPlant',
+                'centralBankBranch',
+                'diplomaticEmbassy',
+                'hospital',
+                'policeStation',
                 'school',
                 'highSchool',
                 'granary',
@@ -645,34 +747,41 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
                 'university',
                 'shipyard',
               ]
-            : isStraitProv
-            ? [
-                'shipyard',
-                'tradeHub',
-                'fortress',
-                'factory',
-                'mint',
-                'highSchool',
-                'university',
-              ]
             : behindInTech
             ? [
+                'researchCenter',
                 'school',
                 'highSchool',
                 'university',
+                'fusionReactor',
+                'powerPlant',
+                'industrialComplex',
                 'factory',
+                'hospital',
+                'centralBankBranch',
                 'mint',
                 'tradeHub',
+                'policeStation',
                 'granary',
                 'barracks',
               ]
             : [
+                'industrialComplex',
                 'factory',
+                'centralBankBranch',
                 'tradeHub',
+                'fusionReactor',
+                'powerPlant',
+                'researchCenter',
                 'school',
                 'highSchool',
                 'university',
                 'observatory',
+                'diplomaticEmbassy',
+                'militaryAcademy',
+                'airDefenseComplex',
+                'hospital',
+                'policeStation',
                 'courthouse',
                 'mint',
                 'granary',
@@ -681,210 +790,64 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
                 'roadNetwork',
                 'fortress',
               ];
-        const maxUniLvl =
-          (econTarget.baseGdp || 40) >= 130 || ownedProvinces.length >= 4
-            ? 5
-            : 2;
-        chosenBuilding = candidateBuildings.find(
-          (bKey) =>
-            (econTarget!.buildings[bKey] || 0) <
-              (bKey === 'university' ? maxUniLvl : 5) &&
-            computeBuildingLegacyCost(
-              bKey,
-              econTarget!.buildings[bKey] || 0
-            ) <= getNationLegacyPoints(actorNation) &&
-            (bKey !== 'shipyard' || isCoastalProv) &&
-            (bKey !== 'capitalPalace' || (isCapProv && hasAdm1)) &&
-            (bKey !== 'school' || hasSci1) &&
-            (bKey !== 'highSchool' || hasSci2) &&
-            (bKey !== 'university' || hasSci3) &&
-            (bKey !== 'observatory' || hasSci3)
-        );
-        // If Legacy points are currently insufficient for Lv.2+ buildings, build a Monument/Museum first!
-        if (!chosenBuilding) {
-          if ((econTarget.buildings.monument || 0) < 3) {
-            chosenBuilding = 'monument';
-          } else if (
-            hasSci1 &&
-            econTarget.baseGdp >= 70 &&
-            (econTarget.buildings.nationalMuseum || 0) < 2
-          ) {
-            chosenBuilding = 'nationalMuseum';
-          }
+
+        tryPick(preferredFirst.slice(0, 12), candidateBuildings);
+        if (!econTarget) {
+          tryPick(preferredFirst.slice(0, 8), ['diplomaticEmbassy', 'monument', 'nationalMuseum', 'fusionReactor', 'powerPlant']);
         }
       }
+
+      if (!econTarget || !chosenBuilding) break;
+
+      const check = canAiBuildOnProvince(econTarget, chosenBuilding);
+      if (!check.ok) break;
+
+      const availLegacy = getNationLegacyPoints(actorNation);
+      actorNation = {
+        ...actorNation,
+        treasury: actorNation.treasury - check.goldCost,
+        ...(check.legacyCost > 0
+          ? { legacyPoints: Number((availLegacy - check.legacyCost).toFixed(2)) }
+          : {}),
+      };
+      updatedNations = {
+        ...(updatedNations || nations),
+        [actorId]: actorNation,
+      };
+
+      const rawBuildDays = Math.max(
+        95,
+        (chosenBuilding === 'university' ? 195 : 135) + check.currentLvl * 58
+      );
+      const buildDays = Math.max(
+        60,
+        Math.round(rawBuildDays * legMods.buildDurationMult)
+      );
+
+      workingTerrMap[econTarget.id] = {
+        ...econTarget,
+        constructionQueue: [
+          {
+            id: `ai_bld_${actorId}_${nextTick}_${buildSlot}_${chosenBuilding}`,
+            building: chosenBuilding,
+            targetLevel: check.currentLvl + 1,
+            progressDays: 0,
+            totalDays: buildDays,
+            goldCost: check.goldCost,
+            gdpBonus:
+              chosenBuilding === 'factory' ||
+              chosenBuilding === 'tradeHub' ||
+              chosenBuilding === 'shipyard'
+                ? 3
+                : undefined,
+          },
+        ],
+      };
+      anyBuilt = true;
     }
 
-    const legMods = computeCivilizationLegacyModifiers(actorNation);
-
-    if (
-      econTarget &&
-      chosenBuilding &&
-      (!econTarget.constructionQueue || econTarget.constructionQueue.length === 0) &&
-      (chosenBuilding !== 'shipyard' || isTerritoryCoastal(econTarget))
-    ) {
-      const bDef = BUILDINGS.find((b) => b.id === chosenBuilding);
-      const maxLvl = bDef?.maxLevel ?? 5;
-      const currentLvl = econTarget.buildings[chosenBuilding] || 0;
-      const legacyCost = computeBuildingLegacyCost(chosenBuilding, currentLvl);
-      const availLegacy = getNationLegacyPoints(actorNation);
-      const baseCost = bDef?.baseCost ?? 380;
-      const upgradeCost = Math.round(
-        baseCost * Math.pow(1.35, currentLvl) * legMods.buildCostMult
-      );
-      const totalBuiltInTarget = Object.values(econTarget.buildings || {}).reduce(
-        (sum, v) => sum + (v || 0),
-        0
-      );
-      if (
-        currentLvl < maxLvl &&
-        actorNation.treasury >= upgradeCost + 220 &&
-        availLegacy >= legacyCost
-      ) {
-        actorNation = {
-          ...actorNation,
-          treasury: actorNation.treasury - upgradeCost,
-          ...(legacyCost > 0
-            ? { legacyPoints: Number((availLegacy - legacyCost).toFixed(2)) }
-            : {}),
-        };
-        updatedNations = {
-          ...(updatedNations || nations),
-          [actorId]: actorNation,
-        };
-        const isScienceBuilding =
-          chosenBuilding === 'school' ||
-          chosenBuilding === 'highSchool' ||
-          chosenBuilding === 'university' ||
-          chosenBuilding === 'observatory';
-        // Starter economic/defense Level-1 building on an undeveloped province finishes immediately;
-        // all higher tiers and all science buildings enter the multi-month constructionQueue just like the player!
-        if (!isScienceBuilding && currentLvl === 0 && totalBuiltInTarget === 0) {
-          updatedTerritories = {
-            ...territories,
-            [econTarget.id]: {
-              ...econTarget,
-              baseGdp:
-                chosenBuilding === 'factory' ||
-                chosenBuilding === 'tradeHub' ||
-                chosenBuilding === 'shipyard'
-                  ? econTarget.baseGdp + 5
-                  : econTarget.baseGdp,
-              buildings: {
-                ...econTarget.buildings,
-                [chosenBuilding]: currentLvl + 1,
-              },
-            },
-          };
-        } else {
-          const rawBuildDays = Math.max(
-            110,
-            (chosenBuilding === 'university' ? 205 : 145) + currentLvl * 60
-          );
-          const buildDays = Math.max(
-            65,
-            Math.round(rawBuildDays * legMods.buildDurationMult)
-          );
-          updatedTerritories = {
-            ...territories,
-            [econTarget.id]: {
-              ...econTarget,
-              constructionQueue: [
-                {
-                  id: `ai_bld_${actorId}_${nextTick}_${chosenBuilding}`,
-                  building: chosenBuilding,
-                  targetLevel: currentLvl + 1,
-                  progressDays: 0,
-                  totalDays: buildDays,
-                  goldCost: upgradeCost,
-                  gdpBonus:
-                    chosenBuilding === 'factory' ||
-                    chosenBuilding === 'tradeHub' ||
-                    chosenBuilding === 'shipyard'
-                      ? 4
-                      : undefined,
-                },
-              ],
-            },
-          };
-        }
-
-        // Major powers (>= 16 provinces) with rich treasuries & Legacy infrastructure can run a 2nd concurrent construction project!
-        if (
-          ownedProvinces.length >= 16 &&
-          actorNation.treasury >= 1500 &&
-          idleProvinces.length >= 2
-        ) {
-          const secondTarget = idleProvinces
-            .filter((p) => p.id !== econTarget!.id && !p.isDistrict)
-            .sort((a, b) => b.baseGdp - a.baseGdp)[0];
-          if (secondTarget) {
-            const secBld: BuildingType =
-              (secondTarget.buildings.monument || 0) < 1 &&
-              needsMoreLegacyIncome
-                ? 'monument'
-                : (secondTarget.buildings.factory || 0) < 3 &&
-                  computeBuildingLegacyCost(
-                    'factory',
-                    secondTarget.buildings.factory || 0
-                  ) <= getNationLegacyPoints(actorNation)
-                ? 'factory'
-                : 'monument';
-            const secBDef = BUILDINGS.find((b) => b.id === secBld);
-            const secMaxLvl = secBDef?.maxLevel ?? 5;
-            const secCurLvl = secondTarget.buildings[secBld] || 0;
-            const secLegCost = computeBuildingLegacyCost(secBld, secCurLvl);
-            const secGoldCost = Math.round(
-              (secBDef?.baseCost ?? 380) *
-                Math.pow(1.35, secCurLvl) *
-                legMods.buildCostMult
-            );
-            if (
-              secCurLvl < secMaxLvl &&
-              actorNation.treasury >= secGoldCost + 500 &&
-              getNationLegacyPoints(actorNation) >= secLegCost
-            ) {
-              const secDays = Math.max(
-                65,
-                Math.round((135 + secCurLvl * 55) * legMods.buildDurationMult)
-              );
-              actorNation = {
-                ...actorNation,
-                treasury: actorNation.treasury - secGoldCost,
-                ...(secLegCost > 0
-                  ? {
-                      legacyPoints: Number(
-                        (getNationLegacyPoints(actorNation) - secLegCost).toFixed(2)
-                      ),
-                    }
-                  : {}),
-              };
-              updatedNations = {
-                ...(updatedNations || nations),
-                [actorId]: actorNation,
-              };
-              const baseTerrMap = updatedTerritories || territories;
-              updatedTerritories = {
-                ...baseTerrMap,
-                [secondTarget.id]: {
-                  ...secondTarget,
-                  constructionQueue: [
-                    {
-                      id: `ai_bld2_${actorId}_${nextTick}_${secBld}`,
-                      building: secBld,
-                      targetLevel: secCurLvl + 1,
-                      progressDays: 0,
-                      totalDays: secDays,
-                      goldCost: secGoldCost,
-                      gdpBonus: secBld === 'factory' ? 4 : undefined,
-                    },
-                  ],
-                },
-              };
-            }
-          }
-        }
-      }
+    if (anyBuilt) {
+      updatedTerritories = workingTerrMap;
     }
 
     // Surplus AoH3 Province Economy Investment ("Invest in Economy") for wealthy peacetime AI (capital first, then richest eligible province)

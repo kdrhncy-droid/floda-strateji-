@@ -62,30 +62,51 @@ export function calculateProvinceDevelopment(
     (bld.mint || 0) +
     (bld.granary || 0) +
     (bld.monument || 0) +
-    (bld.nationalMuseum || 0);
+    (bld.nationalMuseum || 0) +
+    (bld.powerPlant || 0) +
+    (bld.hospital || 0) +
+    (bld.policeStation || 0) +
+    (bld.fusionReactor || 0) +
+    (bld.airDefenseComplex || 0) +
+    (bld.militaryAcademy || 0) +
+    (bld.industrialComplex || 0) +
+    (bld.centralBankBranch || 0) +
+    (bld.researchCenter || 0) +
+    (bld.diplomaticEmbassy || 0);
 
-  // Local building investment multiplier (balanced in v1.4.0 to prevent factory double-dip snowball)
-  const buildingInvestmentMult = Number(
-    (
-      1 +
-      (bld.factory || 0) * 0.16 +
-      (bld.artilleryFoundry || 0) * 0.12 +
-      (bld.tradeHub || 0) * 0.16 +
-      (bld.roadNetwork || 0) * 0.09 +
-      (bld.shipyard || 0) * 0.16 +
-      (bld.mint || 0) * 0.14 +
-      (bld.granary || 0) * 0.13 +
-      (bld.supplyDepot || 0) * 0.12 +
-      (bld.courthouse || 0) * 0.08 +
-      (bld.university || 0) * 0.12 +
-      (bld.observatory || 0) * 0.12 +
-      (bld.highSchool || 0) * 0.09 +
-      (bld.school || 0) * 0.06 +
-      (bld.capitalPalace || 0) * 0.18 +
-      (bld.nationalMuseum || 0) * 0.1 +
-      (bld.monument || 0) * 0.05
-    ).toFixed(2)
-  );
+  // Local building investment multiplier with diminishing returns above 1.8x to prevent early-game snowball
+  const rawBuildingMult =
+    1 +
+    (bld.factory || 0) * 0.12 +
+    (bld.artilleryFoundry || 0) * 0.09 +
+    (bld.tradeHub || 0) * 0.12 +
+    (bld.roadNetwork || 0) * 0.07 +
+    (bld.shipyard || 0) * 0.12 +
+    (bld.mint || 0) * 0.11 +
+    (bld.granary || 0) * 0.1 +
+    (bld.supplyDepot || 0) * 0.09 +
+    (bld.courthouse || 0) * 0.06 +
+    (bld.university || 0) * 0.09 +
+    (bld.observatory || 0) * 0.09 +
+    (bld.highSchool || 0) * 0.07 +
+    (bld.school || 0) * 0.05 +
+    (bld.capitalPalace || 0) * 0.14 +
+    (bld.nationalMuseum || 0) * 0.08 +
+    (bld.monument || 0) * 0.04 +
+    (bld.powerPlant || 0) * 0.05 +
+    (bld.hospital || 0) * 0.04 +
+    (bld.policeStation || 0) * 0.04 +
+    (bld.fusionReactor || 0) * 0.08 +
+    (bld.industrialComplex || 0) * 0.18 +
+    (bld.centralBankBranch || 0) * 0.13 +
+    (bld.researchCenter || 0) * 0.11 +
+    (bld.diplomaticEmbassy || 0) * 0.06;
+
+  const temperedBuildingMult =
+    rawBuildingMult <= 1.8
+      ? rawBuildingMult
+      : 1.8 + Math.pow(rawBuildingMult - 1.8, 0.72);
+  const buildingInvestmentMult = Number(temperedBuildingMult.toFixed(2));
 
   // National technology & reform investment multiplier
   const unlockedTechs = ownerNation?.unlockedTechs || [];
@@ -143,12 +164,14 @@ export function calculateProvinceDevelopment(
       (effectiveBaseGdpForProd *
         resGdpMult *
         (1 +
-          (bld.factory || 0) * 0.13 +
-          (bld.artilleryFoundry || 0) * 0.08 +
-          (bld.roadNetwork || 0) * 0.07 +
-          (bld.highSchool || 0) * 0.06 +
-          (bld.nationalMuseum || 0) * 0.05) +
-        (effectiveResourceValue - baseResourceValue) * 0.65) *
+          (bld.factory || 0) * 0.1 +
+          (bld.industrialComplex || 0) * 0.18 +
+          (bld.fusionReactor || 0) * 0.06 +
+          (bld.artilleryFoundry || 0) * 0.06 +
+          (bld.roadNetwork || 0) * 0.06 +
+          (bld.highSchool || 0) * 0.05 +
+          (bld.nationalMuseum || 0) * 0.04) +
+        (effectiveResourceValue - baseResourceValue) * 0.48) *
         unrestPenalty
     )
   );
@@ -178,7 +201,17 @@ export function calculateProvinceDevelopment(
     (bld.supplyDepot || 0) * 5 +
     (bld.barracks || 0) * 3 +
     (bld.armyHearth || 0) * 4 +
-    (bld.fortress || 0) * 3;
+    (bld.fortress || 0) * 3 +
+    (bld.powerPlant || 0) * 6 +
+    (bld.hospital || 0) * 5 +
+    (bld.policeStation || 0) * 5 +
+    (bld.fusionReactor || 0) * 9 +
+    (bld.airDefenseComplex || 0) * 5 +
+    (bld.militaryAcademy || 0) * 6 +
+    (bld.industrialComplex || 0) * 12 +
+    (bld.centralBankBranch || 0) * 8 +
+    (bld.researchCenter || 0) * 10 +
+    (bld.diplomaticEmbassy || 0) * 7;
   const techTerm = Math.round((techInvestmentMult - 1) * 28);
   const capitalBonus = territory.isCapital ? 8 : 0;
   const coreBonus =

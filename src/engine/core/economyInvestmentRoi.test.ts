@@ -1,0 +1,90 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { initializeWorld2026 } from '../worldBuilder';
+import {
+  CIVILIZATION_LEGACIES,
+  computeCivilizationLegacyModifiers,
+  computeInvestInProvinceEconomyCost,
+} from '../civilizationLegacyEngine';
+import { estimateProvinceEconomyInvestmentRoi } from './economyInvestmentRoi';
+
+test('All 20 Civilization Legacies adhere to the 5-tier pricing curve (150-200 / 450-600 / 1200-1500 / 2000 / 2500)', () => {
+  assert.equal(CIVILIZATION_LEGACIES.length, 20);
+  for (const leg of CIVILIZATION_LEGACIES) {
+    assert.equal(leg.tierCosts.length, 5, `${leg.id} must have 5 tiers`);
+    assert.ok(
+      leg.tierCosts[0] >= 150 && leg.tierCosts[0] <= 200,
+      `${leg.id} T1 must be in [150, 200], got ${leg.tierCosts[0]}`
+    );
+    assert.ok(
+      leg.tierCosts[1] >= 450 && leg.tierCosts[1] <= 600,
+      `${leg.id} T2 must be in [450, 600], got ${leg.tierCosts[1]}`
+    );
+    assert.ok(
+      leg.tierCosts[2] >= 1200 && leg.tierCosts[2] <= 1500,
+      `${leg.id} T3 must be in [1200, 1500], got ${leg.tierCosts[2]}`
+    );
+    assert.equal(leg.tierCosts[3], 2000, `${leg.id} T4 must equal 2000`);
+    assert.equal(leg.tierCosts[4], 2500, `${leg.id} T5 must equal 2500`);
+  }
+});
+
+test('Anti-snowball economy investment: stacked wealth & saturation raise cost, diminish marginal gold return, and lengthen paybackDays', () => {
+  const world = initializeWorld2026('EMPIRES_1440');
+  const nation = { ...world.nations['792'], treasury: 25000, legacyPoints: 500 };
+  const baseProv = {
+    ...world.territories['792'],
+    baseGdp: 50,
+    economyInvested: 0,
+    population: 800,
+  };
+
+  const step0 = estimateProvinceEconomyInvestmentRoi(baseProv, nation, 4);
+  const step5 = estimateProvinceEconomyInvestmentRoi(
+    { ...baseProv, baseGdp: 60, economyInvested: 10 },
+    nation,
+    4
+  );
+  const step15 = estimateProvinceEconomyInvestmentRoi(
+    { ...baseProv, baseGdp: 80, economyInvested: 30 },
+    nation,
+    4
+  );
+
+  assert.ok(step5.goldCost > step0.goldCost, 'Cost must rise after 5 investments');
+  assert.ok(step15.goldCost > step5.goldCost, 'Saturation & wealth surcharge must raise cost further');
+  assert.ok(
+    step15.estimatedDailyGoldGain < step0.estimatedDailyGoldGain,
+    'Diminishing curve pow(invested, 0.85) must lower marginal daily gold gain'
+  );
+  assert.ok(
+    step5.paybackDays > step0.paybackDays && step15.paybackDays > step5.paybackDays,
+    `Payback period must monotonically lengthen to prevent snowballing (${step0.paybackDays} -> ${step5.paybackDays} -> ${step15.paybackDays})`
+  );
+
+  // Large 30-province empire receives lower marginal return per province than a 2-province nation
+  const smallEmpireRoi = estimateProvinceEconomyInvestmentRoi(baseProv, nation, 2);
+  const hugeEmpireRoi = estimateProvinceEconomyInvestmentRoi(baseProv, nation, 30);
+  assert.ok(
+    hugeEmpireRoi.empireScaleFactor < smallEmpireRoi.empireScaleFactor &&
+      hugeEmpireRoi.estimatedDailyGoldGain < smallEmpireRoi.estimatedDailyGoldGain,
+    'Empire scale factor must dampen snowballing in large empires'
+  );
+
+  // Even with maxed EFFICIENT_INFRASTRUCTURE & ECONOMIC_BOOM, investEconomyCostMult cannot drop below 0.70
+  const maxDiscountNation = {
+    ...nation,
+    civilizationLegacies: {
+      EFFICIENT_INFRASTRUCTURE: 5,
+      ECONOMIC_BOOM: 5,
+      MERCHANT_COUNCIL: 5,
+    },
+  };
+  const mods = computeCivilizationLegacyModifiers(maxDiscountNation);
+  assert.ok(
+    mods.investEconomyCostMult >= 0.7,
+    `investEconomyCostMult floor must stay >= 0.70, got ${mods.investEconomyCostMult}`
+  );
+  const floorCost = computeInvestInProvinceEconomyCost(baseProv, maxDiscountNation);
+  assert.ok(floorCost.goldCost >= 260, 'Gold cost floor must remain >= 260');
+});

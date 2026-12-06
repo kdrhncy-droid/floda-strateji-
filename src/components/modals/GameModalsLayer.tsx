@@ -29,6 +29,7 @@ import { NationEconomyBreakdown } from '../../engine/simulationEngine';
 import { GameSettings } from '../../engine/gameSettings';
 import { WarAnnouncementBanner } from '../hud/WarAnnouncementBanner';
 import { WarMoveConfirmationModal } from './WarMoveConfirmationModal';
+import { StraitTransitConfirmModal } from './StraitTransitConfirmModal';
 import { EnemyPeaceDictateModal } from './EnemyPeaceDictateModal';
 import { CasusBelliChoiceModal } from './CasusBelliChoiceModal';
 
@@ -549,6 +550,10 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
           onRequestMilitaryAccess={actions.diplomaticAction}
           onDismiss={() => actions.setPendingWarMove(null)}
         />
+      )}
+
+      {inActiveCampaignView && (
+        <StraitTransitConfirmModal hidden={isTimelapseActive} />
       )}
 
       {inActiveCampaignView && pendingEnemyPeaceDictate && (

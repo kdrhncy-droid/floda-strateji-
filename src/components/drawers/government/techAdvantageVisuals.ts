@@ -84,6 +84,14 @@ export function getTierEmeraldBonusLabel(id: TechAdvantageId, tier: number): str
       return `+${tier * 18}`;
     case 'DIPLOMATIC_CAPACITY':
       return `+${tier} İttifak`;
+    case 'ENERGY_GRID_MASTERY':
+      return `+%${tier * 8} Enerji`;
+    case 'ARMY_LOGISTICS_UPKEEP':
+      return `-%${tier * 5} Bakım`;
+    case 'CONSTRUCTION_CAPACITY':
+      return `+${tier} Şantiye`;
+    case 'RESEARCH_ACCELERATION':
+      return `+%${tier * 5} Bilim`;
     case 'MAX_CAPITAL_LEVEL':
     case 'MAX_MILITARY_ACADEMY_LEVEL':
     case 'MAX_LOGISTICS_LEVEL':

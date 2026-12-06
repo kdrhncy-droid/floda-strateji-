@@ -12,6 +12,7 @@ import {
   computeNationalSupplyCapacity,
   NationalSupplyCapacityProfile,
 } from '../nationalSupplyEngine';
+import { computeNationEnergyProfile } from '../energyAndConstructionEngine';
 
 export interface AiWeeklyEconomyInput {
   nation: Nation;
@@ -127,10 +128,12 @@ export function computeAiWeeklyEconomyNet(
     warEconomyDrag *
     crimeEconomyMultiplier;
 
+  const energyProfile = computeNationEnergyProfile(nation, ownedTerrs);
   const dailyProd =
     baseProduction *
-    0.37 *
+    0.34 *
     prodTechMult *
+    energyProfile.productionMultiplier *
     legMods.productionMult *
     advMods.taxProductionMult *
     aiDiffIncomeMult *

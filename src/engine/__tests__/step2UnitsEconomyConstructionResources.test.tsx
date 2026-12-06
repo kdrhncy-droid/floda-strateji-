@@ -507,7 +507,7 @@ test('Step 2D: 18 ResourceTypes with dedicated visuals & geographic assignment t
   const impProsp = CIVILIZATION_LEGACIES.find(
     (l) => l.id === 'IMPERIAL_PROSPERITY'
   )!;
-  assert.deepEqual(impProsp.tierCosts, [100, 230, 420, 680, 1020]);
+  assert.deepEqual(impProsp.tierCosts, [185, 560, 1425, 2000, 2500]);
   const { nation } = makeFixture([]);
   const maxProspMods = computeCivilizationLegacyModifiers({
     ...nation,
@@ -519,9 +519,11 @@ test('Step 2D: 18 ResourceTypes with dedicated visuals & geographic assignment t
   );
 
   for (const leg of CIVILIZATION_LEGACIES) {
-    assert.ok(leg.tierCosts[0] >= 80);
-    assert.ok(leg.tierCosts[2] >= 340);
-    assert.ok(leg.tierCosts[4] >= 850);
+    assert.ok(leg.tierCosts[0] >= 150 && leg.tierCosts[0] <= 200);
+    assert.ok(leg.tierCosts[1] >= 450 && leg.tierCosts[1] <= 600);
+    assert.ok(leg.tierCosts[2] >= 1200 && leg.tierCosts[2] <= 1500);
+    assert.equal(leg.tierCosts[3], 2000);
+    assert.equal(leg.tierCosts[4], 2500);
   }
   assert.equal(
     new Set(Object.values(LEGACY_CARD_ARTWORK).map((a) => a.src)).size,

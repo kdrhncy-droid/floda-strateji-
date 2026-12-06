@@ -10,6 +10,7 @@ import {
   pruneDeadAlliances,
 } from '../seasonSupplyAndAiProfile';
 import { evaluateActiveStraits } from '../straitsAndTradeEngine';
+import { runWeeklyStrategySystemsPass } from './weeklyStrategySystemsPass';
 import {
   applyAiNationalInvestments,
   computeCivilizationLegacyModifiers,
@@ -44,6 +45,10 @@ import {
   rebalanceAiPeacetimeBudget,
 } from '../ai/aiInvestmentPriority';
 import { applyAiLoanDecision, decideAiLoanAction } from '../ai/aiLoanBehaviour';
+import {
+  computeNationEnergyProfile,
+  computeNationHospitalWarExhaustionFactor,
+} from '../energyAndConstructionEngine';
 
 import { REBELLIONS_ENABLED } from '../rebellionSettings';
 
@@ -239,8 +244,9 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
       campaignDifficulty: ctx.campaignDifficulty,
       isPlayer: false,
     });
+    const aiEnergyProfile = computeNationEnergyProfile(ai, ownedTerrs);
     const weeklyAiResearch = Number(
-      (aiResearchProfile.dailyResearch * 7).toFixed(2)
+      (aiResearchProfile.dailyResearch * aiEnergyProfile.researchMultiplier * 7).toFixed(2)
     );
 
     let aiActiveProj: ActiveResearchProject | null = ai.activeResearch
@@ -337,13 +343,27 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
         ? ai.manpower
         : Math.min(aiMpCap, ai.manpower + aiWeeklyManpowerGain);
 
+    const aiHospitalWe = computeNationHospitalWarExhaustionFactor(ownedTerrs);
     const nextAiWarExhaustion =
       aiWarCount > 0
         ? Math.min(
             100,
-            Number(((ai.warExhaustion || 0) + aiWarCount * 6.5).toFixed(1))
+            Number(
+              (
+                (ai.warExhaustion || 0) +
+                aiWarCount * 6.5 * aiHospitalWe.buildupMult
+              ).toFixed(1)
+            )
           )
-        : Math.max(0, Number(((ai.warExhaustion || 0) - 5.5).toFixed(1)));
+        : Math.max(
+            0,
+            Number(
+              (
+                (ai.warExhaustion || 0) -
+                (5.5 + aiHospitalWe.dailyDecayBonus * 7)
+              ).toFixed(1)
+            )
+          );
 
     const overflowWeeklyRp = aiResearchProfile.isCapped
       ? Math.min(
@@ -610,4 +630,6 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
       }
     }
   }
+
+  runWeeklyStrategySystemsPass(ctx);
 }

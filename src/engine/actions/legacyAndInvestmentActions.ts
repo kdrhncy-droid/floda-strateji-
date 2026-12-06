@@ -5,6 +5,7 @@ import {
 } from '../../types/game';
 import {
   CIVILIZATION_LEGACIES,
+  CIVILIZATION_LEGACY_MAX_TIER,
   computeCapitalInvestmentCost,
   computeInvestInProvinceEconomyCost,
   computeInvestInProvinceManpowerCost,
@@ -40,7 +41,7 @@ export function unlockCivilizationLegacyDomain(params: {
       ...nations,
       [playerNationId]: res.nation,
     },
-    toastMessage: `${def?.name || legacyId} — Kademe ${res.nextTier}/3 açıldı (-${res.spentLegacy} Miras Puanı).`,
+    toastMessage: `${def?.name || legacyId} — Kademe ${res.nextTier}/${CIVILIZATION_LEGACY_MAX_TIER} açıldı (-${res.spentLegacy} Miras Puanı).`,
   };
 }
 

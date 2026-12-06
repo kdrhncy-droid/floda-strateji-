@@ -30,6 +30,10 @@ import {
   spendDiplomacyPoints,
 } from '../diplomacyActionHelpers';
 import type { DiplomaticActionContext } from './diplomacyActionContext';
+import {
+  computeVassalLibertyProfile,
+  VASSAL_ANNEX_MAX_LIBERTY_DESIRE,
+} from '../../vassalGovernanceEngine';
 
 export function calculateVassalAnnexCost(
   vassalNationId: string,
@@ -135,6 +139,19 @@ export function handleVassalAndWarDeclarationAction(
 
   if (action === 'ANNEX_VASSAL') {
     if (target.vassalOf !== playerNationId) return {};
+    const libertyProf = computeVassalLibertyProfile({
+      vassal: target,
+      overlord: playerNation,
+      territories,
+      relations,
+      wars,
+      currentTick: tick,
+    });
+    if (!libertyProf.canAnnexByLiberty) {
+      return {
+        toast: `${target.name} ilhak edilemiyor: Bağımsızlık isteği %${libertyProf.libertyDesire} (ilhak için <%${VASSAL_ANNEX_MAX_LIBERTY_DESIRE} olmalı; haracı düşürün veya yatıştırın).`,
+      };
+    }
     const annexEval = evaluateDiplomaticProposal({
       action: 'ANNEX_VASSAL',
       actor: playerNation,

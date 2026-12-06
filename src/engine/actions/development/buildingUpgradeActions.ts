@@ -25,6 +25,11 @@ import {
   getNationLegacyPoints,
 } from '../../civilizationLegacyEngine';
 import { cleanProvinceName } from '../../../utils/formatters';
+import {
+  canAddBuildingToProvinceSlot,
+  computeNationConstructionCapacity,
+  getBuildingLevelTechRequirement,
+} from '../../energyAndConstructionEngine';
 import { EmpireActionPatch } from '../empireActionTypes';
 
 export function computeBuildingUpgradeCost(
@@ -43,7 +48,9 @@ export function computeBuildingUpgradeCost(
   if (nation?.unlockedTechs?.includes('sci_4b')) buildCostMult *= 0.85;
   if (nation?.unlockedTechs?.includes('sci_6b')) buildCostMult *= 0.9;
   if (nation?.unlockedTechs?.includes('sci_11b')) buildCostMult *= 0.88;
-  return Math.max(80, Math.round(baseCost * Math.pow(1.35, currentLvl) * buildCostMult));
+  // Cap cumulative cost discounts at 42% so late-game high-tier buildings remain meaningful investments
+  const clampedMult = Math.max(0.58, buildCostMult);
+  return Math.max(80, Math.round(baseCost * Math.pow(1.6, currentLvl) * clampedMult));
 }
 
 export function resolveCrisisDomain(params: {
@@ -196,11 +203,37 @@ export function upgradeBuildingDomain(params: {
   const currentLvl = t.buildings[building] || 0;
   if (currentLvl >= def.maxLevel) return {};
 
+  const targetLvl = currentLvl + 1;
+  const reqLevelTechId = getBuildingLevelTechRequirement(building, targetLvl);
+  if (reqLevelTechId && !(p.unlockedTechs || []).includes(reqLevelTechId)) {
+    const reqTech =
+      getTechTreeForMode(gameMode).find((tc) => tc.id === reqLevelTechId) ||
+      getTechTreeForMode('EMPIRES_1440').find((tc) => tc.id === reqLevelTechId) ||
+      getTechTreeForMode('STANDARD_2026').find((tc) => tc.id === reqLevelTechId);
+    return {
+      toastMessage: `${buildingTitle} Seviye ${targetLvl} için önce "${reqTech?.shortTitle || reqTech?.name || reqLevelTechId}" teknolojisini araştırmalısınız!`,
+    };
+  }
+
   const queue = t.constructionQueue || [];
   if (queue.some((q) => q.building === building)) {
     const existing = queue.find((q) => q.building === building);
     const pct = existing ? Math.round((existing.progressDays / existing.totalDays) * 100) : 0;
     return { toastMessage: `Bu binanın inşası zaten devam ediyor (%${pct} tamamlandı).` };
+  }
+
+  const slotCheck = canAddBuildingToProvinceSlot(t, building, p);
+  if (!slotCheck.allowed) {
+    return {
+      toastMessage: `${cleanProvinceName(t.name)} bina slotu dolu (${slotCheck.slots.usedSlots}/${slotCheck.slots.maxSlots})! Mevcut binaları yükseltebilir veya İdare/Ekonomi teknolojileriyle yeni slot açabilirsiniz.`,
+    };
+  }
+
+  const constructionCap = computeNationConstructionCapacity(p, territories);
+  if (constructionCap.remainingSlots <= 0) {
+    return {
+      toastMessage: `Ulusal şantiye kapasitesi dolu (${constructionCap.activeCount}/${constructionCap.maxConcurrent})! Mevcut bir inşaat bitince yeni şantiye açabilirsiniz.`,
+    };
   }
 
   const cost = computeBuildingUpgradeCost(def.baseCost, currentLvl, p);
@@ -282,8 +315,17 @@ export function batchUpgradeBuildingDomain(params: {
     };
   }
 
+  const constructionCap = computeNationConstructionCapacity(p, territories);
+  if (constructionCap.remainingSlots <= 0) {
+    return {
+      toastMessage: `Ulusal şantiye kapasitesi dolu (${constructionCap.activeCount}/${constructionCap.maxConcurrent})! Mevcut inşaatlar tamamlanınca yeniden başlatabilirsiniz.`,
+    };
+  }
+
   const filterSet = territoryIds ? new Set(territoryIds) : null;
   let blockedByCoastCount = 0;
+  let blockedBySlotCount = 0;
+  let blockedByLevelTechCount = 0;
   const eligible = Object.values(territories)
     .filter((t) => {
       if (!t || t.ownerId !== playerNationId || t.isOccupied) return false;
@@ -298,6 +340,15 @@ export function batchUpgradeBuildingDomain(params: {
       const lvl = t.buildings?.[building] || 0;
       if (lvl >= def.maxLevel) return false;
       if ((t.constructionQueue || []).some((q) => q.building === building)) return false;
+      const reqLvlTech = getBuildingLevelTechRequirement(building, lvl + 1);
+      if (reqLvlTech && !(p.unlockedTechs || []).includes(reqLvlTech)) {
+        blockedByLevelTechCount++;
+        return false;
+      }
+      if (!canAddBuildingToProvinceSlot(t, building, p).allowed) {
+        blockedBySlotCount++;
+        return false;
+      }
       return true;
     })
     .sort((a, b) => (b.baseGdp || 0) - (a.baseGdp || 0));
@@ -308,6 +359,16 @@ export function batchUpgradeBuildingDomain(params: {
         toastMessage: `${buildingTitle} yalnızca denize kıyısı olan şehirlerde kurulabilir!`,
       };
     }
+    if (blockedByLevelTechCount > 0) {
+      return {
+        toastMessage: `${buildingTitle} üst seviyeleri için ilgili dönem teknolojisini araştırmalısınız!`,
+      };
+    }
+    if (blockedBySlotCount > 0) {
+      return {
+        toastMessage: `Uygun şehirlerde ${buildingTitle} için boş bina slotu kalmadı!`,
+      };
+    }
     return {
       toastMessage: `${buildingTitle} için uygun şehir bulunmuyor (işgal altındaki şehirlerde barıştan önce inşaat yapılamaz).`,
     };
@@ -315,14 +376,20 @@ export function batchUpgradeBuildingDomain(params: {
 
   let remainingGold = p.treasury;
   let remainingLegacy = getNationLegacyPoints(p);
+  let remainingSites = constructionCap.remainingSlots;
   let startedCount = 0;
   let totalSpent = 0;
   let totalLegacySpent = 0;
+  let cappedBySites = 0;
   const nextTerritories = { ...territories };
   const ts = Date.now();
   const durationMult = getBuildingDurationMultiplier(p);
 
   for (let idx = 0; idx < eligible.length; idx++) {
+    if (remainingSites <= 0) {
+      cappedBySites = eligible.length - idx;
+      break;
+    }
     const t = eligible[idx];
     const currentLvl = t.buildings?.[building] || 0;
     const cost = computeBuildingUpgradeCost(def.baseCost, currentLvl, p);
@@ -330,6 +397,7 @@ export function batchUpgradeBuildingDomain(params: {
     if (remainingGold < cost || remainingLegacy < legCost) continue;
     remainingGold -= cost;
     remainingLegacy -= legCost;
+    remainingSites -= 1;
     totalSpent += cost;
     totalLegacySpent += legCost;
     startedCount++;
@@ -373,6 +441,12 @@ export function batchUpgradeBuildingDomain(params: {
 
   const skipped = eligible.length - startedCount;
   const legacySuffix = totalLegacySpent > 0 ? ` · -${totalLegacySpent} Miras` : '';
+  const tailNote =
+    cappedBySites > 0
+      ? ` · Şantiye limiti (${constructionCap.activeCount + startedCount}/${constructionCap.maxConcurrent}) doldu`
+      : skipped > 0
+      ? ` · ${skipped} şehir kaynak yetersizliğiyle kaldı`
+      : '';
   return {
     nations: {
       ...nations,
@@ -386,9 +460,6 @@ export function batchUpgradeBuildingDomain(params: {
     },
     territories: nextTerritories,
     soundCue: 'build',
-    toastMessage:
-      skipped > 0
-        ? `${startedCount} şehirde ${buildingTitle} inşası başlatıldı (-${totalSpent.toLocaleString('tr-TR')} Altın${legacySuffix} · ${skipped} şehir kaynak yetersizliğiyle kaldı).`
-        : `${startedCount} şehirde ${buildingTitle} inşası başlatıldı (-${totalSpent.toLocaleString('tr-TR')} Altın${legacySuffix}).`,
+    toastMessage: `${startedCount} şehirde ${buildingTitle} inşası başlatıldı (-${totalSpent.toLocaleString('tr-TR')} Altın${legacySuffix}${tailNote}).`,
   };
 }

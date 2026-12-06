@@ -1,5 +1,4 @@
 import React, { useMemo } from "react";
-import { Check, Shield, Swords, Zap } from "lucide-react";
 import { GameModeId, Nation, Territory, UnitType } from "../../../types/game";
 import { NationEconomyBreakdown } from "../../../engine/simulationEngine";
 import { ArmyModernizationCard } from "../ArmyModernizationCard";
@@ -12,6 +11,7 @@ import {
 import { calculateRecruitGoldCost } from "../../../engine/empireAndArmyActions";
 import { cleanProvinceName, formatTroopsShort } from "../../../utils/formatters";
 import { UnitEraArtworkThumb } from "../UnitEraArtworkThumb";
+import { AoH3GlyphSvg } from "../../illustrations/AoH3Illustrations";
 
 export interface UnitTreeSectionProps {
   playerNation: Nation;
@@ -260,7 +260,7 @@ export const UnitTreeSection: React.FC<UnitTreeSectionProps> = ({
                         className="w-full h-14 rounded-lg"
                       />
                       <span className="absolute top-1 right-1 p-0.5 rounded bg-black/75 border border-[#caa15a]/35">
-                        <Check className="w-3 h-3 text-emerald-400 shrink-0" />
+                        <AoH3GlyphSvg name="check" className="w-3 h-3 text-emerald-400 shrink-0" />
                       </span>
                     </div>
                     <div className="min-w-0">
@@ -274,15 +274,15 @@ export const UnitTreeSection: React.FC<UnitTreeSectionProps> = ({
 
                     <div className="flex items-center justify-between text-[9.5px] font-mono-num text-[#d8cbb5] bg-black/35 rounded-md px-1.5 py-0.5">
                       <span className="inline-flex items-center gap-0.5">
-                        <Swords className="w-2.5 h-2.5 text-amber-400 shrink-0" />
+                        <AoH3GlyphSvg name="sword" className="w-2.5 h-2.5 text-amber-400 shrink-0" />
                         {line.getAtk(gen.tier)}
                       </span>
                       <span className="inline-flex items-center gap-0.5">
-                        <Shield className="w-2.5 h-2.5 text-sky-400 shrink-0" />
+                        <AoH3GlyphSvg name="shield" className="w-2.5 h-2.5 text-sky-400 shrink-0" />
                         {line.getDef(gen.tier)}
                       </span>
                       <span className="inline-flex items-center gap-0.5">
-                        <Zap className="w-2.5 h-2.5 text-emerald-400 shrink-0" />
+                        <AoH3GlyphSvg name="speed" className="w-2.5 h-2.5 text-emerald-400 shrink-0" />
                         {line.getSpd(gen.tier)}
                       </span>
                     </div>
@@ -361,10 +361,19 @@ export const UnitTreeSection: React.FC<UnitTreeSectionProps> = ({
                     <div className="text-[9.5px] text-[#e0b86e] truncate">
                       {stats.counterBadge}
                     </div>
-                    <div className="flex items-center gap-2 text-[9.5px] font-mono-num text-[#d8cbb5]">
-                      <span>Sal {stats.attack}</span>
-                      <span>Sav {stats.defense}</span>
-                      <span>Hız {stats.speed}</span>
+                    <div className="flex items-center gap-2.5 text-[9.5px] font-mono-num text-[#d8cbb5]">
+                      <span className="inline-flex items-center gap-0.5">
+                        <AoH3GlyphSvg name="sword" className="w-2.5 h-2.5 text-amber-400 shrink-0" />
+                        {stats.attack}
+                      </span>
+                      <span className="inline-flex items-center gap-0.5">
+                        <AoH3GlyphSvg name="shield" className="w-2.5 h-2.5 text-sky-400 shrink-0" />
+                        {stats.defense}
+                      </span>
+                      <span className="inline-flex items-center gap-0.5">
+                        <AoH3GlyphSvg name="speed" className="w-2.5 h-2.5 text-emerald-400 shrink-0" />
+                        {stats.speed}
+                      </span>
                     </div>
                   </div>
                   {activeRecruitCity && (

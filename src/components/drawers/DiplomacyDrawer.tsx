@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from "react";
-import { ChevronRight, MapPin, Search, X } from "lucide-react";
+import { ChevronRight, Search, X } from "lucide-react";
 import { CommandDrawersProps } from "./drawerTypes";
 import { DiplomaticCapacityStrip } from "./diplomacy/DiplomaticCapacityStrip";
+import { VassalManagementSection } from "./diplomacy/VassalManagementSection";
 import { describePactCapacity } from "../../engine/actions/diplomacy/pactCapacityRules";
 import {
   getOrCreateRelation,
@@ -30,6 +31,10 @@ export const DiplomacyDrawer: React.FC<CommandDrawersProps> = ({
   onInspectNation,
   onOpenWarModal,
   onCallAllyToWar,
+  onDiplomaticAction,
+  onSetVassalPolicy,
+  onPacifyVassal,
+  onReleaseVassal,
   tick = 0,
 }) => {
   const [diploFilter, setDiploFilter] = useState<
@@ -414,6 +419,8 @@ export const DiplomacyDrawer: React.FC<CommandDrawersProps> = ({
         )}
       </div>
 
+      <VassalManagementSection playerNation={playerNation} nations={nations} territories={territories} relations={relations} wars={wars} currentTick={tick} onSetVassalPolicy={onSetVassalPolicy} onPacifyVassal={onPacifyVassal} onReleaseVassal={onReleaseVassal} onDiplomaticAction={onDiplomaticAction} />
+
       {/* Search + Compact Filter Strip */}
       <div className="space-y-1.5">
         <div className="relative">
@@ -557,9 +564,10 @@ export const DiplomacyDrawer: React.FC<CommandDrawersProps> = ({
                         <span aria-hidden="true">·</span>
                         <span
                           data-testid={`diplo-gold-${realm.id}`}
-                          className="text-[#e0b86e]"
+                          className="inline-flex items-center gap-1 text-[#e0b86e]"
                         >
-                          {Math.floor(realm.treasury).toLocaleString("tr-TR")}A
+                          <AoH3GlyphSvg name="gold" className="w-2.5 h-2.5 shrink-0" />
+                          <span>{Math.floor(realm.treasury).toLocaleString("tr-TR")}A</span>
                         </span>
                       </div>
                     </div>
@@ -624,7 +632,7 @@ export const DiplomacyDrawer: React.FC<CommandDrawersProps> = ({
                   title="Haritada Odaklan"
                   className="mr-1.5 w-8 h-8 rounded-lg bg-[#1b1510] hover:bg-[#271f17] border border-[#caa15a]/25 text-[#e0b86e] flex items-center justify-center shrink-0 cursor-pointer"
                 >
-                  <MapPin className="w-3.5 h-3.5" />
+                  <AoH3GlyphSvg name="pin" className="w-3.5 h-3.5" />
                 </button>
               </div>
             );

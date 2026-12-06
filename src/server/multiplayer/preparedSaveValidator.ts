@@ -163,6 +163,12 @@ export function validateAndPrepareOnlineSave(
           ...(typeof rawUnits.fieldMedic === 'number' && rawUnits.fieldMedic > 0
             ? { fieldMedic: Math.round(clampNum(rawUnits.fieldMedic, 0, 0, 50_000_000)) }
             : {}),
+          ...(typeof rawUnits.commando === 'number' && rawUnits.commando > 0
+            ? { commando: Math.round(clampNum(rawUnits.commando, 0, 0, 50_000_000)) }
+            : {}),
+          ...(typeof rawUnits.airDefenseUnit === 'number' && rawUnits.airDefenseUnit > 0
+            ? { airDefenseUnit: Math.round(clampNum(rawUnits.airDefenseUnit, 0, 0, 50_000_000)) }
+            : {}),
         }
       : baseTerr.units;
 

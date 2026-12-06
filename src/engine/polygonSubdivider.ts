@@ -33,7 +33,7 @@ const CURATED_PROVINCE_SEEDS: Record<string, ProvinceSubSeed[]> = {
     { suffixId: 'MLT', name: 'Malatya', lon: 38.55, lat: 38.65, gdpShare: 0.03, historicName: 'Malatya', resource: 'ALTIN' },
     { suffixId: 'TRB', name: 'Trabzon', lon: 40.35, lat: 40.95, gdpShare: 0.04, historicName: 'Trabzon', resource: 'KERESTE' },
     { suffixId: 'ERZ', name: 'Erzurum', lon: 41.27, lat: 39.85, gdpShare: 0.03, historicName: 'Erzurum', resource: 'SIGIR' },
-    { suffixId: 'DYB', name: 'Diyarbakır', lon: 40.23, lat: 37.91, gdpShare: 0.03, historicName: 'Amid', resource: 'PETROL' },
+    { suffixId: 'DYB', name: 'Diyarbakır', lon: 40.23, lat: 37.91, gdpShare: 0.03, historicName: 'Amid', resource: 'PAMUK' },
     { suffixId: 'VAN', name: 'Van', lon: 43.15, lat: 38.50, gdpShare: 0.02, historicName: 'Van', resource: 'SIGIR' },
   ],
   // Yunanistan (4 Şehir)

@@ -226,9 +226,9 @@ test('shouldRunSimulationLoop freezes single-player ticks when hidden or in onli
   );
 });
 
-test('9-unit land catalog, tech gates, recruitment, and unit arithmetic preserve specialized units', () => {
-  assert.equal(ALL_LAND_UNIT_TYPES.length, 9);
-  assert.equal(LAND_UNIT_CATALOG.length, 9);
+test('11-unit land catalog, tech gates, recruitment, and unit arithmetic preserve specialized units', () => {
+  assert.equal(ALL_LAND_UNIT_TYPES.length, 11);
+  assert.equal(LAND_UNIT_CATALOG.length, 11);
 
   const nationTier0 = makeNation({ unlockedTechs: [] });
   assert.equal(isLandUnitUnlocked('pikeGuard', nationTier0), true);

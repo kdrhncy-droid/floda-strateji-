@@ -10,6 +10,7 @@ import {
   isAtWar,
   isNationEmbargoed,
 } from './core/diplomacyHelpers';
+import { type CrossedNavalStraitGate, formatStraitBlockMessage, resolveNationStraitAccess } from './straitTransitToll';
 
 export interface StrategicStraitDef {
   id: string;
@@ -475,6 +476,8 @@ export interface NationTradeAndStraitsSummary {
     dailyToll: number;
     hasFullMonopoly: boolean;
     isContested: boolean;
+    policy: 'OPEN' | 'HIGH_TOLL' | 'CLOSED';
+    canControlPolicy: boolean;
   }[];
   activeCorridors: {
     corridorId: string;
@@ -521,8 +524,11 @@ export function calculateNationTradeAndStraits(params: {
     [];
 
   for (const st of straits) {
-    const myShare = st.ownerTollShares[nationId] || 0;
-    if (myShare > 0) {
+    const rawShare = st.ownerTollShares[nationId] || 0;
+    if (rawShare > 0) {
+      const ctrlPolicy = (st.dominantOwnerId ? params.nations[st.dominantOwnerId]?.straitPolicies?.[st.def.id] : undefined) || 'OPEN';
+      const policyMult = ctrlPolicy === 'HIGH_TOLL' ? 1.45 : ctrlPolicy === 'CLOSED' ? 0.6 : 1.0;
+      const myShare = Math.round(rawShare * policyMult);
       straitTollIncome += myShare;
       controlledStraits.push({
         straitId: st.def.id,
@@ -530,12 +536,11 @@ export function calculateNationTradeAndStraits(params: {
         dailyToll: myShare,
         hasFullMonopoly: st.hasFullMonopoly && st.dominantOwnerId === nationId,
         isContested: st.isContestedByWar,
+        policy: ctrlPolicy,
+        canControlPolicy: st.dominantOwnerId === nationId,
       });
 
-      // If this nation controls a strait and is at war / embargoing enemies, seize contraband tolls!
-      const enemyCount = wars.filter(
-        (w) => w.attackers.includes(nationId) || w.defenders.includes(nationId)
-      ).length;
+      const enemyCount = wars.filter((w) => w.attackers.includes(nationId) || w.defenders.includes(nationId)).length;
       if (enemyCount > 0) {
         seizedBlockadeIncome += Math.round(myShare * 0.28 * Math.min(2, enemyCount));
       }
@@ -578,37 +583,35 @@ export function calculateNationTradeAndStraits(params: {
 
     if (myOwnedHubs === 0 || totalRouteWeight <= 0) continue;
 
-    // Check if an enemy or embargoing rival controls a chokepoint strait on this corridor
     let isBlockadedByEnemy = false;
+    let policyPenaltyRatio = 0;
     for (const stId of corr.linkedStraitIds) {
       const st = straitMap.get(stId);
       if (!st) continue;
-      for (const shore of st.shoreOwners) {
-        if (shore.ownerId === nationId) continue;
-        const atWarWithController = Boolean(
-          isAtWar(wars, nationId, shore.ownerId)
-        );
-        const rel = getOrCreateRelation(relations, nationId, shore.ownerId);
-        if (atWarWithController || isNationEmbargoed(rel, nationId)) {
-          isBlockadedByEnemy = true;
-          break;
+      let dominantExplicitAllow = false;
+      if (st.dominantOwnerId && st.dominantOwnerId !== nationId) {
+        const access = resolveNationStraitAccess({ straitId: st.def.id, moverNationId: nationId, controllerId: st.dominantOwnerId, nations: params.nations, relations, wars });
+        dominantExplicitAllow = access.explicitRule === 'ALLOW';
+        if (!access.allowed) { isBlockadedByEnemy = true; policyPenaltyRatio = Math.max(policyPenaltyRatio, 0.55); }
+        else if (access.policy === 'HIGH_TOLL' && !access.isAllied && !access.isVassalPair && !dominantExplicitAllow) { policyPenaltyRatio = Math.max(policyPenaltyRatio, 0.15); }
+      }
+      if (!dominantExplicitAllow) {
+        for (const shore of st.shoreOwners) {
+          if (shore.ownerId === nationId) continue;
+          const rel = getOrCreateRelation(relations, nationId, shore.ownerId);
+          if (Boolean(isAtWar(wars, nationId, shore.ownerId)) || isNationEmbargoed(rel, nationId)) { isBlockadedByEnemy = true; break; }
         }
       }
-      if (isBlockadedByEnemy) break;
+      if (isBlockadedByEnemy && policyPenaltyRatio >= 0.55) break;
     }
 
-    const rawShareGold = Math.round(
-      corr.baseDailyValue * (myRouteWeight / totalRouteWeight)
-    );
+    const rawShareGold = Math.round(corr.baseDailyValue * (myRouteWeight / totalRouteWeight));
     let finalGold = rawShareGold;
 
-    if (isBlockadedByEnemy) {
+    if (isBlockadedByEnemy || policyPenaltyRatio > 0) {
       const mitigation = Math.min(0.55, guardProtectionBonus);
-      const lossRatio = 0.42 * (1 - mitigation);
-      const blockadedIncome = calculateBlockadedCorridorIncome(
-        rawShareGold,
-        lossRatio
-      );
+      const baseRatio = isBlockadedByEnemy ? Math.max(0.42, policyPenaltyRatio) : policyPenaltyRatio;
+      const blockadedIncome = calculateBlockadedCorridorIncome(rawShareGold, baseRatio * (1 - mitigation));
       blockadePenaltyLoss += blockadedIncome.blockadePenaltyLoss;
       finalGold = blockadedIncome.dailyIncome;
     }
@@ -1066,15 +1069,12 @@ export interface NavalStraitPassageCheckResult {
   blockedStraitId?: string;
   blockedStraitName?: string;
   reason?: string;
+  crossedGates?: CrossedNavalStraitGate[];
 }
 
 /**
- * Enforces naval strait sovereignty (`Boğaz Kontrolü`) for both Player and AI fleets:
- * - If `fromCoords -> toCoords` (or `fromNodeId -> toNodeId`) crosses a strategic strait gate:
- *   1) If `moverNationId` (or an ally, vassal, overlord, or military-access partner not at war with `moverNationId`)
- *      effectively controls at least ONE shore province of that strait, passage is ALLOWED.
- *   2) Otherwise, if ANY shore province of that strait is effectively controlled by a nation AT WAR with
- *      `moverNationId` (or actively embargoing `moverNationId`), passage is BLOCKED.
+ * Enforces naval strait sovereignty (`Boğaz Kontrolü` + per-nation ALLOW/DENY rules + CLOSED policy)
+ * for both Player and AI fleets, and returns any foreign-controlled gates crossed for transit tolls.
  */
 export function checkNavalStraitPassage(params: {
   fromCoords: [number, number];
@@ -1087,63 +1087,19 @@ export function checkNavalStraitPassage(params: {
   relations: Record<string, DiplomaticRelation>;
   wars: ActiveWar[];
 }): NavalStraitPassageCheckResult {
-  const {
-    fromCoords,
-    toCoords,
-    fromNodeId,
-    toNodeId,
-    moverNationId,
-    territories,
-    nations,
-    relations,
-    wars,
-  } = params;
-
-  const moverNat = nations[moverNationId];
-
-  const isFriendlyShoreController = (controllerId: string): boolean => {
-    if (!controllerId) return false;
-    if (controllerId === moverNationId) return true;
-    if (isAtWar(wars, moverNationId, controllerId)) return false;
-    const ctrlNat = nations[controllerId];
-    if (
-      ctrlNat?.vassalOf === moverNationId ||
-      moverNat?.vassalOf === controllerId
-    ) {
-      return true;
-    }
-    const rel = getOrCreateRelation(relations, moverNationId, controllerId);
-    return Boolean(rel.isAllied || rel.allianceType || rel.hasMilitaryAccess);
-  };
-
-  const isHostileShoreController = (controllerId: string): boolean => {
-    if (!controllerId || controllerId === moverNationId) return false;
-    if (isAtWar(wars, moverNationId, controllerId)) return true;
-    const rel = getOrCreateRelation(relations, moverNationId, controllerId);
-    return isNationEmbargoed(rel, moverNationId);
-  };
+  const { fromCoords, toCoords, fromNodeId, toNodeId, moverNationId, territories, nations, relations, wars } = params;
+  const crossedGates: CrossedNavalStraitGate[] = [];
 
   for (const gate of NAVAL_STRAIT_GATES) {
     let crossesGate = false;
     if (fromNodeId && toNodeId) {
       crossesGate = gate.waypointPairs.some(
-        ([u, v]) =>
-          (u === fromNodeId && v === toNodeId) ||
-          (u === toNodeId && v === fromNodeId)
+        ([u, v]) => (u === fromNodeId && v === toNodeId) || (u === toNodeId && v === fromNodeId)
       );
     }
     if (!crossesGate) {
       crossesGate = gate.gateSegments.some(([gx1, gy1, gx2, gy2]) =>
-        segmentsProperlyIntersect2D(
-          fromCoords[0],
-          fromCoords[1],
-          toCoords[0],
-          toCoords[1],
-          gx1,
-          gy1,
-          gx2,
-          gy2
-        )
+        segmentsProperlyIntersect2D(fromCoords[0], fromCoords[1], toCoords[0], toCoords[1], gx1, gy1, gx2, gy2)
       );
     }
     if (!crossesGate) continue;
@@ -1151,34 +1107,49 @@ export function checkNavalStraitPassage(params: {
     const straitDef = STRATEGIC_STRAITS.find((s) => s.id === gate.straitId);
     if (!straitDef) continue;
 
-    const activeShores = straitDef.shoreIds
-      .map((id) => territories[id])
-      .filter((t): t is Territory => Boolean(t));
+    const activeShores = straitDef.shoreIds.map((id) => territories[id]).filter((t): t is Territory => Boolean(t));
     if (activeShores.length === 0) continue;
 
-    const effectiveControllers = activeShores.map((t) =>
-      t.isOccupied && t.occupiedById ? t.occupiedById : t.ownerId
-    );
+    const effectiveControllers = activeShores.map((t) => (t.isOccupied && t.occupiedById ? t.occupiedById : t.ownerId));
+    if (effectiveControllers.includes(moverNationId)) continue;
 
-    // Friendly control of at least one shore keeps the strait open for our fleet
-    if (effectiveControllers.some((cid) => isFriendlyShoreController(cid))) {
+    const shoreCounts = new Map<string, number>();
+    for (const cid of effectiveControllers) {
+      if (cid) shoreCounts.set(cid, (shoreCounts.get(cid) || 0) + 1);
+    }
+    const sorted = [...shoreCounts.entries()].sort((a, b) => b[1] - a[1]);
+    const dominantControllerId = sorted.length === 1 || (sorted.length > 1 && sorted[0][1] > sorted[1][1]) ? sorted[0][0] : null;
+
+    if (dominantControllerId) {
+      const access = resolveNationStraitAccess({ straitId: straitDef.id, moverNationId, controllerId: dominantControllerId, nations, relations, wars });
+      if (!access.allowed) {
+        const ctrlName = nations[dominantControllerId]?.name || dominantControllerId;
+        return { allowed: false, blockedStraitId: straitDef.id, blockedStraitName: straitDef.name, reason: formatStraitBlockMessage(straitDef.name, ctrlName, access.reasonCode) };
+      }
+      crossedGates.push({ straitId: straitDef.id, straitName: straitDef.name, controllerId: dominantControllerId, baseDailyToll: straitDef.baseDailyToll });
       continue;
     }
 
-    const hostileControllerId = effectiveControllers.find((cid) =>
-      isHostileShoreController(cid)
-    );
-    if (hostileControllerId) {
-      const hostileName = nations[hostileControllerId]?.name || hostileControllerId;
-      return {
-        allowed: false,
-        blockedStraitId: straitDef.id,
-        blockedStraitName: straitDef.name,
-        reason: `Boğaz Kontrolü (${straitDef.name}): ${hostileName} kıyı kalelerini tuttuğu için donanma geçişi kapalı!`,
-      };
+    const uniqueControllers = [...shoreCounts.keys()];
+    const resolutions = uniqueControllers.map((cid) => ({
+      cid,
+      access: resolveNationStraitAccess({ straitId: straitDef.id, moverNationId, controllerId: cid, nations, relations, wars }),
+    }));
+    const friendlyPass = resolutions.find((r) => r.access.allowed && (r.access.isAllied || r.access.isVassalPair || r.access.hasMilitaryAccess || r.access.explicitRule === 'ALLOW'));
+    if (friendlyPass) {
+      crossedGates.push({ straitId: straitDef.id, straitName: straitDef.name, controllerId: friendlyPass.cid, baseDailyToll: Math.round(straitDef.baseDailyToll * 0.6) });
+      continue;
+    }
+    const blocker = resolutions.find((r) => !r.access.allowed);
+    if (blocker) {
+      const ctrlName = nations[blocker.cid]?.name || blocker.cid;
+      return { allowed: false, blockedStraitId: straitDef.id, blockedStraitName: straitDef.name, reason: formatStraitBlockMessage(straitDef.name, ctrlName, blocker.access.reasonCode) };
+    }
+    if (uniqueControllers[0]) {
+      crossedGates.push({ straitId: straitDef.id, straitName: straitDef.name, controllerId: uniqueControllers[0], baseDailyToll: Math.round(straitDef.baseDailyToll * 0.6) });
     }
   }
 
-  return { allowed: true };
+  return crossedGates.length > 0 ? { allowed: true, crossedGates } : { allowed: true };
 }
 

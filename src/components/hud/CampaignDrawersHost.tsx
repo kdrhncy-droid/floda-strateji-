@@ -247,6 +247,14 @@ export function CampaignDrawersHost({
           onRaidEnemyTradeRoutes={actions.raidEnemyTradeRoutes}
           onSiegeBombardment={actions.siegeBombardment}
           onLaunchNuclearStrike={actions.launchNuclearStrike}
+          onRelocateCapital={actions.relocateCapital}
+          onSetVassalPolicy={actions.setVassalPolicy}
+          onPacifyVassal={actions.pacifyVassal}
+          onReleaseVassal={actions.releaseVassal}
+          onSetStraitPolicy={actions.setStraitPolicy}
+          onSetStraitNationAccess={actions.setStraitNationAccess}
+          onRequestStraitPassage={actions.requestStraitPassage}
+          onRetaliateStraitBlock={actions.retaliateStraitBlock}
           tick={tick}
           gameMode={gameMode}
           campaignDifficulty={campaignDifficulty}

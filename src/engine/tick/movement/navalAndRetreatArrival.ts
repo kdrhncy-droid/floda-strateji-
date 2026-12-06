@@ -1,6 +1,7 @@
 import { ArmyMovement, Territory } from '../../../types/game';
 import { resolveSeaRegionName } from '../../simulationEngine';
 import { checkNavalStraitPassage } from '../../straitsAndTradeEngine';
+import { applyNavalStraitTransitTolls } from '../../straitTransitToll';
 import { scaleUnits } from '../../core/unitHelpers';
 import { appendOwnArmyStackToTerritory } from '../../core/separateArmiesHelpers';
 import {
@@ -51,10 +52,28 @@ export function handleNavalWaypointOrOpenSeaArrival(
         });
         if (mv.ownerId === playerNationId) {
           ctx.toasts.push(
-            `${blocker?.name || 'Boğaz kontrolü'} deniz yolunu kapattı; ordu denizde bekliyor.`
+            blocker
+              ? `${blocker.name} deniz yolunu kapattı; ordu denizde bekliyor.`
+              : strait.reason || 'Boğaz kontrolü deniz yolunu kapattı; ordu denizde bekliyor.'
           );
         }
       } else {
+        if (strait.crossedGates && strait.crossedGates.length > 0) {
+          const tollRes = applyNavalStraitTransitTolls({
+            crossedGates: strait.crossedGates,
+            moverNationId: mv.ownerId,
+            unitLabel: 'Sefer Konvoyu',
+            troopCount: mv.troops,
+            nations: ctx.nextNations,
+            relations: ctx.nextRelations,
+            wars: ctx.nextWars,
+            playerNationId,
+            writeNation: (id, nat) => ctx.writeNation(id, nat),
+          });
+          if (tollRes.toasts.length > 0) {
+            ctx.toasts.push(...tollRes.toasts);
+          }
+        }
         ctx.nextMovements.push({
           ...mv,
           fromCoords: mv.toCoords,

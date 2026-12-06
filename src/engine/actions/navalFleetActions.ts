@@ -24,6 +24,8 @@ import {
 } from '../pathfindingEngine';
 import { isAtWar } from '../core/diplomacyHelpers';
 import { resolveSeaRegionName } from '../core/combatAndNavalCalc';
+import { buildNavalRouteTransitSummary } from '../straitDiplomacyActions';
+import type { PendingStraitTransitOrder } from '../../types/economy';
 import type { EmpireSoundCue } from './empireActionTypes';
 
 export interface NavalActionPatch {
@@ -32,6 +34,7 @@ export interface NavalActionPatch {
   navalFleets?: NavalFleet[];
   selectedNavalFleetId?: string | null;
   navalFleetOrderSourceId?: string | null;
+  pendingStraitTransit?: PendingStraitTransitOrder | null;
   speed?: SpeedLevel;
   toastMessage?: string;
   soundCue?: EmpireSoundCue;
@@ -179,6 +182,7 @@ export function orderNavalFleetMoveDomain(params: {
   navalFleets: NavalFleet[];
   playerNationId: string;
   speed: SpeedLevel;
+  requireTransitConfirmation?: boolean;
 }): NavalActionPatch {
   const {
     fleetId,
@@ -192,6 +196,7 @@ export function orderNavalFleetMoveDomain(params: {
     navalFleets,
     playerNationId,
     speed,
+    requireTransitConfirmation = false,
   } = params;
 
   const fleet = navalFleets.find(
@@ -274,6 +279,39 @@ export function orderNavalFleetMoveDomain(params: {
     : seaName;
   const stats = computeFleetStats(fleet, 1);
 
+  const transitSummary = buildNavalRouteTransitSummary({
+    startCoords: fleet.coords,
+    route,
+    shipCount: stats.totalShips,
+    moverNationId: playerNationId,
+    territories,
+    nations,
+    relations,
+    wars,
+  });
+
+  if (requireTransitConfirmation && transitSummary.totalTollGold > 0) {
+    return {
+      navalFleetOrderSourceId: null,
+      pendingStraitTransit: {
+        fleetId: fleet.id,
+        fleetName: fleet.name,
+        shipCount: stats.totalShips,
+        targetCoords,
+        isTargetLand,
+        targetTerritoryId,
+        destinationLabel: destinationLabel || seaName,
+        totalTollGold: transitSummary.totalTollGold,
+        straits: transitSummary.straits,
+      },
+    };
+  }
+
+  const tollNote =
+    transitSummary.totalTollGold > 0
+      ? ` · ${transitSummary.straits.length} boğaz geçiş ücreti: ~${transitSummary.totalTollGold} Altın`
+      : '';
+
   return {
     navalFleets: navalFleets.map((f) =>
       f.id === fleet.id
@@ -289,10 +327,11 @@ export function orderNavalFleetMoveDomain(params: {
         : f
     ),
     navalFleetOrderSourceId: null,
+    pendingStraitTransit: null,
     ...(speed === 0 ? { speed: 1 as SpeedLevel } : {}),
     toastMessage: destinationLabel
-      ? `${fleet.name} (${stats.totalShips} savaş gemisi · Hız ${stats.speedMult}x) ${destinationLabel} mevkiine yelken açtı.`
-      : `${fleet.name} (${stats.totalShips} savaş gemisi · Hız ${stats.speedMult}x) ${seaName} mevkiine yelken açtı.`,
+      ? `${fleet.name} (${stats.totalShips} savaş gemisi · Hız ${stats.speedMult}x) ${destinationLabel} mevkiine yelken açtı${tollNote}.`
+      : `${fleet.name} (${stats.totalShips} savaş gemisi · Hız ${stats.speedMult}x) ${seaName} mevkiine yelken açtı${tollNote}.`,
     soundCue: 'march',
   };
 }

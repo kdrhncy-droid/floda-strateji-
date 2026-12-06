@@ -22,6 +22,9 @@ import { isAtWar } from "./diplomacyHelpers";
 import { computeCompletedRiseEraBonuses } from "./riseAndAssimilationHelpers";
 import { getUnitCompositionTotal } from "./unitHelpers";
 import { computeWeightedProvinceTechMultiplier } from "./separateArmiesHelpers";
+import { computeAdvancedBuildingsCombatDelta } from "./techBuildingsCalc";
+import { computeExtendedLegacyBonuses } from "../civilizationLegacyExtended";
+import { computeCapitalDefenseBonuses } from "../capitalRelocationEngine";
 
 export function resolveSeaRegionName(coords: [number, number]): string {
   const [lon, lat] = coords;
@@ -167,6 +170,7 @@ export function computeCombatStrength(
   if (territory?.buildings?.artilleryFoundry) {
     mult += Math.min(0.35, (territory.buildings.artilleryFoundry || 0) * 0.07);
   }
+  mult += computeAdvancedBuildingsCombatDelta(territory, isDefender).combatDelta;
 
   // Active Commander (General) bonus
   if (nation?.activeGeneralId) {
@@ -196,10 +200,13 @@ export function computeCombatStrength(
     const heavyCavShare = (comp.heavyCavalry || 0) / total;
     const siegeShare = (comp.siegeEngine || 0) / total;
     const medicShare = (comp.fieldMedic || 0) / total;
+    const commandoShare = (comp.commando || 0) / total;
+    const airDefShare = (comp.airDefenseUnit || 0) / total;
 
     const terrainKey = territory?.terrain || 'OVA';
     const isRoughTerrain =
       terrainKey === 'DAGLIK' || terrainKey === 'ORMAN';
+    const isCommandoTerrain = isRoughTerrain || terrainKey === 'METROPOL';
     const hasFortress = (territory?.buildings?.fortress || 0) > 0;
     const terrainArmorMod = !isDefender
       ? terrainMeta.armorAttackBonusPct / 100
@@ -213,7 +220,9 @@ export function computeCombatStrength(
       lightCavShare * (!isDefender ? 0.32 : 0.14) +
       heavyCavShare * (0.58 + terrainArmorMod) +
       siegeShare * (!isDefender && hasFortress ? 0.82 : 0.45) +
-      medicShare * (isDefender ? 0.2 : 0.12);
+      medicShare * (isDefender ? 0.2 : 0.12) +
+      commandoShare * (isCommandoTerrain ? 0.48 : !isDefender ? 0.36 : 0.24) +
+      airDefShare * (isDefender ? 0.54 : 0.26);
   }
 
   if (isDefender) {
@@ -229,6 +238,10 @@ export function computeCombatStrength(
     if (unlockedTechs.includes('mil_6')) mult += 0.15;
     if (isTerritoryCoastal(territory)) {
       mult += (territory?.buildings?.shipyard || 0) * 0.08;
+    }
+    const capDefense = computeCapitalDefenseBonuses(nation, territory, tick ?? 0);
+    if (capDefense.isActiveCapital) {
+      mult += capDefense.defenseBonusDelta;
     }
   }
 
@@ -299,6 +312,7 @@ export function computeArmyCombatQualityProfile(params: {
   isDefender?: boolean;
   morale?: number;
   techMultiplierOverride?: number;
+  tick?: number;
 }): ArmyCombatQualityProfile {
   const {
     nation,
@@ -307,6 +321,7 @@ export function computeArmyCombatQualityProfile(params: {
     isDefender = false,
     morale = 100,
     techMultiplierOverride,
+    tick = 0,
   } = params;
 
   if (!nation) {
@@ -445,10 +460,13 @@ export function computeArmyCombatQualityProfile(params: {
     const heavyCavShare = (comp.heavyCavalry || 0) / total;
     const siegeShare = (comp.siegeEngine || 0) / total;
     const medicShare = (comp.fieldMedic || 0) / total;
+    const commandoShare = (comp.commando || 0) / total;
+    const airDefShare = (comp.airDefenseUnit || 0) / total;
 
     const terrainKey = territory?.terrain || 'OVA';
     const isRoughTerrain =
       terrainKey === 'DAGLIK' || terrainKey === 'ORMAN';
+    const isCommandoTerrain = isRoughTerrain || terrainKey === 'METROPOL';
     const hasFortress = (territory?.buildings?.fortress || 0) > 0;
     const terrainArmorMod = !isDefender
       ? terrainMeta.armorAttackBonusPct / 100
@@ -461,13 +479,30 @@ export function computeArmyCombatQualityProfile(params: {
       lightCavShare * (!isDefender ? 0.34 : 0.15) +
       heavyCavShare * (0.62 + terrainArmorMod) +
       siegeShare * (!isDefender && hasFortress ? 0.85 : 0.48) +
-      medicShare * 0.16;
+      medicShare * 0.16 +
+      commandoShare * (isCommandoTerrain ? 0.48 : !isDefender ? 0.36 : 0.24) +
+      airDefShare * (isDefender ? 0.54 : 0.28);
 
-    // Field Medics / Logistics reduce battle casualties up to +18% (capped total at 42%)
+    // Field Medics, Air Defense Units, Air Defense Complex, and Elite Corps Legacy reduce casualties (capped at 50%)
     if (medicShare > 0) {
-      casualtyReduction = Math.min(0.42, casualtyReduction + Math.min(0.18, medicShare * 0.6));
+      casualtyReduction = Math.min(0.45, casualtyReduction + Math.min(0.18, medicShare * 0.6));
+    }
+    if (airDefShare > 0) {
+      casualtyReduction = Math.min(0.48, casualtyReduction + Math.min(0.22, airDefShare * 0.65));
     }
   }
+  const advBldCombat = computeAdvancedBuildingsCombatDelta(territory, isDefender);
+  const capDefense = isDefender
+    ? computeCapitalDefenseBonuses(nation, territory, tick)
+    : null;
+  powerBonus += advBldCombat.combatDelta + (capDefense?.defenseBonusDelta || 0);
+  casualtyReduction = Math.min(
+    0.5,
+    casualtyReduction +
+      advBldCombat.defenderCasualtyReduction +
+      (capDefense?.defenderCasualtyReduction || 0) +
+      computeExtendedLegacyBonuses(nation).casualtyReduction
+  );
 
   let combatPowerMultiplier = Math.max(0.55, 1 + powerBonus);
   const warEx = Math.max(0, Math.min(100, nation.warExhaustion || 0));

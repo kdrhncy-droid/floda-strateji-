@@ -1,15 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import {
-  Anchor,
-  Crosshair,
-  Gauge,
-  Home,
-  Navigation,
-  Shield,
-  Swords,
-  Trash2,
-  X,
-} from 'lucide-react';
+import { X } from 'lucide-react';
+import { AoH3GlyphSvg } from '../illustrations/AoH3Illustrations';
 import {
   ActiveNavalBattle,
   Nation,
@@ -178,26 +169,27 @@ export const SelectedNavalFleetBar: React.FC<SelectedNavalFleetBarProps> = ({
                 {cleanNationName(owner.name)}
               </span>
               <span className="text-sky-300 flex items-center gap-0.5">
-                <Anchor className="w-3 h-3" />
+                <AoH3GlyphSvg name="anchor" className="w-3 h-3 shrink-0" />
                 {homePortName}
               </span>
               <span className="text-rose-300 flex items-center gap-0.5">
-                <Swords className="w-3 h-3" />
+                <AoH3GlyphSvg name="sword" className="w-3 h-3 shrink-0" />
                 {Math.round(stats.attackPower)}
               </span>
               <span className="text-sky-200 flex items-center gap-0.5">
-                <Shield className="w-3 h-3" />
+                <AoH3GlyphSvg name="shield" className="w-3 h-3 shrink-0" />
                 {Math.round(stats.defensePower)}
               </span>
               <span className="text-emerald-300 flex items-center gap-0.5">
-                <Gauge className="w-3 h-3" />
+                <AoH3GlyphSvg name="speed" className="w-3 h-3 shrink-0" />
                 {stats.speedMult}x
               </span>
               <span className="text-amber-300 flex items-center gap-0.5">
-                <Crosshair className="w-3 h-3" />
+                <AoH3GlyphSvg name="pin" className="w-3 h-3 shrink-0" />
                 Abluka {stats.blockadeRadiusDeg}°
               </span>
-              <span className="text-amber-200/90">
+              <span className="text-amber-200/90 inline-flex items-center gap-0.5">
+                <AoH3GlyphSvg name="gold" className="w-3 h-3 text-[#e0b86e] shrink-0" />
                 -{stats.dailyUpkeepGold} A/g
               </span>
             </div>
@@ -267,7 +259,7 @@ export const SelectedNavalFleetBar: React.FC<SelectedNavalFleetBarProps> = ({
                 : 'bg-sky-500 hover:bg-sky-400 text-[#07131c]'
             }`}
           >
-            <Navigation className="w-3.5 h-3.5 shrink-0" />
+            <AoH3GlyphSvg name="compass" className="w-3.5 h-3.5 shrink-0" />
             <span>
               {isOrderActive ? 'Denizde Hedef Seç' : 'Denizde Sevk / Abluka Et'}
             </span>
@@ -283,7 +275,7 @@ export const SelectedNavalFleetBar: React.FC<SelectedNavalFleetBarProps> = ({
             }}
             className="min-h-[34px] px-2.5 rounded-xl bg-[#1b222c] hover:bg-[#263040] border border-[#caa15a]/40 text-[11px] font-bold text-[#f3ead7] flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Home className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+            <AoH3GlyphSvg name="anchor" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
             <span>Limana Dön</span>
           </button>
 
@@ -299,7 +291,7 @@ export const SelectedNavalFleetBar: React.FC<SelectedNavalFleetBarProps> = ({
                 : 'bg-[#1b1510] hover:bg-rose-950/60 border-rose-500/40 text-rose-300'
             }`}
           >
-            <Trash2 className="w-3.5 h-3.5 shrink-0" />
+            <AoH3GlyphSvg name="ban" className="w-3.5 h-3.5 shrink-0" />
             <span>Sök</span>
           </button>
 

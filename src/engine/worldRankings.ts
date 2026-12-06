@@ -122,6 +122,16 @@ const BUILDING_KEYS: readonly BuildingType[] = [
   'artilleryFoundry',
   'courthouse',
   'roadNetwork',
+  'powerPlant',
+  'hospital',
+  'policeStation',
+  'fusionReactor',
+  'airDefenseComplex',
+  'militaryAcademy',
+  'industrialComplex',
+  'centralBankBranch',
+  'researchCenter',
+  'diplomaticEmbassy',
 ];
 
 /**
@@ -215,12 +225,16 @@ export function computeWorldPowerRankings(
     prev.ownedCount += 1;
     prev.effectiveProvs += t.isDenseSubDistrict ? 0.15 : 1;
     prev.army += t.garrison || 0;
-    prev.gdp +=
-      t.baseGdp *
-      (1 +
-        (t.buildings.factory || 0) * 0.16 +
-        (t.buildings.capitalPalace || 0) * 0.15 +
-        (t.buildings.nationalMuseum || 0) * 0.1);
+    const facLvl = t.buildings.factory || 0;
+    const facGdpBoost =
+      facLvl <= 2 ? facLvl * 0.16 : 0.32 + (facLvl - 2) * 0.055;
+    const musLvl = t.buildings.nationalMuseum || 0;
+    const musGdpBoost =
+      musLvl <= 2 ? musLvl * 0.1 : 0.2 + (musLvl - 2) * 0.04;
+    const palLvl = t.buildings.capitalPalace || 0;
+    const palGdpBoost =
+      palLvl <= 2 ? palLvl * 0.15 : 0.3 + (palLvl - 2) * 0.06;
+    prev.gdp += t.baseGdp * (1 + facGdpBoost + palGdpBoost + musGdpBoost);
     prev.totalProvinceEconomyInvested += Math.max(0, t.economyInvested || 0);
 
     const b = t.buildings || {};
@@ -233,19 +247,26 @@ export function computeWorldPowerRankings(
       (b.school || 0) +
       (b.highSchool || 0) +
       (b.university || 0) +
-      (b.observatory || 0);
+      (b.observatory || 0) +
+      (b.researchCenter || 0);
     prev.economyBuildingLevels +=
       (b.factory || 0) +
       (b.tradeHub || 0) +
       (b.mint || 0) +
       (b.granary || 0) +
-      (b.shipyard || 0);
+      (b.shipyard || 0) +
+      (b.powerPlant || 0) +
+      (b.fusionReactor || 0) +
+      (b.industrialComplex || 0) +
+      (b.centralBankBranch || 0);
     prev.militaryBuildingLevels +=
       (b.barracks || 0) +
       (b.armyHearth || 0) +
       (b.fortress || 0) +
       (b.artilleryFoundry || 0) +
-      (b.supplyDepot || 0);
+      (b.supplyDepot || 0) +
+      (b.airDefenseComplex || 0) +
+      (b.militaryAcademy || 0);
 
     if (t.siege?.attackerId && t.siege.attackerTroops > 0) {
       ensureStat(t.siege.attackerId).army += t.siege.attackerTroops;

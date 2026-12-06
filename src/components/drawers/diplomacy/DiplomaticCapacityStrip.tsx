@@ -1,6 +1,6 @@
 import React from 'react';
-import { Coins, Handshake, ShieldCheck } from 'lucide-react';
 import type { PactCapacityLine } from '../../../engine/actions/diplomacy/pactCapacityRules';
+import { AoH3GlyphName, AoH3GlyphSvg } from '../../illustrations/AoH3Illustrations';
 
 interface DiplomaticCapacityStripProps {
   capacity: PactCapacityLine;
@@ -13,7 +13,7 @@ type StripRow = {
   label: string;
   used: number;
   max: number;
-  icon: React.ComponentType<{ className?: string }>;
+  glyph: AoH3GlyphName;
   iconClass: string;
   barClass: string;
 };
@@ -37,7 +37,7 @@ export const DiplomaticCapacityStrip: React.FC<DiplomaticCapacityStripProps> = (
       key: 'alliance',
       label: 'İttifak',
       ...capacity.alliances,
-      icon: Handshake,
+      glyph: 'handshake',
       iconClass: 'text-[#e0b86e]',
       barClass: 'bg-[#e0b86e]/85',
     },
@@ -45,7 +45,7 @@ export const DiplomaticCapacityStrip: React.FC<DiplomaticCapacityStripProps> = (
       key: 'nap',
       label: 'Saldırmazlık',
       ...capacity.nonAggression,
-      icon: ShieldCheck,
+      glyph: 'shield',
       iconClass: 'text-sky-300',
       barClass: 'bg-sky-400/80',
     },
@@ -53,7 +53,7 @@ export const DiplomaticCapacityStrip: React.FC<DiplomaticCapacityStripProps> = (
       key: 'trade',
       label: 'Ticaret',
       ...capacity.trade,
-      icon: Coins,
+      glyph: 'gold',
       iconClass: 'text-emerald-300',
       barClass: 'bg-emerald-400/80',
     },
@@ -66,7 +66,6 @@ export const DiplomaticCapacityStrip: React.FC<DiplomaticCapacityStripProps> = (
         {rows.map((row) => {
           const full = row.used >= row.max;
           const pct = row.max > 0 ? Math.min(100, Math.round((row.used / row.max) * 100)) : 0;
-          const Icon = row.icon;
           return (
             <div
               key={row.key}
@@ -78,7 +77,10 @@ export const DiplomaticCapacityStrip: React.FC<DiplomaticCapacityStripProps> = (
               }`}
             >
               <div className="flex items-center gap-1">
-                <Icon className={`h-3 w-3 shrink-0 ${full ? 'text-rose-300' : row.iconClass}`} />
+                <AoH3GlyphSvg
+                  name={row.glyph}
+                  className={`h-3 w-3 shrink-0 ${full ? 'text-rose-300' : row.iconClass}`}
+                />
                 <span className="truncate text-[8.5px] font-semibold uppercase leading-none tracking-[0.08em] text-[#9b8e78]">
                   {row.label}
                 </span>
@@ -116,10 +118,11 @@ export const DiplomaticCapacityStrip: React.FC<DiplomaticCapacityStripProps> = (
         )}
         {showUpgradeHint && (
           <span
-            className="rounded-full border border-[#caa15a]/30 bg-[#caa15a]/10 px-1.5 py-[1px] text-[8.5px] font-semibold tracking-wide text-[#e0b86e]"
+            className="inline-flex items-center gap-1 rounded-md border border-[#caa15a]/30 bg-[#caa15a]/10 px-1.5 py-[1px] text-[8.5px] font-semibold tracking-wide text-[#e0b86e]"
             title="Medeniyet Avantajları > Diplomatik Kapasite her kademede +1 ittifak ve +1 saldırmazlık hakkı verir."
           >
-            ↑ Diplomatik Kapasite
+            <AoH3GlyphSvg name="star" className="w-2.5 h-2.5 shrink-0" />
+            <span>Diplomatik Kapasite</span>
           </span>
         )}
       </div>
