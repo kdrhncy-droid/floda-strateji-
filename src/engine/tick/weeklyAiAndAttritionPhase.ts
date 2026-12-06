@@ -43,6 +43,7 @@ import {
   applyAiPopulationInvestments,
   rebalanceAiPeacetimeBudget,
 } from '../ai/aiInvestmentPriority';
+import { applyAiLoanDecision, decideAiLoanAction } from '../ai/aiLoanBehaviour';
 
 import { REBELLIONS_ENABLED } from '../rebellionSettings';
 
@@ -211,6 +212,23 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
     });
     const nextAiTreasury = econOut.nextTreasury;
 
+    // v1.7.19 — YZ kredi davranışı: savaşta hazine tükeniyorsa borçlanır,
+    // barışta hazine rahatsa borcunu kapatır. Karar saf ve test edilebilir.
+    const aiAnnualIncome = Math.round(econOut.grossWeeklyGain * 52);
+    const aiWeeklyUpkeep =
+      econOut.weeklyMilitaryUpkeep + econOut.weeklyInfrastructureUpkeep;
+    const aiLoanDecision = decideAiLoanAction(
+      { ...ai, treasury: nextAiTreasury },
+      aiAnnualIncome,
+      aiWeeklyUpkeep,
+      aiWarCount > 0
+    );
+    const aiLoanOutcome = applyAiLoanDecision(
+      { ...ai, treasury: nextAiTreasury },
+      aiLoanDecision,
+      aiAnnualIncome
+    );
+
     // Investment-based & capped monthly research parity for every AI nation
     const aiResearchProfile = calculateNationResearchProfile({
       nation: ai,
@@ -341,7 +359,11 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
       : 0;
     const aiUpdatedBase = {
       ...ai,
-      treasury: nextAiTreasury,
+      treasury: aiLoanOutcome.treasury,
+      ...(aiLoanOutcome.loans !== undefined ? { loans: aiLoanOutcome.loans } : {}),
+      ...(aiLoanOutcome.creditScore !== undefined
+        ? { creditScore: aiLoanOutcome.creditScore }
+        : {}),
       legacyPoints: nextAiLegacyPoints,
       manpower: nextAiManpower,
       researchPoints: Number(

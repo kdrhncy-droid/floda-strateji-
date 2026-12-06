@@ -16,6 +16,7 @@ import { runNavalTickPhase } from '../src/engine/tick/navalTickPhase';
 import { runCombatAndSiegeTickPhase } from '../src/engine/tick/combatAndSiegeTickPhase';
 import { runRegimentRecoveryPhase } from '../src/engine/tick/regimentRecoveryPhase';
 import { runDailyHumanEconomyAndResearchPhase } from '../src/engine/tick/dailyHumanEconomyAndResearchPhase';
+import { runDailyAiLoanServicingPhase } from '../src/engine/tick/dailyAiLoanServicingPhase';
 import { runDailyProvinceQueuesPhase } from '../src/engine/tick/dailyProvinceQueuesPhase';
 import { runWeeklyAiAndAttritionPhase } from '../src/engine/tick/weeklyAiAndAttritionPhase';
 import { runDailyDiplomacyAndAiTurnsPhase } from '../src/engine/tick/dailyDiplomacyAndAiTurnsPhase';
@@ -111,6 +112,7 @@ for (let i = 0; i < ticks; i++) {
   if (ctx.dayWrapped) {
     runRegimentRecoveryPhase(ctx);
     runDailyHumanEconomyAndResearchPhase(ctx);
+    runDailyAiLoanServicingPhase(ctx);
     runDailyProvinceQueuesPhase(ctx);
     runWeeklyAiAndAttritionPhase(ctx);
     const aiStart = performance.now();
