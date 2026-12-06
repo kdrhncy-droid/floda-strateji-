@@ -5,7 +5,7 @@ import {
   computeNationManpowerCap,
   formatGameDate,
 } from '../simulationEngine';
-import { computeNavalFleetBlockadedTerritoryIds } from '../navalFleetEngine';
+import { getNavalFleetBlockadedTerritoryIds } from '../navalBlockadeMemo';
 import { pickNextAutoResearchTech } from '../actions/techAndReformActions';
 import { getRulerModifiers } from '../dynastyAndSuccessionEngine';
 import {
@@ -30,7 +30,7 @@ export function runDailyHumanEconomyAndResearchPhase(ctx: TickContext): void {
 
   // Apply daily naval blockade unrest pressure on hostile coastal provinces blockaded by real NavalFleets
   if (ctx.nextNavalFleets.length > 0 && ctx.nextWars.length > 0) {
-    const blockadedPorts = computeNavalFleetBlockadedTerritoryIds(
+    const blockadedPorts = getNavalFleetBlockadedTerritoryIds(
       ctx.nextTerritories,
       ctx.nextWars,
       ctx.nextNavalFleets

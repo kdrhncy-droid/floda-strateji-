@@ -53,10 +53,8 @@ import {
   resolveSeaRegionName,
 } from "./core/combatAndNavalCalc";
 import { addUnitCompositions } from "./core/unitHelpers";
-import {
-  computeNationNavalUpkeep,
-  computeNavalFleetBlockadedTerritoryIds,
-} from "./navalFleetEngine";
+import { computeNationNavalUpkeep } from "./navalFleetEngine";
+import { getNavalFleetBlockadedTerritoryIds } from "./navalBlockadeMemo";
 
 export {
   adjustAggressiveExpansionGain,
@@ -483,7 +481,7 @@ export function calculateNationEconomy(
 
   const navalBlockadedSet =
     options?.navalFleets !== undefined
-      ? computeNavalFleetBlockadedTerritoryIds(
+      ? getNavalFleetBlockadedTerritoryIds(
           territories,
           wars,
           options.navalFleets

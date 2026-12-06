@@ -1,8 +1,8 @@
 # Floda Strateji — Kalan Görevler, Kod Kalitesi ve Öncelik Yol Haritası
 
 **Tarih:** 5 Aralık 2026
-**Dal:** `arena/cba5f552-floda-strateji` (HEAD: v1.7.16 — savaşta FPS ölçümü)
-**Sürüm:** `1.7.16`
+**Dal:** `arena/d3d3e340-floda-strateji` (HEAD: v1.7.17 — abluka optimizasyonu)
+**Sürüm:** `1.7.17`
 **Amaç:** "Çok fazla iş var, önceliğimiz ne olmalı?" sorusuna ölçülmüş veriyle cevap vermek ve
 konuşmada geçen **tüm** kalan işleri tek yerde toplamak. Bu belge canlıdır; iş bittikçe satır
 işaretlenir, yeni iş geldikçe buraya eklenir.
@@ -921,3 +921,56 @@ Bu, savaş sırasında kare başına yapılan 3.000+ turluk hash taramasını or
 
 ### Sıradaki adım
 Delta tabanlı harita çizimi: taban katmanın (okyanus + poligonlar + sınırlar) yalnızca kamera/işgal değişiminde değil, **katman bazında** yenilenmesi ve muharebe/savaş tonlamasının ayrı bir katmanda tutulması. Hedef: savaşta 45+ FPS.
+
+---
+
+## 26. Savaş FPS'i: 32 → 51 (v1.7.17)
+
+### Profil çıkarma
+
+v1.7.16'daki ölçüm "savaş hâli −%18 FPS" diyordu ama kök nedeni bilmiyorduk. Chrome DevTools `Profiler` protokolünü puppeteer'dan sürerek 10 saniyelik CPU profili aldım (`Profiler.setSamplingInterval: 200`). Sonuç:
+
+| Fonksiyon | Toplam örnek payı |
+| --- | --- |
+| `computeNavalFleetBlockadedTerritoryIds` | **%31,6** |
+| `addObjectDiffToProperties` (React dev build) | %4,4 |
+| `resolveFormableHighlightTerritoryIds` | %1,2 |
+| `buildPlayerTheaterContext` | %1,2 |
+
+Deniz ablukası hesabı tek başına aktif JS süresinin yarısıydı.
+
+### Neden
+
+`calculateNationEconomy` her ulus için `computeNavalFleetBlockadedTerritoryIds` çağırıyordu ve fonksiyon her çağrıda **tüm filoları tüm vilayetlerle** karşılaştırıyordu:
+
+> 128 filo × 3.153 vilayet ≈ **400.000 yineleme / çağrı**, üstelik `isAtWar` her çiftte tekrar.
+
+`territories` her tick yeni referans aldığı için kimlik tabanlı memo da tutmuyordu (ölçüm: 8 saniyede 16 hesap, 14'ü territories kimliği yüzünden ıskalama).
+
+### Çözüm (yeni dosyalar)
+
+`src/engine/navalBlockadeIndex.ts`
+1. Savaşa dâhil olmayan filoları tamamen atlar.
+2. Kıyı vilayetlerini 4°'lik ızgara hücrelerine böler (tek geçiş).
+3. Her filo için yalnızca yarıçapına düşen hücreleri tarar.
+
+`src/engine/navalBlockadeMemo.ts` — (territories, wars, fleets) kimlik üçlüsü için memo; kıyı listesi de territories başına bir kez hesaplanır.
+
+Çağrı yerleri (`calculateNationEconomy` ve günlük ekonomi fazı) memo üzerinden geçiyor; motorun orijinal fonksiyonu referans olarak korunuyor.
+
+### Sonuç (1440×900, 3 tur medyanı)
+
+| Ölçüm | v1.7.16 | v1.7.17 |
+| --- | --- | --- |
+| Sakin harita | 39,4 FPS | **54,7 FPS** |
+| Savaş (6 muharebe) | 32,3 FPS | **50,7 FPS** |
+| Savaş p95 kare | 150,0 ms | **33,3 ms** |
+| Savaş >100 ms kare | %10,3 | **%0,5** |
+| Profilde abluka payı | %31,6 | **%0,4** |
+
+Hedef 45+ FPS'ti; savaşta 50,7 FPS ile aşıldı. Tam test paketi de 482 s → **372 s** indi.
+
+### Doğrulama
+
+- `navalBlockadeIndex.test.ts` (5 test): indeksli hesap, eski referans uygulamayla **birebir aynı** kümeyi üretiyor; savaşta olmayan filo abluka üretmiyor; kıyı indeksi doğru sayıyor; memo kimlik davranışı doğru.
+- Tam paket **641/641**; `tsc` ve `check:arch` temiz (402 dosya, 166 motor dosyası).
