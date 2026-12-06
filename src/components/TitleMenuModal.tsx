@@ -340,17 +340,17 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
           </div>
 
           {/* AoH3 Framed Vertical Menu Rail (Left side on Landscape, Bottom-centered on Portrait) */}
-          <aside className="relative z-10 w-full landscape:w-[300px] sm:landscape:w-[345px] lg:landscape:w-[385px] landscape:h-full portrait:mt-auto portrait:max-w-md portrait:mx-auto p-3 sm:p-5 landscape:p-4 lg:landscape:p-7 pb-[max(0.85rem,env(safe-area-inset-bottom,0px))] flex flex-col justify-center">
-            <div className="aoh3-menu-panel rounded-xl px-4 py-4 sm:px-6 sm:py-6 landscape:max-h-full landscape:overflow-y-auto no-scrollbar flex flex-col gap-3 sm:gap-4">
+          <aside className="relative z-10 w-full landscape:w-[332px] sm:landscape:w-[360px] lg:landscape:w-[390px] landscape:h-full portrait:mt-auto portrait:max-w-md portrait:mx-auto p-3 sm:p-5 landscape:p-2.5 sm:landscape:p-4 lg:landscape:p-7 pb-[max(0.85rem,env(safe-area-inset-bottom,0px))] flex flex-col justify-center">
+            <div className="aoh3-menu-panel rounded-xl px-4 py-4 sm:px-6 sm:py-6 [@media(max-height:540px)_and_(orientation:landscape)]:px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-2.5 landscape:max-h-full landscape:overflow-hidden flex flex-col gap-3 sm:gap-4 [@media(max-height:540px)_and_(orientation:landscape)]:gap-2">
               {/* Landscape Brand Plaque (Hidden on portrait where top emblem shows) */}
-              <div className="hidden landscape:block text-center pb-2.5 border-b border-[#c89d54]/30">
+              <div className="hidden landscape:block shrink-0 text-center pb-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:pb-1.5 border-b border-[#c89d54]/30">
                 <h1
                   id="title-menu-heading"
-                  className="font-display text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-[0.14em] text-[#f5ecd9] drop-shadow"
+                  className="font-display text-2xl sm:text-3xl lg:text-4xl [@media(max-height:540px)_and_(orientation:landscape)]:text-xl font-extrabold tracking-[0.14em] text-[#f5ecd9] drop-shadow"
                 >
                   FLODA
                 </h1>
-                <div className="mt-1 flex items-center justify-center gap-2.5 text-[10px] sm:text-[11px] font-semibold tracking-[0.2em] text-[#d8b26e] uppercase">
+                <div className="mt-1 [@media(max-height:540px)_and_(orientation:landscape)]:mt-0.5 flex items-center justify-center gap-2.5 text-[10px] sm:text-[11px] font-semibold tracking-[0.2em] text-[#d8b26e] uppercase">
                   <span className="w-6 h-px bg-[#c89d54]/60" />
                   <span>{t('title.subtitle')}</span>
                   <span className="w-6 h-px bg-[#c89d54]/60" />
@@ -360,7 +360,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
               {/* AoH3 Classic Vertical Command Button Stack */}
               <nav
                 aria-label={t('title.navAria')}
-                className="flex flex-col gap-2"
+                className="flex flex-col gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:gap-1.5 landscape:flex-1 landscape:min-h-0 landscape:overflow-y-auto no-scrollbar pr-0.5"
               >
                 {hasSavedGame && mostRecentSaveMeta && (
                   <button
@@ -547,7 +547,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
               </nav>
 
               {/* Quiet Utility Footer with (i) Version & Roadmap Trigger */}
-              <div className="pt-2 border-t border-[#c89d54]/20 flex items-center justify-between gap-2 text-[11px] text-[#9e927d]">
+              <div className="shrink-0 pt-2 [@media(max-height:540px)_and_(orientation:landscape)]:pt-1.5 border-t border-[#c89d54]/20 flex items-center justify-between gap-2 text-[11px] text-[#9e927d]">
                 <button
                   type="button"
                   data-testid="open-version-info-btn"
@@ -556,16 +556,16 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                     setShowVersionModal(true);
                   }}
                   title={t('title.versionTooltip')}
-                  className="min-h-[36px] px-2.5 py-1 rounded-lg bg-[#1d1711] hover:bg-[#2a2118] border border-[#c89d54]/45 text-[#f0e6d2] inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                  className="min-h-[44px] px-3.5 py-1.5 rounded-lg bg-[#221a12] hover:bg-[#2f2418] border border-[#caa15a]/55 text-[#f5ecd9] inline-flex items-center gap-2 transition-colors cursor-pointer shrink-0 shadow-sm"
                 >
-                  <Info className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
-                  <span className="font-mono-num font-bold text-[#e0b86e]">
+                  <Info className="w-4 h-4 text-[#e0b86e] shrink-0" />
+                  <span className="font-mono-num text-xs font-bold text-[#e0b86e]">
                     v{APP_VERSION}
                   </span>
-                  <span className="text-[10.5px] text-[#c7b9a2]">{t('title.info')}</span>
+                  <span className="text-xs font-semibold text-[#e6dac4]">{t('title.info')}</span>
                 </button>
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="truncate hidden sm:inline">
+                  <span className="truncate hidden sm:inline [@media(max-height:540px)_and_(orientation:landscape)]:hidden">
                     {activeNation?.name || 'Osmanlı Devleti'}
                   </span>
                   <PWAInstallButton compact />
@@ -750,7 +750,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
           </div>
 
           {/* Clean 3-Zone Setup Header */}
-          <header className="title-menu-header sticky top-0 z-20 flex items-center justify-between gap-2 sm:gap-4 lg:gap-8 px-3 sm:px-6 py-2.5 sm:py-3 border-b border-[#c89d54]/35 bg-[#13110e]/95 backdrop-blur-md shadow-xl shrink-0">
+          <header className="title-menu-header sticky top-0 z-20 flex items-center justify-between gap-2 sm:gap-4 lg:gap-8 px-3 sm:px-6 py-2.5 sm:py-3 [@media(max-height:540px)_and_(orientation:landscape)]:py-1.5 border-b border-[#c89d54]/35 bg-[#13110e]/95 backdrop-blur-md shadow-xl shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"

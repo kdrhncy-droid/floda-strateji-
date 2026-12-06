@@ -128,24 +128,24 @@ export const SaveManagerModal: React.FC<SaveManagerModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[80] flex items-center justify-center p-2.5 sm:p-5 [@media(max-height:540px)_and_(orientation:landscape)]:p-2 bg-black/80 backdrop-blur-sm">
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="floda-saves-title"
         tabIndex={-1}
-        className="w-full max-w-2xl max-h-[90dvh] bg-[#191612] border border-[#c89d54]/45 rounded-xl shadow-2xl flex flex-col overflow-hidden text-[#f0e6d2]"
+        className="w-full max-w-2xl [@media(max-height:540px)_and_(orientation:landscape)]:max-w-4xl max-h-[90dvh] [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[94dvh] bg-[#191612] border border-[#c89d54]/45 rounded-xl shadow-2xl flex flex-col overflow-hidden text-[#f0e6d2]"
       >
-        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-[#c89d54]/30 bg-[#13110e] shrink-0">
+        <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-2 border-b border-[#c89d54]/30 bg-[#13110e] shrink-0">
           <div className="min-w-0">
             <h2
               id="floda-saves-title"
-              className="font-display text-base sm:text-lg font-bold text-[#f0e6d2]"
+              className="font-display text-base sm:text-lg [@media(max-height:540px)_and_(orientation:landscape)]:text-sm font-bold text-[#f0e6d2] truncate"
             >
               Kayıt Merkezi ve Sefer Arşivi
             </h2>
-            <p className="text-xs text-[#b2a58f]">
+            <p className="text-xs text-[#b2a58f] [@media(max-height:540px)_and_(orientation:landscape)]:hidden">
               Sürüm korumalı kayıt şeması (v{SAVE_SCHEMA_VERSION}), otomatik geri dönüş yedeği ve .JSON dışa/içe aktarma
             </p>
           </div>
@@ -153,13 +153,13 @@ export const SaveManagerModal: React.FC<SaveManagerModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Kayıt merkezini kapat"
-            className="min-w-[44px] min-h-[44px] rounded-lg bg-[#231f1a] hover:bg-[#2d2720] border border-[#c89d54]/30 flex items-center justify-center text-[#cfc3ae] hover:text-[#f0e6d2] shrink-0 cursor-pointer"
+            className="min-w-[44px] min-h-[44px] rounded-lg bg-[#231f1a] hover:bg-[#2d2720] border border-[#c89d54]/35 flex items-center justify-center text-[#e6dac4] hover:text-[#f0e6d2] shrink-0 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-4 sm:p-5 overflow-y-auto space-y-3.5 flex-1">
+        <div className="p-4 sm:p-5 [@media(max-height:540px)_and_(orientation:landscape)]:p-3.5 overflow-y-auto space-y-3.5 flex-1 min-h-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs text-[#cfc3ae]">
               <ShieldCheck className="w-4 h-4 text-[#6eb887] shrink-0" />
@@ -176,7 +176,7 @@ export const SaveManagerModal: React.FC<SaveManagerModalProps> = ({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="aoh3-menu-btn min-h-[42px] px-3.5 py-2 rounded-lg text-[#e0bc78] text-xs font-semibold flex items-center gap-2 whitespace-nowrap cursor-pointer"
+              className="aoh3-menu-btn min-h-[44px] px-3.5 py-2 rounded-lg text-[#e0bc78] text-xs font-semibold flex items-center gap-2 whitespace-nowrap cursor-pointer"
             >
               <Upload className="w-4 h-4 shrink-0" />
               <span>.JSON Yedek İçe Aktar</span>
@@ -267,7 +267,7 @@ export const SaveManagerModal: React.FC<SaveManagerModalProps> = ({
                         <button
                           type="button"
                           onClick={() => handleLoad(def.id)}
-                          className="aoh3-menu-btn-primary min-h-[40px] px-3.5 py-1.5 rounded-lg font-bold text-xs flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                          className="aoh3-menu-btn-primary min-h-[44px] px-3.5 py-1.5 rounded-lg font-bold text-xs flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                         >
                           <Play className="w-3.5 h-3.5 fill-current" />
                           <span>Yükle</span>
@@ -289,7 +289,7 @@ export const SaveManagerModal: React.FC<SaveManagerModalProps> = ({
                               }}
                               aria-label={`${def.title} timelapse izle`}
                               title="Sefer Zaman Çizelgesi (Timelapse)"
-                              className="aoh3-menu-btn min-h-[40px] px-2.5 py-1.5 rounded-lg text-[#e0bc78] text-xs font-semibold flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                              className="aoh3-menu-btn min-h-[44px] px-3 py-1.5 rounded-lg text-[#e0bc78] text-xs font-semibold flex items-center gap-1 whitespace-nowrap cursor-pointer"
                             >
                               <Film className="w-3.5 h-3.5" />
                               <span>İzle</span>
@@ -302,7 +302,7 @@ export const SaveManagerModal: React.FC<SaveManagerModalProps> = ({
                             type="button"
                             onClick={() => handleRollback(def.id)}
                             title={`Önceki kayda geri dön: ${rollbackMeta.nationName} (${rollbackMeta.gameDateStr})`}
-                            className="aoh3-menu-btn min-h-[40px] px-2.5 py-1.5 rounded-lg text-[#e0bc78] text-xs font-semibold flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                            className="aoh3-menu-btn min-h-[44px] px-3 py-1.5 rounded-lg text-[#e0bc78] text-xs font-semibold flex items-center gap-1 whitespace-nowrap cursor-pointer"
                           >
                             <History className="w-3.5 h-3.5" />
                             <span>Önceki</span>
@@ -314,7 +314,7 @@ export const SaveManagerModal: React.FC<SaveManagerModalProps> = ({
                           onClick={() => handleExport(def.id)}
                           aria-label={`${def.title} JSON yedeğini indir`}
                           title="JSON Yedeği İndir"
-                          className="min-w-[40px] min-h-[40px] rounded-lg bg-[#231f1a] hover:bg-[#2d2720] border border-[#3a3228] flex items-center justify-center text-[#7ab3cf] cursor-pointer"
+                          className="min-w-[44px] min-h-[44px] rounded-lg bg-[#231f1a] hover:bg-[#2d2720] border border-[#3a3228] flex items-center justify-center text-[#7ab3cf] cursor-pointer"
                         >
                           <Download className="w-4 h-4" />
                         </button>
@@ -324,7 +324,7 @@ export const SaveManagerModal: React.FC<SaveManagerModalProps> = ({
                           onClick={() => handleDelete(def.id)}
                           aria-label={`${def.title} kaydını sil`}
                           title="Kaydı Sil"
-                          className="min-w-[40px] min-h-[40px] rounded-lg bg-[#231f1a] hover:bg-[#421e1e] border border-[#3a3228] hover:border-[#982f2f] flex items-center justify-center text-[#a89b86] hover:text-[#e89999] cursor-pointer"
+                          className="min-w-[44px] min-h-[44px] rounded-lg bg-[#231f1a] hover:bg-[#421e1e] border border-[#3a3228] hover:border-[#982f2f] flex items-center justify-center text-[#a89b86] hover:text-[#e89999] cursor-pointer"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>

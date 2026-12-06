@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: floda-strategy
+    runtime: node
+    plan: free
+    buildCommand: bun install --no-frozen-lockfile && bun run build
+    startCommand: NODE_ENV=production bun run start
+    healthCheckPath: /api/health

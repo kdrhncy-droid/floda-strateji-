@@ -190,29 +190,29 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[80] flex items-center justify-center p-2.5 sm:p-5 [@media(max-height:540px)_and_(orientation:landscape)]:p-2 bg-black/80 backdrop-blur-sm">
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="floda-feedback-title"
         tabIndex={-1}
-        className="w-full max-w-2xl max-h-[90dvh] bg-[#191612] border border-[#c89d54]/45 rounded-xl shadow-2xl flex flex-col overflow-hidden text-[#f0e6d2]"
+        className="w-full max-w-2xl [@media(max-height:540px)_and_(orientation:landscape)]:max-w-4xl max-h-[90dvh] [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[94dvh] bg-[#191612] border border-[#c89d54]/45 rounded-xl shadow-2xl flex flex-col overflow-hidden text-[#f0e6d2]"
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-[#c89d54]/30 bg-[#13110e] shrink-0">
+        <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-2 border-b border-[#c89d54]/30 bg-[#13110e] shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-lg bg-[#c89d54]/15 border border-[#c89d54]/40 flex items-center justify-center text-[#e0bc78] shrink-0">
+            <div className="w-10 h-10 [@media(max-height:540px)_and_(orientation:landscape)]:w-8 [@media(max-height:540px)_and_(orientation:landscape)]:h-8 rounded-lg bg-[#c89d54]/15 border border-[#c89d54]/40 flex items-center justify-center text-[#e0bc78] shrink-0">
               <MessageSquareWarning className="w-5 h-5" />
             </div>
             <div className="min-w-0">
               <h2
                 id="floda-feedback-title"
-                className="font-display text-base sm:text-lg font-bold text-[#f0e6d2] truncate"
+                className="font-display text-base sm:text-lg [@media(max-height:540px)_and_(orientation:landscape)]:text-sm font-bold text-[#f0e6d2] truncate"
               >
                 Geliştirme Önerisi ve Şikayet
               </h2>
-              <p className="text-xs text-[#b2a58f]">
+              <p className="text-xs text-[#b2a58f] [@media(max-height:540px)_and_(orientation:landscape)]:hidden">
                 Çevrimdışı taslak kaydet, metni tek tıkla kopyala veya e-posta ile gönder
               </p>
             </div>
@@ -221,14 +221,14 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Geri bildirim penceresini kapat"
-            className="min-w-[44px] min-h-[44px] rounded-lg bg-[#231f1a] hover:bg-[#2d2720] border border-[#c89d54]/30 flex items-center justify-center text-[#cfc3ae] hover:text-[#f0e6d2] shrink-0 cursor-pointer"
+            className="min-w-[44px] min-h-[44px] rounded-lg bg-[#231f1a] hover:bg-[#2d2720] border border-[#c89d54]/35 flex items-center justify-center text-[#e6dac4] hover:text-[#f0e6d2] shrink-0 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Scrollable Body */}
-        <div className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
+        <div className="p-4 sm:p-5 [@media(max-height:540px)_and_(orientation:landscape)]:p-3.5 overflow-y-auto space-y-3.5 sm:space-y-4 flex-1 min-h-0">
           {/* Category Selection */}
           <div className="space-y-2">
             <label className="block text-xs font-semibold text-[#e0bc78]">
@@ -246,7 +246,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
                       sound.playClick();
                       setCategory(cat.id);
                     }}
-                    className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
+                    className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
                       active
                         ? 'bg-[#c89d54] text-[#110f0d] border-[#e0bc78] font-bold'
                         : 'bg-[#211d18] text-[#cfc3ae] border-[#3a3228] hover:border-[#7a5e2f] hover:text-[#f0e6d2]'
@@ -297,7 +297,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
                 if (errorMsg) setErrorMsg(null);
               }}
               placeholder={currentCategory.placeholder}
-              className="w-full p-3.5 rounded-lg bg-[#14110e] border border-[#3a3228] text-sm text-[#f0e6d2] placeholder:text-[#7f7463] focus:outline-none focus:border-[#c89d54] resize-y min-h-[104px]"
+              className="w-full p-3.5 rounded-lg bg-[#14110e] border border-[#3a3228] text-sm text-[#f0e6d2] placeholder:text-[#7f7463] focus:outline-none focus:border-[#c89d54] resize-y min-h-[104px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[72px]"
             />
           </div>
 
@@ -420,7 +420,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
                         type="button"
                         onClick={() => handleDeleteDraft(draft.id)}
                         aria-label={`"${draft.subject}" taslağını sil`}
-                        className="min-w-[40px] min-h-[40px] rounded-lg bg-[#231f1a] hover:bg-[#421e1e] border border-[#3a3228] hover:border-[#982f2f] flex items-center justify-center text-[#a89b86] hover:text-[#e89999] shrink-0 cursor-pointer"
+                        className="min-w-[44px] min-h-[44px] rounded-lg bg-[#231f1a] hover:bg-[#421e1e] border border-[#3a3228] hover:border-[#982f2f] flex items-center justify-center text-[#a89b86] hover:text-[#e89999] shrink-0 cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>

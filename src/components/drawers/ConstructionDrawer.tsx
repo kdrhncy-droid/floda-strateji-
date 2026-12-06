@@ -954,17 +954,17 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                       sound.playClick();
                       setExpandedInfoId((prev) => (prev === item.id ? null : item.id));
                     }}
-                    className={`absolute top-2 right-2 z-30 w-7 h-7 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
+                    className={`absolute top-1.5 right-1.5 z-30 w-9 h-9 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
                       isInfoOpen
                         ? 'bg-[#caa15a] border-[#f6d98e] text-[#14100c]'
-                        : 'bg-black/70 border-[#caa15a]/45 text-[#e0b86e] hover:text-white'
+                        : 'bg-black/75 border-[#caa15a]/50 text-[#e0b86e] hover:text-white'
                     }`}
                   >
-                    <Info className="w-3.5 h-3.5" />
+                    <Info className="w-4 h-4" />
                   </button>
 
                   {isInfoOpen && (
-                    <div data-testid={`construction-info-${item.id}`} className="px-3 py-2 border-t border-[#caa15a]/25 bg-[#100d09] text-[11px] text-[#d4c7b0] leading-snug space-y-1.5">
+                    <div data-testid={`construction-info-${item.id}`} className="px-3 py-2.5 border-t border-[#caa15a]/25 bg-[#100d09] text-xs text-[#e6dcc9] leading-relaxed space-y-1.5">
                       <p><strong className="text-[#f3ead7]">Ne işe yarar: </strong>{item.description}</p>
                       {item.kind === 'BUILDING' && (
                         <>

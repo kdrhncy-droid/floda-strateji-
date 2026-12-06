@@ -239,7 +239,7 @@ export const TimelapseArchiveModal: React.FC<TimelapseArchiveModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[85] flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-sm"
+      className="fixed inset-0 z-[85] flex items-center justify-center p-2.5 sm:p-5 [@media(max-height:540px)_and_(orientation:landscape)]:p-2 bg-black/80 backdrop-blur-sm"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           sound.playClick();
@@ -253,22 +253,22 @@ export const TimelapseArchiveModal: React.FC<TimelapseArchiveModalProps> = ({
         aria-modal="true"
         aria-labelledby="floda-timelapse-archive-title"
         tabIndex={-1}
-        className="w-full max-w-2xl max-h-[90dvh] bg-[#191612] border border-[#c89d54]/45 rounded-xl shadow-2xl flex flex-col overflow-hidden text-[#f0e6d2]"
+        className="w-full max-w-2xl [@media(max-height:540px)_and_(orientation:landscape)]:max-w-4xl max-h-[90dvh] [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[94dvh] bg-[#191612] border border-[#c89d54]/45 rounded-xl shadow-2xl flex flex-col overflow-hidden text-[#f0e6d2]"
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-[#c89d54]/30 bg-[#13110e] shrink-0">
+        <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-2 border-b border-[#c89d54]/30 bg-[#13110e] shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-lg bg-[#231d15] border border-[#c89d54]/45 flex items-center justify-center text-[#e0bc78] shrink-0">
+            <div className="w-10 h-10 [@media(max-height:540px)_and_(orientation:landscape)]:w-8 [@media(max-height:540px)_and_(orientation:landscape)]:h-8 rounded-lg bg-[#231d15] border border-[#c89d54]/45 flex items-center justify-center text-[#e0bc78] shrink-0">
               <Film className="w-5 h-5" />
             </div>
             <div className="min-w-0">
               <h2
                 id="floda-timelapse-archive-title"
-                className="font-display text-base sm:text-lg font-bold text-[#f0e6d2] truncate"
+                className="font-display text-base sm:text-lg [@media(max-height:540px)_and_(orientation:landscape)]:text-sm font-bold text-[#f0e6d2] truncate"
               >
                 Sefer Zaman Çizelgesi Arşivi
               </h2>
-              <p className="text-xs text-[#b2a58f] truncate">
+              <p className="text-xs text-[#b2a58f] truncate [@media(max-height:540px)_and_(orientation:landscape)]:hidden">
                 Çevrimdışı IndexedDB arşivi · Kaydet, adlandır, sil ve haritada tekrar izle
               </p>
             </div>
@@ -278,14 +278,14 @@ export const TimelapseArchiveModal: React.FC<TimelapseArchiveModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Timelapse arşivini kapat"
-            className="min-w-[44px] min-h-[44px] rounded-lg bg-[#231f1a] hover:bg-[#2d2720] border border-[#c89d54]/30 flex items-center justify-center text-[#cfc3ae] hover:text-[#f0e6d2] shrink-0 cursor-pointer"
+            className="min-w-[44px] min-h-[44px] rounded-lg bg-[#231f1a] hover:bg-[#2d2720] border border-[#c89d54]/35 flex items-center justify-center text-[#e6dac4] hover:text-[#f0e6d2] shrink-0 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
+        <div className="p-4 sm:p-5 [@media(max-height:540px)_and_(orientation:landscape)]:p-3.5 overflow-y-auto space-y-4 flex-1 min-h-0">
           {/* Toolbar: Offline note + JSON Import */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs text-[#cfc3ae]">

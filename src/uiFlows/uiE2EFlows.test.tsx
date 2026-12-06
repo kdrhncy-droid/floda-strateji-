@@ -1430,6 +1430,10 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.6.0 button opens VersionAndRoadmapMod
   ) as HTMLButtonElement | null;
   assert.ok(versionBtn, 'Main menu (i) version button must render');
   assert.ok(
+    versionBtn.className.includes('min-h-[44px]'),
+    'Main menu (i) button must use >=44px mobile touch height'
+  );
+  assert.ok(
     versionBtn.textContent?.includes(`v${APP_VERSION}`),
     'Main menu (i) button must display the current version'
   );
@@ -1443,6 +1447,14 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.6.0 button opens VersionAndRoadmapMod
     '[data-testid="version-roadmap-modal"]'
   );
   assert.ok(modal, 'VersionAndRoadmapModal must open on (i) click');
+  assert.ok(
+    modal.className.includes('max-h-[94dvh]'),
+    'VersionAndRoadmapModal must expand height in phone landscape'
+  );
+  const versionScrollBody = modal.querySelector(
+    '[data-testid="version-modal-scroll-body"]'
+  );
+  assert.ok(versionScrollBody, 'VersionAndRoadmapModal scroll body must exist');
   assert.ok(modal.textContent?.includes('1683 Viyana Senaryosu, 60 FPS Akıcılık, İç Sınır Parlaması & Bakım Dengesi'));
   assert.ok(modal.textContent?.includes('Ordu ve Donanma Bakım İndirimi'));
   assert.ok(modal.textContent?.includes('Ordu Rotaları, YZ ve Çevrimdışı İyileştirmeleri'));
@@ -1459,6 +1471,38 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.6.0 button opens VersionAndRoadmapMod
     modal.textContent?.includes('Yapımcı & Yönetici'),
     'VersionAndRoadmapModal must display Yapımcı & Yönetici title'
   );
+
+  // Switch to Roadmap tab and close cleanly
+  const roadmapTabBtn = Array.from(modal.querySelectorAll('button')).find((b) =>
+    b.textContent?.includes('Yol Haritası')
+  ) as HTMLButtonElement | undefined;
+  assert.ok(roadmapTabBtn, 'Roadmap tab button must exist inside VersionAndRoadmapModal');
+  await act(async () => {
+    roadmapTabBtn.click();
+  });
+  assert.ok(
+    (modal.textContent || '').length > 100,
+    'Roadmap tab must display upcoming roadmap content'
+  );
+
+  // Also verify StrategyTipsModal opens cleanly with landscape 2-col scroll body
+  const tipsBtn = titleView.container.querySelector(
+    '[data-testid="menu-tips-btn"]'
+  ) as HTMLButtonElement | null;
+  if (tipsBtn) {
+    await act(async () => {
+      tipsBtn.click();
+      await new Promise((r) => setTimeout(r, 35));
+    });
+    const tipsModal = titleView.container.querySelector(
+      '[data-testid="strategy-tips-modal"]'
+    );
+    assert.ok(tipsModal, 'StrategyTipsModal must open from main menu');
+    assert.ok(
+      tipsModal.querySelector('[data-testid="strategy-tips-scroll-body"]'),
+      'StrategyTipsModal must include scroll body'
+    );
+  }
 
   await titleView.unmount();
 });

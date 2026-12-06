@@ -10,7 +10,8 @@ import {
 } from './src/server/multiplayerRoomManager';
 
 const PORT = Number(process.env.PORT || 3000);
-const IS_PROD = process.env.NODE_ENV === 'production';
+const IS_PROD =
+  process.env.NODE_ENV === 'production' || process.env.RENDER === 'true';
 const MAX_WS_PAYLOAD_BYTES = 64 * 1024;
 const HEARTBEAT_INTERVAL_MS = 45_000;
 

@@ -137,13 +137,13 @@ export const TechAdvantageCard: React.FC<TechAdvantageCardProps> = ({
               aria-expanded={isInfoOpen}
               title={`${adv.description} (${adv.perTierSummary})`}
               onClick={onToggleInfo}
-              className={`flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-md border transition-colors ${
+              className={`flex h-8 w-8 [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition-colors ${
                 isInfoOpen
                   ? 'border-[#e0b86e] bg-[#caa15a]/25 text-[#faf3e3]'
-                  : 'border-[#caa15a]/25 bg-[#0f0c09] text-[#a5967e] hover:text-[#e0b86e]'
+                  : 'border-[#caa15a]/35 bg-[#0f0c09] text-[#c7b9a2] hover:text-[#e0b86e]'
               }`}
             >
-              <AoH3GlyphSvg name="book" className="h-3 w-3" />
+              <AoH3GlyphSvg name="book" className="h-3.5 w-3.5" />
             </button>
           </div>
 
@@ -211,7 +211,7 @@ export const TechAdvantageCard: React.FC<TechAdvantageCardProps> = ({
       </div>
 
       {isInfoOpen && (
-        <p className="relative border-t border-[#caa15a]/15 bg-[#0b0806] px-2.5 py-1.5 text-[10.5px] leading-snug text-[#cbbda4]">
+        <p className="relative border-t border-[#caa15a]/20 bg-[#0b0806] px-3 py-2 text-xs leading-relaxed text-[#e6dcc9]">
           {adv.description}{' '}
           <strong className="font-mono-num" style={{ color: accent.text }}>
             ({adv.perTierSummary})

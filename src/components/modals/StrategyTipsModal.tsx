@@ -55,7 +55,7 @@ export const StrategyTipsModal: React.FC<StrategyTipsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-sm"
+      className="fixed inset-0 z-[80] flex items-center justify-center p-2.5 sm:p-5 [@media(max-height:540px)_and_(orientation:landscape)]:p-2 bg-black/75 backdrop-blur-sm"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           sound.playClick();
@@ -69,20 +69,21 @@ export const StrategyTipsModal: React.FC<StrategyTipsModalProps> = ({
         aria-modal="true"
         aria-labelledby="tips-modal-title"
         tabIndex={-1}
-        className="w-full max-w-2xl max-h-[88dvh] flex flex-col rounded-xl bg-[#191612] border border-[#c89d54]/45 shadow-2xl overflow-hidden text-[#f0e6d2]"
+        data-testid="strategy-tips-modal"
+        className="w-full max-w-2xl [@media(max-height:540px)_and_(orientation:landscape)]:max-w-4xl max-h-[88dvh] [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[94dvh] flex flex-col rounded-xl bg-[#191612] border border-[#c89d54]/45 shadow-2xl overflow-hidden text-[#f0e6d2]"
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 bg-[#13110e] border-b border-[#c89d54]/30 shrink-0">
+        <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-2 bg-[#13110e] border-b border-[#c89d54]/30 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <BookOpen className="w-5 h-5 text-[#c89d54] shrink-0" />
             <div className="min-w-0">
               <h2
                 id="tips-modal-title"
-                className="font-display text-base sm:text-lg font-bold text-[#f0e6d2] truncate"
+                className="font-display text-base sm:text-lg [@media(max-height:540px)_and_(orientation:landscape)]:text-sm font-bold text-[#f0e6d2] truncate"
               >
                 İpuçları ve Strateji Rehberi
               </h2>
-              <p className="text-[11px] text-[#b2a58f] truncate">
+              <p className="text-[11px] text-[#b2a58f] truncate [@media(max-height:540px)_and_(orientation:landscape)]:hidden">
                 Sefer sanatı, diplomasi dengesi ve temel kontroller
               </p>
             </div>
@@ -95,21 +96,21 @@ export const StrategyTipsModal: React.FC<StrategyTipsModalProps> = ({
               onClose();
             }}
             aria-label="Rehberi kapat"
-            className="w-10 h-10 rounded-lg bg-[#231f1a] hover:bg-[#2d2720] border border-[#c89d54]/30 text-[#cfc3ae] hover:text-[#f0e6d2] flex items-center justify-center shrink-0 cursor-pointer"
+            className="min-w-[44px] min-h-[44px] rounded-lg bg-[#231f1a] hover:bg-[#2d2720] border border-[#c89d54]/35 text-[#e6dac4] hover:text-[#f0e6d2] flex items-center justify-center shrink-0 cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Tab Bar */}
-        <div className="px-4 sm:px-5 pt-3 pb-2 bg-[#161310] border-b border-[#3a3228] flex items-center gap-2 shrink-0">
+        <div className="px-4 sm:px-5 pt-3 pb-2 [@media(max-height:540px)_and_(orientation:landscape)]:px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1.5 bg-[#161310] border-b border-[#3a3228] flex items-center gap-2 shrink-0 overflow-x-auto no-scrollbar">
           <button
             type="button"
             onClick={() => {
               sound.playClick();
               setActiveTab('TIPS');
             }}
-            className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+            className={`min-h-[44px] px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'TIPS'
                 ? 'bg-[#c89d54] text-[#110f0d] font-bold'
                 : 'bg-[#231f1a] text-[#cfc3ae] border border-[#3d352a] hover:text-[#f0e6d2]'
@@ -125,7 +126,7 @@ export const StrategyTipsModal: React.FC<StrategyTipsModalProps> = ({
               sound.playClick();
               setActiveTab('CONTROLS');
             }}
-            className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+            className={`min-h-[44px] px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'CONTROLS'
                 ? 'bg-[#c89d54] text-[#110f0d] font-bold'
                 : 'bg-[#231f1a] text-[#cfc3ae] border border-[#3d352a] hover:text-[#f0e6d2]'
@@ -137,15 +138,18 @@ export const StrategyTipsModal: React.FC<StrategyTipsModalProps> = ({
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-2.5">
+        <div
+          data-testid="strategy-tips-scroll-body"
+          className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 [@media(max-height:540px)_and_(orientation:landscape)]:p-3.5"
+        >
           {activeTab === 'TIPS' ? (
-            <>
-              <div className="p-3.5 rounded-lg bg-[#241c13] border border-[#c89d54]/45 flex flex-wrap items-center justify-between gap-2.5">
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-[#e0bc78]">
+            <div className="grid grid-cols-1 [@media(orientation:landscape)]:grid-cols-2 gap-2.5">
+              <div className="[@media(orientation:landscape)]:col-span-2 p-3.5 rounded-lg bg-[#241c13] border border-[#c89d54]/45 flex flex-wrap items-center justify-between gap-2.5">
+                <div className="min-w-0 flex-1">
+                  <div className="text-[13px] font-bold text-[#e0bc78]">
                     5 Adımlı Etkileşimli Başlangıç Rehberi
                   </div>
-                  <p className="text-[11px] text-[#d6cbb8] mt-0.5">
+                  <p className="text-xs text-[#e0d5c0] mt-0.5 leading-relaxed">
                     Sefere girdiğinde sırayla eyalet, ekonomi, ordu, yürüyüş ve diplomasi adımlarını ödüllü olarak gösterir.
                   </p>
                 </div>
@@ -157,42 +161,44 @@ export const StrategyTipsModal: React.FC<StrategyTipsModalProps> = ({
                     resetAllTutorialProgress();
                     setTutorialResetDone(true);
                   }}
-                  className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#c89d54] hover:bg-[#d8b26e] text-[#110f0d] text-xs font-bold cursor-pointer shrink-0"
+                  className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#c89d54] hover:bg-[#d8b26e] text-[#110f0d] text-xs font-bold whitespace-nowrap cursor-pointer shrink-0"
                 >
                   {tutorialResetDone ? 'Rehber Etkinleştirildi' : 'Rehberi Etkinleştir'}
                 </button>
               </div>
               {STRATEGY_LOADING_TIPS.map((tip, idx) => (
-              <article
-                key={tip.title}
-                className="p-3.5 rounded-lg bg-[#211d18] border border-[#3a3228] space-y-1"
-              >
-                <div className="flex items-center gap-2 text-xs font-bold text-[#e0bc78]">
-                  <span className="font-mono-num tabular-nums text-[#9e927d]">
-                    {String(idx + 1).padStart(2, '0')}.
-                  </span>
-                  <span>{tip.title}</span>
-                </div>
-                <p className="text-xs sm:text-[13px] text-[#d6cbb8] leading-relaxed">
-                  {tip.body}
-                </p>
-              </article>
-            ))}
-            </>
+                <article
+                  key={tip.title}
+                  className="p-3.5 rounded-lg bg-[#211d18] border border-[#3a3228] space-y-1.5"
+                >
+                  <div className="flex items-center gap-2 text-[13px] font-bold text-[#e0bc78]">
+                    <span className="font-mono-num tabular-nums text-[#9e927d]">
+                      {String(idx + 1).padStart(2, '0')}.
+                    </span>
+                    <span>{tip.title}</span>
+                  </div>
+                  <p className="text-[13px] text-[#e6dcc9] leading-relaxed">
+                    {tip.body}
+                  </p>
+                </article>
+              ))}
+            </div>
           ) : (
-            CONTROL_GUIDES.map((item) => (
-              <article
-                key={item.key}
-                className="p-3.5 rounded-lg bg-[#211d18] border border-[#3a3228] space-y-1"
-              >
-                <div className="text-xs font-bold text-[#e0bc78]">
-                  {item.key}
-                </div>
-                <p className="text-xs sm:text-[13px] text-[#d6cbb8] leading-relaxed">
-                  {item.detail}
-                </p>
-              </article>
-            ))
+            <div className="grid grid-cols-1 [@media(orientation:landscape)]:grid-cols-2 gap-2.5">
+              {CONTROL_GUIDES.map((item) => (
+                <article
+                  key={item.key}
+                  className="p-3.5 rounded-lg bg-[#211d18] border border-[#3a3228] space-y-1.5"
+                >
+                  <div className="text-[13px] font-bold text-[#e0bc78]">
+                    {item.key}
+                  </div>
+                  <p className="text-[13px] text-[#e6dcc9] leading-relaxed">
+                    {item.detail}
+                  </p>
+                </article>
+              ))}
+            </div>
           )}
         </div>
       </div>

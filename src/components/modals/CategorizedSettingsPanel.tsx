@@ -130,7 +130,7 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
                   sound.playClick();
                   onUpdateSettings({ language: langOpt.id });
                 }}
-                className={`min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                className={`min-h-[42px] px-3 py-1.5 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                   active
                     ? 'bg-[#c89d54] text-[#110f0d] border-[#e0bc78]'
                     : 'bg-[#1c1814] border-[#342d24] text-[#cfc3ae] hover:border-[#7a5e2f]'
@@ -148,7 +148,7 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
       <div
         role="tablist"
         aria-label={t('settings.categoriesAria')}
-        className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-0.5 px-0.5"
+        className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 -mx-0.5 px-0.5"
       >
         {CATEGORY_TABS.map((tab) => {
           const Icon = tab.icon;
@@ -164,7 +164,7 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
                 sound.playClick();
                 setActiveCategory(tab.id);
               }}
-              className={`min-h-[42px] px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              className={`min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 active
                   ? 'bg-[#c89d54] text-[#110f0d] border-[#e0bc78]'
                   : 'bg-[#211d18] text-[#cfc3ae] border-[#3a3228] hover:border-[#7a5e2f] hover:text-[#f0e6d2]'

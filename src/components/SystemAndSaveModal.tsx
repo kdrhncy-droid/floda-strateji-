@@ -157,7 +157,7 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 [@media(max-height:540px)_and_(orientation:landscape)]:p-2 bg-black/80 backdrop-blur-md"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           sound.playClick();
@@ -171,19 +171,19 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
         aria-modal="true"
         aria-labelledby="system-settings-title"
         tabIndex={-1}
-        className="w-full max-w-2xl max-h-[90dvh] bg-[#191612] border border-[#c89d54]/45 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[#f0e6d2]"
+        className="w-full max-w-2xl [@media(max-height:540px)_and_(orientation:landscape)]:max-w-4xl max-h-[90dvh] [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[94dvh] bg-[#191612] border border-[#c89d54]/45 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[#f0e6d2]"
       >
         {/* Modal Header with Tab Switcher */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-[#c89d54]/30 bg-[#13110e] shrink-0">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 px-4 sm:px-5 py-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-2 border-b border-[#c89d54]/30 bg-[#13110e] shrink-0">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <h2
                 id="system-settings-title"
-                className="font-display text-base sm:text-lg font-bold text-[#f0e6d2] truncate"
+                className="font-display text-base sm:text-lg [@media(max-height:540px)_and_(orientation:landscape)]:text-sm font-bold text-[#f0e6d2] truncate"
               >
                 {t('system.title')}
               </h2>
-              <p className="text-[11px] text-[#b2a58f] truncate">
+              <p className="text-[11px] text-[#b2a58f] truncate [@media(max-height:540px)_and_(orientation:landscape)]:hidden">
                 {t('system.subtitle')}
               </p>
             </div>
@@ -191,7 +191,7 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label={t('system.closeAria')}
-              className="sm:hidden min-w-[42px] min-h-[42px] rounded-xl bg-[#231f1a] hover:bg-[#2d2720] border border-[#c89d54]/30 flex items-center justify-center text-[#cfc3ae] shrink-0 cursor-pointer"
+              className="sm:hidden min-w-[44px] min-h-[44px] rounded-xl bg-[#231f1a] hover:bg-[#2d2720] border border-[#c89d54]/35 flex items-center justify-center text-[#e6dac4] shrink-0 cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -205,7 +205,7 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
                   sound.playClick();
                   setModalTab('SETTINGS');
                 }}
-                className={`flex-1 sm:flex-initial min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+                className={`flex-1 sm:flex-initial min-h-[42px] px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
                   modalTab === 'SETTINGS'
                     ? 'bg-[#c89d54] text-[#110f0d]'
                     : 'text-[#cfc3ae] hover:text-[#f0e6d2]'
@@ -221,7 +221,7 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
                   refreshSlots();
                   setModalTab('SAVES');
                 }}
-                className={`flex-1 sm:flex-initial min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+                className={`flex-1 sm:flex-initial min-h-[42px] px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
                   modalTab === 'SAVES'
                     ? 'bg-[#c89d54] text-[#110f0d]'
                     : 'text-[#cfc3ae] hover:text-[#f0e6d2]'
@@ -236,7 +236,7 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label={t('system.closeAria')}
-              className="hidden sm:flex min-w-[42px] min-h-[42px] rounded-xl bg-[#231f1a] hover:bg-[#2d2720] border border-[#c89d54]/30 items-center justify-center text-[#cfc3ae] hover:text-[#f0e6d2] cursor-pointer"
+              className="hidden sm:flex min-w-[44px] min-h-[44px] rounded-xl bg-[#231f1a] hover:bg-[#2d2720] border border-[#c89d54]/35 items-center justify-center text-[#e6dac4] hover:text-[#f0e6d2] cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -244,7 +244,7 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
         </div>
 
         {/* Scrollable Content */}
-        <div className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
+        <div className="p-3.5 sm:p-5 [@media(max-height:540px)_and_(orientation:landscape)]:p-3.5 overflow-y-auto space-y-4 flex-1 min-h-0">
           {/* Quick System Controls Bar */}
           <section className="bg-[#13110e] border border-[#342d24] rounded-xl p-3 space-y-2">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
