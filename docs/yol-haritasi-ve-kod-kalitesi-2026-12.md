@@ -1,8 +1,8 @@
 # Floda Strateji — Kalan Görevler, Kod Kalitesi ve Öncelik Yol Haritası
 
 **Tarih:** 5 Aralık 2026
-**Dal:** `arena/ddca2dd4-floda-strateji` (HEAD: v1.7.14 — AoH3 düzeninde barış ekranı)
-**Sürüm:** `1.7.14`
+**Dal:** `arena/3acdc32b-floda-strateji` (HEAD: v1.7.15 — başlangıç kasası)
+**Sürüm:** `1.7.15`
 **Amaç:** "Çok fazla iş var, önceliğimiz ne olmalı?" sorusuna ölçülmüş veriyle cevap vermek ve
 konuşmada geçen **tüm** kalan işleri tek yerde toplamak. Bu belge canlıdır; iş bittikçe satır
 işaretlenir, yeni iş geldikçe buraya eklenir.
@@ -864,3 +864,29 @@ Mobil (390×844) iki sütuna düşüyor; karolar 44 px dokunma yüksekliğini ko
 - `uiE2EFlows` E2E Flow 16: pano render'ı (`aoh3-peace-treaty-board`), `%90` eşiği, Öner/alıcı akışı, imza isteği.
 - `landscapeLayout`: yatay modda iki sütun, alt bar buton yükseklikleri korunuyor.
 - Tam paket: **632/632**.
+
+---
+
+## 24. Başlangıç kasası: "büyük para yığını" sorunu (v1.7.15)
+
+### Ölçülen durum
+
+`worldBuilder` başlangıç hazinesini `seed.treasury × mode.startingGoldMultiplier × 0.72` ile kuruyordu. 2026 Türkiye'si için sonuç **1.955 altın**, aylık net gelir ise **+87.8**. Yani oyuncu, oyunun ilk gününde **22 aylık geliri** peşin alıyordu: ilk turda hem ordu hem kent yatırımı yapılabiliyor, erken oyunun kaynak kısıtı tamamen atlanıyordu.
+
+### Değişiklik
+
+| | Önce | Sonra |
+| --- | --- | --- |
+| Türkiye başlangıç kasası | 1.955 | **259** |
+| Kaç aylık net gelir | ≈22 | **≈3** |
+| Formül | `seed × multiplier × 0.72` | `max(150, seed × multiplier × 0.18)` |
+
+Küçültme **tüm dünyaya** uygulanıyor — ABD/Çin gibi devletler de gelirleriyle orantılı küçük bir rezervle başlıyor, böylece yapay zekâ da istifleyip ilk ayda ordu patlatamıyor. Askerî birim fiyatları, maaşlar ve inşaat bedelleri değişmedi; sadece birikim küçüldü.
+
+![Başlangıç kasası](artifacts/shots/starting-purse-v1715.png)
+
+### Doğrulama
+
+- Oyun içi HUD: `259` altın, `+87.8/ay` gelir (önce `1.955`).
+- `npm test` **632/632** (120 günlük AI pakt/diplomasi simülasyonu dâhil), `tsc` ve `check:arch` temiz.
+- Zorluk çarpanları korundu: Kolay'da oyuncu kasası 1.45×, Zor'da 0.8× — ama artık hepsi küçük tabanın üzerine uygulanıyor.

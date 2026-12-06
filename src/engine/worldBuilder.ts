@@ -138,8 +138,13 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
       color: seed.color,
       capitalTerritoryId: cf.id,
       ideology: seed.ideology,
-      treasury: Math.round(
-        seed.treasury * mode.startingGoldMultiplier * 0.72
+      // v1.7.15 — Başlangıç kasası artık "birikmiş servet" değil, ~5 aylık işletme
+      // sermayesi. Eski 0.72 çarpanı Türkiye'yi ~1.950 altınla (≈22 aylık net gelir)
+      // başlatıyordu; oyuncu ilk turda ordu + inşaat alıp erken oyunu atlıyordu.
+      // Tüm dünya aynı ölçekte küçültülüyor ki yapay zekâ da istiflemesin.
+      treasury: Math.max(
+        150,
+        Math.round(seed.treasury * mode.startingGoldMultiplier * 0.18)
       ),
       manpower: Math.round(seed.manpower * 0.58),
       stability: 78,
