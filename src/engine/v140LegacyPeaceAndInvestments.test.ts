@@ -1307,7 +1307,7 @@ test('v1.6.4: computeWorldPowerRankings calculates legacies, tech advantages, 6 
   const baseTur = baseRankings.find((r) => r.nation.id === turId)!;
   assert.ok(baseTur, 'Turkey must exist in WW2_1934 rankings');
   assert.equal(baseTur.maxLegacyTiers, 80);
-  assert.equal(baseTur.maxTechAdvantageTiers, 60);
+  assert.equal(baseTur.maxTechAdvantageTiers, 63);
   assert.ok(baseTur.regimentLimit >= 1, 'Regiment limit must be calculated');
   assert.ok(baseTur.monthlyResearch >= 0, 'Monthly research must be calculated');
 

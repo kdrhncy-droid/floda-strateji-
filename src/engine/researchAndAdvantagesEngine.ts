@@ -20,6 +20,7 @@ import {
   getEarlyGameDifficultyMultiplier,
 } from './campaignDifficulty';
 import { computeCivilizationLegacyModifiers } from './civilizationLegacyEngine';
+import { DIPLOMATIC_CAPACITY_ADVANTAGE } from './techAdvantageDiplomaticCapacity';
 
 export const TECH_ADVANTAGE_MAX_TIER = 5;
 
@@ -164,6 +165,7 @@ export const TECH_ADVANTAGES: TechAdvantageDefinition[] = [
       'Yüksek yargı teşkilatını ve adliye ağını genişleterek Adalet Sarayı yatırımının üst sınırını (10 -> 20) yükseltir ve suç oranıyla mücadelede üstünlük sağlar.',
     iconKey: 'scale',
   },
+  DIPLOMATIC_CAPACITY_ADVANTAGE,
 ];
 
 export interface TechAdvantageModifiers {
@@ -183,6 +185,10 @@ export interface TechAdvantageModifiers {
   maxMilitaryAcademyLevelBonus: number; // e.g., 0 .. 10 (+2 per tier)
   maxLogisticsLevelBonus: number; // e.g., 0 .. 10 (+2 per tier)
   maxJusticePalaceLevelBonus: number; // e.g., 0 .. 10 (+2 per tier)
+  /** Diplomatik Kapasite kademesi kadar ek ittifak hakkı */
+  bonusAlliances: number;
+  /** Diplomatik Kapasite kademesi kadar ek saldırmazlık hakkı */
+  bonusNonAggression: number;
   totalSpentTiers: number;
 }
 
@@ -210,6 +216,7 @@ export function computeTechAdvantageModifiers(
   const maxMilLvlTier = getTechAdvantageTier(nation, 'MAX_MILITARY_ACADEMY_LEVEL');
   const maxLogLvlTier = getTechAdvantageTier(nation, 'MAX_LOGISTICS_LEVEL');
   const maxJustLvlTier = getTechAdvantageTier(nation, 'MAX_JUSTICE_PALACE_LEVEL');
+  const dipCapacityTier = getTechAdvantageTier(nation, 'DIPLOMATIC_CAPACITY');
 
   return {
     taxProductionMult: Number((1 + taxTier * 0.04).toFixed(3)),
@@ -228,6 +235,8 @@ export function computeTechAdvantageModifiers(
     maxMilitaryAcademyLevelBonus: maxMilLvlTier * 2,
     maxLogisticsLevelBonus: maxLogLvlTier * 2,
     maxJusticePalaceLevelBonus: maxJustLvlTier * 2,
+    bonusAlliances: dipCapacityTier,
+    bonusNonAggression: dipCapacityTier,
     totalSpentTiers:
       taxTier +
       discTier +
@@ -240,7 +249,8 @@ export function computeTechAdvantageModifiers(
       maxCapLvlTier +
       maxMilLvlTier +
       maxLogLvlTier +
-      maxJustLvlTier,
+      maxJustLvlTier +
+      dipCapacityTier,
   };
 }
 
@@ -294,6 +304,7 @@ const AI_PERSONALITY_ADVANTAGE_WEIGHTS: Record<
     MAX_LOGISTICS_LEVEL: 52,
     MAX_CAPITAL_LEVEL: 44,
     MAX_JUSTICE_PALACE_LEVEL: 42,
+    DIPLOMATIC_CAPACITY: 28,
   },
   MERCHANT: {
     TAX_PRODUCTION: 100,
@@ -308,6 +319,7 @@ const AI_PERSONALITY_ADVANTAGE_WEIGHTS: Record<
     MAX_JUSTICE_PALACE_LEVEL: 62,
     MAX_LOGISTICS_LEVEL: 50,
     MAX_MILITARY_ACADEMY_LEVEL: 40,
+    DIPLOMATIC_CAPACITY: 74,
   },
   DEFENDER: {
     ARMY_DISCIPLINE: 92,
@@ -322,6 +334,7 @@ const AI_PERSONALITY_ADVANTAGE_WEIGHTS: Record<
     MAX_CAPITAL_LEVEL: 56,
     MAX_LOGISTICS_LEVEL: 54,
     MAX_MILITARY_ACADEMY_LEVEL: 52,
+    DIPLOMATIC_CAPACITY: 80,
   },
   REVANCHIST: {
     ARMY_DISCIPLINE: 98,
@@ -336,6 +349,7 @@ const AI_PERSONALITY_ADVANTAGE_WEIGHTS: Record<
     MAX_LOGISTICS_LEVEL: 58,
     MAX_JUSTICE_PALACE_LEVEL: 44,
     MAX_CAPITAL_LEVEL: 42,
+    DIPLOMATIC_CAPACITY: 36,
   },
 };
 

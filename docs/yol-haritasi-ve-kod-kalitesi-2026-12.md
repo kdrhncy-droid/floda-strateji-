@@ -1,8 +1,8 @@
 # Floda Strateji — Kalan Görevler, Kod Kalitesi ve Öncelik Yol Haritası
 
 **Tarih:** 5 Aralık 2026
-**Dal:** `arena/234ce3be-floda-strateji` (HEAD: v1.7.12 — medeniyet avantajları görsel yenilemesi)
-**Sürüm:** `1.7.12`
+**Dal:** `arena/b6b98ad4-floda-strateji` (HEAD: v1.7.13 — diplomasi kapasitesi)
+**Sürüm:** `1.7.13`
 **Amaç:** "Çok fazla iş var, önceliğimiz ne olmalı?" sorusuna ölçülmüş veriyle cevap vermek ve
 konuşmada geçen **tüm** kalan işleri tek yerde toplamak. Bu belge canlıdır; iş bittikçe satır
 işaretlenir, yeni iş geldikçe buraya eklenir.
@@ -764,3 +764,52 @@ tek bakışta anlaşılmaması.
 
 - Chromium (headless, 2× DPR) ile 360 px ve 430 px drawer genişliklerinde ekran görüntüsü: `artifacts/shots/tech-advantages-v1712.png`
 - `techAdvantageCard.test.ts` 6/6 · `uiE2EFlows` 20/20 (testid sözleşmesi korunuyor)
+
+---
+
+## 22. Diplomasi kapasitesi: pakt yağmurunu durdurmak (v1.7.13)
+
+### Ölçülen sorun (2026, savaşsız simülasyon)
+
+| Zaman | İttifak çifti | Saldırmazlık | Ticaret | Ulus başına ittifak (ort / maks) |
+| --- | --- | --- | --- | --- |
+| 4 ay | **135** | **203** | 336 | 1,50 / **6** |
+| 1 yıl | 152 | 231 | 358 | 1,70 / **7** |
+| 2 yıl | 153 | 237 | 357 | 1,73 / 7 |
+
+Kök nedenler: büyük güçte **8 ittifak + 14 ticaret** kotası, **saldırmazlık paktının hiç kotası olmaması**, ittifak kurulunca NAP + askerî geçişin otomatik gelmesi, ilişki puanı 25-28 iken ittifak kurulabilmesi ve her AI turunda 1 pakt imzalanabilmesi.
+
+### Yeni kural: AoH3 tarzı sıkı kapasite
+
+| Sınıf | İttifak | Saldırmazlık | Ticaret |
+| --- | --- | --- | --- |
+| Küçük (<5) | **1** | 2 | 2 |
+| Orta (5-14) | 1 | 2 | 3 |
+| Bölgesel (15-34) | 1 | 2 | 4 |
+| Büyük (35-79) | 2 | 3 | 5 |
+| Dev (80+) | 2 | 3 | 6 |
+
+Artış yolları: **Diplomatik Kapasite** medeniyet avantajı (3 kademe × +1 ittifak/+1 NAP), Diplomasi Teşkilatı mirası (+1 ittifak @2 ve @4, +1 NAP @1 ve @3), idari teknolojiler (`adm_4`, `adm_8`). Sert tavanlar: ittifak 8, NAP 6, ticaret 12.
+
+### Uygulama
+
+- `diplomaticRealismEngine.ts` — kota tablosu + `maxNonAggression` + tavanlar.
+- **Yeni dosya** `actions/diplomacy/pactCapacityRules.ts` — oyuncu ve AI'ın ortak kapıdan geçtiği `checkAllianceCapacity` / `checkNonAggressionCapacity` / `checkTradeCapacity` / `describePactCapacity`.
+- Uygulandığı yerler: AI↔AI pakt kurulumu, AI→oyuncu teklifleri, oyuncu teklifleri (ittifak, savunma/taarruz paktı, NAP, ticaret) ve AI teklifini kabul etme.
+- **Yeni bileşen** `DiplomaticCapacityStrip.tsx` — diplomasi ekranında `İttifak 1/2 · Saldırmazlık 2/3 · Ticaret 4/6`, dolduğunda kırmızı uyarı + "↑ Diplomatik Kapasite" ipucu.
+- Yeni medeniyet avantajı `DIPLOMATIC_CAPACITY` (Divan ailesi, 3 kademe).
+- `worldRankings.ts` — azami kademe toplamı artık `adet × 5` değil, tanımlardaki `maxTier` toplamı (63).
+
+### Sonuç (aynı simülasyon)
+
+| Zaman | İttifak çifti | Saldırmazlık | Ticaret | Ort / maks ittifak |
+| --- | --- | --- | --- | --- |
+| 4 ay | **68** (‑%50) | 110 | 222 | 0,76 / 2 |
+| 1 yıl | **76** (‑%50) | 125 (‑%46) | 231 | 0,84 / **3** |
+
+### Testler
+
+![Diplomasi kapasitesi şeridi](artifacts/shots/diplomacy-capacity-v1713.png)
+
+- `pactCapacityRules.test.ts` (6 test): temel kapasite, kademe başına artış, dolu kapasitede ret + gerekçe metni, karşı tarafın kapasitesi.
+- `aiPactSaturation.test.ts`: 120 günlük simülasyon → ittifak çifti ≤ 90, NAP ≤ 150, ülke başına maks ≤ 3, ortalama ≤ 0,95.

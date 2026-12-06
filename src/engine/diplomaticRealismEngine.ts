@@ -56,19 +56,21 @@ export interface DiplomaticProximityInfo {
   label: string;
 }
 
-export interface NationDiplomaticQuotas {
-  provinceCount: number;
-  maxAlliances: number;
-  maxTradePacts: number;
-  tierLabel: string;
-}
-
-export interface ActivePactCounts {
-  activeAlliances: number;
-  activeTradePacts: number;
-  activeNonAggressionPacts: number;
-  vassalCount: number;
-}
+// Kota/aktif pakt sayımı v1.7.13'te ayrı modüle taşındı; mevcut import'lar bozulmasın diye
+// buradan yeniden dışa aktarılıyor.
+import {
+  computeNationDiplomaticQuotas,
+  countActiveDiplomaticPacts,
+} from './diplomacy/diplomaticQuotas';
+export {
+  computeNationDiplomaticQuotas,
+  countActiveDiplomaticPacts,
+};
+import type {
+  NationDiplomaticQuotas,
+  ActivePactCounts,
+} from './diplomacy/diplomaticQuotas';
+export type { NationDiplomaticQuotas, ActivePactCounts };
 
 export interface IdeologyDiplomaticInfo {
   delta: number;
@@ -109,121 +111,6 @@ export function formatRemainingDurationShort(remainingTicks: number): string {
 /**
  * Dynamic alliance & trade agreement quotas scaled by state size, Civilization Legacy, and diplomacy techs.
  */
-export function computeNationDiplomaticQuotas(
-  nation: Pick<Nation, 'id' | 'unlockedTechs' | 'civilizationLegacies'>,
-  territories: Record<string, Territory>
-): NationDiplomaticQuotas {
-  let provinceCount = 0;
-  let totalMapProvs = 0;
-  for (const t of Object.values(territories)) {
-    if (!t) continue;
-    totalMapProvs += 1;
-    if (t.ownerId === nation.id) {
-      provinceCount += 1;
-    }
-  }
-
-  // Synthetic headless tests with empty `territories: {}` default to medium-power quota
-  if (totalMapProvs === 0) {
-    provinceCount = 8;
-  }
-
-  let baseAlliances = 1;
-  let baseTrade = 3;
-  let tierLabel = 'Küçük Devlet';
-
-  if (provinceCount >= 80) {
-    baseAlliances = 8;
-    baseTrade = 14;
-    tierLabel = 'Büyük Güç';
-  } else if (provinceCount >= 35) {
-    baseAlliances = 5;
-    baseTrade = 10;
-    tierLabel = 'Büyük Güç';
-  } else if (provinceCount >= 15) {
-    baseAlliances = 3;
-    baseTrade = 7;
-    tierLabel = 'Bölgesel Güç';
-  } else if (provinceCount >= 5) {
-    baseAlliances = 2;
-    baseTrade = 5;
-    tierLabel = 'Orta Ölçekli Devlet';
-  }
-
-  const legLevels = nation.civilizationLegacies || {};
-  const dipLegacyTier = legLevels.DIPLOMATIC_CORPS || 0;
-  const merchLegacyTier = legLevels.MERCHANT_COUNCIL || 0;
-  const legMods = computeCivilizationLegacyModifiers(nation);
-  const techs = nation.unlockedTechs || [];
-
-  const bonusAlliances =
-    (dipLegacyTier >= 2 ? 1 : 0) +
-    (dipLegacyTier >= 4 ? 1 : 0) +
-    legMods.bonusAlliances +
-    (techs.includes('adm_4') ? 1 : 0) +
-    (techs.includes('adm_6') || techs.includes('adm_8') ? 1 : 0) +
-    (techs.includes('adm_10') ? 1 : 0);
-  const bonusTrade =
-    (merchLegacyTier >= 2 ? 1 : 0) +
-    (merchLegacyTier >= 4 ? 1 : 0) +
-    (dipLegacyTier >= 3 ? 1 : 0) +
-    (dipLegacyTier >= 5 ? 1 : 0) +
-    legMods.bonusTradePacts +
-    (techs.includes('eco_4') || techs.includes('eco_7') ? 1 : 0);
-
-  return {
-    provinceCount,
-    maxAlliances: baseAlliances + bonusAlliances,
-    maxTradePacts: baseTrade + bonusTrade,
-    tierLabel,
-  };
-}
-
-/**
- * Counts a nation's active sovereign alliances (excluding vassals) and trade agreements.
- */
-export function countActiveDiplomaticPacts(
-  nationId: string,
-  nations: Record<string, Nation>,
-  relations: Record<string, DiplomaticRelation>
-): ActivePactCounts {
-  let activeAlliances = 0;
-  let activeTradePacts = 0;
-  let activeNonAggressionPacts = 0;
-  let vassalCount = 0;
-
-  for (const peer of Object.values(nations)) {
-    if (!peer || peer.id === nationId || peer.isEliminated) continue;
-    if (peer.vassalOf === nationId) {
-      vassalCount += 1;
-    }
-    const rel = relations[
-      nationId < peer.id ? `${nationId}_${peer.id}` : `${peer.id}_${nationId}`
-    ];
-    if (!rel) continue;
-
-    const isVassalPair =
-      peer.vassalOf === nationId || nations[nationId]?.vassalOf === peer.id;
-
-    if (!isVassalPair && (rel.isAllied || Boolean(rel.allianceType))) {
-      activeAlliances += 1;
-    }
-    if (rel.hasTradeAgreement) {
-      activeTradePacts += 1;
-    }
-    if (rel.hasNonAggression) {
-      activeNonAggressionPacts += 1;
-    }
-  }
-
-  return {
-    activeAlliances,
-    activeTradePacts,
-    activeNonAggressionPacts,
-    vassalCount,
-  };
-}
-
 /**
  * Evaluates land adjacency, coastal maritime reach, and minimum geographic distance between two nations.
  */

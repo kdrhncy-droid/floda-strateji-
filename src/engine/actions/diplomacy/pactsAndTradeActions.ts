@@ -1,6 +1,10 @@
 import { getEmbargoingNationIds, isAtWar } from '../../core/diplomacyHelpers';
 import { evacuateInvalidStationedArmies } from '../../core/stationedArmyHelpers';
 import {
+  checkAllianceCapacity,
+  checkTradeCapacity,
+} from './pactCapacityRules';
+import {
   ALLIANCE_DURATION_TICKS,
   BROKEN_ALLIANCE_TRUCE_TICKS,
   formatRemainingDurationShort,
@@ -54,6 +58,16 @@ export function handlePactsAndTradeAction(
       });
       if (!tradeEval.willAccept) {
         return { toast: tradeEval.summaryReason };
+      }
+      const tradeCapacity = checkTradeCapacity({
+        actor: playerNation,
+        peer: target,
+        nations,
+        territories,
+        relations,
+      });
+      if (!tradeCapacity.allowed) {
+        return { toast: tradeCapacity.reason };
       }
     }
     const spent = currentRel.hasTradeAgreement
@@ -288,6 +302,17 @@ export function handlePactsAndTradeAction(
       return { toast: defEval.summaryReason };
     }
 
+    const defCapacity = checkAllianceCapacity({
+      actor: playerNation,
+      peer: target,
+      nations,
+      territories,
+      relations,
+    });
+    if (!defCapacity.allowed) {
+      return { toast: defCapacity.reason };
+    }
+
     const spent = spendDiplomacyPoints(
       playerNation,
       DIPLOMACY_POINT_COSTS.DEFENSIVE_PACT || 0
@@ -361,6 +386,17 @@ export function handlePactsAndTradeAction(
         soundCue: 'click',
         toast: `${target.name} ile Saldırı Paktı feshedildi (-15 İlişki, ${BROKEN_ALLIANCE_TRUCE_TICKS} gün zorunlu ateşkes).`,
       };
+    }
+
+    const offCapacity = checkAllianceCapacity({
+      actor: playerNation,
+      peer: target,
+      nations,
+      territories,
+      relations,
+    });
+    if (!offCapacity.allowed) {
+      return { toast: offCapacity.reason };
     }
 
     const offEval = evaluateDiplomaticProposal({

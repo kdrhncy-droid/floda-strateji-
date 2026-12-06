@@ -17,7 +17,6 @@ import {
 } from './simulationEngine';
 import {
   TECH_ADVANTAGES,
-  TECH_ADVANTAGE_MAX_TIER,
   calculateNationResearchProfile,
   computeTechAdvantageModifiers,
   getTechAdvantageTier,
@@ -284,8 +283,12 @@ export function computeWorldPowerRankings(
   const totalTechCount = getTechTreeForMode(gameMode).length;
   const maxLegacyTiers =
     CIVILIZATION_LEGACIES.length * CIVILIZATION_LEGACY_MAX_TIER;
-  const maxTechAdvantageTiers =
-    TECH_ADVANTAGES.length * TECH_ADVANTAGE_MAX_TIER;
+  // Avantajların azami kademeleri farklı olabiliyor (ör. Diplomatik Kapasite 3);
+  // bu yüzden adet × 5 yerine tanımlardaki maxTier toplamı kullanılır.
+  const maxTechAdvantageTiers = TECH_ADVANTAGES.reduce(
+    (sum, advantage) => sum + advantage.maxTier,
+    0
+  );
 
   return Object.values(nations)
     .filter((n) => !n.isEliminated)

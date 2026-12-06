@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.7.12';
+export const APP_VERSION = '1.7.13';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,23 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.7.13',
+    title: 'Diplomasi Kapasitesi: İttifak Sınırı 1-2, Artışı Medeniyet Puanına Bağlı',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Pakt Yağmuru Bitti: Ülkeler birbirine savunma paktı, saldırmazlık ve ticaret yağdırıyordu. Artık temel ittifak hakkı 1 (büyük güçlerde 2), saldırmazlık 2-3, ticaret 2-6. Ölçüm: 1 yılda ittifak çifti 152 → 76, ulus başına ortalama 1,70 → 0,84, en çok ittifakı olan ülke 7 → 3.',
+      'Kapasite Artık Kazanılıyor: Yeni "Diplomatik Kapasite" medeniyet avantajı her kademede +1 ittifak ve +1 saldırmazlık hakkı verir (3 kademe). Diplomasi Teşkilatı mirası ve idari teknolojiler de kapasiteyi büyütür; sert tavan ittifakta 8.',
+      'Saldırmazlık Kotası Eklendi: Eskiden saldırmazlık paktının hiç sınırı yoktu (2 yılda 237 pakt). Artık kapasiteye tabi; aynı yıl içinde 125 pakta indi.',
+      'Oyuncu ve AI Aynı Kapıdan Geçiyor: Kapasite doluyken teklif reddedilir ve nedeni yazılır ("İttifak kapasiteniz dolu (1/1 · Küçük Devlet)"). AI, oyuncuya kapasitesi dolu paktı hiç teklif etmez.',
+      'Diplomasi Ekranında Kapasite Şeridi: İttifak / Saldırmazlık / Ticaret sayacı, dolduğunda kırmızı "kapasite dolu" uyarısı ve nasıl artırılacağı ipucu.',
+      'Regresyon Koruması: `aiPactSaturation.test.ts` 120 günlük simülasyonda ittifak çifti ≤ 90, saldırmazlık ≤ 150, ülke başına en çok 3 ittifak kuralını kilitler.',
+    ],
+  },
+  {
     version: '1.7.12',
     title: 'Medeniyet Avantajları Yeniden Tasarlandı: Aile Grupları ve Kademe Rayı',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
     highlights: [
       'Yeni Görsel Dil: Medeniyet Avantajları artık 12 kartlık tek bir liste değil; İktisat, Ordu, Divan ve İlim olmak üzere dört aile grubuna ayrıldı. Her ailenin kendi rengi, her grubun kendi "açılan/toplam kademe" sayacı var.',
       'Kademe Rayı: Avantaj başına 5 küçük fotoğraf yerine 5 elmaslık tek bir ray kullanılıyor. Açık kademeler dolu, sıradaki kademe parlayan çerçeveyle işaretli; böylece "ne kadar kaldı" tek bakışta okunuyor.',
