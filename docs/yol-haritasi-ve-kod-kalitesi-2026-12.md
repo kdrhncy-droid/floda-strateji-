@@ -663,3 +663,44 @@ geliyor.
 2. AI turunu 3 yerine 4-6 kovaya çıkarmak **ancak** ülke tur aralığını bozmadan: `buildAiWorldIndex`
    maliyetini tick'ler arası paylaşmak (kova başına yeniden kurulum şu an ~60 ms).
 3. `scripts/bench-tick.ts` her sürümde çalıştırılıp sayılar bu belgeye işlenmeli.
+
+---
+
+## 19. Geliştirme döngüsü hızı — neden yavaş, ne yaptık (v1.7.10)
+
+Kullanıcı sorusu: *"bash/terminal sonuçları çok uzun sürüyor, çözüm var mı?"*
+
+### Ölçülen darboğazlar
+
+| İş | Süre | Sebep |
+| --- | --- | --- |
+| `npm install --no-package-lock` | **36 sn** | Sandbox `node_modules`'ü kalıcı tutmuyor; her oturumda yeniden kurulum |
+| `npm test` (tam) | **5,5–6,5 dk** | 102 test dosyası, 2 vCPU, dosya başına ayrı süreç; her dünya kurulumu ~1,6 sn |
+| `initializeWorld2026` | ~1,6 sn | 3.153 eyalet + 182 ülke + jeometri alt bölme |
+| `bench-tick` (240 tick) | ~24 sn | Motor gerçekten ağır (tick ~95 ms) |
+| `shots:gameplay` / `fps:probe` | 50–70 sn | Harita yüklenmesi tek başına ~25 sn (Chromium yazılım render) |
+| `setup:chromium` | ~10 sn | 229 MB arşiv açılıyor (yalnızca ekran görüntüsü gerekiyorsa) |
+
+### Yapılan iyileştirme: `npm run test:changed`
+
+`scripts/run-tests.mjs` artık üç mod destekliyor:
+
+```bash
+npm run test:changed                 # sadece diff'ten etkilenen test dosyaları
+npm test -- src/engine/ai/armyConsolidationAI.test.ts   # tek dosya
+npm test                             # tam süit (birleştirme öncesi)
+```
+
+Eşleme kuralı: test dosyası değiştiyse kendisi; kaynak dosya değiştiyse o modülü import
+eden testler. Eşleşme yoksa (sadece doküman/araç değişikliği) güvenli tarafta kalıp tüm
+süiti çalıştırır.
+
+**Ölçüm:** tek modül değişikliğinde **0,4 sn** (1 dosya) — tam süit 6,5 dk. Pratikte
+10–20 kat hız.
+
+### Çalışma kuralı (bundan sonra)
+
+1. Geliştirme sırasında `npm run test:changed` (veya tek dosya).
+2. Tam süit **yalnızca birleştirme öncesi** bir kez.
+3. Ekran görüntüsü/FPS gerekmiyorsa `setup:chromium` çalıştırılmaz.
+4. Uzun işler arka planda başlatılıp tek `wait` ile beklenir (tekrarlı yoklama yok).
