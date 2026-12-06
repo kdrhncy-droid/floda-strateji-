@@ -1,8 +1,8 @@
 # Floda Strateji — Kalan Görevler, Kod Kalitesi ve Öncelik Yol Haritası
 
 **Tarih:** 5 Aralık 2026
-**Dal:** `arena/b6b98ad4-floda-strateji` (HEAD: v1.7.13 — diplomasi kapasitesi)
-**Sürüm:** `1.7.13`
+**Dal:** `arena/ddca2dd4-floda-strateji` (HEAD: v1.7.14 — AoH3 düzeninde barış ekranı)
+**Sürüm:** `1.7.14`
 **Amaç:** "Çok fazla iş var, önceliğimiz ne olmalı?" sorusuna ölçülmüş veriyle cevap vermek ve
 konuşmada geçen **tüm** kalan işleri tek yerde toplamak. Bu belge canlıdır; iş bittikçe satır
 işaretlenir, yeni iş geldikçe buraya eklenir.
@@ -813,3 +813,54 @@ Artış yolları: **Diplomatik Kapasite** medeniyet avantajı (3 kademe × +1 it
 
 - `pactCapacityRules.test.ts` (6 test): temel kapasite, kademe başına artış, dolu kapasitede ret + gerekçe metni, karşı tarafın kapasitesi.
 - `aiPactSaturation.test.ts`: 120 günlük simülasyon → ittifak çifti ≤ 90, NAP ≤ 150, ülke başına maks ≤ 3, ortalama ≤ 0,95.
+
+---
+
+## 23. Barış ekranı AoH3 düzenine geçti + ateşkes süresi (v1.7.14)
+
+### Referans: AoH3 barış penceresi
+
+Age of History 3'te barış ekranı tek bir panel:
+
+1. Üstte iki bayrak (ben / düşman) ve hedefin **Vilayet + Nüfus** bilgisi.
+2. **Aggressive Expansion** önizlemesi ve **"Enforce Demands"** eylemi.
+3. **"Map Mode"** ikon satırı (haritada hangi katmanı göreceğin).
+4. **"Demands"** başlığı ve yanında **"Score"** (harcanabilir barış puanı).
+5. **"Gold"** satırı (tazminatla istenen altın).
+6. Talep **karoları**: Brush (vilayet boyama), War Reparations, Demand Vassalization, Government Change, Religion Conversion, Humiliate, Military Access, Demand Provinces (+ Suggest / Reset), Subject Transfer.
+
+Yani AoH3 "form doldurma" değil, **puan ekonomisi + karo seçimi** ekranı: her talep bir puan maliyeti taşır, puan bitince talep eklenemez, harita üzerinde vilayet boyanır.
+
+### Bizde önce ne vardı
+
+Aynı ekranın üst üste yığılmış hâli: savaş banner'ı + bütçe rozeti + %90 eşik bandı + tam ilhak bandı + AE bandı + 4 şart kutusu (Vasal/Haraç/Tazminat/Ordu Sınırı) ayrı ayrı, talep karoları yok, toplam hep ayrı bir rozette.
+
+### Yeni düzen
+
+**Yeni dosya** `components/modals/diplomacy/AoH3PeaceTreatyBoard.tsx` (457 satır):
+
+| Bölüm | İçerik |
+| --- | --- |
+| Başlık | `[bayrak] Ulus · Taleplerde Bulun ⚔ [bayrak] Düşman · Barış Antlaşması`, sağda **Vilayet / Nüfus** |
+| Barış Puanı | Büyük sayı `harcanan / kalan`, altında altın çubuğu, sağda **Altın** ve **AE +x.x** çipleri |
+| Eşik satırı | `%90+` kilidi, bütçe aşımı, "düşman kabul ediyor" mesajı (eski `peace-threshold-banner`) |
+| Talepler | 2/3 sütunlu karo ızgarası: **Vilayet Talebi**, **Tam İlhak**, **Savaş Tazminatı**, **Haraca Bağla**, **Vasal Yap**, **Ordu Sınırı** — her karoda maliyet rozeti, seçilince altın çerçeve + tik |
+| Sepet | Seçili taleplerin puan dökümü (`3 vilayet · 20P`, `Tazminat · 15P`, …) |
+
+Karo maliyetleri motorun `peaceConferenceDemandsMode` hesabıyla birebir: vilayet puanı dinamik, tazminat 15, haraç 20, ordu sınırı 25, vasal 35/50/78/115 (kalan vilayete göre). Tazminat karo ipucu, motorun **birebir aynı formülüyle** ödenek önizlemesi veriyor (`770 altın alırsın`).
+
+Kaldırılanlar: eski bütçe rozeti, eşik bandı, tam ilhak bandı, AE bandı, `PeaceTreatyClausesStrip.tsx` (silindi), dekoratif savaş banner'ı. Cephe/asker panelleri panonun **altına** taşındı. `UnifiedWarAndPeaceModal.tsx` 1648 → 1467 satır.
+
+![Barış panosu](artifacts/shots/peace-board-active-v1714.png)
+
+Mobil (390×844) iki sütuna düşüyor; karolar 44 px dokunma yüksekliğini koruyor.
+
+### Barış sonrası ateşkes: 3 yıl → 2 yıl
+
+`PEACE_TRUCE_TICKS` **1095 → 730 gün**. 3 yıl, barışan iki devletin neredeyse hiç yeniden savaşamamasına ve haritanın bölgesel olarak donmasına yol açıyordu; 2 yıl koalisyon/revizyonist döngüyü canlı tutuyor. Sabit süreye bağlı iki test (`aiDefenseAndPeace`, `aiAndStress`) artık `PEACE_TRUCE_TICKS` sembolünü kullanıyor — süre bir daha değişirse testler kendiliğinden uyar.
+
+### Testler
+
+- `uiE2EFlows` E2E Flow 16: pano render'ı (`aoh3-peace-treaty-board`), `%90` eşiği, Öner/alıcı akışı, imza isteği.
+- `landscapeLayout`: yatay modda iki sütun, alt bar buton yükseklikleri korunuyor.
+- Tam paket: **632/632**.

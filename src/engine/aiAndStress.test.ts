@@ -12,6 +12,7 @@ import {
 } from './seasonSupplyAndAiProfile';
 import { initializeWorld2026 } from './worldBuilder';
 import { DEFAULT_GAME_SETTINGS } from './gameSettings';
+import { PEACE_TRUCE_TICKS } from './core/diplomacyHelpers';
 import { useGameStore } from '../store/useGameStore';
 import {
   ActiveBattle,
@@ -676,7 +677,10 @@ test('Faz 4.4: evaluateAutomaticCapitulations forces AI collapse at >=75% occupi
   assert.equal(aiCapRes.updatedWars.length, 0);
   assert.equal(aiCapRes.updatedTerritories.p1.isOccupied, false);
   assert.ok(aiCapRes.updatedNations['792'].treasury > 1000);
-  assert.equal(aiCapRes.updatedRelations['300_792'].truceUntilTick, 40 + 365 * 3);
+  assert.equal(
+    aiCapRes.updatedRelations['300_792'].truceUntilTick,
+    40 + PEACE_TRUCE_TICKS,
+  );
 
   // If human player is '300', must NOT auto-capitulate
   const humanSafeRes = evaluateAutomaticCapitulations({

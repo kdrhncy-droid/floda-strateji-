@@ -1401,7 +1401,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.6.0 button opens VersionAndRoadmapMod
     '../engine/core/terrainAndRulerHelpers'
   );
 
-  assert.equal(APP_VERSION, '1.7.13');
+  assert.equal(APP_VERSION, '1.7.14');
   assert.equal(APP_CREATOR, 'Kadir');
   assert.ok(
     getNationRulerName('792', 'WW2_1934').includes('Atatürk'),
@@ -2621,6 +2621,10 @@ test('E2E UI Flow 16: UnifiedWarAndPeaceModal renders SVG PeaceTheaterMap, locks
   );
 
   assert.ok(lockedModal.container.querySelector('[data-testid="peace-theater-map"]'), 'SVG PeaceTheaterMap must render');
+  assert.ok(
+    lockedModal.container.querySelector('[data-testid="aoh3-peace-treaty-board"]'),
+    'Barış ekranı AoH3 tarzı barış panosunu göstermeli'
+  );
   const thresholdBanner = lockedModal.container.querySelector('[data-testid="peace-threshold-banner"]');
   assert.match(thresholdBanner?.textContent || '', /%90/);
   const suggestBtnLocked = lockedModal.container.querySelector('[data-testid="peace-suggest-btn"]') as HTMLButtonElement | null;

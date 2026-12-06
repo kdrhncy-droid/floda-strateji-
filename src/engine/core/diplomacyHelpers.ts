@@ -13,7 +13,13 @@ import {
 export const WAR_DECLARATION_BASE_AE = 8;
 export const COALITION_AE_THRESHOLD = 100;
 // Three game years after a peace treaty, symmetric for all opposing participants.
-export const PEACE_TRUCE_TICKS = 365 * 3;
+/**
+ * v1.7.14 — Barış sonrası ateşkes 3 yıldan 2 yıla indirildi: 3 yıl, barışan
+ * tarafların neredeyse hiç yeniden savaşamamasına ve haritanın donmasına yol
+ * açıyordu. 2 yıl, AoH3'teki kısa ateşkes hissine daha yakın ve koalisyon
+ * savaşlarının ritmini koruyor.
+ */
+export const PEACE_TRUCE_TICKS = 365 * 2;
 export const DEFENSIVE_PEACE_AE_FACTOR = 0.5;
 
 export function isDefensivePeaceWinner(war: ActiveWar | undefined, nationId: string): boolean {

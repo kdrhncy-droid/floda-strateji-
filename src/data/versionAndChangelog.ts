@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.7.13';
+export const APP_VERSION = '1.7.14';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,22 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.7.14',
+    title: 'Barış Ekranı Yenilendi: Barış Puanı ve Talep Karoları',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Barış Ekranı Yenilendi: Tek panolu barış penceresi — iki bayrak, düşmanın vilayet ve nüfus bilgisi, büyük “Barış Puanı” sayacı ve altında maliyeti üzerinde yazan talep karoları.',
+      'Talep Karoları: Vilayet Talebi, Tam İlhak, Savaş Tazminatı, Haraca Bağla, Vasal Yap ve Ordu Sınırı tek bakışta görülüyor; seçilen talepler sepette toplanıp toplam puanı gösteriyor.',
+      'Canlı Önizleme: Tazminatın getireceği altın, saldırgan genişleme (AE) ve koalisyon riski talep seçilirken anında güncelleniyor.',
+      'Barış Sonrası Ateşkes 3 Yıldan 2 Yıla İndi: Uzun ateşkes haritayı donduruyordu; artık barıştan sonra 730 gün boyunca yeni savaş ilanı yapılamıyor.',
+      'Daha Az Tıklama: Eski üst üste banner’lar, şart şeridi ve ayrı bütçe kartı tek panoda birleşti; barış konferansı kartı 1648 satırdan 1467 satıra indi.',
+    ],
+  },
+  {
     version: '1.7.13',
     title: 'Diplomasi Kapasitesi: İttifak Sınırı 1-2, Artışı Medeniyet Puanına Bağlı',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
     highlights: [
       'Pakt Yağmuru Bitti: Ülkeler birbirine savunma paktı, saldırmazlık ve ticaret yağdırıyordu. Artık temel ittifak hakkı 1 (büyük güçlerde 2), saldırmazlık 2-3, ticaret 2-6. Ölçüm: 1 yılda ittifak çifti 152 → 76, ulus başına ortalama 1,70 → 0,84, en çok ittifakı olan ülke 7 → 3.',
       'Kapasite Artık Kazanılıyor: Yeni "Diplomatik Kapasite" medeniyet avantajı her kademede +1 ittifak ve +1 saldırmazlık hakkı verir (3 kademe). Diplomasi Teşkilatı mirası ve idari teknolojiler de kapasiteyi büyütür; sert tavan ittifakta 8.',
