@@ -283,7 +283,8 @@ export function resolvePeaceDealDomain(params: {
       nextNations,
       playerSideIds,
       enemySideIds,
-      annexedSet
+      annexedSet,
+      wars.filter((w) => w.id !== warId)
     );
 
     const stillOwned = Object.values(nextTerritories).filter(
@@ -369,7 +370,8 @@ export function resolvePeaceDealDomain(params: {
       nextNations,
       playerSideIds,
       enemySideIds,
-      annexedSet
+      annexedSet,
+      wars.filter((w) => w.id !== warId)
     );
     if (nextNations[enemyId]) {
       nextNations[enemyId] = {
@@ -417,7 +419,8 @@ export function resolvePeaceDealDomain(params: {
       nextNations,
       playerSideIds,
       enemySideIds,
-      annexedSet
+      annexedSet,
+      wars.filter((w) => w.id !== warId)
     );
     const indemnity = Math.min(
       Math.max(0, enemy?.treasury ?? 0),
@@ -441,7 +444,8 @@ export function resolvePeaceDealDomain(params: {
       nextNations,
       playerSideIds,
       enemySideIds,
-      annexedSet
+      annexedSet,
+      wars.filter((w) => w.id !== warId)
     );
     if (playerWarScore < -35) {
       nextNations[playerNationId] = {

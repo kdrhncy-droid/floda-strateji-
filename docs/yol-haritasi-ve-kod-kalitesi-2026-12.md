@@ -1,8 +1,8 @@
 # Floda Strateji — Kalan Görevler, Kod Kalitesi ve Öncelik Yol Haritası
 
 **Tarih:** 5 Aralık 2026
-**Dal:** `arena/77cd8f48-floda-strateji` (HEAD: v1.7.10 — AI tur kovalama)
-**Sürüm:** `1.7.10`
+**Dal:** `arena/db4287bc-floda-strateji` (HEAD: v1.7.11 — kırmızı testler yeşil)
+**Sürüm:** `1.7.11`
 **Amaç:** "Çok fazla iş var, önceliğimiz ne olmalı?" sorusuna ölçülmüş veriyle cevap vermek ve
 konuşmada geçen **tüm** kalan işleri tek yerde toplamak. Bu belge canlıdır; iş bittikçe satır
 işaretlenir, yeni iş geldikçe buraya eklenir.
@@ -704,3 +704,21 @@ süiti çalıştırır.
 2. Tam süit **yalnızca birleştirme öncesi** bir kez.
 3. Ekran görüntüsü/FPS gerekmiyorsa `setup:chromium` çalıştırılmaz.
 4. Uzun işler arka planda başlatılıp tek `wait` ile beklenir (tekrarlı yoklama yok).
+
+---
+
+## 20. Kırmızı testlerin kapatılması (v1.7.11) — 619/619 yeşil
+
+Uzun süredir kırmızı olan 6 test tek tek incelendi. Sonuç: **3 gerçek hata**, **1 bozuk veri**,
+**2 bayat/kırılgan test**.
+
+| Test | Sınıf | Teşhis | Yapılan |
+| --- | --- | --- | --- |
+| Konferans tazminatı boş hazineden para basıyor | **Gerçek hata** | `totalRepGold = max(400, …)` tabanı, düşmanın hazinesi 0/negatifken 400 altın ödüyordu; ayrıca negatif hazine `max(0, …)` ile siliniyordu | Ödeme eldeki altınla sınırlandı, bond bonusu elde kalanla sınırlandı, borç silinmiyor |
+| Barış, başka savaştaki işgali kurtarıyor | **Gerçek hata** | `settleRemainingWarOccupationsAndSieges` çağrılarında 6. argüman (kalan savaşlar) verilmiyordu → `areStillAtWar` daima false → üçüncü ülkenin işgali iade ediliyordu | Tüm barış yolları (konferans, hızlı barış ×4, basit modlar ×3) artık `wars.filter(w => w.id !== war.id)` geçiyor |
+| Zafer/yenilgi ekranı açılmıyor | **Gerçek hata** | `commitTickOutputToStore` içindeki kısa devre: `out.territories === s.territories` ise sonuç kontrolü atlanıyordu; sessiz tick'lerde zafer hiç algılanmıyordu | Kontrol her tick yapılıyor (3.153 eyalet taraması ~0,1 ms) |
+| Büyük Turan Kağanlığı katalogda | **Bozuk veri** | İki eyalet referansı geçersizdi: `860_SMK` (Semerkant → `860_SKD`) ve `398_ALM` (Almatı → `398_ALA`). Devlet hiç kurulamıyordu | İd'ler düzeltildi; katalog artık tamamen doğrulanmış. Tarihîlik kuralı "açık istisna listesi"ne dönüştü (`civ_turan_khaganate`) |
+| 1.444 Osmanlı 91 eyalet | Bayat/kırılgan | 3.000 bandına geçişte eyalet sayıları kaydı (Osmanlı 93, Ming 116) | 17 tam eşitlik kontrolü ±4 toleranslı `expectProvinceCount`'a çevrildi; sınır kontrolü (Selanik, Yanya, Rodos vb.) aynen korundu |
+| Filo görünürlüğü zoom eşiği | Bayat test | Test `territories: {}` veriyordu; oysa yabancı filo "yerel tiyatro" yakınında değilse zaten çizilmiyor (kara ordularıyla aynı kural) | Test tiyatro verisiyle yeniden yazıldı + "uzak filo gizli kalır" vakası eklendi |
+
+**Sonuç:** `619/619` test geçiyor. `tsc` temiz, `check:arch` 0 ihlal.

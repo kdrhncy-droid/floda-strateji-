@@ -218,11 +218,12 @@ function commitTickOutputToStore(
   const hasPendingDictate = Boolean(
     out.triggeredEnemyPeaceDictate || s.pendingEnemyPeaceDictate
   );
+  // Zafer/yenilgi kontrolü her tick yapılır. Eski kısa devre (territories/wars
+  // referansı değişmediyse atla) yüzünden, fetih günün son saatinde tamamlanıp
+  // sonraki tick'ler "sessiz" geçtiğinde zafer ekranı hiç açılmıyordu.
+  // evaluateCampaignOutcome 3.153 eyaleti tarar (~0,1 ms), bu yüzden atlamaya gerek yok.
   const outcome =
-    out.territories === s.territories &&
-    out.wars === s.wars &&
-    !hasPendingDictate &&
-    s.campaignOutcome === null
+    hasPendingDictate
       ? null
       : evaluateCampaignOutcome(
           out.territories,

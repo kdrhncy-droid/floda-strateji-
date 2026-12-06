@@ -189,6 +189,19 @@ test('isNavalFleetVisible aligns strictly with minPlayerZoom and minForeignZoom 
     mission: 'PATROL',
   } as unknown as NavalFleet;
   const foreignFleet: NavalFleet = { ...playerFleet, id: 'fleet_gr', ownerId: 'GRC' };
+  // Uzak denizlerde yabancı filo çizilmez (local theater kuralı, kara ordularıyla
+  // aynı): oyuncunun kendi eyaleti tiyatro merkezini belirler.
+  const theaterTerritories = {
+    TUR_HOME: {
+      id: 'TUR_HOME',
+      name: 'TUR_HOME',
+      ownerId: 'TUR',
+      coreOwnerId: 'TUR',
+      centroid: [29, 41],
+      neighbors: [],
+      isOccupied: false,
+    },
+  } as unknown as Record<string, Territory>;
 
   assert.equal(
     isNavalFleetVisible({
@@ -222,7 +235,7 @@ test('isNavalFleetVisible aligns strictly with minPlayerZoom and minForeignZoom 
     isNavalFleetVisible({
       fleet: foreignFleet,
       playerNationId: 'TUR',
-      territories: {},
+      territories: theaterTerritories,
       fogOfWarEnabled: false,
       zoomK: thresholds.foreignArmyMinZoom - 0.05,
       minPlayerZoom: thresholds.playerArmyMinZoom,
@@ -236,7 +249,7 @@ test('isNavalFleetVisible aligns strictly with minPlayerZoom and minForeignZoom 
     isNavalFleetVisible({
       fleet: foreignFleet,
       playerNationId: 'TUR',
-      territories: {},
+      territories: theaterTerritories,
       fogOfWarEnabled: false,
       zoomK: thresholds.foreignArmyMinZoom + 0.05,
       minPlayerZoom: thresholds.playerArmyMinZoom,
@@ -245,6 +258,20 @@ test('isNavalFleetVisible aligns strictly with minPlayerZoom and minForeignZoom 
     }),
     true,
     'Foreign naval fleet must show at/above foreignArmyMinZoom'
+  );
+  assert.equal(
+    isNavalFleetVisible({
+      fleet: { ...foreignFleet, coords: [100, 10] },
+      playerNationId: 'TUR',
+      territories: theaterTerritories,
+      fogOfWarEnabled: false,
+      zoomK: thresholds.foreignArmyMinZoom + 0.05,
+      minPlayerZoom: thresholds.playerArmyMinZoom,
+      minForeignZoom: thresholds.foreignArmyMinZoom,
+      selectedNavalFleetId: null,
+    }),
+    false,
+    'Foreign naval fleet far from the player theater must stay hidden even when zoomed in'
   );
 });
 

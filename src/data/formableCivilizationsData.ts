@@ -756,11 +756,11 @@ export const FORMABLE_CIVILIZATIONS: FormableEmpireDefinition[] = [
     keepIdentity: false,
     newFlagCode: 'TRK',
     newColor: '#0284C7',
-    capitalTerritoryId: '860_SMK',
+    capitalTerritoryId: '860_SKD',
     capitalName: 'Semerkand',
     requiredProvinces: 85,
     requiredCountryPrefixes: ['792', '031', '795', '860', '398', '417'],
-    requiredTerritoryIds: ['792_IST', '792', '031', '795', '860_SMK', '860', '398_ALM', '417'],
+    requiredTerritoryIds: ['792_IST', '792', '031', '795', '860_SKD', '860', '398_ALA', '417'],
     requiredTerritoryNames: [
       'İstanbul',
       'Ankara',
