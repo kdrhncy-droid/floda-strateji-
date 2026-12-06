@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.7.16';
+export const APP_VERSION = '1.7.17';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,22 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.7.17',
+    title: 'Savaşta FPS 32’den 51’e Çıktı: Deniz Ablukası Hesabı Yeniden Yazıldı',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Savaşta FPS Neredeyse İki Katı: Muharebe hâlinde ortalama 32 FPS ölçülüyordu; artık 51 FPS. Barışta da 39 → 55 FPS.',
+      'Kare Takılmaları Bitti: Savaşta en yavaş %5 kare 150 ms’den 33 ms’ye, 100 ms’yi aşan kare payı %10,3’ten %0,5’e indi.',
+      'Suçlu Bulundu: Deniz ablukası hesabı her tick’te 128 filoyu 3.153 vilayetin tamamıyla karşılaştırıyordu (~400.000 işlem). Artık savaşta olmayan filolar atlanıyor ve kıyı vilayetleri uzamsal ızgarada aranıyor.',
+      'Sonuç Değişmedi: Yeni hesap, eski hesabın sonucunu birebir veriyor; bunu doğrulayan karşılaştırma testi eklendi.',
+      'Testler Hızlandı: Aynı test paketi 482 saniyeden 372 saniyeye indi.',
+    ],
+  },
+  {
     version: '1.7.16',
     title: 'Savaşta FPS Ölçüldü: Muharebe Sahnesinde Ortalama 32 FPS',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
     highlights: [
       'Savaşta Ölçüm Yapıldı: Barışta ~39 FPS olan harita, düşmanla savaş hâlinde ~32 FPS’e düşüyor (ölçüm: 1440×900, 6 aktif muharebe, 3 tur medyanı).',
       'Kök Neden Daraltıldı: Kaybın tamamı savaş hâlinin kendisinden — muharebe işaretleri ve muharebe widget’ları ek maliyet getirmiyor (savaş durumu enjekte edildiğinde de aynı düşüş ölçüldü).',
