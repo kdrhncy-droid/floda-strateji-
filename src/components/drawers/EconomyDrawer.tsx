@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Building2, ChevronRight, Hammer, MapPin } from "lucide-react";
 import { CommandDrawersProps } from "./drawerTypes";
+import { EconomyLoanCard } from "./EconomyLoanCard";
 import { RESOURCE_INFO } from "../../data/world2026Data";
 import {
   calculateProvinceDevelopment,
@@ -37,6 +38,8 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
   wars,
   onCentralBankIntervention,
   onIssueWarBonds,
+  onTakeLoan,
+  onRepayLoan,
   onInvestInProvinceEconomy,
   onOpenPlayerInvestments,
   onSelectTerritory,
@@ -378,6 +381,14 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
                 </span>
               </button>
             </div>
+
+            <EconomyLoanCard
+              nation={playerNation}
+              dailyGrossIncome={playerEconomy.taxIncome + playerEconomy.productionIncome + playerEconomy.tradeIncome + playerEconomy.vassalIncome}
+              onTakeLoan={onTakeLoan}
+              onRepayLoan={onRepayLoan}
+            />
+
           </div>
 
           {/* Province Economy Investment + Permanent Fiscal Infrastructure */}

@@ -25,6 +25,7 @@
 | 13 | **1.7.15** | Başlangıç kasası küçültmesi | #44 | 1.955 → 259 altın (≈3 aylık gelir) |
 | 14 | **1.7.16** | Savaşta FPS ölçümü + taban katman önbelleği | #45 | Savaşta 32,3 FPS ölçüldü; kök neden daraltıldı |
 | 15 | **1.7.17** | Abluka hesabı uzamsal indekse geçti | #46 | Savaşta **32 → 51 FPS** |
+| 16 | **1.7.18** | Banka kredisi: faizli borç, günlük taksit, kredi notu | — | Gerçek vadeli borç enstrümanı + ekonomi kartı |
 
 ---
 
@@ -119,7 +120,7 @@ Tek PR'da toplandı (#37), çünkü dördü de aynı harita/geometri yüzeyine d
 
 **Dalga B — ses/ayar/menü (hiç başlanmadı):** ses efektleri + müzikler, ayarlar ekranı, eski HUD'ların görselleştirilmesi, ana menü değişimi, yeni sefer başlatma ekranı, menülerdeki fazla metinlerin sadeleştirilmesi, ekonomi/nüfus yatırım menülerinin düzenlenmesi, savaş efektleri (kara + donanma görselleştirmesi).
 
-**Dalga C — sistemler (v1.8):** köprüler/boğaz geçiş sistemi, vassallık ve benzeri sistemlerin düzenlenmesi, kendi devletini oluşturma, başkent taşıma, kredi alma, şekillendirilebilir medeniyetlerin genişletilmesi.
+**Dalga C — sistemler (v1.8):** köprüler/boğaz geçiş sistemi, vassallık ve benzeri sistemlerin düzenlenmesi, kendi devletini oluşturma, başkent taşıma, şekillendirilebilir medeniyetlerin genişletilmesi. ~~Kredi alma~~ → **v1.7.18'de yapıldı**.
 
 **Dalga D — içerik (v1.9):** yeni senaryolar, eyalet sayısının artırılması (50m dünya tabanıyla birlikte).
 

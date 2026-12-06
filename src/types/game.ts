@@ -1,3 +1,4 @@
+import type { NationLoan } from './economy';
 export type GameScreenState = 'TITLE_MENU' | 'PLAYING' | 'VICTORY_SUMMARY';
 
 export type CampaignDifficulty = 'EASY' | 'NORMAL' | 'HARD' | 'LEGENDARY';
@@ -935,6 +936,8 @@ export interface Nation {
   lastInsultTickByNation?: Record<string, number>;
   lastMilitaryAidSentTick?: number;
   warExhaustion?: number; // 0-100 wartime economic/military fatigue
+  loans?: NationLoan[]; // v1.7.18 — banka kredisi dilimleri (oyuncu + YZ ortak)
+  creditScore?: number; // 0-100 kredi notu: limit ve faiz oranını belirler (varsayılan 70)
   lastNuclearStrikeTick?: number;
   ruler?: NationRuler;
   heir?: RulerHeir | null;
@@ -1424,5 +1427,4 @@ export interface AnnualNewspaperEdition {
   localHeadlines: AnnualNewspaperLocalStory[];
 }
 
-
-
+export type { NationLoan } from './economy';

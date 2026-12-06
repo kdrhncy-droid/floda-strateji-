@@ -1,8 +1,8 @@
 # Floda Strateji — Kalan Görevler, Kod Kalitesi ve Öncelik Yol Haritası
 
 **Tarih:** 5 Aralık 2026
-**Dal:** `arena/d3d3e340-floda-strateji` (HEAD: v1.7.17 — abluka optimizasyonu)
-**Sürüm:** `1.7.17`
+**Dal:** `arena/5b427e25-floda-strateji` (HEAD: v1.7.18 — banka kredisi)
+**Sürüm:** `1.7.18`
 **Amaç:** "Çok fazla iş var, önceliğimiz ne olmalı?" sorusuna ölçülmüş veriyle cevap vermek ve
 konuşmada geçen **tüm** kalan işleri tek yerde toplamak. Bu belge canlıdır; iş bittikçe satır
 işaretlenir, yeni iş geldikçe buraya eklenir.
@@ -974,3 +974,51 @@ Hedef 45+ FPS'ti; savaşta 50,7 FPS ile aşıldı. Tam test paketi de 482 s → 
 
 - `navalBlockadeIndex.test.ts` (5 test): indeksli hesap, eski referans uygulamayla **birebir aynı** kümeyi üretiyor; savaşta olmayan filo abluka üretmiyor; kıyı indeksi doğru sayıyor; memo kimlik davranışı doğru.
 - Tam paket **641/641**; `tsc` ve `check:arch` temiz (402 dosya, 166 motor dosyası).
+
+---
+
+## 27. Banka kredisi — faizli borç, günlük taksit, kredi notu (v1.7.18)
+
+### Neden
+
+v1.7.15 başlangıç kasasını ~3 aylık gelire indirdi: ilk aylar artık gerçek bir karar. Ama oyuncunun elinde tek bir mali araç vardı — 850 altın verip %4,5 enflasyon + 6 istikrar yakan "devlet tahvili". Yani **vadeli** (geri ödemesi olan) hiçbir borç enstrümanı yoktu.
+
+### Tasarım
+
+`src/engine/loanEngine.ts` (saf fonksiyonlar, `Nation` kopyası alır):
+
+| Kural | Değer |
+| --- | --- |
+| Kredi limiti | yıllık brüt gelirin %33–%110'u (kredi notu 0→100), üst sınır 6.000 A |
+| Yıllık faiz | %6 taban + (100 − not) × 0,22 + enflasyon × 0,18 |
+| Vade | 90 gün, taksit = toplam geri ödeme / 90 |
+| Kredi notu | varsayılan 70 · kredi çekince −2 · taksit kaçırınca −1 · temerrütte −8 · kredi kapanınca +4 |
+| Temerrüt | üst üste 5 gün ödenemezse borcun %45'i silinir, taksit kalan borcun %1'ine iner |
+| Kredi kapalı | not < 25 → yeni kredi yok |
+
+Kritik karar: **net** gelir değil **brüt** gelir (vergi + üretim + ticaret + vassal) taban alınıyor. 2026 Türkiye'si ilk günlerde net −34 A/gün ile açık veriyor; net gelir taban alınsaydı kredi tam ihtiyaç duyulan anda imkânsız olurdu.
+
+### Ekran
+
+Ekonomi > Bütçe sekmesine `EconomyLoanCard` eklendi (kendi dosyasında — `EconomyDrawer` monolit eşiğini büyütmesin diye): kredi notu etiketi, toplam borç, günlük taksit, kalan limit, **250 / 500 / 1.000 / Tümü** dilimleri ve "Borç Öde" düğmesi.
+
+### Gerçek oyunda doğrulama (`npm run shots:loan`)
+
+```
+önce : hazine 323 A · borç 0 · not 70
+500 A çekildi → hazine 823 A · borç 516 A · taksit 6 A/gün · not 68
+16 oyun günü sonra → hazine 358 A · borç 452 A · missedDays 0 · not 68
+```
+
+Ekran görüntüsü: `artifacts/shots/loan-v1718.png`.
+
+### Testler
+
+- `src/engine/loanEngine.test.ts` (10 test): faiz/limit ölçekleme, teklif tutarlılığı, düşük not & dolu limit & gelir yok reddi, kredi çekme, günlük servis, taksit kaçırma → temerrüt → yapılandırma, yapılandırılmış borcun ödenebilir kalması, erken kapama, yardımcı fonksiyonlar.
+- `src/components/drawers/EconomyLoanCard.test.tsx` (3 test): borçsuz/borçlu/düşük not durumlarının render'ı.
+
+Bilinçli kapsam dışı: YZ ülkeleri bu turda kredi çekmiyor (motor hazır; YZ karar kuralı sonraki tur).
+
+### Yol haritası etkisi
+
+`UPCOMING_ROADMAP` içindeki "Taksitli Kredi" fikri tamamlandı olarak işaretlendi; v1.9 fikirlerinde yalnızca başkent taşıma ve eyalet net geliri kaldı.
