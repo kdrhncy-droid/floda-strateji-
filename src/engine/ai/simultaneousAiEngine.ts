@@ -162,6 +162,21 @@ export interface SimultaneousAiBatchResult {
  * Evaluates strategic decisions for ALL living AI nations simultaneously in a single
  * indexed cycle, preventing 7-month per-nation waits while bounding war bursts and UI popups.
  */
+/**
+ * Ülke kimliğinden deterministik AI tur kovası üretir (0..count-1).
+ * Hash kararlıdır: aynı ülke her zaman aynı kovada kalır, böylece bir ülke
+ * `count` günde tam olarak bir kez değerlendirilir.
+ */
+export function stableAiTurnBucket(nationId: string, count: number): number {
+  const buckets = Math.max(1, Math.floor(count));
+  let hash = 2166136261;
+  for (let i = 0; i < nationId.length; i++) {
+    hash ^= nationId.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) % buckets;
+}
+
 export function evaluateSimultaneousAiTurnBatch(params: {
   nextTick: number;
   gameMode: GameModeId;
@@ -176,6 +191,14 @@ export function evaluateSimultaneousAiTurnBatch(params: {
   worldSeed?: number;
   warJustifications?: WarJustification[];
   hasActiveIncomingOffer?: boolean;
+  /**
+   * v1.7.10 — AI turunu günlere yayma (kare takılmalarını önleme).
+   * Ülke sayısı yüksekken her gün ülkelerin yalnızca 1/`nationBucketCount`'u
+   * değerlendirilir; her ülke yine `nationBucketCount` günde bir kez tur alır.
+   * Verilmezse tüm ülkeler tek turda değerlendirilir (eski davranış).
+   */
+  nationBucketIndex?: number;
+  nationBucketCount?: number;
 }): SimultaneousAiBatchResult {
   const {
     nextTick,
@@ -191,7 +214,12 @@ export function evaluateSimultaneousAiTurnBatch(params: {
     worldSeed,
     warJustifications = [],
     hasActiveIncomingOffer = false,
+    nationBucketIndex = 0,
+    nationBucketCount = 1,
   } = params;
+
+  const bucketCount = Math.max(1, Math.floor(nationBucketCount));
+  const bucketIndex = ((Math.floor(nationBucketIndex) % bucketCount) + bucketCount) % bucketCount;
 
   const humanSet = new Set<string>(
     [playerNationId, ...(humanNationIds ?? [])].filter(Boolean)
@@ -219,11 +247,17 @@ export function evaluateSimultaneousAiTurnBatch(params: {
   if (index.livingAiIds.length === 0) return result;
 
   const baseStep = Math.max(0, Math.floor(nextTick / 3));
-  const actorOrder = seededShuffle(
+  const shuffledActors = seededShuffle(
     index.livingAiIds,
     worldSeed ?? 1440,
     `ai_simul_${baseStep}`
   );
+  // Kova dağıtımı ülke kimliğine göre sabittir: aynı ülke her zaman aynı kovada,
+  // böylece her ülke tam olarak `bucketCount` günde bir tur alır.
+  const actorOrder =
+    bucketCount > 1
+      ? shuffledActors.filter((id) => stableAiTurnBucket(id, bucketCount) === bucketIndex)
+      : shuffledActors;
 
   let activeNations = nations;
   let nationsCloned = false;
@@ -331,7 +365,9 @@ export function evaluateSimultaneousAiTurnBatch(params: {
       : aiAggressiveness === 'AGGRESSIVE'
       ? 1
       : 2;
-  const maxStagingMovesPerCycle = 8;
+  // Kovalı çalışmada tur daha sık tetiklendiği için yığın başına yürüyüş bütçesi
+  // bölünür; 3 günde bir toplam 8 yürüyüş kuralı korunur.
+  const maxStagingMovesPerCycle = Math.max(1, Math.ceil(8 / bucketCount));
   let newWarsStartedThisCycle = 0;
   let stagingMovesThisCycle = 0;
   let offerBlockedForCycle = hasActiveIncomingOffer;

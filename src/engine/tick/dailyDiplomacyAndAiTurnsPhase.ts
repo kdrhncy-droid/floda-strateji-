@@ -17,6 +17,25 @@ import { runArmyConsolidationPhase } from './armyConsolidationPhase';
 import type { TickContext } from './tickContext';
 
 /**
+ * AI turu kovalama eşikleri (v1.7.10).
+ * - 60+ yaşayan AI ülkesi varsa tur 3 kovaya bölünür (her ülke 3 günde bir tur alır).
+ * - Daha küçük dünyalarda tek kova: eski davranış korunur.
+ */
+export const AI_TURN_BUCKET_NATION_THRESHOLD = 60;
+export const AI_TURN_BUCKET_COUNT = 3;
+
+/** Yaşayan (elenmemiş, insan olmayan) AI ülke sayısı — kova kararı için. */
+export function countLivingAiNations(ctx: TickContext): number {
+  let count = 0;
+  for (const nation of Object.values(ctx.nextNations)) {
+    if (!nation || nation.isEliminated) continue;
+    if (ctx.humanNationIdSet.has(nation.id)) continue;
+    count += 1;
+  }
+  return count;
+}
+
+/**
  * Daily diplomacy maintenance, strategic multi-province AI decisions (every 3 days),
  * and War Justification (Casus Belli) progression & AI war execution.
  */
@@ -233,8 +252,19 @@ export function runDailyDiplomacyAndAiTurnsPhase(ctx: TickContext): void {
     }
   }
 
-  // Simultaneous Multi-Nation Strategic AI Decisions (Every 3 days — all living nations evaluated in one indexed pass)
-  if (nextTick % 3 === 0) {
+  // Simultaneous Multi-Nation Strategic AI Decisions (her 3 günde bir, ülke başına).
+  //
+  // v1.7.10 — AI turu günlere yayılıyor: 182 ülkelik 2026 dünyasında tek tick'te
+  // tüm ülkeleri değerlendirmek 700 ms'ye varan kare takılmasına yol açıyordu.
+  // Ülke sayısı eşiğin üzerindeyken her gün yalnızca bir kova (1/3) çalışır ve
+  // her ülke yine tam olarak 3 günde bir tur alır (kimlik bazlı sabit kova).
+  // Küçük dünyalarda (testler, mini senaryolar) davranış birebir eskisi gibi.
+  const livingAiCount = countLivingAiNations(ctx);
+  const aiBucketCount =
+    livingAiCount >= AI_TURN_BUCKET_NATION_THRESHOLD ? AI_TURN_BUCKET_COUNT : 1;
+  const shouldRunAiTurns =
+    aiBucketCount === 1 ? nextTick % 3 === 0 : true;
+  if (shouldRunAiTurns) {
     const batchRes = evaluateSimultaneousAiTurnBatch({
       nextTick,
       gameMode,
@@ -249,6 +279,9 @@ export function runDailyDiplomacyAndAiTurnsPhase(ctx: TickContext): void {
       worldSeed: input.worldSeed,
       warJustifications: ctx.nextWarJustifications,
       hasActiveIncomingOffer: ctx.nextIncomingOffers.length >= 6,
+      ...(aiBucketCount > 1
+        ? { nationBucketIndex: nextTick % aiBucketCount, nationBucketCount: aiBucketCount }
+        : {}),
     });
 
     if (batchRes.updatedNations && batchRes.updatedTerritories) {
