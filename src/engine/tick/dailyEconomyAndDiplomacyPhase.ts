@@ -1,5 +1,6 @@
 import type { TickContext } from './tickContext';
 import { runDailyHumanEconomyAndResearchPhase } from './dailyHumanEconomyAndResearchPhase';
+import { runDailyAiLoanServicingPhase } from './dailyAiLoanServicingPhase';
 import { runDailyProvinceQueuesPhase } from './dailyProvinceQueuesPhase';
 import { runWeeklyAiAndAttritionPhase } from './weeklyAiAndAttritionPhase';
 import { runDailyDiplomacyAndAiTurnsPhase } from './dailyDiplomacyAndAiTurnsPhase';
@@ -20,6 +21,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
 
   runRegimentRecoveryPhase(ctx);
   runDailyHumanEconomyAndResearchPhase(ctx);
+  runDailyAiLoanServicingPhase(ctx);
   runDailyProvinceQueuesPhase(ctx);
   runWeeklyAiAndAttritionPhase(ctx);
   runDailyDiplomacyAndAiTurnsPhase(ctx);

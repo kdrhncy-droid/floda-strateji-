@@ -25,7 +25,8 @@
 | 13 | **1.7.15** | Başlangıç kasası küçültmesi | #44 | 1.955 → 259 altın (≈3 aylık gelir) |
 | 14 | **1.7.16** | Savaşta FPS ölçümü + taban katman önbelleği | #45 | Savaşta 32,3 FPS ölçüldü; kök neden daraltıldı |
 | 15 | **1.7.17** | Abluka hesabı uzamsal indekse geçti | #46 | Savaşta **32 → 51 FPS** |
-| 16 | **1.7.18** | Banka kredisi: faizli borç, günlük taksit, kredi notu | — | Gerçek vadeli borç enstrümanı + ekonomi kartı |
+| 16 | **1.7.18** | Banka kredisi: faizli borç, günlük taksit, kredi notu | #47 | Gerçek vadeli borç enstrümanı + ekonomi kartı |
+| 17 | **1.7.19** | YZ kredi davranışı: savaşta borç köprüsü, barışta kapama | — | 120 günde 8 YZ kredisi, dünya notu 69,1 |
 
 ---
 

@@ -250,10 +250,74 @@ test('Domestic AI skips garrison recruitment during war and uses recruitmentQueu
   );
 });
 
-test('Weekly AI economy tick allows bankrupt wartime AI treasury to drop to 0 (no 200-gold floor) and advances AI recruitmentQueue', () => {
+test('Weekly AI economy tick: wartime AI with open credit borrows instead of freezing at zero gold', () => {
+  // v1.7.19 — aynı iflas senaryosu, ama banka açık: YZ kredi çekip savaşa devam edebilmeli.
   const nations: Record<string, Nation> = {
     PLR: mkNation('PLR', { treasury: 3000 }),
     AI_BROKE: mkNation('AI_BROKE', { treasury: 50, manpower: 10000 }),
+  };
+  const territories: Record<string, Territory> = {
+    PLR_1: mkTerritory('PLR_1', 'PLR', ['AI_BROKE_1'], { garrison: 8000, baseGdp: 50 }),
+    AI_BROKE_1: mkTerritory('AI_BROKE_1', 'AI_BROKE', ['PLR_1'], {
+      garrison: 25000,
+      baseGdp: 20,
+    }),
+  };
+  const wars: ActiveWar[] = [
+    {
+      id: 'w_broke_credit',
+      name: 'Bankruptcy Credit Test War',
+      attackerId: 'PLR',
+      defenderId: 'AI_BROKE',
+      attackers: ['PLR'],
+      defenders: ['AI_BROKE'],
+      startedTick: 1,
+      attackerWarScore: 0,
+      casualtiesAttacker: 0,
+      casualtiesDefender: 0,
+    },
+  ];
+
+  const tickOut = computeGameTick({
+    tick: 6,
+    hour: 23,
+    speed: 4,
+    gameMode: 'EMPIRES_1440',
+    campaignDifficulty: 'LEGENDARY',
+    playerNationId: 'PLR',
+    nations,
+    territories,
+    relations: {},
+    wars,
+    battles: [],
+    movements: [],
+    seaArmies: [],
+    navalFleets: [],
+    newsEvents: [],
+    diplomaticEnvoys: [],
+    warJustifications: [],
+    settings: DEFAULT_GAME_SETTINGS,
+  });
+
+  const aiAfter = tickOut.nations['AI_BROKE'];
+  assert.ok(
+    (aiAfter.loans?.length ?? 0) > 0,
+    'Savaşta hazinesi tükenen YZ kredi çekmeli'
+  );
+  assert.ok(aiAfter.treasury > 0, 'Kredi çeken YZ hazinesi sıfırda donmamalı');
+  assert.equal(
+    aiAfter.loans?.[0]?.missedDays ?? 0,
+    0,
+    'Yeni kredide kaçırılmış taksit olmamalı'
+  );
+});
+
+test('Weekly AI economy tick allows bankrupt wartime AI treasury to drop to 0 (no 200-gold floor) and advances AI recruitmentQueue', () => {
+  const nations: Record<string, Nation> = {
+    PLR: mkNation('PLR', { treasury: 3000 }),
+    // Banka kapalı (kredi notu 0): v1.7.19'da YZ savaşta borçlanabildiği için
+    // "200 altın tabanı yok" kuralını borçlanamayan bir ülke üzerinden sınıyoruz.
+    AI_BROKE: mkNation('AI_BROKE', { treasury: 50, manpower: 10000, creditScore: 0 }),
   };
   const territories: Record<string, Territory> = {
     PLR_1: mkTerritory('PLR_1', 'PLR', ['AI_BROKE_1'], { garrison: 8000, baseGdp: 50 }),

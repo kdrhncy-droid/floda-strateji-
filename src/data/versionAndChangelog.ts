@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.7.18';
+export const APP_VERSION = '1.7.19';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,22 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.7.19',
+    title: 'Yapay Zekâ Artık Kredi Çekiyor: Savaşta Köprü, Barışta Borç Kapanıyor',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'YZ Artık Kredi Çekiyor: Savaşta hazinesi bir haftalık giderini bile karşılayamayan yapay zekâ ülkesi bankadan borç alıyor; hedef iki haftalık gider, kredi limitiyle sınırlı.',
+      'Barışta Borç Birikmiyor: Hazinesi iki haftalık gideri aştığında YZ borcunu erken kapatıyor; yani borç savaş dönemine ait geçici bir köprü, kalıcı bir yük değil.',
+      'Taksitler Her Gün İşliyor: YZ ekonomisi haftalık turda güncelleniyor ama kredi taksitleri günlük fazda kesiliyor — oyuncuyla birebir aynı motor ve aynı temerrüt kuralları.',
+      'Ölçüldü (2026 · 120 gün): 8 yapay zekâ ülkesi kredi kullandı, toplam borç ~6.500 Altın; kredi notu 25 altına düşen yalnızca 2 ülke, dünya ortalaması 69,1. Yani borç iflas dalgasına değil, savaş köprüsüne dönüştü.',
+      'Hız Maliyeti Yok: 240 tick · 6 savaş ölçümünde tick süresi önceki sürümle aynı bantta (ort. 117 ms); borç kontrolü borcu olmayan ülkeyi tek satırda atlıyor.',
+    ],
+  },
+  {
     version: '1.7.18',
     title: 'Banka Kredisi: Faizli Borç, Günlük Taksit ve Kredi Notu',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
     highlights: [
       'Kredi Artık Gerçek Bir Enstrüman: Hazinesi yetmeyen ülke bankadan borç alabiliyor. Kredi limiti yıllık gelire, faiz oranı kredi notuna ve enflasyona göre hesaplanıyor.',
       'Dilimli Çekim: Ekonomi > Bütçe ekranındaki “Banka & Kredi” kartından 250 / 500 / 1.000 Altın veya tüm limit tek seferde çekilebiliyor; alınan kredi 90 gün vadeyle günlük taksite bölünüyor.',

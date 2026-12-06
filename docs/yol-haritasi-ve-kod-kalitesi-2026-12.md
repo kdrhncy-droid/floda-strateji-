@@ -1,8 +1,8 @@
 # Floda Strateji — Kalan Görevler, Kod Kalitesi ve Öncelik Yol Haritası
 
 **Tarih:** 5 Aralık 2026
-**Dal:** `arena/5b427e25-floda-strateji` (HEAD: v1.7.18 — banka kredisi)
-**Sürüm:** `1.7.18`
+**Dal:** `arena/ad0e548b-floda-strateji` (HEAD: v1.7.19 — YZ kredi davranışı)
+**Sürüm:** `1.7.19`
 **Amaç:** "Çok fazla iş var, önceliğimiz ne olmalı?" sorusuna ölçülmüş veriyle cevap vermek ve
 konuşmada geçen **tüm** kalan işleri tek yerde toplamak. Bu belge canlıdır; iş bittikçe satır
 işaretlenir, yeni iş geldikçe buraya eklenir.
@@ -1022,3 +1022,49 @@ Bilinçli kapsam dışı: YZ ülkeleri bu turda kredi çekmiyor (motor hazır; Y
 ### Yol haritası etkisi
 
 `UPCOMING_ROADMAP` içindeki "Taksitli Kredi" fikri tamamlandı olarak işaretlendi; v1.9 fikirlerinde yalnızca başkent taşıma ve eyalet net geliri kaldı.
+
+---
+
+## 28. Yapay zekâ kredi davranışı (v1.7.19)
+
+### Neden
+
+v1.7.18 kredi motorunu ve oyuncu arayüzünü getirdi ama YZ ülkeleri kredi çekmiyordu. Bunun somut sonucu: savaşta hazinesi biten YZ ülkesi asker basmayı ve yatırımı tamamen durdurup pasif kalıyordu — oyuncu ise aynı durumda borçlanarak savaşa devam edebiliyordu. Yani **asimetrik bir avantaj** vardı.
+
+### Karar kuralı (`src/engine/ai/aiLoanBehaviour.ts`)
+
+| Durum | Karar |
+| --- | --- |
+| Borç var + hazine ≥ 2 haftalık gider + boşluk ≥ max(200 A, borcun %25'i) | **REPAY** (borcun tamamı veya boşluk kadar) |
+| Borç yok + savaşta + hazine < 1 haftalık gider | **TAKE** — hedef 2 haftalık gider (kredi limitiyle sınırlı) |
+| Diğer | NONE |
+
+- Barışta YZ **hiç** borçlanmıyor, yani borç yalnızca savaş köprüsü.
+- Karar fonksiyonu saf; `applyAiLoanDecision` aynı motor fonksiyonlarını (`applyLoan` / `applyManualRepayment`) kullanıyor, böylece oyuncu ve YZ **aynı kurallara** tabi.
+
+### Günlük servis
+
+YZ ekonomisi haftalık turda güncelleniyor, kredi taksiti ise günlük. Bu yüzden yeni bir faz eklendi: `src/engine/tick/dailyAiLoanServicingPhase.ts`. Borcu olmayan ülke tek bir `loans?.length` kontrolüyle atlanıyor.
+
+### Ölçüm 1 — dünya davranışı (2026, 120 gün, üretim tick motoru)
+
+| Gün | Borçlu YZ | Toplam borç | Not < 25 | Savaş |
+| --- | --- | --- | --- | --- |
+| 60 | 2 | 1.380 A | 0 | 7 |
+| 90 | 5 | 5.585 A | 1 | 6 |
+| 120 | 8 | 6.523 A | 2 | 3 |
+
+Dünya ortalaması kredi notu **69,1**. Yani borç, iflas dalgasına değil savaş dönemi köprüsüne dönüştü: 179 yaşayan ülkeden yalnızca 2'si kredi kapalı seviyeye indi.
+
+### Ölçüm 2 — tick maliyeti (240 tick · 6 savaş · iki tur)
+
+| | ortalama | p95 | maks |
+| --- | --- | --- | --- |
+| `main` (bc0801f) | 116,6 / 120,9 ms | 389,6 / 449,3 ms | 653,8 / 664,7 ms |
+| Bu dal | 117,0 / 116,5 ms | 420,1 / 427,2 ms | 697,2 / 691,2 ms |
+
+Fark ölçüm gürültüsünün içinde — yeni fazın maliyeti yok sayılabilir.
+
+### Testler
+
+`src/engine/ai/aiLoanBehaviour.test.ts` (8 test): savaşta borçlanma, barışta borçlanmama, hazine yeterliyken borçlanmama, rahat hazinede erken kapama, borçlu+Zayıf hazinede hiçbir aksiyon, karar uygulama (hazine/borç/not), gelirsiz ülke reddi.
