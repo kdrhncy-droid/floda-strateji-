@@ -299,7 +299,10 @@ export function resolvePeaceDemandsMode(
     nextNations,
     playerSideIds,
     enemySideIds,
-    demandedSet
+    demandedSet,
+    // Bu barışla biten savaş listeden çıkarılır: hâlâ süren BAŞKA bir savaşta
+    // işgal edilmiş eyaletler işgalciye ait kalmalı, barış onları kurtarmamalı.
+    wars.filter((w) => w.id !== war.id)
   );
 
   const stillOwnedByEnemy = Object.values(nextTerritories).filter(
@@ -383,20 +386,29 @@ export function resolvePeaceDemandsMode(
   }
 
   if (request.demandReparations) {
+    // Hazine korunumu: tazminat yalnızca düşmanın elindeki altından ödenir.
+    // Eski formül 400 altınluk bir taban koyuyordu; boş hazineli düşmandan
+    // "bond bonusu" adıyla para basılıyordu (bkz. quickPeaceAlliedOccupation testi).
     const cashFromEnemy = Math.min(
       Math.max(0, updatedEnemy.treasury),
       1100,
-      Math.max(300, Math.round(updatedEnemy.treasury * 0.55))
+      Math.max(300, Math.round(Math.max(0, updatedEnemy.treasury) * 0.55))
     );
-    const bondBonus = Math.min(450, stillOwnedByEnemy.length * 40);
-    const totalRepGold = Math.max(400, Math.min(1250, cashFromEnemy + bondBonus));
+    const bondBonus = Math.min(
+      450,
+      stillOwnedByEnemy.length * 40,
+      Math.max(0, Math.max(0, updatedEnemy.treasury) - cashFromEnemy)
+    );
+    const totalRepGold = Math.min(1250, cashFromEnemy + bondBonus);
     updatedPlayer = {
       ...updatedPlayer,
       treasury: updatedPlayer.treasury + totalRepGold,
     };
     updatedEnemy = {
       ...updatedEnemy,
-      treasury: Math.max(0, updatedEnemy.treasury - cashFromEnemy),
+      // Negatif hazine (borç) silinmez: aksi hâlde barış, borcu affedip
+      // "para yaratma" sayılırdı.
+      treasury: updatedEnemy.treasury - totalRepGold,
       warReparationsTo: !fullAnnexationAchieved ? playerNationId : null,
       warReparationsUntilTick: !fullAnnexationAchieved
         ? tick + PEACE_TRUCE_TICKS

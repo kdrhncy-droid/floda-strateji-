@@ -77,7 +77,8 @@ export function resolveSeparatePeaceMode(
     nextNations,
     [playerNationId],
     enemySideIds,
-    new Set<string>()
+    new Set<string>(),
+    wars.filter((w) => w.id !== war.id)
   );
   applyCoalitionTruces(
     workingRelations,
@@ -178,7 +179,8 @@ export function resolveWhitePeaceMode(
     nextNations,
     playerSideIds,
     enemySideIds,
-    new Set<string>()
+    new Set<string>(),
+    wars.filter((w) => w.id !== war.id)
   );
   applyCoalitionTruces(
     workingRelations,
@@ -278,7 +280,8 @@ export function resolveSurrenderMode(
     nextNations,
     playerSideIds,
     enemySideIds,
-    surrenderedKeptIds
+    surrenderedKeptIds,
+    wars.filter((w) => w.id !== war.id)
   );
 
   const indemnity = Math.round(Math.max(150, playerNation.treasury * 0.3));

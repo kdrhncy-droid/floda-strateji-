@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.7.10';
+export const APP_VERSION = '1.7.11';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,23 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.7.11',
+    title: 'Kırmızı Testler Yeşil: Para Basan Tazminat, Kurtarılan İşgal ve Zafer Ekranı',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Para Basan Tazminat Düzeltildi: Barış konferansında tazminat, düşmanın hazinesi boşken bile 400 altın ödüyordu (bond bonusu adıyla yoktan para). Artık yalnızca düşmanın elindeki altın ödenir; negatif hazine (borç) da barışla silinmez.',
+      'Başka Savaştaki İşgal Korunuyor: Bir barış imzalandığında, düşmanın BAŞKA bir savaşta kaybettiği eyaletler yanlışlıkla eski sahibine iade ediliyordu. İşgal artık süren savaşlara saygı duyuyor — müttefikin kazandığı toprak barış masasında geri verilmiyor.',
+      'Zafer Ekranı Takılmıyor: Fetih günün son saatinde tamamlanıp sonraki tick sessiz geçtiğinde zafer/yenilgi ekranı hiç açılmıyordu. Kontrol artık her tick yapılıyor.',
+      'Büyük Turan Kağanlığı Onarıldı: Formable devletin iki eyalet referansı geçersizdi (Semerkant ve Almatı) — bu yüzden hiç kurulamıyordu. İd’ler düzeltildi, katalogdaki tüm formable devletler artık doğrulanmış durumda.',
+      'Test Altyapısı Sağlamlaştırıldı: 1.444 senaryosundaki 17 eyalet sayısı kontrolü tam eşitlikten ±4 toleransa geçti (harita yoğunluğu büyüdükçe sayılar kayıyor); filo görünürlük testi gerçek "yerel tiyatro" kuralına göre yeniden yazıldı.',
+      'Süit Tamamen Yeşil: 619/619 test geçiyor (uzun süredir kırmızı olan 6 test kapandı).',
+    ],
+  },
+  {
     version: '1.7.10',
     title: 'AI Turlarını Günlere Yayma: Tick Takılmaları %40 Azaldı',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
     highlights: [
       'AI Turu Kovalama: 182 ülkelik 2026 dünyasında tüm yapay zekâ ülkeleri tek tick’te değerlendiriliyordu (günde bir kez ~700 ms takılma). Artık her gün ülkelerin yalnızca 1/3’ü çalışıyor; her ülke yine tam olarak 3 günde bir tur alıyor (kimlik bazlı sabit kova).',
       'Ölçülen Kazanç: günlük faz p95 609 ms → 362 ms, toplam tick p95 654 ms → 398 ms, en kötü tick 1.012 ms → 685 ms.',

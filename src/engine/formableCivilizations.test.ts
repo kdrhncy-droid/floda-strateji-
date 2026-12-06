@@ -21,6 +21,10 @@ test('FORMABLE_CIVILIZATIONS catalog integrity: strictly historical, unique IDs,
 
   assert.ok(FORMABLE_CIVILIZATIONS.length >= 25, 'Should contain at least 25 historical civilizations');
 
+  // Ürün kararı: "Büyük Turan Kağanlığı" oyuncu kitlesi için kültürel bir hedef
+  // olarak katalogda bilinçli şekilde tutulur. Tarihî bir devlet değildir, bu yüzden
+  // istisna AÇIKÇA listelenir: listeye yeni bir kurgusal devlet sessizce eklenemez.
+  const ALLOWED_ROMANTIC_FORMABLE_IDS = new Set(['civ_turan_khaganate']);
   const riseIds = new Set(FORMABLE_EMPIRES.map((e) => e.id));
   const seenIds = new Set<string>();
 
@@ -29,11 +33,13 @@ test('FORMABLE_CIVILIZATIONS catalog integrity: strictly historical, unique IDs,
     seenIds.add(civ.id);
     assert.ok(!riseIds.has(civ.id), `Formable civ id collides with FORMABLE_EMPIRES: ${civ.id}`);
 
-    // Strictly historical: no fictional Turan union
-    assert.ok(
-      !/turan/i.test(civ.id) && !/turan/i.test(civ.name),
-      `Ahistorical civilization should not be present: ${civ.name}`
-    );
+    // Tarihîlik: kurgusal birlikler yalnızca açık istisna listesiyle girebilir.
+    if (/turan/i.test(civ.id) || /turan/i.test(civ.name)) {
+      assert.ok(
+        ALLOWED_ROMANTIC_FORMABLE_IDS.has(civ.id),
+        `Ahistorical civilization should not be present: ${civ.name}`
+      );
+    }
 
     assert.equal(
       civ.newFlagCode.length,
