@@ -1,8 +1,8 @@
 # Floda Strateji — Kalan Görevler, Kod Kalitesi ve Öncelik Yol Haritası
 
 **Tarih:** 5 Aralık 2026
-**Dal:** `arena/3acdc32b-floda-strateji` (HEAD: v1.7.15 — başlangıç kasası)
-**Sürüm:** `1.7.15`
+**Dal:** `arena/cba5f552-floda-strateji` (HEAD: v1.7.16 — savaşta FPS ölçümü)
+**Sürüm:** `1.7.16`
 **Amaç:** "Çok fazla iş var, önceliğimiz ne olmalı?" sorusuna ölçülmüş veriyle cevap vermek ve
 konuşmada geçen **tüm** kalan işleri tek yerde toplamak. Bu belge canlıdır; iş bittikçe satır
 işaretlenir, yeni iş geldikçe buraya eklenir.
@@ -890,3 +890,34 @@ Küçültme **tüm dünyaya** uygulanıyor — ABD/Çin gibi devletler de gelirl
 - Oyun içi HUD: `259` altın, `+87.8/ay` gelir (önce `1.955`).
 - `npm test` **632/632** (120 günlük AI pakt/diplomasi simülasyonu dâhil), `tsc` ve `check:arch` temiz.
 - Zorluk çarpanları korundu: Kolay'da oyuncu kasası 1.45×, Zor'da 0.8× — ama artık hepsi küçük tabanın üzerine uygulanıyor.
+
+---
+
+## 25. Savaşta FPS ölçümü (v1.7.16)
+
+### Neden bir betik
+`fps-probe.mjs` yalnızca **barıştaki** haritayı ölçüyordu. "FPS savaşta test edilmeli" kuralı için tekrarlanabilir bir ölçüm gerekiyordu: **`scripts/fps-battle-probe.mjs`** (`npm run fps:battle`).
+
+Akış: oyunu açar → 2026/Türkiye seferini başlatır → **sakin harita** FPS'ini N tur ölçer → sayfa içinden `useGameStore` modülünü (`import('/src/store/useGameStore.ts')`) alıp oyuncunun vilayetlerinde **gerçek `ActiveBattle` kayıtları + savaş** enjekte eder → muharebe hâlinde tekrar ölçer → JSON + ekran görüntüsü yazar. `--inject=war|battle|both`, `--reps=N`, `--gate` (eşik altında hata kodu) seçenekleri var.
+
+### Ölçüm (1440×900, headless Chromium shell, 3 tur medyanı)
+
+| Durum | Ortalama FPS | p95 kare | >100 ms kare payı |
+| --- | --- | --- | --- |
+| Sakin harita | 39.4 | 116.7 ms | %6.6 |
+| Savaş + 6 muharebe | **32.3** | 150.0 ms | %10.3 |
+
+Fark: **−%18 FPS**, p95 +%28.5. Aynı ölçüm tekrarlarında sakin harita 37–47 FPS arasında dalgalandı (sandbox yükü), bu yüzden betik artık medyan alıyor.
+
+### Kök neden ayrımı
+`--inject=war` (savaş enjekte, muharebe yok) ile ölçüm: **−%21.8**. Yani kayıp, muharebe işaretlerinden değil **savaş hâlinin kendisinden** geliyor. Muharebe widget'ları ek maliyet getirmiyor.
+
+### Yapılan düzeltme
+`computeBaseLayerVisualHash` hızlı yolu yalnızca `wars === lastInputs.wars` referansına bakıyordu. Savaşta her tick savaş skoru/kayıpları güncellediği için bu referans sürekli değişiyor, 1.300+ vilayetlik **tam hash turu** saniyede birkaç kez yeniden çalışıyordu.
+
+Yeni dosya `src/map/baseLayerWarSignature.ts` → `computeWarStructureSignature()`: taban katmanın görünümü yalnızca **kimin kiminle savaşta** olduğuna bağlı; imza sadece savaş id'si ve tarafları topluyor (skor/kayıp girmez). `computeBaseLayerVisualHash` artık hızlı yolda bu imzayı karşılaştırıyor. Testler: `baseLayerWarSignature.test.ts` (4 test) + mevcut `performanceAndRegistry` davranışı korunuyor.
+
+Bu, savaş sırasında kare başına yapılan 3.000+ turluk hash taramasını ortadan kaldırıyor (ölçülebilir etkisi sandbox gürültüsünün altında kaldı).
+
+### Sıradaki adım
+Delta tabanlı harita çizimi: taban katmanın (okyanus + poligonlar + sınırlar) yalnızca kamera/işgal değişiminde değil, **katman bazında** yenilenmesi ve muharebe/savaş tonlamasının ayrı bir katmanda tutulması. Hedef: savaşta 45+ FPS.

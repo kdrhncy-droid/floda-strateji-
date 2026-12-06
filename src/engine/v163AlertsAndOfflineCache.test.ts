@@ -17,7 +17,7 @@ import { useGameStore } from '../store/useGameStore';
 import type { IncomingDiplomaticOffer } from '../types/game';
 
 test('version metadata and user-visible changelog match APP_VERSION and contain zero AoH3 references', () => {
-  assert.equal(APP_VERSION, '1.7.15');
+  assert.equal(APP_VERSION, '1.7.16');
   assert.equal(VERSION_RELEASES[0]?.version, APP_VERSION);
   assert.equal(VERSION_RELEASES[0]?.isCurrent, true);
   assert.equal(VERSION_RELEASES.filter((release) => release.isCurrent).length, 1);
@@ -29,8 +29,12 @@ test('version metadata and user-visible changelog match APP_VERSION and contain 
   assert.equal(lockVersion.version, APP_VERSION);
   assert.equal(lockVersion.packages[''].version, APP_VERSION);
   const latestNotes = VERSION_RELEASES[0].highlights.join('\n');
-  for (const topic of ['Cep Harçlığı Dönemi', 'Yapay Zekâ da İstiflemiyor', 'Erken Oyun Planlaması']) {
+  for (const topic of ['Savaşta Ölçüm Yapıldı', 'Kök Neden Daraltıldı', 'Önbellek Düzeltmesi', 'Tekrar Ölçülebilir']) {
     assert.ok(latestNotes.includes(topic), `Latest release should describe ${topic}`);
+  }
+  const v1715Notes = VERSION_RELEASES.find(release => release.version === '1.7.15')!.highlights.join('\n');
+  for (const topic of ['Cep Harçlığı Dönemi', 'Yapay Zekâ da İstiflemiyor']) {
+    assert.ok(v1715Notes.includes(topic), `1.7.15 release should describe ${topic}`);
   }
   const v1714Notes = VERSION_RELEASES.find(release => release.version === '1.7.14')!.highlights.join('\n');
   for (const topic of ['Barış Ekranı Yenilendi', 'Talep Karoları', 'Ateşkes 3 Yıldan 2 Yıla']) {

@@ -5,6 +5,7 @@ import {
   Nation,
   Territory,
 } from '../types/game';
+import { computeWarStructureSignature } from './baseLayerWarSignature';
 
 /**
  * Tracks province ownership changes across immutable `territories` references
@@ -59,6 +60,8 @@ let lastVisualHashInputs: {
   nations: Record<string, Nation>;
   relations: Record<string, DiplomaticRelation>;
   wars: ActiveWar[];
+  /** v1.7.16 — savaş skoru/kayıp tick'leri önbelleği boşuna düşürmesin diye yapısal imza. */
+  warSignature: string;
   playerNationId: string;
   fogOfWarEnabled: boolean;
   visibleTerritoryIds: Set<string>;
@@ -86,13 +89,17 @@ export function computeBaseLayerVisualHash(params: {
     visibleTerritoryIds,
   } = params;
 
+  // Savaş dizisinin kimliği her tick değişebilir (skor/kayıp güncellemesi); hızlı yol
+  // artık kimlik yerine yalnızca yapısal savaş imzasını karşılaştırır.
+  const warSignature = computeWarStructureSignature(wars, mapMode, playerNationId);
+
   if (
     lastVisualHashInputs &&
     lastVisualHashInputs.mapMode === mapMode &&
     lastVisualHashInputs.territories === territories &&
     lastVisualHashInputs.nations === nations &&
     lastVisualHashInputs.relations === relations &&
-    lastVisualHashInputs.wars === wars &&
+    lastVisualHashInputs.warSignature === warSignature &&
     lastVisualHashInputs.playerNationId === playerNationId &&
     lastVisualHashInputs.fogOfWarEnabled === fogOfWarEnabled &&
     (!fogOfWarEnabled ||
@@ -215,6 +222,7 @@ export function computeBaseLayerVisualHash(params: {
     nations,
     relations,
     wars,
+    warSignature,
     playerNationId,
     fogOfWarEnabled,
     visibleTerritoryIds,

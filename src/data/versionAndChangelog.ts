@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.7.15';
+export const APP_VERSION = '1.7.16';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,22 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.7.16',
+    title: 'Savaşta FPS Ölçüldü: Muharebe Sahnesinde Ortalama 32 FPS',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Savaşta Ölçüm Yapıldı: Barışta ~39 FPS olan harita, düşmanla savaş hâlinde ~32 FPS’e düşüyor (ölçüm: 1440×900, 6 aktif muharebe, 3 tur medyanı).',
+      'Kök Neden Daraltıldı: Kaybın tamamı savaş hâlinin kendisinden — muharebe işaretleri ve muharebe widget’ları ek maliyet getirmiyor (savaş durumu enjekte edildiğinde de aynı düşüş ölçüldü).',
+      'Önbellek Düzeltmesi: Taban harita önbelleği artık savaş skoru ve kayıp sayısı her güncellendiğinde değil, yalnızca savaşan taraflar değiştiğinde geçersiz oluyor.',
+      'Tekrar Ölçülebilir: Geliştirici tarafında `npm run fps:battle` komutu savaş FPS’ini tek komutla ölçüp raporluyor; sonuçlar `artifacts/shots/fps-battle-report.json` dosyasına yazılıyor.',
+      'Sıradaki Adım: Harita çizimini delta tabanlı hâle getirmek (yalnızca değişen katmanı yeniden çizmek) hedefleniyor; bu, savaşta 45+ FPS hedefi için en büyük kazanç.',
+    ],
+  },
+  {
     version: '1.7.15',
     title: 'Başlangıç Kasası Artık Bir Servet Değil: ~3 Aylık İşletme Sermayesi',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
     highlights: [
       'Cep Harçlığı Dönemi: 2026 seferine Türkiye 1.955 altınla başlıyordu — bu, aylık net gelirin yaklaşık 22 katıydı. Artık 259 altınla (≈3 aylık gelir) başlıyorsunuz.',
       'Yapay Zekâ da İstiflemiyor: Kasa küçültmesi tüm dünyaya aynı ölçekte uygulandı; ABD, Çin gibi devletler de yüzlerle değil, gelirleriyle orantılı küçük bir rezervle başlıyor.',
