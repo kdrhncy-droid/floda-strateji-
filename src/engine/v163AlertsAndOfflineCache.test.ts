@@ -17,7 +17,7 @@ import { useGameStore } from '../store/useGameStore';
 import type { IncomingDiplomaticOffer } from '../types/game';
 
 test('version metadata and user-visible changelog match APP_VERSION and contain zero AoH3 references', () => {
-  assert.equal(APP_VERSION, '1.7.9');
+  assert.equal(APP_VERSION, '1.7.10');
   assert.equal(VERSION_RELEASES[0]?.version, APP_VERSION);
   assert.equal(VERSION_RELEASES[0]?.isCurrent, true);
   assert.equal(VERSION_RELEASES.filter((release) => release.isCurrent).length, 1);
@@ -29,8 +29,12 @@ test('version metadata and user-visible changelog match APP_VERSION and contain 
   assert.equal(lockVersion.version, APP_VERSION);
   assert.equal(lockVersion.packages[''].version, APP_VERSION);
   const latestNotes = VERSION_RELEASES[0].highlights.join('\n');
-  for (const topic of ['Ricat Alayı Düzeltmesi', 'FPS Ölçüm Aracı', 'Tick Profili', 'Sıralama Doğrulaması']) {
+  for (const topic of ['AI Turu Kovalama', 'Ölçülen Kazanç', 'Küçük Dünyalar Korundu', 'Yürüyüş Bütçesi']) {
     assert.ok(latestNotes.includes(topic), `Latest release should describe ${topic}`);
+  }
+  const v179Notes = VERSION_RELEASES.find(release => release.version === '1.7.9')!.highlights.join('\n');
+  for (const topic of ['Ricat Alayı Düzeltmesi', 'FPS Ölçüm Aracı', 'Tick Profili', 'Sıralama Doğrulaması']) {
+    assert.ok(v179Notes.includes(topic), `1.7.9 release should describe ${topic}`);
   }
   const v178Notes = VERSION_RELEASES.find(release => release.version === '1.7.8')!.highlights.join('\n');
   for (const topic of ['Gerçek GSYH Ölçeği', 'GSYH Merkezli Sıralama', 'Türkiye 11. Sırada', 'Tek Kaynak Veri']) {

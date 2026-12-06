@@ -1,8 +1,8 @@
 # Floda Strateji — Kalan Görevler, Kod Kalitesi ve Öncelik Yol Haritası
 
 **Tarih:** 5 Aralık 2026
-**Dal:** `arena/f4532237-floda-strateji` (HEAD: v1.7.9 — ordu birleştirme + FPS ölçümü)
-**Sürüm:** `1.7.9`
+**Dal:** `arena/77cd8f48-floda-strateji` (HEAD: v1.7.10 — AI tur kovalama)
+**Sürüm:** `1.7.10`
 **Amaç:** "Çok fazla iş var, önceliğimiz ne olmalı?" sorusuna ölçülmüş veriyle cevap vermek ve
 konuşmada geçen **tüm** kalan işleri tek yerde toplamak. Bu belge canlıdır; iş bittikçe satır
 işaretlenir, yeni iş geldikçe buraya eklenir.
@@ -616,3 +616,50 @@ ana thread'de uygulanıp haritanın yeniden çizilmesi.
 1. `runDailyDiplomacyAndAiTurnsPhase` içindeki 182 ülke turunu **tick'lere yaymak** (ülke başına
    zaman bütçesi / round-robin) — p95 704 ms → hedef <150 ms.
 2. Büyük delta sonrası harita yeniden çizimini **dirty-rect** ile sınırlamak.
+
+---
+
+## 18. AI turlarını günlere yayma (v1.7.10) — uygulandı
+
+§17'nin birinci optimizasyon adımı: 182 ülkenin stratejik AI turu her 3 günde bir **tek tick'te**
+çalışıyordu (`evaluateSimultaneousAiTurnBatch`), p95 704 ms.
+
+### Yapılan
+
+| Parça | Değişiklik |
+| --- | --- |
+| `simultaneousAiEngine.ts` | `nationBucketIndex` / `nationBucketCount` parametreleri; `stableAiTurnBucket(id, n)` FNV-1a hash'i ile ülke→kova eşlemesi |
+| `dailyDiplomacyAndAiTurnsPhase.ts` | 60+ canlı AI ülkesinde her gün **bir kova** (1/3) çalışır; her ülke yine 3 günde bir tur alır. 60'ın altında tek tur (eski davranış) |
+| Bütçe dengesi | `maxStagingMovesPerCycle` kovalı modda `ceil(8/3)=3`; 3 günde toplam 8 yürüyüş kuralı korunur. Savaş ilanı bütçesi zaten `nextTick % 6` ile bağlı olduğu için değişmedi |
+| Test | `src/engine/ai/aiTurnBucketing.test.ts` (5 test): kova determinizmi, üç kovanın birleşiminin tüm ülkeleri **tam bir kez** kapsaması, küçük dünyada eski davranış |
+
+### Ölçüm (`npx tsx scripts/bench-tick.ts`, 2026 · 6 savaş · 240 tick)
+
+| Faz | Önce (v1.7.9) | Sonra (v1.7.10) |
+| --- | --- | --- |
+| Günlük faz · ortalama | 61,7 ms | 69,0–75,9 ms |
+| **Günlük faz · p95** | **609 ms** | **310–362 ms** |
+| **Toplam tick · p95** | **654 ms** | **349–398 ms** |
+| **Toplam tick · maks** | **1.012 ms** | **523–685 ms** |
+| AI/diplomasi fazı · p95 | 704 ms (3 günde 1) | 286–327 ms (her gün, 1/3 ülke) |
+
+(Üç ölçümün aralığı verildi; sandbox CPU paylaşımlı olduğu için ±%10 oynama normal.)
+
+Günlük ortalama biraz arttı (iş üç güne yayıldığı için dünya indeksi 3 kez kuruluyor) ama
+**tepe değerler %40 düştü** — takılmayı yaratan şey tepe değerdi.
+
+### Tarayıcı FPS ölçümü (dürüst sonuç)
+
+`npm run fps:probe` üç kez: ortalama **42–48 FPS**, p95 kare 16,8 ms, en kötü kare **167–450 ms**,
+100 ms üzeri kare oranı %1,7–5,6. Ölçüm gürültüsü yüksek (headless + yazılım render) ve
+**belirgin bir iyileşme görülmedi**. Sebep: tick zaten Web Worker'da; kare takılması motor
+süresinden değil, büyük state delta'sının ana thread'de uygulanıp haritanın yeniden çizilmesinden
+geliyor.
+
+### Sıradaki (v1.7.11 / v1.8 adayı)
+
+1. `WorldMapCanvas` çizimini **delta tabanlı** hale getirmek: yalnızca sahibi/sınırı/kuşatması
+   değişen eyaletleri yeniden çiz (dirty-rect), birim katmanını ayrı katmanda tutmak.
+2. AI turunu 3 yerine 4-6 kovaya çıkarmak **ancak** ülke tur aralığını bozmadan: `buildAiWorldIndex`
+   maliyetini tick'ler arası paylaşmak (kova başına yeniden kurulum şu an ~60 ms).
+3. `scripts/bench-tick.ts` her sürümde çalıştırılıp sayılar bu belgeye işlenmeli.

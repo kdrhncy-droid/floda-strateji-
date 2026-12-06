@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.7.9';
+export const APP_VERSION = '1.7.10';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,23 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.7.10',
+    title: 'AI Turlarını Günlere Yayma: Tick Takılmaları %40 Azaldı',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'AI Turu Kovalama: 182 ülkelik 2026 dünyasında tüm yapay zekâ ülkeleri tek tick’te değerlendiriliyordu (günde bir kez ~700 ms takılma). Artık her gün ülkelerin yalnızca 1/3’ü çalışıyor; her ülke yine tam olarak 3 günde bir tur alıyor (kimlik bazlı sabit kova).',
+      'Ölçülen Kazanç: günlük faz p95 609 ms → 362 ms, toplam tick p95 654 ms → 398 ms, en kötü tick 1.012 ms → 685 ms.',
+      'Küçük Dünyalar Korundu: 60’tan az AI ülkesi olan senaryolarda (mini haritalar, testler) davranış birebir eskisi gibi — tek turda tüm ülkeler.',
+      'Yürüyüş Bütçesi: kovalı çalışmada ordu yığın taşıma bütçesi de bölünüyor; 3 günde toplam 8 yürüyüş kuralı korunuyor, yani AI orduları eskisinden hızlı hareket etmiyor.',
+      'Yeni Araç — `npx tsx scripts/bench-tick.ts`: faz bazlı (hareket, deniz, savaş, günlük faz, AI/diplomasi) ortalama/p95/maks süreleri ölçer; tick performansı artık her sürümde tek komutla doğrulanabilir.',
+      'Dürüst Not: tarayıcı FPS ölçümünde (ortalama 42-48 FPS, en kötü kare 167-450 ms) belirgin bir değişim görülmedi. Kare takılmaları artık motor süresinden değil, büyük state delta’sının haritayı yeniden çizmesinden kaynaklanıyor; sıradaki adım çizim tarafı.',
+    ],
+  },
+  {
     version: '1.7.9',
     title: 'Ordu Birleştirme Düzeltmesi, FPS Ölçüm Aracı ve 2026 Sıralama Doğrulaması',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
     highlights: [
       'Ricat Alayı Düzeltmesi: Savaştan sağ çıkan birlikler “Ricat Alayı” adıyla ve dolum işaretiyle ayrı yığın kalıyordu; eski kural bu yığını dokunulmaz saydığı için o eyaletteki TÜM birleştirmeyi bloke ediyordu. Artık adlı ve dolum işaretli AI yığınları da Ana Ordu’ya katılıyor.',
       'Ölçülen Etki: 180 günlük savaş simülasyonunda en dağınık ülkenin ordu sayısı 25 → 9’a, isimli ayrı yığın sayısı 284 → 54’e, dolum işaretli yığın 77 → 6’ya indi.',
