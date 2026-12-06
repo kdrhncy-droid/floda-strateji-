@@ -14,6 +14,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "test": "node scripts/run-tests.mjs",
+    "test:changed": "node scripts/run-tests.mjs --changed",
     "test:e2e": "playwright test",
     "lint": "tsc --noEmit && node scripts/check-circular-deps.mjs",
     "check:arch": "node scripts/check-circular-deps.mjs",
