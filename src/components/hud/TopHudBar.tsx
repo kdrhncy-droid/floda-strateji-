@@ -479,6 +479,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
 
       {/* Continuous brass stat strip: AoH3 illustrated emblem + value + sub-value, no labels */}
       <div className="aoh3-stat-strip order-2 w-full sm:w-auto min-w-0">
+        <div className="aoh3-stat-pinned" data-testid="hud-pinned-actions">
         <button
           type="button"
           onClick={() => {
@@ -506,6 +507,8 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
           </span>
         </button>
 
+        </div>
+        <div className="aoh3-stat-scroll" data-testid="hud-scrollable-stats">
         <button
           type="button"
           data-testid="hud-population-btn"
@@ -540,8 +543,9 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
             </span>
           </span>
         </button>
+        </div>
 
-        <button
+        <div className="aoh3-stat-pinned" data-testid="hud-pinned-resources"><button
           type="button"
           data-testid="hud-research-btn"
           {...makeHoldHandlers('RESEARCH')}
@@ -624,7 +628,9 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
             </span>
           </span>
         </button>
+        </div>
 
+        <div className="aoh3-stat-pinned" data-testid="hud-pinned-military">
         <button
           type="button"
           data-testid="hud-military-btn"
@@ -746,6 +752,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
             </span>
           </span>
         </button>
+        </div>
       </div>
 
       {/* Hold / Hover Explanatory Stat Card (Mobile Touch + Desktop Hover) */}

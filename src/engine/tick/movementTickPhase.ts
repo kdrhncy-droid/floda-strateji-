@@ -11,6 +11,7 @@ import {
   applyCoastalBlockadeLandingDevastation,
   handleNavalWaypointOrOpenSeaArrival,
   handleRetreatingArmyArrival,
+  recoverRetreatWithMissingDestination,
 } from './movement/navalAndRetreatArrival';
 import {
   handleAlliedFriendlyArrival,
@@ -90,7 +91,12 @@ export function runMovementTickPhase(ctx: TickContext): void {
     if (handleNavalWaypointOrOpenSeaArrival(ctx, mv)) continue;
 
     const target = ctx.nextTerritories[mv.toTerritoryId];
-    if (!target) continue;
+    if (!target) {
+      // An annexation/scenario map change may remove the destination mid-march.
+      // Never silently discard a retreating stack; find fresh friendly ground.
+      if (mv.isRetreating) recoverRetreatWithMissingDestination(ctx, mv);
+      continue;
+    }
 
     if (mv.isRetreating) {
       handleRetreatingArmyArrival(ctx, mv, target);

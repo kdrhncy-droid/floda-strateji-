@@ -118,6 +118,32 @@ test('Gerçekçi Giderler: the itemised infrastructure bill is part of the natio
   assert.equal(bigEcon.infrastructureUpkeep, Math.round(10 * PROVINCE_GOVERNANCE_GOLD_PER_DAY));
 });
 
+test('Hazine: zero balance can go negative when a player has a daily operating deficit', () => {
+  const nation = mkFaz3Nation('A', { name: 'Krallık', capitalTerritoryId: 'P1', treasury: 0, taxRate: 0 });
+  const troops = 100_000;
+  const territory = mkProv(1, 'A');
+  territory.garrison = troops;
+  territory.units = { infantry: troops, armor: 0, airDrone: 0 };
+  const out = computeGameTick({
+    tick: 6,
+    hour: 8,
+    hoursStep: 24,
+    speed: 1,
+    gameMode: 'EMPIRES_1440',
+    playerNationId: 'A',
+    nations: { A: nation },
+    territories: { P1: territory },
+    relations: {},
+    wars: [],
+    battles: [],
+    movements: [],
+    seaArmies: [],
+    newsEvents: [],
+    settings: { ...DEFAULT_GAME_SETTINGS, crisisFrequencyDays: 0 as const },
+  });
+  assert.ok(out.nations.A.treasury < 0, `daily expenses should debit below zero (got ${out.nations.A.treasury})`);
+});
+
 test('Gerçekçi Giderler: AI empires pay the same weekly infrastructure bill from their treasury', () => {
   const mkWorld = (withBuildings: boolean) => {
     const nation = mkFaz3Nation('BYZ', { name: 'Bizans', capitalTerritoryId: 'B0', treasury: 5000, manpower: 40000 });

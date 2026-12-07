@@ -100,7 +100,20 @@ test('evaluateCivilizationFormation enforces required cities, unoccupied status,
   // Verify strict own-civilization scoping (Turkey/Ottoman cannot form Roman Empire, only Ottoman & Seljuk)
   const ottoEligibleIds = listFormableCivilizationsFor('792').map((c) => c.id);
   assert.ok(ottoEligibleIds.includes('civ_ottoman_empire'));
+  assert.ok(ottoEligibleIds.includes('civ_turan_khaganate'));
+  assert.ok(ottoEligibleIds.includes('civ_ottoman_1512'));
+  assert.ok(ottoEligibleIds.includes('civ_ottoman_1920'));
   assert.ok(!ottoEligibleIds.includes('civ_roman_empire'), 'Ottoman/Turkey must not be eligible for Roman Empire');
+  assert.ok(!ottoEligibleIds.includes('civ_seljuk_empire'), 'Türkiye sees Ottoman-era options plus the Turan exception only');
+  const azerbaijanEligibleIds = listFormableCivilizationsFor('031').map((c) => c.id);
+  assert.ok(!azerbaijanEligibleIds.includes('civ_roman_empire'), 'Azerbaijan must not see Rome as a formable target');
+  const ottoman1512 = FORMABLE_CIVILIZATIONS.find((c) => c.id === 'civ_ottoman_1512')!;
+  const ottoman1700 = FORMABLE_CIVILIZATIONS.find((c) => c.id === 'civ_ottoman_1700')!;
+  assert.ok(ottoman1512.requiredProvinces < ottoman1700.requiredProvinces);
+  assert.ok((ottoman1512.requiredTerritoryIds?.length ?? 0) < (ottoman1700.requiredTerritoryIds?.length ?? 0));
+  assert.equal(ottoman1512.capitalTerritoryId, '792_IST');
+  assert.equal(ottoman1512.newFlagCode, 'OT1');
+  assert.equal(ottoman1700.newFlagCode, 'OT3');
 
   const ottoCiv = FORMABLE_CIVILIZATIONS.find((c) => c.id === 'civ_ottoman_empire')!;
   const ottoFullIds = resolveFormableHighlightTerritoryIds(ottoCiv, territories);
@@ -391,6 +404,8 @@ test('forming the Ottoman Empire changes its flag and country color without chan
   const civ = FORMABLE_CIVILIZATIONS.find((item) => item.id === 'civ_ottoman_empire')!;
   assert.equal(civ.newFlagCode, 'OS3');
   assert.equal(civ.newColor, '#A5000D');
+  assert.equal(civ.ideologyOnFormation, 'MONARCHY');
+  assert.equal(civ.capitalTerritoryId, '792_IST');
   assert.notEqual(world.nations['792'].flagCode, civ.newFlagCode);
   const territories = { ...world.territories };
   for (const id of resolveFormableHighlightTerritoryIds(civ, territories)) {
@@ -401,4 +416,8 @@ test('forming the Ottoman Empire changes its flag and country color without chan
   assert.equal(result.nations?.['792'].flagCode, 'OS3', result.toastMessage);
   assert.equal(result.nations?.['792'].color, '#A5000D');
   assert.equal(result.nations?.['792'].formedCivilizationId, civ.id);
+  assert.equal(result.nations?.['792'].capitalTerritoryId, '792_IST');
+  assert.equal(result.nations?.['792'].ideology, 'MONARCHY');
+  const constitutionalEra = FORMABLE_CIVILIZATIONS.find((item) => item.id === 'civ_ottoman_1908')!;
+  assert.equal(constitutionalEra.ideologyOnFormation, 'CONSTITUTIONAL_MONARCHY');
 });

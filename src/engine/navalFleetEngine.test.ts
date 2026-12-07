@@ -327,6 +327,41 @@ test('prolonged naval combat between two equal fleets lasts multiple days instea
   );
 });
 
+test('naval battle duration is shorter overall but scales up with the size of both fleets', () => {
+  const durationFor = (shipsPerClass: number) => {
+    let battle: ActiveNavalBattle = {
+      id: `nb_size_${shipsPerClass}`,
+      seaZoneName: 'Ege Denizi',
+      coords: [25, 36],
+      attackerId: '792',
+      defenderId: '300',
+      attackerFleetId: 'fleet_a',
+      defenderFleetId: 'fleet_b',
+      attackerShips: { heavy: shipsPerClass, ranged: shipsPerClass, fast: shipsPerClass },
+      defenderShips: { heavy: shipsPerClass, ranged: shipsPerClass, fast: shipsPerClass },
+      attackerInitialShips: shipsPerClass * 3,
+      defenderInitialShips: shipsPerClass * 3,
+      attackerEraTier: 0,
+      defenderEraTier: 0,
+      attackerMorale: 100,
+      defenderMorale: 100,
+      round: 1,
+      startedTick: 1,
+    };
+    for (let day = 1; day <= 40; day++) {
+      const result = resolveNavalBattleDay({ battle, attNavalBonus: 1, defNavalBonus: 1 });
+      battle = result.updatedBattle;
+      if (result.finished) return day;
+    }
+    return 40;
+  };
+  const smallFleetDays = durationFor(1);
+  const largeFleetDays = durationFor(8);
+  assert.ok(smallFleetDays >= 4, `small fleet battles remain tactical (got ${smallFleetDays} days)`);
+  assert.ok(largeFleetDays > smallFleetDays, `${largeFleetDays} large-fleet days should exceed ${smallFleetDays} small-fleet days`);
+  assert.ok(largeFleetDays < 20, `even large naval battles should be shorter than the old 7–14+ day pacing ceiling (got ${largeFleetDays})`);
+});
+
 test('naval modernization upgrades all 3 warship classes and nation naval upkeep is deducted in economy', () => {
   const bundle = initializeWorld2026('EMPIRES_1440');
   const ottomans: Nation = {

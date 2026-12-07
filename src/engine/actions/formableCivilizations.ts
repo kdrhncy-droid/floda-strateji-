@@ -47,6 +47,13 @@ export function listFormableCivilizationsFor(
   _gameMode?: GameModeId
 ): FormableEmpireDefinition[] {
   if (!nationId) return [];
+  // Türkiye's formables are intentionally focused on its own Ottoman eras, plus the
+  // explicitly requested pan-Turkic Turan option; unrelated empire lists stay hidden.
+  if (nationId === '792') {
+    return FORMABLE_CIVILIZATIONS.filter(
+      (civ) => civ.id === 'civ_turan_khaganate' || civ.id === 'civ_ottoman_empire' || civ.id.startsWith('civ_ottoman_')
+    );
+  }
   return FORMABLE_CIVILIZATIONS.filter(
     (civ) =>
       !civ.allowedNationIds ||
@@ -324,6 +331,7 @@ function buildFormedNationAndTerritories(params: {
     flagCode: preserveIdentity ? nation.flagCode : civ.newFlagCode,
     color: preserveIdentity ? nation.color : civ.newColor,
     defaultMapColor: preserveIdentity ? nation.defaultMapColor : undefined,
+    ...(civ.ideologyOnFormation ? { ideology: civ.ideologyOnFormation } : {}),
     capitalTerritoryId: nextCapitalId,
     formedCivilizationId: isConquestDecision
       ? nation.formedCivilizationId

@@ -4,6 +4,7 @@ import { checkNavalStraitPassage } from '../../straitsAndTradeEngine';
 import { applyNavalStraitTransitTolls } from '../../straitTransitToll';
 import { scaleUnits } from '../../core/unitHelpers';
 import { appendOwnArmyStackToTerritory } from '../../core/separateArmiesHelpers';
+import { findRetreatDestination, findRetreatLandRoute } from '../../core/armyRetreatHelpers';
 import {
   computeBlockadeLandingDevastation,
   findBlockadingEnemyFleetForCoast,
@@ -169,6 +170,7 @@ export function handleRetreatingArmyArrival(
     Boolean(
       t &&
         t.ownerId === mv.ownerId &&
+        !t.isOccupied &&
         !(t.siege && t.siege.attackerId !== mv.ownerId) &&
         !t.rebelHeld
     );
@@ -181,7 +183,13 @@ export function handleRetreatingArmyArrival(
       .map((id) => ctx.nextTerritories[id])
       .filter((t): t is Territory => Boolean(t && isSafeRetreatProvince(t)));
     const alternative =
-      safeNeighbors.find((t) => !t.isOccupied) ?? safeNeighbors[0];
+      safeNeighbors.find((t) => !t.isOccupied) ??
+      findRetreatDestination({
+        ownerId: mv.ownerId,
+        territories: ctx.nextTerritories,
+        nation: ctx.nextNations[mv.ownerId],
+        fromTerritoryId: target.id,
+      });
     if (alternative) {
       ctx.nextMovements.push({
         ...mv,
@@ -247,6 +255,35 @@ export function handleRetreatingArmyArrival(
       `Ricat tamamlandı: ${(mv.troops / 1000).toFixed(1)}B asker ${target.name}'nde dinlenip toparlanacak (hedef ${(recoverTarget / 1000).toFixed(1)}B).`
     );
   }
+}
+
+/** If a province disappeared from the active map while a retreat was in flight, rebuild its route instead of dropping the army. */
+export function recoverRetreatWithMissingDestination(ctx: TickContext, mv: ArmyMovement): boolean {
+  if (!mv.isRetreating) return false;
+  const originId = ctx.nextTerritories[mv.fromTerritoryId] ? mv.fromTerritoryId : undefined;
+  const destination = findRetreatDestination({
+    ownerId: mv.ownerId,
+    territories: ctx.nextTerritories,
+    nation: ctx.nextNations[mv.ownerId],
+    fromTerritoryId: originId,
+  });
+  if (!destination) return false;
+  const route = originId
+    ? findRetreatLandRoute({ fromTerritoryId: originId, destinationId: destination.id, ownerId: mv.ownerId, territories: ctx.nextTerritories })
+    : null;
+  const firstHop = route?.[0] ?? destination.id;
+  ctx.nextMovements.push({
+    ...mv,
+    fromTerritoryId: originId ?? destination.id,
+    toTerritoryId: firstHop,
+    routeQueue: route && route.length > 1 ? route.slice(1) : undefined,
+    finalDestinationId: destination.id,
+    progress: 0,
+  });
+  if (mv.ownerId === ctx.playerNationId) {
+    ctx.toasts.push(`Ricat rotası güncellendi; birlik ${destination.name} güvenli şehrine yönlendiriliyor.`);
+  }
+  return true;
 }
 
 /**

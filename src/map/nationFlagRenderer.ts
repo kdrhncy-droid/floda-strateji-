@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { normalizeFlagCode } from '../utils/formatters';
+import { drawOttomanEraFlag } from './ottomanEraFlagRenderer';
 
 function drawRegularStar(
   ctx: CanvasRenderingContext2D,
@@ -587,6 +588,11 @@ export function drawNationFlagOnCanvas(
   ctx.beginPath();
   ctx.rect(x, y, w, h);
   ctx.clip();
+
+  if (drawOttomanEraFlag(ctx, x, y, w, h, code)) {
+    ctx.restore();
+    return;
+  }
 
   // Unknown / Insurgent Rebel Banner (`rebels` / `REB` / `???`)
   if (baseId === 'rebels' || code === 'REB' || code === '???') {
