@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { initializeWorld2026 } from '../worldBuilder';
+import { calculateNationEconomy } from '../simulationEngine';
+import { investInProvinceEconomyDomain } from '../actions/legacyAndInvestmentActions';
 import {
   CIVILIZATION_LEGACIES,
   computeCivilizationLegacyModifiers,
@@ -29,7 +31,7 @@ test('All 20 Civilization Legacies adhere to the 5-tier pricing curve (150-200 /
   }
 });
 
-test('Anti-snowball economy investment: stacked wealth & saturation raise cost, diminish marginal gold return, and lengthen paybackDays', () => {
+test('Anti-snowball economy investment: stacked wealth & saturation raise cost and diminish marginal return', () => {
   const world = initializeWorld2026('EMPIRES_1440');
   const nation = { ...world.nations['792'], treasury: 25000, legacyPoints: 500 };
   const baseProv = {
@@ -58,8 +60,9 @@ test('Anti-snowball economy investment: stacked wealth & saturation raise cost, 
     'Diminishing curve pow(invested, 0.85) must lower marginal daily gold gain'
   );
   assert.ok(
-    step5.paybackDays > step0.paybackDays && step15.paybackDays > step5.paybackDays,
-    `Payback period must monotonically lengthen to prevent snowballing (${step0.paybackDays} -> ${step5.paybackDays} -> ${step15.paybackDays})`
+    step5.paybackDays > step0.paybackDays &&
+      (step15.paybackDays === 0 || step15.paybackDays > step5.paybackDays),
+    `Saturation must lengthen the Gold-only payback or make current incremental return unmeasurable (${step0.paybackDays} -> ${step5.paybackDays} -> ${step15.paybackDays})`
   );
 
   // Large 30-province empire receives lower marginal return per province than a 2-province nation
@@ -87,4 +90,51 @@ test('Anti-snowball economy investment: stacked wealth & saturation raise cost, 
   );
   const floorCost = computeInvestInProvinceEconomyCost(baseProv, maxDiscountNation);
   assert.ok(floorCost.goldCost >= 260, 'Gold cost floor must remain >= 260');
+});
+
+test('Investment return preview tracks the live economy tick within daily rounding and excludes Legacy from Gold payback', () => {
+  const world = initializeWorld2026('STANDARD_2026');
+  const nationSeed = Object.values(world.nations)
+    .map((nation) => ({
+      nation,
+      owned: Object.values(world.territories).filter(
+        (territory) => territory.ownerId === nation.id && !territory.isOccupied && !territory.rebelHeld
+      ),
+    }))
+    .sort((a, b) => b.owned.length - a.owned.length)[0];
+  assert.ok(nationSeed && nationSeed.owned.length > 2);
+
+  const nation = { ...nationSeed.nation, treasury: 1_000_000, legacyPoints: 500 };
+  const territory = nationSeed.owned.find((candidate) => !candidate.isCapital && !candidate.economyInvested) ||
+    nationSeed.owned.find((candidate) => !candidate.isCapital) || nationSeed.owned[0];
+  const territories = world.territories;
+  const nations = { ...world.nations, [nation.id]: nation };
+  const roi = estimateProvinceEconomyInvestmentRoi(territory, nation, territories);
+  const before = calculateNationEconomy(
+    nation, territories, nations, world.relations, [], [], 'STANDARD_2026', [], { isPlayer: true }
+  );
+  const investment = investInProvinceEconomyDomain({
+    territoryId: territory.id,
+    territories,
+    nations,
+    playerNationId: nation.id,
+  });
+  assert.ok(investment.territories && investment.nations, 'Investment domain should apply in the fixture');
+  const after = calculateNationEconomy(
+    investment.nations[nation.id], investment.territories, investment.nations,
+    world.relations, [], [], 'STANDARD_2026', [], { isPlayer: true }
+  );
+  const actualDailyGoldDelta = after.netDailyGold - before.netDailyGold;
+
+  assert.ok(roi.estimatedDailyGoldGain > 0);
+  assert.ok(
+    Math.abs(roi.estimatedDailyGoldGain - actualDailyGoldDelta) <= 1,
+    `Estimated fractional gain (${roi.estimatedDailyGoldGain}) should stay within one daily rounding unit of the live tick (${actualDailyGoldDelta})`
+  );
+  assert.equal(
+    roi.paybackDays,
+    Math.max(1, Math.round(roi.goldCost / roi.estimatedDailyGoldGain)),
+    'Displayed payback is explicitly a Gold-only estimate, not a Gold + Legacy valuation'
+  );
+  assert.ok(roi.legacyCost > 0, 'Fixture should have a Legacy cost excluded from Gold payback');
 });

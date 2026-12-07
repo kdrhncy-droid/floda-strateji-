@@ -1,16 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeft,
   Check,
   ChevronRight,
   Hammer,
   Info,
-  Layers,
   MapPin,
   Star,
 } from 'lucide-react';
 import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
 import { ConstructionOfficeUpgradeCard } from './ConstructionOfficeUpgradeCard';
+import {
+  ConstructionBatchReviewForItem,
+  ConstructionCityPickerToolbar,
+} from './construction/ConstructionBatchReview';
 import { Territory } from '../../types/game';
 import { CommandDrawersProps } from './drawerTypes';
 import {
@@ -94,6 +96,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
   const [category, setCategory] = useState<ConstructionCategory>('ALL');
   const [selectedItemId, setSelectedItemId] = useState<string>('bld:factory');
   const [viewMode, setViewMode] = useState<'CATALOG' | 'CITIES'>('CATALOG');
+  const [batchReviewItemId, setBatchReviewItemId] = useState<string | null>(null);
   const [expandedInfoId, setExpandedInfoId] = useState<string | null>(null);
   const [brokenArtworkIds, setBrokenArtworkIds] = useState<Record<string, boolean>>({});
 
@@ -445,14 +448,21 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
         if (elapsed >= HOLD_BUILD_DURATION_MS) {
           didCompleteHoldRef.current = true;
           cancelHoldTimer();
-          executeBatchBuildForItem(item);
+          const plan = itemCountsAndStats[item.id]?.batchPlan;
+          if (plan && plan.affordableCount > 0) {
+            setSelectedItemId(item.id);
+            setViewMode('CITIES');
+            setBatchReviewItemId(item.id);
+          } else {
+            setCompletedFlash({ itemId: item.id, label: 'Bütçe / Uygun Şehir Yetersiz' });
+          }
           return;
         }
         holdRafRef.current = requestAnimationFrame(step);
       };
       holdRafRef.current = requestAnimationFrame(step);
     },
-    [cancelHoldTimer, executeBatchBuildForItem]
+    [cancelHoldTimer, itemCountsAndStats]
   );
 
   const handleHoldPointerMove = useCallback(
@@ -649,6 +659,9 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
   };
 
   const activeItemStats = activeItem ? itemCountsAndStats[activeItem.id] : null;
+  const hasBatchAction = activeItem?.kind === 'BUILDING'
+    ? Boolean(onBatchUpgradeBuilding || onUpgradeBuilding)
+    : Boolean(onInvestSpecialtyProduction);
 
   return (
     <div
@@ -803,6 +816,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                         return;
                       }
                       sound.playClick();
+                      setBatchReviewItemId(null);
                       setSelectedItemId(item.id);
                       setViewMode('CITIES');
                     }}
@@ -854,7 +868,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                             </span>
                             <span className="text-[11px] font-extrabold text-[#faf3e3] bg-black/75 px-2.5 py-0.5 rounded-lg border border-[#e0b86e]/60 mt-1">
                               {stats.batchPlan.affordableCount > 0
-                                ? `Tüm Parayla Kur · ${stats.batchPlan.affordableCount} Şehir (-${stats.batchPlan.totalGoldCost.toLocaleString('tr-TR')}A${stats.batchPlan.totalLegacyCost > 0 ? ` · ${stats.batchPlan.totalLegacyCost.toLocaleString('tr-TR')}M` : ''})`
+                                ? `Toplu planı incele · ${stats.batchPlan.affordableCount} Şehir · ${stats.batchPlan.totalGoldCost.toLocaleString('tr-TR')}A`
                                 : 'Yetersiz Altın / Uygun Şehir Yok'}
                             </span>
                           </div>
@@ -997,44 +1011,19 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
             data-testid="construction-city-picker-view"
             className="flex flex-col gap-2 flex-1 min-h-0"
           >
-            {/* Back Navigation + Selected Building Header */}
-            <div className="flex items-center justify-between gap-2 shrink-0">
-              <button
-                type="button"
-                data-testid="construction-back-btn"
-                onClick={() => {
-                  sound.playClick();
-                  setViewMode('CATALOG');
-                }}
-                className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#1e1710] hover:bg-[#2a2016] border border-[#caa15a]/45 text-xs font-bold text-[#f3ead7] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <ArrowLeft className="w-3.5 h-3.5 text-[#e0b86e]" />
-                <span>Yapılara Dön</span>
-              </button>
+            <ConstructionCityPickerToolbar
+              plan={activeItemStats?.batchPlan}
+              onBack={() => {
+                sound.playClick();
+                setBatchReviewItemId(null);
+                setViewMode('CATALOG');
+              }}
+              onReview={() => {
+                sound.playClick();
+                setBatchReviewItemId(activeItem.id);
+              }}
+            />
 
-              {activeItemStats && activeItemStats.batchPlan.affordableCount > 0 && (
-                <button
-                  type="button"
-                  data-testid="construction-city-view-build-all-btn"
-                  onClick={() => {
-                    sound.playClick();
-                    executeBatchBuildForItem(activeItem);
-                  }}
-                  className="min-h-[36px] px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:brightness-105 text-[#14100c] text-[11px] font-extrabold font-mono-num tabular-nums inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 shadow"
-                >
-                  <Layers className="w-3.5 h-3.5 shrink-0" />
-                  <span>
-                    Hepsini Kur ({activeItemStats.batchPlan.affordableCount} · -
-                    {activeItemStats.batchPlan.totalGoldCost.toLocaleString('tr-TR')}A
-                    {activeItemStats.batchPlan.totalLegacyCost > 0
-                      ? ` · ${activeItemStats.batchPlan.totalLegacyCost.toLocaleString('tr-TR')}M`
-                      : ''})
-                  </span>
-                </button>
-              )}
-            </div>
-
-            {/* Selected Building Compact Visual Header */}
             <div className="rounded-xl overflow-hidden border border-[#caa15a]/45 bg-[#17120d] shrink-0">
               <div
                 className="relative h-[74px] w-full overflow-hidden"
@@ -1073,8 +1062,22 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                 </div>
               </div>
             </div>
+            {batchReviewItemId === activeItem.id && activeItemStats && (
+              <ConstructionBatchReviewForItem
+                item={activeItem}
+                plan={activeItemStats.batchPlan}
+                territories={territories}
+                durationMultiplier={buildDurationMult}
+                canExecute={hasBatchAction}
+                onCancel={() => setBatchReviewItemId(null)}
+                onConfirm={() => {
+                  if (activeItemStats.batchPlan.affordableCount === 0) return;
+                  executeBatchBuildForItem(activeItem);
+                  setBatchReviewItemId(null);
+                }}
+              />
+            )}
 
-            {/* Full-Height Eligible Cities List */}
             <div
               data-testid="construction-city-list"
               className="space-y-1.5 flex-1 min-h-0 overflow-y-auto pr-0.5 pb-1"
