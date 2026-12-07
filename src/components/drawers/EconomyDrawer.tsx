@@ -4,6 +4,7 @@ import { CommandDrawersProps } from "./drawerTypes";
 import { EconomyLoanCard } from "./EconomyLoanCard";
 import { EconomyEnergyCard } from "./EconomyEnergyCard";
 import { ProvinceEconomyInvestCard } from "./economy/ProvinceEconomyInvestCard";
+import { ProvinceEconomyCitiesList } from "./economy/ProvinceEconomyCitiesList";
 import { StraitPolicySection } from "./economy/StraitPolicySection";
 import { RESOURCE_INFO } from "../../data/world2026Data";
 import {
@@ -17,10 +18,7 @@ import {
 } from "../../engine/civilizationLegacyEngine";
 import { evaluateActiveStraits } from "../../engine/straitsAndTradeEngine";
 import { sound } from "../../utils/soundEngine";
-import {
-  cleanProvinceName,
-  formatTroopsShort,
-} from "../../utils/formatters";
+import { formatTroopsShort } from "../../utils/formatters";
 import {
   AoH3GlyphName,
   AoH3GlyphSvg,
@@ -103,10 +101,6 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
     [ownedTerritories, playerNation]
   );
 
-  const maxDevScore = Math.max(
-    100,
-    ownedTerritoryDevRows[0]?.dev.developmentScore ?? 100
-  );
 
   const bannerConfig =
     activeTab === "BUDGET"
@@ -614,147 +608,14 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
         </div>
       )}
 
-      {/* TAB 3: ŞEHİR EKONOMİLERİ & TEK-TIK GSYİH YATIRIMI */}
       {activeTab === "CITIES" && (
-        <div className="space-y-3">
-          <div className="bg-[#14100c] border border-[#caa15a]/40 rounded-xl overflow-hidden">
-            <div className="px-3 py-2 border-b border-[#caa15a]/25 flex items-center justify-between gap-2 bg-[#1a140f]">
-              <h3 className="text-xs font-display font-bold text-[#f3ead7] flex items-center gap-1.5">
-                <AoH3PaintedEmblem id="eco_invest" size="2xs" fallback={<AoH3GlyphSvg name="gold" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />} />
-                <span>Eyalet Ekonomi Yatırımı</span>
-              </h3>
-              <div className="flex items-center gap-2">
-                {onSetActiveTab && (
-                  <button
-                    type="button"
-                    data-testid="eco-cities-open-construction-btn"
-                    onClick={() => {
-                      sound.playClick();
-                      onSetActiveTab("CONSTRUCTION");
-                    }}
-                    className="px-2 py-0.5 rounded-lg bg-[#241c13] hover:bg-[#31261a] border border-[#caa15a]/40 text-[10.5px] font-bold text-[#e0b86e] inline-flex items-center gap-1 cursor-pointer"
-                  >
-                    <AoH3GlyphSvg name="hammer" className="w-3 h-3 shrink-0" />
-                    <span>İnşaat</span>
-                  </button>
-                )}
-                <span className="font-mono-num text-[11px] text-[#e0b86e] font-bold">
-                  {ownedTerritoryDevRows.length} Şehir
-                </span>
-              </div>
-            </div>
-
-            <div className="divide-y divide-[#caa15a]/15 lg:max-h-[340px] lg:overflow-y-auto">
-              {ownedTerritoryDevRows.map(
-                ({ territory: t, resMeta, dev, econInvest }) => {
-                  const fillPct = Math.max(
-                    8,
-                    Math.min(
-                      100,
-                      Math.round((dev.developmentScore / maxDevScore) * 100)
-                    )
-                  );
-                  const isMaxed =
-                    t.isOccupied ||
-                    econInvest.currentInvested >= econInvest.maxCap;
-                  const canAffordInvest = Boolean(
-                    onInvestInProvinceEconomy &&
-                      !isMaxed &&
-                      playerNation.treasury >= econInvest.goldCost &&
-                      getNationLegacyPoints(playerNation) >= econInvest.legacyCost
-                  );
-
-                  return (
-                    <div
-                      key={t.id}
-                      className="px-2.5 py-2 flex items-center justify-between gap-2 hover:bg-[#1e1812] transition-colors"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => onSelectTerritory(t.id)}
-                        className="min-w-0 flex-1 text-left flex items-center gap-2 cursor-pointer"
-                      >
-                        <ResourceIllustratedBadge
-                          resource={t.resource}
-                          color={resMeta.color}
-                          sizeClass="w-8 h-8 rounded-lg"
-                        />
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex items-center justify-between gap-1.5">
-                            <div className="min-w-0 flex items-center gap-1">
-                              {t.isCapital && (
-                                <AoH3GlyphSvg
-                                  name="star"
-                                  className="w-3 h-3 text-[#e0b86e] shrink-0"
-                                />
-                              )}
-                              <span className="text-xs font-bold text-[#f3ead7] truncate">
-                                {cleanProvinceName(t.name)}
-                              </span>
-                            </div>
-                            <span className="font-mono-num text-[11px] font-bold text-emerald-400 shrink-0">
-                              +{dev.effectiveDailyGdp}A/g
-                            </span>
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            <span className="text-[10px] text-[#b8a990] truncate max-w-[76px] shrink-0">
-                              {resMeta.shortName}
-                            </span>
-                            <div className="relative flex-1 h-3.5 rounded bg-[#0d0a07] border border-[#caa15a]/30 overflow-hidden flex items-center px-1">
-                              <div
-                                className="absolute inset-y-0 left-0 bg-gradient-to-r from-[#8f6a34] to-[#e0b86e]"
-                                style={{ width: `${fillPct}%` }}
-                              />
-                              <span className="relative z-10 font-mono-num text-[9px] font-extrabold text-[#faf3e3] drop-shadow">
-                                Gelişim {dev.developmentScore} · Kota {econInvest.currentInvested}/{econInvest.maxCap}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </button>
-
-                      {/* Right-side One-Click Province GDP Investment CTA */}
-                      {!isMaxed && onInvestInProvinceEconomy ? (
-                        <button
-                          type="button"
-                          data-testid={`eco-city-invest-${t.id}`}
-                          disabled={!canAffordInvest}
-                          onClick={() => onInvestInProvinceEconomy(t.id)}
-                          title={`${cleanProvinceName(t.name)}: +${econInvest.gainGdp} GSYİH (+${econInvest.estimatedDailyGoldGain.toFixed(1)}A/g, geri dönüş ~${econInvest.paybackDays}g)`}
-                          className={`min-h-[38px] min-w-[78px] px-2 py-1 rounded-lg border font-mono-num text-center flex flex-col items-center justify-center shrink-0 transition-colors ${
-                            canAffordInvest
-                              ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] border-[#f2d699] text-[#14100c] font-black shadow cursor-pointer hover:brightness-105"
-                              : "bg-[#16120e] border-[#caa15a]/25 text-[#8a7d68] cursor-not-allowed"
-                          }`}
-                        >
-                          <span className="text-[11px] font-extrabold leading-tight">
-                            {econInvest.legacyCost > 0
-                              ? `${econInvest.goldCost}A·${econInvest.legacyCost}M`
-                              : `${econInvest.goldCost}A`}
-                          </span>
-                          <span
-                            className={`text-[9px] font-bold leading-tight ${
-                              canAffordInvest
-                                ? "text-[#14100c]/85"
-                                : "text-emerald-400/70"
-                            }`}
-                          >
-                            +{econInvest.gainGdp} GSYİH · ~{econInvest.paybackDays}g
-                          </span>
-                        </button>
-                      ) : (
-                        <span className="px-2 py-1 rounded-lg bg-[#16120e] border border-emerald-500/35 text-[10px] font-bold text-emerald-400 shrink-0">
-                          Maks
-                        </span>
-                      )}
-                    </div>
-                  );
-                }
-              )}
-            </div>
-          </div>
-        </div>
+        <ProvinceEconomyCitiesList
+          rows={ownedTerritoryDevRows}
+          playerNation={playerNation}
+          onSelectTerritory={onSelectTerritory}
+          onInvestInProvinceEconomy={onInvestInProvinceEconomy}
+          onSetActiveTab={onSetActiveTab}
+        />
       )}
     </div>
   );

@@ -5,10 +5,14 @@ import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
 import { initializeWorld2026 } from './worldBuilder';
+import { BUILDINGS } from '../data/world2026Data';
 import {
   computeAffordableBatchPlan,
   HOLD_BUILD_DURATION_MS,
 } from './constructionBatchHelper';
+import { batchUpgradeBuildingDomain } from './actions/development/buildingUpgradeActions';
+import { computeNationConstructionCapacity } from './energyAndConstructionEngine';
+import { calculateBuildingConstructionDays, getBuildingDurationMultiplier } from './constructionDuration';
 import { CLOCK_SPEED_PROFILES } from './gameSettings';
 import {
   getArmyVisibilityZoomThresholds,
@@ -171,6 +175,106 @@ test('computeAffordableBatchPlan selects highest-GDP affordable cities and respe
   assert.equal(twoCityBudget.affordableTerritoryIds[0], richPlan.affordableTerritoryIds[0]);
 });
 
+test('batch construction preview matches actual starts, resource costs, duration estimates, and exhausted-site behavior', () => {
+  const world = initializeWorld2026('STANDARD_2026');
+  const nationSeed = Object.values(world.nations).find((nation) =>
+    Object.values(world.territories).filter((territory) => territory.ownerId === nation.id && !territory.isOccupied).length >= 8
+  );
+  assert.ok(nationSeed);
+  const nation = { ...nationSeed, treasury: 1_000_000_000, legacyPoints: 100_000 };
+  const owned = Object.values(world.territories).filter((territory) => territory.ownerId === nation.id);
+  const nations = { ...world.nations, [nation.id]: nation };
+  const plan = computeAffordableBatchPlan({ kind: 'BUILDING', buildingType: 'factory', playerNation: nation, ownedTerritories: owned });
+  assert.ok(plan.affordableCount > 0);
+
+  const patch = batchUpgradeBuildingDomain({
+    territories: world.territories,
+    nations,
+    playerNationId: nation.id,
+    building: 'factory',
+    gameMode: 'STANDARD_2026',
+  });
+  assert.ok(patch.territories && patch.nations, 'Batch executor should start the planned construction');
+  const started = plan.affordableTerritoryIds.map((id) => {
+    const priorCount = world.territories[id].constructionQueue?.filter((entry) => entry.building === 'factory').length || 0;
+    const newEntries = patch.territories![id].constructionQueue?.filter((entry) => entry.building === 'factory') || [];
+    return { id, added: newEntries.length - priorCount, entry: newEntries[newEntries.length - 1] };
+  }).filter((entry) => entry.added > 0);
+  assert.deepEqual(started.map((entry) => entry.id), plan.affordableTerritoryIds);
+  assert.equal(started.length, plan.affordableCount);
+  assert.equal(started.reduce((sum, entry) => sum + (entry.entry?.goldCost || 0), 0), plan.totalGoldCost);
+  assert.equal(
+    nation.legacyPoints - (patch.nations![nation.id]?.legacyPoints ?? 0),
+    plan.totalLegacyCost
+  );
+  const factory = BUILDINGS.find((building) => building.id === 'factory')!;
+  const durationMult = getBuildingDurationMultiplier(nation);
+  for (const entry of started) {
+    const currentLevel = world.territories[entry.id].buildings?.factory || 0;
+    assert.equal(
+      entry.entry?.totalDays,
+      calculateBuildingConstructionDays(factory.baseBuildDays, currentLevel, durationMult),
+      'Started construction duration must match the duration helper used by the preview'
+    );
+  }
+
+  const filledOwned = Object.values(patch.territories).filter((territory) => territory.ownerId === nation.id);
+  const fullCapacity = computeNationConstructionCapacity(patch.nations[nation.id], patch.territories);
+  assert.equal(fullCapacity.remainingSlots, 0);
+  const fullPlan = computeAffordableBatchPlan({
+    kind: 'BUILDING', buildingType: 'factory', playerNation: patch.nations[nation.id], ownedTerritories: filledOwned,
+  });
+  assert.ok(fullPlan.eligibleCount > 0, 'Other cities remain eligible after current sites are occupied');
+  assert.equal(fullPlan.affordableCount, 0, 'The planner must not overbook a full national construction queue');
+  const blocked = batchUpgradeBuildingDomain({
+    territories: patch.territories, nations: patch.nations, playerNationId: nation.id,
+    building: 'factory', gameMode: 'STANDARD_2026',
+  });
+  assert.match(blocked.toastMessage || '', /şantiye kapasitesi dolu/i);
+});
+
+test('batch construction review returns no starts when Gold or Legacy is insufficient', () => {
+  const world = initializeWorld2026('STANDARD_2026');
+  const nationSeed = Object.values(world.nations).find((nation) =>
+    Object.values(world.territories).filter((territory) => territory.ownerId === nation.id && !territory.isOccupied).length >= 5
+  );
+  assert.ok(nationSeed);
+  const owned = Object.values(world.territories).filter((territory) => territory.ownerId === nationSeed.id && !territory.isOccupied);
+
+  const noGoldNation = { ...nationSeed, treasury: 0, legacyPoints: 10_000 };
+  const noGoldPlan = computeAffordableBatchPlan({ kind: 'BUILDING', buildingType: 'factory', playerNation: noGoldNation, ownedTerritories: owned });
+  assert.ok(noGoldPlan.eligibleCount > 0);
+  assert.equal(noGoldPlan.affordableCount, 0);
+  const noGoldAction = batchUpgradeBuildingDomain({
+    territories: world.territories,
+    nations: { ...world.nations, [nationSeed.id]: noGoldNation },
+    playerNationId: nationSeed.id,
+    building: 'factory',
+    gameMode: 'STANDARD_2026',
+  });
+  assert.match(noGoldAction.toastMessage || '', /yetersiz hazine/i);
+
+  const legacyTerritories = Object.fromEntries(Object.entries(world.territories).map(([id, territory]) => [id, {
+    ...territory,
+    ...(territory.ownerId === nationSeed.id ? { buildings: { ...territory.buildings, factory: 1 } } : {}),
+    constructionQueue: (territory.constructionQueue || []).filter((entry) => entry.building !== 'factory'),
+  }]));
+  const noLegacyNation = { ...nationSeed, treasury: 1_000_000, legacyPoints: 0 };
+  const upgradedOwned = Object.values(legacyTerritories).filter((territory) => territory.ownerId === nationSeed.id && !territory.isOccupied);
+  const noLegacyPlan = computeAffordableBatchPlan({ kind: 'BUILDING', buildingType: 'factory', playerNation: noLegacyNation, ownedTerritories: upgradedOwned });
+  assert.ok(noLegacyPlan.eligibleCount > 0);
+  assert.equal(noLegacyPlan.affordableCount, 0, 'The preview must enforce Legacy affordability for upgrades');
+  assert.equal(noLegacyPlan.totalLegacyCost, 0, 'A plan with no starts must not report spent Legacy');
+  const noLegacyAction = batchUpgradeBuildingDomain({
+    territories: legacyTerritories,
+    nations: { ...world.nations, [nationSeed.id]: noLegacyNation },
+    playerNationId: nationSeed.id,
+    building: 'factory',
+    gameMode: 'STANDARD_2026',
+  });
+  assert.match(noLegacyAction.toastMessage || '', /yetersiz .*miras/i);
+});
+
 test('isNavalFleetVisible aligns strictly with minPlayerZoom and minForeignZoom matching land armies', async () => {
   ensureHappyDomInstalled();
   const { isNavalFleetVisible } = await import('../map/navalFleetsRenderer');
@@ -291,7 +395,7 @@ test('CLOCK_SPEED_PROFILES accelerates all 5 game speeds while preserving monoto
   assert.ok(CLOCK_SPEED_PROFILES[4].intervalMs > CLOCK_SPEED_PROFILES[5].intervalMs);
 });
 
-test('ConstructionDrawer opens dedicated city picker on click and triggers batch build on long press', async () => {
+test('ConstructionDrawer previews batch cost and construction time before long-press batch confirmation', async () => {
   ensureHappyDomInstalled();
   const { ConstructionDrawer } = await import('../components/drawers/ConstructionDrawer');
 
@@ -405,6 +509,23 @@ test('ConstructionDrawer opens dedicated city picker on click and triggers batch
       'City picker view should display the city list'
     );
 
+    // Batch action opens a cost + schedule review and does not execute until confirmed.
+    const reviewPlanBtn = container.querySelector(
+      '[data-testid="construction-city-view-build-all-btn"]'
+    ) as HTMLButtonElement | null;
+    assert.ok(reviewPlanBtn, 'Affordable batch should expose a review action');
+    await act(async () => { reviewPlanBtn.click(); });
+    const reviewPanel = container.querySelector('[data-testid="construction-batch-review"]');
+    assert.ok(reviewPanel, 'Batch review panel should show before construction starts');
+    assert.match(reviewPanel.textContent || '', /Toplam bedel/);
+    assert.match(reviewPanel.textContent || '', /İnşaat süresi/);
+    assert.match(reviewPanel.textContent || '', /gün/);
+    assert.deepEqual(batchCalls, [], 'Opening a batch review must not spend or start construction');
+    const cancelReview = container.querySelector('[data-testid="construction-batch-cancel"]') as HTMLButtonElement | null;
+    assert.ok(cancelReview);
+    await act(async () => { cancelReview.click(); });
+    assert.equal(container.querySelector('[data-testid="construction-batch-review"]'), null);
+
     // 3. Back button returns to Catalog view
     const backBtn = container.querySelector('[data-testid="construction-back-btn"]') as HTMLButtonElement | null;
     assert.ok(backBtn, 'Back button should be visible in city picker view');
@@ -417,7 +538,7 @@ test('ConstructionDrawer opens dedicated city picker on click and triggers batch
       'Clicking back should return to Catalog view'
     );
 
-    // 4. Long press (> HOLD_BUILD_DURATION_MS) triggers batch build across affordable cities
+    // 4. Long press opens the same review; the batch only starts after explicit confirmation
     const factoryBtnAgain = container.querySelector('[data-testid="construction-item-bld:factory"]') as HTMLButtonElement;
     const origPerfNow = performance.now.bind(performance);
     let mockNow = origPerfNow();
@@ -435,7 +556,12 @@ test('ConstructionDrawer opens dedicated city picker on click and triggers batch
         await new Promise((r) => setTimeout(r, 40));
       });
 
-      assert.deepEqual(batchCalls, ['factory'], 'Press-and-hold should trigger batch upgrade for factory');
+      assert.deepEqual(batchCalls, [], 'Press-and-hold should request review without starting the batch');
+      assert.ok(container.querySelector('[data-testid="construction-batch-review"]'));
+      const confirmBatch = container.querySelector('[data-testid="construction-batch-confirm"]') as HTMLButtonElement | null;
+      assert.ok(confirmBatch, 'Review should expose a separate confirmation action');
+      await act(async () => { confirmBatch.click(); });
+      assert.deepEqual(batchCalls, ['factory'], 'Confirming the review should start the affordable factory batch');
     } finally {
       performance.now = origPerfNow;
     }

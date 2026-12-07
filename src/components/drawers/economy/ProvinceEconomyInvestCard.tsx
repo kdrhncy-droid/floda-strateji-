@@ -126,7 +126,7 @@ export const ProvinceEconomyInvestCard: React.FC<ProvinceEconomyInvestCardProps>
               +{roi.gainGdp} GSYİH
               {!isMaxed && (
                 <span className="text-[10px] text-emerald-300 ml-1">
-                  (+{roi.estimatedDailyGoldGain.toFixed(1)})
+                  (+{roi.estimatedDailyGoldGain.toFixed(1)} A/g tahmini)
                 </span>
               )}
             </div>
@@ -135,13 +135,16 @@ export const ProvinceEconomyInvestCard: React.FC<ProvinceEconomyInvestCardProps>
           <div className="rounded-lg bg-[#110d0a] border border-[#caa15a]/25 px-2 py-1.5">
             <div className="text-[9.5px] font-sans text-[#a99980] flex items-center justify-center gap-1">
               <AoH3GlyphSvg name="scale" className="w-2.5 h-2.5 text-[#e0b86e]" />
-              <span>Geri Dönüş</span>
+              <span>Altın Geri Dönüşü</span>
             </div>
             <div className="text-xs font-extrabold text-[#e0b86e] mt-0.5">
-              {isMaxed ? 'Tavan' : `~${roi.paybackDays} gün`}
+              {isMaxed ? 'Tavan' : roi.paybackDays > 0 ? `~${roi.paybackDays} gün` : 'Ölçülemiyor'}
             </div>
           </div>
         </div>
+        <p className="text-[9px] leading-snug text-[#9f927d]">
+          Geri dönüş yaklaşık Altın geliridir; Miras maliyeti bu süreye dahil değildir.
+        </p>
 
         {/* Capacity Progress Bar */}
         <div className="space-y-1">

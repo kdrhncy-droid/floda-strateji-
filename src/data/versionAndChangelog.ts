@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.8.6';
+export const APP_VERSION = '1.8.7';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,20 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.8.7',
+    title: 'Toplu Yatırım Önizlemesi ve Güvenli İnşaat Planlaması',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Ekonomi > Şehirler: Eyaletler gelişim veya tahmini Altın geri dönüşüne göre sıralanabilir; toplu yatırım öncesinde Altın/Miras bedeli, tahmini GSYİH ve günlük gelir artışı incelenebilir. Geri dönüş tahmini Altın üzerinden hesaplanır; Miras maliyeti ayrıca gösterilir.',
+      'İnşaatta Açık Onay: Toplu kurulum ve katalogda basılı tutma artık doğrudan inşaat başlatmaz. Uygun şehir sayısı, toplam Altın/Miras maliyeti, boş ulusal şantiye kapasitesi ve tahmini süre aralığı gösterilir; inşaat yalnızca ayrı onaydan sonra başlar.',
+      'Tarihî Din Verisi: Eşleşmeyen ülkelere otomatik din atamak yerine kaynak verisi korunur veya bilinmiyorsa boş bırakılır; yerli Amerikan dini açıklamasındaki yazım düzeltildi.',
+    ],
+  },
+  {
     version: '1.8.6',
     title: 'Ekonomi Yatırım HUD’u, 5 Kademeli Miras Tarifesi ve Savaş Ekranları İkon Birliği',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
     highlights: [
       'Resimli Ekonomi Yatırım HUD’u & Kartopu Freni: Ekonomi ve Eyalet panellerindeki şehir yatırımları yeni lonca-hazine yağlıboya sahnesi, günlük çıktı, tahmini getiri, geri dönüş süresi ve nüfus tavanı çubuğuyla yenilendi; azalan verim ve ölçek katsayısıyla kartopu etkisi önlendi.',
       '5 Kademeli Medeniyet Mirası Puan Tarifesi & Hızlı Şehir Yatırımı: Tüm mirasların bedelleri 150–200 / 450–600 / 1200–1500 / 2000 / 2500 olarak yeniden yapılandırıldı; miras salonuna açılabilir/en yakın kart vurgusu ve şehir alt çubuğuna tek tıkla +Yatırım düğmesi eklendi.',
@@ -543,10 +553,12 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
 
 export const UPCOMING_ROADMAP: RoadmapMilestone[] = [
   {
-    targetVersion: '1.8.0',
-    title: 'Denge ve Arayüz İncelemeleri',
+    targetVersion: '1.8.8',
+    title: 'Veri Doğruluğu, Tahminler ve Arayüz İncelemeleri',
     statusLabel: 'Sıradaki Güncelleme',
     items: [
+      'Yatırım Tahminlerinin Geniş Doğrulaması: Tahmin artık oyun içindeki yuvarlanmış eyalet GSYİH değişimini kullanıyor ve testte canlı ekonomi tick’iyle karşılaştırılıyor; farklı savaş, abluka, asimilasyon ve vergi koşullarında tarayıcı doğrulaması yapılacak. Miras maliyeti Altın cinsine çevrilmeden ayrı tutuluyor.',
+      'Toplu İnşaat Sınır Durumları: Önizleme; yetersiz bütçe, sınırlı ulusal şantiye kapasitesi ve farklı inşaat sürelerinde gerçek başlatma sonuçlarıyla karşılaştırılacak.',
       'Oyuncu Ayarları: Oyuncuların kendi tercihlerine göre değiştirmek isteyeceği arayüz, harita, bildirim, ses ve oynanış seçenekleri mevcut ayarlar incelenerek değerlendirilecek; kapsam ve çevrim içi uyumluluk ayrıca belirlenecek.',
       'Ekonomi & İnşaat Dengesi: Geç oyunda bina ve teknoloji çarpanlarının birlikte aşırı büyümesi incelenecek; olası değişiklikler ayrıca değerlendirilecek.',
       'Teknoloji Açıklamaları: Araştırma hızı, ordu nesli maliyeti ve bina etkilerindeki önizlemelerin gerçek hesaplarla tutarlılığı gözden geçirilecek.',

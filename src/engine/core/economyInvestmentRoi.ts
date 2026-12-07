@@ -1,5 +1,6 @@
-import { RESOURCE_INFO } from '../../data/world2026Data';
 import type { Nation, Territory } from '../../types/game';
+import { calculateProvinceDevelopment } from './provinceDevelopmentCalc';
+import { getTerritoryAssimilationEfficiency } from './riseAndAssimilationHelpers';
 import {
   computeCivilizationLegacyModifiers,
   computeInvestInProvinceEconomyCost,
@@ -14,6 +15,7 @@ export interface ProvinceEconomyInvestmentRoi {
   remainingCap: number;
   utilizationPct: number;
   estimatedDailyGoldGain: number;
+  /** Approximate Gold-only payback; legacyCost is deliberately excluded and must be disclosed in UI. */
   paybackDays: number;
   empireScaleFactor: number;
 }
@@ -56,24 +58,17 @@ export function estimateProvinceEconomyInvestmentRoi(
       : Math.max(0.18, 1.56 / Math.pow(effectiveProvs, 0.68));
 
   const nextInvested = Math.min(maxCap, currentInvested + gainGdp);
-  const curTempered = Math.pow(Math.max(0, currentInvested), 0.85) * 0.72;
-  const nextTempered = Math.pow(Math.max(0, nextInvested), 0.85) * 0.72;
-  const marginalBaseProdDelta = Math.max(0, nextTempered - curTempered);
-
-  const resMeta = RESOURCE_INFO[territory.resource] || RESOURCE_INFO.TAHIL;
-  const resGdpMult = resMeta?.gdpMultiplier ?? 1.12;
+  const actualDelta = Math.max(1, nextInvested - currentInvested);
+  const projectedTerritory: Territory = {
+    ...territory,
+    baseGdp: (territory.baseGdp || 20) + actualDelta,
+    economyInvested: nextInvested,
+  };
+  const currentDailyGdp = calculateProvinceDevelopment(territory, nation).effectiveDailyGdp;
+  const projectedDailyGdp = calculateProvinceDevelopment(projectedTerritory, nation).effectiveDailyGdp;
+  const marginalDailyGdp = Math.max(0, projectedDailyGdp - currentDailyGdp);
+  const assimilationEfficiency = getTerritoryAssimilationEfficiency(territory, nation.id);
   const bld = territory.buildings || {};
-  const bldProdBoost =
-    1 +
-    (bld.factory || 0) * 0.1 +
-    (bld.industrialComplex || 0) * 0.18 +
-    (bld.fusionReactor || 0) * 0.06 +
-    (bld.artilleryFoundry || 0) * 0.06 +
-    (bld.roadNetwork || 0) * 0.06 +
-    (bld.highSchool || 0) * 0.05 +
-    (bld.nationalMuseum || 0) * 0.04;
-  const unrestPenalty = Math.max(0.35, 1 - (territory.unrest || 0) * 0.006);
-
   const legMods = computeCivilizationLegacyModifiers(nation);
   const taxRateFactor = (nation.taxRate || 25) / 25;
   const mintTaxFrac =
@@ -81,20 +76,17 @@ export function estimateProvinceEconomyInvestmentRoi(
     (bld.capitalPalace || 0) * 0.12 +
     (bld.centralBankBranch || 0) * 0.1;
 
-  const prodWeight = 0.42 * taxRateFactor * legMods.taxMult * (1 + mintTaxFrac) +
+  // Use the same rounded per-province GDP calculation as the economy tick. The monetary
+  // conversion remains an estimate because national rounding, blockades and event modifiers
+  // can shift the exact daily treasury change. Miras is intentionally not converted to Gold.
+  const estimatedIncomeWeight =
+    0.42 * taxRateFactor * legMods.taxMult * (1 + mintTaxFrac) +
     0.34 * legMods.productionMult +
     0.16 * legMods.tradeMult;
-
   const rawDailyGain =
-    marginalBaseProdDelta *
-    resGdpMult *
-    bldProdBoost *
-    unrestPenalty *
-    empireScaleFactor *
-    prodWeight;
-
+    marginalDailyGdp * assimilationEfficiency * empireScaleFactor * estimatedIncomeWeight;
   const estimatedDailyGoldGain =
-    remainingCap <= 0 ? 0 : Number(Math.max(0.05, rawDailyGain).toFixed(2));
+    remainingCap <= 0 ? 0 : Number(Math.max(0, rawDailyGain).toFixed(2));
   const paybackDays =
     remainingCap <= 0 || estimatedDailyGoldGain <= 0
       ? 0

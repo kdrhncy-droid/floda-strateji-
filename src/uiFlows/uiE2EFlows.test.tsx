@@ -748,6 +748,7 @@ test('E2E UI Flow 5: ConstructionDrawer hides tech-locked buildings, EconomyDraw
     '../components/modals/EnemyPeaceDictateModal'
   );
   const { calculateNationEconomy } = await import('../engine/simulationEngine');
+  const { estimateProvinceEconomyInvestmentRoi } = await import('../engine/core/economyInvestmentRoi');
   const { computeNationTechMetrics } = await import('../data/world2026Data');
 
   await act(async () => {
@@ -823,7 +824,7 @@ test('E2E UI Flow 5: ConstructionDrawer hides tech-locked buildings, EconomyDraw
   await constructionView.unmount();
 
   // 2. EconomyDrawer CITIES tab has direct 1-click province GDP invest button (no duplicate building construction)
-  let investedTerritoryId: string | null = null;
+  const investedTerritoryIds: string[] = [];
   const ecoView = await mountComponent(
     React.createElement(EconomyDrawer, {
       activeTab: 'ECONOMY',
@@ -840,7 +841,7 @@ test('E2E UI Flow 5: ConstructionDrawer hides tech-locked buildings, EconomyDraw
       onSelectTerritory: () => {},
       onUpgradeBuilding: () => {},
       onInvestInProvinceEconomy: (tid?: string) => {
-        investedTerritoryId = tid ?? null;
+        if (tid) investedTerritoryIds.push(tid);
       },
       gameMode: 'EMPIRES_1440',
     } as unknown as React.ComponentProps<typeof EconomyDrawer>)
@@ -852,6 +853,74 @@ test('E2E UI Flow 5: ConstructionDrawer hides tech-locked buildings, EconomyDraw
   await act(async () => {
     citiesTab!.click();
   });
+  const paybackSortBtn = ecoView.container.querySelector(
+    '[data-testid="eco-cities-sort-payback"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(paybackSortBtn, 'Cities tab must expose return-time sorting');
+  await act(async () => {
+    paybackSortBtn!.click();
+  });
+  assert.equal(paybackSortBtn.getAttribute('aria-pressed'), 'true');
+  assert.match(paybackSortBtn.getAttribute('aria-label') || '', /Miras maliyeti hariç/);
+  const cityRows = Array.from(
+    ecoView.container.querySelectorAll('[data-testid^="eco-city-row-"]')
+  ) as HTMLElement[];
+  const ownedProvinceCount = Object.values(s.territories).filter(
+    (owned) => owned.ownerId === p.id
+  ).length;
+  const investablePaybacks = Object.values(s.territories)
+    .filter((t) => t.ownerId === p.id && !t.isOccupied)
+    .map((t) => estimateProvinceEconomyInvestmentRoi(
+      t,
+      { ...p, legacyPoints: 80 },
+      ownedProvinceCount
+    ))
+    .filter((roi) => roi.remainingCap > 0 && roi.paybackDays > 0)
+    .map((roi) => roi.paybackDays);
+  assert.ok(cityRows.length > 0, 'Cities tab must render owned province rows');
+  assert.equal(
+    Number(cityRows[0].dataset.paybackDays),
+    Math.min(...investablePaybacks),
+    'Return-time sorting must put the shortest-payback investable province first'
+  );
+  const selectedCityRows = cityRows.slice(0, 2);
+  const selectedTerritoryIds = selectedCityRows.map((row) =>
+    row.dataset.testid!.replace('eco-city-row-', '')
+  );
+  await act(async () => {
+    for (const row of selectedCityRows) {
+      (row.querySelector('input[type="checkbox"]') as HTMLInputElement).click();
+    }
+  });
+  const bulkPreview = ecoView.container.querySelector(
+    '[data-testid="eco-bulk-investment-preview"]'
+  );
+  assert.ok(bulkPreview, 'Selecting multiple provinces must show a pre-confirmation summary');
+  assert.match(bulkPreview.textContent || '', /Miras maliyetini.*içermez/);
+  const selectedRois = selectedTerritoryIds.map((id) =>
+    estimateProvinceEconomyInvestmentRoi(
+      s.territories[id],
+      { ...p, legacyPoints: 80 },
+      ownedProvinceCount
+    )
+  );
+  const expectedBulkGold = selectedRois.reduce((sum, roi) => sum + roi.goldCost, 0);
+  const expectedBulkLegacy = selectedRois.reduce((sum, roi) => sum + roi.legacyCost, 0);
+  assert.ok(bulkPreview.textContent?.includes(expectedBulkGold.toLocaleString('tr-TR')));
+  assert.ok(bulkPreview.textContent?.includes(`${expectedBulkLegacy} M`));
+  const bulkConfirm = ecoView.container.querySelector(
+    '[data-testid="eco-bulk-investment-confirm"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(bulkConfirm, 'Bulk preview must offer confirmation when total resources are affordable');
+  await act(async () => {
+    bulkConfirm!.click();
+  });
+  assert.deepEqual(
+    investedTerritoryIds,
+    selectedTerritoryIds,
+    'Bulk confirmation must invest once in each selected province'
+  );
+
   const firstInvestBtn = ecoView.container.querySelector(
     'button[data-testid^="eco-city-invest-"]'
   ) as HTMLButtonElement | null;
@@ -859,9 +928,10 @@ test('E2E UI Flow 5: ConstructionDrawer hides tech-locked buildings, EconomyDraw
   await act(async () => {
     firstInvestBtn!.click();
   });
-  assert.ok(
-    investedTerritoryId !== null,
-    'Clicking 1-click city invest button must invoke onInvestInProvinceEconomy'
+  assert.equal(
+    investedTerritoryIds.length,
+    3,
+    'The single-province shortcut must still invoke the investment callback after bulk use'
   );
   await ecoView.unmount();
 
@@ -1390,7 +1460,7 @@ test('E2E UI Flow 8: ConstructionDrawer category switch syncs city list, hides 0
   await foreignProvinceView.unmount();
 });
 
-test('E2E UI Flow 9: TitleMenuModal (i) v1.6.0 button opens VersionAndRoadmapModal with Kadir creator plaque, changelog, and roadmap', async () => {
+test('E2E UI Flow 9: TitleMenuModal (i) v1.8.7 button opens updated VersionAndRoadmapModal changelog and roadmap', async () => {
   ensureHappyDomInstalled();
   const { useGameStore } = await import('../store/useGameStore');
   const { TitleMenuModal } = await import('../components/TitleMenuModal');
@@ -1401,7 +1471,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.6.0 button opens VersionAndRoadmapMod
     '../engine/core/terrainAndRulerHelpers'
   );
 
-  assert.equal(APP_VERSION, '1.8.6');
+  assert.equal(APP_VERSION, '1.8.7');
   assert.equal(APP_CREATOR, 'Kadir');
   assert.ok(
     getNationRulerName('792', 'WW2_1934').includes('Atatürk'),
@@ -1484,6 +1554,8 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.6.0 button opens VersionAndRoadmapMod
     (modal.textContent || '').length > 100,
     'Roadmap tab must display upcoming roadmap content'
   );
+  assert.ok(modal.textContent?.includes('Veri Doğruluğu, Tahminler ve Arayüz İncelemeleri'));
+  assert.ok(modal.textContent?.includes('1.8.8'));
 
   // Also verify StrategyTipsModal opens cleanly with landscape 2-col scroll body
   const tipsBtn = titleView.container.querySelector(

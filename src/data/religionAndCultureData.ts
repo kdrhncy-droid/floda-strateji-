@@ -76,7 +76,7 @@ export const RELIGIONS: Record<ReligionId, ReligionDefinition> = {
     name: 'Güneş İnancı (Mezoamerika & İnka)',
     symbol: '🦅',
     color: '#9333EA', // Purple
-    description: 'İntihrist ve Güneş Tanrısı tapınımı. Savaşçı tarikatlarına tavizsiz cesaret kazandırır.',
+    description: 'İnti (Güneş Tanrısı) kültü. Savaşçı tarikatlarına tavizsiz cesaret kazandırır.',
     moralBonus: 14,
     stabilityBonus: 6,
   },
@@ -322,32 +322,37 @@ export function assignHistoricalReligionsAndIdeologies(
     };
 
     for (const nation of Object.values(nations)) {
-      nation.stateReligion = religionEarlyById[nation.id] || 'ISLAM_SUNNI';
+      const mappedReligion = religionEarlyById[nation.id];
+      // Do not invent a religion for countries absent from the curated historical table.
+      if (mappedReligion) nation.stateReligion = mappedReligion;
     }
     for (const t of Object.values(territories)) {
       const owner = nations[t.ownerId];
       if (t.ownerId === '792' && t.centroid[0] < 26.8 && t.centroid[1] > 39.5) {
         t.religion = 'CHRISTIAN_ORTHODOX';
-      } else {
-        t.religion = owner?.stateReligion || 'ISLAM_SUNNI';
+      } else if (owner?.stateReligion) {
+        t.religion = owner.stateReligion;
       }
+      // Unmapped territories keep their source religion (if any) instead of receiving a blanket Sunni default.
     }
     return;
   }
 
   // 1876, 1934 & 2026: Modern/Industrial era religions + authentic ideologies
-  const resolveModernReligionByBaseId = (baseId: string): ReligionId => {
+  const resolveModernReligionByBaseId = (baseId: string): ReligionId | undefined => {
     if (ORTHODOX_MODERN_IDS.has(baseId)) return 'CHRISTIAN_ORTHODOX';
     if (SHIA_MODERN_IDS.has(baseId)) return 'ISLAM_SHIA';
     if (SUNNI_MODERN_IDS.has(baseId)) return 'ISLAM_SUNNI';
     if (HINDU_MODERN_IDS.has(baseId)) return 'HINDUISM_VEDIC';
     if (BUDDHISM_EAST_MODERN_IDS.has(baseId)) return 'BUDDHISM_EAST';
-    return 'CHRISTIAN_CATHOLIC';
+    return undefined;
   };
 
   for (const nation of Object.values(nations)) {
     const baseId = nation.id.split('_')[0];
-    nation.stateReligion = resolveModernReligionByBaseId(baseId);
+    const mappedReligion = resolveModernReligionByBaseId(baseId);
+    // Preserve authored/save data for IDs not covered by the historical mapping.
+    if (mappedReligion) nation.stateReligion = mappedReligion;
     if (modeId === 'STANDARD_2026') {
       const exactIdeo = IDEOLOGY_2026_OVERRIDES[baseId];
       if (exactIdeo) {
@@ -375,7 +380,12 @@ export function assignHistoricalReligionsAndIdeologies(
 
   for (const t of Object.values(territories)) {
     const provBaseId = t.id.split('_')[0];
-    t.religion = resolveModernReligionByBaseId(provBaseId);
+    const mappedReligion = resolveModernReligionByBaseId(provBaseId);
+    const ownerReligion = nations[t.ownerId]?.stateReligion;
+    if (mappedReligion || ownerReligion) {
+      t.religion = mappedReligion || ownerReligion;
+    }
+    // Keep existing province religion when neither the province nor its owner is curated.
   }
 }
 
