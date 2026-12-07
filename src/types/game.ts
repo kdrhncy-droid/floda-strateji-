@@ -71,6 +71,7 @@ export type IdeologyId =
   | 'DEMOCRACY'
   | 'AUTHORITARIAN'
   | 'MONARCHY'
+  | 'CONSTITUTIONAL_MONARCHY'
   | 'SOCIALIST'
   | 'MILITARY_JUNTA'
   | 'TECHNO_CORPORATISM';
@@ -401,6 +402,7 @@ export interface FormableEmpireDefinition {
   keepIdentity?: boolean;
   newFlagCode: string;
   newColor: string;
+  ideologyOnFormation?: IdeologyId;
   requiredProvinces: number;
   requiredCountryPrefixes?: string[];
   excludedTerritoryIds?: string[];

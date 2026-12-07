@@ -1466,14 +1466,26 @@
 .aoh3-stat-strip {
   display: flex;
   align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
   min-height: 2.6rem;
+  overflow: hidden;
+}
+
+.aoh3-stat-scroll {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
   overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-width: none;
 }
 
-.aoh3-stat-strip::-webkit-scrollbar {
-  display: none;
-}
+.aoh3-stat-scroll::-webkit-scrollbar { display: none; }
+.aoh3-stat-pinned { display: flex; flex: 0 0 auto; align-items: center; }
+.aoh3-stat-pinned .aoh3-stat { padding-inline: 0.38rem; }
+.aoh3-stat-pinned .aoh3-stat-value { max-width: 7.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .aoh3-stat {
   position: relative;
@@ -1734,9 +1746,9 @@
 }
 
 /* Player engagements: independently scrollable, without concealing the map. */
-.hud-active-battles { pointer-events: auto; width: min(205px, 40vw); max-width: 100%; padding: 4px; background: rgba(15, 13, 10, .93); border: 1px solid #8d713e; border-radius: 8px; color: #f3ead7; }
-.hud-active-battles-title { padding: 1px 4px 3px; color: #dcb96e; font-size: 10px; font-weight: 800; }
-.hud-active-battles-scroll { max-height: min(30dvh, 190px); overflow-y: auto; overscroll-behavior: contain; }
+.hud-active-battles { pointer-events: auto; width: min(180px, 36vw); max-width: 100%; padding: 3px; background: rgba(15, 13, 10, .93); border: 1px solid #8d713e; border-radius: 8px; color: #f3ead7; }
+.hud-active-battles-title { padding: 1px 3px 2px; color: #dcb96e; font-size: 9px; font-weight: 800; }
+.hud-active-battles-scroll { max-height: min(25dvh, 160px); overflow-y: auto; overscroll-behavior: contain; }
 .hud-active-battle-row { width: 100%; min-height: 40px; padding: 3px 5px; display: flex; flex-direction: column; align-items: stretch; border-top: 1px solid #6f5a36; cursor: pointer; }
 .hud-active-battle-row:hover, .hud-active-battle-row:focus-visible { background: #3a2a1b; }
 .hud-active-battle-name { text-align: left; font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -950,14 +950,18 @@ export function resolveNavalBattleDay(params: {
     };
   }
 
-  // Slow tactical daily hull damage (~7%–13% of enemy hull per day for equal forces -> lasts ~7–14 days!)
+  // Shorter than the former 7–14 day pacing, while letting large fleet engagements
+  // take longer: total fleet size sets a bounded duration factor, and damage scales inversely.
+  const engagementShips = getTotalShipCount(battle.attackerShips) + getTotalShipCount(battle.defenderShips);
+  const durationFactor = Math.max(0.72, Math.min(1.65, Math.sqrt(engagementShips / 24)));
+  const dailyDamageScale = 0.33 / durationFactor;
   const attDailyDmg = Math.max(
     10,
-    attStats.attackPower * 0.22 * (100 / Math.max(60, defStats.defensePower * 0.45 + 75))
+    attStats.attackPower * dailyDamageScale * (100 / Math.max(60, defStats.defensePower * 0.45 + 75))
   );
   const defDailyDmg = Math.max(
     10,
-    defStats.attackPower * 0.22 * (100 / Math.max(60, attStats.defensePower * 0.45 + 75))
+    defStats.attackPower * dailyDamageScale * (100 / Math.max(60, attStats.defensePower * 0.45 + 75))
   );
 
   const avgDefHull = Math.max(60, defStats.totalHullHp / Math.max(1, defStats.totalShips));

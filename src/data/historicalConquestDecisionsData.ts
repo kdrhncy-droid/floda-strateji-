@@ -8,6 +8,7 @@ import { FormableEmpireDefinition } from '../types/game';
 export const HISTORICAL_CONQUEST_DECISIONS: FormableEmpireDefinition[] = [
   {
     id: 'dec_kostantiniyye_kayser',
+    allowedNationIds: ['792', '300'],
     category: 'CONQUEST_DECISION',
     name: 'Feth-i Mübîn: Payitaht Kostantiniyye & Kayser-i Rûm',
     regionLabel: 'Boğazlar & Doğu Roma Mirası',
@@ -36,6 +37,7 @@ export const HISTORICAL_CONQUEST_DECISIONS: FormableEmpireDefinition[] = [
   },
   {
     id: 'dec_haremeyn_hilafet',
+    allowedNationIds: ['792', '818', '760', '682', '400'],
     category: 'CONQUEST_DECISION',
     name: 'Hâdimü’l-Haremeyn & Mukaddes Emanetler Fermanı',
     regionLabel: 'Mısır, Şam & Hicaz',
@@ -61,6 +63,7 @@ export const HISTORICAL_CONQUEST_DECISIONS: FormableEmpireDefinition[] = [
   },
   {
     id: 'dec_kizilelma_viyana',
+    allowedNationIds: ['792', '688', '348', '040'],
     category: 'CONQUEST_DECISION',
     name: 'Kızılelma Fermanı: Tuna & Orta Avrupa Hâkimiyeti',
     regionLabel: 'Tuna Havzası & Orta Avrupa',
@@ -86,6 +89,7 @@ export const HISTORICAL_CONQUEST_DECISIONS: FormableEmpireDefinition[] = [
   },
   {
     id: 'dec_ebedi_sehir_roma',
+    allowedNationIds: ['380', '300'],
     category: 'CONQUEST_DECISION',
     name: 'Ebedî Şehir Roma & Batı Kayserliği Fermanı',
     regionLabel: 'İtalya Yarımadası',
@@ -113,6 +117,7 @@ export const HISTORICAL_CONQUEST_DECISIONS: FormableEmpireDefinition[] = [
   },
   {
     id: 'dec_mare_nostrum',
+    allowedNationIds: ['792', '380', '818', '788', '724'],
     category: 'CONQUEST_DECISION',
     name: 'Mare Nostrum: Akdeniz’in Mutlak Hâkimiyeti',
     regionLabel: 'Akdeniz Havzası',
@@ -139,6 +144,7 @@ export const HISTORICAL_CONQUEST_DECISIONS: FormableEmpireDefinition[] = [
   },
   {
     id: 'dec_ipek_yolu_maveraunnehir',
+    allowedNationIds: ['364', '031', '795', '860', '792', '398'],
     category: 'CONQUEST_DECISION',
     name: 'İpek Yolu & Mâverâünnehir Hâkimiyeti Fermanı',
     regionLabel: 'İran, Horasan & Türkistan',

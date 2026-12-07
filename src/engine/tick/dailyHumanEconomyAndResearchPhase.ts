@@ -393,7 +393,7 @@ export function runDailyHumanEconomyAndResearchPhase(ctx: TickContext): void {
     }
 
     // v1.7.18 — günlük kredi servisi: faiz işler, taksitler hazineden kesilir.
-    const treasuryAfterIncome = Math.max(0, pNation.treasury + econ.netDailyGold);
+    const treasuryAfterIncome = pNation.treasury + econ.netDailyGold;
     const loanService =
       (pNation.loans?.length ?? 0) > 0
         ? serviceLoans({ ...pNation, treasury: treasuryAfterIncome }, nextTick)

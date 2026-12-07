@@ -283,7 +283,7 @@ test('AoH3 ricat: a retreating stack reaching friendly soil regroups there and r
   );
 });
 
-test('a retreating army caught in a field battle suffers casualties without automatic annihilation', () => {
+test('retreating armies remain immune to field interceptions until reaching safe territory', () => {
   const nations: Record<string, Nation> = {
     TUR: mkFaz3Nation('TUR', { name: 'Osmanlı', manpower: 200000, capitalTerritoryId: 'P1' }),
     BYZ: mkFaz3Nation('BYZ', { name: 'Bizans', manpower: 200000, capitalTerritoryId: 'E1' }),
@@ -344,9 +344,9 @@ test('a retreating army caught in a field battle suffers casualties without auto
   const turRetreat = caught.movements.find((m) => m.ownerId === 'TUR' && m.isRetreating);
   const turStack = caught.territories.P1.ownArmies?.find(s => s.recoverTargetTroops === 4600);
   const turSurvivors = turRetreat?.troops ?? turStack?.troops ?? 0;
-  assert.ok(turSurvivors > 0 && turSurvivors < 2000);
+  assert.equal(turSurvivors, 2000, 'retreating stack must not be caught by a field interception');
   assert.equal(turRetreat?.retreatRecoverTarget ?? turStack?.recoverTargetTroops, 4600);
-  assert.equal(caught.wars[0].casualtiesDefender, 2000 - turSurvivors);
+  assert.equal(caught.wars[0].casualtiesDefender, 0);
 
   // Mirror: the player catches an enemy retreating stack
   const hunter = computeGameTick({
@@ -371,7 +371,7 @@ test('a retreating army caught in a field battle suffers casualties without auto
   const byzRetreat = hunter.movements.find((m) => m.ownerId === 'BYZ' && m.isRetreating);
   const byzStack = hunter.territories.E1.ownArmies?.find(s => s.recoverTargetTroops === 4600);
   const byzSurvivors = byzRetreat?.troops ?? byzStack?.troops ?? 0;
-  assert.ok(byzSurvivors > 0 && byzSurvivors < 2000);
+  assert.equal(byzSurvivors, 2000, 'enemy retreating stack must receive the same safe-withdrawal protection');
   assert.equal(byzRetreat?.retreatRecoverTarget ?? byzStack?.recoverTargetTroops, 4600);
 });
 
@@ -410,6 +410,27 @@ test('a fallen retreat destination reroutes survivors to an adjacent safe provin
   assert.equal(out.territories.P1.garrison, 3000, 'Remnants must not be added to the enemy-held province');
   assert.equal(out.territories.P1.ownerId, 'BYZ');
   assert.ok(out.toasts.some((t) => t.includes('yönüne çekiliyor')));
+
+  const brokenRoute = computeGameTick({
+    tick: 31,
+    hour: 8,
+    hoursStep: 4,
+    speed: 1,
+    gameMode: 'EMPIRES_1440',
+    playerNationId: 'TUR',
+    nations,
+    territories,
+    relations: {},
+    wars: [],
+    battles: [],
+    movements: [retreatingMovement({ fromTerritoryId: 'P1', toTerritoryId: 'REMOVED_PROVINCE', progress: 95 })],
+    seaArmies: [],
+    newsEvents: [],
+    settings: { ...DEFAULT_GAME_SETTINGS, crisisFrequencyDays: 0 },
+  });
+  assert.equal(brokenRoute.movements.length, 1, 'a missing destination must reroute, not delete the retreating army');
+  assert.equal(brokenRoute.movements[0].toTerritoryId, 'P2');
+  assert.equal(brokenRoute.movements[0].troops, 2000);
 });
 
 test('survivors of a 1,200-strong army can recover to 1,000 but genuinely smaller original armies cannot grow beyond their original size', () => {

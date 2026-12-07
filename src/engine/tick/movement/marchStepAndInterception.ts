@@ -226,6 +226,9 @@ export function resolveMidMarchInterceptions(
       const mvB = steppedMovements[j];
       if (!mvB || mvB.troops <= 0) continue;
       if (mvA.ownerId === mvB.ownerId) continue;
+      // A routed army is protected while physically withdrawing to safe territory; it must not
+      // be intercepted again or trigger a fresh battle while crossing hostile provinces.
+      if (mvA.isRetreating || mvB.isRetreating) continue;
       if (!isAtWar(ctx.nextWars, mvA.ownerId, mvB.ownerId)) continue;
 
       const anyNaval = isNavalMove(ctx, mvA) || isNavalMove(ctx, mvB);

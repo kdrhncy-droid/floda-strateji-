@@ -113,6 +113,18 @@ export const IDEOLOGIES: Record<IdeologyId, IdeologyDefinition> = {
     unrestReduction: 30,
     diplomacyModifier: 10,
   },
+  CONSTITUTIONAL_MONARCHY: {
+    id: 'CONSTITUTIONAL_MONARCHY',
+    name: 'Meşruti Monarşi',
+    description: 'Taç ve anayasal kurumların birlikte yönettiği rejim; güçlü istikrar ve dengeli kamu yönetimi sağlar.',
+    color: '#8B5CF6',
+    taxBonus: 16,
+    militaryAttackBonus: 6,
+    manpowerGrowthBonus: 8,
+    researchBonus: 10,
+    unrestReduction: 22,
+    diplomacyModifier: 12,
+  },
   SOCIALIST: {
     id: 'SOCIALIST',
     name: 'Sosyalist Halk Cumhuriyeti',

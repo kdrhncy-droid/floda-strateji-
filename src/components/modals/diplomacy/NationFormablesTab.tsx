@@ -62,7 +62,9 @@ export const NationFormablesTab: React.FC<NationFormablesTabProps> = ({
 }) => {
   const visibleCivs = useMemo(() => {
     const eligibleCivs = listFormableCivilizationsFor(nation.id, gameMode);
-    const eligibleDecisions = getHistoricalConquestDecisionsForNation(nation.id);
+    const eligibleDecisions = nation.id === '792'
+      ? []
+      : getHistoricalConquestDecisionsForNation(nation.id);
     const eligible = [...eligibleCivs, ...eligibleDecisions];
     return [...eligible].sort((a, b) => {
       const evA = evaluateCivilizationFormation({
@@ -244,6 +246,11 @@ export const NationFormablesTab: React.FC<NationFormablesTabProps> = ({
                         {civ.category === 'CONQUEST_DECISION' && (
                           <span className="px-1.5 py-0.5 rounded bg-[#2a2014] border border-[#e0b86e]/40 text-[10px] font-bold text-[#e0b86e]">
                             Fetih Fermanı
+                          </span>
+                        )}
+                        {civ.ideologyOnFormation && (
+                          <span className="px-1.5 py-0.5 rounded bg-violet-950/40 border border-violet-400/35 text-[10px] font-semibold text-violet-200">
+                            İdeoloji: {civ.ideologyOnFormation === 'CONSTITUTIONAL_MONARCHY' ? 'Meşruti Monarşi' : 'Monarşi'}
                           </span>
                         )}
                         {ev.alreadyFormed && (
