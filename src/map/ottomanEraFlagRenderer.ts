@@ -8,7 +8,7 @@ export function drawOttomanEraFlag(
   code: string
 ): boolean {
   if (!/^OT[1-5]$/.test(code)) return false;
-  const bg = code === 'OT1' ? '#8A1C24' : code === 'OT2' ? '#087A42' : code === 'OT3' ? '#C8102E' : '#E30A17';
+  const bg = code === 'OT1' || code === 'OT2' ? '#087A42' : code === 'OT3' ? '#C8102E' : '#E30A17';
   const cx = x + w * 0.46;
   const cy = y + h / 2;
   const minDim = Math.min(w, h);
@@ -20,13 +20,17 @@ export function drawOttomanEraFlag(
     ctx.lineWidth = Math.max(1.2, minDim * 0.09);
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(cx - minDim * 0.25, cy + minDim * 0.27);
-    ctx.lineTo(cx + minDim * 0.22, cy - minDim * 0.2);
+    // Diagonal sword with a split (Zulfiqar-style) blade tip, guard and grip.
+    ctx.moveTo(cx - minDim * 0.27, cy + minDim * 0.27);
+    ctx.lineTo(cx + minDim * 0.19, cy - minDim * 0.19);
+    ctx.moveTo(cx + minDim * 0.19, cy - minDim * 0.19);
     ctx.lineTo(cx + minDim * 0.08, cy - minDim * 0.34);
-    ctx.moveTo(cx + minDim * 0.22, cy - minDim * 0.2);
-    ctx.lineTo(cx + minDim * 0.33, cy - minDim * 0.05);
-    ctx.moveTo(cx - minDim * 0.3, cy + minDim * 0.32);
-    ctx.lineTo(cx - minDim * 0.16, cy + minDim * 0.18);
+    ctx.moveTo(cx + minDim * 0.19, cy - minDim * 0.19);
+    ctx.lineTo(cx + minDim * 0.34, cy - minDim * 0.09);
+    ctx.moveTo(cx - minDim * 0.34, cy + minDim * 0.2);
+    ctx.lineTo(cx - minDim * 0.2, cy + minDim * 0.34);
+    ctx.moveTo(cx - minDim * 0.32, cy + minDim * 0.32);
+    ctx.lineTo(cx - minDim * 0.21, cy + minDim * 0.21);
     ctx.stroke();
   } else if (code === 'OT2' || code === 'OT3') {
     ctx.fillStyle = '#FFFFFF';

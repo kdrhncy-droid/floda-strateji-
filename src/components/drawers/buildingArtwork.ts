@@ -31,6 +31,7 @@ import bldHospitalClinic from '../../assets/images/bld_hospital_clinic_179657810
 import bldPoliceWatch from '../../assets/images/bld_police_watch_1796578109364.jpg';
 import ecoImperialBank from '../../assets/images/eco_imperial_bank_1796578108605.jpg';
 import ecoPowerGrid from '../../assets/images/eco_power_grid_1796578109181.jpg';
+import militaryAcademyOil from '../../assets/images/bld_military_academy_oil.png';
 
 import unitEra1MedievalInfantry from '../../assets/images/unit_era1_medieval_infantry_1795830738797.jpg';
 import unitEra1MedievalCavalry from '../../assets/images/floda_loading_cavalry_charge_1795459893299.jpg';
@@ -150,6 +151,11 @@ const BESPOKE_BUILDING_ART = {
     src: investMilitaryAcademy,
     fallbackGradient: 'linear-gradient(135deg, #3d1d17 0%, #743222 55%, #1a110e 100%)',
     objectPosition: 'center 50%',
+  },
+  MILITARY_ACADEMY: {
+    src: militaryAcademyOil,
+    fallbackGradient: 'linear-gradient(135deg, #28351f 0%, #78613b 55%, #1a120e 100%)',
+    objectPosition: 'center 45%',
   },
   COURTHOUSE: {
     src: investJusticePalace,
@@ -474,7 +480,7 @@ export const BUILDING_ARTWORK_MAP: Record<BuildingType, TechArtworkAsset> = {
   policeStation: BESPOKE_BUILDING_ART.POLICE_WATCH,
   fusionReactor: BESPOKE_BUILDING_ART.FUSION_REACTOR,
   airDefenseComplex: BESPOKE_BUILDING_ART.AIR_DEFENSE,
-  militaryAcademy: BESPOKE_BUILDING_ART.ARMY_HEARTH,
+  militaryAcademy: BESPOKE_BUILDING_ART.MILITARY_ACADEMY,
   industrialComplex: BESPOKE_BUILDING_ART.INDUSTRIAL_COMPLEX,
   centralBankBranch: BESPOKE_BUILDING_ART.IMPERIAL_BANK,
   researchCenter: BESPOKE_BUILDING_ART.RESEARCH_CENTER,
@@ -586,13 +592,9 @@ export function getRecruitUnitArtwork(
     case 'fieldMedic':
       return SPECIALIZED_UNIT_ARTWORK.fieldMedicSupport;
     case 'commando':
-      return eraIdx >= 2
-        ? UNIT_ERA_ARTWORK[3].infantry
-        : SPECIALIZED_UNIT_ARTWORK.lightCavalryHistorical;
+      return UNIT_ERA_ARTWORK[3].infantry;
     case 'airDefenseUnit':
-      return mechanized
-        ? BESPOKE_BUILDING_ART.AIR_DEFENSE
-        : SPECIALIZED_UNIT_ARTWORK.siegeCannonHistorical;
+      return BESPOKE_BUILDING_ART.AIR_DEFENSE;
     case 'armor':
       if (!mechanized) {
         return eraIdx === 0

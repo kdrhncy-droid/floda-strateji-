@@ -2,22 +2,27 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { drawNationFlagOnCanvas } from './nationFlagRenderer';
 import { drawCachedNationFlagOnCanvas } from './flagSpriteCache';
+import { FORMABLE_CIVILIZATIONS } from '../data/formableCivilizationsData';
 
 function capture(draw: typeof drawNationFlagOnCanvas, code: string, id: string) {
   const fills: string[] = [];
   const rects: string[] = [];
   let color = '';
+  let strokes = 0;
+  let arcs = 0;
   const ctx = new Proxy({}, {
     get(_target, prop) {
       if (prop === 'fillStyle') return color;
       if (prop === 'fill') return () => fills.push(color);
       if (prop === 'fillRect') return () => rects.push(color);
+      if (prop === 'stroke') return () => { strokes += 1; };
+      if (prop === 'arc') return () => { arcs += 1; };
       return () => {};
     },
     set(_target, prop, value) { if (prop === 'fillStyle') color = value; return true; },
   }) as CanvasRenderingContext2D;
   draw(ctx, 0, 0, 180, 100, id, code, '#A5000D');
-  return { fills, rects };
+  return { fills, rects, strokes, arcs };
 }
 
 test('Ottoman era flag variants use distinct period palettes and motifs', () => {
@@ -26,7 +31,13 @@ test('Ottoman era flag variants use distinct period palettes and motifs', () => 
   const flag1700 = capture(drawNationFlagOnCanvas, 'OT3', '792');
   const flag1800 = capture(drawNationFlagOnCanvas, 'OT4', '792');
   const flag1900 = capture(drawNationFlagOnCanvas, 'OT5', '792');
-  assert.deepEqual(selim.rects, ['#8A1C24']);
+  assert.deepEqual(selim.rects, ['#087A42']);
+  assert.ok(selim.strokes > 0, '1512/1520 Zulfiqar standard must draw its split-blade sword symbol');
+  for (const year of [1512, 1520]) {
+    const era = FORMABLE_CIVILIZATIONS.find((civ) => civ.id === `civ_ottoman_${year}`);
+    assert.equal(era?.newFlagCode, 'OT1');
+    assert.equal(era?.newColor, '#087A42');
+  }
   assert.deepEqual(flag1600.rects, ['#087A42']);
   assert.deepEqual(flag1700.rects, ['#C8102E']);
   assert.deepEqual(flag1800.rects, ['#E30A17']);
@@ -35,7 +46,7 @@ test('Ottoman era flag variants use distinct period palettes and motifs', () => 
 });
 
 test('formed Ottoman flag overrides the base country and army cache draws the same three crescents', () => {
-  const expected = { rects: ['#A5000D'], fills: ['#008000', '#FFD800', '#008000', '#FFD800', '#008000', '#FFD800', '#008000'] };
+  const expected = { rects: ['#A5000D'], fills: ['#008000', '#FFD800', '#008000', '#FFD800', '#008000', '#FFD800', '#008000'], strokes: 0, arcs: 7 };
   assert.deepEqual(capture(drawNationFlagOnCanvas, 'OS3', '792'), expected);
   assert.deepEqual(capture(drawCachedNationFlagOnCanvas, 'OS3', '792'), expected);
   assert.notDeepEqual(capture(drawNationFlagOnCanvas, 'OSM', '792'), expected);

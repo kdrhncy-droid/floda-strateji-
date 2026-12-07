@@ -798,8 +798,8 @@ if (ottomanBase) {
   const kanuniCoreIndices = [0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 15, 16, 17, 18, 19];
   const empireCoreIndices = Array.from({ length: ottomanBase.requiredTerritoryIds?.length ?? 0 }, (_, i) => i);
   const eras = [
-    { year: 1512, label: 'Yavuz Sultan Selim Dönemi', flags: 'OT1', color: '#8A1C24', provinces: 65, indices: selimCoreIndices, prefixes: earlyPrefixes },
-    { year: 1520, label: 'Kanuni Sultan Süleyman Dönemi', flags: 'OT1', color: '#8A1C24', provinces: 110, indices: kanuniCoreIndices, prefixes: [...earlyPrefixes, '760', '376', '818', '682'] },
+    { year: 1512, label: 'Yavuz Sultan Selim Dönemi', flags: 'OT1', color: '#087A42', provinces: 65, indices: selimCoreIndices, prefixes: earlyPrefixes },
+    { year: 1520, label: 'Kanuni Sultan Süleyman Dönemi', flags: 'OT1', color: '#087A42', provinces: 110, indices: kanuniCoreIndices, prefixes: [...earlyPrefixes, '760', '376', '818', '682'] },
     { year: 1600, label: '17. Yüzyıl Başları', flags: 'OT2', color: '#087A42', provinces: 140, indices: empireCoreIndices.slice(0, 22), prefixes: [...earlyPrefixes, '760', '376', '818', '682', '348', '642', '498', '196', '368', '422', '275', '400'] },
     { year: 1700, label: '18. Yüzyıl Başları', flags: 'OT3', color: '#C8102E', provinces: 160, indices: empireCoreIndices, prefixes: ottomanBase.requiredCountryPrefixes ?? [] },
     { year: 1800, label: '19. Yüzyıl Başları', flags: 'OT4', color: '#E30A17', provinces: 170, indices: empireCoreIndices, prefixes: ottomanBase.requiredCountryPrefixes ?? [] },

@@ -576,7 +576,8 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
       ): boolean => {
         for (const prov of provs) {
           for (const bKey of buildings) {
-            if (canAiBuildOnProvince(prov, bKey).ok) {
+            const buildCheck = canAiBuildOnProvince(prov, bKey);
+            if (buildCheck.ok) {
               econTarget = prov;
               chosenBuilding = bKey;
               return true;
@@ -904,7 +905,6 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
       }
     }
 
-    return { actorNation, updatedNations, updatedTerritories };
   }
 
   // Peacetime border garrison recruitment only (wartime mobilization is handled exclusively by aiWartimeOperations to prevent double-spawning)
@@ -963,13 +963,15 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
     actorNation.treasury >= peaceMinUnitCost + 220 &&
     actorNation.manpower >= 2000
   ) {
-    const targetProv = [weakestBorder, ...ownedProvinces].find(
-      (p) =>
-        p &&
-        !p.siege &&
-        !p.isOccupied &&
-        (!p.recruitmentQueue || p.recruitmentQueue.length === 0)
-    );
+    const targetProv = [weakestBorder, ...ownedProvinces]
+      .filter((p): p is Territory => Boolean(p))
+      .map((p) => updatedTerritories?.[p.id] || p)
+      .find(
+        (p) =>
+          !p.siege &&
+          !p.isOccupied &&
+          (!p.recruitmentQueue || p.recruitmentQueue.length === 0)
+      );
     if (targetProv) {
       const wealthBoost =
         actorNation.treasury >= 10000

@@ -1464,28 +1464,24 @@
    plate with hairline-divided cells (icon, big serif number, small sub-number).
    ========================================================================= */
 .aoh3-stat-strip {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: stretch;
   flex: 1 1 auto;
   min-width: 0;
   min-height: 2.6rem;
   overflow: hidden;
 }
 
-.aoh3-stat-scroll {
-  display: flex;
-  align-items: center;
-  flex: 1 1 auto;
+.aoh3-stat-strip > .aoh3-stat {
+  width: 100%;
   min-width: 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
+  justify-content: center;
+  padding-inline: clamp(0.1rem, 0.55vw, 0.58rem);
 }
 
-.aoh3-stat-scroll::-webkit-scrollbar { display: none; }
-.aoh3-stat-pinned { display: flex; flex: 0 0 auto; align-items: center; }
-.aoh3-stat-pinned .aoh3-stat { padding-inline: 0.38rem; }
-.aoh3-stat-pinned .aoh3-stat-value { max-width: 7.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aoh3-stat-body { max-width: calc(100% - 1.6rem); overflow: hidden; }
+.aoh3-stat-value, .aoh3-stat-sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .aoh3-stat {
   position: relative;
@@ -1738,11 +1734,10 @@
   }
 }
 
-/* The legacy <=360px rule turns the second header child into a 2-column grid;
-   keep the AoH3 stat strip as one continuous row instead. */
+/* Override the legacy <=360px grid rule: keep all six resource cells visible and equal. */
 .hud-header > .aoh3-stat-strip {
-  display: flex !important;
-  grid-template-columns: none !important;
+  display: grid !important;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
 }
 
 /* Player engagements: independently scrollable, without concealing the map. */
