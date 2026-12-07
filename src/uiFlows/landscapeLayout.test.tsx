@@ -391,6 +391,11 @@ test('Landscape: TopHudBar and SelectedProvinceBar expose the hooks the landscap
     assert.ok(header, '.hud-header renders (the landscape CSS targets it)');
     const strip = hud.container.querySelector('.hud-header > .aoh3-stat-strip') as HTMLElement | null;
     assert.ok(strip, 'stat strip is a direct child of the HUD header (CSS: display:contents on the first wrapper)');
+    assert.equal(strip.children.length, 6, 'all six indicators are direct, fixed grid cells');
+    assert.equal(strip.querySelector('.aoh3-stat-scroll'), null, 'no resource indicator is placed in a scroll-only region');
+    for (const testId of ['hud-population-btn', 'hud-research-btn', 'hud-legacy-btn', 'hud-military-btn', 'hud-manpower-btn']) {
+      assert.ok(strip.querySelector(`[data-testid="${testId}"]`), `${testId} remains directly visible in the fixed strip`);
+    }
     const resourceIcons = Array.from(hud.container.querySelectorAll<HTMLImageElement>('.aoh3-stat-emblem'));
     assert.equal(resourceIcons.length, 6, 'all six resource illustrations remain mounted');
     for (const asset of ['treasury', 'population', 'research', 'legacy', 'army', 'manpower']) {

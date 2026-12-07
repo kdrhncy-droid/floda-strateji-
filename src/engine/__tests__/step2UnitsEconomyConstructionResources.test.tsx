@@ -195,7 +195,7 @@ function makeFixture(unlockedTechs: string[] = []): {
   return { nation, territories };
 }
 
-test('Step 2A: All 9 land units have distinct historical oil paintings and Cavalry NEVER shows tanks in horse eras', async () => {
+test('Step 2A: All 11 land units have distinct artwork and Cavalry NEVER shows tanks in horse eras', async () => {
   ensureDom();
   const { ALL_LAND_UNIT_TYPES } = await import('../../data/landUnitCatalog');
   const { getRecruitUnitArtwork, isMechanizedArmorEra } = await import(
@@ -329,7 +329,7 @@ test('Step 2B: Military Recruit & Unit Tree strictly hide locked/unresearched un
   treeView.unmount();
 });
 
-test('Step 2C: All 19 buildings have 19 unique oil paintings, clear names, 6 clean categories, and EconomyDrawer contains ONLY economy tabs', async () => {
+test('Step 2C: All 29 buildings have 29 unique oil paintings, clear names, 6 clean categories, and EconomyDrawer contains ONLY economy tabs', async () => {
   ensureDom();
   const { BUILDINGS, getBuildingDisplayName } = await import(
     '../../data/world2026Data'
@@ -346,13 +346,13 @@ test('Step 2C: All 19 buildings have 19 unique oil paintings, clear names, 6 cle
   );
 
   const allBuildingIds = BUILDINGS.map((b) => b.id as BuildingType);
-  assert.equal(allBuildingIds.length, 19);
+  assert.equal(allBuildingIds.length, 29);
 
   const buildingSrcs = allBuildingIds.map((id) => BUILDING_ARTWORK_MAP[id].src);
   assert.equal(
     new Set(buildingSrcs).size,
-    19,
-    'All 19 buildings must map to 19 unique oil paintings with zero duplicates'
+    29,
+    'All 29 buildings must map to 29 unique oil paintings with zero duplicates'
   );
 
   const tradeDef = BUILDINGS.find((b) => b.id === 'tradeHub')!;
@@ -527,8 +527,8 @@ test('Step 2D: 18 ResourceTypes with dedicated visuals & geographic assignment t
   }
   assert.equal(
     new Set(Object.values(LEGACY_CARD_ARTWORK).map((a) => a.src)).size,
-    16,
-    'All 16 Civilization Legacies must have 16 distinct full-frame oil paintings'
+    CIVILIZATION_LEGACIES.length,
+    `All ${CIVILIZATION_LEGACIES.length} Civilization Legacies must have distinct full-frame oil paintings`
   );
 
   assert.equal(

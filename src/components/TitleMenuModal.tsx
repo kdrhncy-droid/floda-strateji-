@@ -340,8 +340,8 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
           </div>
 
           {/* AoH3 Framed Vertical Menu Rail (Left side on Landscape, Bottom-centered on Portrait) */}
-          <aside className="relative z-10 w-full landscape:w-[332px] sm:landscape:w-[360px] lg:landscape:w-[390px] landscape:h-full portrait:mt-auto portrait:max-w-md portrait:mx-auto p-3 sm:p-5 landscape:p-2.5 sm:landscape:p-4 lg:landscape:p-7 pb-[max(0.85rem,env(safe-area-inset-bottom,0px))] flex flex-col justify-center">
-            <div className="aoh3-menu-panel rounded-xl px-4 py-4 sm:px-6 sm:py-6 [@media(max-height:540px)_and_(orientation:landscape)]:px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-2.5 landscape:max-h-full landscape:overflow-hidden flex flex-col gap-3 sm:gap-4 [@media(max-height:540px)_and_(orientation:landscape)]:gap-2">
+          <aside className="relative z-10 w-full landscape:w-[300px] sm:landscape:w-[345px] lg:landscape:w-[390px] landscape:h-full portrait:mt-auto portrait:max-w-md portrait:mx-auto p-3 sm:p-5 landscape:p-2.5 sm:landscape:p-4 lg:landscape:p-7 pb-[max(0.85rem,env(safe-area-inset-bottom,0px))] flex flex-col justify-center">
+            <div className="aoh3-menu-panel rounded-xl px-4 py-4 sm:px-6 sm:py-6 [@media(max-height:540px)_and_(orientation:landscape)]:px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-2.5 landscape:max-h-full landscape:overflow-y-auto flex flex-col gap-3 sm:gap-4 [@media(max-height:540px)_and_(orientation:landscape)]:gap-2">
               {/* Landscape Brand Plaque (Hidden on portrait where top emblem shows) */}
               <div className="hidden landscape:block shrink-0 text-center pb-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:pb-1.5 border-b border-[#c89d54]/30">
                 <h1

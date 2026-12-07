@@ -366,11 +366,10 @@ test('upgraded AI relieves besieged capitals, builds peacetime economy, and sign
     aiAggressiveness: 'NORMAL',
   });
   assert.ok(peaceRes, 'Peacetime AI should act');
-  const upgradedBuildings = peaceRes.updatedTerritories?.AI_1_1?.buildings;
+  const queuedConstruction = peaceRes.updatedTerritories?.AI_1_1?.constructionQueue;
   assert.ok(
-    upgradedBuildings &&
-      Object.values(upgradedBuildings).some((lvl) => lvl > 0),
-    'Peacetime AI should invest in province buildings even when border garrison is 14K'
+    queuedConstruction?.some((item) => item.targetLevel > 0),
+    'Peacetime AI should queue a province building investment even when border garrison is 14K'
   );
   assert.equal(
     peaceRes.updatedRelations?.AI_1_AI_2?.allianceType,
