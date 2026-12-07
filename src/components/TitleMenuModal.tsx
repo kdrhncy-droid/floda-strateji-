@@ -36,6 +36,7 @@ import {
 } from '../types/game';
 import { ScenarioNationMapSelector } from './modals/ScenarioNationMapSelector';
 import { RecommendedStarterNationsRow } from './modals/RecommendedStarterNationsRow';
+import { SimulationLabLauncher } from './modals/SimulationLabLauncher';
 import { formatTroopsShort } from '../utils/formatters';
 import {
   applyCampaignDifficultyToWorld,
@@ -144,6 +145,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
   const [showVersionModal, setShowVersionModal] = useState(false);
   const [showSaveManager, setShowSaveManager] = useState(false);
   const [showTimelapseArchive, setShowTimelapseArchive] = useState(false);
+  const [showSimulationLab, setShowSimulationLab] = useState(false);
   const [backdropBroken, setBackdropBroken] = useState(false);
 
   const nationStatsMap = useMemo(() => {
@@ -251,12 +253,8 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
   }, [activeNation, nations, territories, selectedNationId, campaignDifficulty, selectedMode]);
 
   const anySubModalOpen =
-    showFeedbackModal ||
-    showVersionModal ||
-    showSaveManager ||
-    showSettingsModal ||
-    showTipsModal ||
-    showTimelapseArchive;
+    showFeedbackModal || showVersionModal || showSaveManager || showSettingsModal ||
+    showTipsModal || showTimelapseArchive || showSimulationLab;
 
   const dialogRef = useAccessibleDialog(
     menuView !== 'MAP_PICKER' && !anySubModalOpen,
@@ -497,6 +495,8 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                   </span>
                   <span className="text-[11px] text-[#9e927d]">{t('common.offline')}</span>
                 </button>
+
+                <SimulationLabLauncher initialMode={selectedMode} onDialogOpenChange={setShowSimulationLab} />
 
                 <div className="grid grid-cols-2 gap-2">
                   <button

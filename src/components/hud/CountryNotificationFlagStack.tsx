@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Handshake, X } from 'lucide-react';
 import type { Nation } from '../../types/game';
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
@@ -25,6 +25,15 @@ export const CountryNotificationFlagStack: React.FC<CountryNotificationFlagStack
   onRespondOffer,
 }) => {
   const [activeNationId, setActiveNationId] = useState<string | null>(null);
+  const [previewNationId, setPreviewNationId] = useState<string | null>(null);
+  const holdTimerRef = useRef<number | null>(null);
+  const didLongPressRef = useRef(false);
+  const clearHoldTimer = () => {
+    if (holdTimerRef.current !== null) {
+      window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+  };
   const groups = useMemo(() => {
     const grouped = new Map<string, ParchmentAlertItem[]>();
     for (const item of summary.items) {
@@ -54,19 +63,21 @@ export const CountryNotificationFlagStack: React.FC<CountryNotificationFlagStack
     if (activeNationId && !groups.some((group) => group.nation.id === activeNationId)) {
       setActiveNationId(null);
     }
-  }, [activeNationId, groups]);
+    if (previewNationId && !groups.some((group) => group.nation.id === previewNationId)) {
+      setPreviewNationId(null);
+    }
+  }, [activeNationId, groups, previewNationId]);
+
+  useEffect(() => () => clearHoldTimer(), []);
 
   if (groups.length === 0) return null;
   const activeGroup = groups.find((group) => group.nation.id === activeNationId);
+  const previewGroup = groups.find((group) => group.nation.id === previewNationId);
 
   return (
     <div
       data-testid="country-notification-flag-stack"
-      className="fixed z-[53] pointer-events-auto flex flex-col items-start gap-1.5"
-      style={{
-        top: 'calc(env(safe-area-inset-top, 0px) + 0.45rem)',
-        left: 'calc(env(safe-area-inset-left, 0px) + 3.45rem)',
-      }}
+      className="hud-country-notification-stack fixed z-[53] pointer-events-auto flex flex-col items-start gap-1.5"
     >
       <div className="flex max-h-[38dvh] max-w-[min(68vw,20rem)] flex-wrap items-start gap-1.5 overflow-y-auto overscroll-contain rounded-xl border border-[#caa15a]/40 bg-[#110d09]/90 p-1.5 shadow-lg backdrop-blur-sm">
         {groups.map(({ nation, items, totalCount }) => {
@@ -78,9 +89,44 @@ export const CountryNotificationFlagStack: React.FC<CountryNotificationFlagStack
               data-testid={`country-notification-flag-${nation.id}`}
               aria-label={`${nation.name}: ${totalCount} bildirim`}
               aria-expanded={activeNationId === nation.id}
-              title={`${nation.name} · ${totalCount} bildirim`}
+              aria-describedby={previewNationId === nation.id ? `country-notice-preview-${nation.id}` : undefined}
+              onPointerDown={() => {
+                clearHoldTimer();
+                didLongPressRef.current = false;
+                holdTimerRef.current = window.setTimeout(() => {
+                  didLongPressRef.current = true;
+                  setPreviewNationId(nation.id);
+                }, 450);
+              }}
+              onPointerUp={() => {
+                clearHoldTimer();
+                if (!didLongPressRef.current) setPreviewNationId(null);
+              }}
+              onPointerCancel={() => {
+                clearHoldTimer();
+                setPreviewNationId(null);
+              }}
+              onPointerLeave={() => {
+                clearHoldTimer();
+                setPreviewNationId(null);
+              }}
+              onMouseEnter={() => {
+                if (window.matchMedia?.('(hover: hover)').matches) setPreviewNationId(nation.id);
+              }}
+              onMouseLeave={() => setPreviewNationId(null)}
+              onContextMenu={(event) => event.preventDefault()}
               onClick={() => {
+                if (didLongPressRef.current) {
+                  didLongPressRef.current = false;
+                  clearHoldTimer();
+                  holdTimerRef.current = window.setTimeout(() => {
+                    setPreviewNationId(null);
+                    holdTimerRef.current = null;
+                  }, 1800);
+                  return;
+                }
                 sound.playClick();
+                setPreviewNationId(null);
                 setActiveNationId((current) => current === nation.id ? null : nation.id);
               }}
               className={`relative rounded-md border p-0.5 transition-colors cursor-pointer ${activeNationId === nation.id ? 'border-[#f3d48c] bg-[#caa15a]/20' : urgent ? 'border-rose-400/70 bg-rose-950/40' : 'border-[#caa15a]/35 bg-[#1b1510] hover:border-[#e0b86e]'}`}
@@ -94,6 +140,29 @@ export const CountryNotificationFlagStack: React.FC<CountryNotificationFlagStack
           );
         })}
       </div>
+
+      {previewGroup && (
+        <div
+          id={`country-notice-preview-${previewGroup.nation.id}`}
+          role="tooltip"
+          data-testid="country-notification-preview"
+          className="max-w-[min(320px,calc(100vw-1rem))] rounded-lg border border-[#caa15a]/60 bg-[#17120e]/[0.98] px-2.5 py-2 text-[#f3ead7] shadow-xl"
+        >
+          <div className="mb-1 flex items-center gap-2 text-[10px] font-extrabold text-[#e0b86e]">
+            <NationFlagCanvasBadge nationId={previewGroup.nation.id} flagCode={previewGroup.nation.flagCode} color={previewGroup.nation.color} width={27} height={18} />
+            <span>{previewGroup.nation.name} · {previewGroup.totalCount} bildirim</span>
+          </div>
+          <ul className="space-y-0.5">
+            {previewGroup.items.slice(0, 3).map((item) => (
+              <li key={item.id} className="text-[10px] leading-snug text-[#d7c9b1]">
+                <span className={item.urgent ? 'text-rose-300' : 'text-[#f0e6d2]'}>{item.title}</span>
+                {item.subtitle && <span className="text-[#aa9d86]"> · {item.subtitle}</span>}
+              </li>
+            ))}
+            {previewGroup.totalCount > 3 && <li className="text-[9px] text-[#9f927b]">+{previewGroup.totalCount - 3} bildirim daha</li>}
+          </ul>
+        </div>
+      )}
 
       {activeGroup && (
         <section
@@ -129,7 +198,7 @@ export const CountryNotificationFlagStack: React.FC<CountryNotificationFlagStack
                           <button type="button" data-testid="country-notification-decline-offer" onClick={() => { onRespondOffer(false, item.offer!.id); setActiveNationId(null); }} className="min-h-7 rounded-md border border-rose-400/40 bg-rose-950/35 px-2 text-[9.5px] font-bold text-rose-100">Reddet</button>
                         </>
                       )}
-                      <button type="button" onClick={() => { setActiveNationId(null); onInspectNation(activeGroup.nation.id); }} className="min-h-7 rounded-md border border-[#caa15a]/45 bg-[#2a2015] px-2 text-[9.5px] font-bold text-[#f3d48c] hover:bg-[#382b1d]">Diplomasiye bak</button>
+                      <button type="button" onClick={() => { setActiveNationId(null); onInspectNation(activeGroup.nation.id); }} className="min-h-7 rounded-md border border-[#caa15a]/45 bg-[#2a2015] px-2 text-[9.5px] font-bold text-[#f3d48c] hover:bg-[#382b1d]">Ülkeyi incele</button>
                     </div>
                   </div>
                 </div>

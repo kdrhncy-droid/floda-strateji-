@@ -694,7 +694,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
             <div
               role="tablist"
               aria-label="İnşaat kategorileri"
-              className="grid grid-cols-6 gap-1 bg-[#100d09] p-1 rounded-xl border border-[#caa15a]/30"
+              className="landscape-construction-category-tabs grid grid-cols-6 gap-1 bg-[#100d09] p-1 rounded-xl border border-[#caa15a]/30"
             >
               {(
                 [
@@ -730,7 +730,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                         setSelectedItemId(nextList[0].id);
                       }
                     }}
-                    className={`min-h-[30px] sm:min-h-[34px] px-1 py-1 rounded-lg text-[10.5px] font-bold transition-colors truncate whitespace-nowrap cursor-pointer ${
+                    className={`landscape-construction-category-tab min-h-[30px] sm:min-h-[34px] px-1 py-1 rounded-lg text-[10.5px] font-bold transition-colors truncate whitespace-nowrap cursor-pointer ${
                       active
                         ? 'bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14100c] shadow'
                         : 'text-[#d8cbb5] hover:text-white'

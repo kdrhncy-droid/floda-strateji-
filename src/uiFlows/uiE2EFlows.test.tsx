@@ -159,6 +159,18 @@ test('E2E UI Flow 1: TitleMenuModal renders "FLODA: Çağların Hükümdarı" br
     !titleView.container.textContent?.includes('Strateji Oyunu'),
     'Old generic "Strateji Oyunu" subtitle must be replaced'
   );
+  const simulationLabButton = titleView.container.querySelector<HTMLButtonElement>(
+    '[data-testid="menu-simulation-lab-btn"]'
+  );
+  assert.ok(simulationLabButton, 'Main menu should expose the simulation lab launcher');
+  await act(async () => {
+    simulationLabButton.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  assert.ok(
+    titleView.container.querySelector('[aria-labelledby="simulation-lab-title"]'),
+    'Simulation lab launcher should open the configuration and results screen'
+  );
   await titleView.unmount();
 
   const playerNation = state.nations[state.playerNationId];
