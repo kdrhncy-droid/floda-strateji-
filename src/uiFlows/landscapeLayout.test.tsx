@@ -180,6 +180,9 @@ test('Landscape CSS: index.css keeps the (max-height:540px) & (orientation:lands
   const cssAfterDrawers = css.slice(drawerBlockStart);
   assert.match(cssAfterDrawers, /\.aoh3-crest-ribbon\s*\{\s*display:\s*none/, 'crest ribbon hidden in landscape');
   assert.match(cssAfterDrawers, /\.aoh3-stat-strip\s*\{[^}]*min-height:\s*2\.05rem/, 'stat strip compacted');
+  assert.match(css, /\.hud-country-notification-stack\s*\{[^}]*3\.5rem/s, 'nation badges sit below the desktop HUD');
+  assert.match(css, /@media\s*\(max-width:\s*760px\)\s*and\s*\(max-height:\s*540px\)\s*and\s*\(orientation:\s*landscape\)[\s\S]*?width:\s*min\(58vw,\s*390px\)/, 'narrow landscape drawers get a wider mobile-first layout');
+  assert.match(css, /landscape-construction-category-tabs\s*\{[^}]*overflow-x:\s*auto/s, 'construction filters remain touch-scrollable in narrow landscape');
 });
 
 test('Landscape: AoH3 Barış Konferansı modal carries the two-pane 46/54 layout, 7.25rem theater map, capped province grid and 32px footer buttons', async () => {
@@ -528,7 +531,17 @@ test('country notification flag stack groups diplomacy alerts by nation and hand
   }));
   assert.ok(view.container.querySelector('[data-testid="country-notification-flag-FRA"]'));
   assert.ok(view.container.querySelector('[data-testid="country-notification-flag-ITA"]'));
-  await act(async () => (view.container.querySelector('[data-testid="country-notification-flag-FRA"]') as HTMLButtonElement).click());
+  const frenchBadge = view.container.querySelector('[data-testid="country-notification-flag-FRA"]') as HTMLButtonElement;
+  await act(async () => {
+    frenchBadge.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 470));
+  });
+  assert.ok(view.container.querySelector('[data-testid="country-notification-preview"]'), 'holding a nation flag previews notice text without opening the notice card');
+  await act(async () => frenchBadge.dispatchEvent(new Event('pointerup', { bubbles: true })));
+  await act(async () => frenchBadge.click()); // The browser emits click after a completed long press; it should be suppressed.
+  assert.ok(view.container.querySelector('[data-testid="country-notification-preview"]'), 'the preview remains readable briefly after release');
+  assert.equal(view.container.querySelector('[data-testid="country-notification-detail"]'), null, 'long press must not open the full notification panel');
+  await act(async () => frenchBadge.click());
   assert.ok(view.container.querySelector('[data-testid="country-notification-detail"]'));
   assert.equal(view.container.querySelectorAll('[data-testid="country-notification-item"]').length, 1);
   await act(async () => (view.container.querySelector('[data-testid="country-notification-accept-offer"]') as HTMLButtonElement).click());
