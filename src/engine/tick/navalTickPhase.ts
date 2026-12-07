@@ -23,6 +23,12 @@ import {
 import { checkNavalStraitPassage } from '../straitsAndTradeEngine';
 import { applyNavalStraitTransitTolls } from '../straitTransitToll';
 import { TickContext } from './tickContext';
+import {
+  NAVAL_ENGAGEMENT_RANGE_DEG,
+  NAVAL_POST_ARRIVAL_GRACE_DAYS,
+  isFleetProtectedFromNavalEngagement,
+  planDefeatedFleetRetreat,
+} from './navalRetreatHelper';
 
 /**
  * Dedicated Naval Phase (strictly separated from land armies & embarked SeaArmy transport convoys!):
@@ -83,7 +89,8 @@ export function runNavalTickPhase(ctx: TickContext): void {
         }
         updatedFleets.push({
           ...fleet,
-          movingToCoords: undefined, moveFromCoords: undefined, moveProgress: undefined, targetSeaName: undefined, seaWaypoints: undefined,
+          movingToCoords: undefined, moveFromCoords: undefined, moveProgress: undefined,
+          targetSeaName: undefined, seaWaypoints: undefined, isRetreating: undefined,
         });
       }
       continue;
@@ -91,7 +98,8 @@ export function runNavalTickPhase(ctx: TickContext): void {
 
     const distDeg = Math.max(1.0, sphericalDegDist(start, end));
     const distScale = Math.max(0.25, Math.min(2.1, 5.2 / distDeg));
-    const progressStep = Math.max(2, Math.min(48, Math.round(baseStep * stats.speedMult * distScale)));
+    const retreatBoost = fleet.isRetreating ? 1.4 : 1;
+    const progressStep = Math.max(2, Math.min(54, Math.round(baseStep * stats.speedMult * retreatBoost * distScale)));
     const nextProgress = Math.min(100, (fleet.moveProgress || 0) + progressStep);
     const frac = nextProgress / 100;
     const nextCoords: [number, number] = [
@@ -124,11 +132,11 @@ export function runNavalTickPhase(ctx: TickContext): void {
           ...fleet,
           coords: [...end] as [number, number],
           name: seaLabel,
-          movingToCoords: undefined,
-          moveFromCoords: undefined,
-          moveProgress: undefined,
-          targetSeaName: undefined,
-          seaWaypoints: undefined,
+          movingToCoords: undefined, moveFromCoords: undefined, moveProgress: undefined,
+          targetSeaName: undefined, seaWaypoints: undefined, isRetreating: undefined,
+          retreatImmunityUntilTick: fleet.isRetreating
+            ? Math.max(fleet.retreatImmunityUntilTick ?? 0, nextTick + NAVAL_POST_ARRIVAL_GRACE_DAYS)
+            : fleet.retreatImmunityUntilTick,
         });
       }
     } else {
@@ -174,14 +182,16 @@ export function runNavalTickPhase(ctx: TickContext): void {
   }
   ctx.nextNavalFleets = mergedFleets;
 
-  // 3. Detect new NavalFleet vs NavalFleet engagements (strictly warship vs warship — NEVER vs SeaArmy!)
+  // 3. Detect new NavalFleet vs NavalFleet engagements (strictly warship vs warship — NEVER vs SeaArmy or retreating fleets!)
   for (let i = 0; i < ctx.nextNavalFleets.length; i++) {
     const fA = ctx.nextNavalFleets[i];
     if (!fA || engagedFleetIds.has(fA.id) || getTotalShipCount(fA.ships) <= 0) continue;
+    if (isFleetProtectedFromNavalEngagement(fA, nextTick)) continue;
 
     for (let j = i + 1; j < ctx.nextNavalFleets.length; j++) {
       const fB = ctx.nextNavalFleets[j];
       if (!fB || engagedFleetIds.has(fB.id) || getTotalShipCount(fB.ships) <= 0) continue;
+      if (isFleetProtectedFromNavalEngagement(fB, nextTick)) continue;
       if (fA.ownerId === fB.ownerId) continue;
       if (!isAtWar(ctx.nextWars, fA.ownerId, fB.ownerId)) continue;
 
@@ -189,7 +199,7 @@ export function runNavalTickPhase(ctx: TickContext): void {
         fA.coords[0] - fB.coords[0],
         fA.coords[1] - fB.coords[1]
       );
-      if (dist > 4.2) continue;
+      if (dist > NAVAL_ENGAGEMENT_RANGE_DEG) continue;
 
       const midCoords: [number, number] = [
         Number(((fA.coords[0] + fB.coords[0]) / 2).toFixed(3)),
@@ -313,20 +323,23 @@ export function runNavalTickPhase(ctx: TickContext): void {
       stepRes.winnerSide === 'ATTACKER'
         ? nextB.defenderFleetId
         : nextB.attackerFleetId;
+    const winnerFleetId =
+      stepRes.winnerSide === 'ATTACKER' ? nextB.attackerFleetId : nextB.defenderFleetId;
     const loserSurvivingFleet = fleetMap.get(loserFleetId);
     if (loserSurvivingFleet) {
-      const homePort = ctx.nextTerritories[loserSurvivingFleet.homePortTerritoryId];
-      if (homePort && homePort.ownerId === loserId && isTerritoryCoastal(homePort)) {
-        const homeCoords = computeOffshorePortAnchor(homePort, ctx.nextTerritories);
-        fleetMap.set(loserFleetId, {
-          ...loserSurvivingFleet,
-          moveFromCoords: [...loserSurvivingFleet.coords] as [number, number],
-          movingToCoords: homeCoords,
-          seaWaypoints: undefined,
-          moveProgress: 0,
-          targetSeaName: `${resolveSeaRegionName(homeCoords)} (${homePort.name})`,
-        });
-      }
+      const winnerCoords = fleetMap.get(winnerFleetId)?.coords ?? nextB.coords;
+      fleetMap.set(
+        loserFleetId,
+        planDefeatedFleetRetreat({
+          loserFleet: loserSurvivingFleet,
+          winnerCoords,
+          nextTick,
+          territories: ctx.nextTerritories,
+          nations: ctx.nextNations,
+          relations: ctx.nextRelations,
+          wars: ctx.nextWars,
+        })
+      );
     }
 
     const attLostShips = Math.max(0, nextB.attackerInitialShips - attRem);
@@ -411,13 +424,16 @@ export function runNavalTickPhase(ctx: TickContext): void {
     }
 
     const inBattle = activeBattleFleetIds.has(fleet.id);
-    const nextMorale = inBattle ? fleet.morale : Math.min(100, fleet.morale + 4);
+    const nextMorale = inBattle ? fleet.morale : Math.min(100, fleet.morale + (fleet.isRetreating ? 6 : 4));
     const nextHp = inBattle ? fleet.hpPct : Math.min(100, fleet.hpPct + 3);
+    const activeImmunity =
+      (fleet.retreatImmunityUntilTick ?? 0) > nextTick ? fleet.retreatImmunityUntilTick : undefined;
     finalFleets.push({
       ...fleet,
       homePortTerritoryId: homePortId,
       morale: nextMorale,
       hpPct: nextHp,
+      retreatImmunityUntilTick: activeImmunity,
     });
   }
   ctx.nextNavalFleets = finalFleets;
@@ -547,6 +563,9 @@ function runAiNavalManagement(
         f.ownerId === nation.id &&
         !f.movingToCoords &&
         !activeBattleFleetIds.has(f.id) &&
+        !isFleetProtectedFromNavalEngagement(f, ctx.nextTick) &&
+        f.morale >= 45 &&
+        f.hpPct >= 45 &&
         getTotalShipCount(f.ships) >= 2
     );
     if (myFleets.length === 0) continue;

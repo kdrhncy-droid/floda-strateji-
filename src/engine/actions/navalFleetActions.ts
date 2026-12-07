@@ -1,4 +1,5 @@
 import {
+  ActiveNavalBattle,
   ActiveWar,
   DiplomaticRelation,
   GameModeId,
@@ -8,6 +9,10 @@ import {
   SpeedLevel,
   Territory,
 } from '../../types/game';
+import {
+  NAVAL_RETREAT_IMMUNITY_DAYS,
+  NAVAL_SAFE_RETREAT_CLEARANCE_DEG,
+} from '../tick/navalRetreatHelper';
 import {
   calculateNavyModernizationCost,
   computeFleetStats,
@@ -32,6 +37,7 @@ export interface NavalActionPatch {
   nations?: Record<string, Nation>;
   territories?: Record<string, Territory>;
   navalFleets?: NavalFleet[];
+  navalBattles?: ActiveNavalBattle[];
   selectedNavalFleetId?: string | null;
   navalFleetOrderSourceId?: string | null;
   pendingStraitTransit?: PendingStraitTransitOrder | null;
@@ -180,6 +186,8 @@ export function orderNavalFleetMoveDomain(params: {
   relations: Record<string, DiplomaticRelation>;
   wars: ActiveWar[];
   navalFleets: NavalFleet[];
+  navalBattles?: ActiveNavalBattle[];
+  tick?: number;
   playerNationId: string;
   speed: SpeedLevel;
   requireTransitConfirmation?: boolean;
@@ -194,6 +202,8 @@ export function orderNavalFleetMoveDomain(params: {
     relations,
     wars,
     navalFleets,
+    navalBattles,
+    tick = 0,
     playerNationId,
     speed,
     requireTransitConfirmation = false,
@@ -312,6 +322,26 @@ export function orderNavalFleetMoveDomain(params: {
       ? ` · ${transitSummary.straits.length} boğaz geçiş ücreti: ~${transitSummary.totalTollGold} Altın`
       : '';
 
+  const isOffensiveBlockadeOrder = Boolean(
+    isTargetLand &&
+      targetTerritoryId &&
+      territories[targetTerritoryId] &&
+      territories[targetTerritoryId].ownerId !== playerNationId &&
+      isAtWar(wars, playerNationId, territories[targetTerritoryId].ownerId)
+  );
+
+  const wasInNavalBattle = Boolean(
+    navalBattles?.some(
+      (b) => b.attackerFleetId === fleet.id || b.defenderFleetId === fleet.id
+    )
+  );
+  const nextNavalBattles =
+    wasInNavalBattle && navalBattles
+      ? navalBattles.filter(
+          (b) => b.attackerFleetId !== fleet.id && b.defenderFleetId !== fleet.id
+        )
+      : undefined;
+
   return {
     navalFleets: navalFleets.map((f) =>
       f.id === fleet.id
@@ -323,9 +353,18 @@ export function orderNavalFleetMoveDomain(params: {
             seaWaypoints: remainingWaypoints,
             moveProgress: 0,
             targetSeaName: fullTargetName,
+            ...(isOffensiveBlockadeOrder
+              ? { isRetreating: undefined, retreatImmunityUntilTick: undefined }
+              : wasInNavalBattle
+              ? {
+                  isRetreating: true,
+                  retreatImmunityUntilTick: tick + NAVAL_RETREAT_IMMUNITY_DAYS,
+                }
+              : {}),
           }
         : f
     ),
+    ...(nextNavalBattles ? { navalBattles: nextNavalBattles } : {}),
     navalFleetOrderSourceId: null,
     pendingStraitTransit: null,
     ...(speed === 0 ? { speed: 1 as SpeedLevel } : {}),
@@ -346,6 +385,8 @@ export function returnNavalFleetToHomePortDomain(params: {
   relations?: Record<string, DiplomaticRelation>;
   wars?: ActiveWar[];
   navalFleets: NavalFleet[];
+  navalBattles?: ActiveNavalBattle[];
+  tick?: number;
   playerNationId: string;
   speed: SpeedLevel;
 }): NavalActionPatch {
@@ -356,6 +397,8 @@ export function returnNavalFleetToHomePortDomain(params: {
     relations = {},
     wars = [],
     navalFleets,
+    navalBattles,
+    tick = 0,
     playerNationId,
     speed,
   } = params;
@@ -373,27 +416,40 @@ export function returnNavalFleetToHomePortDomain(params: {
     };
   }
 
-  const candidatePorts: Territory[] = [];
-  const preferredHome = territories[fleet.homePortTerritoryId];
-  if (
-    preferredHome &&
-    preferredHome.ownerId === playerNationId &&
-    isTerritoryCoastal(preferredHome)
-  ) {
-    candidatePorts.push(preferredHome);
-  }
-  const restCoastal = ownedCoastal
-    .filter((t) => t.id !== preferredHome?.id)
-    .sort((a, b) => {
-      const syA = (a.buildings?.shipyard || 0) >= 1 ? 0 : 1;
-      const syB = (b.buildings?.shipyard || 0) >= 1 ? 0 : 1;
-      if (syA !== syB) return syA - syB;
-      return (
-        Math.hypot(a.centroid[0] - fleet.coords[0], a.centroid[1] - fleet.coords[1]) -
-        Math.hypot(b.centroid[0] - fleet.coords[0], b.centroid[1] - fleet.coords[1])
-      );
-    });
-  candidatePorts.push(...restCoastal);
+  const enemyFleetCoords = navalFleets
+    .filter(
+      (ef) =>
+        ef &&
+        ef.ownerId !== playerNationId &&
+        getTotalShipCount(ef.ships) > 0 &&
+        isAtWar(wars, playerNationId, ef.ownerId)
+    )
+    .map((ef) => ef.coords);
+
+  const isPortSafe = (port: Territory): boolean => {
+    const anchor = computeOffshorePortAnchor(port, territories);
+    return enemyFleetCoords.every(
+      (ec) =>
+        Math.hypot(anchor[0] - ec[0], anchor[1] - ec[1]) >=
+        NAVAL_SAFE_RETREAT_CLEARANCE_DEG
+    );
+  };
+
+  const candidatePorts = [...ownedCoastal].sort((a, b) => {
+    const safeA = isPortSafe(a) ? 0 : 1;
+    const safeB = isPortSafe(b) ? 0 : 1;
+    if (safeA !== safeB) return safeA - safeB;
+    const homeA = a.id === fleet.homePortTerritoryId ? 0 : 1;
+    const homeB = b.id === fleet.homePortTerritoryId ? 0 : 1;
+    if (homeA !== homeB) return homeA - homeB;
+    const syA = (a.buildings?.shipyard || 0) >= 1 ? 0 : 1;
+    const syB = (b.buildings?.shipyard || 0) >= 1 ? 0 : 1;
+    if (syA !== syB) return syA - syB;
+    return (
+      Math.hypot(a.centroid[0] - fleet.coords[0], a.centroid[1] - fleet.coords[1]) -
+      Math.hypot(b.centroid[0] - fleet.coords[0], b.centroid[1] - fleet.coords[1])
+    );
+  });
 
   let chosenPort: Territory | null = null;
   let chosenAnchor: [number, number] | null = null;
@@ -439,6 +495,22 @@ export function returnNavalFleetToHomePortDomain(params: {
   const firstLeg = chosenRoute[0];
   const remainingWaypoints =
     chosenRoute.length > 1 ? chosenRoute.slice(1) : undefined;
+  const hasNearbyEnemy = enemyFleetCoords.some(
+    (ec) =>
+      Math.hypot(fleet.coords[0] - ec[0], fleet.coords[1] - ec[1]) <=
+      NAVAL_SAFE_RETREAT_CLEARANCE_DEG
+  );
+  const wasInNavalBattle = Boolean(
+    navalBattles?.some(
+      (b) => b.attackerFleetId === fleet.id || b.defenderFleetId === fleet.id
+    )
+  );
+  const nextNavalBattles =
+    wasInNavalBattle && navalBattles
+      ? navalBattles.filter(
+          (b) => b.attackerFleetId !== fleet.id && b.defenderFleetId !== fleet.id
+        )
+      : undefined;
 
   return {
     navalFleets: navalFleets.map((f) =>
@@ -451,9 +523,16 @@ export function returnNavalFleetToHomePortDomain(params: {
             seaWaypoints: remainingWaypoints,
             moveProgress: 0,
             targetSeaName: `${resolveSeaRegionName(chosenAnchor)} (${chosenPort.name})`,
+            ...(wasInNavalBattle || hasNearbyEnemy
+              ? {
+                  isRetreating: true,
+                  retreatImmunityUntilTick: tick + NAVAL_RETREAT_IMMUNITY_DAYS,
+                }
+              : {}),
           }
         : f
     ),
+    ...(nextNavalBattles ? { navalBattles: nextNavalBattles } : {}),
     navalFleetOrderSourceId: null,
     ...(speed === 0 ? { speed: 1 as SpeedLevel } : {}),
     toastMessage: `${fleet.name}, ana üssü ${chosenPort.name} limanına dönüyor.`,
@@ -461,9 +540,7 @@ export function returnNavalFleetToHomePortDomain(params: {
   };
 }
 
-/**
- * Scuttles 50% or 100% of a NavalFleet to relieve high gold upkeep.
- */
+/** Scuttles 50% or 100% of a NavalFleet to relieve high gold upkeep. */
 export function disbandNavalFleetDomain(params: {
   fleetId: string;
   ratio: 0.5 | 1;
@@ -472,19 +549,13 @@ export function disbandNavalFleetDomain(params: {
   playerNationId: string;
 }): NavalActionPatch {
   const { fleetId, ratio, navalFleets, nations, playerNationId } = params;
-  const fleet = navalFleets.find(
-    (f) => f.id === fleetId && f.ownerId === playerNationId
-  );
+  const fleet = navalFleets.find((f) => f.id === fleetId && f.ownerId === playerNationId);
   const nation = nations[playerNationId];
   if (!fleet || !nation) return {};
 
-  const removeHeavy =
-    ratio === 1 ? fleet.ships.heavy : Math.floor(fleet.ships.heavy * 0.5);
-  const removeRanged =
-    ratio === 1 ? fleet.ships.ranged : Math.floor(fleet.ships.ranged * 0.5);
-  const removeFast =
-    ratio === 1 ? fleet.ships.fast : Math.floor(fleet.ships.fast * 0.5);
-
+  const removeHeavy = ratio === 1 ? fleet.ships.heavy : Math.floor(fleet.ships.heavy * 0.5);
+  const removeRanged = ratio === 1 ? fleet.ships.ranged : Math.floor(fleet.ships.ranged * 0.5);
+  const removeFast = ratio === 1 ? fleet.ships.fast : Math.floor(fleet.ships.fast * 0.5);
   const salvageGold = Math.round(
     (removeHeavy * getNavalShipDefinition(fleet.eraTier, 'heavy').goldCost +
       removeRanged * getNavalShipDefinition(fleet.eraTier, 'ranged').goldCost +
@@ -501,17 +572,12 @@ export function disbandNavalFleetDomain(params: {
   const nextFleets =
     remTotal <= 0
       ? navalFleets.filter((f) => f.id !== fleet.id)
-      : navalFleets.map((f) =>
-          f.id === fleet.id ? { ...f, ships: nextShips } : f
-        );
+      : navalFleets.map((f) => (f.id === fleet.id ? { ...f, ships: nextShips } : f));
 
   return {
     nations: {
       ...nations,
-      [playerNationId]: {
-        ...nation,
-        treasury: nation.treasury + salvageGold,
-      },
+      [playerNationId]: { ...nation, treasury: nation.treasury + salvageGold },
     },
     navalFleets: nextFleets,
     selectedNavalFleetId: remTotal <= 0 ? null : fleet.id,
@@ -524,10 +590,7 @@ export function disbandNavalFleetDomain(params: {
   };
 }
 
-/**
- * Upgrades the player's Naval Era Tier & retrofits ALL standing NavalFleets' 3 warship classes
- * (Heavy, Ranged, Fast) to the newly unlocked naval generation!
- */
+/** Upgrades the player's Naval Era Tier & retrofits ALL standing NavalFleets' 3 warship classes. */
 export function modernizeNationalNavyDomain(params: {
   nations: Record<string, Nation>;
   navalFleets: NavalFleet[];
@@ -553,12 +616,7 @@ export function modernizeNationalNavyDomain(params: {
 
   const nextFleets = navalFleets.map((f) =>
     f.ownerId === playerNationId
-      ? {
-          ...f,
-          eraTier: info.targetTier,
-          hpPct: 100,
-          morale: Math.min(100, Math.max(85, f.morale)),
-        }
+      ? { ...f, eraTier: info.targetTier, hpPct: 100, morale: Math.min(100, Math.max(85, f.morale)) }
       : f
   );
 

@@ -990,41 +990,29 @@ export function resolveNavalBattleDay(params: {
   const nextDefMorale = Math.max(0, Number((battle.defenderMorale - defMoraleDrop).toFixed(1)));
   const nextAttMorale = Math.max(0, Number((battle.attackerMorale - attMoraleDrop).toFixed(1)));
 
-  const attRemaining = getTotalShipCount(nextAttShips);
-  const defRemaining = getTotalShipCount(nextDefShips);
-
-  const attCollapsed = attRemaining <= 0 || nextAttMorale <= 8;
-  const defCollapsed = defRemaining <= 0 || nextDefMorale <= 8;
-
+  let attSunkFinal = attSunkToday, defSunkFinal = defSunkToday;
+  let finalAttShips = nextAttShips, finalDefShips = nextDefShips;
+  const attCollapsed = getTotalShipCount(finalAttShips) <= 0 || nextAttMorale <= 8;
+  const defCollapsed = getTotalShipCount(finalDefShips) <= 0 || nextDefMorale <= 8;
+  // A lone battered ship routed by an overwhelming fleet or heavy hull damage sinks instead of escaping forever at 1 ship
+  if (attCollapsed && !defCollapsed && getTotalShipCount(finalAttShips) === 1 && (nextAttCarry >= avgAttHull * 0.45 || defStats.combatPower >= attStats.combatPower * 2.2)) {
+    finalAttShips = { heavy: 0, ranged: 0, fast: 0 }; attSunkFinal += 1;
+  } else if (defCollapsed && !attCollapsed && getTotalShipCount(finalDefShips) === 1 && (nextDefCarry >= avgDefHull * 0.45 || attStats.combatPower >= defStats.combatPower * 2.2)) {
+    finalDefShips = { heavy: 0, ranged: 0, fast: 0 }; defSunkFinal += 1;
+  }
+  const attRemaining = getTotalShipCount(finalAttShips), defRemaining = getTotalShipCount(finalDefShips);
   let finished = false;
   let winnerSide: 'ATTACKER' | 'DEFENDER' | null = null;
-  if (attCollapsed && defCollapsed) {
-    finished = true;
-    winnerSide = attRemaining >= defRemaining ? 'ATTACKER' : 'DEFENDER';
-  } else if (defCollapsed) {
-    finished = true;
-    winnerSide = 'ATTACKER';
-  } else if (attCollapsed) {
-    finished = true;
-    winnerSide = 'DEFENDER';
-  }
+  if (attCollapsed && defCollapsed) { finished = true; winnerSide = attRemaining >= defRemaining ? 'ATTACKER' : 'DEFENDER'; }
+  else if (defCollapsed) { finished = true; winnerSide = 'ATTACKER'; }
+  else if (attCollapsed) { finished = true; winnerSide = 'DEFENDER'; }
 
   const updatedBattle: ActiveNavalBattle = {
-    ...battle,
-    attackerShips: nextAttShips,
-    defenderShips: nextDefShips,
-    attackerMorale: nextAttMorale,
-    defenderMorale: nextDefMorale,
-    attackerDamageCarry: Number((nextAttCarry - attSunkToday * avgAttHull).toFixed(1)),
-    defenderDamageCarry: Number((nextDefCarry - defSunkToday * avgDefHull).toFixed(1)),
+    ...battle, attackerShips: finalAttShips, defenderShips: finalDefShips,
+    attackerMorale: nextAttMorale, defenderMorale: nextDefMorale,
+    attackerDamageCarry: Number(Math.max(0, nextAttCarry - attSunkFinal * avgAttHull).toFixed(1)),
+    defenderDamageCarry: Number(Math.max(0, nextDefCarry - defSunkFinal * avgDefHull).toFixed(1)),
     round: battle.round + 1,
   };
-
-  return {
-    updatedBattle,
-    attSunkToday,
-    defSunkToday,
-    finished,
-    winnerSide,
-  };
+  return { updatedBattle, attSunkToday: attSunkFinal, defSunkToday: defSunkFinal, finished, winnerSide };
 }

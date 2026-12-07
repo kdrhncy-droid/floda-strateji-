@@ -19,6 +19,7 @@ import {
   ClassifiedBorderMap,
 } from '../map/borderClassifier';
 import { buildWarEnemySet } from '../map/labels/mapLabelPolicy';
+import { hasVisibleCombatEffects, renderCombatEffectsLayer } from '../map/combatEffectsRenderer';
 import {
   computeNationCapitalFlagLayouts,
   computeNationRealmLabelLayouts,
@@ -985,6 +986,13 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         });
       }
 
+      // 2d. Live land battle, siege bombardment & naval battle visual effects
+      renderCombatEffectsLayer({
+        ctx, width, height, transform: frameTransform, territories, nations, relations,
+        battles, navalBattles, projection, playerNationId, fogOfWarEnabled, visibleTerritoryIds,
+        minCombatZoom: frameArmyThresholds.playerArmyMinZoom, graphicsQuality, timelapseMode, nowMs: frameNowMs,
+      });
+
       // 3. Blit pre-rendered static labels & shields (translated via pixel offset while dragging!)
       if (refreshPulsingLabels && !isInteracting) {
         renderStaticLabelsToBuffer(Date.now());
@@ -1066,15 +1074,21 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       transform.k <= 7.5 &&
       isSnowfallSeasonActive(tick, gameMode);
 
-    // Run ultra-lightweight (<0.25ms/frame) overlay animation while visible armies march, pulses glow, or winter snow falls
-    if (hasSmoothMarch || hasActivePulses || hasActiveSnowfall) {
+    const hasActiveCombatVfx = speed > 0 && hasVisibleCombatEffects({
+      transformK: transform.k, minCombatZoom: frameArmyThresholds.playerArmyMinZoom,
+      timelapseMode, territories, nations, relations, battles, navalBattles,
+      playerNationId, fogOfWarEnabled, visibleTerritoryIds,
+    });
+
+    // Run ultra-lightweight (<0.25ms/frame) overlay animation while visible armies march, pulses glow, combat fires, or winter snow falls
+    if (hasSmoothMarch || hasActivePulses || hasActiveSnowfall || hasActiveCombatVfx) {
       let rafId = 0;
       let lastDrawTs = performance.now();
       const step = (ts: number) => {
         const stillPulsing = Object.values(garrisonPulseUntilRef.current).some(
           (until) => until > Date.now()
         );
-        const needs60Fps = hasSmoothMarch || stillPulsing;
+        const needs60Fps = hasSmoothMarch || stillPulsing || hasActiveCombatVfx;
         const minFrameIntervalMs = speed === 5 ? 50 : speed === 4 ? (isMobileViewport ? 42 : 32) : isMobileViewport && speed >= 3 ? 33 : needs60Fps ? 0 : 66;
         if (ts - lastDrawTs >= minFrameIntervalMs) {
           lastDrawTs = ts;

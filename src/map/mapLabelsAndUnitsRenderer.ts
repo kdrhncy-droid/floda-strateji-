@@ -497,6 +497,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
         sy,
         zoomK: transform.k,
         namePlaced,
+        placedNameBox,
         placedBoxes,
       });
     }

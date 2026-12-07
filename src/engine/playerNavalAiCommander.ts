@@ -77,6 +77,7 @@ export function evaluatePlayerNavalAiCommander(params: {
     if (
       fleet.ownerId !== playerNationId ||
       fleet.movingToCoords ||
+      fleet.isRetreating ||
       engagedIds.has(fleet.id) ||
       getTotalShipCount(fleet.ships) <= 0
     ) {
@@ -127,7 +128,7 @@ export function evaluatePlayerNavalAiCommander(params: {
       return fleet;
     }
 
-    if (enemyIds.size === 0) return fleet;
+    if (enemyIds.size === 0 || fleet.morale < 45) return fleet;
 
     // 2. Intercept winnable enemy fleets threatening home waters (or broader theater in BALANCED/AGGRESSIVE)
     const maxInterceptDist = stance === 'DEFENSIVE' ? 10 : 18;

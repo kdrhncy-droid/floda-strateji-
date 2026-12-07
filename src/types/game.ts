@@ -226,6 +226,10 @@ export interface NavalFleet {
   targetSeaName?: string;
   /** Remaining maritime sea-lane waypoints after movingToCoords completes */
   seaWaypoints?: [number, number][];
+  /** True while a defeated fleet is actively disengaging back to a safe port/waters */
+  isRetreating?: boolean;
+  /** Tick until which hostile fleets cannot re-engage this fleet after defeat/retreat */
+  retreatImmunityUntilTick?: number;
 }
 
 export interface ActiveNavalBattle {
@@ -1402,12 +1406,7 @@ export interface AnnualNewspaperWorldStory {
 
 export interface AnnualNewspaperLocalStory {
   id: string;
-  category:
-    | 'BORDER_WAR'
-    | 'ALLIANCE'
-    | 'THREAT_AE'
-    | 'MILITARY_BUILDUP'
-    | 'PROSPERITY';
+  category: 'BORDER_WAR' | 'ALLIANCE' | 'THREAT_AE' | 'MILITARY_BUILDUP' | 'PROSPERITY';
   title: string;
   body: string;
   neighborNationId?: string;

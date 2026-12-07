@@ -1,5 +1,6 @@
 import { drawArmyCounter } from './armyCounterRenderer';
 import { computeArmySupplyBarStatus } from './armySupplyStatus';
+import { drawSiegeProgressBar } from './siegeProgressBarRenderer';
 import { RESOURCE_INFO } from '../../data/world2026Data';
 import {
   DiplomaticRelation,
@@ -142,6 +143,7 @@ export function drawProvinceSiegePlate(params: {
   sy: number;
   zoomK?: number;
   namePlaced: boolean;
+  placedNameBox?: { y1: number; y2: number } | null;
   placedBoxes: PlacedBox[];
 }): void {
   const {
@@ -153,6 +155,7 @@ export function drawProvinceSiegePlate(params: {
     sy,
     zoomK = 7.0,
     namePlaced,
+    placedNameBox,
     placedBoxes,
   } = params;
   const siege = t.siege;
@@ -163,13 +166,17 @@ export function drawProvinceSiegePlate(params: {
   const unitScale = computeMapUnitScale(zoomK);
   const plateW = 68;
   const plateH = 18;
-  const totalH = plateH;
-  const siegeBadgeY = namePlaced
+  const barGap = 2.5;
+  const barH = Math.max(10.2, Math.min(12.8, 4.8 / Math.max(0.3, unitScale)));
+  const totalH = plateH + barGap + barH;
+  const siegeBadgeY = placedNameBox
+    ? placedNameBox.y2 + (totalH * 0.5 + 11) * unitScale
+    : namePlaced
     ? sy + Math.max(10, (totalH * 0.5 + 2) * unitScale)
     : sy;
   const sBox: PlacedBox = {
     x1: sx - (plateW * unitScale) / 2 - 2 * unitScale,
-    y1: siegeBadgeY - (totalH * unitScale) / 2 - 2 * unitScale,
+    y1: siegeBadgeY - (totalH * 0.5 + 10) * unitScale,
     x2: sx + (plateW * unitScale) / 2 + 2 * unitScale,
     y2: siegeBadgeY + (totalH * unitScale) / 2 + 2 * unitScale,
   };
@@ -197,6 +204,11 @@ export function drawProvinceSiegePlate(params: {
     text: formatTroopsShort(siege.attackerTroops, 1),
     statusFraction: siegeSupplyBar.fraction,
     statusColor: siegeSupplyBar.color,
+  });
+
+  drawSiegeProgressBar(ctx, {
+    x: bx, y: by + plateH + barGap, width: plateW, height: barH,
+    progress: siege.progress ?? 0, isPlayerOrAlliedBesieging: isPlayerBesieging,
   });
 
   // Crossed rifles / sabers siege crest badge directly above the besieging army plate

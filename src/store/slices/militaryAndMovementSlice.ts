@@ -662,15 +662,14 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         relations: s.relations,
         wars: s.wars,
         navalFleets: s.navalFleets,
+        navalBattles: s.navalBattles,
+        tick: s.tick,
         playerNationId: s.playerNationId,
         speed: s.speed,
         requireTransitConfirmation: true,
       }));
-      if (patch.navalFleets) {
-        sound.playNavalHorn();
-      } else if (patch.pendingStraitTransit) {
-        sound.playClick();
-      }
+      if (patch.navalFleets) sound.playNavalHorn();
+      else if (patch.pendingStraitTransit) sound.playClick();
       return patch;
     });
   },
@@ -688,12 +687,12 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
         relations: s.relations,
         wars: s.wars,
         navalFleets: s.navalFleets,
+        navalBattles: s.navalBattles,
+        tick: s.tick,
         playerNationId: s.playerNationId,
         speed: s.speed,
       }));
-      if (patch.navalFleets) {
-        sound.playNavalHorn();
-      }
+      if (patch.navalFleets) sound.playNavalHorn();
       return patch;
     });
   },
