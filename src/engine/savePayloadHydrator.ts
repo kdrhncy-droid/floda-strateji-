@@ -202,6 +202,10 @@ export function hydrateSavedPayload(
               )
             )
           : baseN?.logisticsInvestmentTier ?? 0,
+      constructionOfficeTier:
+        typeof merged.constructionOfficeTier === 'number' && Number.isFinite(merged.constructionOfficeTier)
+          ? Math.max(0, Math.min(5, Math.floor(merged.constructionOfficeTier)))
+          : baseN?.constructionOfficeTier ?? 0,
       capitalInvestmentTier:
         typeof merged.capitalInvestmentTier === 'number' &&
         Number.isFinite(merged.capitalInvestmentTier)

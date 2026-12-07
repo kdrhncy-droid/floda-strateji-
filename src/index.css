@@ -1797,3 +1797,30 @@
   outline-offset: 2px;
   box-shadow: 0 0 0 4px rgba(202, 161, 90, 0.28), 0 0 14px rgba(224, 184, 110, 0.42) !important;
 }
+
+@media (orientation: landscape) and (max-width: 1024px) {
+  .peace-conference-overlay { padding: 4px !important; }
+  .peace-conference-dialog {
+    width: 100% !important;
+    max-width: none !important;
+    height: calc(100dvh - 8px) !important;
+    max-height: calc(100dvh - 8px) !important;
+    border-radius: 12px !important;
+  }
+  .peace-conference-body {
+    display: grid !important;
+    grid-template-columns: minmax(0, 46fr) minmax(0, 54fr) !important;
+    gap: 8px !important;
+    padding: 8px !important;
+    overflow: hidden !important;
+  }
+  .peace-conference-pane {
+    min-width: 0 !important;
+    min-height: 0 !important;
+    gap: 8px !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}

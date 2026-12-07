@@ -665,7 +665,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 [@media(max-height:540px)_and_(orientation:landscape)]:p-1 bg-black/82 backdrop-blur-sm"
+      className="peace-conference-overlay fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 [@media(max-height:540px)_and_(orientation:landscape)]:p-1 bg-black/82 backdrop-blur-sm"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -676,7 +676,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
         aria-modal="true"
         aria-labelledby="unified-war-modal-title"
         tabIndex={-1}
-        className="w-full max-w-5xl max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] [@media(max-height:540px)_and_(orientation:landscape)]:max-w-none [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[calc(100dvh-0.5rem)] [@media(max-height:540px)_and_(orientation:landscape)]:h-[calc(100dvh-0.5rem)] [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#14110e] border border-[#caa15a]/50 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[#f3ead7]"
+        className="peace-conference-dialog w-full max-w-5xl max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] [@media(max-height:540px)_and_(orientation:landscape)]:max-w-none [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[calc(100dvh-0.5rem)] [@media(max-height:540px)_and_(orientation:landscape)]:h-[calc(100dvh-0.5rem)] [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#14110e] border border-[#caa15a]/50 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[#f3ead7]"
       >
         {/* Top Header + Active War Switcher */}
         <div className="px-3.5 sm:px-5 py-2.5 sm:py-3 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 [@media(max-height:540px)_and_(orientation:landscape)]:flex-nowrap [@media(max-height:540px)_and_(orientation:landscape)]:gap-1.5 bg-[#17120d] border-b border-[#caa15a]/35 flex flex-wrap items-center justify-between gap-2 shrink-0">
@@ -790,10 +790,10 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
             scrolling panes — left: cephe özeti + teklif/bütçe, right: harita + toprak seçimi + şartlar. */}
         <div
           data-testid="peace-conference-body"
-          className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-5 flex flex-col gap-4 text-xs [@media(max-height:540px)_and_(orientation:landscape)]:grid [@media(max-height:540px)_and_(orientation:landscape)]:grid-cols-[minmax(0,46fr)_minmax(0,54fr)] [@media(max-height:540px)_and_(orientation:landscape)]:gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:p-2 [@media(max-height:540px)_and_(orientation:landscape)]:overflow-hidden"
+          className="peace-conference-body flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-5 flex flex-col gap-4 text-xs [@media(max-height:540px)_and_(orientation:landscape)]:grid [@media(max-height:540px)_and_(orientation:landscape)]:grid-cols-[minmax(0,46fr)_minmax(0,54fr)] [@media(max-height:540px)_and_(orientation:landscape)]:gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:p-2 [@media(max-height:540px)_and_(orientation:landscape)]:overflow-hidden"
         >
           {/* Left pane: war overview + peace offer builder */}
-          <div className="flex flex-col gap-4 min-w-0 [@media(max-height:540px)_and_(orientation:landscape)]:min-h-0 [@media(max-height:540px)_and_(orientation:landscape)]:gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:overflow-y-auto [@media(max-height:540px)_and_(orientation:landscape)]:pr-0.5">
+          <div className="peace-conference-pane flex flex-col gap-4 min-w-0 [@media(max-height:540px)_and_(orientation:landscape)]:min-h-0 [@media(max-height:540px)_and_(orientation:landscape)]:gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:overflow-y-auto [@media(max-height:540px)_and_(orientation:landscape)]:pr-0.5">
           {/* 2a. AoH3 tarzı barış panosu: bayraklar, barış puanı, talep karoları */}
           <div className="p-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:p-2.5 rounded-2xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#1b1510] border border-[#caa15a]/40 space-y-3 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-2">
             {!isPlayerWarLeader && (
@@ -910,7 +910,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
           </div>
 
           {/* Right pane: theater map + territory picker + treaty clauses */}
-          <div className="flex flex-col gap-4 min-w-0 [@media(max-height:540px)_and_(orientation:landscape)]:min-h-0 [@media(max-height:540px)_and_(orientation:landscape)]:gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:overflow-y-auto [@media(max-height:540px)_and_(orientation:landscape)]:pl-0.5">
+          <div className="peace-conference-pane flex flex-col gap-4 min-w-0 [@media(max-height:540px)_and_(orientation:landscape)]:min-h-0 [@media(max-height:540px)_and_(orientation:landscape)]:gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:overflow-y-auto [@media(max-height:540px)_and_(orientation:landscape)]:pl-0.5">
           {/* 2b. Territory Demand & Treaty Clauses */}
           <div className="p-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:p-2.5 rounded-2xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#1b1510] border border-[#caa15a]/40 space-y-3 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-2">
             {/* Formable Civilization Border Preview Bar inside Peace Conference */}

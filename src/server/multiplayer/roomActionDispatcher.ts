@@ -18,6 +18,7 @@ import {
   SyncedWorldDelta,
 } from '../../multiplayer/protocol';
 import { formatGameDate } from '../../engine/simulationEngine';
+import { upgradeConstructionOfficeDomain } from '../../engine/actions/development/constructionOfficeActions';
 import {
   assimilateTerritoryDomain,
   batchAssimilateDomain,
@@ -602,6 +603,15 @@ export function dispatchOnlineGameAction(params: {
             playerNationId,
           })
         );
+        break;
+      }
+      case 'UPGRADE_CONSTRUCTION_OFFICE': {
+        applyPatch(upgradeConstructionOfficeDomain({
+          nation: w.nations[playerNationId],
+          nations: w.nations,
+          territories: w.territories,
+          playerNationId,
+        }));
         break;
       }
       case 'INVEST_CAPITAL': {

@@ -175,6 +175,7 @@ test('Landscape CSS: index.css keeps the (max-height:540px) & (orientation:lands
   assert.match(drawerBlock, /top:\s*2\.85rem/, 'drawers start right under the 44px HUD row');
   assert.match(drawerBlock, /width:\s*clamp\(340px,\s*47vw,\s*432px\)/, 'drawer width clamps for 667–844px phones');
   assert.match(drawerBlock, /pointer-events:\s*none/, 'wrapper ignores pointer events so the map stays usable');
+  assert.match(css, /@media\s*\(orientation:\s*landscape\)\s*and\s*\(max-width:\s*1024px\)\s*\{[^}]*\.peace-conference-overlay/s, 'peace conference gets a short-device landscape layout even when viewport height exceeds 540px');
 
   const cssAfterDrawers = css.slice(drawerBlockStart);
   assert.match(cssAfterDrawers, /\.aoh3-crest-ribbon\s*\{\s*display:\s*none/, 'crest ribbon hidden in landscape');
@@ -253,6 +254,8 @@ test('Landscape: AoH3 Barış Konferansı modal carries the two-pane 46/54 layou
 
     const dialog = root.querySelector('[role="dialog"]') as HTMLElement | null;
     assert.ok(dialog, 'dialog renders');
+    assert.ok(hasClass(dialog, 'peace-conference-dialog'), 'dialog has the short-landscape viewport sizing hook');
+    assert.ok(hasClass(root.querySelector('.peace-conference-overlay') as HTMLElement, 'peace-conference-overlay'), 'overlay exposes the short-landscape safe padding hook');
     assert.ok(hasClass(dialog, `${LANDSCAPE_HOOK}:max-w-none`), 'dialog spans the full width in landscape');
     assert.ok(hasClass(dialog, `${LANDSCAPE_HOOK}:h-[calc(100dvh-0.5rem)]`), 'dialog is pinned to the viewport height minus 0.5rem');
     assert.ok(hasClass(dialog, 'max-h-[calc(100dvh-1rem)]'), 'portrait keeps the dvh-bounded max height');
@@ -502,4 +505,33 @@ test('landscape long confirmation and install dialogs remain scrollable', () => 
   const install = fs.readFileSync(path.resolve('src/components/PWAInstallButton.tsx'), 'utf8');
   assert.equal((warMove.match(/max-h-\[calc\(100dvh-1\.5rem\)\] overflow-y-auto/g) || []).length, 2);
   assert.match(install, /max-h-\[calc\(100dvh-2rem\)\] overflow-y-auto/);
+});
+
+test('country notification flag stack groups diplomacy alerts by nation and handles offers inline', async () => {
+  ensureHappyDomInstalled();
+  const { CountryNotificationFlagStack } = await import('../components/hud/CountryNotificationFlagStack');
+  const nations: Record<string, any> = {
+    FRA: { id: 'FRA', name: 'Fransa', flagCode: 'FR', color: '#1d4ed8', isEliminated: false },
+    ITA: { id: 'ITA', name: 'İtalya', flagCode: 'IT', color: '#16a34a', isEliminated: false },
+  };
+  const offer = { id: 'offer_fr_1', fromNationId: 'FRA', kind: 'NON_AGGRESSION', message: 'Saldırmazlık paktı', expiresTick: 10 };
+  const summary: any = {
+    items: [
+      { id: 'offer:offer_fr_1', flagNationId: 'FRA', nationId: 'FRA', title: 'Fransa · Saldırmazlık', subtitle: 'Pakt imzalama teklifi', category: 'DIPLOMACY', kind: 'DIPLOMATIC_OFFER', offer },
+      { id: 'incident:ITA', flagNationId: 'ITA', nationId: 'ITA', title: 'İtalya Hakaret Etti', subtitle: 'Diplomatik nota', category: 'DIPLOMACY', kind: 'DIPLOMATIC_INCIDENT' },
+    ],
+  };
+  const responded: Array<[boolean, string]> = [];
+  const view = await mountComponent(React.createElement(CountryNotificationFlagStack, {
+    summary, nations, onInspectNation: () => {},
+    onRespondOffer: (accept: boolean, offerId: string) => responded.push([accept, offerId]),
+  }));
+  assert.ok(view.container.querySelector('[data-testid="country-notification-flag-FRA"]'));
+  assert.ok(view.container.querySelector('[data-testid="country-notification-flag-ITA"]'));
+  await act(async () => (view.container.querySelector('[data-testid="country-notification-flag-FRA"]') as HTMLButtonElement).click());
+  assert.ok(view.container.querySelector('[data-testid="country-notification-detail"]'));
+  assert.equal(view.container.querySelectorAll('[data-testid="country-notification-item"]').length, 1);
+  await act(async () => (view.container.querySelector('[data-testid="country-notification-accept-offer"]') as HTMLButtonElement).click());
+  assert.deepEqual(responded, [[true, 'offer_fr_1']]);
+  await view.unmount();
 });

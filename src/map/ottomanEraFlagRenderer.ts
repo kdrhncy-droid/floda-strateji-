@@ -8,30 +8,33 @@ export function drawOttomanEraFlag(
   code: string
 ): boolean {
   if (!/^OT[1-5]$/.test(code)) return false;
-  const bg = code === 'OT1' || code === 'OT2' ? '#087A42' : code === 'OT3' ? '#C8102E' : '#E30A17';
+  const bg = code === 'OT1' ? '#C8102E' : code === 'OT2' ? '#087A42' : code === 'OT3' ? '#C8102E' : '#E30A17';
   const cx = x + w * 0.46;
   const cy = y + h / 2;
   const minDim = Math.min(w, h);
   ctx.fillStyle = bg;
   ctx.fillRect(x, y, w, h);
   if (code === 'OT1') {
-    // Zulfiqar-inspired motif associated with 16th–17th-century Ottoman war standards.
-    ctx.strokeStyle = '#F5E7B2';
-    ctx.lineWidth = Math.max(1.2, minDim * 0.09);
-    ctx.lineCap = 'round';
+    // 1512 and Kanuni-era standard as requested: red field, green roundel,
+    // and three small gold crescents arranged vertically within it.
+    const roundelRadius = minDim * 0.39;
     ctx.beginPath();
-    // Diagonal sword with a split (Zulfiqar-style) blade tip, guard and grip.
-    ctx.moveTo(cx - minDim * 0.27, cy + minDim * 0.27);
-    ctx.lineTo(cx + minDim * 0.19, cy - minDim * 0.19);
-    ctx.moveTo(cx + minDim * 0.19, cy - minDim * 0.19);
-    ctx.lineTo(cx + minDim * 0.08, cy - minDim * 0.34);
-    ctx.moveTo(cx + minDim * 0.19, cy - minDim * 0.19);
-    ctx.lineTo(cx + minDim * 0.34, cy - minDim * 0.09);
-    ctx.moveTo(cx - minDim * 0.34, cy + minDim * 0.2);
-    ctx.lineTo(cx - minDim * 0.2, cy + minDim * 0.34);
-    ctx.moveTo(cx - minDim * 0.32, cy + minDim * 0.32);
-    ctx.lineTo(cx - minDim * 0.21, cy + minDim * 0.21);
-    ctx.stroke();
+    ctx.arc(cx, cy, roundelRadius, 0, Math.PI * 2);
+    ctx.fillStyle = '#087A42';
+    ctx.fill();
+    const crescentRadius = minDim * 0.12;
+    for (const [offsetX, offsetY] of [[-0.1, -0.14], [0.11, 0], [-0.1, 0.14]]) {
+      const moonX = cx + minDim * offsetX;
+      const moonY = cy + minDim * offsetY;
+      ctx.beginPath();
+      ctx.arc(moonX, moonY, crescentRadius, 0, Math.PI * 2);
+      ctx.fillStyle = '#F6C945';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(moonX + crescentRadius * 0.42, moonY, crescentRadius * 0.82, 0, Math.PI * 2);
+      ctx.fillStyle = '#087A42';
+      ctx.fill();
+    }
   } else if (code === 'OT2' || code === 'OT3') {
     ctx.fillStyle = '#FFFFFF';
     ctx.beginPath(); ctx.arc(cx - minDim * 0.07, cy, minDim * 0.3, 0, Math.PI * 2); ctx.fill();

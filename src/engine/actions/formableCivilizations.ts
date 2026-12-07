@@ -189,10 +189,16 @@ export function evaluateCivilizationFormation(params: {
     if (customName) explicitNameMap.set(reqId, customName);
   });
 
-  const fullRequiredIds = resolveFormableHighlightTerritoryIds(civ, territories);
+  // Era Ottoman prefixes preview borders; city requirements come from core IDs + era province count.
+  const excludedTerritories = new Set(civ.excludedTerritoryIds || []);
+  const requiredTerritories = (
+    /^civ_ottoman_(1512|1520|1600|1700|1800|1839|1876|1908|1914|1920)$/.test(civ.id)
+      ? [civ.capitalTerritoryId, ...(civ.requiredTerritoryIds || [])]
+      : resolveFormableHighlightTerritoryIds(civ, territories)
+  ).filter((id): id is string => Boolean(id && territories[id] && !excludedTerritories.has(id)));
   const cityStatuses: FormableCityStatus[] = [];
   const missingCityNames: string[] = [];
-  for (const reqId of fullRequiredIds) {
+  for (const reqId of requiredTerritories) {
     const terr = territories[reqId];
     if (!terr) continue;
     const label = explicitNameMap.get(reqId) || terr.name.replace(/^★\s*/, '');

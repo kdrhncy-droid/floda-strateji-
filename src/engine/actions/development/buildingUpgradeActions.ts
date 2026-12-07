@@ -81,7 +81,8 @@ export function resolveCrisisDomain(params: {
     ...nations,
     [playerNationId]: {
       ...p,
-      treasury: Math.max(0, p.treasury + (eff.treasuryDelta || 0)),
+      // Treasury may be negative: a crisis choice must not silently forgive an existing deficit.
+      treasury: Number((p.treasury + (eff.treasuryDelta || 0)).toFixed(1)),
       manpower: Math.max(0, p.manpower + (eff.manpowerDelta || 0)),
       stability: Math.max(
         0,
