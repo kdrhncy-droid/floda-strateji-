@@ -17,6 +17,7 @@ import {
   upgradeBuildingDomain,
 } from './actions/development/buildingUpgradeActions';
 import { investSpecialtyProductionDomain } from './actions/development/specialtyProductionActions';
+import { upgradeConstructionOfficeDomain, computeConstructionOfficeUpgradeCost } from './actions/development/constructionOfficeActions';
 import { calculateNationEconomy } from './simulationEngine';
 import { computeNationCrimeProfile } from './civilizationLegacyEngine';
 import { evaluateAiDomesticGovernanceAndBuild } from './ai/aiDomesticAndEconomy';
@@ -264,6 +265,28 @@ test('Anti-snowball gates: concurrent site cap, province slots, tech level gates
     undefined,
     'Exceeding concurrent site cap must be rejected'
   );
+});
+
+test('National Construction Office upgrades through five paid levels and increases the shared construction cap', () => {
+  const original = mkFaz3Nation('G1', { treasury: 50_000 });
+  let nation = original;
+  let treasurySpent = 0;
+  for (let nextTier = 1; nextTier <= 5; nextTier++) {
+    const cost = computeConstructionOfficeUpgradeCost(nextTier - 1);
+    const patch = upgradeConstructionOfficeDomain({
+      nation, nations: { G1: nation }, territories: {}, playerNationId: 'G1',
+    });
+    nation = patch.nations!.G1;
+    treasurySpent += cost;
+    assert.equal(nation.constructionOfficeTier, nextTier);
+    assert.equal(nation.treasury, original.treasury - treasurySpent);
+    assert.equal(computeNationConstructionCapacity(nation, {}).maxConcurrent, 3 + nextTier);
+  }
+  const maxed = upgradeConstructionOfficeDomain({
+    nation, nations: { G1: nation }, territories: {}, playerNationId: 'G1',
+  });
+  assert.equal(maxed.nations, undefined, 'a sixth upgrade must not be charged');
+  assert.match(maxed.toastMessage || '', /5\. seviyede/);
 });
 
 test('AI construction parity: queues multiple concurrent sites and prioritizes powerPlant during energy deficit', () => {

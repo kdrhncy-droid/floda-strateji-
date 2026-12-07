@@ -344,6 +344,7 @@ export function computeNationConstructionCapacity(
     | 'capitalInvestmentTier'
     | 'civilizationLegacies'
     | 'techAdvantages'
+    | 'constructionOfficeTier'
   > | null | undefined,
   territories: Record<string, Territory> | Territory[]
 ): NationConstructionCapacity {
@@ -381,10 +382,11 @@ export function computeNationConstructionCapacity(
   const policySitesBonus =
     computeExtendedLegacyBonuses(nation).bonusConstructionSites +
     computeExtendedTechAdvantageBonuses(nation).bonusConstructionSites;
+  const constructionOfficeBonus = Math.max(0, Math.min(5, Math.floor(nation.constructionOfficeTier ?? 0)));
 
   const maxConcurrent = Math.max(
     3,
-    Math.min(24, 3 + scaleBonus + techBonus + invBonus + policySitesBonus)
+    Math.min(32, 3 + scaleBonus + techBonus + invBonus + policySitesBonus + constructionOfficeBonus)
   );
   const remainingSlots = Math.max(0, maxConcurrent - activeCount);
   return {

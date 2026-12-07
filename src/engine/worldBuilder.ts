@@ -158,6 +158,7 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
         : {},
       economyInvestmentTier: isSuperPower ? 2 : isMajorPower ? 1 : 0,
       researchInvestmentTier: isSuperPower ? 2 : isMajorPower ? 1 : 0,
+      constructionOfficeTier: 0,
       researchProgressByTech: {},
       techAdvantagePoints: 0,
       techAdvantages: {},

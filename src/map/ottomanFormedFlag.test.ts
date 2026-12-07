@@ -31,8 +31,9 @@ test('Ottoman era flag variants use distinct period palettes and motifs', () => 
   const flag1700 = capture(drawNationFlagOnCanvas, 'OT3', '792');
   const flag1800 = capture(drawNationFlagOnCanvas, 'OT4', '792');
   const flag1900 = capture(drawNationFlagOnCanvas, 'OT5', '792');
-  assert.deepEqual(selim.rects, ['#087A42']);
-  assert.ok(selim.strokes > 0, '1512/1520 Zulfiqar standard must draw its split-blade sword symbol');
+  assert.deepEqual(selim.rects, ['#C8102E']);
+  assert.ok(selim.fills.includes('#087A42'), '1512/1520 flag must include the green central roundel');
+  assert.ok(selim.fills.includes('#F6C945'), '1512/1520 flag must include the gold three-crescent motif');
   for (const year of [1512, 1520]) {
     const era = FORMABLE_CIVILIZATIONS.find((civ) => civ.id === `civ_ottoman_${year}`);
     assert.equal(era?.newFlagCode, 'OT1');

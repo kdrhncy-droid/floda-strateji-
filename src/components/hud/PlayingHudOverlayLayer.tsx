@@ -30,6 +30,7 @@ import type { GameStoreState } from '../../store/storeTypes';
 import type { ConstructionSelectionTarget } from '../drawers/drawerTypes';
 import { sound } from '../../utils/soundEngine';
 import { AoH3SelectionChips } from './AoH3SelectionChips';
+import { CountryNotificationFlagStack } from './CountryNotificationFlagStack';
 import {
   ImperialParchmentHub,
   type ParchmentAlertSummary,
@@ -298,6 +299,15 @@ export function PlayingHudOverlayLayer({
         onOpenManpowerModal={() => onSetShowManpowerModal(true)}
         onSetActiveTab={onSetActiveTab}
       />
+
+      {screenState === 'PLAYING' && !showParchmentHub && (
+        <CountryNotificationFlagStack
+          summary={parchmentAlertSummary}
+          nations={nations}
+          onInspectNation={onInspectNation}
+          onRespondOffer={actions.respondToDiplomaticOffer}
+        />
+      )}
 
       {mapHighlightTerritoryIds.length > 0 &&
         screenState === 'PLAYING' &&

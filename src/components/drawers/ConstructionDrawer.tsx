@@ -10,6 +10,7 @@ import {
   Star,
 } from 'lucide-react';
 import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
+import { ConstructionOfficeUpgradeCard } from './ConstructionOfficeUpgradeCard';
 import { Territory } from '../../types/game';
 import { CommandDrawersProps } from './drawerTypes';
 import {
@@ -82,6 +83,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
   selectedTerritory,
   territories,
   onUpgradeBuilding,
+  onUpgradeConstructionOffice,
   onBatchUpgradeBuilding,
   onInvestSpecialtyProduction,
   activeConstructionSelection,
@@ -668,11 +670,8 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
           </span>
         </div>
 
-        <ConstructionTelemetryStrip
-          cap={nationConstructionCap}
-          energy={nationEnergyProfile}
-          gameMode={gameMode}
-        />
+        <ConstructionTelemetryStrip cap={nationConstructionCap} energy={nationEnergyProfile} gameMode={gameMode} />
+        <ConstructionOfficeUpgradeCard nation={playerNation} onUpgrade={onUpgradeConstructionOffice} />
       </div>
 
       {viewMode === 'CATALOG' ? (

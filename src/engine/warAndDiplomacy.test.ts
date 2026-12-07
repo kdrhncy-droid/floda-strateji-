@@ -843,6 +843,23 @@ test('ADM_1 reduces positive non-core weekly unrest drift and leaves relief unch
   assert.equal(adjustOccupiedUnrestDrift({ unlockedTechs: ['adm_1'] } as Nation, -2), -2);
 });
 
+test('crisis choices preserve a pre-existing negative treasury balance', () => {
+  const nation = {
+    id: 'A', name: 'A', aggressiveExpansion: 0, treasury: -240,
+    manpower: 100, stability: 50, inflation: 2, researchPoints: 0,
+    diplomacyPoints: 0, unlockedTechs: [], enactedReforms: [],
+  } as unknown as Nation;
+  const result = resolveCrisisDomain({
+    option: {
+      id: 'small-relief', label: 'Karar', effectSummary: 'küçük destek',
+      effects: { treasuryDelta: 100 },
+    },
+    nations: { A: nation }, territories: {}, playerNationId: 'A',
+    activeCrisis: null, tick: 1, gameMode: 'STANDARD_2026', newsEvents: [],
+  });
+  assert.equal(result.nations?.A.treasury, -140);
+});
+
 test('ADM_2 reduces positive aggressive-expansion gains without changing reductions', () => {
   const nation = {
     id: 'A',

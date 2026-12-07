@@ -272,6 +272,7 @@ export type OnlineGameAction =
   | { type: 'INVEST_RESEARCH_ACADEMY' }
   | { type: 'INVEST_MILITARY_ACADEMY' }
   | { type: 'INVEST_LOGISTICS' }
+  | { type: 'UPGRADE_CONSTRUCTION_OFFICE' }
   | { type: 'INVEST_CAPITAL' }
   | { type: 'INVEST_JUSTICE' }
   | { type: 'UPDATE_TAX_RATE'; rate: number }

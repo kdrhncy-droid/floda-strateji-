@@ -115,6 +115,33 @@ test('evaluateCivilizationFormation enforces required cities, unoccupied status,
   assert.equal(ottoman1512.newFlagCode, 'OT1');
   assert.equal(ottoman1700.newFlagCode, 'OT3');
 
+  const ottoman1520 = FORMABLE_CIVILIZATIONS.find((c) => c.id === 'civ_ottoman_1520')!;
+  const sparseEraTerritories = Object.fromEntries(
+    Object.entries(territories).map(([id, territory]) => [
+      id,
+      { ...territory, ownerId: 'OTHER', isOccupied: false },
+    ])
+  ) as Record<string, Territory>;
+  for (const id of (ottoman1512.requiredTerritoryIds || []).slice(0, 3)) {
+    sparseEraTerritories[id] = { ...sparseEraTerritories[id], ownerId: '792' };
+  }
+  for (const id of (ottoman1520.requiredTerritoryIds || []).slice(0, 3)) {
+    sparseEraTerritories[id] = { ...sparseEraTerritories[id], ownerId: '792' };
+  }
+  const selimEval = evaluateCivilizationFormation({
+    civ: ottoman1512, nation: nations['792'], nations, territories: sparseEraTerritories, wars: [],
+  });
+  const kanuniEval = evaluateCivilizationFormation({
+    civ: ottoman1520, nation: nations['792'], nations, territories: sparseEraTerritories, wars: [],
+  });
+  assert.ok(selimEval.missing.some((line) => line.includes(`En az ${ottoman1512.requiredProvinces} kalıcı eyalet`)));
+  assert.ok(kanuniEval.missing.some((line) => line.includes(`En az ${ottoman1520.requiredProvinces} kalıcı eyalet`)));
+  assert.notEqual(
+    ottoman1512.requiredProvinces,
+    ottoman1520.requiredProvinces,
+    '1512 and 1520 must keep their own era-specific province thresholds instead of inheriting every prefix territory as a requirement'
+  );
+
   const ottoCiv = FORMABLE_CIVILIZATIONS.find((c) => c.id === 'civ_ottoman_empire')!;
   const ottoFullIds = resolveFormableHighlightTerritoryIds(ottoCiv, territories);
   assert.ok(

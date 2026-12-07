@@ -910,8 +910,8 @@ export interface Nation extends NationStrategyFields {
   researchInvestmentTier?: number;
   /** National Military Academy permanent investment tier (0..20 with Tech Advantage) */
   militaryAcademyTier?: number;
-  /** National Logistics & Mobilization permanent investment tier (0..20 with Tech Advantage) */
-  logisticsInvestmentTier?: number;
+  logisticsInvestmentTier?: number; // National Logistics & Mobilization permanent investment tier (0..20 with Tech Advantage)
+  constructionOfficeTier?: number; // National Construction Office level 0..5; one additional simultaneous site per level.
   /** National Capital permanent development tier (0..20 with Tech Advantage) */
   capitalInvestmentTier?: number;
   /** National Palace of Justice (Adalet Sarayı) investment tier reducing national Crime Rate (0..20 with Tech Advantage) */

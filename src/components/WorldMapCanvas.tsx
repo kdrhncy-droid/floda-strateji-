@@ -990,7 +990,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       renderCombatEffectsLayer({
         ctx, width, height, transform: frameTransform, territories, nations, relations,
         battles, navalBattles, projection, playerNationId, fogOfWarEnabled, visibleTerritoryIds,
-        minCombatZoom: frameArmyThresholds.playerArmyMinZoom, graphicsQuality, timelapseMode, nowMs: frameNowMs,
+        minCombatZoom: frameArmyThresholds.playerArmyMinZoom, graphicsQuality: isMobileViewport && speed > 0 ? 'LOW' : graphicsQuality, timelapseMode, nowMs: frameNowMs,
       });
 
       // 3. Blit pre-rendered static labels & shields (translated via pixel offset while dragging!)
@@ -1088,8 +1088,9 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         const stillPulsing = Object.values(garrisonPulseUntilRef.current).some(
           (until) => until > Date.now()
         );
-        const needs60Fps = hasSmoothMarch || stillPulsing || hasActiveCombatVfx;
-        const minFrameIntervalMs = speed === 5 ? 50 : speed === 4 ? (isMobileViewport ? 42 : 32) : isMobileViewport && speed >= 3 ? 33 : needs60Fps ? 0 : 66;
+        const needs60Fps = hasSmoothMarch || stillPulsing;
+        const animateCombatVfx = hasActiveCombatVfx && !isMobileViewport;
+        const minFrameIntervalMs = Math.max(speed === 5 ? 50 : speed === 4 ? (isMobileViewport ? 42 : 32) : isMobileViewport && speed >= 3 ? 33 : needs60Fps ? 0 : 66, animateCombatVfx ? 33 : 0);
         if (ts - lastDrawTs >= minFrameIntervalMs) {
           lastDrawTs = ts;
           drawCompositeFrame(
@@ -1099,7 +1100,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
             stillPulsing
           );
         }
-        if (needs60Fps || hasActiveSnowfall) {
+        if (needs60Fps || hasActiveSnowfall || animateCombatVfx) {
           rafId = window.requestAnimationFrame(step);
         }
       };
