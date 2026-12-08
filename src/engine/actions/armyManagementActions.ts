@@ -29,7 +29,7 @@ import {
 import { isTerritoryCoastal } from '../worldBuilder';
 import { EmpireActionPatch } from './empireActionTypes';
 
-import { computeSendableTroops, MIN_MARCH_TROOPS } from './armyMarchLimits';
+import { computeSendableTroops, MIN_MARCH_TROOPS } from './empireActionTypes';
 
 export function mergeNeighborArmiesDomain(params: {
   targetTerritoryId: string;

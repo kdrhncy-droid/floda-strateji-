@@ -110,7 +110,6 @@ export interface CommandDrawersProps {
   ) => void;
   onRecruitOrAssignGeneral: (generalId: string) => void;
   onUpgradeBuilding: (territoryId: string, building: BuildingType) => void;
-  onUpgradeConstructionOffice?: () => void;
   onInvestSpecialtyProduction?: (
     territoryIds: string[],
     specialtyId: SpecialtyProductionId

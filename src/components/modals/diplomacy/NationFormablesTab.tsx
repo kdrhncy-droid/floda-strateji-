@@ -118,6 +118,8 @@ export const NationFormablesTab: React.FC<NationFormablesTabProps> = ({
     onShowFormableOnMap?.(ids, civ.name, focusId);
   };
 
+  if (!isPlayerNation) return null;
+
   return (
     <div data-testid="nation-formables-tab" className="space-y-3 [@media(max-height:520px)]:space-y-2">
       {/* Top header strip */}

@@ -8,6 +8,12 @@ import {
   ClientConnection,
   MultiplayerRoomManager,
 } from './src/server/multiplayerRoomManager';
+import {
+  handleGeminiDiplomaticDecision,
+  handleGeminiNationalDecree,
+} from './src/server/geminiDiplomacyController';
+import { handleGeminiVoiceTranscribe } from './src/server/voiceTranscribeController';
+import { adminLabAuth, requireAdminLabAuth } from './src/server/adminLabAuth';
 
 const PORT = Number(process.env.PORT || 3000);
 const IS_PROD =
@@ -122,7 +128,64 @@ async function startServer(): Promise<void> {
     }
   );
 
+  app.post(
+    '/api/diplomacy/voice-transcribe',
+    requireAdminLabAuth,
+    express.json({ limit: '4mb' }),
+    (req, res) => {
+      void handleGeminiVoiceTranscribe(req, res);
+    }
+  );
+
   app.use(express.json({ limit: '64kb' }));
+
+  app.get('/api/admin-lab/status', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      ...adminLabAuth.getStatus(req.headers.authorization),
+    });
+  });
+
+  app.post('/api/admin-lab/claim', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const body = (req.body || {}) as { passcode?: unknown };
+    const result = adminLabAuth.claimFirstRunPasscode(body.passcode);
+    if (!result.ok) {
+      res.status(result.status).json(result);
+      return;
+    }
+    res.status(200).json(result);
+  });
+
+  app.post('/api/admin-lab/unlock', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const body = (req.body || {}) as { passcode?: unknown };
+    const clientIp =
+      (typeof req.headers['x-forwarded-for'] === 'string'
+        ? req.headers['x-forwarded-for'].split(',')[0].trim()
+        : req.socket.remoteAddress) || 'unknown';
+    const result = adminLabAuth.unlockWithPasscode(body.passcode, clientIp);
+    if (!result.ok) {
+      res.status(result.status).json(result);
+      return;
+    }
+    res.status(200).json(result);
+  });
+
+  app.post('/api/admin-lab/lock', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    adminLabAuth.revokeAuthorizationHeader(req.headers.authorization);
+    res.status(200).json({ ok: true, unlocked: false });
+  });
+
+  app.post('/api/diplomacy/ai-decide', requireAdminLabAuth, (req, res) => {
+    void handleGeminiDiplomaticDecision(req, res);
+  });
+
+  app.post('/api/diplomacy/ai-decree', requireAdminLabAuth, (req, res) => {
+    void handleGeminiNationalDecree(req, res);
+  });
 
   app.post('/api/multiplayer/rpc', (req, res) => {
     const body = (req.body || {}) as {

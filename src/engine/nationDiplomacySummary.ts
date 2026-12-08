@@ -1,9 +1,11 @@
 import {
+  ActiveBattle,
   ActiveWar,
   ArmyMovement,
   DiplomaticRelation,
   GameModeId,
   Nation,
+  SeaArmy,
   Territory,
 } from '../types/game';
 import { getNationRulerName } from './core/terrainAndRulerHelpers';
@@ -76,6 +78,8 @@ export function buildNationDiplomacySummary(params: {
   relations: Record<string, DiplomaticRelation>;
   wars: ActiveWar[];
   movements: ArmyMovement[];
+  battles?: ActiveBattle[];
+  seaArmies?: SeaArmy[];
   tick: number;
   gameMode: GameModeId;
 }): NationDiplomacySummary | null {
@@ -86,6 +90,8 @@ export function buildNationDiplomacySummary(params: {
     relations,
     wars,
     movements,
+    battles = [],
+    seaArmies = [],
     tick,
     gameMode,
   } = params;
@@ -148,15 +154,46 @@ export function buildNationDiplomacySummary(params: {
     );
 
   const marchingByNation: Record<string, number> = {};
+  const addMarching = (ownerId: string | undefined, amount: number) => {
+    if (!ownerId || amount <= 0) return;
+    marchingByNation[ownerId] = (marchingByNation[ownerId] || 0) + amount;
+  };
   for (const mv of movements) {
-    if (!mv?.ownerId) continue;
-    marchingByNation[mv.ownerId] =
-      (marchingByNation[mv.ownerId] || 0) + (mv.troops || 0);
+    addMarching(mv?.ownerId, mv?.troops || 0);
+  }
+  for (const fleet of seaArmies) {
+    addMarching(fleet?.ownerId, fleet?.troops || 0);
+  }
+  const activeBattleAttackers = new Set<string>();
+  for (const btl of battles) {
+    if (!btl) continue;
+    if (btl.attackerTroops > 0) {
+      addMarching(btl.attackerId, btl.attackerTroops);
+      activeBattleAttackers.add(`${btl.territoryId}:${btl.attackerId}`);
+    }
+    const terr = territories[btl.territoryId];
+    const hasForeignRelief = Boolean(
+      btl.defenderReliefOwnerId &&
+        btl.defenderReliefOwnerId !== terr?.ownerId &&
+        (btl.defenderReliefInitialTroops || 0) > 0
+    );
+    const reliefShare = hasForeignRelief
+      ? Math.min(1, (btl.defenderReliefInitialTroops || 0) / Math.max(1, btl.defenderInitialTroops || btl.defenderTroops))
+      : 0;
+    const reliefTroops = hasForeignRelief && btl.defenderTroops > 0 ? Math.round(btl.defenderTroops * reliefShare) : 0;
+    if (btl.defenderTroops > 0 && (!terr || terr.ownerId !== btl.defenderId || terr.rebelHeld)) {
+      addMarching(btl.defenderId, Math.max(0, btl.defenderTroops - reliefTroops));
+    }
+    if (hasForeignRelief && reliefTroops > 0) {
+      addMarching(btl.defenderReliefOwnerId, reliefTroops);
+    }
   }
   for (const t of Object.values(territories)) {
-    if (t?.siege?.attackerId && t.siege.attackerTroops > 0) {
-      marchingByNation[t.siege.attackerId] =
-        (marchingByNation[t.siege.attackerId] || 0) + t.siege.attackerTroops;
+    if (t?.stationedArmies?.length) {
+      for (const st of t.stationedArmies) addMarching(st?.ownerId, st?.troops || 0);
+    }
+    if (t?.siege?.attackerId && t.siege.attackerTroops > 0 && !activeBattleAttackers.has(`${t.id}:${t.siege.attackerId}`)) {
+      addMarching(t.siege.attackerId, t.siege.attackerTroops);
     }
   }
 

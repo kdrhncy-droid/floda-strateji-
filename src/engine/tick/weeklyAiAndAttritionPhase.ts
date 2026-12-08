@@ -50,7 +50,7 @@ import {
   computeNationHospitalWarExhaustionFactor,
 } from '../energyAndConstructionEngine';
 
-import { REBELLIONS_ENABLED } from '../rebellionSettings';
+import { REBELLIONS_ENABLED } from '../ai/rebellionEngine';
 
 /**
  * Weekly (every 7 days) macro AI & world maintenance phase:

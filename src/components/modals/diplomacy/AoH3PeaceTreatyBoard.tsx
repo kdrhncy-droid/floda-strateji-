@@ -212,8 +212,8 @@ export const AoH3PeaceTreatyBoard: React.FC<AoH3PeaceTreatyBoardProps> = ({
       }
     >
       {/* Başlık: bayraklar + hedef */}
-      <div className="flex items-center justify-between gap-2 border-b border-[#caa15a]/30 bg-[#191410] px-3 py-2">
-        <div className="flex min-w-0 items-center gap-2">
+      <div className="flex items-center justify-between gap-2 border-b border-[#caa15a]/30 bg-[#191410] px-3 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:px-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1.5">
+        <div className="flex min-w-0 items-center gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:gap-1.5">
           <NationFlagCanvasBadge
             nationId={playerNation.id}
             flagCode={playerNation.flagCode}
@@ -222,7 +222,7 @@ export const AoH3PeaceTreatyBoard: React.FC<AoH3PeaceTreatyBoardProps> = ({
             height={20}
           />
           <div className="min-w-0">
-            <div className="truncate font-display text-[12.5px] font-bold leading-tight text-[#faf3e3]">
+            <div className="truncate font-display text-[12.5px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] font-bold leading-tight text-[#faf3e3]">
               {playerNation.name.replace(/\s*\((1440|2026)\)\s*$/, '')}
             </div>
             <div className="text-[9px] leading-tight text-[#a89b84]">Taleplerde Bulun</div>
@@ -236,13 +236,13 @@ export const AoH3PeaceTreatyBoard: React.FC<AoH3PeaceTreatyBoardProps> = ({
             height={20}
           />
           <div className="min-w-0">
-            <div className="truncate font-display text-[12.5px] font-bold leading-tight text-[#f0c6b8]">
+            <div className="truncate font-display text-[12.5px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] font-bold leading-tight text-[#f0c6b8]">
               {enemyNation.name.replace(/\s*\((1440|2026)\)\s*$/, '')}
             </div>
             <div className="text-[9px] leading-tight text-[#a89b84]">Barış Antlaşması</div>
           </div>
         </div>
-        <div className="hidden shrink-0 items-center gap-2 text-[9.5px] sm:flex">
+        <div className="hidden shrink-0 items-center gap-2 text-[9.5px] sm:flex [@media(max-height:540px)_and_(orientation:landscape)]:hidden">
           <span className="rounded-md border border-[#caa15a]/25 bg-[#120e0b] px-1.5 py-[2px] text-[#cbbda4]">
             <span className="text-[#8f8471]">Vilayet </span>
             <strong className="font-mono-num text-[#f3ead7]">{enemyStats.provinces}</strong>
@@ -344,7 +344,7 @@ export const AoH3PeaceTreatyBoard: React.FC<AoH3PeaceTreatyBoardProps> = ({
             {selectedProvinceCount} vilayet · {provincePointCost}P
           </span>
         </div>
-        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 [@media(max-height:540px)_and_(orientation:landscape)]:grid-cols-2">
           <DemandTile
             testId="peace-clause-provinces"
             glyph="pin"

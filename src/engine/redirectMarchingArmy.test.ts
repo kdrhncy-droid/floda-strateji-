@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import type { ActiveWar, ArmyMovement } from '../types/game';
 import { mkFaz3Nation, mkFaz3Territory } from '../testHelpers/mockWorldFactories';
 import { redirectMarchingArmy } from './actions/redirectMarchingArmy';
-import { redirectAiSiegeRelief } from './ai/redirectSiegeRelief';
-import { repairAiMarchRoutes } from './ai/repairMarchRoutes';
+import {
+  redirectAiSiegeRelief,
+  repairAiMarchRoutes,
+} from './ai/armyConsolidation';
 
 const nations = { A: mkFaz3Nation('A'), B: mkFaz3Nation('B'), N: mkFaz3Nation('N') };
 const city = (id: string, ownerId: string, neighbors: string[]) => mkFaz3Territory(id, { ownerId, coreOwnerId: ownerId, neighbors });

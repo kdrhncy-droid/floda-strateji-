@@ -151,7 +151,7 @@ export const CrisisAndNewsModal: React.FC<CrisisAndNewsModalProps> = ({
             </div>
 
             {/* Scrollable Body */}
-            <div className="p-4 sm:p-5 overflow-y-auto overscroll-contain space-y-3.5">
+            <div className="p-4 sm:p-5 flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] space-y-3.5">
               <p
                 id="crisis-dialog-description"
                 className="text-xs sm:text-sm text-[#d8cbb5] leading-relaxed"
@@ -244,7 +244,7 @@ export const CrisisAndNewsModal: React.FC<CrisisAndNewsModalProps> = ({
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto overscroll-contain p-3.5 sm:p-4 space-y-2">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] p-3.5 sm:p-4 space-y-2">
               {newsEvents.length === 0 ? (
                 <div className="text-center py-12 text-xs text-[#9b8e78]">
                   Henüz kayda geçmiş bir cihan haberi bulunmuyor.

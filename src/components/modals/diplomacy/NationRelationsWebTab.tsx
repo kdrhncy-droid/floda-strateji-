@@ -23,6 +23,7 @@ import {
   AoH3PaintedEmblem,
   AoH3PaintedEmblemId,
 } from '../../common/AoH3PaintedEmblem';
+import { AiLeaderNegotiationPanel } from './AiLeaderNegotiationPanel';
 
 interface SectionProps {
   sectionKey: string;
@@ -279,6 +280,9 @@ export const NationRelationsWebTab: React.FC<NationRelationsWebTabProps> = ({
 
   return (
     <div data-testid="nation-relations-web-tab" className="space-y-3">
+      {!isPlayerNation && (
+        <AiLeaderNegotiationPanel speakerNationId={summary.nation.id} />
+      )}
       {!isPlayerNation && playerRel && (
         <section
           data-testid="relations-bilateral-card"

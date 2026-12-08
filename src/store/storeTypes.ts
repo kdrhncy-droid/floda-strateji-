@@ -295,7 +295,6 @@ export interface GameStoreState {
   toggleAutoResearch: () => void;
   unlockTech: (techId: string) => void;
   upgradeTechAdvantage: (advantageId: TechAdvantageId) => void;
-  upgradeConstructionOffice: () => void;
   unlockCivilizationLegacy: (legacyId: CivilizationLegacyId) => void;
   investInProvinceEconomy: (territoryId?: string) => void;
   investInProvinceManpower: (territoryId?: string) => void;

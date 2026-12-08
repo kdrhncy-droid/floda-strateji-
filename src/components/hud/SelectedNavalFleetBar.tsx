@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { AoH3GlyphSvg } from '../illustrations/AoH3Illustrations';
+import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
 import {
   ActiveNavalBattle,
   Nation,
@@ -164,32 +165,32 @@ export const SelectedNavalFleetBar: React.FC<SelectedNavalFleetBarProps> = ({
                 {getNavalEraLabel(fleet.eraTier)}
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-[#cbd5e1] mt-0.5 font-mono-num">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-[#cbd5e1] mt-1 font-mono-num">
               <span className="text-[#b8a990] font-sans truncate max-w-[115px]">
                 {cleanNationName(owner.name)}
               </span>
-              <span className="text-sky-300 flex items-center gap-0.5">
-                <AoH3GlyphSvg name="anchor" className="w-3 h-3 shrink-0" />
+              <span className="text-sky-300 inline-flex items-center gap-1">
+                <AoH3PaintedEmblem id="stat_anchor" size="2xs" />
                 {homePortName}
               </span>
-              <span className="text-rose-300 flex items-center gap-0.5">
-                <AoH3GlyphSvg name="sword" className="w-3 h-3 shrink-0" />
+              <span className="text-rose-300 inline-flex items-center gap-1">
+                <AoH3PaintedEmblem id="stat_attack" size="2xs" />
                 {Math.round(stats.attackPower)}
               </span>
-              <span className="text-sky-200 flex items-center gap-0.5">
-                <AoH3GlyphSvg name="shield" className="w-3 h-3 shrink-0" />
+              <span className="text-sky-200 inline-flex items-center gap-1">
+                <AoH3PaintedEmblem id="stat_defense" size="2xs" />
                 {Math.round(stats.defensePower)}
               </span>
-              <span className="text-emerald-300 flex items-center gap-0.5">
-                <AoH3GlyphSvg name="speed" className="w-3 h-3 shrink-0" />
+              <span className="text-emerald-300 inline-flex items-center gap-1">
+                <AoH3PaintedEmblem id="stat_speed" size="2xs" />
                 {stats.speedMult}x
               </span>
-              <span className="text-amber-300 flex items-center gap-0.5">
-                <AoH3GlyphSvg name="pin" className="w-3 h-3 shrink-0" />
+              <span className="text-amber-300 inline-flex items-center gap-1">
+                <AoH3PaintedEmblem id="stat_blockade" size="2xs" />
                 Abluka {stats.blockadeRadiusDeg}°
               </span>
-              <span className="text-amber-200/90 inline-flex items-center gap-0.5">
-                <AoH3GlyphSvg name="gold" className="w-3 h-3 text-[#e0b86e] shrink-0" />
+              <span className="text-amber-200/90 inline-flex items-center gap-1">
+                <AoH3PaintedEmblem id="gold" size="2xs" />
                 -{stats.dailyUpkeepGold} A/g
               </span>
             </div>
@@ -275,7 +276,7 @@ export const SelectedNavalFleetBar: React.FC<SelectedNavalFleetBarProps> = ({
             }}
             className="min-h-[34px] px-2.5 rounded-xl bg-[#1b222c] hover:bg-[#263040] border border-[#caa15a]/40 text-[11px] font-bold text-[#f3ead7] flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <AoH3GlyphSvg name="anchor" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+            <AoH3PaintedEmblem id="stat_anchor" size="2xs" />
             <span>Limana Dön</span>
           </button>
 

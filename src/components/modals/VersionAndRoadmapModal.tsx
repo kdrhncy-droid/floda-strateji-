@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -19,8 +19,10 @@ import {
 } from '../../data/versionAndChangelog';
 import { useAccessibleDialog } from '../../hooks/useAccessibleDialog';
 import { useTranslation } from '../../i18n/useTranslation';
+import { useAiDiplomacyStore } from '../../store/useAiDiplomacyStore';
 import { forceRefreshAppCache } from '../../utils/pwaUpdateManager';
 import { sound } from '../../utils/soundEngine';
+import { AdminLabGateSection } from './AdminLabGateSection';
 
 interface VersionAndRoadmapModalProps {
   isOpen: boolean;
@@ -43,7 +45,20 @@ export const VersionAndRoadmapModal: React.FC<VersionAndRoadmapModalProps> = ({
     null
   );
 
+  const adminLabUnlocked = useAiDiplomacyStore((s) => s.adminLabUnlocked);
+  const [secretLabRevealed, setSecretLabRevealed] = useState(false);
+  const secretTapCountRef = useRef(0);
+  const lastSecretTapAtRef = useRef(0);
+
   useEffect(() => {
+    if (!isOpen) {
+      secretTapCountRef.current = 0;
+      lastSecretTapAtRef.current = 0;
+      if (!adminLabUnlocked) {
+        setSecretLabRevealed(false);
+      }
+      return;
+    }
     if (typeof window === 'undefined') return;
     const syncOnline = () => {
       const online = typeof navigator !== 'undefined' ? navigator.onLine : true;
@@ -59,11 +74,25 @@ export const VersionAndRoadmapModal: React.FC<VersionAndRoadmapModalProps> = ({
       window.removeEventListener('online', syncOnline);
       window.removeEventListener('offline', syncOnline);
     };
-  }, [isOpen]);
+  }, [isOpen, adminLabUnlocked]);
 
   const dialogRef = useAccessibleDialog(isOpen, onClose);
 
   if (!isOpen) return null;
+
+  const handleVersionBadgeSecretTap = () => {
+    const now = Date.now();
+    if (now - lastSecretTapAtRef.current > 4000) {
+      secretTapCountRef.current = 0;
+    }
+    lastSecretTapAtRef.current = now;
+    secretTapCountRef.current += 1;
+    if (secretTapCountRef.current >= 5) {
+      secretTapCountRef.current = 0;
+      sound.playClick();
+      setSecretLabRevealed(true);
+    }
+  };
 
   const handleForceRefresh = async () => {
     sound.playClick();
@@ -110,7 +139,11 @@ export const VersionAndRoadmapModal: React.FC<VersionAndRoadmapModalProps> = ({
                 >
                   {t('version.title')}
                 </h2>
-                <span className="px-2 py-0.5 rounded-md bg-[#2a2015] border border-[#caa15a]/55 text-[11px] font-mono-num font-bold text-[#e0b86e]">
+                <span
+                  data-testid="version-secret-trigger"
+                  onClick={handleVersionBadgeSecretTap}
+                  className="px-2 py-0.5 rounded-md bg-[#2a2015] border border-[#caa15a]/55 text-[11px] font-mono-num font-bold text-[#e0b86e] select-none"
+                >
                   v{APP_VERSION}
                 </span>
               </div>
@@ -199,6 +232,11 @@ export const VersionAndRoadmapModal: React.FC<VersionAndRoadmapModalProps> = ({
             data-testid="version-modal-scroll-body"
             className="flex-1 min-h-0 overflow-y-auto px-4 py-3.5 sm:px-5 [@media(max-height:540px)_and_(orientation:landscape)]:col-start-2 [@media(max-height:540px)_and_(orientation:landscape)]:row-start-1 [@media(max-height:540px)_and_(orientation:landscape)]:row-span-3 [@media(max-height:540px)_and_(orientation:landscape)]:px-4 [@media(max-height:540px)_and_(orientation:landscape)]:py-3 space-y-3"
           >
+            {(secretLabRevealed || adminLabUnlocked) && (
+              <AdminLabGateSection
+                onLocked={() => setSecretLabRevealed(false)}
+              />
+            )}
             {activeTab === 'CHANGELOG' ? (
               VERSION_RELEASES.map((release) => (
                 <div

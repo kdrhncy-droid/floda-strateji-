@@ -133,6 +133,12 @@ export function useCampaignSessionState({
   const playerMovementCount = movements.length;
   const playerSeaArmyCount = seaArmies.length;
   const playerNavalFleetCount = navalFleets.length;
+  const movementTroopSum = movements.reduce((s, m) => s + (m?.troops || 0), 0);
+  const seaTroopSum = seaArmies.reduce((s, f) => s + (f?.troops || 0), 0);
+  const battleTroopSum = battles.reduce(
+    (s, b) => s + (b?.attackerTroops || 0) + (b?.defenderTroops || 0),
+    0
+  );
 
   const playerEconomy = useMemo(
     () =>
@@ -145,7 +151,7 @@ export function useCampaignSessionState({
         wars,
         gameMode,
         seaArmies,
-        { tick, campaignDifficulty, isPlayer: true, navalFleets }
+        { tick, campaignDifficulty, isPlayer: true, navalFleets, battles }
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
@@ -154,9 +160,13 @@ export function useCampaignSessionState({
       nations,
       relations,
       playerMovementCount,
+      movementTroopSum,
       wars,
       gameMode,
       playerSeaArmyCount,
+      seaTroopSum,
+      battles.length,
+      battleTroopSum,
       playerNavalFleetCount,
       tick,
       campaignDifficulty,

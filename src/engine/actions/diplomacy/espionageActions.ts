@@ -1,4 +1,4 @@
-import { INCITE_REBELLION_ENABLED } from '../../rebellionSettings';
+import { INCITE_REBELLION_ENABLED } from '../../ai/rebellionEngine';
 import {
   DIPLOMACY_POINT_COSTS,
   DomainActionPatch,

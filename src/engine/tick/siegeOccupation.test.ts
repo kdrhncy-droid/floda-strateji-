@@ -4,7 +4,7 @@ import { mkFaz3Nation, mkFaz3Territory } from '../../testHelpers/mockWorldFactor
 import { DEFAULT_GAME_SETTINGS } from '../gameSettings';
 import { createTickContext } from './tickContext';
 import { runCombatAndSiegeTickPhase } from './combatAndSiegeTickPhase';
-import { computeSiegeStep, getSiegeOccupationNeighbors } from './siegeOccupation';
+import { computeSiegeStep, getSiegeOccupationNeighbors } from './combat/siegeProgressionPhase';
 import type { ActiveWar, Territory } from '../../types/game';
 
 const empty = { infantry: 0, armor: 0, airDrone: 0 };

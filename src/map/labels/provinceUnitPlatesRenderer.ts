@@ -1,5 +1,7 @@
-import { drawArmyCounter } from './armyCounterRenderer';
-import { computeArmySupplyBarStatus } from './armySupplyStatus';
+import {
+  computeArmySupplyBarStatus,
+  drawArmyCounter,
+} from './armyCounterRenderer';
 import { drawSiegeProgressBar } from './siegeProgressBarRenderer';
 import { RESOURCE_INFO } from '../../data/world2026Data';
 import {
@@ -630,12 +632,13 @@ export function drawProvinceArmyPlates(params: {
       // Subtle animated gold pulse glow when troops were recruited or garrison grew!
       if (plate.isLocalGarrison && plate.isPlayer && pulseRatio > 0) {
         ctx.save();
-        ctx.strokeStyle = `rgba(251, 191, 36, ${(0.85 * pulseRatio).toFixed(2)})`;
-        ctx.lineWidth = 2.4 + (1 - pulseRatio) * 1.4;
-        ctx.shadowColor = 'rgba(251, 191, 36, 0.75)';
-        ctx.shadowBlur = 10 * pulseRatio;
+        ctx.strokeStyle = `rgba(251, 191, 36, ${(0.32 * pulseRatio).toFixed(2)})`;
+        ctx.lineWidth = 4.6 + (1 - pulseRatio) * 1.4;
         ctx.beginPath();
         ctx.roundRect(bx - 1.5, by - 1.5, badgeW + 3, badgeH + 3, 5);
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(251, 191, 36, ${(0.88 * pulseRatio).toFixed(2)})`;
+        ctx.lineWidth = 2.0 + (1 - pulseRatio) * 1.1;
         ctx.stroke();
         ctx.restore();
       }

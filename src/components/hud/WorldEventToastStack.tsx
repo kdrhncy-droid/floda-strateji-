@@ -13,6 +13,7 @@ import {
   isWorldNewsToastRelevant,
   type NotificationRelevanceContext,
 } from '../../utils/notificationFilter';
+import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
 
 interface WorldEventToastStackProps {
   newsEvents: WorldNewsEvent[];
@@ -45,35 +46,35 @@ function getEventAccent(type: WorldNewsEvent['type']): {
         border: 'border-rose-500/55',
         badgeBg: 'bg-rose-500/20 text-rose-300',
         label: 'Savaş',
-        icon: <Swords className="w-3 h-3 text-rose-400 shrink-0" />,
+        icon: <AoH3PaintedEmblem id="war" size="2xs" fallback={<Swords className="w-3 h-3 text-rose-400 shrink-0" />} />,
       };
     case 'PEACE':
       return {
         border: 'border-emerald-500/50',
         badgeBg: 'bg-emerald-500/20 text-emerald-300',
         label: 'Barış',
-        icon: <Handshake className="w-3 h-3 text-emerald-400 shrink-0" />,
+        icon: <AoH3PaintedEmblem id="trade" size="2xs" fallback={<Handshake className="w-3 h-3 text-emerald-400 shrink-0" />} />,
       };
     case 'COALITION':
       return {
         border: 'border-[#caa15a]/55',
         badgeBg: 'bg-[#caa15a]/20 text-[#e0b86e]',
         label: 'Diplomasi',
-        icon: <Scale className="w-3 h-3 text-[#e0b86e] shrink-0" />,
+        icon: <AoH3PaintedEmblem id="offensive_pact" size="2xs" fallback={<Scale className="w-3 h-3 text-[#e0b86e] shrink-0" />} />,
       };
     case 'REFORM':
       return {
         border: 'border-amber-500/55',
         badgeBg: 'bg-amber-500/20 text-amber-300',
         label: 'Reform',
-        icon: <ShieldAlert className="w-3 h-3 text-amber-400 shrink-0" />,
+        icon: <AoH3PaintedEmblem id="reforms_edict" size="2xs" fallback={<ShieldAlert className="w-3 h-3 text-amber-400 shrink-0" />} />,
       };
     default:
       return {
         border: 'border-[#caa15a]/50',
         badgeBg: 'bg-amber-500/20 text-amber-300',
         label: 'Haber',
-        icon: <ScrollText className="w-3 h-3 text-amber-300 shrink-0" />,
+        icon: <AoH3PaintedEmblem id="notif_scroll" size="2xs" fallback={<ScrollText className="w-3 h-3 text-amber-300 shrink-0" />} />,
       };
   }
 }
@@ -275,7 +276,9 @@ export const WorldEventToastStack: React.FC<WorldEventToastStackProps> = ({
           role="dialog"
           aria-label="Son işlem bildirimleri"
           data-testid="recent-action-messages-panel"
-          className="hud-action-feedback-panel pointer-events-auto fixed z-[60] top-[max(3.75rem,env(safe-area-inset-top,0px))] right-[max(0.5rem,env(safe-area-inset-right,0px))] w-[min(400px,calc(100vw-1rem))] max-h-[calc(100dvh-4.5rem-env(safe-area-inset-bottom,0px))] flex flex-col overflow-hidden rounded-xl border border-[#caa15a]/70 bg-[#17120e]/[0.98] shadow-2xl text-[#f5ecd9]"
+          onWheel={(e) => e.stopPropagation()}
+          onTouchMove={(e) => e.stopPropagation()}
+          className="hud-action-feedback-panel pointer-events-auto fixed z-[60] top-[calc(env(safe-area-inset-top,0px)+6.35rem)] sm:top-[max(3.75rem,env(safe-area-inset-top,0px))] [@media(max-height:540px)_and_(orientation:landscape)]:top-[calc(env(safe-area-inset-top,0px)+3.05rem)] right-[max(0.5rem,env(safe-area-inset-right,0px))] w-[min(400px,calc(100vw-1rem))] max-h-[calc(100dvh-10.75rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] sm:max-h-[calc(100dvh-4.5rem-env(safe-area-inset-bottom,0px))] [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[calc(100dvh-3.75rem-env(safe-area-inset-bottom,0px))] flex flex-col overflow-hidden rounded-xl border border-[#caa15a]/70 bg-[#17120e]/[0.98] shadow-2xl text-[#f5ecd9]"
         >
           <div className="flex items-center justify-between gap-2 border-b border-[#caa15a]/30 px-3 py-2 shrink-0">
             <div className="min-w-0">
@@ -287,7 +290,7 @@ export const WorldEventToastStack: React.FC<WorldEventToastStackProps> = ({
               <X className="w-4 h-4" />
             </button>
           </div>
-          <ol className="overflow-y-auto overscroll-contain min-h-0 px-3 py-2 space-y-2 text-xs leading-relaxed">
+          <ol className="flex-1 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] min-h-0 px-3 py-2 space-y-2 text-xs leading-relaxed">
             {recentMessages.map((message, index) => (
               <li key={`${index}:${message}`} className="rounded-lg bg-[#261d14] border border-[#caa15a]/20 px-3 py-2 break-words">
                 {message}

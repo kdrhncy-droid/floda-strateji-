@@ -10,6 +10,7 @@ export type GraphicsQualityOption = 'LOW' | 'BALANCED' | 'HIGH';
 export type BorderThicknessOption = 'THIN' | 'NORMAL' | 'BOLD';
 export type MapLabelScaleOption = 'SMALL' | 'NORMAL' | 'LARGE';
 export type CapitulationThresholdOption = 60 | 75 | 85 | 100;
+export type GameplayRealismMode = 'CLASSIC' | 'ULTRA_REALISTIC';
 
 export interface ClockSpeedProfile {
   speed: SpeedLevel;
@@ -188,6 +189,7 @@ export interface GameSettings {
   sfxVolume: number;
   dynamicWarMusic: boolean;
   capitulationThresholdPct: CapitulationThresholdOption;
+  realismMode?: GameplayRealismMode;
 }
 
 export const DEFAULT_GAME_SETTINGS: GameSettings = {
@@ -211,6 +213,7 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   sfxVolume: 80,
   dynamicWarMusic: true,
   capitulationThresholdPct: 75,
+  realismMode: 'CLASSIC',
 };
 
 export function getBorderThicknessMultiplier(

@@ -3,8 +3,10 @@ import { ChevronRight } from "lucide-react";
 import { CommandDrawersProps } from "./drawerTypes";
 import { EconomyLoanCard } from "./EconomyLoanCard";
 import { EconomyEnergyCard } from "./EconomyEnergyCard";
-import { ProvinceEconomyInvestCard } from "./economy/ProvinceEconomyInvestCard";
-import { ProvinceEconomyCitiesList } from "./economy/ProvinceEconomyCitiesList";
+import {
+  ProvinceEconomyCitiesList,
+  ProvinceEconomyInvestCard,
+} from "./economy/ProvinceEconomyInvestCard";
 import { StraitPolicySection } from "./economy/StraitPolicySection";
 import { RESOURCE_INFO } from "../../data/world2026Data";
 import {
@@ -614,7 +616,6 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
           playerNation={playerNation}
           onSelectTerritory={onSelectTerritory}
           onInvestInProvinceEconomy={onInvestInProvinceEconomy}
-          onSetActiveTab={onSetActiveTab}
         />
       )}
     </div>

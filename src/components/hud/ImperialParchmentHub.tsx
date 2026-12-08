@@ -68,6 +68,7 @@ type SupplyLineThreat = NonNullable<
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import { cleanNationName } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
+import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
 
 export type ParchmentAlertCategory =
   | 'URGENT'
@@ -766,14 +767,14 @@ export const ImperialParchmentHub: React.FC<ImperialParchmentHubProps> = ({
       role="dialog"
       aria-label="Devlet Parşömeni — Görevler ve Bildirimler"
       data-testid="imperial-parchment-hub"
-      className="fixed top-[58px] left-2 sm:left-3 z-[64] w-[min(calc(100vw-1rem),400px)] max-h-[min(74dvh,560px)] [@media(max-height:540px)_and_(orientation:landscape)]:top-[48px] [@media(max-height:540px)_and_(orientation:landscape)]:left-[4.55rem] [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[calc(100dvh-56px)] flex flex-col rounded-xl border border-[#caa15a]/75 bg-gradient-to-b from-[#211910]/98 via-[#17120c]/98 to-[#110d09]/98 shadow-[0_22px_54px_rgba(0,0,0,0.88)] text-[#f3ead7] pointer-events-auto overflow-hidden"
+      onWheel={(e) => e.stopPropagation()}
+      onTouchMove={(e) => e.stopPropagation()}
+      className="fixed top-[calc(env(safe-area-inset-top,0px)+6.35rem)] sm:top-[58px] left-2 sm:left-3 z-[64] w-[min(calc(100vw-1rem),400px)] max-h-[calc(100dvh-10.75rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] sm:max-h-[min(74dvh,560px)] [@media(max-height:540px)_and_(orientation:landscape)]:top-[calc(env(safe-area-inset-top,0px)+3.05rem)] [@media(max-height:540px)_and_(orientation:landscape)]:left-[4.55rem] [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[calc(100dvh-3.75rem-env(safe-area-inset-bottom,0px))] flex flex-col rounded-xl border border-[#caa15a]/75 bg-gradient-to-b from-[#211910]/98 via-[#17120c]/98 to-[#110d09]/98 shadow-[0_22px_54px_rgba(0,0,0,0.88)] text-[#f3ead7] pointer-events-auto overflow-hidden"
     >
       {/* Antique brass & vellum scroll header */}
       <div className="px-3.5 py-2.5 bg-gradient-to-r from-[#2c2115] via-[#241b11] to-[#1a140d] border-b border-[#caa15a]/45 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-7 h-7 rounded-lg bg-[#caa15a]/18 border border-[#e0b86e]/55 flex items-center justify-center shrink-0">
-            <ScrollText className="w-4 h-4 text-[#f3d48c]" />
-          </div>
+          <AoH3PaintedEmblem id="notif_scroll" size="sm" />
           <div className="min-w-0">
             <h2 className="font-display text-xs sm:text-[13px] font-bold tracking-[0.06em] uppercase text-[#f6e3b6] truncate">
               Devlet Parşömeni
@@ -799,13 +800,13 @@ export const ImperialParchmentHub: React.FC<ImperialParchmentHubProps> = ({
       </div>
 
       {/* Scrollable categorized items */}
-      <div className="flex-1 overflow-y-auto px-3 py-2.5 space-y-3 custom-scrollbar">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] px-3 py-2.5 space-y-3 custom-scrollbar">
         {summary.totalCount === 0 ? (
           <div
             data-testid="parchment-empty-state"
             className="py-8 px-4 text-center space-y-2"
           >
-            <ScrollText className="w-7 h-7 text-[#8e7d62] mx-auto opacity-80" />
+            <AoH3PaintedEmblem id="notif_scroll" size="lg" className="mx-auto" />
             <div className="text-xs font-bold text-[#e5d8bf]">
               Devlet İşleri Yolunda
             </div>

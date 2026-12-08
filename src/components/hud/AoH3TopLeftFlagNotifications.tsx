@@ -1,0 +1,563 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Clock,
+  Crown,
+  Handshake,
+  MapPin,
+  X,
+} from 'lucide-react';
+import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
+import { ensureNationRulerState } from '../../engine/dynastyAndSuccessionEngine';
+import { formatGameDate } from '../../engine/simulationEngine';
+import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
+import { useAiDiplomacyStore } from '../../store/useAiDiplomacyStore';
+import type {
+  DiplomaticOfferKind,
+  DiplomaticRelation,
+  GameModeId,
+  Nation,
+  Territory,
+} from '../../types/game';
+import { cleanNationName } from '../../utils/formatters';
+import { sound } from '../../utils/soundEngine';
+import { getRulerPortraitAsset } from '../common/rulerPortraitArtwork';
+import type {
+  ParchmentAlertItem,
+  ParchmentAlertSummary,
+} from './ImperialParchmentHub';
+
+interface AoH3TopLeftFlagNotificationsProps {
+  open: boolean;
+  summary: ParchmentAlertSummary;
+  playerNation: Nation | undefined;
+  playerNationId: string;
+  nations: Record<string, Nation>;
+  territories: Record<string, Territory>;
+  relations: Record<string, DiplomaticRelation>;
+  gameMode: GameModeId;
+  tick: number;
+  onRespondOffer: (accept: boolean, offerId?: string) => void;
+  onDismissIncident: (key: string) => void;
+  onDismissEnemyWarJustification: () => void;
+  onInspectNation: (nationId: string) => void;
+  onOpenCasusBelliChoice: (justificationId: string) => void;
+}
+
+function getAoH3ProposalHeaderTitle(
+  item: ParchmentAlertItem,
+  senderName: string
+): string {
+  if (item.kind === 'DIPLOMATIC_OFFER' && item.offer) {
+    const kind: DiplomaticOfferKind = item.offer.kind;
+    switch (kind) {
+      case 'NON_AGGRESSION':
+        return `Şununla Saldırmazlık Paktı imzala: ${senderName}`;
+      case 'DEFENSIVE_PACT':
+        return `Şununla Savunma Paktı imzala: ${senderName}`;
+      case 'TRADE':
+        return `Şununla Ticaret Anlaşması imzala: ${senderName}`;
+      case 'TRIBUTE_GIFT':
+        return `İyi Niyet Hediyesi Teklifi: ${senderName}`;
+      case 'MILITARY_ACCESS':
+        return `Şununla Askeri Geçiş İzni imzala: ${senderName}`;
+      case 'OFFENSIVE_PACT':
+        return `Şununla Ortak Taarruz Paktı imzala: ${senderName}`;
+      case 'CALL_TO_ARMS_DEFENSIVE':
+      case 'CALL_TO_ARMS_OFFENSIVE':
+        return `Müttefik Savaşa Çağrısı: ${senderName}`;
+    }
+  }
+  if (item.kind === 'DIPLOMATIC_INCIDENT') {
+    return item.id.includes('INSULT')
+      ? `Diplomatik Hakaret Notası: ${senderName}`
+      : `Sınır Tehdidi & Gerilim Notası: ${senderName}`;
+  }
+  if (item.kind === 'ENEMY_WAR_JUSTIFICATION') {
+    return `Sınırda Savaş Hazırlığı Tehdidi: ${senderName}`;
+  }
+  if (item.kind === 'PLAYER_WAR_JUSTIFICATION') {
+    return `Savaş Sebebi (Casus Belli) Hazır: ${senderName}`;
+  }
+  return item.title;
+}
+
+export const AoH3TopLeftFlagNotifications: React.FC<
+  AoH3TopLeftFlagNotificationsProps
+> = ({
+  open,
+  summary,
+  playerNation,
+  playerNationId,
+  nations,
+  territories,
+  relations,
+  gameMode,
+  tick,
+  onRespondOffer,
+  onDismissIncident,
+  onDismissEnemyWarJustification,
+  onInspectNation,
+  onOpenCasusBelliChoice,
+}) => {
+  const [selectedAlertId, setSelectedAlertId] = useState<string | null>(null);
+  const [locallyDismissedIds, setLocallyDismissedIds] = useState<
+    Record<string, boolean>
+  >({});
+
+  const customPlayerRulerName = useAiDiplomacyStore(
+    (s) => s.customPlayerRulerName
+  );
+
+  // Filter for AoH3 top-left flag notifications: diplomatic offers (goodwill gifts, pacts, alliances),
+  // border threats/incidents, enemy war preparations, and ready casus belli.
+  const flagAlerts = useMemo(() => {
+    return summary.items.filter((item) => {
+      if (locallyDismissedIds[item.id]) return false;
+      if (!item.flagNationId || !nations[item.flagNationId]) return false;
+      if (
+        item.kind === 'DIPLOMATIC_OFFER' ||
+        item.kind === 'DIPLOMATIC_INCIDENT' ||
+        item.kind === 'ENEMY_WAR_JUSTIFICATION'
+      ) {
+        return true;
+      }
+      if (
+        item.kind === 'PLAYER_WAR_JUSTIFICATION' &&
+        item.justification?.status === 'READY'
+      ) {
+        return true;
+      }
+      return false;
+    });
+  }, [summary.items, locallyDismissedIds, nations]);
+
+  const provinceCountByNation = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const terr of Object.values(territories)) {
+      if (terr?.ownerId) {
+        counts[terr.ownerId] = (counts[terr.ownerId] || 0) + 1;
+      }
+    }
+    return counts;
+  }, [territories]);
+
+  if (!open || !playerNation || flagAlerts.length === 0) {
+    return null;
+  }
+
+  const activeAlert =
+    flagAlerts.find((a) => a.id === selectedAlertId) || null;
+
+  const senderRaw =
+    activeAlert?.flagNationId ? nations[activeAlert.flagNationId] : null;
+  const senderNation = senderRaw
+    ? ensureNationRulerState(senderRaw, gameMode, tick)
+    : null;
+  const ensuredPlayer = ensureNationRulerState(playerNation, gameMode, tick);
+
+  const senderName = senderNation
+    ? cleanNationName(senderNation.name)
+    : 'Yabancı Devlet';
+  const playerName = cleanNationName(ensuredPlayer.name);
+
+  const senderRulerName =
+    senderNation?.ruler?.name || `${senderName} Lideri`;
+  const playerRulerName =
+    customPlayerRulerName.trim() ||
+    ensuredPlayer.ruler?.name ||
+    `${playerName} Lideri`;
+
+  const senderPortrait =
+    senderNation && senderNation.ruler
+      ? getRulerPortraitAsset({
+          nationId: senderNation.id,
+          dynastyName: senderNation.ruler.dynastyName,
+          rulerName: senderNation.ruler.name,
+          rulerTitle: senderNation.ruler.title,
+          isElected: senderNation.ruler.isElected,
+          primaryCulture: senderNation.primaryCulture,
+          stateReligion: senderNation.stateReligion,
+          ideology: senderNation.ideology,
+          gameMode,
+        })
+      : null;
+
+  const playerPortrait = ensuredPlayer.ruler
+    ? getRulerPortraitAsset({
+        nationId: ensuredPlayer.id,
+        dynastyName: ensuredPlayer.ruler.dynastyName,
+        rulerName: playerRulerName,
+        rulerTitle: ensuredPlayer.ruler.title,
+        isElected: ensuredPlayer.ruler.isElected,
+        primaryCulture: ensuredPlayer.primaryCulture,
+        stateReligion: ensuredPlayer.stateReligion,
+        ideology: ensuredPlayer.ideology,
+        gameMode,
+      })
+    : null;
+
+  const relationObj = senderNation
+    ? Object.values(relations).find(
+        (r) =>
+          (r.nationA === playerNationId && r.nationB === senderNation.id) ||
+          (r.nationB === playerNationId && r.nationA === senderNation.id)
+      )
+    : undefined;
+  const relationScore = Math.round(relationObj?.score ?? 0);
+
+  const senderProvs = senderNation
+    ? provinceCountByNation[senderNation.id] || 0
+    : 0;
+  const playerProvs = provinceCountByNation[playerNationId] || 0;
+
+  const handleDismissCurrent = (alertItem: ParchmentAlertItem) => {
+    if (alertItem.kind === 'DIPLOMATIC_INCIDENT') {
+      const incidentKey = alertItem.id.replace(/^incident:/, '');
+      onDismissIncident(incidentKey);
+    } else if (alertItem.kind === 'ENEMY_WAR_JUSTIFICATION') {
+      onDismissEnemyWarJustification();
+    }
+    setLocallyDismissedIds((prev) => ({ ...prev, [alertItem.id]: true }));
+    setSelectedAlertId(null);
+  };
+
+  return (
+    <>
+      {/* Top-Left AoH3 Dropped Country Flag Bar (below the top HUD bar, horizontally swipeable on narrow screens) */}
+      <div
+        data-testid="aoh3-topleft-flag-notifications"
+        className="hud-country-notification-stack fixed top-[54px] left-[86px] sm:left-[96px] z-[42] pointer-events-auto"
+      >
+        <div className="flex items-center gap-2.5 pt-2.5 pb-1">
+        {flagAlerts.slice(0, 8).map((item) => {
+          const nation = item.flagNationId ? nations[item.flagNationId] : null;
+          if (!nation) return null;
+          const isHostile =
+            item.kind === 'DIPLOMATIC_INCIDENT' ||
+            item.kind === 'ENEMY_WAR_JUSTIFICATION' ||
+            item.kind === 'PLAYER_WAR_JUSTIFICATION';
+          const isGift =
+            item.kind === 'DIPLOMATIC_OFFER' &&
+            item.offer?.kind === 'TRIBUTE_GIFT';
+          const isSelected = selectedAlertId === item.id;
+
+          return (
+            <button
+              key={item.id}
+              type="button"
+              data-testid={`aoh3-flag-notif-${item.id}`}
+              title={`${cleanNationName(nation.name)}: ${item.title}`}
+              onClick={() => {
+                sound.playClick();
+                setSelectedAlertId((prev) =>
+                  prev === item.id ? null : item.id
+                );
+              }}
+              className={`group relative flex items-center pt-2 pb-1 px-1.5 rounded-b-lg bg-gradient-to-b from-[#1e1812]/95 to-[#120e0a]/95 border-x border-b transition-all cursor-pointer shadow-[0_6px_16px_rgba(0,0,0,0.75)] hover:-translate-y-0.5 ${
+                isSelected
+                  ? 'border-[#f3d48c] ring-2 ring-[#e0b86e]/60'
+                  : isHostile
+                  ? 'border-rose-500/80 hover:border-rose-400'
+                  : 'border-[#c89d54]/80 hover:border-[#f3d48c]'
+              }`}
+            >
+              {/* Miniature Gold Crown perched above the flag just like AoH3 */}
+              <span className="absolute -top-2 left-3.5 drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
+                <Crown
+                  className={`w-3.5 h-3.5 ${
+                    isHostile
+                      ? 'text-rose-400 fill-rose-500/40'
+                      : 'text-[#f3d48c] fill-[#e0b86e]'
+                  }`}
+                />
+              </span>
+
+              {/* Country Flag */}
+              <div className="rounded-[2px] overflow-hidden border border-[#5a4a36] shadow-inner">
+                <NationFlagCanvasBadge
+                  nationId={nation.id}
+                  flagCode={nation.flagCode}
+                  color={nation.color}
+                  width={34}
+                  height={22}
+                />
+              </div>
+
+              {/* Painted War / Gold / Imperial Scroll Emblem on the right side of the flag */}
+              <span
+                className={`ml-1 rounded-[5px] p-[1px] border shadow flex items-center justify-center ${
+                  isHostile
+                    ? 'bg-rose-950/90 border-rose-400/80'
+                    : isGift
+                    ? 'bg-amber-950/90 border-[#f3d48c]'
+                    : 'bg-[#2a2015] border-[#e0b86e]'
+                }`}
+              >
+                <AoH3PaintedEmblem
+                  id={isHostile ? 'war' : isGift ? 'gold' : 'notif_scroll'}
+                  size="xs"
+                />
+              </span>
+            </button>
+          );
+        })}
+        </div>
+      </div>
+
+      {/* Centered AoH3 Diplomatic Notification Modal (matches IMG_0358_540c560d.png) */}
+      {activeAlert && senderNation && (
+        <div
+          data-testid="aoh3-diplomatic-flag-modal"
+          onWheel={(e) => e.stopPropagation()}
+          onTouchMove={(e) => e.stopPropagation()}
+          className="fixed inset-0 z-[78] flex items-center justify-center bg-black/55 backdrop-blur-[2px] p-3 pointer-events-auto"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="w-full max-w-[510px] max-h-[92dvh] flex flex-col rounded-xl bg-[#16151c]/98 border-2 border-[#5c4938] shadow-[0_24px_70px_rgba(0,0,0,0.92)] text-[#f3ead7] overflow-hidden"
+          >
+            {/* Top Header Bar */}
+            <div className="px-3.5 py-2 bg-gradient-to-r from-[#2e1a1e] via-[#3c2026] to-[#26171b] border-b border-[#634b3a] flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <AoH3PaintedEmblem
+                  id={
+                    activeAlert.kind === 'DIPLOMATIC_INCIDENT' ||
+                    activeAlert.kind === 'ENEMY_WAR_JUSTIFICATION' ||
+                    activeAlert.kind === 'PLAYER_WAR_JUSTIFICATION'
+                      ? 'war'
+                      : 'notif_scroll'
+                  }
+                  size="sm"
+                />
+                <h3 className="text-xs sm:text-sm font-extrabold text-[#faf3e3] truncate">
+                  {getAoH3ProposalHeaderTitle(activeAlert, senderName)}
+                </h3>
+              </div>
+              <button
+                type="button"
+                data-testid="aoh3-diplomatic-modal-close-btn"
+                onClick={() => {
+                  sound.playClick();
+                  setSelectedAlertId(null);
+                }}
+                className="w-7 h-7 rounded hover:bg-black/40 text-[#cbbba0] hover:text-white flex items-center justify-center cursor-pointer shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {/* Sub-header Bar: Left Country Name | Flags + Scroll | Right Country Name */}
+            <div className="px-4 py-2 bg-[#121117] border-b border-[#342c26] grid grid-cols-3 items-center text-xs sm:text-sm font-bold shrink-0">
+              <div className="text-left text-[#f3ead7] truncate">
+                {senderName}
+              </div>
+              <div className="flex items-center justify-center gap-2">
+                <NationFlagCanvasBadge
+                  nationId={senderNation.id}
+                  flagCode={senderNation.flagCode}
+                  color={senderNation.color}
+                  width={30}
+                  height={20}
+                />
+                <AoH3PaintedEmblem id="notif_scroll" size="xs" />
+                <NationFlagCanvasBadge
+                  nationId={ensuredPlayer.id}
+                  flagCode={ensuredPlayer.flagCode}
+                  color={ensuredPlayer.color}
+                  width={30}
+                  height={20}
+                />
+              </div>
+              <div className="text-right text-[#f3ead7] truncate">
+                {playerName}
+              </div>
+            </div>
+
+            {/* 3-Column Comparison Body: Sender Portrait | AoH3 Stats | Player Portrait */}
+            <div className="px-4 py-3.5 [@media(max-height:520px)]:py-2 bg-[#181720] grid grid-cols-[100px_1fr_100px] sm:grid-cols-[124px_1fr_124px] gap-2.5 sm:gap-3 items-center overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] min-h-0 flex-1">
+              {/* Left Column: Sender Leader Portrait & Name */}
+              <div className="flex flex-col items-center text-center">
+                <div className="w-[104px] h-[122px] sm:w-[116px] sm:h-[134px] rounded border border-[#5a4a38] bg-[#0e131f] overflow-hidden shadow-md">
+                  {senderPortrait ? (
+                    <img
+                      src={senderPortrait.src}
+                      alt={senderRulerName}
+                      style={{ objectPosition: senderPortrait.objectPosition }}
+                      className={`w-full h-full object-cover ${
+                        senderPortrait.imageClassName || ''
+                      }`}
+                    />
+                  ) : null}
+                </div>
+                <div className="mt-1.5 text-[11px] sm:text-xs font-semibold text-[#e2d8c5] line-clamp-1">
+                  {senderRulerName}
+                </div>
+              </div>
+
+              {/* Center Column: Relation Score, Province Counts, Date & Details */}
+              <div className="flex flex-col justify-center space-y-2.5 text-xs">
+                {/* Row 1: Görüş (Relation) */}
+                <div className="flex items-center justify-between px-2.5 py-1.5 rounded bg-[#121118] border border-[#2f2924]">
+                  <Handshake className="w-4 h-4 text-[#e0b86e] shrink-0" />
+                  <span className="font-semibold text-[#d8cbb5]">
+                    Görüş:{' '}
+                    <strong
+                      className={
+                        relationScore >= 0
+                          ? 'text-emerald-300 font-mono-num'
+                          : 'text-rose-300 font-mono-num'
+                      }
+                    >
+                      {relationScore > 0 ? `+${relationScore}` : relationScore}
+                    </strong>
+                  </span>
+                  <span className="w-4" />
+                </div>
+
+                {/* Row 2: Province Comparison (109 | 79) */}
+                <div className="grid grid-cols-2 items-center px-2.5 py-1.5 rounded bg-[#121118] border border-[#2f2924] font-mono-num">
+                  <div className="flex items-center gap-1.5 justify-start border-r border-[#352e28] pr-2">
+                    <MapPin className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+                    <span className="font-bold text-[#faf3e3]">
+                      {senderProvs}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 justify-end pl-2">
+                    <span className="font-bold text-[#faf3e3]">
+                      {playerProvs}
+                    </span>
+                    <MapPin className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+                  </div>
+                </div>
+
+                {/* Row 3: Date or Gold Gift */}
+                <div className="flex items-center justify-between px-2.5 py-1.5 rounded bg-[#121118] border border-[#2f2924] text-[11px]">
+                  <Clock className="w-3.5 h-3.5 text-[#b9aa90] shrink-0" />
+                  <span className="text-[#e5dac6] font-semibold truncate">
+                    {activeAlert.offer?.goldGift
+                      ? `+${activeAlert.offer.goldGift.toLocaleString('tr-TR')} Altın Hediye`
+                      : formatGameDate(tick, gameMode)}
+                  </span>
+                  <span className="w-3.5" />
+                </div>
+
+                {/* Subtitle note */}
+                <div className="px-2.5 py-1.5 rounded bg-[#121118]/80 border border-[#2f2924] text-[10.5px] text-[#c7b89e] text-center leading-snug line-clamp-3">
+                  {activeAlert.subtitle}
+                </div>
+              </div>
+
+              {/* Right Column: Player Leader Portrait & Custom Ruler Name */}
+              <div className="flex flex-col items-center text-center">
+                <div className="w-[104px] h-[122px] sm:w-[116px] sm:h-[134px] rounded border border-[#5a4a38] bg-[#0e131f] overflow-hidden shadow-md">
+                  {playerPortrait ? (
+                    <img
+                      src={playerPortrait.src}
+                      alt={playerRulerName}
+                      style={{ objectPosition: playerPortrait.objectPosition }}
+                      className={`w-full h-full object-cover ${
+                        playerPortrait.imageClassName || ''
+                      }`}
+                    />
+                  ) : null}
+                </div>
+                <div className="mt-1.5 text-[11px] sm:text-xs font-semibold text-[#f3d48c] line-clamp-1">
+                  {playerRulerName}
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom 2-Button Action Bar (Geri çevir | Kabul et) */}
+            <div className="p-2.5 bg-[#121117] border-t border-[#342c26] grid grid-cols-2 gap-2.5 shrink-0">
+              {activeAlert.kind === 'DIPLOMATIC_OFFER' && activeAlert.offer ? (
+                <>
+                  <button
+                    type="button"
+                    data-testid="aoh3-offer-reject-btn"
+                    onClick={() => {
+                      sound.playClick();
+                      onRespondOffer(false, activeAlert.offer?.id);
+                      setSelectedAlertId(null);
+                    }}
+                    className="py-2 px-3 rounded bg-[#232631] hover:bg-[#2f3342] border border-[#4a4f62] text-xs sm:text-sm font-bold text-[#e2e8f0] transition-colors cursor-pointer"
+                  >
+                    Geri çevir
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="aoh3-offer-accept-btn"
+                    onClick={() => {
+                      sound.playClick();
+                      onRespondOffer(true, activeAlert.offer?.id);
+                      setSelectedAlertId(null);
+                    }}
+                    className="py-2 px-3 rounded bg-[#273142] hover:bg-[#334159] border border-[#64748b] text-xs sm:text-sm font-bold text-[#f8fafc] transition-colors cursor-pointer"
+                  >
+                    Kabul et
+                  </button>
+                </>
+              ) : activeAlert.kind === 'PLAYER_WAR_JUSTIFICATION' &&
+                activeAlert.justification ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sound.playClick();
+                      setSelectedAlertId(null);
+                    }}
+                    className="py-2 px-3 rounded bg-[#232631] hover:bg-[#2f3342] border border-[#4a4f62] text-xs sm:text-sm font-bold text-[#e2e8f0] cursor-pointer"
+                  >
+                    Daha Sonra
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sound.playClick();
+                      if (activeAlert.justification) {
+                        onOpenCasusBelliChoice(activeAlert.justification.id);
+                      }
+                      setSelectedAlertId(null);
+                    }}
+                    className="py-2 px-3 rounded bg-rose-900/80 hover:bg-rose-800 border border-rose-400/70 text-xs sm:text-sm font-bold text-rose-100 cursor-pointer"
+                  >
+                    Savaş Gerekçesi Seç
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    data-testid="aoh3-incident-dismiss-btn"
+                    onClick={() => {
+                      sound.playClick();
+                      handleDismissCurrent(activeAlert);
+                    }}
+                    className="py-2 px-3 rounded bg-[#232631] hover:bg-[#2f3342] border border-[#4a4f62] text-xs sm:text-sm font-bold text-[#e2e8f0] cursor-pointer"
+                  >
+                    Geri çevir / Yoksay
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="aoh3-incident-inspect-btn"
+                    onClick={() => {
+                      sound.playClick();
+                      const targetId = activeAlert.flagNationId;
+                      handleDismissCurrent(activeAlert);
+                      if (targetId) {
+                        onInspectNation(targetId);
+                      }
+                    }}
+                    className="py-2 px-3 rounded bg-[#273142] hover:bg-[#334159] border border-[#64748b] text-xs sm:text-sm font-bold text-[#f8fafc] cursor-pointer"
+                  >
+                    Diplomasiyi Aç
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+};

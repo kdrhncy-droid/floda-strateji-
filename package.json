@@ -24,6 +24,7 @@
     "shots:loan": "node scripts/shot-loan.mjs"
   },
   "dependencies": {
+    "@google/genai": "^3.7.0",
     "@napi-rs/canvas": "^1.2.1",
     "@types/express": "^5.0.6",
     "@types/ws": "^8.18.2",

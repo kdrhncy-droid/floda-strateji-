@@ -2,11 +2,11 @@ import { resolveMapGeometry } from '../map/resolveMapGeometry';
 import { GeoProjection } from 'd3-geo';
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { stabilizeVisibleTerritorySet } from '../engine/fogOfWarEngine';
+import { getBorderThicknessMultiplier, getMapLabelScaleMultiplier } from '../engine/gameSettings';
 import {
-  getBorderThicknessMultiplier,
-  getGraphicsMaxDpr,
-  getMapLabelScaleMultiplier,
-} from '../engine/gameSettings';
+  collectWartimeFrameCache, computeEffectiveMapDpr, computeMapAnimationFrameIntervalMs,
+  PULSE_LABEL_REFRESH_INTERVAL_MS,
+} from '../map/wartimeRenderPerfHelpers';
 import { getCalendarMonthForTick } from '../engine/seasonalWeatherEngine';
 import {
   computeInterpolatedProgressMap,
@@ -344,8 +344,8 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       performanceTelemetry.setInteraction('pan');
     }
     lastPerfTransformRef.current = transform;
-    const maxDpr = getGraphicsMaxDpr(graphicsQuality);
-    const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+    const isMobileViewport = width < 768 || height < 540;
+    const dpr = computeEffectiveMapDpr(window.devicePixelRatio || 1, graphicsQuality, isMobileViewport);
     const pixelW = Math.round(width * dpr);
     const pixelH = Math.round(height * dpr);
 
@@ -360,7 +360,6 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     const { dimsKey, projection, projectedCentroids, cache } = resolveMapGeometry({
       width, height, features, territories, projectionCacheRef, geometryCacheRef, centroidCacheRef,
     });
-    const isMobileViewport = width < 768 || height < 540;
     const labelThresholds = getMapLabelThresholds(
       mapLabelDensity,
       isMobileViewport
@@ -823,6 +822,11 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     container.dataset.atlasBuilds = String(atlasBuildCountRef.current);
     container.dataset.baseBuilds = String(baseBuildCountRef.current);
 
+    const { theaterContext, besiegedTerritories } = collectWartimeFrameCache({
+      territories, playerNationId, movements, battles, navalFleets, seaArmies, navalBattles,
+    });
+    let lastPulseLabelRefreshMs = nowMs;
+
     const drawCompositeFrame = (
       frameTransform: MapCameraTransform,
       isInteracting: boolean,
@@ -836,153 +840,72 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       ctx.scale(dpr, dpr);
 
       const useAtlasNow = blitSettledMapLayer({
-        ctx,
-        frameTransform,
-        isInteracting,
-        isMobileViewport,
-        speed,
-        mapMode,
-        dimsKey,
-        width,
-        height,
-        pixelW,
-        pixelH,
-        dpr,
-        baseOverscan,
-        basePixelW,
-        basePixelH,
-        baseCanvas,
+        ctx, frameTransform, isInteracting, isMobileViewport, speed, mapMode, dimsKey,
+        width, height, pixelW, pixelH, dpr, baseOverscan, basePixelW, basePixelH, baseCanvas,
         baseDeps: baseCacheDepsRef.current,
         atlasCanvas: worldAtlasCanvasRef.current,
         atlasMetrics: worldAtlasMetricsRef.current,
         atlasMapMode: worldAtlasDepsRef.current?.mapMode,
       });
 
-      // 1C. Capital flags appear on every country's capital right after city names vanish on zoom-out
       const mapLabelScaleMult = getMapLabelScaleMultiplier(mapLabelScale);
       if (capitalFlagLayoutCacheRef.current) {
         renderCachedNationCapitalFlags({
-          ctx,
-          width,
-          height,
-          transform: frameTransform,
+          ctx, width, height, transform: frameTransform,
           layouts: capitalFlagLayoutCacheRef.current.layouts,
-          mapLabelDensity,
-          mapLabelScaleMultiplier: mapLabelScaleMult,
-          isMobileViewport,
+          mapLabelDensity, mapLabelScaleMultiplier: mapLabelScaleMult, isMobileViewport,
         });
       }
 
-      // 1D. Razor-sharp native-DPR vector country realm names appear when zoomed out a bit further
       if (nationLabelLayoutCacheRef.current) {
         renderCachedNationRealmLabels({
-          ctx,
-          width,
-          height,
-          transform: frameTransform,
+          ctx, width, height, transform: frameTransform,
           layouts: nationLabelLayoutCacheRef.current.layouts,
-          wars,
-          playerNationId,
-          warEnemySet,
-          mapLabelDensity,
-          mapLabelScaleMultiplier: mapLabelScaleMult,
-          isMobileViewport,
+          wars, playerNationId, warEnemySet, mapLabelDensity,
+          mapLabelScaleMultiplier: mapLabelScaleMult, isMobileViewport,
         });
       }
 
-      // 2. Smooth 60 FPS interpolated marching armies layer
+      // 2. Smooth interpolated marching armies layer
       const interpolatedProgress = computeInterpolatedProgressMap(
-        movementTweensRef.current,
-        movements,
-        speed,
-        frameNowMs
+        movementTweensRef.current, movements, speed, frameNowMs
       );
       const animPhaseOverride = computeMarchAnimPhase(frameNowMs, speed, 0);
 
       renderArmyMovementsLayer({
-        ctx,
-        transform: frameTransform,
-        territories,
-        nations,
-        relations,
-        wars,
-        seaArmies,
-        movements,
-        pendingWarMove,
-        selectedTerritoryId,
-        selectedMovementId,
-        armyOrderSourceId,
-        projection,
-        playerNationId,
-        fogOfWarEnabled,
-        visibleTerritoryIds,
+        ctx, transform: frameTransform, territories, nations, relations, wars, seaArmies,
+        movements, pendingWarMove, selectedTerritoryId, selectedMovementId, armyOrderSourceId,
+        projection, playerNationId, fogOfWarEnabled, visibleTerritoryIds,
         minArmyZoom: frameArmyThresholds.playerArmyMinZoom,
-        interpolatedProgress,
-        animPhaseOverride,
+        interpolatedProgress, animPhaseOverride, theaterContext,
       });
 
       // 2b. Fleets/armies anchored on open sea
       renderSeaArmiesLayer({
-        ctx,
-        width,
-        height,
-        transform: frameTransform,
-        seaArmies,
-        territories,
-        nations,
-        relations,
-        wars,
-        projection,
-        playerNationId,
-        selectedSeaArmyId,
-        fogOfWarEnabled,
-        visibleTerritoryIds,
+        ctx, width, height, transform: frameTransform, seaArmies, territories, nations, relations,
+        wars, projection, playerNationId, selectedSeaArmyId, fogOfWarEnabled, visibleTerritoryIds,
         minArmyZoom: frameArmyThresholds.playerArmyMinZoom,
-        foreignArmyMinZoom: frameArmyThresholds.foreignArmyMinZoom,
+        foreignArmyMinZoom: frameArmyThresholds.foreignArmyMinZoom, theaterContext,
       });
 
-      // 2b2. True Warship NavalFleets & prolonged ActiveNavalBattles (AoH3 oil-painted miniature + flag + blue count)
+      // 2b2. True Warship NavalFleets & prolonged ActiveNavalBattles
       if (!timelapseMode && (navalFleets.length > 0 || navalBattles.length > 0)) {
         renderNavalFleetsLayer({
-          ctx,
-          width,
-          height,
-          transform: frameTransform,
-          navalFleets,
-          navalBattles,
-          territories,
-          nations,
-          wars,
-          projection,
-          playerNationId,
-          selectedNavalFleetId,
-          navalFleetOrderSourceId,
-          fogOfWarEnabled,
-          visibleTerritoryIds,
+          ctx, width, height, transform: frameTransform, navalFleets, navalBattles, territories,
+          nations, wars, projection, playerNationId, selectedNavalFleetId, navalFleetOrderSourceId,
+          fogOfWarEnabled, visibleTerritoryIds,
           minPlayerZoom: frameArmyThresholds.playerArmyMinZoom,
           minForeignZoom: frameArmyThresholds.foreignArmyMinZoom,
-          nowMs: frameNowMs,
+          nowMs: frameNowMs, theaterContext,
           onAssetReady: () => setViewportRevision((v) => v + 1),
         });
       }
 
       // 2c. Live multi-layer parallax winter snowfall (strictly clipped inside Earth globe)
-      if (
-        !timelapseMode &&
-        seasonalSnowEnabled &&
-        (mapMode === 'POLITICAL' || mapMode === 'WEATHER')
-      ) {
+      if (!timelapseMode && seasonalSnowEnabled && (mapMode === 'POLITICAL' || mapMode === 'WEATHER')) {
         renderFallingSnowOverlay({
-          ctx,
-          width,
-          height,
-          transform: frameTransform,
-          projection,
-          spherePath: cache.spherePath,
-          tick,
-          gameMode,
-          graphicsQuality,
-          nowMs: frameNowMs,
+          ctx, width, height, transform: frameTransform, projection, spherePath: cache.spherePath,
+          tick, gameMode, graphicsQuality, nowMs: frameNowMs,
         });
       }
 
@@ -990,11 +913,13 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       renderCombatEffectsLayer({
         ctx, width, height, transform: frameTransform, territories, nations, relations,
         battles, navalBattles, projection, playerNationId, fogOfWarEnabled, visibleTerritoryIds,
-        minCombatZoom: frameArmyThresholds.playerArmyMinZoom, graphicsQuality: isMobileViewport && speed > 0 ? 'LOW' : graphicsQuality, timelapseMode, nowMs: frameNowMs,
+        minCombatZoom: frameArmyThresholds.playerArmyMinZoom, graphicsQuality, timelapseMode,
+        nowMs: frameNowMs, theaterContext, besiegedTerritories,
       });
 
-      // 3. Blit pre-rendered static labels & shields (translated via pixel offset while dragging!)
-      if (refreshPulsingLabels && !isInteracting) {
+      // 3. Blit pre-rendered static labels & shields (throttled pulse redraws avoid 60fps mobile CPU spikes)
+      if (refreshPulsingLabels && !isInteracting && frameNowMs - lastPulseLabelRefreshMs >= PULSE_LABEL_REFRESH_INTERVAL_MS) {
+        lastPulseLabelRefreshMs = frameNowMs;
         renderStaticLabelsToBuffer(Date.now());
       }
       if (labelsReadyRef.current && labelsTransformRef.current) {
@@ -1077,30 +1002,22 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     const hasActiveCombatVfx = speed > 0 && hasVisibleCombatEffects({
       transformK: transform.k, minCombatZoom: frameArmyThresholds.playerArmyMinZoom,
       timelapseMode, territories, nations, relations, battles, navalBattles,
-      playerNationId, fogOfWarEnabled, visibleTerritoryIds,
+      playerNationId, fogOfWarEnabled, visibleTerritoryIds, theaterContext, besiegedTerritories,
     });
 
-    // Run ultra-lightweight (<0.25ms/frame) overlay animation while visible armies march, pulses glow, combat fires, or winter snow falls
     if (hasSmoothMarch || hasActivePulses || hasActiveSnowfall || hasActiveCombatVfx) {
       let rafId = 0;
       let lastDrawTs = performance.now();
       const step = (ts: number) => {
-        const stillPulsing = Object.values(garrisonPulseUntilRef.current).some(
-          (until) => until > Date.now()
-        );
-        const needs60Fps = hasSmoothMarch || stillPulsing;
-        const animateCombatVfx = hasActiveCombatVfx && !isMobileViewport;
-        const minFrameIntervalMs = Math.max(speed === 5 ? 50 : speed === 4 ? (isMobileViewport ? 42 : 32) : isMobileViewport && speed >= 3 ? 33 : needs60Fps ? 0 : 66, animateCombatVfx ? 33 : 0);
-        if (ts - lastDrawTs >= minFrameIntervalMs) {
+        const stillPulsing = Object.values(garrisonPulseUntilRef.current).some((until) => until > Date.now());
+        const minFrameIntervalMs = computeMapAnimationFrameIntervalMs({
+          speed, isMobileViewport, graphicsQuality, hasSmoothMarch, stillPulsing, hasActiveCombatVfx, hasActiveSnowfall,
+        });
+        if (!document.hidden && ts - lastDrawTs >= minFrameIntervalMs) {
           lastDrawTs = ts;
-          drawCompositeFrame(
-            transformRef.current,
-            isInteractingRef.current,
-            ts,
-            stillPulsing
-          );
+          drawCompositeFrame(transformRef.current, isInteractingRef.current, ts, stillPulsing);
         }
-        if (needs60Fps || hasActiveSnowfall || animateCombatVfx) {
+        if (hasSmoothMarch || stillPulsing || hasActiveCombatVfx || hasActiveSnowfall) {
           rafId = window.requestAnimationFrame(step);
         }
       };

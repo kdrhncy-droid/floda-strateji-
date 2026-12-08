@@ -645,9 +645,9 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
                   intlLocale
                 )} ${t('common.soldiers')} · ${signed(-playerEconomy.militaryUpkeep, 1, intlLocale)}`
           }
-          className={`${cellClass('MILITARY')} aoh3-stat-army ${
+          className={`${cellClass('MILITARY')} aoh3-stat-army relative overflow-visible ${
             visibleRecruitBadge
-              ? 'ring-1 ring-emerald-400/70 bg-emerald-500/15 animate-pulse'
+              ? 'ring-1 ring-emerald-400/70 bg-emerald-500/15'
               : supplyStatus === 'CRITICAL'
               ? 'bg-rose-500/10'
               : supplyStatus === 'WARNING'
@@ -661,7 +661,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
           />
           <span className="aoh3-stat-body">
             <span
-              className={`aoh3-stat-value inline-flex items-center gap-1 ${
+              className={`aoh3-stat-value inline-flex items-center gap-0.5 ${
                 supplyStatus === 'CRITICAL'
                   ? 'is-danger'
                   : supplyStatus === 'WARNING'
@@ -673,14 +673,6 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
                 <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />
               )}
               <span>{armyLabel}</span>
-              {visibleRecruitBadge && (
-                <span
-                  data-testid="recruit-feedback-badge"
-                  className="px-1 py-0 rounded bg-emerald-500/25 border border-emerald-400/60 text-emerald-300 text-[9px] font-mono-num font-extrabold"
-                >
-                  +{formatTroopsShort(visibleRecruitBadge.troopsAdded, 1)}
-                </span>
-              )}
             </span>
             <span
               className={`aoh3-stat-sub ${
@@ -695,6 +687,14 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
                 : ''}
             </span>
           </span>
+          {visibleRecruitBadge && (
+            <span
+              data-testid="recruit-feedback-badge"
+              className="absolute -bottom-3.5 left-1/2 -translate-x-1/2 z-50 px-1.5 py-0.5 rounded-md bg-emerald-950/95 border border-emerald-400 text-emerald-200 text-[10px] font-mono-num font-extrabold shadow-lg whitespace-nowrap pointer-events-none"
+            >
+              +{formatTroopsShort(visibleRecruitBadge.troopsAdded, 1)} Asker
+            </span>
+          )}
         </button>
 
         <button

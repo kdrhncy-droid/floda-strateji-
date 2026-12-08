@@ -308,6 +308,7 @@ export function renderNavalFleetsLayer(params: {
   minForeignZoom: number;
   nowMs?: number;
   onAssetReady?: () => void;
+  theaterContext?: import('./localTheaterVisibility').PlayerTheaterContext;
 }): void {
   const {
     ctx,
@@ -329,6 +330,7 @@ export function renderNavalFleetsLayer(params: {
     minForeignZoom,
     nowMs = Date.now(),
     onAssetReady,
+    theaterContext,
   } = params;
 
   if ((!navalFleets || navalFleets.length === 0) && (!navalBattles || navalBattles.length === 0)) {
@@ -345,7 +347,7 @@ export function renderNavalFleetsLayer(params: {
     activeBattleFleetIds.add(b.defenderFleetId);
   }
 
-  const theater = buildPlayerTheaterContext({ territories, playerNationId, navalFleets, navalBattles });
+  const theater = theaterContext ?? buildPlayerTheaterContext({ territories, playerNationId, navalFleets, navalBattles });
   const positioned = computePositionedNavalFleets({
     navalFleets, territories, projection, transform, playerNationId, fogOfWarEnabled,
     visibleTerritoryIds, minPlayerZoom, minForeignZoom, selectedNavalFleetId,
@@ -463,16 +465,13 @@ export function renderNavalFleetsLayer(params: {
     const left = Math.round(-totalW / 2);
     const top = Math.round(-plaqueH / 2);
 
-    // Subtle drop shadow
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
-    ctx.shadowBlur = isSelected ? 8 : 4;
-    ctx.shadowOffsetY = 1.5;
+    // Fast crisp drop backdrop (avoids GPU/CPU shadowBlur filter pass on mobile)
+    ctx.fillStyle = isSelected ? 'rgba(0, 0, 0, 0.56)' : 'rgba(0, 0, 0, 0.42)';
+    ctx.fillRect(left, top + 1.5, totalW + 2, plaqueH + 2);
 
     // Outer frame fill
     ctx.fillStyle = '#0d141c';
     ctx.fillRect(left - 1, top - 1, totalW + 2, plaqueH + 2);
-    ctx.shadowColor = 'transparent';
-    ctx.shadowBlur = 0;
 
     // 3a. Left slot: Miniature oil-painted warship portrait
     const artUrl = getFleetFlagshipArtworkUrl(fleet);

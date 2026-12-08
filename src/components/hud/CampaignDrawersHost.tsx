@@ -199,7 +199,6 @@ export function CampaignDrawersHost({
           onHireMercenary={actions.hireMercenary}
           onRecruitOrAssignGeneral={actions.recruitOrAssignGeneral}
           onUpgradeBuilding={actions.upgradeBuilding}
-          onUpgradeConstructionOffice={actions.upgradeConstructionOffice}
           onInvestSpecialtyProduction={actions.investSpecialtyProduction}
           activeConstructionSelection={activeConstructionSelection}
           onChangeConstructionSelection={onChangeConstructionSelection}

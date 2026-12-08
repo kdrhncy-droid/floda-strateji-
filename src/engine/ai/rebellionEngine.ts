@@ -1,7 +1,6 @@
 import { Nation, Territory } from '../../types/game';
 import { adjustOccupiedUnrestDrift } from '../simulationEngine';
 import { RebellionCheckResult, scaleUnitComp } from './aiSharedUtils';
-import { REBELLION_NATION_COOLDOWN_DAYS, REBELLION_WEEKLY_MAX_CHANCE } from '../rebellionSettings';
 import {
   REBEL_SPREAD_UNREST_THRESHOLD,
   REBEL_WEEKLY_GROWTH,
@@ -12,6 +11,12 @@ import {
   isRebelHeld,
   rebelMilitiaUnits,
 } from '../core/rebelHelpers';
+
+/** Provincial rebellions are enabled; espionage remains separate until rebalanced. */
+export const REBELLIONS_ENABLED = true;
+export const INCITE_REBELLION_ENABLED = false;
+export const REBELLION_WEEKLY_MAX_CHANCE = 0.005;
+export const REBELLION_NATION_COOLDOWN_DAYS = 180;
 
 /** Stable roll avoids multiplayer desynchronisation and does not depend on iteration order. */
 export function rebellionRoll(ownerId: string, territoryId: string, tick: number, kind: 'uprising' | 'spread'): number {

@@ -1,5 +1,7 @@
 import { useGameStore } from '../../../store/useGameStore';
-import { INCITE_REBELLION_ENABLED } from '../../../engine/rebellionSettings';
+import { INCITE_REBELLION_ENABLED } from '../../../engine/ai/rebellionEngine';
+import { AiLeaderNegotiationPanel } from './AiLeaderNegotiationPanel';
+import { NationEmbargoActionButton } from './NationEmbargoActionButton';
 import React from 'react';
 import {
   AlertTriangle,
@@ -71,6 +73,7 @@ export interface NationOverviewTabProps {
   grossDailyIncome: number;
   totalDailyExpense: number;
   worldRank: number;
+  playerWorldRank?: number;
   livingNationsCount: number;
   playerRel: DiplomaticRelation | null;
   activePlayerWar: ActiveWar | undefined;
@@ -117,6 +120,7 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
   grossDailyIncome,
   totalDailyExpense,
   worldRank,
+  playerWorldRank,
   livingNationsCount,
   playerRel,
   activePlayerWar,
@@ -611,6 +615,8 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
             </div>
           )}
 
+          <AiLeaderNegotiationPanel speakerNationId={summary.nation.id} />
+
           {/* Icon + Short Label Diplomatic Actions Grid */}
           <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
             {activePlayerWar ? (
@@ -753,6 +759,14 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
                 )}
               </span>
             </button>
+
+            <NationEmbargoActionButton
+              targetNationId={summary.nation.id}
+              playerNationId={playerNationId}
+              playerRel={playerRel}
+              playerWorldRank={playerWorldRank}
+              onDiplomaticAction={onDiplomaticAction}
+            />
 
             <button
               type="button"

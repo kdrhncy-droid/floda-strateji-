@@ -1,6 +1,6 @@
+import { serviceLoans } from '../loanEngine';
 import type { TickContext } from './tickContext';
 import { runDailyHumanEconomyAndResearchPhase } from './dailyHumanEconomyAndResearchPhase';
-import { runDailyAiLoanServicingPhase } from './dailyAiLoanServicingPhase';
 import { runDailyProvinceQueuesPhase } from './dailyProvinceQueuesPhase';
 import { runWeeklyAiAndAttritionPhase } from './weeklyAiAndAttritionPhase';
 import { runDailyDiplomacyAndAiTurnsPhase } from './dailyDiplomacyAndAiTurnsPhase';
@@ -8,13 +8,30 @@ import { runDailyWarsSupplyAndEventsPhase } from './dailyWarsSupplyAndEventsPhas
 import { runRegimentRecoveryPhase } from './regimentRecoveryPhase';
 
 /**
- * Phases 2, 3, and 4 (runs once per completed 24-hour game day):
- * 0. `regimentRecoveryPhase` — AoH3 retreating / regrouping stacks refill from national manpower.
- * 1. `dailyHumanEconomyAndResearchPhase` — naval blockade unrest, player economy, research, WE & AE decay.
- * 2. `dailyProvinceQueuesPhase` — province growth, unrest drift, FIFO construction/recruitment queues, assimilation & missionaries.
- * 3. `weeklyAiAndAttritionPhase` — weekly AI growth/investments, rebellions, supply/weather attrition & bi-weekly coalitions.
- * 4. `dailyDiplomacyAndAiTurnsPhase` — envoys, alliance/access expirations, strategic AI turns & war justifications.
- * 5. `dailyWarsSupplyAndEventsPhase` — 100-AE coalitions, zombie war pruning, peace dictates, supply counters, annual press, succession & crises.
+ * YZ ülkelerinin günlük kredi servisi — yalnızca aktif borcu olan YZ ülkelerini işler.
+ */
+export function runDailyAiLoanServicingPhase(ctx: TickContext): void {
+  const { nextTick } = ctx;
+  for (const nationId of Object.keys(ctx.nextNations)) {
+    if (ctx.humanNationIdSet.has(nationId)) continue;
+    const nation = ctx.nextNations[nationId];
+    if (!nation || nation.isEliminated) continue;
+    if (!nation.loans || nation.loans.length === 0) continue;
+
+    const result = serviceLoans(nation, nextTick);
+    const changed =
+      result.paid > 0 ||
+      result.closedLoans > 0 ||
+      result.defaulted ||
+      (result.nation.loans?.length ?? 0) !== nation.loans.length;
+    if (!changed && result.shortfall === 0) continue;
+
+    ctx.writeNation(nationId, result.nation);
+  }
+}
+
+/**
+ * Phases 2, 3, and 4 (runs once per completed 24-hour game day).
  */
 export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
   if (!ctx.dayWrapped) return;

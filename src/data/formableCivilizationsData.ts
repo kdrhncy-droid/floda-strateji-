@@ -789,28 +789,108 @@ export const FORMABLE_CIVILIZATIONS: FormableEmpireDefinition[] = [
   },
 ];
 
-// Osmanlı'nın dönem seçenekleri daima mevcut toprakları koruyup genişleme hedefi verir;
-// yıl seçimi, o döneme ait çekirdek bölgeleri, bayrağı ve yönetim biçimini belirler.
+// Osmanlı'nın dönem seçenekleri her yılın kendi tarihî sınırlarını, eyalet sayısını,
+// bayrağını ve yönetim biçimini yansıtır.
 const ottomanBase = FORMABLE_CIVILIZATIONS.find((civ) => civ.id === 'civ_ottoman_empire');
 if (ottomanBase) {
   const earlyPrefixes = ['792', '300', '100', '688', '070', '008', '807'];
-  const selimCoreIndices = [0, 1, 2, 3, 4, 5, 6, 7];
-  const kanuniCoreIndices = [0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 15, 16, 17, 18, 19];
-  const empireCoreIndices = Array.from({ length: ottomanBase.requiredTerritoryIds?.length ?? 0 }, (_, i) => i);
+  const levantIraqPrefixes = ['760', '422', '376', '275', '400', '368'];
   const eras = [
-    { year: 1512, label: 'Yavuz Sultan Selim Dönemi', flags: 'OT1', color: '#087A42', provinces: 65, indices: selimCoreIndices, prefixes: earlyPrefixes },
-    { year: 1520, label: 'Kanuni Sultan Süleyman Dönemi', flags: 'OT1', color: '#087A42', provinces: 110, indices: kanuniCoreIndices, prefixes: [...earlyPrefixes, '760', '376', '818', '682'] },
-    { year: 1600, label: '17. Yüzyıl Başları', flags: 'OT2', color: '#087A42', provinces: 140, indices: empireCoreIndices.slice(0, 22), prefixes: [...earlyPrefixes, '760', '376', '818', '682', '348', '642', '498', '196', '368', '422', '275', '400'] },
-    { year: 1700, label: '18. Yüzyıl Başları', flags: 'OT3', color: '#C8102E', provinces: 160, indices: empireCoreIndices, prefixes: ottomanBase.requiredCountryPrefixes ?? [] },
-    { year: 1800, label: '19. Yüzyıl Başları', flags: 'OT4', color: '#E30A17', provinces: 170, indices: empireCoreIndices, prefixes: ottomanBase.requiredCountryPrefixes ?? [] },
-    { year: 1839, label: 'Tanzimat Dönemi', flags: 'OT4', color: '#E30A17', provinces: 175, indices: empireCoreIndices, prefixes: ottomanBase.requiredCountryPrefixes ?? [] },
-    { year: 1876, label: 'I. Meşrutiyet Dönemi', flags: 'OT5', color: '#E30A17', provinces: 180, indices: empireCoreIndices, prefixes: ottomanBase.requiredCountryPrefixes ?? [] },
-    { year: 1908, label: 'II. Meşrutiyet Dönemi', flags: 'OT5', color: '#E30A17', provinces: 180, indices: empireCoreIndices, prefixes: ottomanBase.requiredCountryPrefixes ?? [] },
-    { year: 1914, label: 'I. Dünya Savaşı Dönemi', flags: 'OT5', color: '#E30A17', provinces: 180, indices: empireCoreIndices, prefixes: ottomanBase.requiredCountryPrefixes ?? [] },
-    { year: 1920, label: 'Son Osmanlı Dönemi', flags: 'OT5', color: '#E30A17', provinces: 180, indices: empireCoreIndices, prefixes: ottomanBase.requiredCountryPrefixes ?? [] },
+    {
+      year: 1512,
+      label: 'Yavuz Sultan Selim Dönemi',
+      flags: OTTOMAN_FORMED_FLAG,
+      color: OTTOMAN_FORMED_COLOR,
+      provinces: 183,
+      indices: [0, 1, 2, 3, 4, 5, 6, 7],
+      prefixes: earlyPrefixes,
+    },
+    {
+      year: 1520,
+      label: 'Kanuni Sultan Süleyman Dönemi',
+      flags: OTTOMAN_FORMED_FLAG,
+      color: OTTOMAN_FORMED_COLOR,
+      provinces: 275,
+      indices: [0, 1, 2, 3, 4, 5, 6, 7, 12, 13, 14, 15, 16, 17, 18, 19],
+      prefixes: [...earlyPrefixes, ...levantIraqPrefixes, '818'],
+    },
+    {
+      year: 1600,
+      label: '17. Yüzyıl Başları',
+      flags: 'OT2',
+      color: '#087A42',
+      provinces: 368,
+      indices: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21],
+      prefixes: [...earlyPrefixes, '499', '348', '642', '196', ...levantIraqPrefixes, '818', '434', '788'],
+    },
+    {
+      year: 1700,
+      label: '18. Yüzyıl Başları',
+      flags: 'OT3',
+      color: '#C8102E',
+      provinces: 358,
+      indices: [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21],
+      prefixes: [...earlyPrefixes, '499', '642', '498', '196', ...levantIraqPrefixes, '818', '434', '788'],
+    },
+    {
+      year: 1800,
+      label: '19. Yüzyıl Başları',
+      flags: 'OT4',
+      color: '#E30A17',
+      provinces: 338,
+      indices: [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+      prefixes: [...earlyPrefixes, '499', '642', '196', ...levantIraqPrefixes, '818', '434'],
+    },
+    {
+      year: 1839,
+      label: 'Tanzimat Dönemi',
+      flags: 'OT4',
+      color: '#E30A17',
+      provinces: 270,
+      indices: [0, 1, 2, 3, 6, 7, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20],
+      prefixes: ['792', '100', '688', '070', '008', '807', '642', '196', ...levantIraqPrefixes, '434'],
+    },
+    {
+      year: 1876,
+      label: 'I. Meşrutiyet Dönemi',
+      flags: 'OT5',
+      color: '#E30A17',
+      provinces: 221,
+      indices: [0, 1, 2, 3, 6, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20],
+      prefixes: ['792', '100', '070', '008', '807', '196', ...levantIraqPrefixes, '434'],
+    },
+    {
+      year: 1908,
+      label: 'II. Meşrutiyet Dönemi',
+      flags: 'OT5',
+      color: '#E30A17',
+      provinces: 184,
+      indices: [0, 1, 2, 3, 12, 13, 14, 16, 17, 18, 19, 20],
+      prefixes: ['792', '008', '807', ...levantIraqPrefixes, '434'],
+    },
+    {
+      year: 1914,
+      label: 'I. Dünya Savaşı Dönemi',
+      flags: 'OT5',
+      color: '#E30A17',
+      provinces: 144,
+      indices: [0, 1, 2, 3, 12, 13, 14, 16, 17, 18, 19],
+      prefixes: ['792', ...levantIraqPrefixes],
+    },
+    {
+      year: 1920,
+      label: 'Son Osmanlı Dönemi',
+      flags: 'OT5',
+      color: '#E30A17',
+      provinces: 81,
+      indices: [0, 1, 2, 3],
+      prefixes: ['792'],
+    },
   ] as const;
   FORMABLE_CIVILIZATIONS.push(...eras.map((era) => {
-    const ids = (ottomanBase.requiredTerritoryIds ?? []).filter((_, idx) => era.indices.includes(idx));
+    const ids = (ottomanBase.requiredTerritoryIds ?? []).filter((_, idx) =>
+      (era.indices as readonly number[]).includes(idx)
+    );
     const names = ids.map((id) => {
       const idx = ottomanBase.requiredTerritoryIds?.indexOf(id) ?? -1;
       return idx >= 0 ? ottomanBase.requiredTerritoryNames?.[idx] ?? id : id;

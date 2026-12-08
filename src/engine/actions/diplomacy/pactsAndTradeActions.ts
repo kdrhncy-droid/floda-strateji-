@@ -18,6 +18,8 @@ import {
 } from '../diplomacyActionHelpers';
 import { settleRemainingWarOccupationsAndSieges } from '../peaceSettlementHelpers';
 import type { DiplomaticActionContext } from './diplomacyActionContext';
+import { computeWorldPowerRankings } from '../../worldRankings';
+import { checkNationEmbargoCapability } from '../../economy/liveCommodityMarketEngine';
 
 export function handlePactsAndTradeAction(
   ctx: DiplomaticActionContext
@@ -449,6 +451,11 @@ export function handlePactsAndTradeAction(
   if (action === 'EMBARGO') {
     const embargoingNationIds = getEmbargoingNationIds(currentRel);
     const alreadyEmbargoing = embargoingNationIds.includes(playerNationId);
+    const rankings = computeWorldPowerRankings(nations, territories, [], gameMode);
+    const embargoCap = checkNationEmbargoCapability(playerNationId, rankings);
+    if (!alreadyEmbargoing && !embargoCap.allowed) {
+      return { toast: embargoCap.reason };
+    }
     const nextEmbargoingNationIds = alreadyEmbargoing
       ? embargoingNationIds.filter((nationId) => nationId !== playerNationId)
       : [...embargoingNationIds, playerNationId];
@@ -475,7 +482,7 @@ export function handlePactsAndTradeAction(
       soundCue: 'click',
       toast: alreadyEmbargoing
         ? `${target.name} üzerindeki ticaret ambargosu kaldırıldı (+10 İlişki).`
-        : `${target.name} ekonomisine Ticaret Ambargosu uygulandı (-20 İlişki)!`,
+        : `${target.name} ekonomisine ${embargoCap.tierLabel} uygulandı (-20 İlişki, +%${embargoCap.importSurchargePct} Karaborsa İthalat Darbesi)!`,
     };
   }
 

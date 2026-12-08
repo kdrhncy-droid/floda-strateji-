@@ -14,13 +14,15 @@ import type { ArmyMovement, Nation, Territory, UnitComposition } from '../../typ
 export const RETREAT_SURVIVOR_RATIO_MIN = 0.2;
 export const RETREAT_SURVIVOR_RATIO_MAX = 0.25;
 export const RETREAT_RECOVER_TARGET_RATIO = 0.575; // mid of 55–60%
-/** Share of the remaining recovery gap refilled per day (plus a flat share of the target). */
-export const RETREAT_RECOVER_GAP_RATE_PER_DAY = 0.34;
-export const RETREAT_RECOVER_FLAT_RATE_PER_DAY = 0.05;
-/** Zero troops means annihilation; any positive survivor can retreat. */
-export const RETREAT_MIN_SURVIVORS = 1;
+/** Share of the remaining recovery gap refilled per day on homeland soil (gradual pacing). */
+export const RETREAT_RECOVER_GAP_RATE_PER_DAY = 0.14;
+export const RETREAT_RECOVER_FLAT_RATE_PER_DAY = 0.02;
+/** Minimum 5 surviving soldiers required to form a retreating stack; fewer than 5 are annihilated. */
+export const RETREAT_MIN_SURVIVORS = 5;
 /** Fraction of the nation's manpower pool a single retreating stack may drain per day at most. */
-export const RETREAT_MAX_MANPOWER_SHARE_PER_DAY = 0.08;
+export const RETREAT_MAX_MANPOWER_SHARE_PER_DAY = 0.04;
+/** Share of daily manpower generation (monthlyManpower / 30) channeled per day into homeland regiment recovery. */
+export const RETREAT_MONTHLY_MANPOWER_PACE_MULT = 1.25;
 
 /** The weaker the loser was relative to the winner, the closer survivors are to 20%. */
 export function computeRetreatSurvivorRatio(loserPower: number, winnerPower: number): number {
@@ -246,28 +248,45 @@ export function createRetreatMovement(params: {
 }
 
 /**
- * Applies one day of regiment recovery: returns the reinforced stack + the manpower it consumed
+ * Applies one day of homeland regiment recovery: returns the reinforced stack + the manpower it consumed
  * (0 when the stack is already at its ceiling or the nation has no manpower left).
+ * When `monthlyManpower` (or `dailyManpower`) is provided, daily refill speed is paced by the nation's
+ * monthly manpower generation rate so armies recover gradually on friendly territory.
  */
 export function applyRegimentRecoveryDay(params: {
   troops: number;
   units: UnitComposition;
   recoverTarget: number;
   nation: Nation | undefined;
+  dailyManpower?: number;
+  dailyBudgetRemaining?: number;
 }): { troops: number; units: UnitComposition; consumedManpower: number; recovered: boolean } {
-  const { troops, units, recoverTarget, nation } = params;
+  const { troops, units, recoverTarget, nation, dailyManpower, dailyBudgetRemaining } = params;
   const gap = Math.max(0, recoverTarget - troops);
   if (gap <= 0 || !nation) {
     return { troops, units, consumedManpower: 0, recovered: false };
   }
   const availableManpower = Math.floor(Math.max(0, nation.manpower || 0));
-  const dailyManpowerCap = availableManpower > 0
+  const reservePoolCap = availableManpower > 0
     ? Math.max(1, Math.floor(availableManpower * RETREAT_MAX_MANPOWER_SHARE_PER_DAY))
     : 0;
+  const monthlyPaceCap =
+    typeof dailyManpower === 'number'
+      ? dailyManpower > 0
+        ? Math.max(1, Math.round(dailyManpower * RETREAT_MONTHLY_MANPOWER_PACE_MULT))
+        : availableManpower > 0
+        ? Math.max(1, Math.floor(availableManpower * 0.005))
+        : 0
+      : Infinity;
+  const budgetCap =
+    typeof dailyBudgetRemaining === 'number'
+      ? Math.max(0, Math.floor(dailyBudgetRemaining))
+      : Infinity;
+  const effectiveDailyCap = Math.min(reservePoolCap, monthlyPaceCap, budgetCap);
   let reinforcement = Math.round(
     Math.max(gap * RETREAT_RECOVER_GAP_RATE_PER_DAY, recoverTarget * RETREAT_RECOVER_FLAT_RATE_PER_DAY)
   );
-  reinforcement = Math.min(gap, reinforcement, dailyManpowerCap);
+  reinforcement = Math.min(gap, reinforcement, effectiveDailyCap);
   if (reinforcement <= 0) {
     return { troops, units, consumedManpower: 0, recovered: false };
   }

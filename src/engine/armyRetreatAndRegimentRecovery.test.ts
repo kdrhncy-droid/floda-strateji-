@@ -133,9 +133,9 @@ test('AoH3 ricat destination: origin → owned neighbour of the battle → capit
   );
 });
 
-test('AoH3 alay toparlanması: daily refill comes from national manpower, is capped per day and stops at the ceiling', () => {
+test('AoH3 alay toparlanması: daily refill comes from national manpower, respects monthly manpower pace and stops at the ceiling', () => {
   const nation = mkFaz3Nation('TUR', { manpower: 100000 });
-  // Infantry receives the recruits; armour/air frames are preserved as-is.
+  // Without dailyManpower override, reserve share + gradual gap rate (0.14) govern recovery; armour/air frames are preserved.
   const day1 = applyRegimentRecoveryDay({
     troops: 1800,
     units: { infantry: 1500, armor: 200, airDrone: 100 },
@@ -143,13 +143,34 @@ test('AoH3 alay toparlanması: daily refill comes from national manpower, is cap
     nation,
   });
   assert.equal(day1.recovered, true);
-  // gap 2800 → max(2800*0.34=952, 4600*0.05=230) = 952 (below the 8% pool cap)
-  assert.equal(day1.consumedManpower, 952);
-  assert.equal(day1.troops, 2752);
+  // gap 2800 → max(2800*0.14=392, 4600*0.02=92) = 392 (below the 4% reserve cap of 4000)
+  assert.equal(day1.consumedManpower, 392);
+  assert.equal(day1.troops, 2192);
   assert.equal(day1.units.armor, 200);
   assert.equal(day1.units.airDrone, 100);
-  assert.equal(day1.units.infantry, 2452);
+  assert.equal(day1.units.infantry, 1892);
   assert.equal(day1.units.infantry + day1.units.armor + day1.units.airDrone, day1.troops);
+
+  // When monthly manpower generation is modest (dailyManpower = 80 → 2400/month), recovery is paced by monthly manpower
+  const paced = applyRegimentRecoveryDay({
+    troops: 1800,
+    units: INF,
+    recoverTarget: 4600,
+    nation,
+    dailyManpower: 80,
+  });
+  assert.equal(paced.consumedManpower, 100); // Math.round(80 * 1.25)
+  assert.equal(paced.troops, 1900);
+
+  // Higher monthly manpower (dailyManpower = 240 → 7200/month) allows faster homeland recovery
+  const fastPaced = applyRegimentRecoveryDay({
+    troops: 1800,
+    units: INF,
+    recoverTarget: 4600,
+    nation,
+    dailyManpower: 240,
+  });
+  assert.ok(fastPaced.consumedManpower > paced.consumedManpower);
 
   // A tiny manpower pool throttles the refill to RETREAT_MAX_MANPOWER_SHARE_PER_DAY of the pool
   const poorNation = mkFaz3Nation('TUR', { manpower: 2000 });
@@ -160,7 +181,7 @@ test('AoH3 alay toparlanması: daily refill comes from national manpower, is cap
     nation: poorNation,
   });
   assert.equal(poor.consumedManpower, Math.floor(2000 * RETREAT_MAX_MANPOWER_SHARE_PER_DAY));
-  assert.equal(poor.troops, 1800 + 160);
+  assert.equal(poor.troops, 1800 + 80);
 
   // No manpower → no recovery at all (never a free soldier)
   const broke = applyRegimentRecoveryDay({
@@ -237,12 +258,34 @@ test('AoH3 ricat: a retreating stack reaching friendly soil regroups there and r
     'Player is told the retreat completed and reinforcements are coming'
   );
 
-  // Daily recovery: 2000 → 4600 within a week, marker cleared once the ceiling is reached
+  // Daily recovery in transit does NOT happen on enemy roads; once in friendly P2,
+  // troops rebuild gradually over time scaled by monthly manpower until reaching 4,600.
+  const onRoad = computeGameTick({
+    tick: 11,
+    hour: 8,
+    hoursStep: 24,
+    speed: 1,
+    gameMode: 'EMPIRES_1440',
+    playerNationId: 'TUR',
+    nations,
+    territories,
+    relations: {},
+    wars: [],
+    battles: [],
+    movements: [retreatingMovement({ progress: 10, toTerritoryId: 'P2', troops: 2000 })],
+    seaArmies: [],
+    newsEvents: [],
+    settings: { ...DEFAULT_GAME_SETTINGS, crisisFrequencyDays: 0 },
+  });
+  const stillMarching = onRoad.movements.find((m) => m.isRetreating);
+  assert.ok(stillMarching, 'Retreating army should still be marching at progress < 100');
+  assert.equal(stillMarching.troops, 2000, 'Retreating army must NOT gain manpower while still marching on the road');
+
   let currentTerritories = arrival.territories;
   let currentNations = arrival.nations;
   let currentMovements = arrival.movements;
   const trajectory: number[] = [];
-  for (let day = 0; day < 10; day++) {
+  for (let day = 0; day < 40; day++) {
     const out = computeGameTick({
       tick: 11 + day,
       hour: 8,
@@ -268,14 +311,15 @@ test('AoH3 ricat: a retreating stack reaching friendly soil regroups there and r
     trajectory.push(troops);
     if (!stack?.recoverTargetTroops) break;
   }
-  assert.ok(trajectory.length >= 3 && trajectory.length <= 9, `recovery should take several days (got ${trajectory.join(',')})`);
+  assert.ok(trajectory.length >= 6 && trajectory.length <= 40, `homeland recovery should be gradual (got ${trajectory.length} days: ${trajectory.join(',')})`);
   for (let i = 1; i < trajectory.length; i++) {
-    assert.ok(trajectory[i] > trajectory[i - 1], 'stack must grow every day');
+    assert.ok(trajectory[i] > trajectory[i - 1], 'stack must grow every day on friendly soil');
   }
   const finalStack = currentTerritories.P2.ownArmies?.find((s) => s.id === regroupStack.id);
   assert.ok(finalStack);
   assert.equal(finalStack.troops, 4600, `stack must stop exactly at its 55–60% ceiling (got ${finalStack.troops})`);
   assert.equal(finalStack.recoverTargetTroops, undefined, 'marker is cleared once the ceiling is reached');
+  assert.equal(finalStack.name, undefined, 'temporary Ricat Alayı tag is cleared so rested troops can rejoin normally');
   assert.equal(currentTerritories.P2.garrison, 3000 + 4600);
   assert.ok(
     currentNations.TUR.manpower < 200000,
@@ -740,5 +784,94 @@ test('beaten army in occupied Levant retreats via physical land hops to nearby s
     afterRest?.newMovements.some((m) => m.fromTerritoryId === 'ADANA'),
     'Once rested and recovered, the army should march back toward the war front'
   );
+});
+
+test('minimum retreat threshold is 5 soldiers: <5 are annihilated, >=5 retreat intact without mid-battle splinters', async () => {
+  const { createTickContext } = await import('./tick/tickContext');
+  const { runCombatAndSiegeTickPhase } = await import('./tick/combatAndSiegeTickPhase');
+  const { runMovementTickPhase } = await import('./tick/movementTickPhase');
+  const units = (n: number) => ({ infantry: n, armor: 0, airDrone: 0 });
+  const war = { id: 'w', name: 'war', attackerId: 'A', defenderId: 'B', attackers: ['A'], defenders: ['B'],
+    startedTick: 0, attackerWarScore: 0, casualtiesAttacker: 0, casualtiesDefender: 0 };
+
+  assert.equal(RETREAT_MIN_SURVIVORS, 5);
+
+  const runBattleEnd = (att: number, def: number) => {
+    const ctx = createTickContext({
+      tick: 1, hour: 8, hoursStep: 4, speed: 1, gameMode: 'EMPIRES_1440', playerNationId: 'A',
+      nations: { A: mkFaz3Nation('A', { capitalTerritoryId: 'A1' }), B: mkFaz3Nation('B', { capitalTerritoryId: 'B2' }) },
+      territories: {
+        A1: mkFaz3Territory('A1', { ownerId: 'A', neighbors: ['B1'] }),
+        B1: mkFaz3Territory('B1', { ownerId: 'B', garrison: def, units: units(def), neighbors: ['A1', 'B2'] }),
+        B2: mkFaz3Territory('B2', { ownerId: 'B', neighbors: ['B1'] }),
+      },
+      relations: {}, wars: [war],
+      battles: [{
+        id: 'btl_min', territoryId: 'B1', fromTerritoryId: 'A1', attackerId: 'A', defenderId: 'B',
+        attackerTroops: att, attackerInitialTroops: 600, attackerUnits: units(att),
+        defenderTroops: def, defenderInitialTroops: 600, defenderUnits: units(def), round: 5,
+      }],
+      movements: [], newsEvents: [], settings: DEFAULT_GAME_SETTINGS,
+    });
+    runCombatAndSiegeTickPhase(ctx);
+    return ctx;
+  };
+
+  // 4 attacker survivors (< 5) -> wiped out, no retreat movement
+  const fourSurvivors = runBattleEnd(4, 520);
+  assert.equal(fourSurvivors.nextMovements.filter(m => m.isRetreating).length, 0);
+  assert.equal(fourSurvivors.nextWars[0].casualtiesAttacker, 600);
+
+  // 5 attacker survivors (>= 5) -> retreats intact as one movement
+  const fiveSurvivors = runBattleEnd(5, 520);
+  const retFive = fiveSurvivors.nextMovements.filter(m => m.isRetreating);
+  assert.equal(retFive.length, 1);
+  assert.equal(retFive[0].troops, 5);
+  assert.equal(fiveSurvivors.nextWars[0].casualtiesAttacker, 595);
+
+  // Ongoing 500 vs 600 battle never spawns partial splinter retreats while still fighting
+  const ongoingCtx = createTickContext({
+    tick: 2, hour: 8, hoursStep: 4, speed: 1, gameMode: 'EMPIRES_1440', playerNationId: 'A',
+    nations: { A: mkFaz3Nation('A', { capitalTerritoryId: 'A1' }), B: mkFaz3Nation('B', { capitalTerritoryId: 'B2' }) },
+    territories: {
+      A1: mkFaz3Territory('A1', { ownerId: 'A', neighbors: ['B1'] }),
+      B1: mkFaz3Territory('B1', { ownerId: 'B', garrison: 6000, units: units(6000), neighbors: ['A1', 'B2'] }),
+      B2: mkFaz3Territory('B2', { ownerId: 'B', neighbors: ['B1'] }),
+    },
+    relations: {}, wars: [war],
+    battles: [{
+      id: 'btl_mid', territoryId: 'B1', fromTerritoryId: 'A1', attackerId: 'A', defenderId: 'B',
+      attackerTroops: 5000, attackerInitialTroops: 5000, attackerUnits: units(5000),
+      defenderTroops: 6000, defenderInitialTroops: 6000, defenderUnits: units(6000), round: 0,
+    }],
+    movements: [], newsEvents: [], settings: DEFAULT_GAME_SETTINGS,
+  });
+  runCombatAndSiegeTickPhase(ongoingCtx);
+  assert.equal(ongoingCtx.nextBattles.length, 1, 'Ongoing battle continues without mid-battle partial retreats');
+  assert.equal(ongoingCtx.nextMovements.filter(m => m.isRetreating).length, 0);
+
+  // Multiple retreating stacks arriving in the same province consolidate into ONE Ricat Alayı instead of splitting
+  const destCtx = createTickContext({
+    tick: 3, hour: 8, hoursStep: 4, speed: 1, gameMode: 'EMPIRES_1440', playerNationId: 'TUR',
+    nations: { TUR: mkFaz3Nation('TUR', { capitalTerritoryId: 'HOME' }) },
+    territories: {
+      FRONT: mkFaz3Territory('FRONT', { ownerId: 'BYZ', neighbors: ['HOME'] }),
+      HOME: mkFaz3Territory('HOME', {
+        ownerId: 'TUR', garrison: 1200, units: units(1200), neighbors: ['FRONT'],
+        ownArmies: [
+          { id: 'main', troops: 1000, units: units(1000) },
+          { id: 'arm_retreat_HOME_1', name: 'Ricat Alayı', troops: 200, units: units(200), recoverTargetTroops: 575 },
+        ],
+      }),
+    },
+    relations: {}, wars: [], battles: [],
+    movements: [retreatingMovement({ id: 'mv_r2', fromTerritoryId: 'FRONT', toTerritoryId: 'HOME', troops: 150, units: units(150), retreatRecoverTarget: 400, progress: 99 })],
+    newsEvents: [], settings: DEFAULT_GAME_SETTINGS,
+  });
+  runMovementTickPhase(destCtx);
+  const ricatStacks = (destCtx.nextTerritories.HOME.ownArmies || []).filter(s => s.name === 'Ricat Alayı');
+  assert.equal(ricatStacks.length, 1, 'Second retreating arrival must consolidate into the existing Ricat Alayı');
+  assert.equal(ricatStacks[0].troops, 350);
+  assert.equal(ricatStacks[0].recoverTargetTroops, 975);
 });
 

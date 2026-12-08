@@ -85,7 +85,7 @@ test('2026 dünya kurulumu: Dünya Güç Sıralaması gerçek güç dengesini ya
   const top = ranked.slice(0, 11).map((entry) => entry.nation.tag);
   assert.deepEqual(
     top,
-    ['USA', 'CHN', 'IND', 'JPN', 'DEU', 'RUS', 'GBR', 'FRA', 'ESP', 'ITA', 'TUR'],
+    ['USA', 'CHN', 'RUS', 'IND', 'JPN', 'DEU', 'GBR', 'FRA', 'ESP', 'ITA', 'TUR'],
     '2026 ilk 11 sırası beklenenden farklı: ' + top.join(', ')
   );
 

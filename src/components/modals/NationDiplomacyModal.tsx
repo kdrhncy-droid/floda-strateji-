@@ -28,6 +28,7 @@ import {
   IDEOLOGIES,
 } from '../../data/world2026Data';
 import { buildNationDiplomacySummary } from '../../engine/nationDiplomacySummary';
+import { computeNationActiveTroops } from '../../engine/nationalSupplyEngine';
 import {
   calculateNationEconomy,
   computeNationEconomySummary,
@@ -223,10 +224,12 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
     }
     setPendingProposalAction(null);
     setShowMilitaryAidModal(false);
-    if (initialTab) {
+    if (initialTab && (targetId === playerNationId || initialTab !== 'FORMABLES')) {
       setModalTab(initialTab);
+    } else if (targetId !== playerNationId) {
+      setModalTab((prev) => (prev === 'FORMABLES' ? 'OVERVIEW' : prev));
     }
-  }, [isOpen, targetId, initialTab]);
+  }, [isOpen, targetId, playerNationId, initialTab]);
 
   const economyLongPress = useLongPress(() => {
     sound.playClick();
@@ -243,11 +246,13 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
             relations,
             wars,
             movements,
+            battles,
+            seaArmies,
             tick,
             gameMode,
           })
         : null,
-    [isOpen, targetId, nations, territories, relations, wars, movements, tick, gameMode]
+    [isOpen, targetId, nations, territories, relations, wars, movements, battles, seaArmies, tick, gameMode]
   );
 
   const { livingNations, worldRankings } = useMemo(() => {
@@ -276,23 +281,19 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
   }, [isOpen, nations, territories, movements, gameMode]);
 
   const playerNation = nations[playerNationId];
-  const playerTotalArmy = useMemo(() => {
-    if (!isOpen) return 0;
-    let total = 0;
-    for (const t of Object.values(territories)) {
-      if (!t) continue;
-      if (t.ownerId === playerNationId) total += t.garrison || 0;
-      if (t.stationedArmies) {
-        for (const st of t.stationedArmies) {
-          if (st?.ownerId === playerNationId) total += st.troops || 0;
-        }
-      }
-    }
-    for (const mv of movements) {
-      if (mv?.ownerId === playerNationId) total += mv.troops || 0;
-    }
-    return total;
-  }, [isOpen, territories, movements, playerNationId]);
+  const playerTotalArmy = useMemo(
+    () =>
+      isOpen
+        ? computeNationActiveTroops({
+            nationId: playerNationId,
+            territories,
+            movements,
+            seaArmies,
+            battles,
+          })
+        : 0,
+    [isOpen, territories, movements, seaArmies, battles, playerNationId]
+  );
 
   const proposalEvaluation = useMemo(() => {
     if (
@@ -353,6 +354,7 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
       tick,
       campaignDifficulty,
       isPlayer: isPlayerNation,
+      battles,
     }
   );
   const economySummary = computeNationEconomySummary(summary.nation, territories);
@@ -400,6 +402,8 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
     (r) => r.nation.id === summary.nation.id
   );
   const worldRank = rankIndex >= 0 ? rankIndex + 1 : livingNations.length;
+  const playerRankIdx = worldRankings.findIndex((r) => r.nation.id === playerNationId);
+  const playerWorldRank = playerRankIdx >= 0 ? playerRankIdx + 1 : livingNations.length;
 
   const playerRel = !isPlayerNation
     ? getOrCreateRelation(relations, playerNationId, summary.nation.id)
@@ -606,7 +610,7 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
               <div
                 role="tablist"
                 aria-label="Ülke inceleme sekmeleri"
-                className="grid grid-cols-5 [@media(max-height:520px)]:grid-cols-1 gap-1 w-full bg-[#1d1813] p-1 rounded-xl border border-[#342d24]"
+                className={`grid ${isPlayerNation ? 'grid-cols-5' : 'grid-cols-4'} [@media(max-height:520px)]:grid-cols-1 gap-1 w-full bg-[#1d1813] p-1 rounded-xl border border-[#342d24]`}
               >
                 {(
                   [
@@ -662,15 +666,15 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
                         />
                       ),
                     },
-                    {
+                    ...(isPlayerNation ? [{
                       id: 'FORMABLES' as const,
                       shortLabel: 'Medeniyet',
                       label: 'Medeniyetler',
                       icon: <Crown className="w-3.5 h-3.5 shrink-0" />,
-                    },
+                    }] : []),
                   ]
                 ).map((tab) => {
-                  const active = modalTab === tab.id;
+                  const active = (isPlayerNation ? modalTab : modalTab === 'FORMABLES' ? 'OVERVIEW' : modalTab) === tab.id;
                   const isEconomyTab = tab.id === 'ECONOMY';
                   return (
                     <button
@@ -845,7 +849,7 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
               />
             )}
 
-            {modalTab === 'OVERVIEW' && (
+            {(modalTab === 'OVERVIEW' || (!isPlayerNation && modalTab === 'FORMABLES')) && (
               <NationOverviewTab
                 summary={summary}
                 isPlayerNation={isPlayerNation}
@@ -865,6 +869,7 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
                 grossDailyIncome={grossDailyIncome}
                 totalDailyExpense={totalDailyExpense}
                 worldRank={worldRank}
+                playerWorldRank={playerWorldRank}
                 livingNationsCount={livingNations.length}
                 playerRel={playerRel}
                 activePlayerWar={activePlayerWar}
@@ -928,7 +933,7 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
               />
             )}
 
-            {modalTab === 'FORMABLES' && (
+            {isPlayerNation && modalTab === 'FORMABLES' && (
               <NationFormablesTab
                 nation={summary.nation}
                 isPlayerNation={isPlayerNation}

@@ -44,7 +44,7 @@ import { isTerritoryCoastal } from '../worldBuilder';
 import { checkStraitCrossingBlock } from '../straitPolicyEngine';
 import { EmpireActionPatch } from './empireActionTypes';
 
-import { computeSendableTroops, MIN_MARCH_TROOPS } from './armyMarchLimits';
+import { computeSendableTroops, MIN_MARCH_TROOPS } from './empireActionTypes';
 
 export function executeArmyMoveDomain(params: {
   fromId: string;

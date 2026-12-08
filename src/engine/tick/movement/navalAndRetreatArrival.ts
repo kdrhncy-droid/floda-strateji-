@@ -2,9 +2,17 @@ import { ArmyMovement, Territory } from '../../../types/game';
 import { resolveSeaRegionName } from '../../simulationEngine';
 import { checkNavalStraitPassage } from '../../straitsAndTradeEngine';
 import { applyNavalStraitTransitTolls } from '../../straitTransitToll';
-import { scaleUnits } from '../../core/unitHelpers';
-import { appendOwnArmyStackToTerritory } from '../../core/separateArmiesHelpers';
-import { findRetreatDestination, findRetreatLandRoute } from '../../core/armyRetreatHelpers';
+import { addUnitCompositions, scaleUnits } from '../../core/unitHelpers';
+import {
+  appendOwnArmyStackToTerritory,
+  fitUnitsToTargetTroops,
+  getProvinceOwnArmies,
+} from '../../core/separateArmiesHelpers';
+import {
+  RETREAT_MIN_SURVIVORS,
+  findRetreatDestination,
+  findRetreatLandRoute,
+} from '../../core/armyRetreatHelpers';
 import {
   computeBlockadeLandingDevastation,
   findBlockadingEnemyFleetForCoast,
@@ -241,14 +249,66 @@ export function handleRetreatingArmyArrival(
     // Next hop fell mid-retreat — regroup safely right here instead of marching into a trap.
   }
 
+  if (mv.troops < RETREAT_MIN_SURVIVORS) {
+    return;
+  }
+
   const recoverTarget = mv.retreatRecoverTarget ?? mv.troops;
-  const regrouped = appendOwnArmyStackToTerritory(target, {
-    id: `arm_retreat_${target.id}_${mv.id.slice(-6)}`,
-    name: 'Ricat Alayı',
-    troops: mv.troops,
-    units: mv.units,
-    recoverTargetTroops: recoverTarget,
-  });
+  const existingStacks = getProvinceOwnArmies(target);
+  const existingRetreatIdx = existingStacks.findIndex(
+    (st) =>
+      st.name === 'Ricat Alayı' &&
+      !st.donorNationId &&
+      !st.techMultiplierOverride &&
+      !st.modernizedTierOverride
+  );
+  let regrouped: Territory;
+  if (
+    existingRetreatIdx !== -1 &&
+    !mv.donorNationId &&
+    !mv.techMultiplierOverride &&
+    !mv.modernizedTierOverride
+  ) {
+    const existingRetreat = existingStacks[existingRetreatIdx];
+    const combinedTroops = existingRetreat.troops + mv.troops;
+    const combinedUnits = fitUnitsToTargetTroops(
+      addUnitCompositions(existingRetreat.units, mv.units),
+      combinedTroops
+    );
+    const combinedRecoverTarget =
+      (existingRetreat.recoverTargetTroops ?? existingRetreat.troops) + recoverTarget;
+    const nextStacks = existingStacks.map((st, idx) =>
+      idx === existingRetreatIdx
+        ? {
+            ...st,
+            troops: combinedTroops,
+            units: combinedUnits,
+            ...(combinedRecoverTarget > combinedTroops
+              ? { recoverTargetTroops: Math.round(combinedRecoverTarget) }
+              : {}),
+          }
+        : st
+    );
+    const nextGarrison = nextStacks.reduce((s, st) => s + st.troops, 0);
+    const nextUnits = nextStacks.reduce(
+      (acc, st) => addUnitCompositions(acc, st.units),
+      { infantry: 0, armor: 0, airDrone: 0 }
+    );
+    regrouped = {
+      ...target,
+      garrison: nextGarrison,
+      units: nextUnits,
+      ownArmies: nextStacks,
+    };
+  } else {
+    regrouped = appendOwnArmyStackToTerritory(target, {
+      id: `arm_retreat_${target.id}_${mv.id.slice(-6)}`,
+      name: 'Ricat Alayı',
+      troops: mv.troops,
+      units: mv.units,
+      recoverTargetTroops: recoverTarget,
+    });
+  }
   ctx.writeTerritory(target.id, regrouped);
   if (mv.ownerId === playerNationId) {
     ctx.toasts.push(

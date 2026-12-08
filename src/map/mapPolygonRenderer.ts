@@ -1,7 +1,9 @@
 import { getNavalFlagCode } from './nationFlagRenderer';
-import { armyPlateTone } from './labels/armyPlateStyle';
-import { drawArmyCounter } from './labels/armyCounterRenderer';
-import { computeArmySupplyBarStatus } from './labels/armySupplyStatus';
+import {
+  armyPlateTone,
+  computeArmySupplyBarStatus,
+  drawArmyCounter,
+} from './labels/armyCounterRenderer';
 import { computeInternalProvinceBorderAlpha } from './labels/mapLabelPolicy';
 import { GeoProjection } from 'd3-geo';
 import { IDEOLOGIES, RESOURCE_INFO } from '../data/world2026Data';
@@ -822,6 +824,7 @@ export function renderArmyMovementsLayer(params: {
   minArmyZoom?: number;
   interpolatedProgress?: Record<string, number>;
   animPhaseOverride?: number;
+  theaterContext?: import('./localTheaterVisibility').PlayerTheaterContext;
 }): void {
   const {
     ctx,
@@ -842,6 +845,7 @@ export function renderArmyMovementsLayer(params: {
     visibleTerritoryIds,
     minArmyZoom = 2.15,
     interpolatedProgress,
+    theaterContext,
   } = params;
 
   const hasPendingCorridorPreview = Boolean(
@@ -1086,11 +1090,8 @@ export function renderArmyMovementsLayer(params: {
   const unitScale = computeMapUnitScale(transform.k);
   const worldUnitScale = unitScale / transform.k;
   const overlapRadius = 14 * unitScale;
-  const playerTheater = buildPlayerTheaterContext({
-    territories,
-    playerNationId,
-    movements,
-    seaArmies,
+  const playerTheater = theaterContext ?? buildPlayerTheaterContext({
+    territories, playerNationId, movements, seaArmies,
   });
 
   movements.forEach((mv) => {
@@ -1336,6 +1337,7 @@ export function renderSeaArmiesLayer(params: {
   visibleTerritoryIds?: Set<string>;
   minArmyZoom?: number;
   foreignArmyMinZoom?: number;
+  theaterContext?: import('./localTheaterVisibility').PlayerTheaterContext;
 }): void {
   const {
     ctx,
@@ -1354,6 +1356,7 @@ export function renderSeaArmiesLayer(params: {
     visibleTerritoryIds,
     minArmyZoom = 2.15,
     foreignArmyMinZoom = 2.6,
+    theaterContext,
   } = params;
 
   if (!seaArmies || seaArmies.length === 0 || transform.k < minArmyZoom) return;
@@ -1370,9 +1373,13 @@ export function renderSeaArmiesLayer(params: {
     );
   };
 
-  const allTerritories = territories ? Object.values(territories) : [];
+  const hasForeignSeaArmy = seaArmies.some((f) => f.ownerId !== playerNationId && !isPlayerOrAlly(f.ownerId));
+  const allTerritories =
+    territories && (hasForeignSeaArmy || wars.length > 0)
+      ? Object.values(territories)
+      : [];
   const visibleCoastPoints: Array<[number, number]> = [];
-  if (fogOfWarEnabled && visibleTerritoryIds && allTerritories.length > 0) {
+  if (hasForeignSeaArmy && fogOfWarEnabled && visibleTerritoryIds && allTerritories.length > 0) {
     for (const t of allTerritories) {
       if (visibleTerritoryIds.has(t.id) && (t.isCoastal || isTerritoryCoastal(t))) {
         visibleCoastPoints.push(t.centroid);
@@ -1382,9 +1389,9 @@ export function renderSeaArmiesLayer(params: {
 
   const unitScale = computeMapUnitScale(transform.k);
   const cullMargin = 60 * Math.max(1, unitScale);
-  const seaTheater = territories
+  const seaTheater = theaterContext ?? (territories
     ? buildPlayerTheaterContext({ territories, playerNationId, seaArmies })
-    : null;
+    : null);
 
   for (const fleet of seaArmies) {
     const isPlayer = fleet.ownerId === playerNationId;

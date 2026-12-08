@@ -543,27 +543,27 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                       {/* Card Body: 4-Stat Strip + Upkeep + Regiment Buttons */}
                       <div className="p-2.5 space-y-2">
                         <div className="grid grid-cols-4 gap-1 text-[10px] font-mono-num tabular-nums">
-                          <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center">
-                            <span className="text-[9px] text-[#a89b84] flex items-center gap-0.5">
-                              <AoH3GlyphSvg name="sword" className="w-2.5 h-2.5 text-rose-400" />
+                          <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center gap-0.5">
+                            <span className="text-[9px] text-[#a89b84] flex items-center gap-1">
+                              <AoH3PaintedEmblem id="stat_attack" size="2xs" />
                               Saldırı
                             </span>
                             <strong className="text-[#f3ead7] text-[11.5px]">
                               {row.atk}
                             </strong>
                           </div>
-                          <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center">
-                            <span className="text-[9px] text-[#a89b84] flex items-center gap-0.5">
-                              <AoH3GlyphSvg name="shield" className="w-2.5 h-2.5 text-sky-400" />
+                          <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center gap-0.5">
+                            <span className="text-[9px] text-[#a89b84] flex items-center gap-1">
+                              <AoH3PaintedEmblem id="stat_defense" size="2xs" />
                               Savunma
                             </span>
                             <strong className="text-[#f3ead7] text-[11.5px]">
                               {row.def}
                             </strong>
                           </div>
-                          <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center">
-                            <span className="text-[9px] text-[#a89b84] flex items-center gap-0.5">
-                              <AoH3GlyphSvg name="speed" className="w-2.5 h-2.5 text-emerald-400" />
+                          <div className="px-1.5 py-1 rounded-lg bg-[#110d09] border border-[#caa15a]/20 flex flex-col items-center gap-0.5">
+                            <span className="text-[9px] text-[#a89b84] flex items-center gap-1">
+                              <AoH3PaintedEmblem id="stat_speed" size="2xs" />
                               Hız
                             </span>
                             <strong className="text-emerald-300 text-[11.5px]">

@@ -34,6 +34,12 @@ import ecoStraitCustoms from '../../assets/images/eco_strait_customs_17965781083
 import ecoImperialBank from '../../assets/images/eco_imperial_bank_1796578108605.jpg';
 import ecoPowerGrid from '../../assets/images/eco_power_grid_1796578109181.jpg';
 import ecoInvestEmblem from '../../assets/images/eco_invest_emblem_1796582403813.jpg';
+import emblemStatAttack from '../../assets/images/emblem_stat_attack_1796754928463.jpg';
+import emblemStatDefense from '../../assets/images/emblem_stat_defense_1796754927306.jpg';
+import emblemStatSpeed from '../../assets/images/emblem_stat_speed_1796754926314.jpg';
+import emblemStatAnchor from '../../assets/images/emblem_stat_anchor_1796754929948.jpg';
+import emblemStatBlockade from '../../assets/images/emblem_stat_blockade_1796754929919.jpg';
+import emblemNotifScroll from '../../assets/images/emblem_notif_scroll_1796754927682.jpg';
 
 export type AoH3PaintedEmblemId =
   | 'gold'
@@ -69,7 +75,13 @@ export type AoH3PaintedEmblemId =
   | 'strait_customs'
   | 'bank_vault'
   | 'power_grid'
-  | 'eco_invest';
+  | 'eco_invest'
+  | 'stat_attack'
+  | 'stat_defense'
+  | 'stat_speed'
+  | 'stat_anchor'
+  | 'stat_blockade'
+  | 'notif_scroll';
 
 export const AOH3_EMBLEM_URLS: Record<AoH3PaintedEmblemId, string> = {
   gold: hudIconGold,
@@ -106,6 +118,12 @@ export const AOH3_EMBLEM_URLS: Record<AoH3PaintedEmblemId, string> = {
   bank_vault: ecoImperialBank,
   power_grid: ecoPowerGrid,
   eco_invest: ecoInvestEmblem,
+  stat_attack: emblemStatAttack,
+  stat_defense: emblemStatDefense,
+  stat_speed: emblemStatSpeed,
+  stat_anchor: emblemStatAnchor,
+  stat_blockade: emblemStatBlockade,
+  notif_scroll: emblemNotifScroll,
 };
 
 // Eagerly preload and decode all HUD and navigation emblems at module load
@@ -143,6 +161,12 @@ const EDGE_TRIM_IDS = new Set<AoH3PaintedEmblemId>([
   'bank_vault',
   'power_grid',
   'eco_invest',
+  'stat_attack',
+  'stat_defense',
+  'stat_speed',
+  'stat_anchor',
+  'stat_blockade',
+  'notif_scroll',
 ]);
 
 export const AoH3PaintedEmblem: React.FC<AoH3PaintedEmblemProps> = ({

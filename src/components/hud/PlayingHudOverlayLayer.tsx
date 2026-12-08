@@ -30,7 +30,6 @@ import type { GameStoreState } from '../../store/storeTypes';
 import type { ConstructionSelectionTarget } from '../drawers/drawerTypes';
 import { sound } from '../../utils/soundEngine';
 import { AoH3SelectionChips } from './AoH3SelectionChips';
-import { CountryNotificationFlagStack } from './CountryNotificationFlagStack';
 import {
   ImperialParchmentHub,
   type ParchmentAlertSummary,
@@ -46,6 +45,7 @@ import { AutoSaveSplashOverlay } from '../modals/AutoSaveSplashOverlay';
 import { AssimilationManagementModal } from '../modals/PostPeaceAssimilationModal';
 import { SelectionHudBars } from './SelectionHudBars';
 import { CampaignDrawersHost } from './CampaignDrawersHost';
+import { AoH3TopLeftFlagNotifications } from './AoH3TopLeftFlagNotifications';
 
 export interface PlayingHudOverlayLayerProps {
   screenState: GameScreenState;
@@ -300,14 +300,30 @@ export function PlayingHudOverlayLayer({
         onSetActiveTab={onSetActiveTab}
       />
 
-      {screenState === 'PLAYING' && !showParchmentHub && (
-        <CountryNotificationFlagStack
-          summary={parchmentAlertSummary}
-          nations={nations}
-          onInspectNation={onInspectNation}
-          onRespondOffer={actions.respondToDiplomaticOffer}
-        />
-      )}
+      <AoH3TopLeftFlagNotifications
+        open={
+          screenState === 'PLAYING' &&
+          !showBootSplash &&
+          !isTimelapseActive &&
+          !inspectedNationId &&
+          !activeWarModalId
+        }
+        summary={parchmentAlertSummary}
+        playerNation={playerNation}
+        playerNationId={playerNationId}
+        nations={nations}
+        territories={territories}
+        relations={relations}
+        gameMode={gameMode}
+        tick={tick}
+        onRespondOffer={actions.respondToDiplomaticOffer}
+        onDismissIncident={(key) =>
+          onSetDismissedIncidents((prev) => ({ ...prev, [key]: tick }))
+        }
+        onDismissEnemyWarJustification={actions.dismissEnemyWarJustificationAlert}
+        onInspectNation={onInspectNation}
+        onOpenCasusBelliChoice={actions.openCasusBelliChoice}
+      />
 
       {mapHighlightTerritoryIds.length > 0 &&
         screenState === 'PLAYING' &&
@@ -315,7 +331,7 @@ export function PlayingHudOverlayLayer({
         !activeWarModalId && (
           <div
             data-testid="formable-map-highlight-banner"
-            className="fixed top-[58px] left-1/2 -translate-x-1/2 z-30 pointer-events-auto px-2 max-w-[94vw]"
+            className="fixed top-[calc(env(safe-area-inset-top,0px)+6.35rem)] sm:top-[58px] [@media(max-height:540px)_and_(orientation:landscape)]:top-[calc(env(safe-area-inset-top,0px)+3.05rem)] left-1/2 -translate-x-1/2 z-30 pointer-events-auto px-2 max-w-[94vw]"
           >
             <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-[#16120d]/95 border border-[#e0b86e]/75 text-[#faf1de] shadow-xl text-[11px]">
               <span className="inline-block w-2 h-2 rounded-full bg-amber-400 shrink-0" />
@@ -502,8 +518,10 @@ export function PlayingHudOverlayLayer({
       />
 
       {screenState === 'PLAYING' &&
-        (activeTab === 'CONSTRUCTION' || activeTab === 'MILITARY') && (
-          <div className="absolute top-2 right-2 lg:left-[calc(84px+min(436px,42vw)+12px)] lg:right-auto z-[19] pointer-events-none">
+        !showBootSplash &&
+        !isTimelapseActive &&
+        activeTab === 'CONSTRUCTION' && (
+          <div className="absolute right-2 top-2 lg:left-[calc(84px+min(436px,42vw)+12px)] lg:right-auto z-[39] pointer-events-none">
             <ProductionQueueHudWidget
               playerNationId={playerNationId}
               territories={territories}

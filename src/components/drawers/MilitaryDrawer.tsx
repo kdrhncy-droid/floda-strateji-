@@ -20,6 +20,7 @@ import {
   AoH3GlyphSvg,
   AoH3MenuBanner,
 } from "../illustrations/AoH3Illustrations";
+import { AoH3PaintedEmblem } from "../common/AoH3PaintedEmblem";
 import { UnitTreeSection } from "./military/UnitTreeSection";
 import { ForcesFrontSection } from "./military/ForcesFrontSection";
 import { RecruitMercenarySection } from "./military/RecruitMercenarySection";
@@ -373,7 +374,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           }`}
         >
           <span className="inline-flex items-center gap-1">
-            <AoH3GlyphSvg name="sword" className="w-3 h-3 text-[#e0b86e] shrink-0" />
+            <AoH3PaintedEmblem id="stat_attack" size="2xs" />
             <span>Ordu</span>
             <strong className="text-[#f3ead7]">
               {formatTroopsShort(playerEconomy.totalGarrison)}
@@ -385,7 +386,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
             className="inline-flex items-center gap-1"
             title={`Alay Sınırı (${formatTroopsShort(playerRegimentStats.limitTroops)}): Toprak (${playerRegimentStats.ownedTerritoryCount}): +${playerRegimentStats.territoryRegiments} · Nüfus: +${playerRegimentStats.populationRegiments} · İnsan Gücü: +${playerRegimentStats.manpowerRegiments} · Altyapı: +${playerRegimentStats.infrastructureRegiments}`}
           >
-            <AoH3GlyphSvg name="shield" className="w-3 h-3 text-sky-300 shrink-0" />
+            <AoH3PaintedEmblem id="stat_defense" size="2xs" />
             <span>Alay</span>
             <strong
               className={
@@ -433,7 +434,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           <span>{activeArmyGen.generationLabel}</span>
           <span className="text-[#caa15a]/40">·</span>
           <span className="inline-flex items-center gap-1">
-            <AoH3GlyphSvg name="anchor" className="w-3 h-3 text-sky-300 shrink-0" />
+            <AoH3PaintedEmblem id="stat_anchor" size="2xs" />
             <span>Donanma {navalUpkeepInfo.totalWarships}</span>
           </span>
         </div>

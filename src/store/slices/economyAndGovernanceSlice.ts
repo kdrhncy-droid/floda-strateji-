@@ -1,5 +1,4 @@
 import { formatGameDate } from '../../engine/simulationEngine';
-import { upgradeConstructionOfficeDomain } from '../../engine/actions/development/constructionOfficeActions';
 import { pickEligibleCrisisEvent } from '../../engine/tickEngine';
 import {
   assimilateTerritoryDomain,
@@ -83,7 +82,6 @@ type EconomyAndGovernanceSliceKeys =
   | 'toggleAutoResearch'
   | 'unlockTech'
   | 'upgradeTechAdvantage'
-  | 'upgradeConstructionOffice'
   | 'unlockCivilizationLegacy'
   | 'investInProvinceEconomy'
   | 'investInProvinceManpower'
@@ -577,14 +575,6 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
   investInLogisticsMobilization: () => {
     if (tryDispatchOnlineAction({ type: 'INVEST_LOGISTICS' })) return;
     set((s) => withSoundCue(investInLogisticsMobilizationDomain({ nations: s.nations, playerNationId: s.playerNationId })));
-  },
-
-  upgradeConstructionOffice: () => {
-    if (tryDispatchOnlineAction({ type: 'UPGRADE_CONSTRUCTION_OFFICE' })) return;
-    set((s) => withSoundCue(upgradeConstructionOfficeDomain({
-      nation: s.nations[s.playerNationId], nations: s.nations,
-      territories: s.territories, playerNationId: s.playerNationId,
-    })));
   },
 
   investInCapitalDevelopment: () => {

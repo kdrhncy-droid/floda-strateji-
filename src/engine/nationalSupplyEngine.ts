@@ -1,4 +1,5 @@
 import {
+  ActiveBattle,
   ActiveWar,
   ArmyMovement,
   DiplomaticRelation,
@@ -385,42 +386,68 @@ export function computeCapitalSupplyConnectivity(params: {
  * Computes active troops for a nation across garrisons (excluding rebel-held militias),
  * stationed detachments inside allied/occupied territory, active marches, and embarked sea armies.
  */
+export function computeBattleAndSiegeTroops(
+  nationId: string,
+  territories: Record<string, Territory>,
+  battles: ActiveBattle[] = []
+): number {
+  let total = 0;
+  const activeAttackerTerrIds = new Set<string>();
+  for (const btl of battles) {
+    if (!btl) continue;
+    if (btl.attackerId === nationId && btl.attackerTroops > 0) {
+      total += btl.attackerTroops;
+      activeAttackerTerrIds.add(btl.territoryId);
+    }
+    const target = territories[btl.territoryId];
+    const hasForeignRelief = Boolean(
+      btl.defenderReliefOwnerId &&
+        btl.defenderReliefOwnerId !== target?.ownerId &&
+        (btl.defenderReliefInitialTroops || 0) > 0
+    );
+    const reliefShare = hasForeignRelief
+      ? Math.min(1, (btl.defenderReliefInitialTroops || 0) / Math.max(1, btl.defenderInitialTroops || btl.defenderTroops))
+      : 0;
+    const reliefTroops = hasForeignRelief && btl.defenderTroops > 0 ? Math.round(btl.defenderTroops * reliefShare) : 0;
+    if (btl.defenderId === nationId && btl.defenderTroops > 0 && (!target || target.ownerId !== nationId || target.rebelHeld)) {
+      total += Math.max(0, btl.defenderTroops - (btl.defenderReliefOwnerId !== nationId ? reliefTroops : 0));
+    } else if (hasForeignRelief && btl.defenderReliefOwnerId === nationId && reliefTroops > 0) {
+      total += reliefTroops;
+    }
+  }
+  for (const t of Object.values(territories)) {
+    if (t?.siege && t.siege.attackerId === nationId && t.siege.attackerTroops > 0 && !activeAttackerTerrIds.has(t.id)) {
+      total += t.siege.attackerTroops;
+    }
+  }
+  return total;
+}
+
 export function computeNationActiveTroops(params: {
   nationId: string;
   territories: Record<string, Territory>;
   movements?: ArmyMovement[];
   seaArmies?: SeaArmy[];
+  battles?: ActiveBattle[];
 }): number {
-  const { nationId, territories, movements = [], seaArmies = [] } = params;
+  const { nationId, territories, movements = [], seaArmies = [], battles = [] } = params;
   let total = 0;
-
   for (const t of Object.values(territories)) {
     if (!t) continue;
-    if (t.ownerId === nationId && !t.rebelHeld) {
-      total += t.garrison || 0;
-    }
-    if (t.stationedArmies && t.stationedArmies.length > 0) {
+    if (t.ownerId === nationId && !t.rebelHeld) total += t.garrison || 0;
+    if (t.stationedArmies?.length) {
       for (const st of t.stationedArmies) {
-        if (st && st.ownerId === nationId && st.troops > 0) {
-          total += st.troops;
-        }
+        if (st && st.ownerId === nationId && st.troops > 0) total += st.troops;
       }
     }
   }
-
   for (const mv of movements) {
-    if (mv && mv.ownerId === nationId && mv.troops > 0) {
-      total += mv.troops;
-    }
+    if (mv && mv.ownerId === nationId && mv.troops > 0) total += mv.troops;
   }
-
   for (const fleet of seaArmies) {
-    if (fleet && fleet.ownerId === nationId && fleet.troops > 0) {
-      total += fleet.troops;
-    }
+    if (fleet && fleet.ownerId === nationId && fleet.troops > 0) total += fleet.troops;
   }
-
-  return total;
+  return total + computeBattleAndSiegeTroops(nationId, territories, battles);
 }
 
 /**
@@ -439,6 +466,7 @@ export function computeNationalSupplyCapacity(params: {
   wars?: ActiveWar[];
   seaArmies?: SeaArmy[];
   movements?: ArmyMovement[];
+  battles?: ActiveBattle[];
   totalActiveTroops?: number;
   precomputedBlockadedIds?: Set<string>;
   precomputedOwnedProvs?: Territory[];
@@ -451,6 +479,7 @@ export function computeNationalSupplyCapacity(params: {
     wars = [],
     seaArmies = [],
     movements = [],
+    battles = [],
     totalActiveTroops,
     precomputedBlockadedIds,
     precomputedOwnedProvs,
@@ -541,6 +570,7 @@ export function computeNationalSupplyCapacity(params: {
           territories,
           movements,
           seaArmies,
+          battles,
         });
 
   const utilizationRatio =

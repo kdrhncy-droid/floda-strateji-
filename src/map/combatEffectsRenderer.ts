@@ -38,6 +38,8 @@ export interface CombatEffectRenderParams {
   graphicsQuality: GraphicsQualityOption;
   timelapseMode?: boolean;
   nowMs?: number;
+  theaterContext?: PlayerTheaterContext;
+  besiegedTerritories?: Territory[];
 }
 
 /** Deterministic 32-bit FNV-1a hash normalized to [0, 1). */
@@ -107,6 +109,8 @@ export function hasVisibleCombatEffects(params: {
   playerNationId: string;
   fogOfWarEnabled: boolean;
   visibleTerritoryIds: Set<string>;
+  theaterContext?: PlayerTheaterContext;
+  besiegedTerritories?: Territory[];
 }): boolean {
   const {
     transformK,
@@ -120,14 +124,16 @@ export function hasVisibleCombatEffects(params: {
     playerNationId,
     fogOfWarEnabled,
     visibleTerritoryIds,
+    theaterContext,
+    besiegedTerritories,
   } = params;
   if (timelapseMode || transformK < minCombatZoom) return false;
-  const hasAnySiege = Object.values(territories).some((t) => Boolean(t?.siege));
-  if (battles.length === 0 && navalBattles.length === 0 && !hasAnySiege) {
+  const siegeList = besiegedTerritories ?? Object.values(territories).filter((t) => Boolean(t?.siege));
+  if (battles.length === 0 && navalBattles.length === 0 && siegeList.length === 0) {
     return false;
   }
 
-  const theater = buildPlayerTheaterContext({
+  const theater = theaterContext ?? buildPlayerTheaterContext({
     territories,
     playerNationId,
     battles,
@@ -141,7 +147,7 @@ export function hasVisibleCombatEffects(params: {
     if (isNavalBattleVisibleToPlayer(nb, theater)) return true;
   }
   const battleTerritoryIds = new Set(battles.map((b) => b.territoryId));
-  for (const t of Object.values(territories)) {
+  for (const t of siegeList) {
     if (
       t?.siege &&
       isSiegeEffectVisible({
@@ -473,6 +479,8 @@ export function renderCombatEffectsLayer(
     graphicsQuality,
     timelapseMode = false,
     nowMs = Date.now(),
+    theaterContext,
+    besiegedTerritories,
   } = params;
 
   const counts: CombatEffectCounts = {
@@ -485,7 +493,7 @@ export function renderCombatEffectsLayer(
   const isLowQuality = graphicsQuality === 'LOW';
   const unitScale = computeMapUnitScale(transform.k);
   const cullPad = 60 * Math.max(1, unitScale);
-  const theater = buildPlayerTheaterContext({
+  const theater = theaterContext ?? buildPlayerTheaterContext({
     territories,
     playerNationId,
     battles,
@@ -533,7 +541,8 @@ export function renderCombatEffectsLayer(
   }
 
   // 2. City siege bombardments
-  for (const t of Object.values(territories)) {
+  const siegeTargets = besiegedTerritories ?? Object.values(territories);
+  for (const t of siegeTargets) {
     if (
       !t?.siege ||
       !isSiegeEffectVisible({

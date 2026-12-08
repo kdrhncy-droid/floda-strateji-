@@ -1,6 +1,9 @@
 import React from 'react';
-import type { BuildingType, GameModeId } from '../../types/game';
+import { ArrowLeft, Check, Hammer } from 'lucide-react';
+import type { BuildingType, GameModeId, Territory } from '../../types/game';
 import type { SpecialtyProductionOption } from '../../engine/empireAndArmyActions';
+import type { AffordableBatchBuildPlan } from '../../engine/constructionBatchHelper';
+import { calculateBuildingConstructionDays } from '../../engine/constructionDuration';
 import type {
   NationConstructionCapacity,
   NationEnergyProfile,
@@ -18,6 +21,7 @@ import {
   getTechTreeForMode,
   RESOURCE_INFO,
 } from '../../data/world2026Data';
+import { cleanProvinceName } from '../../utils/formatters';
 import { AoH3GlyphName, AoH3GlyphSvg, ResourceSvg } from '../illustrations/AoH3Illustrations';
 import { VisualEffectStrip } from '../common/VisualEffectChips';
 import { TechArtworkAsset } from './techArtwork';
@@ -355,3 +359,127 @@ export const LockedResourcesSection: React.FC<{
     </>
   );
 };
+
+export const ConstructionCityPickerToolbar: React.FC<{
+  plan?: AffordableBatchBuildPlan;
+  onBack: () => void;
+  onReview: () => void;
+}> = ({ plan, onBack, onReview }) => (
+  <div className="flex items-center justify-between gap-2 shrink-0">
+    <button
+      type="button"
+      data-testid="construction-back-btn"
+      onClick={onBack}
+      className="min-h-[34px] px-2.5 py-1 rounded-xl bg-[#1b1510] hover:bg-[#271e15] border border-[#caa15a]/40 text-xs font-bold text-[#f3ead7] inline-flex items-center gap-1.5 cursor-pointer"
+    >
+      <ArrowLeft className="w-3.5 h-3.5 text-[#e0b86e]" />
+      <span>Yapılara Dön</span>
+    </button>
+
+    {plan && plan.affordableCount > 0 && (
+      <button
+        type="button"
+        data-testid="construction-city-view-build-all-btn"
+        onClick={onReview}
+        className="min-h-[34px] px-2.5 py-1 rounded-xl bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:brightness-110 text-[11px] font-extrabold text-[#14100c] inline-flex items-center gap-1.5 shadow cursor-pointer"
+      >
+        <Hammer className="w-3.5 h-3.5 shrink-0" />
+        <span>
+          Toplu İnşa ({plan.affordableCount} Şehir · {plan.totalGoldCost.toLocaleString('tr-TR')}A)
+        </span>
+      </button>
+    )}
+  </div>
+);
+
+export const ConstructionBatchReviewForItem: React.FC<{
+  item: ConstructionCatalogItem;
+  plan: AffordableBatchBuildPlan;
+  territories: Record<string, Territory>;
+  durationMultiplier: number;
+  canExecute: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}> = ({
+  item,
+  plan,
+  territories,
+  durationMultiplier,
+  canExecute,
+  onCancel,
+  onConfirm,
+}) => {
+  const sampleDays = plan.affordableTerritoryIds.map((tid) => {
+    const t = territories[tid];
+    if (item.kind === 'SPECIALTY') return item.baseBuildDays;
+    const lvl = t?.buildings?.[item.buildingType] || 0;
+    return calculateBuildingConstructionDays(item.baseBuildDays, lvl, durationMultiplier);
+  });
+  const minDays = sampleDays.length > 0 ? Math.min(...sampleDays) : item.baseBuildDays;
+  const maxDays = sampleDays.length > 0 ? Math.max(...sampleDays) : item.baseBuildDays;
+  const durationLabel = minDays === maxDays ? `${minDays} gün` : `${minDays}–${maxDays} gün`;
+  const cityNames = plan.affordableTerritoryIds
+    .slice(0, 5)
+    .map((tid) => cleanProvinceName(territories[tid]?.name || tid));
+
+  return (
+    <div
+      data-testid="construction-batch-review"
+      className="rounded-xl border border-[#e0b86e]/65 bg-[#1b150e] p-2.5 space-y-2 text-[11px] text-[#e6dcc9] shrink-0 shadow-lg"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-display font-bold text-[#faf3e3]">
+          Toplu İnşa Onayı · {item.title}
+        </span>
+        <span className="font-mono-num text-[10.5px] font-bold text-[#e0b86e]">
+          {plan.affordableCount} Şehir
+        </span>
+      </div>
+
+      <div className="grid grid-cols-2 gap-1.5 font-mono-num text-[10.5px]">
+        <div className="rounded-lg bg-[#120e0a] border border-[#caa15a]/25 px-2 py-1">
+          <div className="text-[9.5px] font-sans text-[#b8a990]">Toplam bedel</div>
+          <div className="font-extrabold text-[#f3d285]">
+            {plan.totalGoldCost.toLocaleString('tr-TR')} A
+            {plan.totalLegacyCost > 0 ? ` · ${plan.totalLegacyCost.toLocaleString('tr-TR')} M` : ''}
+          </div>
+        </div>
+        <div className="rounded-lg bg-[#120e0a] border border-[#caa15a]/25 px-2 py-1">
+          <div className="text-[9.5px] font-sans text-[#b8a990]">İnşaat süresi</div>
+          <div className="font-extrabold text-[#f3ead7]">{durationLabel}</div>
+        </div>
+      </div>
+
+      {cityNames.length > 0 && (
+        <div className="text-[10px] text-[#c7b9a2] truncate">
+          Hedefler: {cityNames.join(', ')}
+          {plan.affordableTerritoryIds.length > cityNames.length
+            ? ` +${plan.affordableTerritoryIds.length - cityNames.length}`
+            : ''}
+        </div>
+      )}
+
+      <div className="flex items-center justify-end gap-1.5 pt-0.5">
+        <button
+          type="button"
+          data-testid="construction-batch-cancel"
+          onClick={onCancel}
+          className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#14100c] hover:bg-[#221b13] border border-[#caa15a]/30 text-[11px] font-bold text-[#d8cbb5] cursor-pointer"
+        >
+          Vazgeç
+        </button>
+        <button
+          type="button"
+          data-testid="construction-batch-confirm"
+          disabled={!canExecute || plan.affordableCount === 0}
+          onClick={onConfirm}
+          className="min-h-[32px] px-3 py-1 rounded-lg bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:brightness-110 disabled:opacity-50 text-[11px] font-extrabold text-[#14100c] inline-flex items-center gap-1 cursor-pointer"
+        >
+          <Check className="w-3.5 h-3.5" />
+          <span>Onayla ve Başlat</span>
+        </button>
+      </div>
+    </div>
+  );
+};
+

@@ -283,9 +283,9 @@ export function assignAutoMergeOrders(params: {
         ? Math.min(AI_FRONTLINE_STAY_BEHIND, Math.max(0, sourceTerritory.garrison || 0))
         : 0;
       const sendTroops = Math.max(0, Math.round((sourceTerritory.garrison || 0) - stayBehind));
-      if (sendTroops <= 0) continue;
+      if (sendTroops < 5) continue;
       const detachment = deductFromProvinceOwnArmy(sourceTerritory, sendTroops);
-      if (detachment.movedTroops <= 0) continue;
+      if (detachment.movedTroops < 5) continue;
 
       writeTerritory(detachment.updatedTerritory);
       const movement: ArmyMovement = {

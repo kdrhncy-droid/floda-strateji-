@@ -6,6 +6,7 @@ import {
   Territory,
 } from '../../types/game';
 import { getUnitCompositionTotal, scaleUnits } from '../core/unitHelpers';
+import { RETREAT_MIN_SURVIVORS } from '../core/armyRetreatHelpers';
 import { appendOwnArmyStackToTerritory, markBattleSurvivorsForRecovery } from '../core/separateArmiesHelpers';
 import { evaluateCampaignOutcome } from '../core/campaignOutcome';
 
@@ -156,7 +157,8 @@ export function executeTacticalOrderDomain(params: {
     const fallbackTerr = candidateIds
       .map((id) => territories[id])
       .find((candidate) => candidate?.ownerId === playerNationId);
-    if (survivingTroops > 0 && !fallbackTerr) {
+    const canWithdraw = survivingTroops >= RETREAT_MIN_SURVIVORS;
+    if (canWithdraw && !fallbackTerr) {
       return {
         toastMessage:
           'Dost eyalete güvenli geri çekilme yolu yok; muharebe devam ediyor.',
@@ -165,7 +167,7 @@ export function executeTacticalOrderDomain(params: {
 
     const updatedBattles = battles.filter((_, idx) => idx !== btlIdx);
     const updatedTerritories: Record<string, Territory> = { ...territories };
-    if (fallbackTerr && survivingTroops > 0) {
+    if (fallbackTerr && canWithdraw) {
       updatedTerritories[fallbackTerr.id] = appendOwnArmyStackToTerritory(fallbackTerr, {
         troops: survivingTroops, units: survivingUnits,
         recoverTargetTroops: Math.min(1000, isAttacker

@@ -299,7 +299,7 @@ export function initializeWorld2026(modeId: GameModeId): InitialWorldBundle {
             shipyard: 0,
             mint: 0,
             granary: 0,
-            armyHearth: 0,
+            armyHearth: isCapitalProvince && cf.id === '643' ? 2 : 0,
             capitalPalace: isCapitalProvince && isMajorPower ? 1 : 0,
             nationalMuseum: isCapitalProvince && isSuperPower ? 1 : 0,
             monument: isCapitalProvince ? 1 : 0,

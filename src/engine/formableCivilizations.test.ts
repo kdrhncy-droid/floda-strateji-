@@ -108,14 +108,23 @@ test('evaluateCivilizationFormation enforces required cities, unoccupied status,
   const azerbaijanEligibleIds = listFormableCivilizationsFor('031').map((c) => c.id);
   assert.ok(!azerbaijanEligibleIds.includes('civ_roman_empire'), 'Azerbaijan must not see Rome as a formable target');
   const ottoman1512 = FORMABLE_CIVILIZATIONS.find((c) => c.id === 'civ_ottoman_1512')!;
+  const ottoman1520 = FORMABLE_CIVILIZATIONS.find((c) => c.id === 'civ_ottoman_1520')!;
   const ottoman1700 = FORMABLE_CIVILIZATIONS.find((c) => c.id === 'civ_ottoman_1700')!;
   assert.ok(ottoman1512.requiredProvinces < ottoman1700.requiredProvinces);
   assert.ok((ottoman1512.requiredTerritoryIds?.length ?? 0) < (ottoman1700.requiredTerritoryIds?.length ?? 0));
   assert.equal(ottoman1512.capitalTerritoryId, '792_IST');
-  assert.equal(ottoman1512.newFlagCode, 'OT1');
+  assert.equal(ottoman1512.newFlagCode, 'OS3');
+  assert.equal(ottoman1520.newFlagCode, 'OS3');
   assert.equal(ottoman1700.newFlagCode, 'OT3');
+  const ottoEraCounts = FORMABLE_CIVILIZATIONS
+    .filter((c) => c.id.startsWith('civ_ottoman'))
+    .map((c) => resolveFormableHighlightTerritoryIds(c, territories).length);
+  assert.equal(
+    new Set(ottoEraCounts).size,
+    ottoEraCounts.length,
+    `Each Ottoman era formable must require a distinct historical province count (got ${ottoEraCounts.join(', ')})`
+  );
 
-  const ottoman1520 = FORMABLE_CIVILIZATIONS.find((c) => c.id === 'civ_ottoman_1520')!;
   const sparseEraTerritories = Object.fromEntries(
     Object.entries(territories).map(([id, territory]) => [
       id,

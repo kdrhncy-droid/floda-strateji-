@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { RESOURCE_INFO } from '../../../data/world2026Data';
 import { estimateProvinceEconomyInvestmentRoi } from '../../../engine/core/economyInvestmentRoi';
 import { calculateProvinceDevelopment } from '../../../engine/simulationEngine';
@@ -205,3 +205,253 @@ export const ProvinceEconomyInvestCard: React.FC<ProvinceEconomyInvestCardProps>
     </div>
   );
 };
+
+export interface ProvinceEconomyCityRow {
+  territory: Territory;
+  resMeta: (typeof RESOURCE_INFO)[keyof typeof RESOURCE_INFO];
+  dev: ReturnType<typeof calculateProvinceDevelopment>;
+  econInvest: ReturnType<typeof estimateProvinceEconomyInvestmentRoi>;
+}
+
+interface ProvinceEconomyCitiesListProps {
+  rows: ProvinceEconomyCityRow[];
+  playerNation: Nation;
+  onSelectTerritory: (id: string) => void;
+  onInvestInProvinceEconomy?: (territoryId?: string) => void;
+}
+
+export const ProvinceEconomyCitiesList: React.FC<ProvinceEconomyCitiesListProps> = ({
+  rows,
+  playerNation,
+  onSelectTerritory,
+  onInvestInProvinceEconomy,
+}) => {
+  const [sortMode, setSortMode] = useState<'DEV' | 'PAYBACK'>('DEV');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
+  const availLegacy = getNationLegacyPoints(playerNation);
+
+  const sortedRows = useMemo(() => {
+    if (sortMode === 'DEV') return rows;
+    return [...rows].sort((a, b) => {
+      const aInvestable = !a.territory.isOccupied && a.econInvest.remainingCap > 0 && a.econInvest.paybackDays > 0;
+      const bInvestable = !b.territory.isOccupied && b.econInvest.remainingCap > 0 && b.econInvest.paybackDays > 0;
+      if (aInvestable !== bInvestable) return aInvestable ? -1 : 1;
+      if (aInvestable && bInvestable && a.econInvest.paybackDays !== b.econInvest.paybackDays) {
+        return a.econInvest.paybackDays - b.econInvest.paybackDays;
+      }
+      return b.dev.developmentScore - a.dev.developmentScore;
+    });
+  }, [rows, sortMode]);
+
+  const rowById = useMemo(
+    () => new Map(rows.map((r) => [r.territory.id, r])),
+    [rows]
+  );
+
+  const validSelectedIds = useMemo(
+    () =>
+      selectedIds.filter((id) => {
+        const row = rowById.get(id);
+        return Boolean(row && !row.territory.isOccupied && row.econInvest.remainingCap > 0);
+      }),
+    [selectedIds, rowById]
+  );
+
+  const bulkSummary = useMemo(() => {
+    let totalGold = 0;
+    let totalLegacy = 0;
+    let totalGdpGain = 0;
+    let totalDailyGold = 0;
+    for (const id of validSelectedIds) {
+      const row = rowById.get(id);
+      if (!row) continue;
+      totalGold += row.econInvest.goldCost;
+      totalLegacy += row.econInvest.legacyCost;
+      totalGdpGain += row.econInvest.gainGdp;
+      totalDailyGold += row.econInvest.estimatedDailyGoldGain;
+    }
+    return {
+      totalGold,
+      totalLegacy,
+      totalGdpGain,
+      totalDailyGold,
+      canAfford:
+        validSelectedIds.length > 0 &&
+        playerNation.treasury >= totalGold &&
+        availLegacy >= totalLegacy,
+    };
+  }, [validSelectedIds, rowById, playerNation.treasury, availLegacy]);
+
+  const toggleSelect = (territoryId: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(territoryId)
+        ? prev.filter((id) => id !== territoryId)
+        : [...prev, territoryId]
+    );
+  };
+
+  return (
+    <div className="space-y-2" data-testid="eco-cities-panel">
+      <div className="flex items-center justify-between gap-2 bg-[#14100c] border border-[#caa15a]/30 rounded-xl px-2.5 py-1.5">
+        <span className="text-[10.5px] font-bold text-[#d8cbb5]">
+          Sıralama ({rows.length} Şehir)
+        </span>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            aria-pressed={sortMode === 'DEV'}
+            onClick={() => setSortMode('DEV')}
+            className={`px-2 py-1 rounded-lg text-[10px] font-bold cursor-pointer ${
+              sortMode === 'DEV'
+                ? 'bg-[#caa15a] text-[#14100c]'
+                : 'bg-[#1b1510] text-[#c5b79e] hover:text-white'
+            }`}
+          >
+            Gelişmişlik
+          </button>
+          <button
+            type="button"
+            data-testid="eco-cities-sort-payback"
+            aria-pressed={sortMode === 'PAYBACK'}
+            aria-label="Altın geri dönüş süresine göre sırala (Miras maliyeti hariç)"
+            onClick={() => setSortMode('PAYBACK')}
+            className={`px-2 py-1 rounded-lg text-[10px] font-bold cursor-pointer ${
+              sortMode === 'PAYBACK'
+                ? 'bg-[#caa15a] text-[#14100c]'
+                : 'bg-[#1b1510] text-[#c5b79e] hover:text-white'
+            }`}
+          >
+            En Hızlı Geri Dönüş
+          </button>
+        </div>
+      </div>
+
+      {validSelectedIds.length >= 2 && onInvestInProvinceEconomy && (
+        <div
+          data-testid="eco-bulk-investment-preview"
+          className="rounded-xl bg-[#1a140e] border border-[#e0b86e]/60 p-2.5 space-y-1.5 text-[11px]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-bold text-[#faf3e3]">
+              Toplu Yatırım ({validSelectedIds.length} Eyalet)
+            </span>
+            <span className="font-mono-num font-extrabold text-[#e0b86e]">
+              {bulkSummary.totalGold.toLocaleString('tr-TR')} A · {bulkSummary.totalLegacy} M
+            </span>
+          </div>
+          <div className="text-[10px] text-[#c5b79e]">
+            Tahmini +{bulkSummary.totalGdpGain} GSYİH (+{bulkSummary.totalDailyGold.toFixed(1)} A/g). Geri dönüş hesabı Miras maliyetini içermez.
+          </div>
+          <div className="flex items-center justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={() => setSelectedIds([])}
+              className="px-2 py-1 rounded-lg bg-[#14100c] border border-[#caa15a]/30 text-[10.5px] font-bold text-[#d8cbb5] cursor-pointer"
+            >
+              Temizle
+            </button>
+            <button
+              type="button"
+              data-testid="eco-bulk-investment-confirm"
+              disabled={!bulkSummary.canAfford}
+              onClick={() => {
+                if (!bulkSummary.canAfford) return;
+                sound.playCoin?.();
+                for (const tid of validSelectedIds) {
+                  onInvestInProvinceEconomy(tid);
+                }
+                setSelectedIds([]);
+              }}
+              className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-[#caa15a] to-[#e0b86e] disabled:opacity-50 text-[10.5px] font-extrabold text-[#14100c] cursor-pointer"
+            >
+              Seçililere Yatırım Yap
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-1.5 max-h-[420px] overflow-y-auto pr-0.5">
+        {sortedRows.map(({ territory, resMeta, dev, econInvest }) => {
+          const isMaxed = Boolean(territory.isOccupied) || econInvest.remainingCap <= 0;
+          const canAfford =
+            !isMaxed &&
+            playerNation.treasury >= econInvest.goldCost &&
+            availLegacy >= econInvest.legacyCost;
+          const checked = validSelectedIds.includes(territory.id);
+          return (
+            <div
+              key={territory.id}
+              data-testid={`eco-city-row-${territory.id}`}
+              data-payback-days={econInvest.paybackDays}
+              className="rounded-xl bg-[#17120d] border border-[#caa15a]/25 p-2 flex items-center justify-between gap-2"
+            >
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                {!isMaxed && onInvestInProvinceEconomy && (
+                  <input
+                    type="checkbox"
+                    aria-label={`${cleanProvinceName(territory.name)} toplu yatırım seçimi`}
+                    checked={checked}
+                    onChange={() => toggleSelect(territory.id)}
+                    className="w-4 h-4 accent-[#caa15a] shrink-0 cursor-pointer"
+                  />
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    sound.playSelectTerritory?.();
+                    onSelectTerritory(territory.id);
+                  }}
+                  className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+                >
+                  <ResourceIllustratedBadge
+                    resource={territory.resource}
+                    color={resMeta.color}
+                    sizeClass="w-8 h-8 rounded-lg shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-[#faf3e3] truncate">
+                      {cleanProvinceName(territory.name)}
+                    </div>
+                    <div className="text-[10px] font-mono-num text-[#b8a990] flex flex-wrap items-center gap-1.5">
+                      <span className="text-emerald-400 font-bold">+{dev.effectiveDailyGdp}A/g</span>
+                      <span>·</span>
+                      <span>
+                        {isMaxed
+                          ? 'Tavan'
+                          : econInvest.paybackDays > 0
+                          ? `~${econInvest.paybackDays}g`
+                          : '-'}
+                      </span>
+                    </div>
+                  </div>
+                </button>
+              </div>
+
+              {onInvestInProvinceEconomy && (
+                <button
+                  type="button"
+                  data-testid={`eco-city-invest-${territory.id}`}
+                  disabled={!canAfford}
+                  onClick={() => {
+                    if (!canAfford) return;
+                    sound.playCoin?.();
+                    onInvestInProvinceEconomy(territory.id);
+                  }}
+                  className={`min-h-[34px] px-2.5 py-1 rounded-lg text-[10.5px] font-extrabold font-mono-num shrink-0 transition-colors ${
+                    canAfford
+                      ? 'bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14100c] cursor-pointer'
+                      : 'bg-[#120e0a] border border-[#caa15a]/20 text-[#7c6f5c] cursor-not-allowed'
+                  }`}
+                >
+                  {isMaxed ? 'Tavan' : `${econInvest.goldCost}A · ${econInvest.legacyCost}M`}
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+

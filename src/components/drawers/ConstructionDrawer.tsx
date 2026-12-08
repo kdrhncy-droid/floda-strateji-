@@ -8,11 +8,6 @@ import {
   Star,
 } from 'lucide-react';
 import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
-import { ConstructionOfficeUpgradeCard } from './ConstructionOfficeUpgradeCard';
-import {
-  ConstructionBatchReviewForItem,
-  ConstructionCityPickerToolbar,
-} from './construction/ConstructionBatchReview';
 import { Territory } from '../../types/game';
 import { CommandDrawersProps } from './drawerTypes';
 import {
@@ -60,8 +55,10 @@ import {
   BUILDING_GLYPH_MAP,
   BuildingCardEffectFooter,
   CATEGORY_LABEL_MAP,
+  ConstructionBatchReviewForItem,
   ConstructionCatalogItem,
   ConstructionCategory,
+  ConstructionCityPickerToolbar,
   ConstructionTelemetryStrip,
   LockedResourcesSection,
 } from './ConstructionDrawerSubparts';
@@ -73,11 +70,12 @@ function getCityBeforeAfterGain(
   isMaxed: boolean,
 ): string {
   if (isMaxed) return 'Azami seviye';
+  if (!t || !nation) return '—';
   const building = item.kind === 'BUILDING' ? item.buildingType : item.option.buildingBoost;
   const extraBaseGdp = item.kind === 'SPECIALTY' ? item.option.gdpBonus : 0;
   const { before, after } = previewLocalBuildingImpact(t, nation, building, extraBaseGdp);
-  const formatMult = (value: number) => value.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return `Yerel üretim ${before.effectiveDailyGdp} → ${after.effectiveDailyGdp} · Bina çarpanı ${formatMult(before.buildingInvestmentMult)} → ${formatMult(after.buildingInvestmentMult)}`;
+  const formatMult = (value: number) => (value ?? 1).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `Yerel üretim ${before.effectiveDailyGdp ?? 0} → ${after.effectiveDailyGdp ?? 0} · Bina çarpanı ${formatMult(before.buildingInvestmentMult)} → ${formatMult(after.buildingInvestmentMult)}`;
 }
 
 export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
@@ -85,7 +83,6 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
   selectedTerritory,
   territories,
   onUpgradeBuilding,
-  onUpgradeConstructionOffice,
   onBatchUpgradeBuilding,
   onInvestSpecialtyProduction,
   activeConstructionSelection,
@@ -684,7 +681,6 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
         </div>
 
         <ConstructionTelemetryStrip cap={nationConstructionCap} energy={nationEnergyProfile} gameMode={gameMode} />
-        <ConstructionOfficeUpgradeCard nation={playerNation} onUpgrade={onUpgradeConstructionOffice} />
       </div>
 
       {viewMode === 'CATALOG' ? (
@@ -986,7 +982,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                             {item.requiredTechId ? `Gerekli teknoloji: ${getTechTreeForMode(gameMode).find((tech) => tech.id === item.requiredTechId)?.name || item.requiredTechId}. ` : ''}
                             Azami seviye {item.maxLevel} (Sv.3+ için dönem teknolojileri gerekir).
                           </p>
-                          <p><strong className="text-[#f3ead7]">Bakım: </strong>Her yeni seviye için {BUILDING_MAINTENANCE_GOLD_PER_LEVEL[item.buildingType].toLocaleString('tr-TR')} A/gün temel bakım; ülke çapındaki indirimler nihai gideri değiştirir.</p>
+                          <p><strong className="text-[#f3ead7]">Bakım: </strong>Her yeni seviye için {(BUILDING_MAINTENANCE_GOLD_PER_LEVEL[item.buildingType] ?? 0.5).toLocaleString('tr-TR')} A/gün temel bakım; ülke çapındaki indirimler nihai gideri değiştirir.</p>
                           {selectedTerritory?.ownerId === playerNation.id && (
                             <p><strong className="text-[#f3ead7]">{cleanProvinceName(selectedTerritory.name)} (tahmin): </strong>
                               {getCityBeforeAfterGain(item, selectedTerritory, playerNation, (selectedTerritory.buildings?.[item.buildingType] || 0) >= item.maxLevel)}. Bu üretim, net hazine geliri değildir; kurulabilirlik şehir seçiminde kontrol edilir.
@@ -1083,7 +1079,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
               className="space-y-1.5 flex-1 min-h-0 overflow-y-auto pr-0.5 pb-1"
             >
             <div data-testid="construction-cost-explanation" className="text-[10px] leading-snug text-[#c7b9a2] px-1 space-y-1">
-              <p>Tek seferlik bedel: altın (A), varsa miras puanı (M). İnşaat tamamlanınca her yeni seviye için temel bakım: <strong className="text-[#f3d285]">{BUILDING_MAINTENANCE_GOLD_PER_LEVEL[activeItem.kind === 'BUILDING' ? activeItem.buildingType : activeItem.option.buildingBoost].toLocaleString('tr-TR')} A/gün</strong>.</p>
+              <p>Tek seferlik bedel: altın (A), varsa miras puanı (M). İnşaat tamamlanınca her yeni seviye için temel bakım: <strong className="text-[#f3d285]">{(BUILDING_MAINTENANCE_GOLD_PER_LEVEL[activeItem.kind === 'BUILDING' ? activeItem.buildingType : activeItem.option.buildingBoost] ?? 0.5).toLocaleString('tr-TR')} A/gün</strong>.</p>
               <p>Süre, sırada bekleme hariçtir. Bu bakım indirim öncesidir; adliye, saray ve idare teknolojileri ülke giderini değiştirebilir. Yerel üretim tahmini net altın geliri değildir; vergi, asimilasyon ve diğer etkiler dahil değildir.</p>
             </div>
               {cityRows.length === 0 ? (

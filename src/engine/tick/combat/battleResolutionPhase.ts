@@ -42,41 +42,50 @@ function resolveAttackerVictory(
   const scaledAttUnits = scaleUnits(attUnits, survivors / Math.max(1, attTroops));
   let defLosses = initialDefLosses;
 
-  if (!isRebelBattle && btl.defenderId === target.ownerId && defTroops > 0) {
-    const reliefShare =
-      btl.defenderReliefOwnerId && btl.defenderReliefOwnerId !== target.ownerId
-        ? Math.min(1, (btl.defenderReliefInitialTroops || 0) / Math.max(1, defInitial))
-        : 0;
+  if (!isRebelBattle && defTroops > 0) {
+    const hasForeignRelief = Boolean(
+      btl.defenderReliefOwnerId &&
+        btl.defenderReliefOwnerId !== target.ownerId &&
+        (btl.defenderReliefInitialTroops || 0) > 0
+    );
+    const reliefShare = hasForeignRelief
+      ? Math.min(1, (btl.defenderReliefInitialTroops || 0) / Math.max(1, defInitial))
+      : 0;
     const localSurvivors = Math.max(0, defTroops - Math.round(defTroops * reliefShare));
-    const retreatDest = findRetreatDestination({
-      ownerId: btl.defenderId,
-      territories: ctx.nextTerritories,
-      nation: defenderNation,
-      battleTerritoryId: target.id,
-    });
+    const localOwnerId = target.ownerId;
+    const localNation = ctx.nextNations[localOwnerId] ?? defenderNation;
+    const retreatDest =
+      localSurvivors >= RETREAT_MIN_SURVIVORS
+        ? findRetreatDestination({
+            ownerId: localOwnerId,
+            territories: ctx.nextTerritories,
+            nation: localNation,
+            battleTerritoryId: target.id,
+          })
+        : null;
     // The battle province is being lost and must never be its own destination.
     const safeDest =
       retreatDest?.id === target.id
         ? findRetreatDestination({
-            ownerId: btl.defenderId,
+            ownerId: localOwnerId,
             territories: {
               ...ctx.nextTerritories,
               [target.id]: { ...target, isOccupied: true },
             },
-            nation: defenderNation,
+            nation: localNation,
             battleTerritoryId: target.id,
           })
         : retreatDest;
     const retreat =
-      safeDest && localSurvivors > 0
+      safeDest && localSurvivors >= RETREAT_MIN_SURVIVORS
         ? createRetreatMovement({
             beaten: {
-              ownerId: btl.defenderId,
+              ownerId: localOwnerId,
               troops: localSurvivors,
               units: scaleUnits(defUnits, localSurvivors / Math.max(1, defTroops)),
               originalTroops: Math.max(
                 localSurvivors,
-                defInitial - (btl.defenderReliefInitialTroops || 0)
+                defInitial - (hasForeignRelief ? btl.defenderReliefInitialTroops || 0 : 0)
               ),
             },
             destination: safeDest,
@@ -86,35 +95,41 @@ function resolveAttackerVictory(
           })
         : null;
     if (retreat) ctx.nextMovements.push(retreat);
-    else defLosses += localSurvivors; // trapped without a safe destination
+    else defLosses += localSurvivors; // below minimum retreat size (5) or trapped without destination
 
     const reliefSurvivors = defTroops - localSurvivors;
-    if (reliefSurvivors > 0 && btl.defenderReliefOwnerId) {
-      const reliefDest = findRetreatDestination({
-        ownerId: btl.defenderReliefOwnerId,
-        territories: ctx.nextTerritories,
-        nation: ctx.nextNations[btl.defenderReliefOwnerId],
-        battleTerritoryId: target.id,
-      });
+    if (reliefSurvivors > 0 && hasForeignRelief && btl.defenderReliefOwnerId) {
+      const reliefDest =
+        reliefSurvivors >= RETREAT_MIN_SURVIVORS
+          ? findRetreatDestination({
+              ownerId: btl.defenderReliefOwnerId,
+              territories: ctx.nextTerritories,
+              nation: ctx.nextNations[btl.defenderReliefOwnerId],
+              battleTerritoryId: target.id,
+            })
+          : null;
       const relief =
-        reliefDest &&
-        createRetreatMovement({
-          beaten: {
-            ownerId: btl.defenderReliefOwnerId,
-            troops: reliefSurvivors,
-            units: scaleUnits(defUnits, reliefSurvivors / Math.max(1, defTroops)),
-            originalTroops: Math.max(
-              reliefSurvivors,
-              btl.defenderReliefInitialTroops || 0
-            ),
-          },
-          destination: reliefDest,
-          fromTerritoryId: target.id,
-          id: `mv_retreat_relief_${nextTick}_${btl.id}`,
-          territories: ctx.nextTerritories,
-        });
+        reliefDest && reliefSurvivors >= RETREAT_MIN_SURVIVORS
+          ? createRetreatMovement({
+              beaten: {
+                ownerId: btl.defenderReliefOwnerId,
+                troops: reliefSurvivors,
+                units: scaleUnits(defUnits, reliefSurvivors / Math.max(1, defTroops)),
+                originalTroops: Math.max(
+                  reliefSurvivors,
+                  btl.defenderReliefInitialTroops || 0
+                ),
+              },
+              destination: reliefDest,
+              fromTerritoryId: target.id,
+              id: `mv_retreat_relief_${nextTick}_${btl.id}`,
+              territories: ctx.nextTerritories,
+            })
+          : null;
       if (relief) ctx.nextMovements.push(relief);
       else defLosses += reliefSurvivors;
+    } else if (reliefSurvivors > 0) {
+      defLosses += reliefSurvivors;
     }
   }
 
@@ -240,18 +255,26 @@ function resolveDefenderVictory(
       armor: Math.max(0, scaledDefUnits.armor - reliefUnits.armor),
       airDrone: Math.max(0, scaledDefUnits.airDrone - reliefUnits.airDrone),
     };
+    const keepStragglersLocal = reliefSurvivors > 0 && reliefSurvivors < RETREAT_MIN_SURVIVORS;
     const baseTerr = markBattleSurvivorsForRecovery(
       {
         ...target,
-        garrison: localSurvivors,
-        units: localUnits,
+        garrison: localSurvivors + (keepStragglersLocal ? reliefSurvivors : 0),
+        units: keepStragglersLocal
+          ? {
+              infantry: localUnits.infantry + reliefUnits.infantry,
+              armor: localUnits.armor + reliefUnits.armor,
+              airDrone: localUnits.airDrone + reliefUnits.airDrone,
+            }
+          : localUnits,
         castleWallHp: wallHp,
         siege: null,
       },
       Math.max(0, defInitial - (btl.defenderReliefInitialTroops || 0))
     );
     if (
-      reliefSurvivors > 0 &&
+      !keepStragglersLocal &&
+      reliefSurvivors >= RETREAT_MIN_SURVIVORS &&
       btl.defenderReliefOwnerId !== playerNationId &&
       btl.defenderReliefOwnerId !== baseTerr.ownerId
     ) {
@@ -264,7 +287,7 @@ function resolveDefenderVictory(
       });
     } else {
       const updatedTerr =
-        reliefSurvivors > 0
+        !keepStragglersLocal && reliefSurvivors >= RETREAT_MIN_SURVIVORS
           ? stationArmyInTerritory(
               baseTerr,
               btl.defenderReliefOwnerId,

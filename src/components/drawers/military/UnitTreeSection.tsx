@@ -12,6 +12,7 @@ import { calculateRecruitGoldCost } from "../../../engine/empireAndArmyActions";
 import { cleanProvinceName, formatTroopsShort } from "../../../utils/formatters";
 import { UnitEraArtworkThumb } from "../UnitEraArtworkThumb";
 import { AoH3GlyphSvg } from "../../illustrations/AoH3Illustrations";
+import { AoH3PaintedEmblem } from "../../common/AoH3PaintedEmblem";
 
 export interface UnitTreeSectionProps {
   playerNation: Nation;
@@ -273,16 +274,16 @@ export const UnitTreeSection: React.FC<UnitTreeSectionProps> = ({
                     </div>
 
                     <div className="flex items-center justify-between text-[9.5px] font-mono-num text-[#d8cbb5] bg-black/35 rounded-md px-1.5 py-0.5">
-                      <span className="inline-flex items-center gap-0.5">
-                        <AoH3GlyphSvg name="sword" className="w-2.5 h-2.5 text-amber-400 shrink-0" />
+                      <span className="inline-flex items-center gap-1">
+                        <AoH3PaintedEmblem id="stat_attack" size="2xs" />
                         {line.getAtk(gen.tier)}
                       </span>
-                      <span className="inline-flex items-center gap-0.5">
-                        <AoH3GlyphSvg name="shield" className="w-2.5 h-2.5 text-sky-400 shrink-0" />
+                      <span className="inline-flex items-center gap-1">
+                        <AoH3PaintedEmblem id="stat_defense" size="2xs" />
                         {line.getDef(gen.tier)}
                       </span>
-                      <span className="inline-flex items-center gap-0.5">
-                        <AoH3GlyphSvg name="speed" className="w-2.5 h-2.5 text-emerald-400 shrink-0" />
+                      <span className="inline-flex items-center gap-1">
+                        <AoH3PaintedEmblem id="stat_speed" size="2xs" />
                         {line.getSpd(gen.tier)}
                       </span>
                     </div>
@@ -362,16 +363,16 @@ export const UnitTreeSection: React.FC<UnitTreeSectionProps> = ({
                       {stats.counterBadge}
                     </div>
                     <div className="flex items-center gap-2.5 text-[9.5px] font-mono-num text-[#d8cbb5]">
-                      <span className="inline-flex items-center gap-0.5">
-                        <AoH3GlyphSvg name="sword" className="w-2.5 h-2.5 text-amber-400 shrink-0" />
+                      <span className="inline-flex items-center gap-1">
+                        <AoH3PaintedEmblem id="stat_attack" size="2xs" />
                         {stats.attack}
                       </span>
-                      <span className="inline-flex items-center gap-0.5">
-                        <AoH3GlyphSvg name="shield" className="w-2.5 h-2.5 text-sky-400 shrink-0" />
+                      <span className="inline-flex items-center gap-1">
+                        <AoH3PaintedEmblem id="stat_defense" size="2xs" />
                         {stats.defense}
                       </span>
-                      <span className="inline-flex items-center gap-0.5">
-                        <AoH3GlyphSvg name="speed" className="w-2.5 h-2.5 text-emerald-400 shrink-0" />
+                      <span className="inline-flex items-center gap-1">
+                        <AoH3PaintedEmblem id="stat_speed" size="2xs" />
                         {stats.speed}
                       </span>
                     </div>

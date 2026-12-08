@@ -1193,10 +1193,14 @@ export function resolveSuccessionChoiceDomain(params: {
     };
   }
 
-  const actualGoldCost = Math.min(pNat.treasury, Math.max(0, option.goldCost));
+  const goldCost = Math.max(0, option.goldCost);
+  const nextTreasury =
+    pNat.treasury < 0
+      ? Math.round(pNat.treasury - goldCost)
+      : Math.max(0, Math.round(pNat.treasury - Math.min(pNat.treasury, goldCost)));
   let updatedNation: Nation = {
     ...pNat,
-    treasury: Math.max(0, Math.round(pNat.treasury - actualGoldCost)),
+    treasury: nextTreasury,
     stability: Math.max(
       5,
       Math.min(100, Math.round((pNat.stability ?? 75) + option.stabilityDelta))

@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computeArmySupplyBarStatus } from './armySupplyStatus';
-import { drawArmyCounter } from './armyCounterRenderer';
+import {
+  computeArmySupplyBarStatus,
+  drawArmyCounter,
+} from './armyCounterRenderer';
 
 test('computeArmySupplyBarStatus returns full yellow bar when connected to supply', () => {
   const status = computeArmySupplyBarStatus(0, 5);

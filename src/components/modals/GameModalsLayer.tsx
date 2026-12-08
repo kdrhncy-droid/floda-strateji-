@@ -43,6 +43,7 @@ import { LegacyFullscreenModal } from './LegacyFullscreenModal';
 import { FullScreenTechTreeModal } from './FullScreenTechTreeModal';
 import { WorldRankingsModal } from './WorldRankingsModal';
 import { AoH3CouncilModal } from './AoH3CouncilModal';
+import { AiInterventionAndSanctionModal } from './diplomacy/AiInterventionAndSanctionModal';
 
 const CampaignOutcomeModal = lazy(() =>
   import('./CampaignOutcomeModal').then((m) => ({
@@ -566,6 +567,8 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
           onAccept={actions.acceptEnemyPeaceDictate}
         />
       )}
+
+      {inActiveCampaignView && <AiInterventionAndSanctionModal />}
     </>
   );
 };

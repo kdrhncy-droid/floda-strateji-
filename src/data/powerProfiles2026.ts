@@ -26,6 +26,7 @@
 export const REAL_GDP_2026: Record<string, number> = {
   USA: 30500,
   CHN: 19200,
+  RUS: 5200,
   DEU: 4900,
   JPN: 4400,
   IND: 4300,
@@ -34,7 +35,6 @@ export const REAL_GDP_2026: Record<string, number> = {
   ITA: 2500,
   CAN: 2300,
   BRA: 2300,
-  RUS: 2200,
   KOR: 1900,
   MEX: 1900,
   AUS: 1800,

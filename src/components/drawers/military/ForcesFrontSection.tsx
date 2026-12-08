@@ -95,15 +95,15 @@ export const ForcesFrontSection: React.FC<ForcesFrontSectionProps> = ({
               </div>
               <div className="text-[10.5px] text-[#b8a990] font-mono-num flex flex-wrap items-center gap-x-2">
                 <span className="inline-flex items-center gap-1">
-                  <AoH3GlyphSvg name="shield" className="w-2.5 h-2.5 text-[#e0b86e]" />
+                  <AoH3PaintedEmblem id="stat_defense" size="2xs" />
                   {allPlayerArmies.length} Garnizon
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <AoH3GlyphSvg name="anchor" className="w-2.5 h-2.5 text-sky-300" />
+                  <AoH3PaintedEmblem id="stat_anchor" size="2xs" />
                   {playerSeaArmies.length} Filo
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <AoH3GlyphSvg name="speed" className="w-2.5 h-2.5 text-emerald-300" />
+                  <AoH3PaintedEmblem id="stat_speed" size="2xs" />
                   {relevantMovements.length} Yürüyüş
                 </span>
               </div>

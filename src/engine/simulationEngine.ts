@@ -3,6 +3,7 @@ import {
   IDEOLOGIES,
 } from "../data/world2026Data";
 import {
+  ActiveBattle,
   ActiveWar,
   ArmyMovement,
   CampaignDifficulty,
@@ -27,6 +28,7 @@ import {
   computeNationLegacyBreakdown,
 } from "./civilizationLegacyEngine";
 import {
+  computeBattleAndSiegeTroops,
   computeNationalSupplyCapacity,
   NationalSupplyCapacityProfile,
 } from "./nationalSupplyEngine";
@@ -442,6 +444,7 @@ export function calculateNationEconomy(
     campaignDifficulty?: CampaignDifficulty;
     isPlayer?: boolean;
     navalFleets?: NavalFleet[];
+    battles?: ActiveBattle[];
   }
 ): NationEconomyBreakdown {
   const allHeldTerritories = Object.values(territories).filter(
@@ -600,9 +603,14 @@ export function calculateNationEconomy(
     }
   }
 
-  const totalTroops = totalGarrison + movingTroops + seaTroops + stationedTroops;
+  const battleAndSiegeTroops = computeBattleAndSiegeTroops(
+    nation.id,
+    territories,
+    options?.battles
+  );
+  const totalTroops = totalGarrison + movingTroops + seaTroops + stationedTroops + battleAndSiegeTroops;
   const effectiveUpkeepTroops =
-    effectiveUpkeepGarrison + movingTroops + seaTroops + stationedTroops;
+    effectiveUpkeepGarrison + movingTroops + seaTroops + stationedTroops + battleAndSiegeTroops;
 
   const unlockedTechs = nation.unlockedTechs || [];
   const enactedReforms = nation.enactedReforms || [];
@@ -842,6 +850,7 @@ export function calculateNationEconomy(
     wars,
     seaArmies,
     movements: activeMovements,
+    battles: options?.battles,
     totalActiveTroops: totalTroops,
     precomputedBlockadedIds: navalBlockadedSet,
     precomputedOwnedProvs: allHeldTerritories,

@@ -400,10 +400,10 @@
       "color": "#2E6F40",
       "ideology": "AUTHORITARIAN",
       "population": 144000,
-      "baseGdp": 227,
-      "treasury": 4100,
-      "manpower": 150000,
-      "garrison": 82000,
+      "baseGdp": 334,
+      "treasury": 5800,
+      "manpower": 220000,
+      "garrison": 115000,
       "resource": "DOGALGAZ"
     },
     "SAU": {

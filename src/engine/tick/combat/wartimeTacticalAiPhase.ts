@@ -1,5 +1,7 @@
-import { repairAiMarchRoutes } from '../../ai/repairMarchRoutes';
-import { redirectAiSiegeRelief } from '../../ai/redirectSiegeRelief';
+import {
+  redirectAiSiegeRelief,
+  repairAiMarchRoutes,
+} from '../../ai/armyConsolidation';
 import { evaluateWartimeAiOperations } from '../../aiAndRebellionEngine';
 import { evaluatePlayerAiCommander } from '../../playerAiCommander';
 import type { TickContext } from '../tickContext';

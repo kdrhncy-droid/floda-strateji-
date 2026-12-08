@@ -665,7 +665,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
 
   return (
     <div
-      className="peace-conference-overlay fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 [@media(max-height:540px)_and_(orientation:landscape)]:p-1 bg-black/82 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 [@media(max-height:540px)_and_(orientation:landscape)]:p-1 bg-black/82 backdrop-blur-sm"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -676,7 +676,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
         aria-modal="true"
         aria-labelledby="unified-war-modal-title"
         tabIndex={-1}
-        className="peace-conference-dialog w-full max-w-5xl max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] [@media(max-height:540px)_and_(orientation:landscape)]:max-w-none [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[calc(100dvh-0.5rem)] [@media(max-height:540px)_and_(orientation:landscape)]:h-[calc(100dvh-0.5rem)] [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#14110e] border border-[#caa15a]/50 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[#f3ead7]"
+        className="w-full max-w-5xl max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] [@media(max-height:540px)_and_(orientation:landscape)]:max-w-none [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[calc(100dvh-0.5rem)] [@media(max-height:540px)_and_(orientation:landscape)]:h-[calc(100dvh-0.5rem)] [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#14110e] border border-[#caa15a]/50 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[#f3ead7]"
       >
         {/* Top Header + Active War Switcher */}
         <div className="px-3.5 sm:px-5 py-2.5 sm:py-3 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 [@media(max-height:540px)_and_(orientation:landscape)]:flex-nowrap [@media(max-height:540px)_and_(orientation:landscape)]:gap-1.5 bg-[#17120d] border-b border-[#caa15a]/35 flex flex-wrap items-center justify-between gap-2 shrink-0">
@@ -742,8 +742,8 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
 
         {/* Live Power Balance & Territory-Only War Score Strip */}
         <div className="px-4 py-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-1 bg-[#1b1510] border-b border-[#caa15a]/25 space-y-1.5 shrink-0">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-bold text-[#e0b86e] inline-flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs [@media(max-height:540px)_and_(orientation:landscape)]:flex-nowrap [@media(max-height:540px)_and_(orientation:landscape)]:overflow-x-auto [@media(max-height:540px)_and_(orientation:landscape)]:text-[10.5px] [@media(max-height:540px)_and_(orientation:landscape)]:whitespace-nowrap">
+            <span className="font-bold text-[#e0b86e] inline-flex items-center gap-1.5 shrink-0">
               <AoH3GlyphSvg name="shield" className="w-3.5 h-3.5 shrink-0" />
               <span>
                 Bizim Cephe: {formatTroopsShort(ourTotalArmy)} Asker · Kayıp:{" "}
@@ -752,7 +752,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
             </span>
             <span
               data-testid="war-balance-score-badge"
-              className={`px-2.5 py-0.5 rounded-lg font-mono-num font-extrabold text-xs border ${
+              className={`px-2.5 py-0.5 rounded-lg font-mono-num font-extrabold text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[10.5px] [@media(max-height:540px)_and_(orientation:landscape)]:px-2 border shrink-0 ${
                 displayScore >= PEACE_TERRITORY_DEMAND_MIN_SCORE
                   ? "bg-emerald-950/80 border-emerald-500/60 text-emerald-200"
                   : displayScore > 0
@@ -764,9 +764,9 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
             >
               Toprak Skoru: {displayScore > 0 ? `+${displayScore}%` : `${displayScore}%`} · İşgal:{" "}
               {occupiedEnemyProvinces.length}/{claimableEnemyProvinces.length} Şehir
-              <span data-testid="peace-territory-score-requirement"> (Toprak Şartı: %{PEACE_TERRITORY_DEMAND_MIN_SCORE}+)</span>
+              <span data-testid="peace-territory-score-requirement" className="[@media(max-height:540px)_and_(orientation:landscape)]:hidden"> (Toprak Şartı: %{PEACE_TERRITORY_DEMAND_MIN_SCORE}+)</span>
             </span>
-            <span className="font-bold text-rose-300 inline-flex items-center gap-1.5">
+            <span className="font-bold text-rose-300 inline-flex items-center gap-1.5 shrink-0">
               <AoH3GlyphSvg name="sword" className="w-3.5 h-3.5 shrink-0" />
               <span>
                 Karşı Cephe: {formatTroopsShort(enemyTotalArmy)} Asker · Kayıp:{" "}
@@ -790,10 +790,10 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
             scrolling panes — left: cephe özeti + teklif/bütçe, right: harita + toprak seçimi + şartlar. */}
         <div
           data-testid="peace-conference-body"
-          className="peace-conference-body flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-5 flex flex-col gap-4 text-xs [@media(max-height:540px)_and_(orientation:landscape)]:grid [@media(max-height:540px)_and_(orientation:landscape)]:grid-cols-[minmax(0,46fr)_minmax(0,54fr)] [@media(max-height:540px)_and_(orientation:landscape)]:gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:p-2 [@media(max-height:540px)_and_(orientation:landscape)]:overflow-hidden"
+          className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-5 flex flex-col gap-4 text-xs [@media(max-height:540px)_and_(orientation:landscape)]:grid [@media(max-height:540px)_and_(orientation:landscape)]:grid-cols-[minmax(0,45fr)_minmax(0,55fr)] [@media(max-height:540px)_and_(orientation:landscape)]:grid-rows-[minmax(0,1fr)] [@media(max-height:540px)_and_(orientation:landscape)]:gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:p-2 [@media(max-height:540px)_and_(orientation:landscape)]:overflow-hidden"
         >
-          {/* Left pane: war overview + peace offer builder */}
-          <div className="peace-conference-pane flex flex-col gap-4 min-w-0 [@media(max-height:540px)_and_(orientation:landscape)]:min-h-0 [@media(max-height:540px)_and_(orientation:landscape)]:gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:overflow-y-auto [@media(max-height:540px)_and_(orientation:landscape)]:pr-0.5">
+          {/* Left pane: war overview + peace offer builder + coalitions */}
+          <div className="flex flex-col gap-4 min-w-0 [@media(max-height:540px)_and_(orientation:landscape)]:h-full [@media(max-height:540px)_and_(orientation:landscape)]:min-h-0 [@media(max-height:540px)_and_(orientation:landscape)]:gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:overflow-y-auto [@media(max-height:540px)_and_(orientation:landscape)]:overscroll-contain [@media(max-height:540px)_and_(orientation:landscape)]:pr-0.5">
           {/* 2a. AoH3 tarzı barış panosu: bayraklar, barış puanı, talep karoları */}
           <div className="p-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:p-2.5 rounded-2xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#1b1510] border border-[#caa15a]/40 space-y-3 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-2">
             {!isPlayerWarLeader && (
@@ -907,10 +907,118 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
             )}
 
           </div>
+
+          {/* 1. War Coalitions & Call Ally Bar (lives inside Left pane so landscape stays strictly 2-column!) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 [@media(max-height:540px)_and_(orientation:landscape)]:grid-cols-1 gap-3 [@media(max-height:540px)_and_(orientation:landscape)]:gap-2">
+            <div className="p-3 [@media(max-height:540px)_and_(orientation:landscape)]:p-2 rounded-xl bg-[#1b1510] border border-[#caa15a]/40 space-y-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-[#e0b86e] flex items-center gap-1.5">
+                  <AoH3GlyphSvg name="shield" className="w-3.5 h-3.5" />
+                  <span>Bizim Cephe &amp; Müttefikler ({playerSideIds.length})</span>
+                </span>
+                <span className="text-[11px] font-mono-num text-[#f3ead7]">
+                  Güç Oranı: %{ourPowerPct}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {playerSideIds.map((nId) => {
+                  const nat = nations[nId];
+                  if (!nat) return null;
+                  return (
+                    <div
+                      key={nId}
+                      className="px-2 py-1 rounded-lg bg-[#120e0b] border border-[#caa15a]/30 flex items-center gap-1.5"
+                    >
+                      <NationFlagCanvasBadge
+                        nationId={nat.id}
+                        flagCode={nat.flagCode}
+                        color={nat.color}
+                        width={18}
+                        height={12}
+                      />
+                      <span className="font-bold text-[#f3ead7] text-[11px]">
+                        {nat.name.replace(/\s*\((1440|2026)\)\s*$/, "")}
+                      </span>
+                      <span className="text-[10px] font-mono-num text-[#e0b86e]">
+                        {formatTroopsShort(armyByNation[nId] || 0)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {callableAllies.length > 0 && (
+                <div className="pt-1.5 border-t border-[#caa15a]/20 space-y-1.5">
+                  <div className="text-[11px] font-bold text-[#e0b86e] flex items-center gap-1">
+                    <AoH3GlyphSvg name="users" className="w-3.5 h-3.5" />
+                    <span>Savaşa Çağrılabilir Müttefikler ({callableAllies.length}):</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {callableAllies.map((ally) => (
+                      <button
+                        key={ally.id}
+                        type="button"
+                        onClick={() => onCallAllyToWar(war.id, ally.id)}
+                        className="px-2.5 py-1 rounded-lg bg-[#241c13] hover:bg-[#31261a] border border-[#caa15a]/50 text-[#f3ead7] text-[11px] font-bold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <NationFlagCanvasBadge
+                          nationId={ally.id}
+                          flagCode={ally.flagCode}
+                          color={ally.color}
+                          width={16}
+                          height={11}
+                        />
+                        <AoH3GlyphSvg name="horn" className="w-3 h-3 text-[#e0b86e]" />
+                        <span>{ally.name.replace(/\s*\((1440|2026)\)\s*$/, "")} Çağır</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="p-3 [@media(max-height:540px)_and_(orientation:landscape)]:p-2 rounded-xl bg-rose-950/20 border border-rose-500/35 space-y-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-rose-300 flex items-center gap-1.5">
+                  <AoH3GlyphSvg name="sword" className="w-3.5 h-3.5" />
+                  <span>Karşı Cephe &amp; Müttefikleri ({enemySideIds.length})</span>
+                </span>
+                <span className="text-[11px] font-mono-num text-rose-200">
+                  Güç Oranı: %{100 - ourPowerPct}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {enemySideIds.map((nId) => {
+                  const nat = nations[nId];
+                  if (!nat) return null;
+                  return (
+                    <div
+                      key={nId}
+                      className="px-2 py-1 rounded-lg bg-black/45 border border-rose-500/30 flex items-center gap-1.5"
+                    >
+                      <NationFlagCanvasBadge
+                        nationId={nat.id}
+                        flagCode={nat.flagCode}
+                        color={nat.color}
+                        width={18}
+                        height={12}
+                      />
+                      <span className="font-bold text-white text-[11px]">
+                        {nat.name.replace(/\s*\((1440|2026)\)\s*$/, "")}
+                      </span>
+                      <span className="text-[10px] font-mono-num text-rose-300">
+                        {formatTroopsShort(armyByNation[nId] || 0)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
           </div>
 
           {/* Right pane: theater map + territory picker + treaty clauses */}
-          <div className="peace-conference-pane flex flex-col gap-4 min-w-0 [@media(max-height:540px)_and_(orientation:landscape)]:min-h-0 [@media(max-height:540px)_and_(orientation:landscape)]:gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:overflow-y-auto [@media(max-height:540px)_and_(orientation:landscape)]:pl-0.5">
+          <div className="flex flex-col gap-4 min-w-0 [@media(max-height:540px)_and_(orientation:landscape)]:h-full [@media(max-height:540px)_and_(orientation:landscape)]:min-h-0 [@media(max-height:540px)_and_(orientation:landscape)]:gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:overflow-y-auto [@media(max-height:540px)_and_(orientation:landscape)]:overscroll-contain [@media(max-height:540px)_and_(orientation:landscape)]:pl-0.5">
           {/* 2b. Territory Demand & Treaty Clauses */}
           <div className="p-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:p-2.5 rounded-2xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#1b1510] border border-[#caa15a]/40 space-y-3 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-2">
             {/* Formable Civilization Border Preview Bar inside Peace Conference */}
@@ -1102,7 +1210,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 [@media(max-height:540px)_and_(orientation:landscape)]:grid-cols-2 [@media(max-height:540px)_and_(orientation:landscape)]:lg:grid-cols-3 gap-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:gap-1 max-h-52 [@media(max-height:540px)_and_(orientation:landscape)]:max-h-40 overflow-y-auto p-1.5 rounded-xl bg-[#0e0b08] border border-[#caa15a]/20">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 [@media(max-height:540px)_and_(orientation:landscape)]:grid-cols-2 [@media(max-height:540px)_and_(orientation:landscape)]:lg:grid-cols-3 gap-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:gap-1 max-h-52 [@media(max-height:540px)_and_(orientation:landscape)]:max-h-none [@media(max-height:540px)_and_(orientation:landscape)]:overflow-visible overflow-y-auto p-1.5 rounded-xl bg-[#0e0b08] border border-[#caa15a]/20">
                 {filteredProvinceEntries.map(
                   ({
                     territory,
@@ -1221,114 +1329,6 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
             </div>
 
           </div>
-          </div>
-
-          {/* 1. War Coalitions & Call Ally Bar */}
-          <div className="grid grid-cols-1 md:grid-cols-2 [@media(max-height:540px)_and_(orientation:landscape)]:grid-cols-1 gap-3 [@media(max-height:540px)_and_(orientation:landscape)]:gap-2">
-            <div className="p-3 [@media(max-height:540px)_and_(orientation:landscape)]:p-2 rounded-xl bg-[#1b1510] border border-[#caa15a]/40 space-y-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-[#e0b86e] flex items-center gap-1.5">
-                  <AoH3GlyphSvg name="shield" className="w-3.5 h-3.5" />
-                  <span>Bizim Cephe &amp; Müttefikler ({playerSideIds.length})</span>
-                </span>
-                <span className="text-[11px] font-mono-num text-[#f3ead7]">
-                  Güç Oranı: %{ourPowerPct}
-                </span>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {playerSideIds.map((nId) => {
-                  const nat = nations[nId];
-                  if (!nat) return null;
-                  return (
-                    <div
-                      key={nId}
-                      className="px-2 py-1 rounded-lg bg-[#120e0b] border border-[#caa15a]/30 flex items-center gap-1.5"
-                    >
-                      <NationFlagCanvasBadge
-                        nationId={nat.id}
-                        flagCode={nat.flagCode}
-                        color={nat.color}
-                        width={18}
-                        height={12}
-                      />
-                      <span className="font-bold text-[#f3ead7] text-[11px]">
-                        {nat.name.replace(/\s*\((1440|2026)\)\s*$/, "")}
-                      </span>
-                      <span className="text-[10px] font-mono-num text-[#e0b86e]">
-                        {formatTroopsShort(armyByNation[nId] || 0)}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {callableAllies.length > 0 && (
-                <div className="pt-1.5 border-t border-[#caa15a]/20 space-y-1.5">
-                  <div className="text-[11px] font-bold text-[#e0b86e] flex items-center gap-1">
-                    <AoH3GlyphSvg name="users" className="w-3.5 h-3.5" />
-                    <span>Savaşa Çağrılabilir Müttefikler ({callableAllies.length}):</span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {callableAllies.map((ally) => (
-                      <button
-                        key={ally.id}
-                        type="button"
-                        onClick={() => onCallAllyToWar(war.id, ally.id)}
-                        className="px-2.5 py-1 rounded-lg bg-[#241c13] hover:bg-[#31261a] border border-[#caa15a]/50 text-[#f3ead7] text-[11px] font-bold flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <NationFlagCanvasBadge
-                          nationId={ally.id}
-                          flagCode={ally.flagCode}
-                          color={ally.color}
-                          width={16}
-                          height={11}
-                        />
-                        <AoH3GlyphSvg name="horn" className="w-3 h-3 text-[#e0b86e]" />
-                        <span>{ally.name.replace(/\s*\((1440|2026)\)\s*$/, "")} Çağır</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="p-3 rounded-xl bg-rose-950/20 border border-rose-500/35 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-rose-300 flex items-center gap-1.5">
-                  <AoH3GlyphSvg name="sword" className="w-3.5 h-3.5" />
-                  <span>Karşı Cephe &amp; Müttefikleri ({enemySideIds.length})</span>
-                </span>
-                <span className="text-[11px] font-mono-num text-rose-200">
-                  Güç Oranı: %{100 - ourPowerPct}
-                </span>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {enemySideIds.map((nId) => {
-                  const nat = nations[nId];
-                  if (!nat) return null;
-                  return (
-                    <div
-                      key={nId}
-                      className="px-2 py-1 rounded-lg bg-black/45 border border-rose-500/30 flex items-center gap-1.5"
-                    >
-                      <NationFlagCanvasBadge
-                        nationId={nat.id}
-                        flagCode={nat.flagCode}
-                        color={nat.color}
-                        width={18}
-                        height={12}
-                      />
-                      <span className="font-bold text-white text-[11px]">
-                        {nat.name.replace(/\s*\((1440|2026)\)\s*$/, "")}
-                      </span>
-                      <span className="text-[10px] font-mono-num text-rose-300">
-                        {formatTroopsShort(armyByNation[nId] || 0)}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
           </div>
         </div>
 

@@ -1,25 +1,74 @@
-import type { ArmyMovement, ProvinceArmyStack, Territory, UnitComposition } from '../../types/game';
+import type { ProvinceArmyStack, Territory, UnitComposition } from '../../types/game';
 
-import { applyRegimentRecoveryDay } from '../core/armyRetreatHelpers';
+import {
+  RETREAT_MONTHLY_MANPOWER_PACE_MULT,
+  applyRegimentRecoveryDay,
+} from '../core/armyRetreatHelpers';
 import { fitUnitsToTargetTroops, getProvinceOwnArmies } from '../core/separateArmiesHelpers';
 import { addUnitCompositions } from '../core/unitHelpers';
+import { calculateNationEconomy } from '../simulationEngine';
 import type { TickContext } from './tickContext';
 
 /**
  * v1.7.0 — AoH3 İnsan Gücüyle Alay Toparlanması (daily pass)
  *
- * Retreating armies (in transit) and regrouping stacks stationed at home (`recoverTargetTroops`)
- * refill from the owner's Manpower pool every day until they reach 55–60% of their pre-battle
- * strength. A stack that marches out again simply keeps its current size (marker is dropped by
- * the movement deduction), so recovery never follows an army back to the front.
+ * Retreating stacks finish their march home first; only once stationed safely on
+ * friendly homeland provinces (`ownArmies`) do recovering stacks (`recoverTargetTroops`)
+ * slowly refill from the nation's monthly manpower rate and manpower pool up to 55–60%
+ * of their pre-battle strength.
  */
 export function runRegimentRecoveryPhase(ctx: TickContext): void {
   if (!ctx.dayWrapped) return;
 
   const manpowerSpentByNation = new Map<string, number>();
+  const dailyManpowerByNation = new Map<string, number>();
+  const dailyBudgetRemainingByNation = new Map<string, number>();
+
+  const ensureNationRates = (nationId: string): { dailyManpower: number; budgetRemaining: number } => {
+    let dailyMp = dailyManpowerByNation.get(nationId);
+    if (dailyMp === undefined) {
+      const nat = ctx.nextNations[nationId];
+      if (!nat || nat.isEliminated) {
+        dailyMp = 0;
+        dailyManpowerByNation.set(nationId, 0);
+        dailyBudgetRemainingByNation.set(nationId, 0);
+      } else {
+        const econ = calculateNationEconomy(
+          nat,
+          ctx.nextTerritories,
+          ctx.nextNations,
+          ctx.nextRelations,
+          ctx.nextMovements,
+          ctx.nextWars,
+          ctx.gameMode,
+          ctx.nextSeaArmies,
+          {
+            tick: ctx.nextTick,
+            campaignDifficulty: ctx.campaignDifficulty,
+            isPlayer: ctx.humanNationIdSet.has(nationId),
+            navalFleets: ctx.nextNavalFleets,
+          }
+        );
+        dailyMp = Math.max(0, econ.dailyManpower || 0);
+        dailyManpowerByNation.set(nationId, dailyMp);
+        const budget =
+          dailyMp > 0
+            ? Math.max(1, Math.round(dailyMp * RETREAT_MONTHLY_MANPOWER_PACE_MULT))
+            : Math.max(0, Math.floor((nat.manpower || 0) * 0.005));
+        dailyBudgetRemainingByNation.set(nationId, budget);
+      }
+    }
+    return {
+      dailyManpower: dailyMp,
+      budgetRemaining: dailyBudgetRemainingByNation.get(nationId) ?? 0,
+    };
+  };
+
   const spendManpower = (nationId: string, amount: number) => {
     if (amount <= 0) return;
     manpowerSpentByNation.set(nationId, (manpowerSpentByNation.get(nationId) ?? 0) + amount);
+    const curBudget = dailyBudgetRemainingByNation.get(nationId) ?? 0;
+    dailyBudgetRemainingByNation.set(nationId, Math.max(0, curBudget - amount));
   };
 
   // Each recovery sees only manpower not already consumed by earlier stacks.
@@ -30,33 +79,9 @@ export function runRegimentRecoveryPhase(ctx: TickContext): void {
     return { ...nation, manpower: remaining };
   };
 
-  // 1. Retreating stacks still on the road
-  const nextMovements: ArmyMovement[] = [];
-  let movementsChanged = false;
-  for (const mv of ctx.nextMovements) {
-    if (!mv.isRetreating || !mv.retreatRecoverTarget || mv.retreatRecoverTarget <= mv.troops) {
-      nextMovements.push(mv);
-      continue;
-    }
-    const res = applyRegimentRecoveryDay({
-      troops: mv.troops,
-      units: mv.units,
-      recoverTarget: mv.retreatRecoverTarget,
-      nation: availableNation(mv.ownerId),
-    });
-    if (!res.recovered) {
-      nextMovements.push(mv);
-      continue;
-    }
-    movementsChanged = true;
-    spendManpower(mv.ownerId, res.consumedManpower);
-    nextMovements.push({ ...mv, troops: res.troops, units: res.units });
-  }
-  if (movementsChanged) ctx.nextMovements = nextMovements;
-
-  // Do not refill a stack that is still engaged, besieged, or rebel-held.
+  // Do not refill a stack while still marching, engaged, besieged, or rebel-held.
   const battleTerritories = new Set(ctx.nextBattles.map((b) => b.territoryId));
-  // 2. Regrouping stacks stationed in own provinces
+  // Regrouping stacks stationed safely on homeland/friendly owned provinces
   for (const terr of Object.values(ctx.nextTerritories)) {
     if (!terr || terr.siege || terr.rebelHeld || battleTerritories.has(terr.id) || !Array.isArray(terr.ownArmies) || terr.ownArmies.length === 0) continue;
     if (!terr.ownArmies.some((st) => (st.recoverTargetTroops ?? 0) > st.troops)) continue;
@@ -66,21 +91,27 @@ export function runRegimentRecoveryPhase(ctx: TickContext): void {
     const nextStacks: ProvinceArmyStack[] = getProvinceOwnArmies(terr).map((st) => {
       const target = st.recoverTargetTroops ?? 0;
       if (target <= st.troops) return st;
+      const { dailyManpower, budgetRemaining } = ensureNationRates(terr.ownerId);
       const res = applyRegimentRecoveryDay({
         troops: st.troops,
         units: st.units,
         recoverTarget: target,
         nation: availableNation(terr.ownerId),
+        dailyManpower,
+        dailyBudgetRemaining: budgetRemaining,
       });
       if (!res.recovered) return st;
       changed = true;
       spendManpower(terr.ownerId, res.consumedManpower);
       const reached = res.troops >= target;
       if (reached) anyReached = true;
-      const { recoverTargetTroops: _drop, ...rest } = st;
+      const { recoverTargetTroops: _drop, name: prevName, ...rest } = st;
       void _drop;
+      const keepName =
+        prevName && !(reached && prevName === 'Ricat Alayı') ? prevName : undefined;
       return {
         ...rest,
+        ...(keepName ? { name: keepName } : {}),
         troops: res.troops,
         units: fitUnitsToTargetTroops(res.units, res.troops),
         ...(reached ? {} : { recoverTargetTroops: target }),
@@ -107,7 +138,7 @@ export function runRegimentRecoveryPhase(ctx: TickContext): void {
     }
   }
 
-  // 3. Deduct the consumed manpower once per nation
+  // Deduct the consumed manpower once per nation
   for (const [nationId, spent] of manpowerSpentByNation) {
     const nat = ctx.nextNations[nationId];
     if (!nat) continue;
