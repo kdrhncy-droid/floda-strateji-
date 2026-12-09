@@ -160,18 +160,20 @@ export const POWER_SCORE_WEIGHTS = {
   provinceInvestment: 1.4,
   /** Ulusal kurum kademesi (6 kalıcı kurum) başına puan. */
   nationalInvestment: 42,
-  /** Bina seviyesi başına puan. */
-  buildings: 4,
+  /** Bina seviyesi başına puan (40 seviye sonrası azalan verim). */
+  buildings: 3.6,
+  /** Nüfus (karekök ölçekli demografik güç katkısı). */
+  population: 5,
   /** Ordu: asker/155 + insan gücü/1600 + alay limiti×1,8 çarpanı. */
-  army: 0.58,
+  army: 0.56,
   /** Teknoloji: seviye, açılan teknoloji, aylık araştırma, avantaj kademeleri. */
   tech: 0.78,
   /** Medeniyet mirası kademeleri, aylık miras geliri ve reformlar. */
-  legacy: 0.58,
+  legacy: 0.56,
   /** Prestij (kısmi: prestij hâlâ eyalet/bina sayısından beslenir). */
-  prestige: 0.15,
+  prestige: 0.14,
   /** Başkent kademesi + sönümlemeli eyalet sayısı çarpanı. */
-  capital: 0.7,
+  capital: 0.65,
 } as const;
 
 /**
@@ -192,6 +194,7 @@ export function computeWorldPowerRankings(
       effectiveProvs: number;
       army: number;
       gdp: number;
+      population: number;
       totalBuildings: number;
       scienceBuildingLevels: number;
       economyBuildingLevels: number;
@@ -207,6 +210,7 @@ export function computeWorldPowerRankings(
         effectiveProvs: 0,
         army: 0,
         gdp: 0,
+        population: 0,
         totalBuildings: 0,
         scienceBuildingLevels: 0,
         economyBuildingLevels: 0,
@@ -224,8 +228,9 @@ export function computeWorldPowerRankings(
     if (!t) continue;
     const prev = ensureStat(t.ownerId);
     prev.ownedCount += 1;
-    prev.effectiveProvs += t.isDenseSubDistrict ? 0.15 : 1;
+    prev.effectiveProvs += t.isDenseSubDistrict ? 0.05 : 1;
     prev.army += t.garrison || 0;
+    prev.population += Math.max(0, t.population || 0);
     const facLvl = t.buildings.factory || 0;
     const facGdpBoost =
       facLvl <= 2 ? facLvl * 0.16 : 0.32 + (facLvl - 2) * 0.055;
@@ -320,6 +325,7 @@ export function computeWorldPowerRankings(
         effectiveProvs: 0,
         army: 0,
         gdp: 0,
+        population: 0,
         totalBuildings: 0,
         scienceBuildingLevels: 0,
         economyBuildingLevels: 0,
@@ -407,9 +413,17 @@ export function computeWorldPowerRankings(
       const investmentScore = Math.round(
         totalNationalInvestmentTiers * POWER_SCORE_WEIGHTS.nationalInvestment
       );
-      // 3. Constructed Infrastructure (all building levels built across provinces)
+      // 3. Constructed Infrastructure (diminishing returns beyond 40 total levels prevents cheap spam inflation)
+      const dampedBuildings =
+        Math.min(40, st.totalBuildings) +
+        Math.sqrt(Math.max(0, st.totalBuildings - 40)) * 6.8;
       const buildingsScore = Math.round(
-        st.totalBuildings * POWER_SCORE_WEIGHTS.buildings
+        dampedBuildings * POWER_SCORE_WEIGHTS.buildings
+      );
+      // 3b. Demographic Power (square-root scaled population pillar)
+      const populationScore = Math.round(
+        Math.sqrt(Math.max(0, st.population) / 1_000_000) *
+          POWER_SCORE_WEIGHTS.population
       );
       // 4. Standing Army, Reserve Manpower & Regiment Limit
       const armyScore = Math.round(
@@ -449,6 +463,7 @@ export function computeWorldPowerRankings(
         economyScore +
         investmentScore +
         buildingsScore +
+        populationScore +
         armyScore +
         techScore +
         legacyScore +

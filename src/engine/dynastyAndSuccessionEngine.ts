@@ -259,7 +259,7 @@ function makeProceduralRulerCandidate(params: {
         : undefined;
     if (modernPreset) {
       name = modernPreset.name;
-      title = elective ? modernPreset.title : pool.republicTitle;
+      title = modernPreset.title;
     } else {
       name = `${given} ${surname}`;
       title =

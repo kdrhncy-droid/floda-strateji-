@@ -38,6 +38,7 @@ import { AoH3GlyphSvg } from "../illustrations/AoH3Illustrations";
 import { PEACE_ARMY_CAP_COST } from "../../engine/actions/peaceBudgetCalculator";
 import { PeaceTheaterMap } from "./PeaceTheaterMap";
 import { AoH3PeaceTreatyBoard } from "./diplomacy/AoH3PeaceTreatyBoard";
+import { LiveMapPeaceDock } from "./diplomacy/LiveMapPeaceDock";
 
 export interface UnifiedWarAndPeaceModalProps {
   war: ActiveWar;
@@ -57,25 +58,16 @@ export interface UnifiedWarAndPeaceModalProps {
   onCallAllyToWar: (warId: string, allyNationId: string) => void;
   onResolvePeaceConference: (request: PeaceConferenceRequest) => void;
   onClose: () => void;
+  liveMapMode?: boolean;
+  externalSelectedIds?: string[];
+  onExternalSelectedIdsChange?: (ids: string[]) => void;
+  onToggleLiveMapMode?: (live: boolean) => void;
 }
 
 export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = ({
-  war,
-  playerWars,
-  playerNationId,
-  nations,
-  territories,
-  features = [],
-  relations,
-  movements,
-  battles = [],
-  seaArmies = [],
-  tick,
-  gameMode,
-  onSelectWar,
-  onCallAllyToWar,
-  onResolvePeaceConference,
-  onClose,
+  war, playerWars, playerNationId, nations, territories, features = [], relations, movements,
+  battles = [], seaArmies = [], tick, gameMode, onSelectWar, onCallAllyToWar, onResolvePeaceConference, onClose,
+  liveMapMode = false, externalSelectedIds, onExternalSelectedIdsChange, onToggleLiveMapMode,
 }) => {
   const dialogRef = useAccessibleDialog(Boolean(war), onClose);
 
@@ -137,8 +129,13 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
     [territories, playerNationId]
   );
 
-  // Start clean so player chooses either hand-picked provinces or clicks "Öner"
-  const [selectedTerritoryIds, setSelectedTerritoryIds] = useState<string[]>([]);
+  const [internalSelectedIds, setInternalSelectedIds] = useState<string[]>([]);
+  const selectedTerritoryIds = externalSelectedIds ?? internalSelectedIds;
+  const setSelectedTerritoryIds = (next: string[] | ((prev: string[]) => string[])) => {
+    const resolved = typeof next === "function" ? next(selectedTerritoryIds) : next;
+    if (onExternalSelectedIdsChange) onExternalSelectedIdsChange(resolved);
+    else setInternalSelectedIds(resolved);
+  };
   // Default FALSE so conquering alongside an ally never silently hands everything to the ally
   const [grantAllyOccupationsToAllies, setGrantAllyOccupationsToAllies] =
     useState<boolean>(false);
@@ -520,6 +517,13 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
   const isOverBudget =
     !unconditionalFullAnnexSelected && totalSpentPoints > availableBudget;
   const hasTerritoryDemand = validSelectedIds.length > 0;
+  const hasAnyDemand =
+    hasTerritoryDemand ||
+    demandVassal ||
+    demandTribute ||
+    demandReparations ||
+    demandArmyCap ||
+    unconditionalFullAnnexSelected;
   const canSignDemands =
     totalSpentPoints > 0 &&
     !isOverBudget &&
@@ -660,12 +664,16 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
   };
 
   if (!playerNation || !enemyNation) return null;
-
   const displayScore = warBalanceScore;
+  if (liveMapMode) {
+    const costMap = Object.fromEntries(provinceEntries.map((p) => [p.territory.id, p.pointCost]));
+    const submitDemands = () => onResolvePeaceConference({ warId: war.id, mode: "PEACE_DEMANDS", demandedTerritoryIds: validSelectedIds, recipientByTerritoryId, grantAllyOccupationsToAllies, demandVassal: demandVassal && !isFullAnnexSelected, demandTribute, demandReparations, demandArmyCap: demandArmyCap && !isFullAnnexSelected, fullAnnexation: unconditionalFullAnnexSelected });
+    return <LiveMapPeaceDock war={war} playerWars={playerWars} playerNation={playerNation} enemyNation={enemyNation} territories={territories} warBalanceScore={warBalanceScore} effectivePeaceScore={effectivePeaceScore} availableBudget={availableBudget} maxBudgetCapacity={maxBudgetCapacity} spentPoints={totalSpentPoints} canDemandTerritory={canDemandTerritory} isOverBudget={isOverBudget} selectedTerritoryIds={validSelectedIds} provinceCostById={costMap} provincePointCost={rawTerritoryCost} projectedAE={peaceAE.projectedTotal} triggersCoalition={peaceAE.triggersCoalition} remainingProvincesCount={remainingProvincesCount} canFullAnnexUnconditionally={canFullAnnexUnconditionally} unconditionalFullAnnexSelected={unconditionalFullAnnexSelected} isPlayerWarLeader={isPlayerWarLeader} hasAnyDemand={hasAnyDemand} hasTerritoryDemand={hasTerritoryDemand} demandVassal={demandVassal} demandTribute={demandTribute} demandReparations={demandReparations} demandArmyCap={demandArmyCap} occupiedCount={occupiedEnemyProvinces.length} claimableCount={claimableEnemyProvinces.length} onSelectWar={onSelectWar} onToggleProvince={toggleProvinceDemand} onSuggestProvinces={handleSuggestNearest} onSelectOccupied={selectPlayerOccupied} onClearProvinces={() => setSelectedTerritoryIds([])} onToggleFullAnnex={selectFullAnnexation} onToggleVassal={() => setDemandVassal((v) => !v)} onToggleTribute={() => setDemandTribute((v) => !v)} onToggleReparations={() => setDemandReparations((v) => !v)} onToggleArmyCap={() => setDemandArmyCap((v) => !v)} onSubmitDemands={submitDemands} onResolvePeaceConference={onResolvePeaceConference} onExpandFullView={() => onToggleLiveMapMode?.(false)} onClose={onClose} />;
+  }
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 [@media(max-height:540px)_and_(orientation:landscape)]:p-1 bg-black/82 backdrop-blur-sm"
+      className="peace-conference-overlay fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 [@media(max-height:540px)_and_(orientation:landscape)]:p-1 bg-black/82 backdrop-blur-sm"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -676,7 +684,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
         aria-modal="true"
         aria-labelledby="unified-war-modal-title"
         tabIndex={-1}
-        className="w-full max-w-5xl max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] [@media(max-height:540px)_and_(orientation:landscape)]:max-w-none [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[calc(100dvh-0.5rem)] [@media(max-height:540px)_and_(orientation:landscape)]:h-[calc(100dvh-0.5rem)] [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#14110e] border border-[#caa15a]/50 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[#f3ead7]"
+        className="peace-conference-dialog w-full max-w-5xl max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] [@media(max-height:540px)_and_(orientation:landscape)]:max-w-none [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[calc(100dvh-0.5rem)] [@media(max-height:540px)_and_(orientation:landscape)]:h-[calc(100dvh-0.5rem)] [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#14110e] border border-[#caa15a]/50 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[#f3ead7]"
       >
         {/* Top Header + Active War Switcher */}
         <div className="px-3.5 sm:px-5 py-2.5 sm:py-3 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 [@media(max-height:540px)_and_(orientation:landscape)]:flex-nowrap [@media(max-height:540px)_and_(orientation:landscape)]:gap-1.5 bg-[#17120d] border-b border-[#caa15a]/35 flex flex-wrap items-center justify-between gap-2 shrink-0">
@@ -729,6 +737,11 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                 ))}
               </select>
             )}
+            {onToggleLiveMapMode && (
+              <button type="button" data-testid="peace-switch-live-map-btn" onClick={() => { sound.playClick(); onToggleLiveMapMode(true); }} className="shrink-0 px-2.5 py-1.5 rounded-xl bg-[#271e12] hover:bg-[#352919] border border-[#caa15a]/50 text-[11px] font-bold text-[#f0cf88] cursor-pointer whitespace-nowrap">
+                Haritadan Seç
+              </button>
+            )}
             <button
               type="button"
               onClick={onClose}
@@ -764,7 +777,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
             >
               Toprak Skoru: {displayScore > 0 ? `+${displayScore}%` : `${displayScore}%`} · İşgal:{" "}
               {occupiedEnemyProvinces.length}/{claimableEnemyProvinces.length} Şehir
-              <span data-testid="peace-territory-score-requirement" className="[@media(max-height:540px)_and_(orientation:landscape)]:hidden"> (Toprak Şartı: %{PEACE_TERRITORY_DEMAND_MIN_SCORE}+)</span>
+              <span data-testid="peace-territory-score-requirement"> (Toprak Şartı: %{PEACE_TERRITORY_DEMAND_MIN_SCORE}+)</span>
             </span>
             <span className="font-bold text-rose-300 inline-flex items-center gap-1.5 shrink-0">
               <AoH3GlyphSvg name="sword" className="w-3.5 h-3.5 shrink-0" />
@@ -790,10 +803,10 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
             scrolling panes — left: cephe özeti + teklif/bütçe, right: harita + toprak seçimi + şartlar. */}
         <div
           data-testid="peace-conference-body"
-          className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-5 flex flex-col gap-4 text-xs [@media(max-height:540px)_and_(orientation:landscape)]:grid [@media(max-height:540px)_and_(orientation:landscape)]:grid-cols-[minmax(0,45fr)_minmax(0,55fr)] [@media(max-height:540px)_and_(orientation:landscape)]:grid-rows-[minmax(0,1fr)] [@media(max-height:540px)_and_(orientation:landscape)]:gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:p-2 [@media(max-height:540px)_and_(orientation:landscape)]:overflow-hidden"
+          className="peace-conference-body flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-5 flex flex-col gap-4 text-xs [@media(max-height:540px)_and_(orientation:landscape)]:grid [@media(max-height:540px)_and_(orientation:landscape)]:grid-cols-[minmax(0,46fr)_minmax(0,54fr)] [@media(max-height:540px)_and_(orientation:landscape)]:grid-rows-[minmax(0,1fr)] [@media(max-height:540px)_and_(orientation:landscape)]:gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:p-2 [@media(max-height:540px)_and_(orientation:landscape)]:overflow-hidden"
         >
           {/* Left pane: war overview + peace offer builder + coalitions */}
-          <div className="flex flex-col gap-4 min-w-0 [@media(max-height:540px)_and_(orientation:landscape)]:h-full [@media(max-height:540px)_and_(orientation:landscape)]:min-h-0 [@media(max-height:540px)_and_(orientation:landscape)]:gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:overflow-y-auto [@media(max-height:540px)_and_(orientation:landscape)]:overscroll-contain [@media(max-height:540px)_and_(orientation:landscape)]:pr-0.5">
+          <div className="peace-conference-pane flex flex-col gap-4 min-w-0 [@media(max-height:540px)_and_(orientation:landscape)]:h-full [@media(max-height:540px)_and_(orientation:landscape)]:min-h-0 [@media(max-height:540px)_and_(orientation:landscape)]:gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:overflow-y-auto [@media(max-height:540px)_and_(orientation:landscape)]:overscroll-contain [@media(max-height:540px)_and_(orientation:landscape)]:pr-0.5">
           {/* 2a. AoH3 tarzı barış panosu: bayraklar, barış puanı, talep karoları */}
           <div className="p-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:p-2.5 rounded-2xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#1b1510] border border-[#caa15a]/40 space-y-3 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-2">
             {!isPlayerWarLeader && (
@@ -1018,7 +1031,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
           </div>
 
           {/* Right pane: theater map + territory picker + treaty clauses */}
-          <div className="flex flex-col gap-4 min-w-0 [@media(max-height:540px)_and_(orientation:landscape)]:h-full [@media(max-height:540px)_and_(orientation:landscape)]:min-h-0 [@media(max-height:540px)_and_(orientation:landscape)]:gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:overflow-y-auto [@media(max-height:540px)_and_(orientation:landscape)]:overscroll-contain [@media(max-height:540px)_and_(orientation:landscape)]:pl-0.5">
+          <div className="peace-conference-pane flex flex-col gap-4 min-w-0 [@media(max-height:540px)_and_(orientation:landscape)]:h-full [@media(max-height:540px)_and_(orientation:landscape)]:min-h-0 [@media(max-height:540px)_and_(orientation:landscape)]:gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:overflow-y-auto [@media(max-height:540px)_and_(orientation:landscape)]:overscroll-contain [@media(max-height:540px)_and_(orientation:landscape)]:pl-0.5">
           {/* 2b. Territory Demand & Treaty Clauses */}
           <div className="p-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:p-2.5 rounded-2xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#1b1510] border border-[#caa15a]/40 space-y-3 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-2">
             {/* Formable Civilization Border Preview Bar inside Peace Conference */}
@@ -1210,7 +1223,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 [@media(max-height:540px)_and_(orientation:landscape)]:grid-cols-2 [@media(max-height:540px)_and_(orientation:landscape)]:lg:grid-cols-3 gap-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:gap-1 max-h-52 [@media(max-height:540px)_and_(orientation:landscape)]:max-h-none [@media(max-height:540px)_and_(orientation:landscape)]:overflow-visible overflow-y-auto p-1.5 rounded-xl bg-[#0e0b08] border border-[#caa15a]/20">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 [@media(max-height:540px)_and_(orientation:landscape)]:grid-cols-2 [@media(max-height:540px)_and_(orientation:landscape)]:lg:grid-cols-3 gap-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:gap-1 max-h-52 [@media(max-height:540px)_and_(orientation:landscape)]:max-h-40 overflow-y-auto p-1.5 rounded-xl bg-[#0e0b08] border border-[#caa15a]/20">
                 {filteredProvinceEntries.map(
                   ({
                     territory,
@@ -1334,7 +1347,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
 
         {/* Bottom Unified Action Bar: Peace Demand / White Peace / Surrender */}
         <div className="px-3.5 sm:px-5 py-3 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:flex-nowrap bg-[#17120d] border-t border-[#caa15a]/35 flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <div data-testid="peace-action-scroll" role="group" aria-label="Barış işlemleri; yatay kaydırılabilir" tabIndex={0} className="flex flex-wrap items-center gap-2 min-w-0 [@media(max-height:540px)_and_(orientation:landscape)]:w-full [@media(max-height:540px)_and_(orientation:landscape)]:flex-nowrap [@media(max-height:540px)_and_(orientation:landscape)]:overflow-x-auto [@media(max-height:540px)_and_(orientation:landscape)]:overscroll-x-contain">
+          <div data-testid="peace-action-scroll" role="group" aria-label="Barış işlemleri; yatay kaydırılabilir" tabIndex={0} className="flex flex-wrap items-center gap-2 min-w-0 [@media(max-height:540px)_and_(orientation:landscape)]:flex-1 [@media(max-height:540px)_and_(orientation:landscape)]:flex-nowrap [@media(max-height:540px)_and_(orientation:landscape)]:overflow-x-auto [@media(max-height:540px)_and_(orientation:landscape)]:overscroll-x-contain">
             <button
               type="button"
               data-testid="peace-sign-demands-btn"
@@ -1445,8 +1458,9 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
 
           <button
             type="button"
+            data-testid="peace-return-map-btn"
             onClick={onClose}
-            className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#120e0b] hover:bg-[#1e1813] border border-[#caa15a]/30 text-[#d8cbb5] font-semibold text-xs cursor-pointer [@media(max-height:540px)_and_(orientation:landscape)]:hidden"
+            className="min-h-[40px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[32px] px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 rounded-xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-lg bg-[#120e0b] hover:bg-[#1e1813] border border-[#caa15a]/35 text-[#e6d7bd] font-semibold text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] shrink-0 whitespace-nowrap cursor-pointer"
           >
             Haritaya Dön
           </button>

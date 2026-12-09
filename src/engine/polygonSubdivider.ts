@@ -5,11 +5,9 @@ import { AOH3_DENSE_PROVINCE_SEEDS } from './aoh3DenseSeeds';
 import { DENSE_3000_EUROPE_SEEDS } from './dense3000/europeAndMedSeeds';
 import { DENSE_3000_EURASIA_SEEDS } from './dense3000/eurasiaAndMenaSeeds';
 import { DENSE_3000_AMERICAS_AFRICA_SEEDS } from './dense3000/americasAfricaOceaniaSeeds';
+import { DENSE_3700_ALL_SEED_TABLES } from './dense3700';
 import type { ProvinceSubSeed } from './core/provinceSeedTypes';
-import {
-  dropTinyDetachedSlivers,
-  organicizeCountrySubdivisionRings,
-} from './subdivisionSliverGuard';
+import { dropTinyDetachedSlivers, organicizeCountrySubdivisionRings } from './subdivisionSliverGuard';
 
 export type { ProvinceSubSeed } from './core/provinceSeedTypes';
 
@@ -734,7 +732,7 @@ function mergeDense3000Expansions(
           return;
         }
         const tooClose = existing.some(
-          (ex) => Math.hypot(seed.lon - ex.lon, seed.lat - ex.lat) < 0.105
+          (ex) => Math.hypot(seed.lon - ex.lon, seed.lat - ex.lat) < 0.085
         );
         if (tooClose) return;
         let resolvedSuffix = seed.suffixId;
@@ -758,7 +756,7 @@ function mergeDense3000Expansions(
   return merged;
 }
 
-/** Global seed table: original 448-map seeds + tier-3 districts + AoH3 dense seeds + 3,000-band global expansion. */
+/** Global seed table: original 448-map seeds + tier-3 districts + AoH3 dense seeds + 3,700-band global expansion. */
 export const COUNTRY_PROVINCE_SEEDS: Record<string, ProvinceSubSeed[]> =
   mergeDense3000Expansions(
     mergeProvinceSeeds(
@@ -768,7 +766,8 @@ export const COUNTRY_PROVINCE_SEEDS: Record<string, ProvinceSubSeed[]> =
     ),
     DENSE_3000_EUROPE_SEEDS,
     DENSE_3000_EURASIA_SEEDS,
-    DENSE_3000_AMERICAS_AFRICA_SEEDS
+    DENSE_3000_AMERICAS_AFRICA_SEEDS,
+    ...DENSE_3700_ALL_SEED_TABLES
   );
 
 /**

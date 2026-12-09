@@ -19,7 +19,7 @@ import {
 import { computeBulkManpowerInvestmentPackages } from '../../engine/actions/development/bulkInvestmentEngine';
 import { NationEconomyBreakdown } from '../../engine/simulationEngine';
 import { useAccessibleDialog } from '../../hooks/useAccessibleDialog';
-import { cleanProvinceName, formatPopulation } from '../../utils/formatters';
+import { cleanProvinceName, formatPopulation, formatTroopsShort } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
 import bldBarracksArt from '../../assets/images/bld_barracks_garrison_1795623057346.jpg';
 
@@ -95,7 +95,7 @@ export const ManpowerInvestmentModal: React.FC<ManpowerInvestmentModalProps> = (
   return (
     <div
       data-testid="manpower-investment-modal"
-      className="fixed inset-0 z-[85] flex items-center justify-center p-2 sm:p-4 bg-black/78 backdrop-blur-sm"
+      className="fixed inset-0 z-[85] flex items-center justify-center p-2 sm:p-4 [@media(max-height:540px)_and_(orientation:landscape)]:p-1 bg-black/78 backdrop-blur-sm"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           sound.playClick();
@@ -109,10 +109,10 @@ export const ManpowerInvestmentModal: React.FC<ManpowerInvestmentModalProps> = (
         aria-modal="true"
         aria-labelledby="manpower-invest-modal-title"
         tabIndex={-1}
-        className="w-full max-w-3xl max-h-[90dvh] flex flex-col rounded-2xl bg-[#16120e] border border-[#c89d54]/50 shadow-[0_24px_64px_rgba(0,0,0,0.88)] overflow-hidden text-[#f2e8d5]"
+        className="w-full max-w-3xl [@media(max-height:540px)_and_(orientation:landscape)]:max-w-none max-h-[calc(100dvh-1rem)] [@media(max-height:540px)_and_(orientation:landscape)]:h-[calc(100dvh-0.5rem)] [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[calc(100dvh-0.5rem)] flex flex-col rounded-2xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#16120e] border border-[#c89d54]/50 shadow-[0_24px_64px_rgba(0,0,0,0.88)] overflow-hidden text-[#f2e8d5]"
       >
         {/* Compact Oil-Painted Banner Header (Mobile Landscape Friendly) */}
-        <div className="relative px-4 py-3 sm:py-3.5 border-b border-[#c89d54]/35 overflow-hidden shrink-0">
+        <div className="relative px-4 py-3 sm:py-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-3 [@media(max-height:540px)_and_(orientation:landscape)]:py-1.5 border-b border-[#c89d54]/35 overflow-hidden shrink-0">
           <img
             src={bldBarracksArt}
             alt=""
@@ -123,24 +123,24 @@ export const ManpowerInvestmentModal: React.FC<ManpowerInvestmentModalProps> = (
 
           <div className="relative flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-[#c89d54]/20 border border-[#e0b86e]/55 flex items-center justify-center shrink-0">
-                <UserRound className="w-4.5 h-4.5 text-[#f3d47c]" />
+              <div className="w-9 h-9 [@media(max-height:540px)_and_(orientation:landscape)]:w-7 [@media(max-height:540px)_and_(orientation:landscape)]:h-7 rounded-xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-lg bg-[#c89d54]/20 border border-[#e0b86e]/55 flex items-center justify-center shrink-0">
+                <UserRound className="w-4.5 h-4.5 [@media(max-height:540px)_and_(orientation:landscape)]:w-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:h-3.5 text-[#f3d47c]" />
               </div>
               <div className="min-w-0">
                 <h2
                   id="manpower-invest-modal-title"
-                  className="font-display text-sm sm:text-base font-bold text-[#f6ead3] truncate"
+                  className="font-display text-sm sm:text-base [@media(max-height:540px)_and_(orientation:landscape)]:text-xs font-bold text-[#f6ead3] truncate"
                 >
-                  İnsan Gücü &amp; AoH3 Toplu Seferberlik Yatırımları
+                  İnsan Gücü &amp; Toplu Seferberlik Yatırımları
                 </h2>
-                <p className="text-[11px] text-[#c7b79b] truncate">
+                <p className="text-[11px] text-[#c7b79b] truncate [@media(max-height:540px)_and_(orientation:landscape)]:hidden">
                   Şehirlerinize tekli veya toplu yatırım yaparak aylık insan gücü kazanımını ve azami asker havuzunu kalıcı artırın
                 </p>
               </div>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              <span className="px-2.5 py-1 rounded-lg bg-[#1c1610]/90 border border-[#c89d54]/40 text-xs font-mono-num font-bold text-[#f3d47c] inline-flex items-center gap-1">
+              <span className="px-2.5 py-1 [@media(max-height:540px)_and_(orientation:landscape)]:px-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-0.5 rounded-lg bg-[#1c1610]/90 border border-[#c89d54]/40 text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] font-mono-num font-bold text-[#f3d47c] inline-flex items-center gap-1">
                 <AoH3PaintedEmblem id="gold" size="2xs" />
                 {Math.round(playerNation.treasury).toLocaleString('tr-TR')}
               </span>
@@ -152,7 +152,7 @@ export const ManpowerInvestmentModal: React.FC<ManpowerInvestmentModalProps> = (
                   onClose();
                 }}
                 aria-label="Kapat"
-                className="w-9 h-9 rounded-xl bg-[#221b14] hover:bg-[#2e251b] border border-[#c89d54]/35 text-[#d8cab2] hover:text-white flex items-center justify-center cursor-pointer"
+                className="w-9 h-9 [@media(max-height:540px)_and_(orientation:landscape)]:w-7 [@media(max-height:540px)_and_(orientation:landscape)]:h-7 rounded-xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-lg bg-[#221b14] hover:bg-[#2e251b] border border-[#c89d54]/35 text-[#d8cab2] hover:text-white flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -160,155 +160,167 @@ export const ManpowerInvestmentModal: React.FC<ManpowerInvestmentModalProps> = (
           </div>
         </div>
 
-        {/* Summary Metrics + AoH3 Bulk Manpower Packages + Quick Auto-Invest Bar */}
-        <div className="px-3.5 sm:px-4 py-2.5 bg-[#120f0b] border-b border-[#2e261d] shrink-0 space-y-2">
-          <div className="grid grid-cols-3 gap-2">
-            <div className="rounded-xl bg-[#1b1611] border border-[#382e22] px-2.5 py-2">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a8997f]">
-                Mevcut / Azami Havuz
+        {/* Responsive Body: portrait scrolls smoothly as one flow; landscape splits into 2 independent panes */}
+        <div
+          data-testid="manpower-modal-body"
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain [@media(max-height:540px)_and_(orientation:landscape)]:grid [@media(max-height:540px)_and_(orientation:landscape)]:grid-cols-[minmax(0,45fr)_minmax(0,55fr)] [@media(max-height:540px)_and_(orientation:landscape)]:grid-rows-[minmax(0,1fr)] [@media(max-height:540px)_and_(orientation:landscape)]:overflow-hidden"
+        >
+          {/* Left / Top Pane: Summary Metrics + Bulk Manpower Packages */}
+          <div className="px-3.5 sm:px-4 py-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-2 bg-[#120f0b] border-b [@media(max-height:540px)_and_(orientation:landscape)]:border-b-0 [@media(max-height:540px)_and_(orientation:landscape)]:border-r border-[#2e261d] space-y-2 [@media(max-height:540px)_and_(orientation:landscape)]:min-h-0 [@media(max-height:540px)_and_(orientation:landscape)]:overflow-y-auto [@media(max-height:540px)_and_(orientation:landscape)]:overscroll-contain">
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+              <div className="rounded-xl bg-[#1b1611] border border-[#382e22] px-2 py-1.5 sm:px-2.5 sm:py-2">
+                <div className="text-[9.5px] sm:text-[10px] font-semibold uppercase tracking-wider text-[#a8997f] truncate">
+                  Havuz
+                </div>
+                <div className="text-[11px] sm:text-sm font-mono-num font-extrabold text-[#f5ebd6] mt-0.5 truncate">
+                  {formatTroopsShort(playerNation.manpower)}{' '}
+                  <span className="text-[#9e8f77] font-semibold text-[10px]">
+                    / {formatTroopsShort(playerManpowerCap)}
+                  </span>
+                </div>
+                <div className="mt-1 h-1.5 rounded-full bg-[#0e0b08] overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-[#b5893d] to-[#f0cb75]"
+                    style={{ width: `${poolPct}%` }}
+                  />
+                </div>
               </div>
-              <div className="text-xs sm:text-sm font-mono-num font-extrabold text-[#f5ebd6] mt-0.5">
-                {Math.round(playerNation.manpower).toLocaleString('tr-TR')}{' '}
-                <span className="text-[#9e8f77] font-semibold">
-                  / {playerManpowerCap.toLocaleString('tr-TR')}
-                </span>
-              </div>
-              <div className="mt-1 h-1.5 rounded-full bg-[#0e0b08] overflow-hidden">
+
+              <div className="rounded-xl bg-[#1b1611] border border-emerald-500/30 px-2 py-1.5 sm:px-2.5 sm:py-2">
+                <div className="text-[9.5px] sm:text-[10px] font-semibold uppercase tracking-wider text-[#a8997f] truncate">
+                  Aylık Artış
+                </div>
                 <div
-                  className="h-full bg-gradient-to-r from-[#b5893d] to-[#f0cb75]"
-                  style={{ width: `${poolPct}%` }}
-                />
-              </div>
-            </div>
-
-            <div className="rounded-xl bg-[#1b1611] border border-emerald-500/30 px-2.5 py-2">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a8997f]">
-                Aylık İnsan Gücü Artışı
-              </div>
-              <div
-                data-testid="manpower-modal-monthly-gain"
-                className="text-xs sm:text-sm font-mono-num font-extrabold text-emerald-300 mt-0.5"
-              >
-                +{monthlyManpower.toLocaleString('tr-TR')} / ay
-              </div>
-              <div className="text-[10px] font-mono-num text-[#b4a68e] mt-0.5">
-                Günlük: +{Math.round(playerEconomy.dailyManpower).toLocaleString('tr-TR')}/gün
-              </div>
-            </div>
-
-            <div className="rounded-xl bg-[#1b1611] border border-[#c89d54]/30 px-2.5 py-2 flex flex-col justify-between">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a8997f]">
-                Ulusal Seferberlik Kademesi
-              </div>
-              <div className="text-[11px] font-bold text-[#f0d28a] mt-0.5 font-mono-num">
-                {bulkManpower.totalLevels}/{bulkManpower.totalMaxLevels} (%{bulkManpower.nationalUtilizationPct})
-              </div>
-              <div className="text-[10px] text-[#b4a68e]">
-                +{PROVINCE_MANPOWER_INVEST_DAILY_GAIN * 30}/ay · +{PROVINCE_MANPOWER_INVEST_CAP_GAIN.toLocaleString('tr-TR')} Havuz
-              </div>
-            </div>
-          </div>
-
-          {/* AoH3 Bulk Manpower Investment Grid (1x, 3x, 5x, 10x Cities) */}
-          <div
-            data-testid="aoh3-bulk-manpower-packages"
-            className="rounded-xl bg-[#18130e] border border-[#c89d54]/35 p-2 space-y-1.5"
-          >
-            <div className="flex items-center justify-between gap-2 px-1">
-              <span className="text-[10.5px] font-extrabold text-[#f3ead7] flex items-center gap-1.5">
-                <TrendingUp className="w-3.5 h-3.5 text-[#f0cb75]" />
-                <span>AoH3 Toplu İnsan Gücü Yatırımı (1 · 3 · 5 · 10 Şehir)</span>
-              </span>
-              <span className="text-[9.5px] text-[#b8aa92]">
-                Kademeli artan maliyet · Erken kartopu dengeli
-              </span>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-              {bulkManpower.packages.map((pkg) => (
-                <button
-                  key={pkg.batchSize}
-                  type="button"
-                  data-testid={`aoh3-bulk-manpower-btn-${pkg.batchSize}`}
-                  disabled={!pkg.canAfford || pkg.availableSteps === 0}
-                  onClick={() => {
-                    if (!pkg.canAfford || pkg.availableSteps === 0) return;
-                    sound.playCoin?.();
-                    for (const tid of pkg.targetTerritoryIds) {
-                      onInvestInProvinceManpower(tid);
-                    }
-                  }}
-                  className={`rounded-xl p-2 border text-left transition-all flex flex-col justify-between gap-1 ${
-                    pkg.canAfford && pkg.availableSteps > 0
-                      ? 'bg-[#221b13] hover:bg-[#2d2318] border-[#c89d54]/55 hover:border-[#f0cb75] cursor-pointer shadow-sm'
-                      : 'bg-[#120e0a]/80 border-[#382e22] opacity-55 cursor-not-allowed'
-                  }`}
+                  data-testid="manpower-modal-monthly-gain"
+                  className="text-[11px] sm:text-sm font-mono-num font-extrabold text-emerald-300 mt-0.5 truncate"
                 >
-                  <div>
-                    <div className="text-[10.5px] font-extrabold text-[#faf2e0] truncate">
-                      {pkg.label}
-                    </div>
-                    <div className="text-[9px] text-[#b8aa92] truncate">
-                      {pkg.targetNamesSummary}
-                    </div>
-                  </div>
-                  <div className="text-[9.5px] font-mono-num text-emerald-300 font-bold">
-                    +{pkg.totalMonthlyManpowerGain.toLocaleString('tr-TR')}/ay · +{(pkg.totalCapGain / 1000).toFixed(0)}B Havuz
-                  </div>
-                  <div className="pt-1 border-t border-[#c89d54]/20 flex items-center justify-between font-mono-num text-[10px] font-extrabold text-[#f3d47c]">
-                    <span>{pkg.availableSteps} Kademe</span>
-                    <span>{pkg.totalGoldCost.toLocaleString('tr-TR')}A</span>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
+                  +{monthlyManpower.toLocaleString('tr-TR')}/ay
+                </div>
+                <div className="text-[9.5px] font-mono-num text-[#b4a68e] mt-0.5 truncate">
+                  +{Math.round(playerEconomy.dailyManpower).toLocaleString('tr-TR')}/gün
+                </div>
+              </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            <div className="relative flex-1">
-              <Search className="w-3.5 h-3.5 text-[#9c8d74] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Yatırım yapılacak şehri ara..."
-                className="w-full min-h-[36px] pl-8 pr-3 rounded-xl bg-[#19140f] border border-[#3a3023] text-xs text-[#f2e8d5] placeholder:text-[#847763] focus:outline-none focus:border-[#c89d54]"
-              />
+              <div className="rounded-xl bg-[#1b1611] border border-[#c89d54]/30 px-2 py-1.5 sm:px-2.5 sm:py-2 flex flex-col justify-between">
+                <div className="text-[9.5px] sm:text-[10px] font-semibold uppercase tracking-wider text-[#a8997f] truncate">
+                  Seferberlik
+                </div>
+                <div className="text-[11px] font-bold text-[#f0d28a] mt-0.5 font-mono-num truncate">
+                  {bulkManpower.totalLevels}/{bulkManpower.totalMaxLevels} (%{bulkManpower.nationalUtilizationPct})
+                </div>
+                <div className="text-[9.5px] text-[#b4a68e] truncate">
+                  +{PROVINCE_MANPOWER_INVEST_DAILY_GAIN * 30}/ay · +{PROVINCE_MANPOWER_INVEST_CAP_GAIN.toLocaleString('tr-TR')}
+                </div>
+              </div>
             </div>
 
-            {bestAutoRow && (
-              <button
-                type="button"
-                data-testid="manpower-quick-invest-btn"
-                disabled={!bestAutoRow.canAfford}
-                onClick={() => onInvestInProvinceManpower(bestAutoRow.territory.id)}
-                className={`min-h-[36px] px-3.5 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors shrink-0 ${
-                  bestAutoRow.canAfford
-                    ? 'bg-[#c89d54] hover:bg-[#dcb468] text-[#14100b] border-[#f0d394] cursor-pointer'
-                    : 'bg-[#211b15] border-[#382e22] text-[#7f725e] cursor-not-allowed'
-                }`}
-              >
-                <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                <span>
-                  En Uygun Şehre Yatırım ({bestAutoRow.name} · {bestAutoRow.goldCost}A)
+            {/* Bulk Manpower Investment Grid (1x, 3x, 5x, 10x Cities) */}
+            <div
+              data-testid="aoh3-bulk-manpower-packages"
+              className="rounded-xl bg-[#18130e] border border-[#c89d54]/35 p-2 space-y-1.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-1 px-0.5">
+                <span className="text-[10.5px] font-extrabold text-[#f3ead7] flex items-center gap-1.5">
+                  <TrendingUp className="w-3.5 h-3.5 text-[#f0cb75] shrink-0" />
+                  <span>Toplu İnsan Gücü Yatırımı (1 · 3 · 5 · 10 Şehir)</span>
                 </span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Scrollable Province List */}
-        <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-2">
-          {cityRows.length === 0 ? (
-            <div className="text-center py-8 text-xs text-[#9c8d74]">
-              Aramanızla eşleşen şehir bulunamadı.
+                <span className="text-[9px] text-[#b8aa92]">
+                  Kademeli maliyet
+                </span>
+              </div>
+              <div className="grid grid-cols-2 [@media(min-width:640px)_and_(min-height:541px)]:grid-cols-4 gap-1.5">
+                {bulkManpower.packages.map((pkg) => (
+                  <button
+                    key={pkg.batchSize}
+                    type="button"
+                    data-testid={`aoh3-bulk-manpower-btn-${pkg.batchSize}`}
+                    disabled={!pkg.canAfford || pkg.availableSteps === 0}
+                    onClick={() => {
+                      if (!pkg.canAfford || pkg.availableSteps === 0) return;
+                      sound.playCoin?.();
+                      for (const tid of pkg.targetTerritoryIds) {
+                        onInvestInProvinceManpower(tid);
+                      }
+                    }}
+                    className={`rounded-xl p-2 border text-left transition-all flex flex-col justify-between gap-1 ${
+                      pkg.canAfford && pkg.availableSteps > 0
+                        ? 'bg-[#221b13] hover:bg-[#2d2318] border-[#c89d54]/55 hover:border-[#f0cb75] cursor-pointer shadow-sm'
+                        : 'bg-[#120e0a]/80 border-[#382e22] opacity-55 cursor-not-allowed'
+                    }`}
+                  >
+                    <div>
+                      <div className="text-[10.5px] font-extrabold text-[#faf2e0] truncate">
+                        {pkg.label}
+                      </div>
+                      <div className="text-[9px] text-[#b8aa92] truncate">
+                        {pkg.targetNamesSummary}
+                      </div>
+                    </div>
+                    <div className="text-[9.5px] font-mono-num text-emerald-300 font-bold truncate">
+                      +{pkg.totalMonthlyManpowerGain.toLocaleString('tr-TR')}/ay · +{(pkg.totalCapGain / 1000).toFixed(0)}B
+                    </div>
+                    <div className="pt-1 border-t border-[#c89d54]/20 flex items-center justify-between font-mono-num text-[10px] font-extrabold text-[#f3d47c]">
+                      <span>{pkg.availableSteps} Kademe</span>
+                      <span>{pkg.totalGoldCost.toLocaleString('tr-TR')}A</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
             </div>
-          ) : (
-            cityRows.map((row) => (
-              <div
-                key={row.territory.id}
-                data-testid={`manpower-city-row-${row.territory.id}`}
-                className="rounded-xl bg-[#1b1611] border border-[#332a1f] hover:border-[#6e5630] px-3 py-2.5 flex items-center justify-between gap-3 transition-colors"
-              >
+          </div>
+
+          {/* Right / Bottom Pane: Search + Quick Invest + Scrollable City List */}
+          <div className="flex flex-col min-w-0 [@media(max-height:540px)_and_(orientation:landscape)]:min-h-0 [@media(max-height:540px)_and_(orientation:landscape)]:overflow-hidden">
+            <div className="px-3.5 sm:px-4 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1.5 bg-[#14100c] border-b border-[#2e261d] shrink-0">
+              <div className="flex flex-col sm:flex-row [@media(max-height:540px)_and_(orientation:landscape)]:flex-row items-stretch sm:items-center gap-1.5">
+                <div className="relative flex-1 min-w-0">
+                  <Search className="w-3.5 h-3.5 text-[#9c8d74] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Şehir ara..."
+                    className="w-full min-h-[34px] pl-8 pr-2.5 rounded-xl bg-[#19140f] border border-[#3a3023] text-xs text-[#f2e8d5] placeholder:text-[#847763] focus:outline-none focus:border-[#c89d54]"
+                  />
+                </div>
+
+                {bestAutoRow && (
+                  <button
+                    type="button"
+                    data-testid="manpower-quick-invest-btn"
+                    disabled={!bestAutoRow.canAfford}
+                    onClick={() => onInvestInProvinceManpower(bestAutoRow.territory.id)}
+                    className={`min-h-[34px] px-2.5 py-1 rounded-xl border text-[11px] font-bold inline-flex items-center justify-center gap-1 transition-colors shrink-0 max-w-full ${
+                      bestAutoRow.canAfford
+                        ? 'bg-[#c89d54] hover:bg-[#dcb468] text-[#14100b] border-[#f0d394] cursor-pointer'
+                        : 'bg-[#211b15] border-[#382e22] text-[#7f725e] cursor-not-allowed'
+                    }`}
+                  >
+                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">
+                      Hızlı: {bestAutoRow.name} ({bestAutoRow.goldCost}A)
+                    </span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Scrollable Province List */}
+            <div
+              data-testid="manpower-city-list"
+              className="flex-1 p-3 sm:p-4 [@media(max-height:540px)_and_(orientation:landscape)]:p-2.5 space-y-2 [@media(max-height:540px)_and_(orientation:landscape)]:overflow-y-auto [@media(max-height:540px)_and_(orientation:landscape)]:overscroll-contain [@media(max-height:540px)_and_(orientation:landscape)]:min-h-0"
+            >
+              {cityRows.length === 0 ? (
+                <div className="text-center py-8 text-xs text-[#9c8d74]">
+                  Aramanızla eşleşen şehir bulunamadı.
+                </div>
+              ) : (
+                cityRows.map((row) => (
+                  <div
+                    key={row.territory.id}
+                    data-testid={`manpower-city-row-${row.territory.id}`}
+                    className="rounded-xl bg-[#1b1611] border border-[#332a1f] hover:border-[#6e5630] px-2.5 py-2 flex items-center justify-between gap-2.5 transition-colors"
+                  >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {row.territory.isCapital && (
@@ -372,6 +384,8 @@ export const ManpowerInvestmentModal: React.FC<ManpowerInvestmentModalProps> = (
               </div>
             ))
           )}
+            </div>
+          </div>
         </div>
       </div>
     </div>

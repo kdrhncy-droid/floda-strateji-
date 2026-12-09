@@ -31,7 +31,9 @@ import { WarAnnouncementBanner } from '../hud/WarAnnouncementBanner';
 import { WarMoveConfirmationModal } from './WarMoveConfirmationModal';
 import { StraitTransitConfirmModal } from './StraitTransitConfirmModal';
 import { EnemyPeaceDictateModal } from './EnemyPeaceDictateModal';
+import { useGameStore } from '../../store/useGameStore';
 import { CasusBelliChoiceModal } from './CasusBelliChoiceModal';
+import { PeaceConquestSummaryModal } from './PeaceConquestSummaryModal';
 
 import { CrisisAndNewsModal } from '../CrisisAndNewsModal';
 import { AnnualNewspaperModal } from './AnnualNewspaperModal';
@@ -115,6 +117,10 @@ interface GameModalsLayerProps {
   setShowCouncilModal?: (show: boolean) => void;
   playerWorldRank?: number;
   activeWarModalId: string | null;
+  peaceLiveMapMode?: boolean;
+  peaceMapSelectedIds?: string[];
+  onPeaceMapSelectedIdsChange?: (ids: string[]) => void;
+  onTogglePeaceLiveMapMode?: (live: boolean) => void;
   pendingWarDeclarationTargetId: string | null;
   warJustifications: WarJustification[];
   activeCasusBelliJustificationId: string | null;
@@ -190,6 +196,10 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
   setShowCouncilModal,
   playerWorldRank = 1,
   activeWarModalId,
+  peaceLiveMapMode,
+  peaceMapSelectedIds,
+  onPeaceMapSelectedIdsChange,
+  onTogglePeaceLiveMapMode,
   pendingWarDeclarationTargetId,
   warJustifications,
   activeCasusBelliJustificationId,
@@ -492,6 +502,10 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
               onClose={() => actions.setActiveWarModalId(null)}
               onCallAllyToWar={actions.callAllyToWar}
               onResolvePeaceConference={actions.resolvePeaceConference}
+              liveMapMode={peaceLiveMapMode}
+              externalSelectedIds={peaceMapSelectedIds}
+              onExternalSelectedIdsChange={onPeaceMapSelectedIdsChange}
+              onToggleLiveMapMode={onTogglePeaceLiveMapMode}
             />
           )}
 
@@ -509,6 +523,7 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
             onStartWarJustification={actions.startWarJustification}
             onOpenCasusBelliChoice={actions.openCasusBelliChoice}
             onCancelWarJustification={actions.cancelWarJustification}
+            onInsultTarget={(nationId) => actions.diplomaticAction(nationId, 'INSULT')}
           />
         )}
       </Suspense>
@@ -571,6 +586,32 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
       )}
 
       {inActiveCampaignView && <AiInterventionAndSanctionModal />}
+
+      {inActiveCampaignView && (
+        <PeaceConquestSummaryHost
+          onOpenAssimilation={actions.openPostPeaceAssimilationScreen}
+          onOpenDiplomacy={() => onSetActiveTab('DIPLOMACY')}
+        />
+      )}
     </>
   );
 };
+
+function PeaceConquestSummaryHost({
+  onOpenAssimilation,
+  onOpenDiplomacy,
+}: {
+  onOpenAssimilation: () => void;
+  onOpenDiplomacy: () => void;
+}) {
+  const summary = useGameStore((s) => s.peaceConquestSummary);
+  const dismiss = useGameStore((s) => s.dismissPeaceConquestSummary);
+  return (
+    <PeaceConquestSummaryModal
+      summary={summary}
+      onClose={dismiss}
+      onOpenAssimilation={onOpenAssimilation}
+      onOpenDiplomacy={onOpenDiplomacy}
+    />
+  );
+}

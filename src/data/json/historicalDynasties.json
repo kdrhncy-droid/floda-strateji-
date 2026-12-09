@@ -1661,106 +1661,88 @@
     ]
   },
   "modernPresetRulersByTag": {
-    "CHN": {
-      "name": "Wei Jianming",
-      "title": "Devlet Başkanı",
-      "age": 61
-    },
-    "FRA": {
-      "name": "Henri Moreau",
-      "title": "Cumhurbaşkanı",
-      "age": 48
-    },
-    "DEU": {
-      "name": "Lukas Weber",
-      "title": "Şansölye",
-      "age": 51
-    },
-    "GRC": {
-      "name": "Nikos Karamanlis",
-      "title": "Başbakan",
-      "age": 49
-    },
-    "IND": {
-      "name": "Arjun Deshmukh",
-      "title": "Başbakan",
-      "age": 57
-    },
-    "IRN": {
-      "name": "Rıza Şirazi",
-      "title": "Cumhurbaşkanı",
-      "age": 59
-    },
-    "ITA": {
-      "name": "Marco Conti",
-      "title": "Başbakan",
-      "age": 49
-    },
-    "JPN": {
-      "name": "Kenji Takahashi",
-      "title": "Başbakan",
-      "age": 56
-    },
-    "KOR": {
-      "name": "Min-Jun Park",
-      "title": "Devlet Başkanı",
-      "age": 52
-    },
-    "POL": {
-      "name": "Marek Kowalski",
-      "title": "Cumhurbaşkanı",
-      "age": 50
-    },
-    "RUS": {
-      "name": "Aleksey Volkov",
-      "title": "Devlet Başkanı",
-      "age": 58
-    },
-    "SAU": {
-      "name": "Selman bin Faysal",
-      "title": "Kral",
-      "age": 46
-    },
-    "ESP": {
-      "name": "Carlos Fernández",
-      "title": "Başbakan",
-      "age": 47
-    },
-    "TUR": {
-      "name": "Hakan Karahan",
-      "title": "Cumhurbaşkanı",
-      "age": 54
-    },
-    "UKR": {
-      "name": "Viktor Petrenko",
-      "title": "Devlet Başkanı",
-      "age": 48
-    },
-    "EGY": {
-      "name": "Tarık el-Mansur",
-      "title": "Cumhurbaşkanı",
-      "age": 56
-    },
-    "GBR": {
-      "name": "Arthur Sterling",
-      "title": "Başbakan",
-      "age": 50
-    },
-    "USA": {
-      "name": "Marcus Vance",
-      "title": "Başkan",
-      "age": 52
-    },
-    "BRA": {
-      "name": "Rafael Mendoza",
-      "title": "Devlet Başkanı",
-      "age": 53
-    },
-    "AZE": {
-      "name": "İlham Aydın",
-      "title": "Cumhurbaşkanı",
-      "age": 55
-    }
+    "TUR": { "name": "Recep Tayyip Erdoğan", "title": "Cumhurbaşkanı", "age": 72 },
+    "USA": { "name": "Donald Trump", "title": "Başkan", "age": 79 },
+    "RUS": { "name": "Vladimir Putin", "title": "Devlet Başkanı", "age": 73 },
+    "CHN": { "name": "Şi Cinping", "title": "Devlet Başkanı", "age": 72 },
+    "DEU": { "name": "Friedrich Merz", "title": "Şansölye", "age": 70 },
+    "FRA": { "name": "Emmanuel Macron", "title": "Cumhurbaşkanı", "age": 48 },
+    "ITA": { "name": "Giorgia Meloni", "title": "Başbakan", "age": 49 },
+    "ESP": { "name": "Pedro Sánchez", "title": "Başbakan", "age": 54 },
+    "GBR": { "name": "Keir Starmer", "title": "Başbakan", "age": 63 },
+    "IRN": { "name": "Mesud Pezeşkiyan", "title": "Cumhurbaşkanı", "age": 71 },
+    "GRC": { "name": "Kiryakos Miçotakis", "title": "Başbakan", "age": 58 },
+    "IND": { "name": "Narendra Modi", "title": "Başbakan", "age": 75 },
+    "JPN": { "name": "Sanae Takaichi", "title": "Başbakan", "age": 65 },
+    "KOR": { "name": "Lee Jae-myung", "title": "Devlet Başkanı", "age": 61 },
+    "PRK": { "name": "Kim Jong-un", "title": "Yüce Lider", "age": 42 },
+    "POL": { "name": "Karol Nawrocki", "title": "Cumhurbaşkanı", "age": 43 },
+    "UKR": { "name": "Volodimir Zelenski", "title": "Devlet Başkanı", "age": 48 },
+    "SAU": { "name": "Muhammed bin Selman", "title": "Veliaht Prens", "age": 40 },
+    "EGY": { "name": "Abdülfettah es-Sisi", "title": "Cumhurbaşkanı", "age": 71 },
+    "BRA": { "name": "Luiz Inácio Lula da Silva", "title": "Devlet Başkanı", "age": 80 },
+    "AZE": { "name": "İlham Aliyev", "title": "Cumhurbaşkanı", "age": 64 },
+    "ISR": { "name": "Binyamin Netanyahu", "title": "Başbakan", "age": 76 },
+    "AUS": { "name": "Anthony Albanese", "title": "Başbakan", "age": 63 },
+    "ARG": { "name": "Javier Milei", "title": "Devlet Başkanı", "age": 55 },
+    "MEX": { "name": "Claudia Sheinbaum", "title": "Devlet Başkanı", "age": 63 },
+    "HUN": { "name": "Viktor Orbán", "title": "Başbakan", "age": 62 },
+    "AUT": { "name": "Christian Stocker", "title": "Şansölye", "age": 66 },
+    "BEL": { "name": "Bart De Wever", "title": "Başbakan", "age": 55 },
+    "NLD": { "name": "Dick Schoof", "title": "Başbakan", "age": 69 },
+    "CHE": { "name": "Guy Parmelin", "title": "Konfederasyon Başkanı", "age": 66 },
+    "SWE": { "name": "Ulf Kristersson", "title": "Başbakan", "age": 62 },
+    "NOR": { "name": "Jonas Gahr Støre", "title": "Başbakan", "age": 65 },
+    "PRT": { "name": "Luís Montenegro", "title": "Başbakan", "age": 53 },
+    "ROU": { "name": "Nicușor Dan", "title": "Cumhurbaşkanı", "age": 56 },
+    "SRB": { "name": "Aleksandar Vučić", "title": "Cumhurbaşkanı", "age": 56 },
+    "DZA": { "name": "Abdülmecid Tebbun", "title": "Cumhurbaşkanı", "age": 80 },
+    "MAR": { "name": "VI. Muhammed", "title": "Kral", "age": 62 },
+    "KAZ": { "name": "Kasım-Cömert Tokayev", "title": "Cumhurbaşkanı", "age": 72 },
+    "PAK": { "name": "Şahbaz Şerif", "title": "Başbakan", "age": 74 },
+    "IDN": { "name": "Prabowo Subianto", "title": "Devlet Başkanı", "age": 74 },
+    "VNM": { "name": "Tô Lâm", "title": "Devlet Başkanı", "age": 68 },
+    "THA": { "name": "Anutin Charnvirakul", "title": "Başbakan", "age": 59 },
+    "ZAF": { "name": "Cyril Ramaphosa", "title": "Devlet Başkanı", "age": 73 },
+    "NGA": { "name": "Bola Tinubu", "title": "Devlet Başkanı", "age": 74 },
+    "PER": { "name": "Dina Boluarte", "title": "Devlet Başkanı", "age": 63 },
+    "124": { "name": "Mark Carney", "title": "Başbakan", "age": 61 },
+    "100": { "name": "Rumen Radev", "title": "Cumhurbaşkanı", "age": 62 },
+    "191": { "name": "Zoran Milanović", "title": "Cumhurbaşkanı", "age": 59 },
+    "070": { "name": "Denis Bećirović", "title": "Devlet Başkanlığı Konseyi", "age": 50 },
+    "008": { "name": "Edi Rama", "title": "Başbakan", "age": 61 },
+    "807": { "name": "Gordana Siljanovska-Davkova", "title": "Cumhurbaşkanı", "age": 72 },
+    "499": { "name": "Jakov Milatović", "title": "Cumhurbaşkanı", "age": 39 },
+    "90174": { "name": "Vjosa Osmani", "title": "Cumhurbaşkanı", "age": 43 },
+    "705": { "name": "Nataša Pirc Musar", "title": "Cumhurbaşkanı", "age": 57 },
+    "208": { "name": "Mette Frederiksen", "title": "Başbakan", "age": 48 },
+    "246": { "name": "Alexander Stubb", "title": "Cumhurbaşkanı", "age": 58 },
+    "203": { "name": "Petr Pavel", "title": "Cumhurbaşkanı", "age": 64 },
+    "703": { "name": "Robert Fico", "title": "Başbakan", "age": 61 },
+    "372": { "name": "Micheál Martin", "title": "Başbakan", "age": 65 },
+    "112": { "name": "Aleksandr Lukaşenko", "title": "Devlet Başkanı", "age": 71 },
+    "268": { "name": "İrakli Kobahidze", "title": "Başbakan", "age": 47 },
+    "051": { "name": "Nikol Paşinyan", "title": "Başbakan", "age": 50 },
+    "368": { "name": "Muhammed Şiya es-Sudani", "title": "Başbakan", "age": 56 },
+    "760": { "name": "Ahmed eş-Şara", "title": "Cumhurbaşkanı", "age": 43 },
+    "400": { "name": "II. Abdullah", "title": "Kral", "age": 64 },
+    "784": { "name": "Muhammed bin Zayid", "title": "Devlet Başkanı", "age": 65 },
+    "634": { "name": "Temim bin Hamed", "title": "Emir", "age": 45 },
+    "788": { "name": "Kays Said", "title": "Cumhurbaşkanı", "age": 68 },
+    "860": { "name": "Şevket Mirziyoyev", "title": "Cumhurbaşkanı", "age": 68 },
+    "795": { "name": "Serdar Berdimuhammedov", "title": "Cumhurbaşkanı", "age": 44 },
+    "417": { "name": "Sadır Caparov", "title": "Cumhurbaşkanı", "age": 57 },
+    "231": { "name": "Abiy Ahmed", "title": "Başbakan", "age": 49 },
+    "158": { "name": "Lai Ching-te", "title": "Devlet Başkanı", "age": 66 },
+    "152": { "name": "José Antonio Kast", "title": "Devlet Başkanı", "age": 60 },
+    "170": { "name": "Gustavo Petro", "title": "Devlet Başkanı", "age": 66 },
+    "554": { "name": "Christopher Luxon", "title": "Başbakan", "age": 55 },
+    "598": { "name": "James Marape", "title": "Başbakan", "age": 55 },
+    "196": { "name": "Nikos Hristodulidis", "title": "Cumhurbaşkanı", "age": 52 },
+    "498": { "name": "Maia Sandu", "title": "Cumhurbaşkanı", "age": 53 },
+    "440": { "name": "Gitanas Nausėda", "title": "Cumhurbaşkanı", "age": 61 },
+    "428": { "name": "Edgars Rinkēvičs", "title": "Cumhurbaşkanı", "age": 52 },
+    "233": { "name": "Alar Karis", "title": "Cumhurbaşkanı", "age": 68 }
   },
   "culturePools": {
     "TURKIC_OGHUZ": {

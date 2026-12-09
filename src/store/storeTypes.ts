@@ -1,4 +1,5 @@
 import { StateCreator } from 'zustand';
+import type { PeaceConquestSummary } from '../engine/gameplayFeelAndAlerts';
 import {
   AdvisorSlotId,
   AiCommanderDomainScope,
@@ -127,6 +128,7 @@ export interface GameStoreState {
   warJustifications: WarJustification[];
   activeCasusBelliJustificationId: string | null;
   activeWarAnnouncement: WarAnnouncement | null;
+  peaceConquestSummary: PeaceConquestSummary | null;
   recentRecruitFeedback: RecruitFeedbackEvent | null;
   showNewsDrawer: boolean;
   latestAnnualNewspaper: AnnualNewspaperEdition | null;
@@ -332,6 +334,7 @@ export interface GameStoreState {
   peaceDeal: (warId: string, dealType: PeaceDealType) => void;
   callAllyToWar: (warId: string, allyNationId: string) => void;
   resolvePeaceConference: (request: PeaceConferenceRequest) => void;
+  dismissPeaceConquestSummary: () => void;
   acceptEnemyPeaceDictate: () => void;
   relocateCapital: (territoryId: string) => void;
   setVassalPolicy: (

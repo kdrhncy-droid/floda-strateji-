@@ -151,6 +151,16 @@ export function handleRelationsAndAccessAction(
     if (isAtWar(wars, playerNationId, targetNationId)) {
       return { toast: `${target.name} ile savaş halindeyken elçilik heyeti gönderilemez.` };
     }
+    const lockUntil = currentRel.improveLockedUntilTick ?? 0;
+    const lockedByTarget =
+      !currentRel.improveLockedByNationId ||
+      currentRel.improveLockedByNationId === targetNationId;
+    if (lockUntil > tick && lockedByTarget) {
+      const remDays = Math.max(1, lockUntil - tick);
+      return {
+        toast: `${target.name} sizinle ilişkilerini düşürdüğü için ${remDays} gün boyunca İlişki Geliştir kapalı (Hediye göndererek yumuşatabilirsiniz).`,
+      };
+    }
     if (currentRel.score >= 100) {
       return { toast: `${target.name} ile ilişkileriniz zaten en üst seviyede (+100).` };
     }

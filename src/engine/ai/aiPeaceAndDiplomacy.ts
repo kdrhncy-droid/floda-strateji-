@@ -219,6 +219,7 @@ export function evaluateAiDiplomacyAndOffers(params: {
   actorPersonality: AiPersonality;
   hasActiveIncomingOffer: boolean;
   worldSeed?: number;
+  aiAggressiveness?: AiAggressivenessLevel;
   precomputedTotalTroopsByNation?: ReadonlyMap<string, number>;
   precomputedCoreHoldersForActor?: ReadonlySet<string>;
 }): {
@@ -573,16 +574,32 @@ export function evaluateAiDiplomacyAndOffers(params: {
         };
       }
       const newScore = Math.max(-100, rel.score - (isInsult ? 30 : 1));
+      const lockDays = isInsult ? 180 : 120;
+      const shouldLockImprove =
+        frictionTargetId === playerNationId &&
+        (isInsult || shouldReportRelationDamage);
+      const nextImproveLockUntil = shouldLockImprove
+        ? Math.max(rel.improveLockedUntilTick ?? 0, nextTick + lockDays)
+        : rel.improveLockedUntilTick;
       updatedRelations = {
         ...relations,
-        [rKey]: { ...rel, score: newScore },
+        [rKey]: {
+          ...rel,
+          score: newScore,
+          ...(shouldLockImprove
+            ? {
+                improveLockedUntilTick: nextImproveLockUntil,
+                improveLockedByNationId: actorId,
+              }
+            : {}),
+        },
       };
       if (isInsult || shouldReportRelationDamage) {
         diploNewsItem = {
           title: isInsult ? `Diplomatik Hakaret: ${actorNation.name}` : `${actorNation.name} sizinle ilişkilerini düşürmeye başladı`,
           description: isInsult
-            ? `${actorNation.name} devletimize hakaret içeren bir nota gönderdi.`
-            : `${actorNation.name} sizinle ilişkilerini düşürmeye başladı; bu tek başına savaş ilanı değildir.`,
+            ? `${actorNation.name} devletimize hakaret içeren bir nota gönderdi. ${lockDays} gün boyunca normal ilişki geliştirme kapalı (Hediye gönderilebilir).`
+            : `${actorNation.name} sizinle ilişkilerini düşürmeye başladı; ${lockDays} gün boyunca normal ilişki geliştirme kapalı (Hediye gönderilebilir).`,
           type: 'COALITION',
           diplomaticIncident: { kind: isInsult ? 'INSULT' : 'RELATION_DAMAGE', actorId, targetId: playerNationId, relationDelta: newScore - rel.score },
         };
@@ -605,7 +622,8 @@ export function evaluateAiDiplomacyAndOffers(params: {
       if (!nbNat || nbNat.isEliminated || nbNat.vassalOf === actorId || actorNation.vassalOf === nId) return false;
       const rel = getOrCreateRelation(relations, actorId, nId);
       const alreadyEmbargoedByActor = getEmbargoingNationIds(rel).includes(actorId);
-      return !alreadyEmbargoedByActor && !rel.isAllied && !rel.allianceType && (nbNat.aggressiveExpansion >= 45 || rel.score <= -40);
+      const embargoAeCutoff = params.aiAggressiveness === 'REALISTIC' ? 26 : 45;
+      return !alreadyEmbargoedByActor && !rel.isAllied && !rel.allianceType && (nbNat.aggressiveExpansion >= embargoAeCutoff || rel.score <= -40);
     });
 
     if (embargoTargetId) {
@@ -1044,10 +1062,12 @@ export function evaluateAiOffensiveWarDeclaration(params: {
 
   const personalityMeta = AI_PERSONALITY_META[actorPersonality];
   const isMasterAiDifficulty =
-    aiAggressiveness === 'AGGRESSIVE' || aiAggressiveness === 'CHAOS';
+    aiAggressiveness === 'REALISTIC' ||
+    aiAggressiveness === 'AGGRESSIVE' ||
+    aiAggressiveness === 'CHAOS';
+  const effectiveCoalitionAe =
+    aiAggressiveness === 'REALISTIC' ? 65 : COALITION_AE_THRESHOLD;
 
-  // v1.7.0 Fırsatçı YZ: the global war cap grows smoothly with the number of living AI states so a 3095-province
-  // world supports natural simultaneous multi-regional wars while tiny scenarios stay calm.
   const livingAiNationCount =
     precomputedLivingAiNationCount ??
     Object.values(nations).filter(
@@ -1056,7 +1076,7 @@ export function evaluateAiOffensiveWarDeclaration(params: {
   const maxAllowedGlobalWars =
     (aiAggressiveness === 'PASSIVE'
       ? 2
-      : aiAggressiveness === 'NORMAL'
+      : aiAggressiveness === 'NORMAL' || aiAggressiveness === 'REALISTIC'
       ? 3
       : aiAggressiveness === 'AGGRESSIVE'
       ? 4
@@ -1067,6 +1087,8 @@ export function evaluateAiOffensiveWarDeclaration(params: {
       ? 1.85
       : aiAggressiveness === 'NORMAL'
       ? 1.32
+      : aiAggressiveness === 'REALISTIC'
+      ? 1.24
       : aiAggressiveness === 'AGGRESSIVE'
       ? 1.22
       : 1.15;
@@ -1076,6 +1098,8 @@ export function evaluateAiOffensiveWarDeclaration(params: {
       ? 1.5
       : aiAggressiveness === 'NORMAL'
       ? 1.1
+      : aiAggressiveness === 'REALISTIC'
+      ? 0.94
       : aiAggressiveness === 'AGGRESSIVE'
       ? 1.12
       : 1.06;
@@ -1168,7 +1192,7 @@ export function evaluateAiOffensiveWarDeclaration(params: {
       }
 
       // Human-targeted non-coalition attacks require a justification first.
-      if (humanSet.has(targetOwner.id) && targetOwner.aggressiveExpansion < COALITION_AE_THRESHOLD &&
+      if (humanSet.has(targetOwner.id) && targetOwner.aggressiveExpansion < effectiveCoalitionAe &&
           warJustifications !== undefined && !canStartWarJustification(rel.score)) {
         return false;
       }
@@ -1226,7 +1250,7 @@ export function evaluateAiOffensiveWarDeclaration(params: {
       const pWarMod = baseWarMod * seedJitter;
 
       const isHighAeCoalition =
-        targetOwner.aggressiveExpansion >= COALITION_AE_THRESHOLD &&
+        targetOwner.aggressiveExpansion >= effectiveCoalitionAe &&
         attackerCoalitionTroops >= defenderCoalitionTroops * 0.75;
       const hasEmpireAdvantage =
         attackerCoalitionTroops >=
@@ -1250,7 +1274,7 @@ export function evaluateAiOffensiveWarDeclaration(params: {
       const targetTerr = activeTerrs[candidateTargetId];
       const targetOwner = nations[targetTerr.ownerId];
       if (targetOwner) {
-        const isCoalition = targetOwner.aggressiveExpansion >= COALITION_AE_THRESHOLD;
+        const isCoalition = targetOwner.aggressiveExpansion >= effectiveCoalitionAe;
 
         // When AI prepares to attack a human player (non-coalition), start a 2-month War Justification
         // so the player receives an intelligence warning, the game auto-pauses, and they have time to prepare defenses or diplomacy!

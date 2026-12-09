@@ -8,9 +8,54 @@ const MAX_LAND_MASK_ENTRIES = 4;
 const worldLandMaskCache = new Map<string, HTMLCanvasElement>();
 
 /**
+ * Seals 1px anti-aliased sub-pixel seams between adjacent filled land polygons while
+ * keeping true ocean coastlines untouched. Eliminates faint internal province grids
+ * showing through continuous snow and topographic relief overlays at macro zoom.
+ */
+export function healInteriorLandMaskSeams(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number
+): void {
+  if (width < 3 || height < 3) return;
+  const origAlpha = new Uint8Array(width * height);
+  for (let i = 0; i < width * height; i++) {
+    origAlpha[i] = data[i * 4 + 3];
+  }
+  for (let y = 1; y < height - 1; y++) {
+    const row = y * width;
+    for (let x = 1; x < width - 1; x++) {
+      const idx = row + x;
+      const a = origAlpha[idx];
+      if (a >= 250 || a < 12) continue;
+      const l = origAlpha[idx - 1];
+      const r = origAlpha[idx + 1];
+      const u = origAlpha[idx - width];
+      const d = origAlpha[idx + width];
+      const tl = origAlpha[idx - width - 1];
+      const br = origAlpha[idx + width + 1];
+      const tr = origAlpha[idx - width + 1];
+      const bl = origAlpha[idx + width - 1];
+      const surrounded =
+        (l >= 180 && r >= 180) ||
+        (u >= 180 && d >= 180) ||
+        (tl >= 180 && br >= 180) ||
+        (tr >= 180 && bl >= 180);
+      if (surrounded) {
+        const p4 = idx * 4;
+        data[p4] = 255;
+        data[p4 + 1] = 255;
+        data[p4 + 2] = 255;
+        data[p4 + 3] = 255;
+      }
+    }
+  }
+}
+
+/**
  * Builds and caches crisp offscreen alpha masks of all land polygons per resolution.
- * Uses CPU-backed 2D rasterization + multi-entry cache so terrain (960x480) and snow (480x240)
- * masks never evict each other or stall GPU Skia pipelines.
+ * Uses CPU-backed 2D rasterization + interior seam healing so winter snow and terrain
+ * relief never expose internal province seams across Russia or northern realms.
  */
 export function getOrBuildWorldLandMaskCanvas(params: {
   dimsKey: string;
@@ -43,6 +88,11 @@ export function getOrBuildWorldLandMaskCanvas(params: {
     if (p) mCtx.fill(p);
   }
   mCtx.restore();
+
+  // Heal internal province seams without expanding ocean coastlines
+  const img = mCtx.getImageData(0, 0, texW, texH);
+  healInteriorLandMaskSeams(img.data, texW, texH);
+  mCtx.putImageData(img, 0, 0);
 
   if (worldLandMaskCache.size >= MAX_LAND_MASK_ENTRIES) {
     const oldest = worldLandMaskCache.keys().next().value;

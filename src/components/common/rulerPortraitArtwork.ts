@@ -4,6 +4,11 @@ import {
   IdeologyId,
   ReligionId,
 } from '../../types/game';
+import {
+  EXTRA_PORTRAIT_ASSETS,
+  getAmericasIndigenousRulerPortrait,
+  resolveModern2026RulerPortrait,
+} from './modern2026PortraitResolver';
 import ottomanSultanPortrait from '../../assets/images/ottoman_sultan_portrait_1795804192269.jpg';
 import ottomanConquerorPortrait from '../../assets/images/ottoman_conqueror_portrait_1795804983781.jpg';
 import yavuzSultanSelimPortrait from '../../assets/images/yavuz_sultan_selim_portrait_1796260802334.jpg';
@@ -43,7 +48,12 @@ export type RulerPortraitArchetypeId =
   | 'REICH_CHANCELLOR_1934'
   | 'EUROPEAN_MARSHAL_1934'
   | 'EAST_ASIAN_LEADER_1934'
-  | 'MIDEAST_MONARCH_1934';
+  | 'MIDEAST_MONARCH_1934'
+  | 'MODERN_EUROPE_WEST'
+  | 'MODERN_MIDEAST_TURK'
+  | 'MODERN_EAST_ASIA'
+  | 'MODERN_SLAVIC_EURASIA'
+  | 'AMERICAS_INDIGENOUS_RULER';
 
 export interface RulerPortraitAsset {
   id: RulerPortraitArchetypeId;
@@ -54,6 +64,7 @@ export interface RulerPortraitAsset {
 }
 
 const PORTRAIT_ASSETS: Record<RulerPortraitArchetypeId, RulerPortraitAsset> = {
+  ...EXTRA_PORTRAIT_ASSETS,
   OTTOMAN_SULTAN: {
     id: 'OTTOMAN_SULTAN',
     src: ottomanSultanPortrait,
@@ -506,27 +517,18 @@ export function getRulerPortraitAsset(
     return resolve1934RulerPortrait(params);
   }
 
-  // 1c. 2026 Modern Scenario
+  // 1c. 2026 Modern Scenario — region-matched modern leader oil portraits
   if (gameMode !== 'EMPIRES_1440' && gameMode !== 'EMPIRES_1512' && gameMode !== 'EMPIRES_1683') {
-    if (ideology === 'MONARCHY' && !isElected) {
-      if (
-        primaryCulture === 'ARABIC_LEVANT' ||
-        primaryCulture === 'PERSIAN_IRANIC' ||
-        nationId === '682'
-      ) {
-        return PORTRAIT_ASSETS.EASTERN_ISLAMIC_SHAH;
-      }
-      if (
-        primaryCulture === 'SINIC_HAN' ||
-        primaryCulture === 'JAPANESE_YAMATO'
-      ) {
-        return PORTRAIT_ASSETS.EAST_ASIAN_EMPEROR;
-      }
-    }
-    return PORTRAIT_ASSETS.MODERN_STATESMAN;
+    return resolveModern2026RulerPortrait({
+      nationId,
+      isElected,
+      primaryCulture,
+      stateReligion,
+      ideology,
+    });
   }
 
-  // 2. 1440 & 1512 Historical Scenarios
+  // 2. 1440, 1512 & 1683 Historical Scenarios
   const lowerName = rulerName.toLowerCase();
   const lowerTitle = rulerTitle.toLowerCase();
 
@@ -547,14 +549,14 @@ export function getRulerPortraitAsset(
       : PORTRAIT_ASSETS.OTTOMAN_SULTAN;
   }
 
-  // 2b. Pre-Columbian Americas: keep clean typographic card instead of mismatched Old World attire
+  // 2b. Pre-Columbian Americas: dedicated Inca/Aztec sovereign oil portrait
   if (
     primaryCulture === 'AMERINDIAN' ||
     stateReligion === 'INDIGENOUS_AMERICAN' ||
     nationId === '076' ||
     nationId === '484'
   ) {
-    return null;
+    return getAmericasIndigenousRulerPortrait();
   }
 
   // 2c. East & Southeast Asia (Qing/Ming, Japan, Joseon, Siam, Dai Viet, Burma, Khmer, Kandy)

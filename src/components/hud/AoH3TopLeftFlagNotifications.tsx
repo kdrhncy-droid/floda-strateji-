@@ -331,16 +331,20 @@ export const AoH3TopLeftFlagNotifications: React.FC<
                   prev === item.id ? null : item.id
                 );
               }}
-              className={`group relative flex items-center py-1 px-1.5 rounded-b-lg bg-gradient-to-b from-[#1e1812]/95 to-[#120e0a]/95 border-x border-b transition-all cursor-pointer shadow-[0_6px_16px_rgba(0,0,0,0.75)] hover:-translate-y-0.5 ${
-                isSelected
-                  ? 'border-[#f3d48c] ring-2 ring-[#e0b86e]/60'
-                  : isHostile
-                  ? 'border-rose-500/80 hover:border-rose-400'
-                  : 'border-[#c89d54]/80 hover:border-[#f3d48c]'
+              className={`group relative flex items-center gap-1 p-0.5 bg-transparent border-0 transition-transform cursor-pointer drop-shadow-[0_3px_8px_rgba(0,0,0,0.9)] hover:-translate-y-0.5 ${
+                isSelected ? 'scale-105' : ''
               }`}
             >
-              {/* Country Flag */}
-              <div className="rounded-[2px] overflow-hidden border border-[#5a4a36] shadow-inner">
+              {/* Frameless Floating Country Flag */}
+              <div
+                className={`rounded-[3px] overflow-hidden border shadow-[0_2px_8px_rgba(0,0,0,0.85)] ${
+                  isSelected
+                    ? 'border-[#f3d48c] ring-2 ring-[#e0b86e]/70'
+                    : isHostile
+                    ? 'border-rose-400/85'
+                    : 'border-[#d6b26f]/75'
+                }`}
+              >
                 <NationFlagCanvasBadge
                   nationId={nation.id}
                   flagCode={nation.flagCode}
@@ -350,14 +354,14 @@ export const AoH3TopLeftFlagNotifications: React.FC<
                 />
               </div>
 
-              {/* Painted Diplomacy Overview Emblem on the right side of the flag */}
+              {/* Floating Diplomatic Action Emblem */}
               <span
-                className={`ml-1 rounded-[5px] p-[1px] border shadow flex items-center justify-center ${
+                className={`rounded-[5px] p-[1px] border shadow-[0_2px_6px_rgba(0,0,0,0.85)] flex items-center justify-center ${
                   isHostile
-                    ? 'bg-rose-950/90 border-rose-400/80'
+                    ? 'bg-rose-950/85 border-rose-400/85'
                     : isGift
-                    ? 'bg-emerald-950/90 border-emerald-400/80'
-                    : 'bg-[#2a2015] border-[#e0b86e]'
+                    ? 'bg-emerald-950/85 border-emerald-400/85'
+                    : 'bg-[#1c150e]/85 border-[#e0b86e]/85'
                 }`}
               >
                 <AoH3PaintedEmblem id={emblemId} size="xs" />

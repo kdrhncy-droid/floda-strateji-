@@ -1109,37 +1109,26 @@ export const createCampaignAndTickSlice: GameStoreSlice<
   },
 
   selectTerritoryOnMap: (territoryId) => {
+    const emptySel = {
+      selectedArmyStackId: null, selectedSeaArmyId: null, selectedNavalFleetId: null,
+      seaArmyOrderSourceId: null, navalFleetOrderSourceId: null,
+    };
     if (!territoryId) {
-      set({
-        selectedTerritoryId: null,
-        selectedArmyStackId: null,
-        selectedSeaArmyId: null,
-        selectedNavalFleetId: null,
-        armyOrderSourceId: null,
-        seaArmyOrderSourceId: null,
-        navalFleetOrderSourceId: null,
-        activeTab: 'NONE',
-      });
+      set({ ...emptySel, selectedTerritoryId: null, armyOrderSourceId: null, activeTab: 'NONE' });
       return;
     }
     sound.playSelectTerritory();
     set((s) => {
       const clickedTerr = s.territories[territoryId];
-      const isOwnedByPlayer = Boolean(
-        clickedTerr && clickedTerr.ownerId === s.playerNationId && !clickedTerr.isOccupied
-      );
-      // Keep AoH3 narrow left panel open when selecting a province on the interactive map!
-      const keepActiveTab =
-        s.activeTab === 'TERRITORY' ||
-        ((s.activeTab === 'MILITARY' || s.activeTab === 'ECONOMY') && isOwnedByPlayer);
+      if (s.screenState === 'TITLE_MENU' && clickedTerr?.ownerId && s.nations[clickedTerr.ownerId]) {
+        return { ...emptySel, playerNationId: clickedTerr.ownerId, selectedTerritoryId: territoryId, activeTab: 'NONE' };
+      }
+      const isOwnedByPlayer = Boolean(clickedTerr && clickedTerr.ownerId === s.playerNationId && !clickedTerr.isOccupied);
+      const keepActiveTab = s.activeTab === 'TERRITORY' || ((s.activeTab === 'MILITARY' || s.activeTab === 'ECONOMY') && isOwnedByPlayer);
       return {
+        ...emptySel,
         selectedTerritoryId: territoryId,
-        selectedArmyStackId:
-          territoryId === s.selectedTerritoryId ? s.selectedArmyStackId : null,
-        selectedSeaArmyId: null,
-        selectedNavalFleetId: null,
-        seaArmyOrderSourceId: null,
-        navalFleetOrderSourceId: null,
+        selectedArmyStackId: territoryId === s.selectedTerritoryId ? s.selectedArmyStackId : null,
         activeTab: keepActiveTab ? s.activeTab : 'NONE',
       };
     });

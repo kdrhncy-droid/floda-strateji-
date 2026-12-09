@@ -21,6 +21,7 @@ import { getOrCreateRelation, isAtWar } from '../../engine/simulationEngine';
 import { cleanNationName } from '../../utils/formatters';
 import { applyEnemyPeaceDictateDomain } from '../../engine/ai/aiPeaceSettlements';
 import { recordTimelapseProgress } from '../../engine/timelapseEngine';
+import { buildPeaceConquestSummary } from '../../engine/gameplayFeelAndAlerts';
 import { sound } from '../../utils/soundEngine';
 import { playEmpireSoundCue as playDomainSoundCue } from '../playDomainSoundCue';
 import { tryDispatchOnlineAction } from '../../multiplayer/multiplayerBridge';
@@ -41,11 +42,13 @@ type DiplomacyAndWarSliceKeys =
   | 'warJustifications'
   | 'activeCasusBelliJustificationId'
   | 'activeWarAnnouncement'
+  | 'peaceConquestSummary'
   | 'setShowAssimilationModal'
   | 'dismissPostPeaceAssimilationPrompt'
   | 'openPostPeaceAssimilationScreen'
   | 'openWarDeclarationModal'
   | 'dismissWarAnnouncement'
+  | 'dismissPeaceConquestSummary'
   | 'cancelDiplomaticEnvoy'
   | 'confirmWarDeclaration'
   | 'startWarJustification'
@@ -76,6 +79,7 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
   warJustifications: [],
   activeCasusBelliJustificationId: null,
   activeWarAnnouncement: null,
+  peaceConquestSummary: null,
 
   setShowAssimilationModal: (open) => set({ showAssimilationModal: open }),
 
@@ -97,6 +101,8 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
     set({ pendingWarDeclarationTargetId: targetNationId }),
 
   dismissWarAnnouncement: () => set({ activeWarAnnouncement: null }),
+
+  dismissPeaceConquestSummary: () => set({ peaceConquestSummary: null }),
 
   cancelDiplomaticEnvoy: (envoyId) =>
     set((s) => {
@@ -140,6 +146,8 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       movements: s.movements,
       newsEvents: s.newsEvents,
       calledAllyIds,
+      campaignDifficulty: s.campaignDifficulty,
+      aiAggressiveness: s.settings.aiAggressiveness,
     });
     playDomainSoundCue(patch.soundCue);
 
@@ -289,6 +297,8 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       newsEvents: s.newsEvents,
       calledAllyIds: just.calledAllyIds,
       casusBelli: chosenOption,
+      campaignDifficulty: s.campaignDifficulty,
+      aiAggressiveness: s.settings.aiAggressiveness,
     });
     playDomainSoundCue(patch.soundCue);
 
@@ -368,6 +378,8 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       wars: s.wars,
       movements: s.movements,
       newsEvents: s.newsEvents,
+      campaignDifficulty: s.campaignDifficulty,
+      aiAggressiveness: s.settings.aiAggressiveness,
     });
     playDomainSoundCue(patch.soundCue);
 
@@ -757,6 +769,14 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
     const filteredEnvoys = s.diplomaticEnvoys.filter(
       (e) => !finalNations[e.targetNationId]?.isEliminated
     );
+    const resolvedWar = s.wars.find((w) => w.id === request.warId);
+    const summary = resolvedWar && patch.wars
+      ? buildPeaceConquestSummary({
+          request, war: resolvedWar, playerNationId: s.playerNationId, tick: s.tick, gameMode: s.gameMode,
+          beforeNations: s.nations, afterNations: finalNations, beforeTerritories: s.territories,
+          afterTerritories: nextTerritories, afterRelations: patch.relations || s.relations,
+        })
+      : null;
 
     set({
       ...(patch.nations && patch.territories ? { navalFleets: captureAnnexedPortFleets({ beforeNations: s.nations, afterNations: patch.nations, beforeTerritories: s.territories, afterTerritories: patch.territories, fleets: s.navalFleets, battles: s.navalBattles }) } : {}),
@@ -767,15 +787,10 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       ...(patch.movements ? { movements: patch.movements } : {}),
       ...(patch.battles ? { battles: patch.battles } : {}),
       ...(patch.newsEvents ? { newsEvents: patch.newsEvents } : {}),
-      ...(filteredEnvoys.length !== s.diplomaticEnvoys.length
-        ? { diplomaticEnvoys: filteredEnvoys }
-        : {}),
-      ...(patch.warAnnouncement
-        ? { activeWarAnnouncement: patch.warAnnouncement }
-        : {}),
-      ...(patch.postPeaceAssimilationPrompt
-        ? { postPeaceAssimilationPrompt: patch.postPeaceAssimilationPrompt }
-        : {}),
+      ...(filteredEnvoys.length !== s.diplomaticEnvoys.length ? { diplomaticEnvoys: filteredEnvoys } : {}),
+      ...(patch.warAnnouncement ? { activeWarAnnouncement: patch.warAnnouncement } : {}),
+      ...(summary ? { peaceConquestSummary: summary } : {}),
+      ...(patch.postPeaceAssimilationPrompt ? { postPeaceAssimilationPrompt: patch.postPeaceAssimilationPrompt } : {}),
       ...(patch.toast ? { toastMessage: patch.toast } : {}),
       timelapse: recordTimelapseProgress(s.timelapse, {
         nextTick: s.tick,

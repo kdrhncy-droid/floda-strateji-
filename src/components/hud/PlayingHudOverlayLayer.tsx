@@ -46,6 +46,7 @@ import { AssimilationManagementModal } from '../modals/PostPeaceAssimilationModa
 import { SelectionHudBars } from './SelectionHudBars';
 import { CampaignDrawersHost } from './CampaignDrawersHost';
 import { AoH3TopLeftFlagNotifications } from './AoH3TopLeftFlagNotifications';
+import { SmartCoreLoopStrip } from './SmartCoreLoopStrip';
 
 export interface PlayingHudOverlayLayerProps {
   screenState: GameScreenState;
@@ -332,6 +333,39 @@ export function PlayingHudOverlayLayer({
         onOpenCasusBelliChoice={actions.openCasusBelliChoice}
       />
 
+      <SmartCoreLoopStrip
+        visible={Boolean(
+          screenState === 'PLAYING' &&
+            !showBootSplash &&
+            !isTimelapseActive &&
+            activeTab === 'NONE' &&
+            !activeCrisis &&
+            !activeSuccession &&
+            !showSystemModal &&
+            !showLegacyModal &&
+            !showTechTreeModal &&
+            !activeWarModalId &&
+            !inspectedNationId &&
+            !pendingWarMove &&
+            !pendingWarDeclarationTargetId &&
+            !showParchmentHub &&
+            !showManpowerModal &&
+            !showAssimilationModal
+        )}
+        playerNation={playerNation}
+        playerNationId={playerNationId}
+        nations={nations}
+        territories={territories}
+        relations={relations}
+        wars={wars}
+        gameMode={gameMode}
+        tick={tick}
+        onOpenWarModal={actions.setActiveWarModalId}
+        onOpenTechTree={onOpenTechTreeModal}
+        onSetActiveTab={onSetActiveTab}
+        onInspectNation={onInspectNation}
+      />
+
       {mapHighlightTerritoryIds.length > 0 &&
         screenState === 'PLAYING' &&
         !inspectedNationId &&
@@ -524,20 +558,17 @@ export function PlayingHudOverlayLayer({
         onDismissToast={onDismissToast}
       />
 
-      {screenState === 'PLAYING' &&
-        !showBootSplash &&
-        !isTimelapseActive &&
-        activeTab === 'CONSTRUCTION' && (
-          <div className="absolute right-2 top-2 lg:left-[calc(84px+min(436px,42vw)+12px)] lg:right-auto z-[39] pointer-events-none">
-            <ProductionQueueHudWidget
-              playerNationId={playerNationId}
-              territories={territories}
-              gameMode={gameMode}
-              modernizedTier={playerNation?.modernizedArmyTier ?? 0}
-              onSelectTerritory={actions.selectTerritoryOnMap}
-            />
-          </div>
-        )}
+      {screenState === 'PLAYING' && !showBootSplash && !isTimelapseActive && activeTab === 'CONSTRUCTION' && (
+        <div className="absolute right-2 top-2 lg:left-[calc(84px+min(436px,42vw)+12px)] lg:right-auto z-[39] pointer-events-none">
+          <ProductionQueueHudWidget
+            playerNationId={playerNationId}
+            territories={territories}
+            gameMode={gameMode}
+            modernizedTier={playerNation?.modernizedArmyTier ?? 0}
+            onSelectTerritory={actions.selectTerritoryOnMap}
+          />
+        </div>
+      )}
 
       <SelectionHudBars
         activeTab={activeTab}

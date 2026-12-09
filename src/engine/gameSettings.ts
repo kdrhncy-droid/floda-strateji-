@@ -2,7 +2,7 @@ import { SpeedLevel } from '../types/game';
 import { SupportedLanguage } from '../i18n/translations';
 
 export type AutoSaveIntervalOption = 0 | 30 | 90 | 180 | 300 | 365;
-export type AiAggressivenessLevel = 'PASSIVE' | 'NORMAL' | 'AGGRESSIVE' | 'CHAOS';
+export type AiAggressivenessLevel = 'PASSIVE' | 'NORMAL' | 'REALISTIC' | 'AGGRESSIVE' | 'CHAOS';
 export type CrisisFrequencyOption = 0 | 32 | 60 | 90;
 export type MapLabelDensityOption = 'COMPACT' | 'BALANCED' | 'DETAILED';
 export type UiScaleOption = 'COMPACT' | 'STANDARD' | 'LARGE';
@@ -25,7 +25,7 @@ export const MAP_COLOR_THEME_OPTIONS: {
 }[] = [
   {
     value: 'CLASSIC_AOH3',
-    label: 'Klasik AoH3',
+    label: 'Klasik Atlas',
     desc: 'Dengeli tarihsel yağlıboya ve sıcak parşömen atlas tonları.',
     swatches: ['#D91C24', '#2F5C8F', '#C89D54', '#2E6B47'],
   },
@@ -328,7 +328,12 @@ export const AI_AGGRESSIVENESS_OPTIONS: {
   {
     value: 'NORMAL',
     label: 'Dengeli (Normal)',
-    desc: 'Gerçekçi diplomasi, fırsatçı sınır savaşları ve koalisyon dengesi.',
+    desc: 'Dengeli diplomasi, fırsatçı sınır savaşları ve koalisyon dengesi.',
+  },
+  {
+    value: 'REALISTIC',
+    label: 'Gerçekçi',
+    desc: 'Gerçek jeopolitik tepkiler: Sebepsiz işgallere koalisyon, ambargo ve savunma paktlarıyla karşılık verir.',
   },
   {
     value: 'AGGRESSIVE',

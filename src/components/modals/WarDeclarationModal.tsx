@@ -41,6 +41,7 @@ interface WarDeclarationModalProps {
   onStartWarJustification: (targetNationId: string, calledAllyIds: string[]) => void;
   onOpenCasusBelliChoice: (justificationId: string) => void;
   onCancelWarJustification: (justificationId: string) => void;
+  onInsultTarget?: (targetNationId: string) => void;
 }
 
 export const WarDeclarationModal: React.FC<WarDeclarationModalProps> = ({
@@ -56,6 +57,7 @@ export const WarDeclarationModal: React.FC<WarDeclarationModalProps> = ({
   onStartWarJustification,
   onOpenCasusBelliChoice,
   onCancelWarJustification,
+  onInsultTarget,
 }) => {
   const target = targetNationId ? nations[targetNationId] : null;
   const player = nations[playerNationId];
@@ -441,11 +443,32 @@ export const WarDeclarationModal: React.FC<WarDeclarationModalProps> = ({
             </section>
           )}
 
-          {/* Block Reason */}
+          {/* Block Reason + 1-Click Core-Loop Fix */}
           {blockReason && (
-            <div className="rounded-xl bg-rose-950/45 border border-rose-500/45 px-3 py-2.5 flex items-center gap-2 text-[11px] text-rose-100">
-              <AlertTriangle className="w-4 h-4 text-rose-300 shrink-0" />
-              <span>{blockReason}</span>
+            <div className="rounded-xl bg-rose-950/45 border border-rose-500/45 px-3 py-2.5 flex items-center justify-between gap-2.5 text-[11px] text-rose-100">
+              <div className="flex items-center gap-2 min-w-0">
+                <AlertTriangle className="w-4 h-4 text-rose-300 shrink-0" />
+                <span>{blockReason}</span>
+              </div>
+              {onInsultTarget &&
+                !existingWar &&
+                !(rel.truceUntilTick && tick < rel.truceUntilTick) &&
+                !rel.hasNonAggression &&
+                !(rel.isAllied || rel.allianceType === 'OFFENSIVE' || rel.allianceType === 'DEFENSIVE') &&
+                !existingJustification &&
+                !canStartWarJustification(rel.score) && (
+                  <button
+                    type="button"
+                    data-testid="war-decl-quick-insult-btn"
+                    onClick={() => {
+                      sound.playClick();
+                      onInsultTarget(target.id);
+                    }}
+                    className="min-h-[32px] px-2.5 py-1 rounded-lg bg-rose-700 hover:bg-rose-600 border border-rose-400/60 text-[11px] font-bold text-white whitespace-nowrap shrink-0 cursor-pointer shadow"
+                  >
+                    Hakaret Et (-25)
+                  </button>
+                )}
             </div>
           )}
 

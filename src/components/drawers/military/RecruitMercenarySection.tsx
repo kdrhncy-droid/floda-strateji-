@@ -42,6 +42,7 @@ import { cleanProvinceName, formatTroopsShort } from "../../../utils/formatters"
 import { AoH3GlyphSvg } from "../../illustrations/AoH3Illustrations";
 import { UnitEraArtworkThumb } from "../UnitEraArtworkThumb";
 import { BatchMobilizationCard } from "./BatchMobilizationCard";
+import { BulkRecruitAndTemplatesPanel } from "./BulkRecruitAndTemplatesPanel";
 
 export interface RecruitMercenarySectionProps {
   playerNation: Nation;
@@ -106,9 +107,9 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
   onHireMercenary,
   onModernizeNationalArmy,
 }) => {
-  const [recruitmentTab, setRecruitmentTab] = useState<"REGULAR" | "MERCENARY">(
-    "REGULAR"
-  );
+  const [recruitmentTab, setRecruitmentTab] = useState<
+    "REGULAR" | "BULK" | "TEMPLATES" | "MERCENARY"
+  >("REGULAR");
   const [unitLineFilter, setUnitLineFilter] = useState<"ALL" | LandUnitLine>(
     "ALL"
   );
@@ -291,34 +292,28 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
               <span className="text-[#9e907a]">Nesil · {activeArmyGen.generationLabel}</span>
             </div>
 
-            {/* Regular vs Mercenary Toggle */}
-            <div className="grid grid-cols-2 gap-1 p-0.5 rounded-xl bg-[#0e0b08] border border-[#caa15a]/30">
-              <button
-                type="button"
-                data-testid="recruit-tab-regular"
-                onClick={() => setRecruitmentTab("REGULAR")}
-                className={`min-h-[32px] py-1 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
-                  recruitmentTab === "REGULAR"
-                    ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] shadow"
-                    : "text-[#d8cbb5] hover:text-[#faf3e3]"
-                }`}
-              >
-                <AoH3GlyphSvg name="shield" className="w-3.5 h-3.5 shrink-0" />
-                <span>Nizamiye Ordusu</span>
-              </button>
-              <button
-                type="button"
-                data-testid="recruit-tab-mercenary"
-                onClick={() => setRecruitmentTab("MERCENARY")}
-                className={`min-h-[32px] py-1 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
-                  recruitmentTab === "MERCENARY"
-                    ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] shadow"
-                    : "text-[#d8cbb5] hover:text-[#faf3e3]"
-                }`}
-              >
-                <AoH3GlyphSvg name="gold" className="w-3.5 h-3.5 shrink-0" />
-                <span>Paralı Kıtaat (0 İG)</span>
-              </button>
+            {/* Regular / Bulk (-/+) / Templates / Mercenary Toggle */}
+            <div className="grid grid-cols-4 gap-1 p-0.5 rounded-xl bg-[#0e0b08] border border-[#caa15a]/30">
+              {([
+                { id: "REGULAR" as const, label: "Tekil", testId: "recruit-tab-regular" },
+                { id: "BULK" as const, label: "Toplu (-/+)", testId: "recruit-tab-bulk" },
+                { id: "TEMPLATES" as const, label: "Şablonlar", testId: "recruit-tab-templates" },
+                { id: "MERCENARY" as const, label: "Paralı", testId: "recruit-tab-mercenary" },
+              ]).map((tb) => (
+                <button
+                  key={tb.id}
+                  type="button"
+                  data-testid={tb.testId}
+                  onClick={() => setRecruitmentTab(tb.id)}
+                  className={`min-h-[32px] py-1 px-1 rounded-lg text-[10.5px] font-bold flex items-center justify-center transition-colors whitespace-nowrap truncate cursor-pointer ${
+                    recruitmentTab === tb.id
+                      ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] shadow"
+                      : "text-[#d8cbb5] hover:text-[#faf3e3]"
+                  }`}
+                >
+                  {tb.label}
+                </button>
+              ))}
             </div>
 
             {/* Selected Gathering City & Supply Limit Bar */}
@@ -410,8 +405,19 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
             </div>
           </div>
 
-          {/* Large Illustrated Unit Cards (9 Land Unit Classes grouped by Tactical Line) */}
-          {recruitmentTab === "REGULAR" ? (
+          {recruitmentTab === "BULK" || recruitmentTab === "TEMPLATES" ? (
+            <BulkRecruitAndTemplatesPanel
+              mode={recruitmentTab}
+              playerNation={playerNation}
+              gameMode={gameMode}
+              activeRecruitCity={activeRecruitCity}
+              ownedProvinces={ownedProvinces}
+              setRecruitCityId={setRecruitCityId}
+              unitOptions={unitGroups}
+              onRecruitUnit={onRecruitUnit}
+              onSwitchToBulkMode={() => setRecruitmentTab("BULK")}
+            />
+          ) : recruitmentTab === "REGULAR" ? (
             <div className="space-y-2.5">
               {/* Compact Line Filter Strip (keeps unlocked units super clean on mobile & desktop) */}
               <div

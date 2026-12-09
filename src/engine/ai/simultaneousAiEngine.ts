@@ -362,6 +362,10 @@ export function evaluateSimultaneousAiTurnBatch(params: {
       ? nextTick % 6 === 0
         ? 1
         : 0
+      : aiAggressiveness === 'REALISTIC'
+      ? nextTick % 4 === 0
+        ? 1
+        : 0
       : aiAggressiveness === 'AGGRESSIVE'
       ? 1
       : 2;
@@ -587,6 +591,7 @@ export function evaluateSimultaneousAiTurnBatch(params: {
         actorPersonality,
         hasActiveIncomingOffer: offerBlockedForCycle,
         worldSeed,
+        aiAggressiveness,
         precomputedTotalTroopsByNation: index.totalTroopsByNation,
         precomputedCoreHoldersForActor: index.coreHoldersByOwner.get(actorId),
       });
@@ -631,17 +636,13 @@ export function evaluateSimultaneousAiTurnBatch(params: {
         applyTerrPatch(warDeclResult.updatedTerritories);
         applyRelationPatch(warDeclResult.updatedRelations);
         recordTurnOutputs(warDeclResult);
-        if (warDeclResult.newWar) {
-          newWarsStartedThisCycle += 1;
-        }
+        if (warDeclResult.newWar) newWarsStartedThisCycle += 1;
       }
     }
   }
-
   if (nationsCloned) result.updatedNations = activeNations;
   if (terrsCloned) result.updatedTerritories = activeTerrs;
   if (relationsCloned) result.updatedRelations = activeRelations;
   if (warsCloned) result.updatedWars = activeWars;
-
   return result;
 }

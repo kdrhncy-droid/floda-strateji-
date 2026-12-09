@@ -75,23 +75,50 @@ export function organicizeCountrySubdivisionRings(
   if (cellRingsList.length <= 1) return cellRingsList;
 
   const directedEdgeSet = new Set<string>();
+  const undirectedMinAdj = new Map<string, number>();
+  const undirectedMaxCos = new Map<string, number>();
+
   for (let c = 0; c < cellRingsList.length; c++) {
     const rings = cellRingsList[c];
     for (let r = 0; r < rings.length; r++) {
       const ring = rings[r];
-      const m = ring.length > 1 &&
+      const m =
+        ring.length > 1 &&
         Math.abs(ring[0][0] - ring[ring.length - 1][0]) < 1e-7 &&
         Math.abs(ring[0][1] - ring[ring.length - 1][1]) < 1e-7
-        ? ring.length - 1
-        : ring.length;
+          ? ring.length - 1
+          : ring.length;
       if (m < 3) continue;
       for (let i = 0; i < m; i++) {
+        const prev = ring[(i - 1 + m) % m];
         const a = ring[i];
         const b = ring[(i + 1) % m];
+        const next = ring[(i + 2) % m];
         const ka = quantizeCoordKey(a);
         const kb = quantizeCoordKey(b);
-        if (ka !== kb) {
-          directedEdgeSet.add(`${ka}>${kb}`);
+        if (ka === kb) continue;
+        directedEdgeSet.add(`${ka}>${kb}`);
+
+        const dx = b[0] - a[0];
+        const dy = b[1] - a[1];
+        const len = Math.hypot(dx, dy);
+        if (len < 1e-7) continue;
+
+        const prevLen = Math.hypot(a[0] - prev[0], a[1] - prev[1]);
+        const nextLen = Math.hypot(next[0] - b[0], next[1] - b[1]);
+        const minAdj = Math.min(prevLen, nextLen);
+        const cosA = prevLen > 1e-7 ? ((prev[0] - a[0]) * dx + (prev[1] - a[1]) * dy) / (prevLen * len) : 1;
+        const cosB = nextLen > 1e-7 ? ((next[0] - b[0]) * -dx + (next[1] - b[1]) * -dy) / (nextLen * len) : 1;
+        const worstCos = Math.max(cosA, cosB);
+
+        const uKey = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
+        const curAdj = undirectedMinAdj.get(uKey);
+        if (curAdj === undefined || minAdj < curAdj) {
+          undirectedMinAdj.set(uKey, minAdj);
+        }
+        const curCos = undirectedMaxCos.get(uKey);
+        if (curCos === undefined || worstCos > curCos) {
+          undirectedMaxCos.set(uKey, worstCos);
         }
       }
     }
@@ -108,10 +135,8 @@ export function organicizeCountrySubdivisionRings(
 
       const out: LonLatRing = [];
       for (let i = 0; i < m; i++) {
-        const prev = ring[(i - 1 + m) % m];
         const a = ring[i];
         const b = ring[(i + 1) % m];
-        const next = ring[(i + 2) % m];
         out.push(a);
 
         const ka = quantizeCoordKey(a);
@@ -123,32 +148,35 @@ export function organicizeCountrySubdivisionRings(
         const dx = b[0] - a[0];
         const dy = b[1] - a[1];
         const len = Math.hypot(dx, dy);
-        if (len < 0.16) continue;
-
-        // Guard against acute hairpin corners so we never create collinear bridge spikes
-        const prevLen = Math.hypot(a[0] - prev[0], a[1] - prev[1]);
-        const nextLen = Math.hypot(next[0] - b[0], next[1] - b[1]);
-        if (prevLen < 0.08 || nextLen < 0.08) continue;
+        if (len < 0.11) continue;
 
         const forward = ka < kb;
-        const p0 = forward ? a : b;
-        const p1 = forward ? b : a;
         const k0 = forward ? ka : kb;
         const k1 = forward ? kb : ka;
+        const uKey = `${k0}|${k1}`;
+
+        const safeAdjLen = undirectedMinAdj.get(uKey) ?? 0;
+        if (safeAdjLen < 0.045) continue;
+
+        const worstCos = undirectedMaxCos.get(uKey) ?? 0;
+        const cornerGuard = worstCos > 0.72 ? 0.32 : worstCos > 0.45 ? 0.62 : 1.0;
+
+        const p0 = forward ? a : b;
+        const p1 = forward ? b : a;
         const cdx = p1[0] - p0[0];
         const cdy = p1[1] - p0[1];
         const nx = -cdy / len;
         const ny = cdx / len;
         const { h1, h2 } = deterministicEdgeWave(k0, k1);
-        const maxAmp = Math.min(len * 0.038, 0.065, prevLen * 0.18, nextLen * 0.18);
+        const maxAmp = Math.min(len * 0.068, 0.11, safeAdjLen * 0.22) * cornerGuard;
 
-        const steps = [0.25, 0.5, 0.75];
+        const steps = len >= 0.72 ? [0.18, 0.36, 0.5, 0.64, 0.82] : [0.25, 0.5, 0.75];
         const mids: number[][] = [];
         for (let sIdx = 0; sIdx < steps.length; sIdx++) {
           const t = steps[sIdx];
           const env = Math.sin(Math.PI * t);
           const offset =
-            maxAmp * env * (0.68 * h1 + 0.32 * h2 * Math.cos(Math.PI * t));
+            maxAmp * env * (0.64 * h1 + 0.36 * h2 * Math.sin(2 * Math.PI * t));
           mids.push([
             p0[0] + cdx * t + nx * offset,
             p0[1] + cdy * t + ny * offset,
@@ -156,9 +184,13 @@ export function organicizeCountrySubdivisionRings(
         }
 
         if (forward) {
-          out.push(mids[0], mids[1], mids[2]);
+          for (let mIdx = 0; mIdx < mids.length; mIdx++) {
+            out.push(mids[mIdx]);
+          }
         } else {
-          out.push(mids[2], mids[1], mids[0]);
+          for (let mIdx = mids.length - 1; mIdx >= 0; mIdx--) {
+            out.push(mids[mIdx]);
+          }
         }
       }
 

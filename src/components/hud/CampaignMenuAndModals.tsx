@@ -86,6 +86,10 @@ export interface CampaignMenuAndModalsProps {
   setShowCouncilModal: Dispatch<SetStateAction<boolean>>;
   playerWorldRank: number;
   activeWarModalId: string | null;
+  peaceLiveMapMode?: boolean;
+  peaceMapSelectedIds?: string[];
+  onPeaceMapSelectedIdsChange?: (ids: string[]) => void;
+  onTogglePeaceLiveMapMode?: (live: boolean) => void;
   pendingWarDeclarationTargetId: string | null;
   warJustifications: WarJustification[];
   activeCasusBelliJustificationId: string | null;
@@ -108,6 +112,7 @@ export interface CampaignMenuAndModalsProps {
     label: string,
     focusTerritoryId?: string
   ) => void;
+  onFocusCoords?: (coords: [number, number]) => void;
   onDismissToast: () => void;
 }
 
@@ -164,6 +169,10 @@ export function CampaignMenuAndModals({
   setShowCouncilModal,
   playerWorldRank,
   activeWarModalId,
+  peaceLiveMapMode,
+  peaceMapSelectedIds,
+  onPeaceMapSelectedIdsChange,
+  onTogglePeaceLiveMapMode,
   pendingWarDeclarationTargetId,
   warJustifications,
   activeCasusBelliJustificationId,
@@ -173,6 +182,7 @@ export function CampaignMenuAndModals({
   toastMessage,
   actions,
   onSelectMode,
+  onFocusCoords,
   onOpenMultiplayer,
   onStartTimelapsePlayback,
   onInspectNation,
@@ -217,6 +227,7 @@ export function CampaignMenuAndModals({
           onUpdateSettings={actions.updateSettings}
           onSelectMode={onSelectMode}
           onSelectNation={actions.selectPlayerNation}
+          onFocusCoords={onFocusCoords}
           onSelectDifficulty={actions.setCampaignDifficulty}
           onStartNewGame={actions.startNewGame}
           onLoadSavedGame={actions.loadMostRecentSave}
@@ -278,6 +289,10 @@ export function CampaignMenuAndModals({
         setShowCouncilModal={setShowCouncilModal}
         playerWorldRank={playerWorldRank}
         activeWarModalId={activeWarModalId}
+        peaceLiveMapMode={peaceLiveMapMode}
+        peaceMapSelectedIds={peaceMapSelectedIds}
+        onPeaceMapSelectedIdsChange={onPeaceMapSelectedIdsChange}
+        onTogglePeaceLiveMapMode={onTogglePeaceLiveMapMode}
         pendingWarDeclarationTargetId={pendingWarDeclarationTargetId}
         warJustifications={warJustifications}
         activeCasusBelliJustificationId={activeCasusBelliJustificationId}

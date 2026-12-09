@@ -632,30 +632,30 @@ export const ScenarioNationMapSelector: React.FC<
 
       {/* Top Overlay: Search Match Count & Zoom Controls */}
       <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2 pointer-events-none">
-        <div className="px-2.5 py-1 rounded-lg bg-[#14110e]/90 border border-[#c89d54]/45 text-[11px] text-[#f0e6d2] shadow-lg pointer-events-auto flex items-center gap-2">
-          <span className="inline-block w-2 h-2 rounded-full bg-[#e0bc78]" />
+        <div className="px-2.5 py-1 rounded-lg bg-[#14110e]/90 border border-[#c89d54]/45 text-[11px] text-[#f0e6d2] shadow-lg pointer-events-auto flex items-center gap-1.5 min-w-0 max-w-[46%] sm:max-w-[52%]">
+          <span className="inline-block w-2 h-2 rounded-full bg-[#e0bc78] shrink-0" />
           {hasSearchFilter ? (
-            <span>
-              Arama Vurgusu:{' '}
+            <span className="truncate">
+              Arama:{' '}
               <strong className="text-[#fbbf24] font-mono-num">
                 {matchedNationIds.size} Devlet
               </strong>
             </span>
           ) : (
-            <span>Haritada bir devlete tıklayarak seçin veya sürükleyin</span>
+            <span className="truncate">Haritadan devlet seçin</span>
           )}
         </div>
 
-        <div className="flex items-center gap-1 pointer-events-auto">
+        <div className="flex items-center gap-1 pointer-events-auto shrink-0">
           {onOpenFullMapPicker && (
-            <button type="button" data-testid="new-game-map-open-fullscreen" onClick={() => { sound.playClick(); onOpenFullMapPicker(); }} title="Tam Ekran Haritada Seç (AoH3 Modu)" className="h-8 px-2 rounded-lg bg-[#c89d54]/20 hover:bg-[#c89d54]/35 border border-[#e0bc78]/65 text-[#f6e3b8] text-[11px] font-bold flex items-center gap-1 cursor-pointer">
-              <Maximize2 className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Tam Ekran</span>
+            <button type="button" data-testid="new-game-map-open-fullscreen" onClick={() => { sound.playClick(); onOpenFullMapPicker(); }} title="Tam Ekran Haritada Seç" className="h-8 px-2 rounded-lg bg-[#c89d54]/20 hover:bg-[#c89d54]/35 border border-[#e0bc78]/65 text-[#f6e3b8] text-[11px] font-bold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer">
+              <Maximize2 className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline whitespace-nowrap">Tam Ekran</span>
             </button>
           )}
-          <button type="button" data-testid="new-game-map-focus-selected" onClick={() => { sound.playClick(); focusNationOnMap(selectedNationId, 2.2); }} title="Seçili Devlete Odaklan" className="h-8 px-2 rounded-lg bg-[#14110e]/90 hover:bg-[#231d16] border border-[#c89d54]/40 text-[#e0bc78] text-[11px] font-bold flex items-center gap-1 cursor-pointer">
-            <Compass className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Odakla</span>
+          <button type="button" data-testid="new-game-map-focus-selected" onClick={() => { sound.playClick(); focusNationOnMap(selectedNationId, 2.2); }} title="Seçili Devlete Odaklan" className="h-8 px-2 rounded-lg bg-[#14110e]/90 hover:bg-[#231d16] border border-[#c89d54]/40 text-[#e0bc78] text-[11px] font-bold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer">
+            <Compass className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden sm:inline whitespace-nowrap">Odakla</span>
           </button>
           <button type="button" data-testid="new-game-map-zoom-in" onClick={() => adjustZoom(1.3)} aria-label="Haritayı yakınlaştır" className="w-8 h-8 rounded-lg bg-[#14110e]/90 hover:bg-[#231d16] border border-[#c89d54]/40 text-[#f0e6d2] flex items-center justify-center cursor-pointer">
             <ZoomIn className="w-3.5 h-3.5" />

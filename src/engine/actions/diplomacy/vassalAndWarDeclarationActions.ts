@@ -24,6 +24,10 @@ import {
 } from '../../seasonSupplyAndAiProfile';
 import { evaluateDiplomaticProposal } from '../../diplomaticProposalEngine';
 import {
+  applyRealisticWarDeclarationFallout,
+  getRealisticGeopoliticsModifiers,
+} from '../../realisticGeopolitics';
+import {
   DIPLOMACY_POINT_COSTS,
   DomainActionPatch,
   prependNews,
@@ -392,9 +396,16 @@ export function handleVassalAndWarDeclarationAction(
       }
     }
 
+    const realisticMods = getRealisticGeopoliticsModifiers(
+      ctx.campaignDifficulty,
+      ctx.aiAggressiveness
+    );
     const baseAeBeforeMod = Math.max(
       2,
-      WAR_DECLARATION_BASE_AE + (casusBelli?.aeDelta ?? 0)
+      Math.round(
+        (WAR_DECLARATION_BASE_AE + (casusBelli?.aeDelta ?? 0)) *
+          realisticMods.aeGainMultiplier
+      )
     );
     const warAeGain = adjustAggressiveExpansionGain(
       spent.nation,
@@ -408,16 +419,35 @@ export function handleVassalAndWarDeclarationAction(
       ),
     };
 
+    const realisticFallout = applyRealisticWarDeclarationFallout({
+      attackerId: playerNationId,
+      defenderId: targetNationId,
+      nations,
+      territories: aiCounter?.updatedTerritories || territories,
+      relations: aiCounter?.updatedRelations || nextRelations,
+      tick,
+      mods: realisticMods,
+    });
+
+    const realisticToastSuffix =
+      realisticFallout.alarmedNationNames.length > 0
+        ? ` · Gerçekçi Tepki: ${realisticFallout.alarmedNationNames.length} komşu ülke alarma geçti${
+            realisticFallout.cancelledTradeCount > 0
+              ? ` (${realisticFallout.cancelledTradeCount} ticaret iptal)`
+              : ''
+          }`
+        : '';
+
     const falloutToastSuffix =
       falloutRes.affectedNationNames.length > 0 && casusBelli
         ? ` · Mantıksız bahane: ${falloutRes.affectedNationNames.length} ülke ile ilişki ${casusBelli.thirdPartyRelationPenalty} düştü`
         : '';
     const baseToast =
       defAllyNames.length > 0
-        ? `${target.name} ile savaş başladı (+${warAeGain} Agresiflik, Savunma İttifakı: ${defAllyNames.join(', ')})${falloutToastSuffix}`
+        ? `${target.name} ile savaş başladı (+${warAeGain} Agresiflik, Savunma İttifakı: ${defAllyNames.join(', ')})${falloutToastSuffix}${realisticToastSuffix}`
         : attAllyNames.length > 0
-        ? `${target.name} ile savaş başladı (+${warAeGain} Agresiflik, Müttefik: ${attAllyNames.join(', ')})${falloutToastSuffix}`
-        : `${target.name} devletine savaş ilan edildi (+${warAeGain} Agresiflik)${falloutToastSuffix}!`;
+        ? `${target.name} ile savaş başladı (+${warAeGain} Agresiflik, Müttefik: ${attAllyNames.join(', ')})${falloutToastSuffix}${realisticToastSuffix}`
+        : `${target.name} devletine savaş ilan edildi (+${warAeGain} Agresiflik)${falloutToastSuffix}${realisticToastSuffix}!`;
     const nextNations = {
       ...(aiCounter?.updatedNations || nations),
       [playerNationId]: playerAfterWarAe,
@@ -427,7 +457,7 @@ export function handleVassalAndWarDeclarationAction(
       targetNationId: playerNationId,
       nations: nextNations,
       territories: aiCounter?.updatedTerritories || territories,
-      relations: aiCounter?.updatedRelations || nextRelations,
+      relations: realisticFallout.relations,
       wars: nextWars,
       tick,
       gameMode,

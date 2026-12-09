@@ -294,9 +294,11 @@ test('Landscape: AoH3 Barış Konferansı modal carries the two-pane 46/54 layou
     assert.equal(actions.tabIndex, 0, 'keyboard users can focus the scroller');
 
     // Buttons are kept in a scrollable row rather than being clipped at narrow widths.
-    for (const id of ['peace-sign-demands-btn', 'peace-suggest-btn', 'peace-conference-body']) {
+    for (const id of ['peace-sign-demands-btn', 'peace-suggest-btn', 'peace-conference-body', 'peace-return-map-btn']) {
       assert.ok(root.querySelector(`[data-testid="${id}"]`), `${id} present at ${w}×${h}`);
     }
+    const returnMapBtn = root.querySelector('[data-testid="peace-return-map-btn"]') as HTMLElement;
+    assert.ok(!hasClass(returnMapBtn, `${LANDSCAPE_HOOK}:hidden`), 'Haritaya Dön button must stay visible in landscape');
     const footerBtns = Array.from(root.querySelectorAll('[data-testid="peace-sign-demands-btn"], [data-testid="separate-peace-btn"]')) as HTMLElement[];
     for (const b of footerBtns) {
       const tokens = classAttr(b).split(/\s+/);

@@ -38,7 +38,9 @@ export function computeAiWartimeMobilizationLimits(
   } = params;
 
   const isHighAggro =
-    aiAggressiveness === 'AGGRESSIVE' || aiAggressiveness === 'CHAOS';
+    aiAggressiveness === 'REALISTIC' ||
+    aiAggressiveness === 'AGGRESSIVE' ||
+    aiAggressiveness === 'CHAOS';
 
   let maxConcurrentTraining = 1;
   if (provinceCount >= 30) {

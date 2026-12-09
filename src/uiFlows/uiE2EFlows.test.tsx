@@ -167,13 +167,21 @@ test('E2E UI Flow 1: TitleMenuModal renders "FLODA: Çağların Hükümdarı" br
     newGameBtn.click();
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
+  const scenarioCardBtn = titleView.container.querySelector<HTMLButtonElement>(
+    '[data-testid="scenario-card-empires_1440"]'
+  );
+  assert.ok(scenarioCardBtn, 'Clicking New Game must open Step 1 Scenario Picker');
+  await act(async () => {
+    scenarioCardBtn.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
   assert.ok(
     titleView.container.querySelector('[data-testid="new-game-interactive-map-selector"]'),
-    'New Game screen should default to the interactive map country selector'
+    'Selecting a scenario must open Step 2 full-screen interactive map setup'
   );
   assert.ok(
     titleView.container.querySelector('[data-testid="pregame-map-color-theme-selector"]'),
-    'New Game screen should expose the pre-campaign Map Color Theme selector'
+    'New Game map setup must expose the pre-campaign Map Color Theme selector'
   );
   await titleView.unmount();
 
@@ -3335,6 +3343,13 @@ test('E2E UI Flow 19: New Game Step 3 Harita/Liste toggle with search highlighti
   await act(async () => {
     openNewGameBtn.click();
   });
+  const pickScenarioBtn = menuView.container.querySelector(
+    '[data-testid="scenario-card-empires_1440"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(pickScenarioBtn, 'Step 1 must display selectable scenario cards');
+  await act(async () => {
+    pickScenarioBtn.click();
+  });
 
   const mapToggleBtn = menuView.container.querySelector(
     '[data-testid="new-game-view-map"]'
@@ -3342,7 +3357,7 @@ test('E2E UI Flow 19: New Game Step 3 Harita/Liste toggle with search highlighti
   const listToggleBtn = menuView.container.querySelector(
     '[data-testid="new-game-view-list"]'
   ) as HTMLButtonElement | null;
-  assert.ok(mapToggleBtn && listToggleBtn, 'Step 3 must render Harita / Liste toggle buttons');
+  assert.ok(mapToggleBtn && listToggleBtn, 'Step 2 must render Harita / Liste toggle buttons');
 
   await act(async () => {
     mapToggleBtn.click();

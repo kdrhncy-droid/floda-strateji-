@@ -100,9 +100,19 @@ const HudResourceEmblem: React.FC<{
 };
 
 const signed = (value: number, digits = 0, locale = 'tr-TR') => {
+  const effectiveDigits = Math.abs(value) >= 100 ? 0 : digits;
   const rounded =
-    digits > 0 ? Number(value.toFixed(digits)) : Math.round(value);
+    effectiveDigits > 0 ? Number(value.toFixed(effectiveDigits)) : Math.round(value);
   return `${rounded >= 0 ? '+' : ''}${rounded.toLocaleString(locale)}`;
+};
+
+const compactHudAmount = (value: number, locale = 'tr-TR'): string => {
+  const abs = Math.abs(value);
+  const sign = value < 0 ? '-' : '';
+  if (abs >= 1_000_000) return `${sign}${(abs / 1_000_000).toFixed(abs >= 10_000_000 ? 0 : 1)}M`;
+  if (abs >= 100_000) return `${sign}${Math.round(abs / 1000)}B`;
+  if (abs >= 10_000) return `${sign}${(abs / 1000).toFixed(1)}B`;
+  return Math.round(value).toLocaleString(locale);
 };
 
 /**
@@ -248,19 +258,34 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
     ? Math.max(1, Math.round(nationalSupply.totalCapacity / 1000))
     : null;
   const activeTroopsK = Math.round(activeTroopsCount / 1000);
+  const treasuryLabel = compactHudAmount(playerNation.treasury, intlLocale);
   const populationLabel =
-    playerEconomy.totalPopulation >= 1000
+    playerEconomy.totalPopulation >= 100_000
+      ? `${Math.round(playerEconomy.totalPopulation / 1000)}M`
+      : playerEconomy.totalPopulation >= 1000
       ? `${(playerEconomy.totalPopulation / 1000).toFixed(1)}M`
       : `${Math.round(playerEconomy.totalPopulation)}B`;
   const armyLabel =
     supplyCapK !== null
       ? `${activeTroopsK}B/${supplyCapK}B`
       : (playerEconomy.totalGarrison / 1000).toFixed(0);
-  const manpowerLabel = (playerNation.manpower / 1000).toFixed(1);
+  const manpowerLabel =
+    playerNation.manpower >= 100_000
+      ? `${Math.round(playerNation.manpower / 1000)}B`
+      : `${(playerNation.manpower / 1000).toFixed(1)}B`;
   const manpowerGrowthLabel =
     playerEconomy.dailyManpower >= 1000
       ? `${(playerEconomy.dailyManpower / 1000).toFixed(1)}B`
       : `${Math.round(playerEconomy.dailyManpower)}`;
+  const researchMonthlyLabel =
+    playerEconomy.effectiveMonthlyResearch >= 10
+      ? `+${Math.round(playerEconomy.effectiveMonthlyResearch)}/${t('common.monthShort')}`
+      : `+${playerEconomy.effectiveMonthlyResearch.toFixed(1)}/${t('common.monthShort')}`;
+  const legacyMonthlyVal = playerEconomy.monthlyLegacyGain ?? 1.5;
+  const legacyMonthlyLabel =
+    legacyMonthlyVal >= 10
+      ? `+${Math.round(legacyMonthlyVal)}/${t('common.monthShort')}`
+      : `+${legacyMonthlyVal.toFixed(1)}/${t('common.monthShort')}`;
 
   const rankDisplay = playerWorldRank ?? 1;
 
@@ -489,9 +514,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
             fallback={<Coins className="aoh3-stat-icon" />}
           />
           <span className="aoh3-stat-body">
-            <span className="aoh3-stat-value">
-              {playerNation.treasury.toLocaleString(intlLocale)}
-            </span>
+            <span className="aoh3-stat-value">{treasuryLabel}</span>
             <span
               className={`aoh3-stat-sub ${
                 playerEconomy.netDailyGold >= 0 ? 'is-up' : 'is-down'
@@ -574,7 +597,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
                 playerNation.activeResearch ? 'is-up' : 'is-muted'
               }`}
             >
-              +{playerEconomy.effectiveMonthlyResearch.toFixed(1)}/{t('common.monthShort')}
+              {researchMonthlyLabel}
             </span>
           </span>
         </button>
@@ -590,9 +613,9 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
               onSetActiveTab(activeTab === 'GOVERNMENT' ? 'NONE' : 'GOVERNMENT');
             }
           }}
-          title={`${getNationLegacyPoints(playerNation).toFixed(1)} · +${(
-            playerEconomy.monthlyLegacyGain ?? 1.5
-          ).toFixed(2)}/${t('common.monthShort')}`}
+          title={`${getNationLegacyPoints(playerNation).toFixed(1)} · +${legacyMonthlyVal.toFixed(
+            2
+          )}/${t('common.monthShort')}`}
           className="aoh3-stat"
         >
           <HudResourceEmblem
@@ -603,9 +626,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
             <span className="aoh3-stat-value">
               {Math.floor(getNationLegacyPoints(playerNation))}
             </span>
-            <span className="aoh3-stat-sub is-up">
-              +{(playerEconomy.monthlyLegacyGain ?? 1.5).toFixed(1)}/{t('common.monthShort')}
-            </span>
+            <span className="aoh3-stat-sub is-up">{legacyMonthlyLabel}</span>
           </span>
         </button>
         <button

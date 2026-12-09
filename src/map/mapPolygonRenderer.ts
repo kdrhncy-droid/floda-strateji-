@@ -319,6 +319,7 @@ export function renderOceanAndPolygons(params: {
   gameMode?: GameModeId;
   lodZoomK?: number;
   internalBorderMinZoom?: number;
+  skipBackdropFill?: boolean;
 }): void {
   const {
     ctx,
@@ -348,13 +349,14 @@ export function renderOceanAndPolygons(params: {
     gameMode,
     lodZoomK,
     internalBorderMinZoom = 4.45,
+    skipBackdropFill = false,
   } = params;
   const effectiveLodK = lodZoomK ?? transform.k;
 
   // 1. Clean Flat Conquerors Deep-Sea Backdrop & Shallow Coastal Shelf
   renderCartographicOceanLayer({
     ctx, width, height, transform, cache, visibleFeatures, classifiedBorders,
-    projection, mapMode, tick, gameMode, seasonalSnowEnabled,
+    projection, mapMode, tick, gameMode, seasonalSnowEnabled, skipBackdropFill,
   });
 
   // Enter World Space for Land Polygons, Borders & Overlays (strictly clipped inside Earth globe!)
@@ -381,9 +383,9 @@ export function renderOceanAndPolygons(params: {
     }
   }
 
-  ctx.lineJoin = 'bevel';
-  ctx.lineCap = 'butt';
-  const seamLineW = 0.62 / transform.k;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  const seamLineW = 0.72 / transform.k;
 
   // 1C. Embossed Ocean-Side Coastal Shelf Drop-Shadow (visible coastlines only at close zoom; zoomed-out uses cached bathymetry)
   if (transform.k >= 2.5) {
@@ -587,33 +589,33 @@ export function renderOceanAndPolygons(params: {
         ctx.restore();
       }
     }
-    ctx.lineWidth = (0.9 * zoomBorderScale) / transform.k;
-    ctx.strokeStyle = '#070b11';
+    ctx.lineWidth = (0.76 * zoomBorderScale) / transform.k;
+    ctx.strokeStyle = 'rgba(7, 11, 17, 0.85)';
     for (const feat of visibleFeatures) {
       const b = classifiedBorders.get(feat.id);
       if (b?.coastline) ctx.stroke(b.coastline);
     }
 
-    // Layer 3: Crisp sovereign ink frontier dividing adjacent realms cleanly
+    // Layer 3: Crisp sovereign ink frontier dividing adjacent realms cleanly (refined non-thick curve)
     if (borderGlowEnabled && effectiveLodK >= 2.8) {
-      ctx.lineWidth = (4.2 * zoomBorderScale) / transform.k;
-      ctx.strokeStyle = 'rgba(10, 9, 8, 0.14)';
+      ctx.lineWidth = (3.0 * zoomBorderScale) / transform.k;
+      ctx.strokeStyle = 'rgba(10, 9, 8, 0.11)';
       for (const feat of visibleFeatures) {
         const b = classifiedBorders.get(feat.id);
         if (b?.international) ctx.stroke(b.international);
       }
     }
 
-    ctx.lineWidth = (1.85 * zoomBorderScale) / transform.k;
-    ctx.strokeStyle = 'rgba(8, 10, 14, 0.88)';
+    ctx.lineWidth = (1.32 * zoomBorderScale) / transform.k;
+    ctx.strokeStyle = 'rgba(10, 12, 16, 0.82)';
     for (const feat of visibleFeatures) {
       const b = classifiedBorders.get(feat.id);
       if (b?.international) ctx.stroke(b.international);
     }
 
     // Layer 4: Subtle royal frontier highlight without obscuring player's own country-colored inner glow
-    ctx.lineWidth = (1.0 * zoomBorderScale) / transform.k;
-    ctx.strokeStyle = 'rgba(246, 200, 100, 0.22)';
+    ctx.lineWidth = (0.85 * zoomBorderScale) / transform.k;
+    ctx.strokeStyle = 'rgba(246, 200, 100, 0.2)';
     for (const feat of visibleFeatures) {
       const b = classifiedBorders.get(feat.id);
       if (b?.playerFrontier) ctx.stroke(b.playerFrontier);
@@ -732,13 +734,8 @@ export function renderOceanAndPolygons(params: {
   }
   renderClosedStraitMarkers({ ctx, projection, transform, territories, nations, wars, relations, playerNationId, mapMode });
 
-  // End Earth globe clip and draw crisp cartographic globe rim on top of any edge-touching land/borders
+  // Exit clipped map layer (flat seamless horizontal world wrap uses no vertical rim stroke)
   ctx.restore();
-  if (cache.spherePath) {
-    ctx.lineWidth = 1.4 / transform.k;
-    ctx.strokeStyle = 'rgba(4, 10, 18, 0.94)';
-    ctx.stroke(cache.spherePath);
-  }
 
   // Exit World Space back to crisp Screen Space
   ctx.restore();

@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { geoNaturalEarth1 } from 'd3-geo';
 import {
   BOOT_STAGES,
   BootStageDefinition,
@@ -14,10 +13,8 @@ import { initTimelapseArchiveStorage } from '../services/timelapseArchive';
 import { GeoCountryFeature } from '../engine/worldBuilder';
 import { Nation } from '../types/game';
 import { drawNationFlagOnCanvas } from '../map/nationFlagRenderer';
-import {
-  getBaseProjectionScale,
-  prewarmMapGeometryCacheChunked,
-} from '../map/spatialIndex';
+import { prewarmMapGeometryCacheChunked } from '../map/spatialIndex';
+import { createWorldMapProjection } from '../map/worldProjection';
 import { TECH_ARTWORK_MAP } from './drawers/techArtwork';
 import { AOH3_EMBLEM_URLS } from './common/AoH3PaintedEmblem';
 import { LEGACY_AND_INVESTMENT_PRELOAD_URLS } from '../assets/aoh3MediaCatalog';
@@ -176,9 +173,7 @@ export const LoadingSplashScreen: React.FC<LoadingSplashScreenProps> = ({
         const vh =
           typeof window !== 'undefined' ? window.innerHeight || 640 : 640;
         const dimsKey = `${vw}x${vh}_${features.length}`;
-        const projection = geoNaturalEarth1()
-          .scale(getBaseProjectionScale(vw, vh))
-          .translate([vw / 2, vh / 2]);
+        const projection = createWorldMapProjection(vw, vh);
 
         await prewarmMapGeometryCacheChunked({
           dimsKey,

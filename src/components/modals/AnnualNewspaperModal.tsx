@@ -81,10 +81,30 @@ export const AnnualNewspaperModal: React.FC<AnnualNewspaperModalProps> = ({
     onInspectNation(nationId);
   };
 
+  // Combine World & Neighbor stories into crisp square editorial tiles
+  const newsTiles = [
+    ...edition.worldHeadlines.map((story) => ({
+      id: story.id,
+      scope: 'DÜNYA' as const,
+      category: story.category,
+      title: story.title,
+      body: story.body,
+      nationId: story.focusNationId,
+    })),
+    ...edition.localHeadlines.map((story) => ({
+      id: story.id,
+      scope: 'KOMŞU' as const,
+      category: story.category,
+      title: story.title,
+      body: story.body,
+      nationId: story.neighborNationId,
+    })),
+  ];
+
   return (
     <div
       data-testid="annual-newspaper-modal"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-2.5 sm:p-4 overscroll-contain"
+      className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/85 backdrop-blur-sm p-1.5 sm:p-3 [@media(max-height:540px)_and_(orientation:landscape)]:p-1 overscroll-contain"
     >
       <div
         ref={dialogRef}
@@ -92,41 +112,74 @@ export const AnnualNewspaperModal: React.FC<AnnualNewspaperModalProps> = ({
         aria-modal="true"
         aria-labelledby="annual-newspaper-title"
         tabIndex={-1}
-        className="w-full max-w-5xl max-h-[calc(100dvh-1.25rem)] rounded-2xl bg-[#16120d] border-2 border-[#caa15a]/70 shadow-[0_28px_80px_rgba(0,0,0,0.92)] text-[#f3ead7] overflow-hidden flex flex-col"
+        className="w-full h-full max-w-[1440px] rounded-2xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#15110c] border-2 border-[#caa15a]/70 shadow-[0_24px_70px_rgba(0,0,0,0.92)] text-[#f3ead7] overflow-hidden flex flex-col"
       >
-        {/* Newspaper Masthead */}
-        <div className="px-4 sm:px-6 py-3.5 bg-gradient-to-b from-[#221b13] to-[#16120d] border-b-2 border-double border-[#caa15a]/55 shrink-0">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-[#2a2117] border border-[#caa15a]/50 flex items-center justify-center text-[#e0b86e] shrink-0">
-                <Newspaper className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="px-2 py-0.5 rounded bg-[#caa15a]/20 border border-[#caa15a]/45 text-[10px] font-bold tracking-wider text-[#e0b86e] uppercase">
-                    {edition.year} YILBAŞI ÖZEL BASKI
-                  </span>
-                  <span className="font-mono-num text-[11px] text-[#b8a990]">
-                    {edition.dateStr}
-                  </span>
-                  {availableEditions.length > 1 && (
-                    <span className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/45 text-[10px] font-bold text-amber-200">
-                      {availableEditions.length} Birikmiş Baskı
-                    </span>
-                  )}
-                </div>
-                <h2
-                  id="annual-newspaper-title"
-                  className="font-display text-base sm:text-xl font-extrabold tracking-wide text-[#faf3e3] truncate mt-0.5"
-                >
-                  {mastheadTitle}
-                </h2>
-                <p className="text-[11px] text-[#b8a990] truncate hidden sm:block">
-                  {mastheadSubtitle}
-                </p>
-              </div>
+        {/* Compact Newspaper Masthead */}
+        <div className="px-3 sm:px-5 py-2 sm:py-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1.5 bg-gradient-to-b from-[#231b12] to-[#16120d] border-b-2 border-double border-[#caa15a]/55 shrink-0 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#2a2117] border border-[#caa15a]/50 flex items-center justify-center text-[#e0b86e] shrink-0">
+              <Newspaper className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="px-1.5 py-[1px] rounded bg-[#caa15a]/20 border border-[#caa15a]/45 text-[9.5px] font-extrabold tracking-wider text-[#e0b86e] uppercase">
+                  {edition.year} ÖZEL BASKI
+                </span>
+                <span className="font-mono-num text-[10px] text-[#b8a990]">
+                  {edition.dateStr}
+                </span>
+                <span className="hidden md:inline text-[10px] text-[#9e8f77] truncate">
+                  · {mastheadSubtitle}
+                </span>
+              </div>
+              <h2
+                id="annual-newspaper-title"
+                className="font-display text-sm sm:text-lg [@media(max-height:540px)_and_(orientation:landscape)]:text-xs font-extrabold tracking-wide text-[#faf3e3] truncate"
+              >
+                {mastheadTitle}
+              </h2>
+            </div>
+          </div>
 
+          <div className="flex items-center gap-1.5 shrink-0">
+            {availableEditions.length > 1 && (
+              <div
+                data-testid="annual-newspaper-edition-tabs"
+                className="hidden sm:flex items-center gap-1 max-w-[260px] overflow-x-auto"
+              >
+                {availableEditions.map((ed, idx) => {
+                  const isSelected = idx === selectedIndex;
+                  return (
+                    <button
+                      key={`${ed.year}-${ed.tick}`}
+                      type="button"
+                      data-testid={`annual-newspaper-tab-${ed.year}`}
+                      onClick={() => {
+                        sound.playNewspaper();
+                        setSelectedIndex(idx);
+                      }}
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-colors cursor-pointer shrink-0 ${
+                        isSelected
+                          ? 'bg-[#caa15a] text-[#16120d]'
+                          : 'bg-[#211a12] text-[#d6c5a9] border border-[#caa15a]/35'
+                      }`}
+                    >
+                      {ed.year}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                sound.playClick();
+                onClose();
+              }}
+              className="px-3 py-1.5 rounded-lg bg-[#caa15a] hover:bg-[#d8b16a] text-[#14100c] font-extrabold text-[11px] cursor-pointer shrink-0"
+            >
+              Seferi Sürdür
+            </button>
             <button
               type="button"
               data-testid="close-annual-newspaper-btn"
@@ -135,276 +188,153 @@ export const AnnualNewspaperModal: React.FC<AnnualNewspaperModalProps> = ({
                 onClose();
               }}
               aria-label="Yıllık gazeteyi kapat"
-              className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-[#c7b89e] hover:text-[#faf3e3] bg-[#211a12] hover:bg-[#2c2318] border border-[#caa15a]/35 cursor-pointer shrink-0"
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-[#c7b89e] hover:text-[#faf3e3] bg-[#211a12] hover:bg-[#2c2318] border border-[#caa15a]/35 cursor-pointer shrink-0"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
           </div>
-
-          {availableEditions.length > 1 && (
-            <div
-              data-testid="annual-newspaper-edition-tabs"
-              className="mt-2.5 pt-2 border-t border-[#caa15a]/25 flex items-center gap-1.5 overflow-x-auto"
-            >
-              {availableEditions.map((ed, idx) => {
-                const isSelected = idx === selectedIndex;
-                return (
-                  <button
-                    key={`${ed.year}-${ed.tick}`}
-                    type="button"
-                    data-testid={`annual-newspaper-tab-${ed.year}`}
-                    onClick={() => {
-                      sound.playNewspaper();
-                      setSelectedIndex(idx);
-                    }}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer shrink-0 ${
-                      isSelected
-                        ? 'bg-[#caa15a] text-[#16120d] shadow-sm'
-                        : 'bg-[#211a12] text-[#d6c5a9] border border-[#caa15a]/35 hover:border-[#caa15a]/70'
-                    }`}
-                  >
-                    {ed.year} Baskısı
-                  </button>
-                );
-              })}
-            </div>
-          )}
         </div>
 
-        {/* Two-Column Broadsheet Body: Left = World Press, Right = Local Press */}
-        <div className="flex-1 overflow-y-auto overscroll-contain p-3.5 sm:p-5">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
-            {/* LEFT COLUMN: WORLD PRESS (Top 10 Powers + Global Headlines) */}
-            <div className="lg:col-span-7 flex flex-col gap-3.5 lg:border-r lg:border-[#caa15a]/25 lg:pr-5">
-              <div className="flex items-center justify-between border-b border-[#caa15a]/30 pb-2">
-                <div className="flex items-center gap-2">
-                  <Globe2 className="w-4 h-4 text-[#e0b86e]" />
-                  <h3 className="font-display text-xs sm:text-sm font-bold tracking-wider uppercase text-[#e0b86e]">
-                    Dünya Basını · İlk 10 Süper Güç
-                  </h3>
-                </div>
-                <span className="text-[10px] text-[#a79880]">
-                  Yıllık Küresel Sıralama
+        {/* Full-Screen Square-Card Editorial Grid */}
+        <div
+          data-testid="annual-newspaper-grid"
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 sm:p-3 [@media(max-height:540px)_and_(orientation:landscape)]:p-1.5"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:grid-cols-4 [@media(max-height:540px)_and_(orientation:landscape)]:gap-1.5 auto-rows-fr">
+            {/* Tile 1: Compact Top Powers Ranking Square Card */}
+            <div className="sm:col-span-2 lg:col-span-1 lg:row-span-2 [@media(max-height:540px)_and_(orientation:landscape)]:col-span-1 [@media(max-height:540px)_and_(orientation:landscape)]:row-span-2 rounded-xl bg-[#1b150f] border border-[#caa15a]/40 p-2 flex flex-col min-h-[180px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-0 overflow-hidden">
+              <div className="flex items-center justify-between border-b border-[#caa15a]/25 pb-1 mb-1 shrink-0">
+                <span className="flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-[#e0b86e]">
+                  <Globe2 className="w-3.5 h-3.5" />
+                  <span>İlk 10 Güç</span>
                 </span>
+                <span className="text-[9px] text-[#a79880]">Puan</span>
               </div>
-
-              {/* Top 10 Powers Table */}
-              <div className="rounded-xl bg-[#1d1711] border border-[#caa15a]/30 overflow-hidden">
-                <div className="divide-y divide-[#caa15a]/15">
-                  {edition.topPowers.map((entry) => {
-                    const isPlayer = entry.nationId === playerNationId;
-                    return (
-                      <button
-                        key={entry.nationId}
-                        type="button"
-                        onClick={() => handleInspect(entry.nationId)}
-                        className={`w-full px-3 py-2 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer ${
-                          isPlayer
-                            ? 'bg-[#caa15a]/18 hover:bg-[#caa15a]/25'
-                            : 'hover:bg-[#261e16]'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className={`w-6 text-center font-mono-num text-xs font-extrabold shrink-0 ${
-                              entry.rank === 1
-                                ? 'text-amber-300'
-                                : entry.rank <= 3
-                                ? 'text-[#e0b86e]'
-                                : 'text-[#a79880]'
-                            }`}
-                          >
-                            #{entry.rank}
-                          </span>
-
-                          {/* Annual Rank Delta Indicator */}
-                          <span className="w-8 flex items-center justify-center shrink-0">
-                            {entry.rankDelta > 0 ? (
-                              <span className="inline-flex items-center text-[10px] font-bold text-emerald-400">
-                                <ArrowUpRight className="w-3 h-3" />
-                                {entry.rankDelta}
-                              </span>
-                            ) : entry.rankDelta < 0 ? (
-                              <span className="inline-flex items-center text-[10px] font-bold text-rose-400">
-                                <ArrowDownRight className="w-3 h-3" />
-                                {Math.abs(entry.rankDelta)}
-                              </span>
-                            ) : (
-                              <Minus className="w-3 h-3 text-[#7c6f5b]" />
-                            )}
-                          </span>
-
-                          <NationFlagCanvasBadge
-                            nationId={entry.nationId}
-                            flagCode={entry.flagCode}
-                            color={entry.color}
-                            className="w-6 h-4 rounded-xs border border-black/50 shrink-0"
-                          />
-
-                          <span
-                            className={`text-xs font-bold truncate ${
-                              isPlayer ? 'text-amber-200' : 'text-[#f3ead7]'
-                            }`}
-                          >
-                            {entry.nationName}
-                            {isPlayer ? ' (Siz)' : ''}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-3 shrink-0 font-mono-num text-[11px]">
-                          <span className="text-[#c7b89e] hidden sm:inline">
-                            {entry.provinces} eyalet
-                          </span>
-                          <span className="text-rose-300">
-                            ⚔ {formatTroopsShort(entry.army)}
-                          </span>
-                          <span className="font-bold text-[#e0b86e] min-w-[54px] text-right">
-                            {entry.score.toLocaleString('tr-TR')}p
-                          </span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* World Headlines */}
-              <div className="space-y-2.5 pt-1">
-                {edition.worldHeadlines.map((story) => (
-                  <div
-                    key={story.id}
-                    className="p-3 rounded-xl bg-[#1c1610] border border-[#caa15a]/25 space-y-1"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="flex items-center gap-1.5 text-xs font-bold text-[#f7eedc]">
-                        {story.category === 'SUPERPOWER' && (
-                          <Crown className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                        )}
-                        {story.category === 'WORLD_WAR' && (
-                          <Flame className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                        )}
-                        {story.category === 'CONQUEST' && (
-                          <Swords className="w-3.5 h-3.5 text-orange-300 shrink-0" />
-                        )}
-                        {story.category === 'ECONOMY' && (
-                          <TrendingUp className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                        )}
-                        <span>{story.title}</span>
-                      </span>
-                      {story.focusNationId &&
-                        story.focusNationId !== playerNationId &&
-                        nations[story.focusNationId] && (
-                          <button
-                            type="button"
-                            onClick={() => handleInspect(story.focusNationId)}
-                            className="text-[10px] font-semibold text-[#e0b86e] hover:underline shrink-0 cursor-pointer"
-                          >
-                            İncele →
-                          </button>
-                        )}
-                    </div>
-                    <p className="text-xs text-[#d3c5ad] leading-relaxed">
-                      {story.body}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* RIGHT COLUMN: LOCAL PRESS (Land & Maritime Neighbors) */}
-            <div className="lg:col-span-5 flex flex-col gap-3">
-              <div className="flex items-center justify-between border-b border-[#caa15a]/30 pb-2">
-                <div className="flex items-center gap-2">
-                  <Swords className="w-4 h-4 text-rose-300" />
-                  <h3 className="font-display text-xs sm:text-sm font-bold tracking-wider uppercase text-[#e0b86e]">
-                    Yerel Basın · Sınır & Komşular
-                  </h3>
-                </div>
-                <span className="text-[10px] text-[#a79880]">
-                  Kara & Deniz Havzası
-                </span>
-              </div>
-
-              <div className="space-y-2.5">
-                {edition.localHeadlines.map((story) => {
-                  const nb = story.neighborNationId
-                    ? nations[story.neighborNationId]
-                    : undefined;
+              <div className="flex-1 overflow-y-auto divide-y divide-[#caa15a]/12 pr-0.5">
+                {edition.topPowers.map((entry) => {
+                  const isPlayer = entry.nationId === playerNationId;
                   return (
-                    <div
-                      key={story.id}
-                      className="p-3.5 rounded-xl bg-[#1d1711] border border-[#caa15a]/30 space-y-2"
+                    <button
+                      key={entry.nationId}
+                      type="button"
+                      onClick={() => handleInspect(entry.nationId)}
+                      className={`w-full py-1 px-1 flex items-center justify-between gap-1 text-left transition-colors cursor-pointer rounded ${
+                        isPlayer
+                          ? 'bg-[#caa15a]/20'
+                          : 'hover:bg-[#261e16]'
+                      }`}
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-1.5 text-xs font-bold text-[#faf3e3]">
-                          {story.category === 'BORDER_WAR' && (
-                            <Swords className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                      <div className="flex items-center gap-1 min-w-0">
+                        <span className="w-5 font-mono-num text-[10px] font-extrabold text-[#e0b86e] shrink-0">
+                          #{entry.rank}
+                        </span>
+                        <span className="w-3.5 flex items-center justify-center shrink-0">
+                          {entry.rankDelta > 0 ? (
+                            <ArrowUpRight className="w-2.5 h-2.5 text-emerald-400" />
+                          ) : entry.rankDelta < 0 ? (
+                            <ArrowDownRight className="w-2.5 h-2.5 text-rose-400" />
+                          ) : (
+                            <Minus className="w-2.5 h-2.5 text-[#6e6250]" />
                           )}
-                          {story.category === 'THREAT_AE' && (
-                            <ShieldAlert className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                          )}
-                          {story.category === 'ALLIANCE' && (
-                            <Handshake className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                          )}
-                          {story.category === 'MILITARY_BUILDUP' && (
-                            <Flame className="w-3.5 h-3.5 text-orange-400 shrink-0" />
-                          )}
-                          {story.category === 'PROSPERITY' && (
-                            <TrendingUp className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
-                          )}
-                          <span>{story.title}</span>
-                        </div>
+                        </span>
+                        <NationFlagCanvasBadge
+                          nationId={entry.nationId}
+                          flagCode={entry.flagCode}
+                          color={entry.color}
+                          className="w-4 h-3 rounded-xs border border-black/50 shrink-0"
+                        />
+                        <span className={`text-[10px] font-bold truncate ${isPlayer ? 'text-amber-200' : 'text-[#f3ead7]'}`}>
+                          {entry.nationName}
+                        </span>
                       </div>
-
-                      <p className="text-xs text-[#d6c8b0] leading-relaxed">
-                        {story.body}
-                      </p>
-
-                      {nb && (
-                        <div className="pt-1 flex items-center justify-between gap-2 border-t border-[#caa15a]/15">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <NationFlagCanvasBadge
-                              nationId={nb.id}
-                              flagCode={nb.flagCode}
-                              color={nb.color}
-                              className="w-5 h-3.5 rounded-xs border border-black/50 shrink-0"
-                            />
-                            <span className="text-[11px] font-semibold text-[#c7b89e] truncate">
-                              {nb.name}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => handleInspect(nb.id)}
-                            className="px-2.5 py-1 rounded-lg bg-[#282017] hover:bg-[#34291d] border border-[#caa15a]/35 text-[10px] font-bold text-[#e0b86e] cursor-pointer shrink-0"
-                          >
-                            Diplomasiye Git
-                          </button>
-                        </div>
-                      )}
-                    </div>
+                      <span className="font-mono-num text-[10px] font-bold text-[#e0b86e] shrink-0">
+                        {entry.score.toLocaleString('tr-TR')}
+                      </span>
+                    </button>
                   );
                 })}
               </div>
             </div>
-          </div>
-        </div>
 
-        {/* Footer Action Bar */}
-        <div className="px-4 sm:px-6 py-3 bg-[#120e0a] border-t border-[#caa15a]/30 flex items-center justify-between gap-3 shrink-0">
-          <span className="text-[11px] text-[#9b8e78] truncate">
-            İpucu: Bu bülteni istediğiniz an üst menüdeki Haberler penceresinden tekrar açabilirsiniz.
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              sound.playClick();
-              onClose();
-            }}
-            className="px-4 py-2 rounded-xl bg-[#caa15a] hover:bg-[#d8b16a] text-[#14100c] font-bold text-xs cursor-pointer shrink-0"
-          >
-            Seferi Sürdür
-          </button>
+            {/* Editorial Square Cards for World & Neighbor Developments (incl. Bulk Constructions!) */}
+            {newsTiles.slice(0, 9).map((tile) => {
+              const targetNation = tile.nationId ? nations[tile.nationId] : undefined;
+              const isWorld = tile.scope === 'DÜNYA';
+              return (
+                <article
+                  key={tile.id}
+                  data-testid={`newspaper-tile-${tile.id}`}
+                  className="rounded-xl bg-[#1b150f] border border-[#caa15a]/30 hover:border-[#e0b86e]/60 p-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:p-2 flex flex-col justify-between gap-1.5 min-h-[132px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[104px] transition-colors"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span
+                        className={`inline-flex items-center gap-1 px-1.5 py-[1px] rounded text-[9px] font-extrabold tracking-wide uppercase ${
+                          isWorld
+                            ? 'bg-[#caa15a]/18 text-[#f0cf88] border border-[#caa15a]/35'
+                            : 'bg-sky-950/70 text-sky-200 border border-sky-400/35'
+                        }`}
+                      >
+                        {tile.category === 'SUPERPOWER' && <Crown className="w-2.5 h-2.5" />}
+                        {(tile.category === 'WORLD_WAR' || tile.category === 'MILITARY_BUILDUP') && (
+                          <Flame className="w-2.5 h-2.5 text-rose-400" />
+                        )}
+                        {(tile.category === 'CONQUEST' || tile.category === 'BORDER_WAR') && (
+                          <Swords className="w-2.5 h-2.5 text-orange-300" />
+                        )}
+                        {tile.category === 'THREAT_AE' && (
+                          <ShieldAlert className="w-2.5 h-2.5 text-amber-400" />
+                        )}
+                        {tile.category === 'ALLIANCE' && (
+                          <Handshake className="w-2.5 h-2.5 text-emerald-400" />
+                        )}
+                        {(tile.category === 'ECONOMY' || tile.category === 'PROSPERITY') && (
+                          <TrendingUp className="w-2.5 h-2.5 text-emerald-400" />
+                        )}
+                        <span>{tile.scope}</span>
+                      </span>
+                      {targetNation && (
+                        <NationFlagCanvasBadge
+                          nationId={targetNation.id}
+                          flagCode={targetNation.flagCode}
+                          color={targetNation.color}
+                          className="w-5 h-3.5 rounded-xs border border-black/50 shrink-0"
+                        />
+                      )}
+                    </div>
+
+                    <h3 className="font-display text-[11.5px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[10.5px] font-bold text-[#faf3e3] leading-snug line-clamp-2">
+                      {tile.title}
+                    </h3>
+                    <p className="text-[10.5px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[9.5px] text-[#d3c5ad] leading-snug line-clamp-4">
+                      {tile.body}
+                    </p>
+                  </div>
+
+                  {targetNation && targetNation.id !== playerNationId && (
+                    <div className="pt-1 border-t border-[#caa15a]/15 flex items-center justify-between gap-1">
+                      <span className="text-[9.5px] font-mono-num text-[#a89b84] truncate">
+                        {formatTroopsShort(
+                          edition.topPowers.find((p) => p.nationId === targetNation.id)?.army || 0
+                        ) !== '0'
+                          ? `⚔ ${formatTroopsShort(
+                              edition.topPowers.find((p) => p.nationId === targetNation.id)?.army || 0
+                            )}`
+                          : targetNation.name}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleInspect(targetNation.id)}
+                        className="text-[10px] font-bold text-[#e0b86e] hover:underline cursor-pointer shrink-0"
+                      >
+                        İncele →
+                      </button>
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
         </div>
       </div>
     </div>

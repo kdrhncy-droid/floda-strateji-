@@ -232,7 +232,9 @@ export function CampaignMapViewport({
             mapMode={mapMode}
             mapLabelDensity={settings.mapLabelDensity}
             zoomCommand={zoomCommand}
-            fogOfWarEnabled={settings.fogOfWarEnabled}
+            fogOfWarEnabled={
+              settings.fogOfWarEnabled && screenState === 'PLAYING'
+            }
             graphicsQuality={settings.graphicsQuality}
             smoothArmyAnimations={settings.smoothArmyAnimations}
             seasonalSnowEnabled={

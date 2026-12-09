@@ -29,4 +29,6 @@ export interface DiplomaticActionContext {
   newsEvents: WorldNewsEvent[];
   calledAllyIds?: string[];
   casusBelli?: CasusBelliOption;
+  campaignDifficulty?: import('../../../types/game').CampaignDifficulty;
+  aiAggressiveness?: import('../../gameSettings').AiAggressivenessLevel;
 }

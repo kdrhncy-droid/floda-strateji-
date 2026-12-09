@@ -906,7 +906,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                   </div>
                   <span className="text-[10px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[9px] font-mono-num text-[#b8a990] shrink-0">
                     {rulerAge} Yaş
-                    {heir ? ` · ${heir.name.split(' ')[0]}` : ''}
+                    {!ruler.isElected && heir ? ` · ${heir.name.split(' ')[0]}` : ''}
                   </span>
                 </div>
 

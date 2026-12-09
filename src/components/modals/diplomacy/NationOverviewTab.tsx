@@ -666,23 +666,48 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
               </button>
             )}
 
-            <button
-              type="button"
-              data-testid="modal-improve-relations-btn"
-              onClick={() => onDiplomaticAction(summary.nation.id, 'IMPROVE')}
-              title="Diplomatik elçi gönder (+1–2/gün · 30 gün)"
-              className="min-h-[58px] px-2 py-1.5 rounded-xl bg-[#1b1510] hover:bg-[#271f17] border border-[#caa15a]/40 text-[#f3ead7] text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer"
-            >
-              <AoH3PaintedEmblem
-                id="improve_relations"
-                size="sm"
-                fallback={<Handshake className="w-4 h-4 shrink-0 text-[#e0b86e]" />}
-              />
-              <span className="leading-tight truncate max-w-full">+İlişki</span>
-              <span className="text-[9px] text-[#e0b86e] font-mono-num">
-                +3/g · 10g
-              </span>
-            </button>
+            {(() => {
+              const lockUntil = playerRel?.improveLockedUntilTick ?? 0;
+              const lockedByTarget =
+                !playerRel?.improveLockedByNationId ||
+                playerRel.improveLockedByNationId === summary.nation.id;
+              const improveLockRemDays =
+                lockedByTarget && lockUntil > tick ? Math.max(1, lockUntil - tick) : 0;
+              return (
+                <button
+                  type="button"
+                  data-testid="modal-improve-relations-btn"
+                  data-improve-locked={improveLockRemDays > 0 ? 'true' : 'false'}
+                  onClick={() => onDiplomaticAction(summary.nation.id, 'IMPROVE')}
+                  title={
+                    improveLockRemDays > 0
+                      ? `${improveLockRemDays} gün boyunca kapalı (Hediye gönderilebilir)`
+                      : 'Diplomatik elçi gönder (+1–2/gün · 30 gün)'
+                  }
+                  className={`min-h-[58px] px-2 py-1.5 rounded-xl border text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer ${
+                    improveLockRemDays > 0
+                      ? 'bg-[#201414]/80 border-rose-500/45 text-rose-200/80'
+                      : 'bg-[#1b1510] hover:bg-[#271f17] border-[#caa15a]/40 text-[#f3ead7]'
+                  }`}
+                >
+                  <AoH3PaintedEmblem
+                    id="improve_relations"
+                    size="sm"
+                    fallback={<Handshake className="w-4 h-4 shrink-0 text-[#e0b86e]" />}
+                  />
+                  <span className="leading-tight truncate max-w-full">
+                    {improveLockRemDays > 0 ? 'Kilitli' : '+İlişki'}
+                  </span>
+                  <span
+                    className={`text-[9px] font-mono-num ${
+                      improveLockRemDays > 0 ? 'text-rose-300' : 'text-[#e0b86e]'
+                    }`}
+                  >
+                    {improveLockRemDays > 0 ? `${improveLockRemDays}g` : '+1-2/g · 30g'}
+                  </span>
+                </button>
+              );
+            })()}
 
             <button
               type="button"
@@ -1064,66 +1089,42 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
             <button
               type="button"
               data-testid={`diplo-spy-fort-${summary.nation.id}`}
-              onClick={() =>
-                onDiplomaticAction(summary.nation.id, 'ESPIONAGE_SABOTAGE_FORT')
-              }
+              onClick={() => onDiplomaticAction(summary.nation.id, 'ESPIONAGE_SABOTAGE_FORT')}
               title="Kale Sabotajı (25 DP · 220 Altın)"
               className="min-h-[46px] px-2 py-1.5 rounded-xl bg-[#19130e] hover:bg-[#251c14] border border-[#c89d54]/30 text-[10.5px] font-bold text-[#f3ead7] flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer"
             >
               <span className="inline-flex items-center gap-1 truncate max-w-full">
-                <AoH3GlyphSvg
-                  name="fortress"
-                  className="w-3 h-3 text-[#e0b86e] shrink-0"
-                />
+                <AoH3GlyphSvg name="fortress" className="w-3 h-3 text-[#e0b86e] shrink-0" />
                 <span>Sur Sabotaj</span>
               </span>
-              <span className="font-mono-num text-[9.5px] text-[#e0b86e]">
-                220A
-              </span>
+              <span className="font-mono-num text-[9.5px] text-[#e0b86e]">220A</span>
             </button>
             <button
               type="button"
               data-testid={`diplo-spy-revolt-${summary.nation.id}`}
               disabled={!INCITE_REBELLION_ENABLED}
-              onClick={() =>
-                onDiplomaticAction(summary.nation.id, 'ESPIONAGE_INCITE_REVOLT')
-              }
+              onClick={() => onDiplomaticAction(summary.nation.id, 'ESPIONAGE_INCITE_REVOLT')}
               title={INCITE_REBELLION_ENABLED ? 'İsyan Kışkırt (30 DP · 260 Altın)' : 'İsyan kışkırtma geçici olarak devre dışı'}
               className="min-h-[46px] px-2 py-1.5 rounded-xl bg-[#19130e] hover:bg-[#251c14] border border-[#c89d54]/30 text-[10.5px] font-bold text-[#f3ead7] flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer"
             >
               <span className="inline-flex items-center gap-1 truncate max-w-full">
-                <AoH3GlyphSvg
-                  name="revolt"
-                  className="w-3 h-3 text-[#e0b86e] shrink-0"
-                />
+                <AoH3GlyphSvg name="revolt" className="w-3 h-3 text-[#e0b86e] shrink-0" />
                 <span>{INCITE_REBELLION_ENABLED ? 'İsyan Kışkırt' : 'İsyan kapalı'}</span>
               </span>
-              <span className="font-mono-num text-[9.5px] text-[#e0b86e]">
-                260A
-              </span>
+              <span className="font-mono-num text-[9.5px] text-[#e0b86e]">260A</span>
             </button>
             <button
               type="button"
               data-testid={`diplo-spy-siphon-${summary.nation.id}`}
-              onClick={() =>
-                onDiplomaticAction(
-                  summary.nation.id,
-                  'ESPIONAGE_SIPHON_TREASURY'
-                )
-              }
+              onClick={() => onDiplomaticAction(summary.nation.id, 'ESPIONAGE_SIPHON_TREASURY')}
               title="Hazine & Bilim Sızdır (20 DP · 150 Altın)"
               className="min-h-[46px] px-2 py-1.5 rounded-xl bg-[#19130e] hover:bg-[#251c14] border border-[#c89d54]/30 text-[10.5px] font-bold text-[#e0b86e] flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer"
             >
               <span className="inline-flex items-center gap-1 truncate max-w-full">
-                <AoH3GlyphSvg
-                  name="scroll"
-                  className="w-3 h-3 text-[#e0b86e] shrink-0"
-                />
+                <AoH3GlyphSvg name="scroll" className="w-3 h-3 text-[#e0b86e] shrink-0" />
                 <span>Hazine Sızdır</span>
               </span>
-              <span className="font-mono-num text-[9.5px] text-[#e0b86e]">
-                150A
-              </span>
+              <span className="font-mono-num text-[9.5px] text-[#e0b86e]">150A</span>
             </button>
           </div>
         </section>

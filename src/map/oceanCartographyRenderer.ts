@@ -663,8 +663,8 @@ function getOrBuildBathymetricOceanTexture(
   const pBot = projection([0, -89.5]);
   if (!pLeft || !pRight || !pTop || !pBot) return null;
 
-  const minX = Math.min(pLeft[0], pRight[0]) - 10;
-  const maxX = Math.max(pLeft[0], pRight[0]) + 10;
+  const minX = Math.min(pLeft[0], pRight[0]);
+  const maxX = Math.max(pLeft[0], pRight[0]);
   const minY = Math.min(pTop[1], pBot[1]) - 10;
   const maxY = Math.max(pTop[1], pBot[1]) + 10;
   const spanW = Math.max(1, maxX - minX);
@@ -672,7 +672,7 @@ function getOrBuildBathymetricOceanTexture(
 
   const maskW = 320;
   const maskH = 160;
-  const distKey = `${cache.dimsKey}:${maskW}x${maskH}`;
+  const distKey = `${cache.dimsKey}:${maskW}x${maskH}:periodic`;
   let distField: Float32Array;
   if (cachedCoastalDistanceField && cachedCoastalDistanceField.key === distKey) {
     distField = cachedCoastalDistanceField.dist;
@@ -686,6 +686,18 @@ function getOrBuildBathymetricOceanTexture(
       spanH,
       cache.paths
     );
+    // Stitch East/West distance field across the ±180° antimeridian seamlessly
+    for (let y = 0; y < maskH; y++) {
+      const row = y * maskW;
+      const edgeMin = Math.min(distField[row], distField[row + maskW - 1]);
+      distField[row] = edgeMin;
+      distField[row + maskW - 1] = edgeMin;
+      for (let x = 1; x < 6; x++) {
+        distField[row + x] = Math.min(distField[row + x], distField[row + x - 1] + 1);
+        const rx = maskW - 1 - x;
+        distField[row + rx] = Math.min(distField[row + rx], distField[row + rx + 1] + 1);
+      }
+    }
     cachedCoastalDistanceField = { key: distKey, dist: distField };
   }
 
@@ -709,17 +721,18 @@ function getOrBuildBathymetricOceanTexture(
     const row0 = y0 * maskW;
     const row1 = y1 * maskW;
 
-    // Gentle north-west atmospheric sheen across the globe + slight polar cooling
-    const latFactor = Math.abs(v - 0.5) * 2; // 0 at equator, 1 at poles
+    // Horizontally uniform atmospheric lighting (periodic across ±180° wrap)
+    const latFactor = Math.abs(v - 0.5) * 2;
+    const atmosLight = 0.54 - latFactor * 0.14 + Math.sin(v * Math.PI) * 0.06;
 
     for (let px = 0; px < texW; px++) {
-      const u = (px + 0.5) / texW;
-      const mx = u * (maskW - 1);
-      const x0 = Math.floor(mx);
-      const x1 = Math.min(maskW - 1, x0 + 1);
-      const fx = mx - x0;
+      const u = px / texW;
+      const mx = u * maskW;
+      const x0 = Math.floor(mx) % maskW;
+      const x1 = (x0 + 1) % maskW;
+      const fx = mx - Math.floor(mx);
 
-      // Bilinear distance to nearest coastline (in mask cells)
+      // Periodic bilinear distance to nearest coastline across ±180°
       const d00 = distField[row0 + x0];
       const d10 = distField[row0 + x1];
       const d01 = distField[row1 + x0];
@@ -728,16 +741,14 @@ function getOrBuildBathymetricOceanTexture(
       const dBot = d01 + (d11 - d01) * fx;
       const coastDist = dTop + (dBot - dTop) * fy;
 
-      // Exponential falloff turns coastDist into smooth [0..1] bathymetric shelf proximity:
-      // 0..2.5 cells -> shallow shelf (0.68..1.0); 2.5..8.5 cells -> mid-depth (0.30..0.68); >10 cells -> abyssal
       const coastalProximity01 = Math.exp(-coastDist / 5.4);
 
-      const macroFbm = fbm3(u * 9.5 + 3.7, v * 5.2 - 1.9);
-      const microFbm = fbm3(u * 29.0 - 7.3, v * 16.5 + 4.1);
-      const atmosLight =
-        0.52 +
-        (0.5 - Math.hypot(u - 0.44, v - 0.42)) * 0.34 -
-        latFactor * 0.12;
+      // Mathematically periodic 2π longitude coordinates so East/West seam matches bit-for-bit
+      const lonRad = u * Math.PI * 2;
+      const cx = Math.cos(lonRad);
+      const sx = Math.sin(lonRad);
+      const macroFbm = fbm3(cx * 3.1 + sx * 1.4 + 4.2, v * 5.2 + sx * 1.2 - 1.9);
+      const microFbm = fbm3(cx * 9.5 - sx * 3.2 - 7.3, v * 16.5 + cx * 2.1 + 4.1);
 
       let [r, g, b] = sampleBathymetricOceanRgb(
         coastalProximity01,
@@ -972,6 +983,7 @@ export function renderCartographicOceanLayer(params: {
   tick: number;
   gameMode?: GameModeId;
   seasonalSnowEnabled?: boolean;
+  skipBackdropFill?: boolean;
 }): void {
   const {
     ctx,
@@ -985,14 +997,16 @@ export function renderCartographicOceanLayer(params: {
     tick,
     gameMode,
     seasonalSnowEnabled = true,
+    skipBackdropFill = false,
   } = params;
 
-  const invK = 1 / Math.max(0.5, transform.k);
   const month = getCalendarMonthForTick(tick, gameMode);
 
-  // 1. Deep Abyssal Backdrop outside the projected globe
-  ctx.fillStyle = '#080f17';
-  ctx.fillRect(0, 0, width, height);
+  // 1. Seamless flat abyssal ocean backdrop (only once per pass so wrap copies don't erase each other)
+  if (!skipBackdropFill) {
+    ctx.fillStyle = '#0c151e';
+    ctx.fillRect(0, 0, width, height);
+  }
 
   // Enter World Space for projected bathymetric water basin & soft coastal shelf
   ctx.save();
@@ -1017,9 +1031,9 @@ export function renderCartographicOceanLayer(params: {
       ctx.imageSmoothingEnabled = true;
       ctx.drawImage(
         oceanTex.canvas,
-        oceanTex.minX,
+        oceanTex.minX - 0.75,
         oceanTex.minY,
-        oceanTex.spanW,
+        oceanTex.spanW + 1.5,
         oceanTex.spanH
       );
     }
@@ -1057,11 +1071,6 @@ export function renderCartographicOceanLayer(params: {
     ctx.restore();
 
     ctx.restore(); // end spherePath clip
-
-    // Crisp dark-ink globe edge (#050a10)
-    ctx.lineWidth = 1.15 * invK;
-    ctx.strokeStyle = 'rgba(5, 10, 16, 0.92)';
-    ctx.stroke(cache.spherePath);
   } else if (classifiedBorders && visibleFeatures.length > 0) {
     strokeSoftCoastalShelfBands(
       ctx,

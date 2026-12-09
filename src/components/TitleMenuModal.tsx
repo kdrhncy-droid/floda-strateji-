@@ -1,31 +1,19 @@
-import { AoH3PaintedEmblem } from './common/AoH3PaintedEmblem';
 import React, { Suspense, lazy, useMemo, useState } from 'react';
 import {
   ArrowLeft,
-  Award,
   BookOpen,
   Film,
-  FlaskConical,
   FolderOpen,
   Info,
-  List,
-  Map as MapIcon,
   MapPin,
   MessageSquareWarning,
   Play,
   RotateCcw,
-  Search,
-  Shield,
   Sliders,
   Swords,
   Users,
 } from 'lucide-react';
-import {
-  GAME_MODES,
-  IDEOLOGIES,
-  PRESET_COUNTRIES_2026,
-  RESOURCE_INFO,
-} from '../data/world2026Data';
+import { GAME_MODES } from '../data/world2026Data';
 import type { GeoCountryFeature } from '../engine/core/worldTypes';
 import {
   CampaignDifficulty,
@@ -34,8 +22,6 @@ import {
   Nation,
   Territory,
 } from '../types/game';
-import { ScenarioNationMapSelector } from './modals/ScenarioNationMapSelector';
-import { RecommendedStarterNationsRow } from './modals/RecommendedStarterNationsRow';
 import { formatTroopsShort } from '../utils/formatters';
 import {
   applyCampaignDifficultyToWorld,
@@ -43,22 +29,16 @@ import {
   getCampaignDifficultyProfile,
 } from '../engine/campaignDifficulty';
 import { computeWorldPowerRankings } from '../engine/worldRankings';
-import {
-  AI_AGGRESSIVENESS_OPTIONS,
-  CRISIS_FREQUENCY_OPTIONS,
-  GameSettings,
-  MAP_COLOR_THEME_OPTIONS,
-} from '../engine/gameSettings';
-import { setActiveMapColorTheme } from '../map/terrainCartographyRenderer';
+import { GameSettings } from '../engine/gameSettings';
 import { SaveSlotMetadata, SaveSlotRecord } from '../services/saveManager';
 import { NationFlagCanvasBadge } from '../map/nationFlagRenderer';
 import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
-import { TranslationKey } from '../i18n/translations';
 import { useTranslation } from '../i18n/useTranslation';
 import { sound } from '../utils/soundEngine';
 import { PWAInstallButton } from './PWAInstallButton';
-import { TerrainPanoramaSvg } from './illustrations/AoH3Illustrations';
 import { APP_VERSION } from '../data/versionAndChangelog';
+import { NewGameScenarioSelectView } from './modals/NewGameScenarioSelectView';
+import { NewGameMapSetupOverlay } from './modals/NewGameMapSetupOverlay';
 
 const VersionAndRoadmapModal = lazy(() =>
   import('./modals/VersionAndRoadmapModal').then((m) => ({
@@ -90,7 +70,7 @@ import menuLandscapeArt from '../assets/images/floda_menu_landscape_179546116342
 import menuPortraitArt from '../assets/images/floda_menu_portrait_1795461162475.jpg';
 import warRoomArt from '../assets/images/floda_main_menu_war_room_1795459892773.jpg';
 
-type TitleMenuView = 'HOME' | 'NEW_GAME' | 'MAP_PICKER';
+type TitleMenuView = 'HOME' | 'SCENARIO_SELECT' | 'NEW_GAME_MAP' | 'MAP_PICKER';
 
 interface TitleMenuModalProps {
   features?: GeoCountryFeature[];
@@ -105,6 +85,7 @@ interface TitleMenuModalProps {
   onUpdateSettings: (partial: Partial<GameSettings>) => void;
   onSelectMode: (mode: GameModeId) => void;
   onSelectNation: (nationId: string) => void;
+  onFocusCoords?: (coords: [number, number]) => void;
   onSelectDifficulty?: (difficulty: CampaignDifficulty) => void;
   onStartNewGame: () => void;
   onLoadSavedGame: () => void;
@@ -115,7 +96,6 @@ interface TitleMenuModalProps {
 }
 
 export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
-  features = [],
   nations,
   territories,
   selectedMode,
@@ -127,6 +107,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
   onUpdateSettings,
   onSelectMode,
   onSelectNation,
+  onFocusCoords,
   onSelectDifficulty,
   onStartNewGame,
   onLoadSavedGame,
@@ -137,9 +118,6 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
 }) => {
   const { t, intlLocale } = useTranslation(settings.language);
   const [menuView, setMenuView] = useState<TitleMenuView>('HOME');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [filterTab, setFilterTab] = useState<'MAJOR' | 'ALL'>('MAJOR');
-  const [selectorViewMode, setSelectorViewMode] = useState<'LIST' | 'MAP'>('MAP');
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showTipsModal, setShowTipsModal] = useState(false);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
@@ -167,40 +145,6 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
     return stats;
   }, [nations, territories]);
 
-  const nationList = useMemo(() => {
-    const list = Object.values(nations).sort((a, b) => {
-      const gdpA = nationStatsMap[a.id]?.totalGdp || 0;
-      const gdpB = nationStatsMap[b.id]?.totalGdp || 0;
-      return gdpB - gdpA;
-    });
-
-    return list.filter((n) => {
-      if (
-        filterTab === 'MAJOR' &&
-        selectedMode === 'STANDARD_2026' &&
-        !PRESET_COUNTRIES_2026[n.id]
-      ) {
-        return false;
-      }
-      if (searchQuery.trim()) {
-        return n.name.toLowerCase().includes(searchQuery.trim().toLowerCase());
-      }
-      return true;
-    });
-  }, [nations, nationStatsMap, filterTab, searchQuery, selectedMode]);
-
-  const searchMatchedNationIds = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return new Set<string>();
-    const set = new Set<string>();
-    for (const n of Object.values(nations)) {
-      if (n && !n.isEliminated && n.name.toLowerCase().includes(q)) {
-        set.add(n.id);
-      }
-    }
-    return set;
-  }, [nations, searchQuery]);
-
   const activeNation = nations[selectedNationId];
   const activeCapId = activeNation?.capitalTerritoryId || selectedNationId;
   const activeTerritory =
@@ -210,14 +154,8 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
     totalGarrison: activeTerritory?.garrison || 15000,
     totalGdp: activeTerritory?.baseGdp || 80,
   };
-  const activeIdeology = activeNation ? IDEOLOGIES[activeNation.ideology] : null;
-  const activeResource = activeTerritory
-    ? RESOURCE_INFO[activeTerritory.resource]
-    : null;
   const activeScenarioDef =
     GAME_MODES.find((m) => m.id === selectedMode) || GAME_MODES[0];
-
-  const activeDifficultyProfile = getCampaignDifficultyProfile(campaignDifficulty);
 
   const difficultyPreview = useMemo(() => {
     if (!activeNation) {
@@ -256,8 +194,11 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
     showFeedbackModal || showVersionModal || showSaveManager || showSettingsModal ||
     showTipsModal || showTimelapseArchive;
 
+  const isTransparentLiveMapView =
+    menuView === 'MAP_PICKER' || menuView === 'NEW_GAME_MAP';
+
   const dialogRef = useAccessibleDialog(
-    menuView !== 'MAP_PICKER' && !anySubModalOpen,
+    !isTransparentLiveMapView && !anySubModalOpen,
     () => undefined,
     { closeOnEscape: false }
   );
@@ -265,14 +206,14 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
   return (
     <div
       ref={dialogRef}
-      role={menuView === 'MAP_PICKER' ? undefined : 'dialog'}
-      aria-modal={menuView === 'MAP_PICKER' ? undefined : 'true'}
+      role={isTransparentLiveMapView ? undefined : 'dialog'}
+      aria-modal={isTransparentLiveMapView ? undefined : 'true'}
       aria-labelledby={
-        menuView === 'MAP_PICKER' ? undefined : 'title-menu-heading'
+        isTransparentLiveMapView ? undefined : 'title-menu-heading'
       }
-      tabIndex={menuView === 'MAP_PICKER' ? undefined : -1}
+      tabIndex={isTransparentLiveMapView ? undefined : -1}
       className={`fixed inset-0 z-40 flex flex-col text-[#f0e6d2] ${
-        menuView === 'MAP_PICKER'
+        isTransparentLiveMapView
           ? 'pointer-events-none bg-transparent'
           : 'bg-[#110f0d] overflow-hidden'
       }`}
@@ -391,7 +332,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                   data-testid="menu-new-game-btn"
                   onClick={() => {
                     sound.playClick();
-                    setMenuView('NEW_GAME');
+                    setMenuView('SCENARIO_SELECT');
                   }}
                   className={`${
                     hasSavedGame ? 'aoh3-menu-btn' : 'aoh3-menu-btn-primary'
@@ -723,556 +664,43 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
       )}
 
       {/* ====================================================================
-          STAGE 3: NEW GAME — SCENARIO & NATION SETUP (AoH3 Warm Bronze Theme)
+          STAGE 3A: STEP 1 — SCENARIO PICKER
          ==================================================================== */}
-      {menuView === 'NEW_GAME' && (
-        <div
-          data-testid="aoh3-new-game-setup"
-          className="relative flex-1 flex flex-col overflow-y-auto"
-        >
-          {/* Subtle War Room Historical Backdrop */}
-          <div
-            aria-hidden="true"
-            className="fixed inset-0 -z-10 overflow-hidden pointer-events-none"
-          >
-            {!backdropBroken && (
-              <img
-                src={warRoomArt}
-                alt=""
-                referrerPolicy="no-referrer"
-                onError={() => setBackdropBroken(true)}
-                className="w-full h-full object-cover opacity-35"
-              />
-            )}
-            <div className="absolute inset-0 bg-gradient-to-b from-[#110f0d]/92 via-[#15120f]/82 to-[#110f0d]/96" />
-          </div>
+      {menuView === 'SCENARIO_SELECT' && (
+        <NewGameScenarioSelectView
+          selectedMode={selectedMode}
+          warRoomArt={warRoomArt}
+          backdropBroken={backdropBroken}
+          onBackdropError={() => setBackdropBroken(true)}
+          onBackToHome={() => setMenuView('HOME')}
+          onPickScenario={(modeId) => {
+            onSelectMode(modeId);
+            setMenuView('NEW_GAME_MAP');
+          }}
+        />
+      )}
 
-          {/* Clean 3-Zone Setup Header */}
-          <header className="title-menu-header sticky top-0 z-20 flex items-center justify-between gap-2 sm:gap-4 lg:gap-8 px-3 sm:px-6 py-2.5 sm:py-3 [@media(max-height:540px)_and_(orientation:landscape)]:py-1.5 border-b border-[#c89d54]/35 bg-[#13110e]/95 backdrop-blur-md shadow-xl shrink-0">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <button
-                type="button"
-                data-testid="back-to-home-btn"
-                onClick={() => {
-                  sound.playClick();
-                  setMenuView('HOME');
-                }}
-                className="min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#231f1a] hover:bg-[#2d2720] border border-[#c89d54]/30 text-xs font-semibold text-[#e0bc78] flex items-center gap-1.5 shrink-0 cursor-pointer"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>{t('common.mainMenu')}</span>
-              </button>
-              <span className="title-menu-brand font-display text-xs sm:text-lg font-bold tracking-wider text-[#f0e6d2] whitespace-nowrap truncate">
-                {t('title.setupHeader')}
-              </span>
-            </div>
-
-            <nav
-              aria-label={t('title.setupLinksAria')}
-              className="hidden md:flex items-center gap-6 text-sm font-medium text-[#cfc3ae]"
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  sound.playClick();
-                  setMenuView('MAP_PICKER');
-                }}
-                className="hover:text-[#e0bc78] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                {t('title.mapPicker')}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  sound.playClick();
-                  setShowSettingsModal(true);
-                }}
-                className="hover:text-[#e0bc78] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                {t('title.settings')}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  sound.playClick();
-                  setShowSaveManager(true);
-                }}
-                className="hover:text-[#e0bc78] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                {t('title.loadGame')}
-              </button>
-            </nav>
-
-            <div className="title-menu-primary flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                data-start="true"
-                onClick={() => {
-                  sound.playClick();
-                  onStartNewGame();
-                }}
-                className="aoh3-menu-btn-primary px-3.5 sm:px-5 py-2 sm:py-2.5 text-[11px] sm:text-xs font-bold rounded-lg flex items-center gap-1.5 whitespace-nowrap shrink-0 min-h-[38px] sm:min-h-[42px] cursor-pointer"
-              >
-                <Play className="w-3.5 h-3.5 fill-current" />
-                <span>{t('title.startCampaign')}</span>
-              </button>
-            </div>
-          </header>
-
-          {/* Setup Content Grid (AoH3 Map-First Layout) */}
-          <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-3 sm:py-4 space-y-3.5">
-            <div className="grid grid-cols-1 md:grid-cols-12 landscape:grid-cols-12 gap-4 items-stretch">
-              {/* Left Column: Scenario, Difficulty, Map Color Theme & Nation Dossier */}
-              <div className="md:col-span-5 landscape:col-span-5 order-2 md:order-1 landscape:order-1 flex flex-col gap-3.5">
-                <section className="aoh3-menu-panel rounded-xl p-4 sm:p-5 flex flex-col gap-3.5">
-                  <div>
-                    <h1
-                      id="title-menu-heading"
-                      className="font-display text-lg sm:text-xl font-bold text-[#f0e6d2]"
-                      style={{ textWrap: 'balance' }}
-                    >
-                      {t('title.step1Title')}
-                    </h1>
-                    <p className="text-xs text-[#b2a58f] mt-0.5">
-                      {t('title.step1Desc')}
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {GAME_MODES.map((mode) => {
-                      const isSelected = selectedMode === mode.id;
-                      return (
-                        <button
-                          key={mode.id}
-                          type="button"
-                          onClick={() => {
-                            sound.playClick();
-                            onSelectMode(mode.id);
-                          }}
-                          className={`text-left p-3 rounded-lg border transition-all flex flex-col justify-between min-h-[76px] cursor-pointer ${
-                            isSelected
-                              ? 'bg-[#c89d54]/18 border-[#e0bc78] text-[#f5ecd9] shadow-md'
-                              : 'bg-[#15120f]/90 border-[#3a3228] text-[#cfc3ae] hover:border-[#7a5e2f]'
-                          }`}
-                        >
-                          <div>
-                            <div className="text-xs sm:text-sm font-bold text-[#f0e6d2]">
-                              {mode.name}
-                            </div>
-                            <div className="text-[11px] text-[#e0bc78] mt-0.5">
-                              {mode.subtitle}
-                            </div>
-                          </div>
-                          <p className="text-[10px] text-[#a89b86] mt-1 line-clamp-2">
-                            {mode.description}
-                          </p>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </section>
-
-                {/* Pre-Campaign Difficulty Selector (Per-Campaign, Locked on Start) */}
-                <section
-                  data-testid="campaign-difficulty-selector"
-                  className="aoh3-menu-panel rounded-xl p-4 sm:p-5 flex flex-col gap-3"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h2 className="font-display text-base sm:text-lg font-bold text-[#f0e6d2]">
-                        {t('title.step2Title')}
-                      </h2>
-                      <p className="text-[11px] text-[#b2a58f] mt-0.5">
-                        {t('title.step2Desc')}
-                      </p>
-                    </div>
-                    <span className="px-2 py-0.5 rounded bg-[#c89d54]/20 border border-[#c89d54]/45 text-[10px] font-bold text-[#e0bc78] whitespace-nowrap shrink-0">
-                      {activeDifficultyProfile.label}
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {CAMPAIGN_DIFFICULTY_ORDER.map((diffId) => {
-                      const prof = getCampaignDifficultyProfile(diffId);
-                      const isSel = campaignDifficulty === diffId;
-                      return (
-                        <button
-                          key={diffId}
-                          type="button"
-                          aria-pressed={isSel}
-                          data-testid={`campaign-difficulty-${diffId.toLowerCase()}`}
-                          onClick={() => {
-                            sound.playClick();
-                            onSelectDifficulty?.(diffId);
-                          }}
-                          className={`min-h-[42px] px-2.5 py-2 rounded-lg border text-center transition-all cursor-pointer ${
-                            isSel
-                              ? 'bg-[#c89d54] text-[#110f0d] border-[#f0d9a6] font-extrabold shadow-md'
-                              : 'bg-[#15120f]/90 border-[#3a3228] text-[#cfc3ae] hover:border-[#7a5e2f] font-semibold'
-                          }`}
-                        >
-                          <div className="text-xs leading-tight">{prof.label}</div>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="rounded-lg bg-[#14110e] border border-[#3a3228] p-2.5 space-y-1.5">
-                    <p className="text-[11px] font-semibold text-[#e0bc78]">
-                      {activeDifficultyProfile.tagline}
-                    </p>
-                    <ul className="space-y-1 text-[11px] text-[#cfc3ae]">
-                      {activeDifficultyProfile.effectsSummary.map((bullet) => (
-                        <li key={bullet} className="flex items-start gap-1.5 leading-snug">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#c89d54] mt-1.5 shrink-0" />
-                          <span>{bullet}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  {/* Pre-Campaign AI Aggressiveness, Crisis & Map Color Theme Rules */}
-                  <div className="pt-2 border-t border-[#2d261d] space-y-2.5">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <div className="space-y-1">
-                        <div className="text-[11px] font-bold text-[#e0bc78]">
-                          {t('settings.aiAggressivenessTitle')}
-                        </div>
-                        <div className="grid grid-cols-2 gap-1.5">
-                          {AI_AGGRESSIVENESS_OPTIONS.map((opt) => {
-                            const active = settings.aiAggressiveness === opt.value;
-                            return (
-                              <button key={opt.value} type="button" aria-pressed={active} onClick={() => { sound.playClick(); onUpdateSettings({ aiAggressiveness: opt.value }); }} className={`min-h-[34px] px-2 py-1 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${active ? 'bg-[#c89d54]/25 border-[#c89d54] text-[#f5ead4]' : 'bg-[#15120f] border-[#342d24] text-[#b9aa90] hover:border-[#7a5e2f]'}`}>
-                                {t(`settings.ai.${opt.value}.label` as TranslationKey)}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                      <div className="space-y-1">
-                        <div className="text-[11px] font-bold text-[#e0bc78]">
-                          {t('settings.crisisFrequencyTitle')}
-                        </div>
-                        <div className="grid grid-cols-2 gap-1.5">
-                          {CRISIS_FREQUENCY_OPTIONS.map((opt) => {
-                            const active = settings.crisisFrequencyDays === opt.value;
-                            return (
-                              <button key={opt.value} type="button" aria-pressed={active} onClick={() => { sound.playClick(); onUpdateSettings({ crisisFrequencyDays: opt.value }); }} className={`min-h-[34px] px-2 py-1 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${active ? 'bg-[#c89d54]/25 border-[#c89d54] text-[#f5ead4]' : 'bg-[#15120f] border-[#342d24] text-[#b9aa90] hover:border-[#7a5e2f]'}`}>
-                                {t(`settings.crisis.${opt.value}` as TranslationKey)}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="space-y-1" data-testid="pregame-map-color-theme-selector">
-                      <div className="text-[11px] font-bold text-[#e0bc78]">Harita Renk Teması</div>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                        {MAP_COLOR_THEME_OPTIONS.map((opt) => {
-                          const active = (settings.mapColorTheme || 'CLASSIC_AOH3') === opt.value;
-                          return (
-                            <button key={opt.value} type="button" data-testid={`map-color-theme-${opt.value.toLowerCase()}`} aria-pressed={active} onClick={() => { sound.playClick(); setActiveMapColorTheme(opt.value); onUpdateSettings({ mapColorTheme: opt.value }); }} className={`min-h-[34px] px-2 py-1 rounded-lg border text-[10.5px] font-bold transition-colors cursor-pointer ${active ? 'bg-[#c89d54] border-[#f0d9a6] text-[#110f0d]' : 'bg-[#15120f] border-[#342d24] text-[#b9aa90] hover:border-[#7a5e2f]'}`}>
-                              {opt.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-                </section>
-
-                {/* Selected Nation Dossier Card */}
-                {activeNation && activeTerritory && (
-                  <section className="aoh3-menu-panel rounded-xl overflow-hidden flex-1 flex flex-col justify-between">
-                    <div>
-                      <div className="relative h-24 w-full border-b border-[#c89d54]/30">
-                        <TerrainPanoramaSvg
-                          terrain={activeTerritory.terrain || 'METROPOL'}
-                          fortLevel={activeTerritory.buildings.fortress}
-                          isCapital
-                          className="w-full h-full"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-[#191612] via-[#191612]/45 to-transparent" />
-                        <div className="absolute bottom-2 left-4 right-4 flex items-end justify-between gap-3">
-                          <div className="flex items-center gap-3 min-w-0">
-                            <NationFlagCanvasBadge
-                              nationId={activeNation.id}
-                              flagCode={activeNation.flagCode}
-                              color={activeNation.color}
-                              width={46}
-                              height={32}
-                            />
-                            <div className="min-w-0">
-                              <h2 className="font-display text-lg sm:text-xl font-bold text-[#f0e6d2] truncate">
-                                {activeNation.name}
-                              </h2>
-                              <div className="flex items-center gap-2 text-xs text-[#e0bc78] truncate">
-                                <span>{activeIdeology?.name}</span>
-                                <span aria-hidden="true">·</span>
-                                <span>{activeStats.provinces} {t('common.provinces')}</span>
-                                <span aria-hidden="true">·</span>
-                                <span>{activeResource?.name}</span>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="p-4 space-y-3">
-                        <p className="text-xs text-[#cfc3ae] leading-relaxed">
-                          {activeIdeology?.description}
-                        </p>
-
-                        <div className="grid grid-cols-2 gap-2.5">
-                          <div className="bg-[#14110e] border border-[#3a3228] rounded-lg p-2.5">
-                            <div className="flex items-center gap-1.5 text-[11px] text-[#9e927d]">
-                              <AoH3PaintedEmblem id="gold" size="2xs" />
-                              <span>{t('title.startingTreasury')}</span>
-                            </div>
-                            <div className="font-mono-num tabular-nums text-base font-bold text-[#e0bc78] mt-0.5">
-                              {difficultyPreview.treasury.toLocaleString(intlLocale)} {t('common.gold')}
-                            </div>
-                          </div>
-
-                          <div className="bg-[#14110e] border border-[#3a3228] rounded-lg p-2.5">
-                            <div className="flex items-center gap-1.5 text-[11px] text-[#9e927d]">
-                              <Shield className="w-3.5 h-3.5 text-[#c95858]" />
-                              <span>{t('title.totalArmy')}</span>
-                            </div>
-                            <div className="font-mono-num tabular-nums text-base font-bold text-[#d47272] mt-0.5">
-                              {activeStats.totalGarrison.toLocaleString(intlLocale)}{' '}
-                              {t('common.soldiers')}
-                            </div>
-                          </div>
-
-                          <div className="bg-[#14110e] border border-[#3a3228] rounded-lg p-2.5">
-                            <div className="flex items-center gap-1.5 text-[11px] text-[#9e927d]">
-                              <Users className="w-3.5 h-3.5 text-[#59a373]" />
-                              <span>{t('title.manpower')}</span>
-                            </div>
-                            <div className="font-mono-num tabular-nums text-base font-bold text-[#6eb887] mt-0.5">
-                              {difficultyPreview.manpower.toLocaleString(intlLocale)}
-                            </div>
-                          </div>
-
-                          <div className="bg-[#14110e] border border-[#3a3228] rounded-lg p-2.5">
-                            <div className="flex items-center gap-1.5 text-[11px] text-[#9e927d]">
-                              <Award className="w-3.5 h-3.5 text-[#6fa3bd]" />
-                              <span>{t('title.worldRankAndTech')}</span>
-                            </div>
-                            <div className="font-mono-num tabular-nums text-sm font-bold text-[#7ab3cf] mt-0.5 flex items-center gap-1.5">
-                              <span>#{difficultyPreview.worldRank}</span>
-                              <span className="text-[#5d5243]">·</span>
-                              <span className="inline-flex items-center gap-1 text-[#e0bc78]">
-                                <FlaskConical className="w-3 h-3" />
-                                {difficultyPreview.techCount} {t('common.techShort')}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="p-4 pt-0">
-                      <button
-                        type="button"
-                        data-start="true"
-                        onClick={() => {
-                          sound.playClick();
-                          onStartNewGame();
-                        }}
-                        className="aoh3-menu-btn-primary w-full h-12 rounded-lg font-display font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
-                      >
-                        <Play className="w-4 h-4 fill-current" />
-                        <span>{t('title.startCampaignWithNation', { nation: activeNation.name })}</span>
-                      </button>
-                    </div>
-                  </section>
-                )}
-              </div>
-
-              {/* Right Column: Nation Roster & Interactive World Map Selector */}
-              <section className="md:col-span-7 landscape:col-span-7 order-1 md:order-2 landscape:order-2 aoh3-menu-panel rounded-xl p-3.5 sm:p-5 flex flex-col gap-3 max-h-[82vh] md:max-h-none landscape:max-h-none">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                  <div>
-                    <h2 className="font-display text-lg sm:text-xl font-bold text-[#f0e6d2]">
-                      {t('title.step3Title')}
-                    </h2>
-                    <p className="text-xs text-[#b2a58f] mt-0.5">
-                      {t('title.step3Desc')}
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-1.5 self-start">
-                    {/* Map / List Switcher */}
-                    <div
-                      role="group"
-                      aria-label="Ülke Seçici Görünümü"
-                      className="flex items-center gap-1 p-1 bg-[#14110e] rounded-lg border border-[#c89d54]/45"
-                    >
-                      <button
-                        type="button"
-                        data-testid="new-game-view-map"
-                        aria-pressed={selectorViewMode === 'MAP'}
-                        onClick={() => {
-                          sound.playClick();
-                          setSelectorViewMode('MAP');
-                        }}
-                        className={`min-h-[34px] px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer ${
-                          selectorViewMode === 'MAP'
-                            ? 'bg-[#c89d54] text-[#110f0d] font-bold shadow'
-                            : 'text-[#b2a58f] hover:text-[#f0e6d2]'
-                        }`}
-                      >
-                        <MapIcon className="w-3.5 h-3.5" />
-                        <span>Harita</span>
-                      </button>
-                      <button
-                        type="button"
-                        data-testid="new-game-view-list"
-                        aria-pressed={selectorViewMode === 'LIST'}
-                        onClick={() => {
-                          sound.playClick();
-                          setSelectorViewMode('LIST');
-                        }}
-                        className={`min-h-[34px] px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer ${
-                          selectorViewMode === 'LIST'
-                            ? 'bg-[#c89d54] text-[#110f0d] font-bold shadow'
-                            : 'text-[#b2a58f] hover:text-[#f0e6d2]'
-                        }`}
-                      >
-                        <List className="w-3.5 h-3.5" />
-                        <span>Liste</span>
-                      </button>
-                    </div>
-
-                    {selectorViewMode === 'LIST' && (
-                      <div className="flex items-center gap-1 p-1 bg-[#14110e] rounded-lg border border-[#3a3228]">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            sound.playClick();
-                            setFilterTab('MAJOR');
-                          }}
-                          className={`min-h-[34px] px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                            filterTab === 'MAJOR'
-                              ? 'bg-[#c89d54] text-[#110f0d] font-bold'
-                              : 'text-[#b2a58f] hover:text-[#f0e6d2]'
-                          }`}
-                        >
-                          {t('title.filterMajor')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            sound.playClick();
-                            setFilterTab('ALL');
-                          }}
-                          className={`min-h-[34px] px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                            filterTab === 'ALL'
-                              ? 'bg-[#c89d54] text-[#110f0d] font-bold'
-                              : 'text-[#b2a58f] hover:text-[#f0e6d2]'
-                          }`}
-                        >
-                          {t('title.filterAll', { count: Object.keys(nations).length })}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="relative">
-                  <Search className="w-4 h-4 text-[#9e927d] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    aria-label={t('title.searchAria')}
-                    placeholder={t('title.searchPlaceholder')}
-                    className="w-full h-11 pl-10 pr-4 rounded-lg bg-[#14110e] border border-[#3a3228] text-sm text-[#f0e6d2] placeholder:text-[#7f7463] focus:outline-none focus:border-[#c89d54]"
-                  />
-                </div>
-
-                {selectorViewMode === 'MAP' ? (
-                  <ScenarioNationMapSelector
-                    features={features}
-                    nations={nations}
-                    territories={territories}
-                    selectedNationId={selectedNationId}
-                    searchQuery={searchQuery}
-                    matchedNationIds={searchMatchedNationIds}
-                    nationStatsMap={nationStatsMap}
-                    mapColorTheme={settings.mapColorTheme}
-                    onSelectNation={onSelectNation}
-                    onOpenFullMapPicker={() => setMenuView('MAP_PICKER')}
-                  />
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 overflow-y-auto pr-1 flex-1 min-h-0 max-h-[480px] lg:max-h-none content-start">
-                    {nationList.map((nation) => {
-                      const nStats = nationStatsMap[nation.id] || {
-                        provinces: 1,
-                        totalGarrison: 15000,
-                        totalGdp: 70,
-                      };
-                      const isSelected = nation.id === selectedNationId;
-                      const ideo = IDEOLOGIES[nation.ideology] || IDEOLOGIES.MONARCHY;
-                      return (
-                        <button
-                          key={nation.id}
-                          type="button"
-                          onClick={() => {
-                            sound.playSelectTerritory();
-                            onSelectNation(nation.id);
-                          }}
-                          className={`flex items-center justify-between gap-3 p-3 rounded-lg border text-left transition-all min-h-[64px] cursor-pointer ${
-                            isSelected
-                              ? 'bg-[#c89d54]/18 border-[#e0bc78] text-[#f5ecd9] shadow-md'
-                              : 'bg-[#15120f]/90 border-[#3a3228] text-[#cfc3ae] hover:border-[#7a5e2f]'
-                          }`}
-                        >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <NationFlagCanvasBadge
-                              nationId={nation.id}
-                              flagCode={nation.flagCode}
-                              color={nation.color}
-                              width={38}
-                              height={26}
-                            />
-                            <div className="min-w-0">
-                              <div className="text-sm font-bold text-[#f0e6d2] truncate">
-                                {nation.name}
-                              </div>
-                              <div className="text-[11px] text-[#a89b86] truncate">
-                                {ideo.name} · {nStats.provinces} {t('common.provinces')}
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="text-right shrink-0">
-                            <div className="font-mono-num tabular-nums text-xs font-semibold text-[#e0bc78]">
-                              {nStats.totalGdp} {t('common.gdp')}
-                            </div>
-                            <div className="font-mono-num tabular-nums text-[11px] text-[#6eb887]">
-                              {formatTroopsShort(nStats.totalGarrison)} {t('common.soldiers')}
-                            </div>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
-            </div>
-            <RecommendedStarterNationsRow
-              selectedMode={selectedMode}
-              selectedNationId={selectedNationId}
-              nations={nations}
-              nationStatsMap={nationStatsMap}
-              language={settings.language}
-              onSelectNation={onSelectNation}
-            />
-          </main>
-        </div>
+      {/* ====================================================================
+          STAGE 3B: STEP 2 — FULL-SCREEN INTERACTIVE MAP NATION & SETTINGS SETUP
+         ==================================================================== */}
+      {menuView === 'NEW_GAME_MAP' && (
+        <NewGameMapSetupOverlay
+          nations={nations}
+          territories={territories}
+          selectedMode={selectedMode}
+          selectedNationId={selectedNationId}
+          campaignDifficulty={campaignDifficulty}
+          settings={settings}
+          nationStatsMap={nationStatsMap}
+          difficultyPreview={difficultyPreview}
+          onUpdateSettings={onUpdateSettings}
+          onSelectMode={onSelectMode}
+          onSelectNation={onSelectNation}
+          onFocusCoords={onFocusCoords}
+          onSelectDifficulty={onSelectDifficulty}
+          onBackToScenarios={() => setMenuView('SCENARIO_SELECT')}
+          onStartNewGame={onStartNewGame}
+        />
       )}
 
       <Suspense fallback={null}>

@@ -21,12 +21,19 @@ export interface CampaignDifficultyProfile {
   aiResearchSpeedMult: number;
   aiResearchCapDelta: number;
   aiStartingBonusTechs: number;
+  /** Multiplier applied to Aggressive Expansion earned from wars and annexations */
+  aggressiveExpansionMult: number;
+  /** AE threshold at which neighbors and great powers mobilize coalitions & embargoes */
+  coalitionAeThreshold: number;
+  /** Extra peace resistance added to AI war willingness so cheap surrenders require real leverage */
+  peaceResistanceBonus: number;
   effectsSummary: string[];
 }
 
 export const CAMPAIGN_DIFFICULTY_ORDER: CampaignDifficulty[] = [
   'EASY',
   'NORMAL',
+  'REALISTIC',
   'HARD',
   'LEGENDARY',
 ];
@@ -50,6 +57,9 @@ export const CAMPAIGN_DIFFICULTY_PROFILES: Record<
     aiResearchSpeedMult: 0.82,
     aiResearchCapDelta: -15,
     aiStartingBonusTechs: 0,
+    aggressiveExpansionMult: 0.8,
+    coalitionAeThreshold: 100,
+    peaceResistanceBonus: -8,
     effectsSummary: [
       'Oyuncu başlangıç hazinesi +%45 ve erken oyun geliri +%22',
       'Oyuncu +2 başlangıç teknolojisi ve +28 maks. aylık araştırma tavanı',
@@ -72,11 +82,39 @@ export const CAMPAIGN_DIFFICULTY_PROFILES: Record<
     aiResearchSpeedMult: 1.0,
     aiResearchCapDelta: 0,
     aiStartingBonusTechs: 0,
+    aggressiveExpansionMult: 1.0,
+    coalitionAeThreshold: 100,
+    peaceResistanceBonus: 0,
     effectsSummary: [
       'Oyuncu başlangıç hazinesi ve gelirleri standart tarihsel değerde',
       'Teknoloji seviyesi ve aylık araştırma tavanı güç kademesine göre dengeli',
       'AI gelir, insan gücü ve araştırma hızı %100 eşit kurallarla işler',
       'Dünya Güç Sıralaması gerçek senaryo dengelerini yansıtır',
+    ],
+  },
+  REALISTIC: {
+    id: 'REALISTIC',
+    label: 'Gerçekçi',
+    shortLabel: 'Gerçekçi',
+    tagline: 'Gerçek devlet yönetimi: her işgal ve tehdit ciddi diplomatik sonuç doğurur',
+    playerStartingTreasuryMult: 0.94,
+    playerEarlyIncomeMult: 0.96,
+    playerStartingBonusTechs: 0,
+    playerResearchCapDelta: 0,
+    aiStartingTreasuryMult: 1.08,
+    aiEarlyIncomeMult: 1.08,
+    aiEarlyManpowerMult: 1.12,
+    aiResearchSpeedMult: 1.08,
+    aiResearchCapDelta: 10,
+    aiStartingBonusTechs: 0,
+    aggressiveExpansionMult: 1.6,
+    coalitionAeThreshold: 65,
+    peaceResistanceBonus: 14,
+    effectsSummary: [
+      'Sebepsiz saldırı ve işgaller +%60 daha fazla Agresif Genişleme üretir',
+      'Komşular ve büyük güçler 65 AE eşiğinde ambargo, savunma paktı ve koalisyon kurar',
+      'YZ gerçek bir ülke gibi sınır savunmasını güçlendirir ve kolay barış kabul etmez',
+      'Her askeri ve diplomatik hamle uzun vadeli sonuçlar doğurur',
     ],
   },
   HARD: {
@@ -94,6 +132,9 @@ export const CAMPAIGN_DIFFICULTY_PROFILES: Record<
     aiResearchSpeedMult: 1.22,
     aiResearchCapDelta: 20,
     aiStartingBonusTechs: 1,
+    aggressiveExpansionMult: 1.2,
+    coalitionAeThreshold: 90,
+    peaceResistanceBonus: 8,
     effectsSummary: [
       'Oyuncu başlangıç hazinesi -%20 ve erken oyun geliri -%10',
       'Oyuncu başlangıç araştırma tavanı -16; güçlü AI devletler +1 teknoloji ile başlar',
@@ -116,6 +157,9 @@ export const CAMPAIGN_DIFFICULTY_PROFILES: Record<
     aiResearchSpeedMult: 1.35,
     aiResearchCapDelta: 35,
     aiStartingBonusTechs: 2,
+    aggressiveExpansionMult: 1.35,
+    coalitionAeThreshold: 80,
+    peaceResistanceBonus: 16,
     effectsSummary: [
       'Oyuncu başlangıç hazinesi -%35 ve erken oyun geliri -%18',
       'Oyuncu araştırma tavanı -28 ve -1 başlangıç teknolojisi; AI güçler +2 teknoloji alır',
@@ -131,6 +175,7 @@ export function normalizeCampaignDifficulty(
   if (
     value === 'EASY' ||
     value === 'NORMAL' ||
+    value === 'REALISTIC' ||
     value === 'HARD' ||
     value === 'LEGENDARY'
   ) {

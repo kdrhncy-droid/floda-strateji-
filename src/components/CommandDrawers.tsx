@@ -45,11 +45,17 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
     );
   };
 
+  const isLeftDockedMilitary = activeTab === 'MILITARY';
+
   return (
     <div
       data-drawer-tab={activeTab}
       data-drawer-size={drawerSizeMode}
-      className="hud-drawer-wrapper fixed inset-x-0 bottom-16 z-40 mx-auto max-w-6xl px-2 sm:px-4 pointer-events-none"
+      className={
+        isLeftDockedMilitary
+          ? 'hud-drawer-wrapper fixed inset-x-0 bottom-16 sm:inset-x-auto sm:left-2.5 sm:top-14 sm:bottom-16 landscape:inset-x-auto landscape:left-2 landscape:top-12 landscape:bottom-14 z-40 px-2 sm:px-0 landscape:px-0 w-full sm:w-[420px] landscape:w-[min(395px,48vw)] lg:w-[445px] pointer-events-none flex flex-col justify-end sm:justify-start'
+          : 'hud-drawer-wrapper fixed inset-x-0 bottom-16 z-40 mx-auto max-w-6xl px-2 sm:px-4 pointer-events-none'
+      }
     >
       <div
         className={`hud-drawer-card pointer-events-auto bg-[#14100c]/98 border border-[#caa15a]/45 rounded-t-3xl sm:rounded-2xl shadow-2xl ${
@@ -57,6 +63,8 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
             ? 'max-h-[48px]'
             : drawerSizeMode === 'COMPACT'
             ? 'max-h-[38dvh] landscape:max-h-[48dvh]'
+            : isLeftDockedMilitary
+            ? 'max-h-[56dvh] sm:max-h-full landscape:max-h-full h-auto sm:h-full landscape:h-full'
             : 'max-h-[50dvh] sm:max-h-[78dvh] landscape:max-h-[82dvh]'
         } flex flex-col overflow-hidden transition-all`}
       >

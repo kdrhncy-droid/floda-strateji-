@@ -1,13 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { geoNaturalEarth1 } from 'd3-geo';
 import { Territory } from '../types/game';
-import { getBaseProjectionScale } from './spatialIndex';
+import {
+  createWorldMapProjection,
+  getWorldSpanY,
+  wrapCameraTransformX,
+} from './worldProjection';
 import {
   MAP_INTERACTION_SETTLE_MS,
   MapCameraTransform,
 } from './worldAtlasViewport';
 
-const MIN_ZOOM = 0.75;
+const MIN_ZOOM = 0.78;
 const MAX_ZOOM = 28;
 
 function clampMapTransform(
@@ -19,26 +22,15 @@ function clampMapTransform(
   const safeX = Number.isFinite(t.x) ? t.x : 0;
   const safeY = Number.isFinite(t.y) ? t.y : 0;
   const k = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, safeK));
-  const baseScale = getBaseProjectionScale(width, height);
-  // Natural Earth projection spans roughly ±2.75 * baseScale horizontally and ±1.42 * baseScale vertically around [width/2, height/2].
-  // On mobile portrait (e.g., 390x844), baseScale is 150 so the unscaled map width (~830px) is much wider than viewport width (390px).
-  const halfGlobeW = Math.max(width * 0.65, baseScale * 3.15);
-  const halfGlobeH = Math.max(height * 0.55, baseScale * 1.65);
-  const mapMinX = width / 2 - halfGlobeW;
-  const mapMaxX = width / 2 + halfGlobeW;
-  const mapMinY = height / 2 - halfGlobeH;
-  const mapMaxY = height / 2 + halfGlobeH;
-  const padX = Math.max(width * 0.45, 180);
-  const padY = Math.max(height * 0.45, 150);
-
-  const minX = width / 2 - mapMaxX * k - padX;
-  const maxX = width / 2 - mapMinX * k + padX;
-  const minY = height / 2 - mapMaxY * k - padY;
-  const maxY = height / 2 - mapMinY * k + padY;
+  const halfWorldH = getWorldSpanY(width, height) * 0.49;
+  const mapMinY = height / 2 - halfWorldH;
+  const mapMaxY = height / 2 + halfWorldH;
+  const minY = Math.min(height / 2 - mapMaxY * k, height - mapMaxY * k);
+  const maxY = Math.max(height / 2 - mapMinY * k, -mapMinY * k);
 
   return {
     k,
-    x: Math.max(minX, Math.min(maxX, safeX)),
+    x: wrapCameraTransformX(safeX, k, width, height),
     y: Math.max(minY, Math.min(maxY, safeY)),
   };
 }
@@ -199,10 +191,7 @@ export function useMapGestures(params: {
       const width = container.clientWidth || 1024;
       const height = container.clientHeight || 640;
 
-      const baseScale = getBaseProjectionScale(width, height);
-      const projection = geoNaturalEarth1()
-        .scale(baseScale)
-        .translate([width / 2, height / 2]);
+      const projection = createWorldMapProjection(width, height);
 
       const pt = projection(territory.centroid);
       if (!pt) return;
@@ -229,10 +218,7 @@ export function useMapGestures(params: {
       const width = container.clientWidth || 1024;
       const height = container.clientHeight || 640;
 
-      const baseScale = getBaseProjectionScale(width, height);
-      const projection = geoNaturalEarth1()
-        .scale(baseScale)
-        .translate([width / 2, height / 2]);
+      const projection = createWorldMapProjection(width, height);
 
       const pt = projection(coords);
       if (!pt) return;
@@ -269,9 +255,7 @@ export function useMapGestures(params: {
       }
 
       const cur = transformRef.current;
-      const oldProj = geoNaturalEarth1()
-        .scale(getBaseProjectionScale(prevWidth, prevHeight))
-        .translate([prevWidth / 2, prevHeight / 2]);
+      const oldProj = createWorldMapProjection(prevWidth, prevHeight);
 
       const oldMapX = (prevWidth / 2 - cur.x) / cur.k;
       const oldMapY = (prevHeight / 2 - cur.y) / cur.k;
@@ -280,9 +264,7 @@ export function useMapGestures(params: {
         | null;
       if (!centerGeo) return;
 
-      const newProj = geoNaturalEarth1()
-        .scale(getBaseProjectionScale(nextWidth, nextHeight))
-        .translate([nextWidth / 2, nextHeight / 2]);
+      const newProj = createWorldMapProjection(nextWidth, nextHeight);
       const newPt = newProj(centerGeo);
       if (!newPt) return;
 

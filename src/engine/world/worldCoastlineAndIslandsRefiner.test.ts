@@ -134,8 +134,8 @@ test('v1.7.0 missing strategic islands are injected with real coastlines, owners
     );
   }
   assert.ok(world.nations['462'] && world.nations['480'] && world.nations['174'], 'island nations exist');
-  // The current dense world has 3,153 features, including the strategic islands.
-  assert.equal(world.features.length, 3153);
+  // The current dense 3,700-band world has 3,702 features, including the strategic islands.
+  assert.equal(world.features.length, 3702);
 });
 
 test('v1.7.0 coastal classification stays correct on refined 10m coastlines (Trabzon, Rize, Giresun…)', () => {

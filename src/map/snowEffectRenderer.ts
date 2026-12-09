@@ -6,6 +6,7 @@ import {
 import { GraphicsQualityOption } from '../engine/gameSettings';
 import { GameModeId, Territory } from '../types/game';
 import { getOrBuildWorldLandMaskCanvas } from './worldLandMaskCache';
+import { wrapWorldX } from './worldProjection';
 import {
   buildProjectionInverseLut,
   fbm4,
@@ -538,7 +539,7 @@ function getViewportSnowMask(
     const wy = (sy - transform.y) / transform.k;
     for (let gx = 0; gx < MASK_COLS; gx++) {
       const sx = ((gx + 0.5) / MASK_COLS) * width;
-      const wx = (sx - transform.x) / transform.k;
+      const wx = wrapWorldX((sx - transform.x) / transform.k, width, height);
       const geo = projection.invert?.([wx, wy]);
       if (!geo || Math.abs(geo[0]) > 180 || Math.abs(geo[1]) > 89.5) continue;
       const intensity = getSnowfallIntensityAtCoords(

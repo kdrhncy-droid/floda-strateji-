@@ -118,8 +118,8 @@ test('EMPIRES_1683 world builds with 3,153 territories, 1683 borders, independen
 
   assert.equal(
     territories.length,
-    3153,
-    `Expected 3153 territories in EMPIRES_1683, got ${territories.length}`
+    3702,
+    `Expected 3702 territories in EMPIRES_1683, got ${territories.length}`
   );
   assert.equal(nations.length, 57, `Expected 57 sovereign nations in EMPIRES_1683, got ${nations.length}`);
 
@@ -298,7 +298,7 @@ test('EMPIRES_1683 resolves authentic portraits and advisors for every court wit
     });
 
     if (nation.stateReligion === 'INDIGENOUS_AMERICAN') {
-      assert.equal(asset, null);
+      assert.equal(asset?.id, 'AMERICAS_INDIGENOUS_RULER');
     } else {
       assert.ok(asset && asset.src.length > 0, `Missing portrait for ${nation.id} (${nation.name})`);
       if (

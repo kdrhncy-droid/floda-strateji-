@@ -1,8 +1,9 @@
-import { geoNaturalEarth1, type GeoProjection } from 'd3-geo';
+import type { GeoProjection } from 'd3-geo';
 import type { RefObject } from 'react';
 import type { GeoCountryFeature } from '../engine/worldBuilder';
 import type { Territory } from '../types/game';
-import { buildMapGeometryCache, getBaseProjectionScale, getPrewarmedMapGeometryCache, type MapGeometryCache } from './spatialIndex';
+import { buildMapGeometryCache, getPrewarmedMapGeometryCache, type MapGeometryCache } from './spatialIndex';
+import { createWorldMapProjection } from './worldProjection';
 
 /** Reuse projection and geometry until the viewport or feature count changes. */
 export function resolveMapGeometry({ width, height, features, territories, projectionCacheRef, geometryCacheRef, centroidCacheRef }: {
@@ -16,10 +17,7 @@ export function resolveMapGeometry({ width, height, features, territories, proje
     if (projectionCacheRef.current?.dimsKey === sizeKey) {
       projection = projectionCacheRef.current.projection;
     } else {
-      const baseScale = getBaseProjectionScale(width, height);
-      projection = geoNaturalEarth1()
-        .scale(baseScale)
-        .translate([width / 2, height / 2]);
+      projection = createWorldMapProjection(width, height);
       projectionCacheRef.current = { dimsKey: sizeKey, projection };
     }
 

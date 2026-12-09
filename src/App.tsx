@@ -22,6 +22,7 @@ import { useGameHudNavigation } from './hooks/useGameHudNavigation';
 import { useCampaignAudioAndLifecycle } from './hooks/useCampaignAudioAndLifecycle';
 import { useCampaignSessionState } from './hooks/useCampaignSessionState';
 import { useCampaignRuntimeLoops } from './hooks/useCampaignRuntimeLoops';
+import { useLiveMapPeaceSelection } from './hooks/useLiveMapPeaceSelection';
 import { useMultiplayerStore } from './store/useMultiplayerStore';
 import { buildNotificationRelevanceContext } from './utils/notificationFilter';
 
@@ -227,6 +228,23 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
     onSetActiveTab: handleSetActiveTab,
   });
 
+  const {
+    peaceLiveMapMode,
+    setPeaceLiveMapMode,
+    peaceMapSelectedIds,
+    setPeaceMapSelectedIds,
+    isPeaceMapActive,
+    handleTogglePeaceMapProvince,
+  } = useLiveMapPeaceSelection({
+    activeWarModalId: state.activeWarModalId,
+    wars: state.wars,
+    playerNationId: state.playerNationId,
+    nations: state.nations,
+    territories: state.territories,
+    gameMode: state.gameMode,
+    showToast: actions.showToast,
+  });
+
   const notificationContext = useMemo(
     () =>
       buildNotificationRelevanceContext({
@@ -340,6 +358,10 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
         setShowCouncilModal={setShowCouncilModal}
         playerWorldRank={playerWorldRank}
         activeWarModalId={state.activeWarModalId}
+        peaceLiveMapMode={peaceLiveMapMode}
+        peaceMapSelectedIds={peaceMapSelectedIds}
+        onPeaceMapSelectedIdsChange={setPeaceMapSelectedIds}
+        onTogglePeaceLiveMapMode={setPeaceLiveMapMode}
         pendingWarDeclarationTargetId={state.pendingWarDeclarationTargetId}
         warJustifications={state.warJustifications}
         activeCasusBelliJustificationId={state.activeCasusBelliJustificationId}
@@ -358,6 +380,7 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
         onSetActiveTab={handleSetActiveTab}
         onOpenFormableCivilizations={handleOpenFormableCivilizations}
         onShowFormableOnMap={handleShowFormableOnMap}
+        onFocusCoords={focusCoords}
         onDismissToast={handleDismissToast}
       />
 
@@ -428,7 +451,7 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
         }
         selectedSeaArmyId={state.selectedSeaArmyId}
         selectedNavalFleetId={state.selectedNavalFleetId}
-        multiSelectedTerritoryIds={multiSelectedIds}
+        multiSelectedTerritoryIds={isPeaceMapActive ? peaceMapSelectedIds : multiSelectedIds}
         highlightTerritoryIds={state.mapHighlightTerritoryIds}
         armyOrderSourceId={state.armyOrderSourceId}
         seaArmyOrderSourceId={state.seaArmyOrderSourceId}
@@ -438,10 +461,11 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
         focusCapitalSignal={focusCapitalSignal}
         focusCoordsSignal={focusCoordsSignal}
         hasBottomSelection={Boolean(
-          (inspectedLandArmy ||
-            selectedTerritory ||
-            selectedSeaArmy ||
-            selectedNavalFleet) &&
+          !isPeaceMapActive &&
+            (inspectedLandArmy ||
+              selectedTerritory ||
+              selectedSeaArmy ||
+              selectedNavalFleet) &&
             state.activeTab === 'NONE' &&
             macroMode === 'NONE'
         )}
@@ -467,7 +491,10 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
         onSeekTimelapseFrame={seekTimelapseFrame}
         onCloseTimelapsePlayback={closeTimelapsePlayback}
         onQuickBuildTerritory={handleQuickBuildTerritory}
-        onSelectTerritory={handleMapSelectTerritoryWithArmyClear}
+        onSelectTerritory={(id) => {
+          if (id && handleTogglePeaceMapProvince(id)) return;
+          handleMapSelectTerritoryWithArmyClear(id);
+        }}
         onClearRedirectMovement={() => setRedirectMovementId(null)}
         onSelectMarchingArmy={handleSelectMarchingArmy}
         onSelectProvinceArmy={handleSelectProvinceArmy}
@@ -581,35 +608,19 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
 
       {isPlayingChromeVisible && (
         <CampaignBottomDock
-          screenState={state.screenState}
-          activeTab={state.activeTab}
-          macroMode={macroMode}
-          playerNation={playerNation}
-          playerNationId={state.playerNationId}
-          territories={state.territories}
-          wars={state.wars}
-          movements={state.movements}
-          speed={state.speed}
-          diplomacyUnreadCount={diplomacyUnreadCount}
-          inspectedLandArmy={inspectedLandArmy}
-          selectedTerritory={selectedTerritory}
-          selectedSeaArmy={selectedSeaArmy}
-          selectedNavalFleet={selectedNavalFleet}
-          inspectedNationId={inspectedNationId}
-          supplyOveragePct={playerEconomy.nationalSupply?.overagePct ?? 0}
-          isInOnlineMatch={isInOnlineMatch}
-          showSystemModal={state.showSystemModal}
-          showTechTreeModal={showTechTreeModal}
-          showWorldRankingsModal={showWorldRankingsModal}
-          showCouncilModal={showCouncilModal}
-          activeCrisis={state.activeCrisis}
-          activeSuccession={state.activeSuccession}
-          pendingWarMove={state.pendingWarMove}
-          dynamicWarMusic={state.settings.dynamicWarMusic ?? true}
-          onUpdateSettings={actions.updateSettings}
-          onSetActiveTab={handleSetActiveTab}
-          onSelectTerritory={handleMapSelectTerritoryWithArmyClear}
-          onFocusCapital={handleFocusCapital}
+          screenState={state.screenState} activeTab={state.activeTab} macroMode={macroMode}
+          playerNation={playerNation} playerNationId={state.playerNationId} territories={state.territories}
+          wars={state.wars} movements={state.movements} speed={state.speed}
+          diplomacyUnreadCount={diplomacyUnreadCount} inspectedLandArmy={inspectedLandArmy}
+          selectedTerritory={selectedTerritory} selectedSeaArmy={selectedSeaArmy}
+          selectedNavalFleet={selectedNavalFleet} inspectedNationId={inspectedNationId}
+          supplyOveragePct={playerEconomy.nationalSupply?.overagePct ?? 0} isInOnlineMatch={isInOnlineMatch}
+          showSystemModal={state.showSystemModal} showTechTreeModal={showTechTreeModal}
+          showWorldRankingsModal={showWorldRankingsModal} showCouncilModal={showCouncilModal}
+          activeCrisis={state.activeCrisis} activeSuccession={state.activeSuccession}
+          pendingWarMove={state.pendingWarMove} dynamicWarMusic={state.settings.dynamicWarMusic ?? true}
+          onUpdateSettings={actions.updateSettings} onSetActiveTab={handleSetActiveTab}
+          onSelectTerritory={handleMapSelectTerritoryWithArmyClear} onFocusCapital={handleFocusCapital}
           onSetSpeed={actions.setSpeed}
         />
       )}

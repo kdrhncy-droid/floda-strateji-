@@ -16,6 +16,10 @@ import { getOrCreateRelation, isAtWar } from './core/diplomacyHelpers';
 import { formatGameDate } from './simulationEngine';
 import { isTerritoryCoastal } from './worldBuilder';
 import { computeWorldPowerRankings } from './worldRankings';
+import {
+  buildNeighborConstructionStories,
+  buildSuperpowerConstructionStories,
+} from './annualConstructionReporter';
 
 export interface CalendarDateParts {
   year: number;
@@ -293,6 +297,18 @@ export function generateAnnualNewspaperEdition(params: {
     }
   }
 
+  // Superpower Bulk Construction Waves (detailed multi-building reports)
+  const superpowerBuildStories = buildSuperpowerConstructionStories({
+    topNationIds: topPowers.map((p) => p.nationId),
+    playerNationId,
+    nations,
+    territories,
+    gameMode,
+    year,
+    limit: 2,
+  });
+  worldHeadlines.push(...superpowerBuildStories);
+
   // --- RIGHT COLUMN: LOCAL PRESS (LAND & SEA NEIGHBORS) ---
   const localHeadlines: AnnualNewspaperLocalStory[] = [];
   const neighborIds = collectPlayerNeighborNationIds({
@@ -417,6 +433,20 @@ export function generateAnnualNewspaperEdition(params: {
     });
   }
 
+  // Neighbor Bulk Construction Waves
+  const neighborBuildStories = buildNeighborConstructionStories({
+    neighborIds,
+    nations,
+    territories,
+    gameMode,
+    year,
+    limit: 2,
+  });
+  localHeadlines.unshift(...neighborBuildStories.slice(0, 1));
+  if (neighborBuildStories[1]) {
+    localHeadlines.push(neighborBuildStories[1]);
+  }
+
   if (localHeadlines.length === 0) {
     localHeadlines.push({
       id: `lp_calm_${year}`,
@@ -433,7 +463,7 @@ export function generateAnnualNewspaperEdition(params: {
     dateStr,
     gameMode,
     topPowers,
-    worldHeadlines: worldHeadlines.slice(0, 4),
-    localHeadlines: localHeadlines.slice(0, 4),
+    worldHeadlines: worldHeadlines.slice(0, 6),
+    localHeadlines: localHeadlines.slice(0, 6),
   };
 }

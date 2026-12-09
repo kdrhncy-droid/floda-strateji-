@@ -75,11 +75,11 @@ export function computeWorldAtlasMetrics(params: {
   maxCanvasDim?: number;
 }): WorldAtlasMetrics {
   const { minX, maxX, minY, maxY, dpr, maxCanvasDim = 3840 } = params;
-  const pad = 24;
-  const aMinX = Math.floor(minX - pad);
-  const aMaxX = Math.ceil(maxX + pad);
-  const aMinY = Math.floor(minY - pad);
-  const aMaxY = Math.ceil(maxY + pad);
+  const padY = 16;
+  const aMinX = minX;
+  const aMaxX = maxX;
+  const aMinY = Math.floor(minY - padY);
+  const aMaxY = Math.ceil(maxY + padY);
   const worldW = Math.max(1, aMaxX - aMinX);
   const worldH = Math.max(1, aMaxY - aMinY);
 
@@ -441,17 +441,22 @@ export function blitSettledMapLayer(params: {
     const blit = computeWorldAtlasBlitRect(atlasMetrics, frameTransform);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = quality;
-    ctx.drawImage(
-      atlasCanvas,
-      0,
-      0,
-      atlasMetrics.pixelW,
-      atlasMetrics.pixelH,
-      blit.destX,
-      blit.destY,
-      blit.destW,
-      blit.destH
-    );
+    const tileW = blit.destW;
+    for (const mult of [-1, 0, 1]) {
+      const dx = blit.destX + mult * tileW;
+      if (dx + tileW < -2 || dx > width + 2) continue;
+      ctx.drawImage(
+        atlasCanvas,
+        0,
+        0,
+        atlasMetrics.pixelW,
+        atlasMetrics.pixelH,
+        dx,
+        blit.destY,
+        tileW + 0.5,
+        blit.destH
+      );
+    }
   };
 
   if (atlasCanvas && atlasMetrics && shouldUseWorldAtlas(frameTransform.k, mapMode)) {

@@ -45,6 +45,8 @@ export function executeDiplomaticActionDomain(params: {
   newsEvents: WorldNewsEvent[];
   calledAllyIds?: string[];
   casusBelli?: CasusBelliOption;
+  campaignDifficulty?: import('../../types/game').CampaignDifficulty;
+  aiAggressiveness?: import('../gameSettings').AiAggressivenessLevel;
 }): DomainActionPatch {
   const {
     targetNationId,
@@ -61,6 +63,8 @@ export function executeDiplomaticActionDomain(params: {
     newsEvents,
     calledAllyIds,
     casusBelli,
+    campaignDifficulty,
+    aiAggressiveness,
   } = params;
 
   const playerNation = nations[playerNationId];
@@ -86,6 +90,8 @@ export function executeDiplomaticActionDomain(params: {
     newsEvents,
     calledAllyIds,
     casusBelli,
+    campaignDifficulty,
+    aiAggressiveness,
   };
 
   return (

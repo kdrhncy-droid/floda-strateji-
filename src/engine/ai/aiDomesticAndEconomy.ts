@@ -101,7 +101,7 @@ export function evaluateAiTechAndModernization(params: {
   let updatedNations: Record<string, Nation> | undefined;
   const personalityMeta = AI_PERSONALITY_META[actorPersonality];
   const isMasterAiDifficulty =
-    aiAggressiveness === 'AGGRESSIVE' || aiAggressiveness === 'CHAOS';
+    aiAggressiveness === 'AGGRESSIVE' || aiAggressiveness === 'CHAOS' || aiAggressiveness === 'REALISTIC';
 
   if (
     isMasterAiDifficulty &&
@@ -378,7 +378,7 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
   let updatedNations = params.updatedNations;
   let updatedTerritories: Record<string, Territory> | undefined;
   const isMasterAiDifficulty =
-    aiAggressiveness === 'AGGRESSIVE' || aiAggressiveness === 'CHAOS';
+    aiAggressiveness === 'AGGRESSIVE' || aiAggressiveness === 'CHAOS' || aiAggressiveness === 'REALISTIC';
 
   const highUnrestProv = ownedProvinces
     .filter((p) => p.unrest >= 55 || p.coreOwnerId !== actorId)

@@ -75,7 +75,7 @@ export const AoH3BulkInvestmentHud: React.FC<AoH3BulkInvestmentHudProps> = ({
             size="2xs"
             fallback={<AoH3GlyphSvg name="gold" className="w-3.5 h-3.5 text-[#e0b86e]" />}
           />
-          <span>AoH3 Ulusal Kalkınma &amp; Toplu Yatırım</span>
+          <span>Ulusal Kalkınma &amp; Toplu Yatırım</span>
         </h3>
         <span className="font-mono-num text-[10.5px] font-bold text-[#e0b86e]">
           {availLegacy.toFixed(1)} Miras

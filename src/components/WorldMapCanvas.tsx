@@ -49,6 +49,7 @@ import {
   MapGeometryCache,
   queryVisibleFeatures,
 } from '../map/spatialIndex';
+import { getVisibleWorldWrapOffsets } from '../map/worldProjection';
 import { useMapCameraEffects } from '../map/useMapCameraEffects';
 import { useGarrisonPulses } from '../map/useGarrisonPulses';
 import { useMapClickHandlers } from '../map/useMapClickHandlers';
@@ -323,7 +324,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     onOrderNavalFleetMove,
     onEmbarkToSea,
     onDisembarkFromSea,
-    transform,
+    transform: transformRef.current,
   };
 
   // Main 2D Canvas Render Pass (with measured frame timings for map interactions)
@@ -691,35 +692,19 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         baseCtx.clearRect(0, 0, basePixelW, basePixelH);
         baseCtx.scale(dpr, dpr);
 
-        renderOceanAndPolygons({
-          ctx: baseCtx,
-          width: baseWidthCss,
-          height: baseHeightCss,
-          transform: overscanTransform,
-          cache,
-          visibleFeatures,
-          territories,
-          nations,
-          relations,
-          wars,
-          movements,
-          projection,
-          mapMode,
-          playerNationId,
-          selectedTerritoryId,
-          multiSelectedTerritoryIds,
-          highlightTerritoryIds,
-          armyOrderSourceId,
-          fogOfWarEnabled,
-          visibleTerritoryIds,
-          classifiedBorders,
-          borderThicknessMultiplier:
-            getBorderThicknessMultiplier(borderThickness),
-          seasonalSnowEnabled,
-          borderGlowEnabled,
-          tick,
-          gameMode,
-          internalBorderMinZoom,
+        const baseWrapOffsets = getVisibleWorldWrapOffsets(overscanTransform, baseWidthCss, width, height, 60);
+        baseWrapOffsets.forEach((off, idx) => {
+          const wt = off === 0 ? overscanTransform : { ...overscanTransform, x: overscanTransform.x + off * overscanTransform.k };
+          renderOceanAndPolygons({
+            ctx: baseCtx, width: baseWidthCss, height: baseHeightCss, transform: wt, cache,
+            visibleFeatures: off === 0 ? visibleFeatures : queryVisibleFeatures(cache, baseWidthCss, baseHeightCss, wt),
+            territories, nations, relations, wars, movements, projection, mapMode, playerNationId,
+            selectedTerritoryId, multiSelectedTerritoryIds, highlightTerritoryIds, armyOrderSourceId,
+            fogOfWarEnabled, visibleTerritoryIds, classifiedBorders,
+            borderThicknessMultiplier: getBorderThicknessMultiplier(borderThickness),
+            seasonalSnowEnabled, borderGlowEnabled, tick, gameMode, internalBorderMinZoom,
+            skipBackdropFill: idx > 0,
+          });
         });
 
         baseCtx.restore();
@@ -782,39 +767,20 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       lCtx.setTransform(1, 0, 0, 1, 0, 0);
       lCtx.clearRect(0, 0, basePixelW, basePixelH);
       lCtx.scale(dpr, dpr);
-      renderMapLabelsAndBattles({
-        ctx: lCtx,
-        width: baseWidthCss,
-        height: baseHeightCss,
-        transform: overscanTransform,
-        visibleFeatures: labelFeatures,
-        territories,
-        nations,
-        relations,
-        wars,
-        battles,
-        projection,
-        mapMode,
-        mapLabelDensity,
-        mapLabelScaleMultiplier: getMapLabelScaleMultiplier(mapLabelScale),
-        mapZoomVisibility,
-        playerNationId,
-        selectedTerritoryId,
-        selectedArmyStackId,
-        armyOrderSourceId,
-        fogOfWarEnabled,
-        visibleTerritoryIds,
-        projectedCentroids,
-        featureWorldBounds: cache.featureWorldBounds,
-        timelapseMode,
-        garrisonPulseUntilMs: garrisonPulseUntilRef.current,
-        nowMs: pulseNowMs,
-        gameMode,
-        skipNationNames: true,
-        showConstructionBadgesOnMap,
-        showRecruitmentBadgesOnMap,
-        onAssetReady: () => setViewportRevision((v) => v + 1),
-      });
+      for (const off of getVisibleWorldWrapOffsets(overscanTransform, baseWidthCss, width, height, 60)) {
+        const wt = off === 0 ? overscanTransform : { ...overscanTransform, x: overscanTransform.x + off * overscanTransform.k };
+        const wtFeatures = off === 0 || onlySelectedLabelZoomedOut ? labelFeatures : queryVisibleFeatures(cache, baseWidthCss, baseHeightCss, wt);
+        renderMapLabelsAndBattles({
+          ctx: lCtx, width: baseWidthCss, height: baseHeightCss, transform: wt, visibleFeatures: wtFeatures,
+          territories, nations, relations, wars, battles, projection, mapMode, mapLabelDensity,
+          mapLabelScaleMultiplier: getMapLabelScaleMultiplier(mapLabelScale), mapZoomVisibility,
+          playerNationId, selectedTerritoryId, selectedArmyStackId, armyOrderSourceId,
+          fogOfWarEnabled, visibleTerritoryIds, projectedCentroids, featureWorldBounds: cache.featureWorldBounds,
+          timelapseMode, garrisonPulseUntilMs: garrisonPulseUntilRef.current, nowMs: pulseNowMs, gameMode,
+          skipNationNames: true, showConstructionBadgesOnMap, showRecruitmentBadgesOnMap,
+          onAssetReady: () => setViewportRevision((v) => v + 1),
+        });
+      }
       lCtx.restore();
       labelsTransformRef.current = transform;
       labelsReadyRef.current = true;
@@ -840,7 +806,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     ) => {
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.fillStyle = '#080f17';
+      ctx.fillStyle = '#0c151e';
       ctx.fillRect(0, 0, pixelW, pixelH);
       ctx.scale(dpr, dpr);
 
@@ -854,75 +820,64 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       });
 
       const mapLabelScaleMult = getMapLabelScaleMultiplier(mapLabelScale);
-      if (capitalFlagLayoutCacheRef.current) {
-        renderCachedNationCapitalFlags({
-          ctx, width, height, transform: frameTransform,
-          layouts: capitalFlagLayoutCacheRef.current.layouts,
-          mapLabelDensity, mapLabelScaleMultiplier: mapLabelScaleMult, isMobileViewport,
-          labelThresholdsOverride: labelThresholds,
-        });
-      }
-
-      if (nationLabelLayoutCacheRef.current) {
-        renderCachedNationRealmLabels({
-          ctx, width, height, transform: frameTransform,
-          layouts: nationLabelLayoutCacheRef.current.layouts,
-          wars, playerNationId, warEnemySet, mapLabelDensity,
-          mapLabelScaleMultiplier: mapLabelScaleMult, isMobileViewport,
-          labelThresholdsOverride: labelThresholds,
-        });
-      }
-
-      // 2. Smooth interpolated marching armies layer
       const interpolatedProgress = computeInterpolatedProgressMap(
         movementTweensRef.current, movements, speed, frameNowMs
       );
       const animPhaseOverride = computeMarchAnimPhase(frameNowMs, speed, 0);
+      const wrapTransforms = getVisibleWorldWrapOffsets(frameTransform, width, width, height, 40).map(
+        (off) => (off === 0 ? frameTransform : { ...frameTransform, x: frameTransform.x + off * frameTransform.k })
+      );
 
-      renderArmyMovementsLayer({
-        ctx, transform: frameTransform, territories, nations, relations, wars, seaArmies,
-        movements, pendingWarMove, selectedTerritoryId, selectedMovementId, armyOrderSourceId,
-        projection, playerNationId, fogOfWarEnabled, visibleTerritoryIds,
-        minArmyZoom: frameArmyThresholds.playerArmyMinZoom,
-        interpolatedProgress, animPhaseOverride, theaterContext,
-      });
-
-      // 2b. Fleets/armies anchored on open sea
-      renderSeaArmiesLayer({
-        ctx, width, height, transform: frameTransform, seaArmies, territories, nations, relations,
-        wars, projection, playerNationId, selectedSeaArmyId, fogOfWarEnabled, visibleTerritoryIds,
-        minArmyZoom: navyMinZoom,
-        foreignArmyMinZoom: navyForeignMinZoom, theaterContext,
-      });
-
-      // 2b2. True Warship NavalFleets & prolonged ActiveNavalBattles
-      if (!timelapseMode && (navalFleets.length > 0 || navalBattles.length > 0)) {
-        renderNavalFleetsLayer({
-          ctx, width, height, transform: frameTransform, navalFleets, navalBattles, territories,
-          nations, wars, projection, playerNationId, selectedNavalFleetId, navalFleetOrderSourceId,
-          fogOfWarEnabled, visibleTerritoryIds,
-          minPlayerZoom: navyMinZoom,
-          minForeignZoom: navyForeignMinZoom,
-          nowMs: frameNowMs, theaterContext,
-          onAssetReady: () => setViewportRevision((v) => v + 1),
+      for (const wt of wrapTransforms) {
+        if (capitalFlagLayoutCacheRef.current) {
+          renderCachedNationCapitalFlags({
+            ctx, width, height, transform: wt, layouts: capitalFlagLayoutCacheRef.current.layouts,
+            mapLabelDensity, mapLabelScaleMultiplier: mapLabelScaleMult, isMobileViewport,
+            labelThresholdsOverride: labelThresholds,
+          });
+        }
+        if (nationLabelLayoutCacheRef.current) {
+          renderCachedNationRealmLabels({
+            ctx, width, height, transform: wt, layouts: nationLabelLayoutCacheRef.current.layouts,
+            wars, playerNationId, warEnemySet, mapLabelDensity,
+            mapLabelScaleMultiplier: mapLabelScaleMult, isMobileViewport,
+            labelThresholdsOverride: labelThresholds,
+          });
+        }
+        renderArmyMovementsLayer({
+          ctx, transform: wt, territories, nations, relations, wars, seaArmies,
+          movements, pendingWarMove, selectedTerritoryId, selectedMovementId, armyOrderSourceId,
+          projection, playerNationId, fogOfWarEnabled, visibleTerritoryIds,
+          minArmyZoom: frameArmyThresholds.playerArmyMinZoom,
+          interpolatedProgress, animPhaseOverride, theaterContext,
+        });
+        renderSeaArmiesLayer({
+          ctx, width, height, transform: wt, seaArmies, territories, nations, relations,
+          wars, projection, playerNationId, selectedSeaArmyId, fogOfWarEnabled, visibleTerritoryIds,
+          minArmyZoom: navyMinZoom, foreignArmyMinZoom: navyForeignMinZoom, theaterContext,
+        });
+        if (!timelapseMode && (navalFleets.length > 0 || navalBattles.length > 0)) {
+          renderNavalFleetsLayer({
+            ctx, width, height, transform: wt, navalFleets, navalBattles, territories,
+            nations, wars, projection, playerNationId, selectedNavalFleetId, navalFleetOrderSourceId,
+            fogOfWarEnabled, visibleTerritoryIds, minPlayerZoom: navyMinZoom, minForeignZoom: navyForeignMinZoom,
+            nowMs: frameNowMs, theaterContext, onAssetReady: () => setViewportRevision((v) => v + 1),
+          });
+        }
+        renderCombatEffectsLayer({
+          ctx, width, height, transform: wt, territories, nations, relations,
+          battles, navalBattles, projection, playerNationId, fogOfWarEnabled, visibleTerritoryIds,
+          minCombatZoom: frameArmyThresholds.playerArmyMinZoom, graphicsQuality, timelapseMode,
+          nowMs: frameNowMs, theaterContext, besiegedTerritories,
         });
       }
 
-      // 2c. Live multi-layer parallax winter snowfall (strictly clipped inside Earth globe)
       if (!timelapseMode && seasonalSnowEnabled && (mapMode === 'POLITICAL' || mapMode === 'WEATHER')) {
         renderFallingSnowOverlay({
           ctx, width, height, transform: frameTransform, projection, spherePath: cache.spherePath,
           tick, gameMode, graphicsQuality, nowMs: frameNowMs,
         });
       }
-
-      // 2d. Live land battle, siege bombardment & naval battle visual effects
-      renderCombatEffectsLayer({
-        ctx, width, height, transform: frameTransform, territories, nations, relations,
-        battles, navalBattles, projection, playerNationId, fogOfWarEnabled, visibleTerritoryIds,
-        minCombatZoom: frameArmyThresholds.playerArmyMinZoom, graphicsQuality, timelapseMode,
-        nowMs: frameNowMs, theaterContext, besiegedTerritories,
-      });
 
       // 3. Blit pre-rendered static labels & shields (throttled pulse redraws avoid 60fps mobile CPU spikes)
       if (refreshPulsingLabels && !isInteracting && frameNowMs - lastPulseLabelRefreshMs >= PULSE_LABEL_REFRESH_INTERVAL_MS) {

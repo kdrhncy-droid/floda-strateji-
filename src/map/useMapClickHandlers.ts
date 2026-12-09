@@ -1,6 +1,5 @@
 import { isNavalLandingMovement } from '../engine/actions/redirectMarchingArmy';
 import React, { useCallback } from 'react';
-import { geoNaturalEarth1 } from 'd3-geo';
 import type { GeoCountryFeature } from '../engine/worldBuilder';
 import { isTerritoryCoastal } from '../engine/world/coastalGeography';
 import type { MapLabelDensityOption } from '../engine/gameSettings';
@@ -13,7 +12,12 @@ import {
 } from './labels/mapLabelPolicy';
 import { findNavalFleetAtScreenPoint } from './navalFleetsRenderer';
 import { findMarchingArmyAtScreenPoint, findProvinceArmyPlateAtScreenPoint } from './armyHitTest';
-import { getBaseProjectionScale, hitTestTerritoryAtPoint, type MapGeometryCache } from './spatialIndex';
+import { hitTestTerritoryAtPoint, type MapGeometryCache } from './spatialIndex';
+import {
+  createWorldMapProjection,
+  getVisibleWorldWrapOffsets,
+  wrapWorldX,
+} from './worldProjection';
 import { computeInterpolatedProgressMap, type MovementTweenMap } from './armyInterpolation';
 import type { MapCameraTransform } from './worldAtlasViewport';
 import {
@@ -61,12 +65,13 @@ export interface MapClickContext {
 }
 
 /** Hit-testing and order dispatch for map taps and right clicks. */
-export function useMapClickHandlers({ clickContextRef, canvasRef, containerRef, geometryCacheRef, movementTweensRef }: {
+export function useMapClickHandlers({ clickContextRef, canvasRef, containerRef, geometryCacheRef, movementTweensRef, transformRef }: {
   clickContextRef: React.RefObject<MapClickContext>;
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
   containerRef: React.RefObject<HTMLDivElement | null>;
   geometryCacheRef: React.RefObject<MapGeometryCache | null>;
   movementTweensRef: React.RefObject<MovementTweenMap>;
+  transformRef?: React.RefObject<MapCameraTransform>;
 }) {
   const handleCanvasTap = useCallback((clientX: number, clientY: number) => {
     if (clickContextRef.current.timelapseMode) return;
@@ -77,25 +82,26 @@ export function useMapClickHandlers({ clickContextRef, canvasRef, containerRef, 
 
     const ctxState = clickContextRef.current;
     const rect = canvas.getBoundingClientRect();
-    const clickX = clientX - rect.left;
-    const clickY = clientY - rect.top;
+    const width = container.clientWidth || rect.width || 1024;
+    const height = container.clientHeight || rect.height || 640;
+    const scaleX = rect.width > 0 ? width / rect.width : 1;
+    const scaleY = rect.height > 0 ? height / rect.height : 1;
+    const clickX = (clientX - rect.left) * scaleX;
+    const clickY = (clientY - rect.top) * scaleY;
 
-    const width = container.clientWidth || 1024;
-    const height = container.clientHeight || 640;
-    const { k, x, y } = ctxState.transform;
+    const liveTransform = transformRef?.current ?? ctxState.transform;
+    const { k, x, y } = liveTransform;
     const isMobileViewport = width < 768 || height < 540;
     const tapArmyThresholds = getArmyVisibilityZoomThresholds(
       getMapLabelThresholds(ctxState.mapLabelDensity, isMobileViewport),
       ctxState.mapMode
     );
 
-    const mapX = (clickX - x) / k;
+    const rawMapX = (clickX - x) / k;
+    const mapX = wrapWorldX(rawMapX, width, height);
     const mapY = (clickY - y) / k;
 
-    const baseScale = getBaseProjectionScale(width, height);
-    const projection = geoNaturalEarth1()
-      .scale(baseScale)
-      .translate([width / 2, height / 2]);
+    const projection = createWorldMapProjection(width, height);
 
     const coords = projection.invert?.([mapX, mapY]) as [number, number] | null;
     if (!coords) return;
@@ -106,21 +112,29 @@ export function useMapClickHandlers({ clickContextRef, canvasRef, containerRef, 
       return;
     }
 
+    const wrapTransforms = getVisibleWorldWrapOffsets(liveTransform, width, width, height, 60).map(
+      (off) => (off === 0 ? liveTransform : { ...liveTransform, x: liveTransform.x + off * k })
+    );
+
     // 0. Hit-test true Warship NavalFleets first so clicking a fleet always selects or engages it cleanly
-    const hitNavalFleet = findNavalFleetAtScreenPoint({
-      clickX,
-      clickY,
-      navalFleets: ctxState.navalFleets,
-      territories: ctxState.territories,
-      projection,
-      transform: ctxState.transform,
-      playerNationId: ctxState.playerNationId,
-      fogOfWarEnabled: ctxState.fogOfWarEnabled,
-      visibleTerritoryIds: ctxState.visibleTerritoryIds,
-      minPlayerZoom: tapArmyThresholds.playerArmyMinZoom,
-      minForeignZoom: tapArmyThresholds.foreignArmyMinZoom,
-      selectedNavalFleetId: ctxState.selectedNavalFleetId,
-    });
+    let hitNavalFleet: NavalFleet | null = null;
+    for (const wt of wrapTransforms) {
+      hitNavalFleet = findNavalFleetAtScreenPoint({
+        clickX,
+        clickY,
+        navalFleets: ctxState.navalFleets,
+        territories: ctxState.territories,
+        projection,
+        transform: wt,
+        playerNationId: ctxState.playerNationId,
+        fogOfWarEnabled: ctxState.fogOfWarEnabled,
+        visibleTerritoryIds: ctxState.visibleTerritoryIds,
+        minPlayerZoom: tapArmyThresholds.playerArmyMinZoom,
+        minForeignZoom: tapArmyThresholds.foreignArmyMinZoom,
+        selectedNavalFleetId: ctxState.selectedNavalFleetId,
+      });
+      if (hitNavalFleet) break;
+    }
 
     if (hitNavalFleet) {
       if (
@@ -173,14 +187,16 @@ export function useMapClickHandlers({ clickContextRef, canvasRef, containerRef, 
         }
         const pt = projection(fleet.coords);
         if (!pt) continue;
-        const sx = pt[0] * k + x;
-        const sy = pt[1] * k + y;
-        const dx = clickX - sx;
-        const dy = clickY - sy;
-        const dSq = dx * dx + dy * dy;
-        if (dSq <= bestFleetDistSq) {
-          bestFleetDistSq = dSq;
-          hitFleet = fleet;
+        for (const wt of wrapTransforms) {
+          const sx = pt[0] * k + wt.x;
+          const sy = pt[1] * k + wt.y;
+          const dx = clickX - sx;
+          const dy = clickY - sy;
+          const dSq = dx * dx + dy * dy;
+          if (dSq <= bestFleetDistSq) {
+            bestFleetDistSq = dSq;
+            hitFleet = fleet;
+          }
         }
       }
     }
@@ -224,21 +240,25 @@ export function useMapClickHandlers({ clickContextRef, canvasRef, containerRef, 
         ctxState.speed,
         performance.now()
       );
-      const hitMarchingArmy = findMarchingArmyAtScreenPoint({
-        clickX,
-        clickY,
-        movements: ctxState.movements,
-        territories: ctxState.territories,
-        nations: ctxState.nations,
-        relations: ctxState.relations,
-        projection,
-        transform: ctxState.transform,
-        playerNationId: ctxState.playerNationId,
-        fogOfWarEnabled: ctxState.fogOfWarEnabled,
-        visibleTerritoryIds: ctxState.visibleTerritoryIds,
-        minArmyZoom: tapArmyThresholds.playerArmyMinZoom,
-        interpolatedProgress: tapInterpolatedProgress,
-      });
+      let hitMarchingArmy: ArmyMovement | null = null;
+      for (const wt of wrapTransforms) {
+        hitMarchingArmy = findMarchingArmyAtScreenPoint({
+          clickX,
+          clickY,
+          movements: ctxState.movements,
+          territories: ctxState.territories,
+          nations: ctxState.nations,
+          relations: ctxState.relations,
+          projection,
+          transform: wt,
+          playerNationId: ctxState.playerNationId,
+          fogOfWarEnabled: ctxState.fogOfWarEnabled,
+          visibleTerritoryIds: ctxState.visibleTerritoryIds,
+          minArmyZoom: tapArmyThresholds.playerArmyMinZoom,
+          interpolatedProgress: tapInterpolatedProgress,
+        });
+        if (hitMarchingArmy) break;
+      }
       if (hitMarchingArmy && ctxState.onSelectMarchingArmy) {
         ctxState.onSelectMarchingArmy(hitMarchingArmy.id);
         return;
@@ -248,23 +268,27 @@ export function useMapClickHandlers({ clickContextRef, canvasRef, containerRef, 
         ctxState.mapLabelDensity,
         isMobileViewport
       );
-      const hitProvincePlate = findProvinceArmyPlateAtScreenPoint({
-        clickX,
-        clickY,
-        territories: ctxState.territories,
-        nations: ctxState.nations,
-        relations: ctxState.relations,
-        warEnemySet: buildWarEnemySet(ctxState.wars, ctxState.playerNationId),
-        projection,
-        transform: ctxState.transform,
-        playerNationId: ctxState.playerNationId,
-        selectedTerritoryId: ctxState.selectedTerritoryId,
-        mapMode: ctxState.mapMode,
-        fogOfWarEnabled: ctxState.fogOfWarEnabled,
-        visibleTerritoryIds: ctxState.visibleTerritoryIds,
-        labelThresholds: tapLabelThresholds,
-        armyThresholds: tapArmyThresholds,
-      });
+      let hitProvincePlate: { territoryId: string; stackId: string | null } | null = null;
+      for (const wt of wrapTransforms) {
+        hitProvincePlate = findProvinceArmyPlateAtScreenPoint({
+          clickX,
+          clickY,
+          territories: ctxState.territories,
+          nations: ctxState.nations,
+          relations: ctxState.relations,
+          warEnemySet: buildWarEnemySet(ctxState.wars, ctxState.playerNationId),
+          projection,
+          transform: wt,
+          playerNationId: ctxState.playerNationId,
+          selectedTerritoryId: ctxState.selectedTerritoryId,
+          mapMode: ctxState.mapMode,
+          fogOfWarEnabled: ctxState.fogOfWarEnabled,
+          visibleTerritoryIds: ctxState.visibleTerritoryIds,
+          labelThresholds: tapLabelThresholds,
+          armyThresholds: tapArmyThresholds,
+        });
+        if (hitProvincePlate) break;
+      }
       if (hitProvincePlate && ctxState.onSelectProvinceArmy) {
         ctxState.onSelectProvinceArmy(
           hitProvincePlate.territoryId,
@@ -351,17 +375,18 @@ export function useMapClickHandlers({ clickContextRef, canvasRef, containerRef, 
       if (!canvas || !container || !cache) return;
 
       const rect = canvas.getBoundingClientRect();
-      const clickX = e.clientX - rect.left;
-      const clickY = e.clientY - rect.top;
-      const width = container.clientWidth || 1024;
-      const height = container.clientHeight || 640;
-      const { k, x, y } = ctxState.transform;
-      const mapX = (clickX - x) / k;
+      const width = container.clientWidth || rect.width || 1024;
+      const height = container.clientHeight || rect.height || 640;
+      const scaleX = rect.width > 0 ? width / rect.width : 1;
+      const scaleY = rect.height > 0 ? height / rect.height : 1;
+      const clickX = (e.clientX - rect.left) * scaleX;
+      const clickY = (e.clientY - rect.top) * scaleY;
+      const liveTransform = transformRef?.current ?? ctxState.transform;
+      const { k, x, y } = liveTransform;
+      const rawMapX = (clickX - x) / k;
+      const mapX = wrapWorldX(rawMapX, width, height);
       const mapY = (clickY - y) / k;
-      const baseScale = getBaseProjectionScale(width, height);
-      const projection = geoNaturalEarth1()
-        .scale(baseScale)
-        .translate([width / 2, height / 2]);
+      const projection = createWorldMapProjection(width, height);
       const coords = projection.invert?.([mapX, mapY]) as [number, number] | null;
       if (!coords) return;
 
@@ -394,7 +419,7 @@ export function useMapClickHandlers({ clickContextRef, canvasRef, containerRef, 
           navalFleets: ctxState.navalFleets,
           territories: ctxState.territories,
           projection,
-          transform: ctxState.transform,
+          transform: liveTransform,
           playerNationId: ctxState.playerNationId,
           fogOfWarEnabled: ctxState.fogOfWarEnabled,
           visibleTerritoryIds: ctxState.visibleTerritoryIds,

@@ -116,6 +116,58 @@ function pointInProjectedFeature(
   return false;
 }
 
+function distSqPointToSegment(
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number
+): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq <= 1e-12) {
+    const ex = px - ax;
+    const ey = py - ay;
+    return ex * ex + ey * ey;
+  }
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
+  const projX = ax + t * dx;
+  const projY = ay + t * dy;
+  const ex = px - projX;
+  const ey = py - projY;
+  return ex * ex + ey * ey;
+}
+
+function isPointNearProjectedFeatureEdge(
+  px: number,
+  py: number,
+  pf: ProjectedFeatureRings,
+  maxDist: number
+): boolean {
+  if (
+    px < pf.minX - maxDist ||
+    px > pf.maxX + maxDist ||
+    py < pf.minY - maxDist ||
+    py > pf.maxY + maxDist
+  ) {
+    return false;
+  }
+  const maxDistSq = maxDist * maxDist;
+  for (const ring of pf.rings) {
+    const len = ring.length;
+    for (let i = 0; i < len; i++) {
+      const a = ring[i];
+      const b = ring[(i + 1) % len];
+      if (distSqPointToSegment(px, py, a[0], a[1], b[0], b[1]) <= maxDistSq) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 /**
  * Classifies each province's edge segments into per-province Path2D buckets so the renderer
  * can leverage RBush viewport culling and draw ONLY on-screen borders at 60 FPS even at 28x zoom!
@@ -135,7 +187,10 @@ export function buildClassifiedBorderPaths(params: {
   // (0.06–0.22 px) catches 100% of shared TopoJSON/Voronoi land borders while never
   // jumping across narrow sea straits (Gibraltar, Øresund, Puget Sound, Aqaba).
   const probeDistances = [0.06, 0.22];
-  const bboxPad = 0.6;
+  // Deeper probes ONLY against verified land neighbors (terr.neighbors) to catch
+  // high-latitude projection chord bows & Voronoi T-junction micro-gaps (e.g. Russia/Siberia).
+  const landNeighborProbeDistances = [0.45, 0.95, 1.65];
+  const bboxPad = 1.8;
 
   // Pre-compute candidate neighbour lists once (bbox pre-filter, O(n^2) but only
   // during cache builds) so the per-segment loop stays lean.
@@ -167,6 +222,8 @@ export function buildClassifiedBorderPaths(params: {
     if (!terr) continue;
 
     const candidates = getCandidates(pf);
+    const neighborIdSet = new Set(terr.neighbors || []);
+    const landNeighborCandidates = candidates.filter((c) => neighborIdSet.has(c.id));
     const ownerId = terr.ownerId;
     const isPlayerOwned = ownerId === playerNationId;
 
@@ -242,12 +299,13 @@ export function buildClassifiedBorderPaths(params: {
           pointInProjectedFeature(mx - ux * 0.12, my - uy * 0.12, pf);
 
         let otherOwnerId: string | null = null;
-        if (plusInside !== minusInside) {
-          const outUx = plusInside ? -ux : ux;
-          const outUy = plusInside ? -uy : uy;
+        const resolvedOutUx = plusInside !== minusInside ? (plusInside ? -ux : ux) : null;
+        const resolvedOutUy = plusInside !== minusInside ? (plusInside ? -uy : uy) : null;
+
+        if (resolvedOutUx !== null && resolvedOutUy !== null) {
           for (const dist of probeDistances) {
-            const px = mx + outUx * dist;
-            const py = my + outUy * dist;
+            const px = mx + resolvedOutUx * dist;
+            const py = my + resolvedOutUy * dist;
             for (const cand of candidates) {
               if (pointInProjectedFeature(px, py, cand)) {
                 otherOwnerId = territories[cand.id]?.ownerId ?? null;
@@ -280,12 +338,66 @@ export function buildClassifiedBorderPaths(params: {
           }
         }
 
-        // Fallback: polygons that barely overlap at the midpoint.
+        // Fallback 1: polygons that barely overlap at the midpoint.
         if (otherOwnerId === null) {
           for (const cand of candidates) {
             if (pointInProjectedFeature(mx, my, cand)) {
               otherOwnerId = territories[cand.id]?.ownerId ?? null;
               break;
+            }
+          }
+        }
+
+        // Fallback 2 (Russia/Siberia & high-latitude Voronoi seam guard):
+        // Check ONLY verified land neighbors (terr.neighbors) at quarter/midpoint/three-quarter
+        // samples and tight segment proximity so curved projection chords or T-junction gaps
+        // between two landlocked/adjacent provinces never misclassify as black ocean coastlines.
+        if (otherOwnerId === null && landNeighborCandidates.length > 0) {
+          const sampleTs = segLen > 4 ? [0.5, 0.25, 0.75] : [0.5];
+          const dirs: Array<[number, number]> =
+            resolvedOutUx !== null && resolvedOutUy !== null
+              ? [[resolvedOutUx, resolvedOutUy]]
+              : [
+                  [ux, uy],
+                  [-ux, -uy],
+                ];
+
+          for (const dist of landNeighborProbeDistances) {
+            for (const tFrac of sampleTs) {
+              const sx = a[0] + dx * tFrac;
+              const sy = a[1] + dy * tFrac;
+              for (const [dirX, dirY] of dirs) {
+                const px = sx + dirX * dist;
+                const py = sy + dirY * dist;
+                for (const cand of landNeighborCandidates) {
+                  if (pointInProjectedFeature(px, py, cand)) {
+                    otherOwnerId = territories[cand.id]?.ownerId ?? null;
+                    break;
+                  }
+                }
+                if (otherOwnerId !== null) break;
+              }
+              if (otherOwnerId !== null) break;
+            }
+            if (otherOwnerId !== null) break;
+          }
+
+          // Tight edge-to-edge proximity check against verified land neighbors (1.35 px)
+          if (otherOwnerId === null) {
+            const q1x = a[0] + dx * 0.28;
+            const q1y = a[1] + dy * 0.28;
+            const q3x = a[0] + dx * 0.72;
+            const q3y = a[1] + dy * 0.72;
+            for (const cand of landNeighborCandidates) {
+              const nearMid = isPointNearProjectedFeatureEdge(mx, my, cand, 1.35);
+              if (
+                nearMid &&
+                (isPointNearProjectedFeatureEdge(q1x, q1y, cand, 1.5) ||
+                  isPointNearProjectedFeatureEdge(q3x, q3y, cand, 1.5))
+              ) {
+                otherOwnerId = territories[cand.id]?.ownerId ?? null;
+                break;
+              }
             }
           }
         }

@@ -1,7 +1,7 @@
 import type { NationLoan, NationStrategyFields } from './economy';
 export type GameScreenState = 'TITLE_MENU' | 'PLAYING' | 'VICTORY_SUMMARY';
 
-export type CampaignDifficulty = 'EASY' | 'NORMAL' | 'HARD' | 'LEGENDARY';
+export type CampaignDifficulty = 'EASY' | 'NORMAL' | 'REALISTIC' | 'HARD' | 'LEGENDARY';
 
 export type TechAdvantageId =
   | 'TAX_PRODUCTION'
@@ -973,6 +973,10 @@ export interface DiplomaticRelation {
   militaryAccessExpiresAtTick?: number;
   /** Cooldown tick until which AI must not send another MILITARY_ACCESS request after sending or being rejected */
   militaryAccessOfferCooldownUntilTick?: number;
+  /** Tick until which normal IMPROVE relations is locked because an AI nation actively degraded/insulted relations (gifts still allowed) */
+  improveLockedUntilTick?: number;
+  /** Nation that triggered the temporary IMPROVE relations lock */
+  improveLockedByNationId?: string;
   truceUntilTick: number;
 }
 
@@ -1397,32 +1401,18 @@ export interface AnnualNewspaperTopPower {
 }
 
 export interface AnnualNewspaperWorldStory {
-  id: string;
-  category: 'SUPERPOWER' | 'WORLD_WAR' | 'CONQUEST' | 'ECONOMY';
-  title: string;
-  body: string;
-  focusNationId?: string;
+  id: string; category: 'SUPERPOWER' | 'WORLD_WAR' | 'CONQUEST' | 'ECONOMY';
+  title: string; body: string; focusNationId?: string;
 }
-
 export interface AnnualNewspaperLocalStory {
-  id: string;
-  category: 'BORDER_WAR' | 'ALLIANCE' | 'THREAT_AE' | 'MILITARY_BUILDUP' | 'PROSPERITY';
-  title: string;
-  body: string;
-  neighborNationId?: string;
+  id: string; category: 'BORDER_WAR' | 'ALLIANCE' | 'THREAT_AE' | 'MILITARY_BUILDUP' | 'PROSPERITY';
+  title: string; body: string; neighborNationId?: string;
 }
-
 export interface AnnualNewspaperEdition {
-  id: string;
-  year: number;
-  tick: number;
-  issuedTick?: number;
-  expiresAtTick?: number;
-  dateStr: string;
-  gameMode: GameModeId;
+  id: string; year: number; tick: number; issuedTick?: number; expiresAtTick?: number;
+  dateStr: string; gameMode: GameModeId;
   topPowers: AnnualNewspaperTopPower[];
   worldHeadlines: AnnualNewspaperWorldStory[];
   localHeadlines: AnnualNewspaperLocalStory[];
 }
-
 export type { NationLoan } from './economy';

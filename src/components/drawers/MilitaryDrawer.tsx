@@ -249,10 +249,10 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
       ? {
           artKey: "INFANTRY" as const,
           branch: "MILITARY" as const,
-          title: "Seferberlik & Asker Basımı",
+          title: "Asker Toplama",
           subtitle: `Ordu ${formatTroopsShort(
             playerEconomy.totalGarrison
-          )} · İG ${(playerNation.manpower / 1000).toFixed(1)}B/${(
+          )} · İG ${(playerNation.manpower / 1000).toFixed(0)}/${(
             manpowerCap / 1000
           ).toFixed(0)}B`,
           icon: "sword" as AoH3GlyphName,
