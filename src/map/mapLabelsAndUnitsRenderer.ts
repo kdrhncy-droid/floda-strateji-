@@ -9,15 +9,14 @@ import {
   Territory,
 } from '../types/game';
 import { getOrCreateRelation } from '../engine/simulationEngine';
-import type { MapLabelDensityOption } from '../engine/gameSettings';
+import type { MapLabelDensityOption, MapZoomThresholdsSetting } from '../engine/gameSettings';
 import { GeoCountryFeature } from '../engine/worldBuilder';
 import {
   PlacedBox,
   ProvinceLabelTier,
   buildWarEnemySet,
-  getArmyVisibilityZoomThresholds,
-  getMapLabelThresholds,
   isNationPlayerOrAlly,
+  resolveEffectiveMapZoomVisibility,
   shouldRenderConstructionBadgeOnMap,
   shouldRenderProvinceLabel,
   shouldRenderRecruitmentBadgeOnMap,
@@ -85,6 +84,7 @@ export interface RenderLabelsParams {
   mapMode: MapMode;
   mapLabelDensity?: MapLabelDensityOption;
   mapLabelScaleMultiplier?: number;
+  mapZoomVisibility?: MapZoomThresholdsSetting;
   playerNationId: string;
   selectedTerritoryId: string | null;
   selectedArmyStackId?: string | null;
@@ -151,6 +151,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
     visibleTerritoryIds,
     mapLabelDensity = 'BALANCED',
     mapLabelScaleMultiplier = 1.0,
+    mapZoomVisibility,
     projectedCentroids,
     featureWorldBounds,
     timelapseMode = false,
@@ -167,13 +168,11 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
     isMobileViewportOverride !== undefined
       ? isMobileViewportOverride
       : width < 768 || height < 540;
-  const labelThresholds = getMapLabelThresholds(
+  const { labelThresholds, armyThresholds } = resolveEffectiveMapZoomVisibility(
     mapLabelDensity,
-    isMobileViewport
-  );
-  const armyThresholds = getArmyVisibilityZoomThresholds(
-    labelThresholds,
-    mapMode
+    isMobileViewport,
+    mapMode,
+    mapZoomVisibility
   );
   const placedBoxes: PlacedBox[] = [];
 

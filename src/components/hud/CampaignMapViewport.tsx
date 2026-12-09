@@ -23,6 +23,7 @@ import type { ActiveTimelapsePlayback, useTimelapsePlayback } from '../../hooks/
 import type { FocusCoordsSignal, ZoomCommandSignal } from '../../hooks/useGameHudNavigation';
 
 type TimelapsePlaybackSlice = ReturnType<typeof useTimelapsePlayback>;
+import { setActiveMapColorTheme } from '../../map/terrainCartographyRenderer';
 import { WorldMapCanvas } from '../WorldMapCanvas';
 import { TimelapsePlayerOverlay } from './TimelapsePlayerOverlay';
 
@@ -160,6 +161,7 @@ export function CampaignMapViewport({
   actions,
   children,
 }: CampaignMapViewportProps) {
+  setActiveMapColorTheme(settings.mapColorTheme || 'CLASSIC_AOH3');
   return (
     <div className="relative flex-1 w-full overflow-hidden">
       {!showBootSplash &&
@@ -191,6 +193,7 @@ export function CampaignMapViewport({
             borderGlowEnabled={settings.borderGlowEnabled}
             borderThickness={settings.borderThickness}
             mapLabelScale={settings.mapLabelScale}
+            mapZoomVisibility={settings.mapZoomVisibility}
             speed={0}
             tick={projectedTimelapseState.frame.tick}
             gameMode={activeTimelapsePlayback.timelapse.gameMode}
@@ -240,6 +243,7 @@ export function CampaignMapViewport({
             borderGlowEnabled={settings.borderGlowEnabled}
             borderThickness={settings.borderThickness}
             mapLabelScale={settings.mapLabelScale}
+            mapZoomVisibility={settings.mapZoomVisibility}
             speed={speed}
             tick={tick}
             gameMode={gameMode}

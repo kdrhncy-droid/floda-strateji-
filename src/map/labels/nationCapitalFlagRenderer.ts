@@ -3,6 +3,7 @@ import type { MapLabelDensityOption } from '../../engine/gameSettings';
 import { Nation, Territory } from '../../types/game';
 import { drawCachedNationFlagOnCanvas } from '../flagSpriteCache';
 import {
+  MapLabelThresholds,
   PlacedBox,
   boxesCollide,
   getMapLabelThresholds,
@@ -168,6 +169,7 @@ export function renderCachedNationCapitalFlags(params: {
   mapLabelDensity?: MapLabelDensityOption;
   mapLabelScaleMultiplier?: number;
   isMobileViewport?: boolean;
+  labelThresholdsOverride?: MapLabelThresholds;
   /** Optional collision boxes so flags stay legible and clean. */
   avoidBoxes?: PlacedBox[];
 }): void {
@@ -180,12 +182,13 @@ export function renderCachedNationCapitalFlags(params: {
     mapLabelDensity = 'BALANCED',
     mapLabelScaleMultiplier = 1.0,
     isMobileViewport = width < 768 || height < 540,
+    labelThresholdsOverride,
     avoidBoxes,
   } = params;
 
   if (layouts.length === 0) return;
 
-  const thresholds = getMapLabelThresholds(mapLabelDensity, isMobileViewport);
+  const thresholds = labelThresholdsOverride ?? getMapLabelThresholds(mapLabelDensity, isMobileViewport);
   if (!shouldRenderCapitalFlag(transform.k, thresholds)) {
     return;
   }

@@ -554,13 +554,21 @@ export function evaluateAiDiplomacyAndOffers(params: {
       const lastInsult = actorNation.lastInsultTickByNation?.[frictionTargetId];
       const isInsult = frictionTargetId === playerNationId &&
         (actorNation.diplomacyPoints ?? 0) >= 10 &&
-        (lastInsult === undefined || nextTick - lastInsult >= 90) &&
+        (lastInsult === undefined || nextTick - lastInsult >= 180) &&
         seededHash(worldSeed, `fric_insult_${nextTick}_${actorId}`) < 0.12;
-      if (isInsult) {
+      const shouldReportRelationDamage =
+        !isInsult &&
+        frictionTargetId === playerNationId &&
+        (lastInsult === undefined || nextTick - lastInsult >= 180);
+      if (isInsult || shouldReportRelationDamage) {
         updatedNation = {
           ...actorNation,
-          diplomacyPoints: (actorNation.diplomacyPoints ?? 0) - 10,
-          prestige: Math.min(100, Number(((actorNation.prestige ?? 10) + 1).toFixed(1))),
+          ...(isInsult
+            ? {
+                diplomacyPoints: (actorNation.diplomacyPoints ?? 0) - 10,
+                prestige: Math.min(100, Number(((actorNation.prestige ?? 10) + 1).toFixed(1))),
+              }
+            : {}),
           lastInsultTickByNation: { ...actorNation.lastInsultTickByNation, [frictionTargetId]: nextTick },
         };
       }
@@ -569,12 +577,12 @@ export function evaluateAiDiplomacyAndOffers(params: {
         ...relations,
         [rKey]: { ...rel, score: newScore },
       };
-      if (frictionTargetId === playerNationId) {
+      if (isInsult || shouldReportRelationDamage) {
         diploNewsItem = {
-          title: isInsult ? `Diplomatik Hakaret: ${actorNation.name}` : `Sınır Gerilimi: ${actorNation.name}`,
+          title: isInsult ? `Diplomatik Hakaret: ${actorNation.name}` : `${actorNation.name} sizinle ilişkilerini düşürmeye başladı`,
           description: isInsult
             ? `${actorNation.name} devletimize hakaret içeren bir nota gönderdi.`
-            : `${actorNation.name} ile sınır gerilimi ilişkileri düşürdü; bu tek başına savaş ilanı değildir.`,
+            : `${actorNation.name} sizinle ilişkilerini düşürmeye başladı; bu tek başına savaş ilanı değildir.`,
           type: 'COALITION',
           diplomaticIncident: { kind: isInsult ? 'INSULT' : 'RELATION_DAMAGE', actorId, targetId: playerNationId, relationDelta: newScore - rel.score },
         };
@@ -583,59 +591,31 @@ export function evaluateAiDiplomacyAndOffers(params: {
   }
 
   // 4B-2: AI-to-AI / AI-to-Player Embargo against High-AE / Deeply Hostile Rivals
-  const embargoEligibleTick =
-    worldSeed !== undefined
-      ? nextTick >= 18 &&
-        seededHash(worldSeed, `emb_gate_${nextTick}_${actorId}`) < 0.35
-      : stepIndex % 4 === 0;
+  const embargoEligibleTick = worldSeed !== undefined
+    ? nextTick >= 18 && seededHash(worldSeed, `emb_gate_${nextTick}_${actorId}`) < 0.35
+    : stepIndex % 4 === 0;
 
   if (!updatedRelations && embargoEligibleTick) {
-    const candidateThreats =
-      worldSeed !== undefined
-        ? seededShuffle(
-            threatNeighborIds,
-            worldSeed,
-            `emb_tgt_${nextTick}_${actorId}`
-          )
-        : threatNeighborIds;
+    const candidateThreats = worldSeed !== undefined
+      ? seededShuffle(threatNeighborIds, worldSeed, `emb_tgt_${nextTick}_${actorId}`)
+      : threatNeighborIds;
 
     const embargoTargetId = candidateThreats.find((nId) => {
       const nbNat = nations[nId];
-      if (
-        !nbNat ||
-        nbNat.isEliminated ||
-        nbNat.vassalOf === actorId ||
-        actorNation.vassalOf === nId
-      ) {
-        return false;
-      }
+      if (!nbNat || nbNat.isEliminated || nbNat.vassalOf === actorId || actorNation.vassalOf === nId) return false;
       const rel = getOrCreateRelation(relations, actorId, nId);
-      const alreadyEmbargoedByActor =
-        getEmbargoingNationIds(rel).includes(actorId);
-      return (
-        !alreadyEmbargoedByActor &&
-        !rel.isAllied &&
-        !rel.allianceType &&
-        (nbNat.aggressiveExpansion >= 45 || rel.score <= -40)
-      );
+      const alreadyEmbargoedByActor = getEmbargoingNationIds(rel).includes(actorId);
+      return !alreadyEmbargoedByActor && !rel.isAllied && !rel.allianceType && (nbNat.aggressiveExpansion >= 45 || rel.score <= -40);
     });
 
     if (embargoTargetId) {
       const targetNat = nations[embargoTargetId];
       const rel = getOrCreateRelation(relations, actorId, embargoTargetId);
       const rKey = relationKey(actorId, embargoTargetId);
-      const nextEmbargoers = Array.from(
-        new Set([...getEmbargoingNationIds(rel), actorId])
-      );
+      const nextEmbargoers = Array.from(new Set([...getEmbargoingNationIds(rel), actorId]));
       updatedRelations = {
         ...relations,
-        [rKey]: {
-          ...rel,
-          hasEmbargo: true,
-          embargoingNationIds: nextEmbargoers,
-          hasTradeAgreement: false,
-          score: Math.max(-100, rel.score - 12),
-        },
+        [rKey]: { ...rel, hasEmbargo: true, embargoingNationIds: nextEmbargoers, hasTradeAgreement: false, score: Math.max(-100, rel.score - 12) },
       };
       if (embargoTargetId === playerNationId) {
         diploNewsItem = {
@@ -653,116 +633,115 @@ export function evaluateAiDiplomacyAndOffers(params: {
     }
   }
 
-  // 4B-3: Proactive AI-to-Player Live Diplomatic Offers
+  // 4B-3: Proactive AI-to-Player Live Diplomatic Offers (with anti-spam per-relation cooldowns)
   if (
     !hasActiveIncomingOffer &&
-    nextTick >= 9 &&
-    nextTick % 12 === 0 &&
+    nextTick >= 18 &&
+    nextTick % 24 === 0 &&
     (neighborIds.has(playerNationId) || regionalIds.has(playerNationId)) &&
     !isAtWar(wars, actorId, playerNationId)
   ) {
-    const relWithPlayer = getOrCreateRelation(
-      updatedRelations || relations,
-      actorId,
-      playerNationId
-    );
-    const playerTotalTroops =
-      precomputedTotalTroopsByNation?.get(playerNationId) ??
-      computeRealmTotalTroops(playerNationId, activeTerrs, movements);
+    const relWithPlayer = getOrCreateRelation(updatedRelations || relations, actorId, playerNationId);
+    const offerCooldownUntil = relWithPlayer.militaryAccessOfferCooldownUntilTick ?? 0;
+    if (nextTick >= offerCooldownUntil) {
+      const playerTotalTroops =
+        precomputedTotalTroopsByNation?.get(playerNationId) ??
+        computeRealmTotalTroops(playerNationId, activeTerrs, movements);
 
-    const playerNation = nations[playerNationId];
-    const playerQuotas = playerNation
-      ? computeNationDiplomaticQuotas(playerNation, activeTerrs)
-      : { maxAlliances: 2, maxTradePacts: 4 };
-    const playerPactCounts = countActiveDiplomaticPacts(
-      playerNationId,
-      nations,
-      updatedRelations || relations
-    );
+      const playerNation = nations[playerNationId];
+      const playerQuotas = playerNation
+        ? computeNationDiplomaticQuotas(playerNation, activeTerrs)
+        : { maxAlliances: 1, maxTradePacts: 3 };
+      const playerPactCounts = countActiveDiplomaticPacts(playerNationId, nations, updatedRelations || relations);
 
-    if (
-      relWithPlayer.allianceType !== 'OFFENSIVE' &&
-      relWithPlayer.score >= 62 &&
-      hasStrongerOrHighAeNeighbor &&
-      (relWithPlayer.isAllied ||
-        (actorAllianceCount < actorQuotas.maxAlliances &&
-          playerPactCounts.activeAlliances < playerQuotas.maxAlliances))
-    ) {
-      incomingOffer = {
-        id: `offer_${nextTick}_${actorId}`,
-        fromNationId: actorId,
-        kind: 'OFFENSIVE_PACT',
-        createdTick: nextTick,
-        expiresTick: nextTick + 21,
-        message: `${actorNation.name} elçisi, yüksek dostluk ve ortak çıkarlar doğrultusunda 5 yıllık Tam Askerî İttifak teklif ediyor.`,
-      };
-    } else if (
-      !relWithPlayer.isAllied &&
-      !relWithPlayer.allianceType &&
-      relWithPlayer.score >= 25 &&
-      hasStrongerOrHighAeNeighbor &&
-      actorAllianceCount < actorQuotas.maxAlliances &&
-      playerPactCounts.activeAlliances < playerQuotas.maxAlliances
-    ) {
-      incomingOffer = {
-        id: `offer_${nextTick}_${actorId}`,
-        fromNationId: actorId,
-        kind: 'DEFENSIVE_PACT',
-        createdTick: nextTick,
-        expiresTick: nextTick + 21,
-        message: `${actorNation.name} elçisi, bölgesel tehditlere karşı 5 yıllık Karşılıklı Savunma Paktı teklif ediyor.`,
-      };
-    } else if (
-      !relWithPlayer.hasTradeAgreement &&
-      !relWithPlayer.hasEmbargo &&
-      actorPactCounts.activeTradePacts < actorQuotas.maxTradePacts &&
-      playerPactCounts.activeTradePacts < playerQuotas.maxTradePacts &&
-      relWithPlayer.score >= (actorPersonality === 'MERCHANT' ? 4 : 10)
-    ) {
-      incomingOffer = {
-        id: `offer_${nextTick}_${actorId}`,
-        fromNationId: actorId,
-        kind: 'TRADE',
-        createdTick: nextTick,
-        expiresTick: nextTick + 21,
-        message: `${actorNation.name} (${personalityMeta.shortLabel}), karşılıklı ticaret gelirini artıracak Serbest Ticaret Anlaşması öneriyor.`,
-      };
-    } else if (
-      neighborIds.has(playerNationId) &&
-      !relWithPlayer.hasNonAggression &&
-      !relWithPlayer.isAllied &&
-      relWithPlayer.score >= 6 &&
-      // Oyuncunun saldırmazlık kapasitesi doluysa teklif hiç gönderilmez.
-      (!playerNation ||
-        hasNonAggressionCapacity(playerNation, nations, activeTerrs, relations))
-    ) {
-      incomingOffer = {
-        id: `offer_${nextTick}_${actorId}`,
-        fromNationId: actorId,
-        kind: 'NON_AGGRESSION',
-        createdTick: nextTick,
-        expiresTick: nextTick + 21,
-        message: `${actorNation.name}, ortak sınır güvenliği için Saldırmazlık Paktı imzalamak istiyor.`,
-      };
-    } else if (
-      neighborIds.has(playerNationId) &&
-      playerTotalTroops >= actorTotalTroops * 2.1 &&
-      relWithPlayer.score >= -30 &&
-      actorNation.treasury >= 450
-    ) {
-      const giftGold = Math.min(
-        360,
-        Math.max(160, Math.round(actorNation.treasury * 0.22))
-      );
-      incomingOffer = {
-        id: `offer_${nextTick}_${actorId}`,
-        fromNationId: actorId,
-        kind: 'TRIBUTE_GIFT',
-        goldGift: giftGold,
-        createdTick: nextTick,
-        expiresTick: nextTick + 21,
-        message: `${actorNation.name}, askeri gücünüze hürmeten barışı korumak için ${giftGold} Altın iyi niyet hediyesi sunuyor.`,
-      };
+      if (
+        relWithPlayer.allianceType !== 'OFFENSIVE' &&
+        relWithPlayer.score >= 62 &&
+        hasStrongerOrHighAeNeighbor &&
+        (relWithPlayer.isAllied ||
+          (actorAllianceCount < actorQuotas.maxAlliances && playerPactCounts.activeAlliances < playerQuotas.maxAlliances))
+      ) {
+        incomingOffer = {
+          id: `offer_${nextTick}_${actorId}`,
+          fromNationId: actorId,
+          kind: 'OFFENSIVE_PACT',
+          createdTick: nextTick,
+          expiresTick: nextTick + 22,
+          message: `${actorNation.name} elçisi, yüksek dostluk ve ortak çıkarlar doğrultusunda 5 yıllık Tam Askerî İttifak teklif ediyor.`,
+        };
+      } else if (
+        !relWithPlayer.isAllied &&
+        !relWithPlayer.allianceType &&
+        relWithPlayer.score >= 28 &&
+        hasStrongerOrHighAeNeighbor &&
+        actorAllianceCount < actorQuotas.maxAlliances &&
+        playerPactCounts.activeAlliances < playerQuotas.maxAlliances
+      ) {
+        incomingOffer = {
+          id: `offer_${nextTick}_${actorId}`,
+          fromNationId: actorId,
+          kind: 'DEFENSIVE_PACT',
+          createdTick: nextTick,
+          expiresTick: nextTick + 22,
+          message: `${actorNation.name} elçisi, bölgesel tehditlere karşı 5 yıllık Karşılıklı Savunma Paktı teklif ediyor.`,
+        };
+      } else if (
+        !relWithPlayer.hasTradeAgreement &&
+        !relWithPlayer.hasEmbargo &&
+        actorPactCounts.activeTradePacts < actorQuotas.maxTradePacts &&
+        playerPactCounts.activeTradePacts < playerQuotas.maxTradePacts &&
+        relWithPlayer.score >= (actorPersonality === 'MERCHANT' ? 8 : 14)
+      ) {
+        incomingOffer = {
+          id: `offer_${nextTick}_${actorId}`,
+          fromNationId: actorId,
+          kind: 'TRADE',
+          createdTick: nextTick,
+          expiresTick: nextTick + 22,
+          message: `${actorNation.name} (${personalityMeta.shortLabel}), karşılıklı ticaret gelirini artıracak Serbest Ticaret Anlaşması öneriyor.`,
+        };
+      } else if (
+        neighborIds.has(playerNationId) &&
+        !relWithPlayer.hasNonAggression &&
+        !relWithPlayer.isAllied &&
+        relWithPlayer.score >= 16 &&
+        actorPactCounts.activeNonAggressionPacts < actorQuotas.maxNonAggression &&
+        (!playerNation || hasNonAggressionCapacity(playerNation, nations, activeTerrs, relations))
+      ) {
+        incomingOffer = {
+          id: `offer_${nextTick}_${actorId}`,
+          fromNationId: actorId,
+          kind: 'NON_AGGRESSION',
+          createdTick: nextTick,
+          expiresTick: nextTick + 22,
+          message: `${actorNation.name}, ortak sınır güvenliği için Saldırmazlık Paktı imzalamak istiyor.`,
+        };
+      } else if (
+        neighborIds.has(playerNationId) &&
+        playerTotalTroops >= actorTotalTroops * 2.4 &&
+        relWithPlayer.score >= -25 &&
+        actorNation.treasury >= 650
+      ) {
+        const giftGold = Math.min(360, Math.max(160, Math.round(actorNation.treasury * 0.22)));
+        incomingOffer = {
+          id: `offer_${nextTick}_${actorId}`,
+          fromNationId: actorId,
+          kind: 'TRIBUTE_GIFT',
+          goldGift: giftGold,
+          createdTick: nextTick,
+          expiresTick: nextTick + 22,
+          message: `${actorNation.name}, askeri gücünüze hürmeten barışı korumak için ${giftGold} Altın iyi niyet hediyesi sunuyor.`,
+        };
+      }
+
+      if (incomingOffer) {
+        const rKeyPlayer = relationKey(actorId, playerNationId);
+        const baseRels = updatedRelations || relations;
+        updatedRelations = {
+          ...baseRels,
+          [rKeyPlayer]: { ...relWithPlayer, militaryAccessOfferCooldownUntilTick: nextTick + 180 },
+        };
+      }
     }
   }
 

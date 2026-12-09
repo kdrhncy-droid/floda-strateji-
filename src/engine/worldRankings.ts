@@ -53,6 +53,7 @@ export interface NationInvestmentBreakdown {
   researchInvestmentTier: number;
   militaryAcademyTier: number;
   logisticsInvestmentTier: number;
+  constructionOfficeTier: number;
 }
 
 export interface NationPowerRankingEntry {
@@ -378,6 +379,7 @@ export function computeWorldPowerRankings(
         researchInvestmentTier: Math.max(0, Math.floor(n.researchInvestmentTier ?? 0)),
         militaryAcademyTier: Math.max(0, Math.floor(n.militaryAcademyTier ?? 0)),
         logisticsInvestmentTier: Math.max(0, Math.floor(n.logisticsInvestmentTier ?? 0)),
+        constructionOfficeTier: Math.max(0, Math.floor(n.constructionOfficeTier ?? 0)),
       };
       const totalNationalInvestmentTiers =
         investmentBreakdown.capitalInvestmentTier +
@@ -385,7 +387,8 @@ export function computeWorldPowerRankings(
         investmentBreakdown.economyInvestmentTier +
         investmentBreakdown.researchInvestmentTier +
         investmentBreakdown.militaryAcademyTier +
-        investmentBreakdown.logisticsInvestmentTier;
+        investmentBreakdown.logisticsInvestmentTier +
+        investmentBreakdown.constructionOfficeTier;
 
       const unlockedTechCount = (n.unlockedTechs || []).length;
       const enactedReformsCount = (n.enactedReforms || []).length;

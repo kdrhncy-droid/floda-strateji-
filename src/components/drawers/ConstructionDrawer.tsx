@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Check,
   ChevronRight,
-  Hammer,
   Info,
   MapPin,
   Star,
@@ -445,21 +444,14 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
         if (elapsed >= HOLD_BUILD_DURATION_MS) {
           didCompleteHoldRef.current = true;
           cancelHoldTimer();
-          const plan = itemCountsAndStats[item.id]?.batchPlan;
-          if (plan && plan.affordableCount > 0) {
-            setSelectedItemId(item.id);
-            setViewMode('CITIES');
-            setBatchReviewItemId(item.id);
-          } else {
-            setCompletedFlash({ itemId: item.id, label: 'Bütçe / Uygun Şehir Yetersiz' });
-          }
+          executeBatchBuildForItem(item);
           return;
         }
         holdRafRef.current = requestAnimationFrame(step);
       };
       holdRafRef.current = requestAnimationFrame(step);
     },
-    [cancelHoldTimer, itemCountsAndStats]
+    [cancelHoldTimer, executeBatchBuildForItem]
   );
 
   const handleHoldPointerMove = useCallback(
@@ -666,20 +658,8 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
       data-testid="construction-drawer"
       data-construction-view={viewMode}
     >
-      {/* Top Bar: Active Build Sync Indicator, Construction Sites, Energy & Treasury */}
-      <div className="space-y-1 shrink-0">
-        <div className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-xl bg-[#19140e] border border-[#caa15a]/40 text-[11px]">
-          <span className="inline-flex items-center gap-1.5 font-bold text-[#f3ead7] min-w-0">
-            <Hammer className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
-            <span className="truncate">
-              {activeItem ? `${activeItem.title} · Haritadan tıkla` : 'Yapı Seçin'}
-            </span>
-          </span>
-          <span className="font-mono-num tabular-nums font-extrabold text-[#e0b86e] shrink-0">
-            {Math.floor(playerNation.treasury).toLocaleString('tr-TR')}A
-          </span>
-        </div>
-
+      {/* Top Telemetry Bar: Construction Sites & Energy */}
+      <div className="shrink-0">
         <ConstructionTelemetryStrip cap={nationConstructionCap} energy={nationEnergyProfile} gameMode={gameMode} />
       </div>
 

@@ -52,6 +52,7 @@ export interface WorldAtlasCacheDeps {
   mapLabelDensity: MapLabelDensityOption;
   mapLabelScale: MapLabelScaleOption;
   timelapseMode: boolean;
+  internalBorderMinZoom?: number;
 }
 
 export function shouldUseWorldAtlas(
@@ -265,7 +266,8 @@ export function canReuseWorldAtlasCache(
     prev.weatherMonth === next.weatherMonth &&
     prev.mapLabelDensity === next.mapLabelDensity &&
     prev.mapLabelScale === next.mapLabelScale &&
-    prev.timelapseMode === next.timelapseMode
+    prev.timelapseMode === next.timelapseMode &&
+    prev.internalBorderMinZoom === next.internalBorderMinZoom
   );
 }
 
@@ -308,7 +310,8 @@ export function isBackgroundTickAtlasChangeOnly(
     prev.borderThickness === next.borderThickness &&
     prev.seasonalSnowEnabled === next.seasonalSnowEnabled &&
     prev.borderGlowEnabled === next.borderGlowEnabled &&
-    prev.timelapseMode === next.timelapseMode
+    prev.timelapseMode === next.timelapseMode &&
+    prev.internalBorderMinZoom === next.internalBorderMinZoom
   );
 }
 

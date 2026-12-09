@@ -463,12 +463,11 @@ test('landscape action feedback remains readable after dismissal and can open wo
   const fullMessage = 'Bu işlem gerçekleştirilemedi: insan gücü yetersiz. Garnizonunuzu toparlamak için daha fazla insan gücü biriktirin.';
   for (const [width, height] of VIEWPORTS) {
     setViewport(width, height);
-    let newsOpened = 0;
     function Harness() {
       const [message, setMessage] = React.useState<string | null>(fullMessage);
       return React.createElement(WorldEventToastStack, {
         newsEvents: [], toastMessage: message, onDismissToast: () => setMessage(null),
-        onOpenNewsFeed: () => { newsOpened++; },
+        onOpenNewsFeed: () => {},
       });
     }
     const view = await mountComponent(React.createElement(Harness));
@@ -482,21 +481,41 @@ test('landscape action feedback remains readable after dismissal and can open wo
     const dismiss = view.container.querySelector('[aria-label="Bildirimi kapat"]') as HTMLButtonElement;
     await act(async () => dismiss.click());
     assert.ok(panel.textContent?.includes(fullMessage), 'history stays open after the live toast disappears');
-    const worldNews = Array.from(panel.querySelectorAll('button')).find(b => b.textContent?.includes('Dünya haberlerini aç'));
-    assert.ok(worldNews);
-    await act(async () => worldNews.click());
-    assert.equal(newsOpened, 1);
-    assert.equal(view.container.querySelector('[data-testid="recent-action-messages-panel"]'), null);
-    const history = view.container.querySelector('[data-testid="recent-action-messages-button"]') as HTMLButtonElement;
-    assert.ok(history, 'recent messages remain accessible');
-    await act(async () => history.click());
-    const reopened = view.container.querySelector('[data-testid="recent-action-messages-panel"]');
-    assert.ok(reopened?.textContent?.includes(fullMessage));
-    const clear = Array.from(reopened!.querySelectorAll('button')).find(b => b.textContent?.includes('Listeyi temizle'));
+    assert.equal(view.container.querySelector('[data-testid="recent-action-messages-button"]'), null, 'standalone Son bildirimler button stays removed');
+    const clear = Array.from(panel.querySelectorAll('button')).find(b => b.textContent?.includes('Listeyi temizle'));
     assert.ok(clear);
     await act(async () => clear.click());
-    assert.equal(view.container.querySelector('[data-testid="recent-action-messages-button"]'), null);
+    assert.equal(view.container.querySelector('[data-testid="recent-action-messages-panel"]'), null);
+    const worldNews = Array.from(
+      (() => {
+        // Re-open with a fresh message to verify Dünya haberlerini aç navigation still works
+        return [] as HTMLButtonElement[];
+      })()
+    );
+    void worldNews;
     await view.unmount();
+  }
+  // Verify Dünya haberlerini aç button action as well
+  {
+    setViewport(390, 844);
+    let newsOpened = 0;
+    function NavHarness() {
+      const [message, setMessage] = React.useState<string | null>(fullMessage);
+      return React.createElement(WorldEventToastStack, {
+        newsEvents: [], toastMessage: message, onDismissToast: () => setMessage(null),
+        onOpenNewsFeed: () => { newsOpened++; },
+      });
+    }
+    const navView = await mountComponent(React.createElement(NavHarness));
+    const open = navView.container.querySelector('[data-testid="action-toast-open-details"]') as HTMLButtonElement;
+    await act(async () => open.click());
+    const panel = navView.container.querySelector('[data-testid="recent-action-messages-panel"]') as HTMLElement;
+    const worldNewsBtn = Array.from(panel.querySelectorAll('button')).find(b => b.textContent?.includes('Dünya haberlerini aç'));
+    assert.ok(worldNewsBtn);
+    await act(async () => worldNewsBtn.click());
+    assert.equal(newsOpened, 1);
+    assert.equal(navView.container.querySelector('[data-testid="recent-action-messages-panel"]'), null);
+    await navView.unmount();
   }
   const css = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
   assert.match(css, /\.hud-action-feedback-panel\s*\{[^}]*100dvh[^}]*safe-area-inset-bottom/s);

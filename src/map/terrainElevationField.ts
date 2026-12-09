@@ -11,37 +11,45 @@ export interface MountainChainDef {
 
 export const WORLD_MOUNTAIN_CHAINS: readonly MountainChainDef[] = [
   // Pontic / North Anatolian Mountains
-  { widthDeg: 1.9, height: 0.92, pts: [[31.2, 41.2], [35.5, 40.9], [39.6, 40.7], [42.4, 41.3]] },
+  { widthDeg: 1.7, height: 0.96, pts: [[31.2, 41.2], [35.5, 40.9], [39.6, 40.7], [42.4, 41.3]] },
+  // Western Anatolian & Aegean horst ridges (Kaz, Bozdağ, Menteşe)
+  { widthDeg: 1.35, height: 0.66, pts: [[26.8, 39.7], [28.4, 38.4], [29.2, 37.2]] },
   // Taurus & Anti-Taurus -> Eastern Anatolia / Ararat
-  { widthDeg: 2.3, height: 0.98, pts: [[29.4, 36.8], [32.8, 37.0], [35.8, 37.7], [39.2, 39.1], [42.2, 39.5], [44.4, 39.7]] },
-  // Central-East Anatolian Highland bridge
-  { widthDeg: 2.8, height: 0.84, pts: [[36.5, 39.6], [39.8, 39.9], [43.5, 40.2]] },
+  { widthDeg: 2.1, height: 1.0, pts: [[29.4, 36.8], [32.8, 37.0], [35.8, 37.7], [39.2, 39.1], [42.2, 39.5], [44.4, 39.7]] },
+  // Central-East Anatolian & Armenian Highland bridge
+  { widthDeg: 2.5, height: 0.88, pts: [[36.5, 39.6], [39.8, 39.9], [43.5, 40.2], [45.6, 39.6]] },
   // Greater Caucasus
-  { widthDeg: 2.1, height: 1.05, pts: [[39.2, 44.0], [42.8, 43.1], [45.8, 42.2], [48.6, 41.1]] },
+  { widthDeg: 1.9, height: 1.08, pts: [[39.2, 44.0], [42.8, 43.1], [45.8, 42.2], [48.6, 41.1]] },
   // Zagros Mountains (Iran / Iraq frontier)
-  { widthDeg: 2.5, height: 0.95, pts: [[44.6, 37.2], [46.8, 34.8], [49.5, 32.4], [52.4, 29.8], [55.0, 28.2]] },
+  { widthDeg: 2.3, height: 0.98, pts: [[44.6, 37.2], [46.8, 34.8], [49.5, 32.4], [52.4, 29.8], [55.0, 28.2]] },
   // Alborz / Elburz (Northern Iran)
-  { widthDeg: 1.8, height: 0.94, pts: [[48.8, 37.2], [51.8, 36.1], [54.8, 36.6], [57.8, 37.4]] },
+  { widthDeg: 1.7, height: 0.96, pts: [[48.8, 37.2], [51.8, 36.1], [54.8, 36.6], [57.8, 37.4]] },
   // European Alps
-  { widthDeg: 2.2, height: 1.05, pts: [[5.8, 44.8], [7.8, 46.1], [10.4, 46.9], [13.4, 47.2], [15.8, 47.4]] },
+  { widthDeg: 2.0, height: 1.08, pts: [[5.8, 44.8], [7.8, 46.1], [10.4, 46.9], [13.4, 47.2], [15.8, 47.4]] },
+  // Massif Central & Jura (France)
+  { widthDeg: 1.5, height: 0.64, pts: [[2.4, 45.4], [3.8, 44.8], [5.8, 46.6]] },
   // Dinaric Alps & Pindus (Balkans / Greece)
-  { widthDeg: 2.0, height: 0.88, pts: [[14.8, 45.2], [17.4, 43.6], [19.8, 42.1], [21.1, 40.2], [22.1, 38.6]] },
+  { widthDeg: 1.85, height: 0.92, pts: [[14.8, 45.2], [17.4, 43.6], [19.8, 42.1], [21.1, 40.2], [22.1, 38.6]] },
   // Balkan / Stara Planina & Rhodope
-  { widthDeg: 1.9, height: 0.84, pts: [[22.6, 43.2], [24.8, 42.7], [27.2, 42.7]] },
+  { widthDeg: 1.7, height: 0.86, pts: [[22.6, 43.2], [24.8, 42.7], [27.2, 42.7]] },
   // Carpathian Arc
-  { widthDeg: 2.2, height: 0.9, pts: [[18.4, 49.3], [21.5, 49.1], [24.6, 47.9], [26.2, 45.7], [24.2, 45.3], [22.2, 44.9]] },
+  { widthDeg: 2.0, height: 0.94, pts: [[18.4, 49.3], [21.5, 49.1], [24.6, 47.9], [26.2, 45.7], [24.2, 45.3], [22.2, 44.9]] },
   // Pyrenees & Cantabrian
-  { widthDeg: 1.8, height: 0.9, pts: [[-6.5, 43.1], [-2.2, 42.9], [0.6, 42.7], [2.8, 42.4]] },
+  { widthDeg: 1.65, height: 0.92, pts: [[-6.5, 43.1], [-2.2, 42.9], [0.6, 42.7], [2.8, 42.4]] },
   // Iberian Central / Sierra Nevada
-  { widthDeg: 1.9, height: 0.72, pts: [[-5.2, 40.4], [-2.5, 40.2], [-3.3, 37.1]] },
+  { widthDeg: 1.7, height: 0.74, pts: [[-5.2, 40.4], [-2.5, 40.2], [-3.3, 37.1]] },
   // Apennines (Italy)
-  { widthDeg: 1.5, height: 0.76, pts: [[9.4, 44.4], [11.8, 43.4], [13.6, 42.2], [15.8, 40.4]] },
+  { widthDeg: 1.4, height: 0.78, pts: [[9.4, 44.4], [11.8, 43.4], [13.6, 42.2], [15.8, 40.4]] },
+  // Scottish Highlands
+  { widthDeg: 1.3, height: 0.68, pts: [[-5.5, 56.6], [-4.4, 57.3], [-3.5, 57.1]] },
   // Atlas Mountains (Morocco / Algeria)
-  { widthDeg: 2.1, height: 0.82, pts: [[-8.4, 31.1], [-4.8, 32.4], [-1.2, 34.0], [3.5, 35.8], [7.2, 36.2]] },
+  { widthDeg: 1.95, height: 0.85, pts: [[-8.4, 31.1], [-4.8, 32.4], [-1.2, 34.0], [3.5, 35.8], [7.2, 36.2]] },
+  // Ethiopian Highlands
+  { widthDeg: 2.4, height: 0.88, pts: [[37.5, 13.0], [38.8, 10.5], [39.5, 8.2], [37.2, 6.8]] },
   // Scandinavian Mountains
-  { widthDeg: 3.2, height: 1.0, pts: [[6.4, 59.8], [9.6, 62.4], [13.8, 65.4], [18.2, 68.2], [22.5, 69.6]] },
+  { widthDeg: 3.0, height: 1.02, pts: [[6.4, 59.8], [9.6, 62.4], [13.8, 65.4], [18.2, 68.2], [22.5, 69.6]] },
   // Ural Mountains
-  { widthDeg: 2.8, height: 0.88, pts: [[58.8, 52.2], [59.6, 56.8], [60.2, 61.5], [63.5, 65.8], [66.5, 67.8]] },
+  { widthDeg: 2.6, height: 0.9, pts: [[58.8, 52.2], [59.6, 56.8], [60.2, 61.5], [63.5, 65.8], [66.5, 67.8]] },
   // Himalayas & Karakoram
   { widthDeg: 3.4, height: 1.15, pts: [[73.2, 35.8], [77.5, 32.8], [82.5, 29.6], [88.5, 27.9], [94.8, 28.6]] },
   // Hindu Kush & Pamirs
@@ -94,6 +102,37 @@ export function fbm4(x: number, y: number): number {
     amp *= 0.5;
   }
   return sum;
+}
+
+/**
+ * Ridged multifractal noise [0..1] producing crisp branching mountain spines,
+ * eroded alpine ridges, and steep V-shaped valleys for authentic grand-strategy relief.
+ */
+export function ridgedFbm(x: number, y: number, octaves = 4): number {
+  let sum = 0;
+  let amp = 0.56;
+  let freq = 1;
+  let weight = 1;
+  let norm = 0;
+  let rx = x;
+  let ry = y;
+  for (let i = 0; i < octaves; i++) {
+    const n = valueNoise2D(rx * freq + i * 17.3, ry * freq - i * 11.7);
+    let signal = 1 - Math.abs(n * 2 - 1);
+    signal = signal * signal;
+    signal *= weight;
+    weight = Math.max(0.38, Math.min(1, signal * 1.55));
+    sum += signal * amp;
+    norm += amp;
+    // Rotate coordinates each octave so ridges braid organically instead of forming grid blobs
+    const nx = rx * 0.8 - ry * 0.6;
+    const ny = rx * 0.6 + ry * 0.8;
+    rx = nx;
+    ry = ny;
+    freq *= 2.04;
+    amp *= 0.52;
+  }
+  return norm > 0 ? sum / norm : 0;
 }
 
 function distSqToSegment(
@@ -196,3 +235,106 @@ export function isHotAridZone(lon: number, lat: number): boolean {
   if (lat >= -29 && lat <= -19 && lon >= 118 && lon <= 142) return true;
   return false;
 }
+
+export interface ProjectionInverseLut {
+  gridW: number;
+  gridH: number;
+  lon: Float32Array;
+  lat: Float32Array;
+  ok: Uint8Array;
+}
+
+export function buildProjectionInverseLut(
+  texW: number,
+  texH: number,
+  minX: number,
+  minY: number,
+  spanW: number,
+  spanH: number,
+  invert: ((point: [number, number]) => [number, number] | null) | undefined
+): ProjectionInverseLut {
+  const gridStep = 4;
+  const gridW = texW / gridStep + 1;
+  const gridH = texH / gridStep + 1;
+  const lon = new Float32Array(gridW * gridH);
+  const lat = new Float32Array(gridW * gridH);
+  const ok = new Uint8Array(gridW * gridH);
+
+  if (!invert) return { gridW, gridH, lon, lat, ok };
+
+  for (let gy = 0; gy < gridH; gy++) {
+    const wy = minY + (Math.min(texH, gy * gridStep) / texH) * spanH;
+    for (let gx = 0; gx < gridW; gx++) {
+      const wx = minX + (Math.min(texW, gx * gridStep) / texW) * spanW;
+      const gi = gy * gridW + gx;
+      const geo = invert([wx, wy]);
+      if (
+        geo &&
+        Number.isFinite(geo[0]) &&
+        Number.isFinite(geo[1]) &&
+        Math.abs(geo[0]) <= 180.1 &&
+        Math.abs(geo[1]) <= 89.5
+      ) {
+        ok[gi] = 1;
+        lon[gi] = geo[0];
+        lat[gi] = geo[1];
+      }
+    }
+  }
+  return { gridW, gridH, lon, lat, ok };
+}
+
+export function resolveGeoWithLut(
+  px: number,
+  py: number,
+  texW: number,
+  texH: number,
+  minX: number,
+  minY: number,
+  spanW: number,
+  spanH: number,
+  lut: ProjectionInverseLut,
+  invert: ((point: [number, number]) => [number, number] | null) | undefined
+): [number, number] | null {
+  const gy = Math.min(lut.gridH - 2, py >> 2);
+  const fy = (py - (gy << 2)) * 0.25;
+  const gx = Math.min(lut.gridW - 2, px >> 2);
+  const fx = (px - (gx << 2)) * 0.25;
+  const g00 = gy * lut.gridW + gx;
+  const g10 = g00 + 1;
+  const g01 = g00 + lut.gridW;
+  const g11 = g01 + 1;
+
+  if (lut.ok[g00] && lut.ok[g10] && lut.ok[g01] && lut.ok[g11]) {
+    const l00 = lut.lon[g00];
+    const l10 = lut.lon[g10];
+    const l01 = lut.lon[g01];
+    const l11 = lut.lon[g11];
+    if (
+      Math.abs(l10 - l00) < 25 &&
+      Math.abs(l01 - l00) < 25 &&
+      Math.abs(l11 - l00) < 25
+    ) {
+      const topLon = l00 + (l10 - l00) * fx;
+      const botLon = l01 + (l11 - l01) * fx;
+      const topLat = lut.lat[g00] + (lut.lat[g10] - lut.lat[g00]) * fx;
+      const botLat = lut.lat[g01] + (lut.lat[g11] - lut.lat[g01]) * fx;
+      return [topLon + (botLon - topLon) * fy, topLat + (botLat - topLat) * fy];
+    }
+  }
+
+  const wx = minX + ((px + 0.5) / texW) * spanW;
+  const wy = minY + ((py + 0.5) / texH) * spanH;
+  const geo = invert?.([wx, wy]);
+  if (
+    !geo ||
+    !Number.isFinite(geo[0]) ||
+    !Number.isFinite(geo[1]) ||
+    Math.abs(geo[0]) > 180.1 ||
+    Math.abs(geo[1]) > 89.5
+  ) {
+    return null;
+  }
+  return geo;
+}
+

@@ -17,7 +17,7 @@ import { useGameStore } from '../store/useGameStore';
 import type { IncomingDiplomaticOffer } from '../types/game';
 
 test('version metadata and user-visible changelog match APP_VERSION and contain zero AoH3 references', () => {
-  assert.equal(APP_VERSION, '1.8.7');
+  assert.equal(APP_VERSION, '1.8.8');
   assert.equal(VERSION_RELEASES[0]?.version, APP_VERSION);
   assert.equal(VERSION_RELEASES[0]?.isCurrent, true);
   assert.equal(VERSION_RELEASES.filter((release) => release.isCurrent).length, 1);
@@ -29,7 +29,7 @@ test('version metadata and user-visible changelog match APP_VERSION and contain 
   assert.equal(lockVersion.version, APP_VERSION);
   assert.equal(lockVersion.packages[''].version, APP_VERSION);
   const latestNotes = VERSION_RELEASES[0].highlights.join('\n');
-  for (const topic of ['Ekonomi > Şehirler', 'İnşaatta Açık Onay', 'Tarihî Din Verisi']) {
+  for (const topic of ['Harita Yakınlaştırma Görünürlüğü', 'Katmanlı Topografik Dağ Kabartmaları', 'Devlet Parşömeni İnşaat Bildirimleri', 'Mobil Isınma & FPS Optimizasyonu']) {
     assert.ok(latestNotes.includes(topic), `Latest release should describe ${topic}`);
   }
   const v184Notes = VERSION_RELEASES.find(release => release.version === '1.8.4')!.highlights.join('\n');
@@ -125,7 +125,7 @@ test('version metadata and user-visible changelog match APP_VERSION and contain 
     assert.ok(previousNotes.includes(topic), `Previous release should describe ${topic}`);
   }
 
-  assert.equal(UPCOMING_ROADMAP[0]?.targetVersion, '1.8.8');
+  assert.equal(UPCOMING_ROADMAP[0]?.targetVersion, '1.8.9');
   const roadmap = UPCOMING_ROADMAP.flatMap((milestone) => milestone.items).join('\n');
   for (const topic of ['Yatırım Tahminlerinin Geniş Doğrulaması', 'Toplu İnşaat Sınır Durumları', 'Oyuncu Ayarları', 'Ekonomi & İnşaat Dengesi', 'Teknoloji Açıklamaları', 'Harita & Ordu Okunabilirliği', 'Seyrek İsyan Dengesi']) {
     assert.ok(roadmap.includes(topic), `Roadmap should describe ${topic}`);

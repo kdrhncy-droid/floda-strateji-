@@ -296,7 +296,8 @@ export interface TickContext {
     title: string,
     description: string,
     type: WorldNewsEvent['type'],
-    diplomaticIncident?: WorldNewsEvent['diplomaticIncident']
+    diplomaticIncident?: WorldNewsEvent['diplomaticIncident'],
+    buildingCompletion?: WorldNewsEvent['buildingCompletion']
   ): void;
   applyTerritoryCaptureOrLiberation(args: {
     target: Territory;
@@ -443,7 +444,8 @@ export function createTickContext(input: GameTickInput): TickContext {
       title: string,
       description: string,
       type: WorldNewsEvent['type'],
-      diplomaticIncident?: WorldNewsEvent['diplomaticIncident']
+      diplomaticIncident?: WorldNewsEvent['diplomaticIncident'],
+      buildingCompletion?: WorldNewsEvent['buildingCompletion']
     ) {
       ctx.nextNewsEvents = [
         {
@@ -454,6 +456,7 @@ export function createTickContext(input: GameTickInput): TickContext {
           description,
           type,
           ...(diplomaticIncident ? { diplomaticIncident } : {}),
+          ...(buildingCompletion ? { buildingCompletion } : {}),
         },
         ...ctx.nextNewsEvents.filter((event) => {
           const previous = event.diplomaticIncident;
@@ -462,7 +465,7 @@ export function createTickContext(input: GameTickInput): TickContext {
             previous.targetId !== diplomaticIncident.targetId ||
             previous.kind !== diplomaticIncident.kind ||
             ctx.nextTick - event.tick > 60;
-        }).slice(0, 39),
+        }).slice(0, 45),
       ];
     },
 

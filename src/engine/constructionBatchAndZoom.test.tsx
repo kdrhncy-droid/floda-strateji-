@@ -538,7 +538,7 @@ test('ConstructionDrawer previews batch cost and construction time before long-p
       'Clicking back should return to Catalog view'
     );
 
-    // 4. Long press opens the same review; the batch only starts after explicit confirmation
+    // 4. Long press starts the affordable batch immediately without confirmation review
     const factoryBtnAgain = container.querySelector('[data-testid="construction-item-bld:factory"]') as HTMLButtonElement;
     const origPerfNow = performance.now.bind(performance);
     let mockNow = origPerfNow();
@@ -556,12 +556,12 @@ test('ConstructionDrawer previews batch cost and construction time before long-p
         await new Promise((r) => setTimeout(r, 40));
       });
 
-      assert.deepEqual(batchCalls, [], 'Press-and-hold should request review without starting the batch');
-      assert.ok(container.querySelector('[data-testid="construction-batch-review"]'));
-      const confirmBatch = container.querySelector('[data-testid="construction-batch-confirm"]') as HTMLButtonElement | null;
-      assert.ok(confirmBatch, 'Review should expose a separate confirmation action');
-      await act(async () => { confirmBatch.click(); });
-      assert.deepEqual(batchCalls, ['factory'], 'Confirming the review should start the affordable factory batch');
+      assert.equal(
+        container.querySelector('[data-testid="construction-batch-review"]'),
+        null,
+        'Press-and-hold should start building immediately without opening confirmation review'
+      );
+      assert.deepEqual(batchCalls, ['factory'], 'Press-and-hold should start the affordable factory batch directly');
     } finally {
       performance.now = origPerfNow;
     }

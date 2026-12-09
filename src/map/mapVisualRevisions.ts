@@ -6,6 +6,7 @@ import {
   Territory,
 } from '../types/game';
 import { computeWarStructureSignature } from './baseLayerWarSignature';
+import { getActiveMapColorTheme } from './terrainCartographyRenderer';
 
 /**
  * Tracks province ownership changes across immutable `territories` references
@@ -56,6 +57,7 @@ export class OwnershipRevisionTracker {
  */
 let lastVisualHashInputs: {
   mapMode: MapMode;
+  colorTheme: string;
   territories: Record<string, Territory>;
   nations: Record<string, Nation>;
   relations: Record<string, DiplomaticRelation>;
@@ -89,6 +91,7 @@ export function computeBaseLayerVisualHash(params: {
     visibleTerritoryIds,
   } = params;
 
+  const colorTheme = getActiveMapColorTheme();
   // Savaş dizisinin kimliği her tick değişebilir (skor/kayıp güncellemesi); hızlı yol
   // artık kimlik yerine yalnızca yapısal savaş imzasını karşılaştırır.
   const warSignature = computeWarStructureSignature(wars, mapMode, playerNationId);
@@ -96,6 +99,7 @@ export function computeBaseLayerVisualHash(params: {
   if (
     lastVisualHashInputs &&
     lastVisualHashInputs.mapMode === mapMode &&
+    lastVisualHashInputs.colorTheme === colorTheme &&
     lastVisualHashInputs.territories === territories &&
     lastVisualHashInputs.nations === nations &&
     lastVisualHashInputs.relations === relations &&
@@ -123,6 +127,7 @@ export function computeBaseLayerVisualHash(params: {
   };
 
   mixStr(mapMode);
+  mixStr(colorTheme);
   mixStr(playerNationId);
   mixInt(fogOfWarEnabled ? 1 : 0);
 
@@ -218,6 +223,7 @@ export function computeBaseLayerVisualHash(params: {
   const finalHash = h >>> 0;
   lastVisualHashInputs = {
     mapMode,
+    colorTheme,
     territories,
     nations,
     relations,

@@ -11,6 +11,43 @@ export type BorderThicknessOption = 'THIN' | 'NORMAL' | 'BOLD';
 export type MapLabelScaleOption = 'SMALL' | 'NORMAL' | 'LARGE';
 export type CapitulationThresholdOption = 60 | 75 | 85 | 100;
 export type GameplayRealismMode = 'CLASSIC' | 'ULTRA_REALISTIC';
+export type MapColorThemeOption =
+  | 'CLASSIC_AOH3'
+  | 'VIBRANT_SOVEREIGN'
+  | 'HISTORICAL_PARCHMENT'
+  | 'IMPERIAL_DARK';
+
+export const MAP_COLOR_THEME_OPTIONS: {
+  value: MapColorThemeOption;
+  label: string;
+  desc: string;
+  swatches: [string, string, string, string];
+}[] = [
+  {
+    value: 'CLASSIC_AOH3',
+    label: 'Klasik AoH3',
+    desc: 'Dengeli tarihsel yağlıboya ve sıcak parşömen atlas tonları.',
+    swatches: ['#D91C24', '#2F5C8F', '#C89D54', '#2E6B47'],
+  },
+  {
+    value: 'VIBRANT_SOVEREIGN',
+    label: 'Canlı Egemenlik',
+    desc: 'Parlak al kırmızı ve yüksek doygunluklu canlı bayrak renkleri.',
+    swatches: ['#EF1A23', '#1E64C8', '#E5A93B', '#1F8A4C'],
+  },
+  {
+    value: 'HISTORICAL_PARCHMENT',
+    label: 'Antik Parşömen',
+    desc: 'Yumuşak mürekkep ve sıcak kronik haritası pastel tonları.',
+    swatches: ['#C44B45', '#4E6E8E', '#C4A062', '#4D785B'],
+  },
+  {
+    value: 'IMPERIAL_DARK',
+    label: 'Koyu İmparatorluk',
+    desc: 'Derin, ağırbaşlı ve dramatik koyu strateji tonları.',
+    swatches: ['#A8181E', '#214269', '#9E7838', '#215236'],
+  },
+];
 
 export interface ClockSpeedProfile {
   speed: SpeedLevel;
@@ -168,6 +205,19 @@ export const KEYBOARD_SHORTCUTS_LIST: KeyboardShortcutEntry[] = [
   { keys: 'B', action: 'Toplu İşlem (Makro Ekonomi & Seferberlik) panelini aç', category: 'Ordu & Yönetim' },
 ];
 
+export interface MapZoomThresholdsSetting {
+  /** Min zoom to show internal province borders (şehir çizgileri). null/undefined = Auto */
+  provinceBordersMinZoom?: number | null;
+  /** Min zoom to show city/capital names (şehir isimleri). null/undefined = Auto */
+  cityNamesMinZoom?: number | null;
+  /** Max zoom to show distant country realm names (ülke isimleri). null/undefined = Auto */
+  countryNamesMaxZoom?: number | null;
+  /** Min zoom to show land armies (askerler). null/undefined = Auto */
+  armiesMinZoom?: number | null;
+  /** Min zoom to show naval fleets & sea armies (donanma). null/undefined = Auto */
+  navyMinZoom?: number | null;
+}
+
 export interface GameSettings {
   language: SupportedLanguage;
   autoSaveIntervalDays: AutoSaveIntervalOption;
@@ -184,12 +234,14 @@ export interface GameSettings {
   autoOpenAnnualNewspaper: boolean;
   borderThickness: BorderThicknessOption;
   mapLabelScale: MapLabelScaleOption;
+  mapZoomVisibility?: MapZoomThresholdsSetting;
   masterVolume: number;
   musicVolume: number;
   sfxVolume: number;
   dynamicWarMusic: boolean;
   capitulationThresholdPct: CapitulationThresholdOption;
   realismMode?: GameplayRealismMode;
+  mapColorTheme?: MapColorThemeOption;
 }
 
 export const DEFAULT_GAME_SETTINGS: GameSettings = {
@@ -208,12 +260,14 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   autoOpenAnnualNewspaper: false,
   borderThickness: 'NORMAL',
   mapLabelScale: 'NORMAL',
+  mapZoomVisibility: {},
   masterVolume: 85,
   musicVolume: 65,
   sfxVolume: 80,
   dynamicWarMusic: true,
   capitulationThresholdPct: 75,
   realismMode: 'CLASSIC',
+  mapColorTheme: 'CLASSIC_AOH3',
 };
 
 export function getBorderThicknessMultiplier(

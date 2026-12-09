@@ -46,34 +46,25 @@ export function computeNationDiplomaticQuotas(
     provinceCount = 8;
   }
 
-  // v1.7.13 — sıkı diplomasi kapasitesi.
-  // Temel ittifak hakkı her devlet için 1-2; artırmak medeniyet puanı
-  // (Diplomatik Kapasite avantajı), miras (Diplomasi Teşkilatı) ya da idari
-  // teknoloji ile mümkün. Böylece dünya 4 ayda "herkes müttefik" olmuyor.
-  let baseAlliances = 1;
+  // Temel savunma paktı / ittifak hakkı her devlet için 1, temel ticaret anlaşması hakkı 3'tür;
+  // artırmak medeniyet puanı (Diplomatik Kapasite avantajı), miras (Diplomasi Teşkilatı / Tüccar Meclisi)
+  // ya da teknoloji ile mümkündür.
+  const baseAlliances = 1;
   let baseNonAggression = 2;
-  let baseTrade = 2;
+  const baseTrade = 3;
   let tierLabel = 'Küçük Devlet';
 
   if (provinceCount >= 80) {
-    baseAlliances = 2;
     baseNonAggression = 3;
-    baseTrade = 6;
     tierLabel = 'Büyük Güç';
   } else if (provinceCount >= 35) {
-    baseAlliances = 2;
     baseNonAggression = 3;
-    baseTrade = 5;
     tierLabel = 'Büyük Güç';
   } else if (provinceCount >= 15) {
-    baseAlliances = 1;
     baseNonAggression = 2;
-    baseTrade = 4;
     tierLabel = 'Bölgesel Güç';
   } else if (provinceCount >= 5) {
-    baseAlliances = 1;
     baseNonAggression = 2;
-    baseTrade = 3;
     tierLabel = 'Orta Ölçekli Devlet';
   }
 

@@ -17,6 +17,7 @@ import {
   upgradeBuildingDomain,
 } from './actions/development/buildingUpgradeActions';
 import { investSpecialtyProductionDomain } from './actions/development/specialtyProductionActions';
+import { investInConstructionOfficeDomain } from './actions/legacyAndInvestmentActions';
 import { calculateNationEconomy } from './simulationEngine';
 import { computeNationCrimeProfile } from './civilizationLegacyEngine';
 import { evaluateAiDomesticGovernanceAndBuild } from './ai/aiDomesticAndEconomy';
@@ -227,7 +228,7 @@ test('Anti-snowball gates: concurrent site cap, province slots, tech level gates
 
   // National concurrent construction site cap blocks queueing beyond maxConcurrent
   const terrs: Record<string, Territory> = {};
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 8; i++) {
     terrs[`G1_${i}`] = mkFaz3Territory(`G1_${i}`, {
       ownerId: 'G1',
       isCapital: i === 0,
@@ -322,4 +323,40 @@ test('AI construction parity: queues multiple concurrent sites and prioritizes p
     'powerPlant',
     'AI should prefer its PETROL province for powerPlant'
   );
+});
+
+test('Base construction capacity starts at 5, scales naturally, and Şantiye Teşkilatı adds up to +5 concurrent sites', () => {
+  const baseNation = mkFaz3Nation('C1', {
+    treasury: 50_000,
+    legacyPoints: 500,
+    unlockedTechs: [],
+    constructionOfficeTier: 0,
+  });
+  const oneProv = [mkFaz3Territory('C1_0', { ownerId: 'C1' })];
+  const baseCap = computeNationConstructionCapacity(baseNation, oneProv);
+  assert.equal(baseCap.maxConcurrent, 5, 'Base construction site capacity should be 5');
+
+  const manyProvs = Array.from({ length: 35 }, (_, i) =>
+    mkFaz3Territory(`C1_P${i}`, { ownerId: 'C1' })
+  );
+  const naturalScaledCap = computeNationConstructionCapacity(baseNation, manyProvs);
+  assert.equal(
+    naturalScaledCap.maxConcurrent,
+    12,
+    '35 provinces should grant 5 base + 7 natural scaling sites = 12'
+  );
+
+  let nations: Record<string, Nation> = { C1: baseNation };
+  for (let tier = 1; tier <= 5; tier++) {
+    const res = investInConstructionOfficeDomain({ nations, playerNationId: 'C1' });
+    assert.ok(res.nations?.C1, `Şantiye Teşkilatı tier ${tier} must succeed`);
+    nations = res.nations!;
+    assert.equal(nations.C1.constructionOfficeTier, tier);
+    const updatedCap = computeNationConstructionCapacity(nations.C1, oneProv);
+    assert.equal(updatedCap.maxConcurrent, 5 + tier);
+  }
+
+  const overMax = investInConstructionOfficeDomain({ nations, playerNationId: 'C1' });
+  assert.equal(overMax.nations, undefined, 'Şantiye Teşkilatı should cap at 5/5');
+  assert.match(overMax.toastMessage || '', /5\/5/);
 });

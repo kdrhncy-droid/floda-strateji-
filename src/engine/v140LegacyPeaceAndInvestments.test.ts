@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { initializeWorld2026 } from './worldBuilder';
 import { computeWorldPowerRankings } from './worldRankings';
+import { applyAiNationalInvestments } from './ai/aiNationalInvestments';
 import {
-  applyAiNationalInvestments,
   CIVILIZATION_LEGACIES,
   computeBuildingLegacyCost,
   computeCapitalInvestmentCost,

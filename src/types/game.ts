@@ -1076,10 +1076,7 @@ export interface ArmyMovement {
   techMultiplierOverride?: number;
   /** Preserved modernized army tier from donor nation */
   modernizedTierOverride?: number;
-  /**
-   * v1.7.0 AoH3 Geri Çekilme: true while this stack is a beaten army retreating to friendly soil.
-   * A retreating army caught in another field battle takes further casualties.
-   */
+  /** v1.7.0 AoH3 Geri Çekilme: beaten army retreating to friendly soil. */
   isRetreating?: boolean;
   /** Pre-battle strength of a retreating army (regiment recovery target = 55-60% of it). */
   retreatOriginalTroops?: number;
@@ -1103,6 +1100,7 @@ export interface WorldNewsEvent {
   description: string;
   type: 'WAR' | 'PEACE' | 'COALITION' | 'ECONOMY' | 'REFORM';
   diplomaticIncident?: DiplomaticIncident;
+  buildingCompletion?: { territoryId: string; building: BuildingType; level: number; nationId: string; facilityLabel: string };
 }
 
 export interface CrisisOptionEffect {

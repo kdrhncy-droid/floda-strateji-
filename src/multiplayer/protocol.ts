@@ -274,6 +274,7 @@ export type OnlineGameAction =
   | { type: 'INVEST_LOGISTICS' }
   | { type: 'INVEST_CAPITAL' }
   | { type: 'INVEST_JUSTICE' }
+  | { type: 'INVEST_CONSTRUCTION_OFFICE' }
   | { type: 'UPDATE_TAX_RATE'; rate: number }
   | {
       type: 'UPDATE_BUDGET';

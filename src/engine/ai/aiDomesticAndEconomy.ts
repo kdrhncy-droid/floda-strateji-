@@ -463,10 +463,6 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
     const capitalProv = ownedProvinces.find(
       (p) => p.isCapital || p.id === actorNation.capitalTerritoryId
     );
-    const hasSci1 = actorNation.unlockedTechs.includes('sci_1');
-    const hasSci2 = actorNation.unlockedTechs.includes('sci_2');
-    const hasSci3 = actorNation.unlockedTechs.includes('sci_3');
-    const hasAdm1 = actorNation.unlockedTechs.includes('adm_1');
     const behindInTech =
       actorNation.unlockedTechs.length < (isMasterAiDifficulty ? 6 : 3);
     const highInflation = (actorNation.inflation || 0) >= 6;
@@ -488,19 +484,13 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
       }
       const isCapProv =
         Boolean(prov.isCapital) || prov.id === actorNation.capitalTerritoryId;
-      if (bKey === 'capitalPalace' && (!isCapProv || !hasAdm1)) {
-        return { ok: false, currentLvl: 0, goldCost: Infinity, legacyCost: Infinity };
-      }
-      if (bKey === 'school' && !hasSci1) {
-        return { ok: false, currentLvl: 0, goldCost: Infinity, legacyCost: Infinity };
-      }
-      if (bKey === 'highSchool' && !hasSci2) {
-        return { ok: false, currentLvl: 0, goldCost: Infinity, legacyCost: Infinity };
-      }
-      if ((bKey === 'university' || bKey === 'observatory') && !hasSci3) {
+      if (bKey === 'capitalPalace' && !isCapProv) {
         return { ok: false, currentLvl: 0, goldCost: Infinity, legacyCost: Infinity };
       }
       const bDef = BUILDINGS.find((b) => b.id === bKey);
+      if (bDef?.requiredTechId && !actorNation.unlockedTechs.includes(bDef.requiredTechId)) {
+        return { ok: false, currentLvl: 0, goldCost: Infinity, legacyCost: Infinity };
+      }
       const maxLvl = bDef?.maxLevel ?? 5;
       const currentLvl = prov.buildings[bKey] || 0;
       const maxUniLvl =
@@ -851,13 +841,13 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
       updatedTerritories = workingTerrMap;
     }
 
-    // Surplus AoH3 Province Economy Investment ("Invest in Economy") for wealthy peacetime AI (capital first, then richest eligible province)
+    // Surplus AoH3 Province Economy Investment ("Invest in Economy") for wealthy peacetime AI (capital first, then richest eligible provinces, up to 2 batch steps)
     if (
       ownedProvinces.length > 0 &&
-      actorNation.treasury >= 1750 &&
-      getNationLegacyPoints(actorNation) >= 20
+      actorNation.treasury >= 1250 &&
+      getNationLegacyPoints(actorNation) >= 14
     ) {
-      const baseTerrMap = updatedTerritories || territories;
+      let baseTerrMap = updatedTerritories || territories;
       const investCandidates: Territory[] = [];
       if (capitalProv) {
         investCandidates.push(baseTerrMap[capitalProv.id] || capitalProv);
@@ -869,15 +859,18 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
         investCandidates.push(baseTerrMap[p.id] || p);
       }
 
+      let stepsDone = 0;
       for (const candidateProv of investCandidates) {
+        if (stepsDone >= 2) break;
+        const liveProv = baseTerrMap[candidateProv.id] || candidateProv;
         const invInfo = computeInvestInProvinceEconomyCost(
-          candidateProv,
+          liveProv,
           actorNation
         );
         if (
           invInfo.currentInvested < invInfo.maxCap &&
-          actorNation.treasury >= invInfo.goldCost + 650 &&
-          getNationLegacyPoints(actorNation) >= invInfo.legacyCost + 10
+          actorNation.treasury >= invInfo.goldCost + 480 &&
+          getNationLegacyPoints(actorNation) >= invInfo.legacyCost + 8
         ) {
           const nextInv = Math.min(
             invInfo.maxCap,
@@ -892,15 +885,16 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
             ),
           };
           updatedNations = { ...(updatedNations || nations), [actorId]: actorNation };
-          updatedTerritories = {
+          baseTerrMap = {
             ...baseTerrMap,
-            [candidateProv.id]: {
-              ...candidateProv,
-              baseGdp: (candidateProv.baseGdp || 20) + delta,
+            [liveProv.id]: {
+              ...liveProv,
+              baseGdp: (liveProv.baseGdp || 20) + delta,
               economyInvested: nextInv,
             },
           };
-          break;
+          updatedTerritories = baseTerrMap;
+          stepsDone += 1;
         }
       }
     }

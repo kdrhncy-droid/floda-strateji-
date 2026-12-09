@@ -1,35 +1,17 @@
 import React, { useRef, useState } from 'react';
 import {
-  Cpu,
-  Eye,
-  EyeOff,
-  Gamepad2,
-  Keyboard,
-  Languages,
-  Map,
-  Sparkles,
-  Volume2,
-  VolumeX,
-  ZoomIn,
+  Cpu, Eye, EyeOff, Gamepad2, Keyboard, Languages, Map, Sparkles, Volume2, VolumeX, ZoomIn,
 } from 'lucide-react';
 import { CampaignDifficulty } from '../../types/game';
 import {
-  AUTO_SAVE_OPTIONS,
-  BORDER_THICKNESS_OPTIONS,
-  GameSettings,
-  GRAPHICS_QUALITY_OPTIONS,
-  KEYBOARD_SHORTCUTS_LIST,
-  MAP_LABEL_DENSITY_OPTIONS,
-  MAP_LABEL_SCALE_OPTIONS,
-  UI_SCALE_OPTIONS,
+  AUTO_SAVE_OPTIONS, BORDER_THICKNESS_OPTIONS, GameSettings, GRAPHICS_QUALITY_OPTIONS,
+  KEYBOARD_SHORTCUTS_LIST, MAP_LABEL_DENSITY_OPTIONS, MAP_LABEL_SCALE_OPTIONS, UI_SCALE_OPTIONS,
 } from '../../engine/gameSettings';
-import {
-  SUPPORTED_LANGUAGES,
-  TranslationKey,
-} from '../../i18n/translations';
+import { SUPPORTED_LANGUAGES, TranslationKey } from '../../i18n/translations';
 import { useTranslation } from '../../i18n/useTranslation';
 import { sound } from '../../utils/soundEngine';
 import { resetAllTutorialProgress } from '../../hooks/useGuidedTutorial';
+import { MapZoomVisibilitySettingsSection } from './MapZoomVisibilitySettingsSection';
 
 export type SettingsCategoryId =
   | 'GRAPHICS'
@@ -600,6 +582,7 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
               </button>
             </div>
           </section>
+          <MapZoomVisibilitySettingsSection settings={settings} onUpdateSettings={onUpdateSettings} />
         </div>
       )}
 

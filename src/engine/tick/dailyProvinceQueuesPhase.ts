@@ -167,12 +167,21 @@ export function runDailyProvinceQueuesPhase(ctx: TickContext): void {
         nextQueue = waitingQueue;
         tModified = true;
         if (t.ownerId === playerNationId) {
-          ctx.sounds.push('BUILD');
           const facilityLabel = activeItem.specialtyName
             ? `${activeItem.specialtyName} (${bDef?.name || activeItem.building})`
             : bDef?.name || activeItem.building;
-          ctx.toasts.push(
-            `${t.name}: ${facilityLabel} (Sv. ${cappedLevel}/${maxLvl}) inşası tamamlandı!`
+          ctx.appendNews(
+            `${t.name}: ${facilityLabel} Tamamlandı`,
+            `Sv. ${cappedLevel}/${maxLvl} inşası tamamlanarak hizmete girdi.`,
+            'ECONOMY',
+            undefined,
+            {
+              territoryId: t.id,
+              building: activeItem.building,
+              level: cappedLevel,
+              nationId: t.ownerId,
+              facilityLabel,
+            }
           );
         }
       } else {

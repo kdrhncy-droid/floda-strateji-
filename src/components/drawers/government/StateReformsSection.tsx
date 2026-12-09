@@ -8,10 +8,7 @@ import {
 import { NationEconomyBreakdown } from "../../../engine/simulationEngine";
 import { ArmyModernizationCard } from "../ArmyModernizationCard";
 import {
-  FORMABLE_EMPIRES,
-  getHistoricalConquestDecisionsForNation,
   getReformsForMode,
-  getRiseErasForNation,
   IDEOLOGIES,
 } from "../../../data/world2026Data";
 import { AoH3GlyphName, AoH3GlyphSvg } from "../../illustrations/AoH3Illustrations";
@@ -51,12 +48,10 @@ export interface StateReformsSectionProps {
 export const StateReformsSection: React.FC<StateReformsSectionProps> = ({
   playerNation,
   playerEconomy,
-  territories,
   activeReforms,
   gameMode,
   onChangeIdeology,
   onEnactReform,
-  onFormEmpire,
   onModernizeNationalArmy,
 }) => {
   return (
@@ -141,15 +136,14 @@ export const StateReformsSection: React.FC<StateReformsSectionProps> = ({
         </div>
       </div>
 
-      {/* Right 6 Cols: National Reforms + Formable Empires */}
+      {/* Right 6 Cols: National Reforms */}
       <div className="lg:col-span-6 space-y-4">
-        {/* National Reforms */}
         <div className="bg-[#15110d] border border-[#caa15a]/30 rounded-2xl p-4 space-y-3">
           <h3 className="text-sm font-display font-bold text-[#f3ead7] flex items-center gap-2">
             <AoH3PaintedEmblem id="reforms_edict" size="xs" />
             <span>Ulusal Reformlar ve Kanunlar</span>
           </h3>
-          <div className="space-y-2 max-h-[240px] overflow-y-auto pr-1">
+          <div className="space-y-2 max-h-[360px] overflow-y-auto pr-1">
             {activeReforms.map((ref, reformIndex) => {
               const enacted = playerNation.enactedReforms.includes(ref.id);
               const canAfford =
@@ -208,241 +202,6 @@ export const StateReformsSection: React.FC<StateReformsSectionProps> = ({
                       </span>
                     )}
                   </button>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Country-Specific Historical Rise Eras & Conquest Decisions (Yükseliş Dönemleri & Fetih Fermanları) */}
-        <div className="bg-[#15110d] border border-[#caa15a]/45 rounded-2xl p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-display font-bold text-[#e0b86e] flex items-center gap-2">
-              <AoH3PaintedEmblem id="doctrine_seal" size="xs" />
-              <AoH3GlyphSvg name="crown" className="w-3.5 h-3.5 text-[#caa15a] shrink-0" />
-              <span>Tarihî Yükseliş Dönemleri & Fetih Fermanları</span>
-            </h3>
-            <span className="font-mono-num text-[11px] text-[#b8a990] whitespace-nowrap inline-flex items-center gap-2">
-              <span className="inline-flex items-center gap-1">
-                <AoH3GlyphSvg name="pin" className="w-3 h-3 text-[#e0b86e]" />
-                {playerEconomy.territoryCount}
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <AoH3GlyphSvg name="science" className="w-3 h-3 text-emerald-300" />
-                {playerNation.unlockedTechs.length}
-              </span>
-            </span>
-          </div>
-          <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
-            {[
-              ...getRiseErasForNation(playerNation.id),
-              ...getHistoricalConquestDecisionsForNation(playerNation.id),
-            ].map((emp) => {
-              const completedEras = playerNation.completedRiseEraIds || [];
-              const completedCivs = playerNation.completedCivilizationIds || [];
-              const alreadyFormed =
-                playerNation.formedEmpireId === emp.id ||
-                completedEras.includes(emp.id) ||
-                completedCivs.includes(emp.id);
-              const prereqMet =
-                !emp.prerequisiteEmpireId ||
-                completedEras.includes(emp.prerequisiteEmpireId) ||
-                playerNation.formedEmpireId === emp.prerequisiteEmpireId;
-              const prereqEra = emp.prerequisiteEmpireId
-                ? FORMABLE_EMPIRES.find((e) => e.id === emp.prerequisiteEmpireId)
-                : undefined;
-
-              const reqTechs = emp.requiredTechCount ?? 0;
-              const reqStability = emp.requiredStability ?? 0;
-              const reqGold = emp.goldCost ?? 0;
-              const reqIds = emp.requiredTerritoryIds ?? [];
-              const reqNames = emp.requiredTerritoryNames ?? [];
-              const hasProvinces =
-                playerEconomy.territoryCount >= emp.requiredProvinces;
-              const hasTechs =
-                playerNation.unlockedTechs.length >= reqTechs;
-              const hasStability =
-                reqStability <= 0 || playerNation.stability >= reqStability;
-              const hasGold = playerNation.treasury >= reqGold;
-              const missingCityIndices = reqIds
-                .map((tid, idx) => {
-                  const t = territories[tid];
-                  return t && t.ownerId === playerNation.id && !t.isOccupied
-                    ? -1
-                    : idx;
-                })
-                .filter((idx) => idx >= 0);
-              const hasAllKeyCities = missingCityIndices.length === 0;
-
-              const canForm =
-                !alreadyFormed &&
-                prereqMet &&
-                hasProvinces &&
-                hasTechs &&
-                hasStability &&
-                hasGold &&
-                hasAllKeyCities;
-
-              const isDecision = emp.category === "CONQUEST_DECISION";
-
-              return (
-                <div
-                  key={emp.id}
-                  className={`rounded-xl p-3 flex flex-col gap-2 border ${
-                    alreadyFormed
-                      ? "bg-[#221a11] border-[#e0b86e]/55"
-                      : "bg-[#1b1611] border-[#caa15a]/25"
-                  }`}
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {emp.stage ? (
-                          <span className="px-1.5 py-0.5 rounded bg-[#2a2015] border border-[#caa15a]/45 font-mono-num text-[10px] font-bold text-[#e0b86e]">
-                            {emp.stage}. Aşama
-                          </span>
-                        ) : isDecision ? (
-                          <span className="px-1.5 py-0.5 rounded bg-[#2a2015] border border-[#e0b86e]/50 font-mono-num text-[10px] font-bold text-[#e0b86e]">
-                            Fetih Fermanı
-                          </span>
-                        ) : null}
-                        <span className="text-xs font-bold text-[#faf3e3]">
-                          {emp.name}
-                        </span>
-                      </div>
-                      <VisualEffectStrip
-                        summary={emp.bonusSummary}
-                        className="mt-1"
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      disabled={!canForm}
-                      onClick={() => onFormEmpire(emp.id)}
-                      className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 whitespace-nowrap cursor-pointer ${
-                        alreadyFormed
-                          ? "bg-[#241c13] text-[#e0b86e] border border-[#e0b86e]/45 cursor-default"
-                          : canForm
-                          ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] shadow"
-                          : "bg-[#120f0c] text-[#7c6f5c] border border-[#352b20] cursor-not-allowed"
-                      }`}
-                    >
-                      {alreadyFormed
-                        ? "Tamamlandı"
-                        : !prereqMet
-                        ? "Önceki Aşama Gerekli"
-                        : canForm
-                        ? isDecision
-                          ? "Fermanı İlan Et"
-                          : "Yükselişi Başlat"
-                        : "Şartlar Eksik"}
-                    </button>
-                  </div>
-
-                  {!alreadyFormed && (
-                    <div className="pt-2 border-t border-[#caa15a]/15 flex flex-wrap gap-x-2.5 gap-y-1 text-[10px] font-mono-num">
-                      {prereqEra && (
-                        <span
-                          className={`inline-flex items-center gap-1 ${
-                            prereqMet ? "text-[#e0b86e]" : "text-amber-300"
-                          }`}
-                        >
-                          <AoH3GlyphSvg
-                            name={prereqMet ? "check" : "lock"}
-                            className="w-2.5 h-2.5 shrink-0"
-                          />
-                          <span>Ön Şart: {prereqEra.stage}. Aşama</span>
-                        </span>
-                      )}
-
-                      <span
-                        className={`inline-flex items-center gap-1 ${
-                          hasProvinces ? "text-[#e0b86e]" : "text-[#8e806a]"
-                        }`}
-                      >
-                        <AoH3GlyphSvg
-                          name={hasProvinces ? "check" : "lock"}
-                          className="w-2.5 h-2.5 shrink-0"
-                        />
-                        <span>
-                          {playerEconomy.territoryCount}/{emp.requiredProvinces}{" "}
-                          Eyalet
-                        </span>
-                      </span>
-
-                      {reqTechs > 0 && (
-                        <span
-                          className={`inline-flex items-center gap-1 ${
-                            hasTechs ? "text-[#e0b86e]" : "text-[#8e806a]"
-                          }`}
-                        >
-                          <AoH3GlyphSvg
-                            name={hasTechs ? "check" : "lock"}
-                            className="w-2.5 h-2.5 shrink-0"
-                          />
-                          <span>
-                            {playerNation.unlockedTechs.length}/{reqTechs}{" "}
-                            Teknoloji
-                          </span>
-                        </span>
-                      )}
-
-                      {reqStability > 0 && (
-                        <span
-                          className={`inline-flex items-center gap-1 ${
-                            hasStability ? "text-[#e0b86e]" : "text-[#8e806a]"
-                          }`}
-                        >
-                          <AoH3GlyphSvg
-                            name={hasStability ? "check" : "lock"}
-                            className="w-2.5 h-2.5 shrink-0"
-                          />
-                          <span>%{reqStability} İstikrar</span>
-                        </span>
-                      )}
-
-                      {reqGold > 0 && (
-                        <span
-                          className={`inline-flex items-center gap-1 ${
-                            hasGold ? "text-[#e0b86e]" : "text-[#8e806a]"
-                          }`}
-                        >
-                          <AoH3GlyphSvg
-                            name={hasGold ? "check" : "lock"}
-                            className="w-2.5 h-2.5 shrink-0"
-                          />
-                          <span>{reqGold.toLocaleString("tr-TR")} Altın</span>
-                        </span>
-                      )}
-
-                      {reqIds.map((tid, idx) => {
-                        const t = territories[tid];
-                        const isOwned = Boolean(
-                          t && t.ownerId === playerNation.id && !t.isOccupied
-                        );
-                        const cityName =
-                          reqNames[idx] || t?.name || tid;
-                        return (
-                          <span
-                            key={tid}
-                            className={`inline-flex items-center gap-1 ${
-                              isOwned ? "text-[#e0b86e]" : "text-rose-300"
-                            }`}
-                          >
-                            <AoH3GlyphSvg
-                              name={isOwned ? "check" : "lock"}
-                              className="w-2.5 h-2.5 shrink-0"
-                            />
-                            <AoH3GlyphSvg
-                              name="star"
-                              className="w-2.5 h-2.5 shrink-0"
-                            />
-                            <span>{cityName}</span>
-                          </span>
-                        );
-                      })}
-                    </div>
-                  )}
                 </div>
               );
             })}

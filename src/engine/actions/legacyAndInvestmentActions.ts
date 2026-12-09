@@ -7,6 +7,7 @@ import {
   CIVILIZATION_LEGACIES,
   CIVILIZATION_LEGACY_MAX_TIER,
   computeCapitalInvestmentCost,
+  computeConstructionOfficeInvestmentCost,
   computeInvestInProvinceEconomyCost,
   computeInvestInProvinceManpowerCost,
   computeJusticePalaceInvestmentCost,
@@ -249,12 +250,43 @@ export function investInResearchAcademyDomain(params: {
   if (!p) return {};
 
   const info = computeResearchAcademyInvestmentCost(p);
+  const availLegacy = getNationLegacyPoints(p);
+  const unlockedCount = (p.unlockedTechs || []).length;
+
   if (info.currentTier >= info.maxTier) {
+    const grantGold = Math.round(620 + unlockedCount * 65);
+    const grantLegacy = Math.max(5, 6 + Math.floor(unlockedCount / 4));
+    if (p.treasury < grantGold || availLegacy < grantLegacy) {
+      return {
+        toastMessage: `Ulusal Akademi & Araştırma Yatırımı azami kademede (${info.maxTier}/${info.maxTier}). Ek Ar-Ge teşviki için ${grantGold}A ve ${grantLegacy} Miras gerekli.`,
+      };
+    }
+    const stepInstant = Math.max(
+      12,
+      Math.round(52 * (1 / (1 + unlockedCount * 0.11)))
+    );
+    const nextActive = p.activeResearch
+      ? {
+          ...p.activeResearch,
+          progress: Number((p.activeResearch.progress + stepInstant).toFixed(2)),
+        }
+      : p.activeResearch;
     return {
-      toastMessage: `Ulusal Akademi & Araştırma Yatırımı zaten azami kademeye (${info.maxTier}/${info.maxTier}) ulaştı.`,
+      soundCue: 'build',
+      nations: {
+        ...nations,
+        [playerNationId]: {
+          ...p,
+          treasury: p.treasury - grantGold,
+          legacyPoints: Number((availLegacy - grantLegacy).toFixed(2)),
+          researchPoints: Number(((p.researchPoints || 0) + stepInstant).toFixed(2)),
+          activeResearch: nextActive,
+        },
+      },
+      toastMessage: `Bilimsel Ar-Ge Teşvik Paketi uygulandı (+${stepInstant} Araştırma İlerlemesi · -${grantGold}A · -${grantLegacy} Miras).`,
     };
   }
-  const availLegacy = getNationLegacyPoints(p);
+
   if (p.treasury < info.goldCost) {
     return {
       toastMessage: `Araştırma yatırımı için yetersiz hazine! (${info.goldCost} Altın gerekli)`,
@@ -267,6 +299,17 @@ export function investInResearchAcademyDomain(params: {
   }
 
   const nextTier = info.currentTier + 1;
+  const stepInstant = Math.max(
+    14,
+    Math.round(48 * (1 / (1 + unlockedCount * 0.09 + info.currentTier * 0.12)))
+  );
+  const nextActive = p.activeResearch
+    ? {
+        ...p.activeResearch,
+        progress: Number((p.activeResearch.progress + stepInstant).toFixed(2)),
+      }
+    : p.activeResearch;
+
   return {
     soundCue: 'build',
     nations: {
@@ -276,9 +319,11 @@ export function investInResearchAcademyDomain(params: {
         treasury: p.treasury - info.goldCost,
         legacyPoints: Number((availLegacy - info.legacyCost).toFixed(2)),
         researchInvestmentTier: nextTier,
+        researchPoints: Number(((p.researchPoints || 0) + stepInstant).toFixed(2)),
+        activeResearch: nextActive,
       },
     },
-    toastMessage: `Araştırma & Akademi Yatırımı Kademe ${nextTier}/${info.maxTier} tamamlandı (+3,5 Aylık Bilim · +6 Tavan · -${info.goldCost}A · -${info.legacyCost} Miras).`,
+    toastMessage: `Araştırma & Akademi Yatırımı Kademe ${nextTier}/${info.maxTier} tamamlandı (+3,5 Aylık Bilim · +${stepInstant} Anlık Ar-Ge · -${info.goldCost}A · -${info.legacyCost} Miras).`,
   };
 }
 
@@ -508,5 +553,47 @@ export function investInJusticePalaceDomain(params: {
     },
     ...(calmedAny ? { territories: nextTerritories } : {}),
     toastMessage: `Adalet Sarayı Kademe ${nextTier}/${info.maxTier} tamamlandı (Suç Oranı: %${nextCrime.crimeRatePct.toFixed(1)} · Ekonomi Kaybı: -%${nextCrime.crimeEconomyPenaltyPct.toFixed(1)} · -${info.goldCost.toLocaleString('tr-TR')}A · -${info.legacyCost} Miras).`,
+  };
+}
+
+export function investInConstructionOfficeDomain(params: {
+  nations: Record<string, Nation>;
+  playerNationId: string;
+}): EmpireActionPatch {
+  const { nations, playerNationId } = params;
+  const p = nations[playerNationId];
+  if (!p) return {};
+
+  const info = computeConstructionOfficeInvestmentCost(p);
+  if (info.currentTier >= info.maxTier) {
+    return {
+      toastMessage: `Şantiye Teşkilatı zaten azami kademeye (${info.maxTier}/${info.maxTier}) ulaştı.`,
+    };
+  }
+  const availLegacy = getNationLegacyPoints(p);
+  if (p.treasury < info.goldCost) {
+    return {
+      toastMessage: `Şantiye Teşkilatı yatırımı için yetersiz hazine! (${info.goldCost.toLocaleString('tr-TR')} Altın gerekli)`,
+    };
+  }
+  if (availLegacy < info.legacyCost) {
+    return {
+      toastMessage: `Şantiye Teşkilatı yatırımı için yetersiz Miras Puanı! (${info.legacyCost} Miras gerekli)`,
+    };
+  }
+
+  const nextTier = info.currentTier + 1;
+  return {
+    soundCue: 'build',
+    nations: {
+      ...nations,
+      [playerNationId]: {
+        ...p,
+        treasury: p.treasury - info.goldCost,
+        legacyPoints: Number((availLegacy - info.legacyCost).toFixed(2)),
+        constructionOfficeTier: nextTier,
+      },
+    },
+    toastMessage: `Şantiye Teşkilatı Kademe ${nextTier}/${info.maxTier} tamamlandı (+1 Eşzamanlı Şantiye · -${info.goldCost.toLocaleString('tr-TR')}A · -${info.legacyCost} Miras).`,
   };
 }

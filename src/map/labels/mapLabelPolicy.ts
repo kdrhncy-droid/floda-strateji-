@@ -1,6 +1,6 @@
 import { DiplomaticRelation, MapMode, Nation, ActiveWar } from '../../types/game';
 import { getOrCreateRelation } from '../../engine/simulationEngine';
-import type { MapLabelDensityOption } from '../../engine/gameSettings';
+import type { MapLabelDensityOption, MapZoomThresholdsSetting } from '../../engine/gameSettings';
 
 export interface PlacedBox {
   x1: number;
@@ -10,17 +10,11 @@ export interface PlacedBox {
 }
 
 export interface MapLabelThresholds {
-  /** Below this zoom country realm names appear (macro/continental overview). */
   nationNameMaxZoom: number;
-  /** Minimum zoom at which capital flags remain visible on the map. */
   capitalFlagMinZoom: number;
-  /** Below this zoom (right after city/capital names vanish) every country's capital displays its nation flag. */
   capitalFlagMaxZoom: number;
-  /** Capitals (★) appear from here on. */
   capitalNameMinZoom: number;
-  /** Major cities (Tier 2, legacy 448-map cities) appear from here on. */
   provinceNameMinZoom: number;
-  /** District / sancak names (Tier 3) appear last, only when zoomed in. */
   districtNameMinZoom: number;
 }
 
@@ -107,22 +101,13 @@ export function computeMapUnitScale(zoomK: number): number {
   );
 }
 
-/**
- * Pure zoom-LOD thresholds for army/fleet visibility on the map:
- * - Below `nationNameMaxZoom` (Strategic Country Overview where country names are drawn),
- *   ALL army/fleet badges are hidden so viewing countries from afar stays completely clean.
- * - At regional zoom (`>= nationNameMaxZoom`), player/allied armies and visible war-enemy armies appear.
- * - Neutral foreign armies only appear when zoomed into close province view (`>= provinceNameMinZoom`) AND inside Fog-of-War vision.
- */
+/** Pure zoom-LOD thresholds for army/fleet visibility on the map. */
 export function getArmyVisibilityZoomThresholds(
   labelThresholds: MapLabelThresholds,
   mapMode: MapMode
 ): ArmyVisibilityZoomThresholds {
   if (mapMode === 'MILITARY') {
-    const milMin = Math.max(
-      2.6,
-      Number((labelThresholds.nationNameMaxZoom - 0.35).toFixed(2))
-    );
+    const milMin = Math.max(2.6, Number((labelThresholds.nationNameMaxZoom - 0.35).toFixed(2)));
     return {
       playerArmyMinZoom: milMin,
       enemyBorderArmyMinZoom: milMin,
@@ -133,6 +118,72 @@ export function getArmyVisibilityZoomThresholds(
     playerArmyMinZoom: labelThresholds.nationNameMaxZoom,
     enemyBorderArmyMinZoom: labelThresholds.nationNameMaxZoom,
     foreignArmyMinZoom: labelThresholds.provinceNameMinZoom,
+  };
+}
+
+export interface EffectiveMapZoomVisibility {
+  labelThresholds: MapLabelThresholds;
+  armyThresholds: ArmyVisibilityZoomThresholds;
+  internalBorderMinZoom: number;
+  navyMinZoom: number;
+  navyForeignMinZoom: number;
+}
+
+const clampCustomZoom = (v: number | null | undefined): number | null =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.max(1.2, Math.min(12.0, Number(v.toFixed(2)))) : null;
+
+/** Resolves effective map zoom visibility thresholds combining preset density defaults with user settings. */
+export function resolveEffectiveMapZoomVisibility(
+  density: MapLabelDensityOption,
+  isMobileViewport: boolean,
+  mapMode: MapMode,
+  custom?: MapZoomThresholdsSetting
+): EffectiveMapZoomVisibility {
+  const baseLabels = getMapLabelThresholds(density, isMobileViewport);
+  const customCityMin = clampCustomZoom(custom?.cityNamesMinZoom);
+  const customCountryMax = clampCustomZoom(custom?.countryNamesMaxZoom);
+
+  const capitalNameMinZoom = customCityMin ?? baseLabels.capitalNameMinZoom;
+  const provinceNameMinZoom = customCityMin != null ? Number((customCityMin + 0.6).toFixed(2)) : baseLabels.provinceNameMinZoom;
+  const districtNameMinZoom = customCityMin != null ? Number((customCityMin + 1.4).toFixed(2)) : baseLabels.districtNameMinZoom;
+  const nationNameMaxZoom = customCountryMax ?? baseLabels.nationNameMaxZoom;
+  const capitalFlagMaxZoom = capitalNameMinZoom;
+  const capitalFlagMinZoom =
+    customCountryMax != null
+      ? Math.max(1.0, Math.min(capitalFlagMaxZoom - 0.1, Number((nationNameMaxZoom - 0.55).toFixed(2))))
+      : Math.min(capitalFlagMaxZoom - 0.1, baseLabels.capitalFlagMinZoom);
+
+  const labelThresholds: MapLabelThresholds = {
+    nationNameMaxZoom,
+    capitalFlagMinZoom,
+    capitalFlagMaxZoom,
+    capitalNameMinZoom,
+    provinceNameMinZoom,
+    districtNameMinZoom,
+  };
+
+  const baseArmies = getArmyVisibilityZoomThresholds(labelThresholds, mapMode);
+  const customArmyMin = clampCustomZoom(custom?.armiesMinZoom);
+  const armyThresholds: ArmyVisibilityZoomThresholds =
+    customArmyMin != null
+      ? {
+          playerArmyMinZoom: customArmyMin,
+          enemyBorderArmyMinZoom: customArmyMin,
+          foreignArmyMinZoom: Math.max(customArmyMin, Number((customArmyMin + 0.6).toFixed(2))),
+        }
+      : baseArmies;
+
+  const customBorderMin = clampCustomZoom(custom?.provinceBordersMinZoom);
+  const customNavyMin = clampCustomZoom(custom?.navyMinZoom);
+  return {
+    labelThresholds,
+    armyThresholds,
+    internalBorderMinZoom: customBorderMin ?? armyThresholds.playerArmyMinZoom,
+    navyMinZoom: customNavyMin ?? armyThresholds.playerArmyMinZoom,
+    navyForeignMinZoom:
+      customNavyMin != null
+        ? Math.max(customNavyMin, Number((customNavyMin + 0.6).toFixed(2)))
+        : armyThresholds.foreignArmyMinZoom,
   };
 }
 
@@ -154,48 +205,23 @@ export function computeInternalProvinceBorderAlpha(
   return Number((0.045 + t * 0.135).toFixed(3));
 }
 
-/**
- * Pure zoom-LOD gate for on-map city construction (`BUILD`) and recruitment (`RECRUIT`) badges.
- * Hides production/recruitment icons whenever the map is zoomed out to Strategic Country Overview
- * (`zoomK < nationNameMaxZoom`), keeping the macro world map completely clean.
- */
+/** Pure zoom-LOD gate for on-map city construction (`BUILD`) and recruitment (`RECRUIT`) badges. */
 export function shouldRenderProductionQueueBadge(
   zoomK: number,
   labelThresholds: MapLabelThresholds,
   armyThresholds: ArmyVisibilityZoomThresholds
 ): boolean {
-  const minZoom = Math.max(
-    labelThresholds.nationNameMaxZoom,
-    armyThresholds.playerArmyMinZoom
-  );
-  return zoomK >= minZoom;
+  return zoomK >= Math.max(labelThresholds.nationNameMaxZoom, armyThresholds.playerArmyMinZoom);
 }
 
-/**
- * Pure gate for on-map city building construction badges (`BUILD`):
- * Visible over player cities ONLY while the player is inside the Construction Menu (`showConstructionBadgesOnMap === true`),
- * and hidden immediately upon exiting the Construction Menu so the map stays clean.
- */
-export function shouldRenderConstructionBadgeOnMap(
-  zoomK: number,
-  showConstructionBadgesOnMap: boolean
-): boolean {
-  if (!showConstructionBadgesOnMap) return false;
-  return zoomK >= 0.85;
+/** Pure gate for on-map city building construction badges (`BUILD`). */
+export function shouldRenderConstructionBadgeOnMap(zoomK: number, showConstructionBadgesOnMap: boolean): boolean {
+  return showConstructionBadgesOnMap && zoomK >= 0.85;
 }
 
-/**
- * Pure gate for on-map city unit recruitment badges (`RECRUIT`):
- * Visible over player cities ONLY while the player is inside the Military/Recruitment mode
- * (`showRecruitmentBadgesOnMap === true`), and hidden immediately upon exiting recruitment mode
- * just like Construction mode.
- */
-export function shouldRenderRecruitmentBadgeOnMap(
-  zoomK: number,
-  showRecruitmentBadgesOnMap: boolean
-): boolean {
-  if (!showRecruitmentBadgesOnMap) return false;
-  return zoomK >= 0.85;
+/** Pure gate for on-map city unit recruitment badges (`RECRUIT`). */
+export function shouldRenderRecruitmentBadgeOnMap(zoomK: number, showRecruitmentBadgesOnMap: boolean): boolean {
+  return showRecruitmentBadgesOnMap && zoomK >= 0.85;
 }
 
 /**

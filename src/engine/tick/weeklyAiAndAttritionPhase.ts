@@ -11,8 +11,8 @@ import {
 } from '../seasonSupplyAndAiProfile';
 import { evaluateActiveStraits } from '../straitsAndTradeEngine';
 import { runWeeklyStrategySystemsPass } from './weeklyStrategySystemsPass';
+import { applyAiNationalInvestments } from '../ai/aiNationalInvestments';
 import {
-  applyAiNationalInvestments,
   computeCivilizationLegacyModifiers,
   computeNationCrimeProfile,
   computeNationLegacyBreakdown,
@@ -42,6 +42,7 @@ import { mergeProvinceArmiesInPlace } from '../core/separateArmiesHelpers';
 import { isSimpleAiStack } from '../ai/armyConsolidation';
 import {
   applyAiPopulationInvestments,
+  applyAiProvinceEconomyInvestments,
   rebalanceAiPeacetimeBudget,
 } from '../ai/aiInvestmentPriority';
 import { applyAiLoanDecision, decideAiLoanAction } from '../ai/aiLoanBehaviour';
@@ -470,6 +471,21 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
     ctx.territoriesCloned = true;
   }
 
+  // AI Haftalık Eyalet Ekonomisi Yatırımı — oyuncunun toplu ekonomi kalkınmasıyla AI rekabetini korur.
+  const aiEconomyInvestments = applyAiProvinceEconomyInvestments({
+    nations: ctx.nextNations,
+    territories: ctx.nextTerritories,
+    humanNationIds: ctx.humanNationIdSet,
+    atWarByNation: warNationIds,
+    ownedByOwner: aiOwnedByOwner,
+  });
+  if (aiEconomyInvestments.changed) {
+    ctx.nextNations = aiEconomyInvestments.nations;
+    ctx.nationsCloned = true;
+    ctx.nextTerritories = aiEconomyInvestments.territories;
+    ctx.territoriesCloned = true;
+  }
+
   // Consolidate ordinary AI stacks already stranded together, without touching human,
   // combat, recovery, donated, or named armies. No soldiers are discarded.
   const battleIds = new Set(ctx.nextBattles.map((battle) => battle.territoryId));
@@ -596,36 +612,17 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
 
   // Bi-Weekly Dead Alliance Pruning & Anti-Hegemon Coalition Formation (Every 14 Days)
   if (nextTick % 14 === 0) {
-    const pruneRes = pruneDeadAlliances({
-      nations: ctx.nextNations,
-      territories: ctx.nextTerritories,
-      relations: ctx.nextRelations,
-      wars: ctx.nextWars,
-    });
-    if (pruneRes.prunedCount > 0) {
-      ctx.nextRelations = pruneRes.updatedRelations;
-    }
+    const pruneRes = pruneDeadAlliances({ nations: ctx.nextNations, territories: ctx.nextTerritories, relations: ctx.nextRelations, wars: ctx.nextWars });
+    if (pruneRes.prunedCount > 0) ctx.nextRelations = pruneRes.updatedRelations;
 
-    const coalRes = evaluateAntiHegemonCoalitions({
-      nations: ctx.nextNations,
-      territories: ctx.nextTerritories,
-      relations: ctx.nextRelations,
-      wars: ctx.nextWars,
-      playerNationId,
-    });
+    const coalRes = evaluateAntiHegemonCoalitions({ nations: ctx.nextNations, territories: ctx.nextTerritories, relations: ctx.nextRelations, wars: ctx.nextWars, playerNationId });
     if (coalRes.formedCoalitions.length > 0) {
       ctx.nextRelations = coalRes.updatedRelations;
       for (const coal of coalRes.formedCoalitions) {
         const membersStr = coal.memberNames.join(', ');
-        ctx.appendNews(
-          `Koalisyon Paktı: ${coal.hegemonName} Karşıtı İttifak`,
-          `${membersStr} devletleri, ${coal.hegemonName} devletinin yüksek agresif genişlemesine karşı ortak savunma koalisyonu imzaladı!`,
-          'COALITION'
-        );
+        ctx.appendNews(`Koalisyon Paktı: ${coal.hegemonName} Karşıtı İttifak`, `${membersStr} devletleri, ${coal.hegemonName} devletinin yüksek agresif genişlemesine karşı ortak savunma koalisyonu imzaladı!`, 'COALITION');
         if (coal.isAgainstPlayer) {
-          ctx.toasts.push(
-            `KOALİSYON PAKTI! Yüksek agresif genişlememiz nedeniyle ${membersStr} bize karşı ortak savunma koalisyonu kurdu!`
-          );
+          ctx.toasts.push(`KOALİSYON PAKTI! Yüksek agresif genişlememiz nedeniyle ${membersStr} bize karşı ortak savunma koalisyonu kurdu!`);
         }
       }
     }

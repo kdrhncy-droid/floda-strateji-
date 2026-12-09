@@ -525,10 +525,10 @@ export function normalizeInitialScenarioDiplomacy(params: {
 
     const isVassalPair =
       natA.vassalOf === natB.id || natB.vassalOf === natA.id;
-    const quotaA = quotasById.get(natA.id)?.maxAlliances ?? 2;
-    const quotaB = quotasById.get(natB.id)?.maxAlliances ?? 2;
-    const tradeQuotaA = quotasById.get(natA.id)?.maxTradePacts ?? 4;
-    const tradeQuotaB = quotasById.get(natB.id)?.maxTradePacts ?? 4;
+    const quotaA = quotasById.get(natA.id)?.maxAlliances ?? 1;
+    const quotaB = quotasById.get(natB.id)?.maxAlliances ?? 1;
+    const tradeQuotaA = quotasById.get(natA.id)?.maxTradePacts ?? 3;
+    const tradeQuotaB = quotasById.get(natB.id)?.maxTradePacts ?? 3;
 
     let keepAllied = Boolean(rel.isAllied || rel.allianceType);
     let keepAllianceType = rel.allianceType ?? (keepAllied ? 'DEFENSIVE' : null);

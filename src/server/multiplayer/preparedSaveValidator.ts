@@ -445,6 +445,12 @@ export function validateAndPrepareOnlineSave(
         0,
         20
       ),
+      constructionOfficeTier: clampNum(
+        c.constructionOfficeTier ?? baseNat.constructionOfficeTier ?? 0,
+        baseNat.constructionOfficeTier ?? 0,
+        0,
+        5
+      ),
       lastNuclearStrikeTick:
         typeof c.lastNuclearStrikeTick === 'number' &&
         Number.isFinite(c.lastNuclearStrikeTick)

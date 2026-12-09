@@ -18,13 +18,11 @@ import {
   buildClassifiedBorderPaths,
   ClassifiedBorderMap,
 } from '../map/borderClassifier';
-import { buildWarEnemySet } from '../map/labels/mapLabelPolicy';
+import { buildWarEnemySet, resolveEffectiveMapZoomVisibility } from '../map/labels/mapLabelPolicy';
 import { hasVisibleCombatEffects, renderCombatEffectsLayer } from '../map/combatEffectsRenderer';
 import {
   computeNationCapitalFlagLayouts,
   computeNationRealmLabelLayouts,
-  getArmyVisibilityZoomThresholds,
-  getMapLabelThresholds,
   NationCapitalFlagLayout,
   NationRealmLabelLayout,
   renderCachedNationCapitalFlags,
@@ -44,7 +42,7 @@ import {
   renderNavalFleetsLayer,
 } from '../map/navalFleetsRenderer';
 import {
-  isSnowfallSeasonActive,
+  hasViewportSnowPixels,
   renderFallingSnowOverlay,
 } from '../map/snowEffectRenderer';
 import {
@@ -104,6 +102,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
   mapMode,
   mapLabelDensity = 'BALANCED',
   mapLabelScale = 'NORMAL',
+  mapZoomVisibility,
   borderThickness = 'NORMAL',
   graphicsQuality = 'HIGH',
   smoothArmyAnimations = true,
@@ -360,13 +359,17 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     const { dimsKey, projection, projectedCentroids, cache } = resolveMapGeometry({
       width, height, features, territories, projectionCacheRef, geometryCacheRef, centroidCacheRef,
     });
-    const labelThresholds = getMapLabelThresholds(
-      mapLabelDensity,
-      isMobileViewport
-    );
-    const frameArmyThresholds = getArmyVisibilityZoomThresholds(
+    const {
       labelThresholds,
-      mapMode
+      armyThresholds: frameArmyThresholds,
+      internalBorderMinZoom,
+      navyMinZoom,
+      navyForeignMinZoom,
+    } = resolveEffectiveMapZoomVisibility(
+      mapLabelDensity,
+      isMobileViewport,
+      mapMode,
+      mapZoomVisibility
     );
     const weatherMonth = getCalendarMonthForTick(tick, gameMode);
     const visualHash = computeBaseLayerVisualHash({
@@ -471,6 +474,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         mapLabelDensity,
         mapLabelScale,
         timelapseMode,
+        internalBorderMinZoom,
       };
 
       const prevAtlasDeps = worldAtlasDepsRef.current;
@@ -518,7 +522,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
             tick,
             gameMode,
             lodZoomK: 1.15,
-            internalBorderMinZoom: frameArmyThresholds.playerArmyMinZoom,
+            internalBorderMinZoom,
           });
           atlasCtx.restore();
 
@@ -641,7 +645,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       seasonalSnowEnabled,
       borderGlowEnabled,
       weatherMonth,
-      internalBorderMinZoom: frameArmyThresholds.playerArmyMinZoom,
+      internalBorderMinZoom,
     };
     const canReuseBaseCanvas = canReuseBaseCanvasCache(
       prevDeps,
@@ -715,7 +719,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
           borderGlowEnabled,
           tick,
           gameMode,
-          internalBorderMinZoom: frameArmyThresholds.playerArmyMinZoom,
+          internalBorderMinZoom,
         });
 
         baseCtx.restore();
@@ -736,7 +740,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
           seasonalSnowEnabled,
           borderGlowEnabled,
           weatherMonth,
-          internalBorderMinZoom: frameArmyThresholds.playerArmyMinZoom,
+          internalBorderMinZoom,
         };
         baseBuildCountRef.current += 1;
         lastBaseBgRebuildMsRef.current = nowMs;
@@ -793,6 +797,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         mapMode,
         mapLabelDensity,
         mapLabelScaleMultiplier: getMapLabelScaleMultiplier(mapLabelScale),
+        mapZoomVisibility,
         playerNationId,
         selectedTerritoryId,
         selectedArmyStackId,
@@ -854,6 +859,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
           ctx, width, height, transform: frameTransform,
           layouts: capitalFlagLayoutCacheRef.current.layouts,
           mapLabelDensity, mapLabelScaleMultiplier: mapLabelScaleMult, isMobileViewport,
+          labelThresholdsOverride: labelThresholds,
         });
       }
 
@@ -863,6 +869,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
           layouts: nationLabelLayoutCacheRef.current.layouts,
           wars, playerNationId, warEnemySet, mapLabelDensity,
           mapLabelScaleMultiplier: mapLabelScaleMult, isMobileViewport,
+          labelThresholdsOverride: labelThresholds,
         });
       }
 
@@ -884,8 +891,8 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       renderSeaArmiesLayer({
         ctx, width, height, transform: frameTransform, seaArmies, territories, nations, relations,
         wars, projection, playerNationId, selectedSeaArmyId, fogOfWarEnabled, visibleTerritoryIds,
-        minArmyZoom: frameArmyThresholds.playerArmyMinZoom,
-        foreignArmyMinZoom: frameArmyThresholds.foreignArmyMinZoom, theaterContext,
+        minArmyZoom: navyMinZoom,
+        foreignArmyMinZoom: navyForeignMinZoom, theaterContext,
       });
 
       // 2b2. True Warship NavalFleets & prolonged ActiveNavalBattles
@@ -894,8 +901,8 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
           ctx, width, height, transform: frameTransform, navalFleets, navalBattles, territories,
           nations, wars, projection, playerNationId, selectedNavalFleetId, navalFleetOrderSourceId,
           fogOfWarEnabled, visibleTerritoryIds,
-          minPlayerZoom: frameArmyThresholds.playerArmyMinZoom,
-          minForeignZoom: frameArmyThresholds.foreignArmyMinZoom,
+          minPlayerZoom: navyMinZoom,
+          minForeignZoom: navyForeignMinZoom,
           nowMs: frameNowMs, theaterContext,
           onAssetReady: () => setViewportRevision((v) => v + 1),
         });
@@ -996,8 +1003,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       speed > 0 &&
       speed < 5 &&
       (mapMode === 'POLITICAL' || mapMode === 'WEATHER') &&
-      transform.k <= 7.5 &&
-      isSnowfallSeasonActive(tick, gameMode);
+      hasViewportSnowPixels({ width, height, transform, projection, tick, gameMode });
 
     const hasActiveCombatVfx = speed > 0 && hasVisibleCombatEffects({
       transformK: transform.k, minCombatZoom: frameArmyThresholds.playerArmyMinZoom,
@@ -1036,6 +1042,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     graphicsQuality,
     mapLabelDensity,
     mapLabelScale,
+    mapZoomVisibility,
     mapMode,
     movements,
     nations,

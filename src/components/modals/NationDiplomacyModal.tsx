@@ -116,6 +116,7 @@ interface NationDiplomacyModalProps {
   onInvestInLogisticsMobilization?: () => void;
   onInvestInCapitalDevelopment?: () => void;
   onInvestInJusticePalace?: () => void;
+  onInvestInConstructionOffice?: () => void;
   onOpenLegacyModal?: () => void;
   onFormCivilization?: (civId: string) => void;
   onShowFormableOnMap?: (
@@ -197,6 +198,7 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
   onInvestInLogisticsMobilization,
   onInvestInCapitalDevelopment,
   onInvestInJusticePalace,
+  onInvestInConstructionOffice,
   onOpenLegacyModal,
   onFormCivilization,
   onShowFormableOnMap,
@@ -842,6 +844,9 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
                 }
                 onInvestInJusticePalace={
                   isPlayerNation ? onInvestInJusticePalace : undefined
+                }
+                onInvestInConstructionOffice={
+                  isPlayerNation ? onInvestInConstructionOffice : undefined
                 }
                 onOpenLegacyModal={
                   isPlayerNation ? onOpenLegacyModal : undefined

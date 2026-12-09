@@ -259,18 +259,6 @@ export const WorldEventToastStack: React.FC<WorldEventToastStackProps> = ({
         </div>
       )}
 
-      {recentMessages.length > 0 && (
-        <button
-          type="button"
-          data-testid="recent-action-messages-button"
-          aria-expanded={historyOpen}
-          onClick={() => setHistoryOpen((open) => !open)}
-          className="pointer-events-auto min-h-9 rounded-lg border border-[#caa15a]/45 bg-[#17120e]/95 px-2.5 text-[11px] font-bold text-[#f2dfb8] shadow-lg flex items-center gap-1.5"
-        >
-          <Bell className="w-3.5 h-3.5" /> Son bildirimler
-        </button>
-      )}
-
       {historyOpen && recentMessages.length > 0 && (
         <section
           role="dialog"

@@ -1,5 +1,9 @@
 import type { BudgetAllocation, Nation, Territory } from '../../types/game';
-import { computeInvestInProvinceManpowerCost, getNationLegacyPoints } from '../civilizationLegacyEngine';
+import {
+  computeInvestInProvinceEconomyCost,
+  computeInvestInProvinceManpowerCost,
+  getNationLegacyPoints,
+} from '../civilizationLegacyEngine';
 
 /**
  * AI harcama önceliği: ordu mu, kalkınma mı?
@@ -223,6 +227,111 @@ export function applyAiPopulationInvestments(params: {
       nextNations = {
         ...nextNations,
         [nationId]: { ...nation, treasury: Math.max(0, treasury) },
+      };
+    }
+  }
+
+  return { nations: nextNations, territories: nextTerritories, investedCount, changed };
+}
+
+/** Ülke başına haftada en fazla bu kadar eyalet ekonomisi yatırımı yapılır. */
+export const AI_PROVINCE_ECONOMY_INVESTMENTS_PER_WEEK = 2;
+
+/**
+ * Haftalık AI eyalet ekonomisi (`economyInvested`) yatırımı.
+ * Barışta hazinesi rezervin üstünde ve medeniyet mirası yeterli olan devletler,
+ * oyuncunun toplu ekonomi yatırımıyla rekabet edebilmek için en yüksek verimli eyaletlerini kademeli olarak geliştirir.
+ */
+export function applyAiProvinceEconomyInvestments(params: {
+  nations: Record<string, Nation>;
+  territories: Record<string, Territory>;
+  humanNationIds: Set<string>;
+  atWarByNation: Set<string>;
+  ownedByOwner?: Record<string, Territory[]>;
+}): AiPopulationInvestmentResult {
+  const { nations, territories, humanNationIds, atWarByNation } = params;
+  let nextNations = nations;
+  let nextTerritories = territories;
+  let changed = false;
+  let investedCount = 0;
+
+  const ownedByOwner: Record<string, Territory[]> =
+    params.ownedByOwner ??
+    Object.values(territories).reduce<Record<string, Territory[]>>((acc, territory) => {
+      if (!territory || !territory.ownerId || territory.isOccupied) return acc;
+      (acc[territory.ownerId] ||= []).push(territory);
+      return acc;
+    }, {});
+
+  const nationIds = Object.keys(nations).sort();
+
+  for (const nationId of nationIds) {
+    const nation = nextNations[nationId] ?? nations[nationId];
+    if (!nation || nation.isEliminated || humanNationIds.has(nationId)) continue;
+    if (atWarByNation.has(nationId)) continue;
+
+    let legacy = getNationLegacyPoints(nation);
+    if (legacy < 16) continue;
+
+    const owned = (ownedByOwner[nationId] || []).filter(
+      (territory) => !territory.isOccupied && !territory.rebelHeld && !territory.siege
+    );
+    if (owned.length === 0) continue;
+
+    const reserve = computeAiArmySpendReserve({
+      treasury: nation.treasury,
+      provinceCount: owned.length,
+      atWar: false,
+      aiPersonality: nation.aiPersonality,
+    });
+    let treasury = nation.treasury;
+    const maxSteps =
+      nation.aiPersonality === 'MERCHANT' ? AI_PROVINCE_ECONOMY_INVESTMENTS_PER_WEEK : 1;
+
+    const candidates = [...owned]
+      .map((territory) => {
+        const liveT = nextTerritories[territory.id] ?? territory;
+        return {
+          territory: liveT,
+          info: computeInvestInProvinceEconomyCost(liveT, nation),
+        };
+      })
+      .filter((c) => c.info.currentInvested < c.info.maxCap)
+      .sort(
+        (a, b) =>
+          (b.territory.isCapital ? 1 : 0) - (a.territory.isCapital ? 1 : 0) ||
+          a.info.currentInvested - b.info.currentInvested ||
+          (b.territory.baseGdp || 0) - (a.territory.baseGdp || 0) ||
+          a.territory.id.localeCompare(b.territory.id)
+      )
+      .slice(0, maxSteps);
+
+    let spentGold = 0;
+    let spentLegacy = 0;
+    for (const candidate of candidates) {
+      if (treasury - reserve < candidate.info.goldCost) continue;
+      if (legacy < candidate.info.legacyCost) continue;
+      treasury -= candidate.info.goldCost;
+      legacy = Number((legacy - candidate.info.legacyCost).toFixed(2));
+      spentGold += candidate.info.goldCost;
+      spentLegacy += candidate.info.legacyCost;
+      changed = true;
+      investedCount += 1;
+      const target = nextTerritories[candidate.territory.id] ?? candidate.territory;
+      nextTerritories = {
+        ...nextTerritories,
+        [target.id]: { ...target, economyInvested: candidate.info.currentInvested + 1 },
+      };
+    }
+
+    if (spentGold > 0 || spentLegacy > 0) {
+      nextNations = {
+        ...nextNations,
+        [nationId]: {
+          ...nation,
+          treasury: Math.max(0, Math.round(treasury)),
+          legacyPoints: Math.max(0, legacy),
+        },
       };
     }
   }

@@ -6,7 +6,10 @@ import { DENSE_3000_EUROPE_SEEDS } from './dense3000/europeAndMedSeeds';
 import { DENSE_3000_EURASIA_SEEDS } from './dense3000/eurasiaAndMenaSeeds';
 import { DENSE_3000_AMERICAS_AFRICA_SEEDS } from './dense3000/americasAfricaOceaniaSeeds';
 import type { ProvinceSubSeed } from './core/provinceSeedTypes';
-import { dropTinyDetachedSlivers } from './subdivisionSliverGuard';
+import {
+  dropTinyDetachedSlivers,
+  organicizeCountrySubdivisionRings,
+} from './subdivisionSliverGuard';
 
 export type { ProvinceSubSeed } from './core/provinceSeedTypes';
 
@@ -1569,7 +1572,7 @@ export function subdivideCountryGeometry(
   const neighborOrder = new Int32Array(Math.max(0, n - 1));
   const neighborDistSq = new Float64Array(Math.max(0, n - 1));
 
-  return snappedSeeds.map((seedI, i) => {
+  const rawCells = snappedSeeds.map((seedI, i) => {
     let currentRings = activeOuterRings.map((r) => [...r]);
     let bbox = baseBBox;
 
@@ -1649,21 +1652,28 @@ export function subdivideCountryGeometry(
         .filter((r): r is Position[] => Boolean(r))
     );
 
+    return { seedI, normalizedRings };
+  });
+
+  const organicRingGroups = organicizeCountrySubdivisionRings(
+    rawCells.map((c) => c.normalizedRings)
+  );
+
+  return rawCells.map((cell, idx) => {
+    const rings = organicRingGroups[idx] || cell.normalizedRings;
     const clippedGeom: Geometry =
-      normalizedRings.length === 1
-        ? { type: 'Polygon', coordinates: [normalizedRings[0]] }
+      rings.length === 1
+        ? { type: 'Polygon', coordinates: [rings[0]] }
         : {
             type: 'MultiPolygon',
-            coordinates: normalizedRings.map((r) => [r]),
+            coordinates: rings.map((r) => [r]),
           };
-
     const fallbackGeom =
-      normalizedRings.length > 0
+      rings.length > 0
         ? clippedGeom
-        : buildFallbackCell(activeOuterRings, seedI) ?? safeBaseGeometry;
-
+        : buildFallbackCell(activeOuterRings, cell.seedI) ?? safeBaseGeometry;
     return {
-      seed: seedI,
+      seed: cell.seedI,
       geometry: fallbackGeom,
     };
   });

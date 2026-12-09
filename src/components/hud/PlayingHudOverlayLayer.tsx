@@ -308,6 +308,13 @@ export function PlayingHudOverlayLayer({
           !inspectedNationId &&
           !activeWarModalId
         }
+        hasActiveWar={wars.some(
+          (w) =>
+            w.attackerId === playerNationId ||
+            w.defenderId === playerNationId ||
+            w.attackers.includes(playerNationId) ||
+            w.defenders.includes(playerNationId)
+        )}
         summary={parchmentAlertSummary}
         playerNation={playerNation}
         playerNationId={playerNationId}

@@ -236,10 +236,6 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
         )
       )
     : 0;
-  const unspentAdvPoints = Math.max(
-    0,
-    Math.floor(playerNation.techAdvantagePoints ?? 0)
-  );
   const missingAdvisorCount = ADVISOR_SLOTS.filter(
     (slot) => !playerNation.advisors?.[slot]
   ).length;
@@ -281,7 +277,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
     `aoh3-stat ${activeTab === tab ? 'is-active' : ''}`;
 
   return (
-    <header className="hud-header aoh3-topbar hud-surface px-2 sm:px-3 py-1.5 sm:py-0 sm:h-14 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 z-30 shrink-0">
+    <header className="hud-header aoh3-topbar hud-surface px-2 sm:px-3 py-1.5 sm:py-0 sm:h-14 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 z-[50] shrink-0">
       <div className="flex items-center justify-between gap-2 w-full sm:contents">
         {/* Imperial flag plate + clickable star rank & territory counter */}
         <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 order-1">
@@ -562,25 +558,15 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
           )} · Maksimum Araştırma Dengesi: ${playerEconomy.maxMonthlyResearchCap.toFixed(
             1
           )}/${t('common.monthShort')}`}
-          className={`${cellClass('GOVERNMENT')} ${
-            unspentAdvPoints > 0 ? 'ring-1 ring-amber-400/60 bg-amber-500/10' : ''
-          }`}
+          className={cellClass('GOVERNMENT')}
         >
           <HudResourceEmblem
             src={HUD_EMBLEM_URLS.tech}
             fallback={<FlaskConical className="aoh3-stat-icon" />}
           />
           <span className="aoh3-stat-body">
-            <span className="aoh3-stat-value inline-flex items-center gap-1">
-              <span>{playerNation.activeResearch ? `%${researchPct}` : '%0'}</span>
-              {unspentAdvPoints > 0 && (
-                <span
-                  data-testid="hud-research-advantage-badge"
-                  className="px-1 py-0 rounded bg-amber-400 text-[#14100c] text-[9px] font-mono-num font-extrabold leading-tight shrink-0"
-                >
-                  +{unspentAdvPoints}
-                </span>
-              )}
+            <span className="aoh3-stat-value">
+              {playerNation.activeResearch ? `%${researchPct}` : '%0'}
             </span>
             <span
               data-testid="hud-research-monthly-rate"

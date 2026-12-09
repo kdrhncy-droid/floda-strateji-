@@ -4,19 +4,13 @@
  * Kept dependency-free so ocean, terrain, and snow renderers share it without circular imports.
  */
 
-let cachedWorldLandMask: {
-  key: string;
-  canvas: HTMLCanvasElement;
-  minX: number;
-  minY: number;
-  spanW: number;
-  spanH: number;
-} | null = null;
+const MAX_LAND_MASK_ENTRIES = 4;
+const worldLandMaskCache = new Map<string, HTMLCanvasElement>();
 
 /**
- * Builds and caches a crisp offscreen alpha mask of all land polygons once per viewport dimension.
- * Drawing individual simple province polygons avoids Skia/GPU sweep-line stalls caused by
- * clipping against a single 3,153-polygon Path2D union with thousands of shared co-linear edges.
+ * Builds and caches crisp offscreen alpha masks of all land polygons per resolution.
+ * Uses CPU-backed 2D rasterization + multi-entry cache so terrain (960x480) and snow (480x240)
+ * masks never evict each other or stall GPU Skia pipelines.
  */
 export function getOrBuildWorldLandMaskCanvas(params: {
   dimsKey: string;
@@ -32,13 +26,13 @@ export function getOrBuildWorldLandMaskCanvas(params: {
   const { dimsKey, minX, minY, spanW, spanH, paths, texW = 960, texH = 480 } =
     params;
   const maskKey = `${dimsKey}|${minX.toFixed(1)},${minY.toFixed(1)},${spanW.toFixed(1)},${spanH.toFixed(1)}|${texW}x${texH}`;
-  if (cachedWorldLandMask && cachedWorldLandMask.key === maskKey) {
-    return cachedWorldLandMask.canvas;
-  }
+  const cached = worldLandMaskCache.get(maskKey);
+  if (cached) return cached;
+
   const maskCanvas = document.createElement('canvas');
   maskCanvas.width = texW;
   maskCanvas.height = texH;
-  const mCtx = maskCanvas.getContext('2d');
+  const mCtx = maskCanvas.getContext('2d', { willReadFrequently: true });
   if (!mCtx) return null;
   mCtx.save();
   mCtx.scale(texW / spanW, texH / spanH);
@@ -49,14 +43,12 @@ export function getOrBuildWorldLandMaskCanvas(params: {
     if (p) mCtx.fill(p);
   }
   mCtx.restore();
-  cachedWorldLandMask = {
-    key: maskKey,
-    canvas: maskCanvas,
-    minX,
-    minY,
-    spanW,
-    spanH,
-  };
+
+  if (worldLandMaskCache.size >= MAX_LAND_MASK_ENTRIES) {
+    const oldest = worldLandMaskCache.keys().next().value;
+    if (oldest !== undefined) worldLandMaskCache.delete(oldest);
+  }
+  worldLandMaskCache.set(maskKey, maskCanvas);
   return maskCanvas;
 }
 

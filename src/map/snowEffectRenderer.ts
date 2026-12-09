@@ -7,9 +7,12 @@ import { GraphicsQualityOption } from '../engine/gameSettings';
 import { GameModeId, Territory } from '../types/game';
 import { getOrBuildWorldLandMaskCanvas } from './worldLandMaskCache';
 import {
+  buildProjectionInverseLut,
   fbm4,
   isHotAridZone,
   MountainChainDef,
+  resolveGeoWithLut,
+  ridgedFbm,
   sampleMountainElevation,
   WORLD_MOUNTAIN_CHAINS,
 } from './terrainElevationField';
@@ -30,19 +33,11 @@ interface SnowflakeSeed {
   layer: 0 | 1 | 2;
 }
 
-/**
- * Kar örtüsünün tepe saydamlığı.
- *
- * v1.7.7 öncesi 0.88 idi: ülke renklerini ve sınır çizgilerini tamamen yıkayıp haritayı
- * "süt/beyaz sis" gibi gösteriyordu (bkz. artifacts/shots). Doku + tanecikle birlikte
- * ortalama ~0.40 kalacak şekilde düşürüldü.
- */
-export const SNOW_BLANKET_MAX_ALPHA = 0.46;
-/** Dağ yarıklarında (kaya gölgesi) izin verilen en yüksek saydamlık. */
-export const SNOW_CREVICE_MAX_ALPHA = 0.5;
-/** Kar sınırının keskinliği: düşük yoğunluk kaybolur, yüksek yoğunluk doygunlaşır. */
-export const SNOW_EDGE_LOW = 0.16;
-export const SNOW_EDGE_HIGH = 0.72;
+/** Kar örtüsü, kaya gölgesi ve kar sınırı sabitleri. */
+export const SNOW_BLANKET_MAX_ALPHA = 0.84;
+export const SNOW_CREVICE_MAX_ALPHA = 0.56;
+export const SNOW_EDGE_LOW = 0.14;
+export const SNOW_EDGE_HIGH = 0.66;
 
 const FLAKE_POOL_SIZE = 78;
 let cachedFlakeSeeds: SnowflakeSeed[] | null = null;
@@ -149,9 +144,9 @@ function getOrBuildSnowReliefLayer(
   const spanW = Math.max(1, maxX - minX);
   const spanH = Math.max(1, maxY - minY);
 
-  // 480x240 bilinear-smoothed topographic snow blanket (4x faster month switches, zero main-thread stutter)
-  const texW = 480;
-  const texH = 240;
+  // 2048x1024 crisp snow blanket aligned with high-res ridged mountain spines
+  const texW = 2048;
+  const texH = 1024;
   const canvas = document.createElement('canvas');
   canvas.width = texW;
   canvas.height = texH;
@@ -164,21 +159,17 @@ function getOrBuildSnowReliefLayer(
   // First pass: compute height/snow scalar grid for crisp NW-to-SE 3D ridge shading
   const snowField = new Float32Array(texW * texH);
   const ridgeField = new Float32Array(texW * texH);
-  // Tanecik (grain) alanı: düz beyaz örtü yerine kum/tanecik dokusu için yüksek frekanslı gürültü.
   const grainField = new Float32Array(texW * texH);
 
+  const lut = buildProjectionInverseLut(texW, texH, minX, minY, spanW, spanH, projection.invert);
+
   for (let py = 0; py < texH; py++) {
-    const wy = minY + ((py + 0.5) / texH) * spanH;
     for (let px = 0; px < texW; px++) {
       const idx = py * texW + px;
-      const wx = minX + ((px + 0.5) / texW) * spanW;
-      const geo = projection.invert?.([wx, wy]);
-      if (!geo || !Number.isFinite(geo[0]) || !Number.isFinite(geo[1])) {
-        continue;
-      }
+      const geo = resolveGeoWithLut(px, py, texW, texH, minX, minY, spanW, spanH, lut, projection.invert);
+      if (!geo) continue;
       const lon = geo[0];
       const lat = geo[1];
-      if (Math.abs(lon) > 180.1 || Math.abs(lat) > 89.5) continue;
       if (isHotAridZone(lon, lat)) continue;
 
       const absLat = Math.abs(lat);
@@ -196,45 +187,46 @@ function getOrBuildSnowReliefLayer(
       const mtn = sampleMountainElevation(lon, lat);
       if (absLat < 26.5 && mtn < 0.35) continue;
 
-      // Multi-scale FBM organic snow drift & alpine ridge crags
+      // Silky-smooth Nyquist-safe braided ridge snow spines synced with terrainMountainRenderer
       const nMacro = fbm4(lon * 0.16 + 11.3, lat * 0.22 - 4.7);
-      const nMicro = fbm4(lon * 0.68 - 3.1, lat * 0.82 + 9.4);
-      grainField[idx] = fbm4(lon * 2.35 + 7.1, lat * 2.9 - 2.3);
-      const cragRidge = mtn * (0.62 + nMicro * 0.68);
+      const nMicro = fbm4(lon * 0.42 - 3.1, lat * 0.52 + 9.4);
+      grainField[idx] = fbm4(lon * 0.55 + 7.1, lat * 0.64 - 2.3);
+      let cragRidge = 0;
+      if (mtn > 0.16) {
+        const wLon = lon + (fbm4(lon * 0.24 + 3.1, lat * 0.28 - 1.7) - 0.5) * 0.85;
+        const wLat = lat + (fbm4(lon * 0.26 - 5.4, lat * 0.24 + 4.2) - 0.5) * 0.7;
+        const r1 = ridgedFbm(wLon * 0.48, wLat * 0.56, 3);
+        const r2 = ridgedFbm(wLon * 0.85 + 7.4, wLat * 0.95 - 3.1, 1);
+        cragRidge = mtn * (0.18 + (r1 * 0.75 + r2 * 0.25) * 1.14);
+      }
       ridgeField[idx] = cragRidge;
 
-      // Latitude winter blanket (strong in Scandinavia/Russia/Canada, feathered southward)
+      // Continental winter blanket: bright Russia/Scandinavia/East Europe, clean West/Central Europe
+      const maritimeShift = isNorth && lon > -14 && lon < 26 ? Math.max(0, (24 - lon) * 0.44) : 0;
       let latCover = 0;
       if (isPeak) {
-        const startLat = 41.5 - nMacro * 6.5;
-        if (absLat > startLat) {
-          latCover = Math.min(1, (absLat - startLat) / 16.5);
-        }
+        const startLat = 47.0 + maritimeShift - nMacro * 4.8;
+        if (absLat > startLat) latCover = Math.min(1, (absLat - startLat) / 10.5);
       } else if (isShoulder) {
-        const startLat = 50.5 - nMacro * 5.0;
-        if (absLat > startLat) {
-          latCover = Math.min(0.78, ((absLat - startLat) / 17.0) * 0.78);
-        }
+        const startLat = 54.0 + maritimeShift * 0.7 - nMacro * 4.0;
+        if (absLat > startLat) latCover = Math.min(0.84, ((absLat - startLat) / 12.5) * 0.84);
       } else if (isPermanentGlacier) {
-        latCover = Math.min(0.85, (absLat - 68) / 12);
+        latCover = Math.min(0.92, (absLat - 68) / 11);
       }
 
-      // Mountain winter snowline (covers Anatolia, Persia, Alps, Balkans, Caucasus, Rockies, Himalayas!)
-      const mtnSeason = isPeak ? 1.0 : isShoulder ? 0.62 : 0.32;
-      const mtnSnow =
-        absLat >= 25.5
-          ? Math.max(0, (cragRidge - 0.17) * 1.48 * mtnSeason)
-          : 0;
+      // Crisp mountain spine frost (clean North Africa, refined southern Zagros, bright Alps/Balkans/Anatolia/Caucasus)
+      const isNorthAfrica = lat >= 25 && lat <= 36.8 && lon >= -12 && lon <= 16;
+      const mtnFloor = absLat < 35.5 ? 0.56 : 0.44;
+      const mtnSeason = isPeak ? 1.15 : isShoulder ? 0.68 : 0.34;
+      const mtnSnow = !isNorthAfrica && absLat >= 27.5 ? Math.max(0, (cragRidge - mtnFloor) * 2.15 * mtnSeason) : 0;
 
-      // Mottled organic edge breakup so snow blends naturally into each country's green/blue/red fill
-      const combined = Math.max(latCover * (0.76 + nMicro * 0.34), mtnSnow);
-      const thresholded =
-        combined <= 0.12 ? 0 : Math.min(1, (combined - 0.12) / 0.72);
+      const combined = Math.max(latCover * (0.86 + nMicro * 0.2), mtnSnow);
+      const thresholded = combined <= 0.12 ? 0 : Math.min(1, (combined - 0.12) / 0.56);
       snowField[idx] = thresholded;
     }
   }
 
-  // Second pass: shade crisp chalk-white snow & dark slate mountain crevices (AoH3 topographic look)
+  // Second pass: luminous alabaster-white snow & sculpted alpine ridge contrast (AoH3 look)
   for (let py = 0; py < texH; py++) {
     const pyUp = Math.max(0, py - 1);
     const pyDn = Math.min(texH - 1, py + 1);
@@ -248,29 +240,28 @@ function getOrBuildSnowReliefLayer(
       const rHere = ridgeField[idx];
       const dX = ridgeField[py * texW + pxRt] - ridgeField[py * texW + pxLt];
       const dY = ridgeField[pyDn * texW + px] - ridgeField[pyUp * texW + px];
-      // NW sunlight vector: negative slope = sunlit snowy peak, positive slope = rocky shadow crevice
-      const slopeShade = -(dX * 2.6 + dY * 2.9);
+      const slopeShade = -(dX * 2.8 + dY * 3.1);
 
       const p4 = idx * 4;
-      // Keskin kar sınırı: 0.16 altı tamamen şeffaf, 0.72 üstü tam yoğun.
       const crisp = Math.min(1, Math.max(0, (s - SNOW_EDGE_LOW) / (SNOW_EDGE_HIGH - SNOW_EDGE_LOW)));
-      // Tanecik: 0.72–1.24 arası çarpan → örtü "boya" değil "tanecik" gibi okunur.
-      const grainMul = 0.72 + Math.max(0, Math.min(1, grainField[idx] * 0.5 + 0.5)) * 0.52;
-      if (rHere > 0.24 && slopeShade < -0.055) {
-        // Dark slate-grey alpine crevice shadow (gives dramatic 3D mountain depth like AoH3!)
-        const rockWeight = Math.min(0.62, (-slopeShade - 0.04) * 2.2);
+      const grainNorm = Math.max(0, Math.min(1, grainField[idx] * 0.5 + 0.5));
+      const grainMul = 0.88 + grainNorm * 0.2;
+      if (rHere > 0.26 && slopeShade < -0.06) {
+        // Cool winter slate crevices right beside bright snow crests
+        const rockWeight = Math.min(0.55, (-slopeShade - 0.045) * 2.1);
         const snowAlpha = Math.min(SNOW_CREVICE_MAX_ALPHA, crisp * SNOW_CREVICE_MAX_ALPHA * grainMul);
-        data[p4] = Math.round(238 * (1 - rockWeight) + 64 * rockWeight);
-        data[p4 + 1] = Math.round(244 * (1 - rockWeight) + 74 * rockWeight);
-        data[p4 + 2] = Math.round(250 * (1 - rockWeight) + 84 * rockWeight);
+        data[p4] = Math.round(244 * (1 - rockWeight) + 92 * rockWeight);
+        data[p4 + 1] = Math.round(248 * (1 - rockWeight) + 106 * rockWeight);
+        data[p4 + 2] = Math.round(252 * (1 - rockWeight) + 124 * rockWeight);
         data[p4 + 3] = Math.round(snowAlpha * 255);
       } else {
-        // Crisp alabaster-white snow blanket with subtle sunlit highlight on crests
-        const sunBoost = Math.max(0, Math.min(18, slopeShade * 65));
-        const alpha = Math.min(SNOW_BLANKET_MAX_ALPHA, crisp * SNOW_BLANKET_MAX_ALPHA * grainMul);
-        data[p4] = Math.min(255, Math.round(234 + sunBoost));
-        data[p4 + 1] = Math.min(255, Math.round(241 + sunBoost * 0.8));
-        data[p4 + 2] = Math.min(255, Math.round(248 + sunBoost * 0.45));
+        // Bright gleaming white frost on plains and luminous pure-white alpine crests
+        const crestBoost = rHere > 0.26 ? Math.min(0.12, (rHere - 0.26) * 0.22) : 0;
+        const rawAlpha = crisp * SNOW_BLANKET_MAX_ALPHA * grainMul + crestBoost * crisp;
+        const alpha = Math.min(0.9, rawAlpha);
+        data[p4] = 255;
+        data[p4 + 1] = Math.min(255, Math.round(252 + grainNorm * 3));
+        data[p4 + 2] = Math.min(255, Math.round(250 + grainNorm * 5));
         data[p4 + 3] = Math.round(alpha * 255);
       }
     }
@@ -316,10 +307,7 @@ function getOrBuildSnowReliefLayer(
   return built;
 }
 
-/**
- * Renders the continuous AoH3-style Topographic Mountain & Latitude Winter Snow Blanket
- * across all land continents in ONE `< 0.15ms` GPU drawImage call (zero per-province clip lag!).
- */
+/** Renders the continuous Topographic Mountain & Latitude Winter Snow Blanket across all land in 1 GPU call. */
 export function renderTopographicWinterBlanket(params: {
   ctx: CanvasRenderingContext2D;
   dimsKey: string;
@@ -331,32 +319,19 @@ export function renderTopographicWinterBlanket(params: {
   zoomK: number;
   skipClip?: boolean;
 }): void {
-  const { ctx, dimsKey, landUnionPath, paths, projection, tick, gameMode, zoomK, skipClip } =
-    params;
-  if (!landUnionPath && !paths && !skipClip) return;
-  // Smoothly fade heavy ground blanket only at extreme tactical micro-zoom (> 8.5x)
-  if (zoomK > 9.0) return;
+  const { ctx, dimsKey, landUnionPath, paths, projection, tick, gameMode, zoomK, skipClip } = params;
+  if ((!landUnionPath && !paths && !skipClip) || zoomK > 9.0) return;
 
   const month = getCalendarMonthForTick(tick, gameMode);
   const layer = getOrBuildSnowReliefLayer(dimsKey, month, projection, paths);
   if (!layer) return;
 
-  const zoomAlpha =
-    zoomK <= 4.8 ? 1.0 : Math.max(0.22, 1 - (zoomK - 4.8) / 4.8);
-
+  const zoomAlpha = zoomK <= 6.0 ? 1.0 : Math.max(0.42, 1 - (zoomK - 6.0) / 5.0);
   ctx.save();
-  if (!skipClip && !layer.landMasked && landUnionPath) {
-    ctx.clip(landUnionPath);
-  }
+  if (!skipClip && !layer.landMasked && landUnionPath) ctx.clip(landUnionPath);
   ctx.globalAlpha = zoomAlpha;
   ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(
-    layer.canvas,
-    layer.minX,
-    layer.minY,
-    layer.spanW,
-    layer.spanH
-  );
+  ctx.drawImage(layer.canvas, layer.minX, layer.minY, layer.spanW, layer.spanH);
   ctx.restore();
 }
 
@@ -533,6 +508,7 @@ const MASK_COLS = 32;
 const MASK_ROWS = 16;
 let cachedViewportMaskKey = '';
 let cachedViewportMask: Uint8Array | null = null;
+let cachedViewportMaskHasSnow = false;
 
 /**
  * Pre-bakes a lightweight 32x16 O(1) winter intensity lookup grid once per camera cell & month
@@ -556,6 +532,7 @@ function getViewportSnowMask(
   }
 
   const grid = new Uint8Array(MASK_COLS * MASK_ROWS);
+  let hasSnow = false;
   for (let gy = 0; gy < MASK_ROWS; gy++) {
     const sy = ((gy + 0.5) / MASK_ROWS) * height;
     const wy = (sy - transform.y) / transform.k;
@@ -571,14 +548,32 @@ function getViewportSnowMask(
         gameMode
       );
       if (intensity > 0.08) {
-        grid[(gy << 5) | gx] = Math.min(255, Math.round(intensity * 255));
+        const byte = Math.min(255, Math.round(intensity * 255));
+        grid[(gy << 5) | gx] = byte;
+        if (byte >= 24) hasSnow = true;
       }
     }
   }
 
   cachedViewportMaskKey = key;
   cachedViewportMask = grid;
+  cachedViewportMaskHasSnow = hasSnow;
   return grid;
+}
+
+/** Returns true only if the visible camera viewport contains active winter snow cells. */
+export function hasViewportSnowPixels(params: {
+  width: number;
+  height: number;
+  transform: { k: number; x: number; y: number };
+  projection: GeoProjection;
+  tick: number;
+  gameMode?: GameModeId;
+}): boolean {
+  const { width, height, transform, projection, tick, gameMode } = params;
+  if (width <= 0 || height <= 0 || !isSnowfallSeasonActive(tick, gameMode) || transform.k > 7.5) return false;
+  getViewportSnowMask(width, height, transform, projection, tick, gameMode);
+  return cachedViewportMaskHasSnow;
 }
 
 export function renderFallingSnowOverlay(params: {

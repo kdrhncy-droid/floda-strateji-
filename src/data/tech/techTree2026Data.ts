@@ -157,7 +157,7 @@ export const TECH_TREE: TechDefinition[] = [
     cost: 560,
     prerequisite: 'eco_1',
     description: 'Sanayi komplekslerinin üretim kapasitesini katlar.',
-    effectLabel: '+%25 Üretim Geliri',
+    effectLabel: '+%25 Üretim Geliri · +1 Şantiye Kapasitesi',
   },
   {
     id: 'eco_3',
@@ -196,7 +196,7 @@ export const TECH_TREE: TechDefinition[] = [
     cost: 2400,
     prerequisite: 'eco_4',
     description: 'Kıyı limanları, enerji boğazları ve küresel lojistik hatlarından gelen ticaret gelirini ve şehir yatırım verimini artırır.',
-    effectLabel: '+%25 Boğaz & Deniz Ticareti · +%0,20 Yatırım',
+    effectLabel: '+%25 Boğaz & Deniz Ticareti · +%0,20 Yatırım · +1 Şantiye Kapasitesi',
   },
 
   // ECONOMY SPECIALIST (Tarım, Maden & Finans)
@@ -289,7 +289,7 @@ export const TECH_TREE: TechDefinition[] = [
     cost: 520,
     prerequisite: 'adm_1',
     description: 'Savaş sonrası ve kabine kararlarıyla kazanılan agresif genişlemeyi azaltır.',
-    effectLabel: '-%25 Agresif Genişleme Kazanımı',
+    effectLabel: '-%25 Agresif Genişleme Kazanımı · +1 Şantiye Kapasitesi',
   },
   {
     id: 'adm_3',
@@ -328,7 +328,7 @@ export const TECH_TREE: TechDefinition[] = [
     cost: 2300,
     prerequisite: 'adm_4',
     description: 'Yeni eyaletlerin Öz Vatan (Core) entegrasyonunu hızlandırır ve tüm şehirlerde günlük yerel huzursuzluğu düşürür.',
-    effectLabel: '+%40 Asimilasyon Hızı · −0,35 Huzursuzluk',
+    effectLabel: '+%40 Asimilasyon Hızı · −0,35 Huzursuzluk · +1 Şantiye Kapasitesi',
   },
 
   // ADMINISTRATION SPECIALIST (Hukuk, Elçilik & İmar)
@@ -368,7 +368,7 @@ export const TECH_TREE: TechDefinition[] = [
     cost: 960,
     prerequisite: 'adm_2b',
     description: 'Modern şehircilik standartlarıyla tüm bina inşa sürelerini kısaltır ve şehir yatırım çarpanını yükseltir.',
-    effectLabel: '-%20 İnşa Süresi · +%12 Şehir Yatırımı',
+    effectLabel: '-%20 İnşa Süresi · +%12 Şehir Yatırımı · +1 Şantiye Kapasitesi',
   },
   {
     id: 'adm_4b',
@@ -775,7 +775,7 @@ export const TECH_TREE: TechDefinition[] = [
     cost: 5180,
     prerequisite: 'eco_7',
     description: 'İleri litografi ve nadir toprak işleme tesisleriyle küresel sanayi üretimini ve vergi gelirini katlar.',
-    effectLabel: '+%30 Üretim Geliri · +%20 Vergi Geliri',
+    effectLabel: '+%30 Üretim Geliri · +%20 Vergi Geliri · +2 Şantiye Kapasitesi',
   },
   {
     id: 'eco_8b',
@@ -801,7 +801,7 @@ export const TECH_TREE: TechDefinition[] = [
     cost: 5060,
     prerequisite: 'adm_7',
     description: 'Savaş yorgunluğunu hafifletir, yedek insan gücü havuzunu ve günlük seferberliği güçlendirir.',
-    effectLabel: '+%25 İnsan Gücü · -%20 Savaş Yorgunluğu',
+    effectLabel: '+%25 İnsan Gücü · -%20 Savaş Yorgunluğu · +2 Şantiye Kapasitesi',
   },
   {
     id: 'adm_8b',
@@ -1101,7 +1101,7 @@ export const TECH_TREE: TechDefinition[] = [
     cost: 9880,
     prerequisite: 'eco_10b',
     description: 'Yüksek hızlı kara ve deniz koridorlarıyla ticaret anlaşmalarının getirisini katlar.',
-    effectLabel: '+%25 Ticaret Geliri · −%10 İnşaat Süresi',
+    effectLabel: '+%25 Ticaret Geliri · −%10 İnşaat Süresi · +1 Şantiye Kapasitesi',
   },
   {
     id: 'adm_11',

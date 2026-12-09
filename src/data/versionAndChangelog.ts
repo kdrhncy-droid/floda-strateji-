@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.8.7';
+export const APP_VERSION = '1.8.9';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,32 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.8.9',
+    title: 'Toplu Yatırım HUD’u, YZ Güç Dengesi, Organik Şehir Sınırları ve Harita Renk Temaları',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Toplu Ekonomi, Teknoloji ve İnsan Gücü Yatırımı: Ekonomi çekmecesine ve İnsan Gücü penceresine 1x/3x/5x/10x toplu şehir yatırımı ile 1x/2x/3x ulusal Teknoloji Yatırımı paketleri eklendi; kartopu etkisini önleyen azalan verim (diminishing returns) ve doygunluk ölçeklemesi uygulandı.',
+      'Dünya Güç Sıralaması & YZ Gelişim Eşitliği: Yapay zekânın erken dönemde okul, lise, üniversite ve rasathane kurmasını engelleyen eski teknoloji kısıtları kaldırıldı; YZ devletlerine haftalık eyalet ekonomisi yatırımı eklendi ve ulusal yatırım hazine eşiği optimize edildi.',
+      'Savaş HUD’u, Bildirim Süresi & Diplomatik Kota Dengesi: Savaşta sol üst ülke bildirimleri barış butonunun altına kayar, 2x–5x hız geçişini engellemez ve 20–25 gün içinde açılmazsa otomatik düşer; temel ticaret kotası 3’e, savunma paktı kotası 1’e ayarlandı ve YZ pakt/ilişki düşürme spamı engellendi.',
+      'Organik Şehir Sınırları, 2026 Türkiye Rengi & Haritalı Yeni Oyun Ekranı: Ülke içi şehir ayrımları su bölümü eğrileriyle yumuşatıldı, 2026 Türkiye rengi canlı bayrak kırmızısına (#D91C24) güncellendi, Teknoloji Ağacına şantiye kapasitesi düğümleri eklendi ve Yeni Sefer ekranına harita üzerinden doğrudan ülke seçimi ile 4 Harita Renk Teması eklendi.',
+    ],
+  },
+  {
+    version: '1.8.8',
+    title: 'Harita Görünürlük Ayarları, Katmanlı Dağ Kabartmaları, Parşömen İnşaat Bildirimleri ve Pil Optimizasyonu',
+    dateLabel: 'Aralık 2026',
+    highlights: [
+      'Ayarlar > Harita Yakınlaştırma Görünürlüğü: Şehir sınır çizgileri, şehir isimleri, ülke isimleri, kara askerleri ve donanma birliklerinin haritada hangi yakınlıkta görüneceği artık Ayarlar menüsünden ayrı ayrı özelleştirilebilir veya Otomatik varsayılana döndürülebilir.',
+      'Katmanlı Topografik Dağ Kabartmaları: Yakın plan harita üzerindeki dağ çizimleri, keskin üçgen hatlar yerine güneş alan granit yamaçlar, arduvaz sırt gölgeleri ve yüksek rakım kar örtüsüyle yeniden işlendi.',
+      'Devlet Parşömeni İnşaat Bildirimleri & Sessiz Tamamlama: Tamamlanan şehir yapıları artık ses efekti çalmadan Devlet Parşömeni içine şehre odaklanma kısayoluyla düşer; şantiye kapasitesi artırıldı ve kalıcı Şantiye Teşkilatı yatırımı eklendi.',
+      'Mobil Isınma & FPS Optimizasyonu: Kar yağışı döngüsü yalnızca ekranda kış pikselleri görünürken çalışır, arka plan kare hızı mobil cihazlarda dengelenir ve kıyı gölgeleme tek geçişte çizilir.',
+    ],
+  },
+  {
     version: '1.8.7',
     title: 'Toplu Yatırım Önizlemesi ve Güvenli İnşaat Planlaması',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
     highlights: [
       'Ekonomi > Şehirler: Eyaletler gelişim veya tahmini Altın geri dönüşüne göre sıralanabilir; toplu yatırım öncesinde Altın/Miras bedeli, tahmini GSYİH ve günlük gelir artışı incelenebilir. Geri dönüş tahmini Altın üzerinden hesaplanır; Miras maliyeti ayrıca gösterilir.',
       'İnşaatta Açık Onay: Toplu kurulum ve katalogda basılı tutma artık doğrudan inşaat başlatmaz. Uygun şehir sayısı, toplam Altın/Miras maliyeti, boş ulusal şantiye kapasitesi ve tahmini süre aralığı gösterilir; inşaat yalnızca ayrı onaydan sonra başlar.',
@@ -553,7 +575,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
 
 export const UPCOMING_ROADMAP: RoadmapMilestone[] = [
   {
-    targetVersion: '1.8.8',
+    targetVersion: '1.8.9',
     title: 'Veri Doğruluğu, Tahminler ve Arayüz İncelemeleri',
     statusLabel: 'Sıradaki Güncelleme',
     items: [

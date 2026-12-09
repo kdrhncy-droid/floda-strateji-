@@ -155,7 +155,7 @@ function provinceTint(
 ): string {
   return harmonizePoliticalColor(
     ownerColor,
-    flat ? 1.0 : 0.97 + hashStringToUnit(territoryId) * 0.06
+    flat ? 1.0 : 0.988 + hashStringToUnit(territoryId) * 0.024
   );
 }
 
@@ -353,18 +353,8 @@ export function renderOceanAndPolygons(params: {
 
   // 1. Clean Flat Conquerors Deep-Sea Backdrop & Shallow Coastal Shelf
   renderCartographicOceanLayer({
-    ctx,
-    width,
-    height,
-    transform,
-    cache,
-    visibleFeatures,
-    classifiedBorders,
-    projection,
-    mapMode,
-    tick,
-    gameMode,
-    seasonalSnowEnabled,
+    ctx, width, height, transform, cache, visibleFeatures, classifiedBorders,
+    projection, mapMode, tick, gameMode, seasonalSnowEnabled,
   });
 
   // Enter World Space for Land Polygons, Borders & Overlays (strictly clipped inside Earth globe!)
@@ -373,9 +363,6 @@ export function renderOceanAndPolygons(params: {
   ctx.scale(transform.k, transform.k);
 
   ctx.save();
-  if (cache.spherePath) {
-    ctx.clip(cache.spherePath);
-  }
 
   const _unusedOrderId = armyOrderSourceId;
   void _unusedOrderId;
@@ -462,7 +449,7 @@ export function renderOceanAndPolygons(params: {
     if (
       seasonalSnowEnabled &&
       (mapMode === 'POLITICAL' || mapMode === 'WEATHER') &&
-      (!cache.landUnionPath || t.terrain === 'DAGLIK')
+      !cache.landUnionPath
     ) {
       renderProvinceGroundSnow({
         ctx,
@@ -548,88 +535,45 @@ export function renderOceanAndPolygons(params: {
     }
   }
 
-  // 1A + 1B. Pre-masked offscreen topographic relief & winter snow blanket (zero landUnionPath stencil clips!)
-  renderTopographicReliefOverlay({
-    ctx,
-    dimsKey: cache.dimsKey,
-    landUnionPath: cache.landUnionPath,
-    paths: cache.paths,
-    projection,
-    mapMode,
-    zoomK: effectiveLodK,
-  });
-
-  renderCloseZoomTerrainDetails({
-    ctx,
-    visibleFeatures,
-    territories,
-    projection,
-    zoomK: effectiveLodK,
-    mapMode,
-    fogOfWarEnabled,
-    visibleTerritoryIds,
-  });
-
-  if (
-    seasonalSnowEnabled &&
-    (mapMode === 'POLITICAL' || mapMode === 'WEATHER')
-  ) {
+  if (seasonalSnowEnabled && (mapMode === 'POLITICAL' || mapMode === 'WEATHER')) {
     renderTopographicWinterBlanket({
-      ctx,
-      dimsKey: cache.dimsKey,
-      landUnionPath: cache.landUnionPath,
-      paths: cache.paths,
-      projection,
-      tick,
-      gameMode,
-      zoomK: effectiveLodK,
+      ctx, dimsKey: cache.dimsKey, landUnionPath: cache.landUnionPath, paths: cache.paths,
+      projection, tick, gameMode, zoomK: effectiveLodK,
     });
   }
-
-  // 1D. Crisp country-colored inner border glow clipped once per owning nation polygon
+  renderTopographicReliefOverlay({
+    ctx, dimsKey: cache.dimsKey, landUnionPath: cache.landUnionPath, paths: cache.paths,
+    projection, mapMode, zoomK: effectiveLodK,
+  });
+  renderCloseZoomTerrainDetails({
+    ctx, visibleFeatures, territories, projection, zoomK: effectiveLodK,
+    mapMode, fogOfWarEnabled, visibleTerritoryIds,
+  });
   if (borderGlowEnabled && classifiedBorders) {
     renderCountryInnerBorderGlowPass({
-      ctx,
-      visibleFeatures,
-      classifiedBorders,
-      territories,
-      nations,
-      relations,
-      wars,
-      cache,
-      mapMode,
-      playerNationId,
-      selectedTerritoryId,
-      fogOfWarEnabled,
-      visibleTerritoryIds,
-      tick,
-      gameMode,
-      zoomK: transform.k,
-      zoomBorderScale,
-      resolveTerritoryFillColor,
+      ctx, visibleFeatures, classifiedBorders, territories, nations, relations, wars, cache,
+      mapMode, playerNationId, selectedTerritoryId, fogOfWarEnabled, visibleTerritoryIds,
+      tick, gameMode, zoomK: transform.k, zoomBorderScale, resolveTerritoryFillColor,
     });
   }
 
   // 2A. Cartographic Multi-Layer Borders (RBush Viewport-Culled for instant 60 FPS even at 28x zoom)
   if (classifiedBorders) {
     ctx.save();
-    // Sub-pixel/zoomed-out borders (< 3.0x) use fast bevel/butt joins; close-up borders (>= 3.0x)
-    // enable smooth round joins so magnified vertices never show notches.
-    const useRoundJoins = effectiveLodK >= 3.0;
-    ctx.lineJoin = useRoundJoins ? 'round' : 'bevel';
-    ctx.lineCap = useRoundJoins ? 'round' : 'butt';
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
 
-    // Layer 1: Hairline internal province/city boundaries (hidden once zoomed out past army threshold)
+    // Layer 1: Smooth engraved internal province/city boundaries (hidden once zoomed out past army threshold)
     if (internalBorderAlpha > 0) {
-      ctx.lineWidth = (0.55 * zoomBorderScale) / transform.k;
-      ctx.strokeStyle = `rgba(18, 14, 10, ${internalBorderAlpha})`;
+      ctx.lineWidth = (0.44 * zoomBorderScale) / transform.k;
+      ctx.strokeStyle = `rgba(24, 19, 14, ${(internalBorderAlpha * 0.76).toFixed(3)})`;
       for (const feat of visibleFeatures) {
         const b = classifiedBorders.get(feat.id);
         if (b?.internal) ctx.stroke(b.internal);
       }
     }
 
-    // Layer 2: Sunlit inner shoreline bevel at close zoom (>= 2.6x, clipped per visible coastal province) + dark-ink coastline
+    // Layer 2: Sunlit inner shoreline bevel at close zoom (>= 2.6x) using per-province coastal clips (never landUnionPath)
     if (effectiveLodK >= 2.6) {
       ctx.lineWidth = (2.2 * zoomBorderScale) / transform.k;
       ctx.strokeStyle = 'rgba(255, 246, 222, 0.2)';

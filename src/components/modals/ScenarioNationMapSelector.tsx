@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Compass, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
+import { Compass, Maximize2, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import type { GeoCountryFeature } from '../../engine/core/worldTypes';
+import type { MapColorThemeOption } from '../../engine/gameSettings';
 import type { Nation, Territory } from '../../types/game';
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
+import { harmonizePoliticalColor } from '../../map/terrainCartographyRenderer';
 import { cleanNationName, cleanProvinceName, formatTroopsShort } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
 
@@ -17,7 +19,9 @@ export interface ScenarioNationMapSelectorProps {
     string,
     { provinces: number; totalGarrison: number; totalGdp: number }
   >;
+  mapColorTheme?: MapColorThemeOption;
   onSelectNation: (nationId: string) => void;
+  onOpenFullMapPicker?: () => void;
 }
 
 interface ProjectedRing {
@@ -96,7 +100,9 @@ export const ScenarioNationMapSelector: React.FC<
   searchQuery,
   matchedNationIds,
   nationStatsMap,
+  mapColorTheme = 'CLASSIC_AOH3',
   onSelectNation,
+  onOpenFullMapPicker,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [zoom, setZoom] = useState(1.25);
@@ -329,7 +335,9 @@ export const ScenarioNationMapSelector: React.FC<
       const terr = territories[geom.id];
       const ownerId = terr?.ownerId || '';
       const owner = nations[ownerId];
-      const baseColor = owner?.color || '#3b352c';
+      const baseColor = owner?.color
+        ? harmonizePoliticalColor(owner.color, 1.0, mapColorTheme)
+        : '#3b352c';
       const isSelected = ownerId === selectedNationId;
       const isHovered = ownerId !== '' && ownerId === hoveredNationId;
       const isSearchMatch =
@@ -455,6 +463,7 @@ export const ScenarioNationMapSelector: React.FC<
     matchedNationIds,
     nationCapitalCentroids,
     nationStatsMap,
+    mapColorTheme,
     zoom,
     pan,
   ]);
@@ -638,44 +647,23 @@ export const ScenarioNationMapSelector: React.FC<
         </div>
 
         <div className="flex items-center gap-1 pointer-events-auto">
-          <button
-            type="button"
-            data-testid="new-game-map-focus-selected"
-            onClick={() => {
-              sound.playClick();
-              focusNationOnMap(selectedNationId, 2.2);
-            }}
-            title="Seçili Devlete Odaklan"
-            className="h-8 px-2 rounded-lg bg-[#14110e]/90 hover:bg-[#231d16] border border-[#c89d54]/40 text-[#e0bc78] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-          >
+          {onOpenFullMapPicker && (
+            <button type="button" data-testid="new-game-map-open-fullscreen" onClick={() => { sound.playClick(); onOpenFullMapPicker(); }} title="Tam Ekran Haritada Seç (AoH3 Modu)" className="h-8 px-2 rounded-lg bg-[#c89d54]/20 hover:bg-[#c89d54]/35 border border-[#e0bc78]/65 text-[#f6e3b8] text-[11px] font-bold flex items-center gap-1 cursor-pointer">
+              <Maximize2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Tam Ekran</span>
+            </button>
+          )}
+          <button type="button" data-testid="new-game-map-focus-selected" onClick={() => { sound.playClick(); focusNationOnMap(selectedNationId, 2.2); }} title="Seçili Devlete Odaklan" className="h-8 px-2 rounded-lg bg-[#14110e]/90 hover:bg-[#231d16] border border-[#c89d54]/40 text-[#e0bc78] text-[11px] font-bold flex items-center gap-1 cursor-pointer">
             <Compass className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Odakla</span>
           </button>
-          <button
-            type="button"
-            data-testid="new-game-map-zoom-in"
-            onClick={() => adjustZoom(1.3)}
-            aria-label="Haritayı yakınlaştır"
-            className="w-8 h-8 rounded-lg bg-[#14110e]/90 hover:bg-[#231d16] border border-[#c89d54]/40 text-[#f0e6d2] flex items-center justify-center cursor-pointer"
-          >
+          <button type="button" data-testid="new-game-map-zoom-in" onClick={() => adjustZoom(1.3)} aria-label="Haritayı yakınlaştır" className="w-8 h-8 rounded-lg bg-[#14110e]/90 hover:bg-[#231d16] border border-[#c89d54]/40 text-[#f0e6d2] flex items-center justify-center cursor-pointer">
             <ZoomIn className="w-3.5 h-3.5" />
           </button>
-          <button
-            type="button"
-            data-testid="new-game-map-zoom-out"
-            onClick={() => adjustZoom(0.76)}
-            aria-label="Haritayı uzaklaştır"
-            className="w-8 h-8 rounded-lg bg-[#14110e]/90 hover:bg-[#231d16] border border-[#c89d54]/40 text-[#f0e6d2] flex items-center justify-center cursor-pointer"
-          >
+          <button type="button" data-testid="new-game-map-zoom-out" onClick={() => adjustZoom(0.76)} aria-label="Haritayı uzaklaştır" className="w-8 h-8 rounded-lg bg-[#14110e]/90 hover:bg-[#231d16] border border-[#c89d54]/40 text-[#f0e6d2] flex items-center justify-center cursor-pointer">
             <ZoomOut className="w-3.5 h-3.5" />
           </button>
-          <button
-            type="button"
-            data-testid="new-game-map-reset"
-            onClick={resetView}
-            aria-label="Harita görünümünü sıfırla"
-            className="w-8 h-8 rounded-lg bg-[#14110e]/90 hover:bg-[#231d16] border border-[#c89d54]/40 text-[#f0e6d2] flex items-center justify-center cursor-pointer"
-          >
+          <button type="button" data-testid="new-game-map-reset" onClick={resetView} aria-label="Harita görünümünü sıfırla" className="w-8 h-8 rounded-lg bg-[#14110e]/90 hover:bg-[#231d16] border border-[#c89d54]/40 text-[#f0e6d2] flex items-center justify-center cursor-pointer">
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -684,32 +672,18 @@ export const ScenarioNationMapSelector: React.FC<
       {/* Bottom Overlay: Hovered / Selected Country Live Card & Quick Search Match Chips */}
       <div className="absolute bottom-2.5 left-2.5 right-2.5 flex flex-col sm:flex-row sm:items-end justify-between gap-2 pointer-events-none">
         {inspectedNation && (
-          <div
-            data-testid="new-game-map-inspected-badge"
-            className="px-3 py-2 rounded-xl bg-[#14110e]/92 border border-[#c89d54]/55 text-[#f0e6d2] shadow-xl pointer-events-auto flex items-center gap-2.5 max-w-full sm:max-w-sm"
-          >
-            <NationFlagCanvasBadge
-              nationId={inspectedNation.id}
-              flagCode={inspectedNation.flagCode}
-              color={inspectedNation.color}
-              width={34}
-              height={24}
-            />
+          <div data-testid="new-game-map-inspected-badge" className="px-3 py-2 rounded-xl bg-[#14110e]/92 border border-[#c89d54]/55 text-[#f0e6d2] shadow-xl pointer-events-auto flex items-center gap-2.5 max-w-full sm:max-w-sm">
+            <NationFlagCanvasBadge nationId={inspectedNation.id} flagCode={inspectedNation.flagCode} color={inspectedNation.color} width={34} height={24} />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="text-xs sm:text-sm font-bold text-[#faf3e3] truncate">
-                  {cleanNationName(inspectedNation.name)}
-                </span>
+                <span className="text-xs sm:text-sm font-bold text-[#faf3e3] truncate">{cleanNationName(inspectedNation.name)}</span>
                 {inspectedNation.id === selectedNationId && (
-                  <span className="px-1.5 py-0.5 rounded bg-[#c89d54]/25 border border-[#e0bc78]/60 text-[9.5px] font-bold text-[#e0bc78] shrink-0">
-                    SEÇİLİ
-                  </span>
+                  <span className="px-1.5 py-0.5 rounded bg-[#c89d54]/25 border border-[#e0bc78]/60 text-[9.5px] font-bold text-[#e0bc78] shrink-0">SEÇİLİ</span>
                 )}
               </div>
               <div className="text-[10.5px] font-mono-num text-[#c5b79e] truncate">
                 {hoveredTerritoryName ? `${hoveredTerritoryName} · ` : ''}
-                {inspectedStats.provinces} Eyalet · {inspectedStats.totalGdp} GSYİH ·{' '}
-                {formatTroopsShort(inspectedStats.totalGarrison)} Asker
+                {inspectedStats.provinces} Eyalet · {inspectedStats.totalGdp} GSYİH · {formatTroopsShort(inspectedStats.totalGarrison)} Asker
               </div>
             </div>
           </div>
@@ -717,36 +691,17 @@ export const ScenarioNationMapSelector: React.FC<
 
         {hasSearchFilter && matchedNationIds.size > 0 && (
           <div className="flex items-center gap-1.5 overflow-x-auto max-w-full sm:max-w-xs py-0.5 pointer-events-auto">
-            {Array.from(matchedNationIds)
-              .slice(0, 5)
-              .map((mId) => {
-                const mNat = nations[mId];
-                if (!mNat) return null;
-                const isSel = mId === selectedNationId;
-                return (
-                  <button
-                    key={mId}
-                    type="button"
-                    data-testid={`new-game-map-match-chip-${mId}`}
-                    onClick={() => {
-                      sound.playSelectTerritory();
-                      onSelectNation(mId);
-                      focusNationOnMap(mId, 2.3);
-                    }}
-                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
-                      isSel
-                        ? 'bg-[#c89d54] text-[#110f0d] border-[#fff3c4]'
-                        : 'bg-[#14110e]/92 text-[#f0e6d2] border-[#fbbf24]/60 hover:border-[#fbbf24]'
-                    }`}
-                  >
-                    <span
-                      className="w-2 h-2 rounded-full shrink-0"
-                      style={{ backgroundColor: mNat.color }}
-                    />
-                    <span>{cleanNationName(mNat.name)}</span>
-                  </button>
-                );
-              })}
+            {Array.from(matchedNationIds).slice(0, 5).map((mId) => {
+              const mNat = nations[mId];
+              if (!mNat) return null;
+              const isSel = mId === selectedNationId;
+              return (
+                <button key={mId} type="button" data-testid={`new-game-map-match-chip-${mId}`} onClick={() => { sound.playSelectTerritory(); onSelectNation(mId); focusNationOnMap(mId, 2.3); }} className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${isSel ? 'bg-[#c89d54] text-[#110f0d] border-[#fff3c4]' : 'bg-[#14110e]/92 text-[#f0e6d2] border-[#fbbf24]/60 hover:border-[#fbbf24]'}`}>
+                  <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: mNat.color }} />
+                  <span>{cleanNationName(mNat.name)}</span>
+                </button>
+              );
+            })}
           </div>
         )}
       </div>

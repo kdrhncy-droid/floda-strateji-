@@ -169,7 +169,7 @@ export const TECH_TREE_1440: TechDefinition[] = [
     prerequisite: 'eco_1',
     description:
       'Şehirlerdeki Ahi loncalarını, ipek ve demir işliklerini büyüterek zanaat üretimini katlar.',
-    effectLabel: '+%25 Üretim Geliri',
+    effectLabel: '+%25 Üretim Geliri · +1 Şantiye Kapasitesi',
   },
   {
     id: 'eco_3',
@@ -211,7 +211,7 @@ export const TECH_TREE_1440: TechDefinition[] = [
     prerequisite: 'eco_4',
     description:
       'Kıyı tersaneleri, gümrük boğazları ve büyük kervan yollarından gelen ticaret gelirini ve şehir yatırım verimini büyütür.',
-    effectLabel: '+%25 Boğaz & Kervan Ticareti · +%0,20 Yatırım',
+    effectLabel: '+%25 Boğaz & Kervan Ticareti · +%0,20 Yatırım · +1 Şantiye Kapasitesi',
   },
 
   // ECONOMY SPECIALIST (1440: Tarım, Madencilik & Sarraf Bankacılığı)
@@ -311,7 +311,7 @@ export const TECH_TREE_1440: TechDefinition[] = [
     prerequisite: 'adm_1',
     description:
       'Diplomatik teşkilat, savaş sonrası ve kabine kararlarıyla kazanılan agresif genişlemeyi azaltır.',
-    effectLabel: '-%25 Agresif Genişleme Kazanımı',
+    effectLabel: '-%25 Agresif Genişleme Kazanımı · +1 Şantiye Kapasitesi',
   },
   {
     id: 'adm_3',
@@ -353,7 +353,7 @@ export const TECH_TREE_1440: TechDefinition[] = [
     prerequisite: 'adm_4',
     description:
       'Fethedilen sancakların Öz Vatan (Core) bütünleşmesini hızlandırır ve tüm eyaletlerde günlük huzursuzluğu yatıştırır.',
-    effectLabel: '+%40 Asimilasyon Hızı · −0,35 Huzursuzluk',
+    effectLabel: '+%40 Asimilasyon Hızı · −0,35 Huzursuzluk · +1 Şantiye Kapasitesi',
   },
 
   // ADMINISTRATION SPECIALIST (1440: Kadı, Elçilik & Mimarbaşı)
@@ -396,7 +396,7 @@ export const TECH_TREE_1440: TechDefinition[] = [
     prerequisite: 'adm_2b',
     description:
       'Hassa Mimarlar Ocağı sayesinde şehir ve kale inşaatlarını hızlandırır, eyalet yatırım çarpanını yükseltir.',
-    effectLabel: '-%20 İnşa Süresi · +%12 Şehir Yatırımı',
+    effectLabel: '-%20 İnşa Süresi · +%12 Şehir Yatırımı · +1 Şantiye Kapasitesi',
   },
   {
     id: 'adm_4b',
@@ -816,7 +816,7 @@ export const TECH_TREE_1440: TechDefinition[] = [
     cost: 5400,
     prerequisite: 'eco_7',
     description: 'Büyük fabrikalar ve otoyol ağlarıyla sanayi ve vergi gelirlerini modern seviyeye yükseltir.',
-    effectLabel: '+%30 Üretim Geliri · +%20 Vergi Geliri',
+    effectLabel: '+%30 Üretim Geliri · +%20 Vergi Geliri · +2 Şantiye Kapasitesi',
   },
   {
     id: 'eco_8b',
@@ -842,7 +842,7 @@ export const TECH_TREE_1440: TechDefinition[] = [
     cost: 5260,
     prerequisite: 'adm_7',
     description: 'Düzenli yedek subay sistemi ve savaş ekonomisi planlamasıyla savaş yorgunluğunu azaltır, insan gücünü artırır.',
-    effectLabel: '+%25 İnsan Gücü · -%20 Savaş Yorgunluğu',
+    effectLabel: '+%25 İnsan Gücü · -%20 Savaş Yorgunluğu · +2 Şantiye Kapasitesi',
   },
   {
     id: 'adm_8b',
@@ -1144,7 +1144,7 @@ export const TECH_TREE_1440: TechDefinition[] = [
     cost: 10100,
     prerequisite: 'eco_10b',
     description: 'Hızlı ticaret koridorları sayesinde ticaret anlaşmalarını büyütür ve inşaatları hızlandırır.',
-    effectLabel: '+%25 Ticaret Geliri · −%10 İnşaat Süresi',
+    effectLabel: '+%25 Ticaret Geliri · −%10 İnşaat Süresi · +1 Şantiye Kapasitesi',
   },
   {
     id: 'adm_11',

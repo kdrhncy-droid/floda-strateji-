@@ -117,7 +117,7 @@ test('v1.5.0: Alliance & trade quotas scale by power tier and expand further via
   const baseQuotaA = computeNationDiplomaticQuotas(nations.A, territories);
   assert.equal(baseQuotaA.maxAlliances, 1);
   assert.equal(baseQuotaA.maxNonAggression, 2);
-  assert.equal(baseQuotaA.maxTradePacts, 2);
+  assert.equal(baseQuotaA.maxTradePacts, 3);
 
   const bigTerrs: Record<string, Territory> = { ...territories };
   for (let i = 2; i <= 25; i++) {

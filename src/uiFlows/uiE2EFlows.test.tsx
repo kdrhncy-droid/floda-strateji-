@@ -159,17 +159,21 @@ test('E2E UI Flow 1: TitleMenuModal renders "FLODA: Çağların Hükümdarı" br
     !titleView.container.textContent?.includes('Strateji Oyunu'),
     'Old generic "Strateji Oyunu" subtitle must be replaced'
   );
-  const simulationLabButton = titleView.container.querySelector<HTMLButtonElement>(
-    '[data-testid="menu-simulation-lab-btn"]'
+  const newGameBtn = titleView.container.querySelector<HTMLButtonElement>(
+    '[data-testid="menu-new-game-btn"]'
   );
-  assert.ok(simulationLabButton, 'Main menu should expose the simulation lab launcher');
+  assert.ok(newGameBtn, 'Main menu should expose the New Game launcher');
   await act(async () => {
-    simulationLabButton.click();
+    newGameBtn.click();
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
   assert.ok(
-    titleView.container.querySelector('[aria-labelledby="simulation-lab-title"]'),
-    'Simulation lab launcher should open the configuration and results screen'
+    titleView.container.querySelector('[data-testid="new-game-interactive-map-selector"]'),
+    'New Game screen should default to the interactive map country selector'
+  );
+  assert.ok(
+    titleView.container.querySelector('[data-testid="pregame-map-color-theme-selector"]'),
+    'New Game screen should expose the pre-campaign Map Color Theme selector'
   );
   await titleView.unmount();
 
@@ -287,8 +291,9 @@ test('E2E UI Flow 2: FullScreenTechTreeModal exposes 96-tech tree without "Hızl
     })
   );
   assert.ok(
-    reformsView.container.textContent?.includes('Tarihî Yükseliş Dönemleri'),
-    'StateReformsSection must display country-specific Tarihî Yükseliş Dönemleri'
+    reformsView.container.textContent?.includes('Ulusal Reformlar ve Kanunlar') &&
+      !reformsView.container.textContent?.includes('Tarihî Yükseliş Dönemleri'),
+    'StateReformsSection must display Ulusal Reformlar and omit Tarihî Yükseliş Dönemleri'
   );
   await reformsView.unmount();
 });
@@ -1313,13 +1318,12 @@ test('E2E UI Flow 8: ConstructionDrawer category switch syncs city list, hides 0
     scienceBtn.click();
   });
 
-  const conTextAfterScience = conView.container.textContent || '';
+  const sciUniBtn = conView.container.querySelector(
+    '[data-testid="construction-item-bld:university"]'
+  ) as HTMLButtonElement | null;
   assert.ok(
-    conTextAfterScience.includes('Darülfünun & İlim Akademisi · Haritadan tıkla') ||
-      conTextAfterScience.includes('Medrese · Haritadan tıkla') ||
-      conTextAfterScience.includes('Rasathane · Haritadan tıkla') ||
-      conTextAfterScience.includes('Mektep · Haritadan tıkla'),
-    `Active banner should immediately update to a SCIENCE building, got: ${conTextAfterScience.slice(0, 120)}`
+    sciUniBtn,
+    'Science category filter must display Science Academy / Medrese / University card'
   );
   assert.ok(
     latestSelection &&
@@ -1472,7 +1476,7 @@ test('E2E UI Flow 8: ConstructionDrawer category switch syncs city list, hides 0
   await foreignProvinceView.unmount();
 });
 
-test('E2E UI Flow 9: TitleMenuModal (i) v1.8.7 button opens updated VersionAndRoadmapModal changelog and roadmap', async () => {
+test('E2E UI Flow 9: TitleMenuModal (i) v1.8.8 button opens updated VersionAndRoadmapModal changelog and roadmap', async () => {
   ensureHappyDomInstalled();
   const { useGameStore } = await import('../store/useGameStore');
   const { TitleMenuModal } = await import('../components/TitleMenuModal');
@@ -1483,7 +1487,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.8.7 button opens updated VersionAndRo
     '../engine/core/terrainAndRulerHelpers'
   );
 
-  assert.equal(APP_VERSION, '1.8.7');
+  assert.equal(APP_VERSION, '1.8.9');
   assert.equal(APP_CREATOR, 'Kadir');
   assert.ok(
     getNationRulerName('792', 'WW2_1934').includes('Atatürk'),
@@ -1567,7 +1571,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.8.7 button opens updated VersionAndRo
     'Roadmap tab must display upcoming roadmap content'
   );
   assert.ok(modal.textContent?.includes('Veri Doğruluğu, Tahminler ve Arayüz İncelemeleri'));
-  assert.ok(modal.textContent?.includes('1.8.8'));
+  assert.ok(modal.textContent?.includes('1.8.9'));
 
   // Also verify StrategyTipsModal opens cleanly with landscape 2-col scroll body
   const tipsBtn = titleView.container.querySelector(

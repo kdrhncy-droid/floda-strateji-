@@ -47,7 +47,9 @@ import {
   AI_AGGRESSIVENESS_OPTIONS,
   CRISIS_FREQUENCY_OPTIONS,
   GameSettings,
+  MAP_COLOR_THEME_OPTIONS,
 } from '../engine/gameSettings';
+import { setActiveMapColorTheme } from '../map/terrainCartographyRenderer';
 import { SaveSlotMetadata, SaveSlotRecord } from '../services/saveManager';
 import { NationFlagCanvasBadge } from '../map/nationFlagRenderer';
 import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
@@ -137,7 +139,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
   const [menuView, setMenuView] = useState<TitleMenuView>('HOME');
   const [searchQuery, setSearchQuery] = useState('');
   const [filterTab, setFilterTab] = useState<'MAJOR' | 'ALL'>('MAJOR');
-  const [selectorViewMode, setSelectorViewMode] = useState<'LIST' | 'MAP'>('LIST');
+  const [selectorViewMode, setSelectorViewMode] = useState<'LIST' | 'MAP'>('MAP');
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showTipsModal, setShowTipsModal] = useState(false);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
@@ -817,19 +819,11 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
             </div>
           </header>
 
-          {/* Setup Content Grid */}
-          <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-5 space-y-4">
-            <RecommendedStarterNationsRow
-              selectedMode={selectedMode}
-              selectedNationId={selectedNationId}
-              nations={nations}
-              nationStatsMap={nationStatsMap}
-              language={settings.language}
-              onSelectNation={onSelectNation}
-            />
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-              {/* Left Column: Scenario & Nation Dossier */}
-              <div className="lg:col-span-5 flex flex-col gap-4">
+          {/* Setup Content Grid (AoH3 Map-First Layout) */}
+          <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-3 sm:py-4 space-y-3.5">
+            <div className="grid grid-cols-1 md:grid-cols-12 landscape:grid-cols-12 gap-4 items-stretch">
+              {/* Left Column: Scenario, Difficulty, Map Color Theme & Nation Dossier */}
+              <div className="md:col-span-5 landscape:col-span-5 order-2 md:order-1 landscape:order-1 flex flex-col gap-3.5">
                 <section className="aoh3-menu-panel rounded-xl p-4 sm:p-5 flex flex-col gap-3.5">
                   <div>
                     <h1
@@ -937,60 +931,48 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                     </ul>
                   </div>
 
-                  {/* Pre-Campaign AI Aggressiveness & Crisis Rules (Selectable only when starting a New Game) */}
-                  <div className="pt-2 border-t border-[#2d261d] grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div className="space-y-1">
-                      <div className="text-[11px] font-bold text-[#e0bc78]">
-                        {t('settings.aiAggressivenessTitle')}
+                  {/* Pre-Campaign AI Aggressiveness, Crisis & Map Color Theme Rules */}
+                  <div className="pt-2 border-t border-[#2d261d] space-y-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="space-y-1">
+                        <div className="text-[11px] font-bold text-[#e0bc78]">
+                          {t('settings.aiAggressivenessTitle')}
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {AI_AGGRESSIVENESS_OPTIONS.map((opt) => {
+                            const active = settings.aiAggressiveness === opt.value;
+                            return (
+                              <button key={opt.value} type="button" aria-pressed={active} onClick={() => { sound.playClick(); onUpdateSettings({ aiAggressiveness: opt.value }); }} className={`min-h-[34px] px-2 py-1 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${active ? 'bg-[#c89d54]/25 border-[#c89d54] text-[#f5ead4]' : 'bg-[#15120f] border-[#342d24] text-[#b9aa90] hover:border-[#7a5e2f]'}`}>
+                                {t(`settings.ai.${opt.value}.label` as TranslationKey)}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {AI_AGGRESSIVENESS_OPTIONS.map((opt) => {
-                          const active = settings.aiAggressiveness === opt.value;
-                          return (
-                            <button
-                              key={opt.value}
-                              type="button"
-                              aria-pressed={active}
-                              onClick={() => {
-                                sound.playClick();
-                                onUpdateSettings({ aiAggressiveness: opt.value });
-                              }}
-                              className={`min-h-[34px] px-2 py-1 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${
-                                active
-                                  ? 'bg-[#c89d54]/25 border-[#c89d54] text-[#f5ead4]'
-                                  : 'bg-[#15120f] border-[#342d24] text-[#b9aa90] hover:border-[#7a5e2f]'
-                              }`}
-                            >
-                              {t(`settings.ai.${opt.value}.label` as TranslationKey)}
-                            </button>
-                          );
-                        })}
+                      <div className="space-y-1">
+                        <div className="text-[11px] font-bold text-[#e0bc78]">
+                          {t('settings.crisisFrequencyTitle')}
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {CRISIS_FREQUENCY_OPTIONS.map((opt) => {
+                            const active = settings.crisisFrequencyDays === opt.value;
+                            return (
+                              <button key={opt.value} type="button" aria-pressed={active} onClick={() => { sound.playClick(); onUpdateSettings({ crisisFrequencyDays: opt.value }); }} className={`min-h-[34px] px-2 py-1 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${active ? 'bg-[#c89d54]/25 border-[#c89d54] text-[#f5ead4]' : 'bg-[#15120f] border-[#342d24] text-[#b9aa90] hover:border-[#7a5e2f]'}`}>
+                                {t(`settings.crisis.${opt.value}` as TranslationKey)}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     </div>
-
-                    <div className="space-y-1">
-                      <div className="text-[11px] font-bold text-[#e0bc78]">
-                        {t('settings.crisisFrequencyTitle')}
-                      </div>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {CRISIS_FREQUENCY_OPTIONS.map((opt) => {
-                          const active = settings.crisisFrequencyDays === opt.value;
+                    <div className="space-y-1" data-testid="pregame-map-color-theme-selector">
+                      <div className="text-[11px] font-bold text-[#e0bc78]">Harita Renk Teması</div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                        {MAP_COLOR_THEME_OPTIONS.map((opt) => {
+                          const active = (settings.mapColorTheme || 'CLASSIC_AOH3') === opt.value;
                           return (
-                            <button
-                              key={opt.value}
-                              type="button"
-                              aria-pressed={active}
-                              onClick={() => {
-                                sound.playClick();
-                                onUpdateSettings({ crisisFrequencyDays: opt.value });
-                              }}
-                              className={`min-h-[34px] px-2 py-1 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${
-                                active
-                                  ? 'bg-[#c89d54]/25 border-[#c89d54] text-[#f5ead4]'
-                                  : 'bg-[#15120f] border-[#342d24] text-[#b9aa90] hover:border-[#7a5e2f]'
-                              }`}
-                            >
-                              {t(`settings.crisis.${opt.value}` as TranslationKey)}
+                            <button key={opt.value} type="button" data-testid={`map-color-theme-${opt.value.toLowerCase()}`} aria-pressed={active} onClick={() => { sound.playClick(); setActiveMapColorTheme(opt.value); onUpdateSettings({ mapColorTheme: opt.value }); }} className={`min-h-[34px] px-2 py-1 rounded-lg border text-[10.5px] font-bold transition-colors cursor-pointer ${active ? 'bg-[#c89d54] border-[#f0d9a6] text-[#110f0d]' : 'bg-[#15120f] border-[#342d24] text-[#b9aa90] hover:border-[#7a5e2f]'}`}>
+                              {opt.label}
                             </button>
                           );
                         })}
@@ -1110,7 +1092,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
               </div>
 
               {/* Right Column: Nation Roster & Interactive World Map Selector */}
-              <section className="lg:col-span-7 aoh3-menu-panel rounded-xl p-4 sm:p-5 flex flex-col gap-3.5 max-h-[82vh] lg:max-h-none lg:h-0 lg:min-h-full">
+              <section className="md:col-span-7 landscape:col-span-7 order-1 md:order-2 landscape:order-2 aoh3-menu-panel rounded-xl p-3.5 sm:p-5 flex flex-col gap-3 max-h-[82vh] md:max-h-none landscape:max-h-none">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div>
                     <h2 className="font-display text-lg sm:text-xl font-bold text-[#f0e6d2]">
@@ -1220,7 +1202,9 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                     searchQuery={searchQuery}
                     matchedNationIds={searchMatchedNationIds}
                     nationStatsMap={nationStatsMap}
+                    mapColorTheme={settings.mapColorTheme}
                     onSelectNation={onSelectNation}
+                    onOpenFullMapPicker={() => setMenuView('MAP_PICKER')}
                   />
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 overflow-y-auto pr-1 flex-1 min-h-0 max-h-[480px] lg:max-h-none content-start">
@@ -1279,6 +1263,14 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                 )}
               </section>
             </div>
+            <RecommendedStarterNationsRow
+              selectedMode={selectedMode}
+              selectedNationId={selectedNationId}
+              nations={nations}
+              nationStatsMap={nationStatsMap}
+              language={settings.language}
+              onSelectNation={onSelectNation}
+            />
           </main>
         </div>
       )}

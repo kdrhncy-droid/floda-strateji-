@@ -1155,17 +1155,18 @@ export function evaluateWartimeAiOperations(params: {
               const accessCooldownUntil =
                 relBuf.militaryAccessOfferCooldownUntilTick ?? 0;
               if (
+                corridor.transitNationIds.length <= 1 &&
                 !hasActiveIncomingOffer &&
                 !incomingOffer &&
                 !relBuf.hasMilitaryAccess &&
                 !relBuf.hasEmbargo &&
-                relBuf.score >= -40 &&
+                relBuf.score >= -15 &&
                 nextTick >= accessCooldownUntil &&
                 actorNation.treasury >= offerGold + 180
               ) {
                 writeRelation(rKeyBuf, {
                   ...relBuf,
-                  militaryAccessOfferCooldownUntilTick: nextTick + 90,
+                  militaryAccessOfferCooldownUntilTick: nextTick + 180,
                 });
                 incomingOffer = {
                   id: `offer_acc_${nextTick}_${actorId}`,
@@ -1173,7 +1174,7 @@ export function evaluateWartimeAiOperations(params: {
                   kind: 'MILITARY_ACCESS',
                   goldGift: offerGold,
                   createdTick: nextTick,
-                  expiresTick: nextTick + 21,
+                  expiresTick: nextTick + 22,
                   message: `${actorNation.name}, ortak kara sınırı olmayan düşman cephesine ulaşabilmek için topraklarınızdan geçici Askerî Geçiş İzni talep ediyor.`,
                 };
                 actionsCount++;

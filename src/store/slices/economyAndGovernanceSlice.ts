@@ -13,6 +13,7 @@ import {
   formEmpireDomain,
   investInCapitalDevelopmentDomain,
   investInJusticePalaceDomain,
+  investInConstructionOfficeDomain,
   investInLogisticsMobilizationDomain,
   investInMilitaryAcademyDomain,
   investInProvinceEconomyDomain,
@@ -91,6 +92,7 @@ type EconomyAndGovernanceSliceKeys =
   | 'investInLogisticsMobilization'
   | 'investInCapitalDevelopment'
   | 'investInJusticePalace'
+  | 'investInConstructionOffice'
   | 'enactReform'
   | 'hireCourtAdvisor'
   | 'promoteCourtAdvisor'
@@ -585,6 +587,11 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
   investInJusticePalace: () => {
     if (tryDispatchOnlineAction({ type: 'INVEST_JUSTICE' })) return;
     set((s) => withSoundCue(investInJusticePalaceDomain({ nations: s.nations, territories: s.territories, playerNationId: s.playerNationId })));
+  },
+
+  investInConstructionOffice: () => {
+    if (tryDispatchOnlineAction({ type: 'INVEST_CONSTRUCTION_OFFICE' })) return;
+    set((s) => withSoundCue(investInConstructionOfficeDomain({ nations: s.nations, playerNationId: s.playerNationId })));
   },
 
   enactReform: (reformId) => {

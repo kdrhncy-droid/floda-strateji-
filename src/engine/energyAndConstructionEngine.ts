@@ -330,6 +330,17 @@ export interface NationConstructionCapacity {
   isFull: boolean;
 }
 
+export const CONSTRUCTION_CAPACITY_TECH_BONUSES: Record<string, number> = {
+  eco_2: 1,
+  adm_2: 1,
+  adm_3b: 1,
+  eco_5: 1,
+  adm_5: 1,
+  eco_8: 2,
+  adm_8: 2,
+  eco_11b: 1,
+};
+
 /**
  * Computes a nation's National Concurrent Construction Site Cap (Şantiye Limiti).
  * Shared identically by BOTH human players and AI so construction speed is fair and early-game
@@ -349,7 +360,7 @@ export function computeNationConstructionCapacity(
   territories: Record<string, Territory> | Territory[]
 ): NationConstructionCapacity {
   if (!nation) {
-    return { activeCount: 0, maxConcurrent: 3, remainingSlots: 3, isFull: false };
+    return { activeCount: 0, maxConcurrent: 5, remainingSlots: 5, isFull: false };
   }
 
   const list = Array.isArray(territories)
@@ -368,14 +379,13 @@ export function computeNationConstructionCapacity(
   }
 
   const techs = nation.unlockedTechs || [];
-  const scaleBonus = Math.min(5, Math.floor(effectiveProvs / 6));
-  const techBonus =
-    (techs.includes('eco_2') ? 1 : 0) +
-    (techs.includes('adm_2') ? 1 : 0) +
-    (techs.includes('eco_5') ? 1 : 0) +
-    (techs.includes('adm_5') ? 1 : 0) +
-    (techs.includes('eco_8') ? 2 : 0) +
-    (techs.includes('adm_8') ? 2 : 0);
+  const scaleBonus = Math.min(7, Math.floor(effectiveProvs / 5));
+  let techBonus = 0;
+  for (const [techId, bonus] of Object.entries(CONSTRUCTION_CAPACITY_TECH_BONUSES)) {
+    if (techs.includes(techId)) {
+      techBonus += bonus;
+    }
+  }
   const invBonus =
     Math.floor(Math.max(0, nation.logisticsInvestmentTier ?? 0) / 2) +
     Math.floor(Math.max(0, nation.capitalInvestmentTier ?? 0) / 3);
@@ -385,8 +395,8 @@ export function computeNationConstructionCapacity(
   const constructionOfficeBonus = Math.max(0, Math.min(5, Math.floor(nation.constructionOfficeTier ?? 0)));
 
   const maxConcurrent = Math.max(
-    3,
-    Math.min(32, 3 + scaleBonus + techBonus + invBonus + policySitesBonus + constructionOfficeBonus)
+    5,
+    Math.min(36, 5 + scaleBonus + techBonus + invBonus + policySitesBonus + constructionOfficeBonus)
   );
   const remainingSlots = Math.max(0, maxConcurrent - activeCount);
   return {

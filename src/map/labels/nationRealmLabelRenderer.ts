@@ -457,6 +457,7 @@ export function renderCachedNationRealmLabels(params: {
   mapLabelDensity?: MapLabelDensityOption;
   mapLabelScaleMultiplier?: number;
   isMobileViewport?: boolean;
+  labelThresholdsOverride?: MapLabelThresholds;
 }): PlacedBox[] {
   const {
     ctx,
@@ -470,9 +471,10 @@ export function renderCachedNationRealmLabels(params: {
     mapLabelDensity = 'BALANCED',
     mapLabelScaleMultiplier = 1.0,
     isMobileViewport = width < 768 || height < 540,
+    labelThresholdsOverride,
   } = params;
 
-  const labelThresholds = getMapLabelThresholds(mapLabelDensity, isMobileViewport);
+  const labelThresholds = labelThresholdsOverride ?? getMapLabelThresholds(mapLabelDensity, isMobileViewport);
   if (transform.k >= labelThresholds.nationNameMaxZoom || layouts.length === 0) {
     return [];
   }

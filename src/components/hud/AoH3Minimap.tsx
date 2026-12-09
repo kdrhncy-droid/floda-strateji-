@@ -210,11 +210,9 @@ export const AoH3Minimap: React.FC<AoH3MinimapProps> = ({
     ctx.fillRect(0, 0, MINI_WIDTH, MINI_HEIGHT);
 
     const miniSpherePath = buildSmoothSpherePath2D(miniProjection);
-    ctx.save();
     if (miniSpherePath) {
       ctx.fillStyle = '#0d1e30';
       ctx.fill(miniSpherePath);
-      ctx.clip(miniSpherePath);
     }
 
     const paths = ensurePaths();
@@ -240,42 +238,55 @@ export const AoH3Minimap: React.FC<AoH3MinimapProps> = ({
       }
     }
 
+    const canBatchPaths = typeof Path2D !== 'undefined' && typeof Path2D.prototype?.addPath === 'function';
+    const colorBatches = canBatchPaths ? new Map<string, Path2D>() : null;
+
     for (const feat of features) {
       const path = paths[feat.id];
       if (!path) continue;
       const territory = liveTerritories[feat.id];
+      let fillStyle: string;
       if (isWarsMode && territory) {
         if (territory.rebelHeld) {
-          ctx.fillStyle = '#991b1b';
+          fillStyle = '#991b1b';
         } else if (playerEnemies.has(territory.ownerId)) {
-          ctx.fillStyle = '#ef4444';
+          fillStyle = '#ef4444';
         } else if (territory.ownerId === playerNationId && playerInWar) {
-          ctx.fillStyle = '#3b82f6';
+          fillStyle = '#3b82f6';
         } else if (allAtWar.has(territory.ownerId)) {
-          ctx.fillStyle = '#ea580c';
+          fillStyle = '#ea580c';
         } else {
-          ctx.fillStyle = '#27313f';
+          fillStyle = '#27313f';
         }
       } else {
         const ownerColor = territory
           ? liveNations[territory.ownerId]?.color
           : undefined;
-        ctx.fillStyle = ownerColor
+        fillStyle = ownerColor
           ? darkenHexColor(ownerColor, 0.16)
           : 'rgba(126, 114, 92, 0.45)';
       }
-      ctx.fill(path);
+
+      if (colorBatches) {
+        let batch = colorBatches.get(fillStyle);
+        if (!batch) {
+          batch = new Path2D();
+          colorBatches.set(fillStyle, batch);
+        }
+        batch.addPath(path);
+      } else {
+        ctx.fillStyle = fillStyle;
+        ctx.fill(path);
+      }
     }
 
-    ctx.strokeStyle = 'rgba(6, 6, 6, 0.55)';
-    ctx.lineWidth = 0.4;
-    for (const feat of features) {
-      const path = paths[feat.id];
-      if (!path) continue;
-      ctx.stroke(path);
+    if (colorBatches) {
+      colorBatches.forEach((batch, fillStyle) => {
+        ctx.fillStyle = fillStyle;
+        ctx.fill(batch);
+      });
     }
 
-    ctx.restore();
     if (miniSpherePath) {
       ctx.strokeStyle = 'rgba(165, 198, 226, 0.22)';
       ctx.lineWidth = 0.7;

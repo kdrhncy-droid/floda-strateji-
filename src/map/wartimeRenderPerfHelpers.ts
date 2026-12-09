@@ -70,13 +70,13 @@ export function computeMapAnimationFrameIntervalMs(params: {
   if (isMobileViewport) {
     if (speed >= 5 || graphicsQuality === 'LOW') return 55;
     if (speed >= 3) return 42;
-    return needsActiveWarAnim ? 33 : 66;
+    return needsActiveWarAnim ? 33 : 110;
   }
 
   if (speed >= 5) return 50;
   if (speed >= 4) return 32;
-  if (graphicsQuality === 'LOW') return needsActiveWarAnim ? 33 : 66;
-  return needsActiveWarAnim ? 16 : 66;
+  if (graphicsQuality === 'LOW') return needsActiveWarAnim ? 33 : 95;
+  return needsActiveWarAnim ? 16 : 75;
 }
 
 /**

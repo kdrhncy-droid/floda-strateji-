@@ -5,6 +5,7 @@ import {
   Crown,
   Eye,
   FlaskConical,
+  Hammer,
   Landmark,
   Scale,
   Shield,
@@ -15,6 +16,7 @@ import { Nation, Territory } from '../../../types/game';
 import {
   computeCapitalInvestmentCost,
   computeCivilizationLegacyModifiers,
+  computeConstructionOfficeInvestmentCost,
   computeJusticePalaceInvestmentCost,
   computeLogisticsInvestmentCost,
   computeMilitaryAcademyInvestmentCost,
@@ -43,11 +45,12 @@ interface NationPermanentInvestmentsTabProps {
   onInvestInLogisticsMobilization?: () => void;
   onInvestInCapitalDevelopment?: () => void;
   onInvestInJusticePalace?: () => void;
+  onInvestInConstructionOffice?: () => void;
   onOpenLegacyModal?: () => void;
 }
 
 interface InvestmentRowConfig {
-  id: 'capital' | 'justice' | 'tax' | 'research' | 'military' | 'logistics';
+  id: 'capital' | 'justice' | 'tax' | 'research' | 'military' | 'logistics' | 'construction';
   cardTestId: string;
   btnTestId: string;
   title: string;
@@ -83,6 +86,7 @@ export const NationPermanentInvestmentsTab: React.FC<
   onInvestInLogisticsMobilization,
   onInvestInCapitalDevelopment,
   onInvestInJusticePalace,
+  onInvestInConstructionOffice,
   onOpenLegacyModal,
 }) => {
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
@@ -97,6 +101,7 @@ export const NationPermanentInvestmentsTab: React.FC<
   const researchCost = computeResearchAcademyInvestmentCost(nation);
   const militaryCost = computeMilitaryAcademyInvestmentCost(nation);
   const logisticsCost = computeLogisticsInvestmentCost(nation);
+  const constructionCost = computeConstructionOfficeInvestmentCost(nation);
 
   const displayCapitalTitle =
     capitalName && capitalName !== '—'
@@ -230,6 +235,26 @@ export const NationPermanentInvestmentsTab: React.FC<
       expandableByTech: true,
       onUpgrade: readOnly ? undefined : onInvestInLogisticsMobilization,
     },
+    {
+      id: 'construction',
+      cardTestId: 'perm-invest-card-construction',
+      btnTestId: 'perm-invest-construction',
+      title: 'Şantiye Teşkilatı',
+      icon: <Hammer className="w-3.5 h-3.5 text-amber-300 shrink-0" />,
+      artworkSrc: INVESTMENT_ARTWORK_ASSETS.constructionOffice,
+      artworkAlt: 'Şantiye teşkilatı',
+      fallbackGradient: 'from-[#2b1f14] to-[#130f0c]',
+      tier: constructionCost.currentTier,
+      maxTier: constructionCost.maxTier,
+      goldCost: constructionCost.goldCost,
+      legacyCost: constructionCost.legacyCost,
+      activeEffect:
+        constructionCost.currentTier > 0
+          ? `+${constructionCost.currentTier} Eşzamanlı Şantiye Kapasitesi`
+          : 'Aynı anda yürütülen şantiye sayısını artırır',
+      nextDelta: '+1 Eşzamanlı Şantiye',
+      onUpgrade: readOnly ? undefined : onInvestInConstructionOffice,
+    },
   ];
 
   const totalTiers =
@@ -238,14 +263,16 @@ export const NationPermanentInvestmentsTab: React.FC<
     taxCost.currentTier +
     researchCost.currentTier +
     militaryCost.currentTier +
-    logisticsCost.currentTier;
+    logisticsCost.currentTier +
+    constructionCost.currentTier;
   const maxTotalTiers =
     capitalCost.maxTier +
     justiceCost.maxTier +
     taxCost.maxTier +
     researchCost.maxTier +
     militaryCost.maxTier +
-    logisticsCost.maxTier;
+    logisticsCost.maxTier +
+    constructionCost.maxTier;
 
   const crimeSeverityClass =
     crimeProfile.crimeRatePct <= 4

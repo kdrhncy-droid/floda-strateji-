@@ -1,12 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import {
   Clock,
-  Crown,
   Handshake,
   MapPin,
   X,
 } from 'lucide-react';
-import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
+import {
+  AoH3PaintedEmblem,
+  type AoH3PaintedEmblemId,
+} from '../common/AoH3PaintedEmblem';
 import { ensureNationRulerState } from '../../engine/dynastyAndSuccessionEngine';
 import { formatGameDate } from '../../engine/simulationEngine';
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
@@ -28,6 +30,7 @@ import type {
 
 interface AoH3TopLeftFlagNotificationsProps {
   open: boolean;
+  hasActiveWar?: boolean;
   summary: ParchmentAlertSummary;
   playerNation: Nation | undefined;
   playerNationId: string;
@@ -70,7 +73,7 @@ function getAoH3ProposalHeaderTitle(
   if (item.kind === 'DIPLOMATIC_INCIDENT') {
     return item.id.includes('INSULT')
       ? `Diplomatik Hakaret Notası: ${senderName}`
-      : `Sınır Tehdidi & Gerilim Notası: ${senderName}`;
+      : `${senderName} sizinle ilişkilerini düşürmeye başladı`;
   }
   if (item.kind === 'ENEMY_WAR_JUSTIFICATION') {
     return `Sınırda Savaş Hazırlığı Tehdidi: ${senderName}`;
@@ -81,10 +84,43 @@ function getAoH3ProposalHeaderTitle(
   return item.title;
 }
 
+function getFlagAlertEmblemId(item: ParchmentAlertItem): AoH3PaintedEmblemId {
+  if (item.kind === 'DIPLOMATIC_INCIDENT') {
+    return item.id.includes('INSULT') ? 'insult' : 'damage_relations';
+  }
+  if (
+    item.kind === 'ENEMY_WAR_JUSTIFICATION' ||
+    item.kind === 'PLAYER_WAR_JUSTIFICATION'
+  ) {
+    return 'war';
+  }
+  if (item.kind === 'DIPLOMATIC_OFFER' && item.offer) {
+    switch (item.offer.kind) {
+      case 'TRADE':
+        return 'trade';
+      case 'NON_AGGRESSION':
+        return 'non_aggression';
+      case 'DEFENSIVE_PACT':
+        return 'defensive_pact';
+      case 'OFFENSIVE_PACT':
+        return 'offensive_pact';
+      case 'CALL_TO_ARMS_DEFENSIVE':
+      case 'CALL_TO_ARMS_OFFENSIVE':
+        return 'war';
+      case 'TRIBUTE_GIFT':
+      case 'MILITARY_ACCESS':
+      default:
+        return 'improve_relations';
+    }
+  }
+  return 'notif_scroll';
+}
+
 export const AoH3TopLeftFlagNotifications: React.FC<
   AoH3TopLeftFlagNotificationsProps
 > = ({
   open,
+  hasActiveWar = false,
   summary,
   playerNation,
   playerNationId,
@@ -99,37 +135,66 @@ export const AoH3TopLeftFlagNotifications: React.FC<
   onInspectNation,
   onOpenCasusBelliChoice,
 }) => {
+  const dismissStorageKey = `aoh3_dismissed_flag_alerts:${gameMode}:${playerNationId}`;
   const [selectedAlertId, setSelectedAlertId] = useState<string | null>(null);
   const [locallyDismissedIds, setLocallyDismissedIds] = useState<
     Record<string, boolean>
-  >({});
+  >(() => {
+    if (typeof window === 'undefined') return {};
+    try {
+      const raw = window.sessionStorage?.getItem(dismissStorageKey);
+      return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+    } catch {
+      return {};
+    }
+  });
 
   const customPlayerRulerName = useAiDiplomacyStore(
     (s) => s.customPlayerRulerName
   );
 
-  // Filter for AoH3 top-left flag notifications: diplomatic offers (goodwill gifts, pacts, alliances),
-  // border threats/incidents, enemy war preparations, and ready casus belli.
+  // Filter for AoH3 top-left flag notifications: diplomatic offers, actual diplomatic insults,
+  // enemy war preparations, and ready casus belli — auto-expiring after 22 days if unopened.
   const flagAlerts = useMemo(() => {
+    const AUTO_DISMISS_DAYS = 22;
     return summary.items.filter((item) => {
       if (locallyDismissedIds[item.id]) return false;
       if (!item.flagNationId || !nations[item.flagNationId]) return false;
       if (
-        item.kind === 'DIPLOMATIC_OFFER' ||
-        item.kind === 'DIPLOMATIC_INCIDENT' ||
-        item.kind === 'ENEMY_WAR_JUSTIFICATION'
+        item.incidentTick !== undefined &&
+        tick - item.incidentTick > AUTO_DISMISS_DAYS
       ) {
+        return false;
+      }
+      if (item.kind === 'DIPLOMATIC_OFFER') {
+        if (!item.offer || item.offer.expiresTick <= tick) return false;
+        if (
+          item.offer.createdTick !== undefined &&
+          tick - item.offer.createdTick > AUTO_DISMISS_DAYS
+        ) {
+          return false;
+        }
+        return true;
+      }
+      if (item.kind === 'DIPLOMATIC_INCIDENT') {
+        // Routine relation drops stay inside the Parchment/Diplomacy overview; only actual Diplomatic Insults show as top-left screen flag notifications
+        return item.id.includes('INSULT');
+      }
+      if (item.kind === 'ENEMY_WAR_JUSTIFICATION') {
         return true;
       }
       if (
         item.kind === 'PLAYER_WAR_JUSTIFICATION' &&
         item.justification?.status === 'READY'
       ) {
+        if (tick - item.justification.readyTick > AUTO_DISMISS_DAYS) {
+          return false;
+        }
         return true;
       }
       return false;
     });
-  }, [summary.items, locallyDismissedIds, nations]);
+  }, [summary.items, locallyDismissedIds, nations, tick]);
 
   const provinceCountByNation = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -217,18 +282,30 @@ export const AoH3TopLeftFlagNotifications: React.FC<
     } else if (alertItem.kind === 'ENEMY_WAR_JUSTIFICATION') {
       onDismissEnemyWarJustification();
     }
-    setLocallyDismissedIds((prev) => ({ ...prev, [alertItem.id]: true }));
+    setLocallyDismissedIds((prev) => {
+      const next = { ...prev, [alertItem.id]: true };
+      if (typeof window !== 'undefined') {
+        try {
+          window.sessionStorage?.setItem(dismissStorageKey, JSON.stringify(next));
+        } catch {
+          // ignore storage quota errors
+        }
+      }
+      return next;
+    });
     setSelectedAlertId(null);
   };
 
   return (
     <>
-      {/* Top-Left AoH3 Dropped Country Flag Bar (below the top HUD bar, horizontally swipeable on narrow screens) */}
+      {/* Top-Left AoH3 Dropped Country Flag Bar (shifts below LiveWarHudBadges when at war so peace button is never covered) */}
       <div
         data-testid="aoh3-topleft-flag-notifications"
-        className="hud-country-notification-stack fixed top-[54px] left-[86px] sm:left-[96px] z-[42] pointer-events-auto"
+        className={`hud-country-notification-stack fixed top-[54px] left-[86px] sm:left-[96px] z-[42] pointer-events-none ${
+          hasActiveWar ? 'has-active-war translate-y-[54px]' : ''
+        }`}
       >
-        <div className="flex items-center gap-2.5 pt-2.5 pb-1">
+        <div className="flex items-center gap-2.5 pt-2.5 pb-1 w-fit max-w-full pointer-events-auto">
         {flagAlerts.slice(0, 8).map((item) => {
           const nation = item.flagNationId ? nations[item.flagNationId] : null;
           if (!nation) return null;
@@ -236,6 +313,7 @@ export const AoH3TopLeftFlagNotifications: React.FC<
             item.kind === 'DIPLOMATIC_INCIDENT' ||
             item.kind === 'ENEMY_WAR_JUSTIFICATION' ||
             item.kind === 'PLAYER_WAR_JUSTIFICATION';
+          const emblemId = getFlagAlertEmblemId(item);
           const isGift =
             item.kind === 'DIPLOMATIC_OFFER' &&
             item.offer?.kind === 'TRIBUTE_GIFT';
@@ -253,7 +331,7 @@ export const AoH3TopLeftFlagNotifications: React.FC<
                   prev === item.id ? null : item.id
                 );
               }}
-              className={`group relative flex items-center pt-2 pb-1 px-1.5 rounded-b-lg bg-gradient-to-b from-[#1e1812]/95 to-[#120e0a]/95 border-x border-b transition-all cursor-pointer shadow-[0_6px_16px_rgba(0,0,0,0.75)] hover:-translate-y-0.5 ${
+              className={`group relative flex items-center py-1 px-1.5 rounded-b-lg bg-gradient-to-b from-[#1e1812]/95 to-[#120e0a]/95 border-x border-b transition-all cursor-pointer shadow-[0_6px_16px_rgba(0,0,0,0.75)] hover:-translate-y-0.5 ${
                 isSelected
                   ? 'border-[#f3d48c] ring-2 ring-[#e0b86e]/60'
                   : isHostile
@@ -261,17 +339,6 @@ export const AoH3TopLeftFlagNotifications: React.FC<
                   : 'border-[#c89d54]/80 hover:border-[#f3d48c]'
               }`}
             >
-              {/* Miniature Gold Crown perched above the flag just like AoH3 */}
-              <span className="absolute -top-2 left-3.5 drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
-                <Crown
-                  className={`w-3.5 h-3.5 ${
-                    isHostile
-                      ? 'text-rose-400 fill-rose-500/40'
-                      : 'text-[#f3d48c] fill-[#e0b86e]'
-                  }`}
-                />
-              </span>
-
               {/* Country Flag */}
               <div className="rounded-[2px] overflow-hidden border border-[#5a4a36] shadow-inner">
                 <NationFlagCanvasBadge
@@ -283,20 +350,17 @@ export const AoH3TopLeftFlagNotifications: React.FC<
                 />
               </div>
 
-              {/* Painted War / Gold / Imperial Scroll Emblem on the right side of the flag */}
+              {/* Painted Diplomacy Overview Emblem on the right side of the flag */}
               <span
                 className={`ml-1 rounded-[5px] p-[1px] border shadow flex items-center justify-center ${
                   isHostile
                     ? 'bg-rose-950/90 border-rose-400/80'
                     : isGift
-                    ? 'bg-amber-950/90 border-[#f3d48c]'
+                    ? 'bg-emerald-950/90 border-emerald-400/80'
                     : 'bg-[#2a2015] border-[#e0b86e]'
                 }`}
               >
-                <AoH3PaintedEmblem
-                  id={isHostile ? 'war' : isGift ? 'gold' : 'notif_scroll'}
-                  size="xs"
-                />
+                <AoH3PaintedEmblem id={emblemId} size="xs" />
               </span>
             </button>
           );
@@ -321,13 +385,7 @@ export const AoH3TopLeftFlagNotifications: React.FC<
             <div className="px-3.5 py-2 bg-gradient-to-r from-[#2e1a1e] via-[#3c2026] to-[#26171b] border-b border-[#634b3a] flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2 min-w-0">
                 <AoH3PaintedEmblem
-                  id={
-                    activeAlert.kind === 'DIPLOMATIC_INCIDENT' ||
-                    activeAlert.kind === 'ENEMY_WAR_JUSTIFICATION' ||
-                    activeAlert.kind === 'PLAYER_WAR_JUSTIFICATION'
-                      ? 'war'
-                      : 'notif_scroll'
-                  }
+                  id={getFlagAlertEmblemId(activeAlert)}
                   size="sm"
                 />
                 <h3 className="text-xs sm:text-sm font-extrabold text-[#faf3e3] truncate">
@@ -339,7 +397,14 @@ export const AoH3TopLeftFlagNotifications: React.FC<
                 data-testid="aoh3-diplomatic-modal-close-btn"
                 onClick={() => {
                   sound.playClick();
-                  setSelectedAlertId(null);
+                  if (
+                    activeAlert.kind === 'PLAYER_WAR_JUSTIFICATION' ||
+                    activeAlert.kind === 'ENEMY_WAR_JUSTIFICATION'
+                  ) {
+                    handleDismissCurrent(activeAlert);
+                  } else {
+                    setSelectedAlertId(null);
+                  }
                 }}
                 className="w-7 h-7 rounded hover:bg-black/40 text-[#cbbba0] hover:text-white flex items-center justify-center cursor-pointer shrink-0"
               >
@@ -502,9 +567,10 @@ export const AoH3TopLeftFlagNotifications: React.FC<
                 <>
                   <button
                     type="button"
+                    data-testid="aoh3-casus-belli-later-btn"
                     onClick={() => {
                       sound.playClick();
-                      setSelectedAlertId(null);
+                      handleDismissCurrent(activeAlert);
                     }}
                     className="py-2 px-3 rounded bg-[#232631] hover:bg-[#2f3342] border border-[#4a4f62] text-xs sm:text-sm font-bold text-[#e2e8f0] cursor-pointer"
                   >
@@ -512,12 +578,14 @@ export const AoH3TopLeftFlagNotifications: React.FC<
                   </button>
                   <button
                     type="button"
+                    data-testid="aoh3-casus-belli-choose-btn"
                     onClick={() => {
                       sound.playClick();
-                      if (activeAlert.justification) {
-                        onOpenCasusBelliChoice(activeAlert.justification.id);
+                      const justId = activeAlert.justification?.id;
+                      handleDismissCurrent(activeAlert);
+                      if (justId) {
+                        onOpenCasusBelliChoice(justId);
                       }
-                      setSelectedAlertId(null);
                     }}
                     className="py-2 px-3 rounded bg-rose-900/80 hover:bg-rose-800 border border-rose-400/70 text-xs sm:text-sm font-bold text-rose-100 cursor-pointer"
                   >

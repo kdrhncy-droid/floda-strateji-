@@ -304,6 +304,7 @@ export interface GameStoreState {
   investInLogisticsMobilization: () => void;
   investInCapitalDevelopment: () => void;
   investInJusticePalace: () => void;
+  investInConstructionOffice: () => void;
   enactReform: (reformId: string) => void;
   hireCourtAdvisor: (advisor: CourtAdvisor) => void;
   promoteCourtAdvisor: (slot: AdvisorSlotId) => void;

@@ -660,14 +660,19 @@
 .hud-country-notification-stack {
   top: calc(env(safe-area-inset-top, 0px) + 3.85rem) !important;
   left: max(5rem, calc(env(safe-area-inset-left, 0px) + 4.75rem)) !important;
-  right: max(0.75rem, env(safe-area-inset-right, 0px)) !important;
   max-width: calc(100vw - 5.75rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) !important;
+  pointer-events: none !important;
+}
+
+.hud-country-notification-stack.has-active-war {
+  transform: translateY(3.4rem);
 }
 
 .hud-country-notification-stack > div:first-child {
   flex-wrap: nowrap !important;
   max-width: 100% !important;
   overflow-x: auto !important;
+  pointer-events: auto !important;
   touch-action: pan-x;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;

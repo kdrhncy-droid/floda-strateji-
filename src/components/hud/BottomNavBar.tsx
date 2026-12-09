@@ -30,12 +30,10 @@ interface BottomNavBarProps {
 const BottomNavBarInner: React.FC<BottomNavBarProps> = ({
   activeTab,
   activeWarCount,
-  techAdvantagePoints = 0,
   onSetActiveTab,
 }) => {
   const { t } = useTranslation();
   const tutorialState = useGuidedTutorialState();
-  const unspentAdvPoints = Math.max(0, Math.floor(techAdvantagePoints));
   const tabs: ReadonlyArray<{
     id: Exclude<BottomDrawerTab, 'NONE'>;
     label: string;
@@ -89,7 +87,7 @@ const BottomNavBarInner: React.FC<BottomNavBarProps> = ({
       label: t('nav.GOVERNMENT'),
       emblemId: 'nav_government',
       icon: Landmark,
-      badge: unspentAdvPoints,
+      badge: 0,
       badgeTone: 'advantage',
     },
   ];

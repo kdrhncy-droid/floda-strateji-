@@ -511,8 +511,339 @@ test('ImperialParchmentHub consolidates advisors, legacy, advantages, supply thr
   });
   assert.equal(acceptedOfferId, 'offer-1');
 
+  // Verify TopHudBar no longer shows tech advantage badge (Diplomacy/Parchment handles it)
+  assert.equal(
+    container.querySelector('[data-testid="hud-research-advantage-badge"]'),
+    null,
+    'Tech advantage notification should not appear on TopHudBar Technology cell'
+  );
+  // Verify relation-lowering copy is clear
+  assert.match(
+    container.textContent || '',
+    /sizinle ilişkilerini düşürmeye başladı/,
+    'Relation damage notification should clearly say sizinle ilişkilerini düşürmeye başladı'
+  );
+
   await act(async () => {
     root.unmount();
   });
   container.remove();
 });
+
+test('AoH3TopLeftFlagNotifications dismisses war justification flag when clicked and closed', async () => {
+  ensureDom();
+  const { buildImperialParchmentAlerts } = await import('./ImperialParchmentHub');
+  const { AoH3TopLeftFlagNotifications } = await import('./AoH3TopLeftFlagNotifications');
+  const { mkFaz3Nation, mkFaz3Territory } = await import('../../testHelpers/mockWorldFactories');
+  const { calculateNationEconomy } = await import('../../engine/simulationEngine');
+
+  const ott = mkFaz3Nation('OTT', {
+    name: 'Osmanlı',
+    tag: 'OTT',
+    color: '#991b1b',
+    flagCode: 'TR',
+    capitalTerritoryId: 't1',
+  });
+  const hun = mkFaz3Nation('HUN', {
+    name: 'Macaristan',
+    tag: 'HUN',
+    color: '#166534',
+    flagCode: 'HU',
+    capitalTerritoryId: 't2',
+  });
+  const t1 = mkFaz3Territory('t1', {
+    name: 'Edirne',
+    ownerId: 'OTT',
+    coreOwnerId: 'OTT',
+    isCapital: true,
+    neighbors: ['t2'],
+    centroid: [26.5, 41.6],
+  });
+
+  const playerEconomy = calculateNationEconomy(
+    ott,
+    { t1 },
+    { OTT: ott, HUN: hun },
+    {},
+    []
+  );
+
+  const summary = buildImperialParchmentAlerts({
+    playerNation: ott,
+    playerNationId: 'OTT',
+    playerEconomy,
+    nations: { OTT: ott, HUN: hun },
+    territories: { t1 },
+    relations: {},
+    wars: [],
+    navalFleets: [],
+    gameMode: 'EMPIRES_1440',
+    tick: 50,
+    supplyLineThreat: null,
+    activeNavalBlockadeAlert: null,
+    activeSupplyOverflowAlert: null,
+    activeEnemyWarJustificationAlert: null,
+    incomingOffers: [],
+    warJustifications: [
+      {
+        id: 'just-1',
+        attackerId: 'OTT',
+        targetNationId: 'HUN',
+        startedTick: 10,
+        durationDays: 30,
+        readyTick: 40,
+        status: 'READY',
+        calledAllyIds: [],
+      },
+    ],
+    postPeaceAssimilationPrompt: null,
+    newsEvents: [],
+  });
+
+  window.sessionStorage?.clear();
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+
+  await act(async () => {
+    root.render(
+      React.createElement(AoH3TopLeftFlagNotifications, {
+        open: true,
+        summary,
+        playerNation: ott,
+        playerNationId: 'OTT',
+        nations: { OTT: ott, HUN: hun },
+        territories: { t1 },
+        relations: {},
+        gameMode: 'EMPIRES_1440',
+        tick: 50,
+        onRespondOffer: () => {},
+        onDismissIncident: () => {},
+        onDismissEnemyWarJustification: () => {},
+        onInspectNation: () => {},
+        onOpenCasusBelliChoice: () => {},
+      })
+    );
+  });
+
+  const flagBtn = container.querySelector(
+    '[data-testid="aoh3-flag-notif-player-just:just-1"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(flagBtn, 'Ready Casus Belli flag notification initially appears');
+
+  await act(async () => {
+    flagBtn.click();
+  });
+  const closeBtn = container.querySelector(
+    '[data-testid="aoh3-diplomatic-modal-close-btn"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(closeBtn, 'Modal opens with close button');
+
+  await act(async () => {
+    closeBtn.click();
+  });
+
+  assert.equal(
+    container.querySelector('[data-testid="aoh3-flag-notif-player-just:just-1"]'),
+    null,
+    'Closing war justification modal must remove it from top-left country notifications'
+  );
+
+  await act(async () => {
+    root.unmount();
+  });
+  container.remove();
+});
+
+test('Step 3: resolveEffectiveMapZoomVisibility applies custom thresholds across borders, city names, country names, armies, and navy with Auto fallback', async () => {
+  const { resolveEffectiveMapZoomVisibility } = await import('../../map/labels/mapLabelPolicy');
+
+  const autoResolved = resolveEffectiveMapZoomVisibility('BALANCED', false, 'POLITICAL');
+  assert.equal(autoResolved.internalBorderMinZoom, autoResolved.armyThresholds.playerArmyMinZoom);
+  assert.equal(autoResolved.navyMinZoom, autoResolved.armyThresholds.playerArmyMinZoom);
+
+  const customResolved = resolveEffectiveMapZoomVisibility('BALANCED', false, 'POLITICAL', {
+    provinceBordersMinZoom: 2.25,
+    cityNamesMinZoom: 3.5,
+    countryNamesMaxZoom: 6.0,
+    armiesMinZoom: 2.0,
+    navyMinZoom: 2.75,
+  });
+  assert.equal(customResolved.internalBorderMinZoom, 2.25);
+  assert.equal(customResolved.labelThresholds.capitalNameMinZoom, 3.5);
+  assert.equal(customResolved.labelThresholds.provinceNameMinZoom, 4.1);
+  assert.equal(customResolved.labelThresholds.districtNameMinZoom, 4.9);
+  assert.equal(customResolved.labelThresholds.nationNameMaxZoom, 6.0);
+  assert.equal(customResolved.armyThresholds.playerArmyMinZoom, 2.0);
+  assert.equal(customResolved.navyMinZoom, 2.75);
+});
+
+test('Step 3: player building completion emits silent Parchment notification (zero BUILD SFX) and supports focus + dismiss', async () => {
+  ensureDom();
+  const { DEFAULT_GAME_SETTINGS } = await import('../../engine/gameSettings');
+  const { createTickContext } = await import('../../engine/tick/tickContext');
+  const { runDailyProvinceQueuesPhase } = await import('../../engine/tick/dailyProvinceQueuesPhase');
+  const { calculateNationEconomy } = await import('../../engine/simulationEngine');
+  const { buildImperialParchmentAlerts, ImperialParchmentHub } = await import('./ImperialParchmentHub');
+  const { mkFaz3Nation, mkFaz3Territory } = await import('../../testHelpers/mockWorldFactories');
+
+  const ott = mkFaz3Nation('OTT', { name: 'Osmanlı', capitalTerritoryId: 't1' });
+  const t1 = mkFaz3Territory('t1', {
+    name: 'Edirne',
+    ownerId: 'OTT',
+    coreOwnerId: 'OTT',
+    isCapital: true,
+    centroid: [26.5, 41.6],
+    constructionQueue: [
+      { id: 'build-q1', building: 'factory', targetLevel: 1, progressDays: 4, totalDays: 5, goldCost: 500 },
+    ],
+  });
+
+  const ctx = createTickContext({
+    tick: 12,
+    speed: 1,
+    gameMode: 'EMPIRES_1440',
+    playerNationId: 'OTT',
+    nations: { OTT: ott },
+    territories: { t1 },
+    relations: {},
+    wars: [],
+    battles: [],
+    movements: [],
+    newsEvents: [],
+    settings: DEFAULT_GAME_SETTINGS,
+  });
+  runDailyProvinceQueuesPhase(ctx);
+
+  assert.equal(ctx.sounds.includes('BUILD'), false, 'Building completion must NOT emit a BUILD sound effect');
+  assert.equal(ctx.nextTerritories.t1.buildings.factory, 1);
+  assert.equal(ctx.nextNewsEvents.length, 1);
+  assert.equal(ctx.nextNewsEvents[0]?.buildingCompletion?.territoryId, 't1');
+  assert.equal(ctx.nextNewsEvents[0]?.buildingCompletion?.level, 1);
+
+  const playerEconomy = calculateNationEconomy(ctx.nextNations.OTT, ctx.nextTerritories, ctx.nextNations, {}, []);
+  const summary = buildImperialParchmentAlerts({
+    playerNation: ctx.nextNations.OTT,
+    playerNationId: 'OTT',
+    playerEconomy,
+    nations: ctx.nextNations,
+    territories: ctx.nextTerritories,
+    relations: {},
+    wars: [],
+    navalFleets: [],
+    gameMode: 'EMPIRES_1440',
+    tick: 13,
+    supplyLineThreat: null,
+    activeNavalBlockadeAlert: null,
+    activeSupplyOverflowAlert: null,
+    activeEnemyWarJustificationAlert: null,
+    incomingOffers: [],
+    warJustifications: [],
+    postPeaceAssimilationPrompt: null,
+    newsEvents: ctx.nextNewsEvents,
+    dismissedIncidents: {},
+  });
+
+  const bItem = summary.items.find((i) => i.kind === 'BUILDING_COMPLETED');
+  assert.ok(bItem, 'BUILDING_COMPLETED card must appear inside Devlet Parşömeni');
+  assert.match(bItem.title, /Edirne/);
+
+  const dismissedKey = bItem.id.slice('building:'.length);
+  const afterDismiss = buildImperialParchmentAlerts({
+    playerNation: ctx.nextNations.OTT,
+    playerNationId: 'OTT',
+    playerEconomy,
+    nations: ctx.nextNations,
+    territories: ctx.nextTerritories,
+    relations: {},
+    wars: [],
+    navalFleets: [],
+    gameMode: 'EMPIRES_1440',
+    tick: 14,
+    supplyLineThreat: null,
+    activeNavalBlockadeAlert: null,
+    activeSupplyOverflowAlert: null,
+    activeEnemyWarJustificationAlert: null,
+    incomingOffers: [],
+    warJustifications: [],
+    postPeaceAssimilationPrompt: null,
+    newsEvents: ctx.nextNewsEvents,
+    dismissedIncidents: { [dismissedKey]: 13 },
+  });
+  assert.equal(afterDismiss.items.filter((i) => i.kind === 'BUILDING_COMPLETED').length, 0);
+
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  let focusedId = '';
+  let dismissedArg = '';
+  await act(async () => {
+    root.render(
+      React.createElement(ImperialParchmentHub, {
+        open: true,
+        summary,
+        territoryCount: 1,
+        nations: ctx.nextNations,
+        onClose: () => {},
+        onFocusTerritory: (id) => { focusedId = id; },
+        onOpenConstructionForProvince: () => {},
+        onDismissNavalBlockade: () => {},
+        onDismissSupplyOverflow: () => {},
+        onDismissEnemyWarJustification: () => {},
+        onInspectNation: () => {},
+        onOpenWarForIncident: () => {},
+        onDismissIncident: (k) => { dismissedArg = k; },
+        onRespondOffer: () => {},
+        onOpenCasusBelliChoice: () => {},
+        onCancelWarJustification: () => {},
+        onOpenAssimilationScreen: () => {},
+        onBatchAssimilateNow: () => {},
+        onOpenCouncilAdvisors: () => {},
+        onOpenLegacyModal: () => {},
+        onOpenAdvantages: () => {},
+        onOpenTechTree: () => {},
+        onOpenFormables: () => {},
+        onOpenPlayerInvestments: () => {},
+        onOpenManpowerModal: () => {},
+        onSetActiveTab: () => {},
+      })
+    );
+  });
+  const focusBtn = container.querySelector('[data-testid="parchment-building-focus-t1"]') as HTMLButtonElement | null;
+  const dismissBtn = container.querySelector('[data-testid="parchment-building-dismiss-t1"]') as HTMLButtonElement | null;
+  assert.ok(focusBtn && dismissBtn);
+  await act(async () => { focusBtn.click(); });
+  assert.equal(focusedId, 't1');
+  assert.equal(dismissedArg, dismissedKey);
+  await act(async () => { root.unmount(); });
+  container.remove();
+});
+
+test('Step 3: hasViewportSnowPixels returns false over Sahara desert and true over snowy winter northern steppe', async () => {
+  const { geoEquirectangular } = await import('d3-geo');
+  const { hasViewportSnowPixels } = await import('../../map/snowEffectRenderer');
+  const projection = geoEquirectangular().scale(150).translate([400, 200]);
+
+  const saharaPt = projection([15, 10])!;
+  const saharaHasSnow = hasViewportSnowPixels({
+    width: 800,
+    height: 400,
+    transform: { k: 6.0, x: 400 - saharaPt[0] * 6.0, y: 200 - saharaPt[1] * 6.0 },
+    projection,
+    tick: 10,
+    gameMode: 'STANDARD_2026',
+  });
+  assert.equal(saharaHasSnow, false, 'Sahara winter viewport must not trigger falling snow RAF loop');
+
+  const northPt = projection([38, 56])!;
+  const northHasSnow = hasViewportSnowPixels({
+    width: 800,
+    height: 400,
+    transform: { k: 3.5, x: 400 - northPt[0] * 3.5, y: 200 - northPt[1] * 3.5 },
+    projection,
+    tick: 10,
+    gameMode: 'STANDARD_2026',
+  });
+  assert.equal(northHasSnow, true, 'Northern steppe winter viewport should report visible snow pixels');
+});
+

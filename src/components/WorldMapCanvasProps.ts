@@ -1,5 +1,5 @@
 import type React from 'react';
-import type { BorderThicknessOption, GraphicsQualityOption, MapLabelDensityOption, MapLabelScaleOption } from '../engine/gameSettings';
+import type { BorderThicknessOption, GraphicsQualityOption, MapLabelDensityOption, MapLabelScaleOption, MapZoomThresholdsSetting } from '../engine/gameSettings';
 import type { GeoCountryFeature } from '../engine/worldBuilder';
 import type { ActiveBattle, ActiveNavalBattle, ActiveWar, ArmyMovement, DiplomaticRelation, GameModeId, MapMode, Nation, NavalFleet, PendingWarMoveRequest, SeaArmy, SpeedLevel, Territory } from '../types/game';
 
@@ -29,6 +29,7 @@ export interface WorldMapCanvasProps {
   mapMode: MapMode;
   mapLabelDensity?: MapLabelDensityOption;
   mapLabelScale?: MapLabelScaleOption;
+  mapZoomVisibility?: MapZoomThresholdsSetting;
   borderThickness?: BorderThicknessOption;
   graphicsQuality?: GraphicsQualityOption;
   smoothArmyAnimations?: boolean;

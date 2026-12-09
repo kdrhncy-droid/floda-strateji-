@@ -5,6 +5,7 @@ import {
   Crown,
   Search,
   Sparkles,
+  TrendingUp,
   UserRound,
   Users,
   X,
@@ -15,6 +16,7 @@ import {
   PROVINCE_MANPOWER_INVEST_CAP_GAIN,
   PROVINCE_MANPOWER_INVEST_DAILY_GAIN,
 } from '../../engine/civilizationLegacyEngine';
+import { computeBulkManpowerInvestmentPackages } from '../../engine/actions/development/bulkInvestmentEngine';
 import { NationEconomyBreakdown } from '../../engine/simulationEngine';
 import { useAccessibleDialog } from '../../hooks/useAccessibleDialog';
 import { cleanProvinceName, formatPopulation } from '../../utils/formatters';
@@ -44,6 +46,11 @@ export const ManpowerInvestmentModal: React.FC<ManpowerInvestmentModalProps> = (
 }) => {
   const dialogRef = useAccessibleDialog(open, onClose);
   const [searchQuery, setSearchQuery] = useState('');
+
+  const bulkManpower = useMemo(
+    () => computeBulkManpowerInvestmentPackages(playerNation, territories),
+    [playerNation, territories]
+  );
 
   const cityRows = useMemo(() => {
     const q = searchQuery.trim().toLocaleLowerCase('tr-TR');
@@ -124,10 +131,10 @@ export const ManpowerInvestmentModal: React.FC<ManpowerInvestmentModalProps> = (
                   id="manpower-invest-modal-title"
                   className="font-display text-sm sm:text-base font-bold text-[#f6ead3] truncate"
                 >
-                  İnsan Gücü & Şehir Seferberlik Yatırımları
+                  İnsan Gücü &amp; AoH3 Toplu Seferberlik Yatırımları
                 </h2>
                 <p className="text-[11px] text-[#c7b79b] truncate">
-                  Şehirlerinize yatırım yaparak aylık insan gücü kazanımını ve azami asker havuzunu kalıcı artırın
+                  Şehirlerinize tekli veya toplu yatırım yaparak aylık insan gücü kazanımını ve azami asker havuzunu kalıcı artırın
                 </p>
               </div>
             </div>
@@ -153,7 +160,7 @@ export const ManpowerInvestmentModal: React.FC<ManpowerInvestmentModalProps> = (
           </div>
         </div>
 
-        {/* Summary Metrics + Quick Auto-Invest Bar */}
+        {/* Summary Metrics + AoH3 Bulk Manpower Packages + Quick Auto-Invest Bar */}
         <div className="px-3.5 sm:px-4 py-2.5 bg-[#120f0b] border-b border-[#2e261d] shrink-0 space-y-2">
           <div className="grid grid-cols-3 gap-2">
             <div className="rounded-xl bg-[#1b1611] border border-[#382e22] px-2.5 py-2">
@@ -191,14 +198,68 @@ export const ManpowerInvestmentModal: React.FC<ManpowerInvestmentModalProps> = (
 
             <div className="rounded-xl bg-[#1b1611] border border-[#c89d54]/30 px-2.5 py-2 flex flex-col justify-between">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-[#a8997f]">
-                Yatırım Kademe Etkisi
+                Ulusal Seferberlik Kademesi
               </div>
-              <div className="text-[11px] font-bold text-[#f0d28a] mt-0.5">
-                +{PROVINCE_MANPOWER_INVEST_DAILY_GAIN * 30}/ay İnsan Gücü
+              <div className="text-[11px] font-bold text-[#f0d28a] mt-0.5 font-mono-num">
+                {bulkManpower.totalLevels}/{bulkManpower.totalMaxLevels} (%{bulkManpower.nationalUtilizationPct})
               </div>
               <div className="text-[10px] text-[#b4a68e]">
-                +{PROVINCE_MANPOWER_INVEST_CAP_GAIN.toLocaleString('tr-TR')} Azami Havuz
+                +{PROVINCE_MANPOWER_INVEST_DAILY_GAIN * 30}/ay · +{PROVINCE_MANPOWER_INVEST_CAP_GAIN.toLocaleString('tr-TR')} Havuz
               </div>
+            </div>
+          </div>
+
+          {/* AoH3 Bulk Manpower Investment Grid (1x, 3x, 5x, 10x Cities) */}
+          <div
+            data-testid="aoh3-bulk-manpower-packages"
+            className="rounded-xl bg-[#18130e] border border-[#c89d54]/35 p-2 space-y-1.5"
+          >
+            <div className="flex items-center justify-between gap-2 px-1">
+              <span className="text-[10.5px] font-extrabold text-[#f3ead7] flex items-center gap-1.5">
+                <TrendingUp className="w-3.5 h-3.5 text-[#f0cb75]" />
+                <span>AoH3 Toplu İnsan Gücü Yatırımı (1 · 3 · 5 · 10 Şehir)</span>
+              </span>
+              <span className="text-[9.5px] text-[#b8aa92]">
+                Kademeli artan maliyet · Erken kartopu dengeli
+              </span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              {bulkManpower.packages.map((pkg) => (
+                <button
+                  key={pkg.batchSize}
+                  type="button"
+                  data-testid={`aoh3-bulk-manpower-btn-${pkg.batchSize}`}
+                  disabled={!pkg.canAfford || pkg.availableSteps === 0}
+                  onClick={() => {
+                    if (!pkg.canAfford || pkg.availableSteps === 0) return;
+                    sound.playCoin?.();
+                    for (const tid of pkg.targetTerritoryIds) {
+                      onInvestInProvinceManpower(tid);
+                    }
+                  }}
+                  className={`rounded-xl p-2 border text-left transition-all flex flex-col justify-between gap-1 ${
+                    pkg.canAfford && pkg.availableSteps > 0
+                      ? 'bg-[#221b13] hover:bg-[#2d2318] border-[#c89d54]/55 hover:border-[#f0cb75] cursor-pointer shadow-sm'
+                      : 'bg-[#120e0a]/80 border-[#382e22] opacity-55 cursor-not-allowed'
+                  }`}
+                >
+                  <div>
+                    <div className="text-[10.5px] font-extrabold text-[#faf2e0] truncate">
+                      {pkg.label}
+                    </div>
+                    <div className="text-[9px] text-[#b8aa92] truncate">
+                      {pkg.targetNamesSummary}
+                    </div>
+                  </div>
+                  <div className="text-[9.5px] font-mono-num text-emerald-300 font-bold">
+                    +{pkg.totalMonthlyManpowerGain.toLocaleString('tr-TR')}/ay · +{(pkg.totalCapGain / 1000).toFixed(0)}B Havuz
+                  </div>
+                  <div className="pt-1 border-t border-[#c89d54]/20 flex items-center justify-between font-mono-num text-[10px] font-extrabold text-[#f3d47c]">
+                    <span>{pkg.availableSteps} Kademe</span>
+                    <span>{pkg.totalGoldCost.toLocaleString('tr-TR')}A</span>
+                  </div>
+                </button>
+              ))}
             </div>
           </div>
 

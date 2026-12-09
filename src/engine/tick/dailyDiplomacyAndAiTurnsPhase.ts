@@ -319,7 +319,6 @@ export function runDailyDiplomacyAndAiTurnsPhase(ctx: TickContext): void {
           addedAny = true;
           ctx.sounds.push('WAR_HORN');
           if (ctx.humanNationIdSet.has(just.targetNationId)) {
-            ctx.shouldPause = true;
             const attNat = ctx.nextNations[just.attackerId];
             if (attNat && just.targetNationId === playerNationId) {
               ctx.enemyWarJustificationAlert = {
@@ -379,12 +378,6 @@ export function runDailyDiplomacyAndAiTurnsPhase(ctx: TickContext): void {
     for (const offer of batchRes.incomingOffers) {
       if (ctx.enqueueIncomingOffer(offer)) {
         ctx.sounds.push('TREATY');
-        if (
-          offer.kind === 'CALL_TO_ARMS_OFFENSIVE' ||
-          offer.kind === 'CALL_TO_ARMS_DEFENSIVE'
-        ) {
-          ctx.shouldPause = true;
-        }
       }
     }
     if (batchRes.postPeaceAssimilationPrompt) {

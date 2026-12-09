@@ -1,4 +1,5 @@
 import { GeoProjection } from 'd3-geo';
+import type { MapColorThemeOption } from '../engine/gameSettings';
 import { GeoCountryFeature } from '../engine/worldBuilder';
 import { MapMode, Territory } from '../types/game';
 import {
@@ -7,8 +8,11 @@ import {
   sampleMountainElevation,
 } from './terrainElevationField';
 import {
+  BuiltTerrainReliefCanvases,
+  buildHighResTerrainRelief,
+} from './terrainMountainRenderer';
+import {
   getOrBuildWorldLandMaskCanvas,
-  maskCanvasToWorldLand,
   renderCoastalElevationShadow,
 } from './worldLandMaskCache';
 
@@ -182,13 +186,25 @@ export const WORLD_RIVERS: readonly WorldRiverDef[] = [
   },
 ];
 
+let activeMapColorTheme: MapColorThemeOption = 'CLASSIC_AOH3';
+
+export function setActiveMapColorTheme(theme: MapColorThemeOption | undefined): void {
+  activeMapColorTheme = theme || 'CLASSIC_AOH3';
+}
+
+export function getActiveMapColorTheme(): MapColorThemeOption {
+  return activeMapColorTheme;
+}
+
 /**
- * Gently harmonizes harsh raw RGB political hex colors into a cohesive,
- * warm antique-atlas tone while preserving each nation's distinct hue identity.
+ * Gently harmonizes raw RGB political hex colors into the active map color theme
+ * (Classic AoH3, Vibrant Sovereign, Historical Parchment, or Imperial Dark)
+ * while preserving each nation's distinct hue identity.
  */
 export function harmonizePoliticalColor(
   hex: string,
-  provinceBrightnessFactor: number
+  provinceBrightnessFactor: number,
+  themeOverride?: MapColorThemeOption
 ): string {
   const clean = hex.trim().replace('#', '');
   const full =
@@ -206,14 +222,46 @@ export function harmonizePoliticalColor(
   let g = (num >> 8) & 255;
   let b = num & 255;
 
-  // Gentle sunlit parchment harmonization: soften harsh neon while lifting very dark nation colors for vibrant close-zoom readability
+  const theme = themeOverride || activeMapColorTheme;
   const lum = 0.299 * r + 0.587 * g + 0.114 * b;
   const maxCh = Math.max(r, g, b);
-  const darkLift = maxCh < 95 ? 1.32 : maxCh < 135 ? 1.2 : 1.03;
-  const warmR = Math.min(255, lum * 1.06 + 12);
-  const warmG = Math.min(255, lum * 1.03 + 9);
-  const warmB = Math.max(0, lum * 0.97 + 4);
-  const desat = 0.1;
+
+  const darkLift =
+    theme === 'IMPERIAL_DARK'
+      ? maxCh < 85
+        ? 1.12
+        : 0.9
+      : maxCh < 95
+      ? 1.32
+      : maxCh < 135
+      ? 1.2
+      : 1.03;
+
+  const desat =
+    theme === 'VIBRANT_SOVEREIGN'
+      ? 0.02
+      : theme === 'HISTORICAL_PARCHMENT'
+      ? 0.22
+      : theme === 'IMPERIAL_DARK'
+      ? 0.06
+      : 0.08;
+
+  const satBoost =
+    theme === 'VIBRANT_SOVEREIGN'
+      ? 1.18
+      : theme === 'HISTORICAL_PARCHMENT'
+      ? 0.92
+      : theme === 'IMPERIAL_DARK'
+      ? 1.08
+      : 1.05;
+
+  const warmR = Math.min(255, lum * 1.06 + (theme === 'HISTORICAL_PARCHMENT' ? 20 : 12));
+  const warmG = Math.min(255, lum * 1.03 + (theme === 'HISTORICAL_PARCHMENT' ? 15 : 9));
+  const warmB = Math.max(0, lum * 0.97 + (theme === 'HISTORICAL_PARCHMENT' ? 6 : 4));
+
+  r = lum + (r - lum) * satBoost;
+  g = lum + (g - lum) * satBoost;
+  b = lum + (b - lum) * satBoost;
 
   r = (r * (1 - desat) + warmR * desat) * provinceBrightnessFactor * darkLift;
   g = (g * (1 - desat) + warmG * desat) * provinceBrightnessFactor * darkLift;
@@ -275,10 +323,10 @@ export function getReliefMultiplyOpacityForZoom(
   zoomK: number
 ): number {
   const base =
-    mapMode === 'TERRAIN' ? 0.68 : mapMode === 'POLITICAL' ? 0.52 : 0.34;
-  if (zoomK <= 1.8) return base;
-  const fadeT = Math.min(1, (zoomK - 1.8) / 3.2);
-  const closeMult = mapMode === 'TERRAIN' ? 0.62 : 0.44;
+    mapMode === 'TERRAIN' ? 0.78 : mapMode === 'POLITICAL' ? 0.56 : 0.34;
+  if (zoomK <= 2.6) return base;
+  const fadeT = Math.min(1, (zoomK - 2.6) / 3.8);
+  const closeMult = mapMode === 'TERRAIN' ? 0.72 : 0.48;
   return Number((base * (1 - fadeT * (1 - closeMult))).toFixed(3));
 }
 
@@ -289,8 +337,8 @@ export function getReliefMultiplyOpacityForZoom(
  */
 export function getTerrainDetailOpacityForZoom(zoomK: number): number {
   if (zoomK < 3.0) return 0;
-  const t = Math.min(1, (zoomK - 3.0) / 3.0);
-  return Number((t * 0.44).toFixed(3));
+  const t = Math.min(1, (zoomK - 3.0) / 1.8);
+  return Number((Math.pow(t, 0.72) * 0.46).toFixed(3));
 }
 
 /**
@@ -336,31 +384,13 @@ export function computeReliefShadeSample(lon: number, lat: number): {
   return { elevation: elevHere, slopeShade, isArid: arid };
 }
 
-interface CachedTerrainRelief {
-  key: string;
-  multiplyCanvas: HTMLCanvasElement;
-  highlightCanvas: HTMLCanvasElement;
-  minX: number;
-  minY: number;
-  spanW: number;
-  spanH: number;
-  landMasked: boolean;
-  landMaskCanvas: HTMLCanvasElement | null;
-}
-
-let cachedRelief: CachedTerrainRelief | null = null;
-
-function hashPixel(x: number, y: number): number {
-  let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) >>> 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
-}
+let cachedRelief: BuiltTerrainReliefCanvases | null = null;
 
 function getOrBuildTerrainRelief(
   dimsKey: string,
   projection: GeoProjection,
   paths?: Record<string, Path2D>
-): CachedTerrainRelief | null {
+): BuiltTerrainReliefCanvases | null {
   if (typeof document === 'undefined') return null;
   const wantMasked = Boolean(paths);
   if (
@@ -370,156 +400,9 @@ function getOrBuildTerrainRelief(
   ) {
     return cachedRelief;
   }
-
-  const pLeft = projection([-180, 0]);
-  const pRight = projection([180, 0]);
-  const pTop = projection([0, 88]);
-  const pBot = projection([0, -88]);
-  if (!pLeft || !pRight || !pTop || !pBot) return null;
-
-  const minX = Math.min(pLeft[0], pRight[0]) - 8;
-  const maxX = Math.max(pLeft[0], pRight[0]) + 8;
-  const minY = Math.min(pTop[1], pBot[1]) - 8;
-  const maxY = Math.max(pTop[1], pBot[1]) + 8;
-  const spanW = Math.max(1, maxX - minX);
-  const spanH = Math.max(1, maxY - minY);
-
-  const texW = 960;
-  const texH = 480;
-
-  const multCanvas = document.createElement('canvas');
-  multCanvas.width = texW;
-  multCanvas.height = texH;
-  const multCtx = multCanvas.getContext('2d');
-
-  const hiCanvas = document.createElement('canvas');
-  hiCanvas.width = texW;
-  hiCanvas.height = texH;
-  const hiCtx = hiCanvas.getContext('2d');
-
-  if (!multCtx || !hiCtx) return null;
-
-  const multImg = multCtx.createImageData(texW, texH);
-  const hiImg = hiCtx.createImageData(texW, texH);
-  const mData = multImg.data;
-  const hData = hiImg.data;
-
-  // Pass 1: Scalar heightfield grid for super-fast gradient hillshading
-  const elevGrid = new Float32Array(texW * texH);
-  const mtnGrid = new Float32Array(texW * texH);
-  const aridGrid = new Uint8Array(texW * texH);
-  const validGrid = new Uint8Array(texW * texH);
-
-  for (let py = 0; py < texH; py++) {
-    const wy = minY + ((py + 0.5) / texH) * spanH;
-    for (let px = 0; px < texW; px++) {
-      const idx = py * texW + px;
-      const wx = minX + ((px + 0.5) / texW) * spanW;
-      const geo = projection.invert?.([wx, wy]);
-      if (!geo || !Number.isFinite(geo[0]) || !Number.isFinite(geo[1])) {
-        continue;
-      }
-      const lon = geo[0];
-      const lat = geo[1];
-      if (Math.abs(lon) > 180.1 || Math.abs(lat) > 89.5) continue;
-
-      validGrid[idx] = 1;
-      const mtn = sampleMountainElevation(lon, lat);
-      const arid = isHotAridZone(lon, lat);
-      const nMacro = fbm4(lon * 0.15 + 4.1, lat * 0.2 - 3.6);
-      const nMicro = fbm4(lon * 0.66 - 6.3, lat * 0.78 + 2.7);
-      const nDune = arid
-        ? Math.sin(lon * 1.45 + lat * 0.85 + nMacro * 5.2) * 0.045
-        : 0;
-
-      mtnGrid[idx] = mtn;
-      aridGrid[idx] = arid ? 1 : 0;
-      elevGrid[idx] = mtn * (0.64 + nMicro * 0.62) + nMacro * 0.24 + nDune;
-    }
-  }
-
-  // Pass 2: Bake crisp NW-to-SE hillshade shadows + antique parchment grain + sunlit crests
-  for (let py = 0; py < texH; py++) {
-    const pyUp = Math.max(0, py - 1);
-    const pyDn = Math.min(texH - 1, py + 1);
-    for (let px = 0; px < texW; px++) {
-      const idx = py * texW + px;
-      if (!validGrid[idx]) continue;
-
-      const pxLt = Math.max(0, px - 1);
-      const pxRt = Math.min(texW - 1, px + 1);
-
-      const dX = elevGrid[py * texW + pxRt] - elevGrid[py * texW + pxLt];
-      const dY = elevGrid[pyDn * texW + px] - elevGrid[pyUp * texW + px];
-      const mtn = mtnGrid[idx];
-      const arid = aridGrid[idx] === 1;
-
-      // NW directional light: slopes facing NW (+dX, +dY) are sunlit; SE faces cast crisp mountain shadow
-      const slope = dX * 3.1 + dY * 3.3;
-
-      // Fine antique parchment paper fiber grain (subtle ±3%)
-      const grain = (hashPixel(px, py) - 0.5) * 10;
-      const p4 = idx * 4;
-
-      // Multiply layer: crisp sunlit white-ivory base (no flatland darkening!) so only actual mountain slopes cast shadow
-      const shadowDepth =
-        slope < -0.012
-          ? Math.min(0.32, (-slope - 0.012) * (0.78 + mtn * 1.1))
-          : 0;
-
-      const warmBaseR = arid ? 255 : 254;
-      const warmBaseG = arid ? 250 : 252;
-      const warmBaseB = arid ? 240 : 246;
-
-      const r = Math.max(138, Math.min(255, Math.round(warmBaseR * (1 - shadowDepth) + grain)));
-      const g = Math.max(134, Math.min(255, Math.round(warmBaseG * (1 - shadowDepth * 1.02) + grain)));
-      const b = Math.max(128, Math.min(255, Math.round(warmBaseB * (1 - shadowDepth * 1.04) + grain * 0.8)));
-
-      mData[p4] = r;
-      mData[p4 + 1] = g;
-      mData[p4 + 2] = b;
-      mData[p4 + 3] = 255;
-
-      // Sunlit NW alpine ridge highlight layer (bright warm sunlight on peaks)
-      if (slope > 0.02 && (mtn > 0.1 || arid)) {
-        const hiStrength = Math.min(1, (slope - 0.02) * (2.0 + mtn * 2.2));
-        hData[p4] = 255;
-        hData[p4 + 1] = 249;
-        hData[p4 + 2] = 230;
-        hData[p4 + 3] = Math.round(hiStrength * (mtn > 0.25 ? 128 : 68));
-      }
-    }
-  }
-
-  multCtx.putImageData(multImg, 0, 0);
-  hiCtx.putImageData(hiImg, 0, 0);
-
-  const landMaskCanvas = paths
-    ? maskCanvasToWorldLand({
-        targets: [multCtx, hiCtx],
-        dimsKey,
-        minX,
-        minY,
-        spanW,
-        spanH,
-        paths,
-        texW,
-        texH,
-      })
-    : null;
-
-  cachedRelief = {
-    key: dimsKey,
-    multiplyCanvas: multCanvas,
-    highlightCanvas: hiCanvas,
-    minX,
-    minY,
-    spanW,
-    spanH,
-    landMasked: Boolean(landMaskCanvas),
-    landMaskCanvas,
-  };
-  return cachedRelief;
+  const built = buildHighResTerrainRelief(dimsKey, projection, paths);
+  if (built) cachedRelief = built;
+  return built;
 }
 
 /**
@@ -543,7 +426,7 @@ export function renderTopographicReliefOverlay(params: {
   const isTerrainMode = mapMode === 'TERRAIN';
   const isPolitical = mapMode === 'POLITICAL';
   const multAlpha = getReliefMultiplyOpacityForZoom(mapMode, zoomK);
-  const hiAlpha = isTerrainMode ? 0.56 : isPolitical ? 0.42 : 0.22;
+  const hiAlpha = isTerrainMode ? 0.72 : isPolitical ? 0.6 : 0.28;
 
   ctx.save();
   if (!skipClip && !relief.landMasked && landUnionPath) {
@@ -712,20 +595,10 @@ export function renderCartographicRivers(params: {
   ctx.restore();
 }
 
-function deterministicSeed(id: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < id.length; i++) {
-    h ^= id.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
-
 /**
- * Subtle Zoom-LOD cartographic terrain marks (mountains, forests, desert dunes)
- * and faint imperial road links between adjacent prosperous cities.
- * Strictly gated to zoom >= 3.0x (RBush-culled visible features only) and
- * offset away from province centers so labels & armies stay spotless.
+ * Subtle Zoom-LOD imperial road links between adjacent prosperous cities.
+ * Strictly gated to zoom >= 3.0x (RBush-culled visible features only);
+ * forest/tree canopy dots and dune stamps are omitted so country fills and mountain relief stay spotless.
  */
 export function renderCloseZoomTerrainDetails(params: {
   ctx: CanvasRenderingContext2D;
@@ -754,14 +627,12 @@ export function renderCloseZoomTerrainDetails(params: {
     return;
   }
 
-  const modeBoost = mapMode === 'TERRAIN' ? 1.35 : 1.0;
   const invK = 1 / zoomK;
 
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  // 1. Faint antique-gold imperial roads connecting adjacent high-GDP/capital cities of the same realm
   const drawnRoadPairs = new Set<string>();
   ctx.strokeStyle = `rgba(246, 214, 146, ${(baseAlpha * 0.42).toFixed(3)})`;
   ctx.lineWidth = 0.85 * invK;
@@ -792,7 +663,7 @@ export function renderCloseZoomTerrainDetails(params: {
       const ptB = projection(nb.centroid);
       if (!ptB) continue;
       const dist = Math.hypot(ptB[0] - ptA[0], ptB[1] - ptA[1]);
-      if (dist > 45) continue; // skip far-apart sea jumps
+      if (dist > 45) continue;
 
       const mx = (ptA[0] + ptB[0]) * 0.5;
       const my = (ptA[1] + ptB[1]) * 0.5 - Math.min(2.2, dist * 0.08);
@@ -803,84 +674,5 @@ export function renderCloseZoomTerrainDetails(params: {
     }
   }
   ctx.setLineDash([]);
-
-  // 2. Subtle cartographic terrain micro-motifs (offset below/aside centroid to avoid text labels)
-  const markScale = invK * Math.min(1.55, 1.05 + (zoomK - 3.0) * 0.1);
-
-  for (const feat of visibleFeatures) {
-    const t = territories[feat.id];
-    if (!t) continue;
-    if (fogOfWarEnabled && !visibleTerritoryIds.has(t.id)) continue;
-    const terrain = t.terrain;
-    if (terrain !== 'DAGLIK' && terrain !== 'ORMAN' && terrain !== 'COL') {
-      continue;
-    }
-
-    const pt = projection(t.centroid);
-    if (!pt) continue;
-
-    const seed = deterministicSeed(t.id);
-    // Offset slightly away from exact center where city label sits
-    const ox = (((seed & 255) / 255) - 0.5) * 8 * markScale;
-    const oy = (6.5 + (((seed >> 8) & 255) / 255) * 4) * markScale;
-    const cx = pt[0] + ox;
-    const cy = pt[1] + oy;
-
-    if (terrain === 'DAGLIK') {
-      // Delicate hand-drawn twin mountain ridge peaks
-      const w = 5.2 * markScale;
-      const h = 4.0 * markScale;
-      ctx.strokeStyle = `rgba(18, 16, 14, ${(baseAlpha * 0.85 * modeBoost).toFixed(3)})`;
-      ctx.lineWidth = 0.85 * invK;
-      ctx.beginPath();
-      // Main peak
-      ctx.moveTo(cx - w, cy + h * 0.4);
-      ctx.lineTo(cx - w * 0.15, cy - h * 0.7);
-      ctx.lineTo(cx + w * 0.55, cy + h * 0.4);
-      // Secondary shoulder peak
-      ctx.moveTo(cx + w * 0.1, cy + h * 0.15);
-      ctx.lineTo(cx + w * 0.65, cy - h * 0.45);
-      ctx.lineTo(cx + w * 1.25, cy + h * 0.4);
-      ctx.stroke();
-
-      // Sunlit NW peak highlight
-      ctx.strokeStyle = `rgba(255, 248, 228, ${(baseAlpha * 0.65 * modeBoost).toFixed(3)})`;
-      ctx.lineWidth = 0.65 * invK;
-      ctx.beginPath();
-      ctx.moveTo(cx - w * 0.72, cy + h * 0.15);
-      ctx.lineTo(cx - w * 0.15, cy - h * 0.7);
-      ctx.stroke();
-    } else if (terrain === 'ORMAN') {
-      // Quiet clustered woodland canopy dots
-      ctx.fillStyle = `rgba(14, 48, 28, ${(baseAlpha * 0.78 * modeBoost).toFixed(3)})`;
-      const r = 1.45 * markScale;
-      const offsets: readonly [number, number][] = [
-        [-3.2, 0.4],
-        [0, -1.2],
-        [3.1, 0.6],
-        [-1.3, 2.0],
-        [1.9, 2.1],
-      ];
-      ctx.beginPath();
-      for (const [dx, dy] of offsets) {
-        const px = cx + dx * markScale;
-        const py = cy + dy * markScale;
-        ctx.moveTo(px + r, py);
-        ctx.arc(px, py, r, 0, Math.PI * 2);
-      }
-      ctx.fill();
-    } else if (terrain === 'COL') {
-      // Faint wind-swept sand dune crescents
-      ctx.strokeStyle = `rgba(128, 86, 36, ${(baseAlpha * 0.75 * modeBoost).toFixed(3)})`;
-      ctx.lineWidth = 0.75 * invK;
-      ctx.beginPath();
-      ctx.moveTo(cx - 5.2 * markScale, cy + 0.8 * markScale);
-      ctx.quadraticCurveTo(cx - 1.5 * markScale, cy - 1.8 * markScale, cx + 2.2 * markScale, cy + 0.6 * markScale);
-      ctx.moveTo(cx - 1.8 * markScale, cy + 3.0 * markScale);
-      ctx.quadraticCurveTo(cx + 2.0 * markScale, cy + 0.8 * markScale, cx + 5.6 * markScale, cy + 2.8 * markScale);
-      ctx.stroke();
-    }
-  }
-
   ctx.restore();
 }

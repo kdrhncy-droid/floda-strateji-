@@ -1,5 +1,6 @@
 import { BUILDINGS } from '../../data/world2026Data';
 import { getLandUnitStats, LAND_UNIT_CATALOG } from '../../data/landUnitCatalog';
+import { CONSTRUCTION_CAPACITY_TECH_BONUSES } from '../../engine/energyAndConstructionEngine';
 import { NAVAL_SHIP_CATALOG } from '../../engine/navalFleetEngine';
 
 export interface TechNodeUnlockChip {
@@ -23,7 +24,7 @@ const CHIP_CACHE = new Map<string, TechNodeUnlockChip[]>();
 /**
  * Returns up to 2 compact unlock chips for a Tech Tree node card so players
  * immediately see which technologies unlock tangible buildings, elite units,
- * warships, or army generations without opening every card individually.
+ * warships, construction capacity, or army generations without opening every card individually.
  */
 export function getTechNodeUnlockChips(techId: string): TechNodeUnlockChip[] {
   const cached = CHIP_CACHE.get(techId);
@@ -66,6 +67,15 @@ export function getTechNodeUnlockChips(techId: string): TechNodeUnlockChip[] {
       label: 'Nesil',
       title: 'Yeni ordu nesli / modernizasyon seviyesi açar',
       cls: 'bg-emerald-950/90 border-emerald-400/70 text-emerald-200',
+    });
+  }
+
+  const siteBonus = CONSTRUCTION_CAPACITY_TECH_BONUSES[techId] ?? 0;
+  if (siteBonus > 0 && chips.length < 2) {
+    chips.push({
+      label: `+${siteBonus} Şantiye`,
+      title: `Ulusal eşzamanlı şantiye kapasitesini +${siteBonus} artırır`,
+      cls: 'bg-teal-950/90 border-teal-400/70 text-teal-200',
     });
   }
 

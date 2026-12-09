@@ -1,65 +1,27 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import {
-  Anchor,
-  Building2,
-  Check,
-  Coins,
-  Crown,
-  FlaskConical,
-  Hammer,
-  Handshake,
-  Landmark,
-  ScrollText,
-  Shield,
-  ShieldAlert,
-  Sparkles,
-  Swords,
-  UserPlus,
-  Users,
-  X,
+  Anchor, Building2, Check, Coins, Crown, FlaskConical, Hammer, Handshake, Landmark,
+  ScrollText, Shield, ShieldAlert, Sparkles, Swords, UserPlus, Users, X,
 } from 'lucide-react';
 import {
-  ActiveWar,
-  BottomDrawerTab,
-  BuildingType,
-  DiplomaticRelation,
-  EnemyWarJustificationAlert,
-  GameModeId,
-  IncomingDiplomaticOffer,
-  Nation,
-  NavalBlockadeDisasterAlert,
-  NavalFleet,
-  PostPeaceAssimilationPrompt,
-  SupplyOverflowAlert,
-  Territory,
-  WarJustification,
-  WorldNewsEvent,
+  ActiveWar, BottomDrawerTab, BuildingType, DiplomaticRelation, EnemyWarJustificationAlert,
+  GameModeId, IncomingDiplomaticOffer, Nation, NavalBlockadeDisasterAlert, NavalFleet,
+  PostPeaceAssimilationPrompt, SupplyOverflowAlert, Territory, WarJustification, WorldNewsEvent,
 } from '../../types/game';
 import {
-  CIVILIZATION_LEGACY_MAX_TIER,
-  computeCapitalInvestmentCost,
-  computeJusticePalaceInvestmentCost,
-  computeLogisticsInvestmentCost,
-  computeMilitaryAcademyInvestmentCost,
-  computeNationalTaxInfrastructureCost,
-  computeResearchAcademyInvestmentCost,
-  getAffordableCivilizationLegacies,
-  getNationLegacyPoints,
+  CIVILIZATION_LEGACY_MAX_TIER, computeCapitalInvestmentCost, computeConstructionOfficeInvestmentCost,
+  computeJusticePalaceInvestmentCost, computeLogisticsInvestmentCost, computeMilitaryAcademyInvestmentCost,
+  computeNationalTaxInfrastructureCost, computeResearchAcademyInvestmentCost,
+  getAffordableCivilizationLegacies, getNationLegacyPoints,
 } from '../../engine/civilizationLegacyEngine';
 import { ADVISOR_SLOTS, getAdvisorSlotTitle } from '../../engine/courtAdvisorsEngine';
 import type { NationEconomyBreakdown } from '../../engine/simulationEngine';
 import { calculateNavyModernizationCost } from '../../engine/navalFleetEngine';
-import {
-  evaluateCivilizationFormation,
-  listFormableCivilizationsFor,
-} from '../../engine/actions/formableCivilizations';
+import { evaluateCivilizationFormation, listFormableCivilizationsFor } from '../../engine/actions/formableCivilizations';
 import { OFFER_KIND_LABEL } from '../../engine/diplomaticOfferPreview';
 import type { detectThreatenedPlayerSupplyChokepoint } from '../../engine/supplyLineEngine';
 import {
-  calculateArmyModernizationCost,
-  getNationModernizedTier,
-  getNationUnlockedMilTier,
-  getReformsForMode,
+  calculateArmyModernizationCost, getNationModernizedTier, getNationUnlockedMilTier, getReformsForMode,
 } from '../../data/tech/armyTiersAndReforms';
 
 type SupplyLineThreat = NonNullable<
@@ -95,7 +57,8 @@ export type ParchmentAlertKind =
   | 'ARMY_MODERNIZATION'
   | 'NAVY_MODERNIZATION'
   | 'REFORM_AVAILABLE'
-  | 'TREASURY_DEVELOPMENT';
+  | 'TREASURY_DEVELOPMENT'
+  | 'BUILDING_COMPLETED';
 
 export interface ParchmentAlertItem {
   id: string;
@@ -261,7 +224,10 @@ export function buildImperialParchmentAlerts(
   );
 
   const seenEnemyAttackerIds = new Set<string>();
-  if (activeEnemyWarJustificationAlert) {
+  if (
+    activeEnemyWarJustificationAlert &&
+    tick - activeEnemyWarJustificationAlert.startedTick <= 23
+  ) {
     seenEnemyAttackerIds.add(activeEnemyWarJustificationAlert.attackerNationId);
     const remainingDays = Math.max(
       1,
@@ -277,11 +243,13 @@ export function buildImperialParchmentAlerts(
       meta: `~${remainingDays} gün`,
       flagNationId: activeEnemyWarJustificationAlert.attackerNationId,
       nationId: activeEnemyWarJustificationAlert.attackerNationId,
+      incidentTick: activeEnemyWarJustificationAlert.startedTick,
     });
   }
 
   for (const just of enemyJustifications) {
     if (seenEnemyAttackerIds.has(just.attackerId)) continue;
+    if (tick - just.startedTick > 23) continue;
     seenEnemyAttackerIds.add(just.attackerId);
     const attacker = nations[just.attackerId];
     if (!attacker) continue;
@@ -296,12 +264,17 @@ export function buildImperialParchmentAlerts(
       meta: `~${remainingDays} gün`,
       flagNationId: attacker.id,
       nationId: attacker.id,
+      incidentTick: just.startedTick,
     });
   }
 
   // ── 2. DIPLOMACY & WAR ──────────────────────────────────────────────────────
   const validOffers = incomingOffers.filter(
-    (o) => Boolean(nations[o.fromNationId]) && !nations[o.fromNationId].isEliminated
+    (o) =>
+      Boolean(nations[o.fromNationId]) &&
+      !nations[o.fromNationId].isEliminated &&
+      o.expiresTick > tick &&
+      (o.createdTick === undefined || tick - o.createdTick <= 23)
   );
   for (const offer of validOffers) {
     const sender = nations[offer.fromNationId];
@@ -329,13 +302,13 @@ export function buildImperialParchmentAlerts(
     });
   }
 
-  // One latest incident per country/type; never infer hostile intent from a score alone.
+  // One latest incident per country/type; auto-expires after 23 days if unopened.
   const seenIncidents = new Set<string>();
   for (const event of newsEvents) {
     const incident = event.diplomaticIncident;
     if (!incident || incident.targetId !== playerNationId || incident.actorId === playerNationId) continue;
     const actor = nations[incident.actorId];
-    if (!actor || actor.isEliminated || event.tick > tick || tick - event.tick > 60) continue;
+    if (!actor || actor.isEliminated || event.tick > tick || tick - event.tick > 23) continue;
     const key = `${incident.kind}:${incident.actorId}`;
     if (seenIncidents.has(key)) continue;
     seenIncidents.add(key);
@@ -349,8 +322,8 @@ export function buildImperialParchmentAlerts(
       : '';
     items.push({
       id: `incident:${key}`, category: 'DIPLOMACY', kind: 'DIPLOMATIC_INCIDENT',
-      title: incident.kind === 'INSULT' ? `${cleanNationName(actor.name)} Hakaret Etti` : `${cleanNationName(actor.name)} ile Sınır Gerilimi`,
-      subtitle: deltaText + (incident.kind === 'INSULT' ? 'Hakaret içeren nota gönderildi. Diplomasiye bakabilir veya savaş koşullarını inceleyebilirsiniz.' : 'Sınır gerilimi yaşandı; bu savaş ilanı veya kesin savaş hazırlığı değildir.'),
+      title: incident.kind === 'INSULT' ? `${cleanNationName(actor.name)} Hakaret Etti` : `${cleanNationName(actor.name)} sizinle ilişkilerini düşürmeye başladı`,
+      subtitle: deltaText + (incident.kind === 'INSULT' ? 'Hakaret içeren nota gönderildi. Diplomasiye bakabilir veya savaş koşullarını inceleyebilirsiniz.' : 'Diplomatik ilişkileri düşürmeye başladı; bu tek başına savaş ilanı veya kesin savaş hazırlığı değildir.'),
       meta: rel ? `İlişki ${rel.score > 0 ? '+' : ''}${rel.score}` : undefined,
       flagNationId: actor.id, nationId: actor.id, incidentTick: event.tick,
     });
@@ -494,6 +467,7 @@ export function buildImperialParchmentAlerts(
     { label: 'Lojistik Ağı', ...computeLogisticsInvestmentCost(playerNation) },
     { label: 'Başkent Sarayı', ...computeCapitalInvestmentCost(playerNation) },
     { label: 'Adalet Sarayı', ...computeJusticePalaceInvestmentCost(playerNation) },
+    { label: 'Şantiye Teşkilatı', ...computeConstructionOfficeInvestmentCost(playerNation) },
   ].filter(
     (c) =>
       c.currentTier < c.maxTier &&
@@ -582,13 +556,24 @@ export function buildImperialParchmentAlerts(
   );
   if (treasury >= surplusThreshold && activePlayerBuilds < 2) {
     items.push({
-      id: 'treasury-development',
-      category: 'OPPORTUNITIES',
-      kind: 'TREASURY_DEVELOPMENT',
+      id: 'treasury-development', category: 'OPPORTUNITIES', kind: 'TREASURY_DEVELOPMENT',
       title: 'Hazine Fazlası · İnşaat & Geliştirme',
-      subtitle:
-        'Hazinede biriken altınla şehir binaları inşa edebilir veya insan gücü yatırımı yapabilirsiniz.',
+      subtitle: 'Hazinede biriken altınla şehir binaları inşa edebilir veya insan gücü yatırımı yapabilirsiniz.',
       meta: `${treasury.toLocaleString('tr-TR')} Altın`,
+    });
+  }
+
+  for (const event of newsEvents) {
+    const bc = event.buildingCompletion;
+    if (!bc || bc.nationId !== playerNationId || event.tick > tick || tick - event.tick > 45) continue;
+    const dismissKey = `BUILDING:${event.id}`;
+    if (dismissedIncidents[dismissKey] !== undefined) continue;
+    const terr = territories[bc.territoryId];
+    items.push({
+      id: `building:${dismissKey}`, category: 'OPPORTUNITIES', kind: 'BUILDING_COMPLETED',
+      title: `${terr ? cleanNationName(terr.name) : bc.territoryId} · ${bc.facilityLabel} Tamamlandı`,
+      subtitle: `${event.dateStr ? `${event.dateStr} tarihinde ` : ''}Seviye ${bc.level} inşaatı hizmete girdi.`,
+      meta: `Sv.${bc.level}`, territoryId: bc.territoryId, territoryCoords: terr?.centroid, incidentTick: event.tick,
     });
   }
 
@@ -686,6 +671,8 @@ function renderItemIcon(kind: ParchmentAlertKind) {
       return <ScrollText className="w-4 h-4 text-emerald-300 shrink-0" />;
     case 'TREASURY_DEVELOPMENT':
       return <Coins className="w-4 h-4 text-[#f3d48c] shrink-0" />;
+    case 'BUILDING_COMPLETED':
+      return <Hammer className="w-4 h-4 text-emerald-300 shrink-0" />;
   }
 }
 
@@ -1264,31 +1251,30 @@ export const ImperialParchmentHub: React.FC<ImperialParchmentHubProps> = ({
                                 </button>
                               )}
 
+                              {item.kind === 'BUILDING_COMPLETED' && item.territoryId && (
+                                <>
+                                  <button type="button" data-testid={`parchment-building-focus-${item.territoryId}`}
+                                    onClick={() => { sound.playClick(); onFocusTerritory(item.territoryId!, item.territoryCoords); if (item.incidentTick !== undefined) onDismissIncident(item.id.slice('building:'.length), item.incidentTick); onClose(); }}
+                                    className="px-2.5 py-1 rounded-md bg-[#cfa144] hover:bg-[#dfb55d] text-[#14100b] text-[10.5px] font-extrabold cursor-pointer">
+                                    Şehre Odaklan
+                                  </button>
+                                  <button type="button" data-testid={`parchment-building-dismiss-${item.territoryId}`}
+                                    onClick={() => { sound.playClick(); if (item.incidentTick !== undefined) onDismissIncident(item.id.slice('building:'.length), item.incidentTick); }}
+                                    className="px-2.5 py-1 rounded-md bg-white/8 hover:bg-white/15 text-[#d7c8ae] text-[10.5px] font-semibold cursor-pointer">
+                                    Okundu
+                                  </button>
+                                </>
+                              )}
+
                               {item.kind === 'TREASURY_DEVELOPMENT' && (
                                 <>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      sound.playClick();
-                                      onSetActiveTab('CONSTRUCTION');
-                                      onClose();
-                                    }}
-                                    className="px-2.5 py-1 rounded-md bg-[#cfa144] hover:bg-[#dfb55d] text-[#14100b] text-[10.5px] font-extrabold cursor-pointer inline-flex items-center gap-1"
-                                  >
-                                    <Hammer className="w-3 h-3" />
-                                    <span>İnşaat</span>
+                                  <button type="button" onClick={() => { sound.playClick(); onSetActiveTab('CONSTRUCTION'); onClose(); }}
+                                    className="px-2.5 py-1 rounded-md bg-[#cfa144] hover:bg-[#dfb55d] text-[#14100b] text-[10.5px] font-extrabold cursor-pointer inline-flex items-center gap-1">
+                                    <Hammer className="w-3 h-3" /><span>İnşaat</span>
                                   </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      sound.playClick();
-                                      onOpenManpowerModal();
-                                      onClose();
-                                    }}
-                                    className="px-2.5 py-1 rounded-md bg-[#2a2015] hover:bg-[#382b1d] border border-[#caa15a]/45 text-[#f3ead7] text-[10.5px] font-semibold cursor-pointer inline-flex items-center gap-1"
-                                  >
-                                    <Users className="w-3 h-3" />
-                                    <span>İnsan Gücü</span>
+                                  <button type="button" onClick={() => { sound.playClick(); onOpenManpowerModal(); onClose(); }}
+                                    className="px-2.5 py-1 rounded-md bg-[#2a2015] hover:bg-[#382b1d] border border-[#caa15a]/45 text-[#f3ead7] text-[10.5px] font-semibold cursor-pointer inline-flex items-center gap-1">
+                                    <Users className="w-3 h-3" /><span>İnsan Gücü</span>
                                   </button>
                                 </>
                               )}

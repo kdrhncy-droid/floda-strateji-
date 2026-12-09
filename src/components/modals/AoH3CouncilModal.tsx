@@ -53,9 +53,7 @@ import {
 } from '../../data/religionAndCultureData';
 import {
   computeNationTechMetrics,
-  FORMABLE_EMPIRES,
   getReformsForMode,
-  getRiseErasForNation,
   getTechTreeForMode,
   IDEOLOGIES,
 } from '../../data/world2026Data';
@@ -120,6 +118,7 @@ interface AoH3CouncilModalProps {
   onInvestInLogisticsMobilization: () => void;
   onInvestInCapitalDevelopment: () => void;
   onInvestInJusticePalace?: () => void;
+  onInvestInConstructionOffice?: () => void;
   onOpenTechTree: () => void;
   onOpenLegacyModal: () => void;
   onOpenAdvantages: () => void;
@@ -161,13 +160,14 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
   onChangeIdeology,
   onStartMissionary,
   onEnactReform,
-  onFormEmpire,
+  onFormEmpire: _onFormEmpire,
   onUpgradeNationalTaxInfrastructure,
   onInvestInResearchAcademy,
   onInvestInMilitaryAcademy,
   onInvestInLogisticsMobilization,
   onInvestInCapitalDevelopment,
   onInvestInJusticePalace,
+  onInvestInConstructionOffice,
   onOpenTechTree,
   onOpenLegacyModal,
   onOpenAdvantages,
@@ -1734,6 +1734,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                   }
                   onInvestInCapitalDevelopment={onInvestInCapitalDevelopment}
                   onInvestInJusticePalace={onInvestInJusticePalace}
+                  onInvestInConstructionOffice={onInvestInConstructionOffice}
                   onOpenLegacyModal={() => {
                     onClose();
                     onOpenLegacyModal();
@@ -1888,83 +1889,6 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                       })}
                     </div>
                   </div>
-
-                  {/* Historical Rise Eras */}
-                  {getRiseErasForNation(playerNation.id).length > 0 && (
-                    <div className="rounded-xl bg-[#130f0c] border border-[#c89d54]/25 p-2.5 space-y-1.5">
-                      <div className="text-xs font-display font-bold text-[#e0b86e] inline-flex items-center gap-1.5">
-                        <AoH3PaintedEmblem id="trophy_rank" size="2xs" />
-                        <span>Tarihî Yükseliş Hedefleri</span>
-                      </div>
-                      {getRiseErasForNation(playerNation.id)
-                        .slice(0, 2)
-                        .map((emp) => {
-                          const completed =
-                            playerNation.formedEmpireId === emp.id ||
-                            (playerNation.completedRiseEraIds || []).includes(
-                              emp.id
-                            );
-                          const prereqOk =
-                            !emp.prerequisiteEmpireId ||
-                            (playerNation.completedRiseEraIds || []).includes(
-                              emp.prerequisiteEmpireId
-                            ) ||
-                            playerNation.formedEmpireId ===
-                              emp.prerequisiteEmpireId;
-                          const prereqTitle = emp.prerequisiteEmpireId
-                            ? FORMABLE_EMPIRES.find(
-                                (e) => e.id === emp.prerequisiteEmpireId
-                              )?.name
-                            : null;
-                          const reqTechs = emp.requiredTechCount ?? 0;
-                          const reqStability = emp.requiredStability ?? 0;
-                          const reqIds = emp.requiredTerritoryIds ?? [];
-                          const hasAllKeyCities = reqIds.every((tid) => {
-                            const t = territories[tid];
-                            return t && t.ownerId === playerNation.id && !t.isOccupied;
-                          });
-                          const canForm =
-                            !completed &&
-                            prereqOk &&
-                            ownedTerritories.length >= emp.requiredProvinces &&
-                            playerNation.unlockedTechs.length >= reqTechs &&
-                            (reqStability <= 0 || playerNation.stability >= reqStability) &&
-                            treasury >= (emp.goldCost ?? 0) &&
-                            hasAllKeyCities;
-                          return (
-                            <div
-                              key={emp.id}
-                              className="px-2 py-1.5 rounded-lg bg-[#19140e] border border-[#c89d54]/20 flex items-center justify-between gap-2"
-                            >
-                              <div className="min-w-0">
-                                <div className="text-[11px] font-bold text-[#fbf4e4] truncate">
-                                  {emp.name}
-                                </div>
-                                <div className="text-[10px] text-[#b8a990] truncate">
-                                  {prereqTitle && !prereqOk
-                                    ? `Ön Şart: ${prereqTitle}`
-                                    : `${ownedTerritories.length}/${emp.requiredProvinces} Eyalet`}
-                                </div>
-                              </div>
-                              <button
-                                type="button"
-                                disabled={!canForm}
-                                onClick={() => onFormEmpire(emp.id)}
-                                className={`min-h-[34px] px-2.5 py-1 rounded-lg text-[10.5px] font-bold shrink-0 ${
-                                  completed
-                                    ? 'bg-[#221b13] text-emerald-300 border border-emerald-500/30'
-                                    : canForm
-                                    ? 'bg-gradient-to-b from-[#d8ae64] to-[#b98c42] text-[#14100c] cursor-pointer'
-                                    : 'bg-[#14100c] text-[#7c6f5c] border border-[#2f261d]'
-                                }`}
-                              >
-                                {completed ? 'Tamam' : 'İlan Et'}
-                              </button>
-                            </div>
-                          );
-                        })}
-                    </div>
-                  )}
                 </div>
               )}
             </div>

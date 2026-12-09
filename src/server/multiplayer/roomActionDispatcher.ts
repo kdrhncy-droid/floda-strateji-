@@ -40,6 +40,7 @@ import {
   hireMercenaryDomain,
   investInCapitalDevelopmentDomain,
   investInJusticePalaceDomain,
+  investInConstructionOfficeDomain,
   investInLogisticsMobilizationDomain,
   investInMilitaryAcademyDomain,
   investInProvinceEconomyDomain,
@@ -619,6 +620,15 @@ export function dispatchOnlineGameAction(params: {
           investInJusticePalaceDomain({
             nations: w.nations,
             territories: w.territories,
+            playerNationId,
+          })
+        );
+        break;
+      }
+      case 'INVEST_CONSTRUCTION_OFFICE': {
+        applyPatch(
+          investInConstructionOfficeDomain({
+            nations: w.nations,
             playerNationId,
           })
         );
