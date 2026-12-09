@@ -968,6 +968,13 @@
   }
 }
 
+/* Hide Top HUD bar in landscape orientation whenever the Council screen is open */
+@media (orientation: landscape) {
+  .hud-council-open .hud-header {
+    display: none !important;
+  }
+}
+
 /* =========================================================================
    AoH3 HUD CHROME — antique-gold bevels, oxblood title bars, brass plaques.
    Mirrors the Age of History 3 reference layout while keeping the Obsidyen +

@@ -797,7 +797,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
   return (
     <div
       data-testid="aoh3-council-modal"
-      className="fixed inset-0 z-50 pointer-events-none flex items-start justify-start pt-[calc(env(safe-area-inset-top,0px)+3.45rem)] [@media(max-height:540px)_and_(orientation:landscape)]:pt-[calc(env(safe-area-inset-top,0px)+2.7rem)] pb-[max(0.4rem,env(safe-area-inset-bottom,0px))] pl-[max(0.5rem,env(safe-area-inset-left,0px))] pr-[max(0.5rem,env(safe-area-inset-right,0px))]"
+      className="fixed inset-0 z-50 pointer-events-none flex items-start justify-start pt-[calc(env(safe-area-inset-top,0px)+3.45rem)] landscape:pt-[max(0.45rem,env(safe-area-inset-top,0px))] pb-[max(0.4rem,env(safe-area-inset-bottom,0px))] pl-[max(0.5rem,env(safe-area-inset-left,0px))] pr-[max(0.5rem,env(safe-area-inset-right,0px))]"
     >
       {/* Mobile-portrait subtle backdrop; desktop & landscape keep the world map crisp & visible on the right */}
       <div
@@ -812,7 +812,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
           role="dialog"
           aria-label={`${playerNation.name} Konseyi`}
           data-testid="council-modal-dialog"
-          className="pointer-events-auto w-full sm:w-[405px] [@media(max-height:540px)_and_(orientation:landscape)]:w-[min(400px,58vw)] max-h-[calc(100dvh-3.85rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[calc(100dvh-3.1rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] rounded-2xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#16120e]/98 border border-[#c89d54]/55 shadow-[0_20px_55px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden touch-manipulation"
+          className="pointer-events-auto w-full sm:w-[405px] [@media(max-height:540px)_and_(orientation:landscape)]:w-[min(400px,58vw)] max-h-[calc(100dvh-3.85rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] landscape:max-h-[calc(100dvh-0.9rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] rounded-2xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#16120e]/98 border border-[#c89d54]/55 shadow-[0_20px_55px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden touch-manipulation"
         >
           {/* 1. Slim AoH3 Mahogany Header Bar (Zero Duplicate Banners) */}
           <header className="px-3 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 bg-gradient-to-r from-[#241b12] via-[#1b150e] to-[#241b12] border-b border-[#c89d54]/40 flex items-center justify-between gap-2 shrink-0">
@@ -1897,7 +1897,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
 
         {/* Desktop & Wide-Tablet Adjacent AoH3 Sub-Picker Card (Opens Right Next to Council!) */}
         {subPicker && (
-          <aside className="hidden md:flex pointer-events-auto w-[315px] max-h-[calc(100dvh-3.85rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[calc(100dvh-3.1rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] rounded-2xl bg-[#16120e]/98 border border-[#c89d54]/55 shadow-[0_20px_55px_rgba(0,0,0,0.85)] flex-col overflow-hidden">
+          <aside className="hidden md:flex pointer-events-auto w-[315px] max-h-[calc(100dvh-3.85rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] landscape:max-h-[calc(100dvh-0.9rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] rounded-2xl bg-[#16120e]/98 border border-[#c89d54]/55 shadow-[0_20px_55px_rgba(0,0,0,0.85)] flex-col overflow-hidden">
             {renderSubPickerBody()}
           </aside>
         )}

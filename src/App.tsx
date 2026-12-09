@@ -301,7 +301,7 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
       data-ui-scale={state.settings.uiScale || 'STANDARD'}
       className={`relative w-screen h-[100dvh] overflow-hidden bg-[#060B16] select-none flex flex-col${
         state.activeTab !== 'NONE' ? ' hud-app-drawer-open' : ''
-      }`}
+      }${showCouncilModal ? ' hud-council-open' : ''}`}
     >
       <CampaignMenuAndModals
         showBootSplash={showBootSplash}
