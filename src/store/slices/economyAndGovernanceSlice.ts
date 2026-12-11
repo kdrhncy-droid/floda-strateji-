@@ -52,6 +52,7 @@ import { recordTimelapseProgress } from '../../engine/timelapseEngine';
 import { sound } from '../../utils/soundEngine';
 import { withSoundCue } from '../playDomainSoundCue';
 import { tryDispatchOnlineAction } from '../../multiplayer/multiplayerBridge';
+import { clampMilitaryFactoryShare } from '../../engine/industrialEquipmentEngine';
 import { GameStoreSlice, GameStoreState } from '../storeTypes';
 
 type EconomyAndGovernanceSliceKeys =
@@ -70,6 +71,7 @@ type EconomyAndGovernanceSliceKeys =
   | 'formEmpire'
   | 'formCivilization'
   | 'updateTaxRate'
+  | 'updateMilitaryFactoryShare'
   | 'updateBudget'
   | 'centralBankIntervention'
   | 'issueWarBonds'
@@ -346,6 +348,23 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
         },
       },
     }));
+  },
+
+  updateMilitaryFactoryShare: (share) => {
+    const clamped = clampMilitaryFactoryShare(share);
+    set((s) => {
+      const p = s.nations[s.playerNationId];
+      if (!p) return s;
+      return {
+        nations: {
+          ...s.nations,
+          [s.playerNationId]: {
+            ...p,
+            militaryFactoryShare: clamped,
+          },
+        },
+      };
+    });
   },
 
   updateBudget: (key, value) => {

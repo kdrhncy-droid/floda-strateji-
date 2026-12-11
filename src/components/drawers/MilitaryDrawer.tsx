@@ -27,14 +27,18 @@ import { RecruitMercenarySection } from "./military/RecruitMercenarySection";
 import { CommandersSection } from "./military/CommandersSection";
 import { NavalDockyardSection } from "./military/NavalDockyardSection";
 import { computeNationNavalUpkeep } from "../../engine/navalFleetEngine";
+import { computeNationIndustrialEquipmentProfile } from "../../engine/industrialEquipmentEngine";
 
 type MilitaryTab = "TREE" | "FORCES" | "RECRUIT" | "NAVY" | "COMMANDERS";
 
 export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
+  onSetActiveTab,
   playerNation,
   playerEconomy,
   selectedTerritory,
   territories,
+  nations,
+  relations,
   wars,
   battles = [],
   movements,
@@ -48,6 +52,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
   onRecruitUnit,
   onBatchRecruitUnits,
   onHireMercenary,
+  onHireForeignMercenary,
   onRecruitOrAssignGeneral,
   onModernizeNationalArmy,
   onBuildNavalShip,
@@ -135,6 +140,17 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
       ? ARMY_GENERATIONS_1934
       : ARMY_GENERATIONS_2026;
   const manpowerCap = computeNationManpowerCap(playerNation, territories);
+  const equipmentProfile = useMemo(
+    () =>
+      computeNationIndustrialEquipmentProfile({
+        nation: playerNation,
+        territories: ownedProvinces,
+        wars,
+        energyProductionMult: playerEconomy.energyProfile?.productionMultiplier ?? 1.0,
+      }),
+    [playerNation, ownedProvinces, wars, playerEconomy.energyProfile?.productionMultiplier]
+  );
+  const equipmentBonusPct = Math.round((equipmentProfile.combatMultiplier - 1) * 100);
 
   const relevantBattles = useMemo(
     () =>
@@ -433,6 +449,38 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           <span className="text-[#caa15a]/40">·</span>
           <span>{activeArmyGen.generationLabel}</span>
           <span className="text-[#caa15a]/40">·</span>
+          <button
+            type="button"
+            data-testid="military-strip-equipment"
+            onClick={() => {
+              if (!onSetActiveTab) return;
+              sound.playClick();
+              onSetActiveTab("ECONOMY");
+            }}
+            title={`Hafif Teçhizat: ${equipmentProfile.currentLight.toLocaleString("tr-TR")} (${equipmentProfile.netDailyLight >= 0 ? "+" : ""}${equipmentProfile.netDailyLight}/g) · Ağır Teçhizat: ${equipmentProfile.currentHeavy.toLocaleString("tr-TR")} (${equipmentProfile.netDailyHeavy >= 0 ? "+" : ""}${equipmentProfile.netDailyHeavy}/g) · Savaş Gücü: ${equipmentBonusPct >= 0 ? "+" : ""}%${equipmentBonusPct}`}
+            className="inline-flex items-center gap-1 hover:underline cursor-pointer"
+          >
+            <AoH3GlyphSvg name="hammer" className="w-3 h-3 text-[#e0b86e] shrink-0" />
+            <span>Teçhizat</span>
+            <strong
+              className={
+                equipmentProfile.status === "CRITICAL"
+                  ? "text-rose-400"
+                  : equipmentProfile.status === "LOW"
+                  ? "text-amber-300"
+                  : equipmentProfile.status === "SURPLUS"
+                  ? "text-emerald-300"
+                  : "text-[#e0b86e]"
+              }
+            >
+              %{equipmentProfile.readinessPct} (
+              {equipmentBonusPct >= 0
+                ? `+%${equipmentBonusPct}`
+                : `-%${Math.abs(equipmentBonusPct)}`}
+              )
+            </strong>
+          </button>
+          <span className="text-[#caa15a]/40">·</span>
           <span className="inline-flex items-center gap-1">
             <AoH3PaintedEmblem id="stat_anchor" size="2xs" />
             <span>Donanma {navalUpkeepInfo.totalWarships}</span>
@@ -516,6 +564,8 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           playerNation={playerNation}
           playerEconomy={playerEconomy}
           territories={territories}
+          nations={nations}
+          relations={relations}
           wars={wars}
           tick={tick}
           gameMode={gameMode}
@@ -530,6 +580,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           onRecruitUnit={onRecruitUnit}
           onBatchRecruitUnits={onBatchRecruitUnits}
           onHireMercenary={onHireMercenary}
+          onHireForeignMercenary={onHireForeignMercenary}
           onModernizeNationalArmy={onModernizeNationalArmy}
         />
       )}

@@ -5,6 +5,7 @@ import { createMilitaryAndMovementSlice } from './slices/militaryAndMovementSlic
 import { createEconomyAndGovernanceSlice } from './slices/economyAndGovernanceSlice';
 import { createDiplomacyAndWarSlice } from './slices/diplomacyAndWarSlice';
 import { createStrategySystemsSlice } from './slices/strategySystemsSlice';
+import { createColonizationAndSandboxSlice } from './slices/colonizationAndSandboxSlice';
 
 export type { GameStoreState } from './storeTypes';
 
@@ -14,6 +15,7 @@ export const useGameStore = create<GameStoreState>((set, get, api) => ({
   ...createEconomyAndGovernanceSlice(set, get, api),
   ...createDiplomacyAndWarSlice(set, get, api),
   ...createStrategySystemsSlice(set, get, api),
+  ...createColonizationAndSandboxSlice(set, get, api),
 }));
 
 if (import.meta.env?.DEV && typeof window !== 'undefined') {

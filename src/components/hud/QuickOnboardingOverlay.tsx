@@ -151,7 +151,7 @@ export const QuickOnboardingOverlay: React.FC<QuickOnboardingOverlayProps> = ({
   if (!visible || isInOnlineMatch) return null;
 
   const positionClass = isTopDocked
-    ? 'hud-onboarding-card is-top-docked fixed top-[62px] sm:top-[66px] left-3 sm:left-4 z-30 w-[calc(100vw-1.5rem)] max-w-sm pointer-events-none'
+    ? 'hud-onboarding-card is-top-docked fixed top-[108px] sm:top-[66px] [@media(max-height:540px)_and_(orientation:landscape)]:top-[52px] left-3 sm:left-4 z-30 w-[calc(100vw-1.5rem)] max-w-sm pointer-events-none'
     : 'hud-onboarding-card fixed bottom-[114px] sm:bottom-[86px] inset-x-0 mx-auto z-30 w-[calc(100vw-1.5rem)] max-w-md pointer-events-none';
 
   // Completion Celebration Banner
@@ -197,7 +197,7 @@ export const QuickOnboardingOverlay: React.FC<QuickOnboardingOverlayProps> = ({
               }}
               className="min-h-[36px] px-4 py-1.5 rounded-lg bg-[#caa15a] hover:bg-[#e0b86e] text-[#14100c] font-bold text-xs cursor-pointer transition-colors"
             >
-              Sefere Devam Et
+              Kaldığın Yerden Devam Et
             </button>
           </div>
         </div>

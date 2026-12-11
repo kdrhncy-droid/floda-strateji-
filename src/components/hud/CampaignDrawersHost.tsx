@@ -197,6 +197,7 @@ export function CampaignDrawersHost({
           onRecruitUnit={actions.recruitUnit}
           onBatchRecruitUnits={actions.batchRecruitUnits}
           onHireMercenary={actions.hireMercenary}
+          onHireForeignMercenary={actions.hireForeignNationMercenary}
           onRecruitOrAssignGeneral={actions.recruitOrAssignGeneral}
           onUpgradeBuilding={actions.upgradeBuilding}
           onInvestSpecialtyProduction={actions.investSpecialtyProduction}
@@ -210,6 +211,7 @@ export function CampaignDrawersHost({
           onStartMissionary={actions.startMissionary}
           onFormEmpire={actions.formEmpire}
           onUpdateTaxRate={actions.updateTaxRate}
+          onUpdateMilitaryFactoryShare={actions.updateMilitaryFactoryShare}
           onUpdateBudget={actions.updateBudget}
           onCentralBankIntervention={actions.centralBankIntervention}
           onIssueWarBonds={actions.issueWarBonds}

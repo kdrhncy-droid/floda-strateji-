@@ -113,16 +113,19 @@ export function selectBatchTargetCities(params: {
   capitalTerritoryId: string;
 }): Territory[] {
   const { scope, ownedCities, territories, playerNationId, territoryId, capitalTerritoryId } = params;
+  const eligibleCities = ownedCities.filter(
+    (t) => t && t.ownerId === playerNationId && !t.isOccupied && !t.rebelHeld
+  );
   if (scope === 'SINGLE_MAX') {
     const single = resolveValidSpawnTerritory(
       territoryId || capitalTerritoryId,
       territories,
       playerNationId
     );
-    return single ? [single] : [...ownedCities];
+    return single ? [single] : [...eligibleCities];
   }
   if (scope === 'BORDER') {
-    const border = ownedCities
+    const border = eligibleCities
       .filter((t) =>
         t.neighbors.some((nbId) => {
           const nb = territories[nbId];
@@ -132,10 +135,10 @@ export function selectBatchTargetCities(params: {
       .sort((a, b) => (a.garrison || 0) - (b.garrison || 0));
     return border.length > 0
       ? border
-      : [...ownedCities].sort((a, b) => (a.garrison || 0) - (b.garrison || 0));
+      : [...eligibleCities].sort((a, b) => (a.garrison || 0) - (b.garrison || 0));
   }
   if (scope === 'BARRACKS') {
-    const barracks = ownedCities
+    const barracks = eligibleCities
       .filter(
         (t) =>
           Boolean(t.isCapital) ||
@@ -150,9 +153,9 @@ export function selectBatchTargetCities(params: {
       );
     return barracks.length > 0
       ? barracks
-      : [...ownedCities].sort((a, b) => Number(b.isCapital) - Number(a.isCapital));
+      : [...eligibleCities].sort((a, b) => Number(b.isCapital) - Number(a.isCapital));
   }
-  return [...ownedCities].sort(
+  return [...eligibleCities].sort(
     (a, b) =>
       Number(b.isCapital) - Number(a.isCapital) ||
       (a.garrison || 0) - (b.garrison || 0)

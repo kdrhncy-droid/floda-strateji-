@@ -6,6 +6,7 @@ import {
   EyeOff,
   List,
   Map as MapIcon,
+  Wand2,
   X,
 } from 'lucide-react';
 import type { CampaignDifficulty, GameModeId } from '../../types/game';
@@ -16,6 +17,7 @@ import {
   type GameSettings,
   MAP_COLOR_THEME_OPTIONS,
 } from '../../engine/gameSettings';
+import { useGameStore } from '../../store/useGameStore';
 import { sound } from '../../utils/soundEngine';
 
 export function getScenarioShortName(modeId: GameModeId): string {
@@ -64,6 +66,10 @@ export const NewGameSettingsRail: React.FC<NewGameSettingsRailProps> = ({
   onCycleCrisisFrequency,
   onCycleMapTheme,
 }) => {
+  const sandboxEnabled = useGameStore((s) => s.sandboxEnabled);
+  const isSpectatorMode = useGameStore((s) => s.isSpectatorMode);
+  const setSandboxEnabled = useGameStore((s) => s.setSandboxEnabled);
+  const setSpectatorMode = useGameStore((s) => s.setSpectatorMode);
   const activeDifficultyProfile = getCampaignDifficultyProfile(campaignDifficulty);
   const aiLabel =
     AI_AGGRESSIVENESS_OPTIONS.find((o) => o.value === settings.aiAggressiveness)?.label ||
@@ -127,6 +133,52 @@ export const NewGameSettingsRail: React.FC<NewGameSettingsRailProps> = ({
             </button>
           </div>
         </div>
+
+        <button
+          type="button"
+          data-testid="pregame-sandbox-toggle"
+          aria-pressed={sandboxEnabled}
+          onClick={() => {
+            sound.playClick();
+            setSandboxEnabled(!sandboxEnabled);
+          }}
+          className={`w-full min-h-[30px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[24px] px-2.5 py-1 [@media(max-height:540px)_and_(orientation:landscape)]:py-0.5 rounded-lg border text-[10.5px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[9.5px] font-bold flex items-center justify-between gap-1.5 transition-colors cursor-pointer ${
+            sandboxEnabled
+              ? 'bg-[#2c2010] border-amber-400/65 text-amber-200'
+              : 'bg-[#1d1712] border-[#3a2f22] text-[#bfb29b] hover:border-[#7a5e2f]'
+          }`}
+        >
+          <span className="inline-flex items-center gap-1.5 truncate">
+            <Wand2 className="w-3 h-3 shrink-0" />
+            <span>Sandbox Modu</span>
+          </span>
+          <span className="text-[10px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[9px] shrink-0">
+            {sandboxEnabled ? 'Açık' : 'Kapalı'}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          data-testid="pregame-spectator-toggle"
+          aria-pressed={isSpectatorMode}
+          onClick={() => {
+            sound.playClick();
+            setSpectatorMode(!isSpectatorMode);
+          }}
+          className={`w-full min-h-[30px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[24px] px-2.5 py-1 [@media(max-height:540px)_and_(orientation:landscape)]:py-0.5 rounded-lg border text-[10.5px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[9.5px] font-bold flex items-center justify-between gap-1.5 transition-colors cursor-pointer ${
+            isSpectatorMode
+              ? 'bg-[#132533] border-sky-400/70 text-sky-200'
+              : 'bg-[#1d1712] border-[#3a2f22] text-[#bfb29b] hover:border-[#7a5e2f]'
+          }`}
+        >
+          <span className="inline-flex items-center gap-1.5 truncate">
+            <Eye className="w-3 h-3 shrink-0" />
+            <span>İzleyici Modu</span>
+          </span>
+          <span className="text-[10px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[9px] shrink-0">
+            {isSpectatorMode ? 'Açık' : 'Kapalı'}
+          </span>
+        </button>
 
         <button
           type="button"

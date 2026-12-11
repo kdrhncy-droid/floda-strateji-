@@ -11,10 +11,8 @@ import {
   computeNationTechMetrics,
   getTechTreeForMode,
 } from '../data/world2026Data';
-import {
-  computeNationEconomySummary,
-  computeNationRegimentStats,
-} from './simulationEngine';
+import { computeNationRegimentStats } from './simulationEngine';
+import { computeNationTotalEconomyFast } from './core/economySourcesSummary';
 import {
   TECH_ADVANTAGES,
   calculateNationResearchProfile,
@@ -222,9 +220,11 @@ export function computeWorldPowerRankings(
     return st;
   };
   const ownedTerrsByNation = new Map<string, Record<string, Territory>>();
+  const ownedTerrAllByNation = new Map<string, Territory[]>();
   const ownedTerrListByNation = new Map<string, Territory[]>();
 
-  for (const t of Object.values(territories)) {
+  for (const tid in territories) {
+    const t = territories[tid];
     if (!t) continue;
     const prev = ensureStat(t.ownerId);
     prev.ownedCount += 1;
@@ -286,16 +286,22 @@ export function computeWorldPowerRankings(
     }
 
     let bucket = ownedTerrsByNation.get(t.ownerId);
+    let allBucket = ownedTerrAllByNation.get(t.ownerId);
     let listBucket = ownedTerrListByNation.get(t.ownerId);
     if (!bucket) {
       bucket = {};
       ownedTerrsByNation.set(t.ownerId, bucket);
+    }
+    if (!allBucket) {
+      allBucket = [];
+      ownedTerrAllByNation.set(t.ownerId, allBucket);
     }
     if (!listBucket) {
       listBucket = [];
       ownedTerrListByNation.set(t.ownerId, listBucket);
     }
     bucket[t.id] = t;
+    allBucket.push(t);
     if (!t.isOccupied) {
       listBucket.push(t);
     }
@@ -333,6 +339,7 @@ export function computeWorldPowerRankings(
         totalProvinceEconomyInvested: 0,
       };
       const nationTerrs = ownedTerrsByNation.get(n.id) || emptyTerritories;
+      const nationTerrAll = ownedTerrAllByNation.get(n.id) || [];
       const nationTerrList = ownedTerrListByNation.get(n.id) || [];
 
       const researchProfile = calculateNationResearchProfile({
@@ -347,36 +354,52 @@ export function computeWorldPowerRankings(
         gameMode,
         researchProfile.dailyResearch
       );
-      const econSum = computeNationEconomySummary(n, nationTerrs);
+      const totalEconomyVal = computeNationTotalEconomyFast(n, nationTerrAll);
       const advMods = computeTechAdvantageModifiers(n);
       const legMods = computeCivilizationLegacyModifiers(n);
-      const legBreak = computeNationLegacyBreakdown(n, nationTerrs);
-      const regStats = computeNationRegimentStats(n, nationTerrs, st.army);
+      const legBreak = computeNationLegacyBreakdown(n, nationTerrAll);
+      const regStats = computeNationRegimentStats(n, nationTerrAll, st.army);
 
-      const unlockedLegacies: RankingLegacyItem[] = CIVILIZATION_LEGACIES.map(
-        (leg) => ({
-          id: leg.id,
-          name: leg.name,
-          branch: leg.branch,
-          tier: getCivilizationLegacyTier(n, leg.id),
-          maxTier: leg.maxTier,
-        })
-      )
-        .filter((item) => item.tier > 0)
-        .sort((a, b) => b.tier - a.tier || a.name.localeCompare(b.name, 'tr'));
+      const unlockedLegacies: RankingLegacyItem[] = [];
+      for (let i = 0; i < CIVILIZATION_LEGACIES.length; i++) {
+        const leg = CIVILIZATION_LEGACIES[i];
+        const tier = getCivilizationLegacyTier(n, leg.id);
+        if (tier > 0) {
+          unlockedLegacies.push({
+            id: leg.id,
+            name: leg.name,
+            branch: leg.branch,
+            tier,
+            maxTier: leg.maxTier,
+          });
+        }
+      }
+      if (unlockedLegacies.length > 1) {
+        unlockedLegacies.sort(
+          (a, b) => b.tier - a.tier || a.name.localeCompare(b.name, 'tr')
+        );
+      }
 
-      const unlockedAdvantages: RankingAdvantageItem[] = TECH_ADVANTAGES.map(
-        (adv) => ({
-          id: adv.id,
-          name: adv.name,
-          shortLabel: adv.shortLabel,
-          category: adv.category,
-          tier: getTechAdvantageTier(n, adv.id),
-          maxTier: adv.maxTier,
-        })
-      )
-        .filter((item) => item.tier > 0)
-        .sort((a, b) => b.tier - a.tier || a.name.localeCompare(b.name, 'tr'));
+      const unlockedAdvantages: RankingAdvantageItem[] = [];
+      for (let i = 0; i < TECH_ADVANTAGES.length; i++) {
+        const adv = TECH_ADVANTAGES[i];
+        const tier = getTechAdvantageTier(n, adv.id);
+        if (tier > 0) {
+          unlockedAdvantages.push({
+            id: adv.id,
+            name: adv.name,
+            shortLabel: adv.shortLabel,
+            category: adv.category,
+            tier,
+            maxTier: adv.maxTier,
+          });
+        }
+      }
+      if (unlockedAdvantages.length > 1) {
+        unlockedAdvantages.sort(
+          (a, b) => b.tier - a.tier || a.name.localeCompare(b.name, 'tr')
+        );
+      }
 
       const investmentBreakdown: NationInvestmentBreakdown = {
         capitalInvestmentTier: Math.max(0, Math.floor(n.capitalInvestmentTier ?? 0)),
@@ -479,7 +502,7 @@ export function computeWorldPowerRankings(
         regimentLimit: regStats.regimentLimit,
         limitTroops: regStats.limitTroops,
         gdp: st.gdp,
-        totalEconomy: econSum.totalEconomy,
+        totalEconomy: totalEconomyVal,
         totalProvinceEconomyInvested: Math.round(st.totalProvinceEconomyInvested),
         totalNationalInvestmentTiers,
         investmentBreakdown,

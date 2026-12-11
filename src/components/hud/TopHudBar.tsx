@@ -16,6 +16,7 @@ import {
   Star,
   UserRound,
   Users,
+  Wand2,
   Wind,
 } from 'lucide-react';
 import {
@@ -34,13 +35,13 @@ import { cleanNationName, formatTroopsShort } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
 import { useTranslation } from '../../i18n/useTranslation';
 import { AoH3TopMenu } from './AoH3TopMenu';
+import { HoldStatPopoverId, TopHudHoldPopover } from './TopHudHoldPopover';
 import { AOH3_EMBLEM_URLS } from '../common/AoH3PaintedEmblem';
 import {
   isTutorialHighlightTarget,
   useGuidedTutorialState,
 } from '../../hooks/useGuidedTutorial';
-
-type HoldStatPopoverId = 'POPULATION' | 'RESEARCH' | 'MANPOWER' | 'ARMY';
+import { useGameStore } from '../../store/useGameStore';
 
 interface TopHudBarProps {
   playerNation: Nation;
@@ -76,6 +77,8 @@ interface TopHudBarProps {
   parchmentHasUrgent?: boolean;
   isParchmentOpen?: boolean;
   onToggleParchment?: () => void;
+  onOpenSandbox?: () => void;
+  isSandboxActive?: boolean;
 }
 
 const HUD_EMBLEM_URLS = AOH3_EMBLEM_URLS;
@@ -156,9 +159,24 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
   parchmentHasUrgent = false,
   isParchmentOpen = false,
   onToggleParchment,
+  onOpenSandbox,
+  isSandboxActive = false,
 }) => {
   const { t, intlLocale } = useTranslation();
   const tutorialState = useGuidedTutorialState();
+  const sandboxEnabled = useGameStore((s) => s.sandboxEnabled);
+  const isSpectatorMode = useGameStore((s) => s.isSpectatorMode);
+  const storeSandboxActive = useGameStore(
+    (s) => Boolean(s.showSandboxModal || (s.sandboxPaintMode && s.sandboxPaintMode !== 'NONE'))
+  );
+  const effectiveSandboxActive = isSandboxActive || storeSandboxActive;
+  const handleOpenSandbox = () => {
+    if (onOpenSandbox) onOpenSandbox();
+    else useGameStore.getState().setShowSandboxModal?.(true);
+  };
+  const inspectObservedNation = () => {
+    onInspectNation?.(playerNation.id);
+  };
   const [visibleRecruitBadge, setVisibleRecruitBadge] =
     useState<RecruitFeedbackEvent | null>(null);
   const [activeHoldStat, setActiveHoldStat] =
@@ -175,9 +193,33 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
 
   useEffect(() => () => clearHoldTimer(), []);
 
+  useEffect(() => {
+    setActiveHoldStat(null);
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (!activeHoldStat) return;
+    const dismiss = () => {
+      clearHoldTimer();
+      setActiveHoldStat(null);
+    };
+    window.addEventListener('pointerup', dismiss);
+    window.addEventListener('pointercancel', dismiss);
+    window.addEventListener('keydown', dismiss);
+    return () => {
+      window.removeEventListener('pointerup', dismiss);
+      window.removeEventListener('pointercancel', dismiss);
+      window.removeEventListener('keydown', dismiss);
+    };
+  }, [activeHoldStat]);
+
   const makeHoldHandlers = (statId: HoldStatPopoverId) => ({
     'data-fulltext-ignore': '1',
-    onMouseEnter: () => setActiveHoldStat(statId),
+    onMouseEnter: () => {
+      if (statId !== 'ARMY') {
+        setActiveHoldStat(statId);
+      }
+    },
     onMouseLeave: () => {
       clearHoldTimer();
       setActiveHoldStat((cur) => (cur === statId ? null : cur));
@@ -185,23 +227,23 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
     onPointerDown: () => {
       clearHoldTimer();
       didHoldRef.current = false;
+      setActiveHoldStat(null);
       holdTimerRef.current = window.setTimeout(() => {
         didHoldRef.current = true;
         setActiveHoldStat(statId);
-      }, 220);
+      }, 320);
     },
     onPointerUp: () => {
       clearHoldTimer();
-      if (didHoldRef.current) {
-        window.setTimeout(() => {
-          setActiveHoldStat((cur) => (cur === statId ? null : cur));
-          didHoldRef.current = false;
-        }, 1600);
-      }
+      setActiveHoldStat(null);
+    },
+    onPointerLeave: () => {
+      clearHoldTimer();
+      setActiveHoldStat((cur) => (cur === statId ? null : cur));
     },
     onPointerCancel: () => {
       clearHoldTimer();
-      setActiveHoldStat((cur) => (cur === statId ? null : cur));
+      setActiveHoldStat(null);
     },
   });
 
@@ -312,6 +354,10 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
               data-testid="hud-player-flag-btn"
               onClick={() => {
                 sound.playClick();
+                if (isSpectatorMode) {
+                  inspectObservedNation();
+                  return;
+                }
                 if (onOpenCouncil) {
                   onOpenCouncil();
                 } else if (onOpenPlayerInvestments) {
@@ -352,30 +398,34 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
                 <Star className="h-2.5 w-2.5 fill-[#e0b86e] text-[#e0b86e] shrink-0" />
                 <span>{rankDisplay}</span>
               </button>
-              <span className="aoh3-crest-ribbon-sep" />
-              <button
-                type="button"
-                data-testid="hud-parchment-btn"
-                aria-expanded={isParchmentOpen}
-                aria-label={`Devlet Parşömeni — ${parchmentAlertCount} bekleyen görev ve uyarı`}
-                title={`Devlet Parşömeni (${parchmentAlertCount} bildirim · ${playerEconomy.territoryCount} Eyalet)`}
-                onClick={() => {
-                  sound.playClick();
-                  onToggleParchment?.();
-                }}
-                className={`inline-flex items-center gap-1 px-1 -mr-0.5 rounded-[2px] transition-colors cursor-pointer ${
-                  isParchmentOpen
-                    ? 'bg-[#e0b86e]/25 text-[#fff1cb]'
-                    : parchmentHasUrgent
-                    ? 'text-rose-300 hover:text-rose-200'
-                    : parchmentAlertCount > 0
-                    ? 'text-[#f3d48c] hover:text-[#fff1cb]'
-                    : 'text-[#bfa882] hover:text-[#e0b86e]'
-                }`}
-              >
-                <ScrollText className="h-3.5 w-3.5 shrink-0" />
-                <span>{parchmentAlertCount}</span>
-              </button>
+              {!isSpectatorMode && (
+                <>
+                  <span className="aoh3-crest-ribbon-sep" />
+                  <button
+                    type="button"
+                    data-testid="hud-parchment-btn"
+                    aria-expanded={isParchmentOpen}
+                    aria-label={`Devlet Parşömeni — ${parchmentAlertCount} bekleyen görev ve uyarı`}
+                    title={`Devlet Parşömeni (${parchmentAlertCount} bildirim · ${playerEconomy.territoryCount} Eyalet)`}
+                    onClick={() => {
+                      sound.playClick();
+                      onToggleParchment?.();
+                    }}
+                    className={`inline-flex items-center gap-1 px-1 -mr-0.5 rounded-[2px] transition-colors cursor-pointer ${
+                      isParchmentOpen
+                        ? 'bg-[#e0b86e]/25 text-[#fff1cb]'
+                        : parchmentHasUrgent
+                        ? 'text-rose-300 hover:text-rose-200'
+                        : parchmentAlertCount > 0
+                        ? 'text-[#f3d48c] hover:text-[#fff1cb]'
+                        : 'text-[#bfa882] hover:text-[#e0b86e]'
+                    }`}
+                  >
+                    <ScrollText className="h-3.5 w-3.5 shrink-0" />
+                    <span>{parchmentAlertCount}</span>
+                  </button>
+                </>
+              )}
             </span>
           </div>
 
@@ -391,27 +441,29 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
             <Star className="h-2.5 w-2.5 fill-[#e0b86e] text-[#e0b86e] shrink-0" />
             <span>{rankDisplay}</span>
           </button>
-          <button
-            type="button"
-            data-testid="hud-parchment-landscape-btn"
-            aria-expanded={isParchmentOpen}
-            aria-label={`Devlet Parşömeni — ${parchmentAlertCount} bekleyen görev ve uyarı`}
-            title={`Devlet Parşömeni (${parchmentAlertCount} bildirim)`}
-            onClick={() => {
-              sound.playClick();
-              onToggleParchment?.();
-            }}
-            className={`hidden [@media(max-height:540px)_and_(orientation:landscape)]:inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-mono-num font-bold cursor-pointer shrink-0 ${
-              isParchmentOpen
-                ? 'bg-[#3b2c17] border-[#f3d48c] text-[#fff1cb]'
-                : parchmentHasUrgent
-                ? 'bg-[#2a1214] border-rose-400/65 text-rose-200'
-                : 'bg-[#14100c] border-[#caa15a]/50 text-[#f3d48c] hover:border-[#e0b86e]'
-            }`}
-          >
-            <ScrollText className="h-3 w-3 shrink-0" />
-            <span>{parchmentAlertCount}</span>
-          </button>
+          {!isSpectatorMode && (
+            <button
+              type="button"
+              data-testid="hud-parchment-landscape-btn"
+              aria-expanded={isParchmentOpen}
+              aria-label={`Devlet Parşömeni — ${parchmentAlertCount} bekleyen görev ve uyarı`}
+              title={`Devlet Parşömeni (${parchmentAlertCount} bildirim)`}
+              onClick={() => {
+                sound.playClick();
+                onToggleParchment?.();
+              }}
+              className={`hidden [@media(max-height:540px)_and_(orientation:landscape)]:inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-mono-num font-bold cursor-pointer shrink-0 ${
+                isParchmentOpen
+                  ? 'bg-[#3b2c17] border-[#f3d48c] text-[#fff1cb]'
+                  : parchmentHasUrgent
+                  ? 'bg-[#2a1214] border-rose-400/65 text-rose-200'
+                  : 'bg-[#14100c] border-[#caa15a]/50 text-[#f3d48c] hover:border-[#e0b86e]'
+              }`}
+            >
+              <ScrollText className="h-3 w-3 shrink-0" />
+              <span>{parchmentAlertCount}</span>
+            </button>
+          )}
         </div>
 
         {/* Right cluster: quiet pause, Divan menu, zoom plaque, bold date */}
@@ -437,6 +489,42 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
             )}
           </button>
 
+          {isSpectatorMode && (
+            <button
+              type="button"
+              data-testid="hud-spectator-badge"
+              onClick={() => {
+                sound.playClick();
+                if (onInspectNation) onInspectNation(playerNation.id);
+                else handleOpenSandbox();
+              }}
+              title="İzleyici Modu Aktif — Haritada herhangi bir ülkeye tıklayarak tüm bilgilerini üst barda görebilir, buraya tıklayarak ülke detaylarını inceleyebilirsiniz."
+              className="aoh3-topbtn px-1.5 text-[10px] font-mono-num font-extrabold tracking-tight border-sky-400/90 bg-sky-500/25 text-sky-200 ring-1 ring-sky-400/60"
+            >
+              İZLEYİCİ
+            </button>
+          )}
+
+          {(sandboxEnabled || isSpectatorMode) && (
+            <button
+              type="button"
+              data-testid="hud-sandbox-btn"
+              onClick={() => {
+                sound.playClick();
+                handleOpenSandbox();
+              }}
+              title="Sandbox & Tanrı Modu (Harita Boyama, Ülke Değiştirme, Sayı ile Kaynak Verme)"
+              aria-label="Sandbox & Tanrı Modu"
+              className={`aoh3-topbtn ${
+                effectiveSandboxActive
+                  ? 'border-amber-400/90 bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/60'
+                  : ''
+              }`}
+            >
+              <Wand2 className="w-3.5 h-3.5" />
+            </button>
+          )}
+
           <AoH3TopMenu
             speed={speed}
             isMusicPlaying={isMusicPlaying}
@@ -446,6 +534,8 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
             onOpenNewsDrawer={onOpenNewsDrawer}
             onOpenSystemModal={onOpenSystemModal}
             onFocusCapital={onFocusCapital}
+            onOpenSandbox={sandboxEnabled || isSpectatorMode ? handleOpenSandbox : undefined}
+            isSandboxActive={effectiveSandboxActive}
           />
 
           {showZoomControls && (
@@ -504,6 +594,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
           type="button"
           onClick={() => {
             sound.playClick();
+            if (isSpectatorMode) { inspectObservedNation(); return; }
             onSetActiveTab(activeTab === 'ECONOMY' ? 'NONE' : 'ECONOMY');
           }}
           title={`${playerNation.treasury.toLocaleString(intlLocale)} ${t('common.gold')} · ${signed(playerEconomy.netDailyGold, 1, intlLocale)}`}
@@ -534,6 +625,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
               return;
             }
             sound.playClick();
+            if (isSpectatorMode) { inspectObservedNation(); return; }
             onSetActiveTab(activeTab === 'ECONOMY' ? 'NONE' : 'ECONOMY');
           }}
           title={`Toplam Nüfus: ${Math.round(
@@ -568,6 +660,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
               return;
             }
             sound.playClick();
+            if (isSpectatorMode) { inspectObservedNation(); return; }
             if (onOpenTechTree) {
               onOpenTechTree();
             } else {
@@ -607,6 +700,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
           data-testid="hud-legacy-btn"
           onClick={() => {
             sound.playClick();
+            if (isSpectatorMode) { inspectObservedNation(); return; }
             if (onOpenLegacyModal) {
               onOpenLegacyModal();
             } else {
@@ -639,6 +733,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
               return;
             }
             sound.playClick();
+            if (isSpectatorMode) { inspectObservedNation(); return; }
             onSetActiveTab(activeTab === 'MILITARY' ? 'NONE' : 'MILITARY');
           }}
           title={
@@ -714,6 +809,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
               return;
             }
             sound.playClick();
+            if (isSpectatorMode) { inspectObservedNation(); return; }
             if (onOpenManpowerModal) {
               onOpenManpowerModal();
             }
@@ -752,130 +848,18 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
         </button>
       </div>
 
-      {/* Hold / Hover Explanatory Stat Card (Mobile Touch + Desktop Hover) */}
+      {/* Press-and-Hold Explanatory Stat Card */}
       {activeHoldStat && (
-        <div
-          data-testid={`hud-hold-tooltip-${activeHoldStat.toLowerCase()}`}
-          role="tooltip"
-          className="fixed top-14 left-1/2 -translate-x-1/2 z-[95] w-[min(92vw,340px)] rounded-xl bg-[#15110c]/96 border border-[#d4aa60]/60 shadow-[0_16px_40px_rgba(0,0,0,0.88)] px-3.5 py-2.5 text-xs text-[#f2e7d3] pointer-events-none"
-        >
-          {activeHoldStat === 'RESEARCH' && (
-            <div className="space-y-1">
-              <div className="font-display font-bold text-[#f3d47c] text-xs">
-                Teknoloji & Araştırma Dengesi
-              </div>
-              <p className="text-[11px] text-[#b9aa90]">Araştırma puanı, teknolojileri açmak için birikir.</p>
-              <div className="flex items-center justify-between font-mono-num">
-                <span className="text-[#c4b49a]">Aylık Etkin Araştırma:</span>
-                <span className="font-bold text-emerald-300">
-                  +{playerEconomy.effectiveMonthlyResearch.toFixed(1)} puan/ay
-                </span>
-              </div>
-              <div className="flex items-center justify-between font-mono-num">
-                <span className="text-[#c4b49a]">Maksimum Araştırma Dengesi:</span>
-                <span className="font-bold text-[#f0cb75]">
-                  {playerEconomy.maxMonthlyResearchCap.toFixed(1)} puan/ay
-                </span>
-              </div>
-              <div className="flex items-center justify-between font-mono-num text-[11px]">
-                <span className="text-[#a8997f]">Ham Araştırma Üretimi:</span>
-                <span className="text-[#dfd2bc]">
-                  +{playerEconomy.monthlyResearchGain.toFixed(1)} puan/ay
-                </span>
-              </div>
-            </div>
-          )}
-
-          {activeHoldStat === 'POPULATION' && (
-            <div className="space-y-1">
-              <div className="font-display font-bold text-[#f3d47c] text-xs">
-                Ülke Nüfusu ({playerEconomy.territoryCount} Vilayet)
-              </div>
-              <div className="flex items-center justify-between font-mono-num">
-                <span className="text-[#c4b49a]">Toplam Halk:</span>
-                <span className="font-bold text-[#f5ecd8]">
-                  {Math.round(playerEconomy.totalPopulation).toLocaleString(intlLocale)} Bin
-                </span>
-              </div>
-              <div className="flex items-center justify-between font-mono-num">
-                <span className="text-[#c4b49a]">Günlük Vergi Katkısı:</span>
-                <span className="font-bold text-emerald-300">
-                  {signed(playerEconomy.taxIncome, 1, intlLocale)} Altın/gün
-                </span>
-              </div>
-              <p className="text-[11px] text-[#b9aa90] leading-snug pt-0.5 border-t border-[#2e251b]">
-                Şehirlerinizde yaşayan toplam nüfustur; vergi gelirini, şehir yatırım tavanını ve askerlik havuzunu büyütür.
-              </p>
-            </div>
-          )}
-
-          {activeHoldStat === 'MANPOWER' && (
-            <div className="space-y-1">
-              <div className="font-display font-bold text-[#f3d47c] text-xs">
-                İnsan Gücü (Askerlik Havuzu)
-              </div>
-              <div className="flex items-center justify-between font-mono-num">
-                <span className="text-[#c4b49a]">Mevcut / Azami Havuz:</span>
-                <span className="font-bold text-[#f5ecd8]">
-                  {Math.round(playerNation.manpower).toLocaleString(intlLocale)}
-                  {typeof playerManpowerCap === 'number'
-                    ? ` / ${playerManpowerCap.toLocaleString(intlLocale)}`
-                    : ''}
-                </span>
-              </div>
-              <div className="flex items-center justify-between font-mono-num">
-                <span className="text-[#c4b49a]">Aylık İnsan Gücü Artışı:</span>
-                <span className="font-bold text-emerald-300">
-                  +{monthlyManpowerTotal.toLocaleString(intlLocale)} / ay
-                </span>
-              </div>
-              <p className="text-[11px] text-[#b9aa90] leading-snug pt-0.5 border-t border-[#2e251b]">
-                Yeni ordu ve uygun birliklerin toparlanması için kullanılır. Aylık artış tahminidir; havuz tavanını aşamaz. Dokunarak şehirlere yatırım yapabilirsiniz.
-              </p>
-            </div>
-          )}
-
-          {activeHoldStat === 'ARMY' && nationalSupply && (
-            <div className="space-y-1">
-              <div className="font-display font-bold text-[#f3d47c] text-xs">
-                Başkent Merkezli Ulusal İkmal Kapasitesi
-              </div>
-              <div className="flex items-center justify-between font-mono-num">
-                <span className="text-[#c4b49a]">Ordu / İkmal Havuzu:</span>
-                <span
-                  className={`font-bold ${
-                    supplyStatus === 'CRITICAL'
-                      ? 'text-rose-300'
-                      : supplyStatus === 'WARNING'
-                      ? 'text-amber-300'
-                      : 'text-emerald-300'
-                  }`}
-                >
-                  {formatTroopsShort(nationalSupply.activeTroops)} /{' '}
-                  {formatTroopsShort(nationalSupply.totalCapacity)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between font-mono-num text-[11px]">
-                <span className="text-[#a8997f]">Bağlı Şehir Sayısı:</span>
-                <span className="text-[#dfd2bc]">
-                  {nationalSupply.connectedProvinceCount} şehir
-                  {nationalSupply.disconnectedProvinceCount > 0
-                    ? ` (${nationalSupply.disconnectedProvinceCount} kesik)`
-                    : ''}
-                </span>
-              </div>
-              {nationalSupply.overagePct > 0 ? (
-                <p className="text-[11px] text-amber-200 leading-snug pt-0.5 border-t border-[#2e251b]">
-                  %{nationalSupply.overagePct} kapasite aşımı: Ordu bakımına +%{nationalSupply.upkeepSurchargePct} ek gider ve savaşta moral tavanı %{nationalSupply.overCapacityMoraleCap}.
-                </p>
-              ) : (
-                <p className="text-[11px] text-[#b9aa90] leading-snug pt-0.5 border-t border-[#2e251b]">
-                  Başkente bağlı tüm şehirlerin erzağı tek havuzda toplanır; sınır içinde tek şehirde ordu toplamanın cezası yoktur.
-                </p>
-              )}
-            </div>
-          )}
-        </div>
+        <TopHudHoldPopover
+          activeHoldStat={activeHoldStat}
+          playerNation={playerNation}
+          playerEconomy={playerEconomy}
+          playerManpowerCap={playerManpowerCap}
+          monthlyManpowerTotal={monthlyManpowerTotal}
+          nationalSupply={nationalSupply}
+          supplyStatus={supplyStatus}
+          intlLocale={intlLocale}
+        />
       )}
     </header>
   );

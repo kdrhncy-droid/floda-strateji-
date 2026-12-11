@@ -4,6 +4,8 @@ import { computeCompletedRiseEraBonuses } from '../simulationEngine';
 import { computeCivilizationLegacyModifiers } from '../civilizationLegacyEngine';
 import { computeTechAdvantageModifiers } from '../researchAndAdvantagesEngine';
 import { addUnitCompositions } from '../core/unitHelpers';
+import { advanceDailyExplorationAndColonization } from '../colonizationEngine';
+import { computeCivilianConstructionSpeedMult } from '../industrialEquipmentEngine';
 import type { UnitComposition } from '../../types/game';
 import type { TickContext } from './tickContext';
 
@@ -21,10 +23,13 @@ export function runDailyProvinceQueuesPhase(ctx: TickContext): void {
     string,
     ReturnType<typeof computeCivilizationLegacyModifiers> | null
   >();
+  const civConstructionSpeedCache = new Map<string, number>();
   const pendingSpawnDeliveries: Array<{
+    fromTerritoryId: string;
     fromTerritoryName: string;
     ownerId: string;
     spawnTerritoryId: string;
+    spawnTerritoryName: string;
     troops: number;
     units: UnitComposition;
     label: string;
@@ -148,8 +153,13 @@ export function runDailyProvinceQueuesPhase(ctx: TickContext): void {
 
     if (t.constructionQueue && t.constructionQueue.length > 0) {
       // Strict sequential FIFO queue: only head item [0] advances each day; queued items [1..n] wait in order.
+      let civSpeedMult = civConstructionSpeedCache.get(t.ownerId);
+      if (civSpeedMult === undefined) {
+        civSpeedMult = computeCivilianConstructionSpeedMult(ownerNation?.militaryFactoryShare);
+        civConstructionSpeedCache.set(t.ownerId, civSpeedMult);
+      }
       const [activeItem, ...waitingQueue] = t.constructionQueue;
-      const nextDays = activeItem.progressDays + 1;
+      const nextDays = Number((activeItem.progressDays + civSpeedMult).toFixed(2));
       if (nextDays >= activeItem.totalDays) {
         const bDef = BUILDINGS.find((b) => b.id === activeItem.building);
         const maxLvl = bDef?.maxLevel ?? 5;
@@ -203,18 +213,13 @@ export function runDailyProvinceQueuesPhase(ctx: TickContext): void {
         const rallyId = activeRecruit.spawnTerritoryId;
         const rallyTarget =
           rallyId && rallyId !== t.id ? ctx.nextTerritories[rallyId] : undefined;
-        const canDeliverToRally = Boolean(
-          rallyTarget &&
-            rallyTarget.ownerId === t.ownerId &&
-            !rallyTarget.isOccupied &&
-            !rallyTarget.rebelHeld
-        );
-
-        if (canDeliverToRally && rallyId) {
+        if (rallyId && rallyId !== t.id) {
           pendingSpawnDeliveries.push({
+            fromTerritoryId: t.id,
             fromTerritoryName: t.name,
             ownerId: t.ownerId,
             spawnTerritoryId: rallyId,
+            spawnTerritoryName: rallyTarget?.name || rallyId,
             troops: activeRecruit.troops,
             units: activeRecruit.units,
             label: activeRecruit.label,
@@ -334,30 +339,58 @@ export function runDailyProvinceQueuesPhase(ctx: TickContext): void {
   }
 
   for (const delivery of pendingSpawnDeliveries) {
-    const rallyTerr = ctx.nextTerritories[delivery.spawnTerritoryId];
-    if (
-      !rallyTerr ||
-      rallyTerr.ownerId !== delivery.ownerId ||
-      rallyTerr.isOccupied ||
-      rallyTerr.rebelHeld
-    ) {
+    const isSafeDest = (cand: typeof ctx.nextTerritories[string] | undefined) =>
+      Boolean(cand && cand.ownerId === delivery.ownerId && !cand.isOccupied && !cand.rebelHeld);
+    const primaryRally = ctx.nextTerritories[delivery.spawnTerritoryId];
+    const originFallback = ctx.nextTerritories[delivery.fromTerritoryId];
+    const ownerCapId = ctx.nextNations[delivery.ownerId]?.capitalTerritoryId;
+    const capitalFallback = ownerCapId ? ctx.nextTerritories[ownerCapId] : undefined;
+    const dest = isSafeDest(primaryRally)
+      ? primaryRally
+      : isSafeDest(originFallback)
+      ? originFallback
+      : isSafeDest(capitalFallback)
+      ? capitalFallback
+      : Object.values(ctx.nextTerritories).find((cand) => isSafeDest(cand));
+    if (!dest) {
       continue;
     }
-    const baseUnits: UnitComposition = rallyTerr.units || {
-      infantry: rallyTerr.garrison,
+    const usedFallback = dest.id !== delivery.spawnTerritoryId;
+    const baseUnits: UnitComposition = dest.units || {
+      infantry: dest.garrison,
       armor: 0,
       airDrone: 0,
     };
-    ctx.writeTerritory(rallyTerr.id, {
-      ...rallyTerr,
-      garrison: rallyTerr.garrison + delivery.troops,
+    ctx.writeTerritory(dest.id, {
+      ...dest,
+      garrison: dest.garrison + delivery.troops,
       units: addUnitCompositions(baseUnits, delivery.units),
     });
     if (delivery.ownerId === playerNationId) {
       ctx.sounds.push('RECRUIT');
       ctx.toasts.push(
-        `${delivery.fromTerritoryName} eğitimi tamamlandı: +${delivery.troops.toLocaleString('tr-TR')} ${delivery.label} → ${rallyTerr.name} eyaletinde konuşlandı!`
+        usedFallback
+          ? `${delivery.spawnTerritoryName} düşmüş/işgalde olduğu için +${delivery.troops.toLocaleString('tr-TR')} ${delivery.label} güvenli eyalet ${dest.name} garnizonuna yönlendirildi!`
+          : `${delivery.fromTerritoryName} eğitimi tamamlandı: +${delivery.troops.toLocaleString('tr-TR')} ${delivery.label} → ${dest.name} eyaletinde konuşlandı!`
       );
     }
+  }
+
+  if (!ctx.territoriesCloned) {
+    ctx.nextTerritories = { ...ctx.nextTerritories };
+    ctx.territoriesCloned = true;
+  }
+  const colRes = advanceDailyExplorationAndColonization({
+    tick: ctx.nextTick,
+    playerNationId,
+    nations: ctx.nextNations,
+    territories: ctx.nextTerritories,
+    formatDate: (t) => `Gün ${t}`,
+  });
+  for (const alert of colRes.playerAlerts) {
+    ctx.toasts.push(alert);
+  }
+  for (const news of colRes.newsItems) {
+    ctx.appendNews(news.title, news.description, news.type);
   }
 }

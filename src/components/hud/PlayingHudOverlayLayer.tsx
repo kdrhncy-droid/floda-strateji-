@@ -1,33 +1,17 @@
 import type { Dispatch, SetStateAction } from 'react';
 import type {
-  ActiveBattle,
-  ActiveNavalBattle,
-  ActiveWar,
-  AiCommanderDomainScope,
-  AiCommanderStance,
-  ArmyMovement,
-  BottomDrawerTab,
-  BuildingType,
-  CampaignDifficulty,
-  CrisisEventDefinition,
-  DiplomaticEnvoy,
-  DiplomaticRelation,
-  GameModeId,
-  GameScreenState,
-  MapMode,
-  Nation,
-  NavalFleet,
-  PendingWarMoveRequest,
-  PostPeaceAssimilationPrompt,
-  SeaArmy,
-  SuccessionEvent,
-  Territory,
+  ActiveBattle, ActiveNavalBattle, ActiveWar, AiCommanderDomainScope, AiCommanderStance,
+  ArmyMovement, BottomDrawerTab, BuildingType, CampaignDifficulty, CrisisEventDefinition,
+  DiplomaticEnvoy, DiplomaticRelation, GameModeId, GameScreenState, MapMode, Nation,
+  NavalFleet, PendingWarMoveRequest, PostPeaceAssimilationPrompt, SeaArmy, SuccessionEvent, Territory,
 } from '../../types/game';
 import type { NationEconomyBreakdown } from '../../engine/simulationEngine';
+import type { NationPowerRankingEntry } from '../../engine/worldRankings';
 import type { BatchRecruitUnitMode } from '../../engine/empireAndArmyActions';
 import type { GameSettings } from '../../engine/gameSettings';
 import type { GameStoreState } from '../../store/storeTypes';
 import type { ConstructionSelectionTarget } from '../drawers/drawerTypes';
+import { useGameStore } from '../../store/useGameStore';
 import { sound } from '../../utils/soundEngine';
 import { AoH3SelectionChips } from './AoH3SelectionChips';
 import {
@@ -60,6 +44,7 @@ export interface PlayingHudOverlayLayerProps {
   playerNationId: string;
   playerEconomy: NationEconomyBreakdown;
   playerManpowerCap: number;
+  worldRankings?: NationPowerRankingEntry[];
   playerWorldRank: number;
   nations: Record<string, Nation>;
   territories: Record<string, Territory>;
@@ -97,6 +82,8 @@ export interface PlayingHudOverlayLayerProps {
   parchmentAlertSummary: ParchmentAlertSummary;
   isAutoSaving: boolean;
   autoSaveVerified: boolean;
+  saveSplashMode?: 'AUTO' | 'MANUAL';
+  saveSplashLabel?: string | null;
   inspectedLandArmy: InspectedLandArmy | null;
   selectedTerritory: Territory | null;
   selectedSeaArmy: SeaArmy | null;
@@ -164,6 +151,7 @@ export function PlayingHudOverlayLayer({
   playerNationId,
   playerEconomy,
   playerManpowerCap,
+  worldRankings,
   playerWorldRank,
   nations,
   territories,
@@ -201,6 +189,8 @@ export function PlayingHudOverlayLayer({
   parchmentAlertSummary,
   isAutoSaving,
   autoSaveVerified,
+  saveSplashMode = 'AUTO',
+  saveSplashLabel = null,
   inspectedLandArmy,
   selectedTerritory,
   selectedSeaArmy,
@@ -250,10 +240,13 @@ export function PlayingHudOverlayLayer({
   onDismissToast,
   actions,
 }: PlayingHudOverlayLayerProps) {
+  const isSpectatorMode = useGameStore((s) => s.isSpectatorMode);
+  const parchmentOpen = !isSpectatorMode && showParchmentHub && screenState === 'PLAYING';
   return (
     <>
+      {parchmentOpen && (
       <ImperialParchmentHub
-        open={showParchmentHub && screenState === 'PLAYING'}
+        open={parchmentOpen}
         summary={parchmentAlertSummary}
         territoryCount={playerEconomy.territoryCount}
         nations={nations}
@@ -300,9 +293,11 @@ export function PlayingHudOverlayLayer({
         onOpenManpowerModal={() => onSetShowManpowerModal(true)}
         onSetActiveTab={onSetActiveTab}
       />
+      )}
 
       <AoH3TopLeftFlagNotifications
         open={
+          !isSpectatorMode &&
           screenState === 'PLAYING' &&
           !showBootSplash &&
           !isTimelapseActive &&
@@ -335,7 +330,8 @@ export function PlayingHudOverlayLayer({
 
       <SmartCoreLoopStrip
         visible={Boolean(
-          screenState === 'PLAYING' &&
+          !isSpectatorMode &&
+            screenState === 'PLAYING' &&
             !showBootSplash &&
             !isTimelapseActive &&
             activeTab === 'NONE' &&
@@ -360,6 +356,7 @@ export function PlayingHudOverlayLayer({
         wars={wars}
         gameMode={gameMode}
         tick={tick}
+        worldRankings={worldRankings}
         onOpenWarModal={actions.setActiveWarModalId}
         onOpenTechTree={onOpenTechTreeModal}
         onSetActiveTab={onSetActiveTab}
@@ -414,68 +411,42 @@ export function PlayingHudOverlayLayer({
           </div>
         )}
 
-      <EnvoyHudOverlay
-        envoys={diplomaticEnvoys}
-        playerNationId={playerNationId}
-        nations={nations}
-        relations={relations}
-        hasActiveToast={false}
-        hidden={Boolean(
-          screenState !== 'PLAYING' ||
-            activeTab !== 'NONE' ||
-            activeCrisis ||
-            activeSuccession ||
-            showSystemModal ||
-            showLegacyModal ||
-            showTechTreeModal ||
-            activeWarModalId ||
-            inspectedNationId ||
-            pendingWarMove ||
-            pendingWarDeclarationTargetId
-        )}
-        onCancelEnvoy={actions.cancelDiplomaticEnvoy}
-        onInspectNation={onInspectNation}
-      />
+      {diplomaticEnvoys.length > 0 && screenState === 'PLAYING' && !isSpectatorMode && (
+        <EnvoyHudOverlay
+          envoys={diplomaticEnvoys} playerNationId={playerNationId} nations={nations} relations={relations} hasActiveToast={false}
+          hidden={Boolean(activeTab !== 'NONE' || activeCrisis || activeSuccession || showSystemModal || showLegacyModal || showTechTreeModal || activeWarModalId || inspectedNationId || pendingWarMove || pendingWarDeclarationTargetId)}
+          onCancelEnvoy={actions.cancelDiplomaticEnvoy} onInspectNation={onInspectNation}
+        />
+      )}
 
-      <AssimilationManagementModal
-        open={showAssimilationModal && screenState === 'PLAYING'}
-        playerNation={nations[playerNationId]}
-        territories={territories}
-        highlightedTerritoryIds={postPeaceAssimilationPrompt?.territoryIds}
-        onClose={() => actions.setShowAssimilationModal(false)}
-        onAssimilateTerritory={actions.assimilateTerritory}
-        onBatchAssimilate={actions.batchAssimilate}
-        onSelectTerritory={actions.selectTerritory}
-      />
+      {!isSpectatorMode && showAssimilationModal && screenState === 'PLAYING' && (
+        <AssimilationManagementModal
+          open playerNation={nations[playerNationId]} territories={territories}
+          highlightedTerritoryIds={postPeaceAssimilationPrompt?.territoryIds}
+          onClose={() => actions.setShowAssimilationModal(false)}
+          onAssimilateTerritory={actions.assimilateTerritory}
+          onBatchAssimilate={actions.batchAssimilate}
+          onSelectTerritory={actions.selectTerritory}
+        />
+      )}
 
-      {playerNation && (
+      {playerNation && !isSpectatorMode && showManpowerModal && screenState === 'PLAYING' && (
         <ManpowerInvestmentModal
-          open={showManpowerModal && screenState === 'PLAYING'}
-          playerNation={playerNation}
-          playerEconomy={playerEconomy}
-          playerManpowerCap={playerManpowerCap}
-          territories={territories}
-          onClose={() => onSetShowManpowerModal(false)}
-          onInvestInProvinceManpower={actions.investInProvinceManpower}
+          open playerNation={playerNation} playerEconomy={playerEconomy} playerManpowerCap={playerManpowerCap} territories={territories}
+          onClose={() => onSetShowManpowerModal(false)} onInvestInProvinceManpower={actions.investInProvinceManpower}
           onFocusTerritory={(territoryId) => {
             const t = territories[territoryId];
             actions.selectTerritory(territoryId);
-            if (t?.centroid) {
-              onFocusCoords(t.centroid);
-            }
+            if (t?.centroid) onFocusCoords(t.centroid);
             onSetShowManpowerModal(false);
           }}
         />
       )}
 
-      {playerNation && (
+      {playerNation && isAutoSaving && screenState === 'PLAYING' && (
         <AutoSaveSplashOverlay
-          open={isAutoSaving && screenState === 'PLAYING'}
-          playerNation={playerNation}
-          tick={tick}
-          gameMode={gameMode}
-          durationMs={3800}
-          verified={autoSaveVerified}
+          open playerNation={playerNation} tick={tick} gameMode={gameMode} durationMs={3800}
+          verified={autoSaveVerified} saveMode={saveSplashMode} saveLabel={saveSplashLabel}
         />
       )}
 
@@ -570,40 +541,46 @@ export function PlayingHudOverlayLayer({
         </div>
       )}
 
-      <SelectionHudBars
-        activeTab={activeTab}
-        macroMode={macroMode}
-        playerNationId={playerNationId}
-        playerEconomy={playerEconomy}
-        nations={nations}
-        territories={territories}
-        relations={relations}
-        wars={wars}
-        battles={battles}
-        tick={tick}
-        gameMode={gameMode}
-        fogOfWarEnabled={settings.fogOfWarEnabled}
-        inspectedLandArmy={inspectedLandArmy}
-        selectedTerritory={selectedTerritory}
-        selectedSeaArmy={selectedSeaArmy}
-        selectedNavalFleet={selectedNavalFleet}
-        selectedNavalFleetBattle={selectedNavalFleetBattle}
-        selectedArmyStackId={selectedArmyStackId}
-        armyOrderSourceId={armyOrderSourceId}
-        seaArmyOrderSourceId={seaArmyOrderSourceId}
-        navalFleetOrderSourceId={navalFleetOrderSourceId}
-        redirectMovementId={redirectMovementId}
-        moveRatio={moveRatio}
-        onSetRedirectMovementId={onSetRedirectMovementId}
-        onClearInspectedArmy={onClearInspectedArmy}
-        onSetActiveTab={onSetActiveTab}
-        onFocusCoords={onFocusCoords}
-        onInspectNation={onInspectNation}
-        actions={actions}
-      />
+      {activeTab === 'NONE' &&
+        macroMode === 'NONE' &&
+        Boolean(inspectedLandArmy || selectedTerritory || selectedSeaArmy || selectedNavalFleet) && (
+          <SelectionHudBars
+            activeTab={activeTab}
+            macroMode={macroMode}
+            playerNationId={playerNationId}
+            playerEconomy={playerEconomy}
+            nations={nations}
+            territories={territories}
+            relations={relations}
+            wars={wars}
+            battles={battles}
+            tick={tick}
+            gameMode={gameMode}
+            fogOfWarEnabled={settings.fogOfWarEnabled}
+            inspectedLandArmy={inspectedLandArmy}
+            selectedTerritory={selectedTerritory}
+            selectedSeaArmy={selectedSeaArmy}
+            selectedNavalFleet={selectedNavalFleet}
+            selectedNavalFleetBattle={selectedNavalFleetBattle}
+            selectedArmyStackId={selectedArmyStackId}
+            armyOrderSourceId={armyOrderSourceId}
+            seaArmyOrderSourceId={seaArmyOrderSourceId}
+            navalFleetOrderSourceId={navalFleetOrderSourceId}
+            redirectMovementId={redirectMovementId}
+            moveRatio={moveRatio}
+            onSetRedirectMovementId={onSetRedirectMovementId}
+            onClearInspectedArmy={onClearInspectedArmy}
+            onSetActiveTab={onSetActiveTab}
+            onFocusCoords={onFocusCoords}
+            onInspectNation={onInspectNation}
+            actions={actions}
+          />
+        )}
 
-      {playerNation && (
-        <CampaignDrawersHost
+      {playerNation &&
+        !isSpectatorMode &&
+        (activeTab !== 'NONE' || Boolean(activeBattleOverviewTerritoryId)) && (
+          <CampaignDrawersHost
           activeBattleOverviewTerritoryId={activeBattleOverviewTerritoryId}
           activeTab={activeTab}
           openAdvantagesSignal={openAdvantagesSignal}

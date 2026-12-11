@@ -25,8 +25,55 @@ import {
   resolveValidSpawnTerritory,
   selectBatchTargetCities,
 } from '../batchMobilizationHelpers';
+import {
+  EquipmentCost,
+  computeBaselineEquipmentStockpile,
+  computeRecruitEquipmentCost,
+} from '../../industrialEquipmentEngine';
 
 export type { BatchCustomUnitCounts };
+
+function deductRecruitEquipment(
+  nation: Nation,
+  cost: EquipmentCost,
+  territories: Record<string, Territory>
+): {
+  equipmentLight: number;
+  equipmentHeavy: number;
+  shortfallNote: string;
+} {
+  let curLight = nation.equipmentLight;
+  let curHeavy = nation.equipmentHeavy;
+  if (curLight === undefined || curHeavy === undefined) {
+    let ownedTroops = 0;
+    let ownedHeavy = 0;
+    let factoryScore = 0;
+    for (const tid in territories) {
+      const terr = territories[tid];
+      if (!terr || terr.ownerId !== nation.id) continue;
+      ownedTroops += terr.garrison || 0;
+      ownedHeavy += (terr.units?.armor || 0) + (terr.units?.airDrone || 0);
+      factoryScore += (terr.buildings?.factory || 0) + (terr.buildings?.industrialComplex || 0) * 2;
+    }
+    const baseline = computeBaselineEquipmentStockpile(ownedTroops, ownedHeavy, Math.max(4, factoryScore + 4));
+    if (curLight === undefined) curLight = baseline.light;
+    if (curHeavy === undefined) curHeavy = baseline.heavy;
+  }
+
+  const lightShort = cost.light > curLight;
+  const heavyShort = cost.heavy > curHeavy;
+  const nextLight = Math.max(0, Math.round(curLight - cost.light));
+  const nextHeavy = Math.max(0, Math.round(curHeavy - cost.heavy));
+  const shortfallNote =
+    lightShort || heavyShort
+      ? ' · Teçhizat açığı var (Askerî Sanayi artırın)'
+      : '';
+  return {
+    equipmentLight: nextLight,
+    equipmentHeavy: nextHeavy,
+    shortfallNote,
+  };
+}
 
 export const RECRUIT_GOLD_PER_1K: Record<UnitType, number> =
   ALL_LAND_UNIT_TYPES.reduce(
@@ -202,6 +249,12 @@ export function recruitUnitDomain(params: {
     totalDays,
   };
 
+  const equipResult = deductRecruitEquipment(
+    p,
+    computeRecruitEquipmentCost(unitType, amount),
+    territories
+  );
+
   return {
     nations: {
       ...nations,
@@ -209,6 +262,8 @@ export function recruitUnitDomain(params: {
         ...p,
         treasury: p.treasury - goldCost,
         manpower: p.manpower - amount,
+        equipmentLight: equipResult.equipmentLight,
+        equipmentHeavy: equipResult.equipmentHeavy,
       },
     },
     territories: {
@@ -226,7 +281,7 @@ export function recruitUnitDomain(params: {
       timestamp: Date.now(),
     },
     soundCue: 'recruit',
-    toastMessage: `${t.name}: +${amount.toLocaleString('tr-TR')} ${unitLabel} eğitime alındı (${totalDays} gün, -${goldCost.toLocaleString('tr-TR')} Altın).`,
+    toastMessage: `${t.name}: +${amount.toLocaleString('tr-TR')} ${unitLabel} eğitime alındı (${totalDays} gün, -${goldCost.toLocaleString('tr-TR')} Altın)${equipResult.shortfallNote}.`,
   };
 }
 
@@ -303,7 +358,20 @@ export function batchRecruitUnitsDomain(params: {
     if (plan.errorToast) {
       return { toastMessage: plan.errorToast };
     }
+    const planCapErr = getTreatyArmyCapViolation(p, territories, plan.totalTroops, tick);
+    if (planCapErr) {
+      return { toastMessage: planCapErr };
+    }
 
+    const customEquipCost: EquipmentCost = { light: 0, heavy: 0 };
+    for (const [uType, uCount] of Object.entries(customUnitCounts)) {
+      if (typeof uCount === 'number' && uCount > 0) {
+        const sub = computeRecruitEquipmentCost(uType as UnitType, uCount);
+        customEquipCost.light += sub.light;
+        customEquipCost.heavy += sub.heavy;
+      }
+    }
+    const customEquipResult = deductRecruitEquipment(p, customEquipCost, territories);
     const spawnSuffix = spawnTerritory ? ` → ${spawnTerritory.name} eyaletinde toplanacak` : '';
     return {
       nations: {
@@ -312,6 +380,8 @@ export function batchRecruitUnitsDomain(params: {
           ...p,
           treasury: plan.remainingGold,
           manpower: plan.remainingManpower,
+          equipmentLight: customEquipResult.equipmentLight,
+          equipmentHeavy: customEquipResult.equipmentHeavy,
         },
       },
       territories: plan.nextTerritories,
@@ -325,7 +395,7 @@ export function batchRecruitUnitsDomain(params: {
         timestamp: Date.now(),
       },
       soundCue: 'recruit',
-      toastMessage: `Özel Seferberlik: ${plan.citiesUsed} eyalette +${plan.totalTroops.toLocaleString('tr-TR')} [${plan.summaryLabel}] eğitime alındı${spawnSuffix} (en fazla ${plan.maxDays} gün, -${plan.totalGold.toLocaleString('tr-TR')} Altın).`,
+      toastMessage: `Özel Seferberlik: ${plan.citiesUsed} eyalette +${plan.totalTroops.toLocaleString('tr-TR')} [${plan.summaryLabel}] eğitime alındı${spawnSuffix} (en fazla ${plan.maxDays} gün, -${plan.totalGold.toLocaleString('tr-TR')} Altın)${customEquipResult.shortfallNote}.`,
     };
   }
 
@@ -393,6 +463,12 @@ export function batchRecruitUnitsDomain(params: {
         : {}),
     };
 
+    const singleMaxEquip = deductRecruitEquipment(
+      p,
+      computeRecruitEquipmentCost(unitMode, totalTroops),
+      territories
+    );
+
     return {
       nations: {
         ...nations,
@@ -400,6 +476,8 @@ export function batchRecruitUnitsDomain(params: {
           ...p,
           treasury: p.treasury - totalGold,
           manpower: p.manpower - totalTroops,
+          equipmentLight: singleMaxEquip.equipmentLight,
+          equipmentHeavy: singleMaxEquip.equipmentHeavy,
         },
       },
       territories: {
@@ -492,6 +570,12 @@ export function batchRecruitUnitsDomain(params: {
       : 'Ulusal Toplu Seferberlik';
   const spawnSuffix = spawnTerritory ? ` → ${spawnTerritory.name} eyaletinde toplanacak` : '';
 
+  const batchEquip = deductRecruitEquipment(
+    p,
+    computeRecruitEquipmentCost(unitMode, totalTroops),
+    territories
+  );
+
   return {
     nations: {
       ...nations,
@@ -499,6 +583,8 @@ export function batchRecruitUnitsDomain(params: {
         ...p,
         treasury: remainingGold,
         manpower: remainingManpower,
+        equipmentLight: batchEquip.equipmentLight,
+        equipmentHeavy: batchEquip.equipmentHeavy,
       },
     },
     territories: nextTerritories,
@@ -516,7 +602,7 @@ export function batchRecruitUnitsDomain(params: {
         }
       : {}),
     soundCue: 'recruit',
-    toastMessage: `${scopeLabel}: ${stepsPerCity.size} şehirde +${totalTroops.toLocaleString('tr-TR')} ${pkg.label} eğitime alındı${spawnSuffix} (en fazla ${maxDays} gün, -${totalGold.toLocaleString('tr-TR')} Altın).`,
+    toastMessage: `${scopeLabel}: ${stepsPerCity.size} şehirde +${totalTroops.toLocaleString('tr-TR')} ${pkg.label} eğitime alındı${spawnSuffix} (en fazla ${maxDays} gün, -${totalGold.toLocaleString('tr-TR')} Altın)${batchEquip.shortfallNote}.`,
   };
 }
 

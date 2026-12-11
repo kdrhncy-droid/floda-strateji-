@@ -2,10 +2,11 @@ import { resolveMapGeometry } from '../map/resolveMapGeometry';
 import { GeoProjection } from 'd3-geo';
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { stabilizeVisibleTerritorySet } from '../engine/fogOfWarEngine';
-import { getBorderThicknessMultiplier, getMapLabelScaleMultiplier } from '../engine/gameSettings';
+import { getMapLabelScaleMultiplier } from '../engine/gameSettings';
 import {
   collectWartimeFrameCache, computeEffectiveMapDpr, computeMapAnimationFrameIntervalMs,
   PULSE_LABEL_REFRESH_INTERVAL_MS,
+  WartimeFrameCache,
 } from '../map/wartimeRenderPerfHelpers';
 import { getCalendarMonthForTick } from '../engine/seasonalWeatherEngine';
 import {
@@ -31,7 +32,6 @@ import {
 } from '../map/mapLabelsAndUnitsRenderer';
 import {
   renderArmyMovementsLayer,
-  renderOceanAndPolygons,
   renderSeaArmiesLayer,
 } from '../map/mapPolygonRenderer';
 import {
@@ -44,7 +44,12 @@ import {
 import {
   hasViewportSnowPixels,
   renderFallingSnowOverlay,
+  subscribeSnowLayerUpgrade,
 } from '../map/snowEffectRenderer';
+import {
+  subscribeMapColorThemeChange,
+  subscribeTerrainReliefUpgrade,
+} from '../map/terrainCartographyRenderer';
 import {
   MapGeometryCache,
   queryVisibleFeatures,
@@ -58,12 +63,8 @@ import {
   BASE_CANVAS_OVERSCAN_PX,
   BaseCanvasCacheDeps,
   blitSettledMapLayer,
-  canReuseBaseCanvasCache,
-  canReuseWorldAtlasCache,
   computeOverscanCanvasOffsetRect,
   computeWorldAtlasMetrics,
-  isBackgroundTickAtlasChangeOnly,
-  isBackgroundTickBaseChangeOnly,
   isOnlySelectedLabelZoomedOut,
   MapCameraTransform,
   shouldSkipStaticLabelsBuffer,
@@ -71,6 +72,16 @@ import {
   WorldAtlasCacheDeps,
   WorldAtlasMetrics,
 } from '../map/worldAtlasViewport';
+import { TerritoryPatchSnapshots } from '../map/dirtyProvincePatcher';
+import {
+  canReuseLabelsBufferWithOverscanPan,
+  computeStaticLabelsVisualHash,
+  StaticLabelsCacheDeps,
+} from '../map/mapBufferReuseHelpers';
+import {
+  syncHighZoomBaseCanvasLayer,
+  syncWorldAtlasCanvasLayer,
+} from '../map/worldCanvasPassHelpers';
 import { performanceTelemetry } from '../utils/performanceTelemetry';
 import { AoH3Minimap } from './hud/AoH3Minimap';
 import { MapOrderHints } from './hud/MapOrderHints';
@@ -154,19 +165,35 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     layouts: NationCapitalFlagLayout[];
   } | null>(null);
   const worldAtlasDepsRef = useRef<WorldAtlasCacheDeps | null>(null);
+  const worldAtlasPatchSnapRef = useRef<TerritoryPatchSnapshots | null>(null);
   const lastAtlasBgRebuildMsRef = useRef<number>(0);
   const lastBaseBgRebuildMsRef = useRef<number>(0);
   const worldAtlasMetricsRef = useRef<WorldAtlasMetrics | null>(null);
   const baseCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const basePatchSnapRef = useRef<TerritoryPatchSnapshots | null>(null);
   const labelsCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const labelsTransformRef = useRef<MapCameraTransform | null>(null);
+  const labelsCacheDepsRef = useRef<StaticLabelsCacheDeps | null>(null);
   const labelsReadyRef = useRef<boolean>(false);
   const liveDrawFrameRef = useRef<
     ((liveTransform: MapCameraTransform, isInteracting: boolean) => void) | null
   >(null);
   const atlasBuildCountRef = useRef<number>(0);
+  const atlasPatchCountRef = useRef<number>(0);
   const baseBuildCountRef = useRef<number>(0);
+  const basePatchCountRef = useRef<number>(0);
+  const labelBuildCountRef = useRef<number>(0);
   const movementTweensRef = useRef<MovementTweenMap>(new Map());
+  const wartimeFrameMemoRef = useRef<{
+    territories: WorldMapCanvasProps['territories'];
+    playerNationId: string;
+    movements: typeof movements;
+    battles: typeof battles;
+    navalFleets: typeof navalFleets;
+    seaArmies: typeof seaArmies;
+    navalBattles: typeof navalBattles;
+    result: WartimeFrameCache;
+  } | null>(null);
   const ownershipTrackerRef = useRef<OwnershipRevisionTracker | null>(null);
   if (!ownershipTrackerRef.current) {
     ownershipTrackerRef.current = new OwnershipRevisionTracker();
@@ -188,12 +215,15 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     centroids: Record<string, [number, number]>;
   } | null>(null);
 
+  const ownershipRev = ownershipTrackerRef.current.getRevision(territories);
+
   const prevVisibleSetRef = useRef<Set<string>>(new Set());
   const visibleTerritoryIds = useMemo(() => {
     const stabilized = stabilizeVisibleTerritorySet(prevVisibleSetRef.current, fogOfWarEnabled, territories, nations, relations, movements, battles, playerNationId);
     prevVisibleSetRef.current = stabilized;
     return stabilized;
-  }, [fogOfWarEnabled, territories, nations, relations, movements, battles, playerNationId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fogOfWarEnabled, ownershipRev, relations, movements, battles, playerNationId]);
 
   useEffect(() => {
     performanceTelemetry.start();
@@ -288,6 +318,24 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     focusCapitalSignal, focusCoordsSignal, zoomCommand,
     centerOnTerritory, centerOnCoords, reprojectOnResize, zoomBy,
   });
+
+  useEffect(() => {
+    const invalidateMapLayers = () => {
+      worldAtlasDepsRef.current = null;
+      worldAtlasPatchSnapRef.current = null;
+      baseCacheDepsRef.current = null;
+      basePatchSnapRef.current = null;
+      setViewportRevision((v) => v + 1);
+    };
+    const unsubSnow = subscribeSnowLayerUpgrade(invalidateMapLayers);
+    const unsubTheme = subscribeMapColorThemeChange(invalidateMapLayers);
+    const unsubRelief = subscribeTerrainReliefUpgrade(invalidateMapLayers);
+    return () => {
+      unsubSnow();
+      unsubTheme();
+      unsubRelief();
+    };
+  }, [setViewportRevision]);
 
   clickContextRef.current = {
     features,
@@ -442,98 +490,49 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
     const useAtlasForSettled =
       atlasMetrics !== null && shouldUseWorldAtlas(transform.k, mapMode);
 
-    if (atlasMetrics && useAtlasForSettled) {
-      if (!worldAtlasCanvasRef.current) {
-        worldAtlasCanvasRef.current = document.createElement('canvas');
-      }
-      const atlasCanvas = worldAtlasCanvasRef.current;
-      if (
-        atlasCanvas.width !== atlasMetrics.pixelW ||
-        atlasCanvas.height !== atlasMetrics.pixelH
-      ) {
-        atlasCanvas.width = atlasMetrics.pixelW;
-        atlasCanvas.height = atlasMetrics.pixelH;
-        worldAtlasDepsRef.current = null;
-      }
-
-      const nextAtlasDeps: WorldAtlasCacheDeps = {
-        dimsKey,
-        atlasScale: atlasMetrics.atlasScale,
-        visualHash,
-        ownershipRev,
-        mapMode,
-        playerNationId,
-        selectedTerritoryId,
-        multiSelectedTerritoryIds,
-        highlightTerritoryIds,
-        armyOrderSourceId,
-        fogOfWarEnabled,
-        borderThickness,
-        seasonalSnowEnabled,
-        borderGlowEnabled,
-        weatherMonth,
-        mapLabelDensity,
-        mapLabelScale,
-        timelapseMode,
-        internalBorderMinZoom,
-      };
-
-      const prevAtlasDeps = worldAtlasDepsRef.current;
-      const atlasNeedsRebuild = !canReuseWorldAtlasCache(
-        prevAtlasDeps,
-        nextAtlasDeps
-      );
-      const shouldDeferBgAtlasRebuild =
-        isBackgroundTickAtlasChangeOnly(prevAtlasDeps, nextAtlasDeps, speed) &&
-        nowMs - lastAtlasBgRebuildMsRef.current < 650;
-
-      if (atlasNeedsRebuild && !shouldDeferBgAtlasRebuild) {
-        const atlasCtx = atlasCanvas.getContext('2d');
-        if (atlasCtx) {
-          atlasCtx.save();
-          atlasCtx.setTransform(1, 0, 0, 1, 0, 0);
-          atlasCtx.clearRect(0, 0, atlasMetrics.pixelW, atlasMetrics.pixelH);
-
-          renderOceanAndPolygons({
-            ctx: atlasCtx,
-            width: atlasMetrics.pixelW,
-            height: atlasMetrics.pixelH,
-            transform: atlasMetrics.atlasTransform,
-            cache,
-            visibleFeatures: features,
-            territories,
-            nations,
-            relations,
-            wars,
-            movements,
-            projection,
-            mapMode,
-            playerNationId,
-            selectedTerritoryId,
-            multiSelectedTerritoryIds,
-            highlightTerritoryIds,
-            armyOrderSourceId,
-            fogOfWarEnabled,
-            visibleTerritoryIds,
-            classifiedBorders,
-            borderThicknessMultiplier:
-              getBorderThicknessMultiplier(borderThickness),
-            seasonalSnowEnabled,
-            borderGlowEnabled,
-            tick,
-            gameMode,
-            lodZoomK: 1.15,
-            internalBorderMinZoom,
-          });
-          atlasCtx.restore();
-
-          worldAtlasDepsRef.current = nextAtlasDeps;
-          lastAtlasBgRebuildMsRef.current = nowMs;
-          atlasBuildCountRef.current += 1;
-          container.dataset.atlasBuilds = String(atlasBuildCountRef.current);
-        }
-      }
-    }
+    syncWorldAtlasCanvasLayer({
+      container,
+      worldAtlasCanvasRef,
+      worldAtlasDepsRef,
+      worldAtlasPatchSnapRef,
+      lastAtlasBgRebuildMsRef,
+      atlasBuildCountRef,
+      atlasPatchCountRef,
+      atlasMetrics,
+      useAtlasForSettled,
+      dimsKey,
+      visualHash,
+      ownershipRev,
+      mapMode,
+      playerNationId,
+      selectedTerritoryId,
+      multiSelectedTerritoryIds,
+      highlightTerritoryIds,
+      armyOrderSourceId,
+      fogOfWarEnabled,
+      borderThickness,
+      seasonalSnowEnabled,
+      borderGlowEnabled,
+      weatherMonth,
+      mapLabelDensity,
+      mapLabelScale,
+      timelapseMode,
+      internalBorderMinZoom,
+      speed,
+      nowMs,
+      cache,
+      features,
+      territories,
+      nations,
+      relations,
+      wars,
+      movements,
+      projection,
+      visibleTerritoryIds,
+      classifiedBorders,
+      tick,
+      gameMode,
+    });
 
     // Cache world-space nation realm label & capital flag geometry ONCE per ownership/dimension change
     // so every pan/zoom frame renders razor-sharp native-DPR vector typography & flag sprites (zero blur!)
@@ -599,6 +598,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       baseCanvas.width = basePixelW;
       baseCanvas.height = basePixelH;
       baseCacheDepsRef.current = null;
+      basePatchSnapRef.current = null;
     }
 
     if (!labelsCanvasRef.current) {
@@ -609,6 +609,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       labelsCanvas.width = basePixelW;
       labelsCanvas.height = basePixelH;
       labelsTransformRef.current = null;
+      labelsCacheDepsRef.current = null;
       labelsReadyRef.current = false;
     }
 
@@ -628,12 +629,38 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       showRecruitmentBadgesOnMap,
     });
 
-    const prevDeps = baseCacheDepsRef.current;
-    const nextBaseDeps: BaseCanvasCacheDeps = {
+    const onlySelectedLabelZoomedOut = isOnlySelectedLabelZoomedOut({
+      selectedTerritoryId,
+      showConstructionBadgesOnMap,
+      showRecruitmentBadgesOnMap,
+      mapMode,
+      transformK: transform.k,
+      capitalNameMinZoom: labelThresholds.capitalNameMinZoom,
+      playerArmyMinZoom: frameArmyThresholds.playerArmyMinZoom,
+    });
+
+    const { visibleFeatures } = syncHighZoomBaseCanvasLayer({
+      container,
+      baseCanvas,
+      baseCacheDepsRef,
+      basePatchSnapRef,
+      lastBaseBgRebuildMsRef,
+      baseBuildCountRef,
+      basePatchCountRef,
+      useAtlasForSettled,
+      skipStaticLabels,
+      onlySelectedLabelZoomedOut,
       dimsKey,
-      k: transform.k,
-      x: transform.x,
-      y: transform.y,
+      transform,
+      overscanTransform,
+      width,
+      height,
+      baseOverscan,
+      baseWidthCss,
+      baseHeightCss,
+      basePixelW,
+      basePixelH,
+      dpr,
       visualHash,
       mapMode,
       playerNationId,
@@ -647,91 +674,20 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       borderGlowEnabled,
       weatherMonth,
       internalBorderMinZoom,
-    };
-    const canReuseBaseCanvas = canReuseBaseCanvasCache(
-      prevDeps,
-      nextBaseDeps,
-      useAtlasForSettled
-    );
-    const shouldDeferBgBaseRebuild =
-      !canReuseBaseCanvas &&
-      isBackgroundTickBaseChangeOnly(
-        prevDeps,
-        nextBaseDeps,
-        useAtlasForSettled,
-        speed
-      ) &&
-      nowMs - lastBaseBgRebuildMsRef.current < 650;
-    const effectiveReuseBaseCanvas =
-      canReuseBaseCanvas || shouldDeferBgBaseRebuild;
-
-    const onlySelectedLabelZoomedOut = isOnlySelectedLabelZoomedOut({
-      selectedTerritoryId,
-      showConstructionBadgesOnMap,
-      showRecruitmentBadgesOnMap,
-      mapMode,
-      transformK: transform.k,
-      capitalNameMinZoom: labelThresholds.capitalNameMinZoom,
-      playerArmyMinZoom: frameArmyThresholds.playerArmyMinZoom,
+      speed,
+      nowMs,
+      cache,
+      territories,
+      nations,
+      relations,
+      wars,
+      movements,
+      projection,
+      visibleTerritoryIds,
+      classifiedBorders,
+      tick,
+      gameMode,
     });
-
-    const visibleFeatures =
-      !useAtlasForSettled &&
-      (!effectiveReuseBaseCanvas || (!skipStaticLabels && !onlySelectedLabelZoomedOut))
-        ? queryVisibleFeatures(cache, baseWidthCss, baseHeightCss, overscanTransform)
-        : [];
-
-    if (useAtlasForSettled) {
-      // Prevent stale high-zoom baseCanvas from an earlier camera position from flashing when zooming back in!
-      baseCacheDepsRef.current = null;
-    } else if (!effectiveReuseBaseCanvas) {
-      const baseCtx = baseCanvas.getContext('2d');
-      if (baseCtx) {
-        baseCtx.save();
-        baseCtx.setTransform(1, 0, 0, 1, 0, 0);
-        baseCtx.clearRect(0, 0, basePixelW, basePixelH);
-        baseCtx.scale(dpr, dpr);
-
-        const baseWrapOffsets = getVisibleWorldWrapOffsets(overscanTransform, baseWidthCss, width, height, 60);
-        baseWrapOffsets.forEach((off, idx) => {
-          const wt = off === 0 ? overscanTransform : { ...overscanTransform, x: overscanTransform.x + off * overscanTransform.k };
-          renderOceanAndPolygons({
-            ctx: baseCtx, width: baseWidthCss, height: baseHeightCss, transform: wt, cache,
-            visibleFeatures: off === 0 ? visibleFeatures : queryVisibleFeatures(cache, baseWidthCss, baseHeightCss, wt),
-            territories, nations, relations, wars, movements, projection, mapMode, playerNationId,
-            selectedTerritoryId, multiSelectedTerritoryIds, highlightTerritoryIds, armyOrderSourceId,
-            fogOfWarEnabled, visibleTerritoryIds, classifiedBorders,
-            borderThicknessMultiplier: getBorderThicknessMultiplier(borderThickness),
-            seasonalSnowEnabled, borderGlowEnabled, tick, gameMode, internalBorderMinZoom,
-            skipBackdropFill: idx > 0,
-          });
-        });
-
-        baseCtx.restore();
-        baseCacheDepsRef.current = {
-          dimsKey,
-          k: transform.k,
-          x: transform.x,
-          y: transform.y,
-          visualHash,
-          mapMode,
-          playerNationId,
-          selectedTerritoryId,
-          multiSelectedTerritoryIds,
-          highlightTerritoryIds,
-          armyOrderSourceId,
-          fogOfWarEnabled,
-          borderThickness,
-          seasonalSnowEnabled,
-          borderGlowEnabled,
-          weatherMonth,
-          internalBorderMinZoom,
-        };
-        baseBuildCountRef.current += 1;
-        lastBaseBgRebuildMsRef.current = nowMs;
-        container.dataset.baseBuilds = String(baseBuildCountRef.current);
-      }
-    }
 
     const needsAtlasOverlayLabels =
       useAtlasForSettled &&
@@ -742,11 +698,71 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
           transform.k >= frameArmyThresholds.playerArmyMinZoom) ||
         (mapMode === 'RESOURCES' && transform.k >= 1.9));
 
-    const renderStaticLabelsToBuffer = (pulseNowMs: number): boolean => {
+    const staticLabelsHash = computeStaticLabelsVisualHash({
+      territories,
+      battles,
+      mapMode,
+      playerNationId,
+      selectedTerritoryId,
+      selectedArmyStackId,
+      armyOrderSourceId,
+      fogOfWarEnabled,
+      visibleTerritoryIds,
+      showConstructionBadgesOnMap,
+      showRecruitmentBadgesOnMap,
+    });
+
+    const nextLabelsDeps: StaticLabelsCacheDeps = {
+      dimsKey,
+      k: transform.k,
+      x: transform.x,
+      y: transform.y,
+      staticLabelsHash,
+      ownershipRev,
+      mapMode,
+      mapLabelDensity,
+      mapLabelScale,
+      playerNationId,
+      selectedTerritoryId,
+      selectedArmyStackId,
+      armyOrderSourceId,
+      fogOfWarEnabled,
+      timelapseMode,
+      showConstructionBadgesOnMap,
+      showRecruitmentBadgesOnMap,
+      useAtlasForSettled,
+      needsAtlasOverlayLabels,
+    };
+
+    const hasActivePulseAt = (nowCheck: number): boolean => {
+      const pulses = garrisonPulseUntilRef.current;
+      for (const id in pulses) {
+        if (pulses[id] > nowCheck) return true;
+      }
+      return false;
+    };
+    const hasActiveGarrisonPulsesNow = hasActivePulseAt(Date.now());
+
+    const renderStaticLabelsToBuffer = (
+      pulseNowMs: number,
+      forceRedraw = false
+    ): boolean => {
       if (skipStaticLabels || (useAtlasForSettled && !needsAtlasOverlayLabels)) {
         labelsReadyRef.current = false;
         labelsTransformRef.current = null;
+        labelsCacheDepsRef.current = null;
         return false;
+      }
+      if (
+        !forceRedraw &&
+        labelsReadyRef.current &&
+        canReuseLabelsBufferWithOverscanPan(
+          labelsCacheDepsRef.current,
+          nextLabelsDeps,
+          hasActiveGarrisonPulsesNow
+        )
+      ) {
+        return true;
       }
       const lCtx = labelsCanvas.getContext('2d');
       if (!lCtx) return false;
@@ -782,20 +798,51 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         });
       }
       lCtx.restore();
-      labelsTransformRef.current = transform;
+      labelsTransformRef.current = forceRedraw && labelsTransformRef.current ? labelsTransformRef.current : transform;
+      labelsCacheDepsRef.current = {
+        ...nextLabelsDeps,
+        x: labelsTransformRef.current.x,
+        y: labelsTransformRef.current.y,
+        k: labelsTransformRef.current.k,
+      };
       labelsReadyRef.current = true;
+      labelBuildCountRef.current += 1;
+      container.dataset.labelBuilds = String(labelBuildCountRef.current);
       return true;
     };
 
-    // Pre-render labels ONCE per settled state/camera change (skipped completely in Atlas overview!)
-    renderStaticLabelsToBuffer(Date.now());
+    // Pre-render labels ONCE per settled state/camera change (reuses overscan buffer & hash when unchanged!)
+    renderStaticLabelsToBuffer(Date.now(), false);
     container.dataset.zoom = transform.k.toFixed(2);
     container.dataset.atlasBuilds = String(atlasBuildCountRef.current);
+    container.dataset.atlasPatches = String(atlasPatchCountRef.current);
     container.dataset.baseBuilds = String(baseBuildCountRef.current);
+    container.dataset.basePatches = String(basePatchCountRef.current);
+    container.dataset.labelBuilds = String(labelBuildCountRef.current);
 
-    const { theaterContext, besiegedTerritories } = collectWartimeFrameCache({
-      territories, playerNationId, movements, battles, navalFleets, seaArmies, navalBattles,
-    });
+    let wartimeCache: WartimeFrameCache;
+    const prevWartimeMemo = wartimeFrameMemoRef.current;
+    if (
+      prevWartimeMemo &&
+      prevWartimeMemo.territories === territories &&
+      prevWartimeMemo.playerNationId === playerNationId &&
+      prevWartimeMemo.movements === movements &&
+      prevWartimeMemo.battles === battles &&
+      prevWartimeMemo.navalFleets === navalFleets &&
+      prevWartimeMemo.seaArmies === seaArmies &&
+      prevWartimeMemo.navalBattles === navalBattles
+    ) {
+      wartimeCache = prevWartimeMemo.result;
+    } else {
+      wartimeCache = collectWartimeFrameCache({
+        territories, playerNationId, movements, battles, navalFleets, seaArmies, navalBattles,
+      });
+      wartimeFrameMemoRef.current = {
+        territories, playerNationId, movements, battles, navalFleets, seaArmies, navalBattles,
+        result: wartimeCache,
+      };
+    }
+    const { theaterContext, besiegedTerritories } = wartimeCache;
     let lastPulseLabelRefreshMs = nowMs;
 
     const drawCompositeFrame = (
@@ -882,7 +929,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       // 3. Blit pre-rendered static labels & shields (throttled pulse redraws avoid 60fps mobile CPU spikes)
       if (refreshPulsingLabels && !isInteracting && frameNowMs - lastPulseLabelRefreshMs >= PULSE_LABEL_REFRESH_INTERVAL_MS) {
         lastPulseLabelRefreshMs = frameNowMs;
-        renderStaticLabelsToBuffer(Date.now());
+        renderStaticLabelsToBuffer(Date.now(), true);
       }
       if (labelsReadyRef.current && labelsTransformRef.current) {
         const lt = labelsTransformRef.current;
@@ -945,9 +992,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       false
     );
 
-    const hasActivePulses = Object.values(garrisonPulseUntilRef.current).some(
-      (until) => until > Date.now()
-    );
+    const hasActivePulses = hasActivePulseAt(Date.now());
     const hasSmoothMarch =
       smoothArmyAnimations && movements.length > 0 && speed > 0 &&
       (transform.k >= frameArmyThresholds.playerArmyMinZoom || Boolean(pendingWarMove));
@@ -970,7 +1015,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
       let rafId = 0;
       let lastDrawTs = performance.now();
       const step = (ts: number) => {
-        const stillPulsing = Object.values(garrisonPulseUntilRef.current).some((until) => until > Date.now());
+        const stillPulsing = hasActivePulseAt(Date.now());
         const minFrameIntervalMs = computeMapAnimationFrameIntervalMs({
           speed, isMobileViewport, graphicsQuality, hasSmoothMarch, stillPulsing, hasActiveCombatVfx, hasActiveSnowfall,
         });
@@ -1045,18 +1090,20 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         className="w-full h-full cursor-grab active:cursor-grabbing block touch-none"
       />
 
-      <MapOrderHints
-        territories={territories}
-        seaArmies={seaArmies}
-        navalFleets={navalFleets}
-        armyOrderSourceId={armyOrderSourceId}
-        seaArmyOrderSourceId={seaArmyOrderSourceId}
-        navalFleetOrderSourceId={navalFleetOrderSourceId}
-        selectedTerritoryId={selectedTerritoryId}
-        selectedSeaArmyId={selectedSeaArmyId}
-        selectedNavalFleetId={selectedNavalFleetId}
-        onCancelArmyOrder={onCancelArmyOrder}
-      />
+      {(armyOrderSourceId || seaArmyOrderSourceId || navalFleetOrderSourceId) && (
+        <MapOrderHints
+          territories={territories}
+          seaArmies={seaArmies}
+          navalFleets={navalFleets}
+          armyOrderSourceId={armyOrderSourceId}
+          seaArmyOrderSourceId={seaArmyOrderSourceId}
+          navalFleetOrderSourceId={navalFleetOrderSourceId}
+          selectedTerritoryId={selectedTerritoryId}
+          selectedSeaArmyId={selectedSeaArmyId}
+          selectedNavalFleetId={selectedNavalFleetId}
+          onCancelArmyOrder={onCancelArmyOrder}
+        />
+      )}
 
       {showMinimap && (
         <div
@@ -1078,19 +1125,17 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
             viewportWidth={containerRef.current?.clientWidth || 1024}
             viewportHeight={containerRef.current?.clientHeight || 640}
             compactForMobileSelection={hasBottomSelection}
+            ownershipRev={ownershipRev}
             onSetMapMode={onSetMapMode}
             onJumpToCoords={(coords) =>
-              centerOnCoords(coords, Math.max(2.1, Math.min(6, transform.k)))
+              centerOnCoords(coords, Math.max(2.1, Math.min(6, transformRef.current.k)))
             }
             onZoom={(factor) => zoomBy(factor)}
-            onFocusCapital={() =>
-              centerOnCoords(
-                territories[
-                  nations[playerNationId]?.capitalTerritoryId || playerNationId
-                ]?.centroid || [28.97, 41.01],
-                2.6
-              )
-            }
+            onFocusCapital={() => {
+              const ctx = clickContextRef.current;
+              const capId = ctx.nations[ctx.playerNationId]?.capitalTerritoryId || ctx.playerNationId;
+              centerOnCoords(ctx.territories[capId]?.centroid || [28.97, 41.01], 2.6);
+            }}
           />
         </div>
       )}

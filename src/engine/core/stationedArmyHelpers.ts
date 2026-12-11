@@ -125,6 +125,7 @@ export function canMaintainStationedArmy(params: {
 }): boolean {
   const { armyOwnerId, hostOwnerId, nations, relations, wars } = params;
   if (armyOwnerId === hostOwnerId) return true;
+  if (hostOwnerId === 'UNCLAIMED') return Boolean(nations[armyOwnerId] && !nations[armyOwnerId].isEliminated);
   if (isAtWar(wars, armyOwnerId, hostOwnerId)) return false;
 
   const armyNation = nations[armyOwnerId];
@@ -235,6 +236,8 @@ export function evacuateInvalidStationedArmies(params: {
       const isAiArmyIdleInForeignTerritory =
         Boolean(playerNationId) &&
         st.ownerId !== playerNationId &&
+        updatedTerr.ownerId !== 'UNCLAIMED' &&
+        !updatedTerr.isUnclaimed &&
         !updatedTerr.siege &&
         !(activeBattleTerritoryIds && activeBattleTerritoryIds.has(updatedTerr.id));
 

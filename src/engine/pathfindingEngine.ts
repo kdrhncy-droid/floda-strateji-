@@ -67,6 +67,9 @@ export function classifyTerritoryTraversal(params: {
     allowTargetWarDeclaration = true,
   } = params;
 
+  if (terr.isUnclaimed || terr.ownerId === 'UNCLAIMED') {
+    return 'FRIENDLY_PASS';
+  }
   if (terr.ownerId === moverNationId) {
     if (terr.rebelHeld) {
       return 'HOSTILE_STOP';

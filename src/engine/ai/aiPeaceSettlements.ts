@@ -1,28 +1,19 @@
 import {
-  ActiveBattle,
-  ActiveWar,
-  ArmyMovement,
-  DiplomaticRelation,
-  EnemyPeaceDictateOffer,
-  GameModeId,
-  Nation,
-  PostPeaceAssimilationPrompt,
-  Territory,
-  WorldNewsEvent,
+  ActiveBattle, ActiveWar, ArmyMovement, DiplomaticRelation, EnemyPeaceDictateOffer,
+  GameModeId, Nation, PostPeaceAssimilationPrompt, Territory, WorldNewsEvent,
 } from '../../types/game';
 import {
-  applyConquestDiplomaticPenalty,
-  calculateProjectedPeaceAE,
-  isDefensivePeaceWinner,
-  PEACE_TRUCE_TICKS,
-  purgeEliminatedNationDiplomacy,
+  applyConquestDiplomaticPenalty, calculateProjectedPeaceAE, isDefensivePeaceWinner,
+  PEACE_TRUCE_TICKS, purgeEliminatedNationDiplomacy,
 } from '../core/diplomacyHelpers';
 import {
-  calculateProvincePeaceScoreCost,
-  calculateWarPeaceBudget,
-  HYBRID_PEACE_FULL_ANNEX_MAX_PROVINCES,
-  PEACE_TERRITORY_DEMAND_MIN_SCORE,
-  PEACE_WHITE_PEACE_MIN_SCORE,
+  collectConqueredNonCoreTerritoryIds,
+  isCoalitionDefeatTarget,
+  restoreCoalitionDefeatedBorders,
+} from '../core/coalitionDefeatRestoration';
+import {
+  calculateProvincePeaceScoreCost, calculateWarPeaceBudget,
+  HYBRID_PEACE_FULL_ANNEX_MAX_PROVINCES, PEACE_TERRITORY_DEMAND_MIN_SCORE, PEACE_WHITE_PEACE_MIN_SCORE,
 } from '../actions/peaceBudgetCalculator';
 import { evacuateInvalidStationedArmies } from '../core/stationedArmyHelpers';
 import { resolveNationAiPersonality } from '../seasonSupplyAndAiProfile';
@@ -475,8 +466,21 @@ export function evaluateAiVsAiPeaceSettlement(params: {
           }
         : undefined;
 
+    let coalitionRestoration: ReturnType<typeof restoreCoalitionDefeatedBorders> | null = null;
+    if (isCoalitionDefeatTarget(aiLedWar, loser.id)) {
+      coalitionRestoration = restoreCoalitionDefeatedBorders({
+        defeatedNationId: loser.id,
+        nations: nextNats,
+        territories: workingTerrs,
+        relations: finalRelations,
+        tick: nextTick,
+      });
+    }
+
     const annexedSummary =
-      demandedIds.length > 0
+      coalitionRestoration && coalitionRestoration.restoredTerritoryIds.length > 0
+        ? `fethettiği ${coalitionRestoration.restoredTerritoryIds.length} eyaleti eski sahiplerine iade ederek eski sınırlarına döndürüldü`
+        : demandedIds.length > 0
         ? isFullAnnex
           ? `${loser.name} topraklarının tamamını (${demandedIds.length} eyalet)`
           : `${demandedIds.length} eyalet`
@@ -502,10 +506,16 @@ export function evaluateAiVsAiPeaceSettlement(params: {
           }
         : {}),
       newsItem: {
-        title: `Barış Antlaşması: ${winner.name} Zaferi`,
-        description: annexedSummary
-          ? `${winner.name} ile ${loser.name} arasındaki savaş sona erdi; ${winner.name} koalisyonu ${annexedSummary} ve ${indemnity} Altın tazminat alarak ateşkes imzaladı.`
-          : `${winner.name} ile ${loser.name} arasındaki savaş sona erdi; ${loser.name} ${indemnity} Altın savaş tazminatı ödeyerek ateşkes imzaladı.`,
+        title:
+          coalitionRestoration && coalitionRestoration.applied
+            ? `Koalisyon Zaferi: ${loser.name} Eski Sınırlarına Döndürüldü`
+            : `Barış Antlaşması: ${winner.name} Zaferi`,
+        description:
+          coalitionRestoration && coalitionRestoration.applied
+            ? `${winner.name} önderliğindeki koalisyon savaşı kazandı; ${loser.name} ${annexedSummary} ve ${indemnity} Altın tazminat ödedi.`
+            : annexedSummary
+            ? `${winner.name} ile ${loser.name} arasındaki savaş sona erdi; ${winner.name} koalisyonu ${annexedSummary} ve ${indemnity} Altın tazminat alarak ateşkes imzaladı.`
+            : `${winner.name} ile ${loser.name} arasındaki savaş sona erdi; ${loser.name} ${indemnity} Altın savaş tazminatı ödeyerek ateşkes imzaladı.`,
         type: 'PEACE',
       },
     };
@@ -727,6 +737,38 @@ export function buildEnemyPeaceDictateOffer(params: {
     )
   );
 
+  if (isCoalitionDefeatTarget(war, playerNationId)) {
+    const conqueredNonCoreIds = collectConqueredNonCoreTerritoryIds(territories, playerNationId);
+    if (conqueredNonCoreIds.length > 0) {
+      const liberatedOwnerNames = Array.from(
+        new Set(
+          conqueredNonCoreIds
+            .map((id) => nations[territories[id]?.coreOwnerId || '']?.name)
+            .filter((n): n is string => Boolean(n))
+        )
+      );
+      const coreCount = Object.values(territories).filter(
+        (t) => t && t.coreOwnerId === playerNationId
+      ).length;
+      return {
+        id: `enemy_dictate_${nextTick}_${war.id}`,
+        warId: war.id,
+        warName: war.name,
+        winnerNationId,
+        annexedTerritoryIds: conqueredNonCoreIds,
+        annexedTerritoryNames: conqueredNonCoreIds
+          .map((id) => territories[id]?.name)
+          .filter((n): n is string => Boolean(n)),
+        goldReparations: Math.min(1800, Math.max(200, Math.round(Math.max(300, player.treasury) * 0.5))),
+        vassalizePlayer: false,
+        playerRemainingProvincesAfter: Math.max(1, coreCount),
+        createdTick: nextTick,
+        isCoalitionLiberation: true,
+        liberatedNationNames: liberatedOwnerNames,
+      };
+    }
+  }
+
   return {
     id: `enemy_dictate_${nextTick}_${war.id}`,
     warId: war.id,
@@ -771,20 +813,7 @@ export function applyEnemyPeaceDictateDomain(params: {
   playerEliminated: boolean;
   toast: string;
 } {
-  const {
-    offer,
-    playerNationId,
-    tick,
-    gameMode,
-    nations,
-    territories,
-    relations,
-    wars,
-    movements,
-    battles,
-    newsEvents,
-  } = params;
-
+  const { offer, playerNationId, tick, gameMode, nations, territories, relations, wars, movements, battles, newsEvents } = params;
   const war = wars.find((w) => w.id === offer.warId);
   const winner = nations[offer.winnerNationId];
   const player = nations[playerNationId];
@@ -801,42 +830,30 @@ export function applyEnemyPeaceDictateDomain(params: {
     : new Set<string>([playerNationId]);
   const allWarSideIds = new Set<string>([...attSideIds, ...defSideIds]);
 
-  const annexedSet = new Set(offer.annexedTerritoryIds);
+  const isCoalitionLiberation = Boolean(
+    offer.isCoalitionLiberation || isCoalitionDefeatTarget(war, playerNationId)
+  );
+  const annexedSet = new Set(isCoalitionLiberation ? [] : offer.annexedTerritoryIds);
 
-  // 1. Transfer dictated provinces permanently to the winner
-  for (const tId of offer.annexedTerritoryIds) {
-    const prov = nextTerritories[tId];
-    if (!prov) continue;
-    const isCore = prov.coreOwnerId === offer.winnerNationId;
-    const nextGar = Math.max(2000, prov.garrison);
-    const baseUnits = prov.units || {
-      infantry: prov.garrison,
-      armor: 0,
-      airDrone: 0,
-    };
-    const extraInf = Math.max(0, nextGar - prov.garrison);
-    nextTerritories[tId] = {
-      ...prov,
-      ownerId: offer.winnerNationId,
-      isCapital: false,
-      isOccupied: false,
-      occupiedById: undefined,
-      occupiedFromId: undefined,
-      fiefLordId: undefined,
-      constructionQueue: [],
-      recruitmentQueue: [],
-      missionary: null,
-      siege: null,
-      assimilation: isCore ? 100 : 25,
-      isAssimilating: false,
-      unrest: isCore ? Math.max(0, prov.unrest - 10) : Math.min(70, prov.unrest + 18),
-      garrison: nextGar,
-      units: {
-        infantry: (baseUnits.infantry ?? 0) + extraInf,
-        armor: baseUnits.armor ?? 0,
-        airDrone: baseUnits.airDrone ?? 0,
-      },
-    };
+  // 1. Transfer dictated provinces permanently to the winner (or restore conquered lands if coalition war defeat)
+  if (!isCoalitionLiberation) {
+    for (const tId of offer.annexedTerritoryIds) {
+      const prov = nextTerritories[tId];
+      if (!prov) continue;
+      const isCore = prov.coreOwnerId === offer.winnerNationId;
+      const nextGar = Math.max(2000, prov.garrison);
+      const baseUnits = prov.units || { infantry: prov.garrison, armor: 0, airDrone: 0 };
+      const extraInf = Math.max(0, nextGar - prov.garrison);
+      nextTerritories[tId] = {
+        ...prov, ownerId: offer.winnerNationId, isCapital: false, isOccupied: false,
+        occupiedById: undefined, occupiedFromId: undefined, fiefLordId: undefined,
+        constructionQueue: [], recruitmentQueue: [], missionary: null, siege: null,
+        assimilation: isCore ? 100 : 25, isAssimilating: false,
+        unrest: isCore ? Math.max(0, prov.unrest - 10) : Math.min(70, prov.unrest + 18),
+        garrison: nextGar,
+        units: { infantry: (baseUnits.infantry ?? 0) + extraInf, armor: baseUnits.armor ?? 0, airDrone: baseUnits.airDrone ?? 0 },
+      };
+    }
   }
 
   const returnTroopsToOwnerHome = (
@@ -896,45 +913,33 @@ export function applyEnemyPeaceDictateDomain(params: {
 
     if (occupiedBetweenSides && rightfulOwner) {
       if (siegeBetweenSides && prov.siege && prov.siege.attackerTroops > 0) {
-        returnTroopsToOwnerHome(
-          prov.siege.attackerId,
-          prov.siege.attackerTroops,
-          prov.siege.attackerUnits,
-          tId
-        );
+        returnTroopsToOwnerHome(prov.siege.attackerId, prov.siege.attackerTroops, prov.siege.attackerUnits, tId);
       }
       if (prov.ownerId !== rightfulOwner && prov.garrison > 0) {
         returnTroopsToOwnerHome(prov.ownerId, prov.garrison, prov.units, tId);
       }
       const restoredGar = Math.max(900, Math.min(prov.garrison, 1500));
       nextTerritories[tId] = {
-        ...nextTerritories[tId],
-        ownerId: rightfulOwner,
-        isOccupied: false,
-        occupiedById: undefined,
-        occupiedFromId: undefined,
-        siege: null,
-        garrison: restoredGar,
-        units: {
-          infantry: restoredGar,
-          armor: 0,
-          airDrone: 0,
-        },
+        ...nextTerritories[tId], ownerId: rightfulOwner, isOccupied: false,
+        occupiedById: undefined, occupiedFromId: undefined, siege: null,
+        garrison: restoredGar, units: { infantry: restoredGar, armor: 0, airDrone: 0 },
       };
     } else if (siegeBetweenSides) {
       if (prov.siege && prov.siege.attackerTroops > 0) {
-        returnTroopsToOwnerHome(
-          prov.siege.attackerId,
-          prov.siege.attackerTroops,
-          prov.siege.attackerUnits,
-          tId
-        );
+        returnTroopsToOwnerHome(prov.siege.attackerId, prov.siege.attackerTroops, prov.siege.attackerUnits, tId);
       }
-      nextTerritories[tId] = {
-        ...nextTerritories[tId],
-        siege: null,
-      };
+      nextTerritories[tId] = { ...nextTerritories[tId], siege: null };
     }
+  }
+
+  if (isCoalitionLiberation) {
+    restoreCoalitionDefeatedBorders({
+      defeatedNationId: playerNationId,
+      nations: nextNations,
+      territories: nextTerritories,
+      relations: nextRelations,
+      tick,
+    });
   }
 
   // 3. Reassign player capital if lost, or mark player eliminated if 0 provinces remain

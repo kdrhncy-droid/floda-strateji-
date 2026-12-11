@@ -251,3 +251,49 @@ test('spawnTerritoryId safely falls back to training province if chosen spawn ci
   assert.equal(ctx.nextTerritories.P2.garrison, 2000);
   assert.equal(ctx.nextTerritories.P2.units?.armor, 1000);
 });
+
+test('spawnTerritoryId safely reroutes troops to capital/owned city if BOTH rally city and origin city are lost mid-training', () => {
+  const nation = makeNation({ capitalTerritoryId: 'P3' });
+  const nextTerrs: Record<string, Territory> = {
+    P1: makeTerritory('P1', 'Edirne', { isOccupied: true, garrison: 0, units: { infantry: 0, armor: 0, airDrone: 0 } }),
+    P2: makeTerritory('P2', 'Bursa', {
+      ownerId: '792',
+      isOccupied: true,
+      garrison: 0,
+      units: { infantry: 0, armor: 0, airDrone: 0 },
+      recruitmentQueue: [
+        {
+          id: 'job_double_fallback',
+          unitMode: 'infantry',
+          troops: 1500,
+          units: { infantry: 1500, armor: 0, airDrone: 0 },
+          progressDays: 0,
+          totalDays: 1,
+          label: 'Yeniçeri',
+          spawnTerritoryId: 'P1',
+        },
+      ],
+    }),
+    P3: makeTerritory('P3', 'Konya', { isCapital: true, garrison: 1000, units: { infantry: 1000, armor: 0, airDrone: 0 } }),
+  };
+
+  const ctx = {
+    nextTerritories: nextTerrs,
+    nextNations: { '792': nation },
+    humanNationIds: ['792'],
+    playerNationId: '792',
+    gameMode: 'EMPIRES_1440',
+    sounds: [] as string[],
+    toasts: [] as string[],
+    writeTerritory(id: string, terr: Territory) {
+      ctx.nextTerritories[id] = terr;
+    },
+  } as unknown as TickContext;
+
+  runDailyProvinceQueuesPhase(ctx);
+
+  // Troops must NOT be dropped — they must safely arrive in P3 capital!
+  assert.equal(ctx.nextTerritories.P3.garrison, 2500);
+  assert.equal(ctx.nextTerritories.P3.units?.infantry, 2500);
+});
+

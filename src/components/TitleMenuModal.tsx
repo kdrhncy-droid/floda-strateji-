@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
+  Eye,
   Film,
   FolderOpen,
   Info,
@@ -12,6 +13,7 @@ import {
   Sliders,
   Swords,
   Users,
+  Wand2,
 } from 'lucide-react';
 import { GAME_MODES } from '../data/world2026Data';
 import type { GeoCountryFeature } from '../engine/core/worldTypes';
@@ -34,6 +36,7 @@ import { SaveSlotMetadata, SaveSlotRecord } from '../services/saveManager';
 import { NationFlagCanvasBadge } from '../map/nationFlagRenderer';
 import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
 import { useTranslation } from '../i18n/useTranslation';
+import { useGameStore } from '../store/useGameStore';
 import { sound } from '../utils/soundEngine';
 import { PWAInstallButton } from './PWAInstallButton';
 import { APP_VERSION } from '../data/versionAndChangelog';
@@ -117,6 +120,8 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
   onOpenMultiplayer,
 }) => {
   const { t, intlLocale } = useTranslation(settings.language);
+  const sandboxEnabled = useGameStore((s) => s.sandboxEnabled);
+  const isSpectatorMode = useGameStore((s) => s.isSpectatorMode);
   const [menuView, setMenuView] = useState<TitleMenuView>('HOME');
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showTipsModal, setShowTipsModal] = useState(false);
@@ -347,23 +352,6 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                     <span className="font-display text-sm font-bold tracking-wide">
                       {t('title.newGame')}
                     </span>
-                  </span>
-                  <span
-                    className={`text-[11px] font-medium ${
-                      hasSavedGame ? 'text-[#b2a58f]' : 'text-[#2c2112]'
-                    }`}
-                  >
-                    {activeScenarioDef.id === 'EMPIRES_1440'
-                      ? '1440'
-                      : activeScenarioDef.id === 'EMPIRES_1512'
-                      ? '1512'
-                      : activeScenarioDef.id === 'EMPIRES_1683'
-                      ? '1683'
-                      : activeScenarioDef.id === 'SICK_MAN_1876'
-                      ? '1876'
-                      : activeScenarioDef.id === 'WW2_1934'
-                      ? '1934'
-                      : '2026'}
                   </span>
                 </button>
 
@@ -637,6 +625,48 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                   </div>
                 </div>
               )}
+
+              <div className="grid grid-cols-2 gap-2 pt-1 border-t border-[#3a3228]/80">
+                <button
+                  type="button"
+                  data-testid="map-picker-sandbox-toggle"
+                  onClick={() => {
+                    sound.playClick();
+                    useGameStore.getState().setSandboxEnabled(!sandboxEnabled);
+                  }}
+                  className={`min-h-[34px] px-2.5 py-1 rounded-lg border text-[11px] font-bold flex items-center justify-between gap-1.5 transition-colors cursor-pointer ${
+                    sandboxEnabled
+                      ? 'bg-[#2c2010] border-amber-400/65 text-amber-200'
+                      : 'bg-[#14110e] border-[#3a3228] text-[#cfc3ae]'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <Wand2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>Sandbox Modu</span>
+                  </span>
+                  <span>{sandboxEnabled ? 'Açık' : 'Kapalı'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="map-picker-spectator-toggle"
+                  onClick={() => {
+                    sound.playClick();
+                    useGameStore.getState().setSpectatorMode(!isSpectatorMode);
+                  }}
+                  className={`min-h-[34px] px-2.5 py-1 rounded-lg border text-[11px] font-bold flex items-center justify-between gap-1.5 transition-colors cursor-pointer ${
+                    isSpectatorMode
+                      ? 'bg-[#132533] border-sky-400/70 text-sky-200'
+                      : 'bg-[#14110e] border-[#3a3228] text-[#cfc3ae]'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <Eye className="w-3.5 h-3.5 shrink-0" />
+                    <span>İzleyici Modu</span>
+                  </span>
+                  <span>{isSpectatorMode ? 'Açık' : 'Kapalı'}</span>
+                </button>
+              </div>
 
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div className="p-2 rounded-lg bg-[#14110e] border border-[#3a3228]">

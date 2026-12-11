@@ -14,6 +14,7 @@ import { scaleUnits } from '../../core/unitHelpers';
 import { getProvinceWeather } from '../../seasonalWeatherEngine';
 import { computeArmyCombatQualityProfile } from '../../core/combatAndNavalCalc';
 import { REBEL_COMBAT_QUALITY_MULT } from '../../core/rebelHelpers';
+import { computeNationEquipmentCombatMultiplier } from '../../industrialEquipmentEngine';
 import { computeUnitWeightedPower } from '../tickContext';
 
 export interface SimulateBattleRoundsInput {
@@ -170,10 +171,20 @@ export function simulateBattleRounds(
       techMultiplierOverride: btl.defenderTechMultiplierOverride,
     });
 
+    const attEquipMult = computeNationEquipmentCombatMultiplier(
+      attackerNation,
+      attTroops
+    ).combatMultiplier;
+    const defEquipMult = isRebelBattle
+      ? 1.0
+      : computeNationEquipmentCombatMultiplier(defenderNation, defTroops)
+          .combatMultiplier;
+
     const attEffectiveQuality =
       attQuality.totalQualityMultiplier *
       battleWeather.attackerEfficiencyMultiplier *
       attSupplyMult *
+      attEquipMult *
       (1 + attTuranPowerBonus / 100);
 
     const defEffectiveQuality =
@@ -182,6 +193,7 @@ export function simulateBattleRounds(
       terrainDefMult *
       fortBonus *
       encirclementDefMult *
+      defEquipMult *
       (isRebelBattle ? REBEL_COMBAT_QUALITY_MULT : 1) *
       (1 + defTuranPowerBonus / 100);
 

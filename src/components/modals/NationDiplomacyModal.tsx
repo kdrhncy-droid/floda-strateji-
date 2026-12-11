@@ -2,9 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
   Building2,
+  Columns2,
   Crown,
   Handshake,
   Landmark,
+  Maximize2,
   Swords,
   TrendingUp,
   X,
@@ -57,6 +59,7 @@ import { NationRelationsWebTab } from './diplomacy/NationRelationsWebTab';
 import { NationEconomyTab } from './diplomacy/NationEconomyTab';
 import { NationPermanentInvestmentsTab } from './diplomacy/NationPermanentInvestmentsTab';
 import { NationFormablesTab } from './diplomacy/NationFormablesTab';
+import { computeMonthlyPopGrowthPct } from './diplomacy/nationModalHelpers';
 import { DiplomaticProposalModal } from './diplomacy/DiplomaticProposalModal';
 import { MilitaryAidModal } from './diplomacy/MilitaryAidModal';
 import {
@@ -65,6 +68,7 @@ import {
   isDiplomaticProposalAction,
 } from '../../engine/diplomaticProposalEngine';
 import { useMultiplayerStore } from '../../store/useMultiplayerStore';
+import { useGameStore } from '../../store/useGameStore';
 
 export type NationDiplomacyModalTabId =
   | 'INVESTMENTS'
@@ -125,43 +129,10 @@ interface NationDiplomacyModalProps {
     focusTerritoryId?: string
   ) => void;
   seaArmies?: SeaArmy[];
+  landscapeLayout?: 'HALF' | 'FULL';
+  onChangeLandscapeLayout?: (next: 'HALF' | 'FULL') => void;
   toastMessage?: string | null;
   onDismissToast?: () => void;
-}
-
-function computeMonthlyPopGrowthPct(
-  nation: Nation,
-  territories: Record<string, Territory>
-): number {
-  const owned = Object.values(territories).filter(
-    (t) => t && t.ownerId === nation.id
-  );
-  if (owned.length === 0) return 0;
-
-  const unlocked = nation.unlockedTechs || [];
-  const popTechMult =
-    1 +
-    (unlocked.includes('eco_1b') ? 0.25 : 0) +
-    (unlocked.includes('sci_1b') ? 0.3 : 0);
-
-  let totalPop = 0;
-  let totalDailyGrowth = 0;
-
-  for (const t of owned) {
-    const pop = Math.max(0, t.population || 0);
-    const buildings = t.buildings || {};
-    const unrestFactor = Math.max(0.25, 1 - (t.unrest || 0) / 140);
-    const dailyRate =
-      (0.00035 * unrestFactor +
-        (buildings.supplyDepot || 0) * 0.00008 +
-        (buildings.granary || 0) * 0.00018) *
-      popTechMult;
-    totalPop += pop;
-    totalDailyGrowth += pop * dailyRate;
-  }
-
-  if (totalPop <= 0) return 0;
-  return Number((((totalDailyGrowth / totalPop) * 30) * 100).toFixed(2));
 }
 
 export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
@@ -203,6 +174,8 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
   onFormCivilization,
   onShowFormableOnMap,
   seaArmies = [],
+  landscapeLayout = 'HALF',
+  onChangeLandscapeLayout,
   toastMessage,
   onDismissToast,
 }) => {
@@ -332,12 +305,13 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
     playerTotalArmy,
   ]);
 
+  const isSpectatorMode = useGameStore((s) => s.isSpectatorMode);
   const isInOnlineMatch = useMultiplayerStore((s) => s.isInOnlineMatch);
   const partnerNationId = useMultiplayerStore((s) => s.partnerNationId);
 
   if (!isOpen || !summary) return null;
 
-  const isPlayerNation = summary.nation.id === playerNationId;
+  const isPlayerNation = !isSpectatorMode && summary.nation.id === playerNationId;
   const isHumanPartner = Boolean(
     isInOnlineMatch && partnerNationId && summary.nation.id === partnerNationId
   );
@@ -479,10 +453,16 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
     summary.activeTruces.length +
     summary.vassals.length;
 
+  const isHalfLandscape = landscapeLayout === 'HALF';
   return (
     <>
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 [@media(max-height:520px)]:p-1.5 bg-black/80 overscroll-contain"
+        data-landscape-layout={landscapeLayout}
+        className={`fixed inset-0 z-50 flex overscroll-contain p-2 sm:p-4 [@media(max-height:520px)]:p-1.5 ${
+          isHalfLandscape
+            ? 'items-center justify-center landscape:items-stretch landscape:justify-start bg-black/80 landscape:bg-black/30'
+            : 'items-center justify-center bg-black/80'
+        }`}
         onPointerDown={(e) => {
           modalBackdropPressedRef.current = e.target === e.currentTarget;
         }}
@@ -500,12 +480,16 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
           aria-labelledby="nation-diplomacy-modal-title"
           tabIndex={-1}
           data-testid="nation-diplomacy-dialog"
-          className="w-full max-w-4xl max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] [@media(max-height:520px)]:max-h-[calc(100dvh-0.75rem)] [@media(max-height:520px)]:h-[calc(100dvh-0.75rem)] bg-[#17130f] border border-[#c89d54]/50 rounded-2xl shadow-2xl flex flex-col [@media(max-height:520px)]:flex-row overflow-hidden text-[#f0e6d2]"
+          className={`w-full max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] [@media(max-height:520px)]:max-h-[calc(100dvh-0.75rem)] [@media(max-height:520px)]:h-[calc(100dvh-0.75rem)] bg-[#17130f] border border-[#c89d54]/50 rounded-2xl shadow-2xl flex flex-col [@media(max-height:520px)]:flex-row overflow-hidden text-[#f0e6d2] ${
+            isHalfLandscape
+              ? 'max-w-4xl landscape:w-[min(60vw,640px)] landscape:max-w-none landscape:h-[calc(100dvh-1rem)] [@media(max-height:520px)]:w-[min(64vw,600px)]'
+              : 'max-w-4xl landscape:max-w-[96vw] landscape:h-[calc(100dvh-1rem)]'
+          }`}
         >
           {/* Header (Top bar on portrait/desktop, compact Left Navigation Rail on landscape phones) */}
           <div className="px-3 sm:px-5 py-2.5 [@media(max-height:520px)]:px-2.5 [@media(max-height:520px)]:py-2 bg-[#120f0c] border-b [@media(max-height:520px)]:border-b-0 [@media(max-height:520px)]:border-r border-[#c89d54]/30 flex flex-col gap-2 [@media(max-height:520px)]:w-[198px] [@media(max-height:520px)]:justify-between [@media(max-height:520px)]:overflow-y-auto shrink-0">
-            <div className="flex items-center justify-between gap-2 [@media(max-height:520px)]:items-start">
-              <div className="flex items-center gap-2.5 [@media(max-height:520px)]:gap-2 min-w-0">
+            <div className="flex items-center justify-between gap-2 [@media(max-height:520px)]:flex-col-reverse [@media(max-height:520px)]:items-stretch [@media(max-height:520px)]:gap-2">
+              <div className="flex items-center gap-2.5 [@media(max-height:520px)]:flex-col [@media(max-height:520px)]:items-start [@media(max-height:520px)]:gap-1.5 min-w-0">
                 <div className="rounded-lg p-0.5 bg-[#241d15] border border-[#c89d54]/45 shrink-0">
                   <NationFlagCanvasBadge
                     nationId={summary.nation.id}
@@ -515,7 +499,7 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
                     height={28}
                   />
                 </div>
-                <div className="min-w-0">
+                <div className="min-w-0 [@media(max-height:520px)]:w-full">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <h2
                       id="nation-diplomacy-modal-title"
@@ -523,7 +507,11 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
                     >
                       {cleanName}
                     </h2>
-                    {isPlayerNation ? (
+                    {isSpectatorMode ? (
+                      <span className="px-1.5 py-0.5 rounded-md bg-sky-500/25 border border-sky-400/60 text-sky-200 text-[10px] [@media(max-height:520px)]:text-[9px] font-black tracking-wide">
+                        İZLENİYOR
+                      </span>
+                    ) : isPlayerNation ? (
                       <span className="px-1.5 py-0.5 rounded-md bg-[#c89d54] text-[#110f0d] text-[10px] [@media(max-height:520px)]:text-[9px] font-black tracking-wide">
                         DEVLETİNİZ
                       </span>
@@ -591,8 +579,22 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
                 </div>
               </div>
 
-              {/* Right Controls */}
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center justify-end gap-1.5 shrink-0 [@media(max-height:520px)]:w-full">
+                {onChangeLandscapeLayout && (
+                  <button
+                    type="button"
+                    data-testid="nation-layout-toggle-btn"
+                    title={isHalfLandscape ? 'Yatayda Tam Ekrana Geç' : 'Yatayda Yarım Ekrana Geç'}
+                    onClick={() => {
+                      sound.playClick();
+                      onChangeLandscapeLayout(isHalfLandscape ? 'FULL' : 'HALF');
+                    }}
+                    className="hidden landscape:inline-flex h-8 px-2 rounded-xl bg-[#211c16] hover:bg-[#2c251d] border border-[#c89d54]/45 items-center gap-1 text-[10px] font-bold text-[#e6c580] cursor-pointer"
+                  >
+                    {isHalfLandscape ? <Maximize2 className="w-3.5 h-3.5" /> : <Columns2 className="w-3.5 h-3.5" />}
+                    <span>{isHalfLandscape ? 'Tam' : 'Yarım'}</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -857,7 +859,7 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
             {(modalTab === 'OVERVIEW' || (!isPlayerNation && modalTab === 'FORMABLES')) && (
               <NationOverviewTab
                 summary={summary}
-                isPlayerNation={isPlayerNation}
+                isPlayerNation={isSpectatorMode || isPlayerNation}
                 playerNationId={playerNationId}
                 nations={nations}
                 wars={wars}
@@ -876,18 +878,18 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
                 worldRank={worldRank}
                 playerWorldRank={playerWorldRank}
                 livingNationsCount={livingNations.length}
-                playerRel={playerRel}
-                activePlayerWar={activePlayerWar}
-                warBlockReason={warBlockReason}
+                playerRel={isSpectatorMode ? null : playerRel}
+                activePlayerWar={isSpectatorMode ? undefined : activePlayerWar}
+                warBlockReason={isSpectatorMode ? null : warBlockReason}
                 vassalAnnexCost={vassalAnnexCost}
                 aiCommanderEnabled={aiCommanderEnabled}
                 aiCommanderStance={aiCommanderStance}
                 aiCommanderScope={aiCommanderScope}
                 isPlayerAtWar={isPlayerAtWar}
                 economyLongPress={economyLongPress}
-                onToggleAiCommander={onToggleAiCommander}
-                onSetAiCommanderStance={onSetAiCommanderStance}
-                onSetAiCommanderScope={onSetAiCommanderScope}
+                onToggleAiCommander={isSpectatorMode ? undefined : onToggleAiCommander}
+                onSetAiCommanderStance={isSpectatorMode ? undefined : onSetAiCommanderStance}
+                onSetAiCommanderScope={isSpectatorMode ? undefined : onSetAiCommanderScope}
                 onSelectInspectedNation={onSelectInspectedNation}
                 onFocusCapital={focusNationCapital}
                 onOpenEconomyTab={() => setModalTab('ECONOMY')}

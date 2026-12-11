@@ -7,6 +7,7 @@ import {
 import { formatGameDate } from '../../engine/simulationEngine';
 import { executeWartimeTradeRaidDomain } from '../../engine/straitsAndTradeEngine';
 import { executeTacticalOrderDomain } from '../../engine/actions/tacticalOrderActions';
+import { hireForeignNationMercenaryDomain } from '../../engine/mercenaryMarketEngine';
 import {
   batchBorderMobilizationDomain,
   batchRecruitUnitsDomain,
@@ -59,7 +60,7 @@ type MilitaryAndMovementSliceKeys =
   | 'setAiCommanderScope'
   | 'applyTacticalOrder'
   | 'recruitUnit'
-  | 'hireMercenary'
+  | 'hireMercenary' | 'hireForeignNationMercenary'
   | 'launchNuclearStrike'
   | 'recruitOrAssignGeneral'
   | 'batchBorderMobilization'
@@ -355,6 +356,15 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
       const patch = withSoundCue(hireMercenaryDomain({
         territoryId, companyId, customTroops, territories: s.territories,
         nations: s.nations, playerNationId: s.playerNationId, gameMode: s.gameMode, tick: s.tick,
+      }));
+      return { ...patch, ...(patch.recruitFeedback ? { recentRecruitFeedback: patch.recruitFeedback } : {}) };
+    });
+  },
+  hireForeignNationMercenary: (territoryId, sellerNationId, customTroops) => {
+    set((s) => {
+      const patch = withSoundCue(hireForeignNationMercenaryDomain({
+        territoryId, sellerNationId, customTroops, territories: s.territories, nations: s.nations,
+        relations: s.relations, wars: s.wars, playerNationId: s.playerNationId, gameMode: s.gameMode, tick: s.tick,
       }));
       return { ...patch, ...(patch.recruitFeedback ? { recentRecruitFeedback: patch.recruitFeedback } : {}) };
     });

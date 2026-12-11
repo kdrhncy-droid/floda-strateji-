@@ -237,8 +237,8 @@ export const TRANSLATIONS = {
 
     'title.subtitle': 'Çağların Hükümdarı',
     'title.navAria': 'Ana menü komutları',
-    'title.continue': 'Sefere Devam Et',
-    'title.newGame': 'Yeni Sefer Başlat',
+    'title.continue': 'Kaldığın Yerden Devam Et',
+    'title.newGame': 'Yeni Oyun',
     'title.loadGame': 'Kayıtlı Oyunlar',
     'title.saves': 'Yuvalar',
     'title.mapPicker': 'Haritadan Ülke Seç',
@@ -509,8 +509,8 @@ export const TRANSLATIONS = {
 
     'title.subtitle': 'Ruler of Ages',
     'title.navAria': 'Main menu commands',
-    'title.continue': 'Continue Campaign',
-    'title.newGame': 'New Campaign',
+    'title.continue': 'Continue Game',
+    'title.newGame': 'New Game',
     'title.loadGame': 'Saved Games',
     'title.saves': 'Slots',
     'title.mapPicker': 'Pick Nation on Map',

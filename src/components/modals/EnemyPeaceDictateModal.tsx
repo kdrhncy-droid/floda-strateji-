@@ -132,6 +132,32 @@ export const EnemyPeaceDictateModal: React.FC<EnemyPeaceDictateModalProps> = ({
 
           {/* Terms Breakdown */}
           <div className="space-y-2.5">
+            {offer.isCoalitionLiberation && (
+              <div
+                data-testid="coalition-liberation-banner"
+                className="rounded-xl bg-amber-950/55 border border-amber-400/50 p-3 space-y-1.5"
+              >
+                <div className="text-xs font-extrabold text-amber-200">
+                  Koalisyon Dayatması: Eski Sınırlarına Döndürülme
+                </div>
+                <p className="text-[11px] text-amber-100/90 leading-snug">
+                  Koalisyon savaşını kaybettiğiniz için fethettiğiniz ülkeler bağımsızlığına kavuşacak ve devletiniz anavatan sınırlarına döndürülecektir.
+                </p>
+                {offer.liberatedNationNames && offer.liberatedNationNames.length > 0 && (
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {offer.liberatedNationNames.map((natName) => (
+                      <span
+                        key={natName}
+                        className="px-2 py-0.5 rounded bg-amber-900/70 border border-amber-400/50 text-[10px] font-bold text-amber-100"
+                      >
+                        Kurtarılan: {natName}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="rounded-xl bg-[#19140e] border border-[#caa15a]/30 p-3 space-y-2">
               <div className="flex items-center justify-between gap-2 text-xs font-bold text-[#f3ead7]">
                 <span className="inline-flex items-center gap-1.5">
@@ -140,7 +166,9 @@ export const EnemyPeaceDictateModal: React.FC<EnemyPeaceDictateModalProps> = ({
                     className="w-3.5 h-3.5 text-rose-400 shrink-0"
                   />
                   <span>
-                    {isFullAnnexation
+                    {offer.isCoalitionLiberation
+                      ? 'Eski Sahiplerine İade Edilecek Fetihler'
+                      : isFullAnnexation
                       ? 'Tam İlhak (Tüm Eyaletler)'
                       : 'Devredilecek Eyaletler'}
                   </span>

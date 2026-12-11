@@ -258,12 +258,8 @@ export function renderCoastalElevationShadow(params: {
     }
   };
 
-  ctx.strokeStyle = 'rgba(4, 14, 28, 0.34)';
-  ctx.lineWidth = Math.min(11, 5.8 + Math.log2(Math.max(1, zoomK)) * 1.2) / zoomK;
-  strokeTargets();
-
-  ctx.strokeStyle = 'rgba(130, 185, 210, 0.16)';
-  ctx.lineWidth = Math.min(5.5, 2.8 + Math.log2(Math.max(1, zoomK)) * 0.55) / zoomK;
+  ctx.strokeStyle = 'rgba(4, 10, 20, 0.34)';
+  ctx.lineWidth = Math.min(8.5, 4.4 + Math.log2(Math.max(1, zoomK)) * 1.0) / zoomK;
   strokeTargets();
 
   ctx.restore();

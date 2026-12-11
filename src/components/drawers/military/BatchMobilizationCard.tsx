@@ -72,7 +72,10 @@ export const BatchMobilizationCard: React.FC<BatchMobilizationCardProps> = ({
   const [panelMode, setPanelMode] = useState<"QUICK" | "CUSTOM">("QUICK");
   const [batchUnitMode, setBatchUnitMode] =
     useState<BatchRecruitUnitMode>("MIXED");
-  const [spawnProvinceId, setSpawnProvinceId] = useState<string>("");
+  const [explicitLocalSpawn, setExplicitLocalSpawn] = useState<boolean>(false);
+  const [spawnProvinceId, setSpawnProvinceId] = useState<string>(
+    () => activeRecruitCity?.id || ""
+  );
   const [customMix, setCustomMix] = useState<BatchCustomUnitCounts>({
     infantry: 2000,
   });
@@ -80,15 +83,22 @@ export const BatchMobilizationCard: React.FC<BatchMobilizationCardProps> = ({
   const unlockedMilTier = getNationUnlockedMilTier(playerNation);
   const hasPendingUpgrade = unlockedMilTier > modernizedTier;
 
+  // Keep spawnProvinceId synced with activeRecruitCity unless user chose explicit local per-city spawn
+  useEffect(() => {
+    if (!explicitLocalSpawn && activeRecruitCity?.id) {
+      setSpawnProvinceId(activeRecruitCity.id);
+    }
+  }, [activeRecruitCity?.id, explicitLocalSpawn]);
+
   // Keep spawnProvinceId valid if a province is lost or occupied
   useEffect(() => {
     if (
       spawnProvinceId &&
       !ownedProvinces.some((p) => p.id === spawnProvinceId)
     ) {
-      setSpawnProvinceId("");
+      setSpawnProvinceId(activeRecruitCity?.id || "");
     }
-  }, [spawnProvinceId, ownedProvinces]);
+  }, [spawnProvinceId, ownedProvinces, activeRecruitCity?.id]);
 
   // Keep selected quick mode valid if unit list changes
   useEffect(() => {
@@ -250,9 +260,12 @@ export const BatchMobilizationCard: React.FC<BatchMobilizationCardProps> = ({
             type="button"
             data-testid="military-batch-spawn-current-btn"
             onClick={() =>
-              setSpawnProvinceId((cur) =>
-                cur === activeRecruitCity.id ? "" : activeRecruitCity.id
-              )
+              setSpawnProvinceId((cur) => {
+                const next =
+                  cur === activeRecruitCity.id ? "" : activeRecruitCity.id;
+                setExplicitLocalSpawn(next === "");
+                return next;
+              })
             }
             className={`px-1.5 py-0.5 rounded-md border text-[9.5px] font-bold cursor-pointer truncate max-w-[55%] ${
               spawnProvinceId === activeRecruitCity.id
@@ -269,7 +282,11 @@ export const BatchMobilizationCard: React.FC<BatchMobilizationCardProps> = ({
           aria-label="Asker çıkış eyaleti"
           data-testid="military-batch-spawn-select"
           value={spawnProvinceId}
-          onChange={(e) => setSpawnProvinceId(e.target.value)}
+          onChange={(e) => {
+            const val = e.target.value;
+            setExplicitLocalSpawn(val === "");
+            setSpawnProvinceId(val);
+          }}
           className="w-full min-h-[30px] px-2 py-1 rounded-lg bg-[#120e0a] border border-[#caa15a]/35 text-[11px] font-semibold text-[#f3ead7] outline-none focus:border-[#e0b86e] cursor-pointer"
         >
           <option value="">Her eyalet kendi şehrinde çıkarsın</option>

@@ -5,6 +5,8 @@ import { Territory } from '../types/game';
 export interface ProvinceBorderPaths {
   internal?: Path2D;
   international?: Path2D;
+  /** Exact international border segments grouped by foreign ownerId for accurate war frontlines */
+  internationalByOwner?: Map<string, Path2D>;
   coastline?: Path2D;
   playerFrontier?: Path2D;
 }
@@ -229,12 +231,14 @@ export function buildClassifiedBorderPaths(params: {
 
     let internal: Path2D | undefined;
     let international: Path2D | undefined;
+    let internationalByOwner: Map<string, Path2D> | undefined;
     let coastline: Path2D | undefined;
     let playerFrontier: Path2D | undefined;
 
     /** Last point written per bucket, so consecutive segments form one smooth polyline. */
     let internalEnd: [number, number] | null = null;
     let intlEnd: [number, number] | null = null;
+    const intlByOwnerEnd = new Map<string, [number, number]>();
     let coastEnd: [number, number] | null = null;
     let frontierEnd: [number, number] | null = null;
 
@@ -249,11 +253,26 @@ export function buildClassifiedBorderPaths(params: {
       internal.lineTo(b[0], b[1]);
       internalEnd = b;
     };
-    const appendInternational = (a: [number, number], b: [number, number]) => {
+    const appendInternational = (
+      a: [number, number],
+      b: [number, number],
+      foreignOwnerId: string
+    ) => {
       if (!international) international = new Path2D();
       if (!samePoint(intlEnd, a)) international.moveTo(a[0], a[1]);
       international.lineTo(b[0], b[1]);
       intlEnd = b;
+      if (!internationalByOwner) internationalByOwner = new Map();
+      let ownerPath = internationalByOwner.get(foreignOwnerId);
+      if (!ownerPath) {
+        ownerPath = new Path2D();
+        internationalByOwner.set(foreignOwnerId, ownerPath);
+      }
+      if (!samePoint(intlByOwnerEnd.get(foreignOwnerId) ?? null, a)) {
+        ownerPath.moveTo(a[0], a[1]);
+      }
+      ownerPath.lineTo(b[0], b[1]);
+      intlByOwnerEnd.set(foreignOwnerId, b);
       if (isPlayerOwned) {
         if (!playerFrontier) playerFrontier = new Path2D();
         if (!samePoint(frontierEnd, a)) playerFrontier.moveTo(a[0], a[1]);
@@ -272,6 +291,7 @@ export function buildClassifiedBorderPaths(params: {
       // Rings are separate subpaths — never join the last point of one ring to the next.
       internalEnd = null;
       intlEnd = null;
+      intlByOwnerEnd.clear();
       coastEnd = null;
       frontierEnd = null;
 
@@ -407,7 +427,7 @@ export function buildClassifiedBorderPaths(params: {
           // which keeps the polyline continuous instead of alternating segments.
           appendInternal(a, b);
         } else if (otherOwnerId !== null) {
-          appendInternational(a, b);
+          appendInternational(a, b, otherOwnerId);
         } else {
           appendCoastline(a, b);
         }
@@ -417,6 +437,7 @@ export function buildClassifiedBorderPaths(params: {
     borderMap.set(id, {
       internal,
       international,
+      internationalByOwner,
       coastline,
       playerFrontier,
     });

@@ -465,7 +465,7 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
       </div>
 
       {/* Player Controls OR Grouped Foreign Diplomatic Actions */}
-      {isPlayerNation ? (
+      {isPlayerNation ? (onToggleAiCommander ? (
         <section className="rounded-xl bg-[#120f0c] border border-[#c89d54]/30 p-3 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -594,7 +594,7 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
             </div>
           )}
         </section>
-      ) : (
+      ) : null) : (
         <section className="rounded-xl bg-[#120f0c] border border-[#c89d54]/30 p-3 space-y-2.5">
           {warBlockReason && (
             <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#1d1710] border border-[#caa15a]/45 text-[11px] text-[#f3ead7]">

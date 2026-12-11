@@ -93,6 +93,7 @@ export function useSimulationLoop({
 
     let cancelled = false;
     let timerId: ReturnType<typeof setTimeout> | null = null;
+    let rafId: number | null = null;
 
     const scheduleNext = (delayMs: number) => {
       if (cancelled) return;
@@ -111,13 +112,23 @@ export function useSimulationLoop({
       performanceTelemetry.recordSimulationTick();
       const status = await useGameStore.getState().advanceGameTickAsync();
       if (cancelled) return;
-      const elapsed = performance.now() - startedAt;
       if (status === 'STALE') {
         // Player executed an action during the off-thread tick: re-sync promptly without stalling
         scheduleNext(16);
         return;
       }
-      scheduleNext(Math.max(16, intervalMs - elapsed));
+      // Wait for the browser to paint the current day/hour update before scheduling the next tick,
+      // eliminating multi-day catch-up jumps at 5x speed.
+      if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+        rafId = window.requestAnimationFrame(() => {
+          if (cancelled) return;
+          const elapsed = performance.now() - startedAt;
+          scheduleNext(Math.max(18, intervalMs - elapsed));
+        });
+      } else {
+        const elapsed = performance.now() - startedAt;
+        scheduleNext(Math.max(18, intervalMs - elapsed));
+      }
     };
 
     scheduleNext(intervalMs);
@@ -125,6 +136,9 @@ export function useSimulationLoop({
     return () => {
       cancelled = true;
       if (timerId !== null) clearTimeout(timerId);
+      if (rafId !== null && typeof window !== 'undefined') {
+        window.cancelAnimationFrame(rafId);
+      }
     };
   }, [isInOnlineMatch, screenState, speed, isPausedByModal, isDocumentHidden]);
 }

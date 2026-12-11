@@ -48,6 +48,7 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
     playerNation,
     playerEconomy,
     playerManpowerCap,
+    worldRankings,
     playerWorldRank,
     unreadNewsCount,
     selectedTerritory,
@@ -214,7 +215,7 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
     focusCoords,
   });
 
-  const { isAutoSaving, autoSaveVerified } = useCampaignRuntimeLoops({
+  const { isAutoSaving, autoSaveVerified, saveSplashMode, saveSplashLabel } = useCampaignRuntimeLoops({
     portraitBlocked,
     state,
     actions,
@@ -245,16 +246,12 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
     showToast: actions.showToast,
   });
 
+  const notifWeekBucket = Math.floor(state.tick / 7);
+  const latestNewsId = state.newsEvents[0]?.id ?? '';
   const notificationContext = useMemo(
-    () =>
-      buildNotificationRelevanceContext({
-        playerNationId: state.playerNationId,
-        nations: state.nations,
-        territories: state.territories,
-        wars: state.wars,
-        relations: state.relations,
-      }),
-    [state.playerNationId, state.nations, state.territories, state.wars, state.relations]
+    () => buildNotificationRelevanceContext({ playerNationId: state.playerNationId, nations: state.nations, territories: state.territories, wars: state.wars, relations: state.relations }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state.playerNationId, state.wars, state.newsEvents.length, latestNewsId, notifWeekBucket]
   );
 
   const minimapTopSlot = useMemo(
@@ -301,7 +298,9 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
       data-ui-scale={state.settings.uiScale || 'STANDARD'}
       className={`relative w-screen h-[100dvh] overflow-hidden bg-[#060B16] select-none flex flex-col${
         state.activeTab !== 'NONE' ? ' hud-app-drawer-open' : ''
-      }${showCouncilModal ? ' hud-council-open' : ''}`}
+      }${showCouncilModal ? ' hud-council-open' : ''}${
+        inspectedNationId ? ' hud-nation-open' : ''
+      }`}
     >
       <CampaignMenuAndModals
         showBootSplash={showBootSplash}
@@ -517,6 +516,7 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
             playerNationId={state.playerNationId}
             playerEconomy={playerEconomy}
             playerManpowerCap={playerManpowerCap}
+            worldRankings={worldRankings}
             playerWorldRank={playerWorldRank}
             nations={state.nations}
             territories={state.territories}
@@ -554,6 +554,8 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
             parchmentAlertSummary={parchmentAlertSummary}
             isAutoSaving={isAutoSaving}
             autoSaveVerified={autoSaveVerified}
+            saveSplashMode={saveSplashMode}
+            saveSplashLabel={saveSplashLabel}
             inspectedLandArmy={inspectedLandArmy}
             selectedTerritory={selectedTerritory}
             selectedSeaArmy={selectedSeaArmy}

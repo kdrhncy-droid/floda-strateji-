@@ -7,10 +7,16 @@ export function useGarrisonPulses(territories: Record<string, Territory>, player
   const garrisonPulseUntilRef = useRef<Record<string, number>>({});
 
   useEffect(() => {
+    if (!playerNationId || playerNationId === '__SPECTATOR__') {
+      prevPlayerGarrisonsRef.current.clear();
+      garrisonPulseUntilRef.current = {};
+      return;
+    }
     const now = Date.now();
     const prevMap = prevPlayerGarrisonsRef.current;
     const nextMap = new Map<string, number>();
-    for (const t of Object.values(territories)) {
+    for (const id in territories) {
+      const t = territories[id];
       if (!t || t.ownerId !== playerNationId) continue;
       const g = t.garrison || 0;
       nextMap.set(t.id, g);
@@ -20,10 +26,11 @@ export function useGarrisonPulses(territories: Record<string, Territory>, player
       }
     }
     prevPlayerGarrisonsRef.current = nextMap;
-    // Prune expired pulses
-    for (const [id, until] of Object.entries(garrisonPulseUntilRef.current)) {
-      if (until <= now) {
-        delete garrisonPulseUntilRef.current[id];
+    // Prune expired pulses without allocating entries arrays
+    const pulses = garrisonPulseUntilRef.current;
+    for (const id in pulses) {
+      if (pulses[id] <= now) {
+        delete pulses[id];
       }
     }
   }, [territories, playerNationId]);

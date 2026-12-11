@@ -79,9 +79,11 @@ interface AoH3MinimapProps {
   onZoom: (factor: number) => void;
   onFocusCapital: () => void;
   compactForMobileSelection?: boolean;
+  /** Optional precomputed ownership revision from WorldMapCanvas to skip redundant 4,000-province scans. */
+  ownershipRev?: number;
 }
 
-export const AoH3Minimap: React.FC<AoH3MinimapProps> = ({
+const AoH3MinimapInner: React.FC<AoH3MinimapProps> = ({
   features,
   territories,
   nations,
@@ -96,6 +98,7 @@ export const AoH3Minimap: React.FC<AoH3MinimapProps> = ({
   onZoom,
   onFocusCapital,
   compactForMobileSelection = false,
+  ownershipRev: externalOwnershipRev,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const baseCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -140,22 +143,40 @@ export const AoH3Minimap: React.FC<AoH3MinimapProps> = ({
   if (!ownershipTrackerRef.current) {
     ownershipTrackerRef.current = new OwnershipRevisionTracker();
   }
-  /** Zero-allocation revision number: only bumps when any province ownerId actually changes. */
-  const ownershipRev = ownershipTrackerRef.current.getRevision(territories);
+  const ownershipRev =
+    externalOwnershipRev !== undefined
+      ? externalOwnershipRev
+      : ownershipTrackerRef.current.getRevision(territories);
 
-  const nationColorHash = useMemo(() => {
-    let h = 2166136261;
+  const nationColorTrackerRef = useRef<{
+    lastRef: Record<string, Nation> | null;
+    colors: Map<string, string>;
+    rev: number;
+  }>({ lastRef: null, colors: new Map(), rev: 0 });
+  const nationColorHash = (() => {
+    const tr = nationColorTrackerRef.current;
+    if (tr.lastRef === nations) return tr.rev;
+    let count = 0;
+    let changed = false;
     for (const id in nations) {
+      count += 1;
       const color = nations[id]?.color || '';
-      for (let i = 0; i < id.length; i++) {
-        h = Math.imul(h ^ id.charCodeAt(i), 16777619);
-      }
-      for (let i = 0; i < color.length; i++) {
-        h = Math.imul(h ^ color.charCodeAt(i), 16777619);
+      if (tr.colors.get(id) !== color) {
+        changed = true;
+        break;
       }
     }
-    return h >>> 0;
-  }, [nations]);
+    if (!changed && count !== tr.colors.size) changed = true;
+    tr.lastRef = nations;
+    if (changed) {
+      tr.colors.clear();
+      for (const id in nations) {
+        tr.colors.set(id, nations[id]?.color || '');
+      }
+      tr.rev += 1;
+    }
+    return tr.rev;
+  })();
 
   const playerCapitalId =
     nations[playerNationId]?.capitalTerritoryId || playerNationId;
@@ -577,3 +598,28 @@ export const AoH3Minimap: React.FC<AoH3MinimapProps> = ({
     </aside>
   );
 };
+
+export const AoH3Minimap = React.memo(AoH3MinimapInner, (prev, next) => {
+  if (
+    prev.features !== next.features ||
+    prev.playerNationId !== next.playerNationId ||
+    prev.mapMode !== next.mapMode ||
+    prev.viewportWidth !== next.viewportWidth ||
+    prev.viewportHeight !== next.viewportHeight ||
+    prev.compactForMobileSelection !== next.compactForMobileSelection ||
+    prev.transform.k !== next.transform.k ||
+    prev.transform.x !== next.transform.x ||
+    prev.transform.y !== next.transform.y
+  ) {
+    return false;
+  }
+  if (prev.mapMode === 'WARS' && prev.wars !== next.wars) return false;
+  if (prev.ownershipRev !== undefined && next.ownershipRev !== undefined) {
+    if (prev.ownershipRev !== next.ownershipRev) return false;
+    const prevCapId = prev.nations[prev.playerNationId]?.capitalTerritoryId || prev.playerNationId;
+    const nextCapId = next.nations[next.playerNationId]?.capitalTerritoryId || next.playerNationId;
+    if (prevCapId !== nextCapId) return false;
+    return true;
+  }
+  return prev.territories === next.territories && prev.nations === next.nations;
+});

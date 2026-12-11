@@ -6,7 +6,10 @@ import type {
   Territory,
 } from '../types/game';
 import type { PeaceConferenceRequest } from './actions/peaceBudgetCalculator';
-import { computeWorldPowerRankings } from './worldRankings';
+import {
+  computeWorldPowerRankings,
+  type NationPowerRankingEntry,
+} from './worldRankings';
 import { cleanNationName, cleanProvinceName } from '../utils/formatters';
 
 export type CoalitionRiskTier = 'SAFE' | 'WATCH' | 'WARNING' | 'CRITICAL';
@@ -102,25 +105,34 @@ export function evaluateRivalCoalitionAssessment(params: {
   territories: Record<string, Territory>;
   relations: Record<string, DiplomaticRelation>;
   gameMode: GameModeId;
+  precomputedRankings?: NationPowerRankingEntry[];
 }): RivalCoalitionAssessment {
-  const { playerNationId, nations, territories, relations, gameMode } = params;
+  const { playerNationId, nations, territories, relations, gameMode, precomputedRankings } = params;
   const player = nations[playerNationId];
   const ae = Math.round(player?.aggressiveExpansion ?? 0);
   const riskTier = classifyCoalitionRiskTier(ae);
 
-  const rankings = computeWorldPowerRankings(nations, territories, [], gameMode, 'SCORE');
+  const rankings =
+    precomputedRankings && precomputedRankings.length > 0
+      ? precomputedRankings
+      : computeWorldPowerRankings(nations, territories, [], gameMode, 'SCORE');
   const rankMap = new Map<string, number>();
-  rankings.forEach((entry, idx) => rankMap.set(entry.nation.id, idx + 1));
+  for (let i = 0; i < rankings.length; i++) {
+    rankMap.set(rankings[i].nation.id, i + 1);
+  }
 
   const troopByNation = new Map<string, number>();
-  for (const t of Object.values(territories)) {
+  for (const tid in territories) {
+    const t = territories[tid];
+    if (!t) continue;
     troopByNation.set(t.ownerId, (troopByNation.get(t.ownerId) || 0) + (t.garrison || 0));
   }
 
   const hostileRivals: RivalCoalitionAssessment['hostileRivals'] = [];
   let combinedRivalTroops = 0;
 
-  for (const n of Object.values(nations)) {
+  for (const nId in nations) {
+    const n = nations[nId];
     if (!n || n.isEliminated || n.id === playerNationId || n.vassalOf === playerNationId) continue;
     const rel = getPairRelationScore(relations, playerNationId, n.id);
     if (rel?.isAllied || rel?.allianceType === 'OFFENSIVE' || rel?.allianceType === 'DEFENSIVE') {
@@ -151,8 +163,9 @@ export function evaluateRivalCoalitionAssessment(params: {
   const playerRank = rankMap.get(playerNationId) ?? 99;
   let topRivalBlocLeader: RivalCoalitionAssessment['topRivalBlocLeader'] = null;
   if (playerRank <= 5) {
-    for (const entry of rankings.slice(0, 6)) {
-      const n = entry.nation;
+    const limit = Math.min(6, rankings.length);
+    for (let i = 0; i < limit; i++) {
+      const n = rankings[i].nation;
       if (n.id === playerNationId || n.isEliminated || n.vassalOf === playerNationId) continue;
       const rel = getPairRelationScore(relations, playerNationId, n.id);
       if (rel?.isAllied || rel?.allianceType === 'OFFENSIVE' || rel?.allianceType === 'DEFENSIVE') {
@@ -160,9 +173,10 @@ export function evaluateRivalCoalitionAssessment(params: {
       }
       if ((rel?.score ?? 0) > 15) continue;
       let allyCount = 0;
-      for (const r of Object.values(relations)) {
-        if (r.nationA !== n.id && r.nationB !== n.id) continue;
-        if (r.isAllied || r.allianceType === 'OFFENSIVE' || r.allianceType === 'DEFENSIVE') {
+      for (const otherId in nations) {
+        if (otherId === n.id) continue;
+        const r = getPairRelationScore(relations, n.id, otherId);
+        if (r && (r.isAllied || r.allianceType === 'OFFENSIVE' || r.allianceType === 'DEFENSIVE')) {
           allyCount += 1;
         }
       }
@@ -333,6 +347,7 @@ export function computeSmartCoreLoopAlerts(params: {
   gameMode: GameModeId;
   tick: number;
   dismissedIds: Record<string, number>;
+  precomputedRankings?: NationPowerRankingEntry[];
 }): SmartCoreLoopAlert[] {
   const {
     playerNation,
@@ -344,6 +359,7 @@ export function computeSmartCoreLoopAlerts(params: {
     gameMode,
     tick,
     dismissedIds,
+    precomputedRankings,
   } = params;
   if (!playerNation || playerNation.isEliminated) return [];
 
@@ -353,13 +369,15 @@ export function computeSmartCoreLoopAlerts(params: {
     return typeof dismissedAt === 'number' && tick - dismissedAt < 90;
   };
 
+  let playerInWar = false;
   // 1. Peace Ready alert (when player war score reaches >= 25% in an active war)
   for (const w of wars) {
     const isAttacker = w.attackerId === playerNationId || w.attackers.includes(playerNationId);
     const isDefender = w.defenderId === playerNationId || w.defenders.includes(playerNationId);
     if (!isAttacker && !isDefender) continue;
+    playerInWar = true;
     const score = isAttacker ? w.attackerWarScore : -w.attackerWarScore;
-    if (score >= 25) {
+    if (score >= 25 && alerts.length === 0) {
       const id = `peace-ready-${w.id}`;
       if (!isDismissed(id)) {
         const enemyId = isAttacker ? w.defenderId : w.attackerId;
@@ -373,20 +391,30 @@ export function computeSmartCoreLoopAlerts(params: {
           actionLabel: 'Barış Masası',
           warId: w.id,
         });
-        break;
       }
     }
   }
 
-  // 2. Approaching / Imminent Coalition Threat (Stage 4 visibility)
-  const coalition = evaluateRivalCoalitionAssessment({
-    playerNationId,
-    nations,
-    territories,
-    relations,
-    gameMode,
-  });
+  // 2. Approaching / Imminent Coalition Threat (lazy: skip heavy assessment unless AE high or top-5 at peace)
+  const ae = Math.round(playerNation.aggressiveExpansion ?? 0);
+  const precomputedPlayerIdx = precomputedRankings
+    ? precomputedRankings.findIndex((r) => r.nation.id === playerNationId)
+    : -1;
+  const knownOutsideTop5 =
+    precomputedRankings && precomputedRankings.length > 0 && (precomputedPlayerIdx < 0 || precomputedPlayerIdx >= 5);
+  const needsCoalitionEval = ae >= 52 || (!playerInWar && !knownOutsideTop5);
+  const coalition = needsCoalitionEval
+    ? evaluateRivalCoalitionAssessment({
+        playerNationId,
+        nations,
+        territories,
+        relations,
+        gameMode,
+        precomputedRankings,
+      })
+    : null;
   if (
+    coalition &&
     (coalition.riskTier === 'CRITICAL' || coalition.riskTier === 'WARNING') &&
     coalition.hostileRivals.length >= 1
   ) {
@@ -422,8 +450,9 @@ export function computeSmartCoreLoopAlerts(params: {
   // 4. Idle Construction alert (only when treasury is healthy and nothing is building)
   if (alerts.length < 2 && playerNation.treasury >= 420 && !isDismissed('idle-construction')) {
     let activeBuilds = 0;
-    for (const t of Object.values(territories)) {
-      if (t.ownerId === playerNationId && t.constructionQueue && t.constructionQueue.length > 0) {
+    for (const tid in territories) {
+      const t = territories[tid];
+      if (t && t.ownerId === playerNationId && t.constructionQueue && t.constructionQueue.length > 0) {
         activeBuilds += t.constructionQueue.length;
         break;
       }
@@ -443,14 +472,8 @@ export function computeSmartCoreLoopAlerts(params: {
   // 5. Top-5 Rival Power Bloc notice (late-game tension when at peace)
   if (
     alerts.length < 2 &&
-    coalition.topRivalBlocLeader &&
-    wars.every(
-      (w) =>
-        w.attackerId !== playerNationId &&
-        w.defenderId !== playerNationId &&
-        !w.attackers.includes(playerNationId) &&
-        !w.defenders.includes(playerNationId)
-    ) &&
+    coalition?.topRivalBlocLeader &&
+    !playerInWar &&
     !isDismissed(`rival-bloc-${coalition.topRivalBlocLeader.nationId}`)
   ) {
     const r = coalition.topRivalBlocLeader;

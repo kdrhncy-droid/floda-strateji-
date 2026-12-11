@@ -108,8 +108,8 @@ export const NewGameScenarioSelectView: React.FC<NewGameScenarioSelectViewProps>
       </header>
 
       {/* Scenario Cards Grid */}
-      <main className="relative z-10 flex-1 min-h-0 overflow-y-auto px-3 sm:px-6 py-4 [@media(max-height:540px)_and_(orientation:landscape)]:py-2 flex flex-col justify-center">
-        <div className="max-w-5xl w-full mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 [@media(max-height:540px)_and_(orientation:landscape)]:grid-cols-3 [@media(max-height:540px)_and_(orientation:landscape)]:gap-2">
+      <main className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 sm:px-6 py-4 [@media(max-height:540px)_and_(orientation:landscape)]:py-2 flex flex-col">
+        <div className="max-w-5xl w-full mx-auto my-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 [@media(max-height:540px)_and_(orientation:landscape)]:grid-cols-3 [@media(max-height:540px)_and_(orientation:landscape)]:gap-2">
           {GAME_MODES.map((mode) => {
             const isCurrent = selectedMode === mode.id;
             const yearLabel = getScenarioYearBadge(mode.id);

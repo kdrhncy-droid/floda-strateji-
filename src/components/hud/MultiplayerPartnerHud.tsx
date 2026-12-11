@@ -46,6 +46,13 @@ function getPartnerOfferTitle(offer: PartnerDiplomacyOffer): string {
 }
 
 export const MultiplayerPartnerHud: React.FC = () => {
+  const isInOnlineMatch = useMultiplayerStore((s) => s.isInOnlineMatch);
+  const hasRoom = useMultiplayerStore((s) => Boolean(s.room));
+  if (!isInOnlineMatch || !hasRoom) return null;
+  return <MultiplayerPartnerHudActive />;
+};
+
+const MultiplayerPartnerHudActive: React.FC = () => {
   const {
     isInOnlineMatch,
     room,

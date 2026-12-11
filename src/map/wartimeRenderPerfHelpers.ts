@@ -102,6 +102,7 @@ export function collectWartimeFrameCache(params: {
     navalBattles,
   } = params;
 
+  const besiegedTerritories: Territory[] = [];
   const theaterContext = buildPlayerTheaterContext({
     territories,
     playerNationId,
@@ -110,14 +111,8 @@ export function collectWartimeFrameCache(params: {
     navalFleets,
     seaArmies,
     navalBattles,
+    outBesieged: besiegedTerritories,
   });
-
-  const besiegedTerritories: Territory[] = [];
-  for (const t of Object.values(territories)) {
-    if (t?.siege) {
-      besiegedTerritories.push(t);
-    }
-  }
 
   return {
     theaterContext,

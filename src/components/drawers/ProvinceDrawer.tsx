@@ -2,7 +2,6 @@ import React, { useMemo } from "react";
 import { CommandDrawersProps } from "./drawerTypes";
 import {
   BUILDINGS,
-  IDEOLOGIES,
   RESOURCE_INFO,
   getArmyGenerationInfo,
   getBuildingDisplayName,
@@ -29,24 +28,19 @@ import {
   getProvinceCorridorNames,
   getProvinceStraitBadge,
 } from "../../engine/straitsAndTradeEngine";
-import { NationFlagCanvasBadge } from "../../map/nationFlagRenderer";
-import {
-  cleanNationName,
-  cleanProvinceName,
-  formatTroopsShort,
-} from "../../utils/formatters";
+import { formatTroopsShort } from "../../utils/formatters";
 import { sound } from "../../utils/soundEngine";
 import { AoH3PaintedEmblem } from "../common/AoH3PaintedEmblem";
 import {
   AoH3GlyphSvg,
   ReligionSvg,
-  ResourceSvg,
-  TerrainPanoramaSvg,
 } from "../illustrations/AoH3Illustrations";
 import { BUILDING_GLYPH_MAP } from "./ConstructionDrawerSubparts";
 import { CapitalRelocationCard } from "./province/CapitalRelocationCard";
 import { ProvinceForeignSection } from "./province/ProvinceForeignSection";
 import { ProvinceEconomyInvestCard } from "./economy/ProvinceEconomyInvestCard";
+import { ProvinceModernOverviewCard } from "./province/ProvinceModernOverviewCard";
+import { FrontierColonizationCard } from "../hud/FrontierColonizationCard";
 
 export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
   onSetActiveTab,
@@ -106,7 +100,21 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
     );
   }
 
-  const selectedOwner = nations[selectedTerritory.ownerId];
+  const isUnclaimedFrontier = Boolean(
+    selectedTerritory.isUnclaimed || selectedTerritory.ownerId === "UNCLAIMED"
+  );
+  const selectedOwner =
+    nations[selectedTerritory.ownerId] ||
+    (isUnclaimedFrontier
+      ? {
+          ...playerNation,
+          id: "UNCLAIMED",
+          name: selectedTerritory.isUnexplored
+            ? "Keşfedilmemiş Topraklar"
+            : "Sahipsiz Topraklar",
+          color: selectedTerritory.isUnexplored ? "#3a3022" : "#635847",
+        }
+      : undefined);
   if (!selectedOwner) return null;
 
   const modernizedTier = getNationModernizedTier(playerNation);
@@ -163,312 +171,33 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
       {/* Left 6 Cols: Province Identity, Demographics, Weather, Supply & Cultural Administration */}
       <div className="lg:col-span-6 space-y-3">
-        <div className="bg-[#14100c] border border-[#caa15a]/40 rounded-2xl overflow-hidden space-y-3">
-          {/* AoH3-Style Illustrated Terrain Panorama Header */}
-          <div className="relative h-20 w-full overflow-hidden border-b border-[#caa15a]/30">
-            <TerrainPanoramaSvg
-              terrain={selectedTerritory.terrain || "OVA"}
-              fortLevel={selectedTerritory.buildings.fortress}
-              isCapital={selectedTerritory.isCapital}
-              className="w-full h-full"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#14100c] via-[#14100c]/45 to-transparent p-3 flex items-end justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <button
-                  type="button"
-                  data-testid="province-drawer-flag-btn"
-                  onClick={() => {
-                    if (onInspectNation) {
-                      sound.playClick();
-                      onInspectNation(selectedOwner.id);
-                    }
-                  }}
-                  title={`${cleanNationName(selectedOwner.name)} — Diplomasi & Ülke Kartını Aç`}
-                  aria-label={`${cleanNationName(selectedOwner.name)} ülke diplomasi ekranını aç`}
-                  className="rounded-lg p-0.5 bg-[#14100c]/85 hover:bg-[#261e15] border border-[#caa15a]/55 hover:border-[#e0b86e] transition-colors shrink-0 cursor-pointer"
-                >
-                  <NationFlagCanvasBadge
-                    nationId={selectedOwner.id}
-                    flagCode={selectedOwner.flagCode}
-                    color={selectedOwner.color}
-                    width={38}
-                    height={26}
-                  />
-                </button>
-                <div className="min-w-0">
-                  <div className="text-sm sm:text-base font-display font-bold text-[#faf3e3] drop-shadow flex items-center gap-1 truncate">
-                    {selectedTerritory.isCapital && (
-                      <AoH3GlyphSvg
-                        name="star"
-                        className="w-3.5 h-3.5 text-[#e0b86e] shrink-0"
-                      />
-                    )}
-                    <span className="truncate">
-                      {cleanProvinceName(selectedTerritory.name)}
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-[#e0b86e] truncate">
-                    {cleanNationName(selectedOwner.name)} ·{" "}
-                    {IDEOLOGIES[selectedOwner.ideology]?.name ?? "Monarşi"}
-                    {selectedTerritory.isDistrict && (
-                      <span className="ml-1.5 rounded border border-[#cbd5e1]/40 px-1 py-px text-[9.5px] font-semibold uppercase tracking-wide text-[#cbd5e1]">
-                        {gameMode === "EMPIRES_1440" ||
-                        gameMode === "EMPIRES_1512" ||
-                        gameMode === "EMPIRES_1683" ||
-                        gameMode === "SICK_MAN_1876"
-                          ? "Sancak"
-                          : "İlçe"}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-              <span
-                className={`text-[10.5px] font-bold inline-flex items-center gap-1 shrink-0 ${
-                  isSelectedPlayerOwned
-                    ? "text-[#e0b86e]"
-                    : activeWar
-                    ? "text-rose-300"
-                    : "text-[#d8cbb5]"
-                }`}
-              >
-                {isSelectedPlayerOwned ? (
-                  <>
-                    <AoH3GlyphSvg name="shield" className="w-3.5 h-3.5 shrink-0" />
-                    <span>Sizde</span>
-                  </>
-                ) : activeWar ? (
-                  <>
-                    <AoH3GlyphSvg name="sword" className="w-3.5 h-3.5 shrink-0" />
-                    <span>Düşman</span>
-                  </>
-                ) : (
-                  <>
-                    <AoH3GlyphSvg name="flag" className="w-3.5 h-3.5 shrink-0" />
-                    <span>Yabancı</span>
-                  </>
-                )}
-              </span>
-            </div>
-          </div>
+        <ProvinceModernOverviewCard
+          territory={selectedTerritory}
+          owner={selectedOwner}
+          gameMode={gameMode}
+          isPlayerOwned={isSelectedPlayerOwned}
+          hasIntel={hasSelectedIntel}
+          activeWar={activeWar}
+          provRel={provRel}
+          provCul={provCul}
+          relDef={relDef}
+          culDef={culDef}
+          resMeta={resMeta}
+          tMeta={tMeta}
+          provDev={provDev}
+          provinceWeather={provinceWeather}
+          provSupplyContrib={provSupplyContrib}
+          isCapitalSupplyConnected={isCapitalSupplyConnected}
+          isEncircled={isEncircled}
+          supplyGraceDays={supplyGraceDays}
+          unsuppliedDays={unsuppliedDays}
+          stBadge={stBadge}
+          corridors={corridors}
+          isCore={isCore}
+          onInspectNation={onInspectNation}
+        />
 
-          <div className="px-3.5 pb-3.5 space-y-2.5">
-            {/* AoH3 2x4 Compact Icon + Number Grid */}
-            <div
-              data-testid="aoh3-province-stat-grid"
-              className="grid grid-cols-4 gap-1.5"
-            >
-              <div className="bg-[#1b1510] border border-[#caa15a]/25 rounded-xl p-2 min-w-0">
-                <div className="text-[9.5px] text-[#a79880] flex items-center gap-1 truncate">
-                  <AoH3GlyphSvg name="users" className="w-3 h-3 text-[#e0b86e] shrink-0" />
-                  <span>Garnizon</span>
-                </div>
-                <div
-                  className={`font-mono-num text-xs font-bold mt-0.5 truncate ${
-                    isSelectedPlayerOwned ? "text-[#f3ead7]" : "text-rose-300"
-                  }`}
-                >
-                  {hasSelectedIntel
-                    ? selectedTerritory.garrison > 0 ? formatTroopsShort(selectedTerritory.garrison) : "Yok"
-                    : "?"}
-                </div>
-              </div>
-
-              <div
-                className="bg-[#1b1510] border border-[#caa15a]/25 rounded-xl p-2 min-w-0"
-                title={relDef?.name}
-              >
-                <div className="text-[9.5px] text-[#a79880] flex items-center gap-1 truncate">
-                  <ReligionSvg
-                    religionId={provRel}
-                    className="w-3 h-3 text-[#e0b86e] shrink-0"
-                  />
-                  <span>Din</span>
-                </div>
-                <div className="text-[11px] font-bold text-[#f3ead7] mt-0.5 truncate">
-                  {relDef?.name ?? "—"}
-                </div>
-              </div>
-
-              <div
-                className="bg-[#1b1510] border border-[#caa15a]/25 rounded-xl p-2 min-w-0"
-                title={`${culDef?.name} (${isCore ? "Öz Vatan" : "Asim. Gerekli"})`}
-              >
-                <div className="text-[9.5px] text-[#a79880] flex items-center gap-1 truncate">
-                  <AoH3GlyphSvg name="globe" className="w-3 h-3 text-[#e0b86e] shrink-0" />
-                  <span>{isCore ? "Öz Vatan" : "Fetih"}</span>
-                </div>
-                <div className="text-[11px] font-bold text-[#f3ead7] mt-0.5 truncate">
-                  {culDef?.name ?? "—"}
-                </div>
-              </div>
-
-              <div className="bg-[#1b1510] border border-[#caa15a]/25 rounded-xl p-2 min-w-0">
-                <div className="text-[9.5px] text-[#a79880] flex items-center gap-1 truncate">
-                  <AoH3GlyphSvg name="revolt" className="w-3 h-3 text-[#e0b86e] shrink-0" />
-                  <span>Huzursuzluk</span>
-                </div>
-                <div
-                  className={`font-mono-num text-xs font-bold mt-0.5 truncate ${
-                    selectedTerritory.unrest >= 15
-                      ? "text-rose-400"
-                      : selectedTerritory.unrest >= 5
-                      ? "text-[#e0b86e]"
-                      : "text-[#d8cbb5]"
-                  }`}
-                >
-                  %{selectedTerritory.unrest}
-                </div>
-                {!isCore && !selectedTerritory.isOccupied && selectedTerritory.unrest >= 70 && (
-                  <div className="text-[9px] text-amber-300 leading-tight mt-1" data-testid="province-unrest-warning"
-                    title="Çekirdek dışı eyaletlerde huzursuzluk %85’e ulaşınca en fazla haftalık %0,5 olasılıkla girişim olabilir. Birlikler, kuşatma ve ülke çapındaki bekleme süresi riski sınırlar.">
-                    {selectedTerritory.unrest >= 85 ? (selectedTerritory.garrison > 0 ? "Eşik aşıldı · garnizon var" : "İsyan eşiği aşıldı") : "İsyan eşiği yaklaşıyor: %85"}
-                  </div>
-                )}
-              </div>
-
-              <div
-                className="bg-[#1b1510] border border-[#caa15a]/25 rounded-xl p-2 min-w-0"
-                title={`${resMeta.name} (×${provDev.totalInvestmentMult})`}
-              >
-                <div className="text-[9.5px] text-[#a79880] flex items-center gap-1 truncate">
-                  <ResourceSvg
-                    resource={selectedTerritory.resource}
-                    className="w-3 h-3 text-[#e0b86e] shrink-0"
-                  />
-                  <span className="truncate">{resMeta.name}</span>
-                </div>
-                <div className="font-mono-num text-xs font-bold text-[#e0b86e] mt-0.5 truncate">
-                  +{provDev.effectiveResourceValue}A
-                </div>
-              </div>
-
-              <div className="bg-[#1b1510] border border-[#caa15a]/25 rounded-xl p-2 min-w-0">
-                <div className="text-[9.5px] text-[#a79880] flex items-center gap-1 truncate">
-                  <AoH3GlyphSvg name="hammer" className="w-3 h-3 text-[#e0b86e] shrink-0" />
-                  <span>Gelişim</span>
-                </div>
-                <div className="font-mono-num text-xs font-bold text-[#f3ead7] mt-0.5 truncate">
-                  {provDev.developmentScore}P · {totalBuildingLevels}B
-                </div>
-              </div>
-
-              <div
-                className="bg-[#1b1510] border border-[#caa15a]/25 rounded-xl p-2 min-w-0"
-                title={tMeta.name}
-              >
-                <div className="text-[9.5px] text-[#a79880] flex items-center gap-1 truncate">
-                  <AoH3GlyphSvg name="fortress" className="w-3 h-3 text-[#e0b86e] shrink-0" />
-                  <span className="truncate">{tMeta.name}</span>
-                </div>
-                <div className="font-mono-num text-xs font-bold text-[#f3ead7] mt-0.5 truncate">
-                  %{wallHp}
-                </div>
-              </div>
-
-              <div
-                className="bg-[#1b1510] border border-[#caa15a]/25 rounded-xl p-2 min-w-0"
-                title={
-                  unsuppliedDays > 0
-                    ? `Cephe hattı kesik (${unsuppliedDays}/${supplyGraceDays} gün erzak)`
-                    : isSelectedPlayerOwned && !isCapitalSupplyConnected
-                    ? `Başkent ikmal bağı kesik · Havuza katkı yok (Potansiyel +${provSupplyContrib.toLocaleString("tr-TR")})`
-                    : `Başkent Ulusal İkmal Katkısı: +${provSupplyContrib.toLocaleString("tr-TR")} · Erzak Toleransı: ${supplyGraceDays} gün`
-                }
-              >
-                <div className="text-[9.5px] text-[#a79880] flex items-center gap-1 truncate">
-                  <AoH3GlyphSvg name="caravan" className="w-3 h-3 text-[#e0b86e] shrink-0" />
-                  <span>İkmal</span>
-                </div>
-                <div
-                  className={`font-mono-num text-xs font-bold mt-0.5 truncate ${
-                    unsuppliedDays > 0 || (isSelectedPlayerOwned && !isCapitalSupplyConnected)
-                      ? "text-rose-400"
-                      : "text-emerald-300"
-                  }`}
-                >
-                  {isSelectedPlayerOwned && !isCapitalSupplyConnected
-                    ? "Bağ Kesik"
-                    : `+${formatTroopsShort(provSupplyContrib)}`}
-                </div>
-              </div>
-            </div>
-
-            {/* Seasonal Weather & Terrain Telemetry Strip */}
-            <div
-              data-testid="province-drawer-weather"
-              className="bg-[#1b1510] border border-[#caa15a]/25 rounded-xl px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]"
-              title={provinceWeather.summary}
-            >
-              <div className="flex items-center gap-1.5 min-w-0">
-                <AoH3PaintedEmblem
-                  id="map_weather"
-                  size="2xs"
-                  fallback={<AoH3GlyphSvg name="compass" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />}
-                />
-                <span
-                  className="font-bold truncate"
-                  style={{ color: provinceWeather.accentHex }}
-                >
-                  {provinceWeather.label}
-                </span>
-                <span className="text-[#8e806b] text-[10px] truncate">
-                  · {tMeta.name}
-                </span>
-              </div>
-              <div className="flex items-center gap-2.5 font-mono-num text-[10.5px] text-[#d8cbb5] shrink-0">
-                <span className="inline-flex items-center gap-1">
-                  <AoH3GlyphSvg name="speed" className="w-3 h-3 text-[#e0b86e]" />
-                  <span>%{Math.round(provinceWeather.movementSpeedMultiplier * 100)}</span>
-                </span>
-                <span className="text-[#caa15a]/35">·</span>
-                <span className="inline-flex items-center gap-1">
-                  <AoH3GlyphSvg name="shield" className="w-3 h-3 text-emerald-300" />
-                  <span>%{Math.round(provinceWeather.troopEfficiencyMultiplier * 100)}</span>
-                </span>
-                <span className="text-[#caa15a]/35">·</span>
-                <span
-                  className={`inline-flex items-center gap-1 ${
-                    provinceWeather.attritionMultiplier >= 1.5
-                      ? "text-rose-300 font-bold"
-                      : "text-[#d8cbb5]"
-                  }`}
-                >
-                  <AoH3GlyphSvg name="alert" className="w-3 h-3" />
-                  <span>×{provinceWeather.attritionMultiplier.toFixed(2)}</span>
-                </span>
-              </div>
-            </div>
-
-            {/* Supply Line / Corridor / Strait Status */}
-            {(isEncircled || unsuppliedDays > 0 || stBadge || corridors.length > 0) && (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2.5 py-1.5 rounded-xl bg-[#1a140e] border border-[#caa15a]/25 text-[11px]">
-                {unsuppliedDays > 0 ? (
-                  <span className="text-rose-300 font-bold inline-flex items-center gap-1">
-                    <AoH3GlyphSvg name="alert" className="w-3.5 h-3.5 shrink-0" />
-                    <span>
-                      İkmal Kesik ({unsuppliedDays}/{supplyGraceDays}g)
-                    </span>
-                  </span>
-                ) : isEncircled ? (
-                  <span className="text-rose-300 font-bold inline-flex items-center gap-1">
-                    <AoH3GlyphSvg name="alert" className="w-3.5 h-3.5 shrink-0" />
-                    <span>Kuşatılmış (−%25 Sav)</span>
-                  </span>
-                ) : null}
-                {stBadge && (
-                  <span className="text-[#e0b86e] font-mono-num font-semibold inline-flex items-center gap-1">
-                    <AoH3GlyphSvg name="anchor" className="w-3.5 h-3.5 shrink-0" />
-                    <span>
-                      {stBadge.straitName} (+{stBadge.dailyTollShare}A)
-                    </span>
-                  </span>
-                )}
-                {corridors.length > 0 && (
-                  <span className="text-[#d8cbb5] truncate">{corridors[0]}</span>
-                )}
-              </div>
-            )}
+        <div className="space-y-2.5">
 
             {/* Separate Province Armies Card (Birleştir / İkiye Böl / Ordu Seç) */}
             {isSelectedPlayerOwned &&
@@ -719,7 +448,6 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
                   )}
                 </div>
               )}
-          </div>
         </div>
       </div>
 
@@ -885,6 +613,13 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
               </div>
             );
           })()
+        ) : isUnclaimedFrontier || selectedTerritory.isUnexplored ? (
+          <FrontierColonizationCard
+            territory={selectedTerritory}
+            playerNation={playerNation}
+            nations={nations}
+            territories={territories}
+          />
         ) : (
           <ProvinceForeignSection
             selectedTerritory={selectedTerritory}

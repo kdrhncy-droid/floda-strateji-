@@ -222,6 +222,7 @@ export function evaluateAiDiplomacyAndOffers(params: {
   aiAggressiveness?: AiAggressivenessLevel;
   precomputedTotalTroopsByNation?: ReadonlyMap<string, number>;
   precomputedCoreHoldersForActor?: ReadonlySet<string>;
+  relationPatchOnly?: boolean;
 }): {
   updatedRelations?: Record<string, DiplomaticRelation>;
   diploNewsItem?: AiTurnResult['newsItem'];
@@ -246,8 +247,11 @@ export function evaluateAiDiplomacyAndOffers(params: {
     worldSeed,
     precomputedTotalTroopsByNation,
     precomputedCoreHoldersForActor,
+    relationPatchOnly = false,
   } = params;
 
+  const makeRelUpdate = (key: string, nextRel: DiplomaticRelation): Record<string, DiplomaticRelation> =>
+    relationPatchOnly ? { [key]: nextRel } : { ...relations, [key]: nextRel };
   const personalityMeta = AI_PERSONALITY_META[actorPersonality];
   let updatedRelations: Record<string, DiplomaticRelation> | undefined;
   let diploNewsItem: AiTurnResult['newsItem'] | undefined;
@@ -366,18 +370,11 @@ export function evaluateAiDiplomacyAndOffers(params: {
       }).allowed;
 
     if (allianceReady) {
-      updatedRelations = {
-        ...relations,
-        [rKey]: {
-          ...rel,
-          score: Math.min(100, rel.score + 15),
-          isAllied: true,
-          allianceType: 'DEFENSIVE',
-          allianceExpiresAtTick: nextTick + ALLIANCE_DURATION_TICKS,
-          hasNonAggression: true,
-          hasMilitaryAccess: true,
-        },
-      };
+      updatedRelations = makeRelUpdate(rKey, {
+        ...rel, score: Math.min(100, rel.score + 15), isAllied: true,
+        allianceType: 'DEFENSIVE', allianceExpiresAtTick: nextTick + ALLIANCE_DURATION_TICKS,
+        hasNonAggression: true, hasMilitaryAccess: true,
+      });
       diploNewsItem = {
         title: `Bölgesel Savunma Paktı: ${actorNation.name} & ${peer.name}`,
         description: compat.sharesCommonWarEnemy
@@ -403,17 +400,11 @@ export function evaluateAiDiplomacyAndOffers(params: {
         seededHash(worldSeed, `off_upg_${nextTick}_${actorId}_${peerId}`) <
           0.45)
     ) {
-      updatedRelations = {
-        ...relations,
-        [rKey]: {
-          ...rel,
-          score: Math.min(100, rel.score + 8),
-          isAllied: true,
-          allianceType: 'OFFENSIVE',
-          allianceExpiresAtTick: nextTick + ALLIANCE_DURATION_TICKS,
-          hasMilitaryAccess: true,
-        },
-      };
+      updatedRelations = makeRelUpdate(rKey, {
+        ...rel, score: Math.min(100, rel.score + 8), isAllied: true,
+        allianceType: 'OFFENSIVE', allianceExpiresAtTick: nextTick + ALLIANCE_DURATION_TICKS,
+        hasMilitaryAccess: true,
+      });
       diploNewsItem = {
         title: `Saldırı Koalisyonu: ${actorNation.name} & ${peer.name}`,
         description: `${actorNation.name} ile ${peer.name}, mevcut savunma paktını 5 yıllık ortak taarruz ittifakına yükseltti.`,
@@ -432,14 +423,7 @@ export function evaluateAiDiplomacyAndOffers(params: {
       countActiveDiplomaticPacts(peerId, nations, relations).activeTradePacts <
         computeNationDiplomaticQuotas(peer, activeTerrs).maxTradePacts
     ) {
-      updatedRelations = {
-        ...relations,
-        [rKey]: {
-          ...rel,
-          score: Math.min(100, rel.score + 8),
-          hasTradeAgreement: true,
-        },
-      };
+      updatedRelations = makeRelUpdate(rKey, { ...rel, score: Math.min(100, rel.score + 8), hasTradeAgreement: true });
       break;
     }
 
@@ -451,20 +435,15 @@ export function evaluateAiDiplomacyAndOffers(params: {
       !rel.isAllied &&
       rel.score >= 10
     ) {
-      const peerTroops = computeRealmTotalTroops(peerId, activeTerrs, movements);
+      const peerTroops =
+        precomputedTotalTroopsByNation?.get(peerId) ??
+        computeRealmTotalTroops(peerId, activeTerrs, movements);
       if (
         peerTroops >= actorTotalTroops * 0.7 &&
         peerTroops <= actorTotalTroops * 1.45 &&
         aiCanSignNonAggression(actorNation, peer, nations, activeTerrs, relations)
       ) {
-        updatedRelations = {
-          ...relations,
-          [rKey]: {
-            ...rel,
-            score: Math.min(100, rel.score + 6),
-            hasNonAggression: true,
-          },
-        };
+        updatedRelations = makeRelUpdate(rKey, { ...rel, score: Math.min(100, rel.score + 6), hasNonAggression: true });
         break;
       }
     }
@@ -480,13 +459,7 @@ export function evaluateAiDiplomacyAndOffers(params: {
       (worldSeed === undefined ||
         seededHash(worldSeed, `warm_${nextTick}_${actorId}_${peerId}`) < 0.42)
     ) {
-      updatedRelations = {
-        ...relations,
-        [rKey]: {
-          ...rel,
-          score: Math.min(100, rel.score + 1),
-        },
-      };
+      updatedRelations = makeRelUpdate(rKey, { ...rel, score: Math.min(100, rel.score + 1) });
       break;
     }
   }
@@ -505,7 +478,7 @@ export function evaluateAiDiplomacyAndOffers(params: {
     if (stronger) {
       const key = relationKey(actorId, stronger);
       const rel = getOrCreateRelation(relations, actorId, stronger);
-      updatedRelations = { ...relations, [key]: { ...rel, score: Math.min(0, rel.score + 1) } };
+      updatedRelations = makeRelUpdate(key, { ...rel, score: Math.min(0, rel.score + 1) });
     }
   }
 
@@ -581,19 +554,13 @@ export function evaluateAiDiplomacyAndOffers(params: {
       const nextImproveLockUntil = shouldLockImprove
         ? Math.max(rel.improveLockedUntilTick ?? 0, nextTick + lockDays)
         : rel.improveLockedUntilTick;
-      updatedRelations = {
-        ...relations,
-        [rKey]: {
-          ...rel,
-          score: newScore,
-          ...(shouldLockImprove
-            ? {
-                improveLockedUntilTick: nextImproveLockUntil,
-                improveLockedByNationId: actorId,
-              }
-            : {}),
-        },
-      };
+      updatedRelations = makeRelUpdate(rKey, {
+        ...rel,
+        score: newScore,
+        ...(shouldLockImprove
+          ? { improveLockedUntilTick: nextImproveLockUntil, improveLockedByNationId: actorId }
+          : {}),
+      });
       if (isInsult || shouldReportRelationDamage) {
         diploNewsItem = {
           title: isInsult ? `Diplomatik Hakaret: ${actorNation.name}` : `${actorNation.name} sizinle ilişkilerini düşürmeye başladı`,
@@ -631,10 +598,7 @@ export function evaluateAiDiplomacyAndOffers(params: {
       const rel = getOrCreateRelation(relations, actorId, embargoTargetId);
       const rKey = relationKey(actorId, embargoTargetId);
       const nextEmbargoers = Array.from(new Set([...getEmbargoingNationIds(rel), actorId]));
-      updatedRelations = {
-        ...relations,
-        [rKey]: { ...rel, hasEmbargo: true, embargoingNationIds: nextEmbargoers, hasTradeAgreement: false, score: Math.max(-100, rel.score - 12) },
-      };
+      updatedRelations = makeRelUpdate(rKey, { ...rel, hasEmbargo: true, embargoingNationIds: nextEmbargoers, hasTradeAgreement: false, score: Math.max(-100, rel.score - 12) });
       if (embargoTargetId === playerNationId) {
         diploNewsItem = {
           title: `Ticaret Ambargosu: ${actorNation.name}`,

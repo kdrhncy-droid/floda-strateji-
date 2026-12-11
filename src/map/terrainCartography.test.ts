@@ -4,9 +4,11 @@ import {
   WORLD_RIVERS,
   computeLuminousBorderGlowColor,
   computeReliefShadeSample,
+  getActiveMapColorTheme,
   getReliefMultiplyOpacityForZoom,
   getTerrainDetailOpacityForZoom,
   harmonizePoliticalColor,
+  setActiveMapColorTheme,
 } from './terrainCartographyRenderer';
 
 test('WORLD_RIVERS provides valid geographic polylines for major and regional world rivers', () => {
@@ -38,24 +40,37 @@ test('computeReliefShadeSample elevates real mountain ranges above lowlands and 
   assert.equal(alps.isArid, false, 'Alps should not be classified as arid');
 });
 
-test('harmonizePoliticalColor softens harsh RGB into warm antique-atlas tones while preserving hue and lifting dark nations', () => {
-  const red = harmonizePoliticalColor('#FF0000', 1.0);
-  const blue = harmonizePoliticalColor('#0000FF', 1.0);
-  const darkGreen = harmonizePoliticalColor('#1E4D2B', 1.0);
-  const matchRed = red.match(/^rgb\((\d+), (\d+), (\d+)\)$/);
-  const matchBlue = blue.match(/^rgb\((\d+), (\d+), (\d+)\)$/);
-  const matchDarkGreen = darkGreen.match(/^rgb\((\d+), (\d+), (\d+)\)$/);
-  assert.ok(matchRed && matchBlue && matchDarkGreen, 'Output must be valid rgb(r, g, b)');
+test('harmonizePoliticalColor preserves hue and lifts dark nations across CLASSIC_AOH3 and HISTORICAL_PARCHMENT', () => {
+  const prevTheme = getActiveMapColorTheme();
+  try {
+    setActiveMapColorTheme('CLASSIC_AOH3');
+    const red = harmonizePoliticalColor('#FF0000', 1.0);
+    const blue = harmonizePoliticalColor('#0000FF', 1.0);
+    const darkGreen = harmonizePoliticalColor('#1E4D2B', 1.0);
+    const matchRed = red.match(/^rgb\((\d+), (\d+), (\d+)\)$/);
+    const matchBlue = blue.match(/^rgb\((\d+), (\d+), (\d+)\)$/);
+    const matchDarkGreen = darkGreen.match(/^rgb\((\d+), (\d+), (\d+)\)$/);
+    assert.ok(matchRed && matchBlue && matchDarkGreen, 'Output must be valid rgb(r, g, b)');
 
-  const [rR, rG] = [Number(matchRed[1]), Number(matchRed[2])];
-  const [bR, , bB] = [Number(matchBlue[1]), Number(matchBlue[2]), Number(matchBlue[3])];
-  const [dgR, dgG] = [Number(matchDarkGreen[1]), Number(matchDarkGreen[2])];
+    const [rR, rG] = [Number(matchRed[1]), Number(matchRed[2])];
+    const [bR, , bB] = [Number(matchBlue[1]), Number(matchBlue[2]), Number(matchBlue[3])];
+    const [dgR, dgG] = [Number(matchDarkGreen[1]), Number(matchDarkGreen[2])];
 
-  // Hue preserved, pure neon softened slightly
-  assert.ok(rR > rG + 150 && rR < 255, 'Red stays distinctly red while softened from 255');
-  assert.ok(bB > bR + 150 && bB < 255, 'Blue stays distinctly blue while softened from 255');
-  // Dark nation green gets gently lifted above raw 77 for close-zoom readability
-  assert.ok(dgG > 82 && dgG > dgR + 30, 'Dark green nation gets a clean readability lift while staying green');
+    assert.ok(rR > rG + 150, 'Classic red stays distinctly red');
+    assert.ok(bB > bR + 150, 'Classic blue stays distinctly blue');
+    assert.ok(dgG > 82 && dgG > dgR + 30, 'Dark green nation gets a clean readability lift while staying green');
+
+    setActiveMapColorTheme('HISTORICAL_PARCHMENT');
+    const parchRed = harmonizePoliticalColor('#FF0000', 1.0);
+    const parchBlue = harmonizePoliticalColor('#0000FF', 1.0);
+    const mParchRed = parchRed.match(/^rgb\((\d+), (\d+), (\d+)\)$/);
+    const mParchBlue = parchBlue.match(/^rgb\((\d+), (\d+), (\d+)\)$/);
+    assert.ok(mParchRed && mParchBlue, 'Parchment output must be valid rgb(r, g, b)');
+    assert.ok(Number(mParchRed[1]) > Number(mParchRed[2]) + 100, 'Parchment red keeps red hue');
+    assert.ok(Number(mParchBlue[3]) > Number(mParchBlue[1]) + 100, 'Parchment blue keeps blue hue');
+  } finally {
+    setActiveMapColorTheme(prevTheme);
+  }
 });
 
 test('computeLuminousBorderGlowColor lifts hex and rgb country hues brightly while preserving color identity', () => {
@@ -74,15 +89,21 @@ test('computeLuminousBorderGlowColor lifts hex and rgb country hues brightly whi
 });
 
 test('getReliefMultiplyOpacityForZoom tapers multiply shading down smoothly on close zoom', () => {
-  const polRegional = getReliefMultiplyOpacityForZoom('POLITICAL', 1.5);
-  const polMid = getReliefMultiplyOpacityForZoom('POLITICAL', 3.5);
-  const polClose = getReliefMultiplyOpacityForZoom('POLITICAL', 6.5);
-  const terRegional = getReliefMultiplyOpacityForZoom('TERRAIN', 1.5);
-  const terClose = getReliefMultiplyOpacityForZoom('TERRAIN', 6.5);
+  const prevTheme = getActiveMapColorTheme();
+  setActiveMapColorTheme('CLASSIC_AOH3');
+  try {
+    const polRegional = getReliefMultiplyOpacityForZoom('POLITICAL', 1.5);
+    const polMid = getReliefMultiplyOpacityForZoom('POLITICAL', 3.5);
+    const polClose = getReliefMultiplyOpacityForZoom('POLITICAL', 6.5);
+    const terRegional = getReliefMultiplyOpacityForZoom('TERRAIN', 1.5);
+    const terClose = getReliefMultiplyOpacityForZoom('TERRAIN', 6.5);
 
-  assert.ok(polRegional > polMid && polMid > polClose, 'Political relief multiply opacity must decrease as zoom increases');
-  assert.ok(polClose <= 0.28 && polClose >= 0.2, 'Close-zoom political multiply opacity should stay light and airy');
-  assert.ok(terRegional > terClose && terClose > polClose, 'Terrain mode stays slightly richer than political mode');
+    assert.ok(polRegional > polMid && polMid > polClose, 'Political relief multiply opacity must decrease as zoom increases');
+    assert.ok(polClose <= 0.28 && polClose >= 0.2, 'Close-zoom political multiply opacity should stay light and airy');
+    assert.ok(terRegional > terClose && terClose > polClose, 'Terrain mode stays slightly richer than political mode');
+  } finally {
+    setActiveMapColorTheme(prevTheme);
+  }
 });
 
 test('getTerrainDetailOpacityForZoom hides micro-terrain below 3.0x and ramps subtly on close zoom', () => {

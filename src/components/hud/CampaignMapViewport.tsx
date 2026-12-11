@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import type {
   ActiveBattle,
   ActiveNavalBattle,
@@ -24,6 +24,7 @@ import type { FocusCoordsSignal, ZoomCommandSignal } from '../../hooks/useGameHu
 
 type TimelapsePlaybackSlice = ReturnType<typeof useTimelapsePlayback>;
 import { setActiveMapColorTheme } from '../../map/terrainCartographyRenderer';
+import { useGameStore } from '../../store/useGameStore';
 import { WorldMapCanvas } from '../WorldMapCanvas';
 import { TimelapsePlayerOverlay } from './TimelapsePlayerOverlay';
 
@@ -161,7 +162,10 @@ export function CampaignMapViewport({
   actions,
   children,
 }: CampaignMapViewportProps) {
-  setActiveMapColorTheme(settings.mapColorTheme || 'CLASSIC_AOH3');
+  const isSpectatorMode = useGameStore((s) => s.isSpectatorMode);
+  useEffect(() => {
+    setActiveMapColorTheme(settings.mapColorTheme || 'CLASSIC_AOH3');
+  }, [settings.mapColorTheme]);
   return (
     <div className="relative flex-1 w-full overflow-hidden">
       {!showBootSplash &&
@@ -233,7 +237,9 @@ export function CampaignMapViewport({
             mapLabelDensity={settings.mapLabelDensity}
             zoomCommand={zoomCommand}
             fogOfWarEnabled={
-              settings.fogOfWarEnabled && screenState === 'PLAYING'
+              settings.fogOfWarEnabled &&
+              screenState === 'PLAYING' &&
+              !isSpectatorMode
             }
             graphicsQuality={settings.graphicsQuality}
             smoothArmyAnimations={settings.smoothArmyAnimations}

@@ -337,7 +337,8 @@ export function computePlayerSnapshotMetrics(params: {
   let buildingPlusQueue = 0;
   let troopsPlusQueue = 0;
 
-  for (const t of Object.values(territories)) {
+  for (const tid in territories) {
+    const t = territories[tid];
     if (!t || t.ownerId !== playerNationId) continue;
     const b = t.buildings;
     if (b) {
@@ -434,15 +435,20 @@ export function evaluateGuidedTutorialEffects(ctx: TutorialEvaluationContext): v
   if (!ctx.isPlaying || !ctx.playerNation) return;
 
   const snap = currentState;
-  const metrics = computePlayerSnapshotMetrics({
-    playerNation: ctx.playerNation,
-    playerNationId: ctx.playerNationId,
-    territories: ctx.territories,
-    movements: ctx.movements,
-  });
 
   if (snap.status === 'ACTIVE' && !snap.completionBannerVisible) {
-    if (!snap.baseline) {
+    const needsMetrics =
+      snap.stepIndex === 1 || snap.stepIndex === 2 || snap.stepIndex === 3;
+    const metrics = needsMetrics
+      ? computePlayerSnapshotMetrics({
+          playerNation: ctx.playerNation,
+          playerNationId: ctx.playerNationId,
+          territories: ctx.territories,
+          movements: ctx.movements,
+        })
+      : null;
+
+    if (needsMetrics && !snap.baseline && metrics) {
       setState((prev) => ({ ...prev, baseline: metrics }));
       return;
     }
@@ -455,18 +461,24 @@ export function evaluateGuidedTutorialEffects(ctx: TutorialEvaluationContext): v
         );
         break;
       case 1:
-        stepSatisfied =
-          metrics.buildingPlusQueue > snap.baseline.buildingPlusQueue ||
-          metrics.economyInvestments > snap.baseline.economyInvestments ||
-          (Boolean(metrics.activeResearchId) &&
-            metrics.activeResearchId !== snap.baseline.activeResearchId) ||
-          ctx.showTechTreeModal;
+        stepSatisfied = Boolean(
+          metrics &&
+            snap.baseline &&
+            (metrics.buildingPlusQueue > snap.baseline.buildingPlusQueue ||
+              metrics.economyInvestments > snap.baseline.economyInvestments ||
+              (Boolean(metrics.activeResearchId) &&
+                metrics.activeResearchId !== snap.baseline.activeResearchId))
+        ) || ctx.showTechTreeModal;
         break;
       case 2:
-        stepSatisfied = metrics.troopsPlusQueue > snap.baseline.troopsPlusQueue;
+        stepSatisfied = Boolean(
+          metrics && snap.baseline && metrics.troopsPlusQueue > snap.baseline.troopsPlusQueue
+        );
         break;
       case 3:
-        stepSatisfied = metrics.movementsCount > snap.baseline.movementsCount;
+        stepSatisfied = Boolean(
+          metrics && snap.baseline && metrics.movementsCount > snap.baseline.movementsCount
+        );
         break;
       case 4:
         stepSatisfied =

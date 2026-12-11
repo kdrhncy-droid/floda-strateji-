@@ -32,7 +32,10 @@ import { prewarmScenarioWorldsInWorker } from '../../workers/worldWorkerClient';
 import { LoadingSplashScreen } from '../LoadingSplashScreen';
 import { TitleMenuModal } from '../TitleMenuModal';
 import { MultiplayerLobbyModal } from '../modals/MultiplayerLobbyModal';
-import { GameModalsLayer } from '../modals/GameModalsLayer';
+import { GameModalsLayer, PeaceConquestSummaryHost } from '../modals/GameModalsLayer';
+import { SandboxToolkitModal } from '../modals/SandboxToolkitModal';
+import { StraitTransitConfirmModal } from '../modals/StraitTransitConfirmModal';
+import { AiInterventionAndSanctionModal } from '../modals/diplomacy/AiInterventionAndSanctionModal';
 
 export interface CampaignMenuAndModalsProps {
   showBootSplash: boolean;
@@ -194,6 +197,30 @@ export function CampaignMenuAndModals({
   onShowFormableOnMap,
   onDismissToast,
 }: CampaignMenuAndModalsProps) {
+  const inActiveCampaignView =
+    !showBootSplash && !isTimelapseActive && screenState !== 'TITLE_MENU';
+  const hasOpenPropModal = Boolean(
+    (!isTimelapseActive && screenState === 'VICTORY_SUMMARY' && campaignOutcome && playerNation) ||
+      (!showBootSplash && !isTimelapseActive && showTimelapseArchiveModal) ||
+      (inActiveCampaignView &&
+        (activeCrisis ||
+          showNewsDrawer ||
+          (showAnnualNewspaperModal && latestAnnualNewspaper) ||
+          activeSuccession ||
+          showSystemModal ||
+          (showCouncilModal && playerNation) ||
+          inspectedNationId ||
+          showLegacyModal ||
+          showTechTreeModal ||
+          (showWorldRankingsModal && playerNation) ||
+          activeWarModalId ||
+          pendingWarDeclarationTargetId ||
+          activeCasusBelliJustificationId ||
+          activeWarAnnouncement ||
+          pendingWarMove ||
+          pendingEnemyPeaceDictate))
+  );
+
   return (
     <>
       {showBootSplash && (
@@ -239,7 +266,18 @@ export function CampaignMenuAndModals({
       )}
 
       <MultiplayerLobbyModal />
+      <SandboxToolkitModal />
 
+      {inActiveCampaignView && <StraitTransitConfirmModal hidden={isTimelapseActive} />}
+      {inActiveCampaignView && <AiInterventionAndSanctionModal />}
+      {inActiveCampaignView && (
+        <PeaceConquestSummaryHost
+          onOpenAssimilation={actions.openPostPeaceAssimilationScreen}
+          onOpenDiplomacy={() => onSetActiveTab('DIPLOMACY')}
+        />
+      )}
+
+      {hasOpenPropModal && (
       <GameModalsLayer
         showBootSplash={showBootSplash}
         isTimelapseActive={isTimelapseActive}
@@ -311,6 +349,7 @@ export function CampaignMenuAndModals({
         toastMessage={toastMessage}
         onDismissToast={onDismissToast}
       />
+      )}
     </>
   );
 }

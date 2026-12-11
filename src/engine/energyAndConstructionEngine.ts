@@ -44,6 +44,10 @@ export const BUILDING_ENERGY_CONSUMPTION_PER_LEVEL: Record<BuildingType, number>
   diplomaticEmbassy: 1.0,
 };
 
+const ENERGY_CONSUMING_BUILDINGS: readonly [BuildingType, number][] = (
+  Object.entries(BUILDING_ENERGY_CONSUMPTION_PER_LEVEL) as [BuildingType, number][]
+).filter(([, rate]) => rate > 0);
+
 /**
  * Resource efficiency multipliers when a Power Plant is constructed in an energy-rich province.
  * Owning and developing Petrol, Doğalgaz, Kömür, or Nadir Toprak provinces yields far stronger grid output.
@@ -256,13 +260,10 @@ export function computeNationEnergyProfile(
         frLvl * FUSION_REACTOR_BASE_ENERGY_PER_LEVEL * techProfile.techMultiplier * resMult * energyPolicyMult;
     }
 
-    for (const key of Object.keys(BUILDING_ENERGY_CONSUMPTION_PER_LEVEL) as BuildingType[]) {
-      const rate = BUILDING_ENERGY_CONSUMPTION_PER_LEVEL[key];
-      if (rate <= 0) continue;
+    for (let j = 0; j < ENERGY_CONSUMING_BUILDINGS.length; j++) {
+      const [key, rate] = ENERGY_CONSUMING_BUILDINGS[j];
       const lvl = Math.max(0, Math.floor(bld[key] || 0));
-      if (lvl > 0) {
-        totalConsumed += lvl * rate;
-      }
+      if (lvl > 0) totalConsumed += lvl * rate;
     }
   }
 
@@ -363,18 +364,21 @@ export function computeNationConstructionCapacity(
     return { activeCount: 0, maxConcurrent: 5, remainingSlots: 5, isFull: false };
   }
 
-  const list = Array.isArray(territories)
-    ? territories
-    : Object.values(territories);
-
   let effectiveProvs = 0;
   let activeCount = 0;
-  for (let i = 0; i < list.length; i++) {
-    const t = list[i];
-    if (!t || t.ownerId !== nation.id || t.isOccupied || t.rebelHeld) continue;
-    effectiveProvs += t.isDenseSubDistrict ? 0.25 : 1;
-    if (t.constructionQueue && t.constructionQueue.length > 0) {
-      activeCount += t.constructionQueue.length;
+  if (Array.isArray(territories)) {
+    for (let i = 0; i < territories.length; i++) {
+      const t = territories[i];
+      if (!t || t.ownerId !== nation.id || t.isOccupied || t.rebelHeld) continue;
+      effectiveProvs += t.isDenseSubDistrict ? 0.25 : 1;
+      if (t.constructionQueue && t.constructionQueue.length > 0) activeCount += t.constructionQueue.length;
+    }
+  } else {
+    for (const tid in territories) {
+      const t = territories[tid];
+      if (!t || t.ownerId !== nation.id || t.isOccupied || t.rebelHeld) continue;
+      effectiveProvs += t.isDenseSubDistrict ? 0.25 : 1;
+      if (t.constructionQueue && t.constructionQueue.length > 0) activeCount += t.constructionQueue.length;
     }
   }
 

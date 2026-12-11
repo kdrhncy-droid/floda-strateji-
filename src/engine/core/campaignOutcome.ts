@@ -16,14 +16,16 @@ export function evaluateCampaignOutcome(
     activeWars?: ActiveWar[];
   }
 ): CampaignOutcome {
-  const all = Object.values(territories);
-  if (all.length === 0) return null;
+  let totalCount = 0;
   let ownedCount = 0;
   let occupiedPlayerHomelandCount = 0;
-  for (let i = 0; i < all.length; i++) {
-    const t = all[i];
+  for (const id in territories) {
+    const t = territories[id];
+    if (!t) continue;
+    totalCount++;
     if (t.ownerId === playerNationId) {
       ownedCount++;
+      if (dismissedVictoryBanner) return null;
     } else if (
       t.isOccupied &&
       (t.occupiedFromId ?? t.coreOwnerId) === playerNationId
@@ -31,6 +33,7 @@ export function evaluateCampaignOutcome(
       occupiedPlayerHomelandCount++;
     }
   }
+  if (totalCount === 0) return null;
   if (ownedCount === 0) {
     const hasActivePlayerWar = Boolean(
       options?.activeWars?.some(
@@ -49,7 +52,7 @@ export function evaluateCampaignOutcome(
     }
     return 'DEFEAT';
   }
-  if (!dismissedVictoryBanner && ownedCount >= Math.ceil(all.length * 0.45)) {
+  if (!dismissedVictoryBanner && ownedCount >= Math.ceil(totalCount * 0.45)) {
     return 'VICTORY';
   }
   return null;

@@ -67,6 +67,13 @@ import {
   SpecialtyProductionId,
 } from '../engine/empireAndArmyActions';
 import { PeaceConferenceRequest } from '../engine/diplomacyAndWarActions';
+import type {
+  SandboxCustomResourceMode,
+  SandboxCustomResourceType,
+  SandboxDiplomacyOverride,
+  SandboxPaintMode,
+  SandboxResourcePreset,
+} from '../engine/sandboxEngine';
 
 export interface GameStoreState {
   screenState: GameScreenState;
@@ -214,6 +221,11 @@ export interface GameStoreState {
     companyId: string,
     customTroops?: number
   ) => void;
+  hireForeignNationMercenary: (
+    territoryId: string,
+    sellerNationId: string,
+    customTroops?: number
+  ) => void;
   recruitOrAssignGeneral: (generalId: string) => void;
   upgradeBuilding: (territoryId: string, building: BuildingType) => void;
   investSpecialtyProduction: (
@@ -282,6 +294,7 @@ export interface GameStoreState {
   ) => void;
   launchNuclearStrike: (territoryId: string) => void;
   updateTaxRate: (newRate: number) => void;
+  updateMilitaryFactoryShare: (share: number) => void;
   updateBudget: (key: keyof Nation['budget'], value: number) => void;
   centralBankIntervention: () => void;
   issueWarBonds: () => void;
@@ -353,6 +366,39 @@ export interface GameStoreState {
   retaliateStraitBlock: (straitId: string) => void;
   confirmPendingStraitTransit: () => void;
   dismissPendingStraitTransit: () => void;
+
+  sandboxEnabled: boolean;
+  isSpectatorMode: boolean;
+  showSandboxModal: boolean;
+  sandboxPaintMode: SandboxPaintMode;
+  sandboxTargetNationId: string | null;
+  setSandboxEnabled: (enabled: boolean) => void;
+  setSpectatorMode: (enabled: boolean) => void;
+  setShowSandboxModal: (open: boolean) => void;
+  setSandboxPaintMode: (mode: SandboxPaintMode) => void;
+  setSandboxTargetNationId: (nationId: string | null) => void;
+  exploreTerritory: (territoryId: string) => void;
+  colonizeTerritory: (territoryId: string) => void;
+  sandboxPaintTerritory: (territoryId: string) => boolean;
+  sandboxSwitchPlayerNation: (targetNationId: string) => void;
+  sandboxInjectResources: (
+    targetNationId: string,
+    preset: SandboxResourcePreset
+  ) => void;
+  sandboxApplyCustomResource: (params: {
+    targetNationId?: string;
+    territoryId?: string | null;
+    resourceType: SandboxCustomResourceType;
+    mode: SandboxCustomResourceMode;
+    amount: number;
+  }) => void;
+  sandboxInstantCompleteQueues: (targetNationId: string) => void;
+  sandboxRevealAllWorld: () => void;
+  sandboxDiplomacyOverride: (
+    actorNationId: string,
+    targetNationId: string,
+    override: SandboxDiplomacyOverride
+  ) => void;
 }
 
 export type GameStoreSlice<T> = StateCreator<GameStoreState, [], [], T>;

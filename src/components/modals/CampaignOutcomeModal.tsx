@@ -242,7 +242,7 @@ export const CampaignOutcomeModal: React.FC<CampaignOutcomeModalProps> = ({
               }`}
             >
               <RotateCcw className="w-4 h-4" />
-              <span>Yeni Sefer Başlat</span>
+              <span>Yeni Oyun</span>
             </button>
 
             <button

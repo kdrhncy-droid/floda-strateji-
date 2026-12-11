@@ -19,6 +19,7 @@ import {
   computeSmartCoreLoopAlerts,
   type SmartCoreLoopAlert,
 } from '../../engine/gameplayFeelAndAlerts';
+import type { NationPowerRankingEntry } from '../../engine/worldRankings';
 import { sound } from '../../utils/soundEngine';
 
 export interface SmartCoreLoopStripProps {
@@ -31,6 +32,7 @@ export interface SmartCoreLoopStripProps {
   wars: ActiveWar[];
   gameMode: GameModeId;
   tick: number;
+  worldRankings?: NationPowerRankingEntry[];
   onOpenWarModal: (warId: string) => void;
   onOpenTechTree: () => void;
   onSetActiveTab: (tab: BottomDrawerTab) => void;
@@ -47,6 +49,7 @@ export const SmartCoreLoopStrip: React.FC<SmartCoreLoopStripProps> = ({
   wars,
   gameMode,
   tick,
+  worldRankings,
   onOpenWarModal,
   onOpenTechTree,
   onSetActiveTab,
@@ -66,6 +69,7 @@ export const SmartCoreLoopStrip: React.FC<SmartCoreLoopStripProps> = ({
       gameMode,
       tick,
       dismissedIds,
+      precomputedRankings: worldRankings,
     });
   }, [
     visible,
@@ -78,6 +82,7 @@ export const SmartCoreLoopStrip: React.FC<SmartCoreLoopStripProps> = ({
     gameMode,
     tick,
     dismissedIds,
+    worldRankings,
   ]);
 
   if (!visible || alerts.length === 0) return null;

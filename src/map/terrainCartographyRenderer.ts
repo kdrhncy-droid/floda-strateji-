@@ -10,6 +10,7 @@ import {
 import {
   BuiltTerrainReliefCanvases,
   buildHighResTerrainRelief,
+  buildHighResTerrainReliefAsync,
 } from './terrainMountainRenderer';
 import {
   getOrBuildWorldLandMaskCanvas,
@@ -187,14 +188,48 @@ export const WORLD_RIVERS: readonly WorldRiverDef[] = [
 ];
 
 let activeMapColorTheme: MapColorThemeOption = 'CLASSIC_AOH3';
+const mapColorThemeListeners = new Set<() => void>();
 
-export function setActiveMapColorTheme(theme: MapColorThemeOption | undefined): void {
-  activeMapColorTheme = theme || 'CLASSIC_AOH3';
+export function normalizeMapColorTheme(
+  theme: MapColorThemeOption | string | undefined
+): MapColorThemeOption {
+  if (
+    theme === 'VIBRANT_SOVEREIGN' ||
+    theme === 'HISTORICAL_PARCHMENT' ||
+    theme === 'IMPERIAL_DARK' ||
+    theme === 'CLASSIC_AOH3'
+  ) {
+    return theme;
+  }
+  return 'CLASSIC_AOH3';
+}
+
+export function setActiveMapColorTheme(
+  theme: MapColorThemeOption | string | undefined
+): void {
+  const next = normalizeMapColorTheme(theme);
+  if (activeMapColorTheme === next) return;
+  activeMapColorTheme = next;
+  mapColorThemeListeners.forEach((cb) => cb());
 }
 
 export function getActiveMapColorTheme(): MapColorThemeOption {
   return activeMapColorTheme;
 }
+
+export function isDetailedTerrainModeActive(): boolean {
+  return false;
+}
+
+export function subscribeMapColorThemeChange(cb: () => void): () => void {
+  mapColorThemeListeners.add(cb);
+  return () => {
+    mapColorThemeListeners.delete(cb);
+  };
+}
+
+const MAX_HARMONIZED_COLOR_CACHE = 4096;
+const harmonizedPoliticalColorCache = new Map<string, string>();
 
 /**
  * Gently harmonizes raw RGB political hex colors into the active map color theme
@@ -215,6 +250,13 @@ export function harmonizePoliticalColor(
           .join('')
       : clean;
   if (full.length !== 6) return hex;
+
+  const theme = normalizeMapColorTheme(themeOverride || activeMapColorTheme);
+  const bfKey = Math.round(provinceBrightnessFactor * 1000);
+  const cacheKey = `${theme}|${full}|${bfKey}`;
+  const cached = harmonizedPoliticalColorCache.get(cacheKey);
+  if (cached) return cached;
+
   const num = Number.parseInt(full, 16);
   if (!Number.isFinite(num)) return hex;
 
@@ -222,7 +264,6 @@ export function harmonizePoliticalColor(
   let g = (num >> 8) & 255;
   let b = num & 255;
 
-  const theme = themeOverride || activeMapColorTheme;
   const lum = 0.299 * r + 0.587 * g + 0.114 * b;
   const maxCh = Math.max(r, g, b);
 
@@ -268,7 +309,12 @@ export function harmonizePoliticalColor(
   b = (b * (1 - desat) + warmB * desat) * provinceBrightnessFactor * darkLift;
 
   const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
-  return `rgb(${clamp(r)}, ${clamp(g)}, ${clamp(b)})`;
+  const result = `rgb(${clamp(r)}, ${clamp(g)}, ${clamp(b)})`;
+  if (harmonizedPoliticalColorCache.size >= MAX_HARMONIZED_COLOR_CACHE) {
+    harmonizedPoliticalColorCache.clear();
+  }
+  harmonizedPoliticalColorCache.set(cacheKey, result);
+  return result;
 }
 
 /**
@@ -318,15 +364,40 @@ export function computeLuminousBorderGlowColor(
  * continents show dramatic sculpted mountain depth while close-up province
  * views stay bright, airy, and readable.
  */
+/**
+ * Pure zoom-adaptive biome translucency blend so physical mountains, forests,
+ * deserts, and snow caps shine smoothly through country colors without province seams.
+ */
+export function getBiomeOverlayOpacityForZoom(
+  mapMode: MapMode,
+  zoomK: number
+): number {
+  const isDetailed = isDetailedTerrainModeActive();
+  if (mapMode === 'TERRAIN') return 0.56;
+  if (mapMode !== 'POLITICAL') return isDetailed ? 0.1 : 0.04;
+  const zoomBoost = Math.min(1, Math.max(0, (zoomK - 1.2) / 3.0));
+  if (isDetailed) {
+    return Number((0.21 + zoomBoost * 0.06).toFixed(3));
+  }
+  return Number((0.06 + zoomBoost * 0.03).toFixed(3));
+}
+
 export function getReliefMultiplyOpacityForZoom(
   mapMode: MapMode,
   zoomK: number
 ): number {
+  const isDetailed = isDetailedTerrainModeActive();
   const base =
-    mapMode === 'TERRAIN' ? 0.78 : mapMode === 'POLITICAL' ? 0.56 : 0.34;
+    mapMode === 'TERRAIN'
+      ? 0.8
+      : mapMode === 'POLITICAL'
+      ? isDetailed
+        ? 0.68
+        : 0.48
+      : 0.32;
   if (zoomK <= 2.6) return base;
   const fadeT = Math.min(1, (zoomK - 2.6) / 3.8);
-  const closeMult = mapMode === 'TERRAIN' ? 0.72 : 0.48;
+  const closeMult = mapMode === 'TERRAIN' ? 0.72 : isDetailed ? 0.64 : 0.46;
   return Number((base * (1 - fadeT * (1 - closeMult))).toFixed(3));
 }
 
@@ -385,6 +456,16 @@ export function computeReliefShadeSample(lon: number, lat: number): {
 }
 
 let cachedRelief: BuiltTerrainReliefCanvases | null = null;
+let reliefUpgradeSeq = 0;
+let pendingHighResKey: string | null = null;
+const reliefUpgradeListeners = new Set<() => void>();
+
+export function subscribeTerrainReliefUpgrade(cb: () => void): () => void {
+  reliefUpgradeListeners.add(cb);
+  return () => {
+    reliefUpgradeListeners.delete(cb);
+  };
+}
 
 function getOrBuildTerrainRelief(
   dimsKey: string,
@@ -393,16 +474,50 @@ function getOrBuildTerrainRelief(
 ): BuiltTerrainReliefCanvases | null {
   if (typeof document === 'undefined') return null;
   const wantMasked = Boolean(paths);
+  const upgradeKey = `${dimsKey}:${wantMasked ? 'masked' : 'raw'}`;
+
   if (
     cachedRelief &&
     cachedRelief.key === dimsKey &&
     (!wantMasked || cachedRelief.landMasked)
   ) {
+    if (!cachedRelief.isHighRes && pendingHighResKey !== upgradeKey) {
+      pendingHighResKey = upgradeKey;
+      const mySeq = ++reliefUpgradeSeq;
+      buildHighResTerrainReliefAsync({
+        dimsKey,
+        projection,
+        paths,
+        isCancelled: () => mySeq !== reliefUpgradeSeq,
+        onComplete: (highRes) => {
+          cachedRelief = highRes;
+          pendingHighResKey = null;
+          reliefUpgradeListeners.forEach((fn) => fn());
+        },
+      });
+    }
     return cachedRelief;
   }
-  const built = buildHighResTerrainRelief(dimsKey, projection, paths);
-  if (built) cachedRelief = built;
-  return built;
+
+  // Instant 640x320 preview (<18ms) followed by non-blocking 1600x800 idle upgrade
+  const preview = buildHighResTerrainRelief(dimsKey, projection, paths);
+  if (preview) {
+    cachedRelief = preview;
+    pendingHighResKey = upgradeKey;
+    const mySeq = ++reliefUpgradeSeq;
+    buildHighResTerrainReliefAsync({
+      dimsKey,
+      projection,
+      paths,
+      isCancelled: () => mySeq !== reliefUpgradeSeq,
+      onComplete: (highRes) => {
+        cachedRelief = highRes;
+        pendingHighResKey = null;
+        reliefUpgradeListeners.forEach((fn) => fn());
+      },
+    });
+  }
+  return preview;
 }
 
 /**
@@ -425,8 +540,10 @@ export function renderTopographicReliefOverlay(params: {
 
   const isTerrainMode = mapMode === 'TERRAIN';
   const isPolitical = mapMode === 'POLITICAL';
+  const isDetailed = isDetailedTerrainModeActive();
+  const biomeAlpha = getBiomeOverlayOpacityForZoom(mapMode, zoomK);
   const multAlpha = getReliefMultiplyOpacityForZoom(mapMode, zoomK);
-  const hiAlpha = isTerrainMode ? 0.72 : isPolitical ? 0.6 : 0.28;
+  const hiAlpha = isTerrainMode ? 0.52 : isPolitical ? (isDetailed ? 0.28 : 0.22) : 0.18;
 
   ctx.save();
   if (!skipClip && !relief.landMasked && landUnionPath) {
@@ -434,7 +551,21 @@ export function renderTopographicReliefOverlay(params: {
   }
   ctx.imageSmoothingEnabled = true;
 
-  // 1. Multiply pass: sculpted mountain crevices, foothills, rolling elevation & warm parchment fiber
+  // 0. Physical biome translucency pass (mountains, forests, deserts, tundra & snow ridges
+  //    showing smoothly right through country colors with zero internal province seam artifacts)
+  if (biomeAlpha > 0.01 && relief.biomeCanvas) {
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = biomeAlpha;
+    ctx.drawImage(
+      relief.biomeCanvas,
+      relief.minX,
+      relief.minY,
+      relief.spanW,
+      relief.spanH
+    );
+  }
+
+  // 1. Multiply pass: sculpted mountain crevices, foothills, rolling elevation & warm atlas fiber
   ctx.globalCompositeOperation = 'multiply';
   ctx.globalAlpha = multAlpha;
   ctx.drawImage(

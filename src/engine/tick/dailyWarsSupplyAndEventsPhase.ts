@@ -138,7 +138,7 @@ export function runDailyWarsSupplyAndEventsPhase(ctx: TickContext): void {
 
     // Check for 100/100 Enemy Victory against the Player -> Trigger AoH3 Enemy Peace Dictate Modal!
     // Covers BOTH wars where the player is the primary war leader AND coalition wars where the player has lost all homeland provinces!
-    if (!input.activeEnemyPeaceDictate && !ctx.triggeredEnemyPeaceDictate) {
+    if (ctx.nextNations[playerNationId] && !input.activeEnemyPeaceDictate && !ctx.triggeredEnemyPeaceDictate) {
       const playerOwnsAny = livingOwners.has(playerNationId);
       const playerTotalDefeatWar = ctx.nextWars.find((w) => {
         const playerOnAttackerSide =
@@ -337,6 +337,7 @@ export function runDailyWarsSupplyAndEventsPhase(ctx: TickContext): void {
       latestPlayer.stability < 80);
 
   if (
+    Boolean(latestPlayer) &&
     !ctx.triggeredSuccession &&
     settings.crisisFrequencyDays > 0 &&
     nextTick > 0 &&

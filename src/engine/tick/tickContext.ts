@@ -64,6 +64,7 @@ export interface GameTickInput {
   speed: SpeedLevel;
   gameMode: GameModeId;
   playerNationId: string;
+  spectatorMode?: boolean;
   humanNationIds?: string[];
   nations: Record<string, Nation>;
   territories: Record<string, Territory>;
@@ -330,13 +331,16 @@ export function createTickContext(input: GameTickInput): TickContext {
   const nextHour = isSubDayMode ? ((totalHours % 24) + 24) % 24 : prevHour;
   const nextTick = dayWrapped ? input.tick + 1 : input.tick;
 
-  const humanNationIds = Array.from(
-    new Set(
-      [input.playerNationId, ...(input.humanNationIds ?? [])].filter(
-        (id): id is string => Boolean(id)
-      )
-    )
-  );
+  const isSpectator = Boolean(input.spectatorMode || input.playerNationId === '__SPECTATOR__');
+  const humanNationIds = isSpectator
+    ? []
+    : Array.from(
+        new Set(
+          [input.playerNationId, ...(input.humanNationIds ?? [])].filter(
+            (id): id is string => Boolean(id)
+          )
+        )
+      );
   const humanNationIdSet = new Set(humanNationIds);
 
   const ctx: TickContext = {

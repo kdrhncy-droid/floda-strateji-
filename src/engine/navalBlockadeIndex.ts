@@ -64,6 +64,71 @@ function collectWarParticipants(wars: ActiveWar[]): Set<string> {
   return ids;
 }
 
+interface CachedCoastalGrid {
+  sampleIds: string[];
+  sampleCentroids: Array<[number, number] | undefined>;
+  sampleCoastal: Array<boolean | undefined>;
+  buckets: Map<number, string[]>;
+}
+
+let cachedCoastalGrid: CachedCoastalGrid | null = null;
+
+const numericCellKey = (cx: number, cy: number): number =>
+  (cx + 180) * 512 + (cy + 90);
+
+function getCachedCoastalGrid(
+  territories: Record<string, Territory>
+): Map<number, string[]> {
+  if (cachedCoastalGrid) {
+    const { sampleIds, sampleCentroids, sampleCoastal } = cachedCoastalGrid;
+    let matches = sampleIds.length > 0;
+    for (let i = 0; i < sampleIds.length; i++) {
+      const t = territories[sampleIds[i]];
+      if (
+        !t ||
+        t.centroid !== sampleCentroids[i] ||
+        t.isCoastal !== sampleCoastal[i]
+      ) {
+        matches = false;
+        break;
+      }
+    }
+    if (matches) {
+      return cachedCoastalGrid.buckets;
+    }
+  }
+
+  const buckets = new Map<number, string[]>();
+  const allIds: string[] = [];
+  for (const id in territories) {
+    allIds.push(id);
+    const t = territories[id];
+    if (!t || !t.centroid) continue;
+    if (!isTerritoryCoastal(t)) continue;
+    const cx = Math.floor(t.centroid[0] / BUCKET_STEP_DEG);
+    const cy = Math.floor(t.centroid[1] / BUCKET_STEP_DEG);
+    const key = numericCellKey(cx, cy);
+    const list = buckets.get(key);
+    if (list) list.push(id);
+    else buckets.set(key, [id]);
+  }
+
+  if (allIds.length > 0) {
+    const sampleIds = [
+      allIds[0],
+      allIds[allIds.length >> 1],
+      allIds[allIds.length - 1],
+    ];
+    cachedCoastalGrid = {
+      sampleIds,
+      sampleCentroids: sampleIds.map((id) => territories[id]?.centroid),
+      sampleCoastal: sampleIds.map((id) => territories[id]?.isCoastal),
+      buckets,
+    };
+  }
+  return buckets;
+}
+
 /**
  * `computeNavalFleetBlockadedTerritoryIds` ile aynı sonucu, uzamsal indeks ve
  * savaş filtresiyle üretir.
@@ -79,7 +144,7 @@ export function computeBlockadesWithIndex(
   }
 
   const warParticipants = collectWarParticipants(wars);
-  let index: CoastalIndex | null = null;
+  let coastalBuckets: Map<number, string[]> | null = null;
 
   for (let f = 0; f < navalFleets.length; f++) {
     const fleet = navalFleets[f];
@@ -92,7 +157,7 @@ export function computeBlockadesWithIndex(
     const radius = stats.blockadeRadiusDeg;
     if (!(radius > 0)) continue;
 
-    if (!index) index = buildCoastalIndex(territories);
+    if (!coastalBuckets) coastalBuckets = getCachedCoastalGrid(territories);
 
     const [fleetLon, fleetLat] = fleet.coords;
     const minLonCell = Math.floor((fleetLon - radius) / BUCKET_STEP_DEG);
@@ -103,13 +168,13 @@ export function computeBlockadesWithIndex(
 
     for (let cx = minLonCell; cx <= maxLonCell; cx++) {
       for (let cy = minLatCell; cy <= maxLatCell; cy++) {
-        const items = index.buckets.get(`${cx}:${cy}`);
+        const items = coastalBuckets.get(numericCellKey(cx, cy));
         if (!items) continue;
         for (let i = 0; i < items.length; i++) {
-          const terr = items[i];
-          if (!terr || terr.ownerId === fleet.ownerId) continue;
-          const dLon = fleetLon - terr.centroid![0];
-          const dLat = fleetLat - terr.centroid![1];
+          const terr = territories[items[i]];
+          if (!terr || terr.ownerId === fleet.ownerId || !terr.centroid) continue;
+          const dLon = fleetLon - terr.centroid[0];
+          const dLat = fleetLat - terr.centroid[1];
           const distSq = dLon * dLon + dLat * dLat;
           if (distSq > radiusSq) continue;
           if (!isAtWar(wars, fleet.ownerId, terr.ownerId)) continue;

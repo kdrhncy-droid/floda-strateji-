@@ -36,8 +36,8 @@ test('Ottoman era flag variants use distinct period palettes and motifs', () => 
   assert.ok(selim.fills.includes('#F6C945'), '1512/1520 flag must include the gold three-crescent motif');
   for (const year of [1512, 1520]) {
     const era = FORMABLE_CIVILIZATIONS.find((civ) => civ.id === `civ_ottoman_${year}`);
-    assert.equal(era?.newFlagCode, 'OT1');
-    assert.equal(era?.newColor, '#087A42');
+    assert.equal(era?.newFlagCode, 'OS3');
+    assert.equal(era?.newColor, '#A5000D');
   }
   assert.deepEqual(flag1600.rects, ['#087A42']);
   assert.deepEqual(flag1700.rects, ['#C8102E']);

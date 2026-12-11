@@ -47,7 +47,7 @@ export function useCampaignRuntimeLoops({
   inspectedNationIdRef,
   onSetActiveTab,
 }: UseCampaignRuntimeLoopsParams) {
-  const { isAutoSaving, autoSaveVerified } = useVerifiedAutosave({
+  const { isAutoSaving, autoSaveVerified, saveSplashMode, saveSplashLabel } = useVerifiedAutosave({
     screenState: state.screenState,
     tick: state.tick,
     intervalDays: state.settings.autoSaveIntervalDays,
@@ -105,5 +105,5 @@ export function useCampaignRuntimeLoops({
     ),
   });
 
-  return { isAutoSaving, autoSaveVerified };
+  return { isAutoSaving, autoSaveVerified, saveSplashMode, saveSplashLabel };
 }

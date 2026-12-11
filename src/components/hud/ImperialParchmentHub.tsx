@@ -17,7 +17,11 @@ import {
 import { ADVISOR_SLOTS, getAdvisorSlotTitle } from '../../engine/courtAdvisorsEngine';
 import type { NationEconomyBreakdown } from '../../engine/simulationEngine';
 import { calculateNavyModernizationCost } from '../../engine/navalFleetEngine';
-import { evaluateCivilizationFormation, listFormableCivilizationsFor } from '../../engine/actions/formableCivilizations';
+import {
+  canQuickPassFormableCheck,
+  evaluateCivilizationFormation,
+  listFormableCivilizationsFor,
+} from '../../engine/actions/formableCivilizations';
 import { OFFER_KIND_LABEL } from '../../engine/diplomaticOfferPreview';
 import type { detectThreatenedPlayerSupplyChokepoint } from '../../engine/supplyLineEngine';
 import {
@@ -314,9 +318,8 @@ export function buildImperialParchmentAlerts(
     seenIncidents.add(key);
     const dismissedAt = dismissedIncidents[key];
     if (dismissedAt !== undefined && event.tick <= dismissedAt + 60) continue;
-    const rel = Object.values(relations).find(r =>
-      (r.nationA === playerNationId && r.nationB === actor.id) ||
-      (r.nationB === playerNationId && r.nationA === actor.id));
+    const relKeyA = playerNationId < actor.id ? `${playerNationId}_${actor.id}` : `${actor.id}_${playerNationId}`;
+    const rel = relations[relKeyA] || relations[`${playerNationId}_${actor.id}`] || relations[`${actor.id}_${playerNationId}`];
     const deltaText = typeof incident.relationDelta === 'number'
       ? `Son olay: ${incident.relationDelta > 0 ? '+' : ''}${incident.relationDelta} ilişki. `
       : '';
@@ -430,20 +433,12 @@ export function buildImperialParchmentAlerts(
     });
   }
 
-  const readyFormables = listFormableCivilizationsFor(
-    playerNationId,
-    gameMode
-  ).filter((civ) => {
-    const evalRes = evaluateCivilizationFormation({
-      civ,
-      nation: playerNation,
-      nations,
-      territories,
-      wars,
-      gameMode,
-    });
-    return evalRes.ok;
-  });
+  const isAtPeace = !wars.some((w) => w.attackers.includes(playerNationId) || w.defenders.includes(playerNationId));
+  const readyFormables = listFormableCivilizationsFor(playerNationId, gameMode).filter(
+    (civ) =>
+      canQuickPassFormableCheck({ civ, nation: playerNation, territories, ownedProvinceCount: playerEconomy.territoryCount, isAtPeace }) &&
+      evaluateCivilizationFormation({ civ, nation: playerNation, nations, territories, wars, gameMode }).ok
+  );
   if (readyFormables.length > 0) {
     const topFormable = readyFormables[0];
     items.push({

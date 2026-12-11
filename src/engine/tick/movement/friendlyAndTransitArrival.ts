@@ -431,6 +431,58 @@ export function handleAlliedFriendlyArrival(
     return;
   }
 
+  if (target.isUnclaimed || target.ownerId === 'UNCLAIMED') {
+    let stationedTerr = stationArmyInTerritory(
+      target,
+      mv.ownerId,
+      mv.troops,
+      arrivalUnits,
+      {
+        mergeIntoExisting: true,
+        donorNationId: mv.donorNationId,
+        techMultiplierOverride: mv.techMultiplierOverride,
+        modernizedTierOverride: mv.modernizedTierOverride,
+      }
+    );
+    if (stationedTerr.isUnexplored && !stationedTerr.explorationProgress) {
+      stationedTerr = {
+        ...stationedTerr,
+        explorationProgress: {
+          nationId: mv.ownerId,
+          progressDays: 0,
+          totalDays: 14,
+          expeditionTroops: mv.troops,
+        },
+      };
+      if (mv.ownerId === playerNationId) {
+        ctx.toasts.push(
+          `Ordunuz (${(mv.troops / 1000).toFixed(1)}B) ${target.name} bölgesine ulaştı ve Keşif Seferine başladı (14 gün)!`
+        );
+      }
+    } else if (!stationedTerr.isUnexplored && !stationedTerr.colonizationProgress) {
+      stationedTerr = {
+        ...stationedTerr,
+        colonizationProgress: {
+          nationId: mv.ownerId,
+          progressDays: 0,
+          totalDays: 20,
+          expeditionTroops: mv.troops,
+        },
+      };
+      if (mv.ownerId === playerNationId) {
+        ctx.toasts.push(
+          `Ordunuz (${(mv.troops / 1000).toFixed(1)}B) sahipsiz ${target.name} bölgesinde Koloni İskânına başladı (20 gün)!`
+        );
+      }
+    } else if (mv.ownerId === playerNationId) {
+      ctx.toasts.push(
+        `Ordunuz (${(mv.troops / 1000).toFixed(1)}B) ${target.name} sınır bölgesinde konuşlandı.`
+      );
+    }
+    ctx.writeTerritory(target.id, stationedTerr);
+    return;
+  }
+
   if (mv.ownerId !== playerNationId) {
     // AI allies never stay parked in the player's (or another ally's) territory when no battle or siege is active there
     const returnedTo = ctx.returnAttackerTroopsHome({

@@ -484,16 +484,19 @@ export interface PostPeaceAssimilationPrompt {
 }
 
 export interface EnemyPeaceDictateOffer {
-  id: string;
-  warId: string;
-  warName: string;
-  winnerNationId: string;
-  annexedTerritoryIds: string[];
-  annexedTerritoryNames: string[];
-  goldReparations: number;
-  vassalizePlayer: boolean;
-  playerRemainingProvincesAfter: number;
-  createdTick: number;
+  id: string; warId: string; warName: string; winnerNationId: string;
+  annexedTerritoryIds: string[]; annexedTerritoryNames: string[];
+  goldReparations: number; vassalizePlayer: boolean;
+  playerRemainingProvincesAfter: number; createdTick: number;
+  isCoalitionLiberation?: boolean; liberatedNationNames?: string[];
+}
+
+export interface TerritoryExplorationOrder {
+  nationId: string; progressDays: number; totalDays: number; expeditionTroops?: number;
+}
+
+export interface TerritoryColonizationOrder {
+  nationId: string; progressDays: number; totalDays: number; expeditionTroops: number;
 }
 
 export interface StationedArmy {
@@ -571,6 +574,14 @@ export interface Territory {
   ownerId: string;
   coreOwnerId: string;
   isCapital?: boolean;
+  /** Unclaimed frontier province available for colonization ("Sahipsiz Toprak") */
+  isUnclaimed?: boolean;
+  /** Terra Incognita veiled province requiring an exploration expedition ("Keşfedilmemiş Toprak") */
+  isUnexplored?: boolean;
+  /** Active army/expedition exploration order */
+  explorationProgress?: TerritoryExplorationOrder | null;
+  /** Active colonial settlement order */
+  colonizationProgress?: TerritoryColonizationOrder | null;
   /**
    * Tier-3 admin unit (ilçe / sancak) added in the expanded map.
    * Undefined/false keeps legacy save compatibility.
@@ -952,6 +963,10 @@ export interface Nation extends NationStrategyFields {
   advisors?: Partial<Record<AdvisorSlotId, CourtAdvisor>>;
   /** AoH3 Council: National Battle Tactics doctrine */
   battleTacticId?: BattleDoctrineId;
+  /** Last game tick a nation leased mercenaries to a given buyer nation (anti-spam cooldown) */
+  lastMercenarySaleTickByBuyer?: Record<string, number>;
+  /** Last game tick an AI nation hired wartime mercenaries */
+  lastAiMercenaryTick?: number;
   isEliminated: boolean;
 }
 
@@ -1214,22 +1229,9 @@ export interface RecruitFeedbackEvent {
   timestamp: number;
 }
 
-export type BottomDrawerTab =
-  | 'NONE'
-  | 'TERRITORY'
-  | 'CONSTRUCTION'
-  | 'ECONOMY'
-  | 'DIPLOMACY'
-  | 'GOVERNMENT'
-  | 'MILITARY';
+export type BottomDrawerTab = 'NONE' | 'TERRITORY' | 'CONSTRUCTION' | 'ECONOMY' | 'DIPLOMACY' | 'GOVERNMENT' | 'MILITARY';
 
-export type TacticalFormationId =
-  | 'HILAL_TURAN'
-  | 'FLANK_PENETRATION'
-  | 'ARTILLERY_PREP'
-  | 'IRON_PORCUPINE'
-  | 'ALL_OUT_CHARGE'
-  | 'BALANCED_LINE';
+export type TacticalFormationId = 'HILAL_TURAN' | 'FLANK_PENETRATION' | 'ARTILLERY_PREP' | 'IRON_PORCUPINE' | 'ALL_OUT_CHARGE' | 'BALANCED_LINE';
 
 export interface TacticalFormationCard {
   id: TacticalFormationId;

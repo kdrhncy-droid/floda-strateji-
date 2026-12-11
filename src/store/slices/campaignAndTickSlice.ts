@@ -2,6 +2,7 @@ import {
   AnnualNewspaperEdition,
   BottomDrawerTab,
   DiplomaticRelation,
+  GameModeId,
   GameScreenState,
   Nation,
   SpeedLevel,
@@ -24,6 +25,7 @@ import {
 import {
   buildWorldBundleAsync,
   getOrBuildWorldBundleSync,
+  hasCachedWorldBundle,
   seedWorldBundleCache,
 } from '../../workers/worldWorkerClient';
 import {
@@ -66,6 +68,7 @@ const initialNavalFleets = generateStartingNavalFleets(
   'EMPIRES_1440'
 );
 let scenarioSelectRequestSeq = 0;
+let pendingScenarioMode: GameModeId | null = null;
 
 type CampaignAndTickSliceKeys =
   | 'screenState'
@@ -182,7 +185,7 @@ function buildTickInputFromStoreState(
     hoursStep,
     speed: s.speed,
     gameMode: s.gameMode,
-    playerNationId: s.playerNationId,
+    playerNationId: s.isSpectatorMode ? '__SPECTATOR__' : s.playerNationId,
     nations: s.nations,
     territories: s.territories,
     relations: s.relations,
@@ -194,12 +197,13 @@ function buildTickInputFromStoreState(
     navalBattles: s.navalBattles,
     newsEvents: s.newsEvents,
     settings: s.settings,
-    aiCommanderEnabled: s.aiCommanderEnabled,
+    aiCommanderEnabled: s.isSpectatorMode ? false : s.aiCommanderEnabled,
     aiCommanderStance: s.aiCommanderStance,
     aiCommanderScope: s.aiCommanderScope,
-    activeIncomingOffer: s.incomingDiplomaticOffer,
-    activeIncomingOffers: s.incomingDiplomaticOffers,
-    activeEnemyPeaceDictate: s.pendingEnemyPeaceDictate,
+    ...(s.isSpectatorMode ? { spectatorMode: true, humanNationIds: [] } : {}),
+    activeIncomingOffer: s.isSpectatorMode ? null : s.incomingDiplomaticOffer,
+    activeIncomingOffers: s.isSpectatorMode ? [] : s.incomingDiplomaticOffers,
+    activeEnemyPeaceDictate: s.isSpectatorMode ? null : s.pendingEnemyPeaceDictate,
     diplomaticEnvoys: s.diplomaticEnvoys,
     warJustifications: s.warJustifications,
     previousAnnualNewspaper: s.latestAnnualNewspaper,
@@ -223,7 +227,7 @@ function commitTickOutputToStore(
   // sonraki tick'ler "sessiz" geçtiğinde zafer ekranı hiç açılmıyordu.
   // evaluateCampaignOutcome 3.153 eyaleti tarar (~0,1 ms), bu yüzden atlamaya gerek yok.
   const outcome =
-    hasPendingDictate
+    hasPendingDictate || s.isSpectatorMode
       ? null
       : evaluateCampaignOutcome(
           out.territories,
@@ -306,23 +310,12 @@ function commitTickOutputToStore(
           })(),
         }
       : {}),
-    ...(out.warAnnouncements && out.warAnnouncements.length > 0
-      ? { activeWarAnnouncement: out.warAnnouncements[0] }
-      : {}),
-    ...(out.shouldPause || outcome ? { speed: 0 as SpeedLevel } : {}),
-    ...(outcome
-      ? {
-          campaignOutcome: outcome,
-          screenState: 'VICTORY_SUMMARY' as GameScreenState,
-        }
-      : {}),
-    ...(out.triggeredTacticalBattle
-      ? { activeTacticalBattle: out.triggeredTacticalBattle }
-      : {}),
-    ...(out.triggeredCrisis ? { activeCrisis: out.triggeredCrisis } : {}),
-    ...(out.triggeredSuccession
-      ? { activeSuccession: out.triggeredSuccession }
-      : {}),
+    ...(!s.isSpectatorMode && out.warAnnouncements && out.warAnnouncements.length > 0 ? { activeWarAnnouncement: out.warAnnouncements[0] } : {}),
+    ...((!s.isSpectatorMode && out.shouldPause) || outcome ? { speed: 0 as SpeedLevel } : {}),
+    ...(outcome ? { campaignOutcome: outcome, screenState: 'VICTORY_SUMMARY' as GameScreenState } : {}),
+    ...(!s.isSpectatorMode && out.triggeredTacticalBattle ? { activeTacticalBattle: out.triggeredTacticalBattle } : {}),
+    ...(!s.isSpectatorMode && out.triggeredCrisis ? { activeCrisis: out.triggeredCrisis } : {}),
+    ...(!s.isSpectatorMode && out.triggeredSuccession ? { activeSuccession: out.triggeredSuccession } : {}),
     ...(() => {
       const activeUnread = s.unreadAnnualNewspapers.filter(
         (ed) => ed.expiresAtTick === undefined || out.nextTick < ed.expiresAtTick
@@ -339,6 +332,7 @@ function commitTickOutputToStore(
         expiresAtTick: out.nextTick + 75, // ~2.5 months expiry if unopened
       };
       const shouldAutoOpen =
+        !s.isSpectatorMode &&
         (s.settings.autoOpenAnnualNewspaper ?? false) &&
         !out.triggeredCrisis &&
         !out.triggeredSuccession &&
@@ -375,6 +369,7 @@ function commitTickOutputToStore(
       ? { postPeaceAssimilationPrompt: out.postPeaceAssimilationPrompt }
       : {}),
     ...(() => {
+      if (!out.toasts || out.toasts.length === 0) return {};
       const picked = selectImportantTickToast({
         toasts: out.toasts,
         currentToast: s.toastMessage,
@@ -637,72 +632,45 @@ export const createCampaignAndTickSlice: GameStoreSlice<
 
   selectScenarioMode: (nextMode) => {
     scenarioSelectRequestSeq += 1;
+    pendingScenarioMode = null;
     resetSimulationWorker();
     const bundle = getOrBuildWorldBundleSync(nextMode);
     const { playerNationId } = get();
-    const nextNationId = bundle.nations[playerNationId] ? playerNationId : '792';
+    const nextNationId = bundle.nations[playerNationId] ? playerNationId : (bundle.nations['792'] ? '792' : Object.keys(bundle.nations)[0]);
     set({
-      gameMode: nextMode,
-      features: bundle.features,
-      nations: bundle.nations,
-      territories: bundle.territories,
-      relations: bundle.relations,
-      playerNationId: nextNationId,
-      selectedTerritoryId: nextNationId,
-      seaArmies: [],
-      navalFleets: generateStartingNavalFleets(
-        bundle.nations,
-        bundle.territories,
-        nextMode
-      ),
-      navalBattles: [],
-      selectedSeaArmyId: null,
-      selectedNavalFleetId: null,
-      mapHighlightTerritoryIds: [],
-      mapHighlightLabel: null,
-      seaArmyOrderSourceId: null,
-      navalFleetOrderSourceId: null,
-      activeNavalBlockadeAlert: null,
-      activeSupplyOverflowAlert: null,
-      activeEnemyWarJustificationAlert: null,
-      campaignOutcome: null,
-      dismissedVictoryBanner: false,
+      gameMode: nextMode, features: bundle.features, nations: bundle.nations,
+      territories: bundle.territories, relations: bundle.relations,
+      playerNationId: nextNationId, selectedTerritoryId: nextNationId,
+      seaArmies: [], navalFleets: generateStartingNavalFleets(bundle.nations, bundle.territories, nextMode),
+      navalBattles: [], selectedSeaArmyId: null, selectedNavalFleetId: null,
+      mapHighlightTerritoryIds: [], mapHighlightLabel: null,
+      seaArmyOrderSourceId: null, navalFleetOrderSourceId: null,
+      activeNavalBlockadeAlert: null, activeSupplyOverflowAlert: null,
+      activeEnemyWarJustificationAlert: null, campaignOutcome: null, dismissedVictoryBanner: false,
     });
   },
 
   selectScenarioModeAsync: async (nextMode) => {
     const reqSeq = ++scenarioSelectRequestSeq;
-    const bundle = await buildWorldBundleAsync(nextMode);
-    if (reqSeq !== scenarioSelectRequestSeq) return;
+    pendingScenarioMode = nextMode;
+    set({ gameMode: nextMode });
+    let bundle;
+    try { bundle = await buildWorldBundleAsync(nextMode); } catch { bundle = getOrBuildWorldBundleSync(nextMode); }
+    if (reqSeq !== scenarioSelectRequestSeq || get().screenState !== 'TITLE_MENU') return;
+    pendingScenarioMode = null;
     resetSimulationWorker();
     const { playerNationId } = get();
-    const nextNationId = bundle.nations[playerNationId] ? playerNationId : '792';
+    const nextNationId = bundle.nations[playerNationId] ? playerNationId : (bundle.nations['792'] ? '792' : Object.keys(bundle.nations)[0]);
     set({
-      gameMode: nextMode,
-      features: bundle.features,
-      nations: bundle.nations,
-      territories: bundle.territories,
-      relations: bundle.relations,
-      playerNationId: nextNationId,
-      selectedTerritoryId: nextNationId,
-      seaArmies: [],
-      navalFleets: generateStartingNavalFleets(
-        bundle.nations,
-        bundle.territories,
-        nextMode
-      ),
-      navalBattles: [],
-      selectedSeaArmyId: null,
-      selectedNavalFleetId: null,
-      mapHighlightTerritoryIds: [],
-      mapHighlightLabel: null,
-      seaArmyOrderSourceId: null,
-      navalFleetOrderSourceId: null,
-      activeNavalBlockadeAlert: null,
-      activeSupplyOverflowAlert: null,
-      activeEnemyWarJustificationAlert: null,
-      campaignOutcome: null,
-      dismissedVictoryBanner: false,
+      gameMode: nextMode, features: bundle.features, nations: bundle.nations,
+      territories: bundle.territories, relations: bundle.relations,
+      playerNationId: nextNationId, selectedTerritoryId: nextNationId,
+      seaArmies: [], navalFleets: generateStartingNavalFleets(bundle.nations, bundle.territories, nextMode),
+      navalBattles: [], selectedSeaArmyId: null, selectedNavalFleetId: null,
+      mapHighlightTerritoryIds: [], mapHighlightLabel: null,
+      seaArmyOrderSourceId: null, navalFleetOrderSourceId: null,
+      activeNavalBlockadeAlert: null, activeSupplyOverflowAlert: null,
+      activeEnemyWarJustificationAlert: null, campaignOutcome: null, dismissedVictoryBanner: false,
     });
   },
 
@@ -713,23 +681,35 @@ export const createCampaignAndTickSlice: GameStoreSlice<
     set({ playerNationId: nationId, selectedTerritoryId: nationId }),
 
   startNewGame: () => {
-    const { gameMode, playerNationId, campaignDifficulty } = get();
+    const startReqSeq = ++scenarioSelectRequestSeq;
+    const { gameMode: storeMode, playerNationId, campaignDifficulty } = get();
+    const gameMode = pendingScenarioMode ?? storeMode;
+    pendingScenarioMode = null;
     const resolvedDifficulty = normalizeCampaignDifficulty(campaignDifficulty);
     resetSimulationWorker();
-    const bundle = getOrBuildWorldBundleSync(gameMode);
-    const freshSeed = generateWorldSeed();
-    const validPlayerId = bundle.nations[playerNationId] ? playerNationId : '792';
-    const { nations: difficultyAdjustedNations } = applyCampaignDifficultyToWorld({
-      nations: bundle.nations,
-      territories: bundle.territories,
-      playerNationId: validPlayerId,
-      gameMode,
-      difficulty: resolvedDifficulty,
-    });
-    const starterCmds = getCommandersForMode(gameMode)
-      .slice(0, 2)
-      .map((c) => c.id);
-    const currentPlayerNation = difficultyAdjustedNations[validPlayerId];
+
+    const commitBundleToNewCampaign = (
+      bundle: ReturnType<typeof getOrBuildWorldBundleSync>
+    ) => {
+      if (startReqSeq !== scenarioSelectRequestSeq) return;
+      const latestPlayerId = get().playerNationId || playerNationId;
+      const freshSeed = generateWorldSeed();
+      const validPlayerId = bundle.nations[latestPlayerId]
+        ? latestPlayerId
+        : bundle.nations['792']
+        ? '792'
+        : Object.keys(bundle.nations)[0];
+      const { nations: difficultyAdjustedNations } = applyCampaignDifficultyToWorld({
+        nations: bundle.nations,
+        territories: bundle.territories,
+        playerNationId: validPlayerId,
+        gameMode,
+        difficulty: resolvedDifficulty,
+      });
+      const starterCmds = getCommandersForMode(gameMode)
+        .slice(0, 2)
+        .map((c) => c.id);
+      const currentPlayerNation = difficultyAdjustedNations[validPlayerId];
     const finalGeneralIds =
       currentPlayerNation.recruitedGeneralIds &&
       currentPlayerNation.recruitedGeneralIds.length > 0
@@ -799,6 +779,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
     }
 
     set({
+      gameMode,
       features: bundle.features,
       nations: nextNations,
       territories: bundle.territories,
@@ -886,6 +867,21 @@ export const createCampaignAndTickSlice: GameStoreSlice<
         },
       ],
     });
+    };
+
+    if (!hasCachedWorldBundle(gameMode) && typeof Worker !== 'undefined') {
+      set({ toastMessage: 'Senaryo haritası hazırlanıyor...' });
+      void buildWorldBundleAsync(gameMode)
+        .then((asyncBundle) => {
+          commitBundleToNewCampaign(asyncBundle);
+        })
+        .catch(() => {
+          commitBundleToNewCampaign(getOrBuildWorldBundleSync(gameMode));
+        });
+      return;
+    }
+
+    commitBundleToNewCampaign(getOrBuildWorldBundleSync(gameMode));
   },
 
   getLiveTimelapseSnapshot: () => {
@@ -1117,11 +1113,12 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       set({ ...emptySel, selectedTerritoryId: null, armyOrderSourceId: null, activeTab: 'NONE' });
       return;
     }
+    if (get().screenState === 'PLAYING' && get().sandboxPaintTerritory(territoryId)) return;
     sound.playSelectTerritory();
     set((s) => {
       const clickedTerr = s.territories[territoryId];
-      if (s.screenState === 'TITLE_MENU' && clickedTerr?.ownerId && s.nations[clickedTerr.ownerId]) {
-        return { ...emptySel, playerNationId: clickedTerr.ownerId, selectedTerritoryId: territoryId, activeTab: 'NONE' };
+      if ((s.screenState === 'TITLE_MENU' || s.isSpectatorMode) && clickedTerr?.ownerId && s.nations[clickedTerr.ownerId]) {
+        return { ...emptySel, playerNationId: clickedTerr.ownerId, sandboxTargetNationId: clickedTerr.ownerId, selectedTerritoryId: territoryId, activeTab: 'NONE' };
       }
       const isOwnedByPlayer = Boolean(clickedTerr && clickedTerr.ownerId === s.playerNationId && !clickedTerr.isOccupied);
       const keepActiveTab = s.activeTab === 'TERRITORY' || ((s.activeTab === 'MILITARY' || s.activeTab === 'ECONOMY') && isOwnedByPlayer);

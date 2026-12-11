@@ -27,6 +27,9 @@ import {
 import { evaluateAiVsAiPeaceSettlement } from './aiPeaceSettlements';
 import { AiTurnResult, seededShuffle } from './aiSharedUtils';
 import { computeNavalBlockadedTerritoryIds } from '../core/combatAndNavalCalc';
+import { invalidateDiplomaticPactCache, invalidateTerritoryQuotaCache } from '../diplomacy/diplomaticQuotas';
+
+const EMPTY_STRING_SET: ReadonlySet<string> = new Set<string>();
 
 export interface AiWorldIndex {
   ownedByNation: Map<string, Territory[]>;
@@ -59,7 +62,8 @@ export function buildAiWorldIndex(params: {
   const lostCoreOwners = new Set<string>();
   const coreHoldersByOwner = new Map<string, Set<string>>();
 
-  for (const t of Object.values(territories)) {
+  for (const tid in territories) {
+    const t = territories[tid];
     if (!t) continue;
     totalTroopsByNation.set(
       t.ownerId,
@@ -107,7 +111,8 @@ export function buildAiWorldIndex(params: {
   }
 
   const alliedNationSet = new Set<string>();
-  for (const rel of Object.values(relations)) {
+  for (const rk in relations) {
+    const rel = relations[rk];
     if (!rel) continue;
     if (rel.isAllied || rel.allianceType) {
       alliedNationSet.add(rel.nationA);
@@ -271,57 +276,37 @@ export function evaluateSimultaneousAiTurnBatch(params: {
   const activeJustifications = [...warJustifications];
   const livingAiCount = index.livingAiIds.length;
 
-  const ensureNationsCloned = () => {
-    if (!nationsCloned) {
-      activeNations = { ...activeNations };
-      nationsCloned = true;
-    }
-  };
-  const ensureTerrsCloned = () => {
-    if (!terrsCloned) {
-      activeTerrs = { ...activeTerrs };
-      terrsCloned = true;
-    }
-  };
-  const ensureRelationsCloned = () => {
-    if (!relationsCloned) {
-      activeRelations = { ...activeRelations };
-      relationsCloned = true;
-    }
-  };
-  const ensureWarsCloned = () => {
-    if (!warsCloned) {
-      activeWars = [...activeWars];
-      warsCloned = true;
-    }
-  };
+  const ensureNationsCloned = () => { if (!nationsCloned) { activeNations = { ...activeNations }; nationsCloned = true; } };
+  const ensureTerrsCloned = () => { if (!terrsCloned) { activeTerrs = { ...activeTerrs }; terrsCloned = true; } };
+  const ensureRelationsCloned = () => { if (!relationsCloned) { activeRelations = { ...activeRelations }; relationsCloned = true; } };
+  const ensureWarsCloned = () => { if (!warsCloned) { activeWars = [...activeWars]; warsCloned = true; } };
 
   const applyNationPatch = (updated?: Record<string, Nation>) => {
     if (!updated) return;
     ensureNationsCloned();
-    for (const k of Object.keys(updated)) {
-      if (updated[k] !== activeNations[k]) {
-        activeNations[k] = updated[k];
-      }
-    }
+    for (const k of Object.keys(updated)) { if (updated[k] !== activeNations[k]) activeNations[k] = updated[k]; }
   };
   const applyTerrPatch = (updated?: Record<string, Territory>) => {
     if (!updated) return;
     ensureTerrsCloned();
-    for (const k of Object.keys(updated)) {
-      if (updated[k] !== activeTerrs[k]) {
-        activeTerrs[k] = updated[k];
-      }
-    }
+    for (const k of Object.keys(updated)) { if (updated[k] !== activeTerrs[k]) activeTerrs[k] = updated[k]; }
   };
   const applyRelationPatch = (updated?: Record<string, DiplomaticRelation>) => {
     if (!updated) return;
     ensureRelationsCloned();
+    let pactFlagsChanged = false;
     for (const k of Object.keys(updated)) {
-      if (updated[k] !== activeRelations[k]) {
-        activeRelations[k] = updated[k];
+      const prev = activeRelations[k];
+      const next = updated[k];
+      if (next !== prev) {
+        if (!prev || prev.isAllied !== next.isAllied || prev.allianceType !== next.allianceType ||
+            prev.hasTradeAgreement !== next.hasTradeAgreement || prev.hasNonAggression !== next.hasNonAggression) {
+          pactFlagsChanged = true;
+        }
+        activeRelations[k] = next;
       }
     }
+    if (pactFlagsChanged) invalidateDiplomaticPactCache(activeRelations);
   };
   const recordTurnOutputs = (res: AiTurnResult) => {
     if (res.newsItem) result.newsItems.push(res.newsItem);
@@ -428,6 +413,7 @@ export function evaluateSimultaneousAiTurnBatch(params: {
             for (const d of w.defenders) index.warParticipantSet.add(d);
           }
           if (peaceResult.updatedTerritories) {
+            invalidateTerritoryQuotaCache(activeTerrs);
             index.ownedByNation.clear();
             for (const t of Object.values(activeTerrs)) {
               if (!t || t.isOccupied) continue;
@@ -475,6 +461,8 @@ export function evaluateSimultaneousAiTurnBatch(params: {
         wars: activeWars,
         tick: nextTick,
         gameMode,
+        ownedProvinceCount: ownedProvinces.length,
+        isAtPeace: true,
       });
       if (formableStep.formed) {
         applyNationPatch(formableStep.updatedNations);
@@ -503,6 +491,7 @@ export function evaluateSimultaneousAiTurnBatch(params: {
       actorInAnyWar,
       precomputedBlockadedIds: batchBlockadedPortIds,
       precomputedTotalActiveTroops: index.totalTroopsByNation.get(actorId) || 0,
+      territoryPatchOnly: true,
     });
     actorNation = domesticStep.actorNation;
     applyNationPatch(domesticStep.updatedNations);
@@ -522,6 +511,7 @@ export function evaluateSimultaneousAiTurnBatch(params: {
         nextTick,
         actorPersonality,
         actorInAnyWar,
+        territoryPatchOnly: true,
       });
       if (maneuverResult) {
         applyNationPatch(maneuverResult.updatedNations);
@@ -593,7 +583,8 @@ export function evaluateSimultaneousAiTurnBatch(params: {
         worldSeed,
         aiAggressiveness,
         precomputedTotalTroopsByNation: index.totalTroopsByNation,
-        precomputedCoreHoldersForActor: index.coreHoldersByOwner.get(actorId),
+        precomputedCoreHoldersForActor: index.coreHoldersByOwner.get(actorId) ?? EMPTY_STRING_SET,
+        relationPatchOnly: true,
       });
       if (diploStep.updatedNation) {
         applyNationPatch({ [actorId]: diploStep.updatedNation });

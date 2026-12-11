@@ -1,10 +1,6 @@
 import React, { useMemo, useState } from "react";
 import {
-  ActiveWar,
-  GameModeId,
-  Nation,
-  Territory,
-  UnitType,
+  ActiveWar, DiplomaticRelation, GameModeId, Nation, Territory, UnitType,
 } from "../../../types/game";
 import {
   isAtWar,
@@ -43,11 +39,14 @@ import { AoH3GlyphSvg } from "../../illustrations/AoH3Illustrations";
 import { UnitEraArtworkThumb } from "../UnitEraArtworkThumb";
 import { BatchMobilizationCard } from "./BatchMobilizationCard";
 import { BulkRecruitAndTemplatesPanel } from "./BulkRecruitAndTemplatesPanel";
+import { ForeignMercenaryOffersList } from "./ForeignMercenaryOffersList";
 
 export interface RecruitMercenarySectionProps {
   playerNation: Nation;
   playerEconomy: NationEconomyBreakdown;
   territories?: Record<string, Territory>;
+  nations?: Record<string, Nation>;
+  relations?: Record<string, DiplomaticRelation>;
   wars?: ActiveWar[];
   tick?: number;
   gameMode: GameModeId;
@@ -73,11 +72,8 @@ export interface RecruitMercenarySectionProps {
     spawnTerritoryId?: string,
     customUnitCounts?: BatchCustomUnitCounts
   ) => void;
-  onHireMercenary?: (
-    territoryId: string,
-    companyId: string,
-    customTroops?: number
-  ) => void;
+  onHireMercenary?: (territoryId: string, companyId: string, customTroops?: number) => void;
+  onHireForeignMercenary?: (territoryId: string, sellerNationId: string, customTroops?: number) => void;
   onModernizeNationalArmy: () => void;
 }
 
@@ -91,8 +87,10 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
   playerNation,
   playerEconomy,
   territories = {},
+  nations = {},
+  relations = {},
   wars = [],
-  tick: _tick = 0,
+  tick = 0,
   gameMode,
   ownedProvinces,
   activeRecruitCity,
@@ -105,6 +103,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
   onRecruitUnit,
   onBatchRecruitUnits,
   onHireMercenary,
+  onHireForeignMercenary,
   onModernizeNationalArmy,
 }) => {
   const [recruitmentTab, setRecruitmentTab] = useState<
@@ -415,6 +414,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
               setRecruitCityId={setRecruitCityId}
               unitOptions={unitGroups}
               onRecruitUnit={onRecruitUnit}
+              onBatchRecruitUnits={onBatchRecruitUnits}
               onSwitchToBulkMode={() => setRecruitmentTab("BULK")}
             />
           ) : recruitmentTab === "REGULAR" ? (
@@ -810,6 +810,14 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                   );
                 })}
               </div>
+
+              {onHireForeignMercenary && (
+                <ForeignMercenaryOffersList
+                  playerNation={playerNation} nations={nations} territories={territories} relations={relations}
+                  wars={wars} gameMode={gameMode} tick={tick} activeRecruitCity={activeRecruitCity}
+                  requestedTroops={Math.max(500, customMercTroops)} onHireForeignMercenary={onHireForeignMercenary}
+                />
+              )}
             </div>
           )}
 

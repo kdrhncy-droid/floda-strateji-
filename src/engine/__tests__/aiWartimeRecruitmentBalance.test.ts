@@ -278,8 +278,9 @@ test('Weekly AI economy tick: wartime AI with open credit borrows instead of fre
     },
   ];
 
+  // AI_BROKE maps to staggered weekly bucket 6 (tick 5 23:00 -> tick 6 00:00)
   const tickOut = computeGameTick({
-    tick: 6,
+    tick: 5,
     hour: 23,
     speed: 4,
     gameMode: 'EMPIRES_1440',
@@ -353,11 +354,11 @@ test('Weekly AI economy tick allows bankrupt wartime AI treasury to drop to 0 (n
     },
   ];
 
-  // Advance from day 6 (23:00) -> day 7 (00:00) so weekly AI economy + daily recruitmentQueue run
+  // Advance from day 5 (23:00) -> day 6 (00:00) so AI_BROKE's weekly bucket (6) + daily recruitmentQueue run
   const tickOut = computeGameTick({
-    tick: 6,
+    tick: 5,
     hour: 23,
-    speed: 4, // triggers full day wrap to tick 7
+    speed: 4, // triggers full day wrap to tick 6
     gameMode: 'EMPIRES_1440',
     campaignDifficulty: 'LEGENDARY',
     playerNationId: 'PLR',

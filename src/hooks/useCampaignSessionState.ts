@@ -178,9 +178,9 @@ export function useCampaignSessionState({
     [playerNation, territories]
   );
 
-  // Weekly-throttled world power rank (avoids sorting all 77 nations & 3,095 provinces 10x/sec at 5x speed)
+  // Weekly-throttled world power rankings (shared by TopHudBar rank badge and SmartCoreLoopStrip)
   const rankWeekBucket = Math.floor(tick / 7);
-  const playerWorldRank = useMemo(() => {
+  const { worldRankings, playerWorldRank } = useMemo(() => {
     const s = useGameStore.getState();
     const list = computeWorldPowerRankings(
       s.nations,
@@ -190,9 +190,9 @@ export function useCampaignSessionState({
       'SCORE'
     );
     const idx = list.findIndex((r) => r.nation.id === playerNation.id);
-    return idx >= 0 ? idx + 1 : 1;
+    return { worldRankings: list, playerWorldRank: idx >= 0 ? idx + 1 : 1 };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rankWeekBucket, gameMode, playerNation.id, wars.length, screenState]);
+  }, [rankWeekBucket, gameMode, playerNation.id, screenState]);
 
   const unreadNewsCount = useMemo(
     () => countUnreadNewsEvents(newsEvents, lastSeenNewsId),
@@ -320,10 +320,12 @@ export function useCampaignSessionState({
     tick,
   ]);
 
+  const parchmentTickBucket = Math.floor(tick / 3);
   const parchmentAlertSummary = useMemo(() => {
     if (screenState !== 'PLAYING') {
       return { items: [], totalCount: 0, urgentCount: 0, hasUrgent: false };
     }
+    const s = useGameStore.getState();
     const mergedOffers =
       incomingDiplomaticOffers.length > 0
         ? incomingDiplomaticOffers
@@ -334,9 +336,9 @@ export function useCampaignSessionState({
       playerNation,
       playerNationId,
       playerEconomy,
-      nations,
-      territories,
-      relations,
+      nations: s.nations,
+      territories: s.territories,
+      relations: s.relations,
       wars,
       navalFleets,
       gameMode,
@@ -351,18 +353,14 @@ export function useCampaignSessionState({
       newsEvents,
       dismissedIncidents,
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     screenState,
-    playerNation,
+    parchmentTickBucket,
     playerNationId,
-    playerEconomy,
-    nations,
-    territories,
-    relations,
-    wars,
-    navalFleets,
+    wars.length,
+    navalFleets.length,
     gameMode,
-    tick,
     supplyLineThreat,
     activeNavalBlockadeAlert,
     activeSupplyOverflowAlert,
@@ -371,7 +369,7 @@ export function useCampaignSessionState({
     incomingDiplomaticOffer,
     warJustifications,
     postPeaceAssimilationPrompt,
-    newsEvents,
+    newsEvents.length,
     dismissedIncidents,
   ]);
 
@@ -383,6 +381,7 @@ export function useCampaignSessionState({
     playerNation,
     playerEconomy,
     playerManpowerCap,
+    worldRankings,
     playerWorldRank,
     unreadNewsCount,
     selectedTerritory,

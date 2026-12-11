@@ -53,20 +53,19 @@ import {
 
 import { REBELLIONS_ENABLED } from '../ai/rebellionEngine';
 
-/**
- * Weekly (every 7 days) macro AI & world maintenance phase:
- * - AI treasury, upkeep, strait tolls, capped research, manpower, war exhaustion & investments
- * - Provincial unrest drift & rebellions
- * - Supply limit, encirclement & seasonal weather attrition
- * - Bi-weekly (every 14 days) dead alliance pruning & anti-hegemon coalitions
- */
+function getNationWeeklyBucket(nationId: string): number {
+  let hash = 0;
+  for (let i = 0; i < nationId.length; i++) hash = (hash * 31 + nationId.charCodeAt(i)) >>> 0;
+  return hash % 7;
+}
+
+/** Staggered 7-day macro AI & world maintenance phase (spreads AI & weekly sub-passes across dayBucket 0..6). */
 export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
   const { nextTick, gameMode, playerNationId } = ctx;
-  if (nextTick % 7 !== 0) return;
+  if (nextTick <= 0) return;
+  const dayBucket = ((nextTick % 7) + 7) % 7;
 
   const allTerrsList = Object.values(ctx.nextTerritories);
-  const liveStraits = evaluateActiveStraits(ctx.nextTerritories, ctx.nextWars);
-  // Precompute province lists, garrisons, strait tolls, and active war counts in single linear passes
   const aiGarrisonByOwner: Record<string, number> = {};
   const aiAllHeldByOwner: Record<string, Territory[]> = {};
   const aiOwnedByOwner: Record<string, Territory[]> = {};
@@ -74,74 +73,47 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
   const aiPalaceLevelsByOwner: Record<string, number> = {};
   for (const t of allTerrsList) {
     if (!t) continue;
-    let heldList = aiAllHeldByOwner[t.ownerId];
-    if (!heldList) {
-      heldList = [];
-      aiAllHeldByOwner[t.ownerId] = heldList;
-    }
-    heldList.push(t);
+    (aiAllHeldByOwner[t.ownerId] ??= []).push(t);
     if (t.stationedArmies && t.stationedArmies.length > 0) {
       for (const st of t.stationedArmies) {
         if (st && st.ownerId && st.troops > 0) {
-          aiGarrisonByOwner[st.ownerId] =
-            (aiGarrisonByOwner[st.ownerId] || 0) + st.troops;
+          aiGarrisonByOwner[st.ownerId] = (aiGarrisonByOwner[st.ownerId] || 0) + st.troops;
         }
       }
     }
-    // v1.7.0 Ülkesiz isyan: insurgent-held provinces pay nothing and their militia is NOT the sovereign's army
     if (t.rebelHeld) continue;
-    aiGarrisonByOwner[t.ownerId] =
-      (aiGarrisonByOwner[t.ownerId] || 0) + (t.garrison || 0);
-    // Wartime-occupied provinces do NOT grant AI economy, province count, or manpower before peace!
+    aiGarrisonByOwner[t.ownerId] = (aiGarrisonByOwner[t.ownerId] || 0) + (t.garrison || 0);
     if (!t.isOccupied) {
-      let list = aiOwnedByOwner[t.ownerId];
-      if (!list) {
-        list = [];
-        aiOwnedByOwner[t.ownerId] = list;
-      }
-      list.push(t);
+      (aiOwnedByOwner[t.ownerId] ??= []).push(t);
       aiCourthouseDiscountByOwner[t.ownerId] =
-        (aiCourthouseDiscountByOwner[t.ownerId] || 0) +
-        Math.min(0.6, (t.buildings?.courthouse || 0) * 0.12);
+        (aiCourthouseDiscountByOwner[t.ownerId] || 0) + Math.min(0.6, (t.buildings?.courthouse || 0) * 0.12);
       aiPalaceLevelsByOwner[t.ownerId] =
         (aiPalaceLevelsByOwner[t.ownerId] || 0) + (t.buildings?.capitalPalace || 0);
     }
   }
   for (const mv of ctx.nextMovements) {
-    if (mv && mv.ownerId && mv.troops > 0) {
-      aiGarrisonByOwner[mv.ownerId] =
-        (aiGarrisonByOwner[mv.ownerId] || 0) + mv.troops;
-    }
+    if (mv && mv.ownerId && mv.troops > 0) aiGarrisonByOwner[mv.ownerId] = (aiGarrisonByOwner[mv.ownerId] || 0) + mv.troops;
   }
   for (const fleet of ctx.nextSeaArmies) {
-    if (fleet && fleet.ownerId && fleet.troops > 0) {
-      aiGarrisonByOwner[fleet.ownerId] =
-        (aiGarrisonByOwner[fleet.ownerId] || 0) + fleet.troops;
-    }
+    if (fleet && fleet.ownerId && fleet.troops > 0) aiGarrisonByOwner[fleet.ownerId] = (aiGarrisonByOwner[fleet.ownerId] || 0) + fleet.troops;
   }
-  const weeklyBlockadedPortIds = computeNavalBlockadedTerritoryIds(
-    ctx.nextTerritories,
-    ctx.nextWars,
-    ctx.nextSeaArmies
-  );
+  const weeklyBlockadedPortIds =
+    ctx.nextWars.length > 0 && ctx.nextSeaArmies.length > 0
+      ? computeNavalBlockadedTerritoryIds(ctx.nextTerritories, ctx.nextWars, ctx.nextSeaArmies)
+      : new Set<string>();
 
   const weeklyStraitTollsByOwner: Record<string, number> = {};
-  for (const st of liveStraits) {
-    for (const [ownerId, share] of Object.entries(st.ownerTollShares)) {
-      weeklyStraitTollsByOwner[ownerId] =
-        (weeklyStraitTollsByOwner[ownerId] || 0) + share * 4;
+  if (dayBucket === 0) {
+    for (const st of evaluateActiveStraits(ctx.nextTerritories, ctx.nextWars)) {
+      for (const [ownerId, share] of Object.entries(st.ownerTollShares)) {
+        weeklyStraitTollsByOwner[ownerId] = (weeklyStraitTollsByOwner[ownerId] || 0) + share * 4;
+      }
     }
   }
 
   const activeWarCountByOwner: Record<string, number> = {};
   for (const w of ctx.nextWars) {
-    const participants = new Set<string>([
-      w.attackerId,
-      w.defenderId,
-      ...w.attackers,
-      ...w.defenders,
-    ]);
-    for (const pId of participants) {
+    for (const pId of new Set<string>([w.attackerId, w.defenderId, ...w.attackers, ...w.defenders])) {
       activeWarCountByOwner[pId] = (activeWarCountByOwner[pId] || 0) + 1;
     }
   }
@@ -167,6 +139,7 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
 
   for (const nId of Object.keys(ctx.nextNations)) {
     if (ctx.humanNationIdSet.has(nId)) continue;
+    if (getNationWeeklyBucket(nId) !== dayBucket) continue;
     const ai = ctx.nextNations[nId];
     if (!ai || ai.isEliminated) continue;
     const aiAdvMods = computeTechAdvantageModifiers(ai);
@@ -415,36 +388,37 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
     ctx.writeNation(nId, aiAfterAdvantages);
   }
 
-  // Weekly AI Permanent National Investments (Capital, Justice Palace, Economy, Academy, Logistics)
-  if (
-    applyAiNationalInvestments(
-      ctx.nextNations,
-      ctx.nextTerritories,
-      playerNationId,
-      aiOwnedByOwner
-    )
-  ) {
-    ctx.nationsCloned = true;
+  // DayBucket 1: Weekly AI Permanent National Investments & Court Advisors/Reforms
+  if (dayBucket === 1) {
+    if (
+      applyAiNationalInvestments(
+        ctx.nextNations,
+        ctx.nextTerritories,
+        playerNationId,
+        aiOwnedByOwner
+      )
+    ) {
+      ctx.nationsCloned = true;
+    }
+
+    if (
+      applyAiAdvisorsAndReforms({
+        nations: ctx.nextNations,
+        wars: ctx.nextWars,
+        playerNationId,
+        humanNationIdSet: ctx.humanNationIdSet,
+        tick: nextTick,
+        gameMode,
+      })
+    ) {
+      ctx.nationsCloned = true;
+    }
   }
 
-  // Weekly AI Court Advisors & State Reforms
-  if (
-    applyAiAdvisorsAndReforms({
-      nations: ctx.nextNations,
-      wars: ctx.nextWars,
-      playerNationId,
-      humanNationIdSet: ctx.humanNationIdSet,
-      tick: nextTick,
-      gameMode,
-    })
-  ) {
-    ctx.nationsCloned = true;
-  }
-
-  // AI Kalkınma Bütçesi: barışta ordu payı düşürülür, ekonomi / bilim / nüfus payı yükseltilir.
-  // Böylece AI hazinesini yalnızca asker basmaya değil, ülkeyi kalkındırmaya da harcar.
+  // AI Kalkınma Bütçesi (staggered with the nation's daily bucket)
   const warNationIds = new Set<string>(Object.keys(activeWarCountByOwner));
   for (const nId of Object.keys(ctx.nextNations).sort()) {
+    if (getNationWeeklyBucket(nId) !== dayBucket) continue;
     const nat = ctx.nextNations[nId];
     if (!nat || nat.isEliminated || ctx.humanNationIdSet.has(nId)) continue;
     const nextBudget = rebalanceAiPeacetimeBudget({
@@ -456,45 +430,50 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
     if (nextBudget) ctx.writeNation(nId, nextBudget);
   }
 
-  // AI Nüfus (İnsan Gücü) Yatırımı — daha önce AI hiç yapmıyordu, yalnızca ordu basıyordu.
-  const aiPopulationInvestments = applyAiPopulationInvestments({
-    nations: ctx.nextNations,
-    territories: ctx.nextTerritories,
-    humanNationIds: ctx.humanNationIdSet,
-    atWarByNation: warNationIds,
-    ownedByOwner: aiOwnedByOwner,
-  });
-  if (aiPopulationInvestments.changed) {
-    ctx.nextNations = aiPopulationInvestments.nations;
-    ctx.nationsCloned = true;
-    ctx.nextTerritories = aiPopulationInvestments.territories;
-    ctx.territoriesCloned = true;
+  // DayBucket 2: AI Nüfus (İnsan Gücü) Yatırımı
+  if (dayBucket === 2) {
+    const aiPopulationInvestments = applyAiPopulationInvestments({
+      nations: ctx.nextNations,
+      territories: ctx.nextTerritories,
+      humanNationIds: ctx.humanNationIdSet,
+      atWarByNation: warNationIds,
+      ownedByOwner: aiOwnedByOwner,
+    });
+    if (aiPopulationInvestments.changed) {
+      ctx.nextNations = aiPopulationInvestments.nations;
+      ctx.nationsCloned = true;
+      ctx.nextTerritories = aiPopulationInvestments.territories;
+      ctx.territoriesCloned = true;
+    }
   }
 
-  // AI Haftalık Eyalet Ekonomisi Yatırımı — oyuncunun toplu ekonomi kalkınmasıyla AI rekabetini korur.
-  const aiEconomyInvestments = applyAiProvinceEconomyInvestments({
-    nations: ctx.nextNations,
-    territories: ctx.nextTerritories,
-    humanNationIds: ctx.humanNationIdSet,
-    atWarByNation: warNationIds,
-    ownedByOwner: aiOwnedByOwner,
-  });
-  if (aiEconomyInvestments.changed) {
-    ctx.nextNations = aiEconomyInvestments.nations;
-    ctx.nationsCloned = true;
-    ctx.nextTerritories = aiEconomyInvestments.territories;
-    ctx.territoriesCloned = true;
+  // DayBucket 4: AI Haftalık Eyalet Ekonomisi Yatırımı & AI Ordu Birleştirme
+  if (dayBucket === 4) {
+    const aiEconomyInvestments = applyAiProvinceEconomyInvestments({
+      nations: ctx.nextNations,
+      territories: ctx.nextTerritories,
+      humanNationIds: ctx.humanNationIdSet,
+      atWarByNation: warNationIds,
+      ownedByOwner: aiOwnedByOwner,
+    });
+    if (aiEconomyInvestments.changed) {
+      ctx.nextNations = aiEconomyInvestments.nations;
+      ctx.nationsCloned = true;
+      ctx.nextTerritories = aiEconomyInvestments.territories;
+      ctx.territoriesCloned = true;
+    }
+
+    const battleIds = new Set(ctx.nextBattles.map((battle) => battle.territoryId));
+    for (const territory of Object.values(ctx.nextTerritories)) {
+      if (ctx.humanNationIdSet.has(territory.ownerId) || territory.rebelHeld || territory.siege ||
+          battleIds.has(territory.id) || !territory.ownArmies || territory.ownArmies.length < 2 ||
+          !territory.ownArmies.every(isSimpleAiStack)) continue;
+      ctx.writeTerritory(territory.id, mergeProvinceArmiesInPlace(territory).updatedTerritory);
+    }
   }
 
-  // Consolidate ordinary AI stacks already stranded together, without touching human,
-  // combat, recovery, donated, or named armies. No soldiers are discarded.
-  const battleIds = new Set(ctx.nextBattles.map((battle) => battle.territoryId));
-  for (const territory of Object.values(ctx.nextTerritories)) {
-    if (ctx.humanNationIdSet.has(territory.ownerId) || territory.rebelHeld || territory.siege ||
-        battleIds.has(territory.id) || !territory.ownArmies || territory.ownArmies.length < 2 ||
-        !territory.ownArmies.every(isSimpleAiStack)) continue;
-    ctx.writeTerritory(territory.id, mergeProvinceArmiesInPlace(territory).updatedTerritory);
-  }
+  // DayBucket 0: Weekly Unrest Drift, Rebellions, Supply/Seasonal Attrition & Strategy Systems
+  if (dayBucket !== 0) return;
 
   // Weekly Unrest Drift & Provincial Rebellions (v1.7.0 Ülkesiz / Barışsız İsyan Sistemi)
   const rebResult = evaluateWeeklyUnrestAndRebellions(
@@ -528,9 +507,6 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
         );
       }
     } else {
-      // v1.7.0: NO old state is resurrected and NO war / truce is touched — the province simply stays
-      // legally the sovereign's while the insurgents hold it. If the capital itself rose up, the court
-      // relocates to the most valuable remaining province.
       const sovereign = ctx.nextNations[ev.ownerId];
       if (sovereign && sovereign.capitalTerritoryId === ev.territoryId) {
         const remaining = Object.values(ctx.nextTerritories)

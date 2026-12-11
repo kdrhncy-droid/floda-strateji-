@@ -22,6 +22,7 @@ import {
   computeTechAdvantageModifiers,
   type NationResearchProfile,
 } from "./researchAndAdvantagesEngine";
+import { computeCivilianIncomeMult } from "./industrialEquipmentEngine";
 import {
   computeCivilizationLegacyModifiers,
   computeNationCrimeProfile,
@@ -447,13 +448,27 @@ export function calculateNationEconomy(
     battles?: ActiveBattle[];
   }
 ): NationEconomyBreakdown {
-  const allHeldTerritories = Object.values(territories).filter(
-    (t) => t && t.ownerId === nation.id
-  );
-  // Wartime-occupied enemy provinces (`isOccupied === true`) NEVER yield domestic tax, production,
-  // trade, research, population, or manpower until permanently annexed in a Peace Treaty!
-  // v1.7.0 Ülkesiz isyan: insurgent-held (`rebelHeld`) provinces yield nothing until retaken.
-  const ownedTerritories = allHeldTerritories.filter((t) => !t.isOccupied && !t.rebelHeld);
+  const allHeldTerritories: Territory[] = [];
+  const ownedTerritories: Territory[] = [];
+  let stationedTroops = 0;
+  let totalUnits: UnitComposition = { infantry: 0, armor: 0, airDrone: 0 };
+  for (const tid in territories) {
+    const t = territories[tid];
+    if (!t) continue;
+    if (t.ownerId === nation.id) {
+      allHeldTerritories.push(t);
+      if (!t.isOccupied && !t.rebelHeld) ownedTerritories.push(t);
+    }
+    const sa = t.stationedArmies;
+    if (sa && sa.length > 0) {
+      for (let i = 0; i < sa.length; i++) {
+        const st = sa[i];
+        if (!st || st.ownerId !== nation.id || st.troops <= 0) continue;
+        stationedTroops += st.troops;
+        if (st.units) totalUnits = addUnitCompositions(totalUnits, st.units);
+      }
+    }
+  }
 
   const ideology = IDEOLOGIES[nation.ideology] || IDEOLOGIES.MONARCHY;
   const riseBonuses = computeCompletedRiseEraBonuses(nation);
@@ -461,7 +476,6 @@ export function calculateNationEconomy(
   let effectiveManpowerPop = 0;
   let totalGarrison = 0;
   let effectiveUpkeepGarrison = 0;
-  let totalUnits: UnitComposition = { infantry: 0, armor: 0, airDrone: 0 };
   let baseProduction = 0;
   let universityOutput = 0;
   let barracksManpower = 0;
@@ -591,23 +605,12 @@ export function calculateNationEconomy(
     }
   }
 
-  let stationedTroops = 0;
-  for (const terr of Object.values(territories)) {
-    if (!terr?.stationedArmies || terr.stationedArmies.length === 0) continue;
-    for (const st of terr.stationedArmies) {
-      if (!st || st.ownerId !== nation.id || st.troops <= 0) continue;
-      stationedTroops += st.troops;
-      if (st.units) {
-        totalUnits = addUnitCompositions(totalUnits, st.units);
-      }
-    }
-  }
+  // stationedTroops & stationed units already collected in the single territory scan above.
 
-  const battleAndSiegeTroops = computeBattleAndSiegeTroops(
-    nation.id,
-    territories,
-    options?.battles
-  );
+  const battleAndSiegeTroops =
+    wars.length === 0 && (!options?.battles || options.battles.length === 0)
+      ? 0
+      : computeBattleAndSiegeTroops(nation.id, territories, options?.battles);
   const totalTroops = totalGarrison + movingTroops + seaTroops + stationedTroops + battleAndSiegeTroops;
   const effectiveUpkeepTroops =
     effectiveUpkeepGarrison + movingTroops + seaTroops + stationedTroops + battleAndSiegeTroops;
@@ -633,7 +636,7 @@ export function calculateNationEconomy(
   const rulerMods = getRulerModifiers(nation);
   const advMods = computeTechAdvantageModifiers(nation);
   const legMods = computeCivilizationLegacyModifiers(nation);
-  const legacyBreakdown = computeNationLegacyBreakdown(nation, territories);
+  const legacyBreakdown = computeNationLegacyBreakdown(nation, allHeldTerritories);
   const diffProfile = getCampaignDifficultyProfile(options?.campaignDifficulty);
   const effectiveTick = options?.tick ?? 0;
   const isPlayerNation = options?.isPlayer ?? true;
@@ -663,7 +666,7 @@ export function calculateNationEconomy(
   if (unlockedTechs.includes('eco_12')) taxTechMult += 0.2;
   if (enactedReforms.includes('ref_free_trade_zones')) taxTechMult += 0.2;
 
-  const crimeProfile = computeNationCrimeProfile(nation, territories);
+  const crimeProfile = computeNationCrimeProfile(nation, allHeldTerritories);
 
   const rawTaxIncome = Math.round(
     (baseProduction + mintTaxBase) *
@@ -698,6 +701,7 @@ export function calculateNationEconomy(
   if (unlockedTechs.includes('sci_12b')) prodMult += 0.15;
 
   const energyProfile = computeNationEnergyProfile(nation, ownedTerritories);
+  const civilianIncomeMult = computeCivilianIncomeMult(nation.militaryFactoryShare);
 
   const rawProductionIncome = Math.round(
     baseProduction *
@@ -707,7 +711,8 @@ export function calculateNationEconomy(
       advMods.taxProductionMult *
       difficultyIncomeMult *
       warEconomyDrag *
-      energyProfile.productionMultiplier
+      energyProfile.productionMultiplier *
+      civilianIncomeMult
   );
   const productionIncome = Math.round(
     rawProductionIncome * crimeProfile.economyMultiplier
@@ -719,13 +724,14 @@ export function calculateNationEconomy(
 
   let tradeAgreementCount = 0;
   let embargoCount = 0;
-  Object.values(relations).forEach((rel) => {
-    if (!rel) return;
+  for (const rk in relations) {
+    const rel = relations[rk];
+    if (!rel) continue;
     if (rel.nationA === nation.id || rel.nationB === nation.id) {
       if (rel.hasTradeAgreement) tradeAgreementCount++;
       if (isNationEmbargoed(rel, nation.id)) embargoCount++;
     }
-  });
+  }
 
   // Normalize tradeHubBonus & shipyardBonus per province + soft cap so spamming 10 ports doesn't give +480% trade in 1 year
   const provDivisor = Math.max(3, effectiveEmpireProvs);
@@ -897,6 +903,7 @@ export function calculateNationEconomy(
   const researchProfile = calculateNationResearchProfile({
     nation,
     territories,
+    pregroupedOwnedTerritories: ownedTerritories,
     gameMode,
     tick: effectiveTick,
     campaignDifficulty: options?.campaignDifficulty,
@@ -1021,9 +1028,11 @@ export function computeNationManpowerCap(
   let totalGranaries = 0;
   let totalManpowerInvested = 0;
   let totalPop = 0;
-  for (const t of Object.values(territories)) {
-    // Wartime-occupied enemy provinces NEVER raise manpower cap before peace; neither do insurgent-held ones!
+  const ownedForCap: Territory[] = [];
+  for (const tid in territories) {
+    const t = territories[tid];
     if (t && t.ownerId === nation.id && !t.isOccupied && !t.rebelHeld) {
+      ownedForCap.push(t);
       const assimEff = getTerritoryAssimilationEfficiency(t, nation.id);
       ownedCount += assimEff * (t.isDenseSubDistrict ? 0.15 : 1);
       totalBarracks += (t.buildings?.barracks || 0) * assimEff;
@@ -1039,7 +1048,6 @@ export function computeNationManpowerCap(
   if (nation.unlockedTechs?.includes('adm_7')) techBonus += 0.25;
   if (nation.unlockedTechs?.includes('mil_12b')) techBonus += 0.2;
   const popCapBonus = Math.min(200_000, Math.round(totalPop * 0.65));
-  const ownedForCap = Object.values(territories).filter((t) => t && t.ownerId === nation.id && !t.isOccupied && !t.rebelHeld);
   const advAcadCap = computeAdvancedBuildingsManpowerCap(ownedForCap, (t) => getTerritoryAssimilationEfficiency(t, nation.id));
   const rawCap =
     ownedCount * 6_500 + totalBarracks * 9_000 + totalHearths * 4_500 +
@@ -1182,19 +1190,7 @@ export function computeNationRegimentStats(
   );
 
   return {
-    currentRegiments,
-    regimentLimit,
-    limitTroops,
-    ownedTerritoryCount,
-    totalPopulation,
-    activeManpower,
-    manpowerCap,
-    territoryRegiments,
-    populationRegiments,
-    manpowerRegiments,
-    infrastructureRegiments,
+    currentRegiments, regimentLimit, limitTroops, ownedTerritoryCount, totalPopulation,
+    activeManpower, manpowerCap, territoryRegiments, populationRegiments, manpowerRegiments, infrastructureRegiments,
   };
 }
-
-
-

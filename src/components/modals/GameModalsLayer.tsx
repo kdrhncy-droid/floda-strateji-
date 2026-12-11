@@ -29,7 +29,6 @@ import { NationEconomyBreakdown } from '../../engine/simulationEngine';
 import { GameSettings } from '../../engine/gameSettings';
 import { WarAnnouncementBanner } from '../hud/WarAnnouncementBanner';
 import { WarMoveConfirmationModal } from './WarMoveConfirmationModal';
-import { StraitTransitConfirmModal } from './StraitTransitConfirmModal';
 import { EnemyPeaceDictateModal } from './EnemyPeaceDictateModal';
 import { useGameStore } from '../../store/useGameStore';
 import { CasusBelliChoiceModal } from './CasusBelliChoiceModal';
@@ -45,7 +44,6 @@ import { LegacyFullscreenModal } from './LegacyFullscreenModal';
 import { FullScreenTechTreeModal } from './FullScreenTechTreeModal';
 import { WorldRankingsModal } from './WorldRankingsModal';
 import { AoH3CouncilModal } from './AoH3CouncilModal';
-import { AiInterventionAndSanctionModal } from './diplomacy/AiInterventionAndSanctionModal';
 
 const CampaignOutcomeModal = lazy(() =>
   import('./CampaignOutcomeModal').then((m) => ({
@@ -426,6 +424,10 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
             onFormCivilization={actions.formCivilization}
             onShowFormableOnMap={onShowFormableOnMap}
             seaArmies={seaArmies}
+            landscapeLayout={settings.inspectedNationLandscapeLayout || 'HALF'}
+            onChangeLandscapeLayout={(layout) =>
+              actions.updateSettings({ inspectedNationLandscapeLayout: layout })
+            }
             toastMessage={toastMessage}
             onDismissToast={onDismissToast}
           />
@@ -546,7 +548,7 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
         />
       )}
 
-      {!showBootSplash && !isTimelapseActive && screenState === 'PLAYING' && (
+      {!showBootSplash && !isTimelapseActive && screenState === 'PLAYING' && activeWarAnnouncement && (
         <WarAnnouncementBanner
           announcement={activeWarAnnouncement}
           playerNationId={playerNationId}
@@ -555,7 +557,7 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
         />
       )}
 
-      {inActiveCampaignView && (
+      {inActiveCampaignView && pendingWarMove && (
         <WarMoveConfirmationModal
           pendingWarMove={pendingWarMove}
           playerNationId={playerNationId}
@@ -570,10 +572,6 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
         />
       )}
 
-      {inActiveCampaignView && (
-        <StraitTransitConfirmModal hidden={isTimelapseActive} />
-      )}
-
       {inActiveCampaignView && pendingEnemyPeaceDictate && (
         <EnemyPeaceDictateModal
           offer={pendingEnemyPeaceDictate}
@@ -584,20 +582,11 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
           onAccept={actions.acceptEnemyPeaceDictate}
         />
       )}
-
-      {inActiveCampaignView && <AiInterventionAndSanctionModal />}
-
-      {inActiveCampaignView && (
-        <PeaceConquestSummaryHost
-          onOpenAssimilation={actions.openPostPeaceAssimilationScreen}
-          onOpenDiplomacy={() => onSetActiveTab('DIPLOMACY')}
-        />
-      )}
     </>
   );
 };
 
-function PeaceConquestSummaryHost({
+export function PeaceConquestSummaryHost({
   onOpenAssimilation,
   onOpenDiplomacy,
 }: {

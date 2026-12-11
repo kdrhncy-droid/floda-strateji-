@@ -55,6 +55,12 @@ export interface NationStrategyFields {
   straitPolicies?: Record<string, StraitPolicyMode>;
   /** Boğaz başına ülke bazlı özel geçiş izinleri (`straitId -> targetNationId -> 'ALLOW' | 'DENY'`) */
   straitNationAccess?: Record<string, Record<string, StraitNationAccessRule>>;
+  /** Askeri sanayi payı (0..100%). Kalan kısım sivil inşaat ve üretime ayrılır. */
+  militaryFactoryShare?: number;
+  /** Hafif askeri teçhizat stoku (piyade tüfeği / zırh / mühimmat) */
+  equipmentLight?: number;
+  /** Ağır askeri teçhizat stoku (topçu / zırhlı / hava aracı) */
+  equipmentHeavy?: number;
 }
 
 /** v1.8.2 — Donanma rotası üzerinde ücretli yabancı boğaz özeti */

@@ -44,9 +44,11 @@ export function computeNationEconomySummary(
   nation: Nation,
   territories: Record<string, Territory>
 ): NationEconomySourcesSummary {
-  const owned = Object.values(territories).filter(
-    (t) => t && t.ownerId === nation.id
-  );
+  const owned: Territory[] = [];
+  for (const tid in territories) {
+    const t = territories[tid];
+    if (t && t.ownerId === nation.id) owned.push(t);
+  }
 
   let currentEconomyValue = 0;
   let techMultSum = 0;
@@ -237,3 +239,33 @@ export function computeNationEconomySummary(
   };
 }
 
+/**
+ * Fast exact totalEconomy calculation for world rankings — skips resource/investment UI arrays & sorts.
+ */
+export function computeNationTotalEconomyFast(
+  nation: Nation,
+  owned: readonly Territory[]
+): number {
+  let effectiveProvs = 0;
+  for (let i = 0; i < owned.length; i++) {
+    const t = owned[i];
+    if (t && t.ownerId === nation.id) effectiveProvs += t.isDenseSubDistrict ? 0.15 : 1;
+  }
+  const effectiveEmpireProvs = Math.max(1, effectiveProvs);
+  const macroAdminScale =
+    effectiveEmpireProvs <= 22 ? 1.0 : Math.max(0.46, Math.pow(22 / effectiveEmpireProvs, 0.36));
+  const legMods = computeCivilizationLegacyModifiers(nation);
+  const nationalEconMult = (legMods.taxMult + legMods.productionMult) * 0.5;
+  const combinedMult = macroAdminScale * nationalEconMult;
+
+  let currentEconomyValue = 0;
+  for (let i = 0; i < owned.length; i++) {
+    const t = owned[i];
+    if (!t || t.ownerId !== nation.id) continue;
+    const dev = calculateProvinceDevelopment(t, nation);
+    const assimEff = getTerritoryAssimilationEfficiency(t, nation.id);
+    const subWeight = t.isDenseSubDistrict ? 0.45 : 1.0;
+    currentEconomyValue += Math.max(8, Math.round(dev.effectiveDailyGdp * assimEff * subWeight * combinedMult));
+  }
+  return Math.round(currentEconomyValue);
+}

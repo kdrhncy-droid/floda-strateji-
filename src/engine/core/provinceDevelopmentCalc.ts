@@ -18,6 +18,50 @@ export interface ProvinceDevelopmentBreakdown {
   totalBuildingLevels: number;
 }
 
+const TECH_INVESTMENT_BONUS: Record<string, number> = {
+  eco_1: 0.12, eco_2: 0.22, eco_2b: 0.12, eco_3: 0.15, eco_4: 0.18,
+  eco_5: 0.2, eco_5b: 0.18, eco_6: 0.22, eco_7: 0.22, eco_8: 0.22,
+  eco_9: 0.24, eco_10: 0.28, eco_11: 0.25, eco_12: 0.28, adm_3b: 0.12,
+  sci_1: 0.08, sci_2: 0.15, sci_4: 0.25, sci_4b: 0.16, sci_5: 0.2,
+  sci_6b: 0.2, sci_7: 0.18, sci_8: 0.2, sci_9: 0.22, sci_10: 0.25, sci_12b: 0.15,
+};
+
+const techMultCache = new WeakMap<
+  ReadonlyArray<string>,
+  { reformsRef: ReadonlyArray<string> | undefined; reformsLen: number; mult: number }
+>();
+
+function getCachedTechInvestmentMult(
+  ownerNation?: Pick<Nation, 'unlockedTechs' | 'enactedReforms' | 'budget'> | null
+): number {
+  const unlockedTechs = ownerNation?.unlockedTechs;
+  const enactedReforms = ownerNation?.enactedReforms;
+  if (!unlockedTechs || unlockedTechs.length === 0) {
+    return enactedReforms && enactedReforms.includes('ref_free_trade_zones') ? 1.12 : 1.0;
+  }
+  const cached = techMultCache.get(unlockedTechs);
+  const reformsLen = enactedReforms ? enactedReforms.length : 0;
+  if (cached && cached.reformsRef === enactedReforms && cached.reformsLen === reformsLen) {
+    return cached.mult;
+  }
+  let techMult = 1.0;
+  const seen = new Set<string>();
+  for (let i = 0; i < unlockedTechs.length; i++) {
+    const id = unlockedTechs[i];
+    const bonus = TECH_INVESTMENT_BONUS[id];
+    if (bonus !== undefined && !seen.has(id)) {
+      seen.add(id);
+      techMult += bonus;
+    }
+  }
+  if (enactedReforms && enactedReforms.includes('ref_free_trade_zones')) {
+    techMult += 0.12;
+  }
+  const mult = Math.round(techMult * 100) / 100;
+  techMultCache.set(unlockedTechs, { reformsRef: enactedReforms, reformsLen, mult });
+  return mult;
+}
+
 /**
  * Calculates a province's Development Score (Gelişim Puanı) and Investment-Driven Resource Output.
  * Crucially, where a player invests (buildings + Economy/Science technologies) scales local resource
@@ -106,44 +150,13 @@ export function calculateProvinceDevelopment(
     rawBuildingMult <= 1.8
       ? rawBuildingMult
       : 1.8 + Math.pow(rawBuildingMult - 1.8, 0.72);
-  const buildingInvestmentMult = Number(temperedBuildingMult.toFixed(2));
+  const buildingInvestmentMult = Math.round(temperedBuildingMult * 100) / 100;
 
-  // National technology & reform investment multiplier
-  const unlockedTechs = ownerNation?.unlockedTechs || [];
-  const enactedReforms = ownerNation?.enactedReforms || [];
-  let techMult = 1.0;
-  if (unlockedTechs.includes('eco_1')) techMult += 0.12;
-  if (unlockedTechs.includes('eco_2')) techMult += 0.22;
-  if (unlockedTechs.includes('eco_2b')) techMult += 0.12;
-  if (unlockedTechs.includes('eco_3')) techMult += 0.15;
-  if (unlockedTechs.includes('eco_4')) techMult += 0.18;
-  if (unlockedTechs.includes('eco_5')) techMult += 0.2;
-  if (unlockedTechs.includes('eco_5b')) techMult += 0.18;
-  if (unlockedTechs.includes('eco_6')) techMult += 0.22;
-  if (unlockedTechs.includes('eco_7')) techMult += 0.22;
-  if (unlockedTechs.includes('eco_8')) techMult += 0.22;
-  if (unlockedTechs.includes('eco_9')) techMult += 0.24;
-  if (unlockedTechs.includes('eco_10')) techMult += 0.28;
-  if (unlockedTechs.includes('eco_11')) techMult += 0.25;
-  if (unlockedTechs.includes('eco_12')) techMult += 0.28;
-  if (unlockedTechs.includes('adm_3b')) techMult += 0.12;
-  if (unlockedTechs.includes('sci_1')) techMult += 0.08;
-  if (unlockedTechs.includes('sci_2')) techMult += 0.15;
-  if (unlockedTechs.includes('sci_4')) techMult += 0.25;
-  if (unlockedTechs.includes('sci_4b')) techMult += 0.16;
-  if (unlockedTechs.includes('sci_5')) techMult += 0.2;
-  if (unlockedTechs.includes('sci_6b')) techMult += 0.2;
-  if (unlockedTechs.includes('sci_7')) techMult += 0.18;
-  if (unlockedTechs.includes('sci_8')) techMult += 0.2;
-  if (unlockedTechs.includes('sci_9')) techMult += 0.22;
-  if (unlockedTechs.includes('sci_10')) techMult += 0.25;
-  if (unlockedTechs.includes('sci_12b')) techMult += 0.15;
-  if (enactedReforms.includes('ref_free_trade_zones')) techMult += 0.12;
-  const techInvestmentMult = Number(techMult.toFixed(2));
+  // National technology & reform investment multiplier (cached per unlockedTechs/enactedReforms reference)
+  const techInvestmentMult = getCachedTechInvestmentMult(ownerNation);
 
-  const totalInvestmentMult = Number(
-    (buildingInvestmentMult * techInvestmentMult).toFixed(2)
-  );
+  const totalInvestmentMult =
+    Math.round(buildingInvestmentMult * techInvestmentMult * 100) / 100;
   const unrestPenalty = Math.max(0.35, 1 - (territory.unrest || 0) * 0.006);
 
   const effectiveResourceValue = Math.max(

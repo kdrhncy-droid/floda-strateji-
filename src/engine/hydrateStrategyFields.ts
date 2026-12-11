@@ -82,5 +82,20 @@ export function hydrateNationStrategyFields(
         : undefined,
     straitPolicies,
     straitNationAccess,
+    militaryFactoryShare:
+      typeof merged.militaryFactoryShare === 'number' &&
+      Number.isFinite(merged.militaryFactoryShare)
+        ? Math.max(0, Math.min(100, Math.round(merged.militaryFactoryShare)))
+        : undefined,
+    equipmentLight:
+      typeof merged.equipmentLight === 'number' &&
+      Number.isFinite(merged.equipmentLight)
+        ? Math.max(0, Math.round(merged.equipmentLight))
+        : undefined,
+    equipmentHeavy:
+      typeof merged.equipmentHeavy === 'number' &&
+      Number.isFinite(merged.equipmentHeavy)
+        ? Math.max(0, Math.round(merged.equipmentHeavy))
+        : undefined,
   };
 }

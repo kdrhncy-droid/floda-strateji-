@@ -183,6 +183,7 @@ export function computeNationSupplyNetwork(params: {
   precomputedBlockadedIds?: Set<string>;
   precomputedOwnedProvs?: Territory[];
   onlyNeedOwnProvinces?: boolean;
+  skipParentMap?: boolean;
 }): NationSupplyNetwork {
   const {
     nationId,
@@ -194,6 +195,7 @@ export function computeNationSupplyNetwork(params: {
     precomputedBlockadedIds,
     precomputedOwnedProvs,
     onlyNeedOwnProvinces = false,
+    skipParentMap = false,
   } = params;
 
   const blockadedPortIds =
@@ -257,7 +259,7 @@ export function computeNationSupplyNetwork(params: {
     if (isCap || isUnblockadedPort) {
       supplyRootIds.push(p.id);
       suppliedTerritoryIds.add(p.id);
-      parentMap[p.id] = null;
+      if (!skipParentMap) parentMap[p.id] = null;
     }
   }
 
@@ -299,7 +301,7 @@ export function computeNationSupplyNetwork(params: {
         (!nbTerr.isOccupied || nbTerr.occupiedById === nationId)
       ) {
         suppliedTerritoryIds.add(nbId);
-        parentMap[nbId] = curId;
+        if (!skipParentMap) parentMap[nbId] = curId;
         queue.push(nbId);
         suppliedOwnCount += 1;
       } else {
@@ -351,7 +353,7 @@ export function computeNationSupplyNetwork(params: {
 
       if (canPass) {
         suppliedTerritoryIds.add(nbId);
-        parentMap[nbId] = boundaryId;
+        if (!skipParentMap) parentMap[nbId] = boundaryId;
         queue.push(nbId);
       }
     }
@@ -385,7 +387,7 @@ export function computeNationSupplyNetwork(params: {
 
       if (canPass) {
         suppliedTerritoryIds.add(nbId);
-        parentMap[nbId] = curId;
+        if (!skipParentMap) parentMap[nbId] = curId;
         queue.push(nbId);
       }
     }
@@ -551,8 +553,8 @@ export function advanceDailySupplyLineCounters(params: {
 
   const ownedProvsByNation = new Map<string, Territory[]>();
   const nationsWithStationedArmies = new Set<string>();
-  const allTerritoriesList = Object.values(territories);
-  for (const t of allTerritoriesList) {
+  for (const tid in territories) {
+    const t = territories[tid];
     if (!t || !t.ownerId) continue;
     let list = ownedProvsByNation.get(t.ownerId);
     if (!list) {
@@ -560,11 +562,11 @@ export function advanceDailySupplyLineCounters(params: {
       ownedProvsByNation.set(t.ownerId, list);
     }
     list.push(t);
-    if (t.stationedArmies && t.stationedArmies.length > 0) {
-      for (const st of t.stationedArmies) {
-        if (st && st.ownerId && st.troops > 0) {
-          nationsWithStationedArmies.add(st.ownerId);
-        }
+    const sa = t.stationedArmies;
+    if (sa && sa.length > 0) {
+      for (let i = 0; i < sa.length; i++) {
+        const st = sa[i];
+        if (st && st.ownerId && st.troops > 0) nationsWithStationedArmies.add(st.ownerId);
       }
     }
   }
@@ -583,6 +585,7 @@ export function advanceDailySupplyLineCounters(params: {
         precomputedBlockadedIds: blockadedPortIds,
         precomputedOwnedProvs: ownedProvsByNation.get(nationId) ?? [],
         onlyNeedOwnProvinces: !nationsWithStationedArmies.has(nationId),
+        skipParentMap: true,
       });
       networkCache.set(nationId, net);
     }
@@ -603,7 +606,8 @@ export function advanceDailySupplyLineCounters(params: {
     nextTerritories[id] = terr;
   };
 
-  for (const t of allTerritoriesList) {
+  for (const tid in territories) {
+    const t = territories[tid];
     if (!t || !t.ownerId) continue;
 
     let terrModified = false;

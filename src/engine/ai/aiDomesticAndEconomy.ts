@@ -71,6 +71,8 @@ import {
   scaleUnitComp,
 } from './aiSharedUtils';
 
+const BUILDING_DEF_MAP = new Map(BUILDINGS.map((b) => [b.id, b] as const));
+
 /**
  * Step 1: Personality-specialized AI technology progression and national army modernization.
  */
@@ -352,6 +354,7 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
   actorInAnyWar: boolean;
   precomputedBlockadedIds?: Set<string>;
   precomputedTotalActiveTroops?: number;
+  territoryPatchOnly?: boolean;
 }): {
   actorNation: Nation;
   updatedNations?: Record<string, Nation>;
@@ -372,11 +375,16 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
     actorInAnyWar,
     precomputedBlockadedIds,
     precomputedTotalActiveTroops,
+    territoryPatchOnly = false,
   } = params;
 
   let actorNation = params.actorNation;
   let updatedNations = params.updatedNations;
-  let updatedTerritories: Record<string, Territory> | undefined;
+  const terrPatch: Record<string, Territory> = {};
+  let hasTerrChanges = false;
+  const recordTerr = (t: Territory) => { terrPatch[t.id] = t; hasTerrChanges = true; };
+  const buildTerrResult = () =>
+    hasTerrChanges ? (territoryPatchOnly ? terrPatch : { ...territories, ...terrPatch }) : undefined;
   const isMasterAiDifficulty =
     aiAggressiveness === 'AGGRESSIVE' || aiAggressiveness === 'CHAOS' || aiAggressiveness === 'REALISTIC';
 
@@ -389,23 +397,10 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
     highUnrestProv.unrest >= 55 &&
     actorNation.treasury >= 550
   ) {
-    actorNation = {
-      ...actorNation,
-      treasury: actorNation.treasury - 350,
-    };
-    updatedNations = {
-      ...(updatedNations || nations),
-      [actorId]: actorNation,
-    };
-    updatedTerritories = {
-      ...territories,
-      [highUnrestProv.id]: {
-        ...highUnrestProv,
-        coreOwnerId: actorId,
-        unrest: Math.max(5, highUnrestProv.unrest - 26),
-      },
-    };
-    return { actorNation, updatedNations, updatedTerritories };
+    actorNation = { ...actorNation, treasury: actorNation.treasury - 350 };
+    updatedNations = { ...(updatedNations || nations), [actorId]: actorNation };
+    recordTerr({ ...highUnrestProv, coreOwnerId: actorId, unrest: Math.max(5, highUnrestProv.unrest - 26) });
+    return { actorNation, updatedNations, updatedTerritories: buildTerrResult() };
   }
 
   const borderProvinces = ownedProvinces.filter((p) =>
@@ -446,6 +441,7 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
       actorNation.treasury >= 1400) &&
     (preferEconByPersonality || !hasThreatenedBorder || actorNation.treasury >= 2000);
 
+  let cachedAiNationalSupply: ReturnType<typeof computeNationalSupplyCapacity> | null = null;
   if (preferEconTurn) {
     const straitShoreSet = STRATEGIC_STRAIT_SHORE_SET;
     const legMods = computeCivilizationLegacyModifiers(actorNation);
@@ -460,6 +456,7 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
       precomputedBlockadedIds,
       precomputedOwnedProvs: ownedProvinces,
     });
+    cachedAiNationalSupply = aiNationalSupply;
     const capitalProv = ownedProvinces.find(
       (p) => p.isCapital || p.id === actorNation.capitalTerritoryId
     );
@@ -468,9 +465,8 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
     const highInflation = (actorNation.inflation || 0) >= 6;
 
     // Equal construction capacity: AI queues up to the same national concurrent site limit as the player!
-    const workingTerrMap: Record<string, Territory> = { ...territories };
     const getLiveOwned = (): Territory[] =>
-      ownedProvinces.map((p) => workingTerrMap[p.id] || p);
+      ownedProvinces.map((p) => terrPatch[p.id] || p);
 
     const canAiBuildOnProvince = (
       prov: Territory,
@@ -487,7 +483,7 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
       if (bKey === 'capitalPalace' && !isCapProv) {
         return { ok: false, currentLvl: 0, goldCost: Infinity, legacyCost: Infinity };
       }
-      const bDef = BUILDINGS.find((b) => b.id === bKey);
+      const bDef = BUILDING_DEF_MAP.get(bKey);
       if (bDef?.requiredTechId && !actorNation.unlockedTechs.includes(bDef.requiredTechId)) {
         return { ok: false, currentLvl: 0, goldCost: Infinity, legacyCost: Infinity };
       }
@@ -526,9 +522,8 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
       return { ok: true, currentLvl, goldCost, legacyCost };
     };
 
-    const initialCap = computeNationConstructionCapacity(actorNation, workingTerrMap);
+    const initialCap = computeNationConstructionCapacity(actorNation, ownedProvinces);
     const maxBuildsThisTurn = Math.min(initialCap.remainingSlots, 6);
-    let anyBuilt = false;
 
     for (let buildSlot = 0; buildSlot < maxBuildsThisTurn; buildSlot++) {
       const liveOwned = getLiveOwned();
@@ -622,7 +617,7 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
 
       // Priority 5: Civilization Legacy generators
       if (!econTarget && needsMoreLegacyIncome) {
-        const liveCap = capitalProv ? workingTerrMap[capitalProv.id] || capitalProv : undefined;
+        const liveCap = capitalProv ? terrPatch[capitalProv.id] || capitalProv : undefined;
         const legacyProvs = [
           ...(liveCap ? [liveCap] : []),
           ...[...idleProvinces]
@@ -638,7 +633,7 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
         (hasThreatenedBorder || actorPersonality === 'DEFENDER') &&
         weakestBorder
       ) {
-        const liveBorder = workingTerrMap[weakestBorder.id] || weakestBorder;
+        const liveBorder = terrPatch[weakestBorder.id] || weakestBorder;
         if ((liveBorder.buildings.fortress || 0) < 4 || (liveBorder.buildings.airDefenseComplex || 0) < 3) {
           tryPick([liveBorder], ['airDefenseComplex', 'fortress']);
         }
@@ -654,24 +649,25 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
 
       // Priority 8: Core Economy, Science & Infrastructure (with energy headroom awareness)
       if (!econTarget) {
-        const rankedByDev = [...idleProvinces].sort((a, b) => {
-          const devA = calculateProvinceDevelopment(a, actorNation);
-          const devB = calculateProvinceDevelopment(b, actorNation);
-          return (
-            devB.effectiveResourceValue +
-            devB.developmentScore -
-            (devA.effectiveResourceValue + devA.developmentScore)
-          );
-        });
-        const preferredFirst: Territory[] = [];
-        const coastalOrStrait = rankedByDev.filter(
-          (p) =>
-            straitShoreSet.has(p.id) ||
-            (actorPersonality === 'MERCHANT' && isTerritoryCoastal(p))
+        const devScoreById = new Map<string, number>();
+        for (let di = 0; di < idleProvinces.length; di++) {
+          const p = idleProvinces[di];
+          const d = calculateProvinceDevelopment(p, actorNation);
+          devScoreById.set(p.id, d.effectiveResourceValue + d.developmentScore);
+        }
+        const rankedByDev = [...idleProvinces].sort(
+          (a, b) => (devScoreById.get(b.id) ?? 0) - (devScoreById.get(a.id) ?? 0)
         );
-        for (const p of coastalOrStrait) preferredFirst.push(p);
+        const preferredFirst: Territory[] = [];
+        const preferredSeen = new Set<string>();
         for (const p of rankedByDev) {
-          if (!preferredFirst.includes(p)) preferredFirst.push(p);
+          if (straitShoreSet.has(p.id) || (actorPersonality === 'MERCHANT' && isTerritoryCoastal(p))) {
+            preferredFirst.push(p);
+            preferredSeen.add(p.id);
+          }
+        }
+        for (const p of rankedByDev) {
+          if (!preferredSeen.has(p.id)) preferredFirst.push(p);
         }
 
         const candidateBuildings: BuildingType[] =
@@ -815,7 +811,7 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
         Math.round(rawBuildDays * legMods.buildDurationMult)
       );
 
-      workingTerrMap[econTarget.id] = {
+      recordTerr({
         ...econTarget,
         constructionQueue: [
           {
@@ -833,12 +829,7 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
                 : undefined,
           },
         ],
-      };
-      anyBuilt = true;
-    }
-
-    if (anyBuilt) {
-      updatedTerritories = workingTerrMap;
+      });
     }
 
     // Surplus AoH3 Province Economy Investment ("Invest in Economy") for wealthy peacetime AI (capital first, then richest eligible provinces, up to 2 batch steps)
@@ -847,53 +838,36 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
       actorNation.treasury >= 1250 &&
       getNationLegacyPoints(actorNation) >= 14
     ) {
-      let baseTerrMap = updatedTerritories || territories;
       const investCandidates: Territory[] = [];
       if (capitalProv) {
-        investCandidates.push(baseTerrMap[capitalProv.id] || capitalProv);
+        investCandidates.push(terrPatch[capitalProv.id] || capitalProv);
       }
       const secondaryRich = [...ownedProvinces]
         .filter((p) => !capitalProv || p.id !== capitalProv.id)
         .sort((a, b) => (b.baseGdp || 0) - (a.baseGdp || 0));
       for (const p of secondaryRich.slice(0, 6)) {
-        investCandidates.push(baseTerrMap[p.id] || p);
+        investCandidates.push(terrPatch[p.id] || p);
       }
 
       let stepsDone = 0;
       for (const candidateProv of investCandidates) {
         if (stepsDone >= 2) break;
-        const liveProv = baseTerrMap[candidateProv.id] || candidateProv;
-        const invInfo = computeInvestInProvinceEconomyCost(
-          liveProv,
-          actorNation
-        );
+        const liveProv = terrPatch[candidateProv.id] || candidateProv;
+        const invInfo = computeInvestInProvinceEconomyCost(liveProv, actorNation);
         if (
           invInfo.currentInvested < invInfo.maxCap &&
           actorNation.treasury >= invInfo.goldCost + 480 &&
           getNationLegacyPoints(actorNation) >= invInfo.legacyCost + 8
         ) {
-          const nextInv = Math.min(
-            invInfo.maxCap,
-            invInfo.currentInvested + invInfo.gainGdp
-          );
+          const nextInv = Math.min(invInfo.maxCap, invInfo.currentInvested + invInfo.gainGdp);
           const delta = Math.max(1, nextInv - invInfo.currentInvested);
           actorNation = {
             ...actorNation,
             treasury: actorNation.treasury - invInfo.goldCost,
-            legacyPoints: Number(
-              (getNationLegacyPoints(actorNation) - invInfo.legacyCost).toFixed(2)
-            ),
+            legacyPoints: Number((getNationLegacyPoints(actorNation) - invInfo.legacyCost).toFixed(2)),
           };
           updatedNations = { ...(updatedNations || nations), [actorId]: actorNation };
-          baseTerrMap = {
-            ...baseTerrMap,
-            [liveProv.id]: {
-              ...liveProv,
-              baseGdp: (liveProv.baseGdp || 20) + delta,
-              economyInvested: nextInv,
-            },
-          };
-          updatedTerritories = baseTerrMap;
+          recordTerr({ ...liveProv, baseGdp: (liveProv.baseGdp || 20) + delta, economyInvested: nextInv });
           stepsDone += 1;
         }
       }
@@ -902,7 +876,7 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
   }
 
   // Peacetime border garrison recruitment only (wartime mobilization is handled exclusively by aiWartimeOperations to prevent double-spawning)
-  const aiSupplyCheck = computeNationalSupplyCapacity({
+  const aiSupplyCheck = cachedAiNationalSupply ?? computeNationalSupplyCapacity({
     nation: actorNation,
     territories,
     nations,
@@ -959,7 +933,7 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
   ) {
     const targetProv = [weakestBorder, ...ownedProvinces]
       .filter((p): p is Territory => Boolean(p))
-      .map((p) => updatedTerritories?.[p.id] || p)
+      .map((p) => terrPatch[p.id] || p)
       .find(
         (p) =>
           !p.siege &&
@@ -1039,21 +1013,15 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
           totalDays,
           goldCost: levyCost,
         };
-        updatedTerritories = {
-          ...(updatedTerritories || territories),
-          [targetProv.id]: {
-            ...targetProv,
-            recruitmentQueue: [
-              ...(targetProv.recruitmentQueue || []),
-              queuedItem,
-            ],
-          },
-        };
+        recordTerr({
+          ...targetProv,
+          recruitmentQueue: [...(targetProv.recruitmentQueue || []), queuedItem],
+        });
       }
     }
   }
 
-  return { actorNation, updatedNations, updatedTerritories };
+  return { actorNation, updatedNations, updatedTerritories: buildTerrResult() };
 }
 
 /**
@@ -1073,6 +1041,7 @@ export function evaluateAiBorderOffensiveOrBuildup(params: {
   nextTick: number;
   actorPersonality: AiPersonality;
   actorInAnyWar: boolean;
+  territoryPatchOnly?: boolean;
 }): AiTurnResult | null {
   const {
     actorId,
@@ -1087,6 +1056,7 @@ export function evaluateAiBorderOffensiveOrBuildup(params: {
     nextTick,
     actorPersonality,
     actorInAnyWar,
+    territoryPatchOnly = false,
   } = params;
   const personalityMeta = AI_PERSONALITY_META[actorPersonality];
 
@@ -1138,16 +1108,16 @@ export function evaluateAiBorderOffensiveOrBuildup(params: {
       const sendRatio = 0.65;
       const sendTroops = Math.round(currentProv.garrison * sendRatio);
       const sendUnits = scaleUnitComp(currentProv.units, sendRatio);
+      const nextSrcProv: Territory = {
+        ...currentProv,
+        garrison: currentProv.garrison - sendTroops,
+        units: scaleUnitComp(currentProv.units, 1 - sendRatio),
+      };
       return {
         updatedNations,
-        updatedTerritories: {
-          ...activeTerrs,
-          [currentProv.id]: {
-            ...currentProv,
-            garrison: currentProv.garrison - sendTroops,
-            units: scaleUnitComp(currentProv.units, 1 - sendRatio),
-          },
-        },
+        updatedTerritories: territoryPatchOnly
+          ? { [currentProv.id]: nextSrcProv }
+          : { ...activeTerrs, [currentProv.id]: nextSrcProv },
         newMovement: {
           id: `ai_mv_${nextTick}_${currentProv.id}`,
           aiConsolidateOnArrival: 'all',
@@ -1230,7 +1200,7 @@ export function evaluateAiBorderOffensiveOrBuildup(params: {
       if (route.reachable && route.hops.length >= 1) {
         const srcCurr = activeTerrs[interiorRichProv.id];
         const safeInterior = !srcCurr.isCapital && srcCurr.neighbors.every((id) => activeTerrs[id]?.ownerId === actorId);
-        const moveRatio = safeInterior && countAiLandArmies(actorId, Object.values(activeTerrs)) >= AI_ARMY_SOFT_TARGET ? 1 : 0.42;
+        const moveRatio = safeInterior && countAiLandArmies(actorId, ownedProvinces) >= AI_ARMY_SOFT_TARGET ? 1 : 0.42;
         const moveTroops = Math.round(srcCurr.garrison * moveRatio);
         const bordersPlayerHostilely =
           !actorInAnyWar &&
@@ -1251,16 +1221,16 @@ export function evaluateAiBorderOffensiveOrBuildup(params: {
             );
           });
 
+        const nextSrcCurr: Territory = {
+          ...srcCurr,
+          garrison: srcCurr.garrison - moveTroops,
+          units: scaleUnitComp(srcCurr.units, 1 - moveRatio),
+        };
         return {
           updatedNations,
-          updatedTerritories: {
-            ...activeTerrs,
-            [srcCurr.id]: {
-              ...srcCurr,
-              garrison: srcCurr.garrison - moveTroops,
-              units: scaleUnitComp(srcCurr.units, 1 - moveRatio),
-            },
-          },
+          updatedTerritories: territoryPatchOnly
+            ? { [srcCurr.id]: nextSrcCurr }
+            : { ...activeTerrs, [srcCurr.id]: nextSrcCurr },
           newMovement: {
             id: `ai_buildup_${nextTick}_${srcCurr.id}`,
             ownerId: actorId,

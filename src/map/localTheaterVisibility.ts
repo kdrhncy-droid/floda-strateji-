@@ -51,6 +51,7 @@ export function buildPlayerTheaterContext(params: {
   navalFleets?: NavalFleet[];
   seaArmies?: SeaArmy[];
   navalBattles?: ActiveNavalBattle[];
+  outBesieged?: Territory[];
 }): PlayerTheaterContext {
   const {
     territories,
@@ -60,6 +61,7 @@ export function buildPlayerTheaterContext(params: {
     navalFleets,
     seaArmies,
     navalBattles,
+    outBesieged,
   } = params;
 
   const localTerritoryIds = new Set<string>();
@@ -67,17 +69,38 @@ export function buildPlayerTheaterContext(params: {
   const anchorCoords: Array<[number, number]> = [];
 
   if (!playerNationId) {
+    if (outBesieged) {
+      for (const id in territories) {
+        const t = territories[id];
+        if (t?.siege) outBesieged.push(t);
+      }
+    }
     return { playerNationId, localTerritoryIds, anchorCoords };
   }
 
-  for (const t of Object.values(territories)) {
+  for (const id in territories) {
+    const t = territories[id];
     if (!t) continue;
-    const hasPlayerStationed = Boolean(
-      t.stationedArmies?.some((st) => st && st.ownerId === playerNationId && st.troops > 0)
-    );
-    const hasPlayerSiege =
-      t.siege?.attackerId === playerNationId || t.siege?.defenderId === playerNationId;
-    if (t.ownerId === playerNationId || hasPlayerStationed || hasPlayerSiege) {
+    if (outBesieged && t.siege) {
+      outBesieged.push(t);
+    }
+    let isPlayerRelated = t.ownerId === playerNationId;
+    if (!isPlayerRelated && t.siege) {
+      isPlayerRelated =
+        t.siege.attackerId === playerNationId ||
+        t.siege.defenderId === playerNationId;
+    }
+    if (!isPlayerRelated && t.stationedArmies && t.stationedArmies.length > 0) {
+      const sa = t.stationedArmies;
+      for (let i = 0; i < sa.length; i++) {
+        const st = sa[i];
+        if (st && st.ownerId === playerNationId && st.troops > 0) {
+          isPlayerRelated = true;
+          break;
+        }
+      }
+    }
+    if (isPlayerRelated) {
       localTerritoryIds.add(t.id);
       seedIds.push(t.id);
       if (isValidCoordPair(t.centroid)) {

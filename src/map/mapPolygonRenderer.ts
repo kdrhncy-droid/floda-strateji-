@@ -186,6 +186,14 @@ export function resolveTerritoryFillColor(params: {
     flatPoliticalColor = false,
   } = params;
 
+  if (t.isUnexplored) return '#3a3022';
+  if (t.isUnclaimed || t.ownerId === 'UNCLAIMED') {
+    if (t.colonizationProgress) {
+      const colNat = nations[t.colonizationProgress.nationId];
+      if (colNat) return provinceTint(colNat.color, t.id, flatPoliticalColor);
+    }
+    return '#635847';
+  }
   const owner = nations[t.ownerId];
   if (!owner) return '#334155';
 
@@ -537,7 +545,10 @@ export function renderOceanAndPolygons(params: {
     }
   }
 
-  if (seasonalSnowEnabled && (mapMode === 'POLITICAL' || mapMode === 'WEATHER')) {
+  if (
+    seasonalSnowEnabled &&
+    (mapMode === 'POLITICAL' || mapMode === 'WEATHER')
+  ) {
     renderTopographicWinterBlanket({
       ctx, dimsKey: cache.dimsKey, landUnionPath: cache.landUnionPath, paths: cache.paths,
       projection, tick, gameMode, zoomK: effectiveLodK,
@@ -575,18 +586,38 @@ export function renderOceanAndPolygons(params: {
       }
     }
 
-    // Layer 2: Sunlit inner shoreline bevel at close zoom (>= 2.6x) using per-province coastal clips (never landUnionPath)
+    // Layer 2: Subtle inner shoreline bevel at close zoom (>= 2.6x) clipped only against visible coastal polygons
     if (effectiveLodK >= 2.6) {
-      ctx.lineWidth = (2.2 * zoomBorderScale) / transform.k;
-      ctx.strokeStyle = 'rgba(255, 246, 222, 0.2)';
-      for (const feat of visibleFeatures) {
-        const b = classifiedBorders.get(feat.id);
-        const p2d = cache.paths[feat.id];
-        if (!b?.coastline || !p2d) continue;
-        ctx.save();
-        ctx.clip(p2d);
-        ctx.stroke(b.coastline);
-        ctx.restore();
+      ctx.lineWidth = (1.5 * zoomBorderScale) / transform.k;
+      ctx.strokeStyle = 'rgba(255, 246, 222, 0.12)';
+      if (typeof Path2D !== 'undefined' && typeof Path2D.prototype?.addPath === 'function') {
+        const coastClip = new Path2D();
+        const coastStroke = new Path2D();
+        let hasVisibleCoast = false;
+        for (const feat of visibleFeatures) {
+          const b = classifiedBorders.get(feat.id);
+          const p2d = cache.paths[feat.id];
+          if (!b?.coastline || !p2d) continue;
+          coastClip.addPath(p2d);
+          coastStroke.addPath(b.coastline);
+          hasVisibleCoast = true;
+        }
+        if (hasVisibleCoast) {
+          ctx.save();
+          ctx.clip(coastClip);
+          ctx.stroke(coastStroke);
+          ctx.restore();
+        }
+      } else {
+        for (const feat of visibleFeatures) {
+          const b = classifiedBorders.get(feat.id);
+          const p2d = cache.paths[feat.id];
+          if (!b?.coastline || !p2d) continue;
+          ctx.save();
+          ctx.clip(p2d);
+          ctx.stroke(b.coastline);
+          ctx.restore();
+        }
       }
     }
     ctx.lineWidth = (0.76 * zoomBorderScale) / transform.k;
@@ -1315,14 +1346,12 @@ export function renderSeaArmiesLayer(params: {
   };
 
   const hasForeignSeaArmy = seaArmies.some((f) => f.ownerId !== playerNationId && !isPlayerOrAlly(f.ownerId));
-  const allTerritories =
-    territories && (hasForeignSeaArmy || wars.length > 0)
-      ? Object.values(territories)
-      : [];
   const visibleCoastPoints: Array<[number, number]> = [];
-  if (hasForeignSeaArmy && fogOfWarEnabled && visibleTerritoryIds && allTerritories.length > 0) {
-    for (const t of allTerritories) {
-      if (visibleTerritoryIds.has(t.id) && (t.isCoastal || isTerritoryCoastal(t))) {
+  if (territories && hasForeignSeaArmy && fogOfWarEnabled && visibleTerritoryIds) {
+    for (const id in territories) {
+      if (!visibleTerritoryIds.has(id)) continue;
+      const t = territories[id];
+      if (t && (t.isCoastal || isTerritoryCoastal(t))) {
         visibleCoastPoints.push(t.centroid);
       }
     }
@@ -1381,8 +1410,9 @@ export function renderSeaArmiesLayer(params: {
 
     // Check active coastal naval blockades (fleet >= 2,000 troops within 4.5° of hostile coastal city)
     const blockadedPorts: Array<{ tx: number; ty: number }> = [];
-    if (fleet.troops >= 2000 && allTerritories.length > 0 && wars.length > 0) {
-      for (const t of allTerritories) {
+    if (fleet.troops >= 2000 && territories && wars.length > 0) {
+      for (const tid in territories) {
+        const t = territories[tid];
         if (t.ownerId === fleet.ownerId) continue;
         if (!(t.isCoastal || isTerritoryCoastal(t))) continue;
         if (!isAtWar(wars, fleet.ownerId, t.ownerId)) continue;

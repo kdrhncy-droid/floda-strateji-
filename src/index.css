@@ -968,9 +968,12 @@
   }
 }
 
-/* Hide Top HUD bar in landscape orientation whenever the Council screen is open */
+/* Hide Top HUD bar and onboarding coachmark in landscape orientation whenever Council or Nation Inspection screen is open */
 @media (orientation: landscape) {
-  .hud-council-open .hud-header {
+  .hud-council-open .hud-header,
+  .hud-nation-open .hud-header,
+  .hud-council-open .hud-onboarding-card,
+  .hud-nation-open .hud-onboarding-card {
     display: none !important;
   }
 }

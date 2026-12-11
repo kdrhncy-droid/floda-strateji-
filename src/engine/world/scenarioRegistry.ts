@@ -9,6 +9,7 @@ import { ensureAllNationsHaveRulers } from '../dynastyAndSuccessionEngine';
 import { normalizeInitialScenarioDiplomacy } from '../diplomaticRealismEngine';
 import { assignHistoricalReligionsAndIdeologies } from '../../data/religionAndCultureData';
 import { assignStartingCoastalShipyards } from './coastalGeography';
+import { applyScenarioColonizationFrontiers } from '../colonizationEngine';
 
 export interface ScenarioPipelineEntry {
   /** Optional world transformer that reshapes borders, nations, and era stats from the base world. */
@@ -80,7 +81,8 @@ export function finalizeWorldForScenario(
   modeId: GameModeId
 ): InitialWorldBundle {
   const entry = SCENARIO_PIPELINE_REGISTRY[modeId] ?? DEFAULT_2026_PIPELINE;
-  const transformed = entry.transform ? entry.transform(baseBundle) : baseBundle;
+  const rawTransformed = entry.transform ? entry.transform(baseBundle) : baseBundle;
+  const transformed = applyScenarioColonizationFrontiers(rawTransformed, modeId);
   // New scenarios start independent; saves and treaties created during play are unaffected.
   const independentNations = Object.fromEntries(Object.entries(transformed.nations).map(
     ([id, nation]) => [id, { ...nation, vassalOf: null }]

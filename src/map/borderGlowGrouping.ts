@@ -129,8 +129,8 @@ export function buildCountryBorderGlowGroups(params: {
 }
 
 /**
- * Renders crisp country-colored inner border glow along each realm's outer frontier.
- * Uses per-country Path2D clips when supported so WebKit performs ~57–180 clips instead of ~1,200+.
+ * Renders crisp country-colored inner border glow along each realm's international land frontier.
+ * Strictly clipped inside land polygons and never strokes coastlines so sea waters remain dark & clean.
  */
 export function renderCountryInnerBorderGlowPass(params: {
   ctx: CanvasRenderingContext2D;
@@ -187,10 +187,9 @@ export function renderCountryInnerBorderGlowPass(params: {
     return c;
   };
 
-  const wideW = (18.0 * zoomBorderScale) / zoomK;
-  const midW = (8.8 * zoomBorderScale) / zoomK;
-  const coreW = (3.6 * zoomBorderScale) / zoomK;
-  const coastW = (7.2 * zoomBorderScale) / zoomK;
+  const wideW = (14.5 * zoomBorderScale) / zoomK;
+  const midW = (7.4 * zoomBorderScale) / zoomK;
+  const coreW = (3.2 * zoomBorderScale) / zoomK;
 
   if (canGroupPath2D()) {
     const groups = buildCountryBorderGlowGroups({
@@ -212,38 +211,31 @@ export function renderCountryInnerBorderGlowPass(params: {
     });
     for (let i = 0; i < groups.length; i++) {
       const grp = groups[i];
+      if (!grp.intlPath) continue;
       ctx.save();
       ctx.clip(grp.clipPath);
-      if (grp.intlPath) {
-        ctx.globalAlpha = 0.22;
-        ctx.strokeStyle = getGlow(grp.baseColor, 0.28);
-        ctx.lineWidth = wideW;
-        ctx.stroke(grp.intlPath);
+      ctx.globalAlpha = 0.22;
+      ctx.strokeStyle = getGlow(grp.baseColor, 0.28);
+      ctx.lineWidth = wideW;
+      ctx.stroke(grp.intlPath);
 
-        if (zoomK > 2.2) {
-          ctx.globalAlpha = 0.36;
-          ctx.strokeStyle = getGlow(grp.baseColor, 0.42);
-          ctx.lineWidth = midW;
-          ctx.stroke(grp.intlPath);
-        }
-
-        ctx.globalAlpha = 0.72;
-        ctx.strokeStyle = getGlow(grp.baseColor, 0.56);
-        ctx.lineWidth = coreW;
+      if (zoomK > 2.2) {
+        ctx.globalAlpha = 0.36;
+        ctx.strokeStyle = getGlow(grp.baseColor, 0.42);
+        ctx.lineWidth = midW;
         ctx.stroke(grp.intlPath);
       }
-      if (grp.coastPath) {
-        ctx.globalAlpha = 0.28;
-        ctx.strokeStyle = getGlow(grp.baseColor, 0.36);
-        ctx.lineWidth = coastW;
-        ctx.stroke(grp.coastPath);
-      }
+
+      ctx.globalAlpha = 0.72;
+      ctx.strokeStyle = getGlow(grp.baseColor, 0.56);
+      ctx.lineWidth = coreW;
+      ctx.stroke(grp.intlPath);
       ctx.restore();
     }
   } else {
     for (const feat of visibleFeatures) {
       const b = classifiedBorders.get(feat.id);
-      if (!b || (!b.international && !b.coastline)) continue;
+      if (!b || !b.international) continue;
       const t = territories[feat.id];
       if (!t || (fogOfWarEnabled && !visibleTerritoryIds.has(t.id))) continue;
       const path2d = cache.paths[feat.id];
@@ -268,22 +260,14 @@ export function renderCountryInnerBorderGlowPass(params: {
             });
       ctx.save();
       ctx.clip(path2d);
-      if (b.international) {
-        ctx.globalAlpha = 0.22;
-        ctx.strokeStyle = getGlow(baseColor, 0.3);
-        ctx.lineWidth = wideW;
-        ctx.stroke(b.international);
-        ctx.globalAlpha = 0.68;
-        ctx.strokeStyle = getGlow(baseColor, 0.54);
-        ctx.lineWidth = coreW;
-        ctx.stroke(b.international);
-      }
-      if (b.coastline) {
-        ctx.globalAlpha = 0.26;
-        ctx.strokeStyle = getGlow(baseColor, 0.36);
-        ctx.lineWidth = coastW;
-        ctx.stroke(b.coastline);
-      }
+      ctx.globalAlpha = 0.22;
+      ctx.strokeStyle = getGlow(baseColor, 0.3);
+      ctx.lineWidth = wideW;
+      ctx.stroke(b.international);
+      ctx.globalAlpha = 0.68;
+      ctx.strokeStyle = getGlow(baseColor, 0.54);
+      ctx.lineWidth = coreW;
+      ctx.stroke(b.international);
       ctx.restore();
     }
   }

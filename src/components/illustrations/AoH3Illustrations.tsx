@@ -14,6 +14,7 @@ import {
   AoH3PaintedEmblem,
   AoH3PaintedEmblemId,
 } from '../common/AoH3PaintedEmblem';
+import { TerrainArtBackdrop } from './TerrainArtBackdrop';
 
 export type AoH3GlyphName =
   | 'sword'
@@ -634,175 +635,35 @@ export const AoH3MenuBanner: React.FC<{
 };
 
 /**
- * AoH3-Style Illustrated Terrain Panorama Banner (Unified Obsidian + Antique Gold Atmosphere)
+ * Painted Classical Oil Terrain Panorama Banner (Unified Obsidian + Antique Gold Atmosphere)
  */
 export const TerrainPanoramaSvg: React.FC<{
   terrain: TerrainType;
   fortLevel?: number;
   isCapital?: boolean;
+  isCoastal?: boolean;
+  winterFrozen?: boolean;
+  compact?: boolean;
   className?: string;
-}> = ({ terrain, fortLevel = 1, isCapital = false, className = 'w-full h-24' }) => {
-  switch (terrain) {
-    case 'DAGLIK':
-      return (
-        <svg viewBox="0 0 320 96" className={className} preserveAspectRatio="xMidYMid slice">
-          <defs>
-            <linearGradient id="sky-dag" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#120f0c" />
-              <stop offset="60%" stopColor="#26201a" />
-              <stop offset="100%" stopColor="#3a3025" />
-            </linearGradient>
-            <linearGradient id="mtn-front" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#7a6850" />
-              <stop offset="100%" stopColor="#18130e" />
-            </linearGradient>
-          </defs>
-          <rect width="320" height="96" fill="url(#sky-dag)" />
-          <circle cx="265" cy="24" r="14" fill="#caa15a" fillOpacity="0.22" />
-          <circle cx="265" cy="24" r="9" fill="#e8c682" fillOpacity="0.45" />
-          <polygon points="0,84 48,26 98,84" fill="#2c241b" />
-          <polygon points="48,26 36,42 60,42" fill="#e6dcc6" fillOpacity="0.45" />
-          <polygon points="180,84 238,18 298,84" fill="#2c241b" />
-          <polygon points="238,18 223,38 253,38" fill="#e6dcc6" fillOpacity="0.5" />
-          <polygon points="65,92 138,14 212,92" fill="url(#mtn-front)" />
-          <polygon points="138,14 118,38 132,34 142,42 158,36" fill="#f3ead7" fillOpacity="0.65" />
-          {fortLevel > 0 && (
-            <g transform="translate(122, 46)">
-              <rect x="0" y="10" width="32" height="18" fill="#6b5c47" stroke="#14100c" strokeWidth="1" />
-              <rect x="-4" y="4" width="10" height="24" fill="#8b775b" stroke="#14100c" strokeWidth="1" />
-              <rect x="26" y="4" width="10" height="24" fill="#8b775b" stroke="#14100c" strokeWidth="1" />
-              <polygon points="-5,4 1,-3 7,4" fill="#caa15a" />
-              <polygon points="25,4 31,-3 37,4" fill="#caa15a" />
-            </g>
-          )}
-          {isCapital && (
-            <g transform="translate(45, 56)">
-              <path d="M8,20 L8,10 Q16,0 24,10 L24,20 Z" fill="#e0b86e" fillOpacity="0.85" />
-              <rect x="4" y="4" width="2" height="16" fill="#f3ead7" />
-              <rect x="26" y="4" width="2" height="16" fill="#f3ead7" />
-            </g>
-          )}
-          <rect x="0" y="82" width="320" height="14" fill="#0d0a07" />
-        </svg>
-      );
-
-    case 'ORMAN':
-      return (
-        <svg viewBox="0 0 320 96" className={className} preserveAspectRatio="xMidYMid slice">
-          <defs>
-            <linearGradient id="sky-orman" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#120f0b" />
-              <stop offset="65%" stopColor="#211c14" />
-              <stop offset="100%" stopColor="#2d261a" />
-            </linearGradient>
-          </defs>
-          <rect width="320" height="96" fill="url(#sky-orman)" />
-          <circle cx="270" cy="22" r="12" fill="#e0b86e" fillOpacity="0.28" />
-          <path d="M0,74 Q80,45 170,68 T320,62 L320,96 L0,96 Z" fill="#3a3321" fillOpacity="0.65" />
-          <path d="M0,82 Q120,58 240,78 T320,74 L320,96 L0,96 Z" fill="#2a2417" />
-          {[22, 46, 72, 104, 196, 224, 252, 284].map((x, idx) => (
-            <g key={x} transform={`translate(${x}, ${42 + (idx % 2) * 6})`}>
-              <rect x="7" y="24" width="4" height="10" fill="#3b2814" />
-              <polygon points="9,0 0,16 18,16" fill="#5e5435" />
-              <polygon points="9,8 -2,26 20,26" fill="#463e27" />
-            </g>
-          ))}
-          {fortLevel > 0 && (
-            <g transform="translate(142, 42)">
-              <rect x="4" y="14" width="28" height="22" fill="#594328" stroke="#14100c" strokeWidth="1.2" />
-              <polygon points="0,14 18,2 36,14" fill="#caa15a" />
-              <rect x="14" y="22" width="8" height="14" fill="#18130e" />
-            </g>
-          )}
-          <rect x="0" y="84" width="320" height="12" fill="#0d0a07" />
-        </svg>
-      );
-
-    case 'COL':
-      return (
-        <svg viewBox="0 0 320 96" className={className} preserveAspectRatio="xMidYMid slice">
-          <defs>
-            <linearGradient id="sky-col" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#1b1209" />
-              <stop offset="55%" stopColor="#3d2914" />
-              <stop offset="100%" stopColor="#6e4b22" />
-            </linearGradient>
-          </defs>
-          <rect width="320" height="96" fill="url(#sky-col)" />
-          <circle cx="250" cy="28" r="18" fill="#e0b86e" fillOpacity="0.28" />
-          <circle cx="250" cy="28" r="11" fill="#f3ead7" fillOpacity="0.45" />
-          <path d="M0,72 Q90,46 185,68 T320,58 L320,96 L0,96 Z" fill="#5c3f1c" />
-          <path d="M0,80 Q135,58 245,76 T320,72 L320,96 L0,96 Z" fill="#422c13" />
-          <g transform="translate(128, 44)">
-            <rect x="0" y="12" width="54" height="22" fill="#9c7a44" stroke="#261a0c" strokeWidth="1" />
-            <path d="M16,12 Q27,-2 38,12 Z" fill="#e0b86e" />
-            <rect x="-6" y="6" width="10" height="28" fill="#caa15a" stroke="#261a0c" strokeWidth="1" />
-            <rect x="50" y="6" width="10" height="28" fill="#caa15a" stroke="#261a0c" strokeWidth="1" />
-          </g>
-          <rect x="0" y="84" width="320" height="12" fill="#0d0a07" />
-        </svg>
-      );
-
-    case 'METROPOL':
-      return (
-        <svg viewBox="0 0 320 96" className={className} preserveAspectRatio="xMidYMid slice">
-          <defs>
-            <linearGradient id="sky-metro" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#120e0a" />
-              <stop offset="60%" stopColor="#261c12" />
-              <stop offset="100%" stopColor="#4a361d" />
-            </linearGradient>
-          </defs>
-          <rect width="320" height="96" fill="url(#sky-metro)" />
-          <circle cx="64" cy="24" r="14" fill="#e0b86e" fillOpacity="0.28" />
-          <path d="M0,80 L320,80 L320,96 L0,96 Z" fill="#0d0a07" />
-          <g transform="translate(115, 26)">
-            <path d="M18,36 Q45,4 72,36 Z" fill="#caa15a" stroke="#f3ead7" strokeWidth="1" />
-            <rect x="14" y="36" width="62" height="22" fill="#5e4e3a" stroke="#2a2117" strokeWidth="1" />
-            <rect x="4" y="8" width="5" height="50" fill="#b8a990" />
-            <polygon points="3,8 6.5,0 10,8" fill="#e0b86e" />
-            <rect x="81" y="8" width="5" height="50" fill="#b8a990" />
-            <polygon points="80,8 83.5,0 87,8" fill="#e0b86e" />
-          </g>
-          <g transform="translate(0, 66)">
-            <rect x="0" y="6" width="320" height="14" fill="#3a2f22" />
-            {[10, 34, 58, 82, 106, 206, 230, 254, 278, 302].map((bx) => (
-              <rect key={bx} x={bx} y="1" width="12" height="6" fill="#5b4a36" />
-            ))}
-          </g>
-        </svg>
-      );
-
-    case 'OVA':
-    default:
-      return (
-        <svg viewBox="0 0 320 96" className={className} preserveAspectRatio="xMidYMid slice">
-          <defs>
-            <linearGradient id="sky-ova" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#120f0c" />
-              <stop offset="55%" stopColor="#231c14" />
-              <stop offset="100%" stopColor="#352b1d" />
-            </linearGradient>
-          </defs>
-          <rect width="320" height="96" fill="url(#sky-ova)" />
-          <circle cx="262" cy="24" r="14" fill="#e0b86e" fillOpacity="0.3" />
-          <path d="M0,66 Q95,48 190,64 T320,58 L320,96 L0,96 Z" fill="#463d28" fillOpacity="0.7" />
-          <path d="M0,76 Q140,62 250,76 T320,72 L320,96 L0,96 Z" fill="#30291b" />
-          <path d="M160,64 Q140,76 175,86 T145,96" fill="none" stroke="#8c7a56" strokeWidth="4" strokeOpacity="0.6" />
-          {fortLevel > 0 && (
-            <g transform="translate(92, 42)">
-              <rect x="0" y="10" width="36" height="18" fill="#7c6b53" stroke="#1b1510" strokeWidth="1" />
-              <rect x="-5" y="4" width="10" height="24" fill="#9c8769" stroke="#1b1510" strokeWidth="1" />
-              <rect x="31" y="4" width="10" height="24" fill="#9c8769" stroke="#1b1510" strokeWidth="1" />
-              <polygon points="-6,4 0,-3 6,4" fill="#caa15a" />
-              <polygon points="30,4 36,-3 42,4" fill="#caa15a" />
-            </g>
-          )}
-          <rect x="0" y="84" width="320" height="12" fill="#0d0a07" />
-        </svg>
-      );
-  }
-};
+}> = ({
+  terrain,
+  fortLevel = 0,
+  isCapital = false,
+  isCoastal = false,
+  winterFrozen = false,
+  compact = false,
+  className = 'w-full h-24',
+}) => (
+  <TerrainArtBackdrop
+    terrain={terrain}
+    fortLevel={fortLevel}
+    isCapital={isCapital}
+    isCoastal={isCoastal}
+    winterFrozen={winterFrozen}
+    compact={compact}
+    className={className}
+  />
+);
 
 /**
  * AoH3-Style Unit Illustration Card Artwork — Unified Obsidian & Antique Gold Palette

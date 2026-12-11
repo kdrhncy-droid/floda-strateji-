@@ -87,8 +87,9 @@ export function resolveFormableHighlightTerritoryIds(
   const prefixes = civ.requiredCountryPrefixes || [];
   if (prefixes.length > 0) {
     const prefixSet = new Set(prefixes);
-    for (const id of Object.keys(territories)) {
-      const base = id.split('_')[0];
+    for (const id in territories) {
+      const us = id.indexOf('_');
+      const base = us === -1 ? id : id.slice(0, us);
       if (prefixSet.has(base)) {
         pushIfPresent(id);
       }
@@ -141,6 +142,44 @@ export function getFormablePriorityTerritoryIds(params: {
   };
 }
 
+/** O(1) precondition guard rejecting unready formables before scanning all 4,000+ prefix territories. */
+export function canQuickPassFormableCheck(params: {
+  civ: FormableEmpireDefinition;
+  nation: Nation;
+  territories: Record<string, Territory>;
+  ownedProvinceCount: number;
+  isAtPeace: boolean;
+}): boolean {
+  const { civ, nation, territories, ownedProvinceCount, isAtPeace } = params;
+  if (
+    nation.formedCivilizationId === civ.id ||
+    nation.formedEmpireId === civ.id ||
+    nation.completedCivilizationIds?.includes(civ.id) ||
+    nation.completedRiseEraIds?.includes(civ.id) ||
+    nation.vassalOf ||
+    (civ.requiresPeace && !isAtPeace) ||
+    nation.treasury < (civ.goldCost || 0) ||
+    nation.stability < (civ.requiredStability || 0) ||
+    (nation.unlockedTechs?.length || 0) < (civ.requiredTechCount || 0) ||
+    ownedProvinceCount < civ.requiredProvinces
+  ) return false;
+  const ex = civ.excludedTerritoryIds;
+  if (civ.capitalTerritoryId && (!ex || !ex.includes(civ.capitalTerritoryId))) {
+    const cap = territories[civ.capitalTerritoryId];
+    if (cap && (cap.ownerId !== nation.id || cap.isOccupied)) return false;
+  }
+  const reqIds = civ.requiredTerritoryIds;
+  if (reqIds) {
+    for (let i = 0; i < reqIds.length; i++) {
+      const rid = reqIds[i];
+      if (ex && ex.includes(rid)) continue;
+      const rt = territories[rid];
+      if (rt && (rt.ownerId !== nation.id || rt.isOccupied)) return false;
+    }
+  }
+  return true;
+}
+
 /**
  * Pure AoH3-style evaluation of whether `nation` currently meets every requirement
  * to form `civ` (ALL required historical provinces unoccupied, province count, peace, independence, gold, stability).
@@ -173,9 +212,11 @@ export function evaluateCivilizationFormation(params: {
         other.formedCivilizationId === civ.id
     );
 
-  const permanentOwnedCount = Object.values(territories).filter(
-    (t) => t && t.ownerId === nation.id && !t.isOccupied
-  ).length;
+  let permanentOwnedCount = 0;
+  for (const tid in territories) {
+    const t = territories[tid];
+    if (t && t.ownerId === nation.id && !t.isOccupied) permanentOwnedCount++;
+  }
 
   const isAtPeace = !wars.some(
     (w) => w.attackers.includes(nation.id) || w.defenders.includes(nation.id)
@@ -466,6 +507,8 @@ export function evaluateAiCivilizationFormation(params: {
   wars: ActiveWar[];
   tick: number;
   gameMode: GameModeId;
+  ownedProvinceCount?: number;
+  isAtPeace?: boolean;
 }): {
   formed: boolean;
   actorNation: Nation;
@@ -473,7 +516,7 @@ export function evaluateAiCivilizationFormation(params: {
   updatedTerritories?: Record<string, Territory>;
   newsEvent?: WorldNewsEvent;
 } {
-  const { actorId, actorNation, nations, territories, wars, tick, gameMode } = params;
+  const { actorId, actorNation, nations, territories, wars, tick, gameMode, ownedProvinceCount, isAtPeace } = params;
   const eligible = listFormableCivilizationsFor(actorId, gameMode);
   if (eligible.length === 0) {
     return { formed: false, actorNation, updatedNations: nations };
@@ -482,6 +525,18 @@ export function evaluateAiCivilizationFormation(params: {
   for (const civ of eligible) {
     const minTreasury = Math.round((civ.goldCost || 0) * 1.2);
     if (actorNation.treasury < minTreasury) continue;
+    if (
+      ownedProvinceCount !== undefined &&
+      !canQuickPassFormableCheck({
+        civ,
+        nation: actorNation,
+        territories,
+        ownedProvinceCount,
+        isAtPeace: isAtPeace ?? true,
+      })
+    ) {
+      continue;
+    }
     const ev = evaluateCivilizationFormation({
       civ,
       nation: actorNation,

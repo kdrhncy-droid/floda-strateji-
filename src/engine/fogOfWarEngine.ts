@@ -87,24 +87,26 @@ export function computeVisibleTerritoryIds(
     return visible;
   }
 
-  // Step 1: Collect friendly territories (player + allies + vassals)
-  const friendlyTerritories: Territory[] = [];
-
-  for (const id in territories) {
-    const t = territories[id];
-    if (t.ownerId === playerNationId) {
-      visible.add(t.id);
-      friendlyTerritories.push(t);
+  // Step 1: Collect friendly owners (player + allies + military access + vassals) in O(N_nations)
+  const friendlyOwnerIds = new Set<string>([playerNationId]);
+  for (const nId in nations) {
+    if (nId === playerNationId) continue;
+    const owner = nations[nId];
+    if (!owner) continue;
+    if (owner.vassalOf === playerNationId) {
+      friendlyOwnerIds.add(nId);
       continue;
     }
+    const rel = relations[relationKey(playerNationId, nId)];
+    if (rel?.isAllied || rel?.hasMilitaryAccess) {
+      friendlyOwnerIds.add(nId);
+    }
+  }
 
-    const owner = nations[t.ownerId];
-    const rel = relations[relationKey(playerNationId, t.ownerId)];
-    if (
-      rel?.isAllied ||
-      rel?.hasMilitaryAccess ||
-      owner?.vassalOf === playerNationId
-    ) {
+  const friendlyTerritories: Territory[] = [];
+  for (const id in territories) {
+    const t = territories[id];
+    if (friendlyOwnerIds.has(t.ownerId)) {
       visible.add(t.id);
       friendlyTerritories.push(t);
     }

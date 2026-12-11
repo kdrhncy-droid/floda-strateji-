@@ -11,6 +11,7 @@ export type BorderThicknessOption = 'THIN' | 'NORMAL' | 'BOLD';
 export type MapLabelScaleOption = 'SMALL' | 'NORMAL' | 'LARGE';
 export type CapitulationThresholdOption = 60 | 75 | 85 | 100;
 export type GameplayRealismMode = 'CLASSIC' | 'ULTRA_REALISTIC';
+export type InspectedNationLandscapeLayout = 'HALF' | 'FULL';
 export type MapColorThemeOption =
   | 'CLASSIC_AOH3'
   | 'VIBRANT_SOVEREIGN'
@@ -25,8 +26,8 @@ export const MAP_COLOR_THEME_OPTIONS: {
 }[] = [
   {
     value: 'CLASSIC_AOH3',
-    label: 'Klasik Atlas',
-    desc: 'Dengeli tarihsel yağlıboya ve sıcak parşömen atlas tonları.',
+    label: 'Klasik Siyasi',
+    desc: 'Yüksek okunabilirlikli, dengeli tarihsel atlas görünümü.',
     swatches: ['#D91C24', '#2F5C8F', '#C89D54', '#2E6B47'],
   },
   {
@@ -68,31 +69,31 @@ export const CLOCK_SPEED_PROFILES: Record<SpeedLevel, ClockSpeedProfile> = {
   },
   1: {
     speed: 1,
-    intervalMs: 260,
+    intervalMs: 195,
     hoursStep: 2,
     rateLabel: 'HIZ: 1x (+2 Saat)',
   },
   2: {
     speed: 2,
-    intervalMs: 185,
+    intervalMs: 135,
     hoursStep: 3,
     rateLabel: 'HIZ: 2x (+3 Saat)',
   },
   3: {
     speed: 3,
-    intervalMs: 125,
+    intervalMs: 92,
     hoursStep: 4,
     rateLabel: 'HIZ: 3x (+4 Saat)',
   },
   4: {
     speed: 4,
-    intervalMs: 85,
+    intervalMs: 64,
     hoursStep: 6,
     rateLabel: 'HIZ: 4x (+6 Saat)',
   },
   5: {
     speed: 5,
-    intervalMs: 52,
+    intervalMs: 42,
     hoursStep: 12,
     rateLabel: 'HIZ: 5x (+12 Saat)',
   },
@@ -242,6 +243,7 @@ export interface GameSettings {
   capitulationThresholdPct: CapitulationThresholdOption;
   realismMode?: GameplayRealismMode;
   mapColorTheme?: MapColorThemeOption;
+  inspectedNationLandscapeLayout?: InspectedNationLandscapeLayout;
 }
 
 export const DEFAULT_GAME_SETTINGS: GameSettings = {
@@ -268,6 +270,7 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   capitulationThresholdPct: 75,
   realismMode: 'CLASSIC',
   mapColorTheme: 'CLASSIC_AOH3',
+  inspectedNationLandscapeLayout: 'HALF',
 };
 
 export function getBorderThicknessMultiplier(

@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.8.9';
+export const APP_VERSION = '1.9.0';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,21 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.9.0',
+    title: 'Devletlerden Paralı Asker Pazarı, Paralel Toplu Basım, Resimli Kayıt İpuçları ve Harita & Eyalet HUD Yenilemesi',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Devletlerden Paralı Asker Sözleşmeleri & YZ Paralı Askerleri: Ordu > Paralı sekmesinde artık diğer devletlerden, satıcının askerî teknolojisine göre ölçeklenen fiyatlarla paralı tugay kiralanabilir; satıcı ülke hiç asker veya insan gücü kaybetmeden altın komisyonu kazanır. Savaşta insan gücü daralan veya kuşatma altındaki YZ devletleri de yabancı/lonca paralı askeri kiralar.',
+      'Paralel Toplu Basım & Güvenli Toplanma: Toplu (-/+) ve Şablonlar sekmesinde basılan ordular artık tüm uygun şehirlerde paralel eğitilip seçilen toplanma şehrinde birleşir; hedef şehir eğitim bitmeden düşerse birlikler güvenli bir başkent/anakara şehrine kayıp vermeden aktarılır.',
+      'Modern Eyalet HUD’u, Yatay Ülke İnceleme & Kesintisiz Tarih Çizgisi: Şehir alt çubuğu ve Eyalet penceresi yağlıboya arazi sahneleri ve oyuna bağlı net istatistiklerle yenilendi; Rusya–Amerika tarih çizgisi dikişi ve denizdeki parlama taşması kaldırıldı; yatay ekranda yabancı ülke konsey/diplomasi görünümünde üst HUD gizlenir ve Yarım/Tam ekran seçimi Ayarlar ile ülke başlığından değiştirilebilir.',
+      'Resimli Kayıt Ekranı & Ana Menü Güncellemesi: Manuel ve otomatik kayıtlar sırasında strateji ipuçları ve tarihî görseller gösterilir; ana menü düğmeleri "Yeni Oyun" ve "Kaldığın Yerden Devam Et" olarak güncellendi.',
+    ],
+  },
+  {
     version: '1.8.9',
     title: 'Toplu Yatırım HUD’u, YZ Güç Dengesi, Organik Şehir Sınırları ve Harita Renk Temaları',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
     highlights: [
       'Toplu Ekonomi, Teknoloji ve İnsan Gücü Yatırımı: Ekonomi çekmecesine ve İnsan Gücü penceresine 1x/3x/5x/10x toplu şehir yatırımı ile 1x/2x/3x ulusal Teknoloji Yatırımı paketleri eklendi; kartopu etkisini önleyen azalan verim (diminishing returns) ve doygunluk ölçeklemesi uygulandı.',
       'Dünya Güç Sıralaması & YZ Gelişim Eşitliği: Yapay zekânın erken dönemde okul, lise, üniversite ve rasathane kurmasını engelleyen eski teknoloji kısıtları kaldırıldı; YZ devletlerine haftalık eyalet ekonomisi yatırımı eklendi ve ulusal yatırım hazine eşiği optimize edildi.',

@@ -44,6 +44,7 @@ import { cleanNationName } from '../utils/formatters';
 import { sound } from '../utils/soundEngine';
 import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
 import { useTranslation } from '../i18n/useTranslation';
+import { emitManualSaveSplash } from '../services/manualSaveSplashBus';
 
 interface SystemAndSaveModalProps {
   isOpen: boolean;
@@ -99,6 +100,7 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
     const meta = onSaveToSlot(slotId);
     refreshSlots();
     if (meta) {
+      emitManualSaveSplash(meta.label);
       onShowToast(`${meta.label} başarıyla kaydedildi.`);
     }
   };

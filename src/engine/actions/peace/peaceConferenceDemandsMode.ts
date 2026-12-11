@@ -18,6 +18,10 @@ import {
   prependNews,
 } from '../diplomacyActionHelpers';
 import {
+  isCoalitionDefeatTarget,
+  restoreCoalitionDefeatedBorders,
+} from '../../core/coalitionDefeatRestoration';
+import {
   applyCoalitionTruces,
   cancelPostPeaceHostileOperations,
   settleRemainingWarOccupationsAndSieges,
@@ -300,10 +304,21 @@ export function resolvePeaceDemandsMode(
     playerSideIds,
     enemySideIds,
     demandedSet,
-    // Bu barışla biten savaş listeden çıkarılır: hâlâ süren BAŞKA bir savaşta
-    // işgal edilmiş eyaletler işgalciye ait kalmalı, barış onları kurtarmamalı.
     wars.filter((w) => w.id !== war.id)
   );
+
+  let coalitionBorderRestoredCount = 0;
+  if (isCoalitionDefeatTarget(war, enemyNationId)) {
+    const restRes = restoreCoalitionDefeatedBorders({
+      defeatedNationId: enemyNationId,
+      nations: nextNations,
+      territories: nextTerritories,
+      relations: workingRelations,
+      tick,
+      preserveExplicitlyAnnexedIds: demandedSet,
+    });
+    coalitionBorderRestoredCount = restRes.restoredTerritoryIds.length;
+  }
 
   const stillOwnedByEnemy = Object.values(nextTerritories).filter(
     (t) => t && t.ownerId === enemyNationId
@@ -350,6 +365,9 @@ export function resolvePeaceDemandsMode(
     } else {
       clauseLabels.push(`${demandedIds.length} Şehir İlhakı`);
     }
+  }
+  if (coalitionBorderRestoredCount > 0) {
+    clauseLabels.push(`Eski Sınırlarına Döndürüldü (${coalitionBorderRestoredCount} Eyalet Kurtarıldı)`);
   }
 
   if (wantVassal && !fullAnnexationAchieved) {

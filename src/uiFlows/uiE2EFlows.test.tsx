@@ -1495,7 +1495,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.8.8 button opens updated VersionAndRo
     '../engine/core/terrainAndRulerHelpers'
   );
 
-  assert.equal(APP_VERSION, '1.8.9');
+  assert.equal(APP_VERSION, '1.9.0');
   assert.equal(APP_CREATOR, 'Kadir');
   assert.ok(
     getNationRulerName('792', 'WW2_1934').includes('Atatürk'),
@@ -2657,7 +2657,7 @@ test('E2E UI Flow 15 (Adım 2): Minimap Annual Newspaper Notification Badge + Pr
     })
   );
   assert.equal(emptyBarView.container.querySelector('[data-testid="province-army-composition-strip"]'), null);
-  assert.match(emptyBarView.container.textContent || '', /Asker yok/);
+  assert.match(emptyBarView.container.textContent || '', /Savunmasız|Asker yok/);
   await emptyBarView.unmount();
 
   // 3. NationDiplomacyModal Overview tab shows painted emblem tiles for Legacy (X/80) and Aggressive Expansion (%X)

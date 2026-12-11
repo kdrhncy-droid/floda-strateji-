@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { CommandDrawersProps } from "./drawerTypes";
 import { EconomyLoanCard } from "./EconomyLoanCard";
 import { EconomyEnergyCard } from "./EconomyEnergyCard";
+import { EconomyIndustryCard } from "./EconomyIndustryCard";
 import { ProvinceEconomyCitiesList } from "./economy/ProvinceEconomyInvestCard";
 import { AoH3BulkInvestmentHud } from "./economy/AoH3BulkInvestmentHud";
 import { StraitPolicySection } from "./economy/StraitPolicySection";
@@ -36,6 +37,7 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
   onIssueWarBonds,
   onTakeLoan,
   onRepayLoan,
+  onUpdateMilitaryFactoryShare,
   onInvestInProvinceEconomy,
   onInvestInResearchAcademy,
   onOpenPlayerInvestments,
@@ -382,6 +384,15 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
             playerNation={playerNation}
             ownedTerritories={ownedTerritories}
             gameMode={gameMode}
+            onOpenConstruction={onSetActiveTab ? () => onSetActiveTab("CONSTRUCTION") : undefined}
+          />
+          <EconomyIndustryCard
+            playerNation={playerNation}
+            ownedTerritories={ownedTerritories}
+            wars={wars}
+            gameMode={gameMode}
+            energyProductionMult={playerEconomy.energyProfile?.productionMultiplier ?? 1.0}
+            onUpdateMilitaryFactoryShare={onUpdateMilitaryFactoryShare}
             onOpenConstruction={onSetActiveTab ? () => onSetActiveTab("CONSTRUCTION") : undefined}
           />
 

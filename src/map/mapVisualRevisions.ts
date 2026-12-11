@@ -70,6 +70,17 @@ let lastVisualHashInputs: {
   hash: number;
 } | null = null;
 
+const HASH_STR_IDS = new Map<string, number>();
+let nextHashStrId = 1;
+function internHashStr(s: string): number {
+  let id = HASH_STR_IDS.get(s);
+  if (id === undefined) {
+    id = nextHashStrId++;
+    HASH_STR_IDS.set(s, id);
+  }
+  return id;
+}
+
 export function computeBaseLayerVisualHash(params: {
   mapMode: MapMode;
   territories: Record<string, Territory>;
@@ -119,11 +130,7 @@ export function computeBaseLayerVisualHash(params: {
     h = Math.imul(h, 16777619);
   };
   const mixStr = (s: string) => {
-    for (let i = 0; i < s.length; i++) {
-      h ^= s.charCodeAt(i);
-      h = Math.imul(h, 16777619);
-    }
-    mixInt(0xff);
+    mixInt(internHashStr(s));
   };
 
   mixStr(mapMode);
@@ -144,34 +151,46 @@ export function computeBaseLayerVisualHash(params: {
   }
 
   // Hash per-territory visual properties relevant to the current mapMode
+  const isEconomic = mapMode === 'ECONOMIC';
+  const isResources = mapMode === 'RESOURCES';
+  const isMilitary = mapMode === 'MILITARY';
+  const isReligion = mapMode === 'RELIGION';
+  const isCulture = mapMode === 'CULTURE';
+  const isAssimilation = mapMode === 'ASSIMILATION';
+  const isTerrainOrWeather = mapMode === 'TERRAIN' || mapMode === 'WEATHER';
+
   for (const id in territories) {
     const t = territories[id];
-    mixStr(t.ownerId);
-    mixInt(t.isOccupied ? 1 : 0);
-    if (t.isOccupied && t.occupiedById) {
-      mixStr(t.occupiedById);
+    mixInt(internHashStr(t.ownerId));
+    if (t.isOccupied) {
+      mixInt(1);
+      if (t.occupiedById) {
+        mixInt(internHashStr(t.occupiedById));
+      }
+    } else {
+      mixInt(0);
     }
     if (fogOfWarEnabled) {
       mixInt(visibleTerritoryIds.has(id) ? 1 : 0);
     }
-    if (mapMode === 'ECONOMIC') {
+    if (isEconomic) {
       mixInt(Math.round(t.baseGdp * 10));
       mixInt(Math.round(t.population));
-    } else if (mapMode === 'RESOURCES') {
-      mixStr(t.resource);
-    } else if (mapMode === 'MILITARY') {
+    } else if (isResources) {
+      mixInt(internHashStr(t.resource));
+    } else if (isMilitary) {
       mixInt(Math.round(t.garrison / 100));
       mixInt(Math.round(t.unrest));
-    } else if (mapMode === 'RELIGION') {
-      mixStr(t.religion || '');
+    } else if (isReligion) {
+      mixInt(internHashStr(t.religion || ''));
       mixInt(t.missionary ? Math.round(t.missionary.progressDays) : 0);
-    } else if (mapMode === 'CULTURE') {
-      mixStr(t.culture || '');
-    } else if (mapMode === 'ASSIMILATION') {
+    } else if (isCulture) {
+      mixInt(internHashStr(t.culture || ''));
+    } else if (isAssimilation) {
       mixInt(Math.round(t.assimilation ?? 100));
       mixInt(t.isAssimilating ? 1 : 0);
-    } else if (mapMode === 'TERRAIN' || mapMode === 'WEATHER') {
-      mixStr(t.terrain || '');
+    } else if (isTerrainOrWeather) {
+      mixInt(internHashStr(t.terrain || ''));
     }
   }
 

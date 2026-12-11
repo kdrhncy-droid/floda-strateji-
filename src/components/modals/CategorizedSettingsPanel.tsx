@@ -12,6 +12,7 @@ import { useTranslation } from '../../i18n/useTranslation';
 import { sound } from '../../utils/soundEngine';
 import { resetAllTutorialProgress } from '../../hooks/useGuidedTutorial';
 import { MapZoomVisibilitySettingsSection } from './MapZoomVisibilitySettingsSection';
+import { DisplayLayoutSettingsSection } from './DisplayLayoutSettingsSection';
 
 export type SettingsCategoryId =
   | 'GRAPHICS'
@@ -390,6 +391,11 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
               </div>
             </div>
           </section>
+
+          <DisplayLayoutSettingsSection
+            settings={settings}
+            onUpdateSettings={onUpdateSettings}
+          />
         </div>
       )}
 

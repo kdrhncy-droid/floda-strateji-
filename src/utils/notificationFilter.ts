@@ -43,10 +43,11 @@ export function buildNotificationRelevanceContext(params: {
     for (const id of w.defenders) relevantNationIds.add(id);
   }
 
-  for (const n of Object.values(nations)) {
+  const playerNat = nations[playerNationId];
+  for (const nId in nations) {
+    const n = nations[nId];
     if (!n || n.isEliminated || n.id === playerNationId) continue;
     const rel = getOrCreateRelation(relations, playerNationId, n.id);
-    const playerNat = nations[playerNationId];
     if (
       rel.isAllied ||
       Boolean(rel.allianceType) ||
@@ -57,10 +58,11 @@ export function buildNotificationRelevanceContext(params: {
     }
   }
 
-  for (const t of Object.values(territories)) {
+  for (const tid in territories) {
+    const t = territories[tid];
     if (!t || t.ownerId !== playerNationId || !t.neighbors) continue;
-    for (const nbId of t.neighbors) {
-      const nb = territories[nbId];
+    for (let i = 0; i < t.neighbors.length; i++) {
+      const nb = territories[t.neighbors[i]];
       if (nb?.ownerId) relevantNationIds.add(nb.ownerId);
     }
   }

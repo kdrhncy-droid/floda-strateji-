@@ -92,10 +92,11 @@ export function computeWorldAtlasMetrics(params: {
       maxCanvasDim / worldH
     )
   );
-  // Quantize to 2 decimals so minor DPR noise never invalidates the atlas
-  const atlasScale = Math.round(safeScale * 100) / 100;
-  const pixelW = Math.max(1, Math.round(worldW * atlasScale));
-  const pixelH = Math.max(1, Math.round(worldH * atlasScale));
+  // Quantize downward to 2 decimals so minor DPR noise never invalidates the atlas
+  // and resulting pixel dimensions never exceed maxCanvasDim.
+  const atlasScale = Math.max(0.5, Math.floor(safeScale * 100) / 100);
+  const pixelW = Math.max(1, Math.min(maxCanvasDim, Math.round(worldW * atlasScale)));
+  const pixelH = Math.max(1, Math.min(maxCanvasDim, Math.round(worldH * atlasScale)));
 
   return {
     minX: aMinX,
@@ -443,17 +444,20 @@ export function blitSettledMapLayer(params: {
     ctx.imageSmoothingQuality = quality;
     const tileW = blit.destW;
     for (const mult of [-1, 0, 1]) {
-      const dx = blit.destX + mult * tileW;
-      if (dx + tileW < -2 || dx > width + 2) continue;
+      const rawLeft = blit.destX + mult * tileW;
+      const rawRight = blit.destX + (mult + 1) * tileW;
+      if (rawRight < -2 || rawLeft > width + 2) continue;
+      const snapLeft = Math.floor(rawLeft);
+      const snapRight = Math.ceil(rawRight);
       ctx.drawImage(
         atlasCanvas,
         0,
         0,
         atlasMetrics.pixelW,
         atlasMetrics.pixelH,
-        dx,
+        snapLeft,
         blit.destY,
-        tileW + 0.5,
+        Math.max(1, snapRight - snapLeft),
         blit.destH
       );
     }

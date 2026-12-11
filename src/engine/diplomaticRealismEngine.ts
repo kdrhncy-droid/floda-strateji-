@@ -61,6 +61,7 @@ export interface DiplomaticProximityInfo {
 import {
   computeNationDiplomaticQuotas,
   countActiveDiplomaticPacts,
+  getTerritoriesByOwnerCached,
 } from './diplomacy/diplomaticQuotas';
 export {
   computeNationDiplomaticQuotas,
@@ -119,18 +120,12 @@ export function computeDiplomaticProximity(
   peerId: string,
   territories: Record<string, Territory>
 ): DiplomaticProximityInfo {
-  const actorProvs: Territory[] = [];
-  const peerProvs: Territory[] = [];
+  const byOwner = getTerritoriesByOwnerCached(territories);
+  const actorProvs = byOwner.get(actorId) || [];
+  const peerProvs = byOwner.get(peerId) || [];
   const peerProvIdSet = new Set<string>();
-
-  for (const t of Object.values(territories)) {
-    if (!t) continue;
-    if (t.ownerId === actorId) {
-      actorProvs.push(t);
-    } else if (t.ownerId === peerId) {
-      peerProvs.push(t);
-      peerProvIdSet.add(t.id);
-    }
+  for (let i = 0; i < peerProvs.length; i++) {
+    peerProvIdSet.add(peerProvs[i].id);
   }
 
   // Synthetic unit tests passing empty/minimal territory maps treat nations as neighbors

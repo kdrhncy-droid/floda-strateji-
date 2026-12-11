@@ -108,6 +108,11 @@ export interface CommandDrawersProps {
     companyId: string,
     customTroops?: number
   ) => void;
+  onHireForeignMercenary?: (
+    territoryId: string,
+    sellerNationId: string,
+    customTroops?: number
+  ) => void;
   onRecruitOrAssignGeneral: (generalId: string) => void;
   onUpgradeBuilding: (territoryId: string, building: BuildingType) => void;
   onInvestSpecialtyProduction?: (
@@ -127,6 +132,7 @@ export interface CommandDrawersProps {
   onStartMissionary?: (territoryId: string) => void;
   onFormEmpire: (empireId: string) => void;
   onUpdateTaxRate: (newRate: number) => void;
+  onUpdateMilitaryFactoryShare?: (share: number) => void;
   onUpdateBudget: (key: keyof Nation['budget'], value: number) => void;
   onCentralBankIntervention: () => void;
   onIssueWarBonds: () => void;

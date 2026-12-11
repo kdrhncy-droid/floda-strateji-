@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { BookmarkPlus, Check, Edit3, MapPin, Minus, Play, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { BookmarkPlus, Check, Edit3, Globe2, MapPin, Minus, Play, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import type { GameModeId, Nation, Territory, UnitType } from '../../../types/game';
+import type { BatchCustomUnitCounts, BatchRecruitScope, BatchRecruitUnitMode } from '../../../engine/empireAndArmyActions';
 import {
   ArmyTemplate,
   STARTER_ARMY_TEMPLATES,
@@ -39,6 +40,14 @@ export interface BulkRecruitAndTemplatesPanelProps {
     amount: number,
     goldCost: number
   ) => void;
+  onBatchRecruitUnits?: (
+    scope: BatchRecruitScope,
+    unitMode?: BatchRecruitUnitMode,
+    territoryId?: string,
+    roundsPerCity?: number,
+    spawnTerritoryId?: string,
+    customUnitCounts?: BatchCustomUnitCounts
+  ) => void;
   onSwitchToBulkMode: () => void;
 }
 
@@ -51,16 +60,21 @@ export const BulkRecruitAndTemplatesPanel: React.FC<BulkRecruitAndTemplatesPanel
   setRecruitCityId,
   unitOptions,
   onRecruitUnit,
+  onBatchRecruitUnits,
   onSwitchToBulkMode,
 }) => {
   const [counts, setCounts] = useState<Partial<Record<UnitType, number>>>({
     infantry: 3,
   });
+  const [allCitiesParallel, setAllCitiesParallel] = useState<boolean>(true);
   const [savedTemplates, setSavedTemplates] = useState<ArmyTemplate[]>(() =>
     loadSavedArmyTemplates()
   );
   const [templateName, setTemplateName] = useState<string>('');
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
+
+  const canParallelRally = Boolean(onBatchRecruitUnits) && ownedProvinces.length > 1;
+  const useParallelRally = canParallelRally && allCitiesParallel;
 
   const adjustCount = (unitType: UnitType, delta: number) => {
     sound.playClick();
@@ -98,6 +112,21 @@ export const BulkRecruitAndTemplatesPanel: React.FC<BulkRecruitAndTemplatesPanel
     });
     if (summary.entries.length === 0) return;
     sound.playClick();
+    if (useParallelRally && onBatchRecruitUnits) {
+      const customCounts: BatchCustomUnitCounts = {};
+      for (const entry of summary.entries) {
+        customCounts[entry.unitType] = (customCounts[entry.unitType] || 0) + entry.troops;
+      }
+      onBatchRecruitUnits(
+        'ALL',
+        'MIXED',
+        activeRecruitCity.id,
+        1,
+        activeRecruitCity.id,
+        customCounts
+      );
+      return;
+    }
     for (const entry of summary.entries) {
       onRecruitUnit(activeRecruitCity.id, entry.unitType, entry.troops, entry.goldCost);
     }
@@ -134,30 +163,63 @@ export const BulkRecruitAndTemplatesPanel: React.FC<BulkRecruitAndTemplatesPanel
     [savedTemplates]
   );
 
+  const rallyBanner = (
+    <div className="rounded-xl bg-[#110e0a] border border-[#caa15a]/30 p-2 space-y-1.5 text-[10.5px]">
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-[#cbb999] truncate">
+          <MapPin className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+          <span>Toplanma:</span>
+          <strong className="text-[#faf2e0] truncate">
+            {cleanProvinceName(activeRecruitCity.name)}
+          </strong>
+        </span>
+        <select
+          aria-label="Şablon çıkış eyaleti"
+          value={activeRecruitCity.id}
+          onChange={(e) => setRecruitCityId(e.target.value)}
+          className="max-w-[145px] px-2 py-1 rounded-lg bg-[#1d1711] border border-[#caa15a]/40 text-[10.5px] font-bold text-[#f3ead7]"
+        >
+          {ownedProvinces.map((p) => (
+            <option key={p.id} value={p.id}>
+              {cleanProvinceName(p.name)}
+            </option>
+          ))}
+        </select>
+      </div>
+      {canParallelRally && (
+        <button
+          type="button"
+          data-testid="bulk-parallel-toggle"
+          onClick={() => {
+            sound.playClick();
+            setAllCitiesParallel((v) => !v);
+          }}
+          className={`w-full px-2 py-1 rounded-lg border text-[10px] font-bold flex items-center justify-between gap-2 cursor-pointer ${
+            allCitiesParallel
+              ? 'bg-[#caa15a]/15 border-[#e0b86e]/55 text-[#f3d47c]'
+              : 'bg-[#17120d] border-[#caa15a]/25 text-[#c5b79e]'
+          }`}
+        >
+          <span className="inline-flex items-center gap-1.5 truncate">
+            <Globe2 className="w-3 h-3 shrink-0" />
+            <span className="truncate">
+              {allCitiesParallel
+                ? `Tüm uygun şehirlerde (${ownedProvinces.length}) paralel bas → burada topla`
+                : `Sadece ${cleanProvinceName(activeRecruitCity.name)} şehrinde eğit`}
+            </span>
+          </span>
+          <span className="font-mono-num shrink-0">
+            {allCitiesParallel ? 'Açık' : 'Tekil'}
+          </span>
+        </button>
+      )}
+    </div>
+  );
+
   if (mode === 'TEMPLATES') {
     return (
       <div data-testid="army-templates-panel" className="space-y-2">
-        <div className="rounded-xl bg-[#110e0a] border border-[#caa15a]/30 p-2 flex items-center justify-between gap-2 text-[10.5px]">
-          <span className="inline-flex items-center gap-1.5 text-[#cbb999] truncate">
-            <MapPin className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
-            <span>Çıkış:</span>
-            <strong className="text-[#faf2e0] truncate">
-              {cleanProvinceName(activeRecruitCity.name)}
-            </strong>
-          </span>
-          <select
-            aria-label="Şablon çıkış eyaleti"
-            value={activeRecruitCity.id}
-            onChange={(e) => setRecruitCityId(e.target.value)}
-            className="max-w-[140px] px-2 py-1 rounded-lg bg-[#1d1711] border border-[#caa15a]/40 text-[10.5px] font-bold text-[#f3ead7]"
-          >
-            {ownedProvinces.map((p) => (
-              <option key={p.id} value={p.id}>
-                {cleanProvinceName(p.name)}
-              </option>
-            ))}
-          </select>
-        </div>
+        {rallyBanner}
 
         <div className="space-y-2">
           {allTemplates.map((tpl) => {
@@ -191,7 +253,7 @@ export const BulkRecruitAndTemplatesPanel: React.FC<BulkRecruitAndTemplatesPanel
                       )}
                     </div>
                     <div className="text-[10px] font-mono-num text-[#b8a98e]">
-                      {formatTroopsShort(summary.totalTroops)} Asker · {summary.totalGold.toLocaleString('tr-TR')} Altın · {summary.maxDays}g
+                      {formatTroopsShort(summary.totalTroops)} Asker · {summary.totalGold.toLocaleString('tr-TR')} Altın · {useParallelRally ? 'Paralel' : `${summary.maxDays}g`}
                     </div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
@@ -235,8 +297,10 @@ export const BulkRecruitAndTemplatesPanel: React.FC<BulkRecruitAndTemplatesPanel
                   className="w-full min-h-[34px] px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:from-[#d9b26b] hover:to-[#ecc77f] disabled:opacity-45 disabled:cursor-not-allowed text-[#14110e] font-extrabold text-[11px] flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Play className="w-3 h-3 fill-current" />
-                  <span>
-                    {cleanProvinceName(activeRecruitCity.name)} Şehrinde Bas ({formatTroopsShort(summary.totalTroops)})
+                  <span className="truncate">
+                    {useParallelRally
+                      ? `Tüm Şehirlerde Bas → ${cleanProvinceName(activeRecruitCity.name)} (${formatTroopsShort(summary.totalTroops)})`
+                      : `${cleanProvinceName(activeRecruitCity.name)} Şehrinde Bas (${formatTroopsShort(summary.totalTroops)})`}
                   </span>
                 </button>
               </div>
@@ -249,6 +313,7 @@ export const BulkRecruitAndTemplatesPanel: React.FC<BulkRecruitAndTemplatesPanel
 
   return (
     <div data-testid="army-bulk-recruit-panel" className="space-y-2">
+      {rallyBanner}
       {/* Unit Steppers (- / +) */}
       <div className="space-y-1.5">
         {unitOptions.map((u) => {
@@ -328,7 +393,9 @@ export const BulkRecruitAndTemplatesPanel: React.FC<BulkRecruitAndTemplatesPanel
           <span className={playerNation.treasury >= bulkSummary.totalGold ? 'text-[#f0cf88] font-bold' : 'text-rose-400 font-bold'}>
             {bulkSummary.totalGold.toLocaleString('tr-TR')} Altın
           </span>
-          <span className="text-[#a89b84]">{bulkSummary.maxDays || 0}g</span>
+          <span className="text-[#a89b84]">
+            {useParallelRally ? `${ownedProvinces.length} Şehir` : `${bulkSummary.maxDays || 0}g`}
+          </span>
         </div>
 
         {/* Save as Template row */}
@@ -379,8 +446,10 @@ export const BulkRecruitAndTemplatesPanel: React.FC<BulkRecruitAndTemplatesPanel
           className="w-full min-h-[38px] px-3 py-2 rounded-xl bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:from-[#d9b26b] hover:to-[#ecc77f] disabled:opacity-45 disabled:cursor-not-allowed text-[#14110e] font-extrabold text-xs shadow-lg flex items-center justify-center gap-1.5 cursor-pointer"
         >
           <Play className="w-3.5 h-3.5 fill-current" />
-          <span>
-            {cleanProvinceName(activeRecruitCity.name)} Şehrinde Toplu Bas ({formatTroopsShort(bulkSummary.totalTroops)})
+          <span className="truncate">
+            {useParallelRally
+              ? `Tüm Şehirlerde Bas → ${cleanProvinceName(activeRecruitCity.name)}'da Topla (${formatTroopsShort(bulkSummary.totalTroops)})`
+              : `${cleanProvinceName(activeRecruitCity.name)} Şehrinde Toplu Bas (${formatTroopsShort(bulkSummary.totalTroops)})`}
           </span>
         </button>
       </div>

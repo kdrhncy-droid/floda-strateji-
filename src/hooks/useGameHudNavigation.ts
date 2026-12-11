@@ -119,6 +119,10 @@ export function useGameHudNavigation({
 
   const handleSetActiveTab = useCallback(
     (tab: BottomDrawerTab) => {
+      if (useGameStore.getState().isSpectatorMode && tab !== 'NONE') {
+        actions.setActiveTab('NONE');
+        return;
+      }
       if (tab !== 'NONE') {
         setShowCouncilModal(false);
         setSelectedArmyInspect(null);
@@ -152,6 +156,7 @@ export function useGameHudNavigation({
       setShowTechTreeModal(false);
       setShowWorldRankingsModal(false);
       if (
+        !useGameStore.getState().isSpectatorMode &&
         nId === playerNationId &&
         activeTab !== 'DIPLOMACY' &&
         inspectedNationId === null
@@ -170,6 +175,12 @@ export function useGameHudNavigation({
   );
 
   const handleOpenCouncil = useCallback(() => {
+    if (useGameStore.getState().isSpectatorMode) {
+      setShowCouncilModal(false);
+      setInspectedNationInitialTab('OVERVIEW');
+      setInspectedNationId(playerNationId);
+      return;
+    }
     setInspectedNationId(null);
     setShowLegacyModal(false);
     setShowTechTreeModal(false);
@@ -177,9 +188,15 @@ export function useGameHudNavigation({
     actions.setActiveTab('NONE');
     setCouncilInitialTab('COUNCIL');
     setShowCouncilModal((prev) => !prev);
-  }, [actions]);
+  }, [actions, playerNationId]);
 
   const handleOpenPlayerInvestments = useCallback(() => {
+    if (useGameStore.getState().isSpectatorMode) {
+      setShowCouncilModal(false);
+      setInspectedNationInitialTab('INVESTMENTS');
+      setInspectedNationId(playerNationId);
+      return;
+    }
     setInspectedNationId(null);
     setShowLegacyModal(false);
     setShowTechTreeModal(false);
@@ -187,9 +204,10 @@ export function useGameHudNavigation({
     actions.setActiveTab('NONE');
     setCouncilInitialTab('INVESTMENTS');
     setShowCouncilModal(true);
-  }, [actions]);
+  }, [actions, playerNationId]);
 
   const handleOpenFormableCivilizations = useCallback(() => {
+    if (useGameStore.getState().isSpectatorMode) return;
     setShowCouncilModal(false);
     setShowLegacyModal(false);
     setShowTechTreeModal(false);
@@ -277,6 +295,7 @@ export function useGameHudNavigation({
     }
     return (terrId: string) => {
       const s = useGameStore.getState();
+      if (s.isSpectatorMode) return false;
       const terr = s.territories[terrId];
       if (!terr || terr.ownerId !== s.playerNationId) {
         s.showToast(

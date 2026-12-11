@@ -2,7 +2,7 @@ import {
   ActiveBattle,
   ActiveWar,
   ArmyMovement,
-  DiplomaticRelation,
+  DiplomaticRelation, GameModeId,
   IncomingDiplomaticOffer,
   Nation,
   NavalFleet,
@@ -49,6 +49,7 @@ import {
   computeAiWartimePerFrontBatch,
   selectAiWartimeLevyTargets,
 } from './aiMobilizationScale';
+import { runAiMercenaryHiringPass } from '../mercenaryMarketEngine';
 
 /**
  * Evaluates active wartime operations for AI nations currently in a war.
@@ -69,6 +70,7 @@ export function evaluateWartimeAiOperations(params: {
   seaArmies?: SeaArmy[];
   navalFleets?: NavalFleet[];
   aiAggressiveness: AiAggressivenessLevel;
+  gameMode?: GameModeId;
   maxActionsPerPass?: number;
   maxActorsScanned?: number;
   hasActiveIncomingOffer?: boolean;
@@ -86,6 +88,7 @@ export function evaluateWartimeAiOperations(params: {
     seaArmies = [],
     navalFleets = [],
     aiAggressiveness,
+    gameMode = 'EMPIRES_1440',
     maxActionsPerPass = 5,
     maxActorsScanned,
     hasActiveIncomingOffer = false,
@@ -521,37 +524,28 @@ export function evaluateWartimeAiOperations(params: {
           const infCount = Math.round(levyTroops * 0.62);
           const armCount = Math.round(levyTroops * 0.25);
           const airCount = Math.max(0, levyTroops - infCount - armCount);
-          const totalDays = calculateRecruitmentDurationDays(
-            levyTroops,
-            'MIXED',
-            liveTarget,
-            actorNation
-          );
+          const totalDays = calculateRecruitmentDurationDays(levyTroops, 'MIXED', liveTarget, actorNation);
           const queuedItem: QueuedArmyRecruitment = {
-            id: `ai_war_rec_${nextTick}_${liveTarget.id}`,
-            unitType: 'MIXED',
-            label: 'Savaş Seferberliği',
-            troops: levyTroops,
-            units: {
-              infantry: infCount,
-              armor: armCount,
-              airDrone: airCount,
-            },
-            progressDays: 0,
-            totalDays,
-            goldCost,
+            id: `ai_war_rec_${nextTick}_${liveTarget.id}`, unitType: 'MIXED', label: 'Savaş Seferberliği',
+            troops: levyTroops, units: { infantry: infCount, armor: armCount, airDrone: airCount },
+            progressDays: 0, totalDays, goldCost,
           };
-
-          const updatedTarget: Territory = {
-            ...liveTarget,
-            recruitmentQueue: [...(liveTarget.recruitmentQueue || []), queuedItem],
-          };
-          writeTerritory(liveTarget.id, updatedTarget);
+          writeTerritory(liveTarget.id, { ...liveTarget, recruitmentQueue: [...(liveTarget.recruitmentQueue || []), queuedItem] });
         }
       }
     }
 
-    // Refresh ownedProvs after potential levy
+    const refreshedAfterLevy = ownedProvs.map((p) => nextTerritories[p.id]);
+    const liveTrainingCount = refreshedAfterLevy.filter((p) => (p.recruitmentQueue?.length || 0) > 0).length;
+    if (liveTrainingCount < maxConcurrentTraining || actorNation.manpower < 3800 || refreshedAfterLevy.some((p) => Boolean(p.siege))) {
+      actorNation = runAiMercenaryHiringPass({
+        actorNation, nextTick, nextNations, nextTerritories, nextRelations, wars, aiAggressiveness,
+        ownedProvs: refreshedAfterLevy, threatenedProvs: threatenedProvs.map((p) => nextTerritories[p.id]),
+        actorEnemies, gameMode, writeNation, writeTerritory,
+      });
+    }
+
+    // Refresh ownedProvs after potential levy & mercenary hire
     const refreshedOwned = ownedProvs.map((p) => nextTerritories[p.id]);
 
     // Defend besieged owned cities before ordering any new invasion. Include

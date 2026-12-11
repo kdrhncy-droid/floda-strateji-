@@ -8,6 +8,7 @@ import {
   Play,
   Sliders,
   VolumeX,
+  Wand2,
 } from 'lucide-react';
 import { SpeedLevel } from '../../types/game';
 import { music } from '../../services/musicEngine';
@@ -29,16 +30,20 @@ interface AoH3TopMenuProps {
   onOpenNewsDrawer: () => void;
   onOpenSystemModal: () => void;
   onFocusCapital?: () => void;
+  onOpenSandbox?: () => void;
+  isSandboxActive?: boolean;
 }
 
 const MenuRow: React.FC<{
   icon: React.ComponentType<{ className?: string }>;
   label: string;
   trailing?: React.ReactNode;
+  testId?: string;
   onClick: () => void;
-}> = ({ icon: Icon, label, trailing, onClick }) => (
+}> = ({ icon: Icon, label, trailing, testId, onClick }) => (
   <button
     type="button"
+    data-testid={testId}
     onClick={onClick}
     className="w-full flex items-center gap-2 px-1.5 py-1.5 rounded-[3px] text-left text-[11px] font-semibold text-[#e9dcc2] hover:bg-[#caa15a]/14 hover:text-[#faf3e3] transition-colors"
   >
@@ -61,6 +66,8 @@ export const AoH3TopMenu: React.FC<AoH3TopMenuProps> = ({
   onOpenNewsDrawer,
   onOpenSystemModal,
   onFocusCapital,
+  onOpenSandbox,
+  isSandboxActive = false,
 }) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -174,6 +181,19 @@ export const AoH3TopMenu: React.FC<AoH3TopMenuProps> = ({
                 onClick={() => {
                   sound.playClick();
                   onFocusCapital();
+                  setOpen(false);
+                }}
+              />
+            )}
+            {onOpenSandbox && (
+              <MenuRow
+                icon={Wand2}
+                label="Sandbox & Tanrı Modu"
+                trailing={isSandboxActive ? 'AÇIK' : undefined}
+                testId="divan-sandbox-btn"
+                onClick={() => {
+                  sound.playClick();
+                  onOpenSandbox();
                   setOpen(false);
                 }}
               />

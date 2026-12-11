@@ -530,3 +530,140 @@ test('landscape long confirmation and install dialogs remain scrollable', () => 
   assert.equal((warMove.match(/max-h-\[calc\(100dvh-1\.5rem\)\] overflow-y-auto/g) || []).length, 2);
   assert.match(install, /max-h-\[calc\(100dvh-2rem\)\] overflow-y-auto/);
 });
+
+test('v1.9.0 UI: updated main menu copy, illustrated save tips, parallel bulk rally, and foreign mercenary offers work end-to-end', async () => {
+  ensureHappyDomInstalled();
+  const { useGameStore } = await import('../store/useGameStore');
+  const { TitleMenuModal } = await import('../components/TitleMenuModal');
+  const { AutoSaveSplashOverlay } = await import('../components/modals/AutoSaveSplashOverlay');
+  const { RecruitMercenarySection } = await import('../components/drawers/military/RecruitMercenarySection');
+  const { calculateNationEconomy } = await import('../engine/simulationEngine');
+  const { getArmyGenerationInfo, getNationModernizedTier } = await import('../data/world2026Data');
+
+  const st = useGameStore.getState();
+  const titleView = await mountComponent(
+    React.createElement(TitleMenuModal, {
+      nations: st.nations,
+      territories: st.territories,
+      selectedMode: st.gameMode,
+      selectedNationId: st.playerNationId,
+      hasSavedGame: true,
+      mostRecentSaveMeta: {
+        slotId: 'SLOT_1',
+        label: 'Otomatik',
+        schemaVersion: 6,
+        savedAtIso: new Date().toISOString(),
+        savedAtDisplay: 'Az önce',
+        playerNationId: st.playerNationId,
+        nationName: 'Osmanlı',
+        flagCode: 'TUR',
+        nationColor: '#b91c1c',
+        gameMode: st.gameMode,
+        tick: 10,
+        gameDateStr: '1444',
+        treasury: 1000,
+        manpower: 15000,
+        territoryCount: 25,
+      },
+      settings: st.settings,
+      onUpdateSettings: () => {},
+      onSelectMode: () => {},
+      onSelectNation: () => {},
+      onStartNewGame: () => {},
+      onLoadSavedGame: () => {},
+    })
+  );
+  const titleText = titleView.container.textContent || '';
+  assert.ok(titleText.includes('Yeni Oyun'), 'Main menu shows Yeni Oyun');
+  assert.ok(titleText.includes('Kaldığın Yerden Devam Et'), 'Main menu shows Kaldığın Yerden Devam Et');
+  await titleView.unmount();
+
+  const splashView = await mountComponent(
+    React.createElement(AutoSaveSplashOverlay, {
+      open: true,
+      playerNation: st.nations[st.playerNationId],
+      tick: 10,
+      gameMode: st.gameMode,
+      saveMode: 'MANUAL',
+      saveLabel: 'Manuel Yuva 1',
+    })
+  );
+  const tipNode = splashView.container.querySelector('[data-testid="save-splash-strategy-tip"]');
+  assert.ok(tipNode && (tipNode.textContent || '').length > 15, 'Save splash renders strategy tip');
+  assert.match(splashView.container.textContent || '', /Manuel Kayıt/);
+  await splashView.unmount();
+
+  const playerNation = { ...st.nations[st.playerNationId], treasury: 50000, manpower: 80000 };
+  const ownedProvinces = Object.values(st.territories).filter(
+    (t) => t.ownerId === playerNation.id && !t.isOccupied
+  );
+  const activeCity = ownedProvinces[0]!;
+  const eco = calculateNationEconomy(
+    playerNation,
+    st.territories,
+    st.nations,
+    st.relations,
+    st.movements,
+    st.wars,
+    st.gameMode
+  );
+
+  let batchCall: { scope: string; spawnId?: string; customKeys: number } | undefined;
+  let foreignHire: { cityId: string; sellerId: string; troops?: number } | undefined;
+  let chosenCity = activeCity.id;
+
+  const recView = await mountComponent(
+    React.createElement(RecruitMercenarySection, {
+      playerNation,
+      playerEconomy: eco,
+      territories: st.territories,
+      nations: st.nations,
+      relations: st.relations,
+      wars: st.wars,
+      tick: st.tick,
+      gameMode: st.gameMode,
+      ownedProvinces,
+      activeRecruitCity: activeCity,
+      setRecruitCityId: (id) => {
+        chosenCity = id;
+      },
+      modernizedTier: getNationModernizedTier(playerNation),
+      activeArmyGen: getArmyGenerationInfo(st.gameMode, getNationModernizedTier(playerNation)),
+      onSelectTerritory: () => {},
+      onRecruitUnit: () => {},
+      onBatchRecruitUnits: (scope, _u, _t, _r, spawnId, custom) => {
+        batchCall = {
+          scope,
+          spawnId,
+          customKeys: custom ? Object.keys(custom).length : 0,
+        };
+      },
+      onHireMercenary: () => {},
+      onHireForeignMercenary: (cityId, sellerId, troops) => {
+        foreignHire = { cityId, sellerId, troops };
+      },
+      onModernizeNationalArmy: () => {},
+    })
+  );
+
+  // Switch to Bulk (-/+) and confirm parallel toggle is ON and triggers onBatchRecruitUnits
+  const bulkTabBtn = recView.container.querySelector('[data-testid="recruit-tab-bulk"]') as HTMLButtonElement;
+  await act(async () => bulkTabBtn.click());
+  const parallelToggle = recView.container.querySelector('[data-testid="bulk-parallel-toggle"]');
+  assert.ok(parallelToggle, 'Parallel all-city toggle renders when >1 owned province');
+  const execBulkBtn = recView.container.querySelector('[data-testid="bulk-recruit-execute-btn"]') as HTMLButtonElement;
+  await act(async () => execBulkBtn.click());
+  assert.ok(batchCall && batchCall.scope === 'ALL' && batchCall.spawnId === activeCity.id && batchCall.customKeys >= 1);
+
+  // Switch to Paralı tab and confirm ForeignMercenaryOffersList renders and dispatches hire
+  const mercTabBtn = recView.container.querySelector('[data-testid="recruit-tab-mercenary"]') as HTMLButtonElement;
+  await act(async () => mercTabBtn.click());
+  const market = recView.container.querySelector('[data-testid="foreign-mercenary-market"]');
+  assert.ok(market, 'Foreign mercenary market renders inside Paralı tab');
+  const firstHireBtn = market.querySelector('[data-testid^="hire-foreign-mercenary-"]:not([disabled])') as HTMLButtonElement | null;
+  assert.ok(firstHireBtn, 'At least one hireable foreign nation offer exists');
+  await act(async () => firstHireBtn.click());
+  assert.ok(foreignHire && foreignHire.cityId === chosenCity);
+  await recView.unmount();
+});
+

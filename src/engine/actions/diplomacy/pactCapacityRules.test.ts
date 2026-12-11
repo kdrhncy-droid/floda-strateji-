@@ -78,7 +78,7 @@ function baseWorld() {
   return { nations, territories, relations: {} as Record<string, DiplomaticRelation> };
 }
 
-test('temel kapasite 1-2 pakt: küçük devlette 1 ittifak / 2 saldırmazlık / 2 ticaret', () => {
+test('temel kapasite: küçük devlette 1 ittifak / 2 saldırmazlık / 3 ticaret', () => {
   const { nations, territories, relations } = baseWorld();
   const line = describePactCapacity({
     nation: nations.A,
@@ -88,7 +88,7 @@ test('temel kapasite 1-2 pakt: küçük devlette 1 ittifak / 2 saldırmazlık / 
   });
   assert.equal(line.alliances.max, 1);
   assert.equal(line.nonAggression.max, 2);
-  assert.equal(line.trade.max, 2);
+  assert.equal(line.trade.max, 3);
   assert.equal(line.alliances.used, 0);
 });
 
@@ -175,14 +175,15 @@ test('ticaret kapasitesi dolunca yeni anlaşma reddedilir', () => {
   const { nations, territories, relations } = baseWorld();
   relations[relationKey('A', 'B')] = allied('A', 'B', 'trade');
   relations[relationKey('A', 'C')] = allied('A', 'C', 'trade');
+  relations[relationKey('A', 'D')] = allied('A', 'D', 'trade');
 
   const verdict = checkTradeCapacity({
     actor: nations.A,
-    peer: nations.D,
+    peer: nations.E,
     nations,
     territories,
     relations,
   });
   assert.equal(verdict.allowed, false);
-  assert.match(verdict.reason || '', /Ticaret anlaşması kapasiteniz dolu \(2\/2\)/);
+  assert.match(verdict.reason || '', /Ticaret anlaşması kapasiteniz dolu \(3\/3\)/);
 });

@@ -61,6 +61,7 @@ export function runWartimeTacticalAiPhase(ctx: TickContext): void {
       seaArmies: ctx.nextSeaArmies,
       navalFleets: ctx.nextNavalFleets,
       aiAggressiveness: settings.aiAggressiveness,
+      gameMode: input.gameMode,
       maxActionsPerPass: isMaxSpeed ? 4 : dayWrapped ? 6 : 4,
       maxActorsScanned: isMaxSpeed ? 10 : undefined,
       hasActiveIncomingOffer: ctx.nextIncomingOffers.length >= 6,
