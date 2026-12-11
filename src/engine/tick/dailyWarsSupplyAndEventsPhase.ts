@@ -15,22 +15,24 @@ import {
   generateAnnualNewspaperEdition,
   isNewYearDayTick,
 } from '../annualNewspaperEngine';
+import { getRealisticGeopoliticsModifiers } from '../realisticGeopolitics';
 import { pickEligibleCrisisEvent, TickContext } from './tickContext';
 
 /**
  * End-of-day world integrity & narrative events phase:
- * - 100-AE regional coalition checks
+ * - Regional coalition checks (100 AE default, 65 AE in Realistic)
  * - Zombie war pruning, 100% occupation warscore clamp, and Enemy Peace Dictate trigger
  * - Stranded stationed army evacuation & daily supply-line connectivity counters
  * - January 1 Annual Newspaper, Monthly Dynasty Succession, and Periodic Cabinet Crisis events
  */
 export function runDailyWarsSupplyAndEventsPhase(ctx: TickContext): void {
-  const { input, nextTick, gameMode, playerNationId, settings } = ctx;
+  const { input, nextTick, gameMode, playerNationId, settings, campaignDifficulty } = ctx;
+  const realisticMods = getRealisticGeopoliticsModifiers(campaignDifficulty, settings.aiAggressiveness);
 
-  // Daily coalition check: eligible nearby nations may oppose any living nation at 100 AE
+  // Daily coalition check: eligible nearby nations may oppose any living nation at coalition threshold
   // (Automatic annexation / capitulation has been intentionally removed — all conquests are decided at the Peace Table.)
   for (const n of Object.values(ctx.nextNations)) {
-    if (!n || n.isEliminated || (n.aggressiveExpansion || 0) < 100) continue;
+    if (!n || n.isEliminated || (n.aggressiveExpansion || 0) < realisticMods.coalitionAeThreshold) continue;
     const coalitionRes = evaluateWorldCoalitionAt100AE({
       targetNationId: n.id,
       nations: ctx.nextNations,
@@ -41,6 +43,7 @@ export function runDailyWarsSupplyAndEventsPhase(ctx: TickContext): void {
       gameMode,
       newsEvents: ctx.nextNewsEvents,
       playerNationId,
+      coalitionAeThreshold: realisticMods.coalitionAeThreshold,
     });
     if (coalitionRes.triggered) {
       ctx.nextWars = coalitionRes.wars;

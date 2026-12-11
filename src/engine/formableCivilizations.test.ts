@@ -457,3 +457,41 @@ test('forming the Ottoman Empire changes its flag and country color without chan
   const constitutionalEra = FORMABLE_CIVILIZATIONS.find((item) => item.id === 'civ_ottoman_1908')!;
   assert.equal(constitutionalEra.ideologyOnFormation, 'CONSTITUTIONAL_MONARCHY');
 });
+
+test('STANDARD_2026 and WW2_1934 never expose or AI-auto-form 1920 Son Osmanlı Dönemi for Türkiye', () => {
+  for (const mode of ['STANDARD_2026', 'WW2_1934'] as const) {
+    const world = initializeWorld2026(mode);
+    const eligibleIds = listFormableCivilizationsFor('792', mode).map((c) => c.id);
+    assert.ok(
+      !eligibleIds.includes('civ_ottoman_1920'),
+      `${mode} must not list civ_ottoman_1920 for Türkiye`
+    );
+    assert.ok(
+      eligibleIds.includes('civ_ottoman_empire'),
+      `${mode} should still allow full Ottoman Empire restoration`
+    );
+
+    // Even with huge treasury and stability on Turn 1, AI Türkiye must remain Türkiye
+    const richTurkey: Nation = {
+      ...world.nations['792'],
+      treasury: 500_000,
+      stability: 100,
+    };
+    const aiRes = evaluateAiCivilizationFormation({
+      actorId: '792',
+      actorNation: richTurkey,
+      nations: { ...world.nations, '792': richTurkey },
+      territories: world.territories,
+      wars: [],
+      tick: 1,
+      gameMode: mode,
+    });
+    assert.equal(
+      aiRes.formed,
+      false,
+      `${mode} AI Türkiye must not auto-form a historical Ottoman era with zero conquests`
+    );
+    assert.equal(aiRes.actorNation.name, world.nations['792'].name);
+  }
+});
+

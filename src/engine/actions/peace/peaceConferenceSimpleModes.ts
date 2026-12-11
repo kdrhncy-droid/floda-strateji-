@@ -2,12 +2,15 @@ import {
   ActiveBattle,
   ActiveWar,
   ArmyMovement,
+  CampaignDifficulty,
   DiplomaticRelation,
   GameModeId,
   Nation,
   Territory,
   WorldNewsEvent,
 } from '../../../types/game';
+import { AiAggressivenessLevel } from '../../gameSettings';
+import { getRealisticGeopoliticsModifiers } from '../../realisticGeopolitics';
 import { PEACE_TRUCE_TICKS } from '../../core/diplomacyHelpers';
 import { evacuateInvalidStationedArmies } from '../../core/stationedArmyHelpers';
 import {
@@ -44,6 +47,8 @@ export interface PeaceConferenceContext {
   playerSideIds: string[];
   enemySideIds: string[];
   effectivePeaceScore: number;
+  campaignDifficulty?: CampaignDifficulty;
+  aiAggressiveness?: AiAggressivenessLevel;
 }
 
 export function resolveSeparatePeaceMode(
@@ -161,12 +166,17 @@ export function resolveWhitePeaceMode(
     playerSideIds,
     enemySideIds,
     effectivePeaceScore,
+    campaignDifficulty,
+    aiAggressiveness,
   } = ctx;
 
-  if (effectivePeaceScore < 25) {
+  const mods = getRealisticGeopoliticsModifiers(campaignDifficulty, aiAggressiveness);
+  const requiredWhitePeaceScore = Math.max(25, 25 + mods.peaceResistanceBonus);
+
+  if (effectivePeaceScore < requiredWhitePeaceScore) {
     return {
       soundCue: 'click',
-      toast: `Savaş ilan edildikten hemen sonra barış yapılamaz! Barış anlaşması için Savaş Skorunda en az +25 önde olmalısınız (Mevcut: %${budgetInfo.warBalanceScore}).`,
+      toast: `Savaş ilan edildikten hemen sonra barış yapılamaz! Barış anlaşması için Savaş Skorunda en az +${requiredWhitePeaceScore} önde olmalısınız (Mevcut: %${budgetInfo.warBalanceScore}).`,
     };
   }
 

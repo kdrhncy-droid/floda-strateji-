@@ -260,3 +260,100 @@ test('hydrateNationStrategyFields clamps saved industrial fields safely and era 
   assert.ok(labels1440.militaryLabel.includes('Cebehane'));
   assert.ok(labels1934.lightLabel.includes('Piyade'));
 });
+
+test('Multi-era equipment calibration balances 1440 Beylik, 1934 Minor, and 2026 Superpower without starvation or instant overflow', () => {
+  const war: ActiveWar = {
+    id: 'era_war',
+    name: 'Calibration War',
+    attackerId: 'TR',
+    defenderId: 'GR',
+    attackers: ['TR'],
+    defenders: ['GR'],
+    startedTick: 1,
+    attackerWarScore: 0,
+    casualtiesAttacker: 0,
+    casualtiesDefender: 0,
+  };
+
+  // 1. 1440 Beylik (2 provinces, 0 factories, 8K troops)
+  const beylikProvs = [
+    makeTerritory({ id: 'b1', garrison: 5000, units: { infantry: 4000, lightCavalry: 1000, armor: 0, airDrone: 0 }, buildings: { factory: 0, industrialComplex: 0, artilleryFoundry: 0 } as Territory['buildings'] }),
+    makeTerritory({ id: 'b2', isCapital: false, garrison: 3000, units: { infantry: 3000, armor: 0, airDrone: 0 }, buildings: { factory: 0, industrialComplex: 0, artilleryFoundry: 0 } as Territory['buildings'] }),
+  ];
+  const beylikPeace = computeNationIndustrialEquipmentProfile({
+    nation: makeNation({ militaryFactoryShare: 35 }),
+    territories: beylikProvs,
+    wars: [],
+  });
+  const beylikWarHighMil = computeNationIndustrialEquipmentProfile({
+    nation: makeNation({ militaryFactoryShare: 70 }),
+    territories: beylikProvs,
+    wars: [war],
+  });
+  assert.ok(beylikPeace.netDailyLight > 0, '1440 Beylik must build peacetime stockpile');
+  assert.ok(beylikPeace.netDailyHeavy > 0, '1440 Beylik must build peacetime heavy stockpile');
+  assert.ok(beylikWarHighMil.netDailyLight > 0, '1440 Beylik mobilizing to 70% can sustain 8K war army');
+
+  // 2. 1934 Mid-sized State (8 provinces, 2 factories, 1 foundry, 65K troops)
+  const midProvs = Array.from({ length: 8 }, (_, idx) =>
+    makeTerritory({
+      id: `m_${idx}`,
+      isCapital: idx === 0,
+      garrison: idx === 0 ? 15000 : 7000,
+      units: { infantry: idx === 0 ? 10000 : 5000, armor: 1500, airDrone: 500 },
+      buildings: {
+        factory: idx < 2 ? 1 : 0,
+        industrialComplex: 0,
+        artilleryFoundry: idx === 0 ? 1 : 0,
+      } as Territory['buildings'],
+    })
+  );
+  const midProfile = computeNationIndustrialEquipmentProfile({
+    nation: makeNation({ militaryFactoryShare: 45, unlockedTechs: ['eco_2'] }),
+    territories: midProvs,
+    wars: [],
+  });
+  assert.ok(midProfile.netDailyLight > 10 && midProfile.netDailyHeavy > 4);
+
+  // 3. 2026 Industrial Superpower (30 provinces, 12 factories, 4 complexes, 4 foundries, 220K troops) + focus bonus
+  const superProvs = Array.from({ length: 30 }, (_, idx) =>
+    makeTerritory({
+      id: `s_${idx}`,
+      isCapital: idx === 0,
+      garrison: idx < 10 ? 12000 : 5000,
+      units: { infantry: idx < 10 ? 8000 : 3500, armor: 1500, airDrone: 1000 },
+      buildings: {
+        factory: idx < 12 ? 1 : 0,
+        industrialComplex: idx < 4 ? 1 : 0,
+        artilleryFoundry: idx < 4 ? 1 : 0,
+      } as Territory['buildings'],
+    })
+  );
+  const superBase = computeNationIndustrialEquipmentProfile({
+    nation: makeNation({
+      militaryFactoryShare: 35,
+      unlockedTechs: ['eco_2', 'eco_5', 'mil_4'],
+      economyInvestmentTier: 3,
+      militaryAcademyTier: 2,
+    }),
+    territories: superProvs,
+    wars: [war],
+  });
+  const superWithFocus = computeNationIndustrialEquipmentProfile({
+    nation: makeNation({
+      militaryFactoryShare: 35,
+      unlockedTechs: ['eco_2', 'eco_5', 'mil_4'],
+      economyInvestmentTier: 3,
+      militaryAcademyTier: 2,
+      completedFocusIds: ['focus_ind_arsenals'],
+    }),
+    territories: superProvs,
+    wars: [war],
+  });
+  assert.ok(superBase.netDailyLight > 0 && superBase.netDailyHeavy > 0, '2026 industrial superpower sustains 220K army in wartime');
+  assert.ok(
+    superWithFocus.dailyLightProduction > superBase.dailyLightProduction,
+    'Completed Arsenal focus must boost military equipment output'
+  );
+});
+

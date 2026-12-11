@@ -44,6 +44,7 @@ import { LegacyFullscreenModal } from './LegacyFullscreenModal';
 import { FullScreenTechTreeModal } from './FullScreenTechTreeModal';
 import { WorldRankingsModal } from './WorldRankingsModal';
 import { AoH3CouncilModal } from './AoH3CouncilModal';
+import { NationalFocusTreeModal } from './NationalFocusTreeModal';
 
 const CampaignOutcomeModal = lazy(() =>
   import('./CampaignOutcomeModal').then((m) => ({
@@ -601,6 +602,25 @@ export function PeaceConquestSummaryHost({
       onClose={dismiss}
       onOpenAssimilation={onOpenAssimilation}
       onOpenDiplomacy={onOpenDiplomacy}
+    />
+  );
+}
+
+export function FocusTreeModalHost() {
+  const isOpen = useGameStore((s) => s.showFocusTreeModal);
+  const setOpen = useGameStore((s) => s.setShowFocusTreeModal);
+  const playerNationId = useGameStore((s) => s.playerNationId);
+  const playerNation = useGameStore((s) => s.nations[playerNationId]);
+  const gameMode = useGameStore((s) => s.gameMode);
+  const startNationalFocus = useGameStore((s) => s.startNationalFocus);
+
+  return (
+    <NationalFocusTreeModal
+      isOpen={isOpen}
+      playerNation={playerNation}
+      gameMode={gameMode}
+      onClose={() => setOpen(false)}
+      onStartNationalFocus={startNationalFocus}
     />
   );
 }

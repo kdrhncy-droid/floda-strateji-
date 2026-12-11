@@ -1,7 +1,9 @@
 import {
-  ActiveBattle, ActiveWar, ArmyMovement, DiplomaticRelation, EnemyPeaceDictateOffer,
+  ActiveBattle, ActiveWar, ArmyMovement, CampaignDifficulty, DiplomaticRelation, EnemyPeaceDictateOffer,
   GameModeId, Nation, PostPeaceAssimilationPrompt, Territory, WorldNewsEvent,
 } from '../../types/game';
+import { AiAggressivenessLevel } from '../gameSettings';
+import { getRealisticGeopoliticsModifiers } from '../realisticGeopolitics';
 import {
   applyConquestDiplomaticPenalty, calculateProjectedPeaceAE, isDefensivePeaceWinner,
   PEACE_TRUCE_TICKS, purgeEliminatedNationDiplomacy,
@@ -36,6 +38,8 @@ export function evaluateAiVsAiPeaceSettlement(params: {
   wars: ActiveWar[];
   /** Era context for the Hibrit Barış era/tech scaled peace budget capacity. */
   gameMode?: GameModeId;
+  campaignDifficulty?: CampaignDifficulty;
+  aiAggressiveness?: AiAggressivenessLevel;
 }): AiTurnResult | null {
   const {
     actorId,
@@ -46,6 +50,8 @@ export function evaluateAiVsAiPeaceSettlement(params: {
     relations,
     wars,
     gameMode,
+    campaignDifficulty,
+    aiAggressiveness,
   } = params;
 
   const aiLedWar = wars.find((w) => {
@@ -73,17 +79,21 @@ export function evaluateAiVsAiPeaceSettlement(params: {
   const maxTerrScore = Math.max(attTerrScore, defTerrScore);
   const absScore = Math.max(Math.abs(aiLedWar.attackerWarScore), maxTerrScore);
 
-  // Strict >=25/100 White Peace rule: NO nation may conclude White Peace or peace below 25/100!
-  if (absScore < PEACE_WHITE_PEACE_MIN_SCORE && !attBudget.capitalMainlandControlled && !defBudget.capitalMainlandControlled) {
+  const realisticMods = getRealisticGeopoliticsModifiers(campaignDifficulty, aiAggressiveness);
+  const minWhitePeaceScore =
+    PEACE_WHITE_PEACE_MIN_SCORE + Math.max(0, Math.round(realisticMods.peaceResistanceBonus * 0.5));
+
+  // Strict >=25/100 White Peace rule (higher in Realistic/Legendary): NO nation may conclude peace below minimum score!
+  if (absScore < minWhitePeaceScore && !attBudget.capitalMainlandControlled && !defBudget.capitalMainlandControlled) {
     return null;
   }
 
   const isDecisive =
     (warDuration >= 40 && (attBudget.canDemandTerritory || defBudget.canDemandTerritory)) ||
     (warDuration >= 40 && absScore >= 45) ||
-    (warDuration >= 95 && absScore >= PEACE_WHITE_PEACE_MIN_SCORE);
+    (warDuration >= 95 && absScore >= minWhitePeaceScore);
   const isExhaustedStalemate =
-    warDuration >= 130 && absScore >= PEACE_WHITE_PEACE_MIN_SCORE;
+    warDuration >= 130 && absScore >= minWhitePeaceScore;
 
   if (!isDecisive && !isExhaustedStalemate) return null;
 

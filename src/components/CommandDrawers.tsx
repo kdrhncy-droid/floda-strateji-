@@ -23,6 +23,15 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
     onOpenAssimilationModal,
   } = props;
   const [drawerSizeMode, setDrawerSizeMode] = useState<'FULL' | 'COMPACT' | 'MINIMIZED'>('FULL');
+  const [requestedMilitaryTab, setRequestedMilitaryTab] = useState<{
+    tab: 'RECRUIT' | 'INDUSTRY';
+    seq: number;
+  } | null>(null);
+
+  const handleOpenMilitaryEquipment = () => {
+    setRequestedMilitaryTab({ tab: 'INDUSTRY', seq: Date.now() });
+    props.onSetActiveTab?.('MILITARY');
+  };
 
   const unassimilatedCount = useMemo(() => {
     if (!playerNation) return 0;
@@ -237,11 +246,21 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
             }`}
           >
             {activeTab === 'TERRITORY' && <ProvinceDrawer {...props} />}
-            {activeTab === 'ECONOMY' && <EconomyDrawer {...props} />}
+            {activeTab === 'ECONOMY' && (
+              <EconomyDrawer
+                {...props}
+                onOpenMilitaryEquipment={handleOpenMilitaryEquipment}
+              />
+            )}
             {activeTab === 'CONSTRUCTION' && <ConstructionDrawer {...props} />}
             {activeTab === 'DIPLOMACY' && <DiplomacyDrawer {...props} />}
             {activeTab === 'GOVERNMENT' && <GovernmentTechDrawer {...props} />}
-            {activeTab === 'MILITARY' && <MilitaryDrawer {...props} />}
+            {activeTab === 'MILITARY' && (
+              <MilitaryDrawer
+                {...props}
+                requestedMilitaryTab={requestedMilitaryTab}
+              />
+            )}
           </div>
         )}
       </div>

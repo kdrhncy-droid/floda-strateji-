@@ -32,7 +32,7 @@ import { prewarmScenarioWorldsInWorker } from '../../workers/worldWorkerClient';
 import { LoadingSplashScreen } from '../LoadingSplashScreen';
 import { TitleMenuModal } from '../TitleMenuModal';
 import { MultiplayerLobbyModal } from '../modals/MultiplayerLobbyModal';
-import { GameModalsLayer, PeaceConquestSummaryHost } from '../modals/GameModalsLayer';
+import { GameModalsLayer, PeaceConquestSummaryHost, FocusTreeModalHost } from '../modals/GameModalsLayer';
 import { SandboxToolkitModal } from '../modals/SandboxToolkitModal';
 import { StraitTransitConfirmModal } from '../modals/StraitTransitConfirmModal';
 import { AiInterventionAndSanctionModal } from '../modals/diplomacy/AiInterventionAndSanctionModal';
@@ -276,6 +276,7 @@ export function CampaignMenuAndModals({
           onOpenDiplomacy={() => onSetActiveTab('DIPLOMACY')}
         />
       )}
+      {inActiveCampaignView && <FocusTreeModalHost />}
 
       {hasOpenPropModal && (
       <GameModalsLayer

@@ -16,7 +16,7 @@ import europeanMonarchPortrait from '../../assets/images/european_monarch_portra
 import slavicTsarPortrait from '../../assets/images/slavic_tsar_portrait_1795804988141.jpg';
 import easternIslamicShahPortrait from '../../assets/images/eastern_islamic_shah_portrait_1795804990214.jpg';
 import eastAsianEmperorPortrait from '../../assets/images/east_asian_emperor_portrait_1795804989225.jpg';
-import modernStatesmanPortrait from '../../assets/images/modern_statesman_portrait_1795804990800.jpg';
+import modernStatesmanPortrait from '../../assets/images/modern_global_statesman_clean_1796994338216.jpg';
 import ataturkRepublic1934Portrait from '../../assets/images/ruler_1934_ataturk_republic.jpg';
 import westernPresident1934Portrait from '../../assets/images/ruler_1934_western_president.jpg';
 import britishMonarch1934Portrait from '../../assets/images/ruler_1934_british_monarch.jpg';
@@ -50,8 +50,10 @@ export type RulerPortraitArchetypeId =
   | 'EAST_ASIAN_LEADER_1934'
   | 'MIDEAST_MONARCH_1934'
   | 'MODERN_EUROPE_WEST'
+  | 'MODERN_EUROPE_FEMALE'
   | 'MODERN_MIDEAST_TURK'
   | 'MODERN_EAST_ASIA'
+  | 'MODERN_EAST_ASIA_MALE'
   | 'MODERN_SLAVIC_EURASIA'
   | 'AMERICAS_INDIGENOUS_RULER';
 
@@ -111,8 +113,7 @@ const PORTRAIT_ASSETS: Record<RulerPortraitArchetypeId, RulerPortraitAsset> = {
   MODERN_STATESMAN: {
     id: 'MODERN_STATESMAN',
     src: modernStatesmanPortrait,
-    objectPosition: '50% 23%',
-    imageClassName: 'scale-[1.2]',
+    objectPosition: '50% 18%',
     caption: 'Modern Devlet Lideri',
   },
   ATATURK_REPUBLIC_1934: {
@@ -517,10 +518,11 @@ export function getRulerPortraitAsset(
     return resolve1934RulerPortrait(params);
   }
 
-  // 1c. 2026 Modern Scenario — region-matched modern leader oil portraits
+  // 1c. 2026 Modern Scenario — region & gender-matched modern leader oil portraits
   if (gameMode !== 'EMPIRES_1440' && gameMode !== 'EMPIRES_1512' && gameMode !== 'EMPIRES_1683') {
     return resolveModern2026RulerPortrait({
       nationId,
+      rulerName,
       isElected,
       primaryCulture,
       stateReligion,

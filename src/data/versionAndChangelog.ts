@@ -20,14 +20,15 @@ export interface RoadmapMilestone {
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
     version: '1.9.0',
-    title: 'Devletlerden Paralı Asker Pazarı, Paralel Toplu Basım, Resimli Kayıt İpuçları ve Harita & Eyalet HUD Yenilemesi',
+    title: 'Ulusal Odak Ağacı, Askerî Sanayi & Teçhizat Üretimi, Modern Ayarlar ve iPhone Yatay Yenilemesi',
     dateLabel: 'Aralık 2026',
     isCurrent: true,
     highlights: [
-      'Devletlerden Paralı Asker Sözleşmeleri & YZ Paralı Askerleri: Ordu > Paralı sekmesinde artık diğer devletlerden, satıcının askerî teknolojisine göre ölçeklenen fiyatlarla paralı tugay kiralanabilir; satıcı ülke hiç asker veya insan gücü kaybetmeden altın komisyonu kazanır. Savaşta insan gücü daralan veya kuşatma altındaki YZ devletleri de yabancı/lonca paralı askeri kiralar.',
-      'Paralel Toplu Basım & Güvenli Toplanma: Toplu (-/+) ve Şablonlar sekmesinde basılan ordular artık tüm uygun şehirlerde paralel eğitilip seçilen toplanma şehrinde birleşir; hedef şehir eğitim bitmeden düşerse birlikler güvenli bir başkent/anakara şehrine kayıp vermeden aktarılır.',
-      'Modern Eyalet HUD’u, Yatay Ülke İnceleme & Kesintisiz Tarih Çizgisi: Şehir alt çubuğu ve Eyalet penceresi yağlıboya arazi sahneleri ve oyuna bağlı net istatistiklerle yenilendi; Rusya–Amerika tarih çizgisi dikişi ve denizdeki parlama taşması kaldırıldı; yatay ekranda yabancı ülke konsey/diplomasi görünümünde üst HUD gizlenir ve Yarım/Tam ekran seçimi Ayarlar ile ülke başlığından değiştirilebilir.',
-      'Resimli Kayıt Ekranı & Ana Menü Güncellemesi: Manuel ve otomatik kayıtlar sırasında strateji ipuçları ve tarihî görseller gösterilir; ana menü düğmeleri "Yeni Oyun" ve "Kaldığın Yerden Devam Et" olarak güncellendi.',
+      'Ulusal Odak Ağacı (Yönetim > Odaklar): Sanayi & Teçhizat, Askerî Doktrin ve Devlet & Diplomasi evrensel dallarının yanında büyük güçler için döneme uyarlı Tarihsel Yol eklendi; aynı anda tek odak seçilerek 35–65 günde doğrudan ödüller ve kalıcı devlet bonusları kazanılır, YZ devletleri de odak seçer.',
+      'Sivil / Askerî Sanayi & Teçhizat Sistemi (Ordugâh > Teçhizat): Tüm sanayi kapasitesi tek kaydırıcıyla Sivil (inşaat hızı ve üretim geliri) veya Askerî (günlük Hafif/Tüfek ve Ağır/Topçu teçhizatı) üretime yönlendirilir; asker basımı teçhizattan pay alır ve ordu hazırlık oranı savaş gücünü etkiler.',
+      'Modernize Ayarlar & iPhone Yatay Çekmece Düzeni: Ayarlar penceresi kategorize edilmiş iki sütunlu düzene geçirildi; Ordugâh, Yönetim, Eyalet, İnşaat ve Diplomasi panellerindeki taşmalar, kırpılan etiketler ve birim isimleri düzeltildi.',
+      '2026 Türkiye Formasyon & Tarihsel Düzeltmeler: 2026 ve 1934 senaryolarında "Son Osmanlı İmparatorluğu Dönemi" kararının hatalı görünmesi engellendi; döneme özgü birlik adlandırmaları düzeltildi.',
+      'Devletlerden Paralı Asker Sözleşmeleri & Paralel Toplu Basım: Ordu > Paralı sekmesinde diğer devletlerden paralı tugay kiralama, toplu eğitimde güvenli toplanma noktası, resimli kayıt ipuçları ve modern eyalet HUD’u güncellendi.',
     ],
   },
   {

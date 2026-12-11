@@ -2,6 +2,7 @@ import {
   ActiveWar,
   AiPersonality,
   ArmyMovement,
+  CampaignDifficulty,
   DiplomaticRelation,
   GameModeId,
   IncomingDiplomaticOffer,
@@ -9,7 +10,12 @@ import {
   Territory,
   WarJustification,
 } from '../../types/game';
-import { COALITION_AE_THRESHOLD } from '../core/diplomacyHelpers';
+import { WAR_DECLARATION_BASE_AE } from '../core/diplomacyHelpers';
+import { adjustAggressiveExpansionGain } from '../core/riseAndAssimilationHelpers';
+import {
+  applyRealisticWarDeclarationFallout,
+  getRealisticGeopoliticsModifiers,
+} from '../realisticGeopolitics';
 import { canStartWarJustification, computeJustificationDurationDays } from '../warJustificationEngine';
 import { AiAggressivenessLevel } from '../gameSettings';
 import { computeCivilizationLegacyModifiers } from '../civilizationLegacyEngine';
@@ -220,6 +226,7 @@ export function evaluateAiDiplomacyAndOffers(params: {
   hasActiveIncomingOffer: boolean;
   worldSeed?: number;
   aiAggressiveness?: AiAggressivenessLevel;
+  campaignDifficulty?: CampaignDifficulty;
   precomputedTotalTroopsByNation?: ReadonlyMap<string, number>;
   precomputedCoreHoldersForActor?: ReadonlySet<string>;
   relationPatchOnly?: boolean;
@@ -249,6 +256,10 @@ export function evaluateAiDiplomacyAndOffers(params: {
     precomputedCoreHoldersForActor,
     relationPatchOnly = false,
   } = params;
+  const realisticMods = getRealisticGeopoliticsModifiers(
+    params.campaignDifficulty,
+    params.aiAggressiveness
+  );
 
   const makeRelUpdate = (key: string, nextRel: DiplomaticRelation): Record<string, DiplomaticRelation> =>
     relationPatchOnly ? { [key]: nextRel } : { ...relations, [key]: nextRel };
@@ -589,7 +600,7 @@ export function evaluateAiDiplomacyAndOffers(params: {
       if (!nbNat || nbNat.isEliminated || nbNat.vassalOf === actorId || actorNation.vassalOf === nId) return false;
       const rel = getOrCreateRelation(relations, actorId, nId);
       const alreadyEmbargoedByActor = getEmbargoingNationIds(rel).includes(actorId);
-      const embargoAeCutoff = params.aiAggressiveness === 'REALISTIC' ? 26 : 45;
+      const embargoAeCutoff = realisticMods.embargoAeThreshold;
       return !alreadyEmbargoedByActor && !rel.isAllied && !rel.allianceType && (nbNat.aggressiveExpansion >= embargoAeCutoff || rel.score <= -40);
     });
 
@@ -987,6 +998,7 @@ export function evaluateAiOffensiveWarDeclaration(params: {
   movements: ArmyMovement[];
   nextTick: number;
   aiAggressiveness: AiAggressivenessLevel;
+  campaignDifficulty?: CampaignDifficulty;
   actorPersonality: AiPersonality;
   actorInAnyWar: boolean;
   worldSeed?: number;
@@ -1011,6 +1023,7 @@ export function evaluateAiOffensiveWarDeclaration(params: {
     movements,
     nextTick,
     aiAggressiveness,
+    campaignDifficulty,
     actorPersonality,
     actorInAnyWar,
     worldSeed,
@@ -1024,13 +1037,18 @@ export function evaluateAiOffensiveWarDeclaration(params: {
     [playerNationId, ...(humanNationIds ?? [])].filter(Boolean)
   );
 
+  const realisticMods = getRealisticGeopoliticsModifiers(
+    campaignDifficulty,
+    aiAggressiveness
+  );
   const personalityMeta = AI_PERSONALITY_META[actorPersonality];
   const isMasterAiDifficulty =
     aiAggressiveness === 'REALISTIC' ||
     aiAggressiveness === 'AGGRESSIVE' ||
-    aiAggressiveness === 'CHAOS';
-  const effectiveCoalitionAe =
-    aiAggressiveness === 'REALISTIC' ? 65 : COALITION_AE_THRESHOLD;
+    aiAggressiveness === 'CHAOS' ||
+    campaignDifficulty === 'REALISTIC' ||
+    campaignDifficulty === 'LEGENDARY';
+  const effectiveCoalitionAe = realisticMods.coalitionAeThreshold;
 
   const livingAiNationCount =
     precomputedLivingAiNationCount ??
@@ -1050,7 +1068,9 @@ export function evaluateAiOffensiveWarDeclaration(params: {
     aiAggressiveness === 'PASSIVE'
       ? 1.85
       : aiAggressiveness === 'NORMAL'
-      ? 1.32
+      ? realisticMods.isRealistic
+        ? 1.24
+        : 1.32
       : aiAggressiveness === 'REALISTIC'
       ? 1.24
       : aiAggressiveness === 'AGGRESSIVE'
@@ -1061,7 +1081,9 @@ export function evaluateAiOffensiveWarDeclaration(params: {
     aiAggressiveness === 'PASSIVE'
       ? 1.5
       : aiAggressiveness === 'NORMAL'
-      ? 1.1
+      ? realisticMods.isRealistic
+        ? 0.96
+        : 1.1
       : aiAggressiveness === 'REALISTIC'
       ? 0.94
       : aiAggressiveness === 'AGGRESSIVE'
@@ -1391,10 +1413,45 @@ export function evaluateAiOffensiveWarDeclaration(params: {
           alertMessage = `HİMAYE SAVAŞI: Metbu devletiniz ${actorNation.name} yanında savaşa dahil oldunuz.`;
         }
 
+        const aiWarAeGain = isCoalition
+          ? 0
+          : adjustAggressiveExpansionGain(
+              actorNation,
+              Math.max(2, Math.round(WAR_DECLARATION_BASE_AE * realisticMods.aeGainMultiplier))
+            );
+        const nextNationsAfterWarAe: Record<string, Nation> | undefined =
+          aiWarAeGain > 0
+            ? {
+                ...(updatedNations || nations),
+                [actorId]: {
+                  ...actorNation,
+                  aggressiveExpansion: Math.min(
+                    100,
+                    Number(((actorNation.aggressiveExpansion || 0) + aiWarAeGain).toFixed(1))
+                  ),
+                },
+              }
+            : updatedNations;
+
+        const baseRelations = updatedRelations || relations;
+        const nextRelationsAfterFallout = isCoalition
+          ? updatedRelations
+          : realisticMods.isRealistic
+          ? applyRealisticWarDeclarationFallout({
+              attackerId: actorId,
+              defenderId: targetOwner.id,
+              nations: nextNationsAfterWarAe || nations,
+              territories: activeTerrs,
+              relations: baseRelations,
+              tick: nextTick,
+              mods: realisticMods,
+            }).relations
+          : updatedRelations;
+
         return {
-          updatedNations,
+          updatedNations: nextNationsAfterWarAe,
           updatedTerritories,
-          updatedRelations,
+          updatedRelations: nextRelationsAfterFallout,
           newWar,
           ...(callToArmsOffer ? { incomingOffer: callToArmsOffer } : {}),
           newsItem: {

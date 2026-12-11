@@ -232,9 +232,11 @@ export function CampaignDrawersHost({
           onInvestInResearchAcademy={actions.investInResearchAcademy}
           onOpenLegacyModal={onOpenLegacyModal}
           onOpenFullScreenTechTree={onOpenTechTreeModal}
+          onOpenFocusTreeModal={() => actions.setShowFocusTreeModal(true)}
           onOpenPlayerInvestments={onOpenPlayerInvestments}
           onOpenAssimilationModal={() => actions.setShowAssimilationModal(true)}
           onUnlockTech={actions.unlockTech}
+          onStartNationalFocus={actions.startNationalFocus}
           onEnactReform={actions.enactReform}
           onDiplomaticAction={actions.diplomaticAction}
           onOfferLandPurchase={actions.offerLandPurchase}

@@ -173,10 +173,10 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
         aria-modal="true"
         aria-labelledby="system-settings-title"
         tabIndex={-1}
-        className="w-full max-w-2xl [@media(max-height:540px)_and_(orientation:landscape)]:max-w-4xl max-h-[90dvh] [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[94dvh] bg-[#191612] border border-[#c89d54]/45 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[#f0e6d2]"
+        className="w-full max-w-3xl [@media(max-height:540px)_and_(orientation:landscape)]:max-w-4xl h-[min(90dvh,720px)] [@media(max-height:540px)_and_(orientation:landscape)]:h-[95dvh] bg-[#191612] border border-[#c89d54]/45 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[#f0e6d2]"
       >
         {/* Modal Header with Tab Switcher */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 px-4 sm:px-5 py-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-2 border-b border-[#c89d54]/30 bg-[#13110e] shrink-0">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 px-4 sm:px-5 py-3 [@media(max-height:540px)_and_(orientation:landscape)]:px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1.5 border-b border-[#c89d54]/30 bg-[#13110e] shrink-0">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <h2
@@ -193,7 +193,7 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label={t('system.closeAria')}
-              className="sm:hidden min-w-[44px] min-h-[44px] rounded-xl bg-[#231f1a] hover:bg-[#2d2720] border border-[#c89d54]/35 flex items-center justify-center text-[#e6dac4] shrink-0 cursor-pointer"
+              className="sm:hidden min-w-[40px] min-h-[40px] rounded-xl bg-[#231f1a] hover:bg-[#2d2720] border border-[#c89d54]/35 flex items-center justify-center text-[#e6dac4] shrink-0 cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -207,7 +207,7 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
                   sound.playClick();
                   setModalTab('SETTINGS');
                 }}
-                className={`flex-1 sm:flex-initial min-h-[42px] px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+                className={`flex-1 sm:flex-initial min-h-[36px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[30px] px-3 py-1 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
                   modalTab === 'SETTINGS'
                     ? 'bg-[#c89d54] text-[#110f0d]'
                     : 'text-[#cfc3ae] hover:text-[#f0e6d2]'
@@ -223,7 +223,7 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
                   refreshSlots();
                   setModalTab('SAVES');
                 }}
-                className={`flex-1 sm:flex-initial min-h-[42px] px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+                className={`flex-1 sm:flex-initial min-h-[36px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[30px] px-3 py-1 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
                   modalTab === 'SAVES'
                     ? 'bg-[#c89d54] text-[#110f0d]'
                     : 'text-[#cfc3ae] hover:text-[#f0e6d2]'
@@ -238,37 +238,41 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label={t('system.closeAria')}
-              className="hidden sm:flex min-w-[44px] min-h-[44px] rounded-xl bg-[#231f1a] hover:bg-[#2d2720] border border-[#c89d54]/35 items-center justify-center text-[#e6dac4] hover:text-[#f0e6d2] cursor-pointer"
+              className="hidden sm:flex min-w-[40px] min-h-[40px] [@media(max-height:540px)_and_(orientation:landscape)]:min-w-[34px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[34px] rounded-xl bg-[#231f1a] hover:bg-[#2d2720] border border-[#c89d54]/35 items-center justify-center text-[#e6dac4] hover:text-[#f0e6d2] cursor-pointer"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
           </div>
         </div>
 
-        {/* Scrollable Content */}
-        <div className="p-3.5 sm:p-5 [@media(max-height:540px)_and_(orientation:landscape)]:p-3.5 overflow-y-auto space-y-4 flex-1 min-h-0">
+        {/* Content Body */}
+        <div
+          className={`p-3 sm:p-4 [@media(max-height:540px)_and_(orientation:landscape)]:p-2.5 flex-1 min-h-0 flex flex-col gap-3 [@media(max-height:540px)_and_(orientation:landscape)]:gap-2 ${
+            modalTab === 'SETTINGS' ? 'overflow-hidden' : 'overflow-y-auto'
+          }`}
+        >
           {/* Quick System Controls Bar */}
-          <section className="bg-[#13110e] border border-[#342d24] rounded-xl p-3 space-y-2">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <section className="bg-[#13110e] border border-[#342d24] rounded-xl p-2 [@media(max-height:540px)_and_(orientation:landscape)]:p-1.5 shrink-0">
+            <div className="grid grid-cols-3 gap-1.5">
               <button
                 type="button"
                 onClick={onToggleSound}
-                className="min-h-[42px] px-3 py-2 rounded-xl bg-[#1e1a15] hover:bg-[#29231c] border border-[#3a3228] flex items-center justify-center gap-2 text-xs font-semibold text-[#f0e6d2] cursor-pointer"
+                className="min-h-[36px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[30px] px-2.5 py-1 rounded-lg bg-[#1e1a15] hover:bg-[#29231c] border border-[#3a3228] flex items-center justify-center gap-1.5 text-[11px] font-semibold text-[#f0e6d2] cursor-pointer"
               >
                 {soundEnabled ? (
                   <>
-                    <Volume2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>{t('system.sfxOn')}</span>
+                    <Volume2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span className="truncate">{t('system.sfxOn')}</span>
                   </>
                 ) : (
                   <>
-                    <VolumeX className="w-4 h-4 text-[#9e927d] shrink-0" />
-                    <span>{t('system.sfxOff')}</span>
+                    <VolumeX className="w-3.5 h-3.5 text-[#9e927d] shrink-0" />
+                    <span className="truncate">{t('system.sfxOff')}</span>
                   </>
                 )}
               </button>
 
-              <div className="flex items-center justify-center bg-[#1e1a15] border border-[#3a3228] rounded-xl px-2 min-h-[42px]">
+              <div className="flex items-center justify-center bg-[#1e1a15] border border-[#3a3228] rounded-lg px-2 min-h-[36px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[30px]">
                 <PWAInstallButton compact />
               </div>
 
@@ -279,15 +283,16 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
                   onClose();
                   onReturnToTitleMenu();
                 }}
-                className="min-h-[42px] px-3 py-2 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 flex items-center justify-center gap-2 text-xs font-semibold text-rose-200 cursor-pointer"
+                className="min-h-[36px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[30px] px-2.5 py-1 rounded-lg bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-rose-200 cursor-pointer"
               >
-                <Globe className="w-4 h-4 text-rose-400 shrink-0" />
+                <Globe className="w-3.5 h-3.5 text-rose-400 shrink-0" />
                 <span className="truncate">{t('system.scenarioMenu')}</span>
               </button>
             </div>
           </section>
 
           {modalTab === 'SETTINGS' && (
+            <div className="flex-1 min-h-0 overflow-hidden">
             <CategorizedSettingsPanel
               settings={settings}
               onUpdateSettings={onUpdateSettings}
@@ -396,6 +401,7 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
                 </section>
               }
             />
+            </div>
           )}
 
           {modalTab === 'SAVES' && (

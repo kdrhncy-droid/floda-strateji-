@@ -474,7 +474,7 @@ export const DiplomaticAlertRibbon: React.FC<DiplomaticAlertRibbonProps> = ({
             role="dialog"
             aria-label={`${attackerName} savaş tehdidi`}
             data-testid="war-threat-hud-card"
-            className="hud-diplomatic-alert-card relative z-[46] w-[min(calc(100vw-20px),350px)] rounded-xl bg-gradient-to-b from-[#251013]/98 to-[#12090a]/98 border border-rose-500/75 shadow-[0_18px_40px_rgba(0,0,0,0.78)] overflow-hidden text-[#faf3e3]"
+            className="hud-diplomatic-alert-card relative z-[46] w-[min(calc(100vw-20px),350px)] [@media(max-height:540px)]:w-[min(calc(100vw-24px),440px)] max-h-[calc(100dvh-105px)] overflow-y-auto overscroll-contain rounded-xl bg-gradient-to-b from-[#251013]/98 to-[#12090a]/98 border border-rose-500/75 shadow-[0_18px_40px_rgba(0,0,0,0.78)] text-[#faf3e3]"
           >
             <div className="aoh3-panel-title px-3 py-1.5 flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 min-w-0">
@@ -574,7 +574,7 @@ export const DiplomaticAlertRibbon: React.FC<DiplomaticAlertRibbonProps> = ({
             role="dialog"
             aria-label="Gelen diplomatik teklif"
             data-testid="diplomatic-offer-banner"
-            className="hud-diplomatic-alert-card relative z-[46] w-[min(calc(100vw-20px),360px)] rounded-xl bg-gradient-to-b from-[#1f1710]/98 to-[#110d09]/98 border border-[#caa15a]/75 shadow-[0_18px_40px_rgba(0,0,0,0.78)] overflow-visible text-[#f3ead7]"
+            className="hud-diplomatic-alert-card relative z-[46] w-[min(calc(100vw-20px),360px)] [@media(max-height:540px)]:w-[min(calc(100vw-24px),460px)] max-h-[calc(100dvh-105px)] overflow-y-auto overscroll-contain rounded-xl bg-gradient-to-b from-[#1f1710]/98 to-[#110d09]/98 border border-[#caa15a]/75 shadow-[0_18px_40px_rgba(0,0,0,0.78)] text-[#f3ead7]"
           >
             <div className="aoh3-panel-title px-3 py-1.5 rounded-t-[11px] flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 min-w-0">
@@ -611,8 +611,8 @@ export const DiplomaticAlertRibbon: React.FC<DiplomaticAlertRibbonProps> = ({
                   height={25}
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#f5ecd9] truncate">
-                    <span className="truncate">{senderName}</span>
+                  <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-xs font-extrabold text-[#f5ecd9]">
+                    <span className="break-words">{senderName}</span>
                     <span className="text-[10px] font-medium text-[#b9aa92] shrink-0">
                       · {personalityMeta.shortLabel}
                     </span>

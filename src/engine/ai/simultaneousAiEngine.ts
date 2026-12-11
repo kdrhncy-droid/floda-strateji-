@@ -1,6 +1,7 @@
 import {
   ActiveWar,
   ArmyMovement,
+  CampaignDifficulty,
   DiplomaticRelation,
   EnemyPeaceDictateOffer,
   GameModeId,
@@ -193,6 +194,7 @@ export function evaluateSimultaneousAiTurnBatch(params: {
   wars: ActiveWar[];
   movements: ArmyMovement[];
   aiAggressiveness: AiAggressivenessLevel;
+  campaignDifficulty?: CampaignDifficulty;
   worldSeed?: number;
   warJustifications?: WarJustification[];
   hasActiveIncomingOffer?: boolean;
@@ -216,6 +218,7 @@ export function evaluateSimultaneousAiTurnBatch(params: {
     wars,
     movements,
     aiAggressiveness,
+    campaignDifficulty,
     worldSeed,
     warJustifications = [],
     hasActiveIncomingOffer = false,
@@ -396,6 +399,8 @@ export function evaluateSimultaneousAiTurnBatch(params: {
         relations: activeRelations,
         wars: activeWars,
         gameMode,
+        campaignDifficulty,
+        aiAggressiveness,
       });
       if (peaceResult) {
         applyNationPatch(peaceResult.updatedNations);
@@ -445,6 +450,7 @@ export function evaluateSimultaneousAiTurnBatch(params: {
       wars: activeWars,
       gameMode,
       aiAggressiveness,
+      campaignDifficulty,
       actorPersonality,
       tick: nextTick,
     });
@@ -487,6 +493,7 @@ export function evaluateSimultaneousAiTurnBatch(params: {
       stepIndex: baseStep * Math.max(1, livingAiCount) + i,
       gameMode,
       aiAggressiveness,
+      campaignDifficulty,
       actorPersonality,
       actorInAnyWar,
       precomputedBlockadedIds: batchBlockadedPortIds,
@@ -511,6 +518,8 @@ export function evaluateSimultaneousAiTurnBatch(params: {
         nextTick,
         actorPersonality,
         actorInAnyWar,
+        aiAggressiveness,
+        campaignDifficulty,
         territoryPatchOnly: true,
       });
       if (maneuverResult) {
@@ -582,6 +591,7 @@ export function evaluateSimultaneousAiTurnBatch(params: {
         hasActiveIncomingOffer: offerBlockedForCycle,
         worldSeed,
         aiAggressiveness,
+        campaignDifficulty,
         precomputedTotalTroopsByNation: index.totalTroopsByNation,
         precomputedCoreHoldersForActor: index.coreHoldersByOwner.get(actorId) ?? EMPTY_STRING_SET,
         relationPatchOnly: true,
@@ -614,6 +624,7 @@ export function evaluateSimultaneousAiTurnBatch(params: {
         movements,
         nextTick,
         aiAggressiveness,
+        campaignDifficulty,
         actorPersonality,
         actorInAnyWar,
         worldSeed,

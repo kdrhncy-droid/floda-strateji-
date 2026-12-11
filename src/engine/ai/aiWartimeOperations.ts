@@ -2,6 +2,7 @@ import {
   ActiveBattle,
   ActiveWar,
   ArmyMovement,
+  CampaignDifficulty,
   DiplomaticRelation, GameModeId,
   IncomingDiplomaticOffer,
   Nation,
@@ -70,6 +71,7 @@ export function evaluateWartimeAiOperations(params: {
   seaArmies?: SeaArmy[];
   navalFleets?: NavalFleet[];
   aiAggressiveness: AiAggressivenessLevel;
+  campaignDifficulty?: CampaignDifficulty;
   gameMode?: GameModeId;
   maxActionsPerPass?: number;
   maxActorsScanned?: number;
@@ -88,6 +90,7 @@ export function evaluateWartimeAiOperations(params: {
     seaArmies = [],
     navalFleets = [],
     aiAggressiveness,
+    campaignDifficulty,
     gameMode = 'EMPIRES_1440',
     maxActionsPerPass = 5,
     maxActorsScanned,
@@ -886,11 +889,16 @@ export function evaluateWartimeAiOperations(params: {
 
         const isWeakTarget = enemyTerr.garrison <= 800;
         const isSupplyCutTarget = enemySupplyChokepoints.has(enemyTerr.id);
+        const isRealisticCampaign = campaignDifficulty === 'REALISTIC';
         const baseMinRatio =
           aiAggressiveness === 'PASSIVE'
             ? 1.2
+            : aiAggressiveness === 'REALISTIC'
+            ? 1.04
             : aiAggressiveness === 'NORMAL'
-            ? 0.96
+            ? isRealisticCampaign
+              ? 1.04
+              : 0.96
             : aiAggressiveness === 'AGGRESSIVE'
             ? 0.82
             : 0.68;

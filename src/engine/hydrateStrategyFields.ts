@@ -97,5 +97,40 @@ export function hydrateNationStrategyFields(
       Number.isFinite(merged.equipmentHeavy)
         ? Math.max(0, Math.round(merged.equipmentHeavy))
         : undefined,
+    activeNationalFocus:
+      merged.activeNationalFocus &&
+      typeof merged.activeNationalFocus === 'object' &&
+      typeof merged.activeNationalFocus.focusId === 'string' &&
+      merged.activeNationalFocus.focusId.length > 0 &&
+      typeof merged.activeNationalFocus.durationDays === 'number' &&
+      Number.isFinite(merged.activeNationalFocus.durationDays)
+        ? {
+            focusId: merged.activeNationalFocus.focusId,
+            startedTick: Math.max(
+              0,
+              Math.floor(merged.activeNationalFocus.startedTick || 0)
+            ),
+            durationDays: Math.max(
+              1,
+              Math.round(merged.activeNationalFocus.durationDays)
+            ),
+            progressDays: Math.max(
+              0,
+              Math.min(
+                Math.round(merged.activeNationalFocus.durationDays),
+                Math.floor(merged.activeNationalFocus.progressDays || 0)
+              )
+            ),
+          }
+        : undefined,
+    completedFocusIds: Array.isArray(merged.completedFocusIds)
+      ? Array.from(
+          new Set(
+            merged.completedFocusIds.filter(
+              (id): id is string => typeof id === 'string' && id.length > 0
+            )
+          )
+        )
+      : undefined,
   };
 }

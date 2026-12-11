@@ -1884,8 +1884,12 @@
     line-height: 1.02;
     letter-spacing: 0;
   }
+  .hud-header {
+    padding-left: max(0.25rem, env(safe-area-inset-left));
+    padding-right: max(0.25rem, env(safe-area-inset-right));
+  }
   .hud-header > .aoh3-stat-strip {
-    grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.18fr) minmax(0, 0.96fr) minmax(0, 1.06fr) minmax(max-content, 1.28fr) minmax(0, 1.16fr) !important;
+    grid-template-columns: minmax(max-content, 1.16fr) minmax(0, 1.08fr) minmax(0, 0.88fr) minmax(0, 0.82fr) minmax(max-content, 1.26fr) minmax(0, 0.96fr) !important;
   }
 }
 
@@ -1908,45 +1912,68 @@
 @media (max-height: 540px) and (orientation: landscape) {
   .hud-active-battles { width: min(180px, 40vw); }
   .hud-active-battles-scroll { max-height: 28dvh; }
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] {
+    left: max(0.5rem, env(safe-area-inset-left)) !important;
+    top: 2.65rem !important;
+    bottom: 0.4rem !important;
+  }
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .hud-drawer-header {
+    padding: 0.14rem 0.55rem !important;
+    min-height: 1.75rem !important;
+  }
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .hud-drawer-body {
+    padding: 0.25rem 0.45rem !important;
+  }
   .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .military-recruit-banner { display: none; }
   .hud-drawer-wrapper[data-drawer-tab="MILITARY"] [data-testid="army-recruit-section"] .recruit-unit-art { height: 64px !important; }
 }
 
 .recruit-compact-row { display: none; }
 @media (max-height: 540px) and (orientation: landscape) {
-  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-section { display: flex; flex-direction: column; }
-  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-main { order: 0; }
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-section { display: flex; flex-direction: column; gap: 0.25rem !important; }
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-main { order: 0; margin-top: 0 !important; gap: 0.25rem !important; }
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-main > * + * { margin-top: 0.25rem !important; }
   .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-supply-details { order: 1; }
   .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-standard-card { display: none; }
   .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-compact-row { display: flex; align-items: flex-start; gap: 7px; padding: 6px 7px; }
-  .recruit-compact-art { width: 52px; height: 52px; min-height: 52px; flex-shrink: 0; border-radius: 6px; }
-  .recruit-compact-content { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-  .recruit-compact-heading { display: flex; justify-content: space-between; align-items: center; gap: 6px; color: #f3ead7; font-size: 11.5px; line-height: 1.2; min-width: 0; }
+  .recruit-compact-art { width: 50px; height: 50px; min-height: 50px; flex-shrink: 0; border-radius: 6px; }
+  .recruit-compact-content { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .recruit-compact-heading { display: flex; justify-content: space-between; align-items: center; gap: 6px; color: #f3ead7; font-size: 11px; line-height: 1.2; min-width: 0; }
   .recruit-compact-heading strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
-  .recruit-compact-heading span { flex-shrink: 0; max-width: 44%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #d8bc86; font-size: 9.5px; font-weight: 700; }
-  .recruit-compact-stats { color: #c5b79e; font-size: 9.5px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .recruit-compact-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin-top: 3px; }
-  .recruit-compact-actions button { min-width: 0; min-height: 36px; padding: 3px 5px; border: 1px solid #80683f; border-radius: 6px; background: #21190f; color: #f3ead7; cursor: pointer; line-height: 1.15; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; }
+  .recruit-compact-heading span { flex-shrink: 0; max-width: 44%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #d8bc86; font-size: 9px; font-weight: 700; }
+  .recruit-compact-stats { color: #c5b79e; font-size: 9.5px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .recruit-compact-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; margin-top: 2px; }
+  .recruit-compact-actions button { min-width: 0; min-height: 30px; padding: 2px 3px; border: 1px solid #80683f; border-radius: 6px; background: #21190f; color: #f3ead7; cursor: pointer; line-height: 1.1; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; }
   .recruit-compact-actions button:hover:not(:disabled) { border-color: #e0b86e; background: #2c2114; }
   .recruit-compact-actions button:disabled { opacity: .4; cursor: not-allowed; }
   .recruit-compact-actions button strong, .recruit-compact-actions button span { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .recruit-compact-actions button strong { color: #a7f3d0; font-size: 10.5px; font-weight: 800; }
-  .recruit-compact-actions button span { color: #e0c592; font-size: 9px; font-variant-numeric: tabular-nums; }
+  .recruit-compact-actions button strong { color: #a7f3d0; font-size: 10px; font-weight: 800; }
+  .recruit-compact-actions button span { color: #e0c592; font-size: 8.5px; font-variant-numeric: tabular-nums; }
 }
 @media (max-height: 540px) and (orientation: landscape) {
-  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .landscape-left-sticky-tabs { padding-top: 0 !important; padding-bottom: 0.15rem !important; }
-  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-header { padding: 0.35rem 0.45rem !important; }
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .landscape-left-sticky-tabs { padding-top: 0 !important; padding-bottom: 0.12rem !important; gap: 0.15rem !important; }
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .landscape-left-sticky-tabs [role="tab"] { min-height: 25px !important; padding: 1px 3px !important; font-size: 9.5px !important; }
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-header { padding: 0.22rem 0.35rem !important; gap: 0.2rem !important; }
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-header > div:first-child { display: none !important; }
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-header > * + * { margin-top: 0.2rem !important; }
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-header button { min-height: 24px !important; font-size: 9.5px !important; }
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-upkeep-row { display: none !important; }
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-equipment-banner { padding: 2px 6px !important; font-size: 9.5px !important; margin-top: 0 !important; }
   .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-city-panel { padding: 0 !important; border: 0 !important; background: transparent !important; }
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-city-panel select,
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-city-panel button { min-height: 25px !important; }
   .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-city-details { display: none; }
-  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-main { margin-top: 0.3rem; }
-  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-line-filters { padding: 0.15rem !important; gap: 3px !important; }
-  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-line-filters button { min-height: 28px !important; padding: 0.15rem 0.25rem !important; font-size: 9.5px !important; }
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-line-filters { padding: 0.1rem !important; gap: 3px !important; }
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .recruit-line-filters button { min-height: 24px !important; padding: 0.08rem 0.2rem !important; font-size: 9.5px !important; }
   .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .batch-mobilization-card { padding: 0.45rem !important; }
   .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .batch-mobilization-card .batch-unit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 4px !important; }
   .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .batch-mobilization-card .batch-scope-actions button { min-height: 32px !important; font-size: 9.5px !important; padding: 0.2rem 0.3rem !important; }
 }
 @media (max-height: 540px) and (orientation: landscape) {
-  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .landscape-left-sticky-tabs [role="tab"] svg { display: none !important; }
+  .hud-drawer-wrapper[data-drawer-tab="MILITARY"] .landscape-left-sticky-tabs [role="tab"] svg,
+  .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] .landscape-left-sticky-tabs [role="tab"] svg { display: none !important; }
+  .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] .landscape-left-sticky-tabs { padding-top: 0 !important; padding-bottom: 0.18rem !important; }
+  .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] .landscape-left-sticky-tabs [role="tab"] { min-height: 30px !important; padding: 2px 4px !important; font-size: 10px !important; }
 }
 
 .tutorial-spotlight-ring {

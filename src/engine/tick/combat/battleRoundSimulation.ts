@@ -15,6 +15,7 @@ import { getProvinceWeather } from '../../seasonalWeatherEngine';
 import { computeArmyCombatQualityProfile } from '../../core/combatAndNavalCalc';
 import { REBEL_COMBAT_QUALITY_MULT } from '../../core/rebelHelpers';
 import { computeNationEquipmentCombatMultiplier } from '../../industrialEquipmentEngine';
+import { computeNationFocusModifiers } from '../../nationalFocusEngine';
 import { computeUnitWeightedPower } from '../tickContext';
 
 export interface SimulateBattleRoundsInput {
@@ -180,11 +181,17 @@ export function simulateBattleRounds(
       : computeNationEquipmentCombatMultiplier(defenderNation, defTroops)
           .combatMultiplier;
 
+    const attFocusMult = 1 + computeNationFocusModifiers(attackerNation, gameMode).combatPowerBonus;
+    const defFocusMult = isRebelBattle
+      ? 1
+      : 1 + computeNationFocusModifiers(defenderNation, gameMode).combatPowerBonus;
+
     const attEffectiveQuality =
       attQuality.totalQualityMultiplier *
       battleWeather.attackerEfficiencyMultiplier *
       attSupplyMult *
       attEquipMult *
+      attFocusMult *
       (1 + attTuranPowerBonus / 100);
 
     const defEffectiveQuality =
@@ -194,6 +201,7 @@ export function simulateBattleRounds(
       fortBonus *
       encirclementDefMult *
       defEquipMult *
+      defFocusMult *
       (isRebelBattle ? REBEL_COMBAT_QUALITY_MULT : 1) *
       (1 + defTuranPowerBonus / 100);
 

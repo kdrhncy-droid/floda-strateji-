@@ -301,11 +301,11 @@ export const AoH3TopLeftFlagNotifications: React.FC<
       {/* Top-Left AoH3 Dropped Country Flag Bar (shifts below LiveWarHudBadges when at war so peace button is never covered) */}
       <div
         data-testid="aoh3-topleft-flag-notifications"
-        className={`hud-country-notification-stack fixed top-[54px] left-[86px] sm:left-[96px] z-[42] pointer-events-none ${
+        className={`hud-country-notification-stack fixed top-[54px] left-[86px] sm:left-[96px] z-[42] max-w-[calc(100vw-98px)] pointer-events-none ${
           hasActiveWar ? 'has-active-war translate-y-[54px]' : ''
         }`}
       >
-        <div className="flex items-center gap-2.5 pt-2.5 pb-1 w-fit max-w-full pointer-events-auto">
+        <div className="flex items-center gap-2 pt-2.5 pb-1 w-fit max-w-full overflow-x-auto no-scrollbar pointer-events-auto">
         {flagAlerts.slice(0, 8).map((item) => {
           const nation = item.flagNationId ? nations[item.flagNationId] : null;
           if (!nation) return null;
@@ -331,7 +331,7 @@ export const AoH3TopLeftFlagNotifications: React.FC<
                   prev === item.id ? null : item.id
                 );
               }}
-              className={`group relative flex items-center gap-1 p-0.5 bg-transparent border-0 transition-transform cursor-pointer drop-shadow-[0_3px_8px_rgba(0,0,0,0.9)] hover:-translate-y-0.5 ${
+              className={`group relative shrink-0 flex items-center gap-1 p-0.5 bg-transparent border-0 transition-transform cursor-pointer drop-shadow-[0_3px_8px_rgba(0,0,0,0.9)] hover:-translate-y-0.5 ${
                 isSelected ? 'scale-105' : ''
               }`}
             >
@@ -372,32 +372,33 @@ export const AoH3TopLeftFlagNotifications: React.FC<
         </div>
       </div>
 
-      {/* Centered AoH3 Diplomatic Notification Modal (matches IMG_0358_540c560d.png) */}
+      {/* Centered AoH3 Diplomatic Notification Modal */}
       {activeAlert && senderNation && (
         <div
           data-testid="aoh3-diplomatic-flag-modal"
           onWheel={(e) => e.stopPropagation()}
           onTouchMove={(e) => e.stopPropagation()}
-          className="fixed inset-0 z-[78] flex items-center justify-center bg-black/55 backdrop-blur-[2px] p-3 pointer-events-auto"
+          className="fixed inset-0 z-[78] flex items-center justify-center bg-black/60 backdrop-blur-[2px] p-2 sm:p-3 pointer-events-auto"
         >
           <div
             role="dialog"
             aria-modal="true"
-            className="w-full max-w-[510px] max-h-[92dvh] flex flex-col rounded-xl bg-[#16151c]/98 border-2 border-[#5c4938] shadow-[0_24px_70px_rgba(0,0,0,0.92)] text-[#f3ead7] overflow-hidden"
+            className="w-full max-w-[540px] [@media(max-height:540px)]:max-w-[680px] max-h-[94dvh] flex flex-col rounded-xl bg-[#16151c]/98 border-2 border-[#5c4938] shadow-[0_24px_70px_rgba(0,0,0,0.92)] text-[#f3ead7] overflow-hidden"
           >
             {/* Top Header Bar */}
-            <div className="px-3.5 py-2 bg-gradient-to-r from-[#2e1a1e] via-[#3c2026] to-[#26171b] border-b border-[#634b3a] flex items-center justify-between gap-2 shrink-0">
+            <div className="px-3 sm:px-3.5 py-2 [@media(max-height:540px)]:py-1.5 bg-gradient-to-r from-[#2e1a1e] via-[#3c2026] to-[#26171b] border-b border-[#634b3a] flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2 min-w-0">
                 <AoH3PaintedEmblem
                   id={getFlagAlertEmblemId(activeAlert)}
                   size="sm"
                 />
-                <h3 className="text-xs sm:text-sm font-extrabold text-[#faf3e3] truncate">
+                <h3 className="text-xs sm:text-sm font-extrabold text-[#faf3e3] leading-snug break-words">
                   {getAoH3ProposalHeaderTitle(activeAlert, senderName)}
                 </h3>
               </div>
               <button
                 type="button"
+                aria-label="Bildirimi kapat"
                 data-testid="aoh3-diplomatic-modal-close-btn"
                 onClick={() => {
                   sound.playClick();
@@ -417,11 +418,11 @@ export const AoH3TopLeftFlagNotifications: React.FC<
             </div>
 
             {/* Sub-header Bar: Left Country Name | Flags + Scroll | Right Country Name */}
-            <div className="px-4 py-2 bg-[#121117] border-b border-[#342c26] grid grid-cols-3 items-center text-xs sm:text-sm font-bold shrink-0">
-              <div className="text-left text-[#f3ead7] truncate">
+            <div className="px-3 sm:px-4 py-1.5 [@media(max-height:540px)]:py-1 bg-[#121117] border-b border-[#342c26] grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 text-xs sm:text-sm font-bold shrink-0">
+              <div className="text-left text-[#f3ead7] leading-tight break-words min-w-0">
                 {senderName}
               </div>
-              <div className="flex items-center justify-center gap-2">
+              <div className="flex items-center justify-center gap-2 shrink-0">
                 <NationFlagCanvasBadge
                   nationId={senderNation.id}
                   flagCode={senderNation.flagCode}
@@ -438,107 +439,111 @@ export const AoH3TopLeftFlagNotifications: React.FC<
                   height={20}
                 />
               </div>
-              <div className="text-right text-[#f3ead7] truncate">
+              <div className="text-right text-[#f3ead7] leading-tight break-words min-w-0">
                 {playerName}
               </div>
             </div>
 
-            {/* 3-Column Comparison Body: Sender Portrait | AoH3 Stats | Player Portrait */}
-            <div className="px-4 py-3.5 [@media(max-height:520px)]:py-2 bg-[#181720] grid grid-cols-[100px_1fr_100px] sm:grid-cols-[124px_1fr_124px] gap-2.5 sm:gap-3 items-center overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] min-h-0 flex-1">
-              {/* Left Column: Sender Leader Portrait & Name */}
-              <div className="flex flex-col items-center text-center">
-                <div className="w-[104px] h-[122px] sm:w-[116px] sm:h-[134px] rounded border border-[#5a4a38] bg-[#0e131f] overflow-hidden shadow-md">
-                  {senderPortrait ? (
-                    <img
-                      src={senderPortrait.src}
-                      alt={senderRulerName}
-                      style={{ objectPosition: senderPortrait.objectPosition }}
-                      className={`w-full h-full object-cover ${
-                        senderPortrait.imageClassName || ''
-                      }`}
-                    />
-                  ) : null}
-                </div>
-                <div className="mt-1.5 text-[11px] sm:text-xs font-semibold text-[#e2d8c5] line-clamp-1">
-                  {senderRulerName}
-                </div>
-              </div>
-
-              {/* Center Column: Relation Score, Province Counts, Date & Details */}
-              <div className="flex flex-col justify-center space-y-2.5 text-xs">
-                {/* Row 1: Görüş (Relation) */}
-                <div className="flex items-center justify-between px-2.5 py-1.5 rounded bg-[#121118] border border-[#2f2924]">
-                  <Handshake className="w-4 h-4 text-[#e0b86e] shrink-0" />
-                  <span className="font-semibold text-[#d8cbb5]">
-                    Görüş:{' '}
-                    <strong
-                      className={
-                        relationScore >= 0
-                          ? 'text-emerald-300 font-mono-num'
-                          : 'text-rose-300 font-mono-num'
-                      }
-                    >
-                      {relationScore > 0 ? `+${relationScore}` : relationScore}
-                    </strong>
-                  </span>
-                  <span className="w-4" />
-                </div>
-
-                {/* Row 2: Province Comparison (109 | 79) */}
-                <div className="grid grid-cols-2 items-center px-2.5 py-1.5 rounded bg-[#121118] border border-[#2f2924] font-mono-num">
-                  <div className="flex items-center gap-1.5 justify-start border-r border-[#352e28] pr-2">
-                    <MapPin className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
-                    <span className="font-bold text-[#faf3e3]">
-                      {senderProvs}
-                    </span>
+            {/* Scrollable Comparison Body + Full-Width Readable Message Box */}
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] bg-[#181720] px-3 sm:px-4 py-3 [@media(max-height:540px)]:py-2 space-y-2.5 [@media(max-height:540px)]:space-y-2">
+              <div className="grid grid-cols-[92px_minmax(0,1fr)_92px] sm:grid-cols-[120px_minmax(0,1fr)_120px] [@media(max-height:540px)]:grid-cols-[88px_minmax(0,1fr)_88px] gap-2 sm:gap-3 items-start">
+                {/* Left Column: Sender Leader Portrait & Full Name */}
+                <div className="flex flex-col items-center text-center min-w-0">
+                  <div className="w-[88px] h-[112px] sm:w-[114px] sm:h-[144px] [@media(max-height:540px)]:w-[74px] [@media(max-height:540px)]:h-[94px] rounded border border-[#5a4a38] bg-[#0e131f] overflow-hidden shadow-md">
+                    {senderPortrait ? (
+                      <img
+                        src={senderPortrait.src}
+                        alt={senderRulerName}
+                        style={{ objectPosition: senderPortrait.objectPosition }}
+                        className={`w-full h-full object-cover ${
+                          senderPortrait.imageClassName || ''
+                        }`}
+                      />
+                    ) : null}
                   </div>
-                  <div className="flex items-center gap-1.5 justify-end pl-2">
-                    <span className="font-bold text-[#faf3e3]">
-                      {playerProvs}
-                    </span>
-                    <MapPin className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+                  <div className="mt-1.5 text-[11px] sm:text-xs font-semibold text-[#e2d8c5] leading-tight break-words max-w-full">
+                    {senderRulerName}
                   </div>
                 </div>
 
-                {/* Row 3: Date or Gold Gift */}
-                <div className="flex items-center justify-between px-2.5 py-1.5 rounded bg-[#121118] border border-[#2f2924] text-[11px]">
-                  <Clock className="w-3.5 h-3.5 text-[#b9aa90] shrink-0" />
-                  <span className="text-[#e5dac6] font-semibold truncate">
-                    {activeAlert.offer?.goldGift
-                      ? `+${activeAlert.offer.goldGift.toLocaleString('tr-TR')} Altın Hediye`
-                      : formatGameDate(tick, gameMode)}
-                  </span>
-                  <span className="w-3.5" />
+                {/* Center Column: Relation Score, Province Counts, Gold / Date */}
+                <div className="flex flex-col justify-center space-y-2 [@media(max-height:540px)]:space-y-1.5 text-xs min-w-0 self-center">
+                  {/* Row 1: Görüş (Relation) */}
+                  <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded bg-[#121118] border border-[#2f2924]">
+                    <Handshake className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#e0b86e] shrink-0" />
+                    <span className="font-semibold text-[#d8cbb5] text-center">
+                      Görüş:{' '}
+                      <strong
+                        className={
+                          relationScore >= 0
+                            ? 'text-emerald-300 font-mono-num'
+                            : 'text-rose-300 font-mono-num'
+                        }
+                      >
+                        {relationScore > 0 ? `+${relationScore}` : relationScore}
+                      </strong>
+                    </span>
+                    <span className="w-3.5 sm:w-4 shrink-0" />
+                  </div>
+
+                  {/* Row 2: Province Comparison */}
+                  <div className="grid grid-cols-2 items-center px-2.5 py-1.5 rounded bg-[#121118] border border-[#2f2924] font-mono-num">
+                    <div className="flex items-center gap-1.5 justify-start border-r border-[#352e28] pr-2">
+                      <MapPin className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+                      <span className="font-bold text-[#faf3e3]">
+                        {senderProvs}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 justify-end pl-2">
+                      <span className="font-bold text-[#faf3e3]">
+                        {playerProvs}
+                      </span>
+                      <MapPin className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
+                    </div>
+                  </div>
+
+                  {/* Row 3: Date or Gold Gift (no truncate clipping) */}
+                  <div className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded bg-[#121118] border border-[#2f2924] text-[11px] sm:text-xs">
+                    <Clock className="w-3.5 h-3.5 text-[#b9aa90] shrink-0" />
+                    <span className="text-[#e5dac6] font-semibold text-center leading-tight break-words">
+                      {activeAlert.offer?.goldGift
+                        ? `+${activeAlert.offer.goldGift.toLocaleString('tr-TR')} Altın Hediye`
+                        : formatGameDate(tick, gameMode)}
+                    </span>
+                  </div>
                 </div>
 
-                {/* Subtitle note */}
-                <div className="px-2.5 py-1.5 rounded bg-[#121118]/80 border border-[#2f2924] text-[10.5px] text-[#c7b89e] text-center leading-snug line-clamp-3">
-                  {activeAlert.subtitle}
+                {/* Right Column: Player Leader Portrait & Full Custom Ruler Name */}
+                <div className="flex flex-col items-center text-center min-w-0">
+                  <div className="w-[88px] h-[112px] sm:w-[114px] sm:h-[144px] [@media(max-height:540px)]:w-[74px] [@media(max-height:540px)]:h-[94px] rounded border border-[#5a4a38] bg-[#0e131f] overflow-hidden shadow-md">
+                    {playerPortrait ? (
+                      <img
+                        src={playerPortrait.src}
+                        alt={playerRulerName}
+                        style={{ objectPosition: playerPortrait.objectPosition }}
+                        className={`w-full h-full object-cover ${
+                          playerPortrait.imageClassName || ''
+                        }`}
+                      />
+                    ) : null}
+                  </div>
+                  <div className="mt-1.5 text-[11px] sm:text-xs font-semibold text-[#f3d48c] leading-tight break-words max-w-full">
+                    {playerRulerName}
+                  </div>
                 </div>
               </div>
 
-              {/* Right Column: Player Leader Portrait & Custom Ruler Name */}
-              <div className="flex flex-col items-center text-center">
-                <div className="w-[104px] h-[122px] sm:w-[116px] sm:h-[134px] rounded border border-[#5a4a38] bg-[#0e131f] overflow-hidden shadow-md">
-                  {playerPortrait ? (
-                    <img
-                      src={playerPortrait.src}
-                      alt={playerRulerName}
-                      style={{ objectPosition: playerPortrait.objectPosition }}
-                      className={`w-full h-full object-cover ${
-                        playerPortrait.imageClassName || ''
-                      }`}
-                    />
-                  ) : null}
-                </div>
-                <div className="mt-1.5 text-[11px] sm:text-xs font-semibold text-[#f3d48c] line-clamp-1">
-                  {playerRulerName}
-                </div>
+              {/* Full-Width Message Box — zero line-clamp clipping in portrait or landscape */}
+              <div
+                data-testid="aoh3-diplomatic-modal-message"
+                className="px-3 py-2 rounded-lg bg-[#121118]/90 border border-[#2f2924] text-xs sm:text-[12.5px] text-[#e5dac6] text-center leading-relaxed break-words"
+              >
+                {activeAlert.subtitle}
               </div>
             </div>
 
             {/* Bottom 2-Button Action Bar (Geri çevir | Kabul et) */}
-            <div className="p-2.5 bg-[#121117] border-t border-[#342c26] grid grid-cols-2 gap-2.5 shrink-0">
+            <div className="p-2.5 [@media(max-height:540px)]:p-2 bg-[#121117] border-t border-[#342c26] grid grid-cols-2 gap-2.5 shrink-0">
               {activeAlert.kind === 'DIPLOMATIC_OFFER' && activeAlert.offer ? (
                 <>
                   <button
@@ -549,7 +554,7 @@ export const AoH3TopLeftFlagNotifications: React.FC<
                       onRespondOffer(false, activeAlert.offer?.id);
                       setSelectedAlertId(null);
                     }}
-                    className="py-2 px-3 rounded bg-[#232631] hover:bg-[#2f3342] border border-[#4a4f62] text-xs sm:text-sm font-bold text-[#e2e8f0] transition-colors cursor-pointer"
+                    className="min-h-[40px] [@media(max-height:540px)]:min-h-[36px] py-2 [@media(max-height:540px)]:py-1.5 px-3 rounded bg-[#232631] hover:bg-[#2f3342] border border-[#4a4f62] text-xs sm:text-sm font-bold text-[#e2e8f0] transition-colors cursor-pointer"
                   >
                     Geri çevir
                   </button>
@@ -561,7 +566,7 @@ export const AoH3TopLeftFlagNotifications: React.FC<
                       onRespondOffer(true, activeAlert.offer?.id);
                       setSelectedAlertId(null);
                     }}
-                    className="py-2 px-3 rounded bg-[#273142] hover:bg-[#334159] border border-[#64748b] text-xs sm:text-sm font-bold text-[#f8fafc] transition-colors cursor-pointer"
+                    className="min-h-[40px] [@media(max-height:540px)]:min-h-[36px] py-2 [@media(max-height:540px)]:py-1.5 px-3 rounded bg-[#273142] hover:bg-[#334159] border border-[#64748b] text-xs sm:text-sm font-bold text-[#f8fafc] transition-colors cursor-pointer"
                   >
                     Kabul et
                   </button>
@@ -576,7 +581,7 @@ export const AoH3TopLeftFlagNotifications: React.FC<
                       sound.playClick();
                       handleDismissCurrent(activeAlert);
                     }}
-                    className="py-2 px-3 rounded bg-[#232631] hover:bg-[#2f3342] border border-[#4a4f62] text-xs sm:text-sm font-bold text-[#e2e8f0] cursor-pointer"
+                    className="min-h-[40px] [@media(max-height:540px)]:min-h-[36px] py-2 [@media(max-height:540px)]:py-1.5 px-3 rounded bg-[#232631] hover:bg-[#2f3342] border border-[#4a4f62] text-xs sm:text-sm font-bold text-[#e2e8f0] cursor-pointer"
                   >
                     Daha Sonra
                   </button>
@@ -591,7 +596,7 @@ export const AoH3TopLeftFlagNotifications: React.FC<
                         onOpenCasusBelliChoice(justId);
                       }
                     }}
-                    className="py-2 px-3 rounded bg-rose-900/80 hover:bg-rose-800 border border-rose-400/70 text-xs sm:text-sm font-bold text-rose-100 cursor-pointer"
+                    className="min-h-[40px] [@media(max-height:540px)]:min-h-[36px] py-2 [@media(max-height:540px)]:py-1.5 px-3 rounded bg-rose-900/80 hover:bg-rose-800 border border-rose-400/70 text-xs sm:text-sm font-bold text-rose-100 cursor-pointer"
                   >
                     Savaş Gerekçesi Seç
                   </button>
@@ -605,7 +610,7 @@ export const AoH3TopLeftFlagNotifications: React.FC<
                       sound.playClick();
                       handleDismissCurrent(activeAlert);
                     }}
-                    className="py-2 px-3 rounded bg-[#232631] hover:bg-[#2f3342] border border-[#4a4f62] text-xs sm:text-sm font-bold text-[#e2e8f0] cursor-pointer"
+                    className="min-h-[40px] [@media(max-height:540px)]:min-h-[36px] py-2 [@media(max-height:540px)]:py-1.5 px-3 rounded bg-[#232631] hover:bg-[#2f3342] border border-[#4a4f62] text-xs sm:text-sm font-bold text-[#e2e8f0] cursor-pointer"
                   >
                     Geri çevir / Yoksay
                   </button>
@@ -620,7 +625,7 @@ export const AoH3TopLeftFlagNotifications: React.FC<
                         onInspectNation(targetId);
                       }
                     }}
-                    className="py-2 px-3 rounded bg-[#273142] hover:bg-[#334159] border border-[#64748b] text-xs sm:text-sm font-bold text-[#f8fafc] cursor-pointer"
+                    className="min-h-[40px] [@media(max-height:540px)]:min-h-[36px] py-2 [@media(max-height:540px)]:py-1.5 px-3 rounded bg-[#273142] hover:bg-[#334159] border border-[#64748b] text-xs sm:text-sm font-bold text-[#f8fafc] cursor-pointer"
                   >
                     Diplomasiyi Aç
                   </button>

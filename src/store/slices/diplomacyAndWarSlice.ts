@@ -653,6 +653,8 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       movements: s.movements,
       battles: s.battles,
       newsEvents: s.newsEvents,
+      campaignDifficulty: s.campaignDifficulty,
+      aiAggressiveness: s.settings.aiAggressiveness,
     });
     playDomainSoundCue(patch.soundCue);
 
@@ -755,6 +757,8 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       movements: s.movements,
       battles: s.battles,
       newsEvents: s.newsEvents,
+      campaignDifficulty: s.campaignDifficulty,
+      aiAggressiveness: s.settings.aiAggressiveness,
     });
     playDomainSoundCue(patch.soundCue);
 

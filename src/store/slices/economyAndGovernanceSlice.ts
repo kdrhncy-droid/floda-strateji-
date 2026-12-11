@@ -53,6 +53,7 @@ import { sound } from '../../utils/soundEngine';
 import { withSoundCue } from '../playDomainSoundCue';
 import { tryDispatchOnlineAction } from '../../multiplayer/multiplayerBridge';
 import { clampMilitaryFactoryShare } from '../../engine/industrialEquipmentEngine';
+import { startNationalFocusDomain } from '../../engine/nationalFocusEngine';
 import { GameStoreSlice, GameStoreState } from '../storeTypes';
 
 type EconomyAndGovernanceSliceKeys =
@@ -84,6 +85,7 @@ type EconomyAndGovernanceSliceKeys =
   | 'cancelResearch'
   | 'toggleAutoResearch'
   | 'unlockTech'
+  | 'startNationalFocus'
   | 'upgradeTechAdvantage'
   | 'unlockCivilizationLegacy'
   | 'investInProvinceEconomy'
@@ -336,17 +338,9 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
   },
 
   updateTaxRate: (newRate) => {
-    if (tryDispatchOnlineAction({ type: 'UPDATE_TAX_RATE', rate: newRate })) {
-      return;
-    }
+    if (tryDispatchOnlineAction({ type: 'UPDATE_TAX_RATE', rate: newRate })) return;
     set((s) => ({
-      nations: {
-        ...s.nations,
-        [s.playerNationId]: {
-          ...s.nations[s.playerNationId],
-          taxRate: newRate,
-        },
-      },
+      nations: { ...s.nations, [s.playerNationId]: { ...s.nations[s.playerNationId], taxRate: newRate } },
     }));
   },
 
@@ -355,31 +349,34 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
     set((s) => {
       const p = s.nations[s.playerNationId];
       if (!p) return s;
-      return {
-        nations: {
-          ...s.nations,
-          [s.playerNationId]: {
-            ...p,
-            militaryFactoryShare: clamped,
-          },
-        },
-      };
+      return { nations: { ...s.nations, [s.playerNationId]: { ...p, militaryFactoryShare: clamped } } };
     });
   },
 
-  updateBudget: (key, value) => {
-    if (tryDispatchOnlineAction({ type: 'UPDATE_BUDGET', key, value })) {
+  startNationalFocus: (focusId) => {
+    const state = get();
+    const p = state.nations[state.playerNationId];
+    if (!p) return;
+    const res = startNationalFocusDomain({ nation: p, focusId, gameMode: state.gameMode, tick: state.tick });
+    if (!res.ok) {
+      if (res.reason) set({ toastMessage: res.reason });
       return;
     }
+    sound.playClick();
+    set((s) => ({
+      nations: { ...s.nations, [s.playerNationId]: res.nation },
+      toastMessage: res.def ? `Ulusal Odak Başlatıldı: ${res.def.title} (${res.def.durationDays} gün)` : undefined,
+    }));
+  },
+
+  updateBudget: (key, value) => {
+    if (tryDispatchOnlineAction({ type: 'UPDATE_BUDGET', key, value })) return;
     set((s) => ({
       nations: {
         ...s.nations,
         [s.playerNationId]: {
           ...s.nations[s.playerNationId],
-          budget: {
-            ...s.nations[s.playerNationId].budget,
-            [key]: value,
-          },
+          budget: { ...s.nations[s.playerNationId].budget, [key]: value },
         },
       },
     }));

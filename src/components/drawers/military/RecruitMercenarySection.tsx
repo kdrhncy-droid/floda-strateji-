@@ -40,6 +40,8 @@ import { UnitEraArtworkThumb } from "../UnitEraArtworkThumb";
 import { BatchMobilizationCard } from "./BatchMobilizationCard";
 import { BulkRecruitAndTemplatesPanel } from "./BulkRecruitAndTemplatesPanel";
 import { ForeignMercenaryOffersList } from "./ForeignMercenaryOffersList";
+import { computeRecruitEquipmentCost, NationIndustrialEquipmentProfile } from "../../../engine/industrialEquipmentEngine";
+import { RecruitEquipmentSummaryStrip, RecruitUnitEquipmentCostRow } from "./MilitaryIndustryEquipmentSection";
 
 export interface RecruitMercenarySectionProps {
   playerNation: Nation;
@@ -56,6 +58,8 @@ export interface RecruitMercenarySectionProps {
   modernizedTier: number;
   activeArmyGen: ReturnType<typeof getArmyGenerationInfo>;
   capitalName?: string;
+  equipmentProfile?: NationIndustrialEquipmentProfile;
+  onOpenIndustryTab?: () => void;
   onOpenLogisticsInvestment?: () => void;
   onSelectTerritory: (territoryId: string) => void;
   onRecruitUnit: (
@@ -98,6 +102,8 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
   modernizedTier,
   activeArmyGen,
   capitalName = "Başkent",
+  equipmentProfile,
+  onOpenIndustryTab,
   onOpenLogisticsInvestment,
   onSelectTerritory,
   onRecruitUnit,
@@ -195,6 +201,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
           ? activeRecruitCity?.units?.infantry ?? activeRecruitCity?.garrison ?? 0
           : activeRecruitCity?.units?.[def.id] ?? 0;
 
+      const eqCost1k = computeRecruitEquipmentCost(def.id, 1000);
       return {
         line: def.line,
         groupTitle: LAND_UNIT_LINE_LABELS[def.line].title,
@@ -209,22 +216,14 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
         isUnlocked,
         requiredTechName: reqTech?.shortTitle ?? reqTech?.name ?? def.requiredTechId,
         stationed: stationedCount,
+        lightCost1k: eqCost1k.light,
+        heavyCost1k: eqCost1k.heavy,
         baseGold: calculateRecruitGoldCost(def.id, 1000, playerNation),
-        baseDays: calculateRecruitmentDurationDays(
-          1000,
-          def.id,
-          activeRecruitCity,
-          playerNation
-        ),
+        baseDays: calculateRecruitmentDurationDays(1000, def.id, activeRecruitCity, playerNation),
         regiments: regimentSizes.map((amount) => ({
           amount,
           gold: calculateRecruitGoldCost(def.id, amount, playerNation),
-          days: calculateRecruitmentDurationDays(
-            amount,
-            def.id,
-            activeRecruitCity,
-            playerNation
-          ),
+          days: calculateRecruitmentDurationDays(amount, def.id, activeRecruitCity, playerNation),
           label: `+${formatTroopsShort(amount)}`,
         })),
       };
@@ -283,13 +282,16 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
               </span>
             </div>
 
-            <div className="px-1 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono-num text-[#cbb999]">
+            <div className="recruit-upkeep-row px-1 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono-num text-[#cbb999]">
               <span className="inline-flex items-center gap-1">
                 <AoH3GlyphSvg name="gold" className="w-2.5 h-2.5 text-[#e0b86e] shrink-0" />
                 <span>Günlük Askerî Gider: <strong className="text-rose-300">-{playerEconomy.militaryUpkeep.toLocaleString("tr-TR")} A/g</strong></span>
               </span>
               <span className="text-[#9e907a]">Nesil · {activeArmyGen.generationLabel}</span>
             </div>
+            {equipmentProfile && (
+              <RecruitEquipmentSummaryStrip profile={equipmentProfile} gameMode={gameMode} onOpenIndustryTab={onOpenIndustryTab} />
+            )}
 
             {/* Regular / Bulk (-/+) / Templates / Mercenary Toggle */}
             <div className="grid grid-cols-4 gap-1 p-0.5 rounded-xl bg-[#0e0b08] border border-[#caa15a]/30">
@@ -492,7 +494,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                         <UnitEraArtworkThumb unitType={row.unitType} gameMode={gameMode} tier={modernizedTier} alt={row.title} className="recruit-compact-art" />
                         <div className="recruit-compact-content">
                           <div className="recruit-compact-heading"><strong>{row.title}</strong><span>{row.groupTitle}</span></div>
-                          <div className="recruit-compact-stats" title={row.roleDesc}>Saldırı {row.atk} · Savunma {row.def} · Hız {row.spd}</div>
+                          <div className="recruit-compact-stats" title={row.roleDesc}>Saldırı {row.atk} · Savunma {row.def} · Hız {row.spd} · Teçhizat {row.lightCost1k}H{row.heavyCost1k > 0 ? `/${row.heavyCost1k}A` : ''}</div>
                           <div className="recruit-compact-actions">
                             {row.regiments.map((reg) => {
                               const affordable = !activeRecruitCity.isOccupied && playerNation.treasury >= reg.gold && playerNation.manpower >= reg.amount;
@@ -586,6 +588,8 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                             </strong>
                           </div>
                         </div>
+
+                        <RecruitUnitEquipmentCostRow lightCost={row.lightCost1k} heavyCost={row.heavyCost1k} profile={equipmentProfile} gameMode={gameMode} />
 
                         {!row.isUnlocked ? (
                           <div className="px-2.5 py-2 rounded-xl bg-[#120e0a] border border-rose-500/30 text-[10.5px] text-amber-200 flex items-center justify-between gap-2">

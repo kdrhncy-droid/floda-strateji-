@@ -60,6 +60,7 @@ export function calculateProjectedPeaceAE(params: {
   demandVassal?: boolean;
   isDefensiveWar?: boolean;
   conquerorNation?: Pick<Nation, 'aggressiveExpansion' | 'unlockedTechs'> | null;
+  coalitionAeThreshold?: number;
 }): ProjectedPeaceAEResult {
   const {
     territories,
@@ -68,6 +69,7 @@ export function calculateProjectedPeaceAE(params: {
     demandVassal = false,
     isDefensiveWar = false,
     conquerorNation,
+    coalitionAeThreshold = COALITION_AE_THRESHOLD,
   } = params;
 
   let totalGdp = 0;
@@ -95,7 +97,7 @@ export function calculateProjectedPeaceAE(params: {
     adjustedGain,
     currentAE,
     projectedTotal,
-    triggersCoalition: projectedTotal >= COALITION_AE_THRESHOLD,
+    triggersCoalition: projectedTotal >= coalitionAeThreshold,
   };
 }
 
@@ -110,7 +112,7 @@ export interface WorldCoalitionCheckResult {
 }
 
 /**
- * When any nation (player or AI) reaches 100 Aggressive Expansion (Agresiflik),
+ * When any nation (player or AI) reaches Aggressive Expansion coalition threshold (100 default, 65 in Realistic),
  * nearby independent nations may join, provided treaties and existing wars permit it.
  */
 export function evaluateWorldCoalitionAt100AE(params: {
@@ -123,6 +125,7 @@ export function evaluateWorldCoalitionAt100AE(params: {
   gameMode: GameModeId;
   newsEvents: WorldNewsEvent[];
   playerNationId: string;
+  coalitionAeThreshold?: number;
 }): WorldCoalitionCheckResult {
   const {
     targetNationId,
@@ -134,10 +137,11 @@ export function evaluateWorldCoalitionAt100AE(params: {
     gameMode,
     newsEvents,
     playerNationId,
+    coalitionAeThreshold = COALITION_AE_THRESHOLD,
   } = params;
 
   const target = nations[targetNationId];
-  if (!target || target.isEliminated || (target.aggressiveExpansion || 0) < COALITION_AE_THRESHOLD) {
+  if (!target || target.isEliminated || (target.aggressiveExpansion || 0) < coalitionAeThreshold) {
     return {
       triggered: false,
       wars,

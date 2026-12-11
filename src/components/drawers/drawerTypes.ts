@@ -148,6 +148,7 @@ export interface CommandDrawersProps {
   onToggleAutoResearch?: () => void;
   onOpenAssimilationModal?: () => void;
   onUnlockTech: (techId: string) => void;
+  onStartNationalFocus?: (focusId: string) => void;
   onUpgradeTechAdvantage?: (advantageId: TechAdvantageId) => void;
   onUnlockCivilizationLegacy?: (legacyId: CivilizationLegacyId) => void;
   onInvestInProvinceEconomy?: (territoryId?: string) => void;
@@ -155,6 +156,7 @@ export interface CommandDrawersProps {
   onInvestInResearchAcademy?: () => void;
   onOpenLegacyModal?: () => void;
   onOpenFullScreenTechTree?: () => void;
+  onOpenFocusTreeModal?: () => void;
   onOpenPlayerInvestments?: () => void;
   onEnactReform: (reformId: string) => void;
   onDiplomaticAction: (
@@ -195,4 +197,6 @@ export interface CommandDrawersProps {
   campaignDifficulty?: CampaignDifficulty;
   fogOfWarEnabled?: boolean;
   openAdvantagesSignal?: number;
+  onOpenMilitaryEquipment?: () => void;
+  requestedMilitaryTab?: { tab: 'RECRUIT' | 'INDUSTRY'; seq: number } | null;
 }

@@ -61,6 +61,17 @@ export interface NationStrategyFields {
   equipmentLight?: number;
   /** Ağır askeri teçhizat stoku (topçu / zırhlı / hava aracı) */
   equipmentHeavy?: number;
+  /** Aktif ilerleyen Ulusal Odak projesi */
+  activeNationalFocus?: ActiveNationalFocus | null;
+  /** Tamamlanmış Ulusal Odak kimlikleri */
+  completedFocusIds?: string[];
+}
+
+export interface ActiveNationalFocus {
+  focusId: string;
+  startedTick: number;
+  durationDays: number;
+  progressDays: number;
 }
 
 /** v1.8.2 — Donanma rotası üzerinde ücretli yabancı boğaz özeti */

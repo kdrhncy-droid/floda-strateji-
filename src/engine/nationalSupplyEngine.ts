@@ -10,6 +10,7 @@ import {
 import { computeNavalBlockadedTerritoryIds } from './core/combatAndNavalCalc';
 import { canTraverseSupplyThroughTerritory } from './supplyLineEngine';
 import { isTerritoryCoastal } from './worldBuilder';
+import { computeNationFocusModifiers } from './nationalFocusEngine';
 
 export type NationalSupplyStatus = 'HEALTHY' | 'WARNING' | 'CRITICAL';
 
@@ -535,7 +536,7 @@ export function computeNationalSupplyCapacity(params: {
   if (unlockedTechs.includes('eco_4b')) techMult += 0.08;
   if (unlockedTechs.includes('mil_12')) techMult += 0.15;
 
-  techMult *= NATIONAL_SUPPLY_CAPACITY_MULTIPLIER;
+  techMult *= NATIONAL_SUPPLY_CAPACITY_MULTIPLIER * computeNationFocusModifiers(nation).supplyCapMult;
 
   const rawPool =
     capitalHqBase +

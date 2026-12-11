@@ -37,6 +37,7 @@ import {
 } from '../ai/aiEconomyBalance';
 import { computeNavalBlockadedTerritoryIds } from '../core/combatAndNavalCalc';
 import { computeNationalSupplyCapacity } from '../nationalSupplyEngine';
+import { getRealisticGeopoliticsModifiers } from '../realisticGeopolitics';
 import type { TickContext } from './tickContext';
 import { mergeProvinceArmiesInPlace } from '../core/separateArmiesHelpers';
 import { isSimpleAiStack } from '../ai/armyConsolidation';
@@ -591,7 +592,14 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
     const pruneRes = pruneDeadAlliances({ nations: ctx.nextNations, territories: ctx.nextTerritories, relations: ctx.nextRelations, wars: ctx.nextWars });
     if (pruneRes.prunedCount > 0) ctx.nextRelations = pruneRes.updatedRelations;
 
-    const coalRes = evaluateAntiHegemonCoalitions({ nations: ctx.nextNations, territories: ctx.nextTerritories, relations: ctx.nextRelations, wars: ctx.nextWars, playerNationId });
+    const coalRes = evaluateAntiHegemonCoalitions({
+      nations: ctx.nextNations,
+      territories: ctx.nextTerritories,
+      relations: ctx.nextRelations,
+      wars: ctx.nextWars,
+      playerNationId,
+      coalitionAeThreshold: getRealisticGeopoliticsModifiers(ctx.campaignDifficulty, ctx.settings.aiAggressiveness).coalitionAeThreshold,
+    });
     if (coalRes.formedCoalitions.length > 0) {
       ctx.nextRelations = coalRes.updatedRelations;
       for (const coal of coalRes.formedCoalitions) {

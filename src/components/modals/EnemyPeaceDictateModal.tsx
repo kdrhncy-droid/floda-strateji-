@@ -100,7 +100,9 @@ export const EnemyPeaceDictateModal: React.FC<EnemyPeaceDictateModalProps> = ({
                   src={portraitAsset.src}
                   alt={winnerName}
                   style={{ objectPosition: portraitAsset.objectPosition }}
-                  className="w-full h-full object-cover"
+                  className={`w-full h-full object-cover ${
+                    portraitAsset.imageClassName || ''
+                  }`}
                 />
               </div>
             )}

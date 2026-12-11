@@ -37,7 +37,7 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
   onIssueWarBonds,
   onTakeLoan,
   onRepayLoan,
-  onUpdateMilitaryFactoryShare,
+  onOpenMilitaryEquipment,
   onInvestInProvinceEconomy,
   onInvestInResearchAcademy,
   onOpenPlayerInvestments,
@@ -392,8 +392,7 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
             wars={wars}
             gameMode={gameMode}
             energyProductionMult={playerEconomy.energyProfile?.productionMultiplier ?? 1.0}
-            onUpdateMilitaryFactoryShare={onUpdateMilitaryFactoryShare}
-            onOpenConstruction={onSetActiveTab ? () => onSetActiveTab("CONSTRUCTION") : undefined}
+            onOpenMilitaryEquipment={onOpenMilitaryEquipment}
           />
 
           {/* AoH3 Bulk Economy & Technology Investment HUD */}

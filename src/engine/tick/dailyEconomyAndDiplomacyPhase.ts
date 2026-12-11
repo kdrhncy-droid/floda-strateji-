@@ -1,6 +1,7 @@
 import type { Territory } from '../../types/game';
 import { serviceLoans } from '../loanEngine';
 import { advanceNationDailyEquipment } from '../industrialEquipmentEngine';
+import { advanceNationDailyNationalFocus } from '../nationalFocusEngine';
 import type { TickContext } from './tickContext';
 import { runDailyHumanEconomyAndResearchPhase } from './dailyHumanEconomyAndResearchPhase';
 import { runDailyProvinceQueuesPhase } from './dailyProvinceQueuesPhase';
@@ -52,6 +53,59 @@ export function runDailyIndustrialEquipmentPhase(ctx: TickContext): void {
 }
 
 /**
+ * Günlük Ulusal Odak Ağacı ilerlemesi (insan + yapay zekâ):
+ * Aktif odağı günde 1 ilerletir, tamamlandığında anlık ödül / bina kazandırır
+ * ve boşta kalan yapay zekâ ülkelerine otomatik uygun odak seçer.
+ */
+export function runDailyNationalFocusPhase(ctx: TickContext): void {
+  const territoriesByOwner: Record<string, Territory[]> = {};
+  for (const tid in ctx.nextTerritories) {
+    const t = ctx.nextTerritories[tid];
+    if (!t || !t.ownerId || t.ownerId === 'UNCLAIMED' || t.rebelHeld) continue;
+    const bucket = territoriesByOwner[t.ownerId];
+    if (bucket) bucket.push(t);
+    else territoriesByOwner[t.ownerId] = [t];
+  }
+
+  for (const nationId in ctx.nextNations) {
+    if (nationId === 'UNCLAIMED') continue;
+    const nation = ctx.nextNations[nationId];
+    if (!nation || nation.isEliminated) continue;
+    const owned = territoriesByOwner[nationId] ?? [];
+    if (owned.length === 0) continue;
+
+    const isHuman = ctx.humanNationIdSet.has(nationId);
+    const step = advanceNationDailyNationalFocus({
+      nation,
+      ownedTerritories: owned,
+      wars: ctx.nextWars,
+      isHuman,
+      gameMode: ctx.gameMode,
+      tick: ctx.nextTick,
+    });
+    if (!step.changed) continue;
+
+    ctx.writeNation(nationId, step.nation);
+    if (step.updatedTerritory) {
+      ctx.writeTerritory(step.updatedTerritory.id, step.updatedTerritory);
+    }
+    if (step.completedFocus && nationId === ctx.playerNationId) {
+      if (step.triggeredRisk) {
+        ctx.sounds.push('DEFEAT');
+        ctx.toasts.push(
+          `Odak Tamamlandı (${step.completedFocus.title}) · Kriz Riski Tetiklendi: ${step.triggeredRisk.title} (${step.triggeredRisk.summary})`
+        );
+      } else {
+        ctx.sounds.push('TREATY');
+        ctx.toasts.push(
+          `Ulusal Odak Tamamlandı: ${step.completedFocus.title} (${step.completedFocus.effectSummary})`
+        );
+      }
+    }
+  }
+}
+
+/**
  * YZ ülkelerinin günlük kredi servisi — yalnızca aktif borcu olan YZ ülkelerini işler.
  */
 export function runDailyAiLoanServicingPhase(ctx: TickContext): void {
@@ -83,6 +137,7 @@ export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
   runRegimentRecoveryPhase(ctx);
   runDailyHumanEconomyAndResearchPhase(ctx);
   runDailyIndustrialEquipmentPhase(ctx);
+  runDailyNationalFocusPhase(ctx);
   runDailyAiLoanServicingPhase(ctx);
   runDailyProvinceQueuesPhase(ctx);
   runWeeklyAiAndAttritionPhase(ctx);

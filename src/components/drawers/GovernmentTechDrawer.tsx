@@ -17,6 +17,7 @@ import {
 import { TechAdvantagesSection } from "./government/TechAdvantagesSection";
 import { DivanCapitalSection } from "./government/DivanCapitalSection";
 import { StateReformsSection } from "./government/StateReformsSection";
+import { NationalFocusTreeSection } from "./government/NationalFocusTreeSection";
 
 export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
   playerNation,
@@ -30,8 +31,10 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
   onBatchStabilityFestival,
   onOpenLegacyModal,
   onOpenFullScreenTechTree,
+  onOpenFocusTreeModal,
   onOpenPlayerInvestments,
   onModernizeNationalArmy,
+  onStartNationalFocus,
   onSelectTerritory,
   tick = 0,
   gameMode = "EMPIRES_1440",
@@ -39,7 +42,7 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
   openAdvantagesSignal = 0,
 }) => {
   const [drawerSection, setDrawerSection] = useState<
-    "DIVAN" | "STATE" | "ADVANTAGES"
+    "DIVAN" | "FOCUSES" | "STATE" | "ADVANTAGES"
   >(() => (openAdvantagesSignal > 0 ? "ADVANTAGES" : "DIVAN"));
 
   useEffect(() => {
@@ -92,102 +95,138 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
 
   return (
     <div className="space-y-2.5 relative">
-      {/* Focused 3-Tab Government Switcher: Divan · Reformlar · Avantajlar */}
-      <div className="landscape-left-sticky-tabs flex flex-col gap-2 pb-2 border-b border-[#caa15a]/25 bg-[#14100c]/98">
-        <div
-          role="tablist"
-          aria-label="Yönetim ve Divan Sekmeleri"
-          className="grid grid-cols-3 gap-1 bg-[#120f0c] p-1 rounded-xl border border-[#caa15a]/30 w-full"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={drawerSection === "DIVAN"}
-            data-testid="gov-tab-divan"
-            onClick={() => {
-              sound.playClick();
-              setDrawerSection("DIVAN");
-            }}
-            className={`min-h-[38px] px-2 py-1 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
-              drawerSection === "DIVAN"
-                ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] shadow"
-                : "text-[#d8cbb5] hover:text-white"
-            }`}
+      {/* Focused 4-Tab Government Switcher: Divan · Odaklar · Reform · Avantaj */}
+      <div className="flex flex-col gap-2 pb-2 border-b border-[#caa15a]/25">
+        <div className="landscape-left-sticky-tabs bg-[#14100c]/98">
+          <div
+            role="tablist"
+            aria-label="Yönetim ve Divan Sekmeleri"
+            className="grid grid-cols-4 gap-1 bg-[#120f0c] p-1 rounded-xl border border-[#caa15a]/30 w-full"
           >
-            <AoH3PaintedEmblem id="nav_government" size="2xs" />
-            <span>Divan</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={drawerSection === "STATE"}
-            data-testid="gov-tab-state"
-            onClick={() => {
-              sound.playClick();
-              setDrawerSection("STATE");
-            }}
-            className={`min-h-[38px] px-2 py-1 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
-              drawerSection === "STATE"
-                ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] shadow"
-                : "text-[#d8cbb5] hover:text-white"
-            }`}
-          >
-            <AoH3PaintedEmblem id="reforms_edict" size="2xs" />
-            <span>Reformlar</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={drawerSection === "ADVANTAGES"}
-            data-testid="gov-tab-advantages"
-            onClick={() => {
-              sound.playClick();
-              setDrawerSection("ADVANTAGES");
-            }}
-            className={`relative min-h-[38px] px-2 py-1 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
-              drawerSection === "ADVANTAGES"
-                ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] shadow"
-                : "text-[#d8cbb5] hover:text-white"
-            }`}
-          >
-            <AoH3PaintedEmblem id="advantages_crest" size="2xs" />
-            <span>Avantajlar</span>
-            {unspentAdvantagePoints > 0 && (
-              <span
-                data-testid="gov-advantages-badge"
-                className={`px-1 py-0.5 rounded-full font-mono-num text-[9.5px] font-extrabold leading-none ${
-                  drawerSection === "ADVANTAGES"
-                    ? "bg-[#14110e] text-[#e0b86e]"
-                    : "bg-amber-400 text-[#14110e]"
-                }`}
-              >
-                {unspentAdvantagePoints}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={drawerSection === "DIVAN"}
+              data-testid="gov-tab-divan"
+              onClick={() => {
+                sound.playClick();
+                setDrawerSection("DIVAN");
+              }}
+              className={`min-h-[38px] px-1.5 py-1 rounded-lg text-[10.5px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
+                drawerSection === "DIVAN"
+                  ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] shadow"
+                  : "text-[#d8cbb5] hover:text-white"
+              }`}
+            >
+              <span className="hidden sm:inline-flex">
+                <AoH3PaintedEmblem id="nav_government" size="2xs" />
               </span>
-            )}
-          </button>
+              <span>Divan</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={drawerSection === "FOCUSES"}
+              data-testid="gov-tab-focuses"
+              onClick={() => {
+                sound.playClick();
+                setDrawerSection("FOCUSES");
+              }}
+              className={`relative min-h-[38px] px-1.5 py-1 rounded-lg text-[10.5px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
+                drawerSection === "FOCUSES"
+                  ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] shadow"
+                  : "text-[#d8cbb5] hover:text-white"
+              }`}
+            >
+              <span className="hidden sm:inline-flex">
+                <AoH3PaintedEmblem id="legacy" size="2xs" />
+              </span>
+              <span>Odaklar</span>
+              {!playerNation.activeNationalFocus && (
+                <span
+                  aria-label="Aktif odak bekleniyor"
+                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                    drawerSection === "FOCUSES" ? "bg-[#14110e]" : "bg-amber-400"
+                  }`}
+                />
+              )}
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={drawerSection === "STATE"}
+              data-testid="gov-tab-state"
+              onClick={() => {
+                sound.playClick();
+                setDrawerSection("STATE");
+              }}
+              className={`min-h-[38px] px-1.5 py-1 rounded-lg text-[10.5px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
+                drawerSection === "STATE"
+                  ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] shadow"
+                  : "text-[#d8cbb5] hover:text-white"
+              }`}
+            >
+              <span className="hidden sm:inline-flex">
+                <AoH3PaintedEmblem id="reforms_edict" size="2xs" />
+              </span>
+              <span>Reform</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={drawerSection === "ADVANTAGES"}
+              data-testid="gov-tab-advantages"
+              onClick={() => {
+                sound.playClick();
+                setDrawerSection("ADVANTAGES");
+              }}
+              className={`relative min-h-[38px] px-1.5 py-1 rounded-lg text-[10.5px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
+                drawerSection === "ADVANTAGES"
+                  ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] shadow"
+                  : "text-[#d8cbb5] hover:text-white"
+              }`}
+            >
+              <span className="hidden sm:inline-flex">
+                <AoH3PaintedEmblem id="advantages_crest" size="2xs" />
+              </span>
+              <span>Avantaj</span>
+              {unspentAdvantagePoints > 0 && (
+                <span
+                  data-testid="gov-advantages-badge"
+                  className={`px-1 py-0.5 rounded-full font-mono-num text-[9px] font-extrabold leading-none ${
+                    drawerSection === "ADVANTAGES"
+                      ? "bg-[#14110e] text-[#e0b86e]"
+                      : "bg-amber-400 text-[#14110e]"
+                  }`}
+                >
+                  {unspentAdvantagePoints}
+                </span>
+              )}
+            </button>
+          </div>
         </div>
 
-        {/* Direct 1-Tap Launchers to Unified Fullscreen Systems (No Duplicate Drawer Lists) */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+        {/* Direct 1-Tap Launchers to Unified Fullscreen Systems (crisp untruncated labels) */}
+        <div className="grid grid-cols-3 gap-1.5">
           {onOpenFullScreenTechTree && (
             <button
               type="button"
               data-testid="gov-open-tech-tree-btn"
+              title="Teknoloji Ağacı"
+              aria-label="Teknoloji Ağacı"
               onClick={() => {
                 sound.playClick();
                 onOpenFullScreenTechTree();
               }}
-              className="min-h-[38px] px-2.5 py-1.5 rounded-xl bg-[#1b1510] hover:bg-[#251d15] border border-[#caa15a]/40 hover:border-[#e0b86e] flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
+              className="min-h-[36px] px-2 py-1 rounded-xl bg-[#1b1510] hover:bg-[#251d15] border border-[#caa15a]/40 hover:border-[#e0b86e] flex items-center justify-between gap-1 text-left transition-colors cursor-pointer"
             >
-              <span className="inline-flex items-center gap-1.5 min-w-0">
-                <AoH3PaintedEmblem id="tech" size="xs" />
-                <span className="text-[11px] font-bold text-[#f3ead7] truncate">
-                  Teknoloji Ağacı
-                </span>
+              <span className="text-[11px] font-bold text-[#f3ead7] whitespace-nowrap">
+                Teknoloji
               </span>
-              <span className="font-mono-num text-[10.5px] font-bold text-emerald-400 inline-flex items-center gap-0.5 shrink-0">
+              <span className="font-mono-num text-[10px] font-bold text-emerald-400 inline-flex items-center gap-0.5 shrink-0 tabular-nums">
                 <span>
                   {playerNation.unlockedTechs.length}/{activeTechTree.length}
                 </span>
@@ -200,20 +239,19 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
             <button
               type="button"
               data-testid="gov-open-legacy-btn"
+              title="Medeniyet Mirası"
+              aria-label="Medeniyet Mirası"
               onClick={() => {
                 sound.playClick();
                 onOpenLegacyModal();
               }}
-              className="min-h-[38px] px-2.5 py-1.5 rounded-xl bg-[#1b1510] hover:bg-[#251d15] border border-[#caa15a]/40 hover:border-[#e0b86e] flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
+              className="min-h-[36px] px-2 py-1 rounded-xl bg-[#1b1510] hover:bg-[#251d15] border border-[#caa15a]/40 hover:border-[#e0b86e] flex items-center justify-between gap-1 text-left transition-colors cursor-pointer"
             >
-              <span className="inline-flex items-center gap-1.5 min-w-0">
-                <AoH3PaintedEmblem id="legacy" size="xs" />
-                <span className="text-[11px] font-bold text-[#f3ead7] truncate">
-                  Medeniyet Mirası
-                </span>
+              <span className="text-[11px] font-bold text-[#f3ead7] whitespace-nowrap">
+                Miras
               </span>
-              <span className="font-mono-num text-[10.5px] font-bold text-[#e0b86e] inline-flex items-center gap-0.5 shrink-0">
-                <span>{legacyPoints.toFixed(1)} M</span>
+              <span className="font-mono-num text-[10px] font-bold text-[#e0b86e] inline-flex items-center gap-0.5 shrink-0 tabular-nums">
+                <span>{legacyPoints.toFixed(1)}M</span>
                 <ChevronRight className="w-3 h-3 text-[#e0b86e]" />
               </span>
             </button>
@@ -223,20 +261,19 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
             <button
               type="button"
               data-testid="gov-open-investments-btn"
+              title="Kalıcı Yatırımlar"
+              aria-label="Kalıcı Yatırımlar"
               onClick={() => {
                 sound.playClick();
                 onOpenPlayerInvestments();
               }}
-              className="min-h-[38px] px-2.5 py-1.5 rounded-xl bg-[#1b1510] hover:bg-[#251d15] border border-[#caa15a]/40 hover:border-[#e0b86e] flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
+              className="min-h-[36px] px-2 py-1 rounded-xl bg-[#1b1510] hover:bg-[#251d15] border border-[#caa15a]/40 hover:border-[#e0b86e] flex items-center justify-between gap-1 text-left transition-colors cursor-pointer"
             >
-              <span className="inline-flex items-center gap-1.5 min-w-0">
-                <AoH3PaintedEmblem id="nav_economy" size="xs" />
-                <span className="text-[11px] font-bold text-[#f3ead7] truncate">
-                  Kalıcı Yatırımlar
-                </span>
+              <span className="text-[11px] font-bold text-[#f3ead7] whitespace-nowrap">
+                Yatırım
               </span>
-              <span className="font-mono-num text-[10.5px] font-bold text-[#e0b86e] inline-flex items-center gap-0.5 shrink-0">
-                <span>Bşk.Sv.{techMetrics.capitalLevel}</span>
+              <span className="font-mono-num text-[10px] font-bold text-[#e0b86e] inline-flex items-center gap-0.5 shrink-0 tabular-nums">
+                <span>Sv.{techMetrics.capitalLevel}</span>
                 <ChevronRight className="w-3 h-3 text-[#e0b86e]" />
               </span>
             </button>
@@ -275,7 +312,14 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
         </div>
       </div>
 
-      {drawerSection === "ADVANTAGES" ? (
+      {drawerSection === "FOCUSES" ? (
+        <NationalFocusTreeSection
+          playerNation={playerNation}
+          gameMode={gameMode}
+          onStartNationalFocus={onStartNationalFocus}
+          onOpenFocusTreeModal={onOpenFocusTreeModal}
+        />
+      ) : drawerSection === "ADVANTAGES" ? (
         <TechAdvantagesSection
           playerNation={playerNation}
           onUpgradeTechAdvantage={onUpgradeTechAdvantage}

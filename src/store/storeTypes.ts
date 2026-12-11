@@ -143,6 +143,7 @@ export interface GameStoreState {
   viewingAnnualNewspapers: AnnualNewspaperEdition[];
   showAnnualNewspaperModal: boolean;
   showSystemModal: boolean;
+  showFocusTreeModal: boolean;
   campaignOutcome: 'VICTORY' | 'DEFEAT' | null;
   dismissedVictoryBanner: boolean;
   timelapse: CampaignTimelapse | null;
@@ -309,6 +310,7 @@ export interface GameStoreState {
   cancelResearch: () => void;
   toggleAutoResearch: () => void;
   unlockTech: (techId: string) => void;
+  startNationalFocus: (focusId: string) => void;
   upgradeTechAdvantage: (advantageId: TechAdvantageId) => void;
   unlockCivilizationLegacy: (legacyId: CivilizationLegacyId) => void;
   investInProvinceEconomy: (territoryId?: string) => void;
@@ -327,6 +329,7 @@ export interface GameStoreState {
   setBattleDoctrine: (doctrineId: BattleDoctrineId) => void;
   changeStateReligion: (newReligion: ReligionId) => void;
   setShowAssimilationModal: (open: boolean) => void;
+  setShowFocusTreeModal: (open: boolean) => void;
   dismissPostPeaceAssimilationPrompt: () => void;
   openPostPeaceAssimilationScreen: () => void;
   diplomaticAction: (

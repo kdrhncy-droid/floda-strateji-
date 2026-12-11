@@ -153,7 +153,10 @@ test('180-day headless simulation stress test maintains state invariants across 
     assert.equal(tick, 180, `${mode} should reach day 180`);
     for (const t of Object.values(territories)) {
       assert.ok(Number.isFinite(t.garrison) && t.garrison >= 0, `${mode} ${t.id} invalid garrison`);
-      assert.ok(Boolean(nations[t.ownerId]), `${mode} ${t.id} missing owner nation`);
+      assert.ok(
+        t.ownerId === 'UNCLAIMED' || Boolean(nations[t.ownerId]),
+        `${mode} ${t.id} missing owner nation`
+      );
       if (t.units) {
         assert.ok(
           Number.isFinite(t.units.infantry) &&

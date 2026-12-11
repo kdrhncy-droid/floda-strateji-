@@ -463,6 +463,7 @@ export function handleVassalAndWarDeclarationAction(
       gameMode,
       newsEvents: updatedNews,
       playerNationId,
+      coalitionAeThreshold: realisticMods.coalitionAeThreshold,
     });
 
     const primaryAnnouncement = coalitionRes.warAnnouncement || {

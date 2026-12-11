@@ -983,11 +983,19 @@ export function evaluateAntiHegemonCoalitions(params: {
   relations: Record<string, DiplomaticRelation>;
   wars: ActiveWar[];
   playerNationId: string;
+  coalitionAeThreshold?: number;
 }): {
   updatedRelations: Record<string, DiplomaticRelation>;
   formedCoalitions: { hegemonName: string; memberNames: string[]; isAgainstPlayer: boolean }[];
 } {
-  const { nations, territories, relations, wars, playerNationId } = params;
+  const {
+    nations,
+    territories,
+    relations,
+    wars,
+    playerNationId,
+    coalitionAeThreshold = COALITION_AE_THRESHOLD,
+  } = params;
   const provCountByNation: Record<string, number> = {};
   const neighborsByNation = new Map<string, Set<string>>();
 
@@ -1019,7 +1027,7 @@ export function evaluateAntiHegemonCoalitions(params: {
     (n) =>
       n &&
       !n.isEliminated &&
-      (n.aggressiveExpansion || 0) >= COALITION_AE_THRESHOLD &&
+      (n.aggressiveExpansion || 0) >= coalitionAeThreshold &&
       (provCountByNation[n.id] || 0) >= 3
   );
 

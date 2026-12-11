@@ -227,11 +227,11 @@ export const ProvinceModernOverviewCard: React.FC<
         </div>
       </div>
 
-      {/* Crisp 2/3-Column Gameplay-Linked Metrics Grid (zero cluttered truncation) */}
+      {/* Crisp 2-Column Gameplay-Linked Metrics Grid (zero cluttered truncation) */}
       <div className="p-3 sm:p-3.5 space-y-2.5">
         <div
           data-testid="aoh3-province-stat-grid"
-          className="grid grid-cols-2 sm:grid-cols-3 gap-2"
+          className="grid grid-cols-2 gap-2"
         >
           {/* 1. Garrison & Forces */}
           <div className="bg-[#1b1510] border border-[#caa15a]/25 rounded-xl p-2.5 min-w-0">

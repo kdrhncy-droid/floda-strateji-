@@ -2,6 +2,7 @@ import {
   PostPeaceAssimilationPrompt,
   Territory,
 } from '../../../types/game';
+import { getRealisticGeopoliticsModifiers } from '../../realisticGeopolitics';
 import {
   applyConquestDiplomaticPenalty,
   calculateProjectedPeaceAE,
@@ -57,7 +58,18 @@ export function resolvePeaceDemandsMode(
     playerSideIds,
     enemySideIds,
     effectivePeaceScore,
+    campaignDifficulty,
+    aiAggressiveness,
   } = ctx;
+
+  const realisticMods = getRealisticGeopoliticsModifiers(
+    campaignDifficulty,
+    aiAggressiveness
+  );
+  const nonTerritorialMinScore = Math.max(
+    25,
+    25 + realisticMods.peaceResistanceBonus
+  );
 
   const {
     warBalanceScore,
@@ -70,10 +82,10 @@ export function resolvePeaceDemandsMode(
     allyWarLeaderId,
   } = budgetInfo;
 
-  // - Non-territorial demands require +25 effective war score
+  // - Non-territorial demands require +25 effective war score (+resistance bonus in Realistic/Legendary)
   // - ANY territory demand requires strictly >= 90% territory-based war balance score (`warBalanceScore >= 90`)
   if (
-    effectivePeaceScore < 25 &&
+    effectivePeaceScore < nonTerritorialMinScore &&
     !(
       budgetInfo.canDemandTerritory &&
       (request.fullAnnexation || (request.demandedTerritoryIds?.length ?? 0) > 0)
@@ -81,7 +93,7 @@ export function resolvePeaceDemandsMode(
   ) {
     return {
       soundCue: 'click',
-      toast: `Barış antlaşması imzalamak için Savaş Skorunda en az +25 önde olmalısınız (Mevcut: %${warBalanceScore}).`,
+      toast: `Barış antlaşması imzalamak için Savaş Skorunda en az +${nonTerritorialMinScore} önde olmalısınız (Mevcut: %${warBalanceScore}).`,
     };
   }
   const claimableMap = new Map<string, Territory>();
@@ -484,6 +496,7 @@ export function resolvePeaceDemandsMode(
     demandVassal: wantVassal,
     conquerorNation: updatedPlayer,
     isDefensiveWar: isDefensivePeaceWinner(war, playerNationId),
+    coalitionAeThreshold: realisticMods.coalitionAeThreshold,
   });
   if (aeCalc.adjustedGain > 0) {
     updatedPlayer = {
@@ -572,6 +585,7 @@ export function resolvePeaceDemandsMode(
     gameMode,
     newsEvents: nextNews,
     playerNationId,
+    coalitionAeThreshold: realisticMods.coalitionAeThreshold,
   });
 
   const nonCorePlayerConquered = playerDemandedIds.filter((id) => {

@@ -2,6 +2,7 @@ import {
   ActiveBattle,
   ActiveWar,
   ArmyMovement,
+  CampaignDifficulty,
   DiplomaticRelation,
   GameModeId,
   Nation,
@@ -10,6 +11,8 @@ import {
   Territory,
   WorldNewsEvent,
 } from "../../types/game";
+import { AiAggressivenessLevel } from "../gameSettings";
+import { getRealisticGeopoliticsModifiers } from "../realisticGeopolitics";
 import {
   applyConquestDiplomaticPenalty,
   calculateProjectedPeaceAE,
@@ -48,6 +51,8 @@ export function resolvePeaceDealDomain(params: {
   movements?: ArmyMovement[];
   battles?: ActiveBattle[];
   newsEvents: WorldNewsEvent[];
+  campaignDifficulty?: CampaignDifficulty;
+  aiAggressiveness?: AiAggressivenessLevel;
 }): DomainActionPatch {
   const {
     warId,
@@ -62,7 +67,11 @@ export function resolvePeaceDealDomain(params: {
     movements,
     battles,
     newsEvents,
+    campaignDifficulty,
+    aiAggressiveness,
   } = params;
+
+  const realisticMods = getRealisticGeopoliticsModifiers(campaignDifficulty, aiAggressiveness);
 
   const war = wars.find((w) => w.id === warId);
   const playerNation = nations[playerNationId];
@@ -88,6 +97,8 @@ export function resolvePeaceDealDomain(params: {
       battles,
       movements,
       newsEvents,
+      campaignDifficulty,
+      aiAggressiveness,
     });
   }
 
@@ -139,6 +150,9 @@ export function resolvePeaceDealDomain(params: {
 
   // Enforce strict 90% territory control for territory annexation (`ANNEX_OCCUPIED`),
   // while keeping +25/+50 warscore thresholds for non-territorial treaties.
+  const minNonTerritorialScore = Math.max(25, 25 + realisticMods.peaceResistanceBonus);
+  const minVassalScore = Math.max(50, 50 + Math.round(realisticMods.peaceResistanceBonus * 0.7));
+
   if (dealType === 'ANNEX_OCCUPIED') {
     if (!dealBudgetInfo.canDemandTerritory) {
       return {
@@ -147,24 +161,24 @@ export function resolvePeaceDealDomain(params: {
       };
     }
   } else if (dealType === 'VASSALIZE') {
-    if (playerWarScore < 50 && !enemy?.isEliminated) {
+    if (playerWarScore < minVassalScore && !enemy?.isEliminated) {
       return {
         soundCue: 'click',
-        toast: `${enemy?.name || 'Düşman'} bağımsızlığından vazgeçmiyor! Vasallaştırmak için Savaş Skorunun en az +%50 olması gerekir (Mevcut: %${playerWarScore}).`,
+        toast: `${enemy?.name || 'Düşman'} bağımsızlığından vazgeçmiyor! Vasallaştırmak için Savaş Skorunun en az +%${minVassalScore} olması gerekir (Mevcut: %${playerWarScore}).`,
       };
     }
   } else if (dealType === 'REPARATIONS') {
-    if (effectiveDealScore < 25) {
+    if (effectiveDealScore < minNonTerritorialScore) {
       return {
         soundCue: 'click',
-        toast: `${enemy?.name || 'Düşman'} savaş tazminatı ödemeyi reddediyor! En az +25 Savaş Skoru gerekli (Mevcut: %${effectiveDealScore}).`,
+        toast: `${enemy?.name || 'Düşman'} savaş tazminatı ödemeyi reddediyor! En az +${minNonTerritorialScore} Savaş Skoru gerekli (Mevcut: %${effectiveDealScore}).`,
       };
     }
   } else if (dealType === 'WHITE_PEACE') {
-    if (effectiveDealScore < 25) {
+    if (effectiveDealScore < minNonTerritorialScore) {
       return {
         soundCue: 'click',
-        toast: `Savaş ilan edildikten hemen sonra barış yapılamaz! Barış imzalamak için Savaş Skorunda en az +25 önde olmalısınız (Mevcut: %${effectiveDealScore}).`,
+        toast: `Savaş ilan edildikten hemen sonra barış yapılamaz! Barış imzalamak için Savaş Skorunda en az +${minNonTerritorialScore} önde olmalısınız (Mevcut: %${effectiveDealScore}).`,
       };
     }
   }
@@ -322,6 +336,7 @@ export function resolvePeaceDealDomain(params: {
       demandVassal: false,
       conquerorNation: nextNations[playerNationId],
       isDefensiveWar: isDefensivePeaceWinner(war, playerNationId),
+      coalitionAeThreshold: realisticMods.coalitionAeThreshold,
     });
     if (aeCalc.adjustedGain > 0 && nextNations[playerNationId]) {
       nextNations[playerNationId] = {
@@ -387,6 +402,7 @@ export function resolvePeaceDealDomain(params: {
       demandVassal: true,
       conquerorNation: nextNations[playerNationId],
       isDefensiveWar: isDefensivePeaceWinner(war, playerNationId),
+      coalitionAeThreshold: realisticMods.coalitionAeThreshold,
     });
     if (aeCalc.adjustedGain > 0 && nextNations[playerNationId]) {
       nextNations[playerNationId] = {
@@ -478,6 +494,7 @@ export function resolvePeaceDealDomain(params: {
     gameMode,
     newsEvents: nextNews,
     playerNationId,
+    coalitionAeThreshold: realisticMods.coalitionAeThreshold,
   });
 
   const nonCoreAnnexedIds = Array.from(annexedSet).filter((id) => {

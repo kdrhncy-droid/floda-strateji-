@@ -6,6 +6,7 @@ import { computeTechAdvantageModifiers } from '../researchAndAdvantagesEngine';
 import { addUnitCompositions } from '../core/unitHelpers';
 import { advanceDailyExplorationAndColonization } from '../colonizationEngine';
 import { computeCivilianConstructionSpeedMult } from '../industrialEquipmentEngine';
+import { computeNationFocusModifiers } from '../nationalFocusEngine';
 import type { UnitComposition } from '../../types/game';
 import type { TickContext } from './tickContext';
 
@@ -155,7 +156,12 @@ export function runDailyProvinceQueuesPhase(ctx: TickContext): void {
       // Strict sequential FIFO queue: only head item [0] advances each day; queued items [1..n] wait in order.
       let civSpeedMult = civConstructionSpeedCache.get(t.ownerId);
       if (civSpeedMult === undefined) {
-        civSpeedMult = computeCivilianConstructionSpeedMult(ownerNation?.militaryFactoryShare);
+        civSpeedMult = Number(
+          (
+            computeCivilianConstructionSpeedMult(ownerNation?.militaryFactoryShare) *
+            computeNationFocusModifiers(ownerNation, ctx.gameMode).constructionSpeedMult
+          ).toFixed(2)
+        );
         civConstructionSpeedCache.set(t.ownerId, civSpeedMult);
       }
       const [activeItem, ...waitingQueue] = t.constructionQueue;

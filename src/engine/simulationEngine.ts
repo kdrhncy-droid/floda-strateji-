@@ -43,6 +43,7 @@ import {
 } from "./straitsAndTradeEngine";
 import { getRulerModifiers } from "./dynastyAndSuccessionEngine";
 import { computeOverlordVassalLedger } from "./vassalGovernanceEngine";
+import { computeNationFocusModifiers } from "./nationalFocusEngine";
 import {
   adjustAggressiveExpansionGain,
   adjustOccupiedUnrestDrift,
@@ -636,6 +637,7 @@ export function calculateNationEconomy(
   const rulerMods = getRulerModifiers(nation);
   const advMods = computeTechAdvantageModifiers(nation);
   const legMods = computeCivilizationLegacyModifiers(nation);
+  const focusMods = computeNationFocusModifiers(nation, gameMode);
   const legacyBreakdown = computeNationLegacyBreakdown(nation, allHeldTerritories);
   const diffProfile = getCampaignDifficultyProfile(options?.campaignDifficulty);
   const effectiveTick = options?.tick ?? 0;
@@ -675,6 +677,7 @@ export function calculateNationEconomy(
       taxTechMult *
       legMods.taxMult *
       advMods.taxProductionMult *
+      focusMods.taxMult *
       difficultyIncomeMult *
       warEconomyDrag
   );
@@ -709,6 +712,7 @@ export function calculateNationEconomy(
       prodMult *
       legMods.productionMult *
       advMods.taxProductionMult *
+      focusMods.productionMult *
       difficultyIncomeMult *
       warEconomyDrag *
       energyProfile.productionMultiplier *
@@ -757,7 +761,7 @@ export function calculateNationEconomy(
   if (unlockedTechs.includes('eco_8b')) tradeMult += 0.25;
   if (unlockedTechs.includes('eco_9b')) tradeMult += 0.25;
   if (enactedReforms.includes('ref_free_trade_zones')) tradeMult += 0.2;
-  tradeMult *= legMods.tradeMult;
+  tradeMult *= legMods.tradeMult * focusMods.tradeMult;
 
   const embargoResistance = unlockedTechs.includes('sci_2') ? 0.5 : 1.0;
   const embargoFactor = Math.max(
@@ -846,7 +850,7 @@ export function calculateNationEconomy(
     upkeepPerThousand *= 0.82;
   }
   const extAdv = computeExtendedTechAdvantageBonuses(nation);
-  upkeepPerThousand *= legMods.armyUpkeepMult * extAdv.armyUpkeepMult;
+  upkeepPerThousand *= legMods.armyUpkeepMult * extAdv.armyUpkeepMult * focusMods.armyUpkeepMult;
 
   const nationalSupply = computeNationalSupplyCapacity({
     nation,
@@ -910,7 +914,7 @@ export function calculateNationEconomy(
     isPlayer: isPlayerNation,
   });
   const dailyResearch = Number(
-    (researchProfile.dailyResearch * energyProfile.researchMultiplier).toFixed(2)
+    (researchProfile.dailyResearch * energyProfile.researchMultiplier * focusMods.researchMult).toFixed(2)
   );
 
   // totalPopulation is stored in thousands (e.g. 86,500 = 86.5M). Use `effectiveManpowerPop` (scaled by assimilation & empireScale!)
@@ -1054,7 +1058,8 @@ export function computeNationManpowerCap(
     totalGranaries * 6_000 + totalManpowerInvested * 3_000 + popCapBonus + advAcadCap;
   const advMods = computeTechAdvantageModifiers(nation);
   const legMods = computeCivilizationLegacyModifiers(nation);
-  return Math.max(50_000, Math.round(rawCap * techBonus * advMods.manpowerCapMult * legMods.manpowerCapMult));
+  const focusMods = computeNationFocusModifiers(nation);
+  return Math.max(50_000, Math.round(rawCap * techBonus * advMods.manpowerCapMult * legMods.manpowerCapMult * focusMods.manpowerCapMult));
 }
 
 export interface NationRegimentStats {
@@ -1132,36 +1137,14 @@ export function computeNationRegimentStats(
     popCapBonus;
   const advMods = computeTechAdvantageModifiers(nation);
   const legMods = computeCivilizationLegacyModifiers(nation);
-  const manpowerCap = Math.max(
-    50_000,
-    Math.round(
-      rawMpCap * techBonus * advMods.manpowerCapMult * legMods.manpowerCapMult
-    )
-  );
+  const focusMods = computeNationFocusModifiers(nation);
+  const scaledMpCap = rawMpCap * techBonus * advMods.manpowerCapMult * legMods.manpowerCapMult * focusMods.manpowerCapMult;
+  const manpowerCap = Math.max(50_000, Math.round(scaledMpCap));
   const activeManpower = Math.max(0, Math.round(nation.manpower || 0));
-
-  // 1. Owned Territory Count contribution (+2,200 troops / 2.2 regiments per effective owned province)
   const territoryTroops = Math.round(effectiveOwnedCount * 2_200);
-
-  // 2. Population contribution (scales with province population + demographic density, capped for balance)
-  const populationTroops = Math.min(
-    85_000,
-    Math.round(
-      effectivePopulation * 0.45 + Math.sqrt(Math.max(0, effectivePopulation)) * 75
-    )
-  );
-
-  // 3. Manpower & Manpower Capacity contribution (active manpower pool + national manpower capacity)
-  const effectiveMpBase = Math.max(
-    12_000,
-    Math.min(
-      manpowerCap,
-      rawMpCap * techBonus * advMods.manpowerCapMult * legMods.manpowerCapMult
-    )
-  );
-  const manpowerTroops = Math.round(
-    effectiveMpBase * 0.35 + Math.min(manpowerCap, activeManpower) * 0.22
-  );
+  const populationTroops = Math.min(85_000, Math.round(effectivePopulation * 0.45 + Math.sqrt(Math.max(0, effectivePopulation)) * 75));
+  const effectiveMpBase = Math.max(12_000, Math.min(manpowerCap, scaledMpCap));
+  const manpowerTroops = Math.round(effectiveMpBase * 0.35 + Math.min(manpowerCap, activeManpower) * 0.22);
 
   // 4. National Command HQ & Military/Logistics Infrastructure contribution
   const baseHqTroops = ownedTerritoryCount > 0 ? 6_000 : 3_000;

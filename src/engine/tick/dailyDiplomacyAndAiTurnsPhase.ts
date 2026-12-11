@@ -276,6 +276,7 @@ export function runDailyDiplomacyAndAiTurnsPhase(ctx: TickContext): void {
       wars: ctx.nextWars,
       movements: ctx.nextMovements,
       aiAggressiveness: settings.aiAggressiveness,
+      campaignDifficulty: ctx.campaignDifficulty,
       worldSeed: input.worldSeed,
       warJustifications: ctx.nextWarJustifications,
       hasActiveIncomingOffer: ctx.nextIncomingOffers.length >= 6,

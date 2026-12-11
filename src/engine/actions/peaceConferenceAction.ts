@@ -2,12 +2,14 @@ import {
   ActiveBattle,
   ActiveWar,
   ArmyMovement,
+  CampaignDifficulty,
   DiplomaticRelation,
   GameModeId,
   Nation,
   Territory,
   WorldNewsEvent,
 } from '../../types/game';
+import { AiAggressivenessLevel } from '../gameSettings';
 import { DomainActionPatch } from './diplomacyActionHelpers';
 import {
   calculateWarPeaceBudget,
@@ -33,6 +35,8 @@ export function resolvePeaceConferenceDomain(params: {
   battles?: ActiveBattle[];
   movements?: ArmyMovement[];
   newsEvents: WorldNewsEvent[];
+  campaignDifficulty?: CampaignDifficulty;
+  aiAggressiveness?: AiAggressivenessLevel;
 }): DomainActionPatch {
   const {
     request,
@@ -46,6 +50,8 @@ export function resolvePeaceConferenceDomain(params: {
     battles,
     movements,
     newsEvents,
+    campaignDifficulty,
+    aiAggressiveness,
   } = params;
 
   const war = wars.find((w) => w.id === request.warId);
@@ -120,6 +126,8 @@ export function resolvePeaceConferenceDomain(params: {
     playerSideIds,
     enemySideIds,
     effectivePeaceScore,
+    campaignDifficulty,
+    aiAggressiveness,
   };
 
   if (

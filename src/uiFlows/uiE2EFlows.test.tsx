@@ -3507,3 +3507,154 @@ test('E2E UI Flow 19: New Game Step 3 Harita/Liste toggle with search highlighti
   await cbModal.unmount();
 });
 
+test('E2E UI Flow: 2026 leader portraits match gender/region without baked-in frames & AoH3 diplomatic modal never truncates message or ruler names', async () => {
+  ensureHappyDomInstalled();
+  const { useGameStore } = await import('../store/useGameStore');
+  const { getRulerPortraitAsset } = await import(
+    '../components/common/rulerPortraitArtwork'
+  );
+  const { AoH3TopLeftFlagNotifications } = await import(
+    '../components/hud/AoH3TopLeftFlagNotifications'
+  );
+
+  // 1. Check 2026 gender & region portrait routing
+  useGameStore.getState().selectScenarioMode('STANDARD_2026');
+  useGameStore.getState().selectPlayerNation('792');
+  useGameStore.getState().startNewGame();
+  const s = useGameStore.getState();
+
+  const turPortrait = getRulerPortraitAsset({
+    nationId: '792',
+    rulerName: s.nations['792']?.ruler?.name,
+    primaryCulture: s.nations['792']?.primaryCulture,
+    stateReligion: s.nations['792']?.stateReligion,
+    ideology: s.nations['792']?.ideology,
+    gameMode: 'STANDARD_2026',
+  });
+  assert.equal(turPortrait?.id, 'MODERN_MIDEAST_TURK');
+
+  const xiPortrait = getRulerPortraitAsset({
+    nationId: '156',
+    rulerName: 'Şi Cinping',
+    primaryCulture: 'SINIC_HAN',
+    gameMode: 'STANDARD_2026',
+  });
+  assert.equal(xiPortrait?.id, 'MODERN_EAST_ASIA_MALE');
+
+  const sanaePortrait = getRulerPortraitAsset({
+    nationId: '392',
+    rulerName: 'Sanae Takaichi',
+    primaryCulture: 'JAPANESE_YAMATO',
+    gameMode: 'STANDARD_2026',
+  });
+  assert.equal(sanaePortrait?.id, 'MODERN_EAST_ASIA');
+
+  const meloniPortrait = getRulerPortraitAsset({
+    nationId: '380',
+    rulerName: 'Giorgia Meloni',
+    primaryCulture: 'ROMANCE_LATIN',
+    gameMode: 'STANDARD_2026',
+  });
+  assert.equal(meloniPortrait?.id, 'MODERN_EUROPE_FEMALE');
+
+  const sanduPortrait = getRulerPortraitAsset({
+    nationId: '498',
+    rulerName: 'Maia Sandu',
+    primaryCulture: 'SLAVIC_EAST_SOUTH',
+    gameMode: 'STANDARD_2026',
+  });
+  assert.equal(sanduPortrait?.id, 'MODERN_EUROPE_FEMALE');
+
+  const sheinbaumPortrait = getRulerPortraitAsset({
+    nationId: '484',
+    rulerName: 'Claudia Sheinbaum',
+    gameMode: 'STANDARD_2026',
+  });
+  assert.equal(sheinbaumPortrait?.id, 'MODERN_EUROPE_FEMALE');
+
+  const radevPortrait = getRulerPortraitAsset({
+    nationId: '100',
+    rulerName: 'Rumen Radev',
+    primaryCulture: 'SLAVIC_EAST_SOUTH',
+    gameMode: 'STANDARD_2026',
+  });
+  assert.equal(radevPortrait?.id, 'MODERN_SLAVIC_EURASIA');
+  assert.ok(
+    !String(radevPortrait?.src).includes('modern_leader_slavic_eurasia_1796839785453'),
+    'Old framed Slavic JPG must be replaced by borderless portrait'
+  );
+
+  // 2. Render AoH3TopLeftFlagNotifications with Bulgaristan gift offer -> open modal -> verify full unwrapped message and ruler names
+  const giftMsg =
+    'Bulgaristan, askeri gücünüze hürmeten barışı korumak için 289 Altın iyi niyet hediyesi sunuyor.';
+  const view = await mountComponent(
+    React.createElement(AoH3TopLeftFlagNotifications, {
+      open: true,
+      hasActiveWar: false,
+      summary: {
+        totalCount: 1,
+        urgentCount: 0,
+        hasUrgent: false,
+        items: [
+          {
+            id: 'offer:test_gift_bgr',
+            kind: 'DIPLOMATIC_OFFER',
+            category: 'DIPLOMACY',
+            title: 'İyi Niyet Hediyesi Teklifi: Bulgaristan',
+            subtitle: giftMsg,
+            flagNationId: '100',
+            urgent: false,
+            offer: {
+              id: 'test_gift_bgr',
+              fromNationId: '100',
+              kind: 'TRIBUTE_GIFT',
+              message: giftMsg,
+              goldGift: 289,
+              createdTick: s.tick,
+              expiresTick: s.tick + 12,
+            },
+          },
+        ],
+      },
+      playerNation: s.nations['792'],
+      playerNationId: '792',
+      nations: s.nations,
+      territories: s.territories,
+      relations: s.relations,
+      gameMode: 'STANDARD_2026',
+      tick: s.tick,
+      onRespondOffer: () => {},
+      onDismissIncident: () => {},
+      onDismissEnemyWarJustification: () => {},
+      onInspectNation: () => {},
+      onOpenCasusBelliChoice: () => {},
+    })
+  );
+
+  const flagBtn = view.container.querySelector(
+    '[data-testid="aoh3-flag-notif-offer:test_gift_bgr"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(flagBtn, 'Bulgaristan flag notification button must render');
+  await act(async () => {
+    flagBtn!.click();
+  });
+
+  const modal = view.container.querySelector('[data-testid="aoh3-diplomatic-flag-modal"]');
+  assert.ok(modal, 'Diplomatic flag modal must open on click');
+  const msgEl = view.container.querySelector('[data-testid="aoh3-diplomatic-modal-message"]');
+  assert.ok(msgEl, 'Full-width readable message element must exist');
+  assert.equal(msgEl!.textContent?.trim(), giftMsg);
+  assert.equal(msgEl!.className.includes('line-clamp-3'), false);
+  assert.ok(
+    modal!.textContent?.includes('Recep Tayyip Erdoğan'),
+    'Player ruler full name must appear without clamp truncation'
+  );
+  assert.ok(
+    modal!.textContent?.includes('Rumen Radev'),
+    'Sender ruler full name must appear'
+  );
+  assert.equal(modal!.innerHTML.includes('line-clamp-1'), false);
+  await view.unmount();
+});
+
+

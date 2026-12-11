@@ -19,6 +19,7 @@ import {
   ActiveWar,
   AiPersonality,
   BuildingType,
+  CampaignDifficulty,
   CivilizationLegacyId,
   DiplomaticRelation,
   GameModeId,
@@ -83,6 +84,7 @@ export function evaluateAiTechAndModernization(params: {
   wars: ActiveWar[];
   gameMode: GameModeId;
   aiAggressiveness: AiAggressivenessLevel;
+  campaignDifficulty?: CampaignDifficulty;
   actorPersonality: AiPersonality;
   tick?: number;
 }): {
@@ -95,6 +97,7 @@ export function evaluateAiTechAndModernization(params: {
     wars,
     gameMode,
     aiAggressiveness,
+    campaignDifficulty,
     actorPersonality,
     tick = 0,
   } = params;
@@ -103,7 +106,11 @@ export function evaluateAiTechAndModernization(params: {
   let updatedNations: Record<string, Nation> | undefined;
   const personalityMeta = AI_PERSONALITY_META[actorPersonality];
   const isMasterAiDifficulty =
-    aiAggressiveness === 'AGGRESSIVE' || aiAggressiveness === 'CHAOS' || aiAggressiveness === 'REALISTIC';
+    aiAggressiveness === 'AGGRESSIVE' ||
+    aiAggressiveness === 'CHAOS' ||
+    aiAggressiveness === 'REALISTIC' ||
+    campaignDifficulty === 'REALISTIC' ||
+    campaignDifficulty === 'LEGENDARY';
 
   if (
     isMasterAiDifficulty &&
@@ -350,6 +357,7 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
   stepIndex: number;
   gameMode: GameModeId;
   aiAggressiveness: AiAggressivenessLevel;
+  campaignDifficulty?: CampaignDifficulty;
   actorPersonality: AiPersonality;
   actorInAnyWar: boolean;
   precomputedBlockadedIds?: Set<string>;
@@ -371,6 +379,7 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
     stepIndex,
     gameMode: _gameMode,
     aiAggressiveness,
+    campaignDifficulty,
     actorPersonality,
     actorInAnyWar,
     precomputedBlockadedIds,
@@ -386,10 +395,14 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
   const buildTerrResult = () =>
     hasTerrChanges ? (territoryPatchOnly ? terrPatch : { ...territories, ...terrPatch }) : undefined;
   const isMasterAiDifficulty =
-    aiAggressiveness === 'AGGRESSIVE' || aiAggressiveness === 'CHAOS' || aiAggressiveness === 'REALISTIC';
+    aiAggressiveness === 'AGGRESSIVE' ||
+    aiAggressiveness === 'CHAOS' ||
+    aiAggressiveness === 'REALISTIC' ||
+    campaignDifficulty === 'REALISTIC' ||
+    campaignDifficulty === 'LEGENDARY';
 
   const highUnrestProv = ownedProvinces
-    .filter((p) => p.unrest >= 55 || p.coreOwnerId !== actorId)
+    .filter((p) => p.unrest >= 55 || (p.coreOwnerId !== actorId && !p.isAssimilating))
     .sort((a, b) => b.unrest - a.unrest)[0];
 
   if (
@@ -397,10 +410,13 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
     highUnrestProv.unrest >= 55 &&
     actorNation.treasury >= 550
   ) {
-    actorNation = { ...actorNation, treasury: actorNation.treasury - 350 };
+    actorNation = { ...actorNation, treasury: actorNation.treasury - 220 };
     updatedNations = { ...(updatedNations || nations), [actorId]: actorNation };
-    recordTerr({ ...highUnrestProv, coreOwnerId: actorId, unrest: Math.max(5, highUnrestProv.unrest - 26) });
-    return { actorNation, updatedNations, updatedTerritories: buildTerrResult() };
+    recordTerr({
+      ...highUnrestProv,
+      unrest: Math.max(10, highUnrestProv.unrest - 22),
+      ...(highUnrestProv.coreOwnerId !== actorId ? { isAssimilating: true } : {}),
+    });
   }
 
   const borderProvinces = ownedProvinces.filter((p) =>
@@ -1041,6 +1057,8 @@ export function evaluateAiBorderOffensiveOrBuildup(params: {
   nextTick: number;
   actorPersonality: AiPersonality;
   actorInAnyWar: boolean;
+  aiAggressiveness?: AiAggressivenessLevel;
+  campaignDifficulty?: CampaignDifficulty;
   territoryPatchOnly?: boolean;
 }): AiTurnResult | null {
   const {
@@ -1056,9 +1074,12 @@ export function evaluateAiBorderOffensiveOrBuildup(params: {
     nextTick,
     actorPersonality,
     actorInAnyWar,
+    aiAggressiveness,
+    campaignDifficulty,
     territoryPatchOnly = false,
   } = params;
   const personalityMeta = AI_PERSONALITY_META[actorPersonality];
+  const isRealisticAi = campaignDifficulty === 'REALISTIC' || aiAggressiveness === 'REALISTIC';
 
   // The dedicated daily wartime controller handles siege relief first. The
   // strategic AI must not issue an independent offensive while home is besieged.
@@ -1095,10 +1116,15 @@ export function evaluateAiBorderOffensiveOrBuildup(params: {
 
     const viableTarget = enemyCandidates.find((enemyTerr) => {
       const dispatchable = Math.round(currentProv.garrison * 0.65);
-      const terrainPenalty =
-        enemyTerr.terrain === 'DAGLIK' || (enemyTerr.buildings.fortress || 0) >= 2
-          ? 1.12
-          : 0.88;
+      const isHardTarget =
+        enemyTerr.terrain === 'DAGLIK' || (enemyTerr.buildings.fortress || 0) >= 2;
+      const terrainPenalty = isHardTarget
+        ? isRealisticAi
+          ? 1.18
+          : 1.12
+        : isRealisticAi
+        ? 1.04
+        : 0.88;
       return (
         dispatchable >= Math.max(1800, enemyTerr.garrison * terrainPenalty)
       );

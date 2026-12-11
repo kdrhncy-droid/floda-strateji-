@@ -6,6 +6,7 @@ import type {
   UnitComposition,
   UnitType,
 } from '../types/game';
+import { computeNationFocusModifiers } from './nationalFocusEngine';
 
 export const DEFAULT_MILITARY_FACTORY_SHARE = 35;
 
@@ -14,6 +15,8 @@ export type EquipmentReadinessStatus = 'SURPLUS' | 'ADEQUATE' | 'LOW' | 'CRITICA
 export interface EquipmentLabels {
   lightLabel: string;
   heavyLabel: string;
+  lightShort: string;
+  heavyShort: string;
   civilianLabel: string;
   militaryLabel: string;
 }
@@ -89,6 +92,8 @@ export function getEquipmentLabelsForMode(
     return {
       lightLabel: 'Tüfek & Zırh Teçhizatı',
       heavyLabel: 'Topçu & Kuşatma Teçhizatı',
+      lightShort: 'Tüfek',
+      heavyShort: 'Topçu',
       civilianLabel: 'Sivil İmalat',
       militaryLabel: 'Cebehane & Tophane',
     };
@@ -97,6 +102,8 @@ export function getEquipmentLabelsForMode(
     return {
       lightLabel: 'Piyade Tüfeği & Mühimmat',
       heavyLabel: 'Sahra Topu & Ağır Silah',
+      lightShort: 'Tüfek',
+      heavyShort: 'Topçu',
       civilianLabel: 'Sivil Sanayi',
       militaryLabel: 'Askerî Sanayi',
     };
@@ -104,6 +111,8 @@ export function getEquipmentLabelsForMode(
   return {
     lightLabel: 'Hafif Piyade Teçhizatı',
     heavyLabel: 'Ağır Zırhlı & Hava Teçhizatı',
+    lightShort: 'Hafif',
+    heavyShort: 'Ağır',
     civilianLabel: 'Sivil Sanayi',
     militaryLabel: 'Askerî Sanayi',
   };
@@ -314,6 +323,7 @@ export function computeNationIndustrialEquipmentProfile(params: {
     | 'militaryFactoryShare'
     | 'equipmentLight'
     | 'equipmentHeavy'
+    | 'completedFocusIds'
   > | null | undefined;
   territories: Record<string, Territory> | Territory[];
   wars?: ActiveWar[];
@@ -438,7 +448,7 @@ export function computeNationIndustrialEquipmentProfile(params: {
 
   const rawIndustrialBase =
     3.5 +
-    effectiveProvs * 0.28 +
+    effectiveProvs * 0.32 +
     factoryLevels * 2.0 +
     industrialComplexLevels * 4.5 +
     econInv * 0.9;
@@ -453,31 +463,40 @@ export function computeNationIndustrialEquipmentProfile(params: {
     (totalIndustrialCapacity * milShare + dedicatedArmoryCap * safeEnergyMult).toFixed(1)
   );
 
+  const focusMods = computeNationFocusModifiers(nation);
+
   // Civilian Industry tradeoffs: construction speed & domestic production efficiency
-  const constructionSpeedMult = computeCivilianConstructionSpeedMult(militaryFactoryShare);
+  const constructionSpeedMult = Number(
+    (computeCivilianConstructionSpeedMult(militaryFactoryShare) * focusMods.constructionSpeedMult).toFixed(2)
+  );
   const civilianIncomeMult = computeCivilianIncomeMult(militaryFactoryShare);
 
   // Military Industry daily output
+  const effectiveMilProdMult = techProdMult * focusMods.militaryProdMult;
   const dailyLightProduction = Number(
-    ((militaryCapacity * 4.4 + factoryLevels * milShare * 1.6) * techProdMult).toFixed(1)
+    ((militaryCapacity * 4.4 + factoryLevels * milShare * 1.6) * effectiveMilProdMult).toFixed(1)
   );
   const dailyHeavyProduction = Number(
     (
-      (militaryCapacity * 1.45 +
+      (militaryCapacity * 1.5 +
         artilleryFoundryLevels * 3.0 +
         industrialComplexLevels * milShare * 2.2) *
-      techProdMult
+      effectiveMilProdMult
     ).toFixed(1)
   );
 
-  // Daily active army equipment wear (light in peace, significant during war)
-  const troopsK = totalTroops / 1000;
-  const heavyK = heavyTroops / 1000;
+  // Daily active army equipment wear (soft-scaled above 150K so late-game superpowers stay playable)
+  const rawTroopsK = totalTroops / 1000;
+  const effectiveTroopsK =
+    rawTroopsK <= 150 ? rawTroopsK : 150 + (rawTroopsK - 150) * 0.65;
+  const rawHeavyK = heavyTroops / 1000;
+  const effectiveHeavyK =
+    rawHeavyK <= 60 ? rawHeavyK : 60 + (rawHeavyK - 60) * 0.65;
   const dailyLightUpkeep = Number(
-    (troopsK * (isAtWar ? 0.55 : 0.12)).toFixed(1)
+    (effectiveTroopsK * (isAtWar ? 0.52 : 0.11)).toFixed(1)
   );
   const dailyHeavyUpkeep = Number(
-    ((heavyK * (isAtWar ? 0.42 : 0.08)) + troopsK * (isAtWar ? 0.06 : 0.01)).toFixed(1)
+    ((effectiveHeavyK * (isAtWar ? 0.4 : 0.08)) + effectiveTroopsK * (isAtWar ? 0.055 : 0.01)).toFixed(1)
   );
 
   const netDailyLight = Number((dailyLightProduction - dailyLightUpkeep).toFixed(1));

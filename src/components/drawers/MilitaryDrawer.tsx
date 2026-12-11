@@ -26,10 +26,11 @@ import { ForcesFrontSection } from "./military/ForcesFrontSection";
 import { RecruitMercenarySection } from "./military/RecruitMercenarySection";
 import { CommandersSection } from "./military/CommandersSection";
 import { NavalDockyardSection } from "./military/NavalDockyardSection";
+import { MilitaryIndustryEquipmentSection } from "./military/MilitaryIndustryEquipmentSection";
 import { computeNationNavalUpkeep } from "../../engine/navalFleetEngine";
 import { computeNationIndustrialEquipmentProfile } from "../../engine/industrialEquipmentEngine";
 
-type MilitaryTab = "TREE" | "FORCES" | "RECRUIT" | "NAVY" | "COMMANDERS";
+type MilitaryTab = "RECRUIT" | "INDUSTRY" | "FORCES" | "TREE" | "NAVY" | "COMMANDERS";
 
 export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
   onSetActiveTab,
@@ -69,11 +70,21 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
   onSetAiCommanderStance,
   onSetAiCommanderScope,
   onOpenPlayerInvestments,
+  onUpdateMilitaryFactoryShare,
+  requestedMilitaryTab,
   onClose,
   tick = 0,
   gameMode = "EMPIRES_1440",
 }) => {
-  const [militaryTab, setMilitaryTab] = useState<MilitaryTab>("RECRUIT");
+  const [militaryTab, setMilitaryTab] = useState<MilitaryTab>(
+    requestedMilitaryTab?.tab ?? "RECRUIT"
+  );
+
+  useEffect(() => {
+    if (requestedMilitaryTab?.tab) {
+      setMilitaryTab(requestedMilitaryTab.tab);
+    }
+  }, [requestedMilitaryTab?.seq, requestedMilitaryTab?.tab]);
 
   const ownedProvinces = useMemo(
     () =>
@@ -273,6 +284,14 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           ).toFixed(0)}B`,
           icon: "sword" as AoH3GlyphName,
         }
+      : militaryTab === "INDUSTRY"
+      ? {
+          artKey: "FORTRESS" as const,
+          branch: "MILITARY" as const,
+          title: "Askerî Sanayi & Teçhizat Depoları",
+          subtitle: `Hazırlık %${equipmentProfile.readinessPct} · Sivil %${equipmentProfile.civilianFactoryShare} / Askerî %${equipmentProfile.militaryFactoryShare}`,
+          icon: "hammer" as AoH3GlyphName,
+        }
       : militaryTab === "NAVY"
       ? {
           artKey: "FORTRESS" as const,
@@ -316,47 +335,22 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
 
       </div>
 
-      {/* 5-Tab Switcher: Ağaç · Ordular · Ordu Bas · Donanma · Paşalar */}
+      {/* 6-Tab Switcher: Asker Al · Teçhizat · Ordular · Ağaç · Deniz · Paşalar */}
       <div className="landscape-left-sticky-tabs flex flex-col gap-1.5 pb-1.5 border-b border-[#caa15a]/25">
         <div
           role="tablist"
           aria-label="Askerî Komuta Sekmeleri"
-          className="grid grid-cols-5 gap-1 bg-[#120e0a] p-1 rounded-xl border border-[#caa15a]/30 w-full"
+          className="grid grid-cols-6 gap-0.5 bg-[#120e0a] p-1 rounded-xl border border-[#caa15a]/30 w-full"
         >
           {[
-            {
-              id: "TREE" as const,
-              label: "Ağaç",
-              icon: "science" as AoH3GlyphName,
-              testId: "mil-tab-tree",
-            },
-            {
-              id: "FORCES" as const,
-              label: `Ordular`,
-              icon: "shield" as AoH3GlyphName,
-              testId: "mil-tab-forces",
-            },
-            {
-              id: "RECRUIT" as const,
-              label: "Asker Al",
-              icon: "sword" as AoH3GlyphName,
-              testId: "mil-tab-recruit",
-            },
-            {
-              id: "NAVY" as const,
-              label: "Deniz",
-              icon: "anchor" as AoH3GlyphName,
-              testId: "mil-tab-navy",
-            },
+            { id: "RECRUIT" as const, label: "Asker Al", icon: "sword" as AoH3GlyphName, testId: "mil-tab-recruit" },
+            { id: "INDUSTRY" as const, label: "Teçhizat", icon: "hammer" as AoH3GlyphName, testId: "mil-tab-industry" },
+            { id: "FORCES" as const, label: "Ordular", icon: "shield" as AoH3GlyphName, testId: "mil-tab-forces" },
+            { id: "TREE" as const, label: "Ağaç", icon: "science" as AoH3GlyphName, testId: "mil-tab-tree" },
+            { id: "NAVY" as const, label: "Deniz", icon: "anchor" as AoH3GlyphName, testId: "mil-tab-navy" },
             {
               id: "COMMANDERS" as const,
-              label:
-                gameMode === "EMPIRES_1440" ||
-                gameMode === "EMPIRES_1512" ||
-                gameMode === "EMPIRES_1683" ||
-                gameMode === "SICK_MAN_1876"
-                  ? "Paşalar"
-                  : "Subay",
+              label: gameMode === "EMPIRES_1440" || gameMode === "EMPIRES_1512" || gameMode === "EMPIRES_1683" || gameMode === "SICK_MAN_1876" ? "Paşalar" : "Subay",
               icon: "crown" as AoH3GlyphName,
               testId: "mil-tab-commanders",
             },
@@ -367,26 +361,25 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
               role="tab"
               aria-selected={militaryTab === t.id}
               data-testid={t.testId}
-              onClick={() => {
-                sound.playClick();
-                setMilitaryTab(t.id);
-              }}
-              className={`min-h-[34px] px-1 py-1 rounded-lg text-[10.5px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap truncate cursor-pointer ${
+              onClick={() => { sound.playClick(); setMilitaryTab(t.id); }}
+              className={`min-h-[34px] px-1 py-1 rounded-lg text-[10px] font-bold flex items-center justify-center gap-0.5 transition-colors whitespace-nowrap truncate cursor-pointer ${
                 militaryTab === t.id
                   ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14100c] shadow"
                   : "text-[#d8cbb5] hover:text-[#faf3e3]"
               }`}
             >
-              <AoH3GlyphSvg name={t.icon} className="w-3 h-3 shrink-0 hidden sm:block" />
+              <AoH3GlyphSvg name={t.icon} className="w-3 h-3 shrink-0 hidden lg:block" />
               <span className="truncate">{t.label}</span>
             </button>
           ))}
         </div>
 
-        {/* Inline National Manpower & Army Strip (hidden on short landscape inside RECRUIT where RecruitMercenarySection already displays it) */}
+        {/* Inline National Manpower & Army Strip (hidden on short landscape inside RECRUIT/INDUSTRY where panels already show telemetry) */}
         <div
           className={`flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10.5px] font-mono-num text-[#c5b79e] px-0.5 ${
-            militaryTab === "RECRUIT" ? "[@media(max-height:540px)]:hidden" : ""
+            militaryTab === "RECRUIT" || militaryTab === "INDUSTRY"
+              ? "[@media(max-height:540px)]:hidden"
+              : ""
           }`}
         >
           <span className="inline-flex items-center gap-1">
@@ -452,11 +445,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           <button
             type="button"
             data-testid="military-strip-equipment"
-            onClick={() => {
-              if (!onSetActiveTab) return;
-              sound.playClick();
-              onSetActiveTab("ECONOMY");
-            }}
+            onClick={() => { sound.playClick(); setMilitaryTab("INDUSTRY"); }}
             title={`Hafif Teçhizat: ${equipmentProfile.currentLight.toLocaleString("tr-TR")} (${equipmentProfile.netDailyLight >= 0 ? "+" : ""}${equipmentProfile.netDailyLight}/g) · Ağır Teçhizat: ${equipmentProfile.currentHeavy.toLocaleString("tr-TR")} (${equipmentProfile.netDailyHeavy >= 0 ? "+" : ""}${equipmentProfile.netDailyHeavy}/g) · Savaş Gücü: ${equipmentBonusPct >= 0 ? "+" : ""}%${equipmentBonusPct}`}
             className="inline-flex items-center gap-1 hover:underline cursor-pointer"
           >
@@ -559,28 +548,30 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
         />
       )}
 
+      {militaryTab === "INDUSTRY" && (
+        <MilitaryIndustryEquipmentSection
+          playerNation={playerNation}
+          ownedProvinces={ownedProvinces}
+          wars={wars}
+          gameMode={gameMode}
+          energyProductionMult={playerEconomy.energyProfile?.productionMultiplier ?? 1.0}
+          profile={equipmentProfile}
+          onUpdateMilitaryFactoryShare={onUpdateMilitaryFactoryShare}
+          onOpenRecruitTab={() => setMilitaryTab("RECRUIT")}
+          onOpenConstruction={onSetActiveTab ? () => onSetActiveTab("CONSTRUCTION") : undefined}
+        />
+      )}
+
       {militaryTab === "RECRUIT" && (
         <RecruitMercenarySection
-          playerNation={playerNation}
-          playerEconomy={playerEconomy}
-          territories={territories}
-          nations={nations}
-          relations={relations}
-          wars={wars}
-          tick={tick}
-          gameMode={gameMode}
-          ownedProvinces={ownedProvinces}
-          activeRecruitCity={activeRecruitCity}
-          setRecruitCityId={setRecruitCityId}
-          modernizedTier={modernizedTier}
-          activeArmyGen={activeArmyGen}
-          capitalName={capitalDisplayName}
-          onOpenLogisticsInvestment={onOpenPlayerInvestments}
-          onSelectTerritory={onSelectTerritory}
-          onRecruitUnit={onRecruitUnit}
-          onBatchRecruitUnits={onBatchRecruitUnits}
-          onHireMercenary={onHireMercenary}
-          onHireForeignMercenary={onHireForeignMercenary}
+          playerNation={playerNation} playerEconomy={playerEconomy} territories={territories}
+          nations={nations} relations={relations} wars={wars} tick={tick} gameMode={gameMode}
+          ownedProvinces={ownedProvinces} activeRecruitCity={activeRecruitCity} setRecruitCityId={setRecruitCityId}
+          modernizedTier={modernizedTier} activeArmyGen={activeArmyGen} capitalName={capitalDisplayName}
+          equipmentProfile={equipmentProfile} onOpenIndustryTab={() => setMilitaryTab("INDUSTRY")}
+          onOpenLogisticsInvestment={onOpenPlayerInvestments} onSelectTerritory={onSelectTerritory}
+          onRecruitUnit={onRecruitUnit} onBatchRecruitUnits={onBatchRecruitUnits}
+          onHireMercenary={onHireMercenary} onHireForeignMercenary={onHireForeignMercenary}
           onModernizeNationalArmy={onModernizeNationalArmy}
         />
       )}

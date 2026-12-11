@@ -23,6 +23,8 @@ import type { GameStoreSlice, GameStoreState } from '../storeTypes';
 
 type StrategySystemsSliceKeys =
   | 'pendingStraitTransit'
+  | 'showFocusTreeModal'
+  | 'setShowFocusTreeModal'
   | 'relocateCapital'
   | 'setVassalPolicy'
   | 'pacifyVassal'
@@ -38,6 +40,8 @@ export const createStrategySystemsSlice: GameStoreSlice<
   Pick<GameStoreState, StrategySystemsSliceKeys>
 > = (set) => ({
   pendingStraitTransit: null,
+  showFocusTreeModal: false,
+  setShowFocusTreeModal: (open) => set({ showFocusTreeModal: open }),
   relocateCapital: (territoryId) =>
     set((s) => {
       const res = relocateCapitalDomain({

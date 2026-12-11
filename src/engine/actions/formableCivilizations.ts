@@ -44,14 +44,20 @@ export interface FormableCivilizationEvaluation {
  */
 export function listFormableCivilizationsFor(
   nationId: string,
-  _gameMode?: GameModeId
+  gameMode?: GameModeId
 ): FormableEmpireDefinition[] {
   if (!nationId) return [];
   // Türkiye's formables are intentionally focused on its own Ottoman eras, plus the
   // explicitly requested pan-Turkic Turan option; unrelated empire lists stay hidden.
   if (nationId === '792') {
+    const isModernRepublicanEra =
+      gameMode === 'STANDARD_2026' || gameMode === 'WW2_1934';
     return FORMABLE_CIVILIZATIONS.filter(
-      (civ) => civ.id === 'civ_turan_khaganate' || civ.id === 'civ_ottoman_empire' || civ.id.startsWith('civ_ottoman_')
+      (civ) =>
+        (civ.id === 'civ_turan_khaganate' ||
+          civ.id === 'civ_ottoman_empire' ||
+          civ.id.startsWith('civ_ottoman_')) &&
+        !(isModernRepublicanEra && civ.id === 'civ_ottoman_1920')
     );
   }
   return FORMABLE_CIVILIZATIONS.filter(
@@ -522,7 +528,18 @@ export function evaluateAiCivilizationFormation(params: {
     return { formed: false, actorNation, updatedNations: nations };
   }
 
+  const isModernRepublicanEra =
+    gameMode === 'STANDARD_2026' || gameMode === 'WW2_1934';
   for (const civ of eligible) {
+    // Modern/WW2 AI Türkiye should never auto-rename into historical Ottoman sub-era snapshots
+    if (
+      isModernRepublicanEra &&
+      actorId === '792' &&
+      civ.id.startsWith('civ_ottoman_') &&
+      civ.id !== 'civ_ottoman_empire'
+    ) {
+      continue;
+    }
     const minTreasury = Math.round((civ.goldCost || 0) * 1.2);
     if (actorNation.treasury < minTreasury) continue;
     if (

@@ -150,9 +150,13 @@ export const QuickOnboardingOverlay: React.FC<QuickOnboardingOverlayProps> = ({
 
   if (!visible || isInOnlineMatch) return null;
 
+  const hideInShortLandscapeWithDrawer =
+    activeTab !== 'NONE'
+      ? ' [@media(max-height:540px)_and_(orientation:landscape)]:hidden'
+      : '';
   const positionClass = isTopDocked
-    ? 'hud-onboarding-card is-top-docked fixed top-[108px] sm:top-[66px] [@media(max-height:540px)_and_(orientation:landscape)]:top-[52px] left-3 sm:left-4 z-30 w-[calc(100vw-1.5rem)] max-w-sm pointer-events-none'
-    : 'hud-onboarding-card fixed bottom-[114px] sm:bottom-[86px] inset-x-0 mx-auto z-30 w-[calc(100vw-1.5rem)] max-w-md pointer-events-none';
+    ? `hud-onboarding-card is-top-docked fixed top-[108px] sm:top-[66px] [@media(max-height:540px)_and_(orientation:landscape)]:top-[46px] left-3 sm:left-4 z-30 w-[calc(100vw-1.5rem)] max-w-sm [@media(max-height:540px)_and_(orientation:landscape)]:max-w-[340px] pointer-events-none${hideInShortLandscapeWithDrawer}`
+    : `hud-onboarding-card fixed bottom-[114px] sm:bottom-[86px] [@media(max-height:540px)_and_(orientation:landscape)]:bottom-auto [@media(max-height:540px)_and_(orientation:landscape)]:top-[46px] inset-x-0 mx-auto z-30 w-[calc(100vw-1.5rem)] max-w-md [@media(max-height:540px)_and_(orientation:landscape)]:max-w-[360px] pointer-events-none${hideInShortLandscapeWithDrawer}`;
 
   // Completion Celebration Banner
   if (tutorial.completionBannerVisible) {
