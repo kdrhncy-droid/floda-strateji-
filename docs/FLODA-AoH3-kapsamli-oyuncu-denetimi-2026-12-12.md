@@ -2,7 +2,7 @@
 
 **Tarih:** 12 Aralık 2026  
 **İncelenen FLODA sürümü:** 1.9.0  
-**Son kod commit’i:** `c18f3fb`
+**Son kod commit’i:** `aaa9849`
 **Hedef platform:** Android ve iPhone  
 **Hazırlayan:** Manus AI
 
@@ -348,7 +348,7 @@ Davetiye için en mantıklı çözüm, olay tetiklendiğinde varsayılan olarak 
 
 ## 12 Aralık 2026 son uygulama durumu
 
-Son uygulama paketi `aaa9849` commit’iyle GitHub `main` dalına gönderildi. Raporun son test düzeltmesi `c18f3fb` commit’iyle `main` dalına gönderildi. Paket, önceki savaş ve barış konferansı düzeltmelerini de içerir.
+Son uygulama paketi `aaa9849` commit’iyle GitHub `main` dalına gönderildi. Raporun son test düzeltmesi `ee58c13` commit’iyle `main` dalına gönderildi. Paket, önceki savaş ve barış konferansı düzeltmelerini de içerir.
 
 ### Tamamlanan düzeltmeler
 
