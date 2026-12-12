@@ -235,7 +235,7 @@ export const ProvinceModernOverviewCard: React.FC<
         >
           {/* 1. Garrison & Forces */}
           <div className="bg-[#1b1510] border border-[#caa15a]/25 rounded-xl p-2.5 min-w-0">
-            <div className="text-[10px] font-semibold text-[#a79880] flex items-center gap-1">
+            <div className="text-[10.5px] font-semibold text-[#c5b79e] flex items-center gap-1">
               <AoH3GlyphSvg name="users" className="w-3 h-3 text-[#e0b86e] shrink-0" />
               <span>Garnizon Gücü</span>
             </div>
@@ -250,9 +250,9 @@ export const ProvinceModernOverviewCard: React.FC<
                   : 'Asker Yok'
                 : 'Gizli (?)'}
             </div>
-            <div className="text-[9.5px] font-mono-num text-[#b8a990] mt-0.5 truncate">
+            <div className="text-[10px] font-mono-num text-[#c7b9a1] mt-0.5 truncate">
               {hasIntel && territory.garrison > 0
-                ? `${formatTroopsShort(infTroops)}P · ${formatTroopsShort(armTroops)}Z · ${formatTroopsShort(airTroops)}D`
+                ? `${formatTroopsShort(infTroops)} Piyade · ${formatTroopsShort(armTroops)} Zırh · ${formatTroopsShort(airTroops)} Top`
                 : hasIntel
                 ? 'Savunmasız şehir'
                 : 'Savaş sisi aktif'}
@@ -262,9 +262,9 @@ export const ProvinceModernOverviewCard: React.FC<
           {/* 2. Economy, Resource & Buildings */}
           <div
             className="bg-[#1b1510] border border-[#caa15a]/25 rounded-xl p-2.5 min-w-0"
-            title={`${resMeta.name} · Gelişim ${provDev.developmentScore}P · ${totalBuildings} Bina`}
+            title={`${resMeta.name} · Gelişim ${provDev.developmentScore} · ${totalBuildings} Yapı`}
           >
-            <div className="text-[10px] font-semibold text-[#a79880] flex items-center gap-1 min-w-0">
+            <div className="text-[10.5px] font-semibold text-[#c5b79e] flex items-center gap-1 min-w-0">
               <ResourceSvg
                 resource={territory.resource}
                 className="w-3 h-3 text-[#e0b86e] shrink-0"
@@ -272,49 +272,49 @@ export const ProvinceModernOverviewCard: React.FC<
               <span className="truncate">{resMeta.name}</span>
             </div>
             <div className="font-mono-num text-sm font-extrabold text-[#f0cb75] mt-0.5">
-              +{provDev.effectiveResourceValue} Altın/g
+              +{provDev.effectiveResourceValue} Altın/gün
             </div>
-            <div className="text-[9.5px] font-mono-num text-[#b8a990] mt-0.5 truncate">
-              ×{provDev.totalInvestmentMult} Verim · {provDev.developmentScore}P ({totalBuildings} yapı)
+            <div className="text-[10px] font-mono-num text-[#c7b9a1] mt-0.5 truncate">
+              ×{provDev.totalInvestmentMult} Verim · Gelişim {provDev.developmentScore} ({totalBuildings} yapı)
             </div>
           </div>
 
           {/* 3. Population & Monthly Growth */}
           <div className="bg-[#1b1510] border border-[#caa15a]/25 rounded-xl p-2.5 min-w-0">
-            <div className="text-[10px] font-semibold text-[#a79880] flex items-center gap-1">
+            <div className="text-[10.5px] font-semibold text-[#c5b79e] flex items-center gap-1">
               <AoH3GlyphSvg name="users" className="w-3 h-3 text-[#e0b86e] shrink-0" />
               <span>Şehir Nüfusu</span>
             </div>
             <div className="font-mono-num text-sm font-extrabold text-[#faf3e3] mt-0.5">
               {formatTroopsShort(territory.population || 0)}
             </div>
-            <div className="text-[9.5px] font-mono-num text-emerald-300 mt-0.5 truncate">
-              +{formatTroopsShort(dailyPopEstimate)}/ay (%{popGrowthAnnualPct})
+            <div className="text-[10px] font-mono-num text-emerald-300 mt-0.5 truncate">
+              +{formatTroopsShort(dailyPopEstimate)}/ay (+%{popGrowthAnnualPct})
             </div>
           </div>
 
           {/* 4. Tactical Terrain & Fortress Defense */}
           <div className="bg-[#1b1510] border border-[#caa15a]/25 rounded-xl p-2.5 min-w-0">
-            <div className="text-[10px] font-semibold text-[#a79880] flex items-center gap-1">
+            <div className="text-[10.5px] font-semibold text-[#c5b79e] flex items-center gap-1">
               <AoH3GlyphSvg name="fortress" className="w-3 h-3 text-[#e0b86e] shrink-0" />
-              <span>Tahkimat & Arazi</span>
+              <span>Tahkimat &amp; Arazi</span>
             </div>
             <div className="font-mono-num text-sm font-extrabold text-[#f3ead7] mt-0.5 flex items-center gap-1.5">
-              <span>Sav +%{tMeta.defenseBonusPct}</span>
-              <span className="text-[10px] font-semibold text-[#e0b86e]">
+              <span>Savunma +%{tMeta.defenseBonusPct}</span>
+              <span className="text-[10.5px] font-semibold text-[#e0b86e]">
                 Sur %{wallHp}
               </span>
             </div>
-            <div className="text-[9.5px] text-[#b8a990] mt-0.5 truncate">
+            <div className="text-[10px] text-[#c7b9a1] mt-0.5 truncate">
               Yürüyüş %{Math.round(provinceWeather.movementSpeedMultiplier * 100)} · Yıpranma ×{provinceWeather.attritionMultiplier.toFixed(2)}
             </div>
           </div>
 
           {/* 5. Supply Line Status */}
           <div className="bg-[#1b1510] border border-[#caa15a]/25 rounded-xl p-2.5 min-w-0">
-            <div className="text-[10px] font-semibold text-[#a79880] flex items-center gap-1">
+            <div className="text-[10.5px] font-semibold text-[#c5b79e] flex items-center gap-1">
               <AoH3GlyphSvg name="caravan" className="w-3 h-3 text-[#e0b86e] shrink-0" />
-              <span>İkmal & Lojistik</span>
+              <span>İkmal &amp; Lojistik</span>
             </div>
             <div
               className={`font-mono-num text-sm font-extrabold mt-0.5 ${
@@ -324,40 +324,40 @@ export const ProvinceModernOverviewCard: React.FC<
               }`}
             >
               {unsuppliedDays > 0
-                ? `Kesik (${unsuppliedDays}/${supplyGraceDays}g)`
+                ? `Kesik (${unsuppliedDays}/${supplyGraceDays} gün)`
                 : isPlayerOwned && !isCapitalSupplyConnected
                 ? 'Başkent Bağı Kesik'
                 : `+${formatTroopsShort(provSupplyContrib)} Havuz`}
             </div>
-            <div className="text-[9.5px] text-[#b8a990] mt-0.5 truncate">
+            <div className="text-[10px] text-[#c7b9a1] mt-0.5 truncate">
               {isEncircled
-                ? 'Kuşatma altında (-%25 Sav)'
+                ? 'Kuşatma altında (-%25 Savunma)'
                 : stBadge
-                ? `${stBadge.straitName} (+${stBadge.dailyTollShare}A)`
+                ? `${stBadge.straitName} (+${stBadge.dailyTollShare} Altın)`
                 : corridors[0] || 'İkmal hattı açık'}
             </div>
           </div>
 
           {/* 6. Culture, Religion & Public Order */}
           <div className="bg-[#1b1510] border border-[#caa15a]/25 rounded-xl p-2.5 min-w-0">
-            <div className="text-[10px] font-semibold text-[#a79880] flex items-center gap-1">
+            <div className="text-[10.5px] font-semibold text-[#c5b79e] flex items-center gap-1">
               <ReligionSvg
                 religionId={provRel}
                 className="w-3 h-3 text-[#e0b86e] shrink-0"
               />
-              <span>Asayiş & Kimlik</span>
+              <span>Asayiş &amp; Kimlik</span>
             </div>
             <div className="text-xs font-bold text-[#f3ead7] mt-0.5 truncate">
               {culDef?.name || 'Yerel'} · {relDef?.name || '—'}
             </div>
-            <div className="flex items-center gap-1.5 text-[9.5px] font-mono-num mt-0.5">
+            <div className="flex items-center gap-1.5 text-[10px] font-mono-num mt-0.5">
               <span
                 className={
                   territory.unrest >= 15
                     ? 'text-rose-400 font-bold'
                     : territory.unrest >= 5
                     ? 'text-[#e0b86e] font-bold'
-                    : 'text-[#b8a990]'
+                    : 'text-[#c7b9a1]'
                 }
               >
                 Huzursuzluk %{territory.unrest}
@@ -370,7 +370,7 @@ export const ProvinceModernOverviewCard: React.FC<
             </div>
             {!isCore && !territory.isOccupied && territory.unrest >= 70 && (
               <div
-                className="text-[9px] text-amber-300 leading-tight mt-0.5"
+                className="text-[10px] text-amber-300 leading-tight mt-0.5"
                 data-testid="province-unrest-warning"
               >
                 {territory.unrest >= 85
@@ -380,6 +380,64 @@ export const ProvinceModernOverviewCard: React.FC<
                   : 'İsyan eşiği yaklaşıyor: %85'}
               </div>
             )}
+          </div>
+        </div>
+
+        {/* Visual Flow Strip: Production Chain & Rebellion Risk Meter */}
+        <div
+          data-testid="province-visual-flow-strip"
+          className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5"
+        >
+          <div className="rounded-xl bg-[#100d0a] border border-[#caa15a]/25 px-2.5 py-2 space-y-1">
+            <div className="flex items-center justify-between gap-1 text-[10.5px]">
+              <span className="font-bold text-[#f3ead7]">Şehir Katkı Zinciri</span>
+              <span className="font-mono-num font-bold text-[#e0b86e]">
+                {provDev.tierLabel}
+              </span>
+            </div>
+            <div className="text-[10px] text-[#c7b9a1] leading-snug">
+              {resMeta.name} + {totalBuildings} Yapı → <strong className="text-[#f0cb75]">+{provDev.effectiveResourceValue} Altın/gün</strong> ve <strong className="text-emerald-300">+{formatTroopsShort(dailyPopEstimate)} Nüfus/ay</strong>
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-[#100d0a] border border-[#caa15a]/25 px-2.5 py-2 space-y-1">
+            <div className="flex items-center justify-between gap-1 text-[10.5px]">
+              <span className="font-bold text-[#f3ead7]">İsyan &amp; Asimilasyon Eşiği</span>
+              <span
+                className={`font-mono-num font-bold ${
+                  territory.unrest >= 65
+                    ? 'text-rose-300'
+                    : !isCore
+                    ? 'text-amber-300'
+                    : 'text-emerald-300'
+                }`}
+              >
+                {territory.unrest >= 85
+                  ? 'İsyan Tehlikesi'
+                  : territory.unrest >= 50
+                  ? 'Gergin'
+                  : !isCore
+                  ? `Öz Vatan %${Math.round(territory.assimilation ?? 30)}`
+                  : 'İstikrarlı'}
+              </span>
+            </div>
+            <div className="w-full h-1.5 rounded-full bg-[#1c1610] overflow-hidden">
+              <div
+                className={`h-full rounded-full ${
+                  territory.unrest >= 70
+                    ? 'bg-rose-500'
+                    : territory.unrest >= 30
+                    ? 'bg-amber-400'
+                    : 'bg-emerald-500'
+                }`}
+                style={{ width: `${Math.min(100, Math.max(6, territory.unrest))}%` }}
+              />
+            </div>
+            <div className="text-[10px] text-[#c7b9a1] leading-snug">
+              {isCore
+                ? 'Öz vatan toprağı · İsyan riski en düşük seviyede.'
+                : 'Asimilasyon %100 olunca vergi tam gelir ve isyan riski düşer.'}
+            </div>
           </div>
         </div>
       </div>

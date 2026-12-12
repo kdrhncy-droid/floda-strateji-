@@ -13,6 +13,7 @@ interface EnvoyHudOverlayProps {
   relations: Record<string, DiplomaticRelation>;
   hidden?: boolean;
   hasActiveToast?: boolean;
+  embedded?: boolean;
   onCancelEnvoy: (envoyId: string) => void;
   onInspectNation?: (nationId: string) => void;
 }
@@ -24,6 +25,7 @@ export const EnvoyHudOverlay: React.FC<EnvoyHudOverlayProps> = ({
   relations,
   hidden = false,
   hasActiveToast = false,
+  embedded = false,
   onCancelEnvoy,
   onInspectNation,
 }) => {
@@ -32,11 +34,15 @@ export const EnvoyHudOverlay: React.FC<EnvoyHudOverlayProps> = ({
   return (
     <div
       data-testid="envoy-hud-overlay"
-      className={`hud-envoy-overlay pointer-events-none absolute right-2 z-25 flex flex-col items-end gap-1.5 max-w-[min(248px,calc(100vw-1rem))] max-h-[38dvh] overflow-y-auto ${
-        hasActiveToast
-          ? 'top-[6.1rem] sm:top-[3.5rem]'
-          : 'top-[3.2rem] sm:top-[3.35rem]'
-      }`}
+      className={
+        embedded
+          ? 'flex flex-col items-stretch gap-1.5 w-full'
+          : `hud-envoy-overlay pointer-events-none absolute right-2 z-25 flex flex-col items-end gap-1.5 max-w-[min(248px,calc(100vw-1rem))] max-h-[38dvh] overflow-y-auto ${
+              hasActiveToast
+                ? 'top-[6.1rem] sm:top-[3.5rem]'
+                : 'top-[3.2rem] sm:top-[3.35rem]'
+            }`
+      }
     >
       {envoys.map((envoy) => {
         const target = nations[envoy.targetNationId];
@@ -64,7 +70,9 @@ export const EnvoyHudOverlay: React.FC<EnvoyHudOverlayProps> = ({
           <div
             key={envoy.id}
             data-testid={`envoy-hud-card-${target.id}`}
-            className={`pointer-events-auto w-[228px] sm:w-[244px] rounded-xl border px-2.5 py-1.5 shadow-xl backdrop-blur-md text-[#f3ead7] ${
+            className={`pointer-events-auto ${
+              embedded ? 'w-full' : 'w-[228px] sm:w-[244px]'
+            } rounded-xl border px-2.5 py-1.5 shadow-xl backdrop-blur-md text-[#f3ead7] ${
               isImprove
                 ? 'bg-[#15120e]/95 border-[#caa15a]/55'
                 : 'bg-[#1c1113]/95 border-rose-500/50'

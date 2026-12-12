@@ -50,14 +50,14 @@ export const EconomyEnergyCard: React.FC<EconomyEnergyCardProps> = ({
             <h3 className="text-xs font-display font-bold text-[#f3ead7] truncate">
               Ulusal Enerji Şebekesi
             </h3>
-            <div className="text-[10px] text-[#b8a990] truncate">
+            <div className="text-[10.5px] text-[#c7b9a1] truncate">
               {getEnergyGridDisplayLabel(gameMode)}
             </div>
           </div>
         </div>
         <div className="text-right shrink-0">
           <div
-            className={`font-mono-num text-[11.5px] font-extrabold inline-flex items-center gap-1 ${
+            className={`font-mono-num text-xs font-extrabold inline-flex items-center gap-1 ${
               energyProfile.hasDeficit
                 ? "text-rose-400"
                 : energyProfile.utilizationRatio >= 0.85
@@ -71,7 +71,7 @@ export const EconomyEnergyCard: React.FC<EconomyEnergyCardProps> = ({
             </span>
           </div>
           <div
-            className={`font-mono-num text-[9.5px] font-bold ${
+            className={`font-mono-num text-[10px] font-bold ${
               energyProfile.balance >= 0 ? "text-emerald-400" : "text-rose-300"
             }`}
           >
@@ -97,7 +97,34 @@ export const EconomyEnergyCard: React.FC<EconomyEnergyCardProps> = ({
         />
       </div>
 
-      <div className="flex items-center justify-between gap-2 text-[10.5px] font-mono-num text-[#c5b79e]">
+      {/* Visual 2-Step Energy Production & Consumption Chain */}
+      <div
+        data-testid="energy-visual-flow-card"
+        className="grid grid-cols-2 gap-1.5 text-[10.5px]"
+      >
+        <div className="rounded-lg bg-[#100d0a] border border-[#caa15a]/25 px-2 py-1.5">
+          <div className="text-[10px] font-bold text-[#e0b86e]">1. Üretim Kaynağı</div>
+          <div className="text-[#e6dac4] font-semibold leading-snug">
+            Santral + Yakıt → <strong className="font-mono-num text-emerald-300">{energyProfile.totalProduced} Güç</strong>
+          </div>
+        </div>
+        <div className="rounded-lg bg-[#100d0a] border border-[#caa15a]/25 px-2 py-1.5">
+          <div className="text-[10px] font-bold text-[#e0b86e]">2. Tüketim &amp; Etki</div>
+          <div className="text-[#e6dac4] font-semibold leading-snug">
+            {energyProfile.hasDeficit ? (
+              <span className="text-rose-300">
+                Sanayi -%{Math.round((1 - energyProfile.productionMultiplier) * 100)} · Bilim -%{Math.round((1 - energyProfile.researchMultiplier) * 100)}
+              </span>
+            ) : (
+              <span>
+                {energyProfile.totalConsumed} Tüketim → <strong className="text-emerald-300">%100 Verim</strong>
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-2 text-[10.5px] font-mono-num text-[#d8cbb5]">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 min-w-0">
           <span className="inline-flex items-center gap-1">
             <AoH3GlyphSvg name="fortress" className="w-2.5 h-2.5 text-[#e0b86e]" />
@@ -123,7 +150,7 @@ export const EconomyEnergyCard: React.FC<EconomyEnergyCardProps> = ({
               sound.playClick();
               onOpenConstruction();
             }}
-            className="min-h-[28px] px-2.5 py-1 rounded-lg bg-[#241c13] hover:bg-[#31261a] border border-[#caa15a]/40 text-[10px] font-bold text-[#e0b86e] inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
+            className="min-h-[30px] px-2.5 py-1 rounded-lg bg-[#241c13] hover:bg-[#31261a] border border-[#caa15a]/45 text-[10.5px] font-bold text-[#e0b86e] inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
           >
             <AoH3GlyphSvg name="hammer" className="w-3 h-3 shrink-0" />
             <span>Santral Kur</span>
@@ -133,20 +160,12 @@ export const EconomyEnergyCard: React.FC<EconomyEnergyCardProps> = ({
 
       {energyProfile.hasDeficit && (
         <div
-          className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 border-t border-rose-500/25 text-[10px] font-mono-num font-bold text-rose-300"
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 border-t border-rose-500/25 text-[10.5px] font-mono-num font-bold text-rose-300"
           title="Enerji açığını kapatmak için Santral kurun veya enerji teknolojisi geliştirin."
         >
           <span className="inline-flex items-center gap-1">
             <AoH3GlyphSvg name="alert" className="w-3 h-3 text-rose-400 shrink-0" />
-            <span>Enerji Açığı</span>
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <AoH3GlyphSvg name="hammer" className="w-2.5 h-2.5 shrink-0" />
-            <span>-%{Math.round((1 - energyProfile.productionMultiplier) * 100)} Sanayi</span>
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <AoH3GlyphSvg name="science" className="w-2.5 h-2.5 shrink-0" />
-            <span>-%{Math.round((1 - energyProfile.researchMultiplier) * 100)} Bilim</span>
+            <span>Enerji Açığı: Yeni santral kurun</span>
           </span>
         </div>
       )}

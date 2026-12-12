@@ -372,7 +372,7 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
                         </span>
                       </span>
                       <span className="font-mono-num text-[#e0b86e] shrink-0 ml-2">
-                        180A · ~60g
+                        180 Altın · ~60 gün
                       </span>
                     </button>
                   )}
@@ -402,8 +402,8 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
                           )}{" "}
                           (
                           {selectedTerritory.missionary.totalDays -
-                            selectedTerritory.missionary.progressDays}
-                          g)
+                            selectedTerritory.missionary.progressDays}{" "}
+                          gün)
                         </span>
                       </div>
                       <div className="w-full h-2 bg-[#0d0a07] rounded-full overflow-hidden border border-[#caa15a]/25">
@@ -442,7 +442,7 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
                         </span>
                       </span>
                       <span className="font-mono-num text-[#e0b86e] shrink-0 ml-2">
-                        120A · 60g
+                        120 Altın · 60 gün
                       </span>
                     </button>
                   )}

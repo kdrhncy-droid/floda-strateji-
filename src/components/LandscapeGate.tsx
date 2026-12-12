@@ -1,45 +1,36 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 
-const LANDSCAPE_GATE_ENABLED = true;
-const PORTRAIT_TOUCH_QUERY = '(orientation: portrait) and (any-pointer: coarse)';
+const LANDSCAPE_GATE_ENABLED = false;
 
-/** Blocks portrait touch layouts and pauses the underlying single-player simulation. */
+/**
+ * Attempts to lock supported browsers/PWAs into landscape without blocking
+ * gameplay with a full-screen portrait rotation overlay.
+ */
 export function LandscapeGate({ children }: { children: (blocked: boolean) => ReactNode }) {
-  const [portraitBlocked, setPortraitBlocked] = useState(() =>
-    LANDSCAPE_GATE_ENABLED &&
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia(PORTRAIT_TOUCH_QUERY).matches
-  );
-
   useEffect(() => {
-    if (!LANDSCAPE_GATE_ENABLED || typeof window.matchMedia !== 'function') return;
-    const query = window.matchMedia(PORTRAIT_TOUCH_QUERY);
-    const update = () => setPortraitBlocked(query.matches);
-    update();
-    if (query.addEventListener) {
-      query.addEventListener('change', update);
-      return () => query.removeEventListener('change', update);
-    }
-    query.addListener(update);
-    return () => query.removeListener(update);
+    if (typeof window === 'undefined' || typeof screen === 'undefined') return;
+
+    const tryLockLandscape = () => {
+      const orientation = screen.orientation as
+        | (ScreenOrientation & { lock?: (orientation: string) => Promise<void> })
+        | undefined;
+      if (orientation && typeof orientation.lock === 'function') {
+        void orientation.lock('landscape').catch(() => {});
+      }
+    };
+
+    tryLockLandscape();
+
+    const handleFirstInteraction = () => {
+      tryLockLandscape();
+      window.removeEventListener('pointerdown', handleFirstInteraction);
+    };
+
+    window.addEventListener('pointerdown', handleFirstInteraction, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', handleFirstInteraction);
+    };
   }, []);
 
-  const isBlocked = LANDSCAPE_GATE_ENABLED && portraitBlocked;
-
-  return (
-    <>
-      <div inert={isBlocked} aria-hidden={isBlocked || undefined}>
-        {children(isBlocked)}
-      </div>
-      {isBlocked && (
-        <div role="alert" data-testid="rotate-device-screen" className="fixed inset-0 z-[9999] flex flex-col items-center justify-center gap-4 bg-[#100d09] px-8 text-center text-[#fbf4e4]">
-          <span aria-hidden="true" className="text-5xl">↻</span>
-          <h1 className="font-display text-xl font-bold text-[#e0b86e]">Telefonunuzu yatay çevirin</h1>
-          <p className="max-w-xs text-sm leading-relaxed">Floda yatay ekran için tasarlandı. Devam etmek için cihazınızı yan çevirin ve gerekirse ekran döndürme kilidini kapatın.</p>
-          <p className="max-w-xs text-xs text-[#b8a990]">Tek oyunculu oyun bu ekranda duraklar. Çevrim içi oyun devam eder.</p>
-        </div>
-      )}
-    </>
-  );
+  return <>{children(LANDSCAPE_GATE_ENABLED)}</>;
 }

@@ -586,12 +586,13 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                 >
                   Teknoloji Ağacı
                 </h2>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-[#c5b79e] font-mono-num">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-[#d8cbb5] font-mono-num">
                   <span>
-                    Aylık{' '}
+                    Aylık Bilim{' '}
                     <strong className="text-emerald-400">
-                      +{effectiveMonthly.toFixed(1)}/{monthlyCap.toFixed(0)}
+                      +{effectiveMonthly.toFixed(1)}
                     </strong>
+                    <span className="text-[#c7b9a1]"> / Sınır {monthlyCap.toFixed(0)}</span>
                   </span>
                   <span className="text-[#caa15a]/40">·</span>
                   <span>

@@ -1567,7 +1567,7 @@ test('E2E UI Flow 8: ConstructionDrawer category switch syncs city list, hides 0
   await foreignProvinceView.unmount();
 });
 
-test('E2E UI Flow 9: TitleMenuModal (i) v1.9.4 button opens updated VersionAndRoadmapModal changelog and roadmap', async () => {
+test('E2E UI Flow 9: TitleMenuModal (i) v1.9.6 button opens updated VersionAndRoadmapModal changelog and roadmap', async () => {
   ensureHappyDomInstalled();
   const { useGameStore } = await import('../store/useGameStore');
   const { TitleMenuModal } = await import('../components/TitleMenuModal');
@@ -1578,7 +1578,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.9.4 button opens updated VersionAndRo
     '../engine/core/terrainAndRulerHelpers'
   );
 
-  assert.equal(APP_VERSION, '1.9.4');
+  assert.equal(APP_VERSION, '1.9.6');
   assert.equal(APP_CREATOR, 'Kadir');
   assert.ok(
     getNationRulerName('792', 'WW2_1934').includes('Atatürk'),
@@ -3803,3 +3803,192 @@ test('E2E UI Flow: 2026 leader portraits match gender/region without baked-in fr
   assert.equal(modal!.innerHTML.includes('line-clamp-1'), false);
   await view.unmount();
 });
+
+test('E2E UI Flow 23: LandscapeGate renders directly without rotate screen and CompactRightAlertTray unifies alerts and envoys', async () => {
+  ensureHappyDomInstalled();
+  const { LandscapeGate } = await import('../components/LandscapeGate');
+  const { CompactRightAlertTray } = await import(
+    '../components/hud/CompactRightAlertTray'
+  );
+  const { useGameStore } = await import('../store/useGameStore');
+
+  const gateView = await mountComponent(
+    React.createElement(LandscapeGate, {
+      children: (blocked: boolean) =>
+        React.createElement(
+          'div',
+          { 'data-testid': 'gate-child', 'data-blocked': String(blocked) },
+          'playing'
+        ),
+    })
+  );
+  assert.equal(
+    gateView.container.querySelector('[data-testid="rotate-device-screen"]'),
+    null,
+    'Blocking portrait rotation overlay must not render'
+  );
+  const gateChild = gateView.container.querySelector('[data-testid="gate-child"]');
+  assert.equal(gateChild?.getAttribute('data-blocked'), 'false');
+  await gateView.unmount();
+
+  const s = useGameStore.getState();
+  const trayView = await mountComponent(
+    React.createElement(CompactRightAlertTray, {
+      visible: true,
+      playerNation: s.nations['792'],
+      playerNationId: '792',
+      nations: s.nations,
+      territories: s.territories,
+      relations: s.relations,
+      wars: s.wars,
+      diplomaticEnvoys: [
+        {
+          id: 'envoy_test_1',
+          targetNationId: '276',
+          mission: 'IMPROVE',
+          startScore: 0,
+          dailyDelta: 2,
+          startedTick: Math.max(0, s.tick - 18),
+          daysRemaining: 12,
+          totalDays: 30,
+        },
+      ],
+      gameMode: 'STANDARD_2026',
+      tick: s.tick,
+      onOpenWarModal: () => {},
+      onOpenTechTree: () => {},
+      onSetActiveTab: () => {},
+      onInspectNation: () => {},
+      onCancelEnvoy: () => {},
+    })
+  );
+
+  const pill = trayView.container.querySelector(
+    '[data-testid="compact-right-alert-pill"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(pill, 'Compact right alert pill must render');
+  assert.ok(pill.textContent?.includes('1 Elçi'));
+  assert.equal(
+    trayView.container.querySelector('[data-testid="compact-right-alert-panel"]'),
+    null,
+    'Detail panel starts collapsed so the map stays unobstructed'
+  );
+
+  await act(async () => {
+    pill.click();
+  });
+
+  const panel = trayView.container.querySelector(
+    '[data-testid="compact-right-alert-panel"]'
+  );
+  assert.ok(panel, 'Detail panel opens on pill click');
+  assert.ok(
+    panel.querySelector('[data-testid="envoy-hud-card-276"]'),
+    'Active diplomatic envoy card renders inside expanded panel'
+  );
+  await trayView.unmount();
+});
+
+test('E2E UI Flow 24: ProvinceDrawer, EconomyEnergyCard, and GovernmentTechDrawer render visual flow cards cleanly', async () => {
+  ensureHappyDomInstalled();
+  const { useGameStore } = await import('../store/useGameStore');
+  const { calculateNationEconomy } = await import('../engine/simulationEngine');
+  const { ProvinceDrawer } = await import('../components/drawers/ProvinceDrawer');
+  const { EconomyEnergyCard } = await import('../components/drawers/EconomyEnergyCard');
+  const { GovernmentTechDrawer } = await import('../components/drawers/GovernmentTechDrawer');
+
+  const s = useGameStore.getState();
+  const playerNation = s.nations['792'];
+  const economy = calculateNationEconomy(
+    playerNation,
+    s.territories,
+    s.nations,
+    s.relations,
+    s.movements,
+    s.wars,
+    s.gameMode
+  );
+  const ownedTerrs = Object.values(s.territories).filter(
+    (t) => t && t.ownerId === '792'
+  );
+  const capTerr =
+    s.territories[playerNation.capitalTerritoryId] || ownedTerrs[0];
+
+  const baseDrawerProps = {
+    activeTab: 'TERRITORY' as const,
+    onClose: () => {},
+    playerNation,
+    playerEconomy: economy,
+    selectedTerritory: capTerr,
+    territories: s.territories,
+    nations: s.nations,
+    relations: s.relations,
+    wars: s.wars,
+    movements: s.movements,
+    moveRatio: 1,
+    tick: s.tick,
+    gameMode: s.gameMode,
+    onSetMoveRatio: () => {},
+    onStartArmyOrderMode: () => {},
+    onExecuteArmyMove: () => {},
+    onRecruitUnit: () => {},
+    onRecruitOrAssignGeneral: () => {},
+    onUpgradeBuilding: () => {},
+    onAssimilateTerritory: () => {},
+    onFormEmpire: () => {},
+    onUpdateTaxRate: () => {},
+    onUpdateBudget: () => {},
+    onCentralBankIntervention: () => {},
+    onIssueWarBonds: () => {},
+    onChangeIdeology: () => {},
+    onUnlockTech: () => {},
+    onEnactReform: () => {},
+    onDiplomaticAction: () => {},
+    onPeaceDeal: () => {},
+    onSelectTerritory: () => {},
+    onModernizeNationalArmy: () => {},
+    onSiegeBombardment: () => {},
+    onInspectNation: () => {},
+    onOpenWarModal: () => {},
+  };
+
+  const provView = await mountComponent(
+    React.createElement(ProvinceDrawer, baseDrawerProps)
+  );
+  const provFlow = provView.container.querySelector(
+    '[data-testid="province-visual-flow-strip"]'
+  );
+  assert.ok(provFlow, 'Province visual flow strip must render');
+  assert.ok(provFlow.textContent?.includes('Şehir Katkı Zinciri'));
+  await provView.unmount();
+
+  const energyView = await mountComponent(
+    React.createElement(EconomyEnergyCard, {
+      playerNation,
+      ownedTerritories: ownedTerrs,
+      gameMode: s.gameMode,
+    })
+  );
+  const energyFlow = energyView.container.querySelector(
+    '[data-testid="energy-visual-flow-card"]'
+  );
+  assert.ok(energyFlow, 'Energy visual flow card must render');
+  assert.ok(energyFlow.textContent?.includes('1. Üretim Kaynağı'));
+  await energyView.unmount();
+
+  const techView = await mountComponent(
+    React.createElement(GovernmentTechDrawer, {
+      ...baseDrawerProps,
+      activeTab: 'GOVERNMENT' as const,
+    })
+  );
+  const techFlow = techView.container.querySelector(
+    '[data-testid="tech-science-flow-card"]'
+  );
+  assert.ok(techFlow, 'Tech science flow card must render');
+  assert.ok(techFlow.textContent?.includes('Akademi & Bütçe'));
+  await techView.unmount();
+});
+
+
+

@@ -280,35 +280,56 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
           )}
         </div>
 
-        {/* Inline Telemetry Strip */}
+        {/* Visual Science & Capital Telemetry Flow */}
         <div
           data-testid="aoh3-tech-level-strip"
-          className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[10.5px] text-[#c5b79e] font-mono-num"
+          className="rounded-xl bg-[#110e0a] border border-[#caa15a]/25 px-2.5 py-2 space-y-1.5"
         >
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span>
-              Aylık Bilim{" "}
-              <strong className="text-emerald-400">
-                +{monthlyEffective.toFixed(1)}/{monthlyCap.toFixed(0)}
-              </strong>
-            </span>
-            <span className="text-[#caa15a]/40">·</span>
-            <span>
-              Başkent{" "}
-              <strong className="text-[#f3ead7]">
-                Sv.{techMetrics.capitalLevel}/10
-              </strong>
+          <div
+            data-testid="tech-science-flow-card"
+            className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[10.5px] text-[#d8cbb5] font-mono-num"
+          >
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span>
+                Akademi &amp; Bütçe → Aylık Bilim{" "}
+                <strong className="text-emerald-400">
+                  +{monthlyEffective.toFixed(1)}/{monthlyCap.toFixed(0)}
+                </strong>
+              </span>
+              <span className="text-[#caa15a]/40">·</span>
+              <span>
+                Başkent{" "}
+                <strong className="text-[#f3ead7]">
+                  Sv.{techMetrics.capitalLevel}/10
+                </strong>
+              </span>
+            </div>
+            {hasPendingArmyUpgrade && (
+              <button
+                type="button"
+                onClick={onModernizeNationalArmy}
+                className="text-[11px] font-sans font-bold text-amber-300 hover:text-amber-200 underline underline-offset-2 whitespace-nowrap cursor-pointer"
+              >
+                Modernize (Sv.{unlockedMilTier})
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="flex-1 h-1.5 rounded-full bg-[#1c1610] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#caa15a] to-emerald-400"
+                style={{
+                  width: `${Math.min(
+                    100,
+                    Math.max(4, Math.round((monthlyEffective / Math.max(1, monthlyCap)) * 100))
+                  )}%`,
+                }}
+              />
+            </div>
+            <span className="text-[10px] text-[#c7b9a1] whitespace-nowrap">
+              Sınır: Başkent &amp; Avantaj
             </span>
           </div>
-          {hasPendingArmyUpgrade && (
-            <button
-              type="button"
-              onClick={onModernizeNationalArmy}
-              className="text-[11px] font-sans font-bold text-amber-300 hover:text-amber-200 underline underline-offset-2 whitespace-nowrap cursor-pointer"
-            >
-              Modernize (Sv.{unlockedMilTier})
-            </button>
-          )}
         </div>
       </div>
 

@@ -21,7 +21,7 @@ import {
 import { MapModePillBar, type MapMacroMode } from './MapModePillBar';
 import type { InspectedLandArmy } from './SelectedArmyHudBar';
 import { LiveWarHudBadges } from './AoH3OutlinerWidget';
-import { EnvoyHudOverlay } from './EnvoyHudOverlay';
+import { CompactRightAlertTray } from './CompactRightAlertTray';
 import { ProductionQueueHudWidget } from './ProductionQueueHudWidget';
 import { ActiveBattleList } from './ActiveBattleList';
 import { ManpowerInvestmentModal } from '../modals/ManpowerInvestmentModal';
@@ -30,7 +30,6 @@ import { AssimilationManagementModal } from '../modals/PostPeaceAssimilationModa
 import { SelectionHudBars } from './SelectionHudBars';
 import { CampaignDrawersHost } from './CampaignDrawersHost';
 import { AoH3TopLeftFlagNotifications } from './AoH3TopLeftFlagNotifications';
-import { SmartCoreLoopStrip } from './SmartCoreLoopStrip';
 
 export interface PlayingHudOverlayLayerProps {
   screenState: GameScreenState;
@@ -328,7 +327,7 @@ export function PlayingHudOverlayLayer({
         onOpenCasusBelliChoice={actions.openCasusBelliChoice}
       />
 
-      <SmartCoreLoopStrip
+      <CompactRightAlertTray
         visible={Boolean(
           !isSpectatorMode &&
             screenState === 'PLAYING' &&
@@ -354,6 +353,7 @@ export function PlayingHudOverlayLayer({
         territories={territories}
         relations={relations}
         wars={wars}
+        diplomaticEnvoys={diplomaticEnvoys}
         gameMode={gameMode}
         tick={tick}
         worldRankings={worldRankings}
@@ -361,6 +361,7 @@ export function PlayingHudOverlayLayer({
         onOpenTechTree={onOpenTechTreeModal}
         onSetActiveTab={onSetActiveTab}
         onInspectNation={onInspectNation}
+        onCancelEnvoy={actions.cancelDiplomaticEnvoy}
       />
 
       {mapHighlightTerritoryIds.length > 0 &&
@@ -411,13 +412,7 @@ export function PlayingHudOverlayLayer({
           </div>
         )}
 
-      {diplomaticEnvoys.length > 0 && screenState === 'PLAYING' && !isSpectatorMode && (
-        <EnvoyHudOverlay
-          envoys={diplomaticEnvoys} playerNationId={playerNationId} nations={nations} relations={relations} hasActiveToast={false}
-          hidden={Boolean(activeTab !== 'NONE' || activeCrisis || activeSuccession || showSystemModal || showLegacyModal || showTechTreeModal || activeWarModalId || inspectedNationId || pendingWarMove || pendingWarDeclarationTargetId)}
-          onCancelEnvoy={actions.cancelDiplomaticEnvoy} onInspectNation={onInspectNation}
-        />
-      )}
+
 
       {!isSpectatorMode && showAssimilationModal && screenState === 'PLAYING' && (
         <AssimilationManagementModal

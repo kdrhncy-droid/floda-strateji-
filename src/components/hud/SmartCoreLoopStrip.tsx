@@ -33,6 +33,9 @@ export interface SmartCoreLoopStripProps {
   gameMode: GameModeId;
   tick: number;
   worldRankings?: NationPowerRankingEntry[];
+  embedded?: boolean;
+  precomputedAlerts?: SmartCoreLoopAlert[];
+  onDismissAlert?: (alertId: string) => void;
   onOpenWarModal: (warId: string) => void;
   onOpenTechTree: () => void;
   onSetActiveTab: (tab: BottomDrawerTab) => void;
@@ -50,6 +53,9 @@ export const SmartCoreLoopStrip: React.FC<SmartCoreLoopStripProps> = ({
   gameMode,
   tick,
   worldRankings,
+  embedded = false,
+  precomputedAlerts,
+  onDismissAlert,
   onOpenWarModal,
   onOpenTechTree,
   onSetActiveTab,
@@ -59,6 +65,7 @@ export const SmartCoreLoopStrip: React.FC<SmartCoreLoopStripProps> = ({
 
   const alerts = useMemo(() => {
     if (!visible) return [];
+    if (precomputedAlerts) return precomputedAlerts;
     return computeSmartCoreLoopAlerts({
       playerNation,
       playerNationId,
@@ -73,6 +80,7 @@ export const SmartCoreLoopStrip: React.FC<SmartCoreLoopStripProps> = ({
     });
   }, [
     visible,
+    precomputedAlerts,
     playerNation,
     playerNationId,
     nations,
@@ -126,7 +134,11 @@ export const SmartCoreLoopStrip: React.FC<SmartCoreLoopStripProps> = ({
   return (
     <div
       data-testid="smart-core-loop-strip"
-      className="fixed top-[calc(env(safe-area-inset-top,0px)+3.55rem)] [@media(max-height:540px)_and_(orientation:landscape)]:top-[calc(env(safe-area-inset-top,0px)+2.85rem)] right-2 sm:right-3 z-[26] flex flex-col items-end gap-1.5 pointer-events-none max-w-[260px] sm:max-w-[290px]"
+      className={
+        embedded
+          ? 'flex flex-col items-stretch gap-1.5 w-full'
+          : 'fixed top-[calc(env(safe-area-inset-top,0px)+3.55rem)] [@media(max-height:540px)_and_(orientation:landscape)]:top-[calc(env(safe-area-inset-top,0px)+2.85rem)] right-2 sm:right-3 z-[26] flex flex-col items-end gap-1.5 pointer-events-none max-w-[260px] sm:max-w-[290px]'
+      }
     >
       {alerts.map((alert) => {
         const borderClass =
@@ -139,7 +151,7 @@ export const SmartCoreLoopStrip: React.FC<SmartCoreLoopStripProps> = ({
           <div
             key={alert.id}
             data-testid={`core-loop-alert-${alert.kind.toLowerCase()}`}
-            className={`pointer-events-auto w-full rounded-xl border shadow-xl backdrop-blur-md px-2.5 py-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 flex items-center gap-2 text-[#f3ead7] ${borderClass}`}
+            className={`pointer-events-auto w-full rounded-xl border shadow-xl backdrop-blur-md px-2.5 py-1.5 flex items-center gap-2 text-[#f3ead7] ${borderClass}`}
           >
             {renderIcon(alert.kind)}
             <button
@@ -150,7 +162,7 @@ export const SmartCoreLoopStrip: React.FC<SmartCoreLoopStripProps> = ({
               <div className="text-[11px] font-bold leading-tight text-[#faf1de] group-hover:text-[#e0b86e] truncate">
                 {alert.title}
               </div>
-              <div className="text-[10px] leading-tight text-[#c4b59a] truncate [@media(max-height:540px)_and_(orientation:landscape)]:hidden">
+              <div className="text-[10px] leading-tight text-[#c4b59a] truncate">
                 {alert.detail}
               </div>
             </button>
@@ -166,11 +178,15 @@ export const SmartCoreLoopStrip: React.FC<SmartCoreLoopStripProps> = ({
               aria-label="Uyarıyı gizle"
               onClick={() => {
                 sound.playClick();
-                setDismissedIds((prev) => ({ ...prev, [alert.id]: tick }));
+                if (onDismissAlert) {
+                  onDismissAlert(alert.id);
+                } else {
+                  setDismissedIds((prev) => ({ ...prev, [alert.id]: tick }));
+                }
               }}
-              className="w-5 h-5 rounded flex items-center justify-center text-[#9d8f76] hover:text-white shrink-0 cursor-pointer"
+              className="w-6 h-6 rounded flex items-center justify-center text-[#b8a990] hover:text-white shrink-0 cursor-pointer"
             >
-              <X className="w-3 h-3" />
+              <X className="w-3.5 h-3.5" />
             </button>
           </div>
         );

@@ -219,9 +219,14 @@ export const TechAdvantagesSection: React.FC<TechAdvantagesSectionProps> = ({
 
   return (
     <div className="space-y-2" data-testid="tech-advantages-section">
-      <p className="text-[10px] text-[#b8a990]">
-        Her teknoloji +1 puan; tamamlanan her 5. teknolojide +1 ek puan.
-      </p>
+      <div className="grid grid-cols-2 gap-1.5 text-[10.5px]">
+        <div className="rounded-lg bg-[#14100c] border border-[#caa15a]/25 px-2 py-1 text-[#d8cbb5]">
+          <strong className="text-[#e0b86e]">1 Teknoloji</strong> → +1 Avantaj Puanı
+        </div>
+        <div className="rounded-lg bg-[#14100c] border border-[#caa15a]/25 px-2 py-1 text-[#d8cbb5]">
+          <strong className="text-emerald-300">Her 5. Teknoloji</strong> → +1 Ek Puan
+        </div>
+      </div>
 
       {/* Başlık madalyonu: toplam ilerleme halkası + puan sayacı */}
       <div className="flex items-center gap-2.5 rounded-xl border border-[#caa15a]/40 bg-gradient-to-br from-[#18120c] to-[#0e0b08] px-3 py-2">
@@ -248,7 +253,7 @@ export const TechAdvantagesSection: React.FC<TechAdvantagesSectionProps> = ({
           <h3 className="truncate font-display text-xs font-bold text-[#f3ead7]">
             Medeniyet Avantajları
           </h3>
-          <div className="font-mono-num text-[10px] text-[#b8a990]">
+          <div className="font-mono-num text-[10.5px] text-[#c7b9a1]">
             {TECH_ADVANTAGES.length} avantaj · {maxTotalTiers} kademe
           </div>
         </div>
@@ -281,11 +286,11 @@ export const TechAdvantagesSection: React.FC<TechAdvantagesSectionProps> = ({
                 className="h-1.5 w-1.5 shrink-0 rounded-full"
                 style={{ background: accent.fill, boxShadow: `0 0 6px ${accent.fill}80` }}
               />
-              <span className="font-display text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#cbbda4]">
+              <span className="font-display text-[11px] font-bold uppercase tracking-[0.14em] text-[#dcd0ba]">
                 {accent.label}
               </span>
               <span className="h-px flex-1 bg-gradient-to-r from-[#caa15a]/25 to-transparent" />
-              <span className="font-mono-num text-[9.5px] text-[#8f8271]">
+              <span className="font-mono-num text-[10px] text-[#c7b9a1]">
                 {familySpent}/{familyMax}
               </span>
             </div>

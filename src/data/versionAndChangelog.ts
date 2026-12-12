@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.9.4';
+export const APP_VERSION = '1.9.6';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,34 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.9.6',
+    title: 'Eyalet, Enerji ve Teknoloji Görsel Akış Kartları',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Eyalet Ekranı Netliği: Garnizon ve ekonomi kısaltmaları açık Türkçe ifadelere dönüştürüldü; şehir kaynaklarının günlük Altın ile aylık nüfusa katkısını ve isyan-asimilasyon eşiğini gösteren iki görsel akış kartı eklendi.',
+      'Enerji Şebekesi Akışı: Santral ve yakıt şehirlerinden gelen üretimin sanayi ile bilimi nasıl beslediğini ve enerji açığı durumunda hangi alanların yavaşladığını gösteren adım adım akış şeması eklendi.',
+      'Teknoloji & Avantaj Görünürlüğü: Akademi ve bütçeden gelen aylık bilimin tavana yaklaşma oranı çubukla görselleştirildi; avantaj puanlarının teknoloji sayısından nasıl kazanıldığı iki net kartla açıklandı.',
+    ],
+  },
+  {
+    version: '1.9.5',
+    title: 'Kesintisiz Yatay Açılış, Kompakt Bildirim Çubuğu ve Görsel Netlik',
+    dateLabel: 'Aralık 2026',
+    isCurrent: false,
+    highlights: [
+      'Döndürme Engelinin Kaldırılması: Tam ekran "Telefonunuzu yatay çevirin" engelleyici ekranı kaldırıldı; destekleyen cihazlarda doğrudan yatay kilit istenirken oyun her konumda bekletilmeden açılır.',
+      'Harita Üstü Kompakt Bildirim Rozeti: Sağ üstte üst üste binen akıllı öneri kartları ve elçi şeritleri tek bir açılır-kapanır kompakt rozette toplandı; harita alanı genişletildi.',
+      'Konsey & Müzik Sadeleştirmesi: Konsey ekranındaki kalabalık Altın/Miras ve Nüfuz Akışı panelleri temizlendi; müzik çalma/durdurma/sonraki parça kontrolleri yalnızca Ayarlar içine alındı.',
+      'Ordugâh & Teçhizat Görselleştirmesi: Ordugâhtaki yinelenen Ağaç sekmesi ve Eyaletler/Sınır Tehdidi kartı kaldırıldı; fabrikaların çağlara göre ne ürettiği ve 1.000 asker tüketim zinciri görsel şemayla açıklandı.',
+      'Nüfus, Ekonomi & İnşaat Okunabilirliği: Nüfus-insan gücü-alay sınırı ile Altın-üretim-günlük gelir akışları adım adım görselleştirildi; inşaat kartları sade ve anlaşılır Türkçeyle düzenlendi.',
+    ],
+  },
+  {
     version: '1.9.4',
     title: 'Barış Dock’u, Akıcı Kamera ve Stratejik Görünürlük',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
+    isCurrent: false,
     highlights: [
       'Barış Konferansı: Harita üstü dock artık iki cephenin toplam kayıplarını ve çağrılabilir müttefikleri gösterir; müttefik çağrısı doğrudan bu ekrandan yapılabilir.',
       'Savaş Öncesi Bilgi: Savaş ilanı penceresinde hedef ülkenin toplam asker sayısı gösterilmez; oyuncu savaş kararını bu toplamı görmeden verir.',
