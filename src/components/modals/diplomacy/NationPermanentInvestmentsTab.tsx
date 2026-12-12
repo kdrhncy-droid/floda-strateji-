@@ -422,11 +422,11 @@ export const NationPermanentInvestmentsTab: React.FC<
                   </div>
                 </div>
 
-                <div className="text-[10.5px] font-mono-num leading-tight truncate">
-                  <span className="text-[#cfc3ae]">{item.activeEffect}</span>
+                <div className="text-[11px] font-mono-num leading-snug">
+                  <span className="text-[#ded2bd]">{item.activeEffect}</span>
                   {!readOnly && !isMaxed && (
                     <>
-                      <span className="text-[#5d5243] mx-1">→</span>
+                      <span className="text-[#8e7f68] mx-1">→</span>
                       <span className="text-emerald-300 font-semibold">
                         {item.nextDelta}
                       </span>

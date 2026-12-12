@@ -213,14 +213,13 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
   }, [playerNationId, playerNation, territories, gameMode, activeFormableOption]);
 
   const enemySideIds = useMemo(
-    () =>
-      Array.from(
-        new Set([
-          enemyNationId,
-          ...(isPlayerAttackerSide ? war.defenders : war.attackers),
-        ])
-      ),
+    () => Array.from(new Set([enemyNationId, ...(isPlayerAttackerSide ? war.defenders : war.attackers)])),
     [enemyNationId, isPlayerAttackerSide, war.attackers, war.defenders]
+  );
+
+  const enemyAllies = useMemo(
+    () => enemySideIds.filter((id) => id !== enemyNationId && nations[id] && !nations[id].isEliminated).map((id) => nations[id]),
+    [enemySideIds, enemyNationId, nations]
   );
 
   // Sum ALL active forces per nation: garrisons, marching armies, besieging armies, field battle attackers, and fleets
@@ -669,7 +668,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
     const costMap = Object.fromEntries(provinceEntries.map((p) => [p.territory.id, p.pointCost]));
     const submitDemands = () => onResolvePeaceConference({ warId: war.id, mode: "PEACE_DEMANDS", demandedTerritoryIds: validSelectedIds, recipientByTerritoryId, grantAllyOccupationsToAllies, demandVassal: demandVassal && !isFullAnnexSelected, demandTribute, demandReparations, demandArmyCap: demandArmyCap && !isFullAnnexSelected, fullAnnexation: unconditionalFullAnnexSelected });
     return <LiveMapPeaceDock
-      war={war} playerWars={playerWars} playerNation={playerNation} enemyNation={enemyNation} territories={territories}
+      war={war} playerWars={playerWars} playerNation={playerNation} enemyNation={enemyNation} enemyAllies={enemyAllies} territories={territories}
       warBalanceScore={warBalanceScore} effectivePeaceScore={effectivePeaceScore} ourCasualties={ourCasualties ?? 0} enemyCasualties={enemyCasualties ?? 0}
       callableAllies={callableAllies} availableBudget={availableBudget} maxBudgetCapacity={maxBudgetCapacity} spentPoints={totalSpentPoints} canDemandTerritory={canDemandTerritory}
       isOverBudget={isOverBudget} selectedTerritoryIds={validSelectedIds} provinceCostById={costMap} provincePointCost={rawTerritoryCost}

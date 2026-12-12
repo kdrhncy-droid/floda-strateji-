@@ -68,10 +68,10 @@ export function useCampaignAudioAndLifecycle({
     });
   }, []);
 
-  // Auto-dismiss floating toast banner in ~3.4s (AoH3 brisk notification style)
+  // Auto-dismiss floating toast banner briskly (2.4s–3.8s)
   useEffect(() => {
     if (!toastMessage) return;
-    const durationMs = Math.min(5_200, Math.max(3_200, toastMessage.length * 36));
+    const durationMs = Math.min(3_800, Math.max(2_400, toastMessage.length * 28));
     const t = setTimeout(() => showToast(null), durationMs);
     return () => clearTimeout(t);
   }, [toastMessage, showToast]);

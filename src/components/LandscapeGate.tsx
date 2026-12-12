@@ -1,8 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 
-// Geçici olarak devre dışı bırakıldı; yeniden etkinleştirmek için true yapın.
-const LANDSCAPE_GATE_ENABLED = false;
-const PORTRAIT_TOUCH_QUERY = '(orientation: portrait) and (pointer: coarse)';
+const LANDSCAPE_GATE_ENABLED = true;
+const PORTRAIT_TOUCH_QUERY = '(orientation: portrait) and (any-pointer: coarse)';
 
 /** Blocks portrait touch layouts and pauses the underlying single-player simulation. */
 export function LandscapeGate({ children }: { children: (blocked: boolean) => ReactNode }) {

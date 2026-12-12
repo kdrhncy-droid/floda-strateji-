@@ -67,6 +67,8 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
       }
     >
       <div
+        onWheel={(e) => e.stopPropagation()}
+        onTouchMove={(e) => e.stopPropagation()}
         className={`hud-drawer-card pointer-events-auto bg-[#14100c]/98 border border-[#caa15a]/45 rounded-t-3xl sm:rounded-2xl shadow-2xl ${
           drawerSizeMode === 'MINIMIZED'
             ? 'max-h-[48px]'
@@ -239,10 +241,10 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
         {/* Scrollable Body */}
         {drawerSizeMode !== 'MINIMIZED' && (
           <div
-            className={`hud-drawer-body p-3 sm:p-4 overflow-x-hidden flex-1 min-h-0 ${
+            className={`hud-drawer-body p-3 sm:p-4 overflow-x-hidden overscroll-contain flex-1 min-h-0 ${
               activeTab === 'CONSTRUCTION'
                 ? 'overflow-hidden flex flex-col'
-                : 'overflow-y-auto space-y-4'
+                : 'overflow-y-auto touch-pan-y [-webkit-overflow-scrolling:touch] space-y-4'
             }`}
           >
             {activeTab === 'TERRITORY' && <ProvinceDrawer {...props} />}

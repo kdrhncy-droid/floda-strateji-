@@ -179,7 +179,7 @@ export const WorldEventToastStack: React.FC<WorldEventToastStackProps> = ({
     <div
       data-testid="world-event-toast-stack"
       aria-live="polite"
-      className="hud-world-toast-stack hud-notification-center relative pointer-events-none flex flex-col items-end gap-1.5 w-[176px] sm:w-[228px]"
+      className="hud-world-toast-stack relative pointer-events-none flex flex-col items-end gap-1.5 w-[176px] sm:w-[228px]"
     >
       {/* Annual Newspaper Badge Above Minimap (accumulates unread editions, expires after ~2.5 months if unopened) */}
       {unreadNewspaperCount > 0 && onOpenAnnualNewspaper && (
@@ -187,6 +187,8 @@ export const WorldEventToastStack: React.FC<WorldEventToastStackProps> = ({
           type="button"
           data-testid="minimap-newspaper-badge"
           onClick={onOpenAnnualNewspaper}
+          onWheel={(e) => e.stopPropagation()}
+          onTouchMove={(e) => e.stopPropagation()}
           aria-label={`Okunmamış Yıllık Gazete (${unreadNewspaperCount} baskı)`}
           title={
             latestNewspaperYear
@@ -242,6 +244,8 @@ export const WorldEventToastStack: React.FC<WorldEventToastStackProps> = ({
           role="status"
           aria-live="polite"
           aria-atomic="true"
+          onWheel={(e) => e.stopPropagation()}
+          onTouchMove={(e) => e.stopPropagation()}
           className="hud-toast-banner pointer-events-auto w-full rounded-lg bg-[#14110e]/95 border border-[#caa15a]/65 shadow-xl text-[#f5ecd9] flex items-center backdrop-blur-sm"
         >
           <button
@@ -250,10 +254,10 @@ export const WorldEventToastStack: React.FC<WorldEventToastStackProps> = ({
             aria-label="Bildirimin tamamını oku"
             aria-expanded={historyOpen}
             onClick={() => setHistoryOpen(true)}
-            className="min-w-0 flex-1 flex items-center gap-1.5 px-2.5 py-2 text-left cursor-pointer"
+            className="min-w-0 flex-1 flex items-center gap-1.5 px-2 py-1.5 text-left cursor-pointer"
           >
             <Bell className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-            <span className="flex-1 min-w-0 text-[11px] font-semibold leading-snug line-clamp-2 break-words">
+            <span className="flex-1 min-w-0 text-[10.5px] font-semibold leading-snug line-clamp-2 break-words">
               {toastMessage}
             </span>
             <span className="text-[10px] font-bold text-[#e0b86e] shrink-0">Oku</span>
@@ -263,7 +267,7 @@ export const WorldEventToastStack: React.FC<WorldEventToastStackProps> = ({
               type="button"
               aria-label="Bildirimi kapat"
               onClick={onDismissToast}
-              className="w-9 h-9 rounded text-[#c5b79e] hover:text-white hover:bg-black/50 flex items-center justify-center shrink-0 cursor-pointer"
+              className="w-8 h-8 rounded text-[#c5b79e] hover:text-white hover:bg-black/50 flex items-center justify-center shrink-0 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>

@@ -572,13 +572,18 @@ test('ConstructionDrawer previews batch cost and construction time before long-p
       root.render(React.createElement(ConstructionDrawer, props));
     });
 
-    // 1. Initially in Catalog view: building card visible, NO bottom city list
+    // 1. Initially in Catalog view: compact building card visible, NO recommendation banner, NO bottom city list
+    assert.equal(
+      container.querySelector('[data-testid="construction-recommended-action"]'),
+      null,
+      'Strategic recommendation strip should not clutter the construction menu'
+    );
     const factoryBtn = container.querySelector('[data-testid="construction-item-bld:factory"]') as HTMLButtonElement | null;
     assert.ok(factoryBtn, 'Factory building card should render in Catalog view');
-    const cardArtwork = factoryBtn.querySelector('div.relative.w-full') as HTMLDivElement | null;
+    const cardArtwork = factoryBtn.querySelector('div.relative.shrink-0') as HTMLDivElement | null;
     assert.ok(cardArtwork, 'Construction card artwork should render');
-    assert.match(cardArtwork.className, /h-\[82px\]\s+sm:h-\[90px\]/, 'catalog artwork should stay compact');
-    assert.equal(factoryBtn.querySelector('h3')?.classList.contains('text-sm'), true, 'building titles should retain readable text size');
+    assert.match(cardArtwork.className, /w-\[78px\]\s+sm:w-\[90px\]/, 'catalog artwork should use compact horizontal thumbnail');
+    assert.ok(factoryBtn.querySelector('h3')?.textContent?.includes('Fabrika'), 'building title should render cleanly');
     assert.equal(
       container.querySelector('[data-testid="construction-city-list"]'),
       null,

@@ -1,13 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { CommandDrawersProps } from "./drawerTypes";
 import {
-  ARMY_GENERATIONS_1440,
-  ARMY_GENERATIONS_1876,
-  ARMY_GENERATIONS_1934,
-  ARMY_GENERATIONS_2026,
   getArmyGenerationInfo,
   getNationModernizedTier,
-  getNationUnlockedMilTier,
 } from "../../data/world2026Data";
 import {
   computeNationManpowerCap,
@@ -21,7 +16,6 @@ import {
   AoH3MenuBanner,
 } from "../illustrations/AoH3Illustrations";
 import { AoH3PaintedEmblem } from "../common/AoH3PaintedEmblem";
-import { UnitTreeSection } from "./military/UnitTreeSection";
 import { ForcesFrontSection } from "./military/ForcesFrontSection";
 import { RecruitMercenarySection } from "./military/RecruitMercenarySection";
 import { CommandersSection } from "./military/CommandersSection";
@@ -30,7 +24,7 @@ import { MilitaryIndustryEquipmentSection } from "./military/MilitaryIndustryEqu
 import { computeNationNavalUpkeep } from "../../engine/navalFleetEngine";
 import { computeNationIndustrialEquipmentProfile } from "../../engine/industrialEquipmentEngine";
 
-type MilitaryTab = "RECRUIT" | "INDUSTRY" | "FORCES" | "TREE" | "NAVY" | "COMMANDERS";
+type MilitaryTab = "RECRUIT" | "INDUSTRY" | "FORCES" | "NAVY" | "COMMANDERS";
 
 export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
   onSetActiveTab,
@@ -137,19 +131,8 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
       ? territories[recruitCityId]
       : territories[preferredCityId] || null;
 
-  const unlockedMilTier = getNationUnlockedMilTier(playerNation);
   const modernizedTier = getNationModernizedTier(playerNation);
   const activeArmyGen = getArmyGenerationInfo(gameMode, modernizedTier);
-  const generationList =
-    gameMode === "EMPIRES_1440" ||
-    gameMode === "EMPIRES_1512" ||
-    gameMode === "EMPIRES_1683"
-      ? ARMY_GENERATIONS_1440
-      : gameMode === "SICK_MAN_1876"
-      ? ARMY_GENERATIONS_1876
-      : gameMode === "WW2_1934"
-      ? ARMY_GENERATIONS_1934
-      : ARMY_GENERATIONS_2026;
   const manpowerCap = computeNationManpowerCap(playerNation, territories);
   const equipmentProfile = useMemo(
     () =>
@@ -250,17 +233,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
   }, [playerNation.capitalTerritoryId, territories, ownedProvinces]);
 
   const bannerCfg =
-    militaryTab === "TREE"
-      ? {
-          artKey: "INFANTRY" as const,
-          branch: "MILITARY" as const,
-          title: "Birlik Ağacı & Nesil Gelişimi",
-          subtitle: `${activeArmyGen.generationLabel} (${activeArmyGen.eraTitle}) · Açık Nesil ${
-            unlockedMilTier + 1
-          }/${generationList.length}`,
-          icon: "sword" as AoH3GlyphName,
-        }
-      : militaryTab === "FORCES"
+    militaryTab === "FORCES"
       ? {
           artKey: "FORTRESS" as const,
           branch: "MILITARY" as const,
@@ -279,7 +252,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           title: "Asker Toplama",
           subtitle: `Ordu ${formatTroopsShort(
             playerEconomy.totalGarrison
-          )} · İG ${(playerNation.manpower / 1000).toFixed(0)}/${(
+          )} · İnsan Gücü ${(playerNation.manpower / 1000).toFixed(0)}/${(
             manpowerCap / 1000
           ).toFixed(0)}B`,
           icon: "sword" as AoH3GlyphName,
@@ -337,24 +310,24 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
 
       <section data-testid="military-status-summary" className="rounded-2xl border border-[#caa15a]/35 bg-[#14100c] p-2.5 space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-[#b8a990]">Ordu Durum Özeti</div>
-          <span className={`text-[10px] font-bold ${equipmentProfile.status === "CRITICAL" ? "text-rose-300" : equipmentProfile.status === "LOW" ? "text-amber-300" : "text-emerald-300"}`}>
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[#cabca2]">Ordu Durum Özeti</div>
+          <span className={`text-[11px] font-bold ${equipmentProfile.status === "CRITICAL" ? "text-rose-300" : equipmentProfile.status === "LOW" ? "text-amber-300" : "text-emerald-300"}`}>
             {equipmentProfile.status === "CRITICAL" ? "Teçhizat kritik" : equipmentProfile.status === "LOW" ? "Stok düşük" : "Teçhizat yeterli"}
           </span>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[10px] font-mono-num">
-          <div className="rounded-lg bg-[#1b150f] border border-[#caa15a]/20 px-2 py-1.5"><div className="text-[#9e907a]">Hazırlık</div><strong className={equipmentProfile.readinessPct < 60 ? "text-rose-300" : "text-emerald-300"}>%{equipmentProfile.readinessPct}</strong></div>
-          <div className="rounded-lg bg-[#1b150f] border border-[#caa15a]/20 px-2 py-1.5"><div className="text-[#9e907a]">İkmal</div><strong className={nationalSupply?.status === "CRITICAL" ? "text-rose-300" : nationalSupply?.status === "WARNING" ? "text-amber-300" : "text-emerald-300"}>{nationalSupply ? `${formatTroopsShort(nationalSupply.activeTroops)}/${formatTroopsShort(nationalSupply.totalCapacity)}` : "Hazır"}</strong></div>
-          <div className="rounded-lg bg-[#1b150f] border border-[#caa15a]/20 px-2 py-1.5"><div className="text-[#9e907a]">Hafif</div><strong className="text-[#f3ead7]">{equipmentProfile.currentLight.toLocaleString("tr-TR")}/{equipmentProfile.targetLightReserve.toLocaleString("tr-TR")}</strong></div>
-          <div className="rounded-lg bg-[#1b150f] border border-[#caa15a]/20 px-2 py-1.5"><div className="text-[#9e907a]">Ağır</div><strong className="text-[#f3ead7]">{equipmentProfile.currentHeavy.toLocaleString("tr-TR")}/{equipmentProfile.targetHeavyReserve.toLocaleString("tr-TR")}</strong></div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px] font-mono-num">
+          <div className="rounded-lg bg-[#1b150f] border border-[#caa15a]/20 px-2.5 py-1.5"><div className="text-[#b8a990]">Hazırlık</div><strong className={equipmentProfile.readinessPct < 60 ? "text-rose-300" : "text-emerald-300"}>%{equipmentProfile.readinessPct}</strong></div>
+          <div className="rounded-lg bg-[#1b150f] border border-[#caa15a]/20 px-2.5 py-1.5"><div className="text-[#b8a990]">İkmal</div><strong className={nationalSupply?.status === "CRITICAL" ? "text-rose-300" : nationalSupply?.status === "WARNING" ? "text-amber-300" : "text-emerald-300"}>{nationalSupply ? `${formatTroopsShort(nationalSupply.activeTroops)}/${formatTroopsShort(nationalSupply.totalCapacity)}` : "Hazır"}</strong></div>
+          <div className="rounded-lg bg-[#1b150f] border border-[#caa15a]/20 px-2.5 py-1.5"><div className="text-[#b8a990]">Hafif Teçhizat</div><strong className="text-[#f3ead7]">{equipmentProfile.currentLight.toLocaleString("tr-TR")}/{equipmentProfile.targetLightReserve.toLocaleString("tr-TR")}</strong></div>
+          <div className="rounded-lg bg-[#1b150f] border border-[#caa15a]/20 px-2.5 py-1.5"><div className="text-[#b8a990]">Ağır Teçhizat</div><strong className="text-[#f3ead7]">{equipmentProfile.currentHeavy.toLocaleString("tr-TR")}/{equipmentProfile.targetHeavyReserve.toLocaleString("tr-TR")}</strong></div>
         </div>
-        <div className="flex items-center justify-between gap-2 text-[10px]">
-          <span className="text-[#c5b79e]">{equipmentProfile.status === "CRITICAL" || equipmentProfile.status === "LOW" ? "Önce üretim payını artır, sonra asker topla." : "Stok yeterli; sıradaki adım asker toplamak."}</span>
-          <button type="button" data-testid="military-summary-next-action" onClick={() => { sound.playClick(); setMilitaryTab(equipmentProfile.status === "CRITICAL" || equipmentProfile.status === "LOW" ? "INDUSTRY" : "RECRUIT"); }} className="min-h-[34px] shrink-0 rounded-lg bg-[#caa15a] px-2.5 py-1 font-bold text-[#14100c]">{equipmentProfile.status === "CRITICAL" || equipmentProfile.status === "LOW" ? "Üretime git" : "Asker al"}</button>
+        <div className="flex items-center justify-between gap-2 text-[11px]">
+          <span className="text-[#d6c8b0]">{equipmentProfile.status === "CRITICAL" || equipmentProfile.status === "LOW" ? "Önce üretim payını artır, sonra asker topla." : "Stok yeterli; sıradaki adım asker toplamak."}</span>
+          <button type="button" data-testid="military-summary-next-action" onClick={() => { sound.playClick(); setMilitaryTab(equipmentProfile.status === "CRITICAL" || equipmentProfile.status === "LOW" ? "INDUSTRY" : "RECRUIT"); }} className="min-h-[36px] shrink-0 rounded-lg bg-[#caa15a] px-3 py-1 font-bold text-[#14100c] cursor-pointer">{equipmentProfile.status === "CRITICAL" || equipmentProfile.status === "LOW" ? "Üretime git" : "Asker al"}</button>
         </div>
       </section>
 
-      {/* 6-Tab Switcher: Asker Al · Teçhizat · Ordular · Ağaç · Deniz · Paşalar */}
+      {/* 5-Tab Switcher: Asker Al · Teçhizat · Ordular · Deniz · Paşalar */}
       <div className="landscape-left-sticky-tabs flex flex-col gap-1.5 pb-1.5 border-b border-[#caa15a]/25">
         <div
           role="tablist"
@@ -365,7 +338,6 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
             { id: "RECRUIT" as const, label: "Asker Al", icon: "sword" as AoH3GlyphName, testId: "mil-tab-recruit" },
             { id: "INDUSTRY" as const, label: "Teçhizat", icon: "hammer" as AoH3GlyphName, testId: "mil-tab-industry" },
             { id: "FORCES" as const, label: "Ordular", icon: "shield" as AoH3GlyphName, testId: "mil-tab-forces" },
-            { id: "TREE" as const, label: "Ağaç", icon: "science" as AoH3GlyphName, testId: "mil-tab-tree" },
             { id: "NAVY" as const, label: "Deniz", icon: "anchor" as AoH3GlyphName, testId: "mil-tab-navy" },
             {
               id: "COMMANDERS" as const,
@@ -381,10 +353,10 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
               aria-selected={militaryTab === t.id}
               data-testid={t.testId}
               onClick={() => { sound.playClick(); setMilitaryTab(t.id); }}
-              className={`min-h-[44px] min-w-[74px] px-2 py-1 rounded-lg text-[10px] font-bold flex-1 snap-start items-center justify-center gap-1 transition-colors whitespace-nowrap truncate cursor-pointer ${
+              className={`min-h-[44px] min-w-[74px] px-2 py-1 rounded-lg text-[11px] font-bold flex-1 snap-start items-center justify-center gap-1 transition-colors whitespace-nowrap truncate cursor-pointer ${
                 militaryTab === t.id
                   ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14100c] shadow"
-                  : "text-[#d8cbb5] hover:text-[#faf3e3]"
+                  : "text-[#e5d9c3] hover:text-[#faf3e3]"
               }`}
             >
               <AoH3GlyphSvg name={t.icon} className="w-3.5 h-3.5 shrink-0" />
@@ -452,7 +424,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           <span className="text-[#caa15a]/40">·</span>
           <span className="inline-flex items-center gap-1">
             <AoH3GlyphSvg name="users" className="w-3 h-3 text-[#e0b86e] shrink-0" />
-            <span>İG</span>
+            <span>İnsan Gücü</span>
             <strong className="text-[#e0b86e]">
               {(playerNation.manpower / 1000).toFixed(1)}B /{" "}
               {(manpowerCap / 1000).toFixed(0)}B
@@ -487,8 +459,8 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
                 : `-%${Math.abs(equipmentBonusPct)}`}
               )
             </strong>
-            <span className="inline text-[8px] text-[#c5b79e]">
-              H {equipmentProfile.currentLight.toLocaleString("tr-TR")} · A {equipmentProfile.currentHeavy.toLocaleString("tr-TR")}
+            <span className="inline text-[10px] text-[#d6c8b0]">
+              Hafif {equipmentProfile.currentLight.toLocaleString("tr-TR")} · Ağır {equipmentProfile.currentHeavy.toLocaleString("tr-TR")}
             </span>
           </button>
           <span className="text-[#caa15a]/40">·</span>
@@ -498,23 +470,6 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
           </span>
         </div>
       </div>
-
-      {militaryTab === "TREE" && (
-        <UnitTreeSection
-          playerNation={playerNation}
-          playerEconomy={playerEconomy}
-          gameMode={gameMode}
-          ownedProvinces={ownedProvinces}
-          activeRecruitCity={activeRecruitCity}
-          setRecruitCityId={setRecruitCityId}
-          generationList={generationList}
-          unlockedMilTier={unlockedMilTier}
-          modernizedTier={modernizedTier}
-          onModernizeNationalArmy={onModernizeNationalArmy}
-          onRecruitUnit={onRecruitUnit}
-          onOpenRecruitTab={() => setMilitaryTab("RECRUIT")}
-        />
-      )}
 
       {militaryTab === "FORCES" && (
         <div

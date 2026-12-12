@@ -60,9 +60,9 @@ export const VisualEffectStrip: React.FC<{
         return (
           <span
             key={`${tok}-${idx}`}
-            className={`inline-flex items-center gap-1 text-[10px] font-mono-num font-bold leading-tight ${tone}`}
+            className={`inline-flex items-center gap-1 text-[10.5px] font-mono-num font-bold leading-snug ${tone}`}
           >
-            <AoH3GlyphSvg name={inferEffectGlyph(tok)} className="w-2.5 h-2.5 shrink-0 opacity-90" />
+            <AoH3GlyphSvg name={inferEffectGlyph(tok)} className="w-3 h-3 shrink-0 opacity-90" />
             <span>{tok}</span>
           </span>
         );

@@ -91,13 +91,15 @@ export const EconomyIndustryCard: React.FC<EconomyIndustryCardProps> = ({
         />
       </div>
 
-      <div data-testid="economy-industry-tradeoff" className="rounded-lg border border-[#caa15a]/20 bg-[#1b140d] px-2 py-1.5 text-[10px] leading-relaxed text-[#c5b79e]">
+      <div data-testid="economy-industry-tradeoff" className="rounded-lg border border-[#caa15a]/25 bg-[#1b140d] px-2.5 py-2 text-[11px] leading-relaxed text-[#d6c8b0]">
         <span className="font-bold text-amber-300">Askerî pay %{profile.militaryFactoryShare}</span>
-        <span className="mx-1 text-[#caa15a]/50">→</span>
-        <span>Hafif {profile.netDailyLight >= 0 ? "+" : ""}{profile.netDailyLight}/g · Ağır {profile.netDailyHeavy >= 0 ? "+" : ""}{profile.netDailyHeavy}/g</span>
-        <span className="mx-1 text-[#caa15a]/50">·</span>
+        <span className="mx-1 text-[#caa15a]/60">→</span>
+        <span>
+          {labels.lightShort} {profile.netDailyLight >= 0 ? "+" : ""}{profile.netDailyLight}/gün · {labels.heavyShort} {profile.netDailyHeavy >= 0 ? "+" : ""}{profile.netDailyHeavy}/gün
+        </span>
+        <span className="mx-1 text-[#caa15a]/60">·</span>
         <span className={profile.constructionSpeedMult >= 1 ? "text-emerald-300" : "text-amber-200"}>
-          Sivil inşaat {profile.constructionSpeedMult.toFixed(2)}x
+          İnşaat hızı {profile.constructionSpeedMult.toFixed(2)}x
         </span>
       </div>
 

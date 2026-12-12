@@ -95,6 +95,17 @@ test('computeSmartCoreLoopAlerts prioritizes ready peace and coalition risk and 
     truceUntilTick: 0,
   };
 
+  // Occupy half of the rival's provinces so territory warBalanceScore >= 25% (even if attackerWarScore is battle-inflated to 99)
+  const rivalProvs = Object.values(world.territories).filter(
+    (t) => t.ownerId === rivalId && !t.isOccupied
+  );
+  const halfCount = Math.max(1, Math.ceil(rivalProvs.length / 2));
+  for (let i = 0; i < halfCount; i++) {
+    rivalProvs[i].ownerId = playerId;
+    rivalProvs[i].isOccupied = true;
+    rivalProvs[i].occupiedFromId = rivalId;
+  }
+
   const war: ActiveWar = {
     id: 'war-ready-1',
     name: 'Barışa Hazır Savaş',
@@ -103,7 +114,7 @@ test('computeSmartCoreLoopAlerts prioritizes ready peace and coalition risk and 
     attackers: [playerId],
     defenders: [rivalId],
     startedTick: 5,
-    attackerWarScore: 36,
+    attackerWarScore: 99,
     casualtiesAttacker: 400,
     casualtiesDefender: 1500,
   };
@@ -122,6 +133,10 @@ test('computeSmartCoreLoopAlerts prioritizes ready peace and coalition risk and 
 
   assert.equal(alerts.length, 2);
   assert.equal(alerts[0].kind, 'PEACE_READY');
+  assert.ok(
+    !alerts[0].title.includes('+%99') || rivalProvs.length <= 1,
+    `PEACE_READY must reflect territory warBalanceScore rather than battle-inflated +99%: ${alerts[0].title}`
+  );
   assert.equal(alerts[1].kind, 'COALITION_THREAT');
 
   const assessment = evaluateRivalCoalitionAssessment({

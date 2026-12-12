@@ -82,7 +82,6 @@ import {
   formatTroops,
 } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
-import { CouncilInfluenceFlowCard, getCouncilInfluenceFlow } from './CouncilInfluenceFlowCard';
 
 type CouncilMainTab = 'COUNCIL' | 'INVESTMENTS' | 'MORE';
 type CouncilSubPicker =
@@ -352,8 +351,6 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
     }
     return pop;
   }, [ownedTerritories]);
-
-  const influenceFlow = getCouncilInfluenceFlow(playerNation, ownedTerritories);
 
   const councilStatItems = useMemo<AoH3StatEmblemItem[]>(() => {
     const capName = capitalTerritory
@@ -1096,21 +1093,6 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
             <div className="p-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:p-1.5 flex-1 space-y-2 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-1.5">
               {activeTab === 'COUNCIL' && (
                 <>
-                  {/* Live Gold & Legacy Micro-Bar */}
-                  <div className="flex items-center justify-between px-2.5 py-1 rounded-lg bg-[#110d0a] border border-[#c89d54]/20 text-[11px] font-mono-num">
-                    <span className="text-[#e0b86e] font-bold">
-                      {treasury.toLocaleString('tr-TR')} Altın
-                    </span>
-                    <span className="text-[#f3ead7] font-bold">
-                      {availLegacy.toFixed(1)} Miras{' '}
-                      <span className="text-emerald-300">
-                        (+{legacyBreakdown.totalMonthlyLegacy.toFixed(1)}/ay)
-                      </span>
-                    </span>
-                  </div>
-
-                  <CouncilInfluenceFlowCard {...influenceFlow} />
-
                   {/* Aggressive Expansion (AE) & Coalition Risk Tracker (Visible in Portrait, Desktop & Landscape) */}
                   {(() => {
                     const aeScore = Math.min(
@@ -1208,7 +1190,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                                   {SLOT_ICON_MAP[slot]}
                                   <span className="truncate">{slotTitle}</span>
                                 </div>
-                                <div className="text-[10.5px] text-[#a79982] truncate">
+                                <div className="text-[11px] text-[#c7b9a1] truncate">
                                   Koltuk boş — danışman atamak için dokunun
                                 </div>
                               </div>

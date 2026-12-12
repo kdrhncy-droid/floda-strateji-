@@ -3,7 +3,6 @@ import {
   ActiveWar, DiplomaticRelation, GameModeId, Nation, Territory, UnitType,
 } from "../../../types/game";
 import {
-  isAtWar,
   NationEconomyBreakdown,
 } from "../../../engine/simulationEngine";
 import {
@@ -126,55 +125,6 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
   } | null>(null);
 
   const nationalSupply = playerEconomy.nationalSupply;
-
-  // Compute per-province national supply contribution & adjacent enemy border threat
-  const provinceThreatRows = useMemo(() => {
-    return ownedProvinces
-      .map((prov) => {
-        const isCapitalRoot =
-          Boolean(nationalSupply) &&
-          prov.id === nationalSupply?.capitalTerritoryId &&
-          !nationalSupply?.capitalFallen;
-        const isBlockaded = Boolean(
-          nationalSupply &&
-            !nationalSupply.connectedProvinceIds.has(prov.id) &&
-            prov.isCoastal
-        );
-        const supplyContrib = computeProvinceSupplyContribution(prov, {
-          isCapitalRoot,
-          isBlockaded,
-        });
-        const isConnectedToCapital = nationalSupply
-          ? nationalSupply.connectedProvinceIds.has(prov.id)
-          : !prov.rebelHeld && !prov.isOccupied;
-        let enemyBorderTroops = 0;
-        let warBorderTroops = 0;
-        for (const nId of prov.neighbors) {
-          const nb = territories[nId];
-          if (!nb || nb.ownerId === playerNation.id) continue;
-          enemyBorderTroops += nb.garrison || 0;
-          if (isAtWar(wars, playerNation.id, nb.ownerId)) {
-            warBorderTroops += nb.garrison || 0;
-          }
-        }
-        return {
-          prov,
-          supplyContribution: supplyContrib.rawTotal,
-          isConnectedToCapital,
-          warBorderTroops,
-          enemyBorderTroops,
-          threatTroops:
-            warBorderTroops > 0 ? warBorderTroops : enemyBorderTroops,
-          isAtWarBorder: warBorderTroops > 0,
-        };
-      })
-      .sort(
-        (a, b) =>
-          Number(b.isAtWarBorder) - Number(a.isAtWarBorder) ||
-          b.threatTroops - a.threatTroops ||
-          Number(b.prov.isCapital) - Number(a.prov.isCapital)
-      );
-  }, [ownedProvinces, playerNation.id, territories, wars, nationalSupply]);
 
   const activeCitySupplyContribution = useMemo(() => {
     if (!activeRecruitCity) return 0;
@@ -855,73 +805,6 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
           )}
         </div>
       )}
-
-      {/* Province Garrison, Capital Supply Contribution & Border Threat List */}
-      <div className="bg-[#14100c] border border-[#caa15a]/35 rounded-2xl p-2.5 space-y-1.5">
-        <div className="flex items-center justify-between px-1">
-          <span className="text-[11px] font-bold text-[#e0b86e]">
-            Eyaletler &amp; Sınır Tehdidi
-          </span>
-          <span className="text-[10px] font-mono-num text-[#b8a990]">
-            Garnizon / İkmal Katkısı
-          </span>
-        </div>
-        <div className="space-y-1 max-h-[175px] overflow-y-auto pr-0.5">
-          {provinceThreatRows.map((row) => {
-            const selected = activeRecruitCity?.id === row.prov.id;
-            return (
-              <button
-                key={row.prov.id}
-                type="button"
-                onClick={() => {
-                  setRecruitCityId(row.prov.id);
-                  onSelectTerritory(row.prov.id);
-                }}
-                className={`w-full rounded-xl border px-2.5 py-1.5 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer ${
-                  selected
-                    ? "bg-[#241b12] border-[#e0b86e]"
-                    : "bg-[#18130e] border-[#caa15a]/20 hover:border-[#caa15a]/50"
-                }`}
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="text-[11.5px] font-bold text-[#faf3e3] truncate">
-                    {cleanProvinceName(row.prov.name)}
-                  </div>
-                  {row.threatTroops > 0 && (
-                    <div
-                      className={`text-[10px] font-mono-num font-bold inline-flex items-center gap-1 ${
-                        row.isAtWarBorder ? "text-rose-400" : "text-amber-300"
-                      }`}
-                    >
-                      <AoH3GlyphSvg name="alert" className="w-2.5 h-2.5 shrink-0" />
-                      <span>
-                        Sınır: {row.isAtWarBorder ? "Düşman" : "Komşu"}{" "}
-                        {formatTroopsShort(row.threatTroops)}
-                      </span>
-                    </div>
-                  )}
-                </div>
-                <div className="text-right font-mono-num tabular-nums shrink-0">
-                  <div className="text-[11px] font-extrabold text-[#f3ead7]">
-                    {formatTroopsShort(row.prov.garrison)}
-                  </div>
-                  <div
-                    className={`text-[9.5px] ${
-                      row.isConnectedToCapital
-                        ? "text-emerald-400"
-                        : "text-rose-400 font-bold"
-                    }`}
-                  >
-                    {row.isConnectedToCapital
-                      ? `+${formatTroopsShort(row.supplyContribution)} İkmal`
-                      : "Bağ Kesik"}
-                  </div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
 
       <ArmyModernizationCard
         playerNation={playerNation}

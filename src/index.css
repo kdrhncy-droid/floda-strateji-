@@ -201,17 +201,21 @@ html[data-floda-ui-mod='custom'] .hud-nav-active {
   padding-top: env(safe-area-inset-top, 0px);
 }
 
-/* iPhone çentiği/Dynamic Island için kritik bildirimlerin ortak ankrajı. */
+/* iPhone çentiği/Dynamic Island için kritik savaş duyurularının üst çubuğun altında kalan ankrajı. */
 .hud-notification-center {
   position: fixed !important;
-  top: max(0.5rem, calc(env(safe-area-inset-top, 0px) + 0.5rem)) !important;
+  top: max(3.6rem, calc(env(safe-area-inset-top, 0px) + 3.6rem)) !important;
   left: 50% !important;
   right: auto !important;
   bottom: auto !important;
   transform: translateX(-50%) !important;
   width: min(420px, calc(100vw - 1rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))) !important;
-  max-height: calc(100dvh - 1rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+  max-height: calc(100dvh - 4rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
   z-index: 70 !important;
+}
+
+.hud-minimap-dock:has(.hud-action-feedback-panel) {
+  z-index: 65 !important;
 }
 
 /* Modal/drawer içerikleri çentiğin altına taşmasın. */
@@ -579,7 +583,10 @@ html[data-floda-ui-mod='custom'] .hud-nav-active {
     height: 76px !important;
   }
   .hud-world-toast-stack {
-    width: min(210px, 34vw) !important;
+    width: min(192px, 32vw) !important;
+  }
+  .hud-notification-center {
+    top: calc(env(safe-area-inset-top, 0px) + 3.05rem) !important;
   }
   /* Action feedback stays legible without hiding the left navigation rail. */
   .hud-action-feedback-panel {
@@ -821,11 +828,11 @@ html[data-floda-ui-mod='custom'] .hud-nav-active {
 
   .hud-drawer-wrapper[data-drawer-tab="CONSTRUCTION"] .landscape-construction-category-tab {
     flex: 0 0 auto !important;
-    min-width: 3.65rem !important;
-    min-height: 2.35rem !important;
+    min-width: 3.45rem !important;
+    min-height: 1.95rem !important;
     padding-left: 0.45rem !important;
     padding-right: 0.45rem !important;
-    font-size: 0.68rem !important;
+    font-size: 0.66rem !important;
   }
 
   .hud-drawer-wrapper[data-drawer-tab="CONSTRUCTION"] [data-testid="construction-office-upgrade-card"] {

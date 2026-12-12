@@ -49,8 +49,6 @@ import { cleanProvinceName } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
 import { AoH3GlyphSvg, ResourceSvg } from '../illustrations/AoH3Illustrations';
 import { getBuildingArtwork, getSpecialtyArtwork } from './buildingArtwork';
-import { StrategicRecommendationStrip } from '../common/StrategicRecommendationStrip';
-import { chooseRecommendedBuilding } from '../../engine/strategicRecommendationEngine';
 import {
   BUILDING_CATEGORY_MAP,
   BUILDING_GLYPH_MAP,
@@ -212,10 +210,10 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
         id: `spec:${opt.id}`,
         option: opt,
         title: opt.name,
-        description: `Tamamlandığında temel GSYİH +${opt.gdpBonus} ve ${getBuildingDisplayName(BUILDINGS.find((b) => b.id === opt.buildingBoost)!, gameMode)} için +1 seviye sağlar. Yerel üretimdeki değişim şehre bağlıdır.`,
+        description: `Kurulduğu şehrin temel üretim gücünü +${opt.gdpBonus} artırır ve ${getBuildingDisplayName(BUILDINGS.find((b) => b.id === opt.buildingBoost)!, gameMode)} yapısını +1 seviye yükseltir.`,
         numericBonuses: [
-          `Temel GSYİH: +${opt.gdpBonus}`,
-          'Eyalet etkisi şehre göre değişir',
+          `Şehir Üretimi: +${opt.gdpBonus}`,
+          'Kalıcı kaynak verimi artışı',
         ],
         categories: ['RESOURCES'],
         baseCost: opt.costGold,
@@ -313,8 +311,6 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
       return true;
     });
   }, [catalogItems, itemCountsAndStats, ownedTerritories.length]);
-
-  const recommendedBuild = chooseRecommendedBuilding(visibleCatalogItems, nationEnergyProfile, nationConstructionCap);
 
   const filteredItems = useMemo(() => {
     if (category === 'ALL') return visibleCatalogItems;
@@ -722,21 +718,20 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
               })}
             </div>
 
-            <div className="flex items-center justify-between gap-2 px-1 text-[10px] text-[#c5b79e]">
+            <div className="flex items-center justify-between gap-2 px-1 text-[10.5px] leading-tight text-[#d6c8b0]">
               <span className="truncate">
-                Dokun: Şehir seç · Basılı tut: Toplu inşa · Fiyat ve süre ilk seviye içindir
+                Dokun: Şehir seç · Basılı tut: Toplu inşa
               </span>
-              <span className="font-mono-num tabular-nums text-[#e0b86e] shrink-0">
+              <span className="font-mono-num tabular-nums text-[#e0b86e] font-bold shrink-0">
                 {filteredItems.length} Yapı
               </span>
             </div>
-            {recommendedBuild && <StrategicRecommendationStrip testId="construction-recommended-action" title={`Devletine öneri: ${recommendedBuild.item.title}`} reason={recommendedBuild.reason} onClick={() => { sound.playClick(); setSelectedItemId(recommendedBuild.item.id); setCategory('ALL'); }} />}
           </div>
 
-          {/* Large Illustrated Oil-Painting Building Cards (Full Height, No Bottom City Split) */}
+          {/* Compact Illustrated Oil-Painting Building Cards */}
           <div
             data-testid="construction-catalog-list"
-            className="flex-1 min-h-0 overflow-y-auto pr-0.5 pb-2 space-y-2"
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] pr-0.5 pb-2 space-y-1.5"
           >
             {filteredItems.map((item) => {
               const isSelected = activeItem?.id === item.id;
@@ -773,7 +768,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
               return (
                 <div
                   key={item.id}
-                  className={`relative rounded-2xl border overflow-hidden transition-colors select-none ${
+                  className={`relative rounded-xl border overflow-hidden transition-colors select-none ${
                     isHoldingThis
                       ? 'bg-[#251d13] border-[#f6d98e] ring-1 ring-[#f6d98e]/80 shadow-xl'
                       : isSelected
@@ -781,7 +776,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                       : 'bg-[#17120d] border-[#caa15a]/35 hover:border-[#e0b86e]/70'
                   }`}
                 >
-                  {/* Main Interactive Large-Artwork Card Button (Click = City Picker, Hold = Build All Affordable) */}
+                  {/* Main Interactive Compact Card Button (Click = City Picker, Hold = Build All Affordable) */}
                   <button
                     type="button"
                     data-testid={`construction-item-${item.id}`}
@@ -801,11 +796,11 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                       setSelectedItemId(item.id);
                       setViewMode('CITIES');
                     }}
-                    className="w-full text-left block cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e0b86e]"
+                    className="relative w-full text-left flex items-stretch cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e0b86e]"
                   >
-                    {/* Large Full-Width Oil-Painted Building Showcase Artwork */}
+                    {/* Compact Left Artwork Thumbnail */}
                     <div
-                      className="relative w-full h-[82px] sm:h-[90px] overflow-hidden border-b border-[#caa15a]/30"
+                      className="relative w-[78px] sm:w-[90px] min-h-[68px] shrink-0 overflow-hidden border-r border-[#caa15a]/25"
                       style={{ background: item.artwork.fallbackGradient }}
                     >
                       {!imgBroken && (
@@ -826,97 +821,26 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                           className="w-full h-full object-cover"
                         />
                       )}
-
-                      {/* Measured Scrim for Guaranteed Contrast */}
                       <div
                         aria-hidden="true"
-                        className="absolute inset-0 bg-gradient-to-t from-[#120e0a] via-black/35 to-black/20 pointer-events-none"
+                        className="absolute inset-0 bg-gradient-to-t from-[#120e0a]/90 via-black/25 to-black/35 pointer-events-none"
                       />
-
-                      {/* Press-and-Hold Sweeping Progress Fill (Compositor-Only scaleX) */}
-                      {isHoldingThis && (
-                        <div
-                          data-testid={`construction-hold-progress-${item.id}`}
-                          className="absolute inset-0 pointer-events-none z-20"
-                        >
-                          <div
-                            className="absolute inset-0 bg-gradient-to-r from-[#caa15a]/55 via-emerald-500/45 to-emerald-400/55 origin-left"
-                            style={{ transform: `scaleX(${Math.max(0.02, holdPct / 100)})` }}
-                          />
-                          <div className="absolute inset-0 flex flex-col items-center justify-center px-3 text-center">
-                            <span className="font-mono-num tabular-nums text-2xl font-black text-[#fff7e2] drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
-                              %{holdPct}
-                            </span>
-                            <span className="text-[11px] font-extrabold text-[#faf3e3] bg-black/75 px-2.5 py-0.5 rounded-lg border border-[#e0b86e]/60 mt-1">
-                              {stats.batchPlan.affordableCount > 0
-                                ? `Toplu planı incele · ${stats.batchPlan.affordableCount} Şehir · ${stats.batchPlan.totalGoldCost.toLocaleString('tr-TR')}A`
-                                : 'Yetersiz Altın / Uygun Şehir Yok'}
-                            </span>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Brief Completion Flash */}
-                      {flashThis && !isHoldingThis && (
-                        <div
-                          data-testid="construction-batch-flash"
-                          className="absolute inset-0 z-20 bg-emerald-950/85 flex items-center justify-center px-3 pointer-events-none"
-                        >
-                          <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-200">
-                            <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-                            <span>{flashThis.label}</span>
-                          </span>
-                        </div>
-                      )}
-
-                      {/* Top-Left Category Glyph & Quiet Text Metadata */}
-                      <div className="absolute top-2 left-2 z-10 flex items-center gap-1.5 bg-black/70 px-2 py-0.5 rounded-lg border border-[#caa15a]/40 text-[10px] font-bold text-[#f3ead7]">
+                      <div className="absolute top-1 left-1 z-10 flex items-center gap-1 bg-black/75 px-1.5 py-0.5 rounded border border-[#caa15a]/40 text-[9px] font-bold text-[#f3ead7]">
                         {item.kind === 'BUILDING' ? (
-                          <AoH3GlyphSvg name={item.glyph} className="w-3.5 h-3.5 text-[#e0b86e]" />
+                          <AoH3GlyphSvg name={item.glyph} className="w-2.5 h-2.5 text-[#e0b86e]" />
                         ) : (
                           <ResourceSvg
                             resource={item.option.resource}
-                            className="w-3.5 h-3.5"
+                            className="w-2.5 h-2.5"
                           />
                         )}
-                        <span>{primaryCategoryLabel}</span>
-                        <span aria-hidden="true" className="text-[#caa15a]/60">·</span>
                         <span className="font-mono-num tabular-nums text-[#e0b86e]">
                           {stats.builtCount}/{stats.eligibleTotal}
                         </span>
                       </div>
-
-                      {/* Bottom Title & Cost Overlay directly on Artwork Scrim */}
-                      <div className="absolute bottom-2 inset-x-2.5 z-10 flex items-end justify-between gap-2">
-                        <div className="min-w-0">
-                          <h3 className="font-display text-sm font-bold text-[#faf3e3] leading-tight truncate drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]">
-                            {item.title}
-                          </h3>
-                          <div className="flex items-center gap-2 text-[10.5px] font-mono-num tabular-nums text-[#e5d8c0] mt-0.5">
-                            <span className="inline-flex items-center gap-1 text-[#f3d285] font-extrabold">
-                              <AoH3PaintedEmblem id="gold" size="2xs" />
-                              <span>{item.kind === 'BUILDING' ? 'Sv.1: ' : ''}{displayCost}A</span>
-                            </span>
-                            <span aria-hidden="true">·</span>
-                            <span>{displayDays}g</span>
-                            {hasActiveBuild && (
-                              <>
-                                <span aria-hidden="true">·</span>
-                                <span className="text-emerald-300 font-bold">
-                                  {stats.queuedCount} İnşada
-                                </span>
-                              </>
-                            )}
-                          </div>
-                        </div>
-
-                        <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-[#f3d285] shrink-0">
-                          <span>Şehir Seç</span>
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </span>
-                      </div>
-
-                      {/* Active Construction Progress Strip */}
+                      <span className="absolute bottom-1 left-1 z-10 text-[9.5px] font-bold text-[#f3ead7] bg-black/75 px-1.5 py-0.5 rounded truncate max-w-[74px]">
+                        {primaryCategoryLabel}
+                      </span>
                       {hasActiveBuild && !isHoldingThis && (
                         <div className="absolute bottom-0 inset-x-0 h-1 bg-black/75 z-10">
                           <div
@@ -929,11 +853,74 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                       )}
                     </div>
 
-                    <BuildingCardEffectFooter
-                      item={item}
-                      energy={nationEnergyProfile}
-                      affordableCount={stats.batchPlan.affordableCount}
-                    />
+                    {/* Right Compact Details Column */}
+                    <div className="flex-1 min-w-0 px-2.5 py-1.5 flex flex-col justify-center gap-0.5 bg-[#16110c]">
+                      <div className="flex items-center justify-between gap-1.5 pr-9">
+                        <h3 className="font-display text-[13px] font-bold text-[#faf3e3] leading-tight truncate">
+                          {item.title}
+                        </h3>
+                        <ChevronRight className="w-3.5 h-3.5 text-[#f3d285] shrink-0" />
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] font-mono-num tabular-nums text-[#f0e4cc] pr-8">
+                        <span className="inline-flex items-center gap-1 text-[#f3d285] font-extrabold">
+                          <AoH3PaintedEmblem id="gold" size="2xs" />
+                          <span>{item.kind === 'BUILDING' ? 'Sv.1: ' : ''}{displayCost} Altın</span>
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>{displayDays} gün</span>
+                        {hasActiveBuild && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-emerald-300 font-bold">
+                              {stats.queuedCount} İnşada
+                            </span>
+                          </>
+                        )}
+                      </div>
+
+                      <BuildingCardEffectFooter
+                        item={item}
+                        energy={nationEnergyProfile}
+                        affordableCount={stats.batchPlan.affordableCount}
+                      />
+                    </div>
+
+                    {/* Press-and-Hold Sweeping Progress Fill (Compositor-Only scaleX) */}
+                    {isHoldingThis && (
+                      <div
+                        data-testid={`construction-hold-progress-${item.id}`}
+                        className="absolute inset-0 pointer-events-none z-20"
+                      >
+                        <div
+                          className="absolute inset-0 bg-gradient-to-r from-[#caa15a]/55 via-emerald-500/45 to-emerald-400/55 origin-left"
+                          style={{ transform: `scaleX(${Math.max(0.02, holdPct / 100)})` }}
+                        />
+                        <div className="absolute inset-0 flex items-center justify-center gap-2.5 px-3 text-center bg-black/45">
+                          <span className="font-mono-num tabular-nums text-lg font-black text-[#fff7e2] drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
+                            %{holdPct}
+                          </span>
+                          <span className="text-[10.5px] font-extrabold text-[#faf3e3] bg-black/80 px-2 py-0.5 rounded-lg border border-[#e0b86e]/60">
+                            {stats.batchPlan.affordableCount > 0
+                              ? `Toplu planı incele · ${stats.batchPlan.affordableCount} Şehir · ${stats.batchPlan.totalGoldCost.toLocaleString('tr-TR')}A`
+                              : 'Yetersiz Altın / Uygun Şehir Yok'}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Brief Completion Flash */}
+                    {flashThis && !isHoldingThis && (
+                      <div
+                        data-testid="construction-batch-flash"
+                        className="absolute inset-0 z-20 bg-emerald-950/88 flex items-center justify-center px-3 pointer-events-none"
+                      >
+                        <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-200">
+                          <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                          <span>{flashThis.label}</span>
+                        </span>
+                      </div>
+                    )}
                   </button>
 
                   {/* Top-Right Compact Info Button (stops propagation cleanly) */}
@@ -948,13 +935,13 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                       sound.playClick();
                       setExpandedInfoId((prev) => (prev === item.id ? null : item.id));
                     }}
-                    className={`absolute top-1.5 right-1.5 z-30 w-9 h-9 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
+                    className={`absolute top-1.5 right-1.5 z-30 w-7 h-7 [@media(pointer:coarse)]:w-8 [@media(pointer:coarse)]:h-8 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
                       isInfoOpen
                         ? 'bg-[#caa15a] border-[#f6d98e] text-[#14100c]'
                         : 'bg-black/75 border-[#caa15a]/50 text-[#e0b86e] hover:text-white'
                     }`}
                   >
-                    <Info className="w-4 h-4" />
+                    <Info className="w-3.5 h-3.5" />
                   </button>
 
                   {isInfoOpen && (
@@ -1007,7 +994,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
 
             <div className="rounded-xl overflow-hidden border border-[#caa15a]/45 bg-[#17120d] shrink-0">
               <div
-                className="relative h-[74px] w-full overflow-hidden"
+                className="relative h-[54px] w-full overflow-hidden"
                 style={{ background: activeItem.artwork.fallbackGradient }}
               >
                 {!brokenArtworkIds[activeItem.id] && (
@@ -1024,12 +1011,12 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                   aria-hidden="true"
                   className="absolute inset-0 bg-gradient-to-t from-[#120e0a] via-black/45 to-black/15"
                 />
-                <div className="absolute bottom-1.5 inset-x-2.5 flex items-end justify-between gap-2">
+                <div className="absolute bottom-1 inset-x-2.5 flex items-end justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="font-display text-sm font-bold text-[#faf3e3] truncate">
+                    <div className="font-display text-xs sm:text-sm font-bold text-[#faf3e3] truncate">
                       {activeItem.title}
                     </div>
-                    <div className="flex flex-wrap items-center gap-x-2 text-[10px] font-mono-num font-bold text-emerald-400">
+                    <div className="flex flex-wrap items-center gap-x-2 text-[9.5px] font-mono-num font-bold text-emerald-400">
                       {activeItem.numericBonuses.map((line, i) => (
                         <span key={i} className="truncate">
                           {line}
@@ -1037,7 +1024,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                       ))}
                     </div>
                   </div>
-                  <span className="font-mono-num tabular-nums text-[10.5px] font-extrabold text-emerald-300 shrink-0">
+                  <span className="font-mono-num tabular-nums text-[10px] font-extrabold text-emerald-300 shrink-0">
                     {cityRows.filter((r) => r.eligible).length} Uygun
                   </span>
                 </div>
@@ -1061,11 +1048,10 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
 
             <div
               data-testid="construction-city-list"
-              className="space-y-1.5 flex-1 min-h-0 overflow-y-auto pr-0.5 pb-1"
+              className="space-y-1 flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] pr-0.5 pb-1"
             >
-            <div data-testid="construction-cost-explanation" className="text-[10px] leading-snug text-[#c7b9a2] px-1 space-y-1">
-              <p>Tek seferlik bedel: altın (A), varsa miras puanı (M). İnşaat tamamlanınca her yeni seviye için temel bakım: <strong className="text-[#f3d285]">{(BUILDING_MAINTENANCE_GOLD_PER_LEVEL[activeItem.kind === 'BUILDING' ? activeItem.buildingType : activeItem.option.buildingBoost] ?? 0.5).toLocaleString('tr-TR')} A/gün</strong>.</p>
-              <p>Süre, sırada bekleme hariçtir. Bu bakım indirim öncesidir; adliye, saray ve idare teknolojileri ülke giderini değiştirebilir. Yerel üretim tahmini net altın geliri değildir; vergi, asimilasyon ve diğer etkiler dahil değildir.</p>
+            <div data-testid="construction-cost-explanation" className="text-[10.5px] leading-snug text-[#d6c8b0] px-1.5 py-1 rounded-lg bg-[#120e0a] border border-[#caa15a]/20">
+              İnşa bedeli tek seferlik Altın (A) ve varsa Miras (M) tutarıdır. Bitince seviye başı <strong className="text-[#f3d285]">{(BUILDING_MAINTENANCE_GOLD_PER_LEVEL[activeItem.kind === 'BUILDING' ? activeItem.buildingType : activeItem.option.buildingBoost] ?? 0.5).toLocaleString('tr-TR')} Altın/gün</strong> temel bakım işler.
             </div>
               {cityRows.length === 0 ? (
                 <div className="p-4 rounded-xl bg-[#17120d] border border-[#caa15a]/25 text-center text-xs text-[#b8a990]">

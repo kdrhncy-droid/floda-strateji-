@@ -148,12 +148,15 @@ const FOREIGN_SUCCESSION_REGEX =
   /(vefat etti|seçimlerinde .* göreve geldi)/i;
 const PASSIVE_REMINDER_REGEX = /^(🏛️ Medeniyet Mirası Hazır:|⚠️ İkmal Hattı Tehlikede)/;
 
+const ROUTINE_COMBAT_CHATTER_REGEX =
+  /(kuşatması başladı!|kuşatma altına alındı!|savunması başarılı|taarruzu püskürtüldü|savunması kırıldı!|Meydan Muharebesi|Deniz Muharebesi Başladı)/i;
+
 function getToastPriority(msg: string): number {
   if (/^(DİKKAT:|AMFİBİ ÇIKARMA UYARISI:|DÜŞMAN DONANMASI:|⚠️ İkmal Hattı Çöktü)/.test(msg)) {
     return 100;
   }
   if (
-    /(Savaş Sebebi Hazır|savaş ilan etti|düştü \(|kuşatması|savunması|taarruzu|İsyan|Deniz Muharebesi|Deniz Zaferi|Deniz Yenilgisi|kurtarılarak|ele geçirildi)/.test(
+    /(Savaş Sebebi Hazır|savaş ilan etti|düştü \(|İsyan|Deniz Muharebesi Zaferi|Deniz Zaferi|Deniz Yenilgisi|kurtarılarak|ele geçirildi)/.test(
       msg
     )
   ) {
@@ -161,6 +164,9 @@ function getToastPriority(msg: string): number {
   }
   if (/(ittifak|antlaşma|görevi tamamlandı|Araştırma Tamamlandı|Öz Vatan \(Core\))/.test(msg)) {
     return 65;
+  }
+  if (ROUTINE_COMBAT_CHATTER_REGEX.test(msg)) {
+    return 35;
   }
   if (ROUTINE_BUILD_REGEX.test(msg) || ROUTINE_RECRUIT_REGEX.test(msg)) {
     return 25;
@@ -216,6 +222,11 @@ export function selectImportantTickToast(params: {
   }
 
   if (!best) return null;
+
+  // Avoid chain-spamming routine skirmish/build/recruit notifications while a toast is already visible
+  if (currentToast && bestScore < 60) {
+    return null;
+  }
 
   if (bestScore <= 25 && buildCount >= 2 && ROUTINE_BUILD_REGEX.test(best)) {
     return `${buildCount} eyalette bina inşası tamamlandı.`;

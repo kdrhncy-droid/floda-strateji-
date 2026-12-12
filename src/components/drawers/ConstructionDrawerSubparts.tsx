@@ -155,11 +155,11 @@ export const ConstructionTelemetryStrip: React.FC<{
   >
     <span
       className={`inline-flex items-center gap-1 font-bold ${
-        cap.remainingSlots === 0 ? 'text-amber-300' : 'text-[#d8cbb5]'
+        cap.remainingSlots === 0 ? 'text-amber-300' : 'text-[#e5d9c3]'
       }`}
       title="Aynı anda devam edebilecek ulusal inşaat şantiyesi sayısı (Teknoloji ve büyüklükle artar)."
     >
-      <AoH3GlyphSvg name="hammer" className="w-3 h-3 text-[#e0b86e] shrink-0" />
+      <AoH3GlyphSvg name="hammer" className="w-3.5 h-3.5 text-[#e0b86e] shrink-0" />
       <span>
         Şantiye {cap.activeCount}/{cap.maxConcurrent}
       </span>
@@ -176,7 +176,7 @@ export const ConstructionTelemetryStrip: React.FC<{
       }`}
       title={`${getEnergyGridDisplayLabel(gameMode)}: Üretilen ${energy.totalProduced} / Tüketilen ${energy.totalConsumed}. Açık oluşursa sanayi üretimi ve araştırma düşer.`}
     >
-      <AoH3GlyphSvg name="bolt" className="w-3 h-3 shrink-0" />
+      <AoH3GlyphSvg name="bolt" className="w-3.5 h-3.5 shrink-0" />
       <span>
         Enerji {energy.totalProduced}/{energy.totalConsumed} (
         {energy.balance >= 0 ? `+${energy.balance}` : energy.balance})
@@ -210,34 +210,34 @@ export const BuildingCardEffectFooter: React.FC<{
   );
 
   return (
-    <div className="px-3 py-2 flex items-center justify-between gap-2 bg-[#16110c]">
-      <div className="flex flex-col gap-1 min-w-0">
-        <VisualEffectStrip summary={item.numericBonuses.join(' · ')} />
-        {maint !== null && (
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] font-mono-num tabular-nums text-[#b8a990]">
-            <span className="inline-flex items-center gap-1">
+    <div className="flex flex-col gap-0.5 min-w-0 mt-0.5">
+      <VisualEffectStrip summary={item.numericBonuses.join(' · ')} />
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10px] font-mono-num tabular-nums text-[#cabca2]">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+          {maint !== null && (
+            <span className="inline-flex items-center gap-0.5">
               <AoH3GlyphSvg name="gold" className="w-2.5 h-2.5 shrink-0 text-[#e0b86e]" />
-              <span>Bakım -{maint.toLocaleString('tr-TR')}A/g</span>
+              <span>Bakım -{maint.toLocaleString('tr-TR')} Altın/gün</span>
             </span>
-            {isPlant ? (
-              <span className="inline-flex items-center gap-1 text-emerald-300 font-bold">
-                <AoH3GlyphSvg name="bolt" className="w-2.5 h-2.5 shrink-0" />
-                <span>+{plantOut.toLocaleString('tr-TR')} Enerji/sv</span>
-              </span>
-            ) : eCost > 0 ? (
-              <span className="inline-flex items-center gap-1 text-amber-300 font-bold">
-                <AoH3GlyphSvg name="bolt" className="w-2.5 h-2.5 shrink-0" />
-                <span>-{eCost.toLocaleString('tr-TR')} Enerji/sv</span>
-              </span>
-            ) : null}
-          </div>
+          )}
+          {isPlant ? (
+            <span className="inline-flex items-center gap-0.5 text-emerald-300 font-bold">
+              <AoH3GlyphSvg name="bolt" className="w-2.5 h-2.5 shrink-0" />
+              <span>+{plantOut.toLocaleString('tr-TR')} Enerji</span>
+            </span>
+          ) : eCost > 0 ? (
+            <span className="inline-flex items-center gap-0.5 text-amber-300 font-bold">
+              <AoH3GlyphSvg name="bolt" className="w-2.5 h-2.5 shrink-0" />
+              <span>-{eCost.toLocaleString('tr-TR')} Enerji</span>
+            </span>
+          ) : null}
+        </div>
+        {affordableCount > 0 && (
+          <span className="text-[10px] font-bold text-[#e0b86e] whitespace-nowrap shrink-0">
+            Basılı Tut: {affordableCount} Şehir
+          </span>
         )}
       </div>
-      {affordableCount > 0 && (
-        <span className="text-[10px] font-mono-num tabular-nums font-bold text-[#e0b86e] whitespace-nowrap shrink-0">
-          Basılı Tut: {affordableCount} Şehir
-        </span>
-      )}
     </div>
   );
 };

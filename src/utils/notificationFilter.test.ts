@@ -131,4 +131,14 @@ test('selectImportantTickToast blocks distant foreign successions, prioritizes c
     }),
     null
   );
+
+  // Routine battle/siege chatter does not overwrite an active toast
+  assert.equal(
+    selectImportantTickToast({
+      toasts: ['Meydan Muharebesi (Şarık - Tahran Hattı): Ordumuz yolda karşılaştığı İran ordusunu bozguna uğrattı!'],
+      currentToast: '1 şehirden 1.4B asker Tebriz hedefine sevk edildi!',
+      context: ctx,
+    }),
+    null
+  );
 });

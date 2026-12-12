@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronRight, Sparkles, TrendingUp } from 'lucide-react';
+import { ArrowRight, ChevronRight, Coins, FlaskConical, Sparkles, TrendingUp } from 'lucide-react';
 import type { Nation, Territory } from '../../../types/game';
 import {
   computeBulkEconomyInvestmentPackages,
@@ -119,6 +119,33 @@ export const AoH3BulkInvestmentHud: React.FC<AoH3BulkInvestmentHudProps> = ({
 
       {mode === 'ECONOMY' ? (
         <div className="space-y-2.5">
+          {/* Visual Cause-and-Effect Flow: Gold -> City Output -> Daily Tax Income */}
+          <div
+            data-testid="economy-investment-visual-flow"
+            className="rounded-xl bg-[#18130e] border border-[#caa15a]/30 p-2.5 space-y-1.5"
+          >
+            <div className="text-[11px] font-bold text-[#e0b86e] flex items-center gap-1.5">
+              <Coins className="w-3.5 h-3.5 shrink-0" />
+              <span>Ekonomi Yatırımı Ne İşe Yarar?</span>
+            </div>
+            <div className="grid grid-cols-[1fr_auto_1fr_auto_1fr] items-center gap-1.5 text-center text-[10.5px]">
+              <div className="rounded-lg bg-[#110d0a] border border-[#caa15a]/25 px-2 py-1.5">
+                <div className="font-bold text-[#f0cf88]">1. Altın + Miras</div>
+                <div className="text-[#cabca2] text-[10px]">Hazine harcaması</div>
+              </div>
+              <ArrowRight className="w-3.5 h-3.5 text-[#caa15a]" />
+              <div className="rounded-lg bg-[#110d0a] border border-[#caa15a]/25 px-2 py-1.5">
+                <div className="font-bold text-[#faf3e3]">2. Şehir Üretimi</div>
+                <div className="text-[#cabca2] text-[10px]">Kalıcı taban gücü</div>
+              </div>
+              <ArrowRight className="w-3.5 h-3.5 text-[#caa15a]" />
+              <div className="rounded-lg bg-[#110d0a] border border-emerald-500/30 px-2 py-1.5">
+                <div className="font-bold text-emerald-300">3. Günlük Gelir</div>
+                <div className="text-[#cabca2] text-[10px]">Her gün artan vergi</div>
+              </div>
+            </div>
+          </div>
+
           {/* Focus Province Card (Preserves single-province AoH3 HUD & test IDs) */}
           {focusProvince && onInvestInProvinceEconomy && (
             <ProvinceEconomyInvestCard
@@ -147,17 +174,17 @@ export const AoH3BulkInvestmentHud: React.FC<AoH3BulkInvestmentHudProps> = ({
                 <div className="absolute inset-0 bg-gradient-to-r from-[#120e0a]/95 via-[#18120c]/85 to-[#120e0a]/95 pointer-events-none" />
                 <div className="relative flex items-center justify-between gap-2">
                   <div>
-                    <div className="text-[11px] font-extrabold text-[#faf2e0] flex items-center gap-1.5">
+                    <div className="text-[11.5px] font-extrabold text-[#faf2e0] flex items-center gap-1.5">
                       <TrendingUp className="w-3.5 h-3.5 text-[#e0b86e]" />
                       <span>Toplu Şehir Ekonomisi Yatırımı</span>
                     </div>
-                    <div className="text-[9.5px] text-[#c2b297]">
-                      Şantiyeler doluyken en hızlı geri dönüşlü şehirlere toplu yatırım (azalan verim dengeli)
+                    <div className="text-[10.5px] text-[#d6c8b0]">
+                      En hızlı altın geri dönüşü sağlayan şehirleri otomatik seçer.
                     </div>
                   </div>
                   <div className="text-right font-mono-num shrink-0">
-                    <div className="text-[9px] uppercase text-[#b8a990]">Ulusal Doygunluk</div>
-                    <div className="text-[11px] font-extrabold text-[#e0b86e]">
+                    <div className="text-[9.5px] uppercase text-[#cabca2]">Ulusal Doluluk</div>
+                    <div className="text-xs font-extrabold text-[#e0b86e]">
                       %{bulkEco.nationalUtilizationPct}
                     </div>
                   </div>
@@ -178,7 +205,7 @@ export const AoH3BulkInvestmentHud: React.FC<AoH3BulkInvestmentHudProps> = ({
                         onInvestInProvinceEconomy(tid);
                       }
                     }}
-                    className={`rounded-xl p-2 border text-left transition-all flex flex-col justify-between gap-1.5 ${
+                    className={`rounded-xl p-2.5 border text-left transition-all flex flex-col justify-between gap-1.5 min-h-[56px] ${
                       pkg.canAfford && pkg.availableSteps > 0
                         ? 'bg-[#211a12] hover:bg-[#2b2217] border-[#caa15a]/55 hover:border-[#f0cf88] cursor-pointer shadow-sm'
                         : 'bg-[#120e0a]/80 border-[#caa15a]/20 opacity-60 cursor-not-allowed'
@@ -186,21 +213,21 @@ export const AoH3BulkInvestmentHud: React.FC<AoH3BulkInvestmentHudProps> = ({
                   >
                     <div className="flex items-start justify-between gap-1.5">
                       <div className="min-w-0">
-                        <div className="text-[11px] font-extrabold text-[#faf3e3] truncate">
+                        <div className="text-xs font-extrabold text-[#faf3e3] truncate">
                           {pkg.label}
                         </div>
-                        <div className="text-[9.5px] text-[#b8a990] truncate">
+                        <div className="text-[10.5px] text-[#cabca2] truncate">
                           {pkg.targetNamesSummary}
                         </div>
                       </div>
-                      <span className="px-1.5 py-0.5 rounded bg-[#14100c] border border-[#caa15a]/35 font-mono-num text-[9.5px] font-extrabold text-emerald-400 shrink-0">
-                        +{pkg.totalGdpGain} GSYİH
+                      <span className="px-1.5 py-0.5 rounded bg-[#14100c] border border-[#caa15a]/35 font-mono-num text-[10px] font-extrabold text-emerald-400 shrink-0">
+                        +{pkg.totalGdpGain} Üretim
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-[#caa15a]/15 font-mono-num text-[10px]">
+                    <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-[#caa15a]/15 font-mono-num text-[10.5px]">
                       <span className="text-emerald-300 font-bold">
-                        +{pkg.estimatedDailyGoldGain.toFixed(1)} A/g
+                        +{pkg.estimatedDailyGoldGain.toFixed(1)} Altın/gün
                       </span>
                       <span className="text-[#f0cf88] font-extrabold">
                         {pkg.totalGoldCost.toLocaleString('tr-TR')}A · {pkg.totalLegacyCost}M
@@ -249,10 +276,23 @@ export const AoH3BulkInvestmentHud: React.FC<AoH3BulkInvestmentHudProps> = ({
             </div>
           </div>
 
-          <div className="px-2.5 pb-2.5 space-y-1.5">
-            <p className="text-[9.5px] text-[#b8a990] leading-snug">
-              Teknoloji yatırımları kalıcı aylık araştırma üretimini büyütür ve aktif araştırmaya anlık ivme verir. Erken kartopu etkisini önlemek için teknoloji sayınız arttıkça maliyet yükselir ve anlık Ar-Ge bonusu dengelenir.
-            </p>
+          <div className="px-2.5 pb-2.5 space-y-2">
+            <div className="grid grid-cols-[1fr_auto_1fr_auto_1fr] items-center gap-1.5 text-center text-[10.5px] rounded-xl bg-[#110d0a] border border-[#caa15a]/25 p-2">
+              <div>
+                <div className="font-bold text-[#f0cf88] inline-flex items-center gap-1"><FlaskConical className="w-3 h-3" /> Akademi</div>
+                <div className="text-[#cabca2] text-[10px]">Altın + Miras</div>
+              </div>
+              <ArrowRight className="w-3.5 h-3.5 text-[#caa15a]" />
+              <div>
+                <div className="font-bold text-emerald-300">Kalıcı Bilim</div>
+                <div className="text-[#cabca2] text-[10px]">Aylık puan artışı</div>
+              </div>
+              <ArrowRight className="w-3.5 h-3.5 text-[#caa15a]" />
+              <div>
+                <div className="font-bold text-sky-300">Yeni Birim &amp; Yapı</div>
+                <div className="text-[#cabca2] text-[10px]">Araştırma hızlanır</div>
+              </div>
+            </div>
 
             <div className="space-y-1.5">
               {bulkTech.packages.map((pkg) => (

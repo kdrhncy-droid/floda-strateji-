@@ -2931,16 +2931,21 @@ test('E2E UI Flow 16: UnifiedWarAndPeaceModal renders SVG PeaceTheaterMap, locks
   assert.equal(submittedReq.recipientByTerritoryId?.I2, 'ALLY');
   await openModal.unmount();
 
-  // 3. The map dock shares the same war-loss values and can call an eligible ally.
+  // 3. The map dock shares the same war-loss values, shows enemy allies, and can call an eligible ally.
   const dockNations: Record<string, any> = {
     ...nations,
     FRIEND: { id: 'FRIEND', name: 'Gürcistan', color: '#f97316', flagCode: 'GE', treasury: 700, stability: 75, aggressiveExpansion: 0, unlockedTechs: [], enactedReforms: [], capitalTerritoryId: 'F1' },
+    ENEMY_ALLY: { id: 'ENEMY_ALLY', name: 'Afganistan', color: '#84cc16', flagCode: 'AF', treasury: 600, stability: 70, aggressiveExpansion: 0, unlockedTechs: [], enactedReforms: [], capitalTerritoryId: 'EA1' },
+  };
+  const dockWar: any = {
+    ...war,
+    defenders: [...war.defenders, 'ENEMY_ALLY'],
   };
   let calledAlly: [string, string] | null = null;
   const dockView = await mountComponent(
     React.createElement(UnifiedWarAndPeaceModal, {
-      war,
-      playerWars: [war],
+      war: dockWar,
+      playerWars: [dockWar],
       playerNationId: 'PLR',
       nations: dockNations,
       territories: terr100,
@@ -2963,10 +2968,12 @@ test('E2E UI Flow 16: UnifiedWarAndPeaceModal renders SVG PeaceTheaterMap, locks
   );
   assert.match(dockView.container.querySelector('[data-testid="peace-live-our-casualties"]')?.textContent || '', /500/);
   assert.match(dockView.container.querySelector('[data-testid="peace-live-enemy-casualties"]')?.textContent || '', /8[,.]?000/);
+  const enemyAllyChip = dockView.container.querySelector('[data-testid="peace-live-enemy-ally-ENEMY_ALLY"]') as HTMLElement | null;
+  assert.ok(enemyAllyChip && enemyAllyChip.textContent?.includes('Afganistan'), 'map dock must show enemy allies with nation name');
   const callFriend = dockView.container.querySelector('[data-testid="peace-live-call-ally-FRIEND"]') as HTMLButtonElement | null;
   assert.ok(callFriend, 'map dock must expose eligible allies as call-to-war actions');
   await act(async () => { callFriend.click(); });
-  assert.deepEqual(calledAlly, [war.id, 'FRIEND']);
+  assert.deepEqual(calledAlly, [dockWar.id, 'FRIEND']);
   await dockView.unmount();
 });
 

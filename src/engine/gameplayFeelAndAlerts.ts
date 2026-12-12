@@ -5,7 +5,10 @@ import type {
   Nation,
   Territory,
 } from '../types/game';
-import type { PeaceConferenceRequest } from './actions/peaceBudgetCalculator';
+import {
+  calculateWarPeaceBudget,
+  type PeaceConferenceRequest,
+} from './actions/peaceBudgetCalculator';
 import {
   computeWorldPowerRankings,
   type NationPowerRankingEntry,
@@ -370,24 +373,30 @@ export function computeSmartCoreLoopAlerts(params: {
   };
 
   let playerInWar = false;
-  // 1. Peace Ready alert (when player war score reaches >= 25% in an active war)
+  // 1. Peace Ready alert (strictly synced to occupation-based warBalanceScore, matching war HUD badge & peace table)
   for (const w of wars) {
     const isAttacker = w.attackerId === playerNationId || w.attackers.includes(playerNationId);
     const isDefender = w.defenderId === playerNationId || w.defenders.includes(playerNationId);
     if (!isAttacker && !isDefender) continue;
     playerInWar = true;
-    const score = isAttacker ? w.attackerWarScore : -w.attackerWarScore;
-    if (score >= 25 && alerts.length === 0) {
+    const budget = calculateWarPeaceBudget(w, playerNationId, territories, undefined, {
+      nations,
+      gameMode,
+    });
+    const balanceScore = budget.warBalanceScore;
+    if ((budget.canDemandTerritory || balanceScore >= 25) && alerts.length === 0) {
       const id = `peace-ready-${w.id}`;
       if (!isDismissed(id)) {
-        const enemyId = isAttacker ? w.defenderId : w.attackerId;
+        const enemyId = budget.enemyNationId;
         const enemyName = cleanNationName(nations[enemyId]?.name || 'Düşman');
         alerts.push({
           id,
           kind: 'PEACE_READY',
           severity: 'gold',
-          title: `Barışa Hazır (+%${Math.round(score)})`,
-          detail: `${enemyName} ile barış masasında toprak talep edebilirsin`,
+          title: `Barışa Hazır (+%${Math.round(balanceScore)})`,
+          detail: budget.canDemandTerritory
+            ? `${enemyName} ile barış masasında toprak talep edebilirsin`
+            : `${enemyName} ile beyaz barış imzalayabilirsin (toprak için %90+ gerekir)`,
           actionLabel: 'Barış Masası',
           warId: w.id,
         });

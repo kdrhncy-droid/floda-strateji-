@@ -20,7 +20,6 @@ import { cleanNationName } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
 import type { InspectedLandArmy } from './SelectedArmyHudBar';
 import type { MapMacroMode } from './MapModePillBar';
-import { MehterhaneDock } from './MehterhaneDock';
 import { QuickOnboardingOverlay } from './QuickOnboardingOverlay';
 import { BottomNavBar } from './BottomNavBar';
 import { MultiplayerPartnerHud } from './MultiplayerPartnerHud';
@@ -92,8 +91,8 @@ export function CampaignBottomDock({
   activeCrisis,
   activeSuccession,
   pendingWarMove,
-  dynamicWarMusic,
-  onUpdateSettings,
+  dynamicWarMusic: _dynamicWarMusic,
+  onUpdateSettings: _onUpdateSettings,
   onSetActiveTab,
   onSelectTerritory,
   onFocusCapital,
@@ -113,23 +112,6 @@ export function CampaignBottomDock({
 
   return (
     <>
-      <MehterhaneDock
-        yieldToArmyHud={Boolean(
-          inspectedLandArmy && activeTab === 'NONE' && macroMode === 'NONE'
-        )}
-        hideCompactOnMobile={Boolean(
-          activeTab !== 'NONE' ||
-            ((selectedTerritory || selectedSeaArmy || selectedNavalFleet) &&
-              activeTab === 'NONE' &&
-              macroMode === 'NONE') ||
-            macroMode !== 'NONE'
-        )}
-        dynamicWarMusic={dynamicWarMusic}
-        onToggleDynamicWarMusic={() => {
-          onUpdateSettings({ dynamicWarMusic: !dynamicWarMusic });
-        }}
-      />
-
       {!isSpectatorMode && (
         <QuickOnboardingOverlay
           visible={

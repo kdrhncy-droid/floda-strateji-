@@ -118,24 +118,24 @@ export const ProvinceEconomyInvestCard: React.FC<ProvinceEconomyInvestCardProps>
       <div className="p-2.5 sm:p-3 space-y-2.5">
         <div className="grid grid-cols-3 gap-1.5 font-mono-num text-center">
           <div className="rounded-lg bg-[#110d0a] border border-[#caa15a]/25 px-2 py-1.5">
-            <div className="text-[9.5px] font-sans text-[#a99980] flex items-center justify-center gap-1">
-              <AoH3GlyphSvg name="gold" className="w-2.5 h-2.5 text-[#e0b86e]" />
-              <span>Günlük Çıktı</span>
+            <div className="text-[10.5px] font-sans text-[#cabca2] flex items-center justify-center gap-1">
+              <AoH3GlyphSvg name="gold" className="w-3 h-3 text-[#e0b86e]" />
+              <span>Günlük Vergi</span>
             </div>
             <div className="text-xs font-extrabold text-emerald-400 mt-0.5">
-              +{provDev.effectiveDailyGdp}A/g
+              +{provDev.effectiveDailyGdp} Altın/g
             </div>
           </div>
 
           <div className="rounded-lg bg-[#110d0a] border border-[#caa15a]/25 px-2 py-1.5">
-            <div className="text-[9.5px] font-sans text-[#a99980] flex items-center justify-center gap-1">
-              <AoH3GlyphSvg name="star" className="w-2.5 h-2.5 text-[#e0b86e]" />
-              <span>Ekonomik Artış</span>
+            <div className="text-[10.5px] font-sans text-[#cabca2] flex items-center justify-center gap-1">
+              <AoH3GlyphSvg name="star" className="w-3 h-3 text-[#e0b86e]" />
+              <span>Yatırım Artışı</span>
             </div>
             <div className="text-xs font-extrabold text-[#f3ead7] mt-0.5">
-              +{roi.gainGdp}
+              +{roi.gainGdp} Üretim
               {!isMaxed && (
-                <span className="text-[10px] text-emerald-300 ml-1">
+                <span className="text-[10.5px] text-emerald-300 ml-1">
                   (+{roi.estimatedDailyGoldGain.toFixed(1)}A/g)
                 </span>
               )}
@@ -146,20 +146,20 @@ export const ProvinceEconomyInvestCard: React.FC<ProvinceEconomyInvestCardProps>
             className="rounded-lg bg-[#110d0a] border border-[#caa15a]/25 px-2 py-1.5"
             title="Yaklaşık Altın geri dönüş süresi (Miras maliyeti hariç)"
           >
-            <div className="text-[9.5px] font-sans text-[#a99980] flex items-center justify-center gap-1">
-              <AoH3GlyphSvg name="scale" className="w-2.5 h-2.5 text-[#e0b86e]" />
-              <span>Amorti</span>
+            <div className="text-[10.5px] font-sans text-[#cabca2] flex items-center justify-center gap-1">
+              <AoH3GlyphSvg name="scale" className="w-3 h-3 text-[#e0b86e]" />
+              <span>Geri Dönüş</span>
             </div>
             <div className="text-xs font-extrabold text-[#e0b86e] mt-0.5">
-              {isMaxed ? 'Tavan' : roi.paybackDays > 0 ? `~${roi.paybackDays}g` : '—'}
+              {isMaxed ? 'Tavan' : roi.paybackDays > 0 ? `~${roi.paybackDays} gün` : '—'}
             </div>
           </div>
         </div>
         <p
           data-testid="investment-roi-caveat"
-          className="text-[9.5px] leading-snug text-[#a99980]"
+          className="text-[10.5px] leading-snug text-[#cabca2]"
         >
-          Günlük Altın ve amorti yaklaşık tahmindir; bütçe, teknoloji, savaş, abluka, enerji ve olaylar gerçek tick’i değiştirebilir. Miras maliyeti amortiye dahil değildir.
+          Her yatırım bu şehrin günlük vergi ve üretim kapasitesini kalıcı yükseltir. Savaş, abluka ve bütçe oranları gerçek geliri değiştirebilir.
         </p>
 
         {/* Tangible Instant Investment Pulse Banner */}
@@ -184,8 +184,8 @@ export const ProvinceEconomyInvestCard: React.FC<ProvinceEconomyInvestCardProps>
               style={{ width: `${roi.utilizationPct}%` }}
             />
           </div>
-          <div className="flex items-center justify-between text-[10px] font-mono-num text-[#b8a990]">
-            <span>Kapasite %{roi.utilizationPct}</span>
+          <div className="flex items-center justify-between text-[10.5px] font-mono-num text-[#cabca2]">
+            <span>Yatırım Doluluğu %{roi.utilizationPct}</span>
             <span>Nüfus {(territory.population / 1000).toFixed(0)}B</span>
           </div>
         </div>

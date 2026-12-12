@@ -18,6 +18,7 @@ import {
   Music,
   Film,
   Archive,
+  SkipForward,
 } from 'lucide-react';
 import { CampaignDifficulty, CampaignTimelapse } from '../types/game';
 import { getCampaignDifficultyProfile } from '../engine/campaignDifficulty';
@@ -337,6 +338,19 @@ export const SystemAndSaveModal: React.FC<SystemAndSaveModalProps> = ({
                             <span>{t('system.playMusic')}</span>
                           </>
                         )}
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="settings-next-track-btn"
+                        onClick={() => {
+                          sound.playClick();
+                          music.nextTrack();
+                          setMusicTick((t) => t + 1);
+                        }}
+                        className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#211d18] hover:bg-[#2b251e] border border-[#c89d54]/40 text-xs font-semibold text-[#e0bc78] flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <SkipForward className="w-3.5 h-3.5" />
+                        <span>Sonraki Parça</span>
                       </button>
                       <button
                         type="button"

@@ -97,7 +97,7 @@ const DemandTile: React.FC<DemandTileProps> = ({
     onClick={() => {
       if (!disabled) onToggle?.();
     }}
-    className={`group relative flex flex-col gap-1 rounded-xl border px-2 py-1.5 text-left transition-colors ${
+    className={`group relative flex flex-col gap-1 [@media(max-height:540px)_and_(orientation:landscape)]:gap-0.5 rounded-xl border px-2 py-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 text-left transition-colors ${
       disabled
         ? 'cursor-not-allowed border-[#caa15a]/15 bg-[#120e0b]/60 opacity-55'
         : !onToggle
@@ -257,7 +257,7 @@ export const AoH3PeaceTreatyBoard: React.FC<AoH3PeaceTreatyBoardProps> = ({
       </div>
 
       {/* Puan bloğu: AoH3 "Score" satırı */}
-      <div className="space-y-1.5 px-3 py-2">
+      <div className="space-y-1.5 px-3 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:px-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1.5">
         <div className="flex items-end justify-between gap-2">
           <div className="flex items-baseline gap-1.5">
             <span className="text-[9px] font-bold uppercase tracking-[0.1em] text-[#a89b84]">
@@ -346,7 +346,7 @@ export const AoH3PeaceTreatyBoard: React.FC<AoH3PeaceTreatyBoardProps> = ({
       </div>
 
       {/* Talepler */}
-      <div className="border-t border-[#caa15a]/25 bg-[#14100c] px-3 py-2">
+      <div className="border-t border-[#caa15a]/25 bg-[#14100c] px-3 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:px-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1.5">
         <div className="mb-1.5 flex items-center justify-between">
           <span className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.12em] text-[#a89b84]">
             <AoH3GlyphSvg name="scroll" className="h-3 w-3 text-[#caa15a]" />

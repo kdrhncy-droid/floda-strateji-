@@ -7,6 +7,7 @@ import {
 } from "../../../engine/industrialEquipmentEngine";
 import { sound } from "../../../utils/soundEngine";
 import { AoH3GlyphSvg } from "../../illustrations/AoH3Illustrations";
+import { EquipmentArsenalVisualCard } from "./EquipmentArsenalVisualCard";
 export interface MilitaryIndustryEquipmentSectionProps {
   playerNation: Nation;
   ownedProvinces: Territory[];
@@ -156,10 +157,16 @@ export const MilitaryIndustryEquipmentSection: React.FC<
       data-testid="military-industry-panel"
       className="space-y-2.5 text-[#f3ead7]"
     >
+      <EquipmentArsenalVisualCard
+        profile={profile}
+        labels={labels}
+        gameMode={gameMode}
+      />
+
       <section className={`rounded-2xl border p-3 space-y-2 ${statusMeta.tone}`}>
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#b8a990]">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#cabca2]">
               Ordu Donanım Hazırlığı
             </div>
             <div className="flex items-baseline gap-2 mt-0.5">
@@ -386,19 +393,19 @@ export const MilitaryIndustryEquipmentSection: React.FC<
               <div className="text-xs font-bold text-[#faf3e3] truncate">
                 {labels.lightLabel}
               </div>
-              <div className="text-[10px] text-[#a89b84]">
-                Piyade, Muhafız, Komando ve destek birlikleri için (1B asker ≈ 10 birim)
+              <div className="text-[11px] text-[#c7b9a2]">
+                Piyade, Muhafız, Komando ve destek birlikleri için (1.000 asker ≈ 10 birim)
               </div>
             </div>
             <div className="text-right font-mono-num tabular-nums shrink-0">
               <div className="text-xs font-extrabold text-[#faf3e3]">
                 {profile.currentLight.toLocaleString("tr-TR")}{" "}
-                <span className="text-[10px] font-normal text-[#9e907a]">
+                <span className="text-[10.5px] font-normal text-[#b8a990]">
                   / {profile.maxLightCap.toLocaleString("tr-TR")}
                 </span>
               </div>
               <div
-                className={`text-[10px] font-bold ${
+                className={`text-[10.5px] font-bold ${
                   profile.netDailyLight >= 0 ? "text-emerald-400" : "text-rose-400"
                 }`}
               >
@@ -424,7 +431,7 @@ export const MilitaryIndustryEquipmentSection: React.FC<
               style={{ left: `${lightTargetPct}%` }}
             />
           </div>
-          <div className="flex items-center justify-between text-[10px] font-mono-num text-[#b8a990]">
+          <div className="flex items-center justify-between text-[10.5px] font-mono-num text-[#cabca2]">
             <span>
               Üretim <strong className="text-emerald-300">+{profile.dailyLightProduction}</strong> · Yıpranma{" "}
               <strong className="text-rose-300">-{profile.dailyLightUpkeep}</strong>
@@ -438,19 +445,19 @@ export const MilitaryIndustryEquipmentSection: React.FC<
               <div className="text-xs font-bold text-[#faf3e3] truncate">
                 {labels.heavyLabel}
               </div>
-              <div className="text-[10px] text-[#a89b84]">
-                Tank, Süvari, Topçu, Kuşatma ve Hava Savunma için (1B asker ≈ 8–10 birim)
+              <div className="text-[11px] text-[#c7b9a2]">
+                Tank, Süvari, Topçu, Kuşatma ve Hava Savunma için (1.000 asker ≈ 8–12 birim)
               </div>
             </div>
             <div className="text-right font-mono-num tabular-nums shrink-0">
               <div className="text-xs font-extrabold text-[#faf3e3]">
                 {profile.currentHeavy.toLocaleString("tr-TR")}{" "}
-                <span className="text-[10px] font-normal text-[#9e907a]">
+                <span className="text-[10.5px] font-normal text-[#b8a990]">
                   / {profile.maxHeavyCap.toLocaleString("tr-TR")}
                 </span>
               </div>
               <div
-                className={`text-[10px] font-bold ${
+                className={`text-[10.5px] font-bold ${
                   profile.netDailyHeavy >= 0 ? "text-emerald-400" : "text-rose-400"
                 }`}
               >
@@ -476,7 +483,7 @@ export const MilitaryIndustryEquipmentSection: React.FC<
               style={{ left: `${heavyTargetPct}%` }}
             />
           </div>
-          <div className="flex items-center justify-between text-[10px] font-mono-num text-[#b8a990]">
+          <div className="flex items-center justify-between text-[10.5px] font-mono-num text-[#cabca2]">
             <span>
               Üretim <strong className="text-emerald-300">+{profile.dailyHeavyProduction}</strong> · Yıpranma{" "}
               <strong className="text-rose-300">-{profile.dailyHeavyUpkeep}</strong>

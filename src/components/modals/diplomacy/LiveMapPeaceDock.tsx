@@ -13,6 +13,7 @@ export interface LiveMapPeaceDockProps {
   playerWars: ActiveWar[];
   playerNation: Nation;
   enemyNation: Nation;
+  enemyAllies?: Nation[];
   territories: Record<string, Territory>;
   warBalanceScore: number;
   effectivePeaceScore: number;
@@ -63,6 +64,7 @@ export const LiveMapPeaceDock: React.FC<LiveMapPeaceDockProps> = ({
   playerWars,
   playerNation,
   enemyNation,
+  enemyAllies = [],
   territories,
   warBalanceScore,
   effectivePeaceScore,
@@ -122,7 +124,9 @@ export const LiveMapPeaceDock: React.FC<LiveMapPeaceDockProps> = ({
         role="dialog"
         aria-modal="false"
         aria-label="Barış Konferansı"
-        className="pointer-events-auto w-[min(370px,92vw)] [@media(max-height:540px)_and_(orientation:landscape)]:w-[min(320px,46vw)] max-h-full bg-[#15110d]/95 backdrop-blur-md border border-[#caa15a]/55 rounded-2xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl shadow-[0_14px_44px_rgba(0,0,0,0.78)] flex flex-col overflow-hidden text-[#f3ead7]"
+        onWheel={(e) => e.stopPropagation()}
+        onTouchMove={(e) => e.stopPropagation()}
+        className="pointer-events-auto w-[min(370px,92vw)] [@media(max-height:540px)_and_(orientation:landscape)]:w-[min(330px,46vw)] max-h-full bg-[#15110d]/95 backdrop-blur-md border border-[#caa15a]/55 rounded-2xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl shadow-[0_14px_44px_rgba(0,0,0,0.78)] flex flex-col overflow-hidden text-[#f3ead7]"
       >
         {/* Top Dock Header */}
         <div className="px-2.5 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1.5 bg-[#1b150f] border-b border-[#caa15a]/35 flex items-center justify-between gap-1.5 shrink-0">
@@ -189,90 +193,118 @@ export const LiveMapPeaceDock: React.FC<LiveMapPeaceDockProps> = ({
           </div>
         </div>
 
-        {/* Interactive Real-Map Selection Instruction + Quick Tools */}
-        <div className="px-2.5 py-1.5 bg-[#12171d]/90 border-b border-[#caa15a]/25 flex flex-wrap items-center justify-between gap-1.5 shrink-0">
-          <div className="flex items-center gap-1.5 text-[10px] text-[#e8d9b8] font-semibold">
-            <MapPin className="w-3.5 h-3.5 text-[#f0c97a] shrink-0" />
-            <span>Haritadan düşman eyaletlerine tıklayarak seç</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              data-testid="peace-live-suggest-btn"
-              disabled={!canDemandTerritory}
-              onClick={onSuggestProvinces}
-              className="px-2 py-0.5 rounded-md bg-[#2a2114] hover:bg-[#3b2e1b] disabled:opacity-40 border border-[#caa15a]/45 text-[10px] font-bold text-[#f0cf88] inline-flex items-center gap-1 cursor-pointer"
-            >
-              <Sparkles className="w-2.5 h-2.5" />
-              <span>Öner</span>
-            </button>
-            <button
-              type="button"
-              disabled={!canDemandTerritory || occupiedCount === 0}
-              onClick={onSelectOccupied}
-              className="px-2 py-0.5 rounded-md bg-[#1f1a13] hover:bg-[#2c2419] disabled:opacity-40 border border-[#caa15a]/30 text-[10px] font-semibold text-[#e3d4b4] cursor-pointer"
-            >
-              İşgal ({occupiedCount}/{claimableCount})
-            </button>
-            {selectedTerritoryIds.length > 0 && (
+        {/* Scrollable Dock Content: Tools + Casualties/Allies + Treaty Board + Selected Provinces */}
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch]">
+          {/* Interactive Real-Map Selection Instruction + Quick Tools */}
+          <div className="px-2.5 py-1.5 bg-[#12171d]/90 border-b border-[#caa15a]/25 flex flex-wrap items-center justify-between gap-1.5">
+            <div className="flex items-center gap-1.5 text-[10px] text-[#e8d9b8] font-semibold">
+              <MapPin className="w-3.5 h-3.5 text-[#f0c97a] shrink-0" />
+              <span>Haritadan düşman eyaletlerine tıklayarak seç</span>
+            </div>
+            <div className="flex items-center gap-1">
               <button
                 type="button"
-                onClick={onClearProvinces}
-                title="Seçili eyaletleri temizle"
-                className="p-1 rounded-md bg-[#1f1812] hover:bg-[#2e2218] border border-[#caa15a]/30 text-[#c9b799] cursor-pointer"
+                data-testid="peace-live-suggest-btn"
+                disabled={!canDemandTerritory}
+                onClick={onSuggestProvinces}
+                className="px-2 py-0.5 rounded-md bg-[#2a2114] hover:bg-[#3b2e1b] disabled:opacity-40 border border-[#caa15a]/45 text-[10px] font-bold text-[#f0cf88] inline-flex items-center gap-1 cursor-pointer"
               >
-                <RotateCcw className="w-2.5 h-2.5" />
+                <Sparkles className="w-2.5 h-2.5" />
+                <span>Öner</span>
               </button>
-            )}
+              <button
+                type="button"
+                disabled={!canDemandTerritory || occupiedCount === 0}
+                onClick={onSelectOccupied}
+                className="px-2 py-0.5 rounded-md bg-[#1f1a13] hover:bg-[#2c2419] disabled:opacity-40 border border-[#caa15a]/30 text-[10px] font-semibold text-[#e3d4b4] cursor-pointer"
+              >
+                İşgal ({occupiedCount}/{claimableCount})
+              </button>
+              {selectedTerritoryIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={onClearProvinces}
+                  title="Seçili eyaletleri temizle"
+                  className="p-1 rounded-md bg-[#1f1812] hover:bg-[#2e2218] border border-[#caa15a]/30 text-[#c9b799] cursor-pointer"
+                >
+                  <RotateCcw className="w-2.5 h-2.5" />
+                </button>
+              )}
+            </div>
           </div>
-        </div>
 
-        <section
-          data-testid="peace-live-war-summary"
-          aria-label="Savaş kayıpları ve müttefikler"
-          className="px-2.5 py-1.5 bg-[#17130f] border-b border-[#caa15a]/25 space-y-1.5 shrink-0"
-        >
-          <div className="grid grid-cols-2 gap-1.5 text-[10px]">
-            <div data-testid="peace-live-our-casualties" className="rounded-lg bg-[#211a12] border border-[#caa15a]/25 px-2 py-1 text-[#e6c580]">
-              Bizim cephe kayıpları: <strong className="font-mono-num">{ourCasualties.toLocaleString('tr-TR')}</strong>
-            </div>
-            <div data-testid="peace-live-enemy-casualties" className="rounded-lg bg-rose-950/35 border border-rose-500/25 px-2 py-1 text-rose-200">
-              Karşı cephe kayıpları: <strong className="font-mono-num">{enemyCasualties.toLocaleString('tr-TR')}</strong>
-            </div>
-          </div>
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-sky-200 shrink-0">
-              <Users className="w-3 h-3" /> Müttefik çağır
-            </span>
-            {callableAllies.length === 0 ? (
-              <span className="text-[10px] text-[#9b8e78] truncate">Uygun müttefik yok</span>
-            ) : (
-              <div className="flex items-center gap-1 overflow-x-auto min-w-0 no-scrollbar">
-                {callableAllies.map((ally) => (
-                  <button
-                    key={ally.id}
-                    type="button"
-                    data-testid={`peace-live-call-ally-${ally.id}`}
-                    aria-label={`${ally.name} ülkesini savaşa çağır`}
-                    onClick={() => {
-                      sound.playClick();
-                      onCallAllyToWar(war.id, ally.id);
-                    }}
-                    className="inline-flex items-center gap-1 px-1.5 py-1 rounded-md bg-[#121a20] hover:bg-[#192832] border border-sky-400/30 text-[10px] font-semibold text-sky-100 whitespace-nowrap cursor-pointer shrink-0"
-                  >
-                    <NationFlagCanvasBadge nationId={ally.id} flagCode={ally.flagCode} color={ally.color} width={16} height={11} />
-                    <span className="max-w-[88px] truncate">{ally.name.replace(/\s*\((1440|2026)\)\s*$/, '')}</span>
-                  </button>
-                ))}
+          <section
+            data-testid="peace-live-war-summary"
+            aria-label="Savaş kayıpları ve müttefikler"
+            className="px-2.5 py-1.5 bg-[#17130f] border-b border-[#caa15a]/25 space-y-1.5"
+          >
+            <div className="grid grid-cols-2 gap-1.5 text-[10px]">
+              <div data-testid="peace-live-our-casualties" className="rounded-lg bg-[#211a12] border border-[#caa15a]/25 px-2 py-1 text-[#e6c580]">
+                Bizim cephe kayıpları: <strong className="font-mono-num">{ourCasualties.toLocaleString('tr-TR')}</strong>
               </div>
-            )}
-          </div>
-        </section>
+              <div data-testid="peace-live-enemy-casualties" className="rounded-lg bg-rose-950/35 border border-rose-500/25 px-2 py-1 text-rose-200">
+                Karşı cephe kayıpları: <strong className="font-mono-num">{enemyCasualties.toLocaleString('tr-TR')}</strong>
+              </div>
+            </div>
 
-        {/* Scrollable Board + Selected Provinces */}
-        <div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-2">
-          <AoH3PeaceTreatyBoard
-            embedded
+            <div
+              data-testid="peace-live-enemy-allies"
+              className="flex items-center gap-1.5 min-w-0"
+            >
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-300 shrink-0">
+                <AoH3GlyphSvg name="sword" className="w-3 h-3" />
+                <span>Düşman müttefikleri{enemyAllies.length > 0 ? ` (${enemyAllies.length})` : ''}</span>
+              </span>
+              {enemyAllies.length === 0 ? (
+                <span className="text-[10px] text-[#9b8e78] truncate">Yalnız savaşıyor</span>
+              ) : (
+                <div className="flex items-center gap-1 overflow-x-auto min-w-0 no-scrollbar">
+                  {enemyAllies.map((ally) => (
+                    <span
+                      key={ally.id}
+                      data-testid={`peace-live-enemy-ally-${ally.id}`}
+                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-rose-950/45 border border-rose-500/30 text-[10px] font-semibold text-rose-100 whitespace-nowrap shrink-0"
+                    >
+                      <NationFlagCanvasBadge nationId={ally.id} flagCode={ally.flagCode} color={ally.color} width={16} height={11} />
+                      <span className="max-w-[88px] truncate">{ally.name.replace(/\s*\((1440|2026)\)\s*$/, '')}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-sky-200 shrink-0">
+                <Users className="w-3 h-3" /> Müttefik çağır
+              </span>
+              {callableAllies.length === 0 ? (
+                <span className="text-[10px] text-[#9b8e78] truncate">Uygun müttefik yok</span>
+              ) : (
+                <div className="flex items-center gap-1 overflow-x-auto min-w-0 no-scrollbar">
+                  {callableAllies.map((ally) => (
+                    <button
+                      key={ally.id}
+                      type="button"
+                      data-testid={`peace-live-call-ally-${ally.id}`}
+                      aria-label={`${ally.name} ülkesini savaşa çağır`}
+                      onClick={() => {
+                        sound.playClick();
+                        onCallAllyToWar(war.id, ally.id);
+                      }}
+                      className="inline-flex items-center gap-1 px-1.5 py-1 rounded-md bg-[#121a20] hover:bg-[#192832] border border-sky-400/30 text-[10px] font-semibold text-sky-100 whitespace-nowrap cursor-pointer shrink-0"
+                    >
+                      <NationFlagCanvasBadge nationId={ally.id} flagCode={ally.flagCode} color={ally.color} width={16} height={11} />
+                      <span className="max-w-[88px] truncate">{ally.name.replace(/\s*\((1440|2026)\)\s*$/, '')}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+
+          <div className="p-2 space-y-2">
+            <AoH3PeaceTreatyBoard
+              embedded
             playerNation={playerNation}
             enemyNation={enemyNation}
             territories={territories}
@@ -334,6 +366,7 @@ export const LiveMapPeaceDock: React.FC<LiveMapPeaceDockProps> = ({
                 })}
               </div>
             )}
+          </div>
           </div>
         </div>
 

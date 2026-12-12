@@ -188,13 +188,13 @@ export const ManpowerInvestmentModal: React.FC<ManpowerInvestmentModalProps> = (
           {/* Left / Top Pane: Summary Metrics + Bulk Manpower Packages */}
           <div className="px-3.5 sm:px-4 py-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-2 bg-[#120f0b] border-b [@media(max-height:540px)_and_(orientation:landscape)]:border-b-0 [@media(max-height:540px)_and_(orientation:landscape)]:border-r border-[#2e261d] space-y-2 [@media(max-height:540px)_and_(orientation:landscape)]:min-h-0 [@media(max-height:540px)_and_(orientation:landscape)]:overflow-y-auto [@media(max-height:540px)_and_(orientation:landscape)]:overscroll-contain">
             <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
-              <div className="rounded-xl bg-[#1b1611] border border-[#382e22] px-2 py-1.5 sm:px-2.5 sm:py-2">
-                <div className="text-[9.5px] sm:text-[10px] font-semibold uppercase tracking-wider text-[#a8997f] truncate">
-                  Havuz
+              <div className="rounded-xl bg-[#1b1611] border border-[#382e22] px-2.5 py-2">
+                <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#cabca2] truncate">
+                  Asker Havuzu
                 </div>
-                <div className="text-[11px] sm:text-sm font-mono-num font-extrabold text-[#f5ebd6] mt-0.5 truncate">
+                <div className="text-xs sm:text-sm font-mono-num font-extrabold text-[#f5ebd6] mt-0.5 truncate">
                   {formatTroopsShort(playerNation.manpower)}{' '}
-                  <span className="text-[#9e8f77] font-semibold text-[10px]">
+                  <span className="text-[#b8a990] font-semibold text-[10.5px]">
                     / {formatTroopsShort(playerManpowerCap)}
                   </span>
                 </div>
@@ -206,30 +206,30 @@ export const ManpowerInvestmentModal: React.FC<ManpowerInvestmentModalProps> = (
                 </div>
               </div>
 
-              <div className="rounded-xl bg-[#1b1611] border border-emerald-500/30 px-2 py-1.5 sm:px-2.5 sm:py-2">
-                <div className="text-[9.5px] sm:text-[10px] font-semibold uppercase tracking-wider text-[#a8997f] truncate">
-                  Aylık Artış
+              <div className="rounded-xl bg-[#1b1611] border border-emerald-500/35 px-2.5 py-2">
+                <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#cabca2] truncate">
+                  Aylık Dolum
                 </div>
                 <div
                   data-testid="manpower-modal-monthly-gain"
-                  className="text-[11px] sm:text-sm font-mono-num font-extrabold text-emerald-300 mt-0.5 truncate"
+                  className="text-xs sm:text-sm font-mono-num font-extrabold text-emerald-300 mt-0.5 truncate"
                 >
                   +{monthlyManpower.toLocaleString('tr-TR')}/ay
                 </div>
-                <div className="text-[9.5px] font-mono-num text-[#b4a68e] mt-0.5 truncate">
-                  +{Math.round(playerEconomy.dailyManpower).toLocaleString('tr-TR')}/gün
+                <div className="text-[10.5px] font-mono-num text-[#cabca2] mt-0.5 truncate">
+                  +{Math.round(playerEconomy.dailyManpower).toLocaleString('tr-TR')} asker/gün
                 </div>
               </div>
 
-              <div className="rounded-xl bg-[#1b1611] border border-[#c89d54]/30 px-2 py-1.5 sm:px-2.5 sm:py-2 flex flex-col justify-between">
-                <div className="text-[9.5px] sm:text-[10px] font-semibold uppercase tracking-wider text-[#a8997f] truncate">
-                  Seferberlik
+              <div className="rounded-xl bg-[#1b1611] border border-[#c89d54]/35 px-2.5 py-2 flex flex-col justify-between">
+                <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#cabca2] truncate">
+                  Her Kademe Etkisi
                 </div>
-                <div className="text-[11px] font-bold text-[#f0d28a] mt-0.5 font-mono-num truncate">
+                <div className="text-xs font-bold text-[#f0d28a] mt-0.5 font-mono-num truncate">
                   {bulkManpower.totalLevels}/{bulkManpower.totalMaxLevels} (%{bulkManpower.nationalUtilizationPct})
                 </div>
-                <div className="text-[9.5px] text-[#b4a68e] truncate">
-                  +{PROVINCE_MANPOWER_INVEST_DAILY_GAIN * 30}/ay · +{PROVINCE_MANPOWER_INVEST_CAP_GAIN.toLocaleString('tr-TR')}
+                <div className="text-[10.5px] text-emerald-300 truncate font-mono-num">
+                  +{PROVINCE_MANPOWER_INVEST_DAILY_GAIN * 30}/ay · +{PROVINCE_MANPOWER_INVEST_CAP_GAIN.toLocaleString('tr-TR')} Tavan
                 </div>
               </div>
             </div>
@@ -392,12 +392,12 @@ export const ManpowerInvestmentModal: React.FC<ManpowerInvestmentModalProps> = (
                   data-testid={`manpower-invest-btn-${row.territory.id}`}
                   disabled={row.isMaxed || !row.canAfford}
                   onClick={() => onInvestInProvinceManpower(row.territory.id)}
-                  className={`min-h-[38px] px-3 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 shrink-0 transition-colors ${
+                  className={`min-h-[44px] px-3 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 shrink-0 transition-colors ${
                     row.isMaxed
                       ? 'bg-emerald-950/40 border-emerald-500/35 text-emerald-300 cursor-default'
                       : row.canAfford
                       ? 'bg-[#2a2117] hover:bg-[#c89d54] text-[#f3d47c] hover:text-[#14100b] border-[#c89d54]/60 cursor-pointer'
-                      : 'bg-[#17130e] border-[#2e261d] text-[#736754] cursor-not-allowed'
+                      : 'bg-[#17130e] border-[#2e261d] text-[#8a7c66] cursor-not-allowed'
                   }`}
                 >
                   {row.isMaxed ? (

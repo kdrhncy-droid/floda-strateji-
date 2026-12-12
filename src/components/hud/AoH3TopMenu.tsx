@@ -2,16 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Compass,
   Menu,
-  Music,
   Newspaper,
   Pause,
   Play,
   Sliders,
-  VolumeX,
   Wand2,
 } from 'lucide-react';
 import { SpeedLevel } from '../../types/game';
-import { music } from '../../services/musicEngine';
 import { useTranslation } from '../../i18n/useTranslation';
 import { sound } from '../../utils/soundEngine';
 
@@ -59,7 +56,7 @@ const MenuRow: React.FC<{
 
 export const AoH3TopMenu: React.FC<AoH3TopMenuProps> = ({
   speed,
-  isMusicPlaying,
+  isMusicPlaying: _isMusicPlaying,
   newsCount,
   onSetSpeed,
   onTogglePause,
@@ -198,15 +195,6 @@ export const AoH3TopMenu: React.FC<AoH3TopMenuProps> = ({
                 }}
               />
             )}
-            <MenuRow
-              icon={isMusicPlaying ? Music : VolumeX}
-              label={t('hud.bgMusic')}
-              trailing={isMusicPlaying ? t('hud.onUpper') : t('hud.offUpper')}
-              onClick={() => {
-                sound.playClick();
-                music.toggle();
-              }}
-            />
             <MenuRow
               icon={Newspaper}
               label={t('hud.news')}
