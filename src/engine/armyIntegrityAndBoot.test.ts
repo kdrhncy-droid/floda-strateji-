@@ -553,7 +553,8 @@ test('Weekly AI economy charges garrison upkeep and dampens runaway hoarding abo
   });
 
   const out = computeGameTick({
-    tick: 6,
+    // MNG is assigned to weekly bucket 4; nextTick 4 executes its AI economy pass.
+    tick: 3,
     hour: 23,
     hoursStep: 1,
     speed: 1,

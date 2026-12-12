@@ -1145,6 +1145,9 @@ export interface CrisisEventDefinition {
   category: 'JEOPOLITIK' | 'EKONOMI' | 'ASKERI' | 'TEKNOLOJI';
   description: string;
   options: CrisisEventOption[];
+  artworkSrc?: string;
+  historicalNote?: string;
+  sourceUrl?: string;
 }
 
 export interface DiplomaticEnvoy {

@@ -29,6 +29,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
       'Modernize Ayarlar & iPhone Yatay Çekmece Düzeni: Ayarlar penceresi kategorize edilmiş iki sütunlu düzene geçirildi; Ordugâh, Yönetim, Eyalet, İnşaat ve Diplomasi panellerindeki taşmalar, kırpılan etiketler ve birim isimleri düzeltildi.',
       '2026 Türkiye Formasyon & Tarihsel Düzeltmeler: 2026 ve 1934 senaryolarında "Son Osmanlı İmparatorluğu Dönemi" kararının hatalı görünmesi engellendi; döneme özgü birlik adlandırmaları düzeltildi.',
       'Devletlerden Paralı Asker Sözleşmeleri & Paralel Toplu Basım: Ordu > Paralı sekmesinde diğer devletlerden paralı tugay kiralama, toplu eğitimde güvenli toplanma noktası, resimli kayıt ipuçları ve modern eyalet HUD’u güncellendi.',
+      'Devletine Öneri Şeritleri: Teknoloji ve İnşaat ekranları artık barış, savaş/ikmal uyarısı, enerji krizi ve dolu şantiye kapasitesinde gerçek devlet değerlerine göre öncelik öneriyor; öneri kararları regresyon testleriyle korunuyor.',
     ],
   },
   {
@@ -587,7 +588,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
 
 export const UPCOMING_ROADMAP: RoadmapMilestone[] = [
   {
-    targetVersion: '1.8.9',
+    targetVersion: '1.9.1',
     title: 'Veri Doğruluğu, Tahminler ve Arayüz İncelemeleri',
     statusLabel: 'Sıradaki Güncelleme',
     items: [

@@ -316,6 +316,64 @@ export function evaluateWartimeAiOperations(params: {
       relationsCloned = true;
     }
     nextRelations[key] = rel;
+    relationVersion++;
+  };
+
+  // Route topology is stable during this pass. Diplomatic access can change while
+  // an actor negotiates a corridor, so relationVersion is part of each cache key.
+  let relationVersion = 0;
+  const armyRouteCache = new Map<
+    string,
+    ReturnType<typeof findArmyRouteAStar>
+  >();
+  const corridorRouteCache = new Map<
+    string,
+    ReturnType<typeof findCorridorTransitNationsAStar>
+  >();
+  const seaCrossingCache = new Map<string, boolean>();
+  const getCachedArmyRoute = (
+    params: Parameters<typeof findArmyRouteAStar>[0]
+  ): ReturnType<typeof findArmyRouteAStar> => {
+    const key = [
+      relationVersion,
+      params.fromId,
+      params.toId,
+      params.moverNationId,
+      params.allowTargetWarDeclaration === false ? 'no-war' : 'war',
+    ].join('|');
+    const cached = armyRouteCache.get(key);
+    if (cached) return cached;
+    const route = findArmyRouteAStar({
+      ...params,
+      territories: nextTerritories,
+      nations: nextNations,
+      relations: nextRelations,
+    });
+    armyRouteCache.set(key, route);
+    return route;
+  };
+  const getCachedCorridorRoute = (
+    params: Parameters<typeof findCorridorTransitNationsAStar>[0]
+  ): ReturnType<typeof findCorridorTransitNationsAStar> => {
+    const key = [relationVersion, params.fromId, params.toId, params.moverNationId].join('|');
+    const cached = corridorRouteCache.get(key);
+    if (cached) return cached;
+    const corridor = findCorridorTransitNationsAStar({
+      ...params,
+      territories: nextTerritories,
+      nations: nextNations,
+      relations: nextRelations,
+    });
+    corridorRouteCache.set(key, corridor);
+    return corridor;
+  };
+  const canCachedSeaCross = (params: Parameters<typeof canCrossBySeaWithoutViolatingNeutralLand>[0]): boolean => {
+    const key = [relationVersion, params.fromId, params.toId, params.moverNationId].join('|');
+    const cached = seaCrossingCache.get(key);
+    if (cached !== undefined) return cached;
+    const allowed = canCrossBySeaWithoutViolatingNeutralLand(params);
+    seaCrossingCache.set(key, allowed);
+    return allowed;
   };
 
   const newMovements: ArmyMovement[] = [];
@@ -588,7 +646,7 @@ export function evaluateWartimeAiOperations(params: {
         const reserve = exposed ? Math.min(500, p.garrison) : 0;
         const send = Math.max(0, Math.floor(p.garrison - reserve));
         if (send < 351) return [];
-        const route = findArmyRouteAStar({ fromId: p.id, toId: target.id, moverNationId: actorId,
+        const route = getCachedArmyRoute({ fromId: p.id, toId: target.id, moverNationId: actorId,
           territories: nextTerritories, nations: nextNations, relations: nextRelations, wars, navalFleets });
         return route.reachable && route.hops.length ? [{ p, send, route }] : [];
       }).sort((a, b) => a.route.hops.length - b.route.hops.length || b.send - a.send);
@@ -628,7 +686,7 @@ export function evaluateWartimeAiOperations(params: {
         !marchingFromKeys.has(`${actorId}|${p.id}`) && (!p.ownArmies || p.ownArmies.every(isSimpleAiStack)))
         .sort((a, b) => b.garrison - a.garrison);
       for (const donor of candidates) {
-        const route = findArmyRouteAStar({ fromId: donor.id, toId: emergencyTarget.id, moverNationId: actorId,
+        const route = getCachedArmyRoute({ fromId: donor.id, toId: emergencyTarget.id, moverNationId: actorId,
           territories: nextTerritories, nations: nextNations, relations: nextRelations, wars, navalFleets });
         if (!route.reachable || !route.hops.length) continue;
         const detachment = deductFromProvinceOwnArmy(donor, Math.round(donor.garrison * (emergencyTarget.ownerId === actorId ? 0.65 : 0.78)));
@@ -699,9 +757,24 @@ export function evaluateWartimeAiOperations(params: {
     const strategicEnemyWarProvs =
       primaryEnemyWarProvs.length > 0 ? primaryEnemyWarProvs : allEnemyWarProvs;
 
-    // Precompute enemy supply-corridor bottlenecks so AI prioritizes severing enemy supply lines!
+    // Only a bordering enemy can be attacked by this pass immediately. Computing
+    // chokepoints for every distant co-belligerent made large wars repeat the same
+    // full BFS work for targets that could not be selected this tick.
+    const supplyRelevantEnemyIds = new Set<string>();
+    for (const frontline of frontlineProvs) {
+      for (const nbId of frontline.neighbors) {
+        const ownerId = nextTerritories[nbId]?.ownerId;
+        if (ownerId && actorPrimaryEnemies.has(ownerId)) {
+          supplyRelevantEnemyIds.add(ownerId);
+        }
+      }
+    }
+
+    // Precompute only bordering enemy supply-corridor bottlenecks so AI prioritizes
+    // severing supply lines without scanning remote theaters.
     const enemySupplyChokepoints = new Map<string, SupplyChokepointImpact>();
     for (const enemyId of actorPrimaryEnemies) {
+      if (!supplyRelevantEnemyIds.has(enemyId)) continue;
       const impactMap = getCachedSupplyChokepoints(enemyId);
       for (const [provId, imp] of Object.entries(impactMap)) {
         enemySupplyChokepoints.set(provId, imp);
@@ -1098,7 +1171,7 @@ export function evaluateWartimeAiOperations(params: {
         enemyTerritories[0];
 
       if (targetDest && targetDest.id !== srcRear.id) {
-        let route = findArmyRouteAStar({
+        let route = getCachedArmyRoute({
           fromId: srcRear.id,
           toId: targetDest.id,
           moverNationId: actorId,
@@ -1112,7 +1185,7 @@ export function evaluateWartimeAiOperations(params: {
 
         // Step 3B: Borderless Warring Nations — Obtain Military Access via Diplomacy, Gold Offer, or Ultimatum!
         if (!route.reachable && frontlineProvs.length === 0) {
-          const corridor = findCorridorTransitNationsAStar({
+          const corridor = getCachedCorridorRoute({
             fromId: srcRear.id,
             toId: targetDest.id,
             moverNationId: actorId,
@@ -1283,7 +1356,7 @@ export function evaluateWartimeAiOperations(params: {
               }
 
               if (accessSecured) {
-                route = findArmyRouteAStar({
+                route = getCachedArmyRoute({
                   fromId: srcRear.id,
                   toId: targetDest.id,
                   moverNationId: actorId,
@@ -1474,7 +1547,7 @@ export function evaluateWartimeAiOperations(params: {
     let amphibTarget: Territory | undefined;
     for (const t of candidateCoastalTargets) {
       if (
-        canCrossBySeaWithoutViolatingNeutralLand({
+        canCachedSeaCross({
           fromCoords: srcCoast.centroid,
           toCoords: t.centroid,
           fromId: srcCoast.id,

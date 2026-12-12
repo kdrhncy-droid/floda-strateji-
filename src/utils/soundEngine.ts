@@ -7,17 +7,25 @@ type SfxKey =
   | 'build'
   | 'march'
   | 'recruit'
+  | 'battleClash'
+  | 'siegeImpact'
+  | 'diplomaticAlert'
+  | 'navalHorn'
   | 'victory'
   | 'defeat';
 
 const SFX_URLS: Record<SfxKey, string> = {
   click: '/assets/audio/sfx/click.mp3',
   select: '/assets/audio/sfx/select.mp3',
-  build: '/assets/audio/sfx/build.mp3',
-  march: '/assets/audio/sfx/march.mp3',
-  recruit: '/assets/audio/sfx/recruit.mp3',
-  victory: '/assets/audio/sfx/victory.mp3',
-  defeat: '/assets/audio/sfx/defeat.mp3',
+  build: '/assets/audio/sfx/build-realistic.mp3',
+  march: '/assets/audio/sfx/march-realistic.mp3',
+  recruit: '/assets/audio/sfx/recruit-realistic.mp3',
+  battleClash: '/assets/audio/sfx/battle-clash-realistic.mp3',
+  siegeImpact: '/assets/audio/sfx/siege-impact-realistic.mp3',
+  diplomaticAlert: '/assets/audio/sfx/diplomatic-alert-realistic.mp3',
+  navalHorn: '/assets/audio/sfx/naval-horn-realistic.mp3',
+  victory: '/assets/audio/sfx/victory-realistic.mp3',
+  defeat: '/assets/audio/sfx/defeat-realistic.mp3',
 };
 
 type CueCategory =
@@ -419,6 +427,7 @@ class SoundEngine {
     this.vibrate(10);
     this.init();
     if (!this.ctx) return;
+    if (this.playSample('battleClash', 0.62, 1.0)) return;
 
     const now = this.ctx.currentTime;
     // Distant muffled cannon / impact thud
@@ -462,6 +471,7 @@ class SoundEngine {
     this.vibrate([14, 20, 18]);
     this.init();
     if (!this.ctx) return;
+    if (this.playSample('siegeImpact', 0.68, 1.0)) return;
 
     const now = this.ctx.currentTime;
     const bellFilter = this.createWarmFilter(720);
@@ -707,6 +717,7 @@ class SoundEngine {
     this.vibrate([8, 14]);
     this.init();
     if (!this.ctx) return;
+    if (this.playSample('diplomaticAlert', 0.48, 1.0)) return;
 
     const now = this.ctx.currentTime;
     const filter = this.createWarmFilter(720);
@@ -734,6 +745,7 @@ class SoundEngine {
     this.vibrate(12);
     this.init();
     if (!this.ctx) return;
+    if (this.playSample('navalHorn', 0.52, 1.0)) return;
 
     const now = this.ctx.currentTime;
     const filter = this.createWarmFilter(420);

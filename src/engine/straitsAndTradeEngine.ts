@@ -672,18 +672,20 @@ export function getProvinceCorridorNames(
   );
 }
 
+const STRAIT_CROSSING_EDGE_LOOKUP = new Map<string, StrategicStraitDef>();
+for (const strait of STRATEGIC_STRAITS) {
+  for (const [a, b] of strait.crossingEdges) {
+    const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+    STRAIT_CROSSING_EDGE_LOOKUP.set(key, strait);
+  }
+}
+
 export function findStraitForCrossingEdge(
   fromId: string,
   toId: string
 ): StrategicStraitDef | null {
-  for (const st of STRATEGIC_STRAITS) {
-    for (const [a, b] of st.crossingEdges) {
-      if ((a === fromId && b === toId) || (a === toId && b === fromId)) {
-        return st;
-      }
-    }
-  }
-  return null;
+  const key = fromId < toId ? `${fromId}|${toId}` : `${toId}|${fromId}`;
+  return STRAIT_CROSSING_EDGE_LOOKUP.get(key) ?? null;
 }
 
 /**
@@ -1152,4 +1154,3 @@ export function checkNavalStraitPassage(params: {
 
   return crossedGates.length > 0 ? { allowed: true, crossedGates } : { allowed: true };
 }
-

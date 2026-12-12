@@ -234,8 +234,12 @@ export function resolvePeaceDealDomain(params: {
         allowedIds.has(t.id) &&
         (t.ownerId === playerNationId ||
           ((isPlayerAttackerSide ? war.attackerId : war.defenderId) === playerNationId &&
-            playerSideIds.includes(t.ownerId))) &&
-        t.isOccupied &&
+            playerSideIds.includes(t.ownerId)) ||
+          (budgetInfo.canFullAnnexUnconditionally &&
+            t.isDenseSubDistrict &&
+            t.ownerId === enemyId)) &&
+        (t.isOccupied ||
+          (budgetInfo.canFullAnnexUnconditionally && t.isDenseSubDistrict)) &&
         (t.occupiedFromId ?? t.coreOwnerId) === enemyId
       ) {
         const isCore = t.coreOwnerId === playerNationId;
@@ -540,5 +544,3 @@ export function resolvePeaceDealDomain(params: {
         : toast,
   };
 }
-
-

@@ -133,15 +133,15 @@ test('GAME_MODES and scenarioRegistry register all 6 scenarios including 1512, 1
   assert.equal(cleanNationName('Osmanlı İmparatorluğu (1876)'), 'Osmanlı İmparatorluğu');
 });
 
-test('EMPIRES_1512 world builds with 3,153 territories, authentic borders, independent starts, and rulers', () => {
+test('EMPIRES_1512 world builds with 4,017 territories, authentic borders, independent starts, and rulers', () => {
   const world = initializeWorld2026('EMPIRES_1512');
   const territories = Object.values(world.territories);
   const nations = Object.values(world.nations);
 
   assert.equal(
     territories.length,
-    3153,
-    `Expected 3153 territories in EMPIRES_1512, got ${territories.length}`
+    4017,
+    `Expected 4017 territories in EMPIRES_1512, got ${territories.length}`
   );
   assert.ok(
     nations.length >= 70,
@@ -151,7 +151,7 @@ test('EMPIRES_1512 world builds with 3,153 territories, authentic borders, indep
   // Every territory must belong to an existing nation
   for (const t of territories) {
     assert.ok(
-      world.nations[t.ownerId],
+      t.ownerId === 'UNCLAIMED' || world.nations[t.ownerId],
       `Territory ${t.id} has orphan ownerId ${t.ownerId} in EMPIRES_1512`
     );
   }
@@ -212,15 +212,15 @@ test('EMPIRES_1512 world builds with 3,153 territories, authentic borders, indep
   assert.ok(world.nations['004']?.ruler?.name.includes('Babür'), 'Babur should rule Kabul (004) in 1512');
 });
 
-test('SICK_MAN_1876 world builds with 3,153 territories, 1876 borders, independent starts, debt/unrest, and rulers', () => {
+test('SICK_MAN_1876 world builds with 4,017 territories, 1876 borders, independent starts, debt/unrest, and rulers', () => {
   const world = initializeWorld2026('SICK_MAN_1876');
   const territories = Object.values(world.territories);
   const nations = Object.values(world.nations);
 
   assert.equal(
     territories.length,
-    3153,
-    `Expected 3153 territories in SICK_MAN_1876, got ${territories.length}`
+    4017,
+    `Expected 4017 territories in SICK_MAN_1876, got ${territories.length}`
   );
   assert.ok(
     nations.length >= 45,
@@ -230,7 +230,7 @@ test('SICK_MAN_1876 world builds with 3,153 territories, 1876 borders, independe
   // Every territory must belong to an existing nation
   for (const t of territories) {
     assert.ok(
-      world.nations[t.ownerId],
+      t.ownerId === 'UNCLAIMED' || world.nations[t.ownerId],
       `Territory ${t.id} has orphan ownerId ${t.ownerId} in SICK_MAN_1876`
     );
   }

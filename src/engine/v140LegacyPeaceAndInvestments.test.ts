@@ -138,7 +138,9 @@ test('v1.4.0: Civilization Legacy buildings generate monthly Legacy, Lv.2+ build
 test('v1.7.0 Hibrit Barış: 100% occupation lets Turkey fully annex 11-province Greece (<=32 provinces) in ONE war via Peace Conference or quick deal, huge empires stay chunked', () => {
   const world = initializeWorld2026('WW2_1934');
   const greIds = Object.values(world.territories)
-    .filter((t) => t.ownerId === '300')
+    // Dense sub-districts are administrative children, not separate sovereign
+    // provinces for the small-state hybrid full-annexation rule.
+    .filter((t) => t.ownerId === '300' && !t.isDenseSubDistrict)
     .map((t) => t.id);
   assert.ok(greIds.length >= 10, `Greece should have >=10 provinces in 1934 (got ${greIds.length})`);
 
@@ -178,7 +180,10 @@ test('v1.7.0 Hibrit Barış: 100% occupation lets Turkey fully annex 11-province
   );
   assert.equal(hybridBudget.allEnemyOccupied, true);
   assert.equal(hybridBudget.canFullAnnexUnconditionally, true);
-  assert.equal(hybridBudget.enemyTotalProvinceCount, greIds.length);
+  assert.ok(
+    hybridBudget.enemyTotalProvinceCount >= greIds.length,
+    'Peace budget must count dense map sub-districts in the full enemy territory set'
+  );
   assert.ok(
     hybridBudget.maxBudgetCapacity >= 160 && hybridBudget.availableBudget === hybridBudget.maxBudgetCapacity,
     `1934 full-occupation budget should use the era capacity (>=160), got capacity ${hybridBudget.maxBudgetCapacity} / budget ${hybridBudget.availableBudget}`
@@ -1500,6 +1505,3 @@ test('v1.6.4: Peacetime AI hires & promotes Court Advisors, enacts State Reforms
     'AI must invest in richest non-capital province economy once capital is capped'
   );
 });
-
-
-

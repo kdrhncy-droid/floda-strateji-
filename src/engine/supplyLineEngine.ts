@@ -575,6 +575,25 @@ export function advanceDailySupplyLineCounters(params: {
   const getNetwork = (nationId: string): NationSupplyNetwork => {
     let net = networkCache.get(nationId);
     if (!net) {
+      // Peacetime nations without foreign stationed armies cannot create daily
+      // starvation or alter a wartime corridor. Treat their own provinces as
+      // supplied and avoid building a full BFS network for every neutral state.
+      if (
+        !warNationIds.has(nationId) &&
+        nationId !== playerNationId &&
+        !nationsWithStationedArmies.has(nationId)
+      ) {
+        const owned = ownedProvsByNation.get(nationId) ?? [];
+        net = {
+          nationId,
+          suppliedTerritoryIds: new Set(owned.map((p) => p.id)),
+          supplyRootIds: [],
+          parentMap: {},
+          blockadedPortIds,
+        };
+        networkCache.set(nationId, net);
+        return net;
+      }
       net = computeNationSupplyNetwork({
         nationId,
         territories,
@@ -1129,4 +1148,3 @@ export function detectThreatenedPlayerSupplyChokepoint(params: {
       : `İkmal Hattı Tehlikede! ${terrName} düşerse ${severedCount} eyaletimizin başkent kara bağlantısı kesilecek!`,
   };
 }
-

@@ -348,6 +348,31 @@ export const CRISIS_EVENTS: CrisisEventDefinition[] = [
     ],
   },
   {
+    id: 'crisis_1934_atsiz_davetiye',
+    title: 'Boğazlara Yönelik Tehdit ve “Davetiye”',
+    category: 'JEOPOLITIK',
+    description:
+      '1940 yılında İtalya’nın Boğazlar’a yönelik tehditkâr tutumuna dair haberler Ankara’da yankı buldu. Nihal Atsız’ın Mussolini’ye hitaben yazdığı “Davetiye” şiiri, bu gerilime alaycı ve meydan okuyucu bir cevap olarak gündeme geldi. Hükümet şimdi bu metni siyasî bir karşılık olarak gönderip göndermemeye karar vermeli.',
+    artworkSrc: '/assets/images/event_1934_atsiz_davetiye_oil.jpg',
+    historicalNote:
+      'Tarihî olay ile oyun kurgusu ayrıdır: “Davetiye” Atsız’ın 1940 tarihli şiiridir; aşağıdaki sonuçlar FLODA’nın alternatif tarih oyun mekaniğine aittir. Şiirin tam metni yerine olayın tarihî bağlamı ve kararın sonuçları gösterilir.',
+    sourceUrl: 'https://huseyinnihalatsiz.com/siir/davetiye/',
+    options: [
+      {
+        id: 'send_atsiz_davetiye',
+        label: 'Nihal Atsız’ın “Davetiye” şiirini gönder',
+        effectSummary: '+8 İstikrar · +6 Agresif Genişleme · +4000 İnsan Gücü',
+        effects: { stabilityDelta: 8, aeDelta: 6, manpowerDelta: 4000 },
+      },
+      {
+        id: 'silent_prepare_atsiz_crisis',
+        label: 'Sessiz kal ve Boğazlar’ı tahkim et',
+        effectSummary: '-260 Altın · +5 İstikrar · +900 Garnizon Gücü',
+        effects: { treasuryDelta: -260, stabilityDelta: 5, garrisonBonus: 900 },
+      },
+    ],
+  },
+  {
     id: 'crisis_1934_rearmament_plan',
     title: 'Beş Yıllık Ağır Sanayi ve Silahlanma Hamlesi',
     category: 'EKONOMI',
@@ -825,4 +850,3 @@ export const CRISIS_EVENTS: CrisisEventDefinition[] = [
     ],
   },
 ];
-

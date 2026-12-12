@@ -15,6 +15,7 @@ import {
   AoH3PaintedEmblem,
   AoH3PaintedEmblemId,
 } from "../../common/AoH3PaintedEmblem";
+import { NationComparisonCard } from "./NationComparisonCard";
 
 export type RankingSortBy = PowerRankingSortKey;
 
@@ -74,6 +75,10 @@ export const WorldRankingsSection: React.FC<WorldRankingsSectionProps> = ({
   }, []);
 
   const playerEntry = rankedList.find((r) => r.nation.id === playerNation.id);
+  const comparisonTarget =
+    expandedNationId && expandedNationId !== playerNation.id
+      ? rankedList.find((r) => r.nation.id === expandedNationId)
+      : undefined;
   const normQuery = rankingSearch.trim().toLocaleLowerCase("tr-TR");
   const indexedList = rankedList.map((entry, idx) => ({
     entry,
@@ -159,6 +164,14 @@ export const WorldRankingsSection: React.FC<WorldRankingsSectionProps> = ({
             </button>
           ))}
         </div>
+
+        {playerEntry && comparisonTarget && (
+          <NationComparisonCard
+            playerEntry={playerEntry}
+            targetEntry={comparisonTarget}
+            territories={territories}
+          />
+        )}
 
         <div className="space-y-2 max-h-[470px] overflow-y-auto pr-1">
           {visibleRows.length === 0 ? (

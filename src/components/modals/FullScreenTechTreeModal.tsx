@@ -39,6 +39,8 @@ import { TechUnlockPreviewPanel } from './TechUnlockPreviewPanel';
 import { getTechNodeUnlockChips } from './techTreeUnlockChips';
 import { useAccessibleDialog } from '../../hooks/useAccessibleDialog';
 import { sound } from '../../utils/soundEngine';
+import { StrategicRecommendationStrip } from '../common/StrategicRecommendationStrip';
+import { chooseRecommendedTech } from '../../engine/strategicRecommendationEngine';
 
 export interface FullScreenTechTreeModalProps {
   isOpen: boolean;
@@ -208,6 +210,8 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
     Math.floor(playerNation?.techAdvantagePoints ?? 0)
   );
   const isAutoResearchOn = playerNation?.autoResearch === true;
+
+  const recommendedTech = chooseRecommendedTech(activeTechTree, unlockedTechs, playerEconomy);
 
   const inspectedTech: TechDefinition | null = useMemo(() => {
     if (selectedTechId) {
@@ -685,6 +689,8 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
             </div>
           </div>
         </header>
+
+        {recommendedTech && <StrategicRecommendationStrip testId="tech-recommended-action" title={`Devletine öneri: ${recommendedTech.shortTitle ?? recommendedTech.name}`} reason={recommendedTech.effectLabel} onClick={() => { sound.playClick(); setSelectedTechId(recommendedTech.id); setIsInspectorOpen(true); }} />}
 
         {/* Main Scrollable & Pan-able 12-Era Tree Canvas with Real SVG Prerequisite Curves */}
         <div

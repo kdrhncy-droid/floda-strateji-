@@ -15,6 +15,8 @@ import {
 import { cleanProvinceName, formatTroopsShort } from '../../../utils/formatters';
 import { sound } from '../../../utils/soundEngine';
 import { UnitEraArtworkThumb } from '../UnitEraArtworkThumb';
+import { computeRecruitEquipmentCost } from '../../../engine/industrialEquipmentEngine';
+import type { NationIndustrialEquipmentProfile } from '../../../engine/industrialEquipmentEngine';
 
 export interface BulkRecruitUnitOption {
   unitType: UnitType;
@@ -49,6 +51,8 @@ export interface BulkRecruitAndTemplatesPanelProps {
     customUnitCounts?: BatchCustomUnitCounts
   ) => void;
   onSwitchToBulkMode: () => void;
+  nationalSupply?: { activeTroops: number; totalCapacity: number } | null;
+  equipmentProfile?: NationIndustrialEquipmentProfile;
 }
 
 export const BulkRecruitAndTemplatesPanel: React.FC<BulkRecruitAndTemplatesPanelProps> = ({
@@ -62,6 +66,8 @@ export const BulkRecruitAndTemplatesPanel: React.FC<BulkRecruitAndTemplatesPanel
   onRecruitUnit,
   onBatchRecruitUnits,
   onSwitchToBulkMode,
+  nationalSupply,
+  equipmentProfile,
 }) => {
   const [counts, setCounts] = useState<Partial<Record<UnitType, number>>>({
     infantry: 3,
@@ -102,6 +108,28 @@ export const BulkRecruitAndTemplatesPanel: React.FC<BulkRecruitAndTemplatesPanel
     bulkSummary.totalRegiments > 0 &&
     playerNation.treasury >= bulkSummary.totalGold &&
     playerNation.manpower >= bulkSummary.totalTroops;
+
+  const bulkEquipment = useMemo(
+    () =>
+      bulkSummary.entries.reduce(
+        (acc, entry) => {
+          const cost = computeRecruitEquipmentCost(entry.unitType, entry.troops);
+          return { light: acc.light + cost.light, heavy: acc.heavy + cost.heavy };
+        },
+        { light: 0, heavy: 0 }
+      ),
+    [bulkSummary.entries]
+  );
+  const projectedSupplyLoad = nationalSupply
+    ? nationalSupply.activeTroops + bulkSummary.totalTroops
+    : null;
+  const projectedSupplyOverage = nationalSupply
+    ? Math.max(0, projectedSupplyLoad! - nationalSupply.totalCapacity)
+    : 0;
+  const equipmentShortfall = equipmentProfile
+    ? Math.max(0, bulkEquipment.light - equipmentProfile.currentLight) +
+      Math.max(0, bulkEquipment.heavy - equipmentProfile.currentHeavy)
+    : 0;
 
   const deployCountsToCity = (targetCounts: Partial<Record<UnitType, number>>) => {
     const summary = computeArmyTemplateSummary({
@@ -396,6 +424,49 @@ export const BulkRecruitAndTemplatesPanel: React.FC<BulkRecruitAndTemplatesPanel
           <span className="text-[#a89b84]">
             {useParallelRally ? `${ownedProvinces.length} Şehir` : `${bulkSummary.maxDays || 0}g`}
           </span>
+        </div>
+
+        <div
+          data-testid="bulk-recruit-decision-preview"
+          className="rounded-xl bg-[#0d0a07] border border-[#e0b86e]/45 p-2 space-y-1.5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-bold uppercase tracking-wide text-[#e0b86e]">Karar özeti</span>
+            <span className="text-[9.5px] text-[#9e907a]">Basınca kuyruğa girer</span>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5 text-[10px] font-mono-num tabular-nums">
+            <div className="rounded-lg bg-[#18120c] border border-[#caa15a]/20 px-2 py-1">
+              <div className="text-[#9e907a]">İnsan gücü</div>
+              <strong className={playerNation.manpower >= bulkSummary.totalTroops ? 'text-emerald-300' : 'text-rose-300'}>
+                -{formatTroopsShort(bulkSummary.totalTroops)}
+              </strong>
+            </div>
+            <div className="rounded-lg bg-[#18120c] border border-[#caa15a]/20 px-2 py-1">
+              <div className="text-[#9e907a]">Teçhizat</div>
+              <strong className={equipmentShortfall === 0 ? 'text-emerald-300' : 'text-amber-300'}>
+                -{bulkEquipment.light.toLocaleString('tr-TR')}H{bulkEquipment.heavy > 0 ? ` / -${bulkEquipment.heavy.toLocaleString('tr-TR')}A` : ''}
+              </strong>
+            </div>
+            <div className="rounded-lg bg-[#18120c] border border-[#caa15a]/20 px-2 py-1">
+              <div className="text-[#9e907a]">Eğitim</div>
+              <strong className="text-amber-200">{bulkSummary.maxDays || 0} gün</strong>
+            </div>
+            <div className="rounded-lg bg-[#18120c] border border-[#caa15a]/20 px-2 py-1">
+              <div className="text-[#9e907a]">İkmal sonrası</div>
+              <strong className={projectedSupplyOverage > 0 ? 'text-rose-300' : 'text-emerald-300'}>
+                {projectedSupplyLoad !== null
+                  ? `${formatTroopsShort(projectedSupplyLoad)}/${formatTroopsShort(nationalSupply!.totalCapacity)}`
+                  : 'Hazır'}
+              </strong>
+            </div>
+          </div>
+          <div className={`text-[10px] font-semibold ${projectedSupplyOverage > 0 || equipmentShortfall > 0 ? 'text-amber-200' : 'text-[#b8a98e]'}`}>
+            {projectedSupplyOverage > 0
+              ? `İkmal kapasitesi ${formatTroopsShort(projectedSupplyOverage)} aşılacak; bakım ve muharebe etkilenebilir.`
+              : equipmentShortfall > 0
+              ? 'Depo yetersiz: eksik teçhizat hazırlığı düşürebilir.'
+              : 'Bu karar mevcut hazine, insan gücü, teçhizat ve ikmal kapasitesiyle uyumlu.'}
+          </div>
         </div>
 
         {/* Save as Template row */}

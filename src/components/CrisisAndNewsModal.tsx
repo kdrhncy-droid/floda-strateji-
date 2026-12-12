@@ -118,7 +118,7 @@ export const CrisisAndNewsModal: React.FC<CrisisAndNewsModalProps> = ({
               style={{ background: artworkAsset.fallbackGradient }}
             >
               <img
-                src={artworkAsset.src}
+                src={activeCrisis.artworkSrc ?? artworkAsset.src}
                 alt={activeCrisis.title}
                 loading="eager"
                 decoding="sync"
@@ -158,6 +158,22 @@ export const CrisisAndNewsModal: React.FC<CrisisAndNewsModalProps> = ({
               >
                 {activeCrisis.description}
               </p>
+
+              {activeCrisis.historicalNote && (
+                <div className="rounded-lg border border-[#caa15a]/25 bg-[#21180f]/70 px-3 py-2 text-[10.5px] leading-relaxed text-[#b8a990]">
+                  <p>{activeCrisis.historicalNote}</p>
+                  {activeCrisis.sourceUrl && (
+                    <a
+                      href={activeCrisis.sourceUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-1.5 inline-flex text-[#e0b86e] underline underline-offset-2 hover:text-[#f5d89a]"
+                    >
+                      “Davetiye” tam metnini kaynak sayfada gör
+                    </a>
+                  )}
+                </div>
+              )}
 
               <div className="space-y-2 pt-0.5">
                 {activeCrisis.options.map((opt) => (

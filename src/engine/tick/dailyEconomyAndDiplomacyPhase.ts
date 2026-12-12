@@ -133,7 +133,6 @@ export function runDailyAiLoanServicingPhase(ctx: TickContext): void {
  */
 export function runDailyEconomyAndDiplomacyPhase(ctx: TickContext): void {
   if (!ctx.dayWrapped) return;
-
   runRegimentRecoveryPhase(ctx);
   runDailyHumanEconomyAndResearchPhase(ctx);
   runDailyIndustrialEquipmentPhase(ctx);

@@ -49,6 +49,8 @@ import { cleanProvinceName } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
 import { AoH3GlyphSvg, ResourceSvg } from '../illustrations/AoH3Illustrations';
 import { getBuildingArtwork, getSpecialtyArtwork } from './buildingArtwork';
+import { StrategicRecommendationStrip } from '../common/StrategicRecommendationStrip';
+import { chooseRecommendedBuilding } from '../../engine/strategicRecommendationEngine';
 import {
   BUILDING_CATEGORY_MAP,
   BUILDING_GLYPH_MAP,
@@ -311,6 +313,8 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
       return true;
     });
   }, [catalogItems, itemCountsAndStats, ownedTerritories.length]);
+
+  const recommendedBuild = chooseRecommendedBuilding(visibleCatalogItems, nationEnergyProfile, nationConstructionCap);
 
   const filteredItems = useMemo(() => {
     if (category === 'ALL') return visibleCatalogItems;
@@ -726,6 +730,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                 {filteredItems.length} Yapı
               </span>
             </div>
+            {recommendedBuild && <StrategicRecommendationStrip testId="construction-recommended-action" title={`Devletine öneri: ${recommendedBuild.item.title}`} reason={recommendedBuild.reason} onClick={() => { sound.playClick(); setSelectedItemId(recommendedBuild.item.id); setCategory('ALL'); }} />}
           </div>
 
           {/* Large Illustrated Oil-Painting Building Cards (Full Height, No Bottom City Split) */}

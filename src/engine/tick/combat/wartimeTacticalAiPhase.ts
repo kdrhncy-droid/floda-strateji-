@@ -23,7 +23,9 @@ export function runWartimeTacticalAiPhase(ctx: TickContext): void {
   // At 5x speed (+12h/tick), run enemy wartime AI once per full day with bounded actor scan budget.
   const crossedMidDay = !dayWrapped && prevHour < 14 && nextHour >= 14;
   const isMaxSpeed = input.speed === 5;
-  const shouldRunWartimeAi = dayWrapped || (crossedMidDay && !isMaxSpeed);
+  const shouldRunWartimeAi =
+    dayWrapped && (!isMaxSpeed || nextTick % 4 === 0) ||
+    (crossedMidDay && !isMaxSpeed);
 
   if (!(dayWrapped || crossedMidDay) || ctx.nextWars.length === 0) return;
 
@@ -64,7 +66,10 @@ export function runWartimeTacticalAiPhase(ctx: TickContext): void {
       campaignDifficulty: ctx.campaignDifficulty,
       gameMode: input.gameMode,
       maxActionsPerPass: isMaxSpeed ? 4 : dayWrapped ? 6 : 4,
-      maxActorsScanned: isMaxSpeed ? 10 : undefined,
+      // At 5x speed the pass already runs on each full-day boundary. Keep the
+      // four-action cap, but avoid spending a whole frame planning for distant
+      // actors after the player-facing war participants have been considered.
+      maxActorsScanned: isMaxSpeed ? 6 : undefined,
       hasActiveIncomingOffer: ctx.nextIncomingOffers.length >= 6,
     });
 

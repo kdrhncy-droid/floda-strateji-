@@ -335,12 +335,31 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
 
       </div>
 
+      <section data-testid="military-status-summary" className="rounded-2xl border border-[#caa15a]/35 bg-[#14100c] p-2.5 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-[#b8a990]">Ordu Durum Özeti</div>
+          <span className={`text-[10px] font-bold ${equipmentProfile.status === "CRITICAL" ? "text-rose-300" : equipmentProfile.status === "LOW" ? "text-amber-300" : "text-emerald-300"}`}>
+            {equipmentProfile.status === "CRITICAL" ? "Teçhizat kritik" : equipmentProfile.status === "LOW" ? "Stok düşük" : "Teçhizat yeterli"}
+          </span>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[10px] font-mono-num">
+          <div className="rounded-lg bg-[#1b150f] border border-[#caa15a]/20 px-2 py-1.5"><div className="text-[#9e907a]">Hazırlık</div><strong className={equipmentProfile.readinessPct < 60 ? "text-rose-300" : "text-emerald-300"}>%{equipmentProfile.readinessPct}</strong></div>
+          <div className="rounded-lg bg-[#1b150f] border border-[#caa15a]/20 px-2 py-1.5"><div className="text-[#9e907a]">İkmal</div><strong className={nationalSupply?.status === "CRITICAL" ? "text-rose-300" : nationalSupply?.status === "WARNING" ? "text-amber-300" : "text-emerald-300"}>{nationalSupply ? `${formatTroopsShort(nationalSupply.activeTroops)}/${formatTroopsShort(nationalSupply.totalCapacity)}` : "Hazır"}</strong></div>
+          <div className="rounded-lg bg-[#1b150f] border border-[#caa15a]/20 px-2 py-1.5"><div className="text-[#9e907a]">Hafif</div><strong className="text-[#f3ead7]">{equipmentProfile.currentLight.toLocaleString("tr-TR")}/{equipmentProfile.targetLightReserve.toLocaleString("tr-TR")}</strong></div>
+          <div className="rounded-lg bg-[#1b150f] border border-[#caa15a]/20 px-2 py-1.5"><div className="text-[#9e907a]">Ağır</div><strong className="text-[#f3ead7]">{equipmentProfile.currentHeavy.toLocaleString("tr-TR")}/{equipmentProfile.targetHeavyReserve.toLocaleString("tr-TR")}</strong></div>
+        </div>
+        <div className="flex items-center justify-between gap-2 text-[10px]">
+          <span className="text-[#c5b79e]">{equipmentProfile.status === "CRITICAL" || equipmentProfile.status === "LOW" ? "Önce üretim payını artır, sonra asker topla." : "Stok yeterli; sıradaki adım asker toplamak."}</span>
+          <button type="button" data-testid="military-summary-next-action" onClick={() => { sound.playClick(); setMilitaryTab(equipmentProfile.status === "CRITICAL" || equipmentProfile.status === "LOW" ? "INDUSTRY" : "RECRUIT"); }} className="min-h-[34px] shrink-0 rounded-lg bg-[#caa15a] px-2.5 py-1 font-bold text-[#14100c]">{equipmentProfile.status === "CRITICAL" || equipmentProfile.status === "LOW" ? "Üretime git" : "Asker al"}</button>
+        </div>
+      </section>
+
       {/* 6-Tab Switcher: Asker Al · Teçhizat · Ordular · Ağaç · Deniz · Paşalar */}
       <div className="landscape-left-sticky-tabs flex flex-col gap-1.5 pb-1.5 border-b border-[#caa15a]/25">
         <div
           role="tablist"
           aria-label="Askerî Komuta Sekmeleri"
-          className="grid grid-cols-6 gap-0.5 bg-[#120e0a] p-1 rounded-xl border border-[#caa15a]/30 w-full"
+          className="flex gap-1 overflow-x-auto snap-x snap-mandatory bg-[#120e0a] p-1 rounded-xl border border-[#caa15a]/30 w-full"
         >
           {[
             { id: "RECRUIT" as const, label: "Asker Al", icon: "sword" as AoH3GlyphName, testId: "mil-tab-recruit" },
@@ -362,13 +381,13 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
               aria-selected={militaryTab === t.id}
               data-testid={t.testId}
               onClick={() => { sound.playClick(); setMilitaryTab(t.id); }}
-              className={`min-h-[34px] px-1 py-1 rounded-lg text-[10px] font-bold flex items-center justify-center gap-0.5 transition-colors whitespace-nowrap truncate cursor-pointer ${
+              className={`min-h-[44px] min-w-[74px] px-2 py-1 rounded-lg text-[10px] font-bold flex-1 snap-start items-center justify-center gap-1 transition-colors whitespace-nowrap truncate cursor-pointer ${
                 militaryTab === t.id
                   ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14100c] shadow"
                   : "text-[#d8cbb5] hover:text-[#faf3e3]"
               }`}
             >
-              <AoH3GlyphSvg name={t.icon} className="w-3 h-3 shrink-0 hidden lg:block" />
+              <AoH3GlyphSvg name={t.icon} className="w-3.5 h-3.5 shrink-0" />
               <span className="truncate">{t.label}</span>
             </button>
           ))}
@@ -468,6 +487,9 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
                 : `-%${Math.abs(equipmentBonusPct)}`}
               )
             </strong>
+            <span className="inline text-[8px] text-[#c5b79e]">
+              H {equipmentProfile.currentLight.toLocaleString("tr-TR")} · A {equipmentProfile.currentHeavy.toLocaleString("tr-TR")}
+            </span>
           </button>
           <span className="text-[#caa15a]/40">·</span>
           <span className="inline-flex items-center gap-1">

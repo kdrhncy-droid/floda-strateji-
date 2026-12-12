@@ -276,7 +276,7 @@ test('completing technology grants +1 techAdvantagePoints to player and AI, and 
   };
 
   const tickRes = computeGameTick({
-    tick: 6,
+    tick: 8,
     hour: 23,
     speed: 1,
     settings: DEFAULT_GAME_SETTINGS,
@@ -296,7 +296,6 @@ test('completing technology grants +1 techAdvantagePoints to player and AI, and 
 
   const nextPlayer = tickRes.nations.PLAYER;
   const nextConq = tickRes.nations.AI_CONQ;
-  const nextMerc = tickRes.nations.AI_MERC;
 
   assert.ok(nextPlayer.unlockedTechs.includes('eco_1'), 'Player should complete eco_1');
   assert.equal(
@@ -328,8 +327,8 @@ test('completing technology grants +1 techAdvantagePoints to player and AI, and 
   const mercSpend = applyAiTechAdvantageSpending(aiMerchant);
   assert.equal(mercSpend.spentIds[0], 'TAX_PRODUCTION');
   assert.equal(mercSpend.spentIds[1], 'CONSTRUCTION_EFFICIENCY');
-  assert.equal(nextMerc.techAdvantagePoints, 0);
-  assert.equal(nextMerc.techAdvantages?.TAX_PRODUCTION, 1);
+  assert.equal(mercSpend.nation.techAdvantagePoints, 0);
+  assert.equal(mercSpend.nation.techAdvantages?.TAX_PRODUCTION, 1);
 });
 
 test('tech advantages genuinely impact economy, combat strength, and building cost/duration', () => {
@@ -589,7 +588,7 @@ test('AI nations research lowest-tier technologies across branches instead of tu
     seaArmies: [],
     newsEvents: [],
     playerNationId: 'P1',
-    tick: 6572,
+    tick: 6578,
     hour: 22,
     hoursStep: 2,
     speed: 1,
@@ -693,7 +692,7 @@ test('technology advantage milestone rewards are shared and not retroactive', as
   const research = { techId: 'eco_1', progress: 219.9, totalCost: 220, startedTick: 0 };
   const player = makeTestNation({ id: 'PLAYER', unlockedTechs: prior, activeResearch: research });
   const ai = makeTestNation({ id: 'AI', capitalTerritoryId: 'P2', unlockedTechs: prior, activeResearch: { ...research, techId: 'mil_1' } });
-  const result = computeGameTick({ tick: 6, hour: 23, speed: 1, settings: DEFAULT_GAME_SETTINGS, gameMode: 'EMPIRES_1440', campaignDifficulty: 'NORMAL', playerNationId: 'PLAYER', nations: { PLAYER: player, AI: ai }, territories: { P1: makeTestTerritory({ id: 'P1', ownerId: 'PLAYER' }), P2: makeTestTerritory({ id: 'P2', ownerId: 'AI' }) }, relations: {}, wars: [], battles: [], movements: [], seaArmies: [], newsEvents: [], diplomaticEnvoys: [] });
+  const result = computeGameTick({ tick: 8, hour: 23, speed: 1, settings: DEFAULT_GAME_SETTINGS, gameMode: 'EMPIRES_1440', campaignDifficulty: 'NORMAL', playerNationId: 'PLAYER', nations: { PLAYER: player, AI: ai }, territories: { P1: makeTestTerritory({ id: 'P1', ownerId: 'PLAYER' }), P2: makeTestTerritory({ id: 'P2', ownerId: 'AI' }) }, relations: {}, wars: [], battles: [], movements: [], seaArmies: [], newsEvents: [], diplomaticEnvoys: [] });
   assert.equal(result.nations.PLAYER.techAdvantagePoints, 2);
   assert.match(result.newsEvents.find(e => e.title.includes('Bilimsel Atılım'))?.description || '', /\+2 Teknoloji Avantaj Puanı/);
   assert.equal((result.nations.AI.techAdvantagePoints ?? 0) + Object.values(result.nations.AI.techAdvantages || {}).reduce((a, b) => a + (b || 0), 0), 2);

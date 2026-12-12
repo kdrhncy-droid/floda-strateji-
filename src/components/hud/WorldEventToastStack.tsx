@@ -147,13 +147,25 @@ export const WorldEventToastStack: React.FC<WorldEventToastStackProps> = ({
   // Auto-dismiss expired notifications
   useEffect(() => {
     if (liveToasts.length === 0) return;
-    const timer = window.setInterval(() => {
+
+    const dismissExpired = () => {
+      if (document.hidden) return;
       const now = Date.now();
       setLiveToasts((prev) =>
         prev.filter((item) => now - item.shownAtMs < AUTO_DISMISS_MS)
       );
-    }, 300);
-    return () => window.clearInterval(timer);
+    };
+
+    const timer = window.setInterval(dismissExpired, 300);
+    const onVisibilityChange = () => {
+      if (!document.hidden) dismissExpired();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [liveToasts.length]);
 
   // When a direct toastMessage is active, suppress redundant simultaneous liveToast so only ONE compact notification renders on the right
@@ -347,4 +359,3 @@ export const WorldEventToastStack: React.FC<WorldEventToastStackProps> = ({
     </div>
   );
 };
-

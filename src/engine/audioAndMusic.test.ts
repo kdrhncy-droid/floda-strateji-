@@ -21,7 +21,7 @@ test('MUSIC_TRACKS classify PEACE and WAR moods and resolveDynamicMoodTrack tran
       dynamicEnabled: true,
       manualOverrideMood: null,
     }),
-    'OSS_WESNOTH_LOYALISTS'
+    'SOURCED_PLEVNE_MARSI'
   );
 
   assert.equal(
@@ -89,7 +89,7 @@ test('MUSIC_TRACKS classify PEACE and WAR moods and resolveDynamicMoodTrack tran
 
 test('NationalMusicEngine syncCampaignMood shifts PEACE <-> WAR and clears manual overrides on mood flip', () => {
   music.setDynamicMoodEnabled(true);
-  music.setTrack('OSS_WESNOTH_LOYALISTS', false);
+  music.setTrack('SOURCED_PLEVNE_MARSI', false);
 
   music.syncCampaignMood({
     isAtWar: false,
@@ -97,7 +97,7 @@ test('NationalMusicEngine syncCampaignMood shifts PEACE <-> WAR and clears manua
     screenState: 'PLAYING',
   });
   assert.equal(music.activeMood, 'PEACE');
-  assert.equal(music.activeTrackId, 'OSS_WESNOTH_LOYALISTS');
+  assert.equal(music.activeTrackId, 'SOURCED_PLEVNE_MARSI');
 
   // Entering war automatically swaps to battle symphony
   music.syncCampaignMood({

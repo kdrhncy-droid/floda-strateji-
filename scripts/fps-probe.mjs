@@ -13,7 +13,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import puppeteer from 'puppeteer-core';
+import { chromium } from '@playwright/test';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const argv = process.argv.slice(2);
@@ -31,19 +31,18 @@ const nationQuery = get('nation', 'Türkiye');
 const scenarioQuery = get('scenario', '2026');
 const outFile = path.resolve(ROOT, get('out', 'artifacts/shots/fps-report.json'));
 
-const CHROME = path.join(ROOT, '.chromium', 'chromium');
+const CHROME = process.env.CHROMIUM_PATH || '/usr/bin/chromium';
 if (!fs.existsSync(CHROME)) {
-  console.error('Chromium bulunamadı. Önce: npm run setup:chromium');
+  console.error(`Chromium bulunamadı: ${CHROME}`);
   process.exit(1);
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 fs.mkdirSync(path.dirname(outFile), { recursive: true });
 
-const browser = await puppeteer.launch({
+const browser = await chromium.launch({
   executablePath: CHROME,
-  headless: 'shell',
-  pipe: true,
+  headless: true,
   args: [
     '--no-sandbox',
     '--no-zygote',
@@ -54,23 +53,18 @@ const browser = await puppeteer.launch({
     `--window-size=${width},${height}`,
     '--lang=tr-TR',
   ],
-  env: {
-    ...process.env,
-    LD_LIBRARY_PATH: [path.join(ROOT, '.chromium', 'lib', 'lib'), process.env.LD_LIBRARY_PATH]
-      .filter(Boolean)
-      .join(':'),
-    FONTCONFIG_PATH: path.join(ROOT, '.chromium', 'fonts'),
-    HOME: process.env.HOME || '/tmp',
-  },
-  protocolTimeout: 240_000,
 });
 
 try {
-  const page = await browser.newPage();
-  await page.setViewport({ width, height, deviceScaleFactor: 1 });
+  const context = await browser.newContext({
+    viewport: { width, height },
+    deviceScaleFactor: 1,
+    locale: 'tr-TR',
+  });
+  const page = await context.newPage();
   page.on('pageerror', (err) => console.log('[sayfa istisnası]', String(err).slice(0, 160)));
 
-  await page.goto(url, { waitUntil: 'networkidle2', timeout: 90_000 });
+  await page.goto(url, { waitUntil: 'networkidle', timeout: 90_000 });
   await sleep(5000);
   await page.click('[data-testid="menu-new-game-btn"]');
   await sleep(2200);

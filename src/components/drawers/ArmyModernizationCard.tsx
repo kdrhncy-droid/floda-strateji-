@@ -34,6 +34,11 @@ export const ArmyModernizationCard: React.FC<ArmyModernizationCardProps> = ({
   );
   const canAffordModernization =
     hasPendingArmyUpgrade && playerNation.treasury >= modernizationCost;
+  const missingGold = Math.max(0, modernizationCost - playerNation.treasury);
+  const modernizationGain = Math.max(
+    0,
+    targetArmyGen.combatBonusPct - activeArmyGen.combatBonusPct
+  );
 
   const artwork = getTechArtwork(
     unlockedMilTier >= 3 ? 'ARTILLERY' : 'INFANTRY',
@@ -46,6 +51,7 @@ export const ArmyModernizationCard: React.FC<ArmyModernizationCardProps> = ({
       unitType: 'infantry' as const,
       role: '1. Hat · Asker Sınıfı',
       classLabel: activeArmyGen.infantryClassLabel,
+      nextClassLabel: targetArmyGen.infantryClassLabel,
       unitName: activeArmyGen.infantryShort,
       nextUnitName: targetArmyGen.infantryShort,
       icon: 'sword' as const,
@@ -54,6 +60,7 @@ export const ArmyModernizationCard: React.FC<ArmyModernizationCardProps> = ({
       unitType: 'armor' as const,
       role: 'Kanat · Asker Sınıfı',
       classLabel: activeArmyGen.armorClassLabel,
+      nextClassLabel: targetArmyGen.armorClassLabel,
       unitName: activeArmyGen.armorShort,
       nextUnitName: targetArmyGen.armorShort,
       icon: 'cavalry' as const,
@@ -62,6 +69,7 @@ export const ArmyModernizationCard: React.FC<ArmyModernizationCardProps> = ({
       unitType: 'airDrone' as const,
       role: 'Destek · Asker Sınıfı',
       classLabel: activeArmyGen.airArtilleryClassLabel,
+      nextClassLabel: targetArmyGen.airArtilleryClassLabel,
       unitName: activeArmyGen.airArtilleryShort,
       nextUnitName: targetArmyGen.airArtilleryShort,
       icon: 'artillery' as const,
@@ -129,7 +137,7 @@ export const ArmyModernizationCard: React.FC<ArmyModernizationCardProps> = ({
                 <span className="truncate">{c.role}</span>
               </div>
               <div className="text-[11px] font-extrabold text-[#e0b86e] truncate mt-0.5">
-                {c.classLabel}
+                {hasPendingArmyUpgrade ? `${c.classLabel} → ${c.nextClassLabel}` : c.classLabel}
               </div>
               <div className="text-[10px] text-[#d8cbb5] truncate">
                 {hasPendingArmyUpgrade ? (
@@ -147,7 +155,15 @@ export const ArmyModernizationCard: React.FC<ArmyModernizationCardProps> = ({
       </div>
 
       {hasPendingArmyUpgrade ? (
-        <button
+        <div className="space-y-1.5">
+          <div className="rounded-lg border border-[#caa15a]/25 bg-[#1b140d] px-2.5 py-1.5 text-[10px] text-[#c5b79e] flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span><strong className="text-[#e0b86e]">Şimdi:</strong> {activeArmyGen.generationLabel}</span>
+            <span className="text-[#caa15a]/60">→</span>
+            <span><strong className="text-[#e0b86e]">Sonra:</strong> {targetArmyGen.generationLabel}</span>
+            <span className="text-emerald-300">+%{modernizationGain} savaş gücü</span>
+            {!canAffordModernization && <span className="text-rose-300">Eksik altın: {missingGold}</span>}
+          </div>
+          <button
           type="button"
           data-testid="modernize-army-btn"
           disabled={!canAffordModernization}
@@ -157,7 +173,7 @@ export const ArmyModernizationCard: React.FC<ArmyModernizationCardProps> = ({
               ? 'bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:from-[#d8b16b] hover:to-[#ecc77e] text-[#14100c] shadow-md'
               : 'bg-[#120e0a] text-[#7c6f59] border border-[#caa15a]/25 cursor-not-allowed'
           }`}
-        >
+          >
           <span className="text-center sm:text-left flex items-center gap-1.5">
             <AoH3GlyphSvg name="bolt" className="w-3.5 h-3.5 shrink-0" />
             <span>
@@ -167,7 +183,8 @@ export const ArmyModernizationCard: React.FC<ArmyModernizationCardProps> = ({
           <span className="font-mono-num shrink-0 opacity-90">
             {modernizationCost} Altın · +%{targetArmyGen.combatBonusPct} Güç
           </span>
-        </button>
+          </button>
+        </div>
       ) : (
         <div className="text-[11px] text-[#b8a990] flex items-center justify-between pt-0.5">
           <span>

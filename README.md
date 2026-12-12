@@ -1,7 +1,7 @@
 # FLODA: Çağların Hükümdarı
 
 **Yapımcı & Yönetici:** Kadir  
-**Güncel Sürüm:** `v1.5.0`
+**Güncel Sürüm:** `v1.9.0`
 
 **FLODA: Çağların Hükümdarı**, *Age of History 3* ve klasik büyük strateji (grand strategy) mekaniklerinden ilham alan, **1.341 eyaletlik** gerçek dünya haritası üzerinde hem mobil (dikey/yatay dokunmatik) hem de masaüstü tarayıcılarda çevrimdışı (PWA) çalışabilen tarihsel ve modern strateji oyunudur.
 

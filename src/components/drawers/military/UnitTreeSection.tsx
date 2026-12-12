@@ -11,7 +11,6 @@ import {
 import { calculateRecruitGoldCost } from "../../../engine/empireAndArmyActions";
 import { cleanProvinceName, formatTroopsShort } from "../../../utils/formatters";
 import { UnitEraArtworkThumb } from "../UnitEraArtworkThumb";
-import { AoH3GlyphSvg } from "../../illustrations/AoH3Illustrations";
 import { AoH3PaintedEmblem } from "../../common/AoH3PaintedEmblem";
 
 export interface UnitTreeSectionProps {
@@ -150,11 +149,9 @@ export const UnitTreeSection: React.FC<UnitTreeSectionProps> = ({
                 >
                   <div className="flex items-center justify-center gap-1 text-[11px] font-display font-extrabold text-[#f3ead7]">
                     <span>{gen.generationLabel}</span>
-                    {isCurrent && (
-                      <span className="px-1 py-0 rounded bg-[#e0b86e] text-[#14100c] text-[8.5px] font-black">
-                        AKTİF
-                      </span>
-                    )}
+                    <span className={`px-1 py-0 rounded text-[8.5px] font-black ${isCurrent ? "bg-[#e0b86e] text-[#14100c]" : gen.tier < modernizedTier ? "bg-[#2d241a] text-[#b8a990]" : "bg-[#17251d] text-emerald-300"}`}>
+                      {isCurrent ? "AKTİF" : gen.tier < modernizedTier ? "ESKİ" : gen.tier === modernizedTier + 1 ? "SONRAKİ" : "AÇIK"}
+                    </span>
                   </div>
                   <div className="text-[9.5px] text-[#b8a990] truncate">
                     {gen.eraTitle}
@@ -236,6 +233,8 @@ export const UnitTreeSection: React.FC<UnitTreeSectionProps> = ({
 
               {unlockedGenerations.map((gen) => {
                 const isCurrent = gen.tier === modernizedTier;
+                const isNext = gen.tier === modernizedTier + 1;
+                const isPast = gen.tier < modernizedTier;
                 const canQuickRecruit =
                   Boolean(activeRecruitCity) &&
                   playerNation.treasury >= line.goldCost &&
@@ -260,8 +259,8 @@ export const UnitTreeSection: React.FC<UnitTreeSectionProps> = ({
                         showEraPill
                         className="w-full h-14 rounded-lg"
                       />
-                      <span className="absolute top-1 right-1 p-0.5 rounded bg-black/75 border border-[#caa15a]/35">
-                        <AoH3GlyphSvg name="check" className="w-3 h-3 text-emerald-400 shrink-0" />
+                      <span className={`absolute top-1 right-1 px-1 py-0.5 rounded bg-black/80 border text-[8px] font-black ${isCurrent ? "border-[#e0b86e] text-[#e0b86e]" : isNext ? "border-emerald-500/60 text-emerald-300" : "border-[#caa15a]/35 text-[#b8a990]"}`}>
+                        {isCurrent ? "AKTİF" : isNext ? "SONRAKİ" : isPast ? "ESKİ" : "AÇIK"}
                       </span>
                     </div>
                     <div className="min-w-0">
@@ -309,8 +308,8 @@ export const UnitTreeSection: React.FC<UnitTreeSectionProps> = ({
                         +1.000 Bas ({line.goldCost}A)
                       </button>
                     ) : (
-                      <div className="text-center text-[9px] font-semibold text-emerald-400/90">
-                        Açıldı
+                      <div className={`text-center text-[9px] font-semibold ${isNext ? "text-emerald-300" : isPast ? "text-[#8f836f]" : "text-[#b8a990]"}`}>
+                        {isNext ? "Modernizasyon bekliyor" : isPast ? "Geçmiş nesil" : "Açık"}
                       </div>
                     )}
                   </div>

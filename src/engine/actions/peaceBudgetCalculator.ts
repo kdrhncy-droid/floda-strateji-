@@ -490,6 +490,8 @@ export interface WarPeaceBudgetInfo {
   maxBudgetCapacity: number;
   /** All homeland provinces of the primary enemy (claimed or not). */
   enemyTotalProvinceCount: number;
+  /** Homeland provinces excluding dense administrative sub-districts. */
+  sovereignEnemyProvinceCount: number;
   /** Enemy homeland is 100% occupied by the player's side (unconditional surrender). */
   allEnemyOccupied: boolean;
   /**
@@ -595,9 +597,16 @@ export function calculateWarPeaceBudget(
 
   const totalEnemyOriginalCount = Math.max(1, allPrimaryEnemyProvinces.length);
   const totalPlayerOriginalCount = Math.max(1, playerOriginalProvinces.length);
+  const sovereignEnemyProvinces = allPrimaryEnemyProvinces.filter(
+    (t) => !t.isDenseSubDistrict
+  );
+  const occupiedSovereignEnemyProvinces = occupiedEnemyProvinces.filter(
+    (t) => !t.isDenseSubDistrict
+  );
+  const sovereignEnemyProvinceCount = sovereignEnemyProvinces.length;
   const allEnemyOccupied =
-    allPrimaryEnemyProvinces.length > 0 &&
-    occupiedEnemyProvinces.length >= allPrimaryEnemyProvinces.length;
+    sovereignEnemyProvinces.length > 0 &&
+    occupiedSovereignEnemyProvinces.length >= sovereignEnemyProvinces.length;
   const allPlayerOccupied =
     playerOriginalProvinces.length > 0 &&
     occupiedPlayerProvinces.length >= playerOriginalProvinces.length;
@@ -654,18 +663,19 @@ export function calculateWarPeaceBudget(
     gameMode: options?.gameMode,
     victorNation,
     allEnemyOccupied,
-    defeatedProvinceCount: allPrimaryEnemyProvinces.length,
+    defeatedProvinceCount: sovereignEnemyProvinceCount,
   });
   const balancePct = Math.max(0, Math.min(100, warBalanceScore));
   const availableBudget = allEnemyOccupied
     ? maxBudgetCapacity
     : Math.round((balancePct * maxBudgetCapacity) / 100);
 
-  const enemyTotalProvinceCount = allPrimaryEnemyProvinces.length;
+  // Dense sub-districts are playable map territories but not separate sovereign
+  // provinces for the hybrid small-state full-annexation threshold.
   const canFullAnnexUnconditionally =
     allEnemyOccupied &&
-    enemyTotalProvinceCount > 0 &&
-    enemyTotalProvinceCount <= HYBRID_PEACE_FULL_ANNEX_MAX_PROVINCES;
+    sovereignEnemyProvinceCount > 0 &&
+    sovereignEnemyProvinceCount <= HYBRID_PEACE_FULL_ANNEX_MAX_PROVINCES;
 
   return {
     signedWarScore,
@@ -680,7 +690,8 @@ export function calculateWarPeaceBudget(
     occupiedPlayerProvinces,
     availableBudget,
     maxBudgetCapacity,
-    enemyTotalProvinceCount,
+    enemyTotalProvinceCount: allPrimaryEnemyProvinces.length,
+    sovereignEnemyProvinceCount,
     allEnemyOccupied,
     canFullAnnexUnconditionally,
     enemyNationId,

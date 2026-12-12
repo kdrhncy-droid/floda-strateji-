@@ -1484,7 +1484,7 @@ test('E2E UI Flow 8: ConstructionDrawer category switch syncs city list, hides 0
   await foreignProvinceView.unmount();
 });
 
-test('E2E UI Flow 9: TitleMenuModal (i) v1.8.8 button opens updated VersionAndRoadmapModal changelog and roadmap', async () => {
+test('E2E UI Flow 9: TitleMenuModal (i) v1.9.0 button opens updated VersionAndRoadmapModal changelog and roadmap', async () => {
   ensureHappyDomInstalled();
   const { useGameStore } = await import('../store/useGameStore');
   const { TitleMenuModal } = await import('../components/TitleMenuModal');
@@ -1549,14 +1549,12 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.8.8 button opens updated VersionAndRo
     '[data-testid="version-modal-scroll-body"]'
   );
   assert.ok(versionScrollBody, 'VersionAndRoadmapModal scroll body must exist');
-  assert.ok(modal.textContent?.includes('1683 Viyana Senaryosu, 60 FPS Akıcılık, İç Sınır Parlaması & Bakım Dengesi'));
-  assert.ok(modal.textContent?.includes('Ordu ve Donanma Bakım İndirimi'));
-  assert.ok(modal.textContent?.includes('Ordu Rotaları, YZ ve Çevrimdışı İyileştirmeleri'));
-  assert.ok(modal.textContent?.includes('Deniz Sevki'));
-  assert.ok(modal.textContent?.includes('Çevrimdışı Oynanış'));
-  assert.ok(modal.textContent?.includes('Ordu Toparlanması, Yavaş Diplomasi'));
-  assert.ok(modal.textContent?.includes('Diplomatik Olay Bildirimleri'));
-  assert.ok(modal.textContent?.includes('Yeni Senaryo Başlangıçları'));
+  assert.ok(modal.textContent?.includes('Ulusal Odak Ağacı'));
+  assert.ok(modal.textContent?.includes('Sivil / Askerî Sanayi & Teçhizat Sistemi'));
+  assert.ok(modal.textContent?.includes('Modernize Ayarlar & iPhone Yatay Çekmece Düzeni'));
+  assert.ok(modal.textContent?.includes('2026 Türkiye Formasyon & Tarihsel Düzeltmeler'));
+  assert.ok(modal.textContent?.includes('Devletlerden Paralı Asker Sözleşmeleri'));
+  assert.ok(modal.textContent?.includes('Devletine Öneri Şeritleri'));
   assert.ok(
     modal.textContent?.includes('Kadir'),
     'VersionAndRoadmapModal must credit Kadir as Yapımcı & Yönetici'
@@ -1579,7 +1577,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.8.8 button opens updated VersionAndRo
     'Roadmap tab must display upcoming roadmap content'
   );
   assert.ok(modal.textContent?.includes('Veri Doğruluğu, Tahminler ve Arayüz İncelemeleri'));
-  assert.ok(modal.textContent?.includes('1.8.9'));
+  assert.ok(modal.textContent?.includes('1.9.1'));
 
   // Also verify StrategyTipsModal opens cleanly with landscape 2-col scroll body
   const tipsBtn = titleView.container.querySelector(
@@ -3656,5 +3654,3 @@ test('E2E UI Flow: 2026 leader portraits match gender/region without baked-in fr
   assert.equal(modal!.innerHTML.includes('line-clamp-1'), false);
   await view.unmount();
 });
-
-

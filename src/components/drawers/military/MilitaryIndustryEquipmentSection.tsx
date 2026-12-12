@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import type { ActiveWar, GameModeId, Nation, Territory } from "../../../types/game";
 import {
   computeNationIndustrialEquipmentProfile,
@@ -7,7 +7,6 @@ import {
 } from "../../../engine/industrialEquipmentEngine";
 import { sound } from "../../../utils/soundEngine";
 import { AoH3GlyphSvg } from "../../illustrations/AoH3Illustrations";
-
 export interface MilitaryIndustryEquipmentSectionProps {
   playerNation: Nation;
   ownedProvinces: Territory[];
@@ -19,7 +18,6 @@ export interface MilitaryIndustryEquipmentSectionProps {
   onOpenRecruitTab?: () => void;
   onOpenConstruction?: () => void;
 }
-
 const STANCE_PRESETS = [
   {
     share: 25,
@@ -43,7 +41,6 @@ const STANCE_PRESETS = [
     testId: "industry-preset-75",
   },
 ] as const;
-
 export const MilitaryIndustryEquipmentSection: React.FC<
   MilitaryIndustryEquipmentSectionProps
 > = ({
@@ -69,7 +66,6 @@ export const MilitaryIndustryEquipmentSection: React.FC<
       }),
     [providedProfile, playerNation, ownedProvinces, wars, energyProductionMult]
   );
-
   const combatBonusPct = Math.round((profile.combatMultiplier - 1) * 100);
   const civIncomePct = Math.round((profile.civilianIncomeMult - 1) * 100);
   const lightFillPct = Math.min(
@@ -88,7 +84,37 @@ export const MilitaryIndustryEquipmentSection: React.FC<
     100,
     Math.round((profile.targetHeavyReserve / Math.max(1, profile.maxHeavyCap)) * 100)
   );
-
+  const daysToTarget = (current: number, target: number, netDaily: number) =>
+    current >= target
+      ? 0
+      : netDaily > 0
+      ? Math.ceil((target - current) / netDaily)
+      : null;
+  const lightDaysToTarget = daysToTarget(
+    profile.currentLight,
+    profile.targetLightReserve,
+    profile.netDailyLight
+  );
+  const heavyDaysToTarget = daysToTarget(
+    profile.currentHeavy,
+    profile.targetHeavyReserve,
+    profile.netDailyHeavy
+  );
+  const [sharePreview, setSharePreview] = useState<{ from: number; to: number; lightDelta: number; heavyDelta: number; civilianDelta: number } | null>(null);
+  const applyShare = (nextShare: number) => {
+    const projected = computeNationIndustrialEquipmentProfile({
+      nation: { ...playerNation, militaryFactoryShare: nextShare },
+      territories: ownedProvinces, wars, energyProductionMult,
+    });
+    setSharePreview({
+      from: profile.militaryFactoryShare,
+      to: nextShare,
+      lightDelta: projected.netDailyLight - profile.netDailyLight,
+      heavyDelta: projected.netDailyHeavy - profile.netDailyHeavy,
+      civilianDelta: Math.round((projected.constructionSpeedMult - profile.constructionSpeedMult) * 100),
+    });
+    onUpdateMilitaryFactoryShare?.(nextShare);
+  };
   const statusMeta =
     profile.status === "CRITICAL"
       ? {
@@ -125,13 +151,11 @@ export const MilitaryIndustryEquipmentSection: React.FC<
           summary:
             "Mevcut ordunun ihtiyacı karşılanıyor. Büyük seferberlik öncesi yedek teçhizat biriktirebilirsiniz.",
         };
-
   return (
     <div
       data-testid="military-industry-panel"
       className="space-y-2.5 text-[#f3ead7]"
     >
-      {/* 1. Readiness Hero Summary */}
       <section className={`rounded-2xl border p-3 space-y-2 ${statusMeta.tone}`}>
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
@@ -150,7 +174,6 @@ export const MilitaryIndustryEquipmentSection: React.FC<
               </span>
             </div>
           </div>
-
           <div className="text-right shrink-0">
             <div className="text-[10px] text-[#b8a990]">Savaş Gücü Etkisi</div>
             <div
@@ -164,20 +187,43 @@ export const MilitaryIndustryEquipmentSection: React.FC<
             </div>
           </div>
         </div>
-
         <div className="h-1.5 rounded-full bg-[#0d0a07] border border-[#caa15a]/25 overflow-hidden">
           <div
             className={`h-full transition-all duration-200 ${statusMeta.bar}`}
             style={{ width: `${Math.min(100, Math.max(4, profile.readinessPct))}%` }}
           />
         </div>
-
         <p className="text-[11px] text-[#cfc2ab] leading-relaxed">
           {statusMeta.summary}
         </p>
       </section>
-
-      {/* 2. Civilian vs Military Production Balance */}
+      <section
+        data-testid="industry-next-action"
+        className="rounded-2xl border border-[#caa15a]/35 bg-[#1a140e] p-3 flex items-center justify-between gap-3"
+      >
+        <div className="min-w-0">
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-[#b8a990]">
+            Önerilen sonraki adım
+          </div>
+          <div className="text-xs font-bold text-[#f3ead7] mt-0.5">
+            {profile.status === "CRITICAL" || profile.status === "LOW"
+              ? "Stok açığını kapatmadan yeni asker toplama."
+              : "Teçhizat yeterli; asker toplamaya geçebilirsin."}
+          </div>
+          <div className="text-[10px] text-[#b8a990] mt-0.5">
+            Hafif hedef: {lightDaysToTarget === null ? "net üretim yetersiz" : lightDaysToTarget === 0 ? "hazır" : `${lightDaysToTarget} gün`} · Ağır hedef: {heavyDaysToTarget === null ? "net üretim yetersiz" : heavyDaysToTarget === 0 ? "hazır" : `${heavyDaysToTarget} gün`}
+          </div>
+        </div>
+        {(profile.status === "CRITICAL" || profile.status === "LOW") && onUpdateMilitaryFactoryShare ? (
+          <button type="button" data-testid="industry-recommended-action" onClick={() => { sound.playClick(); applyShare(75); }} className="min-h-[42px] shrink-0 rounded-xl bg-gradient-to-r from-[#caa15a] to-[#e0b86e] px-3 py-1.5 text-[10px] font-extrabold text-[#14100c]">
+            Askerî payı %75 yap
+          </button>
+        ) : onOpenRecruitTab ? (
+          <button type="button" data-testid="industry-recommended-action" onClick={() => { sound.playClick(); onOpenRecruitTab(); }} className="min-h-[42px] shrink-0 rounded-xl bg-gradient-to-r from-[#caa15a] to-[#e0b86e] px-3 py-1.5 text-[10px] font-extrabold text-[#14100c]">
+            Asker toplamaya geç
+          </button>
+        ) : null}
+      </section>
       <section className="rounded-2xl bg-[#14100c] border border-[#caa15a]/35 p-3 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
@@ -197,8 +243,6 @@ export const MilitaryIndustryEquipmentSection: React.FC<
             {profile.artilleryFoundryLevels} Tophâne
           </span>
         </div>
-
-        {/* Dual Split Bar + Slider */}
         <div className="space-y-1.5">
           <div className="h-2.5 rounded-full bg-[#0d0a07] border border-[#caa15a]/25 overflow-hidden flex">
             <div
@@ -210,7 +254,6 @@ export const MilitaryIndustryEquipmentSection: React.FC<
               style={{ width: `${profile.militaryFactoryShare}%` }}
             />
           </div>
-
           <div className="flex items-center gap-2">
             <span className="text-[10px] font-bold text-sky-300 font-mono-num whitespace-nowrap">
               Sivil %{profile.civilianFactoryShare}
@@ -224,18 +267,20 @@ export const MilitaryIndustryEquipmentSection: React.FC<
               data-testid="industry-mil-share-slider"
               aria-label="Askeri Sanayi Payı"
               disabled={!onUpdateMilitaryFactoryShare}
-              onChange={(e) =>
-                onUpdateMilitaryFactoryShare?.(Number(e.target.value))
-              }
+              onChange={(e) => applyShare(Number(e.target.value))}
               className="flex-1 h-1.5 accent-[#e0b86e] cursor-pointer"
             />
             <span className="text-[10px] font-bold text-amber-300 font-mono-num whitespace-nowrap">
               Askerî %{profile.militaryFactoryShare}
             </span>
           </div>
+          {sharePreview && sharePreview.from !== sharePreview.to && (
+            <div data-testid="industry-share-preview" className="rounded-lg border border-[#caa15a]/25 bg-[#1c150e] px-2 py-1.5 text-[10px] text-[#d8cbb5]">
+              <strong className="text-[#e0b86e]">Önce %{sharePreview.from} → şimdi %{sharePreview.to}</strong>
+              <span className="ml-2">Hafif net {sharePreview.lightDelta >= 0 ? "+" : ""}{sharePreview.lightDelta}/g · Ağır net {sharePreview.heavyDelta >= 0 ? "+" : ""}{sharePreview.heavyDelta}/g · İnşaat {sharePreview.civilianDelta >= 0 ? "+" : ""}{sharePreview.civilianDelta}%</span>
+            </div>
+          )}
         </div>
-
-        {/* 3 Clear Stance Presets */}
         <div className="grid grid-cols-3 gap-1.5">
           {STANCE_PRESETS.map((preset) => {
             const active = profile.militaryFactoryShare === preset.share;
@@ -247,7 +292,7 @@ export const MilitaryIndustryEquipmentSection: React.FC<
                 disabled={!onUpdateMilitaryFactoryShare}
                 onClick={() => {
                   sound.playClick();
-                  onUpdateMilitaryFactoryShare?.(preset.share);
+                  applyShare(preset.share);
                 }}
                 className={`px-2 py-1.5 rounded-xl border text-left transition-colors cursor-pointer ${
                   active
@@ -276,8 +321,6 @@ export const MilitaryIndustryEquipmentSection: React.FC<
             );
           })}
         </div>
-
-        {/* Clean Hairline Comparison: Civilian vs Military Effects */}
         <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[#caa15a]/20 text-[10.5px] font-mono-num">
           <div className="space-y-1">
             <div className="text-[10px] font-sans font-bold text-sky-300">
@@ -309,7 +352,6 @@ export const MilitaryIndustryEquipmentSection: React.FC<
               </strong>
             </div>
           </div>
-
           <div className="space-y-1 border-l border-[#caa15a]/20 pl-3">
             <div className="text-[10px] font-sans font-bold text-amber-300">
               {labels.militaryLabel} Gücü
@@ -332,10 +374,12 @@ export const MilitaryIndustryEquipmentSection: React.FC<
           </div>
         </div>
       </section>
-
-      {/* 3. Equipment Depots with Clear Unit-Usage Explanations */}
       <section className="rounded-2xl bg-[#14100c] border border-[#caa15a]/35 divide-y divide-[#caa15a]/20 overflow-hidden">
-        {/* Light Equipment */}
+        <div className="px-3 py-2 text-[10px] text-[#b8a990] flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[#caa15a]/20">
+          <span><i className="inline-block w-2 h-2 rounded-full bg-emerald-500 mr-1" /> Mevcut stok</span>
+          <span><i className="inline-block w-0.5 h-3 bg-[#f3ead7]/80 mr-1 align-middle" /> Hedef çizgisi</span>
+          <span className="text-[#e0b86e]">Net = üretim − yıpranma</span>
+        </div>
         <div data-testid="industry-light-stock" className="p-3 space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
@@ -365,7 +409,6 @@ export const MilitaryIndustryEquipmentSection: React.FC<
               </div>
             </div>
           </div>
-
           <div className="relative h-2 rounded-full bg-[#0d0a07] border border-[#caa15a]/20 overflow-hidden">
             <div
               className={`h-full transition-all duration-200 ${
@@ -381,17 +424,14 @@ export const MilitaryIndustryEquipmentSection: React.FC<
               style={{ left: `${lightTargetPct}%` }}
             />
           </div>
-
           <div className="flex items-center justify-between text-[10px] font-mono-num text-[#b8a990]">
             <span>
               Üretim <strong className="text-emerald-300">+{profile.dailyLightProduction}</strong> · Yıpranma{" "}
               <strong className="text-rose-300">-{profile.dailyLightUpkeep}</strong>
             </span>
-            <span>Hedef Rezerv: {profile.targetLightReserve.toLocaleString("tr-TR")}</span>
+            <span>Hedef: {profile.targetLightReserve.toLocaleString("tr-TR")} · {lightDaysToTarget === null ? "net üretim yetersiz" : lightDaysToTarget === 0 ? "hazır" : `${lightDaysToTarget} gün`}</span>
           </div>
         </div>
-
-        {/* Heavy Equipment */}
         <div data-testid="industry-heavy-stock" className="p-3 space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
@@ -421,7 +461,6 @@ export const MilitaryIndustryEquipmentSection: React.FC<
               </div>
             </div>
           </div>
-
           <div className="relative h-2 rounded-full bg-[#0d0a07] border border-[#caa15a]/20 overflow-hidden">
             <div
               className={`h-full transition-all duration-200 ${
@@ -437,18 +476,15 @@ export const MilitaryIndustryEquipmentSection: React.FC<
               style={{ left: `${heavyTargetPct}%` }}
             />
           </div>
-
           <div className="flex items-center justify-between text-[10px] font-mono-num text-[#b8a990]">
             <span>
               Üretim <strong className="text-emerald-300">+{profile.dailyHeavyProduction}</strong> · Yıpranma{" "}
               <strong className="text-rose-300">-{profile.dailyHeavyUpkeep}</strong>
             </span>
-            <span>Hedef Rezerv: {profile.targetHeavyReserve.toLocaleString("tr-TR")}</span>
+            <span>Hedef: {profile.targetHeavyReserve.toLocaleString("tr-TR")} · {heavyDaysToTarget === null ? "net üretim yetersiz" : heavyDaysToTarget === 0 ? "hazır" : `${heavyDaysToTarget} gün`}</span>
           </div>
         </div>
       </section>
-
-      {/* 4. Quick Workflow Actions */}
       <div className="grid grid-cols-2 gap-2">
         {onOpenRecruitTab && (
           <button
@@ -482,13 +518,11 @@ export const MilitaryIndustryEquipmentSection: React.FC<
     </div>
   );
 };
-
 interface RecruitEquipmentStripProps {
   profile: NationIndustrialEquipmentProfile;
   gameMode: GameModeId;
   onOpenIndustryTab?: () => void;
 }
-
 export const RecruitEquipmentSummaryStrip: React.FC<RecruitEquipmentStripProps> = ({
   profile,
   gameMode,
@@ -496,7 +530,6 @@ export const RecruitEquipmentSummaryStrip: React.FC<RecruitEquipmentStripProps> 
 }) => {
   const labels = useMemo(() => getEquipmentLabelsForMode(gameMode), [gameMode]);
   const isLow = profile.status === "LOW" || profile.status === "CRITICAL";
-
   return (
     <div
       data-testid="recruit-equipment-banner"
@@ -535,7 +568,6 @@ export const RecruitEquipmentSummaryStrip: React.FC<RecruitEquipmentStripProps> 
           </span>
         </span>
       </div>
-
       {onOpenIndustryTab && (
         <button
           type="button"
@@ -552,14 +584,12 @@ export const RecruitEquipmentSummaryStrip: React.FC<RecruitEquipmentStripProps> 
     </div>
   );
 };
-
 interface RecruitUnitEquipmentCostRowProps {
   lightCost: number;
   heavyCost: number;
   profile?: NationIndustrialEquipmentProfile;
   gameMode: GameModeId;
 }
-
 export const RecruitUnitEquipmentCostRow: React.FC<
   RecruitUnitEquipmentCostRowProps
 > = ({ lightCost, heavyCost, profile, gameMode }) => {
@@ -568,7 +598,6 @@ export const RecruitUnitEquipmentCostRow: React.FC<
   const lowHeavy =
     profile && heavyCost > 0 ? profile.currentHeavy < heavyCost : false;
   const isShort = lowLight || lowHeavy;
-
   return (
     <div
       className={`flex items-center justify-between gap-2 px-2 py-1 rounded-lg border text-[10px] font-mono-num tabular-nums ${
@@ -605,4 +634,3 @@ export const RecruitUnitEquipmentCostRow: React.FC<
     </div>
   );
 };
-

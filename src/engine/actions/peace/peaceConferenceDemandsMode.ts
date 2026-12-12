@@ -76,7 +76,7 @@ export function resolvePeaceDemandsMode(
     claimableEnemyProvinces,
     availableBudget,
     maxBudgetCapacity,
-    enemyTotalProvinceCount,
+    sovereignEnemyProvinceCount,
     canFullAnnexUnconditionally,
     isPlayerWarLeader,
     allyWarLeaderId,
@@ -121,17 +121,17 @@ export function resolvePeaceDemandsMode(
   // True whole-nation annexation (every homeland province of the primary enemy), not just
   // "everything the junior partner personally occupied".
   const annexesWholeEnemyNation =
-    isFullAnnex && demandedIds.length >= enemyTotalProvinceCount;
+    isFullAnnex && demandedIds.length >= sovereignEnemyProvinceCount;
 
   // Hibrit Barış: huge (>32 province) empires can NEVER be swallowed in a single war - their
   // provinces are annexed in budget-sized chunks (2-3 wars) instead of ~10 nibbled wars.
   if (
     annexesWholeEnemyNation &&
-    enemyTotalProvinceCount > HYBRID_PEACE_FULL_ANNEX_MAX_PROVINCES
+    sovereignEnemyProvinceCount > HYBRID_PEACE_FULL_ANNEX_MAX_PROVINCES
   ) {
     return {
       soundCue: 'click',
-      toast: `${enemy.name} ${enemyTotalProvinceCount} iledir; yalnızca ${HYBRID_PEACE_FULL_ANNEX_MAX_PROVINCES} ile kadar olan devletler tek savaşta komple ilhak edilebilir. Büyük imparatorlukların toprakları parça parça (Barış Puanı bütçesiyle) alınır.`,
+      toast: `${enemy.name} ${sovereignEnemyProvinceCount} egemen iledir; yalnızca ${HYBRID_PEACE_FULL_ANNEX_MAX_PROVINCES} ile kadar olan devletler tek savaşta komple ilhak edilebilir. Büyük imparatorlukların toprakları parça parça (Barış Puanı bütçesiyle) alınır.`,
     };
   }
 

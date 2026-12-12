@@ -17,11 +17,12 @@ import {
   PROVINCE_MANPOWER_INVEST_DAILY_GAIN,
 } from '../../engine/civilizationLegacyEngine';
 import { computeBulkManpowerInvestmentPackages } from '../../engine/actions/development/bulkInvestmentEngine';
-import { NationEconomyBreakdown } from '../../engine/simulationEngine';
+import { computeNationRegimentStats, NationEconomyBreakdown } from '../../engine/simulationEngine';
 import { useAccessibleDialog } from '../../hooks/useAccessibleDialog';
 import { cleanProvinceName, formatPopulation, formatTroopsShort } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
 import bldBarracksArt from '../../assets/images/bld_barracks_garrison_1795623057346.jpg';
+import { PopulationManpowerArmyLinkCard } from './PopulationManpowerArmyLinkCard';
 
 interface ManpowerInvestmentModalProps {
   open: boolean;
@@ -80,6 +81,25 @@ export const ManpowerInvestmentModal: React.FC<ManpowerInvestmentModalProps> = (
   const bestAutoRow = useMemo(
     () => cityRows.find((r) => !r.isMaxed) ?? null,
     [cityRows]
+  );
+
+  const ownedTerritories = useMemo(
+    () => Object.values(territories).filter((t) => t && t.ownerId === playerNation.id),
+    [territories, playerNation.id]
+  );
+  const currentArmy = useMemo(() => {
+    let total = 0;
+    for (const territory of ownedTerritories) {
+      total += territory.garrison || 0;
+      for (const army of territory.stationedArmies || []) {
+        if (army.ownerId === playerNation.id) total += army.troops || 0;
+      }
+    }
+    return total;
+  }, [ownedTerritories, playerNation.id]);
+  const armyStats = useMemo(
+    () => computeNationRegimentStats(playerNation, ownedTerritories, currentArmy),
+    [playerNation, ownedTerritories, currentArmy]
   );
 
   if (!open) return null;
@@ -213,6 +233,15 @@ export const ManpowerInvestmentModal: React.FC<ManpowerInvestmentModalProps> = (
                 </div>
               </div>
             </div>
+
+            <PopulationManpowerArmyLinkCard
+              population={ownedTerritories.reduce((sum, territory) => sum + (territory.population || 0), 0)}
+              manpower={playerNation.manpower}
+              manpowerCap={playerManpowerCap}
+              currentArmy={currentArmy}
+              armyLimit={armyStats.regimentLimit}
+              armyLimitTroops={armyStats.limitTroops}
+            />
 
             {/* Bulk Manpower Investment Grid (1x, 3x, 5x, 10x Cities) */}
             <div

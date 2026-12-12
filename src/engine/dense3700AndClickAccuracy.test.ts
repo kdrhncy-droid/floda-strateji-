@@ -22,15 +22,15 @@ const ALL_SCENARIOS: GameModeId[] = [
 describe('3700-band provinces, 2026 leaders, portraits & click hit-testing', () => {
   const state2026 = initializeWorld2026('STANDARD_2026');
 
-  it('reaches ~3,700 provinces across all 6 scenarios with zero empty names', () => {
+  it('reaches the current dense 4,017-province geometry across all 6 scenarios with zero empty names', () => {
     const counts: Record<string, number> = {};
     for (const mode of ALL_SCENARIOS) {
       const state = mode === 'STANDARD_2026' ? state2026 : initializeWorld2026(mode);
       const provs = Object.values(state.territories);
       counts[mode] = provs.length;
       assert.ok(
-        provs.length >= 3695 && provs.length <= 3760,
-        `${mode} province count ${provs.length} outside [3695, 3760]`
+        provs.length >= 4010 && provs.length <= 4025,
+        `${mode} province count ${provs.length} outside [4010, 4025]`
       );
       const unnamed = provs.filter((t) => !t.name || t.name.trim().length < 2);
       assert.equal(unnamed.length, 0, `${mode} has unnamed provinces`);

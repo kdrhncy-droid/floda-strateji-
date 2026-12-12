@@ -418,6 +418,8 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
               onRecruitUnit={onRecruitUnit}
               onBatchRecruitUnits={onBatchRecruitUnits}
               onSwitchToBulkMode={() => setRecruitmentTab("BULK")}
+              nationalSupply={nationalSupply}
+              equipmentProfile={equipmentProfile}
             />
           ) : recruitmentTab === "REGULAR" ? (
             <div className="space-y-2.5">
@@ -498,7 +500,8 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                           <div className="recruit-compact-actions">
                             {row.regiments.map((reg) => {
                               const affordable = !activeRecruitCity.isOccupied && playerNation.treasury >= reg.gold && playerNation.manpower >= reg.amount;
-                              return <button key={reg.amount} type="button" disabled={!affordable} aria-label={`${row.title} ${reg.amount} asker al, ${reg.gold} altın, ${reg.days} gün`} onClick={() => onRecruitUnit(activeRecruitCity.id, row.unitType, reg.amount, reg.gold)}><strong>{reg.label}</strong><span>{reg.gold}A · {reg.days}g</span></button>;
+                              const regEquipment = computeRecruitEquipmentCost(row.unitType, reg.amount);
+                              return <button key={reg.amount} type="button" disabled={!affordable} aria-label={`${row.title} ${reg.amount} asker al, ${reg.gold} altın, ${reg.days} gün, ${regEquipment.light} hafif teçhizat`} onClick={() => onRecruitUnit(activeRecruitCity.id, row.unitType, reg.amount, reg.gold)}><strong>{reg.label}</strong><span>{reg.gold}A · {reg.days}g · {regEquipment.light}H{regEquipment.heavy > 0 ? `/${regEquipment.heavy}A` : ''}</span></button>;
                             })}
                             {onBatchRecruitUnits && <button type="button" onClick={() => onBatchRecruitUnits("SINGLE_MAX", row.unitType, activeRecruitCity.id)} aria-label={`${row.title} azami asker al`}><strong>Maks</strong><span>{maxAffordable >= 500 ? `+${formatTroopsShort(maxAffordable)}` : '—'}</span></button>}
                           </div>
@@ -628,12 +631,12 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                                       ? "bg-[#120e0a] hover:bg-[#282016] border-[#caa15a]/45 hover:border-[#e0b86e] text-[#f3ead7]"
                                       : "bg-[#0d0a07] border-[#caa15a]/15 text-[#6e624f] cursor-not-allowed"
                                   }`}
-                                >
+                                  >
                                   <div className="text-[11px] font-extrabold text-emerald-400 leading-tight">
                                     {reg.label}
                                   </div>
                                   <div className="text-[9.5px] font-mono-num tabular-nums text-[#c5b79e] leading-tight">
-                                    {reg.gold}A · {reg.days}g
+                                    {reg.gold}A · {reg.days}g · {computeRecruitEquipmentCost(row.unitType, reg.amount).light}H{computeRecruitEquipmentCost(row.unitType, reg.amount).heavy > 0 ? `/${computeRecruitEquipmentCost(row.unitType, reg.amount).heavy}A` : ''}
                                   </div>
                                 </button>
                               );

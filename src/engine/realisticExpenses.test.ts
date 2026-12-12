@@ -157,7 +157,8 @@ test('Gerçekçi Giderler: AI empires pay the same weekly infrastructure bill fr
   const built = mkWorld(true);
   const runWeek = (w: { nation: Nation; territories: Record<string, Territory> }) =>
     computeGameTick({
-      tick: 6,
+      // BYZ is assigned to weekly bucket 6; nextTick 13 runs that bucket.
+      tick: 12,
       hour: 8,
       hoursStep: 24,
       speed: 1,

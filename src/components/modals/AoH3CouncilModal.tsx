@@ -82,6 +82,7 @@ import {
   formatTroops,
 } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
+import { CouncilInfluenceFlowCard, getCouncilInfluenceFlow } from './CouncilInfluenceFlowCard';
 
 type CouncilMainTab = 'COUNCIL' | 'INVESTMENTS' | 'MORE';
 type CouncilSubPicker =
@@ -351,6 +352,8 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
     }
     return pop;
   }, [ownedTerritories]);
+
+  const influenceFlow = getCouncilInfluenceFlow(playerNation, ownedTerritories);
 
   const councilStatItems = useMemo<AoH3StatEmblemItem[]>(() => {
     const capName = capitalTerritory
@@ -1105,6 +1108,8 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                       </span>
                     </span>
                   </div>
+
+                  <CouncilInfluenceFlowCard {...influenceFlow} />
 
                   {/* Aggressive Expansion (AE) & Coalition Risk Tracker (Visible in Portrait, Desktop & Landscape) */}
                   {(() => {

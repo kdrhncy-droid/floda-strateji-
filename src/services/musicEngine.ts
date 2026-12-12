@@ -1,17 +1,13 @@
-// Offline Open-Source Orchestral Soundtrack (Battle for Wesnoth GPL/CC) & Custom MP3 Player
-// Includes dynamic peace/war mood transitions with smooth crossfade volume curves.
-
 import { GameModeId, GameScreenState } from '../types/game';
-
 export type MusicTrackId =
   | 'OSS_WESNOTH_KINGDOM'
   | 'OSS_WESNOTH_LOYALISTS'
   | 'OSS_WESNOTH_BATTLE_EPIC'
   | 'OSS_WESNOTH_REVELATION'
+  | 'SOURCED_PLEVNE_MARSI'
+  | 'SOURCED_MEBUSAN_MARSI'
   | 'CUSTOM_MP3';
-
 export type MusicMood = 'PEACE' | 'WAR';
-
 export interface MusicTrackDefinition {
   id: Exclude<MusicTrackId, 'CUSTOM_MP3'>;
   title: string;
@@ -21,7 +17,6 @@ export interface MusicTrackDefinition {
   mood: MusicMood;
   audioUrl: string;
 }
-
 export const MUSIC_TRACKS: MusicTrackDefinition[] = [
   {
     id: 'OSS_WESNOTH_KINGDOM',
@@ -59,8 +54,25 @@ export const MUSIC_TRACKS: MusicTrackDefinition[] = [
     mood: 'PEACE',
     audioUrl: '/assets/audio/music/wesnoth_revelation.mp3',
   },
+  {
+    id: 'SOURCED_PLEVNE_MARSI',
+    title: 'Plevne Marşı — 1910 kayıt',
+    subtitle: 'Hazır tarihî kayıt · Wikimedia Commons kamu malı kaydı',
+    bpm: 118,
+    eraTag: 'Osmanlı · Askerî marş',
+    mood: 'PEACE',
+    audioUrl: '/assets/audio/music/plevne_marsi_1910_source.mp3',
+  },
+  {
+    id: 'SOURCED_MEBUSAN_MARSI',
+    title: 'Mebusan Marşı — 1909 kayıt',
+    subtitle: 'Mızıka-yı Hümâyun hazır tarihî kaydı · kamu malı',
+    bpm: 112,
+    eraTag: 'Osmanlı · Meşrutiyet',
+    mood: 'PEACE',
+    audioUrl: '/assets/audio/music/mebusan_marsi_1909_source.mp3',
+  },
 ];
-
 export interface DynamicMoodResolutionInput {
   isAtWar: boolean;
   gameMode: GameModeId;
@@ -69,7 +81,6 @@ export interface DynamicMoodResolutionInput {
   dynamicEnabled: boolean;
   manualOverrideMood: MusicMood | null;
 }
-
 /**
  * Pure resolver determining which orchestral track fits the current campaign state
  * while honoring custom MP3 uploads and per-mood manual track overrides.
@@ -85,45 +96,41 @@ export function resolveDynamicMoodTrack(
     dynamicEnabled,
     manualOverrideMood,
   } = params;
-
   if (currentTrackId === 'CUSTOM_MP3') return 'CUSTOM_MP3';
   if (!dynamicEnabled) return currentTrackId;
-
   if (screenState === 'TITLE_MENU') {
     if (manualOverrideMood === 'PEACE') return currentTrackId;
     return 'OSS_WESNOTH_KINGDOM';
   }
-
   const desiredMood: MusicMood = isAtWar ? 'WAR' : 'PEACE';
   if (manualOverrideMood === desiredMood) {
     return currentTrackId;
   }
-
   if (desiredMood === 'WAR') {
     return 'OSS_WESNOTH_BATTLE_EPIC';
   }
-
-  // Keep peaceful diplomacy theme if already listening to it in peacetime
-  if (currentTrackId === 'OSS_WESNOTH_REVELATION') {
+  if (
+    currentTrackId === 'OSS_WESNOTH_REVELATION' ||
+    currentTrackId === 'SOURCED_PLEVNE_MARSI' ||
+    currentTrackId === 'SOURCED_MEBUSAN_MARSI'
+  ) {
     return currentTrackId;
   }
-
-  return gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512' || gameMode === 'EMPIRES_1683'
-    ? 'OSS_WESNOTH_LOYALISTS'
-    : 'OSS_WESNOTH_KINGDOM';
+  if (gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512' || gameMode === 'EMPIRES_1683') {
+    return 'SOURCED_PLEVNE_MARSI';
+  }
+  if (gameMode === 'WW2_1934') return 'SOURCED_MEBUSAN_MARSI';
+  return 'OSS_WESNOTH_KINGDOM';
 }
-
 export type BackgroundAudioEvent =
   | 'HIDE'
   | 'SHOW'
   | 'MANUAL_PLAY'
   | 'MANUAL_STOP';
-
 export interface BackgroundAudioState {
   isPlaying: boolean;
   suspendedByBackground: boolean;
 }
-
 /**
  * Pure state machine governing automatic audio pause when the app/tab goes
  * into the background and resumption only if it was playing beforehand.
@@ -167,7 +174,6 @@ export function computeBackgroundAudioTransition(
     action: 'PAUSE',
   };
 }
-
 export class NationalMusicEngine {
   private isPlayingState: boolean = false;
   private suspendedByBackground: boolean = false;
@@ -183,7 +189,6 @@ export class NationalMusicEngine {
   private masterGain: GainNode | null = null;
   private elementGains = new WeakMap<HTMLAudioElement, GainNode>();
   private elementLevels = new WeakMap<HTMLAudioElement, number>();
-
   /** MediaElement.volume is not reliably adjustable on iOS; use a Web Audio gain when available. */
   private prepareAudio(el: HTMLAudioElement) {
     if (typeof window === 'undefined') return;
@@ -208,10 +213,8 @@ export class NationalMusicEngine {
       }
       if (this.audioContext.state === 'suspended') this.audioContext.resume().catch(() => {});
     } catch {
-      // Fall back to the media element on browsers without a usable Web Audio graph.
     }
   }
-
   private setElementLevel(el: HTMLAudioElement, level: number) {
     const clamped = Math.max(0, Math.min(1, level));
     this.elementLevels.set(el, clamped);
@@ -222,7 +225,6 @@ export class NationalMusicEngine {
       el.volume = clamped * this.musicVolumeScale;
     }
   }
-
   private getElementLevel(el: HTMLAudioElement): number {
     return this.elementLevels.get(el) ?? 1;
   }
@@ -232,16 +234,13 @@ export class NationalMusicEngine {
   private fadeTimer: ReturnType<typeof setInterval> | null = null;
   private playbackRevision = 0;
   private listeners: Set<() => void> = new Set();
-
   constructor() {
     this.bindBackgroundLifecycle();
   }
-
   private bindBackgroundLifecycle() {
     if (this.lifecycleBound) return;
     if (typeof document === 'undefined' || typeof window === 'undefined') return;
     this.lifecycleBound = true;
-
     const handleVisibility = () => {
       if (document.visibilityState === 'hidden') {
         this.suspendForBackground();
@@ -249,7 +248,6 @@ export class NationalMusicEngine {
         this.resumeFromBackground();
       }
     };
-
     document.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('pagehide', () => {
       this.suspendForBackground();
@@ -260,7 +258,6 @@ export class NationalMusicEngine {
       }
     });
   }
-
   public suspendForBackground() {
     const transition = computeBackgroundAudioTransition(
       {
@@ -283,7 +280,6 @@ export class NationalMusicEngine {
       this.notify();
     }
   }
-
   public resumeFromBackground() {
     const transition = computeBackgroundAudioTransition(
       {
@@ -297,23 +293,19 @@ export class NationalMusicEngine {
       this.play();
     }
   }
-
   public subscribe(cb: () => void): () => void {
     this.listeners.add(cb);
     return () => this.listeners.delete(cb);
   }
-
   private notify() {
     this.listeners.forEach((cb) => cb());
   }
-
   private clearFadeTimer() {
     if (this.fadeTimer !== null) {
       clearInterval(this.fadeTimer);
       this.fadeTimer = null;
     }
   }
-
   private rampElementVolume(
     el: HTMLAudioElement,
     fromVol: number,
@@ -325,13 +317,11 @@ export class NationalMusicEngine {
     const clampedFrom = Math.max(0, Math.min(1, fromVol));
     const clampedTo = Math.max(0, Math.min(1, toVol));
     this.setElementLevel(el, clampedFrom);
-
     if (durationMs <= 0 || typeof setInterval !== 'function' || Math.abs(clampedTo - clampedFrom) < 0.01) {
       this.setElementLevel(el, clampedTo);
       onDone?.();
       return;
     }
-
     const steps = 10;
     const stepMs = Math.max(25, Math.round(durationMs / steps));
     let step = 0;
@@ -346,23 +336,18 @@ export class NationalMusicEngine {
       }
     }, stepMs);
   }
-
   public get isPlaying(): boolean {
     return this.isPlayingState;
   }
-
   public get activeTrackId(): MusicTrackId {
     return this.currentTrack;
   }
-
   public get activeMood(): MusicMood {
     return this.activeMoodState;
   }
-
   public get dynamicMoodEnabled(): boolean {
     return this.dynamicMoodEnabledState;
   }
-
   public get activeTrackTitle(): string {
     if (this.currentTrack === 'CUSTOM_MP3') {
       return this.customTrackName;
@@ -372,7 +357,6 @@ export class NationalMusicEngine {
       MUSIC_TRACKS[0].title
     );
   }
-
   public setDynamicMoodEnabled(enabled: boolean) {
     if (this.dynamicMoodEnabledState === enabled) return;
     this.dynamicMoodEnabledState = enabled;
@@ -381,18 +365,15 @@ export class NationalMusicEngine {
     }
     this.notify();
   }
-
   public setVolumes(masterPct: number, musicPct: number) {
     const m = Math.max(0, Math.min(100, masterPct)) / 100;
     const mu = Math.max(0, Math.min(100, musicPct)) / 100;
     this.musicVolumeScale = Math.max(0, Math.min(1, m * mu));
     if (this.masterGain) this.masterGain.gain.value = this.musicVolumeScale;
-    // Do not cancel an in-flight fade: doing so can prevent the track change.
     for (const el of [this.customAudioEl, this.bundledAudioEl]) {
       if (el && !this.elementGains.has(el)) this.setElementLevel(el, this.getElementLevel(el));
     }
   }
-
   public selectDefaultTrackForNation(_nationId: string) {
     if (this.currentTrack === 'CUSTOM_MP3') return;
     if (!MUSIC_TRACKS.some((t) => t.id === this.currentTrack)) {
@@ -400,7 +381,6 @@ export class NationalMusicEngine {
     }
     this.notify();
   }
-
   public syncCampaignMood(params: {
     isAtWar: boolean;
     gameMode: GameModeId;
@@ -410,12 +390,9 @@ export class NationalMusicEngine {
       params.screenState !== 'TITLE_MENU' && params.isAtWar ? 'WAR' : 'PEACE';
     const moodChanged = nextMood !== this.activeMoodState;
     this.activeMoodState = nextMood;
-
-    // Reset previous manual override once war/peace state legitimately shifts
     if (moodChanged && this.manualOverrideMood !== nextMood) {
       this.manualOverrideMood = null;
     }
-
     const nextTrack = resolveDynamicMoodTrack({
       isAtWar: params.isAtWar,
       gameMode: params.gameMode,
@@ -424,20 +401,17 @@ export class NationalMusicEngine {
       dynamicEnabled: this.dynamicMoodEnabledState,
       manualOverrideMood: this.manualOverrideMood,
     });
-
     if (nextTrack !== this.currentTrack) {
       this.crossfadeToTrack(nextTrack);
     } else if (moodChanged) {
       this.notify();
     }
   }
-
   private crossfadeToTrack(nextTrack: MusicTrackId) {
     if (!this.isPlayingState || !this.bundledAudioEl || typeof Audio === 'undefined') {
       this.setTrack(nextTrack, false);
       return;
     }
-
     const revision = ++this.playbackRevision;
     this.currentTrack = nextTrack;
     const oldEl = this.bundledAudioEl;
@@ -487,7 +461,6 @@ export class NationalMusicEngine {
       this.notify();
     });
   }
-
   public loadCustomMp3File(file: File) {
     this.stop();
     if (this.customObjectUrl) {
@@ -501,7 +474,6 @@ export class NationalMusicEngine {
     this.currentTrack = 'CUSTOM_MP3';
     this.play();
   }
-
   public setTrack(trackId: MusicTrackId, userInitiated: boolean = false) {
     const validId: MusicTrackId =
       trackId === 'CUSTOM_MP3' || MUSIC_TRACKS.some((t) => t.id === trackId)
@@ -519,7 +491,6 @@ export class NationalMusicEngine {
       this.notify();
     }
   }
-
   public nextTrack() {
     const idx = MUSIC_TRACKS.findIndex((t) => t.id === this.currentTrack);
     const next = MUSIC_TRACKS[(idx + 1) % MUSIC_TRACKS.length];
@@ -528,7 +499,6 @@ export class NationalMusicEngine {
       this.play();
     }
   }
-
   public toggle() {
     if (this.isPlayingState) {
       this.stop();
@@ -536,13 +506,11 @@ export class NationalMusicEngine {
       this.play();
     }
   }
-
   public play() {
     this.suspendedByBackground = false;
     if (this.isPlayingState) return;
     this.isPlayingState = true;
     const revision = ++this.playbackRevision;
-
     if (this.currentTrack === 'CUSTOM_MP3' && this.customAudioEl) {
       const customEl = this.customAudioEl;
       this.prepareAudio(customEl);
@@ -569,7 +537,6 @@ export class NationalMusicEngine {
       this.notify();
       return;
     }
-
     const activeDef =
       MUSIC_TRACKS.find((t) => t.id === this.currentTrack) || MUSIC_TRACKS[0];
     if (activeDef?.audioUrl && typeof Audio !== 'undefined') {
@@ -607,11 +574,9 @@ export class NationalMusicEngine {
       this.notify();
       return;
     }
-
     this.isPlayingState = false;
     this.notify();
   }
-
   public stop() {
     this.playbackRevision++;
     this.clearFadeTimer();
@@ -626,5 +591,4 @@ export class NationalMusicEngine {
     this.notify();
   }
 }
-
 export const music = new NationalMusicEngine();
