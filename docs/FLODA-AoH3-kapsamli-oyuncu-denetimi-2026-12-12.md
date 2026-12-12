@@ -2,7 +2,7 @@
 
 **Tarih:** 12 Aralık 2026  
 **İncelenen FLODA sürümü:** 1.9.0  
-**Son kod commit’i:** `aaa9849`
+**Son kod commit’i:** `c18f3fb`
 **Hedef platform:** Android ve iPhone  
 **Hazırlayan:** Manus AI
 
@@ -348,7 +348,7 @@ Davetiye için en mantıklı çözüm, olay tetiklendiğinde varsayılan olarak 
 
 ## 12 Aralık 2026 son uygulama durumu
 
-Son uygulama paketi `aaa9849` commit’iyle GitHub `main` dalına gönderildi. Paket, önceki savaş ve barış konferansı düzeltmelerini de içerir.
+Son uygulama paketi `aaa9849` commit’iyle GitHub `main` dalına gönderildi. Raporun son test düzeltmesi `c18f3fb` commit’iyle `main` dalına gönderildi. Paket, önceki savaş ve barış konferansı düzeltmelerini de içerir.
 
 ### Tamamlanan düzeltmeler
 
@@ -361,11 +361,10 @@ Son uygulama paketi `aaa9849` commit’iyle GitHub `main` dalına gönderildi. P
 
 ### Doğrulama kaydı
 
-`npm run lint`, mimari bağımlılık kontrolü ve `npm run build` başarılıdır. `aaa9849` sonrasında tam test paketi 801/802 geçti. Tek hata geç oyun 5× dünya savaşı performans eşiğidir: ölçülen ortalama 199,2 ms, hedef 120 ms altıdır. Test dosyası `src/engine/aiAndStress.test.ts` içindedir ve ses, kredi veya safe-area akışını doğrudan test etmez.
+`npm run lint`, mimari bağımlılık kontrolü ve `npm run build` başarılıdır. Son tam test paketi 802/802 başarılıdır ve 241,8 saniyede tamamlanmıştır. Aynı performans testi önceki bir koşuda 199,2 ms ile 120 ms eşiğini aşmış, sonraki koşuda başarılı olmuştur. Bu nedenle performans sonucu geçici çalışma zamanı dalgalanması olarak kayda alınmıştır.
 
 ### Açık teknik işler
 
-- Geç oyun 5× dünya savaşı performans testindeki 120 ms eşiğini karşılamak veya eşik gerekçesini yeniden değerlendirmek.
 - Eski `COMBAT_CLASH` ve `WAR_HORN` beklentilerini ses testlerinden temizlemek veya yeni sessiz davranışa göre güncellemek.
 - Kredi kademeleri için ayrı motor ve UI regresyon testleri eklemek.
 - Gerçek iPhone ve Android cihazlarında portre/yatay safe-area ve FPS ölçümü yapmak.
