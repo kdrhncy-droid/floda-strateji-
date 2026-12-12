@@ -618,7 +618,8 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
           diplomacyUnreadCount={diplomacyUnreadCount} inspectedLandArmy={inspectedLandArmy}
           selectedTerritory={selectedTerritory} selectedSeaArmy={selectedSeaArmy}
           selectedNavalFleet={selectedNavalFleet} inspectedNationId={inspectedNationId}
-          supplyOveragePct={playerEconomy.nationalSupply?.overagePct ?? 0} isInOnlineMatch={isInOnlineMatch}
+          supplyOveragePct={playerEconomy.nationalSupply?.overagePct ?? 0} supplyActiveTroops={playerEconomy.nationalSupply?.activeTroops ?? 0} supplyCapacity={playerEconomy.nationalSupply?.totalCapacity ?? 0}
+          supplyUpkeepSurchargePct={playerEconomy.nationalSupply?.upkeepSurchargePct ?? 0} isInOnlineMatch={isInOnlineMatch}
           showSystemModal={state.showSystemModal} showTechTreeModal={showTechTreeModal}
           showWorldRankingsModal={showWorldRankingsModal} showCouncilModal={showCouncilModal}
           activeCrisis={state.activeCrisis} activeSuccession={state.activeSuccession}

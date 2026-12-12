@@ -155,6 +155,12 @@ export const ProvinceEconomyInvestCard: React.FC<ProvinceEconomyInvestCardProps>
             </div>
           </div>
         </div>
+        <p
+          data-testid="investment-roi-caveat"
+          className="text-[9.5px] leading-snug text-[#a99980]"
+        >
+          Günlük Altın ve amorti yaklaşık tahmindir; bütçe, teknoloji, savaş, abluka, enerji ve olaylar gerçek tick’i değiştirebilir. Miras maliyeti amortiye dahil değildir.
+        </p>
 
         {/* Tangible Instant Investment Pulse Banner */}
         {investBurst && (
@@ -352,6 +358,9 @@ export const ProvinceEconomyCitiesList: React.FC<ProvinceEconomyCitiesListProps>
           </button>
         </div>
       </div>
+      <p className="px-1 text-[9.5px] leading-snug text-[#a99980]">
+        Günlük Altın ve amorti yaklaşık tahmindir; bütçe, teknoloji, savaş, abluka, enerji ve olaylar sonucu değiştirebilir. Miras maliyeti hariçtir.
+      </p>
 
       {validSelectedIds.length >= 2 && onInvestInProvinceEconomy && (
         <div
@@ -367,7 +376,7 @@ export const ProvinceEconomyCitiesList: React.FC<ProvinceEconomyCitiesListProps>
             </span>
           </div>
           <div className="text-[10px] text-[#c5b79e]">
-            Tahmini +{bulkSummary.totalGdpGain} GSYİH (+{bulkSummary.totalDailyGold.toFixed(1)} A/g). Geri dönüş hesabı Miras maliyetini içermez.
+            Yaklaşık +{bulkSummary.totalGdpGain} GSYİH (+{bulkSummary.totalDailyGold.toFixed(1)} A/g). Gerçek tick bütçe, teknoloji, savaş, abluka ve olaylara göre değişir; amorti Mirası içermez.
           </div>
           <div className="flex items-center justify-end gap-1.5">
             <button
@@ -480,4 +489,3 @@ export const ProvinceEconomyCitiesList: React.FC<ProvinceEconomyCitiesListProps>
     </div>
   );
 };
-

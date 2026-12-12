@@ -92,7 +92,7 @@ test('Anti-snowball economy investment: stacked wealth & saturation raise cost a
   assert.ok(floorCost.goldCost >= 260, 'Gold cost floor must remain >= 260');
 });
 
-test('Investment return preview tracks the live economy tick within daily rounding and excludes Legacy from Gold payback', () => {
+test('Standard 2026 baseline fixture stays near the live tick and keeps Legacy out of Gold payback', () => {
   const world = initializeWorld2026('STANDARD_2026');
   const nationSeed = Object.values(world.nations)
     .map((nation) => ({
@@ -129,7 +129,7 @@ test('Investment return preview tracks the live economy tick within daily roundi
   assert.ok(roi.estimatedDailyGoldGain > 0);
   assert.ok(
     Math.abs(roi.estimatedDailyGoldGain - actualDailyGoldDelta) <= 1,
-    `Estimated fractional gain (${roi.estimatedDailyGoldGain}) should stay within one daily rounding unit of the live tick (${actualDailyGoldDelta})`
+    `This controlled baseline fixture should stay within one rounding unit (${roi.estimatedDailyGoldGain} vs ${actualDailyGoldDelta}); this is not a guarantee for other modifiers`
   );
   assert.equal(
     roi.paybackDays,
@@ -137,4 +137,73 @@ test('Investment return preview tracks the live economy tick within daily roundi
     'Displayed payback is explicitly a Gold-only estimate, not a Gold + Legacy valuation'
   );
   assert.ok(roi.legacyCost > 0, 'Fixture should have a Legacy cost excluded from Gold payback');
+});
+
+test('ROI remains a labeled approximation under high technology and production budget rather than claiming live-tick parity', () => {
+  const world = initializeWorld2026('STANDARD_2026');
+  const nationSeed = Object.values(world.nations)
+    .map((candidateNation) => ({
+      nation: candidateNation,
+      owned: Object.values(world.territories).filter(
+        (territory) =>
+          territory.ownerId === candidateNation.id &&
+          !territory.isCapital &&
+          !territory.isOccupied &&
+          !territory.rebelHeld &&
+          !(territory.economyInvested || 0)
+      ),
+    }))
+    .sort((a, b) => b.owned.length - a.owned.length)[0];
+  assert.ok(nationSeed && nationSeed.owned.length >= 5);
+
+  const nation = {
+    ...nationSeed.nation,
+    treasury: 1_000_000,
+    legacyPoints: 10_000,
+    taxRate: 50,
+    budget: { ...nationSeed.nation.budget, economy: 100 },
+    unlockedTechs: [
+      ...new Set([
+        ...nationSeed.nation.unlockedTechs,
+        'eco_1', 'eco_2', 'eco_3', 'eco_4', 'eco_6', 'eco_7',
+        'eco_8', 'eco_9', 'eco_10', 'sci_4',
+      ]),
+    ],
+  };
+  const nationId = nation.id;
+  let nations = { ...world.nations, [nationId]: nation };
+  let territories = world.territories;
+  const targets = nationSeed.owned.slice(0, 10);
+  const estimatedBatchGain = targets.reduce(
+    (sum, territory) =>
+      sum + estimateProvinceEconomyInvestmentRoi(territory, nation, world.territories).estimatedDailyGoldGain,
+    0
+  );
+  const before = calculateNationEconomy(
+    nation, territories, nations, world.relations, [], [], 'STANDARD_2026', [], { isPlayer: true }
+  );
+
+  for (const territory of targets) {
+    const investment = investInProvinceEconomyDomain({
+      territoryId: territory.id,
+      territories,
+      nations,
+      playerNationId: nationId,
+    });
+    assert.ok(investment.territories && investment.nations, `Investment should apply in ${territory.id}`);
+    territories = investment.territories;
+    nations = investment.nations;
+  }
+
+  const after = calculateNationEconomy(
+    nations[nationId], territories, nations, world.relations, [], [], 'STANDARD_2026', [], { isPlayer: true }
+  );
+  const actualBatchGain = after.netDailyGold - before.netDailyGold;
+
+  assert.ok(estimatedBatchGain > 0 && Number.isFinite(estimatedBatchGain));
+  assert.ok(Number.isFinite(actualBatchGain));
+  assert.ok(
+    Math.abs(estimatedBatchGain - actualBatchGain) > 1,
+    `The documented high-tech/high-budget fixture should demonstrate that a preview is not a live tick (${estimatedBatchGain.toFixed(2)} estimated vs ${actualBatchGain} actual)`
+  );
 });

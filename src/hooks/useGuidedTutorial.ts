@@ -52,6 +52,29 @@ export interface TutorialSnapshotMetrics {
   activeResearchId: string | null;
   troopsPlusQueue: number;
   movementsCount: number;
+  equipmentLight: number;
+  equipmentHeavy: number;
+  supplyActiveTroops: number;
+  supplyCapacity: number;
+  supplyOveragePct: number;
+  supplyUpkeepSurchargePct: number;
+}
+
+export interface TutorialRecruitmentSummary {
+  troopsBefore: number;
+  troopsAfter: number;
+  equipmentLightBefore: number;
+  equipmentLightAfter: number;
+  equipmentHeavyBefore: number;
+  equipmentHeavyAfter: number;
+  supplyActiveTroopsBefore: number;
+  supplyActiveTroopsAfter: number;
+  supplyCapacityBefore: number;
+  supplyCapacityAfter: number;
+  supplyOveragePctBefore: number;
+  supplyOveragePctAfter: number;
+  supplyUpkeepSurchargePctBefore: number;
+  supplyUpkeepSurchargePctAfter: number;
 }
 
 export interface GuidedTutorialState {
@@ -64,6 +87,7 @@ export interface GuidedTutorialState {
   activeContextualTip: ContextualTipId | null;
   activeHighlights: TutorialTargetId[];
   baseline: TutorialSnapshotMetrics | null;
+  lastRecruitmentSummary: TutorialRecruitmentSummary | null;
 }
 
 export const GUIDED_TUTORIAL_STEPS: readonly TutorialStepDefinition[] = [
@@ -147,6 +171,7 @@ const DEFAULT_STATE: GuidedTutorialState = {
   activeContextualTip: null,
   activeHighlights: [],
   baseline: null,
+  lastRecruitmentSummary: null,
 };
 
 function readPersistedState(): GuidedTutorialState {
@@ -186,6 +211,7 @@ function readPersistedState(): GuidedTutorialState {
       activeContextualTip: null,
       activeHighlights: computeHighlightsForStep(validStatus, safeStepIndex, false),
       baseline: null,
+      lastRecruitmentSummary: null,
     };
   } catch {
     return { ...DEFAULT_STATE };
@@ -273,6 +299,7 @@ export function startGuidedTutorial(): void {
     collapsed: false,
     completionBannerVisible: false,
     baseline: null,
+    lastRecruitmentSummary: null,
   }));
 }
 
@@ -287,6 +314,7 @@ export function resetAllTutorialProgress(): void {
     seenContextualTips: [],
     activeContextualTip: null,
     baseline: null,
+    lastRecruitmentSummary: null,
   }));
 }
 
@@ -332,8 +360,21 @@ export function computePlayerSnapshotMetrics(params: {
   playerNationId: string;
   territories: Record<string, Territory>;
   movements: ArmyMovement[];
+  supplyActiveTroops?: number;
+  supplyCapacity?: number;
+  supplyOveragePct?: number;
+  supplyUpkeepSurchargePct?: number;
 }): TutorialSnapshotMetrics {
-  const { playerNation, playerNationId, territories, movements } = params;
+  const {
+    playerNation,
+    playerNationId,
+    territories,
+    movements,
+    supplyActiveTroops = 0,
+    supplyCapacity = 0,
+    supplyOveragePct = 0,
+    supplyUpkeepSurchargePct = 0,
+  } = params;
   let buildingPlusQueue = 0;
   let troopsPlusQueue = 0;
 
@@ -379,6 +420,12 @@ export function computePlayerSnapshotMetrics(params: {
     activeResearchId: playerNation?.activeResearch?.techId || null,
     troopsPlusQueue,
     movementsCount,
+    equipmentLight: playerNation?.equipmentLight || 0,
+    equipmentHeavy: playerNation?.equipmentHeavy || 0,
+    supplyActiveTroops,
+    supplyCapacity,
+    supplyOveragePct,
+    supplyUpkeepSurchargePct,
   };
 }
 
@@ -397,12 +444,16 @@ export interface TutorialEvaluationContext {
   inspectedNationId: string | null;
   showTechTreeModal: boolean;
   supplyOveragePct: number;
+  supplyActiveTroops?: number;
+  supplyCapacity?: number;
+  supplyUpkeepSurchargePct?: number;
   onAwardBonus: (gold: number, manpower: number, label: string) => void;
 }
 
 export function advanceTutorialStepManually(
   onAwardBonus?: (gold: number, manpower: number, label: string) => void,
-  isInOnlineMatch = false
+  isInOnlineMatch = false,
+  recruitmentSummary?: TutorialRecruitmentSummary
 ): void {
   const prev = currentState;
   if (prev.status !== 'ACTIVE' || prev.completionBannerVisible) return;
@@ -428,6 +479,12 @@ export function advanceTutorialStepManually(
     collapsed: false,
     rewardedSteps: nextRewarded,
     baseline: null,
+    lastRecruitmentSummary:
+      prev.stepIndex === 2
+        ? recruitmentSummary ?? null
+        : prev.stepIndex === 3
+        ? null
+        : prev.lastRecruitmentSummary,
   }));
 }
 
@@ -445,6 +502,10 @@ export function evaluateGuidedTutorialEffects(ctx: TutorialEvaluationContext): v
           playerNationId: ctx.playerNationId,
           territories: ctx.territories,
           movements: ctx.movements,
+          supplyActiveTroops: ctx.supplyActiveTroops,
+          supplyCapacity: ctx.supplyCapacity,
+          supplyOveragePct: ctx.supplyOveragePct,
+          supplyUpkeepSurchargePct: ctx.supplyUpkeepSurchargePct,
         })
       : null;
 
@@ -489,7 +550,30 @@ export function evaluateGuidedTutorialEffects(ctx: TutorialEvaluationContext): v
     }
 
     if (stepSatisfied) {
-      advanceTutorialStepManually(ctx.onAwardBonus, ctx.isInOnlineMatch);
+      const recruitmentSummary =
+        snap.stepIndex === 2 && metrics && snap.baseline
+          ? {
+              troopsBefore: snap.baseline.troopsPlusQueue,
+              troopsAfter: metrics.troopsPlusQueue,
+              equipmentLightBefore: snap.baseline.equipmentLight,
+              equipmentLightAfter: metrics.equipmentLight,
+              equipmentHeavyBefore: snap.baseline.equipmentHeavy,
+              equipmentHeavyAfter: metrics.equipmentHeavy,
+              supplyActiveTroopsBefore: snap.baseline.supplyActiveTroops,
+              supplyActiveTroopsAfter: metrics.supplyActiveTroops,
+              supplyCapacityBefore: snap.baseline.supplyCapacity,
+              supplyCapacityAfter: metrics.supplyCapacity,
+              supplyOveragePctBefore: snap.baseline.supplyOveragePct,
+              supplyOveragePctAfter: metrics.supplyOveragePct,
+              supplyUpkeepSurchargePctBefore: snap.baseline.supplyUpkeepSurchargePct,
+              supplyUpkeepSurchargePctAfter: metrics.supplyUpkeepSurchargePct,
+            }
+          : undefined;
+      advanceTutorialStepManually(
+        ctx.onAwardBonus,
+        ctx.isInOnlineMatch,
+        recruitmentSummary
+      );
       return;
     }
   }

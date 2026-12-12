@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { act } from 'react';
 import {
   GUIDED_TUTORIAL_STEPS,
+  advanceTutorialStepManually,
   dismissCompletionBanner,
   dismissContextualTip,
   evaluateGuidedTutorialEffects,
@@ -265,6 +266,101 @@ test('guided tutorial steps progress automatically across real campaign actions 
   assert.equal(awarded[4].gold, GUIDED_TUTORIAL_STEPS[4].rewardGold);
 });
 
+test('guided recruitment result compares equipment and national supply before and after recruiting', async () => {
+  ensureDom();
+  resetAllTutorialProgress();
+  useGameStore.getState().selectScenarioMode('EMPIRES_1683');
+  useGameStore.getState().selectPlayerNation('792');
+  useGameStore.getState().startNewGame();
+  const s = useGameStore.getState();
+  const nationId = '792';
+  const capitalId = s.nations[nationId].capitalTerritoryId;
+  const capital = s.territories[capitalId];
+  const beforeNation = {
+    ...s.nations[nationId],
+    equipmentLight: 1_500,
+    equipmentHeavy: 300,
+  };
+  const afterNation = {
+    ...beforeNation,
+    equipmentLight: 1_200,
+    equipmentHeavy: 250,
+  };
+  const afterTerritories = {
+    ...s.territories,
+    [capitalId]: { ...capital, garrison: capital.garrison + 1_000 },
+  };
+  const onAwardBonus = () => {};
+
+  startGuidedTutorial();
+  advanceTutorialStepManually();
+  advanceTutorialStepManually();
+  const baselineContext = {
+    isPlaying: true,
+    isInOnlineMatch: false,
+    playerNation: beforeNation,
+    playerNationId: nationId,
+    territories: s.territories,
+    selectedTerritory: capital,
+    selectedNavalFleet: null,
+    activeTab: 'MILITARY' as const,
+    speed: 0 as const,
+    wars: s.wars,
+    movements: s.movements,
+    inspectedNationId: null,
+    showTechTreeModal: false,
+    supplyOveragePct: 0,
+    supplyActiveTroops: 1_000,
+    supplyCapacity: 10_000,
+    supplyUpkeepSurchargePct: 0,
+    onAwardBonus,
+  };
+  evaluateGuidedTutorialEffects(baselineContext);
+  evaluateGuidedTutorialEffects({
+    ...baselineContext,
+    playerNation: afterNation,
+    territories: afterTerritories,
+    supplyActiveTroops: 2_000,
+    supplyOveragePct: 5,
+    supplyUpkeepSurchargePct: 2.5,
+  });
+
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  await act(async () => {
+    root.render(
+      React.createElement(QuickOnboardingOverlay, {
+        visible: true,
+        isInOnlineMatch: false,
+        playerNation: afterNation,
+        playerNationId: nationId,
+        territories: afterTerritories,
+        selectedTerritory: afterTerritories[capitalId],
+        selectedNavalFleet: null,
+        activeTab: 'MILITARY',
+        speed: 0,
+        wars: s.wars,
+        movements: s.movements,
+        supplyActiveTroops: 2_000,
+        supplyCapacity: 10_000,
+        supplyOveragePct: 5,
+        supplyUpkeepSurchargePct: 2.5,
+      })
+    );
+  });
+
+  const result = container.querySelector('[data-testid="guided-recruitment-result"]');
+  assert.ok(result, 'Recruiting should reveal a transient result card on the next tutorial step');
+  assert.ok(result.textContent?.includes('1.500 → 1.200'), 'Light equipment stock change is shown');
+  assert.ok(result.textContent?.includes('300 → 250'), 'Heavy equipment stock change is shown');
+  assert.ok(result.textContent?.includes('1.000 / 10.000 → 2.000 / 10.000'), 'Supply troops and capacity are shown');
+  assert.ok(result.textContent?.includes('ek bakım'), 'The supply-overage upkeep cause is explained');
+
+  await act(async () => root.unmount());
+  container.remove();
+});
+
 test('QuickOnboardingOverlay renders tutorial card, supports top-docked mode, collapse, contextual tips, and never renders in online matches', async () => {
   ensureDom();
   startGuidedTutorial();
@@ -320,8 +416,10 @@ test('QuickOnboardingOverlay renders tutorial card, supports top-docked mode, co
   assert.equal(container.querySelector('[data-testid="guided-tutorial-card"]'), null);
 
   // Skip tutorial & trigger first war contextual tip once
-  skipGuidedTutorial();
-  dismissCompletionBanner();
+  await act(async () => {
+    skipGuidedTutorial();
+    dismissCompletionBanner();
+  });
   await act(async () => {
     root.render(
       React.createElement(QuickOnboardingOverlay, {
@@ -343,7 +441,7 @@ test('QuickOnboardingOverlay renders tutorial card, supports top-docked mode, co
   const warTip = container.querySelector('[data-testid="contextual-tip-FIRST_WAR"]');
   assert.ok(warTip, 'First-war contextual micro-tip must appear once');
 
-  dismissContextualTip('FIRST_WAR');
+  await act(async () => dismissContextualTip('FIRST_WAR'));
   await act(async () => {
     root.render(
       React.createElement(QuickOnboardingOverlay, {

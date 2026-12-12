@@ -10,7 +10,10 @@ import {
   computeAffordableBatchPlan,
   HOLD_BUILD_DURATION_MS,
 } from './constructionBatchHelper';
-import { batchUpgradeBuildingDomain } from './actions/development/buildingUpgradeActions';
+import {
+  batchUpgradeBuildingDomain,
+  computeBuildingUpgradeCost,
+} from './actions/development/buildingUpgradeActions';
 import { computeNationConstructionCapacity } from './energyAndConstructionEngine';
 import { calculateBuildingConstructionDays, getBuildingDurationMultiplier } from './constructionDuration';
 import { CLOCK_SPEED_PROFILES } from './gameSettings';
@@ -273,6 +276,105 @@ test('batch construction review returns no starts when Gold or Legacy is insuffi
     gameMode: 'STANDARD_2026',
   });
   assert.match(noLegacyAction.toastMessage || '', /yetersiz .*miras/i);
+});
+
+test('batch planner excludes a building locked behind its base technology', () => {
+  const world = initializeWorld2026('STANDARD_2026');
+  const nationSeed = Object.values(world.nations).find((nation) =>
+    Object.values(world.territories).some((territory) => territory.ownerId === nation.id)
+  );
+  assert.ok(nationSeed);
+
+  const nation = {
+    ...nationSeed,
+    treasury: 1_000_000,
+    legacyPoints: 10_000,
+    unlockedTechs: (nationSeed.unlockedTechs || []).filter((techId) => techId !== 'sci_2'),
+  };
+  const owned = Object.values(world.territories).filter(
+    (territory) => territory.ownerId === nation.id && !territory.isOccupied
+  );
+  const plan = computeAffordableBatchPlan({
+    kind: 'BUILDING',
+    buildingType: 'highSchool',
+    playerNation: nation,
+    ownedTerritories: owned,
+  });
+
+  assert.equal(plan.eligibleCount, 0);
+  assert.deepEqual(plan.affordableTerritoryIds, []);
+
+  const action = batchUpgradeBuildingDomain({
+    territories: world.territories,
+    nations: { ...world.nations, [nation.id]: nation },
+    playerNationId: nation.id,
+    building: 'highSchool',
+    gameMode: 'STANDARD_2026',
+  });
+  assert.match(action.toastMessage || '', /önce .* teknolojisini araştırmalısınız/i);
+});
+
+test('batch preview and execution share deterministic priority when GDP is tied', () => {
+  const world = initializeWorld2026('STANDARD_2026');
+  const nationSeed = Object.values(world.nations).find((nation) =>
+    Object.values(world.territories).filter(
+      (territory) => territory.ownerId === nation.id && !territory.isOccupied && !territory.isCapital
+    ).length >= 2
+  );
+  assert.ok(nationSeed);
+
+  const available = Object.values(world.territories).filter(
+    (territory) =>
+      territory.ownerId === nationSeed.id &&
+      !territory.isOccupied &&
+      !territory.isCapital &&
+      territory.id !== nationSeed.capitalTerritoryId
+  );
+  assert.ok(available.length >= 2);
+  const expensive = {
+    ...available[0],
+    name: 'A - Öncelikli Pahalı Eyalet',
+    baseGdp: 100,
+    isCapital: false,
+    buildings: { ...available[0].buildings, factory: 1 },
+    constructionQueue: [],
+  };
+  const cheap = {
+    ...available[1],
+    name: 'Z - Ucuz Eyalet',
+    baseGdp: 100,
+    isCapital: false,
+    buildings: { ...available[1].buildings },
+    constructionQueue: [],
+  };
+  const factory = BUILDINGS.find((building) => building.id === 'factory')!;
+  const provisionalNation = { ...nationSeed, treasury: 1_000_000, legacyPoints: 10_000 };
+  const expensiveCost = computeBuildingUpgradeCost(factory.baseCost, 1, provisionalNation);
+  const nation = { ...provisionalNation, treasury: expensiveCost };
+  // Deliberately reverse the preview input order from the executor's territory record order.
+  const territories = { [expensive.id]: expensive, [cheap.id]: cheap };
+  const plan = computeAffordableBatchPlan({
+    kind: 'BUILDING',
+    buildingType: 'factory',
+    playerNation: nation,
+    ownedTerritories: [cheap, expensive],
+  });
+  const action = batchUpgradeBuildingDomain({
+    territories,
+    nations: { [nation.id]: nation },
+    playerNationId: nation.id,
+    building: 'factory',
+    gameMode: 'STANDARD_2026',
+  });
+  const actualStartedIds = Object.values(action.territories || {})
+    .filter((territory) =>
+      (territory.constructionQueue || []).some((entry) => entry.building === 'factory')
+    )
+    .map((territory) => territory.id);
+
+  assert.deepEqual(plan.affordableTerritoryIds, [expensive.id]);
+  assert.deepEqual(actualStartedIds, plan.affordableTerritoryIds);
+  assert.equal(plan.totalGoldCost, expensiveCost);
 });
 
 test('isNavalFleetVisible aligns strictly with minPlayerZoom and minForeignZoom matching land armies', async () => {

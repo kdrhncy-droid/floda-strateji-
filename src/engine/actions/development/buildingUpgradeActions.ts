@@ -1,4 +1,5 @@
 import { calculateBuildingConstructionDays, getBuildingDurationMultiplier } from '../../constructionDuration';
+import { compareConstructionBatchPriority } from '../../constructionBatchPriority';
 import {
   BuildingType,
   CrisisEventDefinition,
@@ -351,7 +352,7 @@ export function batchUpgradeBuildingDomain(params: {
       }
       return true;
     })
-    .sort((a, b) => (b.baseGdp || 0) - (a.baseGdp || 0));
+    .sort(compareConstructionBatchPriority);
 
   if (eligible.length === 0) {
     if (def.requiresCoastal && blockedByCoastCount > 0) {

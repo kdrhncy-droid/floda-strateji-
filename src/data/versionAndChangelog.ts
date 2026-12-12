@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.9.2';
+export const APP_VERSION = '1.9.3';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,22 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.9.3',
+    title: 'Ekonomi Tahminleri, İnşaat Tutarlılığı ve Ordu-İkmal Rehberi',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Yatırım Getirisi Açıklaması: Günlük Altın ve amorti değerleri yaklaşık tahmin olarak etiketlendi; teknoloji, bütçe, savaş, abluka, enerji ve olayların gerçek ekonomi tick’ini değiştirebileceği, Miras maliyetinin amortiye dahil olmadığı görünür kılındı.',
+      'Toplu İnşaat Tutarlılığı: Önizleme artık temel teknoloji kilidini atlayamaz; eşit GSYİH durumunda önizleme ve gerçek başlatma aynı deterministik şehir sırasını kullanır.',
+      'Ordu ve İkmal Nedenselliği: Rehber asker alımından sonra hafif/ağır teçhizat stokunu, asker sayısını, ulusal ikmal kapasitesini ve aşım kaynaklı bakım ek yükünü geçici önce/sonra kartında gösterir. Ekonomi yatırımlarının ikmal kapasitesini doğrudan artırdığı iddia edilmez.',
+      'Hedefli Regresyonlar: Standart 2026 tabanı ile yüksek teknoloji/bütçe yatırım senaryosu; toplu inşaat teknoloji kilidi ve sıralaması; rehber asker alımı/ikmal akışı için ilgili testler eklendi veya güncellendi.',
+    ],
+  },
+  {
     version: '1.9.2',
     title: 'Yatay Ana Menü Taşma ve Katman Düzeltmesi',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
+    isCurrent: false,
     highlights: [
       'Yatay Ana Menü Katmanı: Başlangıç menüsü artık harita HUD’larının üzerinde kalır; ülke/oyun kontrolleri menü içeriğinin üstüne sızmaz.',
       'Dar Ekran Düğme Düzeni: Devam düğmesi kısa etikete geçti; Ayarlar, Rehber ve Modlar kısayolları ikon üstü kısa etiketlerle tek kompakt sırada görünür ve üst üste binmez.',
@@ -610,12 +622,12 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
 
 export const UPCOMING_ROADMAP: RoadmapMilestone[] = [
   {
-    targetVersion: '1.9.3',
-    title: 'Veri Doğruluğu, Tahminler ve Arayüz İncelemeleri',
+    targetVersion: '1.9.4',
+    title: 'Denge ve Okunabilirlik İncelemeleri',
     statusLabel: 'Sıradaki Güncelleme',
     items: [
-      'Yatırım Tahminlerinin Geniş Doğrulaması: Tahmin artık oyun içindeki yuvarlanmış eyalet GSYİH değişimini kullanıyor ve testte canlı ekonomi tick’iyle karşılaştırılıyor; farklı savaş, abluka, asimilasyon ve vergi koşullarında tarayıcı doğrulaması yapılacak. Miras maliyeti Altın cinsine çevrilmeden ayrı tutuluyor.',
-      'Toplu İnşaat Sınır Durumları: Önizleme; yetersiz bütçe, sınırlı ulusal şantiye kapasitesi ve farklı inşaat sürelerinde gerçek başlatma sonuçlarıyla karşılaştırılacak.',
+      'Yatırım Tahminlerinin Ek Kapsamı: 1.9.3’te tahmin açıkça yaklaşık olarak etiketlendi ve yüksek teknoloji/bütçe ayrışması hedefli testle gösterildi; abluka, asimilasyon, vergi ve olay birleşimleri için ek testler değerlendirilecek.',
+      'Toplu İnşaat Sınır Durumları: Teknoloji kilidi ve eşit GSYİH sıralaması artık önizleme/başlatma arasında tutarlı; yetersiz bütçe, sınırlı şantiye kapasitesi ve farklı süreler için ek sınır durumları değerlendirilecek.',
       'Oyuncu Ayarları: Oyuncuların kendi tercihlerine göre değiştirmek isteyeceği arayüz, harita, bildirim, ses ve oynanış seçenekleri mevcut ayarlar incelenerek değerlendirilecek; kapsam ve çevrim içi uyumluluk ayrıca belirlenecek.',
       'Ekonomi & İnşaat Dengesi: Geç oyunda bina ve teknoloji çarpanlarının birlikte aşırı büyümesi incelenecek; olası değişiklikler ayrıca değerlendirilecek.',
       'Teknoloji Açıklamaları: Araştırma hızı, ordu nesli maliyeti ve bina etkilerindeki önizlemelerin gerçek hesaplarla tutarlılığı gözden geçirilecek.',

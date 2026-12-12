@@ -52,6 +52,9 @@ export interface QuickOnboardingOverlayProps {
   inspectedNationId?: string | null;
   showTechTreeModal?: boolean;
   supplyOveragePct?: number;
+  supplyActiveTroops?: number;
+  supplyCapacity?: number;
+  supplyUpkeepSurchargePct?: number;
   onSelectTerritory?: (territoryId: string) => void;
   onFocusCapital?: () => void;
   onSetActiveTab?: (tab: BottomDrawerTab) => void;
@@ -76,6 +79,9 @@ export const QuickOnboardingOverlay: React.FC<QuickOnboardingOverlayProps> = ({
   inspectedNationId = null,
   showTechTreeModal = false,
   supplyOveragePct = 0,
+  supplyActiveTroops = 0,
+  supplyCapacity = 0,
+  supplyUpkeepSurchargePct = 0,
   onSelectTerritory,
   onFocusCapital,
   onSetActiveTab,
@@ -128,6 +134,9 @@ export const QuickOnboardingOverlay: React.FC<QuickOnboardingOverlayProps> = ({
       inspectedNationId,
       showTechTreeModal,
       supplyOveragePct,
+      supplyActiveTroops,
+      supplyCapacity,
+      supplyUpkeepSurchargePct,
       onAwardBonus: awardTutorialBonus,
     });
   }, [
@@ -145,6 +154,9 @@ export const QuickOnboardingOverlay: React.FC<QuickOnboardingOverlayProps> = ({
     inspectedNationId,
     showTechTreeModal,
     supplyOveragePct,
+    supplyActiveTroops,
+    supplyCapacity,
+    supplyUpkeepSurchargePct,
     awardTutorialBonus,
   ]);
 
@@ -394,6 +406,35 @@ export const QuickOnboardingOverlay: React.FC<QuickOnboardingOverlayProps> = ({
         <p className="text-[11px] sm:text-xs text-[#d4c8b4] leading-relaxed mb-2.5">
           {step.body}
         </p>
+
+        {tutorial.stepIndex === 3 && tutorial.lastRecruitmentSummary && (
+          <section
+            data-testid="guided-recruitment-result"
+            className="mb-2.5 rounded-lg border border-sky-400/35 bg-sky-950/30 px-2.5 py-2 text-[10px] text-[#d4e5ef]"
+          >
+            <h4 className="mb-1 font-bold text-sky-200">Asker alımı · önce → sonra</h4>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1 font-mono-num">
+              <span>
+                Ordu + kuyruk: {tutorial.lastRecruitmentSummary.troopsBefore.toLocaleString('tr-TR')} → {tutorial.lastRecruitmentSummary.troopsAfter.toLocaleString('tr-TR')}
+              </span>
+              <span>
+                Hafif teçhizat: {tutorial.lastRecruitmentSummary.equipmentLightBefore.toLocaleString('tr-TR')} → {tutorial.lastRecruitmentSummary.equipmentLightAfter.toLocaleString('tr-TR')}
+              </span>
+              <span>
+                Ağır teçhizat: {tutorial.lastRecruitmentSummary.equipmentHeavyBefore.toLocaleString('tr-TR')} → {tutorial.lastRecruitmentSummary.equipmentHeavyAfter.toLocaleString('tr-TR')}
+              </span>
+              <span>
+                Ulusal ikmal (aktif / sınır): {tutorial.lastRecruitmentSummary.supplyActiveTroopsBefore.toLocaleString('tr-TR')} / {tutorial.lastRecruitmentSummary.supplyCapacityBefore.toLocaleString('tr-TR')} → {tutorial.lastRecruitmentSummary.supplyActiveTroopsAfter.toLocaleString('tr-TR')} / {tutorial.lastRecruitmentSummary.supplyCapacityAfter.toLocaleString('tr-TR')}
+              </span>
+              <span className="col-span-2">
+                Aşım / ek bakım: %{tutorial.lastRecruitmentSummary.supplyOveragePctBefore.toFixed(1)} / %{tutorial.lastRecruitmentSummary.supplyUpkeepSurchargePctBefore.toFixed(1)} → %{tutorial.lastRecruitmentSummary.supplyOveragePctAfter.toFixed(1)} / %{tutorial.lastRecruitmentSummary.supplyUpkeepSurchargePctAfter.toFixed(1)}
+              </span>
+            </div>
+            <p className="mt-1 leading-snug text-sky-100/80">
+              Asker alımı teçhizat stokunu tüketir; ikmal sınırı aşılırsa bakım gideri artar. Ambar, ikmal deposu ve lojistik yatırımı kapasiteyi etkiler.
+            </p>
+          </section>
+        )}
 
         {/* Step progress strip + real controls */}
         <div className="flex flex-wrap items-center justify-between gap-2">

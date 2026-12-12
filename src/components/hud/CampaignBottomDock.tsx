@@ -42,6 +42,9 @@ export interface CampaignBottomDockProps {
   selectedNavalFleet: NavalFleet | null;
   inspectedNationId: string | null;
   supplyOveragePct: number;
+  supplyActiveTroops: number;
+  supplyCapacity: number;
+  supplyUpkeepSurchargePct: number;
   isInOnlineMatch: boolean;
   showSystemModal: boolean;
   showTechTreeModal: boolean;
@@ -78,6 +81,9 @@ export function CampaignBottomDock({
   selectedNavalFleet,
   inspectedNationId,
   supplyOveragePct,
+  supplyActiveTroops,
+  supplyCapacity,
+  supplyUpkeepSurchargePct,
   isInOnlineMatch,
   showSystemModal,
   showTechTreeModal,
@@ -150,6 +156,9 @@ export function CampaignBottomDock({
           inspectedNationId={inspectedNationId}
           showTechTreeModal={showTechTreeModal}
           supplyOveragePct={supplyOveragePct}
+          supplyActiveTroops={supplyActiveTroops}
+          supplyCapacity={supplyCapacity}
+          supplyUpkeepSurchargePct={supplyUpkeepSurchargePct}
           onSelectTerritory={onSelectTerritory}
           onFocusCapital={onFocusCapital}
           onSetActiveTab={onSetActiveTab}

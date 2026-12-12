@@ -1,6 +1,7 @@
 import { BuildingType, Nation, Territory } from '../types/game';
 import { BUILDINGS } from '../data/world2026Data';
 import { isTerritoryCoastal } from './worldBuilder';
+import { compareConstructionBatchPriority } from './constructionBatchPriority';
 import { computeTechAdvantageModifiers } from './researchAndAdvantagesEngine';
 import {
   computeBuildingLegacyCost,
@@ -59,7 +60,7 @@ export function computeAffordableBatchPlan(params: {
 
   const sortedOwned = [...ownedTerritories]
     .filter((t) => t && t.ownerId === playerNation.id && !t.isOccupied)
-    .sort((a, b) => (b.baseGdp || 0) - (a.baseGdp || 0));
+    .sort(compareConstructionBatchPriority);
 
   const constructionCap = computeNationConstructionCapacity(playerNation, sortedOwned);
   let remainingSites = constructionCap.remainingSlots;
@@ -74,6 +75,18 @@ export function computeAffordableBatchPlan(params: {
   if (kind === 'BUILDING' && buildingType) {
     const def = BUILDINGS.find((b) => b.id === buildingType);
     if (!def) {
+      return {
+        eligibleCount: 0,
+        affordableCount: 0,
+        affordableTerritoryIds: [],
+        totalGoldCost: 0,
+        totalLegacyCost: 0,
+        firstCityCost: 0,
+        remainingConstructionSlots: remainingSites,
+      };
+    }
+
+    if (def.requiredTechId && !(playerNation.unlockedTechs || []).includes(def.requiredTechId)) {
       return {
         eligibleCount: 0,
         affordableCount: 0,
