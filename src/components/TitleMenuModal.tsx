@@ -214,13 +214,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
       ref={dialogRef}
       role={isTransparentLiveMapView ? undefined : 'dialog'}
       aria-modal={isTransparentLiveMapView ? undefined : 'true'}
-      aria-labelledby={
-        isTransparentLiveMapView
-          ? undefined
-          : menuView === 'MODS'
-            ? 'mod-manager-heading'
-            : 'title-menu-heading'
-      }
+      aria-labelledby={isTransparentLiveMapView ? undefined : menuView === 'MODS' ? 'mod-manager-heading' : 'title-menu-heading'}
       tabIndex={isTransparentLiveMapView ? undefined : -1}
       className={`title-menu-root fixed inset-0 z-40 flex flex-col text-[#f0e6d2] ${
         isTransparentLiveMapView
@@ -315,6 +309,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                   <button
                     type="button"
                     data-testid="menu-continue-btn"
+                    aria-label={`${t('title.continue')}: ${mostRecentSaveMeta.nationName} · ${mostRecentSaveMeta.gameDateStr}`}
                     onClick={() => {
                       sound.playClick();
                       onLoadSavedGame();
@@ -324,8 +319,8 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                     <span className="flex items-center gap-2.5 min-w-0">
                       <RotateCcw className="w-4 h-4 shrink-0" />
                       <span className="min-w-0">
-                        <span className="block font-display text-sm font-bold tracking-wide leading-tight">
-                          {t('title.continue')}
+                        <span className="block whitespace-nowrap font-display text-sm font-bold tracking-wide leading-tight">
+                          {t('title.continueShort')}
                         </span>
                         <span className="block text-[11px] font-medium text-[#2c2112] truncate">
                           {mostRecentSaveMeta.nationName} ·{' '}
@@ -430,7 +425,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                   <span className="text-[11px] text-[#9e927d]">{t('common.offline')}</span>
                 </button>
 
-                <div className="grid grid-cols-3 gap-1.5">
+                <div data-testid="title-menu-utility-actions" className="grid grid-cols-3 gap-1">
                   <button
                     type="button"
                     data-testid="menu-settings-btn"
@@ -438,10 +433,10 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                       sound.playClick();
                       setShowSettingsModal(true);
                     }}
-                    className="aoh3-menu-btn min-h-[44px] px-1.5 py-2 rounded-lg flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="aoh3-menu-btn min-h-[40px] min-w-0 px-1 py-1 rounded-lg flex flex-col items-center justify-center gap-0.5 cursor-pointer"
                   >
-                    <Sliders className="w-4 h-4 text-[#c89d54] shrink-0" />
-                    <span className="text-[10px] sm:text-sm font-semibold whitespace-nowrap">
+                    <Sliders className="w-3.5 h-3.5 text-[#c89d54] shrink-0" />
+                    <span className="min-w-0 text-center text-[9px] sm:text-xs font-semibold leading-[10px]">
                       {t('title.settings')}
                     </span>
                   </button>
@@ -449,15 +444,16 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                   <button
                     type="button"
                     data-testid="menu-tips-btn"
+                    aria-label={t('title.tips')}
                     onClick={() => {
                       sound.playClick();
                       setShowTipsModal(true);
                     }}
-                    className="aoh3-menu-btn min-h-[44px] px-1.5 py-2 rounded-lg flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="aoh3-menu-btn min-h-[40px] min-w-0 px-1 py-1 rounded-lg flex flex-col items-center justify-center gap-0.5 cursor-pointer"
                   >
-                    <BookOpen className="w-4 h-4 text-[#c89d54] shrink-0" />
-                    <span className="text-[10px] sm:text-sm font-semibold whitespace-nowrap">
-                      {t('title.tips')}
+                    <BookOpen className="w-3.5 h-3.5 text-[#c89d54] shrink-0" />
+                    <span className="min-w-0 text-center text-[9px] sm:text-xs font-semibold leading-[10px]">
+                      {t('title.tipsShort')}
                     </span>
                   </button>
 

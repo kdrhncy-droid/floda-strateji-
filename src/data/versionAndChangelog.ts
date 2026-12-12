@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.9.1';
+export const APP_VERSION = '1.9.2';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,20 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.9.2',
+    title: 'Yatay Ana Menü Taşma ve Katman Düzeltmesi',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Yatay Ana Menü Katmanı: Başlangıç menüsü artık harita HUD’larının üzerinde kalır; ülke/oyun kontrolleri menü içeriğinin üstüne sızmaz.',
+      'Dar Ekran Düğme Düzeni: Devam düğmesi kısa etikete geçti; Ayarlar, Rehber ve Modlar kısayolları ikon üstü kısa etiketlerle tek kompakt sırada görünür ve üst üste binmez.',
+      'Güncel Changelog Katmanı: Menü açılırken bilgi penceresi ana menünün üzerinde kalır; 1.9.1 sürüm notları geçmişte erişilebilir durumda tutulur.',
+    ],
+  },
+  {
     version: '1.9.1',
     title: 'Geri Alınabilir Mod Profilleri, Modern Komuta Arayüzü ve Sefer Önizlemeleri',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
     highlights: [
       'Mod Kütüphanesi & FLODA Original Güvencesi: Ana menüden her zaman silinemez FLODA Original profilini veya isteğe bağlı Modern Komuta Arayüzü paketini seçin; tema seçimi anında uygulanır ve oyun kurallarını/kayıtları değiştirmez.',
       'Güvenli Kullanıcı Tema Modları: JSON manifestiyle en fazla 8 kullanıcı renk teması eklenebilir, etkinleştirilebilir ve silinebilir. Yalnızca izinli #RRGGBB paleti okunur; manifest içinden JavaScript, betik veya oyun kuralı çalıştırılmaz.',
@@ -600,7 +610,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
 
 export const UPCOMING_ROADMAP: RoadmapMilestone[] = [
   {
-    targetVersion: '1.9.2',
+    targetVersion: '1.9.3',
     title: 'Veri Doğruluğu, Tahminler ve Arayüz İncelemeleri',
     statusLabel: 'Sıradaki Güncelleme',
     items: [

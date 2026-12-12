@@ -229,6 +229,7 @@ html[data-floda-ui-mod='custom'] .hud-nav-active {
    whole viewport even when the webview reports a large bottom safe-area inset
    (otherwise the live map stays visible underneath it). */
 .title-menu-root {
+  z-index: 70 !important;
   max-height: none !important;
   height: 100dvh !important;
 }
@@ -621,7 +622,7 @@ html[data-floda-ui-mod='custom'] .hud-nav-active {
     line-height: 1.1 !important;
   }
   .aoh3-menu-panel nav {
-    gap: 0.35rem !important;
+    gap: 0.2rem !important;
   }
   .aoh3-menu-panel nav button {
     min-height: 2.1rem !important;

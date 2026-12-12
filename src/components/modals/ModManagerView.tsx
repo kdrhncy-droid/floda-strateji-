@@ -28,10 +28,10 @@ export const ModManagerShortcut: React.FC<{ onClick: () => void }> = ({ onClick 
     type="button"
     data-testid="menu-mods-btn"
     onClick={onClick}
-    className="aoh3-menu-btn min-h-[44px] px-1.5 py-2 rounded-lg flex items-center justify-center gap-1.5 cursor-pointer"
+    className="aoh3-menu-btn w-full min-h-[40px] min-w-0 px-1 py-1 rounded-lg flex flex-col items-center justify-center gap-0.5 cursor-pointer"
   >
-    <Puzzle className="w-4 h-4 text-[#c89d54] shrink-0" />
-    <span className="text-[10px] sm:text-sm font-semibold whitespace-nowrap">Modlar</span>
+    <Puzzle className="w-3.5 h-3.5 text-[#c89d54] shrink-0" />
+    <span className="text-[9px] sm:text-xs font-semibold leading-[10px]">Modlar</span>
   </button>
 );
 

@@ -347,6 +347,10 @@ test('Landscape: TitleMenuModal switches to a side-by-side landscape layout with
     assert.ok(panel, 'panel renders');
     assert.ok(hasClass(panel, 'landscape:max-h-full') && hasClass(panel, 'landscape:overflow-y-auto'), 'panel scrolls internally instead of overflowing');
     assert.ok(panel.scrollHeight >= 0);
+    const utilityActions = panel.querySelector('[data-testid="title-menu-utility-actions"]') as HTMLElement | null;
+    assert.ok(utilityActions?.className.includes('grid-cols-3'), 'compact utility actions remain in one row');
+    const modsShortcut = panel.querySelector('[data-testid="menu-mods-btn"]') as HTMLElement | null;
+    assert.ok(modsShortcut?.className.includes('flex-col'), 'Modlar label sits below its icon in the compact utility row');
     // Landscape-only decorations exist and are gated behind the variant
     assert.ok(countClass(root, 'landscape:block') >= 1, 'landscape-only crest block present');
     assert.ok(countClass(root, 'lg:landscape:flex') >= 1, 'creator plaque only on large landscape');
@@ -575,7 +579,9 @@ test('v1.9.0 UI: updated main menu copy, illustrated save tips, parallel bulk ra
   );
   const titleText = titleView.container.textContent || '';
   assert.ok(titleText.includes('Yeni Oyun'), 'Main menu shows Yeni Oyun');
-  assert.ok(titleText.includes('Kaldığın Yerden Devam Et'), 'Main menu shows Kaldığın Yerden Devam Et');
+  const continueButton = titleView.container.querySelector('[data-testid="menu-continue-btn"]') as HTMLElement | null;
+  assert.ok(continueButton?.textContent?.includes('Devam Et'), 'Landscape continue button uses a compact single-line label');
+  assert.ok(continueButton?.getAttribute('aria-label')?.includes('Kaldığın Yerden Devam Et'), 'Full continue description remains available to assistive technology');
   await titleView.unmount();
 
   const splashView = await mountComponent(
@@ -666,4 +672,3 @@ test('v1.9.0 UI: updated main menu copy, illustrated save tips, parallel bulk ra
   assert.ok(foreignHire && foreignHire.cityId === chosenCity);
   await recView.unmount();
 });
-

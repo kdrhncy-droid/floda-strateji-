@@ -1567,7 +1567,7 @@ test('E2E UI Flow 8: ConstructionDrawer category switch syncs city list, hides 0
   await foreignProvinceView.unmount();
 });
 
-test('E2E UI Flow 9: TitleMenuModal (i) v1.9.1 button opens updated VersionAndRoadmapModal changelog and roadmap', async () => {
+test('E2E UI Flow 9: TitleMenuModal (i) v1.9.2 button opens updated VersionAndRoadmapModal changelog and roadmap', async () => {
   ensureHappyDomInstalled();
   const { useGameStore } = await import('../store/useGameStore');
   const { TitleMenuModal } = await import('../components/TitleMenuModal');
@@ -1578,7 +1578,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.9.1 button opens updated VersionAndRo
     '../engine/core/terrainAndRulerHelpers'
   );
 
-  assert.equal(APP_VERSION, '1.9.1');
+  assert.equal(APP_VERSION, '1.9.2');
   assert.equal(APP_CREATOR, 'Kadir');
   assert.ok(
     getNationRulerName('792', 'WW2_1934').includes('Atatürk'),
@@ -1660,7 +1660,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.9.1 button opens updated VersionAndRo
     'Roadmap tab must display upcoming roadmap content'
   );
   assert.ok(modal.textContent?.includes('Veri Doğruluğu, Tahminler ve Arayüz İncelemeleri'));
-  assert.ok(modal.textContent?.includes('1.9.1'));
+  assert.ok(modal.textContent?.includes('1.9.2'));
 
   // Also verify StrategyTipsModal opens cleanly with landscape 2-col scroll body
   const tipsBtn = titleView.container.querySelector(
