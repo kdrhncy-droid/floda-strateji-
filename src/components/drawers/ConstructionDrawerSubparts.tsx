@@ -16,6 +16,10 @@ import {
 } from '../../engine/energyAndConstructionEngine';
 import { BUILDING_MAINTENANCE_GOLD_PER_LEVEL } from '../../engine/simulationEngine';
 import {
+  BUILDING_CLEAR_HIGHLIGHTS,
+  BUILDING_PURPOSE,
+} from '../../engine/buildingImpactPreview';
+import {
   BUILDINGS,
   getBuildingDisplayName,
   getTechTreeForMode,
@@ -70,35 +74,75 @@ export const BUILDING_CATEGORY_MAP: Record<
   BuildingType,
   Exclude<ConstructionCategory, 'ALL'>[]
 > = {
-  powerPlant: ['ECONOMY'],
   factory: ['ECONOMY'],
-  mint: ['ECONOMY'],
+  industrialComplex: ['ECONOMY'],
+  powerPlant: ['ECONOMY'],
+  fusionReactor: ['ECONOMY'],
   tradeHub: ['ECONOMY'],
+  mint: ['ECONOMY'],
+  centralBankBranch: ['ECONOMY'],
   granary: ['ECONOMY'],
-  shipyard: ['ECONOMY'],
-  roadNetwork: ['ECONOMY'],
+  roadNetwork: ['ECONOMY', 'MILITARY'],
   barracks: ['MILITARY'],
   armyHearth: ['MILITARY'],
+  supplyDepot: ['MILITARY'],
   fortress: ['MILITARY'],
   artilleryFoundry: ['MILITARY'],
-  supplyDepot: ['MILITARY'],
+  shipyard: ['MILITARY', 'ECONOMY'],
+  militaryAcademy: ['MILITARY'],
+  airDefenseComplex: ['MILITARY'],
   school: ['SCIENCE'],
   highSchool: ['SCIENCE'],
   university: ['SCIENCE'],
   observatory: ['SCIENCE'],
-  hospital: ['DIPLOMACY'],
-  policeStation: ['DIPLOMACY'],
+  researchCenter: ['SCIENCE'],
+  capitalPalace: ['DIPLOMACY'],
   courthouse: ['DIPLOMACY'],
+  policeStation: ['DIPLOMACY'],
+  hospital: ['DIPLOMACY'],
   monument: ['DIPLOMACY'],
   nationalMuseum: ['DIPLOMACY'],
-  capitalPalace: ['DIPLOMACY'],
-  fusionReactor: ['ECONOMY', 'SCIENCE'],
-  airDefenseComplex: ['MILITARY'],
-  militaryAcademy: ['MILITARY'],
-  industrialComplex: ['ECONOMY'],
-  centralBankBranch: ['ECONOMY'],
-  researchCenter: ['SCIENCE'],
   diplomaticEmbassy: ['DIPLOMACY'],
+};
+
+export const CONSTRUCTION_SECTION_ORDER: Exclude<ConstructionCategory, 'ALL'>[] = [
+  'ECONOMY',
+  'MILITARY',
+  'SCIENCE',
+  'DIPLOMACY',
+  'RESOURCES',
+];
+
+export const BUILDING_DISPLAY_ORDER: Record<BuildingType, number> = {
+  factory: 1,
+  powerPlant: 2,
+  tradeHub: 3,
+  mint: 4,
+  granary: 5,
+  roadNetwork: 6,
+  industrialComplex: 7,
+  centralBankBranch: 8,
+  fusionReactor: 9,
+  barracks: 10,
+  armyHearth: 11,
+  supplyDepot: 12,
+  fortress: 13,
+  artilleryFoundry: 14,
+  shipyard: 15,
+  militaryAcademy: 16,
+  airDefenseComplex: 17,
+  school: 18,
+  highSchool: 19,
+  university: 20,
+  observatory: 21,
+  researchCenter: 22,
+  capitalPalace: 23,
+  courthouse: 24,
+  policeStation: 25,
+  hospital: 26,
+  monument: 27,
+  nationalMuseum: 28,
+  diplomaticEmbassy: 29,
 };
 
 export const BUILDING_GLYPH_MAP: Record<BuildingType, AoH3GlyphName> = {
@@ -141,7 +185,18 @@ export const CATEGORY_LABEL_MAP: Record<
   MILITARY: 'Askerî',
   SCIENCE: 'Bilim',
   DIPLOMACY: 'İdare',
-  RESOURCES: 'Kaynak Tesisi',
+  RESOURCES: 'Kaynak',
+};
+
+export const CATEGORY_SECTION_TITLE_MAP: Record<
+  Exclude<ConstructionCategory, 'ALL'>,
+  string
+> = {
+  ECONOMY: 'Ekonomi & Enerji',
+  MILITARY: 'Askerî & Donanma',
+  SCIENCE: 'Bilim & Araştırma',
+  DIPLOMACY: 'İdare, Düzen & Miras',
+  RESOURCES: 'Kaynak Tesisleri',
 };
 
 export const ConstructionTelemetryStrip: React.FC<{
@@ -213,11 +268,11 @@ export const BuildingCardEffectFooter: React.FC<{
     <div className="flex flex-col gap-0.5 min-w-0 mt-0.5">
       <VisualEffectStrip summary={item.numericBonuses.join(' · ')} />
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10px] font-mono-num tabular-nums text-[#cabca2]">
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           {maint !== null && (
             <span className="inline-flex items-center gap-0.5">
               <AoH3GlyphSvg name="gold" className="w-2.5 h-2.5 shrink-0 text-[#e0b86e]" />
-              <span>Bakım -{maint.toLocaleString('tr-TR')} Altın/gün</span>
+              <span>-{maint.toLocaleString('tr-TR')} A/g</span>
             </span>
           )}
           {isPlant ? (
@@ -343,7 +398,7 @@ export const LockedResourcesSection: React.FC<{
                       {getBuildingDisplayName(bld, gameMode)}
                     </div>
                     <div className="text-[10px] text-[#a7977d] truncate">
-                      Teknoloji: <strong className="text-[#e0b86e]">{techName}</strong> · {bld.effectSummary}
+                      Teknoloji: <strong className="text-[#e0b86e]">{techName}</strong> · {BUILDING_CLEAR_HIGHLIGHTS[bld.id]?.[0] || BUILDING_PURPOSE[bld.id] || bld.effectSummary}
                     </div>
                   </div>
                 </div>

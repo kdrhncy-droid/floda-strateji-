@@ -27,6 +27,8 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
       'Şantiye Teşkilatı 10 → 20 Seviye: Konsey Yatırımlarındaki Şantiye Teşkilatı taban azami sınırı 5’ten 10’a yükseltildi; Medeniyet Avantajlarına eklenen yeni Azami Şantiye Teşkilatı Seviyesi yükseltmesiyle (5 kademe × +2) tavan 20 seviyeye kadar genişletilebilir.',
       'Başkent Gelişimi ile Bina Üst Sınırı (+1): Başkent Gelişimi yatırımı yükseltildikçe Başkent Yönetim Sarayı dışındaki tüm eyalet binaları her kademe için +1 azami yükseltme seviyesi kazanır.',
       'iPhone Çentik & Yatay Menü Düzenlemeleri: Üst çubuk, harita üstü sağ bildirim/öneri çekmecesi, mini harita, sefer kurulum ekranları, Konsey penceresi ve pencereli paneller çentik güvenli alanlarına (safe-area-inset) uyarlandı; Konsey altındaki Medeniyet Mirası düğmesi kırpılması ve sağ panel çakışmaları giderildi.',
+      'İnşaat Kataloğu Sadeleştirme & Bölüm Düzeni: Yapı kartları ve (i) bilgi kutuları sade Türkçeyle "Ne işe yarar / Şartlar / Bakım" yapısına dönüştürüldü; Tümü sekmesi Ekonomi & Enerji, Askerî & Donanma, Bilim & Araştırma, İdare & Düzen ve Kaynak başlıkları altında gruplandı, Tersane ve Karayolu Askerî sekmesine de eklendi ve Füzyon Santrali Ekonomi bölümüne alındı.',
+      'Ana Menü (i) Butonu Güncelleme & Safari Düzeltmesi: Sürüm notları penceresindeki modül yükleme hatası giderildi ve çevrimdışı/güncelleme koruma mekanizması güçlendirildi.',
     ],
   },
   {

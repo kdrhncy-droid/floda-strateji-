@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
-  ChevronRight,
-  Info,
   MapPin,
   Star,
 } from 'lucide-react';
@@ -12,7 +10,6 @@ import { CommandDrawersProps } from './drawerTypes';
 import {
   BUILDINGS,
   getBuildingDisplayName,
-  getTechTreeForMode,
 } from '../../data/world2026Data';
 import {
   SPECIALTY_PRODUCTION_OPTIONS,
@@ -28,7 +25,6 @@ import {
   BUILDING_DETAILS,
   BUILDING_PURPOSE,
   previewBuildingConcreteImpact,
-  previewLocalBuildingImpact,
 } from '../../engine/buildingImpactPreview';
 import { BUILDING_MAINTENANCE_GOLD_PER_LEVEL } from '../../engine/simulationEngine';
 import {
@@ -48,13 +44,14 @@ import {
 } from '../../engine/civilizationLegacyEngine';
 import { cleanProvinceName } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
-import { AoH3GlyphSvg, ResourceSvg } from '../illustrations/AoH3Illustrations';
 import { getBuildingArtwork, getSpecialtyArtwork } from './buildingArtwork';
+import { ConstructionCatalogCard } from './ConstructionCatalogCard';
 import {
   BUILDING_CATEGORY_MAP,
+  BUILDING_DISPLAY_ORDER,
   BUILDING_GLYPH_MAP,
-  BuildingCardEffectFooter,
-  CATEGORY_LABEL_MAP,
+  CATEGORY_SECTION_TITLE_MAP,
+  CONSTRUCTION_SECTION_ORDER,
   ConstructionBatchReviewForItem,
   ConstructionCatalogItem,
   ConstructionCategory,
@@ -62,21 +59,6 @@ import {
   ConstructionTelemetryStrip,
   LockedResourcesSection,
 } from './ConstructionDrawerSubparts';
-
-function getCityBeforeAfterGain(
-  item: ConstructionCatalogItem,
-  t: Territory,
-  nation: CommandDrawersProps['playerNation'],
-  isMaxed: boolean,
-): string {
-  if (isMaxed) return 'Azami seviye';
-  if (!t || !nation) return '—';
-  const building = item.kind === 'BUILDING' ? item.buildingType : item.option.buildingBoost;
-  const extraBaseGdp = item.kind === 'SPECIALTY' ? item.option.gdpBonus : 0;
-  const { before, after } = previewLocalBuildingImpact(t, nation, building, extraBaseGdp);
-  const formatMult = (value: number) => (value ?? 1).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return `Yerel üretim ${before.effectiveDailyGdp ?? 0} → ${after.effectiveDailyGdp ?? 0} · Bina çarpanı ${formatMult(before.buildingInvestmentMult)} → ${formatMult(after.buildingInvestmentMult)}`;
-}
 
 export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
   playerNation,
@@ -113,6 +95,13 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
   const holdItemRef = useRef<ConstructionCatalogItem | null>(null);
   const didCompleteHoldRef = useRef<boolean>(false);
   const flashTimerRef = useRef<number | null>(null);
+  const catalogScrollRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (viewMode === 'CATALOG' && catalogScrollRef.current) {
+      catalogScrollRef.current.scrollTop = 0;
+    }
+  }, [category, viewMode]);
 
   const ownedTerritories = useMemo(
     () =>
@@ -182,46 +171,56 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
     return { cost, totalDays };
   };
 
-  // Strictly hide buildings whose requiredTechId is NOT unlocked yet
+  // Strictly hide buildings whose requiredTechId is NOT unlocked yet, sorted in logical category progression
   const catalogItems = useMemo<ConstructionCatalogItem[]>(() => {
     const unlockedTechs = playerNation.unlockedTechs || [];
     const bldItems: ConstructionCatalogItem[] = BUILDINGS.filter(
       (b) => !b.requiredTechId || unlockedTechs.includes(b.requiredTechId)
-    ).map((b) => ({
-      kind: 'BUILDING',
-      id: `bld:${b.id}`,
-      buildingType: b.id,
-      title: getBuildingDisplayName(b, gameMode) || b.id,
-      description: BUILDING_DETAILS[b.id],
-      numericBonuses: BUILDING_CLEAR_HIGHLIGHTS[b.id] || [BUILDING_PURPOSE[b.id]],
-      categories: BUILDING_CATEGORY_MAP[b.id] || ['ECONOMY'],
-      baseCost: b.baseCost,
-      baseBuildDays: b.baseBuildDays ?? 145,
-      maxLevel: getEffectiveBuildingMaxLevel(b, playerNation),
-      requiresCoastal: b.requiresCoastal,
-      requiresCapital: b.requiresCapital,
-      requiredTechId: b.requiredTechId,
-      glyph: BUILDING_GLYPH_MAP[b.id] || 'hammer',
-      artwork: getBuildingArtwork(b.id),
-    }));
+    )
+      .slice()
+      .sort(
+        (a, b) =>
+          (BUILDING_DISPLAY_ORDER[a.id] ?? 99) - (BUILDING_DISPLAY_ORDER[b.id] ?? 99)
+      )
+      .map((b) => ({
+        kind: 'BUILDING',
+        id: `bld:${b.id}`,
+        buildingType: b.id,
+        title: getBuildingDisplayName(b, gameMode) || b.id,
+        description: BUILDING_DETAILS[b.id],
+        numericBonuses: BUILDING_CLEAR_HIGHLIGHTS[b.id] || [BUILDING_PURPOSE[b.id]],
+        categories: BUILDING_CATEGORY_MAP[b.id] || ['ECONOMY'],
+        baseCost: b.baseCost,
+        baseBuildDays: b.baseBuildDays ?? 145,
+        maxLevel: getEffectiveBuildingMaxLevel(b, playerNation),
+        requiresCoastal: b.requiresCoastal,
+        requiresCapital: b.requiresCapital,
+        requiredTechId: b.requiredTechId,
+        glyph: BUILDING_GLYPH_MAP[b.id] || 'hammer',
+        artwork: getBuildingArtwork(b.id),
+      }));
 
     const specItems: ConstructionCatalogItem[] = SPECIALTY_PRODUCTION_OPTIONS.map(
-      (opt) => ({
-        kind: 'SPECIALTY',
-        id: `spec:${opt.id}`,
-        option: opt,
-        title: opt.name,
-        description: `Kurulduğu şehrin temel üretim gücünü +${opt.gdpBonus} artırır ve ${getBuildingDisplayName(BUILDINGS.find((b) => b.id === opt.buildingBoost)!, gameMode)} yapısını +1 seviye yükseltir.`,
-        numericBonuses: [
-          `Şehir Üretimi: +${opt.gdpBonus}`,
-          'Kalıcı kaynak verimi artışı',
-        ],
-        categories: ['RESOURCES'],
-        baseCost: opt.costGold,
-        baseBuildDays: opt.buildDays,
-        maxLevel: getEffectiveBuildingMaxLevel(opt.buildingBoost, playerNation),
-        artwork: getSpecialtyArtwork(opt.id),
-      })
+      (opt) => {
+        const boostDef = BUILDINGS.find((b) => b.id === opt.buildingBoost);
+        const boostName = boostDef ? getBuildingDisplayName(boostDef, gameMode) : opt.buildingBoost;
+        return {
+          kind: 'SPECIALTY',
+          id: `spec:${opt.id}`,
+          option: opt,
+          title: opt.name,
+          description: `Bu kaynağa sahip şehirde üretimi +${opt.gdpBonus} artırır ve ${boostName} yapısını +1 seviye yükseltir.`,
+          numericBonuses: [
+            `+${opt.gdpBonus} Şehir Üretimi`,
+            `+1 ${boostName}`,
+          ],
+          categories: ['RESOURCES'],
+          baseCost: opt.costGold,
+          baseBuildDays: opt.buildDays,
+          maxLevel: getEffectiveBuildingMaxLevel(opt.buildingBoost, playerNation),
+          artwork: getSpecialtyArtwork(opt.id),
+        };
+      }
     );
 
     return [...bldItems, ...specItems];
@@ -315,8 +314,25 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
 
   const filteredItems = useMemo(() => {
     if (category === 'ALL') return visibleCatalogItems;
-    return visibleCatalogItems.filter((item) => item.categories.includes(category));
+    return visibleCatalogItems
+      .filter((item) => item.categories.includes(category))
+      .sort((a, b) => {
+        const aPrimary = a.categories[0] === category ? 0 : 1;
+        const bPrimary = b.categories[0] === category ? 0 : 1;
+        return aPrimary - bPrimary;
+      });
   }, [visibleCatalogItems, category]);
+
+  const groupedCatalogSections = useMemo(() => {
+    if (category !== 'ALL') {
+      return [{ id: category, title: null as string | null, items: filteredItems }];
+    }
+    return CONSTRUCTION_SECTION_ORDER.map((secId) => ({
+      id: secId,
+      title: CATEGORY_SECTION_TITLE_MAP[secId],
+      items: visibleCatalogItems.filter((item) => item.categories[0] === secId),
+    })).filter((sec) => sec.items.length > 0);
+  }, [category, filteredItems, visibleCatalogItems]);
 
   const activeItem =
     filteredItems.find((i) => i.id === selectedItemId) ??
@@ -731,248 +747,99 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
 
           {/* Compact Illustrated Oil-Painting Building Cards */}
           <div
+            ref={catalogScrollRef}
             data-testid="construction-catalog-list"
             className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] pr-0.5 pb-2 space-y-1.5"
           >
-            {filteredItems.map((item) => {
-              const isSelected = activeItem?.id === item.id;
-              const stats = itemCountsAndStats[item.id] || {
-                builtCount: 0,
-                eligibleTotal: 0,
-                queuedCount: 0,
-                maxPct: 0,
-                batchPlan: {
-                  eligibleCount: 0,
-                  affordableCount: 0,
-                  affordableTerritoryIds: [],
-                  totalGoldCost: 0,
-                  totalLegacyCost: 0,
-                  firstCityCost: 0,
-                },
-              };
-              const hasActiveBuild = stats.queuedCount > 0;
-              const imgBroken = brokenArtworkIds[item.id];
-              const displayCost =
-                item.kind === 'BUILDING'
-                  ? Math.max(80, Math.round(item.baseCost * buildCostMult))
-                  : item.baseCost;
-              const displayDays =
-                item.kind === 'BUILDING'
-                  ? calculateBuildingConstructionDays(item.baseBuildDays, 0, buildDurationMult)
-                  : item.baseBuildDays;
-              const isInfoOpen = expandedInfoId === item.id;
-              const isHoldingThis = holdState?.itemId === item.id;
-              const holdPct = isHoldingThis ? holdState.pct : 0;
-              const flashThis = completedFlash?.itemId === item.id ? completedFlash : null;
-              const primaryCategoryLabel = CATEGORY_LABEL_MAP[item.categories[0]] || 'Ekonomi';
+            {groupedCatalogSections.map((section) => (
+              <div
+                key={section.id}
+                data-testid={
+                  section.title ? `construction-section-${section.id}` : undefined
+                }
+                className="space-y-1.5"
+              >
+                {section.title && (
+                  <div className="flex items-center justify-between gap-2 px-2 py-1 mt-1 first:mt-0 rounded-lg bg-[#120e0a] border border-[#caa15a]/25">
+                    <span className="text-[10.5px] font-display font-bold uppercase tracking-wider text-[#e0b86e]">
+                      {section.title}
+                    </span>
+                    <span className="text-[10px] font-mono-num tabular-nums font-bold text-[#a99b84]">
+                      {section.items.length}
+                    </span>
+                  </div>
+                )}
 
-              return (
-                <div
-                  key={item.id}
-                  className={`relative rounded-xl border overflow-hidden transition-colors select-none ${
-                    isHoldingThis
-                      ? 'bg-[#251d13] border-[#f6d98e] ring-1 ring-[#f6d98e]/80 shadow-xl'
-                      : isSelected
-                      ? 'bg-[#201911] border-[#e0b86e]/85 shadow-lg'
-                      : 'bg-[#17120d] border-[#caa15a]/35 hover:border-[#e0b86e]/70'
-                  }`}
-                >
-                  {/* Main Interactive Compact Card Button (Click = City Picker, Hold = Build All Affordable) */}
-                  <button
-                    type="button"
-                    data-testid={`construction-item-${item.id}`}
-                    onPointerDown={(e) => startHoldForItem(item, e)}
-                    onPointerMove={handleHoldPointerMove}
-                    onPointerUp={cancelHoldTimer}
-                    onPointerCancel={cancelHoldTimer}
-                    onPointerLeave={cancelHoldTimer}
-                    onContextMenu={(e) => e.preventDefault()}
-                    onClick={() => {
-                      if (didCompleteHoldRef.current) {
-                        didCompleteHoldRef.current = false;
-                        return;
+                {section.items.map((item) => {
+                  const stats = itemCountsAndStats[item.id] || {
+                    builtCount: 0,
+                    eligibleTotal: 0,
+                    queuedCount: 0,
+                    maxPct: 0,
+                    batchPlan: {
+                      eligibleCount: 0,
+                      affordableCount: 0,
+                      affordableTerritoryIds: [],
+                      totalGoldCost: 0,
+                      totalLegacyCost: 0,
+                      firstCityCost: 0,
+                    },
+                  };
+                  const displayCost =
+                    item.kind === 'BUILDING'
+                      ? Math.max(80, Math.round(item.baseCost * buildCostMult))
+                      : item.baseCost;
+                  const displayDays =
+                    item.kind === 'BUILDING'
+                      ? calculateBuildingConstructionDays(item.baseBuildDays, 0, buildDurationMult)
+                      : item.baseBuildDays;
+                  const isHoldingThis = holdState?.itemId === item.id;
+
+                  return (
+                    <ConstructionCatalogCard
+                      key={item.id}
+                      item={item}
+                      stats={stats}
+                      isSelected={activeItem?.id === item.id}
+                      isInfoOpen={expandedInfoId === item.id}
+                      isHoldingThis={isHoldingThis}
+                      holdPct={isHoldingThis ? holdState.pct : 0}
+                      flashLabel={completedFlash?.itemId === item.id ? completedFlash.label : null}
+                      imgBroken={Boolean(brokenArtworkIds[item.id])}
+                      displayCost={displayCost}
+                      displayDays={displayDays}
+                      nationEnergyProfile={nationEnergyProfile}
+                      playerNation={playerNation}
+                      selectedTerritory={selectedTerritory}
+                      gameMode={gameMode}
+                      onImageError={(itemId) =>
+                        setBrokenArtworkIds((prev) => ({
+                          ...prev,
+                          [itemId]: true,
+                        }))
                       }
-                      sound.playClick();
-                      setBatchReviewItemId(null);
-                      setSelectedItemId(item.id);
-                      setViewMode('CITIES');
-                    }}
-                    className="relative w-full text-left flex items-stretch cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e0b86e]"
-                  >
-                    {/* Compact Left Artwork Thumbnail */}
-                    <div
-                      className="relative w-[78px] sm:w-[90px] min-h-[68px] shrink-0 overflow-hidden border-r border-[#caa15a]/25"
-                      style={{ background: item.artwork.fallbackGradient }}
-                    >
-                      {!imgBroken && (
-                        <img
-                          src={item.artwork.src}
-                          alt={item.title}
-                          loading="eager"
-                          decoding="sync"
-                          draggable={false}
-                          referrerPolicy="no-referrer"
-                          onError={() =>
-                            setBrokenArtworkIds((prev) => ({
-                              ...prev,
-                              [item.id]: true,
-                            }))
-                          }
-                          style={{ objectPosition: item.artwork.objectPosition }}
-                          className="w-full h-full object-cover"
-                        />
-                      )}
-                      <div
-                        aria-hidden="true"
-                        className="absolute inset-0 bg-gradient-to-t from-[#120e0a]/90 via-black/25 to-black/35 pointer-events-none"
-                      />
-                      <div className="absolute top-1 left-1 z-10 flex items-center gap-1 bg-black/75 px-1.5 py-0.5 rounded border border-[#caa15a]/40 text-[9px] font-bold text-[#f3ead7]">
-                        {item.kind === 'BUILDING' ? (
-                          <AoH3GlyphSvg name={item.glyph} className="w-2.5 h-2.5 text-[#e0b86e]" />
-                        ) : (
-                          <ResourceSvg
-                            resource={item.option.resource}
-                            className="w-2.5 h-2.5"
-                          />
-                        )}
-                        <span className="font-mono-num tabular-nums text-[#e0b86e]">
-                          {stats.builtCount}/{stats.eligibleTotal}
-                        </span>
-                      </div>
-                      <span className="absolute bottom-1 left-1 z-10 text-[9.5px] font-bold text-[#f3ead7] bg-black/75 px-1.5 py-0.5 rounded truncate max-w-[74px]">
-                        {primaryCategoryLabel}
-                      </span>
-                      {hasActiveBuild && !isHoldingThis && (
-                        <div className="absolute bottom-0 inset-x-0 h-1 bg-black/75 z-10">
-                          <div
-                            className="h-full bg-emerald-400 origin-left"
-                            style={{
-                              transform: `scaleX(${Math.max(0.12, stats.maxPct / 100)})`,
-                            }}
-                          />
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Right Compact Details Column */}
-                    <div className="flex-1 min-w-0 px-2.5 py-1.5 flex flex-col justify-center gap-0.5 bg-[#16110c]">
-                      <div className="flex items-center justify-between gap-1.5 pr-9">
-                        <h3 className="font-display text-[13px] font-bold text-[#faf3e3] leading-tight truncate">
-                          {item.title}
-                        </h3>
-                        <ChevronRight className="w-3.5 h-3.5 text-[#f3d285] shrink-0" />
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] font-mono-num tabular-nums text-[#f0e4cc] pr-8">
-                        <span className="inline-flex items-center gap-1 text-[#f3d285] font-extrabold">
-                          <AoH3PaintedEmblem id="gold" size="2xs" />
-                          <span>{item.kind === 'BUILDING' ? 'Sv.1: ' : ''}{displayCost} Altın</span>
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span>{displayDays} gün</span>
-                        {hasActiveBuild && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="text-emerald-300 font-bold">
-                              {stats.queuedCount} İnşada
-                            </span>
-                          </>
-                        )}
-                      </div>
-
-                      <BuildingCardEffectFooter
-                        item={item}
-                        energy={nationEnergyProfile}
-                        affordableCount={stats.batchPlan.affordableCount}
-                      />
-                    </div>
-
-                    {/* Press-and-Hold Sweeping Progress Fill (Compositor-Only scaleX) */}
-                    {isHoldingThis && (
-                      <div
-                        data-testid={`construction-hold-progress-${item.id}`}
-                        className="absolute inset-0 pointer-events-none z-20"
-                      >
-                        <div
-                          className="absolute inset-0 bg-gradient-to-r from-[#caa15a]/55 via-emerald-500/45 to-emerald-400/55 origin-left"
-                          style={{ transform: `scaleX(${Math.max(0.02, holdPct / 100)})` }}
-                        />
-                        <div className="absolute inset-0 flex items-center justify-center gap-2.5 px-3 text-center bg-black/45">
-                          <span className="font-mono-num tabular-nums text-lg font-black text-[#fff7e2] drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
-                            %{holdPct}
-                          </span>
-                          <span className="text-[10.5px] font-extrabold text-[#faf3e3] bg-black/80 px-2 py-0.5 rounded-lg border border-[#e0b86e]/60">
-                            {stats.batchPlan.affordableCount > 0
-                              ? `Toplu planı incele · ${stats.batchPlan.affordableCount} Şehir · ${stats.batchPlan.totalGoldCost.toLocaleString('tr-TR')}A`
-                              : 'Yetersiz Altın / Uygun Şehir Yok'}
-                          </span>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Brief Completion Flash */}
-                    {flashThis && !isHoldingThis && (
-                      <div
-                        data-testid="construction-batch-flash"
-                        className="absolute inset-0 z-20 bg-emerald-950/88 flex items-center justify-center px-3 pointer-events-none"
-                      >
-                        <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-200">
-                          <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-                          <span>{flashThis.label}</span>
-                        </span>
-                      </div>
-                    )}
-                  </button>
-
-                  {/* Top-Right Compact Info Button (stops propagation cleanly) */}
-                  <button
-                    type="button"
-                    aria-label={`${item.title} detay bilgisi`}
-                    aria-expanded={isInfoOpen}
-                    title={item.description}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      sound.playClick();
-                      setExpandedInfoId((prev) => (prev === item.id ? null : item.id));
-                    }}
-                    className={`absolute top-1.5 right-1.5 z-30 w-7 h-7 [@media(pointer:coarse)]:w-8 [@media(pointer:coarse)]:h-8 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
-                      isInfoOpen
-                        ? 'bg-[#caa15a] border-[#f6d98e] text-[#14100c]'
-                        : 'bg-black/75 border-[#caa15a]/50 text-[#e0b86e] hover:text-white'
-                    }`}
-                  >
-                    <Info className="w-3.5 h-3.5" />
-                  </button>
-
-                  {isInfoOpen && (
-                    <div data-testid={`construction-info-${item.id}`} className="px-3 py-2.5 border-t border-[#caa15a]/25 bg-[#100d09] text-xs text-[#e6dcc9] leading-relaxed space-y-1.5">
-                      <p><strong className="text-[#f3ead7]">Ne işe yarar: </strong>{item.description}</p>
-                      {item.kind === 'BUILDING' && (
-                        <>
-                          <p><strong className="text-[#f3ead7]">Şartlar: </strong>
-                            {item.requiresCapital ? 'Yalnızca başkent. ' : item.requiresCoastal ? 'Yalnızca kıyı eyaleti. ' : 'Uygun, işgal altında olmayan eyalet. '}
-                            {item.requiredTechId ? `Gerekli teknoloji: ${getTechTreeForMode(gameMode).find((tech) => tech.id === item.requiredTechId)?.name || item.requiredTechId}. ` : ''}
-                            Azami seviye {item.maxLevel}
-                            {!item.requiresCapital && (playerNation.capitalInvestmentTier ?? 0) > 0
-                              ? ` (+${Math.floor(playerNation.capitalInvestmentTier ?? 0)} Başkent)`
-                              : ''}{' '}
-                            (Sv.3+ için dönem teknolojileri gerekir).
-                          </p>
-                          <p><strong className="text-[#f3ead7]">Bakım: </strong>Her yeni seviye için {(BUILDING_MAINTENANCE_GOLD_PER_LEVEL[item.buildingType] ?? 0.5).toLocaleString('tr-TR')} A/gün temel bakım; ülke çapındaki indirimler nihai gideri değiştirir.</p>
-                          {selectedTerritory?.ownerId === playerNation.id && (
-                            <p><strong className="text-[#f3ead7]">{cleanProvinceName(selectedTerritory.name)} (tahmin): </strong>
-                              {getCityBeforeAfterGain(item, selectedTerritory, playerNation, (selectedTerritory.buildings?.[item.buildingType] || 0) >= item.maxLevel)}. Bu üretim, net hazine geliri değildir; kurulabilirlik şehir seçiminde kontrol edilir.
-                            </p>
-                          )}
-                        </>
-                      )}
-                      <p>Şehir seçimi ekranında ücret, süre, şehir slotu ve varsa miras bedeli gösterilir.</p>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+                      onPointerDown={startHoldForItem}
+                      onPointerMove={handleHoldPointerMove}
+                      onCancelHold={cancelHoldTimer}
+                      onSelectItem={(selected) => {
+                        if (didCompleteHoldRef.current) {
+                          didCompleteHoldRef.current = false;
+                          return;
+                        }
+                        sound.playClick();
+                        setBatchReviewItemId(null);
+                        setSelectedItemId(selected.id);
+                        setViewMode('CITIES');
+                      }}
+                      onToggleInfo={(itemId) => {
+                        sound.playClick();
+                        setExpandedInfoId((prev) => (prev === itemId ? null : itemId));
+                      }}
+                    />
+                  );
+                })}
+              </div>
+            ))}
 
             <LockedResourcesSection items={category === 'RESOURCES' ? lockedResourceItems : []} category={category} unlockedTechs={playerNation.unlockedTechs} gameMode={gameMode} />
           </div>

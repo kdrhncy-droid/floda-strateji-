@@ -590,25 +590,50 @@ test('ConstructionDrawer previews batch cost and construction time before long-p
       'Bottom city list must be removed from Catalog view'
     );
 
-    // The info panel explains the real effects without opening construction or changing selection.
+    // The info panel explains the real effects concisely without opening construction or changing selection.
     const infoBtn = factoryBtn.parentElement?.querySelector('button[aria-label$="detay bilgisi"]') as HTMLButtonElement | null;
     assert.ok(infoBtn);
     await act(async () => { infoBtn.click(); });
     const info = container.querySelector('[data-testid="construction-info-bld:factory"]');
     assert.ok(info);
     assert.match(info.textContent || '', /Ne işe yarar/);
-    assert.match(info.textContent || '', /üretim hesabını/);
+    assert.match(info.textContent || '', /üretim gelirini büyütür/i);
     assert.match(info.textContent || '', /Şartlar/);
     assert.match(info.textContent || '', /Bakım/);
     assert.match(info.textContent || '', /Yerel üretim/);
-    assert.match(info.textContent || '', /net hazine geliri değildir/);
     assert.equal(container.querySelector('[data-testid="construction-city-picker-view"]'), null);
     await act(async () => { infoBtn.click(); });
     assert.equal(container.querySelector('[data-testid="construction-info-bld:factory"]'), null);
 
+    // Tümü view organizes buildings into proper sections instead of mixing categories
+    for (const sec of ['ECONOMY', 'MILITARY', 'SCIENCE', 'DIPLOMACY']) {
+      assert.ok(
+        container.querySelector(`[data-testid="construction-section-${sec}"]`),
+        `ALL tab must group buildings under section ${sec}`
+      );
+    }
+
+    // Military tab exposes Shipyard alongside land military buildings; Science tab stays focused on science
+    const milTab = container.querySelector('[data-testid="construction-filter-MILITARY"]') as HTMLButtonElement | null;
+    assert.ok(milTab);
+    await act(async () => { milTab.click(); });
+    assert.ok(
+      container.querySelector('[data-testid="construction-item-bld:shipyard"]'),
+      'Military tab must include Shipyard for naval construction'
+    );
+    assert.ok(
+      container.querySelector('[data-testid="construction-item-bld:roadNetwork"]'),
+      'Military tab must include Road Network for army movement speed'
+    );
+    const allTab = container.querySelector('[data-testid="construction-filter-ALL"]') as HTMLButtonElement | null;
+    assert.ok(allTab);
+    await act(async () => { allTab.click(); });
+
     // 2. Normal click opens dedicated City Selection view
+    const refreshedFactoryBtn = container.querySelector('[data-testid="construction-item-bld:factory"]') as HTMLButtonElement | null;
+    assert.ok(refreshedFactoryBtn, 'Factory building card should remount cleanly after switching back to Tümü');
     await act(async () => {
-      factoryBtn.click();
+      refreshedFactoryBtn.click();
     });
 
     assert.ok(
