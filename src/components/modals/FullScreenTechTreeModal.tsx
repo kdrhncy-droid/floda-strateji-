@@ -571,7 +571,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
         className="flex flex-col w-full h-full overflow-hidden focus:outline-none"
       >
         {/* Compact Single-Row Top HUD */}
-        <header className="shrink-0 bg-[#14100c] border-b border-[#caa15a]/35 px-3 sm:px-4 py-1.5">
+        <header className="shrink-0 bg-[#14100c] border-b border-[#caa15a]/35 px-3 sm:px-4 pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] pt-[max(0.375rem,env(safe-area-inset-top,0px))] py-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <AoH3PaintedEmblem

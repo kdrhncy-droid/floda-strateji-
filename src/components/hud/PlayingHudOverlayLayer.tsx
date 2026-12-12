@@ -525,7 +525,7 @@ export function PlayingHudOverlayLayer({
       />
 
       {screenState === 'PLAYING' && !showBootSplash && !isTimelapseActive && activeTab === 'CONSTRUCTION' && (
-        <div className="absolute right-2 top-2 lg:left-[calc(84px+min(436px,42vw)+12px)] lg:right-auto z-[39] pointer-events-none">
+        <div className="absolute right-[max(0.5rem,env(safe-area-inset-right,0px))] top-[max(0.5rem,env(safe-area-inset-top,0px))] lg:left-[calc(84px+min(436px,42vw)+12px)] lg:right-auto z-[39] pointer-events-none">
           <ProductionQueueHudWidget
             playerNationId={playerNationId}
             territories={territories}

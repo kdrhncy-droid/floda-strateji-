@@ -102,7 +102,7 @@ export const CrisisAndNewsModal: React.FC<CrisisAndNewsModalProps> = ({
     <>
       {/* 1. AoH3 Oil-Painting Imperial Ferman / Cabinet Decision Modal */}
       {activeCrisis && crisisArt && artworkAsset && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4 overscroll-contain">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4 pt-[max(0.5rem,env(safe-area-inset-top,0px))] pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] pl-[max(0.625rem,env(safe-area-inset-left,0px))] pr-[max(0.625rem,env(safe-area-inset-right,0px))] overscroll-contain">
           <div
             ref={crisisDialogRef}
             role="dialog"
@@ -110,7 +110,7 @@ export const CrisisAndNewsModal: React.FC<CrisisAndNewsModalProps> = ({
             aria-labelledby="crisis-dialog-title"
             aria-describedby="crisis-dialog-description"
             tabIndex={-1}
-            className="w-full max-w-lg max-h-[calc(100dvh-1.5rem)] rounded-2xl bg-[#14100c] border-2 border-[#caa15a]/65 shadow-[0_24px_70px_rgba(0,0,0,0.9)] text-[#f3ead7] overflow-hidden flex flex-col"
+            className="w-full max-w-lg max-h-[calc(100dvh-1rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] rounded-2xl bg-[#14100c] border-2 border-[#caa15a]/65 shadow-[0_24px_70px_rgba(0,0,0,0.9)] text-[#f3ead7] overflow-hidden flex flex-col"
           >
             {/* Oil-Painting Artwork Banner */}
             <div
@@ -214,7 +214,7 @@ export const CrisisAndNewsModal: React.FC<CrisisAndNewsModalProps> = ({
             tabIndex={-1}
             className="w-full max-w-md h-full bg-[#14100c]/98 border-l border-[#caa15a]/45 flex flex-col shadow-2xl text-[#f3ead7]"
           >
-            <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-[#caa15a]/30 bg-[#100d09] shrink-0">
+            <div className="flex items-center justify-between px-4 sm:px-5 pr-[max(1rem,env(safe-area-inset-right,0px))] pt-[max(0.75rem,env(safe-area-inset-top,0px))] py-3.5 border-b border-[#caa15a]/30 bg-[#100d09] shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-9 h-9 rounded-xl bg-[#1b1510] border border-[#caa15a]/45 flex items-center justify-center text-[#e0b86e] shrink-0">
                   <ScrollText className="w-4 h-4" />

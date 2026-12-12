@@ -1,24 +1,32 @@
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { useGameStore } from '../store/useGameStore';
+import { isModuleScriptLoadError } from '../utils/lazyWithRetry';
 
 export class GameErrorBoundary extends React.Component<
   { children: React.ReactNode },
-  { hasError: boolean; errorMsg: string }
+  { hasError: boolean; errorMsg: string; isModuleError: boolean }
 > {
   constructor(props: { children: React.ReactNode }) {
     super(props);
-    this.state = { hasError: false, errorMsg: '' };
+    this.state = { hasError: false, errorMsg: '', isModuleError: false };
   }
 
   static getDerivedStateFromError(error: unknown) {
+    const errorMsg =
+      error instanceof Error ? error.message : 'Bilinmeyen çalışma zamanı hatası';
     return {
       hasError: true,
-      errorMsg: error instanceof Error ? error.message : 'Bilinmeyen çalışma zamanı hatası',
+      errorMsg,
+      isModuleError: isModuleScriptLoadError(error),
     };
   }
 
   handleRecover = () => {
+    if (this.state.isModuleError && typeof window !== 'undefined') {
+      window.location.reload();
+      return;
+    }
     try {
       const st = useGameStore.getState();
       st.setSpeed(0);
@@ -27,10 +35,14 @@ export class GameErrorBoundary extends React.Component<
     } catch {
       // ignore
     }
-    this.setState({ hasError: false, errorMsg: '' });
+    this.setState({ hasError: false, errorMsg: '', isModuleError: false });
   };
 
   handleResetToMenu = () => {
+    if (this.state.isModuleError && typeof window !== 'undefined') {
+      window.location.reload();
+      return;
+    }
     try {
       const st = useGameStore.getState();
       st.setSpeed(0);
@@ -39,7 +51,7 @@ export class GameErrorBoundary extends React.Component<
     } catch {
       // ignore
     }
-    this.setState({ hasError: false, errorMsg: '' });
+    this.setState({ hasError: false, errorMsg: '', isModuleError: false });
   };
 
   render() {
@@ -54,7 +66,9 @@ export class GameErrorBoundary extends React.Component<
                   Oyun Oturumu Koruma Kalkanı
                 </h2>
                 <p className="text-xs text-slate-400">
-                  Sefer sırasında beklenmeyen bir veri uyuşmazlığı yakalandı ve otomatik duraklatıldı.
+                  {this.state.isModuleError
+                    ? 'Arayüz dosyası bağlantısı kesildi veya sürüm güncellendi. Sayfayı yenileyerek kayıtlarınız korunarak devam edebilirsiniz.'
+                    : 'Sefer sırasında beklenmeyen bir veri uyuşmazlığı yakalandı ve otomatik duraklatıldı.'}
                 </p>
               </div>
             </div>
@@ -66,13 +80,15 @@ export class GameErrorBoundary extends React.Component<
                 onClick={this.handleRecover}
                 className="flex-1 py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
               >
-                Seferi Onar ve Devam Et
+                {this.state.isModuleError
+                  ? 'Sayfayı Yenile ve Devam Et'
+                  : 'Seferi Onar ve Devam Et'}
               </button>
               <button
                 onClick={this.handleResetToMenu}
                 className="py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs cursor-pointer"
               >
-                Ana Menüye Dön
+                {this.state.isModuleError ? 'Yeniden Yükle' : 'Ana Menüye Dön'}
               </button>
             </div>
           </div>

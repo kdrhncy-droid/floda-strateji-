@@ -37,6 +37,7 @@ import {
   computeNationEnergyProfile,
   computeProvinceBuildingSlots,
   getBuildingLevelTechRequirement,
+  getEffectiveBuildingMaxLevel,
 } from '../../engine/energyAndConstructionEngine';
 import { calculateBuildingConstructionDays, getBuildingDurationMultiplier } from '../../engine/constructionDuration';
 import { computeTechAdvantageModifiers } from '../../engine/researchAndAdvantagesEngine';
@@ -196,7 +197,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
       categories: BUILDING_CATEGORY_MAP[b.id] || ['ECONOMY'],
       baseCost: b.baseCost,
       baseBuildDays: b.baseBuildDays ?? 145,
-      maxLevel: b.maxLevel,
+      maxLevel: getEffectiveBuildingMaxLevel(b, playerNation),
       requiresCoastal: b.requiresCoastal,
       requiresCapital: b.requiresCapital,
       requiredTechId: b.requiredTechId,
@@ -218,13 +219,13 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
         categories: ['RESOURCES'],
         baseCost: opt.costGold,
         baseBuildDays: opt.buildDays,
-        maxLevel: 5,
+        maxLevel: getEffectiveBuildingMaxLevel(opt.buildingBoost, playerNation),
         artwork: getSpecialtyArtwork(opt.id),
       })
     );
 
     return [...bldItems, ...specItems];
-  }, [gameMode, playerNation.unlockedTechs]);
+  }, [gameMode, playerNation.unlockedTechs, playerNation.capitalInvestmentTier]);
 
   // Built / Eligible counts + ongoing progress + affordable batch plan per item
   const itemCountsAndStats = useMemo(() => {
@@ -273,7 +274,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
         } else {
           if (t.resource === item.option.resource) {
             eligibleTotal += 1;
-            const elig = getSpecialtyTerritoryEligibility(t, item.option);
+            const elig = getSpecialtyTerritoryEligibility(t, item.option, playerNation);
             if (elig.currentLvl > 0) builtCount += 1;
             if (elig.reason === 'IN_PROGRESS') queuedCount += 1;
           }
@@ -551,7 +552,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
         } else {
           const opt = activeItem.option;
           const wrongResource = t.resource !== opt.resource;
-          const elig = getSpecialtyTerritoryEligibility(t, opt);
+          const elig = getSpecialtyTerritoryEligibility(t, opt, playerNation);
           const queueIdx = queue.findIndex((q) => q.building === opt.buildingBoost);
           const queueItem = queueIdx >= 0 ? queue[queueIdx] : undefined;
           const requiredLevelTech = getBuildingLevelTechRequirement(
@@ -952,7 +953,11 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                           <p><strong className="text-[#f3ead7]">Şartlar: </strong>
                             {item.requiresCapital ? 'Yalnızca başkent. ' : item.requiresCoastal ? 'Yalnızca kıyı eyaleti. ' : 'Uygun, işgal altında olmayan eyalet. '}
                             {item.requiredTechId ? `Gerekli teknoloji: ${getTechTreeForMode(gameMode).find((tech) => tech.id === item.requiredTechId)?.name || item.requiredTechId}. ` : ''}
-                            Azami seviye {item.maxLevel} (Sv.3+ için dönem teknolojileri gerekir).
+                            Azami seviye {item.maxLevel}
+                            {!item.requiresCapital && (playerNation.capitalInvestmentTier ?? 0) > 0
+                              ? ` (+${Math.floor(playerNation.capitalInvestmentTier ?? 0)} Başkent)`
+                              : ''}{' '}
+                            (Sv.3+ için dönem teknolojileri gerekir).
                           </p>
                           <p><strong className="text-[#f3ead7]">Bakım: </strong>Her yeni seviye için {(BUILDING_MAINTENANCE_GOLD_PER_LEVEL[item.buildingType] ?? 0.5).toLocaleString('tr-TR')} A/gün temel bakım; ülke çapındaki indirimler nihai gideri değiştirir.</p>
                           {selectedTerritory?.ownerId === playerNation.id && (

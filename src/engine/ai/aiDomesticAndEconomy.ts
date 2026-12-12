@@ -50,6 +50,7 @@ import {
   computeNationConstructionCapacity,
   computeNationEnergyProfile,
   getBuildingLevelTechRequirement,
+  getEffectiveBuildingMaxLevel,
   POWER_PLANT_RESOURCE_MULT,
 } from '../energyAndConstructionEngine';
 import { AiAggressivenessLevel } from '../gameSettings';
@@ -503,10 +504,10 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
       if (bDef?.requiredTechId && !actorNation.unlockedTechs.includes(bDef.requiredTechId)) {
         return { ok: false, currentLvl: 0, goldCost: Infinity, legacyCost: Infinity };
       }
-      const maxLvl = bDef?.maxLevel ?? 5;
+      const maxLvl = getEffectiveBuildingMaxLevel(bDef || bKey, actorNation);
       const currentLvl = prov.buildings[bKey] || 0;
       const maxUniLvl =
-        (prov.baseGdp || 40) >= 130 || ownedProvinces.length >= 4 ? 5 : 2;
+        (prov.baseGdp || 40) >= 130 || ownedProvinces.length >= 4 ? maxLvl : 2;
       const effectiveMax = bKey === 'university' ? Math.min(maxLvl, maxUniLvl) : maxLvl;
       if (currentLvl >= effectiveMax) {
         return { ok: false, currentLvl, goldCost: Infinity, legacyCost: Infinity };

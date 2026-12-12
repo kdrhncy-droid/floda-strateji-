@@ -292,7 +292,7 @@ export const LegacyFullscreenModal: React.FC<LegacyFullscreenModalProps> = ({
           <div className="absolute inset-0 bg-gradient-to-r from-[#0c0907]/95 via-[#0c0907]/75 to-[#0c0907]/60" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#0c0907] via-transparent to-black/35" />
 
-          <div className="relative z-10 max-w-[1440px] mx-auto px-3 sm:px-6 py-2.5 [@media(max-height:540px)]:py-1.5 flex flex-col gap-1.5 [@media(max-height:540px)]:gap-1">
+          <div className="relative z-10 max-w-[1440px] mx-auto px-3 sm:px-6 pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] pt-[max(0.5rem,env(safe-area-inset-top,0px))] py-2.5 [@media(max-height:540px)]:py-1.5 [@media(max-height:540px)]:pt-[max(0.375rem,env(safe-area-inset-top,0px))] flex flex-col gap-1.5 [@media(max-height:540px)]:gap-1">
             {/* Top Row: Flag + Title + Points + Actions */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 [@media(max-height:540px)]:gap-2 min-w-0">

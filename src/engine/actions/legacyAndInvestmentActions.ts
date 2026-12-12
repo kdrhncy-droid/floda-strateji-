@@ -483,7 +483,7 @@ export function investInCapitalDevelopmentDomain(params: {
           },
         }
       : {}),
-    toastMessage: `Başkent Gelişimi (${capLabel}) Kademe ${nextTier}/${info.maxTier} tamamlandı (+0,5/ay Miras · +%1,5 Vergi & Üretim · +5 Bilim Tavanı${
+    toastMessage: `Başkent Gelişimi (${capLabel}) Kademe ${nextTier}/${info.maxTier} tamamlandı (+0,5/ay Miras · +%1,5 Vergi & Üretim · +5 Bilim Tavanı · +1 Azami Bina${
       canGrowCapital ? ' · +4 Başkent Üretimi' : ''
     } · -${info.goldCost}A · -${info.legacyCost} Miras).`,
   };
@@ -567,7 +567,10 @@ export function investInConstructionOfficeDomain(params: {
   const info = computeConstructionOfficeInvestmentCost(p);
   if (info.currentTier >= info.maxTier) {
     return {
-      toastMessage: `Şantiye Teşkilatı zaten azami kademeye (${info.maxTier}/${info.maxTier}) ulaştı.`,
+      toastMessage:
+        info.maxTier < 20
+          ? `Şantiye Teşkilatı mevcut üst sınıra (${info.maxTier}/${info.maxTier}) ulaştı. Teknoloji Avantajı ile sınırı 20 kademeye çıkarabilirsiniz.`
+          : `Şantiye Teşkilatı zaten azami kademeye (${info.maxTier}/${info.maxTier}) ulaştı.`,
     };
   }
   const availLegacy = getNationLegacyPoints(p);

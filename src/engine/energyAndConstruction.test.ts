@@ -325,12 +325,17 @@ test('AI construction parity: queues multiple concurrent sites and prioritizes p
   );
 });
 
-test('Base construction capacity starts at 5, scales naturally, and Şantiye Teşkilatı adds up to +5 concurrent sites', () => {
+test('Base construction capacity starts at 5, scales naturally, and Şantiye Teşkilatı adds +10 base (up to +20 with tech advantage)', async () => {
+  const { spendTechAdvantagePoint } = await import('./researchAndAdvantagesEngine');
+  const { upgradeBuildingDomain, batchUpgradeBuildingDomain } = await import('./actions/provinceDevelopmentActions');
+  const { getEffectiveBuildingMaxLevel } = await import('./energyAndConstructionEngine');
+
   const baseNation = mkFaz3Nation('C1', {
-    treasury: 50_000,
-    legacyPoints: 500,
+    treasury: 5_000_000,
+    legacyPoints: 5000,
     unlockedTechs: [],
     constructionOfficeTier: 0,
+    techAdvantagePoints: 5,
   });
   const oneProv = [mkFaz3Territory('C1_0', { ownerId: 'C1' })];
   const baseCap = computeNationConstructionCapacity(baseNation, oneProv);
@@ -347,7 +352,7 @@ test('Base construction capacity starts at 5, scales naturally, and Şantiye Te�
   );
 
   let nations: Record<string, Nation> = { C1: baseNation };
-  for (let tier = 1; tier <= 5; tier++) {
+  for (let tier = 1; tier <= 10; tier++) {
     const res = investInConstructionOfficeDomain({ nations, playerNationId: 'C1' });
     assert.ok(res.nations?.C1, `Şantiye Teşkilatı tier ${tier} must succeed`);
     nations = res.nations!;
@@ -356,7 +361,74 @@ test('Base construction capacity starts at 5, scales naturally, and Şantiye Te�
     assert.equal(updatedCap.maxConcurrent, 5 + tier);
   }
 
-  const overMax = investInConstructionOfficeDomain({ nations, playerNationId: 'C1' });
-  assert.equal(overMax.nations, undefined, 'Şantiye Teşkilatı should cap at 5/5');
-  assert.match(overMax.toastMessage || '', /5\/5/);
+  const overBaseMax = investInConstructionOfficeDomain({ nations, playerNationId: 'C1' });
+  assert.equal(overBaseMax.nations, undefined, 'Şantiye Teşkilatı base cap should be 10/10');
+  assert.match(overBaseMax.toastMessage || '', /10\/10/);
+
+  // Unlock MAX_CONSTRUCTION_OFFICE_LEVEL x5 -> cap increases 10 -> 20
+  let techNation = nations.C1;
+  for (let i = 0; i < 5; i++) {
+    const advRes = spendTechAdvantagePoint(techNation, 'MAX_CONSTRUCTION_OFFICE_LEVEL');
+    assert.ok(advRes.ok, `MAX_CONSTRUCTION_OFFICE_LEVEL tier ${i + 1} must succeed`);
+    techNation = advRes.nation;
+  }
+  nations = { ...nations, C1: techNation };
+  for (let tier = 11; tier <= 20; tier++) {
+    const res = investInConstructionOfficeDomain({ nations, playerNationId: 'C1' });
+    assert.ok(res.nations?.C1, `Expanded Şantiye Teşkilatı tier ${tier} must succeed`);
+    nations = res.nations!;
+    assert.equal(nations.C1.constructionOfficeTier, tier);
+    assert.equal(computeNationConstructionCapacity(nations.C1, oneProv).maxConcurrent, 5 + tier);
+  }
+  const overTechMax = investInConstructionOfficeDomain({ nations, playerNationId: 'C1' });
+  assert.equal(overTechMax.nations, undefined, 'Şantiye Teşkilatı should cap at 20/20 with full tech');
+  assert.match(overTechMax.toastMessage || '', /20\/20/);
+
+  // Capital Development raises non-capital buildings max upgrade cap +1 per tier, while capitalPalace stays at base max 5
+  const capUpNation = mkFaz3Nation('C2', {
+    treasury: 5_000_000,
+    legacyPoints: 5000,
+    capitalTerritoryId: 'C2_CAP',
+    capitalInvestmentTier: 2,
+    unlockedTechs: ['eco_1', 'eco_3', 'eco_4', 'eco_6', 'eco_8', 'eco_9', 'adm_2', 'adm_3', 'adm_6', 'adm_9'],
+  });
+  assert.equal(getEffectiveBuildingMaxLevel('factory', capUpNation), 7, 'Factory cap should be 5 + 2 = 7');
+  assert.equal(getEffectiveBuildingMaxLevel('capitalPalace', capUpNation), 5, 'Capital palace stays at 5');
+  const capProv = mkFaz3Territory('C2_CAP', {
+    ownerId: 'C2',
+    isCapital: true,
+    baseGdp: 180,
+    population: 4000,
+    buildings: mkBuildings({ factory: 5, capitalPalace: 5 }),
+  });
+  const subProv = mkFaz3Territory('C2_SUB', {
+    ownerId: 'C2',
+    isCapital: false,
+    baseGdp: 120,
+    population: 3000,
+    buildings: mkBuildings({ factory: 5 }),
+  });
+  const facUpRes = upgradeBuildingDomain({
+    territoryId: 'C2_SUB',
+    building: 'factory',
+    territories: { C2_CAP: capProv, C2_SUB: subProv },
+    nations: { C2: capUpNation },
+    playerNationId: 'C2',
+  });
+  assert.equal(facUpRes.territories?.C2_SUB.constructionQueue?.[0]?.targetLevel, 6, 'Non-capital building upgrades beyond Lv.5 to Lv.6');
+  const palUpRes = upgradeBuildingDomain({
+    territoryId: 'C2_CAP',
+    building: 'capitalPalace',
+    territories: { C2_CAP: capProv, C2_SUB: subProv },
+    nations: { C2: capUpNation },
+    playerNationId: 'C2',
+  });
+  assert.equal(palUpRes.territories, undefined, 'Capital palace must remain capped at Lv.5');
+  const batchFacRes = batchUpgradeBuildingDomain({
+    territories: { C2_CAP: capProv, C2_SUB: subProv },
+    nations: { C2: capUpNation },
+    playerNationId: 'C2',
+    building: 'factory',
+  });
+  assert.ok(batchFacRes.territories?.C2_CAP.constructionQueue?.length, 'Batch upgrade honors expanded max level');
 });

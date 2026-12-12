@@ -449,7 +449,7 @@ export function validateAndPrepareOnlineSave(
         c.constructionOfficeTier ?? baseNat.constructionOfficeTier ?? 0,
         baseNat.constructionOfficeTier ?? 0,
         0,
-        5
+        20
       ),
       lastNuclearStrikeTick:
         typeof c.lastNuclearStrikeTick === 'number' &&

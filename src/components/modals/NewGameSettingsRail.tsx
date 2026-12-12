@@ -83,7 +83,7 @@ export const NewGameSettingsRail: React.FC<NewGameSettingsRailProps> = ({
     MAP_COLOR_THEME_OPTIONS[0];
 
   const rowLabelCls =
-    'px-2 py-1 [@media(max-height:540px)_and_(orientation:landscape)]:py-0.5 text-center text-[10.5px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[9.5px] font-bold text-[#f3ead7] truncate';
+    'px-2 py-1 [@media(max-height:540px)_and_(orientation:landscape)]:py-0.5 text-center text-[10.5px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[9.5px] font-bold text-[#f3ead7] leading-tight break-words';
   const stepBtnCls =
     'h-6 [@media(max-height:540px)_and_(orientation:landscape)]:h-[18px] flex items-center justify-center bg-[#15110d] hover:bg-[#2a2117] text-[#d6b36c] cursor-pointer';
   const chevronCls =
@@ -92,7 +92,7 @@ export const NewGameSettingsRail: React.FC<NewGameSettingsRailProps> = ({
   return (
     <div
       data-testid="new-game-settings-rail"
-      className="w-[174px] sm:w-[200px] lg:w-[228px] rounded-xl bg-[#15110d]/94 border border-[#c89d54]/55 shadow-2xl backdrop-blur-md overflow-hidden flex flex-col max-h-full"
+      className="w-[184px] sm:w-[206px] lg:w-[228px] rounded-xl bg-[#15110d]/94 border border-[#c89d54]/55 shadow-2xl backdrop-blur-md overflow-hidden flex flex-col max-h-full"
     >
       <div className="px-3 py-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 bg-gradient-to-r from-[#4b1a1d] via-[#341517] to-[#231412] border-b border-[#c89d54]/45 flex items-center justify-between gap-2 shrink-0">
         <span className="font-display text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] font-bold tracking-wide text-[#f7ecd6]">

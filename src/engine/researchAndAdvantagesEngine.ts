@@ -187,6 +187,7 @@ export interface TechAdvantageModifiers {
   maxMilitaryAcademyLevelBonus: number; // e.g., 0 .. 10 (+2 per tier)
   maxLogisticsLevelBonus: number; // e.g., 0 .. 10 (+2 per tier)
   maxJusticePalaceLevelBonus: number; // e.g., 0 .. 10 (+2 per tier)
+  maxConstructionOfficeLevelBonus: number; // e.g., 0 .. 10 (+2 per tier)
   /** Diplomatik Kapasite kademesi kadar ek ittifak hakkı */
   bonusAlliances: number;
   /** Diplomatik Kapasite kademesi kadar ek saldırmazlık hakkı */
@@ -239,6 +240,7 @@ export function computeTechAdvantageModifiers(
     maxMilitaryAcademyLevelBonus: maxMilLvlTier * 2,
     maxLogisticsLevelBonus: maxLogLvlTier * 2,
     maxJusticePalaceLevelBonus: maxJustLvlTier * 2,
+    maxConstructionOfficeLevelBonus: extAdv.maxConstructionOfficeLevelBonus,
     bonusAlliances: dipCapacityTier,
     bonusNonAggression: dipCapacityTier,
     researchSpeedMult: extAdv.researchSpeedMult,

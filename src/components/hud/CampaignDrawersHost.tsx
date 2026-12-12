@@ -1,4 +1,5 @@
-import { Suspense, lazy } from 'react';
+import { Suspense } from 'react';
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
 import type {
   ActiveBattle,
   ActiveWar,
@@ -19,7 +20,7 @@ import type { GameStoreState } from '../../store/storeTypes';
 import type { ConstructionSelectionTarget } from '../drawers/drawerTypes';
 import { CommandDrawers } from '../CommandDrawers';
 
-const AoH3BattleOverviewModal = lazy(() =>
+const AoH3BattleOverviewModal = lazyWithRetry(() =>
   import('../AoH3BattleOverviewModal').then((m) => ({
     default: m.AoH3BattleOverviewModal,
   }))

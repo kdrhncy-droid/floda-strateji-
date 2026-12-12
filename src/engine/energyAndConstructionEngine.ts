@@ -1,10 +1,13 @@
 import type {
+  BuildingDefinition,
   BuildingType,
   GameModeId,
   Nation,
   ResourceType,
   Territory,
 } from '../types/game';
+import { BUILDINGS } from '../data/world2026Data';
+import { getNationInvestmentMaxTier } from './civilizationLegacyEngine';
 import { computeExtendedLegacyBonuses } from './civilizationLegacyExtended';
 import { computeExtendedTechAdvantageBonuses } from './techAdvantageExtended';
 
@@ -396,11 +399,15 @@ export function computeNationConstructionCapacity(
   const policySitesBonus =
     computeExtendedLegacyBonuses(nation).bonusConstructionSites +
     computeExtendedTechAdvantageBonuses(nation).bonusConstructionSites;
-  const constructionOfficeBonus = Math.max(0, Math.min(5, Math.floor(nation.constructionOfficeTier ?? 0)));
+  const officeMaxTier = getNationInvestmentMaxTier(nation, 'construction');
+  const constructionOfficeBonus = Math.max(
+    0,
+    Math.min(officeMaxTier, Math.floor(nation.constructionOfficeTier ?? 0))
+  );
 
   const maxConcurrent = Math.max(
     5,
-    Math.min(36, 5 + scaleBonus + techBonus + invBonus + policySitesBonus + constructionOfficeBonus)
+    Math.min(50, 5 + scaleBonus + techBonus + invBonus + policySitesBonus + constructionOfficeBonus)
   );
   const remainingSlots = Math.max(0, maxConcurrent - activeCount);
   return {
@@ -409,6 +416,23 @@ export function computeNationConstructionCapacity(
     remainingSlots,
     isFull: remainingSlots <= 0,
   };
+}
+
+/** Non-capital buildings gain +1 max upgrade level per Capital Development tier (`capitalInvestmentTier`). */
+export function getEffectiveBuildingMaxLevel(
+  building:
+    | BuildingType
+    | Pick<BuildingDefinition, 'id' | 'maxLevel' | 'requiresCapital'>,
+  nation?: Pick<Nation, 'capitalInvestmentTier'> | null
+): number {
+  const def =
+    typeof building === 'string'
+      ? BUILDINGS.find((b) => b.id === building)
+      : building;
+  const baseMax = def?.maxLevel ?? 5;
+  if (def?.requiresCapital) return baseMax;
+  const capitalBonus = Math.max(0, Math.floor(nation?.capitalInvestmentTier ?? 0));
+  return baseMax + capitalBonus;
 }
 
 export interface ProvinceBuildingSlotInfo {

@@ -115,7 +115,7 @@ export const ManpowerInvestmentModal: React.FC<ManpowerInvestmentModalProps> = (
   return (
     <div
       data-testid="manpower-investment-modal"
-      className="fixed inset-0 z-[85] flex items-center justify-center p-2 sm:p-4 [@media(max-height:540px)_and_(orientation:landscape)]:p-1 bg-black/78 backdrop-blur-sm"
+      className="fixed inset-0 z-[85] flex items-center justify-center p-2 sm:p-4 [@media(max-height:540px)_and_(orientation:landscape)]:p-1 pt-[max(0.5rem,env(safe-area-inset-top,0px))] pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] pl-[max(0.5rem,env(safe-area-inset-left,0px))] pr-[max(0.5rem,env(safe-area-inset-right,0px))] bg-black/78 backdrop-blur-sm"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           sound.playClick();
@@ -129,7 +129,7 @@ export const ManpowerInvestmentModal: React.FC<ManpowerInvestmentModalProps> = (
         aria-modal="true"
         aria-labelledby="manpower-invest-modal-title"
         tabIndex={-1}
-        className="w-full max-w-3xl [@media(max-height:540px)_and_(orientation:landscape)]:max-w-none max-h-[calc(100dvh-1rem)] [@media(max-height:540px)_and_(orientation:landscape)]:h-[calc(100dvh-0.5rem)] [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[calc(100dvh-0.5rem)] flex flex-col rounded-2xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#16120e] border border-[#c89d54]/50 shadow-[0_24px_64px_rgba(0,0,0,0.88)] overflow-hidden text-[#f2e8d5]"
+        className="w-full max-w-3xl [@media(max-height:540px)_and_(orientation:landscape)]:max-w-none max-h-[calc(100dvh-1rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] [@media(max-height:540px)_and_(orientation:landscape)]:h-[calc(100dvh-0.75rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[calc(100dvh-0.75rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] flex flex-col rounded-2xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#16120e] border border-[#c89d54]/50 shadow-[0_24px_64px_rgba(0,0,0,0.88)] overflow-hidden text-[#f2e8d5]"
       >
         {/* Compact Oil-Painted Banner Header (Mobile Landscape Friendly) */}
         <div className="relative px-4 py-3 sm:py-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-3 [@media(max-height:540px)_and_(orientation:landscape)]:py-1.5 border-b border-[#c89d54]/35 overflow-hidden shrink-0">

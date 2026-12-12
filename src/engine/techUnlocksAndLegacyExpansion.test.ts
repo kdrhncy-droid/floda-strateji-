@@ -316,8 +316,8 @@ test('4 new Civilization Legacies (20 total) unlock via Legacy Points and apply 
   assert.ok(boostedMods.researchSpeedMult > baseMods.researchSpeedMult);
 });
 
-test('4 new Tech Advantages (17 total) spend points, enforce per-advantage maxTier, and apply real effects', () => {
-  assert.equal(TECH_ADVANTAGES.length, 17);
+test('Tech Advantages (18 total) spend points, enforce per-advantage maxTier, and apply real effects', () => {
+  assert.equal(TECH_ADVANTAGES.length, 18);
   const baseNation = mkFaz3Nation('A1', {
     techAdvantagePoints: 20,
     techAdvantages: {},

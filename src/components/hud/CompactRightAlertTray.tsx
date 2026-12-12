@@ -118,7 +118,7 @@ export const CompactRightAlertTray: React.FC<CompactRightAlertTrayProps> = ({
   return (
     <div
       data-testid="compact-right-alert-tray"
-      className="fixed top-[calc(env(safe-area-inset-top,0px)+3.55rem)] [@media(max-height:540px)_and_(orientation:landscape)]:top-[calc(env(safe-area-inset-top,0px)+2.85rem)] right-[max(0.5rem,env(safe-area-inset-right,0px))] sm:right-3 z-[26] flex flex-col items-end gap-1.5 pointer-events-none max-w-[min(276px,calc(100vw-5.5rem))]"
+      className="fixed top-[calc(env(safe-area-inset-top,0px)+3.55rem)] [@media(max-height:540px)_and_(orientation:landscape)]:top-[calc(env(safe-area-inset-top,0px)+2.85rem)] right-[max(0.5rem,env(safe-area-inset-right,0px))] z-[26] flex flex-col items-end gap-1.5 pointer-events-none max-w-[min(276px,calc(100vw-5.5rem-env(safe-area-inset-right,0px)))]"
     >
       <button
         type="button"
@@ -148,7 +148,7 @@ export const CompactRightAlertTray: React.FC<CompactRightAlertTrayProps> = ({
       {expanded && (
         <div
           data-testid="compact-right-alert-panel"
-          className="pointer-events-auto w-[min(268px,calc(100vw-5.5rem))] max-h-[min(58dvh,310px)] overflow-y-auto overscroll-contain flex flex-col gap-1.5 pr-0.5"
+          className="pointer-events-auto w-[min(268px,calc(100vw-5.5rem-env(safe-area-inset-right,0px)))] max-h-[min(58dvh,310px)] [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[min(34dvh,134px)] overflow-y-auto overscroll-contain flex flex-col gap-1.5 pr-0.5"
         >
           {alerts.length > 0 && (
             <SmartCoreLoopStrip

@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -43,32 +43,12 @@ import { APP_VERSION } from '../data/versionAndChangelog';
 import { NewGameScenarioSelectView } from './modals/NewGameScenarioSelectView';
 import { NewGameMapSetupOverlay } from './modals/NewGameMapSetupOverlay';
 import { ModManagerShortcut, ModManagerView } from './modals/ModManagerView';
-
-const VersionAndRoadmapModal = lazy(() =>
-  import('./modals/VersionAndRoadmapModal').then((m) => ({
-    default: m.VersionAndRoadmapModal,
-  }))
-);
-
-const FeedbackModal = lazy(() =>
-  import('./modals/FeedbackModal').then((m) => ({ default: m.FeedbackModal }))
-);
-const SaveManagerModal = lazy(() =>
-  import('./modals/SaveManagerModal').then((m) => ({ default: m.SaveManagerModal }))
-);
-const StrategyTipsModal = lazy(() =>
-  import('./modals/StrategyTipsModal').then((m) => ({ default: m.StrategyTipsModal }))
-);
-const MainMenuSettingsModal = lazy(() =>
-  import('./modals/MainMenuSettingsModal').then((m) => ({
-    default: m.MainMenuSettingsModal,
-  }))
-);
-const TimelapseArchiveModal = lazy(() =>
-  import('./modals/TimelapseArchiveModal').then((m) => ({
-    default: m.TimelapseArchiveModal,
-  }))
-);
+import { VersionAndRoadmapModal } from './modals/VersionAndRoadmapModal';
+import { FeedbackModal } from './modals/FeedbackModal';
+import { SaveManagerModal } from './modals/SaveManagerModal';
+import { StrategyTipsModal } from './modals/StrategyTipsModal';
+import { MainMenuSettingsModal } from './modals/MainMenuSettingsModal';
+import { TimelapseArchiveModal } from './modals/TimelapseArchiveModal';
 
 import menuLandscapeArt from '../assets/images/floda_menu_landscape_1795461163428.jpg';
 import menuPortraitArt from '../assets/images/floda_menu_portrait_1795461162475.jpg';
@@ -527,7 +507,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
           STAGE 2: LIVE MAP PICKER OVERLAY (AoH3 Warm Bronze Theme)
          ==================================================================== */}
       {menuView === 'MAP_PICKER' && (
-        <div className="flex-1 flex flex-col justify-between p-3 sm:p-5 pointer-events-none">
+        <div className="flex-1 flex flex-col justify-between p-3 sm:p-5 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] pointer-events-none">
           <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
@@ -743,66 +723,64 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
         />
       )}
 
-      <Suspense fallback={null}>
-        {showSettingsModal && (
-          <MainMenuSettingsModal
-            isOpen={showSettingsModal}
-            onClose={() => setShowSettingsModal(false)}
-            settings={settings}
-            onUpdateSettings={onUpdateSettings}
-          />
-        )}
+      {showSettingsModal && (
+        <MainMenuSettingsModal
+          isOpen={showSettingsModal}
+          onClose={() => setShowSettingsModal(false)}
+          settings={settings}
+          onUpdateSettings={onUpdateSettings}
+        />
+      )}
 
-        {showTipsModal && (
-          <StrategyTipsModal
-            isOpen={showTipsModal}
-            onClose={() => setShowTipsModal(false)}
-          />
-        )}
+      {showTipsModal && (
+        <StrategyTipsModal
+          isOpen={showTipsModal}
+          onClose={() => setShowTipsModal(false)}
+        />
+      )}
 
-        {showFeedbackModal && (
-          <FeedbackModal
-            isOpen={showFeedbackModal}
-            onClose={() => setShowFeedbackModal(false)}
-            activeScenarioName={activeScenarioDef.name}
-            uiScale={settings.uiScale || 'STANDARD'}
-          />
-        )}
+      {showFeedbackModal && (
+        <FeedbackModal
+          isOpen={showFeedbackModal}
+          onClose={() => setShowFeedbackModal(false)}
+          activeScenarioName={activeScenarioDef.name}
+          uiScale={settings.uiScale || 'STANDARD'}
+        />
+      )}
 
-        {showVersionModal && (
-          <VersionAndRoadmapModal
-            isOpen={showVersionModal}
-            onClose={() => setShowVersionModal(false)}
-          />
-        )}
+      {showVersionModal && (
+        <VersionAndRoadmapModal
+          isOpen={showVersionModal}
+          onClose={() => setShowVersionModal(false)}
+        />
+      )}
 
-        {showSaveManager && (
-          <SaveManagerModal
-            isOpen={showSaveManager}
-            onClose={() => setShowSaveManager(false)}
-            onLoadRecord={(rec) => {
-              if (onLoadSaveRecord) {
-                onLoadSaveRecord(rec);
-              } else {
-                onLoadSavedGame();
-              }
-            }}
-            onPlayTimelapse={onPlayTimelapse}
-            onShowToast={onShowToast}
-          />
-        )}
+      {showSaveManager && (
+        <SaveManagerModal
+          isOpen={showSaveManager}
+          onClose={() => setShowSaveManager(false)}
+          onLoadRecord={(rec) => {
+            if (onLoadSaveRecord) {
+              onLoadSaveRecord(rec);
+            } else {
+              onLoadSavedGame();
+            }
+          }}
+          onPlayTimelapse={onPlayTimelapse}
+          onShowToast={onShowToast}
+        />
+      )}
 
-        {showTimelapseArchive && (
-          <TimelapseArchiveModal
-            isOpen={showTimelapseArchive}
-            onClose={() => setShowTimelapseArchive(false)}
-            onPlayTimelapse={(tl, title) => {
-              onPlayTimelapse?.(tl, title);
-            }}
-            onShowToast={onShowToast}
-          />
-        )}
-      </Suspense>
+      {showTimelapseArchive && (
+        <TimelapseArchiveModal
+          isOpen={showTimelapseArchive}
+          onClose={() => setShowTimelapseArchive(false)}
+          onPlayTimelapse={(tl, title) => {
+            onPlayTimelapse?.(tl, title);
+          }}
+          onShowToast={onShowToast}
+        />
+      )}
     </div>
   );
 };

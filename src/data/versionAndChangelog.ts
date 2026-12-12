@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.9.6';
+export const APP_VERSION = '1.9.7';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,21 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.9.7',
+    title: 'Şantiye 10–20 Seviye, Başkent Bina Bonusu ve Çentik Güvenli Alan Uyumu',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Şantiye Teşkilatı 10 → 20 Seviye: Konsey Yatırımlarındaki Şantiye Teşkilatı taban azami sınırı 5’ten 10’a yükseltildi; Medeniyet Avantajlarına eklenen yeni Azami Şantiye Teşkilatı Seviyesi yükseltmesiyle (5 kademe × +2) tavan 20 seviyeye kadar genişletilebilir.',
+      'Başkent Gelişimi ile Bina Üst Sınırı (+1): Başkent Gelişimi yatırımı yükseltildikçe Başkent Yönetim Sarayı dışındaki tüm eyalet binaları her kademe için +1 azami yükseltme seviyesi kazanır.',
+      'iPhone Çentik & Yatay Menü Düzenlemeleri: Üst çubuk, harita üstü sağ bildirim/öneri çekmecesi, mini harita, sefer kurulum ekranları, Konsey penceresi ve pencereli paneller çentik güvenli alanlarına (safe-area-inset) uyarlandı; Konsey altındaki Medeniyet Mirası düğmesi kırpılması ve sağ panel çakışmaları giderildi.',
+    ],
+  },
+  {
     version: '1.9.6',
     title: 'Eyalet, Enerji ve Teknoloji Görsel Akış Kartları',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
+    isCurrent: false,
     highlights: [
       'Eyalet Ekranı Netliği: Garnizon ve ekonomi kısaltmaları açık Türkçe ifadelere dönüştürüldü; şehir kaynaklarının günlük Altın ile aylık nüfusa katkısını ve isyan-asimilasyon eşiğini gösteren iki görsel akış kartı eklendi.',
       'Enerji Şebekesi Akışı: Santral ve yakıt şehirlerinden gelen üretimin sanayi ile bilimi nasıl beslediğini ve enerji açığı durumunda hangi alanların yavaşladığını gösteren adım adım akış şeması eklendi.',

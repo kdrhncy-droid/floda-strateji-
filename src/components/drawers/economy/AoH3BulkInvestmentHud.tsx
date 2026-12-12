@@ -7,6 +7,7 @@ import {
 } from '../../../engine/actions/development/bulkInvestmentEngine';
 import {
   computeNationalTaxInfrastructureCost,
+  getNationInvestmentMaxTier,
   getNationLegacyPoints,
 } from '../../../engine/civilizationLegacyEngine';
 import { ProvinceEconomyInvestCard } from './ProvinceEconomyInvestCard';
@@ -44,6 +45,7 @@ export const AoH3BulkInvestmentHud: React.FC<AoH3BulkInvestmentHudProps> = ({
     () => computeNationalTaxInfrastructureCost(playerNation),
     [playerNation]
   );
+  const constructionOfficeMaxTier = getNationInvestmentMaxTier(playerNation, 'construction');
 
   const bulkEco = useMemo(
     () =>
@@ -361,7 +363,7 @@ export const AoH3BulkInvestmentHud: React.FC<AoH3BulkInvestmentHudProps> = ({
                 <span>Vergi, Şantiye &amp; Kalıcı Devlet Yatırımları</span>
               </div>
               <div className="text-[10px] text-[#b8a990] font-mono-num">
-                Vergi Altyapısı ({taxInfra.currentTier}/{taxInfra.maxTier}) · Şantiye Teşkilatı ({playerNation.constructionOfficeTier ?? 0}/5)
+                Vergi Altyapısı ({taxInfra.currentTier}/{taxInfra.maxTier}) · Şantiye Teşkilatı ({playerNation.constructionOfficeTier ?? 0}/{constructionOfficeMaxTier})
               </div>
             </div>
           </div>

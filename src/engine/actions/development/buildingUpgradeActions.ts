@@ -30,6 +30,7 @@ import {
   canAddBuildingToProvinceSlot,
   computeNationConstructionCapacity,
   getBuildingLevelTechRequirement,
+  getEffectiveBuildingMaxLevel,
 } from '../../energyAndConstructionEngine';
 import { EmpireActionPatch } from '../empireActionTypes';
 
@@ -202,7 +203,8 @@ export function upgradeBuildingDomain(params: {
   }
 
   const currentLvl = t.buildings[building] || 0;
-  if (currentLvl >= def.maxLevel) return {};
+  const maxLvl = getEffectiveBuildingMaxLevel(def, p);
+  if (currentLvl >= maxLvl) return {};
 
   const targetLvl = currentLvl + 1;
   const reqLevelTechId = getBuildingLevelTechRequirement(building, targetLvl);
@@ -339,7 +341,8 @@ export function batchUpgradeBuildingDomain(params: {
         return false;
       }
       const lvl = t.buildings?.[building] || 0;
-      if (lvl >= def.maxLevel) return false;
+      const effectiveMax = getEffectiveBuildingMaxLevel(def, p);
+      if (lvl >= effectiveMax) return false;
       if ((t.constructionQueue || []).some((q) => q.building === building)) return false;
       const reqLvlTech = getBuildingLevelTechRequirement(building, lvl + 1);
       if (reqLvlTech && !(p.unlockedTechs || []).includes(reqLvlTech)) {

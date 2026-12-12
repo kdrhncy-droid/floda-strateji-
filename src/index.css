@@ -403,8 +403,8 @@ html[data-floda-ui-mod='custom'] .hud-nav-active {
     min-height: 2.75rem !important;
     padding-top: 0.15rem !important;
     padding-bottom: 0.15rem !important;
-    padding-left: max(0.5rem, env(safe-area-inset-left, 0px)) !important;
-    padding-right: max(0.5rem, env(safe-area-inset-right, 0px)) !important;
+    padding-left: max(0.55rem, env(safe-area-inset-left, 0px)) !important;
+    padding-right: max(0.55rem, env(safe-area-inset-right, 0px)) !important;
     gap: 0.45rem !important;
   }
   .hud-header > div:first-child {
@@ -697,7 +697,7 @@ html[data-floda-ui-mod='custom'] .hud-nav-active {
   }
 
   .hud-drawer-wrapper[data-drawer-tab] .hud-drawer-body {
-    padding: 0.45rem 0.6rem 0.65rem !important;
+    padding: 0.45rem 0.6rem max(0.75rem, env(safe-area-inset-bottom, 0px)) !important;
     overflow-y: auto !important;
     overflow-x: hidden !important;
     overscroll-behavior: contain;
@@ -1980,8 +1980,8 @@ html[data-floda-ui-mod='custom'] .hud-nav-active {
     letter-spacing: 0;
   }
   .hud-header {
-    padding-left: max(0.25rem, env(safe-area-inset-left));
-    padding-right: max(0.25rem, env(safe-area-inset-right));
+    padding-left: max(0.55rem, env(safe-area-inset-left, 0px));
+    padding-right: max(0.55rem, env(safe-area-inset-right, 0px));
   }
   .hud-header > .aoh3-stat-strip {
     grid-template-columns: minmax(max-content, 1.16fr) minmax(0, 1.08fr) minmax(0, 0.88fr) minmax(0, 0.82fr) minmax(max-content, 1.26fr) minmax(0, 0.96fr) !important;
@@ -2077,12 +2077,14 @@ html[data-floda-ui-mod='custom'] .hud-nav-active {
 }
 
 @media (orientation: landscape) and (max-width: 1024px) {
-  .peace-conference-overlay { padding: 4px !important; }
+  .peace-conference-overlay {
+    padding: max(4px, env(safe-area-inset-top, 0px)) max(4px, env(safe-area-inset-right, 0px)) max(4px, env(safe-area-inset-bottom, 0px)) max(4px, env(safe-area-inset-left, 0px)) !important;
+  }
   .peace-conference-dialog {
     width: 100% !important;
     max-width: none !important;
-    height: calc(100dvh - 8px) !important;
-    max-height: calc(100dvh - 8px) !important;
+    height: calc(100dvh - max(4px, env(safe-area-inset-top, 0px)) - max(4px, env(safe-area-inset-bottom, 0px))) !important;
+    max-height: calc(100dvh - max(4px, env(safe-area-inset-top, 0px)) - max(4px, env(safe-area-inset-bottom, 0px))) !important;
     border-radius: 12px !important;
   }
   .peace-conference-body {

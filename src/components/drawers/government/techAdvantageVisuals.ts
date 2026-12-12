@@ -96,6 +96,7 @@ export function getTierEmeraldBonusLabel(id: TechAdvantageId, tier: number): str
     case 'MAX_MILITARY_ACADEMY_LEVEL':
     case 'MAX_LOGISTICS_LEVEL':
     case 'MAX_JUSTICE_PALACE_LEVEL':
+    case 'MAX_CONSTRUCTION_OFFICE_LEVEL':
       return `+${tier * 2} Sv`;
     default:
       return `+${tier}`;

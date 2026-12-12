@@ -1111,7 +1111,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
         <div
           data-testid="minimap-hud-dock"
           data-mobile-selection={hasBottomSelection ? 'true' : 'false'}
-          className={`hud-minimap-dock absolute bottom-2 right-2 z-[22] flex flex-col items-end gap-1.5 pointer-events-none ${
+          className={`hud-minimap-dock absolute bottom-[max(0.5rem,env(safe-area-inset-bottom,0px))] right-[max(0.5rem,env(safe-area-inset-right,0px))] z-[22] flex flex-col items-end gap-1.5 pointer-events-none ${
             hasBottomSelection ? 'hud-minimap-avoid-selection' : ''
           }`}
         >

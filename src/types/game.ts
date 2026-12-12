@@ -16,6 +16,7 @@ export type TechAdvantageId =
   | 'MAX_MILITARY_ACADEMY_LEVEL'
   | 'MAX_LOGISTICS_LEVEL'
   | 'MAX_JUSTICE_PALACE_LEVEL'
+  | 'MAX_CONSTRUCTION_OFFICE_LEVEL'
   | 'DIPLOMATIC_CAPACITY' | 'ENERGY_GRID_MASTERY' | 'ARMY_LOGISTICS_UPKEEP' | 'CONSTRUCTION_CAPACITY' | 'RESEARCH_ACCELERATION';
 
 export interface TechAdvantageDefinition {
@@ -922,7 +923,7 @@ export interface Nation extends NationStrategyFields {
   /** National Military Academy permanent investment tier (0..20 with Tech Advantage) */
   militaryAcademyTier?: number;
   logisticsInvestmentTier?: number; // National Logistics & Mobilization permanent investment tier (0..20 with Tech Advantage)
-  constructionOfficeTier?: number; // National Construction Office level 0..5; one additional simultaneous site per level.
+  constructionOfficeTier?: number; // National Construction Office level 0..10 (up to 20 with Tech Advantage); one additional simultaneous site per level.
   /** National Capital permanent development tier (0..20 with Tech Advantage) */
   capitalInvestmentTier?: number;
   /** National Palace of Justice (Adalet Sarayı) investment tier reducing national Crime Rate (0..20 with Tech Advantage) */

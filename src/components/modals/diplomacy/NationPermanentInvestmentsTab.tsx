@@ -124,9 +124,9 @@ export const NationPermanentInvestmentsTab: React.FC<
       legacyCost: capitalCost.legacyCost,
       activeEffect:
         capitalCost.currentTier > 0
-          ? `+${(capitalCost.currentTier * 0.5).toFixed(1)}/ay Miras · +%${(capitalCost.currentTier * 0.8).toFixed(1)} Vergi`
-          : 'Miras, vergi ve bilim tavanı',
-      nextDelta: '+0.5/ay Miras · +%0.8 Vergi · +5 Tavan',
+          ? `+${(capitalCost.currentTier * 0.5).toFixed(1)}/ay Miras · +%${(capitalCost.currentTier * 0.8).toFixed(1)} Vergi · +${capitalCost.currentTier} Azami Bina`
+          : 'Miras, vergi, tavan ve bina üst sınırı',
+      nextDelta: '+0.5/ay Miras · +%0.8 Vergi · +5 Tavan · +1 Azami Bina',
       expandableByTech: true,
       featured: true,
       onUpgrade: readOnly ? undefined : onInvestInCapitalDevelopment,
@@ -253,6 +253,7 @@ export const NationPermanentInvestmentsTab: React.FC<
           ? `+${constructionCost.currentTier} Eşzamanlı Şantiye Kapasitesi`
           : 'Aynı anda yürütülen şantiye sayısını artırır',
       nextDelta: '+1 Eşzamanlı Şantiye',
+      expandableByTech: true,
       onUpgrade: readOnly ? undefined : onInvestInConstructionOffice,
     },
   ];
@@ -284,7 +285,7 @@ export const NationPermanentInvestmentsTab: React.FC<
   return (
     <div
       data-testid="nation-permanent-investments-tab"
-      className="space-y-2"
+      className="space-y-1.5"
     >
       {/* Slim Single-Line Resource Strip (or Foreign State Read-Only Header) */}
       <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 px-2.5 py-1.5 rounded-lg bg-[#120e0b] border border-[#c89d54]/25 text-[11px] font-mono-num tabular-nums">
@@ -372,7 +373,7 @@ export const NationPermanentInvestmentsTab: React.FC<
             <section
               key={item.id}
               data-testid={item.cardTestId}
-              className={`rounded-xl px-2.5 py-2 border flex items-center gap-2.5 transition-colors ${
+              className={`rounded-xl px-2 py-1.5 border flex items-center gap-2 transition-colors ${
                 item.featured
                   ? 'bg-[#18120c] border-[#c89d54]/45'
                   : 'bg-[#130f0c] border-[#c89d54]/25'
@@ -380,7 +381,7 @@ export const NationPermanentInvestmentsTab: React.FC<
             >
               {/* Oil-Painted Thumbnail */}
               <div
-                className={`relative w-12 h-12 rounded-lg overflow-hidden shrink-0 bg-gradient-to-br ${item.fallbackGradient} border border-[#c89d54]/40`}
+                className={`relative w-10 h-10 sm:w-11 sm:h-11 rounded-lg overflow-hidden shrink-0 bg-gradient-to-br ${item.fallbackGradient} border border-[#c89d54]/40`}
               >
                 {!failedImages[item.id] ? (
                   <img
@@ -422,7 +423,7 @@ export const NationPermanentInvestmentsTab: React.FC<
                   </div>
                 </div>
 
-                <div className="text-[11px] font-mono-num leading-snug">
+                <div className="text-[10.5px] font-mono-num leading-snug break-words">
                   <span className="text-[#ded2bd]">{item.activeEffect}</span>
                   {!readOnly && !isMaxed && (
                     <>
@@ -518,7 +519,7 @@ export const NationPermanentInvestmentsTab: React.FC<
       </div>
 
       {/* Compact Footer Strip + Fullscreen Legacy Hall Button */}
-      <div className="pt-1.5 border-t border-[#c89d54]/20 flex flex-wrap items-center justify-between gap-2">
+      <div className="pt-1.5 pb-1 border-t border-[#c89d54]/20 flex flex-wrap items-center justify-between gap-2">
         <div className="text-[10.5px] text-[#b7aa93] font-mono-num tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <span className="inline-flex items-center gap-1 text-[#e0b86e] font-semibold">
             <Shield className="w-3 h-3 shrink-0" />

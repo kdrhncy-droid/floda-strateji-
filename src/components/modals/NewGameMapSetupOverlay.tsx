@@ -249,7 +249,7 @@ export const NewGameMapSetupOverlay: React.FC<NewGameMapSetupOverlayProps> = ({
       data-testid="new-game-interactive-map-selector"
       className="relative flex-1 w-full h-full flex flex-col justify-between pointer-events-none select-none overflow-hidden"
     >
-      <div className="portrait:flex hidden items-center justify-between gap-2 px-2.5 pt-[max(0.5rem,env(safe-area-inset-top,0px))] pointer-events-none">
+      <div className="portrait:flex hidden items-center justify-between gap-2 px-2.5 pl-[max(0.625rem,env(safe-area-inset-left,0px))] pr-[max(0.625rem,env(safe-area-inset-right,0px))] pt-[max(0.5rem,env(safe-area-inset-top,0px))] pointer-events-none">
         <button
           type="button"
           onClick={() => {
@@ -277,7 +277,7 @@ export const NewGameMapSetupOverlay: React.FC<NewGameMapSetupOverlayProps> = ({
         </button>
       </div>
 
-      <div className="relative flex-1 min-h-0 flex items-start justify-between gap-2 px-2 sm:px-3 pt-2 [@media(max-height:540px)_and_(orientation:landscape)]:pt-1.5 pb-1.5 pointer-events-none overflow-hidden">
+      <div className="relative flex-1 min-h-0 flex items-start justify-between gap-2 pl-[max(0.5rem,env(safe-area-inset-left,0px))] pr-[max(0.5rem,env(safe-area-inset-right,0px))] pt-[max(0.45rem,env(safe-area-inset-top,0px))] [@media(max-height:540px)_and_(orientation:landscape)]:pt-[max(0.375rem,env(safe-area-inset-top,0px))] pb-1.5 pointer-events-none overflow-hidden">
         <div
           className={`pointer-events-auto h-full flex items-start z-20 ${
             mobileSettingsOpen ? 'flex' : 'hidden landscape:flex md:flex'
@@ -401,7 +401,7 @@ export const NewGameMapSetupOverlay: React.FC<NewGameMapSetupOverlayProps> = ({
 
       <footer
         data-testid="new-game-bottom-flag-bar"
-        className="pointer-events-auto w-full bg-[#13100d]/96 border-t border-[#c89d54]/55 px-2 sm:px-3 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom,0px))] flex items-center gap-2 shadow-[0_-8px_24px_rgba(0,0,0,0.6)] shrink-0 z-20"
+        className="pointer-events-auto w-full bg-[#13100d]/96 border-t border-[#c89d54]/55 pl-[max(0.5rem,env(safe-area-inset-left,0px))] pr-[max(0.5rem,env(safe-area-inset-right,0px))] py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom,0px))] flex items-center gap-2 shadow-[0_-8px_24px_rgba(0,0,0,0.6)] shrink-0 z-20"
       >
         <button
           type="button"

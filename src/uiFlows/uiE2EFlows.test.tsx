@@ -1567,7 +1567,7 @@ test('E2E UI Flow 8: ConstructionDrawer category switch syncs city list, hides 0
   await foreignProvinceView.unmount();
 });
 
-test('E2E UI Flow 9: TitleMenuModal (i) v1.9.6 button opens updated VersionAndRoadmapModal changelog and roadmap', async () => {
+test('E2E UI Flow 9: TitleMenuModal (i) v1.9.7 button opens updated VersionAndRoadmapModal changelog and roadmap', async () => {
   ensureHappyDomInstalled();
   const { useGameStore } = await import('../store/useGameStore');
   const { TitleMenuModal } = await import('../components/TitleMenuModal');
@@ -1578,7 +1578,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.9.6 button opens updated VersionAndRo
     '../engine/core/terrainAndRulerHelpers'
   );
 
-  assert.equal(APP_VERSION, '1.9.6');
+  assert.equal(APP_VERSION, '1.9.7');
   assert.equal(APP_CREATOR, 'Kadir');
   assert.ok(
     getNationRulerName('792', 'WW2_1934').includes('Atatürk'),
@@ -1626,8 +1626,8 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.9.6 button opens updated VersionAndRo
   assert.ok(modal, 'VersionAndRoadmapModal must open on (i) click');
   assert.ok(modal.textContent?.includes('1.9.2'), 'historical changelog versions must remain available');
   assert.ok(
-    modal.className.includes('max-h-[94dvh]'),
-    'VersionAndRoadmapModal must expand height in phone landscape'
+    modal.className.includes('max-h-[calc(100dvh-1rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))]'),
+    'VersionAndRoadmapModal must bound height to safe-area viewport in phone landscape'
   );
   const versionScrollBody = modal.querySelector(
     '[data-testid="version-modal-scroll-body"]'

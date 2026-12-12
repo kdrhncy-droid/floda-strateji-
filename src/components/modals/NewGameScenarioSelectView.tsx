@@ -77,7 +77,7 @@ export const NewGameScenarioSelectView: React.FC<NewGameScenarioSelectViewProps>
       </div>
 
       {/* Header Bar */}
-      <header className="relative z-10 flex items-center justify-between gap-3 px-4 sm:px-6 py-3 [@media(max-height:540px)_and_(orientation:landscape)]:py-1.5 border-b border-[#c89d54]/35 bg-[#14110e]/92 backdrop-blur-md shrink-0">
+      <header className="relative z-10 flex items-center justify-between gap-3 px-4 sm:px-6 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] py-3 pt-[max(0.65rem,env(safe-area-inset-top,0px))] [@media(max-height:540px)_and_(orientation:landscape)]:py-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:pt-[max(0.375rem,env(safe-area-inset-top,0px))] border-b border-[#c89d54]/35 bg-[#14110e]/92 backdrop-blur-md shrink-0">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
@@ -108,7 +108,7 @@ export const NewGameScenarioSelectView: React.FC<NewGameScenarioSelectViewProps>
       </header>
 
       {/* Scenario Cards Grid */}
-      <main className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 sm:px-6 py-4 [@media(max-height:540px)_and_(orientation:landscape)]:py-2 flex flex-col">
+      <main className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 sm:px-6 pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] py-4 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] [@media(max-height:540px)_and_(orientation:landscape)]:py-2 [@media(max-height:540px)_and_(orientation:landscape)]:pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] flex flex-col">
         <div className="max-w-5xl w-full mx-auto my-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 [@media(max-height:540px)_and_(orientation:landscape)]:grid-cols-3 [@media(max-height:540px)_and_(orientation:landscape)]:gap-2">
           {GAME_MODES.map((mode) => {
             const isCurrent = selectedMode === mode.id;

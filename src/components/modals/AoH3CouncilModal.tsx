@@ -812,7 +812,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
           role="dialog"
           aria-label={`${playerNation.name} Konseyi`}
           data-testid="council-modal-dialog"
-          className="pointer-events-auto w-full sm:w-[405px] [@media(max-height:540px)_and_(orientation:landscape)]:w-[min(400px,58vw)] max-h-[calc(100dvh-3.85rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] landscape:max-h-[calc(100dvh-0.9rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] rounded-2xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#16120e]/98 border border-[#c89d54]/55 shadow-[0_20px_55px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden touch-manipulation"
+          className="pointer-events-auto w-full sm:w-[405px] [@media(max-height:540px)_and_(orientation:landscape)]:w-[min(420px,62vw)] max-w-[calc(100vw-1rem-env(safe-area-inset-left,0px)-env(safe-area-inset-right,0px))] max-h-[calc(100dvh-3.85rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] landscape:max-h-[calc(100dvh-0.9rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] rounded-2xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-xl bg-[#16120e]/98 border border-[#c89d54]/55 shadow-[0_20px_55px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden touch-manipulation"
         >
           {/* 1. Slim AoH3 Mahogany Header Bar (Zero Duplicate Banners) */}
           <header className="px-3 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 bg-gradient-to-r from-[#241b12] via-[#1b150e] to-[#241b12] border-b border-[#c89d54]/40 flex items-center justify-between gap-2 shrink-0">
@@ -1019,10 +1019,10 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                         sound.playClick();
                         setActiveTab(t.id);
                       }}
-                      className={`min-h-[34px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[26px] px-2 [@media(max-height:540px)_and_(orientation:landscape)]:px-1.5 py-1 [@media(max-height:540px)_and_(orientation:landscape)]:py-0.5 rounded-lg text-[11px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[10px] font-bold transition-colors cursor-pointer truncate ${
+                      className={`min-h-[34px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[26px] px-2 [@media(max-height:540px)_and_(orientation:landscape)]:px-1.5 py-1 [@media(max-height:540px)_and_(orientation:landscape)]:py-0.5 rounded-lg text-[11px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[10px] font-bold cursor-pointer truncate ${
                         active
-                          ? 'bg-gradient-to-b from-[#d8ae64] to-[#b98c42] text-[#14100c] shadow'
-                          : 'text-[#d8cbb5] hover:text-[#fbf4e4]'
+                          ? 'bg-[#d8ae64] text-[#14100c] shadow'
+                          : 'text-[#d8cbb5] hover:text-[#fbf4e4] hover:bg-[#1b150f]'
                       }`}
                     >
                       {t.label}
@@ -1090,7 +1090,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
             </div>
 
             {/* 4. Scrollable Tab Body (iOS/Android smooth touch scroll + overscroll-contain) */}
-            <div className="p-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:p-1.5 flex-1 space-y-2 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-1.5">
+            <div className="p-2.5 pb-4 [@media(max-height:540px)_and_(orientation:landscape)]:p-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:pb-5 flex-1 space-y-2 [@media(max-height:540px)_and_(orientation:landscape)]:space-y-1.5">
               {activeTab === 'COUNCIL' && (
                 <>
                   {/* Aggressive Expansion (AE) & Coalition Risk Tracker (Visible in Portrait, Desktop & Landscape) */}

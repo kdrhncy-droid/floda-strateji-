@@ -8,6 +8,7 @@ import {
   canAddBuildingToProvinceSlot,
   computeNationConstructionCapacity,
   getBuildingLevelTechRequirement,
+  getEffectiveBuildingMaxLevel,
 } from '../../energyAndConstructionEngine';
 import { EmpireActionPatch } from '../empireActionTypes';
 
@@ -275,10 +276,11 @@ export function getSpecialtyOptionForResource(
 
 export function getSpecialtyTerritoryEligibility(
   territory: Territory,
-  option: SpecialtyProductionOption
+  option: SpecialtyProductionOption,
+  nation?: Pick<Nation, 'capitalInvestmentTier'> | null
 ): { eligible: boolean; reason: 'OK' | 'MAXED' | 'IN_PROGRESS'; currentLvl: number; maxLvl: number } {
   const bDef = BUILDINGS.find((b) => b.id === option.buildingBoost);
-  const maxLvl = bDef?.maxLevel ?? 5;
+  const maxLvl = getEffectiveBuildingMaxLevel(bDef || option.buildingBoost, nation);
   const currentLvl = territory.buildings?.[option.buildingBoost] || 0;
   const queue = territory.constructionQueue || [];
   const hasQueuedSame = queue.some((q) => q.building === option.buildingBoost);
@@ -356,7 +358,7 @@ export function investSpecialtyProductionDomain(params: {
   let capSkipCount = 0;
 
   for (const entry of candidateEntries) {
-    const check = getSpecialtyTerritoryEligibility(entry.territory, entry.option);
+    const check = getSpecialtyTerritoryEligibility(entry.territory, entry.option, p);
     if (!check.eligible) {
       if (check.reason === 'MAXED') maxedSkipCount += 1;
       else queuedSkipCount += 1;

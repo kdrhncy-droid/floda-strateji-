@@ -168,7 +168,7 @@ export const WarDeclarationModal: React.FC<WarDeclarationModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[65] flex items-center justify-center p-3 bg-black/80 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[65] flex items-center justify-center p-3 pt-[max(0.5rem,env(safe-area-inset-top,0px))] pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] pl-[max(0.625rem,env(safe-area-inset-left,0px))] pr-[max(0.625rem,env(safe-area-inset-right,0px))] bg-black/80 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <div
@@ -179,7 +179,7 @@ export const WarDeclarationModal: React.FC<WarDeclarationModalProps> = ({
         tabIndex={-1}
         data-testid="war-declaration-modal"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg max-h-[88dvh] flex flex-col rounded-2xl bg-[#14100c] border border-rose-500/60 shadow-2xl text-[#f3ead7] overflow-hidden"
+        className="w-full max-w-lg max-h-[calc(100dvh-1rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] flex flex-col rounded-2xl bg-[#14100c] border border-rose-500/60 shadow-2xl text-[#f3ead7] overflow-hidden"
       >
         {/* Header */}
         <div className="px-4 py-3 bg-gradient-to-r from-[#2c1215] via-[#1b1510] to-[#14100c] border-b border-rose-500/35 flex items-center justify-between gap-2 shrink-0">

@@ -16,6 +16,7 @@ import {
   canAddBuildingToProvinceSlot,
   computeNationConstructionCapacity,
   getBuildingLevelTechRequirement,
+  getEffectiveBuildingMaxLevel,
 } from './energyAndConstructionEngine';
 
 /** Press-and-hold duration (ms) on a construction card to build in all affordable cities. */
@@ -108,7 +109,8 @@ export function computeAffordableBatchPlan(params: {
         continue;
       }
       const currentLvl = t.buildings?.[buildingType] || 0;
-      if (currentLvl >= def.maxLevel) continue;
+      const effectiveMax = getEffectiveBuildingMaxLevel(def, playerNation);
+      if (currentLvl >= effectiveMax) continue;
       if ((t.constructionQueue || []).some((q) => q.building === buildingType)) continue;
       const reqLvlTech = getBuildingLevelTechRequirement(buildingType, currentLvl + 1);
       if (reqLvlTech && !(playerNation.unlockedTechs || []).includes(reqLvlTech)) continue;
@@ -136,7 +138,7 @@ export function computeAffordableBatchPlan(params: {
   } else if (kind === 'SPECIALTY' && specialtyOption) {
     for (const t of sortedOwned) {
       if (t.resource !== specialtyOption.resource) continue;
-      const elig = getSpecialtyTerritoryEligibility(t, specialtyOption);
+      const elig = getSpecialtyTerritoryEligibility(t, specialtyOption, playerNation);
       if (!elig.eligible) continue;
       const nextLvl = Math.min(elig.maxLvl, elig.currentLvl + 1);
       const reqLvlTech = getBuildingLevelTechRequirement(specialtyOption.buildingBoost, nextLvl);

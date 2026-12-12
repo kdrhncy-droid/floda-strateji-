@@ -118,7 +118,7 @@ export const LiveMapPeaceDock: React.FC<LiveMapPeaceDockProps> = ({
   return (
     <div
       data-testid="live-map-peace-dock"
-      className="pointer-events-none fixed inset-0 z-50 flex items-stretch justify-start p-2 sm:p-3 [@media(max-height:540px)_and_(orientation:landscape)]:p-1.5"
+      className="pointer-events-none fixed inset-0 z-50 flex items-stretch justify-start p-2 sm:p-3 [@media(max-height:540px)_and_(orientation:landscape)]:p-1.5 pt-[max(0.5rem,env(safe-area-inset-top,0px))] pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] pl-[max(0.5rem,env(safe-area-inset-left,0px))] pr-[max(0.5rem,env(safe-area-inset-right,0px))]"
     >
       <aside
         role="dialog"

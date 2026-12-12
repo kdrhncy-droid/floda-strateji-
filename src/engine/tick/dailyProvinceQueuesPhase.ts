@@ -7,6 +7,7 @@ import { addUnitCompositions } from '../core/unitHelpers';
 import { advanceDailyExplorationAndColonization } from '../colonizationEngine';
 import { computeCivilianConstructionSpeedMult } from '../industrialEquipmentEngine';
 import { computeNationFocusModifiers } from '../nationalFocusEngine';
+import { getEffectiveBuildingMaxLevel } from '../energyAndConstructionEngine';
 import type { UnitComposition } from '../../types/game';
 import type { TickContext } from './tickContext';
 
@@ -168,7 +169,10 @@ export function runDailyProvinceQueuesPhase(ctx: TickContext): void {
       const nextDays = Number((activeItem.progressDays + civSpeedMult).toFixed(2));
       if (nextDays >= activeItem.totalDays) {
         const bDef = BUILDINGS.find((b) => b.id === activeItem.building);
-        const maxLvl = bDef?.maxLevel ?? 5;
+        const maxLvl = getEffectiveBuildingMaxLevel(
+          bDef || activeItem.building,
+          ownerNation
+        );
         const cappedLevel = Math.min(maxLvl, activeItem.targetLevel);
         nextBuildings = {
           ...nextBuildings,

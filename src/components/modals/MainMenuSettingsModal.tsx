@@ -26,7 +26,7 @@ export const MainMenuSettingsModal: React.FC<MainMenuSettingsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-center justify-center p-2.5 sm:p-5 [@media(max-height:540px)_and_(orientation:landscape)]:p-1.5 bg-black/75 backdrop-blur-sm"
+      className="fixed inset-0 z-[80] flex items-center justify-center p-2.5 sm:p-5 [@media(max-height:540px)_and_(orientation:landscape)]:p-1.5 pt-[max(0.5rem,env(safe-area-inset-top,0px))] pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] pl-[max(0.625rem,env(safe-area-inset-left,0px))] pr-[max(0.625rem,env(safe-area-inset-right,0px))] bg-black/75 backdrop-blur-sm"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           sound.playClick();
@@ -41,7 +41,7 @@ export const MainMenuSettingsModal: React.FC<MainMenuSettingsModalProps> = ({
         aria-labelledby="main-settings-title"
         tabIndex={-1}
         data-testid="main-settings-modal"
-        className="w-full max-w-3xl [@media(max-height:540px)_and_(orientation:landscape)]:max-w-4xl h-[min(86dvh,680px)] [@media(max-height:540px)_and_(orientation:landscape)]:h-[95dvh] flex flex-col rounded-2xl bg-[#191612] border border-[#c89d54]/45 shadow-2xl overflow-hidden text-[#f0e6d2]"
+        className="w-full max-w-3xl [@media(max-height:540px)_and_(orientation:landscape)]:max-w-4xl h-[min(86dvh,680px)] [@media(max-height:540px)_and_(orientation:landscape)]:h-[calc(100dvh-1rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] flex flex-col rounded-2xl bg-[#191612] border border-[#c89d54]/45 shadow-2xl overflow-hidden text-[#f0e6d2]"
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 [@media(max-height:540px)_and_(orientation:landscape)]:px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1.5 bg-[#13110e] border-b border-[#c89d54]/30 shrink-0">

@@ -4,11 +4,12 @@ export type ExtendedTechAdvantageId =
   | 'ENERGY_GRID_MASTERY'
   | 'ARMY_LOGISTICS_UPKEEP'
   | 'CONSTRUCTION_CAPACITY'
-  | 'RESEARCH_ACCELERATION';
+  | 'RESEARCH_ACCELERATION'
+  | 'MAX_CONSTRUCTION_OFFICE_LEVEL';
 
 /**
- * 4 additional Civilization Advantages (1 per category: Economy, Military, Administration, Science)
- * expanding the Tech Advantage Points system from 13 -> 17 meaningful strategic upgrades.
+ * 5 additional Civilization Advantages (Economy, Military, Administration, Science)
+ * expanding the Tech Advantage Points system to 18 strategic upgrades.
  */
 export const EXTENDED_TECH_ADVANTAGES: TechAdvantageDefinition[] = [
   {
@@ -45,6 +46,17 @@ export const EXTENDED_TECH_ADVANTAGES: TechAdvantageDefinition[] = [
     iconKey: 'hammer',
   },
   {
+    id: 'MAX_CONSTRUCTION_OFFICE_LEVEL',
+    name: 'Azami Şantiye Teşkilatı Seviyesi',
+    shortLabel: 'Maks. Şantiye',
+    category: 'ADMINISTRATION',
+    maxTier: 5,
+    perTierSummary: '+2 Maks. Şantiye Teşkilatı Seviyesi',
+    description:
+      'Konseydeki Şantiye Teşkilatı kalıcı yatırımının ulaşabileceği azami kademeyi (10 -> 20) kalıcı olarak yükseltir ve her kademede eşzamanlı şantiye kazandırır.',
+    iconKey: 'hammer',
+  },
+  {
     id: 'RESEARCH_ACCELERATION',
     name: 'Bilimsel Atılım & Miras Hızı',
     shortLabel: 'Bilim Hızı',
@@ -63,6 +75,7 @@ export interface ExtendedTechAdvantageBonuses {
   armyUpkeepMult: number;
   recruitCostMult: number;
   bonusConstructionSites: number;
+  maxConstructionOfficeLevelBonus: number;
   adminGovernanceMult: number;
   researchSpeedMult: number;
   monthlyLegacyBonus: number;
@@ -85,6 +98,7 @@ export function computeExtendedTechAdvantageBonuses(
   const energyTier = readAdvTier(nation, 'ENERGY_GRID_MASTERY', 5);
   const upkeepTier = readAdvTier(nation, 'ARMY_LOGISTICS_UPKEEP', 5);
   const sitesTier = readAdvTier(nation, 'CONSTRUCTION_CAPACITY', 5);
+  const officeMaxTier = readAdvTier(nation, 'MAX_CONSTRUCTION_OFFICE_LEVEL', 5);
   const researchTier = readAdvTier(nation, 'RESEARCH_ACCELERATION', 5);
 
   return {
@@ -93,10 +107,11 @@ export function computeExtendedTechAdvantageBonuses(
     armyUpkeepMult: Number(Math.max(0.7, 1 - upkeepTier * 0.05).toFixed(3)),
     recruitCostMult: Number(Math.max(0.75, 1 - upkeepTier * 0.04).toFixed(3)),
     bonusConstructionSites: sitesTier,
+    maxConstructionOfficeLevelBonus: officeMaxTier * 2,
     adminGovernanceMult: Number(Math.max(0.84, 1 - sitesTier * 0.04).toFixed(3)),
     researchSpeedMult: Number((1 + researchTier * 0.05).toFixed(3)),
     monthlyLegacyBonus: Number((researchTier * 0.4).toFixed(2)),
-    extendedSpentTiers: energyTier + upkeepTier + sitesTier + researchTier,
+    extendedSpentTiers: energyTier + upkeepTier + sitesTier + officeMaxTier + researchTier,
   };
 }
 
@@ -108,11 +123,13 @@ export const AI_EXTENDED_ADVANTAGE_WEIGHTS: Record<
     ARMY_LOGISTICS_UPKEEP: 92,
     ENERGY_GRID_MASTERY: 62,
     CONSTRUCTION_CAPACITY: 58,
+    MAX_CONSTRUCTION_OFFICE_LEVEL: 48,
     RESEARCH_ACCELERATION: 66,
   },
   MERCHANT: {
     ENERGY_GRID_MASTERY: 86,
     CONSTRUCTION_CAPACITY: 84,
+    MAX_CONSTRUCTION_OFFICE_LEVEL: 64,
     RESEARCH_ACCELERATION: 82,
     ARMY_LOGISTICS_UPKEEP: 56,
   },
@@ -120,6 +137,7 @@ export const AI_EXTENDED_ADVANTAGE_WEIGHTS: Record<
     ENERGY_GRID_MASTERY: 82,
     ARMY_LOGISTICS_UPKEEP: 80,
     CONSTRUCTION_CAPACITY: 74,
+    MAX_CONSTRUCTION_OFFICE_LEVEL: 56,
     RESEARCH_ACCELERATION: 72,
   },
   REVANCHIST: {
@@ -127,5 +145,6 @@ export const AI_EXTENDED_ADVANTAGE_WEIGHTS: Record<
     RESEARCH_ACCELERATION: 68,
     ENERGY_GRID_MASTERY: 60,
     CONSTRUCTION_CAPACITY: 56,
+    MAX_CONSTRUCTION_OFFICE_LEVEL: 46,
   },
 };

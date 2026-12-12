@@ -111,7 +111,7 @@ export const VersionAndRoadmapModal: React.FC<VersionAndRoadmapModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-center justify-center p-2.5 sm:p-5 [@media(max-height:540px)_and_(orientation:landscape)]:p-2 bg-black/80 backdrop-blur-sm"
+      className="fixed inset-0 z-[80] flex items-center justify-center p-2.5 sm:p-5 [@media(max-height:540px)_and_(orientation:landscape)]:p-2 pt-[max(0.5rem,env(safe-area-inset-top,0px))] pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] pl-[max(0.625rem,env(safe-area-inset-left,0px))] pr-[max(0.625rem,env(safe-area-inset-right,0px))] bg-black/80 backdrop-blur-sm"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -123,7 +123,7 @@ export const VersionAndRoadmapModal: React.FC<VersionAndRoadmapModalProps> = ({
         aria-labelledby="version-roadmap-title"
         tabIndex={-1}
         data-testid="version-roadmap-modal"
-        className="w-full max-w-2xl [@media(max-height:540px)_and_(orientation:landscape)]:max-w-4xl max-h-[90dvh] [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[94dvh] flex flex-col rounded-2xl bg-[#14100c] border border-[#caa15a]/50 shadow-2xl text-[#f3ead7] overflow-hidden"
+        className="w-full max-w-2xl [@media(max-height:540px)_and_(orientation:landscape)]:max-w-4xl max-h-[calc(100dvh-1rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] [@media(max-height:540px)_and_(orientation:landscape)]:max-h-[calc(100dvh-1rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] flex flex-col rounded-2xl bg-[#14100c] border border-[#caa15a]/50 shadow-2xl text-[#f3ead7] overflow-hidden"
       >
         {/* Top Header */}
         <div className="px-4 py-3.5 sm:px-5 sm:py-4 [@media(max-height:540px)_and_(orientation:landscape)]:px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-2 border-b border-[#caa15a]/30 bg-[#1b1510] flex items-center justify-between gap-3 shrink-0">

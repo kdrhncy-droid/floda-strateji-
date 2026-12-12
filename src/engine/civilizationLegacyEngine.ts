@@ -932,22 +932,20 @@ export type NationalInvestmentKind =
 
 /**
  * Computes the dynamic maximum tier for a permanent national investment.
- * Base cap is 10 (5 for Construction Office); unlocking the corresponding Technology Advantage (+2 per tier, up to 5 tiers)
- * raises the maximum cap up to 20 for Capital, Military Academy, Logistics, and Justice Palace.
+ * Base cap is 10; unlocking the corresponding Technology Advantage (+2 per tier, up to 5 tiers)
+ * raises the maximum cap up to 20 for Capital, Military Academy, Logistics, Justice Palace, and Construction Office.
  */
 export function getNationInvestmentMaxTier(
   nation: Pick<Nation, 'techAdvantages'> | null | undefined,
   kind: NationalInvestmentKind
 ): number {
-  if (kind === 'construction') {
-    return 5;
-  }
   const adv = nation?.techAdvantages;
   let advTier = 0;
   if (kind === 'capital') advTier = adv?.MAX_CAPITAL_LEVEL ?? 0;
   else if (kind === 'military') advTier = adv?.MAX_MILITARY_ACADEMY_LEVEL ?? 0;
   else if (kind === 'logistics') advTier = adv?.MAX_LOGISTICS_LEVEL ?? 0;
   else if (kind === 'justice') advTier = adv?.MAX_JUSTICE_PALACE_LEVEL ?? 0;
+  else if (kind === 'construction') advTier = adv?.MAX_CONSTRUCTION_OFFICE_LEVEL ?? 0;
   const clampedAdv = Math.max(
     0,
     Math.min(5, Math.floor(Number.isFinite(advTier) ? advTier : 0))

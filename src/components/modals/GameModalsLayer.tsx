@@ -1,4 +1,5 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense } from 'react';
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
 import { GameStoreState } from '../../store/storeTypes';
 import {
   ActiveBattle,
@@ -46,17 +47,17 @@ import { WorldRankingsModal } from './WorldRankingsModal';
 import { AoH3CouncilModal } from './AoH3CouncilModal';
 import { NationalFocusTreeModal } from './NationalFocusTreeModal';
 
-const CampaignOutcomeModal = lazy(() =>
+const CampaignOutcomeModal = lazyWithRetry(() =>
   import('./CampaignOutcomeModal').then((m) => ({
     default: m.CampaignOutcomeModal,
   }))
 );
-const SuccessionModal = lazy(() =>
+const SuccessionModal = lazyWithRetry(() =>
   import('./SuccessionModal').then((m) => ({
     default: m.SuccessionModal,
   }))
 );
-const TimelapseArchiveModal = lazy(() =>
+const TimelapseArchiveModal = lazyWithRetry(() =>
   import('./TimelapseArchiveModal').then((m) => ({
     default: m.TimelapseArchiveModal,
   }))

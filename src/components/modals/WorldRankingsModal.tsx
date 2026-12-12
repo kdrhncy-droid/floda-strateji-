@@ -69,7 +69,7 @@ export const WorldRankingsModal: React.FC<WorldRankingsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[58] bg-black/75 backdrop-blur-[2px] flex items-center justify-center p-2 sm:p-4"
+      className="fixed inset-0 z-[58] bg-black/75 backdrop-blur-[2px] flex items-center justify-center p-2 sm:p-4 pt-[max(0.5rem,env(safe-area-inset-top,0px))] pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] pl-[max(0.5rem,env(safe-area-inset-left,0px))] pr-[max(0.5rem,env(safe-area-inset-right,0px))]"
       onClick={() => {
         sound.playClick();
         onClose();
@@ -81,7 +81,7 @@ export const WorldRankingsModal: React.FC<WorldRankingsModalProps> = ({
         aria-label={getScenarioRankingsTitle(gameMode)}
         data-testid="world-rankings-modal"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-4xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] bg-[#14100c] border border-[#caa15a]/55 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[#f3ead7]"
+        className="w-full max-w-4xl max-h-[calc(100dvh-1.5rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] sm:max-h-[calc(100dvh-3rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] bg-[#14100c] border border-[#caa15a]/55 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[#f3ead7]"
       >
         <div className="px-4 py-3 bg-[#100d09] border-b border-[#caa15a]/30 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">

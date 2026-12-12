@@ -458,7 +458,7 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
     <>
       <div
         data-landscape-layout={landscapeLayout}
-        className={`fixed inset-0 z-50 flex overscroll-contain p-2 sm:p-4 [@media(max-height:520px)]:p-1.5 ${
+        className={`fixed inset-0 z-50 flex overscroll-contain p-2 sm:p-4 [@media(max-height:520px)]:p-1.5 pt-[max(0.5rem,env(safe-area-inset-top,0px))] pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] pl-[max(0.5rem,env(safe-area-inset-left,0px))] pr-[max(0.5rem,env(safe-area-inset-right,0px))] ${
           isHalfLandscape
             ? 'items-center justify-center landscape:items-stretch landscape:justify-start bg-black/80 landscape:bg-black/30'
             : 'items-center justify-center bg-black/80'
@@ -480,10 +480,10 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
           aria-labelledby="nation-diplomacy-modal-title"
           tabIndex={-1}
           data-testid="nation-diplomacy-dialog"
-          className={`w-full max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] [@media(max-height:520px)]:max-h-[calc(100dvh-0.75rem)] [@media(max-height:520px)]:h-[calc(100dvh-0.75rem)] bg-[#17130f] border border-[#c89d54]/50 rounded-2xl shadow-2xl flex flex-col [@media(max-height:520px)]:flex-row overflow-hidden text-[#f0e6d2] ${
+          className={`w-full max-h-[calc(100dvh-1rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] sm:max-h-[calc(100dvh-2rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] [@media(max-height:520px)]:max-h-[calc(100dvh-0.75rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] [@media(max-height:520px)]:h-[calc(100dvh-0.75rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] bg-[#17130f] border border-[#c89d54]/50 rounded-2xl shadow-2xl flex flex-col [@media(max-height:520px)]:flex-row overflow-hidden text-[#f0e6d2] ${
             isHalfLandscape
-              ? 'max-w-4xl landscape:w-[min(60vw,640px)] landscape:max-w-none landscape:h-[calc(100dvh-1rem)] [@media(max-height:520px)]:w-[min(64vw,600px)]'
-              : 'max-w-4xl landscape:max-w-[96vw] landscape:h-[calc(100dvh-1rem)]'
+              ? 'max-w-4xl landscape:w-[min(60vw,640px)] landscape:max-w-none landscape:h-[calc(100dvh-1rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] [@media(max-height:520px)]:w-[min(64vw,600px)]'
+              : 'max-w-4xl landscape:max-w-[calc(100vw-1rem-env(safe-area-inset-left,0px)-env(safe-area-inset-right,0px))] landscape:h-[calc(100dvh-1rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))]'
           }`}
         >
           {/* Header (Top bar on portrait/desktop, compact Left Navigation Rail on landscape phones) */}
