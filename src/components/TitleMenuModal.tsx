@@ -49,6 +49,9 @@ import { SaveManagerModal } from './modals/SaveManagerModal';
 import { StrategyTipsModal } from './modals/StrategyTipsModal';
 import { MainMenuSettingsModal } from './modals/MainMenuSettingsModal';
 import { TimelapseArchiveModal } from './modals/TimelapseArchiveModal';
+import { ModernTitleMenuHome } from './modals/ModernTitleMenuHome';
+import { MODERN_UI_PROFILE_ID } from '../data/modProfiles';
+import { useModProfiles } from '../hooks/useModProfiles';
 
 import menuLandscapeArt from '../assets/images/floda_menu_landscape_1795461163428.jpg';
 import menuPortraitArt from '../assets/images/floda_menu_portrait_1795461162475.jpg';
@@ -101,6 +104,8 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
   onOpenMultiplayer,
 }) => {
   const { t, intlLocale } = useTranslation(settings.language);
+  const { activeProfile } = useModProfiles();
+  const isModernOverhaulActive = activeProfile.id === MODERN_UI_PROFILE_ID;
   const sandboxEnabled = useGameStore((s) => s.sandboxEnabled);
   const isSpectatorMode = useGameStore((s) => s.isSpectatorMode);
   const [menuView, setMenuView] = useState<TitleMenuView>('HOME');
@@ -202,10 +207,23 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
           : 'bg-[#110f0d] overflow-hidden'
       }`}
     >
-      {/* ====================================================================
-          STAGE 1: AGE OF HISTORY 3 INSPIRED DUAL-ORIENTATION MAIN MENU
-         ==================================================================== */}
-      {menuView === 'HOME' && (
+      {/* STAGE 1: MAIN MENU (Modern Overhaul Mod vs FLODA Original) */}
+      {menuView === 'HOME' && isModernOverhaulActive && (
+        <ModernTitleMenuHome
+          t={t} backdropBroken={backdropBroken} onBackdropError={() => setBackdropBroken(true)}
+          menuLandscapeArt={menuLandscapeArt} menuPortraitArt={menuPortraitArt} warRoomArt={warRoomArt}
+          hasSavedGame={hasSavedGame} mostRecentSaveMeta={mostRecentSaveMeta} activeNation={activeNation}
+          activeScenarioName={activeScenarioDef.name} activeScenarioSubtitle={activeScenarioDef.subtitle}
+          onLoadSavedGame={onLoadSavedGame} onOpenNewGame={() => setMenuView('SCENARIO_SELECT')}
+          onOpenMultiplayer={onOpenMultiplayer} onOpenSaveManager={() => setShowSaveManager(true)}
+          onOpenMapPicker={() => setMenuView('MAP_PICKER')} onOpenTimelapse={() => setShowTimelapseArchive(true)}
+          onOpenSettings={() => setShowSettingsModal(true)} onOpenTips={() => setShowTipsModal(true)}
+          onOpenMods={() => setMenuView('MODS')} onOpenFeedback={() => setShowFeedbackModal(true)}
+          onOpenVersionInfo={() => setShowVersionModal(true)}
+        />
+      )}
+
+      {menuView === 'HOME' && !isModernOverhaulActive && (
         <div
           data-testid="aoh3-home-menu"
           className="relative flex-1 w-full h-full overflow-hidden flex flex-col landscape:flex-row landscape:items-stretch portrait:justify-between"

@@ -35,6 +35,10 @@ import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import { cleanNationName } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
 import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
+import {
+  isDiplomaticIncidentStillActive, isEnemyWarJustificationStillActive,
+  isNavalBlockadeAlertStillActive, isSupplyOverflowAlertStillActive, lookupPairRelation,
+} from './parchmentAlertResolution';
 
 export type ParchmentAlertCategory =
   | 'URGENT'
@@ -158,7 +162,7 @@ export function buildImperialParchmentAlerts(
     });
   }
 
-  if (activeNavalBlockadeAlert) {
+  if (activeNavalBlockadeAlert && isNavalBlockadeAlertStillActive(activeNavalBlockadeAlert, playerNationId, nations, territories, wars)) {
     items.push({
       id: `naval-blockade:${activeNavalBlockadeAlert.id}`,
       category: 'URGENT',
@@ -201,7 +205,7 @@ export function buildImperialParchmentAlerts(
     });
   }
 
-  if (activeSupplyOverflowAlert) {
+  if (activeSupplyOverflowAlert && isSupplyOverflowAlertStillActive(activeSupplyOverflowAlert, playerNationId, territories)) {
     const recommended =
       activeSupplyOverflowAlert.upgradeOptions.find((o) => o.recommended) ||
       activeSupplyOverflowAlert.upgradeOptions[0];
@@ -230,7 +234,8 @@ export function buildImperialParchmentAlerts(
   const seenEnemyAttackerIds = new Set<string>();
   if (
     activeEnemyWarJustificationAlert &&
-    tick - activeEnemyWarJustificationAlert.startedTick <= 23
+    tick - activeEnemyWarJustificationAlert.startedTick <= 23 &&
+    isEnemyWarJustificationStillActive(activeEnemyWarJustificationAlert.attackerNationId, playerNationId, tick, nations, relations, wars)
   ) {
     seenEnemyAttackerIds.add(activeEnemyWarJustificationAlert.attackerNationId);
     const remainingDays = Math.max(
@@ -252,8 +257,8 @@ export function buildImperialParchmentAlerts(
   }
 
   for (const just of enemyJustifications) {
-    if (seenEnemyAttackerIds.has(just.attackerId)) continue;
-    if (tick - just.startedTick > 23) continue;
+    if (seenEnemyAttackerIds.has(just.attackerId) || tick - just.startedTick > 23) continue;
+    if (!isEnemyWarJustificationStillActive(just.attackerId, playerNationId, tick, nations, relations, wars)) continue;
     seenEnemyAttackerIds.add(just.attackerId);
     const attacker = nations[just.attackerId];
     if (!attacker) continue;
@@ -318,8 +323,8 @@ export function buildImperialParchmentAlerts(
     seenIncidents.add(key);
     const dismissedAt = dismissedIncidents[key];
     if (dismissedAt !== undefined && event.tick <= dismissedAt + 60) continue;
-    const relKeyA = playerNationId < actor.id ? `${playerNationId}_${actor.id}` : `${actor.id}_${playerNationId}`;
-    const rel = relations[relKeyA] || relations[`${playerNationId}_${actor.id}`] || relations[`${actor.id}_${playerNationId}`];
+    if (!isDiplomaticIncidentStillActive(actor.id, playerNationId, relations, wars)) continue;
+    const rel = lookupPairRelation(relations, playerNationId, actor.id);
     const deltaText = typeof incident.relationDelta === 'number'
       ? `Son olay: ${incident.relationDelta > 0 ? '+' : ''}${incident.relationDelta} ilişki. `
       : '';
@@ -364,7 +369,7 @@ export function buildImperialParchmentAlerts(
   if (postPeaceAssimilationPrompt) {
     const pendingCount = postPeaceAssimilationPrompt.territoryIds.filter((id) => {
       const t = territories[id];
-      return t && t.ownerId === playerNationId && (t.assimilation ?? 100) < 100;
+      return t && t.ownerId === playerNationId && !t.isAssimilating && (t.assimilation ?? 100) < 100;
     }).length;
     if (pendingCount > 0) {
       items.push({
@@ -549,7 +554,7 @@ export function buildImperialParchmentAlerts(
     1200,
     Math.round(Math.max(0, playerEconomy.netDailyGold) * 20)
   );
-  if (treasury >= surplusThreshold && activePlayerBuilds < 2) {
+  if (treasury >= surplusThreshold && activePlayerBuilds === 0) {
     items.push({
       id: 'treasury-development', category: 'OPPORTUNITIES', kind: 'TREASURY_DEVELOPMENT',
       title: 'Hazine Fazlası · İnşaat & Geliştirme',
@@ -560,10 +565,11 @@ export function buildImperialParchmentAlerts(
 
   for (const event of newsEvents) {
     const bc = event.buildingCompletion;
-    if (!bc || bc.nationId !== playerNationId || event.tick > tick || tick - event.tick > 45) continue;
+    if (!bc || bc.nationId !== playerNationId || event.tick > tick || tick - event.tick > 15) continue;
     const dismissKey = `BUILDING:${event.id}`;
     if (dismissedIncidents[dismissKey] !== undefined) continue;
     const terr = territories[bc.territoryId];
+    if (terr && terr.ownerId === playerNationId && (terr.constructionQueue?.length ?? 0) > 0) continue;
     items.push({
       id: `building:${dismissKey}`, category: 'OPPORTUNITIES', kind: 'BUILDING_COMPLETED',
       title: `${terr ? cleanNationName(terr.name) : bc.territoryId} · ${bc.facilityLabel} Tamamlandı`,

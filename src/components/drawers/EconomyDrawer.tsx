@@ -21,6 +21,9 @@ import {
   ResourceIllustratedBadge,
 } from "../illustrations/AoH3Illustrations";
 import { AoH3PaintedEmblem } from "../common/AoH3PaintedEmblem";
+import { MODERN_UI_PROFILE_ID } from "../../data/modProfiles";
+import { useModProfiles } from "../../hooks/useModProfiles";
+import { ModernEconomyBoosterCard } from "./economy/ModernEconomyBoosterCard";
 
 type EconomyTab = "BUDGET" | "RESOURCES" | "CITIES";
 
@@ -49,6 +52,7 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
   onRetaliateStraitBlock,
   gameMode = "EMPIRES_1440",
 }) => {
+  const { activeProfile } = useModProfiles();
   const [activeTab, setActiveTab] = useState<EconomyTab>("BUDGET");
   const is1440 =
     gameMode === "EMPIRES_1440" ||
@@ -229,6 +233,9 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
       {/* TAB 1: BÜTÇE & HAZİNE (Pure Fiscal Balance, Monetary Policy & Economic Investment) */}
       {activeTab === "BUDGET" && (
         <div className="space-y-3">
+          {activeProfile.id === MODERN_UI_PROFILE_ID && (
+            <ModernEconomyBoosterCard playerNation={playerNation} playerEconomy={playerEconomy} />
+          )}
           {/* Income & Expense Breakdown */}
           <div className="bg-[#14100c] border border-[#caa15a]/35 rounded-xl p-3 space-y-2">
             <h3 className="text-xs font-display font-bold text-[#f3ead7] flex items-center gap-2">

@@ -478,28 +478,6 @@ export function computeSmartCoreLoopAlerts(params: {
     }
   }
 
-  // 5. Top-5 Rival Power Bloc notice (late-game tension when at peace)
-  if (
-    alerts.length < 2 &&
-    coalition?.topRivalBlocLeader &&
-    !playerInWar &&
-    !isDismissed(`rival-bloc-${coalition.topRivalBlocLeader.nationId}`)
-  ) {
-    const r = coalition.topRivalBlocLeader;
-    alerts.push({
-      id: `rival-bloc-${r.nationId}`,
-      kind: 'RIVAL_BLOC',
-      severity: 'amber',
-      title: `Rakip Güç: ${r.name} (#${r.worldRank})`,
-      detail:
-        r.allyCount > 0
-          ? `${r.allyCount} müttefikle denge bloğu kuruyor`
-          : 'Sana karşı güç dengesi oluşturuyor',
-      actionLabel: 'İncele',
-      nationId: r.nationId,
-    });
-  }
-
   // Strictly cap to 2 compact actionable chips so HUD stays clean & uncluttered
   return alerts.slice(0, 2);
 }

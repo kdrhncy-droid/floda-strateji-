@@ -14,21 +14,21 @@ import {
 } from '../types/game';
 import { AI_ARMY_SOFT_TARGET, countAiLandArmies } from './ai/armyConsolidation';
 import {
-  canCrossBySeaWithoutViolatingNeutralLand,
   findArmyRouteAStar,
-  sphericalDegDist
+  sphericalDegDist,
 } from './pathfindingEngine';
 import { evaluatePlayerNavalAiCommander } from './playerNavalAiCommander';
 import { scaleUnitComposition, subtractUnitComposition, computeTerrainDefenseMultiplier } from './ai/playerCommanderCombatHelpers';
 import { isAtWar } from './simulationEngine';
 import { checkStraitMilitaryBlockade, STRATEGIC_STRAITS } from './straitsAndTradeEngine';
-import { isTerritoryCoastal } from './worldBuilder';
 import {
   consolidatePlayerCommanderRemnants,
   evaluatePeacetimePlayerConsolidation,
   isLockedRecoveringStack,
 } from './ai/playerCommanderConsolidation';
 import { runPlayerCommanderAmphibious } from './ai/playerCommanderAmphibious';
+import { runPlayerCommanderRebelSuppression } from './ai/playerCommanderRebels';
+import { runPlayerCommanderReserveAdvance } from './ai/playerCommanderReserves';
 
 export const MIN_AI_MARCH_TROOPS = 300;
 
@@ -570,248 +570,27 @@ export function evaluatePlayerAiCommander(
   }
 
   // =========================================================================
-  // PRIORITY 1b (Ülkesiz/Barışsız İsyan Bastırma): Always crush rebel-held HOME provinces —
-  // runs in BOTH peacetime and wartime via adjacent, pincer, multi-hop inland A*, or amphibious assault.
+  // PRIORITY 1b (Ülkesiz/Barışsız İsyan Bastırma): Always crush rebel-held HOME provinces
   // =========================================================================
-  if (hasRebelProvinces && newMovements.length < stanceProfile.maxTotalMoves) {
-    const sortedRebels = [...rebelHeldPlayerProvinces].sort(
-      (a, b) => (a.garrison || 0) - (b.garrison || 0)
-    );
-    for (const rebelTerr of sortedRebels) {
-      if (newMovements.length >= stanceProfile.maxTotalMoves) break;
-      const rebelId = rebelTerr.id;
-      const currentIncoming = incomingPlayerTroopsByTarget[rebelId] || 0;
-
-      // Skip if our suppression siege is already wrapping up an empty garrison
-      if (
-        rebelTerr.siege?.attackerId === playerNationId &&
-        rebelTerr.garrison <= 350 &&
-        rebelTerr.siege.attackerTroops >= 600
-      ) {
-        continue;
-      }
-      // Skip if we are already fighting an advantageous battle against the rebels
-      const activeRebelBattle = battleMap.get(rebelId);
-      if (
-        activeRebelBattle &&
-        activeRebelBattle.attackerId === playerNationId &&
-        activeRebelBattle.attackerTroops + currentIncoming >=
-          Math.max(1200, activeRebelBattle.defenderTroops * 1.15)
-      ) {
-        continue;
-      }
-
-      // Rebels fight at 0.72 quality vs regular troops; ensure decisive edge
-      const rebelEffDef =
-        Math.max(400, rebelTerr.garrison) *
-        computeTerrainDefenseMultiplier(rebelTerr) *
-        0.78;
-      const desiredTotal = Math.max(2000, Math.round(rebelEffDef * 1.2));
-      if (currentIncoming >= desiredTotal) {
-        continue;
-      }
-
-      // 1b-A: Check adjacent non-rebel player provinces first (single decisive strike or coordinated pincer)
-      const adjDonors = rebelTerr.neighbors
-        .map((nId) => workingTerritories[nId])
-        .filter((src): src is Territory => {
-          if (
-            !src ||
-            src.ownerId !== playerNationId ||
-            src.rebelHeld ||
-            busyOriginIds.has(src.id) ||
-            src.siege ||
-            battleMap.has(src.id)
-          ) {
-            return false;
-          }
-          const straitCheck = checkStraitMilitaryBlockade({
-            fromId: src.id,
-            toId: rebelId,
-            moverNationId: playerNationId,
-            territories: workingTerritories,
-            wars,
-          });
-          return !straitCheck.blocked;
-        })
-        .map((src) => ({
-          terr: src,
-          sendable: Math.floor(src.garrison - getReserveForProvince(src, rebelId)),
-        }))
-        .filter((d) => d.sendable >= Math.max(500, stanceProfile.minSendable))
-        .sort((a, b) => b.sendable - a.sendable);
-
-      const bestSingleAdj = adjDonors[0];
-      if (
-        bestSingleAdj &&
-        bestSingleAdj.sendable + currentIncoming >= Math.max(1200, Math.round(rebelEffDef * 1.05))
-      ) {
-        dispatchMovement({
-          fromId: bestSingleAdj.terr.id,
-          toId: rebelId,
-          troops: bestSingleAdj.sendable,
-          hops: [rebelId],
-          isAttack: true,
-        });
-        summaryLabels.push(`${rebelTerr.name} isyan bastırma`);
-        continue;
-      }
-
-      const adjCombined = adjDonors.reduce((sum, d) => sum + d.sendable, 0);
-      if (
-        adjDonors.length >= 2 &&
-        adjCombined + currentIncoming >= Math.max(1200, Math.round(rebelEffDef * 1.0))
-      ) {
-        let dispatched = 0;
-        for (const donor of adjDonors) {
-          if (newMovements.length >= stanceProfile.maxTotalMoves) break;
-          if ((incomingPlayerTroopsByTarget[rebelId] || 0) >= desiredTotal) break;
-          dispatchMovement({
-            fromId: donor.terr.id,
-            toId: rebelId,
-            troops: donor.sendable,
-            hops: [rebelId],
-            isAttack: true,
-          });
-          dispatched++;
-        }
-        if (dispatched > 0) {
-          summaryLabels.push(`${rebelTerr.name} kıskaçla isyan bastırma`);
-          continue;
-        }
-      }
-
-      // 1b-B: Multi-hop inland reinforcement via A* from nearest idle non-rebel player armies
-      const inlandDonors = playerTerrIds
-        .filter((id) => id !== rebelId)
-        .map((id) => workingTerritories[id])
-        .filter((src): src is Territory => {
-          if (
-            !src ||
-            src.rebelHeld ||
-            busyOriginIds.has(src.id) ||
-            src.siege ||
-            battleMap.has(src.id)
-          ) {
-            return false;
-          }
-          return (
-            Math.floor(src.garrison - getReserveForProvince(src)) >=
-            Math.max(500, stanceProfile.minSendable)
-          );
-        })
-        .map((src) => ({
-          terr: src,
-          sendable: Math.floor(src.garrison - getReserveForProvince(src)),
-          dist: sphericalDegDist(src.centroid, rebelTerr.centroid),
-        }))
-        .sort((a, b) => a.dist - b.dist || b.sendable - a.sendable);
-
-      const reachableInland: Array<{
-        terr: Territory;
-        sendable: number;
-        hops: string[];
-      }> = [];
-      let reachablePoolTroops = incomingPlayerTroopsByTarget[rebelId] || 0;
-      const minRequiredPool = Math.max(1200, Math.round(rebelEffDef * 1.0));
-
-      for (const d of inlandDonors.slice(0, 8)) {
-        const route = findArmyRouteAStar({
-          fromId: d.terr.id,
-          toId: rebelId,
-          moverNationId: playerNationId,
-          territories: workingTerritories,
-          nations,
-          relations,
-          wars,
-          navalFleets,
-          allowTargetWarDeclaration: false,
-        });
-        if (!route.reachable || route.hops.length === 0) continue;
-        reachableInland.push({
-          terr: d.terr,
-          sendable: d.sendable,
-          hops: route.hops,
-        });
-        reachablePoolTroops += d.sendable;
-        if (d.sendable >= minRequiredPool || reachablePoolTroops >= desiredTotal) {
-          break;
-        }
-      }
-
-      if (reachableInland.length > 0 && reachablePoolTroops >= minRequiredPool) {
-        let dispatched = 0;
-        for (const donor of reachableInland) {
-          if (newMovements.length >= stanceProfile.maxTotalMoves) break;
-          if ((incomingPlayerTroopsByTarget[rebelId] || 0) >= desiredTotal) break;
-          dispatchMovement({
-            fromId: donor.terr.id,
-            toId: rebelId,
-            troops: donor.sendable,
-            hops: donor.hops,
-            isAttack: true,
-          });
-          dispatched++;
-        }
-        if (dispatched > 0) {
-          summaryLabels.push(`${rebelTerr.name} isyan seferi`);
-          continue;
-        }
-      }
-
-      // 1b-C: Coastal / Overseas rebel suppression if rebel province is coastal & land-unreachable
-      if (isTerritoryCoastal(rebelTerr)) {
-        const coastalDonor = playerTerrIds
-          .filter((id) => id !== rebelId)
-          .map((id) => workingTerritories[id])
-          .filter((src): src is Territory => {
-            if (
-              !src ||
-              src.rebelHeld ||
-              busyOriginIds.has(src.id) ||
-              src.siege ||
-              battleMap.has(src.id) ||
-              !isTerritoryCoastal(src)
-            ) {
-              return false;
-            }
-            const sendable = Math.floor(src.garrison - getReserveForProvince(src));
-            if (sendable + currentIncoming < minRequiredPool) return false;
-            return canCrossBySeaWithoutViolatingNeutralLand({
-              fromCoords: src.centroid,
-              toCoords: rebelTerr.centroid,
-              fromId: src.id,
-              toId: rebelId,
-              moverNationId: playerNationId,
-              territories: workingTerritories,
-              nations,
-              relations,
-              wars,
-              navalFleets,
-            });
-          })
-          .map((src) => ({
-            terr: src,
-            sendable: Math.floor(src.garrison - getReserveForProvince(src)),
-            dist: sphericalDegDist(src.centroid, rebelTerr.centroid),
-          }))
-          .sort((a, b) => a.dist - b.dist || b.sendable - a.sendable)[0];
-
-        if (coastalDonor) {
-          dispatchMovement({
-            fromId: coastalDonor.terr.id,
-            toId: rebelId,
-            troops: coastalDonor.sendable,
-            hops: [rebelId],
-            isAttack: true,
-            isNaval: true,
-            fromCoords: coastalDonor.terr.centroid,
-          });
-          summaryLabels.push(`${rebelTerr.name} denizden isyan bastırma`);
-        }
-      }
-    }
-  }
+  runPlayerCommanderRebelSuppression({
+    playerNationId,
+    playerTerrIds,
+    rebelHeldPlayerProvinces,
+    workingTerritories,
+    nations,
+    relations,
+    wars,
+    navalFleets,
+    maxTotalMoves: stanceProfile.maxTotalMoves,
+    minSendable: stanceProfile.minSendable,
+    busyOriginIds,
+    battleMap,
+    incomingPlayerTroopsByTarget,
+    newMovements,
+    summaryLabels,
+    getReserveForProvince,
+    dispatchMovement,
+  });
 
   // =========================================================================
   // PRIORITY 2 & 3: Reclaim Lost Cores, Single-Province Offensives & Multi-Province Pincer Attacks (Kıskaç Harekatı)
@@ -1024,358 +803,35 @@ export function evaluatePlayerAiCommander(
     }
   }
 
-  // =========================================================================
-  // PRIORITY 4: March 100% of Idle Interior Reserves & Fresh Recruits to the Active Frontline
-  // (Never leaves 500 soldiers behind in interior cities, and strictly targets the primary war front!)
-  // =========================================================================
-  const primaryFrontTargets = playerTerrIds
-    .map((id) => workingTerritories[id])
-    .filter((t): t is Territory => {
-      if (!t) return false;
-      return t.neighbors.some((nId) => {
-        const nb = workingTerritories[nId];
-        return Boolean(nb && nb.ownerId !== playerNationId && primaryEnemyIds.has(nb.ownerId));
-      });
-    })
-    .sort((a, b) => a.garrison - b.garrison);
-
-  const fallbackFrontTargets =
-    primaryFrontTargets.length > 0
-      ? primaryFrontTargets
-      : playerTerrIds
-          .map((id) => workingTerritories[id])
-          .filter((t): t is Territory => {
-            if (!t) return false;
-            return t.neighbors.some((nId) => {
-              const nb = workingTerritories[nId];
-              return Boolean(
-                nb &&
-                  nb.ownerId !== playerNationId &&
-                  enemyIds.has(nb.ownerId) &&
-                  nb.garrison > 0
-              );
-            });
-          })
-          .sort((a, b) => a.garrison - b.garrison);
-
-  if (newMovements.length < stanceProfile.maxTotalMoves) {
-    const idleInteriorReserves = playerTerrIds
-      .map((id) => workingTerritories[id])
-      .filter((t): t is Territory => {
-        if (!t || t.rebelHeld || busyOriginIds.has(t.id) || t.siege || battleMap.has(t.id)) {
-          return false;
-        }
-        const touchesRelevantEnemy = t.neighbors.some((nId) => {
-          const nb = workingTerritories[nId];
-          if (!nb || nb.ownerId === playerNationId || !enemyIds.has(nb.ownerId)) {
-            return false;
-          }
-          if (primaryEnemyIds.has(nb.ownerId)) return true;
-          return nb.garrison > 0 || primaryEnemyRemainingProvinces.length === 0;
-        });
-        return !touchesRelevantEnemy && t.garrison - getReserveForProvince(t) >= stanceProfile.rearThreshold;
-      })
-      .sort((a, b) => b.garrison - a.garrison);
-
-    for (const rear of idleInteriorReserves.slice(0, stance === 'AGGRESSIVE' ? 5 : 4)) {
-      if (newMovements.length >= stanceProfile.maxTotalMoves) break;
-      const moveTroops = Math.floor(rear.garrison - getReserveForProvince(rear));
-      if (moveTroops < MIN_AI_MARCH_TROOPS) continue;
-
-      // First try: during Mop-Up or when rear army is strong, route directly onto the nearest PRIMARY enemy province via A*!
-      let dispatchedDirect = false;
-      if (
-        primaryEnemyRemainingProvinces.length > 0 &&
-        (isMopUpPhase || rear.garrison >= 3500)
-      ) {
-        const sortedPrimaryTargets = [...primaryEnemyRemainingProvinces].sort(
-          (a, b) =>
-            sphericalDegDist(rear.centroid, a.centroid) -
-            sphericalDegDist(rear.centroid, b.centroid)
-        );
-        for (const enemyTarget of sortedPrimaryTargets.slice(0, 3)) {
-          if (
-            rear.garrison <
-            Math.max(MIN_AI_MARCH_TROOPS, enemyTarget.garrison * 0.85)
-          ) {
-            continue;
-          }
-          const routeToEnemy = findArmyRouteAStar({
-            fromId: rear.id,
-            toId: enemyTarget.id,
-            moverNationId: playerNationId,
-            territories: workingTerritories,
-            nations,
-            relations,
-            wars, navalFleets,
-            allowTargetWarDeclaration: false,
-          });
-          if (routeToEnemy.reachable && routeToEnemy.hops.length > 0) {
-            dispatchMovement({
-              fromId: rear.id,
-              toId: enemyTarget.id,
-              troops: moveTroops,
-              hops: routeToEnemy.hops,
-              isAttack: true,
-            });
-            summaryLabels.push(`${enemyTarget.name} cephe yürüyüşü`);
-            dispatchedDirect = true;
-            break;
-          }
-        }
-      }
-      if (dispatchedDirect) continue;
-
-      // Second try: route 100% of rear reserve to the nearest active frontline province!
-      let routedToFront = false;
-      if (fallbackFrontTargets.length > 0) {
-        const sortedFronts = [...fallbackFrontTargets].sort((a, b) => {
-          const distA = sphericalDegDist(rear.centroid, a.centroid);
-          const distB = sphericalDegDist(rear.centroid, b.centroid);
-          return distA - distB + (a.garrison - b.garrison) * 0.0002;
-        });
-        for (const bestFront of sortedFronts.slice(0, 3)) {
-          if (!bestFront || bestFront.id === rear.id) continue;
-          const route = findArmyRouteAStar({
-            fromId: rear.id,
-            toId: bestFront.id,
-            moverNationId: playerNationId,
-            territories: workingTerritories,
-            nations,
-            relations,
-            wars, navalFleets,
-            allowTargetWarDeclaration: false,
-          });
-          if (route.reachable && route.hops.length > 0) {
-            dispatchMovement({
-              fromId: rear.id,
-              toId: bestFront.id,
-              troops: moveTroops,
-              hops: route.hops,
-              isAttack: false,
-            });
-            summaryLabels.push(`${bestFront.name} cephe ikmali`);
-            routedToFront = true;
-            break;
-          }
-        }
-      }
-      if (routedToFront) continue;
-
-      // Third try: Overseas/island enemy (`primaryFrontTargets.length === 0`) OR army stranded in a land-disconnected owned exclave!
-      // Route interior troops to the nearest reachable owned coastal port so Priority 5 can launch an amphibious invasion,
-      // OR if `rear` is already a coastal exclave cut off by land, sail directly to the nearest owned frontline port or primary enemy coast!
-      const playerCoastalPorts = playerTerrIds
-        .map((id) => workingTerritories[id])
-        .filter((t): t is Territory => Boolean(t && isTerritoryCoastal(t) && t.centroid));
-
-      if (isTerritoryCoastal(rear) && fallbackFrontTargets.length > 0) {
-        // Coastal exclave stranded from land front -> ferry by sea to nearest owned coastal frontline port (without crossing neutral land)
-        const coastalFrontPort = playerCoastalPorts
-          .filter(
-            (p) =>
-              p.id !== rear.id &&
-              fallbackFrontTargets.some((f) => f.id === p.id) &&
-              canCrossBySeaWithoutViolatingNeutralLand({
-                fromCoords: rear.centroid,
-                toCoords: p.centroid,
-                fromId: rear.id,
-                toId: p.id,
-                moverNationId: playerNationId,
-                territories: workingTerritories,
-                nations,
-                relations,
-                wars, navalFleets,
-              })
-          )
-          .sort(
-            (a, b) =>
-              sphericalDegDist(rear.centroid, a.centroid) -
-              sphericalDegDist(rear.centroid, b.centroid)
-          )[0];
-        if (coastalFrontPort) {
-          dispatchMovement({
-            fromId: rear.id,
-            toId: coastalFrontPort.id,
-            troops: moveTroops,
-            hops: [coastalFrontPort.id],
-            isAttack: false,
-            isNaval: true,
-            fromCoords: rear.centroid,
-          });
-          summaryLabels.push(`${coastalFrontPort.name} deniz ikmali`);
-          continue;
-        }
-      }
-
-      if (!isTerritoryCoastal(rear) && playerCoastalPorts.length > 0) {
-        const enemyRefCentroid =
-          primaryEnemyRemainingProvinces[0]?.centroid ||
-          strategicEnemyProvinces[0]?.centroid ||
-          rear.centroid;
-        const sortedPorts = [...playerCoastalPorts]
-          .filter((p) => p.id !== rear.id)
-          .sort(
-            (a, b) =>
-              sphericalDegDist(a.centroid, enemyRefCentroid) +
-              sphericalDegDist(rear.centroid, a.centroid) * 0.5 -
-              (sphericalDegDist(b.centroid, enemyRefCentroid) +
-                sphericalDegDist(rear.centroid, b.centroid) * 0.5)
-          );
-        for (const port of sortedPorts.slice(0, 3)) {
-          const portRoute = findArmyRouteAStar({
-            fromId: rear.id,
-            toId: port.id,
-            moverNationId: playerNationId,
-            territories: workingTerritories,
-            nations,
-            relations,
-            wars, navalFleets,
-            allowTargetWarDeclaration: false,
-          });
-          if (portRoute.reachable && portRoute.hops.length > 0) {
-            dispatchMovement({
-              fromId: rear.id,
-              toId: port.id,
-              troops: moveTroops,
-              hops: portRoute.hops,
-              isAttack: false,
-            });
-            summaryLabels.push(`${port.name} liman sevkiyatı`);
-            break;
-          }
-        }
-      }
-    }
-  }
-
-  // =========================================================================
-  // PRIORITY 4B: Mobilize Player Armies Stationed Inside Allied Cities (`stationedArmies`)
-  // Ensures expeditionary forces parked in allied territory march into enemy provinces or frontline ports!
-  // =========================================================================
-  if (newMovements.length < stanceProfile.maxTotalMoves) {
-    for (const hostTerr of Object.values(workingTerritories)) {
-      if (newMovements.length >= stanceProfile.maxTotalMoves) break;
-      if (
-        !hostTerr ||
-        hostTerr.ownerId === playerNationId ||
-        busyOriginIds.has(hostTerr.id) ||
-        !hostTerr.stationedArmies ||
-        hostTerr.stationedArmies.length === 0
-      ) {
-        continue;
-      }
-      const playerStationed = hostTerr.stationedArmies.find(
-        (st) => st.ownerId === playerNationId && st.troops >= MIN_AI_MARCH_TROOPS
-      );
-      if (!playerStationed) continue;
-
-      const sendTroops = Math.floor(playerStationed.troops);
-      const srcUnits = playerStationed.units || {
-        infantry: sendTroops,
-        armor: 0,
-        airDrone: 0,
-      };
-
-      // Pick best reachable enemy province (adjacent enemy first, then strategic enemy target, then player frontline)
-      const candidateTargets = [
-        ...strategicEnemyProvinces,
-        ...allEnemyRemainingProvinces,
-      ];
-      const sortedEnemyTargets = [...new Map(candidateTargets.map((t) => [t.id, t])).values()]
-        .filter((et) => {
-          const inc = incomingPlayerTroopsByTarget[et.id] || 0;
-          return sendTroops + inc >= Math.max(800, et.garrison * stanceProfile.attackRatioThreshold);
-        })
-        .sort(
-          (a, b) =>
-            sphericalDegDist(hostTerr.centroid, a.centroid) -
-            sphericalDegDist(hostTerr.centroid, b.centroid)
-        );
-
-      let chosenRouteHops: string[] | null = null;
-      let chosenTarget: Territory | null = null;
-      let chosenIsAttack = false;
-
-      for (const et of sortedEnemyTargets.slice(0, 6)) {
-        const rt = findArmyRouteAStar({
-          fromId: hostTerr.id,
-          toId: et.id,
-          moverNationId: playerNationId,
-          territories: workingTerritories,
-          nations,
-          relations,
-          wars, navalFleets,
-          allowTargetWarDeclaration: false,
-        });
-        if (rt.reachable && rt.hops.length > 0) {
-          chosenRouteHops = rt.hops;
-          chosenTarget = et;
-          chosenIsAttack = true;
-          break;
-        }
-      }
-
-      if (!chosenTarget && primaryFrontTargets.length > 0) {
-        const nearestFront = [...primaryFrontTargets].sort(
-          (a, b) =>
-            sphericalDegDist(hostTerr.centroid, a.centroid) -
-            sphericalDegDist(hostTerr.centroid, b.centroid)
-        )[0];
-        if (nearestFront) {
-          const rt = findArmyRouteAStar({
-            fromId: hostTerr.id,
-            toId: nearestFront.id,
-            moverNationId: playerNationId,
-            territories: workingTerritories,
-            nations,
-            relations,
-            wars, navalFleets,
-            allowTargetWarDeclaration: false,
-          });
-          if (rt.reachable && rt.hops.length > 0) {
-            chosenRouteHops = rt.hops;
-            chosenTarget = nearestFront;
-            chosenIsAttack = false;
-          }
-        }
-      }
-
-      if (chosenTarget && chosenRouteHops && chosenRouteHops.length > 0) {
-        const nextStationed = hostTerr.stationedArmies.filter(
-          (st) => st.ownerId !== playerNationId
-        );
-        workingTerritories[hostTerr.id] = {
-          ...hostTerr,
-          stationedArmies: nextStationed.length > 0 ? nextStationed : undefined,
-        };
-        busyOriginIds.add(hostTerr.id);
-        incomingPlayerTroopsByTarget[chosenTarget.id] =
-          (incomingPlayerTroopsByTarget[chosenTarget.id] || 0) + sendTroops;
-        const firstHop = chosenRouteHops[0];
-        const firstHopTerr = workingTerritories[firstHop];
-        newMovements.push({
-          id: `mv_ai_stn_${tick}_${hostTerr.id}_${chosenTarget.id}_${newMovements.length}`,
-          ownerId: playerNationId,
-          fromTerritoryId: hostTerr.id,
-          toTerritoryId: firstHop,
-          routeQueue: chosenRouteHops.slice(1),
-          finalDestinationId: chosenTarget.id,
-          troops: sendTroops,
-          units: srcUnits,
-          progress: 0,
-          isAttack:
-            chosenIsAttack &&
-            Boolean(
-              firstHopTerr &&
-                firstHopTerr.ownerId !== playerNationId &&
-                enemyIds.has(firstHopTerr.ownerId)
-            ),
-        });
-        summaryLabels.push(`${chosenTarget.name} müttefik üs sevkiyatı`);
-      }
-    }
-  }
+  // PRIORITY 4 & 4B: Advance Interior Reserves & Mobilize Allied-Stationed Armies
+  const { hasActivePrimaryLandFront } = runPlayerCommanderReserveAdvance({
+    tick,
+    playerNationId,
+    playerTerrIds,
+    workingTerritories,
+    nations,
+    relations,
+    wars,
+    navalFleets,
+    enemyIds,
+    primaryEnemyIds,
+    primaryEnemyRemainingProvinces,
+    strategicEnemyProvinces,
+    allEnemyRemainingProvinces,
+    stance,
+    isMopUpPhase,
+    maxTotalMoves: stanceProfile.maxTotalMoves,
+    rearThreshold: stanceProfile.rearThreshold,
+    attackRatioThreshold: stanceProfile.attackRatioThreshold,
+    minAiMarchTroops: MIN_AI_MARCH_TROOPS,
+    busyOriginIds,
+    battleMap,
+    incomingPlayerTroopsByTarget,
+    newMovements,
+    summaryLabels,
+    getReserveForProvince,
+    dispatchMovement,
+  });
 
   // PRIORITY 5: Amphibious Coastal Landings & Anchored SeaArmy Disembarkation
   if (
@@ -1383,7 +839,7 @@ export function evaluatePlayerAiCommander(
       tick, playerNationId, playerNation, playerTerrIds, workingTerritories,
       workingSeaArmies, nations, relations, wars, navalFleets, primaryEnemyIds,
       primaryEnemyRemainingProvinces,
-      hasActivePrimaryLandFront: primaryFrontTargets.length > 0,
+      hasActivePrimaryLandFront,
       isMopUpPhase,
       maxTotalMoves: stanceProfile.maxTotalMoves,
       overkillCap: stanceProfile.overkillCap,

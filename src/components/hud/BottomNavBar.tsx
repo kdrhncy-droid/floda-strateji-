@@ -19,21 +19,37 @@ import {
   type TutorialTargetId,
   useGuidedTutorialState,
 } from '../../hooks/useGuidedTutorial';
+import { MODERN_UI_PROFILE_ID } from '../../data/modProfiles';
+import { useModProfiles } from '../../hooks/useModProfiles';
+import { ModernLeftCommandRail } from './ModernLeftCommandRail';
 
 interface BottomNavBarProps {
   activeTab: BottomDrawerTab;
   activeWarCount: number;
   techAdvantagePoints?: number;
+  isNationalFocusIdle?: boolean;
   onSetActiveTab: (tab: BottomDrawerTab) => void;
 }
 
 const BottomNavBarInner: React.FC<BottomNavBarProps> = ({
   activeTab,
   activeWarCount,
+  isNationalFocusIdle = false,
   onSetActiveTab,
 }) => {
   const { t } = useTranslation();
+  const { activeProfile } = useModProfiles();
   const tutorialState = useGuidedTutorialState();
+  if (activeProfile.id === MODERN_UI_PROFILE_ID) {
+    return (
+      <ModernLeftCommandRail
+        activeTab={activeTab}
+        activeWarCount={activeWarCount}
+        isNationalFocusIdle={isNationalFocusIdle}
+        onSetActiveTab={onSetActiveTab}
+      />
+    );
+  }
   const tabs: ReadonlyArray<{
     id: Exclude<BottomDrawerTab, 'NONE'>;
     label: string;
@@ -41,6 +57,7 @@ const BottomNavBarInner: React.FC<BottomNavBarProps> = ({
     icon: typeof Globe;
     badge: number;
     badgeTone: 'war' | 'advantage';
+    focusIdleAlert?: boolean;
   }> = [
     {
       id: 'TERRITORY',
@@ -89,6 +106,7 @@ const BottomNavBarInner: React.FC<BottomNavBarProps> = ({
       icon: Landmark,
       badge: 0,
       badgeTone: 'advantage',
+      focusIdleAlert: isNationalFocusIdle,
     },
   ];
 
@@ -97,8 +115,10 @@ const BottomNavBarInner: React.FC<BottomNavBarProps> = ({
       {tabs.map((tab) => {
         const Icon = tab.icon;
         const isActive = activeTab === tab.id;
-        const ariaText =
-          tab.badge > 0
+        const isFocusAlert = Boolean(tab.focusIdleAlert);
+        const ariaText = isFocusAlert
+          ? `${tab.label} — Ulusal Odak Ağacı Boşta`
+          : tab.badge > 0
             ? tab.badgeTone === 'advantage'
               ? t('nav.advBadgeAria', { label: tab.label, count: tab.badge })
               : t('nav.warBadgeAria', { label: tab.label, count: tab.badge })
@@ -110,6 +130,8 @@ const BottomNavBarInner: React.FC<BottomNavBarProps> = ({
         return (
           <button
             key={tab.id}
+            data-testid={`nav-tab-${tab.id.toLowerCase()}`}
+            data-focus-idle={isFocusAlert ? 'true' : undefined}
             title={ariaText}
             aria-label={ariaText}
             onClick={() => {
@@ -119,6 +141,8 @@ const BottomNavBarInner: React.FC<BottomNavBarProps> = ({
             className={`hud-bottom-nav-btn relative min-h-[48px] flex flex-col items-center justify-center rounded-xl transition-colors ${
               isActive
                 ? 'hud-nav-active'
+                : isFocusAlert
+                ? 'hud-nav-idle hud-nav-focus-alert'
                 : 'hud-nav-idle'
             }${isTutorialHighlighted ? ' tutorial-spotlight-ring' : ''}`}
             aria-pressed={isActive}
@@ -129,10 +153,19 @@ const BottomNavBarInner: React.FC<BottomNavBarProps> = ({
               className={`w-6 h-6 sm:w-7 sm:h-7 rounded-[6px] transition-transform ${
                 isActive
                   ? 'border-[#14100c]/80 ring-1 ring-[#fff1cc]/60 scale-[1.04]'
+                  : isFocusAlert
+                  ? 'border-rose-400/90 ring-1 ring-rose-500/75 shadow-[0_0_10px_rgba(244,63,94,0.65)]'
                   : 'border-[#c89d54]/45'
               }`}
               fallback={<Icon className="w-5 h-5 shrink-0" />}
             />
+            {isFocusAlert && (
+              <span
+                aria-hidden="true"
+                data-testid="nav-gov-focus-idle-dot"
+                className="absolute top-1 right-1.5 w-2.5 h-2.5 rounded-full bg-rose-500 border border-[#14100c] shadow-[0_0_8px_rgba(244,63,94,0.95)]"
+              />
+            )}
             {tab.badge > 0 && (
               <span
                 aria-hidden="true"

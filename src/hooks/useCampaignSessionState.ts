@@ -325,7 +325,6 @@ export function useCampaignSessionState({
     if (screenState !== 'PLAYING') {
       return { items: [], totalCount: 0, urgentCount: 0, hasUrgent: false };
     }
-    const s = useGameStore.getState();
     const mergedOffers =
       incomingDiplomaticOffers.length > 0
         ? incomingDiplomaticOffers
@@ -336,9 +335,9 @@ export function useCampaignSessionState({
       playerNation,
       playerNationId,
       playerEconomy,
-      nations: s.nations,
-      territories: s.territories,
-      relations: s.relations,
+      nations,
+      territories,
+      relations,
       wars,
       navalFleets,
       gameMode,
@@ -357,8 +356,12 @@ export function useCampaignSessionState({
   }, [
     screenState,
     parchmentTickBucket,
+    playerNation,
     playerNationId,
-    wars.length,
+    playerEconomy,
+    territories,
+    relations,
+    wars,
     navalFleets.length,
     gameMode,
     supplyLineThreat,

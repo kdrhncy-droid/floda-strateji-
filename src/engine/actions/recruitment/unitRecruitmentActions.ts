@@ -189,6 +189,7 @@ export function recruitUnitDomain(params: {
   playerNationId: string;
   gameMode?: GameModeId;
   tick?: number;
+  bypassEquipment?: boolean;
 }): EmpireActionPatch {
   const {
     territoryId,
@@ -199,6 +200,7 @@ export function recruitUnitDomain(params: {
     playerNationId,
     gameMode = 'EMPIRES_1440',
     tick = 0,
+    bypassEquipment = false,
   } = params;
   const t = territories[territoryId];
   const p = nations[playerNationId];
@@ -249,11 +251,17 @@ export function recruitUnitDomain(params: {
     totalDays,
   };
 
-  const equipResult = deductRecruitEquipment(
-    p,
-    computeRecruitEquipmentCost(unitType, amount),
-    territories
-  );
+  const equipResult = bypassEquipment
+    ? {
+        equipmentLight: p.equipmentLight,
+        equipmentHeavy: p.equipmentHeavy,
+        shortfallNote: '',
+      }
+    : deductRecruitEquipment(
+        p,
+        computeRecruitEquipmentCost(unitType, amount),
+        territories
+      );
 
   return {
     nations: {

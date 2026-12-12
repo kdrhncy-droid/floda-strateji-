@@ -3,6 +3,10 @@ import { getCalendarMonthForTick } from '../engine/seasonalWeatherEngine';
 import { GeoCountryFeature } from '../engine/worldBuilder';
 import { GameModeId, MapMode } from '../types/game';
 import { ClassifiedBorderMap } from './borderClassifier';
+import {
+  renderZoomAdaptiveOceanDetail,
+  resolveOceanQualityLod,
+} from './oceanDetailLodRenderer';
 import { MapGeometryCache } from './spatialIndex';
 import { buildCoastalDistanceField } from './worldLandMaskCache';
 
@@ -639,21 +643,23 @@ interface CachedBathymetricOceanLayer {
   spanH: number;
 }
 
-const MAX_OCEAN_TEXTURE_CACHE = 8;
+const MAX_OCEAN_TEXTURE_CACHE = 12;
 const oceanTextureCache = new Map<string, CachedBathymetricOceanLayer>();
-let cachedCoastalDistanceField: { key: string; dist: Float32Array } | null = null;
+const coastalDistanceFieldCache = new Map<string, Float32Array>();
 
 function getOrBuildBathymetricOceanTexture(
   cache: MapGeometryCache,
   month: number,
   seasonalSnowEnabled: boolean,
-  projection: GeoProjection
+  projection: GeoProjection,
+  hdMode: boolean
 ): CachedBathymetricOceanLayer | null {
   if (typeof document === 'undefined') return null;
 
   const iceIntensity = seasonalSnowEnabled ? getArcticSeaIceIntensity(month) : 0;
   const iceBucket = Math.round(iceIntensity * 20);
-  const cacheKey = `${cache.dimsKey}:ice${iceBucket}`;
+  const qualityTag = hdMode ? 'hd' : 'std';
+  const cacheKey = `${cache.dimsKey}:ice${iceBucket}:${qualityTag}`;
   const existingTex = oceanTextureCache.get(cacheKey);
   if (existingTex) {
     return existingTex;
@@ -672,13 +678,11 @@ function getOrBuildBathymetricOceanTexture(
   const spanW = Math.max(1, maxX - minX);
   const spanH = Math.max(1, maxY - minY);
 
-  const maskW = 320;
-  const maskH = 160;
+  const maskW = hdMode ? 640 : 320;
+  const maskH = hdMode ? 320 : 160;
   const distKey = `${cache.dimsKey}:${maskW}x${maskH}:periodic`;
-  let distField: Float32Array;
-  if (cachedCoastalDistanceField && cachedCoastalDistanceField.key === distKey) {
-    distField = cachedCoastalDistanceField.dist;
-  } else {
+  let distField = coastalDistanceFieldCache.get(distKey);
+  if (!distField) {
     distField = buildCoastalDistanceField(
       maskW,
       maskH,
@@ -689,22 +693,28 @@ function getOrBuildBathymetricOceanTexture(
       cache.paths
     );
     // Stitch East/West distance field across the ±180° antimeridian seamlessly
+    const stitchWidth = hdMode ? 10 : 6;
     for (let y = 0; y < maskH; y++) {
       const row = y * maskW;
       const edgeMin = Math.min(distField[row], distField[row + maskW - 1]);
       distField[row] = edgeMin;
       distField[row + maskW - 1] = edgeMin;
-      for (let x = 1; x < 6; x++) {
+      for (let x = 1; x < stitchWidth; x++) {
         distField[row + x] = Math.min(distField[row + x], distField[row + x - 1] + 1);
         const rx = maskW - 1 - x;
         distField[row + rx] = Math.min(distField[row + rx], distField[row + rx + 1] + 1);
       }
     }
-    cachedCoastalDistanceField = { key: distKey, dist: distField };
+    if (coastalDistanceFieldCache.size >= 4) {
+      const oldestDistKey = coastalDistanceFieldCache.keys().next().value;
+      if (oldestDistKey !== undefined) coastalDistanceFieldCache.delete(oldestDistKey);
+    }
+    coastalDistanceFieldCache.set(distKey, distField);
   }
 
-  const texW = 512;
-  const texH = 256;
+  const texW = hdMode ? 1024 : 512;
+  const texH = hdMode ? 512 : 256;
+  const coastFalloff = hdMode ? 4.4 : 2.2;
   // Add 1px periodic horizontal border columns (sx=0 wraps tx=texW-1, sx=texW+1 wraps tx=0)
   // so bilinear interpolation across the ±180° Russia-to-America antimeridian has zero seam.
   const canvasW = texW + 2;
@@ -743,13 +753,15 @@ function getOrBuildBathymetricOceanTexture(
       const dTop = d00 + (d10 - d00) * fx;
       const dBot = d01 + (d11 - d01) * fx;
       const coastDist = dTop + (dBot - dTop) * fy;
-      const coastalProximity01 = Math.exp(-coastDist / 2.2);
+      const coastalProximity01 = Math.exp(-coastDist / coastFalloff);
 
       const lonRad = u * Math.PI * 2;
       const cx = Math.cos(lonRad);
       const sx = Math.sin(lonRad);
       const macroFbm = fbm3(cx * 3.1 + sx * 1.4 + 4.2, v * 5.2 + sx * 1.2 - 1.9);
-      const microFbm = fbm3(cx * 9.5 - sx * 3.2 - 7.3, v * 16.5 + cx * 2.1 + 4.1);
+      const microFbm = hdMode
+        ? fbm3(cx * 14.2 - sx * 4.8 - 7.3, v * 24.5 + cx * 3.1 + 4.1)
+        : fbm3(cx * 9.5 - sx * 3.2 - 7.3, v * 16.5 + cx * 2.1 + 4.1);
 
       let [r, g, b] = sampleBathymetricOceanRgb(
         coastalProximity01,
@@ -828,42 +840,6 @@ function drawSpacedCenteredText(
   }
 }
 
-function strokeSoftCoastalShelfBands(
-  ctx: CanvasRenderingContext2D,
-  transformK: number,
-  visibleFeatures: GeoCountryFeature[],
-  classifiedBorders: ClassifiedBorderMap
-): void {
-  const scalePow = Math.pow(Math.max(0.75, transformK), 0.78);
-  const deepShelfW = Math.min(8.2, Math.max(2.4, 6.2 / scalePow));
-  const shallowShelfW = Math.min(2.4, Math.max(0.75, 1.7 / scalePow));
-
-  if (transformK < 3.0) {
-    return;
-  }
-
-  ctx.save();
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-
-  if (transformK >= 4.0) {
-    ctx.strokeStyle = 'rgba(22, 38, 52, 0.22)';
-    ctx.lineWidth = deepShelfW;
-    for (const feat of visibleFeatures) {
-      const coastPath = classifiedBorders.get(feat.id)?.coastline;
-      if (coastPath) ctx.stroke(coastPath);
-    }
-  }
-
-  ctx.strokeStyle = 'rgba(30, 50, 66, 0.20)';
-  ctx.lineWidth = shallowShelfW;
-  for (const feat of visibleFeatures) {
-    const coastPath = classifiedBorders.get(feat.id)?.coastline;
-    if (coastPath) ctx.stroke(coastPath);
-  }
-
-  ctx.restore();
-}
 
 /**
  * Renders the Age of History 3-inspired realistic dark bathymetric ocean:
@@ -1012,23 +988,29 @@ export function renderCartographicOceanLayer(params: {
   ctx.translate(transform.x, transform.y);
   ctx.scale(transform.k, transform.k);
 
+  const oceanLod = resolveOceanQualityLod(transform.k);
   const oceanTex = getOrBuildBathymetricOceanTexture(
     cache,
     month,
     seasonalSnowEnabled,
-    projection
+    projection,
+    oceanLod.useHdBathymetry
   );
 
   // Clip ONLY vertically at North/South poles (never clip horizontally at ±180° so Russia-to-America is seamless)
   ctx.save();
+  const safeK = Math.max(0.05, transform.k);
+  const worldLeft = -transform.x / safeK;
+  const worldRight = (width - transform.x) / safeK;
+  const worldTop = -transform.y / safeK;
+  const worldBottom = (height - transform.y) / safeK;
+
   if (oceanTex) {
     ctx.beginPath();
     ctx.rect(-1e6, oceanTex.minY, 2e6, oceanTex.spanH);
     ctx.clip();
     if (!skipBackdropFill) {
       ctx.imageSmoothingEnabled = true;
-      const worldLeft = -transform.x / Math.max(0.05, transform.k);
-      const worldRight = (width - transform.x) / Math.max(0.05, transform.k);
       const startTile = Math.floor((worldLeft - oceanTex.minX) / oceanTex.spanW) - 1;
       const endTile = Math.ceil((worldRight - oceanTex.minX) / oceanTex.spanW);
       const overdraw = Math.max(0.5, 1.2 / Math.max(0.5, transform.k));
@@ -1053,13 +1035,25 @@ export function renderCartographicOceanLayer(params: {
     ctx.fill(cache.spherePath);
   }
 
-  if (classifiedBorders && visibleFeatures.length > 0) {
-    strokeSoftCoastalShelfBands(
+  // Progressive zoom-adaptive ocean waves, bathymetric contours, coastal shelves & shoreline surf
+  if (oceanLod.tier > 0) {
+    const clampedTop = oceanTex ? Math.max(oceanTex.minY, worldTop) : worldTop;
+    const clampedBottom = oceanTex
+      ? Math.min(oceanTex.minY + oceanTex.spanH, worldBottom)
+      : worldBottom;
+    renderZoomAdaptiveOceanDetail({
       ctx,
-      transform.k,
+      transformK: transform.k,
+      visibleWorldRect: {
+        x: worldLeft,
+        y: clampedTop,
+        w: Math.max(0, worldRight - worldLeft),
+        h: Math.max(0, clampedBottom - clampedTop),
+      },
       visibleFeatures,
-      classifiedBorders
-    );
+      classifiedBorders,
+      skipSurfacePatterns: skipBackdropFill,
+    });
   }
 
   // Low-contrast cartographic sea & ocean watermarks

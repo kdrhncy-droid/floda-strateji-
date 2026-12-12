@@ -3,23 +3,14 @@ import {
   ActiveWar,
   ArmyMovement,
   CampaignDifficulty,
-  DiplomaticRelation, GameModeId,
+  DiplomaticRelation,
+  GameModeId,
   IncomingDiplomaticOffer,
   Nation,
   NavalFleet,
-  QueuedArmyRecruitment,
   SeaArmy,
   Territory,
 } from '../../types/game';
-import {
-  calculateRecruitGoldCost,
-  calculateRecruitmentDurationDays,
-} from '../actions/recruitmentActions';
-import {
-  getOrCreateRelation,
-  relationKey,
-} from '../core/diplomacyHelpers';
-import { MILITARY_ACCESS_DURATION_TICKS } from '../diplomaticRealismEngine';
 import { AiAggressivenessLevel } from '../gameSettings';
 import {
   canCrossBySeaWithoutViolatingNeutralLand,
@@ -27,14 +18,12 @@ import {
   findCorridorTransitNationsAStar,
   sphericalDegDist,
 } from '../pathfindingEngine';
-import {
-  AI_PERSONALITY_META,
-  resolveNationAiPersonality,
-} from '../seasonSupplyAndAiProfile';
-import { AI_WARTIME_TREASURY_FLOOR } from './aiInvestmentPriority';
 import { runAiCoordinatedPincer } from './aiWartimePincer';
+import { runAiWartimeRecruitment } from './aiWartimeRecruitment';
+import { runAiWartimeRearMarch } from './aiWartimeRearMarch';
+import { runAiWartimeNavalOps } from './aiWartimeNaval';
 import { isTerritoryCoastal } from '../worldBuilder';
-import { AI_ARMY_SOFT_TARGET, countAiLandArmies, isSimpleAiStack } from './armyConsolidation';
+import { isSimpleAiStack } from './armyConsolidation';
 import { deductFromProvinceOwnArmy } from '../core/separateArmiesHelpers';
 import { computeNavalBlockadedTerritoryIds } from '../core/combatAndNavalCalc';
 import {
@@ -46,12 +35,6 @@ import {
   WartimeAiBatchResult,
   scaleUnitComp,
 } from './aiSharedUtils';
-import {
-  computeAiWartimeMobilizationLimits,
-  computeAiWartimePerFrontBatch,
-  selectAiWartimeLevyTargets,
-} from './aiMobilizationScale';
-import { runAiMercenaryHiringPass } from '../mercenaryMarketEngine';
 
 /**
  * Evaluates active wartime operations for AI nations currently in a war.
@@ -471,141 +454,25 @@ export function evaluateWartimeAiOperations(params: {
     );
 
     // Step 1: Fair Wartime Mobilization — AI pays player-parity gold & war-exhaustion costs and trains troops via recruitmentQueue
-    const activeTrainingProvCount = ownedProvs.filter(
-      (p) => (p.recruitmentQueue?.length || 0) > 0
-    ).length;
-    const minUnitGoldCost = calculateRecruitGoldCost('MIXED', 1000, actorNation);
-    const { maxConcurrentTraining, maxLevyFronts } =
-      computeAiWartimeMobilizationLimits({
-        provinceCount: ownedProvs.length,
-        activeTrainingProvCount,
-        treasury: actorNation.treasury,
-        manpower: actorNation.manpower,
-        minUnitGoldCost,
-        aiAggressiveness,
-      });
-
-    if (
-      activeTrainingProvCount < maxConcurrentTraining &&
-      maxLevyFronts > 0 &&
-      actorNation.treasury >= minUnitGoldCost &&
-      actorNation.manpower >= 1200
-    ) {
-      const personality = resolveNationAiPersonality(
-        actorNation,
-        nextTerritories,
-        lostCoreOwnerIds
-      );
-      const scaleBonus = Math.min(2200, Math.max(0, ownedProvs.length - 1) * 300);
-      const personalityLevyMult =
-        personality === 'CONQUEROR' || personality === 'REVANCHIST'
-          ? 1.12
-          : personality === 'DEFENDER'
-          ? 1.02
-          : 0.92;
-      const baseLevyCap = Math.round(
-        ((aiAggressiveness === 'CHAOS' || aiAggressiveness === 'AGGRESSIVE'
-          ? 2400
-          : 1800) +
-          scaleBonus) *
-          personalityLevyMult
-      );
-
-      // Allow wartime AI to forward-mobilize & stage levies inside newly captured frontline cities (unrest < 75)
-      const isEligibleForQueue = (p: Territory) =>
-        !p.siege &&
-        (!p.isOccupied ||
-          ((p.occupiedById === actorId || p.ownerId === actorId) &&
-            (p.unrest || 0) < 75)) &&
-        (!p.recruitmentQueue || p.recruitmentQueue.length === 0);
-
-      const unbesiegedThreatened = threatenedProvs.filter(isEligibleForQueue);
-      const unbesiegedFrontline = frontlineProvs.filter(isEligibleForQueue);
-      const levyTargets = selectAiWartimeLevyTargets({
-        maxLevyFronts,
-        unbesiegedThreatened,
-        unbesiegedFrontline,
-        ownedProvs,
-        capitalTerritoryId: actorNation.capitalTerritoryId,
-        isEligibleForQueue,
-        getProvinceThreatScore,
-        isCoastal: isTerritoryCoastal,
-      });
-
-      for (const bolsterTarget of levyTargets) {
-        const liveTarget = nextTerritories[bolsterTarget.id] || bolsterTarget;
-        const maxGarrisonCap = Math.min(46000, 26000 + ownedProvs.length * 1800);
-        const enemyOccupiedAgainstUs =
-          Boolean(
-            liveTarget.isOccupied &&
-              liveTarget.occupiedById &&
-              liveTarget.occupiedById !== actorId &&
-              liveTarget.ownerId !== actorId
-          );
-        if (
-          enemyOccupiedAgainstUs ||
-          liveTarget.siege ||
-          (liveTarget.recruitmentQueue?.length || 0) > 0 ||
-          liveTarget.garrison >= maxGarrisonCap ||
-          actorNation.manpower < 1200
-        ) {
-          continue;
-        }
-        const reserveFloor = liveTarget.isCapital ? 0 : 1200;
-        const availableMp = Math.max(0, actorNation.manpower - reserveFloor);
-        const targetBatch = computeAiWartimePerFrontBatch(
-          baseLevyCap,
-          levyTargets.length,
-          availableMp
-        );
-        const costPer1k = Math.max(
-          100,
-          calculateRecruitGoldCost('MIXED', 1000, actorNation)
-        );
-        // Savaşta da hazineyi sıfırlamayalım: acil bina/araştırma için küçük bir taban kalır.
-        const wartimeSpendable = Math.max(
-          0,
-          actorNation.treasury - AI_WARTIME_TREASURY_FLOOR
-        );
-        const maxAffordableByGold =
-          Math.floor(((wartimeSpendable / costPer1k) * 1000) / 500) * 500;
-        const levyTroops = Math.min(targetBatch, maxAffordableByGold);
-        const goldCost =
-          levyTroops >= 1000
-            ? calculateRecruitGoldCost('MIXED', levyTroops, actorNation)
-            : Infinity;
-
-        if (levyTroops >= 1000 && actorNation.treasury >= goldCost) {
-          actorNation = {
-            ...actorNation,
-            treasury: Math.max(0, actorNation.treasury - goldCost),
-            manpower: Math.max(0, actorNation.manpower - levyTroops),
-          };
-          writeNation(actorId, actorNation);
-
-          const infCount = Math.round(levyTroops * 0.62);
-          const armCount = Math.round(levyTroops * 0.25);
-          const airCount = Math.max(0, levyTroops - infCount - armCount);
-          const totalDays = calculateRecruitmentDurationDays(levyTroops, 'MIXED', liveTarget, actorNation);
-          const queuedItem: QueuedArmyRecruitment = {
-            id: `ai_war_rec_${nextTick}_${liveTarget.id}`, unitType: 'MIXED', label: 'Savaş Seferberliği',
-            troops: levyTroops, units: { infantry: infCount, armor: armCount, airDrone: airCount },
-            progressDays: 0, totalDays, goldCost,
-          };
-          writeTerritory(liveTarget.id, { ...liveTarget, recruitmentQueue: [...(liveTarget.recruitmentQueue || []), queuedItem] });
-        }
-      }
-    }
-
-    const refreshedAfterLevy = ownedProvs.map((p) => nextTerritories[p.id]);
-    const liveTrainingCount = refreshedAfterLevy.filter((p) => (p.recruitmentQueue?.length || 0) > 0).length;
-    if (liveTrainingCount < maxConcurrentTraining || actorNation.manpower < 3800 || refreshedAfterLevy.some((p) => Boolean(p.siege))) {
-      actorNation = runAiMercenaryHiringPass({
-        actorNation, nextTick, nextNations, nextTerritories, nextRelations, wars, aiAggressiveness,
-        ownedProvs: refreshedAfterLevy, threatenedProvs: threatenedProvs.map((p) => nextTerritories[p.id]),
-        actorEnemies, gameMode, writeNation, writeTerritory,
-      });
-    }
+    actorNation = runAiWartimeRecruitment({
+      actorId,
+      actorNation,
+      nextTick,
+      ownedProvs,
+      threatenedProvs,
+      frontlineProvs,
+      actorEnemies,
+      lostCoreOwnerIds,
+      wars,
+      aiAggressiveness,
+      gameMode,
+      getNations: () => nextNations,
+      getTerritories: () => nextTerritories,
+      getRelations: () => nextRelations,
+      getProvinceThreatScore,
+      writeNation,
+      writeTerritory,
+    });
 
     // Refresh ownedProvs after potential levy & mercenary hire
     const refreshedOwned = ownedProvs.map((p) => nextTerritories[p.id]);
@@ -1093,485 +960,83 @@ export function evaluateWartimeAiOperations(params: {
 
     if (launchedSortie) continue;
 
-    // Step 3: Multi-Hop Frontline Concentration, Allied War Expedition & Undefended Enemy Mop-Up March
-    const rearMinGarrison = isPlayerWarAlly
-      ? 1800
-      : aggressiveCleanupMode
-      ? 1800
-      : 6000;
-    const rearStrongProvs = refreshedOwned
-      .filter(
-        (p) =>
-          p.garrison >= rearMinGarrison &&
-          !marchingFromKeys.has(`${actorId}|${p.id}`) &&
-          !p.neighbors.some((nbId) => {
-            const nb = nextTerritories[nbId];
-            return Boolean(
-              nb && nb.ownerId !== actorId && actorEnemies.has(nb.ownerId)
-            );
-          })
-      )
-      .sort((a, b) => b.garrison - a.garrison);
-
-    if (rearStrongProvs.length > 0) {
-      const srcRear = rearStrongProvs[0];
-      const primaryFrontlineProvs = frontlineProvs.filter((p) =>
-        p.neighbors.some((nbId) => {
-          const nb = nextTerritories[nbId];
-          return Boolean(nb && actorPrimaryEnemies.has(nb.ownerId));
-        })
-      );
-      const preferredFrontline =
-        primaryFrontlineProvs.length > 0 ? primaryFrontlineProvs : frontlineProvs;
-      const enemyTerritories = [...strategicEnemyWarProvs].sort(
-        (a, b) =>
-          scoreEnemyTarget(b, srcRear.centroid) -
-          scoreEnemyTarget(a, srcRear.centroid)
-      );
-      const undefendedEnemyProv = enemyTerritories.find(
-        (et) => et.garrison <= 800 && !et.siege && !targetedKeys.has(`${actorId}|${et.id}`)
-      );
-      // Player war allies without their own land border march through player/allied territory straight into the shared war front!
-      const targetDest =
-        threatenedProvs[0] ||
-        (isPlayerWarAlly && enemyTerritories[0] ? enemyTerritories[0] : null) ||
-        (undefendedEnemyProv && srcRear.garrison >= 1800 ? undefendedEnemyProv : null) ||
-        (isEnemyMopUp && enemyTerritories[0] ? enemyTerritories[0] : null) ||
-        [...preferredFrontline].sort((a, b) => {
-          // Prioritize reinforcing newly captured frontline spearhead cities (`isOccupied`) so offensives sustain momentum
-          const effA = a.garrison - (a.isOccupied ? 4500 : 0);
-          const effB = b.garrison - (b.isOccupied ? 4500 : 0);
-          return effA - effB;
-        })[0] ||
-        enemyTerritories[0];
-
-      if (targetDest && targetDest.id !== srcRear.id) {
-        let route = getCachedArmyRoute({
-          fromId: srcRear.id,
-          toId: targetDest.id,
-          moverNationId: actorId,
-          territories: nextTerritories,
-          nations: nextNations,
-          relations: nextRelations,
-          wars,
-          navalFleets,
-          allowTargetWarDeclaration: false,
-        });
-
-        // Step 3B: Borderless Warring Nations — Obtain Military Access via Diplomacy, Gold Offer, or Ultimatum!
-        if (!route.reachable && frontlineProvs.length === 0) {
-          const corridor = getCachedCorridorRoute({
-            fromId: srcRear.id,
-            toId: targetDest.id,
-            moverNationId: actorId,
-            territories: nextTerritories,
-            nations: nextNations,
-            relations: nextRelations,
-            wars,
-          });
-          const bufferId = corridor.firstBlockingNationId;
-          const bufferNation = bufferId ? nextNations[bufferId] : undefined;
-          const alliedToActorEnemy = Boolean(
-            bufferId &&
-              Array.from(actorEnemies).some((eId) => {
-                const r = getOrCreateRelation(nextRelations, bufferId, eId);
-                return r.isAllied || Boolean(r.allianceType);
-              })
-          );
-
-          if (
-            bufferId &&
-            bufferNation &&
-            !bufferNation.isEliminated &&
-            !actorEnemies.has(bufferId) &&
-            !alliedToActorEnemy
-          ) {
-            const relBuf = getOrCreateRelation(nextRelations, actorId, bufferId);
-            const rKeyBuf = relationKey(actorId, bufferId);
-            const bufProvs = provsByOwner.get(bufferId) || [];
-            const offerGold = Math.max(
-              120,
-              Math.min(
-                380,
-                Math.round(
-                  ((110 + Math.min(8, Math.max(1, bufProvs.length)) * 22) *
-                    (relBuf.score < -15 ? 1.35 : relBuf.score < 0 ? 1.15 : 1.0)) /
-                    10
-                ) * 10
-              )
-            );
-
-            if (bufferId === playerNationId) {
-              const accessCooldownUntil =
-                relBuf.militaryAccessOfferCooldownUntilTick ?? 0;
-              if (
-                corridor.transitNationIds.length <= 1 &&
-                !hasActiveIncomingOffer &&
-                !incomingOffer &&
-                !relBuf.hasMilitaryAccess &&
-                !relBuf.hasEmbargo &&
-                relBuf.score >= -15 &&
-                nextTick >= accessCooldownUntil &&
-                actorNation.treasury >= offerGold + 180
-              ) {
-                writeRelation(rKeyBuf, {
-                  ...relBuf,
-                  militaryAccessOfferCooldownUntilTick: nextTick + 180,
-                });
-                incomingOffer = {
-                  id: `offer_acc_${nextTick}_${actorId}`,
-                  fromNationId: actorId,
-                  kind: 'MILITARY_ACCESS',
-                  goldGift: offerGold,
-                  createdTick: nextTick,
-                  expiresTick: nextTick + 22,
-                  message: `${actorNation.name}, ortak kara sınırı olmayan düşman cephesine ulaşabilmek için topraklarınızdan geçici Askerî Geçiş İzni talep ediyor.`,
-                };
-                actionsCount++;
-                continue;
-              }
-            } else if (!relBuf.hasMilitaryAccess) {
-              let accessSecured = false;
-              const bufArmy = bufProvs.reduce(
-                (s, p) => s + (nextTerritories[p.id]?.garrison || 0),
-                0
-              );
-              let bufAllyArmy = 0;
-              for (const other of Object.values(nextNations)) {
-                if (
-                  !other ||
-                  other.isEliminated ||
-                  other.id === actorId ||
-                  other.id === bufferId
-                ) {
-                  continue;
-                }
-                const r = getOrCreateRelation(nextRelations, bufferId, other.id);
-                if (r.isAllied || Boolean(r.allianceType)) {
-                  const oProvs = provsByOwner.get(other.id) || [];
-                  bufAllyArmy += oProvs.reduce(
-                    (s, p) => s + (nextTerritories[p.id]?.garrison || 0),
-                    0
-                  );
-                }
-              }
-              const effectiveBufStrength = Math.max(
-                2500,
-                bufArmy + Math.round(bufAllyArmy * 0.3)
-              );
-              const bufPers = resolveNationAiPersonality(
-                bufferNation,
-                nextTerritories,
-                lostCoreOwnerIds
-              );
-              const reqUltRatio = Number(
-                (1.35 * AI_PERSONALITY_META[bufPers].ultimatumResistance).toFixed(
-                  2
-                )
-              );
-
-              if (relBuf.score >= 5 && !relBuf.hasEmbargo) {
-                // 1. Friendly Diplomatic Military Access
-                writeRelation(rKeyBuf, {
-                  ...relBuf,
-                  hasMilitaryAccess: true,
-                  militaryAccessExpiresAtTick:
-                    nextTick + MILITARY_ACCESS_DURATION_TICKS,
-                  score: Math.min(100, relBuf.score + 6),
-                });
-                accessSecured = true;
-              } else if (
-                !relBuf.isAllied &&
-                !relBuf.allianceType &&
-                !relBuf.hasNonAggression &&
-                actorTotalGarrison >= effectiveBufStrength * reqUltRatio
-              ) {
-                // 2. Ultimatum to Weaker Buffer Country
-                writeRelation(rKeyBuf, {
-                  ...relBuf,
-                  hasMilitaryAccess: true,
-                  militaryAccessExpiresAtTick:
-                    nextTick + MILITARY_ACCESS_DURATION_TICKS,
-                  score: Math.max(-100, relBuf.score - 20),
-                });
-                newsItems.push({
-                  title: `Geçiş Ültimatomu: ${actorNation.name} → ${bufferNation.name}`,
-                  description: `${actorNation.name}, askeri üstünlüğünü kullanarak aradaki ${bufferNation.name} devletine ültimatom gönderdi ve cepheye yürümek için Askerî Geçiş İzni aldı.`,
-                  type: 'WAR',
-                });
-                accessSecured = true;
-              } else if (
-                !relBuf.hasEmbargo &&
-                relBuf.score >= -35 &&
-                actorNation.treasury >= offerGold + 180
-              ) {
-                // 3. Paid Gold Offer for Transit Corridor
-                actorNation = {
-                  ...actorNation,
-                  treasury: Math.max(0, actorNation.treasury - offerGold),
-                };
-                writeNation(actorId, actorNation);
-                writeNation(bufferId, {
-                  ...bufferNation,
-                  treasury: (bufferNation.treasury || 0) + offerGold,
-                });
-                writeRelation(rKeyBuf, {
-                  ...relBuf,
-                  hasMilitaryAccess: true,
-                  militaryAccessExpiresAtTick:
-                    nextTick + MILITARY_ACCESS_DURATION_TICKS,
-                  score: Math.min(100, relBuf.score + 10),
-                });
-                newsItems.push({
-                  title: `Geçiş Antlaşması: ${actorNation.name} & ${bufferNation.name}`,
-                  description: `${actorNation.name}, cepheye ulaşabilmek için ${offerGold} Altın ödeyerek ${bufferNation.name} topraklarından geçici Askerî Geçiş İzni aldı.`,
-                  type: 'PEACE',
-                });
-                accessSecured = true;
-              }
-
-              if (accessSecured) {
-                route = getCachedArmyRoute({
-                  fromId: srcRear.id,
-                  toId: targetDest.id,
-                  moverNationId: actorId,
-                  territories: nextTerritories,
-                  nations: nextNations,
-                  relations: nextRelations,
-                  wars,
-                  navalFleets,
-                  allowTargetWarDeclaration: false,
-                });
-                if (!route.reachable) {
-                  actionsCount++;
-                  continue;
-                }
-              }
-            }
-          }
-        }
-
-        if (route.reachable && route.hops.length > 0) {
-          const firstHopId = route.hops[0];
-          const firstHopTerr = nextTerritories[firstHopId];
-          const safeInterior = !srcRear.isCapital && srcRear.neighbors.every((id) => nextTerritories[id]?.ownerId === actorId);
-          const overTarget = countAiLandArmies(actorId, Object.values(nextTerritories), [...movements, ...newMovements]) >= AI_ARMY_SOFT_TARGET;
-          const moveRatio = safeInterior && overTarget ? 1 : isPlayerWarAlly
-            ? 0.82
-            : aggressiveCleanupMode
-            ? 0.78
-            : 0.65;
-          const moveTroops = Math.round(srcRear.garrison * moveRatio);
-
-          writeTerritory(srcRear.id, {
-            ...srcRear,
-            garrison: srcRear.garrison - moveTroops,
-            units: scaleUnitComp(srcRear.units, 1 - moveRatio),
-          });
-
-          const isFinalEnemy = Boolean(
-            targetDest.ownerId !== actorId &&
-              actorEnemies.has(targetDest.ownerId)
-          );
-          const isFirstHopAttack = Boolean(
-            isFinalEnemy ||
-              (firstHopTerr &&
-                firstHopTerr.ownerId !== actorId &&
-                actorEnemies.has(firstHopTerr.ownerId))
-          );
-
-          recordNewMovement({
-            id: `ai_war_march_${nextTick}_${srcRear.id}`,
-            ownerId: actorId,
-            fromTerritoryId: srcRear.id,
-            toTerritoryId: firstHopId,
-            finalDestinationId: targetDest.id,
-            routeQueue: route.hops.slice(1),
-            troops: moveTroops,
-            units: scaleUnitComp(srcRear.units, moveRatio),
-            progress: 0,
-            isAttack: isFirstHopAttack,
-          });
-
-          if (isFirstHopAttack && firstHopTerr?.ownerId === playerNationId) {
-            playerAlerts.push(
-              `DÜŞMAN TAARRUZU: ${actorNation.name} ordusu (${moveTroops.toLocaleString('tr-TR')} asker) ${firstHopTerr.name} eyaletimize yürüyor!`
-            );
-          }
-
-          actionsCount++;
-          continue;
-        }
-      }
+    // Step 3 & 3B: Multi-Hop Frontline Concentration, Allied Expedition & Military-Access Corridor Negotiation
+    const rearRes = runAiWartimeRearMarch({
+      actorId,
+      actorNation,
+      actorTotalGarrison,
+      nextTick,
+      playerNationId,
+      isPlayerWarAlly,
+      isEnemyMopUp,
+      aggressiveCleanupMode,
+      hasActiveIncomingOffer,
+      existingIncomingOffer: incomingOffer,
+      refreshedOwned,
+      frontlineProvs,
+      threatenedProvs,
+      strategicEnemyWarProvs,
+      actorEnemies,
+      actorPrimaryEnemies,
+      lostCoreOwnerIds,
+      provsByOwner,
+      wars,
+      navalFleets,
+      movements,
+      newMovements,
+      marchingFromKeys,
+      targetedKeys,
+      newsItems,
+      playerAlerts,
+      getNations: () => nextNations,
+      getTerritories: () => nextTerritories,
+      getRelations: () => nextRelations,
+      writeNation,
+      writeTerritory,
+      writeRelation,
+      recordNewMovement,
+      scoreEnemyTarget,
+      getCachedArmyRoute,
+      getCachedCorridorRoute,
+    });
+    actorNation = rearRes.actorNation;
+    if (rearRes.incomingOffer) {
+      incomingOffer = rearRes.incomingOffer;
     }
-
-    // Step 4: Wartime Naval Operations — Counter-Blockade Interception & Amphibious Coastal Landings
-    if (navalMoveOwners.has(actorId)) continue;
-
-    const actorCoastalList = coastalProvsByOwner.get(actorId);
-    if (!actorCoastalList || actorCoastalList.length === 0) continue;
-
-    const coastalStrongProvs = actorCoastalList
-      .map((p) => nextTerritories[p.id])
-      .filter(
-        (p) =>
-          p &&
-          p.garrison >= (isPlayerWarAlly ? 2400 : 6500) &&
-          !p.siege &&
-          Boolean(p.centroid)
-      )
-      .sort((a, b) => b.garrison - a.garrison);
-    if (coastalStrongProvs.length === 0) continue;
-
-    const srcCoast = coastalStrongProvs[0];
-    const navalSendRatio = isPlayerWarAlly
-      ? 0.78
-      : srcCoast.isCapital
-      ? 0.45
-      : 0.55;
-    const navalTroops = Math.round(srcCoast.garrison * navalSendRatio);
-    if (navalTroops < (isPlayerWarAlly ? 1600 : 3000)) continue;
-
-    // 4A. Counter-Fleet: intercept a hostile SeaArmy blockading our coastline
-    const hostileNearFleet = seaArmies
-      .filter(
-        (f) =>
-          f.ownerId !== actorId &&
-          actorEnemies.has(f.ownerId) &&
-          navalTroops >= f.troops * 0.85 &&
-          coastalStrongProvs.some(
-            (cp) =>
-              Math.hypot(
-                f.coords[0] - cp.centroid[0],
-                f.coords[1] - cp.centroid[1]
-              ) <= 7.5
-          )
-      )
-      .sort((a, b) => a.troops - b.troops)[0];
-
-    if (hostileNearFleet) {
-      const remainingGarrison = Math.max(2500, srcCoast.garrison - navalTroops);
-      writeTerritory(srcCoast.id, {
-        ...srcCoast,
-        garrison: remainingGarrison,
-        units: scaleUnitComp(
-          srcCoast.units,
-          remainingGarrison / Math.max(1, srcCoast.garrison)
-        ),
-      });
-      recordNewMovement({
-        id: `ai_naval_int_${nextTick}_${srcCoast.id}`,
-        ownerId: actorId,
-        fromTerritoryId: srcCoast.id,
-        toTerritoryId: srcCoast.id,
-        fromCoords: srcCoast.centroid,
-        toCoords: hostileNearFleet.coords,
-        targetSeaName: hostileNearFleet.name,
-        isNaval: true,
-        troops: navalTroops,
-        units: scaleUnitComp(srcCoast.units, navalSendRatio),
-        progress: 0,
-        isAttack: true,
-      });
-      if (hostileNearFleet.ownerId === playerNationId) {
-        playerAlerts.push(
-          `DÜŞMAN DONANMASI: ${actorNation.name} filosu (${(navalTroops / 1000).toFixed(1)}B asker) ${hostileNearFleet.name} birliğimize saldırmak üzere denize açıldı!`
-        );
-      }
+    if (rearRes.acted) {
       actionsCount++;
       continue;
     }
 
-    // 4B. Amphibious Assault: cross open water to invade a vulnerable PRIMARY enemy coastal province
-    // Never sail across the world to attack distant undefended provinces of a secondary war ally!
-    const hasPrimaryLandFront = frontlineProvs.some((p) =>
-      p.neighbors.some((nbId) => {
-        const nb = nextTerritories[nbId];
-        return Boolean(nb && actorPrimaryEnemies.has(nb.ownerId));
+    // Step 4: Wartime Naval Operations — Counter-Blockade Interception & Amphibious Coastal Landings
+    if (
+      runAiWartimeNavalOps({
+        actorId,
+        actorNation,
+        nextTick,
+        playerNationId,
+        isPlayerWarAlly,
+        navalMoveOwners,
+        coastalProvsByOwner,
+        frontlineProvs,
+        primaryEnemyWarProvs,
+        actorEnemies,
+        actorPrimaryEnemies,
+        targetedKeys,
+        seaArmies,
+        wars,
+        navalFleets,
+        newsItems,
+        playerAlerts,
+        getNations: () => nextNations,
+        getTerritories: () => nextTerritories,
+        getRelations: () => nextRelations,
+        writeTerritory,
+        recordNewMovement,
+        scoreEnemyTarget,
+        canCachedSeaCross,
       })
-    );
-    const maxAmphibRange = hasPrimaryLandFront ? 7.5 : 26;
-    const coastalEnemyPool =
-      primaryEnemyWarProvs.length > 0 ? actorPrimaryEnemies : actorEnemies;
-    const candidateCoastalTargets: Territory[] = [];
-    for (const enemyId of coastalEnemyPool) {
-      const eCoast = coastalProvsByOwner.get(enemyId);
-      if (!eCoast) continue;
-      for (const rawT of eCoast) {
-        const t = nextTerritories[rawT.id];
-        if (!t || t.ownerId !== enemyId || !t.centroid) continue;
-        if (targetedKeys.has(`${actorId}|${t.id}`)) continue;
-        const dist = Math.hypot(
-          srcCoast.centroid[0] - t.centroid[0],
-          srcCoast.centroid[1] - t.centroid[1]
-        );
-        if (
-          dist <= maxAmphibRange &&
-          navalTroops >= Math.max(3000, t.garrison * 1.05)
-        ) {
-          candidateCoastalTargets.push(t);
-        }
-      }
-    }
-    candidateCoastalTargets.sort(
-      (a, b) =>
-        scoreEnemyTarget(b, srcCoast.centroid) -
-        scoreEnemyTarget(a, srcCoast.centroid)
-    );
-
-    let amphibTarget: Territory | undefined;
-    for (const t of candidateCoastalTargets) {
-      if (
-        canCachedSeaCross({
-          fromCoords: srcCoast.centroid,
-          toCoords: t.centroid,
-          fromId: srcCoast.id,
-          toId: t.id,
-          moverNationId: actorId,
-          territories: nextTerritories,
-          nations: nextNations,
-          relations: nextRelations,
-          wars,
-          navalFleets,
-        })
-      ) {
-        amphibTarget = t;
-        break;
-      }
-    }
-    if (amphibTarget) {
-      const remainingGarrison = Math.max(2500, srcCoast.garrison - navalTroops);
-      writeTerritory(srcCoast.id, {
-        ...srcCoast,
-        garrison: remainingGarrison,
-        units: scaleUnitComp(
-          srcCoast.units,
-          remainingGarrison / Math.max(1, srcCoast.garrison)
-        ),
-      });
-      recordNewMovement({
-        id: `ai_amphib_${nextTick}_${srcCoast.id}_${amphibTarget.id}`,
-        ownerId: actorId,
-        fromTerritoryId: srcCoast.id,
-        toTerritoryId: amphibTarget.id,
-        finalDestinationId: amphibTarget.id,
-        fromCoords: srcCoast.centroid,
-        isNaval: true,
-        troops: navalTroops,
-        units: scaleUnitComp(srcCoast.units, navalSendRatio),
-        progress: 0,
-        isAttack: true,
-      });
-      if (amphibTarget.ownerId === playerNationId) {
-        playerAlerts.push(
-          `AMFİBİ ÇIKARMA UYARISI: ${actorNation.name} donanması (${(navalTroops / 1000).toFixed(1)}B asker) ${amphibTarget.name} kıyımıza çıkarma başlattı!`
-        );
-        newsItems.push({
-          title: `Amfibi Çıkarma: ${amphibTarget.name}`,
-          description: `${actorNation.name} donanması ${srcCoast.name} limanından açılarak ${amphibTarget.name} kıyısına çıkarma harekatı başlattı.`,
-          type: 'WAR',
-        });
-      }
+    ) {
       actionsCount++;
     }
   }

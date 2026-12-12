@@ -45,6 +45,8 @@ import {
   GameStoreSlice,
   GameStoreState,
 } from '../storeTypes';
+import { getActiveModProfile, MODERN_UI_PROFILE_ID } from '../../data/modProfiles';
+import { loadModernModPrefs } from '../../data/modernModFeatures';
 
 type MilitaryAndMovementSliceKeys =
   | 'pendingWarMove'
@@ -334,9 +336,13 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
       return;
     }
     set((s) => {
+      const bypassEquipment =
+        getActiveModProfile().id === MODERN_UI_PROFILE_ID &&
+        loadModernModPrefs().streamlinedMilitary;
       const patch = withSoundCue(recruitUnitDomain({
         territoryId, unitType, amount, baseGoldCost, territories: s.territories,
         nations: s.nations, playerNationId: s.playerNationId, gameMode: s.gameMode, tick: s.tick,
+        bypassEquipment,
       }));
       return { ...patch, ...(patch.recruitFeedback ? { recentRecruitFeedback: patch.recruitFeedback } : {}) };
     });

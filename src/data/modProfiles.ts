@@ -51,11 +51,11 @@ export const BUILT_IN_MOD_PROFILES: readonly ModProfile[] = [
   {
     schemaVersion: 1,
     id: MODERN_UI_PROFILE_ID,
-    name: 'Modern Komuta Arayüzü',
-    version: '1.0.0',
+    name: 'Modern Taktik Arayüz (Tam Dönüşüm)',
+    version: '2.1.0',
     description:
-      'Daha serin kontrastlı, sadeleştirilmiş komuta paneli renkleri. Yalnızca arayüzü değiştirir; senaryo ve oyun kuralları aynı kalır.',
-    palette: { accent: '#53BBD0', surface: '#102238', text: '#E8F5F8' },
+      'Tüm menüleri, üst kaynak çubuğunu, komuta çekmecelerini, ayarları, minimap çerçevesini ve tüm resimli ikonları modern mat karbon-grafit vektör stile dönüştürür. Oyun kuralları aynı kalır.',
+    palette: { accent: '#D8B97A', surface: '#141518', text: '#F3F4F6' },
     source: 'builtin',
   },
 ];

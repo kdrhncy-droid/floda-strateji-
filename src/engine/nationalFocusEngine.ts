@@ -177,6 +177,33 @@ export function canStartNationalFocus(
   return { ok: true };
 }
 
+/**
+ * Returns true when the nation has no active National Focus running AND at least
+ * one focus in its catalog is currently selectable (prerequisites, exclusions,
+ * and upfront treasury cost satisfied).
+ */
+export function hasIdleAvailableNationalFocus(
+  nation:
+    | (Pick<Nation, 'id' | 'activeNationalFocus' | 'completedFocusIds'> & {
+        isEliminated?: boolean;
+        treasury?: number;
+      })
+    | null
+    | undefined,
+  gameMode: GameModeId = 'STANDARD_2026'
+): boolean {
+  if (!nation || nation.isEliminated || nation.activeNationalFocus) {
+    return false;
+  }
+  const catalog = getNationalFocusCatalogForNation(nation.id, gameMode);
+  for (let i = 0; i < catalog.length; i++) {
+    if (canStartNationalFocus(nation, catalog[i].id, gameMode).ok) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function startNationalFocusDomain(params: {
   nation: Nation;
   focusId: string;

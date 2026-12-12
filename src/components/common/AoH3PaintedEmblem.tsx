@@ -1,4 +1,12 @@
 import React, { useEffect, useState } from 'react';
+import { MODERN_UI_PROFILE_ID } from '../../data/modProfiles';
+import { useModProfiles } from '../../hooks/useModProfiles';
+import {
+  type AoH3PaintedEmblemId,
+  ModernTacticalIcon,
+} from './ModernTacticalIcon';
+
+export type { AoH3PaintedEmblemId };
 
 import hudIconGold from '../../assets/images/resource_treasury.jpg';
 import hudIconPopulation from '../../assets/images/resource_population.jpg';
@@ -40,48 +48,6 @@ import emblemStatSpeed from '../../assets/images/emblem_stat_speed_1796754926314
 import emblemStatAnchor from '../../assets/images/emblem_stat_anchor_1796754929948.jpg';
 import emblemStatBlockade from '../../assets/images/emblem_stat_blockade_1796754929919.jpg';
 import emblemNotifScroll from '../../assets/images/emblem_notif_scroll_1796754927682.jpg';
-
-export type AoH3PaintedEmblemId =
-  | 'gold'
-  | 'population'
-  | 'tech'
-  | 'legacy'
-  | 'army'
-  | 'manpower'
-  | 'improve_relations'
-  | 'damage_relations'
-  | 'insult'
-  | 'embargo'
-  | 'war'
-  | 'offensive_pact'
-  | 'defensive_pact'
-  | 'trade'
-  | 'non_aggression'
-  | 'vassal'
-  | 'nav_province'
-  | 'nav_economy'
-  | 'nav_construction'
-  | 'nav_diplomacy'
-  | 'nav_government'
-  | 'map_religion'
-  | 'map_culture'
-  | 'map_terrain'
-  | 'map_weather'
-  | 'trophy_rank'
-  | 'aggressive_threat'
-  | 'reforms_edict'
-  | 'advantages_crest'
-  | 'doctrine_seal'
-  | 'strait_customs'
-  | 'bank_vault'
-  | 'power_grid'
-  | 'eco_invest'
-  | 'stat_attack'
-  | 'stat_defense'
-  | 'stat_speed'
-  | 'stat_anchor'
-  | 'stat_blockade'
-  | 'notif_scroll';
 
 export const AOH3_EMBLEM_URLS: Record<AoH3PaintedEmblemId, string> = {
   gold: hudIconGold,
@@ -175,11 +141,16 @@ export const AoH3PaintedEmblem: React.FC<AoH3PaintedEmblemProps> = ({
   className = '',
   fallback = null,
 }) => {
+  const { activeProfile } = useModProfiles();
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     setFailed(false);
   }, [id]);
+
+  if (activeProfile.id === MODERN_UI_PROFILE_ID) {
+    return <ModernTacticalIcon id={id} size={size} className={className} />;
+  }
 
   const src = AOH3_EMBLEM_URLS[id];
   if ((failed || !src) && fallback) {

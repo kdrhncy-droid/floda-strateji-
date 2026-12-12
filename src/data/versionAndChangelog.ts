@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.9.7';
+export const APP_VERSION = '1.9.8';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,23 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.9.8',
+    title: 'Modern Komuta Modu: İmparatorluk Hedefleri, Hızlı Arama, Teçhizatsız Ordu ve Yakınlaşma Duyarlı Denizler',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Yakınlaştıkça Detaylanan Denizler: Haritaya yaklaştıkça kademeli açılan batimetri, kıyı sığlık parıltıları, mikro dalga çizgileri ve kartografik deniz dokusu eklendi.',
+      'Modern Komuta Arayüzü & Karbon-Grafit Tasarım: Ana Menü -> Modlar altından açılan Modern Mod yenilendi; 3 adalı üst HUD, etiketli sol komuta rayı, 40 modern vektör ikon ve tam iPhone dikey/yatay dokunmatik uyumu eklendi (FLODA Orijinal ve İnşaat menüsü tamamen korundu).',
+      'İmparatorluk Hedefleri, Cephe Odası & Harekat Paneli (Modern Mod): Sağ kenardaki açılır-kapanır Komuta Takibi paneliyle 8 kademeli Altın Çağ hedefinden anında Altın/İnsan Gücü/Miras ödülü alın, canlı savaş skorlarını izleyin ve yürüyen ordulara tek tıkla atlayın.',
+      'Hızlı Komuta Arama (F) & Canlı Sefer Karnesi (Modern Mod): Türkçe karakter duyarlı arama ile tüm şehir/devletlere anında odaklanın; Sefer Karnesi sekmesinde günlük gelir-gider dengesi ve en zengin 5 şehrinizi görün.',
+      'Teçhizatsız Hızlı Ordu, Canlı Hazine Grafiği & Modern Ayarlar Stüdyosu: Modern Modda teçhizat sekmesi kaldırılarak hızlı seferberlik sağlandı; Ekonomi Bütçe sekmesine canlı Hazine trend grafiği + tek tık vergi duruşları (Kalkınma / Dengeli / Savaş Ekonomisi) ve Ayarlara 4 canlı vurgu rengi seçici eklendi.',
+    ],
+  },
+  {
     version: '1.9.7',
     title: 'Şantiye 10–20 Seviye, Başkent Bina Bonusu ve Çentik Güvenli Alan Uyumu',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
+    isCurrent: false,
     highlights: [
       'Şantiye Teşkilatı 10 → 20 Seviye: Konsey Yatırımlarındaki Şantiye Teşkilatı taban azami sınırı 5’ten 10’a yükseltildi; Medeniyet Avantajlarına eklenen yeni Azami Şantiye Teşkilatı Seviyesi yükseltmesiyle (5 kademe × +2) tavan 20 seviyeye kadar genişletilebilir.',
       'Başkent Gelişimi ile Bina Üst Sınırı (+1): Başkent Gelişimi yatırımı yükseltildikçe Başkent Yönetim Sarayı dışındaki tüm eyalet binaları her kademe için +1 azami yükseltme seviyesi kazanır.',

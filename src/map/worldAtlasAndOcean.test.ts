@@ -221,3 +221,33 @@ test('AoH3 Bathymetric ocean palette: progresses monotonically from dark abyssal
   assert.equal(getArcticSeaIceIntensity(7), 0);
   assert.equal(typeof renderCartographicOceanLayer, 'function');
 });
+
+test('Zoom-adaptive ocean quality LOD progresses monotonically with camera zoom', async () => {
+  const { resolveOceanQualityLod } = await import('./oceanDetailLodRenderer');
+
+  const overview = resolveOceanQualityLod(1.0);
+  const regional = resolveOceanQualityLod(2.4);
+  const tactical = resolveOceanQualityLod(4.6);
+  const closeup = resolveOceanQualityLod(8.5);
+
+  assert.equal(overview.tier, 0);
+  assert.equal(overview.useHdBathymetry, false);
+  assert.equal(overview.waveSwellAlpha, 0);
+  assert.equal(overview.coastalDetailAlpha, 0);
+
+  assert.equal(regional.tier, 1);
+  assert.equal(regional.useHdBathymetry, true);
+  assert.ok(regional.waveSwellAlpha > overview.waveSwellAlpha);
+  assert.ok(regional.coastalDetailAlpha > overview.coastalDetailAlpha);
+
+  assert.equal(tactical.tier, 2);
+  assert.ok(tactical.waveSwellAlpha > regional.waveSwellAlpha);
+  assert.ok(tactical.depthContourAlpha > regional.depthContourAlpha);
+  assert.ok(tactical.coastalDetailAlpha > regional.coastalDetailAlpha);
+  assert.ok(tactical.shorelineFoamAlpha > 0);
+
+  assert.equal(closeup.tier, 3);
+  assert.ok(closeup.microCausticAlpha > tactical.microCausticAlpha);
+  assert.ok(closeup.shorelineFoamAlpha > tactical.shorelineFoamAlpha);
+  assert.ok(closeup.coastalDetailAlpha >= tactical.coastalDetailAlpha);
+});

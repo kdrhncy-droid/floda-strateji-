@@ -10,6 +10,7 @@ import {
   getTechTreeForMode,
 } from "../../data/world2026Data";
 import { getNationLegacyPoints } from "../../engine/civilizationLegacyEngine";
+import { hasIdleAvailableNationalFocus } from "../../engine/nationalFocusEngine";
 import { sound } from "../../utils/soundEngine";
 import {
   AoH3GlyphSvg,
@@ -136,6 +137,8 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
               className={`relative min-h-[38px] px-1.5 py-1 rounded-lg text-[10.5px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
                 drawerSection === "FOCUSES"
                   ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] shadow"
+                  : hasIdleAvailableNationalFocus(playerNation, gameMode)
+                  ? "bg-rose-950/75 text-rose-100 border border-rose-500/75 shadow-[0_0_10px_rgba(244,63,94,0.45)] hover:bg-rose-900/80"
                   : "text-[#d8cbb5] hover:text-white"
               }`}
             >
@@ -143,11 +146,13 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
                 <AoH3PaintedEmblem id="legacy" size="2xs" />
               </span>
               <span>Odaklar</span>
-              {!playerNation.activeNationalFocus && (
+              {hasIdleAvailableNationalFocus(playerNation, gameMode) && (
                 <span
                   aria-label="Aktif odak bekleniyor"
-                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                    drawerSection === "FOCUSES" ? "bg-[#14110e]" : "bg-amber-400"
+                  className={`w-2 h-2 rounded-full shrink-0 ${
+                    drawerSection === "FOCUSES"
+                      ? "bg-rose-700 ring-1 ring-[#14110e]"
+                      : "bg-rose-500 shadow-[0_0_6px_rgba(244,63,94,0.9)]"
                   }`}
                 />
               )}

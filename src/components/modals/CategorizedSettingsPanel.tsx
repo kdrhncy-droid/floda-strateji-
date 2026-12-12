@@ -21,6 +21,7 @@ import {
   SettingsSegmentedRow,
   SettingsToggleRow,
 } from './SettingsRowPrimitives';
+import { ModernSettingsStudioCard } from './ModernSettingsStudioCard';
 
 export type SettingsCategoryId =
   | 'GRAPHICS'
@@ -165,6 +166,7 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
         {/* 1. GRAPHICS & PERFORMANCE */}
         {activeCategory === 'GRAPHICS' && (
           <>
+            <ModernSettingsStudioCard />
             <SettingsSection
               title={t('settings.graphicsQualityTitle')}
               description={t('settings.graphicsQualityDesc')}

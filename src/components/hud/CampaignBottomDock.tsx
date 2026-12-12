@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Eye, Pause } from 'lucide-react';
 import type {
   ActiveWar,
@@ -14,6 +15,7 @@ import type {
   Territory,
 } from '../../types/game';
 import type { GameSettings } from '../../engine/gameSettings';
+import { hasIdleAvailableNationalFocus } from '../../engine/nationalFocusEngine';
 import { useGameStore } from '../../store/useGameStore';
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import { cleanNationName } from '../../utils/formatters';
@@ -99,6 +101,14 @@ export function CampaignBottomDock({
   onSetSpeed,
 }: CampaignBottomDockProps) {
   const isSpectatorMode = useGameStore((s) => s.isSpectatorMode);
+  const gameMode = useGameStore((s) => s.gameMode);
+  const isNationalFocusIdle = useMemo(
+    () =>
+      !isSpectatorMode &&
+      screenState === 'PLAYING' &&
+      hasIdleAvailableNationalFocus(playerNation, gameMode),
+    [isSpectatorMode, screenState, playerNation, gameMode]
+  );
   const isBottomOccupied = Boolean(
     activeTab !== 'NONE' ||
       selectedTerritory ||
@@ -220,6 +230,7 @@ export function CampaignBottomDock({
           activeTab={activeTab}
           activeWarCount={diplomacyUnreadCount}
           techAdvantagePoints={playerNation?.techAdvantagePoints ?? 0}
+          isNationalFocusIdle={isNationalFocusIdle}
           onSetActiveTab={onSetActiveTab}
         />
       )}

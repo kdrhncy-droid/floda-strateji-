@@ -30,6 +30,7 @@ import { AssimilationManagementModal } from '../modals/PostPeaceAssimilationModa
 import { SelectionHudBars } from './SelectionHudBars';
 import { CampaignDrawersHost } from './CampaignDrawersHost';
 import { AoH3TopLeftFlagNotifications } from './AoH3TopLeftFlagNotifications';
+import { ModernHudFeaturesLayer } from './ModernHudFeaturesLayer';
 
 export interface PlayingHudOverlayLayerProps {
   screenState: GameScreenState;
@@ -362,6 +363,24 @@ export function PlayingHudOverlayLayer({
         onSetActiveTab={onSetActiveTab}
         onInspectNation={onInspectNation}
         onCancelEnvoy={actions.cancelDiplomaticEnvoy}
+      />
+
+      <ModernHudFeaturesLayer
+        visible={Boolean(!isSpectatorMode && screenState === 'PLAYING' && !showBootSplash && !isTimelapseActive)}
+        canShowOutliner={Boolean(activeTab === 'NONE' && !activeCrisis && !activeSuccession && !showSystemModal && !showLegacyModal && !showTechTreeModal && !activeWarModalId && !inspectedNationId && !pendingWarMove && !pendingWarDeclarationTargetId && !showParchmentHub && !showManpowerModal && !showAssimilationModal)}
+        gameMode={gameMode}
+        playerNation={playerNation}
+        playerNationId={playerNationId}
+        playerEconomy={playerEconomy}
+        playerWorldRank={playerWorldRank}
+        nations={nations}
+        territories={territories}
+        wars={wars}
+        movements={movements}
+        onFocusTerritory={(tid, coords) => { actions.selectTerritoryOnMap(tid); if (coords) onFocusCoords(coords); }}
+        onInspectNation={onInspectNation}
+        onOpenWarModal={actions.setActiveWarModalId}
+        onSetActiveTab={onSetActiveTab}
       />
 
       {mapHighlightTerritoryIds.length > 0 &&

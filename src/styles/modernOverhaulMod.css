@@ -1,0 +1,821 @@
+/* ============================================================================
+   FLODA — Modern Carbon-Graphite UI Overhaul Mod (html[data-floda-ui-mod='modern'])
+   Strictly scoped to the built-in Modern Overhaul Mod activated from Main Menu
+   -> Modlar. Leaves FLODA Original 100% untouched.
+   Design language: Pure matte carbon-graphite & obsidian surfaces (#0b0c0e,
+   #131417, #1b1d22, #24272e) — ZERO muddy navy-blue, ZERO sepia brown!
+   Crisp platinum-silver hairlines, brushed titanium-champagne (#d8b97a) edge
+   accents, warm alabaster-ivory (#f0eadc) active plates, crisp geometric sans
+   + tabular mono numerals, and modernized vector icons across every menu.
+   ============================================================================ */
+
+html[data-floda-ui-mod='modern'] {
+  --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  --floda-obsidian: #0b0c0e;
+  --floda-navy: #141518;
+  --floda-slate: #1c1e23;
+  --floda-gold: #d8b97a;
+  --floda-gold-bright: #efe2c2;
+  --floda-parchment: #f3f4f6;
+  --floda-muted: #989da8;
+  --ui-bg: #0b0c0e;
+  --ui-panel: #141518;
+  --ui-panel-2: #1c1e23;
+  --ui-line: rgba(255, 255, 255, 0.12);
+  --ui-text: #f3f4f6;
+  --ui-muted: #989da8;
+  --ui-gold: #d8b97a;
+  --ui-gold-soft: rgba(216, 185, 122, 0.14);
+  --aoh3-border: rgba(216, 185, 122, 0.4);
+  --aoh3-surface: #141518;
+  --aoh3-muted: #989da8;
+}
+
+html[data-floda-ui-mod='modern'] body {
+  background-color: #0a0b0d;
+  color: #f3f4f6;
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+/* ---------------------------------------------------------------------------
+   1. Top Campaign Resource Ribbon & Floating 3-Island Tactical Command Deck
+   --------------------------------------------------------------------------- */
+html[data-floda-ui-mod='modern'] .hud-header.aoh3-topbar:not([data-modern-top-hud='true']),
+html[data-floda-ui-mod='modern'] .aoh3-topbar:not([data-modern-top-hud='true']) {
+  background: linear-gradient(180deg, rgba(25, 27, 31, 0.97) 0%, rgba(14, 15, 18, 0.99) 100%) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.13) !important;
+  box-shadow:
+    inset 0 -1px 0 rgba(216, 185, 122, 0.24),
+    0 6px 20px rgba(0, 0, 0, 0.56) !important;
+}
+
+/* Floating 3-Island Top HUD: transparent on desktop, sleek compact safe-area header on iPhone */
+html[data-floda-ui-mod='modern'] .hud-header.aoh3-topbar[data-modern-top-hud='true'] {
+  background: rgba(11, 12, 14, 0.94) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.52) !important;
+  height: auto !important;
+  padding-top: max(0.3rem, env(safe-area-inset-top, 0px)) !important;
+  padding-left: max(0.35rem, env(safe-area-inset-left, 0px)) !important;
+  padding-right: max(0.35rem, env(safe-area-inset-right, 0px)) !important;
+}
+
+@media (min-width: 1024px) and (min-height: 541px) {
+  html[data-floda-ui-mod='modern'] .hud-header.aoh3-topbar[data-modern-top-hud='true'] {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+}
+
+/* iPhone Portrait (max-width: 900px, portrait): keep top HUD ultra-compact & prevent onboarding/drawer collision */
+@media (max-width: 900px) and (orientation: portrait) {
+  html[data-floda-ui-mod='modern'] .hud-header.aoh3-topbar[data-modern-top-hud='true'] .modern-hud-island-left,
+  html[data-floda-ui-mod='modern'] .hud-header.aoh3-topbar[data-modern-top-hud='true'] .modern-hud-island-right {
+    border-radius: 7px !important;
+    box-shadow: none !important;
+  }
+
+  html[data-floda-ui-mod='modern'] .hud-header.aoh3-topbar[data-modern-top-hud='true'] .modern-hud-island-center {
+    border-radius: 7px !important;
+    box-shadow: none !important;
+  }
+
+  html[data-floda-ui-mod='modern'] .hud-onboarding-card.is-top-docked {
+    top: calc(env(safe-area-inset-top, 0px) + 8.1rem) !important;
+  }
+
+  html[data-floda-ui-mod='modern'] .hud-drawer-wrapper {
+    --hud-drawer-top: calc(env(safe-area-inset-top, 0px) + 8.1rem);
+  }
+}
+
+/* iPhone Landscape (max-height: 540px, landscape): crisp single 46px row with ZERO truncation! */
+@media (max-height: 540px) and (orientation: landscape) {
+  html[data-floda-ui-mod='modern'] .hud-header.aoh3-topbar[data-modern-top-hud='true'] {
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+    height: 2.9rem !important;
+    min-height: 2.9rem !important;
+    max-height: 2.9rem !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 0.35rem !important;
+    padding-top: 0.2rem !important;
+    padding-bottom: 0.2rem !important;
+    padding-left: max(0.45rem, env(safe-area-inset-left, 0px)) !important;
+    padding-right: max(0.45rem, env(safe-area-inset-right, 0px)) !important;
+    background: rgba(11, 12, 14, 0.96) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+    overflow: hidden !important;
+  }
+
+  html[data-floda-ui-mod='modern'] .hud-header[data-modern-top-hud='true'] .modern-hud-mobile-toprow {
+    display: contents !important;
+  }
+
+  html[data-floda-ui-mod='modern'] .hud-header[data-modern-top-hud='true'] .modern-hud-island-left {
+    order: 1 !important;
+    flex: 0 0 auto !important;
+    padding: 0.15rem 0.35rem !important;
+    gap: 0.3rem !important;
+    box-shadow: none !important;
+  }
+
+  html[data-floda-ui-mod='modern'] .hud-header[data-modern-top-hud='true'] .modern-hud-nation-name,
+  html[data-floda-ui-mod='modern'] .hud-header[data-modern-top-hud='true'] .modern-hud-nation-sub {
+    display: none !important;
+  }
+
+  html[data-floda-ui-mod='modern'] .hud-header[data-modern-top-hud='true'] .modern-hud-island-center {
+    order: 2 !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    scrollbar-width: none !important;
+    box-shadow: none !important;
+  }
+
+  html[data-floda-ui-mod='modern'] .hud-header[data-modern-top-hud='true'] .modern-hud-island-center::-webkit-scrollbar {
+    display: none !important;
+  }
+
+  html[data-floda-ui-mod='modern'] .hud-header[data-modern-top-hud='true'] .modern-hud-metric {
+    flex: 1 0 auto !important;
+    padding: 0.16rem 0.28rem !important;
+    gap: 0.22rem !important;
+    border-top: 0 !important;
+  }
+
+  html[data-floda-ui-mod='modern'] .hud-header[data-modern-top-hud='true'] .modern-hud-metric svg {
+    width: 13px !important;
+    height: 13px !important;
+  }
+
+  html[data-floda-ui-mod='modern'] .hud-header[data-modern-top-hud='true'] .modern-hud-metric-lbl {
+    font-size: 7px !important;
+    letter-spacing: 0.03em !important;
+    line-height: 1 !important;
+  }
+
+  html[data-floda-ui-mod='modern'] .hud-header[data-modern-top-hud='true'] .modern-hud-metric-val {
+    font-size: 10px !important;
+    line-height: 1.1 !important;
+    margin-top: 1px !important;
+  }
+
+  html[data-floda-ui-mod='modern'] .hud-header[data-modern-top-hud='true'] .modern-hud-metric-sub {
+    display: none !important;
+  }
+
+  html[data-floda-ui-mod='modern'] .hud-header[data-modern-top-hud='true'] .modern-hud-island-right {
+    order: 3 !important;
+    flex: 0 0 auto !important;
+    padding: 0.15rem 0.35rem !important;
+    gap: 0.25rem !important;
+    box-shadow: none !important;
+  }
+
+  html[data-floda-ui-mod='modern'] .hud-header[data-modern-top-hud='true'] .modern-hud-zoom-cluster {
+    display: none !important;
+  }
+
+  html[data-floda-ui-mod='modern'] .hud-onboarding-card.is-top-docked {
+    top: 3.15rem !important;
+  }
+
+  html[data-floda-ui-mod='modern'] .hud-bottom-nav[data-modern-left-rail='true'] {
+    top: calc(2.95rem + (100dvh - 2.95rem) / 2) !important;
+    width: 3.9rem !important;
+  }
+
+  html[data-floda-ui-mod='modern'] .hud-drawer-wrapper[data-drawer-tab] {
+    top: 3.05rem !important;
+    left: calc(4.65rem + env(safe-area-inset-left, 0px)) !important;
+  }
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-crest {
+  padding: 2px;
+  border-radius: 3px;
+  border: 1px solid rgba(216, 185, 122, 0.6);
+  background: linear-gradient(180deg, #22242a, #101114);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.85),
+    0 4px 12px rgba(0, 0, 0, 0.55);
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-crest::after {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-crest-ribbon {
+  border-radius: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(180deg, rgba(30, 32, 37, 0.96), rgba(15, 16, 19, 0.98));
+  color: #e6cb8c;
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-crest-ribbon-sep {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-stat {
+  border-right: 1px solid rgba(255, 255, 255, 0.09);
+  background: transparent;
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-stat:first-child {
+  border-left: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-stat:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-right-color: rgba(216, 185, 122, 0.3);
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-stat.is-active {
+  background: rgba(216, 185, 122, 0.1);
+  box-shadow: inset 0 -2px 0 #d8b97a;
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-stat-emblem.modern-hud-icon {
+  filter: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-stat-icon {
+  color: #d8b97a;
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-stat-value {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #f5f6f8;
+  letter-spacing: -0.01em;
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-stat-sub {
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-weight: 700;
+  color: #9ca1ac;
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-stat-sub.is-up {
+  color: #5eead4;
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-stat-sub.is-down {
+  color: #fb7185;
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-dateplaque {
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(180deg, rgba(28, 30, 35, 0.96), rgba(15, 16, 19, 0.98));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-datenow {
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #f5f6f8;
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-topbtn {
+  border-radius: 4px;
+  color: #c7cbd4;
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-topbtn:hover {
+  color: #ffffff;
+  border-color: rgba(216, 185, 122, 0.45);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-topbtn.is-active {
+  color: #0c0d0f;
+  border-color: #f5f0e3;
+  background: #f0eadc;
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-zoom-btn {
+  border-radius: 4px;
+  border-color: rgba(255, 255, 255, 0.14);
+  background: linear-gradient(180deg, #22242a, #141518);
+  color: #d8b97a;
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-zoom-btn:hover {
+  border-color: rgba(216, 185, 122, 0.7);
+  background: linear-gradient(180deg, #2c2f36, #1b1d22);
+  color: #ffffff;
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-time-btn {
+  border-radius: 3px;
+  border-color: rgba(255, 255, 255, 0.13);
+  background: linear-gradient(180deg, #212328, #141518);
+  color: #d1d5db;
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-time-btn:hover {
+  border-color: rgba(216, 185, 122, 0.6);
+  color: #ffffff;
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-time-btn.is-active {
+  background: #f0eadc;
+  border-color: #faf5e8;
+  color: #0c0d0f;
+}
+
+/* ---------------------------------------------------------------------------
+   2. Left Vertical Tactical Command Rail & Repositioned Modern Desktop Layout
+   --------------------------------------------------------------------------- */
+html[data-floda-ui-mod='modern'] .hud-bottom-nav.aoh3-nav {
+  background: linear-gradient(180deg, rgba(22, 24, 28, 0.97) 0%, rgba(12, 13, 16, 0.99) 100%) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 14px 34px rgba(0, 0, 0, 0.62) !important;
+}
+
+@media (min-width: 901px) and (min-height: 541px) {
+  /* Dock the labeled modern command rail cleanly under Top-Left Nation Island */
+  html[data-floda-ui-mod='modern'] .hud-bottom-nav.aoh3-nav[data-modern-left-rail='true'] {
+    position: fixed !important;
+    left: 0.625rem !important;
+    top: 4.85rem !important;
+    transform: none !important;
+    width: 4.85rem !important;
+    height: auto !important;
+    padding: 0.38rem !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0.28rem !important;
+    border-radius: 10px !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  }
+
+  html[data-floda-ui-mod='modern'] .hud-bottom-nav[data-modern-left-rail='true'] .hud-bottom-nav-btn {
+    min-height: 3.15rem !important;
+    padding: 0.36rem 0.2rem !important;
+    border-radius: 7px !important;
+    gap: 0.26rem !important;
+  }
+
+  html[data-floda-ui-mod='modern'] .hud-bottom-nav[data-modern-left-rail='true'] .hud-bottom-nav-btn span {
+    font-size: 0.62rem !important;
+    line-height: 0.8rem !important;
+    letter-spacing: 0.01em !important;
+  }
+
+  /* Float Command Drawers cleanly beside the wider Modern Left Rail & below Floating Top Deck */
+  html[data-floda-ui-mod='modern'] .hud-drawer-wrapper {
+    top: 4.85rem !important;
+    left: 6.1rem !important;
+    bottom: 0.85rem !important;
+    width: min(468px, 44vw) !important;
+    max-width: min(468px, 44vw) !important;
+  }
+
+  html[data-floda-ui-mod='modern'] .hud-province-quickbar {
+    left: 6.1rem !important;
+    bottom: 0.85rem !important;
+  }
+
+  html[data-floda-ui-mod='modern'] .hud-mehter-dock {
+    left: 6.1rem !important;
+  }
+
+  html[data-floda-ui-mod='modern'] .hud-diplomatic-alert-card {
+    margin-left: 5.45rem !important;
+  }
+
+  /* Keep top-right overlays & notifications cleanly below the floating Right Speed Island */
+  html[data-floda-ui-mod='modern'] .hud-envoy-overlay,
+  html[data-floda-ui-mod='modern'] .hud-notification-center,
+  html[data-floda-ui-mod='modern'] .hud-action-feedback-panel {
+    top: 4.85rem !important;
+  }
+}
+
+html[data-floda-ui-mod='modern'] .hud-bottom-nav.aoh3-nav .hud-nav-idle {
+  color: #a4a9b4;
+}
+
+html[data-floda-ui-mod='modern'] .hud-bottom-nav.aoh3-nav .hud-nav-idle:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+html[data-floda-ui-mod='modern'] .hud-bottom-nav.aoh3-nav .hud-bottom-nav-btn.hud-nav-active {
+  background: #f0eadc !important;
+  color: #0c0d0f !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 0 0 1px rgba(216, 185, 122, 0.6),
+    0 4px 12px rgba(0, 0, 0, 0.42) !important;
+}
+
+html[data-floda-ui-mod='modern'] .hud-bottom-nav-btn.hud-nav-active .modern-tactical-icon {
+  background-color: #16181c !important;
+  border-color: rgba(12, 13, 15, 0.45) !important;
+}
+
+/* ---------------------------------------------------------------------------
+   3. Floating Command Drawers (Matte Carbon-Graphite Panel)
+   --------------------------------------------------------------------------- */
+html[data-floda-ui-mod='modern'] .hud-drawer-card {
+  background: rgba(18, 19, 23, 0.98) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 10px !important;
+  box-shadow:
+    inset 0 1px 0 rgba(216, 185, 122, 0.28),
+    0 22px 54px rgba(0, 0, 0, 0.72) !important;
+  color: #f3f4f6 !important;
+}
+
+html[data-floda-ui-mod='modern'] .hud-drawer-header {
+  background: linear-gradient(180deg, #1d1f24 0%, #141519 100%) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.11) !important;
+}
+
+html[data-floda-ui-mod='modern'] .hud-drawer-header h2 {
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif !important;
+  letter-spacing: 0.01em;
+  color: #f6f7f9 !important;
+}
+
+/* Segmented tabs inside drawers & modals */
+html[data-floda-ui-mod='modern'] [role='tab'] {
+  border-radius: 4px !important;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+html[data-floda-ui-mod='modern'] [role='tab'][aria-selected='true'] {
+  background: #f0eadc !important;
+  color: #0c0d0f !important;
+  border-color: #f7f1e3 !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+html[data-floda-ui-mod='modern'] [role='tab'][aria-selected='false'] {
+  background: #17191d !important;
+  color: #a6abb6 !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+html[data-floda-ui-mod='modern'] [role='tab'][aria-selected='false']:hover {
+  background: #22252b !important;
+  color: #f5f6f8 !important;
+  border-color: rgba(216, 185, 122, 0.42) !important;
+}
+
+/* Modern sleek treatment for card artwork thumbnails (units, buildings, techs, portraits) */
+html[data-floda-ui-mod='modern'] :is(.hud-drawer-card, [role='dialog']) img:not(.modern-preserve-img) {
+  border-color: rgba(255, 255, 255, 0.14);
+  filter: saturate(0.86) contrast(1.04);
+}
+
+/* ---------------------------------------------------------------------------
+   4. Province Quickbar, Map Plaques, Minimap, Active Battles & Chips
+   --------------------------------------------------------------------------- */
+html[data-floda-ui-mod='modern'] .aoh3-quickbar {
+  background: linear-gradient(180deg, rgba(24, 26, 31, 0.98) 0%, rgba(14, 15, 18, 0.99) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  border-top-color: rgba(216, 185, 122, 0.45) !important;
+  border-radius: 6px !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 18px 40px rgba(0, 0, 0, 0.68) !important;
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-quickbar::before {
+  border-color: rgba(255, 255, 255, 0.06);
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-plaque,
+html[data-floda-ui-mod='modern'] .hud-mapmode-shell,
+html[data-floda-ui-mod='modern'] .hud-macro-bar,
+html[data-floda-ui-mod='modern'] .hud-surface,
+html[data-floda-ui-mod='modern'] .hud-chip {
+  background: linear-gradient(180deg, rgba(24, 26, 31, 0.97) 0%, rgba(14, 15, 18, 0.99) 100%) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 8px 22px rgba(0, 0, 0, 0.52) !important;
+  color: #f3f4f6;
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-minimap {
+  border: 1px solid rgba(216, 185, 122, 0.45) !important;
+  border-radius: 4px !important;
+  background: linear-gradient(180deg, rgba(20, 21, 25, 0.98), rgba(11, 12, 14, 0.99)) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.85),
+    0 14px 34px rgba(0, 0, 0, 0.7) !important;
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-minimap-toolbar {
+  border-bottom-color: rgba(255, 255, 255, 0.11) !important;
+  background: linear-gradient(180deg, rgba(28, 30, 36, 0.97), rgba(16, 17, 21, 0.99)) !important;
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-minimap-btn {
+  color: #b7bcc6;
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-minimap-btn:hover,
+html[data-floda-ui-mod='modern'] .aoh3-minimap-btn.is-active {
+  color: #0c0d0f;
+  border-color: #f0eadc;
+  background: #f0eadc;
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-minimap-caption {
+  color: #9ca1ac;
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-chip-label,
+html[data-floda-ui-mod='modern'] .aoh3-flagchip,
+html[data-floda-ui-mod='modern'] .aoh3-chip-clear {
+  background: linear-gradient(180deg, rgba(26, 28, 33, 0.97), rgba(14, 15, 18, 0.99)) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: #eef0f3 !important;
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-hint {
+  border-color: rgba(216, 185, 122, 0.5) !important;
+  background: linear-gradient(180deg, rgba(29, 31, 37, 0.98), rgba(16, 17, 21, 0.99)) !important;
+  color: #f5f6f8 !important;
+}
+
+html[data-floda-ui-mod='modern'] .hud-active-battles {
+  background: rgba(17, 18, 22, 0.97) !important;
+  border-color: rgba(216, 185, 122, 0.42) !important;
+  border-radius: 6px !important;
+  color: #f3f4f6 !important;
+}
+
+html[data-floda-ui-mod='modern'] .hud-active-battle-row {
+  border-top-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+html[data-floda-ui-mod='modern'] .hud-active-battle-row:hover {
+  background: #22252b !important;
+}
+
+/* ---------------------------------------------------------------------------
+   5. ALL Menus, Scenario Select, Mod Manager, Settings & Dialog Modals
+   --------------------------------------------------------------------------- */
+html[data-floda-ui-mod='modern'] [role='dialog']:not(.title-menu-root),
+html[data-floda-ui-mod='modern'] .aoh3-panel,
+html[data-floda-ui-mod='modern'] .aoh3-menu-panel {
+  background: #141518 !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  border-radius: 8px !important;
+  color: #f3f4f6 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(216, 185, 122, 0.24),
+    0 24px 64px rgba(0, 0, 0, 0.74) !important;
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-menu-btn {
+  background: linear-gradient(180deg, #1d1f24 0%, #141519 100%) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: #f3f4f6 !important;
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-menu-btn:hover {
+  background: linear-gradient(180deg, #262930 0%, #1a1c21 100%) !important;
+  border-color: rgba(216, 185, 122, 0.6) !important;
+}
+
+html[data-floda-ui-mod='modern'] .aoh3-menu-btn-primary {
+  background: #f0eadc !important;
+  border-color: #faf5e8 !important;
+  color: #0c0d0f !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+}
+
+html[data-floda-ui-mod='modern'] [data-testid='new-game-scenario-select'],
+html[data-floda-ui-mod='modern'] [data-testid='mod-manager-view'] {
+  background-color: #0c0d0f !important;
+  color: #f3f4f6 !important;
+}
+
+html[data-floda-ui-mod='modern'] [data-testid='new-game-scenario-select'] header,
+html[data-floda-ui-mod='modern'] [data-testid='mod-manager-view'] header {
+  background: rgba(18, 19, 23, 0.96) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.11) !important;
+}
+
+html[data-floda-ui-mod='modern'] [data-testid='new-game-scenario-select'] [data-testid^='scenario-card-'] {
+  background: #16181c !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  border-radius: 8px !important;
+}
+
+html[data-floda-ui-mod='modern'] [data-testid='new-game-scenario-select'] [data-testid^='scenario-card-']:hover {
+  background: #1e2026 !important;
+  border-color: rgba(216, 185, 122, 0.65) !important;
+}
+
+html[data-floda-ui-mod='modern'] [data-testid='main-settings-modal'] input[type='range'],
+html[data-floda-ui-mod='modern'] .hud-drawer-card input[type='range'],
+html[data-floda-ui-mod='modern'] [role='dialog'] input[type='range'] {
+  accent-color: #d8b97a;
+}
+
+/* ---------------------------------------------------------------------------
+   6. Neutralize ALL Hardcoded Warm-Sepia & Dark-Blue Surfaces Inside Modern Mod
+      Strictly scoped under html[data-floda-ui-mod='modern'] so FLODA Original
+      stays 100% untouched while Modern Mod is pure neutral matte carbon-graphite!
+   --------------------------------------------------------------------------- */
+html[data-floda-ui-mod='modern'] :is(
+  [class*='bg-[#070'],
+  [class*='bg-[#090'],
+  [class*='bg-[#0a0'],
+  [class*='bg-[#0b0'],
+  [class*='bg-[#0b1119'],
+  [class*='bg-[#0c09'],
+  [class*='bg-[#0c1'],
+  [class*='bg-[#0d0'],
+  [class*='bg-[#0e0b'],
+  [class*='bg-[#0f0'],
+  [class*='bg-[#0f1622'],
+  [class*='bg-[#100'],
+  [class*='bg-[#110'],
+  [class*='bg-[#120'],
+  [class*='bg-[#130'],
+  [class*='bg-[#1310'],
+  [class*='bg-[#1311'],
+  [class*='bg-[#1410'],
+  [class*='bg-[#1411'],
+  [class*='bg-[#151'],
+  [class*='bg-[#1611'],
+  [class*='bg-[#1612'],
+  [class*='bg-[#1613'],
+  [class*='bg-[#161f2e'],
+  [class*='bg-[#1712'],
+  [class*='bg-[#1713'],
+  [class*='bg-[#1812'],
+  [class*='bg-[#1813'],
+  [class*='bg-[#1814'],
+  [class*='bg-slate-950']
+) {
+  background-color: #101114 !important;
+}
+
+html[data-floda-ui-mod='modern'] :is(
+  [class*='bg-[#191'],
+  [class*='bg-[#1a1'],
+  [class*='bg-[#1b1'],
+  [class*='bg-[#1c1'],
+  [class*='bg-[#1d15'],
+  [class*='bg-[#1d16'],
+  [class*='bg-[#1d17'],
+  [class*='bg-[#1d18'],
+  [class*='bg-[#1e1'],
+  [class*='bg-[#1f1'],
+  [class*='bg-[#201'],
+  [class*='bg-slate-900']
+) {
+  background-color: #16181c !important;
+}
+
+html[data-floda-ui-mod='modern'] :is(
+  [class*='bg-[#211'],
+  [class*='bg-[#221'],
+  [class*='bg-[#231'],
+  [class*='bg-[#241'],
+  [class*='bg-[#251'],
+  [class*='bg-[#261'],
+  [class*='bg-[#2621'],
+  [class*='bg-[#271'],
+  [class*='bg-[#2720'],
+  [class*='bg-[#281'],
+  [class*='bg-[#2820'],
+  [class*='bg-[#2920'],
+  [class*='bg-[#2922'],
+  [class*='bg-[#2a1f'],
+  [class*='bg-[#2a2'],
+  [class*='bg-[#2b2'],
+  [class*='bg-[#2c2'],
+  [class*='bg-[#2d2'],
+  [class*='bg-[#2e2'],
+  [class*='bg-[#2f2'],
+  [class*='bg-[#302'],
+  [class*='bg-[#312'],
+  [class*='bg-[#322'],
+  [class*='bg-[#332'],
+  [class*='bg-[#342'],
+  [class*='bg-[#352'],
+  [class*='bg-[#362'],
+  [class*='bg-[#382'],
+  [class*='bg-[#3a2'],
+  [class*='bg-[#3b2'],
+  [class*='bg-[#3b31'],
+  [class*='bg-[#c89d54]/10'],
+  [class*='bg-[#c89d54]/15'],
+  [class*='bg-[#c89d54]/20'],
+  [class*='bg-amber-950'],
+  [class*='bg-cyan-950']
+) {
+  background-color: #1e2026 !important;
+}
+
+html[data-floda-ui-mod='modern'] :is(
+  [class*='bg-[#c89d54'],
+  [class*='bg-[#caa15a'],
+  [class*='bg-[#d4ab5f'],
+  [class*='bg-[#d8b26e']
+):not([class*='/']) {
+  background-color: #f0eadc !important;
+  color: #0c0d0f !important;
+}
+
+html[data-floda-ui-mod='modern'] :is(
+  [class*='border-[#3'],
+  [class*='border-[#4'],
+  [class*='border-[#5'],
+  [class*='border-[#6'],
+  [class*='border-[#7'],
+  [class*='border-[#8'],
+  [class*='border-cyan-200'],
+  [class*='border-cyan-300']
+) {
+  border-color: rgba(255, 255, 255, 0.13) !important;
+}
+
+html[data-floda-ui-mod='modern'] :is(
+  [class*='border-[#c89d54'],
+  [class*='border-[#caa15a'],
+  [class*='border-[#e0bc78'],
+  [class*='border-[#e0b86e']
+) {
+  border-color: var(--floda-mod-border-gold, rgba(216, 185, 122, 0.42)) !important;
+}
+
+html[data-floda-ui-mod='modern'] :is(
+  [class*='text-[#c89d54'],
+  [class*='text-[#caa15a'],
+  [class*='text-[#d8b97a'],
+  [class*='text-[#e0b86e'],
+  [class*='text-[#e5c27b'],
+  [class*='text-[#e8cb88']
+) {
+  color: var(--floda-mod-accent, #d8b97a) !important;
+}
+
+html[data-floda-ui-mod='modern'] :is(
+  [class*='text-[#9e927d'],
+  [class*='text-[#a89b86'],
+  [class*='text-[#b2a58f'],
+  [class*='text-[#b8a990'],
+  [class*='text-[#b8aa92'],
+  [class*='text-[#bfb29b']
+) {
+  color: #989da8 !important;
+}
+
+html[data-floda-ui-mod='modern'] :is(
+  [class*='text-[#cbbda4'],
+  [class*='text-[#cfc3ae'],
+  [class*='text-[#d6cbb8'],
+  [class*='text-[#e6dac4']
+) {
+  color: #d4d7de !important;
+}
+
+html[data-floda-ui-mod='modern'] :is(
+  [class*='text-[#f0e6d2'],
+  [class*='text-[#f3ead7'],
+  [class*='text-[#f5ecd9'],
+  [class*='text-[#faf2e0']
+) {
+  color: #f3f4f6 !important;
+}
+
+/* Tactical translucent surface mode (optional in Modern Settings Studio — no backdrop-filter over canvas) */
+html[data-floda-ui-mod='modern'][data-floda-modern-surface='tactical'] .modern-hud-island-left,
+html[data-floda-ui-mod='modern'][data-floda-modern-surface='tactical'] .modern-hud-island-center,
+html[data-floda-ui-mod='modern'][data-floda-modern-surface='tactical'] .modern-hud-island-right,
+html[data-floda-ui-mod='modern'][data-floda-modern-surface='tactical'] [data-testid='modern-tactical-outliner'],
+html[data-floda-ui-mod='modern'][data-floda-modern-surface='tactical'] [data-testid='modern-outliner-open-btn'],
+html[data-floda-ui-mod='modern'][data-floda-modern-surface='tactical'] .modern-left-rail-shell {
+  background-color: rgba(13, 15, 20, 0.80) !important;
+  border-color: var(--floda-mod-border-gold, rgba(216, 185, 122, 0.36)) !important;
+}

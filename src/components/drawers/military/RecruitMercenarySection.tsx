@@ -59,6 +59,7 @@ export interface RecruitMercenarySectionProps {
   activeArmyGen: ReturnType<typeof getArmyGenerationInfo>;
   capitalName?: string;
   equipmentProfile?: NationIndustrialEquipmentProfile;
+  hideEquipment?: boolean;
   onOpenIndustryTab?: () => void;
   onOpenLogisticsInvestment?: () => void;
   onSelectTerritory: (territoryId: string) => void;
@@ -103,6 +104,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
   activeArmyGen,
   capitalName = "Başkent",
   equipmentProfile,
+  hideEquipment = false,
   onOpenIndustryTab,
   onOpenLogisticsInvestment,
   onSelectTerritory,
@@ -244,7 +246,7 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
               </span>
               <span className="text-[#9e907a]">Nesil · {activeArmyGen.generationLabel}</span>
             </div>
-            {equipmentProfile && (
+            {!hideEquipment && equipmentProfile && (
               <RecruitEquipmentSummaryStrip profile={equipmentProfile} gameMode={gameMode} onOpenIndustryTab={onOpenIndustryTab} />
             )}
 
@@ -558,7 +560,9 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                           </div>
                         </div>
 
-                        <RecruitUnitEquipmentCostRow lightCost={row.lightCost1k} heavyCost={row.heavyCost1k} profile={equipmentProfile} gameMode={gameMode} />
+                        {!hideEquipment && (
+                          <RecruitUnitEquipmentCostRow lightCost={row.lightCost1k} heavyCost={row.heavyCost1k} profile={equipmentProfile} gameMode={gameMode} />
+                        )}
 
                         {!row.isUnlocked ? (
                           <div className="px-2.5 py-2 rounded-xl bg-[#120e0a] border border-rose-500/30 text-[10.5px] text-amber-200 flex items-center justify-between gap-2">
@@ -597,7 +601,9 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                                     {reg.label}
                                   </div>
                                   <div className="text-[9.5px] font-mono-num tabular-nums text-[#c5b79e] leading-tight">
-                                    {reg.gold}A · {reg.days}g · {regEquipment.light}H{regEquipment.heavy > 0 ? `/${regEquipment.heavy}A` : ''}
+                                    {hideEquipment
+                                      ? `${reg.gold}A · ${reg.days}g`
+                                      : `${reg.gold}A · ${reg.days}g · ${regEquipment.light}H${regEquipment.heavy > 0 ? `/${regEquipment.heavy}A` : ''}`}
                                   </div>
                                 </button>
                               );

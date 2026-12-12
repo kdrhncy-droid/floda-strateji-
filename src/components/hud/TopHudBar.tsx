@@ -36,7 +36,11 @@ import { sound } from '../../utils/soundEngine';
 import { useTranslation } from '../../i18n/useTranslation';
 import { AoH3TopMenu } from './AoH3TopMenu';
 import { HoldStatPopoverId, TopHudHoldPopover } from './TopHudHoldPopover';
-import { AOH3_EMBLEM_URLS } from '../common/AoH3PaintedEmblem';
+import { AOH3_EMBLEM_URLS, type AoH3PaintedEmblemId } from '../common/AoH3PaintedEmblem';
+import { ModernTacticalIcon } from '../common/ModernTacticalIcon';
+import { MODERN_UI_PROFILE_ID } from '../../data/modProfiles';
+import { useModProfiles } from '../../hooks/useModProfiles';
+import { ModernTopHudBar } from './ModernTopHudBar';
 import {
   isTutorialHighlightTarget,
   useGuidedTutorialState,
@@ -82,24 +86,19 @@ interface TopHudBarProps {
 }
 
 const HUD_EMBLEM_URLS = AOH3_EMBLEM_URLS;
+const HUD_EMBLEM_ID_BY_URL = new Map<string, AoH3PaintedEmblemId>(
+  (Object.entries(AOH3_EMBLEM_URLS) as Array<[AoH3PaintedEmblemId, string]>).map(([id, url]) => [url, id])
+);
 
-const HudResourceEmblem: React.FC<{
-  src: string;
-  fallback: React.ReactNode;
-}> = ({ src, fallback }) => {
+const HudResourceEmblem: React.FC<{ src: string; fallback: React.ReactNode }> = ({ src, fallback }) => {
+  const { activeProfile } = useModProfiles();
   const [failed, setFailed] = useState(false);
+  if (activeProfile.id === MODERN_UI_PROFILE_ID) {
+    const emblemId = HUD_EMBLEM_ID_BY_URL.get(src);
+    if (emblemId) return <ModernTacticalIcon id={emblemId} variant="hud" className="aoh3-stat-emblem" />;
+  }
   if (failed) return <>{fallback}</>;
-  return (
-    <img
-      src={src}
-      alt=""
-      aria-hidden="true"
-      loading="eager"
-      decoding="async"
-      onError={() => setFailed(true)}
-      className="aoh3-stat-emblem"
-    />
-  );
+  return <img src={src} alt="" aria-hidden="true" loading="eager" decoding="async" onError={() => setFailed(true)} className="aoh3-stat-emblem" />;
 };
 
 const signed = (value: number, digits = 0, locale = 'tr-TR') => {
@@ -163,6 +162,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
   isSandboxActive = false,
 }) => {
   const { t, intlLocale } = useTranslation();
+  const { activeProfile } = useModProfiles();
   const tutorialState = useGuidedTutorialState();
   const sandboxEnabled = useGameStore((s) => s.sandboxEnabled);
   const isSpectatorMode = useGameStore((s) => s.isSpectatorMode);
@@ -342,6 +342,10 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
 
   const cellClass = (tab: BottomDrawerTab) =>
     `aoh3-stat ${activeTab === tab ? 'is-active' : ''}`;
+
+  if (activeProfile.id === MODERN_UI_PROFILE_ID) {
+    return <ModernTopHudBar playerNation={playerNation} nationTitle={nationTitle} playerEconomy={playerEconomy} activeTab={activeTab} speed={speed} dateLabel={dateLabel} hourLabel={hourLabel} seasonName={seasonHeadline.seasonName} seasonTooltip={seasonHeadline.tooltip} SeasonIcon={SeasonIcon} seasonIconTone={seasonIconTone} rankDisplay={rankDisplay} treasuryLabel={treasuryLabel} dailyGoldSigned={signed(playerEconomy.netDailyGold, 1, intlLocale)} populationLabel={populationLabel} researchPct={researchPct} researchMonthlyLabel={researchMonthlyLabel} legacyMonthlyLabel={legacyMonthlyLabel} armyLabel={armyLabel} supplyStatus={supplyStatus} manpowerLabel={manpowerLabel} manpowerGrowthLabel={manpowerGrowthLabel} isManpowerFull={isManpowerFull} missingAdvisorCount={missingAdvisorCount} parchmentAlertCount={parchmentAlertCount} parchmentHasUrgent={parchmentHasUrgent} isParchmentOpen={isParchmentOpen} newsCount={newsCount} isSpectatorMode={isSpectatorMode} sandboxEnabled={sandboxEnabled} effectiveSandboxActive={effectiveSandboxActive} showZoomControls={showZoomControls} onSetActiveTab={onSetActiveTab} onSetSpeed={onSetSpeed} onTogglePause={onTogglePause} onOpenSystemModal={onOpenSystemModal} onOpenNewsDrawer={onOpenNewsDrawer} onFocusCapital={onFocusCapital} onInspectNation={onInspectNation} onOpenCouncil={onOpenCouncil} onOpenPlayerInvestments={onOpenPlayerInvestments} onOpenLegacyModal={onOpenLegacyModal} onOpenTechTree={onOpenTechTree} onOpenManpowerModal={onOpenManpowerModal} onOpenRankings={handleOpenRankings} onToggleParchment={onToggleParchment} onOpenSandbox={handleOpenSandbox} onZoomIn={onZoomIn} onZoomOut={onZoomOut} />;
+  }
 
   return (
     <header className="hud-header aoh3-topbar hud-surface px-2 sm:px-3 py-1.5 sm:py-0 sm:h-14 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 z-[50] shrink-0">
