@@ -23,6 +23,12 @@ import { scaleUnitComposition, subtractUnitComposition, computeTerrainDefenseMul
 import { isAtWar } from './simulationEngine';
 import { checkStraitMilitaryBlockade, STRATEGIC_STRAITS } from './straitsAndTradeEngine';
 import { isTerritoryCoastal } from './worldBuilder';
+import {
+  consolidatePlayerCommanderRemnants,
+  evaluatePeacetimePlayerConsolidation,
+  isLockedRecoveringStack,
+} from './ai/playerCommanderConsolidation';
+import { runPlayerCommanderAmphibious } from './ai/playerCommanderAmphibious';
 
 export const MIN_AI_MARCH_TROOPS = 300;
 
@@ -160,6 +166,29 @@ export function evaluatePlayerAiCommander(
   const hasRebelProvinces = rebelHeldPlayerProvinces.length > 0;
 
   if (enemyIds.size === 0 && !hasRebelProvinces) {
+    const peaceConsolidation = evaluatePeacetimePlayerConsolidation({
+      tick, playerNationId, playerNation, playerTerrIds, territories, nations,
+      relations, wars, battles, movements, navalFleets, enemyIds,
+    });
+    if (peaceConsolidation) {
+      const peaceActions =
+        peaceConsolidation.dispatchedMovements.length +
+        peaceConsolidation.mergedInPlaceCount +
+        (navalResult?.navalActionCount || 0);
+      return {
+        updatedTerritories: peaceConsolidation.updatedTerritories,
+        ...(navalResult && navalResult.navalActionCount > 0
+          ? { updatedNavalFleets: navalResult.updatedFleets }
+          : {}),
+        newMovements: peaceConsolidation.dispatchedMovements,
+        actionCount: peaceActions,
+        summaryToast:
+          peaceConsolidation.dispatchedMovements.length > 0
+            ? `YZ Komutanı ${peaceConsolidation.dispatchedMovements.length} dağınık birliği ana orduya birleştiriyor`
+            : `YZ Komutanı ${peaceConsolidation.mergedInPlaceCount} parçalı birliği tek orduda birleştirdi`,
+      };
+    }
+
     if (navalResult && navalResult.navalActionCount > 0) {
       return {
         updatedTerritories: territories,
@@ -274,7 +303,8 @@ export function evaluatePlayerAiCommander(
     targetToExcludeId?: string
   ): number => {
     const recoveringReserve = (terr.ownArmies || []).reduce(
-      (sum, st) => sum + ((st.recoverTargetTroops ?? 0) > st.troops ? st.troops : 0),
+      (sum, st) =>
+        sum + (isLockedRecoveringStack(st, playerNation.manpower || 0) ? st.troops : 0),
       0
     );
     const allEnemyNeighbors = terr.neighbors
@@ -1347,171 +1377,58 @@ export function evaluatePlayerAiCommander(
     }
   }
 
-  // =========================================================================
   // PRIORITY 5: Amphibious Coastal Landings & Anchored SeaArmy Disembarkation
-  // Strictly targets PRIMARY war enemies (never sails off to distant empty ally coasts!)
-  // =========================================================================
   if (
-    newMovements.length < stanceProfile.maxTotalMoves &&
-    primaryEnemyRemainingProvinces.length > 0
+    runPlayerCommanderAmphibious({
+      tick, playerNationId, playerNation, playerTerrIds, workingTerritories,
+      workingSeaArmies, nations, relations, wars, navalFleets, primaryEnemyIds,
+      primaryEnemyRemainingProvinces,
+      hasActivePrimaryLandFront: primaryFrontTargets.length > 0,
+      isMopUpPhase,
+      maxTotalMoves: stanceProfile.maxTotalMoves,
+      overkillCap: stanceProfile.overkillCap,
+      busyOriginIds, battleMap, incomingPlayerTroopsByTarget, newMovements,
+      summaryLabels, getReserveForProvince, dispatchMovement,
+    })
   ) {
-    const primaryCoastalTargets = primaryEnemyRemainingProvinces.filter(
-      (t) => isTerritoryCoastal(t) && Boolean(t.centroid)
-    );
-    const hasActivePrimaryLandFront = primaryFrontTargets.length > 0;
-
-    if (primaryCoastalTargets.length > 0) {
-      // 5A. Disembark any idle anchored player SeaArmy onto the nearest reachable primary enemy coastal target
-      for (let sIdx = workingSeaArmies.length - 1; sIdx >= 0; sIdx--) {
-        if (newMovements.length >= stanceProfile.maxTotalMoves) break;
-        const fleet = workingSeaArmies[sIdx];
-        if (!fleet || fleet.ownerId !== playerNationId || fleet.troops < 1000) continue;
-
-        const targetCoast = [...primaryCoastalTargets]
-          .map((et) => ({
-            et,
-            dist: Math.hypot(
-              fleet.coords[0] - et.centroid[0],
-              fleet.coords[1] - et.centroid[1]
-            ),
-          }))
-          .filter(({ et, dist }) => {
-            const alreadyInc = incomingPlayerTroopsByTarget[et.id] || 0;
-            return (
-              dist <= 28 &&
-              fleet.troops + alreadyInc >= Math.max(1000, et.garrison * 0.9) &&
-              canCrossBySeaWithoutViolatingNeutralLand({
-                fromCoords: fleet.coords,
-                toCoords: et.centroid,
-                toId: et.id,
-                moverNationId: playerNationId,
-                territories: workingTerritories,
-                nations,
-                relations,
-                wars, navalFleets,
-              })
-            );
-          })
-          .sort(
-            (a, b) =>
-              a.dist - b.dist ||
-              Number(b.et.isCapital) - Number(a.et.isCapital)
-          )[0]?.et;
-
-        if (targetCoast) {
-          workingSeaArmies.splice(sIdx, 1);
-          seaArmiesModified = true;
-          incomingPlayerTroopsByTarget[targetCoast.id] =
-            (incomingPlayerTroopsByTarget[targetCoast.id] || 0) + fleet.troops;
-          newMovements.push({
-            id: `mv_ai_sea_land_${tick}_${fleet.id}_${targetCoast.id}`,
-            ownerId: playerNationId,
-            fromTerritoryId:
-              fleet.anchorCoastId || playerNation.capitalTerritoryId,
-            toTerritoryId: targetCoast.id,
-            finalDestinationId: targetCoast.id,
-            fromCoords: fleet.coords,
-            isNaval: true,
-            troops: fleet.troops,
-            units: fleet.units,
-            progress: 0,
-            isAttack: true,
-          });
-          summaryLabels.push(`${targetCoast.name} donanma çıkarması`);
-        }
-      }
-
-      // 5B. Launch Amphibious Coastal Invasion from player coastal cities ONLY when:
-      // - There is NO land border with the primary enemy (overseas/island enemy), OR
-      // - It is a short tactical sea crossing (<= 6.5 deg) onto a primary enemy coastal province!
-      const maxAmphibDist = hasActivePrimaryLandFront ? 6.5 : 26;
-      const playerCoastalDonors = playerTerrIds
-        .map((id) => workingTerritories[id])
-        .filter((t): t is Territory => {
-          if (
-            !t ||
-            t.rebelHeld ||
-            busyOriginIds.has(t.id) ||
-            t.siege ||
-            battleMap.has(t.id) ||
-            !isTerritoryCoastal(t)
-          ) {
-            return false;
-          }
-          // If this province already borders a primary enemy by land, fight by land rather than embarking!
-          const bordersPrimaryByLand = t.neighbors.some((nId) => {
-            const nb = workingTerritories[nId];
-            return Boolean(nb && primaryEnemyIds.has(nb.ownerId));
-          });
-          if (bordersPrimaryByLand) return false;
-          return t.garrison >= (isMopUpPhase ? 1200 : 2800);
-        })
-        .sort((a, b) => b.garrison - a.garrison);
-
-      for (const coastSrc of playerCoastalDonors.slice(0, 2)) {
-        if (newMovements.length >= stanceProfile.maxTotalMoves) break;
-        const reserve = getReserveForProvince(coastSrc);
-        const sendable = Math.floor(coastSrc.garrison - reserve);
-        if (sendable < 1200) continue;
-
-        const targetCoast = [...primaryCoastalTargets]
-          .map((et) => ({
-            et,
-            dist: Math.hypot(
-              coastSrc.centroid[0] - et.centroid[0],
-              coastSrc.centroid[1] - et.centroid[1]
-            ),
-          }))
-          .filter(({ et, dist }) => {
-            if (dist > maxAmphibDist) return false;
-            const alreadyInc = incomingPlayerTroopsByTarget[et.id] || 0;
-            if (
-              alreadyInc >=
-              Math.max(2200, et.garrison * stanceProfile.overkillCap)
-            ) {
-              return false;
-            }
-            return (
-              sendable + alreadyInc >= Math.max(1200, et.garrison * 0.9) &&
-              canCrossBySeaWithoutViolatingNeutralLand({
-                fromCoords: coastSrc.centroid,
-                toCoords: et.centroid,
-                fromId: coastSrc.id,
-                toId: et.id,
-                moverNationId: playerNationId,
-                territories: workingTerritories,
-                nations,
-                relations,
-                wars,
-                navalFleets,
-              })
-            );
-          })
-          .sort(
-            (a, b) =>
-              a.dist - b.dist ||
-              Number(b.et.isCapital) - Number(a.et.isCapital)
-          )[0]?.et;
-
-        if (targetCoast) {
-          dispatchMovement({
-            fromId: coastSrc.id,
-            toId: targetCoast.id,
-            troops: sendable,
-            hops: [targetCoast.id],
-            isAttack: true,
-            isNaval: true,
-            fromCoords: coastSrc.centroid,
-          });
-          summaryLabels.push(`${targetCoast.name} amfibi çıkarma`);
-        }
-      }
-    }
+    seaArmiesModified = true;
   }
+  }
+
+  // =========================================================================
+  // PRIORITY 6: Gather & Merge Scattered Tiny Remnants (0.1–0.9K, e.g. 0.2K)
+  // Combines same-province split stacks and marches sub-1K fragments to the
+  // nearest main/frontline stack with mergeOnArrival: true.
+  // =========================================================================
+  const consolidationRes = consolidatePlayerCommanderRemnants({
+    tick,
+    playerNationId,
+    playerNation,
+    playerTerrIds,
+    workingTerritories,
+    nations,
+    relations,
+    wars,
+    navalFleets,
+    movements,
+    newMovements,
+    busyOriginIds,
+    battleMap,
+    enemyIds,
+    maxRemainingMoves: Math.max(0, stanceProfile.maxTotalMoves - newMovements.length),
+  });
+  if (consolidationRes.dispatchedMovements.length > 0) {
+    newMovements.push(...consolidationRes.dispatchedMovements);
+    summaryLabels.push(...consolidationRes.summaryLabels);
+  }
+  if (consolidationRes.mergedInPlaceCount > 0 && summaryLabels.length === 0) {
+    summaryLabels.push('ordu birleştirme');
   }
 
   const navalCount = navalResult?.navalActionCount || 0;
-  if (newMovements.length === 0 && navalCount === 0) {
+  const totalActions =
+    newMovements.length + navalCount + consolidationRes.mergedInPlaceCount;
+  if (totalActions === 0) {
     return null;
   }
 
@@ -1527,7 +1444,7 @@ export function evaluatePlayerAiCommander(
       ? { updatedNavalFleets: navalResult.updatedFleets }
       : {}),
     newMovements,
-    actionCount: newMovements.length + navalCount,
-    summaryToast: `YZ Komutanı ${newMovements.length + navalCount} emir verdi (${combinedLabels.slice(0, 2).join(', ')})`,
+    actionCount: totalActions,
+    summaryToast: `YZ Komutanı ${totalActions} emir verdi (${combinedLabels.slice(0, 2).join(', ')})`,
   };
 }

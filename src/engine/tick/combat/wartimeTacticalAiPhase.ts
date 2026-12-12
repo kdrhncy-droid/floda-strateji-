@@ -20,14 +20,20 @@ export function runWartimeTacticalAiPhase(ctx: TickContext): void {
     settings,
   } = ctx;
 
-  // At 5x speed (+12h/tick), run enemy wartime AI once per full day with bounded actor scan budget.
+  // At 5x speed (+12h/tick), run enemy wartime AI on bounded full-day cadence;
+  // Realistic mode scans slightly more frequently and covers more active fronts without harming FPS.
   const crossedMidDay = !dayWrapped && prevHour < 14 && nextHour >= 14;
   const isMaxSpeed = input.speed === 5;
+  const isRealisticAi =
+    ctx.campaignDifficulty === 'REALISTIC' ||
+    settings.aiAggressiveness === 'REALISTIC';
+  const maxSpeedMod = isRealisticAi ? 2 : 4;
   const shouldRunWartimeAi =
-    dayWrapped && (!isMaxSpeed || nextTick % 4 === 0) ||
-    (crossedMidDay && !isMaxSpeed);
+    ctx.nextWars.length > 0 &&
+    ((dayWrapped && (!isMaxSpeed || nextTick % maxSpeedMod === 0)) ||
+      (crossedMidDay && !isMaxSpeed));
 
-  if (!(dayWrapped || crossedMidDay) || ctx.nextWars.length === 0) return;
+  if (!(dayWrapped || crossedMidDay)) return;
 
   if (shouldRunWartimeAi) {
     const humanNationIds = [playerNationId, ...(ctx.humanNationIds || [])];
@@ -65,11 +71,18 @@ export function runWartimeTacticalAiPhase(ctx: TickContext): void {
       aiAggressiveness: settings.aiAggressiveness,
       campaignDifficulty: ctx.campaignDifficulty,
       gameMode: input.gameMode,
-      maxActionsPerPass: isMaxSpeed ? 4 : dayWrapped ? 6 : 4,
-      // At 5x speed the pass already runs on each full-day boundary. Keep the
-      // four-action cap, but avoid spending a whole frame planning for distant
-      // actors after the player-facing war participants have been considered.
-      maxActorsScanned: isMaxSpeed ? 6 : undefined,
+      maxActionsPerPass: isMaxSpeed
+        ? isRealisticAi
+          ? 6
+          : 4
+        : dayWrapped
+        ? isRealisticAi
+          ? 7
+          : 6
+        : 4,
+      // At 5x speed the pass already runs on full-day boundaries; keep a bounded scan cap
+      // while giving Realistic mode slightly wider theater coverage.
+      maxActorsScanned: isMaxSpeed ? (isRealisticAi ? 10 : 6) : undefined,
       hasActiveIncomingOffer: ctx.nextIncomingOffers.length >= 6,
     });
 
@@ -99,8 +112,13 @@ export function runWartimeTacticalAiPhase(ctx: TickContext): void {
     }
   }
 
-  // Run Player AI Commander on both full day transition and mid-day (14:00) so wars finish without pauses
-  if (input.aiCommanderEnabled) {
+  // Run Player AI Commander on both full day transition and mid-day (14:00) during war,
+  // and once per full day in peacetime so scattered 0.2K remnants & peacetime rebellions are handled.
+  const shouldRunPlayerCommander =
+    Boolean(input.aiCommanderEnabled) &&
+    (ctx.nextWars.length > 0 ? dayWrapped || crossedMidDay : dayWrapped);
+
+  if (shouldRunPlayerCommander) {
     const playerAiRes = evaluatePlayerAiCommander({
       tick: nextTick,
       playerNationId,
@@ -117,12 +135,14 @@ export function runWartimeTacticalAiPhase(ctx: TickContext): void {
       scope: input.aiCommanderScope || 'BOTH',
     });
     if (playerAiRes) {
-      if (playerAiRes.newMovements.length > 0) {
+      if (playerAiRes.updatedTerritories !== ctx.nextTerritories) {
         ctx.nextTerritories = playerAiRes.updatedTerritories;
         ctx.territoriesCloned = true;
-        if (playerAiRes.updatedSeaArmies) {
-          ctx.nextSeaArmies = playerAiRes.updatedSeaArmies;
-        }
+      }
+      if (playerAiRes.updatedSeaArmies) {
+        ctx.nextSeaArmies = playerAiRes.updatedSeaArmies;
+      }
+      if (playerAiRes.newMovements.length > 0) {
         ctx.nextMovements = [...ctx.nextMovements, ...playerAiRes.newMovements];
       }
       if (playerAiRes.updatedNavalFleets) {

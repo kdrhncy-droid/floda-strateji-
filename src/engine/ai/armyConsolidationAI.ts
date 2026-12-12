@@ -52,6 +52,13 @@ export const AI_MAX_MERGE_ORDERS_PER_NATION = 4;
 /** Cephe eyaletinde bırakılan koruma (stay-behind) garnizonu üst sınırı. */
 export const AI_FRONTLINE_STAY_BEHIND = 400;
 
+/**
+ * Cephedeki garnizon bu eşiğin altındaysa (0.1–0.55K gibi tek başına savunma yapamayacak
+ * kalıntılar), 400 bırakma kuralı yüzünden haritada donup kalmak yerine tamamı en yakın
+ * Ana Ordu'ya çekilip birleştirilir.
+ */
+export const AI_FRONTLINE_HELPLESS_PULLBACK_MAX = 550;
+
 /** Asker başına eşleşme adayı kısa listesi (A* çağrılarını sınırlamak için). */
 const NEAREST_MAIN_STACK_CANDIDATES = 3;
 
@@ -277,12 +284,16 @@ export function assignAutoMergeOrders(params: {
 
       const sourceTerritory = territories[group.territoryId];
       if (!sourceTerritory) continue;
-      // Cephedeki (savaş hâlindeki komşusu olan) eyalette küçük bir koruma garnizonu bırakılır;
-      // aksi hâlde ana orduya yürüyen ülke sınır boyunca tamamen savunmasız kalır.
-      const stayBehind = isFrontlineTerritory(sourceTerritory, territories, wars)
-        ? Math.min(AI_FRONTLINE_STAY_BEHIND, Math.max(0, sourceTerritory.garrison || 0))
-        : 0;
-      const sendTroops = Math.max(0, Math.round((sourceTerritory.garrison || 0) - stayBehind));
+      const currentGarrison = Math.max(0, sourceTerritory.garrison || 0);
+      // Cephedeki (savaş hâlindeki komşusu olan) eyalette güçlü bir birlik ayrılırken küçük bir
+      // koruma garnizonu bırakılır; ancak garnizon zaten <= 550 (0.2–0.5K kalıntı) ise tek başına
+      // tutunamayacağından donup kalmak yerine tamamen en yakın Ana Ordu'ya katılır.
+      const stayBehind =
+        isFrontlineTerritory(sourceTerritory, territories, wars) &&
+        currentGarrison > AI_FRONTLINE_HELPLESS_PULLBACK_MAX
+          ? Math.min(AI_FRONTLINE_STAY_BEHIND, currentGarrison)
+          : 0;
+      const sendTroops = Math.max(0, Math.round(currentGarrison - stayBehind));
       if (sendTroops < 5) continue;
       const detachment = deductFromProvinceOwnArmy(sourceTerritory, sendTroops);
       if (detachment.movedTroops < 5) continue;

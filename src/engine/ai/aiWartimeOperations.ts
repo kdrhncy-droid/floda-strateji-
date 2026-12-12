@@ -32,6 +32,7 @@ import {
   resolveNationAiPersonality,
 } from '../seasonSupplyAndAiProfile';
 import { AI_WARTIME_TREASURY_FLOOR } from './aiInvestmentPriority';
+import { runAiCoordinatedPincer } from './aiWartimePincer';
 import { isTerritoryCoastal } from '../worldBuilder';
 import { AI_ARMY_SOFT_TARGET, countAiLandArmies, isSimpleAiStack } from './armyConsolidation';
 import { deductFromProvinceOwnArmy } from '../core/separateArmiesHelpers';
@@ -1066,54 +1067,28 @@ export function evaluateWartimeAiOperations(params: {
       }
     }
 
-    // Step 2B: Multi-Province Coordinated Pincer on Remaining Enemy Holdouts
-    if (!launchedSortie && isEnemyMopUp && strategicEnemyWarProvs.length > 0) {
-      const sortedHoldouts = [...strategicEnemyWarProvs].sort(
-        (a, b) => scoreEnemyTarget(b) - scoreEnemyTarget(a)
-      );
-      for (const enemyHoldout of sortedHoldouts) {
-        const adjDonors = enemyHoldout.neighbors
-          .map((nId) => nextTerritories[nId])
-          .filter(
-            (p): p is Territory =>
-              Boolean(p) &&
-              p.ownerId === actorId &&
-              !p.siege &&
-              p.garrison >= 1600 &&
-              !marchingFromKeys.has(`${actorId}|${p.id}`)
-          );
-        if (adjDonors.length < 2) continue;
-        const pooledSendable = adjDonors.reduce(
-          (sum, d) => sum + Math.max(0, d.garrison - 750),
-          0
-        );
-        if (pooledSendable >= Math.max(1800, enemyHoldout.garrison * 1.05)) {
-          for (const donor of adjDonors.slice(0, 3)) {
-            const sendAmt = Math.max(0, donor.garrison - 750);
-            if (sendAmt < 600) continue;
-            const ratio = sendAmt / Math.max(1, donor.garrison);
-            writeTerritory(donor.id, {
-              ...donor,
-              garrison: 750,
-              units: scaleUnitComp(donor.units, 1 - ratio),
-            });
-            recordNewMovement({
-              id: `ai_pincer_mv_${nextTick}_${donor.id}_${enemyHoldout.id}`,
-              ownerId: actorId,
-              fromTerritoryId: donor.id,
-              toTerritoryId: enemyHoldout.id,
-              finalDestinationId: enemyHoldout.id,
-              troops: sendAmt,
-              units: scaleUnitComp(donor.units, ratio),
-              progress: 0,
-              isAttack: true,
-            });
-          }
-          actionsCount++;
-          launchedSortie = true;
-          break;
-        }
-      }
+    // Step 2B: Multi-Province Coordinated Pincer on Defended Border Targets
+    if (
+      !launchedSortie &&
+      runAiCoordinatedPincer({
+        actorId,
+        nextTick,
+        isEnemyMopUp,
+        campaignDifficulty,
+        aiAggressiveness,
+        strategicEnemyWarProvs,
+        nextTerritories,
+        targetedKeys,
+        activeBattleIds,
+        marchingFromKeys,
+        scoreEnemyTarget,
+        scaleUnitComp,
+        writeTerritory,
+        recordNewMovement,
+      })
+    ) {
+      actionsCount++;
+      launchedSortie = true;
     }
 
     if (launchedSortie) continue;
