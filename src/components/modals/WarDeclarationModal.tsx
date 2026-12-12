@@ -131,9 +131,6 @@ export const WarDeclarationModal: React.FC<WarDeclarationModalProps> = ({
   const rel = getOrCreateRelation(relations, player.id, target.id);
   const existingWar = isAtWar(wars, player.id, target.id);
   const targetStats = computeNationEconomySummary(target, territories);
-  const targetArmy = Object.values(territories)
-    .filter((t) => t.ownerId === target.id)
-    .reduce((sum, t) => sum + (t.garrison || 0), 0);
 
   const existingJustification =
     warJustifications.find(
@@ -237,9 +234,6 @@ export const WarDeclarationModal: React.FC<WarDeclarationModalProps> = ({
               </div>
             </div>
             <div className="text-right font-mono-num shrink-0">
-              <div className="text-xs font-extrabold text-rose-300">
-                {formatTroopsShort(targetArmy)} Asker
-              </div>
               <div className="text-[10.5px] text-[#b8a990]">
                 İlişki:{' '}
                 <strong className={rel.score <= -30 ? 'text-rose-400' : 'text-[#e0b86e]'}>

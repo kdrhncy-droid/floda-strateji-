@@ -218,13 +218,6 @@ class SoundEngine {
     if (!this.enabled || cues.length === 0) return;
 
     const unique = new Set(cues);
-    // Dramatic single drum cue for war declaration / cabinet crisis bypasses routine 5x tick filter (has its own 2.5s cooldown)
-    if (unique.has('WAR_DRUM')) {
-      this.playWarDrum();
-      this.lastTickCueAtMs = Date.now();
-      return;
-    }
-
     const minTickGapMs = speed >= 5 ? 2400 : speed >= 4 ? 1600 : 650;
     const nowMs = Date.now();
     if (nowMs - this.lastTickCueAtMs < minTickGapMs) return;
@@ -385,36 +378,9 @@ class SoundEngine {
     osc.stop(now + 0.13);
   }
 
-  /**
-   * Warm, muffled low ceremonial war/alert horn chord (<460Hz lowpass, 1.8s cooldown)
-   * for mobilization, bombardment, ultimatum tension, or battle launch.
-   */
+  /** Retained as a no-op for legacy callers; low-frequency war cues were removed. */
   public playWarHorn() {
-    if (!this.enabled || !this.canPlayCue('warHorn', 1800)) return;
-    this.vibrate([12, 18, 12]);
-    this.init();
-    if (!this.ctx) return;
-
-    const now = this.ctx.currentTime;
-    const filter = this.createWarmFilter(460);
-    [130.81, 196.0].forEach((freq, idx) => {
-      if (!this.ctx) return;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = idx === 0 ? 'triangle' : 'sine';
-      osc.frequency.setValueAtTime(freq * 0.96, now);
-      osc.frequency.linearRampToValueAtTime(freq, now + 0.06);
-      osc.frequency.exponentialRampToValueAtTime(freq * 0.94, now + 0.36);
-
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(idx === 0 ? 0.055 : 0.036, now + 0.045);
-      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.38);
-
-      osc.connect(gain);
-      gain.connect(filter || this.ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.4);
-    });
+    // No sound by design.
   }
 
   /**
@@ -499,45 +465,9 @@ class SoundEngine {
     });
   }
 
-  /**
-   * Single soft, deep, muffled kettle-drum (kös) thud for major war declarations and cabinet crises.
-   * Strictly low-frequency (<240Hz), ~230ms decay, 2.5s cooldown — never brassy, never spams.
-   */
+  /** Retained as a no-op for legacy callers; prevents the bomb-like war thud. */
   public playWarDrum() {
-    if (!this.enabled || !this.canPlayCue('warDrum', 2500)) return;
-    this.vibrate([16, 20, 14]);
-    this.init();
-    if (!this.ctx) return;
-
-    const now = this.ctx.currentTime;
-    const filter = this.createWarmFilter(240);
-
-    // Deep fundamental drum skin resonance
-    const bodyOsc = this.ctx.createOscillator();
-    const bodyGain = this.ctx.createGain();
-    bodyOsc.type = 'sine';
-    bodyOsc.frequency.setValueAtTime(108, now);
-    bodyOsc.frequency.exponentialRampToValueAtTime(46, now + 0.22);
-    bodyGain.gain.setValueAtTime(0.001, now);
-    bodyGain.gain.linearRampToValueAtTime(0.085, now + 0.012);
-    bodyGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.25);
-    bodyOsc.connect(bodyGain);
-    bodyGain.connect(filter || this.ctx.destination);
-    bodyOsc.start(now);
-    bodyOsc.stop(now + 0.27);
-
-    // Subtle soft leather mallet attack harmonic
-    const hitOsc = this.ctx.createOscillator();
-    const hitGain = this.ctx.createGain();
-    hitOsc.type = 'triangle';
-    hitOsc.frequency.setValueAtTime(165, now);
-    hitOsc.frequency.exponentialRampToValueAtTime(72, now + 0.085);
-    hitGain.gain.setValueAtTime(0.036, now);
-    hitGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.095);
-    hitOsc.connect(hitGain);
-    hitGain.connect(filter || this.ctx.destination);
-    hitOsc.start(now);
-    hitOsc.stop(now + 0.11);
+    // No sound by design.
   }
 
   public playTreaty() {

@@ -575,6 +575,10 @@ test('ConstructionDrawer previews batch cost and construction time before long-p
     // 1. Initially in Catalog view: building card visible, NO bottom city list
     const factoryBtn = container.querySelector('[data-testid="construction-item-bld:factory"]') as HTMLButtonElement | null;
     assert.ok(factoryBtn, 'Factory building card should render in Catalog view');
+    const cardArtwork = factoryBtn.querySelector('div.relative.w-full') as HTMLDivElement | null;
+    assert.ok(cardArtwork, 'Construction card artwork should render');
+    assert.match(cardArtwork.className, /h-\[82px\]\s+sm:h-\[90px\]/, 'catalog artwork should stay compact');
+    assert.equal(factoryBtn.querySelector('h3')?.classList.contains('text-sm'), true, 'building titles should retain readable text size');
     assert.equal(
       container.querySelector('[data-testid="construction-city-list"]'),
       null,

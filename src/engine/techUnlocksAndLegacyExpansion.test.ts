@@ -323,15 +323,15 @@ test('4 new Tech Advantages (17 total) spend points, enforce per-advantage maxTi
     techAdvantages: {},
   });
 
-  // CONSTRUCTION_CAPACITY has maxTier: 3
+  // CONSTRUCTION_CAPACITY has maxTier: 5
   let cur = baseNation;
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 5; i++) {
     const res = spendTechAdvantagePoint(cur, 'CONSTRUCTION_CAPACITY');
     assert.ok(res.ok, `CONSTRUCTION_CAPACITY tier ${i + 1} should succeed`);
     cur = res.nation;
   }
   const overCap = spendTechAdvantagePoint(cur, 'CONSTRUCTION_CAPACITY');
-  assert.equal(overCap.ok, false, 'CONSTRUCTION_CAPACITY must cap at tier 3');
+  assert.equal(overCap.ok, false, 'CONSTRUCTION_CAPACITY must cap at tier 5');
 
   // Spend 2 tiers each on the other 3 new advantages
   for (const id of ['ENERGY_GRID_MASTERY', 'ARMY_LOGISTICS_UPKEEP', 'RESEARCH_ACCELERATION'] as const) {
@@ -350,7 +350,7 @@ test('4 new Tech Advantages (17 total) spend points, enforce per-advantage maxTi
   assert.ok(boostedExt.energyOutputMult > baseExt.energyOutputMult);
   assert.ok(boostedExt.armyUpkeepMult < baseExt.armyUpkeepMult);
   assert.ok(boostedExt.recruitCostMult < baseExt.recruitCostMult);
-  assert.equal(boostedExt.bonusConstructionSites, 3);
+  assert.equal(boostedExt.bonusConstructionSites, 5);
   assert.ok(boostedMods.researchSpeedMult > baseMods.researchSpeedMult);
   assert.ok(boostedExt.monthlyLegacyBonus > baseExt.monthlyLegacyBonus);
 
@@ -358,7 +358,7 @@ test('4 new Tech Advantages (17 total) spend points, enforce per-advantage maxTi
   const prov = mkFaz3Territory('P1', { ownerId: 'A1', population: 2_000_000, buildings: mkBuildings() });
   const baseCap = computeNationConstructionCapacity(baseNation, [prov]);
   const boostedCap = computeNationConstructionCapacity(cur, [prov]);
-  assert.equal(boostedCap.maxConcurrent, baseCap.maxConcurrent + 3);
+  assert.equal(boostedCap.maxConcurrent, baseCap.maxConcurrent + 5);
 
   const baseRecruit = calculateRecruitGoldCost('infantry', 1000, baseNation);
   const cheapRecruit = calculateRecruitGoldCost('infantry', 1000, cur);

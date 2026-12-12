@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.9.3';
+export const APP_VERSION = '1.9.4';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,25 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.9.4',
+    title: 'Barış Dock’u, Akıcı Kamera ve Stratejik Görünürlük',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Barış Konferansı: Harita üstü dock artık iki cephenin toplam kayıplarını ve çağrılabilir müttefikleri gösterir; müttefik çağrısı doğrudan bu ekrandan yapılabilir.',
+      'Savaş Öncesi Bilgi: Savaş ilanı penceresinde hedef ülkenin toplam asker sayısı gösterilmez; oyuncu savaş kararını bu toplamı görmeden verir.',
+      'Bildirim ve Kamera: Üst ülke bildirimlerini gizleyen global kural kaldırıldı. Otomatik harita odakları yumuşak 380 ms geçiş yapar; sürükleme, dokunma, yakınlaştırma ve yeniden boyutlandırma animasyonu güvenle keser.',
+      'Savaş Sesi: Bomba benzeri düşük frekanslı savaş davulu ve boru sesleri sessizleştirildi; diğer ses ipuçları ve savaş müziği korunur.',
+      'İnşaat: Teknoloji avantajı şantiye kapasitesini en fazla 5 kademeye çıkarabilir; katalog görselleri ve kart aralıkları küçültülürken yapı adlarının yazı boyutu korunur.',
+      'Altın Harcama Değerlendirmesi: Yeni bir kaynak dönüştürme veya zorunlu gider eklenmedi. Mevcut yapı/uzmanlık yatırımları ile askerî ve diplomatik harcamalar mevcut Altın kullanım seçenekleri olarak korunur; denge etkisi ayrı izlenmelidir.',
+      'Hedefli regresyon kontrolleri barış dock’u, savaş ilanı görünürlüğü, savaş sesleri, kamera odağı, bildirim görünürlüğü, şantiye kapasitesi ve inşaat kataloğunu kapsar.',
+    ],
+  },
+  {
     version: '1.9.3',
     title: 'Ekonomi Tahminleri, İnşaat Tutarlılığı ve Ordu-İkmal Rehberi',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
+    isCurrent: false,
     highlights: [
       'Yatırım Getirisi Açıklaması: Günlük Altın ve amorti değerleri yaklaşık tahmin olarak etiketlendi; teknoloji, bütçe, savaş, abluka, enerji ve olayların gerçek ekonomi tick’ini değiştirebileceği, Miras maliyetinin amortiye dahil olmadığı görünür kılındı.',
       'Toplu İnşaat Tutarlılığı: Önizleme artık temel teknoloji kilidini atlayamaz; eşit GSYİH durumunda önizleme ve gerçek başlatma aynı deterministik şehir sırasını kullanır.',
@@ -622,7 +637,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
 
 export const UPCOMING_ROADMAP: RoadmapMilestone[] = [
   {
-    targetVersion: '1.9.4',
+    targetVersion: '1.9.5',
     title: 'Denge ve Okunabilirlik İncelemeleri',
     statusLabel: 'Sıradaki Güncelleme',
     items: [

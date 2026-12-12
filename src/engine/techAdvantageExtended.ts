@@ -38,7 +38,7 @@ export const EXTENDED_TECH_ADVANTAGES: TechAdvantageDefinition[] = [
     name: 'Ulusal Şantiye Kapasitesi',
     shortLabel: 'Şantiye Kapasitesi',
     category: 'ADMINISTRATION',
-    maxTier: 3,
+    maxTier: 5,
     perTierSummary: '+1 Eşzamanlı Şantiye · -%4 Yönetişim',
     description:
       'Devlet bayındırlık kurullarını genişleterek aynı anda yürütülebilecek eşzamanlı inşaat şantiyesi sınırını artırır ve eyalet yönetişim giderini düşürür.',
@@ -84,7 +84,7 @@ export function computeExtendedTechAdvantageBonuses(
 ): ExtendedTechAdvantageBonuses {
   const energyTier = readAdvTier(nation, 'ENERGY_GRID_MASTERY', 5);
   const upkeepTier = readAdvTier(nation, 'ARMY_LOGISTICS_UPKEEP', 5);
-  const sitesTier = readAdvTier(nation, 'CONSTRUCTION_CAPACITY', 3);
+  const sitesTier = readAdvTier(nation, 'CONSTRUCTION_CAPACITY', 5);
   const researchTier = readAdvTier(nation, 'RESEARCH_ACCELERATION', 5);
 
   return {

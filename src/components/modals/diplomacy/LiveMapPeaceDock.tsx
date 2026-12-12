@@ -1,5 +1,5 @@
 import React from 'react';
-import { Expand, MapPin, RotateCcw, Sparkles, X } from 'lucide-react';
+import { Expand, MapPin, RotateCcw, Sparkles, Users, X } from 'lucide-react';
 import type { ActiveWar, Nation, Territory } from '../../../types/game';
 import type { PeaceConferenceRequest } from '../../../engine/diplomacyAndWarActions';
 import { PEACE_TERRITORY_DEMAND_MIN_SCORE } from '../../../engine/diplomacyAndWarActions';
@@ -16,6 +16,9 @@ export interface LiveMapPeaceDockProps {
   territories: Record<string, Territory>;
   warBalanceScore: number;
   effectivePeaceScore: number;
+  ourCasualties: number;
+  enemyCasualties: number;
+  callableAllies: Nation[];
   availableBudget: number;
   maxBudgetCapacity: number;
   spentPoints: number;
@@ -50,6 +53,7 @@ export interface LiveMapPeaceDockProps {
   onToggleArmyCap: () => void;
   onSubmitDemands: () => void;
   onResolvePeaceConference: (request: PeaceConferenceRequest) => void;
+  onCallAllyToWar: (warId: string, allyNationId: string) => void;
   onExpandFullView: () => void;
   onClose: () => void;
 }
@@ -62,6 +66,9 @@ export const LiveMapPeaceDock: React.FC<LiveMapPeaceDockProps> = ({
   territories,
   warBalanceScore,
   effectivePeaceScore,
+  ourCasualties,
+  enemyCasualties,
+  callableAllies,
   availableBudget,
   maxBudgetCapacity,
   spentPoints,
@@ -96,6 +103,7 @@ export const LiveMapPeaceDock: React.FC<LiveMapPeaceDockProps> = ({
   onToggleArmyCap,
   onSubmitDemands,
   onResolvePeaceConference,
+  onCallAllyToWar,
   onExpandFullView,
   onClose,
 }) => {
@@ -218,6 +226,48 @@ export const LiveMapPeaceDock: React.FC<LiveMapPeaceDockProps> = ({
             )}
           </div>
         </div>
+
+        <section
+          data-testid="peace-live-war-summary"
+          aria-label="Savaş kayıpları ve müttefikler"
+          className="px-2.5 py-1.5 bg-[#17130f] border-b border-[#caa15a]/25 space-y-1.5 shrink-0"
+        >
+          <div className="grid grid-cols-2 gap-1.5 text-[10px]">
+            <div data-testid="peace-live-our-casualties" className="rounded-lg bg-[#211a12] border border-[#caa15a]/25 px-2 py-1 text-[#e6c580]">
+              Bizim cephe kayıpları: <strong className="font-mono-num">{ourCasualties.toLocaleString('tr-TR')}</strong>
+            </div>
+            <div data-testid="peace-live-enemy-casualties" className="rounded-lg bg-rose-950/35 border border-rose-500/25 px-2 py-1 text-rose-200">
+              Karşı cephe kayıpları: <strong className="font-mono-num">{enemyCasualties.toLocaleString('tr-TR')}</strong>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-sky-200 shrink-0">
+              <Users className="w-3 h-3" /> Müttefik çağır
+            </span>
+            {callableAllies.length === 0 ? (
+              <span className="text-[10px] text-[#9b8e78] truncate">Uygun müttefik yok</span>
+            ) : (
+              <div className="flex items-center gap-1 overflow-x-auto min-w-0 no-scrollbar">
+                {callableAllies.map((ally) => (
+                  <button
+                    key={ally.id}
+                    type="button"
+                    data-testid={`peace-live-call-ally-${ally.id}`}
+                    aria-label={`${ally.name} ülkesini savaşa çağır`}
+                    onClick={() => {
+                      sound.playClick();
+                      onCallAllyToWar(war.id, ally.id);
+                    }}
+                    className="inline-flex items-center gap-1 px-1.5 py-1 rounded-md bg-[#121a20] hover:bg-[#192832] border border-sky-400/30 text-[10px] font-semibold text-sky-100 whitespace-nowrap cursor-pointer shrink-0"
+                  >
+                    <NationFlagCanvasBadge nationId={ally.id} flagCode={ally.flagCode} color={ally.color} width={16} height={11} />
+                    <span className="max-w-[88px] truncate">{ally.name.replace(/\s*\((1440|2026)\)\s*$/, '')}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
 
         {/* Scrollable Board + Selected Provinces */}
         <div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-2">

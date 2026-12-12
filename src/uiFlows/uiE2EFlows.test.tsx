@@ -1567,7 +1567,7 @@ test('E2E UI Flow 8: ConstructionDrawer category switch syncs city list, hides 0
   await foreignProvinceView.unmount();
 });
 
-test('E2E UI Flow 9: TitleMenuModal (i) v1.9.2 button opens updated VersionAndRoadmapModal changelog and roadmap', async () => {
+test('E2E UI Flow 9: TitleMenuModal (i) v1.9.4 button opens updated VersionAndRoadmapModal changelog and roadmap', async () => {
   ensureHappyDomInstalled();
   const { useGameStore } = await import('../store/useGameStore');
   const { TitleMenuModal } = await import('../components/TitleMenuModal');
@@ -1578,7 +1578,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.9.2 button opens updated VersionAndRo
     '../engine/core/terrainAndRulerHelpers'
   );
 
-  assert.equal(APP_VERSION, '1.9.2');
+  assert.equal(APP_VERSION, '1.9.4');
   assert.equal(APP_CREATOR, 'Kadir');
   assert.ok(
     getNationRulerName('792', 'WW2_1934').includes('Atatürk'),
@@ -1624,6 +1624,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.9.2 button opens updated VersionAndRo
     '[data-testid="version-roadmap-modal"]'
   );
   assert.ok(modal, 'VersionAndRoadmapModal must open on (i) click');
+  assert.ok(modal.textContent?.includes('1.9.2'), 'historical changelog versions must remain available');
   assert.ok(
     modal.className.includes('max-h-[94dvh]'),
     'VersionAndRoadmapModal must expand height in phone landscape'
@@ -1632,6 +1633,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.9.2 button opens updated VersionAndRo
     '[data-testid="version-modal-scroll-body"]'
   );
   assert.ok(versionScrollBody, 'VersionAndRoadmapModal scroll body must exist');
+  assert.ok(modal.textContent?.includes('Barış Dock’u, Akıcı Kamera ve Stratejik Görünürlük'));
   assert.ok(modal.textContent?.includes('Ulusal Odak Ağacı'));
   assert.ok(modal.textContent?.includes('Sivil / Askerî Sanayi & Teçhizat Sistemi'));
   assert.ok(modal.textContent?.includes('Modernize Ayarlar & iPhone Yatay Çekmece Düzeni'));
@@ -1659,8 +1661,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.9.2 button opens updated VersionAndRo
     (modal.textContent || '').length > 100,
     'Roadmap tab must display upcoming roadmap content'
   );
-  assert.ok(modal.textContent?.includes('Veri Doğruluğu, Tahminler ve Arayüz İncelemeleri'));
-  assert.ok(modal.textContent?.includes('1.9.2'));
+  assert.ok(modal.textContent?.includes('Denge ve Okunabilirlik İncelemeleri'));
 
   // Also verify StrategyTipsModal opens cleanly with landscape 2-col scroll body
   const tipsBtn = titleView.container.querySelector(
@@ -2791,6 +2792,7 @@ test('E2E UI Flow 16: UnifiedWarAndPeaceModal renders SVG PeaceTheaterMap, locks
   const { UnifiedWarAndPeaceModal } = await import(
     '../components/modals/UnifiedWarAndPeaceModal'
   );
+  const { relationKey } = await import('../engine/core/diplomacyHelpers');
 
   const nations: Record<string, any> = {
     PLR: { id: 'PLR', name: 'Türkiye', color: '#dc2626', flagCode: 'TR', treasury: 2000, stability: 80, aggressiveExpansion: 0, unlockedTechs: [], enactedReforms: [], capitalTerritoryId: 'P1' },
@@ -2928,6 +2930,44 @@ test('E2E UI Flow 16: UnifiedWarAndPeaceModal renders SVG PeaceTheaterMap, locks
   assert.equal(submittedReq.grantAllyOccupationsToAllies, false);
   assert.equal(submittedReq.recipientByTerritoryId?.I2, 'ALLY');
   await openModal.unmount();
+
+  // 3. The map dock shares the same war-loss values and can call an eligible ally.
+  const dockNations: Record<string, any> = {
+    ...nations,
+    FRIEND: { id: 'FRIEND', name: 'Gürcistan', color: '#f97316', flagCode: 'GE', treasury: 700, stability: 75, aggressiveExpansion: 0, unlockedTechs: [], enactedReforms: [], capitalTerritoryId: 'F1' },
+  };
+  let calledAlly: [string, string] | null = null;
+  const dockView = await mountComponent(
+    React.createElement(UnifiedWarAndPeaceModal, {
+      war,
+      playerWars: [war],
+      playerNationId: 'PLR',
+      nations: dockNations,
+      territories: terr100,
+      features,
+      relations: {
+        [relationKey('PLR', 'FRIEND')]: {
+          nationA: 'PLR', nationB: 'FRIEND', score: 40, isAllied: true,
+          allianceType: 'OFFENSIVE', truceUntilTick: 0,
+          hasNonAggression: false, hasTradeAgreement: false, hasEmbargo: false, hasMilitaryAccess: false,
+        },
+      },
+      movements: [],
+      tick: 30,
+      liveMapMode: true,
+      onSelectWar: () => {},
+      onCallAllyToWar: (warId, allyId) => { calledAlly = [warId, allyId]; },
+      onResolvePeaceConference: () => {},
+      onClose: () => {},
+    })
+  );
+  assert.match(dockView.container.querySelector('[data-testid="peace-live-our-casualties"]')?.textContent || '', /500/);
+  assert.match(dockView.container.querySelector('[data-testid="peace-live-enemy-casualties"]')?.textContent || '', /8[,.]?000/);
+  const callFriend = dockView.container.querySelector('[data-testid="peace-live-call-ally-FRIEND"]') as HTMLButtonElement | null;
+  assert.ok(callFriend, 'map dock must expose eligible allies as call-to-war actions');
+  await act(async () => { callFriend.click(); });
+  assert.deepEqual(calledAlly, [war.id, 'FRIEND']);
+  await dockView.unmount();
 });
 
 test('E2E UI Flow 17: WorldRankingsSection displays 8 sort tabs and multi-pillar breakdown (Legacies, Tech Advantages, 6 Institutions, Buildings, Regiment Limit, Monthly Science)', async () => {
@@ -3508,6 +3548,7 @@ test('E2E UI Flow 19: New Game Step 3 Harita/Liste toggle with search highlighti
   assert.ok(declAlliesBox, 'WarDeclarationModal must render target allies section');
   assert.match(declAlliesBox.textContent || '', /Venedik/);
   assert.match(declAlliesBox.textContent || '', /Savunma Paktı/);
+  assert.doesNotMatch(warDecl.container.textContent || '', /12(?:[.,]0)?\s*K\s*Asker/, 'pre-war view must not reveal the target nation army total');
   await warDecl.unmount();
 
   const attackerAllies = {

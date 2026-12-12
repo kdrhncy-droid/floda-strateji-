@@ -181,6 +181,7 @@ test('Landscape CSS: index.css keeps the (max-height:540px) & (orientation:lands
   assert.match(cssAfterDrawers, /\.aoh3-crest-ribbon\s*\{\s*display:\s*none/, 'crest ribbon hidden in landscape');
   assert.match(cssAfterDrawers, /\.aoh3-stat-strip\s*\{[^}]*min-height:\s*2\.05rem/, 'stat strip compacted');
   assert.match(css, /\.hud-country-notification-stack\s*\{[^}]*3\.5rem/s, 'nation badges sit below the desktop HUD');
+  assert.doesNotMatch(css, /\.hud-country-notification-stack\s*\{\s*display:\s*none\s*!important/, 'country notification stack must not be globally hidden');
   assert.match(css, /@media\s*\(max-width:\s*760px\)\s*and\s*\(max-height:\s*540px\)\s*and\s*\(orientation:\s*landscape\)[\s\S]*?width:\s*min\(58vw,\s*390px\)/, 'narrow landscape drawers get a wider mobile-first layout');
   assert.match(css, /landscape-construction-category-tabs\s*\{[^}]*overflow-x:\s*auto/s, 'construction filters remain touch-scrollable in narrow landscape');
 });

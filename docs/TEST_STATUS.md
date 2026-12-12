@@ -1,28 +1,26 @@
-# FLODA test durumu — 1.9.3
+# FLODA test durumu — 1.9.4
 
 ## Sürüm kapsamı
 
-1.9.3; yatırım ROI tahmininin kapsamını açıklığa kavuşturur, toplu inşaat önizlemesi ile gerçek başlatma sırasını ve teknoloji kilidini hizalar, rehberde asker alımı ile teçhizat/ulusal ikmal sonuçlarını gösterir.
+1.9.4; barış dock’unda cephe kayıpları ve müttefik çağrısını, savaş ilanı öncesi hedef ordusunun gizlenmesini, ülke bildirimlerinin görünürlüğünü, düşük frekanslı savaş seslerinin kaldırılmasını, akıcı/iptal edilebilir kamera odaklarını, teknolojiyle açılan 5 şantiye kademesini ve daha kompakt inşaat kataloğunu kapsar. İpuçları/roadmap penceresi ve paket sürüm metadata’sı da 1.9.4’e eşlenmiştir.
 
 ## Bu değişiklikler için çalıştırılan hedefli testler
 
-- `src/engine/core/economyInvestmentRoi.test.ts`: **4/4 geçti**. Standart 2026 taban örneği canlı ekonomi tick’iyle karşılaştırıldı; yüksek teknoloji ve ekonomi bütçesi koşulunda tahminin gerçek tick ile eşit olma garantisi vermediği doğrulandı.
-- `src/engine/constructionBatchAndZoom.test.tsx`: **8/8 geçti**. Teknoloji kilidi, eşit GSYİH’de deterministik öncelik, önizleme/başlatma tutarlılığı ve ilişkili UI kontrolleri doğrulandı.
-- `src/uiFlows/guidedTutorial.test.tsx`: **3/3 geçti**. Rehber adımları ve asker alımından sonra teçhizat, ordu, ikmal kapasitesi ve aşım kaynaklı bakım ek yükünün önce/sonra kartında gösterilmesi doğrulandı.
+Aşağıdaki altı test dosyası çalıştırıldı: `src/uiFlows/uiE2EFlows.test.tsx`, `src/uiFlows/landscapeLayout.test.tsx`, `src/engine/techUnlocksAndLegacyExpansion.test.ts`, `src/engine/audioAndMusic.test.ts`, `src/map/useMapGestures.test.tsx` ve `src/engine/constructionBatchAndZoom.test.tsx`.
 
-**Hedefli toplam: 15/15 başarılı.** Kullanıcının isteği doğrultusunda tam test paketi çalıştırılmadı; bu nedenle 1.9.3 için tam paket sonucu iddia edilmez. Önceki tam paket sonucu daha eski bir kod tabanına aittir ve bu sürümün doğrulaması yerine geçmez.
+**Hedefli toplam: 49/49 başarılı.** Barış ekranındaki iki cephe kaybı ve çağrılabilir müttefik, savaş öncesi ordu bilgisinin gizlenmesi, bildirim CSS’i, düşük frekanslı WAR_DRUM, kamera easing ve sürüklemede animasyon iptali, 5. şantiye kademesi ve kompakt katalog doğrulandı. Tam test paketi çalıştırılmadı.
 
 ## Diğer kontroller
 
-- `npm run lint`: başarılı — TypeScript, mimari, dairesel bağımlılık, katman ve tip güvenliği kontrolleri geçti.
-- `npm run build`: başarılı. Vite, minify sonrası büyük JavaScript chunk uyarısı verdi; üretim build’i tamamlandı.
+- `npm run lint`: başarılı — TypeScript ve mimari kontrolleri geçti; dairesel bağımlılık, katman ve tip güvenliği ihlali yok.
+- `npm run build`: başarılı. Vite, minify sonrasında 1.2 MB’ı aşan chunk uyarısı verdi; build tamamlandı.
 - `git diff --check`: başarılı.
-- `package.json`, `package-lock.json`, `public/version.json` ve oyun içi sürüm: **1.9.3** olarak eşleşiyor.
+- `package.json`, `package-lock.json`, `public/version.json` ve oyun içi sürüm: **1.9.4** olarak eşleşiyor.
+
+## Altın harcaması değerlendirmesi
+
+Yeni kaynak dönüştürme, zorunlu bakım vergisi veya sınırsız bir Altın gideri eklenmedi. Mevcut seçenekler; eyaletlerde yapı kurma/yükseltme ve ekonomi yatırımı, ulusal uzmanlık/yatırım kademeleri ile askerî ve diplomatik harcamalardır. Büyük bakiye tek başına yeni bir harcama mekaniği eklemek için yeterli kanıt sayılmadı: önce geç oyun kayıtlarında oyuncuların Altın fazlası ve erişilebilir yatırım kapasitesi ölçülmeli; ardından gerekiyorsa mevcut fiyatlar/kademeler ayarlanmalı. Böylece kaynak enflasyonunu ve yeni zorunlu tıklama yükünü artırma riski azaltılır.
 
 ## Bilinen kapsam sınırı
 
-Yatırım kartındaki günlük Altın ve amorti değerleri yaklaşık tahmindir; oyun içindeki teknoloji, bütçe, savaş, abluka, enerji ve olay çarpanları gerçek günlük ekonomi sonucunu değiştirebilir. Miras maliyeti Altın amorti hesabına dahil değildir. Daha geniş abluka, asimilasyon ve olay birleşimleri için test kapsamı sonraki incelemeye bırakılmıştır.
-
-## GitHub
-
-Bu belge 1.9.3 sürüm doğrulama kaydıdır ve değişikliklerin `main` dalı gönderim paketiyle birlikte tutulur. Tam test paketi çalıştırılmadığı bilgisi sürüm kaydında özellikle korunmuştur.
+Tam test paketi çalıştırılmadı. Vite bundle-size uyarısı bu değişikliklerden kaynaklandığı kanıtlanmış yeni bir hata değildir; build başarılı olsa da büyük chunk’ların boyutu ayrı performans çalışmasında ele alınabilir.

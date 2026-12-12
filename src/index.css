@@ -214,11 +214,6 @@ html[data-floda-ui-mod='custom'] .hud-nav-active {
   z-index: 70 !important;
 }
 
-/* Aynı olay ikinci bir bayrak şeridinde tekrarlanmaz; ayrıntılar Parchment Hub'dadır. */
-.hud-country-notification-stack {
-  display: none !important;
-}
-
 /* Modal/drawer içerikleri çentiğin altına taşmasın. */
 .aoh3-menu-panel,
 [role='dialog'] {

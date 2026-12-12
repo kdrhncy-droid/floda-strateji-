@@ -76,6 +76,7 @@ export function useMapGestures(params: {
 
   const lastPinchTimeRef = useRef<number>(0);
   const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(null);
+  const focusAnimationRafIdRef = useRef<number>(0);
 
   const dragRef = useRef<{
     isDragging: boolean;
@@ -112,11 +113,19 @@ export function useMapGestures(params: {
     }
   }, []);
 
+  const cancelFocusAnimation = useCallback(() => {
+    if (focusAnimationRafIdRef.current) {
+      window.cancelAnimationFrame(focusAnimationRafIdRef.current);
+      focusAnimationRafIdRef.current = 0;
+    }
+  }, []);
+
   useEffect(() => {
     return () => {
       clearPendingTimers();
+      cancelFocusAnimation();
     };
-  }, [clearPendingTimers]);
+  }, [clearPendingTimers, cancelFocusAnimation]);
 
   const commitSettledTransform = useCallback(
     (next: MapCameraTransform) => {
@@ -131,6 +140,45 @@ export function useMapGestures(params: {
       );
     },
     [clearPendingTimers]
+  );
+
+  const animateSettledTransform = useCallback(
+    (next: MapCameraTransform) => {
+      cancelFocusAnimation();
+      clearPendingTimers();
+      // A user gesture always wins over an automatic recenter request.
+      if (isInteractingRef.current) return;
+      const from = transformRef.current;
+      if (from.k === next.k && from.x === next.x && from.y === next.y) {
+        commitSettledTransform(next);
+        return;
+      }
+
+      let startedAt: number | null = null;
+      const durationMs = 380;
+      const step = (timestamp: number) => {
+        if (startedAt === null) startedAt = timestamp;
+        const progress = Math.min(1, Math.max(0, (timestamp - startedAt) / durationMs));
+        const eased = progress * progress * (3 - 2 * progress);
+        const frame: MapCameraTransform = {
+          k: from.k + (next.k - from.k) * eased,
+          x: from.x + (next.x - from.x) * eased,
+          y: from.y + (next.y - from.y) * eased,
+        };
+        transformRef.current = frame;
+        onLiveTransformChangeRef.current?.(frame, false);
+        setTransform(frame);
+
+        if (progress >= 1) {
+          focusAnimationRafIdRef.current = 0;
+          commitSettledTransform(next);
+        } else {
+          focusAnimationRafIdRef.current = window.requestAnimationFrame(step);
+        }
+      };
+      focusAnimationRafIdRef.current = window.requestAnimationFrame(step);
+    },
+    [cancelFocusAnimation, clearPendingTimers, commitSettledTransform]
   );
 
   const scheduleLiveInteractionFrame = useCallback(
@@ -205,9 +253,9 @@ export function useMapGestures(params: {
         width,
         height
       );
-      commitSettledTransform(nextTransform);
+      animateSettledTransform(nextTransform);
     },
-    [containerRef, commitSettledTransform]
+    [containerRef, animateSettledTransform]
   );
 
   const centerOnCoords = useCallback(
@@ -232,9 +280,9 @@ export function useMapGestures(params: {
         width,
         height
       );
-      commitSettledTransform(nextTransform);
+      animateSettledTransform(nextTransform);
     },
-    [containerRef, commitSettledTransform]
+    [containerRef, animateSettledTransform]
   );
 
   const reprojectOnResize = useCallback(
@@ -244,6 +292,7 @@ export function useMapGestures(params: {
       nextWidth: number,
       nextHeight: number
     ) => {
+      cancelFocusAnimation();
       if (
         prevWidth <= 0 ||
         prevHeight <= 0 ||
@@ -279,11 +328,12 @@ export function useMapGestures(params: {
       );
       commitSettledTransform(nextTransform);
     },
-    [commitSettledTransform]
+    [cancelFocusAnimation, commitSettledTransform]
   );
 
   const zoomAtPoint = useCallback(
     (factor: number, focalX: number, focalY: number, isWheel = false) => {
+      cancelFocusAnimation();
       const { width, height } = getContainerDims();
       const prev = transformRef.current;
       const nextK = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, prev.k * factor));
@@ -303,7 +353,7 @@ export function useMapGestures(params: {
         commitSettledTransform(next);
       }
     },
-    [getContainerDims, scheduleLiveInteractionFrame, commitSettledTransform]
+    [cancelFocusAnimation, getContainerDims, scheduleLiveInteractionFrame, commitSettledTransform]
   );
 
   const zoomBy = useCallback(
@@ -333,6 +383,7 @@ export function useMapGestures(params: {
 
   const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (e.button !== 0) return;
+    cancelFocusAnimation();
     dragRef.current = {
       isDragging: true,
       startX: e.clientX,
@@ -404,6 +455,7 @@ export function useMapGestures(params: {
   }, [canvasRef, zoomAtPoint]);
 
   const handleTouchStart = (e: React.TouchEvent<HTMLCanvasElement>) => {
+    cancelFocusAnimation();
     if (e.touches.length === 1) {
       const t = e.touches[0];
       dragRef.current = {

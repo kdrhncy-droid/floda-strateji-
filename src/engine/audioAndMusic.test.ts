@@ -149,6 +149,18 @@ test('SoundEngine Faz 5.2 cues and volume clamping run safely in headless Node',
   assert.equal(sound.enabled, true);
 });
 
+test('war tick cues no longer trigger the bomb-like drum sound', () => {
+  const originalPlayWarDrum = sound.playWarDrum;
+  let drumCalls = 0;
+  sound.playWarDrum = () => { drumCalls += 1; };
+  try {
+    sound.playTickCues(['WAR_DRUM'], 5);
+    assert.equal(drumCalls, 0);
+  } finally {
+    sound.playWarDrum = originalPlayWarDrum;
+  }
+});
+
 test('effect toggle remains off when volume changes and recovers after zero volume', () => {
   sound.enabled = false;
   sound.setVolumes(100, 100);

@@ -376,7 +376,7 @@ export const ProvinceEconomyCitiesList: React.FC<ProvinceEconomyCitiesListProps>
             </span>
           </div>
           <div className="text-[10px] text-[#c5b79e]">
-            Yaklaşık +{bulkSummary.totalGdpGain} GSYİH (+{bulkSummary.totalDailyGold.toFixed(1)} A/g). Gerçek tick bütçe, teknoloji, savaş, abluka ve olaylara göre değişir; amorti Mirası içermez.
+            Yaklaşık +{bulkSummary.totalGdpGain} GSYİH (+{bulkSummary.totalDailyGold.toFixed(1)} A/g). Gerçek tick bütçe, teknoloji, savaş, abluka ve olaylara göre değişir; amorti hesabı Miras maliyetini içermez.
           </div>
           <div className="flex items-center justify-end gap-1.5">
             <button

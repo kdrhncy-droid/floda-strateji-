@@ -736,7 +736,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
           {/* Large Illustrated Oil-Painting Building Cards (Full Height, No Bottom City Split) */}
           <div
             data-testid="construction-catalog-list"
-            className="flex-1 min-h-0 overflow-y-auto pr-0.5 pb-2 space-y-2.5"
+            className="flex-1 min-h-0 overflow-y-auto pr-0.5 pb-2 space-y-2"
           >
             {filteredItems.map((item) => {
               const isSelected = activeItem?.id === item.id;
@@ -805,7 +805,7 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
                   >
                     {/* Large Full-Width Oil-Painted Building Showcase Artwork */}
                     <div
-                      className="relative w-full h-[108px] sm:h-[118px] overflow-hidden border-b border-[#caa15a]/30"
+                      className="relative w-full h-[82px] sm:h-[90px] overflow-hidden border-b border-[#caa15a]/30"
                       style={{ background: item.artwork.fallbackGradient }}
                     >
                       {!imgBroken && (

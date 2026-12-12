@@ -668,7 +668,22 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
   if (liveMapMode) {
     const costMap = Object.fromEntries(provinceEntries.map((p) => [p.territory.id, p.pointCost]));
     const submitDemands = () => onResolvePeaceConference({ warId: war.id, mode: "PEACE_DEMANDS", demandedTerritoryIds: validSelectedIds, recipientByTerritoryId, grantAllyOccupationsToAllies, demandVassal: demandVassal && !isFullAnnexSelected, demandTribute, demandReparations, demandArmyCap: demandArmyCap && !isFullAnnexSelected, fullAnnexation: unconditionalFullAnnexSelected });
-    return <LiveMapPeaceDock war={war} playerWars={playerWars} playerNation={playerNation} enemyNation={enemyNation} territories={territories} warBalanceScore={warBalanceScore} effectivePeaceScore={effectivePeaceScore} availableBudget={availableBudget} maxBudgetCapacity={maxBudgetCapacity} spentPoints={totalSpentPoints} canDemandTerritory={canDemandTerritory} isOverBudget={isOverBudget} selectedTerritoryIds={validSelectedIds} provinceCostById={costMap} provincePointCost={rawTerritoryCost} projectedAE={peaceAE.projectedTotal} triggersCoalition={peaceAE.triggersCoalition} remainingProvincesCount={remainingProvincesCount} canFullAnnexUnconditionally={canFullAnnexUnconditionally} unconditionalFullAnnexSelected={unconditionalFullAnnexSelected} isPlayerWarLeader={isPlayerWarLeader} hasAnyDemand={hasAnyDemand} hasTerritoryDemand={hasTerritoryDemand} demandVassal={demandVassal} demandTribute={demandTribute} demandReparations={demandReparations} demandArmyCap={demandArmyCap} occupiedCount={occupiedEnemyProvinces.length} claimableCount={claimableEnemyProvinces.length} onSelectWar={onSelectWar} onToggleProvince={toggleProvinceDemand} onSuggestProvinces={handleSuggestNearest} onSelectOccupied={selectPlayerOccupied} onClearProvinces={() => setSelectedTerritoryIds([])} onToggleFullAnnex={selectFullAnnexation} onToggleVassal={() => setDemandVassal((v) => !v)} onToggleTribute={() => setDemandTribute((v) => !v)} onToggleReparations={() => setDemandReparations((v) => !v)} onToggleArmyCap={() => setDemandArmyCap((v) => !v)} onSubmitDemands={submitDemands} onResolvePeaceConference={onResolvePeaceConference} onExpandFullView={() => onToggleLiveMapMode?.(false)} onClose={onClose} />;
+    return <LiveMapPeaceDock
+      war={war} playerWars={playerWars} playerNation={playerNation} enemyNation={enemyNation} territories={territories}
+      warBalanceScore={warBalanceScore} effectivePeaceScore={effectivePeaceScore} ourCasualties={ourCasualties ?? 0} enemyCasualties={enemyCasualties ?? 0}
+      callableAllies={callableAllies} availableBudget={availableBudget} maxBudgetCapacity={maxBudgetCapacity} spentPoints={totalSpentPoints} canDemandTerritory={canDemandTerritory}
+      isOverBudget={isOverBudget} selectedTerritoryIds={validSelectedIds} provinceCostById={costMap} provincePointCost={rawTerritoryCost}
+      projectedAE={peaceAE.projectedTotal} triggersCoalition={peaceAE.triggersCoalition} remainingProvincesCount={remainingProvincesCount} canFullAnnexUnconditionally={canFullAnnexUnconditionally}
+      unconditionalFullAnnexSelected={unconditionalFullAnnexSelected} isPlayerWarLeader={isPlayerWarLeader} hasAnyDemand={hasAnyDemand} hasTerritoryDemand={hasTerritoryDemand}
+      demandVassal={demandVassal} demandTribute={demandTribute} demandReparations={demandReparations} demandArmyCap={demandArmyCap}
+      occupiedCount={occupiedEnemyProvinces.length} claimableCount={claimableEnemyProvinces.length} onSelectWar={onSelectWar}
+      onToggleProvince={toggleProvinceDemand} onSuggestProvinces={handleSuggestNearest} onSelectOccupied={selectPlayerOccupied}
+      onClearProvinces={() => setSelectedTerritoryIds([])} onToggleFullAnnex={selectFullAnnexation}
+      onToggleVassal={() => setDemandVassal((v) => !v)} onToggleTribute={() => setDemandTribute((v) => !v)}
+      onToggleReparations={() => setDemandReparations((v) => !v)} onToggleArmyCap={() => setDemandArmyCap((v) => !v)}
+      onSubmitDemands={submitDemands} onResolvePeaceConference={onResolvePeaceConference}
+      onCallAllyToWar={onCallAllyToWar} onExpandFullView={() => onToggleLiveMapMode?.(false)} onClose={onClose}
+    />;
   }
 
   return (
