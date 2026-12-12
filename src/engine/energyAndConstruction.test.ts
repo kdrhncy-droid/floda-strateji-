@@ -94,12 +94,8 @@ test('Turkey starts with zero PETROL provinces in STANDARD_2026 and unlocks PETR
   );
 });
 
-test('National energy system penalizes deficits, rewards fuel provinces, and scales with tech', () => {
+test('Electricity system is removed: zero deficit, 1.0 multipliers, and zero powerPlant production penalty', () => {
   const baseNation = mkFaz3Nation('E1', { unlockedTechs: [] });
-  const highTechNation = mkFaz3Nation('E1', {
-    unlockedTechs: ['eco_2', 'eco_5', 'eco_9', 'sci_3', 'sci_6', 'sci_9'],
-  });
-
   const plainCity = mkFaz3Territory('P1', {
     ownerId: 'E1',
     resource: 'TAHIL',
@@ -111,30 +107,15 @@ test('National energy system penalizes deficits, rewards fuel provinces, and sca
     buildings: mkBuildings({ powerPlant: 1 }),
   });
 
-  // Heavy industry without power plants creates an energy deficit -> lower production & research multipliers
-  const deficitProfile = computeNationEnergyProfile(baseNation, [plainCity]);
-  assert.equal(deficitProfile.hasDeficit, true);
-  assert.ok(deficitProfile.productionMultiplier < 1.0);
-  assert.ok(deficitProfile.researchMultiplier < 1.0);
+  // Heavy industry without power plants has zero energy deficit and full 1.0 multipliers
+  const profile = computeNationEnergyProfile(baseNation, [plainCity]);
+  assert.equal(profile.hasDeficit, false);
+  assert.equal(profile.productionMultiplier, 1.0);
+  assert.equal(profile.researchMultiplier, 1.0);
+  assert.equal(computePowerPlantLevelOutput(oilCity, baseNation), 0);
 
-  // Power plant on a PETROL city outputs more than on a TAHIL city, and tech boosts output
-  const plainOutBase = computePowerPlantLevelOutput(plainCity, baseNation);
-  const oilOutBase = computePowerPlantLevelOutput(oilCity, baseNation);
-  const oilOutTech = computePowerPlantLevelOutput(oilCity, highTechNation);
-  assert.ok(oilOutBase > plainOutBase, 'PETROL province should boost powerPlant output');
-  assert.ok(oilOutTech > oilOutBase, 'Energy technologies should boost powerPlant output');
-
-  // Adding sufficient power plants removes the deficit and restores 1.0 multipliers
-  const balancedProfile = computeNationEnergyProfile(highTechNation, [
-    plainCity,
-    { ...oilCity, buildings: mkBuildings({ powerPlant: 3 }) },
-  ]);
-  assert.equal(balancedProfile.hasDeficit, false);
-  assert.equal(balancedProfile.productionMultiplier, 1.0);
-  assert.equal(balancedProfile.researchMultiplier, 1.0);
-
-  // Economy calculation reflects energy deficit in productionIncome
-  const econDeficit = calculateNationEconomy(
+  // Economy calculation is unaffected by legacy powerPlant levels
+  const econPlain = calculateNationEconomy(
     baseNation,
     { P1: plainCity },
     { E1: baseNation },
@@ -152,9 +133,10 @@ test('National energy system penalizes deficits, rewards fuel provinces, and sca
     {},
     []
   );
-  assert.ok(
-    econPowered.productionIncome > econDeficit.productionIncome,
-    'Resolving energy deficit must increase production income'
+  assert.equal(
+    econPowered.productionIncome,
+    econPlain.productionIncome,
+    'Legacy powerPlant levels must not alter production income after electricity removal'
   );
 });
 
@@ -267,7 +249,7 @@ test('Anti-snowball gates: concurrent site cap, province slots, tech level gates
   );
 });
 
-test('AI construction parity: queues multiple concurrent sites and prioritizes powerPlant during energy deficit', () => {
+test('AI construction parity: queues multiple concurrent sites and never builds removed power plants', () => {
   const aiNation = mkFaz3Nation('AI1', {
     treasury: 15_000,
     legacyPoints: 200,
@@ -283,7 +265,6 @@ test('AI construction parity: queues multiple concurrent sites and prioritizes p
       baseGdp: 110,
       garrison: 12_000,
       resource: i === 1 ? 'PETROL' : 'TAHIL',
-      // Create an energy deficit across AI provinces
       buildings: mkBuildings({ factory: 2, mint: 1 }),
     });
   }
@@ -312,16 +293,10 @@ test('AI construction parity: queues multiple concurrent sites and prioritizes p
     queuedJobs.length >= 2,
     `AI should queue multiple concurrent buildings up to player parity cap, got ${queuedJobs.length}`
   );
-  assert.ok(
-    queuedJobs.some((q) => q.building === 'powerPlant'),
-    'AI must prioritize powerPlant when facing an energy deficit'
-  );
-  // First powerPlant should prefer the PETROL province (AI1_1)
-  const oilProvQueue = res.updatedTerritories!['AI1_1'].constructionQueue || [];
   assert.equal(
-    oilProvQueue[0]?.building,
-    'powerPlant',
-    'AI should prefer its PETROL province for powerPlant'
+    queuedJobs.some((q) => q.building === 'powerPlant' || q.building === 'fusionReactor'),
+    false,
+    'AI must never construct removed energy plants'
   );
 });
 

@@ -100,7 +100,7 @@ export const ADVANCED_BUILDING_MAINTENANCE_PER_LEVEL: Record<
   | 'diplomaticEmbassy',
   number
 > = {
-  fusionReactor: 1.7,
+  fusionReactor: 0,
   airDefenseComplex: 1.4,
   militaryAcademy: 1.5,
   industrialComplex: 1.6,

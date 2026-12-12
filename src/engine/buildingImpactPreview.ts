@@ -1,11 +1,5 @@
 import type { BuildingType, Nation, Territory } from '../types/game';
 import { calculateProvinceDevelopment } from './core/provinceDevelopmentCalc';
-import {
-  BUILDING_ENERGY_CONSUMPTION_PER_LEVEL,
-  computeFusionReactorLevelOutput,
-  computePowerPlantLevelOutput,
-  POWER_PLANT_RESOURCE_MULT,
-} from './energyAndConstructionEngine';
 import { BUILDING_MAINTENANCE_GOLD_PER_LEVEL } from './simulationEngine';
 
 /** Immediate hypothetical local development after completion, with all other inputs unchanged.
@@ -65,50 +59,35 @@ export function previewBuildingConcreteImpact(
   );
   const gdpDelta = Number((after.effectiveDailyGdp - before.effectiveDailyGdp).toFixed(1));
   const maintenanceGold = BUILDING_MAINTENANCE_GOLD_PER_LEVEL[building] ?? 0.5;
-  const energyDelta =
-    building === 'powerPlant'
-      ? Number(computePowerPlantLevelOutput(territory, nation).toFixed(1))
-      : building === 'fusionReactor'
-      ? Number(computeFusionReactorLevelOutput(territory, nation).toFixed(1))
-      : -(BUILDING_ENERGY_CONSUMPTION_PER_LEVEL[building] ?? 0);
+  const energyDelta = 0;
 
   const fmt1 = (n: number) =>
     n.toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: 1 });
 
   let summaryText = '';
   switch (building) {
-    case 'powerPlant': {
-      const fuelMult = POWER_PLANT_RESOURCE_MULT[territory.resource] ?? 1.0;
-      const fuelTag = fuelMult > 1.0 ? ` (Yakıt ×${fuelMult.toFixed(1)})` : '';
-      summaryText = `+${fmt1(energyDelta)} Enerji${fuelTag} · Bakım -${fmt1(maintenanceGold)}A/g`;
-      break;
-    }
-    case 'fusionReactor': {
-      summaryText = `+${fmt1(energyDelta)} Temiz Enerji · +0,9 Bilim/g · Bakım -${fmt1(maintenanceGold)}A/g`;
-      break;
-    }
     case 'airDefenseComplex': {
-      summaryText = `+%22 Savunma · -%5 Savunma Zayiatı · ⚡ ${fmt1(energyDelta)}`;
+      summaryText = `+%22 Savunma · -%5 Savunma Zayiatı · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
     case 'militaryAcademy': {
-      summaryText = `+%6 Muharebe · +7.500 İG Tavanı · -%6 Bakım · ⚡ ${fmt1(energyDelta)}`;
+      summaryText = `+%6 Muharebe · +7.500 İG Tavanı · -%6 Bakım`;
       break;
     }
     case 'industrialComplex': {
-      summaryText = `Üretim +${fmt1(gdpDelta)} · +1,1 Bilim/g · ⚡ ${fmt1(energyDelta)}`;
+      summaryText = `Üretim +${fmt1(gdpDelta)} · +1,1 Bilim/g · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
     case 'centralBankBranch': {
-      summaryText = `+%20 Yerel Vergi · -0,025 Enflasyon/g · ⚡ ${fmt1(energyDelta)}`;
+      summaryText = `+%20 Yerel Vergi · -0,025 Enflasyon/g · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
     case 'researchCenter': {
-      summaryText = `+4,2 Bilim/g · +0,75 Miras/ay · ⚡ ${fmt1(energyDelta)}`;
+      summaryText = `+4,2 Bilim/g · +0,75 Miras/ay · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
     case 'diplomaticEmbassy': {
-      summaryText = `+0,85 Miras/ay · İdare gideri & huzursuzluk ↓ · ⚡ ${fmt1(energyDelta)}`;
+      summaryText = `+0,85 Miras/ay · İdare gideri & huzursuzluk ↓`;
       break;
     }
     case 'hospital': {
@@ -132,7 +111,7 @@ export function previewBuildingConcreteImpact(
       break;
     }
     case 'artilleryFoundry': {
-      summaryText = `Topçu & kuşatma gücü ↑ · Üretim +${fmt1(gdpDelta)} · ⚡ ${fmt1(energyDelta)}`;
+      summaryText = `Topçu & kuşatma gücü ↑ · Üretim +${fmt1(gdpDelta)} · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
     case 'supplyDepot': {
@@ -144,15 +123,15 @@ export function previewBuildingConcreteImpact(
       break;
     }
     case 'highSchool': {
-      summaryText = `+Bilim/g · Üretim +${fmt1(gdpDelta)} · ⚡ ${fmt1(energyDelta)}`;
+      summaryText = `+Bilim/g · Üretim +${fmt1(gdpDelta)} · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
     case 'university': {
-      summaryText = `+Yüksek Bilim/g · +Miras · ⚡ ${fmt1(energyDelta)}`;
+      summaryText = `+Yüksek Bilim/g · +Miras · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
     case 'observatory': {
-      summaryText = `+Bilim/g · +Miras · ⚡ ${fmt1(energyDelta)}`;
+      summaryText = `+Bilim/g · +Miras · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
     case 'courthouse': {
@@ -164,11 +143,11 @@ export function previewBuildingConcreteImpact(
       break;
     }
     case 'nationalMuseum': {
-      summaryText = `+Yüksek Miras/ay · +Bilim · ⚡ ${fmt1(energyDelta)}`;
+      summaryText = `+Yüksek Miras/ay · +Bilim · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
     case 'capitalPalace': {
-      summaryText = `+Miras/ay · İdare gideri ↓ · ⚡ ${fmt1(energyDelta)}`;
+      summaryText = `+Miras/ay · İdare gideri ↓ · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
     case 'granary': {
@@ -176,8 +155,7 @@ export function previewBuildingConcreteImpact(
       break;
     }
     default: {
-      const energyPart = energyDelta < 0 ? ` · ⚡ ${fmt1(energyDelta)}` : '';
-      summaryText = `Üretim +${fmt1(gdpDelta)} · Bakım -${fmt1(maintenanceGold)}A/g${energyPart}`;
+      summaryText = `Üretim +${fmt1(gdpDelta)} · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
   }
@@ -196,8 +174,8 @@ export function previewBuildingConcreteImpact(
 
 /** Concise plain-language benefits shown directly on each construction card. */
 export const BUILDING_CLEAR_HIGHLIGHTS: Record<BuildingType, string[]> = {
-  powerPlant: ['+12 Enerji (Yakıtta Bonus)', 'Sanayi & Bilimi Besler'],
-  fusionReactor: ['+26 Temiz Enerji', 'Yakıtsız', '+0,9 Bilim/g'],
+  powerPlant: ['Eski Yapı'],
+  fusionReactor: ['Eski Yapı'],
   factory: ['+%13 Şehir Üretimi', 'Ordu Teçhizatı'],
   industrialComplex: ['+%18 Şehir Üretimi', '+1,1 Bilim/g', 'Teçhizat'],
   mint: ['+%14 Vergi Geliri', 'Enflasyonu Düşürür'],
@@ -248,10 +226,10 @@ export const BUILDING_PURPOSE: Record<BuildingType, string> = {
   monument: 'Medeniyet mirası ve eyalet kalkınması',
   nationalMuseum: 'Medeniyet mirası ve araştırma',
   capitalPalace: 'Başkent idaresi ve medeniyet mirası',
-  powerPlant: 'Ulusal enerji üretimi ve sanayi şebekesi',
+  powerPlant: 'Kaldırılmış yapı',
   hospital: 'Halk sağlığı, nüfus ve kayıp azaltma',
   policeStation: 'Asayiş, suçla mücadele ve düzen',
-  fusionReactor: 'Yüksek kapasiteli temiz enerji üretimi ve bilim',
+  fusionReactor: 'Kaldırılmış yapı',
   airDefenseComplex: 'Hava savunma, tahkimat ve zayiat azaltma',
   militaryAcademy: 'Komuta kalitesi, muharebe gücü ve insan gücü',
   industrialComplex: 'İleri sanayi üretimi, teknokent ve bilim',
@@ -262,7 +240,7 @@ export const BUILDING_PURPOSE: Record<BuildingType, string> = {
 
 /** Clear, jargon-free descriptions shown inside each building's (i) details panel. */
 export const BUILDING_DETAILS: Record<BuildingType, string> = {
-  factory: 'Şehrin üretim gelirini büyütür ve ordunun silah/teçhizat üretim gücünü artırır. Çalışmak için ulusal şebekeden elektrik kullanır.',
+  factory: 'Şehrin üretim gelirini büyütür ve ordunun silah/teçhizat üretim gücünü artırır.',
   barracks: 'Günlük insan gücü kazancını ve toplam asker havuzunu büyütür. Çekirdek (asimile olmuş) şehirlerde daha fazla asker çıkarır.',
   armyHearth: 'Bu şehirdeki orduların günlük maaş giderini düşürür ve yeni askerlerin daha hızlı eğitilmesini sağlar.',
   fortress: 'Şehirdeki savunma ordusunu güçlendirir ve düşman kuşatmalarının şehri düşürmesini zorlaştırır.',
@@ -281,10 +259,10 @@ export const BUILDING_DETAILS: Record<BuildingType, string> = {
   shipyard: 'Yalnızca kıyı şehirlerinde kurulur. Savaş gemisi üretmek için şarttır; ayrıca deniz ticaretini ve kıyı savunmasını güçlendirir.',
   mint: 'Şehrin vergi gelirini artırır ve hazinedeki enflasyon artışını günlük olarak aşağı çeker.',
   granary: 'Şehirdeki doğal nüfus artışını hızlandırır, insan gücü havuzunu büyütür ve yerel üretime katkı sağlar.',
-  powerPlant: 'Fabrika, darphane ve üniversite gibi binaların ihtiyaç duyduğu elektriği üretir. Petrol, doğalgaz veya kömür şehirlerinde çok daha fazla enerji verir.',
+  powerPlant: 'Bu yapı sistemden kaldırılmıştır.',
   hospital: 'Nüfus artışını hızlandırır, savaş/kış yıpranmasındaki asker kaybını azaltır ve ülkenin savaş yorgunluğunu düşürür.',
   policeStation: 'Ülke genelindeki suç kayıplarını azaltır; şehirdeki huzursuzluğu düşürüp asimilasyonu hızlandırır.',
-  fusionReactor: 'Yakıt kaynağına ihtiyaç duymadan çok yüksek miktarda temiz elektrik üretir ve günlük bilime katkı sağlar.',
+  fusionReactor: 'Bu yapı sistemden kaldırılmıştır.',
   airDefenseComplex: 'Kale surları hasar görse bile şehrin savunma gücünü yüksek tutar ve savunmada verilen asker kaybını azaltır.',
   militaryAcademy: 'Ordunun muharebe gücünü ve insan gücü tavanını yükseltir; şehirdeki garnizonun bakım masrafını düşürür.',
   industrialComplex: 'Yüksek kapasiteli modern üretim hatları kurarak şehir ekonomisini, teçhizat üretimini ve günlük bilimi güçlü biçimde büyütür.',

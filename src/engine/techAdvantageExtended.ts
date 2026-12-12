@@ -14,14 +14,14 @@ export type ExtendedTechAdvantageId =
 export const EXTENDED_TECH_ADVANTAGES: TechAdvantageDefinition[] = [
   {
     id: 'ENERGY_GRID_MASTERY',
-    name: 'Enerji Şebekesi Verimi',
-    shortLabel: 'Enerji Verimi',
+    name: 'Bayındırlık & Bina Bakım Verimi',
+    shortLabel: 'Bina Bakımı',
     category: 'ECONOMY',
     maxTier: 5,
-    perTierSummary: '+%8 Ulusal Enerji · -%5 Bina Bakımı',
+    perTierSummary: '-%5 Bina Bakımı',
     description:
-      'Enerji santrallerinin ve yüksek gerilim hatlarının verimini artırarak tüm ulusal şebeke üretimini büyütür ve günlük bina bakım giderlerini düşürür.',
-    iconKey: 'zap',
+      'Şehir altyapı ve kamu binalarının işletme verimliliğini artırarak tüm ülkedeki günlük bina bakım giderlerini kalıcı olarak düşürür.',
+    iconKey: 'hammer',
   },
   {
     id: 'ARMY_LOGISTICS_UPKEEP',

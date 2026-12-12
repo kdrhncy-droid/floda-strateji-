@@ -1,10 +1,7 @@
 import React from 'react';
 import {
-  Award,
   Bell,
-  Coins,
   Crosshair,
-  FlaskConical,
   Minus,
   Pause,
   Play,
@@ -12,26 +9,27 @@ import {
   Scale,
   Search,
   Settings,
-  Swords,
   Trophy,
-  UserPlus,
-  Users,
   Wand2,
 } from 'lucide-react';
 import { OPEN_MODERN_SEARCH_EVENT } from './ModernHudFeaturesLayer';
 import {
   BottomDrawerTab,
   Nation,
+  RecruitFeedbackEvent,
   SpeedLevel,
 } from '../../types/game';
 import type { NationEconomyBreakdown } from '../../engine/simulationEngine';
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import { sound } from '../../utils/soundEngine';
+import { ModernTopHudMetricsDock } from './ModernTopHudMetricsDock';
 
 export interface ModernTopHudBarProps {
+  visualStyle?: 'original' | 'modern';
   playerNation: Nation;
   nationTitle: string;
   playerEconomy: NationEconomyBreakdown;
+  recentRecruitFeedback?: RecruitFeedbackEvent | null;
   activeTab: BottomDrawerTab;
   speed: SpeedLevel;
   dateLabel: string;
@@ -83,17 +81,16 @@ export interface ModernTopHudBarProps {
 const SPEED_STEPS: readonly SpeedLevel[] = [1, 2, 3, 5];
 
 /**
- * Modern 3-Island Floating Tactical Command Deck.
- * Strictly active ONLY when the Modern Tactical Overhaul Mod is enabled:
- * - Desktop (>= 1024px): 3 floating matte carbon-graphite islands over the live map
- * - iPhone Portrait (< 640px): Compact 2-tier mobile deck (Nation+Speed+Date+Utils on Row 1,
- *   labeled 3x2 telemetry dock on Row 2) with full safe-area support & 1-tap speed cycling
- * - iPhone Landscape (max-height: 540px): Single crisp 44px horizontal ribbon with zero truncation
+ * Unified 3-Island Floating Tactical Command Deck shared by both FLODA Original
+ * (preserving its painted image icons & warm obsidian-bronze-gold surfaces) and
+ * Modern Tactical Overhaul Mod (crisp Lucide vector icons & matte carbon-graphite).
  */
 export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
+  visualStyle = 'modern',
   playerNation,
   nationTitle,
   playerEconomy,
+  recentRecruitFeedback = null,
   activeTab,
   speed,
   dateLabel,
@@ -141,10 +138,35 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
   onZoomIn,
   onZoomOut,
 }) => {
+  const isModern = visualStyle === 'modern';
   const totalAlerts = parchmentAlertCount + newsCount;
   const isSupplyCritical = supplyStatus === 'CRITICAL' || supplyStatus === 'COLLAPSE';
-  const isSupplyStrained = supplyStatus === 'STRAINED';
+  const isSupplyStrained = supplyStatus === 'STRAINED' || supplyStatus === 'WARNING';
   const activeSpeedDisplay: SpeedLevel = speed === 0 ? 1 : speed;
+
+  // Theme tokens cleanly split between Modern Carbon-Graphite and FLODA Original Obsidian-Bronze
+  const islandCls = isModern
+    ? 'border-white/14 bg-[#121317]/96 shadow-[0_12px_28px_rgba(0,0,0,0.58)]'
+    : 'border-[#caa15a]/45 bg-[#16120d]/96 shadow-[0_12px_28px_rgba(0,0,0,0.62)]';
+  const islandDivideCls = isModern ? 'divide-white/8' : 'divide-[#caa15a]/20';
+  const subBorderCls = isModern ? 'border-white/10' : 'border-[#caa15a]/25';
+  const topBorderCellCls = isModern ? 'border-white/8 sm:border-t-0' : 'border-[#caa15a]/20 sm:border-t-0';
+  const iconBtnCls = isModern
+    ? 'bg-[#1a1c21] hover:bg-[#252830] border-white/10 hover:border-[#d8b97a]/50 text-[#c9cdd6] hover:text-[#f0eadc]'
+    : 'bg-[#211a11] hover:bg-[#2c2216] border-[#caa15a]/35 hover:border-[#e0b86e] text-[#d6c5a5] hover:text-[#faf2e0]';
+  const accentIconBtnCls = isModern
+    ? 'bg-[#1a1c21] hover:bg-[#252830] border-white/10 hover:border-[#d8b97a]/50 text-[#d8b97a] hover:text-[#f5ebd2]'
+    : 'bg-[#211a11] hover:bg-[#2c2216] border-[#caa15a]/40 hover:border-[#e0b86e] text-[#e0b86e] hover:text-[#faf2e0]';
+  const metricLabelCls = isModern ? 'text-[#8e94a0]' : 'text-[#b5a48a]';
+  const metricValueCls = isModern ? 'text-[#f5f6f8]' : 'text-[#faf2e0]';
+  const metricSubMutedCls = isModern ? 'text-[#989da8]' : 'text-[#c2b299]';
+  const metricActiveCls = isModern
+    ? 'bg-[#f0eadc]/12 shadow-[inset_0_-2px_0_#d8b97a]'
+    : 'bg-[#caa15a]/16 shadow-[inset_0_-2px_0_#e0b86e]';
+  const metricHoverCls = isModern ? 'hover:bg-white/[0.05]' : 'hover:bg-[#caa15a]/[0.08]';
+  const activePlateCls = isModern
+    ? 'bg-[#f0eadc] border-[#faf5e8] text-[#0c0d0f]'
+    : 'bg-gradient-to-r from-[#caa15a] to-[#e0b86e] border-[#f0cf80] text-[#14100c]';
 
   const cycleMobileSpeed = () => {
     sound.playClick();
@@ -169,24 +191,20 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
   return (
     <header
       data-modern-top-hud="true"
+      data-hud-visual-style={visualStyle}
       className="hud-header aoh3-topbar modern-floating-topbar relative lg:fixed lg:top-2 lg:inset-x-2.5 z-[50] pointer-events-none flex flex-col lg:flex-row lg:items-start lg:justify-between gap-1 sm:gap-1.5 lg:gap-2 px-1.5 py-1 lg:p-0 shrink-0 touch-manipulation"
     >
-      {/* =================================================================
-          MOBILE PORTRAIT COMPACT TOP ROW (< lg): combines Island 1 + Island 3
-          into a single sleek 40px row so iPhone keeps 75%+ screen for map!
-          On desktop (>= lg), `lg:contents` dissolves this wrapper so Island 1
-          and Island 3 float independently on the far left and far right.
-         ================================================================= */}
+      {/* MOBILE PORTRAIT COMPACT TOP ROW (< lg): combines Island 1 + Island 3 */}
       <div className="modern-hud-mobile-toprow flex items-center justify-between gap-1.5 w-full lg:contents">
         {/* ISLAND 1 (LEFT): NATION IDENTITY & QUICK COMMAND STRIP */}
-        <div className="modern-hud-island-left pointer-events-auto order-1 flex items-center justify-between lg:justify-start gap-1 sm:gap-2 min-w-0 rounded-lg border border-white/14 bg-[#121317]/96 px-1.5 py-1 sm:px-2 lg:px-2.5 lg:py-1.5 shadow-[0_12px_28px_rgba(0,0,0,0.58)]">
+        <div className={`modern-hud-island-left pointer-events-auto order-1 flex items-center justify-between lg:justify-start gap-1 sm:gap-2 min-w-0 rounded-lg border px-1.5 py-1 sm:px-2 lg:px-2.5 lg:py-1.5 ${islandCls}`}>
           <div className="flex items-center gap-1 sm:gap-2 min-w-0">
             <button
               type="button"
               data-testid="hud-player-flag-btn"
               onClick={handleFlagClick}
               title={`${nationTitle} — Yönetim & Devlet Özeti`}
-              className="shrink-0 rounded-[4px] overflow-hidden border border-[#d8b97a]/55 hover:border-[#f0eadc] shadow cursor-pointer transition-colors"
+              className="shrink-0 rounded-[4px] overflow-hidden border border-[#d8b97a]/60 hover:border-[#f0eadc] shadow cursor-pointer transition-colors"
             >
               <NationFlagCanvasBadge
                 nationId={playerNation.id}
@@ -199,7 +217,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
 
             <div className="modern-hud-nation-meta min-w-0 leading-tight">
               <div className="flex items-center gap-1">
-                <span className="modern-hud-nation-name hidden sm:inline text-xs font-extrabold text-[#f5f6f8] truncate max-w-[138px]">
+                <span className={`modern-hud-nation-name hidden sm:inline text-xs font-extrabold truncate max-w-[138px] ${metricValueCls}`}>
                   {nationTitle}
                 </span>
                 <button
@@ -207,14 +225,18 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
                   data-testid="hud-world-rank-btn"
                   onClick={onOpenRankings}
                   title="Dünya Güç Sıralaması"
-                  className="shrink-0 inline-flex items-center gap-0.5 rounded px-1 sm:px-1.5 py-0.5 bg-[#202228] hover:bg-[#2a2d35] border border-[#d8b97a]/35 font-mono-num text-[9.5px] sm:text-[10px] font-extrabold text-[#e8cb88] cursor-pointer transition-colors"
+                  className={`shrink-0 inline-flex items-center gap-0.5 rounded px-1 sm:px-1.5 py-0.5 border font-mono-num text-[9.5px] sm:text-[10px] font-extrabold cursor-pointer transition-colors ${
+                    isModern
+                      ? 'bg-[#202228] hover:bg-[#2a2d35] border-[#d8b97a]/35 text-[#e8cb88]'
+                      : 'bg-[#231b11] hover:bg-[#302416] border-[#caa15a]/45 text-[#e8c67a]'
+                  }`}
                 >
                   <Trophy className="w-2.5 h-2.5" />#{rankDisplay}
                 </button>
               </div>
-              <div className="modern-hud-nation-sub hidden sm:flex items-center gap-2 text-[10px] text-[#989da8] mt-0.5">
+              <div className={`modern-hud-nation-sub hidden sm:flex items-center gap-2 text-[10px] mt-0.5 ${metricSubMutedCls}`}>
                 <span className="font-mono-num">{playerEconomy.territoryCount} eyalet</span>
-                <span className="text-white/20">·</span>
+                <span className={isModern ? 'text-white/20' : 'text-[#caa15a]/35'}>·</span>
                 <span className={playerEconomy.netDailyGold >= 0 ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold'}>
                   {dailyGoldSigned}/g
                 </span>
@@ -222,8 +244,8 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
             </div>
           </div>
 
-          {/* Extra Modern Quick-Command Shortcuts inside Island 1 */}
-          <div className="modern-hud-quick-btns flex items-center gap-1 pl-1 sm:pl-1.5 border-l border-white/10 shrink-0">
+          {/* Quick-Command Shortcuts inside Island 1 */}
+          <div className={`modern-hud-quick-btns flex items-center gap-1 pl-1 sm:pl-1.5 border-l shrink-0 ${subBorderCls}`}>
             {onFocusCapital && (
               <button
                 type="button"
@@ -234,7 +256,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
                 }}
                 title="Başkente Odakla"
                 aria-label="Başkente Odakla"
-                className="hidden sm:flex w-7 h-7 rounded-md bg-[#1a1c21] hover:bg-[#252830] border border-white/10 hover:border-[#d8b97a]/50 text-[#c9cdd6] hover:text-[#f0eadc] items-center justify-center cursor-pointer transition-colors"
+                className={`hidden sm:flex w-7 h-7 rounded-md border items-center justify-center cursor-pointer transition-colors ${iconBtnCls}`}
               >
                 <Crosshair className="w-3.5 h-3.5" />
               </button>
@@ -253,7 +275,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
                     : 'Devlet Divanı & Danışmanlar'
                 }
                 aria-label="Devlet Divanı"
-                className="relative w-7 h-7 rounded-md bg-[#1a1c21] hover:bg-[#252830] border border-white/10 hover:border-[#d8b97a]/50 text-[#d8b97a] hover:text-[#f5ebd2] flex items-center justify-center cursor-pointer transition-colors"
+                className={`relative w-7 h-7 rounded-md border flex items-center justify-center cursor-pointer transition-colors ${accentIconBtnCls}`}
               >
                 <Scale className="w-3.5 h-3.5" />
                 {missingAdvisorCount > 0 && (
@@ -261,24 +283,26 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
                 )}
               </button>
             )}
-            <button
-              type="button"
-              data-testid="modern-hud-search-btn"
-              onClick={() => {
-                sound.playClick();
-                window.dispatchEvent(new Event(OPEN_MODERN_SEARCH_EVENT));
-              }}
-              title="Hızlı Arama & Sefer Karnesi (F)"
-              aria-label="Hızlı Arama ve Sefer Karnesi"
-              className="w-7 h-7 rounded-md bg-[#1a1c21] hover:bg-[#252830] border border-white/10 hover:border-[var(--floda-mod-accent,#d8b97a)]/60 text-[#d8dce6] hover:text-white flex items-center justify-center cursor-pointer transition-colors"
-            >
-              <Search className="w-3.5 h-3.5" />
-            </button>
+            {isModern && (
+              <button
+                type="button"
+                data-testid="modern-hud-search-btn"
+                onClick={() => {
+                  sound.playClick();
+                  window.dispatchEvent(new Event(OPEN_MODERN_SEARCH_EVENT));
+                }}
+                title="Hızlı Arama & Sefer Karnesi (F)"
+                aria-label="Hızlı Arama ve Sefer Karnesi"
+                className="w-7 h-7 rounded-md bg-[#1a1c21] hover:bg-[#252830] border border-white/10 hover:border-[var(--floda-mod-accent,#d8b97a)]/60 text-[#d8dce6] hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+              >
+                <Search className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
         </div>
 
         {/* ISLAND 3 (RIGHT): INLINE SPEED, DATE, ALERTS & SYSTEM DECK */}
-        <div className="modern-hud-island-right pointer-events-auto order-3 flex items-center justify-end gap-1 sm:gap-1.5 shrink-0 rounded-lg border border-white/14 bg-[#121317]/96 px-1.5 py-1 lg:px-2.5 lg:py-1.5 shadow-[0_12px_28px_rgba(0,0,0,0.58)]">
+        <div className={`modern-hud-island-right pointer-events-auto order-3 flex items-center justify-end gap-1 sm:gap-1.5 shrink-0 rounded-lg border px-1.5 py-1 lg:px-2.5 lg:py-1.5 ${islandCls}`}>
           {/* Play/Pause + Speed Controls */}
           <div className="flex items-center gap-1">
             <button
@@ -292,27 +316,33 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
               aria-label={speed === 0 ? 'Devam Et' : 'Duraklat'}
               className={`w-7 h-7 rounded-md flex items-center justify-center border transition-colors cursor-pointer ${
                 speed === 0
-                  ? 'bg-[#f0eadc] border-[#faf5e8] text-[#0c0d0f]'
+                  ? activePlateCls
                   : 'bg-[#1a241f] border-emerald-400/40 text-emerald-300 hover:bg-[#223029]'
               }`}
             >
               {speed === 0 ? <Play className="w-3.5 h-3.5 fill-current ml-0.5" /> : <Pause className="w-3.5 h-3.5" />}
             </button>
 
-            {/* Mobile & Tablet (< xl) 1-tap Speed Cycle Pill so iPhone always has full speed control! */}
+            {/* Mobile & Tablet (< xl) 1-tap Speed Cycle Pill */}
             <button
               type="button"
               data-testid="modern-hud-speed-cycle-btn"
               onClick={cycleMobileSpeed}
               title={`Oyun Hızı: ${activeSpeedDisplay}x (Değiştirmek için dokun)`}
               aria-label={`Oyun hızı ${activeSpeedDisplay}x`}
-              className="xl:hidden h-7 px-1.5 rounded-md border border-[#d8b97a]/35 bg-[#1b1d23] hover:bg-[#252831] font-mono-num text-[10.5px] font-extrabold text-[#f0eadc] cursor-pointer transition-colors"
+              className={`xl:hidden h-7 px-1.5 rounded-md border font-mono-num text-[10.5px] font-extrabold cursor-pointer transition-colors ${
+                isModern
+                  ? 'border-[#d8b97a]/35 bg-[#1b1d23] hover:bg-[#252831] text-[#f0eadc]'
+                  : 'border-[#caa15a]/45 bg-[#211a11] hover:bg-[#2d2317] text-[#f3ead7]'
+              }`}
             >
               {activeSpeedDisplay}x
             </button>
 
             {/* Wide Desktop (>= xl) Inline 1x–5x Speed Strip */}
-            <div className="hidden xl:flex items-center gap-0.5 bg-[#0c0d10] p-0.5 rounded-md border border-white/10">
+            <div className={`hidden xl:flex items-center gap-0.5 p-0.5 rounded-md border ${
+              isModern ? 'bg-[#0c0d10] border-white/10' : 'bg-[#100c08] border-[#caa15a]/30'
+            }`}>
               {SPEED_STEPS.map((lvl) => (
                 <button
                   key={lvl}
@@ -323,8 +353,12 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
                   }}
                   className={`px-1.5 h-6 rounded text-[10px] font-mono-num font-bold transition-colors cursor-pointer ${
                     speed === lvl
-                      ? 'bg-[#f0eadc] text-[#0c0d0f]'
-                      : 'text-[#989da8] hover:text-white hover:bg-white/8'
+                      ? isModern
+                        ? 'bg-[#f0eadc] text-[#0c0d0f]'
+                        : 'bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14100c]'
+                      : isModern
+                      ? 'text-[#989da8] hover:text-white hover:bg-white/8'
+                      : 'text-[#b5a48a] hover:text-[#faf2e0] hover:bg-[#caa15a]/15'
                   }`}
                 >
                   {lvl}x
@@ -334,17 +368,17 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
           </div>
 
           {/* Season + Crisp Date */}
-          <div className="modern-hud-date-box flex items-center gap-1 px-1.5 sm:px-2 border-x border-white/10">
+          <div className={`modern-hud-date-box flex items-center gap-1 px-1.5 sm:px-2 border-x ${subBorderCls}`}>
             <span
               data-testid="hud-season-weather"
               title={seasonTooltip}
-              className="hidden sm:inline-flex items-center gap-1 text-[10px] font-semibold text-[#b4b9c4]"
+              className={`hidden sm:inline-flex items-center gap-1 text-[10px] font-semibold ${metricSubMutedCls}`}
             >
               <SeasonIcon className={`w-3.5 h-3.5 shrink-0 ${seasonIconTone}`} />
               <span className="hidden 2xl:inline">{seasonName}</span>
             </span>
             <span
-              className="aoh3-datenow !pl-0 !text-[10.5px] sm:!text-xs font-extrabold tracking-tight text-[#f5f6f8] whitespace-nowrap"
+              className={`aoh3-datenow !pl-0 !text-[10.5px] sm:!text-xs font-extrabold tracking-tight whitespace-nowrap ${metricValueCls}`}
               title={`${dateLabel} · ${hourLabel}`}
             >
               {dateLabel}
@@ -365,10 +399,10 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
               aria-label="Bildirimler"
               className={`relative w-7 h-7 rounded-md border flex items-center justify-center transition-colors cursor-pointer ${
                 isParchmentOpen
-                  ? 'bg-[#f0eadc] border-[#faf5e8] text-[#0c0d0f]'
+                  ? activePlateCls
                   : parchmentHasUrgent
                   ? 'bg-rose-950/70 border-rose-400/55 text-rose-200 hover:bg-rose-900/75'
-                  : 'bg-[#1a1c21] border-white/10 text-[#c9cdd6] hover:text-white hover:border-[#d8b97a]/50'
+                  : iconBtnCls
               }`}
             >
               <Bell className="w-3.5 h-3.5" />
@@ -392,7 +426,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
                 className={`w-7 h-7 rounded-md border flex items-center justify-center transition-colors cursor-pointer ${
                   effectiveSandboxActive
                     ? 'bg-amber-400/20 border-amber-400 text-amber-200'
-                    : 'bg-[#1a1c21] border-white/10 text-[#c9cdd6] hover:text-white'
+                    : iconBtnCls
                 }`}
               >
                 <Wand2 className="w-3.5 h-3.5" />
@@ -409,7 +443,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
                   }}
                   title="Uzaklaştır"
                   aria-label="Uzaklaştır"
-                  className="w-7 h-7 rounded-md bg-[#1a1c21] hover:bg-[#252830] border border-white/10 text-[#c9cdd6] hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+                  className={`w-7 h-7 rounded-md border flex items-center justify-center cursor-pointer transition-colors ${iconBtnCls}`}
                 >
                   <Minus className="w-3.5 h-3.5" />
                 </button>
@@ -421,7 +455,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
                   }}
                   title="Yakınlaştır"
                   aria-label="Yakınlaştır"
-                  className="w-7 h-7 rounded-md bg-[#1a1c21] hover:bg-[#252830] border border-white/10 text-[#c9cdd6] hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+                  className={`w-7 h-7 rounded-md border flex items-center justify-center cursor-pointer transition-colors ${iconBtnCls}`}
                 >
                   <Plus className="w-3.5 h-3.5" />
                 </button>
@@ -437,7 +471,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
               }}
               title="Sistem, Kayıt & Ayarlar"
               aria-label="Sistem Menüsü"
-              className="w-7 h-7 rounded-md bg-[#1a1c21] hover:bg-[#252830] border border-white/10 hover:border-[#d8b97a]/50 text-[#d8b97a] hover:text-[#f0eadc] flex items-center justify-center cursor-pointer transition-colors"
+              className={`w-7 h-7 rounded-md border flex items-center justify-center cursor-pointer transition-colors ${accentIconBtnCls}`}
             >
               <Settings className="w-3.5 h-3.5" />
             </button>
@@ -445,157 +479,41 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
         </div>
       </div>
 
-      {/* =================================================================
-          ISLAND 2 (CENTER): EXPLICITLY LABELED 6-METRIC TELEMETRY DOCK
-         ================================================================= */}
-      <div className="modern-hud-island-center pointer-events-auto order-2 grid grid-cols-3 sm:grid-cols-6 items-stretch rounded-lg border border-white/14 bg-[#121317]/96 shadow-[0_12px_28px_rgba(0,0,0,0.58)] overflow-hidden divide-x divide-white/8">
-        {/* 1. HAZİNE */}
-        <button
-          type="button"
-          onClick={() => {
-            sound.playClick();
-            if (isSpectatorMode && onInspectNation) { onInspectNation(playerNation.id); return; }
-            onSetActiveTab(activeTab === 'ECONOMY' ? 'NONE' : 'ECONOMY');
-          }}
-          title={`Hazine: ${playerNation.treasury.toLocaleString()} Altın (${dailyGoldSigned}/gün)`}
-          className={`modern-hud-metric group px-2 py-1 sm:px-2.5 sm:py-1.5 flex items-center gap-1.5 sm:gap-2 text-left transition-colors cursor-pointer ${
-            activeTab === 'ECONOMY' ? 'bg-[#f0eadc]/12 shadow-[inset_0_-2px_0_#d8b97a]' : 'hover:bg-white/[0.05]'
-          }`}
-        >
-          <Coins className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#f0cf80] shrink-0" strokeWidth={2.2} />
-          <span className="min-w-0 flex flex-col leading-none">
-            <span className="modern-hud-metric-lbl text-[8px] sm:text-[8.5px] font-bold uppercase tracking-[0.07em] text-[#8e94a0]">Hazine</span>
-            <span className="modern-hud-metric-val font-mono-num text-[11px] sm:text-xs font-extrabold text-[#f5f6f8] mt-0.5 truncate">{treasuryLabel}</span>
-            <span className={`modern-hud-metric-sub font-mono-num text-[9px] sm:text-[9.5px] font-bold mt-0.5 truncate ${playerEconomy.netDailyGold >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-              {dailyGoldSigned}
-            </span>
-          </span>
-        </button>
-
-        {/* 2. NÜFUS */}
-        <button
-          type="button"
-          data-testid="hud-population-btn"
-          onClick={() => {
-            sound.playClick();
-            if (isSpectatorMode && onInspectNation) { onInspectNation(playerNation.id); return; }
-            if (onOpenPlayerInvestments) onOpenPlayerInvestments();
-            else onSetActiveTab(activeTab === 'TERRITORY' ? 'NONE' : 'TERRITORY');
-          }}
-          title="Nüfus & Yatırımlar"
-          className="modern-hud-metric group px-2 py-1 sm:px-2.5 sm:py-1.5 flex items-center gap-1.5 sm:gap-2 text-left hover:bg-white/[0.05] transition-colors cursor-pointer"
-        >
-          <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#e2e5ec] shrink-0" strokeWidth={2.2} />
-          <span className="min-w-0 flex flex-col leading-none">
-            <span className="modern-hud-metric-lbl text-[8px] sm:text-[8.5px] font-bold uppercase tracking-[0.07em] text-[#8e94a0]">Nüfus</span>
-            <span className="modern-hud-metric-val font-mono-num text-[11px] sm:text-xs font-extrabold text-[#f5f6f8] mt-0.5 truncate">{populationLabel}</span>
-            <span className="modern-hud-metric-sub font-mono-num text-[9px] sm:text-[9.5px] font-semibold text-[#989da8] mt-0.5 truncate">
-              {playerEconomy.territoryCount} şehir
-            </span>
-          </span>
-        </button>
-
-        {/* 3. BİLİM / ARAŞTIRMA */}
-        <button
-          type="button"
-          data-testid="hud-research-btn"
-          onClick={() => {
-            sound.playClick();
-            if (isSpectatorMode && onInspectNation) { onInspectNation(playerNation.id); return; }
-            if (onOpenTechTree) onOpenTechTree();
-            else onSetActiveTab(activeTab === 'GOVERNMENT' ? 'NONE' : 'GOVERNMENT');
-          }}
-          title="Bilim & Teknoloji Ağacı"
-          className="modern-hud-metric group px-2 py-1 sm:px-2.5 sm:py-1.5 flex items-center gap-1.5 sm:gap-2 text-left hover:bg-white/[0.05] transition-colors cursor-pointer"
-        >
-          <FlaskConical className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#7dd3fc] shrink-0" strokeWidth={2.2} />
-          <span className="min-w-0 flex-1 flex flex-col leading-none">
-            <span className="modern-hud-metric-lbl text-[8px] sm:text-[8.5px] font-bold uppercase tracking-[0.07em] text-[#8e94a0]">Bilim</span>
-            <span className="modern-hud-metric-val font-mono-num text-[11px] sm:text-xs font-extrabold text-[#f5f6f8] mt-0.5 truncate">
-              {playerNation.activeResearch ? `%${researchPct}` : `${playerNation.unlockedTechs.length} Tek`}
-            </span>
-            <span className="modern-hud-metric-sub font-mono-num text-[9px] sm:text-[9.5px] font-semibold text-[#7dd3fc] mt-0.5 truncate">
-              {researchMonthlyLabel}
-            </span>
-          </span>
-        </button>
-
-        {/* 4. MİRAS */}
-        <button
-          type="button"
-          data-testid="hud-legacy-btn"
-          onClick={() => {
-            sound.playClick();
-            if (isSpectatorMode && onInspectNation) { onInspectNation(playerNation.id); return; }
-            if (onOpenLegacyModal) onOpenLegacyModal();
-            else onSetActiveTab(activeTab === 'GOVERNMENT' ? 'NONE' : 'GOVERNMENT');
-          }}
-          title="Ulusal Miras & Avantajlar"
-          className="modern-hud-metric group px-2 py-1 sm:px-2.5 sm:py-1.5 flex items-center gap-1.5 sm:gap-2 text-left border-t border-white/8 sm:border-t-0 hover:bg-white/[0.05] transition-colors cursor-pointer"
-        >
-          <Award className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#f0cf80] shrink-0" strokeWidth={2.2} />
-          <span className="min-w-0 flex flex-col leading-none">
-            <span className="modern-hud-metric-lbl text-[8px] sm:text-[8.5px] font-bold uppercase tracking-[0.07em] text-[#8e94a0]">Miras</span>
-            <span className="modern-hud-metric-val font-mono-num text-[11px] sm:text-xs font-extrabold text-[#f5f6f8] mt-0.5 truncate">
-              {Math.floor(playerNation.legacyPoints ?? 0)}
-            </span>
-            <span className="modern-hud-metric-sub font-mono-num text-[9px] sm:text-[9.5px] font-semibold text-[#d8b97a] mt-0.5 truncate">
-              {legacyMonthlyLabel}
-            </span>
-          </span>
-        </button>
-
-        {/* 5. ORDU */}
-        <button
-          type="button"
-          data-testid="hud-army-btn"
-          onClick={() => {
-            sound.playClick();
-            if (isSpectatorMode && onInspectNation) { onInspectNation(playerNation.id); return; }
-            onSetActiveTab(activeTab === 'MILITARY' ? 'NONE' : 'MILITARY');
-          }}
-          title="Ordu Mevcudu & İkmal Kapasitesi"
-          className={`modern-hud-metric group px-2 py-1 sm:px-2.5 sm:py-1.5 flex items-center gap-1.5 sm:gap-2 text-left border-t border-white/8 sm:border-t-0 transition-colors cursor-pointer ${
-            activeTab === 'MILITARY' ? 'bg-[#f0eadc]/12 shadow-[inset_0_-2px_0_#d8b97a]' : 'hover:bg-white/[0.05]'
-          }`}
-        >
-          <Swords className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#fca5a5] shrink-0" strokeWidth={2.2} />
-          <span className="min-w-0 flex flex-col leading-none">
-            <span className="modern-hud-metric-lbl text-[8px] sm:text-[8.5px] font-bold uppercase tracking-[0.07em] text-[#8e94a0]">Ordu</span>
-            <span className={`modern-hud-metric-val font-mono-num text-[11px] sm:text-xs font-extrabold mt-0.5 whitespace-nowrap ${
-              isSupplyCritical ? 'text-rose-400' : isSupplyStrained ? 'text-amber-300' : 'text-[#f5f6f8]'
-            }`}>
-              {armyLabel}
-            </span>
-            <span className="modern-hud-metric-sub text-[9px] sm:text-[9.5px] font-semibold text-[#989da8] mt-0.5 truncate">
-              {isSupplyCritical ? 'İkmal kritik' : isSupplyStrained ? 'İkmal sıkışık' : 'İkmal hazır'}
-            </span>
-          </span>
-        </button>
-
-        {/* 6. İNSAN GÜCÜ */}
-        <button
-          type="button"
-          data-testid="hud-manpower-btn"
-          onClick={() => {
-            sound.playClick();
-            if (isSpectatorMode && onInspectNation) { onInspectNation(playerNation.id); return; }
-            if (onOpenManpowerModal) onOpenManpowerModal();
-            else onSetActiveTab(activeTab === 'MILITARY' ? 'NONE' : 'MILITARY');
-          }}
-          title="İnsan Gücü & Seferberlik Havuzu"
-          className="modern-hud-metric group px-2 py-1 sm:px-2.5 sm:py-1.5 flex items-center gap-1.5 sm:gap-2 text-left border-t border-white/8 sm:border-t-0 hover:bg-white/[0.05] transition-colors cursor-pointer"
-        >
-          <UserPlus className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#6ee7b7] shrink-0" strokeWidth={2.2} />
-          <span className="min-w-0 flex flex-col leading-none">
-            <span className="modern-hud-metric-lbl text-[8px] sm:text-[8.5px] font-bold uppercase tracking-[0.07em] text-[#8e94a0]">İnsan Gücü</span>
-            <span className="modern-hud-metric-val font-mono-num text-[11px] sm:text-xs font-extrabold text-[#f5f6f8] mt-0.5 truncate">{manpowerLabel}</span>
-            <span className="modern-hud-metric-sub font-mono-num text-[9px] sm:text-[9.5px] font-semibold text-emerald-400 mt-0.5 truncate">
-              {isManpowerFull ? 'Dolu' : `+${manpowerGrowthLabel}/g`}
-            </span>
-          </span>
-        </button>
-      </div>
+      {/* ISLAND 2 (CENTER): EXPLICITLY LABELED 6-METRIC TELEMETRY DOCK */}
+      <ModernTopHudMetricsDock
+        isModern={isModern}
+        playerNation={playerNation}
+        playerEconomy={playerEconomy}
+        recentRecruitFeedback={recentRecruitFeedback}
+        activeTab={activeTab}
+        treasuryLabel={treasuryLabel}
+        dailyGoldSigned={dailyGoldSigned}
+        populationLabel={populationLabel}
+        researchPct={researchPct}
+        researchMonthlyLabel={researchMonthlyLabel}
+        legacyMonthlyLabel={legacyMonthlyLabel}
+        armyLabel={armyLabel}
+        isSupplyCritical={isSupplyCritical}
+        isSupplyStrained={isSupplyStrained}
+        manpowerLabel={manpowerLabel}
+        manpowerGrowthLabel={manpowerGrowthLabel}
+        isManpowerFull={isManpowerFull}
+        isSpectatorMode={isSpectatorMode}
+        islandCls={islandCls}
+        islandDivideCls={islandDivideCls}
+        topBorderCellCls={topBorderCellCls}
+        metricLabelCls={metricLabelCls}
+        metricValueCls={metricValueCls}
+        metricSubMutedCls={metricSubMutedCls}
+        metricActiveCls={metricActiveCls}
+        metricHoverCls={metricHoverCls}
+        onSetActiveTab={onSetActiveTab}
+        onInspectNation={onInspectNation}
+        onOpenPlayerInvestments={onOpenPlayerInvestments}
+        onOpenTechTree={onOpenTechTree}
+        onOpenLegacyModal={onOpenLegacyModal}
+        onOpenManpowerModal={onOpenManpowerModal}
+      />
     </header>
   );
 };

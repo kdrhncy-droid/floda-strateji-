@@ -687,7 +687,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
 
   return (
     <div
-      className="peace-conference-overlay fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 [@media(max-height:540px)_and_(orientation:landscape)]:p-1 bg-black/82 backdrop-blur-sm"
+      className="peace-conference-overlay fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 [@media(max-height:540px)_and_(orientation:landscape)]:p-1 bg-black/82"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -985,7 +985,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                       <button
                         key={ally.id}
                         type="button"
-                        onClick={() => onCallAllyToWar(war.id, ally.id)}
+                        onClick={() => { sound.playWarHorn(); onCallAllyToWar(war.id, ally.id); }}
                         className="px-2.5 py-1 rounded-lg bg-[#241c13] hover:bg-[#31261a] border border-[#caa15a]/50 text-[#f3ead7] text-[11px] font-bold flex items-center gap-1.5 cursor-pointer"
                       >
                         <NationFlagCanvasBadge
@@ -1373,20 +1373,18 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                   ? `Barış antlaşması için en az +25% Savaş Skoru gereklidir`
                   : undefined
               }
-              onClick={() =>
-                onResolvePeaceConference({
-                  warId: war.id,
-                  mode: "PEACE_DEMANDS",
-                  demandedTerritoryIds: validSelectedIds,
-                  recipientByTerritoryId,
-                  grantAllyOccupationsToAllies,
-                  demandVassal: demandVassal && !isFullAnnexSelected,
-                  demandTribute,
-                  demandReparations,
-                  demandArmyCap: demandArmyCap && !isFullAnnexSelected,
-                  fullAnnexation: unconditionalFullAnnexSelected,
-                })
-              }
+              onClick={() => { sound.playTreaty(); onResolvePeaceConference({
+                warId: war.id,
+                mode: "PEACE_DEMANDS",
+                demandedTerritoryIds: validSelectedIds,
+                recipientByTerritoryId,
+                grantAllyOccupationsToAllies,
+                demandVassal: demandVassal && !isFullAnnexSelected,
+                demandTribute,
+                demandReparations,
+                demandArmyCap: demandArmyCap && !isFullAnnexSelected,
+                fullAnnexation: unconditionalFullAnnexSelected,
+              }); }}
               className="min-h-[40px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[32px] px-4 [@media(max-height:540px)_and_(orientation:landscape)]:px-3 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 rounded-xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-lg bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:from-[#d9b26b] hover:to-[#ecc77f] disabled:opacity-45 disabled:cursor-not-allowed text-[#14110e] font-extrabold text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] shadow-lg flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
             >
               <AoH3GlyphSvg

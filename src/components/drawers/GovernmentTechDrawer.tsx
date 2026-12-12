@@ -19,29 +19,34 @@ import { TechAdvantagesSection } from "./government/TechAdvantagesSection";
 import { DivanCapitalSection } from "./government/DivanCapitalSection";
 import { StateReformsSection } from "./government/StateReformsSection";
 import { NationalFocusTreeSection } from "./government/NationalFocusTreeSection";
+import { HOI4_HYBRID_PROFILE_ID } from "../../data/modProfiles";
+import { useModProfiles } from "../../hooks/useModProfiles";
+import { Hoi4GovernmentPolicyPanel } from "../hud/hoi4/Hoi4GovernmentPolicyPanel";
 
-export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
-  playerNation,
-  playerEconomy,
-  territories,
-  onChangeIdeology,
-  onEnactReform,
-  onFormEmpire,
-  onUpgradeTechAdvantage,
-  onBatchAssimilate,
-  onBatchStabilityFestival,
-  onOpenLegacyModal,
-  onOpenFullScreenTechTree,
-  onOpenFocusTreeModal,
-  onOpenPlayerInvestments,
-  onModernizeNationalArmy,
-  onStartNationalFocus,
-  onSelectTerritory,
-  tick = 0,
-  gameMode = "EMPIRES_1440",
-  playerWorldRank = 1,
-  openAdvantagesSignal = 0,
-}) => {
+export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = (props) => {
+  const {
+    playerNation,
+    playerEconomy,
+    territories,
+    onChangeIdeology,
+    onEnactReform,
+    onFormEmpire,
+    onUpgradeTechAdvantage,
+    onBatchAssimilate,
+    onBatchStabilityFestival,
+    onOpenLegacyModal,
+    onOpenFullScreenTechTree,
+    onOpenFocusTreeModal,
+    onOpenPlayerInvestments,
+    onModernizeNationalArmy,
+    onStartNationalFocus,
+    onSelectTerritory,
+    tick = 0,
+    gameMode = "EMPIRES_1440",
+    playerWorldRank = 1,
+    openAdvantagesSignal = 0,
+  } = props;
+  const { activeProfile } = useModProfiles();
   const [drawerSection, setDrawerSection] = useState<
     "DIVAN" | "FOCUSES" | "STATE" | "ADVANTAGES"
   >(() => (openAdvantagesSignal > 0 ? "ADVANTAGES" : "DIVAN"));
@@ -93,6 +98,10 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = ({
   const monthlyCap =
     playerEconomy.maxMonthlyResearchCap ?? Math.max(monthlyEffective, 120);
   const legacyPoints = getNationLegacyPoints(playerNation);
+
+  if (activeProfile.id === HOI4_HYBRID_PROFILE_ID) {
+    return <Hoi4GovernmentPolicyPanel {...props} />;
+  }
 
   return (
     <div className="space-y-2.5 relative">

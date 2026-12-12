@@ -12,7 +12,6 @@ import {
   Swords,
   Truck,
   Users,
-  Zap,
 } from 'lucide-react';
 import { Nation, TechAdvantageId } from '../../../types/game';
 import {
@@ -52,7 +51,7 @@ const ADVANTAGE_ICONS: Record<
   MAX_JUSTICE_PALACE_LEVEL: Scale,
   MAX_CONSTRUCTION_OFFICE_LEVEL: Hammer,
   DIPLOMATIC_CAPACITY: Handshake,
-  ENERGY_GRID_MASTERY: Zap,
+  ENERGY_GRID_MASTERY: Hammer,
   ARMY_LOGISTICS_UPKEEP: Truck,
   CONSTRUCTION_CAPACITY: Hammer,
   RESEARCH_ACCELERATION: Sparkles,

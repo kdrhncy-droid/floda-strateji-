@@ -48,10 +48,8 @@ import {
 import {
   canAddBuildingToProvinceSlot,
   computeNationConstructionCapacity,
-  computeNationEnergyProfile,
   getBuildingLevelTechRequirement,
   getEffectiveBuildingMaxLevel,
-  POWER_PLANT_RESOURCE_MULT,
 } from '../energyAndConstructionEngine';
 import { AiAggressivenessLevel } from '../gameSettings';
 import { findArmyRouteAStar } from '../pathfindingEngine';
@@ -549,7 +547,6 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
       );
       if (idleProvinces.length === 0) break;
 
-      const energyProfile = computeNationEnergyProfile(actorNation, liveOwned);
       const crimeProfile = computeNationCrimeProfile(actorNation, liveOwned);
       const legBreakdown = computeNationLegacyBreakdown(actorNation, liveOwned);
       const desiredMonthlyLegacy =
@@ -557,8 +554,6 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
       const needsMoreLegacyIncome =
         legBreakdown.monthlyLegacyGain < desiredMonthlyLegacy ||
         getNationLegacyPoints(actorNation) < 14;
-      const needsEnergy =
-        energyProfile.hasDeficit || energyProfile.utilizationRatio >= 0.84;
       const needsNationalSupplyExpansion =
         aiNationalSupply.utilizationRatio >= 0.88;
       const needsCrimeRelief =
@@ -588,22 +583,6 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
         }
         return false;
       };
-
-      // Priority 1: Energy Grid — prefer fusionReactor once sci_4b is unlocked, else powerPlant (fuel-rich first!)
-      if (needsEnergy) {
-        const fuelRanked = [...idleProvinces].sort((a, b) => {
-          const bonusA = POWER_PLANT_RESOURCE_MULT[a.resource] ?? 1.0;
-          const bonusB = POWER_PLANT_RESOURCE_MULT[b.resource] ?? 1.0;
-          if (bonusB !== bonusA) return bonusB - bonusA;
-          return (b.baseGdp || 0) - (a.baseGdp || 0);
-        });
-        tryPick(
-          fuelRanked,
-          actorNation.unlockedTechs.includes('sci_4b')
-            ? ['fusionReactor', 'powerPlant']
-            : ['powerPlant']
-        );
-      }
 
       // Priority 2: National Supply Expansion
       if (!econTarget && needsNationalSupplyExpansion) {
@@ -696,8 +675,6 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
                 'shipyard',
                 'factory',
                 'mint',
-                'fusionReactor',
-                'powerPlant',
                 'researchCenter',
                 'school',
                 'highSchool',
@@ -716,8 +693,6 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
                 'industrialComplex',
                 'factory',
                 'barracks',
-                'fusionReactor',
-                'powerPlant',
                 'hospital',
                 'researchCenter',
                 'school',
@@ -737,8 +712,6 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
                 'militaryAcademy',
                 'industrialComplex',
                 'factory',
-                'fusionReactor',
-                'powerPlant',
                 'centralBankBranch',
                 'diplomaticEmbassy',
                 'hospital',
@@ -757,8 +730,6 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
                 'school',
                 'highSchool',
                 'university',
-                'fusionReactor',
-                'powerPlant',
                 'industrialComplex',
                 'factory',
                 'hospital',
@@ -774,8 +745,6 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
                 'factory',
                 'centralBankBranch',
                 'tradeHub',
-                'fusionReactor',
-                'powerPlant',
                 'researchCenter',
                 'school',
                 'highSchool',
@@ -797,7 +766,7 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
 
         tryPick(preferredFirst.slice(0, 12), candidateBuildings);
         if (!econTarget) {
-          tryPick(preferredFirst.slice(0, 8), ['diplomaticEmbassy', 'monument', 'nationalMuseum', 'fusionReactor', 'powerPlant']);
+          tryPick(preferredFirst.slice(0, 8), ['diplomaticEmbassy', 'monument', 'nationalMuseum']);
         }
       }
 

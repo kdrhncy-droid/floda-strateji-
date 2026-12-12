@@ -41,36 +41,13 @@ import { ProvinceForeignSection } from "./province/ProvinceForeignSection";
 import { ProvinceEconomyInvestCard } from "./economy/ProvinceEconomyInvestCard";
 import { ProvinceModernOverviewCard } from "./province/ProvinceModernOverviewCard";
 import { FrontierColonizationCard } from "../hud/FrontierColonizationCard";
+import { HOI4_HYBRID_PROFILE_ID } from "../../data/modProfiles";
+import { useModProfiles } from "../../hooks/useModProfiles";
+import { Hoi4ProvincePanel } from "../hud/hoi4/Hoi4ProvincePanel";
 
-export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
-  onSetActiveTab,
-  playerNation,
-  playerEconomy,
-  selectedTerritory,
-  territories,
-  nations,
-  relations,
-  wars,
-  onAssimilateTerritory,
-  onStartMissionary,
-  onInvestInProvinceEconomy,
-  onOfferLandPurchase,
-  onIssueProvinceUltimatum,
-  selectedArmyStackId = null,
-  onSelectArmyStack,
-  onMergeProvinceArmies,
-  onSplitProvinceArmy,
-  battles = [],
-  onStartArmyOrderMode,
-  onSetMoveRatio,
-  onInspectNation,
-  onOpenWarModal,
-  onSiegeBombardment,
-  onRelocateCapital,
-  tick = 0,
-  gameMode = "EMPIRES_1440",
-  fogOfWarEnabled = true,
-}) => {
+export const ProvinceDrawer: React.FC<CommandDrawersProps> = (props) => {
+  const { onSetActiveTab, playerNation, playerEconomy, selectedTerritory, territories, nations, relations, wars, onAssimilateTerritory, onStartMissionary, onInvestInProvinceEconomy, onOfferLandPurchase, onIssueProvinceUltimatum, selectedArmyStackId = null, onSelectArmyStack, onMergeProvinceArmies, onSplitProvinceArmy, battles = [], onStartArmyOrderMode, onSetMoveRatio, onInspectNation, onOpenWarModal, onSiegeBombardment, onRelocateCapital, tick = 0, gameMode = "EMPIRES_1440", fogOfWarEnabled = true } = props;
+  const { activeProfile } = useModProfiles();
   const visibleTerritoryIds = useMemo(
     () =>
       computeVisibleTerritoryIds(
@@ -91,6 +68,10 @@ export const ProvinceDrawer: React.FC<CommandDrawersProps> = ({
         : false,
     [selectedTerritory, territories, nations]
   );
+
+  if (activeProfile.id === HOI4_HYBRID_PROFILE_ID) {
+    return <Hoi4ProvincePanel {...props} />;
+  }
 
   if (!selectedTerritory) {
     return (

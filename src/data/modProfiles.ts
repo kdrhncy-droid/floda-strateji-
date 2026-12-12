@@ -19,6 +19,7 @@ export interface ModProfile extends ModThemeManifest {
 
 export const ORIGINAL_MOD_PROFILE_ID = 'original';
 export const MODERN_UI_PROFILE_ID = 'modern-command';
+export const HOI4_HYBRID_PROFILE_ID = 'hoi4-hybrid-trial';
 export const MOD_PROFILE_CHANGE_EVENT = 'floda:mod-profiles-changed';
 export const MAX_USER_MOD_PROFILES = 8;
 export const MAX_MANIFEST_BYTES = 32 * 1024;
@@ -56,6 +57,16 @@ export const BUILT_IN_MOD_PROFILES: readonly ModProfile[] = [
     description:
       'Tüm menüleri, üst kaynak çubuğunu, komuta çekmecelerini, ayarları, minimap çerçevesini ve tüm resimli ikonları modern mat karbon-grafit vektör stile dönüştürür. Oyun kuralları aynı kalır.',
     palette: { accent: '#D8B97A', surface: '#141518', text: '#F3F4F6' },
+    source: 'builtin',
+  },
+  {
+    schemaVersion: 1,
+    id: HOI4_HYBRID_PROFILE_ID,
+    name: 'HOI4 × AoH3 Taktik (Deneme Modu)',
+    version: '0.9.0',
+    description:
+      'HOI4 harita çizimi, kavisli taarruz okları, dairesel muharebe oranları, üst-sağ mini harita, komutan kartı ve camgöbeği Yürüt komuta arayüzünü içeren deneysel tam dönüşüm modu.',
+    palette: { accent: '#38BDF8', surface: '#161B22', text: '#EAF0F6' },
     source: 'builtin',
   },
 ];

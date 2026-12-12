@@ -23,56 +23,15 @@ import { NavalDockyardSection } from "./military/NavalDockyardSection";
 import { MilitaryIndustryEquipmentSection } from "./military/MilitaryIndustryEquipmentSection";
 import { computeNationNavalUpkeep } from "../../engine/navalFleetEngine";
 import { computeNationIndustrialEquipmentProfile } from "../../engine/industrialEquipmentEngine";
-import { MODERN_UI_PROFILE_ID } from "../../data/modProfiles";
+import { HOI4_HYBRID_PROFILE_ID, MODERN_UI_PROFILE_ID } from "../../data/modProfiles";
 import { useModProfiles } from "../../hooks/useModProfiles";
 import { useModernModPrefs } from "../../hooks/useModernModPrefs";
+import { Hoi4MilitaryPanel } from "../hud/hoi4/Hoi4MilitaryPanel";
 
 type MilitaryTab = "RECRUIT" | "INDUSTRY" | "FORCES" | "NAVY" | "COMMANDERS";
 
-export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
-  onSetActiveTab,
-  playerNation,
-  playerEconomy,
-  selectedTerritory,
-  territories,
-  nations,
-  relations,
-  wars,
-  battles = [],
-  movements,
-  seaArmies = [],
-  selectedSeaArmyId = null,
-  navalFleets = [],
-  selectedNavalFleetId = null,
-  aiCommanderEnabled = false,
-  aiCommanderStance = "BALANCED",
-  aiCommanderScope = "BOTH",
-  onRecruitUnit,
-  onBatchRecruitUnits,
-  onHireMercenary,
-  onHireForeignMercenary,
-  onRecruitOrAssignGeneral,
-  onModernizeNationalArmy,
-  onBuildNavalShip,
-  onModernizeNationalNavy,
-  onSelectTerritory,
-  onSelectSeaArmy,
-  onSelectNavalFleet,
-  onStartArmyOrderMode,
-  onStartSeaArmyOrder,
-  onStartNavalFleetOrder,
-  onStartBatchMarch,
-  onGatherAllArmies,
-  onToggleAiCommander,
-  onSetAiCommanderStance,
-  onSetAiCommanderScope,
-  onOpenPlayerInvestments,
-  onUpdateMilitaryFactoryShare,
-  requestedMilitaryTab,
-  onClose,
-  tick = 0,
-  gameMode = "EMPIRES_1440",
-}) => {
+export const MilitaryDrawer: React.FC<CommandDrawersProps> = (props) => {
+  const { onSetActiveTab, playerNation, playerEconomy, selectedTerritory, territories, nations, relations, wars, battles = [], movements, seaArmies = [], selectedSeaArmyId = null, navalFleets = [], selectedNavalFleetId = null, aiCommanderEnabled = false, aiCommanderStance = "BALANCED", aiCommanderScope = "BOTH", onRecruitUnit, onBatchRecruitUnits, onHireMercenary, onHireForeignMercenary, onRecruitOrAssignGeneral, onModernizeNationalArmy, onBuildNavalShip, onModernizeNationalNavy, onSelectTerritory, onSelectSeaArmy, onSelectNavalFleet, onStartArmyOrderMode, onStartSeaArmyOrder, onStartNavalFleetOrder, onStartBatchMarch, onGatherAllArmies, onToggleAiCommander, onSetAiCommanderStance, onSetAiCommanderScope, onOpenPlayerInvestments, onUpdateMilitaryFactoryShare, requestedMilitaryTab, onClose, tick = 0, gameMode = "EMPIRES_1440" } = props;
   const { activeProfile } = useModProfiles();
   const { prefs: modernPrefs } = useModernModPrefs();
   const hideEquipment =
@@ -251,6 +210,10 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = ({
       ownedProvinces.find((p) => p.isCapital);
     return capT ? cleanProvinceName(capT.name) : "Başkent";
   }, [playerNation.capitalTerritoryId, territories, ownedProvinces]);
+
+  if (activeProfile.id === HOI4_HYBRID_PROFILE_ID) {
+    return <Hoi4MilitaryPanel {...props} />;
+  }
 
   const bannerCfg =
     militaryTab === "FORCES"

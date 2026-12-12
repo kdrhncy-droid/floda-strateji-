@@ -1,13 +1,16 @@
 import {
   ActiveBattle,
   ActiveWar,
+  AdvisorSlotId,
   AiCommanderDomainScope,
   AiCommanderStance,
   ArmyMovement,
+  BattleDoctrineId,
   BottomDrawerTab,
   BuildingType,
   CampaignDifficulty,
   CivilizationLegacyId,
+  CourtAdvisor,
   DiplomaticActionType,
   DiplomaticRelation,
   GameModeId,
@@ -16,6 +19,7 @@ import {
   NavalFleet,
   NavalShipClass,
   PeaceDealType,
+  ReligionId,
   SeaArmy,
   TechAdvantageId,
   Territory,
@@ -199,4 +203,9 @@ export interface CommandDrawersProps {
   openAdvantagesSignal?: number;
   onOpenMilitaryEquipment?: () => void;
   requestedMilitaryTab?: { tab: 'RECRUIT' | 'INDUSTRY'; seq: number } | null;
+  onHireCourtAdvisor?: (advisor: CourtAdvisor) => void;
+  onPromoteCourtAdvisor?: (slot: AdvisorSlotId) => void;
+  onDismissCourtAdvisor?: (slot: AdvisorSlotId) => void;
+  onSetBattleDoctrine?: (doctrineId: BattleDoctrineId) => void;
+  onChangeStateReligion?: (newReligion: ReligionId) => void;
 }

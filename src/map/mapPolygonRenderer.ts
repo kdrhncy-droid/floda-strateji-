@@ -67,6 +67,9 @@ import {
   isCoordsNearPlayerTheater,
   isMovementVisibleToPlayer,
 } from './localTheaterVisibility';
+import { isHoi4HybridMapActive } from './hoi4CartographyMode';
+import { renderClassifiedMapBordersPass } from './mapClassifiedBordersPass';
+import { renderHoi4BattleDrawingsLayer } from './hoi4BattleDrawingsRenderer';
 
 /** Deterministic 0..1 hash so each province keeps its shade between frames. */
 function hashStringToUnit(id: string): number {
@@ -572,87 +575,18 @@ export function renderOceanAndPolygons(params: {
 
   // 2A. Cartographic Multi-Layer Borders (RBush Viewport-Culled for instant 60 FPS even at 28x zoom)
   if (classifiedBorders) {
-    ctx.save();
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-
-    // Layer 1: Smooth engraved internal province/city boundaries (hidden once zoomed out past army threshold)
-    if (internalBorderAlpha > 0) {
-      ctx.lineWidth = (0.44 * zoomBorderScale) / transform.k;
-      ctx.strokeStyle = `rgba(24, 19, 14, ${(internalBorderAlpha * 0.76).toFixed(3)})`;
-      for (const feat of visibleFeatures) {
-        const b = classifiedBorders.get(feat.id);
-        if (b?.internal) ctx.stroke(b.internal);
-      }
-    }
-
-    // Layer 2: Subtle inner shoreline bevel at close zoom (>= 2.6x) clipped only against visible coastal polygons
-    if (effectiveLodK >= 2.6) {
-      ctx.lineWidth = (1.5 * zoomBorderScale) / transform.k;
-      ctx.strokeStyle = 'rgba(255, 246, 222, 0.12)';
-      if (typeof Path2D !== 'undefined' && typeof Path2D.prototype?.addPath === 'function') {
-        const coastClip = new Path2D();
-        const coastStroke = new Path2D();
-        let hasVisibleCoast = false;
-        for (const feat of visibleFeatures) {
-          const b = classifiedBorders.get(feat.id);
-          const p2d = cache.paths[feat.id];
-          if (!b?.coastline || !p2d) continue;
-          coastClip.addPath(p2d);
-          coastStroke.addPath(b.coastline);
-          hasVisibleCoast = true;
-        }
-        if (hasVisibleCoast) {
-          ctx.save();
-          ctx.clip(coastClip);
-          ctx.stroke(coastStroke);
-          ctx.restore();
-        }
-      } else {
-        for (const feat of visibleFeatures) {
-          const b = classifiedBorders.get(feat.id);
-          const p2d = cache.paths[feat.id];
-          if (!b?.coastline || !p2d) continue;
-          ctx.save();
-          ctx.clip(p2d);
-          ctx.stroke(b.coastline);
-          ctx.restore();
-        }
-      }
-    }
-    ctx.lineWidth = (0.76 * zoomBorderScale) / transform.k;
-    ctx.strokeStyle = 'rgba(7, 11, 17, 0.85)';
-    for (const feat of visibleFeatures) {
-      const b = classifiedBorders.get(feat.id);
-      if (b?.coastline) ctx.stroke(b.coastline);
-    }
-
-    // Layer 3: Crisp sovereign ink frontier dividing adjacent realms cleanly (refined non-thick curve)
-    if (borderGlowEnabled && effectiveLodK >= 2.8) {
-      ctx.lineWidth = (3.0 * zoomBorderScale) / transform.k;
-      ctx.strokeStyle = 'rgba(10, 9, 8, 0.11)';
-      for (const feat of visibleFeatures) {
-        const b = classifiedBorders.get(feat.id);
-        if (b?.international) ctx.stroke(b.international);
-      }
-    }
-
-    ctx.lineWidth = (1.32 * zoomBorderScale) / transform.k;
-    ctx.strokeStyle = 'rgba(10, 12, 16, 0.82)';
-    for (const feat of visibleFeatures) {
-      const b = classifiedBorders.get(feat.id);
-      if (b?.international) ctx.stroke(b.international);
-    }
-
-    // Layer 4: Subtle royal frontier highlight without obscuring player's own country-colored inner glow
-    ctx.lineWidth = (0.85 * zoomBorderScale) / transform.k;
-    ctx.strokeStyle = 'rgba(246, 200, 100, 0.2)';
-    for (const feat of visibleFeatures) {
-      const b = classifiedBorders.get(feat.id);
-      if (b?.playerFrontier) ctx.stroke(b.playerFrontier);
-    }
-
-    ctx.restore();
+    renderClassifiedMapBordersPass({
+      ctx,
+      visibleFeatures,
+      classifiedBorders,
+      cache,
+      zoomK: transform.k,
+      effectiveLodK,
+      zoomBorderScale,
+      internalBorderAlpha,
+      borderGlowEnabled,
+      isHoi4: isHoi4HybridMapActive(),
+    });
   }
 
   // 2b. Dedicated Top-Pass for Formable Civilization Highlights, Batch Multi-Selected, and Selected Province
@@ -797,6 +731,7 @@ export function renderArmyMovementsLayer(params: {
   interpolatedProgress?: Record<string, number>;
   animPhaseOverride?: number;
   theaterContext?: import('./localTheaterVisibility').PlayerTheaterContext;
+  classifiedBorders?: ClassifiedBorderMap | null;
 }): void {
   const {
     ctx,
@@ -818,8 +753,11 @@ export function renderArmyMovementsLayer(params: {
     minArmyZoom = 2.15,
     interpolatedProgress,
     theaterContext,
+    classifiedBorders,
   } = params;
 
+  const isHoi4 = isHoi4HybridMapActive();
+  const hasHoi4Frontline = Boolean(isHoi4 && wars.length > 0 && classifiedBorders);
   const hasPendingCorridorPreview = Boolean(
     pendingWarMove &&
       !pendingWarMove.sourceSeaArmyId &&
@@ -842,6 +780,7 @@ export function renderArmyMovementsLayer(params: {
   );
 
   if (
+    !hasHoi4Frontline &&
     !hasPendingCorridorPreview &&
     !hasSupplyFocusPreview &&
     (movements.length === 0 || transform.k < minArmyZoom)
@@ -864,6 +803,27 @@ export function renderArmyMovementsLayer(params: {
   ctx.save();
   ctx.translate(transform.x, transform.y);
   ctx.scale(transform.k, transform.k);
+
+  if (isHoi4) {
+    renderHoi4BattleDrawingsLayer({
+      ctx,
+      transform,
+      territories,
+      nations,
+      relations,
+      wars,
+      movements,
+      pendingWarMove,
+      projection,
+      playerNationId,
+      fogOfWarEnabled,
+      visibleTerritoryIds,
+      classifiedBorders,
+      worldUnitScale: computeMapUnitScale(transform.k) / transform.k,
+      minArmyZoom,
+      theaterContext,
+    });
+  }
 
   // 0A. Conquerors 3.1 Supply Line Arrow for Selected / Active-Order Army (Gray when supplied, Red when severed)
   if (hasSupplyFocusPreview && supplyFocusTerr && !hasPendingCorridorPreview) {
@@ -1162,46 +1122,48 @@ export function renderArmyMovementsLayer(params: {
     const isRetreatingStack = Boolean(mv.isRetreating);
     const vectorColor = isRetreatingStack ? '#F59E0B' : nationArrowBright;
 
-    // Main marching vector line (dark outer casing + nation.color inner arrow)
-    ctx.save();
-    ctx.lineCap = 'round';
-    if (isRetreatingStack) ctx.setLineDash([3.6 * worldUnitScale, 3.0 * worldUnitScale]);
-    ctx.beginPath();
-    ctx.moveTo(p1[0], p1[1]);
-    ctx.lineTo(p2[0], p2[1]);
-    ctx.lineWidth = 4.6 * worldUnitScale;
-    ctx.strokeStyle = 'rgba(5, 10, 18, 0.9)';
-    ctx.stroke();
+    if (!isHoi4) {
+      // Main marching vector line (dark outer casing + nation.color inner arrow)
+      ctx.save();
+      ctx.lineCap = 'round';
+      if (isRetreatingStack) ctx.setLineDash([3.6 * worldUnitScale, 3.0 * worldUnitScale]);
+      ctx.beginPath();
+      ctx.moveTo(p1[0], p1[1]);
+      ctx.lineTo(p2[0], p2[1]);
+      ctx.lineWidth = 4.6 * worldUnitScale;
+      ctx.strokeStyle = 'rgba(5, 10, 18, 0.9)';
+      ctx.stroke();
 
-    ctx.beginPath();
-    ctx.moveTo(p1[0], p1[1]);
-    ctx.lineTo(p2[0], p2[1]);
-    ctx.lineWidth = 2.6 * worldUnitScale;
-    ctx.strokeStyle = vectorColor;
-    ctx.stroke();
-    ctx.restore();
+      ctx.beginPath();
+      ctx.moveTo(p1[0], p1[1]);
+      ctx.lineTo(p2[0], p2[1]);
+      ctx.lineWidth = 2.6 * worldUnitScale;
+      ctx.strokeStyle = vectorColor;
+      ctx.stroke();
+      ctx.restore();
 
-    // Directional Arrowhead at target end of current leg (nation.color + dark contrast rim)
-    const angle = Math.atan2(p2[1] - p1[1], p2[0] - p1[0]);
-    const headLen = 8.0 * worldUnitScale;
-    const midX = p1[0] + (p2[0] - p1[0]) * 0.72;
-    const midY = p1[1] + (p2[1] - p1[1]) * 0.72;
-    ctx.beginPath();
-    ctx.moveTo(midX, midY);
-    ctx.lineTo(
-      midX - headLen * Math.cos(angle - Math.PI / 6),
-      midY - headLen * Math.sin(angle - Math.PI / 6)
-    );
-    ctx.lineTo(
-      midX - headLen * Math.cos(angle + Math.PI / 6),
-      midY - headLen * Math.sin(angle + Math.PI / 6)
-    );
-    ctx.closePath();
-    ctx.fillStyle = vectorColor;
-    ctx.fill();
-    ctx.lineWidth = 0.95 * worldUnitScale;
-    ctx.strokeStyle = 'rgba(5, 10, 18, 0.92)';
-    ctx.stroke();
+      // Directional Arrowhead at target end of current leg (nation.color + dark contrast rim)
+      const angle = Math.atan2(p2[1] - p1[1], p2[0] - p1[0]);
+      const headLen = 8.0 * worldUnitScale;
+      const midX = p1[0] + (p2[0] - p1[0]) * 0.72;
+      const midY = p1[1] + (p2[1] - p1[1]) * 0.72;
+      ctx.beginPath();
+      ctx.moveTo(midX, midY);
+      ctx.lineTo(
+        midX - headLen * Math.cos(angle - Math.PI / 6),
+        midY - headLen * Math.sin(angle - Math.PI / 6)
+      );
+      ctx.lineTo(
+        midX - headLen * Math.cos(angle + Math.PI / 6),
+        midY - headLen * Math.sin(angle + Math.PI / 6)
+      );
+      ctx.closePath();
+      ctx.fillStyle = vectorColor;
+      ctx.fill();
+      ctx.lineWidth = 0.95 * worldUnitScale;
+      ctx.strokeStyle = 'rgba(5, 10, 18, 0.92)';
+      ctx.stroke();
+    }
 
     // Clean AoH3-Style Floating Marching Counter Plate at (curX, stackedCurY)
     ctx.save();

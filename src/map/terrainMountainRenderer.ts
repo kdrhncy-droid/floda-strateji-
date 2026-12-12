@@ -1,7 +1,7 @@
 import { GeoProjection } from 'd3-geo';
 import {
   fbm4,
-  isHotAridZone,
+  getHotAridWeight,
   ridgedFbm,
   sampleMountainElevation,
 } from './terrainElevationField';
@@ -18,13 +18,19 @@ export function samplePhysicalBiomeRgb(
   lon: number,
   lat: number,
   mtn: number,
-  arid: boolean,
+  arid: boolean | number,
   elev: number,
   slope: number,
   macroNoise: number
 ): [number, number, number] {
   const absLat = Math.abs(lat);
   const forestMix = Math.max(0, Math.min(1, (macroNoise - 0.28) * 1.9));
+  const aridWeight =
+    typeof arid === 'number'
+      ? Math.max(0, Math.min(1, arid))
+      : arid
+      ? 1
+      : 0;
 
   // Base lowland biome color
   let r: number;
@@ -36,12 +42,6 @@ export function samplePhysicalBiomeRgb(
     r = 210;
     g = 220;
     b = 226;
-  } else if (arid) {
-    // Warm desert sandstone & arid ochre steppes
-    const duneTone = Math.max(-1, Math.min(1, (macroNoise - 0.5) * 2));
-    r = 198 + duneTone * 14;
-    g = 172 + duneTone * 12;
-    b = 126 + duneTone * 9;
   } else if (absLat > 58) {
     // Subarctic taiga & northern tundra transition
     const tundraT = Math.min(1, (absLat - 58) / 13);
@@ -62,6 +62,16 @@ export function samplePhysicalBiomeRgb(
     r = greenR * (1 - steppiness) + 162 * steppiness;
     g = greenG * (1 - steppiness) + 150 * steppiness;
     b = greenB * (1 - steppiness) + 104 * steppiness;
+  }
+
+  if (aridWeight > 0.005 && absLat <= 71) {
+    const duneTone = Math.max(-1, Math.min(1, (macroNoise - 0.5) * 2));
+    const desertR = 198 + duneTone * 14;
+    const desertG = 172 + duneTone * 12;
+    const desertB = 126 + duneTone * 9;
+    r = r * (1 - aridWeight) + desertR * aridWeight;
+    g = g * (1 - aridWeight) + desertG * aridWeight;
+    b = b * (1 - aridWeight) + desertB * aridWeight;
   }
 
   // Blend smooth highland stone & alpine elevation tone (continuous gradient, no harsh blocky snow blobs)
@@ -129,7 +139,7 @@ interface ReliefBakerJob {
   elevGrid: Float32Array;
   mtnGrid: Float32Array;
   macroGrid: Float32Array;
-  aridGrid: Uint8Array;
+  aridGrid: Float32Array;
   validGrid: Uint8Array;
   projection: GeoProjection;
   paths?: Record<string, Path2D>;
@@ -249,7 +259,7 @@ function createReliefBakerJob(
     elevGrid: new Float32Array(totalPixels),
     mtnGrid: new Float32Array(totalPixels),
     macroGrid: new Float32Array(totalPixels),
-    aridGrid: new Uint8Array(totalPixels),
+    aridGrid: new Float32Array(totalPixels),
     validGrid: new Uint8Array(totalPixels),
     projection,
     paths,
@@ -339,11 +349,11 @@ function runPass1Rows(job: ReliefBakerJob, rowStart: number, rowEnd: number): vo
 
       validGrid[idx] = 1;
       const mtn = sampleMountainElevation(lon, lat);
-      const arid = isHotAridZone(lon, lat);
+      const aridW = getHotAridWeight(lon, lat);
       const nMacro = fbm4(lon * 0.14 + 4.1, lat * 0.18 - 3.6);
       mtnGrid[idx] = mtn;
       macroGrid[idx] = nMacro;
-      aridGrid[idx] = arid ? 1 : 0;
+      aridGrid[idx] = aridW;
 
       if (mtn > 0.03) {
         const warpLon = lon + (fbm4(lon * 0.24 + 3.1, lat * 0.28 - 1.7) - 0.5) * 0.85;
@@ -353,8 +363,8 @@ function runPass1Rows(job: ReliefBakerJob, rowStart: number, rowEnd: number): vo
         const smoothSpine = ridgePrimary * 0.75 + ridgeSecondary * 0.25;
         elevGrid[idx] = mtn * (0.28 + smoothSpine * 1.06);
       } else {
-        const nDune = arid
-          ? Math.sin(lon * 0.95 + lat * 0.65 + nMacro * 4.2) * 0.032
+        const nDune = aridW > 0.02
+          ? Math.sin(lon * 0.95 + lat * 0.65 + nMacro * 4.2) * 0.032 * aridW
           : 0;
         elevGrid[idx] = nMacro * 0.11 + nDune;
       }
@@ -405,7 +415,7 @@ function runPass2Rows(job: ReliefBakerJob, rowStart: number, rowEnd: number): vo
       const dY = (eBL + 2 * eBC + eBR - (eTL + 2 * eTC + eTR)) * 0.25;
 
       const mtn = mtnGrid[idx];
-      const arid = aridGrid[idx] === 1;
+      const aridW = aridGrid[idx];
       const elev = elevGrid[idx];
 
       const slope = dX * 6.2 + dY * 6.6;
@@ -419,7 +429,7 @@ function runPass2Rows(job: ReliefBakerJob, rowStart: number, rowEnd: number): vo
         lon,
         lat,
         mtn,
-        arid,
+        aridW,
         elev,
         slope,
         macroGrid[idx]
@@ -440,22 +450,22 @@ function runPass2Rows(job: ReliefBakerJob, rowStart: number, rowEnd: number): vo
       const totalShadow = Math.min(0.45, rawShadow + valleyShade);
 
       const warmBaseR = 255;
-      const warmBaseG = arid ? 252 : 254;
-      const warmBaseB = arid ? 245 : 251;
+      const warmBaseG = 254 - aridW * 2;
+      const warmBaseB = 251 - aridW * 6;
 
       mData[p4] = Math.max(138, Math.round(warmBaseR * (1 - totalShadow)));
       mData[p4 + 1] = Math.max(134, Math.round(warmBaseG * (1 - totalShadow * 1.02)));
       mData[p4 + 2] = Math.max(128, Math.round(warmBaseB * (1 - totalShadow * 1.05)));
       mData[p4 + 3] = 255;
 
-      if (slope > 0.012 && (mtn > 0.1 || arid)) {
+      if (slope > 0.012 && (mtn > 0.1 || aridW > 0.35)) {
         const hiStrength = Math.min(1, (slope - 0.012) * (2.1 + mtn * 1.6));
         hData[p4] = 255;
         hData[p4 + 1] = 252;
         hData[p4 + 2] = 244;
         hData[p4 + 3] = Math.min(
           118,
-          Math.round(hiStrength * (mtn > 0.22 ? 104 : 38))
+          Math.round(hiStrength * (mtn > 0.22 ? 104 : Math.round(38 * aridW)))
         );
       }
     }

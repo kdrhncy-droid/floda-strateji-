@@ -85,19 +85,19 @@ test('savaş ve ikmal uyarısı lojistik teknolojisini öne alır', () => {
   assert.equal(result?.id, 'tech:logistics');
 });
 
-test('enerji krizi enerji teknolojisini öne alır', () => {
+test('elektrik sistemi kaldırıldığı için enerji metrikleri ekonomik teknoloji önerisini bozmaz', () => {
   const result = chooseRecommendedTech(
     [
       tech('tech:trade', 'Ticaret Reformu', 'Ekonomi ve ticaret kapasitesi', 'Ticaret +%10'),
-      tech('tech:energy', 'Enerji Şebekesi', 'Elektrik santrali ve enerji üretimi', 'Enerji +%15'),
+      tech('tech:logistics', 'Lojistik Ağı', 'İkmal yolları', 'İkmal +%10'),
     ],
     [],
     economy({
-      energyProfile: { productionMultiplier: 0.72 } as NationEconomyBreakdown['energyProfile'],
+      energyProfile: { productionMultiplier: 1 } as NationEconomyBreakdown['energyProfile'],
     }),
   );
 
-  assert.equal(result?.id, 'tech:energy');
+  assert.equal(result?.id, 'tech:trade');
 });
 
 test('kilitli ön koşulu olan teknoloji savaş önerisini geçersiz kılmaz', () => {
@@ -116,11 +116,7 @@ test('kilitli ön koşulu olan teknoloji savaş önerisini geçersiz kılmaz', (
   assert.equal(result?.id, 'tech:trade');
 });
 
-test('inşaat krizi sırasıyla enerji, kapasite ve ekonomik temeli önerir', () => {
-  const energyCrisis = chooseRecommendedBuilding(buildings, energy({ hasDeficit: true, balance: -18 }), capacity());
-  assert.equal(energyCrisis?.item.id, 'bld:powerPlant');
-  assert.match(energyCrisis?.reason ?? '', /Enerji açığı/);
-
+test('inşaat önerisi kapasite ve ekonomik temeli önceliklendirir (santral önermez)', () => {
   const fullConstruction = chooseRecommendedBuilding(buildings, energy(), capacity({ activeCount: 3, maxConcurrent: 3, isFull: true }));
   assert.equal(fullConstruction?.item.id, 'bld:constructionOffice');
   assert.match(fullConstruction?.reason ?? '', /Şantiye limiti dolu/);

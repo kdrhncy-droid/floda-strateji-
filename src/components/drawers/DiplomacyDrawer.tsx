@@ -17,26 +17,13 @@ import { cleanNationName, formatTroopsShort } from "../../utils/formatters";
 import { Nation, Territory } from "../../types/game";
 import { AoH3GlyphSvg, AoH3MenuBanner } from "../illustrations/AoH3Illustrations";
 import { AoH3PaintedEmblem } from "../common/AoH3PaintedEmblem";
+import { HOI4_HYBRID_PROFILE_ID } from "../../data/modProfiles";
+import { useModProfiles } from "../../hooks/useModProfiles";
+import { Hoi4DiplomacyPanel } from "../hud/hoi4/Hoi4DiplomacyPanel";
 
-export const DiplomacyDrawer: React.FC<CommandDrawersProps> = ({
-  onClose,
-  playerNation,
-  territories,
-  nations,
-  relations,
-  wars,
-  movements,
-  onPeaceDeal,
-  onSelectTerritory,
-  onInspectNation,
-  onOpenWarModal,
-  onCallAllyToWar,
-  onDiplomaticAction,
-  onSetVassalPolicy,
-  onPacifyVassal,
-  onReleaseVassal,
-  tick = 0,
-}) => {
+export const DiplomacyDrawer: React.FC<CommandDrawersProps> = (props) => {
+  const { onClose, playerNation, territories, nations, relations, wars, movements, onPeaceDeal, onSelectTerritory, onInspectNation, onOpenWarModal, onCallAllyToWar, onDiplomaticAction, onSetVassalPolicy, onPacifyVassal, onReleaseVassal, tick = 0 } = props;
+  const { activeProfile } = useModProfiles();
   const [diploFilter, setDiploFilter] = useState<
     "ALL" | "ALLIES" | "NEIGHBORS" | "WARS"
   >("ALL");
@@ -211,6 +198,10 @@ export const DiplomacyDrawer: React.FC<CommandDrawersProps> = ({
     wars,
     provsByNation,
   ]);
+
+  if (activeProfile.id === HOI4_HYBRID_PROFILE_ID) {
+    return <Hoi4DiplomacyPanel {...props} />;
+  }
 
   return (
     <div className="space-y-2.5">

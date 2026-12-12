@@ -3,6 +3,7 @@ import {
   drawArmyCounter,
 } from './armyCounterRenderer';
 import { drawSiegeProgressBar } from './siegeProgressBarRenderer';
+import { isHoi4HybridMapActive } from '../hoi4CartographyMode';
 import { RESOURCE_INFO } from '../../data/world2026Data';
 import {
   DiplomaticRelation,
@@ -687,7 +688,7 @@ export function drawProvinceArmyPlates(params: {
 
       if (
         stackIdx === platesToDraw.length - 1 &&
-        (mapMode === 'TERRAIN' || isSelected) &&
+        (mapMode === 'TERRAIN' || (isSelected && !isHoi4HybridMapActive())) &&
         zoomK >= 2.2
       ) {
         const tMeta = TERRAIN_INFO[t.terrain || 'OVA'] || TERRAIN_INFO.OVA;

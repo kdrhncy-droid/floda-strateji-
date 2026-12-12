@@ -17,6 +17,7 @@ import {
   sortFeaturesForPainting,
   SpatialFeatureItem,
 } from './spatialIndex';
+import { isHoi4HybridMapActive } from './hoi4CartographyMode';
 import { getActiveMapColorTheme } from './terrainCartographyRenderer';
 import { MapCameraTransform } from './worldAtlasViewport';
 
@@ -139,7 +140,7 @@ export function buildTerritoryPatchSnapshots(params: {
     visibleTerritoryIds,
   } = params;
 
-  const colorTheme = getActiveMapColorTheme();
+  const colorTheme = `${getActiveMapColorTheme()}${isHoi4HybridMapActive() ? '|HOI4' : ''}`;
   const multiSet =
     multiSelectedTerritoryIds && multiSelectedTerritoryIds.length > 0
       ? new Set(multiSelectedTerritoryIds)

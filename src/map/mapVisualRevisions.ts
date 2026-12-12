@@ -6,6 +6,7 @@ import {
   Territory,
 } from '../types/game';
 import { computeWarStructureSignature } from './baseLayerWarSignature';
+import { isHoi4HybridMapActive } from './hoi4CartographyMode';
 import { getActiveMapColorTheme } from './terrainCartographyRenderer';
 
 /**
@@ -102,7 +103,7 @@ export function computeBaseLayerVisualHash(params: {
     visibleTerritoryIds,
   } = params;
 
-  const colorTheme = getActiveMapColorTheme();
+  const colorTheme = `${getActiveMapColorTheme()}${isHoi4HybridMapActive() ? '|HOI4' : ''}`;
   // Savaş dizisinin kimliği her tick değişebilir (skor/kayıp güncellemesi); hızlı yol
   // artık kimlik yerine yalnızca yapısal savaş imzasını karşılaştırır.
   const warSignature = computeWarStructureSignature(wars, mapMode, playerNationId);

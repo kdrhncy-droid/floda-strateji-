@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.9.8';
+export const APP_VERSION = '1.9.9';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,22 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.9.9',
+    title: 'HOI4 Taktik Modu, Birleşik Konsey & İnşaat Ekranları ve Kayıtlı Ses Efektleri',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'HOI4 Taktik Komuta Modu (Yeni Deneme Modu): Ana Menü -> Modlar altından açılan koyu çelik komuta arayüzü; özel taktik harita ikonları, kavisli taarruz okları, üst HUD ve alt harekat güvertesi eklendi (FLODA Orijinal ve Modern Mod tamamen korundu).',
+      'Hükümet Konseyi, 4 Danışman & Savaş Doktrinleri: Yönetim & Divan ekranında 4 danışman koltuğu (İdari, Ekonomi, İnovasyon, Askerî), aday seçimi/terfi, ordu modernizasyonu, ulusal reformlar, odak ağacı, 3 yönlü savaş doktrini ve devlet dini tek pencerede birleştirildi.',
+      'Ekonomiye Yatırım, Ulusal İnşaat & Bina Yuvaları: Eyalet bazlı yatırım/getiri listesi ve sivil/askerî sanayi dengesi; 3 sütunlu İnşaat kataloğu, şantiye kapasitesi, ilerleme kuyruğu ve şehir yapı yuvası sayaçları eklendi.',
+      'Ön Hat / Destek Muharebe Düzeni & Kayıtlı MP3 Sesler: Muharebe ve kuşatma penceresi ön hat/destek alaylarıyla yenilendi; tüm menü, inşa, ticaret, kararname, diplomasi ve topçu eylemlerine gerçek kayıtlı MP3 ses efektleri bağlandı.',
+    ],
+  },
+  {
     version: '1.9.8',
     title: 'Modern Komuta Modu: İmparatorluk Hedefleri, Hızlı Arama, Teçhizatsız Ordu ve Yakınlaşma Duyarlı Denizler',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
+    isCurrent: false,
     highlights: [
       'Yakınlaştıkça Detaylanan Denizler: Haritaya yaklaştıkça kademeli açılan batimetri, kıyı sığlık parıltıları, mikro dalga çizgileri ve kartografik deniz dokusu eklendi.',
       'Modern Komuta Arayüzü & Karbon-Grafit Tasarım: Ana Menü -> Modlar altından açılan Modern Mod yenilendi; 3 adalı üst HUD, etiketli sol komuta rayı, 40 modern vektör ikon ve tam iPhone dikey/yatay dokunmatik uyumu eklendi (FLODA Orijinal ve İnşaat menüsü tamamen korundu).',
@@ -687,7 +699,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
 
 export const UPCOMING_ROADMAP: RoadmapMilestone[] = [
   {
-    targetVersion: '1.9.5',
+    targetVersion: '2.0.0',
     title: 'Denge ve Okunabilirlik İncelemeleri',
     statusLabel: 'Sıradaki Güncelleme',
     items: [

@@ -5,8 +5,8 @@ import { sound } from '../../utils/soundEngine';
 
 const EXAMPLE_DECREES = [
   {
-    label: 'Stratejik Enerji & Rafineri Sübvansiyonu',
-    text: 'Yerli enerji ve savunma sanayii fabrikalarına vergi muafiyeti tanınacak; finansmanı için lüks tüketim ve ithal mallara %15 ek gümrük vergisi konulacak.',
+    label: 'Stratejik Sanayi & Rafineri Sübvansiyonu',
+    text: 'Yerli ağır sanayi ve savunma sanayii fabrikalarına vergi muafiyeti tanınacak; finansmanı için lüks tüketim ve ithal mallara %15 ek gümrük vergisi konulacak.',
   },
   {
     label: 'Zorunlu Seferberlik & İhtiyat Çağrısı',

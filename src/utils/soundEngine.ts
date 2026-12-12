@@ -1,4 +1,5 @@
-// Offline Open-Source Audio Samples (Wesnoth GPL/CC) + Warm Lowpass Web Audio Synthesis + Haptic Feedback
+// Authentic Open-Source Recorded Audio Samples (public/assets/audio/sfx/*.mp3) + Haptic Feedback
+// Zero procedural/coded Web Audio oscillator tones — every cue maps directly to a real .mp3 file.
 // Includes strict per-cue cooldowns and 4x/5x speed tick throttling so sounds never stack or spam.
 
 type SfxKey =
@@ -6,19 +7,29 @@ type SfxKey =
   | 'select'
   | 'build'
   | 'march'
+  | 'cavalryMarch'
   | 'recruit'
   | 'battleClash'
   | 'siegeImpact'
   | 'diplomaticAlert'
   | 'navalHorn'
   | 'victory'
-  | 'defeat';
+  | 'defeat'
+  | 'coin'
+  | 'treaty'
+  | 'newspaper'
+  | 'research'
+  | 'decree'
+  | 'warHorn'
+  | 'warDrum'
+  | 'artillery';
 
 const SFX_URLS: Record<SfxKey, string> = {
   click: '/assets/audio/sfx/click.mp3',
   select: '/assets/audio/sfx/select.mp3',
   build: '/assets/audio/sfx/build-realistic.mp3',
   march: '/assets/audio/sfx/march-realistic.mp3',
+  cavalryMarch: '/assets/audio/sfx/cavalry-march-realistic.mp3',
   recruit: '/assets/audio/sfx/recruit-realistic.mp3',
   battleClash: '/assets/audio/sfx/battle-clash-realistic.mp3',
   siegeImpact: '/assets/audio/sfx/siege-impact-realistic.mp3',
@@ -26,6 +37,14 @@ const SFX_URLS: Record<SfxKey, string> = {
   navalHorn: '/assets/audio/sfx/naval-horn-realistic.mp3',
   victory: '/assets/audio/sfx/victory-realistic.mp3',
   defeat: '/assets/audio/sfx/defeat-realistic.mp3',
+  coin: '/assets/audio/sfx/coin-realistic.mp3',
+  treaty: '/assets/audio/sfx/treaty-realistic.mp3',
+  newspaper: '/assets/audio/sfx/newspaper-realistic.mp3',
+  research: '/assets/audio/sfx/research-realistic.mp3',
+  decree: '/assets/audio/sfx/decree-realistic.mp3',
+  warHorn: '/assets/audio/sfx/war-horn-realistic.mp3',
+  warDrum: '/assets/audio/sfx/war-drum-realistic.mp3',
+  artillery: '/assets/audio/sfx/artillery-realistic.mp3',
 };
 
 type CueCategory =
@@ -44,7 +63,10 @@ type CueCategory =
   | 'defeat'
   | 'newspaper'
   | 'diplomaticAlert'
-  | 'navalHorn';
+  | 'navalHorn'
+  | 'research'
+  | 'decree'
+  | 'artillery';
 
 export type TickCueType =
   | 'SELECT_TERRITORY'
@@ -83,6 +105,9 @@ class SoundEngine {
     newspaper: 0,
     diplomaticAlert: 0,
     navalHorn: 0,
+    research: 0,
+    decree: 0,
+    artillery: 0,
   };
   private lastTickCueAtMs = 0;
   private manuallyEnabled = true;
@@ -144,7 +169,7 @@ class SoundEngine {
           this.buffers.set(key, decoded);
         })
         .catch(() => {
-          // Silently fall back to Web Audio synth if sample isn't available
+          // Non-fatal in headless or test environments without audio decoding
         });
     });
   }
@@ -171,22 +196,36 @@ class SoundEngine {
     gainLevel: number = 0.65,
     playbackRate: number = 1.0
   ): boolean {
-    if (!this.ctx) return false;
+    if (typeof window === 'undefined') return false;
     const buffer = this.buffers.get(key);
-    if (!buffer) return false;
-    try {
-      const source = this.ctx.createBufferSource();
-      source.buffer = buffer;
-      source.playbackRate.setValueAtTime(playbackRate, this.ctx.currentTime);
-      const gain = this.ctx.createGain();
-      gain.gain.setValueAtTime(gainLevel, this.ctx.currentTime);
-      source.connect(gain);
-      gain.connect(this.getOutputNode() || this.ctx.destination);
-      source.start(0);
-      return true;
-    } catch {
-      return false;
+    if (this.ctx && buffer) {
+      try {
+        const source = this.ctx.createBufferSource();
+        source.buffer = buffer;
+        source.playbackRate.setValueAtTime(playbackRate, this.ctx.currentTime);
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(gainLevel, this.ctx.currentTime);
+        source.connect(gain);
+        gain.connect(this.getOutputNode() || this.ctx.destination);
+        source.start(0);
+        return true;
+      } catch {
+        // Fall through to HTMLAudioElement
+      }
     }
+
+    if (typeof Audio !== 'undefined') {
+      try {
+        const audio = new Audio(SFX_URLS[key]);
+        audio.volume = Math.max(0, Math.min(1, gainLevel * this.volumeScale));
+        audio.playbackRate = playbackRate;
+        audio.play().catch(() => {});
+        return true;
+      } catch {
+        return false;
+      }
+    }
+    return false;
   }
 
   private vibrate(pattern: number | number[]) {
@@ -198,16 +237,6 @@ class SoundEngine {
     } catch {
       // Ignore if unsupported
     }
-  }
-
-  private createWarmFilter(cutoffHz: number): BiquadFilterNode | null {
-    if (!this.ctx) return null;
-    const filter = this.ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(cutoffHz, this.ctx.currentTime);
-    filter.Q.setValueAtTime(0.75, this.ctx.currentTime);
-    filter.connect(this.getOutputNode() || this.ctx.destination);
-    return filter;
   }
 
   /**
@@ -222,14 +251,11 @@ class SoundEngine {
     const nowMs = Date.now();
     if (nowMs - this.lastTickCueAtMs < minTickGapMs) return;
 
-    // Pick only the single highest-priority meaningful cue from this tick
     let chosen: Exclude<TickCueType, 'WAR_DRUM'> | null = null;
     if (unique.has('VICTORY')) chosen = 'VICTORY';
     else if (unique.has('DEFEAT')) chosen = 'DEFEAT';
     else if (unique.has('SIEGE_FALL')) chosen = 'SIEGE_FALL';
     else if (unique.has('TREATY')) chosen = 'TREATY';
-    // At 3x–5x speed many rounds can resolve in a short time, so visual
-    // feedback is enough and routine combat audio stays quiet.
     else if (unique.has('TAX_COIN') && speed <= 3) chosen = 'TAX_COIN';
     else if (unique.has('BUILD') && speed <= 2) chosen = 'BUILD';
     else if (unique.has('RECRUIT')) chosen = 'RECRUIT';
@@ -255,423 +281,138 @@ class SoundEngine {
     if (!this.enabled || !this.canPlayCue('click', 45)) return;
     this.vibrate(8);
     this.init();
-    if (!this.ctx) return;
-    if (this.playSample('click', 0.42, 1.05)) return;
-
-    const now = this.ctx.currentTime;
-    const filter = this.createWarmFilter(520);
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(290, now);
-    osc.frequency.exponentialRampToValueAtTime(118, now + 0.038);
-
-    gain.gain.setValueAtTime(0.055, now);
-    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.04);
-
-    osc.connect(gain);
-    gain.connect(filter || this.ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.044);
+    this.playSample('click', 0.44, 1.04);
   }
 
   public playSelectTerritory() {
     if (!this.enabled || !this.canPlayCue('select', 90)) return;
     this.vibrate(10);
     this.init();
-    if (!this.ctx) return;
-    if (this.playSample('select', 0.42, 1.0)) return;
-
-    const now = this.ctx.currentTime;
-    const filter = this.createWarmFilter(580);
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(240, now);
-    osc.frequency.exponentialRampToValueAtTime(320, now + 0.06);
-
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.05, now + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.065);
-
-    osc.connect(gain);
-    gain.connect(filter || this.ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.07);
+    this.playSample('select', 0.46, 1.0);
   }
 
-  /**
-   * Soft, warm, low-frequency wooden/parchment tap with zero vibration and >=2500ms cooldown
-   * so consecutive building completions never feel harsh or jarring.
-   */
   public playBuild() {
-    if (!this.enabled || !this.canPlayCue('build', 2500)) return;
+    if (!this.enabled || !this.canPlayCue('build', 450)) return;
+    this.vibrate(10);
     this.init();
-    if (!this.ctx) return;
-
-    const now = this.ctx.currentTime;
-    const filter = this.createWarmFilter(260);
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(148, now);
-    osc.frequency.exponentialRampToValueAtTime(92, now + 0.065);
-
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.022, now + 0.008);
-    gain.gain.exponentialRampToValueAtTime(0.0006, now + 0.072);
-
-    osc.connect(gain);
-    gain.connect(filter || this.ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.078);
+    this.playSample('build', 0.56, 1.0);
   }
 
-  /**
-   * Background tick completion cue: strictly silent vibration, ultra-subtle low parchment tap
-   * throttled to at least 2.8s so sequential background builds never fatigue the player.
-   */
   private playBuildSoftTick() {
     if (!this.enabled || !this.canPlayCue('build', 2800)) return;
     this.init();
-    if (!this.ctx) return;
-
-    const now = this.ctx.currentTime;
-    const filter = this.createWarmFilter(210);
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(126, now);
-    osc.frequency.exponentialRampToValueAtTime(84, now + 0.055);
-
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.014, now + 0.008);
-    gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.062);
-
-    osc.connect(gain);
-    gain.connect(filter || this.ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.068);
+    this.playSample('build', 0.34, 0.96);
   }
 
   public playMarch() {
     if (!this.enabled || !this.canPlayCue('march', 350)) return;
     this.vibrate(10);
     this.init();
-    if (!this.ctx) return;
-    if (this.playSample('march', 0.52, 1.0)) return;
-
-    const now = this.ctx.currentTime;
-    const filter = this.createWarmFilter(360);
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(125, now);
-    osc.frequency.exponentialRampToValueAtTime(82, now + 0.11);
-
-    gain.gain.setValueAtTime(0.04, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-
-    osc.connect(gain);
-    gain.connect(filter || this.ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.13);
+    this.playSample('march', 0.54, 1.0);
   }
 
-  /** Retained as a no-op for legacy callers; low-frequency war cues were removed. */
   public playWarHorn() {
-    // No sound by design.
-  }
-
-  /**
-   * Soft, distant battle pulse for active field battle rounds (4s cooldown).
-   * Routine combat audio is intentionally sparse for large mobile wars.
-   */
-  public playBattleClash() {
-    if (!this.enabled || !this.canPlayCue('combatClash', 4000)) return;
+    if (!this.enabled || !this.canPlayCue('warHorn', 800)) return;
+    this.vibrate([12, 18, 12]);
     this.init();
-    if (!this.ctx) return;
-    if (this.playSample('battleClash', 0.34, 1.0)) return;
-
-    const now = this.ctx.currentTime;
-    // One low, distant pulse instead of a layered clash + cannon + ring.
-    const lowFilter = this.createWarmFilter(280);
-    const thudOsc = this.ctx.createOscillator();
-    const thudGain = this.ctx.createGain();
-    thudOsc.type = 'sine';
-    thudOsc.frequency.setValueAtTime(112, now);
-    thudOsc.frequency.exponentialRampToValueAtTime(52, now + 0.14);
-    thudGain.gain.setValueAtTime(0.032, now);
-    thudGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.16);
-    thudOsc.connect(thudGain);
-    thudGain.connect(lowFilter || this.ctx.destination);
-    thudOsc.start(now);
-    thudOsc.stop(now + 0.17);
-
+    this.playSample('warHorn', 0.58, 1.0);
   }
 
-  /**
-   * Resonant bronze fortress bell + double drum cadence when a siege completes or wall breaches (1.6s cooldown).
-   */
+  public playBattleClash() {
+    if (!this.enabled || !this.canPlayCue('combatClash', 2600)) return;
+    this.init();
+    this.playSample('battleClash', 0.45, 1.0);
+  }
+
   public playSiegeFall() {
-    if (!this.enabled || !this.canPlayCue('siegeFall', 1600)) return;
+    if (!this.enabled || !this.canPlayCue('siegeFall', 1500)) return;
     this.vibrate([14, 20, 18]);
     this.init();
-    if (!this.ctx) return;
-    if (this.playSample('siegeImpact', 0.68, 1.0)) return;
-
-    const now = this.ctx.currentTime;
-    const bellFilter = this.createWarmFilter(720);
-    [220, 329.63, 440].forEach((freq, idx) => {
-      if (!this.ctx) return;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = idx === 0 ? 'triangle' : 'sine';
-      osc.frequency.setValueAtTime(freq, now + idx * 0.06);
-      gain.gain.setValueAtTime(0.001, now + idx * 0.06);
-      gain.gain.linearRampToValueAtTime(0.042, now + idx * 0.06 + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0008, now + idx * 0.06 + 0.34);
-      osc.connect(gain);
-      gain.connect(bellFilter || this.ctx.destination);
-      osc.start(now + idx * 0.06);
-      osc.stop(now + idx * 0.06 + 0.36);
-    });
+    this.playSample('siegeImpact', 0.68, 1.0);
   }
 
-  /**
-   * Warm muted gold coin clink for treasury income, war bonds, tribute, and land purchases (650ms cooldown).
-   */
+  public playArtillery() {
+    if (!this.enabled || !this.canPlayCue('artillery', 900)) return;
+    this.vibrate([16, 20, 14]);
+    this.init();
+    this.playSample('artillery', 0.62, 1.0);
+  }
+
   public playCoin() {
-    if (!this.enabled || !this.canPlayCue('coin', 650)) return;
+    if (!this.enabled || !this.canPlayCue('coin', 500)) return;
     this.vibrate(9);
     this.init();
-    if (!this.ctx) return;
-
-    const now = this.ctx.currentTime;
-    const filter = this.createWarmFilter(1400);
-    [587.33, 880.0].forEach((freq, i) => {
-      if (!this.ctx) return;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now + i * 0.048);
-      gain.gain.setValueAtTime(0.001, now + i * 0.048);
-      gain.gain.linearRampToValueAtTime(0.032, now + i * 0.048 + 0.008);
-      gain.gain.exponentialRampToValueAtTime(0.0008, now + i * 0.048 + 0.16);
-      osc.connect(gain);
-      gain.connect(filter || this.ctx.destination);
-      osc.start(now + i * 0.048);
-      osc.stop(now + i * 0.048 + 0.18);
-    });
+    this.playSample('coin', 0.56, 1.0);
   }
 
-  /** Retained as a no-op for legacy callers; prevents the bomb-like war thud. */
   public playWarDrum() {
-    // No sound by design.
+    if (!this.enabled || !this.canPlayCue('warDrum', 900)) return;
+    this.vibrate([10, 15, 10]);
+    this.init();
+    this.playSample('warDrum', 0.52, 1.0);
   }
 
   public playTreaty() {
-    // Soft wax-seal thump + subtle parchment chime with 1.2s cooldown.
-    if (!this.enabled || !this.canPlayCue('treaty', 1200)) return;
+    if (!this.enabled || !this.canPlayCue('treaty', 750)) return;
     this.vibrate(10);
     this.init();
-    if (!this.ctx) return;
+    this.playSample('treaty', 0.56, 1.0);
+  }
 
-    const now = this.ctx.currentTime;
-    // Wax seal press thump
-    const sealFilter = this.createWarmFilter(260);
-    const sealOsc = this.ctx.createOscillator();
-    const sealGain = this.ctx.createGain();
-    sealOsc.type = 'sine';
-    sealOsc.frequency.setValueAtTime(140, now);
-    sealOsc.frequency.exponentialRampToValueAtTime(68, now + 0.075);
-    sealGain.gain.setValueAtTime(0.042, now);
-    sealGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.085);
-    sealOsc.connect(sealGain);
-    sealGain.connect(sealFilter || this.ctx.destination);
-    sealOsc.start(now);
-    sealOsc.stop(now + 0.095);
+  public playDecree() {
+    if (!this.enabled || !this.canPlayCue('decree', 850)) return;
+    this.vibrate([10, 16, 14]);
+    this.init();
+    this.playSample('decree', 0.58, 1.0);
+  }
 
-    const filter = this.createWarmFilter(580);
-    [329.63, 440.0].forEach((freq, i) => {
-      if (!this.ctx) return;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now + 0.035 + i * 0.055);
-      gain.gain.setValueAtTime(0.001, now + 0.035 + i * 0.055);
-      gain.gain.linearRampToValueAtTime(0.026, now + 0.035 + i * 0.055 + 0.014);
-      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.035 + i * 0.055 + 0.17);
-      osc.connect(gain);
-      gain.connect(filter || this.ctx.destination);
-      osc.start(now + 0.035 + i * 0.055);
-      osc.stop(now + 0.035 + i * 0.055 + 0.19);
-    });
+  public playResearch() {
+    if (!this.enabled || !this.canPlayCue('research', 600)) return;
+    this.vibrate(10);
+    this.init();
+    this.playSample('research', 0.55, 1.0);
   }
 
   public playVictory() {
     if (!this.enabled || !this.canPlayCue('victory', 1500)) return;
     this.vibrate([14, 24, 16]);
     this.init();
-    if (!this.ctx) return;
-    if (this.playSample('victory', 0.62, 1.0)) return;
-
-    const now = this.ctx.currentTime;
-    const filter = this.createWarmFilter(620);
-    [261.63, 329.63, 392.0].forEach((freq, idx) => {
-      if (!this.ctx) return;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now + idx * 0.065);
-      gain.gain.setValueAtTime(0.036, now + idx * 0.065);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.065 + 0.24);
-      osc.connect(gain);
-      gain.connect(filter || this.ctx.destination);
-      osc.start(now + idx * 0.065);
-      osc.stop(now + idx * 0.065 + 0.26);
-    });
+    this.playSample('victory', 0.64, 1.0);
   }
 
   public playDefeat() {
     if (!this.enabled || !this.canPlayCue('defeat', 1500)) return;
     this.vibrate([18, 22, 18]);
     this.init();
-    if (!this.ctx) return;
-    if (this.playSample('defeat', 0.6, 1.0)) return;
-
-    const now = this.ctx.currentTime;
-    const filter = this.createWarmFilter(380);
-    [220, 174.61, 146.83].forEach((freq, idx) => {
-      if (!this.ctx) return;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, now + idx * 0.09);
-      gain.gain.setValueAtTime(0.034, now + idx * 0.09);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.24);
-      osc.connect(gain);
-      gain.connect(filter || this.ctx.destination);
-      osc.start(now + idx * 0.09);
-      osc.stop(now + idx * 0.09 + 0.26);
-    });
+    this.playSample('defeat', 0.62, 1.0);
   }
 
   public playRecruit() {
     if (!this.enabled || !this.canPlayCue('recruit', 350)) return;
     this.vibrate([10, 16, 14]);
     this.init();
-    if (!this.ctx) return;
-    if (this.playSample('recruit', 0.56, 1.0)) return;
-
-    const now = this.ctx.currentTime;
-    const filter = this.createWarmFilter(580);
-    const drumOsc = this.ctx.createOscillator();
-    const drumGain = this.ctx.createGain();
-    drumOsc.type = 'triangle';
-    drumOsc.frequency.setValueAtTime(145, now);
-    drumOsc.frequency.exponentialRampToValueAtTime(68, now + 0.09);
-    drumGain.gain.setValueAtTime(0.055, now);
-    drumGain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
-    drumOsc.connect(drumGain);
-    drumGain.connect(filter || this.ctx.destination);
-    drumOsc.start(now);
-    drumOsc.stop(now + 0.12);
-
-    [293.66, 440.0].forEach((freq, idx) => {
-      if (!this.ctx) return;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now + 0.03 + idx * 0.055);
-      gain.gain.setValueAtTime(0.036, now + 0.03 + idx * 0.055);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03 + idx * 0.055 + 0.16);
-      osc.connect(gain);
-      gain.connect(filter || this.ctx.destination);
-      osc.start(now + 0.03 + idx * 0.055);
-      osc.stop(now + 0.03 + idx * 0.055 + 0.18);
-    });
+    this.playSample('recruit', 0.58, 1.0);
   }
 
-  /**
-   * Warm parchment unfold & soft press-bell chime for Annual Newspaper edition delivery and opening.
-   */
   public playNewspaper() {
     if (!this.enabled || !this.canPlayCue('newspaper', 600)) return;
     this.vibrate(10);
     this.init();
-    if (!this.ctx) return;
-
-    const now = this.ctx.currentTime;
-    const filter = this.createWarmFilter(640);
-    [349.23, 523.25].forEach((freq, i) => {
-      if (!this.ctx) return;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, now + i * 0.045);
-      gain.gain.setValueAtTime(0.001, now + i * 0.045);
-      gain.gain.linearRampToValueAtTime(0.028, now + i * 0.045 + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0008, now + i * 0.045 + 0.16);
-      osc.connect(gain);
-      gain.connect(filter || this.ctx.destination);
-      osc.start(now + i * 0.045);
-      osc.stop(now + i * 0.045 + 0.18);
-    });
+    this.playSample('newspaper', 0.56, 1.0);
   }
 
-  /**
-   * Subtle diplomatic courier chime for incoming flag notifications and envoy dispatches.
-   */
   public playDiplomaticAlert() {
     if (!this.enabled || !this.canPlayCue('diplomaticAlert', 900)) return;
     this.vibrate([8, 14]);
     this.init();
-    if (!this.ctx) return;
-    if (this.playSample('diplomaticAlert', 0.48, 1.0)) return;
-
-    const now = this.ctx.currentTime;
-    const filter = this.createWarmFilter(720);
-    [392.0, 493.88].forEach((freq, i) => {
-      if (!this.ctx) return;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now + i * 0.055);
-      gain.gain.setValueAtTime(0.001, now + i * 0.055);
-      gain.gain.linearRampToValueAtTime(0.03, now + i * 0.055 + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0008, now + i * 0.055 + 0.18);
-      osc.connect(gain);
-      gain.connect(filter || this.ctx.destination);
-      osc.start(now + i * 0.055);
-      osc.stop(now + i * 0.055 + 0.2);
-    });
+    this.playSample('diplomaticAlert', 0.52, 1.0);
   }
 
-  /**
-   * Deep maritime brass & rigging cadence for naval fleet movement and blockade orders.
-   */
   public playNavalHorn() {
     if (!this.enabled || !this.canPlayCue('navalHorn', 550)) return;
     this.vibrate(12);
     this.init();
-    if (!this.ctx) return;
-    if (this.playSample('navalHorn', 0.52, 1.0)) return;
-
-    const now = this.ctx.currentTime;
-    const filter = this.createWarmFilter(420);
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(164.81, now);
-    osc.frequency.exponentialRampToValueAtTime(196.0, now + 0.16);
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.042, now + 0.025);
-    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.24);
-    osc.connect(gain);
-    gain.connect(filter || this.ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.26);
+    this.playSample('navalHorn', 0.56, 1.0);
   }
 }
 

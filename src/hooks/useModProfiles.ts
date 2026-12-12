@@ -3,11 +3,13 @@ import {
   getActiveModProfile,
   getContrastingTextColor,
   getInstalledModProfiles,
+  HOI4_HYBRID_PROFILE_ID,
   MOD_PROFILE_CHANGE_EVENT,
   MODERN_UI_PROFILE_ID,
   type ModProfile,
 } from '../data/modProfiles';
 import { getModernAccentPreset } from '../data/modernModFeatures';
+import { setHoi4HybridMapActive } from '../map/hoi4CartographyMode';
 import { useModernModPrefs } from './useModernModPrefs';
 
 export interface ModProfilesState {
@@ -66,6 +68,9 @@ export function useApplyActiveModTheme(): void {
 
   useEffect(() => {
     const root = document.documentElement;
+    const isHoi4Hybrid = activeProfile.id === HOI4_HYBRID_PROFILE_ID;
+    setHoi4HybridMapActive(isHoi4Hybrid);
+
     if (activeProfile.id === 'original') {
       delete root.dataset.flodaUiMod;
       delete root.dataset.flodaModernSurface;
@@ -78,7 +83,11 @@ export function useApplyActiveModTheme(): void {
     const accentPreset = isModernCommand ? getModernAccentPreset(prefs.accentId) : null;
     const effectiveAccent = accentPreset?.accent ?? activeProfile.palette.accent;
 
-    root.dataset.flodaUiMod = isModernOverhaul ? 'modern' : 'custom';
+    root.dataset.flodaUiMod = isHoi4Hybrid
+      ? 'hoi4-hybrid'
+      : isModernOverhaul
+      ? 'modern'
+      : 'custom';
     if (isModernCommand) {
       root.dataset.flodaModernSurface = prefs.surfaceMode;
     } else {
@@ -94,27 +103,31 @@ export function useApplyActiveModTheme(): void {
     );
     root.style.setProperty(
       '--floda-mod-bg-deep',
-      isModernOverhaul ? '#0b0c0e' : activeProfile.palette.surface
+      isHoi4Hybrid ? '#0d1117' : isModernOverhaul ? '#0b0c0e' : activeProfile.palette.surface
     );
     root.style.setProperty(
       '--floda-mod-bg-panel',
-      isModernOverhaul ? '#141518' : activeProfile.palette.surface
+      isHoi4Hybrid ? '#161b22' : isModernOverhaul ? '#141518' : activeProfile.palette.surface
     );
     root.style.setProperty(
       '--floda-mod-bg-elevated',
-      isModernOverhaul ? '#1d1f24' : activeProfile.palette.surface
+      isHoi4Hybrid ? '#1f2631' : isModernOverhaul ? '#1d1f24' : activeProfile.palette.surface
     );
     root.style.setProperty(
       '--floda-mod-border-steel',
-      isModernOverhaul ? 'rgba(255, 255, 255, 0.12)' : 'rgba(255, 255, 255, 0.16)'
+      isHoi4Hybrid
+        ? 'rgba(148, 163, 184, 0.24)'
+        : isModernOverhaul
+        ? 'rgba(255, 255, 255, 0.12)'
+        : 'rgba(255, 255, 255, 0.16)'
     );
     root.style.setProperty(
       '--floda-mod-border-gold',
       accentPreset?.accentBorder ??
         `color-mix(in srgb, ${effectiveAccent} 44%, transparent)`
     );
-    root.style.setProperty('--floda-mod-active-fill', '#f0eadc');
-    root.style.setProperty('--floda-mod-active-ink', '#0c0d0f');
+    root.style.setProperty('--floda-mod-active-fill', isHoi4Hybrid ? '#38bdf8' : '#f0eadc');
+    root.style.setProperty('--floda-mod-active-ink', isHoi4Hybrid ? '#07131a' : '#0c0d0f');
     root.style.setProperty('--ui-gold', effectiveAccent);
     root.style.setProperty(
       '--ui-gold-soft',

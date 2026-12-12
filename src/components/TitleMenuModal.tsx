@@ -1,18 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
-  BookOpen,
   Eye,
-  Film,
-  FolderOpen,
-  Info,
-  MapPin,
-  MessageSquareWarning,
   Play,
-  RotateCcw,
-  Sliders,
-  Swords,
-  Users,
   Wand2,
 } from 'lucide-react';
 import { GAME_MODES } from '../data/world2026Data';
@@ -38,11 +28,9 @@ import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
 import { useTranslation } from '../i18n/useTranslation';
 import { useGameStore } from '../store/useGameStore';
 import { sound } from '../utils/soundEngine';
-import { PWAInstallButton } from './PWAInstallButton';
-import { APP_VERSION } from '../data/versionAndChangelog';
 import { NewGameScenarioSelectView } from './modals/NewGameScenarioSelectView';
 import { NewGameMapSetupOverlay } from './modals/NewGameMapSetupOverlay';
-import { ModManagerShortcut, ModManagerView } from './modals/ModManagerView';
+import { ModManagerView } from './modals/ModManagerView';
 import { VersionAndRoadmapModal } from './modals/VersionAndRoadmapModal';
 import { FeedbackModal } from './modals/FeedbackModal';
 import { SaveManagerModal } from './modals/SaveManagerModal';
@@ -207,9 +195,10 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
           : 'bg-[#110f0d] overflow-hidden'
       }`}
     >
-      {/* STAGE 1: MAIN MENU (Modern Overhaul Mod vs FLODA Original) */}
-      {menuView === 'HOME' && isModernOverhaulActive && (
+      {/* STAGE 1: MAIN MENU (Unified Card-Tile Layout for both FLODA Original and Modern Mod) */}
+      {menuView === 'HOME' && (
         <ModernTitleMenuHome
+          visualStyle={isModernOverhaulActive ? 'modern' : 'original'}
           t={t} backdropBroken={backdropBroken} onBackdropError={() => setBackdropBroken(true)}
           menuLandscapeArt={menuLandscapeArt} menuPortraitArt={menuPortraitArt} warRoomArt={warRoomArt}
           hasSavedGame={hasSavedGame} mostRecentSaveMeta={mostRecentSaveMeta} activeNation={activeNation}
@@ -221,302 +210,6 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
           onOpenMods={() => setMenuView('MODS')} onOpenFeedback={() => setShowFeedbackModal(true)}
           onOpenVersionInfo={() => setShowVersionModal(true)}
         />
-      )}
-
-      {menuView === 'HOME' && !isModernOverhaulActive && (
-        <div
-          data-testid="aoh3-home-menu"
-          className="relative flex-1 w-full h-full overflow-hidden flex flex-col landscape:flex-row landscape:items-stretch portrait:justify-between"
-        >
-          {/* Dedicated Orientation-Aware Classical Historical Oil Paintings */}
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 pointer-events-none overflow-hidden"
-          >
-            {!backdropBroken ? (
-              <picture className="block w-full h-full">
-                <source
-                  media="(orientation: portrait)"
-                  srcSet={menuPortraitArt}
-                />
-                <img
-                  src={menuLandscapeArt}
-                  alt=""
-                  referrerPolicy="no-referrer"
-                  onError={() => setBackdropBroken(true)}
-                  className="w-full h-full object-cover object-center"
-                />
-              </picture>
-            ) : (
-              <div
-                className="w-full h-full"
-                style={{
-                  background:
-                    'radial-gradient(circle at 65% 35%, #3a2d1c 0%, #1d1812 52%, #110f0d 100%)',
-                }}
-              />
-            )}
-
-            {/* Landscape Scrim: Keeps right 65% of painting bright & atmospheric */}
-            <div className="hidden landscape:block absolute inset-0 bg-gradient-to-r from-[#110f0d]/92 via-[#110f0d]/38 to-[#110f0d]/15" />
-            <div className="hidden landscape:block absolute inset-0 bg-gradient-to-t from-[#110f0d]/65 via-transparent to-[#110f0d]/35" />
-
-            {/* Portrait Scrim: Showcases soaring citadel & commander while ensuring bottom button contrast */}
-            <div className="hidden portrait:block absolute inset-0 bg-gradient-to-b from-[#110f0d]/72 via-transparent via-45% to-[#110f0d]/95" />
-          </div>
-
-          {/* Portrait Top Brand Emblem (Only visible in vertical orientation) */}
-          <div className="hidden portrait:flex relative z-10 flex-col items-center text-center px-6 pt-[max(1.75rem,env(safe-area-inset-top,0px))] pb-2 pointer-events-none">
-            <h1
-              id="title-menu-heading"
-              className="font-display text-3xl sm:text-4xl font-extrabold tracking-[0.14em] text-[#f5ecd9] drop-shadow-[0_3px_14px_rgba(0,0,0,0.85)]"
-            >
-              FLODA
-            </h1>
-            <div className="mt-1.5 flex items-center gap-3 text-[11px] font-semibold tracking-[0.22em] text-[#e0bc78] uppercase drop-shadow">
-              <span className="w-8 h-px bg-[#c89d54]/70" />
-              <span>{t('title.subtitle')}</span>
-              <span className="w-8 h-px bg-[#c89d54]/70" />
-            </div>
-          </div>
-
-          {/* AoH3 Framed Vertical Menu Rail (Left side on Landscape, Bottom-centered on Portrait) */}
-          <aside className="relative z-10 w-full landscape:w-[300px] sm:landscape:w-[345px] lg:landscape:w-[390px] landscape:h-full portrait:mt-auto portrait:max-w-md portrait:mx-auto p-3 sm:p-5 landscape:p-2.5 sm:landscape:p-4 lg:landscape:p-7 landscape:pl-[max(0.65rem,env(safe-area-inset-left,0px))] sm:landscape:pl-[max(1rem,env(safe-area-inset-left,0px))] landscape:pt-[max(0.65rem,env(safe-area-inset-top,0px))] pb-[max(0.85rem,env(safe-area-inset-bottom,0px))] flex flex-col justify-center">
-            <div className="aoh3-menu-panel rounded-xl px-4 py-4 sm:px-6 sm:py-6 [@media(max-height:540px)_and_(orientation:landscape)]:px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-2.5 landscape:max-h-full landscape:overflow-y-auto flex flex-col gap-3 sm:gap-4 [@media(max-height:540px)_and_(orientation:landscape)]:gap-2">
-              {/* Landscape Brand Plaque (Hidden on portrait where top emblem shows) */}
-              <div className="hidden landscape:block shrink-0 text-center pb-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:pb-1.5 border-b border-[#c89d54]/30">
-                <h1
-                  id="title-menu-heading"
-                  className="font-display text-2xl sm:text-3xl lg:text-4xl [@media(max-height:540px)_and_(orientation:landscape)]:text-xl font-extrabold tracking-[0.14em] text-[#f5ecd9] drop-shadow"
-                >
-                  FLODA
-                </h1>
-                <div className="mt-1 [@media(max-height:540px)_and_(orientation:landscape)]:mt-0.5 flex items-center justify-center gap-2.5 text-[10px] sm:text-[11px] font-semibold tracking-[0.2em] text-[#d8b26e] uppercase">
-                  <span className="w-6 h-px bg-[#c89d54]/60" />
-                  <span>{t('title.subtitle')}</span>
-                  <span className="w-6 h-px bg-[#c89d54]/60" />
-                </div>
-              </div>
-
-              {/* AoH3 Classic Vertical Command Button Stack */}
-              <nav
-                aria-label={t('title.navAria')}
-                className="flex flex-col gap-2 [@media(max-height:540px)_and_(orientation:landscape)]:gap-1.5 landscape:flex-1 landscape:min-h-0 landscape:overflow-y-auto no-scrollbar pr-0.5"
-              >
-                {hasSavedGame && mostRecentSaveMeta && (
-                  <button
-                    type="button"
-                    data-testid="menu-continue-btn"
-                    aria-label={`${t('title.continue')}: ${mostRecentSaveMeta.nationName} · ${mostRecentSaveMeta.gameDateStr}`}
-                    onClick={() => {
-                      sound.playClick();
-                      onLoadSavedGame();
-                    }}
-                    className="aoh3-menu-btn-primary w-full min-h-[48px] px-4 py-2.5 rounded-lg flex items-center justify-between gap-3 text-left cursor-pointer"
-                  >
-                    <span className="flex items-center gap-2.5 min-w-0">
-                      <RotateCcw className="w-4 h-4 shrink-0" />
-                      <span className="min-w-0">
-                        <span className="block whitespace-nowrap font-display text-sm font-bold tracking-wide leading-tight">
-                          {t('title.continueShort')}
-                        </span>
-                        <span className="block text-[11px] font-medium text-[#2c2112] truncate">
-                          {mostRecentSaveMeta.nationName} ·{' '}
-                          {mostRecentSaveMeta.gameDateStr}
-                        </span>
-                      </span>
-                    </span>
-                    <Play className="w-4 h-4 fill-current shrink-0" />
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  data-testid="menu-new-game-btn"
-                  onClick={() => {
-                    sound.playClick();
-                    setMenuView('SCENARIO_SELECT');
-                  }}
-                  className={`${
-                    hasSavedGame ? 'aoh3-menu-btn' : 'aoh3-menu-btn-primary'
-                  } w-full min-h-[46px] px-4 py-2.5 rounded-lg flex items-center justify-between gap-2 cursor-pointer`}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Swords
-                      className={`w-4 h-4 shrink-0 ${
-                        hasSavedGame ? 'text-[#c89d54]' : 'text-[#15110c]'
-                      }`}
-                    />
-                    <span className="font-display text-sm font-bold tracking-wide">
-                      {t('title.newGame')}
-                    </span>
-                  </span>
-                </button>
-
-                {onOpenMultiplayer && (
-                  <button
-                    type="button"
-                    data-testid="menu-multiplayer-btn"
-                    onClick={() => {
-                      sound.playClick();
-                      onOpenMultiplayer();
-                    }}
-                    className="aoh3-menu-btn w-full min-h-[44px] px-4 py-2 rounded-lg flex items-center justify-between gap-2 border-[#e0bc78]/45 hover:border-[#e0bc78]/80 cursor-pointer"
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <Users className="w-4 h-4 text-[#e0bc78] shrink-0" />
-                      <span className="text-sm font-bold text-[#f6e6c3]">
-                        2 Kişilik Online
-                      </span>
-                    </span>
-                    <span className="text-[11px] font-semibold text-[#e0bc78]">
-                      Özel Oda
-                    </span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  data-testid="menu-load-game-btn"
-                  onClick={() => {
-                    sound.playClick();
-                    setShowSaveManager(true);
-                  }}
-                  className="aoh3-menu-btn w-full min-h-[44px] px-4 py-2 rounded-lg flex items-center justify-between gap-2 cursor-pointer"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <FolderOpen className="w-4 h-4 text-[#c89d54] shrink-0" />
-                    <span className="text-sm font-semibold">{t('title.loadGame')}</span>
-                  </span>
-                  <span className="text-[11px] text-[#9e927d]">{t('title.saves')}</span>
-                </button>
-
-                <button
-                  type="button"
-                  data-testid="menu-map-picker-btn"
-                  onClick={() => {
-                    sound.playClick();
-                    setMenuView('MAP_PICKER');
-                  }}
-                  className="aoh3-menu-btn w-full min-h-[44px] px-4 py-2 rounded-lg flex items-center justify-between gap-2 cursor-pointer"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <MapPin className="w-4 h-4 text-[#c89d54] shrink-0" />
-                    <span className="text-sm font-semibold">{t('title.mapPicker')}</span>
-                  </span>
-                  <span className="text-[11px] text-[#9e927d]">{t('title.liveMap')}</span>
-                </button>
-
-                <button
-                  type="button"
-                  data-testid="menu-timelapse-btn"
-                  onClick={() => {
-                    sound.playClick();
-                    setShowTimelapseArchive(true);
-                  }}
-                  className="aoh3-menu-btn w-full min-h-[44px] px-4 py-2 rounded-lg flex items-center justify-between gap-2 cursor-pointer"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Film className="w-4 h-4 text-[#c89d54] shrink-0" />
-                    <span className="text-sm font-semibold">{t('title.timelapseArchive')}</span>
-                  </span>
-                  <span className="text-[11px] text-[#9e927d]">{t('common.offline')}</span>
-                </button>
-
-                <div data-testid="title-menu-utility-actions" className="grid grid-cols-3 gap-1">
-                  <button
-                    type="button"
-                    data-testid="menu-settings-btn"
-                    onClick={() => {
-                      sound.playClick();
-                      setShowSettingsModal(true);
-                    }}
-                    className="aoh3-menu-btn min-h-[40px] min-w-0 px-1 py-1 rounded-lg flex flex-col items-center justify-center gap-0.5 cursor-pointer"
-                  >
-                    <Sliders className="w-3.5 h-3.5 text-[#c89d54] shrink-0" />
-                    <span className="min-w-0 text-center text-[9px] sm:text-xs font-semibold leading-[10px]">
-                      {t('title.settings')}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    data-testid="menu-tips-btn"
-                    aria-label={t('title.tips')}
-                    onClick={() => {
-                      sound.playClick();
-                      setShowTipsModal(true);
-                    }}
-                    className="aoh3-menu-btn min-h-[40px] min-w-0 px-1 py-1 rounded-lg flex flex-col items-center justify-center gap-0.5 cursor-pointer"
-                  >
-                    <BookOpen className="w-3.5 h-3.5 text-[#c89d54] shrink-0" />
-                    <span className="min-w-0 text-center text-[9px] sm:text-xs font-semibold leading-[10px]">
-                      {t('title.tipsShort')}
-                    </span>
-                  </button>
-
-                  <ModManagerShortcut
-                    onClick={() => {
-                      sound.playClick();
-                      setMenuView('MODS');
-                    }}
-                  />
-                </div>
-
-                <button
-                  type="button"
-                  data-testid="open-feedback-btn"
-                  onClick={() => {
-                    sound.playClick();
-                    setShowFeedbackModal(true);
-                  }}
-                  className="aoh3-menu-btn w-full min-h-[42px] px-4 py-2 rounded-lg flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <MessageSquareWarning className="w-4 h-4 text-[#c89d54] shrink-0" />
-                  <span className="text-xs sm:text-sm font-semibold">
-                    {t('title.feedback')}
-                  </span>
-                </button>
-              </nav>
-
-              {/* Quiet Utility Footer with (i) Version & Roadmap Trigger */}
-              <div className="shrink-0 pt-2 [@media(max-height:540px)_and_(orientation:landscape)]:pt-1.5 border-t border-[#c89d54]/20 flex items-center justify-between gap-2 text-[11px] text-[#9e927d]">
-                <button
-                  type="button"
-                  data-testid="open-version-info-btn"
-                  onClick={() => {
-                    sound.playClick();
-                    setShowVersionModal(true);
-                  }}
-                  title={t('title.versionTooltip')}
-                  className="min-h-[44px] px-3.5 py-1.5 rounded-lg bg-[#221a12] hover:bg-[#2f2418] border border-[#caa15a]/55 text-[#f5ecd9] inline-flex items-center gap-2 transition-colors cursor-pointer shrink-0 shadow-sm"
-                >
-                  <Info className="w-4 h-4 text-[#e0b86e] shrink-0" />
-                  <span className="font-mono-num text-xs font-bold text-[#e0b86e]">
-                    v{APP_VERSION}
-                  </span>
-                  <span className="text-xs font-semibold text-[#e6dac4]">{t('title.info')}</span>
-                </button>
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="truncate hidden sm:inline [@media(max-height:540px)_and_(orientation:landscape)]:hidden">
-                    {activeNation?.name || 'Osmanlı Devleti'}
-                  </span>
-                  <PWAInstallButton compact />
-                </div>
-              </div>
-            </div>
-          </aside>
-
-          {/* Landscape Bottom-Right Subtle Historical Caption */}
-          <div className="hidden lg:landscape:flex relative z-10 mt-auto ml-auto p-7 flex-col items-end text-right pointer-events-none">
-            <div className="font-display text-sm font-bold tracking-wider text-[#f0e6d2]/90 drop-shadow">
-              {activeScenarioDef.name}
-            </div>
-            <div className="text-xs text-[#d6cbb8]/80 drop-shadow">
-              {activeScenarioDef.subtitle}
-            </div>
-          </div>
-        </div>
       )}
 
       {menuView === 'MODS' && <ModManagerView onBack={() => setMenuView('HOME')} />}

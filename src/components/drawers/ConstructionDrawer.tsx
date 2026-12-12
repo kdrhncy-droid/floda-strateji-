@@ -34,6 +34,7 @@ import {
   computeProvinceBuildingSlots,
   getBuildingLevelTechRequirement,
   getEffectiveBuildingMaxLevel,
+  REMOVED_ENERGY_BUILDING_TYPES,
 } from '../../engine/energyAndConstructionEngine';
 import { calculateBuildingConstructionDays, getBuildingDurationMultiplier } from '../../engine/constructionDuration';
 import { computeTechAdvantageModifiers } from '../../engine/researchAndAdvantagesEngine';
@@ -46,6 +47,9 @@ import { cleanProvinceName } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
 import { getBuildingArtwork, getSpecialtyArtwork } from './buildingArtwork';
 import { ConstructionCatalogCard } from './ConstructionCatalogCard';
+import { HOI4_HYBRID_PROFILE_ID } from '../../data/modProfiles';
+import { useModProfiles } from '../../hooks/useModProfiles';
+import { Hoi4ConstructionPanel } from '../hud/hoi4/Hoi4ConstructionPanel';
 import {
   BUILDING_CATEGORY_MAP,
   BUILDING_DISPLAY_ORDER,
@@ -60,7 +64,15 @@ import {
   LockedResourcesSection,
 } from './ConstructionDrawerSubparts';
 
-export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
+export const ConstructionDrawer: React.FC<CommandDrawersProps> = (props) => {
+  const { activeProfile } = useModProfiles();
+  if (activeProfile.id === HOI4_HYBRID_PROFILE_ID) {
+    return <Hoi4ConstructionPanel {...props} />;
+  }
+  return <ClassicConstructionDrawer {...props} />;
+};
+
+const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
   playerNation,
   selectedTerritory,
   territories,
@@ -175,7 +187,9 @@ export const ConstructionDrawer: React.FC<CommandDrawersProps> = ({
   const catalogItems = useMemo<ConstructionCatalogItem[]>(() => {
     const unlockedTechs = playerNation.unlockedTechs || [];
     const bldItems: ConstructionCatalogItem[] = BUILDINGS.filter(
-      (b) => !b.requiredTechId || unlockedTechs.includes(b.requiredTechId)
+      (b) =>
+        !REMOVED_ENERGY_BUILDING_TYPES.has(b.id) &&
+        (!b.requiredTechId || unlockedTechs.includes(b.requiredTechId))
     )
       .slice()
       .sort(

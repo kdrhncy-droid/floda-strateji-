@@ -1,0 +1,302 @@
+/* =========================================================================
+   HOI4 × AoH3 Hybrid Trial Mod (`data-floda-ui-mod="hoi4-hybrid"`)
+   Strictly scoped so FLODA Original and Modern Tactical remain 100% untouched.
+   ========================================================================= */
+
+html[data-floda-ui-mod='hoi4-hybrid'] {
+  --ui-ink: #0c1017;
+  --ui-panel: #151b24;
+  --ui-panel-soft: #1d2531;
+  --ui-line: rgba(148, 163, 184, 0.28);
+  --ui-gold: #38bdf8;
+  --ui-gold-soft: rgba(56, 189, 248, 0.16);
+  --floda-obsidian: #0b0f16;
+  --floda-navy: #141a23;
+  --floda-slate: #1b222e;
+  --floda-gold: #38bdf8;
+  --floda-gold-bright: #7dd3fc;
+}
+
+/* Dock minimap + 6 vertical map-mode pills at Top-Right directly under Hoi4HybridTopBar */
+html[data-floda-ui-mod='hoi4-hybrid'] .hud-minimap-dock {
+  top: calc(env(safe-area-inset-top, 0px) + 3.45rem) !important;
+  right: max(0.5rem, env(safe-area-inset-right, 0px)) !important;
+  bottom: auto !important;
+  left: auto !important;
+  gap: 0.25rem !important;
+  z-index: 36 !important;
+}
+
+html[data-floda-ui-mod='hoi4-hybrid'] .hud-minimap-dock .aoh3-minimap {
+  border-color: rgba(100, 116, 139, 0.72) !important;
+  background: linear-gradient(180deg, rgba(22, 27, 36, 0.96), rgba(11, 15, 22, 0.98)) !important;
+  border-radius: 6px !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65) !important;
+}
+
+html[data-floda-ui-mod='hoi4-hybrid'] .hud-minimap-dock .aoh3-minimap-toolbar {
+  background: linear-gradient(180deg, rgba(30, 38, 50, 0.95), rgba(15, 20, 28, 0.98)) !important;
+  border-bottom-color: rgba(100, 116, 139, 0.35) !important;
+}
+
+html[data-floda-ui-mod='hoi4-hybrid'] .hud-minimap-dock .aoh3-minimap-btn {
+  color: #cbd5e1 !important;
+}
+
+html[data-floda-ui-mod='hoi4-hybrid'] .hud-minimap-dock .aoh3-minimap-btn.is-active,
+html[data-floda-ui-mod='hoi4-hybrid'] .hud-minimap-dock .aoh3-minimap-btn:hover {
+  color: #7dd3fc !important;
+  border-color: rgba(56, 189, 248, 0.55) !important;
+  background: rgba(56, 189, 248, 0.14) !important;
+}
+
+/* Replace the minimap's bottom AoH3 icon strip with Hoi4HybridRightMapModes */
+html[data-floda-ui-mod='hoi4-hybrid'] [data-testid='minimap-mapmode-frame'] {
+  display: none !important;
+}
+
+/* Hide legacy bottom-left mapmode strip & mehter dock */
+html[data-floda-ui-mod='hoi4-hybrid'] .hud-mapmode-shell,
+html[data-floda-ui-mod='hoi4-hybrid'] .hud-mehter-dock {
+  display: none !important;
+}
+
+/* Keep MapOrderHints cleanly above Hoi4HybridBottomDeck (fixes bottom overlap) */
+html[data-floda-ui-mod='hoi4-hybrid'] .aoh3-hint {
+  bottom: 5.35rem !important;
+  background: rgba(15, 21, 30, 0.96) !important;
+  border-color: rgba(56, 189, 248, 0.55) !important;
+  color: #f1f5f9 !important;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.72) !important;
+}
+
+/* Position Macro Action Tray (Batch March / Quick Recruit) cleanly below TopBar, clear of LeftRail & Commander Card */
+html[data-floda-ui-mod='hoi4-hybrid'] .hud-top-overlay.hud-mapmode-bar {
+  top: calc(env(safe-area-inset-top, 0px) + 3.7rem) !important;
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
+  width: min(560px, calc(100vw - 19rem)) !important;
+  align-items: center !important;
+}
+
+html[data-floda-ui-mod='hoi4-hybrid'] .hud-macro-tray {
+  width: 100% !important;
+  background: rgba(14, 19, 28, 0.96) !important;
+  border-color: rgba(56, 189, 248, 0.45) !important;
+  color: #f1f5f9 !important;
+  border-radius: 8px !important;
+}
+
+html[data-floda-ui-mod='hoi4-hybrid'] .hud-macro-tray :is([data-testid='batch-march-panel'], [data-testid='recruit-macro-panel']) {
+  background: rgba(19, 26, 36, 0.96) !important;
+  border-color: rgba(71, 85, 105, 0.7) !important;
+}
+
+/* Disable costly backdrop-filter compositing over active map canvas in hoi4-hybrid */
+html[data-floda-ui-mod='hoi4-hybrid'] .backdrop-blur-sm,
+html[data-floda-ui-mod='hoi4-hybrid'] .backdrop-blur-md {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Dark Steel Command Drawer Shell (replaces warm parchment frame strictly inside HOI4 mod) */
+html[data-floda-ui-mod='hoi4-hybrid'] .hud-drawer-card {
+  background: rgba(14, 19, 28, 0.98) !important;
+  border: 1px solid rgba(100, 116, 139, 0.72) !important;
+  border-radius: 8px !important;
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.88) !important;
+}
+
+html[data-floda-ui-mod='hoi4-hybrid'] .hud-drawer-header {
+  background: linear-gradient(180deg, #17202d 0%, #0e141d 100%) !important;
+  border-bottom: 1px solid rgba(56, 189, 248, 0.28) !important;
+}
+
+html[data-floda-ui-mod='hoi4-hybrid'] .hud-drawer-header-title h2 {
+  color: #f1f5f9 !important;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* CRITICAL: Un-crush Tailwind grids inside .hud-drawer-body overridden by narrow AoH3 rule in index.css */
+@media (min-width: 901px) and (min-height: 541px) {
+  html[data-floda-ui-mod='hoi4-hybrid'] .hud-drawer-wrapper,
+  html[data-floda-ui-mod='hoi4-hybrid'] .hud-drawer-wrapper[data-drawer-tab='MILITARY'] {
+    top: 3.55rem !important;
+    left: 4.45rem !important;
+    right: 0.85rem !important;
+    bottom: 4.35rem !important;
+    margin-left: 0 !important;
+    margin-right: auto !important;
+    max-width: 1180px !important;
+    width: auto !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+
+  html[data-floda-ui-mod='hoi4-hybrid'] .hud-drawer-wrapper[data-drawer-tab='TERRITORY'] {
+    right: auto !important;
+    width: 470px !important;
+    max-width: 470px !important;
+  }
+
+  html[data-floda-ui-mod='hoi4-hybrid'] .hud-drawer-wrapper .hud-drawer-card {
+    max-height: 100% !important;
+  }
+
+  html[data-floda-ui-mod='hoi4-hybrid'] .hud-drawer-wrapper .hud-drawer-body .lg\:grid-cols-12 {
+    grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+  }
+
+  html[data-floda-ui-mod='hoi4-hybrid'] .hud-drawer-wrapper .hud-drawer-body .lg\:grid-cols-12 > .lg\:col-span-4 {
+    grid-column: span 4 / span 4 !important;
+  }
+
+  html[data-floda-ui-mod='hoi4-hybrid'] .hud-drawer-wrapper .hud-drawer-body .lg\:grid-cols-12 > .lg\:col-span-5 {
+    grid-column: span 5 / span 5 !important;
+  }
+
+  html[data-floda-ui-mod='hoi4-hybrid'] .hud-drawer-wrapper .hud-drawer-body .lg\:grid-cols-12 > .lg\:col-span-6 {
+    grid-column: span 6 / span 6 !important;
+  }
+
+  html[data-floda-ui-mod='hoi4-hybrid'] .hud-drawer-wrapper .hud-drawer-body .lg\:grid-cols-12 > .lg\:col-span-7 {
+    grid-column: span 7 / span 7 !important;
+  }
+
+  html[data-floda-ui-mod='hoi4-hybrid'] .hud-drawer-wrapper .hud-drawer-body .lg\:grid-cols-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+
+  html[data-floda-ui-mod='hoi4-hybrid'] .hud-drawer-wrapper .hud-drawer-body .lg\:grid-cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  html[data-floda-ui-mod='hoi4-hybrid'] .hud-drawer-wrapper .hud-drawer-body .sm\:grid-cols-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+}
+
+/* Harmonize nested AoH3 warm-parchment cards inside HOI4 drawers, Focus Tree, Tech Tree, Council & Peace modals */
+html[data-floda-ui-mod='hoi4-hybrid'] [data-testid='national-focus-tree-modal'],
+html[data-floda-ui-mod='hoi4-hybrid'] [data-testid='fullscreen-tech-tree-modal'],
+html[data-floda-ui-mod='hoi4-hybrid'] [data-testid='council-modal-dialog'],
+html[data-floda-ui-mod='hoi4-hybrid'] .peace-conference-dialog {
+  background: #10161f !important;
+  border-color: rgba(100, 116, 139, 0.78) !important;
+  border-radius: 8px !important;
+  color: #f1f5f9 !important;
+}
+
+html[data-floda-ui-mod='hoi4-hybrid'] [data-testid='national-focus-tree-modal'] header,
+html[data-floda-ui-mod='hoi4-hybrid'] [data-testid='fullscreen-tech-tree-modal'] header,
+html[data-floda-ui-mod='hoi4-hybrid'] [data-testid='council-modal-dialog'] header,
+html[data-floda-ui-mod='hoi4-hybrid'] .peace-conference-dialog > div:first-child {
+  background: linear-gradient(180deg, #17202d 0%, #0d131b 100%) !important;
+  border-bottom-color: rgba(56, 189, 248, 0.28) !important;
+}
+
+html[data-floda-ui-mod='hoi4-hybrid'] [data-testid='fullscreen-tech-tree-canvas'],
+html[data-floda-ui-mod='hoi4-hybrid'] [data-testid='hoi4-focus-canvas'] {
+  background-color: #0b1119 !important;
+  background-image:
+    linear-gradient(rgba(56, 189, 248, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 189, 248, 0.055) 1px, transparent 1px) !important;
+  background-size: 28px 28px !important;
+  border-color: rgba(71, 85, 105, 0.7) !important;
+}
+
+/* Convert warm brown AoH3 inline utility classes inside HOI4 scope to dark steel */
+html[data-floda-ui-mod='hoi4-hybrid'] :is(.hud-drawer-body, [data-testid='national-focus-tree-modal'], [data-testid='fullscreen-tech-tree-modal'], [data-testid='council-modal-dialog'], .peace-conference-dialog) :is(.bg-\[\#0d0a07\], .bg-\[\#0e0b08\], .bg-\[\#0f0c09\], .bg-\[\#100d09\], .bg-\[\#120d08\], .bg-\[\#120e0a\], .bg-\[\#120e0b\], .bg-\[\#120f0c\], .bg-\[\#130f0b\], .bg-\[\#14100b\], .bg-\[\#14100c\], .bg-\[\#14110e\], .bg-\[\#15110c\], .bg-\[\#15110d\], .bg-\[\#16120d\], .bg-\[\#17120d\], .bg-\[\#18130e\], .bg-\[\#1a140f\], .bg-\[\#1a1510\], .bg-\[\#1b140d\], .bg-\[\#1b140e\], .bg-\[\#1b150f\], .bg-\[\#1b1510\], .bg-\[\#1b1611\], .bg-\[\#1c1610\], .bg-\[\#1d1710\], .bg-\[\#1e1711\], .bg-\[\#211a12\], .bg-\[\#241c13\], .bg-\[\#271e12\]) {
+  background-color: #131a24 !important;
+  border-color: rgba(71, 85, 105, 0.65) !important;
+}
+
+html[data-floda-ui-mod='hoi4-hybrid'] :is(.hud-drawer-body, [data-testid='national-focus-tree-modal'], [data-testid='fullscreen-tech-tree-modal'], [data-testid='council-modal-dialog'], .peace-conference-dialog) .from-\[\#caa15a\],
+html[data-floda-ui-mod='hoi4-hybrid'] :is(.hud-drawer-body, [data-testid='national-focus-tree-modal'], [data-testid='fullscreen-tech-tree-modal'], [data-testid='council-modal-dialog'], .peace-conference-dialog) .from-\[\#b8893a\] {
+  background: linear-gradient(180deg, #0284c7, #0369a1) !important;
+  color: #f8fafc !important;
+  border-color: rgba(125, 211, 252, 0.7) !important;
+}
+
+html[data-floda-ui-mod='hoi4-hybrid'] :is([data-testid='national-focus-tree-modal'], [data-testid='fullscreen-tech-tree-modal'], [data-testid='council-modal-dialog']) [role='tab'][aria-selected='true'] {
+  background: linear-gradient(180deg, #0284c7, #0369a1) !important;
+  color: #f8fafc !important;
+  border-color: rgba(125, 211, 252, 0.7) !important;
+}
+
+html[data-floda-ui-mod='hoi4-hybrid'] :is([data-testid='national-focus-tree-modal'], [data-testid='fullscreen-tech-tree-modal'], [data-testid='council-modal-dialog']) .border-\[\#caa15a\]\/50,
+html[data-floda-ui-mod='hoi4-hybrid'] :is([data-testid='national-focus-tree-modal'], [data-testid='fullscreen-tech-tree-modal'], [data-testid='council-modal-dialog']) .border-\[\#caa15a\]\/40,
+html[data-floda-ui-mod='hoi4-hybrid'] :is([data-testid='national-focus-tree-modal'], [data-testid='fullscreen-tech-tree-modal'], [data-testid='council-modal-dialog']) .border-\[\#caa15a\]\/35,
+html[data-floda-ui-mod='hoi4-hybrid'] :is([data-testid='national-focus-tree-modal'], [data-testid='fullscreen-tech-tree-modal'], [data-testid='council-modal-dialog']) .border-\[\#caa15a\]\/25,
+html[data-floda-ui-mod='hoi4-hybrid'] :is([data-testid='national-focus-tree-modal'], [data-testid='fullscreen-tech-tree-modal'], [data-testid='council-modal-dialog']) .border-\[\#c89d54\]\/55,
+html[data-floda-ui-mod='hoi4-hybrid'] :is([data-testid='national-focus-tree-modal'], [data-testid='fullscreen-tech-tree-modal'], [data-testid='council-modal-dialog']) .border-\[\#c89d54\]\/40,
+html[data-floda-ui-mod='hoi4-hybrid'] :is([data-testid='national-focus-tree-modal'], [data-testid='fullscreen-tech-tree-modal'], [data-testid='council-modal-dialog']) .border-\[\#c89d54\]\/35 {
+  border-color: rgba(71, 85, 105, 0.75) !important;
+}
+
+html[data-floda-ui-mod='hoi4-hybrid'] button:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Mobile landscape tight fit (844x390 etc.) matching phone HOI4 × AoH3 screenshot */
+@media (max-height: 540px) and (orientation: landscape) {
+  html[data-floda-ui-mod='hoi4-hybrid'] .hud-minimap-dock {
+    top: calc(env(safe-area-inset-top, 0px) + 2.85rem) !important;
+    right: max(0.4rem, env(safe-area-inset-right, 0px)) !important;
+    bottom: auto !important;
+  }
+
+  html[data-floda-ui-mod='hoi4-hybrid'] .hud-minimap-dock .aoh3-minimap {
+    width: 164px !important;
+  }
+
+  html[data-floda-ui-mod='hoi4-hybrid'] .hud-minimap-dock .aoh3-minimap-canvas {
+    height: 66px !important;
+  }
+
+  html[data-floda-ui-mod='hoi4-hybrid'] .hud-drawer-wrapper[data-drawer-tab],
+  html[data-floda-ui-mod='hoi4-hybrid'] .hud-drawer-wrapper[data-drawer-tab='MILITARY'] {
+    top: 2.85rem !important;
+    left: calc(4.15rem + env(safe-area-inset-left, 0px)) !important;
+    right: 0.5rem !important;
+    bottom: max(0.35rem, env(safe-area-inset-bottom, 0px)) !important;
+    width: auto !important;
+    max-width: calc(100vw - 4.75rem) !important;
+    padding: 0 !important;
+  }
+
+  html[data-floda-ui-mod='hoi4-hybrid'] .hud-drawer-wrapper[data-drawer-tab='TERRITORY'] {
+    max-width: min(420px, calc(100vw - 4.75rem)) !important;
+  }
+
+  html[data-floda-ui-mod='hoi4-hybrid'] .hud-drawer-wrapper .hud-drawer-body .lg\:grid-cols-12 {
+    grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+  }
+
+  html[data-floda-ui-mod='hoi4-hybrid'] .hud-drawer-wrapper .hud-drawer-body .lg\:grid-cols-12 > .lg\:col-span-4 {
+    grid-column: span 4 / span 4 !important;
+  }
+
+  html[data-floda-ui-mod='hoi4-hybrid'] .hud-drawer-wrapper .hud-drawer-body .lg\:grid-cols-12 > .lg\:col-span-5 {
+    grid-column: span 5 / span 5 !important;
+  }
+
+  html[data-floda-ui-mod='hoi4-hybrid'] .hud-drawer-wrapper .hud-drawer-body .lg\:grid-cols-12 > .lg\:col-span-7 {
+    grid-column: span 7 / span 7 !important;
+  }
+
+  html[data-floda-ui-mod='hoi4-hybrid'] .aoh3-hint {
+    bottom: 4.15rem !important;
+  }
+
+  html[data-floda-ui-mod='hoi4-hybrid'] .hud-top-overlay.hud-mapmode-bar {
+    top: calc(env(safe-area-inset-top, 0px) + 2.95rem) !important;
+    width: min(460px, calc(100vw - 15rem)) !important;
+  }
+
+  html[data-floda-ui-mod='hoi4-hybrid'] .hud-drawer-wrapper .hud-drawer-body .sm\:grid-cols-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+}

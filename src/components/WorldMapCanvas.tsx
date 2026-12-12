@@ -898,7 +898,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
           movements, pendingWarMove, selectedTerritoryId, selectedMovementId, armyOrderSourceId,
           projection, playerNationId, fogOfWarEnabled, visibleTerritoryIds,
           minArmyZoom: frameArmyThresholds.playerArmyMinZoom,
-          interpolatedProgress, animPhaseOverride, theaterContext,
+          interpolatedProgress, animPhaseOverride, theaterContext, classifiedBorders,
         });
         renderSeaArmiesLayer({
           ctx, width, height, transform: wt, seaArmies, territories, nations, relations,

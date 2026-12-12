@@ -488,7 +488,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     baseBuildDays: 185,
     maxLevel: 4,
     requiredTechId: 'mil_2b',
-    effectSummary: '+%22 Savunma/Sv · -%5 Savunma Zayiatı/Sv · ⚡ -1,5 Enerji',
+    effectSummary: '+%22 Savunma/Sv · -%5 Savunma Zayiatı/Sv',
   },
   {
     id: 'militaryAcademy',
@@ -502,7 +502,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     baseBuildDays: 195,
     maxLevel: 4,
     requiredTechId: 'mil_3',
-    effectSummary: '+%6 Muharebe Gücü · +7.500 İG Tavanı · -%6 Bakım · ⚡ -1,5',
+    effectSummary: '+%6 Muharebe Gücü · +7.500 İG Tavanı · -%6 Bakım',
   },
   {
     id: 'industrialComplex',
@@ -511,12 +511,12 @@ export const BUILDINGS: BuildingDefinition[] = [
     eraName1876: 'Ağır Çelik & Makine Kompleksi',
     eraName1934: 'Ağır Sanayi & Seri Montaj Kompleksi',
     artKey: 'ENGINEERING',
-    description: 'Entegre üretim bantlarıyla eyaletin GSYİH ve kaynak çarpanını yükseltir, askerî sanayiye hafif ve ağır teçhizat kapasitesi ile bilime katkı sağlar; yüksek enerji tüketir.',
+    description: 'Entegre üretim bantlarıyla eyaletin GSYİH ve kaynak çarpanını yükseltir, askerî sanayiye hafif ve ağır teçhizat kapasitesi ile bilime katkı sağlar.',
     baseCost: 820,
     baseBuildDays: 205,
     maxLevel: 5,
     requiredTechId: 'eco_2',
-    effectSummary: '+%18 Eyalet Üretimi/Sv · +1,1 Bilim/g · ⚡ -4 Enerji',
+    effectSummary: '+%18 Eyalet Üretimi/Sv · +1,1 Bilim/g',
   },
   {
     id: 'centralBankBranch',
@@ -530,7 +530,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     baseBuildDays: 190,
     maxLevel: 4,
     requiredTechId: 'eco_3b',
-    effectSummary: '+%20 Yerel Vergi · -0,025 Enflasyon/g · +Ticaret · ⚡ -1,5',
+    effectSummary: '+%20 Yerel Vergi · -0,025 Enflasyon/g · +Ticaret',
   },
   {
     id: 'researchCenter',
@@ -544,7 +544,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     baseBuildDays: 225,
     maxLevel: 4,
     requiredTechId: 'sci_5',
-    effectSummary: '+4,2 Bilim/g · +Bilim Tavanı · +0,75 Miras/ay · ⚡ -3 Enerji',
+    effectSummary: '+4,2 Bilim/g · +Bilim Tavanı · +0,75 Miras/ay',
   },
   {
     id: 'diplomaticEmbassy',
@@ -558,7 +558,7 @@ export const BUILDINGS: BuildingDefinition[] = [
     baseBuildDays: 175,
     maxLevel: 4,
     requiredTechId: 'adm_2b',
-    effectSummary: '+0,85 Miras/ay · İdare Gideri ↓ · Huzursuzluk ↓ · ⚡ -1 Enerji',
+    effectSummary: '+0,85 Miras/ay · İdare Gideri ↓ · Huzursuzluk ↓',
   },
 ];
 

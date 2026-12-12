@@ -14,6 +14,9 @@ import {
   AoH3PaintedEmblem,
   AoH3PaintedEmblemId,
 } from '../common/AoH3PaintedEmblem';
+import { HOI4_HYBRID_PROFILE_ID } from '../../data/modProfiles';
+import { useModProfiles } from '../../hooks/useModProfiles';
+import { Hoi4HybridRightMapModes } from './hoi4/Hoi4HybridRightMapModes';
 
 /**
  * AoH3-style interactive bottom-right world minimap HUD.
@@ -100,6 +103,8 @@ const AoH3MinimapInner: React.FC<AoH3MinimapProps> = ({
   compactForMobileSelection = false,
   ownershipRev: externalOwnershipRev,
 }) => {
+  const { activeProfile } = useModProfiles();
+  const isHoi4Hybrid = activeProfile.id === HOI4_HYBRID_PROFILE_ID;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const baseCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const pathsRef = useRef<{ key: string; paths: Record<string, Path2D> }>({
@@ -595,6 +600,9 @@ const AoH3MinimapInner: React.FC<AoH3MinimapProps> = ({
 
         <canvas ref={baseCanvasRef} className="hidden" aria-hidden="true" />
       </div>
+      {isHoi4Hybrid && !collapsed && onSetMapMode && (
+        <Hoi4HybridRightMapModes mapMode={mapMode} onSetMapMode={onSetMapMode} />
+      )}
     </aside>
   );
 };

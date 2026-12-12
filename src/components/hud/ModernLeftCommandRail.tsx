@@ -14,8 +14,13 @@ import {
   type TutorialTargetId,
   useGuidedTutorialState,
 } from '../../hooks/useGuidedTutorial';
+import {
+  AoH3PaintedEmblem,
+  type AoH3PaintedEmblemId,
+} from '../common/AoH3PaintedEmblem';
 
 interface ModernLeftCommandRailProps {
+  visualStyle?: 'original' | 'modern';
   activeTab: BottomDrawerTab;
   activeWarCount: number;
   isNationalFocusIdle: boolean;
@@ -25,36 +30,43 @@ interface ModernLeftCommandRailProps {
 const MODERN_NAV_ITEMS: ReadonlyArray<{
   id: Exclude<BottomDrawerTab, 'NONE'>;
   label: string;
+  emblemId: AoH3PaintedEmblemId;
   icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
   accentClass: string;
 }> = [
-  { id: 'TERRITORY', label: 'Eyalet', icon: MapIcon, accentClass: 'text-[#f0cf80]' },
-  { id: 'ECONOMY', label: 'Ekonomi', icon: TrendingUp, accentClass: 'text-[#6ee7b7]' },
-  { id: 'CONSTRUCTION', label: 'İnşaat', icon: Hammer, accentClass: 'text-[#fbbf24]' },
-  { id: 'MILITARY', label: 'Ordu', icon: Swords, accentClass: 'text-[#fca5a5]' },
-  { id: 'DIPLOMACY', label: 'Diplomasi', icon: Handshake, accentClass: 'text-[#93c5fd]' },
-  { id: 'GOVERNMENT', label: 'Yönetim', icon: Landmark, accentClass: 'text-[#e5c988]' },
+  { id: 'TERRITORY', label: 'Eyalet', emblemId: 'nav_province', icon: MapIcon, accentClass: 'text-[#f0cf80]' },
+  { id: 'ECONOMY', label: 'Ekonomi', emblemId: 'nav_economy', icon: TrendingUp, accentClass: 'text-[#6ee7b7]' },
+  { id: 'CONSTRUCTION', label: 'İnşaat', emblemId: 'nav_construction', icon: Hammer, accentClass: 'text-[#fbbf24]' },
+  { id: 'MILITARY', label: 'Ordu', emblemId: 'army', icon: Swords, accentClass: 'text-[#fca5a5]' },
+  { id: 'DIPLOMACY', label: 'Diplomasi', emblemId: 'nav_diplomacy', icon: Handshake, accentClass: 'text-[#93c5fd]' },
+  { id: 'GOVERNMENT', label: 'Yönetim', emblemId: 'nav_government', icon: Landmark, accentClass: 'text-[#e5c988]' },
 ];
 
 /**
- * Modern Floating Labeled Tactical Command Rail.
- * Strictly active ONLY when the Modern Tactical Overhaul Mod is enabled:
- * displays clear vector icon + Turkish label for every command drawer with
- * a signature left champagne accent bar and pulsing national-focus alert.
+ * Unified Floating Labeled Command Rail shared by both FLODA Original
+ * (using painted image emblems & warm obsidian-bronze-gold surfaces) and
+ * Modern Tactical Overhaul Mod (using crisp Lucide vector icons & matte carbon-graphite).
  */
 export const ModernLeftCommandRail: React.FC<ModernLeftCommandRailProps> = ({
+  visualStyle = 'modern',
   activeTab,
   activeWarCount,
   isNationalFocusIdle,
   onSetActiveTab,
 }) => {
   const tutorialState = useGuidedTutorialState();
+  const isModern = visualStyle === 'modern';
 
   return (
     <nav
-      aria-label="Modern Komuta Çubuğu"
+      aria-label={isModern ? 'Modern Komuta Çubuğu' : 'Komuta Çubuğu'}
       data-modern-left-rail="true"
-      className="hud-bottom-nav aoh3-nav modern-left-rail h-16 pb-safe grid grid-cols-6 items-center gap-1 px-1.5 z-30 shrink-0 touch-manipulation"
+      data-hud-visual-style={visualStyle}
+      className={`hud-bottom-nav aoh3-nav modern-left-rail modern-left-rail-shell h-16 pb-safe grid grid-cols-6 items-center gap-1 px-1.5 z-30 shrink-0 touch-manipulation ${
+        isModern
+          ? ''
+          : 'bg-[#16120d]/96 border-[#caa15a]/45 shadow-[0_14px_34px_rgba(0,0,0,0.65)]'
+      }`}
     >
       {MODERN_NAV_ITEMS.map((item) => {
         const Icon = item.icon;
@@ -65,6 +77,10 @@ export const ModernLeftCommandRail: React.FC<ModernLeftCommandRailProps> = ({
           tutorialState,
           `nav-${item.id}` as TutorialTargetId
         );
+
+        const activeBtnCls = isModern
+          ? 'hud-nav-active !bg-[#f0eadc] !text-[#0c0d0f]'
+          : 'hud-nav-active !bg-gradient-to-b !from-[#caa15a] !to-[#e0b86e] !text-[#14100c] shadow-[0_4px_14px_rgba(202,161,90,0.35)]';
 
         return (
           <button
@@ -81,30 +97,57 @@ export const ModernLeftCommandRail: React.FC<ModernLeftCommandRailProps> = ({
             }}
             className={`hud-bottom-nav-btn modern-rail-item relative min-h-[48px] px-1 py-1.5 rounded-md flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
               isActive
-                ? 'hud-nav-active !bg-[#f0eadc] !text-[#0c0d0f]'
+                ? activeBtnCls
                 : isFocusAlert
                 ? 'hud-nav-idle hud-nav-focus-alert'
-                : 'hud-nav-idle'
+                : isModern
+                ? 'hud-nav-idle'
+                : 'hud-nav-idle hover:bg-[#261d13]'
             }${isTutorialHighlighted ? ' tutorial-spotlight-ring' : ''}`}
           >
             {/* Active left accent bar on desktop floating rail */}
             {isActive && (
               <span
                 aria-hidden="true"
-                className="hidden lg:block absolute left-0 top-2 bottom-2 w-[3px] rounded-r bg-[#0c0d0f]"
+                className={`hidden lg:block absolute left-0 top-2 bottom-2 w-[3px] rounded-r ${
+                  isModern ? 'bg-[#0c0d0f]' : 'bg-[#14100c]'
+                }`}
               />
             )}
 
-            <Icon
-              className={`w-[18px] h-[18px] shrink-0 transition-transform ${
-                isActive ? 'text-[#0c0d0f] scale-105' : isFocusAlert ? 'text-rose-200' : item.accentClass
-              }`}
-              strokeWidth={2.2}
-            />
+            {isModern ? (
+              <Icon
+                className={`w-[18px] h-[18px] shrink-0 transition-transform ${
+                  isActive ? 'text-[#0c0d0f] scale-105' : isFocusAlert ? 'text-rose-200' : item.accentClass
+                }`}
+                strokeWidth={2.2}
+              />
+            ) : (
+              <AoH3PaintedEmblem
+                id={item.emblemId}
+                size="md"
+                className={`w-6 h-6 sm:w-7 sm:h-7 rounded-[6px] transition-transform ${
+                  isActive
+                    ? 'border-[#14100c]/80 ring-1 ring-[#fff1cc]/70 scale-[1.04]'
+                    : isFocusAlert
+                    ? 'border-rose-400/90 ring-1 ring-rose-500/75 shadow-[0_0_10px_rgba(244,63,94,0.65)]'
+                    : 'border-[#caa15a]/55'
+                }`}
+                fallback={<Icon className="w-[18px] h-[18px] shrink-0" />}
+              />
+            )}
 
             <span
               className={`text-[9.5px] font-bold tracking-tight leading-none truncate max-w-full ${
-                isActive ? 'text-[#0c0d0f]' : isFocusAlert ? 'text-rose-100' : 'text-[#d4d7de]'
+                isActive
+                  ? isModern
+                    ? 'text-[#0c0d0f]'
+                    : 'text-[#14100c]'
+                  : isFocusAlert
+                  ? 'text-rose-100'
+                  : isModern
+                  ? 'text-[#d4d7de]'
+                  : 'text-[#e8dcc4]'
               }`}
             >
               {item.label}
@@ -121,6 +164,7 @@ export const ModernLeftCommandRail: React.FC<ModernLeftCommandRailProps> = ({
             {badgeCount > 0 && (
               <span
                 aria-hidden="true"
+                data-testid="nav-dip-war-badge"
                 className="absolute top-1 right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-500 text-white font-mono-num text-[9px] font-extrabold flex items-center justify-center shadow"
               >
                 {badgeCount > 9 ? '9+' : badgeCount}

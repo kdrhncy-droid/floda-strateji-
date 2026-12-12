@@ -236,6 +236,36 @@ export function isHotAridZone(lon: number, lat: number): boolean {
   return false;
 }
 
+function smoothstep01(edge0: number, edge1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Continuous 0..1 arid desert weight with wide FBM-warped latitudinal & longitudinal
+ * feathering so Sahara/Sahel, Maghreb, and Australian desert edges blend organically.
+ */
+export function getHotAridWeight(lon: number, lat: number): number {
+  const warpLat = (fbm4(lon * 0.085 + 2.7, lat * 0.11 - 1.9) - 0.5) * 4.4;
+  const warpLon = (fbm4(lon * 0.075 - 4.1, lat * 0.095 + 3.4) - 0.5) * 5.2;
+  const wLat = lat + warpLat;
+  const wLon = lon + warpLon;
+
+  const saharaLat =
+    smoothstep01(10.5, 16.5, wLat) * (1 - smoothstep01(28.5, 34.2, wLat));
+  const saharaLon =
+    smoothstep01(-19.0, -13.0, wLon) * (1 - smoothstep01(54.0, 62.0, wLon));
+  const sahara = saharaLat * saharaLon;
+
+  const ausLat =
+    smoothstep01(-31.5, -26.0, wLat) * (1 - smoothstep01(-20.5, -15.5, wLat));
+  const ausLon =
+    smoothstep01(114.5, 120.5, wLon) * (1 - smoothstep01(139.0, 145.5, wLon));
+  const aus = ausLat * ausLon;
+
+  return Math.max(sahara, aus);
+}
+
 export interface ProjectionInverseLut {
   gridW: number;
   gridH: number;

@@ -9,6 +9,10 @@ import {
 } from './oceanDetailLodRenderer';
 import { MapGeometryCache } from './spatialIndex';
 import { buildCoastalDistanceField } from './worldLandMaskCache';
+import { sampleBathymetricOceanRgb } from './oceanBathymetryPalette';
+import { isHoi4HybridMapActive } from './hoi4CartographyMode';
+
+export { sampleBathymetricOceanRgb };
 
 export interface SeaLabelDef {
   id: string;
@@ -561,77 +565,6 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/**
- * Pure deterministic AoH3 bathymetric color ramp:
- * - Deep abyssal ocean centers (coastalProximity01 = 0): #0c151e -> #13212e
- * - Mid-depth organic basins (coastalProximity01 ~ 0.35..0.68): #1b2e3d -> #223849
- * - Shallow coastal shelves (coastalProximity01 -> 1.0): #2c475a -> #38586d
- */
-export function sampleBathymetricOceanRgb(
-  coastalProximity01: number,
-  macroFbm01: number,
-  microFbm01: number,
-  atmosLight01: number
-): [number, number, number] {
-  const prox = clamp01(coastalProximity01);
-  const macro = clamp01(macroFbm01);
-  const micro = clamp01(microFbm01);
-  const light = clamp01(atmosLight01);
-
-  // Subtle organic depth perturbation so bathymetric shelves undulate naturally
-  const warped = clamp01(prox + (macro - 0.5) * 0.14 + (micro - 0.5) * 0.045);
-
-  let r: number;
-  let g: number;
-  let b: number;
-
-  if (warped < 0.32) {
-    // Abyssal trench -> open ocean floor: #0c151e (12,21,30) -> #13212e (19,33,46)
-    const t = smoothstep(0.0, 0.32, warped);
-    const basinMod = (macro - 0.5) * 0.25;
-    const k = clamp01(t + basinMod);
-    r = lerpNum(12, 19, k);
-    g = lerpNum(21, 33, k);
-    b = lerpNum(30, 46, k);
-  } else if (warped < 0.66) {
-    // Open ocean -> mid-depth continental slope: #13212e -> #1b2e3d (27,46,61) -> #223849 (34,56,73)
-    const t = smoothstep(0.32, 0.66, warped);
-    if (t < 0.5) {
-      const k = t * 2;
-      r = lerpNum(19, 27, k);
-      g = lerpNum(33, 46, k);
-      b = lerpNum(46, 61, k);
-    } else {
-      const k = (t - 0.5) * 2;
-      r = lerpNum(27, 34, k);
-      g = lerpNum(46, 56, k);
-      b = lerpNum(61, 73, k);
-    }
-  } else {
-    // Mid-depth -> refined littoral shelf (#223849 -> #2b4456 -> #314f64)
-    const t = smoothstep(0.66, 1.0, warped);
-    if (t < 0.55) {
-      const k = t / 0.55;
-      r = lerpNum(34, 43, k);
-      g = lerpNum(56, 68, k);
-      b = lerpNum(73, 86, k);
-    } else {
-      const k = (t - 0.55) / 0.45;
-      r = lerpNum(43, 49, k);
-      g = lerpNum(68, 79, k);
-      b = lerpNum(86, 100, k);
-    }
-  }
-
-  // Subtle surface grain without bright coastal washout
-  const grain = (micro - 0.5) * 4.4 + (light - 0.5) * 4.6;
-  return [
-    Math.max(8, Math.min(72, Math.round(r + grain * 0.72))),
-    Math.max(15, Math.min(98, Math.round(g + grain * 0.92))),
-    Math.max(22, Math.min(118, Math.round(b + grain * 1.05))),
-  ];
-}
-
 interface CachedBathymetricOceanLayer {
   key: string;
   canvas: HTMLCanvasElement;
@@ -659,7 +592,8 @@ function getOrBuildBathymetricOceanTexture(
   const iceIntensity = seasonalSnowEnabled ? getArcticSeaIceIntensity(month) : 0;
   const iceBucket = Math.round(iceIntensity * 20);
   const qualityTag = hdMode ? 'hd' : 'std';
-  const cacheKey = `${cache.dimsKey}:ice${iceBucket}:${qualityTag}`;
+  const isHoi4 = isHoi4HybridMapActive();
+  const cacheKey = `${cache.dimsKey}:ice${iceBucket}:${qualityTag}:${isHoi4 ? 'hoi4' : 'aoh3'}`;
   const existingTex = oceanTextureCache.get(cacheKey);
   if (existingTex) {
     return existingTex;
@@ -767,7 +701,8 @@ function getOrBuildBathymetricOceanTexture(
         coastalProximity01,
         macroFbm,
         microFbm,
-        atmosLight
+        atmosLight,
+        isHoi4
       );
 
       if (iceIntensity > 0.01 && v < 0.145) {
@@ -977,9 +912,12 @@ export function renderCartographicOceanLayer(params: {
 
   const month = getCalendarMonthForTick(tick, gameMode);
 
+  const isHoi4 = isHoi4HybridMapActive();
+  const abyssFill = isHoi4 ? '#070d15' : '#0c151e';
+
   // 1. Seamless flat abyssal ocean backdrop (only once per pass so wrap copies don't erase each other)
   if (!skipBackdropFill) {
-    ctx.fillStyle = '#0c151e';
+    ctx.fillStyle = abyssFill;
     ctx.fillRect(0, 0, width, height);
   }
 
@@ -1031,7 +969,7 @@ export function renderCartographicOceanLayer(params: {
       }
     }
   } else if (cache.spherePath && !skipBackdropFill) {
-    ctx.fillStyle = '#0c151e';
+    ctx.fillStyle = abyssFill;
     ctx.fill(cache.spherePath);
   }
 

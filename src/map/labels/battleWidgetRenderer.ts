@@ -2,6 +2,8 @@ import { GeoProjection } from 'd3-geo';
 import { ActiveBattle, Nation, Territory } from '../../types/game';
 import { REBEL_DEFENDER_ID, REBEL_UI_NATION } from '../../engine/core/rebelHelpers';
 import { drawCachedNationFlagOnCanvas } from '../flagSpriteCache';
+import { isHoi4HybridMapActive } from '../hoi4CartographyMode';
+import { computeHoi4BattleOddsPercent } from '../hoi4BattleDrawingsRenderer';
 import { computeMapUnitScale, formatTroopBadgeNumber } from './mapLabelPolicy';
 
 /**
@@ -28,6 +30,7 @@ export function renderLiveBattleWidgets(params: {
   } = params;
 
   const unitScale = computeMapUnitScale(transform.k);
+  const isHoi4 = isHoi4HybridMapActive();
 
   for (const btl of visibleBattles) {
     const t = territories[btl.territoryId];
@@ -36,6 +39,39 @@ export function renderLiveBattleWidgets(params: {
     if (!pt) continue;
     const sx = pt[0] * transform.k + transform.x;
     const sy = pt[1] * transform.k + transform.y;
+
+    if (isHoi4) {
+      const odds = computeHoi4BattleOddsPercent(
+        btl.attackerTroops,
+        btl.defenderTroops,
+        btl.attackerId === playerNationId,
+        btl.defenderId === playerNationId
+      );
+      const r = 11.5;
+      ctx.save();
+      ctx.translate(sx, sy - 6 * unitScale);
+      ctx.scale(unitScale, unitScale);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.58)';
+      ctx.beginPath();
+      ctx.arc(0.8, 1.4, r + 1.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = odds.isWinning ? '#15803d' : '#991b1b';
+      ctx.strokeStyle = odds.isWinning ? '#4ade80' : '#f87171';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '900 10px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(`${odds.pct}`, 0, 0.6);
+      ctx.restore();
+      continue;
+    }
 
     const attNation =
       nations[btl.attackerId] ??

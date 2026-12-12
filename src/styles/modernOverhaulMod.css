@@ -49,51 +49,67 @@ html[data-floda-ui-mod='modern'] .aoh3-topbar:not([data-modern-top-hud='true']) 
     0 6px 20px rgba(0, 0, 0, 0.56) !important;
 }
 
-/* Floating 3-Island Top HUD: transparent on desktop, sleek compact safe-area header on iPhone */
-html[data-floda-ui-mod='modern'] .hud-header.aoh3-topbar[data-modern-top-hud='true'] {
-  background: rgba(11, 12, 14, 0.94) !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.52) !important;
+/* Floating 3-Island Top HUD: transparent on desktop, sleek compact safe-area header on iPhone (shared by FLODA Original & Modern Mod) */
+.hud-header.aoh3-topbar[data-modern-top-hud='true'] {
+  background: rgba(18, 14, 10, 0.95) !important;
+  border-bottom: 1px solid rgba(202, 161, 90, 0.32) !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.56) !important;
   height: auto !important;
   padding-top: max(0.3rem, env(safe-area-inset-top, 0px)) !important;
   padding-left: max(0.35rem, env(safe-area-inset-left, 0px)) !important;
   padding-right: max(0.35rem, env(safe-area-inset-right, 0px)) !important;
 }
 
+html[data-floda-ui-mod='modern'] .hud-header.aoh3-topbar[data-modern-top-hud='true'] {
+  background: rgba(11, 12, 14, 0.94) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.52) !important;
+}
+
 @media (min-width: 1024px) and (min-height: 541px) {
+  .hud-header.aoh3-topbar[data-modern-top-hud='true'],
   html[data-floda-ui-mod='modern'] .hud-header.aoh3-topbar[data-modern-top-hud='true'] {
+    position: fixed !important;
+    top: 0.5rem !important;
+    left: 0.625rem !important;
+    right: 0.625rem !important;
+    width: auto !important;
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;
     padding: 0 !important;
   }
+
+  .hud-header.aoh3-topbar[data-modern-top-hud='true']::after {
+    display: none !important;
+  }
 }
 
 /* iPhone Portrait (max-width: 900px, portrait): keep top HUD ultra-compact & prevent onboarding/drawer collision */
 @media (max-width: 900px) and (orientation: portrait) {
-  html[data-floda-ui-mod='modern'] .hud-header.aoh3-topbar[data-modern-top-hud='true'] .modern-hud-island-left,
-  html[data-floda-ui-mod='modern'] .hud-header.aoh3-topbar[data-modern-top-hud='true'] .modern-hud-island-right {
+  .hud-header.aoh3-topbar[data-modern-top-hud='true'] .modern-hud-island-left,
+  .hud-header.aoh3-topbar[data-modern-top-hud='true'] .modern-hud-island-right {
     border-radius: 7px !important;
     box-shadow: none !important;
   }
 
-  html[data-floda-ui-mod='modern'] .hud-header.aoh3-topbar[data-modern-top-hud='true'] .modern-hud-island-center {
+  .hud-header.aoh3-topbar[data-modern-top-hud='true'] .modern-hud-island-center {
     border-radius: 7px !important;
     box-shadow: none !important;
   }
 
-  html[data-floda-ui-mod='modern'] .hud-onboarding-card.is-top-docked {
+  .hud-onboarding-card.is-top-docked {
     top: calc(env(safe-area-inset-top, 0px) + 8.1rem) !important;
   }
 
-  html[data-floda-ui-mod='modern'] .hud-drawer-wrapper {
+  .hud-drawer-wrapper {
     --hud-drawer-top: calc(env(safe-area-inset-top, 0px) + 8.1rem);
   }
 }
 
 /* iPhone Landscape (max-height: 540px, landscape): crisp single 46px row with ZERO truncation! */
 @media (max-height: 540px) and (orientation: landscape) {
-  html[data-floda-ui-mod='modern'] .hud-header.aoh3-topbar[data-modern-top-hud='true'] {
+  .hud-header.aoh3-topbar[data-modern-top-hud='true'] {
     position: relative !important;
     top: auto !important;
     left: auto !important;
@@ -110,16 +126,21 @@ html[data-floda-ui-mod='modern'] .hud-header.aoh3-topbar[data-modern-top-hud='tr
     padding-bottom: 0.2rem !important;
     padding-left: max(0.45rem, env(safe-area-inset-left, 0px)) !important;
     padding-right: max(0.45rem, env(safe-area-inset-right, 0px)) !important;
-    background: rgba(11, 12, 14, 0.96) !important;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+    background: rgba(18, 14, 10, 0.96) !important;
+    border-bottom: 1px solid rgba(202, 161, 90, 0.35) !important;
     overflow: hidden !important;
   }
 
-  html[data-floda-ui-mod='modern'] .hud-header[data-modern-top-hud='true'] .modern-hud-mobile-toprow {
+  html[data-floda-ui-mod='modern'] .hud-header.aoh3-topbar[data-modern-top-hud='true'] {
+    background: rgba(11, 12, 14, 0.96) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+  }
+
+  .hud-header[data-modern-top-hud='true'] .modern-hud-mobile-toprow {
     display: contents !important;
   }
 
-  html[data-floda-ui-mod='modern'] .hud-header[data-modern-top-hud='true'] .modern-hud-island-left {
+  .hud-header[data-modern-top-hud='true'] .modern-hud-island-left {
     order: 1 !important;
     flex: 0 0 auto !important;
     padding: 0.15rem 0.35rem !important;
@@ -127,12 +148,12 @@ html[data-floda-ui-mod='modern'] .hud-header.aoh3-topbar[data-modern-top-hud='tr
     box-shadow: none !important;
   }
 
-  html[data-floda-ui-mod='modern'] .hud-header[data-modern-top-hud='true'] .modern-hud-nation-name,
-  html[data-floda-ui-mod='modern'] .hud-header[data-modern-top-hud='true'] .modern-hud-nation-sub {
+  .hud-header[data-modern-top-hud='true'] .modern-hud-nation-name,
+  .hud-header[data-modern-top-hud='true'] .modern-hud-nation-sub {
     display: none !important;
   }
 
-  html[data-floda-ui-mod='modern'] .hud-header[data-modern-top-hud='true'] .modern-hud-island-center {
+  .hud-header[data-modern-top-hud='true'] .modern-hud-island-center {
     order: 2 !important;
     flex: 1 1 auto !important;
     min-width: 0 !important;
@@ -144,39 +165,40 @@ html[data-floda-ui-mod='modern'] .hud-header.aoh3-topbar[data-modern-top-hud='tr
     box-shadow: none !important;
   }
 
-  html[data-floda-ui-mod='modern'] .hud-header[data-modern-top-hud='true'] .modern-hud-island-center::-webkit-scrollbar {
+  .hud-header[data-modern-top-hud='true'] .modern-hud-island-center::-webkit-scrollbar {
     display: none !important;
   }
 
-  html[data-floda-ui-mod='modern'] .hud-header[data-modern-top-hud='true'] .modern-hud-metric {
+  .hud-header[data-modern-top-hud='true'] .modern-hud-metric {
     flex: 1 0 auto !important;
     padding: 0.16rem 0.28rem !important;
     gap: 0.22rem !important;
     border-top: 0 !important;
   }
 
-  html[data-floda-ui-mod='modern'] .hud-header[data-modern-top-hud='true'] .modern-hud-metric svg {
-    width: 13px !important;
-    height: 13px !important;
+  .hud-header[data-modern-top-hud='true'] .modern-hud-metric svg,
+  .hud-header[data-modern-top-hud='true'] .modern-hud-metric img {
+    width: 14px !important;
+    height: 14px !important;
   }
 
-  html[data-floda-ui-mod='modern'] .hud-header[data-modern-top-hud='true'] .modern-hud-metric-lbl {
+  .hud-header[data-modern-top-hud='true'] .modern-hud-metric-lbl {
     font-size: 7px !important;
     letter-spacing: 0.03em !important;
     line-height: 1 !important;
   }
 
-  html[data-floda-ui-mod='modern'] .hud-header[data-modern-top-hud='true'] .modern-hud-metric-val {
+  .hud-header[data-modern-top-hud='true'] .modern-hud-metric-val {
     font-size: 10px !important;
     line-height: 1.1 !important;
     margin-top: 1px !important;
   }
 
-  html[data-floda-ui-mod='modern'] .hud-header[data-modern-top-hud='true'] .modern-hud-metric-sub {
+  .hud-header[data-modern-top-hud='true'] .modern-hud-metric-sub {
     display: none !important;
   }
 
-  html[data-floda-ui-mod='modern'] .hud-header[data-modern-top-hud='true'] .modern-hud-island-right {
+  .hud-header[data-modern-top-hud='true'] .modern-hud-island-right {
     order: 3 !important;
     flex: 0 0 auto !important;
     padding: 0.15rem 0.35rem !important;
@@ -184,20 +206,20 @@ html[data-floda-ui-mod='modern'] .hud-header.aoh3-topbar[data-modern-top-hud='tr
     box-shadow: none !important;
   }
 
-  html[data-floda-ui-mod='modern'] .hud-header[data-modern-top-hud='true'] .modern-hud-zoom-cluster {
+  .hud-header[data-modern-top-hud='true'] .modern-hud-zoom-cluster {
     display: none !important;
   }
 
-  html[data-floda-ui-mod='modern'] .hud-onboarding-card.is-top-docked {
+  .hud-onboarding-card.is-top-docked {
     top: 3.15rem !important;
   }
 
-  html[data-floda-ui-mod='modern'] .hud-bottom-nav[data-modern-left-rail='true'] {
+  .hud-bottom-nav[data-modern-left-rail='true'] {
     top: calc(2.95rem + (100dvh - 2.95rem) / 2) !important;
     width: 3.9rem !important;
   }
 
-  html[data-floda-ui-mod='modern'] .hud-drawer-wrapper[data-drawer-tab] {
+  .hud-drawer-wrapper[data-drawer-tab] {
     top: 3.05rem !important;
     left: calc(4.65rem + env(safe-area-inset-left, 0px)) !important;
   }
@@ -352,8 +374,8 @@ html[data-floda-ui-mod='modern'] .hud-bottom-nav.aoh3-nav {
 }
 
 @media (min-width: 901px) and (min-height: 541px) {
-  /* Dock the labeled modern command rail cleanly under Top-Left Nation Island */
-  html[data-floda-ui-mod='modern'] .hud-bottom-nav.aoh3-nav[data-modern-left-rail='true'] {
+  /* Dock the labeled command rail cleanly under Top-Left Nation Island (shared by Original & Modern Mod) */
+  .hud-bottom-nav.aoh3-nav[data-modern-left-rail='true'] {
     position: fixed !important;
     left: 0.625rem !important;
     top: 4.85rem !important;
@@ -365,24 +387,28 @@ html[data-floda-ui-mod='modern'] .hud-bottom-nav.aoh3-nav {
     flex-direction: column !important;
     gap: 0.28rem !important;
     border-radius: 10px !important;
+    border: 1px solid rgba(202, 161, 90, 0.45) !important;
+  }
+
+  html[data-floda-ui-mod='modern'] .hud-bottom-nav.aoh3-nav[data-modern-left-rail='true'] {
     border: 1px solid rgba(255, 255, 255, 0.14) !important;
   }
 
-  html[data-floda-ui-mod='modern'] .hud-bottom-nav[data-modern-left-rail='true'] .hud-bottom-nav-btn {
+  .hud-bottom-nav[data-modern-left-rail='true'] .hud-bottom-nav-btn {
     min-height: 3.15rem !important;
     padding: 0.36rem 0.2rem !important;
     border-radius: 7px !important;
     gap: 0.26rem !important;
   }
 
-  html[data-floda-ui-mod='modern'] .hud-bottom-nav[data-modern-left-rail='true'] .hud-bottom-nav-btn span {
+  .hud-bottom-nav[data-modern-left-rail='true'] .hud-bottom-nav-btn span {
     font-size: 0.62rem !important;
     line-height: 0.8rem !important;
     letter-spacing: 0.01em !important;
   }
 
-  /* Float Command Drawers cleanly beside the wider Modern Left Rail & below Floating Top Deck */
-  html[data-floda-ui-mod='modern'] .hud-drawer-wrapper {
+  /* Float Command Drawers cleanly beside the wider Left Rail & below Floating Top Deck */
+  .hud-drawer-wrapper {
     top: 4.85rem !important;
     left: 6.1rem !important;
     bottom: 0.85rem !important;
@@ -390,23 +416,28 @@ html[data-floda-ui-mod='modern'] .hud-bottom-nav.aoh3-nav {
     max-width: min(468px, 44vw) !important;
   }
 
-  html[data-floda-ui-mod='modern'] .hud-province-quickbar {
+  .hud-province-quickbar {
     left: 6.1rem !important;
     bottom: 0.85rem !important;
   }
 
-  html[data-floda-ui-mod='modern'] .hud-mehter-dock {
+  .hud-mehter-dock {
     left: 6.1rem !important;
   }
 
-  html[data-floda-ui-mod='modern'] .hud-diplomatic-alert-card {
+  .hud-diplomatic-alert-card {
     margin-left: 5.45rem !important;
   }
 
+  .hud-onboarding-card.is-top-docked {
+    top: 4.85rem !important;
+    left: calc(6.75rem + min(468px, 44vw)) !important;
+  }
+
   /* Keep top-right overlays & notifications cleanly below the floating Right Speed Island */
-  html[data-floda-ui-mod='modern'] .hud-envoy-overlay,
-  html[data-floda-ui-mod='modern'] .hud-notification-center,
-  html[data-floda-ui-mod='modern'] .hud-action-feedback-panel {
+  .hud-envoy-overlay,
+  .hud-notification-center,
+  .hud-action-feedback-panel {
     top: 4.85rem !important;
   }
 }

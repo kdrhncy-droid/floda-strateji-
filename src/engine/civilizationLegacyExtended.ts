@@ -11,17 +11,17 @@ export const EXTENDED_CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
   {
     id: 'ENERGY_SOVEREIGNTY',
     branch: 'ADMINISTRATION',
-    name: 'Enerji Egemenliği & Şebeke İdaresi',
+    name: 'Bayındırlık & Şantiye İdaresi',
     description:
-      'Ulusal enerji santrallerini ve şantiye mühendisliğini merkezî planlamayla koordine ederek enerji şebekesi çıktısını ve eşzamanlı inşaat kapasitesini büyütür.',
+      'Ulusal bayındırlık teşkilatını ve şantiye mühendisliğini merkezî planlamayla koordine ederek inşaat hızını ve eşzamanlı şantiye kapasitesini büyütür.',
     maxTier: 5,
     tierCosts: [175, 525, 1350, 2000, 2500],
     tierSummaries: [
-      'Enerji Üretimi +%6 · İnşaat Süresi -%3',
-      'Enerji Üretimi +%13 · Eşzamanlı Şantiye +1',
-      'Enerji Üretimi +%21 · Eşzamanlı Şantiye +1 · İnşaat Süresi -%6',
-      'Enerji Üretimi +%30 · Eşzamanlı Şantiye +2',
-      'Enerji Üretimi +%40 · Eşzamanlı Şantiye +2 · İnşaat Süresi -%10',
+      'İnşaat Süresi -%3',
+      'Eşzamanlı Şantiye +1',
+      'Eşzamanlı Şantiye +1 · İnşaat Süresi -%6',
+      'Eşzamanlı Şantiye +2',
+      'Eşzamanlı Şantiye +2 · İnşaat Süresi -%10',
     ],
   },
   {
@@ -29,7 +29,7 @@ export const EXTENDED_CIVILIZATION_LEGACIES: CivilizationLegacyDefinition[] = [
     branch: 'ECONOMY',
     name: 'Sanayi Sinerjisi & Verimli Bakım',
     description:
-      'Fabrika, santral ve araştırma enstitülerinin tedarik zincirini bütünleştirerek bina bakım giderlerini düşürür ve sanayi-bilim verimini yükseltir.',
+      'Fabrika ve araştırma enstitülerinin tedarik zincirini bütünleştirerek bina bakım giderlerini düşürür ve sanayi-bilim verimini yükseltir.',
     maxTier: 5,
     tierCosts: [175, 525, 1350, 2000, 2500],
     tierSummaries: [

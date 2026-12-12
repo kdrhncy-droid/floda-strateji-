@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   getActiveModProfile,
   getInstalledModProfiles,
+  HOI4_HYBRID_PROFILE_ID,
   installUserModProfile,
   MODERN_UI_PROFILE_ID,
   ORIGINAL_MOD_PROFILE_ID,
@@ -55,6 +56,7 @@ test('theme mod profiles are safe, switchable, removable, and always retain the 
   try {
     assert.equal(getActiveModProfile().id, ORIGINAL_MOD_PROFILE_ID);
     assert.ok(getInstalledModProfiles().some((profile) => profile.id === MODERN_UI_PROFILE_ID));
+    assert.ok(getInstalledModProfiles().some((profile) => profile.id === HOI4_HYBRID_PROFILE_ID));
 
     assert.deepEqual(parseModThemeManifest(validTheme), validTheme);
     assert.throws(
@@ -69,6 +71,11 @@ test('theme mod profiles are safe, switchable, removable, and always retain the 
         }),
       /#RRGGBB/
     );
+
+    assert.equal(setActiveModProfile(HOI4_HYBRID_PROFILE_ID), true);
+    assert.equal(getActiveModProfile().id, HOI4_HYBRID_PROFILE_ID);
+    assert.equal(removeUserModProfile(HOI4_HYBRID_PROFILE_ID), false, 'built-in hybrid trial cannot be deleted');
+    assert.equal(setActiveModProfile(ORIGINAL_MOD_PROFILE_ID), true);
 
     const installed = installUserModProfile(validTheme);
     assert.equal(installed.source, 'user');

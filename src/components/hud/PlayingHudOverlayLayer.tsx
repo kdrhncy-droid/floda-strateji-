@@ -29,8 +29,11 @@ import { AutoSaveSplashOverlay } from '../modals/AutoSaveSplashOverlay';
 import { AssimilationManagementModal } from '../modals/PostPeaceAssimilationModal';
 import { SelectionHudBars } from './SelectionHudBars';
 import { CampaignDrawersHost } from './CampaignDrawersHost';
+import { HOI4_HYBRID_PROFILE_ID } from '../../data/modProfiles';
+import { useModProfiles } from '../../hooks/useModProfiles';
 import { AoH3TopLeftFlagNotifications } from './AoH3TopLeftFlagNotifications';
 import { ModernHudFeaturesLayer } from './ModernHudFeaturesLayer';
+import { Hoi4HybridHudLayer } from './hoi4/Hoi4HybridHudLayer';
 
 export interface PlayingHudOverlayLayerProps {
   screenState: GameScreenState;
@@ -241,6 +244,7 @@ export function PlayingHudOverlayLayer({
   actions,
 }: PlayingHudOverlayLayerProps) {
   const isSpectatorMode = useGameStore((s) => s.isSpectatorMode);
+  const isHoi4Hybrid = useModProfiles().activeProfile.id === HOI4_HYBRID_PROFILE_ID;
   const parchmentOpen = !isSpectatorMode && showParchmentHub && screenState === 'PLAYING';
   return (
     <>
@@ -297,12 +301,8 @@ export function PlayingHudOverlayLayer({
 
       <AoH3TopLeftFlagNotifications
         open={
-          !isSpectatorMode &&
-          screenState === 'PLAYING' &&
-          !showBootSplash &&
-          !isTimelapseActive &&
-          !inspectedNationId &&
-          !activeWarModalId
+          !isHoi4Hybrid && !isSpectatorMode && screenState === 'PLAYING' &&
+          !showBootSplash && !isTimelapseActive && !inspectedNationId && !activeWarModalId
         }
         hasActiveWar={wars.some(
           (w) =>
@@ -330,11 +330,8 @@ export function PlayingHudOverlayLayer({
 
       <CompactRightAlertTray
         visible={Boolean(
-          !isSpectatorMode &&
-            screenState === 'PLAYING' &&
-            !showBootSplash &&
-            !isTimelapseActive &&
-            activeTab === 'NONE' &&
+          !isHoi4Hybrid && !isSpectatorMode && screenState === 'PLAYING' &&
+            !showBootSplash && !isTimelapseActive && activeTab === 'NONE' &&
             !activeCrisis &&
             !activeSuccession &&
             !showSystemModal &&
@@ -366,7 +363,7 @@ export function PlayingHudOverlayLayer({
       />
 
       <ModernHudFeaturesLayer
-        visible={Boolean(!isSpectatorMode && screenState === 'PLAYING' && !showBootSplash && !isTimelapseActive)}
+        visible={Boolean(!isHoi4Hybrid && !isSpectatorMode && screenState === 'PLAYING' && !showBootSplash && !isTimelapseActive)}
         canShowOutliner={Boolean(activeTab === 'NONE' && !activeCrisis && !activeSuccession && !showSystemModal && !showLegacyModal && !showTechTreeModal && !activeWarModalId && !inspectedNationId && !pendingWarMove && !pendingWarDeclarationTargetId && !showParchmentHub && !showManpowerModal && !showAssimilationModal)}
         gameMode={gameMode}
         playerNation={playerNation}
@@ -430,9 +427,16 @@ export function PlayingHudOverlayLayer({
             </div>
           </div>
         )}
-
-
-
+      <Hoi4HybridHudLayer
+        screenState={screenState} showBootSplash={showBootSplash} isTimelapseActive={isTimelapseActive}
+        isSpectatorMode={isSpectatorMode} playerNation={playerNation} playerNationId={playerNationId}
+        playerEconomy={playerEconomy} playerWorldRank={playerWorldRank} nations={nations}
+        territories={territories} wars={wars} movements={movements} activeTab={activeTab}
+        macroMode={macroMode} selectedTerritory={selectedTerritory} inspectedLandArmy={inspectedLandArmy}
+        armyOrderSourceId={armyOrderSourceId} onSetActiveTab={onSetActiveTab}
+        onActivateMacroMode={onActivateMacroMode} onOpenTechTreeModal={onOpenTechTreeModal}
+        onFocusCoords={onFocusCoords} onInspectNation={onInspectNation} actions={actions}
+      />
       {!isSpectatorMode && showAssimilationModal && screenState === 'PLAYING' && (
         <AssimilationManagementModal
           open playerNation={nations[playerNationId]} territories={territories}
@@ -555,8 +559,7 @@ export function PlayingHudOverlayLayer({
         </div>
       )}
 
-      {activeTab === 'NONE' &&
-        macroMode === 'NONE' &&
+      {!isHoi4Hybrid && activeTab === 'NONE' && macroMode === 'NONE' &&
         Boolean(inspectedLandArmy || selectedTerritory || selectedSeaArmy || selectedNavalFleet) && (
           <SelectionHudBars
             activeTab={activeTab}

@@ -1,4 +1,5 @@
 import { drawCachedNationFlagOnCanvas } from '../flagSpriteCache';
+import { isHoi4HybridMapActive } from '../hoi4CartographyMode';
 
 /** Relation colors are independent of the army's attack order and national flag. */
 export function armyPlateTone(relation: 'player' | 'ally' | 'enemy' | 'neutral' | 'rebel') {
@@ -107,9 +108,70 @@ export interface ArmyCounterOptions {
   statusColor?: string;
 }
 
-/** Compact, shield-led counter. All parts stay inside its supplied hit/collision box. */
+/** Compact, shield-led counter (or sleek HOI4 flat NATO-style counter when HOI4 mode is active). */
 export function drawArmyCounter(ctx: CanvasRenderingContext2D, p: ArmyCounterOptions): void {
   const { x, y, width, height } = p;
+
+  if (isHoi4HybridMapActive()) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+    ctx.beginPath();
+    ctx.roundRect(x + 1, y + 1.4, width, height, 2.2);
+    ctx.fill();
+
+    ctx.fillStyle = '#151a22';
+    ctx.strokeStyle = p.highlighted ? '#38bdf8' : '#7b8798';
+    ctx.lineWidth = p.highlighted ? 1.55 : 1.05;
+    ctx.beginPath();
+    ctx.roundRect(x, y, width, height, 2.2);
+    ctx.fill();
+    ctx.stroke();
+
+    const flagW = Math.min(20, width * 0.34);
+    const flagH = Math.max(8, height - 4.5);
+    drawCachedNationFlagOnCanvas(
+      ctx,
+      x + 2.2,
+      y + (height - flagH) * 0.5,
+      flagW,
+      flagH,
+      p.nationId,
+      p.flagCode,
+      p.nationColor
+    );
+
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.32)';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(x + flagW + 3.5, y + 2);
+    ctx.lineTo(x + flagW + 3.5, y + height - 2);
+    ctx.stroke();
+
+    if (p.statusFraction !== undefined) {
+      const f = Math.max(0, Math.min(1, p.statusFraction));
+      const trackX = x + flagW + 5;
+      const trackW = Math.max(4, width - flagW - 7.5);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.fillRect(trackX, y + height - 3.2, trackW, 2);
+      ctx.fillStyle = p.statusColor || '#22c55e';
+      ctx.fillRect(trackX, y + height - 3.2, trackW * f, 2);
+    }
+
+    const hoi4Label = /^(?:→)?\d+(?:\.\d+)?$/.test(p.text) ? `${p.text}B` : p.text;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 9.5px "JetBrains Mono", monospace';
+    const textCenterX = x + flagW + 4 + (width - flagW - 4) * 0.5;
+    const textCenterY = y + height * 0.48;
+    const maxW = Math.max(8, width - flagW - 6);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.88)';
+    ctx.fillText(hoi4Label, textCenterX + 0.7, textCenterY + 0.7, maxW);
+    ctx.fillStyle = p.highlighted ? '#7dd3fc' : '#f8fafc';
+    ctx.fillText(hoi4Label, textCenterX, textCenterY, maxW);
+    ctx.restore();
+    return;
+  }
+
   const shieldW = Math.min(21, height * 1.08);
   const bodyX = x + shieldW * 0.78;
   const statusW = Math.min(7, width * 0.13);

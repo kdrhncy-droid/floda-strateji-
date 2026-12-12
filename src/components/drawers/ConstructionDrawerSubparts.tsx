@@ -8,12 +8,7 @@ import type {
   NationConstructionCapacity,
   NationEnergyProfile,
 } from '../../engine/energyAndConstructionEngine';
-import {
-  BUILDING_ENERGY_CONSUMPTION_PER_LEVEL,
-  FUSION_REACTOR_BASE_ENERGY_PER_LEVEL,
-  getEnergyGridDisplayLabel,
-  POWER_PLANT_BASE_ENERGY_PER_LEVEL,
-} from '../../engine/energyAndConstructionEngine';
+import { REMOVED_ENERGY_BUILDING_TYPES } from '../../engine/energyAndConstructionEngine';
 import { BUILDING_MAINTENANCE_GOLD_PER_LEVEL } from '../../engine/simulationEngine';
 import {
   BUILDING_CLEAR_HIGHLIGHTS,
@@ -192,7 +187,7 @@ export const CATEGORY_SECTION_TITLE_MAP: Record<
   Exclude<ConstructionCategory, 'ALL'>,
   string
 > = {
-  ECONOMY: 'Ekonomi & Enerji',
+  ECONOMY: 'Ekonomi',
   MILITARY: 'Askerî & Donanma',
   SCIENCE: 'Bilim & Araştırma',
   DIPLOMACY: 'İdare, Düzen & Miras',
@@ -201,9 +196,9 @@ export const CATEGORY_SECTION_TITLE_MAP: Record<
 
 export const ConstructionTelemetryStrip: React.FC<{
   cap: NationConstructionCapacity;
-  energy: NationEnergyProfile;
+  energy?: NationEnergyProfile;
   gameMode: GameModeId;
-}> = ({ cap, energy, gameMode }) => (
+}> = ({ cap }) => (
   <div
     data-testid="construction-energy-and-sites-strip"
     className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-lg bg-[#120e0a] border border-[#caa15a]/25 text-[10.5px] font-mono-num tabular-nums"
@@ -220,49 +215,21 @@ export const ConstructionTelemetryStrip: React.FC<{
       </span>
     </span>
 
-    <span
-      data-testid="construction-energy-status"
-      className={`inline-flex items-center gap-1 font-bold ${
-        energy.hasDeficit
-          ? 'text-rose-400'
-          : energy.utilizationRatio >= 0.85
-          ? 'text-amber-300'
-          : 'text-emerald-400'
-      }`}
-      title={`${getEnergyGridDisplayLabel(gameMode)}: Üretilen ${energy.totalProduced} / Tüketilen ${energy.totalConsumed}. Açık oluşursa sanayi üretimi ve araştırma düşer.`}
-    >
-      <AoH3GlyphSvg name="bolt" className="w-3.5 h-3.5 shrink-0" />
-      <span>
-        Enerji {energy.totalProduced}/{energy.totalConsumed} (
-        {energy.balance >= 0 ? `+${energy.balance}` : energy.balance})
-      </span>
+    <span className="text-[10px] font-semibold text-[#c9bba3]">
+      {cap.remainingSlots > 0 ? `${cap.remainingSlots} boş şantiye` : 'Şantiye kapasitesi dolu'}
     </span>
   </div>
 );
 
 export const BuildingCardEffectFooter: React.FC<{
   item: ConstructionCatalogItem;
-  energy: NationEnergyProfile;
+  energy?: NationEnergyProfile;
   affordableCount: number;
-}> = ({ item, energy, affordableCount }) => {
+}> = ({ item, affordableCount }) => {
   const maint =
     item.kind === 'BUILDING'
       ? BUILDING_MAINTENANCE_GOLD_PER_LEVEL[item.buildingType] ?? 0.5
       : null;
-  const eCost =
-    item.kind === 'BUILDING'
-      ? BUILDING_ENERGY_CONSUMPTION_PER_LEVEL[item.buildingType] ?? 0
-      : 0;
-  const isPlant =
-    item.kind === 'BUILDING' &&
-    (item.buildingType === 'powerPlant' || item.buildingType === 'fusionReactor');
-  const plantBase =
-    item.kind === 'BUILDING' && item.buildingType === 'fusionReactor'
-      ? FUSION_REACTOR_BASE_ENERGY_PER_LEVEL
-      : POWER_PLANT_BASE_ENERGY_PER_LEVEL;
-  const plantOut = Number(
-    (plantBase * energy.techProfile.techMultiplier).toFixed(1)
-  );
 
   return (
     <div className="flex flex-col gap-0.5 min-w-0 mt-0.5">
@@ -275,17 +242,6 @@ export const BuildingCardEffectFooter: React.FC<{
               <span>-{maint.toLocaleString('tr-TR')} A/g</span>
             </span>
           )}
-          {isPlant ? (
-            <span className="inline-flex items-center gap-0.5 text-emerald-300 font-bold">
-              <AoH3GlyphSvg name="bolt" className="w-2.5 h-2.5 shrink-0" />
-              <span>+{plantOut.toLocaleString('tr-TR')} Enerji</span>
-            </span>
-          ) : eCost > 0 ? (
-            <span className="inline-flex items-center gap-0.5 text-amber-300 font-bold">
-              <AoH3GlyphSvg name="bolt" className="w-2.5 h-2.5 shrink-0" />
-              <span>-{eCost.toLocaleString('tr-TR')} Enerji</span>
-            </span>
-          ) : null}
         </div>
         {affordableCount > 0 && (
           <span className="text-[10px] font-bold text-[#e0b86e] whitespace-nowrap shrink-0">
@@ -307,6 +263,7 @@ export const LockedResourcesSection: React.FC<{
     category === 'RESOURCES'
       ? []
       : BUILDINGS.filter((b) => {
+          if (REMOVED_ENERGY_BUILDING_TYPES.has(b.id)) return false;
           if (!b.requiredTechId || unlockedTechs.includes(b.requiredTechId)) return false;
           if (category === 'ALL') return true;
           return (BUILDING_CATEGORY_MAP[b.id] || ['ECONOMY']).includes(category);

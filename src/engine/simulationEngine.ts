@@ -176,7 +176,7 @@ export const BUILDING_MAINTENANCE_GOLD_PER_LEVEL: Record<keyof TerritoryBuilding
   observatory: 1.2,
   monument: 1.0,
   nationalMuseum: 1.3,
-  powerPlant: 0.9, hospital: 0.85, policeStation: 0.75, ...ADVANCED_BUILDING_MAINTENANCE_PER_LEVEL,
+  powerPlant: 0, hospital: 0.85, policeStation: 0.75, ...ADVANCED_BUILDING_MAINTENANCE_PER_LEVEL,
 };
 /** Provinces a court administers directly without extra bureaucracy. */
 export const FREE_GOVERNED_PROVINCES = 12;

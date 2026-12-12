@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { CommandDrawersProps } from "./drawerTypes";
 import { EconomyLoanCard } from "./EconomyLoanCard";
-import { EconomyEnergyCard } from "./EconomyEnergyCard";
 import { EconomyIndustryCard } from "./EconomyIndustryCard";
 import { ProvinceEconomyCitiesList } from "./economy/ProvinceEconomyInvestCard";
 import { AoH3BulkInvestmentHud } from "./economy/AoH3BulkInvestmentHud";
@@ -21,37 +20,38 @@ import {
   ResourceIllustratedBadge,
 } from "../illustrations/AoH3Illustrations";
 import { AoH3PaintedEmblem } from "../common/AoH3PaintedEmblem";
-import { MODERN_UI_PROFILE_ID } from "../../data/modProfiles";
+import { HOI4_HYBRID_PROFILE_ID, MODERN_UI_PROFILE_ID } from "../../data/modProfiles";
 import { useModProfiles } from "../../hooks/useModProfiles";
 import { ModernEconomyBoosterCard } from "./economy/ModernEconomyBoosterCard";
+import { Hoi4EconomyPanel } from "../hud/hoi4/Hoi4EconomyPanel";
 
 type EconomyTab = "BUDGET" | "RESOURCES" | "CITIES";
 
-export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
-  onSetActiveTab,
-  playerNation,
-  playerEconomy,
-  selectedTerritory,
-  territories,
-  nations,
-  relations,
-  wars,
-  onCentralBankIntervention,
-  onIssueWarBonds,
-  onTakeLoan,
-  onRepayLoan,
-  onOpenMilitaryEquipment,
-  onInvestInProvinceEconomy,
-  onInvestInResearchAcademy,
-  onOpenPlayerInvestments,
-  onSelectTerritory,
-  onDiplomaticAction,
-  onSetStraitPolicy,
-  onSetStraitNationAccess,
-  onRequestStraitPassage,
-  onRetaliateStraitBlock,
-  gameMode = "EMPIRES_1440",
-}) => {
+export const EconomyDrawer: React.FC<CommandDrawersProps> = (props) => {
+  const {
+    playerNation,
+    playerEconomy,
+    selectedTerritory,
+    territories,
+    nations,
+    relations,
+    wars,
+    onCentralBankIntervention,
+    onIssueWarBonds,
+    onTakeLoan,
+    onRepayLoan,
+    onOpenMilitaryEquipment,
+    onInvestInProvinceEconomy,
+    onInvestInResearchAcademy,
+    onOpenPlayerInvestments,
+    onSelectTerritory,
+    onDiplomaticAction,
+    onSetStraitPolicy,
+    onSetStraitNationAccess,
+    onRequestStraitPassage,
+    onRetaliateStraitBlock,
+    gameMode = "EMPIRES_1440",
+  } = props;
   const { activeProfile } = useModProfiles();
   const [activeTab, setActiveTab] = useState<EconomyTab>("BUDGET");
   const is1440 =
@@ -102,6 +102,10 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
     [ownedTerritories, playerNation]
   );
 
+
+  if (activeProfile.id === HOI4_HYBRID_PROFILE_ID) {
+    return <Hoi4EconomyPanel {...props} />;
+  }
 
   const bannerConfig =
     activeTab === "BUDGET"
@@ -386,19 +390,12 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = ({
               onRepayLoan={onRepayLoan}
             />
           </div>
-          <EconomyEnergyCard
-            energyProfile={playerEconomy.energyProfile}
-            playerNation={playerNation}
-            ownedTerritories={ownedTerritories}
-            gameMode={gameMode}
-            onOpenConstruction={onSetActiveTab ? () => onSetActiveTab("CONSTRUCTION") : undefined}
-          />
           <EconomyIndustryCard
             playerNation={playerNation}
             ownedTerritories={ownedTerritories}
             wars={wars}
             gameMode={gameMode}
-            energyProductionMult={playerEconomy.energyProfile?.productionMultiplier ?? 1.0}
+            energyProductionMult={1.0}
             onOpenMilitaryEquipment={onOpenMilitaryEquipment}
           />
 

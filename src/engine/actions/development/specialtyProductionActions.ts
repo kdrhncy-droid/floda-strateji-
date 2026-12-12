@@ -121,7 +121,7 @@ export const SPECIALTY_PRODUCTION_OPTIONS: ReadonlyArray<SpecialtyProductionOpti
   },
   {
     id: 'PETROL_REFINERY',
-    name: 'Petrol & Enerji Rafinerisi',
+    name: 'Petrol Rafinerisi',
     shortName: 'Rafineri',
     icon: '🛢',
     resource: 'PETROL',
@@ -133,7 +133,7 @@ export const SPECIALTY_PRODUCTION_OPTIONS: ReadonlyArray<SpecialtyProductionOpti
   },
   {
     id: 'DOGALGAZ_PLANT',
-    name: 'Doğalgaz & Enerji Santrali',
+    name: 'Doğalgaz İşleme Tesisi',
     shortName: 'Doğalgaz Tesisi',
     icon: '🔥',
     resource: 'DOGALGAZ',

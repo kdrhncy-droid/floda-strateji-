@@ -16,6 +16,10 @@ import {
   getOrBuildWorldLandMaskCanvas,
   renderCoastalElevationShadow,
 } from './worldLandMaskCache';
+import {
+  isHoi4HybridMapActive,
+  subscribeHoi4HybridMapChange,
+} from './hoi4CartographyMode';
 
 export { getOrBuildWorldLandMaskCanvas, renderCoastalElevationShadow };
 
@@ -227,6 +231,7 @@ export function subscribeMapColorThemeChange(cb: () => void): () => void {
     mapColorThemeListeners.delete(cb);
   };
 }
+subscribeHoi4HybridMapChange(() => mapColorThemeListeners.forEach((cb) => cb()));
 
 const MAX_HARMONIZED_COLOR_CACHE = 4096;
 const harmonizedPoliticalColorCache = new Map<string, string>();
@@ -251,9 +256,10 @@ export function harmonizePoliticalColor(
       : clean;
   if (full.length !== 6) return hex;
 
+  const isHoi4 = isHoi4HybridMapActive();
   const theme = normalizeMapColorTheme(themeOverride || activeMapColorTheme);
   const bfKey = Math.round(provinceBrightnessFactor * 1000);
-  const cacheKey = `${theme}|${full}|${bfKey}`;
+  const cacheKey = `${theme}|${isHoi4 ? 'h' : 'a'}|${full}|${bfKey}`;
   const cached = harmonizedPoliticalColorCache.get(cacheKey);
   if (cached) return cached;
 
@@ -267,38 +273,18 @@ export function harmonizePoliticalColor(
   const lum = 0.299 * r + 0.587 * g + 0.114 * b;
   const maxCh = Math.max(r, g, b);
 
-  const darkLift =
-    theme === 'IMPERIAL_DARK'
-      ? maxCh < 85
-        ? 1.12
-        : 0.9
-      : maxCh < 95
-      ? 1.32
-      : maxCh < 135
-      ? 1.2
-      : 1.03;
+  const darkLift = isHoi4
+    ? maxCh < 95 ? 1.35 : maxCh < 135 ? 1.16 : 0.98
+    : theme === 'IMPERIAL_DARK'
+    ? maxCh < 85 ? 1.12 : 0.9
+    : maxCh < 95 ? 1.32 : maxCh < 135 ? 1.2 : 1.03;
 
-  const desat =
-    theme === 'VIBRANT_SOVEREIGN'
-      ? 0.02
-      : theme === 'HISTORICAL_PARCHMENT'
-      ? 0.22
-      : theme === 'IMPERIAL_DARK'
-      ? 0.06
-      : 0.08;
+  const desat = isHoi4 ? 0.24 : theme === 'VIBRANT_SOVEREIGN' ? 0.02 : theme === 'HISTORICAL_PARCHMENT' ? 0.22 : theme === 'IMPERIAL_DARK' ? 0.06 : 0.08;
+  const satBoost = isHoi4 ? 0.96 : theme === 'VIBRANT_SOVEREIGN' ? 1.18 : theme === 'HISTORICAL_PARCHMENT' ? 0.92 : theme === 'IMPERIAL_DARK' ? 1.08 : 1.05;
 
-  const satBoost =
-    theme === 'VIBRANT_SOVEREIGN'
-      ? 1.18
-      : theme === 'HISTORICAL_PARCHMENT'
-      ? 0.92
-      : theme === 'IMPERIAL_DARK'
-      ? 1.08
-      : 1.05;
-
-  const warmR = Math.min(255, lum * 1.06 + (theme === 'HISTORICAL_PARCHMENT' ? 20 : 12));
-  const warmG = Math.min(255, lum * 1.03 + (theme === 'HISTORICAL_PARCHMENT' ? 15 : 9));
-  const warmB = Math.max(0, lum * 0.97 + (theme === 'HISTORICAL_PARCHMENT' ? 6 : 4));
+  const warmR = isHoi4 ? Math.min(255, lum * 0.98 + 8) : Math.min(255, lum * 1.06 + (theme === 'HISTORICAL_PARCHMENT' ? 20 : 12));
+  const warmG = isHoi4 ? Math.min(255, lum * 0.98 + 9) : Math.min(255, lum * 1.03 + (theme === 'HISTORICAL_PARCHMENT' ? 15 : 9));
+  const warmB = isHoi4 ? Math.min(255, lum * 1.0 + 11) : Math.max(0, lum * 0.97 + (theme === 'HISTORICAL_PARCHMENT' ? 6 : 4));
 
   r = lum + (r - lum) * satBoost;
   g = lum + (g - lum) * satBoost;
@@ -372,12 +358,13 @@ export function getBiomeOverlayOpacityForZoom(
   mapMode: MapMode,
   zoomK: number
 ): number {
-  const isDetailed = isDetailedTerrainModeActive();
-  if (mapMode === 'TERRAIN') return 0.56;
+  const isHoi4 = isHoi4HybridMapActive();
+  const isDetailed = isDetailedTerrainModeActive() || isHoi4;
+  if (mapMode === 'TERRAIN') return isHoi4 ? 0.88 : 0.56;
   if (mapMode !== 'POLITICAL') return isDetailed ? 0.1 : 0.04;
   const zoomBoost = Math.min(1, Math.max(0, (zoomK - 1.2) / 3.0));
   if (isDetailed) {
-    return Number((0.21 + zoomBoost * 0.06).toFixed(3));
+    return Number((0.20 + zoomBoost * 0.06).toFixed(3));
   }
   return Number((0.06 + zoomBoost * 0.03).toFixed(3));
 }
@@ -386,18 +373,21 @@ export function getReliefMultiplyOpacityForZoom(
   mapMode: MapMode,
   zoomK: number
 ): number {
-  const isDetailed = isDetailedTerrainModeActive();
+  const isHoi4 = isHoi4HybridMapActive();
+  const isDetailed = isDetailedTerrainModeActive() || isHoi4;
   const base =
     mapMode === 'TERRAIN'
-      ? 0.8
+      ? isHoi4
+        ? 0.88
+        : 0.8
       : mapMode === 'POLITICAL'
       ? isDetailed
-        ? 0.68
+        ? 0.62
         : 0.48
       : 0.32;
   if (zoomK <= 2.6) return base;
   const fadeT = Math.min(1, (zoomK - 2.6) / 3.8);
-  const closeMult = mapMode === 'TERRAIN' ? 0.72 : isDetailed ? 0.64 : 0.46;
+  const closeMult = mapMode === 'TERRAIN' ? 0.72 : isDetailed ? 0.58 : 0.46;
   return Number((base * (1 - fadeT * (1 - closeMult))).toFixed(3));
 }
 

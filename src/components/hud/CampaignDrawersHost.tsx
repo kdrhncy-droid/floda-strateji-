@@ -260,6 +260,11 @@ export function CampaignDrawersHost({
           onSetStraitNationAccess={actions.setStraitNationAccess}
           onRequestStraitPassage={actions.requestStraitPassage}
           onRetaliateStraitBlock={actions.retaliateStraitBlock}
+          onChangeStateReligion={actions.changeStateReligion}
+          onHireCourtAdvisor={actions.hireCourtAdvisor}
+          onPromoteCourtAdvisor={actions.promoteCourtAdvisor}
+          onDismissCourtAdvisor={actions.dismissCourtAdvisor}
+          onSetBattleDoctrine={actions.setBattleDoctrine}
           tick={tick}
           gameMode={gameMode}
           campaignDifficulty={campaignDifficulty}

@@ -359,7 +359,7 @@ export const ProvinceEconomyCitiesList: React.FC<ProvinceEconomyCitiesListProps>
         </div>
       </div>
       <p className="px-1 text-[9.5px] leading-snug text-[#a99980]">
-        Günlük Altın ve amorti yaklaşık tahmindir; bütçe, teknoloji, savaş, abluka, enerji ve olaylar sonucu değiştirebilir. Miras maliyeti hariçtir.
+        Günlük Altın ve amorti yaklaşık tahmindir; bütçe, teknoloji, savaş, abluka ve olaylar sonucu değiştirebilir. Miras maliyeti hariçtir.
       </p>
 
       {validSelectedIds.length >= 2 && onInvestInProvinceEconomy && (

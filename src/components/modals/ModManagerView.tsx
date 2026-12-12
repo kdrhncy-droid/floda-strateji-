@@ -167,6 +167,8 @@ export const ModManagerView: React.FC<ModManagerViewProps> = ({ onBack }) => {
                           {profile.source === 'builtin'
                             ? profile.id === 'original'
                               ? 'Temel oyun · kaldırılamaz'
+                              : profile.id === 'hoi4-hybrid-trial'
+                              ? `Deneme Modu · HOI4 Harita & Taktik HUD · v${profile.version}`
                               : `Tam UI & HUD Modu · v${profile.version}`
                             : `Kullanıcı teması · v${profile.version}`}
                         </p>

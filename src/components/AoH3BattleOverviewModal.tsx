@@ -18,6 +18,9 @@ import { REBEL_DEFENDER_ID, REBEL_UI_NATION } from '../engine/core/rebelHelpers'
 import { getTechArtwork } from './drawers/techArtwork';
 import { AoH3GlyphSvg } from './illustrations/AoH3Illustrations';
 import { AoH3PaintedEmblem } from './common/AoH3PaintedEmblem';
+import { HOI4_HYBRID_PROFILE_ID } from '../data/modProfiles';
+import { useModProfiles } from '../hooks/useModProfiles';
+import { Hoi4BattleOverviewView } from './modals/hoi4/Hoi4BattleOverviewView';
 
 interface AoH3BattleOverviewModalProps {
   battle?: ActiveBattle | null;
@@ -31,19 +34,14 @@ interface AoH3BattleOverviewModalProps {
   onApplyTacticalOrder?: (tactic: 'TURAN' | 'BOMBARD' | 'RETREAT') => void;
 }
 
-export const AoH3BattleOverviewModal: React.FC<AoH3BattleOverviewModalProps> = ({
-  battle,
-  siege,
-  territory,
-  playerNationId,
-  nations,
-  tick = 0,
-  gameMode,
-  onClose,
-  onApplyTacticalOrder,
-}) => {
+export const AoH3BattleOverviewModal: React.FC<AoH3BattleOverviewModalProps> = (props) => {
+  const { battle, siege, territory, playerNationId, nations, tick = 0, gameMode, onClose, onApplyTacticalOrder } = props;
   const dialogRef = useAccessibleDialog(Boolean(battle || siege), onClose);
+  const { activeProfile } = useModProfiles();
   if (!battle && !siege) return null;
+  if (activeProfile.id === HOI4_HYBRID_PROFILE_ID) {
+    return <Hoi4BattleOverviewView {...props} dialogRef={dialogRef} />;
+  }
 
   const attackerId = battle ? battle.attackerId : siege!.attackerId;
   const defenderId = battle ? battle.defenderId : siege!.defenderId;
