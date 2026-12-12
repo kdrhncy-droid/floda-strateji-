@@ -236,7 +236,9 @@ class SoundEngine {
     else if (unique.has('SIEGE_FALL')) chosen = 'SIEGE_FALL';
     else if (unique.has('WAR_HORN') && speed <= 4) chosen = 'WAR_HORN';
     else if (unique.has('TREATY')) chosen = 'TREATY';
-    else if (unique.has('COMBAT_CLASH') && speed <= 4) chosen = 'COMBAT_CLASH';
+    // At 3x–5x speed many rounds can resolve in a short time, so visual
+    // feedback is enough and routine combat audio stays quiet.
+    else if (unique.has('COMBAT_CLASH') && speed <= 2) chosen = 'COMBAT_CLASH';
     else if (unique.has('TAX_COIN') && speed <= 3) chosen = 'TAX_COIN';
     else if (unique.has('BUILD') && speed <= 2) chosen = 'BUILD';
     else if (unique.has('RECRUIT')) chosen = 'RECRUIT';
@@ -420,47 +422,30 @@ class SoundEngine {
   }
 
   /**
-   * Crisp muted steel clash + distant cannon thump for active field battle rounds (1.4s cooldown).
+   * Soft, distant battle pulse for active field battle rounds (4s cooldown).
+   * Routine combat audio is intentionally sparse for large mobile wars.
    */
   public playBattleClash() {
-    if (!this.enabled || !this.canPlayCue('combatClash', 1400)) return;
-    this.vibrate(10);
+    if (!this.enabled || !this.canPlayCue('combatClash', 4000)) return;
     this.init();
     if (!this.ctx) return;
-    if (this.playSample('battleClash', 0.62, 1.0)) return;
+    if (this.playSample('battleClash', 0.34, 1.0)) return;
 
     const now = this.ctx.currentTime;
-    // Distant muffled cannon / impact thud
+    // One low, distant pulse instead of a layered clash + cannon + ring.
     const lowFilter = this.createWarmFilter(280);
     const thudOsc = this.ctx.createOscillator();
     const thudGain = this.ctx.createGain();
     thudOsc.type = 'sine';
     thudOsc.frequency.setValueAtTime(112, now);
     thudOsc.frequency.exponentialRampToValueAtTime(52, now + 0.14);
-    thudGain.gain.setValueAtTime(0.055, now);
+    thudGain.gain.setValueAtTime(0.032, now);
     thudGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.16);
     thudOsc.connect(thudGain);
     thudGain.connect(lowFilter || this.ctx.destination);
     thudOsc.start(now);
     thudOsc.stop(now + 0.17);
 
-    // Subtle damped blade ring (lowpass filtered so never harsh)
-    const ringFilter = this.createWarmFilter(1250);
-    [520, 785].forEach((freq, i) => {
-      if (!this.ctx) return;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, now + i * 0.028);
-      osc.frequency.exponentialRampToValueAtTime(freq * 0.88, now + 0.14 + i * 0.028);
-      gain.gain.setValueAtTime(0.001, now + i * 0.028);
-      gain.gain.linearRampToValueAtTime(0.026, now + i * 0.028 + 0.008);
-      gain.gain.exponentialRampToValueAtTime(0.0008, now + i * 0.028 + 0.14);
-      osc.connect(gain);
-      gain.connect(ringFilter || this.ctx.destination);
-      osc.start(now + i * 0.028);
-      osc.stop(now + i * 0.028 + 0.15);
-    });
   }
 
   /**

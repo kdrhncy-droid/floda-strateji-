@@ -21,6 +21,10 @@ export function loadGameSettings(): GameSettings {
       masterVolume: clampPct(parsed.masterVolume, DEFAULT_GAME_SETTINGS.masterVolume),
       musicVolume: clampPct(parsed.musicVolume, DEFAULT_GAME_SETTINGS.musicVolume),
       sfxVolume: clampPct(parsed.sfxVolume, DEFAULT_GAME_SETTINGS.sfxVolume),
+      soundEnabled:
+        typeof parsed.soundEnabled === 'boolean'
+          ? parsed.soundEnabled
+          : DEFAULT_GAME_SETTINGS.soundEnabled,
       dynamicWarMusic:
         typeof parsed.dynamicWarMusic === 'boolean'
           ? parsed.dynamicWarMusic

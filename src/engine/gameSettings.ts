@@ -239,6 +239,7 @@ export interface GameSettings {
   masterVolume: number;
   musicVolume: number;
   sfxVolume: number;
+  soundEnabled: boolean;
   dynamicWarMusic: boolean;
   capitulationThresholdPct: CapitulationThresholdOption;
   realismMode?: GameplayRealismMode;
@@ -266,6 +267,7 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   masterVolume: 85,
   musicVolume: 65,
   sfxVolume: 80,
+  soundEnabled: true,
   dynamicWarMusic: true,
   capitulationThresholdPct: 75,
   realismMode: 'CLASSIC',

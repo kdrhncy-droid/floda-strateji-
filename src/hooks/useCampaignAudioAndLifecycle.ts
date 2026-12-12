@@ -78,7 +78,8 @@ export function useCampaignAudioAndLifecycle({
 
   useEffect(() => {
     sound.setVolumes(settings.masterVolume, settings.sfxVolume);
-  }, [settings.masterVolume, settings.sfxVolume]);
+    sound.enabled = settings.soundEnabled;
+  }, [settings.masterVolume, settings.sfxVolume, settings.soundEnabled]);
 
   useEffect(() => {
     music.setVolumes(settings.masterVolume, settings.musicVolume);

@@ -60,6 +60,8 @@ import {
   generateWorldSeed,
 } from '../storeTypes';
 
+const initialSettings = loadGameSettings();
+
 const initialBundle = initializeWorld2026('EMPIRES_1440');
 seedWorldBundleCache('EMPIRES_1440', initialBundle);
 const initialNavalFleets = generateStartingNavalFleets(
@@ -419,8 +421,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
   activeSupplyOverflowAlert: null,
   activeEnemyWarJustificationAlert: null,
   moveRatio: 1,
-  soundEnabled: true,
-  settings: loadGameSettings(),
+  soundEnabled: initialSettings.soundEnabled,
+  settings: initialSettings,
   toastMessage: null,
   activeBattleOverviewTerritoryId: null,
   activeWarModalId: null,
@@ -573,13 +575,21 @@ export const createCampaignAndTickSlice: GameStoreSlice<
     set((s) => {
       const next = !s.soundEnabled;
       sound.enabled = next;
-      return { soundEnabled: next };
+      const nextSettings = { ...s.settings, soundEnabled: next };
+      saveGameSettings(nextSettings);
+      return { soundEnabled: next, settings: nextSettings };
     }),
   updateSettings: (partial) =>
     set((s) => {
       const next = { ...s.settings, ...partial };
+      if (partial.soundEnabled !== undefined) sound.enabled = partial.soundEnabled;
       saveGameSettings(next);
-      return { settings: next };
+      return {
+        settings: next,
+        ...(partial.soundEnabled !== undefined
+          ? { soundEnabled: partial.soundEnabled }
+          : {}),
+      };
     }),
   showToast: (toastMessage) => set({ toastMessage }),
   setShowNewsDrawer: (showNewsDrawer) =>
