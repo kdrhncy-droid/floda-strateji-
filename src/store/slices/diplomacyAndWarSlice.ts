@@ -761,6 +761,10 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       aiAggressiveness: s.settings.aiAggressiveness,
     });
     playDomainSoundCue(patch.soundCue);
+    const playerWasAttacked = patch.warAnnouncement?.isPlayerDefender === true;
+    if (playerWasAttacked) {
+      sound.playTickCues(['WAR_DRUM'], s.speed);
+    }
 
     const nextTerritories = patch.territories || s.territories;
     const outcome = evaluateCampaignOutcome(
@@ -793,6 +797,7 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       ...(patch.newsEvents ? { newsEvents: patch.newsEvents } : {}),
       ...(filteredEnvoys.length !== s.diplomaticEnvoys.length ? { diplomaticEnvoys: filteredEnvoys } : {}),
       ...(patch.warAnnouncement ? { activeWarAnnouncement: patch.warAnnouncement } : {}),
+      ...(playerWasAttacked ? { speed: 0 as SpeedLevel } : {}),
       ...(summary ? { peaceConquestSummary: summary } : {}),
       ...(patch.postPeaceAssimilationPrompt ? { postPeaceAssimilationPrompt: patch.postPeaceAssimilationPrompt } : {}),
       ...(patch.toast ? { toastMessage: patch.toast } : {}),

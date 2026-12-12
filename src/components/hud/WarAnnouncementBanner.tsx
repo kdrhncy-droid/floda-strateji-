@@ -38,7 +38,7 @@ export const WarAnnouncementBanner: React.FC<WarAnnouncementBannerProps> = ({
   return (
     <div
       data-testid="war-announcement-banner"
-      className="pointer-events-none fixed top-[5.8rem] sm:top-[5.35rem] left-1/2 -translate-x-1/2 z-[45] px-3 w-full max-w-xl flex justify-center landscape:top-[5.5rem]"
+      className="hud-notification-center pointer-events-none fixed top-[5.8rem] sm:top-[5.35rem] left-1/2 -translate-x-1/2 z-[45] px-3 w-full max-w-xl flex justify-center landscape:top-[5.5rem]"
     >
       <div
         role="status"
@@ -53,7 +53,7 @@ export const WarAnnouncementBanner: React.FC<WarAnnouncementBannerProps> = ({
             onDismiss();
           }}
           aria-label="Savaş duyurusunu kapat"
-          className="absolute top-1.5 right-1.5 w-6 h-6 rounded-md bg-black/40 hover:bg-black/70 text-[#b8a990] hover:text-white flex items-center justify-center cursor-pointer"
+          className="safe-area-close-button absolute top-1.5 right-1.5 w-6 h-6 rounded-md bg-black/40 hover:bg-black/70 text-[#b8a990] hover:text-white flex items-center justify-center cursor-pointer"
         >
           <X className="w-3.5 h-3.5" />
         </button>
@@ -88,6 +88,14 @@ export const WarAnnouncementBanner: React.FC<WarAnnouncementBannerProps> = ({
           <strong className="text-[#e0b86e]">{attackerName}</strong> ile{' '}
           <strong className="text-rose-200">{defenderName}</strong> arasında resmi savaş başladı!
         </div>
+        {announcement.alliesJoinedNames && announcement.alliesJoinedNames.length > 0 && (
+          <div
+            data-testid="war-announcement-allies"
+            className="text-[10.5px] sm:text-xs font-semibold text-sky-200/90 leading-snug"
+          >
+            Müttefikler savaşa katıldı: {announcement.alliesJoinedNames.join(', ')}
+          </div>
+        )}
         {announcement.casusBelliTitle && (
           <div className="text-[10.5px] font-semibold text-[#e0b86e]/90 leading-snug">
             Gerekçe: {announcement.casusBelliTitle}

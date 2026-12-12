@@ -54,6 +54,10 @@ export function runDailyWarsSupplyAndEventsPhase(ctx: TickContext): void {
       }
       if (coalitionRes.warAnnouncement) {
         ctx.warAnnouncements.push(coalitionRes.warAnnouncement);
+        if (coalitionRes.warAnnouncement.isPlayerDefender) {
+          ctx.sounds.push('WAR_DRUM');
+          ctx.shouldPause = true;
+        }
       }
     }
   }

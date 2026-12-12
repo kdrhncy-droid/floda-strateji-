@@ -146,6 +146,35 @@
   padding-top: env(safe-area-inset-top, 0px);
 }
 
+/* iPhone çentiği/Dynamic Island için kritik bildirimlerin ortak ankrajı. */
+.hud-notification-center {
+  position: fixed !important;
+  top: max(0.5rem, calc(env(safe-area-inset-top, 0px) + 0.5rem)) !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  transform: translateX(-50%) !important;
+  width: min(420px, calc(100vw - 1rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))) !important;
+  max-height: calc(100dvh - 1rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+  z-index: 70 !important;
+}
+
+/* Aynı olay ikinci bir bayrak şeridinde tekrarlanmaz; ayrıntılar Parchment Hub'dadır. */
+.hud-country-notification-stack {
+  display: none !important;
+}
+
+/* Modal/drawer içerikleri çentiğin altına taşmasın. */
+.aoh3-menu-panel,
+[role='dialog'] {
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 1rem);
+}
+
+.safe-area-close-button {
+  top: max(0.5rem, env(safe-area-inset-top, 0px)) !important;
+  right: max(0.5rem, env(safe-area-inset-right, 0px)) !important;
+}
+
 @media (display-mode: standalone) {
   .hud-header,
   .title-menu-header {

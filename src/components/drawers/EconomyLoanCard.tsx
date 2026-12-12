@@ -3,6 +3,7 @@ import type { Nation } from '../../types/game';
 import {
   annualizeIncome,
   computeLoanOffer,
+  getFinancialInstitutionProgress,
   getCreditScoreLabel,
   getDailyInstallmentTotal,
   getTotalOutstanding,
@@ -37,6 +38,7 @@ export const EconomyLoanCard: React.FC<EconomyLoanCardProps> = ({
   const annualIncome = annualizeIncome(dailyGrossIncome);
   if (!onTakeLoan) return null;
   const offer = computeLoanOffer(nation, annualIncome);
+  const institutions = getFinancialInstitutionProgress(nation);
   const presets = [250, 500, 1000];
   const chosenAmount = offer.eligible
     ? Math.min(requested ?? Math.min(500, offer.available), offer.available)
@@ -95,6 +97,18 @@ export const EconomyLoanCard: React.FC<EconomyLoanCardProps> = ({
         <span className="font-mono-num text-[10px] text-[#b9ab93] shrink-0">
           %{offer.annualRatePct} Faiz
         </span>
+      </div>
+
+      <div
+        data-testid="economy-loan-institution"
+        className="rounded-lg border border-sky-400/20 bg-sky-950/20 px-2 py-1.5 text-[9.5px] leading-snug text-sky-100/85"
+        title="Medeniyet Mirası kademeleri ve Teknoloji Avantajı puanları finansal kurumları geliştirir."
+      >
+        <span className="font-bold text-sky-200">{institutions.label}</span>
+        <span className="ml-1.5">Kademe {institutions.tier}/3 · Limit çarpanı ×{offer.limitMultiplier.toFixed(2)}</span>
+        {institutions.tier === 0 && (
+          <span className="block text-[#b9ab93]">2 toplam Miras/Avantaj kademesinde Finansal Kurumlar açılır.</span>
+        )}
       </div>
 
       {/* Scannable KPI strip */}

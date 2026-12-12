@@ -232,7 +232,6 @@ export function runNavalTickPhase(ctx: TickContext): void {
       if (fA.ownerId === playerNationId || fB.ownerId === playerNationId) {
         const enemyId = fA.ownerId === playerNationId ? fB.ownerId : fA.ownerId;
         const enemyName = ctx.nextNations[enemyId]?.name || enemyId;
-        ctx.sounds.push('COMBAT_CLASH');
         ctx.toasts.push(
           `Deniz Muharebesi Başladı (${seaZoneName}): Donanmamız ${enemyName} savaş filosuyla çatışmaya girdi!`
         );

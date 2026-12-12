@@ -6,7 +6,8 @@ export function playEmpireSoundCue(cue?: EmpireSoundCue): void {
   if (cue === 'build') sound.playBuild();
   else if (cue === 'treaty') sound.playTreaty();
   else if (cue === 'recruit') sound.playRecruit();
-  else if (cue === 'warHorn') sound.playWarHorn();
+  // War declarations use one restrained cue for both player and AI actions.
+  else if (cue === 'warHorn') sound.playWarDrum();
   else if (cue === 'warDrum') sound.playWarDrum();
   else if (cue === 'march') sound.playMarch();
   else if (cue === 'click') sound.playClick();

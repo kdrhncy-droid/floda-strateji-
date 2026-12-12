@@ -318,7 +318,7 @@ export function runDailyDiplomacyAndAiTurnsPhase(ctx: TickContext): void {
         if (!dup) {
           merged.push(just);
           addedAny = true;
-          ctx.sounds.push('WAR_HORN');
+          ctx.sounds.push('WAR_DRUM');
           if (ctx.humanNationIdSet.has(just.targetNationId)) {
             const attNat = ctx.nextNations[just.attackerId];
             if (attNat && just.targetNationId === playerNationId) {

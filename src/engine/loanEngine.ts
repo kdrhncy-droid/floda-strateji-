@@ -1,5 +1,7 @@
 import type { Nation } from '../types/game';
 import type { NationLoan } from '../types/economy';
+import { computeCivilizationLegacyModifiers } from './civilizationLegacyEngine';
+import { computeTechAdvantageModifiers } from './researchAndAdvantagesEngine';
 
 /**
  * v1.7.18 — Devlet kredisi (borç) motoru.
@@ -46,6 +48,10 @@ export interface LoanOffer {
   eligible: boolean;
   /** Verilemiyorsa gerekçe */
   reason: 'OK' | 'LOW_CREDIT' | 'LIMIT_REACHED' | 'NO_INCOME';
+  /** Miras/teknolojiyle açılan finansal kurum kademesi (0-3). */
+  financialInstitutionTier: number;
+  /** Gelire uygulanan toplam kredi çarpanı. */
+  limitMultiplier: number;
 }
 
 /** Ülkenin mevcut toplam borcu. */
@@ -78,13 +84,40 @@ export function computeAnnualRatePct(creditScore: number, inflationPct = 0): num
 }
 
 /** Yıllık gelire ve kredi notuna göre toplam borç tavanı. */
-export function computeCreditLimit(annualIncome: number, creditScore: number): number {
+export function computeCreditLimit(
+  annualIncome: number,
+  creditScore: number,
+  developmentBonus = 0
+): number {
   const income = Math.max(0, annualIncome);
   if (income <= 0) return 0;
   const score = clamp(creditScore, 0, 100);
   // Not 100 → 1,10 × yıllık gelir, not 0 → 0,33 × yıllık gelir
-  const multiplier = 0.33 + (score / 100) * 0.77;
+  const multiplier = 0.33 + (score / 100) * 0.77 + Math.max(0, developmentBonus);
   return Math.round(clamp(income * multiplier, 0, LOAN_MAX_PRINCIPAL));
+}
+
+/** Finansal kurumlar mevcut Miras/Avantaj ağacından açılır; yeni bir puan türü yoktur. */
+export function getFinancialInstitutionProgress(
+  nation: Pick<Nation, 'civilizationLegacies' | 'techAdvantages'> | null | undefined
+): { tier: number; limitBonus: number; rateDiscount: number; label: string } {
+  const legacy = computeCivilizationLegacyModifiers(nation);
+  const tech = computeTechAdvantageModifiers(nation);
+  const total = Math.max(0, Math.floor(legacy.totalUnlockedTiers + tech.totalSpentTiers));
+  const tier = total >= 12 ? 3 : total >= 6 ? 2 : total >= 2 ? 1 : 0;
+  return {
+    tier,
+    limitBonus: tier === 0 ? 0 : tier === 1 ? 0.08 : tier === 2 ? 0.16 : 0.24,
+    rateDiscount: tier === 0 ? 0 : tier === 1 ? 0.5 : tier === 2 ? 1.1 : 1.8,
+    label:
+      tier === 3
+        ? 'Tahvil Piyasası'
+        : tier === 2
+          ? 'Devlet Bankası'
+          : tier === 1
+            ? 'Finansal Kurumlar'
+            : 'Kayıt dışı kredi düzeni',
+  };
 }
 
 /**
@@ -93,7 +126,7 @@ export function computeCreditLimit(annualIncome: number, creditScore: number): n
  * @param annualIncome yıllık net hazine geliri (altın/yıl)
  */
 export function computeLoanOffer(
-  nation: Pick<Nation, 'loans' | 'creditScore' | 'inflation'>,
+  nation: Pick<Nation, 'loans' | 'creditScore' | 'inflation' | 'civilizationLegacies' | 'techAdvantages'>,
   annualIncome: number
 ): LoanOffer {
   const creditScore = clamp(
@@ -102,10 +135,13 @@ export function computeLoanOffer(
     100
   );
   const inflation = Math.max(0, nation.inflation ?? 0);
-  const creditLimit = computeCreditLimit(annualIncome, creditScore);
+  const institutions = getFinancialInstitutionProgress(nation);
+  const creditLimit = computeCreditLimit(annualIncome, creditScore, institutions.limitBonus);
   const outstandingTotal = getTotalOutstanding(nation);
   const available = Math.max(0, creditLimit - outstandingTotal);
-  const annualRatePct = computeAnnualRatePct(creditScore, inflation);
+  const annualRatePct = round2(
+    Math.max(3.5, computeAnnualRatePct(creditScore, inflation) - institutions.rateDiscount)
+  );
   const dailyRatePct = round4(annualRatePct / 365);
   const termDays = LOAN_DEFAULT_TERM_DAYS;
 
@@ -134,6 +170,8 @@ export function computeLoanOffer(
     totalRepayment: reason === 'OK' ? totalRepayment : 0,
     eligible: reason === 'OK',
     reason,
+    financialInstitutionTier: institutions.tier,
+    limitMultiplier: Number((0.33 + (creditScore / 100) * 0.77 + institutions.limitBonus).toFixed(2)),
   };
 }
 

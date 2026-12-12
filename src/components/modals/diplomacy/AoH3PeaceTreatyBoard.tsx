@@ -331,6 +331,18 @@ export const AoH3PeaceTreatyBoard: React.FC<AoH3PeaceTreatyBoardProps> = ({
             Savaş Dengesi %{scorePct} · Seçili {selectedProvinceCount} vilayet
           </span>
         </div>
+        {triggersCoalition && (
+          <div
+            data-testid="peace-coalition-warning"
+            role="alert"
+            className="flex items-start gap-1.5 rounded-lg border border-rose-500/55 bg-rose-950/45 px-2 py-1.5 text-[10px] leading-tight text-rose-100"
+          >
+            <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-rose-300" />
+            <span>
+              <strong>Koalisyon uyarısı:</strong> Bu barış şartları Agresif Genişlemeyi %100 eşiğine getiriyor veya üzerinde tutuyor. Anlaşma kabul edilirse yeni devletler size savaş açabilir.
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Talepler */}

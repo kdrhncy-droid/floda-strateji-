@@ -234,11 +234,9 @@ class SoundEngine {
     if (unique.has('VICTORY')) chosen = 'VICTORY';
     else if (unique.has('DEFEAT')) chosen = 'DEFEAT';
     else if (unique.has('SIEGE_FALL')) chosen = 'SIEGE_FALL';
-    else if (unique.has('WAR_HORN') && speed <= 4) chosen = 'WAR_HORN';
     else if (unique.has('TREATY')) chosen = 'TREATY';
     // At 3x–5x speed many rounds can resolve in a short time, so visual
     // feedback is enough and routine combat audio stays quiet.
-    else if (unique.has('COMBAT_CLASH') && speed <= 2) chosen = 'COMBAT_CLASH';
     else if (unique.has('TAX_COIN') && speed <= 3) chosen = 'TAX_COIN';
     else if (unique.has('BUILD') && speed <= 2) chosen = 'BUILD';
     else if (unique.has('RECRUIT')) chosen = 'RECRUIT';
@@ -252,9 +250,7 @@ class SoundEngine {
     if (chosen === 'VICTORY') this.playVictory();
     else if (chosen === 'DEFEAT') this.playDefeat();
     else if (chosen === 'SIEGE_FALL') this.playSiegeFall();
-    else if (chosen === 'WAR_HORN') this.playWarHorn();
     else if (chosen === 'TREATY') this.playTreaty();
-    else if (chosen === 'COMBAT_CLASH') this.playBattleClash();
     else if (chosen === 'TAX_COIN') this.playCoin();
     else if (chosen === 'BUILD') this.playBuildSoftTick();
     else if (chosen === 'RECRUIT') this.playRecruit();

@@ -313,7 +313,9 @@ function commitTickOutputToStore(
         }
       : {}),
     ...(!s.isSpectatorMode && out.warAnnouncements && out.warAnnouncements.length > 0 ? { activeWarAnnouncement: out.warAnnouncements[0] } : {}),
-    ...((!s.isSpectatorMode && out.shouldPause) || outcome ? { speed: 0 as SpeedLevel } : {}),
+    ...((!s.isSpectatorMode && (out.shouldPause || out.warAnnouncements?.some((announcement) => announcement.isPlayerDefender))) || outcome
+      ? { speed: 0 as SpeedLevel }
+      : {}),
     ...(outcome ? { campaignOutcome: outcome, screenState: 'VICTORY_SUMMARY' as GameScreenState } : {}),
     ...(!s.isSpectatorMode && out.triggeredTacticalBattle ? { activeTacticalBattle: out.triggeredTacticalBattle } : {}),
     ...(!s.isSpectatorMode && out.triggeredCrisis ? { activeCrisis: out.triggeredCrisis } : {}),

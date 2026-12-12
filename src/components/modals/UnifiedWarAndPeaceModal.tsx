@@ -758,7 +758,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs [@media(max-height:540px)_and_(orientation:landscape)]:flex-nowrap [@media(max-height:540px)_and_(orientation:landscape)]:overflow-x-auto [@media(max-height:540px)_and_(orientation:landscape)]:text-[10.5px] [@media(max-height:540px)_and_(orientation:landscape)]:whitespace-nowrap">
             <span className="font-bold text-[#e0b86e] inline-flex items-center gap-1.5 shrink-0">
               <AoH3GlyphSvg name="shield" className="w-3.5 h-3.5 shrink-0" />
-              <span>
+              <span data-testid="peace-our-casualties">
                 Bizim Cephe: {formatTroopsShort(ourTotalArmy)} Asker · Kayıp:{" "}
                 {formatTroopsShort(ourCasualties)}
               </span>
@@ -781,7 +781,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
             </span>
             <span className="font-bold text-rose-300 inline-flex items-center gap-1.5 shrink-0">
               <AoH3GlyphSvg name="sword" className="w-3.5 h-3.5 shrink-0" />
-              <span>
+              <span data-testid="peace-enemy-casualties">
                 Karşı Cephe: {formatTroopsShort(enemyTotalArmy)} Asker · Kayıp:{" "}
                 {formatTroopsShort(enemyCasualties)}
               </span>

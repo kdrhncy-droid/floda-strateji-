@@ -179,7 +179,7 @@ export const WorldEventToastStack: React.FC<WorldEventToastStackProps> = ({
     <div
       data-testid="world-event-toast-stack"
       aria-live="polite"
-      className="hud-world-toast-stack relative pointer-events-none flex flex-col items-end gap-1.5 w-[176px] sm:w-[228px]"
+      className="hud-world-toast-stack hud-notification-center relative pointer-events-none flex flex-col items-end gap-1.5 w-[176px] sm:w-[228px]"
     >
       {/* Annual Newspaper Badge Above Minimap (accumulates unread editions, expires after ~2.5 months if unopened) */}
       {unreadNewspaperCount > 0 && onOpenAnnualNewspaper && (

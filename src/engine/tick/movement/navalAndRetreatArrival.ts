@@ -401,7 +401,6 @@ export function applyCoastalBlockadeLandingDevastation(
   });
 
   if (mv.ownerId === playerNationId) {
-    ctx.sounds.push('WAR_HORN');
     ctx.navalBlockadeDisasterAlert = {
       id: `blk_${nextTick}_${Math.random().toString(36).slice(2, 6)}`,
       territoryId: target.id,
@@ -425,7 +424,6 @@ export function applyCoastalBlockadeLandingDevastation(
       'WAR'
     );
   } else if (blockadingFleet.ownerId === playerNationId) {
-    ctx.sounds.push('COMBAT_CLASH');
     ctx.toasts.push(
       `Abluka İmhası (${target.name}): Donanmamız (${blockadingFleet.name}) kıyıya çıkmaya çalışan ${landerName} ordusunun %${dev.lossPct}'ini (${dev.troopsLost.toLocaleString('tr-TR')} asker) yok etti!`
     );

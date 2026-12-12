@@ -180,7 +180,6 @@ function resolveAttackerVictory(
     });
 
     if (btl.attackerId === playerNationId) {
-      ctx.sounds.push('COMBAT_CLASH');
       ctx.toasts.push(
         `${target.name} savunması kırıldı! Kuşatma başladı (${Math.round(breachMomentum)}/100).`
       );
@@ -402,7 +401,7 @@ function resolveDefenderVictory(
 export function runOnMapBattlesPhase(ctx: TickContext): void {
   if (ctx.nextBattles.length === 0) return;
 
-  const { input, isSubDayMode, nextTick, playerNationId } = ctx;
+  const { input, isSubDayMode, nextTick } = ctx;
   const ongoingBattles: ActiveBattle[] = [];
   const roundsToSimulate = isSubDayMode ? 1 : 4;
   const battleDefenderOwners = new Set<string>();
@@ -547,9 +546,6 @@ export function runOnMapBattlesPhase(ctx: TickContext): void {
         defenderTuranPowerBonus: sim.defTuranPowerBonus,
         round: sim.round,
       });
-      if (btl.attackerId === playerNationId || btl.defenderId === playerNationId) {
-        ctx.sounds.push('COMBAT_CLASH');
-      }
       continue;
     }
 
