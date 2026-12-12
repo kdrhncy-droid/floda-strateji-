@@ -24,3 +24,7 @@ Yeni kaynak dönüştürme, zorunlu bakım vergisi veya sınırsız bir Altın g
 ## Bilinen kapsam sınırı
 
 Tam test paketi çalıştırılmadı. Vite bundle-size uyarısı bu değişikliklerden kaynaklandığı kanıtlanmış yeni bir hata değildir; build başarılı olsa da büyük chunk’ların boyutu ayrı performans çalışmasında ele alınabilir.
+
+## GitHub
+
+1.9.4 kod değişiklikleri `origin/main` dalına `dae526a` commit’iyle gönderildi. Bu doğrulama kaydı da aynı sürüm notlarına aittir.
