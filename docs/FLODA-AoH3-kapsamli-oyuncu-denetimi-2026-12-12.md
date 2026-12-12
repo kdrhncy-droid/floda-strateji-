@@ -2,7 +2,7 @@
 
 **Tarih:** 12 Aralık 2026  
 **İncelenen FLODA sürümü:** 1.9.0  
-**Son kod commit’i:** `669fa0c`  
+**Son kod commit’i:** `aaa9849`
 **Hedef platform:** Android ve iPhone  
 **Hazırlayan:** Manus AI
 
@@ -345,6 +345,31 @@ Yeni senaryo eklemek için gereken minimum paket:
 FLODA’da yeni mekanik ekleme ihtiyacı var, fakat şu an en yüksek getiriyi yeni bir kaynak veya birlik türü değil, mevcut kararların neden-sonuç bilgisini tek kartta toplamak sağlar. Yeni senaryo altyapısı hazırdır ve en az bir yeni tarih eklemek mantıklıdır. Gerçekçi AI modu temel olarak iyi bir yöne ilerlemiştir; performansı uzun simülasyonlarla ölçülmeli ve karar gerekçeleri oyuncuya gösterilmelidir.
 
 Davetiye için en mantıklı çözüm, olay tetiklendiğinde varsayılan olarak sessiz açılan ve oyuncunun **Sesli oku** düğmesiyle başlattığı, duraklatma/durdurma/ileri-geri/atlama kontrollerine sahip geçici anlatım katmanıdır. YouTube’daki Kağan Çapar kaydı için yazılı kullanım izni alınmadan dosya oyuna eklenmemelidir.
+
+## 12 Aralık 2026 son uygulama durumu
+
+Son uygulama paketi `aaa9849` commit’iyle GitHub `main` dalına gönderildi. Paket, önceki savaş ve barış konferansı düzeltmelerini de içerir.
+
+### Tamamlanan düzeltmeler
+
+- Rutin kara, deniz ve abluka çatışma sesleri kaldırıldı. Oyuncu ve AI savaş ilanları tek, düşük ve seyrek ortak bildirim cue’suna bağlandı.
+- Savaş ilanı bildirimi müttefikleri gösteriyor. Oyuncu savunma tarafındaysa oyun duruyor ve görsel bildiri açılıyor.
+- Barış konferansında iki tarafın mevcut asker ve kayıpları görünür. Anlaşma agresif genişlemeyi koalisyon eşiğine taşıyorsa açık uyarı gösteriliyor.
+- iPhone çentiği ve Dynamic Island için safe-area değişkenleri sabit HUD bildirimlerine, modal yüksekliklerine ve savaş bildirimi kapatma düğmesine uygulandı. `index.html` içinde `viewport-fit=cover` korunuyor.
+- Dünya olayları ve doğrudan toast bildirimleri ortak sabit merkezde gösteriliyor. Aynı olayın üst-sol bayrak şeridinde ikinci kez görünmesi kapatıldı. Parchment Hub ayrıntılı bildirim kutusu olarak kaldı.
+- Medeniyet Mirası ve Teknoloji Avantajı kademeleri kredi sistemine bağlandı. Finansal Kurumlar, Devlet Bankası ve Tahvil Piyasası kademeleri kredi limitini artırıyor ve faizi düşürüyor. Kredi kartı bu ilerlemeyi ve kilit durumunu gösteriyor. AI aynı kredi motorunu kullanıyor.
+
+### Doğrulama kaydı
+
+`npm run lint`, mimari bağımlılık kontrolü ve `npm run build` başarılıdır. `aaa9849` sonrasında tam test paketi 801/802 geçti. Tek hata geç oyun 5× dünya savaşı performans eşiğidir: ölçülen ortalama 199,2 ms, hedef 120 ms altıdır. Test dosyası `src/engine/aiAndStress.test.ts` içindedir ve ses, kredi veya safe-area akışını doğrudan test etmez.
+
+### Açık teknik işler
+
+- Geç oyun 5× dünya savaşı performans testindeki 120 ms eşiğini karşılamak veya eşik gerekçesini yeniden değerlendirmek.
+- Eski `COMBAT_CLASH` ve `WAR_HORN` beklentilerini ses testlerinden temizlemek veya yeni sessiz davranışa göre güncellemek.
+- Kredi kademeleri için ayrı motor ve UI regresyon testleri eklemek.
+- Gerçek iPhone ve Android cihazlarında portre/yatay safe-area ve FPS ölçümü yapmak.
+- `792_IST` tekrar eden React key uyarısını, boş görsel `src` uyarısını ve testlerdeki `act()` uyarılarını temizlemek.
 
 ## Referanslar
 
