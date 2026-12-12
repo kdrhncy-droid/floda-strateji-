@@ -152,9 +152,11 @@ export const NewGameMapSetupOverlay: React.FC<NewGameMapSetupOverlayProps> = ({
       .slice(0, 48);
   }, [nations, nationStatsMap, searchQuery]);
 
-  const focusAndSelectNation = (nationId: string) => {
+  const selectNationFromExplicitShortcut = (nationId: string) => {
     sound.playSelectTerritory();
     onSelectNation(nationId);
+    // Harita tıklaması bu kısayol işleyicisini kullanmaz; yalnızca bayrak,
+    // arama ve rastgele seçim gibi açık seçimlerde başkente uçulur.
     const nat = nations[nationId];
     const capTerr =
       (nat?.capitalTerritoryId ? territories[nat.capitalTerritoryId] : null) ||
@@ -169,7 +171,7 @@ export const NewGameMapSetupOverlay: React.FC<NewGameMapSetupOverlayProps> = ({
       (n) => !n.isEliminated && (nationStatsMap[n.id]?.provinces || 0) > 0
     );
     if (playable.length === 0) return;
-    focusAndSelectNation(playable[Math.floor(Math.random() * playable.length)].id);
+    selectNationFromExplicitShortcut(playable[Math.floor(Math.random() * playable.length)].id);
   };
 
   const cycleScenario = (delta: number) => {
@@ -330,7 +332,7 @@ export const NewGameMapSetupOverlay: React.FC<NewGameMapSetupOverlayProps> = ({
                     key={n.id}
                     type="button"
                     onClick={() => {
-                      focusAndSelectNation(n.id);
+                      selectNationFromExplicitShortcut(n.id);
                       setSearchOpen(false);
                     }}
                     className={`w-full px-2 py-1.5 rounded-lg border text-left flex items-center justify-between gap-2 cursor-pointer transition-colors ${
@@ -435,7 +437,7 @@ export const NewGameMapSetupOverlay: React.FC<NewGameMapSetupOverlayProps> = ({
                 title={cleanNationName(nation.name)}
                 aria-label={cleanNationName(nation.name)}
                 aria-pressed={isSel}
-                onClick={() => focusAndSelectNation(nation.id)}
+                onClick={() => selectNationFromExplicitShortcut(nation.id)}
                 className={`p-0.5 rounded-md border transition-all shrink-0 cursor-pointer ${
                   isSel
                     ? 'border-[#f3d182] bg-[#c89d54]/30 ring-1 ring-[#f3d182] scale-[1.06]'

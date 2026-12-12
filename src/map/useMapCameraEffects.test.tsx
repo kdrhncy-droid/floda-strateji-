@@ -64,3 +64,48 @@ test('map camera centers once, consumes signals once, and reprojects on resize',
   }
   assert.equal(disconnected, true);
 });
+
+test('spectator mode keeps the camera still when the observed nation changes', async () => {
+  const mount = document.createElement('div');
+  document.body.appendChild(mount);
+  const root = createRoot(mount);
+  const cameraRef: RefObject<HTMLDivElement | null> = { current: null };
+  const calls: unknown[][] = [];
+  const territories = { A: mkFaz3Territory('A'), B: mkFaz3Territory('B') };
+  const state = {
+    playerNationId: 'N',
+    centerOnNationChange: false,
+    nations: {
+      N: mkFaz3Nation('N', { capitalTerritoryId: 'A' }),
+      M: mkFaz3Nation('M', { capitalTerritoryId: 'B' }),
+    },
+  };
+  function Probe() {
+    useMapCameraEffects({
+      containerRef: cameraRef,
+      playerNationId: state.playerNationId,
+      nations: state.nations,
+      territories,
+      featureCount: 2,
+      focusCapitalSignal: 0,
+      focusCoordsSignal: null,
+      zoomCommand: null,
+      centerOnNationChange: state.centerOnNationChange,
+      centerOnTerritory: (id, scale) => calls.push(['territory', id, scale]),
+      centerOnCoords: () => undefined,
+      reprojectOnResize: () => undefined,
+      zoomBy: () => undefined,
+    });
+    return null;
+  }
+  try {
+    await act(async () => root.render(<Probe />));
+    assert.deepEqual(calls, [], 'observer start must not snap the camera');
+    state.playerNationId = 'M';
+    await act(async () => root.render(<Probe />));
+    assert.deepEqual(calls, [], 'clicking another country must not move the map');
+  } finally {
+    await act(async () => root.unmount());
+    mount.remove();
+  }
+});

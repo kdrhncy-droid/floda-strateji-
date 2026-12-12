@@ -159,6 +159,89 @@ test('E2E UI Flow 1: TitleMenuModal renders "FLODA: Çağların Hükümdarı" br
     !titleView.container.textContent?.includes('Strateji Oyunu'),
     'Old generic "Strateji Oyunu" subtitle must be replaced'
   );
+  const modsBtn = titleView.container.querySelector<HTMLButtonElement>(
+    '[data-testid="menu-mods-btn"]'
+  );
+  assert.ok(modsBtn, 'Main menu should expose the mod library without adding another menu layer');
+  await act(async () => {
+    modsBtn.click();
+  });
+  assert.ok(
+    titleView.container.querySelector('[data-testid="mod-manager-view"]'),
+    'Mod library should open as a full-screen main-menu view'
+  );
+  assert.equal(
+    titleView.container.querySelector('[data-testid="mod-profile-card-original"]')?.getAttribute('data-active'),
+    'true',
+    'FLODA Original must be selected by default'
+  );
+  const modernProfileBtn = titleView.container.querySelector<HTMLButtonElement>(
+    '[data-testid="mod-activate-modern-command"]'
+  );
+  assert.ok(modernProfileBtn, 'The built-in modern UI profile should be selectable');
+  await act(async () => {
+    modernProfileBtn.click();
+  });
+  assert.equal(
+    titleView.container.querySelector('[data-testid="mod-profile-card-modern-command"]')?.getAttribute('data-active'),
+    'true',
+    'Selecting the modern UI profile should update the active badge'
+  );
+  const originalProfileBtn = titleView.container.querySelector<HTMLButtonElement>(
+    '[data-testid="mod-activate-original"]'
+  );
+  assert.ok(originalProfileBtn, 'The immutable original profile should remain selectable');
+  await act(async () => {
+    originalProfileBtn.click();
+  });
+  assert.equal(
+    titleView.container.querySelector('[data-testid="mod-profile-card-original"]')?.getAttribute('data-active'),
+    'true',
+    'Switching back must restore the original profile'
+  );
+  const { installUserModProfile } = await import('../data/modProfiles');
+  await act(async () => {
+    installUserModProfile({
+      schemaVersion: 1,
+      id: 'test-user-theme',
+      name: 'Oyuncu Teması',
+      version: '1.0.0',
+      description: 'Test için kişisel tema.',
+      palette: { accent: '#62BBD1', surface: '#102238', text: '#E8F5F8' },
+    });
+  });
+  const userProfileBtn = titleView.container.querySelector<HTMLButtonElement>(
+    '[data-testid="mod-activate-test-user-theme"]'
+  );
+  assert.ok(userProfileBtn, 'Imported user themes should appear in the mod library');
+  await act(async () => {
+    userProfileBtn.click();
+  });
+  assert.equal(
+    titleView.container.querySelector('[data-testid="mod-profile-card-test-user-theme"]')?.getAttribute('data-active'),
+    'true',
+    'User-created themes should be switchable'
+  );
+  const removeUserProfileBtn = titleView.container.querySelector<HTMLButtonElement>(
+    '[data-testid="mod-remove-test-user-theme"]'
+  );
+  assert.ok(removeUserProfileBtn, 'User-created themes should expose a remove action');
+  await act(async () => {
+    removeUserProfileBtn.click();
+  });
+  assert.equal(
+    titleView.container.querySelector('[data-testid="mod-profile-card-test-user-theme"]'),
+    null,
+    'Removing a user theme should delete it from the local catalog'
+  );
+  assert.equal(
+    titleView.container.querySelector('[data-testid="mod-profile-card-original"]')?.getAttribute('data-active'),
+    'true',
+    'Removing the active user theme must restore FLODA Original'
+  );
+  await act(async () => {
+    titleView.container.querySelector<HTMLButtonElement>('[data-testid="mod-manager-back-btn"]')?.click();
+  });
   const newGameBtn = titleView.container.querySelector<HTMLButtonElement>(
     '[data-testid="menu-new-game-btn"]'
   );
@@ -1484,7 +1567,7 @@ test('E2E UI Flow 8: ConstructionDrawer category switch syncs city list, hides 0
   await foreignProvinceView.unmount();
 });
 
-test('E2E UI Flow 9: TitleMenuModal (i) v1.9.0 button opens updated VersionAndRoadmapModal changelog and roadmap', async () => {
+test('E2E UI Flow 9: TitleMenuModal (i) v1.9.1 button opens updated VersionAndRoadmapModal changelog and roadmap', async () => {
   ensureHappyDomInstalled();
   const { useGameStore } = await import('../store/useGameStore');
   const { TitleMenuModal } = await import('../components/TitleMenuModal');
@@ -1495,7 +1578,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.9.0 button opens updated VersionAndRo
     '../engine/core/terrainAndRulerHelpers'
   );
 
-  assert.equal(APP_VERSION, '1.9.0');
+  assert.equal(APP_VERSION, '1.9.1');
   assert.equal(APP_CREATOR, 'Kadir');
   assert.ok(
     getNationRulerName('792', 'WW2_1934').includes('Atatürk'),
@@ -3315,6 +3398,7 @@ test('E2E UI Flow 19: New Game Step 3 Harita/Liste toggle with search highlighti
   };
 
   let pickedNationId = '792';
+  let focusedCoords: [number, number] | null = null;
   const menuView = await mountComponent(
     React.createElement(TitleMenuModal, {
       nations,
@@ -3327,6 +3411,9 @@ test('E2E UI Flow 19: New Game Step 3 Harita/Liste toggle with search highlighti
       onSelectMode: () => {},
       onSelectNation: (nId: string) => {
         pickedNationId = nId;
+      },
+      onFocusCoords: (coords: [number, number]) => {
+        focusedCoords = coords;
       },
       onStartNewGame: () => {},
       onLoadSavedGame: () => {},
@@ -3363,6 +3450,20 @@ test('E2E UI Flow 19: New Game Step 3 Harita/Liste toggle with search highlighti
   assert.ok(
     menuView.container.querySelector('[data-testid="new-game-interactive-map-selector"]'),
     'Clicking Harita must render the interactive world map selector'
+  );
+
+  const bizansFlag = Array.from(
+    menuView.container.querySelectorAll<HTMLButtonElement>('[data-testid="new-game-bottom-flag-bar"] button')
+  ).find((button) => button.getAttribute('title')?.includes('Bizans'));
+  assert.ok(bizansFlag, 'The bottom flag strip should expose the selected country shortcut');
+  await act(async () => {
+    bizansFlag.click();
+  });
+  assert.equal(pickedNationId, '300', 'The flag shortcut should select the chosen nation');
+  assert.deepEqual(
+    focusedCoords,
+    [28.9, 41.0],
+    'The flag shortcut should send the selected capital coordinates to the camera'
   );
 
   await menuView.unmount();

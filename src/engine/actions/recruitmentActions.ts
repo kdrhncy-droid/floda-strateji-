@@ -5,6 +5,7 @@ export {
   batchRecruitUnitsDomain,
   calculateRecruitGoldCost,
   calculateRecruitmentDurationDays,
+  getTreatyArmyCapViolation,
   recruitUnitDomain,
 } from './recruitment/unitRecruitmentActions';
 export type {

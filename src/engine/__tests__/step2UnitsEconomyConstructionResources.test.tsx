@@ -291,6 +291,16 @@ test('Step 2B: Military Recruit & Unit Tree strictly hide locked/unresearched un
   const compactButton = compact.querySelector('button') as HTMLButtonElement;
   assert.ok(compactButton && !compactButton.disabled);
   act(() => compactButton.click());
+  assert.equal(recruited.length, 0, 'selecting a regiment only opens its preview');
+  const preview = recruitView.queryByTestId('recruit-decision-preview');
+  assert.ok(preview, 'decision preview is rendered before recruitment');
+  assert.ok(preview.textContent?.includes('Hazine'));
+  assert.ok(preview.textContent?.includes('İnsan gücü'));
+  const confirmButton = preview.querySelector(
+    '[data-testid="recruit-decision-confirm"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(confirmButton && !confirmButton.disabled);
+  act(() => confirmButton?.click());
   assert.equal(recruited[0]?.[0], '792_IST');
   assert.equal(recruited[0]?.[1], 'infantry');
   assert.equal(recruited[0]?.[2], 1000);

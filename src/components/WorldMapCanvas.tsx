@@ -125,6 +125,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
   tick = 0,
   gameMode,
   focusCapitalSignal = 0,
+  centerOnNationChange = true,
   focusCoordsSignal = null,
   zoomCommand = null,
   showMinimap = true,
@@ -316,6 +317,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
   const { viewportRevision, setViewportRevision } = useMapCameraEffects({
     containerRef, playerNationId, nations, territories, featureCount: features.length,
     focusCapitalSignal, focusCoordsSignal, zoomCommand,
+    centerOnNationChange,
     centerOnTerritory, centerOnCoords, reprojectOnResize, zoomBy,
   });
 

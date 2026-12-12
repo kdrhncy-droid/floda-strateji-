@@ -101,6 +101,9 @@ export function CampaignBottomDock({
       selectedNavalFleet ||
       inspectedLandArmy
   );
+  // The province/army quick bar owns the bottom edge while open; lift the observer
+  // controls below the top HUD instead of stacking two panels on the same spot.
+  const spectatorBarRaised = isSpectatorMode && isBottomOccupied;
 
   return (
     <>
@@ -157,7 +160,12 @@ export function CampaignBottomDock({
       {isSpectatorMode ? (
         <div
           data-testid="spectator-bottom-bar"
-          className="fixed bottom-[max(0.5rem,env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-[45] max-w-[96vw] px-3 py-1.5 rounded-xl bg-[#14100c]/95 border border-sky-400/50 shadow-2xl backdrop-blur-md flex flex-wrap items-center justify-center gap-2 text-[#f0e6d2]"
+          data-raised={spectatorBarRaised ? 'true' : 'false'}
+          className={`fixed left-1/2 -translate-x-1/2 z-[45] max-w-[96vw] px-3 py-1.5 rounded-xl bg-[#14100c]/95 border border-sky-400/50 shadow-2xl backdrop-blur-md flex flex-wrap items-center justify-center gap-2 text-[#f0e6d2] ${
+            spectatorBarRaised
+              ? 'top-[calc(env(safe-area-inset-top,0px)+3.15rem)] sm:top-[calc(env(safe-area-inset-top,0px)+4.15rem)]'
+              : 'bottom-[max(0.5rem,env(safe-area-inset-bottom,0px))]'
+          }`}
         >
           <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-sky-200">
             <Eye className="w-3.5 h-3.5 text-sky-300 shrink-0" />
@@ -175,9 +183,11 @@ export function CampaignBottomDock({
               <span className="truncate">{cleanNationName(playerNation.name)}</span>
             </span>
           )}
-          <span className="hidden md:inline text-[10px] text-[#b2a58f]">
-            Tüm devletleri YZ yönetir · Bilgi için ülkeye tıklayın
-          </span>
+          {!spectatorBarRaised && (
+            <span className="hidden md:inline text-[10px] text-[#b2a58f]">
+              Tüm devletleri YZ yönetir · Bilgi için ülkeye tıklayın
+            </span>
+          )}
           <div className="flex items-center gap-1">
             <button
               type="button"

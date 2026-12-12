@@ -5,6 +5,7 @@ import type { Nation, Territory } from '../types/game';
 export function useMapCameraEffects({
   containerRef, playerNationId, nations, territories, featureCount,
   focusCapitalSignal, focusCoordsSignal, zoomCommand,
+  centerOnNationChange = true,
   centerOnTerritory, centerOnCoords, reprojectOnResize, zoomBy,
 }: {
   containerRef: RefObject<HTMLDivElement | null>;
@@ -15,6 +16,8 @@ export function useMapCameraEffects({
   focusCapitalSignal: number;
   focusCoordsSignal: { coords: [number, number]; seq: number } | null;
   zoomCommand: { factor: number; seq: number } | null;
+  /** Recenter on the observed nation's capital when playerNationId changes. Off in spectator mode so map clicks don't jump the view. */
+  centerOnNationChange?: boolean;
   centerOnTerritory: (id: string, scale?: number) => void;
   centerOnCoords: (coords: [number, number], scale?: number) => void;
   reprojectOnResize: (oldWidth: number, oldHeight: number, newWidth: number, newHeight: number) => void;
@@ -55,6 +58,7 @@ export function useMapCameraEffects({
 
   // Center on capital ONCE when campaign starts or nation changes (never re-snaps on war ticks or capital relocation)
   useEffect(() => {
+    if (!centerOnNationChange) return;
     const capId =
       nations[playerNationId]?.capitalTerritoryId || playerNationId;
     const key = `${playerNationId}_${featureCount}`;
@@ -66,7 +70,7 @@ export function useMapCameraEffects({
       lastCenteredKeyRef.current = key;
       centerOnTerritory(capId, 2.45);
     }
-  }, [playerNationId, nations, featureCount, territories, centerOnTerritory]);
+  }, [centerOnNationChange, playerNationId, nations, featureCount, territories, centerOnTerritory]);
 
   // Re-center on player's capital ONLY when focusCapitalSignal explicitly increments from TopHudBar
   useEffect(() => {

@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.9.0';
+export const APP_VERSION = '1.9.1';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,10 +19,22 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.9.1',
+    title: 'Geri Alınabilir Mod Profilleri, Modern Komuta Arayüzü ve Sefer Önizlemeleri',
+    dateLabel: 'Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Mod Kütüphanesi & FLODA Original Güvencesi: Ana menüden her zaman silinemez FLODA Original profilini veya isteğe bağlı Modern Komuta Arayüzü paketini seçin; tema seçimi anında uygulanır ve oyun kurallarını/kayıtları değiştirmez.',
+      'Güvenli Kullanıcı Tema Modları: JSON manifestiyle en fazla 8 kullanıcı renk teması eklenebilir, etkinleştirilebilir ve silinebilir. Yalnızca izinli #RRGGBB paleti okunur; manifest içinden JavaScript, betik veya oyun kuralı çalıştırılmaz.',
+      'Yeni Seferde Kontrollü Ülke Seçimi: Haritaya dokunmak seçimi değiştirir ama kamerayı uçurmaz; bayrak kısayolu, arama ve rastgele seçim seçilen ülkenin başkentine odaklanır.',
+      'Asker Alımı Karar Önizlemesi: Tek tugay alımında miktar seçildikten sonra toplam maliyet ve oluşacak kuvvet gösterilir; asker alımı ayrı onaydan sonra yapılır.',
+      'Mobil HUD ve Sandbox Düzeltmeleri: Sandbox başlangıçta kapalıdır; gözlemci ülke değişiminde kamera sıçramaz, seçim paneli açıkken alt gözlemci çubuğu üst HUD’un altına taşınır ve ana menü iPhone yatay güvenli alanlarını tam kaplar.',
+    ],
+  },
+  {
     version: '1.9.0',
     title: 'Ulusal Odak Ağacı, Askerî Sanayi & Teçhizat Üretimi, Modern Ayarlar ve iPhone Yatay Yenilemesi',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
     highlights: [
       'Ulusal Odak Ağacı (Yönetim > Odaklar): Sanayi & Teçhizat, Askerî Doktrin ve Devlet & Diplomasi evrensel dallarının yanında büyük güçler için döneme uyarlı Tarihsel Yol eklendi; aynı anda tek odak seçilerek 35–65 günde doğrudan ödüller ve kalıcı devlet bonusları kazanılır, YZ devletleri de odak seçer.',
       'Sivil / Askerî Sanayi & Teçhizat Sistemi (Ordugâh > Teçhizat): Tüm sanayi kapasitesi tek kaydırıcıyla Sivil (inşaat hızı ve üretim geliri) veya Askerî (günlük Hafif/Tüfek ve Ağır/Topçu teçhizatı) üretime yönlendirilir; asker basımı teçhizattan pay alır ve ordu hazırlık oranı savaş gücünü etkiler.',
@@ -588,7 +600,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
 
 export const UPCOMING_ROADMAP: RoadmapMilestone[] = [
   {
-    targetVersion: '1.9.1',
+    targetVersion: '1.9.2',
     title: 'Veri Doğruluğu, Tahminler ve Arayüz İncelemeleri',
     statusLabel: 'Sıradaki Güncelleme',
     items: [

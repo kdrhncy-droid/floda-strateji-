@@ -257,6 +257,9 @@ export function CampaignMapViewport({
             gameMode={gameMode}
             focusCapitalSignal={focusCapitalSignal}
             focusCoordsSignal={focusCoordsSignal}
+            centerOnNationChange={
+              !isSpectatorMode && screenState !== 'TITLE_MENU'
+            }
             onSetMapMode={actions.setMapMode}
             showMinimap={screenState !== 'TITLE_MENU'}
             hasBottomSelection={hasBottomSelection}

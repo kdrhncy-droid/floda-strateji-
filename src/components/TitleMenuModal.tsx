@@ -42,6 +42,7 @@ import { PWAInstallButton } from './PWAInstallButton';
 import { APP_VERSION } from '../data/versionAndChangelog';
 import { NewGameScenarioSelectView } from './modals/NewGameScenarioSelectView';
 import { NewGameMapSetupOverlay } from './modals/NewGameMapSetupOverlay';
+import { ModManagerShortcut, ModManagerView } from './modals/ModManagerView';
 
 const VersionAndRoadmapModal = lazy(() =>
   import('./modals/VersionAndRoadmapModal').then((m) => ({
@@ -73,7 +74,7 @@ import menuLandscapeArt from '../assets/images/floda_menu_landscape_179546116342
 import menuPortraitArt from '../assets/images/floda_menu_portrait_1795461162475.jpg';
 import warRoomArt from '../assets/images/floda_main_menu_war_room_1795459892773.jpg';
 
-type TitleMenuView = 'HOME' | 'SCENARIO_SELECT' | 'NEW_GAME_MAP' | 'MAP_PICKER';
+type TitleMenuView = 'HOME' | 'SCENARIO_SELECT' | 'NEW_GAME_MAP' | 'MAP_PICKER' | 'MODS';
 
 interface TitleMenuModalProps {
   features?: GeoCountryFeature[];
@@ -214,10 +215,14 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
       role={isTransparentLiveMapView ? undefined : 'dialog'}
       aria-modal={isTransparentLiveMapView ? undefined : 'true'}
       aria-labelledby={
-        isTransparentLiveMapView ? undefined : 'title-menu-heading'
+        isTransparentLiveMapView
+          ? undefined
+          : menuView === 'MODS'
+            ? 'mod-manager-heading'
+            : 'title-menu-heading'
       }
       tabIndex={isTransparentLiveMapView ? undefined : -1}
-      className={`fixed inset-0 z-40 flex flex-col text-[#f0e6d2] ${
+      className={`title-menu-root fixed inset-0 z-40 flex flex-col text-[#f0e6d2] ${
         isTransparentLiveMapView
           ? 'pointer-events-none bg-transparent'
           : 'bg-[#110f0d] overflow-hidden'
@@ -284,7 +289,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
           </div>
 
           {/* AoH3 Framed Vertical Menu Rail (Left side on Landscape, Bottom-centered on Portrait) */}
-          <aside className="relative z-10 w-full landscape:w-[300px] sm:landscape:w-[345px] lg:landscape:w-[390px] landscape:h-full portrait:mt-auto portrait:max-w-md portrait:mx-auto p-3 sm:p-5 landscape:p-2.5 sm:landscape:p-4 lg:landscape:p-7 pb-[max(0.85rem,env(safe-area-inset-bottom,0px))] flex flex-col justify-center">
+          <aside className="relative z-10 w-full landscape:w-[300px] sm:landscape:w-[345px] lg:landscape:w-[390px] landscape:h-full portrait:mt-auto portrait:max-w-md portrait:mx-auto p-3 sm:p-5 landscape:p-2.5 sm:landscape:p-4 lg:landscape:p-7 landscape:pl-[max(0.65rem,env(safe-area-inset-left,0px))] sm:landscape:pl-[max(1rem,env(safe-area-inset-left,0px))] landscape:pt-[max(0.65rem,env(safe-area-inset-top,0px))] pb-[max(0.85rem,env(safe-area-inset-bottom,0px))] flex flex-col justify-center">
             <div className="aoh3-menu-panel rounded-xl px-4 py-4 sm:px-6 sm:py-6 [@media(max-height:540px)_and_(orientation:landscape)]:px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-2.5 landscape:max-h-full landscape:overflow-y-auto flex flex-col gap-3 sm:gap-4 [@media(max-height:540px)_and_(orientation:landscape)]:gap-2">
               {/* Landscape Brand Plaque (Hidden on portrait where top emblem shows) */}
               <div className="hidden landscape:block shrink-0 text-center pb-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:pb-1.5 border-b border-[#c89d54]/30">
@@ -425,7 +430,7 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                   <span className="text-[11px] text-[#9e927d]">{t('common.offline')}</span>
                 </button>
 
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-3 gap-1.5">
                   <button
                     type="button"
                     data-testid="menu-settings-btn"
@@ -433,10 +438,10 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                       sound.playClick();
                       setShowSettingsModal(true);
                     }}
-                    className="aoh3-menu-btn min-h-[44px] px-3 py-2 rounded-lg flex items-center justify-center gap-2 cursor-pointer"
+                    className="aoh3-menu-btn min-h-[44px] px-1.5 py-2 rounded-lg flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Sliders className="w-4 h-4 text-[#c89d54] shrink-0" />
-                    <span className="text-xs sm:text-sm font-semibold whitespace-nowrap">
+                    <span className="text-[10px] sm:text-sm font-semibold whitespace-nowrap">
                       {t('title.settings')}
                     </span>
                   </button>
@@ -448,13 +453,20 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
                       sound.playClick();
                       setShowTipsModal(true);
                     }}
-                    className="aoh3-menu-btn min-h-[44px] px-3 py-2 rounded-lg flex items-center justify-center gap-2 cursor-pointer"
+                    className="aoh3-menu-btn min-h-[44px] px-1.5 py-2 rounded-lg flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <BookOpen className="w-4 h-4 text-[#c89d54] shrink-0" />
-                    <span className="text-xs sm:text-sm font-semibold whitespace-nowrap">
+                    <span className="text-[10px] sm:text-sm font-semibold whitespace-nowrap">
                       {t('title.tips')}
                     </span>
                   </button>
+
+                  <ModManagerShortcut
+                    onClick={() => {
+                      sound.playClick();
+                      setMenuView('MODS');
+                    }}
+                  />
                 </div>
 
                 <button
@@ -512,6 +524,8 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
           </div>
         </div>
       )}
+
+      {menuView === 'MODS' && <ModManagerView onBack={() => setMenuView('HOME')} />}
 
       {/* ====================================================================
           STAGE 2: LIVE MAP PICKER OVERLAY (AoH3 Warm Bronze Theme)

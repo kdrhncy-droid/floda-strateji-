@@ -42,6 +42,7 @@ import { BulkRecruitAndTemplatesPanel } from "./BulkRecruitAndTemplatesPanel";
 import { ForeignMercenaryOffersList } from "./ForeignMercenaryOffersList";
 import { computeRecruitEquipmentCost, NationIndustrialEquipmentProfile } from "../../../engine/industrialEquipmentEngine";
 import { RecruitEquipmentSummaryStrip, RecruitUnitEquipmentCostRow } from "./MilitaryIndustryEquipmentSection";
+import { RecruitmentDecisionPreview } from "./RecruitmentDecisionPreview";
 
 export interface RecruitMercenarySectionProps {
   playerNation: Nation;
@@ -119,6 +120,10 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
     "ALL"
   );
   const [customMercTroops, setCustomMercTroops] = useState<number>(3000);
+  const [pendingRecruitment, setPendingRecruitment] = useState<{
+    unitType: UnitType;
+    amount: number;
+  } | null>(null);
 
   const nationalSupply = playerEconomy.nationalSupply;
 
@@ -467,6 +472,18 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                 })}
               </div>
 
+              <RecruitmentDecisionPreview
+                selection={pendingRecruitment}
+                unitOptions={unitGroups}
+                playerNation={playerNation}
+                activeRecruitCity={activeRecruitCity}
+                territories={territories}
+                tick={tick}
+                nationalSupply={nationalSupply}
+                onConfirm={onRecruitUnit}
+                onCancel={() => setPendingRecruitment(null)}
+              />
+
               <div className="grid grid-cols-1 gap-2.5">
                 {visibleUnitGroups.map((row) => {
                   const maxByGold =
@@ -499,9 +516,8 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                           <div className="recruit-compact-stats" title={row.roleDesc}>Saldırı {row.atk} · Savunma {row.def} · Hız {row.spd} · Teçhizat {row.lightCost1k}H{row.heavyCost1k > 0 ? `/${row.heavyCost1k}A` : ''}</div>
                           <div className="recruit-compact-actions">
                             {row.regiments.map((reg) => {
-                              const affordable = !activeRecruitCity.isOccupied && playerNation.treasury >= reg.gold && playerNation.manpower >= reg.amount;
                               const regEquipment = computeRecruitEquipmentCost(row.unitType, reg.amount);
-                              return <button key={reg.amount} type="button" disabled={!affordable} aria-label={`${row.title} ${reg.amount} asker al, ${reg.gold} altın, ${reg.days} gün, ${regEquipment.light} hafif teçhizat`} onClick={() => onRecruitUnit(activeRecruitCity.id, row.unitType, reg.amount, reg.gold)}><strong>{reg.label}</strong><span>{reg.gold}A · {reg.days}g · {regEquipment.light}H{regEquipment.heavy > 0 ? `/${regEquipment.heavy}A` : ''}</span></button>;
+                              return <button key={reg.amount} type="button" data-testid={`recruit-preview-select-${row.unitType}-${reg.amount}`} aria-label={`${row.title} ${reg.amount} asker alım önizlemesini aç, ${reg.gold} altın, ${reg.days} gün, ${regEquipment.light} hafif teçhizat`} onClick={() => setPendingRecruitment({ unitType: row.unitType, amount: reg.amount })}><strong>{reg.label}</strong><span>{reg.gold}A · {reg.days}g · {regEquipment.light}H{regEquipment.heavy > 0 ? `/${regEquipment.heavy}A` : ''}</span></button>;
                             })}
                             {onBatchRecruitUnits && <button type="button" onClick={() => onBatchRecruitUnits("SINGLE_MAX", row.unitType, activeRecruitCity.id)} aria-label={`${row.title} azami asker al`}><strong>Maks</strong><span>{maxAffordable >= 500 ? `+${formatTroopsShort(maxAffordable)}` : '—'}</span></button>}
                           </div>
@@ -613,30 +629,25 @@ export const RecruitMercenarySection: React.FC<RecruitMercenarySectionProps> = (
                                 !activeRecruitCity.isOccupied &&
                                 playerNation.treasury >= reg.gold &&
                                 playerNation.manpower >= reg.amount;
+                              const regEquipment = computeRecruitEquipmentCost(row.unitType, reg.amount);
                               return (
                                 <button
                                   key={reg.amount}
                                   type="button"
-                                  disabled={!affordable}
-                                  onClick={() =>
-                                    onRecruitUnit(
-                                      activeRecruitCity.id,
-                                      row.unitType,
-                                      reg.amount,
-                                      reg.gold
-                                    )
-                                  }
+                                  data-testid={`recruit-preview-select-${row.unitType}-${reg.amount}`}
+                                  aria-label={`${row.title} ${reg.amount} asker alım önizlemesini aç`}
+                                  onClick={() => setPendingRecruitment({ unitType: row.unitType, amount: reg.amount })}
                                   className={`min-h-[42px] px-1 py-1 rounded-xl border text-center transition-colors cursor-pointer ${
                                     affordable
                                       ? "bg-[#120e0a] hover:bg-[#282016] border-[#caa15a]/45 hover:border-[#e0b86e] text-[#f3ead7]"
-                                      : "bg-[#0d0a07] border-[#caa15a]/15 text-[#6e624f] cursor-not-allowed"
+                                      : "bg-[#0d0a07] hover:bg-[#1b1510] border-[#caa15a]/30 text-amber-100"
                                   }`}
-                                  >
+                                >
                                   <div className="text-[11px] font-extrabold text-emerald-400 leading-tight">
                                     {reg.label}
                                   </div>
                                   <div className="text-[9.5px] font-mono-num tabular-nums text-[#c5b79e] leading-tight">
-                                    {reg.gold}A · {reg.days}g · {computeRecruitEquipmentCost(row.unitType, reg.amount).light}H{computeRecruitEquipmentCost(row.unitType, reg.amount).heavy > 0 ? `/${computeRecruitEquipmentCost(row.unitType, reg.amount).heavy}A` : ''}
+                                    {reg.gold}A · {reg.days}g · {regEquipment.light}H{regEquipment.heavy > 0 ? `/${regEquipment.heavy}A` : ''}
                                   </div>
                                 </button>
                               );

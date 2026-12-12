@@ -17,7 +17,7 @@ import { useGameStore } from '../store/useGameStore';
 import type { IncomingDiplomaticOffer } from '../types/game';
 
 test('version metadata and user-visible changelog match APP_VERSION and contain zero AoH3 references', () => {
-  assert.equal(APP_VERSION, '1.9.0');
+  assert.equal(APP_VERSION, '1.9.1');
   assert.equal(VERSION_RELEASES[0]?.version, APP_VERSION);
   assert.equal(VERSION_RELEASES[0]?.isCurrent, true);
   assert.equal(VERSION_RELEASES.filter((release) => release.isCurrent).length, 1);
@@ -29,8 +29,12 @@ test('version metadata and user-visible changelog match APP_VERSION and contain 
   assert.equal(lockVersion.version, APP_VERSION);
   assert.equal(lockVersion.packages[''].version, APP_VERSION);
   const latestNotes = VERSION_RELEASES[0].highlights.join('\n');
-  for (const topic of ['Ulusal Odak Ağacı', 'Sivil / Askerî Sanayi & Teçhizat Sistemi', 'Modernize Ayarlar & iPhone Yatay Çekmece Düzeni', 'Devletine Öneri Şeritleri']) {
+  for (const topic of ['Mod Kütüphanesi & FLODA Original Güvencesi', 'Güvenli Kullanıcı Tema Modları', 'Yeni Seferde Kontrollü Ülke Seçimi', 'Asker Alımı Karar Önizlemesi', 'Mobil HUD ve Sandbox Düzeltmeleri']) {
     assert.ok(latestNotes.includes(topic), `Latest release should describe ${topic}`);
+  }
+  const v190Notes = VERSION_RELEASES.find(release => release.version === '1.9.0')!.highlights.join('\n');
+  for (const topic of ['Ulusal Odak Ağacı', 'Sivil / Askerî Sanayi & Teçhizat Sistemi', 'Modernize Ayarlar & iPhone Yatay Çekmece Düzeni', 'Devletine Öneri Şeritleri']) {
+    assert.ok(v190Notes.includes(topic), `1.9.0 release should describe ${topic}`);
   }
   const v184Notes = VERSION_RELEASES.find(release => release.version === '1.8.4')!.highlights.join('\n');
   for (const topic of ['Ordu Menüsü Görsel Birliği', 'Diplomasi, Vasal & Başkent Doktrini', 'İnşaat Kartlarında İkonlu Etki Şeridi']) {
@@ -125,7 +129,7 @@ test('version metadata and user-visible changelog match APP_VERSION and contain 
     assert.ok(previousNotes.includes(topic), `Previous release should describe ${topic}`);
   }
 
-  assert.equal(UPCOMING_ROADMAP[0]?.targetVersion, '1.9.1');
+  assert.equal(UPCOMING_ROADMAP[0]?.targetVersion, '1.9.2');
   const roadmap = UPCOMING_ROADMAP.flatMap((milestone) => milestone.items).join('\n');
   for (const topic of ['Yatırım Tahminlerinin Geniş Doğrulaması', 'Toplu İnşaat Sınır Durumları', 'Oyuncu Ayarları', 'Ekonomi & İnşaat Dengesi', 'Teknoloji Açıklamaları', 'Harita & Ordu Okunabilirliği', 'Seyrek İsyan Dengesi']) {
     assert.ok(roadmap.includes(topic), `Roadmap should describe ${topic}`);

@@ -39,7 +39,7 @@ type ColonizationAndSandboxSliceKeys =
 export const createColonizationAndSandboxSlice: GameStoreSlice<
   Pick<GameStoreState, ColonizationAndSandboxSliceKeys>
 > = (set, get) => ({
-  sandboxEnabled: true,
+  sandboxEnabled: false,
   isSpectatorMode: false,
   showSandboxModal: false,
   sandboxPaintMode: 'NONE',

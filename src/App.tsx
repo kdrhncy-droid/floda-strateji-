@@ -25,6 +25,7 @@ import { useCampaignRuntimeLoops } from './hooks/useCampaignRuntimeLoops';
 import { useLiveMapPeaceSelection } from './hooks/useLiveMapPeaceSelection';
 import { useMultiplayerStore } from './store/useMultiplayerStore';
 import { buildNotificationRelevanceContext } from './utils/notificationFilter';
+import { useApplyActiveModTheme } from './hooks/useModProfiles';
 
 function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
   const [showBootSplash, setShowBootSplash] = useState<boolean>(() => {
@@ -32,6 +33,7 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
     const params = new URLSearchParams(window.location.search);
     return params.get('autostart') !== '1' && !params.get('room');
   });
+  useApplyActiveModTheme();
   const mpFocusCoordsSignal = useMultiplayerStore((s) => s.focusCoordsSignal);
   const isLobbyModalOpen = useMultiplayerStore((s) => s.isLobbyModalOpen);
   const isInOnlineMatch = useMultiplayerStore((s) => s.isInOnlineMatch);

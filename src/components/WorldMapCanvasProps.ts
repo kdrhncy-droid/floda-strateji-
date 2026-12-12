@@ -40,6 +40,8 @@ export interface WorldMapCanvasProps {
   tick?: number;
   gameMode?: GameModeId;
   focusCapitalSignal?: number;
+  /** When false, changing playerNationId (e.g. observing another country) leaves the camera where it is. */
+  centerOnNationChange?: boolean;
   focusCoordsSignal?: { coords: [number, number]; seq: number } | null;
   /** Imperative zoom from the AoH3 top-bar `-` / `+` plaque. */
   zoomCommand?: { factor: number; seq: number } | null;
@@ -81,4 +83,3 @@ export interface WorldMapCanvasProps {
   ) => void;
   onCancelArmyOrder: () => void;
 }
-
