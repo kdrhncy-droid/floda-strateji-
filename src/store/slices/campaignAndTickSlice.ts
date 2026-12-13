@@ -220,6 +220,20 @@ function commitTickOutputToStore(
   set: (partial: Partial<GameStoreState>) => void
 ): void {
   sound.playTickCues(out.sounds, s.speed);
+  const hasImportantNotification = Boolean(
+    out.shouldPause ||
+      out.incomingDiplomaticOffer ||
+      out.triggeredCrisis ||
+      out.triggeredSuccession ||
+      out.triggeredEnemyPeaceDictate ||
+      out.enemyWarJustificationAlert ||
+      out.warAnnouncements?.length
+  );
+  if (hasImportantNotification && out.sounds.length === 0) {
+    // Uses the bundled diplomatic-alert-realistic.mp3; no Web Audio oscillator
+    // or programmatically synthesized notification tone is used.
+    sound.playDiplomaticAlert();
+  }
 
   const hasPendingDictate = Boolean(
     out.triggeredEnemyPeaceDictate || s.pendingEnemyPeaceDictate

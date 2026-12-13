@@ -15,7 +15,12 @@ import type {
 } from '../../types/game';
 import { cleanNationName } from '../../utils/formatters';
 import { prependNews } from '../actions/diplomacyActionHelpers';
-import { getOrCreateRelation, relationKey } from '../core/diplomacyHelpers';
+import { getOrCreateRelation, isAtWar, relationKey } from '../core/diplomacyHelpers';
+import {
+  checkAllianceCapacity,
+  checkNonAggressionCapacity,
+  checkTradeCapacity,
+} from '../actions/diplomacy/pactCapacityRules';
 import {
   ALLIANCE_DURATION_TICKS,
   MILITARY_ACCESS_DURATION_TICKS,
@@ -86,6 +91,27 @@ export function applyAiStrategicDecisionDomain(params: {
 
   switch (decision.decisionAction) {
     case 'SIGN_IMPERIAL_ALLIANCE': {
+      const allianceActive = Boolean(curRel.isAllied || curRel.allianceType);
+      const capacityChecks = [
+        !allianceActive
+          ? checkAllianceCapacity({ actor: player, peer: speaker, nations: nextNations, territories: nextTerritories, relations: nextRelations })
+          : { allowed: true },
+        !curRel.hasNonAggression
+          ? checkNonAggressionCapacity({ actor: player, peer: speaker, nations: nextNations, territories: nextTerritories, relations: nextRelations })
+          : { allowed: true },
+        !curRel.hasTradeAgreement
+          ? checkTradeCapacity({ actor: player, peer: speaker, nations: nextNations, territories: nextTerritories, relations: nextRelations })
+          : { allowed: true },
+      ];
+      if (isAtWar(nextWars, player.id, speaker.id) || capacityChecks.some((check) => !check.allowed)) {
+        const reason = isAtWar(nextWars, player.id, speaker.id)
+          ? 'Aktif savaş sürerken ittifak kurulamaz.'
+          : capacityChecks.find((check) => !check.allowed)?.reason || 'Diplomatik kapasite yetersiz.';
+        appliedEffects.push(reason);
+        toastMessage = `${cleanSpeaker} ile ittifak kurulamadı: ${reason}`;
+        soundCue = 'defeat';
+        break;
+      }
       nextRelations[rKey] = {
         ...curRel,
         isAllied: true,
@@ -96,7 +122,7 @@ export function applyAiStrategicDecisionDomain(params: {
         militaryAccessExpiresAtTick: tick + ALLIANCE_DURATION_TICKS,
         hasTradeAgreement: true,
         hasEmbargo: false,
-        score: Math.max(curRel.score + 40, 75),
+        score: Math.min(100, Math.max(curRel.score + 40, 75)),
       };
       appliedEffects.push(
         `${cleanSpeaker} ile Tam Askerî İttifak & İmparatorluk Paylaşım Paktı imzalandı`,
@@ -115,16 +141,32 @@ export function applyAiStrategicDecisionDomain(params: {
     }
 
     case 'SIGN_DEFENSIVE_PACT': {
+      const allianceActive = Boolean(curRel.isAllied || curRel.allianceType);
+      const allianceCheck = allianceActive
+        ? { allowed: true }
+        : checkAllianceCapacity({ actor: player, peer: speaker, nations: nextNations, territories: nextTerritories, relations: nextRelations });
+      const napCheck = curRel.hasNonAggression
+        ? { allowed: true }
+        : checkNonAggressionCapacity({ actor: player, peer: speaker, nations: nextNations, territories: nextTerritories, relations: nextRelations });
+      if (isAtWar(nextWars, player.id, speaker.id) || !allianceCheck.allowed || !napCheck.allowed) {
+        const reason = isAtWar(nextWars, player.id, speaker.id)
+          ? 'Aktif savaş sürerken savunma paktı kurulamaz.'
+          : (!allianceCheck.allowed ? allianceCheck.reason : napCheck.reason) || 'Diplomatik kapasite yetersiz.';
+        appliedEffects.push(reason);
+        toastMessage = `${cleanSpeaker} ile savunma paktı kurulamadı: ${reason}`;
+        soundCue = 'defeat';
+        break;
+      }
       nextRelations[rKey] = {
         ...curRel,
         isAllied: true,
-        allianceType: 'DEFENSIVE',
+        allianceType: curRel.allianceType ?? 'DEFENSIVE',
         allianceExpiresAtTick: tick + ALLIANCE_DURATION_TICKS,
         hasNonAggression: true,
         hasMilitaryAccess: true,
         militaryAccessExpiresAtTick: tick + MILITARY_ACCESS_DURATION_TICKS,
         hasEmbargo: false,
-        score: Math.max(curRel.score + 25, 50),
+        score: Math.min(100, Math.max(curRel.score + 25, 50)),
       };
       appliedEffects.push(
         `${cleanSpeaker} ile 5 Yıllık Savunma Paktı imzalandı`,
@@ -136,11 +178,23 @@ export function applyAiStrategicDecisionDomain(params: {
     }
 
     case 'SIGN_TRADE_AND_CONCESSION': {
+      if (!curRel.hasTradeAgreement) {
+        const tradeCheck = checkTradeCapacity({ actor: player, peer: speaker, nations: nextNations, territories: nextTerritories, relations: nextRelations });
+        if (isAtWar(nextWars, player.id, speaker.id) || !tradeCheck.allowed) {
+          const reason = isAtWar(nextWars, player.id, speaker.id)
+            ? 'Aktif savaş sürerken ticaret anlaşması kurulamaz.'
+            : tradeCheck.reason || 'Ticaret kapasitesi yetersiz.';
+          appliedEffects.push(reason);
+          toastMessage = `${cleanSpeaker} ile ticaret kurulamadı: ${reason}`;
+          soundCue = 'defeat';
+          break;
+        }
+      }
       nextRelations[rKey] = {
         ...curRel,
         hasTradeAgreement: true,
         hasEmbargo: false,
-        score: Math.min(200, curRel.score + 22),
+        score: Math.min(100, curRel.score + 22),
       };
       appliedEffects.push(
         `${cleanSpeaker} ile Ticaret ve İmtiyaz Antlaşması imzalandı`,

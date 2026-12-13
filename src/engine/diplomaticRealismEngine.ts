@@ -693,6 +693,9 @@ export function evaluateDailyAllianceExpirations(params: {
         isAllied: false,
         allianceType: null,
         allianceExpiresAtTick: undefined,
+        hasNonAggression: false,
+        hasMilitaryAccess: false,
+        militaryAccessExpiresAtTick: undefined,
         truceUntilTick: Math.max(
           rel.truceUntilTick || 0,
           nextTick + EXPIRED_ALLIANCE_TRUCE_TICKS

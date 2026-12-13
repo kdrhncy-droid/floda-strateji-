@@ -529,7 +529,13 @@ export function resolveCompletedFocusGeopolitics(params: {
       if (!target || target.isEliminated || targetNatId === actorNationId) {
         continue;
       }
-      const pIds = demand.provinceIds ?? [];
+      const pIds = demand.provinceIds ?? (
+        demand.annexNationId
+          ? Object.values(nextTerritories)
+              .filter((territory) => territory.ownerId === demand.annexNationId)
+              .map((territory) => territory.id)
+          : []
+      );
       const ownedWanted = pIds.filter(
         (pid) => nextTerritories[pid]?.ownerId === targetNatId
       );

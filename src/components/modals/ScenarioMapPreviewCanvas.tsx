@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { GameModeId } from '../../types/game';
 import scenarioMap1440 from '../../assets/images/scenario_map_1440.png';
 import scenarioMap1512 from '../../assets/images/scenario_map_1512.png';
@@ -28,14 +28,30 @@ export const ScenarioMapPreviewCanvas: React.FC<ScenarioMapPreviewCanvasProps> =
   fallbackSrc,
 }) => {
   const src = SCENARIO_MAP_PREVIEWS[modeId] || fallbackSrc || scenarioMap2026;
+  const [imageSrc, setImageSrc] = useState(src);
+  const [failed, setFailed] = useState(false);
+  const safeFallback = fallbackSrc || scenarioMap2026;
   return (
-    <img
-      src={src}
-      alt={alt}
-      loading="eager"
-      decoding="async"
-      data-testid={`scenario-map-preview-${modeId.toLowerCase()}`}
-      className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
-    />
+    failed ? (
+      <div
+        role="img"
+        aria-label={alt}
+        data-testid={`scenario-map-preview-fallback-${modeId.toLowerCase()}`}
+        className="w-full h-full bg-slate-900"
+      />
+    ) : (
+      <img
+        src={imageSrc}
+        alt={alt}
+        loading="eager"
+        decoding="async"
+        data-testid={`scenario-map-preview-${modeId.toLowerCase()}`}
+        onError={() => {
+          if (imageSrc !== safeFallback) setImageSrc(safeFallback);
+          else setFailed(true);
+        }}
+        className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+      />
+    )
   );
 };

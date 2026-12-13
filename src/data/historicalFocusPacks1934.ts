@@ -550,7 +550,8 @@ const HISTORICAL_PACKS_1934: HistoricalCountryPack1934[] = [
           gridCol: 1,
           gridRow: 5,
           anyPrerequisite: true,
-          aiPreferredMinTick: 760,
+          // Start ~50 days before 1 Sep 1939 so completion lands near Fall Weiss.
+          aiPreferredMinTick: 2019,
           aiAvoidWhileAtWar: true,
           aiWeightBoost: 14,
           geopolitics: {
@@ -582,7 +583,8 @@ const HISTORICAL_PACKS_1934: HistoricalCountryPack1934[] = [
         {
           gridCol: 0,
           gridRow: 6,
-          aiPreferredMinTick: 960,
+          // Start ~50 days before 10 May 1940.
+          aiPreferredMinTick: 2271,
           geopolitics: {
             declareWarOnNationIds: ['250', '056', '528'],
             warTitle: 'Batı Cephesi Yıldırım Harekatı',
@@ -603,7 +605,8 @@ const HISTORICAL_PACKS_1934: HistoricalCountryPack1934[] = [
         {
           gridCol: 2,
           gridRow: 6,
-          aiPreferredMinTick: 1250,
+          // Start ~55 days before 22 Jun 1941.
+          aiPreferredMinTick: 2674,
           aiAvoidWhileAtWar: true,
           geopolitics: {
             declareWarOnNationIds: ['643'],
@@ -704,7 +707,8 @@ const HISTORICAL_PACKS_1934: HistoricalCountryPack1934[] = [
         {
           gridCol: 2,
           gridRow: 3,
-          aiPreferredMinTick: 720,
+          // Start ~45 days before 30 Nov 1939.
+          aiPreferredMinTick: 2114,
           aiAvoidWhileAtWar: true,
           geopolitics: {
             territorialDemands: [
@@ -768,7 +772,8 @@ const HISTORICAL_PACKS_1934: HistoricalCountryPack1934[] = [
         {
           gridCol: 1,
           gridRow: 2,
-          aiPreferredMinTick: 280,
+          // Start ~40 days before 3 Oct 1935.
+          aiPreferredMinTick: 600,
           aiAvoidWhileAtWar: true,
           geopolitics: {
             setAiPersonality: 'CONQUEROR',
@@ -852,7 +857,8 @@ const HISTORICAL_PACKS_1934: HistoricalCountryPack1934[] = [
           gridCol: 1,
           gridRow: 4,
           anyPrerequisite: true,
-          aiPreferredMinTick: 900,
+          // Start ~55 days before 28 Oct 1940.
+          aiPreferredMinTick: 2437,
           aiAvoidWhileAtWar: true,
           geopolitics: {
             declareWarOnNationIds: ['300'],
@@ -894,7 +900,8 @@ const HISTORICAL_PACKS_1934: HistoricalCountryPack1934[] = [
         {
           gridCol: 1,
           gridRow: 2,
-          aiPreferredMinTick: 480,
+          // Start ~45 days before 7 Jul 1937.
+          aiPreferredMinTick: 1238,
           aiAvoidWhileAtWar: true,
           geopolitics: {
             setAiPersonality: 'CONQUEROR',

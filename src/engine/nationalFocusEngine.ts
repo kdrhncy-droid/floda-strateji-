@@ -340,7 +340,13 @@ export function pickAiDesiredNationalFocus(params: {
   const { nation, isAtWar, readinessPct, gameMode, tick } = params;
   const catalog = getNationalFocusCatalogForNation(nation.id, gameMode);
   const eligible = catalog.filter(
-    (f) => canStartNationalFocus(nation, f.id, gameMode).ok
+    (f) =>
+      canStartNationalFocus(nation, f.id, gameMode).ok &&
+      // Historical WW2 focuses are date-gated, not merely score-penalized.
+      (gameMode !== 'WW2_1934' ||
+        tick === undefined ||
+        f.aiPreferredMinTick === undefined ||
+        tick >= f.aiPreferredMinTick)
   );
   if (eligible.length === 0) return null;
 

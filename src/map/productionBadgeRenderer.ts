@@ -400,6 +400,7 @@ export function computeProductionBadgeLayout(
 
 const imageCache = new Map<string, HTMLImageElement>();
 const croppedCanvasCache = new Map<string, HTMLCanvasElement>();
+const productionImageRetryAt = new Map<string, number>();
 
 function getOrLoadProductionImage(
   src: string,
@@ -416,9 +417,18 @@ function getOrLoadProductionImage(
     return null;
   }
 
+  const retryAt = productionImageRetryAt.get(src) ?? 0;
+  if (retryAt > Date.now()) return null;
+
   const img = new Image();
   img.decoding = 'sync';
   img.onload = () => {
+    productionImageRetryAt.delete(src);
+    onReady?.();
+  };
+  img.onerror = () => {
+    imageCache.delete(src);
+    productionImageRetryAt.set(src, Date.now() + 1500);
     onReady?.();
   };
   img.src = src;

@@ -26,6 +26,7 @@ import {
 } from './movementArrowHelper';
 
 const shipThumbCache = new Map<string, HTMLImageElement | 'LOADING' | 'ERROR'>();
+const shipThumbRetryAt = new Map<string, number>();
 
 function getOrLoadShipThumb(
   src: string,
@@ -35,16 +36,20 @@ function getOrLoadShipThumb(
   if (typeof HTMLImageElement !== 'undefined' && cached instanceof HTMLImageElement) return cached;
   if (cached === 'LOADING' || cached === 'ERROR') return null;
   if (typeof Image === 'undefined') return null;
+  if ((shipThumbRetryAt.get(src) ?? 0) > Date.now()) return null;
 
   shipThumbCache.set(src, 'LOADING');
   const img = new Image();
   img.decoding = 'async';
   img.onload = () => {
+    shipThumbRetryAt.delete(src);
     shipThumbCache.set(src, img);
     onLoaded?.();
   };
   img.onerror = () => {
-    shipThumbCache.set(src, 'ERROR');
+    shipThumbCache.delete(src);
+    shipThumbRetryAt.set(src, Date.now() + 1500);
+    onLoaded?.();
   };
   img.src = src;
   return null;
