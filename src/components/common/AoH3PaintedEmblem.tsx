@@ -25,7 +25,7 @@ import diploIconTrade from '../../assets/images/diplo_icon_trade_1796004676020.j
 import diploIconNonAggression from '../../assets/images/diplo_icon_non_aggression_1796004678959.jpg';
 import diploIconVassal from '../../assets/images/diplo_icon_vassal_1796004676378.jpg';
 import navIconProvince from '../../assets/images/menu_province.jpg';
-import navIconEconomy from '../../assets/images/menu_economy.jpg';
+import navIconEconomy from '../../assets/images/eco_invest_emblem_1796582403813.jpg';
 import navIconConstruction from '../../assets/images/menu_construction.jpg';
 import navIconDiplomacy from '../../assets/images/menu_diplomacy.jpg';
 import navIconGovernment from '../../assets/images/menu_government.jpg';
@@ -172,4 +172,3 @@ export const AoH3PaintedEmblem: React.FC<AoH3PaintedEmblemProps> = ({
     />
   );
 };
-

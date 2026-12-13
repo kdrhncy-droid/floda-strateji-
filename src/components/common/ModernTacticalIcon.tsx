@@ -21,6 +21,9 @@ import {
   HeartHandshake,
   Landmark,
   Map as MapIcon,
+  Banknote,
+  Church,
+  HardHat,
   MessageSquareWarning,
   Mountain,
   Palette,
@@ -122,7 +125,7 @@ const MODERN_ICON_MAP: Record<AoH3PaintedEmblemId, ModernIconSpec> = {
     border: 'border-[#f87171]/40',
   },
   manpower: {
-    icon: UserPlus,
+    icon: HardHat,
     color: 'text-[#6ee7b7]',
     bg: 'bg-[#162520]',
     border: 'border-[#6ee7b7]/35',
@@ -218,7 +221,7 @@ const MODERN_ICON_MAP: Record<AoH3PaintedEmblemId, ModernIconSpec> = {
     border: 'border-[#d8b97a]/32',
   },
   map_religion: {
-    icon: Sparkles,
+    icon: Church,
     color: 'text-[#e5c478]',
     bg: 'bg-[#221f18]',
     border: 'border-[#d8b97a]/30',
@@ -278,7 +281,7 @@ const MODERN_ICON_MAP: Record<AoH3PaintedEmblemId, ModernIconSpec> = {
     border: 'border-[#7dd3fc]/30',
   },
   bank_vault: {
-    icon: Landmark,
+    icon: Banknote,
     color: 'text-[#e5c478]',
     bg: 'bg-[#221f18]',
     border: 'border-[#d8b97a]/35',

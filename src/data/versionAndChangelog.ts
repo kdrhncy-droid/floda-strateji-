@@ -34,6 +34,8 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
       'Ekonomi Yatırımı Okunabilirliği: AO H3 tarzı yatırım akışındaki dar kolonlar küçük yatay ekranlarda daha iyi sarılır; şehir ve akademi açıklamaları gereksiz kırpılmadan okunabilir kalır.',
       'Parchment HUD Regresyonu: Modern ve HOI4 üst HUD bildirim düğmeleri ortak kararlı selector ile parchment paneli ve canlı bildirim sayısıyla güvenilir biçimde eşleştirildi.',
       'Canlı Bildirim Sayısı: Üst HUD rozetleri 9+ gibi belirsiz bir kısaltma yerine gerçek bekleyen bildirim sayısını gösterir; bildirim yokken rozet render edilmez.',
+      'PWA Medya Önbelleği: Büyük görsel ve ses kütüphanesi artık ilk kurulumda topluca precache edilmez; yalnızca ihtiyaçta indirilip 30 gün süreli medya önbelleğinde tutulur.',
+      'İkon Anlam Netliği: Ana ekonomi menüsü yatırım/hazine görseline geçirildi; Modern Modda insan gücü, din ve banka ikonları küçük ekranda daha doğrudan sembollerle güncellendi.',
     ],
   },
   {

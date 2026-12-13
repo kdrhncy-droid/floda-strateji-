@@ -42,8 +42,27 @@ export default defineConfig({
       },
       workbox: {
         maximumFileSizeToCacheInBytes: 15 * 1024 * 1024,
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,mp3,json,woff2}'],
+        // Precache only the app shell. Large art/audio files are cached on demand below,
+        // so a small UI update does not force an iPhone to download the whole library again.
+        globPatterns: ['**/*.{js,css,html,ico,svg,json,woff2}'],
+        globIgnores: ['assets/aistudio/**/*', 'assets/images/**/*', 'assets/audio/**/*'],
         navigateFallbackDenylist: [/^\/api\//, /^\/ws\b/],
+        runtimeCaching: [
+          {
+            urlPattern: ({ request }) =>
+              request.destination === 'image' || request.destination === 'audio',
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'floda-media-v1',
+              cacheableResponse: { statuses: [0, 200] },
+              expiration: {
+                maxEntries: 220,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+                purgeOnQuotaError: true,
+              },
+            },
+          },
+        ],
       },
     }),
   ],
