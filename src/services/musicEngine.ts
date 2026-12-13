@@ -188,6 +188,7 @@ export class NationalMusicEngine {
   private bundledAudioEl: HTMLAudioElement | null = null;
   private bundledAudioSrc: string | null = null;
   private musicVolumeScale: number = 0.55;
+  private duckTimer: ReturnType<typeof setTimeout> | null = null;
   private audioContext: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private elementGains = new WeakMap<HTMLAudioElement, GainNode>();
@@ -376,6 +377,16 @@ export class NationalMusicEngine {
     for (const el of [this.customAudioEl, this.bundledAudioEl]) {
       if (el && !this.elementGains.has(el)) this.setElementLevel(el, this.getElementLevel(el));
     }
+  }
+  /** Temporarily lowers the music bed so a war/diplomacy stinger remains intelligible. */
+  public duckFor(durationMs = 900, level = 0.55) {
+    if (this.duckTimer !== null) clearTimeout(this.duckTimer);
+    const duckedGain = this.musicVolumeScale * Math.max(0, Math.min(1, level));
+    if (this.masterGain) this.masterGain.gain.value = duckedGain;
+    this.duckTimer = setTimeout(() => {
+      this.duckTimer = null;
+      if (this.masterGain) this.masterGain.gain.value = this.musicVolumeScale;
+    }, Math.max(120, durationMs));
   }
   public selectDefaultTrackForNation(_nationId: string) {
     if (this.currentTrack === 'CUSTOM_MP3') return;

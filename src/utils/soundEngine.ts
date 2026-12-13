@@ -24,6 +24,29 @@ const SFX_PATHS = {
 } as const;
 
 type SfxKey = keyof typeof SFX_PATHS;
+export type AudioBus = 'UI' | 'ECONOMY' | 'DIPLOMACY' | 'MILITARY';
+
+const SFX_BUS: Record<SfxKey, AudioBus> = {
+  click: 'UI',
+  select: 'UI',
+  march: 'MILITARY',
+  build: 'ECONOMY',
+  recruit: 'MILITARY',
+  treaty: 'DIPLOMACY',
+  coin: 'ECONOMY',
+  battleClash: 'MILITARY',
+  siegeFall: 'MILITARY',
+  victory: 'MILITARY',
+  defeat: 'MILITARY',
+  warDrum: 'MILITARY',
+  warHorn: 'MILITARY',
+  artillery: 'MILITARY',
+  decree: 'DIPLOMACY',
+  diplomaticAlert: 'DIPLOMACY',
+  navalHorn: 'MILITARY',
+  newspaper: 'DIPLOMACY',
+  research: 'ECONOMY',
+};
 
 class SoundEngine {
   private _enabled = true;
@@ -32,6 +55,14 @@ class SoundEngine {
   private sfxVolume = 80;
   private lastPlayedAt = new Map<SfxKey, number>();
   private audioCache = new Map<SfxKey, HTMLAudioElement>();
+  private activeInstances = new Set<HTMLAudioElement>();
+  private busVolumes: Record<AudioBus, number> = {
+    UI: 1,
+    ECONOMY: 0.9,
+    DIPLOMACY: 1,
+    MILITARY: 1,
+  };
+  private musicDucker?: (durationMs: number, level: number) => void;
 
   get enabled(): boolean {
     return this._enabled;
@@ -56,12 +87,33 @@ class SoundEngine {
     }
   }
 
-  private playKey(key: SfxKey, minIntervalMs = 60, volumeScale = 1): void {
+  setBusVolume(bus: AudioBus, volumePct: number): void {
+    this.busVolumes[bus] = Math.max(0, Math.min(1, Number(volumePct) / 100));
+  }
+
+  setMusicDucker(callback?: (durationMs: number, level: number) => void): void {
+    this.musicDucker = callback;
+  }
+
+  private playKey(
+    key: SfxKey,
+    minIntervalMs = 60,
+    volumeScale = 1,
+    highPriority = false
+  ): void {
     if (!this._enabled) return;
     if (typeof Audio === 'undefined' || typeof window === 'undefined') return;
+    if (this.activeInstances.size >= 8 && !highPriority) return;
+    const bus = SFX_BUS[key];
     const effectiveVol = Math.max(
       0,
-      Math.min(1, (this.masterVolume / 100) * (this.sfxVolume / 100) * volumeScale)
+      Math.min(
+        1,
+        (this.masterVolume / 100) *
+          (this.sfxVolume / 100) *
+          this.busVolumes[bus] *
+          volumeScale
+      )
     );
     if (effectiveVol <= 0.005) return;
 
@@ -79,7 +131,12 @@ class SoundEngine {
       }
       const instance = base.cloneNode(true) as HTMLAudioElement;
       instance.volume = effectiveVol;
+      this.activeInstances.add(instance);
+      instance.addEventListener('ended', () => this.activeInstances.delete(instance), {
+        once: true,
+      });
       void instance.play().catch(() => {});
+      if (highPriority) this.musicDucker?.(900, 0.55);
     } catch {
       // Ignore browser autoplay restrictions or headless audio errors
     }
@@ -106,7 +163,7 @@ class SoundEngine {
   };
 
   playTreaty = (): void => {
-    this.playKey('treaty', 250, 0.9);
+    this.playKey('treaty', 250, 0.9, true);
   };
 
   playCoin = (): void => {
@@ -122,11 +179,11 @@ class SoundEngine {
   };
 
   playVictory = (): void => {
-    this.playKey('victory', 500, 0.95);
+    this.playKey('victory', 500, 0.95, true);
   };
 
   playDefeat = (): void => {
-    this.playKey('defeat', 500, 0.95);
+    this.playKey('defeat', 500, 0.95, true);
   };
 
   playWarDrum = (): void => {
@@ -135,7 +192,7 @@ class SoundEngine {
   };
 
   playWarHorn = (): void => {
-    this.playKey('warHorn', 400, 0.9);
+    this.playKey('warHorn', 400, 0.9, true);
   };
 
   playArtillery = (): void => {

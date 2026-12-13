@@ -68,6 +68,11 @@ export function useCampaignAudioAndLifecycle({
     });
   }, []);
 
+  useEffect(() => {
+    sound.setMusicDucker((durationMs, level) => music.duckFor(durationMs, level));
+    return () => sound.setMusicDucker(undefined);
+  }, []);
+
   // Auto-dismiss floating toast banner briskly (2.4s–3.8s)
   useEffect(() => {
     if (!toastMessage) return;
