@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Eye,
@@ -36,10 +36,16 @@ import { FeedbackModal } from './modals/FeedbackModal';
 import { SaveManagerModal } from './modals/SaveManagerModal';
 import { StrategyTipsModal } from './modals/StrategyTipsModal';
 import { MainMenuSettingsModal } from './modals/MainMenuSettingsModal';
-import { TimelapseArchiveModal } from './modals/TimelapseArchiveModal';
 import { ModernTitleMenuHome } from './modals/ModernTitleMenuHome';
 import { MODERN_UI_PROFILE_ID } from '../data/modProfiles';
 import { useModProfiles } from '../hooks/useModProfiles';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
+
+const TimelapseArchiveModal = lazyWithRetry(() =>
+  import('./modals/TimelapseArchiveModal').then((m) => ({
+    default: m.TimelapseArchiveModal,
+  }))
+);
 
 import menuLandscapeArt from '../assets/images/floda_menu_landscape_1795461163428.jpg';
 import menuPortraitArt from '../assets/images/floda_menu_portrait_1795461162475.jpg';
@@ -483,14 +489,16 @@ export const TitleMenuModal: React.FC<TitleMenuModalProps> = ({
       )}
 
       {showTimelapseArchive && (
-        <TimelapseArchiveModal
-          isOpen={showTimelapseArchive}
-          onClose={() => setShowTimelapseArchive(false)}
-          onPlayTimelapse={(tl, title) => {
-            onPlayTimelapse?.(tl, title);
-          }}
-          onShowToast={onShowToast}
-        />
+        <Suspense fallback={null}>
+          <TimelapseArchiveModal
+            isOpen={showTimelapseArchive}
+            onClose={() => setShowTimelapseArchive(false)}
+            onPlayTimelapse={(tl, title) => {
+              onPlayTimelapse?.(tl, title);
+            }}
+            onShowToast={onShowToast}
+          />
+        </Suspense>
       )}
     </div>
   );

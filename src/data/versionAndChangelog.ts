@@ -36,6 +36,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
       'Canlı Bildirim Sayısı: Üst HUD rozetleri 9+ gibi belirsiz bir kısaltma yerine gerçek bekleyen bildirim sayısını gösterir; bildirim yokken rozet render edilmez.',
       'PWA Medya Önbelleği: Büyük görsel ve ses kütüphanesi artık ilk kurulumda topluca precache edilmez; yalnızca ihtiyaçta indirilip 30 gün süreli medya önbelleğinde tutulur.',
       'İkon Anlam Netliği: Ana ekonomi menüsü yatırım/hazine görseline geçirildi; Modern Modda insan gücü, din ve banka ikonları küçük ekranda daha doğrudan sembollerle güncellendi.',
+      'Timelapse Code-Splitting: Ana menüde yalnızca açıldığında kullanılan Timelapse Arşivi artık başlangıç JavaScript paketine dahil edilmez.',
     ],
   },
   {
