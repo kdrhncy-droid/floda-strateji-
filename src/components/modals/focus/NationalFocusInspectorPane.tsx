@@ -6,6 +6,7 @@ import {
   type NationalFocusBranch,
   type NationalFocusDef,
 } from "../../../data/nationalFocusCatalog";
+import { getNationalFocusCatalogForNation } from "../../../engine/nationalFocusEngine";
 import {
   canStartNationalFocus,
   formatFocusRewardDetails,
@@ -68,10 +69,11 @@ export const NationalFocusInspectorPane: React.FC<NationalFocusInspectorPaneProp
   const selectedEffects = selectedDef
     ? formatFocusRewardDetails(selectedDef, gameMode)
     : { instantItems: [], passiveItems: [], costItems: [] };
+  const focusCatalog = getNationalFocusCatalogForNation(playerNation.id, gameMode);
   const poolDisplayCount = readyPool.length > 0 ? readyPool.length : upcomingPool.length;
 
   return (
-    <aside className="sm:w-[43%] lg:w-[33%] min-h-0 flex flex-col border-t sm:border-t-0 sm:border-l border-[#caa15a]/30 bg-[#16110c]">
+    <aside className="sm:w-[43%] lg:w-[33%] [@media(max-height:540px)_and_(orientation:landscape)]:w-[36%] min-h-0 flex flex-col border-t sm:border-t-0 sm:border-l border-[#caa15a]/30 bg-[#16110c]">
       <div
         role="tablist"
         aria-label="Odak Detayı ve Seçenek Havuzu"
@@ -332,6 +334,38 @@ export const NationalFocusInspectorPane: React.FC<NationalFocusInspectorPaneProp
                   <span>
                     Seçenek Çatalı (&gt;&lt;): Seçilirse aynı sıradaki diğer yol kilitlenir.
                   </span>
+                </div>
+              )}
+
+              {selectedDef.prerequisites.length > 0 && (
+                <div className="rounded-lg border border-[#caa15a]/30 bg-[#19130d] px-2 py-1.5 space-y-1">
+                  <div className="text-[9.5px] font-bold uppercase tracking-wider text-[#b7a98f]">
+                    Ön Koşul ve Yol Durumu
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {selectedDef.prerequisites.map((prerequisiteId) => {
+                      const prerequisite = focusCatalog.find((focus) => focus.id === prerequisiteId);
+                      const isDone = playerNation.completedFocusIds?.includes(prerequisiteId) ?? false;
+                      return (
+                        <span
+                          key={prerequisiteId}
+                          className={`rounded border px-1.5 py-0.5 text-[9px] font-semibold ${
+                            isDone
+                              ? "border-emerald-500/40 bg-emerald-950/35 text-emerald-300"
+                              : "border-amber-500/35 bg-amber-950/25 text-amber-200"
+                          }`}
+                          title={prerequisite?.title ?? prerequisiteId}
+                        >
+                          {isDone ? "✓ " : "○ "}{prerequisite?.title ?? prerequisiteId}
+                        </span>
+                      );
+                    })}
+                  </div>
+                  {selectedDef.prerequisiteGroups && selectedDef.prerequisiteGroups.length > 0 && (
+                    <div className="text-[9px] text-[#c7b99e]">
+                      Gruplar birlikte gerekir; aynı grup içindeki seçeneklerden biri yeterlidir.
+                    </div>
+                  )}
                 </div>
               )}
 

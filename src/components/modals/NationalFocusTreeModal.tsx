@@ -317,16 +317,27 @@ export const NationalFocusTreeModal: React.FC<NationalFocusTreeModalProps> = ({
         </header>
 
         {/* Main 2-Pane Split: Left Unified HOI4 Canvas + Right Options Pool / Inspector */}
-        <div className="flex-1 min-h-0 flex flex-col sm:flex-row overflow-hidden bg-[#0e0b08]">
-          <section className="sm:w-[57%] lg:w-[67%] min-h-0 flex flex-col bg-[#0e0b08] overflow-hidden">
+        <div className="flex-1 min-h-0 flex flex-col sm:flex-row [@media(max-height:540px)_and_(orientation:landscape)]:flex-row overflow-hidden bg-[#0e0b08]">
+          <section className="sm:w-[57%] lg:w-[67%] [@media(max-height:540px)_and_(orientation:landscape)]:w-[64%] min-h-0 flex flex-col bg-[#0e0b08] overflow-hidden">
             {/* Compact Tree Toolbar + Legend */}
             <div className="shrink-0 px-2.5 sm:px-3 py-1 bg-[#14100b] border-b border-[#caa15a]/15 flex items-center justify-between gap-2 text-[9.5px] text-[#a89a81]">
-              <div className="flex items-center gap-2 truncate">
+              <div className="flex items-center gap-2 min-w-0 truncate">
                 <span className="text-emerald-400 font-semibold">Yeşil: Tamam</span>
                 <span aria-hidden="true">·</span>
                 <span className="text-[#f0c975] font-semibold">Sarı: Ortak Dal</span>
                 <span aria-hidden="true">·</span>
                 <span className="text-rose-300 font-semibold">&gt;&lt; Çatal / Kriz Riski</span>
+              </div>
+
+              <div className="hidden sm:flex [@media(max-height:540px)_and_(orientation:landscape)]:flex items-center gap-1.5 shrink-0 text-[9px] font-mono-num tabular-nums text-[#e0b86e]">
+                <span className="rounded bg-[#241b11] border border-[#caa15a]/25 px-1.5 py-0.5">
+                  {completedIds.length}/{allCatalog.length} tamam
+                </span>
+                {activeFocus && (
+                  <span className="rounded bg-[#241b11] border border-[#caa15a]/25 px-1.5 py-0.5">
+                    %{activePct} ilerleme
+                  </span>
+                )}
               </div>
 
               <button
@@ -385,7 +396,7 @@ export const NationalFocusTreeModal: React.FC<NationalFocusTreeModalProps> = ({
               onPointerLeave={() => {
                 dragStateRef.current = null;
               }}
-              className="flex-1 min-h-0 overflow-auto overscroll-contain p-2 sm:p-3 bg-[#0e0b08] cursor-grab active:cursor-grabbing select-none"
+              className="flex-1 min-h-0 overflow-auto overscroll-contain p-2 sm:p-3 [@media(max-height:540px)_and_(orientation:landscape)]:p-2 bg-[#0e0b08] cursor-grab active:cursor-grabbing select-none touch-pan-x touch-pan-y"
             >
               <Hoi4UnifiedTreeCanvas
                 nodes={allCatalog}
