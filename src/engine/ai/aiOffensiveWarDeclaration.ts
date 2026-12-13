@@ -10,6 +10,7 @@ import {
   WarJustification,
 } from '../../types/game';
 import { WAR_DECLARATION_BASE_AE } from '../core/diplomacyHelpers';
+import { clearOpposingWarPacts } from '../core/warPactCleanup';
 import { adjustAggressiveExpansionGain } from '../core/riseAndAssimilationHelpers';
 import {
   applyRealisticWarDeclarationFallout,
@@ -564,9 +565,13 @@ export function evaluateAiOffensiveWarDeclaration(params: {
               }
             : updatedNations;
 
-        const baseRelations = updatedRelations || relations;
+        const baseRelations = clearOpposingWarPacts(
+          updatedRelations || relations,
+          initialAttackers,
+          initialDefenders
+        );
         const nextRelationsAfterFallout = isCoalition
-          ? updatedRelations
+          ? baseRelations
           : realisticMods.isRealistic
           ? applyRealisticWarDeclarationFallout({
               attackerId: actorId,
@@ -577,7 +582,7 @@ export function evaluateAiOffensiveWarDeclaration(params: {
               tick: nextTick,
               mods: realisticMods,
             }).relations
-          : updatedRelations;
+          : baseRelations;
 
         return {
           updatedNations: nextNationsAfterWarAe,

@@ -34,6 +34,7 @@ import { useModProfiles } from '../../hooks/useModProfiles';
 import { AoH3TopLeftFlagNotifications } from './AoH3TopLeftFlagNotifications';
 import { ModernHudFeaturesLayer } from './ModernHudFeaturesLayer';
 import { Hoi4HybridHudLayer } from './hoi4/Hoi4HybridHudLayer';
+import { PlayingUnlockNotificationsOverlay } from './UnlockNotificationBanner';
 
 export interface PlayingHudOverlayLayerProps {
   screenState: GameScreenState;
@@ -248,6 +249,9 @@ export function PlayingHudOverlayLayer({
   const parchmentOpen = !isSpectatorMode && showParchmentHub && screenState === 'PLAYING';
   return (
     <>
+      {screenState === 'PLAYING' && !showBootSplash && !isTimelapseActive && (
+        <PlayingUnlockNotificationsOverlay />
+      )}
       {parchmentOpen && (
       <ImperialParchmentHub
         open={parchmentOpen}

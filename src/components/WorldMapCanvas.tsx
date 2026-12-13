@@ -20,6 +20,8 @@ import {
   ClassifiedBorderMap,
 } from '../map/borderClassifier';
 import { buildWarEnemySet, resolveEffectiveMapZoomVisibility } from '../map/labels/mapLabelPolicy';
+import { bindCanvasContextRecovery } from '../map/canvasContextRecovery';
+import { clearFlagSpriteCache } from '../map/flagSpriteCache';
 import { hasVisibleCombatEffects, renderCombatEffectsLayer } from '../map/combatEffectsRenderer';
 import {
   computeNationCapitalFlagLayouts,
@@ -38,9 +40,7 @@ import {
   computeBaseLayerVisualHash,
   OwnershipRevisionTracker,
 } from '../map/mapVisualRevisions';
-import {
-  renderNavalFleetsLayer,
-} from '../map/navalFleetsRenderer';
+import { renderNavalFleetsLayer } from '../map/navalFleetsRenderer';
 import {
   hasViewportSnowPixels,
   renderFallingSnowOverlay,
@@ -323,20 +323,27 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
 
   useEffect(() => {
     const invalidateMapLayers = () => {
-      worldAtlasDepsRef.current = null;
-      worldAtlasPatchSnapRef.current = null;
-      baseCacheDepsRef.current = null;
-      basePatchSnapRef.current = null;
+      worldAtlasDepsRef.current = worldAtlasPatchSnapRef.current = baseCacheDepsRef.current = basePatchSnapRef.current = null;
       setViewportRevision((v) => v + 1);
     };
-    const unsubSnow = subscribeSnowLayerUpgrade(invalidateMapLayers);
-    const unsubTheme = subscribeMapColorThemeChange(invalidateMapLayers);
-    const unsubRelief = subscribeTerrainReliefUpgrade(invalidateMapLayers);
-    return () => {
-      unsubSnow();
-      unsubTheme();
-      unsubRelief();
-    };
+    const unsubs = [
+      subscribeSnowLayerUpgrade(invalidateMapLayers),
+      subscribeMapColorThemeChange(invalidateMapLayers),
+      subscribeTerrainReliefUpgrade(invalidateMapLayers),
+      canvasRef.current
+        ? bindCanvasContextRecovery({
+            canvas: canvasRef.current,
+            getTrackedCanvases: () => [worldAtlasCanvasRef.current, baseCanvasRef.current, labelsCanvasRef.current],
+            onRecover: () => {
+              worldAtlasCanvasRef.current = labelsTransformRef.current = labelsCacheDepsRef.current = null;
+              labelsReadyRef.current = false;
+              clearFlagSpriteCache();
+              invalidateMapLayers();
+            },
+          })
+        : () => {},
+    ];
+    return () => unsubs.forEach((fn) => fn());
   }, [setViewportRevision]);
 
   clickContextRef.current = {
@@ -484,7 +491,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
             minY: Math.min(pTop[1], pBot[1]),
             maxY: Math.max(pTop[1], pBot[1]),
             dpr,
-            maxCanvasDim: isMobileViewport ? (graphicsQuality === 'LOW' ? 1600 : graphicsQuality === 'BALANCED' ? 2200 : 2560) : (graphicsQuality === 'LOW' ? 1920 : 2560),
+            maxCanvasDim: isMobileViewport ? (graphicsQuality === 'LOW' ? 1600 : graphicsQuality === 'BALANCED' ? 2400 : 3072) : (graphicsQuality === 'LOW' ? 2048 : graphicsQuality === 'BALANCED' ? 3200 : 3840),
           })
         : null;
     worldAtlasMetricsRef.current = atlasMetrics;
@@ -963,6 +970,7 @@ const WorldMapCanvasInner: React.FC<WorldMapCanvasProps> = ({
             baseOverscan
           );
           ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = isInteracting ? 'medium' : 'high';
           ctx.drawImage(
             labelsCanvas,
             0,

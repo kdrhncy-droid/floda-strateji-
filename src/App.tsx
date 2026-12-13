@@ -415,7 +415,13 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
           parchmentAlertCount={parchmentAlertSummary.notificationCount}
           parchmentHasUrgent={parchmentAlertSummary.hasUrgent}
           isParchmentOpen={showParchmentHub}
-          onToggleParchment={() => setShowParchmentHub((prev) => !prev)}
+          onToggleParchment={() =>
+            setShowParchmentHub((prev) => {
+              const next = !prev;
+              if (next) actions.markNewsAsRead();
+              return next;
+            })
+          }
           showZoomControls={state.settings.showZoomControls}
           onZoomIn={handleZoomIn}
           onZoomOut={handleZoomOut}
@@ -521,91 +527,55 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
             worldRankings={worldRankings}
             playerWorldRank={playerWorldRank}
             nations={state.nations}
-            territories={state.territories}
-            relations={state.relations}
-            wars={state.wars}
-            battles={state.battles}
-            movements={state.movements}
-            seaArmies={state.seaArmies}
-            navalFleets={state.navalFleets}
-            activeTab={state.activeTab}
-            mapMode={state.mapMode}
-            macroMode={macroMode}
-            macroRecruitUnitMode={macroRecruitUnitMode}
-            toastMessage={state.toastMessage}
-            multiSelectedIds={multiSelectedIds}
-            batchMarchSourceIds={batchMarchSourceIds}
-            batchMarchTargetPicking={batchMarchTargetPicking}
-            batchMarchRatio={batchMarchRatio}
-            mapHighlightTerritoryIds={state.mapHighlightTerritoryIds}
-            mapHighlightLabel={state.mapHighlightLabel}
-            diplomaticEnvoys={state.diplomaticEnvoys}
-            activeCrisis={state.activeCrisis}
-            activeSuccession={state.activeSuccession}
-            showSystemModal={state.showSystemModal}
-            showLegacyModal={showLegacyModal}
-            showTechTreeModal={showTechTreeModal}
-            activeWarModalId={state.activeWarModalId}
-            inspectedNationId={inspectedNationId}
-            pendingWarMove={state.pendingWarMove}
+            territories={state.territories} relations={state.relations} wars={state.wars}
+            battles={state.battles} movements={state.movements} seaArmies={state.seaArmies}
+            navalFleets={state.navalFleets} activeTab={state.activeTab} mapMode={state.mapMode}
+            macroMode={macroMode} macroRecruitUnitMode={macroRecruitUnitMode}
+            toastMessage={state.toastMessage} multiSelectedIds={multiSelectedIds}
+            batchMarchSourceIds={batchMarchSourceIds} batchMarchTargetPicking={batchMarchTargetPicking}
+            batchMarchRatio={batchMarchRatio} mapHighlightTerritoryIds={state.mapHighlightTerritoryIds}
+            mapHighlightLabel={state.mapHighlightLabel} diplomaticEnvoys={state.diplomaticEnvoys}
+            activeCrisis={state.activeCrisis} activeSuccession={state.activeSuccession}
+            showSystemModal={state.showSystemModal} showLegacyModal={showLegacyModal}
+            showTechTreeModal={showTechTreeModal} activeWarModalId={state.activeWarModalId}
+            inspectedNationId={inspectedNationId} pendingWarMove={state.pendingWarMove}
             pendingWarDeclarationTargetId={state.pendingWarDeclarationTargetId}
             showAssimilationModal={state.showAssimilationModal}
             postPeaceAssimilationPrompt={state.postPeaceAssimilationPrompt}
-            showManpowerModal={showManpowerModal}
-            showParchmentHub={showParchmentHub}
-            parchmentAlertSummary={parchmentAlertSummary}
-            isAutoSaving={isAutoSaving}
-            autoSaveVerified={autoSaveVerified}
-            saveSplashMode={saveSplashMode}
-            saveSplashLabel={saveSplashLabel}
-            inspectedLandArmy={inspectedLandArmy}
-            selectedTerritory={selectedTerritory}
-            selectedSeaArmy={selectedSeaArmy}
-            selectedNavalFleet={selectedNavalFleet}
-            selectedNavalFleetBattle={selectedNavalFleetBattle}
-            selectedSeaArmyId={state.selectedSeaArmyId}
-            selectedNavalFleetId={state.selectedNavalFleetId}
-            selectedArmyStackId={state.selectedArmyStackId}
-            armyOrderSourceId={state.armyOrderSourceId}
-            seaArmyOrderSourceId={state.seaArmyOrderSourceId}
-            navalFleetOrderSourceId={state.navalFleetOrderSourceId}
-            redirectMovementId={redirectMovementId}
-            moveRatio={state.moveRatio}
-            aiCommanderEnabled={state.aiCommanderEnabled}
-            aiCommanderStance={state.aiCommanderStance}
+            showManpowerModal={showManpowerModal} showParchmentHub={showParchmentHub}
+            parchmentAlertSummary={parchmentAlertSummary} isAutoSaving={isAutoSaving}
+            autoSaveVerified={autoSaveVerified} saveSplashMode={saveSplashMode}
+            saveSplashLabel={saveSplashLabel} inspectedLandArmy={inspectedLandArmy}
+            selectedTerritory={selectedTerritory} selectedSeaArmy={selectedSeaArmy}
+            selectedNavalFleet={selectedNavalFleet} selectedNavalFleetBattle={selectedNavalFleetBattle}
+            selectedSeaArmyId={state.selectedSeaArmyId} selectedNavalFleetId={state.selectedNavalFleetId}
+            selectedArmyStackId={state.selectedArmyStackId} armyOrderSourceId={state.armyOrderSourceId}
+            seaArmyOrderSourceId={state.seaArmyOrderSourceId} navalFleetOrderSourceId={state.navalFleetOrderSourceId}
+            redirectMovementId={redirectMovementId} moveRatio={state.moveRatio}
+            aiCommanderEnabled={state.aiCommanderEnabled} aiCommanderStance={state.aiCommanderStance}
             aiCommanderScope={state.aiCommanderScope}
             activeBattleOverviewTerritoryId={state.activeBattleOverviewTerritoryId}
             openAdvantagesSignal={openAdvantagesSignal}
             activeConstructionSelection={activeConstructionSelection}
-            onSetShowParchmentHub={setShowParchmentHub}
-            onSetDismissedIncidents={setDismissedIncidents}
-            onSetShowManpowerModal={setShowManpowerModal}
-            onSetCouncilInitialTab={setCouncilInitialTab}
+            onSetShowParchmentHub={setShowParchmentHub} onSetDismissedIncidents={setDismissedIncidents}
+            onSetShowManpowerModal={setShowManpowerModal} onSetCouncilInitialTab={setCouncilInitialTab}
             onSetShowCouncilModal={setShowCouncilModal}
             onSetActiveConstructionSelection={setActiveConstructionSelection}
             onSetRedirectMovementId={setRedirectMovementId}
             onClearInspectedArmy={() => setSelectedArmyInspect(null)}
-            onSetActiveTab={handleSetActiveTab}
-            onFocusCoords={focusCoords}
-            onInspectNation={handleInspectNation}
-            onOpenLegacyModal={handleOpenLegacyModal}
-            onOpenAdvantages={handleOpenAdvantages}
-            onOpenTechTreeModal={handleOpenTechTreeModal}
+            onSetActiveTab={handleSetActiveTab} onFocusCoords={focusCoords}
+            onInspectNation={handleInspectNation} onOpenLegacyModal={handleOpenLegacyModal}
+            onOpenAdvantages={handleOpenAdvantages} onOpenTechTreeModal={handleOpenTechTreeModal}
             onOpenFormableCivilizations={handleOpenFormableCivilizations}
             onOpenPlayerInvestments={handleOpenPlayerInvestments}
             onActivateMacroMode={activateMacroMode}
             onSetMacroRecruitUnitMode={setMacroRecruitUnitMode}
-            onToggleBatchCity={toggleBatchCity}
-            onSetBatchMarchSourceIds={setBatchMarchSourceIds}
-            onSelectAllBatchCities={selectAllBatchCities}
-            onSelectReadyBatchCities={selectReadyBatchCities}
-            onSelectBorderBatchCities={selectBorderBatchCities}
-            onClearBatchCities={clearBatchCities}
+            onToggleBatchCity={toggleBatchCity} onSetBatchMarchSourceIds={setBatchMarchSourceIds}
+            onSelectAllBatchCities={selectAllBatchCities} onSelectReadyBatchCities={selectReadyBatchCities}
+            onSelectBorderBatchCities={selectBorderBatchCities} onClearBatchCities={clearBatchCities}
             onSetBatchMarchTargetPicking={setBatchMarchTargetPicking}
-            onSetBatchMarchRatio={setBatchMarchRatio}
-            onStartBatchMarch={startBatchMarchFromDrawer}
-            onDismissToast={handleDismissToast}
-            actions={actions}
+            onSetBatchMarchRatio={setBatchMarchRatio} onStartBatchMarch={startBatchMarchFromDrawer}
+            onDismissToast={handleDismissToast} actions={actions}
           />
         )}
       </CampaignMapViewport>

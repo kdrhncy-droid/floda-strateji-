@@ -252,8 +252,8 @@ export const ModernTitleMenuHome: React.FC<ModernTitleMenuHomeProps> = ({
               onOpenVersionInfo();
             }}
             title={t('title.versionTooltip')}
-            aria-label={t('title.info')}
-            className={`modern-rail-btn w-10 h-10 rounded-md flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+            aria-label={`${t('title.info')} v${APP_VERSION}`}
+            className={`modern-rail-btn w-11 min-h-[44px] rounded-md flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
               isModern
                 ? 'text-[#a8adb8] hover:text-[#f5f6f8] hover:bg-[#1e2025] border border-white/12 hover:border-[#d8b97a]/45'
                 : 'text-[#c2b299] hover:text-[#faf2e0] hover:bg-[#241b12] border border-[#caa15a]/30 hover:border-[#e0b86e]/70'
@@ -541,11 +541,13 @@ export const ModernTitleMenuHome: React.FC<ModernTitleMenuHomeProps> = ({
               </button>
               <button
                 type="button"
+                data-testid="open-version-info-portrait-btn"
+                aria-label={`${t('title.info')} v${APP_VERSION}`}
                 onClick={() => {
                   sound.playClick();
                   onOpenVersionInfo();
                 }}
-                className={`min-h-[40px] rounded-md border flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold cursor-pointer ${portraitBtnCls}`}
+                className={`min-h-[44px] rounded-md border flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold cursor-pointer ${portraitBtnCls}`}
               >
                 <Info className={`w-3.5 h-3.5 ${accentText}`} />
                 <span className="font-mono-num">v{APP_VERSION}</span>

@@ -308,7 +308,7 @@ const HISTORICAL_PACKS_1934: HistoricalCountryPack1934[] = [
           geopolitics: {
             territorialDemands: [
               {
-                provinceIds: ['760_ALP', '760_DMS'],
+                provinceIds: ['760_ALP', '760'],
                 targetNationId: '250',
                 peacefulYieldChanceBias: 12,
                 warOnRefusal: true,

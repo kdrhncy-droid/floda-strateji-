@@ -9,8 +9,22 @@ async function prepareMenu(page: Page) {
     await skipSplash.click();
   }
   await expect(page).toHaveTitle(/Floda ReignOf/);
-  const menu = page.getByRole('dialog', { name: /FLODA REIGNOF|FLODA/i });
-  await expect(menu.getByText('Floda ReignOf', { exact: true }).locator('visible=true')).toBeVisible();
+  const menu = page.getByTestId('aoh3-home-menu');
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('heading', { name: /FLODA REIGNOF/i })).toBeVisible();
+}
+
+async function dismissOnboardingIfPresent(page: Page) {
+  const closeTutorial = page.getByTestId('guided-tutorial-close-btn');
+  if (await closeTutorial.isVisible({ timeout: 1500 }).catch(() => false)) {
+    await closeTutorial.click();
+    await expect(closeTutorial).toBeHidden();
+    return;
+  }
+  const tutorialDone = page.getByRole('button', { name: 'Tamam', exact: true });
+  if (await tutorialDone.isVisible({ timeout: 600 }).catch(() => false)) {
+    await tutorialDone.click();
+  }
 }
 
 async function enter1440Campaign(page: Page) {
@@ -20,10 +34,7 @@ async function enter1440Campaign(page: Page) {
   await page.locator('button[data-start="true"]').first().click();
   await expect(page.getByTestId('hud-player-flag-btn')).toBeVisible({ timeout: 30000 });
   await expect(page.getByTestId('world-map-container').locator(':scope > canvas')).toBeVisible();
-  const tutorialDone = page.getByRole('button', { name: 'Tamam', exact: true });
-  if (await tutorialDone.isVisible({ timeout: 1500 }).catch(() => false)) {
-    await tutorialDone.click();
-  }
+  await dismissOnboardingIfPresent(page);
 }
 
 test.describe('Floda ReignOf — Tarayıcı & iPhone E2E Paketi', () => {
@@ -45,13 +56,24 @@ test.describe('Floda ReignOf — Tarayıcı & iPhone E2E Paketi', () => {
 
   test('Bilgi düğmesi güncel sürüm notlarını ve yol haritasını gösterir', async ({ page }) => {
     await prepareMenu(page);
-    const infoButton = page.locator('[data-testid="open-version-info-btn"]').filter({ hasText: 'v1.10.0' }).first();
+    const landscapeInfo = page.getByTestId('open-version-info-btn');
+    const portraitInfo = page.getByTestId('open-version-info-portrait-btn');
+    const infoButton = (await landscapeInfo.isVisible().catch(() => false))
+      ? landscapeInfo
+      : portraitInfo;
+    await expect(infoButton).toBeVisible();
     await expect(infoButton).toContainText('v1.10.0');
-    // On narrow portrait viewports the menu uses an animated bottom layer; force the
-    // already-visible semantic button click so the test does not depend on its motion.
-    await infoButton.click({ force: true });
+    await infoButton.click();
+
     const info = page.getByTestId('version-roadmap-modal');
     await expect(info).toBeVisible();
+    const box = await info.boundingBox();
+    const vp = page.viewportSize()!;
+    expect(box).not.toBeNull();
+    expect(box!.y).toBeGreaterThanOrEqual(-1);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(vp.height + 2);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(vp.width + 2);
+
     await expect(info.getByText('Floda ReignOf Kimliği, Mobil Okunabilirlik ve Profesyonel Paketleme')).toBeVisible();
     await expect(info.getByText(/Değişen Kaynakları Güncelle/)).toBeVisible();
     await expect(info.getByText(/drawer code-splitting/i)).toBeVisible();
@@ -59,7 +81,7 @@ test.describe('Floda ReignOf — Tarayıcı & iPhone E2E Paketi', () => {
     await expect(info.getByText('Denge ve Okunabilirlik İncelemeleri')).toBeVisible();
   });
 
-  test('2. 1440 seferi başlatma, harita canvas çizimi ve üst HUD günlük gelir görünürlüğü', async ({
+  test('2. 1440 seferi başlatma, harita canvas çizimi, HUD metrikleri ve bildirim rozeti kontrolü', async ({
     page,
   }) => {
     const runtimeErrors: string[] = [];
@@ -70,8 +92,19 @@ test.describe('Floda ReignOf — Tarayıcı & iPhone E2E Paketi', () => {
     const mapCanvas = page.getByTestId('world-map-container').locator(':scope > canvas');
     await expect(mapCanvas).toBeVisible();
 
-    // The stable contract is the top HUD itself; sub-stat presentation is mode/viewport adaptive.
     await expect(page.getByTestId('hud-player-flag-btn')).toBeVisible();
+    await expect(page.getByTestId('hud-manpower-btn')).toBeVisible();
+    await expect(page.getByTestId('hud-manpower-value')).toBeVisible();
+    await expect(page.getByTestId('hud-research-btn')).toBeVisible();
+    await expect(page.getByTestId('hud-parchment-btn')).toBeVisible();
+
+    // Notification badge must never show a bogus "+9"
+    const badge = page.getByTestId('hud-notification-badge');
+    if (await badge.isVisible().catch(() => false)) {
+      const txt = (await badge.textContent())?.trim() || '';
+      expect(txt).not.toBe('+9');
+      expect(Number(txt)).toBeGreaterThan(0);
+    }
 
     const overflowX = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth
@@ -80,26 +113,37 @@ test.describe('Floda ReignOf — Tarayıcı & iPhone E2E Paketi', () => {
     expect(runtimeErrors).toEqual([]);
   });
 
-  test('3. Yönetim çekmecelerinin açılıp kapanması', async ({
+  test('3. Yönetim çekmecelerinin semantic testid ile açılıp kapanması ve ekran içi sınır kontrolü', async ({
     page,
   }) => {
+    test.setTimeout(60000);
     await enter1440Campaign(page);
+    const vp = page.viewportSize()!;
 
-    const navLabels = ['Yönetim', 'Ekonomi', 'İnşaat', 'Ordu', 'Diplomasi'];
-    for (const label of navLabels) {
-      const btn = page.getByRole('button', { name: new RegExp(label, 'i') }).first();
+    const tabs = ['government', 'economy', 'construction', 'military', 'diplomacy'] as const;
+    for (const tab of tabs) {
+      const btn = page.getByTestId(`nav-tab-${tab}`);
+      await expect(btn).toBeVisible();
       await btn.click();
-      // HUD/rail buttons use drawer state rather than aria-pressed in the current layout.
-      await expect(page.getByTestId('drawer-close-btn')).toBeVisible();
+      await expect(btn).toHaveAttribute('aria-expanded', 'true');
 
-      if (label === 'Yönetim') {
-        // Ensure removed "Hızlandır" gold-boost button does not exist anywhere in Tech Tree
+      const drawer = page.getByTestId(`command-drawer-${tab}`);
+      await expect(drawer).toBeVisible();
+      const closeBtn = page.getByTestId('drawer-close-btn');
+      await expect(closeBtn).toBeVisible();
+
+      const drawerBox = await drawer.boundingBox();
+      expect(drawerBox).not.toBeNull();
+      expect(drawerBox!.x + drawerBox!.width).toBeLessThanOrEqual(vp.width + 2);
+      expect(drawerBox!.y + drawerBox!.height).toBeLessThanOrEqual(vp.height + 2);
+
+      if (tab === 'government') {
         await expect(
           page.locator('button').filter({ hasText: /^Hızlandır$/i })
         ).toHaveCount(0);
       }
 
-      if (label === 'Ordu') {
+      if (tab === 'military') {
         const mercTab = page.getByTestId('recruit-tab-mercenary');
         if (await mercTab.isVisible().catch(() => false)) {
           await mercTab.click();
@@ -112,7 +156,7 @@ test.describe('Floda ReignOf — Tarayıcı & iPhone E2E Paketi', () => {
     }
 
     // Close active drawer cleanly
-    const closeBtn = page.getByRole('button', { name: /Paneli kapat/i });
+    const closeBtn = page.getByTestId('drawer-close-btn');
     await expect(closeBtn).toBeVisible();
     await closeBtn.click();
     await expect(closeBtn).toBeHidden();

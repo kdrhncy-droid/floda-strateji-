@@ -1238,7 +1238,9 @@ export interface RecruitFeedbackEvent {
   timestamp: number;
 }
 
-export type BottomDrawerTab = 'NONE' | 'TERRITORY' | 'CONSTRUCTION' | 'ECONOMY' | 'DIPLOMACY' | 'GOVERNMENT' | 'MILITARY';
+export type { EconomyCapWarningNotice, UnlockBannerNotification } from './notifications';
+
+export type BottomDrawerTab = 'NONE' | 'TERRITORY' | 'CONSTRUCTION' | 'ECONOMY' | 'ECONOMY_INVEST' | 'DIPLOMACY' | 'GOVERNMENT' | 'MILITARY';
 
 export type TacticalFormationId = 'HILAL_TURAN' | 'FLANK_PENETRATION' | 'ARTILLERY_PREP' | 'IRON_PORCUPINE' | 'ALL_OUT_CHARGE' | 'BALANCED_LINE';
 

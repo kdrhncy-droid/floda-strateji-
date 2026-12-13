@@ -502,6 +502,7 @@ export function blitSettledMapLayer(params: {
         baseOverscan
       );
       ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = isInteracting ? 'medium' : 'high';
       ctx.drawImage(
         baseCanvas,
         0,

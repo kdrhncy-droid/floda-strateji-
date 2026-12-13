@@ -705,7 +705,8 @@ html[data-floda-ui-mod='custom'] .hud-nav-active {
     -webkit-overflow-scrolling: touch;
   }
 
-  .hud-drawer-wrapper[data-drawer-tab="CONSTRUCTION"] .hud-drawer-body {
+  .hud-drawer-wrapper[data-drawer-tab="CONSTRUCTION"] .hud-drawer-body,
+  .hud-drawer-wrapper[data-drawer-tab="ECONOMY_INVEST"] .hud-drawer-body {
     overflow: hidden !important;
     display: flex !important;
     flex-direction: column !important;
@@ -2101,6 +2102,49 @@ html[data-floda-ui-mod='custom'] .hud-nav-active {
   .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] .landscape-left-sticky-tabs [role="tab"] svg { display: none !important; }
   .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] .landscape-left-sticky-tabs { padding-top: 0 !important; padding-bottom: 0.18rem !important; }
   .hud-drawer-wrapper[data-drawer-tab="GOVERNMENT"] .landscape-left-sticky-tabs [role="tab"] { min-height: 30px !important; padding: 2px 4px !important; font-size: 10px !important; }
+
+  /* Economy Investment drawer: slim AoH3 left dock leaving ~60% map visible, high-density single-line rows */
+  .hud-drawer-wrapper[data-drawer-tab="ECONOMY_INVEST"] {
+    width: clamp(292px, 41vw, 376px) !important;
+    bottom: max(0.3rem, env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .hud-drawer-wrapper[data-drawer-tab="ECONOMY_INVEST"] .hud-drawer-header {
+    padding: 0.14rem 0.55rem !important;
+    min-height: 1.75rem !important;
+  }
+  .hud-drawer-wrapper[data-drawer-tab="ECONOMY_INVEST"] .hud-drawer-body {
+    padding: 0.22rem 0.38rem !important;
+  }
+  .hud-drawer-wrapper[data-drawer-tab="ECONOMY_INVEST"] [data-testid="economy-investment-drawer"] {
+    gap: 0.2rem !important;
+  }
+  .hud-drawer-wrapper[data-drawer-tab="ECONOMY_INVEST"] .eco-invest-intro {
+    display: none !important;
+  }
+  .hud-drawer-wrapper[data-drawer-tab="ECONOMY_INVEST"] .eco-invest-exploit-btn {
+    min-height: 26px !important;
+    padding: 0.18rem 0.42rem !important;
+  }
+  .hud-drawer-wrapper[data-drawer-tab="ECONOMY_INVEST"] .eco-invest-repeat-bar {
+    padding: 0.15rem 0.38rem !important;
+  }
+  .hud-drawer-wrapper[data-drawer-tab="ECONOMY_INVEST"] .eco-repeat-btn {
+    min-height: 24px !important;
+    width: 24px !important;
+    height: 24px !important;
+  }
+  .hud-drawer-wrapper[data-drawer-tab="ECONOMY_INVEST"] .eco-invest-table-header {
+    padding: 0.12rem 0.35rem !important;
+    font-size: 9px !important;
+  }
+  .hud-drawer-wrapper[data-drawer-tab="ECONOMY_INVEST"] .eco-sort-col {
+    min-height: 22px !important;
+  }
+  .hud-drawer-wrapper[data-drawer-tab="ECONOMY_INVEST"] .eco-invest-row {
+    min-height: 29px !important;
+    padding: 0.16rem 0.35rem !important;
+    gap: 0.2rem !important;
+  }
 }
 
 .tutorial-spotlight-ring {

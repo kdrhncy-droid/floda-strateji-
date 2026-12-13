@@ -141,7 +141,11 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = (props) => {
               data-testid="gov-tab-focuses"
               onClick={() => {
                 sound.playClick();
-                setDrawerSection("FOCUSES");
+                if (onOpenFocusTreeModal) {
+                  onOpenFocusTreeModal();
+                } else {
+                  setDrawerSection("FOCUSES");
+                }
               }}
               className={`relative min-h-[38px] px-1.5 py-1 rounded-lg text-[10.5px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
                 drawerSection === "FOCUSES"
@@ -200,6 +204,8 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = (props) => {
               className={`relative min-h-[38px] px-1.5 py-1 rounded-lg text-[10.5px] font-bold flex items-center justify-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
                 drawerSection === "ADVANTAGES"
                   ? "bg-gradient-to-r from-[#caa15a] to-[#e0b86e] text-[#14110e] shadow"
+                  : unspentAdvantagePoints > 0
+                  ? "bg-amber-950/75 text-amber-100 border border-amber-400/75 shadow-[0_0_10px_rgba(251,191,36,0.45)] hover:bg-amber-900/80"
                   : "text-[#d8cbb5] hover:text-white"
               }`}
             >

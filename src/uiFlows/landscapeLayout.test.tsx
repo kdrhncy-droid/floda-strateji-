@@ -336,25 +336,24 @@ test('Landscape: TitleMenuModal switches to a side-by-side landscape layout with
       })
     );
     const root = view.container;
-    const sideBySide = Array.from(root.querySelectorAll('*')).find((el) => hasClass(el, 'landscape:flex-row'));
-    assert.ok(sideBySide, 'menu content becomes a row in landscape');
-    const aside = root.querySelector('aside') as HTMLElement | null;
-    assert.ok(aside, 'menu panel (aside) renders');
-    assert.ok(hasClass(aside, 'landscape:w-[300px]'), 'panel is 300px wide on small landscape phones');
-    assert.ok(hasClass(aside, 'sm:landscape:w-[345px]'), '…345px on ≥640px landscape phones');
-    assert.ok(hasClass(aside, 'landscape:h-full'), 'panel spans the viewport height');
-    assert.ok(hasClass(aside, 'portrait:max-w-md'), 'portrait keeps the centred panel');
-    const panel = aside.querySelector('.aoh3-menu-panel') as HTMLElement | null;
-    assert.ok(panel, 'panel renders');
-    assert.ok(hasClass(panel, 'landscape:max-h-full') && hasClass(panel, 'landscape:overflow-y-auto'), 'panel scrolls internally instead of overflowing');
-    assert.ok(panel.scrollHeight >= 0);
-    const utilityActions = panel.querySelector('[data-testid="title-menu-utility-actions"]') as HTMLElement | null;
-    assert.ok(utilityActions?.className.includes('grid-cols-3'), 'compact utility actions remain in one row');
-    const modsShortcut = panel.querySelector('[data-testid="menu-mods-btn"]') as HTMLElement | null;
-    assert.ok(modsShortcut?.className.includes('flex-col'), 'Modlar label sits below its icon in the compact utility row');
+    const homeShell = root.querySelector('[data-testid="aoh3-home-menu"]') as HTMLElement | null;
+    assert.ok(homeShell, 'unified home menu shell renders');
+    assert.ok(hasClass(homeShell, 'landscape:flex-row'), 'menu content becomes a row in landscape');
+    const rail = root.querySelector('aside') as HTMLElement | null;
+    assert.ok(rail, 'landscape slim utility rail (aside) renders');
+    assert.ok(hasClass(rail, 'landscape:flex'), 'utility rail is visible in landscape');
+    const commandCol = root.querySelector('section') as HTMLElement | null;
+    assert.ok(commandCol, 'command card column (section) renders');
+    assert.ok(hasClass(commandCol, 'landscape:w-[348px]'), 'command column is 348px wide on small landscape phones');
+    assert.ok(hasClass(commandCol, 'sm:landscape:w-[388px]'), '…388px on >=640px landscape phones');
+    assert.ok(hasClass(commandCol, 'landscape:h-full'), 'command column spans viewport height');
+    assert.ok(hasClass(commandCol, 'overflow-y-auto'), 'command column scrolls internally instead of overflowing');
+    assert.ok(hasClass(commandCol, 'portrait:max-w-md'), 'portrait keeps the centred panel');
+    const modsShortcut = root.querySelector('[data-testid="menu-mods-btn"]') as HTMLElement | null;
+    assert.ok(modsShortcut?.className.includes('flex-col'), 'Modlar label sits below its icon in the rail');
     // Landscape-only decorations exist and are gated behind the variant
-    assert.ok(countClass(root, 'landscape:block') >= 1, 'landscape-only crest block present');
-    assert.ok(countClass(root, 'lg:landscape:flex') >= 1, 'creator plaque only on large landscape');
+    assert.ok(countClass(root, 'landscape:block') >= 1, 'landscape-only overlay layers present');
+    assert.ok(countClass(root, 'lg:landscape:flex') >= 1, 'scenario plaque only on large landscape');
     assertNoFullViewportHeight(root, `TitleMenuModal @ ${w}×${h}`);
     await view.unmount();
   }
@@ -400,31 +399,19 @@ test('Landscape: TopHudBar and SelectedProvinceBar expose the hooks the landscap
         onOpenNewsDrawer: () => {},
       })
     );
-    const header = hud.container.querySelector('.hud-header') as HTMLElement | null;
-    assert.ok(header, '.hud-header renders (the landscape CSS targets it)');
-    const strip = hud.container.querySelector('.hud-header > .aoh3-stat-strip') as HTMLElement | null;
-    assert.ok(strip, 'stat strip is a direct child of the HUD header (CSS: display:contents on the first wrapper)');
-    assert.equal(strip.children.length, 6, 'all six indicators are direct, fixed grid cells');
-    assert.equal(strip.querySelector('.aoh3-stat-scroll'), null, 'no resource indicator is placed in a scroll-only region');
-    for (const testId of ['hud-population-btn', 'hud-research-btn', 'hud-legacy-btn', 'hud-military-btn', 'hud-manpower-btn']) {
-      assert.ok(strip.querySelector(`[data-testid="${testId}"]`), `${testId} remains directly visible in the fixed strip`);
+    const header = hud.container.querySelector('.hud-header[data-modern-top-hud="true"]') as HTMLElement | null;
+    assert.ok(header, '.hud-header[data-modern-top-hud="true"] renders (the landscape CSS targets it)');
+    const strip = hud.container.querySelector('[data-testid="hud-metrics-dock"]') as HTMLElement | null;
+    assert.ok(strip, 'unified 6-metric telemetry dock renders inside the HUD header');
+    assert.equal(strip.children.length, 6, 'all six indicators are direct grid cells');
+    for (const testId of ['hud-treasury-btn', 'hud-population-btn', 'hud-research-btn', 'hud-legacy-btn', 'hud-army-btn', 'hud-manpower-btn']) {
+      assert.ok(strip.querySelector(`[data-testid="${testId}"]`), `${testId} remains directly visible in the metrics dock`);
     }
-    const resourceIcons = Array.from(hud.container.querySelectorAll<HTMLImageElement>('.aoh3-stat-emblem'));
-    assert.equal(resourceIcons.length, 6, 'all six resource illustrations remain mounted');
-    for (const asset of ['treasury', 'population', 'research', 'legacy', 'army', 'manpower']) {
-      assert.ok(resourceIcons.some(icon => icon.src.includes(`resource_${asset}.jpg`)), `${asset} has its own resource icon`);
-    }
-    assert.ok(resourceIcons.every(icon => icon.getAttribute('aria-hidden') === 'true'), 'decorative resource illustrations remain hidden from screen readers');
-    assert.ok(countClass(hud.container, 'aoh3-crest-ribbon') >= 1, 'crest ribbon present so the landscape hide rule has a target');
-    assert.ok(hud.container.querySelectorAll('.aoh3-stat-sub').length >= 3, 'daily gold / manpower / research sub-labels remain (compact 0.5rem in landscape)');
-    const topbtns = Array.from(hud.container.querySelectorAll('.aoh3-topbtn')) as HTMLElement[];
-    assert.ok(topbtns.length >= 1, 'the pause/resume top button remains reachable in landscape');
-    assert.ok(hud.container.querySelectorAll('.hud-header button').length >= 4, 'every header button stays mounted (nothing is unmounted for landscape)');
-    // `.aoh3-topbtn` boxes are sized by the stylesheet (1.65rem squares in landscape), not by utilities —
-    // so each one must carry the hook class and render an icon.
-    for (const b of topbtns) {
-      assert.ok(b.querySelector('svg'), 'top button renders its icon (no text to wrap)');
-    }
+    assert.ok(hud.container.querySelectorAll('.modern-hud-metric-sub').length >= 3, 'daily gold / manpower / research sub-labels remain visible');
+    const playPauseBtn = hud.container.querySelector('[data-testid="modern-hud-playpause-btn"]') as HTMLElement | null;
+    assert.ok(playPauseBtn, 'the pause/resume top button remains reachable in landscape');
+    assert.ok(playPauseBtn.querySelector('svg'), 'play/pause button renders its icon');
+    assert.ok(hud.container.querySelectorAll('.hud-header button').length >= 8, 'all top HUD interactive controls stay mounted');
     assertNoFullViewportHeight(hud.container, `TopHudBar @ ${w}×${h}`);
     await hud.unmount();
 

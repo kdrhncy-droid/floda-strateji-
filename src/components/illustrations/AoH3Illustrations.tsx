@@ -333,13 +333,20 @@ export const AoH3GlyphSvg: React.FC<{
   }
 };
 
-/**
- * Custom Vector Resource SVG Icons in unified Antique Gold + Parchment Scale
- */
-export const ResourceSvg: React.FC<{
-  resource: string;
-  className?: string;
-}> = ({ resource, className = 'w-3.5 h-3.5' }) => {
+const ILLUSTRATED_RESOURCE_TYPES = new Set<string>(['KERESTE', 'SIGIR', 'PAMUK', 'TAHIL', 'DEMIR_CELIK', 'ALTIN', 'PETROL', 'DOGALGAZ', 'TICARET_BOGAZI', 'FINANS_MERKEZI', 'YARI_ILETKEN', 'NADIR_TOPRAK', 'KOMUR', 'BAKIR', 'IPEK_BAHARAT', 'ZEYTIN_MEYVE', 'BALIK_DENIZ', 'MERMER_TAS']);
+
+/** Illustrated Resource Icon (painted transparent PNG with crisp vector SVG fallback). */
+export const ResourceSvg: React.FC<{ resource: string; className?: string }> = ({
+  resource,
+  className = 'w-4 h-4',
+}) => {
+  const [imgFailed, setImgFailed] = React.useState(false);
+  if (!imgFailed && ILLUSTRATED_RESOURCE_TYPES.has(resource)) {
+    return (
+      <img src={`/assets/resources/${resource}.png`} alt={resource} loading="eager" decoding="async" draggable={false} referrerPolicy="no-referrer" onError={() => setImgFailed(true)} className={`${className} object-contain shrink-0 drop-shadow-[0_1px_1.5px_rgba(0,0,0,0.75)] select-none`} />
+    );
+  }
+
   switch (resource) {
     case 'KERESTE':
       return (

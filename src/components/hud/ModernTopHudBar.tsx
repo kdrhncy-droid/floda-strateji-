@@ -22,6 +22,7 @@ import {
 import type { NationEconomyBreakdown } from '../../engine/simulationEngine';
 import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import { sound } from '../../utils/soundEngine';
+import { computeNotificationBadgeState } from '../../utils/notificationFilter';
 import { ModernTopHudMetricsDock } from './ModernTopHudMetricsDock';
 
 export interface ModernTopHudBarProps {
@@ -29,6 +30,8 @@ export interface ModernTopHudBarProps {
   playerNation: Nation;
   nationTitle: string;
   playerEconomy: NationEconomyBreakdown;
+  playerManpowerCap?: number;
+  intlLocale?: string;
   recentRecruitFeedback?: RecruitFeedbackEvent | null;
   activeTab: BottomDrawerTab;
   speed: SpeedLevel;
@@ -90,6 +93,8 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
   playerNation,
   nationTitle,
   playerEconomy,
+  playerManpowerCap,
+  intlLocale = 'tr-TR',
   recentRecruitFeedback = null,
   activeTab,
   speed,
@@ -139,7 +144,10 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
   onZoomOut,
 }) => {
   const isModern = visualStyle === 'modern';
-  const totalAlerts = parchmentAlertCount + newsCount;
+  const notificationBadge = computeNotificationBadgeState({
+    unreadNewsCount: newsCount,
+    parchmentAlertCount,
+  });
   const isSupplyCritical = supplyStatus === 'CRITICAL' || supplyStatus === 'COLLAPSE';
   const isSupplyStrained = supplyStatus === 'STRAINED' || supplyStatus === 'WARNING';
   const activeSpeedDisplay: SpeedLevel = speed === 0 ? 1 : speed;
@@ -390,13 +398,18 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
             <button
               type="button"
               data-testid="hud-parchment-btn"
+              aria-expanded={isParchmentOpen}
               onClick={() => {
                 sound.playClick();
                 if (onToggleParchment) onToggleParchment();
                 else onOpenNewsDrawer();
               }}
               title="Bildirimler & Gündem"
-              aria-label="Bildirimler"
+              aria-label={
+                notificationBadge.hasNotifications
+                  ? `Bildirimler (${notificationBadge.totalCount})`
+                  : 'Bildirimler'
+              }
               className={`relative w-7 h-7 rounded-md border flex items-center justify-center transition-colors cursor-pointer ${
                 isParchmentOpen
                   ? activePlateCls
@@ -406,9 +419,12 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
               }`}
             >
               <Bell className="w-3.5 h-3.5" />
-              {totalAlerts > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-[#d8b97a] text-[#0c0d0f] font-mono-num text-[9px] font-extrabold flex items-center justify-center">
-                  {totalAlerts}
+              {notificationBadge.hasNotifications && (
+                <span
+                  data-testid="hud-notification-badge"
+                  className="absolute -top-1 -right-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-[#d8b97a] text-[#0c0d0f] font-mono-num text-[9px] font-extrabold flex items-center justify-center"
+                >
+                  {notificationBadge.badgeText}
                 </span>
               )}
             </button>
@@ -484,6 +500,8 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
         isModern={isModern}
         playerNation={playerNation}
         playerEconomy={playerEconomy}
+        playerManpowerCap={playerManpowerCap}
+        intlLocale={intlLocale}
         recentRecruitFeedback={recentRecruitFeedback}
         activeTab={activeTab}
         treasuryLabel={treasuryLabel}

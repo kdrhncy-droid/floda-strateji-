@@ -24,6 +24,8 @@ import {
   BUILDING_CLEAR_HIGHLIGHTS,
   BUILDING_DETAILS,
   BUILDING_PURPOSE,
+  formatSpecialtyDescription,
+  formatSpecialtyNumericBonuses,
   previewBuildingConcreteImpact,
 } from '../../engine/buildingImpactPreview';
 import { BUILDING_MAINTENANCE_GOLD_PER_LEVEL } from '../../engine/simulationEngine';
@@ -223,11 +225,8 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
           id: `spec:${opt.id}`,
           option: opt,
           title: opt.name,
-          description: `Bu kaynağa sahip şehirde üretimi +${opt.gdpBonus} artırır ve ${boostName} yapısını +1 seviye yükseltir.`,
-          numericBonuses: [
-            `+${opt.gdpBonus} Şehir Üretimi`,
-            `+1 ${boostName}`,
-          ],
+          description: formatSpecialtyDescription(opt.gdpBonus, opt.buildingBoost, boostName),
+          numericBonuses: formatSpecialtyNumericBonuses(opt.gdpBonus, opt.buildingBoost, boostName),
           categories: ['RESOURCES'],
           baseCost: opt.costGold,
           baseBuildDays: opt.buildDays,
@@ -645,7 +644,7 @@ const ClassicConstructionDrawer: React.FC<CommandDrawersProps> = ({
             gainLabel:
               elig.reason === 'MAXED'
                 ? 'Azami seviye'
-                : `+${opt.gdpBonus} GSYİH · ${concreteImpact.summaryText}`,
+                : `${formatSpecialtyNumericBonuses(opt.gdpBonus, opt.buildingBoost, opt.shortName)[0]} · ${concreteImpact.summaryText}`,
           };
         }
       })

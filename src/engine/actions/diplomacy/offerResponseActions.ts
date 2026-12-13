@@ -13,6 +13,7 @@ import {
   isAtWar,
   relationKey,
 } from '../../core/diplomacyHelpers';
+import { clearOpposingWarPacts } from '../../core/warPactCleanup';
 import { evacuateInvalidStationedArmies } from '../../core/stationedArmyHelpers';
 import {
   ALLIANCE_DURATION_TICKS,
@@ -255,7 +256,11 @@ export function respondToDiplomaticOfferDomain(params: {
         };
         return {
           soundCue: 'warHorn',
-          relations: baseDeclineRel,
+          relations: clearOpposingWarPacts(
+            baseDeclineRel,
+            resolution.attackers,
+            resolution.defenders
+          ),
           wars: [...wars, newWar],
           newsEvents: prependNews(
             newsEvents,

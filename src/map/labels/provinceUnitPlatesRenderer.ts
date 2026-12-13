@@ -13,6 +13,7 @@ import {
   Territory,
 } from '../../types/game';
 import { calculateProvinceDevelopment } from '../../engine/simulationEngine';
+import { drawProvinceResourceIconSprite } from './provinceResourceIconsCanvas';
 import { TERRAIN_INFO } from '../../engine/core/terrainAndRulerHelpers';
 import { getTerritorySupplyGraceDays } from '../../engine/supplyLineEngine';
 import { formatTroopsShort } from '../../utils/formatters';
@@ -35,6 +36,7 @@ import {
   boxesCollide,
   computeMapUnitScale,
   computeWorldLockedCityLabelStyle,
+  computeWorldLockedResourceIconSize,
   formatTroopBadgeNumber,
   isNationPlayerOrAlly,
   measureCachedTextWidth,
@@ -250,6 +252,7 @@ export function drawProvinceResourceBadge(params: {
   zoomK: number;
   namePlaced: boolean;
   isSelected: boolean;
+  worldBounds?: { width: number; height: number };
   placedBoxes: PlacedBox[];
 }): void {
   const {
@@ -262,33 +265,29 @@ export function drawProvinceResourceBadge(params: {
     zoomK,
     namePlaced,
     isSelected,
+    worldBounds,
     placedBoxes,
   } = params;
 
   const resMeta = RESOURCE_INFO[t.resource] || RESOURCE_INFO.TAHIL;
   const dev = calculateProvinceDevelopment(t, owner);
-  const resY = namePlaced ? sy + 8 : sy;
-  const showDetailText = isSelected || zoomK >= 2.25;
-  const pillText =
-    mapMode === 'RESOURCES'
-      ? showDetailText
-        ? `${resMeta.shortName} ${dev.effectiveResourceValue}A`
-        : `${resMeta.shortName.slice(0, 3).toUpperCase()} ${dev.effectiveResourceValue}A`
-      : showDetailText
-      ? `${dev.developmentScore}P · ${resMeta.shortName} ${dev.effectiveResourceValue}A`
-      : `${dev.developmentScore}P`;
 
-  const fontPx = isSelected ? 10 : zoomK >= 1.8 ? 9.2 : 8.4;
-  const pillFont = `700 ${fontPx}px "JetBrains Mono", "Plus Jakarta Sans", sans-serif`;
-  const textW = measureCachedTextWidth(ctx, pillFont, pillText);
-  const dotReserve = 9;
-  const pillW = Math.max(38, textW + 10 + dotReserve);
-  const pillH = isSelected ? 17 : 15;
+  // AoH3-style standalone illustrated resource icon rendered across ALL nations (ours + foreign)
+  // in ECONOMIC (Ekonomiye Yatırım) and RESOURCES map modes, locked to province world bounds.
+  const isEcoMode = mapMode === 'ECONOMIC';
+  const { iconSize } = computeWorldLockedResourceIconSize({
+    worldBounds,
+    zoomK,
+    isSelected,
+  });
+  const iconY = namePlaced ? sy + iconSize * 0.48 : sy;
+  // Tighter collision box in ECONOMIC mode so closely packed neighboring provinces still display their resource icons
+  const hitHalf = isEcoMode ? iconSize * 0.28 : iconSize * 0.46;
   const rBox: PlacedBox = {
-    x1: sx - pillW / 2 - 1,
-    y1: resY - pillH / 2 - 1,
-    x2: sx + pillW / 2 + 1,
-    y2: resY + pillH / 2 + 1,
+    x1: sx - hitHalf,
+    y1: iconY - hitHalf,
+    x2: sx + hitHalf,
+    y2: iconY + hitHalf,
   };
 
   if (!isSelected && boxesCollide(rBox, placedBoxes)) {
@@ -296,35 +295,40 @@ export function drawProvinceResourceBadge(params: {
   }
 
   placedBoxes.push(rBox);
-  const rx = sx - pillW / 2;
-  const ry = resY - pillH / 2;
+  drawProvinceResourceIconSprite(ctx, t.resource, sx, iconY, iconSize);
 
-  ctx.save();
-  ctx.font = pillFont;
-  ctx.fillStyle = 'rgba(7, 12, 24, 0.92)';
-  ctx.strokeStyle =
-    mapMode === 'RESOURCES'
-      ? resMeta.color
-      : dev.developmentScore >= 68
-      ? '#34D399'
-      : '#F59E0B';
-  ctx.lineWidth = isSelected ? 1.6 : 1.15;
-  ctx.beginPath();
-  ctx.roundRect(rx, ry, pillW, pillH, 5);
-  ctx.fill();
-  ctx.stroke();
+  const half = iconSize * 0.5;
 
-  // Crisp colored resource indicator dot
-  ctx.fillStyle = resMeta.color;
-  ctx.beginPath();
-  ctx.arc(rx + 6.5, resY, 2.7, 0, Math.PI * 2);
-  ctx.fill();
+  // Keep ECONOMIC mode pure icon-only like AoH3; show value tag only in RESOURCES mode when zoomed/selected
+  if (!isEcoMode && (isSelected || (mapMode === 'RESOURCES' && zoomK >= 2.35))) {
+    const labelText =
+      mapMode === 'RESOURCES'
+        ? `${resMeta.shortName} ${dev.effectiveResourceValue}A`
+        : `${resMeta.shortName} · ${dev.effectiveResourceValue}A`;
+    const fontPx = isSelected ? 9.5 : 8.5;
+    const tagFont = `700 ${fontPx}px "JetBrains Mono", "Plus Jakarta Sans", sans-serif`;
+    const textW = measureCachedTextWidth(ctx, tagFont, labelText);
+    const pillW = Math.max(32, textW + 8);
+    const pillH = 13;
+    const tagY = iconY + half + 7;
+    const rx = sx - pillW / 2;
+    const ry = tagY - pillH / 2;
 
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = isSelected ? '#FEF08A' : '#F8FAFC';
-  ctx.fillText(pillText, sx + 4, resY + 0.5);
-  ctx.restore();
+    ctx.save();
+    ctx.font = tagFont;
+    ctx.fillStyle = 'rgba(7, 12, 24, 0.88)';
+    ctx.strokeStyle = isSelected ? '#FACC15' : resMeta.color;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(rx, ry, pillW, pillH, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = isSelected ? '#FEF08A' : '#F8FAFC';
+    ctx.fillText(labelText, sx, tagY + 0.5);
+    ctx.restore();
+  }
 }
 
 export function drawProvinceArmyPlates(params: {

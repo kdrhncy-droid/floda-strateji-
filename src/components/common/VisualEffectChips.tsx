@@ -36,7 +36,9 @@ function inferEffectGlyph(token: string): AoH3GlyphName {
 export const VisualEffectStrip: React.FC<{
   summary: string;
   className?: string;
-}> = ({ summary, className = '' }) => {
+  showIcons?: boolean;
+  stacked?: boolean;
+}> = ({ summary, className = '', showIcons = true, stacked = false }) => {
   const tokens = summary
     .split(/[·,;]+/)
     .map((s) => s.trim())
@@ -45,12 +47,20 @@ export const VisualEffectStrip: React.FC<{
   if (tokens.length === 0) return null;
 
   return (
-    <div className={`flex flex-wrap items-center gap-x-2.5 gap-y-1 ${className}`}>
+    <div
+      className={
+        stacked
+          ? `flex flex-col items-start gap-0.5 ${className}`
+          : `flex flex-wrap items-center gap-x-2.5 gap-y-1 ${className}`
+      }
+    >
       {tokens.map((tok, idx) => {
         const isNegative =
-          /(?:^|\s)-\s*%?\d/.test(tok) && !/bakım|maliyet|enflasyon|zayiat|açık/i.test(tok);
+          /(?:^|\s)-\s*%?\d/.test(tok) &&
+          !/bakım|maliyet|enflasyon|zayiat|açık|ücret|idare|süre|kayıp|yıpranma|huzursuz/i.test(tok);
         const isPositiveReduction =
-          /(?:^|\s)-\s*%?\d/.test(tok) && /bakım|maliyet|enflasyon|zayiat|ücret|huzursuz/i.test(tok);
+          /(?:^|\s)-\s*%?\d/.test(tok) &&
+          /bakım|maliyet|enflasyon|zayiat|ücret|idare|süre|kayıp|yıpranma|huzursuz/i.test(tok);
         const tone = isNegative
           ? 'text-rose-300'
           : isPositiveReduction || /\+/.test(tok)
@@ -62,7 +72,9 @@ export const VisualEffectStrip: React.FC<{
             key={`${tok}-${idx}`}
             className={`inline-flex items-center gap-1 text-[10.5px] font-mono-num font-bold leading-snug ${tone}`}
           >
-            <AoH3GlyphSvg name={inferEffectGlyph(tok)} className="w-3 h-3 shrink-0 opacity-90" />
+            {showIcons && (
+              <AoH3GlyphSvg name={inferEffectGlyph(tok)} className="w-3 h-3 shrink-0 opacity-90" />
+            )}
             <span>{tok}</span>
           </span>
         );

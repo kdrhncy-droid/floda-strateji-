@@ -601,6 +601,14 @@ export function upgradeTechAdvantageDomain(params: {
       ...nations,
       [playerNationId]: spent.nation,
     },
+    activeUnlockBanner: {
+      id: `adv_${advantageId}_${spent.nextTier}_${Date.now()}`,
+      category: 'Medeniyet Avantajı',
+      title: `${def.name} - Kilidi Açıldı`,
+      subtitle: `${def.name.toLocaleUpperCase('tr-TR')}: ${def.perTierSummary} (${spent.nextTier}/${def.maxTier})`,
+      kind: 'TECH_ADVANTAGE',
+      createdAtMs: Date.now(),
+    },
     toastMessage: `Teknoloji Avantajı Yükseltildi: ${def.name} (Kademe ${spent.nextTier}/${def.maxTier})`,
   };
 }

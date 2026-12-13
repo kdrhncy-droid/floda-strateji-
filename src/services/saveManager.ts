@@ -46,28 +46,53 @@ function getBackupStorageKey(slotId: SaveSlotId): string {
   return `${STORAGE_PREFIX}${slotId}${BACKUP_SUFFIX}`;
 }
 
-function safePersistRecord(storageKey: string, record: SaveSlotRecord): void {
+const TEMP_STAGE_SUFFIX = '_TMP_STAGE';
+
+function atomicLocalStorageWrite(storageKey: string, record: SaveSlotRecord): boolean {
+  if (typeof localStorage === 'undefined') return false;
+  const tempKey = `${storageKey}${TEMP_STAGE_SUFFIX}`;
+  try {
+    const serialized = JSON.stringify(record);
+    localStorage.setItem(tempKey, serialized);
+    const stagedRead = localStorage.getItem(tempKey);
+    if (stagedRead !== serialized) {
+      localStorage.removeItem(tempKey);
+      return false;
+    }
+    localStorage.setItem(storageKey, serialized);
+    localStorage.removeItem(tempKey);
+    return true;
+  } catch {
+    try {
+      localStorage.removeItem(tempKey);
+    } catch {
+      // ignore cleanup error
+    }
+    return false;
+  }
+}
+
+function safePersistRecord(storageKey: string, record: SaveSlotRecord): boolean {
   if (typeof window !== 'undefined' && typeof indexedDB !== 'undefined') {
+    const tempKey = `${storageKey}${TEMP_STAGE_SUFFIX}`;
     try {
-      set(storageKey, record).catch(() => {
-        try {
-          localStorage.setItem(storageKey, JSON.stringify(record));
-        } catch {
-          // ignore
-        }
-      });
-      return;
+      set(tempKey, record)
+        .then(() => get<SaveSlotRecord>(tempKey))
+        .then((staged) => {
+          if (staged?.metadata?.checksum === record.metadata.checksum) {
+            return set(storageKey, record).then(() => del(tempKey).catch(() => {}));
+          }
+          return del(tempKey).catch(() => {});
+        })
+        .catch(() => {
+          atomicLocalStorageWrite(storageKey, record);
+        });
+      return true;
     } catch {
-      // fall through to localStorage
+      // fall through to atomic localStorage write
     }
   }
-  if (typeof localStorage !== 'undefined') {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(record));
-    } catch {
-      // ignore
-    }
-  }
+  return atomicLocalStorageWrite(storageKey, record);
 }
 
 function readMetaIndex(): Partial<Record<SaveSlotId, SaveSlotMetadata>> {

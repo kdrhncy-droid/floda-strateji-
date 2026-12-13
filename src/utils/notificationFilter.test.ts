@@ -142,3 +142,68 @@ test('selectImportantTickToast blocks distant foreign successions, prioritizes c
     null
   );
 });
+
+test('computeNotificationBadgeState handles 0, 1, >9 (9+), negative inputs, panel clear, and save-load recalculation without false +9', async () => {
+  const { computeNotificationBadgeState } = await import('./notificationFilter');
+  const { countUnreadNewsEvents } = await import('../engine/newsNotifications');
+
+  // 0 notifications -> never displays a badge or +9
+  const zero = computeNotificationBadgeState({ unreadNewsCount: 0, parchmentAlertCount: 0 });
+  assert.equal(zero.hasNotifications, false);
+  assert.equal(zero.totalCount, 0);
+  assert.equal(zero.badgeText, '');
+
+  // Defensive against negative numbers
+  const neg = computeNotificationBadgeState({ unreadNewsCount: -3, parchmentAlertCount: -1 });
+  assert.equal(neg.hasNotifications, false);
+  assert.equal(neg.badgeText, '');
+
+  // 1 unread notification
+  const one = computeNotificationBadgeState({ unreadNewsCount: 1, parchmentAlertCount: 0 });
+  assert.equal(one.hasNotifications, true);
+  assert.equal(one.totalCount, 1);
+  assert.equal(one.badgeText, '1');
+
+  // Exact boundary 9 -> shows '9'
+  const nine = computeNotificationBadgeState({ unreadNewsCount: 5, parchmentAlertCount: 4 });
+  assert.equal(nine.totalCount, 9);
+  assert.equal(nine.badgeText, '9');
+
+  // More than 9 -> exact live count in HUD bell badge ('11'), compact rail label capped at '9+'
+  const ten = computeNotificationBadgeState({ unreadNewsCount: 7, parchmentAlertCount: 4 });
+  assert.equal(ten.totalCount, 11);
+  assert.equal(ten.badgeText, '11');
+  assert.equal(ten.cappedBadgeText, '9+');
+
+  // Filtering distant notifications vs unread count & clearing when panel opens
+  const ctx = buildFixtureContext();
+  const events: WorldNewsEvent[] = [
+    { id: 'n3', tick: 15, dateStr: '15 Ocak', type: 'WAR', title: 'Macaristan Sınır Krizi', description: 'Macaristan asker yığdı.' },
+    { id: 'n2', tick: 14, dateStr: '14 Ocak', type: 'WAR', title: 'Brezilya - Japonya Savaşı', description: 'Uzak savaş.' },
+    { id: 'n1', tick: 13, dateStr: '13 Ocak', type: 'PEACE', title: 'Venedik Barışı', description: 'Venedik barış istedi.' },
+  ];
+  const relevantEvents = events.filter((ev) => isWorldNewsToastRelevant(ev, ctx));
+  assert.equal(relevantEvents.length, 2);
+
+  // Before opening panel: 3 total unread
+  assert.equal(countUnreadNewsEvents(events, null), 3);
+  // After opening panel (lastSeenNewsId = newest event id): 0 unread -> badge clears
+  const afterOpenUnread = countUnreadNewsEvents(events, events[0].id);
+  assert.equal(afterOpenUnread, 0);
+  const badgeAfterOpen = computeNotificationBadgeState({
+    unreadNewsCount: afterOpenUnread,
+    parchmentAlertCount: 0,
+  });
+  assert.equal(badgeAfterOpen.hasNotifications, false);
+  assert.equal(badgeAfterOpen.badgeText, '');
+
+  // After loading a save where lastSeenNewsId points to 'n1': exactly 2 newer events unread
+  const afterSaveLoadUnread = countUnreadNewsEvents(events, 'n1');
+  assert.equal(afterSaveLoadUnread, 2);
+  const badgeAfterLoad = computeNotificationBadgeState({
+    unreadNewsCount: afterSaveLoadUnread,
+    parchmentAlertCount: 1,
+  });
+  assert.equal(badgeAfterLoad.totalCount, 3);
+  assert.equal(badgeAfterLoad.badgeText, '3');
+});

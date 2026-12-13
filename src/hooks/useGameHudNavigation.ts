@@ -8,9 +8,12 @@ import {
   type Dispatch,
   type SetStateAction,
 } from 'react';
-import { BottomDrawerTab, GameModeId, GameScreenState, Territory } from '../types/game';
+import { BottomDrawerTab, GameModeId, GameScreenState, MapMode, Territory } from '../types/game';
+import { RESOURCE_INFO } from '../data/world2026Data';
+import { cleanProvinceName } from '../utils/formatters';
 import type { GameStoreState } from '../store/storeTypes';
 import { useGameStore } from '../store/useGameStore';
+import { useEconomyInvestUiStore } from '../store/useEconomyInvestUiStore';
 import type { ConstructionSelectionTarget } from '../components/drawers/drawerTypes';
 import type { ArmyInspectionSelection } from './useArmyInspection';
 
@@ -36,6 +39,7 @@ export interface UseGameHudNavigationParams {
   actions: Pick<
     GameStoreState,
     | 'setActiveTab'
+    | 'setMapMode'
     | 'selectScenarioModeAsync'
     | 'setShowSystemModal'
     | 'setShowNewsDrawer'
@@ -86,11 +90,27 @@ export function useGameHudNavigation({
     setDismissedIncidents({});
   }, [incidentWorldSeed, playerNationId]);
 
+  const prevMapModeBeforeEcoInvestRef = useRef<MapMode | null>(null);
+
   useEffect(() => {
     if (activeTab !== 'CONSTRUCTION') {
       setActiveConstructionSelection(null);
     }
-  }, [activeTab]);
+    if (activeTab === 'ECONOMY_INVEST') {
+      const currentMode = useGameStore.getState().mapMode;
+      if (currentMode !== 'ECONOMIC') {
+        prevMapModeBeforeEcoInvestRef.current = currentMode;
+        actions.setMapMode('ECONOMIC');
+      }
+    } else if (prevMapModeBeforeEcoInvestRef.current !== null) {
+      const restoreMode = prevMapModeBeforeEcoInvestRef.current;
+      prevMapModeBeforeEcoInvestRef.current = null;
+      useEconomyInvestUiStore.getState().reset();
+      if (useGameStore.getState().mapMode === 'ECONOMIC') {
+        actions.setMapMode(restoreMode);
+      }
+    }
+  }, [activeTab, actions]);
 
   // Ensure NationDiplomacyModal yields cleanly when WarDeclarationModal opens
   useEffect(() => {
@@ -290,6 +310,29 @@ export function useGameHudNavigation({
   const handleNoop = useCallback(() => {}, []);
 
   const handleQuickBuildTerritory = useMemo(() => {
+    if (activeTab === 'ECONOMY_INVEST') {
+      return (terrId: string) => {
+        const s = useGameStore.getState();
+        if (s.isSpectatorMode) return false;
+        const terr = s.territories[terrId];
+        if (!terr) return false;
+        s.setSelectedTerritoryId(terrId);
+        if (terr.ownerId !== s.playerNationId || terr.isOccupied) {
+          const resMeta = RESOURCE_INFO[terr.resource] || RESOURCE_INFO.TAHIL;
+          s.showToast(
+            `${cleanProvinceName(terr.name)} · Kaynak: ${resMeta.name} (Değer: ${resMeta.baseValue}A). Yatırım yalnızca kendi şehirlerinize yapılabilir.`
+          );
+          return true;
+        }
+        const ui = useEconomyInvestUiStore.getState();
+        if (ui.mode === 'EXPLOIT') {
+          s.exploitProvinceEconomy(terrId, ui.repeatCount);
+        } else {
+          s.investInProvinceEconomy(terrId, ui.repeatCount);
+        }
+        return true;
+      };
+    }
     if (activeTab !== 'CONSTRUCTION' || !activeConstructionSelection) {
       return null;
     }

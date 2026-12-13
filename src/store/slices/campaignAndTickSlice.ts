@@ -19,7 +19,6 @@ import {
 import { loadGameSettings, saveGameSettings } from '../../services/settingsStorage';
 import {
   computeGameTick,
-  GameTickInput,
   GameTickOutput,
 } from '../../engine/tickEngine';
 import {
@@ -59,6 +58,12 @@ import {
   GameStoreState,
   generateWorldSeed,
 } from '../storeTypes';
+import {
+  buildScenarioIntroDescription,
+  buildTickInputFromStoreState,
+  canAdvanceSimulationState,
+  hasStoreMutatedDuringWorkerTick,
+} from './campaignTickHelpers';
 
 const initialSettings = loadGameSettings();
 
@@ -111,6 +116,8 @@ type CampaignAndTickSliceKeys =
   | 'soundEnabled'
   | 'settings'
   | 'toastMessage'
+  | 'activeUnlockBanner'
+  | 'economyCapWarning'
   | 'activeBattleOverviewTerritoryId'
   | 'activeWarModalId'
   | 'showNewsDrawer'
@@ -142,6 +149,8 @@ type CampaignAndTickSliceKeys =
   | 'toggleSound'
   | 'updateSettings'
   | 'showToast'
+  | 'dismissUnlockBanner'
+  | 'dismissEconomyCapWarning'
   | 'setShowNewsDrawer'
   | 'openAnnualNewspaperModal'
   | 'closeAnnualNewspaperModal'
@@ -164,55 +173,7 @@ type CampaignAndTickSliceKeys =
   | 'selectTerritoryOnMap'
   | 'setMapHighlightTerritoryIds';
 
-function canAdvanceSimulationState(s: GameStoreState): boolean {
-  return !(
-    s.screenState !== 'PLAYING' ||
-    s.speed === 0 ||
-    s.activeCrisis ||
-    s.activeSuccession ||
-    s.activeTacticalBattle ||
-    s.showAnnualNewspaperModal ||
-    s.pendingWarMove ||
-    s.pendingEnemyPeaceDictate
-  );
-}
 
-function buildTickInputFromStoreState(
-  s: GameStoreState,
-  hoursStep: number
-): GameTickInput {
-  return {
-    tick: s.tick,
-    hour: s.hour,
-    hoursStep,
-    speed: s.speed,
-    gameMode: s.gameMode,
-    playerNationId: s.isSpectatorMode ? '__SPECTATOR__' : s.playerNationId,
-    nations: s.nations,
-    territories: s.territories,
-    relations: s.relations,
-    wars: s.wars,
-    battles: s.battles,
-    movements: s.movements,
-    seaArmies: s.seaArmies,
-    navalFleets: s.navalFleets,
-    navalBattles: s.navalBattles,
-    newsEvents: s.newsEvents,
-    settings: s.settings,
-    aiCommanderEnabled: s.isSpectatorMode ? false : s.aiCommanderEnabled,
-    aiCommanderStance: s.aiCommanderStance,
-    aiCommanderScope: s.aiCommanderScope,
-    ...(s.isSpectatorMode ? { spectatorMode: true, humanNationIds: [] } : {}),
-    activeIncomingOffer: s.isSpectatorMode ? null : s.incomingDiplomaticOffer,
-    activeIncomingOffers: s.isSpectatorMode ? [] : s.incomingDiplomaticOffers,
-    activeEnemyPeaceDictate: s.isSpectatorMode ? null : s.pendingEnemyPeaceDictate,
-    diplomaticEnvoys: s.diplomaticEnvoys,
-    warJustifications: s.warJustifications,
-    previousAnnualNewspaper: s.latestAnnualNewspaper,
-    worldSeed: s.worldSeed,
-    campaignDifficulty: s.campaignDifficulty,
-  };
-}
 
 function commitTickOutputToStore(
   s: GameStoreState,
@@ -387,13 +348,41 @@ function commitTickOutputToStore(
       ? { postPeaceAssimilationPrompt: out.postPeaceAssimilationPrompt }
       : {}),
     ...(() => {
-      if (!out.toasts || out.toasts.length === 0) return {};
-      const picked = selectImportantTickToast({
-        toasts: out.toasts,
-        currentToast: s.toastMessage,
-        context: buildNotificationRelevanceContext({ playerNationId: s.playerNationId, nations: out.nations, territories: out.territories, wars: out.wars, relations: out.relations }),
-      });
-      return picked ? { toastMessage: picked } : {};
+      const prevTechPts = Math.floor(s.nations[s.playerNationId]?.techAdvantagePoints ?? 0);
+      const nextTechPts = Math.floor(out.nations[s.playerNationId]?.techAdvantagePoints ?? 0);
+      const techPointGained = !s.isSpectatorMode && nextTechPts > prevTechPts;
+      if (techPointGained) {
+        sound.playResearch();
+      }
+      const picked =
+        out.toasts && out.toasts.length > 0
+          ? selectImportantTickToast({
+              toasts: out.toasts,
+              currentToast: s.toastMessage,
+              context: buildNotificationRelevanceContext({ playerNationId: s.playerNationId, nations: out.nations, territories: out.territories, wars: out.wars, relations: out.relations }),
+            })
+          : null;
+      const gainedPts = Math.max(0, nextTechPts - prevTechPts);
+      const unlockBannerPatch = techPointGained
+        ? {
+            activeUnlockBanner: {
+              id: `techpt_${s.tick + 1}_${nextTechPts}_${Date.now()}`,
+              category: 'Teknoloji Puanı',
+              title: `+${gainedPts} Teknoloji Puanı Kazanıldı`,
+              subtitle: `TOPLAM ${nextTechPts} PUAN HAZIR · AVANTAJ AÇABİLİRSİNİZ`,
+              kind: 'TECH_POINT' as const,
+              createdAtMs: Date.now(),
+            },
+          }
+        : {};
+      if (picked) return { toastMessage: picked, ...unlockBannerPatch };
+      if (techPointGained) {
+        return {
+          toastMessage: `Yeni Teknoloji Avantaj Puanı Kazanıldı! (+${nextTechPts} puan hazır — Yönetim > Avantaj)`,
+          ...unlockBannerPatch,
+        };
+      }
+      return {};
     })(),
   });
 }
@@ -440,6 +429,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
   soundEnabled: initialSettings.soundEnabled,
   settings: initialSettings,
   toastMessage: null,
+  activeUnlockBanner: null,
+  economyCapWarning: null,
   activeBattleOverviewTerritoryId: null,
   activeWarModalId: null,
   showNewsDrawer: false,
@@ -490,6 +481,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
             showAnnualNewspaperModal: false,
             lastSeenNewsId: null,
             showSystemModal: false,
+            activeUnlockBanner: null,
+            economyCapWarning: null,
           }
         : { ...s, screenState }
     ),
@@ -608,6 +601,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       };
     }),
   showToast: (toastMessage) => set({ toastMessage }),
+  dismissUnlockBanner: () => set({ activeUnlockBanner: null }),
+  dismissEconomyCapWarning: () => set({ economyCapWarning: null }),
   setShowNewsDrawer: (showNewsDrawer) =>
     set((s) => ({
       showNewsDrawer,
@@ -877,18 +872,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
           tick: 0,
           dateStr: formatGameDate(0, gameMode, 8),
           title: `${nextNations[validPlayerId]?.name} Yönetimi Başladı (${getCampaignDifficultyProfile(resolvedDifficulty).label})`,
-          description:
-            gameMode === 'EMPIRES_1440'
-              ? `1440 İmparatorluklar Çağı senaryosu (${getCampaignDifficultyProfile(resolvedDifficulty).label} zorluk) aktif: Yatırım Tabanlı Araştırma, Teknoloji Avantajları ve Tımar Paşaları.`
-              : gameMode === 'EMPIRES_1512'
-              ? `1512 Yavuz Selim & Cihan İhtişamı senaryosu (${getCampaignDifficultyProfile(resolvedDifficulty).label} zorluk) aktif: Çaldıran ve Mısır seferleri arifesinde barut imparatorlukları ve keşifler.`
-              : gameMode === 'EMPIRES_1683'
-              ? `1683 Viyana & Kutsal İttifak senaryosu (${getCampaignDifficultyProfile(resolvedDifficulty).label} zorluk) aktif: II. Viyana Kuşatması eşiğinde Osmanlı, Habsburg, Lehistan ve Cihan devletleri.`
-              : gameMode === 'SICK_MAN_1876'
-              ? `1876 Osmanlı’nın Hasta Adamı Yılları senaryosu (${getCampaignDifficultyProfile(resolvedDifficulty).label} zorluk) aktif: 93 Harbi ve Düyûn-ı Umûmiye buhranında sanayi, demiryolu ve diplomasi mücadelesi.`
-              : gameMode === 'WW2_1934'
-              ? `1 Ocak 1934 Fırtına Öncesi Sessizlik senaryosu (${getCampaignDifficultyProfile(resolvedDifficulty).label} zorluk) aktif: II. Dünya Savaşı arifesinde küresel sanayileşme, zırhlı doktrinler ve diplomasi.`
-              : `2026 Çoklu Eyalet Strateji Haritası (${getCampaignDifficultyProfile(resolvedDifficulty).label} zorluk) aktif: Yatırım Tabanlı Araştırma, Teknoloji Avantajları ve Sancak Komutanları.`,
+          description: buildScenarioIntroDescription(gameMode, resolvedDifficulty),
           type: 'ECONOMY',
         },
       ],
@@ -1090,25 +1074,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       return 'SKIPPED';
     }
 
-    const stateMutatedDuringTick =
-      latest.tick !== s.tick ||
-      latest.hour !== s.hour ||
-      latest.gameMode !== s.gameMode ||
-      latest.worldSeed !== s.worldSeed ||
-      latest.playerNationId !== s.playerNationId ||
-      latest.nations !== s.nations ||
-      latest.territories !== s.territories ||
-      latest.relations !== s.relations ||
-      latest.wars !== s.wars ||
-      latest.battles !== s.battles ||
-      latest.movements !== s.movements ||
-      latest.seaArmies !== s.seaArmies ||
-      latest.navalFleets !== s.navalFleets ||
-      latest.navalBattles !== s.navalBattles ||
-      latest.diplomaticEnvoys !== s.diplomaticEnvoys ||
-      latest.warJustifications !== s.warJustifications;
-
-    if (stateMutatedDuringTick) {
+    if (hasStoreMutatedDuringWorkerTick(s, latest)) {
       return 'STALE';
     }
 
@@ -1147,7 +1113,10 @@ export const createCampaignAndTickSlice: GameStoreSlice<
         return { ...emptySel, playerNationId: clickedTerr.ownerId, sandboxTargetNationId: clickedTerr.ownerId, selectedTerritoryId: territoryId, activeTab: 'NONE' };
       }
       const isOwnedByPlayer = Boolean(clickedTerr && clickedTerr.ownerId === s.playerNationId && !clickedTerr.isOccupied);
-      const keepActiveTab = s.activeTab === 'TERRITORY' || ((s.activeTab === 'MILITARY' || s.activeTab === 'ECONOMY') && isOwnedByPlayer);
+      const keepActiveTab =
+        s.activeTab === 'TERRITORY' ||
+        s.activeTab === 'ECONOMY_INVEST' ||
+        ((s.activeTab === 'MILITARY' || s.activeTab === 'ECONOMY') && isOwnedByPlayer);
       return {
         ...emptySel,
         selectedTerritoryId: territoryId,

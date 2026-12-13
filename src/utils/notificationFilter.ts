@@ -13,6 +13,42 @@ export interface NotificationRelevanceContext {
   allyIds: Set<string>;
   enemyIds: Set<string>;
   neighborNationIds: Set<string>;
+  relevantNationNames: Set<string>;
+}
+
+export interface NotificationBadgeState {
+  unreadNewsCount: number;
+  parchmentAlertCount: number;
+  totalCount: number;
+  hasNotifications: boolean;
+  /** Exact live count for top HUD bell badge (empty string when 0, never false +9). */
+  badgeText: string;
+  /** Compact 9+ capped label for narrow rails where exact double-digit width is constrained. */
+  cappedBadgeText: string;
+}
+
+/**
+ * Pure badge state calculation separating unread news, active parchment alerts,
+ * total count, exact live badge text (empty when 0), and compact capped label.
+ */
+export function computeNotificationBadgeState(params: {
+  unreadNewsCount: number;
+  parchmentAlertCount: number;
+}): NotificationBadgeState {
+  const unreadNewsCount = Math.max(0, Math.floor(params.unreadNewsCount || 0));
+  const parchmentAlertCount = Math.max(0, Math.floor(params.parchmentAlertCount || 0));
+  const totalCount = unreadNewsCount + parchmentAlertCount;
+  const hasNotifications = totalCount > 0;
+  const badgeText = totalCount <= 0 ? '' : String(totalCount);
+  const cappedBadgeText = totalCount <= 0 ? '' : totalCount > 9 ? '9+' : String(totalCount);
+  return {
+    unreadNewsCount,
+    parchmentAlertCount,
+    totalCount,
+    hasNotifications,
+    badgeText,
+    cappedBadgeText,
+  };
 }
 
 export function buildNotificationRelevanceContext(params: {
@@ -56,13 +92,40 @@ export function buildNotificationRelevanceContext(params: {
   }
 
   const playerNationName = cleanNationName(nations[playerNationId]?.name || '');
+  const relevantNationNames = new Set<string>();
+  const addName = (id: string) => {
+    const cleaned = cleanNationName(nations[id]?.name || '');
+    if (cleaned.length >= 2) {
+      relevantNationNames.add(cleaned);
+    }
+  };
+  addName(playerNationId);
+  for (const id of allyIds) addName(id);
+  for (const id of enemyIds) addName(id);
+  for (const id of neighborNationIds) addName(id);
+
   return {
     playerNationId,
     playerNationName,
     allyIds,
     enemyIds,
     neighborNationIds,
+    relevantNationNames,
   };
+}
+
+function mentionsRelevantNation(
+  text: string,
+  context: NotificationRelevanceContext
+): boolean {
+  if (!text) return false;
+  if (context.playerNationName && text.includes(context.playerNationName)) {
+    return true;
+  }
+  for (const name of context.relevantNationNames) {
+    if (name && text.includes(name)) return true;
+  }
+  return false;
 }
 
 export function isWorldNewsToastRelevant(
@@ -70,10 +133,18 @@ export function isWorldNewsToastRelevant(
   context?: NotificationRelevanceContext
 ): boolean {
   if (!context) return true;
+
+  // Duplicate tech advantage / research unlock ribbons are shown via dedicated UI banners
+  if (event.id.startsWith('tech-adv-')) {
+    return false;
+  }
+
   if (event.type === 'COALITION') return true;
+
   if (event.buildingCompletion) {
     return event.buildingCompletion.nationId === context.playerNationId;
   }
+
   if (event.diplomaticIncident) {
     const { actorId, targetId } = event.diplomaticIncident;
     if (
@@ -82,23 +153,38 @@ export function isWorldNewsToastRelevant(
       context.allyIds.has(actorId) ||
       context.allyIds.has(targetId) ||
       context.enemyIds.has(actorId) ||
-      context.enemyIds.has(targetId)
+      context.enemyIds.has(targetId) ||
+      context.neighborNationIds.has(actorId) ||
+      context.neighborNationIds.has(targetId)
     ) {
       return true;
     }
+    return false;
   }
+
+  const text = `${event.title} ${event.description}`;
   if (event.type === 'WAR' || event.type === 'PEACE') {
-    if (!context.playerNationName) return true;
-    const text = `${event.title} ${event.description}`;
-    if (text.includes(context.playerNationName)) return true;
-    return event.type === 'WAR';
+    if (!context.playerNationName && context.relevantNationNames.size === 0) {
+      return true;
+    }
+    return mentionsRelevantNation(text, context);
   }
-  if (!context.playerNationName) return false;
-  return (
-    event.title.includes(context.playerNationName) ||
-    event.description.includes(context.playerNationName)
-  );
+
+  if (!context.playerNationName && context.relevantNationNames.size === 0) {
+    return false;
+  }
+  return mentionsRelevantNation(text, context);
 }
+
+const CRITICAL_KEYWORDS = [
+  'dikkat',
+  'savaş ilan etti',
+  'koalisyon',
+  'saldırı altında',
+  'başkent',
+  'isyan',
+  'ültimatom',
+];
 
 const PRIORITY_KEYWORDS = [
   'savaş',
@@ -113,6 +199,10 @@ const PRIORITY_KEYWORDS = [
   'konuşlandı',
 ];
 
+const SUCCESSION_PATTERN = /(vefat etti|yeni hükümdar|tahta çıktı|saltanat)/i;
+const CONSTRUCTION_COMPLETE_PATTERN = /inşası tamamlandı/i;
+const ROUTINE_BATTLE_CHATTER_PATTERN = /(meydan muharebesi|bozguna uğrattı|kuşatma sürüyor|çatışma sona erdi)/i;
+
 export function selectImportantTickToast(params: {
   toasts: string[];
   currentToast: string | null;
@@ -121,15 +211,50 @@ export function selectImportantTickToast(params: {
   const { toasts, currentToast, context } = params;
   if (!toasts || toasts.length === 0) return null;
 
+  const filtered: string[] = [];
+  const constructionCompletions: string[] = [];
+
+  for (const rawMsg of toasts) {
+    const msg = rawMsg?.trim();
+    if (!msg || msg === currentToast) continue;
+
+    // Suppress distant foreign ruler successions unrelated to player, allies, enemies, or neighbors
+    if (SUCCESSION_PATTERN.test(msg) && !mentionsRelevantNation(msg, context)) {
+      continue;
+    }
+
+    // Do not let routine field battle chatter overwrite an already-visible toast
+    if (
+      currentToast &&
+      ROUTINE_BATTLE_CHATTER_PATTERN.test(msg) &&
+      !CRITICAL_KEYWORDS.some((kw) => msg.toLocaleLowerCase('tr-TR').includes(kw))
+    ) {
+      continue;
+    }
+
+    if (CONSTRUCTION_COMPLETE_PATTERN.test(msg)) {
+      constructionCompletions.push(msg);
+    }
+
+    filtered.push(msg);
+  }
+
+  if (filtered.length === 0) return null;
+
+  // Score non-construction high-priority messages first
   let best: string | null = null;
   let bestScore = -1;
 
-  for (const msg of toasts) {
-    if (!msg || msg === currentToast) continue;
+  for (const msg of filtered) {
     const lower = msg.toLocaleLowerCase('tr-TR');
     let score = 1;
+    if (CRITICAL_KEYWORDS.some((kw) => lower.includes(kw))) {
+      score += 12;
+    }
     if (context.playerNationName && msg.includes(context.playerNationName)) {
       score += 5;
+    } else if (mentionsRelevantNation(msg, context)) {
+      score += 3;
     }
     for (const kw of PRIORITY_KEYWORDS) {
       if (lower.includes(kw)) {
@@ -137,11 +262,20 @@ export function selectImportantTickToast(params: {
         break;
       }
     }
+    if (CONSTRUCTION_COMPLETE_PATTERN.test(msg)) {
+      score = Math.min(score, 2);
+    }
     if (score > bestScore) {
       bestScore = score;
       best = msg;
     }
   }
 
-  return best ?? toasts[0] ?? null;
+  // Coalesce multiple building completions when no urgent/high-priority alert outranks them
+  if (constructionCompletions.length >= 2 && bestScore <= 2) {
+    const summary = `${constructionCompletions.length} eyalette bina inşası tamamlandı.`;
+    return summary === currentToast ? null : summary;
+  }
+
+  return best;
 }

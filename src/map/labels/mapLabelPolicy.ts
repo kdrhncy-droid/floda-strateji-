@@ -482,6 +482,30 @@ export function computeWorldLockedCityLabelStyle(params: {
   };
 }
 
+/** Computes a world-locked resource icon size anchored to territory bounds so it scales 1:1 with zoomK. */
+export function computeWorldLockedResourceIconSize(params: {
+  worldBounds?: { width: number; height: number };
+  zoomK: number;
+  isSelected?: boolean;
+}): { worldIconSize: number; iconSize: number } {
+  const { worldBounds, zoomK, isSelected = false } = params;
+  const safeK = Number.isFinite(zoomK) && zoomK > 0 ? zoomK : 4.0;
+  let baseWorld = 2.6;
+  if (
+    worldBounds &&
+    Number.isFinite(worldBounds.width) &&
+    Number.isFinite(worldBounds.height) &&
+    worldBounds.width > 0 &&
+    worldBounds.height > 0
+  ) {
+    baseWorld = Math.max(1.1, Math.min(6.8, Math.min(worldBounds.width, worldBounds.height) * 0.34));
+  }
+  const worldIconSize = baseWorld * (isSelected ? 1.08 : 1.0);
+  const minPx = isSelected ? 8.0 : 5.0;
+  const maxPx = isSelected ? 28.0 : 26.0;
+  return { worldIconSize, iconSize: Math.min(maxPx, Math.max(minPx, worldIconSize * safeK)) };
+}
+
 export interface ResolvedProvinceLabelPlacement {
   fontSize: number;
   lineHeight: number;

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Coins } from 'lucide-react';
 import {
   ArmyHelmetEmblem,
   DiplomacyHandshakeEmblem,
@@ -68,7 +69,7 @@ export const Hoi4HybridLeftRail: React.FC<Hoi4HybridLeftRailProps> = ({
       label: 'Bilim',
       Icon: ScienceBeakerEmblem,
       active: false,
-      badge: !hasActiveResearch,
+      badge: !hasActiveResearch || (playerNation.techAdvantagePoints ?? 0) > 0,
       onClick: () => {
         sound.playClick();
         onOpenTechTreeModal();
@@ -87,6 +88,13 @@ export const Hoi4HybridLeftRail: React.FC<Hoi4HybridLeftRailProps> = ({
       Icon: TradeScaleEmblem,
       active: activeTab === 'ECONOMY',
       onClick: () => toggleTab('ECONOMY'),
+    },
+    {
+      id: 'invest',
+      label: 'Yatırım',
+      Icon: Coins,
+      active: activeTab === 'ECONOMY_INVEST',
+      onClick: () => toggleTab('ECONOMY_INVEST'),
     },
     {
       id: 'diplo',

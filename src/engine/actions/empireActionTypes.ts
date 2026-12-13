@@ -3,12 +3,14 @@ import {
   ArmyMovement,
   CrisisEventDefinition,
   DiplomaticRelation,
+  EconomyCapWarningNotice,
   Nation,
   PendingWarMoveRequest,
   RecruitFeedbackEvent,
   SeaArmy,
   SpeedLevel,
   Territory,
+  UnlockBannerNotification,
   WarAnnouncement,
   WorldNewsEvent,
 } from '../../types/game';
@@ -41,6 +43,8 @@ export interface EmpireActionPatch {
   speed?: SpeedLevel;
   recruitFeedback?: RecruitFeedbackEvent;
   warAnnouncement?: WarAnnouncement;
+  activeUnlockBanner?: UnlockBannerNotification;
+  economyCapWarning?: EconomyCapWarningNotice;
   soundCue?: EmpireSoundCue;
   toastMessage?: string;
 }

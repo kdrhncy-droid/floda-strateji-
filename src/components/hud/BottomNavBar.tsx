@@ -15,6 +15,7 @@ interface BottomNavBarProps {
 const BottomNavBarInner: React.FC<BottomNavBarProps> = ({
   activeTab,
   activeWarCount,
+  techAdvantagePoints = 0,
   isNationalFocusIdle = false,
   onSetActiveTab,
 }) => {
@@ -30,6 +31,7 @@ const BottomNavBarInner: React.FC<BottomNavBarProps> = ({
       visualStyle={visualStyle}
       activeTab={activeTab}
       activeWarCount={activeWarCount}
+      techAdvantagePoints={techAdvantagePoints}
       isNationalFocusIdle={isNationalFocusIdle}
       onSetActiveTab={onSetActiveTab}
     />

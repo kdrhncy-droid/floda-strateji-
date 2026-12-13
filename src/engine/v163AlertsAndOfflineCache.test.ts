@@ -29,8 +29,13 @@ test('version metadata and user-visible changelog match APP_VERSION and contain 
   assert.equal(lockVersion.version, APP_VERSION);
   assert.equal(lockVersion.packages[''].version, APP_VERSION);
   const latestNotes = `${VERSION_RELEASES[0].title}\n${VERSION_RELEASES[0].highlights.join('\n')}`;
+  for (const topic of ['Floda ReignOf', 'PWA ikonu', 'drawer code-splitting']) {
+    assert.ok(latestNotes.includes(topic), `Latest 1.10.0 release should describe ${topic}`);
+  }
+  const v199Notes = VERSION_RELEASES.find(release => release.version === '1.9.9')!;
+  const v199Text = `${v199Notes.title}\n${v199Notes.highlights.join('\n')}`;
   for (const topic of ['HOI4 Taktik Modu', 'Hükümet Konseyi', 'Ekonomiye Yatırım']) {
-    assert.ok(latestNotes.includes(topic), `Latest release should describe ${topic}`);
+    assert.ok(v199Text.includes(topic), `1.9.9 release should describe ${topic}`);
   }
   const v191Notes = VERSION_RELEASES.find(release => release.version === '1.9.1')!.highlights.join('\n');
   for (const topic of ['Mod Kütüphanesi & FLODA Original Güvencesi', 'Güvenli Kullanıcı Tema Modları', 'Yeni Seferde Kontrollü Ülke Seçimi', 'Asker Alımı Karar Önizlemesi', 'Mobil HUD ve Sandbox Düzeltmeleri']) {

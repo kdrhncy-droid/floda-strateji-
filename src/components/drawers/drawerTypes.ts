@@ -155,7 +155,8 @@ export interface CommandDrawersProps {
   onStartNationalFocus?: (focusId: string) => void;
   onUpgradeTechAdvantage?: (advantageId: TechAdvantageId) => void;
   onUnlockCivilizationLegacy?: (legacyId: CivilizationLegacyId) => void;
-  onInvestInProvinceEconomy?: (territoryId?: string) => void;
+  onInvestInProvinceEconomy?: (territoryId?: string, times?: number) => void;
+  onExploitProvinceEconomy?: (territoryId?: string, times?: number) => void;
   onUpgradeNationalTaxInfrastructure?: () => void;
   onInvestInResearchAcademy?: () => void;
   onOpenLegacyModal?: () => void;

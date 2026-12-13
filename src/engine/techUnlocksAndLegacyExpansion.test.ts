@@ -116,7 +116,7 @@ test('All 7 new tech-unlocked buildings require their respective techs and appea
   }
 });
 
-test('Fusion Reactor generates high clean energy regardless of fossil resource and AI builds it on deficit once sci_4b is unlocked', () => {
+test('Fusion Reactor is neutralized under removed electricity system: zero deficit, 1.0 efficiency, and AI avoids removed energy buildings', () => {
   const nation = mkFaz3Nation('F1', {
     unlockedTechs: ['sci_4b'],
     treasury: 30_000,
@@ -131,21 +131,23 @@ test('Fusion Reactor generates high clean energy regardless of fossil resource a
   });
 
   const fusionOut = computeFusionReactorLevelOutput(plainCity, nation);
-  assert.ok(fusionOut >= FUSION_REACTOR_BASE_ENERGY_PER_LEVEL);
+  assert.equal(fusionOut, FUSION_REACTOR_BASE_ENERGY_PER_LEVEL);
+  assert.equal(fusionOut, 0);
 
   const beforeProfile = computeNationEnergyProfile(nation, [plainCity]);
-  assert.equal(beforeProfile.hasDeficit, true);
+  assert.equal(beforeProfile.hasDeficit, false);
+  assert.equal(beforeProfile.productionMultiplier, 1);
+  assert.equal(beforeProfile.researchMultiplier, 1);
 
   const withFusion: Territory = {
     ...plainCity,
     buildings: { ...plainCity.buildings, fusionReactor: 2 },
   };
   const afterProfile = computeNationEnergyProfile(nation, [withFusion]);
-  assert.equal(afterProfile.fusionReactorLevels, 2);
-  assert.ok(afterProfile.fusionReactorEnergy >= 2 * FUSION_REACTOR_BASE_ENERGY_PER_LEVEL);
   assert.equal(afterProfile.hasDeficit, false);
+  assert.equal(afterProfile.productionMultiplier, 1);
 
-  // AI should pick fusionReactor when sci_4b is unlocked and energy is in deficit
+  // AI should NOT waste treasury queueing removed energy buildings (fusionReactor / powerPlant)
   const aiNation = mkFaz3Nation('AI1', {
     unlockedTechs: ['sci_4b'],
     treasury: 25_000,
@@ -178,9 +180,10 @@ test('Fusion Reactor generates high clean energy regardless of fossil resource a
     actorInAnyWar: false,
   });
   const queued = res.updatedTerritories?.AP1.constructionQueue ?? [];
-  assert.ok(
-    queued.some((q) => q.building === 'fusionReactor'),
-    `AI with sci_4b and energy deficit should queue fusionReactor, got: ${queued.map((q) => q.building).join(',')}`
+  assert.equal(
+    queued.some((q) => q.building === 'fusionReactor' || q.building === 'powerPlant'),
+    false,
+    `AI must not queue removed energy buildings, got: ${queued.map((q) => q.building).join(',')}`
   );
 });
 

@@ -16,7 +16,6 @@ import {
   investInConstructionOfficeDomain,
   investInLogisticsMobilizationDomain,
   investInMilitaryAcademyDomain,
-  investInProvinceEconomyDomain,
   investInProvinceManpowerDomain,
   investInResearchAcademyDomain,
   investSpecialtyProductionDomain,
@@ -31,6 +30,7 @@ import {
   upgradeNationalTaxInfrastructureDomain,
   upgradeTechAdvantageDomain,
 } from '../../engine/empireAndArmyActions';
+import { exploitProvinceEconomyDomain, investInProvinceEconomyMultiDomain } from '../../engine/actions/economyInvestmentBatchActions';
 import { resolveSuccessionChoiceDomain } from '../../engine/dynastyAndSuccessionEngine';
 import {
   applyLoan,
@@ -89,6 +89,7 @@ type EconomyAndGovernanceSliceKeys =
   | 'upgradeTechAdvantage'
   | 'unlockCivilizationLegacy'
   | 'investInProvinceEconomy'
+  | 'exploitProvinceEconomy'
   | 'investInProvinceManpower'
   | 'upgradeNationalTaxInfrastructure'
   | 'investInResearchAcademy'
@@ -547,18 +548,18 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
     set((s) => withSoundCue(unlockCivilizationLegacyDomain({ legacyId, nations: s.nations, playerNationId: s.playerNationId })));
   },
 
-  investInProvinceEconomy: (territoryId) => {
+  investInProvinceEconomy: (territoryId, times = 1) => {
     const cur = get();
-    if (tryDispatchOnlineAction({ type: 'INVEST_PROVINCE_ECONOMY', territoryId: territoryId || cur.selectedTerritoryId || undefined })) {
+    const tid = territoryId || cur.selectedTerritoryId || undefined;
+    if (tryDispatchOnlineAction({ type: 'INVEST_PROVINCE_ECONOMY', territoryId: tid })) {
       sound.playCoin();
       return;
     }
-    set((s) => withSoundCue(investInProvinceEconomyDomain({
-      territoryId: territoryId || s.selectedTerritoryId || undefined,
-      territories: s.territories,
-      nations: s.nations,
-      playerNationId: s.playerNationId,
-    })));
+    set((s) => withSoundCue(investInProvinceEconomyMultiDomain({ territoryId: tid || s.selectedTerritoryId || undefined, times, territories: s.territories, nations: s.nations, playerNationId: s.playerNationId })));
+  },
+
+  exploitProvinceEconomy: (territoryId, times = 1) => {
+    set((s) => withSoundCue(exploitProvinceEconomyDomain({ territoryId: territoryId || s.selectedTerritoryId || undefined, times, territories: s.territories, nations: s.nations, playerNationId: s.playerNationId })));
   },
 
   investInProvinceManpower: (territoryId) => {

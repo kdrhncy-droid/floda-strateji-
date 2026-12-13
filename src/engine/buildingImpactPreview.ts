@@ -80,87 +80,87 @@ export function previewBuildingConcreteImpact(
       break;
     }
     case 'militaryAcademy': {
-      summaryText = `+%6 Muharebe · +7.500 İG Tavanı · -%6 Bakım`;
+      summaryText = `+%6 Muharebe · +%20 Asker Havuzu · -%6 Bakım`;
       break;
     }
     case 'industrialComplex': {
-      summaryText = `Üretim +${fmt1(gdpDelta)} · +1,1 Bilim/g · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%18 Üretim · +%15 Bilim · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
     case 'centralBankBranch': {
-      summaryText = `+%20 Yerel Vergi · -0,025 Enflasyon/g · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%20 Yerel Vergi · +%10 Ticaret · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
     case 'researchCenter': {
-      summaryText = `+4,2 Bilim/g · +0,75 Miras/ay · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%30 Bilim · +%12 Miras · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
     case 'diplomaticEmbassy': {
-      summaryText = `+0,85 Miras/ay · İdare gideri & huzursuzluk ↓`;
+      summaryText = `+%14 Miras · -%10 İdare Gideri · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
     case 'hospital': {
-      summaryText = `+Nüfus artışı · +75 İnsan Gücü/g · -%11 Kayıp · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%18 Nüfus · +%10 İnsan Gücü · -%11 Kayıp · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
     case 'policeStation': {
-      summaryText = `-0,24/g Huzursuzluk · Suç ve vergi kaybı ↓ · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%15 Asimilasyon · +%8 Vergi Verimi · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
     case 'barracks': {
-      summaryText = `+İnsan Gücü havuzu & kazanımı · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%15 İnsan Gücü · +%18 Asker Havuzu · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
     case 'armyHearth': {
-      summaryText = `Yerel ordu bakımı ↓ · Eğitim hızı ↑ · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `-%12 Ordu Bakımı · -%15 Eğitim Süresi · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
     case 'fortress': {
-      summaryText = `Şehir savunması & kuşatma direnci ↑ · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%16 Şehir Savunması · +%20 Kuşatma Direnci · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
     case 'artilleryFoundry': {
-      summaryText = `Topçu & kuşatma gücü ↑ · Üretim +${fmt1(gdpDelta)} · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%14 Topçu & Kuşatma · +%10 Üretim · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
     case 'supplyDepot': {
-      summaryText = `+İkmal kapasitesi & +2g kuşatma dayanımı · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%18 İkmal Kapasitesi · +%15 Kuşatma Dayanımı · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
     case 'school': {
-      summaryText = `+Bilim/g · Asimilasyon ↑ · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%10 Bilim · +%10 Asimilasyon · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
     case 'highSchool': {
-      summaryText = `+Bilim/g · Üretim +${fmt1(gdpDelta)} · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%16 Bilim · +%8 Üretim · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
     case 'university': {
-      summaryText = `+Yüksek Bilim/g · +Miras · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%24 Bilim · +%12 Araştırma Tavanı · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
     case 'observatory': {
-      summaryText = `+Bilim/g · +Miras · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%22 Bilim · +%15 Araştırma Tavanı · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
     case 'courthouse': {
-      summaryText = `Huzursuzluk ↓ · İdare/bina bakımı ↓ · Suç ↓`;
+      summaryText = `+%22 Asimilasyon · -%12 İdare Gideri · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
     case 'monument': {
-      summaryText = `+Miras/ay · Huzursuzluk ↓ · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%10 Medeniyet Mirası · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
     case 'nationalMuseum': {
-      summaryText = `+Yüksek Miras/ay · +Bilim · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%22 Miras · +%10 Bilim · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
     case 'capitalPalace': {
-      summaryText = `+Miras/ay · İdare gideri ↓ · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%25 Miras · -%15 İdare Gideri · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
     case 'granary': {
-      summaryText = `+Nüfus & İnsan Gücü · Üretim +${fmt1(gdpDelta)} · Bakım -${fmt1(maintenanceGold)}A/g`;
+      summaryText = `+%12 Nüfus · +%10 İnsan Gücü · Bakım -${fmt1(maintenanceGold)}A/g`;
       break;
     }
     default: {
@@ -181,38 +181,68 @@ export function previewBuildingConcreteImpact(
   };
 }
 
-/** Concise plain-language benefits shown directly on each construction card. */
+/** Concise percentage-based benefits shown vertically on each construction card. */
 export const BUILDING_CLEAR_HIGHLIGHTS: Record<BuildingType, string[]> = {
   powerPlant: ['Eski Yapı'],
   fusionReactor: ['Eski Yapı'],
-  factory: ['+%13 Şehir Üretimi', 'Ordu Teçhizatı'],
-  industrialComplex: ['+%18 Şehir Üretimi', '+1,1 Bilim/g', 'Teçhizat'],
-  mint: ['+%14 Vergi Geliri', 'Enflasyonu Düşürür'],
-  centralBankBranch: ['+%20 Vergi Geliri', '-0,025 Enflasyon/g'],
-  tradeHub: ['+%18 Ticaret Geliri', 'Enflasyonu Düşürür'],
-  granary: ['+Nüfus Artışı', '+180 İnsan Gücü/g'],
-  roadNetwork: ['+%12 Yürüyüş Hızı', '+Ticaret & +1.500 İkmal'],
-  barracks: ['+280 İnsan Gücü/g', '+4.500 Asker Havuzu'],
+  factory: ['+%13 Şehir Üretimi', '+%10 Ordu Teçhizatı'],
+  industrialComplex: ['+%18 Şehir Üretimi', '+%15 Bilim Üretimi', '+%14 Ordu Teçhizatı'],
+  mint: ['+%14 Vergi Geliri'],
+  centralBankBranch: ['+%20 Vergi Geliri', '+%10 Ticaret Geliri'],
+  tradeHub: ['+%18 Ticaret Geliri'],
+  granary: ['+%12 Nüfus Artışı', '+%10 İnsan Gücü'],
+  roadNetwork: ['+%12 Yürüyüş Hızı', '+%10 Ticaret Geliri', '+%12 İkmal Kapasitesi'],
+  barracks: ['+%15 İnsan Gücü', '+%18 Asker Havuzu'],
   armyHearth: ['-%12 Ordu Bakımı', '-%15 Eğitim Süresi'],
-  supplyDepot: ['+2.500 İkmal Limiti', '+2g Kuşatma Dayanımı'],
-  fortress: ['+%16 Şehir Savunması', 'Kuşatma Direnci'],
-  artilleryFoundry: ['+%14 Topçu & Kuşatma', '+%10 Üretim'],
-  shipyard: ['Savaş Gemisi İnşası', '+%20 Deniz Ticareti'],
-  militaryAcademy: ['+%6 Muharebe', '+7.500 Havuz', '-%6 Bakım'],
-  airDefenseComplex: ['+%22 Şehir Savunması', '-%5 Zayiat'],
-  school: ['+1,4 Bilim/g', '+%10 Asimilasyon'],
-  highSchool: ['+2,2 Bilim/g', '+%8 Şehir Üretimi'],
-  university: ['+3,2 Bilim/g', 'Bilim Tavanı & Miras'],
-  observatory: ['+3,0 Bilim/g', '+0,65 Bilim Tavanı'],
-  researchCenter: ['+4,2 Bilim/g', 'Bilim Tavanı & +0,75 Miras'],
-  capitalPalace: ['+2,15 Miras/ay', '+1 Tüm Bina Tavanı'],
-  courthouse: ['+%22 Asimilasyon', '-0,20 Huzursuzluk', '-%12 İdare'],
-  policeStation: ['-Suç & Vergi Kaybı', '-0,24 Huzursuzluk/g'],
-  hospital: ['+Nüfus Artışı', '-%11 Yıpranma', '-Savaş Yorgunluğu'],
-  monument: ['+0,45 Miras/ay', '-0,08 Huzursuzluk/g'],
-  nationalMuseum: ['+1,95 Miras/ay', '+1,2 Bilim/g'],
-  diplomaticEmbassy: ['+0,85 Miras/ay', '-İdare & -Huzursuzluk'],
+  supplyDepot: ['+%18 İkmal Kapasitesi', '+%15 Kuşatma Dayanımı'],
+  fortress: ['+%16 Şehir Savunması', '+%20 Kuşatma Direnci'],
+  artilleryFoundry: ['+%14 Topçu & Kuşatma', '+%10 Şehir Üretimi'],
+  shipyard: ['+%20 Deniz Ticareti', '+%15 Donanma Gücü'],
+  militaryAcademy: ['+%6 Muharebe Gücü', '+%20 Asker Havuzu', '-%6 Ordu Bakımı'],
+  airDefenseComplex: ['+%22 Şehir Savunması', '-%5 Asker Kaybı'],
+  school: ['+%10 Bilim Üretimi', '+%10 Asimilasyon'],
+  highSchool: ['+%16 Bilim Üretimi', '+%8 Şehir Üretimi'],
+  university: ['+%24 Bilim Üretimi', '+%12 Araştırma Tavanı'],
+  observatory: ['+%22 Bilim Üretimi', '+%15 Araştırma Tavanı'],
+  researchCenter: ['+%30 Bilim Üretimi', '+%18 Araştırma Tavanı', '+%12 Medeniyet Mirası'],
+  capitalPalace: ['+%25 Medeniyet Mirası', '-%15 İdare Gideri'],
+  courthouse: ['+%22 Asimilasyon', '-%12 İdare Gideri'],
+  policeStation: ['+%15 Asimilasyon', '+%8 Vergi Verimi'],
+  hospital: ['+%18 Nüfus Artışı', '-%11 Asker Kaybı'],
+  monument: ['+%10 Medeniyet Mirası'],
+  nationalMuseum: ['+%22 Medeniyet Mirası', '+%10 Bilim Üretimi'],
+  diplomaticEmbassy: ['+%14 Medeniyet Mirası', '-%10 İdare Gideri'],
 };
+
+const SPECIALTY_BOOST_PERCENT_HIGHLIGHT: Partial<Record<BuildingType, string>> = {
+  factory: '+%13 Sanayi Üretimi',
+  tradeHub: '+%18 Ticaret Geliri',
+  supplyDepot: '+%18 İkmal Kapasitesi',
+  university: '+%24 Bilim Üretimi',
+  artilleryFoundry: '+%14 Topçu & Kuşatma',
+  granary: '+%12 Nüfus Artışı',
+  monument: '+%10 Medeniyet Mirası',
+};
+
+export function formatSpecialtyNumericBonuses(
+  gdpBonus: number,
+  buildingBoost: BuildingType,
+  fallbackBoostName: string,
+): string[] {
+  const ecoPct = Math.max(6, Math.round(gdpBonus * 0.55));
+  const boostLabel =
+    SPECIALTY_BOOST_PERCENT_HIGHLIGHT[buildingBoost] || `+%10 ${fallbackBoostName} Katkısı`;
+  return [`+%${ecoPct} Ekonomi Artışı`, boostLabel];
+}
+
+export function formatSpecialtyDescription(
+  gdpBonus: number,
+  buildingBoost: BuildingType,
+  boostName: string,
+): string {
+  const ecoPct = Math.max(6, Math.round(gdpBonus * 0.55));
+  return `Bu kaynağa sahip şehirde ekonomiyi %${ecoPct} büyütür ve ${boostName} altyapısını güçlendirir.`;
+}
 
 /** Qualitative purpose only; exact effects depend on other game systems and context. */
 export const BUILDING_PURPOSE: Record<BuildingType, string> = {
@@ -237,12 +267,12 @@ export const BUILDING_PURPOSE: Record<BuildingType, string> = {
   capitalPalace: 'Başkent idaresi ve medeniyet mirası',
   powerPlant: 'Kaldırılmış yapı',
   hospital: 'Halk sağlığı, nüfus ve kayıp azaltma',
-  policeStation: 'Asayiş, suçla mücadele ve düzen',
+  policeStation: 'Asimilasyon ve vergi verimliliği',
   fusionReactor: 'Kaldırılmış yapı',
   airDefenseComplex: 'Hava savunma, tahkimat ve zayiat azaltma',
   militaryAcademy: 'Komuta kalitesi, muharebe gücü ve insan gücü',
   industrialComplex: 'İleri sanayi üretimi, teknokent ve bilim',
-  centralBankBranch: 'Vergi verimliliği, enflasyon kontrolü ve ticaret',
+  centralBankBranch: 'Vergi verimliliği ve ticaret',
   researchCenter: 'İleri Ar-Ge üretimi, bilim tavanı ve miras',
   diplomaticEmbassy: 'Diplomasi, medeniyet mirası ve idari verim',
 };
@@ -254,28 +284,29 @@ export const BUILDING_DETAILS: Record<BuildingType, string> = {
   armyHearth: 'Bu şehirdeki orduların günlük maaş giderini düşürür ve yeni askerlerin daha hızlı eğitilmesini sağlar.',
   fortress: 'Şehirdeki savunma ordusunu güçlendirir ve düşman kuşatmalarının şehri düşürmesini zorlaştırır.',
   artilleryFoundry: 'Orduların topçu ateş gücünü ve kale kuşatma hızını artırır; aynı zamanda şehir üretimine destek olur.',
-  courthouse: 'Şehirdeki isyan riskini düşürür, yeni fethedilen yerlerin asimilasyonunu hızlandırır ve devletin yönetim giderini azaltır.',
+  courthouse: 'Yeni fethedilen yerlerin asimilasyonunu hızlandırır ve devletin yönetim giderini azaltır.',
   roadNetwork: 'Orduların bu şehirden daha hızlı yürümesini sağlar, ticaret gelirini büyütür ve ordu ikmal kapasitesini artırır.',
   school: 'Teknoloji araştırması için günlük bilim puanı üretir ve şehrin asimilasyon sürecini hızlandırır.',
   highSchool: 'Günlük bilim puanını yükseltir ve nitelikli iş gücü sayesinde şehir ekonomisini güçlendirir.',
   university: 'Teknoloji araştırmaları için yüksek günlük bilim puanı ve her ay düzenli Medeniyet Mirası kazandırır.',
   observatory: 'Günlük bilim puanını artırır, aylık araştırma tavanını yükseltir ve Medeniyet Mirası sağlar.',
-  capitalPalace: 'Yalnızca başkentte kurulur. Her ay yüksek Medeniyet Mirası üretir, idare giderini azaltır ve diğer şehir binalarının azami seviyesini +1 artırır.',
-  monument: 'Her ay düzenli Medeniyet Mirası puanı üretir ve şehirdeki halk huzursuzluğunu yatıştırır.',
+  capitalPalace: 'Yalnızca başkentte kurulur. Her ay yüksek Medeniyet Mirası üretir, idare giderini azaltır ve diğer şehir binalarının azami kapasitesini genişletir.',
+  monument: 'Her ay düzenli Medeniyet Mirası puanı üretir ve şehir refahına katkı sağlar.',
   nationalMuseum: 'Her ay yüksek Medeniyet Mirası puanı kazandırır ve günlük bilim üretimine destek olur.',
-  tradeHub: 'Şehrin ticaret ve pazar gelirini artırır; ticaret yollarından gelen kazancı büyütür ve enflasyonu hafifletir.',
-  supplyDepot: 'Ordunun erzak/ikmal sınırını yükseltir ve ikmal kesildiğinde ordunun dayanma süresini seviye başına 2 gün uzatır.',
+  tradeHub: 'Şehrin ticaret ve pazar gelirini artırır; ticaret yollarından gelen kazancı büyütür.',
+  supplyDepot: 'Ordunun erzak/ikmal sınırını yükseltir ve ikmal kesildiğinde ordunun dayanma süresini uzatır.',
   shipyard: 'Yalnızca kıyı şehirlerinde kurulur. Savaş gemisi üretmek için şarttır; ayrıca deniz ticaretini ve kıyı savunmasını güçlendirir.',
-  mint: 'Şehrin vergi gelirini artırır ve hazinedeki enflasyon artışını günlük olarak aşağı çeker.',
+  mint: 'Şehrin vergi gelirini ve hazine verimliliğini artırır.',
   granary: 'Şehirdeki doğal nüfus artışını hızlandırır, insan gücü havuzunu büyütür ve yerel üretime katkı sağlar.',
   powerPlant: 'Bu yapı sistemden kaldırılmıştır.',
-  hospital: 'Nüfus artışını hızlandırır, savaş/kış yıpranmasındaki asker kaybını azaltır ve ülkenin savaş yorgunluğunu düşürür.',
-  policeStation: 'Ülke genelindeki suç kayıplarını azaltır; şehirdeki huzursuzluğu düşürüp asimilasyonu hızlandırır.',
+  hospital: 'Nüfus artışını hızlandırır ve savaş/kış yıpranmasındaki asker kaybını azaltır.',
+  policeStation: 'Vergi verimliliğini artırır ve şehirdeki asimilasyon sürecini hızlandırır.',
   fusionReactor: 'Bu yapı sistemden kaldırılmıştır.',
   airDefenseComplex: 'Kale surları hasar görse bile şehrin savunma gücünü yüksek tutar ve savunmada verilen asker kaybını azaltır.',
   militaryAcademy: 'Ordunun muharebe gücünü ve insan gücü tavanını yükseltir; şehirdeki garnizonun bakım masrafını düşürür.',
   industrialComplex: 'Yüksek kapasiteli modern üretim hatları kurarak şehir ekonomisini, teçhizat üretimini ve günlük bilimi güçlü biçimde büyütür.',
-  centralBankBranch: 'Şehirdeki vergi ve ticaret gelirini ciddi oranda artırır; ulusal enflasyon baskısını her gün düzenli olarak azaltır.',
+  centralBankBranch: 'Şehirdeki vergi ve ticaret gelirini ciddi oranda artırır.',
   researchCenter: 'Ülkenin en yüksek günlük bilim puanını ve araştırma tavanı artışını üretir; ayrıca aylık Medeniyet Mirası kazandırır.',
-  diplomaticEmbassy: 'Aylık Medeniyet Mirası üretimini artırır, yönetim giderlerini düşürür ve şehirdeki huzursuzluğu azaltır.',
+  diplomaticEmbassy: 'Aylık Medeniyet Mirası üretimini artırır ve yönetim giderlerini düşürür.',
 };
+

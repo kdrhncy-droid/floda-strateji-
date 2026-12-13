@@ -34,7 +34,7 @@ export function getSnowfallIntensityAtCoords(
 ): number {
   const month = getCalendarMonthForTick(tick, gameMode);
   const absLat = Math.abs(lat);
-  if (absLat < 24.5) return 0;
+  if (absLat < 30.0) return 0;
   if (isHotAridZone(lon, lat)) return 0;
 
   const isNorthern = lat >= 0;
@@ -50,24 +50,26 @@ export function getSnowfallIntensityAtCoords(
   }
 
   const mtn = sampleMountainElevation(lon, lat);
+  const maritimeShift =
+    isNorthern && lon > -14 && lon < 24 ? Math.max(0, (22 - lon) * 0.22) : 0;
   const minLat = isPeakWinter
     ? mtn > 0.28
-      ? 27.0
-      : 34.5
-    : mtn > 0.35
-    ? 35.0
-    : 45.0;
+      ? 33.5
+      : 42.5 + maritimeShift
+    : mtn > 0.36
+    ? 39.0
+    : 50.5 + maritimeShift * 0.6;
   if (absLat < minLat) return 0;
 
-  const latNorm = Math.min(1, (absLat - minLat) / (isPeakWinter ? 20 : 18));
+  const latNorm = Math.min(1, (absLat - minLat) / (isPeakWinter ? 13 : 14));
   const seasonMult = isPeakWinter
     ? month === 0 || month === 6
       ? 1.0
       : 0.9
-    : 0.52;
+    : 0.48;
 
   return Number(
-    Math.min(1, (latNorm * 0.82 + mtn * 0.58) * seasonMult).toFixed(3)
+    Math.min(1, (latNorm * 0.85 + mtn * 0.62) * seasonMult).toFixed(3)
   );
 }
 
@@ -104,28 +106,28 @@ function buildFlakeSeeds(): SnowflakeSeed[] {
     const layer: 0 | 1 | 2 = rLayer < 0.46 ? 0 : rLayer < 0.86 ? 1 : 2;
     const radius =
       layer === 0
-        ? 1.25 + nextRand() * 0.85
+        ? 0.85 + nextRand() * 0.5
         : layer === 1
-        ? 2.1 + nextRand() * 1.25
-        : 3.3 + nextRand() * 1.6;
+        ? 1.35 + nextRand() * 0.65
+        : 2.0 + nextRand() * 0.85;
     const fallSpeed =
       layer === 0
-        ? 18 + nextRand() * 11
+        ? 16 + nextRand() * 9
         : layer === 1
-        ? 30 + nextRand() * 16
-        : 44 + nextRand() * 20;
+        ? 26 + nextRand() * 14
+        : 38 + nextRand() * 16;
     const windDrift =
       layer === 0
-        ? 5 + nextRand() * 5
+        ? 4 + nextRand() * 4
         : layer === 1
-        ? 9 + nextRand() * 8
-        : 13 + nextRand() * 11;
+        ? 8 + nextRand() * 7
+        : 12 + nextRand() * 9;
     const swayAmp =
       layer === 0
-        ? 4 + nextRand() * 5
+        ? 3 + nextRand() * 4
         : layer === 1
-        ? 7 + nextRand() * 8
-        : 10 + nextRand() * 10;
+        ? 6 + nextRand() * 7
+        : 9 + nextRand() * 8;
 
     seeds.push({
       u: nextRand(),
@@ -138,10 +140,10 @@ function buildFlakeSeeds(): SnowflakeSeed[] {
       radius,
       alpha:
         layer === 0
-          ? 0.34 + nextRand() * 0.16
+          ? 0.28 + nextRand() * 0.14
           : layer === 1
-          ? 0.52 + nextRand() * 0.18
-          : 0.66 + nextRand() * 0.18,
+          ? 0.42 + nextRand() * 0.16
+          : 0.54 + nextRand() * 0.16,
       layer,
     });
   }
@@ -352,7 +354,7 @@ export function renderFallingSnowOverlay(params: {
     if (maskByte < 24) continue;
 
     const finalAlpha = Math.min(
-      0.85,
+      0.66,
       f.alpha * (maskByte / 255) * zoomFade
     );
     if (finalAlpha < 0.05) continue;

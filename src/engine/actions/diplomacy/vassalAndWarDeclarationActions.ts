@@ -12,6 +12,7 @@ import {
   purgeEliminatedNationDiplomacy,
   WAR_DECLARATION_BASE_AE,
 } from '../../core/diplomacyHelpers';
+import { clearOpposingWarPacts } from '../../core/warPactCleanup';
 import { evacuateInvalidStationedArmies } from '../../core/stationedArmyHelpers';
 import {
   adjustAggressiveExpansionGain,
@@ -334,18 +335,25 @@ export function handleVassalAndWarDeclarationAction(
           affectedNationIds: [] as string[],
           affectedNationNames: [] as string[],
         };
-    const nextRelations: Record<string, DiplomaticRelation> = {
-      ...falloutRes.updatedRelations,
-      [key]: {
-        ...currentRel,
-        isAllied: false,
-        allianceType: null,
-        hasTradeAgreement: false,
-        hasNonAggression: false,
-        hasMilitaryAccess: false,
-        score: -85,
+    const nextRelations: Record<string, DiplomaticRelation> = clearOpposingWarPacts(
+      {
+        ...falloutRes.updatedRelations,
+        [key]: {
+          ...currentRel,
+          isAllied: false,
+          allianceType: null,
+          allianceExpiresAtTick: undefined,
+          hasTradeAgreement: false,
+          hasNonAggression: false,
+          hasMilitaryAccess: false,
+          militaryAccessExpiresAtTick: undefined,
+          truceUntilTick: 0,
+          score: -85,
+        },
       },
-    };
+      resolution.attackers,
+      resolution.defenders
+    );
 
     // Trigger immediate AI war mobilization & counter-attack response so the enemy reacts right away!
     const aiCounter = evaluateWartimeAiOperations({

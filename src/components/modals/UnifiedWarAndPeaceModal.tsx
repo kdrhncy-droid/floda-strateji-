@@ -40,6 +40,7 @@ import type { GameSettings } from "../../engine/gameSettings";
 import { PeaceTheaterMap } from "./PeaceTheaterMap";
 import { AoH3PeaceTreatyBoard } from "./diplomacy/AoH3PeaceTreatyBoard";
 import { LiveMapPeaceDock } from "./diplomacy/LiveMapPeaceDock";
+import { PeaceConferenceActionBar } from "./diplomacy/PeaceConferenceActionBar";
 
 export interface UnifiedWarAndPeaceModalProps {
   war: ActiveWar;
@@ -1364,123 +1365,29 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
         </div>
 
         {/* Bottom Unified Action Bar: Peace Demand / White Peace / Surrender */}
-        <div className="px-3.5 sm:px-5 py-3 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:flex-nowrap bg-[#17120d] border-t border-[#caa15a]/35 flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <div data-testid="peace-action-scroll" role="group" aria-label="Barış işlemleri; yatay kaydırılabilir" tabIndex={0} className="flex flex-wrap items-center gap-2 min-w-0 [@media(max-height:540px)_and_(orientation:landscape)]:flex-1 [@media(max-height:540px)_and_(orientation:landscape)]:flex-nowrap [@media(max-height:540px)_and_(orientation:landscape)]:overflow-x-auto [@media(max-height:540px)_and_(orientation:landscape)]:overscroll-x-contain">
-            <button
-              type="button"
-              data-testid="peace-sign-demands-btn"
-              disabled={!canSignDemands}
-              title={
-                hasTerritoryDemand && !canDemandTerritory
-                  ? `Toprak talep edebilmek için en az %${PEACE_TERRITORY_DEMAND_MIN_SCORE} toprak skoru gerekir (Mevcut: %${displayScore})`
-                  : effectivePeaceScore < 25 && !(hasTerritoryDemand && canDemandTerritory)
-                  ? `Barış antlaşması için en az +25% Savaş Skoru gereklidir`
-                  : undefined
-              }
-              onClick={() => { sound.playTreaty(); onResolvePeaceConference({
-                warId: war.id,
-                mode: "PEACE_DEMANDS",
-                demandedTerritoryIds: validSelectedIds,
-                recipientByTerritoryId,
-                grantAllyOccupationsToAllies,
-                demandVassal: demandVassal && !isFullAnnexSelected,
-                demandTribute,
-                demandReparations,
-                demandArmyCap: demandArmyCap && !isFullAnnexSelected,
-                fullAnnexation: unconditionalFullAnnexSelected,
-              }); }}
-              className="min-h-[40px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[32px] px-4 [@media(max-height:540px)_and_(orientation:landscape)]:px-3 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 rounded-xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-lg bg-gradient-to-r from-[#caa15a] to-[#e0b86e] hover:from-[#d9b26b] hover:to-[#ecc77f] disabled:opacity-45 disabled:cursor-not-allowed text-[#14110e] font-extrabold text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] shadow-lg flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
-            >
-              <AoH3GlyphSvg
-                name={
-                  (effectivePeaceScore < 25 && !(hasTerritoryDemand && canDemandTerritory)) || (hasTerritoryDemand && !canDemandTerritory)
-                    ? "lock"
-                    : "scroll"
-                }
-                className="w-3.5 h-3.5 shrink-0"
-              />
-              <span>
-                {!canDemandTerritory && hasTerritoryDemand
-                  ? `Toprak Talebi için %${PEACE_TERRITORY_DEMAND_MIN_SCORE}+ Şartı`
-                  : effectivePeaceScore < 25 && !(hasTerritoryDemand && canDemandTerritory)
-                  ? "Barış İmzala (+25% Skor Şartı)"
-                  : unconditionalFullAnnexSelected
-                  ? `Komple İlhak Et (${validSelectedIds.length} il · ${enemyNation.name} haritadan silinir)`
-                  : `Barış Talebini İmzala (${totalSpentPoints}/${availableBudget} Puan)`}
-              </span>
-            </button>
-
-            {!isPlayerWarLeader ? (
-              <button
-                type="button"
-                data-testid="separate-peace-btn"
-                onClick={() =>
-                  onResolvePeaceConference({
-                    warId: war.id,
-                    mode: "SEPARATE_PEACE",
-                  })
-                }
-                className="min-h-[40px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[32px] px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 rounded-xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-lg bg-[#211a12] hover:bg-[#2c2318] border border-[#caa15a]/45 text-[#f3ead7] font-bold text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
-              >
-                <AoH3GlyphSvg
-                  name="dove"
-                  className="w-3.5 h-3.5 text-[#e0b86e] shrink-0"
-                />
-                <span>Savaştan Çekil (Ayrı Ateşkes)</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={effectivePeaceScore < 25}
-                title={
-                  effectivePeaceScore < 25
-                    ? `Beyaz barış için en az +25% Savaş Skoru gereklidir (Mevcut: %${displayScore})`
-                    : undefined
-                }
-                onClick={() =>
-                  onResolvePeaceConference({
-                    warId: war.id,
-                    mode: "WHITE_PEACE",
-                  })
-                }
-                className="min-h-[40px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[32px] px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 rounded-xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-lg bg-[#211a12] hover:bg-[#2c2318] disabled:opacity-45 disabled:cursor-not-allowed border border-[#caa15a]/35 text-[#f3ead7] font-bold text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
-              >
-                <AoH3GlyphSvg
-                  name={effectivePeaceScore < 25 ? "lock" : "dove"}
-                  className="w-3.5 h-3.5 text-[#e0b86e] shrink-0"
-                />
-                <span>
-                  {effectivePeaceScore < 25
-                    ? "Galipsiz Barış (+25% Şart)"
-                    : "Galipsiz Barış (Beyaz Barış)"}
-                </span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() =>
-                onResolvePeaceConference({
-                  warId: war.id,
-                  mode: "SURRENDER",
-                })
-              }
-              className="min-h-[40px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[32px] px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 rounded-xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-500/50 text-rose-200 font-bold text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
-            >
-              <AoH3GlyphSvg name="flag" className="w-3.5 h-3.5 shrink-0" />
-              <span>Teslim Ol</span>
-            </button>
-          </div>
-
-          <button
-            type="button"
-            data-testid="peace-return-map-btn"
-            onClick={onClose}
-            className="min-h-[40px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[32px] px-3.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2.5 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 rounded-xl [@media(max-height:540px)_and_(orientation:landscape)]:rounded-lg bg-[#120e0b] hover:bg-[#1e1813] border border-[#caa15a]/35 text-[#e6d7bd] font-semibold text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[11px] shrink-0 whitespace-nowrap cursor-pointer"
-          >
-            Haritaya Dön
-          </button>
-        </div>
+        <PeaceConferenceActionBar
+          warId={war.id}
+          enemyNationName={enemyNation.name}
+          validSelectedIds={validSelectedIds}
+          recipientByTerritoryId={recipientByTerritoryId}
+          grantAllyOccupationsToAllies={grantAllyOccupationsToAllies}
+          demandVassal={demandVassal}
+          demandTribute={demandTribute}
+          demandReparations={demandReparations}
+          demandArmyCap={demandArmyCap}
+          isFullAnnexSelected={isFullAnnexSelected}
+          unconditionalFullAnnexSelected={unconditionalFullAnnexSelected}
+          hasTerritoryDemand={hasTerritoryDemand}
+          canDemandTerritory={canDemandTerritory}
+          canSignDemands={canSignDemands}
+          effectivePeaceScore={effectivePeaceScore}
+          displayScore={displayScore}
+          totalSpentPoints={totalSpentPoints}
+          availableBudget={availableBudget}
+          isPlayerWarLeader={isPlayerWarLeader}
+          onResolvePeaceConference={onResolvePeaceConference}
+          onClose={onClose}
+        />
       </div>
     </div>
   );

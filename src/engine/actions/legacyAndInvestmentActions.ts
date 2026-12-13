@@ -36,11 +36,22 @@ export function unlockCivilizationLegacyDomain(params: {
     return { toastMessage: res.error };
   }
   const def = CIVILIZATION_LEGACIES.find((l) => l.id === legacyId);
+  const tierSummary = def?.tierSummaries?.[res.nextTier - 1] || def?.description || '';
   return {
     soundCue: 'build',
     nations: {
       ...nations,
       [playerNationId]: res.nation,
+    },
+    activeUnlockBanner: {
+      id: `leg_${legacyId}_${res.nextTier}_${Date.now()}`,
+      category: 'Medeniyet Mirası',
+      title: `${def?.name || legacyId} - Kilidi Açıldı`,
+      subtitle: tierSummary
+        ? `${(def?.name || legacyId).toLocaleUpperCase('tr-TR')}: ${tierSummary}`
+        : `Kademe ${res.nextTier}/${CIVILIZATION_LEGACY_MAX_TIER}`,
+      kind: 'LEGACY',
+      createdAtMs: Date.now(),
     },
     toastMessage: `${def?.name || legacyId} — Kademe ${res.nextTier}/${CIVILIZATION_LEGACY_MAX_TIER} açıldı (-${res.spentLegacy} Miras Puanı).`,
   };
@@ -79,6 +90,11 @@ export function investInProvinceEconomyDomain(params: {
 
   if (!target) {
     return {
+      economyCapWarning: {
+        id: `ecap_all_${Date.now()}`,
+        text: 'Maksimum insan sayısı',
+        createdAtMs: Date.now(),
+      },
       toastMessage:
         'Tüm eyaletleriniz nüfuslarına göre azami ekonomi yatırım tavanına ulaştı! (Nüfus ve şehirleşme arttıkça tavan yükselir.)',
     };
@@ -87,6 +103,12 @@ export function investInProvinceEconomyDomain(params: {
   const info = computeInvestInProvinceEconomyCost(target, p);
   if (info.currentInvested >= info.maxCap) {
     return {
+      economyCapWarning: {
+        id: `ecap_${target.id}_${Date.now()}`,
+        text: 'Maksimum insan sayısı',
+        territoryId: target.id,
+        createdAtMs: Date.now(),
+      },
       toastMessage: `${cleanProvinceName(target.name)} eyaleti mevcut nüfusuna göre azami yatırım tavanına (${info.maxCap}) ulaştı!`,
     };
   }

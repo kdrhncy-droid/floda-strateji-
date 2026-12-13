@@ -1314,9 +1314,33 @@ test('v1.6.4: computeWorldPowerRankings calculates legacies, tech advantages, 6 
   const baseTur = baseRankings.find((r) => r.nation.id === turId)!;
   assert.ok(baseTur, 'Turkey must exist in WW2_1934 rankings');
   assert.equal(baseTur.maxLegacyTiers, 100);
-  assert.equal(baseTur.maxTechAdvantageTiers, 81);
+  assert.equal(baseTur.maxTechAdvantageTiers, 88);
   assert.ok(baseTur.regimentLimit >= 1, 'Regiment limit must be calculated');
   assert.ok(baseTur.monthlyResearch >= 0, 'Monthly research must be calculated');
+
+  // Determinism & ordering invariants: repeated run produces identical order and scores
+  const repeatRankings = computeWorldPowerRankings(
+    world.nations,
+    world.territories,
+    [],
+    'WW2_1934',
+    'SCORE'
+  );
+  assert.deepEqual(
+    repeatRankings.slice(0, 10).map((r) => [r.nation.id, r.score]),
+    baseRankings.slice(0, 10).map((r) => [r.nation.id, r.score]),
+    'World power rankings must be deterministic for identical state'
+  );
+  for (let i = 1; i < baseRankings.length; i++) {
+    assert.ok(
+      baseRankings[i - 1].score >= baseRankings[i].score,
+      'Rankings must be sorted non-increasing by score'
+    );
+  }
+  assert.ok(
+    baseRankings[0].score > baseRankings[baseRankings.length - 1].score,
+    'Major powers must outscore minor nations'
+  );
 
   // Upgrade Turkey across all pillars: Legacies, Tech Advantages, 6 Institutions, Buildings, and Provincial Economy
   const upgradedNation = {

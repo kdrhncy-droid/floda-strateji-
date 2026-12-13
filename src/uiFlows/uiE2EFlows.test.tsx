@@ -299,12 +299,16 @@ test('E2E UI Flow 1: TitleMenuModal renders "FLODA: Floda ReignOf" branding and 
   );
 
   const subLabels = Array.from(
-    hudView.container.querySelectorAll('.aoh3-stat-sub')
-  ).map((el) => el.textContent?.trim() || '');
+    hudView.container.querySelectorAll('.modern-hud-metric-sub, .aoh3-stat-sub')
+  ).map((el) => el.textContent?.trim() || '').filter(Boolean);
   assert.ok(
     subLabels.length >= 3,
-    'TopHudBar must render .aoh3-stat-sub daily gold, manpower, and research sub-labels'
+    'TopHudBar must render daily gold, manpower, and research sub-labels'
   );
+  const researchRate = hudView.container.querySelector('[data-testid="hud-research-monthly-rate"]')?.textContent?.trim();
+  const manpowerGrowth = hudView.container.querySelector('[data-testid="hud-manpower-growth"]')?.textContent?.trim();
+  assert.ok(researchRate && researchRate.startsWith('+'), 'TopHudBar must display monthly research rate');
+  assert.ok(manpowerGrowth && manpowerGrowth.length > 0, 'TopHudBar must display manpower growth/status');
   await hudView.unmount();
 });
 

@@ -21,6 +21,7 @@ import {
   DiplomaticActionType,
   DiplomaticEnvoy,
   DiplomaticRelation,
+  EconomyCapWarningNotice,
   EnemyPeaceDictateOffer,
   EnemyWarJustificationAlert,
   GameModeId,
@@ -46,6 +47,7 @@ import {
   TechAdvantageId,
   Territory,
   UnitType,
+  UnlockBannerNotification,
   WarAnnouncement,
   WarJustification,
   WorldNewsEvent,
@@ -120,6 +122,8 @@ export interface GameStoreState {
   soundEnabled: boolean;
   settings: GameSettings;
   toastMessage: string | null;
+  activeUnlockBanner: UnlockBannerNotification | null;
+  economyCapWarning: EconomyCapWarningNotice | null;
   activeCrisis: CrisisEventDefinition | null;
   activeSuccession: SuccessionEvent | null;
   incomingDiplomaticOffer: IncomingDiplomaticOffer | null;
@@ -174,6 +178,8 @@ export interface GameStoreState {
   toggleSound: () => void;
   updateSettings: (partial: Partial<GameSettings>) => void;
   showToast: (msg: string | null) => void;
+  dismissUnlockBanner: () => void;
+  dismissEconomyCapWarning: () => void;
   setShowNewsDrawer: (open: boolean) => void;
   openAnnualNewspaperModal: () => void;
   closeAnnualNewspaperModal: () => void;
@@ -313,7 +319,8 @@ export interface GameStoreState {
   startNationalFocus: (focusId: string) => void;
   upgradeTechAdvantage: (advantageId: TechAdvantageId) => void;
   unlockCivilizationLegacy: (legacyId: CivilizationLegacyId) => void;
-  investInProvinceEconomy: (territoryId?: string) => void;
+  investInProvinceEconomy: (territoryId?: string, times?: number) => void;
+  exploitProvinceEconomy: (territoryId?: string, times?: number) => void;
   investInProvinceManpower: (territoryId?: string) => void;
   upgradeNationalTaxInfrastructure: () => void;
   investInResearchAcademy: () => void;

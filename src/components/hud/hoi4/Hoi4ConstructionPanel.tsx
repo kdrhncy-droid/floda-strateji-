@@ -12,6 +12,8 @@ import {
   BUILDING_CLEAR_HIGHLIGHTS,
   BUILDING_DETAILS,
   BUILDING_PURPOSE,
+  formatSpecialtyDescription,
+  formatSpecialtyNumericBonuses,
   previewBuildingConcreteImpact,
 } from '../../../engine/buildingImpactPreview';
 import { BUILDING_MAINTENANCE_GOLD_PER_LEVEL } from '../../../engine/simulationEngine';
@@ -151,8 +153,8 @@ export const Hoi4ConstructionPanel: React.FC<CommandDrawersProps> = ({
         id: `spec:${opt.id}`,
         option: opt,
         title: opt.name,
-        description: `Üretimi +${opt.gdpBonus} artırır ve +1 ${boostName} ekler.`,
-        numericBonuses: [`+${opt.gdpBonus} Şehir Üretimi`, `+1 ${boostName}`],
+        description: formatSpecialtyDescription(opt.gdpBonus, opt.buildingBoost, boostName),
+        numericBonuses: formatSpecialtyNumericBonuses(opt.gdpBonus, opt.buildingBoost, boostName),
         categories: ['RESOURCES'],
         baseCost: opt.costGold,
         baseBuildDays: opt.buildDays,
@@ -276,7 +278,7 @@ export const Hoi4ConstructionPanel: React.FC<CommandDrawersProps> = ({
             legacyCost: 0,
             totalDays: opt.buildDays,
             slotLabel: `${slotInfo.usedSlots}/${slotInfo.maxSlots}`,
-            gainLabel: `+${opt.gdpBonus} GSYİH`,
+            gainLabel: formatSpecialtyNumericBonuses(opt.gdpBonus, opt.buildingBoost, opt.shortName)[0],
             hidden: wrongRes,
             eligible: !wrongRes && !reason,
             reason,

@@ -14,12 +14,10 @@ import {
   resolveTerritoryReligion,
 } from '../data/religionAndCultureData';
 import { TERRAIN_INFO } from '../engine/core/terrainAndRulerHelpers';
-import {
-  calculateProvinceDevelopment,
-  isAtWar,
-} from '../engine/simulationEngine';
+import { isAtWar } from '../engine/simulationEngine';
 import { TRADE_CORRIDORS } from '../engine/straitsAndTradeEngine';
 import { renderClosedStraitMarkers } from './closedStraitMarkerRenderer';
+import { getEconomyInvestmentFillColor } from './economyInvestmentMapColors';
 import {
   GeoCountryFeature,
   isTerritoryCoastal,
@@ -58,10 +56,7 @@ import {
 } from './terrainCartographyRenderer';
 import { REBEL_TERRITORY_COLOR } from '../engine/core/rebelHelpers';
 import { computeMapUnitScale } from './labels/mapLabelPolicy';
-import {
-  getCachedSupplyLineTrace,
-  renderCountryInnerBorderGlowPass,
-} from './borderGlowGrouping';
+import { renderCountryInnerBorderGlowPass } from './borderGlowGrouping';
 import {
   buildPlayerTheaterContext,
   isCoordsNearPlayerTheater,
@@ -70,6 +65,7 @@ import {
 import { isHoi4HybridMapActive } from './hoi4CartographyMode';
 import { renderClassifiedMapBordersPass } from './mapClassifiedBordersPass';
 import { renderHoi4BattleDrawingsLayer } from './hoi4BattleDrawingsRenderer';
+import { renderWarSupplyLinesLayer } from './warSupplyLineRenderer';
 import {
   computeArrowheadNeck,
   drawDestinationArrowhead,
@@ -217,16 +213,7 @@ export function resolveTerritoryFillColor(params: {
   }
 
   if (mapMode === 'ECONOMIC') {
-    // Progressive darkening emerald gradient: more developed cities have visibly darker/richer green tones
-    const dev = calculateProvinceDevelopment(t, owner);
-    const score = dev.developmentScore;
-    if (score >= 88 || dev.effectiveDailyGdp >= 340) return '#042F2E'; // En Koyu Zümrüt (İmparatorluk Metropolü)
-    if (score >= 70 || dev.effectiveDailyGdp >= 245) return '#064E3B'; // Çok Koyu Yeşil (Kalkınmış Sanayi Şehri)
-    if (score >= 54 || dev.effectiveDailyGdp >= 175) return '#047857'; // Koyu Zümrüt (Gelişen Ticaret Sancağı)
-    if (score >= 40 || dev.effectiveDailyGdp >= 120) return '#059669'; // Orta Zümrüt (Orta Ölçekli Eyalet)
-    if (score >= 28 || dev.effectiveDailyGdp >= 80) return '#10B981';  // Canlı Yeşil
-    if (score >= 20) return '#6EE7B7';                                 // Açık Nane Yeşili (Az Gelişmiş)
-    return '#94A3B8';                                                  // Kırsal / Yatırımsız Taşra
+    return getEconomyInvestmentFillColor(t, owner, t.ownerId === playerNationId);
   }
 
   if (mapMode === 'RESOURCES') {
@@ -534,10 +521,9 @@ export function renderOceanAndPolygons(params: {
     }
   }
 
-  if (
-    seasonalSnowEnabled &&
-    (mapMode === 'POLITICAL' || mapMode === 'WEATHER')
-  ) {
+  const seasonalSnowActive =
+    seasonalSnowEnabled && (mapMode === 'POLITICAL' || mapMode === 'WEATHER');
+  if (seasonalSnowActive) {
     renderTopographicWinterBlanket({
       ctx, dimsKey: cache.dimsKey, landUnionPath: cache.landUnionPath, paths: cache.paths,
       projection, tick, gameMode, zoomK: effectiveLodK,
@@ -551,11 +537,12 @@ export function renderOceanAndPolygons(params: {
     ctx, visibleFeatures, territories, projection, zoomK: effectiveLodK,
     mapMode, fogOfWarEnabled, visibleTerritoryIds,
   });
-  if (borderGlowEnabled && classifiedBorders) {
+  if ((borderGlowEnabled || seasonalSnowActive) && classifiedBorders) {
     renderCountryInnerBorderGlowPass({
       ctx, visibleFeatures, classifiedBorders, territories, nations, relations, wars, cache,
       mapMode, playerNationId, selectedTerritoryId, fogOfWarEnabled, visibleTerritoryIds,
       tick, gameMode, zoomK: transform.k, zoomBorderScale, resolveTerritoryFillColor,
+      seasonalSnowActive, borderGlowEnabled,
     });
   }
 
@@ -765,10 +752,19 @@ export function renderArmyMovementsLayer(params: {
           supplyFocusTerr.stationedArmies.length > 0))
   );
 
+  const hasActivePlayerWar =
+    transform.k >= minArmyZoom * 0.78 &&
+    wars.some(
+      (w) =>
+        w.attackers.includes(playerNationId) ||
+        w.defenders.includes(playerNationId)
+    );
+
   if (
     !hasHoi4Frontline &&
     !hasPendingCorridorPreview &&
     !hasSupplyFocusPreview &&
+    !hasActivePlayerWar &&
     (movements.length === 0 || transform.k < minArmyZoom)
   ) {
     return;
@@ -811,113 +807,24 @@ export function renderArmyMovementsLayer(params: {
     });
   }
 
-  // 0A. Conquerors 3.1 Supply Line Arrow for Selected / Active-Order Army (Gray when supplied, Red when severed)
-  if (hasSupplyFocusPreview && supplyFocusTerr && !hasPendingCorridorPreview) {
-    const playerDetachment = (supplyFocusTerr.stationedArmies || []).find(
-      (st) => st.ownerId === playerNationId && st.troops > 0
-    );
-    const supplyOwnerId = playerDetachment
-      ? playerNationId
-      : supplyFocusTerr.ownerId;
-    const supplyTrace = getCachedSupplyLineTrace({
-      targetTerritoryId: supplyFocusTerr.id,
-      nationId: supplyOwnerId,
+  // 0A. AoH3-Style Curved Dashed Wartime Supply Lines (Silver-white when supplied, Crimson-red when severed)
+  if ((hasSupplyFocusPreview || hasActivePlayerWar) && !hasPendingCorridorPreview) {
+    renderWarSupplyLinesLayer({
+      ctx,
+      transform,
       territories,
       nations,
       relations,
       wars,
       seaArmies,
+      projection,
+      playerNationId,
+      selectedTerritoryId,
+      armyOrderSourceId,
+      fogOfWarEnabled,
+      visibleTerritoryIds,
+      minArmyZoom,
     });
-
-    if (supplyTrace && supplyTrace.hops.length >= 2) {
-      const isSevered = !supplyTrace.isSupplied;
-      const lineColor = isSevered
-        ? '#EF4444'
-        : supplyTrace.status === 'GRACE_PERIOD'
-        ? '#F59E0B'
-        : 'rgba(203, 213, 225, 0.78)';
-
-      ctx.save();
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.setLineDash([4.2 / transform.k, 3.6 / transform.k]);
-
-      for (let i = 0; i < supplyTrace.hops.length - 1; i++) {
-        const aT = territories[supplyTrace.hops[i]];
-        const bT = territories[supplyTrace.hops[i + 1]];
-        if (!aT || !bT) continue;
-        const pA = projection(aT.centroid);
-        const pB = projection(bT.centroid);
-        if (!pA || !pB) continue;
-
-        ctx.beginPath();
-        ctx.moveTo(pA[0], pA[1]);
-        ctx.lineTo(pB[0], pB[1]);
-        ctx.lineWidth = (isSevered ? 3.8 : 3.1) / transform.k;
-        ctx.strokeStyle = 'rgba(5, 10, 18, 0.84)';
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.moveTo(pA[0], pA[1]);
-        ctx.lineTo(pB[0], pB[1]);
-        ctx.lineWidth = (isSevered ? 2.2 : 1.7) / transform.k;
-        ctx.strokeStyle = lineColor;
-        ctx.stroke();
-
-        const mx = (pA[0] + pB[0]) * 0.5;
-        const my = (pA[1] + pB[1]) * 0.5;
-        if (isSevered) {
-          ctx.save();
-          ctx.setLineDash([]);
-          const r = 5.2 / transform.k;
-          ctx.beginPath();
-          ctx.arc(mx, my, r, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(127, 29, 29, 0.95)';
-          ctx.fill();
-          ctx.lineWidth = 1.1 / transform.k;
-          ctx.strokeStyle = '#FCA5A5';
-          ctx.stroke();
-
-          const xArm = 2.4 / transform.k;
-          ctx.beginPath();
-          ctx.moveTo(mx - xArm, my - xArm);
-          ctx.lineTo(mx + xArm, my + xArm);
-          ctx.moveTo(mx + xArm, my - xArm);
-          ctx.lineTo(mx - xArm, my + xArm);
-          ctx.lineWidth = 1.25 / transform.k;
-          ctx.strokeStyle = '#FEF2F2';
-          ctx.stroke();
-          ctx.restore();
-        } else {
-          const ang = Math.atan2(pB[1] - pA[1], pB[0] - pA[0]);
-          const chev = 4.6 / transform.k;
-          ctx.save();
-          ctx.setLineDash([]);
-          ctx.beginPath();
-          ctx.moveTo(
-            mx + chev * 0.4 * Math.cos(ang),
-            my + chev * 0.4 * Math.sin(ang)
-          );
-          ctx.lineTo(
-            mx - chev * Math.cos(ang - Math.PI / 5),
-            my - chev * Math.sin(ang - Math.PI / 5)
-          );
-          ctx.moveTo(
-            mx + chev * 0.4 * Math.cos(ang),
-            my + chev * 0.4 * Math.sin(ang)
-          );
-          ctx.lineTo(
-            mx - chev * Math.cos(ang + Math.PI / 5),
-            my - chev * Math.sin(ang + Math.PI / 5)
-          );
-          ctx.lineWidth = 1.4 / transform.k;
-          ctx.strokeStyle = lineColor;
-          ctx.stroke();
-          ctx.restore();
-        }
-      }
-      ctx.restore();
-    }
   }
 
   // 0. Diplomatic Corridor / Pending War Move Route Preview (each leg colored in that nation's own color)

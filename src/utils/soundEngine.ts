@@ -1,7 +1,7 @@
 import type { TickSoundCue } from '../engine/tick/tickContext';
 import type { SpeedLevel } from '../types/game';
 
-const SFX_PATHS = {
+export const SFX_PATHS = {
   click: '/assets/audio/sfx/click.mp3',
   select: '/assets/audio/sfx/select.mp3',
   march: '/assets/audio/sfx/march-realistic.mp3',
@@ -48,7 +48,7 @@ const SFX_BUS: Record<SfxKey, AudioBus> = {
   research: 'ECONOMY',
 };
 
-class SoundEngine {
+export class SoundEngine {
   private _enabled = true;
   private _disabledByZeroVolume = false;
   private masterVolume = 80;
@@ -56,6 +56,11 @@ class SoundEngine {
   private lastPlayedAt = new Map<SfxKey, number>();
   private audioCache = new Map<SfxKey, HTMLAudioElement>();
   private activeInstances = new Set<HTMLAudioElement>();
+  private audioCtx: AudioContext | null = null;
+  private bufferCache = new Map<SfxKey, AudioBuffer>();
+  private pendingDecodes = new Map<SfxKey, Promise<void>>();
+  private activeBufferSources = new Set<AudioBufferSourceNode>();
+  private unlockListenersBound = false;
   private busVolumes: Record<AudioBus, number> = {
     UI: 1,
     ECONOMY: 0.9,
@@ -71,6 +76,93 @@ class SoundEngine {
   set enabled(val: boolean) {
     this._enabled = Boolean(val);
     this._disabledByZeroVolume = false;
+  }
+
+  get activeInstanceCount(): number {
+    return this.activeInstances.size + this.activeBufferSources.size;
+  }
+
+  get loadedBufferCount(): number {
+    return this.bufferCache.size;
+  }
+
+  private getOrCreateAudioContext(): AudioContext | null {
+    if (typeof window === 'undefined' || typeof fetch !== 'function') return null;
+    if (this.audioCtx && this.audioCtx.state !== 'closed') {
+      return this.audioCtx;
+    }
+    const win = window as Window & {
+      AudioContext?: typeof AudioContext;
+      webkitAudioContext?: typeof AudioContext;
+    };
+    const Ctor = win.AudioContext || win.webkitAudioContext;
+    if (!Ctor) return null;
+    try {
+      this.audioCtx = new Ctor({ latencyHint: 'interactive' });
+      this.bindUnlockListeners();
+      return this.audioCtx;
+    } catch {
+      return null;
+    }
+  }
+
+  private bindUnlockListeners(): void {
+    if (this.unlockListenersBound || typeof window === 'undefined') return;
+    if (typeof window.addEventListener !== 'function') return;
+    this.unlockListenersBound = true;
+    const unlock = () => {
+      if (this.audioCtx && this.audioCtx.state === 'suspended') {
+        void this.audioCtx.resume().catch(() => {});
+      }
+      if (this.bufferCache.size < Object.keys(SFX_PATHS).length) {
+        this.preloadAll();
+      }
+    };
+    window.addEventListener('pointerdown', unlock, { passive: true, once: true });
+    window.addEventListener('touchstart', unlock, { passive: true, once: true });
+    window.addEventListener('keydown', unlock, { passive: true, once: true });
+  }
+
+  private preloadKeyBuffer(key: SfxKey): void {
+    if (this.bufferCache.has(key) || this.pendingDecodes.has(key)) return;
+    const ctx = this.getOrCreateAudioContext();
+    if (!ctx || typeof fetch !== 'function') return;
+    const job = fetch(SFX_PATHS[key])
+      .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error('sfx_fetch_failed'))))
+      .then((arr) => ctx.decodeAudioData(arr.slice(0)))
+      .then((decoded) => {
+        this.bufferCache.set(key, decoded);
+      })
+      .catch(() => {
+        // Fallback to HTML5 Audio element if Web Audio decode is unavailable
+      })
+      .finally(() => {
+        this.pendingDecodes.delete(key);
+      });
+    this.pendingDecodes.set(key, job);
+  }
+
+  /**
+   * Pre-fetches and decodes all SFX assets into Web Audio AudioBuffers during boot
+   * so button clicks, notifications, and battle cues play with <5ms latency.
+   */
+  preloadAll(): void {
+    if (typeof window === 'undefined') return;
+    const ctx = this.getOrCreateAudioContext();
+    const keys = Object.keys(SFX_PATHS) as SfxKey[];
+    if (ctx) {
+      for (const key of keys) {
+        this.preloadKeyBuffer(key);
+      }
+    } else if (typeof Audio !== 'undefined') {
+      for (const key of keys) {
+        if (!this.audioCache.has(key)) {
+          const el = new Audio(SFX_PATHS[key]);
+          el.preload = 'auto';
+          this.audioCache.set(key, el);
+        }
+      }
+    }
   }
 
   setVolumes(masterVolume: number, sfxVolume: number): void {
@@ -95,6 +187,47 @@ class SoundEngine {
     this.musicDucker = callback;
   }
 
+  private playWithWebAudio(
+    key: SfxKey,
+    effectiveVol: number,
+    highPriority: boolean
+  ): boolean {
+    const ctx = this.getOrCreateAudioContext();
+    if (!ctx) return false;
+    const buffer = this.bufferCache.get(key);
+    if (!buffer) {
+      this.preloadKeyBuffer(key);
+      return false;
+    }
+    try {
+      if (ctx.state === 'suspended') {
+        void ctx.resume().catch(() => {});
+      }
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      const gain = ctx.createGain();
+      gain.gain.value = effectiveVol;
+      source.connect(gain);
+      gain.connect(ctx.destination);
+      const release = () => {
+        this.activeBufferSources.delete(source);
+        try {
+          source.disconnect();
+          gain.disconnect();
+        } catch {
+          // ignore disconnect errors
+        }
+      };
+      this.activeBufferSources.add(source);
+      source.onended = release;
+      source.start(0);
+      if (highPriority) this.musicDucker?.(900, 0.55);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   private playKey(
     key: SfxKey,
     minIntervalMs = 60,
@@ -102,8 +235,8 @@ class SoundEngine {
     highPriority = false
   ): void {
     if (!this._enabled) return;
-    if (typeof Audio === 'undefined' || typeof window === 'undefined') return;
-    if (this.activeInstances.size >= 8 && !highPriority) return;
+    if (typeof window === 'undefined') return;
+    if (this.activeInstanceCount >= 8 && !highPriority) return;
     const bus = SFX_BUS[key];
     const effectiveVol = Math.max(
       0,
@@ -122,6 +255,14 @@ class SoundEngine {
     if (now - prev < minIntervalMs) return;
     this.lastPlayedAt.set(key, now);
 
+    // Primary path: zero-latency decoded Web Audio buffer
+    if (this.playWithWebAudio(key, effectiveVol, highPriority)) {
+      return;
+    }
+
+    // Fallback path: HTML5 Audio element (also used before decode finishes & in mock tests)
+    if (typeof Audio === 'undefined') return;
+    let instance: HTMLAudioElement | null = null;
     try {
       let base = this.audioCache.get(key);
       if (!base) {
@@ -129,15 +270,19 @@ class SoundEngine {
         base.preload = 'auto';
         this.audioCache.set(key, base);
       }
-      const instance = base.cloneNode(true) as HTMLAudioElement;
+      instance = base.cloneNode(true) as HTMLAudioElement;
       instance.volume = effectiveVol;
-      this.activeInstances.add(instance);
-      instance.addEventListener('ended', () => this.activeInstances.delete(instance), {
-        once: true,
-      });
-      void instance.play().catch(() => {});
+      const tracked = instance;
+      const releaseInstance = () => {
+        this.activeInstances.delete(tracked);
+      };
+      this.activeInstances.add(tracked);
+      tracked.addEventListener('ended', releaseInstance, { once: true });
+      tracked.addEventListener('error', releaseInstance, { once: true });
+      void Promise.resolve(tracked.play()).catch(releaseInstance);
       if (highPriority) this.musicDucker?.(900, 0.55);
     } catch {
+      if (instance) this.activeInstances.delete(instance);
       // Ignore browser autoplay restrictions or headless audio errors
     }
   }

@@ -7,10 +7,10 @@ import {
   sampleMountainElevation,
 } from './terrainElevationField';
 
-export const SNOW_BLANKET_MAX_ALPHA = 0.84;
-export const SNOW_CREVICE_MAX_ALPHA = 0.56;
+export const SNOW_BLANKET_MAX_ALPHA = 0.78;
+export const SNOW_CREVICE_MAX_ALPHA = 0.52;
 export const SNOW_EDGE_LOW = 0.14;
-export const SNOW_EDGE_HIGH = 0.66;
+export const SNOW_EDGE_HIGH = 0.62;
 
 export interface BakeSnowReliefParams {
   texW: number;
@@ -88,55 +88,57 @@ export function bakeSnowReliefImageBytes(
       const isShoulder = isNorth
         ? month === 2 || month === 10
         : month === 4 || month === 8;
-      const isPermanentGlacier = absLat >= 70;
+      const isPermanentGlacier = absLat >= 71.5;
 
       if (!isPeak && !isShoulder && !isPermanentGlacier) continue;
 
       const mtn = sampleMountainElevation(lon, lat);
-      if (absLat < 26.5 && mtn < 0.35) continue;
+      if (absLat < 30.5 && mtn < 0.42) continue;
 
-      const nMacro = fbm4(lon * 0.16 + 11.3, lat * 0.22 - 4.7);
-      const nMicro = fbm4(lon * 0.42 - 3.1, lat * 0.52 + 9.4);
-      grainField[idx] = fbm4(lon * 0.55 + 7.1, lat * 0.64 - 2.3);
+      const nMacro = fbm4(lon * 0.20 + 11.3, lat * 0.26 - 4.7);
+      const nMicro = fbm4(lon * 0.62 - 3.1, lat * 0.74 + 9.4);
+      grainField[idx] = fbm4(lon * 1.25 + 7.1, lat * 1.38 - 2.3);
 
       let cragRidge = 0;
-      if (mtn > 0.16) {
+      if (mtn > 0.18) {
         const wLon =
-          lon + (fbm4(lon * 0.24 + 3.1, lat * 0.28 - 1.7) - 0.5) * 0.85;
+          lon + (fbm4(lon * 0.26 + 3.1, lat * 0.30 - 1.7) - 0.5) * 0.72;
         const wLat =
-          lat + (fbm4(lon * 0.26 - 5.4, lat * 0.24 + 4.2) - 0.5) * 0.7;
-        const r1 = ridgedFbm(wLon * 0.48, wLat * 0.56, 3);
-        const r2 = ridgedFbm(wLon * 0.85 + 7.4, wLat * 0.95 - 3.1, 1);
-        cragRidge = mtn * (0.18 + (r1 * 0.75 + r2 * 0.25) * 1.14);
+          lat + (fbm4(lon * 0.28 - 5.4, lat * 0.26 + 4.2) - 0.5) * 0.60;
+        const r1 = ridgedFbm(wLon * 0.54, wLat * 0.62, 3);
+        const r2 = ridgedFbm(wLon * 0.96 + 7.4, wLat * 1.06 - 3.1, 1);
+        cragRidge = mtn * (0.20 + (r1 * 0.72 + r2 * 0.28) * 1.18);
       }
       ridgeField[idx] = cragRidge;
 
+      // Gulf Stream / maritime warmth keeps Western & Mediterranean Europe greener in winter
       const maritimeShift =
-        isNorth && lon > -14 && lon < 26 ? Math.max(0, (24 - lon) * 0.44) : 0;
+        isNorth && lon > -14 && lon < 28 ? Math.max(0, (26 - lon) * 0.46) : 0;
       let latCover = 0;
       if (isPeak) {
-        const startLat = 47.0 + maritimeShift - nMacro * 4.8;
+        const startLat = 48.0 + maritimeShift - nMacro * 4.2;
         if (absLat > startLat) latCover = Math.min(1, (absLat - startLat) / 10.5);
       } else if (isShoulder) {
-        const startLat = 54.0 + maritimeShift * 0.7 - nMacro * 4.0;
+        const startLat = 55.0 + maritimeShift * 0.7 - nMacro * 3.2;
         if (absLat > startLat) {
-          latCover = Math.min(0.84, ((absLat - startLat) / 12.5) * 0.84);
+          latCover = Math.min(0.78, ((absLat - startLat) / 12.0) * 0.78);
         }
       } else if (isPermanentGlacier) {
-        latCover = Math.min(0.92, (absLat - 68) / 11);
+        latCover = Math.min(0.90, (absLat - 70) / 10);
       }
 
-      const isNorthAfrica = lat >= 25 && lat <= 36.8 && lon >= -12 && lon <= 16;
-      const mtnFloor = absLat < 35.5 ? 0.56 : 0.44;
-      const mtnSeason = isPeak ? 1.15 : isShoulder ? 0.68 : 0.34;
+      const isWarmMedOrSahara = lat >= 22 && lat <= 37.5 && lon >= -12 && lon <= 25;
+      const mtnFloor = absLat < 37.0 ? 0.54 : 0.40;
+      const mtnSeason = isPeak ? 1.18 : isShoulder ? 0.68 : 0.32;
       const mtnSnow =
-        !isNorthAfrica && absLat >= 27.5
+        !isWarmMedOrSahara && absLat >= 31.0
           ? Math.max(0, (cragRidge - mtnFloor) * 2.15 * mtnSeason)
           : 0;
 
-      const combined = Math.max(latCover * (0.86 + nMicro * 0.2), mtnSnow);
+      // Painterly drift breakup along snowpack margins so valleys reveal nation color cleanly
+      const combined = Math.max(latCover * (0.82 + nMicro * 0.28), mtnSnow * (0.86 + nMicro * 0.22));
       snowField[idx] =
-        combined <= 0.12 ? 0 : Math.min(1, (combined - 0.12) / 0.56);
+        combined <= 0.13 ? 0 : Math.min(1, (combined - 0.13) / 0.54);
     }
   }
 
@@ -147,14 +149,14 @@ export function bakeSnowReliefImageBytes(
     for (let px = 0; px < texW; px++) {
       const idx = row + px;
       const s = snowField[idx];
-      if (s <= 0.015) continue;
+      if (s <= 0.02) continue;
 
       const pxLt = Math.max(0, px - 1);
       const pxRt = Math.min(texW - 1, px + 1);
       const rHere = ridgeField[idx];
       const dX = ridgeField[row + pxRt] - ridgeField[row + pxLt];
       const dY = ridgeField[pyDn * texW + px] - ridgeField[pyUp * texW + px];
-      const slopeShade = -(dX * 2.8 + dY * 3.1);
+      const slopeShade = -(dX * 2.9 + dY * 3.2);
 
       const p4 = idx * 4;
       const crisp = Math.min(
@@ -162,27 +164,27 @@ export function bakeSnowReliefImageBytes(
         Math.max(0, (s - SNOW_EDGE_LOW) / (SNOW_EDGE_HIGH - SNOW_EDGE_LOW))
       );
       const grainNorm = Math.max(0, Math.min(1, grainField[idx] * 0.5 + 0.5));
-      const grainMul = 0.88 + grainNorm * 0.2;
+      const grainMul = 0.84 + grainNorm * 0.22;
 
-      if (rHere > 0.26 && slopeShade < -0.06) {
-        const rockWeight = Math.min(0.55, (-slopeShade - 0.045) * 2.1);
+      if (rHere > 0.26 && slopeShade < -0.055) {
+        const rockWeight = Math.min(0.58, (-slopeShade - 0.04) * 2.2);
         const snowAlpha = Math.min(
           SNOW_CREVICE_MAX_ALPHA,
           crisp * SNOW_CREVICE_MAX_ALPHA * grainMul
         );
-        data[p4] = Math.round(244 * (1 - rockWeight) + 92 * rockWeight);
-        data[p4 + 1] = Math.round(248 * (1 - rockWeight) + 106 * rockWeight);
-        data[p4 + 2] = Math.round(252 * (1 - rockWeight) + 124 * rockWeight);
+        data[p4] = Math.round(234 * (1 - rockWeight) + 78 * rockWeight);
+        data[p4 + 1] = Math.round(240 * (1 - rockWeight) + 92 * rockWeight);
+        data[p4 + 2] = Math.round(248 * (1 - rockWeight) + 112 * rockWeight);
         data[p4 + 3] = Math.round(snowAlpha * 255);
       } else {
-        const crestBoost = rHere > 0.26 ? Math.min(0.12, (rHere - 0.26) * 0.22) : 0;
+        const crestBoost = rHere > 0.26 ? Math.min(0.10, (rHere - 0.26) * 0.20) : 0;
         const alpha = Math.min(
-          0.9,
+          0.85,
           crisp * SNOW_BLANKET_MAX_ALPHA * grainMul + crestBoost * crisp
         );
-        data[p4] = 255;
-        data[p4 + 1] = Math.min(255, Math.round(252 + grainNorm * 3));
-        data[p4 + 2] = Math.min(255, Math.round(250 + grainNorm * 5));
+        data[p4] = Math.min(255, Math.round(238 + grainNorm * 14));
+        data[p4 + 1] = Math.min(255, Math.round(242 + grainNorm * 11));
+        data[p4 + 2] = Math.min(255, Math.round(248 + grainNorm * 7));
         data[p4 + 3] = Math.round(alpha * 255);
       }
     }

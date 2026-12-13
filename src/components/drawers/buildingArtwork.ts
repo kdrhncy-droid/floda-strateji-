@@ -31,7 +31,7 @@ import bldHospitalClinic from '../../assets/images/bld_hospital_clinic_179657810
 import bldPoliceWatch from '../../assets/images/bld_police_watch_1796578109364.jpg';
 import ecoImperialBank from '../../assets/images/eco_imperial_bank_1796578108605.jpg';
 import ecoPowerGrid from '../../assets/images/eco_power_grid_1796578109181.jpg';
-import militaryAcademyOil from '../../assets/images/bld_military_academy_oil.png';
+import militaryAcademyOil from '../../assets/images/bld_military_academy_oil.jpg';
 
 import unitEra1MedievalInfantry from '../../assets/images/unit_era1_medieval_infantry_1795830738797.jpg';
 import unitEra1MedievalCavalry from '../../assets/images/floda_loading_cavalry_charge_1795459893299.jpg';

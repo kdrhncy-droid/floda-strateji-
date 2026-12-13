@@ -384,6 +384,7 @@ export const QuickOnboardingOverlay: React.FC<QuickOnboardingOverlayProps> = ({
             </button>
             <button
               type="button"
+              data-testid="guided-tutorial-close-btn"
               onClick={() => {
                 sound.playClick();
                 skipGuidedTutorial();

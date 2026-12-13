@@ -29,15 +29,46 @@ function canCreateOffscreenSprite(): boolean {
   );
 }
 
+type Context2DWithLossCheck = CanvasRenderingContext2D & {
+  isContextLost?: () => boolean;
+};
+
+function isAtlasContextValid(): boolean {
+  if (!atlasCanvas || !atlasCtx) return false;
+  if (atlasCanvas.width !== ATLAS_WIDTH || atlasCanvas.height !== ATLAS_HEIGHT) {
+    return false;
+  }
+  const maybeLoss = atlasCtx as Context2DWithLossCheck;
+  if (typeof maybeLoss.isContextLost === 'function' && maybeLoss.isContextLost()) {
+    return false;
+  }
+  return true;
+}
+
 function ensureAtlasContext(): CanvasRenderingContext2D | null {
   if (!canCreateOffscreenSprite()) return null;
-  if (atlasCanvas && atlasCtx) return atlasCtx;
+  if (isAtlasContextValid()) return atlasCtx;
 
+  // Context was lost or not yet initialized: drop stale slot records so flags redraw cleanly.
+  spriteSlots.clear();
   const canvas = document.createElement('canvas');
   canvas.width = ATLAS_WIDTH;
   canvas.height = ATLAS_HEIGHT;
   const ctx = canvas.getContext('2d');
   if (!ctx || typeof ctx.scale !== 'function') return null;
+
+  if (typeof canvas.addEventListener === 'function') {
+    const handleLoss = () => {
+      atlasCanvas = null;
+      atlasCtx = null;
+      spriteSlots.clear();
+      cursorX = ATLAS_PAD;
+      cursorY = ATLAS_PAD;
+      rowHeight = 0;
+    };
+    canvas.addEventListener('contextlost', handleLoss);
+    canvas.addEventListener('contextrestored', handleLoss);
+  }
 
   atlasCanvas = canvas;
   atlasCtx = ctx;
@@ -52,9 +83,12 @@ function resetAtlasSurface(): void {
   cursorX = ATLAS_PAD;
   cursorY = ATLAS_PAD;
   rowHeight = 0;
-  if (atlasCtx) {
+  if (isAtlasContextValid() && atlasCtx) {
     atlasCtx.setTransform(1, 0, 0, 1, 0, 0);
     atlasCtx.clearRect(0, 0, ATLAS_WIDTH, ATLAS_HEIGHT);
+  } else {
+    atlasCanvas = null;
+    atlasCtx = null;
   }
 }
 

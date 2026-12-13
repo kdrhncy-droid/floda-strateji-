@@ -151,6 +151,8 @@ export function renderCountryInnerBorderGlowPass(params: {
   zoomK: number;
   zoomBorderScale: number;
   resolveTerritoryFillColor: ResolveFillFn;
+  seasonalSnowActive?: boolean;
+  borderGlowEnabled?: boolean;
 }): void {
   const {
     ctx,
@@ -171,7 +173,11 @@ export function renderCountryInnerBorderGlowPass(params: {
     zoomK,
     zoomBorderScale,
     resolveTerritoryFillColor,
+    seasonalSnowActive = false,
+    borderGlowEnabled = true,
   } = params;
+
+  if (!borderGlowEnabled && !seasonalSnowActive) return;
 
   ctx.save();
   ctx.lineJoin = zoomK >= 3.0 ? 'round' : 'bevel';
@@ -187,9 +193,11 @@ export function renderCountryInnerBorderGlowPass(params: {
     return c;
   };
 
-  const wideW = (14.5 * zoomBorderScale) / zoomK;
-  const midW = (7.4 * zoomBorderScale) / zoomK;
-  const coreW = (3.2 * zoomBorderScale) / zoomK;
+  const snowClearOuterW = (8.4 * zoomBorderScale) / zoomK;
+  const snowClearInnerW = (4.5 * zoomBorderScale) / zoomK;
+  const wideW = (13.0 * zoomBorderScale) / zoomK;
+  const midW = (6.8 * zoomBorderScale) / zoomK;
+  const coreW = (3.0 * zoomBorderScale) / zoomK;
 
   if (canGroupPath2D()) {
     const groups = buildCountryBorderGlowGroups({
@@ -214,22 +222,38 @@ export function renderCountryInnerBorderGlowPass(params: {
       if (!grp.intlPath) continue;
       ctx.save();
       ctx.clip(grp.clipPath);
-      ctx.globalAlpha = 0.22;
-      ctx.strokeStyle = getGlow(grp.baseColor, 0.28);
-      ctx.lineWidth = wideW;
-      ctx.stroke(grp.intlPath);
 
-      if (zoomK > 2.2) {
-        ctx.globalAlpha = 0.36;
-        ctx.strokeStyle = getGlow(grp.baseColor, 0.42);
-        ctx.lineWidth = midW;
+      // Crisp inner nation-color edge right alongside the bold black border so adjacent snowy countries stay unmistakable
+      if (seasonalSnowActive) {
+        ctx.globalAlpha = 0.54;
+        ctx.strokeStyle = grp.baseColor;
+        ctx.lineWidth = snowClearOuterW;
+        ctx.stroke(grp.intlPath);
+
+        ctx.globalAlpha = 0.88;
+        ctx.strokeStyle = grp.baseColor;
+        ctx.lineWidth = snowClearInnerW;
         ctx.stroke(grp.intlPath);
       }
 
-      ctx.globalAlpha = 0.72;
-      ctx.strokeStyle = getGlow(grp.baseColor, 0.56);
-      ctx.lineWidth = coreW;
-      ctx.stroke(grp.intlPath);
+      if (borderGlowEnabled) {
+        ctx.globalAlpha = 0.22;
+        ctx.strokeStyle = getGlow(grp.baseColor, 0.28);
+        ctx.lineWidth = wideW;
+        ctx.stroke(grp.intlPath);
+
+        if (zoomK > 2.2) {
+          ctx.globalAlpha = 0.36;
+          ctx.strokeStyle = getGlow(grp.baseColor, 0.42);
+          ctx.lineWidth = midW;
+          ctx.stroke(grp.intlPath);
+        }
+
+        ctx.globalAlpha = 0.72;
+        ctx.strokeStyle = getGlow(grp.baseColor, 0.56);
+        ctx.lineWidth = coreW;
+        ctx.stroke(grp.intlPath);
+      }
       ctx.restore();
     }
   } else {
@@ -260,14 +284,22 @@ export function renderCountryInnerBorderGlowPass(params: {
             });
       ctx.save();
       ctx.clip(path2d);
-      ctx.globalAlpha = 0.22;
-      ctx.strokeStyle = getGlow(baseColor, 0.3);
-      ctx.lineWidth = wideW;
-      ctx.stroke(b.international);
-      ctx.globalAlpha = 0.68;
-      ctx.strokeStyle = getGlow(baseColor, 0.54);
-      ctx.lineWidth = coreW;
-      ctx.stroke(b.international);
+      if (seasonalSnowActive) {
+        ctx.globalAlpha = 0.92;
+        ctx.strokeStyle = baseColor;
+        ctx.lineWidth = snowClearInnerW;
+        ctx.stroke(b.international);
+      }
+      if (borderGlowEnabled) {
+        ctx.globalAlpha = 0.22;
+        ctx.strokeStyle = getGlow(baseColor, 0.3);
+        ctx.lineWidth = wideW;
+        ctx.stroke(b.international);
+        ctx.globalAlpha = 0.68;
+        ctx.strokeStyle = getGlow(baseColor, 0.54);
+        ctx.lineWidth = coreW;
+        ctx.stroke(b.international);
+      }
       ctx.restore();
     }
   }

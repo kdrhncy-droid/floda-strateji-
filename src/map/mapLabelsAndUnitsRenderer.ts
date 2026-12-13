@@ -315,10 +315,12 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
       isResourceOrEcoLens &&
       !inBattle &&
       !canSeeSiege &&
-      (isSelected ||
-        isPlayerTerritory ||
-        isCapital ||
-        transform.k >= (isMobileViewport ? 1.35 : 1.2));
+      (mapMode === 'ECONOMIC'
+        ? isSelected || isPlayerTerritory || isCapital || transform.k >= 0.42
+        : isSelected ||
+          isPlayerTerritory ||
+          isCapital ||
+          transform.k >= (isMobileViewport ? 1.35 : 1.2));
 
     const garrison = t.garrison || 0;
     const stationedList = (t.stationedArmies || []).filter(
@@ -513,6 +515,7 @@ export function renderMapLabelsAndBattles(params: RenderLabelsParams): void {
         zoomK: transform.k,
         namePlaced,
         isSelected,
+        worldBounds: featureWorldBounds?.[t.id],
         placedBoxes,
       });
     }

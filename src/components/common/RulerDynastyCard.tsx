@@ -3,25 +3,17 @@ import {
   ChevronDown,
   ChevronUp,
   Crown,
-  Handshake,
   History,
-  Landmark,
   ScrollText,
-  Sparkles,
-  Swords,
   UserCheck,
 } from 'lucide-react';
 import { GameModeId, Nation } from '../../types/game';
-import {
-  DEATH_CAUSE_LABELS,
-  RULER_TRAITS,
-} from '../../data/historicalDynasties';
+import { DEATH_CAUSE_LABELS } from '../../data/historicalDynasties';
 import {
   ensureNationRulerState,
   formatRulerFullTitle,
   getGameYearFromTick,
   getRulerAge,
-  getRulerModifiers,
 } from '../../engine/dynastyAndSuccessionEngine';
 import { sound } from '../../utils/soundEngine';
 import { getRulerPortraitAsset } from './rulerPortraitArtwork';
@@ -48,8 +40,6 @@ export const RulerDynastyCard: React.FC<RulerDynastyCardProps> = ({
   const currentYear = getGameYearFromTick(tick, gameMode);
   const rulerAge = getRulerAge(ruler, currentYear);
   const reignYears = Math.max(0, currentYear - ruler.reignStartYear);
-  const trait = RULER_TRAITS[ruler.traitId] || RULER_TRAITS.CAUTIOUS;
-  const mods = getRulerModifiers(hydratedNation);
   const portraitAsset = getRulerPortraitAsset({
     nationId: hydratedNation.id,
     dynastyName: ruler.dynastyName,
@@ -72,59 +62,6 @@ export const RulerDynastyCard: React.FC<RulerDynastyCardProps> = ({
           )
         )
       : null;
-
-  const effectChips: string[] = [];
-  const taxPct = Math.round(mods.taxMultDelta * 100);
-  if (taxPct !== 0) {
-    effectChips.push(`${taxPct > 0 ? '+' : ''}%${taxPct} Vergi`);
-  }
-  const atkPct = Math.round(mods.combatAttackDelta * 100);
-  if (atkPct !== 0) {
-    effectChips.push(`${atkPct > 0 ? '+' : ''}%${atkPct} Taarruz`);
-  }
-  const defPct = Math.round(mods.combatDefenseDelta * 100);
-  if (defPct !== 0) {
-    effectChips.push(`${defPct > 0 ? '+' : ''}%${defPct} Savunma`);
-  }
-  const siegePct = Math.round(mods.siegeSpeedBonus * 100);
-  if (siegePct > 0) {
-    effectChips.push(`+%${siegePct} Kuşatma`);
-  }
-  const tradePct = Math.round(mods.tradeMultDelta * 100);
-  if (tradePct > 0) {
-    effectChips.push(`+%${tradePct} Ticaret`);
-  }
-  const resPct = Math.round(mods.researchMultDelta * 100);
-  if (resPct > 0) {
-    effectChips.push(`+%${resPct} Bilim`);
-  }
-  if (mods.aeDecayBonus >= 0.01) {
-    effectChips.push(`AE Soğuma +${mods.aeDecayBonus.toFixed(2)}/gün`);
-  }
-
-  const skillItems = [
-    {
-      key: 'adm',
-      label: 'İdare',
-      value: ruler.admin,
-      icon: Landmark,
-      colorClass: 'text-[#e0b86e]',
-    },
-    {
-      key: 'dip',
-      label: 'Diplomasi',
-      value: ruler.diplomacy,
-      icon: Handshake,
-      colorClass: 'text-sky-300',
-    },
-    {
-      key: 'mil',
-      label: 'Askerlik',
-      value: ruler.military,
-      icon: Swords,
-      colorClass: 'text-rose-300',
-    },
-  ];
 
   return (
     <section
@@ -154,8 +91,8 @@ export const RulerDynastyCard: React.FC<RulerDynastyCardProps> = ({
                 <img
                   src={portraitAsset.src}
                   alt={`${formatRulerFullTitle(ruler)} portresi`}
-                  loading="eager"
-                  decoding="sync"
+                  loading="lazy"
+                  decoding="async"
                   referrerPolicy="no-referrer"
                   style={{ objectPosition: portraitAsset.objectPosition }}
                   className={`w-full h-full object-cover ${
@@ -194,53 +131,7 @@ export const RulerDynastyCard: React.FC<RulerDynastyCardProps> = ({
               >
                 {formatRulerFullTitle(ruler)}
               </h3>
-
-              <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
-                <span
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#201911] border border-[#caa15a]/35 text-[10.5px] font-bold text-[#e7c786]"
-                  title={trait.description}
-                >
-                  <Sparkles className="w-3 h-3 text-[#caa15a] shrink-0" />
-                  <span>{trait.name}</span>
-                </span>
-                {effectChips.slice(0, 4).map((chip) => (
-                  <span
-                    key={chip}
-                    className="px-1.5 py-0.5 rounded bg-[#1d1711] border border-[#42382b] text-[10px] font-mono-num font-semibold text-[#dfd2bc]"
-                  >
-                    {chip}
-                  </span>
-                ))}
-              </div>
             </div>
-          </div>
-
-          {/* 3 Core Skills (1-6) */}
-          <div
-            className={`grid grid-cols-3 gap-1.5 ${
-              compact ? 'w-full' : 'shrink-0 sm:min-w-[204px]'
-            }`}
-          >
-            {skillItems.map((sk) => {
-              const Icon = sk.icon;
-              return (
-                <div
-                  key={sk.key}
-                  className="rounded-lg bg-[#1d1711] border border-[#caa15a]/25 px-2 py-1.5 text-center"
-                >
-                  <div className="flex items-center justify-center gap-1 text-[9.5px] text-[#b8a990] font-semibold">
-                    <Icon className={`w-3 h-3 ${sk.colorClass}`} />
-                    <span>{sk.label}</span>
-                  </div>
-                  <div className="font-mono-num text-xs sm:text-sm font-black text-[#faf3e3] mt-0.5">
-                    {sk.value}
-                    <span className="text-[10px] font-normal text-[#8e806b]">
-                      /6
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
           </div>
         </div>
 
@@ -248,31 +139,18 @@ export const RulerDynastyCard: React.FC<RulerDynastyCardProps> = ({
         {heir && (
           <div
             data-testid="ruler-heir-strip"
-            className="rounded-lg bg-[#1b1510] border border-[#3d3326] px-2.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5"
+            className="rounded-lg bg-[#1b1510] border border-[#3d3326] px-2.5 py-2 flex items-center gap-2"
           >
-            <div className="flex items-center gap-2 min-w-0">
-              <UserCheck className="w-3.5 h-3.5 text-[#caa15a] shrink-0" />
-              <div className="min-w-0 text-[11px] text-[#d8cbb5] truncate">
-                <span className="text-[#a5967e] font-semibold">
-                  {ruler.isElected ? 'Öne Çıkan Aday: ' : 'Veliaht: '}
-                </span>
-                <span className="font-bold text-[#f3ead7]">
-                  {formatRulerFullTitle(heir)}
-                </span>{' '}
-                <span className="font-mono-num text-[10.5px] text-[#b8a990]">
-                  ({getRulerAge(heir, currentYear)} yaş)
-                </span>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 text-[10px] font-mono-num text-[#cfc3ae] shrink-0">
-              <span>İdr {heir.admin}</span>
-              <span className="text-[#5a4e3d]">·</span>
-              <span>Dip {heir.diplomacy}</span>
-              <span className="text-[#5a4e3d]">·</span>
-              <span>Ask {heir.military}</span>
-              <span className="text-[#5a4e3d]">·</span>
-              <span className="text-[#e0b86e] font-semibold">
-                {RULER_TRAITS[heir.traitId]?.name || 'Tedbirli'}
+            <UserCheck className="w-3.5 h-3.5 text-[#caa15a] shrink-0" />
+            <div className="min-w-0 text-[11px] text-[#d8cbb5] truncate">
+              <span className="text-[#a5967e] font-semibold">
+                {ruler.isElected ? 'Öne Çıkan Aday: ' : 'Veliaht: '}
+              </span>
+              <span className="font-bold text-[#f3ead7]">
+                {formatRulerFullTitle(heir)}
+              </span>{' '}
+              <span className="font-mono-num text-[10.5px] text-[#b8a990]">
+                ({getRulerAge(heir, currentYear)} yaş)
               </span>
             </div>
           </div>

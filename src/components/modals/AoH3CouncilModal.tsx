@@ -33,9 +33,7 @@ import { NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import {
   ensureNationRulerState,
   getGameYearFromTick,
-  getRulerModifiers,
 } from '../../engine/dynastyAndSuccessionEngine';
-import { RULER_TRAITS } from '../../data/historicalDynasties';
 import { getRulerPortraitAsset } from '../common/rulerPortraitArtwork';
 import { resolveAdvisorPortraitAsset } from '../common/advisorPortraitArtwork';
 import {
@@ -210,8 +208,6 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
   const heir = ensured.heir;
   const year = getGameYearFromTick(tick, gameMode);
   const rulerAge = Math.max(16, year - ruler.birthYear);
-  const rulerTraitDef = RULER_TRAITS[ruler.traitId] || RULER_TRAITS.CAUTIOUS;
-  const rulerMods = getRulerModifiers(ensured);
 
   const rulerPortrait = useMemo(
     () =>
@@ -463,26 +459,6 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
   const maxAdvisorSkill = getMaxAdvisorSkillForNation(playerNation);
   const activeDoctrine: BattleDoctrineId =
     playerNation.battleTacticId || 'CAREFUL_ADVANCE';
-
-  const rulerTraitSummary = useMemo(() => {
-    if (rulerMods.combatAttackDelta !== 0) {
-      const pct = Math.round(rulerMods.combatAttackDelta * 100);
-      return `${pct >= 0 ? '+' : ''}%${pct} Taarruz`;
-    }
-    if (rulerMods.taxMultDelta !== 0) {
-      const pct = Math.round(rulerMods.taxMultDelta * 100);
-      return `${pct >= 0 ? '+' : ''}%${pct} Vergi`;
-    }
-    if (rulerMods.researchMultDelta !== 0) {
-      const pct = Math.round(rulerMods.researchMultDelta * 100);
-      return `${pct >= 0 ? '+' : ''}%${pct} Bilim`;
-    }
-    if (rulerMods.combatDefenseDelta !== 0) {
-      const pct = Math.round(rulerMods.combatDefenseDelta * 100);
-      return `${pct >= 0 ? '+' : ''}%${pct} Savunma`;
-    }
-    return `İdare ${ruler.admin}/6`;
-  }, [rulerMods, ruler.admin]);
 
   const renderSubPickerBody = () => {
     if (!subPicker) return null;
@@ -910,8 +886,8 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                   </span>
                 </div>
 
-                {/* 3 AoH3 Clickable Tiles: Religion | Government | Ruler Modifier */}
-                <div className="grid grid-cols-3 gap-1 *:min-w-0">
+                {/* 2 AoH3 Clickable Tiles: Religion | Government */}
+                <div className="grid grid-cols-2 gap-1 *:min-w-0">
                   <button
                     type="button"
                     data-testid="council-tile-religion"
@@ -960,15 +936,6 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                       {currentIdeology?.name || 'Monarşi'}
                     </div>
                   </button>
-
-                  <div className="min-h-[36px] [@media(max-height:540px)_and_(orientation:landscape)]:min-h-[26px] px-1.5 py-1 [@media(max-height:540px)_and_(orientation:landscape)]:py-0.5 rounded-lg bg-[#19140e] border border-[#c89d54]/25 flex flex-col justify-center">
-                    <div className="text-[9px] text-[#a79982] leading-none break-words">
-                      {rulerTraitDef.name}
-                    </div>
-                    <div className="text-[10.5px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[9.5px] font-mono-num font-bold text-emerald-300 break-words mt-0.5 [@media(max-height:540px)_and_(orientation:landscape)]:mt-0">
-                      {rulerTraitSummary}
-                    </div>
-                  </div>
                 </div>
               </div>
             </div>

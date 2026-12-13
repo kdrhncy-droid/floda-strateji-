@@ -1083,8 +1083,8 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                       <img
                         src={artwork.src}
                         alt={tech.shortTitle ?? tech.name}
-                        loading="eager"
-                        decoding="sync"
+                        loading="lazy"
+                        decoding="async"
                         draggable={false}
                         referrerPolicy="no-referrer"
                         onError={() => markBroken(tech.id)}
@@ -1157,6 +1157,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                     <img
                       src={inspectedArtwork.src}
                       alt={inspectedTech.name}
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       onError={() => markBroken(inspectedTech.id)}
                       style={{ objectPosition: inspectedArtwork.objectPosition }}

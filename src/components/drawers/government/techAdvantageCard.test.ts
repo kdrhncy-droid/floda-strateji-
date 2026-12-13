@@ -32,9 +32,10 @@ function installAssetLoaderHook(): void {
 
 installAssetLoaderHook();
 const { TechAdvantagesSection } = await import('./TechAdvantagesSection');
+const { TECH_ADVANTAGES } = await import('../../../engine/researchAndAdvantagesEngine');
 
 /**
- * v1.7.12 — Medeniyet Avantajları görsel yenilemesinin sözleşmesi.
+ * v1.7.12+ — Medeniyet Avantajları görsel yenilemesinin sözleşmesi.
  *
  * Eski tasarım her avantaj için 5 küçük kare fotoğraf basıyordu (12 × 5 = 60 pul
  * boyutunda görsel). Yeni tasarım: aile grubu başlığı, tek büyük kademe amblemi,
@@ -62,11 +63,18 @@ function renderNation(
   );
 }
 
-test('17 avantaj kartı ve 4 aile grubu render edilir', () => {
+test('18 avantaj kartı ve 4 aile grubu render edilir', () => {
   const html = renderNation({});
 
+  assert.equal(TECH_ADVANTAGES.length, 18, 'Motor tanımında 18 medeniyet avantajı bulunmalı');
   const cardCount = (html.match(/data-testid="tech-advantage-card-/g) || []).length;
-  assert.equal(cardCount, 17, 'Tam olarak 17 medeniyet avantajı kartı olmalı');
+  assert.equal(cardCount, TECH_ADVANTAGES.length, 'Tüm 18 medeniyet avantajı kartı render edilmeli');
+  for (const adv of TECH_ADVANTAGES) {
+    assert.ok(
+      html.includes(`data-testid="tech-advantage-card-${adv.id}"`),
+      `Avantaj kartı eksik: ${adv.id}`
+    );
+  }
 
   for (const familyLabel of ['İktisat', 'Ordu', 'Divan', 'İlim']) {
     assert.ok(html.includes(familyLabel), `Aile başlığı eksik: ${familyLabel}`);

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, ChevronRight, Info } from 'lucide-react';
+import { Check, ChevronRight, Clock, Info } from 'lucide-react';
 import type { GameModeId, Nation, Territory } from '../../types/game';
 import { getTechTreeForMode } from '../../data/world2026Data';
 import type { NationEnergyProfile } from '../../engine/energyAndConstructionEngine';
@@ -8,9 +8,8 @@ import { BUILDING_MAINTENANCE_GOLD_PER_LEVEL } from '../../engine/simulationEngi
 import type { AffordableBatchBuildPlan } from '../../engine/constructionBatchHelper';
 import { cleanProvinceName } from '../../utils/formatters';
 import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
-import { AoH3GlyphSvg, ResourceSvg } from '../illustrations/AoH3Illustrations';
+import { VisualEffectStrip } from '../common/VisualEffectChips';
 import {
-  BuildingCardEffectFooter,
   CATEGORY_LABEL_MAP,
   ConstructionCatalogItem,
 } from './ConstructionDrawerSubparts';
@@ -76,7 +75,6 @@ export const ConstructionCatalogCard: React.FC<ConstructionCatalogCardProps> = (
   imgBroken,
   displayCost,
   displayDays,
-  nationEnergyProfile,
   playerNation,
   selectedTerritory,
   gameMode,
@@ -89,6 +87,10 @@ export const ConstructionCatalogCard: React.FC<ConstructionCatalogCardProps> = (
 }) => {
   const hasActiveBuild = stats.queuedCount > 0;
   const primaryCategoryLabel = CATEGORY_LABEL_MAP[item.categories[0]] || 'Ekonomi';
+  const maint =
+    item.kind === 'BUILDING'
+      ? BUILDING_MAINTENANCE_GOLD_PER_LEVEL[item.buildingType] ?? 0.5
+      : null;
 
   return (
     <div
@@ -100,7 +102,7 @@ export const ConstructionCatalogCard: React.FC<ConstructionCatalogCardProps> = (
           : 'bg-[#17120d] border-[#caa15a]/35 hover:border-[#e0b86e]/70'
       }`}
     >
-      {/* Main Interactive Compact Card Button (Click = City Picker, Hold = Build All Affordable) */}
+      {/* Main Interactive Card Button (Click = City Picker, Hold = Build All Affordable) */}
       <button
         type="button"
         data-testid={`construction-item-${item.id}`}
@@ -111,11 +113,12 @@ export const ConstructionCatalogCard: React.FC<ConstructionCatalogCardProps> = (
         onPointerLeave={onCancelHold}
         onContextMenu={(e) => e.preventDefault()}
         onClick={() => onSelectItem(item)}
-        className="relative w-full text-left flex items-stretch cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e0b86e]"
+        className="relative w-full text-left flex flex-col cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e0b86e]"
       >
-        {/* Compact Left Artwork Thumbnail */}
+        {/* Enlarged Hero Building Artwork with Overlaid Building Title & Effect Details */}
         <div
-          className="relative w-[78px] sm:w-[90px] min-h-[68px] shrink-0 overflow-hidden border-r border-[#caa15a]/25"
+          data-testid={`construction-artwork-${item.id}`}
+          className="relative w-full h-[126px] sm:h-[144px] shrink-0 overflow-hidden"
           style={{ background: item.artwork.fallbackGradient }}
         >
           {!imgBroken && (
@@ -133,23 +136,41 @@ export const ConstructionCatalogCard: React.FC<ConstructionCatalogCardProps> = (
           )}
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-t from-[#120e0a]/90 via-black/25 to-black/35 pointer-events-none"
+            className="absolute inset-0 bg-gradient-to-t from-[#0d0a07]/96 via-[#0d0a07]/52 to-black/30 pointer-events-none"
           />
-          <div className="absolute top-1 left-1 z-10 flex items-center gap-1 bg-black/75 px-1.5 py-0.5 rounded border border-[#caa15a]/40 text-[9px] font-bold text-[#f3ead7]">
-            {item.kind === 'BUILDING' ? (
-              <AoH3GlyphSvg name={item.glyph} className="w-2.5 h-2.5 text-[#e0b86e]" />
-            ) : (
-              <ResourceSvg resource={item.option.resource} className="w-2.5 h-2.5" />
-            )}
-            <span className="font-mono-num tabular-nums text-[#e0b86e]">
-              {stats.builtCount}/{stats.eligibleTotal}
+
+          {/* Top-left built ratio & category badges (text-only, no icons) */}
+          <div className="absolute top-2 left-2 z-10 flex items-center gap-1.5 pr-10">
+            <div className="bg-black/75 px-2 py-0.5 rounded border border-[#caa15a]/45 text-[10px] font-bold text-[#f3ead7]">
+              <span className="font-mono-num tabular-nums text-[#e0b86e]">
+                {stats.builtCount}/{stats.eligibleTotal}
+              </span>
+            </div>
+            <span className="text-[10px] font-bold text-[#f3ead7] bg-black/70 border border-white/10 px-2 py-0.5 rounded truncate max-w-[92px]">
+              {primaryCategoryLabel}
             </span>
           </div>
-          <span className="absolute bottom-1 left-1 z-10 text-[9.5px] font-bold text-[#f3ead7] bg-black/75 px-1.5 py-0.5 rounded truncate max-w-[74px]">
-            {primaryCategoryLabel}
-          </span>
+
+          {/* Building title & concrete effects overlaid directly on top of the enlarged artwork */}
+          <div
+            data-testid={`construction-artwork-overlay-${item.id}`}
+            className="absolute inset-x-0 bottom-0 z-10 px-3 pb-2 pt-4 flex flex-col gap-0.5"
+          >
+            <div className="flex items-baseline justify-between gap-2">
+              <h3 className="font-display text-[14.5px] sm:text-[15.5px] font-bold text-[#faf3e3] leading-tight truncate drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]">
+                {item.title}
+              </h3>
+              {maint !== null && (
+                <span className="text-[10px] font-mono-num tabular-nums font-bold text-[#e6d5b8] bg-black/65 px-1.5 py-0.5 rounded border border-[#caa15a]/30 shrink-0">
+                  -{maint.toLocaleString('tr-TR')} A/g
+                </span>
+              )}
+            </div>
+            <VisualEffectStrip summary={item.numericBonuses.join(' · ')} showIcons={false} stacked />
+          </div>
+
           {hasActiveBuild && !isHoldingThis && (
-            <div className="absolute bottom-0 inset-x-0 h-1 bg-black/75 z-10">
+            <div className="absolute bottom-0 inset-x-0 h-1 bg-black/75 z-20">
               <div
                 className="h-full bg-emerald-400 origin-left"
                 style={{
@@ -160,40 +181,35 @@ export const ConstructionCatalogCard: React.FC<ConstructionCatalogCardProps> = (
           )}
         </div>
 
-        {/* Right Compact Details Column */}
-        <div className="flex-1 min-w-0 px-2.5 py-1.5 flex flex-col justify-center gap-0.5 bg-[#16110c]">
-          <div className="flex items-center justify-between gap-1.5 pr-9">
-            <h3 className="font-display text-[13px] font-bold text-[#faf3e3] leading-tight truncate">
-              {item.title}
-            </h3>
-            <ChevronRight className="w-3.5 h-3.5 text-[#f3d285] shrink-0" />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] font-mono-num tabular-nums text-[#f0e4cc] pr-8">
-            <span className="inline-flex items-center gap-1 text-[#f3d285] font-extrabold">
+        {/* Clean Compact Footer: ONLY Price & Construction Duration */}
+        <div
+          data-testid={`construction-card-footer-${item.id}`}
+          className="w-full px-3 py-2 flex items-center justify-between gap-2 bg-[#14100b] border-t border-[#caa15a]/25"
+        >
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11.5px] font-mono-num tabular-nums text-[#f0e4cc]">
+            <span className="inline-flex items-center gap-1.5 text-[#f3d285] font-extrabold">
               <AoH3PaintedEmblem id="gold" size="2xs" />
               <span>
                 {item.kind === 'BUILDING' ? 'Sv.1: ' : ''}
                 {displayCost} Altın
               </span>
             </span>
-            <span aria-hidden="true">·</span>
-            <span>{displayDays} gün</span>
+            <span aria-hidden="true" className="text-[#caa15a]/45">·</span>
+            <span className="inline-flex items-center gap-1 font-bold text-[#efe4cf]">
+              <Clock className="w-3.5 h-3.5 text-[#caa15a] shrink-0" />
+              <span>{displayDays} gün</span>
+            </span>
             {hasActiveBuild && (
               <>
-                <span aria-hidden="true">·</span>
-                <span className="text-emerald-300 font-bold">
+                <span aria-hidden="true" className="text-[#caa15a]/45">·</span>
+                <span className="text-emerald-300 font-bold text-[10.5px]">
                   {stats.queuedCount} İnşada
                 </span>
               </>
             )}
           </div>
 
-          <BuildingCardEffectFooter
-            item={item}
-            energy={nationEnergyProfile}
-            affordableCount={stats.batchPlan.affordableCount}
-          />
+          <ChevronRight className="w-4 h-4 text-[#f3d285] shrink-0" />
         </div>
 
         {/* Press-and-Hold Sweeping Progress Fill (Compositor-Only scaleX) */}
@@ -244,7 +260,7 @@ export const ConstructionCatalogCard: React.FC<ConstructionCatalogCardProps> = (
           e.stopPropagation();
           onToggleInfo(item.id);
         }}
-        className={`absolute top-1.5 right-1.5 z-30 w-7 h-7 [@media(pointer:coarse)]:w-8 [@media(pointer:coarse)]:h-8 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
+        className={`absolute top-2 right-2 z-30 w-7 h-7 [@media(pointer:coarse)]:w-8 [@media(pointer:coarse)]:h-8 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
           isInfoOpen
             ? 'bg-[#caa15a] border-[#f6d98e] text-[#14100c]'
             : 'bg-black/75 border-[#caa15a]/50 text-[#e0b86e] hover:text-white'

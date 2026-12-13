@@ -20,6 +20,8 @@ import { AOH3_EMBLEM_URLS } from './common/AoH3PaintedEmblem';
 import { LEGACY_AND_INVESTMENT_PRELOAD_URLS } from '../assets/aoh3MediaCatalog';
 import { useTranslation } from '../i18n/useTranslation';
 import { TranslationKey } from '../i18n/translations';
+import { sound } from '../utils/soundEngine';
+import { prefetchAllCommandDrawers } from './CommandDrawers';
 
 import warRoomArt from '../assets/images/floda_main_menu_war_room_1795459892773.jpg';
 import siegeBastionArt from '../assets/images/floda_loading_siege_bastion_1795459892243.jpg';
@@ -90,11 +92,21 @@ function preloadImage(src: string): Promise<void> {
 }
 
 function prefetchUiChunks(): Promise<void> {
+  sound.preloadAll();
   const imports: Promise<unknown>[] = [
+    prefetchAllCommandDrawers(),
     import('./AoH3BattleOverviewModal').catch(() => undefined),
+    import('./modals/AoH3CouncilModal').catch(() => undefined),
+    import('./modals/FullScreenTechTreeModal').catch(() => undefined),
+    import('./modals/NationalFocusTreeModal').catch(() => undefined),
+    import('./modals/LegacyFullscreenModal').catch(() => undefined),
+    import('./modals/NationDiplomacyModal').catch(() => undefined),
+    import('./modals/UnifiedWarAndPeaceModal').catch(() => undefined),
+    import('./modals/WorldRankingsModal').catch(() => undefined),
     import('./modals/CampaignOutcomeModal').catch(() => undefined),
     import('./modals/SuccessionModal').catch(() => undefined),
     import('./modals/TimelapseArchiveModal').catch(() => undefined),
+    import('./SystemAndSaveModal').catch(() => undefined),
   ];
   return Promise.all(imports).then(() => undefined);
 }

@@ -580,10 +580,16 @@ test('ConstructionDrawer previews batch cost and construction time before long-p
     );
     const factoryBtn = container.querySelector('[data-testid="construction-item-bld:factory"]') as HTMLButtonElement | null;
     assert.ok(factoryBtn, 'Factory building card should render in Catalog view');
-    const cardArtwork = factoryBtn.querySelector('div.relative.shrink-0') as HTMLDivElement | null;
-    assert.ok(cardArtwork, 'Construction card artwork should render');
-    assert.match(cardArtwork.className, /w-\[78px\]\s+sm:w-\[90px\]/, 'catalog artwork should use compact horizontal thumbnail');
-    assert.ok(factoryBtn.querySelector('h3')?.textContent?.includes('Fabrika'), 'building title should render cleanly');
+    const cardArtwork = factoryBtn.querySelector('[data-testid="construction-artwork-bld:factory"]') as HTMLDivElement | null;
+    assert.ok(cardArtwork, 'Enlarged construction card artwork should render');
+    assert.match(cardArtwork.className, /h-\[126px\]\s+sm:h-\[144px\]/, 'catalog artwork should use enlarged hero banner height');
+    const artworkOverlay = cardArtwork.querySelector('[data-testid="construction-artwork-overlay-bld:factory"]');
+    assert.ok(artworkOverlay, 'building title and effect info must be overlaid directly on the artwork');
+    assert.ok(artworkOverlay.querySelector('h3')?.textContent?.includes('Fabrika'), 'building title should render on artwork overlay');
+    const cardFooter = factoryBtn.querySelector('[data-testid="construction-card-footer-bld:factory"]');
+    assert.ok(cardFooter, 'compact price and duration footer should render beneath artwork');
+    assert.match(cardFooter.textContent || '', /Altın/, 'footer should display building cost');
+    assert.match(cardFooter.textContent || '', /gün/, 'footer should display construction duration');
     assert.equal(
       container.querySelector('[data-testid="construction-city-list"]'),
       null,

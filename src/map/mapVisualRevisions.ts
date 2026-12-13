@@ -176,6 +176,7 @@ export function computeBaseLayerVisualHash(params: {
     }
     if (isEconomic) {
       mixInt(Math.round(t.baseGdp * 10));
+      mixInt(Math.round((t.economyInvested ?? 0) * 10));
       mixInt(Math.round(t.population));
     } else if (isResources) {
       mixInt(internHashStr(t.resource));

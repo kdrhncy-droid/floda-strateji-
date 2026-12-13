@@ -230,3 +230,103 @@ test('music gain controls silence independently and volume changes do not interr
     globalThis.window = originalWindow;
   }
 });
+
+test('all bundled SFX and music MP3 assets exist on disk and are non-empty real audio files', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { SFX_PATHS } = await import('../utils/soundEngine');
+
+  for (const [key, relPath] of Object.entries(SFX_PATHS)) {
+    const absPath = path.join(process.cwd(), 'public', relPath.replace(/^\//, ''));
+    assert.ok(fs.existsSync(absPath), `Missing SFX MP3 for ${key}: ${absPath}`);
+    const size = fs.statSync(absPath).size;
+    assert.ok(size > 1000, `SFX MP3 too small (${size}B) for ${key}`);
+  }
+
+  for (const track of MUSIC_TRACKS) {
+    if (!track.audioUrl) continue;
+    const absPath = path.join(process.cwd(), 'public', track.audioUrl.replace(/^\//, ''));
+    assert.ok(fs.existsSync(absPath), `Missing music MP3 for ${track.id}: ${absPath}`);
+    const size = fs.statSync(absPath).size;
+    assert.ok(size > 50_000, `Music MP3 too small (${size}B) for ${track.id}`);
+  }
+});
+
+test('SoundEngine releases activeInstances on mobile autoplay rejection and throttles rapid spam', async () => {
+  const { SoundEngine } = await import('../utils/soundEngine');
+  const originalAudio = globalThis.Audio;
+  const originalWindow = globalThis.window;
+
+  let playCalls = 0;
+  let shouldReject = true;
+
+  class MockSfxAudio {
+    preload = '';
+    volume = 1;
+    private listeners = new Map<string, () => void>();
+    constructor(public src: string) {}
+    cloneNode() {
+      return new MockSfxAudio(this.src);
+    }
+    addEventListener(type: string, cb: () => void) {
+      this.listeners.set(type, cb);
+    }
+    play() {
+      playCalls += 1;
+      if (shouldReject) {
+        return Promise.reject(new Error('NotAllowedError: autoplay blocked'));
+      }
+      queueMicrotask(() => this.listeners.get('ended')?.());
+      return Promise.resolve();
+    }
+  }
+
+  try {
+    globalThis.Audio = MockSfxAudio as unknown as typeof Audio;
+    globalThis.window = {} as Window & typeof globalThis;
+
+    const engine = new SoundEngine();
+    engine.setVolumes(100, 100);
+
+    // Saturate the 8-instance cap while mobile autoplay blocks playback
+    engine.playClick();
+    engine.playSelectTerritory();
+    engine.playMarch();
+    engine.playBuild();
+    engine.playRecruit();
+    engine.playCoin();
+    engine.playBattleClash();
+    engine.playSiegeFall();
+
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(
+      engine.activeInstanceCount,
+      0,
+      'Rejected autoplay calls must not leak activeInstances and block future SFX'
+    );
+    assert.equal(playCalls, 8);
+
+    // Subsequent cues must NOT be permanently blocked by the 8-instance cap
+    engine.playArtillery();
+    engine.playResearch();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(engine.activeInstanceCount, 0);
+    assert.equal(playCalls, 10);
+
+    // Immediate rapid duplicate click within 40ms throttle window must be dropped
+    shouldReject = false;
+    engine.playClick();
+    assert.equal(playCalls, 10, 'Duplicate click within throttle window should be suppressed');
+
+    // After throttle window passes, subsequent unlocked playback succeeds cleanly
+    await new Promise((r) => setTimeout(r, 50));
+    engine.playClick();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(playCalls, 11);
+    assert.equal(engine.activeInstanceCount, 0);
+  } finally {
+    globalThis.Audio = originalAudio;
+    globalThis.window = originalWindow;
+  }
+});
+

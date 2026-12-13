@@ -16,6 +16,7 @@ import {
   purgeEliminatedNationDiplomacy,
   relationKey,
 } from './core/diplomacyHelpers';
+import { clearOpposingWarPacts } from './core/warPactCleanup';
 import { evacuateInvalidStationedArmies } from './core/stationedArmyHelpers';
 import { mergeUnitsSafe } from './actions/peaceSettlementHelpers';
 import { captureAnnexedPortFleets } from './annexedNavalSpoils';
@@ -443,6 +444,11 @@ export function resolveCompletedFocusGeopolitics(params: {
     const initialDefenders = playerInvitedDef
       ? resolution.defenders.filter((id) => id !== playerNationId)
       : resolution.defenders;
+    nextRelations = clearOpposingWarPacts(
+      nextRelations,
+      initialAttackers,
+      initialDefenders
+    );
 
     const newWar: ActiveWar = {
       id: `focus_war_${tick}_${actorNationId}_${defenderId}`,
