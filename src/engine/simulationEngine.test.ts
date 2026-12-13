@@ -720,8 +720,8 @@ test('Faz 3.6: gameSettings multipliers, shortcut list, and volume clamping work
   assert.equal(getMapLabelScaleMultiplier('LARGE'), 1.16);
 
   assert.equal(getGraphicsMaxDpr('LOW'), 1.0);
-  assert.equal(getGraphicsMaxDpr('BALANCED'), 1.5);
-  assert.equal(getGraphicsMaxDpr('HIGH'), 2.0);
+  assert.equal(getGraphicsMaxDpr('BALANCED'), 2.0);
+  assert.equal(getGraphicsMaxDpr('HIGH'), 3.0);
 
   assert.equal(DEFAULT_GAME_SETTINGS.capitulationThresholdPct, 75);
   assert.equal(DEFAULT_GAME_SETTINGS.smoothArmyAnimations, true);

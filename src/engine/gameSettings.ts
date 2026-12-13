@@ -293,8 +293,8 @@ export function getMapLabelScaleMultiplier(
 
 export function getGraphicsMaxDpr(quality?: GraphicsQualityOption): number {
   if (quality === 'LOW') return 1.0;
-  if (quality === 'BALANCED') return 1.5;
-  return 2.0;
+  if (quality === 'BALANCED') return 2.0;
+  return 3.0;
 }
 
 export const UI_SCALE_OPTIONS: {
