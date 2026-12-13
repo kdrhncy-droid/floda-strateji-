@@ -178,10 +178,20 @@ test('Anti-snowball gates: concurrent site cap, province slots, tech level gates
     unlockedTechs: [],
   });
 
-  // Cost curve grows at 1.6^lvl and respects 0.58 floor
+  // Cost curve grows at 1.6^lvl (steepening to 1.75x at Lv.4+) and respects 0.70 floor
   const lv0Cost = computeBuildingUpgradeCost(400, 0, nation);
   const lv2Cost = computeBuildingUpgradeCost(400, 2, nation);
+  const lv4Cost = computeBuildingUpgradeCost(400, 4, nation);
   assert.ok(lv2Cost >= Math.round(lv0Cost * 2.4), 'Lv.2 cost should reflect 1.6^2 scaling');
+  assert.ok(lv4Cost > Math.round(lv0Cost * 7.5), 'Lv.4+ cost should steepen past 1.6^4');
+
+  const heavyDiscountNation = mkFaz3Nation('D1', {
+    unlockedTechs: ['eco_2b', 'adm_1b', 'sci_4b', 'sci_6b', 'sci_11b'],
+  });
+  assert.ok(
+    computeBuildingUpgradeCost(1000, 0, heavyDiscountNation) >= 700,
+    'Cumulative building cost discounts must floor at 0.70 (max 30% off)'
+  );
 
   // Lv.3 requires tech unlock
   assert.equal(getBuildingLevelTechRequirement('factory', 2), null);

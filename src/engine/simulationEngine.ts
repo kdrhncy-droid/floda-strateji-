@@ -183,6 +183,12 @@ export const FREE_GOVERNED_PROVINCES = 12;
 export const PROVINCE_GOVERNANCE_GOLD_PER_DAY = 2.4;
 export const DENSE_DISTRICT_GOVERNANCE_FACTOR = 0.25;
 
+export function getEffectiveMaintenanceLevelWeight(level: number): number {
+  const lvl = Math.max(0, Math.floor(level));
+  if (lvl <= 2) return lvl;
+  return Number((lvl + Math.pow(lvl - 2, 1.55) * 0.7).toFixed(2));
+}
+
 /** Administrative efficiency multiplier shared by overextension + infrastructure upkeep. */
 export function computeAdminCostMult(params: {
   courthouseDiscountSum: number;
@@ -192,10 +198,10 @@ export function computeAdminCostMult(params: {
   const { courthouseDiscountSum, capitalPalaceLevels, nation } = params;
   const techs = nation?.unlockedTechs || [];
   let mult = Math.max(
-    0.45,
+    0.56,
     1 -
-      Math.min(0.35, courthouseDiscountSum * 0.08) -
-      Math.min(0.24, capitalPalaceLevels * 0.08)
+      Math.min(0.28, courthouseDiscountSum * 0.08) -
+      Math.min(0.2, capitalPalaceLevels * 0.08)
   );
   if (techs.includes('adm_10')) mult *= 0.8;
   if (techs.includes('adm_11')) mult *= 0.8;
@@ -225,7 +231,7 @@ export function calculateInfrastructureUpkeep(
       const lvl = Math.max(0, Math.floor(bld[key] || 0));
       if (lvl <= 0) continue;
       totalBuildingLevels += lvl;
-      buildingMaintenanceGold += lvl * BUILDING_MAINTENANCE_GOLD_PER_LEVEL[key];
+      buildingMaintenanceGold += getEffectiveMaintenanceLevelWeight(lvl) * BUILDING_MAINTENANCE_GOLD_PER_LEVEL[key];
     }
     effectiveProvinces += t.isDenseSubDistrict ? DENSE_DISTRICT_GOVERNANCE_FACTOR : 1;
   }
@@ -992,9 +998,9 @@ export function calculateNationEconomy(
     inflationPenalty,
     inflationRelief: Number(
       (
-        Math.min(0.2, tradeHubLevels * 0.02) +
-        Math.min(0.15, mintLevels * 0.015) +
-        Math.min(0.18, advancedInflationRelief) +
+        Math.min(0.1, tradeHubLevels * 0.015) +
+        Math.min(0.09, mintLevels * 0.012) +
+        Math.min(0.11, advancedInflationRelief) +
         techInflationRelief +
         legMods.inflationReliefBonus
       ).toFixed(3)

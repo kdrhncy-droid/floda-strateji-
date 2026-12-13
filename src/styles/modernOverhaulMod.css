@@ -107,23 +107,23 @@ html[data-floda-ui-mod='modern'] .hud-header.aoh3-topbar[data-modern-top-hud='tr
   }
 }
 
-/* iPhone Landscape (max-height: 540px, landscape): crisp single 46px row with ZERO truncation! */
+/* iPhone Landscape (max-height: 540px, landscape): crisp single 47px row showing values and incoming rates */
 @media (max-height: 540px) and (orientation: landscape) {
   .hud-header.aoh3-topbar[data-modern-top-hud='true'] {
     position: relative !important;
     top: auto !important;
     left: auto !important;
     right: auto !important;
-    height: 2.9rem !important;
-    min-height: 2.9rem !important;
-    max-height: 2.9rem !important;
+    height: 2.95rem !important;
+    min-height: 2.95rem !important;
+    max-height: 2.95rem !important;
     flex-direction: row !important;
     flex-wrap: nowrap !important;
     align-items: center !important;
     justify-content: space-between !important;
     gap: 0.35rem !important;
-    padding-top: 0.2rem !important;
-    padding-bottom: 0.2rem !important;
+    padding-top: 0.12rem !important;
+    padding-bottom: 0.12rem !important;
     padding-left: max(0.45rem, env(safe-area-inset-left, 0px)) !important;
     padding-right: max(0.45rem, env(safe-area-inset-right, 0px)) !important;
     background: rgba(18, 14, 10, 0.96) !important;
@@ -171,8 +171,8 @@ html[data-floda-ui-mod='modern'] .hud-header.aoh3-topbar[data-modern-top-hud='tr
 
   .hud-header[data-modern-top-hud='true'] .modern-hud-metric {
     flex: 1 0 auto !important;
-    padding: 0.16rem 0.28rem !important;
-    gap: 0.22rem !important;
+    padding: 0.1rem 0.26rem !important;
+    gap: 0.2rem !important;
     border-top: 0 !important;
   }
 
@@ -183,19 +183,22 @@ html[data-floda-ui-mod='modern'] .hud-header.aoh3-topbar[data-modern-top-hud='tr
   }
 
   .hud-header[data-modern-top-hud='true'] .modern-hud-metric-lbl {
-    font-size: 7px !important;
+    font-size: 6.5px !important;
     letter-spacing: 0.03em !important;
     line-height: 1 !important;
   }
 
   .hud-header[data-modern-top-hud='true'] .modern-hud-metric-val {
     font-size: 10px !important;
-    line-height: 1.1 !important;
+    line-height: 1.05 !important;
     margin-top: 1px !important;
   }
 
   .hud-header[data-modern-top-hud='true'] .modern-hud-metric-sub {
-    display: none !important;
+    display: block !important;
+    font-size: 8px !important;
+    line-height: 1.05 !important;
+    margin-top: 1px !important;
   }
 
   .hud-header[data-modern-top-hud='true'] .modern-hud-island-right {

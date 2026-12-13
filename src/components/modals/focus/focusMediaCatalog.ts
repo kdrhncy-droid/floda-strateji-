@@ -149,6 +149,65 @@ const FOCUS_ARTWORK_BY_ID: Record<string, string> = {
   focus_hist_reg_mod1: artMegaIndustry,
   focus_hist_reg_mod2: artFoundry,
   focus_hist_reg_mod3: emblemStatecraft,
+
+  // 1934 WW2 Scenario Historical Trees
+  focus_34_tur_inkilap: emblemIndustry,
+  focus_34_tur_montro: artStraitCustoms,
+  focus_34_tur_balkan: artDiplomaticHall,
+  focus_34_tur_hatay: artJusticePalace,
+  focus_34_tur_axis: emblemDoctrine,
+  focus_34_tur_neutral: emblemStatecraft,
+  focus_34_tur_allies: emblemNavalAir,
+  focus_34_tur_soviet: artMegaIndustry,
+  focus_34_tur_axis_war: artArtillery,
+  focus_34_tur_neutral_apex: emblemGrandHegemony,
+  focus_34_tur_allies_war: artArmada,
+  focus_34_tur_soviet_war: artBarracks,
+
+  focus_34_ger_rhineland: artBarracks,
+  focus_34_ger_anschluss: artDiplomaticHall,
+  focus_34_ger_sudeten: artCitadel,
+  focus_34_ger_molotov: artImperialCourt,
+  focus_34_ger_anticomintern: emblemDoctrine,
+  focus_34_ger_danzig: artArtillery,
+  focus_34_ger_westfront: artAirDefense,
+  focus_34_ger_barbarossa: emblemGrandHegemony,
+
+  focus_34_sov_five_year: artMegaIndustry,
+  focus_34_sov_red_army: artBarracks,
+  focus_34_sov_baltics: artShipyard,
+  focus_34_sov_winter_war: artInfantry,
+  focus_34_sov_comintern: emblemGrandHegemony,
+
+  focus_34_ita_autarky: artFoundry,
+  focus_34_ita_ethiopia: artInfantry,
+  focus_34_ita_albania: artShipyard,
+  focus_34_ita_steel_pact: emblemDoctrine,
+  focus_34_ita_mare_nostrum: emblemNavalAir,
+
+  focus_34_jap_zaibatsu: artMegaIndustry,
+  focus_34_jap_marco_polo: artArtillery,
+  focus_34_jap_kantai: artHeavyFleet,
+  focus_34_jap_south: emblemNavalAir,
+
+  focus_34_uk_rearm: artAirDefense,
+  focus_34_uk_polish_guarantee: artDiplomaticHall,
+  focus_34_uk_appease: artImperialBank,
+  focus_34_uk_radar: artScienceAcademy,
+
+  focus_34_fra_maginot: artCitadel,
+  focus_34_fra_little_entente: artDiplomaticHall,
+  focus_34_fra_popular_front: artEngineering,
+  focus_34_fra_degaulle: emblemDoctrine,
+
+  focus_34_usa_new_deal: artPowerGrid,
+  focus_34_usa_arsenal: artMegaIndustry,
+  focus_34_usa_allies: artModernFleet,
+
+  focus_34_pol_cop: artFoundry,
+  focus_34_pol_intermarium: artDiplomaticHall,
+  focus_34_pol_danzig_fort: artCitadel,
+  focus_34_pol_home_army: artInfantry,
 };
 
 export function getFocusArtworkUrl(

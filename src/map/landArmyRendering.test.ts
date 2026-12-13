@@ -10,15 +10,19 @@ import type { GeoProjection } from 'd3-geo';
 function captureCanvas() {
   const rects: string[] = [];
   const fills: string[] = [];
+  const strokes: string[] = [];
+  const moveTos: Array<[number, number]> = [];
   const text: { text: string; color: string }[] = [];
-  const state: Record<string, unknown> = { fillStyle: '#000000' };
+  const state: Record<string, unknown> = { fillStyle: '#000000', strokeStyle: '#000000' };
   const stack: Record<string, unknown>[] = [];
   const ctx = new Proxy(state, {
     get(target, key: string) {
       if (key === 'save') return () => stack.push({ ...target });
       if (key === 'restore') return () => Object.assign(target, stack.pop());
+      if (key === 'moveTo') return (x: number, y: number) => moveTos.push([x, y]);
       if (key === 'fillRect') return () => rects.push(String(target.fillStyle));
       if (key === 'fill') return () => fills.push(String(target.fillStyle));
+      if (key === 'stroke') return () => strokes.push(String(target.strokeStyle));
       if (key === 'fillText') return (value: string) => text.push({ text: value, color: String(target.fillStyle) });
       if (key === 'createLinearGradient') return () => ({ addColorStop() {} });
       if (key === 'measureText') return (value: string) => ({ width: value.length * 6 });
@@ -27,7 +31,7 @@ function captureCanvas() {
     },
     set(target, key: string, value) { target[key] = value; return true; },
   }) as unknown as CanvasRenderingContext2D;
-  return { ctx, rects, fills, text };
+  return { ctx, rects, fills, strokes, moveTos, text };
 }
 
 function assertGermanPlate(c: ReturnType<typeof captureCanvas>) {
@@ -100,4 +104,55 @@ test('selecting an empty province never draws a zero-soldier army counter', () =
   });
   assert.equal(result, null);
   assert.equal(canvas.text.length, 0);
+});
+
+test('single-hop and multi-hop army movements end with a nation-colored arrowhead at the final destination', () => {
+  const world = initializeWorld2026('WW2_1934');
+  const turkey = world.nations['792'];
+  const ownedIds = Object.values(world.territories)
+    .filter((t) => t.ownerId === '792')
+    .map((t) => t.id);
+  assert.ok(ownedIds.length >= 3, 'Turkey should own at least 3 territories');
+  const [fromId, midId, destId] = ownedIds;
+  const destCentroid = world.territories[destId].centroid;
+
+  // Single-hop movement: arrowhead tip must sit at toCoords (30, 40)
+  const singleCap = captureCanvas();
+  const singleMv: ArmyMovement = {
+    id: 'mv_single', ownerId: '792', fromTerritoryId: fromId, toTerritoryId: midId,
+    fromCoords: [10, 10], toCoords: [30, 40], troops: 5000,
+    units: { infantry: 5000, armor: 0, airDrone: 0 }, progress: 25, isAttack: false,
+  };
+  renderArmyMovementsLayer({
+    ctx: singleCap.ctx, transform: { x: 0, y: 0, k: 8 }, territories: world.territories,
+    nations: world.nations, movements: [singleMv], projection: ((p: [number, number]) => p) as GeoProjection,
+    playerNationId: '792', fogOfWarEnabled: false, visibleTerritoryIds: new Set(),
+  });
+  assert.ok(
+    singleCap.moveTos.some(([mx, my]) => Math.abs(mx - 30) < 0.01 && Math.abs(my - 40) < 0.01),
+    'Single-hop movement must place arrowhead tip at destination'
+  );
+  assert.ok(
+    singleCap.strokes.some((c) => c.startsWith('rgb(')) && singleCap.fills.some((c) => c.startsWith('rgb(')),
+    `Movement vector & arrowhead must use brightened nation color for ${turkey.id}`
+  );
+
+  // Multi-hop routeQueue movement: arrowhead tip must sit at the final hop's centroid
+  const multiCap = captureCanvas();
+  const multiMv: ArmyMovement = {
+    id: 'mv_multi', ownerId: '792', fromTerritoryId: fromId, toTerritoryId: midId,
+    routeQueue: [destId], troops: 5000,
+    units: { infantry: 5000, armor: 0, airDrone: 0 }, progress: 25, isAttack: false,
+  };
+  renderArmyMovementsLayer({
+    ctx: multiCap.ctx, transform: { x: 0, y: 0, k: 8 }, territories: world.territories,
+    nations: world.nations, movements: [multiMv], projection: ((p: [number, number]) => p) as GeoProjection,
+    playerNationId: '792', fogOfWarEnabled: false, visibleTerritoryIds: new Set(),
+  });
+  assert.ok(
+    multiCap.moveTos.some(
+      ([mx, my]) => Math.abs(mx - destCentroid[0]) < 0.01 && Math.abs(my - destCentroid[1]) < 0.01
+    ),
+    'Multi-hop routeQueue must terminate with an arrowhead tip at the final destination centroid'
+  );
 });

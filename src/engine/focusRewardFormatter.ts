@@ -176,5 +176,94 @@ export function formatFocusRewardDetails(
     }
   }
 
+  if (def.geopolitics) {
+    const geo = def.geopolitics;
+    const nationShortNames: Record<string, string> = {
+      '792': 'Türkiye',
+      '276': 'Almanya',
+      '643': 'SSCB',
+      '380': 'İtalya',
+      '392': 'Japonya',
+      '826': 'İngiltere',
+      '250': 'Fransa',
+      '840': 'ABD',
+      '616': 'Polonya',
+      '040': 'Avusturya',
+      '203': 'Çekoslovakya',
+      '246': 'Finlandiya',
+      '231': 'Etiyopya',
+      '008': 'Arnavutluk',
+      '300': 'Yunanistan',
+      '428': 'Letonya',
+      '233': 'Estonya',
+      '156': 'Çin',
+      '368': 'Irak',
+      '364': 'İran',
+      '688': 'Yugoslavya',
+      '642': 'Romanya',
+      '056': 'Belçika',
+      '528': 'Hollanda',
+      '578': 'Norveç',
+      '208': 'Danimarka',
+    };
+    const joinNames = (ids: string[]) =>
+      ids.map((id) => nationShortNames[id] ?? id).slice(0, 3).join(', ');
+    const ideologyLabels: Record<string, string> = {
+      DEMOCRACY: 'Demokrasi',
+      AUTHORITARIAN: 'Otoriter / Mihver',
+      MONARCHY: 'Monarşi',
+      SOCIALISM: 'Sosyalizm / Sovyet',
+    };
+
+    if (geo.shiftIdeology) {
+      instantItems.push({
+        label: 'Rejim Yönü',
+        value: ideologyLabels[geo.shiftIdeology] ?? geo.shiftIdeology,
+        tone: 'sky',
+      });
+    }
+    if (geo.joinAllianceWithNationIds && geo.joinAllianceWithNationIds.length > 0) {
+      instantItems.push({
+        label: 'İttifak Paktı',
+        value: joinNames(geo.joinAllianceWithNationIds),
+        tone: 'emerald',
+      });
+    }
+    if (geo.signNonAggressionWithNationIds && geo.signNonAggressionWithNationIds.length > 0) {
+      instantItems.push({
+        label: 'Saldırmazlık',
+        value: joinNames(geo.signNonAggressionWithNationIds),
+        tone: 'sky',
+      });
+    }
+    if (geo.territorialDemands && geo.territorialDemands.length > 0) {
+      for (const demand of geo.territorialDemands) {
+        const targetNatId = demand.targetNationId;
+        const targetName = targetNatId ? (nationShortNames[targetNatId] ?? targetNatId) : 'Devlet';
+        const pIds = demand.provinceIds ?? [];
+        const labelText = demand.regionLabel ?? `${pIds.length} Eyalet`;
+        instantItems.push({
+          label: `Toprak Talebi (${targetName})`,
+          value: labelText,
+          tone: demand.warOnRefusal ? 'amber' : 'gold',
+        });
+      }
+    }
+    if (geo.breakAlliancesWithNationIds && geo.breakAlliancesWithNationIds.length > 0) {
+      costItems.push({
+        label: 'Pakt Feshi',
+        value: joinNames(geo.breakAlliancesWithNationIds),
+        tone: 'danger',
+      });
+    }
+    if (geo.declareWarOnNationIds && geo.declareWarOnNationIds.length > 0) {
+      costItems.push({
+        label: 'Savaş İlanı',
+        value: joinNames(geo.declareWarOnNationIds),
+        tone: 'danger',
+      });
+    }
+  }
+
   return { instantItems, passiveItems, costItems };
 }

@@ -35,7 +35,22 @@ export function getNationalFocusCatalogForNation(
   const universal = getUniversalFocusCatalog(gameMode);
 
   if (historical.length > 0) {
-    const histTerminalId = historical[historical.length - 1].id;
+    const referencedByHist = new Set<string>();
+    for (const h of historical) {
+      for (const pid of h.prerequisites) referencedByHist.add(pid);
+      if (h.prerequisiteGroups) {
+        for (const grp of h.prerequisiteGroups) {
+          for (const pid of grp) referencedByHist.add(pid);
+        }
+      }
+    }
+    const histTerminals = historical
+      .filter((h) => !referencedByHist.has(h.id))
+      .map((h) => h.id);
+    const terminalIds =
+      histTerminals.length > 0
+        ? histTerminals
+        : [historical[historical.length - 1].id];
     return [
       ...historical,
       ...universal.map((f): NationalFocusDef => {
@@ -48,9 +63,9 @@ export function getNationalFocusCatalogForNation(
         ];
         return {
           ...f,
-          prerequisites: [histTerminalId, ...f.prerequisites],
+          prerequisites: [...terminalIds, ...f.prerequisites],
           prerequisiteGroups: [
-            [histTerminalId, ...f.prerequisiteGroups[0]],
+            [...terminalIds, ...f.prerequisiteGroups[0]],
             ...f.prerequisiteGroups.slice(1),
           ],
           crossBranchSources: mergedSources,
@@ -320,18 +335,38 @@ export function pickAiDesiredNationalFocus(params: {
   isAtWar: boolean;
   readinessPct: number;
   gameMode: GameModeId;
+  tick?: number;
 }): NationalFocusDef | null {
-  const { nation, isAtWar, readinessPct, gameMode } = params;
+  const { nation, isAtWar, readinessPct, gameMode, tick } = params;
   const catalog = getNationalFocusCatalogForNation(nation.id, gameMode);
   const eligible = catalog.filter(
     (f) => canStartNationalFocus(nation, f.id, gameMode).ok
   );
   if (eligible.length === 0) return null;
 
+  const isWeakOrUnstable = nation.stability < 50 || nation.manpower < 5000;
+
   const scored = eligible.map((f) => {
-    let score = 10;
+    let score = 10 + (f.aiWeightBoost ?? 0);
     if (f.branch === 'HISTORICAL') score += 8;
     if (f.crossBranchSources && f.crossBranchSources.length > 0) score += 5;
+
+    if (
+      tick !== undefined &&
+      f.aiPreferredMinTick !== undefined &&
+      tick < f.aiPreferredMinTick
+    ) {
+      score -= 22;
+    }
+
+    const triggersWar = Boolean(
+      f.geopolitics?.declareWarOnNationIds?.length ||
+        f.geopolitics?.territorialDemands?.some((d) => d.warOnRefusal)
+    );
+    if ((isAtWar || isWeakOrUnstable) && (f.aiAvoidWhileAtWar || triggersWar)) {
+      score -= 25;
+    }
+
     if (isAtWar || readinessPct < 65) {
       if (f.branch === 'DOCTRINE') score += 7;
       if (f.id === 'focus_ind_arsenals' || f.branch === 'INDUSTRIAL') score += 6;
@@ -341,6 +376,7 @@ export function pickAiDesiredNationalFocus(params: {
     ) {
       if (f.branch === 'DOCTRINE') score += 5;
       if (f.id === 'focus_ind_arsenals') score += 5;
+      if (triggersWar && !isAtWar) score += 4;
     } else if (
       nation.aiPersonality === 'MERCHANT' ||
       nation.aiPersonality === 'DEFENDER'
@@ -352,6 +388,7 @@ export function pickAiDesiredNationalFocus(params: {
       ) {
         score += 6;
       }
+      if (f.geopolitics?.signNonAggressionWithNationIds?.length) score += 4;
     } else {
       if (f.branch === 'INDUSTRIAL' || f.branch === 'NAVAL_AIR') score += 4;
     }
@@ -484,6 +521,7 @@ export function advanceNationDailyNationalFocus(params: {
       isAtWar: atWar,
       readinessPct: 80,
       gameMode,
+      tick,
     });
     if (desired) {
       const started = startNationalFocusDomain({

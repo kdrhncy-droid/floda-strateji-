@@ -50,9 +50,13 @@ export function computeBuildingUpgradeCost(
   if (nation?.unlockedTechs?.includes('sci_4b')) buildCostMult *= 0.85;
   if (nation?.unlockedTechs?.includes('sci_6b')) buildCostMult *= 0.9;
   if (nation?.unlockedTechs?.includes('sci_11b')) buildCostMult *= 0.88;
-  // Cap cumulative cost discounts at 42% so late-game high-tier buildings remain meaningful investments
-  const clampedMult = Math.max(0.58, buildCostMult);
-  return Math.max(80, Math.round(baseCost * Math.pow(1.6, currentLvl) * clampedMult));
+  // Cap cumulative cost discounts at 30% and steepen Lv.4+ curves so late-game high-tier spam stays costly
+  const clampedMult = Math.max(0.7, buildCostMult);
+  const levelCurve =
+    currentLvl <= 2
+      ? Math.pow(1.6, currentLvl)
+      : Math.pow(1.6, 2) * Math.pow(1.75, currentLvl - 2);
+  return Math.max(80, Math.round(baseCost * levelCurve * clampedMult));
 }
 
 export function resolveCrisisDomain(params: {

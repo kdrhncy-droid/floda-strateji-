@@ -70,6 +70,11 @@ import {
 import { isHoi4HybridMapActive } from './hoi4CartographyMode';
 import { renderClassifiedMapBordersPass } from './mapClassifiedBordersPass';
 import { renderHoi4BattleDrawingsLayer } from './hoi4BattleDrawingsRenderer';
+import {
+  computeArrowheadNeck,
+  drawDestinationArrowhead,
+  shadeMapHexColor,
+} from './movementArrowHelper';
 
 /** Deterministic 0..1 hash so each province keeps its shade between frames. */
 function hashStringToUnit(id: string): number {
@@ -79,25 +84,6 @@ function hashStringToUnit(id: string): number {
     h = Math.imul(h, 16777619);
   }
   return ((h >>> 0) % 1000) / 999;
-}
-
-function shadeHexColor(hex: string, factor: number): string {
-  const clean = hex.trim().replace('#', '');
-  const full =
-    clean.length === 3
-      ? clean
-          .split('')
-          .map((c) => c + c)
-          .join('')
-      : clean;
-  if (full.length !== 6) return hex;
-  const num = Number.parseInt(full, 16);
-  if (!Number.isFinite(num)) return hex;
-  const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
-  const r = clamp(((num >> 16) & 255) * factor);
-  const g = clamp(((num >> 8) & 255) * factor);
-  const b = clamp((num & 255) * factor);
-  return `rgb(${r}, ${g}, ${b})`;
 }
 
 const foggedColorCache = new Map<string, string>();
@@ -968,13 +954,23 @@ export function renderArmyMovementsLayer(params: {
         '#F59E0B';
       const isBlockedNeutralLeg = blockingSet.has(bT.ownerId);
 
+      const isLastHop = i === hopChain.length - 2;
+      const headLen = (isLastHop ? 8.8 : 7.4) / transform.k;
+      const tipX = isLastHop ? pB[0] : pA[0] + (pB[0] - pA[0]) * 0.78;
+      const tipY = isLastHop ? pB[1] : pA[1] + (pB[1] - pA[1]) * 0.78;
+      const neck = isLastHop
+        ? computeArrowheadNeck(pA[0], pA[1], pB[0], pB[1], headLen)
+        : null;
+      const shaftEndX = neck ? neck.neckX : pB[0];
+      const shaftEndY = neck ? neck.neckY : pB[1];
+
       // Dark outer contrast casing so country-colored arrow stands out over matching land
       ctx.setLineDash(
         isBlockedNeutralLeg ? [5.5 / transform.k, 4 / transform.k] : []
       );
       ctx.beginPath();
       ctx.moveTo(pA[0], pA[1]);
-      ctx.lineTo(pB[0], pB[1]);
+      ctx.lineTo(shaftEndX, shaftEndY);
       ctx.lineWidth = 4.6 / transform.k;
       ctx.strokeStyle = 'rgba(5, 10, 18, 0.9)';
       ctx.stroke();
@@ -982,33 +978,23 @@ export function renderArmyMovementsLayer(params: {
       // Inner nation-colored corridor vector
       ctx.beginPath();
       ctx.moveTo(pA[0], pA[1]);
-      ctx.lineTo(pB[0], pB[1]);
+      ctx.lineTo(shaftEndX, shaftEndY);
       ctx.lineWidth = 2.6 / transform.k;
-      ctx.strokeStyle = shadeHexColor(segmentNationColor, 1.12);
+      ctx.strokeStyle = shadeMapHexColor(segmentNationColor, 1.12);
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Directional arrowhead per leg in the traversed nation's color
-      const segAngle = Math.atan2(pB[1] - pA[1], pB[0] - pA[0]);
-      const headLen = 7.8 / transform.k;
-      const tipX = pA[0] + (pB[0] - pA[0]) * 0.78;
-      const tipY = pA[1] + (pB[1] - pA[1]) * 0.78;
-      ctx.beginPath();
-      ctx.moveTo(tipX, tipY);
-      ctx.lineTo(
-        tipX - headLen * Math.cos(segAngle - Math.PI / 6),
-        tipY - headLen * Math.sin(segAngle - Math.PI / 6)
+      // Directional arrowhead per leg in the traversed nation's color (ends cleanly at final destination)
+      drawDestinationArrowhead(
+        ctx,
+        pA[0],
+        pA[1],
+        tipX,
+        tipY,
+        headLen,
+        shadeMapHexColor(segmentNationColor, 1.15),
+        0.95 / transform.k
       );
-      ctx.lineTo(
-        tipX - headLen * Math.cos(segAngle + Math.PI / 6),
-        tipY - headLen * Math.sin(segAngle + Math.PI / 6)
-      );
-      ctx.closePath();
-      ctx.fillStyle = shadeHexColor(segmentNationColor, 1.15);
-      ctx.fill();
-      ctx.lineWidth = 0.95 / transform.k;
-      ctx.strokeStyle = 'rgba(5, 10, 18, 0.92)';
-      ctx.stroke();
     }
     ctx.restore();
   }
@@ -1071,7 +1057,7 @@ export function renderArmyMovementsLayer(params: {
     const curY = p1[1] + (p2[1] - p1[1]) * (displayProgress / 100);
     const mvOwner = nations[mv.ownerId];
     const nationArrowBase = mvOwner?.color || '#38BDF8';
-    const nationArrowBright = shadeHexColor(nationArrowBase, 1.15);
+    const nationArrowBright = shadeMapHexColor(nationArrowBase, 1.15);
 
     // AoH3-style marching pass-through: armies crossing or passing each other in opposite directions
     // glide smoothly right past/through each other without snapping or merging.
@@ -1092,77 +1078,117 @@ export function renderArmyMovementsLayer(params: {
     renderedPlates.push({ sx: screenX, sy: screenY, edgeKey });
     const stackedCurY = curY + stackIndex * 19 * worldUnitScale;
 
-    // Draw remaining multi-hop A* routeQueue trajectory ahead of current leg in the army's nation color!
+    // v1.7.0 AoH3 ricat: retreating stacks march home along a dashed amber vector; active orders use nation color
+    const isRetreatingStack = Boolean(mv.isRetreating);
+    const vectorColor = isRetreatingStack ? '#F59E0B' : nationArrowBright;
+
+    // Collect remaining future trajectory points (open-water expedition legs + multi-hop land queue)
+    const continuationPts: Array<[number, number]> = [];
+    if (mv.expeditionWaypoints && mv.expeditionWaypoints.length > 0) {
+      for (const wp of mv.expeditionWaypoints) {
+        const wPt = projection(wp);
+        if (wPt) continuationPts.push(wPt);
+      }
+      if (mv.toCoords && toT) {
+        const portPt = projection(toT.centroid);
+        if (portPt) continuationPts.push(portPt);
+      }
+    }
     if (mv.routeQueue && mv.routeQueue.length > 0) {
+      for (const hopId of mv.routeQueue) {
+        const hopT = territories[hopId];
+        const hopPt = hopT ? projection(hopT.centroid) : null;
+        if (hopPt) continuationPts.push(hopPt);
+      }
+    }
+
+    // Draw remaining multi-hop trajectory ahead of current leg ending with a destination arrowhead (——>)
+    if (continuationPts.length > 0) {
+      const destPt = continuationPts[continuationPts.length - 1];
+      const prevBeforeDest =
+        continuationPts.length >= 2
+          ? continuationPts[continuationPts.length - 2]
+          : p2;
+      const destHeadLen = 9.0 * worldUnitScale;
+      const destNeck = computeArrowheadNeck(
+        prevBeforeDest[0],
+        prevBeforeDest[1],
+        destPt[0],
+        destPt[1],
+        destHeadLen
+      );
+
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.setLineDash([4.5 * worldUnitScale, 3.2 * worldUnitScale]);
       ctx.beginPath();
       ctx.moveTo(p2[0], p2[1]);
-      let prevPt: [number, number] | null = p2;
-      for (const hopId of mv.routeQueue) {
-        const hopT = territories[hopId];
-        const hopPt = hopT ? projection(hopT.centroid) : null;
-        if (hopPt && prevPt) {
-          ctx.lineTo(hopPt[0], hopPt[1]);
-          prevPt = hopPt;
-        }
+      for (let i = 0; i < continuationPts.length - 1; i++) {
+        ctx.lineTo(continuationPts[i][0], continuationPts[i][1]);
       }
+      ctx.lineTo(destNeck ? destNeck.neckX : destPt[0], destNeck ? destNeck.neckY : destPt[1]);
       ctx.lineWidth = 3.5 * worldUnitScale;
       ctx.strokeStyle = 'rgba(5, 10, 18, 0.86)';
       ctx.stroke();
       ctx.lineWidth = 2.0 * worldUnitScale;
-      ctx.strokeStyle = nationArrowBright;
+      ctx.strokeStyle = vectorColor;
       ctx.stroke();
+      ctx.setLineDash([]);
+      drawDestinationArrowhead(
+        ctx,
+        prevBeforeDest[0],
+        prevBeforeDest[1],
+        destPt[0],
+        destPt[1],
+        destHeadLen,
+        vectorColor,
+        0.95 * worldUnitScale
+      );
       ctx.restore();
     }
 
-    // v1.7.0 AoH3 ricat: retreating stacks march home along a dashed amber vector
-    const isRetreatingStack = Boolean(mv.isRetreating);
-    const vectorColor = isRetreatingStack ? '#F59E0B' : nationArrowBright;
-
     if (!isHoi4) {
+      const isFinalLeg = continuationPts.length === 0;
+      const headLen = (isFinalLeg ? 9.2 : 7.6) * worldUnitScale;
+      const legNeck = isFinalLeg
+        ? computeArrowheadNeck(p1[0], p1[1], p2[0], p2[1], headLen)
+        : null;
+      const shaftEndX = legNeck ? legNeck.neckX : p2[0];
+      const shaftEndY = legNeck ? legNeck.neckY : p2[1];
+
       // Main marching vector line (dark outer casing + nation.color inner arrow)
       ctx.save();
       ctx.lineCap = 'round';
       if (isRetreatingStack) ctx.setLineDash([3.6 * worldUnitScale, 3.0 * worldUnitScale]);
       ctx.beginPath();
       ctx.moveTo(p1[0], p1[1]);
-      ctx.lineTo(p2[0], p2[1]);
+      ctx.lineTo(shaftEndX, shaftEndY);
       ctx.lineWidth = 4.6 * worldUnitScale;
       ctx.strokeStyle = 'rgba(5, 10, 18, 0.9)';
       ctx.stroke();
 
       ctx.beginPath();
       ctx.moveTo(p1[0], p1[1]);
-      ctx.lineTo(p2[0], p2[1]);
+      ctx.lineTo(shaftEndX, shaftEndY);
       ctx.lineWidth = 2.6 * worldUnitScale;
       ctx.strokeStyle = vectorColor;
       ctx.stroke();
       ctx.restore();
 
-      // Directional Arrowhead at target end of current leg (nation.color + dark contrast rim)
-      const angle = Math.atan2(p2[1] - p1[1], p2[0] - p1[0]);
-      const headLen = 8.0 * worldUnitScale;
-      const midX = p1[0] + (p2[0] - p1[0]) * 0.72;
-      const midY = p1[1] + (p2[1] - p1[1]) * 0.72;
-      ctx.beginPath();
-      ctx.moveTo(midX, midY);
-      ctx.lineTo(
-        midX - headLen * Math.cos(angle - Math.PI / 6),
-        midY - headLen * Math.sin(angle - Math.PI / 6)
+      // Directional Arrowhead right at target destination for single-leg moves, or mid-leg for continuing paths
+      const tipX = isFinalLeg ? p2[0] : p1[0] + (p2[0] - p1[0]) * 0.72;
+      const tipY = isFinalLeg ? p2[1] : p1[1] + (p2[1] - p1[1]) * 0.72;
+      drawDestinationArrowhead(
+        ctx,
+        p1[0],
+        p1[1],
+        tipX,
+        tipY,
+        headLen,
+        vectorColor,
+        0.95 * worldUnitScale
       );
-      ctx.lineTo(
-        midX - headLen * Math.cos(angle + Math.PI / 6),
-        midY - headLen * Math.sin(angle + Math.PI / 6)
-      );
-      ctx.closePath();
-      ctx.fillStyle = vectorColor;
-      ctx.fill();
-      ctx.lineWidth = 0.95 * worldUnitScale;
-      ctx.strokeStyle = 'rgba(5, 10, 18, 0.92)';
-      ctx.stroke();
     }
 
     // Clean AoH3-Style Floating Marching Counter Plate at (curX, stackedCurY)

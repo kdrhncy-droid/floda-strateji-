@@ -5,6 +5,7 @@ import type {
   NationalFocusReward,
   NationalFocusRiskWarning,
 } from './nationalFocusTypes';
+import { getHistoricalFocuses1934ForNation } from './historicalFocusPacks1934';
 
 interface HistoricalCountryPack {
   nationIds: string[];
@@ -1122,6 +1123,10 @@ export function getHistoricalFocusesForNation(
   nationId: string,
   gameMode: GameModeId = 'STANDARD_2026'
 ): NationalFocusDef[] {
+  if (gameMode === 'WW2_1934') {
+    const pack1934 = getHistoricalFocuses1934ForNation(nationId);
+    if (pack1934.length > 0) return pack1934;
+  }
   const pack = HISTORICAL_PACKS.find((p) => p.nationIds.includes(nationId));
   if (!pack) return [];
   const preIndustrial =

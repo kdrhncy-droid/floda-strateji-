@@ -346,7 +346,7 @@ test('AI selects wartime doctrine/arsenal focus when at war and hydrates saved f
     gameMode: 'WW2_1934',
   });
   assert.ok(pick !== null);
-  assert.equal(pick?.id, 'focus_hist_ger_mod1');
+  assert.equal(pick?.id, 'focus_34_ger_rhineland');
 
   const hydrated = hydrateNationStrategyFields({
     activeNationalFocus: {

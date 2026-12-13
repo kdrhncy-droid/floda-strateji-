@@ -19,6 +19,11 @@ import {
   isNavalBattleVisibleToPlayer,
   type PlayerTheaterContext,
 } from './localTheaterVisibility';
+import {
+  computeArrowheadNeck,
+  drawDestinationArrowhead,
+  shadeMapHexColor,
+} from './movementArrowHelper';
 
 const shipThumbCache = new Map<string, HTMLImageElement | 'LOADING' | 'ERROR'>();
 
@@ -27,7 +32,7 @@ function getOrLoadShipThumb(
   onLoaded?: () => void
 ): HTMLImageElement | null {
   const cached = shipThumbCache.get(src);
-  if (cached instanceof HTMLImageElement) return cached;
+  if (typeof HTMLImageElement !== 'undefined' && cached instanceof HTMLImageElement) return cached;
   if (cached === 'LOADING' || cached === 'ERROR') return null;
   if (typeof Image === 'undefined') return null;
 
@@ -393,28 +398,42 @@ export function renderNavalFleetsLayer(params: {
       }
       if (screenPts.length > 0) {
         const lastPt = screenPts[screenPts.length - 1];
+        const prevPt = screenPts.length >= 2 ? screenPts[screenPts.length - 2] : [trueSx, trueSy];
+        const segDist = Math.hypot(lastPt[0] - prevPt[0], lastPt[1] - prevPt[1]);
+        const headLen = segDist >= 2 ? Math.min(9.5, Math.max(5.5, segDist * 0.52)) : 0;
+        const neck = headLen > 0
+          ? computeArrowheadNeck(prevPt[0], prevPt[1], lastPt[0], lastPt[1], headLen)
+          : null;
+        const wakeColor = shadeMapHexColor(
+          owner.color || (isPlayer ? '#38bdf8' : isHostile ? '#f87171' : '#94a3b8'),
+          1.22
+        );
+
         ctx.save();
-        ctx.beginPath();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
         ctx.setLineDash([5, 4]);
         ctx.lineDashOffset = -((nowMs * 0.018) % 18);
+        ctx.beginPath();
         ctx.moveTo(trueSx, trueSy);
-        for (const [sxPt, syPt] of screenPts) {
-          ctx.lineTo(sxPt, syPt);
+        for (let i = 0; i < screenPts.length - 1; i++) {
+          ctx.lineTo(screenPts[i][0], screenPts[i][1]);
         }
-        ctx.strokeStyle = isPlayer
-          ? 'rgba(186, 230, 253, 0.85)'
-          : isHostile
-          ? 'rgba(248, 113, 113, 0.72)'
-          : 'rgba(203, 213, 225, 0.45)';
-        ctx.lineWidth = isSelected ? 2.1 : 1.5;
+        ctx.lineTo(neck ? neck.neckX : lastPt[0], neck ? neck.neckY : lastPt[1]);
+        ctx.strokeStyle = 'rgba(5, 10, 18, 0.85)';
+        ctx.lineWidth = isSelected ? 3.8 : 3.0;
         ctx.stroke();
 
-        // Destination nautical waypoint dot on final destination
-        ctx.setLineDash([]);
-        ctx.beginPath();
-        ctx.arc(lastPt[0], lastPt[1], 3.2, 0, Math.PI * 2);
-        ctx.fillStyle = isPlayer ? '#7dd3fc' : '#f87171';
-        ctx.fill();
+        ctx.strokeStyle = wakeColor;
+        ctx.lineWidth = isSelected ? 2.2 : 1.6;
+        ctx.stroke();
+
+        if (headLen > 0) {
+          ctx.setLineDash([]);
+          drawDestinationArrowhead(
+            ctx, prevPt[0], prevPt[1], lastPt[0], lastPt[1], headLen, wakeColor, 1.0
+          );
+        }
         ctx.restore();
       }
     }

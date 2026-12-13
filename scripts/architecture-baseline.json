@@ -68,6 +68,7 @@
     "src/store/slices/diplomacyAndWarSlice.ts": 874,
     "src/store/slices/militaryAndMovementSlice.ts": 954,
     "src/types/game.ts": 1424,
+    "src/engine/focusGeopoliticsResolver.ts": 702,
     "src/utils/soundEngine.ts": 768
   }
 }

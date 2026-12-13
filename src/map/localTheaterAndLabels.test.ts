@@ -28,6 +28,9 @@ if (regHooks) {
 
 function createSpyCanvas() {
   const texts: string[] = [];
+  const fills: string[] = [];
+  const strokes: string[] = [];
+  const moveTos: Array<[number, number]> = [];
   let roundRectCount = 0;
   let fillRectCount = 0;
   const state: Record<string, unknown> = { fillStyle: '#000', strokeStyle: '#000' };
@@ -36,6 +39,9 @@ function createSpyCanvas() {
     get(target, prop: string) {
       if (prop === 'save') return () => stack.push({ ...target });
       if (prop === 'restore') return () => Object.assign(target, stack.pop() || {});
+      if (prop === 'moveTo') return (x: number, y: number) => moveTos.push([x, y]);
+      if (prop === 'fill') return () => fills.push(String(target.fillStyle));
+      if (prop === 'stroke') return () => strokes.push(String(target.strokeStyle));
       if (prop === 'fillText') return (txt: string) => texts.push(String(txt));
       if (prop === 'roundRect') return () => { roundRectCount += 1; };
       if (prop === 'fillRect') return () => { fillRectCount += 1; };
@@ -59,6 +65,9 @@ function createSpyCanvas() {
   return {
     ctx,
     getTexts: () => texts,
+    getFills: () => fills,
+    getStrokes: () => strokes,
+    getMoveTos: () => moveTos,
     getRoundRectCount: () => roundRectCount,
     getFillRectCount: () => fillRectCount,
   };
@@ -557,5 +566,50 @@ test('Enemy ally occupying Ankara never keeps player territory when player wins 
   });
   assert.equal(confPeaceRes.territories?.TUR_ANK.ownerId, 'TUR');
   assert.equal(confPeaceRes.territories?.TUR_ANK.isOccupied, false);
+});
+
+test('moving naval fleets draw a nation-colored route ending with an arrowhead at the destination', async () => {
+  const { renderNavalFleetsLayer } = await import('./navalFleetsRenderer');
+  const { nations, territories } = buildTheaterFixture();
+  const spy = createSpyCanvas();
+  const fleet: NavalFleet = {
+    id: 'nf_tur',
+    name: 'Marmara Filosu',
+    ownerId: 'TUR',
+    homePortTerritoryId: 'T_IST',
+    coords: [28, 39],
+    movingToCoords: [26, 38],
+    eraTier: 1,
+    ships: { heavy: 4, ranged: 4, fast: 2 },
+    morale: 100,
+    hpPct: 100,
+  };
+  renderNavalFleetsLayer({
+    ctx: spy.ctx,
+    width: 1200,
+    height: 800,
+    transform: { x: 0, y: 0, k: 6 },
+    navalFleets: [fleet],
+    navalBattles: [],
+    territories,
+    nations,
+    wars: [],
+    projection: ((p: [number, number]) => p) as unknown as ReturnType<typeof geoNaturalEarth1>,
+    playerNationId: 'TUR',
+    selectedNavalFleetId: 'nf_tur',
+    navalFleetOrderSourceId: null,
+    fogOfWarEnabled: false,
+    visibleTerritoryIds: new Set(Object.keys(territories)),
+    minPlayerZoom: 1,
+    minForeignZoom: 1,
+  });
+  assert.ok(
+    spy.getMoveTos().some(([mx, my]) => Math.abs(mx - 26 * 6) < 0.01 && Math.abs(my - 38 * 6) < 0.01),
+    'Naval fleet sailing route must end with an arrowhead tip at movingToCoords'
+  );
+  assert.ok(
+    spy.getStrokes().some((c) => c.startsWith('rgb(')) && spy.getFills().some((c) => c.startsWith('rgb(')),
+    'Naval fleet sailing route and arrowhead must use brightened nation color'
+  );
 });
 

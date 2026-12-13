@@ -68,6 +68,8 @@ function getAoH3ProposalHeaderTitle(
       case 'CALL_TO_ARMS_DEFENSIVE':
       case 'CALL_TO_ARMS_OFFENSIVE':
         return `Müttefik Savaşa Çağrısı: ${senderName}`;
+      case 'TERRITORIAL_DEMAND':
+        return `Toprak Ültimatomu: ${senderName}`;
     }
   }
   if (item.kind === 'DIPLOMATIC_INCIDENT') {
@@ -106,6 +108,7 @@ function getFlagAlertEmblemId(item: ParchmentAlertItem): AoH3PaintedEmblemId {
         return 'offensive_pact';
       case 'CALL_TO_ARMS_DEFENSIVE':
       case 'CALL_TO_ARMS_OFFENSIVE':
+      case 'TERRITORIAL_DEMAND':
         return 'war';
       case 'TRIBUTE_GIFT':
       case 'MILITARY_ACCESS':
@@ -312,7 +315,9 @@ export const AoH3TopLeftFlagNotifications: React.FC<
           const isHostile =
             item.kind === 'DIPLOMATIC_INCIDENT' ||
             item.kind === 'ENEMY_WAR_JUSTIFICATION' ||
-            item.kind === 'PLAYER_WAR_JUSTIFICATION';
+            item.kind === 'PLAYER_WAR_JUSTIFICATION' ||
+            (item.kind === 'DIPLOMATIC_OFFER' &&
+              item.offer?.kind === 'TERRITORIAL_DEMAND');
           const emblemId = getFlagAlertEmblemId(item);
           const isGift =
             item.kind === 'DIPLOMATIC_OFFER' &&

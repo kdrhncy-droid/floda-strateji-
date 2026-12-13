@@ -25,6 +25,8 @@ import {
   DomainActionPatch,
   prependNews,
 } from '../diplomacyActionHelpers';
+import { transferProvincesPeacefully } from '../../focusGeopoliticsResolver';
+import { resolveWarParticipants } from '../../simulationEngine';
 
 export function respondToDiplomaticOfferDomain(params: {
   offer: IncomingDiplomaticOffer;
@@ -209,6 +211,122 @@ export function respondToDiplomaticOfferDomain(params: {
         'WAR'
       ),
       toast: `${sender.name} çağrısı kabul edildi — ${enemyLeaderName} karşısında savaşa katıldınız!`,
+    };
+  }
+
+  if (offer.kind === 'TERRITORIAL_DEMAND') {
+    const label = offer.regionLabel || 'Talep Edilen Topraklar';
+    if (!accept) {
+      const baseDeclineRel: Record<string, DiplomaticRelation> = {
+        ...relations,
+        [key]: {
+          ...rel,
+          isAllied: false,
+          allianceType: null,
+          allianceExpiresAtTick: undefined,
+          hasNonAggression: false,
+          hasTradeAgreement: false,
+          hasMilitaryAccess: false,
+          truceUntilTick: 0,
+          score: Math.max(-100, rel.score - 35),
+        },
+      };
+
+      if (offer.warOnRefusal && !isAtWar(wars, offer.fromNationId, playerNationId)) {
+        const resolution = resolveWarParticipants(
+          offer.fromNationId,
+          playerNationId,
+          baseDeclineRel,
+          nations,
+          undefined,
+          tick
+        );
+        const newWar: ActiveWar = {
+          id: `demand_war_${tick}_${offer.fromNationId}_${playerNationId}`,
+          name: `${sender.name} - ${player.name} Toprak Savaşı`,
+          attackerId: offer.fromNationId,
+          defenderId: playerNationId,
+          attackers: resolution.attackers,
+          defenders: resolution.defenders,
+          startedTick: tick,
+          attackerWarScore: 0,
+          casualtiesAttacker: 0,
+          casualtiesDefender: 0,
+        };
+        return {
+          soundCue: 'warHorn',
+          relations: baseDeclineRel,
+          wars: [...wars, newWar],
+          newsEvents: prependNews(
+            newsEvents,
+            tick,
+            gameMode,
+            `Ültimatom Reddedildi: ${sender.name} Savaş Açtı!`,
+            `${player.name}, ${sender.name} tarafından talep edilen ${label} devrini reddetti ve savaş başladı!`,
+            'WAR'
+          ),
+          toast: `${label} talebi reddedildi — ${sender.name} savaş ilan etti!`,
+        };
+      }
+
+      return {
+        soundCue: 'click',
+        relations: baseDeclineRel,
+        newsEvents: prependNews(
+          newsEvents,
+          tick,
+          gameMode,
+          `Toprak Talebi Reddedildi: ${player.name}`,
+          `${player.name}, ${sender.name} devletinin ${label} talebini geri çevirdi (-35 İlişki).`,
+          'PEACE'
+        ),
+        toast: `${sender.name} toprak talebi (${label}) reddedildi (-35 İlişki).`,
+      };
+    }
+
+    const demandedIds = offer.demandedTerritoryIds ?? [];
+    if (!territories || demandedIds.length === 0) {
+      return { toast: 'Talep edilen topraklar bulunamadı.' };
+    }
+    const transfer = transferProvincesPeacefully({
+      provinceIds: demandedIds,
+      recipientNationId: offer.fromNationId,
+      donorNationId: playerNationId,
+      grantCore: Boolean(offer.grantCoreOnTransfer),
+      nations,
+      territories,
+      relations,
+      wars,
+      navalFleets: [],
+    });
+    const postRel = getOrCreateRelation(
+      transfer.relations,
+      playerNationId,
+      offer.fromNationId
+    );
+    const updatedRelations: Record<string, DiplomaticRelation> = {
+      ...transfer.relations,
+      [key]: {
+        ...postRel,
+        score: Math.min(100, postRel.score + 10),
+        truceUntilTick: Math.max(postRel.truceUntilTick || 0, tick + 60),
+      },
+    };
+    return {
+      soundCue: 'treaty',
+      nations: transfer.nations,
+      territories: transfer.territories,
+      relations: updatedRelations,
+      wars: transfer.wars,
+      newsEvents: prependNews(
+        newsEvents,
+        tick,
+        gameMode,
+        `Toprak Devri: ${label}`,
+        `${player.name}, barışçıl diplomasiyle ${label} bölgesini ${sender.name} yönetimine bıraktı.`,
+        'PEACE'
+      ),
+      toast: `${label} barışçıl olarak ${sender.name} devletine devredildi.`,
     };
   }
 

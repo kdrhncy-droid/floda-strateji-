@@ -33,6 +33,7 @@ export const OFFER_KIND_LABEL: Record<IncomingDiplomaticOffer['kind'], string> =
   TRIBUTE_GIFT: 'Diplomatik İyi Niyet Hediyesi',
   CALL_TO_ARMS_DEFENSIVE: 'Müttefik Savunma Savaşı Çağrısı',
   CALL_TO_ARMS_OFFENSIVE: 'Müttefik Taarruz Savaşı Daveti',
+  TERRITORIAL_DEMAND: 'Toprak Devri Ültimatomu',
 };
 
 export const OFFER_KIND_SHORT_TAG: Record<IncomingDiplomaticOffer['kind'], string> = {
@@ -44,6 +45,7 @@ export const OFFER_KIND_SHORT_TAG: Record<IncomingDiplomaticOffer['kind'], strin
   TRIBUTE_GIFT: 'Hediye Altın',
   CALL_TO_ARMS_DEFENSIVE: 'Savaş Çağrısı',
   CALL_TO_ARMS_OFFENSIVE: 'Taarruz Daveti',
+  TERRITORIAL_DEMAND: 'Toprak Talebi',
 };
 
 export function getWarThreatHoldTooltip(): string {
@@ -261,6 +263,29 @@ export function getDiplomaticOfferAcceptPreview(params: {
             label: `${enemyName} karşısında savaşa katılınır (barış masasında pay şansı)`,
             tone: 'warning',
           },
+        ],
+      };
+    }
+
+    case 'TERRITORIAL_DEMAND': {
+      const regionName = offer.regionLabel || 'Talep Edilen Bölge';
+      return {
+        title: 'Kabul Ederseniz Ne Olur?',
+        headline: `${regionName} barışçıl olarak ${senderName} yönetimine devredilir`,
+        effects: [
+          {
+            label: `${regionName} üzerindeki egemenlik ${senderName} devletine geçer`,
+            tone: 'warning',
+          },
+          { label: '+10 İlişki ve 60 günlük ateşkes sağlanır', tone: 'positive' },
+          ...(offer.warOnRefusal
+            ? [
+                {
+                  label: `Reddetmek ${senderName} ile savaşı tetikleyebilir`,
+                  tone: 'warning' as const,
+                },
+              ]
+            : []),
         ],
       };
     }

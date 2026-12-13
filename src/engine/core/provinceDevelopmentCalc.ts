@@ -57,7 +57,12 @@ function getCachedTechInvestmentMult(
   if (enactedReforms && enactedReforms.includes('ref_free_trade_zones')) {
     techMult += 0.12;
   }
-  const mult = Math.round(techMult * 100) / 100;
+  const rawTechMult = techMult;
+  const temperedTechMult =
+    rawTechMult <= 1.55
+      ? rawTechMult
+      : 1.55 + Math.pow(rawTechMult - 1.55, 0.74);
+  const mult = Math.round(temperedTechMult * 100) / 100;
   techMultCache.set(unlockedTechs, { reformsRef: enactedReforms, reformsLen, mult });
   return mult;
 }
@@ -155,8 +160,12 @@ export function calculateProvinceDevelopment(
   // National technology & reform investment multiplier (cached per unlockedTechs/enactedReforms reference)
   const techInvestmentMult = getCachedTechInvestmentMult(ownerNation);
 
-  const totalInvestmentMult =
-    Math.round(buildingInvestmentMult * techInvestmentMult * 100) / 100;
+  const rawTotalMult = buildingInvestmentMult * techInvestmentMult;
+  const temperedTotalMult =
+    rawTotalMult <= 2.35
+      ? rawTotalMult
+      : 2.35 + Math.pow(rawTotalMult - 2.35, 0.76);
+  const totalInvestmentMult = Math.round(temperedTotalMult * 100) / 100;
   const unrestPenalty = Math.max(0.35, 1 - (territory.unrest || 0) * 0.006);
 
   const effectiveResourceValue = Math.max(
@@ -171,19 +180,22 @@ export function calculateProvinceDevelopment(
     Math.pow(rawInvested, 0.85) * 0.72
   );
   const effectiveBaseGdpForProd = coreUninvestedGdp + temperedInvestedGdp;
+  const rawGdpBldBonus =
+    (bld.factory || 0) * 0.1 +
+    (bld.industrialComplex || 0) * 0.18 +
+    (bld.fusionReactor || 0) * 0.06 +
+    (bld.artilleryFoundry || 0) * 0.06 +
+    (bld.roadNetwork || 0) * 0.06 +
+    (bld.highSchool || 0) * 0.05 +
+    (bld.nationalMuseum || 0) * 0.04;
+  const temperedGdpBldBonus =
+    rawGdpBldBonus <= 0.45
+      ? rawGdpBldBonus
+      : 0.45 + Math.pow(rawGdpBldBonus - 0.45, 0.75);
   const effectiveDailyGdp = Math.max(
     15,
     Math.round(
-      (effectiveBaseGdpForProd *
-        resGdpMult *
-        (1 +
-          (bld.factory || 0) * 0.1 +
-          (bld.industrialComplex || 0) * 0.18 +
-          (bld.fusionReactor || 0) * 0.06 +
-          (bld.artilleryFoundry || 0) * 0.06 +
-          (bld.roadNetwork || 0) * 0.06 +
-          (bld.highSchool || 0) * 0.05 +
-          (bld.nationalMuseum || 0) * 0.04) +
+      (effectiveBaseGdpForProd * resGdpMult * (1 + temperedGdpBldBonus) +
         (effectiveResourceValue - baseResourceValue) * 0.48) *
         unrestPenalty
     )

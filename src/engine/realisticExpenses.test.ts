@@ -188,3 +188,18 @@ test('Gerçekçi Giderler: AI empires pay the same weekly infrastructure bill fr
     `extra weekly infra bill ≈ ${extraBill} (net of building income), observed delta ${plainTreasury - builtTreasury}`
   );
 });
+
+test('Progressive upkeep: Lv.3+ buildings incur higher marginal daily maintenance than Lv.1-2', () => {
+  const lv2 = calculateInfrastructureUpkeep([mkProv(1, 'A', { factory: 2 })], 1).buildingMaintenanceGold;
+  const lv3 = calculateInfrastructureUpkeep([mkProv(1, 'A', { factory: 3 })], 1).buildingMaintenanceGold;
+  const lv5 = calculateInfrastructureUpkeep([mkProv(1, 'A', { factory: 5 })], 1).buildingMaintenanceGold;
+  assert.equal(lv2, Number((2 * BUILDING_MAINTENANCE_GOLD_PER_LEVEL.factory).toFixed(1)));
+  assert.ok(
+    lv3 - lv2 > BUILDING_MAINTENANCE_GOLD_PER_LEVEL.factory * 1.4,
+    `Lv.3 marginal upkeep (${(lv3 - lv2).toFixed(2)}) must exceed Lv.1-2 linear rate`
+  );
+  assert.ok(
+    lv5 > 7 * BUILDING_MAINTENANCE_GOLD_PER_LEVEL.factory,
+    `Lv.5 upkeep (${lv5}) must scale progressively above 5x linear`
+  );
+});

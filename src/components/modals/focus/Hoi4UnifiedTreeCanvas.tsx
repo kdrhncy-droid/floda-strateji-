@@ -54,7 +54,8 @@ export const Hoi4UnifiedTreeCanvas: React.FC<Hoi4UnifiedTreeCanvasProps> = ({
   const activeFocus = playerNation.activeNationalFocus ?? null;
 
   const hasHistorical = nodes.some((n) => n.branch === "HISTORICAL");
-  const minCol = hasHistorical ? 1 : 3;
+  const baseMinCol = hasHistorical ? 1 : 3;
+  const minCol = nodes.reduce((m, n) => Math.min(m, n.gridCol), baseMinCol);
   const maxCol = nodes.reduce((m, n) => Math.max(m, n.gridCol), 12);
   const maxRow = nodes.reduce((m, n) => Math.max(m, n.gridRow), 5);
 
@@ -212,12 +213,15 @@ export const Hoi4UnifiedTreeCanvas: React.FC<Hoi4UnifiedTreeCanvasProps> = ({
       .sort((a, b) => a.cx - b.cx);
     if (siblings.length >= 2) {
       seenGroups.add(node.mutuallyExclusiveGroup);
-      exclusivePairs.push({
-        groupKey: node.mutuallyExclusiveGroup,
-        left: siblings[0],
-        right: siblings[siblings.length - 1],
-        chosen: siblings.some((s) => completedIds.includes(s.def.id)),
-      });
+      const anyChosen = siblings.some((s) => completedIds.includes(s.def.id));
+      for (let i = 0; i < siblings.length - 1; i++) {
+        exclusivePairs.push({
+          groupKey: `${node.mutuallyExclusiveGroup}_${i}`,
+          left: siblings[i],
+          right: siblings[i + 1],
+          chosen: anyChosen,
+        });
+      }
     }
   }
 

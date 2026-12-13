@@ -462,7 +462,8 @@ export type DiplomaticOfferKind =
   | 'MILITARY_ACCESS'
   | 'TRIBUTE_GIFT'
   | 'CALL_TO_ARMS_DEFENSIVE'
-  | 'CALL_TO_ARMS_OFFENSIVE';
+  | 'CALL_TO_ARMS_OFFENSIVE'
+  | 'TERRITORIAL_DEMAND';
 
 export interface IncomingDiplomaticOffer {
   id: string;
@@ -471,6 +472,10 @@ export interface IncomingDiplomaticOffer {
   goldGift?: number;
   warId?: string;
   targetNationId?: string;
+  demandedTerritoryIds?: string[];
+  grantCoreOnTransfer?: boolean;
+  warOnRefusal?: boolean;
+  regionLabel?: string;
   createdTick: number;
   expiresTick: number;
   message: string;

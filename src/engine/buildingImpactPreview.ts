@@ -1,6 +1,9 @@
 import type { BuildingType, Nation, Territory } from '../types/game';
 import { calculateProvinceDevelopment } from './core/provinceDevelopmentCalc';
-import { BUILDING_MAINTENANCE_GOLD_PER_LEVEL } from './simulationEngine';
+import {
+  BUILDING_MAINTENANCE_GOLD_PER_LEVEL,
+  getEffectiveMaintenanceLevelWeight,
+} from './simulationEngine';
 
 /** Immediate hypothetical local development after completion, with all other inputs unchanged.
  * This is not national income: assimilation, taxes, maintenance, blockades and other effects
@@ -58,7 +61,13 @@ export function previewBuildingConcreteImpact(
     extraBaseGdp,
   );
   const gdpDelta = Number((after.effectiveDailyGdp - before.effectiveDailyGdp).toFixed(1));
-  const maintenanceGold = BUILDING_MAINTENANCE_GOLD_PER_LEVEL[building] ?? 0.5;
+  const curLvl = Math.max(0, Math.floor(territory.buildings[building] || 0));
+  const marginalWeight =
+    getEffectiveMaintenanceLevelWeight(curLvl + 1) -
+    getEffectiveMaintenanceLevelWeight(curLvl);
+  const maintenanceGold = Number(
+    ((BUILDING_MAINTENANCE_GOLD_PER_LEVEL[building] ?? 0.5) * marginalWeight).toFixed(2)
+  );
   const energyDelta = 0;
 
   const fmt1 = (n: number) =>

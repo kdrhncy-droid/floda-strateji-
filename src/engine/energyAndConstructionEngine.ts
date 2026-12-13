@@ -161,8 +161,8 @@ export const CONSTRUCTION_CAPACITY_TECH_BONUSES: Record<string, number> = {
   adm_3b: 1,
   eco_5: 1,
   adm_5: 1,
-  eco_8: 2,
-  adm_8: 2,
+  eco_8: 1,
+  adm_8: 1,
   eco_11b: 1,
 };
 
@@ -228,7 +228,7 @@ export function computeNationConstructionCapacity(
 
   const maxConcurrent = Math.max(
     5,
-    Math.min(50, 5 + scaleBonus + techBonus + invBonus + policySitesBonus + constructionOfficeBonus)
+    Math.min(28, 5 + scaleBonus + techBonus + invBonus + policySitesBonus + constructionOfficeBonus)
   );
   const remainingSlots = Math.max(0, maxConcurrent - activeCount);
   return {

@@ -1,208 +1,143 @@
-import {
-  InitialWorldBundle,
-  initializeWorld2026,
-} from '../engine/worldBuilder';
+import { initializeWorld2026 } from '../engine/worldBuilder';
+import type { InitialWorldBundle } from '../engine/core/worldTypes';
 import type { GameModeId } from '../types/game';
-import type {
-  WorldBuilderWorkerRequest,
-  WorldBuilderWorkerResponse,
-} from './worldBuilder.worker';
 
-const worldBundleCache = new Map<GameModeId, InitialWorldBundle>();
-const inFlightRequests = new Map<GameModeId, Promise<InitialWorldBundle>>();
+interface WorldWorkerResponse {
+  requestId: number;
+  modeId: GameModeId;
+  bundle?: InitialWorldBundle;
+  error?: string;
+}
 
-let worldWorker: Worker | null = null;
-let worldWorkerDisabled = false;
+const bundleCache = new Map<GameModeId, InitialWorldBundle>();
+const inflightBuilds = new Map<GameModeId, Promise<InitialWorldBundle>>();
 let nextRequestId = 1;
-
-interface PendingWorkerJob {
-  resolve: (bundle: InitialWorldBundle) => void;
-  reject: (err: Error) => void;
-  timeoutId: ReturnType<typeof setTimeout>;
-}
-
-const pendingJobs = new Map<number, PendingWorkerJob>();
-
-function cloneMutableData<T>(value: T): T {
-  if (typeof structuredClone === 'function') {
-    return structuredClone(value);
+let workerInstance: Worker | null = null;
+let workerUnavailable = false;
+const pendingRequests = new Map<
+  number,
+  {
+    resolve: (bundle: InitialWorldBundle) => void;
+    reject: (err: Error) => void;
   }
-  return JSON.parse(JSON.stringify(value)) as T;
+>();
+
+function getWorldWorker(): Worker | null {
+  if (
+    workerUnavailable ||
+    typeof Worker === 'undefined' ||
+    typeof window === 'undefined'
+  ) {
+    return null;
+  }
+  if (workerInstance) return workerInstance;
+  try {
+    const worker = new Worker(new URL('./world.worker.ts', import.meta.url), {
+      type: 'module',
+    });
+    worker.onmessage = (event: MessageEvent<WorldWorkerResponse>) => {
+      const data = event.data;
+      if (!data) return;
+      const pending = pendingRequests.get(data.requestId);
+      if (!pending) return;
+      pendingRequests.delete(data.requestId);
+      if (data.bundle) {
+        bundleCache.set(data.modeId, data.bundle);
+        pending.resolve(data.bundle);
+      } else {
+        pending.reject(new Error(data.error || 'World worker build failed'));
+      }
+    };
+    worker.onerror = () => {
+      workerUnavailable = true;
+      workerInstance = null;
+      for (const [id, pending] of pendingRequests.entries()) {
+        pendingRequests.delete(id);
+        pending.reject(new Error('World worker failed'));
+      }
+    };
+    workerInstance = worker;
+    return worker;
+  } catch {
+    workerUnavailable = true;
+    return null;
+  }
 }
 
-/**
- * Returns a fresh campaign-ready world bundle from a cached master template.
- * GeoJSON `features` polygons are immutable and shared by reference (zero copy cost),
- * while mutable `nations`, `territories`, and `relations` are cleanly cloned.
- */
-export function cloneWorldBundleForCampaign(
-  template: InitialWorldBundle
-): InitialWorldBundle {
-  return {
-    features: template.features,
-    nations: cloneMutableData(template.nations),
-    territories: cloneMutableData(template.territories),
-    relations: cloneMutableData(template.relations),
-  };
-}
-
-/**
- * Seeds the master world cache with an already-built bundle (e.g. initial 1440 boot bundle)
- * so starting a new campaign never recomputes polygon subdivision from scratch.
- */
 export function seedWorldBundleCache(
   modeId: GameModeId,
   bundle: InitialWorldBundle
 ): void {
-  if (!worldBundleCache.has(modeId)) {
-    worldBundleCache.set(modeId, cloneWorldBundleForCampaign(bundle));
-  }
+  bundleCache.set(modeId, bundle);
 }
 
 export function hasCachedWorldBundle(modeId: GameModeId): boolean {
-  return worldBundleCache.has(modeId);
+  return bundleCache.has(modeId);
 }
 
-function failAllPendingWorldJobs(reason: string): void {
-  for (const [id, job] of pendingJobs.entries()) {
-    clearTimeout(job.timeoutId);
-    job.reject(new Error(reason));
-    pendingJobs.delete(id);
-  }
-}
-
-function getOrCreateWorldWorker(): Worker | null {
-  if (worldWorkerDisabled || typeof Worker === 'undefined') {
-    return null;
-  }
-  if (worldWorker) return worldWorker;
-
-  try {
-    const worker = new Worker(
-      new URL('./worldBuilder.worker.ts', import.meta.url),
-      { type: 'module' }
-    );
-    worker.onmessage = (ev: MessageEvent<WorldBuilderWorkerResponse>) => {
-      const msg = ev.data;
-      if (!msg || msg.type !== 'WORLD_BUILT') return;
-      const job = pendingJobs.get(msg.requestId);
-      if (!job) return;
-      clearTimeout(job.timeoutId);
-      pendingJobs.delete(msg.requestId);
-      if (msg.ok) {
-        worldBundleCache.set(msg.modeId, msg.bundle);
-        job.resolve(msg.bundle);
-      } else {
-        job.reject(new Error(msg.error));
-      }
-    };
-    worker.onerror = () => {
-      worldWorkerDisabled = true;
-      worker.terminate();
-      worldWorker = null;
-      failAllPendingWorldJobs('World builder worker encountered an error.');
-    };
-    worldWorker = worker;
-    return worker;
-  } catch {
-    worldWorkerDisabled = true;
-    return null;
-  }
-}
-
-/**
- * Synchronous accessor used by unit tests and synchronous store actions:
- * serves from the worker-populated cache in ~3ms when available, otherwise builds synchronously.
- */
-export function getOrBuildWorldBundleSync(
-  modeId: GameModeId
-): InitialWorldBundle {
-  const cached = worldBundleCache.get(modeId);
-  if (cached) {
-    return cloneWorldBundleForCampaign(cached);
-  }
+export function getOrBuildWorldBundleSync(modeId: GameModeId): InitialWorldBundle {
+  const cached = bundleCache.get(modeId);
+  if (cached) return cached;
   const built = initializeWorld2026(modeId);
-  worldBundleCache.set(modeId, cloneWorldBundleForCampaign(built));
+  bundleCache.set(modeId, built);
   return built;
 }
 
-/**
- * Asynchronous off-main-thread world generator:
- * - Cache hit -> immediate fresh clone (~3ms).
- * - Cache miss in browser -> executes `initializeWorld2026` inside `worldBuilder.worker.ts`.
- * - Fallback in Node/SSR/restricted environments -> executes synchronously.
- */
 export async function buildWorldBundleAsync(
   modeId: GameModeId
 ): Promise<InitialWorldBundle> {
-  const cached = worldBundleCache.get(modeId);
-  if (cached) {
-    return cloneWorldBundleForCampaign(cached);
-  }
+  const cached = bundleCache.get(modeId);
+  if (cached) return cached;
 
-  const existingInFlight = inFlightRequests.get(modeId);
-  if (existingInFlight) {
-    const resolved = await existingInFlight;
-    return cloneWorldBundleForCampaign(resolved);
-  }
+  const existing = inflightBuilds.get(modeId);
+  if (existing) return existing;
 
-  const worker = getOrCreateWorldWorker();
+  const worker = getWorldWorker();
   if (!worker) {
     return getOrBuildWorldBundleSync(modeId);
   }
 
-  const promise = new Promise<InitialWorldBundle>((resolve, reject) => {
+  const promise = new Promise<InitialWorldBundle>((resolve) => {
     const requestId = nextRequestId++;
-    const timeoutId = setTimeout(() => {
-      pendingJobs.delete(requestId);
-      reject(new Error(`World builder worker timed out for mode ${modeId}.`));
-    }, 15_000);
-
-    pendingJobs.set(requestId, { resolve, reject, timeoutId });
-    const req: WorldBuilderWorkerRequest = {
-      type: 'BUILD_WORLD',
-      requestId,
-      modeId,
-    };
-    worker.postMessage(req);
-  })
-    .catch(() => {
-      const built = initializeWorld2026(modeId);
-      worldBundleCache.set(modeId, cloneWorldBundleForCampaign(built));
-      return built;
-    })
-    .finally(() => {
-      inFlightRequests.delete(modeId);
+    pendingRequests.set(requestId, {
+      resolve,
+      reject: () => {
+        resolve(getOrBuildWorldBundleSync(modeId));
+      },
     });
+    worker.postMessage({ requestId, modeId });
+  }).finally(() => {
+    inflightBuilds.delete(modeId);
+  });
 
-  inFlightRequests.set(modeId, promise);
-  const template = await promise;
-  return cloneWorldBundleForCampaign(template);
+  inflightBuilds.set(modeId, promise);
+  return promise;
 }
 
-/**
- * Quietly pre-builds additional scenario worlds sequentially inside the background Web Worker
- * during browser idle time so switching eras in the Title Menu is instant (0ms freeze).
- */
+let prewarmStarted = false;
+
 export function prewarmScenarioWorldsInWorker(modes: GameModeId[]): void {
-  if (typeof Worker === 'undefined' || worldWorkerDisabled) return;
+  if (prewarmStarted || typeof window === 'undefined') return;
+  prewarmStarted = true;
+  const remaining = modes.filter((m) => !hasCachedWorldBundle(m));
+  if (remaining.length === 0) return;
 
-  const queue = modes.filter((m) => !worldBundleCache.has(m));
-  if (queue.length === 0) return;
-
-  void (async () => {
-    for (const modeId of queue) {
-      if (worldWorkerDisabled) break;
-      if (worldBundleCache.has(modeId)) continue;
-      try {
-        await buildWorldBundleAsync(modeId);
-      } catch {
-        break;
-      }
+  const runNext = (idx: number) => {
+    if (idx >= remaining.length) return;
+    const modeId = remaining[idx];
+    const trigger = () => {
+      void buildWorldBundleAsync(modeId)
+        .catch(() => {})
+        .finally(() => {
+          setTimeout(() => runNext(idx + 1), 150);
+        });
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(trigger, { timeout: 2500 });
+    } else {
+      setTimeout(trigger, 250);
     }
-  })();
-}
+  };
 
-export function isWorldWorkerActive(): boolean {
-  return worldWorker !== null && !worldWorkerDisabled;
+  setTimeout(() => runNext(0), 600);
 }

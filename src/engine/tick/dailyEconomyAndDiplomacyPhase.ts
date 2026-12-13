@@ -2,6 +2,7 @@ import type { Territory } from '../../types/game';
 import { serviceLoans } from '../loanEngine';
 import { advanceNationDailyEquipment } from '../industrialEquipmentEngine';
 import { advanceNationDailyNationalFocus } from '../nationalFocusEngine';
+import { resolveCompletedFocusGeopolitics } from '../focusGeopoliticsResolver';
 import type { TickContext } from './tickContext';
 import { runDailyHumanEconomyAndResearchPhase } from './dailyHumanEconomyAndResearchPhase';
 import { runDailyProvinceQueuesPhase } from './dailyProvinceQueuesPhase';
@@ -58,16 +59,21 @@ export function runDailyIndustrialEquipmentPhase(ctx: TickContext): void {
  * ve boşta kalan yapay zekâ ülkelerine otomatik uygun odak seçer.
  */
 export function runDailyNationalFocusPhase(ctx: TickContext): void {
-  const territoriesByOwner: Record<string, Territory[]> = {};
-  for (const tid in ctx.nextTerritories) {
-    const t = ctx.nextTerritories[tid];
-    if (!t || !t.ownerId || t.ownerId === 'UNCLAIMED' || t.rebelHeld) continue;
-    const bucket = territoriesByOwner[t.ownerId];
-    if (bucket) bucket.push(t);
-    else territoriesByOwner[t.ownerId] = [t];
-  }
+  const buildTerritoriesByOwner = (): Record<string, Territory[]> => {
+    const map: Record<string, Territory[]> = {};
+    for (const tid in ctx.nextTerritories) {
+      const t = ctx.nextTerritories[tid];
+      if (!t || !t.ownerId || t.ownerId === 'UNCLAIMED' || t.rebelHeld) continue;
+      const bucket = map[t.ownerId];
+      if (bucket) bucket.push(t);
+      else map[t.ownerId] = [t];
+    }
+    return map;
+  };
 
-  for (const nationId in ctx.nextNations) {
+  let territoriesByOwner = buildTerritoriesByOwner();
+
+  for (const nationId of Object.keys(ctx.nextNations)) {
     if (nationId === 'UNCLAIMED') continue;
     const nation = ctx.nextNations[nationId];
     if (!nation || nation.isEliminated) continue;
@@ -89,6 +95,7 @@ export function runDailyNationalFocusPhase(ctx: TickContext): void {
     if (step.updatedTerritory) {
       ctx.writeTerritory(step.updatedTerritory.id, step.updatedTerritory);
     }
+
     if (step.completedFocus && nationId === ctx.playerNationId) {
       if (step.triggeredRisk) {
         ctx.sounds.push('DEFEAT');
@@ -100,6 +107,51 @@ export function runDailyNationalFocusPhase(ctx: TickContext): void {
         ctx.toasts.push(
           `Ulusal Odak Tamamlandı: ${step.completedFocus.title} (${step.completedFocus.effectSummary})`
         );
+      }
+    }
+
+    if (step.completedFocus?.geopolitics) {
+      const geoRes = resolveCompletedFocusGeopolitics({
+        actorNationId: nationId,
+        def: step.completedFocus,
+        tick: ctx.nextTick,
+        gameMode: ctx.gameMode,
+        playerNationId: ctx.playerNationId,
+        humanNationIds: ctx.humanNationIds,
+        nations: ctx.nextNations,
+        territories: ctx.nextTerritories,
+        relations: ctx.nextRelations,
+        wars: ctx.nextWars,
+        navalFleets: ctx.nextNavalFleets,
+      });
+
+      ctx.nextNations = geoRes.nations;
+      ctx.nationsCloned = true;
+      ctx.nextTerritories = geoRes.territories;
+      ctx.territoriesCloned = true;
+      ctx.nextRelations = geoRes.relations;
+      ctx.nextWars = geoRes.wars;
+      ctx.nextNavalFleets = geoRes.navalFleets;
+      if (geoRes.shouldPause) ctx.shouldPause = true;
+
+      for (const offer of geoRes.incomingOffers) {
+        ctx.enqueueIncomingOffer(offer);
+      }
+      if (geoRes.warAnnouncements.length > 0) {
+        ctx.warAnnouncements.push(...geoRes.warAnnouncements);
+      }
+      for (const news of geoRes.newsItems) {
+        ctx.appendNews(news.title, news.description, news.type);
+      }
+      for (const msg of geoRes.playerToasts) {
+        ctx.toasts.push(msg);
+      }
+      for (const cue of geoRes.sounds) {
+        ctx.sounds.push(cue);
+      }
+
+      if (step.completedFocus.geopolitics.territorialDemands?.length) {
+        territoriesByOwner = buildTerritoriesByOwner();
       }
     }
   }

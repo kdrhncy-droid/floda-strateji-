@@ -1,153 +1,73 @@
-export type PerfInteraction = 'idle' | 'pan' | 'zoom';
+export type InteractionKind = 'idle' | 'pan' | 'zoom';
 
-export interface PerformanceTelemetrySnapshot {
-  sessionId: string;
-  capturedAt: string;
-  device: {
-    userAgent: string;
-    platform: string;
-    hardwareConcurrency: number | null;
-    deviceMemoryGb: number | null;
-    devicePixelRatio: number;
-    viewport: { width: number; height: number; orientation: string };
-  };
-  map: {
-    interaction: PerfInteraction;
-    sampleMs: number;
-    frames: number;
-    measuredFps: number;
-    droppedFrameRatio: number;
-  };
-  simulation: {
-    samples: number;
-    averageTickMs: number | null;
-    p95TickMs: number | null;
-    maxTickMs: number | null;
-  };
-}
-
-const STORAGE_KEY = 'imperium-performance-telemetry-v1';
-const MAX_RECORDS = 20;
-
-const percentile = (values: number[], p: number) => {
-  if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * p) - 1)];
-};
-
-const readRecords = (): PerformanceTelemetrySnapshot[] => {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as PerformanceTelemetrySnapshot[]) : [];
-  } catch {
-    return [];
-  }
-};
-
-export class PerformanceTelemetry {
-  private readonly sessionId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  private readonly tickSamples: number[] = [];
-  private lastTickAt: number | null = null;
-  private interaction: PerfInteraction = 'idle';
+class PerformanceTelemetry {
+  private running = false;
   private rafId: number | null = null;
-  private frameCount = 0;
-  private droppedFrames = 0;
-  private sampleStartedAt = 0;
   private lastFrameAt = 0;
-  private sampleMs = 0;
-  private lastPersistAt = 0;
+  private interaction: InteractionKind = 'idle';
+  private interactionTimer: ReturnType<typeof setTimeout> | null = null;
+  private frameCount = 0;
+  private tickCount = 0;
+  private avgFps = 60;
 
-  start() {
-    if (typeof window === 'undefined' || this.rafId !== null) return;
-    this.sampleStartedAt = performance.now();
-    this.lastFrameAt = this.sampleStartedAt;
-    const frame = (now: number) => {
-      const delta = now - this.lastFrameAt;
+  start(): void {
+    if (this.running || typeof window === 'undefined') return;
+    this.running = true;
+    this.lastFrameAt = performance.now();
+    const loop = (now: number) => {
+      if (!this.running) return;
+      const dt = now - this.lastFrameAt;
       this.lastFrameAt = now;
       this.frameCount += 1;
-      if (delta > 34) this.droppedFrames += 1;
-      this.sampleMs = now - this.sampleStartedAt;
-      if (this.sampleMs >= 5000) {
-        this.persist();
-        this.sampleStartedAt = now;
-        this.frameCount = 0;
-        this.droppedFrames = 0;
+      if (dt > 0 && dt < 2000) {
+        const instantFps = 1000 / dt;
+        this.avgFps = this.avgFps * 0.9 + instantFps * 0.1;
       }
-      this.rafId = window.requestAnimationFrame(frame);
+      this.rafId = window.requestAnimationFrame(loop);
     };
-    this.rafId = window.requestAnimationFrame(frame);
+    this.rafId = window.requestAnimationFrame(loop);
   }
 
-  stop() {
+  stop(): void {
+    this.running = false;
     if (this.rafId !== null && typeof window !== 'undefined') {
       window.cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
-  }
-
-  setInteraction(interaction: PerfInteraction) {
-    this.interaction = interaction;
-  }
-
-  recordSimulationTick() {
-    const now = performance.now();
-    if (this.lastTickAt !== null) this.tickSamples.push(now - this.lastTickAt);
-    this.lastTickAt = now;
-    if (this.tickSamples.length > 120) this.tickSamples.shift();
-  }
-
-  snapshot(): PerformanceTelemetrySnapshot {
-    const nav = typeof navigator !== 'undefined' ? navigator : null;
-    const screenWidth = typeof window !== 'undefined' ? window.innerWidth : 0;
-    const screenHeight = typeof window !== 'undefined' ? window.innerHeight : 0;
-    const durationSeconds = Math.max(this.sampleMs / 1000, 0.001);
-    const measuredFps = this.frameCount / durationSeconds;
-    return {
-      sessionId: this.sessionId,
-      capturedAt: new Date().toISOString(),
-      device: {
-        userAgent: nav?.userAgent || 'unknown',
-        platform: nav?.platform || 'unknown',
-        hardwareConcurrency: nav?.hardwareConcurrency || null,
-        deviceMemoryGb: (nav as Navigator & { deviceMemory?: number }).deviceMemory || null,
-        devicePixelRatio: typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1,
-        viewport: {
-          width: screenWidth,
-          height: screenHeight,
-          orientation: screenWidth >= screenHeight ? 'landscape' : 'portrait',
-        },
-      },
-      map: {
-        interaction: this.interaction,
-        sampleMs: Math.round(this.sampleMs),
-        frames: this.frameCount,
-        measuredFps: Math.round(measuredFps * 10) / 10,
-        droppedFrameRatio: this.frameCount
-          ? Math.round((this.droppedFrames / this.frameCount) * 1000) / 1000
-          : 0,
-      },
-      simulation: {
-        samples: this.tickSamples.length,
-        averageTickMs: this.tickSamples.length
-          ? Math.round((this.tickSamples.reduce((a, b) => a + b, 0) / this.tickSamples.length) * 10) / 10
-          : null,
-        p95TickMs: percentile(this.tickSamples, 0.95),
-        maxTickMs: this.tickSamples.length ? Math.max(...this.tickSamples) : null,
-      },
-    };
-  }
-
-  persist() {
-    if (typeof window === 'undefined' || this.sampleMs < 1000) return;
-    const now = Date.now();
-    if (now - this.lastPersistAt < 1000) return;
-    this.lastPersistAt = now;
-    const records = [...readRecords(), this.snapshot()].slice(-MAX_RECORDS);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
-    } catch {
-      // Performance logging must never affect gameplay.
+    if (this.interactionTimer !== null) {
+      clearTimeout(this.interactionTimer);
+      this.interactionTimer = null;
     }
+  }
+
+  setInteraction(kind: InteractionKind): void {
+    this.interaction = kind;
+    if (this.interactionTimer !== null) {
+      clearTimeout(this.interactionTimer);
+    }
+    if (kind !== 'idle') {
+      this.interactionTimer = setTimeout(() => {
+        this.interaction = 'idle';
+      }, 180);
+    }
+  }
+
+  recordSimulationTick(): void {
+    this.tickCount += 1;
+  }
+
+  getSnapshot(): {
+    avgFps: number;
+    frameCount: number;
+    tickCount: number;
+    interaction: InteractionKind;
+  } {
+    return {
+      avgFps: Math.round(this.avgFps),
+      frameCount: this.frameCount,
+      tickCount: this.tickCount,
+      interaction: this.interaction,
+    };
   }
 }
 

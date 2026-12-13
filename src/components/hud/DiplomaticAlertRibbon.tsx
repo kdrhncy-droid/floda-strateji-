@@ -66,11 +66,17 @@ function renderOfferCornerIcon(kind: IncomingDiplomaticOffer['kind']) {
     case 'CALL_TO_ARMS_DEFENSIVE':
     case 'CALL_TO_ARMS_OFFENSIVE':
       return <Swords className="w-2.5 h-2.5 text-rose-200" />;
+    case 'TERRITORIAL_DEMAND':
+      return <ShieldAlert className="w-2.5 h-2.5 text-amber-200" />;
   }
 }
 
 function getOfferCornerStyle(kind: IncomingDiplomaticOffer['kind']): string {
-  if (kind === 'CALL_TO_ARMS_DEFENSIVE' || kind === 'CALL_TO_ARMS_OFFENSIVE') {
+  if (
+    kind === 'CALL_TO_ARMS_DEFENSIVE' ||
+    kind === 'CALL_TO_ARMS_OFFENSIVE' ||
+    kind === 'TERRITORIAL_DEMAND'
+  ) {
     return 'bg-[#5c191c] border-rose-400/80';
   }
   if (kind === 'DEFENSIVE_PACT' || kind === 'OFFENSIVE_PACT') {
@@ -139,7 +145,8 @@ export const DiplomaticAlertRibbon: React.FC<DiplomaticAlertRibbonProps> = ({
     for (const o of validOffers) {
       if (
         o.kind === 'CALL_TO_ARMS_DEFENSIVE' ||
-        o.kind === 'CALL_TO_ARMS_OFFENSIVE'
+        o.kind === 'CALL_TO_ARMS_OFFENSIVE' ||
+        o.kind === 'TERRITORIAL_DEMAND'
       ) {
         nextIds.add(o.id);
         if (!prevIds.has(o.id)) {
@@ -386,7 +393,8 @@ export const DiplomaticAlertRibbon: React.FC<DiplomaticAlertRibbonProps> = ({
           const shortTag = OFFER_KIND_SHORT_TAG[offer.kind];
           const isUrgentCall =
             offer.kind === 'CALL_TO_ARMS_DEFENSIVE' ||
-            offer.kind === 'CALL_TO_ARMS_OFFENSIVE';
+            offer.kind === 'CALL_TO_ARMS_OFFENSIVE' ||
+            offer.kind === 'TERRITORIAL_DEMAND';
 
           return (
             <div key={offer.id} className="relative flex flex-col items-center">

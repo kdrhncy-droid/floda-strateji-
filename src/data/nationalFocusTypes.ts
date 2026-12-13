@@ -1,4 +1,4 @@
-import type { BuildingType } from '../types/game';
+import type { AiPersonality, BuildingType, IdeologyId } from '../types/game';
 
 export type NationalFocusBranch =
   | 'INDUSTRIAL'
@@ -39,6 +39,29 @@ export interface NationalFocusPassiveBonuses {
   armyUpkeepReductionPct?: number;
 }
 
+export interface NationalFocusTerritorialDemand {
+  provinceIds?: string[];
+  annexNationId?: string;
+  targetNationId?: string;
+  peacefulYieldChanceBias?: number;
+  warOnRefusal?: boolean;
+  grantCore?: boolean;
+  regionLabel: string;
+}
+
+export interface NationalFocusGeopoliticalEffect {
+  shiftIdeology?: IdeologyId;
+  setAiPersonality?: AiPersonality;
+  joinAllianceWithNationIds?: string[];
+  signNonAggressionWithNationIds?: string[];
+  breakAlliancesWithNationIds?: string[];
+  relationAdjustments?: Array<{ nationId: string; delta: number }>;
+  territorialDemands?: NationalFocusTerritorialDemand[];
+  declareWarOnNationIds?: string[];
+  warTitle?: string;
+  headline?: string;
+}
+
 export interface NationalFocusRiskWarning {
   label: string;
   severity: 'LOW' | 'MEDIUM' | 'HIGH';
@@ -51,7 +74,7 @@ export interface NationalFocusRiskWarning {
 export interface NationalFocusDef {
   id: string;
   branch: NationalFocusBranch;
-  tier: 1 | 2 | 3 | 4 | 5;
+  tier: 1 | 2 | 3 | 4 | 5 | 6;
   gridCol: number;
   gridRow: number;
   title: string;
@@ -67,6 +90,10 @@ export interface NationalFocusDef {
   effectSummary: string;
   instantReward: NationalFocusReward;
   passiveBonus: NationalFocusPassiveBonuses;
+  geopolitics?: NationalFocusGeopoliticalEffect;
+  aiPreferredMinTick?: number;
+  aiAvoidWhileAtWar?: boolean;
+  aiWeightBoost?: number;
 }
 
 export const FOCUS_BRANCH_META: Record<

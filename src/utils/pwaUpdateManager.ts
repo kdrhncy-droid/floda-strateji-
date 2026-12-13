@@ -1,12 +1,6 @@
 import { APP_VERSION } from '../data/versionAndChangelog';
 
-const AUTO_UPDATE_GUARD_KEY = 'floda_auto_updated_target_version';
-
-export type ForceRefreshCacheResult =
-  | { ok: true }
-  | { ok: false; reason: 'OFFLINE' | 'UNREACHABLE' };
-
-export interface ForceRefreshCacheDeps {
+export interface ForceRefreshOptions {
   isNavigatorOnline?: () => boolean;
   fetchImpl?: typeof fetch;
   unregisterServiceWorkers?: () => Promise<void>;
@@ -15,159 +9,100 @@ export interface ForceRefreshCacheDeps {
   currentHref?: string;
 }
 
-/**
- * Verifies BOTH `navigator.onLine` and real network reachability to `/version.json`
- * before allowing Service Worker / CacheStorage removal so offline players are
- * never locked out of opening the cached PWA!
- */
-export async function verifyLiveUpdateConnectivity(
-  deps?: Pick<ForceRefreshCacheDeps, 'isNavigatorOnline' | 'fetchImpl'>
-): Promise<{ online: boolean; reason?: 'OFFLINE' | 'UNREACHABLE' }> {
-  const navOnline = deps?.isNavigatorOnline
-    ? deps.isNavigatorOnline()
-    : typeof navigator !== 'undefined'
-    ? navigator.onLine
-    : false;
+export type ForceRefreshResult =
+  | { ok: true }
+  | { ok: false; reason: 'OFFLINE' | 'UNREACHABLE' };
 
-  if (!navOnline) {
-    return { online: false, reason: 'OFFLINE' };
-  }
+let versionCheckInFlight = false;
 
-  const fetchFn =
-    deps?.fetchImpl ?? (typeof fetch !== 'undefined' ? fetch.bind(globalThis) : null);
-  if (!fetchFn) {
-    return { online: false, reason: 'UNREACHABLE' };
-  }
+async function defaultUnregisterServiceWorkers(): Promise<void> {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+  const regs = await navigator.serviceWorker.getRegistrations();
+  await Promise.all(regs.map((r) => r.unregister().catch(() => false)));
+}
 
-  const controller =
-    typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timeoutId =
-    controller && typeof setTimeout !== 'undefined'
-      ? setTimeout(() => controller.abort(), 4500)
-      : null;
+async function defaultClearCacheBuckets(): Promise<void> {
+  if (typeof caches === 'undefined') return;
+  const keys = await caches.keys();
+  await Promise.all(keys.map((k) => caches.delete(k).catch(() => false)));
+}
 
+function buildCacheBustUrl(currentHref: string): string {
+  const stamp = `${APP_VERSION}-${Date.now()}`;
   try {
-    const response = await fetchFn(`/version.json?t=${Date.now()}`, {
-      cache: 'no-store',
-      headers: {
-        'Cache-Control': 'no-cache',
-        Pragma: 'no-cache',
-      },
-      ...(controller ? { signal: controller.signal } : {}),
-    });
-    if (!response.ok) {
-      return { online: false, reason: 'UNREACHABLE' };
-    }
-    return { online: true };
+    const parsed = new URL(currentHref);
+    parsed.searchParams.set('v', stamp);
+    return parsed.toString();
   } catch {
-    return { online: false, reason: 'UNREACHABLE' };
-  } finally {
-    if (timeoutId !== null && typeof clearTimeout !== 'undefined') {
-      clearTimeout(timeoutId);
-    }
+    const sep = currentHref.includes('?') ? '&' : '?';
+    return `${currentHref}${sep}v=${encodeURIComponent(stamp)}`;
   }
 }
 
-/**
- * Unregisters all Service Workers and clears CacheStorage buckets while
- * preserving IndexedDB save slots and localStorage user settings, then reloads.
- *
- * CRITICAL OFFLINE GUARD: Never clears Service Workers or CacheStorage when
- * offline or when the server cannot be reached, preventing offline PWA lockout.
- */
 export async function forceRefreshAppCache(
-  deps?: ForceRefreshCacheDeps
-): Promise<ForceRefreshCacheResult> {
-  if (typeof window === 'undefined' && !deps) {
+  options: ForceRefreshOptions = {}
+): Promise<ForceRefreshResult> {
+  const isOnline =
+    options.isNavigatorOnline ??
+    (() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+  if (!isOnline()) {
     return { ok: false, reason: 'OFFLINE' };
   }
 
-  const connectivity = await verifyLiveUpdateConnectivity(deps);
-  if (!connectivity.online) {
-    return { ok: false, reason: connectivity.reason ?? 'OFFLINE' };
-  }
-
+  const fetchImpl = options.fetchImpl ?? fetch;
   try {
-    if (deps?.unregisterServiceWorkers) {
-      await deps.unregisterServiceWorkers();
-    } else if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-      const registrations = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(
-        registrations.map((reg) => reg.unregister().catch(() => false))
-      );
+    const res = await fetchImpl(`/version.json?ts=${Date.now()}`, {
+      cache: 'no-store',
+    });
+    if (!res.ok) {
+      return { ok: false, reason: 'UNREACHABLE' };
     }
   } catch {
-    // Ignore SW unregister errors in restricted contexts
+    return { ok: false, reason: 'UNREACHABLE' };
   }
 
-  try {
-    if (deps?.clearCacheBuckets) {
-      await deps.clearCacheBuckets();
-    } else if (typeof window !== 'undefined' && 'caches' in window) {
-      const keys = await window.caches.keys();
-      await Promise.all(
-        keys.map((key) => window.caches.delete(key).catch(() => false))
-      );
-    }
-  } catch {
-    // Ignore CacheStorage errors
-  }
+  const unregister =
+    options.unregisterServiceWorkers ?? defaultUnregisterServiceWorkers;
+  const clearCaches = options.clearCacheBuckets ?? defaultClearCacheBuckets;
+  const replaceLocation =
+    options.replaceLocation ??
+    ((url: string) => {
+      if (typeof window !== 'undefined') {
+        window.location.replace(url);
+      }
+    });
+  const currentHref =
+    options.currentHref ??
+    (typeof window !== 'undefined' ? window.location.href : '/');
 
-  const baseHref =
-    deps?.currentHref ??
-    (typeof window !== 'undefined' ? window.location.href : 'http://localhost/');
-  const nextUrl = new URL(baseHref);
-  nextUrl.searchParams.set('v', `${APP_VERSION}-${Date.now()}`);
-  if (deps?.replaceLocation) {
-    deps.replaceLocation(nextUrl.toString());
-  } else if (typeof window !== 'undefined') {
-    window.location.replace(nextUrl.toString());
-  }
-
+  await unregister();
+  await clearCaches();
+  replaceLocation(buildCacheBustUrl(currentHref));
   return { ok: true };
 }
 
-/**
- * Checks `/version.json` straight from the network (never precached by Workbox).
- * If Vercel has a newer deployed version than the running JS bundle, clears
- * stale Service Worker caches once for that target version and reloads cleanly.
- */
 export async function checkAndAutoApplyRemoteVersion(): Promise<void> {
-  if (
-    typeof window === 'undefined' ||
-    !import.meta.env.PROD ||
-    !navigator.onLine
-  ) {
-    return;
-  }
+  if (versionCheckInFlight) return;
+  if (typeof window === 'undefined' || !import.meta.env.PROD) return;
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return;
 
+  versionCheckInFlight = true;
   try {
-    const response = await fetch(`/version.json?t=${Date.now()}`, {
+    const res = await fetch(`/version.json?ts=${Date.now()}`, {
       cache: 'no-store',
-      headers: {
-        'Cache-Control': 'no-cache',
-        Pragma: 'no-cache',
-      },
     });
-    if (!response.ok) return;
-
-    const payload = (await response.json()) as { version?: string };
-    const remoteVersion = payload?.version?.trim();
-    if (!remoteVersion || remoteVersion === APP_VERSION) {
-      return;
+    if (!res.ok) return;
+    const data = (await res.json()) as { version?: unknown };
+    if (
+      typeof data.version === 'string' &&
+      data.version.trim().length > 0 &&
+      data.version.trim() !== APP_VERSION
+    ) {
+      await forceRefreshAppCache();
     }
-
-    // Prevent infinite reload loops if CDN propagation is mid-flight
-    const alreadyAttempted = window.sessionStorage.getItem(
-      AUTO_UPDATE_GUARD_KEY
-    );
-    if (alreadyAttempted === remoteVersion) {
-      return;
-    }
-    window.sessionStorage.setItem(AUTO_UPDATE_GUARD_KEY, remoteVersion);
-
-    await forceRefreshAppCache();
   } catch {
-    // Offline or transient network error — keep running offline seamlessly
+    // Ignore transient network errors when checking version
+  } finally {
+    versionCheckInFlight = false;
   }
 }
