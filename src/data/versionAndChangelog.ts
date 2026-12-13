@@ -1,4 +1,5 @@
 export const APP_VERSION = '1.9.9';
+export const APP_BUILD_DATE = '13 Aralık 2026';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 

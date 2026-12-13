@@ -4,13 +4,16 @@ import {
   CheckCircle2,
   Compass,
   Crown,
+  Database,
   History,
   Info,
   RefreshCw,
+  ShieldCheck,
   WifiOff,
   X,
 } from 'lucide-react';
 import {
+  APP_BUILD_DATE,
   APP_CREATOR,
   APP_CREATOR_TITLE,
   APP_VERSION,
@@ -44,6 +47,8 @@ export const VersionAndRoadmapModal: React.FC<VersionAndRoadmapModalProps> = ({
   const [refreshError, setRefreshError] = useState<'OFFLINE' | 'UNREACHABLE' | null>(
     null
   );
+  const [serviceWorkerReady, setServiceWorkerReady] = useState(false);
+  const [cacheBucketCount, setCacheBucketCount] = useState<number | null>(null);
 
   const adminLabUnlocked = useAiDiplomacyStore((s) => s.adminLabUnlocked);
   const [secretLabRevealed, setSecretLabRevealed] = useState(false);
@@ -68,6 +73,12 @@ export const VersionAndRoadmapModal: React.FC<VersionAndRoadmapModalProps> = ({
       }
     };
     syncOnline();
+    setServiceWorkerReady(
+      typeof navigator !== 'undefined' && Boolean(navigator.serviceWorker?.controller)
+    );
+    if (typeof caches !== 'undefined') {
+      caches.keys().then((keys) => setCacheBucketCount(keys.length)).catch(() => setCacheBucketCount(null));
+    }
     window.addEventListener('online', syncOnline);
     window.addEventListener('offline', syncOnline);
     return () => {
@@ -188,6 +199,21 @@ export const VersionAndRoadmapModal: React.FC<VersionAndRoadmapModalProps> = ({
                 {t('version.activeVersion', { version: APP_VERSION })}
               </div>
               <div>{t('version.pwaBadge')}</div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 px-4 py-2.5 sm:px-5 bg-[#17110c] border-b border-[#caa15a]/20">
+            <div className="rounded-lg border border-[#caa15a]/25 bg-[#211911] px-2.5 py-2 flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-emerald-300 shrink-0" />
+              <div className="min-w-0"><div className="text-[10px] text-[#b9aa92]">{t('version.serviceWorker')}</div><div className="text-xs font-bold text-[#f3ead7] truncate">{serviceWorkerReady ? t('version.ready') : t('version.pending')}</div></div>
+            </div>
+            <div className="rounded-lg border border-[#caa15a]/25 bg-[#211911] px-2.5 py-2 flex items-center gap-2">
+              <Database className="w-4 h-4 text-[#e0b86e] shrink-0" />
+              <div className="min-w-0"><div className="text-[10px] text-[#b9aa92]">{t('version.assetCache')}</div><div className="text-xs font-bold text-[#f3ead7] truncate">{cacheBucketCount === null ? '—' : t('version.cacheBucketCount', { count: cacheBucketCount })}</div></div>
+            </div>
+            <div className="rounded-lg border border-[#caa15a]/25 bg-[#211911] px-2.5 py-2 flex items-center gap-2">
+              <Info className="w-4 h-4 text-[#e0b86e] shrink-0" />
+              <div className="min-w-0"><div className="text-[10px] text-[#b9aa92]">{t('version.buildInfo')}</div><div className="text-xs font-bold text-[#f3ead7] truncate">v{APP_VERSION} · {APP_BUILD_DATE}</div></div>
             </div>
           </div>
 

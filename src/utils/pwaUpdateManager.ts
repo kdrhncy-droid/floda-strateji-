@@ -15,16 +15,10 @@ export type ForceRefreshResult =
 
 let versionCheckInFlight = false;
 
-async function defaultUnregisterServiceWorkers(): Promise<void> {
+async function requestServiceWorkerUpdate(): Promise<void> {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
-  const regs = await navigator.serviceWorker.getRegistrations();
-  await Promise.all(regs.map((r) => r.unregister().catch(() => false)));
-}
-
-async function defaultClearCacheBuckets(): Promise<void> {
-  if (typeof caches === 'undefined') return;
-  const keys = await caches.keys();
-  await Promise.all(keys.map((k) => caches.delete(k).catch(() => false)));
+  const registration = await navigator.serviceWorker.getRegistration();
+  await registration?.update().catch(() => {});
 }
 
 function buildCacheBustUrl(currentHref: string): string {
@@ -61,9 +55,6 @@ export async function forceRefreshAppCache(
     return { ok: false, reason: 'UNREACHABLE' };
   }
 
-  const unregister =
-    options.unregisterServiceWorkers ?? defaultUnregisterServiceWorkers;
-  const clearCaches = options.clearCacheBuckets ?? defaultClearCacheBuckets;
   const replaceLocation =
     options.replaceLocation ??
     ((url: string) => {
@@ -75,8 +66,17 @@ export async function forceRefreshAppCache(
     options.currentHref ??
     (typeof window !== 'undefined' ? window.location.href : '/');
 
-  await unregister();
-  await clearCaches();
+  // Workbox entries are revisioned by content hash. Keep the active worker and
+  // existing buckets so unchanged assets stay available offline. The optional
+  // callbacks remain available to explicit recovery tooling and tests, but the
+  // normal Update Center path is incremental and non-destructive.
+  await requestServiceWorkerUpdate();
+  if (options.unregisterServiceWorkers) {
+    await options.unregisterServiceWorkers();
+  }
+  if (options.clearCacheBuckets) {
+    await options.clearCacheBuckets();
+  }
   replaceLocation(buildCacheBustUrl(currentHref));
   return { ok: true };
 }
