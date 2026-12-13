@@ -111,6 +111,8 @@ export interface BuildParchmentAlertsInput {
 export interface ParchmentAlertSummary {
   items: ParchmentAlertItem[];
   totalCount: number;
+  /** Numeric HUD badge count; opportunity reminders remain visible in the hub without badge noise. */
+  notificationCount: number;
   urgentCount: number;
   hasUrgent: boolean;
 }
@@ -141,7 +143,7 @@ export function buildImperialParchmentAlerts(
   } = input;
 
   if (!playerNation) {
-    return { items: [], totalCount: 0, urgentCount: 0, hasUrgent: false };
+    return { items: [], totalCount: 0, notificationCount: 0, urgentCount: 0, hasUrgent: false };
   }
 
   const items: ParchmentAlertItem[] = [];
@@ -579,9 +581,11 @@ export function buildImperialParchmentAlerts(
   }
 
   const urgentCount = items.filter((i) => i.urgent).length;
+  const notificationCount = items.filter((i) => i.category !== 'OPPORTUNITIES').length;
   return {
     items,
     totalCount: items.length,
+    notificationCount,
     urgentCount,
     hasUrgent: urgentCount > 0,
   };

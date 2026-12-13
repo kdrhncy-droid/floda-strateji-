@@ -412,7 +412,7 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
           onOpenManpowerModal={() => setShowManpowerModal(true)}
           playerWorldRank={playerWorldRank}
           onOpenWorldRankings={handleOpenWorldRankings}
-          parchmentAlertCount={parchmentAlertSummary.totalCount}
+          parchmentAlertCount={parchmentAlertSummary.notificationCount}
           parchmentHasUrgent={parchmentAlertSummary.hasUrgent}
           isParchmentOpen={showParchmentHub}
           onToggleParchment={() => setShowParchmentHub((prev) => !prev)}

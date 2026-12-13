@@ -3740,6 +3740,7 @@ test('E2E UI Flow: 2026 leader portraits match gender/region without baked-in fr
       hasActiveWar: false,
       summary: {
         totalCount: 1,
+        notificationCount: 1,
         urgentCount: 0,
         hasUrgent: false,
         items: [
@@ -3989,6 +3990,5 @@ test('E2E UI Flow 24: ProvinceDrawer, EconomyEnergyCard, and GovernmentTechDrawe
   assert.ok(techFlow.textContent?.includes('Akademi & Bütçe'));
   await techView.unmount();
 });
-
 
 

@@ -323,7 +323,7 @@ export function useCampaignSessionState({
   const parchmentTickBucket = Math.floor(tick / 3);
   const parchmentAlertSummary = useMemo(() => {
     if (screenState !== 'PLAYING') {
-      return { items: [], totalCount: 0, urgentCount: 0, hasUrgent: false };
+      return { items: [], totalCount: 0, notificationCount: 0, urgentCount: 0, hasUrgent: false };
     }
     const mergedOffers =
       incomingDiplomaticOffers.length > 0
