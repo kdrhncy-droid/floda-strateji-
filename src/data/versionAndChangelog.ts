@@ -31,6 +31,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
       'Ön Hat / Destek Muharebe Düzeni & Kayıtlı MP3 Sesler: Muharebe ve kuşatma penceresi ön hat/destek alaylarıyla yenilendi; tüm menü, inşa, ticaret, kararname, diplomasi ve topçu eylemlerine gerçek kayıtlı MP3 ses efektleri bağlandı.',
       'Yıllık Gazete Yatay Katman Düzeltmesi & İkmal Rozeti: Yatay telefonda gazete modalı üst HUD’un üzerinde açılır; Seferi Sürdür düğmesi erişilebilir kalır ve yalnızca gerçek bildirimler sayısal rozete yansır.',
       'Yatay Modal Katman Denetimi: Konsey, diplomasi, barış konferansı, savaş hareketi onayı, canlı barış dock’u ve HOI4 muharebe ekranı üst HUD ile çakışmayacak güvenli modal katmanına taşındı.',
+      'Ekonomi Yatırımı Okunabilirliği: AO H3 tarzı yatırım akışındaki dar kolonlar küçük yatay ekranlarda daha iyi sarılır; şehir ve akademi açıklamaları gereksiz kırpılmadan okunabilir kalır.',
     ],
   },
   {

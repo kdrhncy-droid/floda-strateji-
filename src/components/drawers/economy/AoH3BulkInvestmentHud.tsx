@@ -130,20 +130,20 @@ export const AoH3BulkInvestmentHud: React.FC<AoH3BulkInvestmentHudProps> = ({
               <Coins className="w-3.5 h-3.5 shrink-0" />
               <span>Ekonomi Yatırımı Ne İşe Yarar?</span>
             </div>
-            <div className="grid grid-cols-[1fr_auto_1fr_auto_1fr] items-center gap-1.5 text-center text-[10.5px]">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5 text-center text-[10.5px] leading-tight">
               <div className="rounded-lg bg-[#110d0a] border border-[#caa15a]/25 px-2 py-1.5">
                 <div className="font-bold text-[#f0cf88]">1. Altın + Miras</div>
-                <div className="text-[#cabca2] text-[10px]">Hazine harcaması</div>
+                <div className="text-[#cabca2] text-[10px] leading-tight">Hazine harcaması</div>
               </div>
               <ArrowRight className="w-3.5 h-3.5 text-[#caa15a]" />
               <div className="rounded-lg bg-[#110d0a] border border-[#caa15a]/25 px-2 py-1.5">
                 <div className="font-bold text-[#faf3e3]">2. Şehir Üretimi</div>
-                <div className="text-[#cabca2] text-[10px]">Kalıcı taban gücü</div>
+                <div className="text-[#cabca2] text-[10px] leading-tight">Kalıcı taban gücü</div>
               </div>
               <ArrowRight className="w-3.5 h-3.5 text-[#caa15a]" />
               <div className="rounded-lg bg-[#110d0a] border border-emerald-500/30 px-2 py-1.5">
                 <div className="font-bold text-emerald-300">3. Günlük Gelir</div>
-                <div className="text-[#cabca2] text-[10px]">Her gün artan vergi</div>
+                <div className="text-[#cabca2] text-[10px] leading-tight">Her gün artan vergi</div>
               </div>
             </div>
           </div>
@@ -218,7 +218,7 @@ export const AoH3BulkInvestmentHud: React.FC<AoH3BulkInvestmentHudProps> = ({
                         <div className="text-xs font-extrabold text-[#faf3e3] truncate">
                           {pkg.label}
                         </div>
-                        <div className="text-[10.5px] text-[#cabca2] truncate">
+                        <div className="text-[10.5px] text-[#cabca2] line-clamp-2 leading-tight">
                           {pkg.targetNamesSummary}
                         </div>
                       </div>
@@ -279,20 +279,20 @@ export const AoH3BulkInvestmentHud: React.FC<AoH3BulkInvestmentHudProps> = ({
           </div>
 
           <div className="px-2.5 pb-2.5 space-y-2">
-            <div className="grid grid-cols-[1fr_auto_1fr_auto_1fr] items-center gap-1.5 text-center text-[10.5px] rounded-xl bg-[#110d0a] border border-[#caa15a]/25 p-2">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5 text-center text-[10.5px] leading-tight rounded-xl bg-[#110d0a] border border-[#caa15a]/25 p-2">
               <div>
                 <div className="font-bold text-[#f0cf88] inline-flex items-center gap-1"><FlaskConical className="w-3 h-3" /> Akademi</div>
-                <div className="text-[#cabca2] text-[10px]">Altın + Miras</div>
+                <div className="text-[#cabca2] text-[10px] leading-tight">Altın + Miras</div>
               </div>
               <ArrowRight className="w-3.5 h-3.5 text-[#caa15a]" />
               <div>
                 <div className="font-bold text-emerald-300">Kalıcı Bilim</div>
-                <div className="text-[#cabca2] text-[10px]">Aylık puan artışı</div>
+                <div className="text-[#cabca2] text-[10px] leading-tight">Aylık puan artışı</div>
               </div>
               <ArrowRight className="w-3.5 h-3.5 text-[#caa15a]" />
               <div>
                 <div className="font-bold text-sky-300">Yeni Birim &amp; Yapı</div>
-                <div className="text-[#cabca2] text-[10px]">Araştırma hızlanır</div>
+                <div className="text-[#cabca2] text-[10px] leading-tight">Araştırma hızlanır</div>
               </div>
             </div>
 
@@ -320,7 +320,7 @@ export const AoH3BulkInvestmentHud: React.FC<AoH3BulkInvestmentHudProps> = ({
                     <div className="text-[11.5px] font-extrabold text-[#faf3e3] truncate">
                       {pkg.label}
                     </div>
-                    <div className="text-[9.5px] text-[#b8a990] truncate">
+                    <div className="text-[10px] text-[#b8a990] line-clamp-2 leading-tight">
                       {pkg.subtitle}
                     </div>
                     <div className="flex flex-wrap items-center gap-2 pt-0.5 font-mono-num text-[10px]">
