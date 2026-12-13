@@ -104,7 +104,7 @@ export const AnnualNewspaperModal: React.FC<AnnualNewspaperModalProps> = ({
   return (
     <div
       data-testid="annual-newspaper-modal"
-      className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/85 backdrop-blur-sm p-1.5 sm:p-3 [@media(max-height:540px)_and_(orientation:landscape)]:p-1 overscroll-contain"
+      className="fixed inset-0 z-[70] flex items-stretch justify-center bg-black/85 backdrop-blur-sm p-1.5 sm:p-3 [@media(max-height:540px)_and_(orientation:landscape)]:p-1 overscroll-contain"
     >
       <div
         ref={dialogRef}

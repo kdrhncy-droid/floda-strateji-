@@ -29,6 +29,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
       'Hükümet Konseyi, 4 Danışman & Savaş Doktrinleri: Yönetim & Divan ekranında 4 danışman koltuğu (İdari, Ekonomi, İnovasyon, Askerî), aday seçimi/terfi, ordu modernizasyonu, ulusal reformlar, odak ağacı, 3 yönlü savaş doktrini ve devlet dini tek pencerede birleştirildi.',
       'Ekonomiye Yatırım, Ulusal İnşaat & Bina Yuvaları: Eyalet bazlı yatırım/getiri listesi ve sivil/askerî sanayi dengesi; 3 sütunlu İnşaat kataloğu, şantiye kapasitesi, ilerleme kuyruğu ve şehir yapı yuvası sayaçları eklendi.',
       'Ön Hat / Destek Muharebe Düzeni & Kayıtlı MP3 Sesler: Muharebe ve kuşatma penceresi ön hat/destek alaylarıyla yenilendi; tüm menü, inşa, ticaret, kararname, diplomasi ve topçu eylemlerine gerçek kayıtlı MP3 ses efektleri bağlandı.',
+      'Yıllık Gazete Yatay Katman Düzeltmesi & İkmal Rozeti: Yatay telefonda gazete modalı üst HUD’un üzerinde açılır; Seferi Sürdür düğmesi erişilebilir kalır ve yalnızca gerçek bildirimler sayısal rozete yansır.',
     ],
   },
   {
