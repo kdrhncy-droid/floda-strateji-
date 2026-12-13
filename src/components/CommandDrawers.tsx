@@ -1,15 +1,17 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Landmark, X } from 'lucide-react';
 import { CommandDrawersProps } from './drawers/drawerTypes';
 import { AoH3GlyphSvg } from './illustrations/AoH3Illustrations';
 import { AoH3PaintedEmblem } from './common/AoH3PaintedEmblem';
 import { sound } from '../utils/soundEngine';
-import { ProvinceDrawer } from './drawers/ProvinceDrawer';
-import { EconomyDrawer } from './drawers/EconomyDrawer';
-import { ConstructionDrawer } from './drawers/ConstructionDrawer';
-import { DiplomacyDrawer } from './drawers/DiplomacyDrawer';
-import { GovernmentTechDrawer } from './drawers/GovernmentTechDrawer';
-import { MilitaryDrawer } from './drawers/MilitaryDrawer';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
+
+const ProvinceDrawer = lazyWithRetry(() => import('./drawers/ProvinceDrawer').then((m) => ({ default: m.ProvinceDrawer })));
+const EconomyDrawer = lazyWithRetry(() => import('./drawers/EconomyDrawer').then((m) => ({ default: m.EconomyDrawer })));
+const ConstructionDrawer = lazyWithRetry(() => import('./drawers/ConstructionDrawer').then((m) => ({ default: m.ConstructionDrawer })));
+const DiplomacyDrawer = lazyWithRetry(() => import('./drawers/DiplomacyDrawer').then((m) => ({ default: m.DiplomacyDrawer })));
+const GovernmentTechDrawer = lazyWithRetry(() => import('./drawers/GovernmentTechDrawer').then((m) => ({ default: m.GovernmentTechDrawer })));
+const MilitaryDrawer = lazyWithRetry(() => import('./drawers/MilitaryDrawer').then((m) => ({ default: m.MilitaryDrawer })));
 
 export type { CommandDrawersProps } from './drawers/drawerTypes';
 
@@ -247,7 +249,8 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
                 : 'overflow-y-auto touch-pan-y [-webkit-overflow-scrolling:touch] space-y-4'
             }`}
           >
-            {activeTab === 'TERRITORY' && <ProvinceDrawer {...props} />}
+            <Suspense fallback={<div className="min-h-24 flex items-center justify-center text-xs text-[#b9aa92]" role="status">Komuta paneli yükleniyor…</div>}>
+              {activeTab === 'TERRITORY' && <ProvinceDrawer {...props} />}
             {activeTab === 'ECONOMY' && (
               <EconomyDrawer
                 {...props}
@@ -257,12 +260,13 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
             {activeTab === 'CONSTRUCTION' && <ConstructionDrawer {...props} />}
             {activeTab === 'DIPLOMACY' && <DiplomacyDrawer {...props} />}
             {activeTab === 'GOVERNMENT' && <GovernmentTechDrawer {...props} />}
-            {activeTab === 'MILITARY' && (
-              <MilitaryDrawer
-                {...props}
-                requestedMilitaryTab={requestedMilitaryTab}
-              />
-            )}
+              {activeTab === 'MILITARY' && (
+                <MilitaryDrawer
+                  {...props}
+                  requestedMilitaryTab={requestedMilitaryTab}
+                />
+              )}
+            </Suspense>
           </div>
         )}
       </div>

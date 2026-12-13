@@ -11,10 +11,10 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png', 'version.json'],
       manifest: {
-        name: 'Floda: Çağların Hükümdarı',
-        short_name: 'Floda',
+        name: 'Floda ReignOf',
+        short_name: 'Floda ReignOf',
         description:
-          'Floda: Çağların Hükümdarı — duraklatılabilir gerçek zamanlı dünya haritası, derin diplomasi, ekonomi, teknoloji ve ordu yönetimi sunan büyük strateji oyunu.',
+          'Floda ReignOf — duraklatılabilir gerçek zamanlı dünya haritası, derin diplomasi, ekonomi, teknoloji ve ordu yönetimi sunan büyük strateji oyunu.',
         theme_color: '#15120F',
         background_color: '#110F0D',
         display: 'standalone',

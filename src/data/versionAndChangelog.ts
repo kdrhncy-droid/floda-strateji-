@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.9.9';
+export const APP_VERSION = '1.10.0';
 export const APP_BUILD_DATE = '13 Aralık 2026';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
@@ -20,10 +20,25 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.10.0',
+    title: 'Floda ReignOf Kimliği, Mobil Okunabilirlik ve Profesyonel Paketleme',
+    dateLabel: '13 Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Floda ReignOf marka geçişi: Ana menü, document title, PWA manifesti, iOS ana ekran adı, kurulum yönergesi, geri bildirim başlıkları ve İngilizce/Türkçe bilgi metinleri tek uygulama kimliğinde birleştirildi.',
+      'Strateji oyunu PWA ikonu: Eski soyut daire ikonu kaldırıldı; harita başındaki savaş divanı sahnesinden türetilen okunabilir kare amblem 180/192/512 px ve maskable varyantlarıyla yenilendi.',
+      'Yatay bilgi penceresi: Build bilgisi, asset önbelleği ve PWA worker durumu kısa landscape şeridine dönüştürüldü; başlık, kart iç boşlukları ve yazı boyutları küçültülerek changelog okuma alanı genişletildi.',
+      'Teçhizat taşma düzeltmesi: Ordugâh ve asker alımındaki esnek kolonlara min-width: 0, kontrollü kırpma/sarma ve safe-area uyumu eklendi; uzun teçhizat değerleri HUD dışına taşamaz.',
+      'Profesyonel drawer code-splitting: Eyalet, ekonomi, inşaat, diplomasi, yönetim ve ordu çekmeceleri React lazyWithRetry + Suspense sınırına alındı; başlangıç paketi yalnızca aktif sekme açıldığında ilgili çekmeceyi yükler.',
+      'PWA güncelleme davranışı: Uygulama kabuğu precache içinde kalırken görsel/ses gibi ağır medya yalnızca ihtiyaçta CacheFirst ile alınır; küçük bir arayüz güncellemesi tüm medya kütüphanesini yeniden indirmez.',
+      'Test paketi yenilemesi: Eski v1.7.2 ve eski marka/selector beklentileri v1.10.0, Floda ReignOf ve mevcut oyun akışına taşındı; yatay bilgi penceresi ve drawer yükleme akışı güncel selectorlarla korunuyor.',
+    ],
+  },
+  {
     version: '1.9.9',
     title: 'HOI4 Taktik Modu, Birleşik Konsey & İnşaat Ekranları ve Kayıtlı Ses Efektleri',
     dateLabel: 'Aralık 2026',
-    isCurrent: true,
+    isCurrent: false,
     highlights: [
       'HOI4 Taktik Komuta Modu (Yeni Deneme Modu): Ana Menü -> Modlar altından açılan koyu çelik komuta arayüzü; özel taktik harita ikonları, kavisli taarruz okları, üst HUD ve alt harekat güvertesi eklendi (FLODA Orijinal ve Modern Mod tamamen korundu).',
       'Hükümet Konseyi, 4 Danışman & Savaş Doktrinleri: Yönetim & Divan ekranında 4 danışman koltuğu (İdari, Ekonomi, İnovasyon, Askerî), aday seçimi/terfi, ordu modernizasyonu, ulusal reformlar, odak ağacı, 3 yönlü savaş doktrini ve devlet dini tek pencerede birleştirildi.',

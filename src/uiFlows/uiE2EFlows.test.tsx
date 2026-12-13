@@ -119,7 +119,7 @@ async function mountComponent(element: React.ReactElement): Promise<{
   };
 }
 
-test('E2E UI Flow 1: TitleMenuModal renders "FLODA: Çağların Hükümdarı" branding and TopHudBar shows daily income sub-stats', async () => {
+test('E2E UI Flow 1: TitleMenuModal renders "FLODA: Floda ReignOf" branding and TopHudBar shows daily income sub-stats', async () => {
   ensureHappyDomInstalled();
   const { useGameStore } = await import('../store/useGameStore');
   const { TitleMenuModal } = await import('../components/TitleMenuModal');
@@ -152,8 +152,8 @@ test('E2E UI Flow 1: TitleMenuModal renders "FLODA: Çağların Hükümdarı" br
     'Title menu must display FLODA main heading'
   );
   assert.ok(
-    titleView.container.textContent?.includes('Çağların Hükümdarı'),
-    'Title menu must display new "Çağların Hükümdarı" subtitle'
+    titleView.container.textContent?.includes('Floda ReignOf'),
+    'Title menu must display new "Floda ReignOf" subtitle'
   );
   assert.ok(
     !titleView.container.textContent?.includes('Strateji Oyunu'),
@@ -1578,7 +1578,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.9.7 button opens updated VersionAndRo
     '../engine/core/terrainAndRulerHelpers'
   );
 
-  assert.equal(APP_VERSION, '1.9.9');
+  assert.equal(APP_VERSION, '1.10.0');
   assert.equal(APP_CREATOR, 'Kadir');
   assert.ok(
     getNationRulerName('792', 'WW2_1934').includes('Atatürk'),

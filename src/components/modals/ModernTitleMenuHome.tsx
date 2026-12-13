@@ -284,7 +284,7 @@ export const ModernTitleMenuHome: React.FC<ModernTitleMenuHomeProps> = ({
                     isModern ? 'text-[#f5f6f8]' : 'font-display text-[#faf2e0]'
                   }`}
                 >
-                  FLODA
+                  FLODA REIGNOF
                 </h1>
               </div>
               <div className="shrink-0 flex flex-col items-end text-right">

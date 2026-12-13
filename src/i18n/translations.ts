@@ -235,7 +235,7 @@ export const TRANSLATIONS = {
     'system.exportTitle': 'Kaydı (.json) İndir',
     'system.deleteTitle': 'Kaydı Sil',
 
-    'title.subtitle': 'Çağların Hükümdarı',
+    'title.subtitle': 'Floda ReignOf',
     'title.navAria': 'Ana menü komutları',
     'title.continue': 'Kaldığın Yerden Devam Et',
     'title.continueShort': 'Devam Et',
@@ -276,7 +276,7 @@ export const TRANSLATIONS = {
     'title.searchPlaceholder': 'Devlet veya imparatorluk adı ara...',
 
     'version.title': 'Sürüm Notları & Yol Haritası',
-    'version.subtitle': 'Floda: Çağların Hükümdarı güncelleme geçmişi ve gelecek planları',
+    'version.subtitle': 'Floda ReignOf güncelleme geçmişi ve gelecek planları',
     'version.activeVersion': 'Aktif Sürüm: v{version}',
     'version.pwaBadge': 'Çevrimdışı PWA Hazır',
     'version.tabChangelog': 'Yenilikler (Changelog)',
@@ -556,7 +556,7 @@ export const TRANSLATIONS = {
     'title.searchPlaceholder': 'Search nation or empire name...',
 
     'version.title': 'Release Notes & Roadmap',
-    'version.subtitle': 'Floda: Ruler of Ages update history and upcoming milestones',
+    'version.subtitle': 'Floda ReignOf update history and upcoming milestones',
     'version.activeVersion': 'Active Version: v{version}',
     'version.pwaBadge': 'Offline PWA Ready',
     'version.tabChangelog': 'Changelog',

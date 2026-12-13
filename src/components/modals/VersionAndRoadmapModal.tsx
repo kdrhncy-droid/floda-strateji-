@@ -202,18 +202,18 @@ export const VersionAndRoadmapModal: React.FC<VersionAndRoadmapModalProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 px-4 py-2.5 sm:px-5 bg-[#17110c] border-b border-[#caa15a]/20">
-            <div className="rounded-lg border border-[#caa15a]/25 bg-[#211911] px-2.5 py-2 flex items-center gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 px-4 py-2.5 sm:px-5 [@media(max-height:540px)_and_(orientation:landscape)]:grid-cols-3 [@media(max-height:540px)_and_(orientation:landscape)]:gap-1 [@media(max-height:540px)_and_(orientation:landscape)]:px-3 [@media(max-height:540px)_and_(orientation:landscape)]:py-1.5 bg-[#17110c] border-b border-[#caa15a]/20">
+            <div className="rounded-lg border border-[#caa15a]/25 bg-[#211911] px-2.5 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:px-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 [@media(max-height:540px)_and_(orientation:landscape)]:gap-1 flex items-center gap-2 min-w-0">
               <ShieldCheck className="w-4 h-4 text-emerald-300 shrink-0" />
-              <div className="min-w-0"><div className="text-[10px] text-[#b9aa92]">{t('version.serviceWorker')}</div><div className="text-xs font-bold text-[#f3ead7] truncate">{serviceWorkerReady ? t('version.ready') : t('version.pending')}</div></div>
+              <div className="min-w-0"><div className="text-[10px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[8px] text-[#b9aa92] truncate">{t('version.serviceWorker')}</div><div className="text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[9px] font-bold text-[#f3ead7] truncate">{serviceWorkerReady ? t('version.ready') : t('version.pending')}</div></div>
             </div>
-            <div className="rounded-lg border border-[#caa15a]/25 bg-[#211911] px-2.5 py-2 flex items-center gap-2">
+            <div className="rounded-lg border border-[#caa15a]/25 bg-[#211911] px-2.5 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:px-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 [@media(max-height:540px)_and_(orientation:landscape)]:gap-1 flex items-center gap-2 min-w-0">
               <Database className="w-4 h-4 text-[#e0b86e] shrink-0" />
-              <div className="min-w-0"><div className="text-[10px] text-[#b9aa92]">{t('version.assetCache')}</div><div className="text-xs font-bold text-[#f3ead7] truncate">{cacheBucketCount === null ? '—' : t('version.cacheBucketCount', { count: cacheBucketCount })}</div></div>
+              <div className="min-w-0"><div className="text-[10px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[8px] text-[#b9aa92] truncate">{t('version.assetCache')}</div><div className="text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[9px] font-bold text-[#f3ead7] truncate">{cacheBucketCount === null ? '—' : t('version.cacheBucketCount', { count: cacheBucketCount })}</div></div>
             </div>
-            <div className="rounded-lg border border-[#caa15a]/25 bg-[#211911] px-2.5 py-2 flex items-center gap-2">
+            <div className="rounded-lg border border-[#caa15a]/25 bg-[#211911] px-2.5 py-2 [@media(max-height:540px)_and_(orientation:landscape)]:px-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 [@media(max-height:540px)_and_(orientation:landscape)]:gap-1 flex items-center gap-2 min-w-0">
               <Info className="w-4 h-4 text-[#e0b86e] shrink-0" />
-              <div className="min-w-0"><div className="text-[10px] text-[#b9aa92]">{t('version.buildInfo')}</div><div className="text-xs font-bold text-[#f3ead7] truncate">v{APP_VERSION} · {APP_BUILD_DATE}</div></div>
+              <div className="min-w-0"><div className="text-[10px] [@media(max-height:540px)_and_(orientation:landscape)]:text-[8px] text-[#b9aa92] truncate">{t('version.buildInfo')}</div><div className="text-xs [@media(max-height:540px)_and_(orientation:landscape)]:text-[9px] font-bold text-[#f3ead7] truncate">v{APP_VERSION} · {APP_BUILD_DATE}</div></div>
             </div>
           </div>
 

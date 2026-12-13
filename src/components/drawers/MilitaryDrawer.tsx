@@ -328,7 +328,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = (props) => {
           </div>
         </section>
       ) : (
-        <section data-testid="military-status-summary" className="rounded-2xl border border-[#caa15a]/35 bg-[#14100c] p-2.5 space-y-2">
+        <section data-testid="military-status-summary" className="rounded-2xl border border-[#caa15a]/35 bg-[#14100c] p-2.5 space-y-2 min-w-0 overflow-hidden">
           <div className="flex items-center justify-between gap-2">
             <div className="text-[11px] font-bold uppercase tracking-wider text-[#cabca2]">Ordu Durum Özeti</div>
             <span className={`text-[11px] font-bold ${equipmentProfile.status === "CRITICAL" ? "text-rose-300" : equipmentProfile.status === "LOW" ? "text-amber-300" : "text-emerald-300"}`}>
@@ -341,7 +341,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = (props) => {
             <div className="rounded-lg bg-[#1b150f] border border-[#caa15a]/20 px-2.5 py-1.5"><div className="text-[#b8a990]">Hafif Teçhizat</div><strong className="text-[#f3ead7]">{equipmentProfile.currentLight.toLocaleString("tr-TR")}/{equipmentProfile.targetLightReserve.toLocaleString("tr-TR")}</strong></div>
             <div className="rounded-lg bg-[#1b150f] border border-[#caa15a]/20 px-2.5 py-1.5"><div className="text-[#b8a990]">Ağır Teçhizat</div><strong className="text-[#f3ead7]">{equipmentProfile.currentHeavy.toLocaleString("tr-TR")}/{equipmentProfile.targetHeavyReserve.toLocaleString("tr-TR")}</strong></div>
           </div>
-          <div className="flex items-center justify-between gap-2 text-[11px]">
+          <div className="flex items-start justify-between gap-2 text-[11px] min-w-0">
             <span className="text-[#d6c8b0]">{equipmentProfile.status === "CRITICAL" || equipmentProfile.status === "LOW" ? "Önce üretim payını artır, sonra asker topla." : "Stok yeterli; sıradaki adım asker toplamak."}</span>
             <button type="button" data-testid="military-summary-next-action" onClick={() => { sound.playClick(); setMilitaryTab(equipmentProfile.status === "CRITICAL" || equipmentProfile.status === "LOW" ? "INDUSTRY" : "RECRUIT"); }} className="min-h-[36px] shrink-0 rounded-lg bg-[#caa15a] px-3 py-1 font-bold text-[#14100c] cursor-pointer">{equipmentProfile.status === "CRITICAL" || equipmentProfile.status === "LOW" ? "Üretime git" : "Asker al"}</button>
           </div>
@@ -463,7 +463,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = (props) => {
                 data-testid="military-strip-equipment"
                 onClick={() => { sound.playClick(); setMilitaryTab("INDUSTRY"); }}
                 title={`Hafif Teçhizat: ${equipmentProfile.currentLight.toLocaleString("tr-TR")} (${equipmentProfile.netDailyLight >= 0 ? "+" : ""}${equipmentProfile.netDailyLight}/g) · Ağır Teçhizat: ${equipmentProfile.currentHeavy.toLocaleString("tr-TR")} (${equipmentProfile.netDailyHeavy >= 0 ? "+" : ""}${equipmentProfile.netDailyHeavy}/g) · Savaş Gücü: ${equipmentBonusPct >= 0 ? "+" : ""}%${equipmentBonusPct}`}
-                className="inline-flex items-center gap-1 hover:underline cursor-pointer"
+                className="inline-flex min-w-0 max-w-full items-center gap-1 hover:underline cursor-pointer overflow-hidden"
               >
                 <AoH3GlyphSvg name="hammer" className="w-3 h-3 text-[#e0b86e] shrink-0" />
                 <span>Teçhizat</span>
@@ -484,7 +484,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = (props) => {
                     : `-%${Math.abs(equipmentBonusPct)}`}
                   )
                 </strong>
-                <span className="inline text-[10px] text-[#d6c8b0]">
+                <span className="inline min-w-0 max-w-[46vw] truncate text-[10px] text-[#d6c8b0]">
                   Hafif {equipmentProfile.currentLight.toLocaleString("tr-TR")} · Ağır {equipmentProfile.currentHeavy.toLocaleString("tr-TR")}
                 </span>
               </button>

@@ -540,7 +540,7 @@ export const RecruitEquipmentSummaryStrip: React.FC<RecruitEquipmentStripProps> 
   return (
     <div
       data-testid="recruit-equipment-banner"
-      className={`recruit-equipment-banner flex items-center justify-between gap-2 px-2 py-1 rounded-lg border text-[10px] font-mono-num tabular-nums ${
+      className={`recruit-equipment-banner min-w-0 overflow-hidden flex items-center justify-between gap-2 px-2 py-1 rounded-lg border text-[10px] font-mono-num tabular-nums ${
         isLow
           ? "bg-amber-950/30 border-amber-500/40 text-amber-100"
           : "bg-[#110d09] border-[#caa15a]/25 text-[#d8cbb5]"
