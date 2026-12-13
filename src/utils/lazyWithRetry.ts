@@ -21,6 +21,33 @@ export function isModuleScriptLoadError(error: unknown): boolean {
   );
 }
 
+export interface ImportWithRetryOptions {
+  /** Number of retries after the initial import attempt. */
+  retries?: number;
+  /** Delay before the first retry; subsequent delays are linearly increased. */
+  baseDelayMs?: number;
+  waitFn?: (ms: number) => Promise<void> | void;
+}
+
+/** Retries only transient dynamic-import failures; application errors fail immediately. */
+export async function importWithRetry<T>(
+  factory: () => Promise<T>,
+  options: ImportWithRetryOptions = {}
+): Promise<T> {
+  const retries = Math.max(0, Math.floor(options.retries ?? 1));
+  const baseDelayMs = Math.max(0, options.baseDelayMs ?? 250);
+  const waitFn = options.waitFn ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await factory();
+    } catch (error) {
+      if (!isModuleScriptLoadError(error) || attempt >= retries) throw error;
+      await waitFn(baseDelayMs * (attempt + 1));
+    }
+  }
+}
+
 type LazyComponent = Awaited<ReturnType<Parameters<typeof lazy>[0]>>['default'];
 
 export function lazyWithRetry<T extends LazyComponent>(

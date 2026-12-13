@@ -22,6 +22,21 @@ const pendingRequests = new Map<
   }
 >();
 
+function cloneMutable<T>(value: T): T {
+  if (typeof structuredClone === 'function') return structuredClone(value);
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+/** Shares immutable GeoJSON features while isolating campaign-owned mutable state. */
+export function cloneWorldBundleForCampaign(bundle: InitialWorldBundle): InitialWorldBundle {
+  return {
+    features: bundle.features,
+    nations: cloneMutable(bundle.nations),
+    territories: cloneMutable(bundle.territories),
+    relations: cloneMutable(bundle.relations),
+  };
+}
+
 function getWorldWorker(): Worker | null {
   if (
     workerUnavailable ||
@@ -87,7 +102,7 @@ export async function buildWorldBundleAsync(
   modeId: GameModeId
 ): Promise<InitialWorldBundle> {
   const cached = bundleCache.get(modeId);
-  if (cached) return cached;
+  if (cached) return cloneWorldBundleForCampaign(cached);
 
   const existing = inflightBuilds.get(modeId);
   if (existing) return existing;
