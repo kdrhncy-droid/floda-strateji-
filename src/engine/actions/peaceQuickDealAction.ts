@@ -53,6 +53,7 @@ export function resolvePeaceDealDomain(params: {
   newsEvents: WorldNewsEvent[];
   campaignDifficulty?: CampaignDifficulty;
   aiAggressiveness?: AiAggressivenessLevel;
+  allowEnemyAllianceLand?: boolean;
 }): DomainActionPatch {
   const {
     warId,
@@ -69,6 +70,7 @@ export function resolvePeaceDealDomain(params: {
     newsEvents,
     campaignDifficulty,
     aiAggressiveness,
+    allowEnemyAllianceLand,
   } = params;
 
   const realisticMods = getRealisticGeopoliticsModifiers(campaignDifficulty, aiAggressiveness);
@@ -99,6 +101,7 @@ export function resolvePeaceDealDomain(params: {
       newsEvents,
       campaignDifficulty,
       aiAggressiveness,
+      allowEnemyAllianceLand,
     });
   }
 
@@ -144,7 +147,7 @@ export function resolvePeaceDealDomain(params: {
     playerNationId,
     territories,
     enemyId,
-    { nations, gameMode }
+    { nations, gameMode, allowEnemyAllianceLand }
   );
   const territoryBalanceScore = dealBudgetInfo.warBalanceScore;
 
@@ -196,7 +199,7 @@ export function resolvePeaceDealDomain(params: {
       playerNationId,
       territories,
       enemyId,
-      { nations, gameMode }
+      { nations, gameMode, allowEnemyAllianceLand }
     );
     const victorProvinceCount = Object.values(territories).filter(
       (t) =>

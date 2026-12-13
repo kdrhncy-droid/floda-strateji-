@@ -241,6 +241,10 @@ export interface GameSettings {
   sfxVolume: number;
   soundEnabled: boolean;
   dynamicWarMusic: boolean;
+  /** Allow peace demands against provinces belonging to opposing coalition allies. */
+  allowEnemyAllianceLand: boolean;
+  /** Keep the battle/conflict overview HUD available during play. */
+  showBattleHud: boolean;
   capitulationThresholdPct: CapitulationThresholdOption;
   realismMode?: GameplayRealismMode;
   mapColorTheme?: MapColorThemeOption;
@@ -269,6 +273,8 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   sfxVolume: 80,
   soundEnabled: true,
   dynamicWarMusic: true,
+  allowEnemyAllianceLand: true,
+  showBattleHud: true,
   capitulationThresholdPct: 75,
   realismMode: 'CLASSIC',
   mapColorTheme: 'CLASSIC_AOH3',

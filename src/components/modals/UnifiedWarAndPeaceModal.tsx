@@ -36,6 +36,7 @@ import { formatTroopsShort } from "../../utils/formatters";
 import { useAccessibleDialog } from "../../hooks/useAccessibleDialog";
 import { AoH3GlyphSvg } from "../illustrations/AoH3Illustrations";
 import { PEACE_ARMY_CAP_COST } from "../../engine/actions/peaceBudgetCalculator";
+import type { GameSettings } from "../../engine/gameSettings";
 import { PeaceTheaterMap } from "./PeaceTheaterMap";
 import { AoH3PeaceTreatyBoard } from "./diplomacy/AoH3PeaceTreatyBoard";
 import { LiveMapPeaceDock } from "./diplomacy/LiveMapPeaceDock";
@@ -54,6 +55,7 @@ export interface UnifiedWarAndPeaceModalProps {
   tick: number;
   /** Era context for the Hibrit Barış era/tech scaled peace budget capacity. */
   gameMode?: GameModeId;
+  settings?: Pick<GameSettings, 'allowEnemyAllianceLand'>;
   onSelectWar: (warId: string) => void;
   onCallAllyToWar: (warId: string, allyNationId: string) => void;
   onResolvePeaceConference: (request: PeaceConferenceRequest) => void;
@@ -68,6 +70,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
   war, playerWars, playerNationId, nations, territories, features = [], relations, movements,
   battles = [], seaArmies = [], tick, gameMode, onSelectWar, onCallAllyToWar, onResolvePeaceConference, onClose,
   liveMapMode = false, externalSelectedIds, onExternalSelectedIdsChange, onToggleLiveMapMode,
+  settings,
 }) => {
   const dialogRef = useAccessibleDialog(Boolean(war), onClose);
 
@@ -76,8 +79,9 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
       calculateWarPeaceBudget(war, playerNationId, territories, undefined, {
         nations,
         gameMode,
+        allowEnemyAllianceLand: settings?.allowEnemyAllianceLand ?? true,
       }),
-    [war, playerNationId, territories, nations, gameMode]
+    [war, playerNationId, territories, nations, gameMode, settings?.allowEnemyAllianceLand]
   );
 
   const {

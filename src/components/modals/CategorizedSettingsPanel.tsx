@@ -601,6 +601,31 @@ export const CategorizedSettingsPanel: React.FC<CategorizedSettingsPanelProps> =
               </button>
             </div>
 
+            <SettingsToggleRow
+              testId="toggle-enemy-alliance-land"
+              title="Düşman ittifakından toprak al"
+              description={
+                (settings.allowEnemyAllianceLand ?? true)
+                  ? 'Barış konferansında karşı koalisyonun müttefik toprakları da talep edilebilir.'
+                  : 'Barış talepleri yalnızca doğrudan savaş ilan edilen ülkenin topraklarıyla sınırlıdır.'
+              }
+              checked={settings.allowEnemyAllianceLand ?? true}
+              onChange={() =>
+                onUpdateSettings({ allowEnemyAllianceLand: !settings.allowEnemyAllianceLand })
+              }
+            />
+            <SettingsToggleRow
+              testId="toggle-battle-hud"
+              title="Çatışmalar HUD’ı"
+              description={
+                (settings.showBattleHud ?? true)
+                  ? 'Haritadaki savaş özetleri ve çatışma paneli gösterilir.'
+                  : 'Çatışma özet paneli ve savaş HUD’ı gizlenir.'
+              }
+              checked={settings.showBattleHud ?? true}
+              onChange={() => onUpdateSettings({ showBattleHud: !settings.showBattleHud })}
+            />
+
             <div
               data-testid="settings-campaign-rules-locked-note"
               className="px-3.5 py-2.5 text-[11px] text-[#b9aa90] bg-[#16120e]/60"

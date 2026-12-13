@@ -655,6 +655,7 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       newsEvents: s.newsEvents,
       campaignDifficulty: s.campaignDifficulty,
       aiAggressiveness: s.settings.aiAggressiveness,
+      allowEnemyAllianceLand: s.settings.allowEnemyAllianceLand ?? true,
     });
     playDomainSoundCue(patch.soundCue);
 
@@ -759,6 +760,7 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
       newsEvents: s.newsEvents,
       campaignDifficulty: s.campaignDifficulty,
       aiAggressiveness: s.settings.aiAggressiveness,
+      allowEnemyAllianceLand: s.settings.allowEnemyAllianceLand ?? true,
     });
     playDomainSoundCue(patch.soundCue);
     const playerWasAttacked = patch.warAnnouncement?.isPlayerDefender === true;

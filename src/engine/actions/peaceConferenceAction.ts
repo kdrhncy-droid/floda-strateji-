@@ -37,6 +37,7 @@ export function resolvePeaceConferenceDomain(params: {
   newsEvents: WorldNewsEvent[];
   campaignDifficulty?: CampaignDifficulty;
   aiAggressiveness?: AiAggressivenessLevel;
+  allowEnemyAllianceLand?: boolean;
 }): DomainActionPatch {
   const {
     request,
@@ -52,6 +53,7 @@ export function resolvePeaceConferenceDomain(params: {
     newsEvents,
     campaignDifficulty,
     aiAggressiveness,
+    allowEnemyAllianceLand,
   } = params;
 
   const war = wars.find((w) => w.id === request.warId);
@@ -71,7 +73,7 @@ export function resolvePeaceConferenceDomain(params: {
     playerNationId,
     territories,
     undefined,
-    { nations, gameMode }
+    { nations, gameMode, allowEnemyAllianceLand }
   );
   const {
     signedWarScore,

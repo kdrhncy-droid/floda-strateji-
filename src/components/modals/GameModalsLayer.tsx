@@ -486,7 +486,7 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
         )}
 
         {inActiveCampaignView &&
-          activeWarModalId &&
+              activeWarModalId &&
           wars.some((w) => w.id === activeWarModalId) && (
             <UnifiedWarAndPeaceModal
               key={activeWarModalId}
@@ -502,6 +502,7 @@ export const GameModalsLayer: React.FC<GameModalsLayerProps> = ({
               seaArmies={seaArmies}
               tick={tick}
               gameMode={gameMode}
+              settings={settings}
               onSelectWar={actions.setActiveWarModalId}
               onClose={() => actions.setActiveWarModalId(null)}
               onCallAllyToWar={actions.callAllyToWar}

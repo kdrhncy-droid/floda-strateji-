@@ -509,6 +509,8 @@ export interface WarPeaceBudgetOptions {
   /** Used for era/technology peace budget capacity scaling. Omitted -> 1440 base capacity (100). */
   nations?: Record<string, Nation>;
   gameMode?: GameModeId;
+  /** When enabled, provinces belonging to the opposing coalition's junior partners are claimable. */
+  allowEnemyAllianceLand?: boolean;
 }
 
 export function calculateWarPeaceBudget(
@@ -546,15 +548,19 @@ export function calculateWarPeaceBudget(
     ? war.attackerWarScore
     : -war.attackerWarScore;
 
-  // Claimable enemy provinces: STRICTLY homeland/owned provinces of the primary war opponent (`enemyNationId`).
-  // NEVER include allied or player cities temporarily occupied by `enemyNationId` (`t.isOccupied === true`)!
+  // Claimable enemy provinces: by default only the primary war opponent. When the player enables
+  // the coalition-land rule, the same occupation rules apply to every opposing coalition member.
+  // Player-side cities are never included; occupied provinces are attributed through occupiedFromId.
+  const eligibleEnemyIds = new Set(
+    options?.allowEnemyAllianceLand ? enemySideIds : [enemyNationId]
+  );
   const allPrimaryEnemyProvinces = Object.values(territories).filter((t) => {
     if (!t) return false;
-    if (!t.isOccupied && t.ownerId === enemyNationId) return true;
+    if (!t.isOccupied && eligibleEnemyIds.has(t.ownerId)) return true;
     const preOccOwner = t.occupiedFromId ?? t.coreOwnerId;
     // Third-party occupations still belong to the enemy until settled, even
     // though this coalition cannot claim or count them as its own conquests.
-    if (t.isOccupied && preOccOwner === enemyNationId) return true;
+    if (t.isOccupied && eligibleEnemyIds.has(preOccOwner)) return true;
     return false;
   });
 

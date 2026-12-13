@@ -52,6 +52,7 @@ export interface CampaignDrawersHostProps {
   moveRatio: number;
   activeConstructionSelection: ConstructionSelectionTarget;
   fogOfWarEnabled: boolean;
+  showBattleHud: boolean;
   tick: number;
   gameMode: GameModeId;
   campaignDifficulty: CampaignDifficulty;
@@ -93,6 +94,7 @@ export function CampaignDrawersHost({
   moveRatio,
   activeConstructionSelection,
   fogOfWarEnabled,
+  showBattleHud,
   tick,
   gameMode,
   campaignDifficulty,
@@ -108,7 +110,7 @@ export function CampaignDrawersHost({
 }: CampaignDrawersHostProps) {
   return (
     <Suspense fallback={null}>
-      {activeBattleOverviewTerritoryId &&
+      {showBattleHud && activeBattleOverviewTerritoryId &&
         territories[activeBattleOverviewTerritoryId] && (
           <AoH3BattleOverviewModal
             battle={battles.find(

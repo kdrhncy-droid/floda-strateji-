@@ -596,7 +596,7 @@ export function PlayingHudOverlayLayer({
 
       {playerNation &&
         !isSpectatorMode &&
-        (activeTab !== 'NONE' || Boolean(activeBattleOverviewTerritoryId)) && (
+        (activeTab !== 'NONE' || (settings.showBattleHud ?? true) && Boolean(activeBattleOverviewTerritoryId)) && (
           <CampaignDrawersHost
           activeBattleOverviewTerritoryId={activeBattleOverviewTerritoryId}
           activeTab={activeTab}
@@ -623,6 +623,7 @@ export function PlayingHudOverlayLayer({
           moveRatio={moveRatio}
           activeConstructionSelection={activeConstructionSelection}
           fogOfWarEnabled={settings.fogOfWarEnabled}
+          showBattleHud={settings.showBattleHud ?? true}
           tick={tick}
           gameMode={gameMode}
           campaignDifficulty={campaignDifficulty}
