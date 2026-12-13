@@ -389,7 +389,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
-              data-testid="modern-hud-alerts-btn"
+              data-testid="hud-parchment-btn"
               onClick={() => {
                 sound.playClick();
                 if (onToggleParchment) onToggleParchment();
@@ -408,7 +408,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
               <Bell className="w-3.5 h-3.5" />
               {totalAlerts > 0 && (
                 <span className="absolute -top-1 -right-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-[#d8b97a] text-[#0c0d0f] font-mono-num text-[9px] font-extrabold flex items-center justify-center">
-                  {totalAlerts > 9 ? '9+' : totalAlerts}
+                  {totalAlerts}
                 </span>
               )}
             </button>

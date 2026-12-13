@@ -298,6 +298,7 @@ export const Hoi4HybridTopBar: React.FC<Hoi4HybridTopBarProps> = ({
         <div className="pointer-events-auto flex items-center gap-1 rounded-md bg-[#161b22]/96 border border-slate-700/80 p-1 shadow-xl">
           <button
             type="button"
+            data-testid="hud-parchment-btn"
             onClick={() => {
               sound.playClick();
               onToggleParchment?.();
@@ -313,7 +314,7 @@ export const Hoi4HybridTopBar: React.FC<Hoi4HybridTopBarProps> = ({
             <BellAlertEmblem className="w-4 h-4" />
             {parchmentAlertCount > 0 && (
               <span className="absolute -top-1 -right-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center">
-                {parchmentAlertCount > 9 ? '9+' : parchmentAlertCount}
+                {parchmentAlertCount}
               </span>
             )}
           </button>

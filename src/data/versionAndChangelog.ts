@@ -32,6 +32,8 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
       'Yıllık Gazete Yatay Katman Düzeltmesi & İkmal Rozeti: Yatay telefonda gazete modalı üst HUD’un üzerinde açılır; Seferi Sürdür düğmesi erişilebilir kalır ve yalnızca gerçek bildirimler sayısal rozete yansır.',
       'Yatay Modal Katman Denetimi: Konsey, diplomasi, barış konferansı, savaş hareketi onayı, canlı barış dock’u ve HOI4 muharebe ekranı üst HUD ile çakışmayacak güvenli modal katmanına taşındı.',
       'Ekonomi Yatırımı Okunabilirliği: AO H3 tarzı yatırım akışındaki dar kolonlar küçük yatay ekranlarda daha iyi sarılır; şehir ve akademi açıklamaları gereksiz kırpılmadan okunabilir kalır.',
+      'Parchment HUD Regresyonu: Modern ve HOI4 üst HUD bildirim düğmeleri ortak kararlı selector ile parchment paneli ve canlı bildirim sayısıyla güvenilir biçimde eşleştirildi.',
+      'Canlı Bildirim Sayısı: Üst HUD rozetleri 9+ gibi belirsiz bir kısaltma yerine gerçek bekleyen bildirim sayısını gösterir; bildirim yokken rozet render edilmez.',
     ],
   },
   {
