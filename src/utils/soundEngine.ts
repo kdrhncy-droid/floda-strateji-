@@ -130,7 +130,8 @@ class SoundEngine {
   };
 
   playWarDrum = (): void => {
-    this.playKey('warDrum', 400, 0.8);
+    // WAR_DRUM is emitted for war declarations and major escalations, not every combat tick.
+    this.playKey('warDrum', 1400, 0.72);
   };
 
   playWarHorn = (): void => {
@@ -201,7 +202,11 @@ class SoundEngine {
     if (unique.has('SELECT_TERRITORY')) {
       this.playSelectTerritory();
     }
-    // Intentionally omit 'WAR_DRUM' tick cue to avoid repetitive low-frequency drum spam
+    // The engine emits this cue only for declarations/escalations; play it with a longer
+    // throttle so the real MP3 asset remains impactful without becoming background spam.
+    if (unique.has('WAR_DRUM')) {
+      this.playWarDrum();
+    }
   }
 }
 

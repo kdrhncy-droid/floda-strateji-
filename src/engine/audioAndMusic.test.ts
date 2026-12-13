@@ -99,7 +99,7 @@ test('NationalMusicEngine syncCampaignMood shifts PEACE <-> WAR and clears manua
   assert.equal(music.activeMood, 'PEACE');
   assert.equal(music.activeTrackId, 'SOURCED_PLEVNE_MARSI');
 
-  // Entering war automatically swaps to battle symphony
+  // Entering an Ottoman 1440 campaign war automatically swaps to the battle symphony
   music.syncCampaignMood({
     isAtWar: true,
     gameMode: 'EMPIRES_1440',
@@ -107,6 +107,13 @@ test('NationalMusicEngine syncCampaignMood shifts PEACE <-> WAR and clears manua
   });
   assert.equal(music.activeMood, 'WAR');
   assert.equal(music.activeTrackId, 'OSS_WESNOTH_BATTLE_EPIC');
+
+  music.syncCampaignMood({
+    isAtWar: true,
+    gameMode: 'WW2_1934',
+    screenState: 'PLAYING',
+  });
+  assert.equal(music.activeTrackId, 'SOURCED_PLEVNE_MARSI');
 
   // Manual track override during war sticks while war continues
   music.setTrack('OSS_WESNOTH_REVELATION', true);
@@ -149,13 +156,13 @@ test('SoundEngine Faz 5.2 cues and volume clamping run safely in headless Node',
   assert.equal(sound.enabled, true);
 });
 
-test('war tick cues no longer trigger the bomb-like drum sound', () => {
+test('war tick cues trigger the real drum asset with throttling', () => {
   const originalPlayWarDrum = sound.playWarDrum;
   let drumCalls = 0;
   sound.playWarDrum = () => { drumCalls += 1; };
   try {
     sound.playTickCues(['WAR_DRUM'], 5);
-    assert.equal(drumCalls, 0);
+    assert.equal(drumCalls, 1);
   } finally {
     sound.playWarDrum = originalPlayWarDrum;
   }

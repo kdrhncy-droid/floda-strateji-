@@ -60,7 +60,7 @@ export const MUSIC_TRACKS: MusicTrackDefinition[] = [
     subtitle: 'Hazır tarihî kayıt · Wikimedia Commons kamu malı kaydı',
     bpm: 118,
     eraTag: 'Osmanlı · Askerî marş',
-    mood: 'PEACE',
+    mood: 'WAR',
     audioUrl: '/assets/audio/music/plevne_marsi_1910_source.mp3',
   },
   {
@@ -107,6 +107,9 @@ export function resolveDynamicMoodTrack(
     return currentTrackId;
   }
   if (desiredMood === 'WAR') {
+    // 1934 historical campaigns use the sourced Ottoman military march as their
+    // historical war bed; other campaigns retain the neutral orchestral battle theme.
+    if (gameMode === 'WW2_1934') return 'SOURCED_PLEVNE_MARSI';
     return 'OSS_WESNOTH_BATTLE_EPIC';
   }
   if (
