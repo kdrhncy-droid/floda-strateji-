@@ -691,7 +691,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
 
   return (
     <div
-      className="peace-conference-overlay fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 [@media(max-height:540px)_and_(orientation:landscape)]:p-1 bg-black/82"
+      className="peace-conference-overlay fixed inset-0 z-[70] flex items-center justify-center p-2 sm:p-4 [@media(max-height:540px)_and_(orientation:landscape)]:p-1 bg-black/82"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

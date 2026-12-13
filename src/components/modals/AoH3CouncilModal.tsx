@@ -797,7 +797,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
   return (
     <div
       data-testid="aoh3-council-modal"
-      className="fixed inset-0 z-50 pointer-events-none flex items-start justify-start pt-[calc(env(safe-area-inset-top,0px)+3.45rem)] landscape:pt-[max(0.45rem,env(safe-area-inset-top,0px))] pb-[max(0.4rem,env(safe-area-inset-bottom,0px))] pl-[max(0.5rem,env(safe-area-inset-left,0px))] pr-[max(0.5rem,env(safe-area-inset-right,0px))]"
+      className="fixed inset-0 z-[70] pointer-events-none flex items-start justify-start pt-[calc(env(safe-area-inset-top,0px)+3.45rem)] landscape:pt-[max(0.45rem,env(safe-area-inset-top,0px))] pb-[max(0.4rem,env(safe-area-inset-bottom,0px))] pl-[max(0.5rem,env(safe-area-inset-left,0px))] pr-[max(0.5rem,env(safe-area-inset-right,0px))]"
     >
       {/* Mobile-portrait subtle backdrop; desktop & landscape keep the world map crisp & visible on the right */}
       <div

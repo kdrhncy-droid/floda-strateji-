@@ -458,7 +458,7 @@ export const NationDiplomacyModal: React.FC<NationDiplomacyModalProps> = ({
     <>
       <div
         data-landscape-layout={landscapeLayout}
-        className={`fixed inset-0 z-50 flex overscroll-contain p-2 sm:p-4 [@media(max-height:520px)]:p-1.5 pt-[max(0.5rem,env(safe-area-inset-top,0px))] pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] pl-[max(0.5rem,env(safe-area-inset-left,0px))] pr-[max(0.5rem,env(safe-area-inset-right,0px))] ${
+        className={`fixed inset-0 z-[70] flex overscroll-contain p-2 sm:p-4 [@media(max-height:520px)]:p-1.5 pt-[max(0.5rem,env(safe-area-inset-top,0px))] pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] pl-[max(0.5rem,env(safe-area-inset-left,0px))] pr-[max(0.5rem,env(safe-area-inset-right,0px))] ${
           isHalfLandscape
             ? 'items-center justify-center landscape:items-stretch landscape:justify-start bg-black/80 landscape:bg-black/30'
             : 'items-center justify-center bg-black/80'

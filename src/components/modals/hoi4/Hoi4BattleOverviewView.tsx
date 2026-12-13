@@ -143,7 +143,7 @@ export const Hoi4BattleOverviewView: React.FC<Hoi4BattleOverviewViewProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/82"
+      className="fixed inset-0 z-[70] flex items-center justify-center p-2 sm:p-4 bg-black/82"
       onClick={onClose}
     >
       <div

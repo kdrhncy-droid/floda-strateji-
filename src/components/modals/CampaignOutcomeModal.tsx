@@ -69,7 +69,7 @@ export const CampaignOutcomeModal: React.FC<CampaignOutcomeModalProps> = ({
   const nationName = cleanNationName(playerNation.name);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md overscroll-contain">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md overscroll-contain">
       <div
         ref={dialogRef}
         role="dialog"

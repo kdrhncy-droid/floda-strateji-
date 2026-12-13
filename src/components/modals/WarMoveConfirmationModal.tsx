@@ -147,7 +147,7 @@ export const WarMoveConfirmationModal: React.FC<WarMoveConfirmationModalProps> =
 
   if (isCorridorPrompt) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/80 backdrop-blur-[2px]">
+      <div className="fixed inset-0 z-[70] flex items-center justify-center p-3 bg-black/80 backdrop-blur-[2px]">
         <div
           ref={dialogRef}
           role="dialog"
@@ -319,7 +319,7 @@ export const WarMoveConfirmationModal: React.FC<WarMoveConfirmationModalProps> =
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/80 backdrop-blur-[2px]">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center p-3 bg-black/80 backdrop-blur-[2px]">
       <div
         ref={dialogRef}
         role="dialog"

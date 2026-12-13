@@ -30,6 +30,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
       'Ekonomiye Yatırım, Ulusal İnşaat & Bina Yuvaları: Eyalet bazlı yatırım/getiri listesi ve sivil/askerî sanayi dengesi; 3 sütunlu İnşaat kataloğu, şantiye kapasitesi, ilerleme kuyruğu ve şehir yapı yuvası sayaçları eklendi.',
       'Ön Hat / Destek Muharebe Düzeni & Kayıtlı MP3 Sesler: Muharebe ve kuşatma penceresi ön hat/destek alaylarıyla yenilendi; tüm menü, inşa, ticaret, kararname, diplomasi ve topçu eylemlerine gerçek kayıtlı MP3 ses efektleri bağlandı.',
       'Yıllık Gazete Yatay Katman Düzeltmesi & İkmal Rozeti: Yatay telefonda gazete modalı üst HUD’un üzerinde açılır; Seferi Sürdür düğmesi erişilebilir kalır ve yalnızca gerçek bildirimler sayısal rozete yansır.',
+      'Yatay Modal Katman Denetimi: Konsey, diplomasi, barış konferansı, savaş hareketi onayı, canlı barış dock’u ve HOI4 muharebe ekranı üst HUD ile çakışmayacak güvenli modal katmanına taşındı.',
     ],
   },
   {
