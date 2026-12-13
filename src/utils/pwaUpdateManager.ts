@@ -15,6 +15,21 @@ export type ForceRefreshResult =
 
 let versionCheckInFlight = false;
 
+function compareVersionStrings(left: string, right: string): number {
+  const parse = (value: string) => value.split('.').map((part) => Number.parseInt(part, 10));
+  const a = parse(left);
+  const b = parse(right);
+  if (a.some((part) => !Number.isFinite(part)) || b.some((part) => !Number.isFinite(part))) {
+    return 0;
+  }
+  for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
+    const leftPart = a[index] ?? 0;
+    const rightPart = b[index] ?? 0;
+    if (leftPart !== rightPart) return leftPart > rightPart ? 1 : -1;
+  }
+  return 0;
+}
+
 async function requestServiceWorkerUpdate(): Promise<void> {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
   const registration = await navigator.serviceWorker.getRegistration();
@@ -93,10 +108,12 @@ export async function checkAndAutoApplyRemoteVersion(): Promise<void> {
     });
     if (!res.ok) return;
     const data = (await res.json()) as { version?: unknown };
+    // Only a genuinely newer server build may trigger an automatic refresh.
+    // An older/stale version.json must never reload a newer client forever.
     if (
       typeof data.version === 'string' &&
       data.version.trim().length > 0 &&
-      data.version.trim() !== APP_VERSION
+      compareVersionStrings(data.version.trim(), APP_VERSION) > 0
     ) {
       await forceRefreshAppCache();
     }
