@@ -32,6 +32,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
       'Gelen Askerî Yardım Duraklatma Ekranı: Diğer ülkelerin gönderdiği asker yardımları oyunu otomatik duraklatır; ekran ortasındaki bayraklı tekliften "Kabul Et" veya "Geri Çevir" seçilince zaman akışı devam eder.',
       'Donanma Görseli, Bildirim & HUD İyileştirmeleri: Filo görselleri ve bölge adları tutarlı hale getirildi; çan bildirimlerinin tümü görüntülenip pencere kapatılınca okundu sayılır; diplomasi ittifak gönderme alanı, üst HUD eğitim sayısı ve ekonomi mini harita bilgi paneli taşmaları giderildi.',
       'Profesyonel Bundle Prefetch Temizliği: Başlangıç ekranı, zaten ana modal katmanında statik bulunan modalları gereksiz yere indirmeyi bıraktı; gerçek lazy modal ve drawer chunk’ları korunurken ineffective dynamic import uyarıları kaldırıldı.',
+      'Yatırım Haritası Netliği: Ekonomi yatırımı ECONOMIC görünümünü ve kaynak ikonlarını korur; nüfus, vergi verimliliği ve insan gücü yatırımları ülke renklerini koruyan POLITICAL görünümünde açılır ve kaynak ikonlarını gizler.',
     ],
   },
   {

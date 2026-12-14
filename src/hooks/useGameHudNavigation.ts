@@ -96,6 +96,8 @@ export function useGameHudNavigation({
     activeTab === 'POPULATION_GROWTH' ||
     activeTab === 'TAX_EFFICIENCY' ||
     activeTab === 'MANPOWER_INVEST';
+  const provinceInvestmentMapMode: MapMode =
+    activeTab === 'ECONOMY_INVEST' ? 'ECONOMIC' : 'POLITICAL';
 
   useEffect(() => {
     if (activeTab !== 'CONSTRUCTION') {
@@ -103,9 +105,11 @@ export function useGameHudNavigation({
     }
     if (isAnyProvinceInvestTab) {
       const currentMode = useGameStore.getState().mapMode;
-      if (currentMode !== 'ECONOMIC') {
+      if (prevMapModeBeforeEcoInvestRef.current === null) {
         prevMapModeBeforeEcoInvestRef.current = currentMode;
-        actions.setMapMode('ECONOMIC');
+      }
+      if (currentMode !== provinceInvestmentMapMode) {
+        actions.setMapMode(provinceInvestmentMapMode);
       }
     } else if (prevMapModeBeforeEcoInvestRef.current !== null) {
       const restoreMode = prevMapModeBeforeEcoInvestRef.current;
@@ -115,7 +119,7 @@ export function useGameHudNavigation({
         actions.setMapMode(restoreMode);
       }
     }
-  }, [activeTab, isAnyProvinceInvestTab, actions]);
+  }, [activeTab, isAnyProvinceInvestTab, provinceInvestmentMapMode, actions]);
 
   // Ensure NationDiplomacyModal yields cleanly when WarDeclarationModal opens
   useEffect(() => {
