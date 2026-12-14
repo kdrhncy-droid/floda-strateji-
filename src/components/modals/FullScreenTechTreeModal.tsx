@@ -43,6 +43,7 @@ import { useAccessibleDialog } from '../../hooks/useAccessibleDialog';
 import { sound } from '../../utils/soundEngine';
 import { StrategicRecommendationStrip } from '../common/StrategicRecommendationStrip';
 import { chooseRecommendedTech } from '../../engine/strategicRecommendationEngine';
+import { TechTreeBranchRail, TechTreeStatusLegend } from './TechTreeTreeChrome';
 
 export interface FullScreenTechTreeModalProps {
   isOpen: boolean;
@@ -381,7 +382,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
 
         const x1 = fromGeo.x + fromGeo.w;
         const y1 = fromGeo.y + fromGeo.h / 2;
-        const x2 = geo.x;
+        const x2 = geo.x - 6;
         const y2 = geo.y + geo.h / 2;
         const dx = Math.max(24, x2 - x1);
         const cx1 = x1 + dx * 0.48;
@@ -555,7 +556,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
   return (
     <div
       data-testid="fullscreen-tech-tree-modal"
-      className="fixed inset-0 z-[65] bg-[#0b0907] text-[#f3ead7] flex flex-col overflow-hidden"
+      className="fixed inset-0 z-[65] h-[100dvh] min-h-0 bg-[#0b0907] text-[#f3ead7] flex flex-col overflow-hidden"
     >
       <div
         ref={dialogRef}
@@ -616,7 +617,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                 data-testid="fullscreen-auto-research-btn"
                 aria-pressed={isAutoResearchOn}
                 onClick={onToggleAutoResearch}
-                className={`min-h-[28px] px-2 py-0.5 rounded-md text-[10.5px] font-bold flex items-center gap-1 border cursor-pointer transition-colors ${
+                className={`min-h-[44px] min-w-[44px] px-2 py-1 rounded-md text-[10.5px] font-bold flex items-center gap-1 border cursor-pointer transition-colors ${
                   isAutoResearchOn
                     ? 'bg-[#251d14] border-[#e0b86e]/65 text-[#e0b86e]'
                     : 'bg-[#1a150f] border-[#caa15a]/30 text-[#c5b79e] hover:text-white'
@@ -633,7 +634,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                   sound.playClick();
                   onOpenAdvantages();
                 }}
-                className={`min-h-[28px] px-2 py-0.5 rounded-md text-[10.5px] font-bold flex items-center gap-1 border cursor-pointer transition-colors ${
+                className={`min-h-[44px] min-w-[44px] px-2 py-1 rounded-md text-[10.5px] font-bold flex items-center gap-1 border cursor-pointer transition-colors ${
                   unspentAdvPoints > 0
                     ? 'bg-gradient-to-r from-[#caa15a] to-[#e0b86e] border-[#f2d699] text-[#14100c] shadow'
                     : 'bg-[#1a150f] border-[#caa15a]/35 text-[#e0b86e] hover:bg-[#241d15]'
@@ -658,7 +659,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                     key={z}
                     type="button"
                     onClick={() => setZoomLevel(z)}
-                    className={`min-h-[22px] px-1.5 rounded text-[9.5px] font-mono-num font-bold cursor-pointer transition-colors ${
+                    className={`min-h-[44px] min-w-[40px] px-1.5 rounded text-[9.5px] font-mono-num font-bold cursor-pointer transition-colors ${
                       zoomLevel === z
                         ? 'bg-[#caa15a] text-[#14100c]'
                         : 'text-[#b8a990] hover:text-white'
@@ -677,7 +678,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                   sound.playClick();
                   onClose();
                 }}
-                className="min-h-[28px] px-2 py-0.5 rounded-md bg-[#1d1610] hover:bg-[#2a2016] border border-[#caa15a]/45 text-[10.5px] font-bold text-[#f3ead7] flex items-center gap-1 cursor-pointer"
+                className="min-h-[44px] min-w-[44px] px-2 py-1 rounded-md bg-[#1d1610] hover:bg-[#2a2016] border border-[#caa15a]/45 text-[10.5px] font-bold text-[#f3ead7] flex items-center gap-1 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5 shrink-0" />
                 <span className="hidden sm:inline">Kapat</span>
@@ -688,7 +689,9 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
 
         {recommendedTech && <StrategicRecommendationStrip testId="tech-recommended-action" title={`Devletine öneri: ${recommendedTech.shortTitle ?? recommendedTech.name}`} reason={recommendedTech.effectLabel} onClick={() => { sound.playClick(); setSelectedTechId(recommendedTech.id); setIsInspectorOpen(true); }} />}
 
-        {/* Main Scrollable & Pan-able 12-Era Tree Canvas with Real SVG Prerequisite Curves */}
+        <TechTreeStatusLegend />
+
+        {/* Main scrollable tree: eras stay visible vertically and branch labels stay visible horizontally. */}
         <div
           ref={scrollRef}
           data-testid="fullscreen-tech-tree-canvas"
@@ -709,9 +712,9 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
               height: `${layoutData.totalCanvasH}px`,
             }}
           >
-            {/* Static Top Era Column Headers (Single Çağ I -> Çağ XII Row, non-sticky so it never floats over cards) */}
+            {/* Sticky Top Era Column Headers (Çağ I -> Çağ XII) */}
             <div
-              className="relative"
+              className="sticky top-0 z-40 relative bg-[#0b0907]/95 backdrop-blur-sm"
               style={{
                 width: `${totalCanvasW}px`,
                 height: `${padY + headerH + 4}px`,
@@ -767,15 +770,17 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
               })}
             </div>
 
+            <TechTreeBranchRail
+              branchLayouts={layoutData.branchLayouts}
+              padX={padX}
+              railW={metrics.railW}
+              rowH={metrics.rowH}
+              activeTechTree={activeTechTree}
+              unlockedTechs={unlockedTechs}
+            />
+
             {/* Branch Row Containers & Left Labels */}
             {layoutData.branchLayouts.map((bl) => {
-              const branchUnlocked = activeTechTree.filter(
-                (t) =>
-                  t.branch === bl.branch.id && unlockedTechs.includes(t.id)
-              ).length;
-              const branchTotal = activeTechTree.filter(
-                (t) => t.branch === bl.branch.id
-              ).length;
               return (
                 <React.Fragment key={bl.branch.id}>
                   {/* Subtle full-width branch band */}
@@ -790,55 +795,6 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                     }}
                   />
 
-                  {/* Track 0 Header Card */}
-                  <div
-                    className="absolute rounded-lg bg-[#19140e] border border-[#caa15a]/25 p-2 flex flex-col justify-between z-10"
-                    style={{
-                      left: `${padX + 6}px`,
-                      top: `${bl.tracks[0].y}px`,
-                      width: `${metrics.railW - 6}px`,
-                      height: `${metrics.rowH}px`,
-                    }}
-                  >
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <AoH3PaintedEmblem
-                        id={BRANCH_EMBLEM_MAP[bl.branch.id]}
-                        size="xs"
-                      />
-                      <span className="text-[11px] font-display font-bold text-[#f3ead7] truncate">
-                        {bl.branch.shortLabel}
-                      </span>
-                    </div>
-                    <div>
-                      <div className="text-[9.5px] text-[#c5b79e] truncate">
-                        {bl.branch.mainRowLabel}
-                      </div>
-                      <div className="font-mono-num text-[10px] text-[#9f917a]">
-                        <strong className="text-[#e0b86e]">
-                          {branchUnlocked}
-                        </strong>
-                        /{branchTotal}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Track 1 Specialization Label */}
-                  <div
-                    className="absolute rounded-lg bg-[#16110c] border border-[#caa15a]/20 p-2 flex flex-col justify-between z-10"
-                    style={{
-                      left: `${padX + 6}px`,
-                      top: `${bl.tracks[1].y}px`,
-                      width: `${metrics.railW - 6}px`,
-                      height: `${metrics.rowH}px`,
-                    }}
-                  >
-                    <span className="text-[9.5px] font-bold uppercase tracking-wider text-[#caa15a] truncate">
-                      Uzmanlık
-                    </span>
-                    <div className="text-[9.5px] text-[#c5b79e] leading-tight line-clamp-2">
-                      {bl.branch.specRowLabel}
-                    </div>
-                  </div>
                 </React.Fragment>
               );
             })}
@@ -851,6 +807,29 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
               height={layoutData.totalCanvasH}
               className="absolute inset-0 pointer-events-none z-10"
             >
+              <defs>
+                {[
+                  ['preview', '#fbbf24'],
+                  ['queued', '#34d399'],
+                  ['unlocked', '#34d399'],
+                  ['available', '#e0b86e'],
+                  ['locked', '#64748b'],
+                ].map(([id, color]) => (
+                  <marker
+                    key={id}
+                    id={`tech-tree-arrow-${id}`}
+                    viewBox="0 0 6 6"
+                    refX="5"
+                    refY="3"
+                    markerWidth="6"
+                    markerHeight="6"
+                    markerUnits="userSpaceOnUse"
+                    orient="auto"
+                  >
+                    <path d="M 0 0 L 6 3 L 0 6 z" fill={color} />
+                  </marker>
+                ))}
+              </defs>
               {layoutData.connectors.map((c) => {
                 const stroke =
                   c.status === 'PREVIEW'
@@ -878,6 +857,16 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                     : c.status === 'AVAILABLE'
                     ? 0.65
                     : 0.55;
+                const arrowId =
+                  c.status === 'PREVIEW'
+                    ? 'preview'
+                    : c.status === 'QUEUED'
+                    ? 'queued'
+                    : c.status === 'UNLOCKED'
+                    ? 'unlocked'
+                    : c.status === 'AVAILABLE'
+                    ? 'available'
+                    : 'locked';
 
                 return (
                   <g key={c.id}>
@@ -890,6 +879,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                       strokeDasharray={
                         c.status === 'PREVIEW' ? '6 4' : undefined
                       }
+                      markerEnd={`url(#tech-tree-arrow-${arrowId})`}
                     />
                     {(c.status === 'PREVIEW' ||
                       c.status === 'QUEUED' ||
@@ -942,12 +932,25 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                   );
               const isSelected = inspectedTech?.id === tech.id;
               const artwork = getTechCardArtwork(tech, gameMode);
+              const statusLabel = isUnlocked
+                ? 'Araştırıldı'
+                : isActive
+                ? 'Araştırılıyor'
+                : queuePos !== null
+                ? `Araştırma sırasında ${queuePos}`
+                : isInPreviewRoute
+                ? `Rota önizlemesi, adım ${previewStep}`
+                : prereqMet
+                ? 'Araştırılabilir'
+                : 'Kilitli, ön koşullar tamamlanmadı';
 
               return (
                 <button
                   key={tech.id}
                   type="button"
                   data-testid={`fs-tech-node-${tech.id}`}
+                  data-status={statusLabel}
+                  aria-label={`${tech.shortTitle ?? tech.name}: ${statusLabel}`}
                   onClick={() => {
                     if (suppressClickRef.current) return;
                     sound.playClick();
@@ -970,16 +973,16 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                   }}
                   className={`absolute z-20 rounded-lg border text-left overflow-hidden flex flex-col transition-all cursor-pointer select-none ${
                     isUnlocked
-                      ? 'bg-[#1d1710] border-[#e0b86e]/95 shadow-sm shadow-[#caa15a]/20'
+                      ? 'bg-emerald-950/55 border-emerald-400/90 shadow-sm shadow-emerald-500/20'
                       : isActive
-                      ? 'bg-[#1e1810] border-emerald-300 shadow-[0_0_16px_rgba(52,211,153,0.3)]'
+                      ? 'bg-sky-950/55 border-sky-300 shadow-[0_0_16px_rgba(56,189,248,0.32)]'
                       : queuePos !== null
-                      ? 'bg-[#191611] border-emerald-400/90 shadow-[0_0_12px_rgba(52,211,153,0.22)]'
+                      ? 'bg-emerald-950/45 border-emerald-400/90 shadow-[0_0_12px_rgba(52,211,153,0.22)]'
                       : isInPreviewRoute
-                      ? 'bg-[#1c160f] border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.28)]'
+                      ? 'bg-amber-950/55 border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.28)]'
                       : prereqMet
-                      ? 'bg-[#15110d] border-[#caa15a]/65 hover:border-[#ebd090]'
-                      : 'bg-[#100d0a] border-[#3d3226]/90 opacity-75 hover:opacity-95'
+                      ? 'bg-[#21190e] border-[#e0b86e]/85 hover:border-[#f2d699]'
+                      : 'bg-slate-950/80 border-slate-600/85 opacity-90 hover:border-slate-400'
                   } ${
                     isSelected
                       ? 'ring-2 ring-[#faf3e3] ring-offset-1 ring-offset-[#0b0907]'
@@ -990,30 +993,32 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                   <div
                     className={`px-2 py-1 border-b flex items-center justify-between gap-1.5 shrink-0 ${
                       isUnlocked
-                        ? 'bg-[#2a2115] border-[#e0b86e]/40'
+                        ? 'bg-emerald-950/80 border-emerald-400/45'
                         : isActive
-                        ? 'bg-emerald-950/60 border-emerald-400/40'
+                        ? 'bg-sky-950/80 border-sky-400/45'
                         : queuePos !== null
                         ? 'bg-emerald-950/40 border-emerald-400/35'
                         : isInPreviewRoute
                         ? 'bg-amber-950/50 border-amber-400/35'
-                        : 'bg-[#1a1510] border-[#caa15a]/20'
+                        : prereqMet
+                        ? 'bg-[#2a2115] border-[#e0b86e]/40'
+                        : 'bg-slate-900/90 border-slate-500/35'
                     }`}
                   >
                     <div className="flex items-center gap-1 min-w-0">
                       <span
                         className={`w-3.5 h-3.5 rounded-sm flex items-center justify-center shrink-0 ${
                           isUnlocked
-                            ? 'bg-[#382b19] text-[#e0b86e]'
+                            ? 'bg-emerald-950 text-emerald-300'
                             : isActive
-                            ? 'bg-emerald-950/90 text-emerald-300'
+                            ? 'bg-sky-950/90 text-sky-300'
                             : queuePos !== null
                             ? 'bg-emerald-950/90 text-emerald-300'
                             : isInPreviewRoute
                             ? 'bg-amber-950/90 text-amber-300'
                             : prereqMet
-                            ? 'bg-black/55 text-[#e8c682]'
-                            : 'bg-black/70 text-[#8e806a]'
+                            ? 'bg-[#3a2c17] text-[#f2d28e]'
+                            : 'bg-slate-950 text-slate-400'
                         }`}
                       >
                         {isUnlocked ? (
@@ -1028,7 +1033,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                       </span>
 
                       <span
-                        className={`${metrics.titleCls} font-display font-bold text-[#faf3e3] leading-none truncate`}
+                        className={`${metrics.titleCls} font-display font-bold ${prereqMet || isUnlocked || isActive || queuePos !== null || isInPreviewRoute ? 'text-[#faf3e3]' : 'text-slate-300'} leading-none truncate`}
                       >
                         {tech.shortTitle ?? tech.name}
                       </span>
@@ -1049,12 +1054,12 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                     <span
                       className={`font-mono-num text-[9.5px] font-extrabold leading-none shrink-0 ${
                         isUnlocked
-                          ? 'text-[#e0b86e]'
-                          : isActive
                           ? 'text-emerald-300'
+                          : isActive
+                          ? 'text-sky-300'
                           : prereqMet
                           ? 'text-[#e0b86e]'
-                          : 'text-[#8e806a]'
+                          : 'text-slate-400'
                       }`}
                     >
                       {isUnlocked
@@ -1092,7 +1097,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                           !isActive &&
                           !isInPreviewRoute &&
                           queuePos === null
-                            ? 'grayscale brightness-75'
+                            ? 'grayscale brightness-50'
                             : ''
                         }`}
                       />
@@ -1136,7 +1141,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
         {inspectedTech && inspectedMeta && isInspectorOpen && (
           <div
             data-testid="fullscreen-tech-popover"
-            className="fixed right-3 bottom-11 z-30 w-[min(92vw,372px)] max-h-[calc(100dvh-5.75rem)] flex flex-col rounded-xl bg-[#15110d]/98 border border-[#caa15a]/75 shadow-[0_14px_36px_rgba(0,0,0,0.85)] overflow-hidden"
+            className="fixed right-3 bottom-[calc(env(safe-area-inset-bottom,0px)+2.75rem)] z-30 w-[min(92vw,372px)] max-h-[calc(100dvh-5.75rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] flex flex-col rounded-xl bg-[#15110d]/98 border border-[#caa15a]/75 shadow-[0_14px_36px_rgba(0,0,0,0.85)] overflow-hidden"
           >
             {/* Slim Painted Header Banner */}
             {(() => {
@@ -1175,9 +1180,9 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                       type="button"
                       aria-label="İnceleme penceresini küçült"
                       onClick={() => setIsInspectorOpen(false)}
-                      className="w-5 h-5 rounded bg-black/60 hover:bg-black/85 border border-[#caa15a]/35 text-[#e7dcc6] flex items-center justify-center cursor-pointer shrink-0"
+                      className="w-11 h-11 rounded-lg bg-black/60 hover:bg-black/85 border border-[#caa15a]/35 text-[#e7dcc6] flex items-center justify-center cursor-pointer shrink-0"
                     >
-                      <X className="w-3 h-3" />
+                      <X className="w-4 h-4" />
                     </button>
                   </div>
 
@@ -1270,7 +1275,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                   type="button"
                   data-testid="fullscreen-tech-cta-btn"
                   onClick={onCancelResearch}
-                  className="w-full min-h-[32px] px-2.5 py-1 rounded-lg bg-[#241b13] hover:bg-rose-950/70 border border-[#caa15a]/50 text-[#f3ead7] hover:text-rose-200 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  className="w-full min-h-[44px] px-2.5 py-1 rounded-lg bg-[#241b13] hover:bg-rose-950/70 border border-[#caa15a]/50 text-[#f3ead7] hover:text-rose-200 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <Pause className="w-3.5 h-3.5 shrink-0" />
                   <span>Araştırmayı Duraklat</span>
@@ -1296,7 +1301,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                       onStartResearchRoute(inspectedTech.id);
                     }
                   }}
-                  className={`w-full min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-extrabold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`w-full min-h-[44px] px-2.5 py-1 rounded-lg text-[11px] font-extrabold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                     inspectedMeta.isUnlocked
                       ? 'bg-[#221a12] border border-[#e0b86e]/45 text-[#e0b86e] cursor-default'
                       : inspectedMeta.inQueuePos !== null
@@ -1343,7 +1348,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
         )}
 
         {/* Slim Bottom Bar: Active Queue Chips + Popover Re-Open Toggle */}
-        <footer className="shrink-0 bg-[#14100c] border-t border-[#caa15a]/35 px-3 sm:px-5 py-1.5 flex items-center justify-between gap-2">
+        <footer className="shrink-0 bg-[#14100c] border-t border-[#caa15a]/35 pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom,0px))] flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 overflow-x-auto min-w-0 flex-1">
             <Route className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             {activeQueueChain.length > 0 ? (
@@ -1363,7 +1368,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                         setIsInspectorOpen(true);
                         scrollToTier(stepTech.tier);
                       }}
-                      className={`px-2 py-0.5 rounded border text-left flex items-center gap-1 shrink-0 cursor-pointer transition-colors ${
+                      className={`min-h-[44px] px-2 py-1 rounded border text-left flex items-center gap-1 shrink-0 cursor-pointer transition-colors ${
                         isStepActive
                           ? 'bg-emerald-950/55 border-emerald-400/70 text-emerald-100'
                           : 'bg-[#17120d] border-[#caa15a]/30 text-[#d8cbb5] hover:border-[#e0b86e]'
@@ -1392,7 +1397,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                 type="button"
                 data-testid="fullscreen-clear-queue-btn"
                 onClick={onClearResearchQueue}
-                className="min-h-[26px] px-2 py-0.5 rounded bg-[#1d1510] hover:bg-rose-950/60 border border-[#caa15a]/25 text-[10px] font-bold text-[#d8cbb5] hover:text-rose-200 flex items-center gap-1 cursor-pointer"
+                className="min-h-[44px] px-2 py-1 rounded bg-[#1d1510] hover:bg-rose-950/60 border border-[#caa15a]/25 text-[10px] font-bold text-[#d8cbb5] hover:text-rose-200 flex items-center gap-1 cursor-pointer"
               >
                 <Trash2 className="w-3 h-3 shrink-0" />
                 <span className="hidden sm:inline">Temizle</span>
@@ -1403,7 +1408,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                 type="button"
                 data-testid="fullscreen-cancel-research-btn"
                 onClick={onCancelResearch}
-                className="min-h-[26px] px-2 py-0.5 rounded bg-[#1d1510] hover:bg-rose-950/60 border border-[#caa15a]/25 text-[10px] font-bold text-[#d8cbb5] hover:text-rose-200 flex items-center gap-1 cursor-pointer"
+                className="min-h-[44px] px-2 py-1 rounded bg-[#1d1510] hover:bg-rose-950/60 border border-[#caa15a]/25 text-[10px] font-bold text-[#d8cbb5] hover:text-rose-200 flex items-center gap-1 cursor-pointer"
               >
                 <Pause className="w-3 h-3 shrink-0" />
                 <span className="hidden sm:inline">Duraklat</span>
@@ -1413,7 +1418,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
               <button
                 type="button"
                 onClick={() => setIsInspectorOpen(true)}
-                className="min-h-[26px] px-2.5 py-0.5 rounded bg-[#241c13] border border-[#e0b86e]/50 text-[10px] font-bold text-[#e0b86e] cursor-pointer"
+                className="min-h-[44px] max-w-[35vw] truncate px-2.5 py-1 rounded bg-[#241c13] border border-[#e0b86e]/50 text-[10px] font-bold text-[#e0b86e] cursor-pointer"
               >
                 Detayı Aç ({inspectedTech.shortTitle ?? inspectedTech.name})
               </button>

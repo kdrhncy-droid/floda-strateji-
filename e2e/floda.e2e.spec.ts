@@ -62,7 +62,7 @@ test.describe('Floda ReignOf — Tarayıcı & iPhone E2E Paketi', () => {
       ? landscapeInfo
       : portraitInfo;
     await expect(infoButton).toBeVisible();
-    await expect(infoButton).toContainText('v1.10.0');
+    await expect(infoButton).toContainText('v1.10.6');
     await infoButton.click();
 
     const info = page.getByTestId('version-roadmap-modal');
@@ -74,11 +74,94 @@ test.describe('Floda ReignOf — Tarayıcı & iPhone E2E Paketi', () => {
     expect(box!.y + box!.height).toBeLessThanOrEqual(vp.height + 2);
     expect(box!.x + box!.width).toBeLessThanOrEqual(vp.width + 2);
 
+    await expect(info.getByText('Yenilenen Teknoloji Ağacı ve Mobil Kontroller')).toBeVisible();
+    await expect(info.getByText(/ön koşul bağlantıları yön okları ve araştırma durumuna göre renklerle/i)).toBeVisible();
     await expect(info.getByText('Floda ReignOf Kimliği, Mobil Okunabilirlik ve Profesyonel Paketleme')).toBeVisible();
     await expect(info.getByText(/Değişen Kaynakları Güncelle/)).toBeVisible();
     await expect(info.getByText(/drawer code-splitting/i)).toBeVisible();
     await info.getByRole('button', { name: /Yol Haritası/i }).click();
     await expect(info.getByText('Denge ve Okunabilirlik İncelemeleri')).toBeVisible();
+  });
+
+  test('Teknoloji ağacı iPhone ve Android yatay ekranda sınırlar içinde kalır ve içeride kaydırılır', async ({ page }) => {
+    test.setTimeout(120000);
+    const runtimeErrors: string[] = [];
+    page.on('pageerror', (err) => runtimeErrors.push(err.message));
+
+    await enter1440Campaign(page);
+    await page.getByTestId('hud-player-flag-btn').click();
+    const openTechTree = page.getByRole('button', { name: /Teknoloji Ağacı/ }).first();
+    await expect(openTechTree).toBeVisible({ timeout: 15000 });
+    await openTechTree.click();
+
+    const modal = page.getByTestId('fullscreen-tech-tree-modal');
+    const tree = page.getByTestId('fullscreen-tech-tree-canvas');
+    await expect(modal).toBeVisible();
+    await expect(tree).toBeVisible();
+    const viewport = page.viewportSize()!;
+    const modalBox = await modal.boundingBox();
+    const treeBox = await tree.boundingBox();
+    expect(modalBox).not.toBeNull();
+    expect(treeBox).not.toBeNull();
+    expect(modalBox!.x).toBeGreaterThanOrEqual(-1);
+    expect(modalBox!.y).toBeGreaterThanOrEqual(-1);
+    expect(modalBox!.x + modalBox!.width).toBeLessThanOrEqual(viewport.width + 2);
+    expect(modalBox!.y + modalBox!.height).toBeLessThanOrEqual(viewport.height + 2);
+    expect(treeBox!.height).toBeGreaterThan(120);
+
+    const scrollMetrics = await tree.evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+      scrollHeight: el.scrollHeight,
+      clientHeight: el.clientHeight,
+    }));
+    expect(scrollMetrics.scrollWidth).toBeGreaterThan(scrollMetrics.clientWidth + 20);
+    expect(scrollMetrics.scrollHeight).toBeGreaterThan(scrollMetrics.clientHeight + 20);
+
+    await tree.evaluate((el) => {
+      el.scrollLeft = Math.min(420, el.scrollWidth - el.clientWidth);
+      el.scrollTop = Math.min(280, el.scrollHeight - el.clientHeight);
+    });
+    await page.waitForTimeout(100);
+
+    const eraHeader = await page.getByTestId('fullscreen-era-col-1').boundingBox();
+    expect(eraHeader).not.toBeNull();
+    expect(eraHeader!.y).toBeGreaterThanOrEqual(treeBox!.y - 1);
+    expect(eraHeader!.y).toBeLessThanOrEqual(treeBox!.y + 16);
+
+    const branchLabel = await tree.getByTestId('tech-tree-branch-rail-label').first().boundingBox();
+    expect(branchLabel).not.toBeNull();
+    expect(branchLabel!.x).toBeGreaterThanOrEqual(treeBox!.x - 1);
+    expect(branchLabel!.x).toBeLessThan(treeBox!.x + 180);
+
+    for (const testId of [
+      'fullscreen-auto-research-btn',
+      'fullscreen-open-advantages-btn',
+      'fullscreen-tech-tree-close',
+    ]) {
+      const control = page.getByTestId(testId);
+      await expect(control).toBeVisible();
+      const controlBox = await control.boundingBox();
+      expect(controlBox).not.toBeNull();
+      expect(controlBox!.height).toBeGreaterThanOrEqual(40);
+    }
+
+    const inspector = page.getByTestId('fullscreen-tech-popover');
+    const inspectorBox = await inspector.boundingBox();
+    expect(inspectorBox).not.toBeNull();
+    expect(inspectorBox!.x).toBeGreaterThanOrEqual(-1);
+    expect(inspectorBox!.y).toBeGreaterThanOrEqual(-1);
+    expect(inspectorBox!.x + inspectorBox!.width).toBeLessThanOrEqual(viewport.width + 2);
+    expect(inspectorBox!.y + inspectorBox!.height).toBeLessThanOrEqual(viewport.height + 2);
+    await expect(page.getByTestId('fullscreen-tech-cta-btn')).toBeVisible();
+
+    const documentOverflow = await page.evaluate(() => ({
+      x: document.documentElement.scrollWidth - window.innerWidth,
+      y: document.documentElement.scrollHeight - window.innerHeight,
+    }));
+    expect(documentOverflow.x).toBeLessThanOrEqual(2);
+    expect(documentOverflow.y).toBeLessThanOrEqual(2);
+    expect(runtimeErrors).toEqual([]);
   });
 
   test('2. 1440 seferi başlatma, harita canvas çizimi, HUD metrikleri ve bildirim rozeti kontrolü', async ({

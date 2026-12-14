@@ -1571,7 +1571,7 @@ test('E2E UI Flow 8: ConstructionDrawer category switch syncs city list, hides 0
   await foreignProvinceView.unmount();
 });
 
-test('E2E UI Flow 9: TitleMenuModal (i) v1.9.7 button opens updated VersionAndRoadmapModal changelog and roadmap', async () => {
+test('E2E UI Flow 9: TitleMenuModal (i) v1.10.6 button opens updated VersionAndRoadmapModal changelog and roadmap', async () => {
   ensureHappyDomInstalled();
   const { useGameStore } = await import('../store/useGameStore');
   const { TitleMenuModal } = await import('../components/TitleMenuModal');
@@ -1582,7 +1582,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.9.7 button opens updated VersionAndRo
     '../engine/core/terrainAndRulerHelpers'
   );
 
-  assert.equal(APP_VERSION, '1.10.5');
+  assert.equal(APP_VERSION, '1.10.6');
   assert.equal(APP_CREATOR, 'Kadir');
   assert.ok(
     getNationRulerName('792', 'WW2_1934').includes('Atatürk'),
@@ -1628,6 +1628,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.9.7 button opens updated VersionAndRo
     '[data-testid="version-roadmap-modal"]'
   );
   assert.ok(modal, 'VersionAndRoadmapModal must open on (i) click');
+  assert.ok(modal.textContent?.includes('Yenilenen Teknoloji Ağacı ve Mobil Kontroller'));
   assert.ok(modal.textContent?.includes('1.9.2'), 'historical changelog versions must remain available');
   assert.ok(
     modal.className.includes('max-h-[calc(100dvh-1rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))]'),
@@ -2324,6 +2325,21 @@ test('E2E UI Flow 12: FullScreenTechTreeModal renders all 12 eras (96 techs), SV
     '[data-testid="fullscreen-tech-svg-connectors"] path'
   );
   assert.ok(svgPaths.length >= 80, 'SVG Bezier prerequisite curves must connect nodes');
+  const directedPaths = Array.from(svgPaths).filter((path) =>
+    path.hasAttribute('marker-end')
+  );
+  const statusLegend = view.container.querySelector(
+    '[data-testid="tech-tree-status-legend"]'
+  );
+  assert.ok(statusLegend, 'Technology status legend must be visible');
+  assert.match(statusLegend.textContent || '', /Araştırıldı.*Araştırılabilir.*Araştırılıyor.*Kilitli/);
+  assert.ok(
+    directedPaths.length >= 80 &&
+      directedPaths.every((path) =>
+        (path.getAttribute('marker-end') || '').includes('tech-tree-arrow-')
+      ),
+    'Prerequisite connectors must show the direction toward their dependent technology'
+  );
 
   // Click locked Tier 4 tech mil_4
   const mil4Node = view.container.querySelector(
@@ -3994,5 +4010,3 @@ test('E2E UI Flow 24: ProvinceDrawer, EconomyEnergyCard, and GovernmentTechDrawe
   assert.ok(techFlow.textContent?.includes('Akademi & Bütçe'));
   await techView.unmount();
 });
-
-

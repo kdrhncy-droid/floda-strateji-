@@ -30,6 +30,14 @@ export default defineConfig({
       },
     },
     {
+      name: 'pixel-7-landscape',
+      use: {
+        ...devices['Pixel 7 landscape'],
+        ...(process.env.CHROMIUM_EXECUTABLE_PATH ? { browserName: 'chromium' as const } : {}),
+        viewport: { width: 915, height: 412 },
+      },
+    },
+    {
       name: 'iphone-15-pro-portrait',
       use: {
         ...devices['iPhone 15 Pro'],

@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.10.5';
+export const APP_VERSION = '1.10.6';
 export const APP_BUILD_DATE = '14 Aralık 2026';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
@@ -20,10 +20,21 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.10.6',
+    title: 'Yenilenen Teknoloji Ağacı ve Mobil Kontroller',
+    dateLabel: '14 Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Teknoloji Ağacı Görünümü: Çağ başlıkları dikey kaydırmada, teknoloji dalı etiketleri yatay kaydırmada sabit kalır; ön koşul bağlantıları yön okları ve araştırma durumuna göre renklerle daha kolay izlenir.',
+      'iPhone ve Android Yatay Kullanımı: Teknoloji ağacı kendi içinde yatay ve dikey kaydırılır; modal ekran sınırlarını korur, iOS güvenli alanlarına uyar ve temel kontroller daha rahat dokunulabilir boyuta getirildi.',
+      'Mevcut teknoloji ağacı menüleri, araştırma düğmeleri ve oyun akışları korunurken yeni yerleşim ve durum renkleri için UI regresyon kontrolleri eklendi.',
+    ],
+  },
+  {
     version: '1.10.5',
     title: 'Yoğun Konsey Rozetleri ve Doğrudan Bayrak Kısayolu',
     dateLabel: '14 Aralık 2026',
-    isCurrent: true,
+    isCurrent: false,
     highlights: [
       'Konsey Stat Rozetleri: Dünya sıralaması, agresif genişleme, krediler/borçlar, savaş yorgunluğu, açılan miraslar, teknoloji puanı, ulusal odak ilerlemesi ve insan gücü kompakt konsey rozetlerinde gösterilir.',
       'Doğrudan Konsey Kısayolu: Modern HUD üzerindeki ülke bayrağına dokunmak artık doğrudan Konsey ekranını açar; yoğun stat şeridi arka panelsiz, küçük ekranlara uyumlu görünür.',
