@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.10.3';
+export const APP_VERSION = '1.10.4';
 export const APP_BUILD_DATE = '14 Aralık 2026';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
@@ -20,11 +20,13 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
-    version: '1.10.3',
-    title: 'Duraklatılmış Ordu Emirleri ve Genişletilmiş Salgın Arşivi',
+    version: '1.10.4',
+    title: 'Bağlantılı Teknoloji Ağacı ve Dengeli Araştırma',
     dateLabel: '14 Aralık 2026',
     isCurrent: true,
     highlights: [
+      'Bağlantılı Teknoloji Ağacı: Askerî teknolojiler artık ekonomi, idare ve bilim dallarındaki anlamlı önkoşullarla kesişir; yalnızca tek bir askerî dalı araştırarak aşırı güçlenme engellenir.',
+      'Çoklu Önkoşul Görselleştirmesi: Teknoloji modalı tüm bağlantıları çizer, kilit nedenlerini açıklar; oyuncu ve YZ araştırma seçimleri aynı önkoşul doğrulamasını kullanır.',
       'Duraklatılmış Ordu Emirleri: Oyun duraklatılmışken orduya hedef eyalet seçmek artık zamanı otomatik başlatmaz; zaman yalnızca oyuncu hız düğmesinden başlatılır.',
       'Genişletilmiş Salgın Arşivi: Kolera, verem, sıtma, dizanteri, çiçek ve kızamık için altı yeni tarihsel salgın şablonu ve türüne özel yatay gazete görselleri eklendi.',
     ],

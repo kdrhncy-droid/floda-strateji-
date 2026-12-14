@@ -26,6 +26,8 @@ import { computeAdvancedBuildingsResearchContrib } from './core/techBuildingsCal
 
 export const TECH_ADVANTAGE_MAX_TIER = 5;
 
+import { getTechPrerequisiteIds, areTechPrerequisitesMet } from './techPrerequisiteUtils';
+export { getTechPrerequisiteIds, areTechPrerequisitesMet } from './techPrerequisiteUtils';
 /** One regular point per tech, plus one at each five-tech milestone.
  * Counts previously unlocked technologies but never grants retroactive rewards on load.
  */
@@ -979,18 +981,22 @@ export function computeTechPrerequisiteChain(
   }
 
   const chain: TechDefinition[] = [];
+  const visiting = new Set<string>();
   const visited = new Set<string>();
-  let curr: TechDefinition | undefined = target;
-  while (curr && !visited.has(curr.id)) {
-    visited.add(curr.id);
-    if (unlockedSet.has(curr.id)) {
-      break;
+  const visit = (tech: TechDefinition): void => {
+    if (visited.has(tech.id) || unlockedSet.has(tech.id)) return;
+    if (visiting.has(tech.id)) return;
+    visiting.add(tech.id);
+    for (const prerequisiteId of getTechPrerequisiteIds(tech)) {
+      const prerequisite = byId.get(prerequisiteId);
+      if (prerequisite) visit(prerequisite);
     }
-    chain.push(curr);
-    curr = curr.prerequisite ? byId.get(curr.prerequisite) : undefined;
-  }
+    visiting.delete(tech.id);
+    visited.add(tech.id);
+    chain.push(tech);
+  };
+  visit(target);
 
-  chain.reverse();
   return chain;
 }
 

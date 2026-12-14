@@ -1,5 +1,6 @@
 import type { TechDefinition } from '../types/game';
 import type { NationEconomyBreakdown } from './simulationEngine';
+import { areTechPrerequisitesMet } from './researchAndAdvantagesEngine';
 import type { NationConstructionCapacity, NationEnergyProfile } from './energyAndConstructionEngine';
 
 type RecommendationBuildItem = { id: string; title: string };
@@ -9,7 +10,7 @@ export function chooseRecommendedTech(
   unlockedTechs: string[],
   economy: NationEconomyBreakdown
 ): TechDefinition | null {
-  const available = techTree.filter((tech) => !unlockedTechs.includes(tech.id) && (!tech.prerequisite || unlockedTechs.includes(tech.prerequisite)));
+  const available = techTree.filter((tech) => !unlockedTechs.includes(tech.id) && areTechPrerequisitesMet(tech, unlockedTechs));
   if (available.length === 0) return null;
   const supplyWarning = economy.nationalSupply?.status === 'WARNING' || economy.nationalSupply?.status === 'CRITICAL';
   const keywords = supplyWarning ? ['lojistik', 'ikmal', 'depo', 'ulaşım', 'yol'] : ['ekonomi', 'ticaret', 'sanayi', 'vergi', 'bilim'];

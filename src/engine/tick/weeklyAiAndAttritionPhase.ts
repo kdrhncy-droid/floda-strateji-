@@ -31,6 +31,7 @@ import {
   getEarlyGameDifficultyMultiplier,
 } from '../campaignDifficulty';
 import { applyAiAdvisorsAndReforms } from '../ai/aiDomesticAndEconomy';
+import { areTechPrerequisitesMet } from '../techPrerequisiteUtils';
 import {
   computeAiManpowerCap,
   computeAiDailyEconomyNet,
@@ -297,7 +298,7 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
       const availableAiTechs = modeTechTree.filter(
         (t) =>
           !aiUnlocked.includes(t.id) &&
-          (!t.prerequisite || aiUnlocked.includes(t.prerequisite)) &&
+          areTechPrerequisitesMet(t, aiUnlocked) &&
           // v1.7.0 Tek-Dal Önlemi: the AI does not rush a single branch far ahead of the others.
           !isTechTooFarAheadForAi({ tech: t, unlockedTechs: aiUnlocked, techTree: modeTechTree })
       );

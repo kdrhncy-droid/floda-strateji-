@@ -1,6 +1,6 @@
 import { TechDefinition } from "../../types/game";
 
-export const TECH_TREE_1440: TechDefinition[] = [
+const BASE_TECH_TREE_1440: TechDefinition[] = [
   // MILITARY MAIN (1440 Historical Era)
   {
     id: 'mil_1',
@@ -1304,4 +1304,16 @@ export const TECH_TREE_1440: TechDefinition[] = [
     effectLabel: 'Araştırma çarpanı +0,18 · +%15 Üretim',
   },
 ];
+
+const LINKED_TECH_PREREQUISITES: Record<string, string[]> = {
+  mil_3: ['eco_2'], mil_6: ['sci_5'], mil_9: ['adm_8'], mil_3b: ['eco_2b'], mil_7b: ['adm_6'],
+  eco_3: ['adm_2'], eco_6: ['sci_5b'], eco_9: ['mil_8b'], eco_3b: ['sci_2b'],
+  adm_3: ['sci_2'], adm_6: ['eco_5'], adm_9: ['mil_8'], adm_3b: ['eco_2b'],
+  sci_3: ['mil_2'], sci_6: ['adm_5'], sci_9: ['eco_8'], sci_3b: ['mil_2b'],
+};
+
+export const TECH_TREE_1440: TechDefinition[] = BASE_TECH_TREE_1440.map((tech) => {
+  const linkedPrerequisites = LINKED_TECH_PREREQUISITES[tech.id];
+  return linkedPrerequisites ? { ...tech, linkedPrerequisites } : tech;
+});
 

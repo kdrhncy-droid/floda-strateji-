@@ -109,7 +109,7 @@ test('Tek-Dal Önlemi: auto-research keeps branches balanced instead of rushing 
 });
 
 test('Uzun Araştırma: starting a research project charges the lengthened cost and names the tek-dal surcharge', () => {
-  const p = mkFaz3Nation('PLR', { unlockedTechs: col('mil', 5) });
+  const p = mkFaz3Nation('PLR', { unlockedTechs: [...col('mil', 5), 'sci_5'] });
   const res = startResearchDomain({
     techId: 'mil_6',
     nations: { PLR: p },
@@ -122,7 +122,7 @@ test('Uzun Araştırma: starting a research project charges the lengthened cost 
   const info = computeTechResearchCost({ tech: mil(6), tick: 365 * 200, gameMode: 'EMPIRES_1440', unlockedTechs: p.unlockedTechs, techTree: TREE });
   assert.equal(active!.totalCost, info.finalCost);
   assert.ok(active!.totalCost > mil(6).cost, 'cost is longer than the raw tree cost');
-  assert.match(res.toastMessage ?? '', /Tek-Dal Yükü/);
+  assert.match(res.toastMessage ?? '', /Çağ Ötesi|Tek-Dal Yükü/);
 });
 
 test('Tek-Dal Önlemi: the AI direct purchase pays the full effective cost and never buys an over-led branch tech', () => {

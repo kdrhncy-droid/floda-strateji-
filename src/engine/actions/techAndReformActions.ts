@@ -22,6 +22,7 @@ import {
   computeTechResearchCost,
   isTechTooFarAheadForAi,
   computeTechPrerequisiteChain,
+  areTechPrerequisitesMet,
   spendTechAdvantagePoint,
   TECH_ADVANTAGES,
 } from '../researchAndAdvantagesEngine';
@@ -204,7 +205,7 @@ export function startResearchDomain(params: {
   if (p.unlockedTechs.includes(techId)) {
     return { toastMessage: `${tech.name} zaten araştırıldı.` };
   }
-  if (tech.prerequisite && !p.unlockedTechs.includes(tech.prerequisite)) {
+  if (!areTechPrerequisitesMet(tech, p.unlockedTechs)) {
     return { toastMessage: 'Önce önceki kademe araştırmayı tamamlamalısınız!' };
   }
   if (p.activeResearch?.techId === techId) {
@@ -402,7 +403,7 @@ export function pickNextAutoResearchTech(
   const allAvailable = tree.filter(
     (tech) =>
       !unlocked.includes(tech.id) &&
-      (!tech.prerequisite || unlocked.includes(tech.prerequisite))
+      areTechPrerequisitesMet(tech, unlocked)
   );
   if (allAvailable.length === 0) return null;
 

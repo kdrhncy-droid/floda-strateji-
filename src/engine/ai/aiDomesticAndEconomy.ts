@@ -56,6 +56,7 @@ import { findArmyRouteAStar } from '../pathfindingEngine';
 import {
   computeTechResearchCost,
   isTechTooFarAheadForAi,
+  areTechPrerequisitesMet,
 } from '../researchAndAdvantagesEngine';
 import { AI_PERSONALITY_META } from '../seasonSupplyAndAiProfile';
 import { computeNationalSupplyCapacity } from '../nationalSupplyEngine';
@@ -133,7 +134,7 @@ export function evaluateAiTechAndModernization(params: {
   const availableTechs = activeTechTree.filter((tech) => {
     if (
       actorNation.unlockedTechs.includes(tech.id) ||
-      (tech.prerequisite && !actorNation.unlockedTechs.includes(tech.prerequisite)) ||
+      !areTechPrerequisitesMet(tech, actorNation.unlockedTechs) ||
       isTechTooFarAheadForAi({ tech, unlockedTechs: actorNation.unlockedTechs, techTree: activeTechTree })
     ) {
       return false;

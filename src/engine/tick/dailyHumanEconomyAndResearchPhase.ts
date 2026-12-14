@@ -18,6 +18,7 @@ import {
   computeTechAdvantageModifiers,
   computeTechResearchCost,
   getTechCompletionAdvantageReward,
+  areTechPrerequisitesMet,
 } from '../researchAndAdvantagesEngine';
 import { computeNationHospitalWarExhaustionFactor } from '../energyAndConstructionEngine';
 import type { TickContext } from './tickContext';
@@ -105,8 +106,7 @@ export function runDailyHumanEconomyAndResearchPhase(ctx: TickContext): void {
           continue;
         }
         if (
-          queuedDef.prerequisite &&
-          !unlockedTechs.includes(queuedDef.prerequisite)
+          !areTechPrerequisitesMet(queuedDef, unlockedTechs)
         ) {
           // Prereq not met -> drop broken/stale queue head and check next
           nextResearchQueue = nextResearchQueue.slice(1);

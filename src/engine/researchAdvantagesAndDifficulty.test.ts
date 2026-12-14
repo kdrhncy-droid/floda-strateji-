@@ -627,7 +627,7 @@ test('computeTechPrerequisiteChain, startResearchRouteDomain, and computeGameTic
   const chain = computeTechPrerequisiteChain('mil_4', TECH_TREE_1440, nation.unlockedTechs);
   assert.deepEqual(
     chain.map((t) => t.id),
-    ['mil_2', 'mil_3', 'mil_4']
+    ['mil_2', 'eco_1', 'eco_2', 'mil_3', 'mil_4']
   );
 
   // 2. Starting automatic route for mil_4 activates mil_2 and queues [mil_3, mil_4]
@@ -640,7 +640,7 @@ test('computeTechPrerequisiteChain, startResearchRouteDomain, and computeGameTic
   });
   const routedNation = routePatch.nations!.PLAYER;
   assert.equal(routedNation.activeResearch?.techId, 'mil_2');
-  assert.deepEqual(routedNation.researchQueue, ['mil_3', 'mil_4']);
+  assert.deepEqual(routedNation.researchQueue, ['eco_1', 'eco_2', 'mil_3', 'mil_4']);
 
   // 3. Completing mil_2 on a daily tick automatically pops mil_3 into activeResearch and leaves [mil_4] in queue
   const nearDoneNation: Nation = {
@@ -672,8 +672,8 @@ test('computeTechPrerequisiteChain, startResearchRouteDomain, and computeGameTic
   });
   const afterTickPlayer = tickOut.nations.PLAYER;
   assert.ok(afterTickPlayer.unlockedTechs.includes('mil_2'), 'mil_2 must unlock on completion');
-  assert.equal(afterTickPlayer.activeResearch?.techId, 'mil_3', 'mil_3 must auto-start from researchQueue');
-  assert.deepEqual(afterTickPlayer.researchQueue, ['mil_4'], 'mil_4 must remain queued');
+  assert.equal(afterTickPlayer.activeResearch?.techId, 'eco_1', 'eco_1 must auto-start from researchQueue');
+  assert.deepEqual(afterTickPlayer.researchQueue, ['eco_2', 'mil_3', 'mil_4'], 'remaining prerequisite route must stay queued');
 
   // 4. Clearing queue empties researchQueue while keeping activeResearch alive
   const clearedPatch = clearResearchQueueDomain({
@@ -681,7 +681,7 @@ test('computeTechPrerequisiteChain, startResearchRouteDomain, and computeGameTic
     playerNationId: 'PLAYER',
   });
   assert.deepEqual(clearedPatch.nations!.PLAYER.researchQueue, []);
-  assert.equal(clearedPatch.nations!.PLAYER.activeResearch?.techId, 'mil_3');
+  assert.equal(clearedPatch.nations!.PLAYER.activeResearch?.techId, 'eco_1');
 });
 
 

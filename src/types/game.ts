@@ -336,6 +336,7 @@ export interface TechDefinition {
   artKey?: TechArtKey;
   cost: number;
   prerequisite?: string;
+  linkedPrerequisites?: string[];
   description: string;
   effectLabel: string;
 }

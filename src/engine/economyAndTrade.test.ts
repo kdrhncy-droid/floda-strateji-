@@ -1931,14 +1931,34 @@ test('both 1440 and 2026 tech trees expose 96 illustrated branching technologies
       assert.ok(tech.artKey && tech.artKey.length > 0, `${label} ${tech.id} missing artKey`);
       assert.ok(tech.description && tech.description.length > 10, `${label} ${tech.id} missing description`);
       assert.ok(tech.effectLabel && tech.effectLabel.length > 3, `${label} ${tech.id} missing effectLabel`);
-      if (tech.prerequisite) {
+      const prerequisiteIds = [
+        ...(tech.prerequisite ? [tech.prerequisite] : []),
+        ...(tech.linkedPrerequisites ?? []),
+      ];
+      for (const prerequisiteId of prerequisiteIds) {
         assert.ok(
-          ids.has(tech.prerequisite),
-          `${label} ${tech.id} prerequisite ${tech.prerequisite} must exist in tree`
+          ids.has(prerequisiteId),
+          `${label} ${tech.id} prerequisite ${prerequisiteId} must exist in tree`
         );
       }
     }
   }
+});
+
+test('linked technology prerequisites prevent military-only rushing and preserve full prerequisite chains', async () => {
+  const { areTechPrerequisitesMet } = await import('./techPrerequisiteUtils');
+  const { computeTechPrerequisiteChain } = await import('./researchAndAdvantagesEngine');
+  const militaryThree = TECH_TREE.find((tech) => tech.id === 'mil_3');
+  assert.ok(militaryThree?.linkedPrerequisites?.includes('eco_2'));
+  assert.equal(areTechPrerequisitesMet(militaryThree!, ['mil_1', 'mil_2']), false);
+  assert.equal(areTechPrerequisitesMet(militaryThree!, ['mil_1', 'mil_2', 'eco_2']), true);
+
+  const chain = computeTechPrerequisiteChain('mil_3', TECH_TREE, []);
+  const chainIds = new Set(chain.map((tech) => tech.id));
+  assert.ok(chainIds.has('mil_1'));
+  assert.ok(chainIds.has('mil_2'));
+  assert.ok(chainIds.has('eco_1'));
+  assert.ok(chainIds.has('eco_2'));
 });
 
 test('new specialist technologies deliver real measurable effects across economy, naval, combat, supply, construction, and daily ticks', async () => {

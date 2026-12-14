@@ -23,6 +23,8 @@ import {
   computeTechResearchCost,
   estimateResearchCompletion,
   estimateTechRouteSummary,
+  getTechPrerequisiteIds,
+  areTechPrerequisitesMet,
 } from '../../engine/researchAndAdvantagesEngine';
 import { getTechCardArtwork } from '../drawers/techCardArtworkCatalog';
 import {
@@ -222,7 +224,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
     const firstAvailable = activeTechTree.find(
       (t) =>
         !unlockedTechs.includes(t.id) &&
-        (!t.prerequisite || unlockedTechs.includes(t.prerequisite))
+        areTechPrerequisitesMet(t, unlockedTechs)
     );
     return firstAvailable ?? activeTechTree[0] ?? null;
   }, [selectedTechId, activeTech, activeTechTree, unlockedTechs]);
@@ -372,46 +374,40 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
     const previewSet = new Set<string>(previewChain.map((t) => t.id));
 
     for (const geo of nodeMap.values()) {
-      const prereqId = geo.tech.prerequisite;
-      if (!prereqId) continue;
-      const fromGeo = nodeMap.get(prereqId);
-      if (!fromGeo) continue;
+      const prereqIds = getTechPrerequisiteIds(geo.tech);
+      for (const prereqId of prereqIds) {
+        const fromGeo = nodeMap.get(prereqId);
+        if (!fromGeo) continue;
 
-      const x1 = fromGeo.x + fromGeo.w;
-      const y1 = fromGeo.y + fromGeo.h / 2;
-      const x2 = geo.x;
-      const y2 = geo.y + geo.h / 2;
-      const dx = Math.max(24, x2 - x1);
-      const cx1 = x1 + dx * 0.48;
-      const cx2 = x2 - dx * 0.48;
-      const pathD = `M ${x1} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${x2} ${y2}`;
+        const x1 = fromGeo.x + fromGeo.w;
+        const y1 = fromGeo.y + fromGeo.h / 2;
+        const x2 = geo.x;
+        const y2 = geo.y + geo.h / 2;
+        const dx = Math.max(24, x2 - x1);
+        const cx1 = x1 + dx * 0.48;
+        const cx2 = x2 - dx * 0.48;
+        const pathD = `M ${x1} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${x2} ${y2}`;
 
-      let status: 'PREVIEW' | 'QUEUED' | 'UNLOCKED' | 'AVAILABLE' | 'LOCKED' =
-        'LOCKED';
-      if (
-        previewChain.length > 1 &&
-        previewSet.has(geo.tech.id) &&
-        (previewSet.has(fromGeo.tech.id) || unlockedSet.has(fromGeo.tech.id))
-      ) {
-        status = 'PREVIEW';
-      } else if (
-        activeSet.has(geo.tech.id) &&
-        (activeSet.has(fromGeo.tech.id) || unlockedSet.has(fromGeo.tech.id))
-      ) {
-        status = 'QUEUED';
-      } else if (unlockedSet.has(geo.tech.id) && unlockedSet.has(fromGeo.tech.id)) {
-        status = 'UNLOCKED';
-      } else if (unlockedSet.has(fromGeo.tech.id)) {
-        status = 'AVAILABLE';
+        let status: 'PREVIEW' | 'QUEUED' | 'UNLOCKED' | 'AVAILABLE' | 'LOCKED' = 'LOCKED';
+        const allPrereqsMet = areTechPrerequisitesMet(geo.tech, unlockedTechs);
+        if (previewChain.length > 1 && previewSet.has(geo.tech.id) && (previewSet.has(fromGeo.tech.id) || unlockedSet.has(fromGeo.tech.id))) {
+          status = 'PREVIEW';
+        } else if (activeSet.has(geo.tech.id) && (activeSet.has(fromGeo.tech.id) || unlockedSet.has(fromGeo.tech.id))) {
+          status = 'QUEUED';
+        } else if (unlockedSet.has(geo.tech.id) && unlockedSet.has(fromGeo.tech.id)) {
+          status = 'UNLOCKED';
+        } else if (allPrereqsMet && unlockedSet.has(fromGeo.tech.id)) {
+          status = 'AVAILABLE';
+        }
+
+        connectors.push({
+          id: `${fromGeo.tech.id}__${geo.tech.id}`,
+          from: fromGeo,
+          to: geo,
+          pathD,
+          status,
+        });
       }
-
-      connectors.push({
-        id: `${fromGeo.tech.id}__${geo.tech.id}`,
-        from: fromGeo,
-        to: geo,
-        pathD,
-        status,
-      });
     }
 
     return {
@@ -472,8 +468,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
     const isUnlocked = unlockedTechs.includes(inspectedTech.id);
     const isActive = activeProj?.techId === inspectedTech.id;
     const prereqMet =
-      !inspectedTech.prerequisite ||
-      unlockedTechs.includes(inspectedTech.prerequisite);
+      areTechPrerequisitesMet(inspectedTech, unlockedTechs);
     const aot = computeTechResearchCost({
       tech: inspectedTech,
       tick,
@@ -499,9 +494,9 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
     const branchCfg =
       BRANCH_CONFIGS.find((b) => b.id === inspectedTech.branch) ??
       BRANCH_CONFIGS[0];
-    const prereqDef = inspectedTech.prerequisite
-      ? activeTechTree.find((t) => t.id === inspectedTech.prerequisite) ?? null
-      : null;
+    const prereqDefs = getTechPrerequisiteIds(inspectedTech)
+      .map((id) => activeTechTree.find((t) => t.id === id))
+      .filter((tech): tech is TechDefinition => Boolean(tech));
     return {
       isUnlocked,
       isActive,
@@ -513,7 +508,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
       pct,
       est,
       branchCfg,
-      prereqDef,
+      prereqDefs,
       inQueuePos: queuePositionById.get(inspectedTech.id) ?? null,
     };
   })();
@@ -923,7 +918,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                 previewChain.length > 1 && previewStep !== null;
 
               const prereqMet =
-                !tech.prerequisite || unlockedTechs.includes(tech.prerequisite);
+                areTechPrerequisitesMet(tech, unlockedTechs);
               const aot = computeTechResearchCost({
                 tech,
                 tick,
@@ -1246,15 +1241,22 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                   <strong>Rota ({previewChain.length}):</strong>{' '}
                   {previewChain.map((t) => t.shortTitle ?? t.name).join(' → ')}
                 </div>
-              ) : inspectedMeta.prereqDef ? (
+              ) : inspectedMeta.prereqDefs.length > 0 ? (
                 <div
-                  className={`text-[10px] font-semibold truncate ${
+                  className={`text-[10px] font-semibold leading-snug ${
                     inspectedMeta.prereqMet ? 'text-[#e0b86e]' : 'text-rose-300'
                   }`}
                 >
-                  Ön Koşul:{' '}
-                  {inspectedMeta.prereqDef.shortTitle ??
-                    inspectedMeta.prereqDef.name}
+                  <div>
+                    {inspectedMeta.prereqMet
+                      ? 'Ön koşullar tamamlandı:'
+                      : 'Önce şu teknolojiler araştırılmalı:'}
+                  </div>
+                  <div className="mt-0.5 text-[#d8c8aa] font-normal">
+                    {inspectedMeta.prereqDefs
+                      .map((tech) => tech.shortTitle ?? tech.name)
+                      .join(' · ')}
+                  </div>
                 </div>
               ) : (
                 <p className="text-[10px] text-[#b8a990] leading-snug">
