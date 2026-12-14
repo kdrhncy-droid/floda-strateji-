@@ -9,7 +9,9 @@
 - `public/assets/aistudio/`: 13 ham görsel, yaklaşık 34 MB
 - `public/assets/aistudio/` içindeki 13 dosyanın dosya adı kaynak kod, test ve public referanslarında bulunmadı.
 - Bu nedenle bu klasörün runtime asset olmadığı kabul edildi ve ilk temizlikte repodan çıkarıldı.
-- `public/assets/audio/` içindeki müzik ve SFX dosyaları kullanılabilirlik ve lisans bilgisi tamamlanmadan silinmedi.
+- `public/assets/audio/` auditinde 6 eski ve referanssız SFX dosyası belirlendi ve repodan çıkarıldı.
+- Aktif ses manifestindeki 18 SFX ve 6 müzik parçası korundu.
+- `public/assets/audio/music/SOURCES.md` Plevne ve Mebusan marşlarının kaynaklarını belgeler; Wesnoth parçaları için lisans/kaynak doğrulaması hâlâ ayrı bir görevdir.
 - `src/assets/images/` ve harita verileri dinamik resolver/canvas akışları nedeniyle bu aşamada silinmedi.
 
 ## Temizlik politikası
@@ -24,7 +26,7 @@ Bir asset silinmeden önce şu kontroller uygulanır:
 
 ## Sonraki audit adayları
 
-- `public/assets/audio/`: kullanım manifesti, lisans ve duplicate SFX kontrolü.
+- `public/assets/audio/`: Wesnoth müziklerinin lisans doğrulaması ve aktif ses manifestinin tek dosyada toplanması.
 - `src/assets/images/`: aktif resolver ve senaryo bazlı kullanım haritası.
 - `src/data/json/refinedWorldGeometry.json`: sıkıştırma/lazy loading değerlendirmesi.
 - Büyük runtime görselleri: WebP/AVIF dönüşümünün kalite ve mobil performans karşılaştırması.
