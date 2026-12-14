@@ -404,19 +404,13 @@ export function resolveWarParticipants(
     }
   });
 
-  // A peace truce also prevents re-entry through an ally's new war.
-  if (tick !== undefined) {
-    for (const id of attackers) {
-      if (id !== attackerId && getOrCreateRelation(relations, id, defenderId).truceUntilTick > tick) {
-        attackers.delete(id);
-      }
-    }
-    for (const id of defenders) {
-      if (id !== defenderId && Array.from(attackers).some(a => getOrCreateRelation(relations, a, id).truceUntilTick > tick)) {
-        defenders.delete(id);
-      }
-    }
-  }
+  // Once a side's alliance pact calls it into a newly declared war, a bilateral
+  // truce with the opposing coalition is broken by the war rather than silently
+  // removing the ally from the participant list. War declaration callers clear
+  // those opposing truces and non-aggression pacts together with the other
+  // incompatible treaties. Direct declarations against an active truce remain
+  // blocked by the declaration action itself; this only resolves coalition entry.
+  void tick;
   return {
     attackers: Array.from(attackers),
     defenders: Array.from(defenders),

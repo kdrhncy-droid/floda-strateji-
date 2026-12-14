@@ -1571,7 +1571,7 @@ test('E2E UI Flow 8: ConstructionDrawer category switch syncs city list, hides 0
   await foreignProvinceView.unmount();
 });
 
-test('E2E UI Flow 9: TitleMenuModal (i) v1.10.9 button opens updated VersionAndRoadmapModal changelog and roadmap', async () => {
+test('E2E UI Flow 9: TitleMenuModal (i) v1.11.0 button opens updated VersionAndRoadmapModal changelog and roadmap', async () => {
   ensureHappyDomInstalled();
   const { useGameStore } = await import('../store/useGameStore');
   const { TitleMenuModal } = await import('../components/TitleMenuModal');
@@ -1582,7 +1582,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.10.9 button opens updated VersionAndR
     '../engine/core/terrainAndRulerHelpers'
   );
 
-  assert.equal(APP_VERSION, '1.10.9');
+  assert.equal(APP_VERSION, '1.11.0');
   assert.equal(APP_CREATOR, 'Kadir');
   assert.ok(
     getNationRulerName('792', 'WW2_1934').includes('Atatürk'),
@@ -2244,11 +2244,11 @@ test('E2E UI Flow 11 (v1.5.0): AoH3 1-click country flag shortcuts open NationDi
   await modalView.unmount();
 });
 
-test('E2E UI Flow 12: FullScreenTechTreeModal renders all 12 eras (96 techs), SVG prerequisite curves, and launches automatic prerequisite routes', async () => {
+test('E2E UI Flow 12: landscape technology canvas renders illustrated prerequisite graph, repeatable capstone, and routes', async () => {
   ensureHappyDomInstalled();
   const originalViewport = { width: window.innerWidth, height: window.innerHeight };
-  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
-  Object.defineProperty(window, 'innerHeight', { configurable: true, value: 844 });
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 844 });
+  Object.defineProperty(window, 'innerHeight', { configurable: true, value: 390 });
   const { useGameStore } = await import('../store/useGameStore');
   const { FullScreenTechTreeModal } = await import(
     '../components/modals/FullScreenTechTreeModal'
@@ -2303,67 +2303,32 @@ test('E2E UI Flow 12: FullScreenTechTreeModal renders all 12 eras (96 techs), SV
     })
   );
 
-  // Verify phone-friendly dimensions, persistent HUD rails, and removed strips.
+  // The reference-inspired tree is landscape-only and uses spacious, image-strip cards.
   const mobileNode = view.container.querySelector(
     '[data-testid="fs-tech-node-mil_4"]'
   ) as HTMLButtonElement | null;
   assert.ok(mobileNode);
-  assert.equal(mobileNode.style.width, '124px');
-  assert.equal(mobileNode.style.height, '48px');
+  assert.equal(mobileNode.style.width, '202px');
+  assert.equal(mobileNode.style.height, '82px');
   assert.ok(mobileNode.className.includes('bg-[#242424]'));
+  assert.equal(mobileNode.querySelectorAll('img').length, 4);
   assert.equal(view.container.querySelector('[data-testid="tech-recommended-action"]'), null);
   assert.equal(view.container.querySelector('[data-testid="tech-tree-status-legend"]'), null);
-  const pinnedEraRail = view.container.querySelector(
-    '[data-testid="fullscreen-era-header-rail"]'
-  ) as HTMLElement | null;
-  assert.equal(pinnedEraRail?.style.position, 'sticky');
-  assert.equal(pinnedEraRail?.style.top, '0px');
-  const pinnedCorner = view.container.querySelector(
-    '[data-testid="fullscreen-tech-tree-corner"]'
-  ) as HTMLElement | null;
-  assert.equal(pinnedCorner?.style.position, 'sticky');
-  assert.equal(pinnedCorner?.style.left, '20px');
+  assert.equal(view.container.querySelector('[data-testid="fullscreen-era-header-rail"]'), null);
+  assert.equal(view.container.querySelector('[data-testid="tech-tree-branch-rail"]'), null);
   assert.equal(view.container.querySelector('[data-testid="fullscreen-tech-popover"]'), null);
-  const pinnedBranchRail = view.container.querySelector(
-    '[data-testid="tech-tree-branch-rail"]'
-  ) as HTMLElement | null;
-  assert.equal(pinnedBranchRail?.style.position, 'sticky');
-  assert.equal(pinnedBranchRail?.style.left, '0px');
+  assert.ok(view.container.querySelector('[data-testid="fs-tech-node-research_endless"]'));
 
-  // Verify all 12 era columns and 96 tech nodes render without duplicate era-jump bars or branch filter clutter
-  for (let tier = 1; tier <= 12; tier++) {
-    assert.ok(
-      view.container.querySelector(`[data-testid="fullscreen-era-col-${tier}"]`),
-      `Era column ${tier} must render`
-    );
-    assert.equal(
-      view.container.querySelector(`[data-testid="era-jump-btn-${tier}"]`),
-      null,
-      `Duplicate era quick-jump pill ${tier} must be removed`
-    );
-  }
-  assert.ok(
-    !Array.from(view.container.querySelectorAll('button')).some((b) =>
-      (b.textContent || '').includes('Tümü (96)')
-    ),
-    'Top branch filter row must be removed from FullScreenTechTreeModal'
-  );
   const nodes = view.container.querySelectorAll('[data-testid^="fs-tech-node-"]');
-  assert.equal(nodes.length, 96, 'All 96 technologies across 12 eras must render');
+  assert.equal(nodes.length, 97, '96 permanent technologies and one repeatable capstone must render');
 
   const svgPaths = view.container.querySelectorAll(
     '[data-testid="fullscreen-tech-svg-connectors"] path'
   );
-  assert.ok(svgPaths.length >= 80, 'SVG Bezier prerequisite curves must connect nodes');
-  const directedPaths = Array.from(svgPaths).filter((path) =>
-    path.hasAttribute('marker-end')
-  );
+  assert.ok(svgPaths.length >= 80, 'Thin SVG prerequisite curves must connect the graph');
   assert.ok(
-    directedPaths.length >= 80 &&
-      directedPaths.every((path) =>
-        (path.getAttribute('marker-end') || '').includes('tech-tree-arrow-')
-      ),
-    'Prerequisite connectors must show the direction toward their dependent technology'
+    Array.from(svgPaths).every((path) => (path.getAttribute('d') || '').includes(' C ')),
+    'Prerequisite connectors should use spacious curved paths without arrowheads'
   );
 
   // Click locked Tier 4 tech mil_4
@@ -2426,6 +2391,30 @@ test('E2E UI Flow 12: FullScreenTechTreeModal renders all 12 eras (96 techs), SV
   assert.doesNotMatch(activeCta.textContent || '', /Araştırılıyor\s*\(/);
   assert.match(activeCta.textContent || '', /Duraklat/);
   await viewWithActive.unmount();
+
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+  Object.defineProperty(window, 'innerHeight', { configurable: true, value: 844 });
+  const portraitView = await mountComponent(
+    React.createElement(FullScreenTechTreeModal, {
+      isOpen: true,
+      playerNation: updated,
+      playerEconomy: playerEcon,
+      gameMode: 'EMPIRES_1440',
+      tick: s.tick,
+      onClose: () => {},
+      onStartResearch: s.startResearch,
+      onStartResearchRoute: s.startResearchRoute,
+      onClearResearchQueue: s.clearResearchQueue,
+      onCancelResearch: s.cancelResearch,
+      onToggleAutoResearch: s.toggleAutoResearch,
+      onUpdateBudget: s.updateBudget,
+      onOpenAdvantages: () => {},
+    })
+  );
+  assert.ok(portraitView.container.querySelector('[data-testid="fullscreen-tech-tree-portrait-gate"]'));
+  assert.equal(portraitView.container.querySelectorAll('[data-testid^="fs-tech-node-"]').length, 0);
+  await portraitView.unmount();
+
   Object.defineProperty(window, 'innerWidth', {
     configurable: true,
     value: originalViewport.width,

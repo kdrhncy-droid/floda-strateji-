@@ -179,7 +179,8 @@ test('WW2_1934 scenario builds authentic 1 Jan 1934 world borders, leaders, colo
 
 test('WW2_1934 tech tree, army tiers, reforms, generals, crises, and flags are strictly period-authentic', () => {
   const tree1934 = getTechTreeForMode('WW2_1934');
-  assert.equal(tree1934.length, 96);
+  assert.equal(tree1934.length, 97);
+  assert.equal(tree1934.filter((tech) => !tech.repeatable).length, 96);
   for (const tech of tree1934) {
     assert.ok(
       !/SİHA|Kuantum|Yapay Zekâ|2nm|Endüstri 5\.0|Fintech/i.test(

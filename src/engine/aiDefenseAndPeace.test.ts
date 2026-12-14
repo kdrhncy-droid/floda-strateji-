@@ -41,6 +41,26 @@ test('AI uses a reachable relief army instead of attacking, without duplicating 
   assert.equal(again?.newMovements.filter(m => m.ownerId === 'AI').length ?? 0, 0, 'incoming relief prevents repeated dispatch');
 });
 
+test('AI reserves the strategic destination of a multi-hop march instead of issuing duplicate attacks', () => {
+  const territories = {
+    CAP: p('CAP', 'AI', 0, ['FRONT'], { isCapital: true }),
+    FRONT: p('FRONT', 'AI', 15000, ['CAP', 'ENM']),
+    ENM: p('ENM', 'P', 0, ['FRONT'], { isCapital: true }),
+  };
+  const inbound = {
+    id: 'ai_march_toward_istanbul', ownerId: 'AI', fromTerritoryId: 'CAP',
+    toTerritoryId: 'FRONT', finalDestinationId: 'ENM', routeQueue: ['ENM'],
+    troops: 5000, units: { infantry: 5000, armor: 0, airDrone: 0 }, progress: 40, isAttack: false,
+  };
+  const result = evaluateWartimeAiOperations({
+    nextTick: 11, playerNationId: 'P', nations, territories, relations: {}, wars: [war],
+    movements: [inbound], aiAggressiveness: 'AGGRESSIVE',
+  });
+  assert.equal(result?.newMovements.some(m => m.ownerId === 'AI' &&
+    (m.toTerritoryId === 'ENM' || m.finalDestinationId === 'ENM')), false,
+  'do not send a second force to a distant enemy objective already being approached');
+});
+
 test('AI does not send a tiny suicide force and never consumes special stacks', () => {
   const territories = setup();
   territories.NEAR = p('NEAR', 'AI', 800, ['HOME', 'ENM']);

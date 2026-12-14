@@ -551,7 +551,7 @@ export interface TechResearchCostInfo extends AheadOfTimePenaltyInfo {
  * Uzun Araştırma lengthening × ahead-of-time era penalty × tek-dal (single-branch) surcharge.
  */
 export function computeTechResearchCost(params: {
-  tech: Pick<TechDefinition, 'branch' | 'tier' | 'cost'>;
+  tech: Pick<TechDefinition, 'branch' | 'tier' | 'cost' | 'repeatable'>;
   tick: number;
   gameMode: GameModeId;
   unlockedTechs: ReadonlyArray<string>;
@@ -561,9 +561,13 @@ export function computeTechResearchCost(params: {
   const lengthenedBaseCost = Math.round(tech.cost * TECH_RESEARCH_LENGTHEN_MULT);
   const aot = calculateAheadOfTimePenalty({ tech: { tier: tech.tier, cost: lengthenedBaseCost }, tick, gameMode });
   const branch = computeSingleBranchSurcharge({ tech, unlockedTechs, techTree });
-  const finalCost = Math.round(lengthenedBaseCost * aot.costMultiplier * branch.multiplier);
+  const eraCostMultiplier = tech.repeatable ? 1 : aot.costMultiplier;
+  const finalCost = Math.round(lengthenedBaseCost * eraCostMultiplier * branch.multiplier);
   return {
     ...aot,
+    ...(tech.repeatable
+      ? { yearsAhead: 0, penaltyPct: 0, costMultiplier: 1 }
+      : {}),
     baseCost: tech.cost,
     lengthenedBaseCost,
     lengthenPct: Math.round((TECH_RESEARCH_LENGTHEN_MULT - 1) * 100),

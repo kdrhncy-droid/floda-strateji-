@@ -337,6 +337,8 @@ export interface TechDefinition {
   cost: number;
   prerequisite?: string;
   linkedPrerequisites?: string[];
+  /** Repeatable capstone research; completion grants points without adding a duplicate unlock. */
+  repeatable?: boolean;
   description: string;
   effectLabel: string;
 }

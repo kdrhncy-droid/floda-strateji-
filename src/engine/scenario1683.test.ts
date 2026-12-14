@@ -237,7 +237,8 @@ test('EMPIRES_1683 flags, techs, penalties, commanders, crises, rulers, and AI l
   assert.deepEqual(fallbackHits, [], `Fallback flags in 1683: ${fallbackHits.join(', ')}`);
 
   const techs1683 = getTechTreeForMode('EMPIRES_1683');
-  assert.equal(techs1683.length, 96);
+  assert.equal(techs1683.length, 97);
+  assert.equal(techs1683.filter((tech) => !tech.repeatable).length, 96);
 
   const penT1 = calculateAheadOfTimePenalty({
     tech: { tier: 1, cost: 100 },

@@ -5,14 +5,17 @@ import {
   calculateAheadOfTimePenalty,
   calculateNationResearchProfile,
   computeTechAdvantageModifiers,
+  computeTechResearchCost,
   computeTechPrerequisiteChain,
   spendTechAdvantagePoint,
 } from './researchAndAdvantagesEngine';
 import {
   clearResearchQueueDomain,
+  pickNextAutoResearchTech,
   startResearchRouteDomain,
 } from './actions/techAndReformActions';
 import { TECH_TREE_1440 } from '../data/tech/techTree1440Data';
+import { getTechTreeForMode } from '../data/world2026Data';
 import { applyCampaignDifficultyToWorld } from './campaignDifficulty';
 import { calculateNationEconomy } from './simulationEngine';
 import { computeGameTick } from './tickEngine';
@@ -329,6 +332,94 @@ test('completing technology grants +1 techAdvantagePoints to player and AI, and 
   assert.equal(mercSpend.spentIds[1], 'CONSTRUCTION_EFFICIENCY');
   assert.equal(mercSpend.nation.techAdvantagePoints, 0);
   assert.equal(mercSpend.nation.techAdvantages?.TAX_PRODUCTION, 1);
+});
+
+test('endless research is the final repeatable capstone and awards advantage points without counting as a permanent unlock', () => {
+  const modes = [
+    'EMPIRES_1440', 'EMPIRES_1512', 'EMPIRES_1683',
+    'SICK_MAN_1876', 'WW2_1934', 'STANDARD_2026',
+  ] as const;
+  for (const mode of modes) {
+    const tree = getTechTreeForMode(mode);
+    const permanentTechs = tree.filter((tech) => !tech.repeatable);
+    const capstones = tree.filter((tech) => tech.repeatable);
+    assert.equal(permanentTechs.length, 96, `${mode} should keep its 96 permanent technologies`);
+    assert.equal(capstones.length, 1, `${mode} should have exactly one endless research`);
+    const capstone = capstones[0];
+    const finalTier = Math.max(...permanentTechs.map((tech) => tech.tier));
+    const finalTierIds = permanentTechs
+      .filter((tech) => tech.tier === finalTier)
+      .map((tech) => tech.id);
+    assert.equal(capstone.id, 'research_endless');
+    assert.equal(capstone.tier, finalTier + 1);
+    assert.deepEqual(
+      [capstone.prerequisite, ...(capstone.linkedPrerequisites ?? [])].sort(),
+      finalTierIds.sort(),
+      `${mode} capstone must wait for every branch's last-tier technology`
+    );
+  }
+
+  const capstone = getTechTreeForMode('EMPIRES_1440').find((tech) => tech.repeatable)!;
+  const permanentTechIds = TECH_TREE_1440.map((tech) => tech.id);
+  assert.equal(permanentTechIds.length, 96);
+  assert.equal(
+    pickNextAutoResearchTech(
+      { unlockedTechs: permanentTechIds, researchProgressByTech: {} },
+      'EMPIRES_1440'
+    )?.id,
+    capstone.id,
+    'Once all permanent technology is unlocked, auto-research should select the repeatable capstone'
+  );
+  const capstoneCost = computeTechResearchCost({
+    tech: capstone,
+    tick: 0,
+    gameMode: 'EMPIRES_1440',
+    unlockedTechs: permanentTechIds,
+    techTree: getTechTreeForMode('EMPIRES_1440'),
+  });
+  assert.equal(capstoneCost.penaltyPct, 0, 'Endless research must not incur an artificial future-era penalty');
+
+  const player = makeTestNation({
+    id: 'PLAYER',
+    unlockedTechs: permanentTechIds,
+    activeResearch: {
+      techId: capstone.id,
+      progress: 0.99,
+      totalCost: 1,
+      startedTick: 0,
+    },
+    autoResearch: true,
+    techAdvantagePoints: 0,
+  });
+  const result = computeGameTick({
+    tick: 8,
+    hour: 23,
+    speed: 1,
+    settings: DEFAULT_GAME_SETTINGS,
+    gameMode: 'EMPIRES_1440',
+    campaignDifficulty: 'NORMAL',
+    playerNationId: 'PLAYER',
+    nations: { PLAYER: player },
+    territories: {
+      P1: makeTestTerritory({ id: 'P1', ownerId: 'PLAYER', coreOwnerId: 'PLAYER' }),
+    },
+    relations: {},
+    wars: [],
+    battles: [],
+    movements: [],
+    seaArmies: [],
+    newsEvents: [],
+    diplomaticEnvoys: [],
+  });
+
+  const updatedPlayer = result.nations.PLAYER;
+  assert.equal(updatedPlayer.unlockedTechs.includes(capstone.id), false);
+  assert.equal(updatedPlayer.techAdvantagePoints, 1);
+  assert.equal(
+    updatedPlayer.activeResearch?.techId,
+    capstone.id,
+    'With auto-research enabled, the repeatable capstone should be ready to start again immediately'
+  );
 });
 
 test('tech advantages genuinely impact economy, combat strength, and building cost/duration', () => {

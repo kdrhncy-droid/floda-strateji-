@@ -313,7 +313,7 @@ export function computeWorldPowerRankings(
   }
 
   const emptyTerritories: Record<string, Territory> = {};
-  const totalTechCount = getTechTreeForMode(gameMode).length;
+  const totalTechCount = getTechTreeForMode(gameMode).filter((tech) => !tech.repeatable).length;
   const maxLegacyTiers =
     CIVILIZATION_LEGACIES.length * CIVILIZATION_LEGACY_MAX_TIER;
   // Avantajların azami kademeleri farklı olabiliyor (ör. Diplomatik Kapasite 3);

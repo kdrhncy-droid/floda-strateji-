@@ -210,13 +210,16 @@ export function runDailyHumanEconomyAndResearchPhase(ctx: TickContext): void {
       if (activeProj.progress >= activeProj.totalCost) {
         const techDef = activeTechDef;
         const techName = techDef?.name || activeProj.techId;
-        unlockedTechs.push(activeProj.techId);
+        const isRepeatableResearch = techDef?.repeatable === true;
+        if (!isRepeatableResearch) unlockedTechs.push(activeProj.techId);
         nextResearchQueue = nextResearchQueue.filter(
           (id) => id !== activeProj!.techId
         );
         delete researchProgressByTech[activeProj.techId];
         activeProj = null;
-        const advantageReward = getTechCompletionAdvantageReward(unlockedTechs.length);
+        const advantageReward = getTechCompletionAdvantageReward(
+          unlockedTechs.length + (isRepeatableResearch ? 1 : 0)
+        );
         nextTechAdvantagePoints += advantageReward;
         if (humanId === playerNationId) {
           ctx.sounds.push('TREATY');
@@ -268,7 +271,9 @@ export function runDailyHumanEconomyAndResearchPhase(ctx: TickContext): void {
           }
         }
 
-        const completionMsg = routeChainedName
+        const completionMsg = isRepeatableResearch
+          ? `Sonsuz Araştırma tamamlandı! +${advantageReward} Teknoloji Avantaj Puanı kazandınız.${autoChainedName ? ` Yeni araştırma otomatik başladı: ${autoChainedName}.` : ' Yeniden araştırmaya hazır.'}`
+          : routeChainedName
           ? `Araştırma Tamamlandı: ${techName}! +${advantageReward} Teknoloji Avantaj Puanı. Rota devam ediyor → Sıradaki: ${routeChainedName}.`
           : techDef?.branch === 'MILITARY'
           ? autoChainedName
@@ -287,7 +292,9 @@ export function runDailyHumanEconomyAndResearchPhase(ctx: TickContext): void {
             dateStr: formatGameDate(nextTick, gameMode),
             type: 'REFORM' as const,
             title: `Bilimsel Atılım: ${techName}`,
-            description: `${pNation.name}, "${techName}" araştırmasını tamamladı ve +${advantageReward} Teknoloji Avantaj Puanı kazandı.`,
+            description: isRepeatableResearch
+              ? `${pNation.name}, sonsuz araştırmayı tamamladı ve +${advantageReward} Teknoloji Avantaj Puanı kazandı. Bu araştırma yeniden başlatılabilir.`
+              : `${pNation.name}, "${techName}" araştırmasını tamamladı ve +${advantageReward} Teknoloji Avantaj Puanı kazandı.`,
           },
           ...ctx.nextNewsEvents,
         ].slice(0, 60);
