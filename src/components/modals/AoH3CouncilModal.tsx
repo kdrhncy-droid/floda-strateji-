@@ -307,7 +307,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
     ]
   );
   const totalTechNodes = useMemo(
-    () => getTechTreeForMode(gameMode).length,
+    () => getTechTreeForMode(gameMode).filter((tech) => !tech.repeatable).length,
     [gameMode]
   );
   const modeReforms = useMemo(() => getReformsForMode(gameMode), [gameMode]);

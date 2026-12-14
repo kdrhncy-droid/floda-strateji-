@@ -5,7 +5,9 @@ import {
   Pause,
   Play,
   RefreshCw,
+  RotateCw,
   Route,
+  Smartphone,
   Sparkles,
   Trash2,
   X,
@@ -14,6 +16,7 @@ import {
 import {
   GameModeId,
   Nation,
+  TechBranch,
   TechDefinition,
 } from '../../types/game';
 import { NationEconomyBreakdown } from '../../engine/simulationEngine';
@@ -26,14 +29,14 @@ import {
   getTechPrerequisiteIds,
   areTechPrerequisitesMet,
 } from '../../engine/researchAndAdvantagesEngine';
-import { getTechCardArtwork } from '../drawers/techCardArtworkCatalog';
+import {
+  getTechCardArtwork,
+  getTechCardAssetId,
+  TECH_ART_CATALOG,
+} from '../drawers/techCardArtworkCatalog';
 import {
   BRANCH_CONFIGS,
   BRANCH_EMBLEM_MAP,
-  ERA_COLUMNS_1440,
-  ERA_COLUMNS_1876,
-  ERA_COLUMNS_1934,
-  ERA_COLUMNS_2026,
   formatShortTechBadge,
 } from '../drawers/government/techTreeConfig';
 import { AoH3PaintedEmblem } from '../common/AoH3PaintedEmblem';
@@ -41,13 +44,13 @@ import { TechUnlockPreviewPanel } from './TechUnlockPreviewPanel';
 import { getTechNodeUnlockChips } from './techTreeUnlockChips';
 import { useAccessibleDialog } from '../../hooks/useAccessibleDialog';
 import { sound } from '../../utils/soundEngine';
-import { TechTreeBranchRail } from './TechTreeTreeChrome';
 import {
   COMPACT_ZOOM_METRICS,
   getIsCompactTechTreeViewport,
   MODAL_ZOOM_METRICS,
   ModalZoomLevel,
   useCompactTechTreeViewport,
+  useLandscapeTechTreeViewport,
 } from './techTreeResponsiveLayout';
 
 export interface FullScreenTechTreeModalProps {
@@ -73,6 +76,35 @@ interface NodeGeometry {
   w: number;
   h: number;
 }
+
+const BRANCH_ARTWORK_STRIPS: Record<TechBranch, Array<keyof typeof TECH_ART_CATALOG>> = {
+  MILITARY: [
+    'unitEra1Infantry', 'unitAkinci', 'techSiegeArtillery', 'techNavalArmada',
+    'unitEra3Tank', 'unitEra4Mbt', 'techModernAirDefense', 'shipEra3Heavy',
+  ],
+  ECONOMY: [
+    'techTreasuryMint', 'techAgricultureHarvest', 'techSilkTrade', 'resSilkSpice',
+    'bldGranary', 'techSteamRailway', 'resCoal', 'techModernMegaIndustry',
+  ],
+  ADMINISTRATION: [
+    'techImperialCourt', 'techRoyalArchives', 'investCapitalCity', 'investJusticePalace',
+    'legacyAdmin', 'legacyDiplomacy', 'legacyHeroHall', 'flodaWarRoom',
+  ],
+  SCIENCE: [
+    'techObservatoryScience', 'bldMadrasa', 'techCartographyAtlas', 'techAlchemyChemistry',
+    'techEngineeringPress', 'investScienceAcademy', 'techModernQuantumLab', 'techModernFusionGrid',
+  ],
+};
+
+const getTechArtworkStrip = (tech: TechDefinition, gameMode: GameModeId) => {
+  const primaryAssetId = getTechCardAssetId(tech, gameMode);
+  const primary = TECH_ART_CATALOG[primaryAssetId]?.asset ?? getTechCardArtwork(tech, gameMode);
+  const supporting = BRANCH_ARTWORK_STRIPS[tech.branch]
+    .map((assetId) => TECH_ART_CATALOG[assetId]?.asset)
+    .filter((asset): asset is NonNullable<typeof asset> => Boolean(asset))
+    .filter((asset) => asset.src !== primary.src);
+  return [primary, ...supporting].slice(0, 4);
+};
 
 export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = ({
   isOpen,
@@ -106,11 +138,27 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
     scrollTop: 0,
   });
   const suppressClickRef = useRef(false);
+  const touchPanRef = useRef<{
+    active: boolean;
+    startX: number;
+    startY: number;
+    scrollLeft: number;
+    scrollTop: number;
+    pinchDistance: number;
+    pinchApplied: boolean;
+  }>({
+    active: false,
+    startX: 0,
+    startY: 0,
+    scrollLeft: 0,
+    scrollTop: 0,
+    pinchDistance: 0,
+    pinchApplied: false,
+  });
 
   const isCompactViewport = useCompactTechTreeViewport();
-  const [zoomLevel, setZoomLevel] = useState<ModalZoomLevel>(() =>
-    getIsCompactTechTreeViewport() ? 75 : 100
-  );
+  const isLandscapeViewport = useLandscapeTechTreeViewport();
+  const [zoomLevel, setZoomLevel] = useState<ModalZoomLevel>(100);
   const [selectedTechId, setSelectedTechId] = useState<string | null>(null);
   const [isInspectorOpen, setIsInspectorOpen] = useState<boolean>(
     () => !getIsCompactTechTreeViewport()
@@ -127,19 +175,19 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
     () => getTechTreeForMode(gameMode),
     [gameMode]
   );
-
-  const eraColumns =
-    gameMode === 'EMPIRES_1440' ||
-    gameMode === 'EMPIRES_1512' ||
-    gameMode === 'EMPIRES_1683'
-      ? ERA_COLUMNS_1440
-      : gameMode === 'SICK_MAN_1876'
-      ? ERA_COLUMNS_1876
-      : gameMode === 'WW2_1934'
-      ? ERA_COLUMNS_1934
-      : ERA_COLUMNS_2026;
+  const permanentTechTree = useMemo(
+    () => activeTechTree.filter((tech) => !tech.repeatable),
+    [activeTechTree]
+  );
+  const totalTierCount = Math.max(
+    1,
+    ...activeTechTree.map((tech) => tech.tier)
+  );
 
   const unlockedTechs = playerNation?.unlockedTechs ?? [];
+  const unlockedPermanentTechCount = permanentTechTree.filter((tech) =>
+    unlockedTechs.includes(tech.id)
+  ).length;
   const activeProj = playerNation?.activeResearch ?? null;
   const activeTech = activeProj
     ? activeTechTree.find((t) => t.id === activeProj.techId) ?? null
@@ -270,46 +318,27 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
   const metrics = isCompactViewport
     ? COMPACT_ZOOM_METRICS[zoomLevel]
     : MODAL_ZOOM_METRICS[zoomLevel];
-  const padX = 20;
-  const padY = 8;
-  const headerH = 34;
-  const headerGap = 8;
-  const treeStartX = padX + metrics.railW + 16;
+  const padX = 48;
+  const padY = 34;
+  const treeStartX = padX;
   const totalCanvasW =
     treeStartX +
-    eraColumns.length * metrics.colW +
-    Math.max(0, eraColumns.length - 1) * metrics.colGap +
-    padX * 2;
+    totalTierCount * metrics.colW +
+    Math.max(0, totalTierCount - 1) * metrics.colGap +
+    padX;
 
   const layoutData = useMemo(() => {
     const nodeMap = new Map<string, NodeGeometry>();
-    const branchLayouts: Array<{
-      branch: (typeof BRANCH_CONFIGS)[number];
-      y: number;
-      h: number;
-      tracks: Array<{ subRow: 0 | 1; y: number }>;
-    }> = [];
-
-    let cursorY = padY + headerH + headerGap;
+    let cursorY = padY;
     for (const branch of visibleBranches) {
       const branchTop = cursorY;
-      const track0Y = branchTop + 10;
+      const track0Y = branchTop;
       const track1Y = track0Y + metrics.rowH + metrics.rowGap;
-      const branchHeight = 10 + metrics.rowH * 2 + metrics.rowGap + 10;
-
-      branchLayouts.push({
-        branch,
-        y: branchTop,
-        h: branchHeight,
-        tracks: [
-          { subRow: 0, y: track0Y },
-          { subRow: 1, y: track1Y },
-        ],
-      });
+      const branchHeight = metrics.rowH * 2 + metrics.rowGap;
 
       const branchTechs = activeTechTree.filter((t) => t.branch === branch.id);
       for (const tech of branchTechs) {
-        const colIdx = Math.max(0, Math.min(eraColumns.length - 1, tech.tier - 1));
+        const colIdx = Math.max(0, Math.min(totalTierCount - 1, tech.tier - 1));
         const x = treeStartX + colIdx * (metrics.colW + metrics.colGap);
         const y = (tech.subRow ?? 0) === 1 ? track1Y : track0Y;
         nodeMap.set(tech.id, {
@@ -380,14 +409,13 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
 
     return {
       nodeMap,
-      branchLayouts,
       totalCanvasH,
       connectors,
     };
   }, [
     visibleBranches,
     activeTechTree,
-    eraColumns.length,
+    totalTierCount,
     treeStartX,
     metrics,
     unlockedTechs,
@@ -398,8 +426,8 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
   const scrollToTier = (tier: number) => {
     const el = scrollRef.current;
     if (!el) return;
-    const colIdx = Math.max(0, Math.min(eraColumns.length - 1, tier - 1));
-    if (colIdx >= eraColumns.length - 1) {
+    const colIdx = Math.max(0, Math.min(totalTierCount - 1, tier - 1));
+    if (colIdx >= totalTierCount - 1) {
       el.scrollTo({ left: Math.max(0, el.scrollWidth - el.clientWidth), behavior: 'smooth' });
       return;
     }
@@ -427,6 +455,35 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
   }, [isOpen]);
 
   if (!isOpen || !playerNation) return null;
+
+  if (!isLandscapeViewport) {
+    return (
+      <div
+        data-testid="fullscreen-tech-tree-portrait-gate"
+        className="fixed inset-0 z-[65] flex items-center justify-center bg-[#080d1a] px-6 text-[#f3ead7]"
+      >
+        <div className="max-w-sm text-center">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-[#caa15a]/50 bg-[#17120d] text-[#e0b86e]">
+            <div className="relative">
+              <Smartphone className="h-8 w-8" />
+              <RotateCw className="absolute -right-4 -top-2 h-4 w-4" />
+            </div>
+          </div>
+          <h2 className="font-display text-xl font-extrabold">Yatay Görünüm Gerekli</h2>
+          <p className="mt-2 text-sm leading-relaxed text-[#c5b79e]">
+            Teknoloji ağacı geniş bir harita olarak tasarlandı. Devam etmek için cihazınızı yatay çevirin.
+          </p>
+          <button
+            type="button"
+            onClick={onClose}
+            className="mt-5 min-h-11 rounded-lg border border-[#caa15a]/40 bg-[#1d1610] px-5 text-sm font-bold text-[#f3ead7]"
+          >
+            Geri dön
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const markBroken = (id: string) =>
     setBrokenArtworkIds((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
@@ -520,6 +577,91 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
     panStateRef.current.dragging = false;
   };
 
+  const handleCanvasTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    const container = scrollRef.current;
+    if (!container) return;
+    if (e.touches.length >= 2) {
+      const first = e.touches[0];
+      const second = e.touches[1];
+      touchPanRef.current = {
+        active: false,
+        startX: 0,
+        startY: 0,
+        scrollLeft: container.scrollLeft,
+        scrollTop: container.scrollTop,
+        pinchDistance: Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY),
+        pinchApplied: false,
+      };
+      return;
+    }
+    if (e.target instanceof Element && e.target.closest('button')) return;
+    const touch = e.touches[0];
+    touchPanRef.current = {
+      active: true,
+      startX: touch.clientX,
+      startY: touch.clientY,
+      scrollLeft: container.scrollLeft,
+      scrollTop: container.scrollTop,
+      pinchDistance: 0,
+      pinchApplied: false,
+    };
+  };
+
+  const handleCanvasTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    const container = scrollRef.current;
+    if (!container) return;
+    if (e.touches.length >= 2) {
+      e.preventDefault();
+      const first = e.touches[0];
+      const second = e.touches[1];
+      const distance = Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY);
+      const gesture = touchPanRef.current;
+      if (!gesture.pinchDistance) {
+        gesture.pinchDistance = distance;
+        return;
+      }
+      if (gesture.pinchApplied || Math.abs(distance - gesture.pinchDistance) < 34) return;
+      const zoomStops: ModalZoomLevel[] = [75, 100, 125];
+      const nextIndex = Math.max(
+        0,
+        Math.min(
+          zoomStops.length - 1,
+          zoomStops.indexOf(zoomLevel) + (distance > gesture.pinchDistance ? 1 : -1)
+        )
+      );
+      const nextZoom = zoomStops[nextIndex];
+      if (nextZoom === zoomLevel) return;
+      gesture.pinchApplied = true;
+      const rect = container.getBoundingClientRect();
+      const centerX = (first.clientX + second.clientX) / 2 - rect.left;
+      const centerY = (first.clientY + second.clientY) / 2 - rect.top;
+      const contentX = container.scrollLeft + centerX;
+      const contentY = container.scrollTop + centerY;
+      setZoomLevel(nextZoom);
+      window.requestAnimationFrame(() => {
+        if (!scrollRef.current) return;
+        const scale = nextZoom / zoomLevel;
+        scrollRef.current.scrollLeft = Math.max(0, contentX * scale - centerX);
+        scrollRef.current.scrollTop = Math.max(0, contentY * scale - centerY);
+      });
+      return;
+    }
+    const gesture = touchPanRef.current;
+    if (!gesture.active) return;
+    e.preventDefault();
+    const touch = e.touches[0];
+    container.scrollLeft = gesture.scrollLeft - (touch.clientX - gesture.startX);
+    container.scrollTop = gesture.scrollTop - (touch.clientY - gesture.startY);
+  };
+
+  const handleCanvasTouchEnd = () => {
+    touchPanRef.current.active = false;
+    if (touchPanRef.current.pinchDistance) {
+      touchPanRef.current.pinchDistance = 0;
+      touchPanRef.current.pinchApplied = false;
+    }
+  };
+
   return (
     <div
       data-testid="fullscreen-tech-tree-modal"
@@ -561,7 +703,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                   <span>
                     Açık{' '}
                     <strong className="text-[#e0b86e]">
-                      {unlockedTechs.length}/{activeTechTree.length}
+                      {unlockedPermanentTechCount}/{permanentTechTree.length}
                     </strong>
                   </span>
                   {researchQueueIds.length > 0 && (
@@ -656,7 +798,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
           </div>
         </header>
 
-        {/* Main scrollable tree: eras stay visible vertically and branch labels stay visible horizontally. */}
+        {/* Spacious AoH-inspired landscape canvas: no branch table or era header rails. */}
         <div
           ref={scrollRef}
           data-testid="fullscreen-tech-tree-canvas"
@@ -664,10 +806,14 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
           onMouseMove={handleCanvasMouseMove}
           onMouseUp={handleCanvasMouseUp}
           onMouseLeave={handleCanvasMouseUp}
-          className="relative flex-1 min-h-0 overflow-auto overscroll-contain touch-pan-x touch-pan-y bg-[#0b0907] select-none cursor-grab active:cursor-grabbing"
+          onTouchStart={handleCanvasTouchStart}
+          onTouchMove={handleCanvasTouchMove}
+          onTouchEnd={handleCanvasTouchEnd}
+          onTouchCancel={handleCanvasTouchEnd}
+          className="relative flex-1 min-h-0 overflow-auto overscroll-contain touch-none bg-[#080d1a] select-none cursor-grab active:cursor-grabbing"
           style={{
             backgroundImage:
-              'radial-gradient(circle at 20% 20%, rgba(202, 161, 90, 0.06), transparent 55%), radial-gradient(circle at 80% 70%, rgba(160, 118, 52, 0.05), transparent 55%)',
+              'radial-gradient(ellipse at 18% 26%, rgba(63, 83, 130, 0.12), transparent 42%), radial-gradient(ellipse at 78% 74%, rgba(37, 52, 91, 0.15), transparent 48%), linear-gradient(135deg, #0b1020 0%, #080d1a 60%, #0a1022 100%)',
           }}
         >
           <div
@@ -677,99 +823,6 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
               height: `${layoutData.totalCanvasH}px`,
             }}
           >
-            <TechTreeBranchRail
-              branchLayouts={layoutData.branchLayouts}
-              padX={padX}
-              railW={metrics.railW}
-              rowH={metrics.rowH}
-              activeTechTree={activeTechTree}
-              unlockedTechs={unlockedTechs}
-              compact={isCompactViewport}
-            />
-
-            {/* Sticky Top Era Column Headers (Çağ I -> Çağ XII) */}
-            <div
-              data-testid="fullscreen-era-header-rail"
-              className="sticky top-0 z-40 relative bg-[#0b0907]/95 backdrop-blur-sm"
-              style={{
-                position: 'sticky',
-                top: 0,
-                width: `${totalCanvasW}px`,
-                height: `${padY + headerH + 4}px`,
-              }}
-            >
-              <div
-                data-testid="fullscreen-tech-tree-corner"
-                className="sticky z-50 rounded-md bg-[#16120d]/95 border border-[#caa15a]/25 px-2 flex items-center justify-between"
-                style={{
-                  position: 'sticky',
-                  left: `${padX}px`,
-                  top: `${padY}px`,
-                  width: `${metrics.railW}px`,
-                  height: `${headerH}px`,
-                }}
-              >
-                <span className="text-[10px] font-display font-bold uppercase tracking-wider text-[#c5b79e]">
-                  Dal · Hat
-                </span>
-                <span className="font-mono-num text-[9.5px] text-[#caa15a]">
-                  {activeTechTree.length}
-                </span>
-              </div>
-
-              {eraColumns.map((col, idx) => {
-                const colX = treeStartX + idx * (metrics.colW + metrics.colGap);
-                return (
-                  <button
-                    key={col.tier}
-                    type="button"
-                    data-testid={`fullscreen-era-col-${col.tier}`}
-                    onClick={() => scrollToTier(col.tier)}
-                    title={`${col.title} · ${col.subtitle}`}
-                    className="absolute rounded-md bg-[#17120d]/95 hover:bg-[#221a12] border border-[#caa15a]/25 px-2 flex items-center justify-between gap-1.5 text-left cursor-pointer transition-colors"
-                    style={{
-                      left: `${colX}px`,
-                      top: `${padY}px`,
-                      width: `${metrics.colW}px`,
-                      height: `${headerH}px`,
-                    }}
-                  >
-                    <div className="min-w-0 flex items-baseline gap-1.5">
-                      <span className="text-[10.5px] font-display font-extrabold text-[#e0b86e] truncate shrink-0">
-                        {col.title}
-                      </span>
-                      <span className="text-[9px] text-[#b8a990] truncate">
-                        {col.subtitle}
-                      </span>
-                    </div>
-                    <span className="font-mono-num text-[10px] font-bold text-[#caa15a] shrink-0">
-                      {col.tier}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Branch Row Containers & Left Labels */}
-            {layoutData.branchLayouts.map((bl) => {
-              return (
-                <React.Fragment key={bl.branch.id}>
-                  {/* Subtle full-width branch band */}
-                  <div
-                    aria-hidden="true"
-                    className="absolute rounded-xl bg-[#130f0b]/80 border border-[#caa15a]/25"
-                    style={{
-                      left: `${padX}px`,
-                      top: `${bl.y}px`,
-                      width: `${totalCanvasW - padX * 2}px`,
-                      height: `${bl.h}px`,
-                    }}
-                  />
-
-                </React.Fragment>
-              );
-            })}
-
             {/* SVG Bezier Prerequisite Dependency Curves */}
             <svg
               aria-hidden="true"
@@ -778,29 +831,6 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
               height={layoutData.totalCanvasH}
               className="absolute inset-0 pointer-events-none z-10"
             >
-              <defs>
-                {[
-                  ['preview', '#fbbf24'],
-                  ['queued', '#34d399'],
-                  ['unlocked', '#34d399'],
-                  ['available', '#e0b86e'],
-                  ['locked', '#64748b'],
-                ].map(([id, color]) => (
-                  <marker
-                    key={id}
-                    id={`tech-tree-arrow-${id}`}
-                    viewBox="0 0 6 6"
-                    refX="5"
-                    refY="3"
-                    markerWidth="6"
-                    markerHeight="6"
-                    markerUnits="userSpaceOnUse"
-                    orient="auto"
-                  >
-                    <path d="M 0 0 L 6 3 L 0 6 z" fill={color} />
-                  </marker>
-                ))}
-              </defs>
               {layoutData.connectors.map((c) => {
                 const stroke =
                   c.status === 'PREVIEW'
@@ -814,31 +844,20 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                     : '#4b3d2e';
                 const strokeWidth =
                   c.status === 'PREVIEW'
-                    ? 3
+                    ? 2.2
                     : c.status === 'QUEUED'
-                    ? 2.75
+                    ? 1.9
                     : c.status === 'UNLOCKED'
-                    ? 2.25
-                    : 1.75;
+                    ? 1.55
+                    : 1.25;
                 const opacity =
                   c.status === 'PREVIEW' || c.status === 'QUEUED'
-                    ? 0.95
+                    ? 0.92
                     : c.status === 'UNLOCKED'
-                    ? 0.85
+                    ? 0.72
                     : c.status === 'AVAILABLE'
-                    ? 0.65
-                    : 0.55;
-                const arrowId =
-                  c.status === 'PREVIEW'
-                    ? 'preview'
-                    : c.status === 'QUEUED'
-                    ? 'queued'
-                    : c.status === 'UNLOCKED'
-                    ? 'unlocked'
-                    : c.status === 'AVAILABLE'
-                    ? 'available'
-                    : 'locked';
-
+                    ? 0.56
+                    : 0.38;
                 return (
                   <g key={c.id}>
                     <path
@@ -850,19 +869,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                       strokeDasharray={
                         c.status === 'PREVIEW' ? '6 4' : undefined
                       }
-                      markerEnd={`url(#tech-tree-arrow-${arrowId})`}
                     />
-                    {(c.status === 'PREVIEW' ||
-                      c.status === 'QUEUED' ||
-                      c.status === 'UNLOCKED') && (
-                      <circle
-                        cx={c.to.x}
-                        cy={c.to.y + c.to.h / 2}
-                        r={3}
-                        fill={stroke}
-                        fillOpacity={opacity}
-                      />
-                    )}
                   </g>
                 );
               })}
@@ -902,7 +909,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                     Math.round((currProg / Math.max(1, totalCost)) * 100)
                   );
               const isSelected = inspectedTech?.id === tech.id;
-              const artwork = getTechCardArtwork(tech, gameMode);
+              const artworkStrip = getTechArtworkStrip(tech, gameMode);
               const statusLabel = isUnlocked
                 ? 'Araştırıldı'
                 : isActive
@@ -1045,50 +1052,51 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                     </span>
                   </div>
 
-                  {/* Single Large Full-Fit Technology Artwork + Crisp Bottom Effect Overlay */}
-                  <div
-                    className="relative flex-1 w-full min-h-0 overflow-hidden"
-                    style={{ background: artwork.fallbackGradient }}
-                  >
-                    {!brokenArtworkIds[tech.id] && (
-                      <img
-                        src={artwork.src}
-                        alt={tech.shortTitle ?? tech.name}
-                        loading="lazy"
-                        decoding="async"
-                        draggable={false}
-                        referrerPolicy="no-referrer"
-                        onError={() => markBroken(tech.id)}
-                        style={{
-                          objectPosition: artwork.objectPosition,
-                        }}
-                        className={`block w-full h-full object-cover ${
-                          !prereqMet &&
-                          !isUnlocked &&
-                          !isActive &&
-                          !isInPreviewRoute &&
-                          queuePos === null
-                            ? 'grayscale brightness-50'
-                            : ''
-                        }`}
-                      />
-                    )}
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-[#0c0906]/92 via-[#0c0906]/45 to-transparent"
-                    />
-                    <div className="absolute inset-x-1.5 bottom-1 z-10 flex items-end justify-between gap-1">
-                      <div className="flex flex-wrap gap-0.5 min-w-0">
-                        {getTechNodeUnlockChips(tech.id).map((chip) => (
-                          <span key={chip.label} title={chip.title} className={`${isCompactViewport ? 'px-0.5 text-[6px]' : 'px-1 text-[8px]'} py-[1px] rounded font-bold leading-none border ${chip.cls}`}>
-                            {chip.label}
-                          </span>
-                        ))}
+                  {/* Four compact scene tiles echo the reference tree's illustrated research cards. */}
+                  <div className="relative grid min-h-0 flex-1 grid-cols-4 gap-[3px] bg-[#070b15] p-[3px]">
+                    {artworkStrip.map((artwork, index) => (
+                      <div
+                        key={`${tech.id}-art-${index}`}
+                        className="relative min-w-0 overflow-hidden rounded-[3px]"
+                        style={{ background: artwork.fallbackGradient }}
+                      >
+                        {!brokenArtworkIds[`${tech.id}-${index}`] && (
+                          <img
+                            src={artwork.src}
+                            alt={index === 0 ? (tech.shortTitle ?? tech.name) : ''}
+                            loading="lazy"
+                            decoding="async"
+                            draggable={false}
+                            referrerPolicy="no-referrer"
+                            onError={() => markBroken(`${tech.id}-${index}`)}
+                            style={{ objectPosition: artwork.objectPosition }}
+                            className={`block h-full w-full object-cover transition-[filter] duration-300 ${
+                              !prereqMet &&
+                              !isUnlocked &&
+                              !isActive &&
+                              !isInPreviewRoute &&
+                              queuePos === null
+                                ? 'grayscale brightness-[0.58]'
+                                : 'brightness-90'
+                            }`}
+                          />
+                        )}
                       </div>
-                      <span className={`${metrics.badgeCls} font-mono-num font-bold text-[#f3d48a] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] leading-tight text-right truncate shrink-0`}>
-                        {formatShortTechBadge(tech)}
-                      </span>
+                    ))}
+                    <div className="pointer-events-none absolute bottom-1 left-1.5 z-10 flex max-w-[68%] flex-wrap gap-0.5">
+                      {getTechNodeUnlockChips(tech.id).slice(0, 2).map((chip) => (
+                        <span
+                          key={chip.label}
+                          title={chip.title}
+                          className={`${isCompactViewport ? 'px-0.5 text-[6px]' : 'px-1 text-[8px]'} rounded border py-[1px] font-bold leading-none shadow-sm ${chip.cls}`}
+                        >
+                          {chip.label}
+                        </span>
+                      ))}
                     </div>
+                    <span className="pointer-events-none absolute bottom-1 right-1.5 z-10 max-w-[38%] truncate text-right font-mono-num text-[8px] font-bold leading-tight text-[#f3d48a] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+                      {formatShortTechBadge(tech)}
+                    </span>
                   </div>
 
                   {/* Embedded Progress Strip */}

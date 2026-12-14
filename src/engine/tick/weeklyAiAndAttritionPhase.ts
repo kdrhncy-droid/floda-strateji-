@@ -289,10 +289,13 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
       );
       aiResearchProgressByTech[aiActiveProj.techId] = aiActiveProj.progress;
       if (aiActiveProj.progress >= aiActiveProj.totalCost) {
-        aiUnlocked.push(aiActiveProj.techId);
+        const isRepeatableResearch = aiTechDef?.repeatable === true;
+        if (!isRepeatableResearch) aiUnlocked.push(aiActiveProj.techId);
         delete aiResearchProgressByTech[aiActiveProj.techId];
         aiActiveProj = null;
-        aiTechAdvantagePoints += getTechCompletionAdvantageReward(aiUnlocked.length);
+        aiTechAdvantagePoints += getTechCompletionAdvantageReward(
+          aiUnlocked.length + (isRepeatableResearch ? 1 : 0)
+        );
       }
     } else {
       const availableAiTechs = modeTechTree.filter(

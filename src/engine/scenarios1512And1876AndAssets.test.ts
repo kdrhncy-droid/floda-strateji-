@@ -289,10 +289,12 @@ test('SICK_MAN_1876 world builds with 4,017 territories, 1876 borders, independe
 
 test('1876 tech tree, army generations, commanders, crises, and reforms are complete', () => {
   const techs1876 = getTechTreeForMode('SICK_MAN_1876');
-  assert.equal(techs1876.length, 96, 'SICK_MAN_1876 must have 96 technologies across 4 branches and 12 tiers (main + spec rows)');
+  assert.equal(techs1876.length, 97, 'SICK_MAN_1876 must include 96 permanent technologies and one repeatable capstone');
+  assert.equal(techs1876.filter((tech) => !tech.repeatable).length, 96);
+  assert.equal(techs1876.filter((tech) => tech.repeatable).length, 1);
 
   const techs1512 = getTechTreeForMode('EMPIRES_1512');
-  assert.equal(techs1512.length, 96, 'EMPIRES_1512 must have 96 technologies');
+  assert.equal(techs1512.length, 97, 'EMPIRES_1512 must include the repeatable research capstone');
 
   for (let tier = 0; tier <= 6; tier++) {
     const gen1876 = getArmyGenerationInfo('SICK_MAN_1876', tier);

@@ -746,11 +746,49 @@ export const ARMY_GENERATIONS_1876: ArmyGenerationMetadata[] = [
   },
 ];
 
+const TECH_TREE_WITH_ENDLESS_RESEARCH_CACHE = new WeakMap<
+  TechDefinition[],
+  TechDefinition[]
+>();
+
+function addEndlessResearchCapstone(tree: TechDefinition[]): TechDefinition[] {
+  const cached = TECH_TREE_WITH_ENDLESS_RESEARCH_CACHE.get(tree);
+  if (cached) return cached;
+
+  const finalTier = Math.max(...tree.map((tech) => tech.tier));
+  const finalTierTechs = tree.filter((tech) => tech.tier === finalTier);
+  const finalPrerequisites = finalTierTechs.map((tech) => tech.id);
+  const repeatableCapstone: TechDefinition = {
+    id: 'research_endless',
+    name: 'Sonsuz İlim ve Araştırma',
+    shortTitle: 'Sonsuz Araştırma',
+    branch: 'SCIENCE',
+    tier: finalTier + 1,
+    subRow: 0,
+    artKey: 'OBSERVATORY',
+    cost: Math.round(Math.max(...finalTierTechs.map((tech) => tech.cost)) * 1.2),
+    prerequisite: finalPrerequisites[0],
+    linkedPrerequisites: finalPrerequisites.slice(1),
+    repeatable: true,
+    description:
+      'Ağacın bütün son dönem teknolojileri tamamlandığında kullanılabilir. Her tamamlanışta Teknoloji Avantaj Puanı kazandırır; sürekli yeniden araştırılabilir.',
+    effectLabel: '+1 Teknoloji Avantaj Puanı · Tekrar Araştırılabilir',
+  };
+  const result = [...tree, repeatableCapstone];
+  TECH_TREE_WITH_ENDLESS_RESEARCH_CACHE.set(tree, result);
+  return result;
+}
+
 export function getTechTreeForMode(gameMode?: string): TechDefinition[] {
-  if (gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512' || gameMode === 'EMPIRES_1683') return TECH_TREE_1440;
-  if (gameMode === 'SICK_MAN_1876') return TECH_TREE_1876;
-  if (gameMode === 'WW2_1934') return TECH_TREE_1934;
-  return TECH_TREE;
+  const tree =
+    gameMode === 'EMPIRES_1440' || gameMode === 'EMPIRES_1512' || gameMode === 'EMPIRES_1683'
+      ? TECH_TREE_1440
+      : gameMode === 'SICK_MAN_1876'
+      ? TECH_TREE_1876
+      : gameMode === 'WW2_1934'
+      ? TECH_TREE_1934
+      : TECH_TREE;
+  return addEndlessResearchCapstone(tree);
 }
 
 export function getNationUnlockedMilTier(nation?: Pick<Nation, 'unlockedTechs'> | null): number {

@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.10.9';
+export const APP_VERSION = '1.11.0';
 export const APP_BUILD_DATE = '14 Aralık 2026';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
@@ -20,10 +20,23 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.11.0',
+    title: 'Yeniden Tasarlanan Teknoloji Ağacı ve Sonsuz Araştırma',
+    dateLabel: '14 Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Teknoloji Ağacı: Dallar ve ön koşullar ferah, yatay bir araştırma haritasına taşındı; ince bağlantı çizgileri, sahne görselleri ve seçilebilir kartlar araştırma yolunu görünür kılar.',
+      'Yatay Telefon Desteği: Ağaç yalnızca yatay ekranda açılır; iPhone’da dikey tutulduğunda cihazı çevirmeyi isteyen bir ekran gösterilir. Kart boyutları küçültülmek yerine yatay harita kaydırılarak gezilir.',
+      'Sonsuz Araştırma: Tüm 96 kalıcı teknoloji tamamlanınca son kademede tekrar araştırılabilir bir bilim projesi açılır; her bitiriş Teknoloji Avantaj Puanı verir ve kalıcı teknoloji sayacını bozmaz.',
+      'Denge ve Görsel Durumlar: Mevcut dallar arası askerî ön koşullar korundu; kilitli, araştırılabilir, sıradaki ve tamamlanan teknolojilerin kart/bağlantı durumları ayrıştırıldı.',
+      'Ana Menü Bilgisi: (i) penceresinin sürüm numarası, sürüm geçmişi ve dağıtım metaverisi bu güncellemeyle eşitlendi.',
+    ],
+  },
+  {
     version: '1.10.9',
     title: 'Mobil Teknoloji Ağacı ve Sabit HUD',
     dateLabel: '14 Aralık 2026',
-    isCurrent: true,
+    isCurrent: false,
     highlights: [
       'Mobil Teknoloji Ağacı: Dar telefon ekranlarında ağaç otomatik olarak daha küçük ölçekte açılır; kartlar, dal etiketleri ve üst kontrol HUD’u sıkıştırılarak daha çok teknoloji aynı anda görünür.',
       'Sabit Kaydırma HUD’ları: Ekonomi/uzmanlık dal rayı yatay kaydırmada; çağ başlıkları dikey kaydırmada sabit kalır. Sol üst dal başlığı da yatay kaydırmada yerini korur.',
