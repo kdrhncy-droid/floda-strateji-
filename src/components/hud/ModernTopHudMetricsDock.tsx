@@ -362,6 +362,12 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
                 ? 'İkmal sıkışık'
                 : 'İkmal hazır'}
             </span>
+            <span
+              data-testid="hud-manpower-growth"
+              className="modern-hud-metric-sub text-[9px] sm:text-[9.5px] font-semibold text-[#d8b97a] mt-0.5 truncate"
+            >
+              İG {manpowerLabel} · +{manpowerGrowthLabel}/ay
+            </span>
           </span>
           {recentRecruitFeedback && (
             <span

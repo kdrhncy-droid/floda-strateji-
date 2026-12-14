@@ -37,6 +37,8 @@ interface AoH3StatEmblemStripProps {
   items: readonly AoH3StatEmblemItem[];
   /** Number of columns on mobile / compact drawers vs wider modals */
   compact?: boolean;
+  /** Removes plaque-like backgrounds for dense AoH3 council telemetry rows. */
+  flat?: boolean;
   testId?: string;
 }
 
@@ -49,6 +51,7 @@ interface AoH3StatEmblemStripProps {
 export const AoH3StatEmblemStrip: React.FC<AoH3StatEmblemStripProps> = ({
   items,
   compact = false,
+  flat = false,
   testId = 'aoh3-stat-emblem-strip',
 }) => {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -82,20 +85,24 @@ export const AoH3StatEmblemStrip: React.FC<AoH3StatEmblemStripProps> = ({
                 sound.playClick();
                 setSelectedKey((prev) => (prev === item.key ? null : item.key));
               }}
-              className={`min-h-[52px] py-1.5 px-1 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all cursor-pointer select-none touch-manipulation ${
-                isSelected
+              className={`${flat ? 'min-h-[42px] py-0.5 px-0.5 rounded-md border-transparent' : 'min-h-[52px] py-1.5 px-1 rounded-xl border'} flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer select-none touch-manipulation ${
+                flat
+                  ? isSelected
+                    ? 'bg-[#281f14]/45 border-[#e0b86e]/70'
+                    : 'hover:bg-[#1f1912]/55 hover:border-[#c89d54]/45'
+                  : isSelected
                   ? 'bg-[#281f14] border-[#e0b86e] shadow-[0_0_12px_rgba(224,184,110,0.25)]'
                   : 'bg-[#15110c] hover:bg-[#1f1912] border-[#c89d54]/30 hover:border-[#c89d54]/60'
               }`}
             >
               <AoH3PaintedEmblem
                 id={item.emblemId}
-                size={compact ? 'xs' : 'sm'}
+                size={flat ? '2xs' : compact ? 'xs' : 'sm'}
                 className="rounded-md shadow-sm"
               />
               <span
                 data-testid={item.valueTestId}
-                className={`font-mono-num tabular-nums text-[10.5px] sm:text-[11px] font-extrabold leading-none tracking-tight truncate max-w-full ${
+                className={`font-mono-num tabular-nums ${flat ? 'text-[9px]' : 'text-[10.5px] sm:text-[11px]'} font-extrabold leading-none tracking-tight truncate max-w-full ${
                   item.valueColorClass || 'text-[#fbf4e4]'
                 }`}
               >

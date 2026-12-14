@@ -189,6 +189,10 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
 
   const handleFlagClick = () => {
     sound.playClick();
+    if (onOpenCouncil) {
+      onOpenCouncil();
+      return;
+    }
     if (isSpectatorMode && onInspectNation) {
       onInspectNation(playerNation.id);
       return;

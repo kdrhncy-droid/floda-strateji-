@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.10.4';
+export const APP_VERSION = '1.10.5';
 export const APP_BUILD_DATE = '14 Aralık 2026';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
@@ -20,11 +20,14 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
-    version: '1.10.4',
-    title: 'Bağlantılı Teknoloji Ağacı ve Dengeli Araştırma',
+    version: '1.10.5',
+    title: 'Yoğun Konsey Rozetleri ve Doğrudan Bayrak Kısayolu',
     dateLabel: '14 Aralık 2026',
     isCurrent: true,
     highlights: [
+      'Konsey Stat Rozetleri: Dünya sıralaması, agresif genişleme, krediler/borçlar, savaş yorgunluğu, açılan miraslar, teknoloji puanı, ulusal odak ilerlemesi ve insan gücü kompakt konsey rozetlerinde gösterilir.',
+      'Doğrudan Konsey Kısayolu: Modern HUD üzerindeki ülke bayrağına dokunmak artık doğrudan Konsey ekranını açar; yoğun stat şeridi arka panelsiz, küçük ekranlara uyumlu görünür.',
+      'Önceki HUD ve savaş akışı düzeltmeleri korunur: Galipsiz Barış, Kıyı Limanı, Deniz Ablukası ve Ricat Bayrağı akışları yeni konsey katmanıyla birlikte çalışır.',
       'Bağlantılı Teknoloji Ağacı: Askerî teknolojiler artık ekonomi, idare ve bilim dallarındaki anlamlı önkoşullarla kesişir; yalnızca tek bir askerî dalı araştırarak aşırı güçlenme engellenir.',
       'Çoklu Önkoşul Görselleştirmesi: Teknoloji modalı tüm bağlantıları çizer, kilit nedenlerini açıklar; oyuncu ve YZ araştırma seçimleri aynı önkoşul doğrulamasını kullanır.',
       'Duraklatılmış Ordu Emirleri: Oyun duraklatılmışken orduya hedef eyalet seçmek artık zamanı otomatik başlatmaz; zaman yalnızca oyuncu hız düğmesinden başlatılır.',
@@ -35,7 +38,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
     version: '1.10.2',
     title: 'Salgın Gazeteleri, Temiz Ordu Emirleri ve Yetkisiz Sınır Koruması',
     dateLabel: '14 Aralık 2026',
-    isCurrent: true,
+    isCurrent: false,
     highlights: [
       'Salgın Türüne Özel Gazete Görselleri: Tifüs, çocuk felci, influenza ve COVID-19 artık ayrı yatay yağlı boya görselleriyle kriz gazetesi ve dünya haber akışında gösterilir; başlık ve görsel düzeni mobil yatay ekranda okunabilir kalır.',
       'Yetkisiz Yabancı Toprağa Tıklama: İttifak veya askerî geçiş izni olmayan yabancı eyalete ordu tıklanınca savaş ilanı akışı açılmaz, asker hareket etmez ve emir çizgisi temizlenir. Mevcut savaşlar, müttefikler ve geçiş izni olan hedefler hareket etmeye devam eder.',
@@ -46,7 +49,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
     version: '1.10.1',
     title: 'Galipsiz Barış, Otomatik Liman Rotası, Deniz Ablukası ve HUD Düzeltmeleri',
     dateLabel: '13 Aralık 2026',
-    isCurrent: true,
+    isCurrent: false,
     highlights: [
       'Galipsiz Barış & Savaş Sonu Akışı: Barışma penceresindeki "Beyaz Barış" ifadesi "Galipsiz Barış" olarak güncellendi; bu antlaşma imzalandığında zafer veya yenilgi ekranı açılmadan sefer kesintisiz sürer.',
       'Otomatik Kıyı Limanı Rotası & Derin Taarruz: İç şehirlerdeki ordular denize gönderildiğinde ülkedeki en yakın uygun kıyı limanına otomatik rota çizip denize açılır; ikmal kesintisi riskine rağmen düşman başkent ve iç bölgelerine taarruz emri engellenmez.',

@@ -24,6 +24,7 @@ import {
   Territory,
 } from '../../types/game';
 import { buildNationDiplomacySummary } from '../../engine/nationDiplomacySummary';
+import { getNationalFocusCatalogForNation } from '../../engine/nationalFocusEngine';
 import { formatRemainingDurationShort } from '../../engine/diplomaticRealismEngine';
 import {
   AoH3PaintedEmblem,
@@ -80,14 +81,12 @@ import {
   formatTroops,
 } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
-
 type CouncilMainTab = 'COUNCIL' | 'INVESTMENTS' | 'MORE';
 type CouncilSubPicker =
   | { kind: 'ADVISOR'; slot: AdvisorSlotId }
   | { kind: 'RELIGION' }
   | { kind: 'GOVERNMENT' }
   | null;
-
 interface AoH3CouncilModalProps {
   playerNation: Nation;
   nations: Record<string, Nation>;
@@ -129,14 +128,12 @@ interface AoH3CouncilModalProps {
   onOpenPlayerDiplomacyModal?: () => void;
   onOpenFormableCivilizations?: () => void;
 }
-
 const SLOT_ICON_MAP: Record<AdvisorSlotId, React.ReactNode> = {
   ADMINISTRATIVE: <AoH3PaintedEmblem id="nav_construction" size="2xs" />,
   ECONOMIC: <AoH3PaintedEmblem id="gold" size="2xs" />,
   INNOVATION: <AoH3PaintedEmblem id="tech" size="2xs" />,
   MILITARY: <AoH3PaintedEmblem id="army" size="2xs" />,
 };
-
 export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
   playerNation,
   nations,
@@ -181,11 +178,9 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
   const [activeTab, setActiveTab] = useState<CouncilMainTab>(initialTab);
   const [subPicker, setSubPicker] = useState<CouncilSubPicker>(null);
   const [candidateRefreshIdx, setCandidateRefreshIdx] = useState(0);
-
   useEffect(() => {
     setActiveTab(initialTab);
   }, [initialTab]);
-
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -199,7 +194,6 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [subPicker, onClose]);
-
   const ensured = useMemo(
     () => ensureNationRulerState(playerNation, gameMode, tick),
     [playerNation, gameMode, tick]
@@ -272,11 +266,12 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
     [nations, playerNation.id]
   );
 
-  const legacyBreakdown = useMemo(
-    () => computeNationLegacyBreakdown(playerNation, territories),
-    [playerNation, territories]
-  );
   const availLegacy = getNationLegacyPoints(playerNation);
+  const legacyBreakdown = useMemo(() => computeNationLegacyBreakdown(playerNation, territories), [playerNation, territories]);
+  const unlockedLegacyTiers = Object.values(playerNation.civilizationLegacies ?? {}).reduce(
+    (sum, tier) => sum + Math.max(0, Math.floor(Number(tier) || 0)),
+    0
+  );
   const treasury = Math.floor(playerNation.treasury || 0);
   const unspentAdvPoints = Math.max(
     0,
@@ -316,6 +311,8 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
     [gameMode]
   );
   const modeReforms = useMemo(() => getReformsForMode(gameMode), [gameMode]);
+
+  const totalFocusNodes = getNationalFocusCatalogForNation(playerNation.id, gameMode).length;
 
   const councilEconomySummary = useMemo(
     () => computeNationEconomySummary(playerNation, territories),
@@ -421,8 +418,72 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
         emblemId: 'population',
         shortValue: formatPopulation(totalPlayerPop),
         valueColorClass: 'text-[#fbf4e4]',
-        label: 'Toplam Nüfus ve İnsan Gücü',
-        detail: `Nüfus: ${formatPopulation(totalPlayerPop)} · Yedek İnsan Gücü: ${formatTroops(Math.floor(playerNation.manpower || 0))}`,
+        label: 'Toplam Nüfus',
+        detail: `Toplam nüfus: ${formatPopulation(totalPlayerPop)}`,
+      },
+      {
+        key: 'rank',
+        emblemId: 'trophy_rank',
+        shortValue: `#${playerWorldRank}`,
+        valueColorClass: 'text-[#e0b86e]',
+        label: 'Dünya Güç Sıralaması',
+        detail: `Dünya sıralamasında #${playerWorldRank}`,
+      },
+      {
+        key: 'aggressive_expansion',
+        emblemId: 'aggressive_threat',
+        shortValue: `%${Math.round(playerNation.aggressiveExpansion || 0)}`,
+        valueColorClass: (playerNation.aggressiveExpansion || 0) >= 75 ? 'text-rose-300' : 'text-emerald-300',
+        label: 'Agresif Genişleme',
+        detail: `Agresif genişleme: %${Math.round(playerNation.aggressiveExpansion || 0)} / 100`,
+      },
+      {
+        key: 'credits_debt',
+        emblemId: 'gold',
+        shortValue: formatNumber(treasury),
+        valueColorClass: treasury < 0 ? 'text-rose-300' : 'text-[#f0ca7d]',
+        label: 'Krediler / Borçlar',
+        detail: treasury < 0 ? `Borç: ${Math.abs(treasury).toLocaleString('tr-TR')} altın` : `Hazine kredisi: ${treasury.toLocaleString('tr-TR')} altın`,
+      },
+      {
+        key: 'war_exhaustion',
+        emblemId: 'war',
+        shortValue: `%${Math.round(playerNation.warExhaustion || 0)}`,
+        valueColorClass: (playerNation.warExhaustion || 0) >= 60 ? 'text-rose-300' : 'text-amber-300',
+        label: 'Savaş Yorgunluğu',
+        detail: `Savaş yorgunluğu: %${Math.round(playerNation.warExhaustion || 0)} / 100`,
+      },
+      {
+        key: 'legacy_unlocked',
+        emblemId: 'legacy',
+        shortValue: String(unlockedLegacyTiers),
+        valueColorClass: 'text-amber-300',
+        label: 'Açılan Miraslar',
+        detail: `${unlockedLegacyTiers} medeniyet mirası kademesi açıldı`,
+      },
+      {
+        key: 'tech_points',
+        emblemId: 'advantages_crest',
+        shortValue: String(unspentAdvPoints),
+        valueColorClass: 'text-sky-300',
+        label: 'Teknoloji Puanı',
+        detail: `Harcanabilir teknoloji avantaj puanı: ${unspentAdvPoints}`,
+      },
+      {
+        key: 'focuses',
+        emblemId: 'reforms_edict',
+        shortValue: `${playerNation.completedFocusIds?.length ?? 0}/${totalFocusNodes}`,
+        valueColorClass: 'text-[#e0b86e]',
+        label: 'Açılan Odaklar',
+        detail: `${playerNation.completedFocusIds?.length ?? 0} / ${totalFocusNodes} ulusal odak tamamlandı`,
+      },
+      {
+        key: 'manpower_pool',
+        emblemId: 'manpower',
+        shortValue: formatTroops(Math.floor(playerNation.manpower || 0)),
+        valueColorClass: 'text-[#fbf4e4]',
+        label: 'İnsan Gücü',
+        detail: `Yedek insan gücü: ${formatTroops(Math.floor(playerNation.manpower || 0))}`,
       },
     ];
   }, [
@@ -442,6 +503,13 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
     totalPlayerPop,
     onClose,
     onOpenTechTree,
+    playerWorldRank,
+    playerNation.aggressiveExpansion,
+    playerNation.warExhaustion,
+    playerNation.completedFocusIds,
+    totalFocusNodes,
+    unlockedLegacyTiers,
+    unspentAdvPoints,
   ]);
 
   const candidates = useMemo(() => {
@@ -940,16 +1008,15 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
               </div>
             </div>
 
-            {/* 2B. National statistics remain available in the scrollable panel. */}
-            <div className="px-2.5 py-1.5 bg-[#100c08] border-b border-[#c89d54]/25 shrink-0">
+            <div className="px-2.5 py-1 bg-[#100c08]/70 border-b border-[#c89d54]/15 shrink-0">
               <AoH3StatEmblemStrip
                 items={councilStatItems}
                 compact
+                flat
                 testId="council-stat-emblem-strip"
               />
             </div>
 
-            {/* 3. AoH3 3-Tab Switch + 4-Icon Quick Launcher Bar */}
             <div className="px-2.5 py-1.5 [@media(max-height:540px)_and_(orientation:landscape)]:px-2 [@media(max-height:540px)_and_(orientation:landscape)]:py-1 bg-[#17120d] border-b border-[#c89d54]/25 flex items-center justify-between gap-1.5 shrink-0">
               <div
                 role="tablist"

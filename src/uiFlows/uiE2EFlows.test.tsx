@@ -1156,17 +1156,17 @@ test('E2E UI Flow 6: WW2_1934 TitleMenu badge, BottomNavBar Ordu tab, and TechAd
     })
   );
   assert.ok(
-    navView.container.textContent?.includes('Ordu'),
-    'BottomNavBar must expose Ordu (MILITARY) tab for mobile players'
+    navView.container.textContent?.includes('Güç'),
+    'BottomNavBar must expose the manpower investment tab for mobile players'
   );
   const orduBtn = Array.from(navView.container.querySelectorAll('button')).find((b) =>
-    b.textContent?.includes('Ordu')
+    b.textContent?.includes('Güç')
   );
   assert.ok(orduBtn, 'Ordu button must be interactive');
   await act(async () => {
     orduBtn!.click();
   });
-  assert.equal(clickedTab, 'MILITARY');
+  assert.equal(clickedTab, 'MANPOWER_INVEST');
   await navView.unmount();
 
   const playerWithAdv = {
@@ -1582,7 +1582,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.9.7 button opens updated VersionAndRo
     '../engine/core/terrainAndRulerHelpers'
   );
 
-  assert.equal(APP_VERSION, '1.10.1');
+  assert.equal(APP_VERSION, '1.10.5');
   assert.equal(APP_CREATOR, 'Kadir');
   assert.ok(
     getNationRulerName('792', 'WW2_1934').includes('Atatürk'),
@@ -2340,7 +2340,7 @@ test('E2E UI Flow 12: FullScreenTechTreeModal renders all 12 eras (96 techs), SV
   assert.ok(ctaBtn, 'Inspector CTA button must exist');
   assert.match(
     ctaBtn.textContent || '',
-    /Otomatik Rota Kur\s*\(4 Adım/,
+    /Otomatik Rota Kur\s*\(6 Adım/,
     'Selecting locked Tier 4 tech mil_4 must show 4-step automatic route CTA'
   );
 
@@ -2350,7 +2350,7 @@ test('E2E UI Flow 12: FullScreenTechTreeModal renders all 12 eras (96 techs), SV
 
   const updated = useGameStore.getState().nations['792'];
   assert.equal(updated.activeResearch?.techId, 'mil_1');
-  assert.deepEqual(updated.researchQueue, ['mil_2', 'mil_3', 'mil_4']);
+  assert.deepEqual(updated.researchQueue, ['mil_2', 'eco_1', 'eco_2', 'mil_3', 'mil_4']);
 
   // Also verify active research node shows % directly and CTA offers pause (no redundant disabled "Araştırılıyor (%X)" button)
   await view.unmount();
