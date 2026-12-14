@@ -301,7 +301,7 @@ export function runDailyHumanEconomyAndResearchPhase(ctx: TickContext): void {
       }
     }
 
-    const playerMpCap = computeNationManpowerCap(pNation, ctx.nextTerritories);
+    const playerMpCap = computeNationManpowerCap(pNation, ctx.nextTerritories, ctx.gameMode);
     const nextPlayerManpower =
       pNation.manpower >= playerMpCap
         ? pNation.manpower

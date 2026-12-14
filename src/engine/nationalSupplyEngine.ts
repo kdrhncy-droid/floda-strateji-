@@ -3,6 +3,7 @@ import {
   ActiveWar,
   ArmyMovement,
   DiplomaticRelation,
+  GameModeId,
   Nation,
   SeaArmy,
   Territory,
@@ -471,6 +472,7 @@ export function computeNationalSupplyCapacity(params: {
   totalActiveTroops?: number;
   precomputedBlockadedIds?: Set<string>;
   precomputedOwnedProvs?: Territory[];
+  gameMode?: GameModeId;
 }): NationalSupplyCapacityProfile {
   const {
     nation,
@@ -484,6 +486,7 @@ export function computeNationalSupplyCapacity(params: {
     totalActiveTroops,
     precomputedBlockadedIds,
     precomputedOwnedProvs,
+    gameMode = 'STANDARD_2026',
   } = params;
 
   const connectivity = computeCapitalSupplyConnectivity({
@@ -536,7 +539,7 @@ export function computeNationalSupplyCapacity(params: {
   if (unlockedTechs.includes('eco_4b')) techMult += 0.08;
   if (unlockedTechs.includes('mil_12')) techMult += 0.15;
 
-  techMult *= NATIONAL_SUPPLY_CAPACITY_MULTIPLIER * computeNationFocusModifiers(nation).supplyCapMult;
+  techMult *= NATIONAL_SUPPLY_CAPACITY_MULTIPLIER * computeNationFocusModifiers(nation, gameMode).supplyCapMult;
 
   const rawPool =
     capitalHqBase +

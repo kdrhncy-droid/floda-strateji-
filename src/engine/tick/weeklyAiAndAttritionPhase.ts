@@ -141,16 +141,11 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
     const aiAdvMods = computeTechAdvantageModifiers(ai);
     const aiLegMods = computeCivilizationLegacyModifiers(ai);
     const aiSupplyProfile = computeNationalSupplyCapacity({
-      nation: ai,
-      territories: ctx.nextTerritories,
-      nations: ctx.nextNations,
-      relations: ctx.nextRelations,
-      wars: ctx.nextWars,
-      seaArmies: ctx.nextSeaArmies,
-      movements: ctx.nextMovements,
-      totalActiveTroops: aiGarrisonByOwner[nId] || 0,
-      precomputedBlockadedIds: weeklyBlockadedPortIds,
-      precomputedOwnedProvs: aiAllHeldByOwner[nId] || [],
+      nation: ai, territories: ctx.nextTerritories, nations: ctx.nextNations,
+      relations: ctx.nextRelations, wars: ctx.nextWars, seaArmies: ctx.nextSeaArmies,
+      movements: ctx.nextMovements, totalActiveTroops: aiGarrisonByOwner[nId] || 0,
+      precomputedBlockadedIds: weeklyBlockadedPortIds, precomputedOwnedProvs: aiAllHeldByOwner[nId] || [],
+      gameMode: ctx.gameMode,
     });
     const dailyNet = computeAiDailyEconomyNet({
       nation: ai,
@@ -166,6 +161,7 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
       legMods: aiLegMods,
       aiDiffIncomeMult,
       nationalSupplyProfile: aiSupplyProfile,
+      gameMode: ctx.gameMode,
     });
     const carried = Number(ai.treasuryIncomeRemainder || 0);
     const rawDaily = dailyNet + carried;
@@ -202,16 +198,11 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
     const aiWarCount = activeWarCountByOwner[nId] || 0;
     const aiCrime = computeNationCrimeProfile(ai, ownedTerrs);
     const aiSupplyProfile = computeNationalSupplyCapacity({
-      nation: ai,
-      territories: ctx.nextTerritories,
-      nations: ctx.nextNations,
-      relations: ctx.nextRelations,
-      wars: ctx.nextWars,
-      seaArmies: ctx.nextSeaArmies,
-      movements: ctx.nextMovements,
-      totalActiveTroops: totalAiGarrison,
-      precomputedBlockadedIds: weeklyBlockadedPortIds,
-      precomputedOwnedProvs: aiAllHeldByOwner[nId] || [],
+      nation: ai, territories: ctx.nextTerritories, nations: ctx.nextNations,
+      relations: ctx.nextRelations, wars: ctx.nextWars, seaArmies: ctx.nextSeaArmies,
+      movements: ctx.nextMovements, totalActiveTroops: totalAiGarrison,
+      precomputedBlockadedIds: weeklyBlockadedPortIds, precomputedOwnedProvs: aiAllHeldByOwner[nId] || [],
+      gameMode: ctx.gameMode,
     });
     const econOut = computeAiWeeklyEconomyNet({
       nation: ai,
@@ -227,6 +218,7 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
       legMods: aiLegMods,
       aiDiffIncomeMult,
       nationalSupplyProfile: aiSupplyProfile,
+      gameMode: ctx.gameMode,
     });
     // Günlük AI ekonomi geçişi yukarıda uygulandı; burada yalnızca haftalık
     // kredi kararı için güncel hazineyi kullan, geliri ikinci kez yazma.

@@ -245,6 +245,7 @@ export function evaluateAiMilitaryAidOnTick(params: {
         wars,
         movements,
         seaArmies,
+        gameMode,
       });
       const donorSupply = computeNationalSupplyCapacity({
         nation: donor,
@@ -254,6 +255,7 @@ export function evaluateAiMilitaryAidOnTick(params: {
         wars,
         movements,
         seaArmies,
+        gameMode,
       });
       const playerSupplyBeforePct = Math.round(playerSupply.utilizationRatio * 100);
       const playerSupplyAfterPct = Math.round(

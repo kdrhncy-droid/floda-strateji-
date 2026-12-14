@@ -313,9 +313,11 @@ export function computeNationFocusModifiers(
     tradeMult: Number(Math.max(0.65, 1 + tradePct / 100).toFixed(3)),
     militaryProdMult: Number(Math.max(0.65, 1 + milProdPct / 100).toFixed(3)),
     constructionSpeedMult: Number(Math.max(0.7, 1 + constrPct / 100).toFixed(3)),
-    buildDurationMult: Number(
-      Math.max(0.75, Math.min(1.35, 1 / (1 + constrPct / 100))).toFixed(3)
-    ),
+    // Construction speed focuses already multiply the DAILY queue progress
+    // (`dailyProvinceQueuesPhase`: civShareMult × constructionSpeedMult).
+    // Applying the same pct again here as a duration multiplier would double
+    // count it (totalDays ÷ (1+c) at queue time, then progress ×(1+c) each day).
+    buildDurationMult: 1,
     supplyCapMult: Number(Math.max(0.7, 1 + supplyPct / 100).toFixed(3)),
     combatPowerBonus: Number(Math.max(-0.25, combatPct / 100).toFixed(3)),
     manpowerCapMult: Number(Math.max(0.75, 1 + mpCapPct / 100).toFixed(3)),

@@ -68,8 +68,9 @@ export const Hoi4EconomyPanel: React.FC<CommandDrawersProps> = ({
         territories: ownedTerritories,
         wars,
         energyProductionMult: playerEconomy.energyProfile?.productionMultiplier ?? 1.0,
+        gameMode,
       }),
-    [playerNation, ownedTerritories, wars, playerEconomy.energyProfile?.productionMultiplier]
+    [playerNation, ownedTerritories, wars, playerEconomy.energyProfile?.productionMultiplier, gameMode]
   );
 
   const provinceInvestRows = useMemo(() => {

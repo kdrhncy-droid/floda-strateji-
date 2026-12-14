@@ -177,8 +177,8 @@ export function useCampaignSessionState({
   );
 
   const playerManpowerCap = useMemo(
-    () => computeNationManpowerCap(playerNation, territories),
-    [playerNation, territories]
+    () => computeNationManpowerCap(playerNation, territories, gameMode),
+    [playerNation, territories, gameMode]
   );
 
   // Weekly-throttled world power rankings (shared by TopHudBar rank badge and SmartCoreLoopStrip)

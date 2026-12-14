@@ -104,8 +104,8 @@ export const Hoi4ConstructionPanel: React.FC<CommandDrawersProps> = ({
   }, [playerNation.unlockedTechs, advMods.buildCostMult, legMods.buildCostMult]);
 
   const buildDurationMult = useMemo(
-    () => getBuildingDurationMultiplier(playerNation),
-    [playerNation]
+    () => getBuildingDurationMultiplier(playerNation, gameMode),
+    [playerNation, gameMode]
   );
   const energyProfile = useMemo(
     () => computeNationEnergyProfile(playerNation, ownedTerritories),

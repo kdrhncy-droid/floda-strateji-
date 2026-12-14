@@ -1,5 +1,5 @@
 import { BASE_ARMY_UPKEEP_PER_THOUSAND } from '../core/armyUpkeep';
-import { Nation, Territory } from '../../types/game';
+import { GameModeId, Nation, Territory } from '../../types/game';
 import { calculateProvinceDevelopment } from '../core/provinceDevelopmentCalc';
 import { getTerritoryAssimilationEfficiency } from '../core/riseAndAssimilationHelpers';
 import { computeCivilizationLegacyModifiers } from '../civilizationLegacyEngine';
@@ -28,6 +28,7 @@ export interface AiWeeklyEconomyInput {
   legMods: ReturnType<typeof computeCivilizationLegacyModifiers>;
   aiDiffIncomeMult: number;
   nationalSupplyProfile?: NationalSupplyCapacityProfile;
+  gameMode?: GameModeId;
 }
 
 export interface AiWeeklyEconomyResult {
@@ -168,6 +169,7 @@ export function computeAiWeeklyEconomyNet(
       nations: { [nation.id]: nation },
       totalActiveTroops: totalAiGarrison,
       precomputedOwnedProvs: ownedTerrs,
+      gameMode: input.gameMode,
     });
   }
 

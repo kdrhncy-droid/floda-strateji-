@@ -864,6 +864,7 @@ export function calculateNationEconomy(
     totalActiveTroops: totalTroops,
     precomputedBlockadedIds: navalBlockadedSet,
     precomputedOwnedProvs: allHeldTerritories,
+    gameMode,
   });
 
   // Multi-front war mobilization + war exhaustion + national supply capacity overage surcharge
@@ -1024,7 +1025,8 @@ export function calculateNationEconomy(
 
 export function computeNationManpowerCap(
   nation: Nation,
-  territories: Record<string, Territory>
+  territories: Record<string, Territory>,
+  gameMode: GameModeId = 'STANDARD_2026'
 ): number {
   let ownedCount = 0;
   let totalBarracks = 0;
@@ -1058,7 +1060,7 @@ export function computeNationManpowerCap(
     totalGranaries * 6_000 + totalManpowerInvested * 3_000 + popCapBonus + advAcadCap;
   const advMods = computeTechAdvantageModifiers(nation);
   const legMods = computeCivilizationLegacyModifiers(nation);
-  const focusMods = computeNationFocusModifiers(nation);
+  const focusMods = computeNationFocusModifiers(nation, gameMode);
   return Math.max(50_000, Math.round(rawCap * techBonus * advMods.manpowerCapMult * legMods.manpowerCapMult * focusMods.manpowerCapMult));
 }
 
@@ -1087,7 +1089,8 @@ export interface NationRegimentStats {
 export function computeNationRegimentStats(
   nation: Nation,
   territories: Record<string, Territory> | Territory[],
-  totalActiveTroops: number
+  totalActiveTroops: number,
+  gameMode: GameModeId = 'STANDARD_2026'
 ): NationRegimentStats {
   const terrList = Array.isArray(territories)
     ? territories
@@ -1137,7 +1140,7 @@ export function computeNationRegimentStats(
     popCapBonus;
   const advMods = computeTechAdvantageModifiers(nation);
   const legMods = computeCivilizationLegacyModifiers(nation);
-  const focusMods = computeNationFocusModifiers(nation);
+  const focusMods = computeNationFocusModifiers(nation, gameMode);
   const scaledMpCap = rawMpCap * techBonus * advMods.manpowerCapMult * legMods.manpowerCapMult * focusMods.manpowerCapMult;
   const manpowerCap = Math.max(50_000, Math.round(scaledMpCap));
   const activeManpower = Math.max(0, Math.round(nation.manpower || 0));

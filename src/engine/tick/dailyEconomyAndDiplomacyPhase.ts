@@ -41,6 +41,7 @@ export function runDailyIndustrialEquipmentPhase(ctx: TickContext): void {
       ownedTerritories: owned,
       wars: ctx.nextWars,
       isHuman: ctx.humanNationIdSet.has(nationId),
+      gameMode: ctx.gameMode,
     });
     if (!result.changed) continue;
 

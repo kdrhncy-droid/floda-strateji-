@@ -358,7 +358,7 @@ export function computeWorldPowerRankings(
       const advMods = computeTechAdvantageModifiers(n);
       const legMods = computeCivilizationLegacyModifiers(n);
       const legBreak = computeNationLegacyBreakdown(n, nationTerrAll);
-      const regStats = computeNationRegimentStats(n, nationTerrAll, st.army);
+      const regStats = computeNationRegimentStats(n, nationTerrAll, st.army, gameMode);
 
       const unlockedLegacies: RankingLegacyItem[] = [];
       for (let i = 0; i < CIVILIZATION_LEGACIES.length; i++) {

@@ -463,6 +463,7 @@ export function runOnMapBattlesPhase(ctx: TickContext): void {
       wars: ctx.nextWars,
       seaArmies: ctx.nextSeaArmies,
       movements: ctx.nextMovements,
+      gameMode: ctx.gameMode,
     });
     battleNationalSupplyCache.set(nationId, cached);
     return cached;
