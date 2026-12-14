@@ -12,6 +12,7 @@
 - `public/assets/audio/` auditinde 6 eski ve referanssız SFX dosyası belirlendi ve repodan çıkarıldı.
 - Aktif ses manifestindeki 18 SFX ve 6 müzik parçası korundu.
 - `public/assets/audio/music/SOURCES.md` Plevne ve Mebusan marşlarının kaynaklarını belgeler; Wesnoth parçaları için lisans/kaynak doğrulaması hâlâ ayrı bir görevdir.
+- Görsel auditinde `src/assets/images/menu_economy.jpg` ve eski `modern_leader_slavic_eurasia_1796839785453.jpg` dosyalarının hiçbir import, resolver, glob veya test referansı bulunmadı; bu iki dosya da repodan çıkarıldı.
 - `src/assets/images/` ve harita verileri dinamik resolver/canvas akışları nedeniyle bu aşamada silinmedi.
 
 ## Temizlik politikası
@@ -28,6 +29,7 @@ Bir asset silinmeden önce şu kontroller uygulanır:
 
 - `public/assets/audio/`: Wesnoth müziklerinin lisans doğrulaması ve aktif ses manifestinin tek dosyada toplanması.
 - `src/assets/images/`: aktif resolver ve senaryo bazlı kullanım haritası.
+- Büyük JPG görseller: kalite karşılaştırmalı WebP/AVIF denemesi; toplu dönüşüm henüz uygulanmadı.
 - `src/data/json/refinedWorldGeometry.json`: sıkıştırma/lazy loading değerlendirmesi.
 - Büyük runtime görselleri: WebP/AVIF dönüşümünün kalite ve mobil performans karşılaştırması.
 
