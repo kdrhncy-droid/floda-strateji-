@@ -1571,7 +1571,7 @@ test('E2E UI Flow 8: ConstructionDrawer category switch syncs city list, hides 0
   await foreignProvinceView.unmount();
 });
 
-test('E2E UI Flow 9: TitleMenuModal (i) v1.10.8 button opens updated VersionAndRoadmapModal changelog and roadmap', async () => {
+test('E2E UI Flow 9: TitleMenuModal (i) v1.10.9 button opens updated VersionAndRoadmapModal changelog and roadmap', async () => {
   ensureHappyDomInstalled();
   const { useGameStore } = await import('../store/useGameStore');
   const { TitleMenuModal } = await import('../components/TitleMenuModal');
@@ -1582,7 +1582,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.10.8 button opens updated VersionAndR
     '../engine/core/terrainAndRulerHelpers'
   );
 
-  assert.equal(APP_VERSION, '1.10.8');
+  assert.equal(APP_VERSION, '1.10.9');
   assert.equal(APP_CREATOR, 'Kadir');
   assert.ok(
     getNationRulerName('792', 'WW2_1934').includes('Atatürk'),
@@ -1628,7 +1628,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.10.8 button opens updated VersionAndR
     '[data-testid="version-roadmap-modal"]'
   );
   assert.ok(modal, 'VersionAndRoadmapModal must open on (i) click');
-  assert.ok(modal.textContent?.includes('Önceki Teknoloji Ağacı ve Eşit Ülke Rozetleri'));
+  assert.ok(modal.textContent?.includes('Mobil Teknoloji Ağacı ve Sabit HUD'));
   assert.ok(modal.textContent?.includes('1.9.2'), 'historical changelog versions must remain available');
   assert.ok(
     modal.className.includes('max-h-[calc(100dvh-1rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))]'),
@@ -2246,6 +2246,9 @@ test('E2E UI Flow 11 (v1.5.0): AoH3 1-click country flag shortcuts open NationDi
 
 test('E2E UI Flow 12: FullScreenTechTreeModal renders all 12 eras (96 techs), SVG prerequisite curves, and launches automatic prerequisite routes', async () => {
   ensureHappyDomInstalled();
+  const originalViewport = { width: window.innerWidth, height: window.innerHeight };
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+  Object.defineProperty(window, 'innerHeight', { configurable: true, value: 844 });
   const { useGameStore } = await import('../store/useGameStore');
   const { FullScreenTechTreeModal } = await import(
     '../components/modals/FullScreenTechTreeModal'
@@ -2300,6 +2303,33 @@ test('E2E UI Flow 12: FullScreenTechTreeModal renders all 12 eras (96 techs), SV
     })
   );
 
+  // Verify phone-friendly dimensions, persistent HUD rails, and removed strips.
+  const mobileNode = view.container.querySelector(
+    '[data-testid="fs-tech-node-mil_4"]'
+  ) as HTMLButtonElement | null;
+  assert.ok(mobileNode);
+  assert.equal(mobileNode.style.width, '124px');
+  assert.equal(mobileNode.style.height, '48px');
+  assert.ok(mobileNode.className.includes('bg-[#242424]'));
+  assert.equal(view.container.querySelector('[data-testid="tech-recommended-action"]'), null);
+  assert.equal(view.container.querySelector('[data-testid="tech-tree-status-legend"]'), null);
+  const pinnedEraRail = view.container.querySelector(
+    '[data-testid="fullscreen-era-header-rail"]'
+  ) as HTMLElement | null;
+  assert.equal(pinnedEraRail?.style.position, 'sticky');
+  assert.equal(pinnedEraRail?.style.top, '0px');
+  const pinnedCorner = view.container.querySelector(
+    '[data-testid="fullscreen-tech-tree-corner"]'
+  ) as HTMLElement | null;
+  assert.equal(pinnedCorner?.style.position, 'sticky');
+  assert.equal(pinnedCorner?.style.left, '20px');
+  assert.equal(view.container.querySelector('[data-testid="fullscreen-tech-popover"]'), null);
+  const pinnedBranchRail = view.container.querySelector(
+    '[data-testid="tech-tree-branch-rail"]'
+  ) as HTMLElement | null;
+  assert.equal(pinnedBranchRail?.style.position, 'sticky');
+  assert.equal(pinnedBranchRail?.style.left, '0px');
+
   // Verify all 12 era columns and 96 tech nodes render without duplicate era-jump bars or branch filter clutter
   for (let tier = 1; tier <= 12; tier++) {
     assert.ok(
@@ -2328,11 +2358,6 @@ test('E2E UI Flow 12: FullScreenTechTreeModal renders all 12 eras (96 techs), SV
   const directedPaths = Array.from(svgPaths).filter((path) =>
     path.hasAttribute('marker-end')
   );
-  const statusLegend = view.container.querySelector(
-    '[data-testid="tech-tree-status-legend"]'
-  );
-  assert.ok(statusLegend, 'Technology status legend must be visible');
-  assert.match(statusLegend.textContent || '', /Araştırıldı.*Araştırılabilir.*Araştırılıyor.*Kilitli/);
   assert.ok(
     directedPaths.length >= 80 &&
       directedPaths.every((path) =>
@@ -2401,6 +2426,14 @@ test('E2E UI Flow 12: FullScreenTechTreeModal renders all 12 eras (96 techs), SV
   assert.doesNotMatch(activeCta.textContent || '', /Araştırılıyor\s*\(/);
   assert.match(activeCta.textContent || '', /Duraklat/);
   await viewWithActive.unmount();
+  Object.defineProperty(window, 'innerWidth', {
+    configurable: true,
+    value: originalViewport.width,
+  });
+  Object.defineProperty(window, 'innerHeight', {
+    configurable: true,
+    value: originalViewport.height,
+  });
 });
 
 test('E2E UI Flow 13 (v1.6.3): LegacyFullscreenModal renders 4 panoramic branch strips × 4 slices (16 legacies × 5 tiers = X/80) with 5-tier progression', async () => {

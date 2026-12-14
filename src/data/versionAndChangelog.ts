@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.10.8';
+export const APP_VERSION = '1.10.9';
 export const APP_BUILD_DATE = '14 Aralık 2026';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
@@ -20,10 +20,22 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.10.9',
+    title: 'Mobil Teknoloji Ağacı ve Sabit HUD',
+    dateLabel: '14 Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Mobil Teknoloji Ağacı: Dar telefon ekranlarında ağaç otomatik olarak daha küçük ölçekte açılır; kartlar, dal etiketleri ve üst kontrol HUD’u sıkıştırılarak daha çok teknoloji aynı anda görünür.',
+      'Sabit Kaydırma HUD’ları: Ekonomi/uzmanlık dal rayı yatay kaydırmada; çağ başlıkları dikey kaydırmada sabit kalır. Sol üst dal başlığı da yatay kaydırmada yerini korur.',
+      'Daha Temiz Ağaç: “Devletine öneri” ve araştırma durumu açıklama şeritleri kaldırıldı. Kilitli, henüz araştırılmamış teknolojiler mavi yerine koyu gri gösterilir.',
+      'Telefon Ekranı: Ayrıntı penceresi mobilde başlangıçta kapalıdır; bir teknolojiye dokunarak açılır. Ana menü (i) sürüm notu ve sürüm metaverisi eşitlendi.',
+    ],
+  },
+  {
     version: '1.10.8',
     title: 'Önceki Teknoloji Ağacı ve Eşit Ülke Rozetleri',
     dateLabel: '14 Aralık 2026',
-    isCurrent: true,
+    isCurrent: false,
     highlights: [
       'Teknoloji Ağacı: Son görsel sıkılaştırma geri alındı; önceki çağ sütunu ve dal ölçüleri, koyu arka plan ve mevcut menü düzeni geri getirildi. Araştırma işleyişi, önkoşul okları ve kontroller korundu.',
       'Ülke Rozetleri: Oyuncu ülkesi Konseyindeki rozetler AI ülke Özetindeki gibi ayrı, arka planlı kartlar halinde gösterilir; arka plan, çerçeve, boyut ve 5 sütunlu düzen ortaklaştırıldı.',
