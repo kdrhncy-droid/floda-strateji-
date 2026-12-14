@@ -46,6 +46,7 @@ import { FullScreenTechTreeModal } from './FullScreenTechTreeModal';
 import { WorldRankingsModal } from './WorldRankingsModal';
 import { AoH3CouncilModal } from './AoH3CouncilModal';
 import { NationalFocusTreeModal } from './NationalFocusTreeModal';
+import { IncomingMilitaryAidModal } from './IncomingMilitaryAidModal';
 
 const CampaignOutcomeModal = lazyWithRetry(() =>
   import('./CampaignOutcomeModal').then((m) => ({
@@ -623,6 +624,20 @@ export function FocusTreeModalHost() {
       gameMode={gameMode}
       onClose={() => setOpen(false)}
       onStartNationalFocus={startNationalFocus}
+    />
+  );
+}
+
+export function IncomingMilitaryAidHost() {
+  const offers = useGameStore((s) => s.pendingMilitaryAidOffers);
+  const respond = useGameStore((s) => s.respondToMilitaryAidOffer);
+  const current = offers[0] ?? null;
+  if (!current) return null;
+  return (
+    <IncomingMilitaryAidModal
+      offer={current}
+      queueLength={offers.length}
+      onRespond={respond}
     />
   );
 }

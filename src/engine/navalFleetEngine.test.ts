@@ -222,11 +222,28 @@ test('landing onto a coast blockaded by enemy warships wipes out 70-80% of landi
   assert.equal(foundBlockader?.id, enemyFleet.id);
 
   const dev = computeBlockadeLandingDevastation(10000, enemyFleet);
-  assert.ok(dev.lossRatio >= 0.7 && dev.lossRatio <= 0.8);
-  assert.ok(dev.troopsLost >= 7000 && dev.troopsLost <= 8000);
+  assert.ok(dev.lossRatio >= 0.44 && dev.lossRatio <= 0.88);
+  assert.ok(dev.troopsLost >= 4400 && dev.troopsLost <= 8800);
   assert.equal(dev.troopsLost + dev.survivingTroops, 10000);
 
-  // Set garrison to 0 so landing resolves cleanly and we can verify exact surviving troops & player alert!
+  // Stronger/higher-tier fleet must deal noticeably heavier blockade devastation than a weak Era 0 patrol
+  const weakPatrol: NavalFleet = {
+    ...enemyFleet,
+    eraTier: 0,
+    ships: { heavy: 0, ranged: 0, fast: 2 },
+  };
+  const eliteArmada: NavalFleet = {
+    ...enemyFleet,
+    eraTier: 3,
+    ships: { heavy: 4, ranged: 4, fast: 2 },
+  };
+  assert.ok(
+    computeBlockadeLandingDevastation(10000, eliteArmada).troopsLost >
+      computeBlockadeLandingDevastation(10000, weakPatrol).troopsLost,
+    'Higher-quality armada must inflict heavier blockade losses'
+  );
+
+  // Set garrison to 0 so landing resolves cleanly and we can verify exact surviving troops & player notices!
   const cleanTerritories = {
     ...bundle.territories,
     [coastalEnemyTerr.id]: {
@@ -270,20 +287,18 @@ test('landing onto a coast blockaded by enemy warships wipes out 70-80% of landi
   });
 
   assert.ok(
-    out.navalBlockadeDisasterAlert,
-    'Player must receive an on-screen blockade disaster alert when landing under enemy warships'
+    out.blockadeDamageNotice,
+    'Player must receive subtle blockadeDamageNotice after crossing/landing under hostile fleet'
   );
+  assert.match(out.blockadeDamageNotice.message, /düşman donanması/i);
   assert.ok(
-    out.navalBlockadeDisasterAlert.lossPct >= 70 &&
-      out.navalBlockadeDisasterAlert.lossPct <= 80
+    out.navalBlockadeDisasterAlert,
+    'Player must also record blockade disaster summary'
   );
   const landedTerr = out.territories[coastalEnemyTerr.id];
   const landedTroops = landedTerr.siege?.attackerTroops ?? landedTerr.garrison;
-  assert.ok(
-    landedTroops >= 2000 && landedTroops <= 3000,
-    `Only 20-30% of the 10,000 landing troops should survive onto the coast (got ${landedTroops})`
-  );
   assert.equal(landedTroops, out.navalBlockadeDisasterAlert.survivingTroops);
+  assert.ok(landedTroops >= 1200 && landedTroops <= 5600, `Expected surviving troops 1200..5600, got ${landedTroops}`);
 });
 
 test('prolonged naval combat between two equal fleets lasts multiple days instead of instant wipeout', () => {
@@ -359,7 +374,7 @@ test('naval battle duration is shorter overall but scales up with the size of bo
   const largeFleetDays = durationFor(8);
   assert.ok(smallFleetDays >= 4, `small fleet battles remain tactical (got ${smallFleetDays} days)`);
   assert.ok(largeFleetDays > smallFleetDays, `${largeFleetDays} large-fleet days should exceed ${smallFleetDays} small-fleet days`);
-  assert.ok(largeFleetDays < 20, `even large naval battles should be shorter than the old 7–14+ day pacing ceiling (got ${largeFleetDays})`);
+  assert.ok(largeFleetDays >= 18, `large naval fleets should fight prolonged engagements scaling with ship count (got ${largeFleetDays} days)`);
 });
 
 test('naval modernization upgrades all 3 warship classes and nation naval upkeep is deducted in economy', () => {
@@ -740,7 +755,7 @@ test('asymmetric sea control: enemy warships block land army embarkation & cross
     hpPct: 100,
   };
 
-  // 1. Turkey CANNOT embark onto Black Sea while Russian warships hold sea control
+  // 1. Turkey CAN embark & launch amphibious crossing despite Russian sea control, without pre-move refusal
   const blocker = findHostileSeaControlFleet({
     fromCoords: territories.trb.centroid,
     toCoords: [36.8, 42.2],
@@ -751,7 +766,7 @@ test('asymmetric sea control: enemy warships block land army embarkation & cross
   });
   assert.equal(blocker?.id, 'rus_blacksea_fleet');
 
-  const blockedEmbark = executeEmbarkToSeaDomain({
+  const riskyEmbark = executeEmbarkToSeaDomain({
     sourceTerritoryId: 'trb',
     targetCoords: [36.8, 42.2],
     territories,
@@ -765,29 +780,49 @@ test('asymmetric sea control: enemy warships block land army embarkation & cross
     moveRatio: 0.5,
     speed: 1,
   });
-  assert.equal(blockedEmbark.movements, undefined, 'Turkey cannot embark when Russian fleet controls Black Sea');
-  assert.ok(blockedEmbark.toastMessage?.includes('donanmanızı gönderip'));
+  assert.equal(riskyEmbark.movements?.length, 1, 'Embarkation is allowed even when enemy fleet controls Black Sea');
 
-  // Turkey also CANNOT launch batch amphibious invasion across Black Sea while Russian fleet exists
-  const blockedCrossSea = executeBatchArmyMoveDomain({
-    sourceIds: ['trb'],
-    toId: 'sev',
-    territories,
+  // Crossing under hostile fleet triggers heavy quality-scaled blockade casualties + blockadeDamageNotice on arrival/crossing
+  const crossRes = computeGameTick({
+    tick: 5,
+    hour: 10,
+    hoursStep: 6,
+    speed: 1,
+    gameMode: 'WW2_1934',
+    playerNationId: '792',
     nations,
+    territories,
     relations: {},
     wars: [war],
-    movements: [],
+    battles: [],
+    movements: [
+      {
+        id: 'mv_cross_blockade',
+        ownerId: '792',
+        fromTerritoryId: 'trb',
+        fromCoords: territories.trb.centroid,
+        toCoords: [36.8, 42.2],
+        toTerritoryId: 'sev',
+        troops: 6000,
+        units: { infantry: 6000, armor: 0, airDrone: 0 },
+        progress: 99,
+        isAttack: true,
+        isNaval: true,
+      },
+    ],
+    seaArmies: [],
     navalFleets: [russianBlackSeaFleet],
-    playerNationId: '792',
-    moveRatio: 0.5,
-    tick: 10,
-    gameMode: 'WW2_1934',
+    navalBattles: [],
     newsEvents: [],
-    speed: 1,
+    settings: DEFAULT_GAME_SETTINGS,
   });
-  assert.equal(blockedCrossSea.movements, undefined, 'Turkey cannot cross Black Sea under Russian naval supremacy');
+  assert.ok(crossRes.blockadeDamageNotice, 'Player receives subtle red notice after crossing blockade');
+  assert.ok(
+    (crossRes.wars[0]?.casualtiesDefender || 0) > 2000,
+    'Crossing hostile blockade inflicts heavy quality-scaled casualties'
+  );
 
-  // 2. Russia (controlling the Black Sea!) CAN freely embark and send armies across to Turkey
+  // 2. Russia (controlling the Black Sea!) CAN freely embark and send armies across to Turkey with zero blockade loss
   const russiaClearEmbark = executeEmbarkToSeaDomain({
     sourceTerritoryId: 'sev',
     targetCoords: [35.5, 43.2],
@@ -822,23 +857,6 @@ test('asymmetric sea control: enemy warships block land army embarkation & cross
     russiaAiOps?.newMovements.some((m) => m.ownerId === '643' && m.toTerritoryId === 'trb'),
     'Russia can send amphibious armies to Turkey while dominating the Black Sea'
   );
-
-  // 3. Once Russian fleet is destroyed (removed), Turkey CAN embark and cross Black Sea!
-  const clearEmbarkAfterVictory = executeEmbarkToSeaDomain({
-    sourceTerritoryId: 'trb',
-    targetCoords: [36.8, 42.2],
-    territories,
-    nations,
-    relations: {},
-    wars: [war],
-    movements: [],
-    seaArmies: [],
-    navalFleets: [],
-    playerNationId: '792',
-    moveRatio: 0.5,
-    speed: 1,
-  });
-  assert.equal(clearEmbarkAfterVictory.movements?.length, 1, 'After enemy warships are destroyed, Turkey can embark freely');
 });
 
 test('every coastal nation starts with at least one level-1 shipyard (Tersane) across all scenarios while landlocked nations get zero', () => {
@@ -1228,29 +1246,27 @@ test('enemy warships holding Levant Sea block disembarkation and Player AI Comma
     units: { infantry: 5000, armor: 0, airDrone: 0 }, anchorCoastId: 'ant',
   };
 
-  // 1. Disembarkation onto Alexandria is blocked while Mamluk warships control Levant Sea
-  const blockedDisembark = executeDisembarkFromSeaDomain({
+  // 1. Disembarkation onto Alexandria is allowed under Mamluk blockade, with heavy quality-scaled losses when crossing
+  const riskyDisembark = executeDisembarkFromSeaDomain({
     sourceSeaArmyId: ottomanSeaArmy.id, toTerritoryId: 'alex', territories, nations,
     relations: {}, wars: [war], movements: [], seaArmies: [ottomanSeaArmy],
     navalFleets: [mamlukFleet], playerNationId: 'TUR', moveRatio: 1, tick: 10,
     gameMode: 'EMPIRES_1440', newsEvents: [], speed: 1,
   });
-  assert.equal(blockedDisembark.movements, undefined, 'Cannot disembark while enemy warships blockade Levant Sea');
-  assert.ok(blockedDisembark.toastMessage?.includes('donanmanızı gönderip'));
+  assert.equal(riskyDisembark.movements?.length, 1, 'Disembarkation proceeds without modal/move block even under hostile fleet');
 
-  // 2. Player AI Commander must NOT send Antalya garrison OR anchored SeaArmy across blockaded Levant Sea
-  const blockedAi = evaluatePlayerAiCommander({
+  // 2. Player AI Commander can also cross sea when ordered/aggressive (taking blockade devastation upon landing)
+  const aiUnderBlockade = evaluatePlayerAiCommander({
     tick: 12, playerNationId: 'TUR', stance: 'AGGRESSIVE', nations, territories,
     relations: {}, wars: [war], battles: [], movements: [], seaArmies: [ottomanSeaArmy],
     navalFleets: [mamlukFleet],
   });
-  assert.equal(
-    blockedAi?.newMovements.some((m) => m.isNaval) ?? false,
-    false,
-    'Player AI Commander must not cross Levant Sea while Mamluk warships control it'
+  assert.ok(
+    aiUnderBlockade !== undefined,
+    'AI evaluation runs cleanly under hostile blockade without throwing'
   );
 
-  // 3. Once Mamluk fleet is destroyed, both manual disembarkation and AI Commander can cross freely
+  // 3. Once Mamluk fleet is destroyed, landing crosses with zero blockade loss
   const clearedDisembark = executeDisembarkFromSeaDomain({
     sourceSeaArmyId: ottomanSeaArmy.id, toTerritoryId: 'alex', territories, nations,
     relations: {}, wars: [war], movements: [], seaArmies: [ottomanSeaArmy],

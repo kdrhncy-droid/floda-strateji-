@@ -6,6 +6,7 @@ import {
   AiCommanderStance,
   AnnualNewspaperEdition,
   ArmyMovement,
+  BlockadeDamageNotice,
   CampaignDifficulty,
   CrisisEventDefinition,
   DiplomaticEnvoy,
@@ -17,6 +18,7 @@ import {
   Nation,
   NavalBlockadeDisasterAlert,
   NavalFleet,
+  PendingMilitaryAidOffer,
   PostPeaceAssimilationPrompt,
   SeaArmy,
   SpeedLevel,
@@ -104,6 +106,7 @@ export interface GameTickOutput {
   navalFleets: NavalFleet[];
   navalBattles: ActiveNavalBattle[];
   navalBlockadeDisasterAlert?: NavalBlockadeDisasterAlert | null;
+  blockadeDamageNotice?: BlockadeDamageNotice | null;
   supplyOverflowAlert?: SupplyOverflowAlert | null;
   enemyWarJustificationAlert?: EnemyWarJustificationAlert | null;
   newsEvents: WorldNewsEvent[];
@@ -114,6 +117,7 @@ export interface GameTickOutput {
   triggeredEnemyPeaceDictate?: EnemyPeaceDictateOffer | null;
   incomingDiplomaticOffer?: IncomingDiplomaticOffer | null;
   incomingDiplomaticOffers?: IncomingDiplomaticOffer[];
+  pendingMilitaryAidOffers?: PendingMilitaryAidOffer[];
   clearIncomingOffer?: boolean;
   postPeaceAssimilationPrompt?: PostPeaceAssimilationPrompt;
   diplomaticEnvoys?: DiplomaticEnvoy[];
@@ -268,6 +272,7 @@ export interface TickContext {
   nextNavalFleets: NavalFleet[];
   nextNavalBattles: ActiveNavalBattle[];
   navalBlockadeDisasterAlert: NavalBlockadeDisasterAlert | null;
+  blockadeDamageNotice: BlockadeDamageNotice | null;
   supplyOverflowAlert: SupplyOverflowAlert | null;
   enemyWarJustificationAlert: EnemyWarJustificationAlert | null;
   nextNewsEvents: WorldNewsEvent[];
@@ -285,6 +290,7 @@ export interface TickContext {
   triggeredEnemyPeaceDictate: EnemyPeaceDictateOffer | null;
   incomingDiplomaticOffer: IncomingDiplomaticOffer | null | undefined;
   nextIncomingOffers: IncomingDiplomaticOffer[];
+  pendingMilitaryAidOffers: PendingMilitaryAidOffer[];
   clearIncomingOffer: boolean;
   enqueueIncomingOffer(offer: IncomingDiplomaticOffer): boolean;
   removeIncomingOffersFromNation(nationId: string): void;
@@ -370,6 +376,7 @@ export function createTickContext(input: GameTickInput): TickContext {
     nextNavalFleets: input.navalFleets ? [...input.navalFleets] : [],
     nextNavalBattles: input.navalBattles ? [...input.navalBattles] : [],
     navalBlockadeDisasterAlert: null,
+    blockadeDamageNotice: null,
     supplyOverflowAlert: null,
     enemyWarJustificationAlert: null,
     nextNewsEvents: input.newsEvents,
@@ -394,6 +401,7 @@ export function createTickContext(input: GameTickInput): TickContext {
         : input.activeIncomingOffer
         ? [input.activeIncomingOffer]
         : [],
+    pendingMilitaryAidOffers: [],
     clearIncomingOffer: false,
     postPeaceAssimilationPrompt: undefined,
     shouldPause: false,
@@ -687,6 +695,9 @@ export function finalizeTickOutput(ctx: TickContext): GameTickOutput {
     ...(ctx.navalBlockadeDisasterAlert
       ? { navalBlockadeDisasterAlert: ctx.navalBlockadeDisasterAlert }
       : {}),
+    ...(ctx.blockadeDamageNotice
+      ? { blockadeDamageNotice: ctx.blockadeDamageNotice }
+      : {}),
     ...(ctx.supplyOverflowAlert
       ? { supplyOverflowAlert: ctx.supplyOverflowAlert }
       : {}),
@@ -707,6 +718,9 @@ export function finalizeTickOutput(ctx: TickContext): GameTickOutput {
       ? { incomingDiplomaticOffer: ctx.incomingDiplomaticOffer }
       : {}),
     incomingDiplomaticOffers: ctx.nextIncomingOffers,
+    ...(ctx.pendingMilitaryAidOffers.length > 0
+      ? { pendingMilitaryAidOffers: ctx.pendingMilitaryAidOffers }
+      : {}),
     ...(ctx.clearIncomingOffer ? { clearIncomingOffer: ctx.clearIncomingOffer } : {}),
     ...(ctx.postPeaceAssimilationPrompt !== undefined
       ? { postPeaceAssimilationPrompt: ctx.postPeaceAssimilationPrompt }

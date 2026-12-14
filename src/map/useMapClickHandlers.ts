@@ -1,7 +1,6 @@
 import { isNavalLandingMovement } from '../engine/actions/redirectMarchingArmy';
 import React, { useCallback } from 'react';
 import type { GeoCountryFeature } from '../engine/worldBuilder';
-import { isTerritoryCoastal } from '../engine/world/coastalGeography';
 import type { MapLabelDensityOption } from '../engine/gameSettings';
 import type { ActiveWar, ArmyMovement, DiplomaticRelation, MapMode, Nation, NavalFleet, SeaArmy, SpeedLevel, Territory } from '../types/game';
 import {
@@ -299,11 +298,7 @@ export function useMapClickHandlers({ clickContextRef, canvasRef, containerRef, 
     }
 
     // 2. O(log N) RBush hit-test for province polygon — instant AoH3 response!
-    // Disable centroid proximity fallback when ordering fleets, sea armies, or coastal land armies so clicks on coastal water stay on water.
-    const isCoastalArmyOrder = Boolean(
-      ctxState.armyOrderSourceId &&
-        isTerritoryCoastal(ctxState.territories[ctxState.armyOrderSourceId])
-    );
+    // Disable centroid proximity fallback whenever ordering fleets, sea armies, or any land army so open-water clicks trigger sea embarkation cleanly (including inland auto-port routing).
     const hitId = hitTestTerritoryAtPoint({
       cache,
       features: ctxState.features,
@@ -316,7 +311,7 @@ export function useMapClickHandlers({ clickContextRef, canvasRef, containerRef, 
       allowProximityFallback: !(
         ctxState.navalFleetOrderSourceId ||
         ctxState.seaArmyOrderSourceId ||
-        isCoastalArmyOrder
+        ctxState.armyOrderSourceId
       ),
     });
 
@@ -493,9 +488,6 @@ export function useMapClickHandlers({ clickContextRef, canvasRef, containerRef, 
           ? selectedTerr.id
           : null);
       if (activeLandSourceId) {
-        const sourceIsCoastal = isTerritoryCoastal(
-          ctxState.territories[activeLandSourceId]
-        );
         const hitId = hitTestTerritoryAtPoint({
           cache,
           features: ctxState.features,
@@ -505,11 +497,11 @@ export function useMapClickHandlers({ clickContextRef, canvasRef, containerRef, 
           mapY,
           coords,
           zoomK: k,
-          allowProximityFallback: !sourceIsCoastal,
+          allowProximityFallback: false,
         });
         if (hitId && hitId !== activeLandSourceId) {
           ctxState.onExecuteArmyMove(activeLandSourceId, hitId);
-        } else if (!hitId && sourceIsCoastal && ctxState.onEmbarkToSea) {
+        } else if (!hitId && ctxState.onEmbarkToSea) {
           ctxState.onEmbarkToSea(coords, null);
         }
       }

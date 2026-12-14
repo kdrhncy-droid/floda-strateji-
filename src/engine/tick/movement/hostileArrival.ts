@@ -64,6 +64,12 @@ export function handleHostileTerritoryArrival(
         attackerUnits: newAttUnits,
         attackerFrontline: newAttUnits.infantry + newAttUnits.armor,
         attackerBackline: newAttUnits.airDrone,
+        ...(!btl.continueRouteQueue?.length && mv.routeQueue?.length
+          ? {
+              continueRouteQueue: mv.routeQueue,
+              continueFinalDestinationId: mv.finalDestinationId,
+            }
+          : {}),
       };
     } else if (sameSideAsDefender) {
       const newDefTroops = btl.defenderTroops + mv.troops;
@@ -225,6 +231,12 @@ export function handleHostileTerritoryArrival(
             progress: 0,
             wallIntegrity: target.castleWallHp ?? 100,
             startedTick: nextTick,
+            ...(mv.routeQueue?.length
+              ? {
+                  continueRouteQueue: mv.routeQueue,
+                  continueFinalDestinationId: mv.finalDestinationId,
+                }
+              : {}),
           },
         });
       } else {
@@ -263,6 +275,8 @@ export function handleHostileTerritoryArrival(
           armor: 0,
           airDrone: 0,
         },
+        continueRouteQueue: mv.routeQueue,
+        continueFinalDestinationId: mv.finalDestinationId,
       })
     );
     return;
@@ -288,6 +302,12 @@ export function handleHostileTerritoryArrival(
       progress: 0,
       wallIntegrity: target.castleWallHp ?? 100,
       startedTick: nextTick,
+      ...(mv.routeQueue?.length
+        ? {
+            continueRouteQueue: mv.routeQueue,
+            continueFinalDestinationId: mv.finalDestinationId,
+          }
+        : {}),
     },
   });
   if (mv.ownerId === playerNationId) {

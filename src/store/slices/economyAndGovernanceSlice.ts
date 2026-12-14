@@ -16,7 +16,9 @@ import {
   investInConstructionOfficeDomain,
   investInLogisticsMobilizationDomain,
   investInMilitaryAcademyDomain,
-  investInProvinceManpowerDomain,
+  investInProvinceManpowerMultiDomain,
+  investInProvincePopGrowthMultiDomain,
+  investInProvinceTaxEfficiencyMultiDomain,
   investInResearchAcademyDomain,
   investSpecialtyProductionDomain,
   resolveCrisisDomain,
@@ -91,6 +93,8 @@ type EconomyAndGovernanceSliceKeys =
   | 'investInProvinceEconomy'
   | 'exploitProvinceEconomy'
   | 'investInProvinceManpower'
+  | 'investInProvincePopGrowth'
+  | 'investInProvinceTaxEfficiency'
   | 'upgradeNationalTaxInfrastructure'
   | 'investInResearchAcademy'
   | 'investInMilitaryAcademy'
@@ -104,15 +108,12 @@ type EconomyAndGovernanceSliceKeys =
   | 'dismissCourtAdvisor'
   | 'setBattleDoctrine'
   | 'changeStateReligion';
-
 export const createEconomyAndGovernanceSlice: GameStoreSlice<
   Pick<GameStoreState, EconomyAndGovernanceSliceKeys>
 > = (set, get) => ({
   activeCrisis: null,
   activeSuccession: null,
-
   resolveCrisis: (option) => set((s) => resolveCrisisDomain({ ...s, option })),
-
   resolveSuccessionChoice: (option) =>
     set((s) =>
       resolveSuccessionChoiceDomain({
@@ -126,13 +127,11 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
         dateStr: formatGameDate(s.tick, s.gameMode),
       })
     ),
-
   triggerManualCabinetDecision: () =>
     set((s) => ({
       activeCrisis: pickEligibleCrisisEvent(s.gameMode),
       speed: 0,
     })),
-
   upgradeBuilding: (territoryId, building) => {
     if (
       tryDispatchOnlineAction({
@@ -202,7 +201,6 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
       )
     );
   },
-
   batchAssimilate: () => {
     if (tryDispatchOnlineAction({ type: 'BATCH_ASSIMILATE' })) return;
     set((s) =>
@@ -228,7 +226,6 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
       )
     );
   },
-
   batchUpgradeBuilding: (building, territoryIds) => {
     if (
       tryDispatchOnlineAction({
@@ -253,7 +250,6 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
       )
     );
   },
-
   startMissionary: (territoryId) => {
     if (tryDispatchOnlineAction({ type: 'START_MISSIONARY', territoryId })) {
       return;
@@ -300,7 +296,6 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
       return { ...patch, timelapse: nextTimelapse };
     });
   },
-
   formCivilization: (civId) => {
     set((s) => {
       const patch = withSoundCue(
@@ -344,7 +339,6 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
       nations: { ...s.nations, [s.playerNationId]: { ...s.nations[s.playerNationId], taxRate: newRate } },
     }));
   },
-
   updateMilitaryFactoryShare: (share) => {
     const clamped = clampMilitaryFactoryShare(share);
     set((s) => {
@@ -369,7 +363,6 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
       toastMessage: res.def ? `Ulusal Odak Başlatıldı: ${res.def.title} (${res.def.durationDays} gün)` : undefined,
     }));
   },
-
   updateBudget: (key, value) => {
     if (tryDispatchOnlineAction({ type: 'UPDATE_BUDGET', key, value })) return;
     set((s) => ({
@@ -382,7 +375,6 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
       },
     }));
   },
-
   centralBankIntervention: () => {
     if (tryDispatchOnlineAction({ type: 'CENTRAL_BANK_INTERVENTION' })) return;
     const { nations, playerNationId } = get();
@@ -414,7 +406,6 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
         'Para Reformu & Sikke Tashihi uygulandı: Enflasyon -%2.5 düşürüldü (+2 İstikrar).',
     });
   },
-
   issueWarBonds: () => {
     if (tryDispatchOnlineAction({ type: 'ISSUE_WAR_BONDS' })) return;
     const { nations, playerNationId } = get();
@@ -449,7 +440,6 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
         'Sefer Akçesi / Tahvil ihraç edildi: +850 Altın hazineye eklendi (+%4.5 Enflasyon, -6 İstikrar).',
     });
   },
-
   takeLoan: (annualIncome, requestedAmount) => {
     const { nations, playerNationId, tick } = get();
     const p = nations[playerNationId];
@@ -502,56 +492,46 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
           : `Erken ödeme: ${result.paid} Altın ödendi · kalan borç ${remaining} Altın.`,
     });
   },
-
   changeIdeology: (newIdeology) => {
     if (tryDispatchOnlineAction({ type: 'CHANGE_IDEOLOGY', ideologyId: newIdeology })) return;
     set((s) => withSoundCue(changeIdeologyDomain({ newIdeology, nations: s.nations, playerNationId: s.playerNationId })));
   },
-
   startResearch: (techId) => {
     if (tryDispatchOnlineAction({ type: 'START_RESEARCH', techId })) return;
     set((s) => withSoundCue(startResearchDomain({ techId, nations: s.nations, playerNationId: s.playerNationId, gameMode: s.gameMode, tick: s.tick })));
   },
-
   startResearchRoute: (techId) => {
     if (tryDispatchOnlineAction({ type: 'START_RESEARCH_ROUTE', techId })) return;
     set((s) => withSoundCue(startResearchRouteDomain({ techId, nations: s.nations, playerNationId: s.playerNationId, gameMode: s.gameMode, tick: s.tick })));
   },
-
   clearResearchQueue: () => {
     if (tryDispatchOnlineAction({ type: 'CLEAR_RESEARCH_QUEUE' })) return;
     set((s) => withSoundCue(clearResearchQueueDomain({ nations: s.nations, playerNationId: s.playerNationId })));
   },
-
   cancelResearch: () => {
     if (tryDispatchOnlineAction({ type: 'CANCEL_RESEARCH' })) return;
     set((s) => cancelResearchDomain({ nations: s.nations, playerNationId: s.playerNationId }));
   },
-
   toggleAutoResearch: () => {
     if (tryDispatchOnlineAction({ type: 'TOGGLE_AUTO_RESEARCH' })) return;
     set((s) => withSoundCue(toggleAutoResearchDomain({ nations: s.nations, playerNationId: s.playerNationId, gameMode: s.gameMode, tick: s.tick })));
   },
-
   unlockTech: (techId) => {
     if (tryDispatchOnlineAction({ type: 'UNLOCK_TECH', techId })) return;
     set((s) => withSoundCue(unlockTechDomain({ techId, nations: s.nations, playerNationId: s.playerNationId, gameMode: s.gameMode, tick: s.tick })));
   },
-
   upgradeTechAdvantage: (advantageId) => {
     if (tryDispatchOnlineAction({ type: 'UPGRADE_TECH_ADVANTAGE', advantageId })) return;
     set((s) => withSoundCue(upgradeTechAdvantageDomain({ advantageId, nations: s.nations, playerNationId: s.playerNationId })));
   },
-
   unlockCivilizationLegacy: (legacyId) => {
     if (tryDispatchOnlineAction({ type: 'UNLOCK_LEGACY', legacyId })) return;
     set((s) => withSoundCue(unlockCivilizationLegacyDomain({ legacyId, nations: s.nations, playerNationId: s.playerNationId })));
   },
-
   investInProvinceEconomy: (territoryId, times = 1) => {
     const cur = get();
     const tid = territoryId || cur.selectedTerritoryId || undefined;
-    if (tryDispatchOnlineAction({ type: 'INVEST_PROVINCE_ECONOMY', territoryId: tid })) {
+    if (tryDispatchOnlineAction({ type: 'INVEST_PROVINCE_ECONOMY', territoryId: tid, times })) {
       sound.playCoin();
       return;
     }
@@ -562,80 +542,101 @@ export const createEconomyAndGovernanceSlice: GameStoreSlice<
     set((s) => withSoundCue(exploitProvinceEconomyDomain({ territoryId: territoryId || s.selectedTerritoryId || undefined, times, territories: s.territories, nations: s.nations, playerNationId: s.playerNationId })));
   },
 
-  investInProvinceManpower: (territoryId) => {
+  investInProvinceManpower: (territoryId, times = 1) => {
     const cur = get();
-    if (tryDispatchOnlineAction({ type: 'INVEST_PROVINCE_MANPOWER', territoryId: territoryId || cur.selectedTerritoryId || undefined })) {
+    const tid = territoryId || cur.selectedTerritoryId || undefined;
+    if (tryDispatchOnlineAction({ type: 'INVEST_PROVINCE_MANPOWER', territoryId: tid, times })) {
       sound.playCoin();
       return;
     }
-    set((s) => withSoundCue(investInProvinceManpowerDomain({
-      territoryId: territoryId || s.selectedTerritoryId || undefined,
+    set((s) => withSoundCue(investInProvinceManpowerMultiDomain({
+      territoryId: tid || s.selectedTerritoryId || undefined,
+      times,
+      territories: s.territories,
+      nations: s.nations,
+      playerNationId: s.playerNationId,
+    })));
+  },
+  investInProvincePopGrowth: (territoryId, times = 1) => {
+    const cur = get();
+    const tid = territoryId || cur.selectedTerritoryId || undefined;
+    if (tryDispatchOnlineAction({ type: 'INVEST_PROVINCE_POP_GROWTH', territoryId: tid, times })) {
+      sound.playCoin();
+      return;
+    }
+    set((s) => withSoundCue(investInProvincePopGrowthMultiDomain({
+      territoryId: tid || s.selectedTerritoryId || undefined,
+      times,
       territories: s.territories,
       nations: s.nations,
       playerNationId: s.playerNationId,
     })));
   },
 
+  investInProvinceTaxEfficiency: (territoryId, times = 1) => {
+    const cur = get();
+    const tid = territoryId || cur.selectedTerritoryId || undefined;
+    if (tryDispatchOnlineAction({ type: 'INVEST_PROVINCE_TAX_EFFICIENCY', territoryId: tid, times })) {
+      sound.playCoin();
+      return;
+    }
+    set((s) => withSoundCue(investInProvinceTaxEfficiencyMultiDomain({
+      territoryId: tid || s.selectedTerritoryId || undefined,
+      times,
+      territories: s.territories,
+      nations: s.nations,
+      playerNationId: s.playerNationId,
+    })));
+  },
   upgradeNationalTaxInfrastructure: () => {
     if (tryDispatchOnlineAction({ type: 'UPGRADE_TAX_INFRA' })) return;
     set((s) => withSoundCue(upgradeNationalTaxInfrastructureDomain({ nations: s.nations, playerNationId: s.playerNationId })));
   },
-
   investInResearchAcademy: () => {
     if (tryDispatchOnlineAction({ type: 'INVEST_RESEARCH_ACADEMY' })) return;
     set((s) => withSoundCue(investInResearchAcademyDomain({ nations: s.nations, playerNationId: s.playerNationId })));
   },
-
   investInMilitaryAcademy: () => {
     if (tryDispatchOnlineAction({ type: 'INVEST_MILITARY_ACADEMY' })) return;
     set((s) => withSoundCue(investInMilitaryAcademyDomain({ nations: s.nations, playerNationId: s.playerNationId })));
   },
-
   investInLogisticsMobilization: () => {
     if (tryDispatchOnlineAction({ type: 'INVEST_LOGISTICS' })) return;
     set((s) => withSoundCue(investInLogisticsMobilizationDomain({ nations: s.nations, playerNationId: s.playerNationId })));
   },
-
   investInCapitalDevelopment: () => {
     if (tryDispatchOnlineAction({ type: 'INVEST_CAPITAL' })) return;
     set((s) => withSoundCue(investInCapitalDevelopmentDomain({ nations: s.nations, territories: s.territories, playerNationId: s.playerNationId })));
   },
-
   investInJusticePalace: () => {
     if (tryDispatchOnlineAction({ type: 'INVEST_JUSTICE' })) return;
     set((s) => withSoundCue(investInJusticePalaceDomain({ nations: s.nations, territories: s.territories, playerNationId: s.playerNationId })));
   },
-
   investInConstructionOffice: () => {
     if (tryDispatchOnlineAction({ type: 'INVEST_CONSTRUCTION_OFFICE' })) return;
     set((s) => withSoundCue(investInConstructionOfficeDomain({ nations: s.nations, playerNationId: s.playerNationId })));
   },
-
   enactReform: (reformId) => {
     if (tryDispatchOnlineAction({ type: 'ENACT_REFORM', reformId })) return;
     set((s) => withSoundCue(enactReformDomain({ reformId, nations: s.nations, relations: s.relations, playerNationId: s.playerNationId, gameMode: s.gameMode })));
   },
-
-  hireCourtAdvisor: (advisor) =>
-    set((s) => withSoundCue(hireCourtAdvisorDomain({ nations: s.nations, playerNationId: s.playerNationId, advisor }))),
-
+  hireCourtAdvisor: (advisor) => {
+    set((s) => withSoundCue(hireCourtAdvisorDomain({ nations: s.nations, playerNationId: s.playerNationId, advisor })));
+  },
   promoteCourtAdvisor: (slot) => {
     if (tryDispatchOnlineAction({ type: 'PROMOTE_ADVISOR', slot })) return;
     set((s) => withSoundCue(promoteCourtAdvisorDomain({ nations: s.nations, playerNationId: s.playerNationId, slot })));
   },
-
   dismissCourtAdvisor: (slot) => {
     if (tryDispatchOnlineAction({ type: 'DISMISS_ADVISOR', slot })) return;
     set((s) => withSoundCue(dismissCourtAdvisorDomain({ nations: s.nations, playerNationId: s.playerNationId, slot })));
   },
-
   setBattleDoctrine: (doctrineId) => {
     if (tryDispatchOnlineAction({ type: 'SET_BATTLE_DOCTRINE', doctrineId })) return;
     set((s) => withSoundCue(setBattleDoctrineDomain({ nations: s.nations, playerNationId: s.playerNationId, doctrineId })));
   },
-
-  changeStateReligion: (newReligion) => {
-    if (tryDispatchOnlineAction({ type: 'CHANGE_STATE_RELIGION', religionId: newReligion })) return;
-    set((s) => withSoundCue(changeStateReligionDomain({ nations: s.nations, territories: s.territories, playerNationId: s.playerNationId, newReligion })));
+  changeStateReligion: (religionId) => {
+    if (tryDispatchOnlineAction({ type: 'CHANGE_STATE_RELIGION', religionId })) return;
+    set((s) => withSoundCue(changeStateReligionDomain({ nations: s.nations, territories: s.territories, playerNationId: s.playerNationId, newReligion: religionId })));
   },
 });

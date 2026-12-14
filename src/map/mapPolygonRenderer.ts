@@ -1146,15 +1146,30 @@ export function renderArmyMovementsLayer(params: {
     }
 
     if (isRetreatingStack) {
-      // AoH3 "RICAT" tag above the plate (recovery target shown alongside the current strength)
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'bottom';
-      ctx.font = '800 8px "JetBrains Mono", monospace';
-      ctx.fillStyle = '#FCD34D';
-      const recoverK = mv.retreatRecoverTarget
-        ? `→${formatTroopsShort(mv.retreatRecoverTarget, 1)}`
-        : '';
-      ctx.fillText(`RICAT ${recoverK}`.trim(), 0, -pillH / 2 - 2.5);
+      // Drawn white flag emblem above retreating column (replaces old "RICAT" text)
+      const fx = -5;
+      const fy = -pillH / 2 - 2.5;
+      ctx.save();
+      ctx.strokeStyle = '#E2E8F0';
+      ctx.lineWidth = 1.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(fx, fy + 1);
+      ctx.lineTo(fx, fy - 11.5);
+      ctx.stroke();
+
+      ctx.fillStyle = '#F8FAFC';
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.lineWidth = 1.05;
+      ctx.beginPath();
+      ctx.moveTo(fx + 0.5, fy - 11);
+      ctx.quadraticCurveTo(fx + 5.5, fy - 12.6, fx + 11.5, fy - 10.2);
+      ctx.lineTo(fx + 10.2, fy - 5.8);
+      ctx.quadraticCurveTo(fx + 5.2, fy - 7.6, fx + 0.5, fy - 5.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
     }
 
     if (mv.isNaval) {

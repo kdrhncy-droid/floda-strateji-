@@ -10,6 +10,7 @@ import { computeWorldPowerRankings } from '../engine/worldRankings';
 import { countUnreadNewsEvents } from '../engine/newsNotifications';
 import { detectThreatenedPlayerSupplyChokepoint } from '../engine/supplyLineEngine';
 import { buildImperialParchmentAlerts } from '../components/hud/ImperialParchmentHub';
+import { buildNotificationRelevanceContext } from '../utils/notificationFilter';
 
 export interface UseCampaignSessionStateParams {
   idbReadyVersion: number;
@@ -59,6 +60,7 @@ export function useCampaignSessionState({
       seaArmyOrderSourceId: s.seaArmyOrderSourceId,
       navalFleetOrderSourceId: s.navalFleetOrderSourceId,
       activeNavalBlockadeAlert: s.activeNavalBlockadeAlert,
+      activeBlockadeDamageNotice: s.activeBlockadeDamageNotice,
       activeSupplyOverflowAlert: s.activeSupplyOverflowAlert,
       activeEnemyWarJustificationAlert: s.activeEnemyWarJustificationAlert,
       moveRatio: s.moveRatio,
@@ -69,6 +71,7 @@ export function useCampaignSessionState({
       activeSuccession: s.activeSuccession,
       incomingDiplomaticOffer: s.incomingDiplomaticOffer,
       incomingDiplomaticOffers: s.incomingDiplomaticOffers,
+      pendingMilitaryAidOffers: s.pendingMilitaryAidOffers,
       postPeaceAssimilationPrompt: s.postPeaceAssimilationPrompt,
       showAssimilationModal: s.showAssimilationModal,
       activeBattleOverviewTerritoryId: s.activeBattleOverviewTerritoryId,
@@ -197,6 +200,21 @@ export function useCampaignSessionState({
   const unreadNewsCount = useMemo(
     () => countUnreadNewsEvents(newsEvents, lastSeenNewsId),
     [newsEvents, lastSeenNewsId]
+  );
+
+  const notifWeekBucket = Math.floor(tick / 7);
+  const latestNewsId = newsEvents[0]?.id ?? '';
+  const notificationContext = useMemo(
+    () =>
+      buildNotificationRelevanceContext({
+        playerNationId,
+        nations,
+        territories,
+        wars,
+        relations,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [playerNationId, wars, newsEvents.length, latestNewsId, notifWeekBucket]
   );
 
   const selectedTerritory = selectedTerritoryId
@@ -350,6 +368,8 @@ export function useCampaignSessionState({
       warJustifications,
       postPeaceAssimilationPrompt,
       newsEvents,
+      lastSeenNewsId,
+      notificationContext,
       dismissedIncidents,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -373,6 +393,8 @@ export function useCampaignSessionState({
     warJustifications,
     postPeaceAssimilationPrompt,
     newsEvents.length,
+    lastSeenNewsId,
+    notificationContext,
     dismissedIncidents,
   ]);
 
@@ -387,6 +409,7 @@ export function useCampaignSessionState({
     worldRankings,
     playerWorldRank,
     unreadNewsCount,
+    notificationContext,
     selectedTerritory,
     selectedSeaArmy,
     selectedNavalFleet,

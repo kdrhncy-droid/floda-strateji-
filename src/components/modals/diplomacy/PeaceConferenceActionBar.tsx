@@ -128,7 +128,7 @@ export const PeaceConferenceActionBar: React.FC<PeaceConferenceActionBarProps> =
           disabled={effectivePeaceScore < 25}
           title={
             effectivePeaceScore < 25
-              ? `Beyaz barış için en az +25% Savaş Skoru gereklidir (Mevcut: %${displayScore})`
+              ? `Galipsiz barış için en az +25% Savaş Skoru gereklidir (Mevcut: %${displayScore})`
               : undefined
           }
           onClick={() =>
@@ -146,7 +146,7 @@ export const PeaceConferenceActionBar: React.FC<PeaceConferenceActionBarProps> =
           <span>
             {effectivePeaceScore < 25
               ? "Galipsiz Barış (+25% Şart)"
-              : "Galipsiz Barış (Beyaz Barış)"}
+              : "Galipsiz Barış"}
           </span>
         </button>
       )}

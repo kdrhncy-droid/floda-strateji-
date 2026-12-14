@@ -571,8 +571,8 @@ export const MapModePillBar: React.FC<MapModePillBarProps> = ({
         {belowTraySlot}
       </div>
 
-      {/* Floating AoH3 Map Legend Card — shifts cleanly or yields to SelectedProvinceBar on mobile */}
-      {hasLegend && !hasBottomCard && (
+      {/* Floating AoH3 Map Legend Card — shifts cleanly or yields to SelectedProvinceBar / open drawers */}
+      {hasLegend && !hasBottomCard && !hideWhenDrawerOpen && (
         <div className="absolute bottom-3 left-2.5 z-20 pointer-events-auto max-w-[min(260px,calc(100vw-1.25rem))] sm:max-w-[290px] bg-[#14100c]/95 rounded-xl border border-[#caa15a]/45 shadow-2xl backdrop-blur-md overflow-hidden text-[#f3ead7]">
           <button
             type="button"

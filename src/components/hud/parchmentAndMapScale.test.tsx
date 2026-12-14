@@ -847,3 +847,135 @@ test('Step 3: hasViewportSnowPixels returns false over Sahara desert and true ov
   assert.equal(northHasSnow, true, 'Northern steppe winter viewport should report visible snow pixels');
 });
 
+test('Bell notification count matches visible ImperialParchmentHub items when unread WORLD_NEWS is unified', async () => {
+  ensureDom();
+  const { buildImperialParchmentAlerts, ImperialParchmentHub } = await import('./ImperialParchmentHub');
+  const { TopHudBar } = await import('./TopHudBar');
+  const { mkFaz3Nation, mkFaz3Territory } = await import('../../testHelpers/mockWorldFactories');
+  const { calculateNationEconomy } = await import('../../engine/simulationEngine');
+
+  const ott = mkFaz3Nation('OTT', { name: 'Türkiye', capitalTerritoryId: 't1' });
+  const t1 = mkFaz3Territory('t1', { name: 'Ankara', ownerId: 'OTT', isCapital: true });
+  const playerEconomy = calculateNationEconomy(ott, { t1 }, { OTT: ott }, {}, []);
+
+  const newsEvents = [
+    {
+      id: 'init_1',
+      tick: 0,
+      dateStr: '1 Ocak 1934',
+      title: 'Türkiye Yönetimi Başladı',
+      description: 'Sefer başladı.',
+      type: 'ECONOMY' as const,
+    },
+    {
+      id: 'news_2',
+      tick: 1,
+      dateStr: '2 Ocak 1934',
+      title: 'Türkiye Diplomatik Bildirisi',
+      description: 'Yeni dönem başladı.',
+      type: 'PEACE' as const,
+    },
+  ];
+
+  const summary = buildImperialParchmentAlerts({
+    playerNation: ott,
+    playerNationId: 'OTT',
+    playerEconomy,
+    nations: { OTT: ott },
+    territories: { t1 },
+    relations: {},
+    wars: [],
+    navalFleets: [],
+    gameMode: 'WW2_1934',
+    tick: 1,
+    supplyLineThreat: null,
+    activeNavalBlockadeAlert: null,
+    activeSupplyOverflowAlert: null,
+    activeEnemyWarJustificationAlert: null,
+    incomingOffers: [],
+    warJustifications: [],
+    postPeaceAssimilationPrompt: null,
+    newsEvents,
+    lastSeenNewsId: null,
+    dismissedIncidents: {},
+  });
+
+  const nonOpportunityCount = summary.items.filter((i) => i.category !== 'OPPORTUNITIES').length;
+  assert.equal(summary.notificationCount, nonOpportunityCount);
+  assert.equal(
+    summary.items.filter((i) => i.kind === 'WORLD_NEWS').length,
+    2,
+    'Every unread news event included in badge count renders inside ImperialParchmentHub'
+  );
+
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  await act(async () => {
+    root.render(
+      React.createElement(
+        React.Fragment,
+        null,
+        React.createElement(TopHudBar, {
+          playerNation: ott,
+          playerEconomy,
+          activeTab: 'NONE',
+          tick: 1,
+          speed: 1,
+          gameMode: 'WW2_1934',
+          newsCount: 0,
+          isMusicPlaying: false,
+          onSetActiveTab: () => {},
+          onSetSpeed: () => {},
+          onTogglePause: () => {},
+          onOpenSystemModal: () => {},
+          onOpenNewsDrawer: () => {},
+          parchmentAlertCount: summary.notificationCount,
+          isParchmentOpen: true,
+        }),
+        React.createElement(ImperialParchmentHub, {
+          open: true,
+          summary,
+          territoryCount: 1,
+          nations: { OTT: ott },
+          onClose: () => {},
+          onFocusTerritory: () => {},
+          onOpenConstructionForProvince: () => {},
+          onDismissNavalBlockade: () => {},
+          onDismissSupplyOverflow: () => {},
+          onDismissEnemyWarJustification: () => {},
+          onInspectNation: () => {},
+          onOpenWarForIncident: () => {},
+          onDismissIncident: () => {},
+          onRespondOffer: () => {},
+          onOpenCasusBelliChoice: () => {},
+          onCancelWarJustification: () => {},
+          onOpenAssimilationScreen: () => {},
+          onBatchAssimilateNow: () => {},
+          onOpenCouncilAdvisors: () => {},
+          onOpenLegacyModal: () => {},
+          onOpenAdvantages: () => {},
+          onOpenTechTree: () => {},
+          onOpenFormables: () => {},
+          onOpenPlayerInvestments: () => {},
+          onOpenManpowerModal: () => {},
+          onSetActiveTab: () => {},
+        })
+      )
+    );
+  });
+
+  const badge = container.querySelector('[data-testid="hud-notification-badge"]');
+  assert.equal(badge?.textContent?.trim(), String(summary.notificationCount));
+  assert.equal(
+    container.querySelectorAll('[data-testid="parchment-item-WORLD_NEWS"]').length,
+    2
+  );
+
+  await act(async () => {
+    root.unmount();
+  });
+  container.remove();
+});
+
+

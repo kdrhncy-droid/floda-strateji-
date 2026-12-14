@@ -230,6 +230,9 @@ export function CampaignDrawersHost({
           onUnlockCivilizationLegacy={actions.unlockCivilizationLegacy}
           onInvestInProvinceEconomy={actions.investInProvinceEconomy}
           onExploitProvinceEconomy={actions.exploitProvinceEconomy}
+          onInvestInProvinceManpower={actions.investInProvinceManpower}
+          onInvestInProvincePopGrowth={actions.investInProvincePopGrowth}
+          onInvestInProvinceTaxEfficiency={actions.investInProvinceTaxEfficiency}
           onUpgradeNationalTaxInfrastructure={
             actions.upgradeNationalTaxInfrastructure
           }

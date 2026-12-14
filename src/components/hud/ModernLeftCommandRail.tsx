@@ -5,8 +5,9 @@ import {
   Handshake,
   Landmark,
   Map as MapIcon,
-  Swords,
   TrendingUp,
+  UserPlus,
+  Users,
 } from 'lucide-react';
 import { BottomDrawerTab } from '../../types/game';
 import { sound } from '../../utils/soundEngine';
@@ -39,8 +40,10 @@ const MODERN_NAV_ITEMS: ReadonlyArray<{
   { id: 'TERRITORY', label: 'Eyalet', emblemId: 'nav_province', icon: MapIcon, accentClass: 'text-[#f0cf80]' },
   { id: 'ECONOMY', label: 'Ekonomi', emblemId: 'nav_economy', icon: TrendingUp, accentClass: 'text-[#6ee7b7]' },
   { id: 'ECONOMY_INVEST', label: 'Yatırım', emblemId: 'gold', icon: Coins, accentClass: 'text-[#fde047]' },
+  { id: 'POPULATION_GROWTH', label: 'Nüfus', emblemId: 'population', icon: Users, accentClass: 'text-[#44a879]' },
+  { id: 'TAX_EFFICIENCY', label: 'Verim', emblemId: 'nav_economy', icon: Coins, accentClass: 'text-[#c9973a]' },
+  { id: 'MANPOWER_INVEST', label: 'Güç', emblemId: 'manpower', icon: UserPlus, accentClass: 'text-[#b04b56]' },
   { id: 'CONSTRUCTION', label: 'İnşaat', emblemId: 'nav_construction', icon: Hammer, accentClass: 'text-[#fbbf24]' },
-  { id: 'MILITARY', label: 'Ordu', emblemId: 'army', icon: Swords, accentClass: 'text-[#fca5a5]' },
   { id: 'DIPLOMACY', label: 'Diplomasi', emblemId: 'nav_diplomacy', icon: Handshake, accentClass: 'text-[#93c5fd]' },
   { id: 'GOVERNMENT', label: 'Yönetim', emblemId: 'nav_government', icon: Landmark, accentClass: 'text-[#e5c988]' },
 ];
@@ -67,7 +70,7 @@ export const ModernLeftCommandRail: React.FC<ModernLeftCommandRailProps> = ({
       aria-label={isModern ? 'Modern Komuta Çubuğu' : 'Komuta Çubuğu'}
       data-modern-left-rail="true"
       data-hud-visual-style={visualStyle}
-      className={`hud-bottom-nav aoh3-nav modern-left-rail modern-left-rail-shell h-16 pb-safe grid grid-cols-7 items-center gap-0.5 sm:gap-1 px-1 sm:px-1.5 z-30 shrink-0 touch-manipulation ${
+      className={`hud-bottom-nav aoh3-nav modern-left-rail modern-left-rail-shell h-16 pb-safe grid grid-cols-9 items-center gap-0.5 sm:gap-1 px-1 sm:px-1.5 z-30 shrink-0 touch-manipulation ${
         isModern
           ? ''
           : 'bg-[#16120d]/96 border-[#caa15a]/45 shadow-[0_14px_34px_rgba(0,0,0,0.65)]'

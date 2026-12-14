@@ -6,4 +6,5 @@ export * from './actions/recruitmentActions';
 export * from './actions/techAndReformActions';
 export * from './actions/provinceDevelopmentActions';
 export * from './actions/legacyAndInvestmentActions';
+export * from './actions/provinceInvestmentActions';
 export * from './actions/formableCivilizations';

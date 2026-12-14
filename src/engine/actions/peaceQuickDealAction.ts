@@ -190,7 +190,7 @@ export function resolvePeaceDealDomain(params: {
   const nextTerritories = { ...territories };
   let workingRelations = { ...relations };
   let nextNews = newsEvents;
-  let toast = `${enemy?.name} ile Beyaz Barış imzalandı.`;
+  let toast = `${enemy?.name} ile Galipsiz Barış imzalandı.`;
   const annexedSet = new Set<string>();
 
   if (dealType === 'ANNEX_OCCUPIED') {

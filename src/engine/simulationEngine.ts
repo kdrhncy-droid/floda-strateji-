@@ -572,7 +572,7 @@ export function calculateNationEconomy(
     courthouseAdminDiscountSum += Math.min(0.6, (bld.courthouse || 0) * 0.12) + advBld.extraAdminDiscount;
     capitalPalaceLevels += bld.capitalPalace || 0;
     advancedInflationRelief += advBld.extraInflationRelief;
-    mintTaxBoost += effectiveProd * ((bld.mint || 0) * 0.14 + (bld.capitalPalace || 0) * 0.12 + advBld.extraTaxFraction);
+    mintTaxBoost += effectiveProd * ((bld.mint || 0) * 0.14 + (bld.capitalPalace || 0) * 0.12 + (t.taxEfficiencyInvested || 0) * 0.08 + advBld.extraTaxFraction);
 
     const resourceEffect = RESOURCE_ECONOMIC_EFFECTS[t.resource];
     if (resourceEffect && !claimedResourceBonuses.has(t.resource)) {

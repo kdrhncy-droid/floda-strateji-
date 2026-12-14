@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { TopHudBar } from './components/hud/TopHudBar';
 import { WorldEventToastStack } from './components/hud/WorldEventToastStack';
 import { FullTextTooltipOverlay } from './components/hud/FullTextTooltipOverlay';
@@ -24,7 +24,6 @@ import { useCampaignSessionState } from './hooks/useCampaignSessionState';
 import { useCampaignRuntimeLoops } from './hooks/useCampaignRuntimeLoops';
 import { useLiveMapPeaceSelection } from './hooks/useLiveMapPeaceSelection';
 import { useMultiplayerStore } from './store/useMultiplayerStore';
-import { buildNotificationRelevanceContext } from './utils/notificationFilter';
 import { useApplyActiveModTheme } from './hooks/useModProfiles';
 
 function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
@@ -52,7 +51,7 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
     playerManpowerCap,
     worldRankings,
     playerWorldRank,
-    unreadNewsCount,
+    notificationContext,
     selectedTerritory,
     selectedSeaArmy,
     selectedNavalFleet,
@@ -130,8 +129,6 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
     setShowTechTreeModal,
     showWorldRankingsModal,
     setShowWorldRankingsModal,
-    showManpowerModal,
-    setShowManpowerModal,
     showCouncilModal,
     setShowCouncilModal,
     councilInitialTab,
@@ -248,13 +245,22 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
     showToast: actions.showToast,
   });
 
-  const notifWeekBucket = Math.floor(state.tick / 7);
-  const latestNewsId = state.newsEvents[0]?.id ?? '';
-  const notificationContext = useMemo(
-    () => buildNotificationRelevanceContext({ playerNationId: state.playerNationId, nations: state.nations, territories: state.territories, wars: state.wars, relations: state.relations }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state.playerNationId, state.wars, state.newsEvents.length, latestNewsId, notifWeekBucket]
-  );
+  const closeParchmentHub = useCallback(() => {
+    setShowParchmentHub(false);
+    actions.markNewsAsRead();
+    const completedBuildingKeys = parchmentAlertSummary.items
+      .filter((item) => item.kind === 'BUILDING_COMPLETED')
+      .map((item) => item.id.slice('building:'.length));
+    if (completedBuildingKeys.length > 0) {
+      setDismissedIncidents((prev) => {
+        const next = { ...prev };
+        for (const key of completedBuildingKeys) {
+          next[key] = state.tick;
+        }
+        return next;
+      });
+    }
+  }, [actions, parchmentAlertSummary.items, setShowParchmentHub, state.tick]);
 
   const minimapTopSlot = useMemo(
     () =>
@@ -396,7 +402,7 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
           hour={state.hour}
           speed={state.speed}
           gameMode={state.gameMode}
-          newsCount={unreadNewsCount}
+          newsCount={0}
           isMusicPlaying={isMusicPlaying}
           onSetActiveTab={handleSetActiveTab}
           onSetSpeed={actions.setSpeed}
@@ -409,19 +415,18 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
           onOpenPlayerInvestments={handleOpenPlayerInvestments}
           onOpenLegacyModal={handleOpenLegacyModal}
           onOpenTechTree={handleOpenTechTreeModal}
-          onOpenManpowerModal={() => setShowManpowerModal(true)}
-          playerWorldRank={playerWorldRank}
+                    playerWorldRank={playerWorldRank}
           onOpenWorldRankings={handleOpenWorldRankings}
           parchmentAlertCount={parchmentAlertSummary.notificationCount}
           parchmentHasUrgent={parchmentAlertSummary.hasUrgent}
           isParchmentOpen={showParchmentHub}
-          onToggleParchment={() =>
-            setShowParchmentHub((prev) => {
-              const next = !prev;
-              if (next) actions.markNewsAsRead();
-              return next;
-            })
-          }
+          onToggleParchment={() => {
+            if (showParchmentHub) {
+              closeParchmentHub();
+            } else {
+              setShowParchmentHub(true);
+            }
+          }}
           showZoomControls={state.settings.showZoomControls}
           onZoomIn={handleZoomIn}
           onZoomOut={handleZoomOut}
@@ -542,7 +547,7 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
             pendingWarDeclarationTargetId={state.pendingWarDeclarationTargetId}
             showAssimilationModal={state.showAssimilationModal}
             postPeaceAssimilationPrompt={state.postPeaceAssimilationPrompt}
-            showManpowerModal={showManpowerModal} showParchmentHub={showParchmentHub}
+            showParchmentHub={showParchmentHub}
             parchmentAlertSummary={parchmentAlertSummary} isAutoSaving={isAutoSaving}
             autoSaveVerified={autoSaveVerified} saveSplashMode={saveSplashMode}
             saveSplashLabel={saveSplashLabel} inspectedLandArmy={inspectedLandArmy}
@@ -557,8 +562,10 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
             activeBattleOverviewTerritoryId={state.activeBattleOverviewTerritoryId}
             openAdvantagesSignal={openAdvantagesSignal}
             activeConstructionSelection={activeConstructionSelection}
-            onSetShowParchmentHub={setShowParchmentHub} onSetDismissedIncidents={setDismissedIncidents}
-            onSetShowManpowerModal={setShowManpowerModal} onSetCouncilInitialTab={setCouncilInitialTab}
+            onSetShowParchmentHub={setShowParchmentHub}
+            onCloseParchmentHub={closeParchmentHub}
+            onSetDismissedIncidents={setDismissedIncidents}
+            onSetCouncilInitialTab={setCouncilInitialTab}
             onSetShowCouncilModal={setShowCouncilModal}
             onSetActiveConstructionSelection={setActiveConstructionSelection}
             onSetRedirectMovementId={setRedirectMovementId}

@@ -226,9 +226,6 @@ export function resolveMidMarchInterceptions(
       const mvB = steppedMovements[j];
       if (!mvB || mvB.troops <= 0) continue;
       if (mvA.ownerId === mvB.ownerId) continue;
-      // A routed army is protected while physically withdrawing to safe territory; it must not
-      // be intercepted again or trigger a fresh battle while crossing hostile provinces.
-      if (mvA.isRetreating || mvB.isRetreating) continue;
       if (!isAtWar(ctx.nextWars, mvA.ownerId, mvB.ownerId)) continue;
 
       const anyNaval = isNavalMove(ctx, mvA) || isNavalMove(ctx, mvB);
@@ -268,13 +265,13 @@ export function resolveMidMarchInterceptions(
       );
       const winLosses = Math.max(0, winner.troops - winSurvivors);
 
-      // v1.7.0 AoH3 Geri Çekilme & Alay Toparlanması:
-      // A beaten LAND army keeps 20–25% of its strength and physically retreats to the nearest friendly
-      // province, regrouping from national manpower up to 55–60% of its pre-battle strength on the way.
+      // v1.7.0 AoH3 Geri Çekilme & İmha Kuralı:
+      // İlk kez bozguna uğrayan kara ordusu ricat eder; ancak ricat halindeki bir ordu toparlanmadan
+      // yolda yeniden yakalanırsa kaçış şansı olmaz ve tamamen imha edilir.
       const loserWasRetreating = Boolean(loser.isRetreating);
       let loserRetreatSurvivors = 0;
       let loserRetreatDestName: string | null = null;
-      if (!anyNaval && !isNavalMove(ctx, loser)) {
+      if (!loserWasRetreating && !anyNaval && !isNavalMove(ctx, loser)) {
         const survivorRatio = computeRetreatSurvivorRatio(losePow, winPow);
         const candidateSurvivors = Math.round(loser.troops * survivorRatio);
         if (candidateSurvivors >= RETREAT_MIN_SURVIVORS) {

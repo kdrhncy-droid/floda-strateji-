@@ -145,7 +145,7 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
     <>
       <div
         data-testid="hud-metrics-dock"
-        className={`modern-hud-island-center pointer-events-auto order-2 grid grid-cols-3 sm:grid-cols-6 items-stretch rounded-lg border overflow-hidden divide-x ${islandCls} ${islandDivideCls}`}
+        className={`modern-hud-island-center pointer-events-auto order-2 grid grid-cols-2 sm:grid-cols-4 items-stretch rounded-lg border overflow-visible divide-x ${islandCls} ${islandDivideCls}`}
       >
         {/* 1. HAZİNE */}
         <button
@@ -193,51 +193,7 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
           </span>
         </button>
 
-        {/* 2. NÜFUS */}
-        <button
-          type="button"
-          data-testid="hud-population-btn"
-          aria-label={`Nüfus ${populationLabel}, ${playerEconomy.territoryCount} şehir`}
-          onMouseEnter={() => setActiveHoldStat('POPULATION')}
-          onMouseLeave={() => setActiveHoldStat((prev) => (prev === 'POPULATION' ? null : prev))}
-          onBlur={() => setActiveHoldStat((prev) => (prev === 'POPULATION' ? null : prev))}
-          onClick={() => {
-            sound.playClick();
-            setActiveHoldStat(null);
-            if (isSpectatorMode && onInspectNation) {
-              onInspectNation(playerNation.id);
-              return;
-            }
-            if (onOpenPlayerInvestments) onOpenPlayerInvestments();
-            else onSetActiveTab(activeTab === 'TERRITORY' ? 'NONE' : 'TERRITORY');
-          }}
-          title={populationTitle}
-          className={`modern-hud-metric group px-2 py-1 sm:px-2.5 sm:py-1.5 flex items-center gap-1.5 sm:gap-2 text-left transition-colors cursor-pointer ${metricHoverCls}`}
-        >
-          <HudMetricIcon
-            isModern={isModern}
-            emblemId="population"
-            Icon={Users}
-            modernClass="text-[#e2e5ec]"
-          />
-          <span className="min-w-0 flex flex-col leading-none">
-            <span
-              className={`modern-hud-metric-lbl text-[8px] sm:text-[8.5px] font-bold uppercase tracking-[0.07em] ${metricLabelCls}`}
-            >
-              Nüfus
-            </span>
-            <span
-              className={`modern-hud-metric-val font-mono-num text-[11px] sm:text-xs font-extrabold mt-0.5 truncate ${metricValueCls}`}
-            >
-              {populationLabel}
-            </span>
-            <span
-              className={`modern-hud-metric-sub font-mono-num text-[9px] sm:text-[9.5px] font-semibold mt-0.5 truncate ${metricSubMutedCls}`}
-            >
-              {playerEconomy.territoryCount} şehir
-            </span>
-          </span>
-        </button>
+
 
         {/* 3. BİLİM / ARAŞTIRMA */}
         <button
@@ -408,60 +364,14 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
           {recentRecruitFeedback && (
             <span
               data-testid="recruit-feedback-badge"
-              className="absolute -bottom-3 left-1/2 -translate-x-1/2 z-50 px-1.5 py-0.5 rounded-md bg-emerald-950/95 border border-emerald-400 text-emerald-200 text-[9.5px] font-mono-num font-extrabold shadow-lg whitespace-nowrap pointer-events-none"
+              className="fixed top-[4.8rem] left-1/2 -translate-x-1/2 sm:absolute sm:top-full sm:mt-1 sm:left-1/2 sm:-translate-x-1/2 [@media(max-height:540px)_and_(orientation:landscape)]:fixed [@media(max-height:540px)_and_(orientation:landscape)]:top-[3.1rem] [@media(max-height:540px)_and_(orientation:landscape)]:left-[64%] z-[70] px-2 py-0.5 rounded-md bg-emerald-950/95 border border-emerald-400 text-emerald-200 text-[9.5px] font-mono-num font-extrabold shadow-lg whitespace-nowrap pointer-events-none"
             >
               +{formatTroopsShort(recentRecruitFeedback.troopsAdded, 1)} Asker
             </span>
           )}
         </button>
 
-        {/* 6. İNSAN GÜCÜ */}
-        <button
-          type="button"
-          data-testid="hud-manpower-btn"
-          aria-label={`İnsan Gücü ${manpowerLabel}, ${isManpowerFull ? 'Dolu' : `+${manpowerGrowthLabel}/g`}`}
-          onMouseEnter={() => setActiveHoldStat('MANPOWER')}
-          onMouseLeave={() => setActiveHoldStat((prev) => (prev === 'MANPOWER' ? null : prev))}
-          onBlur={() => setActiveHoldStat((prev) => (prev === 'MANPOWER' ? null : prev))}
-          onClick={() => {
-            sound.playClick();
-            setActiveHoldStat(null);
-            if (isSpectatorMode && onInspectNation) {
-              onInspectNation(playerNation.id);
-              return;
-            }
-            if (onOpenManpowerModal) onOpenManpowerModal();
-            else onSetActiveTab(activeTab === 'MILITARY' ? 'NONE' : 'MILITARY');
-          }}
-          title={manpowerTitle}
-          className={`modern-hud-metric group px-2 py-1 sm:px-2.5 sm:py-1.5 flex items-center gap-1.5 sm:gap-2 text-left border-t transition-colors cursor-pointer ${topBorderCellCls} ${metricHoverCls}`}
-        >
-          <HudMetricIcon
-            isModern={isModern}
-            emblemId="manpower"
-            Icon={UserPlus}
-            modernClass="text-[#6ee7b7]"
-          />
-          <span className="min-w-0 flex flex-col leading-none">
-            <span
-              className={`modern-hud-metric-lbl text-[8px] sm:text-[8.5px] font-bold uppercase tracking-[0.07em] ${metricLabelCls}`}
-            >
-              İnsan Gücü
-            </span>
-            <span
-              data-testid="hud-manpower-value"
-              className={`modern-hud-metric-val font-mono-num text-[11px] sm:text-xs font-extrabold mt-0.5 truncate ${metricValueCls}`}
-            >
-              {manpowerLabel}
-            </span>
-            <span
-              data-testid="hud-manpower-growth"
-              className="modern-hud-metric-sub font-mono-num text-[9px] sm:text-[9.5px] font-semibold text-emerald-400 mt-0.5 truncate"
-            >
-              {isManpowerFull ? 'Dolu' : `+${manpowerGrowthLabel}/g`}
-            </span>
-          </span>
-        </button>
+
       </div>
 
       {activeHoldStat && (

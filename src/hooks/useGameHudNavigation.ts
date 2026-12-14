@@ -77,7 +77,6 @@ export function useGameHudNavigation({
   const [showLegacyModal, setShowLegacyModal] = useState<boolean>(false);
   const [showTechTreeModal, setShowTechTreeModal] = useState<boolean>(false);
   const [showWorldRankingsModal, setShowWorldRankingsModal] = useState<boolean>(false);
-  const [showManpowerModal, setShowManpowerModal] = useState<boolean>(false);
   const [showCouncilModal, setShowCouncilModal] = useState<boolean>(false);
   const [councilInitialTab, setCouncilInitialTab] = useState<
     'COUNCIL' | 'INVESTMENTS' | 'MORE'
@@ -92,11 +91,17 @@ export function useGameHudNavigation({
 
   const prevMapModeBeforeEcoInvestRef = useRef<MapMode | null>(null);
 
+  const isAnyProvinceInvestTab =
+    activeTab === 'ECONOMY_INVEST' ||
+    activeTab === 'POPULATION_GROWTH' ||
+    activeTab === 'TAX_EFFICIENCY' ||
+    activeTab === 'MANPOWER_INVEST';
+
   useEffect(() => {
     if (activeTab !== 'CONSTRUCTION') {
       setActiveConstructionSelection(null);
     }
-    if (activeTab === 'ECONOMY_INVEST') {
+    if (isAnyProvinceInvestTab) {
       const currentMode = useGameStore.getState().mapMode;
       if (currentMode !== 'ECONOMIC') {
         prevMapModeBeforeEcoInvestRef.current = currentMode;
@@ -110,7 +115,7 @@ export function useGameHudNavigation({
         actions.setMapMode(restoreMode);
       }
     }
-  }, [activeTab, actions]);
+  }, [activeTab, isAnyProvinceInvestTab, actions]);
 
   // Ensure NationDiplomacyModal yields cleanly when WarDeclarationModal opens
   useEffect(() => {
@@ -310,7 +315,7 @@ export function useGameHudNavigation({
   const handleNoop = useCallback(() => {}, []);
 
   const handleQuickBuildTerritory = useMemo(() => {
-    if (activeTab === 'ECONOMY_INVEST') {
+    if (isAnyProvinceInvestTab) {
       return (terrId: string) => {
         const s = useGameStore.getState();
         if (s.isSpectatorMode) return false;
@@ -325,10 +330,18 @@ export function useGameHudNavigation({
           return true;
         }
         const ui = useEconomyInvestUiStore.getState();
-        if (ui.mode === 'EXPLOIT') {
-          s.exploitProvinceEconomy(terrId, ui.repeatCount);
-        } else {
-          s.investInProvinceEconomy(terrId, ui.repeatCount);
+        if (activeTab === 'ECONOMY_INVEST') {
+          if (ui.mode === 'EXPLOIT') {
+            s.exploitProvinceEconomy(terrId, ui.repeatCount);
+          } else {
+            s.investInProvinceEconomy(terrId, ui.repeatCount);
+          }
+        } else if (activeTab === 'POPULATION_GROWTH') {
+          s.investInProvincePopGrowth(terrId, ui.repeatCount);
+        } else if (activeTab === 'TAX_EFFICIENCY') {
+          s.investInProvinceTaxEfficiency(terrId, ui.repeatCount);
+        } else if (activeTab === 'MANPOWER_INVEST') {
+          s.investInProvinceManpower(terrId, ui.repeatCount);
         }
         return true;
       };
@@ -359,7 +372,7 @@ export function useGameHudNavigation({
       }
       return false;
     };
-  }, [activeTab, activeConstructionSelection]);
+  }, [activeTab, isAnyProvinceInvestTab, activeConstructionSelection]);
 
   return {
     openAdvantagesSignal,
@@ -385,8 +398,6 @@ export function useGameHudNavigation({
     setShowTechTreeModal,
     showWorldRankingsModal,
     setShowWorldRankingsModal,
-    showManpowerModal,
-    setShowManpowerModal,
     showCouncilModal,
     setShowCouncilModal,
     councilInitialTab,

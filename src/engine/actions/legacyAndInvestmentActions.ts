@@ -194,9 +194,15 @@ export function investInProvinceManpowerDomain(params: {
     };
   }
 
+  const availLegacy = getNationLegacyPoints(p);
   if (p.treasury < info.goldCost) {
     return {
       toastMessage: `İnsan gücü yatırımı için yetersiz hazine! (${info.goldCost} Altın gerekli)`,
+    };
+  }
+  if (availLegacy < info.legacyCost) {
+    return {
+      toastMessage: `İnsan gücü yatırımı için yetersiz Miras Puanı! (${info.legacyCost} Miras gerekli)`,
     };
   }
 
@@ -208,6 +214,7 @@ export function investInProvinceManpowerDomain(params: {
       [playerNationId]: {
         ...p,
         treasury: p.treasury - info.goldCost,
+        legacyPoints: Number((availLegacy - info.legacyCost).toFixed(2)),
       },
     },
     territories: {
@@ -217,7 +224,7 @@ export function investInProvinceManpowerDomain(params: {
         manpowerInvested: nextLevel,
       },
     },
-    toastMessage: `${cleanProvinceName(target.name)} insan gücüne yatırım yapıldı (Kademe ${nextLevel}/${info.maxLevel} · +${info.monthlyManpowerGain}/ay · -${info.goldCost}A).`,
+    toastMessage: `${cleanProvinceName(target.name)} insan gücüne yatırım yapıldı (Kademe ${nextLevel}/${info.maxLevel} · +${info.monthlyManpowerGain}/ay · -${info.goldCost}A · -${info.legacyCost} Miras).`,
   };
 }
 

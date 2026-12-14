@@ -214,7 +214,7 @@ export function resolveWhitePeaceMode(
     tick,
     gameMode,
     `${war.name} — Galipsiz Barış`,
-    `${playerNation.name} ile ${enemy.name} arasında sınırların korunması şartıyla Galipsiz Barış (Beyaz Barış) imzalandı.`,
+    `${playerNation.name} ile ${enemy.name} arasında sınırların korunması şartıyla Galipsiz Barış imzalandı.`,
     'PEACE'
   );
 

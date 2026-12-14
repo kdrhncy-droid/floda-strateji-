@@ -327,7 +327,7 @@ test('AoH3 ricat: a retreating stack reaching friendly soil regroups there and r
   );
 });
 
-test('retreating armies remain immune to field interceptions until reaching safe territory', () => {
+test('retreating or recovering armies attacked again before full recovery are annihilated', () => {
   const nations: Record<string, Nation> = {
     TUR: mkFaz3Nation('TUR', { name: 'Osmanlı', manpower: 200000, capitalTerritoryId: 'P1' }),
     BYZ: mkFaz3Nation('BYZ', { name: 'Bizans', manpower: 200000, capitalTerritoryId: 'E1' }),
@@ -365,7 +365,7 @@ test('retreating armies remain immune to field interceptions until reaching safe
     settings: { ...DEFAULT_GAME_SETTINGS, crisisFrequencyDays: 0 as const },
   };
 
-  // Player's retreating stack (2000) is caught by a 20000-strong Byzantine column on the same road
+  // Player's retreating stack (2000) is intercepted by a 20000-strong Byzantine column before reaching home -> annihilated
   const caught = computeGameTick({
     ...base,
     playerNationId: 'TUR',
@@ -386,13 +386,12 @@ test('retreating armies remain immune to field interceptions until reaching safe
     ],
   });
   const turRetreat = caught.movements.find((m) => m.ownerId === 'TUR' && m.isRetreating);
-  const turStack = caught.territories.P1.ownArmies?.find(s => s.recoverTargetTroops === 4600);
+  const turStack = caught.territories.P1.ownArmies?.find((s) => s.recoverTargetTroops === 4600);
   const turSurvivors = turRetreat?.troops ?? turStack?.troops ?? 0;
-  assert.equal(turSurvivors, 2000, 'retreating stack must not be caught by a field interception');
-  assert.equal(turRetreat?.retreatRecoverTarget ?? turStack?.recoverTargetTroops, 4600);
-  assert.equal(caught.wars[0].casualtiesDefender, 0);
+  assert.equal(turSurvivors, 0, 'intercepted retreating stack must be annihilated');
+  assert.ok(caught.wars[0].casualtiesDefender >= 2000);
 
-  // Mirror: the player catches an enemy retreating stack
+  // Mirror: the player intercepts an enemy retreating stack -> enemy retreating stack is annihilated
   const hunter = computeGameTick({
     ...base,
     playerNationId: 'TUR',
@@ -413,10 +412,9 @@ test('retreating armies remain immune to field interceptions until reaching safe
     ],
   });
   const byzRetreat = hunter.movements.find((m) => m.ownerId === 'BYZ' && m.isRetreating);
-  const byzStack = hunter.territories.E1.ownArmies?.find(s => s.recoverTargetTroops === 4600);
+  const byzStack = hunter.territories.E1.ownArmies?.find((s) => s.recoverTargetTroops === 4600);
   const byzSurvivors = byzRetreat?.troops ?? byzStack?.troops ?? 0;
-  assert.equal(byzSurvivors, 2000, 'enemy retreating stack must receive the same safe-withdrawal protection');
-  assert.equal(byzRetreat?.retreatRecoverTarget ?? byzStack?.recoverTargetTroops, 4600);
+  assert.equal(byzSurvivors, 0, 'intercepted enemy retreating stack must be annihilated');
 });
 
 test('a fallen retreat destination reroutes survivors to an adjacent safe province', () => {

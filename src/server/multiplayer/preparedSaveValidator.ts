@@ -201,6 +201,18 @@ export function validateAndPrepareOnlineSave(
         typeof c.economyInvested === 'number'
           ? clampNum(c.economyInvested, 0, 0, 1_000_000)
           : baseTerr.economyInvested,
+      manpowerInvested:
+        typeof c.manpowerInvested === 'number'
+          ? clampNum(c.manpowerInvested, 0, 0, 100)
+          : baseTerr.manpowerInvested,
+      populationGrowthInvested:
+        typeof c.populationGrowthInvested === 'number'
+          ? clampNum(c.populationGrowthInvested, 0, 0, 100)
+          : baseTerr.populationGrowthInvested,
+      taxEfficiencyInvested:
+        typeof c.taxEfficiencyInvested === 'number'
+          ? clampNum(c.taxEfficiencyInvested, 0, 0, 100)
+          : baseTerr.taxEfficiencyInvested,
       unrest: clampNum(c.unrest, baseTerr.unrest, 0, 100),
       assimilation:
         typeof c.assimilation === 'number'

@@ -154,7 +154,7 @@ export function findArmyRouteAStar(params: {
 
   let lastStraitBlockReason: string | undefined;
 
-  // Direct neighbor fast-path if legal and not blocked by hostile naval blockade
+  // Direct neighbor fast-path if legal
   if (start.neighbors.includes(toId)) {
     const directAccess = classifyTerritoryTraversal({
       terr: goal,
@@ -173,26 +173,22 @@ export function findArmyRouteAStar(params: {
         territories,
         wars,
       });
-      const seaFleetBlocker =
-        navalFleets && navalFleets.length > 0 && isMaritimeNeighborHop(fromId, toId)
-          ? findHostileSeaControlFleet({
-              fromCoords: start.centroid,
-              toCoords: goal.centroid,
-              fromTerritory: start,
-              toTerritory: goal,
-              moverNationId,
-              navalFleets,
-              wars,
-            })
-          : null;
-      if (!straitCheck.blocked && !seaFleetBlocker) {
+      if (!straitCheck.blocked) {
         return { reachable: true, hops: [toId] };
       }
-      lastStraitBlockReason = seaFleetBlocker
-        ? `${seaFleetBlocker.name} deniz hâkimiyetini tutuyor! Önce kendi donanmanızı gönderip düşman gemilerini yok etmeden bu deniz geçidinden asker çıkaramazsınız.`
-        : straitCheck.reason;
+      lastStraitBlockReason = straitCheck.reason;
     }
   }
+
+  const goalAccess = classifyTerritoryTraversal({
+    terr: goal,
+    toId,
+    moverNationId,
+    nations,
+    relations,
+    wars,
+    allowTargetWarDeclaration,
+  });
 
   const openSet = new Set<string>([fromId]);
   const cameFrom: Record<string, string> = {};
@@ -234,23 +230,6 @@ export function findArmyRouteAStar(params: {
     const curTerr = territories[currentId];
     if (!curTerr) continue;
 
-    // Zone of Control (ZoC): If currentId is a hostile enemy territory (and not the start),
-    // the army must conquer it before marching past it into deeper enemy provinces.
-    if (currentId !== fromId) {
-      const curClass = classifyTerritoryTraversal({
-        terr: curTerr,
-        toId,
-        moverNationId,
-        nations,
-        relations,
-        wars,
-        allowTargetWarDeclaration,
-      });
-      if (curClass === 'HOSTILE_STOP') {
-        continue;
-      }
-    }
-
     for (const nbId of curTerr.neighbors) {
       const nbTerr = territories[nbId];
       if (!nbTerr) continue;
@@ -266,8 +245,7 @@ export function findArmyRouteAStar(params: {
       });
 
       if (access === 'BLOCKED') continue;
-      // Cannot use an intermediate hostile province as a transit corridor unless it IS the destination
-      if (access === 'HOSTILE_STOP' && nbId !== toId) continue;
+      if (access === 'HOSTILE_STOP' && nbId !== toId && goalAccess !== 'HOSTILE_STOP') continue;
 
       const straitCheck = checkStraitMilitaryBlockade({
         fromId: currentId,
@@ -281,8 +259,11 @@ export function findArmyRouteAStar(params: {
         continue;
       }
 
-      if (navalFleets && navalFleets.length > 0 && isMaritimeNeighborHop(currentId, nbId)) {
-        const seaFleetBlocker = findHostileSeaControlFleet({
+      // Prefer friendly/allied supply corridors over fighting step-by-step through hostile territory
+      const hostileHopMultiplier = access === 'HOSTILE_STOP' && nbId !== toId ? 1.35 : 1.0;
+      const blockadePenalty =
+        navalFleets && navalFleets.length > 0 && isMaritimeNeighborHop(currentId, nbId) &&
+        findHostileSeaControlFleet({
           fromCoords: curTerr.centroid,
           toCoords: nbTerr.centroid,
           fromTerritory: curTerr,
@@ -290,17 +271,16 @@ export function findArmyRouteAStar(params: {
           moverNationId,
           navalFleets,
           wars,
-        });
-        if (seaFleetBlocker) {
-          lastStraitBlockReason = `${seaFleetBlocker.name} deniz hâkimiyetini tutuyor! Önce kendi donanmanızı gönderip düşman gemilerini yok etmeden bu deniz geçidinden asker çıkaramazsınız.`;
-          continue;
-        }
-      }
+        })
+          ? 2.2
+          : 1.0;
 
       const stepDist = Math.max(
         0.05,
         sphericalDegDist(curTerr.centroid, nbTerr.centroid) *
-          terrainCostMultiplier(nbTerr.terrain)
+          terrainCostMultiplier(nbTerr.terrain) *
+          hostileHopMultiplier *
+          blockadePenalty
       );
       const tentativeG = (gScore[currentId] ?? Infinity) + stepDist;
 
@@ -351,24 +331,9 @@ export function canCrossBySeaWithoutViolatingNeutralLand(params: {
     nations,
     relations,
     wars,
-    navalFleets,
+    navalFleets: _navalFleets,
     isNavalWarship = false,
   } = params;
-
-  if (!isNavalWarship && navalFleets && navalFleets.length > 0) {
-    const seaBlocker = findHostileSeaControlFleet({
-      fromCoords,
-      toCoords,
-      fromTerritory: fromId ? territories[fromId] : null,
-      toTerritory: toId ? territories[toId] : null,
-      moverNationId,
-      navalFleets,
-      wars,
-    });
-    if (seaBlocker) {
-      return false;
-    }
-  }
 
   // Landlocked Caspian basin cannot connect across dry land to open oceans/seas
   if (isInsideCaspianBasin(fromCoords) !== isInsideCaspianBasin(toCoords)) {

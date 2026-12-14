@@ -423,7 +423,7 @@ export const EconomyInvestmentDrawer: React.FC<CommandDrawersProps> = ({
                           title="Miras Puanı Maliyeti"
                         >
                           <span>{info.legacyCost}</span>
-                          <Landmark className="w-2.5 h-2.5 text-[#c9b796] shrink-0" />
+                          <AoH3PaintedEmblem id="legacy" size="2xs" />
                         </span>
                         <span
                           className={`inline-flex items-center gap-0.5 ${

@@ -43,8 +43,9 @@ import {
   investInConstructionOfficeDomain,
   investInLogisticsMobilizationDomain,
   investInMilitaryAcademyDomain,
-  investInProvinceEconomyDomain,
-  investInProvinceManpowerDomain,
+  investInProvinceManpowerMultiDomain,
+  investInProvincePopGrowthMultiDomain,
+  investInProvinceTaxEfficiencyMultiDomain,
   investInResearchAcademyDomain,
   investSpecialtyProductionDomain,
   launchNuclearStrikeDomain,
@@ -62,6 +63,7 @@ import {
   upgradeNationalTaxInfrastructureDomain,
   upgradeTechAdvantageDomain,
 } from '../../engine/empireAndArmyActions';
+import { investInProvinceEconomyMultiDomain } from '../../engine/actions/economyInvestmentBatchActions';
 import {
   buildNavalShipDomain,
   disbandNavalFleetDomain,
@@ -86,13 +88,11 @@ import {
   setBattleDoctrineDomain,
 } from '../../engine/courtAdvisorsEngine';
 import { RoomRecord, diffRecord } from './roomTypes';
-
 export interface OnlineActionDispatchResult {
   toast?: string;
   error?: string;
   delta?: SyncedWorldDelta;
 }
-
 /**
  * Executes a single authoritative gameplay command against the room's world state
  * and returns any user-facing feedback toast/error plus a minimal SyncedWorldDelta.
@@ -116,9 +116,7 @@ export function dispatchOnlineGameAction(params: {
   const prevSeaArmies = w.seaArmies;
   const prevNavalFleets = w.navalFleets;
   const prevNews = w.newsEvents;
-
   let toast: string | undefined;
-
   const applyPatch = (patch: {
     nations?: Record<string, Nation>;
     territories?: Record<string, Territory>;
@@ -549,8 +547,9 @@ export function dispatchOnlineGameAction(params: {
       }
       case 'INVEST_PROVINCE_ECONOMY': {
         applyPatch(
-          investInProvinceEconomyDomain({
+          investInProvinceEconomyMultiDomain({
             territoryId: action.territoryId,
+            times: action.times,
             territories: w.territories,
             nations: w.nations,
             playerNationId,
@@ -560,8 +559,33 @@ export function dispatchOnlineGameAction(params: {
       }
       case 'INVEST_PROVINCE_MANPOWER': {
         applyPatch(
-          investInProvinceManpowerDomain({
+          investInProvinceManpowerMultiDomain({
             territoryId: action.territoryId,
+            times: action.times,
+            territories: w.territories,
+            nations: w.nations,
+            playerNationId,
+          })
+        );
+        break;
+      }
+      case 'INVEST_PROVINCE_POP_GROWTH': {
+        applyPatch(
+          investInProvincePopGrowthMultiDomain({
+            territoryId: action.territoryId,
+            times: action.times,
+            territories: w.territories,
+            nations: w.nations,
+            playerNationId,
+          })
+        );
+        break;
+      }
+      case 'INVEST_PROVINCE_TAX_EFFICIENCY': {
+        applyPatch(
+          investInProvinceTaxEfficiencyMultiDomain({
+            territoryId: action.territoryId,
+            times: action.times,
             territories: w.territories,
             nations: w.nations,
             playerNationId,
@@ -1060,7 +1084,6 @@ export function dispatchOnlineGameAction(params: {
   } catch {
     return { error: 'Komut işlenirken bir sorun oluştu.' };
   }
-
   const delta: SyncedWorldDelta = {
     tick: w.tick,
     hour: w.hour,
@@ -1076,20 +1099,5 @@ export function dispatchOnlineGameAction(params: {
     navalFleets: w.navalFleets !== prevNavalFleets ? w.navalFleets : undefined,
     newsEvents: w.newsEvents !== prevNews ? w.newsEvents : undefined,
   };
-
-  const hasStateChange =
-    Boolean(delta.nations) ||
-    Boolean(delta.territories) ||
-    Boolean(delta.relations) ||
-    delta.wars !== undefined ||
-    delta.battles !== undefined ||
-    delta.movements !== undefined ||
-    delta.seaArmies !== undefined ||
-    delta.navalFleets !== undefined ||
-    delta.newsEvents !== undefined;
-
-  return {
-    toast,
-    delta: hasStateChange ? delta : undefined,
-  };
+  return { delta };
 }

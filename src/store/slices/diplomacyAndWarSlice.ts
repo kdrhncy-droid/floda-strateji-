@@ -15,7 +15,10 @@ import {
   resolvePeaceDealDomain,
   respondToDiplomaticOfferDomain,
 } from '../../engine/diplomacyAndWarActions';
-import { sendMilitaryAidDomain } from '../../engine/actions/militaryAidActions';
+import {
+  acceptMilitaryAidOfferDomain,
+  sendMilitaryAidDomain,
+} from '../../engine/actions/militaryAidActions';
 import { canStartWarJustification, computeJustificationDurationDays } from '../../engine/warJustificationEngine';
 import { getOrCreateRelation, isAtWar } from '../../engine/simulationEngine';
 import { cleanNationName } from '../../utils/formatters';
@@ -26,6 +29,10 @@ import { sound } from '../../utils/soundEngine';
 import { playEmpireSoundCue as playDomainSoundCue } from '../playDomainSoundCue';
 import { tryDispatchOnlineAction } from '../../multiplayer/multiplayerBridge';
 import {
+  buildDiplomaticOfferResponsePatch,
+  buildMilitaryAidOfferResponsePatch,
+} from './diplomacyOfferHelpers';
+import {
   evaluateCampaignOutcome,
   GameStoreSlice,
   GameStoreState,
@@ -34,6 +41,7 @@ import {
 type DiplomacyAndWarSliceKeys =
   | 'incomingDiplomaticOffer'
   | 'incomingDiplomaticOffers'
+  | 'pendingMilitaryAidOffers'
   | 'pendingEnemyPeaceDictate'
   | 'postPeaceAssimilationPrompt'
   | 'showAssimilationModal'
@@ -58,6 +66,7 @@ type DiplomacyAndWarSliceKeys =
   | 'diplomaticAction'
   | 'sendMilitaryAid'
   | 'respondToDiplomaticOffer'
+  | 'respondToMilitaryAidOffer'
   | 'offerLandPurchase'
   | 'issueProvinceUltimatum'
   | 'setPlayerNationColor'
@@ -71,6 +80,7 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
 > = (set, get) => ({
   incomingDiplomaticOffer: null,
   incomingDiplomaticOffers: [],
+  pendingMilitaryAidOffers: [],
   pendingEnemyPeaceDictate: null,
   postPeaceAssimilationPrompt: null,
   showAssimilationModal: false,
@@ -466,42 +476,13 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
   },
 
   respondToDiplomaticOffer: (accept, offerId) => {
-    const s = get();
-    const queue =
-      s.incomingDiplomaticOffers.length > 0
-        ? s.incomingDiplomaticOffers
-        : s.incomingDiplomaticOffer
-        ? [s.incomingDiplomaticOffer]
-        : [];
-    const targetOffer = offerId
-      ? queue.find((o) => o.id === offerId)
-      : queue[0] ?? s.incomingDiplomaticOffer;
-    if (!targetOffer) return;
+    const patch = buildDiplomaticOfferResponsePatch(get(), accept, offerId);
+    if (patch) set(patch);
+  },
 
-    const patch = respondToDiplomaticOfferDomain({
-      offer: targetOffer,
-      accept,
-      playerNationId: s.playerNationId,
-      tick: s.tick,
-      gameMode: s.gameMode,
-      nations: s.nations,
-      territories: s.territories,
-      relations: s.relations,
-      wars: s.wars,
-      newsEvents: s.newsEvents,
-    });
-    playDomainSoundCue(patch.soundCue);
-    const remaining = queue.filter((o) => o.id !== targetOffer.id);
-    set({
-      incomingDiplomaticOffers: remaining,
-      incomingDiplomaticOffer: remaining[0] ?? null,
-      ...(patch.nations ? { nations: patch.nations } : {}),
-      ...(patch.territories ? { territories: patch.territories } : {}),
-      ...(patch.relations ? { relations: patch.relations } : {}),
-      ...(patch.wars ? { wars: patch.wars } : {}),
-      ...(patch.newsEvents ? { newsEvents: patch.newsEvents } : {}),
-      ...(patch.toast ? { toastMessage: patch.toast } : {}),
-    });
+  respondToMilitaryAidOffer: (offerId, accept) => {
+    const patch = buildMilitaryAidOfferResponsePatch(get(), offerId, accept);
+    if (patch) set(patch);
   },
 
   offerLandPurchase: (territoryId) => {
@@ -660,11 +641,14 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
     playDomainSoundCue(patch.soundCue);
 
     const nextTerritories = patch.territories || s.territories;
-    const outcome = evaluateCampaignOutcome(
-      nextTerritories,
-      s.playerNationId,
-      s.dismissedVictoryBanner
-    );
+    const isWhitePeace = dealType === 'WHITE_PEACE';
+    const outcome = isWhitePeace
+      ? null
+      : evaluateCampaignOutcome(
+          nextTerritories,
+          s.playerNationId,
+          s.dismissedVictoryBanner
+        );
 
     const finalNations = patch.nations || s.nations;
     const filteredEnvoys = s.diplomaticEnvoys.filter(
@@ -769,24 +753,28 @@ export const createDiplomacyAndWarSlice: GameStoreSlice<
     }
 
     const nextTerritories = patch.territories || s.territories;
-    const outcome = evaluateCampaignOutcome(
-      nextTerritories,
-      s.playerNationId,
-      s.dismissedVictoryBanner
-    );
+    const isWhitePeace = request.mode === 'WHITE_PEACE';
+    const outcome = isWhitePeace
+      ? null
+      : evaluateCampaignOutcome(
+          nextTerritories,
+          s.playerNationId,
+          s.dismissedVictoryBanner
+        );
 
     const finalNations = patch.nations || s.nations;
     const filteredEnvoys = s.diplomaticEnvoys.filter(
       (e) => !finalNations[e.targetNationId]?.isEliminated
     );
     const resolvedWar = s.wars.find((w) => w.id === request.warId);
-    const summary = resolvedWar && patch.wars
-      ? buildPeaceConquestSummary({
-          request, war: resolvedWar, playerNationId: s.playerNationId, tick: s.tick, gameMode: s.gameMode,
-          beforeNations: s.nations, afterNations: finalNations, beforeTerritories: s.territories,
-          afterTerritories: nextTerritories, afterRelations: patch.relations || s.relations,
-        })
-      : null;
+    const summary =
+      !isWhitePeace && resolvedWar && patch.wars
+        ? buildPeaceConquestSummary({
+            request, war: resolvedWar, playerNationId: s.playerNationId, tick: s.tick, gameMode: s.gameMode,
+            beforeNations: s.nations, afterNations: finalNations, beforeTerritories: s.territories,
+            afterTerritories: nextTerritories, afterRelations: patch.relations || s.relations,
+          })
+        : null;
 
     set({
       ...(patch.nations && patch.territories ? { navalFleets: captureAnnexedPortFleets({ beforeNations: s.nations, afterNations: patch.nations, beforeTerritories: s.territories, afterTerritories: patch.territories, fleets: s.navalFleets, battles: s.navalBattles }) } : {}),

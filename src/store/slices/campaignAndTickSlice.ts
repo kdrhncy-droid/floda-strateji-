@@ -59,6 +59,7 @@ import {
   generateWorldSeed,
 } from '../storeTypes';
 import {
+  buildAnnualNewspaperTickPatch,
   buildScenarioIntroDescription,
   buildTickInputFromStoreState,
   canAdvanceSimulationState,
@@ -110,6 +111,7 @@ type CampaignAndTickSliceKeys =
   | 'seaArmyOrderSourceId'
   | 'navalFleetOrderSourceId'
   | 'activeNavalBlockadeAlert'
+  | 'activeBlockadeDamageNotice'
   | 'activeSupplyOverflowAlert'
   | 'activeEnemyWarJustificationAlert'
   | 'moveRatio'
@@ -143,6 +145,7 @@ type CampaignAndTickSliceKeys =
   | 'setSeaArmyOrderSourceId'
   | 'setNavalFleetOrderSourceId'
   | 'dismissNavalBlockadeAlert'
+  | 'dismissBlockadeDamageNotice'
   | 'dismissSupplyOverflowAlert'
   | 'dismissEnemyWarJustificationAlert'
   | 'setMoveRatio'
@@ -255,6 +258,9 @@ function commitTickOutputToStore(
     ...(out.navalBlockadeDisasterAlert
       ? { activeNavalBlockadeAlert: out.navalBlockadeDisasterAlert }
       : {}),
+    ...(out.blockadeDamageNotice
+      ? { activeBlockadeDamageNotice: out.blockadeDamageNotice }
+      : {}),
     ...(out.supplyOverflowAlert
       ? { activeSupplyOverflowAlert: out.supplyOverflowAlert }
       : {}),
@@ -295,42 +301,7 @@ function commitTickOutputToStore(
     ...(!s.isSpectatorMode && out.triggeredTacticalBattle ? { activeTacticalBattle: out.triggeredTacticalBattle } : {}),
     ...(!s.isSpectatorMode && out.triggeredCrisis ? { activeCrisis: out.triggeredCrisis } : {}),
     ...(!s.isSpectatorMode && out.triggeredSuccession ? { activeSuccession: out.triggeredSuccession } : {}),
-    ...(() => {
-      const activeUnread = s.unreadAnnualNewspapers.filter(
-        (ed) => ed.expiresAtTick === undefined || out.nextTick < ed.expiresAtTick
-      );
-      if (!out.triggeredAnnualNewspaper) {
-        return activeUnread.length !== s.unreadAnnualNewspapers.length
-          ? { unreadAnnualNewspapers: activeUnread }
-          : {};
-      }
-      sound.playNewspaper();
-      const stampedEdition: AnnualNewspaperEdition = {
-        ...out.triggeredAnnualNewspaper,
-        issuedTick: out.nextTick,
-        expiresAtTick: out.nextTick + 75, // ~2.5 months expiry if unopened
-      };
-      const shouldAutoOpen =
-        !s.isSpectatorMode &&
-        (s.settings.autoOpenAnnualNewspaper ?? false) &&
-        !out.triggeredCrisis &&
-        !out.triggeredSuccession &&
-        !out.triggeredEnemyPeaceDictate;
-      if (shouldAutoOpen) {
-        const allToView = [...activeUnread, stampedEdition];
-        return {
-          latestAnnualNewspaper: stampedEdition,
-          viewingAnnualNewspapers: allToView,
-          unreadAnnualNewspapers: [],
-          showAnnualNewspaperModal: true,
-          speed: 0 as SpeedLevel,
-        };
-      }
-      return {
-        latestAnnualNewspaper: stampedEdition,
-        unreadAnnualNewspapers: [...activeUnread, stampedEdition],
-      };
-    })(),
+    ...buildAnnualNewspaperTickPatch(s, out, () => sound.playNewspaper()),
     ...(out.triggeredEnemyPeaceDictate
       ? { pendingEnemyPeaceDictate: out.triggeredEnemyPeaceDictate }
       : {}),
@@ -343,6 +314,19 @@ function commitTickOutputToStore(
       ? { incomingDiplomaticOffer: out.incomingDiplomaticOffer }
       : out.clearIncomingOffer
       ? { incomingDiplomaticOffer: null, incomingDiplomaticOffers: [] }
+      : {}),
+    ...(!s.isSpectatorMode && out.pendingMilitaryAidOffers && out.pendingMilitaryAidOffers.length > 0
+      ? (() => {
+          const existingIds = new Set(s.pendingMilitaryAidOffers.map((o) => o.id));
+          const merged = [
+            ...s.pendingMilitaryAidOffers,
+            ...out.pendingMilitaryAidOffers.filter((o) => !existingIds.has(o.id)),
+          ].slice(0, 5);
+          return {
+            pendingMilitaryAidOffers: merged,
+            speed: 0 as SpeedLevel,
+          };
+        })()
       : {}),
     ...(out.postPeaceAssimilationPrompt
       ? { postPeaceAssimilationPrompt: out.postPeaceAssimilationPrompt }
@@ -423,6 +407,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
   seaArmyOrderSourceId: null,
   navalFleetOrderSourceId: null,
   activeNavalBlockadeAlert: null,
+  activeBlockadeDamageNotice: null,
   activeSupplyOverflowAlert: null,
   activeEnemyWarJustificationAlert: null,
   moveRatio: 1,
@@ -458,6 +443,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
             seaArmyOrderSourceId: null,
             navalFleetOrderSourceId: null,
             activeNavalBlockadeAlert: null,
+            activeBlockadeDamageNotice: null,
             activeSupplyOverflowAlert: null,
             activeEnemyWarJustificationAlert: null,
             pendingWarMove: null,
@@ -468,6 +454,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
             activeSuccession: null,
             incomingDiplomaticOffer: null,
             incomingDiplomaticOffers: [],
+            pendingMilitaryAidOffers: [],
             postPeaceAssimilationPrompt: null,
             showAssimilationModal: false,
             campaignOutcome: null,
@@ -576,6 +563,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
         : {}),
     }),
   dismissNavalBlockadeAlert: () => set({ activeNavalBlockadeAlert: null }),
+  dismissBlockadeDamageNotice: () => set({ activeBlockadeDamageNotice: null }),
   dismissSupplyOverflowAlert: () => set({ activeSupplyOverflowAlert: null }),
   dismissEnemyWarJustificationAlert: () =>
     set({ activeEnemyWarJustificationAlert: null }),
@@ -666,8 +654,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       navalBattles: [], selectedSeaArmyId: null, selectedNavalFleetId: null,
       mapHighlightTerritoryIds: [], mapHighlightLabel: null,
       seaArmyOrderSourceId: null, navalFleetOrderSourceId: null,
-      activeNavalBlockadeAlert: null, activeSupplyOverflowAlert: null,
-      activeEnemyWarJustificationAlert: null, campaignOutcome: null, dismissedVictoryBanner: false,
+      activeNavalBlockadeAlert: null, activeBlockadeDamageNotice: null, activeSupplyOverflowAlert: null,
+      activeEnemyWarJustificationAlert: null, pendingMilitaryAidOffers: [], campaignOutcome: null, dismissedVictoryBanner: false,
     });
   },
 
@@ -690,8 +678,8 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       navalBattles: [], selectedSeaArmyId: null, selectedNavalFleetId: null,
       mapHighlightTerritoryIds: [], mapHighlightLabel: null,
       seaArmyOrderSourceId: null, navalFleetOrderSourceId: null,
-      activeNavalBlockadeAlert: null, activeSupplyOverflowAlert: null,
-      activeEnemyWarJustificationAlert: null, campaignOutcome: null, dismissedVictoryBanner: false,
+      activeNavalBlockadeAlert: null, activeBlockadeDamageNotice: null, activeSupplyOverflowAlert: null,
+      activeEnemyWarJustificationAlert: null, pendingMilitaryAidOffers: [], campaignOutcome: null, dismissedVictoryBanner: false,
     });
   },
 
@@ -830,6 +818,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       seaArmyOrderSourceId: null,
       navalFleetOrderSourceId: null,
       activeNavalBlockadeAlert: null,
+      activeBlockadeDamageNotice: null,
       activeSupplyOverflowAlert: null,
       activeEnemyWarJustificationAlert: null,
       pendingWarMove: null,
@@ -840,6 +829,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       activeSuccession: null,
       incomingDiplomaticOffer: null,
       incomingDiplomaticOffers: [],
+      pendingMilitaryAidOffers: [],
       pendingEnemyPeaceDictate: null,
       postPeaceAssimilationPrompt: null,
       showAssimilationModal: false,
@@ -999,6 +989,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       seaArmyOrderSourceId: null,
       navalFleetOrderSourceId: null,
       activeNavalBlockadeAlert: null,
+      activeBlockadeDamageNotice: null,
       activeSupplyOverflowAlert: null,
       activeEnemyWarJustificationAlert: null,
       pendingWarMove: null,
@@ -1014,6 +1005,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       activeTab: 'NONE',
       incomingDiplomaticOffer: null,
       incomingDiplomaticOffers: [],
+      pendingMilitaryAidOffers: [],
       pendingEnemyPeaceDictate: null,
       postPeaceAssimilationPrompt: null,
       showAssimilationModal: false,
@@ -1116,6 +1108,9 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       const keepActiveTab =
         s.activeTab === 'TERRITORY' ||
         s.activeTab === 'ECONOMY_INVEST' ||
+        s.activeTab === 'POPULATION_GROWTH' ||
+        s.activeTab === 'TAX_EFFICIENCY' ||
+        s.activeTab === 'MANPOWER_INVEST' ||
         ((s.activeTab === 'MILITARY' || s.activeTab === 'ECONOMY') && isOwnedByPlayer);
       return {
         ...emptySel,

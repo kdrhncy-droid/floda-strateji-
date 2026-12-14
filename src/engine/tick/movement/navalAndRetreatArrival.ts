@@ -1,5 +1,5 @@
 import { ArmyMovement, Territory } from '../../../types/game';
-import { resolveSeaRegionName } from '../../simulationEngine';
+import { computeNationNavalBonus } from '../../simulationEngine';
 import { checkNavalStraitPassage } from '../../straitsAndTradeEngine';
 import { applyNavalStraitTransitTolls } from '../../straitTransitToll';
 import { addUnitCompositions, scaleUnits } from '../../core/unitHelpers';
@@ -17,6 +17,7 @@ import {
   computeBlockadeLandingDevastation,
   findBlockadingEnemyFleetForCoast,
   findHostileSeaControlFleet,
+  resolveSeaConvoyRegionName,
 } from '../../navalFleetEngine';
 import type { TickContext } from '../tickContext';
 
@@ -33,13 +34,6 @@ export function handleNavalWaypointOrOpenSeaArrival(
   if (mv.expeditionWaypoints && mv.toCoords) {
     const [nextPoint, ...remaining] = mv.expeditionWaypoints;
     if (nextPoint) {
-      const blocker = findHostileSeaControlFleet({
-        fromCoords: mv.toCoords,
-        toCoords: nextPoint,
-        moverNationId: mv.ownerId,
-        navalFleets: ctx.nextNavalFleets,
-        wars: ctx.nextWars,
-      });
       const strait = checkNavalStraitPassage({
         fromCoords: mv.toCoords,
         toCoords: nextPoint,
@@ -49,11 +43,11 @@ export function handleNavalWaypointOrOpenSeaArrival(
         relations: ctx.nextRelations,
         wars: ctx.nextWars,
       });
-      if (blocker || !strait.allowed) {
+      if (!strait.allowed) {
         ctx.nextSeaArmies.push({
           id: `sea_${mv.id}`,
           ownerId: mv.ownerId,
-          name: resolveSeaRegionName(mv.toCoords),
+          name: mv.targetSeaName || resolveSeaConvoyRegionName(mv.toCoords),
           coords: mv.toCoords,
           troops: mv.troops,
           units: mv.units,
@@ -61,9 +55,7 @@ export function handleNavalWaypointOrOpenSeaArrival(
         });
         if (mv.ownerId === playerNationId) {
           ctx.toasts.push(
-            blocker
-              ? `${blocker.name} deniz yolunu kapattı; ordu denizde bekliyor.`
-              : strait.reason || 'Boğaz kontrolü deniz yolunu kapattı; ordu denizde bekliyor.'
+            strait.reason || 'Boğaz kontrolü deniz yolunu kapattı; birlik denizde bekliyor.'
           );
         }
       } else {
@@ -82,6 +74,15 @@ export function handleNavalWaypointOrOpenSeaArrival(
           if (tollRes.toasts.length > 0) {
             ctx.toasts.push(...tollRes.toasts);
           }
+        }
+        const annihilated = applySeaCrossingBlockadeDevastation(
+          ctx,
+          mv,
+          mv.toCoords,
+          nextPoint
+        );
+        if (annihilated) {
+          return true;
         }
         ctx.nextMovements.push({
           ...mv,
@@ -104,10 +105,23 @@ export function handleNavalWaypointOrOpenSeaArrival(
     return true;
   }
 
-  // Naval arrival onto open sea coordinates -> Station / merge SeaArmy
+  // Naval arrival onto open sea coordinates -> Check crossing blockade, then station/merge SeaArmy
   if (!mv.toCoords) return false;
 
   const destCoords = mv.toCoords;
+  const startCoords = mv.fromCoords || ctx.nextTerritories[mv.fromTerritoryId]?.centroid || destCoords;
+  if (
+    applySeaCrossingBlockadeDevastation(
+      ctx,
+      mv,
+      startCoords,
+      destCoords,
+      ctx.nextTerritories[mv.fromTerritoryId]
+    )
+  ) {
+    return true;
+  }
+
   const mergeTargetIdx = mv.targetSeaArmyId
     ? ctx.nextSeaArmies.findIndex(
         (s) => s.id === mv.targetSeaArmyId && s.ownerId === mv.ownerId
@@ -144,7 +158,7 @@ export function handleNavalWaypointOrOpenSeaArrival(
   }
 
   // Station new embarked land transport (SeaArmy) peacefully on open water — land troops do NOT fight at sea!
-  const seaLabel = mv.targetSeaName || resolveSeaRegionName(destCoords);
+  const seaLabel = mv.targetSeaName || resolveSeaConvoyRegionName(destCoords);
   ctx.nextSeaArmies.push({
     id: `sea_${nextTick}_${Math.random().toString(36).slice(2, 7)}`,
     ownerId: mv.ownerId,
@@ -346,43 +360,20 @@ export function recoverRetreatWithMissingDestination(ctx: TickContext, mv: ArmyM
   return true;
 }
 
-/**
- * Applies coastal blockade warship bombardment to an amphibious landing army.
- * Mutates mv.troops / mv.units with surviving strength.
- * Returns true if the landing force was annihilated (< 50 survivors) and should abort arrival.
- */
-export function applyCoastalBlockadeLandingDevastation(
+function recordBlockadeCasualtiesAndNotice(
   ctx: TickContext,
   mv: ArmyMovement,
-  target: Territory
-): boolean {
-  if (!mv.isNaval || mv.troops <= 0) return false;
-
-  const blockadingFleet = findBlockadingEnemyFleetForCoast({
-    territory: target,
-    landerNationId: mv.ownerId,
-    navalFleets: ctx.nextNavalFleets,
-    wars: ctx.nextWars,
-  });
-  if (!blockadingFleet) return false;
-
-  const { nextTick, playerNationId } = ctx;
-  const initialLandingTroops = mv.troops;
-  const dev = computeBlockadeLandingDevastation(
-    initialLandingTroops,
-    blockadingFleet
-  );
+  blockadingFleet: NonNullable<ReturnType<typeof findHostileSeaControlFleet>>,
+  locationName: string,
+  initialTroops: number,
+  dev: ReturnType<typeof computeBlockadeLandingDevastation>,
+  targetTerritory?: Territory | null
+): void {
+  const { playerNationId } = ctx;
   const enemyNation = ctx.nextNations[blockadingFleet.ownerId];
   const enemyName = enemyNation?.name || blockadingFleet.ownerId;
   const landerName = ctx.nextNations[mv.ownerId]?.name || mv.ownerId;
 
-  mv.troops = dev.survivingTroops;
-  mv.units = scaleUnits(
-    mv.units || { infantry: initialLandingTroops, armor: 0, airDrone: 0 },
-    dev.survivingTroops / Math.max(1, initialLandingTroops)
-  );
-
-  // Record landing massacre casualties on the active war
   ctx.nextWars = ctx.nextWars.map((w) => {
     const landerIsAtt =
       w.attackers.includes(mv.ownerId) &&
@@ -401,38 +392,156 @@ export function applyCoastalBlockadeLandingDevastation(
   });
 
   if (mv.ownerId === playerNationId) {
+    const nowMs = Date.now();
+    ctx.blockadeDamageNotice = {
+      id: `blk_notice_${ctx.nextTick}_${Math.random().toString(36).slice(2, 6)}`,
+      message: 'Askerlerin düşman donanması tarafından çok ağır hasar aldı',
+      createdAtMs: nowMs,
+    };
     ctx.navalBlockadeDisasterAlert = {
-      id: `blk_${nextTick}_${Math.random().toString(36).slice(2, 6)}`,
-      territoryId: target.id,
-      territoryName: target.name,
+      id: `blk_${ctx.nextTick}_${Math.random().toString(36).slice(2, 6)}`,
+      territoryId: targetTerritory?.id || mv.toTerritoryId || 'SEA_TRANSIT',
+      territoryName: locationName,
       enemyNationId: blockadingFleet.ownerId,
       enemyNationName: enemyName,
       enemyFlagCode: enemyNation?.flagCode || blockadingFleet.ownerId,
       enemyFleetName: blockadingFleet.name,
       troopsLost: dev.troopsLost,
-      initialTroops: initialLandingTroops,
+      initialTroops,
       survivingTroops: dev.survivingTroops,
       lossPct: dev.lossPct,
-      createdAtMs: Date.now(),
+      createdAtMs: nowMs,
     };
-    ctx.toasts.push(
-      `ABLUKA FELAKETİ (${target.name}): ${enemyName} savaş gemileri çıkarma yapan ordumuzun %${dev.lossPct}'ini (${dev.troopsLost.toLocaleString('tr-TR')} asker) saniyeler içinde yok etti!`
-    );
     ctx.appendNews(
-      `Abluka Kıyımı: ${target.name}`,
-      `${enemyName} donanması (${blockadingFleet.name}), ${target.name} kıyısına çıkarma yapmaya çalışan ${landerName} ordusunun %${dev.lossPct}'ini (${dev.troopsLost.toLocaleString('tr-TR')} asker) batırdı!`,
+      `Abluka Kıyımı: ${locationName}`,
+      `${enemyName} donanması (${blockadingFleet.name}), ${locationName} bölgesinde abluka altındaki sudan geçen ${landerName} birliklerine %${dev.lossPct} kayıp (${dev.troopsLost.toLocaleString('tr-TR')} asker) verdirdi! (${initialTroops.toLocaleString('tr-TR')} -> ${dev.survivingTroops.toLocaleString('tr-TR')})`,
       'WAR'
     );
   } else if (blockadingFleet.ownerId === playerNationId) {
     ctx.toasts.push(
-      `Abluka İmhası (${target.name}): Donanmamız (${blockadingFleet.name}) kıyıya çıkmaya çalışan ${landerName} ordusunun %${dev.lossPct}'ini (${dev.troopsLost.toLocaleString('tr-TR')} asker) yok etti!`
+      `Abluka İmhası (${locationName}): Donanmamız (${blockadingFleet.name}) abluka bölgesinden geçen ${landerName} ordusunun %${dev.lossPct}'ini (${dev.troopsLost.toLocaleString('tr-TR')} asker) yok etti!`
     );
     ctx.appendNews(
-      `Kıyı Ablukası Zaferi: ${target.name}`,
-      `Donanmamız ${target.name} kıyısına çıkarma yapan ${landerName} birliklerinin %${dev.lossPct}'ini (${dev.troopsLost.toLocaleString('tr-TR')} asker) saniyeler içinde imha etti.`,
+      `Kıyı Ablukası Zaferi: ${locationName}`,
+      `Donanmamız ${locationName} hattında abluka altındaki denizden geçen ${landerName} birliklerinin %${dev.lossPct}'ini (${dev.troopsLost.toLocaleString('tr-TR')} asker) batırdı.`,
       'WAR'
     );
   }
+}
+
+/**
+ * Applies heavy blockade casualties when a naval movement crosses waters dominated by hostile warships.
+ */
+export function applySeaCrossingBlockadeDevastation(
+  ctx: TickContext,
+  mv: ArmyMovement,
+  fromCoords: [number, number],
+  toCoords: [number, number],
+  fromTerritory?: Territory | null,
+  toTerritory?: Territory | null
+): boolean {
+  if (!mv.isNaval || mv.troops <= 0 || mv.blockadeHitApplied) return false;
+  const blockadingFleet = findHostileSeaControlFleet({
+    fromCoords,
+    toCoords,
+    fromTerritory,
+    toTerritory,
+    moverNationId: mv.ownerId,
+    navalFleets: ctx.nextNavalFleets,
+    wars: ctx.nextWars,
+  });
+  if (!blockadingFleet) return false;
+
+  const fleetNavalBonus = computeNationNavalBonus(
+    blockadingFleet.ownerId,
+    ctx.nextTerritories,
+    ctx.nextNations[blockadingFleet.ownerId]
+  );
+  const initialTroops = mv.troops;
+  const dev = computeBlockadeLandingDevastation(
+    initialTroops,
+    blockadingFleet,
+    fleetNavalBonus
+  );
+
+  mv.blockadeHitApplied = true;
+  mv.troops = dev.survivingTroops;
+  mv.units = scaleUnits(
+    mv.units || { infantry: initialTroops, armor: 0, airDrone: 0 },
+    dev.survivingTroops / Math.max(1, initialTroops)
+  );
+
+  recordBlockadeCasualtiesAndNotice(
+    ctx,
+    mv,
+    blockadingFleet,
+    toTerritory?.name || mv.targetSeaName || resolveSeaConvoyRegionName(toCoords),
+    initialTroops,
+    dev,
+    toTerritory
+  );
+
+  return mv.troops < 50;
+}
+
+/**
+ * Applies coastal blockade warship bombardment to an amphibious landing army.
+ * Mutates mv.troops / mv.units with surviving strength.
+ * Returns true if the landing force was annihilated (< 50 survivors) and should abort arrival.
+ */
+export function applyCoastalBlockadeLandingDevastation(
+  ctx: TickContext,
+  mv: ArmyMovement,
+  target: Territory
+): boolean {
+  if (!mv.isNaval || mv.troops <= 0 || mv.blockadeHitApplied) return false;
+
+  const blockadingFleet =
+    findBlockadingEnemyFleetForCoast({
+      territory: target,
+      landerNationId: mv.ownerId,
+      navalFleets: ctx.nextNavalFleets,
+      wars: ctx.nextWars,
+    }) ||
+    findHostileSeaControlFleet({
+      fromCoords: mv.fromCoords || ctx.nextTerritories[mv.fromTerritoryId]?.centroid || target.centroid,
+      toCoords: mv.toCoords || target.centroid,
+      fromTerritory: ctx.nextTerritories[mv.fromTerritoryId] || null,
+      toTerritory: target,
+      moverNationId: mv.ownerId,
+      navalFleets: ctx.nextNavalFleets,
+      wars: ctx.nextWars,
+    });
+  if (!blockadingFleet) return false;
+
+  const fleetNavalBonus = computeNationNavalBonus(
+    blockadingFleet.ownerId,
+    ctx.nextTerritories,
+    ctx.nextNations[blockadingFleet.ownerId]
+  );
+  const initialLandingTroops = mv.troops;
+  const dev = computeBlockadeLandingDevastation(
+    initialLandingTroops,
+    blockadingFleet,
+    fleetNavalBonus
+  );
+
+  mv.blockadeHitApplied = true;
+  mv.troops = dev.survivingTroops;
+  mv.units = scaleUnits(
+    mv.units || { infantry: initialLandingTroops, armor: 0, airDrone: 0 },
+    dev.survivingTroops / Math.max(1, initialLandingTroops)
+  );
+
+  recordBlockadeCasualtiesAndNotice(
+    ctx,
+    mv,
+    blockadingFleet,
+    target.name,
+    initialLandingTroops,
+    dev,
+    target
+  );
 
   return mv.troops < 50;
 }

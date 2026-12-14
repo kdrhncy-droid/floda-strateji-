@@ -17,6 +17,8 @@ export interface CreateOnMapBattleArgs {
   defenderTroops: number;
   defenderUnits: UnitComposition;
   defenderTechMultiplierOverride?: number;
+  continueRouteQueue?: string[];
+  continueFinalDestinationId?: string;
 }
 
 export function createOnMapBattle(
@@ -51,6 +53,14 @@ export function createOnMapBattle(
     armor: 0,
     airDrone: 0,
   };
+  const recoveringTroops = (args.terr.ownArmies || []).reduce(
+    (sum, st) => sum + ((st.recoverTargetTroops ?? 0) > st.troops ? st.troops : 0),
+    0
+  );
+  const defenderRecoveringFraction =
+    args.defenderTroops > 0
+      ? Math.min(1, recoveringTroops / args.defenderTroops)
+      : 0;
 
   return {
     id: `btl_${ctx.nextTick}_${args.terr.id}`,
@@ -74,6 +84,15 @@ export function createOnMapBattle(
     defenderMorale: 100,
     attackerCommanderName: attCmd?.name,
     defenderCommanderName: defCmd?.name,
+    ...(defenderRecoveringFraction > 0
+      ? { defenderRecoveringFraction }
+      : {}),
+    ...(args.continueRouteQueue?.length
+      ? {
+          continueRouteQueue: args.continueRouteQueue,
+          continueFinalDestinationId: args.continueFinalDestinationId,
+        }
+      : {}),
     ...(args.attackerTechMultiplierOverride
       ? { attackerTechMultiplierOverride: args.attackerTechMultiplierOverride }
       : {}),

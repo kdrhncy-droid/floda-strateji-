@@ -9,6 +9,8 @@ import { GameModeId, Nation, SeaArmy } from '../../types/game';
 import { getNavalFlagCode, NationFlagCanvasBadge } from '../../map/nationFlagRenderer';
 import { cleanNationName, formatTroopsShort } from '../../utils/formatters';
 import { sound } from '../../utils/soundEngine';
+import { getNavalShipArtworkUrl } from '../drawers/navalArtwork';
+import { getNationModernizedNavalTier } from '../../engine/navalFleetEngine';
 
 interface SelectedSeaArmyBarProps {
   seaArmy: SeaArmy;
@@ -51,6 +53,10 @@ export const SelectedSeaArmyBar: React.FC<SelectedSeaArmyBarProps> = ({
   const armyGen = getArmyGenerationInfo(
     gameMode,
     getNationModernizedTier(owner)
+  );
+  const shipArtUrl = getNavalShipArtworkUrl(
+    getNationModernizedNavalTier(owner, gameMode),
+    'fast'
   );
   const infK = ((seaArmy.units?.infantry ?? seaArmy.troops) / 1000).toFixed(1);
   const armK = ((seaArmy.units?.armor ?? 0) / 1000).toFixed(1);
@@ -156,9 +162,13 @@ export const SelectedSeaArmyBar: React.FC<SelectedSeaArmyBarProps> = ({
 
       <div className="flex items-center justify-between gap-2 min-w-0">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <div className="relative w-11 h-9 rounded-xl bg-[#1b1510] border border-[#caa15a]/50 flex items-center justify-center shrink-0">
-            <AoH3GlyphSvg name="anchor" className="w-4 h-4 text-[#e0b86e]" />
-            <div className="absolute -bottom-1 -right-1">
+          <div className="relative w-14 h-11 rounded-xl bg-[#1b1510] border border-[#caa15a]/50 overflow-hidden shrink-0 shadow">
+            <img
+              src={shipArtUrl}
+              alt={`${cleanNationName(owner.name)} çıkarma gemisi`}
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute bottom-0.5 right-0.5 rounded-[3px] shadow ring-1 ring-black/60">
               <NationFlagCanvasBadge
                 nationId={owner.id}
                 flagCode={getNavalFlagCode(owner.flagCode)}
@@ -174,8 +184,8 @@ export const SelectedSeaArmyBar: React.FC<SelectedSeaArmyBarProps> = ({
               <span className="text-xs sm:text-sm font-bold text-[#faf3e3] truncate">
                 {seaArmy.name}
               </span>
-              <span className="px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-[#caa15a]/20 text-[#e0b86e] border border-[#caa15a]/45 shrink-0">
-                DENİZDE KONUŞLU
+              <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-[#caa15a]/20 text-[#e0b86e] border border-[#caa15a]/45 shrink-0">
+                DENİZ ÇIKARMA BİRLİĞİ
               </span>
             </div>
             <div className="flex items-center gap-1.5 text-[11px] text-[#d8cbb5] truncate mt-0.5 font-mono-num">

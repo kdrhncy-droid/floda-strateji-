@@ -38,10 +38,10 @@ import {
 } from '../core/separateArmiesHelpers';
 import {
   computeMilitaryAidRelationGain,
-  evaluateAiMilitaryAidOnTick,
   getSelectableMilitaryAidArmies,
   sendMilitaryAidDomain,
 } from '../actions/militaryAidActions';
+import { evaluateAiMilitaryAidOnTick } from '../actions/militaryAidAiDispatcher';
 import {
   computeArmyCombatQualityProfile,
   computeCombatStrength,

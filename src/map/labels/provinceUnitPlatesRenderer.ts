@@ -24,11 +24,10 @@ import {
   REBEL_TERRITORY_COLOR,
 } from '../../engine/core/rebelHelpers';
 import {
-  computeProductionBadgeLayout,
-  drawOnMapProductionBadge,
-  resolveBuildingProductionImageUrl,
-  resolveRecruitProductionImageUrl,
-} from '../productionBadgeRenderer';
+  drawArmyRecoveryProgressBar,
+  drawProvinceProductionBadges,
+} from './unitPlateExtras';
+export { drawProvinceProductionBadges };
 import {
   ArmyVisibilityZoomThresholds,
   MapLabelThresholds,
@@ -41,8 +40,6 @@ import {
   isNationPlayerOrAlly,
   measureCachedTextWidth,
   resolveProvinceNameLabelPlacement,
-  shouldRenderConstructionBadgeOnMap,
-  shouldRenderRecruitmentBadgeOnMap,
 } from './mapLabelPolicy';
 
 export interface DrawProvinceNameLabelResult {
@@ -405,6 +402,7 @@ export function drawProvinceArmyPlates(params: {
     stackId?: string;
     ownerId: string;
     troops: number;
+    recoverTargetTroops?: number;
     /** Optional badge shown next to this plate (e.g. `×2` on base stack or `+3` overflow) */
     stackBadgeLabel?: string;
     units?: Territory['units'];
@@ -468,10 +466,17 @@ export function drawProvinceArmyPlates(params: {
               (acc, st) => addUnitCompositions(acc, st.units),
               { infantry: 0, armor: 0, airDrone: 0 }
             );
+            const hasRecoveringFolded = folded.some(
+              (st) => (st.recoverTargetTroops ?? 0) > st.troops
+            );
+            const foldedRecoverTarget = hasRecoveringFolded
+              ? folded.reduce((s, st) => s + (st.recoverTargetTroops ?? st.troops), 0)
+              : undefined;
             platesToDraw.push({
               stackId: folded[0]?.id,
               ownerId: t.ownerId,
               troops: foldedTroops,
+              recoverTargetTroops: foldedRecoverTarget,
               stackBadgeLabel: `+${overflowCount}`,
               units: foldedUnits,
               unsuppliedDays: t.unsuppliedDays || 0,
@@ -486,6 +491,7 @@ export function drawProvinceArmyPlates(params: {
               stackId: st.id,
               ownerId: t.ownerId,
               troops: st.troops,
+              recoverTargetTroops: st.recoverTargetTroops,
               units: st.units,
               unsuppliedDays: t.unsuppliedDays || 0,
               isPlayer: isPlayerTerritory,
@@ -496,10 +502,17 @@ export function drawProvinceArmyPlates(params: {
           }
         }
       } else {
+        const singleRecoverTarget =
+          ownStacks.length === 1
+            ? ownStacks[0]?.recoverTargetTroops
+            : ownStacks.some((st) => (st.recoverTargetTroops ?? 0) > st.troops)
+            ? ownStacks.reduce((s, st) => s + (st.recoverTargetTroops ?? st.troops), 0)
+            : undefined;
         platesToDraw.push({
           stackId: ownStacks[0]?.id,
           ownerId: t.ownerId,
           troops: garrison,
+          recoverTargetTroops: singleRecoverTarget,
           units: t.units,
           unsuppliedDays: t.unsuppliedDays || 0,
           isPlayer: isPlayerTerritory,
@@ -670,6 +683,23 @@ export function drawProvinceArmyPlates(params: {
         statusColor: supplyBar.color,
       });
 
+      const showRecoveryBar =
+        !isRebelPlate &&
+        canSeeTroopCount &&
+        plate.troops > 0 &&
+        (plate.recoverTargetTroops ?? 0) > plate.troops;
+      if (showRecoveryBar && plate.recoverTargetTroops) {
+        drawArmyRecoveryProgressBar({
+          ctx,
+          bx,
+          by,
+          badgeW,
+          badgeH,
+          troops: plate.troops,
+          recoverTargetTroops: plate.recoverTargetTroops,
+        });
+      }
+
       if (showMultiStackPill) {
         const pillH = Math.max(13, badgeH - 2);
         const pillX = bx + badgeW + 2.5;
@@ -698,12 +728,13 @@ export function drawProvinceArmyPlates(params: {
         const tMeta = TERRAIN_INFO[t.terrain || 'OVA'] || TERRAIN_INFO.OVA;
         const wallHp = t.castleWallHp ?? 100;
         const subTag = `${tMeta.name}${wallHp < 100 ? ` %${wallHp}` : ''}`;
+        const subY = localPlateY + badgeH / 2 + (showRecoveryBar ? 16 : 11);
         ctx.font = '600 8px Inter, sans-serif';
         ctx.fillStyle = '#CBD5E1';
         ctx.strokeStyle = 'rgba(2, 6, 23, 0.9)';
         ctx.lineWidth = 2.2;
-        ctx.strokeText(subTag, 0, localPlateY + badgeH / 2 + 11);
-        ctx.fillText(subTag, 0, localPlateY + badgeH / 2 + 11);
+        ctx.strokeText(subTag, 0, subY);
+        ctx.fillText(subTag, 0, subY);
       }
 
       ctx.restore();
@@ -711,128 +742,4 @@ export function drawProvinceArmyPlates(params: {
   });
 
   return placedArmyBox;
-}
-
-export function drawProvinceProductionBadges(params: {
-  ctx: CanvasRenderingContext2D;
-  territory: Territory;
-  nations: Record<string, Nation>;
-  playerNationId: string;
-  gameMode: GameModeId;
-  sx: number;
-  sy: number;
-  zoomK: number;
-  timelapseMode: boolean;
-  isPlayerTerritory: boolean;
-  showConstructionBadgesOnMap: boolean;
-  showRecruitmentBadgesOnMap: boolean;
-  labelThresholds: MapLabelThresholds;
-  armyThresholds: ArmyVisibilityZoomThresholds;
-  placedNameBox: { y1: number; y2: number } | null;
-  placedArmyBox: { y1: number; y2: number } | null;
-  placedBoxes: PlacedBox[];
-  onAssetReady?: () => void;
-}): void {
-  const {
-    ctx,
-    territory: t,
-    nations,
-    playerNationId,
-    gameMode,
-    sx,
-    sy,
-    zoomK,
-    timelapseMode,
-    isPlayerTerritory,
-    showConstructionBadgesOnMap,
-    showRecruitmentBadgesOnMap,
-    placedNameBox,
-    placedArmyBox,
-    placedBoxes,
-    onAssetReady,
-  } = params;
-
-  const canShowBuildNow = shouldRenderConstructionBadgeOnMap(
-    zoomK,
-    showConstructionBadgesOnMap
-  );
-  const canShowRecruitNow = shouldRenderRecruitmentBadgeOnMap(
-    zoomK,
-    showRecruitmentBadgesOnMap
-  );
-  const activeBuild =
-    isPlayerTerritory && canShowBuildNow ? t.constructionQueue?.[0] : undefined;
-  const activeRecruit =
-    isPlayerTerritory && canShowRecruitNow
-      ? t.recruitmentQueue?.[0]
-      : undefined;
-
-  if (timelapseMode || !isPlayerTerritory || (!activeBuild && !activeRecruit)) {
-    return;
-  }
-
-  const queueItems: Array<{
-    kind: 'BUILD' | 'RECRUIT';
-    progressRatio: number;
-    imageUrl: string;
-  }> = [];
-
-  if (activeBuild) {
-    queueItems.push({
-      kind: 'BUILD',
-      progressRatio: Math.max(
-        0.05,
-        Math.min(1, activeBuild.progressDays / Math.max(1, activeBuild.totalDays))
-      ),
-      imageUrl: resolveBuildingProductionImageUrl(
-        activeBuild.building,
-        activeBuild.specialtyName
-      ),
-    });
-  }
-  if (activeRecruit) {
-    const playerTier = nations[playerNationId]?.modernizedArmyTier ?? 0;
-    queueItems.push({
-      kind: 'RECRUIT',
-      progressRatio: Math.max(
-        0.05,
-        Math.min(
-          1,
-          activeRecruit.progressDays / Math.max(1, activeRecruit.totalDays)
-        )
-      ),
-      imageUrl: resolveRecruitProductionImageUrl(
-        activeRecruit,
-        gameMode,
-        playerTier
-      ),
-    });
-  }
-
-  const layout = computeProductionBadgeLayout({
-    sx,
-    sy,
-    count: queueItems.length,
-    zoomK,
-    nameBox: placedNameBox,
-    armyBox: placedArmyBox,
-  });
-
-  placedBoxes.push(layout.bounds);
-
-  queueItems.forEach((qi, qIdx) => {
-    const qx = layout.startX + qIdx * (layout.size + layout.itemGap);
-    drawOnMapProductionBadge({
-      ctx,
-      x: qx,
-      y: layout.y,
-      size: layout.size,
-      barH: layout.barH,
-      barGap: layout.barGap,
-      kind: qi.kind,
-      progressRatio: qi.progressRatio,
-      imageUrl: qi.imageUrl,
-      onAssetReady,
-    });
-  });
 }

@@ -101,7 +101,8 @@ export function useCampaignRuntimeLoops({
         state.showAnnualNewspaperModal ||
         state.pendingWarMove ||
         state.pendingEnemyPeaceDictate ||
-        state.activeCasusBelliJustificationId
+        state.activeCasusBelliJustificationId ||
+        state.pendingMilitaryAidOffers.length > 0
     ),
   });
 

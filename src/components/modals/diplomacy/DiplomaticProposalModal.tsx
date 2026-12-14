@@ -219,7 +219,7 @@ export const DiplomaticProposalModal: React.FC<DiplomaticProposalModalProps> = (
   return (
     <div
       data-testid="diplomatic-proposal-modal"
-      className="fixed inset-0 z-[65] flex items-start justify-center pt-[8vh] sm:pt-[11vh] px-3 pb-3 sm:px-4 sm:pb-4 bg-black/75 overscroll-contain overflow-y-auto"
+      className="fixed inset-0 z-[85] flex items-center justify-center p-2 sm:p-4 bg-black/75 overscroll-contain overflow-y-auto"
       onPointerDown={(e) => {
         backdropPressedRef.current = e.target === e.currentTarget;
       }}
@@ -236,10 +236,10 @@ export const DiplomaticProposalModal: React.FC<DiplomaticProposalModalProps> = (
         aria-modal="true"
         aria-labelledby="diplomatic-proposal-title"
         tabIndex={-1}
-        className="w-full max-w-lg max-h-[82dvh] bg-[#17130f] border border-[#caa15a]/55 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[#f3ead7]"
+        className="w-full max-w-lg max-h-[min(92dvh,640px)] bg-[#17130f] border border-[#caa15a]/55 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[#f3ead7]"
       >
         {/* Header */}
-        <div className="px-4 py-3 bg-[#120f0c] border-b border-[#caa15a]/30 flex items-center justify-between gap-3 shrink-0">
+        <div className="px-4 py-2.5 sm:py-3 bg-[#120f0c] border-b border-[#caa15a]/30 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <AoH3PaintedEmblem
               id={emblem.emblemId}
@@ -273,7 +273,7 @@ export const DiplomaticProposalModal: React.FC<DiplomaticProposalModalProps> = (
         </div>
 
         {/* Scrollable Content */}
-        <div className="p-4 space-y-4 overflow-y-auto overscroll-contain flex-1">
+        <div className="p-3 sm:p-4 space-y-3 sm:space-y-4 overflow-y-auto overscroll-contain flex-1 min-h-0">
           {/* Bilateral Crest Strip */}
           <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#342c22]">
             <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -635,7 +635,7 @@ export const DiplomaticProposalModal: React.FC<DiplomaticProposalModalProps> = (
         </div>
 
         {/* Footer Buttons */}
-        <div className="px-4 py-3 bg-[#120f0c] border-t border-[#caa15a]/25 flex items-center justify-end gap-2 shrink-0">
+        <div className="px-4 py-2.5 sm:py-3 bg-[#120f0c] border-t border-[#caa15a]/25 flex items-center justify-end gap-2 shrink-0">
           <button
             type="button"
             data-testid="proposal-cancel-btn"

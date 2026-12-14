@@ -18,13 +18,16 @@ import {
   getNationInvestmentMaxTier,
   MAX_NATIONAL_INVESTMENT_TIER,
 } from './civilizationLegacyEngine';
+import {
+  computeProvinceMaxPopGrowthInvestment,
+  computeProvinceMaxTaxEfficiencyInvestment,
+} from './provinceInvestmentCosts';
 import { repairOrphanedOccupations } from './core/orphanedOccupation';
 import { evacuateInvalidStationedArmies } from './core/stationedArmyHelpers';
 import { generateStartingNavalFleets } from './navalFleetEngine';
 import { TECH_ADVANTAGES } from './researchAndAdvantagesEngine';
 import type { SaveGamePayload } from './saveRecordCodec';
 import { validateCampaignTimelapse } from './timelapseEngine';
-
 // Safely merges a saved payload with the current world baseline so new cities/provinces or corrupted fields never break older saves
 export function hydrateSavedPayload(
   rawPayload: SaveGamePayload,
@@ -282,7 +285,6 @@ export function hydrateSavedPayload(
     mergedNations[rawPayload.playerNationId]?.id ||
     Object.keys(mergedNations)[0] ||
     '792';
-
   const mergedTerritories: Record<string, Territory> = {
     ...baselineTerritories,
   };
@@ -300,7 +302,6 @@ export function hydrateSavedPayload(
       : fallbackNationId;
     const rawCore = savedT.coreOwnerId;
     const safeCoreId = mergedNations[rawCore] ? rawCore : safeOwnerId;
-
     const rawStationed = Array.isArray(savedT.stationedArmies)
       ? savedT.stationedArmies
       : [];
@@ -401,6 +402,35 @@ export function hydrateSavedPayload(
                 )
               )
             : baseT.manpowerInvested ?? 0,
+        populationGrowthInvested:
+          typeof savedT.populationGrowthInvested === 'number' &&
+          Number.isFinite(savedT.populationGrowthInvested)
+            ? Math.max(
+                0,
+                Math.min(
+                  computeProvinceMaxPopGrowthInvestment({
+                    population: savedT.population ?? baseT.population,
+                    isCapital: savedT.isCapital ?? baseT.isCapital,
+                  }),
+                  Math.round(savedT.populationGrowthInvested)
+                )
+              )
+            : baseT.populationGrowthInvested ?? 0,
+        taxEfficiencyInvested:
+          typeof savedT.taxEfficiencyInvested === 'number' &&
+          Number.isFinite(savedT.taxEfficiencyInvested)
+            ? Math.max(
+                0,
+                Math.min(
+                  computeProvinceMaxTaxEfficiencyInvestment({
+                    population: savedT.population ?? baseT.population,
+                    isCapital: savedT.isCapital ?? baseT.isCapital,
+                    baseGdp: savedT.baseGdp ?? baseT.baseGdp,
+                  }),
+                  Math.round(savedT.taxEfficiencyInvested)
+                )
+              )
+            : baseT.taxEfficiencyInvested ?? 0,
         buildings: {
           ...baseT.buildings,
           ...(savedT.buildings || {}),
@@ -507,7 +537,6 @@ export function hydrateSavedPayload(
     playerNationId: fallbackNationId,
     activeBattleTerritoryIds,
   });
-
   return {
     gameMode: rawPayload.gameMode || 'EMPIRES_1440',
     playerNationId: fallbackNationId,

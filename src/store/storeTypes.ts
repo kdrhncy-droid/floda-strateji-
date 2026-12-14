@@ -10,6 +10,7 @@ import {
   ActiveNavalBattle,
   ActiveWar,
   BattleDoctrineId,
+  BlockadeDamageNotice,
   BottomDrawerTab,
   BuildingType,
   CampaignDifficulty,
@@ -34,6 +35,7 @@ import {
   NavalFleet,
   NavalShipClass,
   PeaceDealType,
+  PendingMilitaryAidOffer,
   PendingWarMoveRequest,
   PostPeaceAssimilationPrompt,
   RecruitFeedbackEvent,
@@ -111,10 +113,12 @@ export interface GameStoreState {
   seaArmyOrderSourceId: string | null;
   navalFleetOrderSourceId: string | null;
   activeNavalBlockadeAlert: NavalBlockadeDisasterAlert | null;
+  activeBlockadeDamageNotice: BlockadeDamageNotice | null;
   activeSupplyOverflowAlert: SupplyOverflowAlert | null;
   activeEnemyWarJustificationAlert: EnemyWarJustificationAlert | null;
   pendingWarMove: PendingWarMoveRequest | null;
   pendingStraitTransit: PendingStraitTransitOrder | null;
+  pendingMilitaryAidOffers: PendingMilitaryAidOffer[];
   moveRatio: number;
   aiCommanderEnabled: boolean;
   aiCommanderStance: AiCommanderStance;
@@ -167,6 +171,7 @@ export interface GameStoreState {
   setSeaArmyOrderSourceId: (id: string | null) => void;
   setNavalFleetOrderSourceId: (id: string | null) => void;
   dismissNavalBlockadeAlert: () => void;
+  dismissBlockadeDamageNotice: () => void;
   dismissSupplyOverflowAlert: () => void;
   dismissEnemyWarJustificationAlert: () => void;
   setPendingWarMove: (req: PendingWarMoveRequest | null) => void;
@@ -321,7 +326,9 @@ export interface GameStoreState {
   unlockCivilizationLegacy: (legacyId: CivilizationLegacyId) => void;
   investInProvinceEconomy: (territoryId?: string, times?: number) => void;
   exploitProvinceEconomy: (territoryId?: string, times?: number) => void;
-  investInProvinceManpower: (territoryId?: string) => void;
+  investInProvinceManpower: (territoryId?: string, times?: number) => void;
+  investInProvincePopGrowth: (territoryId?: string, times?: number) => void;
+  investInProvinceTaxEfficiency: (territoryId?: string, times?: number) => void;
   upgradeNationalTaxInfrastructure: () => void;
   investInResearchAcademy: () => void;
   investInMilitaryAcademy: () => void;
@@ -350,6 +357,7 @@ export interface GameStoreState {
     troopsToSend: number;
   }) => void;
   respondToDiplomaticOffer: (accept: boolean, offerId?: string) => void;
+  respondToMilitaryAidOffer: (offerId: string, accept: boolean) => void;
   offerLandPurchase: (territoryId: string) => void;
   issueProvinceUltimatum: (territoryId: string) => void;
   applyBattleOutcome: (finalBattle: TacticalBattleState) => void;

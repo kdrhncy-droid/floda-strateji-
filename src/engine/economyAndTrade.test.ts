@@ -955,6 +955,7 @@ test('Faz 3.1 & 3.2: City Development Score darkens ECONOMIC map color and build
     coreOwnerId: 'COT_NAT',
     resource: 'PAMUK',
     baseGdp: 85,
+    economyInvested: 120,
     isCapital: true,
     buildings: {
       factory: 4,
@@ -1011,7 +1012,7 @@ test('Faz 3.1 & 3.2: City Development Score darkens ECONOMIC map color and build
     highEcoColor,
     'ECONOMIC map mode must shade high-development cities darker emerald than low-development cities'
   );
-  assert.equal(highEcoColor, '#042F2E');
+  assert.equal(highEcoColor, '#05261F');
 
   const resColor = resolveTerritoryFillColor({
     territory: investedCottonCity,

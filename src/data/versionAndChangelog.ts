@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.10.0';
+export const APP_VERSION = '1.10.1';
 export const APP_BUILD_DATE = '13 Aralık 2026';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
@@ -20,10 +20,24 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.10.1',
+    title: 'Galipsiz Barış, Otomatik Liman Rotası, Deniz Ablukası ve HUD Düzeltmeleri',
+    dateLabel: '13 Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Galipsiz Barış & Savaş Sonu Akışı: Barışma penceresindeki "Beyaz Barış" ifadesi "Galipsiz Barış" olarak güncellendi; bu antlaşma imzalandığında zafer veya yenilgi ekranı açılmadan sefer kesintisiz sürer.',
+      'Otomatik Kıyı Limanı Rotası & Derin Taarruz: İç şehirlerdeki ordular denize gönderildiğinde ülkedeki en yakın uygun kıyı limanına otomatik rota çizip denize açılır; ikmal kesintisi riskine rağmen düşman başkent ve iç bölgelerine taarruz emri engellenmez.',
+      'Deniz Ablukası Zayiatı & Uzun Deniz Muharebeleri: Abluka altındaki sulardan geçen kara birlikleri filo ateş gücüne bağlı ağır zayiat vererek yoluna devam eder ve altta 2–3 saniyelik yarı saydam kırmızı uyarı görünür; filo muharebelerinin süresi gemi sayısına göre uzatıldı.',
+      'Ricat Bayrağı, Toparlanma Çubuğu & Takip İmhası: Ricat eden birliklerin üzerinde beyaz bayrak simgesi, şehre dönen orduların altında ise canlı toparlanma çubuğu yer alır; toparlanmadan tekrar saldırıya uğrayan ricat orduları imha edilir.',
+      'Gelen Askerî Yardım Duraklatma Ekranı: Diğer ülkelerin gönderdiği asker yardımları oyunu otomatik duraklatır; ekran ortasındaki bayraklı tekliften "Kabul Et" veya "Geri Çevir" seçilince zaman akışı devam eder.',
+      'Donanma Görseli, Bildirim & HUD İyileştirmeleri: Filo görselleri ve bölge adları tutarlı hale getirildi; çan bildirimlerinin tümü görüntülenip pencere kapatılınca okundu sayılır; diplomasi ittifak gönderme alanı, üst HUD eğitim sayısı ve ekonomi mini harita bilgi paneli taşmaları giderildi.',
+    ],
+  },
+  {
     version: '1.10.0',
     title: 'Floda ReignOf Kimliği, Mobil Okunabilirlik ve Profesyonel Paketleme',
     dateLabel: '13 Aralık 2026',
-    isCurrent: true,
+    isCurrent: false,
     highlights: [
       'Floda ReignOf marka geçişi: Ana menü, document title, PWA manifesti, iOS ana ekran adı, kurulum yönergesi, geri bildirim başlıkları ve İngilizce/Türkçe bilgi metinleri tek uygulama kimliğinde birleştirildi.',
       'Strateji oyunu PWA ikonu: Eski soyut daire ikonu kaldırıldı; harita başındaki savaş divanı sahnesinden türetilen okunabilir kare amblem 180/192/512 px ve maskable varyantlarıyla yenilendi.',

@@ -891,6 +891,7 @@ export function computeInvestInProvinceManpowerCost(
   nation: Nation
 ): {
   goldCost: number;
+  legacyCost: number;
   dailyManpowerGain: number;
   monthlyManpowerGain: number;
   capGain: number;
@@ -908,9 +909,11 @@ export function computeInvestInProvinceManpowerCost(
     100,
     Math.round(rawGold * legMods.investEconomyCostMult)
   );
+  const legacyCost = Math.max(2, Math.min(18, 2 + Math.floor(currentLevel * 0.6)));
   const dailyManpowerGain = PROVINCE_MANPOWER_INVEST_DAILY_GAIN;
   return {
     goldCost,
+    legacyCost,
     dailyManpowerGain,
     monthlyManpowerGain: dailyManpowerGain * 30,
     capGain: PROVINCE_MANPOWER_INVEST_CAP_GAIN,

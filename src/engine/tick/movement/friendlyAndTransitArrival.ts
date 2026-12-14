@@ -1,7 +1,9 @@
 import { ArmyMovement, Territory } from '../../../types/game';
 import { isAtWar } from '../../simulationEngine';
-import { classifyTerritoryTraversal } from '../../pathfindingEngine';
+import { canCrossBySeaWithoutViolatingNeutralLand, classifyTerritoryTraversal } from '../../pathfindingEngine';
 import { checkStraitMilitaryBlockade } from '../../straitsAndTradeEngine';
+import { isTerritoryCoastal } from '../../worldBuilder';
+import { resolveSeaConvoyRegionName } from '../../navalFleetEngine';
 import { addUnitCompositions } from '../../core/unitHelpers';
 import { stationArmyInTerritory } from '../../core/stationedArmyHelpers';
 import { appendOwnArmyStackToTerritory } from '../../core/separateArmiesHelpers';
@@ -280,6 +282,50 @@ export function handleOwnTerritoryArrival(
   target: Territory,
   existingBattleIdx: number
 ): void {
+  if (
+    mv.pendingSeaEmbarkCoords &&
+    (!mv.routeQueue || mv.routeQueue.length === 0) &&
+    existingBattleIdx === -1 &&
+    !target.siege &&
+    !target.rebelHeld &&
+    isTerritoryCoastal(target) &&
+    canCrossBySeaWithoutViolatingNeutralLand({
+      fromCoords: target.centroid,
+      toCoords: mv.pendingSeaEmbarkCoords,
+      fromId: target.id,
+      moverNationId: mv.ownerId,
+      territories: ctx.nextTerritories,
+      nations: ctx.nextNations,
+      relations: ctx.nextRelations,
+      wars: ctx.nextWars,
+      navalFleets: ctx.nextNavalFleets,
+    })
+  ) {
+    const seaLabel = mv.targetSeaName || resolveSeaConvoyRegionName(mv.pendingSeaEmbarkCoords);
+    ctx.nextMovements.push({
+      id: `mv_embark_${ctx.nextTick}_${Math.random().toString(36).slice(2, 6)}`,
+      ownerId: mv.ownerId,
+      fromTerritoryId: target.id,
+      toTerritoryId: target.id,
+      fromCoords: target.centroid,
+      toCoords: mv.pendingSeaEmbarkCoords,
+      targetSeaName: seaLabel,
+      ...(mv.pendingTargetSeaArmyId ? { targetSeaArmyId: mv.pendingTargetSeaArmyId } : {}),
+      isNaval: true,
+      troops: mv.troops,
+      units: mv.units,
+      progress: 0,
+      ...(mv.donorNationId ? { donorNationId: mv.donorNationId } : {}),
+      ...(mv.techMultiplierOverride ? { techMultiplierOverride: mv.techMultiplierOverride } : {}),
+      ...(mv.modernizedTierOverride ? { modernizedTierOverride: mv.modernizedTierOverride } : {}),
+      isAttack: false,
+    });
+    if (mv.ownerId === ctx.playerNationId) {
+      ctx.toasts.push(`${target.name} limanına varıldı; ${(mv.troops / 1000).toFixed(1)}B asker ${seaLabel} mevkiine açılıyor.`);
+    }
+    return;
+  }
+
   const updatedTarget = appendOwnArmyStackToTerritory(target, {
     troops: mv.troops,
     units: mv.units,

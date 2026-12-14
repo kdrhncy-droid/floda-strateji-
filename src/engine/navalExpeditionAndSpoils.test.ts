@@ -46,7 +46,7 @@ test('only an eliminated nation’s ships idle at an annexed home port are half 
   assert.strictEqual(captureAnnexedPortFleets({ ...input, afterTerritories: { [port.id]: { ...afterTerritories[port.id], isOccupied: true } } }), input.fleets);
 });
 
-test('new hostile sea control stops an expedition at sea instead of deleting the army', () => {
+test('hostile sea control inflicts heavy blockade casualties while closed straits halt expeditions at sea instead of deleting armies', () => {
   const world = initializeWorld2026('WW2_1934');
   const origin = '056_BRG3', destination = '180_MAT3';
   const territories = { ...world.territories, [origin]: { ...world.territories[origin], garrison: 6000, units: { infantry: 6000, armor: 0, airDrone: 0 } } };
@@ -55,11 +55,23 @@ test('new hostile sea control stops an expedition at sea instead of deleting the
   assert.ok(mv.expeditionWaypoints?.length);
   const hostile: NavalFleet = { id: 'enemy', ownerId: '250', name: 'Düşman filosu', homePortTerritoryId: '250', coords: mv.expeditionWaypoints[0], eraTier: 0, ships: { heavy: 5, ranged: 5, fast: 5 }, morale: 100, hpPct: 100 };
   const war = { id: 'w', name: 'w', attackerId: '056', defenderId: '250', attackers: ['056'], defenders: ['250'], startedTick: 0, attackerWarScore: 0, casualtiesAttacker: 0, casualtiesDefender: 0 };
-  const ctx = createTickContext({ tick: 1, speed: 1, gameMode: 'WW2_1934', playerNationId: '056', nations: world.nations, territories: patch.territories!, relations: {}, wars: [war], battles: [], movements: [{ ...mv, progress: 99 }], navalFleets: [hostile], newsEvents: [], settings: DEFAULT_GAME_SETTINGS });
-  runMovementTickPhase(ctx);
-  assert.equal(ctx.nextMovements.length, 0);
-  assert.equal(ctx.nextSeaArmies[0].troops, 6000);
-  assert.match(ctx.toasts.join(' '), /denizde bekliyor/);
+  const blockadeCtx = createTickContext({ tick: 1, speed: 1, gameMode: 'WW2_1934', playerNationId: '056', nations: world.nations, territories: patch.territories!, relations: {}, wars: [war], battles: [], movements: [{ ...mv, progress: 99 }], navalFleets: [hostile], newsEvents: [], settings: DEFAULT_GAME_SETTINGS });
+  runMovementTickPhase(blockadeCtx);
+  assert.equal(blockadeCtx.nextMovements.length, 1);
+  assert.ok(blockadeCtx.nextMovements[0].troops < 6000 && blockadeCtx.nextMovements[0].troops > 0);
+  assert.equal(blockadeCtx.nextMovements[0].blockadeHitApplied, true);
+  assert.match(blockadeCtx.blockadeDamageNotice?.message || '', /ağır hasar/i);
+
+  const closedNations = {
+    ...world.nations,
+    '826': { ...world.nations['826'], straitPolicies: { ...(world.nations['826']?.straitPolicies || {}), strait_english_channel: 'CLOSED' as const } },
+  };
+  const straitMv = { ...mv, toCoords: [2.2, 51.05] as [number, number], expeditionWaypoints: [[0.8, 51.0] as [number, number]], progress: 99 };
+  const straitCtx = createTickContext({ tick: 1, speed: 1, gameMode: 'WW2_1934', playerNationId: '056', nations: closedNations, territories: patch.territories!, relations: {}, wars: [], battles: [], movements: [straitMv], navalFleets: [], newsEvents: [], settings: DEFAULT_GAME_SETTINGS });
+  runMovementTickPhase(straitCtx);
+  assert.equal(straitCtx.nextMovements.length, 0);
+  assert.equal(straitCtx.nextSeaArmies[0].troops, 6000);
+  assert.match(straitCtx.toasts.join(' '), /kapattı|denizde bekliyor|geçiş/i);
 });
 
 test('Belgian army can sail to a friendly port and continue inland to Kikwit', () => {

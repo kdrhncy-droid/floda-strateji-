@@ -1,4 +1,6 @@
 import type { NationLoan, NationStrategyFields } from './economy';
+import type { UnitComposition, UnitType } from './navalAndAidTypes';
+export * from './navalAndAidTypes';
 export type GameScreenState = 'TITLE_MENU' | 'PLAYING' | 'VICTORY_SUMMARY';
 
 export type CampaignDifficulty = 'EASY' | 'NORMAL' | 'REALISTIC' | 'HARD' | 'LEGENDARY';
@@ -151,30 +153,6 @@ export interface CivilizationLegacyDefinition {
   tierSummaries: [string, string, string, string, string];
 }
 
-export type CoreUnitType = 'infantry' | 'armor' | 'airDrone';
-
-export type SpecializedUnitType =
-  | 'pikeGuard'
-  | 'skirmisher'
-  | 'lightCavalry'
-  | 'heavyCavalry'
-  | 'siegeEngine'
-  | 'fieldMedic' | 'commando' | 'airDefenseUnit';
-
-export type UnitType = CoreUnitType | SpecializedUnitType;
-
-export interface UnitComposition {
-  infantry: number;
-  armor: number;
-  airDrone: number;
-  pikeGuard?: number;
-  skirmisher?: number;
-  lightCavalry?: number;
-  heavyCavalry?: number;
-  siegeEngine?: number;
-  fieldMedic?: number; commando?: number; airDefenseUnit?: number;
-}
-
 export type NavalShipClass = 'heavy' | 'ranged' | 'fast';
 
 /** 4 naval eras x 3 classes = 12 distinct warships across campaigns & tech progression */
@@ -254,21 +232,6 @@ export interface ActiveNavalBattle {
   defenderDamageCarry?: number;
   round: number;
   startedTick: number;
-}
-
-export interface NavalBlockadeDisasterAlert {
-  id: string;
-  territoryId: string;
-  territoryName: string;
-  enemyNationId: string;
-  enemyNationName: string;
-  enemyFlagCode: string;
-  enemyFleetName: string;
-  troopsLost: number;
-  initialTroops: number;
-  survivingTroops: number;
-  lossPct: number;
-  createdAtMs: number;
 }
 
 export interface SupplyBuildingUpgradeOption {
@@ -611,6 +574,10 @@ export interface Territory {
   economyInvested?: number;
   /** Cumulative province Manpower Investment levels boosting monthly manpower & pool cap */
   manpowerInvested?: number;
+  /** Cumulative province Population Growth Rate Investment levels boosting monthly population growth */
+  populationGrowthInvested?: number;
+  /** Cumulative province Tax Efficiency Investment levels boosting local tax revenue */
+  taxEfficiencyInvested?: number;
   resource: ResourceType;
   buildings: TerritoryBuildings;
   garrison: number; // total stationed troops in this territory
@@ -745,6 +712,8 @@ export interface ActiveSiege {
   wallIntegrity: number; // 0 to 100
   startedTick: number;
   lastBombardTick?: number;
+  continueRouteQueue?: string[];
+  continueFinalDestinationId?: string;
 }
 
 export interface BudgetAllocation {
@@ -1051,6 +1020,10 @@ export interface ActiveBattle {
   defenderCommanderName?: string;
   attackerTechMultiplierOverride?: number;
   defenderTechMultiplierOverride?: number;
+  /** Fraction (0..1) of initial defender troops still recovering from a previous retreat */
+  defenderRecoveringFraction?: number;
+  continueRouteQueue?: string[];
+  continueFinalDestinationId?: string;
 }
 
 export interface SeaArmy {
@@ -1107,6 +1080,11 @@ export interface ArmyMovement {
   retreatOriginalTroops?: number;
   /** Reinforcement ceiling refilled from national manpower while retreating / regrouping. */
   retreatRecoverTarget?: number;
+  /** Inland-to-port sea embarkation coordinates queued upon arriving at a friendly coastal port. */
+  pendingSeaEmbarkCoords?: [number, number];
+  pendingTargetSeaArmyId?: string;
+  /** Prevents double blockade casualty rolls across multi-segment sea hops on the same crossing. */
+  blockadeHitApplied?: boolean;
 }
 
 export interface DiplomaticIncident {
@@ -1240,7 +1218,18 @@ export interface RecruitFeedbackEvent {
 
 export type { EconomyCapWarningNotice, UnlockBannerNotification } from './notifications';
 
-export type BottomDrawerTab = 'NONE' | 'TERRITORY' | 'CONSTRUCTION' | 'ECONOMY' | 'ECONOMY_INVEST' | 'DIPLOMACY' | 'GOVERNMENT' | 'MILITARY';
+export type BottomDrawerTab =
+  | 'NONE'
+  | 'TERRITORY'
+  | 'CONSTRUCTION'
+  | 'ECONOMY'
+  | 'ECONOMY_INVEST'
+  | 'POPULATION_GROWTH'
+  | 'TAX_EFFICIENCY'
+  | 'MANPOWER_INVEST'
+  | 'DIPLOMACY'
+  | 'GOVERNMENT'
+  | 'MILITARY';
 
 export type TacticalFormationId = 'HILAL_TURAN' | 'FLANK_PENETRATION' | 'ARTILLERY_PREP' | 'IRON_PORCUPINE' | 'ALL_OUT_CHARGE' | 'BALANCED_LINE';
 

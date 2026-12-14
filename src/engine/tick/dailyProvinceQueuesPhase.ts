@@ -8,6 +8,7 @@ import { advanceDailyExplorationAndColonization } from '../colonizationEngine';
 import { computeCivilianConstructionSpeedMult } from '../industrialEquipmentEngine';
 import { computeNationFocusModifiers } from '../nationalFocusEngine';
 import { getEffectiveBuildingMaxLevel } from '../energyAndConstructionEngine';
+import { PROVINCE_POP_GROWTH_INVEST_DAILY_BONUS } from '../provinceInvestmentCosts';
 import type { UnitComposition } from '../../types/game';
 import type { TickContext } from './tickContext';
 
@@ -82,6 +83,7 @@ export function runDailyProvinceQueuesPhase(ctx: TickContext): void {
         ? (buildings.supplyDepot || 0) * 0.00008 +
           (buildings.granary || 0) * 0.00018 +
           (buildings.hospital || 0) * 0.00022 +
+          (t.populationGrowthInvested || 0) * PROVINCE_POP_GROWTH_INVEST_DAILY_BONUS +
           (ownerTechs.includes('eco_1b') ? 0.00012 : 0) +
           (ownerTechs.includes('sci_1b') ? 0.00015 : 0)
         : 0) * (ownerLegMods?.popGrowthMult ?? 1);

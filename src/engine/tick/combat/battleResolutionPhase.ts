@@ -52,10 +52,20 @@ function resolveAttackerVictory(
       ? Math.min(1, (btl.defenderReliefInitialTroops || 0) / Math.max(1, defInitial))
       : 0;
     const localSurvivors = Math.max(0, defTroops - Math.round(defTroops * reliefShare));
+    const recoveringShare = Math.max(
+      0,
+      Math.min(1, btl.defenderRecoveringFraction ?? 0)
+    );
+    const destroyedRecovering = Math.round(localSurvivors * recoveringShare);
+    const retreatEligibleSurvivors = Math.max(
+      0,
+      localSurvivors - destroyedRecovering
+    );
+    defLosses += destroyedRecovering;
     const localOwnerId = target.ownerId;
     const localNation = ctx.nextNations[localOwnerId] ?? defenderNation;
     const retreatDest =
-      localSurvivors >= RETREAT_MIN_SURVIVORS
+      retreatEligibleSurvivors >= RETREAT_MIN_SURVIVORS
         ? findRetreatDestination({
             ownerId: localOwnerId,
             territories: ctx.nextTerritories,
@@ -77,14 +87,17 @@ function resolveAttackerVictory(
           })
         : retreatDest;
     const retreat =
-      safeDest && localSurvivors >= RETREAT_MIN_SURVIVORS
+      safeDest && retreatEligibleSurvivors >= RETREAT_MIN_SURVIVORS
         ? createRetreatMovement({
             beaten: {
               ownerId: localOwnerId,
-              troops: localSurvivors,
-              units: scaleUnits(defUnits, localSurvivors / Math.max(1, defTroops)),
+              troops: retreatEligibleSurvivors,
+              units: scaleUnits(
+                defUnits,
+                retreatEligibleSurvivors / Math.max(1, defTroops)
+              ),
               originalTroops: Math.max(
-                localSurvivors,
+                retreatEligibleSurvivors,
                 defInitial - (hasForeignRelief ? btl.defenderReliefInitialTroops || 0 : 0)
               ),
             },
@@ -95,7 +108,19 @@ function resolveAttackerVictory(
           })
         : null;
     if (retreat) ctx.nextMovements.push(retreat);
-    else defLosses += localSurvivors; // below minimum retreat size (5) or trapped without destination
+    else defLosses += retreatEligibleSurvivors; // below minimum retreat size (5), unrecovered, or trapped without destination
+
+    if (destroyedRecovering > 0) {
+      if (localOwnerId === playerNationId) {
+        ctx.toasts.push(
+          `${target.name}'da toparlanmadan yakalanan ${destroyedRecovering.toLocaleString('tr-TR')} askerimiz imha edildi!`
+        );
+      } else if (btl.attackerId === playerNationId) {
+        ctx.toasts.push(
+          `${target.name}'da toparlanamayan ${destroyedRecovering.toLocaleString('tr-TR')} düşman askeri imha edildi!`
+        );
+      }
+    }
 
     const reliefSurvivors = defTroops - localSurvivors;
     if (reliefSurvivors > 0 && hasForeignRelief && btl.defenderReliefOwnerId) {
@@ -176,6 +201,12 @@ function resolveAttackerVictory(
         progress: breachMomentum,
         wallIntegrity: wallHp,
         startedTick: existingSiege?.startedTick ?? nextTick,
+        ...(btl.continueRouteQueue?.length
+          ? {
+              continueRouteQueue: btl.continueRouteQueue,
+              continueFinalDestinationId: btl.continueFinalDestinationId,
+            }
+          : {}),
       },
     });
 

@@ -838,13 +838,20 @@ export function computeNavalFleetBlockadedTerritoryIds(
   return blockaded;
 }
 
+export function resolveSeaConvoyRegionName(coords: [number, number]): string {
+  const base = resolveSeaRegionName(coords);
+  return base.replace(/\s+(?:Donanması|Filosu)$/i, ' Çıkarma Birliği');
+}
+
 /**
- * Computes coastal blockade amphibious landing devastation:
- * Landing onto a coast blockaded by hostile warships annihilates 70%-80% of the landing army immediately!
+ * Computes coastal/maritime blockade casualty severity based on blockading fleet quality:
+ * weak patrols still inflict heavy damage (~44-55%), while modernized heavy/ranged armadas
+ * devastate up to 88% of crossing/landing forces.
  */
 export function computeBlockadeLandingDevastation(
   initialTroops: number,
-  blockadingFleet: NavalFleet
+  blockadingFleet: NavalFleet,
+  fleetNavalBonus = 1
 ): {
   lossRatio: number;
   lossPct: number;
@@ -856,14 +863,18 @@ export function computeBlockadeLandingDevastation(
     return { lossRatio: 0, lossPct: 0, troopsLost: 0, survivingTroops: 0 };
   }
 
-  // Scales cleanly inside [0.70, 0.80] based on heavy/ranged ship presence & era
-  const heavyRangedWeight =
-    (blockadingFleet.ships.heavy || 0) * 1.4 +
-    (blockadingFleet.ships.ranged || 0) * 1.2 +
-    (blockadingFleet.ships.fast || 0) * 0.5;
-  const firepowerScale = Math.min(1, heavyRangedWeight / 8 + blockadingFleet.eraTier * 0.12);
-  const lossRatio = Number((0.7 + firepowerScale * 0.1).toFixed(3));
-  const clampedRatio = Math.max(0.7, Math.min(0.8, lossRatio));
+  const heavy = blockadingFleet.ships.heavy || 0;
+  const ranged = blockadingFleet.ships.ranged || 0;
+  const fast = blockadingFleet.ships.fast || 0;
+  const firepowerScore =
+    heavy * 1.8 +
+    ranged * 1.25 +
+    fast * 0.55 +
+    (blockadingFleet.eraTier || 0) * 1.15 +
+    Math.max(0, fleetNavalBonus - 1) * 6;
+  const qualityFactor = Math.max(0, Math.min(1, firepowerScore / 11));
+  const rawRatio = 0.44 + qualityFactor * 0.44;
+  const clampedRatio = Number(Math.max(0.44, Math.min(0.88, rawRatio)).toFixed(3));
 
   const troopsLost = Math.min(
     safeInitial,
@@ -950,17 +961,16 @@ export function resolveNavalBattleDay(params: {
     };
   }
 
-  // Shorter than the former 7–14 day pacing, while letting large fleet engagements
-  // take longer: total fleet size sets a bounded duration factor, and damage scales inversely.
+  // Scale naval battle duration clearly with total engaged ships (similar to land combat width pacing)
   const engagementShips = getTotalShipCount(battle.attackerShips) + getTotalShipCount(battle.defenderShips);
-  const durationFactor = Math.max(0.72, Math.min(1.65, Math.sqrt(engagementShips / 24)));
-  const dailyDamageScale = 0.33 / durationFactor;
+  const durationFactor = Math.max(0.75, Math.min(2.35, Math.sqrt(engagementShips / 12)));
+  const dailyDamageScale = 0.28 / durationFactor;
   const attDailyDmg = Math.max(
-    10,
+    8,
     attStats.attackPower * dailyDamageScale * (100 / Math.max(60, defStats.defensePower * 0.45 + 75))
   );
   const defDailyDmg = Math.max(
-    10,
+    8,
     defStats.attackPower * dailyDamageScale * (100 / Math.max(60, attStats.defensePower * 0.45 + 75))
   );
 
@@ -982,13 +992,14 @@ export function resolveNavalBattleDay(params: {
   const nextDefShips = applyShipLosses(battle.defenderShips, defSunkToday);
   const nextAttShips = applyShipLosses(battle.attackerShips, attSunkToday);
 
+  const moraleScale = Math.max(0.45, Math.min(1.15, 1 / durationFactor));
   const defMoraleDrop = Math.max(
-    3,
-    Math.min(13, 3.5 + (attDailyDmg / Math.max(1, defStats.totalHullHp)) * 28 + defSunkToday * 4.5)
+    2.2,
+    Math.min(11, (3.0 + (attDailyDmg / Math.max(1, defStats.totalHullHp)) * 24 + defSunkToday * 3.8) * moraleScale)
   );
   const attMoraleDrop = Math.max(
-    3,
-    Math.min(13, 3.5 + (defDailyDmg / Math.max(1, attStats.totalHullHp)) * 28 + attSunkToday * 4.5)
+    2.2,
+    Math.min(11, (3.0 + (defDailyDmg / Math.max(1, attStats.totalHullHp)) * 24 + attSunkToday * 3.8) * moraleScale)
   );
 
   const nextDefMorale = Math.max(0, Number((battle.defenderMorale - defMoraleDrop).toFixed(1)));

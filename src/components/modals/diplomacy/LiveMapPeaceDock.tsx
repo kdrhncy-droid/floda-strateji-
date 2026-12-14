@@ -407,7 +407,7 @@ export const LiveMapPeaceDock: React.FC<LiveMapPeaceDockProps> = ({
                 }
                 className="min-h-[30px] px-2 py-1 rounded-lg bg-[#211a12] hover:bg-[#2c2318] disabled:opacity-40 border border-[#caa15a]/35 text-[#f3ead7] font-bold text-[10px] cursor-pointer truncate"
               >
-                Beyaz Barış
+                Galipsiz Barış
               </button>
             )}
             <button

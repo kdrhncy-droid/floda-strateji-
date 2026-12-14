@@ -139,16 +139,23 @@ export const PlayingUnlockNotificationsOverlay: React.FC = () => {
 
   return (
     <>
-      {activeTab === 'ECONOMY_INVEST' && !activeUnlockBanner && !economyCapWarning && (
-        <div
-          data-testid="choose-province-map-banner"
-          className="fixed top-[calc(env(safe-area-inset-top,0px)+3.65rem)] sm:top-[62px] [@media(max-height:540px)_and_(orientation:landscape)]:top-[3.15rem] left-1/2 sm:left-[69%] landscape:left-[69%] -translate-x-1/2 z-[45] pointer-events-none px-4 py-1 rounded bg-gradient-to-r from-transparent via-[#0c1018]/88 to-transparent border-y border-[#caa15a]/45 shadow-md"
-        >
-          <span className="font-display text-[11.5px] sm:text-[13px] font-bold tracking-wide text-[#f6eedc] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] whitespace-nowrap">
-            {investMode === 'EXPLOIT' ? 'Sömürülecek Eyalet Seç' : 'Bir Eyalet Seç'}
-          </span>
-        </div>
-      )}
+      {(activeTab === 'ECONOMY_INVEST' ||
+        activeTab === 'POPULATION_GROWTH' ||
+        activeTab === 'TAX_EFFICIENCY' ||
+        activeTab === 'MANPOWER_INVEST') &&
+        !activeUnlockBanner &&
+        !economyCapWarning && (
+          <div
+            data-testid="choose-province-map-banner"
+            className="fixed top-[calc(env(safe-area-inset-top,0px)+3.65rem)] sm:top-[62px] [@media(max-height:540px)_and_(orientation:landscape)]:top-[3.15rem] left-1/2 sm:left-[69%] landscape:left-[69%] -translate-x-1/2 z-[45] pointer-events-none px-4 py-1 rounded bg-gradient-to-r from-transparent via-[#0c1018]/88 to-transparent border-y border-[#caa15a]/45 shadow-md"
+          >
+            <span className="font-display text-[11.5px] sm:text-[13px] font-bold tracking-wide text-[#f6eedc] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] whitespace-nowrap">
+              {activeTab === 'ECONOMY_INVEST' && investMode === 'EXPLOIT'
+                ? 'Sömürülecek Eyalet Seç'
+                : 'Bir Eyalet Seç'}
+            </span>
+          </div>
+        )}
       <UnlockNotificationBanner
         banner={activeUnlockBanner}
         speed={speed}

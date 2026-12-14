@@ -243,6 +243,7 @@ export const ModernTitleMenuHome: React.FC<ModernTitleMenuHomeProps> = ({
           </button>
         </div>
 
+
         <div className="flex flex-col items-center gap-2">
           <button
             type="button"
@@ -552,6 +553,7 @@ export const ModernTitleMenuHome: React.FC<ModernTitleMenuHomeProps> = ({
                 <Info className={`w-3.5 h-3.5 ${accentText}`} />
                 <span className="font-mono-num">v{APP_VERSION}</span>
               </button>
+
             </div>
           </nav>
 

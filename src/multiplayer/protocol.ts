@@ -266,8 +266,10 @@ export type OnlineGameAction =
   | { type: 'BATCH_ASSIMILATE' }
   | { type: 'BATCH_STABILITY_FESTIVAL' }
   | { type: 'START_MISSIONARY'; territoryId: string }
-  | { type: 'INVEST_PROVINCE_ECONOMY'; territoryId?: string }
-  | { type: 'INVEST_PROVINCE_MANPOWER'; territoryId?: string }
+  | { type: 'INVEST_PROVINCE_ECONOMY'; territoryId?: string; times?: number }
+  | { type: 'INVEST_PROVINCE_MANPOWER'; territoryId?: string; times?: number }
+  | { type: 'INVEST_PROVINCE_POP_GROWTH'; territoryId?: string; times?: number }
+  | { type: 'INVEST_PROVINCE_TAX_EFFICIENCY'; territoryId?: string; times?: number }
   | { type: 'UPGRADE_TAX_INFRA' }
   | { type: 'INVEST_RESEARCH_ACADEMY' }
   | { type: 'INVEST_MILITARY_ACADEMY' }

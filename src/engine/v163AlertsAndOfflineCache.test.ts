@@ -29,8 +29,13 @@ test('version metadata and user-visible changelog match APP_VERSION and contain 
   assert.equal(lockVersion.version, APP_VERSION);
   assert.equal(lockVersion.packages[''].version, APP_VERSION);
   const latestNotes = `${VERSION_RELEASES[0].title}\n${VERSION_RELEASES[0].highlights.join('\n')}`;
+  for (const topic of ['Galipsiz Barış', 'Kıyı Limanı', 'Deniz Ablukası', 'Ricat Bayrağı']) {
+    assert.ok(latestNotes.includes(topic), `Latest 1.10.1 release should describe ${topic}`);
+  }
+  const v1100Notes = VERSION_RELEASES.find(release => release.version === '1.10.0')!;
+  const v1100Text = `${v1100Notes.title}\n${v1100Notes.highlights.join('\n')}`;
   for (const topic of ['Floda ReignOf', 'PWA ikonu', 'drawer code-splitting']) {
-    assert.ok(latestNotes.includes(topic), `Latest 1.10.0 release should describe ${topic}`);
+    assert.ok(v1100Text.includes(topic), `1.10.0 release should describe ${topic}`);
   }
   const v199Notes = VERSION_RELEASES.find(release => release.version === '1.9.9')!;
   const v199Text = `${v199Notes.title}\n${v199Notes.highlights.join('\n')}`;

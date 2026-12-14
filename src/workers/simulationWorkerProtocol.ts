@@ -6,6 +6,7 @@ import type {
   AiCommanderStance,
   AnnualNewspaperEdition,
   ArmyMovement,
+  BlockadeDamageNotice,
   CampaignDifficulty,
   CrisisEventDefinition,
   DiplomaticEnvoy,
@@ -17,6 +18,7 @@ import type {
   Nation,
   NavalBlockadeDisasterAlert,
   NavalFleet,
+  PendingMilitaryAidOffer,
   PostPeaceAssimilationPrompt,
   SeaArmy,
   SpeedLevel,
@@ -196,6 +198,7 @@ export interface SimulationWorkerOutputDelta {
   diplomaticEnvoys?: DiplomaticEnvoy[];
   warJustifications?: WarJustification[];
   navalBlockadeDisasterAlert?: NavalBlockadeDisasterAlert | null;
+  blockadeDamageNotice?: BlockadeDamageNotice | null;
   supplyOverflowAlert?: SupplyOverflowAlert | null;
   enemyWarJustificationAlert?: EnemyWarJustificationAlert | null;
   triggeredTacticalBattle: TacticalBattleState | null;
@@ -205,6 +208,7 @@ export interface SimulationWorkerOutputDelta {
   triggeredEnemyPeaceDictate?: EnemyPeaceDictateOffer | null;
   incomingDiplomaticOffer?: IncomingDiplomaticOffer | null;
   incomingDiplomaticOffers?: IncomingDiplomaticOffer[];
+  pendingMilitaryAidOffers?: PendingMilitaryAidOffer[];
   clearIncomingOffer?: boolean;
   postPeaceAssimilationPrompt?: PostPeaceAssimilationPrompt;
   warAnnouncements?: WarAnnouncement[];
@@ -363,6 +367,9 @@ export function buildTickOutputDelta(
     ...(out.navalBlockadeDisasterAlert !== undefined
       ? { navalBlockadeDisasterAlert: out.navalBlockadeDisasterAlert }
       : {}),
+    ...(out.blockadeDamageNotice !== undefined
+      ? { blockadeDamageNotice: out.blockadeDamageNotice }
+      : {}),
     ...(out.supplyOverflowAlert !== undefined
       ? { supplyOverflowAlert: out.supplyOverflowAlert }
       : {}),
@@ -383,6 +390,9 @@ export function buildTickOutputDelta(
       : {}),
     ...(out.incomingDiplomaticOffers !== undefined
       ? { incomingDiplomaticOffers: out.incomingDiplomaticOffers }
+      : {}),
+    ...(out.pendingMilitaryAidOffers !== undefined
+      ? { pendingMilitaryAidOffers: out.pendingMilitaryAidOffers }
       : {}),
     ...(out.clearIncomingOffer !== undefined
       ? { clearIncomingOffer: out.clearIncomingOffer }
@@ -432,6 +442,9 @@ export function reconstructTickOutput(
     ...(outputDelta.navalBlockadeDisasterAlert !== undefined
       ? { navalBlockadeDisasterAlert: outputDelta.navalBlockadeDisasterAlert }
       : {}),
+    ...(outputDelta.blockadeDamageNotice !== undefined
+      ? { blockadeDamageNotice: outputDelta.blockadeDamageNotice }
+      : {}),
     ...(outputDelta.supplyOverflowAlert !== undefined
       ? { supplyOverflowAlert: outputDelta.supplyOverflowAlert }
       : {}),
@@ -452,6 +465,9 @@ export function reconstructTickOutput(
       : {}),
     ...(outputDelta.incomingDiplomaticOffers !== undefined
       ? { incomingDiplomaticOffers: outputDelta.incomingDiplomaticOffers }
+      : {}),
+    ...(outputDelta.pendingMilitaryAidOffers !== undefined
+      ? { pendingMilitaryAidOffers: outputDelta.pendingMilitaryAidOffers }
       : {}),
     ...(outputDelta.clearIncomingOffer !== undefined
       ? { clearIncomingOffer: outputDelta.clearIncomingOffer }

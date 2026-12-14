@@ -10,6 +10,7 @@ import { lazyWithRetry } from '../utils/lazyWithRetry';
 const loadProvinceDrawer = () => import('./drawers/ProvinceDrawer').then((m) => ({ default: m.ProvinceDrawer }));
 const loadEconomyDrawer = () => import('./drawers/EconomyDrawer').then((m) => ({ default: m.EconomyDrawer }));
 const loadEconomyInvestmentDrawer = () => import('./drawers/EconomyInvestmentDrawer').then((m) => ({ default: m.EconomyInvestmentDrawer }));
+const loadProvinceInvestmentDrawer = () => import('./drawers/ProvinceInvestmentDrawer').then((m) => ({ default: m.ProvinceInvestmentDrawer }));
 const loadConstructionDrawer = () => import('./drawers/ConstructionDrawer').then((m) => ({ default: m.ConstructionDrawer }));
 const loadDiplomacyDrawer = () => import('./drawers/DiplomacyDrawer').then((m) => ({ default: m.DiplomacyDrawer }));
 const loadGovernmentTechDrawer = () => import('./drawers/GovernmentTechDrawer').then((m) => ({ default: m.GovernmentTechDrawer }));
@@ -18,6 +19,7 @@ const loadMilitaryDrawer = () => import('./drawers/MilitaryDrawer').then((m) => 
 const ProvinceDrawer = lazyWithRetry(loadProvinceDrawer);
 const EconomyDrawer = lazyWithRetry(loadEconomyDrawer);
 const EconomyInvestmentDrawer = lazyWithRetry(loadEconomyInvestmentDrawer);
+const ProvinceInvestmentDrawer = lazyWithRetry(loadProvinceInvestmentDrawer);
 const ConstructionDrawer = lazyWithRetry(loadConstructionDrawer);
 const DiplomacyDrawer = lazyWithRetry(loadDiplomacyDrawer);
 const GovernmentTechDrawer = lazyWithRetry(loadGovernmentTechDrawer);
@@ -28,6 +30,7 @@ export function prefetchAllCommandDrawers(): Promise<void> {
     loadProvinceDrawer().catch(() => undefined),
     loadEconomyDrawer().catch(() => undefined),
     loadEconomyInvestmentDrawer().catch(() => undefined),
+    loadProvinceInvestmentDrawer().catch(() => undefined),
     loadConstructionDrawer().catch(() => undefined),
     loadDiplomacyDrawer().catch(() => undefined),
     loadGovernmentTechDrawer().catch(() => undefined),
@@ -78,7 +81,28 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
     );
   };
 
-  const isLeftDockedMilitary = activeTab === 'MILITARY' || activeTab === 'ECONOMY_INVEST';
+  const isProvinceInvestTab =
+    activeTab === 'ECONOMY_INVEST' ||
+    activeTab === 'POPULATION_GROWTH' ||
+    activeTab === 'TAX_EFFICIENCY' ||
+    activeTab === 'MANPOWER_INVEST';
+  const isLeftDockedMilitary = activeTab === 'MILITARY' || isProvinceInvestTab;
+
+  const provinceInvestTitle =
+    activeTab === 'ECONOMY_INVEST'
+      ? 'Ekonomiye Yatırım'
+      : activeTab === 'POPULATION_GROWTH'
+      ? 'Nüfus Artış Hızını Artır'
+      : activeTab === 'TAX_EFFICIENCY'
+      ? 'Vergi Verimliliğini Artır'
+      : 'İnsan Gücünü Artır';
+
+  const provinceInvestHeaderBg =
+    activeTab === 'POPULATION_GROWTH'
+      ? 'bg-gradient-to-r from-[#132920] via-[#183327] to-[#111915]'
+      : activeTab === 'TAX_EFFICIENCY'
+      ? 'bg-gradient-to-r from-[#2c2111] via-[#362815] to-[#1a1510]'
+      : 'bg-gradient-to-r from-[#2c1519] via-[#34191d] to-[#1a1112]';
 
   return (
     <div
@@ -99,8 +123,8 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
             ? 'Yönetim & Divan'
             : activeTab === 'ECONOMY'
             ? 'Hazine & Bütçe'
-            : activeTab === 'ECONOMY_INVEST'
-            ? 'Ekonomiye Yatırım'
+            : isProvinceInvestTab
+            ? provinceInvestTitle
             : activeTab === 'MILITARY'
             ? 'Ordugâh'
             : activeTab === 'DIPLOMACY'
@@ -124,9 +148,7 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
         {/* Top Grab Handle & Header (Unified Obsidian + Antique Gold Frame) */}
         <div
           className={`hud-drawer-header flex items-center justify-between px-3.5 sm:px-5 py-2 sm:py-2.5 border-b border-[#caa15a]/25 shrink-0 gap-2 ${
-            activeTab === 'ECONOMY_INVEST'
-              ? 'bg-gradient-to-r from-[#2c1519] via-[#34191d] to-[#1a1112]'
-              : 'bg-[#100d09]'
+            isProvinceInvestTab ? provinceInvestHeaderBg : 'bg-[#100d09]'
           }`}
         >
           <div className="hud-drawer-header-title flex items-center gap-2 min-w-0">
@@ -166,7 +188,7 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
                 </h2>
               </>
             )}
-            {activeTab === 'ECONOMY_INVEST' && (
+            {isProvinceInvestTab && (
               <>
                 <div
                   data-testid="eco-invest-header-flag"
@@ -181,7 +203,7 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
                   />
                 </div>
                 <h2 className="font-display text-xs sm:text-base font-bold text-[#f7eed8] truncate">
-                  Ekonomiye Yatırım
+                  {provinceInvestTitle}
                 </h2>
               </>
             )}
@@ -309,7 +331,7 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
         {drawerSizeMode !== 'MINIMIZED' && (
           <div
             className={`hud-drawer-body p-3 sm:p-4 overflow-x-hidden overscroll-contain flex-1 min-h-0 ${
-              activeTab === 'CONSTRUCTION' || activeTab === 'ECONOMY_INVEST'
+              activeTab === 'CONSTRUCTION' || isProvinceInvestTab
                 ? 'overflow-hidden flex flex-col'
                 : 'overflow-y-auto touch-pan-y [-webkit-overflow-scrolling:touch] space-y-4'
             }`}
@@ -323,6 +345,15 @@ export const CommandDrawers: React.FC<CommandDrawersProps> = (props) => {
               />
             )}
             {activeTab === 'ECONOMY_INVEST' && <EconomyInvestmentDrawer {...props} />}
+            {activeTab === 'POPULATION_GROWTH' && (
+              <ProvinceInvestmentDrawer {...props} kind="POPULATION_GROWTH" />
+            )}
+            {activeTab === 'TAX_EFFICIENCY' && (
+              <ProvinceInvestmentDrawer {...props} kind="TAX_EFFICIENCY" />
+            )}
+            {activeTab === 'MANPOWER_INVEST' && (
+              <ProvinceInvestmentDrawer {...props} kind="MANPOWER_INVEST" />
+            )}
             {activeTab === 'CONSTRUCTION' && <ConstructionDrawer {...props} />}
             {activeTab === 'DIPLOMACY' && <DiplomacyDrawer {...props} />}
             {activeTab === 'GOVERNMENT' && <GovernmentTechDrawer {...props} />}

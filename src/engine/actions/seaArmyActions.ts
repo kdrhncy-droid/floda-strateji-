@@ -11,11 +11,10 @@ import {
   WarAnnouncement,
   WorldNewsEvent,
 } from '../../types/game';
-import { findHostileSeaControlFleet } from '../navalFleetEngine';
+import { resolveSeaConvoyRegionName } from '../navalFleetEngine';
 import {
   adjustAggressiveExpansionGain,
   formatGameDate,
-  resolveSeaRegionName,
   resolveWarParticipants,
 } from '../simulationEngine';
 import {
@@ -27,8 +26,10 @@ import {
 } from '../core/diplomacyHelpers';
 import { isTerritoryCoastal } from '../worldBuilder';
 import { canCrossBySeaWithoutViolatingNeutralLand } from '../pathfindingEngine';
+import { deductFromProvinceOwnArmy } from '../core/separateArmiesHelpers';
 import { scaleUnits, subtractUnitCompositions } from '../core/unitHelpers';
 import { EmpireActionPatch } from './empireActionTypes';
+import { buildInlandPortEmbarkPatch } from './coastalPortRouting';
 
 /**
  * Embarks an army from a coastal province onto open sea coordinates (or repositions an existing SeaArmy at sea).
@@ -72,7 +73,7 @@ export function executeEmbarkToSeaDomain(params: {
   const normalizedRatio = Number.isFinite(moveRatio)
     ? Math.max(0.1, Math.min(1, moveRatio))
     : 1;
-  const seaName = resolveSeaRegionName(targetCoords);
+  const seaName = resolveSeaConvoyRegionName(targetCoords);
 
   // Case 1: Repositioning or splitting an existing SeaArmy across the sea
   if (sourceSeaArmyId) {
@@ -82,18 +83,6 @@ export function executeEmbarkToSeaDomain(params: {
     if (!fleet) return {};
     if (targetSeaArmyId && targetSeaArmyId === fleet.id) {
       return { seaArmyOrderSourceId: null };
-    }
-    const seaBlocker = findHostileSeaControlFleet({
-      fromCoords: fleet.coords,
-      toCoords: targetCoords,
-      moverNationId: playerNationId,
-      navalFleets,
-      wars,
-    });
-    if (seaBlocker) {
-      return {
-        toastMessage: `${seaBlocker.name} deniz hâkimiyetini tutuyor! Önce kendi savaş donanmanızı gönderip düşman gemilerini yok edin.`,
-      };
     }
     if (
       !canCrossBySeaWithoutViolatingNeutralLand({
@@ -180,48 +169,12 @@ export function executeEmbarkToSeaDomain(params: {
     };
   }
 
-  // Case 2: Embarking from a coastal province onto open water
+  // Case 2: Embarking from a province onto open water (automatic nearest-port overland routing if inland)
   if (!sourceTerritoryId) return {};
   const fromT = territories[sourceTerritoryId];
   if (!fromT || fromT.ownerId !== playerNationId) {
     return {
-      toastMessage: 'Sadece kendi kontrolünüzdeki kıyı şehirlerinden denize açılabilirsiniz.',
-    };
-  }
-  if (!isTerritoryCoastal(fromT)) {
-    return {
-      toastMessage: `${fromT.name} kara içi bir şehirdir; denize açılmak için kıyı (sahil) şehri seçin.`,
-    };
-  }
-  const seaEmbarkBlocker = findHostileSeaControlFleet({
-    fromCoords: fromT.centroid,
-    toCoords: targetCoords,
-    fromTerritory: fromT,
-    moverNationId: playerNationId,
-    navalFleets,
-    wars,
-  });
-  if (seaEmbarkBlocker) {
-    return {
-      toastMessage: `${seaEmbarkBlocker.name} kıyı sularını ve denizi tutuyor! Önce kendi savaş donanmanızı gönderip düşman gemilerini yok etmeden buradan denize asker çıkaramazsınız.`,
-    };
-  }
-  if (
-    !canCrossBySeaWithoutViolatingNeutralLand({
-      fromCoords: fromT.centroid,
-      toCoords: targetCoords,
-      fromId: sourceTerritoryId,
-      moverNationId: playerNationId,
-      territories,
-      nations,
-      relations,
-      wars,
-      navalFleets,
-    })
-  ) {
-    return {
-      toastMessage:
-        'Donanma kara parçalarının veya tarafsız ülke topraklarının üstünden atlayamaz! Kıyınıza komşu açık denizi seçin.',
+      toastMessage: 'Sadece kendi kontrolünüzdeki şehirlerden denize hareket edebilirsiniz.',
     };
   }
 
@@ -237,25 +190,50 @@ export function executeEmbarkToSeaDomain(params: {
     };
   }
 
-  const sourceUnits = fromT.units || {
-    infantry: fromT.garrison,
-    armor: 0,
-    airDrone: 0,
-  };
-  const sentUnits = scaleUnits(
-    sourceUnits,
-    sendTroops / Math.max(1, fromT.garrison)
-  );
-  const remainingUnits = subtractUnitCompositions(sourceUnits, sentUnits);
+  if (!isTerritoryCoastal(fromT)) {
+    return buildInlandPortEmbarkPatch({
+      sourceTerritoryId,
+      fromT,
+      targetCoords,
+      targetSeaArmyId,
+      seaName,
+      sendTroops,
+      territories,
+      nations,
+      relations,
+      wars,
+      movements,
+      navalFleets,
+      playerNationId,
+      speed,
+    });
+  }
+
+  if (
+    !canCrossBySeaWithoutViolatingNeutralLand({
+      fromCoords: fromT.centroid,
+      toCoords: targetCoords,
+      fromId: sourceTerritoryId,
+      moverNationId: playerNationId,
+      territories,
+      nations,
+      relations,
+      wars,
+      navalFleets,
+    })
+  ) {
+    return {
+      toastMessage:
+        'Sevkiyat kara parçalarının veya tarafsız ülke topraklarının üstünden atlayamaz! Kıyınıza komşu açık denizi seçin.',
+    };
+  }
+
+  const deductedCoast = deductFromProvinceOwnArmy(fromT, sendTroops);
 
   return {
     territories: {
       ...territories,
-      [sourceTerritoryId]: {
-        ...fromT,
-        garrison: Math.max(0, fromT.garrison - sendTroops),
-        units: remainingUnits,
-      },
+      [sourceTerritoryId]: deductedCoast.updatedTerritory,
     },
     movements: [
       ...movements,
@@ -270,8 +248,15 @@ export function executeEmbarkToSeaDomain(params: {
         targetSeaArmyId: targetSeaArmyId || undefined,
         isNaval: true,
         troops: sendTroops,
-        units: sentUnits,
+        units: deductedCoast.sentUnits,
         progress: 0,
+        ...(deductedCoast.donorNationId ? { donorNationId: deductedCoast.donorNationId } : {}),
+        ...(deductedCoast.techMultiplierOverride
+          ? { techMultiplierOverride: deductedCoast.techMultiplierOverride }
+          : {}),
+        ...(deductedCoast.modernizedTierOverride
+          ? { modernizedTierOverride: deductedCoast.modernizedTierOverride }
+          : {}),
         isAttack: false,
       },
     ],
@@ -316,14 +301,7 @@ export function executeDisembarkFromSeaDomain(params: {
   if (!fleet || !toT || !playerNation) return {};
 
   if (!isTerritoryCoastal(toT)) {
-    return { toastMessage: `${toT.name} kara içi bir şehirdir; deniz filosundan yalnızca kıyı şehirlerine çıkarma yapılabilir.` };
-  }
-  const seaBlocker = findHostileSeaControlFleet({
-    fromCoords: fleet.coords, toCoords: toT.centroid, toTerritory: toT,
-    moverNationId: playerNationId, navalFleets, wars,
-  });
-  if (seaBlocker) {
-    return { toastMessage: `${seaBlocker.name} deniz hâkimiyetini tutuyor! Önce kendi savaş donanmanızı gönderip düşman gemilerini yok etmeden çıkarma yapamazsınız.` };
+    return { toastMessage: `${toT.name} kara içi bir şehirdir; çıkarma birliğinden yalnızca kıyı şehirlerine çıkarma yapılabilir.` };
   }
   if (
     !canCrossBySeaWithoutViolatingNeutralLand({
@@ -331,7 +309,7 @@ export function executeDisembarkFromSeaDomain(params: {
       moverNationId: playerNationId, territories, nations, relations, wars, navalFleets,
     })
   ) {
-    return { toastMessage: `${fleet.name} ile ${toT.name} arasında kara engeli veya tarafsız ülke toprağı var; filo ülkelerin üstünden geçemez!` };
+    return { toastMessage: `${fleet.name} ile ${toT.name} arasında kara engeli veya tarafsız ülke toprağı var; birlik ülkelerin üstünden geçemez!` };
   }
 
   const isForeign = toT.ownerId !== playerNationId;

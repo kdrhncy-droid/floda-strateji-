@@ -13,7 +13,8 @@ export function canAdvanceSimulationState(s: GameStoreState): boolean {
     s.activeTacticalBattle ||
     s.showAnnualNewspaperModal ||
     s.pendingWarMove ||
-    s.pendingEnemyPeaceDictate
+    s.pendingEnemyPeaceDictate ||
+    s.pendingMilitaryAidOffers.length > 0
   );
 }
 
@@ -100,3 +101,50 @@ export function buildScenarioIntroDescription(
       return `2026 Çoklu Eyalet Strateji Haritası (${diffLabel} zorluk) aktif: Yatırım Tabanlı Araştırma, Teknoloji Avantajları ve Sancak Komutanları.`;
   }
 }
+
+export function buildAnnualNewspaperTickPatch(
+  s: GameStoreState,
+  out: {
+    nextTick: number;
+    triggeredAnnualNewspaper?: GameTickInput['previousAnnualNewspaper'] | null;
+    triggeredCrisis?: unknown;
+    triggeredSuccession?: unknown;
+    triggeredEnemyPeaceDictate?: unknown;
+  },
+  playNewspaperSound: () => void
+): Partial<GameStoreState> {
+  const activeUnread = s.unreadAnnualNewspapers.filter(
+    (ed) => ed.expiresAtTick === undefined || out.nextTick < ed.expiresAtTick
+  );
+  if (!out.triggeredAnnualNewspaper) {
+    return activeUnread.length !== s.unreadAnnualNewspapers.length
+      ? { unreadAnnualNewspapers: activeUnread }
+      : {};
+  }
+  playNewspaperSound();
+  const stampedEdition = {
+    ...out.triggeredAnnualNewspaper,
+    issuedTick: out.nextTick,
+    expiresAtTick: out.nextTick + 75,
+  };
+  const shouldAutoOpen =
+    !s.isSpectatorMode &&
+    (s.settings.autoOpenAnnualNewspaper ?? false) &&
+    !out.triggeredCrisis &&
+    !out.triggeredSuccession &&
+    !out.triggeredEnemyPeaceDictate;
+  if (shouldAutoOpen) {
+    return {
+      latestAnnualNewspaper: stampedEdition,
+      viewingAnnualNewspapers: [...activeUnread, stampedEdition],
+      unreadAnnualNewspapers: [],
+      showAnnualNewspaperModal: true,
+      speed: 0,
+    };
+  }
+  return {
+    latestAnnualNewspaper: stampedEdition,
+    unreadAnnualNewspapers: [...activeUnread, stampedEdition],
+  };
+}
+

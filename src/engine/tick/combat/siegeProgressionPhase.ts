@@ -8,6 +8,8 @@ import { computeTechAdvantageModifiers } from '../../researchAndAdvantagesEngine
 import { computeCivilizationLegacyModifiers } from '../../civilizationLegacyEngine';
 import { REBEL_DEFENDER_ID, REBEL_RECAPTURE_UNREST } from '../../core/rebelHelpers';
 import { computeCapitalDefenseBonuses } from '../../capitalRelocationEngine';
+import { classifyTerritoryTraversal } from '../../pathfindingEngine';
+import { checkStraitMilitaryBlockade } from '../../straitsAndTradeEngine';
 import type { ActiveBattle, Territory } from '../../../types/game';
 import type { TickContext } from '../tickContext';
 
@@ -111,6 +113,12 @@ export function runSiegeProgressionPhase(ctx: TickContext): void {
         armor: 0,
         airDrone: 0,
       };
+      const recoveringTroops = (terr.ownArmies || []).reduce(
+        (sum, st) => sum + ((st.recoverTargetTroops ?? 0) > st.troops ? st.troops : 0),
+        0
+      );
+      const defenderRecoveringFraction =
+        terr.garrison > 0 ? Math.min(1, recoveringTroops / terr.garrison) : 0;
       ctx.nextBattles.push({
         id: `btl_${nextTick}_${terr.id}`,
         territoryId: terr.id,
@@ -133,6 +141,13 @@ export function runSiegeProgressionPhase(ctx: TickContext): void {
         defenderMorale: 100,
         attackerCommanderName: attCmd?.name,
         defenderCommanderName: defCmd?.name,
+        ...(defenderRecoveringFraction > 0 ? { defenderRecoveringFraction } : {}),
+        ...(siege.continueRouteQueue?.length
+          ? {
+              continueRouteQueue: siege.continueRouteQueue,
+              continueFinalDestinationId: siege.continueFinalDestinationId,
+            }
+          : {}),
       });
       return;
     }
@@ -479,5 +494,70 @@ export function runSiegeProgressionPhase(ctx: TickContext): void {
         ),
       };
     });
+
+    if (
+      siege.continueRouteQueue?.length &&
+      !captureRes.liberatedAllyId &&
+      survivors > 0 &&
+      ctx.nextTerritories[terr.id]?.ownerId === siege.attackerId
+    ) {
+      const [nextHopId, ...restQueue] = siege.continueRouteQueue;
+      const nextTerr = nextHopId ? ctx.nextTerritories[nextHopId] : undefined;
+      const currentTerrAfterCap = ctx.nextTerritories[terr.id];
+      if (nextTerr && currentTerrAfterCap && nextHopId !== terr.id) {
+        const traversal = classifyTerritoryTraversal({
+          terr: nextTerr,
+          toId: siege.continueFinalDestinationId || nextHopId,
+          moverNationId: siege.attackerId,
+          nations: ctx.nextNations,
+          relations: ctx.nextRelations,
+          wars: ctx.nextWars,
+          allowTargetWarDeclaration: false,
+        });
+        const strait = checkStraitMilitaryBlockade({
+          fromId: terr.id,
+          toId: nextHopId,
+          moverNationId: siege.attackerId,
+          territories: ctx.nextTerritories,
+          wars: ctx.nextWars,
+        });
+        const canEnterHop =
+          traversal === 'FRIENDLY_PASS' ||
+          (traversal === 'HOSTILE_STOP' &&
+            isAtWar(ctx.nextWars, siege.attackerId, nextTerr.ownerId));
+        if (canEnterHop && !strait.blocked) {
+          ctx.writeTerritory(terr.id, {
+            ...currentTerrAfterCap,
+            garrison: 0,
+            ownArmies: undefined,
+            units: { infantry: 0, armor: 0, airDrone: 0 },
+          });
+          ctx.nextMovements.push({
+            id: `mv_cont_${nextTick}_${terr.id}_${nextHopId}_${Math.random().toString(36).slice(2, 6)}`,
+            ownerId: siege.attackerId,
+            fromTerritoryId: terr.id,
+            toTerritoryId: nextHopId,
+            isNaval: !(currentTerrAfterCap.neighbors || []).includes(nextHopId),
+            isAttack:
+              nextTerr.ownerId !== siege.attackerId &&
+              Boolean(isAtWar(ctx.nextWars, siege.attackerId, nextTerr.ownerId)),
+            troops: survivors,
+            units: siegeUnits,
+            progress: 0,
+            ...(restQueue.length > 0 ? { routeQueue: restQueue } : {}),
+            ...(siege.continueFinalDestinationId
+              ? { finalDestinationId: siege.continueFinalDestinationId }
+              : {}),
+            ...(siege.attackerRecoverTargetTroops &&
+            siege.attackerRecoverTargetTroops > survivors
+              ? { recoverTargetTroops: siege.attackerRecoverTargetTroops }
+              : {}),
+            ...(siege.attackerTechMultiplierOverride
+              ? { techMultiplierOverride: siege.attackerTechMultiplierOverride }
+              : {}),
+          });
+        }
+      }
+    }
   });
 }

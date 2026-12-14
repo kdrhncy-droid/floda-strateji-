@@ -1,25 +1,11 @@
-import type { Dispatch, SetStateAction } from 'react';
-import type {
-  ActiveBattle, ActiveNavalBattle, ActiveWar, AiCommanderDomainScope, AiCommanderStance,
-  ArmyMovement, BottomDrawerTab, BuildingType, CampaignDifficulty, CrisisEventDefinition,
-  DiplomaticEnvoy, DiplomaticRelation, GameModeId, GameScreenState, MapMode, Nation,
-  NavalFleet, PendingWarMoveRequest, PostPeaceAssimilationPrompt, SeaArmy, SuccessionEvent, Territory,
-} from '../../types/game';
-import type { NationEconomyBreakdown } from '../../engine/simulationEngine';
-import type { NationPowerRankingEntry } from '../../engine/worldRankings';
-import type { BatchRecruitUnitMode } from '../../engine/empireAndArmyActions';
-import type { GameSettings } from '../../engine/gameSettings';
-import type { GameStoreState } from '../../store/storeTypes';
-import type { ConstructionSelectionTarget } from '../drawers/drawerTypes';
+import { HOI4_HYBRID_PROFILE_ID } from '../../data/modProfiles';
+import { useModProfiles } from '../../hooks/useModProfiles';
 import { useGameStore } from '../../store/useGameStore';
 import { sound } from '../../utils/soundEngine';
+import type { BuildingType } from '../../types/game';
 import { AoH3SelectionChips } from './AoH3SelectionChips';
-import {
-  ImperialParchmentHub,
-  type ParchmentAlertSummary,
-} from './ImperialParchmentHub';
-import { MapModePillBar, type MapMacroMode } from './MapModePillBar';
-import type { InspectedLandArmy } from './SelectedArmyHudBar';
+import { ImperialParchmentHub } from './ImperialParchmentHub';
+import { MapModePillBar } from './MapModePillBar';
 import { LiveWarHudBadges } from './AoH3OutlinerWidget';
 import { CompactRightAlertTray } from './CompactRightAlertTray';
 import { ProductionQueueHudWidget } from './ProductionQueueHudWidget';
@@ -29,118 +15,14 @@ import { AutoSaveSplashOverlay } from '../modals/AutoSaveSplashOverlay';
 import { AssimilationManagementModal } from '../modals/PostPeaceAssimilationModal';
 import { SelectionHudBars } from './SelectionHudBars';
 import { CampaignDrawersHost } from './CampaignDrawersHost';
-import { HOI4_HYBRID_PROFILE_ID } from '../../data/modProfiles';
-import { useModProfiles } from '../../hooks/useModProfiles';
 import { AoH3TopLeftFlagNotifications } from './AoH3TopLeftFlagNotifications';
 import { ModernHudFeaturesLayer } from './ModernHudFeaturesLayer';
 import { Hoi4HybridHudLayer } from './hoi4/Hoi4HybridHudLayer';
 import { PlayingUnlockNotificationsOverlay } from './UnlockNotificationBanner';
+import { BlockadeDamageNotice } from './BlockadeDamageNotice';
+import type { PlayingHudOverlayLayerProps } from './playingHudOverlayTypes';
 
-export interface PlayingHudOverlayLayerProps {
-  screenState: GameScreenState;
-  showBootSplash: boolean;
-  isTimelapseActive: boolean;
-  gameMode: GameModeId;
-  campaignDifficulty: CampaignDifficulty;
-  tick: number;
-  settings: GameSettings;
-  playerNation: Nation | undefined;
-  playerNationId: string;
-  playerEconomy: NationEconomyBreakdown;
-  playerManpowerCap: number;
-  worldRankings?: NationPowerRankingEntry[];
-  playerWorldRank: number;
-  nations: Record<string, Nation>;
-  territories: Record<string, Territory>;
-  relations: Record<string, DiplomaticRelation>;
-  wars: ActiveWar[];
-  battles: ActiveBattle[];
-  movements: ArmyMovement[];
-  seaArmies: SeaArmy[];
-  navalFleets: NavalFleet[];
-  activeTab: BottomDrawerTab;
-  mapMode: MapMode;
-  macroMode: MapMacroMode;
-  macroRecruitUnitMode: BatchRecruitUnitMode;
-  toastMessage: string | null;
-  multiSelectedIds?: string[];
-  batchMarchSourceIds: string[];
-  batchMarchTargetPicking: boolean;
-  batchMarchRatio: number;
-  mapHighlightTerritoryIds: string[];
-  mapHighlightLabel: string | null;
-  diplomaticEnvoys: DiplomaticEnvoy[];
-  activeCrisis: CrisisEventDefinition | null;
-  activeSuccession: SuccessionEvent | null;
-  showSystemModal: boolean;
-  showLegacyModal: boolean;
-  showTechTreeModal: boolean;
-  activeWarModalId: string | null;
-  inspectedNationId: string | null;
-  pendingWarMove: PendingWarMoveRequest | null;
-  pendingWarDeclarationTargetId: string | null;
-  showAssimilationModal: boolean;
-  postPeaceAssimilationPrompt: PostPeaceAssimilationPrompt | null;
-  showManpowerModal: boolean;
-  showParchmentHub: boolean;
-  parchmentAlertSummary: ParchmentAlertSummary;
-  isAutoSaving: boolean;
-  autoSaveVerified: boolean;
-  saveSplashMode?: 'AUTO' | 'MANUAL';
-  saveSplashLabel?: string | null;
-  inspectedLandArmy: InspectedLandArmy | null;
-  selectedTerritory: Territory | null;
-  selectedSeaArmy: SeaArmy | null;
-  selectedNavalFleet: NavalFleet | null;
-  selectedNavalFleetBattle: ActiveNavalBattle | null;
-  selectedSeaArmyId: string | null;
-  selectedNavalFleetId: string | null;
-  selectedArmyStackId: string | null;
-  armyOrderSourceId: string | null;
-  seaArmyOrderSourceId: string | null;
-  navalFleetOrderSourceId: string | null;
-  redirectMovementId: string | null;
-  moveRatio: number;
-  aiCommanderEnabled: boolean;
-  aiCommanderStance: AiCommanderStance;
-  aiCommanderScope: AiCommanderDomainScope;
-  activeBattleOverviewTerritoryId: string | null;
-  openAdvantagesSignal: number;
-  activeConstructionSelection: ConstructionSelectionTarget;
-  onSetShowParchmentHub: Dispatch<SetStateAction<boolean>>;
-  onSetDismissedIncidents: Dispatch<SetStateAction<Record<string, number>>>;
-  onSetShowManpowerModal: Dispatch<SetStateAction<boolean>>;
-  onSetCouncilInitialTab: Dispatch<
-    SetStateAction<'COUNCIL' | 'INVESTMENTS' | 'MORE'>
-  >;
-  onSetShowCouncilModal: Dispatch<SetStateAction<boolean>>;
-  onSetActiveConstructionSelection: Dispatch<
-    SetStateAction<ConstructionSelectionTarget>
-  >;
-  onSetRedirectMovementId: Dispatch<SetStateAction<string | null>>;
-  onClearInspectedArmy: () => void;
-  onSetActiveTab: (tab: BottomDrawerTab) => void;
-  onFocusCoords: (coords: [number, number]) => void;
-  onInspectNation: (nationId: string) => void;
-  onOpenLegacyModal: () => void;
-  onOpenAdvantages: () => void;
-  onOpenTechTreeModal: () => void;
-  onOpenFormableCivilizations: () => void;
-  onOpenPlayerInvestments: () => void;
-  onActivateMacroMode: (mode: MapMacroMode) => void;
-  onSetMacroRecruitUnitMode: Dispatch<SetStateAction<BatchRecruitUnitMode>>;
-  onToggleBatchCity: (territoryId: string) => void;
-  onSetBatchMarchSourceIds: Dispatch<SetStateAction<string[]>>;
-  onSelectAllBatchCities: () => void;
-  onSelectReadyBatchCities: () => void;
-  onSelectBorderBatchCities: () => void;
-  onClearBatchCities: () => void;
-  onSetBatchMarchTargetPicking: Dispatch<SetStateAction<boolean>>;
-  onSetBatchMarchRatio: Dispatch<SetStateAction<number>>;
-  onStartBatchMarch: () => void;
-  onDismissToast: () => void;
-  actions: GameStoreState;
-}
+export type { PlayingHudOverlayLayerProps } from './playingHudOverlayTypes';
 
 /** Renders all in-viewport HUD overlays, selection bars, alert hubs, and command drawers during active gameplay. */
 export function PlayingHudOverlayLayer({
@@ -188,7 +70,6 @@ export function PlayingHudOverlayLayer({
   pendingWarDeclarationTargetId,
   showAssimilationModal,
   postPeaceAssimilationPrompt,
-  showManpowerModal,
   showParchmentHub,
   parchmentAlertSummary,
   isAutoSaving,
@@ -215,8 +96,8 @@ export function PlayingHudOverlayLayer({
   openAdvantagesSignal,
   activeConstructionSelection,
   onSetShowParchmentHub,
+  onCloseParchmentHub,
   onSetDismissedIncidents,
-  onSetShowManpowerModal,
   onSetCouncilInitialTab,
   onSetShowCouncilModal,
   onSetActiveConstructionSelection,
@@ -245,12 +126,24 @@ export function PlayingHudOverlayLayer({
   actions,
 }: PlayingHudOverlayLayerProps) {
   const isSpectatorMode = useGameStore((s) => s.isSpectatorMode);
+  const activeBlockadeDamageNotice = useGameStore(
+    (s) => s.activeBlockadeDamageNotice
+  );
+  const dismissBlockadeDamageNotice = useGameStore(
+    (s) => s.dismissBlockadeDamageNotice
+  );
   const isHoi4Hybrid = useModProfiles().activeProfile.id === HOI4_HYBRID_PROFILE_ID;
   const parchmentOpen = !isSpectatorMode && showParchmentHub && screenState === 'PLAYING';
   return (
     <>
       {screenState === 'PLAYING' && !showBootSplash && !isTimelapseActive && (
-        <PlayingUnlockNotificationsOverlay />
+        <>
+          <PlayingUnlockNotificationsOverlay />
+          <BlockadeDamageNotice
+            notice={activeBlockadeDamageNotice}
+            onDismiss={dismissBlockadeDamageNotice}
+          />
+        </>
       )}
       {parchmentOpen && (
       <ImperialParchmentHub
@@ -258,7 +151,13 @@ export function PlayingHudOverlayLayer({
         summary={parchmentAlertSummary}
         territoryCount={playerEconomy.territoryCount}
         nations={nations}
-        onClose={() => onSetShowParchmentHub(false)}
+        onClose={() => {
+          if (onCloseParchmentHub) {
+            onCloseParchmentHub();
+          } else {
+            onSetShowParchmentHub(false);
+          }
+        }}
         onFocusTerritory={(territoryId, coords) => {
           actions.selectTerritory(territoryId);
           const resolvedCoords = coords || territories[territoryId]?.centroid;
@@ -298,7 +197,7 @@ export function PlayingHudOverlayLayer({
         onOpenTechTree={onOpenTechTreeModal}
         onOpenFormables={onOpenFormableCivilizations}
         onOpenPlayerInvestments={onOpenPlayerInvestments}
-        onOpenManpowerModal={() => onSetShowManpowerModal(true)}
+        onOpenManpowerModal={() => (true)}
         onSetActiveTab={onSetActiveTab}
       />
       )}
@@ -346,7 +245,6 @@ export function PlayingHudOverlayLayer({
             !pendingWarMove &&
             !pendingWarDeclarationTargetId &&
             !showParchmentHub &&
-            !showManpowerModal &&
             !showAssimilationModal
         )}
         playerNation={playerNation}
@@ -368,7 +266,7 @@ export function PlayingHudOverlayLayer({
 
       <ModernHudFeaturesLayer
         visible={Boolean(!isHoi4Hybrid && !isSpectatorMode && screenState === 'PLAYING' && !showBootSplash && !isTimelapseActive)}
-        canShowOutliner={Boolean(activeTab === 'NONE' && !activeCrisis && !activeSuccession && !showSystemModal && !showLegacyModal && !showTechTreeModal && !activeWarModalId && !inspectedNationId && !pendingWarMove && !pendingWarDeclarationTargetId && !showParchmentHub && !showManpowerModal && !showAssimilationModal)}
+        canShowOutliner={Boolean(activeTab === 'NONE' && !activeCrisis && !activeSuccession && !showSystemModal && !showLegacyModal && !showTechTreeModal && !activeWarModalId && !inspectedNationId && !pendingWarMove && !pendingWarDeclarationTargetId && !showParchmentHub && !showAssimilationModal)}
         gameMode={gameMode}
         playerNation={playerNation}
         playerNationId={playerNationId}
@@ -452,18 +350,7 @@ export function PlayingHudOverlayLayer({
         />
       )}
 
-      {playerNation && !isSpectatorMode && showManpowerModal && screenState === 'PLAYING' && (
-        <ManpowerInvestmentModal
-          open playerNation={playerNation} playerEconomy={playerEconomy} playerManpowerCap={playerManpowerCap} territories={territories}
-          onClose={() => onSetShowManpowerModal(false)} onInvestInProvinceManpower={actions.investInProvinceManpower}
-          onFocusTerritory={(territoryId) => {
-            const t = territories[territoryId];
-            actions.selectTerritory(territoryId);
-            if (t?.centroid) onFocusCoords(t.centroid);
-            onSetShowManpowerModal(false);
-          }}
-        />
-      )}
+
 
       {playerNation && isAutoSaving && screenState === 'PLAYING' && (
         <AutoSaveSplashOverlay
@@ -552,7 +439,7 @@ export function PlayingHudOverlayLayer({
       />
 
       {screenState === 'PLAYING' && !showBootSplash && !isTimelapseActive && activeTab === 'CONSTRUCTION' && (
-        <div className="absolute right-[max(0.5rem,env(safe-area-inset-right,0px))] top-[max(0.5rem,env(safe-area-inset-top,0px))] lg:left-[calc(84px+min(436px,42vw)+12px)] lg:right-auto z-[39] pointer-events-none">
+        <div className="fixed right-[max(0.5rem,env(safe-area-inset-right,0px))] top-[calc(env(safe-area-inset-top,0px)+5.8rem)] sm:top-[4.75rem] [@media(max-height:540px)_and_(orientation:landscape)]:top-[3.15rem] lg:left-[calc(84px+min(436px,42vw)+12px)] lg:right-auto z-[39] pointer-events-none">
           <ProductionQueueHudWidget
             playerNationId={playerNationId}
             territories={territories}

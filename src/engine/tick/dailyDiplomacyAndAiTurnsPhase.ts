@@ -12,7 +12,7 @@ import {
   evaluateDailyMilitaryAccessExpirations,
 } from '../diplomaticRealismEngine';
 import { advanceWarJustificationsOnTick } from '../warJustificationEngine';
-import { evaluateAiMilitaryAidOnTick } from '../actions/militaryAidActions';
+import { evaluateAiMilitaryAidOnTick } from '../actions/militaryAidAiDispatcher';
 import { runArmyConsolidationPhase } from './armyConsolidationPhase';
 import type { TickContext } from './tickContext';
 
@@ -189,6 +189,8 @@ export function runDailyDiplomacyAndAiTurnsPhase(ctx: TickContext): void {
       relations: ctx.nextRelations,
       wars: ctx.nextWars,
       battles: ctx.nextBattles,
+      movements: ctx.nextMovements,
+      seaArmies: ctx.nextSeaArmies,
       newsEvents: ctx.nextNewsEvents,
     });
     if (aiAidRes.changed) {
@@ -198,6 +200,11 @@ export function runDailyDiplomacyAndAiTurnsPhase(ctx: TickContext): void {
       ctx.territoriesCloned = true;
       ctx.nextRelations = aiAidRes.relations;
       ctx.nextNewsEvents = aiAidRes.newsEvents;
+      if (aiAidRes.pendingPlayerOffers.length > 0) {
+        ctx.pendingMilitaryAidOffers.push(...aiAidRes.pendingPlayerOffers);
+        ctx.shouldPause = true;
+        ctx.sounds.push('TREATY');
+      }
       for (const msg of aiAidRes.playerToasts) {
         ctx.toasts.push(msg);
         ctx.sounds.push('TREATY');

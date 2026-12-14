@@ -278,22 +278,8 @@ export function executeBatchArmyMoveDomain(params: {
         };
       }
     }
-    const seaBlocker =
-      eligibleSources.length > 0
-        ? findHostileSeaControlFleet({
-            fromCoords: eligibleSources[0].terr.centroid,
-            toCoords: toT.centroid,
-            fromTerritory: eligibleSources[0].terr,
-            toTerritory: toT,
-            moverNationId: playerNationId,
-            navalFleets,
-            wars,
-          })
-        : null;
     return {
-      toastMessage: seaBlocker
-        ? `${seaBlocker.name} deniz hâkimiyetini tutuyor! Önce kendi donanmanızı gönderip düşman gemilerini yok etmeden bu denizden asker geçiremezsiniz.`
-        : 'Seçili şehirlerden hedef eyalete ulaşılabilir kara/deniz rotası bulunamadı.',
+      toastMessage: 'Seçili şehirlerden hedef eyalete ulaşılabilir kara/deniz rotası bulunamadı.',
     };
   }
 
