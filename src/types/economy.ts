@@ -39,6 +39,8 @@ export type StraitNationAccessRule = 'ALLOW' | 'DENY';
  * - Boğaz geçiş kontrolü (Açık / Yüksek Gümrük / Kapalı Kilit + ülke bazlı geçiş izinleri)
  */
 export interface NationStrategyFields {
+  /** Günlük AI hazine gelirinin küsuratı; aylık toplamı kaybetmeden günlere yayar. */
+  treasuryIncomeRemainder?: number;
   /** Başkentin son taşındığı oyun günü (bekleme süresi ve 90 günlük geçiş için) */
   capitalRelocatedTick?: number;
   /** Bu devlet bir vasalsa efendisine ödediği haraç oranı (%) */

@@ -151,7 +151,7 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
         <button
           type="button"
           data-testid="hud-treasury-btn"
-          aria-label={`Hazine ${treasuryLabel}, günlük ${dailyGoldSigned}`}
+          aria-label={`Hazine ${treasuryLabel}, aylık net ${dailyGoldSigned}`}
           aria-expanded={activeTab === 'ECONOMY'}
           onClick={() => {
             sound.playClick();
@@ -161,7 +161,7 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
             }
             onSetActiveTab(activeTab === 'ECONOMY' ? 'NONE' : 'ECONOMY');
           }}
-          title={`Hazine: ${playerNation.treasury.toLocaleString()} Altın (${dailyGoldSigned}/gün)`}
+          title={`Hazine: ${playerNation.treasury.toLocaleString()} Altın (${dailyGoldSigned}/ay)`}
           className={`modern-hud-metric group px-2 py-1 sm:px-2.5 sm:py-1.5 flex items-center gap-1.5 sm:gap-2 text-left transition-colors cursor-pointer ${
             activeTab === 'ECONOMY' ? metricActiveCls : metricHoverCls
           }`}
@@ -188,7 +188,7 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
                 playerEconomy.netDailyGold >= 0 ? 'text-emerald-400' : 'text-rose-400'
               }`}
             >
-              {dailyGoldSigned}
+              {dailyGoldSigned}/ay
             </span>
           </span>
         </button>

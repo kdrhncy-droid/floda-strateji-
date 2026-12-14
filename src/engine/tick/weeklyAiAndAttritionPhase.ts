@@ -33,6 +33,7 @@ import {
 import { applyAiAdvisorsAndReforms } from '../ai/aiDomesticAndEconomy';
 import {
   computeAiManpowerCap,
+  computeAiDailyEconomyNet,
   computeAiWeeklyEconomyNet,
 } from '../ai/aiEconomyBalance';
 import { computeNavalBlockadedTerritoryIds } from '../core/combatAndNavalCalc';
@@ -51,21 +52,17 @@ import {
   computeNationEnergyProfile,
   computeNationHospitalWarExhaustionFactor,
 } from '../energyAndConstructionEngine';
-
 import { REBELLIONS_ENABLED } from '../ai/rebellionEngine';
-
 function getNationWeeklyBucket(nationId: string): number {
   let hash = 0;
   for (let i = 0; i < nationId.length; i++) hash = (hash * 31 + nationId.charCodeAt(i)) >>> 0;
   return hash % 7;
 }
-
 /** Staggered 7-day macro AI & world maintenance phase (spreads AI & weekly sub-passes across dayBucket 0..6). */
 export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
   const { nextTick, gameMode, playerNationId } = ctx;
   if (nextTick <= 0) return;
   const dayBucket = ((nextTick % 7) + 7) % 7;
-
   const allTerrsList = Object.values(ctx.nextTerritories);
   const aiGarrisonByOwner: Record<string, number> = {};
   const aiAllHeldByOwner: Record<string, Territory[]> = {};
@@ -102,23 +99,18 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
     ctx.nextWars.length > 0 && ctx.nextSeaArmies.length > 0
       ? computeNavalBlockadedTerritoryIds(ctx.nextTerritories, ctx.nextWars, ctx.nextSeaArmies)
       : new Set<string>();
-
   const weeklyStraitTollsByOwner: Record<string, number> = {};
-  if (dayBucket === 0) {
-    for (const st of evaluateActiveStraits(ctx.nextTerritories, ctx.nextWars)) {
-      for (const [ownerId, share] of Object.entries(st.ownerTollShares)) {
-        weeklyStraitTollsByOwner[ownerId] = (weeklyStraitTollsByOwner[ownerId] || 0) + share * 4;
-      }
+  for (const st of evaluateActiveStraits(ctx.nextTerritories, ctx.nextWars)) {
+    for (const [ownerId, share] of Object.entries(st.ownerTollShares)) {
+      weeklyStraitTollsByOwner[ownerId] = (weeklyStraitTollsByOwner[ownerId] || 0) + share * 4;
     }
   }
-
   const activeWarCountByOwner: Record<string, number> = {};
   for (const w of ctx.nextWars) {
     for (const pId of new Set<string>([w.attackerId, w.defenderId, ...w.attackers, ...w.defenders])) {
       activeWarCountByOwner[pId] = (activeWarCountByOwner[pId] || 0) + 1;
     }
   }
-
   const vassalCountByOwner: Record<string, number> = {};
   for (const n of Object.values(ctx.nextNations)) {
     if (n && !n.isEliminated && n.vassalOf) {
@@ -126,7 +118,6 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
         (vassalCountByOwner[n.vassalOf] || 0) + 1;
     }
   }
-
   const diffProfile = getCampaignDifficultyProfile(ctx.campaignDifficulty);
   const aiDiffIncomeMult = getEarlyGameDifficultyMultiplier(
     diffProfile.aiEarlyIncomeMult,
@@ -137,7 +128,53 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
     nextTick
   );
   const modeTechTree = getTechTreeForMode(gameMode);
-
+  // AI hazine akışı da oyuncu gibi her gün işler. Haftalık parity hesabı 7'ye
+  // bölünür; küsurat alanı sayesinde 30 günlük toplam gelir yuvarlamada kaybolmaz.
+  for (const nId of Object.keys(ctx.nextNations)) {
+    if (ctx.humanNationIdSet.has(nId)) continue;
+    const ai = ctx.nextNations[nId];
+    if (!ai || ai.isEliminated) continue;
+    const ownedTerrs = aiOwnedByOwner[nId] || [];
+    const aiWarCount = activeWarCountByOwner[nId] || 0;
+    const aiCrime = computeNationCrimeProfile(ai, ownedTerrs);
+    const aiAdvMods = computeTechAdvantageModifiers(ai);
+    const aiLegMods = computeCivilizationLegacyModifiers(ai);
+    const aiSupplyProfile = computeNationalSupplyCapacity({
+      nation: ai,
+      territories: ctx.nextTerritories,
+      nations: ctx.nextNations,
+      relations: ctx.nextRelations,
+      wars: ctx.nextWars,
+      seaArmies: ctx.nextSeaArmies,
+      movements: ctx.nextMovements,
+      totalActiveTroops: aiGarrisonByOwner[nId] || 0,
+      precomputedBlockadedIds: weeklyBlockadedPortIds,
+      precomputedOwnedProvs: aiAllHeldByOwner[nId] || [],
+    });
+    const dailyNet = computeAiDailyEconomyNet({
+      nation: ai,
+      ownedTerrs,
+      totalAiGarrison: aiGarrisonByOwner[nId] || 0,
+      weeklyStraitTolls: weeklyStraitTollsByOwner[nId] || 0,
+      activeWarCount: aiWarCount,
+      vassalCount: vassalCountByOwner[nId] || 0,
+      courthouseDiscountSum: aiCourthouseDiscountByOwner[nId] || 0,
+      capitalPalaceLevels: aiPalaceLevelsByOwner[nId] || 0,
+      crimeEconomyMultiplier: aiCrime.economyMultiplier,
+      advMods: aiAdvMods,
+      legMods: aiLegMods,
+      aiDiffIncomeMult,
+      nationalSupplyProfile: aiSupplyProfile,
+    });
+    const carried = Number(ai.treasuryIncomeRemainder || 0);
+    const rawDaily = dailyNet + carried;
+    const delta = rawDaily >= 0 ? Math.floor(rawDaily) : Math.ceil(rawDaily);
+    ctx.writeNation(nId, {
+      ...ai,
+      treasury: Math.max(0, ai.treasury + delta),
+      treasuryIncomeRemainder: Number((rawDaily - delta).toFixed(4)),
+    });
+  }
   for (const nId of Object.keys(ctx.nextNations)) {
     if (ctx.humanNationIdSet.has(nId)) continue;
     if (getNationWeeklyBucket(nId) !== dayBucket) continue;
@@ -190,8 +227,9 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
       aiDiffIncomeMult,
       nationalSupplyProfile: aiSupplyProfile,
     });
-    const nextAiTreasury = econOut.nextTreasury;
-
+    // Günlük AI ekonomi geçişi yukarıda uygulandı; burada yalnızca haftalık
+    // kredi kararı için güncel hazineyi kullan, geliri ikinci kez yazma.
+    const nextAiTreasury = ai.treasury;
     // v1.7.19 — YZ kredi davranışı: savaşta hazine tükeniyorsa borçlanır,
     // barışta hazine rahatsa borcunu kapatır. Karar saf ve test edilebilir.
     const aiAnnualIncome = Math.round(econOut.grossWeeklyGain * 52);
@@ -208,7 +246,6 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
       aiLoanDecision,
       aiAnnualIncome
     );
-
     // Investment-based & capped monthly research parity for every AI nation
     const aiResearchProfile = calculateNationResearchProfile({
       nation: ai,
@@ -223,14 +260,12 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
     const weeklyAiResearch = Number(
       (aiResearchProfile.dailyResearch * aiEnergyProfile.researchMultiplier * 7).toFixed(2)
     );
-
     let aiActiveProj: ActiveResearchProject | null = ai.activeResearch
       ? { ...ai.activeResearch }
       : null;
     const aiUnlocked = [...(ai.unlockedTechs || [])];
     const aiResearchProgressByTech = { ...(ai.researchProgressByTech ?? {}) };
     let aiTechAdvantagePoints = ai.techAdvantagePoints ?? 0;
-
     if (aiActiveProj) {
       const aiTechDef = modeTechTree.find(
         (t) => t.id === aiActiveProj!.techId
@@ -303,7 +338,6 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
         aiResearchProgressByTech[nextAiTech.id] = savedAiProg;
       }
     }
-
     const aiMpCap = computeAiManpowerCap(ownedTerrs, aiAdvMods.manpowerCapMult);
     let effMpProvs = 0;
     for (const t of ownedTerrs) effMpProvs += t.isDenseSubDistrict ? 0.35 : 1;
@@ -317,7 +351,6 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
       ai.manpower >= aiMpCap
         ? ai.manpower
         : Math.min(aiMpCap, ai.manpower + aiWeeklyManpowerGain);
-
     const aiHospitalWe = computeNationHospitalWarExhaustionFactor(ownedTerrs);
     const nextAiWarExhaustion =
       aiWarCount > 0
@@ -339,7 +372,6 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
               ).toFixed(1)
             )
           );
-
     const overflowWeeklyRp = aiResearchProfile.isCapped
       ? Math.min(
           14,
@@ -385,10 +417,8 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
             isResearchCapped: aiResearchProfile.isCapped,
           }).nation
         : aiUpdatedBase;
-
     ctx.writeNation(nId, aiAfterAdvantages);
   }
-
   // DayBucket 1: Weekly AI Permanent National Investments & Court Advisors/Reforms
   if (dayBucket === 1) {
     if (
@@ -401,7 +431,6 @@ export function runWeeklyAiAndAttritionPhase(ctx: TickContext): void {
     ) {
       ctx.nationsCloned = true;
     }
-
     if (
       applyAiAdvisorsAndReforms({
         nations: ctx.nextNations,

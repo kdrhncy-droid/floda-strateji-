@@ -38,6 +38,13 @@ export interface AiWeeklyEconomyResult {
   nextTreasury: number;
 }
 
+/** Haftalık parity hesabını bozmadan, AI hazine akışının günlük eşdeğerini verir. */
+export function computeAiDailyEconomyNet(
+  input: AiWeeklyEconomyInput
+): number {
+  return computeAiWeeklyEconomyNet(input).netWeeklyGain / 7;
+}
+
 /**
  * Computes weekly AI treasury net gain with 7-day parity to `calculateNationEconomy`
  * using pre-grouped owned provinces so weekly updates execute in O(N_territories) total.

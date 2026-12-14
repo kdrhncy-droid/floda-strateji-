@@ -246,7 +246,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
                 <span className="font-mono-num">{playerEconomy.territoryCount} eyalet</span>
                 <span className={isModern ? 'text-white/20' : 'text-[#caa15a]/35'}>·</span>
                 <span className={playerEconomy.netDailyGold >= 0 ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold'}>
-                  {dailyGoldSigned}/g
+                  {dailyGoldSigned}/ay
                 </span>
               </div>
             </div>

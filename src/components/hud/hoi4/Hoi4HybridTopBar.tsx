@@ -102,7 +102,7 @@ export const Hoi4HybridTopBar: React.FC<Hoi4HybridTopBarProps> = ({
     : 94;
   const factoryCount = Math.max(1, playerEconomy.territoryCount);
   const factoryCap = Math.max(factoryCount, factoryCount + 6);
-  const dailyGold = playerEconomy.netDailyGold;
+  const monthlyGold = Math.round(playerEconomy.netDailyGold * 30);
   const dailyManpower = playerEconomy.dailyManpower;
 
   return (
@@ -165,8 +165,8 @@ export const Hoi4HybridTopBar: React.FC<Hoi4HybridTopBarProps> = ({
                   {fmtCompact(playerNation.treasury)}
                 </span>
                 <span className="hidden sm:inline text-[10px] text-emerald-400/90">
-                  ({dailyGold >= 0 ? '+' : ''}
-                  {Math.round(dailyGold)})
+                  ({monthlyGold >= 0 ? '+' : ''}
+                  {monthlyGold}/ay)
                 </span>
               </button>
 

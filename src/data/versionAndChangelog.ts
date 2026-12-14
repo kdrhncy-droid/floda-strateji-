@@ -34,6 +34,7 @@ export const VERSION_RELEASES: VersionReleaseEntry[] = [
       'Profesyonel Bundle Prefetch Temizliği: Başlangıç ekranı, zaten ana modal katmanında statik bulunan modalları gereksiz yere indirmeyi bıraktı; gerçek lazy modal ve drawer chunk’ları korunurken ineffective dynamic import uyarıları kaldırıldı.',
       'Yatırım Haritası Netliği: Ekonomi yatırımı ECONOMIC görünümünü ve kaynak ikonlarını korur; nüfus, vergi verimliliği ve insan gücü yatırımları ülke renklerini koruyan POLITICAL görünümünde açılır ve kaynak ikonlarını gizler.',
       'Konsey Başkent Kartı Sadeleştirmesi: Başkent adının yanında oyuncuya anlamlı bir bilgi vermeyen teknik “Sv.” yatırım seviyesi kaldırıldı; kart artık yalnızca gerçek başkent adını gösterir.',
+      'Aylık Net Hazine Gösterimi & Günlük Tahsilat: Üst HUD ve Bütçe ekranındaki net bakiye artık yaklaşık 30 günlük aylık toplam olarak gösterilir; oyuncu ve YZ hazinesi bu geliri günlük tick’lerde, küsurat kaybı olmadan kademeli alır.',
     ],
   },
   {

@@ -208,6 +208,8 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
     legacyMonthlyVal >= 10
       ? `+${Math.round(legacyMonthlyVal)}/${t('common.monthShort')}`
       : `+${legacyMonthlyVal.toFixed(1)}/${t('common.monthShort')}`;
+  const monthlyNetGold = Math.round(playerEconomy.netDailyGold * 30);
+  const monthlyGoldSigned = signed(monthlyNetGold, 0, intlLocale);
 
   const rankDisplay = playerWorldRank ?? 1;
 
@@ -271,7 +273,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
       seasonIconTone={seasonIconTone}
       rankDisplay={rankDisplay}
       treasuryLabel={treasuryLabel}
-      dailyGoldSigned={signed(playerEconomy.netDailyGold, 1, intlLocale)}
+        dailyGoldSigned={monthlyGoldSigned}
       populationLabel={populationLabel}
       researchPct={researchPct}
       researchMonthlyLabel={researchMonthlyLabel}

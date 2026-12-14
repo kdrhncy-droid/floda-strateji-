@@ -115,9 +115,9 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = (props) => {
           title: is1440 ? "Hazine-i Hümâyûn" : "Ulusal Hazine & Bütçe",
           subtitle: `${Math.floor(playerNation.treasury).toLocaleString("tr-TR")} A · Net ${
             playerEconomy.netDailyGold >= 0
-              ? `+${playerEconomy.netDailyGold}`
-              : playerEconomy.netDailyGold
-          } A/g`,
+              ? `+${Math.round(playerEconomy.netDailyGold * 30)}`
+              : Math.round(playerEconomy.netDailyGold * 30)
+          } A/ay`,
           icon: "gold" as AoH3GlyphName,
         }
       : activeTab === "RESOURCES"
@@ -244,7 +244,7 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = (props) => {
           <div className="bg-[#14100c] border border-[#caa15a]/35 rounded-xl p-3 space-y-2">
             <h3 className="text-xs font-display font-bold text-[#f3ead7] flex items-center gap-2">
               <AoH3PaintedEmblem id="gold" size="xs" />
-              <span>Günlük Hazine Bilançosu</span>
+              <span>Aylık Hazine Bilançosu</span>
             </h3>
 
             <div className="space-y-1 text-[11.5px]">
@@ -357,7 +357,7 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = (props) => {
               </div>
 
               <div className="flex justify-between pt-1.5 text-xs font-bold">
-                <span className="text-[#f3ead7]">Günlük Net Bütçe</span>
+                <span className="text-[#f3ead7]">Aylık Net Bütçe</span>
                 <span
                   className={`font-mono-num ${
                     playerEconomy.netDailyGold >= 0
@@ -366,9 +366,9 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = (props) => {
                   }`}
                 >
                   {playerEconomy.netDailyGold >= 0
-                    ? `+${playerEconomy.netDailyGold}`
-                    : playerEconomy.netDailyGold}{" "}
-                  A/g
+                    ? `+${Math.round(playerEconomy.netDailyGold * 30)}`
+                    : Math.round(playerEconomy.netDailyGold * 30)}{" "}
+                  A/ay
                 </span>
               </div>
             </div>
