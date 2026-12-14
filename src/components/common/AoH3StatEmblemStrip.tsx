@@ -58,10 +58,16 @@ export const AoH3StatEmblemStrip: React.FC<AoH3StatEmblemStripProps> = ({
   const activeItem = items.find((it) => it.key === selectedKey) || null;
 
   return (
-    <div data-testid={testId} className="space-y-1.5">
+    <div
+      data-testid={testId}
+      data-badge-layout={flat ? 'connected-strip' : 'individual-tiles'}
+      className={flat ? 'space-y-1.5 rounded-lg border border-[#c89d54]/25 bg-[#0d0b08]/90 p-0.5' : 'space-y-1.5'}
+    >
       <div
         className={
-          compact
+          flat
+            ? 'grid grid-cols-6 gap-px overflow-hidden rounded-md'
+            : compact
             ? 'grid grid-cols-6 gap-1'
             : 'grid grid-cols-5 sm:grid-cols-5 gap-1.5'
         }
@@ -85,11 +91,11 @@ export const AoH3StatEmblemStrip: React.FC<AoH3StatEmblemStripProps> = ({
                 sound.playClick();
                 setSelectedKey((prev) => (prev === item.key ? null : item.key));
               }}
-              className={`${flat ? 'min-h-[42px] py-0.5 px-0.5 rounded-md border-transparent' : 'min-h-[52px] py-1.5 px-1 rounded-xl border'} flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer select-none touch-manipulation ${
+              className={`${flat ? 'min-h-[40px] py-0.5 px-0.5 rounded-sm border border-transparent' : 'min-h-[52px] py-1.5 px-1 rounded-xl border'} flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer select-none touch-manipulation ${
                 flat
                   ? isSelected
-                    ? 'bg-[#281f14]/45 border-[#e0b86e]/70'
-                    : 'hover:bg-[#1f1912]/55 hover:border-[#c89d54]/45'
+                    ? 'bg-[#281f14]/85 !border-[#e0b86e]/70'
+                    : 'hover:bg-[#1f1912]/75 hover:border-[#c89d54]/45'
                   : isSelected
                   ? 'bg-[#281f14] border-[#e0b86e] shadow-[0_0_12px_rgba(224,184,110,0.25)]'
                   : 'bg-[#15110c] hover:bg-[#1f1912] border-[#c89d54]/30 hover:border-[#c89d54]/60'

@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.10.6';
+export const APP_VERSION = '1.10.7';
 export const APP_BUILD_DATE = '14 Aralık 2026';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
@@ -20,14 +20,15 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
-    version: '1.10.6',
-    title: 'Yenilenen Teknoloji Ağacı ve Mobil Kontroller',
+    version: '1.10.7',
+    title: 'Yenilenen Teknoloji Ağacı ve Birleşik Stat Şeridi',
     dateLabel: '14 Aralık 2026',
     isCurrent: true,
     highlights: [
-      'Teknoloji Ağacı Görünümü: Çağ başlıkları dikey kaydırmada, teknoloji dalı etiketleri yatay kaydırmada sabit kalır; ön koşul bağlantıları yön okları ve araştırma durumuna göre renklerle daha kolay izlenir.',
-      'iPhone ve Android Yatay Kullanımı: Teknoloji ağacı kendi içinde yatay ve dikey kaydırılır; modal ekran sınırlarını korur, iOS güvenli alanlarına uyar ve temel kontroller daha rahat dokunulabilir boyuta getirildi.',
-      'Mevcut teknoloji ağacı menüleri, araştırma düğmeleri ve oyun akışları korunurken yeni yerleşim ve durum renkleri için UI regresyon kontrolleri eklendi.',
+      'Yenilenen Teknoloji Ağacı: Ülke başlığı, çağ sütunları, sabit dal rayı, yarı saydam harita zemini ve daha sıkı teknoloji kartlarıyla görsel hiyerarşi referansa yaklaştırıldı; ön koşul okları ve mevcut araştırma kontrolleri korundu.',
+      'Konsey Stat Rozetleri: Ayrı duran göstergeler tek, kompakt bir rozet şeridinde toplandı; mevcut değerler, açıklamalar ve hızlı eylemler korundu.',
+      'Yatay HUD ve Bilim Bilgisi: Sol komut etiketleri yatay telefon ekranlarında daha okunaklı düzenlendi, “Ordu ikmal hazır” ibaresi kaldırıldı; Bilim alanına basılı tutunca en yüksek açılmış seviye, aktif araştırma ve ön koşullara göre şu an araştırılabilecek en yüksek seviye gösterilir.',
+      'iPhone ve Android uyumu için dokunma hedefleri, güvenli alanlar ve taşma sınırları korundu; güncel ana menü (i) sürüm notu ve sürüm metaverisi eşitlendi.',
     ],
   },
   {

@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import type {
   BottomDrawerTab,
+  GameModeId,
   Nation,
   RecruitFeedbackEvent,
 } from '../../types/game';
@@ -56,6 +57,7 @@ const HudMetricIcon: React.FC<{
 export interface ModernTopHudMetricsDockProps {
   isModern: boolean;
   playerNation: Nation;
+  gameMode?: GameModeId;
   playerEconomy: NationEconomyBreakdown;
   playerManpowerCap?: number;
   intlLocale?: string;
@@ -93,6 +95,7 @@ export interface ModernTopHudMetricsDockProps {
 export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = ({
   isModern,
   playerNation,
+  gameMode,
   playerEconomy,
   playerManpowerCap,
   intlLocale = 'tr-TR',
@@ -210,6 +213,8 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
           }
           onMouseEnter={() => setActiveHoldStat('RESEARCH')}
           onMouseLeave={() => setActiveHoldStat((prev) => (prev === 'RESEARCH' ? null : prev))}
+          onTouchStart={() => setActiveHoldStat('RESEARCH')}
+          onTouchEnd={() => setActiveHoldStat((prev) => (prev === 'RESEARCH' ? null : prev))}
           onBlur={() => setActiveHoldStat((prev) => (prev === 'RESEARCH' ? null : prev))}
           onClick={() => {
             sound.playClick();
@@ -356,11 +361,7 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
             <span
               className={`modern-hud-metric-sub text-[9px] sm:text-[9.5px] font-semibold mt-0.5 truncate ${metricSubMutedCls}`}
             >
-              {isSupplyCritical
-                ? 'İkmal kritik'
-                : isSupplyStrained
-                ? 'İkmal sıkışık'
-                : 'İkmal hazır'}
+              {isSupplyCritical ? 'İkmal kritik' : isSupplyStrained ? 'İkmal sıkışık' : null}
             </span>
             <span
               data-testid="hud-manpower-growth"
@@ -386,6 +387,7 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
         <TopHudHoldPopover
           activeHoldStat={activeHoldStat}
           playerNation={playerNation}
+          gameMode={gameMode}
           playerEconomy={playerEconomy}
           playerManpowerCap={playerManpowerCap}
           monthlyManpowerTotal={monthlyManpowerTotal}

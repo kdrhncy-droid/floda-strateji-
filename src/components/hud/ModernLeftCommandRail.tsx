@@ -166,7 +166,7 @@ export const ModernLeftCommandRail: React.FC<ModernLeftCommandRailProps> = ({
             )}
 
             <span
-              className={`text-[9.5px] font-bold tracking-tight leading-none truncate max-w-full ${
+              className={`modern-rail-label text-[9.5px] font-bold tracking-tight leading-none truncate max-w-full ${
                 isActive
                   ? isModern
                     ? 'text-[#0c0d0f]'

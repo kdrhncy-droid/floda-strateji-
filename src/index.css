@@ -482,6 +482,29 @@ html[data-floda-ui-mod='custom'] .hud-nav-active {
     line-height: 0.72rem !important;
     white-space: nowrap !important;
   }
+  .hud-bottom-nav[data-modern-left-rail='true'] {
+    scrollbar-width: none !important;
+    overscroll-behavior-y: contain;
+  }
+  .hud-bottom-nav[data-modern-left-rail='true']::-webkit-scrollbar {
+    display: none !important;
+  }
+  .hud-bottom-nav[data-modern-left-rail='true'] .modern-rail-item {
+    flex: 0 0 auto !important;
+    min-height: 2.4rem !important;
+  }
+  .hud-bottom-nav[data-modern-left-rail='true'] .modern-rail-label {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    font-size: 0.6rem !important;
+    line-height: 0.72rem !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    overflow-wrap: anywhere !important;
+    text-align: center !important;
+  }
   .hud-top-overlay {
     left: calc(4.55rem + env(safe-area-inset-left, 0px)) !important;
     right: max(0.5rem, env(safe-area-inset-right, 0px)) !important;
@@ -2181,4 +2204,3 @@ html[data-floda-ui-mod='custom'] .hud-nav-active {
     -webkit-overflow-scrolling: touch;
   }
 }
-

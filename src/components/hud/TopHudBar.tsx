@@ -258,6 +258,7 @@ const TopHudBarInner: React.FC<TopHudBarProps> = ({
     <ModernTopHudBar
       visualStyle={visualStyle}
       playerNation={playerNation}
+      gameMode={gameMode}
       nationTitle={nationTitle}
       playerEconomy={playerEconomy}
       playerManpowerCap={playerManpowerCap}

@@ -274,6 +274,15 @@ test('AoH3CouncilModal UI Flow: renders left-docked Council, hires advisor, and 
     const stats = container.querySelector('[data-testid="council-stat-emblem-strip"]');
     assert.ok(stats && !stats.parentElement?.className.includes(']:hidden'));
     assert.ok(stats.closest('.overflow-y-auto'), 'Council details should share a scrollable container');
+    assert.equal(
+      stats.getAttribute('data-badge-layout'),
+      'connected-strip',
+      'Council stat badges should sit inside one visually connected strip'
+    );
+    assert.ok(
+      stats.firstElementChild?.className.includes('gap-px'),
+      'Compact Council badges should use tight shared dividers rather than separated cards'
+    );
 
     // Verify Diplomatic Status & Treaties panel renders directly underneath Council with all 12 categories
     const diploBoard = container.querySelector(

@@ -1,14 +1,16 @@
 import React from 'react';
-import type { Nation } from '../../types/game';
+import type { GameModeId, Nation } from '../../types/game';
 import type { NationEconomyBreakdown } from '../../engine/simulationEngine';
 import type { NationalSupplyCapacityProfile } from '../../engine/nationalSupplyEngine';
 import { formatTroopsShort } from '../../utils/formatters';
+import { getScienceResearchTierSummary } from './topHudScienceResearch';
 
 export type HoldStatPopoverId = 'POPULATION' | 'RESEARCH' | 'MANPOWER' | 'ARMY';
 
 interface TopHudHoldPopoverProps {
   activeHoldStat: HoldStatPopoverId;
   playerNation: Nation;
+  gameMode?: GameModeId;
   playerEconomy: NationEconomyBreakdown;
   playerManpowerCap?: number;
   monthlyManpowerTotal: number;
@@ -27,6 +29,7 @@ const signedVal = (value: number, digits = 0, locale = 'tr-TR') => {
 export const TopHudHoldPopover: React.FC<TopHudHoldPopoverProps> = ({
   activeHoldStat,
   playerNation,
+  gameMode,
   playerEconomy,
   playerManpowerCap,
   monthlyManpowerTotal,
@@ -34,6 +37,8 @@ export const TopHudHoldPopover: React.FC<TopHudHoldPopoverProps> = ({
   supplyStatus,
   intlLocale,
 }) => {
+  const scienceTierSummary = getScienceResearchTierSummary(playerNation, gameMode);
+
   return (
     <div
       data-testid={`hud-hold-tooltip-${activeHoldStat.toLowerCase()}`}
@@ -48,6 +53,24 @@ export const TopHudHoldPopover: React.FC<TopHudHoldPopoverProps> = ({
           <p className="text-[11px] text-[#b9aa90]">
             Araştırma puanı, teknolojileri açmak için birikir.
           </p>
+          <div className="flex items-center justify-between gap-2 font-mono-num text-[11px]">
+            <span className="text-[#c4b49a]">En Yüksek Açılmış Teknoloji Seviyesi:</span>
+            <span data-testid="hud-research-current-tier" className="font-bold text-[#f5ecd8]">
+              {scienceTierSummary.currentTier}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2 font-mono-num text-[11px]">
+            <span className="text-[#c4b49a]">Şu An Araştırdığın Seviye:</span>
+            <span data-testid="hud-research-active-tier" className="font-bold text-sky-300">
+              {scienceTierSummary.activeResearchTier ?? 'Yok'}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2 font-mono-num text-[11px]">
+            <span className="text-[#c4b49a]">Şimdi Araştırabileceğin En Yüksek Seviye:</span>
+            <span data-testid="hud-research-max-tier" className="font-bold text-[#f0cb75]">
+              {scienceTierSummary.maxResearchableTier}
+            </span>
+          </div>
           <div className="flex items-center justify-between font-mono-num">
             <span className="text-[#c4b49a]">Aylık Etkin Araştırma:</span>
             <span className="font-bold text-emerald-300">

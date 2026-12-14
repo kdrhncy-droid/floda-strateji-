@@ -15,6 +15,7 @@ import {
 import { OPEN_MODERN_SEARCH_EVENT } from './ModernHudFeaturesLayer';
 import {
   BottomDrawerTab,
+  GameModeId,
   Nation,
   RecruitFeedbackEvent,
   SpeedLevel,
@@ -28,6 +29,7 @@ import { ModernTopHudMetricsDock } from './ModernTopHudMetricsDock';
 export interface ModernTopHudBarProps {
   visualStyle?: 'original' | 'modern';
   playerNation: Nation;
+  gameMode?: GameModeId;
   nationTitle: string;
   playerEconomy: NationEconomyBreakdown;
   playerManpowerCap?: number;
@@ -91,6 +93,7 @@ const SPEED_STEPS: readonly SpeedLevel[] = [1, 2, 3, 5];
 export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
   visualStyle = 'modern',
   playerNation,
+  gameMode,
   nationTitle,
   playerEconomy,
   playerManpowerCap,
@@ -503,6 +506,7 @@ export const ModernTopHudBar: React.FC<ModernTopHudBarProps> = ({
       <ModernTopHudMetricsDock
         isModern={isModern}
         playerNation={playerNation}
+        gameMode={gameMode}
         playerEconomy={playerEconomy}
         playerManpowerCap={playerManpowerCap}
         intlLocale={intlLocale}

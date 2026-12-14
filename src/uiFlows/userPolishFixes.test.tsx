@@ -197,6 +197,8 @@ test('BottomNavBar and ModernTopHudMetricsDock alert when unspent technology poi
   const player = world.nations['792'];
   assert.ok(player);
   player.techAdvantagePoints = 3;
+  player.unlockedTechs = ['sci_1', 'sci_2', 'mil_2'];
+  player.activeResearch = { techId: 'sci_3', progress: 15, totalCost: 100, startedTick: 0 };
   const economy = calculateNationEconomy(player, world.territories, world.nations, world.relations, [], []);
 
   await act(async () => {
@@ -204,6 +206,7 @@ test('BottomNavBar and ModernTopHudMetricsDock alert when unspent technology poi
       React.createElement(ModernTopHudMetricsDock, {
         isModern: false,
         playerNation: player,
+        gameMode: 'WW2_1934',
         playerEconomy: economy,
         recentRecruitFeedback: null,
         activeTab: 'NONE',
@@ -239,6 +242,34 @@ test('BottomNavBar and ModernTopHudMetricsDock alert when unspent technology poi
   const hudTechBadge = container.querySelector('[data-testid="hud-tech-points-badge"]');
   assert.ok(hudTechBadge);
   assert.equal(hudTechBadge.textContent?.trim(), '+3');
+  assert.ok(container.textContent?.includes('120K'), 'army count remains visible');
+  assert.ok(!container.textContent?.includes('İkmal hazır'), 'healthy supply status text is omitted');
+
+  await act(async () => {
+    researchBtn!.dispatchEvent(new window.Event('touchstart', { bubbles: true }));
+  });
+  const scienceTip = container.querySelector('[data-testid="hud-hold-tooltip-research"]');
+  assert.ok(scienceTip, 'touch-and-hold on Science opens its tooltip');
+  assert.equal(scienceTip!.querySelector('[data-testid="hud-research-current-tier"]')?.textContent, '2');
+  assert.equal(scienceTip!.querySelector('[data-testid="hud-research-max-tier"]')?.textContent, '3');
+  assert.equal(scienceTip!.querySelector('[data-testid="hud-research-active-tier"]')?.textContent, '3');
+  assert.match(scienceTip!.textContent || '', /En Yüksek Açılmış Teknoloji Seviyesi/);
+  assert.match(scienceTip!.textContent || '', /Şu An Araştırdığın Seviye/);
+  assert.match(scienceTip!.textContent || '', /Şimdi Araştırabileceğin En Yüksek Seviye/);
+  await act(async () => {
+    researchBtn!.dispatchEvent(new window.Event('touchend', { bubbles: true }));
+  });
+  assert.equal(container.querySelector('[data-testid="hud-hold-tooltip-research"]'), null);
+
+  const armyButton = container.querySelector('[data-testid="hud-army-btn"]');
+  assert.ok(armyButton);
+  await act(async () => {
+    armyButton!.dispatchEvent(new window.MouseEvent('mouseover', { bubbles: true }));
+  });
+  const armyTip = container.querySelector('[data-testid="hud-hold-tooltip-army"]');
+  assert.ok(armyTip, 'army supply tooltip remains available');
+  assert.match(armyTip!.textContent || '', /Ordu \/ İkmal Havuzu/);
+  assert.match(armyTip!.textContent || '', /Bağlı Şehir Sayısı/);
 
   await act(async () => {
     root.unmount();
@@ -331,4 +362,60 @@ test('canvasContextRecovery detects lost 2D contexts and invokes onRecover on co
   assert.equal(recovered, 1);
   dispose();
   assert.equal(listeners.size, 0);
+});
+
+
+test('landscape command rail keeps all labeled actions and preserves Investment navigation', async () => {
+  ensureDom();
+  const { BottomNavBar } = await import('../components/hud/BottomNavBar');
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  let openedTab: string | null = null;
+
+  await act(async () => {
+    root.render(
+      React.createElement(BottomNavBar, {
+        activeTab: 'NONE',
+        activeWarCount: 0,
+        isNationalFocusIdle: false,
+        onSetActiveTab: (tab) => {
+          openedTab = tab;
+        },
+      })
+    );
+  });
+
+  const expectedLabels = [
+    'Eyalet',
+    'Ekonomi',
+    'Yatırım',
+    'Nüfus',
+    'Verim',
+    'Güç',
+    'İnşaat',
+    'Diplomasi',
+    'Yönetim',
+  ];
+  const buttons = [...container.querySelectorAll('.modern-rail-item')];
+  assert.equal(buttons.length, expectedLabels.length, 'all existing command-rail actions remain mounted');
+  for (const [index, label] of expectedLabels.entries()) {
+    assert.equal(buttons[index].querySelector('.modern-rail-label')?.textContent, label);
+  }
+  assert.ok(
+    container.querySelector('[data-modern-left-rail="true"]'),
+    'the rail exposes the short-landscape responsive layout hook'
+  );
+
+  const investmentButton = container.querySelector('[data-testid="nav-tab-economy_invest"]') as HTMLButtonElement | null;
+  assert.ok(investmentButton);
+  await act(async () => {
+    investmentButton!.click();
+  });
+  assert.equal(openedTab, 'ECONOMY_INVEST', 'Investment keeps its original tab behavior');
+
+  await act(async () => {
+    root.unmount();
+  });
+  container.remove();
 });
