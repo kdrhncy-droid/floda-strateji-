@@ -480,9 +480,6 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
           ? { activeWarAnnouncement: patch.warAnnouncement }
           : {}),
         ...(patch.movements ? { moveRatio: 1, selectedArmyStackId: null } : {}),
-        ...(patch.movements && s.speed === 0
-          ? { speed: 1 as SpeedLevel, toastMessage: 'Emir verildi — zaman başlatıldı.' }
-          : {}),
       };
     });
   },
@@ -514,9 +511,6 @@ export const createMilitaryAndMovementSlice: GameStoreSlice<
           ? { activeWarAnnouncement: patch.warAnnouncement }
           : {}),
         ...(patch.movements ? { moveRatio: 1 } : {}),
-        ...(patch.movements && s.speed === 0
-          ? { speed: 1 as SpeedLevel, toastMessage: 'Emir verildi — zaman başlatıldı.' }
-          : {}),
       };
     });
   },
