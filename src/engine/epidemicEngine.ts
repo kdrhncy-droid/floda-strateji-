@@ -11,6 +11,7 @@ export interface HistoricalEpidemicTemplate {
   productionPenaltyPct: number;
   manpowerPenaltyPct: number;
   historicalNote: string;
+  artworkSrc: string;
 }
 
 export interface EpidemicImpact {
@@ -30,6 +31,7 @@ export const HISTORICAL_EPIDEMICS: HistoricalEpidemicTemplate[] = [
     productionPenaltyPct: 8,
     manpowerPenaltyPct: 10,
     historicalNote: 'Tifüs, 20. yüzyılın ilk yarısında savaş, göç ve kötü sağlık koşullarıyla hızla yayılan gerçek bir salgın hastalıktı.',
+    artworkSrc: '/assets/images/epidemic_typhus_1934.jpg',
   },
   {
     id: 'polio_1938',
@@ -41,6 +43,7 @@ export const HISTORICAL_EPIDEMICS: HistoricalEpidemicTemplate[] = [
     productionPenaltyPct: 5,
     manpowerPenaltyPct: 7,
     historicalNote: 'Polio salgınları 1930’lu ve 1940’lı yıllarda birçok ülkede çocuk sağlığı ve kamu hizmetlerini zorladı.',
+    artworkSrc: '/assets/images/epidemic_polio_1938.jpg',
   },
   {
     id: 'influenza_2026',
@@ -52,6 +55,7 @@ export const HISTORICAL_EPIDEMICS: HistoricalEpidemicTemplate[] = [
     productionPenaltyPct: 6,
     manpowerPenaltyPct: 8,
     historicalNote: 'İnfluenza salgınları modern ulaşım ağları üzerinden yayılabilen, gerçek ve tekrarlayan küresel sağlık krizleridir.',
+    artworkSrc: '/assets/images/epidemic_influenza_2026.jpg',
   },
   {
     id: 'covid_2026',
@@ -63,8 +67,13 @@ export const HISTORICAL_EPIDEMICS: HistoricalEpidemicTemplate[] = [
     productionPenaltyPct: 4,
     manpowerPenaltyPct: 5,
     historicalNote: 'COVID-19, 2020’lerde sağlık kapasitesi ve ekonomik hareketlilik üzerinde küresel etkiler oluşturan gerçek bir salgındı.',
+    artworkSrc: '/assets/images/epidemic_covid_2026.jpg',
   },
 ];
+
+function epidemicArtworkForId(id: string): string | undefined {
+  return HISTORICAL_EPIDEMICS.find((item) => item.id === id)?.artworkSrc;
+}
 
 function stableHash(value: string): number {
   let hash = 2166136261;
@@ -144,6 +153,7 @@ export function buildEpidemicCrisis(
     id: `epidemic_${epidemic.id}_${epidemic.startedTick}`,
     title: `${epidemic.name}: Hekimbaşı Raporu`,
     category: 'EKONOMI',
+    artworkSrc: template.artworkSrc,
     description: `${template.historicalNote} ${epidemic.name} eyaletlerinizde görülüyor. Ticaret akışını korumak hazineyi destekler; karantina ise ölüm ve yayılma riskini azaltır.`,
     historicalNote: `Etken: ${epidemic.pathogen}. Olay süresi yaklaşık ${epidemic.endsTick - epidemic.startedTick} gün. Hastane seviyeleri ve sağlık teknolojileri ölüm oranını azaltır.`,
     options: [
@@ -179,7 +189,7 @@ export function applyEpidemicMonthlyImpact(params: {
     if (!epidemic || nation.isEliminated) continue;
     if (tick >= epidemic.endsTick) {
       nextNations = { ...nextNations, [nation.id]: { ...nextNations[nation.id], activeEpidemic: null } };
-      newsEvents.push({ id: `news_epidemic_end_${nation.id}_${tick}`, tick, dateStr, title: `${epidemic.name} sona erdi`, description: `${nation.name} sağlık kurumları salgın dalgasını kontrol altına aldı.`, type: 'REFORM' });
+      newsEvents.push({ id: `news_epidemic_end_${nation.id}_${tick}`, tick, dateStr, title: `${epidemic.name} sona erdi`, description: `${nation.name} sağlık kurumları salgın dalgasını kontrol altına aldı.`, type: 'REFORM', artworkSrc: epidemicArtworkForId(epidemic.id) });
       continue;
     }
 
@@ -198,7 +208,7 @@ export function applyEpidemicMonthlyImpact(params: {
     if (populationLoss > 0 || manpowerLoss > 0) {
       if (nextNations === nations) nextNations = { ...nations };
       nextNations[nation.id] = { ...nextNations[nation.id], manpower: Math.max(0, nation.manpower - manpowerLoss) };
-      newsEvents.push({ id: `news_epidemic_wave_${nation.id}_${tick}`, tick, dateStr, title: `${epidemic.name}: sağlık bilançosu`, description: `${nation.name} nüfusunda yaklaşık ${Math.round(populationLoss).toLocaleString('tr-TR')} bin kişilik kayıp ve ${Math.round(manpowerLoss).toLocaleString('tr-TR')} insan gücü düşüşü kaydedildi. Hastane ve karantina yatırımları bu kaybı azaltır.`, type: 'ECONOMY' });
+      newsEvents.push({ id: `news_epidemic_wave_${nation.id}_${tick}`, tick, dateStr, title: `${epidemic.name}: sağlık bilançosu`, description: `${nation.name} nüfusunda yaklaşık ${Math.round(populationLoss).toLocaleString('tr-TR')} bin kişilik kayıp ve ${Math.round(manpowerLoss).toLocaleString('tr-TR')} insan gücü düşüşü kaydedildi. Hastane ve karantina yatırımları bu kaybı azaltır.`, type: 'ECONOMY', artworkSrc: epidemicArtworkForId(epidemic.id) });
     }
   }
   return { nations: nextNations, territories: nextTerritories, newsEvents };

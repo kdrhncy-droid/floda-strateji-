@@ -271,6 +271,9 @@ export const CrisisAndNewsModal: React.FC<CrisisAndNewsModalProps> = ({
                     key={ev.id}
                     className="p-3 rounded-xl bg-[#1b1510] border border-[#caa15a]/25 space-y-1"
                   >
+                    {ev.artworkSrc && (
+                      <img src={ev.artworkSrc} alt="" loading="lazy" className="h-24 w-full rounded-lg object-cover object-center border border-[#caa15a]/25" />
+                    )}
                     <div className="flex items-center justify-between gap-2 text-[11px]">
                       <span className="flex items-center gap-1.5 font-bold text-[#e0b86e] min-w-0">
                         {ev.type === 'WAR' && (

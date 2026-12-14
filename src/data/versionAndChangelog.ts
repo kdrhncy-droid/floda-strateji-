@@ -1,5 +1,5 @@
-export const APP_VERSION = '1.10.1';
-export const APP_BUILD_DATE = '13 Aralık 2026';
+export const APP_VERSION = '1.10.2';
+export const APP_BUILD_DATE = '14 Aralık 2026';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
 
@@ -19,6 +19,17 @@ export interface RoadmapMilestone {
 }
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
+  {
+    version: '1.10.2',
+    title: 'Salgın Gazeteleri, Temiz Ordu Emirleri ve Yetkisiz Sınır Koruması',
+    dateLabel: '14 Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Salgın Türüne Özel Gazete Görselleri: Tifüs, çocuk felci, influenza ve COVID-19 artık ayrı yatay yağlı boya görselleriyle kriz gazetesi ve dünya haber akışında gösterilir; başlık ve görsel düzeni mobil yatay ekranda okunabilir kalır.',
+      'Yetkisiz Yabancı Toprağa Tıklama: İttifak veya askerî geçiş izni olmayan yabancı eyalete ordu tıklanınca savaş ilanı akışı açılmaz, asker hareket etmez ve emir çizgisi temizlenir. Mevcut savaşlar, müttefikler ve geçiş izni olan hedefler hareket etmeye devam eder.',
+      'Boş Eyalet Çizgisi: Boş veya yeni eyalet seçildiğinde eski ordu emir kaynağı sıfırlanır; artık haritada sahipsiz rota/ikmal çizgisi kalmaz.',
+    ],
+  },
   {
     version: '1.10.1',
     title: 'Galipsiz Barış, Otomatik Liman Rotası, Deniz Ablukası ve HUD Düzeltmeleri',

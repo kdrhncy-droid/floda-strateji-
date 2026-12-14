@@ -126,14 +126,7 @@ export function executeArmyMoveDomain(params: {
     !forceDeclareWar
   ) {
     return {
-      pendingWarMove: {
-        fromId,
-        toId,
-        targetNationId: toT.ownerId,
-        ...(armyStackId ? { armyStackId } : {}),
-      },
       armyOrderSourceId: null,
-      toastMessage: `${targetRelOwner?.name || 'Yabancı Devlet'} ile savaşta değilsiniz! Sınır ötesi harekat için Savaş İlanını onaylayın.`,
     };
   }
 

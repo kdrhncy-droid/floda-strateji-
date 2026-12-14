@@ -653,7 +653,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
       seaArmies: [], navalFleets: generateStartingNavalFleets(bundle.nations, bundle.territories, nextMode),
       navalBattles: [], selectedSeaArmyId: null, selectedNavalFleetId: null,
       mapHighlightTerritoryIds: [], mapHighlightLabel: null,
-      seaArmyOrderSourceId: null, navalFleetOrderSourceId: null,
+      armyOrderSourceId: null, seaArmyOrderSourceId: null, navalFleetOrderSourceId: null,
       activeNavalBlockadeAlert: null, activeBlockadeDamageNotice: null, activeSupplyOverflowAlert: null,
       activeEnemyWarJustificationAlert: null, pendingMilitaryAidOffers: [], campaignOutcome: null, dismissedVictoryBanner: false,
     });
@@ -1091,7 +1091,7 @@ export const createCampaignAndTickSlice: GameStoreSlice<
   selectTerritoryOnMap: (territoryId) => {
     const emptySel = {
       selectedArmyStackId: null, selectedSeaArmyId: null, selectedNavalFleetId: null,
-      seaArmyOrderSourceId: null, navalFleetOrderSourceId: null,
+      armyOrderSourceId: null, seaArmyOrderSourceId: null, navalFleetOrderSourceId: null,
     };
     if (!territoryId) {
       set({ ...emptySel, selectedTerritoryId: null, armyOrderSourceId: null, activeTab: 'NONE' });

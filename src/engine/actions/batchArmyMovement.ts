@@ -290,17 +290,8 @@ export function executeBatchArmyMoveDomain(params: {
     !alreadyAtWarWithTarget &&
     !forceDeclareWar
   ) {
-    const validIds = routedSources.map((r) => r.terr.id);
     return {
-      pendingWarMove: {
-        fromId: validIds[0],
-        sourceTerritoryIds: validIds,
-        moveRatio: normalizedMoveRatio,
-        toId,
-        targetNationId: toT.ownerId,
-      },
       armyOrderSourceId: null,
-      toastMessage: `${targetRelOwner?.name || 'Yabancı Devlet'} ile savaşta değilsiniz! ${validIds.length} orduluk toplu harekat için Savaş İlanını onaylayın.`,
     };
   }
 

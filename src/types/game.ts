@@ -1102,6 +1102,7 @@ export interface WorldNewsEvent {
   title: string;
   description: string;
   type: 'WAR' | 'PEACE' | 'COALITION' | 'ECONOMY' | 'REFORM';
+  artworkSrc?: string;
   diplomaticIncident?: DiplomaticIncident;
   buildingCompletion?: { territoryId: string; building: BuildingType; level: number; nationId: string; facilityLabel: string };
 }
