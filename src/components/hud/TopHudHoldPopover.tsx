@@ -112,8 +112,14 @@ export const TopHudHoldPopover: React.FC<TopHudHoldPopoverProps> = ({
               +{monthlyManpowerTotal.toLocaleString(intlLocale)} / ay
             </span>
           </div>
+          <div className="flex items-center justify-between font-mono-num text-[11px]">
+            <span className="text-[#a8997f]">Yaklaşık günlük birikim:</span>
+            <span className="text-[#dfd2bc]">
+              +{Math.round(monthlyManpowerTotal / 30).toLocaleString(intlLocale)} / gün
+            </span>
+          </div>
           <p className="text-[11px] text-[#b9aa90] leading-snug pt-0.5 border-t border-[#2e251b]">
-            Yeni ordu ve uygun birliklerin toparlanması için kullanılır. Aylık artış tahminidir; havuz tavanını aşamaz. Dokunarak şehirlere yatırım yapabilirsiniz.
+            Bu değer aylık toplam tahmindir; takvim ilerledikçe yaklaşık günlük paylar halinde havuza eklenir ve havuz tavanını aşamaz. Dokunarak şehirlere yatırım yapabilirsiniz.
           </p>
         </div>
       )}

@@ -139,7 +139,9 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
     unspentTechPoints > 0 ? ` · +${unspentTechPoints} Teknoloji Avantaj Puanı Hazır!` : ''
   }`;
   const populationTitle = `Toplam Halk: ${Math.round(playerEconomy.totalPopulation).toLocaleString(intlLocale)} Bin (${playerEconomy.territoryCount} şehir)`;
-  const manpowerTitle = `İnsan Gücü: ${Math.round(playerNation.manpower).toLocaleString(intlLocale)}${typeof playerManpowerCap === 'number' ? ` / ${playerManpowerCap.toLocaleString(intlLocale)}` : ''} (+${monthlyManpowerTotal.toLocaleString(intlLocale)}/ay)`;
+  const manpowerTitle = `İnsan Gücü: ${Math.round(playerNation.manpower).toLocaleString(intlLocale)}${typeof playerManpowerCap === 'number' ? ` / ${playerManpowerCap.toLocaleString(intlLocale)}` : ''} (+${monthlyManpowerTotal.toLocaleString(intlLocale)}/ay; yaklaşık +${Math.round(monthlyManpowerTotal / 30).toLocaleString(intlLocale)}/gün)`;
+  const legacyTitle = `Miras: ${Math.floor(playerNation.legacyPoints ?? 0).toLocaleString(intlLocale)} · ${legacyMonthlyLabel}; takvim ilerledikçe günlük birikir`;
+  const treasuryTitle = `Hazine: ${playerNation.treasury.toLocaleString(intlLocale)} Altın · Net ${dailyGoldSigned}/ay · yaklaşık ${Math.round(playerEconomy.netDailyGold).toLocaleString(intlLocale)}/gün`;
 
   return (
     <>
@@ -161,7 +163,7 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
             }
             onSetActiveTab(activeTab === 'ECONOMY' ? 'NONE' : 'ECONOMY');
           }}
-          title={`Hazine: ${playerNation.treasury.toLocaleString()} Altın (${dailyGoldSigned}/ay)`}
+          title={treasuryTitle}
           className={`modern-hud-metric group px-2 py-1 sm:px-2.5 sm:py-1.5 flex items-center gap-1.5 sm:gap-2 text-left transition-colors cursor-pointer ${
             activeTab === 'ECONOMY' ? metricActiveCls : metricHoverCls
           }`}
@@ -269,7 +271,7 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
         <button
           type="button"
           data-testid="hud-legacy-btn"
-          aria-label={`Miras ${Math.floor(playerNation.legacyPoints ?? 0)}, ${legacyMonthlyLabel}`}
+          aria-label={legacyTitle}
           onClick={() => {
             sound.playClick();
             if (isSpectatorMode && onInspectNation) {
@@ -279,7 +281,7 @@ export const ModernTopHudMetricsDock: React.FC<ModernTopHudMetricsDockProps> = (
             if (onOpenLegacyModal) onOpenLegacyModal();
             else onSetActiveTab(activeTab === 'GOVERNMENT' ? 'NONE' : 'GOVERNMENT');
           }}
-          title="Ulusal Miras & Avantajlar"
+          title={legacyTitle}
           className={`modern-hud-metric group px-2 py-1 sm:px-2.5 sm:py-1.5 flex items-center gap-1.5 sm:gap-2 text-left border-t transition-colors cursor-pointer ${topBorderCellCls} ${metricHoverCls}`}
         >
           <HudMetricIcon

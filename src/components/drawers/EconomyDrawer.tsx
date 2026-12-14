@@ -217,7 +217,7 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = (props) => {
             </strong>
           </span>
           <span>
-            Net{" "}
+            Günlük tahsilat{" "}
             <strong
               className={
                 playerEconomy.netDailyGold >= 0
@@ -229,6 +229,19 @@ export const EconomyDrawer: React.FC<CommandDrawersProps> = (props) => {
                 ? `+${playerEconomy.netDailyGold}`
                 : playerEconomy.netDailyGold}{" "}
               A/g
+            </strong>
+          </span>
+          <span>
+            Aylık net{" "}
+            <strong
+              className={
+                playerEconomy.netDailyGold >= 0
+                  ? "text-emerald-400"
+                  : "text-rose-400"
+              }
+            >
+              {playerEconomy.netDailyGold >= 0 ? "+" : ""}
+              {Math.round(playerEconomy.netDailyGold * 30).toLocaleString("tr-TR")} A/ay
             </strong>
           </span>
         </div>
