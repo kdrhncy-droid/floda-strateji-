@@ -237,7 +237,7 @@ export const LoadingSplashScreen: React.FC<LoadingSplashScreenProps> = ({
       doneSet.add('FLAGS_ATLAS');
       markProgress('MEDIA_AUDIO', 0.12);
 
-      // 3. Decode Title Menu art, historical oil paintings, all tech/building artworks, and lazy JS modal chunks
+      // 3. Decode title/menu art, historical oil paintings, building artworks, and true lazy UI chunks
       const targetMenuArt =
         typeof window !== 'undefined' && window.innerHeight > window.innerWidth
           ? menuPortraitArt

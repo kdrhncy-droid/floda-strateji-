@@ -33,4 +33,14 @@ Bir asset silinmeden önce şu kontroller uygulanır:
 - `src/data/json/refinedWorldGeometry.json`: sıkıştırma/lazy loading değerlendirmesi.
 - Büyük runtime görselleri: WebP/AVIF dönüşümünün kalite ve mobil performans karşılaştırması.
 
+## Bundle optimizasyonu sonucu
+
+2026-12-14 tarihinde başlangıç ekranındaki `prefetchUiChunks()` listesi yeniden denetlendi. `GameModalsLayer` tarafından zaten statik olarak kullanılan sekiz modalın ayrıca `import()` ile prefetch edilmesi kaldırıldı; gerçekten lazy kalan modal ve drawer chunk’ları korunarak ilk açılışta gereksiz ağ/parse işi azaltıldı.
+
+- Commit: `89a609a47098df3b41865c98c0df3086238de333`
+- Üretim build: başarılı (`npm run build`)
+- Ineffective dynamic import uyarısı: `0`
+- Kalan genel uyarı: bazı ana chunk’lar 500 KB üzerinde; bu, sonraki kontrollü code-splitting adımıdır.
+- Hedefli boot bütünlük testi: `14/14` geçti.
+
 Ham üretim görselleri gelecekte gerekiyorsa Git deposunda runtime klasöründe tutulmamalı; ayrı arşiv, Git LFS veya harici asset depolama kullanılmalıdır.
