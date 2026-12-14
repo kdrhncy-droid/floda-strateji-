@@ -1734,8 +1734,7 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
                     >
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-[#fbf4e4] truncate">
-                          Başkent: {cleanProvinceName(capitalTerritory.name)} (Sv.
-                          {techMetrics.capitalLevel})
+                          Başkent: {cleanProvinceName(capitalTerritory.name)}
                         </div>
                         <div className="text-[10.5px] text-[#c89d54] truncate">
                           Haritada başkente odaklan ve imar durumunu aç
