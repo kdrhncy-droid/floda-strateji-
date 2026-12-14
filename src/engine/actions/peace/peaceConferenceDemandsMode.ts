@@ -28,11 +28,18 @@ import {
   settleRemainingWarOccupationsAndSieges,
 } from '../peaceSettlementHelpers';
 import {
-  calculateProvincePeaceScoreCost,
   HYBRID_PEACE_FULL_ANNEX_MAX_PROVINCES,
   PEACE_ARMY_CAP_COST,
   PEACE_TERRITORY_DEMAND_MIN_SCORE,
 } from '../peaceBudgetCalculator';
+import {
+  computeCoalitionDemandCost,
+  describeTerritoryClause,
+  computeVassalPeaceCost,
+  resolveCoalitionDemandedIds,
+  resolveEffectiveDemandCost,
+  splitCoalitionDemands,
+} from './coalitionPeaceTargets';
 import type { PeaceConferenceContext } from './peaceConferenceSimpleModes';
 
 export function resolvePeaceDemandsMode(
@@ -74,6 +81,8 @@ export function resolvePeaceDemandsMode(
   const {
     warBalanceScore,
     claimableEnemyProvinces,
+    primaryClaimableProvinces,
+    allyClaimableProvinces,
     availableBudget,
     maxBudgetCapacity,
     sovereignEnemyProvinceCount,
@@ -101,9 +110,12 @@ export function resolvePeaceDemandsMode(
     claimableMap.set(t.id, t);
   }
 
-  const demandedIds = request.fullAnnexation
-    ? claimableEnemyProvinces.map((t) => t.id)
-    : (request.demandedTerritoryIds || []).filter((id) => claimableMap.has(id));
+  const demandedIds = resolveCoalitionDemandedIds({
+    fullAnnexation: request.fullAnnexation,
+    demandedTerritoryIds: request.demandedTerritoryIds,
+    claimableMap,
+    primaryClaimableProvinces,
+  });
 
   if (
     (demandedIds.length > 0 || Boolean(request.fullAnnexation)) &&
@@ -115,16 +127,16 @@ export function resolvePeaceDemandsMode(
     };
   }
 
-  const isFullAnnex =
-    claimableEnemyProvinces.length > 0 &&
-    demandedIds.length === claimableEnemyProvinces.length;
-  // True whole-nation annexation (every homeland province of the primary enemy), not just
-  // "everything the junior partner personally occupied".
-  const annexesWholeEnemyNation =
-    isFullAnnex && demandedIds.length >= sovereignEnemyProvinceCount;
+  // Fragment: full annexation is decided ONLY by primary-enemy provinces.
+  const { demandedPrimaryIds, demandedAllyIds, isFullAnnex, annexesWholeEnemyNation } =
+    splitCoalitionDemands({
+      demandedIds,
+      primaryClaimableProvinces,
+      allyClaimableProvinces,
+      sovereignEnemyProvinceCount,
+    });
 
-  // Hibrit Barış: huge (>32 province) empires can NEVER be swallowed in a single war - their
-  // provinces are annexed in budget-sized chunks (2-3 wars) instead of ~10 nibbled wars.
+  // Hibrit Barış: >32-province empires are annexed in budget-sized chunks, never in one war.
   if (
     annexesWholeEnemyNation &&
     sovereignEnemyProvinceCount > HYBRID_PEACE_FULL_ANNEX_MAX_PROVINCES
@@ -142,39 +154,29 @@ export function resolvePeaceDemandsMode(
         (t.isOccupied && (t.occupiedFromId ?? t.coreOwnerId) === playerNationId))
   ).length;
 
-  let territoryPointCost = 0;
-  for (const id of demandedIds) {
-    const terr = claimableMap.get(id)!;
-    const isOccupiedByUs =
-      playerSideIds.includes(terr.ownerId) && Boolean(terr.isOccupied);
-    territoryPointCost += calculateProvincePeaceScoreCost(
-      terr,
+  const { total: territoryPointCost, allyTotal: allyTerritoryPointCost } =
+    computeCoalitionDemandCost({
+      demandedIds,
+      claimableMap,
+      primaryClaimableProvinces,
+      allyClaimableProvinces,
+      nations,
       enemy,
-      isOccupiedByUs,
-      {
-        victorNation: nations[playerNationId],
-        victorProvinceCount,
-        defeatedProvinceCount: claimableEnemyProvinces.length,
-      }
-    );
-  }
+      playerNationId,
+      playerSideIds,
+      victorProvinceCount,
+    });
 
+  // Remaining PRIMARY-enemy provinces only; coalition spoils do not affect vassalization.
   const remainingEnemyCount = Math.max(
     0,
-    claimableEnemyProvinces.length - demandedIds.length
+    primaryClaimableProvinces.length - demandedPrimaryIds.length
   );
   const wantVassal =
     Boolean(request.demandVassal || request.vassalizeEnemy) && !isFullAnnex;
-  const vassalCost =
-    wantVassal && remainingEnemyCount > 0
-      ? remainingEnemyCount <= 3
-        ? 35
-        : remainingEnemyCount <= 7
-        ? 50
-        : remainingEnemyCount <= 11
-        ? 78
-        : 115
-      : 0;
+  const vassalCost = wantVassal
+    ? computeVassalPeaceCost(remainingEnemyCount)
+    : 0;
   const tributeCost = request.demandTribute ? 20 : 0;
   const reparationsCost = request.demandReparations ? 15 : 0;
   const wantArmyCap = Boolean(request.demandArmyCap) && !isFullAnnex;
@@ -201,10 +203,19 @@ export function resolvePeaceDemandsMode(
     !request.demandReparations &&
     !wantArmyCap;
 
-  if (!unconditionalFullAnnex && totalCost > availableBudget) {
+  // At unconditional surrender the PRIMARY annexation bypasses the budget wall; stacked
+  // extras (ally spoils, vassal, tribute, reparations, army cap) are still budget-checked.
+  const effectiveTotalCost = resolveEffectiveDemandCost({
+    unconditionalFullAnnex,
+    totalCost,
+    allyTerritoryPointCost,
+    extraCost: vassalCost + tributeCost + reparationsCost + armyCapCost,
+  });
+
+  if (effectiveTotalCost > availableBudget) {
     return {
       soundCue: 'click',
-      toast: `Barış Puanı Bütçesi Aşıldı! Seçilen talepler ${totalCost} Puan tutuyor ancak mevcut bütçeniz ${availableBudget} Puan (Kapasite: ${maxBudgetCapacity}).`,
+      toast: `Barış Puanı Bütçesi Aşıldı! Seçilen talepler ${effectiveTotalCost} Puan tutuyor ancak mevcut bütçeniz ${availableBudget} Puan (Kapasite: ${maxBudgetCapacity}).`,
     };
   }
 
@@ -368,15 +379,16 @@ export function resolvePeaceDemandsMode(
   const clauseLabels: string[] = [];
 
   if (demandedIds.length > 0) {
-    if (fullAnnexationAchieved) {
-      clauseLabels.push(`Komple İlhak (${demandedIds.length} Şehir)`);
-    } else if (allyGrantedCount > 0) {
-      clauseLabels.push(
-        `${playerDemandedIds.length} Şehir Sana · ${allyGrantedCount} Şehir Müttefike`
-      );
-    } else {
-      clauseLabels.push(`${demandedIds.length} Şehir İlhakı`);
-    }
+    clauseLabels.push(
+      describeTerritoryClause({
+        fullAnnexationAchieved,
+        demandedCount: demandedIds.length,
+        demandedPrimaryCount: demandedPrimaryIds.length,
+        demandedAllyCount: demandedAllyIds.length,
+        allyGrantedCount,
+        playerDemandedCount: playerDemandedIds.length,
+      })
+    );
   }
   if (coalitionBorderRestoredCount > 0) {
     clauseLabels.push(`Eski Sınırlarına Döndürüldü (${coalitionBorderRestoredCount} Eyalet Kurtarıldı)`);

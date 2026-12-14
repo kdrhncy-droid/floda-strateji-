@@ -242,6 +242,7 @@ function GameAppInner({ portraitBlocked }: { portraitBlocked: boolean }) {
     nations: state.nations,
     territories: state.territories,
     gameMode: state.gameMode,
+    allowEnemyAllianceLand: state.settings.allowEnemyAllianceLand ?? true,
     showToast: actions.showToast,
   });
 

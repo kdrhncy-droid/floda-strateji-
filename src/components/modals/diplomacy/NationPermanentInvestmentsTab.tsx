@@ -34,6 +34,7 @@ interface NationPermanentInvestmentsTabProps {
   monthlyLegacyGain: number;
   crimeGoldLoss?: number;
   capitalName?: string;
+  /** @deprecated Investment title no longer shows the research-era capital level. */
   capitalLevel?: number;
   /** Single-column Council drawer mode vs multi-column wide mode */
   compactLayout?: boolean;
@@ -77,7 +78,6 @@ export const NationPermanentInvestmentsTab: React.FC<
   monthlyLegacyGain,
   crimeGoldLoss,
   capitalName,
-  capitalLevel,
   compactLayout = false,
   readOnly = false,
   onUpgradeNationalTaxInfrastructure,
@@ -103,9 +103,12 @@ export const NationPermanentInvestmentsTab: React.FC<
   const logisticsCost = computeLogisticsInvestmentCost(nation);
   const constructionCost = computeConstructionOfficeInvestmentCost(nation);
 
+  // Capital investment tier is already shown on the card badge (`tier/maxTier`) and the
+  // upgrade button; repeating the unrelated research-era capital level as "(Sv.X)" in the
+  // title read as a wrong investment level, so the title only names the capital.
   const displayCapitalTitle =
     capitalName && capitalName !== '—'
-      ? `Başkent · ${capitalName}${typeof capitalLevel === 'number' ? ` (Sv.${capitalLevel})` : ''}`
+      ? `Başkent · ${capitalName}`
       : 'Başkent Gelişimi';
 
   const rows: InvestmentRowConfig[] = [

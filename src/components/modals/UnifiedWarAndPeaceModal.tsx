@@ -89,8 +89,11 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
     signedWarScore,
     warBalanceScore,
     occupiedEnemyProvinces,
+    occupiedPrimaryEnemyProvinces,
     playerOccupiedEnemyProvinces,
     claimableEnemyProvinces,
+    primaryClaimableProvinces,
+    allyClaimableProvinces,
     availableBudget,
     maxBudgetCapacity,
     canFullAnnexUnconditionally,
@@ -349,6 +352,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
 
   // Enrich claimable enemy provinces with border distance, occupier, dev score & peace point cost
   const provinceEntries = useMemo(() => {
+    const allySpoilIdSet = new Set(allyClaimableProvinces.map((t) => t.id));
     return claimableEnemyProvinces
       .map((terr) => {
         const isOccupiedByUs =
@@ -356,15 +360,23 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
         const isOccupiedByPlayer =
           terr.ownerId === playerNationId && Boolean(terr.isOccupied);
         const isOccupiedByAlly = isOccupiedByUs && !isOccupiedByPlayer;
-        const dev = calculateProvinceDevelopment(terr, enemyNation);
+        const isAllySpoil = allySpoilIdSet.has(terr.id);
+        // Coalition-alliance spoils are priced against their own nation so both the
+        // development baseline and the point cost match the engine's calculation.
+        const provinceOwner = isAllySpoil
+          ? nations[terr.occupiedFromId ?? terr.coreOwnerId ?? terr.ownerId] || enemyNation
+          : enemyNation;
+        const dev = calculateProvinceDevelopment(terr, provinceOwner);
         const pointCost = calculateProvincePeaceScoreCost(
           terr,
-          enemyNation,
+          provinceOwner,
           isOccupiedByUs,
           {
             victorNation: playerNation,
             victorProvinceCount,
-            defeatedProvinceCount: claimableEnemyProvinces.length,
+            defeatedProvinceCount: isAllySpoil
+              ? allyClaimableProvinces.length
+              : primaryClaimableProvinces.length,
           }
         );
         const prox = borderProximities.get(terr.id) ?? {
@@ -376,6 +388,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
           isOccupiedByUs,
           isOccupiedByPlayer,
           isOccupiedByAlly,
+          isAllySpoil,
           devScore: dev.developmentScore,
           pointCost,
           hopDist: prox.hopDist,
@@ -394,6 +407,8 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
       });
   }, [
     claimableEnemyProvinces,
+    allyClaimableProvinces,
+    nations,
     playerSideIds,
     playerNationId,
     enemyNation,
@@ -468,13 +483,36 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
     allyWarLeaderId,
   ]);
 
+  // Primary-enemy vs coalition-spoils split: annexing the PRIMARY war opponent is judged
+  // only against its own provinces; occupied coalition-alliance land is optional extra loot
+  // paid out of the same peace-point budget.
+  const primaryClaimableIdSet = useMemo(
+    () => new Set(primaryClaimableProvinces.map((t) => t.id)),
+    [primaryClaimableProvinces]
+  );
+  const primaryProvinceEntries = useMemo(
+    () => provinceEntries.filter((p) => primaryClaimableIdSet.has(p.territory.id)),
+    [provinceEntries, primaryClaimableIdSet]
+  );
+  const allySpoilEntries = useMemo(
+    () => provinceEntries.filter((p) => !primaryClaimableIdSet.has(p.territory.id)),
+    [provinceEntries, primaryClaimableIdSet]
+  );
+  const validPrimarySelectedIds = useMemo(
+    () => validSelectedIds.filter((id) => primaryClaimableIdSet.has(id)),
+    [validSelectedIds, primaryClaimableIdSet]
+  );
   const isFullAnnexSelected =
-    provinceEntries.length > 0 &&
-    validSelectedIds.length === provinceEntries.length;
+    primaryProvinceEntries.length > 0 &&
+    validPrimarySelectedIds.length === primaryProvinceEntries.length;
 
   const fullEnemyCost = useMemo(
-    () => provinceEntries.reduce((s, item) => s + item.pointCost, 0),
-    [provinceEntries]
+    () => primaryProvinceEntries.reduce((s, item) => s + item.pointCost, 0),
+    [primaryProvinceEntries]
+  );
+  const allySpoilTotalCost = useMemo(
+    () => allySpoilEntries.reduce((s, item) => s + item.pointCost, 0),
+    [allySpoilEntries]
   );
 
   const rawTerritoryCost = useMemo(() => {
@@ -488,9 +526,21 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
     return sum;
   }, [validSelectedIds, provinceEntries]);
 
+  const primarySelectedCost = useMemo(() => {
+    const selSet = new Set(validPrimarySelectedIds);
+    let sum = 0;
+    for (const item of primaryProvinceEntries) {
+      if (selSet.has(item.territory.id)) {
+        sum += item.pointCost;
+      }
+    }
+    return sum;
+  }, [validPrimarySelectedIds, primaryProvinceEntries]);
+  const allySelectedCost = Math.max(0, rawTerritoryCost - primarySelectedCost);
+
   const remainingProvincesCount = Math.max(
     0,
-    provinceEntries.length - validSelectedIds.length
+    primaryProvinceEntries.length - validPrimarySelectedIds.length
   );
   const vassalCost =
     demandVassal && remainingProvincesCount > 0
@@ -509,8 +559,9 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
   const totalSpentPoints =
     rawTerritoryCost + vassalCost + tributeCost + reparationsCost + armyCapCost;
 
-  // Hibrit Barış "Komple İlhak Et": %100 işgal + <=32 il -> tam ilhak bütçe duvarını aşmaz (tek tık).
-  // Yalnızca SAF tam ilhak için geçerli; vassal/haraç/tazminat eklenirse normal bütçe uygulanır.
+  // Hibrit Barış "Komple İlhak Et": %100 işgal + <=32 il -> ASIL düşmanın tam ilhakı bütçe
+  // duvarını aşmaz (tek tık). Müttefik toprakları ekstra ganimet olduğundan ekstra seçilirse
+  // onlar yine bütçeye tabidir; vassal/haraç/tazminat eklenirse normal bütçe uygulanır.
   const unconditionalFullAnnexSelected =
     canFullAnnexUnconditionally &&
     isFullAnnexSelected &&
@@ -519,7 +570,9 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
     !demandReparations &&
     !demandArmyCap;
   const isOverBudget =
-    !unconditionalFullAnnexSelected && totalSpentPoints > availableBudget;
+    unconditionalFullAnnexSelected
+      ? allySelectedCost > availableBudget
+      : totalSpentPoints > availableBudget;
   const hasTerritoryDemand = validSelectedIds.length > 0;
   const hasAnyDemand =
     hasTerritoryDemand ||
@@ -575,8 +628,12 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
     );
   };
 
+  // "Öner" / "Maksimum Seç" strategies focus on the PRIMARY war opponent first; coalition
+  // alliance spoils are extra loot chosen deliberately by the player.
   const automaticCandidates = budgetInfo.capitalMainlandControlled && warBalanceScore < PEACE_TERRITORY_DEMAND_MIN_SCORE
-    ? claimableEnemyProvinces.filter((t) => budgetInfo.enemyMainlandTerritoryIds.includes(t.id))
+    ? primaryClaimableProvinces.filter((t) => budgetInfo.enemyMainlandTerritoryIds.includes(t.id))
+    : primaryClaimableProvinces.length > 0
+    ? primaryClaimableProvinces
     : claimableEnemyProvinces;
 
   const handleSuggestNearest = () => {
@@ -630,8 +687,15 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
       return;
     }
     sound.playClick();
-    if (canFullAnnexUnconditionally || (automaticCandidates.length === claimableEnemyProvinces.length && fullEnemyCost <= availableBudget)) {
-      setSelectedTerritoryIds(provinceEntries.map((p) => p.territory.id));
+    // "Komple İlhak Et" / "Tam İlhak" annexes the PRIMARY war opponent completely.
+    // Coalition-alliance spoils are extra loot and are never selected implicitly.
+    const canTakeWholePrimary =
+      canFullAnnexUnconditionally ||
+      (primaryProvinceEntries.length > 0 &&
+        primaryProvinceEntries.length === primaryClaimableProvinces.length &&
+        fullEnemyCost <= availableBudget);
+    if (canTakeWholePrimary) {
+      setSelectedTerritoryIds(primaryProvinceEntries.map((p) => p.territory.id));
       setDemandVassal(false);
     } else {
       setSelectedTerritoryIds(
@@ -680,7 +744,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
       projectedAE={peaceAE.projectedTotal} triggersCoalition={peaceAE.triggersCoalition} remainingProvincesCount={remainingProvincesCount} canFullAnnexUnconditionally={canFullAnnexUnconditionally}
       unconditionalFullAnnexSelected={unconditionalFullAnnexSelected} isPlayerWarLeader={isPlayerWarLeader} hasAnyDemand={hasAnyDemand} hasTerritoryDemand={hasTerritoryDemand}
       demandVassal={demandVassal} demandTribute={demandTribute} demandReparations={demandReparations} demandArmyCap={demandArmyCap}
-      occupiedCount={occupiedEnemyProvinces.length} claimableCount={claimableEnemyProvinces.length} onSelectWar={onSelectWar}
+      occupiedCount={occupiedPrimaryEnemyProvinces.length} claimableCount={primaryClaimableProvinces.length} onSelectWar={onSelectWar}
       onToggleProvince={toggleProvinceDemand} onSuggestProvinces={handleSuggestNearest} onSelectOccupied={selectPlayerOccupied}
       onClearProvinces={() => setSelectedTerritoryIds([])} onToggleFullAnnex={selectFullAnnexation}
       onToggleVassal={() => setDemandVassal((v) => !v)} onToggleTribute={() => setDemandTribute((v) => !v)}
@@ -795,7 +859,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
               }`}
             >
               Toprak Skoru: {displayScore > 0 ? `+${displayScore}%` : `${displayScore}%`} · İşgal:{" "}
-              {occupiedEnemyProvinces.length}/{claimableEnemyProvinces.length} Şehir
+              {occupiedPrimaryEnemyProvinces.length}/{primaryClaimableProvinces.length} Şehir
               <span data-testid="peace-territory-score-requirement"> (Toprak Şartı: %{PEACE_TERRITORY_DEMAND_MIN_SCORE}+)</span>
             </span>
             <span className="font-bold text-rose-300 inline-flex items-center gap-1.5 shrink-0">
@@ -1160,6 +1224,9 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                   <AoH3GlyphSvg name="pin" className="w-3.5 h-3.5 text-[#e0b86e]" />
                   <span>
                     Toprak Seçimi ({validSelectedIds.length}/{provinceEntries.length} Seçili · {rawTerritoryCost}P
+                    {allyClaimableProvinces.length > 0
+                      ? ` · Asıl Düşman: ${primaryProvinceEntries.length} il · Müttefik Ganimeti: ${allySpoilEntries.length} il (${allySpoilTotalCost}P)`
+                      : ""}
                     {warAllies.length > 0 && validSelectedIds.length > 0
                       ? ` · Sana: ${playerAssignedIds.length} · Müttefike: ${allyAssignedCount}`
                       : ""}
@@ -1206,7 +1273,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                     <AoH3GlyphSvg name="flag" className="w-3 h-3" />
                     <span>
                       {canFullAnnexUnconditionally
-                        ? `Komple İlhak Et (${provinceEntries.length} il · Tek Tık)`
+                        ? `Komple İlhak Et (${primaryProvinceEntries.length} il · Tek Tık)`
                         : fullEnemyCost <= availableBudget
                         ? `Tam İlhak (${fullEnemyCost}P)`
                         : `Maksimum Seç (${fullEnemyCost}P)`}
@@ -1248,6 +1315,7 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                     territory,
                     isOccupiedByPlayer,
                     isOccupiedByAlly,
+                    isAllySpoil,
                     devScore,
                     pointCost,
                     hopDist,
@@ -1323,6 +1391,15 @@ export const UnifiedWarAndPeaceModal: React.FC<UnifiedWarAndPeaceModalProps> = (
                               {isOccupiedByAlly && (
                                 <span className="text-sky-300 font-semibold truncate max-w-[90px]">
                                   · {occAllyName}
+                                </span>
+                              )}
+                              {isAllySpoil && (
+                                <span
+                                  data-testid={`peace-ally-spoil-${territory.id}`}
+                                  className="text-sky-300/90 font-semibold"
+                                  title="Asıl düşmanın müttefikine ait, işgal ettiğin toprak (ekstra ganimet)"
+                                >
+                                  · Müttefik Ganimeti
                                 </span>
                               )}
                             </div>
