@@ -111,6 +111,10 @@ export function resolveCrisisDomain(params: {
           p.aggressiveExpansion + adjustAggressiveExpansionGain(p, eff.aeDelta || 0)
         )
       ),
+      activeEpidemic:
+        eff.epidemicPolicy && p.activeEpidemic
+          ? { ...p.activeEpidemic, policy: eff.epidemicPolicy }
+          : p.activeEpidemic,
     },
   };
 

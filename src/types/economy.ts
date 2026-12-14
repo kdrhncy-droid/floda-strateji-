@@ -20,6 +20,21 @@ export interface NationLoan {
   missedDays: number;
 }
 
+export type EpidemicPolicy = 'QUARANTINE' | 'OPEN_TRADE';
+
+export interface ActiveEpidemic {
+  id: string;
+  name: string;
+  pathogen: string;
+  startedTick: number;
+  endsTick: number;
+  severity: 1 | 2 | 3;
+  baseMortalityRate: number;
+  productionPenaltyPct: number;
+  manpowerPenaltyPct: number;
+  policy?: EpidemicPolicy;
+}
+
 /** v1.8.0 — Vasal özerklik kademesi */
 export type VassalAutonomyLevel = 'AUTONOMOUS' | 'STANDARD' | 'STRICT';
 
@@ -39,6 +54,8 @@ export type StraitNationAccessRule = 'ALLOW' | 'DENY';
  * - Boğaz geçiş kontrolü (Açık / Yüksek Gümrük / Kapalı Kilit + ülke bazlı geçiş izinleri)
  */
 export interface NationStrategyFields {
+  /** Aktif tarihsel salgın; eski kayıtlarla uyum için opsiyoneldir. */
+  activeEpidemic?: ActiveEpidemic | null;
   /** Günlük AI hazine gelirinin küsuratı; aylık toplamı kaybetmeden günlere yayar. */
   treasuryIncomeRemainder?: number;
   /** Başkentin son taşındığı oyun günü (bekleme süresi ve 90 günlük geçiş için) */

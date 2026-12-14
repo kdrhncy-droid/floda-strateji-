@@ -1,4 +1,4 @@
-import type { NationLoan, NationStrategyFields } from './economy';
+import type { EpidemicPolicy, NationLoan, NationStrategyFields } from './economy';
 import type { UnitComposition, UnitType } from './navalAndAidTypes';
 export * from './navalAndAidTypes';
 export type GameScreenState = 'TITLE_MENU' | 'PLAYING' | 'VICTORY_SUMMARY';
@@ -1114,6 +1114,7 @@ export interface CrisisOptionEffect {
   researchDelta?: number;
   aeDelta?: number;
   garrisonBonus?: number;
+  epidemicPolicy?: EpidemicPolicy;
 }
 
 export interface CrisisEventOption {

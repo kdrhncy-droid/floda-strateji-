@@ -2,7 +2,7 @@ import { repairOrphanedOccupations } from '../core/orphanedOccupation';
 import { restoreOccupiedTerritoryToOwner } from '../actions/peaceSettlementHelpers';
 import { createNavalExpeditionSupplyChecker } from './navalExpeditionSupply';
 import type { ActiveWar } from '../../types/game';
-import { evaluateWorldCoalitionAt100AE, isAtWar } from '../simulationEngine';
+import { evaluateWorldCoalitionAt100AE, formatGameDate, isAtWar } from '../simulationEngine';
 import { buildEnemyPeaceDictateOffer } from '../ai/aiPeaceSettlements';
 import { evacuateInvalidStationedArmies } from '../core/stationedArmyHelpers';
 import { getGameSeason } from '../seasonSupplyAndAiProfile';
@@ -17,6 +17,13 @@ import {
 } from '../annualNewspaperEngine';
 import { getRealisticGeopoliticsModifiers } from '../realisticGeopolitics';
 import { pickEligibleCrisisEvent, TickContext } from './tickContext';
+import {
+  applyEpidemicMonthlyImpact,
+  buildEpidemicCrisis,
+  chooseAiEpidemicPolicy,
+  createActiveEpidemic,
+  selectHistoricalEpidemic,
+} from '../epidemicEngine';
 
 /**
  * End-of-day world integrity & narrative events phase:
@@ -303,6 +310,57 @@ export function runDailyWarsSupplyAndEventsPhase(ctx: TickContext): void {
 
   // Monthly Dynamic Ruler Mortality & Election Succession Check (Every 30 days — zero FPS overhead)
   if (nextTick > 0 && nextTick % 30 === 0) {
+    const epidemicImpact = applyEpidemicMonthlyImpact({
+      nations: ctx.nextNations,
+      territories: ctx.nextTerritories,
+      tick: nextTick,
+      dateStr: formatGameDate(nextTick, gameMode),
+    });
+    if (epidemicImpact.nations !== ctx.nextNations) {
+      ctx.nextNations = epidemicImpact.nations;
+      ctx.nationsCloned = true;
+    }
+    if (epidemicImpact.territories !== ctx.nextTerritories) {
+      ctx.nextTerritories = epidemicImpact.territories;
+      ctx.territoriesCloned = true;
+    }
+    for (const event of epidemicImpact.newsEvents) {
+      ctx.appendNews(event.title, event.description, event.type);
+    }
+
+    // Five-year cadence: a deterministic historical pathogen enters the world;
+    // AI chooses immediately, while the player receives the two-option bulletin.
+    const hasActiveEpidemic = Object.values(ctx.nextNations).some((nation) => nation.activeEpidemic);
+    const epidemicEnabledScenario = gameMode === 'WW2_1934' || gameMode === 'STANDARD_2026';
+    if (epidemicEnabledScenario && nextTick % 1800 === 0 && !hasActiveEpidemic) {
+      const template = selectHistoricalEpidemic(gameMode, nextTick, input.worldSeed ?? 1440);
+      const epidemic = createActiveEpidemic(template, nextTick);
+      const epidemicNations = { ...ctx.nextNations };
+      for (const nation of Object.values(ctx.nextNations)) {
+        if (nation.isEliminated) continue;
+        epidemicNations[nation.id] = {
+          ...nation,
+          activeEpidemic: {
+            ...epidemic,
+            policy: nation.id === playerNationId ? undefined : chooseAiEpidemicPolicy(nation),
+          },
+        };
+      }
+      ctx.nextNations = epidemicNations;
+      ctx.nationsCloned = true;
+      ctx.appendNews(
+        `Dünya Sağlık Bülteni: ${epidemic.name}`,
+        `${epidemic.pathogen} kaynaklı salgın ülkeler arasında yayılmaya başladı. Hastane yatırımları ve sağlık politikaları ölüm oranını azaltır.`,
+        'REFORM'
+      );
+      const playerEpidemic = ctx.nextNations[playerNationId]?.activeEpidemic;
+      if (playerEpidemic) {
+        ctx.triggeredCrisis = buildEpidemicCrisis(playerEpidemic, template);
+        ctx.shouldPause = true;
+        ctx.sounds.push('WAR_DRUM');
+      }
+    }
+
     const currentSeason = getGameSeason(nextTick);
     const succRes = evaluateMonthlyDynastySuccession({
       nextTick,
