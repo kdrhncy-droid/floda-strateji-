@@ -96,17 +96,9 @@ function prefetchUiChunks(): Promise<void> {
   const imports: Promise<unknown>[] = [
     prefetchAllCommandDrawers(),
     import('./AoH3BattleOverviewModal').catch(() => undefined),
-    import('./modals/AoH3CouncilModal').catch(() => undefined),
-    import('./modals/FullScreenTechTreeModal').catch(() => undefined),
-    import('./modals/NationalFocusTreeModal').catch(() => undefined),
-    import('./modals/LegacyFullscreenModal').catch(() => undefined),
-    import('./modals/NationDiplomacyModal').catch(() => undefined),
-    import('./modals/UnifiedWarAndPeaceModal').catch(() => undefined),
-    import('./modals/WorldRankingsModal').catch(() => undefined),
     import('./modals/CampaignOutcomeModal').catch(() => undefined),
     import('./modals/SuccessionModal').catch(() => undefined),
     import('./modals/TimelapseArchiveModal').catch(() => undefined),
-    import('./SystemAndSaveModal').catch(() => undefined),
   ];
   return Promise.all(imports).then(() => undefined);
 }
