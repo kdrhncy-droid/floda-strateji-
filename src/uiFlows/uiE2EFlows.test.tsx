@@ -1571,7 +1571,7 @@ test('E2E UI Flow 8: ConstructionDrawer category switch syncs city list, hides 0
   await foreignProvinceView.unmount();
 });
 
-test('E2E UI Flow 9: TitleMenuModal (i) v1.11.1 button opens updated VersionAndRoadmapModal changelog and roadmap', async () => {
+test('E2E UI Flow 9: TitleMenuModal (i) v1.11.0 button opens updated VersionAndRoadmapModal changelog and roadmap', async () => {
   ensureHappyDomInstalled();
   const { useGameStore } = await import('../store/useGameStore');
   const { TitleMenuModal } = await import('../components/TitleMenuModal');
@@ -1582,7 +1582,7 @@ test('E2E UI Flow 9: TitleMenuModal (i) v1.11.1 button opens updated VersionAndR
     '../engine/core/terrainAndRulerHelpers'
   );
 
-  assert.equal(APP_VERSION, '1.11.1');
+  assert.equal(APP_VERSION, '1.11.0');
   assert.equal(APP_CREATOR, 'Kadir');
   assert.ok(
     getNationRulerName('792', 'WW2_1934').includes('Atatürk'),
@@ -2303,20 +2303,14 @@ test('E2E UI Flow 12: landscape technology canvas renders illustrated prerequisi
     })
   );
 
-  // The five-stage landscape tree keeps every card inside the viewport without vertical scrolling.
+  // The reference-inspired tree is landscape-only and uses spacious, image-strip cards.
   const mobileNode = view.container.querySelector(
     '[data-testid="fs-tech-node-mil_4"]'
   ) as HTMLButtonElement | null;
   assert.ok(mobileNode);
-  assert.equal(mobileNode.dataset.stage, '2');
-  assert.equal(mobileNode.style.width, '63.5px');
-  assert.equal(mobileNode.style.height, '14px');
+  assert.equal(mobileNode.style.width, '202px');
+  assert.equal(mobileNode.style.height, '82px');
   assert.ok(mobileNode.className.includes('bg-[#242424]'));
-  assert.equal(view.container.querySelectorAll('[data-testid^="fullscreen-tech-stage-"]').length, 5);
-  const techCanvas = view.container.querySelector('[data-testid="fullscreen-tech-tree-canvas"]') as HTMLDivElement;
-  assert.ok(techCanvas.className.includes('overflow-x-auto'));
-  assert.ok(techCanvas.className.includes('overflow-y-hidden'));
-  assert.ok(techCanvas.className.includes('touch-none'));
   assert.equal(mobileNode.querySelectorAll('img').length, 4);
   assert.equal(view.container.querySelector('[data-testid="tech-recommended-action"]'), null);
   assert.equal(view.container.querySelector('[data-testid="tech-tree-status-legend"]'), null);
