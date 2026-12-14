@@ -77,32 +77,32 @@ const MODAL_ZOOM_METRICS: Record<
   }
 > = {
   75: {
-    railW: 108,
-    colW: 160,
-    colGap: 18,
-    rowH: 78,
-    rowGap: 10,
-    branchGap: 16,
+    railW: 112,
+    colW: 176,
+    colGap: 34,
+    rowH: 88,
+    rowGap: 12,
+    branchGap: 20,
     titleCls: 'text-[10px]',
     badgeCls: 'text-[8.5px]',
   },
   100: {
-    railW: 122,
-    colW: 190,
-    colGap: 24,
-    rowH: 94,
-    rowGap: 12,
-    branchGap: 20,
+    railW: 132,
+    colW: 214,
+    colGap: 44,
+    rowH: 106,
+    rowGap: 14,
+    branchGap: 24,
     titleCls: 'text-[11px]',
     badgeCls: 'text-[9.5px]',
   },
   125: {
-    railW: 138,
-    colW: 222,
-    colGap: 30,
-    rowH: 112,
-    rowGap: 14,
-    branchGap: 24,
+    railW: 150,
+    colW: 250,
+    colGap: 52,
+    rowH: 124,
+    rowGap: 16,
+    branchGap: 28,
     titleCls: 'text-xs',
     badgeCls: 'text-[10px]',
   },
@@ -303,10 +303,10 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
   const visibleBranches = BRANCH_CONFIGS;
 
   const metrics = MODAL_ZOOM_METRICS[zoomLevel];
-  const padX = 12;
-  const padY = 6;
-  const headerH = 38;
-  const headerGap = 6;
+  const padX = 20;
+  const padY = 8;
+  const headerH = 34;
+  const headerGap = 8;
   const treeStartX = padX + metrics.railW + 16;
   const totalCanvasW =
     treeStartX +
@@ -556,8 +556,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
   return (
     <div
       data-testid="fullscreen-tech-tree-modal"
-      data-tech-tree-skin="campaign-map"
-      className="fixed inset-0 z-[65] h-[100dvh] min-h-0 bg-black/40 text-[#f3ead7] flex flex-col overflow-hidden"
+      className="fixed inset-0 z-[65] h-[100dvh] min-h-0 bg-[#0b0907] text-[#f3ead7] flex flex-col overflow-hidden"
     >
       <div
         ref={dialogRef}
@@ -568,18 +567,15 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
         className="flex flex-col w-full h-full overflow-hidden focus:outline-none"
       >
         {/* Compact Single-Row Top HUD */}
-        <header className="shrink-0 bg-[#14100c]/92 border-b border-[#caa15a]/35 px-3 sm:px-4 pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] pt-[max(0.375rem,env(safe-area-inset-top,0px))] py-1.5">
+        <header className="shrink-0 bg-[#14100c] border-b border-[#caa15a]/35 px-3 sm:px-4 pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] pt-[max(0.375rem,env(safe-area-inset-top,0px))] py-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <AoH3PaintedEmblem id="tech" size="sm" className="shrink-0" />
+              <AoH3PaintedEmblem
+                id="tech"
+                size="sm"
+                className="shrink-0"
+              />
               <div className="min-w-0 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                <span
-                  data-testid="fullscreen-tech-country"
-                  title={playerNation.name}
-                  className="max-w-[28vw] truncate rounded border border-[#caa15a]/35 bg-[#0d0b08]/75 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#e0b86e]"
-                >
-                  {playerNation.name}
-                </span>
                 <h2
                   id="fullscreen-tech-tree-title"
                   className="font-display text-xs sm:text-sm font-extrabold text-[#f7efe0] leading-tight truncate"
@@ -703,11 +699,10 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
           onMouseMove={handleCanvasMouseMove}
           onMouseUp={handleCanvasMouseUp}
           onMouseLeave={handleCanvasMouseUp}
-          data-tech-tree-canvas-skin="campaign-map"
-          className="relative flex-1 min-h-0 overflow-auto bg-[#0b0907]/35 select-none cursor-grab active:cursor-grabbing"
+          className="relative flex-1 min-h-0 overflow-auto bg-[#0b0907] select-none cursor-grab active:cursor-grabbing"
           style={{
             backgroundImage:
-              'linear-gradient(rgba(9, 14, 20, 0.18), rgba(10, 8, 6, 0.34)), radial-gradient(circle at 20% 20%, rgba(202, 161, 90, 0.10), transparent 55%), radial-gradient(circle at 80% 70%, rgba(75, 112, 125, 0.12), transparent 55%), repeating-linear-gradient(0deg, rgba(224, 184, 110, 0.025) 0px, rgba(224, 184, 110, 0.025) 1px, transparent 1px, transparent 40px)',
+              'radial-gradient(circle at 20% 20%, rgba(202, 161, 90, 0.06), transparent 55%), radial-gradient(circle at 80% 70%, rgba(160, 118, 52, 0.05), transparent 55%)',
           }}
         >
           <div
@@ -719,14 +714,14 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
           >
             {/* Sticky Top Era Column Headers (Çağ I -> Çağ XII) */}
             <div
-              className="sticky top-0 z-40 relative bg-[#0b0907]/80 backdrop-blur-sm"
+              className="sticky top-0 z-40 relative bg-[#0b0907]/95 backdrop-blur-sm"
               style={{
                 width: `${totalCanvasW}px`,
                 height: `${padY + headerH + 4}px`,
               }}
             >
               <div
-                className="absolute rounded-md bg-[#16120d]/88 border border-[#caa15a]/30 px-2 flex items-center justify-between"
+                className="absolute rounded-md bg-[#16120d]/95 border border-[#caa15a]/25 px-2 flex items-center justify-between"
                 style={{
                   left: `${padX}px`,
                   top: `${padY}px`,
@@ -751,7 +746,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                     data-testid={`fullscreen-era-col-${col.tier}`}
                     onClick={() => scrollToTier(col.tier)}
                     title={`${col.title} · ${col.subtitle}`}
-                    className="absolute rounded-md bg-[#17120d]/88 hover:bg-[#221a12]/95 border border-[#caa15a]/35 px-2 flex items-center justify-between gap-1.5 text-left cursor-pointer transition-colors"
+                    className="absolute rounded-md bg-[#17120d]/95 hover:bg-[#221a12] border border-[#caa15a]/25 px-2 flex items-center justify-between gap-1.5 text-left cursor-pointer transition-colors"
                     style={{
                       left: `${colX}px`,
                       top: `${padY}px`,
@@ -791,7 +786,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                   {/* Subtle full-width branch band */}
                   <div
                     aria-hidden="true"
-                    className="absolute rounded-xl bg-[#130f0b]/55 border border-[#caa15a]/30"
+                    className="absolute rounded-xl bg-[#130f0b]/80 border border-[#caa15a]/25"
                     style={{
                       left: `${padX}px`,
                       top: `${bl.y}px`,

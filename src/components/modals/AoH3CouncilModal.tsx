@@ -1011,8 +1011,6 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
             <div className="px-2.5 py-1 bg-[#100c08]/70 border-b border-[#c89d54]/15 shrink-0">
               <AoH3StatEmblemStrip
                 items={councilStatItems}
-                compact
-                flat
                 testId="council-stat-emblem-strip"
               />
             </div>

@@ -178,7 +178,6 @@ test('AoH3StatEmblemStrip renders visual emblems + numbers only and reveals stat
   await act(async () => {
     root.render(
       React.createElement(AoH3StatEmblemStrip, {
-        compact: true,
         items: [
           {
             key: 'provinces',
@@ -329,4 +328,3 @@ test('computeNationRegimentStats scales directly with owned territory count, pop
     'Increasing national manpower must raise regimentLimit'
   );
 });
-

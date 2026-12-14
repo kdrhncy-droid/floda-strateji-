@@ -30,6 +30,7 @@ import {
 import { RulerDynastyCard } from '../../common/RulerDynastyCard';
 import { computeNationTechMetrics } from '../../../data/world2026Data';
 import { NationDiplomacySummary } from '../../../engine/nationDiplomacySummary';
+import { getNationOverviewSupplementalEmblems } from './nationOverviewSupplementalEmblems';
 import { formatRemainingDurationShort } from '../../../engine/diplomaticRealismEngine';
 import {
   calculateNationEconomy,
@@ -267,6 +268,7 @@ export const NationOverviewTab: React.FC<NationOverviewTabProps> = ({
       actionLabel: 'Ekonomi',
       onAction: onOpenEconomyTab,
     },
+    ...getNationOverviewSupplementalEmblems(summary.nation, gameMode),
   ];
 
   const aeVal = Math.min(

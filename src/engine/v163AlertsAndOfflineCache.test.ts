@@ -29,7 +29,7 @@ test('version metadata and user-visible changelog match APP_VERSION and contain 
   assert.equal(lockVersion.version, APP_VERSION);
   assert.equal(lockVersion.packages[''].version, APP_VERSION);
   const latestNotes = `${VERSION_RELEASES[0].title}\n${VERSION_RELEASES[0].highlights.join('\n')}`;
-  for (const topic of ['Yenilenen Teknoloji Ağacı', 'Konsey Stat Rozetleri', 'Ordu ikmal hazır', 'iPhone ve Android']) {
+  for (const topic of ['Teknoloji Ağacı', 'Ülke Rozetleri', 'AI Ülke Özeti', 'Mobil HUD']) {
     assert.ok(latestNotes.includes(topic), `Latest ${APP_VERSION} release should describe ${topic}`);
   }
   const v1101Notes = VERSION_RELEASES.find((release) => release.version === '1.10.1')!;

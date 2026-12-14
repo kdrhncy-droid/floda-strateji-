@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.10.7';
+export const APP_VERSION = '1.10.8';
 export const APP_BUILD_DATE = '14 Aralık 2026';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
@@ -20,15 +20,15 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
-    version: '1.10.7',
-    title: 'Yenilenen Teknoloji Ağacı ve Birleşik Stat Şeridi',
+    version: '1.10.8',
+    title: 'Önceki Teknoloji Ağacı ve Eşit Ülke Rozetleri',
     dateLabel: '14 Aralık 2026',
     isCurrent: true,
     highlights: [
-      'Yenilenen Teknoloji Ağacı: Ülke başlığı, çağ sütunları, sabit dal rayı, yarı saydam harita zemini ve daha sıkı teknoloji kartlarıyla görsel hiyerarşi referansa yaklaştırıldı; ön koşul okları ve mevcut araştırma kontrolleri korundu.',
-      'Konsey Stat Rozetleri: Ayrı duran göstergeler tek, kompakt bir rozet şeridinde toplandı; mevcut değerler, açıklamalar ve hızlı eylemler korundu.',
-      'Yatay HUD ve Bilim Bilgisi: Sol komut etiketleri yatay telefon ekranlarında daha okunaklı düzenlendi, “Ordu ikmal hazır” ibaresi kaldırıldı; Bilim alanına basılı tutunca en yüksek açılmış seviye, aktif araştırma ve ön koşullara göre şu an araştırılabilecek en yüksek seviye gösterilir.',
-      'iPhone ve Android uyumu için dokunma hedefleri, güvenli alanlar ve taşma sınırları korundu; güncel ana menü (i) sürüm notu ve sürüm metaverisi eşitlendi.',
+      'Teknoloji Ağacı: Son görsel sıkılaştırma geri alındı; önceki çağ sütunu ve dal ölçüleri, koyu arka plan ve mevcut menü düzeni geri getirildi. Araştırma işleyişi, önkoşul okları ve kontroller korundu.',
+      'Ülke Rozetleri: Oyuncu ülkesi Konseyindeki rozetler AI ülke Özetindeki gibi ayrı, arka planlı kartlar halinde gösterilir; arka plan, çerçeve, boyut ve 5 sütunlu düzen ortaklaştırıldı.',
+      'AI Ülke Özeti: Rozet sayısı 10’dan 14’e çıkarıldı; savaş yorgunluğu, harcanabilir teknoloji puanı, ulusal odak ilerlemesi ve insan gücü göstergeleri eklendi.',
+      'Mobil HUD ve Bilim Bilgisi: Yatay komut etiketleri, ikmal durumu ve Bilim alanına basılı tutma bilgileri korunur; ana menü (i) notu ve sürüm metaverisi güncellendi.',
     ],
   },
   {
