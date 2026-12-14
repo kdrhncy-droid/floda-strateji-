@@ -155,6 +155,11 @@ export interface NationConstructionCapacity {
   isFull: boolean;
 }
 
+/** Starting concurrent construction-site cap for every nation (before tech/scale/investment bonuses). */
+export const BASE_CONSTRUCTION_SITES = 15;
+/** Hard ceiling for the national concurrent construction-site cap. */
+export const MAX_CONSTRUCTION_SITES = 50;
+
 export const CONSTRUCTION_CAPACITY_TECH_BONUSES: Record<string, number> = {
   eco_2: 1,
   adm_2: 1,
@@ -185,7 +190,7 @@ export function computeNationConstructionCapacity(
   territories: Record<string, Territory> | Territory[]
 ): NationConstructionCapacity {
   if (!nation) {
-    return { activeCount: 0, maxConcurrent: 5, remainingSlots: 5, isFull: false };
+    return { activeCount: 0, maxConcurrent: BASE_CONSTRUCTION_SITES, remainingSlots: BASE_CONSTRUCTION_SITES, isFull: false };
   }
 
   let effectiveProvs = 0;
@@ -207,7 +212,8 @@ export function computeNationConstructionCapacity(
   }
 
   const techs = nation.unlockedTechs || [];
-  const scaleBonus = Math.min(7, Math.floor(effectiveProvs / 5));
+  // Scale bonus: +2 sites per 7 provinces, capped +10 — 35+ provinces reach 15 + 10 = 25 sites.
+  const scaleBonus = Math.min(10, Math.floor((effectiveProvs * 2) / 7));
   let techBonus = 0;
   for (const [techId, bonus] of Object.entries(CONSTRUCTION_CAPACITY_TECH_BONUSES)) {
     if (techs.includes(techId)) {
@@ -227,8 +233,16 @@ export function computeNationConstructionCapacity(
   );
 
   const maxConcurrent = Math.max(
-    5,
-    Math.min(28, 5 + scaleBonus + techBonus + invBonus + policySitesBonus + constructionOfficeBonus)
+    BASE_CONSTRUCTION_SITES,
+    Math.min(
+      MAX_CONSTRUCTION_SITES,
+      BASE_CONSTRUCTION_SITES +
+        scaleBonus +
+        techBonus +
+        invBonus +
+        policySitesBonus +
+        constructionOfficeBonus
+    )
   );
   const remainingSlots = Math.max(0, maxConcurrent - activeCount);
   return {

@@ -211,13 +211,15 @@ export function resolvePeaceDealDomain(params: {
     // Hibrit Barış: at 100% occupation a <=32-province nation is annexed whole in one quick deal;
     // huge empires respect the era/tech scaled peace budget (`availableBudget`, up to 250..280)
     // so a quick deal takes a large chunk instead of nibbling 4-5 provinces.
+    // Quick deal always targets the PRIMARY war opponent only; coalition-alliance spoils are
+    // claimed deliberately in the Peace Conference and must never waste the budget here.
     const allowedIds = new Set(
       budgetInfo.canFullAnnexUnconditionally
-        ? budgetInfo.claimableEnemyProvinces.map((t) => t.id)
+        ? budgetInfo.primaryClaimableProvinces.map((t) => t.id)
         : pickBudgetFittingPeaceProvinces({
             claimableEnemyProvinces: budgetInfo.capitalMainlandControlled && budgetInfo.warBalanceScore < PEACE_TERRITORY_DEMAND_MIN_SCORE
-              ? budgetInfo.claimableEnemyProvinces.filter((t) => budgetInfo.enemyMainlandTerritoryIds.includes(t.id))
-              : budgetInfo.claimableEnemyProvinces,
+              ? budgetInfo.primaryClaimableProvinces.filter((t) => budgetInfo.enemyMainlandTerritoryIds.includes(t.id))
+              : budgetInfo.primaryClaimableProvinces,
             playerSideIds,
             victorNation: nations[playerNationId],
             enemyNation: enemy,

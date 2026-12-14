@@ -173,8 +173,8 @@ test('Hospital reduces attrition & war exhaustion, and policeStation reduces cri
 
 test('Anti-snowball gates: concurrent site cap, province slots, tech level gates, and 1.6^lvl cost curve', () => {
   const nation = mkFaz3Nation('G1', {
-    treasury: 50_000,
-    legacyPoints: 500,
+    treasury: 500_000,
+    legacyPoints: 5_000,
     unlockedTechs: [],
   });
 
@@ -218,9 +218,10 @@ test('Anti-snowball gates: concurrent site cap, province slots, tech level gates
   // Upgrading an existing building in a full city is still allowed
   assert.equal(canAddBuildingToProvinceSlot(smallCity, 'factory', nation).allowed, true);
 
-  // National concurrent construction site cap blocks queueing beyond maxConcurrent
+  // National concurrent construction site cap blocks queueing beyond maxConcurrent.
+  // Provide enough provinces for the natural scale bonus plus one spare for the over-cap check.
   const terrs: Record<string, Territory> = {};
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 40; i++) {
     terrs[`G1_${i}`] = mkFaz3Territory(`G1_${i}`, {
       ownerId: 'G1',
       isCapital: i === 0,
@@ -310,7 +311,7 @@ test('AI construction parity: queues multiple concurrent sites and never builds 
   );
 });
 
-test('Base construction capacity starts at 5, scales naturally, and Şantiye Teşkilatı adds +10 base (up to +20 with tech advantage)', async () => {
+test('Base construction capacity starts at 15, scales naturally, and Şantiye Teşkilatı adds +10 base (up to +20 with tech advantage)', async () => {
   const { spendTechAdvantagePoint } = await import('./researchAndAdvantagesEngine');
   const { upgradeBuildingDomain, batchUpgradeBuildingDomain } = await import('./actions/provinceDevelopmentActions');
   const { getEffectiveBuildingMaxLevel } = await import('./energyAndConstructionEngine');
@@ -324,7 +325,7 @@ test('Base construction capacity starts at 5, scales naturally, and Şantiye Te�
   });
   const oneProv = [mkFaz3Territory('C1_0', { ownerId: 'C1' })];
   const baseCap = computeNationConstructionCapacity(baseNation, oneProv);
-  assert.equal(baseCap.maxConcurrent, 5, 'Base construction site capacity should be 5');
+  assert.equal(baseCap.maxConcurrent, 15, 'Base construction site capacity should be 15');
 
   const manyProvs = Array.from({ length: 35 }, (_, i) =>
     mkFaz3Territory(`C1_P${i}`, { ownerId: 'C1' })
@@ -332,8 +333,8 @@ test('Base construction capacity starts at 5, scales naturally, and Şantiye Te�
   const naturalScaledCap = computeNationConstructionCapacity(baseNation, manyProvs);
   assert.equal(
     naturalScaledCap.maxConcurrent,
-    12,
-    '35 provinces should grant 5 base + 7 natural scaling sites = 12'
+    25,
+    '35 provinces should grant 15 base + 10 natural scaling sites = 25'
   );
 
   let nations: Record<string, Nation> = { C1: baseNation };
@@ -343,7 +344,7 @@ test('Base construction capacity starts at 5, scales naturally, and Şantiye Te�
     nations = res.nations!;
     assert.equal(nations.C1.constructionOfficeTier, tier);
     const updatedCap = computeNationConstructionCapacity(nations.C1, oneProv);
-    assert.equal(updatedCap.maxConcurrent, 5 + tier);
+    assert.equal(updatedCap.maxConcurrent, 15 + tier);
   }
 
   const overBaseMax = investInConstructionOfficeDomain({ nations, playerNationId: 'C1' });
@@ -363,7 +364,7 @@ test('Base construction capacity starts at 5, scales naturally, and Şantiye Te�
     assert.ok(res.nations?.C1, `Expanded Şantiye Teşkilatı tier ${tier} must succeed`);
     nations = res.nations!;
     assert.equal(nations.C1.constructionOfficeTier, tier);
-    assert.equal(computeNationConstructionCapacity(nations.C1, oneProv).maxConcurrent, 5 + tier);
+    assert.equal(computeNationConstructionCapacity(nations.C1, oneProv).maxConcurrent, 15 + tier);
   }
   const overTechMax = investInConstructionOfficeDomain({ nations, playerNationId: 'C1' });
   assert.equal(overTechMax.nations, undefined, 'Şantiye Teşkilatı should cap at 20/20 with full tech');

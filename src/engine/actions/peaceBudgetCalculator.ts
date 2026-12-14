@@ -1,7 +1,12 @@
 import { isMaritimeNeighborHop } from '../pathfindingEngine';
 import { ActiveWar, GameModeId, Nation, Territory } from "../../types/game";
-import { computeCivilizationLegacyModifiers } from "../civilizationLegacyEngine";
-import { calculateProvinceDevelopment } from "../simulationEngine";
+import { resolveCoalitionPeaceTargets } from './peace/coalitionPeaceTargets';
+import { calculateProvincePeaceScoreCost } from './provincePeaceScoreCost';
+import type { PeaceScoreCostContext } from './provincePeaceScoreCost';
+export {
+  calculateProvincePeaceScoreCost,
+  type PeaceScoreCostContext,
+} from './provincePeaceScoreCost';
 
 export type PeaceConferenceMode =
   | 'PEACE_DEMANDS'
@@ -134,72 +139,6 @@ export interface PeaceConferenceRequest {
    * in `recipientByTerritoryId`). Defaults to `false` so the player controls ally rewards.
    */
   grantAllyOccupationsToAllies?: boolean;
-}
-
-export interface PeaceScoreCostContext {
-  victorNation?: Nation;
-  victorProvinceCount?: number;
-  defeatedProvinceCount?: number;
-}
-
-/**
- * AoH3 `GV_Peace`-inspired Province Peace Score Cost (Hibrit Barış scale, v1.7.0):
- * - Scales with local province development & urbanization (`dev.developmentScore`)
- * - Standard (rural) provinces cost ~3..10 points, capitals / major cities ~11..16 points.
- * - `sovereigntyScale` is INVERTED vs. the old 100-point cap: the larger the victor empire is
- *   relative to the defeated nation, the CHEAPER its rural provinces become (0.85x / 0.75x / 0.65x)
- *   so multi-province empires can be dismantled in 2-3 wars instead of ~10 nibbled wars.
- * - Occupied provinces -24%, unoccupied +12%.
- * - Strong Core (`Öz Vatan`) / reconquest discount (-58%) and `CONQUEST_CLAIMS` Civilization Legacy (-6%..-18%).
- */
-export function calculateProvincePeaceScoreCost(
-  territory: Territory,
-  ownerNation: Nation | undefined,
-  isOccupiedByUs: boolean,
-  context?: PeaceScoreCostContext
-): number {
-  const dev = calculateProvinceDevelopment(territory, ownerNation);
-  const baseDevCost = Math.max(6, Math.min(16, 6 + dev.developmentScore * 0.12));
-
-  const defeatedProvs = Math.max(1, context?.defeatedProvinceCount ?? 5);
-  const victorProvs = Math.max(1, context?.victorProvinceCount ?? 10);
-  const sizeRatio = victorProvs / defeatedProvs;
-
-  // Capitals / major cities: 11..16 pts after multipliers
-  const capitalBonus = territory.isCapital
-    ? defeatedProvs <= 3
-      ? 5
-      : defeatedProvs <= 7
-      ? 7
-      : 9
-    : 0;
-
-  // Inverted sovereignty scale: big multi-province empires have cheaper rural provinces.
-  let sovereigntyScale = 1.0;
-  if (defeatedProvs <= 3) {
-    sovereigntyScale = 1.0;
-  } else if (defeatedProvs <= 6) {
-    sovereigntyScale = 0.9;
-  } else {
-    sovereigntyScale = sizeRatio >= 6 ? 0.65 : sizeRatio >= 3 ? 0.75 : 0.85;
-  }
-
-  const rawCost = (baseDevCost + capitalBonus) * sovereigntyScale;
-  let adjusted = isOccupiedByUs ? rawCost * 0.76 : rawCost * 1.12;
-
-  if (context?.victorNation && territory.coreOwnerId === context.victorNation.id) {
-    adjusted *= 0.42;
-  }
-
-  if (context?.victorNation) {
-    const legMods = computeCivilizationLegacyModifiers(context.victorNation);
-    adjusted *= legMods.peaceWarScoreCostMult;
-    if (context.victorNation.unlockedTechs?.includes('adm_9')) {
-      adjusted *= 0.9;
-    }
-  }
-
-  return Math.max(2, Math.min(24, Math.round(adjusted)));
 }
 
 export interface ProvinceBorderProximity {
@@ -481,9 +420,19 @@ export interface WarPeaceBudgetInfo {
   /** Strictly territory-occupation-based symmetric balance percentage (-100 to +100) */
   warBalanceScore: number;
   occupiedEnemyProvinces: Territory[];
+  /** Occupied provinces of the PRIMARY war opponent only (war-balance denominator set). */
+  occupiedPrimaryEnemyProvinces: Territory[];
   playerOccupiedEnemyProvinces: Territory[];
   allyOccupiedEnemyProvinces: Territory[];
   claimableEnemyProvinces: Territory[];
+  /** Claimable provinces belonging to the primary war opponent only. */
+  primaryClaimableProvinces: Territory[];
+  /**
+   * Claimable provinces taken from opposing-coalition allies (provinces occupied by the
+   * player's side). Only populated when `allowEnemyAllianceLand` is enabled; untouched
+   * ally homeland is never claimable and never dilutes the primary war balance.
+   */
+  allyClaimableProvinces: Territory[];
   occupiedPlayerProvinces: Territory[];
   availableBudget: number;
   /** Era/tech scaled maximum peace budget capacity (100..280). */
@@ -548,31 +497,30 @@ export function calculateWarPeaceBudget(
     ? war.attackerWarScore
     : -war.attackerWarScore;
 
-  // Claimable enemy provinces: by default only the primary war opponent. When the player enables
-  // the coalition-land rule, the same occupation rules apply to every opposing coalition member.
-  // Player-side cities are never included; occupied provinces are attributed through occupiedFromId.
-  const eligibleEnemyIds = new Set(
-    options?.allowEnemyAllianceLand ? enemySideIds : [enemyNationId]
-  );
-  const allPrimaryEnemyProvinces = Object.values(territories).filter((t) => {
-    if (!t) return false;
-    if (!t.isOccupied && eligibleEnemyIds.has(t.ownerId)) return true;
-    const preOccOwner = t.occupiedFromId ?? t.coreOwnerId;
-    // Third-party occupations still belong to the enemy until settled, even
-    // though this coalition cannot claim or count them as its own conquests.
-    if (t.isOccupied && eligibleEnemyIds.has(preOccOwner)) return true;
-    return false;
+  // Coalition war targets (see `resolveCoalitionPeaceTargets`):
+  // war balance, budget, full-annexation eligibility and war-end logic are based ONLY on
+  // the primary war opponent; opposing-coalition allies' occupied provinces are optional,
+  // budget-paid extra spoils and never dilute the primary war score.
+  const {
+    primaryEnemyProvinces,
+    primaryClaimableProvinces,
+    allyClaimableProvinces,
+    claimableEnemyProvinces,
+    allTargetProvinces: allPrimaryEnemyProvinces,
+  } = resolveCoalitionPeaceTargets({
+    territories,
+    enemyNationId,
+    enemySideIds,
+    playerSideIds,
+    playerNationId,
+    isPlayerWarLeader,
+    allowEnemyAllianceLand: options?.allowEnemyAllianceLand,
   });
 
-  // When player is a junior war partner (an AI ally is war leader), player can only claim provinces
-  // that `playerNationId` personally occupied — never the AI war leader's conquests!
-  const claimableEnemyProvinces = allPrimaryEnemyProvinces.filter((t) =>
-    isPlayerWarLeader
-      ? (!t.isOccupied || playerSideIds.includes(t.ownerId))
-      : (t.isOccupied && t.ownerId === playerNationId)
-  );
-
   const occupiedEnemyProvinces = allPrimaryEnemyProvinces.filter(
+    (t) => playerSideIds.includes(t.ownerId) && Boolean(t.isOccupied)
+  );
+  const occupiedPrimaryEnemyProvinces = primaryEnemyProvinces.filter(
     (t) => playerSideIds.includes(t.ownerId) && Boolean(t.isOccupied)
   );
   const playerOccupiedEnemyProvinces = occupiedEnemyProvinces.filter(
@@ -601,12 +549,15 @@ export function calculateWarPeaceBudget(
     (t) => enemySideIds.includes(t.ownerId) && Boolean(t.isOccupied)
   );
 
-  const totalEnemyOriginalCount = Math.max(1, allPrimaryEnemyProvinces.length);
+  // All war-balance, budget and full-annexation eligibility metrics are based ONLY on
+  // the primary war opponent (`primaryEnemyProvinces`). Opposing-coalition allies'
+  // provinces are optional extra spoils and must never dilute the primary war score.
+  const totalEnemyOriginalCount = Math.max(1, primaryEnemyProvinces.length);
   const totalPlayerOriginalCount = Math.max(1, playerOriginalProvinces.length);
-  const sovereignEnemyProvinces = allPrimaryEnemyProvinces.filter(
+  const sovereignEnemyProvinces = primaryEnemyProvinces.filter(
     (t) => !t.isDenseSubDistrict
   );
-  const occupiedSovereignEnemyProvinces = occupiedEnemyProvinces.filter(
+  const occupiedSovereignEnemyProvinces = occupiedPrimaryEnemyProvinces.filter(
     (t) => !t.isDenseSubDistrict
   );
   const sovereignEnemyProvinceCount = sovereignEnemyProvinces.length;
@@ -618,8 +569,8 @@ export function calculateWarPeaceBudget(
     occupiedPlayerProvinces.length >= playerOriginalProvinces.length;
 
   const enemyOccRatio =
-    allPrimaryEnemyProvinces.length > 0
-      ? occupiedEnemyProvinces.length / totalEnemyOriginalCount
+    primaryEnemyProvinces.length > 0
+      ? occupiedPrimaryEnemyProvinces.length / totalEnemyOriginalCount
       : 0;
   const playerOccRatio =
     playerOriginalProvinces.length > 0
@@ -643,7 +594,7 @@ export function calculateWarPeaceBudget(
   // On older saves without a recorded capital, only use the current capital; do
   // not guess at a lost one and award a false victory.
   const capitalId = war.originalCapitalIds?.[enemyNationId] ?? options?.nations?.[enemyNationId]?.capitalTerritoryId;
-  const homeland = new Map(allPrimaryEnemyProvinces.map((t) => [t.id, t]));
+  const homeland = new Map(primaryEnemyProvinces.map((t) => [t.id, t]));
   const mainland = new Set<string>();
   if (capitalId && homeland.has(capitalId)) {
     const queue = [capitalId];
@@ -690,13 +641,16 @@ export function calculateWarPeaceBudget(
     enemyMainlandTerritoryIds: [...mainland],
     warBalanceScore,
     occupiedEnemyProvinces,
+    occupiedPrimaryEnemyProvinces,
     playerOccupiedEnemyProvinces,
     allyOccupiedEnemyProvinces,
     claimableEnemyProvinces,
+    primaryClaimableProvinces,
+    allyClaimableProvinces,
     occupiedPlayerProvinces,
     availableBudget,
     maxBudgetCapacity,
-    enemyTotalProvinceCount: allPrimaryEnemyProvinces.length,
+    enemyTotalProvinceCount: primaryEnemyProvinces.length,
     sovereignEnemyProvinceCount,
     allEnemyOccupied,
     canFullAnnexUnconditionally,

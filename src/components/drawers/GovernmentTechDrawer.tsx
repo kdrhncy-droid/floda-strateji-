@@ -9,7 +9,10 @@ import {
   getReformsForMode,
   getTechTreeForMode,
 } from "../../data/world2026Data";
-import { getNationLegacyPoints } from "../../engine/civilizationLegacyEngine";
+import {
+  getNationLegacyPoints,
+  getNationInvestmentMaxTier,
+} from "../../engine/civilizationLegacyEngine";
 import { hasIdleAvailableNationalFocus } from "../../engine/nationalFocusEngine";
 import { sound } from "../../utils/soundEngine";
 import {
@@ -293,7 +296,16 @@ export const GovernmentTechDrawer: React.FC<CommandDrawersProps> = (props) => {
                 Yatırım
               </span>
               <span className="font-mono-num text-[10px] font-bold text-[#e0b86e] inline-flex items-center gap-0.5 shrink-0 tabular-nums">
-                <span>Sv.{techMetrics.capitalLevel}</span>
+                <span>
+                  Sv.
+                  {Math.max(
+                    0,
+                    Math.min(
+                      getNationInvestmentMaxTier(playerNation, 'capital'),
+                      Math.floor(playerNation.capitalInvestmentTier ?? 0)
+                    )
+                  )}
+                </span>
                 <ChevronRight className="w-3 h-3 text-[#e0b86e]" />
               </span>
             </button>

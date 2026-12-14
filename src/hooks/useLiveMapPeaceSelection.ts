@@ -10,6 +10,8 @@ export interface UseLiveMapPeaceSelectionParams {
   nations: Record<string, Nation>;
   territories: Record<string, Territory>;
   gameMode: GameModeId;
+  /** Mirrors the "Düşman ittifakından toprak al" setting so map clicks match the peace board. */
+  allowEnemyAllianceLand?: boolean;
   showToast: (msg: string) => void;
 }
 
@@ -20,6 +22,7 @@ export function useLiveMapPeaceSelection({
   nations,
   territories,
   gameMode,
+  allowEnemyAllianceLand = true,
   showToast,
 }: UseLiveMapPeaceSelectionParams) {
   const [liveMapMode, setLiveMapMode] = useState<boolean>(true);
@@ -44,9 +47,10 @@ export function useLiveMapPeaceSelection({
     const info = calculateWarPeaceBudget(activeWar, playerNationId, territories, undefined, {
       nations,
       gameMode,
+      allowEnemyAllianceLand,
     });
     return new Set(info.claimableEnemyProvinces.map((t) => t.id));
-  }, [activeWar, playerNationId, territories, nations, gameMode]);
+  }, [activeWar, playerNationId, territories, nations, gameMode, allowEnemyAllianceLand]);
 
   const handleToggleMapProvince = useCallback(
     (territoryId: string): boolean => {
