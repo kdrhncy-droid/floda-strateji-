@@ -45,8 +45,12 @@ import { getTechNodeUnlockChips } from './techTreeUnlockChips';
 import { useAccessibleDialog } from '../../hooks/useAccessibleDialog';
 import { sound } from '../../utils/soundEngine';
 import {
+  buildFiveColumnTechTreeLayout,
+  getVisualTechColumn,
+  type TechNodeGeometry as NodeGeometry,
+} from './techTreeFiveColumnLayout';
+import {
   COMPACT_ZOOM_METRICS,
-  getIsCompactTechTreeViewport,
   MODAL_ZOOM_METRICS,
   ModalZoomLevel,
   useCompactTechTreeViewport,
@@ -67,14 +71,6 @@ export interface FullScreenTechTreeModalProps {
   onToggleAutoResearch: () => void;
   onUpdateBudget: (key: keyof Nation['budget'], value: number) => void;
   onOpenAdvantages: () => void;
-}
-
-interface NodeGeometry {
-  tech: TechDefinition;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
 }
 
 const BRANCH_ARTWORK_STRIPS: Record<TechBranch, Array<keyof typeof TECH_ART_CATALOG>> = {
@@ -160,9 +156,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
   const isLandscapeViewport = useLandscapeTechTreeViewport();
   const [zoomLevel, setZoomLevel] = useState<ModalZoomLevel>(100);
   const [selectedTechId, setSelectedTechId] = useState<string | null>(null);
-  const [isInspectorOpen, setIsInspectorOpen] = useState<boolean>(
-    () => !getIsCompactTechTreeViewport()
-  );
+  const [isInspectorOpen, setIsInspectorOpen] = useState(false);
   const [brokenArtworkIds, setBrokenArtworkIds] = useState<
     Record<string, boolean>
   >({});
@@ -314,46 +308,34 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
 
   // Deterministic Pixel Grid Geometry for Nodes & SVG Bezier Dependency Curves
   const visibleBranches = BRANCH_CONFIGS;
+  const [viewportSize, setViewportSize] = useState(() => ({
+    width: typeof window === 'undefined' ? 1440 : window.innerWidth,
+    height: typeof window === 'undefined' ? 900 : window.innerHeight,
+  }));
+  useEffect(() => {
+    const update = () => setViewportSize({ width: window.innerWidth, height: window.innerHeight });
+    window.addEventListener('resize', update);
+    window.addEventListener('orientationchange', update);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('orientationchange', update);
+    };
+  }, []);
 
-  const metrics = isCompactViewport
+  const baseMetrics = isCompactViewport
     ? COMPACT_ZOOM_METRICS[zoomLevel]
     : MODAL_ZOOM_METRICS[zoomLevel];
-  const padX = 48;
-  const padY = 34;
-  const treeStartX = padX;
-  const totalCanvasW =
-    treeStartX +
-    totalTierCount * metrics.colW +
-    Math.max(0, totalTierCount - 1) * metrics.colGap +
-    padX;
-
   const layoutData = useMemo(() => {
-    const nodeMap = new Map<string, NodeGeometry>();
-    let cursorY = padY;
-    for (const branch of visibleBranches) {
-      const branchTop = cursorY;
-      const track0Y = branchTop;
-      const track1Y = track0Y + metrics.rowH + metrics.rowGap;
-      const branchHeight = metrics.rowH * 2 + metrics.rowGap;
-
-      const branchTechs = activeTechTree.filter((t) => t.branch === branch.id);
-      for (const tech of branchTechs) {
-        const colIdx = Math.max(0, Math.min(totalTierCount - 1, tech.tier - 1));
-        const x = treeStartX + colIdx * (metrics.colW + metrics.colGap);
-        const y = (tech.subRow ?? 0) === 1 ? track1Y : track0Y;
-        nodeMap.set(tech.id, {
-          tech,
-          x,
-          y,
-          w: metrics.colW,
-          h: metrics.rowH,
-        });
-      }
-
-      cursorY += branchHeight + metrics.branchGap;
-    }
-
-    const totalCanvasH = Math.max(360, cursorY - metrics.branchGap + padY);
+    const geometry = buildFiveColumnTechTreeLayout({
+      techs: activeTechTree,
+      branchOrder: visibleBranches.map((branch) => branch.id),
+      totalTierCount,
+      viewportWidth: viewportSize.width,
+      viewportHeight: viewportSize.height,
+      isCompact: isCompactViewport,
+      metrics: baseMetrics,
+    });
+    const { nodeMap, totalCanvasH } = geometry;
 
     // Build SVG connector curves for visible nodes
     const connectors: Array<{
@@ -376,13 +358,15 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
         const fromGeo = nodeMap.get(prereqId);
         if (!fromGeo) continue;
 
-        const x1 = fromGeo.x + fromGeo.w;
         const y1 = fromGeo.y + fromGeo.h / 2;
-        const x2 = geo.x - 6;
         const y2 = geo.y + geo.h / 2;
-        const dx = Math.max(24, x2 - x1);
-        const cx1 = x1 + dx * 0.48;
-        const cx2 = x2 - dx * 0.48;
+        const sameStage = getVisualTechColumn(fromGeo.tech.tier, totalTierCount) === getVisualTechColumn(geo.tech.tier, totalTierCount);
+        const x1 = sameStage ? fromGeo.x - 4 : fromGeo.x + fromGeo.w;
+        const x2 = sameStage ? geo.x - 4 : geo.x - 6;
+        const dx = Math.max(18, Math.abs(x2 - x1) * 0.48);
+        const direction = x2 >= x1 ? 1 : -1;
+        const cx1 = x1 + dx * direction;
+        const cx2 = x2 - dx * direction;
         const pathD = `M ${x1} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${x2} ${y2}`;
 
         let status: 'PREVIEW' | 'QUEUED' | 'UNLOCKED' | 'AVAILABLE' | 'LOCKED' = 'LOCKED';
@@ -411,31 +395,34 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
       nodeMap,
       totalCanvasH,
       connectors,
+      stages: geometry.stages,
+      totalCanvasW: geometry.totalCanvasW,
+      isCompact: geometry.isCompact,
     };
   }, [
     visibleBranches,
     activeTechTree,
     totalTierCount,
-    treeStartX,
-    metrics,
+    baseMetrics,
+    viewportSize.width,
+    viewportSize.height,
+    isCompactViewport,
     unlockedTechs,
     activeQueueChain,
     previewChain,
   ]);
 
   const scrollToTier = (tier: number) => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const colIdx = Math.max(0, Math.min(totalTierCount - 1, tier - 1));
-    if (colIdx >= totalTierCount - 1) {
-      el.scrollTo({ left: Math.max(0, el.scrollWidth - el.clientWidth), behavior: 'smooth' });
-      return;
-    }
-    const targetX = Math.max(
-      0,
-      treeStartX + colIdx * (metrics.colW + metrics.colGap) - metrics.railW - 28
-    );
-    el.scrollTo({ left: targetX, behavior: 'smooth' });
+    const container = scrollRef.current;
+    if (!container) return;
+    const stageIndex = getVisualTechColumn(tier, totalTierCount);
+    const stage = layoutData.stages[stageIndex];
+    if (!stage) return;
+    container.scrollTo({
+      left: Math.max(0, stage.x - container.clientWidth * 0.28),
+      top: 0,
+      behavior: 'smooth',
+    });
   };
 
   // Scroll near active tech when modal opens
@@ -594,7 +581,6 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
       };
       return;
     }
-    if (e.target instanceof Element && e.target.closest('button')) return;
     const touch = e.touches[0];
     touchPanRef.current = {
       active: true,
@@ -796,9 +782,62 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
               </button>
             </div>
           </div>
+          <div className="mt-1 flex min-h-8 min-w-0 items-center gap-1.5 border-t border-[#caa15a]/20 pt-1">
+            <Route className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+            <span className="shrink-0 whitespace-nowrap font-mono-num text-[9px] font-bold text-emerald-300">
+              {activeQueueChain.length > 0 ? `Rota ${activeQueueChain.length}:` : 'Araştırma Rotası'}
+            </span>
+            <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain">
+              {activeQueueChain.length > 0 ? activeQueueChain.map((stepTech, idx) => (
+                <button
+                  key={stepTech.id}
+                  type="button"
+                  data-testid={`fs-queue-chip-${stepTech.id}`}
+                  onClick={() => {
+                    setSelectedTechId(stepTech.id);
+                    setIsInspectorOpen(true);
+                    scrollToTier(stepTech.tier);
+                  }}
+                  className={`min-h-7 shrink-0 rounded border px-1.5 py-0.5 text-left text-[8.5px] font-semibold transition-colors cursor-pointer ${
+                    activeProj?.techId === stepTech.id
+                      ? 'border-emerald-400/70 bg-emerald-950/55 text-emerald-100'
+                      : 'border-[#caa15a]/30 bg-[#17120d] text-[#d8cbb5] hover:border-[#e0b86e]'
+                  }`}
+                >
+                  <span className="mr-1 font-mono-num font-extrabold text-[#e0b86e]">{idx + 1}</span>
+                  {stepTech.shortTitle ?? stepTech.name}
+                </button>
+              )) : (
+                <span className="truncate text-[9px] text-[#b8a990]">
+                  Gelecek bir teknoloji seçerek rota oluştur.
+                </span>
+              )}
+            </div>
+            {researchQueueIds.length > 0 && (
+              <button type="button" data-testid="fullscreen-clear-queue-btn" aria-label="Araştırma rotasını temizle"
+                onClick={onClearResearchQueue}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[#caa15a]/25 bg-[#1d1510] text-[#d8cbb5] hover:text-rose-200 cursor-pointer">
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            )}
+            {activeProj && (
+              <button type="button" data-testid="fullscreen-cancel-research-btn" aria-label="Araştırmayı duraklat"
+                onClick={onCancelResearch}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[#caa15a]/25 bg-[#1d1510] text-[#d8cbb5] hover:text-rose-200 cursor-pointer">
+                <Pause className="h-3.5 w-3.5" />
+              </button>
+            )}
+            {inspectedTech && !isInspectorOpen && (
+              <button type="button" aria-label="Seçili teknolojinin ayrıntısını aç"
+                onClick={() => setIsInspectorOpen(true)}
+                className="h-8 max-w-[22vw] shrink-0 truncate rounded border border-[#e0b86e]/40 bg-[#241c13] px-2 text-[9px] font-bold text-[#e0b86e] cursor-pointer">
+                {inspectedTech.shortTitle ?? inspectedTech.name}
+              </button>
+            )}
+          </div>
         </header>
 
-        {/* Spacious AoH-inspired landscape canvas: no branch table or era header rails. */}
+        {/* Five airy technology stages; each stage keeps its two related paths paired. */}
         <div
           ref={scrollRef}
           data-testid="fullscreen-tech-tree-canvas"
@@ -810,7 +849,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
           onTouchMove={handleCanvasTouchMove}
           onTouchEnd={handleCanvasTouchEnd}
           onTouchCancel={handleCanvasTouchEnd}
-          className="relative flex-1 min-h-0 overflow-auto overscroll-contain touch-none bg-[#080d1a] select-none cursor-grab active:cursor-grabbing"
+          className="relative flex-1 min-h-0 overflow-x-auto overflow-y-hidden overscroll-none touch-none bg-[#080d1a] select-none cursor-grab active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           style={{
             backgroundImage:
               'radial-gradient(ellipse at 18% 26%, rgba(63, 83, 130, 0.12), transparent 42%), radial-gradient(ellipse at 78% 74%, rgba(37, 52, 91, 0.15), transparent 48%), linear-gradient(135deg, #0b1020 0%, #080d1a 60%, #0a1022 100%)',
@@ -819,15 +858,36 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
           <div
             className="relative"
             style={{
-              width: `${totalCanvasW}px`,
+              width: `${layoutData.totalCanvasW}px`,
               height: `${layoutData.totalCanvasH}px`,
             }}
           >
+            {layoutData.stages.map((stage) => (
+              <React.Fragment key={`stage-${stage.index}`}>
+                <div
+                  data-testid={`fullscreen-tech-stage-${stage.index + 1}`}
+                  className="pointer-events-none absolute rounded-xl border border-[#caa15a]/15 bg-white/[0.012]"
+                  style={{
+                    left: `${stage.x}px`,
+                    top: `${stage.cardsTop}px`,
+                    width: `${stage.width}px`,
+                    height: `${stage.height}px`,
+                  }}
+                />
+                <div
+                  className="pointer-events-none absolute z-[15] flex h-4 items-center justify-between gap-1 px-1.5 font-mono-num text-[8px] sm:text-[9px] font-extrabold tracking-[0.08em] text-[#d8c18e] uppercase"
+                  style={{ left: `${stage.x}px`, top: `${stage.top}px`, width: `${stage.width}px` }}
+                >
+                  <span>{stage.index === 4 ? 'SONRAKİ ADIM' : `AŞAMA ${stage.index + 1}`}</span>
+                  <span className="text-[#a8936b]">{stage.firstTier}–{stage.lastTier}</span>
+                </div>
+              </React.Fragment>
+            ))}
             {/* SVG Bezier Prerequisite Dependency Curves */}
             <svg
               aria-hidden="true"
               data-testid="fullscreen-tech-svg-connectors"
-              width={totalCanvasW}
+              width={layoutData.totalCanvasW}
               height={layoutData.totalCanvasH}
               className="absolute inset-0 pointer-events-none z-10"
             >
@@ -878,6 +938,8 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
             {/* Technology Node Cards */}
             {Array.from(layoutData.nodeMap.values()).map((geo) => {
               const { tech } = geo;
+              const denseCard = geo.h < 42;
+              const nodeStage = getVisualTechColumn(tech.tier, totalTierCount) + 1;
               const isUnlocked = unlockedTechs.includes(tech.id);
               const isActive = activeProj?.techId === tech.id;
               const queuePos = queuePositionById.get(tech.id) ?? null;
@@ -927,6 +989,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                   key={tech.id}
                   type="button"
                   data-testid={`fs-tech-node-${tech.id}`}
+                  data-stage={nodeStage}
                   data-status={statusLabel}
                   aria-label={`${tech.shortTitle ?? tech.name}: ${statusLabel}`}
                   onClick={() => {
@@ -1011,7 +1074,7 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
                       </span>
 
                       <span
-                        className={`${metrics.titleCls} font-display font-bold ${prereqMet || isUnlocked || isActive || queuePos !== null || isInPreviewRoute ? 'text-[#faf3e3]' : 'text-slate-300'} leading-none truncate`}
+                        className={`${geo.h < 28 ? 'text-[6px]' : geo.h < 42 ? 'text-[7px]' : layoutData.isCompact ? 'text-[8px]' : baseMetrics.titleCls} font-display font-bold ${prereqMet || isUnlocked || isActive || queuePos !== null || isInPreviewRoute ? 'text-[#faf3e3]' : 'text-slate-300'} leading-none truncate`}
                       >
                         {tech.shortTitle ?? tech.name}
                       </span>
@@ -1326,84 +1389,6 @@ export const FullScreenTechTreeModal: React.FC<FullScreenTechTreeModalProps> = (
           </div>
         )}
 
-        {/* Slim Bottom Bar: Active Queue Chips + Popover Re-Open Toggle */}
-        <footer className="shrink-0 bg-[#14100c] border-t border-[#caa15a]/35 pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom,0px))] flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 overflow-x-auto min-w-0 flex-1">
-            <Route className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            {activeQueueChain.length > 0 ? (
-              <>
-                <span className="text-[10.5px] font-mono-num font-bold text-emerald-300 whitespace-nowrap shrink-0">
-                  Rota ({activeQueueChain.length}):
-                </span>
-                {activeQueueChain.map((stepTech, idx) => {
-                  const isStepActive = activeProj?.techId === stepTech.id;
-                  return (
-                    <button
-                      key={stepTech.id}
-                      type="button"
-                      data-testid={`fs-queue-chip-${stepTech.id}`}
-                      onClick={() => {
-                        setSelectedTechId(stepTech.id);
-                        setIsInspectorOpen(true);
-                        scrollToTier(stepTech.tier);
-                      }}
-                      className={`min-h-[44px] px-2 py-1 rounded border text-left flex items-center gap-1 shrink-0 cursor-pointer transition-colors ${
-                        isStepActive
-                          ? 'bg-emerald-950/55 border-emerald-400/70 text-emerald-100'
-                          : 'bg-[#17120d] border-[#caa15a]/30 text-[#d8cbb5] hover:border-[#e0b86e]'
-                      }`}
-                    >
-                      <span className="font-mono-num text-[9.5px] font-extrabold text-[#e0b86e]">
-                        #{idx + 1}
-                      </span>
-                      <span className="text-[10px] font-semibold whitespace-nowrap">
-                        {stepTech.shortTitle ?? stepTech.name}
-                      </span>
-                    </button>
-                  );
-                })}
-              </>
-            ) : (
-              <span className="text-[10.5px] text-[#b8a990] truncate">
-                Gelecek bir teknolojiye tıklayarak otomatik araştırma rotası kurabilirsiniz.
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            {researchQueueIds.length > 0 && (
-              <button
-                type="button"
-                data-testid="fullscreen-clear-queue-btn"
-                onClick={onClearResearchQueue}
-                className="min-h-[44px] px-2 py-1 rounded bg-[#1d1510] hover:bg-rose-950/60 border border-[#caa15a]/25 text-[10px] font-bold text-[#d8cbb5] hover:text-rose-200 flex items-center gap-1 cursor-pointer"
-              >
-                <Trash2 className="w-3 h-3 shrink-0" />
-                <span className="hidden sm:inline">Temizle</span>
-              </button>
-            )}
-            {activeProj && (
-              <button
-                type="button"
-                data-testid="fullscreen-cancel-research-btn"
-                onClick={onCancelResearch}
-                className="min-h-[44px] px-2 py-1 rounded bg-[#1d1510] hover:bg-rose-950/60 border border-[#caa15a]/25 text-[10px] font-bold text-[#d8cbb5] hover:text-rose-200 flex items-center gap-1 cursor-pointer"
-              >
-                <Pause className="w-3 h-3 shrink-0" />
-                <span className="hidden sm:inline">Duraklat</span>
-              </button>
-            )}
-            {inspectedTech && !isInspectorOpen && (
-              <button
-                type="button"
-                onClick={() => setIsInspectorOpen(true)}
-                className="min-h-[44px] max-w-[35vw] truncate px-2.5 py-1 rounded bg-[#241c13] border border-[#e0b86e]/50 text-[10px] font-bold text-[#e0b86e] cursor-pointer"
-              >
-                Detayı Aç ({inspectedTech.shortTitle ?? inspectedTech.name})
-              </button>
-            )}
-          </div>
-        </footer>
       </div>
     </div>
   );
