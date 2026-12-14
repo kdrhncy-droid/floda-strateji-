@@ -258,6 +258,12 @@ export function evaluateWartimeAiOperations(params: {
     if (m.toTerritoryId) {
       targetedKeys.add(`${m.ownerId}|${m.toTerritoryId}`);
     }
+    // A multi-hop march is committed to its strategic destination, not merely
+    // its next transit province. Reserving both prevents the AI from repeatedly
+    // retargeting the same distant objective while armies approach it.
+    if (m.finalDestinationId) {
+      targetedKeys.add(`${m.ownerId}|${m.finalDestinationId}`);
+    }
     if (m.isNaval) {
       navalMoveOwners.add(m.ownerId);
     }
@@ -375,6 +381,9 @@ export function evaluateWartimeAiOperations(params: {
     marchingFromKeys.add(`${mv.ownerId}|${mv.fromTerritoryId}`);
     if (mv.toTerritoryId) {
       targetedKeys.add(`${mv.ownerId}|${mv.toTerritoryId}`);
+    }
+    if (mv.finalDestinationId) {
+      targetedKeys.add(`${mv.ownerId}|${mv.finalDestinationId}`);
     }
     if (mv.isNaval) {
       navalMoveOwners.add(mv.ownerId);

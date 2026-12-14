@@ -92,7 +92,7 @@ function makeActionCtx(
   };
 }
 
-test('Table-driven war participant resolution: alliance, defensive pact, vassal, and truce guardrails', () => {
+test('Table-driven war participant resolution: alliance, defensive pact, vassal, and called-alliance precedence', () => {
   const world = initializeWorld2026('WW2_1934');
   // A = Germany (276), B = Italy (380), C = France (250), D = UK (826), V = Austria (040)
   const cases: Array<{
@@ -135,7 +135,7 @@ test('Table-driven war participant resolution: alliance, defensive pact, vassal,
       expectedDefenders: ['250', '040'],
     },
     {
-      name: 'Active peace truce prevents ally B from joining A against C',
+      name: 'A called ally joins a newly declared war despite an opposing truce',
       setupRelations: {
         [relationKey('276', '380')]: makeRel('276', '380', {
           isAllied: true,
@@ -148,7 +148,7 @@ test('Table-driven war participant resolution: alliance, defensive pact, vassal,
       },
       calledAllyIds: ['380'],
       tick: 100,
-      expectedAttackers: ['276'],
+      expectedAttackers: ['276', '380'],
       expectedDefenders: ['250'],
     },
     {

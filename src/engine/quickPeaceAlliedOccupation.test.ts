@@ -135,7 +135,7 @@ test('defensive peace halves aggressive expansion consistently for quick and con
   }
 });
 
-test('truce blocks allies from rejoining against their former opponents', async () => {
+test('a new war declaration calls coalition allies despite an opposing truce, but mid-war re-entry remains blocked', async () => {
   const { getOrCreateRelation, relationKey, PEACE_TRUCE_TICKS } = await import('./core/diplomacyHelpers');
   const { resolveWarParticipants } = await import('./simulationEngine');
   const { callAllyToWarDomain } = await import('./actions/warActions');
@@ -144,16 +144,37 @@ test('truce blocks allies from rejoining against their former opponents', async 
   const ae = relationKey('A', 'E');
   const relations = {
     [pk]: { ...getOrCreateRelation({}, 'P', 'A'), isAllied: true, allianceType: 'OFFENSIVE' as const },
-    [ae]: { ...getOrCreateRelation({}, 'A', 'E'), truceUntilTick: input.tick + PEACE_TRUCE_TICKS },
+    [ae]: { ...getOrCreateRelation({}, 'A', 'E'), hasNonAggression: true, truceUntilTick: input.tick + PEACE_TRUCE_TICKS },
   };
-  const blocked = resolveWarParticipants('P', 'E', relations, input.nations, ['A'], input.tick);
-  assert.deepEqual(blocked.attackers, ['P']);
-  const allowed = resolveWarParticipants('P', 'E', relations, input.nations, ['A'], input.tick + PEACE_TRUCE_TICKS);
-  assert.ok(allowed.attackers.includes('A'));
+  const called = resolveWarParticipants('P', 'E', relations, input.nations, ['A'], input.tick);
+  assert.deepEqual(called.attackers, ['P', 'A']);
+  assert.deepEqual(called.offensiveAlliesCalled, ['A']);
+  const { clearOpposingWarPacts } = await import('./core/warPactCleanup');
+  const cleaned = clearOpposingWarPacts(relations, called.attackers, called.defenders);
+  assert.equal(cleaned[ae].truceUntilTick, 0, 'the war must clear the opposing truce');
+  assert.equal(cleaned[ae].hasNonAggression, false, 'the war must clear the opposing non-aggression pact');
   const war = { ...input.wars[0], attackers: ['P'] };
   const result = callAllyToWarDomain({ warId: 'W', allyNationId: 'A', playerNationId: 'P', tick: input.tick, gameMode: input.gameMode, nations: input.nations, relations, wars: [war], newsEvents: [] });
   assert.equal(result.wars, undefined);
   assert.match(result.toast || '', /ateşkes/);
+});
+
+test('defensive-pact ally joins when the player is attacked despite its truce and NAP with the aggressor', async () => {
+  const { getOrCreateRelation, relationKey } = await import('./core/diplomacyHelpers');
+  const { resolveWarParticipants } = await import('./simulationEngine');
+  const { clearOpposingWarPacts } = await import('./core/warPactCleanup');
+  const input = fixture();
+  const pactKey = relationKey('P', 'A');
+  const enemyPactKey = relationKey('A', 'E');
+  const relations = {
+    [pactKey]: { ...getOrCreateRelation({}, 'P', 'A'), isAllied: true, allianceType: 'DEFENSIVE' as const },
+    [enemyPactKey]: { ...getOrCreateRelation({}, 'A', 'E'), hasNonAggression: true, truceUntilTick: input.tick + 50 },
+  };
+  const resolution = resolveWarParticipants('E', 'P', relations, input.nations, undefined, input.tick);
+  assert.deepEqual(resolution.defenders, ['P', 'A']);
+  const afterWar = clearOpposingWarPacts(relations, resolution.attackers, resolution.defenders);
+  assert.equal(afterWar[enemyPactKey].hasNonAggression, false);
+  assert.equal(afterWar[enemyPactKey].truceUntilTick, 0);
 });
 
 test('forced land orders cannot bypass an active peace truce', async () => {

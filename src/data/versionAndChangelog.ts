@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.11.0';
+export const APP_VERSION = '1.11.1';
 export const APP_BUILD_DATE = '14 Aralık 2026';
 export const APP_CREATOR = 'Kadir';
 export const APP_CREATOR_TITLE = 'Yapımcı & Yönetici';
@@ -20,10 +20,20 @@ export interface RoadmapMilestone {
 
 export const VERSION_RELEASES: VersionReleaseEntry[] = [
   {
+    version: '1.11.1',
+    title: 'Savaş İttifakları ve Ordu Hareketi Düzeltmeleri',
+    dateLabel: '14 Aralık 2026',
+    isCurrent: true,
+    highlights: [
+      'Savaşa Müttefik Çağırma: Yeni bir savaşta çağrılan müttefikler, karşı tarafla olan ateşkes veya saldırmazlık paktı yüzünden koalisyondan sessizce çıkarılmaz; savaşa katılımla uyumsuz paktlar temizlenir. Savaş sürerken sonradan katılım için mevcut ateşkes koruması devam eder.',
+      'Çok Duraklı Ordu Hedefi: YZ orduları birden fazla eyalet üzerinden stratejik hedefe ilerlerken son hedef de hareket taahhüdü olarak kaydedilir; aynı hedefe tekrar tekrar yeni taarruz emri verilmesi önlenir.',
+      'Ricat Birlikleri: Ricat varışında mevcut Ricat Alayı ile toparlanma hedefleri birleştirilir; özel birlikler ayrı tutulur. Bu davranış için gerileme testleri eklendi.',
+    ],
+  },
+  {
     version: '1.11.0',
     title: 'Yeniden Tasarlanan Teknoloji Ağacı ve Sonsuz Araştırma',
     dateLabel: '14 Aralık 2026',
-    isCurrent: true,
     highlights: [
       'Teknoloji Ağacı: Dallar ve ön koşullar ferah, yatay bir araştırma haritasına taşındı; ince bağlantı çizgileri, sahne görselleri ve seçilebilir kartlar araştırma yolunu görünür kılar.',
       'Yatay Telefon Desteği: Ağaç yalnızca yatay ekranda açılır; iPhone’da dikey tutulduğunda cihazı çevirmeyi isteyen bir ekran gösterilir. Kart boyutları küçültülmek yerine yatay harita kaydırılarak gezilir.',
