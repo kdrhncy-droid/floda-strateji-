@@ -5,8 +5,10 @@ import { getTerritoryAssimilationEfficiency } from '../core/riseAndAssimilationH
 import { computeCivilizationLegacyModifiers } from '../civilizationLegacyEngine';
 import {
   calculateInfrastructureUpkeep,
+  calculateOverextensionUpkeep,
   computeAdminCostMult,
 } from '../simulationEngine';
+import { calculateEconomyTechnologyModifiers } from '../core/techEconomyModifiers';
 import { TechAdvantageModifiers } from '../researchAndAdvantagesEngine';
 import {
   computeNationalSupplyCapacity,
@@ -108,21 +110,15 @@ export function computeAiWeeklyEconomyNet(
         )
       : 1.0;
 
-  let taxTechMult = 1.0;
-  if (unlockedTechs.includes('eco_1')) taxTechMult += 0.15;
-  if (unlockedTechs.includes('eco_3b')) taxTechMult += 0.12;
-  if (unlockedTechs.includes('eco_4')) taxTechMult += 0.2;
-  if (unlockedTechs.includes('eco_6')) taxTechMult += 0.2;
-  if (unlockedTechs.includes('eco_8')) taxTechMult += 0.2;
-  if (unlockedTechs.includes('eco_10')) taxTechMult += 0.25;
-  if (enactedReforms.includes('ref_free_trade_zones')) taxTechMult += 0.2;
+  const economyTechModifiers = calculateEconomyTechnologyModifiers(unlockedTechs);
+  const taxTechMult =
+    economyTechModifiers.taxMultiplier +
+    (enactedReforms.includes('ref_free_trade_zones') ? 0.2 : 0);
 
-  let prodTechMult = 1.0 + (((nation.budget?.economy ?? 25) - 25) * 0.006);
-  if (unlockedTechs.includes('eco_2')) prodTechMult += 0.25;
-  if (unlockedTechs.includes('eco_6')) prodTechMult += 0.25;
-  if (unlockedTechs.includes('eco_8')) prodTechMult += 0.25;
-  if (unlockedTechs.includes('eco_10')) prodTechMult += 0.3;
-  if (unlockedTechs.includes('sci_4')) prodTechMult += 0.35;
+  const prodTechMult =
+    1.0 +
+    ((nation.budget?.economy ?? 25) - 25) * 0.008 +
+    (economyTechModifiers.productionMultiplier - 1);
 
   const taxRateFactor = (nation.taxRate || 25) / 25;
   const dailyTax =
@@ -188,9 +184,13 @@ export function computeAiWeeklyEconomyNet(
     capitalPalaceLevels,
     nation,
   });
-  const overextensionWeekly = Math.round(
-    unassimilatedCount * 4.5 * adminCostMult * 7
-  );
+  const infrastructure = calculateInfrastructureUpkeep(ownedTerrs, adminCostMult);
+  const overextensionWeekly =
+    calculateOverextensionUpkeep(
+      unassimilatedCount,
+      infrastructure.effectiveProvinces,
+      adminCostMult
+    ) * 7;
   const weeklyMilitaryUpkeep =
     Math.round(
       (totalAiGarrison / 1000) *
@@ -200,8 +200,7 @@ export function computeAiWeeklyEconomyNet(
         7
     ) + overextensionWeekly;
 
-  const weeklyInfrastructureUpkeep =
-    calculateInfrastructureUpkeep(ownedTerrs, adminCostMult).totalGold * 7;
+  const weeklyInfrastructureUpkeep = infrastructure.totalGold * 7;
 
   let netWeeklyGain = Math.round(
     grossWeeklyGain - weeklyMilitaryUpkeep - weeklyInfrastructureUpkeep

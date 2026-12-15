@@ -70,6 +70,7 @@ import {
   computeAdvancedBuildingsProvinceEffects,
 } from "./core/techBuildingsCalc";
 import { computeExtendedTechAdvantageBonuses } from "./techAdvantageExtended";
+import { calculateEconomyTechnologyModifiers } from "./core/techEconomyModifiers";
 
 export {
   adjustAggressiveExpansionGain,
@@ -123,6 +124,8 @@ export interface NationEconomyBreakdown {
   vassalIncome: number;
   vassalTributeOut: number;
   militaryUpkeep: number;
+  /** Daily assimilation/overextension upkeep after applying the empire-size softening factor. */
+  overextensionUpkeep: number;
   /** v1.7.0 Gerçekçi Giderler: daily maintenance of every building level (forts, roads, schools, ports...) */
   buildingMaintenanceUpkeep: number;
   /** v1.7.0 Gerçekçi Giderler: daily provincial governance cost (governors, tax collectors, couriers) */
@@ -217,6 +220,7 @@ export function calculateInfrastructureUpkeep(
   adminCostMult: number
 ): {
   totalBuildingLevels: number;
+  effectiveProvinces: number;
   buildingMaintenanceGold: number;
   governanceGold: number;
   totalGold: number;
@@ -241,10 +245,30 @@ export function calculateInfrastructureUpkeep(
   const totalGold = Math.round((buildingMaintenanceGold + governanceGold) * adminCostMult);
   return {
     totalBuildingLevels,
+    effectiveProvinces,
     buildingMaintenanceGold: Number((buildingMaintenanceGold * adminCostMult).toFixed(1)),
     governanceGold: Number((governanceGold * adminCostMult).toFixed(1)),
     totalGold,
   };
+}
+
+/**
+ * Daily cost of unassimilated territory. Large empires receive a floor-capped
+ * discount so colonial administration remains a cost without bankrupting every
+ * country whose map footprint is large.
+ */
+export function calculateOverextensionUpkeep(
+  unassimilatedProvinceCount: number,
+  effectiveProvinces: number,
+  adminCostMult: number
+): number {
+  const provinceCount = Math.max(0, unassimilatedProvinceCount);
+  if (provinceCount === 0) return 0;
+  const sizeMultiplier = Math.max(
+    0.3,
+    Math.min(1, 12 / Math.max(12, effectiveProvinces))
+  );
+  return Math.round(provinceCount * 4.5 * adminCostMult * sizeMultiplier);
 }
 
 type ResourceEconomicEffect = {
@@ -618,6 +642,7 @@ export function calculateNationEconomy(
 
   const unlockedTechs = nation.unlockedTechs || [];
   const enactedReforms = nation.enactedReforms || [];
+  const economyTechModifiers = calculateEconomyTechnologyModifiers(unlockedTechs);
   const budget = nation.budget || {
     military: 35,
     economy: 30,
@@ -649,24 +674,14 @@ export function calculateNationEconomy(
     effectiveTick
   );
   const taxRateFactor = (nation.taxRate || 25) / 25;
-  let taxTechMult =
+  const taxTechMult =
     1 +
     ideology.taxBonus / 100 +
     rulerMods.taxMultDelta +
-    riseBonuses.taxPct / 100;
-  taxTechMult += resourceEffects.taxPct / 100;
-  if (unlockedTechs.includes('eco_1')) taxTechMult += 0.15;
-  if (unlockedTechs.includes('eco_3b')) taxTechMult += 0.12;
-  if (unlockedTechs.includes('eco_4')) taxTechMult += 0.2;
-  if (unlockedTechs.includes('eco_5b')) taxTechMult += 0.25;
-  if (unlockedTechs.includes('eco_6')) taxTechMult += 0.2;
-  if (unlockedTechs.includes('eco_7')) taxTechMult += 0.2;
-  if (unlockedTechs.includes('eco_8')) taxTechMult += 0.2;
-  if (unlockedTechs.includes('eco_9')) taxTechMult += 0.22;
-  if (unlockedTechs.includes('eco_10')) taxTechMult += 0.25;
-  if (unlockedTechs.includes('eco_11')) taxTechMult += 0.15;
-  if (unlockedTechs.includes('eco_12')) taxTechMult += 0.2;
-  if (enactedReforms.includes('ref_free_trade_zones')) taxTechMult += 0.2;
+    riseBonuses.taxPct / 100 +
+    resourceEffects.taxPct / 100 +
+    (economyTechModifiers.taxMultiplier - 1) +
+    (enactedReforms.includes('ref_free_trade_zones') ? 0.2 : 0);
 
   const crimeProfile = computeNationCrimeProfile(nation, allHeldTerritories);
 
@@ -683,25 +698,11 @@ export function calculateNationEconomy(
   );
   const taxIncome = Math.round(rawTaxIncome * crimeProfile.economyMultiplier);
 
-  let prodMult = 1 + ((budget.economy || 25) - 25) * 0.008;
-  prodMult += resourceEffects.productionPct / 100;
-  if (unlockedTechs.includes('eco_2')) prodMult += 0.25;
-  if (unlockedTechs.includes('eco_2b')) prodMult += 0.15;
-  if (unlockedTechs.includes('eco_6')) prodMult += 0.25;
-  if (unlockedTechs.includes('eco_7')) prodMult += 0.25;
-  if (unlockedTechs.includes('eco_8')) prodMult += 0.25;
-  if (unlockedTechs.includes('eco_9')) prodMult += 0.28;
-  if (unlockedTechs.includes('eco_10')) prodMult += 0.3;
-  if (unlockedTechs.includes('eco_11')) prodMult += 0.25;
-  if (unlockedTechs.includes('eco_12')) prodMult += 0.3;
-  if (unlockedTechs.includes('sci_2')) prodMult += 0.15;
-  if (unlockedTechs.includes('sci_4')) prodMult += 0.35;
-  if (unlockedTechs.includes('sci_4b')) prodMult += 0.2;
-  if (unlockedTechs.includes('sci_5')) prodMult += 0.2;
-  if (unlockedTechs.includes('sci_6b')) prodMult += 0.2;
-  if (unlockedTechs.includes('sci_9')) prodMult += 0.22;
-  if (unlockedTechs.includes('sci_10')) prodMult += 0.25;
-  if (unlockedTechs.includes('sci_12b')) prodMult += 0.15;
+  const prodMult =
+    1 +
+    ((budget.economy || 25) - 25) * 0.008 +
+    resourceEffects.productionPct / 100 +
+    (economyTechModifiers.productionMultiplier - 1);
 
   const energyProfile = computeNationEnergyProfile(nation, ownedTerritories);
   const civilianIncomeMult = computeCivilianIncomeMult(nation.militaryFactoryShare);
@@ -878,8 +879,12 @@ export function calculateNationEconomy(
   });
   // v1.7.0 Gerçekçi Giderler: the opaque ">36 provinces" surcharge is replaced by an itemised,
   // transparent bill — every province pays governance and every building level pays maintenance.
-  const overextensionUpkeep = Math.round(unassimilatedProvinceCount * 4.5 * adminCostMult);
   const rawInfra = calculateInfrastructureUpkeep(ownedTerritories, adminCostMult);
+  const overextensionUpkeep = calculateOverextensionUpkeep(
+    unassimilatedProvinceCount,
+    rawInfra.effectiveProvinces,
+    adminCostMult
+  );
   const infraMaint = Number((rawInfra.buildingMaintenanceGold * legMods.buildingMaintenanceMult * extAdv.buildingMaintenanceMult).toFixed(1));
   const infraGov = Number((rawInfra.governanceGold * extAdv.adminGovernanceMult).toFixed(1));
   const infrastructure = { ...rawInfra, buildingMaintenanceGold: infraMaint, governanceGold: infraGov, totalGold: Math.round(infraMaint + infraGov) };
@@ -988,6 +993,7 @@ export function calculateNationEconomy(
     vassalIncome,
     vassalTributeOut,
     militaryUpkeep,
+    overextensionUpkeep,
     navalUpkeep,
     totalWarships: navalUpkeepInfo.totalWarships,
     inflationPenalty,

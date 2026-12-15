@@ -74,6 +74,19 @@ interface Sample {
     infrastructureUpkeep: number;
     wars: number;
   };
+  watchedNationEconomies: Array<{
+    id: string;
+    name: string;
+    isPlayerEconomy: boolean;
+    provinces: number;
+    treasury: number;
+    netMonthlyGold: number;
+    taxMonthlyGold: number;
+    productionMonthlyGold: number;
+    tradeMonthlyGold: number;
+    expensesMonthlyGold: number;
+    ecoScienceTechs: number;
+  }>;
   top10: Array<{ id: string; name: string; rank: number; score: number }>;
 }
 
@@ -95,6 +108,19 @@ function median(values: number[]): number {
 function countNewWars(wars: ActiveWar[], fromTick: number, toTick: number): ActiveWar[] {
   return wars.filter((w) => w.startedTick > fromTick && w.startedTick <= toTick);
 }
+
+const WATCHED_ECONOMY_NATION_IDS = [
+  '643', // Soviet Union
+  '840', // United States
+  '276', // Germany
+  '380', // Italy
+  '792', // Turkey / player
+  '616', // Poland
+  '250', // France
+  '826', // United Kingdom
+  '620', // Portugal
+  '392', // Japan
+] as const;
 
 function makeRng(seed: number): () => number {
   let state = seed >>> 0;
@@ -237,7 +263,30 @@ function sampleState(params: {
       infrastructureUpkeep: turkeyEcon?.infrastructureUpkeep ?? 0,
       wars: wars.filter((w) => w.attackers.includes('792') || w.defenders.includes('792')).length,
     },
+    watchedNationEconomies: WATCHED_ECONOMY_NATION_IDS.map((nationId) => {
+      const nation = nations[nationId];
+      const economy = economyByNation.get(nationId);
+      const provinces = ownedProvinces.get(nationId) ?? 0;
+      return {
+        id: nationId,
+        name: nation?.name ?? nationId,
+        isPlayerEconomy: nationId === '792',
+        provinces,
+        treasury: Math.round(nation?.treasury ?? 0),
+        netMonthlyGold: Math.round((economy?.netDailyGold ?? 0) * 30),
+        taxMonthlyGold: Math.round((economy?.taxIncome ?? 0) * 30),
+        productionMonthlyGold: Math.round((economy?.productionIncome ?? 0) * 30),
+        tradeMonthlyGold: Math.round((economy?.tradeIncome ?? 0) * 30),
+        expensesMonthlyGold: Math.round(
+          ((economy?.militaryUpkeep ?? 0) + (economy?.infrastructureUpkeep ?? 0)) * 30
+        ),
+        ecoScienceTechs:
+          nation?.unlockedTechs.filter((tech) => tech.startsWith('eco_') || tech.startsWith('sci_'))
+            .length ?? 0,
+      };
+    }),
     top10: rankings.slice(0, 10).map((r, i) => ({
+
       id: r.nation.id,
       name: r.nation.name,
       rank: i + 1,

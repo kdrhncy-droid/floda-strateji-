@@ -3,13 +3,18 @@ import assert from 'node:assert/strict';
 import type { Nation, Territory } from '../types/game';
 import {
   BUILDING_MAINTENANCE_GOLD_PER_LEVEL,
+  DENSE_DISTRICT_GOVERNANCE_FACTOR,
   FREE_GOVERNED_PROVINCES,
   PROVINCE_GOVERNANCE_GOLD_PER_DAY,
   calculateInfrastructureUpkeep,
   calculateNationEconomy,
+  calculateOverextensionUpkeep,
   computeAdminCostMult,
 } from './simulationEngine';
 import { computeGameTick } from './tickEngine';
+import { computeAiWeeklyEconomyNet } from './ai/aiEconomyBalance';
+import { computeCivilizationLegacyModifiers } from './civilizationLegacyEngine';
+import { computeTechAdvantageModifiers } from './researchAndAdvantagesEngine';
 import { DEFAULT_GAME_SETTINGS } from './gameSettings';
 import { mkFaz3Nation, mkFaz3Territory } from '../testHelpers/mockWorldFactories';
 
@@ -42,6 +47,7 @@ test('Gerçekçi Giderler: every building level pays daily maintenance and provi
     1 * BUILDING_MAINTENANCE_GOLD_PER_LEVEL.factory +
     1 * BUILDING_MAINTENANCE_GOLD_PER_LEVEL.tradeHub;
   assert.equal(infra.totalBuildingLevels, 7);
+  assert.equal(infra.effectiveProvinces, 3);
   assert.equal(infra.buildingMaintenanceGold, Number(expectedBuildings.toFixed(1)));
   assert.equal(infra.governanceGold, 0, `first ${FREE_GOVERNED_PROVINCES} provinces are governed directly`);
   assert.equal(infra.totalGold, Math.round(expectedBuildings));
@@ -53,7 +59,9 @@ test('Gerçekçi Giderler: every building level pays daily maintenance and provi
   const dense = mkFaz3Territory('D1', {
     ownerId: 'A', garrison: 0, buildings: { ...NO_BLD }, isDenseSubDistrict: true,
   });
-  assert.equal(calculateInfrastructureUpkeep([dense], 1).governanceGold, 0);
+  const denseInfra = calculateInfrastructureUpkeep([dense], 1);
+  assert.equal(denseInfra.effectiveProvinces, DENSE_DISTRICT_GOVERNANCE_FACTOR);
+  assert.equal(denseInfra.governanceGold, 0);
 
   // Courthouse + capital palace + adm_10/11 lower the whole bill (administration pays off)
   const base = calculateInfrastructureUpkeep(many, 1).totalGold;
@@ -67,6 +75,65 @@ test('Gerçekçi Giderler: every building level pays daily maintenance and provi
   });
   assert.equal(noAdmin, 1);
   assert.ok(withAdmin < 0.5, `courthouse + palace + adm techs must cut the bill (got ${withAdmin})`);
+});
+
+test('overextension upkeep scales with effective provinces and matches player/AI expense paths', () => {
+  assert.equal(calculateOverextensionUpkeep(4, 12, 1), 18);
+  assert.equal(calculateOverextensionUpkeep(4, 24, 1), 9);
+  assert.equal(calculateOverextensionUpkeep(4, 60, 1), 5);
+  assert.equal(calculateOverextensionUpkeep(4, 60, 0.8), 4);
+  assert.equal(calculateOverextensionUpkeep(0, 60, 1), 0);
+
+  const nation = mkFaz3Nation('A', { name: 'Krallık', capitalTerritoryId: 'P0' });
+  const provinces = Array.from({ length: 60 }, (_, i) =>
+    mkFaz3Territory(`P${i}`, {
+      ownerId: 'A',
+      coreOwnerId: i < 4 ? 'B' : 'A',
+      assimilation: i < 4 ? 52 : 100,
+      garrison: 0,
+      units: { infantry: 0, armor: 0, airDrone: 0 },
+      buildings: { ...NO_BLD },
+    })
+  );
+  const territories = Object.fromEntries(provinces.map((province) => [province.id, province]));
+  const adminCostMult = computeAdminCostMult({
+    courthouseDiscountSum: 0,
+    capitalPalaceLevels: 0,
+    nation,
+  });
+  const infrastructure = calculateInfrastructureUpkeep(provinces, adminCostMult);
+  const expectedDailyOverextension = calculateOverextensionUpkeep(
+    4,
+    infrastructure.effectiveProvinces,
+    adminCostMult
+  );
+  const playerEconomy = calculateNationEconomy(
+    nation,
+    territories,
+    { A: nation },
+    {},
+    [],
+    [],
+    'WW2_1934'
+  );
+  assert.equal(playerEconomy.overextensionUpkeep, expectedDailyOverextension);
+
+  const aiEconomy = computeAiWeeklyEconomyNet({
+    nation,
+    ownedTerrs: provinces,
+    totalAiGarrison: 0,
+    weeklyStraitTolls: 0,
+    activeWarCount: 0,
+    vassalCount: 0,
+    courthouseDiscountSum: 0,
+    capitalPalaceLevels: 0,
+    crimeEconomyMultiplier: 1,
+    advMods: computeTechAdvantageModifiers(nation),
+    legMods: computeCivilizationLegacyModifiers(nation),
+    aiDiffIncomeMult: 1,
+    gameMode: 'WW2_1934',
+  });
+  assert.equal(aiEconomy.weeklyMilitaryUpkeep, expectedDailyOverextension * 7);
 });
 
 test('Gerçekçi Giderler: the itemised infrastructure bill is part of the nation economy and its net budget', () => {
@@ -183,9 +250,26 @@ test('Gerçekçi Giderler: AI empires pay the same weekly infrastructure bill fr
   const plainWeeklyBill = calculateInfrastructureUpkeep(Object.values(plain.territories), 1).totalGold * 7;
   const builtWeeklyBill = calculateInfrastructureUpkeep(Object.values(built.territories), 1).totalGold * 7;
   const extraBill = builtWeeklyBill - plainWeeklyBill;
-  assert.ok(
-    plainTreasury - builtTreasury >= extraBill * 0.65,
-    `extra weekly infra bill ≈ ${extraBill} (net of building income), observed delta ${plainTreasury - builtTreasury}`
+  const aiWeeklyInfrastructureBill = (world: { nation: Nation; territories: Record<string, Territory> }) =>
+    computeAiWeeklyEconomyNet({
+      nation: world.nation,
+      ownedTerrs: Object.values(world.territories),
+      totalAiGarrison: Object.values(world.territories).reduce((sum, province) => sum + province.garrison, 0),
+      weeklyStraitTolls: 0,
+      activeWarCount: 0,
+      vassalCount: 0,
+      courthouseDiscountSum: 0,
+      capitalPalaceLevels: 0,
+      crimeEconomyMultiplier: 1,
+      advMods: computeTechAdvantageModifiers(world.nation),
+      legMods: computeCivilizationLegacyModifiers(world.nation),
+      aiDiffIncomeMult: 1,
+      gameMode: 'EMPIRES_1440',
+    }).weeklyInfrastructureUpkeep;
+  assert.equal(
+    aiWeeklyInfrastructureBill(built) - aiWeeklyInfrastructureBill(plain),
+    extraBill,
+    'AI weekly economy must deduct the same infrastructure bill as the shared upkeep calculator'
   );
 });
 
