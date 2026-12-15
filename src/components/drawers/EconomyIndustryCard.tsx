@@ -32,8 +32,9 @@ export const EconomyIndustryCard: React.FC<EconomyIndustryCardProps> = ({
         territories: ownedTerritories,
         wars,
         energyProductionMult,
+        gameMode,
       }),
-    [playerNation, ownedTerritories, wars, energyProductionMult]
+    [playerNation, ownedTerritories, wars, energyProductionMult, gameMode]
   );
 
   const civIncomePct = Math.round((profile.civilianIncomeMult - 1) * 100);

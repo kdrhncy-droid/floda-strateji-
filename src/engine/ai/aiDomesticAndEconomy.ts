@@ -377,7 +377,7 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
     wars,
     nextTick,
     stepIndex,
-    gameMode: _gameMode,
+    gameMode,
     aiAggressiveness,
     campaignDifficulty,
     actorPersonality,
@@ -471,6 +471,7 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
       totalActiveTroops: precomputedTotalActiveTroops,
       precomputedBlockadedIds,
       precomputedOwnedProvs: ownedProvinces,
+      gameMode,
     });
     cachedAiNationalSupply = aiNationalSupply;
     const capitalProv = ownedProvinces.find(
@@ -872,6 +873,7 @@ export function evaluateAiDomesticGovernanceAndBuild(params: {
     totalActiveTroops: precomputedTotalActiveTroops,
     precomputedBlockadedIds,
     precomputedOwnedProvs: ownedProvinces,
+    gameMode,
   });
   const isAlreadyOverNationalSupply = aiSupplyCheck.utilizationRatio >= 1.0;
   const baseTargetBorderGarrison =

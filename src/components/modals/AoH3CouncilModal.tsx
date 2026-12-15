@@ -333,9 +333,10 @@ export const AoH3CouncilModal: React.FC<AoH3CouncilModalProps> = ({
     return computeNationRegimentStats(
       playerNation,
       territories,
-      garrisons + marching
+      garrisons + marching,
+      gameMode
     );
-  }, [ownedTerritories, movements, playerNation, territories]);
+  }, [ownedTerritories, movements, playerNation, territories, gameMode]);
 
   const totalPlayerPop = useMemo(() => {
     let pop = 0;

@@ -260,7 +260,7 @@ export function upgradeBuildingDomain(params: {
   }
 
   // Constructions are major multi-month / multi-hundred-day strategic projects (120–480+ days)
-  const totalDays = calculateBuildingConstructionDays(def.baseBuildDays, currentLvl, getBuildingDurationMultiplier(p));
+  const totalDays = calculateBuildingConstructionDays(def.baseBuildDays, currentLvl, getBuildingDurationMultiplier(p, gameMode));
 
   return {
     nations: {
@@ -395,7 +395,7 @@ export function batchUpgradeBuildingDomain(params: {
   let cappedBySites = 0;
   const nextTerritories = { ...territories };
   const ts = Date.now();
-  const durationMult = getBuildingDurationMultiplier(p);
+  const durationMult = getBuildingDurationMultiplier(p, gameMode);
 
   for (let idx = 0; idx < eligible.length; idx++) {
     if (remainingSites <= 0) {

@@ -329,6 +329,7 @@ export function computeNationIndustrialEquipmentProfile(params: {
   wars?: ActiveWar[];
   energyProductionMult?: number;
   totalTroopsOverride?: number;
+  gameMode?: GameModeId;
 }): NationIndustrialEquipmentProfile {
   const {
     nation,
@@ -336,6 +337,7 @@ export function computeNationIndustrialEquipmentProfile(params: {
     wars,
     energyProductionMult = 1.0,
     totalTroopsOverride,
+    gameMode = 'STANDARD_2026',
   } = params;
 
   const militaryFactoryShare = clampMilitaryFactoryShare(
@@ -463,7 +465,7 @@ export function computeNationIndustrialEquipmentProfile(params: {
     (totalIndustrialCapacity * milShare + dedicatedArmoryCap * safeEnergyMult).toFixed(1)
   );
 
-  const focusMods = computeNationFocusModifiers(nation);
+  const focusMods = computeNationFocusModifiers(nation, gameMode);
 
   // Civilian Industry tradeoffs: construction speed & domestic production efficiency
   const constructionSpeedMult = Number(
@@ -599,18 +601,20 @@ export function advanceNationDailyEquipment(params: {
   wars: ActiveWar[];
   isHuman: boolean;
   energyProductionMult?: number;
+  gameMode?: GameModeId;
 }): {
   equipmentLight: number;
   equipmentHeavy: number;
   militaryFactoryShare: number;
   changed: boolean;
 } {
-  const { nation, ownedTerritories, wars, isHuman, energyProductionMult = 1.0 } = params;
+  const { nation, ownedTerritories, wars, isHuman, energyProductionMult = 1.0, gameMode = 'STANDARD_2026' } = params;
   const profile = computeNationIndustrialEquipmentProfile({
     nation,
     territories: ownedTerritories,
     wars,
     energyProductionMult,
+    gameMode,
   });
 
   const nextLight = Math.max(

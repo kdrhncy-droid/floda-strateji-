@@ -10,7 +10,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { Nation, Territory } from '../../types/game';
+import { GameModeId, Nation, Territory } from '../../types/game';
 import {
   computeInvestInProvinceManpowerCost,
   PROVINCE_MANPOWER_INVEST_CAP_GAIN,
@@ -30,6 +30,7 @@ interface ManpowerInvestmentModalProps {
   playerEconomy: NationEconomyBreakdown;
   playerManpowerCap: number;
   territories: Record<string, Territory>;
+  gameMode?: GameModeId;
   onClose: () => void;
   onInvestInProvinceManpower: (territoryId?: string) => void;
   onFocusTerritory?: (territoryId: string) => void;
@@ -41,6 +42,7 @@ export const ManpowerInvestmentModal: React.FC<ManpowerInvestmentModalProps> = (
   playerEconomy,
   playerManpowerCap,
   territories,
+  gameMode = 'STANDARD_2026',
   onClose,
   onInvestInProvinceManpower,
   onFocusTerritory,
@@ -98,8 +100,8 @@ export const ManpowerInvestmentModal: React.FC<ManpowerInvestmentModalProps> = (
     return total;
   }, [ownedTerritories, playerNation.id]);
   const armyStats = useMemo(
-    () => computeNationRegimentStats(playerNation, ownedTerritories, currentArmy),
-    [playerNation, ownedTerritories, currentArmy]
+    () => computeNationRegimentStats(playerNation, ownedTerritories, currentArmy, gameMode),
+    [playerNation, ownedTerritories, currentArmy, gameMode]
   );
 
   if (!open) return null;

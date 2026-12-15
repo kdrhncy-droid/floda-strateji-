@@ -117,7 +117,7 @@ export const Hoi4MilitaryPanel: React.FC<CommandDrawersProps> = ({
 
   const modernizedTier = getNationModernizedTier(playerNation);
   const activeArmyGen = getArmyGenerationInfo(gameMode, modernizedTier);
-  const manpowerCap = computeNationManpowerCap(playerNation, territories);
+  const manpowerCap = computeNationManpowerCap(playerNation, territories, gameMode);
   const equipmentProfile = useMemo(
     () =>
       computeNationIndustrialEquipmentProfile({
@@ -125,8 +125,9 @@ export const Hoi4MilitaryPanel: React.FC<CommandDrawersProps> = ({
         territories: ownedProvinces,
         wars,
         energyProductionMult: playerEconomy.energyProfile?.productionMultiplier ?? 1.0,
+        gameMode,
       }),
-    [playerNation, ownedProvinces, wars, playerEconomy.energyProfile?.productionMultiplier]
+    [playerNation, ownedProvinces, wars, playerEconomy.energyProfile?.productionMultiplier, gameMode]
   );
   const navalUpkeepInfo = useMemo(
     () => computeNationNavalUpkeep(playerNation.id, navalFleets),
@@ -169,8 +170,8 @@ export const Hoi4MilitaryPanel: React.FC<CommandDrawersProps> = ({
     [allPlayerArmies, playerSeaArmies, relevantMovements, playerNation.id]
   );
   const regimentStats = useMemo(
-    () => computeNationRegimentStats(playerNation, ownedProvinces, totalStandingArmy),
-    [playerNation, ownedProvinces, totalStandingArmy]
+    () => computeNationRegimentStats(playerNation, ownedProvinces, totalStandingArmy, gameMode),
+    [playerNation, ownedProvinces, totalStandingArmy, gameMode]
   );
   const nationalSupply = playerEconomy.nationalSupply;
   const supplyHealthPct = nationalSupply?.totalCapacity

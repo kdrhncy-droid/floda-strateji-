@@ -112,7 +112,7 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = (props) => {
 
   const modernizedTier = getNationModernizedTier(playerNation);
   const activeArmyGen = getArmyGenerationInfo(gameMode, modernizedTier);
-  const manpowerCap = computeNationManpowerCap(playerNation, territories);
+  const manpowerCap = computeNationManpowerCap(playerNation, territories, gameMode);
   const equipmentProfile = useMemo(
     () =>
       computeNationIndustrialEquipmentProfile({
@@ -120,8 +120,9 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = (props) => {
         territories: ownedProvinces,
         wars,
         energyProductionMult: playerEconomy.energyProfile?.productionMultiplier ?? 1.0,
+        gameMode,
       }),
-    [playerNation, ownedProvinces, wars, playerEconomy.energyProfile?.productionMultiplier]
+    [playerNation, ownedProvinces, wars, playerEconomy.energyProfile?.productionMultiplier, gameMode]
   );
   const equipmentBonusPct = Math.round((equipmentProfile.combatMultiplier - 1) * 100);
 
@@ -196,9 +197,10 @@ export const MilitaryDrawer: React.FC<CommandDrawersProps> = (props) => {
       computeNationRegimentStats(
         playerNation,
         ownedProvinces,
-        totalStandingArmy
+        totalStandingArmy,
+        gameMode
       ),
-    [playerNation, ownedProvinces, totalStandingArmy]
+    [playerNation, ownedProvinces, totalStandingArmy, gameMode]
   );
 
   const nationalSupply = playerEconomy.nationalSupply;

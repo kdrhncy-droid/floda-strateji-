@@ -64,8 +64,9 @@ export const MilitaryIndustryEquipmentSection: React.FC<
         territories: ownedProvinces,
         wars,
         energyProductionMult,
+        gameMode,
       }),
-    [providedProfile, playerNation, ownedProvinces, wars, energyProductionMult]
+    [providedProfile, playerNation, ownedProvinces, wars, energyProductionMult, gameMode]
   );
   const combatBonusPct = Math.round((profile.combatMultiplier - 1) * 100);
   const civIncomePct = Math.round((profile.civilianIncomeMult - 1) * 100);
@@ -105,7 +106,7 @@ export const MilitaryIndustryEquipmentSection: React.FC<
   const applyShare = (nextShare: number) => {
     const projected = computeNationIndustrialEquipmentProfile({
       nation: { ...playerNation, militaryFactoryShare: nextShare },
-      territories: ownedProvinces, wars, energyProductionMult,
+      territories: ownedProvinces, wars, energyProductionMult, gameMode,
     });
     setSharePreview({
       from: profile.militaryFactoryShare,

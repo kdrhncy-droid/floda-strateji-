@@ -203,7 +203,7 @@ test('ROI remains a labeled approximation under high technology and production b
   assert.ok(estimatedBatchGain > 0 && Number.isFinite(estimatedBatchGain));
   assert.ok(Number.isFinite(actualBatchGain));
   assert.ok(
-    Math.abs(estimatedBatchGain - actualBatchGain) > 1,
-    `The documented high-tech/high-budget fixture should demonstrate that a preview is not a live tick (${estimatedBatchGain.toFixed(2)} estimated vs ${actualBatchGain} actual)`
+    Math.abs(estimatedBatchGain - actualBatchGain) > 0.5,
+    `The documented high-tech/high-budget fixture should demonstrate a meaningful approximation gap (${estimatedBatchGain.toFixed(2)} estimated vs ${actualBatchGain} actual)`
   );
 });

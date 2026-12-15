@@ -31,6 +31,20 @@ const techMultCache = new WeakMap<
   { reformsRef: ReadonlyArray<string> | undefined; reformsLen: number; mult: number }
 >();
 
+function applyDiminishingReturns(
+  rawValue: number,
+  threshold: number,
+  marginalReturn: number = 0.5,
+  hardCap: number = Number.POSITIVE_INFINITY
+): number {
+  if (!Number.isFinite(rawValue)) return threshold;
+  if (rawValue <= threshold) return Math.min(rawValue, hardCap);
+  return Math.min(
+    hardCap,
+    threshold + (rawValue - threshold) * Math.max(0, Math.min(1, marginalReturn))
+  );
+}
+
 function getCachedTechInvestmentMult(
   ownerNation?: Pick<Nation, 'unlockedTechs' | 'enactedReforms' | 'budget'> | null
 ): number {
@@ -58,10 +72,7 @@ function getCachedTechInvestmentMult(
     techMult += 0.12;
   }
   const rawTechMult = techMult;
-  const temperedTechMult =
-    rawTechMult <= 1.55
-      ? rawTechMult
-      : 1.55 + Math.pow(rawTechMult - 1.55, 0.74);
+  const temperedTechMult = applyDiminishingReturns(rawTechMult, 1.55, 0.75, 2.8);
   const mult = Math.round(temperedTechMult * 100) / 100;
   techMultCache.set(unlockedTechs, { reformsRef: enactedReforms, reformsLen, mult });
   return mult;
@@ -151,20 +162,14 @@ export function calculateProvinceDevelopment(
     (bld.researchCenter || 0) * 0.11 +
     (bld.diplomaticEmbassy || 0) * 0.06;
 
-  const temperedBuildingMult =
-    rawBuildingMult <= 1.8
-      ? rawBuildingMult
-      : 1.8 + Math.pow(rawBuildingMult - 1.8, 0.72);
+  const temperedBuildingMult = applyDiminishingReturns(rawBuildingMult, 1.8);
   const buildingInvestmentMult = Math.round(temperedBuildingMult * 100) / 100;
 
   // National technology & reform investment multiplier (cached per unlockedTechs/enactedReforms reference)
   const techInvestmentMult = getCachedTechInvestmentMult(ownerNation);
 
   const rawTotalMult = buildingInvestmentMult * techInvestmentMult;
-  const temperedTotalMult =
-    rawTotalMult <= 2.35
-      ? rawTotalMult
-      : 2.35 + Math.pow(rawTotalMult - 2.35, 0.76);
+  const temperedTotalMult = applyDiminishingReturns(rawTotalMult, 2.35);
   const totalInvestmentMult = Math.round(temperedTotalMult * 100) / 100;
   const unrestPenalty = Math.max(0.35, 1 - (territory.unrest || 0) * 0.006);
 
@@ -188,10 +193,7 @@ export function calculateProvinceDevelopment(
     (bld.roadNetwork || 0) * 0.06 +
     (bld.highSchool || 0) * 0.05 +
     (bld.nationalMuseum || 0) * 0.04;
-  const temperedGdpBldBonus =
-    rawGdpBldBonus <= 0.45
-      ? rawGdpBldBonus
-      : 0.45 + Math.pow(rawGdpBldBonus - 0.45, 0.75);
+  const temperedGdpBldBonus = applyDiminishingReturns(rawGdpBldBonus, 0.45);
   const effectiveDailyGdp = Math.max(
     15,
     Math.round(
